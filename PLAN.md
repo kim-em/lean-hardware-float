@@ -321,8 +321,12 @@ These facts are determined by those documents, not by any compiler.
     invalid.
   - **fma** is `round (a·b + c)` with a single rounding. The specification
     states every special case:
-    - `0 × ∞` is invalid, including when the addend is a quiet NaN, as the
-      SDM specifies for FMA3;
+    - `±0 × ±∞` (either order), with exceptions masked: when the addend
+      is not a NaN, the result is the default NaN and invalid is raised.
+      When the addend is a NaN, the result is that NaN quieted, and invalid
+      is raised only if the addend is signalling (SDM Vol. 1 §14.5.2,
+      Table 14-17; AMD Zen 4 hardware agrees). When invalid is raised and
+      unmasked, the outcome is the fault described under *Environment*;
     - infinite cancellation (`∞ − ∞`);
     - NaN priority among three operands, per operand order;
     - the sign of an exact zero.
@@ -380,8 +384,10 @@ These facts are determined by those documents, not by any compiler.
   `round`, encode. Generic in format and mode, obviously correct, and
   slow.
 - **Fast implementation** for binary32 and binary64. Fixed-width integer
-  arithmetic handles the common case where both operands and the result
-  are normal, and everything else falls back to the reference. Specific
+  arithmetic must handle at least the common case where every operand is
+  normal and the rounded result is normal; it may handle more. A guard
+  decides which inputs take the fixed-width path, and everything else falls
+  back to the reference. Specific
   requirements:
   - binary64 multiplication needs the full 106-bit significand product;
   - division and sqrt need justified remainder and sticky-bit
@@ -659,7 +665,9 @@ each of them as a corollary of the theory above. The known requirements:
    `testfloat_gen` vectors for every operation and conversion in scope, in
    every rounding mode, checking results and flags against the
    specification form. NaN payloads and integer indefinite values are
-   excluded, as recorded in the oracle table.
+   excluded, as recorded in the oracle table. So is the invalid flag of
+   `±0 × ±∞ + qNaN` in fma: TestFloat raises it, and x86 does not (see
+   *fma* above). That case is checked against hardware instead.
 6. **Cross-checks** against Lean core's `Float`/`Float32`, which run on
    hardware, and against the two reference libraries, on all non-NaN
    results. The two reference libraries are not independent: one is
