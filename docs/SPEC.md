@@ -670,6 +670,9 @@ public `toShortestDecimal` and `toHexString` including rendering, one value
 at a time, on AMD EPYC 9R14): a worst case of about 170 µs for binary64
 (every power of two, the binade and subnormal edges, random bit patterns)
 and 35 µs for binary32 shortest printing, and under 3 µs for hex printing.
+Literal conversion (`F64/F32.ofCLiteral?`, after the bounded and Clinger
+paths of §9) takes at most about 110 µs for a 1000-character binary64
+constant, 50 µs for binary32, and a few µs for typical constants.
 All are below the 1 ms target; the stored per-category worst cases are
 `tests/lit-bench-baseline.txt`. CI fails above 2 ms (runner noise), the
 nightly benchmark above 1 ms.
