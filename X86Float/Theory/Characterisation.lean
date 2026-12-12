@@ -23,6 +23,11 @@ All specifications share the zero-sign rule (`g 0 = +0`, and for `q ≠ 0` the r
 sign of `q`, so a nonzero value rounding to zero keeps its sign).  For each mode
 `round_*_spec` shows that `round` satisfies it and `*Spec.eq_round` that it is the only
 function that does.
+
+`FlagSpec` characterises the flags in the same way (precision iff the value differs from `q`,
+overflow by the unbounded-exponent rounded magnitude, underflow iff tiny after rounding and
+inexact, no other flags); `round_flagSpec` and `*Spec.eq_round_flags` give uniqueness of the full
+pair `(Value, Flags)`.
 -/
 
 namespace X86Float
@@ -1125,5 +1130,169 @@ theorem OddSpec.eq_round (hf : f.WF) {g : Rat → Value f} (h : OddSpec f g) :
   · exact (key (h.valid q) (R.valid q) n1 n2 h1s h1s' o1 o2).elim
   · exact (key (R.valid q) (h.valid q) n2 n1 h1s' h1s o2 o1).elim
   · exact n1.unique n2
+
+/-! ## The flags
+
+The specifications above characterise the value.  `FlagSpec` characterises the flags, again
+without reference to `round`'s definition, following IEEE 754-2019 §7.4–7.6 with exceptions
+masked and tininess detected after rounding:
+
+* **precision** (inexact) iff the result's value differs from `q` (an infinity counts as
+  different);
+* **overflow** iff `q ≠ 0` and the magnitude of `q` rounded in direction `rm` on the grid of `f`
+  with an unbounded exponent range above (`rmag`: the quantum of `q`'s binade, the subnormal
+  quantum below `2^emin`) exceeds the largest finite value;
+* **underflow** iff the result is inexact and `q ≠ 0` is *tiny*: rounded to `p` significant bits
+  with an unbounded exponent range, its magnitude is below `2^emin` (`isTiny`);
+* never invalid, divide-by-zero or denormal (those concern the operands of an operation, not the
+  rounding of a rational).
+
+`round_flagSpec` shows that `round` meets it, and `FlagSpec.eq_round` that a function meeting a
+mode's value specification and `FlagSpec` is `round` itself, flags included
+(`DownSpec.eq_round_flags`, ..., `OddSpec.eq_round_flags`).
+-/
+
+/-- Specification of the flags raised by rounding `q` in mode `rm`. -/
+structure FlagSpec (f : Format) (rm : RoundingMode) (g : Rat → Value f × Flags) : Prop where
+  precision : ∀ q, (g q).2.precision = decide ((g q).1.toRat? ≠ some q)
+  overflow : ∀ q, (g q).2.overflow = decide (q ≠ 0 ∧ f.maxFiniteRat < rmag f rm (decide (q < 0)) q.abs)
+  underflow : ∀ q, (g q).2.underflow = ((g q).2.precision && decide (q ≠ 0) && isTiny f rm q)
+  invalid : ∀ q, (g q).2.invalid = false
+  divByZero : ∀ q, (g q).2.divByZero = false
+  denormal : ∀ q, (g q).2.denormal = false
+
+/-- A value rounded up past `maxFinite` is not tiny. -/
+theorem isTiny_false_of_overflow (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
+    (h : f.maxFiniteRat < rmag f rm (decide (q < 0)) q.abs) : isTiny f rm q = false := by
+  have ha := abs_pos_of_ne hq
+  have hemin : (2 : Rat) ^ f.emin ≤ f.maxFiniteRat :=
+    Rat.le_trans (pow_le_pow_iff.mpr (emin_le_emax hf)) (pow_emax_le_maxFiniteRat hf)
+  by_cases hE : f.emin ≤ Rat'.log2 q.abs
+  · unfold isTiny
+    simp only [abs_eq_ite]
+    have hQ : Rat'.log2 q.abs - (f.fracBits : Int) = cellQ f q.abs := by
+      unfold cellQ; rw [quantumExp_of_le hE]
+    rw [hQ]
+    change decide (rmag f rm (decide (q < 0)) q.abs < 2 ^ f.emin) = false
+    simp only [decide_eq_false_iff_not]
+    intro h'; grind
+  · exfalso
+    have hlt : q.abs < 2 ^ f.emin := lt_pow_of_log2_lt ha (by omega)
+    have hg : OnGrid f (2 ^ f.emin) := pow_onGrid hf (Int.le_refl _)
+    have hle : rmag f rm (decide (q < 0)) q.abs ≤ 2 ^ f.emin := by
+      rcases rmag_eq_lo_or_hi (f := f) (x := q.abs) rm (decide (q < 0)) with e | e <;> rw [e]
+      · have := lo_le (f := f) ha; grind
+      · exact hi_le hf ha hg hlt
+    grind
+
+/-- The overflow value is not `q` when `q` overflows. -/
+theorem overflowValue_toRat?_ne (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
+    (h : f.maxFiniteRat < rmag f rm (decide (q < 0)) q.abs) :
+    (overflowValue f rm (decide (q < 0))).toRat? ≠ some q := by
+  have ha := abs_pos_of_ne hq
+  intro e
+  have hm : ∀ s, (Value.maxFinite f s).toRat? = some q → q.abs = f.maxFiniteRat := by
+    intro s e'
+    rw [maxFinite_toRat? hf, Option.some.injEq] at e'
+    rw [← e', abs_signRat_mul _ (Rat.le_of_lt (maxFiniteRat_pos hf))]
+  have habs : q.abs = f.maxFiniteRat := by
+    cases rm <;> cases hs : decide (q < 0) <;> rw [hs] at e <;>
+      first | exact hm _ e | exact absurd e (by simp [overflowValue, Value.toRat?])
+  rw [habs, rmag_of_onGrid hf (maxFiniteRat_pos hf) (maxFiniteRat_onGrid hf)] at h
+  exact Rat.lt_irrefl h
+
+/-- `signRat s * r = q` with `s` the sign of `q` iff `r = |q|`. -/
+theorem signRat_mul_eq_iff (q r : Rat) :
+    Value.signRat (decide (q < 0)) * r = q ↔ r = q.abs := by
+  constructor
+  · intro e
+    have := congrArg (Value.signRat (decide (q < 0)) * ·) e
+    simp only [signRat_mul_signRat_mul] at this
+    rw [this]
+    have := signRat_mul_abs q
+    have := congrArg (Value.signRat (decide (q < 0)) * ·) this
+    simp only [signRat_mul_signRat_mul] at this
+    exact this.symm
+  · intro e; rw [e]; exact signRat_mul_abs q
+
+/-- `round` meets `FlagSpec`. -/
+theorem round_flagSpec (hf : f.WF) (rm : RoundingMode) : FlagSpec f rm (round f rm) := by
+  -- every field, by cases on `q = 0` and on overflow
+  have key : ∀ q, q ≠ 0 →
+      ((round f rm q).2.precision = decide ((round f rm q).1.toRat? ≠ some q) ∧
+      (round f rm q).2.overflow = decide (q ≠ 0 ∧ f.maxFiniteRat < rmag f rm (decide (q < 0)) q.abs) ∧
+      (round f rm q).2.underflow = ((round f rm q).2.precision && decide (q ≠ 0) && isTiny f rm q) ∧
+      (round f rm q).2.invalid = false ∧ (round f rm q).2.divByZero = false ∧
+      (round f rm q).2.denormal = false) := by
+    intro q hq
+    have C := round_cases hf rm hq
+    rcases rat_lt_or_le f.maxFiniteRat (rmag f rm (decide (q < 0)) q.abs) with h | h
+    · rw [C.1 h]
+      simp only [overflowValue_toRat?_ne hf rm hq h, isTiny_false_of_overflow hf rm hq h, hq, h,
+        not_false_eq_true, ne_eq, decide_true, and_self, Bool.and_false]
+    · obtain ⟨be, m, -, -, h3, hp, ho, hu, hi, hd, hz⟩ := C.2 h
+      refine ⟨?_, ?_, ?_, hi, hz, hd⟩
+      · rw [hp, h3]
+        simp only [ne_eq, Option.some.injEq, signRat_mul_eq_iff]
+      · rw [ho]; simp only [ne_eq, hq, not_false_eq_true, true_and]
+        exact (decide_eq_false (Rat.not_lt.mpr h)).symm
+      · rw [hu, hp]; simp [hq]
+  refine ⟨fun q => ?_, fun q => ?_, fun q => ?_, fun q => ?_, fun q => ?_, fun q => ?_⟩ <;>
+    (by_cases hq : q = 0
+     · subst hq; have z := round_zero_toRat? (f := f) rm; (rw [round_zero] at z ⊢) <;> simp [z]
+     · have := key q hq; grind)
+
+private theorem flags_ext {a b : Flags} (h1 : a.invalid = b.invalid) (h2 : a.denormal = b.denormal)
+    (h3 : a.divByZero = b.divByZero) (h4 : a.overflow = b.overflow) (h5 : a.underflow = b.underflow)
+    (h6 : a.precision = b.precision) : a = b := by
+  cases a; cases b; simp_all
+
+/-- **Uniqueness with flags**: a function whose values are those of `round` and whose flags
+meet `FlagSpec` is `round`. -/
+theorem FlagSpec.eq_round (hf : f.WF) {rm : RoundingMode} {g : Rat → Value f × Flags}
+    (hv : (fun q => (g q).1) = fun q => (round f rm q).1) (h : FlagSpec f rm g) : g = round f rm := by
+  have R := round_flagSpec hf rm
+  funext q
+  have e1 : (g q).1 = (round f rm q).1 := congrFun hv q
+  have ep : (g q).2.precision = (round f rm q).2.precision := by rw [h.precision, R.precision, e1]
+  refine Prod.ext e1 (flags_ext ?_ ?_ ?_ ?_ ?_ ep)
+  · rw [h.invalid, R.invalid]
+  · rw [h.denormal, R.denormal]
+  · rw [h.divByZero, R.divByZero]
+  · rw [h.overflow, R.overflow]
+  · rw [h.underflow, R.underflow, ep]
+
+/-- **Uniqueness** of `round` toward negative, value and flags. -/
+theorem DownSpec.eq_round_flags (hf : f.WF) {g : Rat → Value f × Flags}
+    (h : DownSpec f (fun q => (g q).1)) (hfl : FlagSpec f .down g) : g = round f .down :=
+  hfl.eq_round hf (h.eq_round hf)
+
+/-- **Uniqueness** of `round` toward positive, value and flags. -/
+theorem UpSpec.eq_round_flags (hf : f.WF) {g : Rat → Value f × Flags}
+    (h : UpSpec f (fun q => (g q).1)) (hfl : FlagSpec f .up g) : g = round f .up :=
+  hfl.eq_round hf (h.eq_round hf)
+
+/-- **Uniqueness** of `round` toward zero, value and flags. -/
+theorem TowardZeroSpec.eq_round_flags (hf : f.WF) {g : Rat → Value f × Flags}
+    (h : TowardZeroSpec f (fun q => (g q).1)) (hfl : FlagSpec f .towardZero g) :
+    g = round f .towardZero :=
+  hfl.eq_round hf (h.eq_round hf)
+
+/-- **Uniqueness** of `round` to nearest, ties to even, value and flags. -/
+theorem NearestEvenSpec.eq_round_flags (hf : f.WF) {g : Rat → Value f × Flags}
+    (h : NearestEvenSpec f (fun q => (g q).1)) (hfl : FlagSpec f .nearestEven g) :
+    g = round f .nearestEven :=
+  hfl.eq_round hf (h.eq_round hf)
+
+/-- **Uniqueness** of `round` to nearest, ties away from zero, value and flags. -/
+theorem NearestAwaySpec.eq_round_flags (hf : f.WF) {g : Rat → Value f × Flags}
+    (h : NearestAwaySpec f (fun q => (g q).1)) (hfl : FlagSpec f .nearestAway g) :
+    g = round f .nearestAway :=
+  hfl.eq_round hf (h.eq_round hf)
+
+/-- **Uniqueness** of round-to-odd, value and flags. -/
+theorem OddSpec.eq_round_flags (hf : f.WF) {g : Rat → Value f × Flags}
+    (h : OddSpec f (fun q => (g q).1)) (hfl : FlagSpec f .odd g) : g = round f .odd :=
+  hfl.eq_round hf (h.eq_round hf)
 
 end X86Float
