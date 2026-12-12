@@ -214,7 +214,7 @@ theorem compress_spec (S : U128) (h0 : 0 < S.toNat) :
       Or.inr ⟨by have := Nat.lt_of_not_le hL; omega, hc.1⟩⟩
 
 /-- Normalise a nonzero significand `m < 2^62` to `[2^61, 2^62)`. -/
-@[inline] def norm61 (m : UInt64) : UInt64 := m <<< (61 - m.log2)
+@[inline] def norm61 (m : UInt64) : UInt64 := m <<< (61 - log2U m)
 
 theorem norm61_toNat (m : UInt64) (h0 : 0 < m.toNat) (h : m.toNat < 2 ^ 62) :
     (norm61 m).toNat = m.toNat * 2 ^ (61 - Nat.log2 m.toNat) ∧
@@ -222,9 +222,9 @@ theorem norm61_toNat (m : UInt64) (h0 : 0 < m.toNat) (h : m.toNat < 2 ^ 62) :
   have hL := (Nat.log2_lt (Nat.ne_of_gt h0)).2 h
   have h1 := Nat.log2_self_le (Nat.ne_of_gt h0)
   have h2 := @Nat.lt_log2_self m.toNat
-  have hs : (61 - m.log2) = (61 - Nat.log2 m.toNat).toUInt64 := by
+  have hs : (61 - log2U m) = (61 - Nat.log2 m.toNat).toUInt64 := by
     apply UInt64.toNat_inj.1
-    rw [sub_toNat_of_le _ _ (by rw [toNat_log2]; simp; omega), toNat_log2,
+    rw [sub_toNat_of_le _ _ (by rw [toNat_log2U]; simp; omega), toNat_log2U,
       toNat_toUInt64_of_lt (by omega)]; rfl
   have lo : 2 ^ 61 ≤ m.toNat * 2 ^ (61 - Nat.log2 m.toNat) := by
     have := Nat.mul_le_mul_right (2 ^ (61 - Nat.log2 m.toNat)) h1
@@ -426,8 +426,8 @@ def fmaU (f : Format) (C : Consts) (rm : RoundingMode) (ux uy uz : UInt64) : UIn
     let mz := sigU C bez frz
     let P := U128.mul64 (norm62 mx) (norm62 my)
     let Z : U128 := ⟨norm61 mz, 0⟩
-    let jp : Int := qexpU C bex + qexpU C bey + ((mx.log2.toNat + my.log2.toNat : Nat) : Int) - 124
-    let jz : Int := qexpU C bez + (mz.log2.toNat : Int) - 125
+    let jp : Int := qexpU C bex + qexpU C bey + (((log2U mx).toNat + (log2U my).toNat : Nat) : Int) - 124
+    let jz : Int := qexpU C bez + ((log2U mz).toNat : Int) - 125
     let R := alignAddF (signU C ux != signU C uy) (signU C uz) P Z jp jz
     fmaTail C rm R.2 R.1.hi R.1.lo (max jp jz) (bex == 0 || bey == 0 || bez == 0)
   else fmaSpecU f C rm ux uy uz
@@ -676,7 +676,7 @@ theorem fmaU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f) :
       rw [U128.toNat_mk, UInt64.toNat_zero, Nat.add_zero]
       exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans (Nat.pow_dvd_pow 2 (by decide : 10 ≤ 64))
         (Nat.dvd_mul_left _ _))
-    simp only [toNat_log2]
+    simp only [toNat_log2U]
     have hdn : Spec.denormalFlag f [x, y, z] = { denormal := (bexpU (Consts.of f) x.toNat.toUInt64 == 0 ||
         bexpU (Consts.of f) y.toNat.toUInt64 == 0 || bexpU (Consts.of f) z.toNat.toUInt64 == 0) } := by
       rw [denormalFlag_three, isSubnormal_of_finite hdx, isSubnormal_of_finite hdy, isSubnormal_of_finite hdz,

@@ -191,7 +191,7 @@ def sqrtU (f : Format) (C : Consts) (rm : RoundingMode) (ua : UInt64) : UInt64 �
   if finNZ C be fr && !signU C ua then
     let sig := sigU C be fr
     let qx := qexpU C be
-    let E : Int := ((sig.log2.toNat : Int) + qx) / 2
+    let E : Int := (((log2U sig).toNat : Int) + qx) / 2
     if C.emin ≤ E then
       let Q := E - C.fb
       let s := (qx - 2 * Q).toNat
@@ -244,7 +244,7 @@ theorem sqrtU_eq {f : Format} (hf : Good f) (rm : RoundingMode) (a : Bits f) :
       simp only [hdec, hzr, hz', Value.sign, Bool.false_eq_true, ite_false, ← hsigN, ← hqx]
       unfold Ref.sqrtPos
       rw [log2_c _ _ hpos, Int.fdiv_eq_ediv_of_nonneg _ (by decide)]
-      rw [toNat_log2] at hE ⊢
+      rw [toNat_log2U] at hE ⊢
       obtain ⟨L, hL⟩ : ∃ L, Nat.log2 sig.toNat = L := ⟨_, rfl⟩
       have hL1 := Nat.log2_self_le (Nat.ne_of_gt hpos)
       have hL2 := @Nat.lt_log2_self sig.toNat

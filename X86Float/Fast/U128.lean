@@ -484,14 +484,14 @@ theorem shrStickyF_eq (v : U128) (d : Nat) : shrStickyF v d = shrSticky v d := b
 
 /-- `⌊log₂ v⌋` for `v ≠ 0`. -/
 @[inline] def log2 (v : U128) : Nat :=
-  if v.hi == 0 then v.lo.log2.toNat else 64 + v.hi.log2.toNat
+  if v.hi == 0 then (log2U v.lo).toNat else 64 + (log2U v.hi).toNat
 
 theorem log2_eq (v : U128) : log2 v = Nat.log2 v.toNat := by
   unfold log2
   rw [beq_zero]
   by_cases h : v.hi.toNat = 0
-  · simp [h, toNat, toNat_log2]
-  · simp only [h, beq_iff_eq, ite_false, toNat_log2]
+  · simp [h, toNat, toNat_log2U]
+  · simp only [h, beq_iff_eq, ite_false, toNat_log2U]
     have hn : v.toNat ≠ 0 := by
       unfold toNat; have := Nat.le_mul_of_pos_left (2 ^ 64) (show 0 < v.hi.toNat by omega); omega
     symm; rw [Nat.log2_eq_iff hn]

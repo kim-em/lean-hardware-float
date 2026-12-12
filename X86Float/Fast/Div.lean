@@ -41,8 +41,8 @@ def divLoop (Y : UInt64) : Nat → UInt64 → UInt64 → UInt64 × UInt64
 `0 < sa, sb < 2^53`: round-to-odd of `X · 2^60 / Y` with `X, Y` the
 significands normalised to `[2^52, 2^53)`. -/
 @[inline] def divSig (sa sb : UInt64) : UInt64 :=
-  let X := sa <<< (52 - sa.log2)
-  let Y := sb <<< (52 - sb.log2)
+  let X := sa <<< (52 - log2U sa)
+  let Y := sb <<< (52 - log2U sb)
   let qr := divLoop Y 6 (X / Y) (X % Y)
   if qr.2 != 0 && qr.1 % 2 == 0 then qr.1 + 1 else qr.1
 
@@ -55,8 +55,8 @@ significands normalised to `[2^52, 2^53)`. -/
   let sa := sigU C bea fra
   let sb := sigU C beb frb
   let c := divSig sa sb
-  let j : Int := (qexpU C bea - ((52 - sa.log2.toNat : Nat) : Int)) -
-    (qexpU C beb - ((52 - sb.log2.toNat : Nat) : Int)) - 60
+  let j : Int := (qexpU C bea - ((52 - (log2U sa).toNat : Nat) : Int)) -
+    (qexpU C beb - ((52 - (log2U sb).toNat : Nat) : Int)) - 60
   let res := roundCore C rm (signU C ua != signU C ub) c j
   (res.1, res.2 ||| { denormal := (bea == 0) || (beb == 0) })
 
@@ -129,15 +129,15 @@ theorem divLoop_spec (Y : UInt64) (hY : 0 < Y.toNat) (hY53 : Y.toNat < 2 ^ 53) :
     rw [e] at this; exact this
 
 theorem shl_norm (s : UInt64) (hs : 0 < s.toNat) (hs53 : s.toNat < 2 ^ 53) :
-    (s <<< (52 - s.log2)).toNat = s.toNat * 2 ^ (52 - Nat.log2 s.toNat) ∧
+    (s <<< (52 - log2U s)).toNat = s.toNat * 2 ^ (52 - Nat.log2 s.toNat) ∧
       2 ^ 52 ≤ s.toNat * 2 ^ (52 - Nat.log2 s.toNat) ∧
       s.toNat * 2 ^ (52 - Nat.log2 s.toNat) < 2 ^ 53 := by
   have hL1 := Nat.log2_self_le (Nat.ne_of_gt hs)
   have hL2 := @Nat.lt_log2_self s.toNat
   have hL : Nat.log2 s.toNat < 53 := (Nat.log2_lt (Nat.ne_of_gt hs)).2 hs53
-  have hl : s.log2.toNat = Nat.log2 s.toNat := rfl
+  have hl : (log2U s).toNat = Nat.log2 s.toNat := toNat_log2U s
   generalize Nat.log2 s.toNat = L at hL1 hL2 hL hl
-  have hsub : ((52 : UInt64) - s.log2).toNat = 52 - L := by
+  have hsub : ((52 : UInt64) - log2U s).toNat = 52 - L := by
     rw [sub_toNat_of_le _ _ (by simp; omega), hl]; rfl
   have b1 : 2 ^ 52 ≤ s.toNat * 2 ^ (52 - L) := by
     calc 2 ^ 52 = 2 ^ L * 2 ^ (52 - L) := by rw [← Nat.pow_add]; congr 1; omega
@@ -238,7 +238,7 @@ theorem divU_eq (f : Format) (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     unfold Ref.div
     rw [propagate2_none (isNaN_of_finite hda) (isNaN_of_finite hdb)]
     simp only [hda, hdb, isZero_finite_false hnzb, Nat.ne_of_gt hxs, ite_false, Bool.false_eq_true]
-    rw [hqa, hqb, toNat_log2, toNat_log2]
+    rw [hqa, hqb, toNat_log2U, toNat_log2U]
     generalize sigU (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64)
       (fracU (Consts.of f) a.toNat.toUInt64) = sa at *
     generalize sigU (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64)
@@ -249,8 +249,8 @@ theorem divU_eq (f : Format) (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     obtain ⟨hXe, hX1, hX2⟩ := shl_norm sa hxs (by omega)
     obtain ⟨hYe, hY1, hY2⟩ := shl_norm sb hys (by omega)
     obtain ⟨hc, hc1, hc2⟩ := div_quot _ _ (hXe ▸ hX1) (hXe ▸ hX2) (hYe ▸ hY1) (hYe ▸ hY2)
-    have hcd : divSig sa sb = (let X := sa <<< (52 - sa.log2)
-        let Y := sb <<< (52 - sb.log2)
+    have hcd : divSig sa sb = (let X := sa <<< (52 - log2U sa)
+        let Y := sb <<< (52 - log2U sb)
         let qr := divLoop Y 6 (X / Y) (X % Y)
         if qr.2 != 0 && qr.1 % 2 == 0 then qr.1 + 1 else qr.1) := rfl
     rw [← hcd] at hc hc1 hc2

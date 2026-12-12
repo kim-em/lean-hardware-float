@@ -117,7 +117,7 @@ left shift. -/
 /-- Round `(-1)^neg · c · 2^j` (`0 < c < 2^63`). -/
 def roundCore (C : Consts) (rm : RoundingMode) (neg : Bool) (c : UInt64) (j : Int) :
     UInt64 × Flags :=
-  let L := c.log2.toNat
+  let L := (log2U c).toNat
   let E : Int := L + j
   let sgn : UInt64 := if neg then C.signBit else 0
   if C.emin ≤ E then
@@ -434,7 +434,7 @@ theorem roundCore_eq (f : Format) (hf : Good f) (rm : RoundingMode) (neg : Bool)
   have hlog := log2_c c.toNat j hc
   have hc0 : c.toNat ≠ 0 := Nat.ne_of_gt hc
   unfold roundCore Ref.roundBits Ref.round
-  simp only [toNat_log2, hlog, hc0, ite_false, Consts.of_fb, Consts.of_emin, Consts.of_maxQ,
+  simp only [toNat_log2U, toNat_log2, hlog, hc0, ite_false, Consts.of_fb, Consts.of_emin, Consts.of_maxQ,
     normRound]
   obtain ⟨L, hLdef⟩ : ∃ L, Nat.log2 c.toNat = L := ⟨_, rfl⟩
   simp only [hLdef] at hL1 hL2 hL63 ⊢

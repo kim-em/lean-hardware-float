@@ -23,7 +23,7 @@ theorem rto_bounds (N D : Nat) : N / D ≤ rto N D ∧ rto N D ≤ N / D + 1 := 
   rw [rto_eq]; split <;> omega
 
 /-- Normalise a nonzero significand `m < 2^63` to `[2^62, 2^63)`. -/
-@[inline] def norm62 (m : UInt64) : UInt64 := m <<< (62 - m.log2)
+@[inline] def norm62 (m : UInt64) : UInt64 := m <<< (62 - log2U m)
 
 theorem norm62_toNat (m : UInt64) (h0 : 0 < m.toNat) (h : m.toNat < 2 ^ 63) :
     (norm62 m).toNat = m.toNat * 2 ^ (62 - Nat.log2 m.toNat) ∧
@@ -31,9 +31,9 @@ theorem norm62_toNat (m : UInt64) (h0 : 0 < m.toNat) (h : m.toNat < 2 ^ 63) :
   have hL := (Nat.log2_lt (Nat.ne_of_gt h0)).2 h
   have h1 := Nat.log2_self_le (Nat.ne_of_gt h0)
   have h2 := @Nat.lt_log2_self m.toNat
-  have hs : (62 - m.log2) = (62 - Nat.log2 m.toNat).toUInt64 := by
+  have hs : (62 - log2U m) = (62 - Nat.log2 m.toNat).toUInt64 := by
     apply UInt64.toNat_inj.1
-    rw [sub_toNat_of_le _ _ (by rw [toNat_log2]; simp; omega), toNat_log2,
+    rw [sub_toNat_of_le _ _ (by rw [toNat_log2U]; simp; omega), toNat_log2U,
       toNat_toUInt64_of_lt (by omega)]; rfl
   have lo : 2 ^ 62 ≤ m.toNat * 2 ^ (62 - Nat.log2 m.toNat) := by
     have := Nat.mul_le_mul_right (2 ^ (62 - Nat.log2 m.toNat)) h1
@@ -57,7 +57,7 @@ theorem norm62_toNat (m : UInt64) (h0 : 0 < m.toNat) (h : m.toNat < 2 ^ 63) :
   let mb := sigU C beb frb
   let P := U128.mul64 (norm62 ma) (norm62 mb)
   let c := (U128.shrSticky P 64).lo
-  let j : Int := qexpU C bea + qexpU C beb + ((ma.log2.toNat + mb.log2.toNat : Nat) : Int) - 60
+  let j : Int := qexpU C bea + qexpU C beb + (((log2U ma).toNat + (log2U mb).toNat : Nat) : Int) - 60
   let r := roundCore C rm (signU C ua != signU C ub) c j
   (r.1, r.2 ||| { denormal := bea == 0 || beb == 0 })
 
@@ -154,8 +154,8 @@ theorem mulU_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     have hcore := roundCore_eq f hf rm (signU (Consts.of f) a.toNat.toUInt64 != signU (Consts.of f) b.toNat.toUInt64)
       c (qexpU (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64) +
         qexpU (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) +
-        ((ma.log2.toNat + mb.log2.toNat : Nat) : Int) - 60) (by omega) hcu
-    simp only [toNat_log2] at hcore ⊢
+        (((log2U ma).toNat + (log2U mb).toNat : Nat) : Int) - 60) (by omega) hcu
+    simp only [toNat_log2U] at hcore ⊢
     rw [← roundBits_of_rto f rm _ (ma.toNat * mb.toNat) 1 c.toNat _ _ Nat.one_pos
       (by have := hf.p3; omega) hc (Or.inl (by
         have : 2 ^ (f.p + 1) ≤ 2 ^ 60 := Nat.pow_le_pow_right (by decide) (by have := hf.p53; omega)

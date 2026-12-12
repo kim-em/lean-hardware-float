@@ -9,9 +9,11 @@ Released under the Apache License 2.0; see LICENSE.
 The compiled `UInt64.log2` of Lean core (`lean_uint64_log2`) is a loop of
 one iteration per bit, up to 63 for the significands the fast code
 normalises.  `log2U` is a branch-light binary search (five steps and a
-final shift).  `log2_eq_log2U` proves the two equal, and as a `@[csimp]`
-lemma makes every `UInt64.log2` compiled after this module (in particular
-all of `X86Float.Fast`) run `log2U`.
+final shift).  The fast code calls `log2U` explicitly; `log2_eq_log2U`
+(and `log2U_eq`, pointwise) prove the two equal, for the proofs.  There is
+deliberately no global `@[csimp]` replacement of `UInt64.log2`: that would
+change the compiled code of every importer, and Lean keeps only one
+replacement per constant.
 -/
 
 namespace X86Float
@@ -103,8 +105,10 @@ theorem toNat_log2U (x : UInt64) : (log2U x).toNat = Nat.log2 x.toNat := by
     show (2 : UInt64).toNat = 2 from rfl] at *
   omega
 
-@[csimp] theorem log2_eq_log2U : @UInt64.log2 = @log2U := by
+theorem log2_eq_log2U : @UInt64.log2 = @log2U := by
   funext x; apply UInt64.toNat_inj.1; rw [toNat_log2U]; rfl
+
+theorem log2U_eq (x : UInt64) : log2U x = x.log2 := by rw [log2_eq_log2U]
 
 end Fast
 end X86Float
