@@ -27,8 +27,7 @@ hw-fast | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model fast --n 2
 # subnormals (zero, finite nonzero and inexact results), and across the
 # largest finites, infinity and the NaNs (NaN results); `cvttss2si` near
 # the integer-indefinite boundary; and the `ref` model in another rounding
-# mode.  `swap` does not
-# apply to unary operations.
+# mode.  `swap` does not apply to unary operations.
 sweep-sqrtss-lo | ulp flag zerosign | .lake/build/bin/sweep --op sqrtss --model api --start 0 --count 0x4000 --shards 4
 sweep-sqrtss-hi | ulp nan flag | .lake/build/bin/sweep --op sqrtss --model api --start 0x7F7FF000 --count 0x2000 --shards 4
 sweep-cvtt | ulp flag | .lake/build/bin/sweep --op cvttss2si32 --model api --start 0x4EFFF000 --count 0x2000 --shards 4

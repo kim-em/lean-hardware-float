@@ -38,12 +38,16 @@ milestones 4 and 5 PR.
   unbounded-exponent result, needed only with FTZ set or overflow or
   underflow unmasked, is computed by the reference implementation.
 - Theory in `X86Float/Theory/`:
-  - characterisation and uniqueness in every mode;
+  - characterisation and uniqueness in every mode, of the value and of the
+    full `(Value, Flags)` pair;
   - monotonicity and error bounds;
   - representability;
   - `scaleB`;
   - double rounding via round-to-odd;
-  - class tables, comparisons and float→int;
+  - class tables (with the finite rules `add_finite`, `mul_finite`,
+    `fma_finite`, ...), comparisons and float→int;
+  - arithmetic symmetry and sign laws (`X86Float/Theory/Identities.lean`,
+    `SignLaws.lean`);
   - the environment theorems.
 
 ## Waiting on
