@@ -141,9 +141,21 @@ jobs:
       - name: Build oracle and harness
         run: make -C tests/half && lake build halftest
       - name: All unary inputs, special and random pairs; oracle self-check
+        # Without F16C, half-tests.sh skips only the binary16 hardware self-check.
         run: ./scripts/half-tests.sh ci
       - name: Fault injection
-        run: ./scripts/fault-injection.sh half-ci half-sweep half-sweep-bf16 half-selfcheck-f16 half-selfcheck-bf16
+        # The binary16 hardware self-check lines need F16C; on a runner
+        # without it they are left out (the software-oracle lines still run).
+        run: |
+          lines="half-ci half-sweep half-sweep-bf16 half-selfcheck-bf16 half-sweep-min half-sweep-max-bf16"
+          lines="$lines half-sweep-ucomi half-sweep-lt half-sweep-eq half-sweep-cls half-sweep-rod"
+          lines="$lines half-selfcheck-bf16-max half-selfcheck-bf16-le"
+          if grep -qw f16c /proc/cpuinfo; then
+            lines="$lines half-selfcheck-f16 half-selfcheck-f16-min half-selfcheck-f16-comi"
+          else
+            echo "no F16C: half-selfcheck-f16* skipped"
+          fi
+          ./scripts/fault-injection.sh $lines
 
   testfloat:
     name: Berkeley TestFloat

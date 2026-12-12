@@ -48,7 +48,11 @@ Each first appeared on `main` in the PR for its milestone: milestones 2, 3 and 8
     Minimality and closeness of the shortest decimal also hold over all
     decimal strings that the public parser accepts
     (`X86Float/Literal/Bridge.lean`).
-- `X86Float.F16` / `X86Float.BF16`.
+- `X86Float.F16` / `X86Float.BF16`: the `F32`/`F64` operations except
+  the FMA3 forms and `cvtt32/64` (which model x86 instructions that have
+  no counterpart at these widths), including the integer conversions
+  `ofInt32/64 ofUInt32/64` (with `…With rm`) and
+  `toInt32?/64? toUInt32?/64?`, plus `toF32 toF64 ofF32 ofF64`.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;

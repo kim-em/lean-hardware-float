@@ -23,9 +23,14 @@ F16C, AVX512-FP16 or AVX512-BF16 instructions (for example, `vcvtph2ps`
 raises no denormal-operand flag and `vcvtneps2bf16` treats subnormals as
 zero and raises no flags; see `docs/SPEC.md`, §14).
 
-Not provided: integer conversions and `cvtt`, which have no x86
-counterpart at these widths (`Spec.ofInt` and `Spec.toInt?` are generic and
-can be used directly).
+Integer conversions are the generic specification at this format:
+`ofInt32With`, …, `ofUInt64With` (integer to float, rounded in the given
+mode, the SSE flags) and the specification forms `toInt32?`, …,
+`toUInt64?` (truncation; `none` for NaN, infinity or out of range), as for
+`F32`/`F64`.  There is no x86 instruction behind them.  The x86 form `cvtt`
+(integer indefinite value) is not provided: it is defined by
+`cvttss2si`/`cvttsd2si`, which have no counterpart at these widths
+(`Spec.cvtt` is generic and can be used directly).
 
 Tested exhaustively against independent oracles: `tests/half`,
 `lake exe halftest`, and `tests/ORACLES.md`.
@@ -92,6 +97,33 @@ def lt (a b : BitVec 16) : Bool := (Spec.lt fmt a b).1
 def le (a b : BitVec 16) : Bool := (Spec.le fmt a b).1
 /-- IEEE `compareQuietUnordered`. -/
 def unordered (a b : BitVec 16) : Bool := (Spec.unordered fmt a b).1
+
+/-- Signed 32-bit integer to float, rounded in mode `rm`. -/
+def ofInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toInt
+/-- Signed 64-bit integer to float. -/
+def ofInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toInt
+/-- Unsigned 32-bit integer to float. -/
+def ofUInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toNat
+/-- Unsigned 64-bit integer to float. -/
+def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toNat
+@[inherit_doc ofInt32With] def ofInt32 (n : BitVec 32) : BitVec 16 := (ofInt32With .nearestEven n).1
+@[inherit_doc ofInt64With] def ofInt64 (n : BitVec 64) : BitVec 16 := (ofInt64With .nearestEven n).1
+@[inherit_doc ofUInt32With] def ofUInt32 (n : BitVec 32) : BitVec 16 := (ofUInt32With .nearestEven n).1
+@[inherit_doc ofUInt64With] def ofUInt64 (n : BitVec 64) : BitVec 16 := (ofUInt64With .nearestEven n).1
+
+/-- Specification form of float to `Int32`: truncation; `none` for NaN,
+infinity, or out of range. -/
+def toInt32? (a : BitVec 16) : Option Int32 :=
+  (Spec.toInt? fmt (-(2 ^ 31)) (2 ^ 31 - 1) a).map Int32.ofInt
+/-- Specification form of float to `Int64`. -/
+def toInt64? (a : BitVec 16) : Option Int64 :=
+  (Spec.toInt? fmt (-(2 ^ 63)) (2 ^ 63 - 1) a).map Int64.ofInt
+/-- Specification form of float to `UInt32`. -/
+def toUInt32? (a : BitVec 16) : Option UInt32 :=
+  (Spec.toInt? fmt 0 (2 ^ 32 - 1) a).map (fun t => UInt32.ofNat t.toNat)
+/-- Specification form of float to `UInt64`. -/
+def toUInt64? (a : BitVec 16) : Option UInt64 :=
+  (Spec.toInt? fmt 0 (2 ^ 64 - 1) a).map (fun t => UInt64.ofNat t.toNat)
 
 /-- Classification. -/
 def cls (a : BitVec 16) : FpClass := Bits.cls (f := fmt) a
@@ -186,6 +218,33 @@ def le (a b : BitVec 16) : Bool := (Spec.le fmt a b).1
 /-- IEEE `compareQuietUnordered`. -/
 def unordered (a b : BitVec 16) : Bool := (Spec.unordered fmt a b).1
 
+/-- Signed 32-bit integer to float, rounded in mode `rm`. -/
+def ofInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toInt
+/-- Signed 64-bit integer to float. -/
+def ofInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toInt
+/-- Unsigned 32-bit integer to float. -/
+def ofUInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toNat
+/-- Unsigned 64-bit integer to float. -/
+def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toNat
+@[inherit_doc ofInt32With] def ofInt32 (n : BitVec 32) : BitVec 16 := (ofInt32With .nearestEven n).1
+@[inherit_doc ofInt64With] def ofInt64 (n : BitVec 64) : BitVec 16 := (ofInt64With .nearestEven n).1
+@[inherit_doc ofUInt32With] def ofUInt32 (n : BitVec 32) : BitVec 16 := (ofUInt32With .nearestEven n).1
+@[inherit_doc ofUInt64With] def ofUInt64 (n : BitVec 64) : BitVec 16 := (ofUInt64With .nearestEven n).1
+
+/-- Specification form of float to `Int32`: truncation; `none` for NaN,
+infinity, or out of range. -/
+def toInt32? (a : BitVec 16) : Option Int32 :=
+  (Spec.toInt? fmt (-(2 ^ 31)) (2 ^ 31 - 1) a).map Int32.ofInt
+/-- Specification form of float to `Int64`. -/
+def toInt64? (a : BitVec 16) : Option Int64 :=
+  (Spec.toInt? fmt (-(2 ^ 63)) (2 ^ 63 - 1) a).map Int64.ofInt
+/-- Specification form of float to `UInt32`. -/
+def toUInt32? (a : BitVec 16) : Option UInt32 :=
+  (Spec.toInt? fmt 0 (2 ^ 32 - 1) a).map (fun t => UInt32.ofNat t.toNat)
+/-- Specification form of float to `UInt64`. -/
+def toUInt64? (a : BitVec 16) : Option UInt64 :=
+  (Spec.toInt? fmt 0 (2 ^ 64 - 1) a).map (fun t => UInt64.ofNat t.toNat)
+
 /-- Classification. -/
 def cls (a : BitVec 16) : FpClass := Bits.cls (f := fmt) a
 def isNaN (a : BitVec 16) : Bool := Bits.isNaN (f := fmt) a
@@ -274,6 +333,29 @@ theorem f16_toF64_subnormal :
     F16.toF64With 0x0001#16 = (0x3E70000000000000#64, { denormal := true }) := by
   decide +kernel
 
+/-- Integer to float: `1`. -/
+theorem f16_ofInt32_one : F16.ofInt32With .nearestEven 1#32 = (0x3C00#16, {}) := by
+  decide +kernel
+/-- `-2049` is halfway between `-2048` and `-2050`: ties to even `-2048`. -/
+theorem f16_ofInt32_tie : F16.ofInt32With .nearestEven (-2049 : BitVec 32) = (0xE800#16, { precision := true }) := by
+  decide +kernel
+/-- `65520` is halfway to `2^16`: overflow to `+∞` in nearest-even, -/
+theorem f16_ofUInt64_overflow :
+    F16.ofUInt64With .nearestEven 65520#64 = (0x7C00#16, { overflow := true, precision := true }) := by
+  decide +kernel
+/-- and the largest finite value toward zero. -/
+theorem f16_ofUInt64_rtz : F16.ofUInt64With .towardZero 65520#64 = (0x7BFF#16, { precision := true }) := by
+  decide +kernel
+/-- The specification form of float to integer: `+∞` has no value. -/
+theorem f16_toInt32_inf : F16.toInt32? 0x7C00#16 = none := by decide +kernel
+/-- `-2.5` truncates to `-2`. -/
+theorem f16_toInt32_neg : F16.toInt32? 0xC100#16 = some (-2) := by decide +kernel
+/-- The largest finite value fits `UInt32`; `-1` does not. -/
+theorem f16_toUInt32_max : F16.toUInt32? 0x7BFF#16 = some 65504 := by decide +kernel
+theorem f16_toUInt32_neg_one : F16.toUInt32? 0xBC00#16 = none := by decide +kernel
+/-- A NaN has no integer value. -/
+theorem f16_toInt64_nan : F16.toInt64? 0x7E00#16 = none := by decide +kernel
+
 -- bfloat16
 /-- `1 / 3`. -/
 theorem bf16_one_div_three : BF16.divWith .nearestEven 0x3F80#16 0x4040#16 = (0x3EAB#16, { precision := true }) := by
@@ -301,6 +383,25 @@ theorem bf16_ofF32_snan : BF16.ofF32With .nearestEven 0x7F800001#32 = (0x7FC0#16
 /-- Widening is the bit shift `a <<< 16`; a subnormal raises DE. -/
 theorem bf16_toF32_subnormal : BF16.toF32With 0x0001#16 = (0x00010000#32, { denormal := true }) := by
   decide +kernel
+
+/-- Integer to float: `1`. -/
+theorem bf16_ofInt32_one : BF16.ofInt32With .nearestEven 1#32 = (0x3F80#16, {}) := by
+  decide +kernel
+/-- `257` ties to even `256`. -/
+theorem bf16_ofUInt32_tie : BF16.ofUInt32With .nearestEven 257#32 = (0x4380#16, { precision := true }) := by
+  decide +kernel
+/-- `2^64 - 1` rounds up to `2^64`, well inside bfloat16's range. -/
+theorem bf16_ofUInt64_max : BF16.ofUInt64 0xFFFFFFFFFFFFFFFF#64 = 0x5F80#16 := by decide +kernel
+/-- `-2^63` is exact. -/
+theorem bf16_ofInt64_min : BF16.ofInt64 0x8000000000000000#64 = 0xDF00#16 := by decide +kernel
+/-- `-0.5` truncates to `0`, which is in range even for an unsigned type. -/
+theorem bf16_toUInt32_neg_half : BF16.toUInt32? 0xBF00#16 = some 0 := by decide +kernel
+/-- `2^31` is out of range for `Int32` but not for `Int64`. -/
+theorem bf16_toInt32_two_pow_31 : BF16.toInt32? 0x4F00#16 = none := by decide +kernel
+theorem bf16_toInt64_two_pow_31 : BF16.toInt64? 0x4F00#16 = some 2147483648 := by decide +kernel
+/-- `2^64` is out of range for `UInt64`; `2^63` is not. -/
+theorem bf16_toUInt64_two_pow_64 : BF16.toUInt64? 0x5F80#16 = none := by decide +kernel
+theorem bf16_toUInt64_two_pow_63 : BF16.toUInt64? 0x5F00#16 = some 0x8000000000000000 := by decide +kernel
 
 end HalfExamples
 

@@ -246,7 +246,9 @@ Notes:
     root as `m · 2^e` (a 128-bit `m`) plus a sticky bit, rounded by its own
     `round_to` (from IEEE 754-2019 §4.3, §7.4–7.6, tininess after rounding)
     with the SDM NaN and exception-priority rules.  Every op, both
-    formats, all six modes.
+    formats, all six modes.  `min max ucomi comi eq lt le unordered`
+    compare by integer keys (the encodings read as sign-magnitude
+    integers, both zeros 0); `cls neg abs` work on the fields.
   - **B**, the host's instructions.  binary16: the binary32 SSE
     instruction on operands widened by `vcvtph2ps`, rounded toward zero
     with the low bit set when inexact (round to odd at 24 ≥ p + 2 bits),
@@ -266,8 +268,17 @@ Notes:
     modes the binary32 result in the same mode truncated to the nested
     bfloat16 grid.  B checks no flags for binary32 → bfloat16, and no
     overflow, underflow or precision for bfloat16; it cannot do
-    `nearestAway` or `odd`.  Checked hardware facts are listed in
-    `docs/SPEC.md` §14 (e.g. `vcvtph2ps` raises no DE).
+    `nearestAway` or `odd`.  `min max ucomi comi eq lt le unordered`:
+    `minss maxss ucomiss comiss cmpss` on the operands widened exactly
+    (`vcvtph2ps` for binary16 numbers, the bits for a binary16 NaN so that
+    it stays signalling, the shift for bfloat16), all flags (binary16 DE by
+    rule); `cls` from binary32 compares (signalling from the widening's
+    IE); `neg abs` by `xorps`/`andps` on the widened value (binary16
+    signalling NaNs skipped).  Without F16C there is no B for binary16:
+    `selfcheck` then prints `SKIP` and exits 77, `half-tests.sh` skips
+    those runs, still comparing `Ref` with A, and fault injection reports
+    those lines as skipped (CI leaves them out).  Checked hardware facts are
+    listed in `docs/SPEC.md` §14 (e.g. `vcvtph2ps` raises no DE).
   - `half-oracle selfcheck` compares A with B; `lake exe halftest`
     compares `Ref` (and, on samples, `Spec`) with A through binary record
     streams.  Compared: result bits exactly (NaN payloads and zero signs
@@ -279,23 +290,30 @@ Notes:
     special values (zeros, subnormal and normal boundaries, one and its
     neighbours, the largest finite values, infinities, quiet and
     signalling NaNs with several payloads) plus 2^16 seeded random pairs,
-    in all six modes; 2^18 random binary32 and binary64 sources for the
+    in all six modes; the same for `min max ucomi comi eq lt le
+    unordered` (which ignore the mode); every input of `cls neg abs`;
+    2^18 random binary32 and binary64 sources for the
     narrowings (biased towards the format's range and rounding
     boundaries); `Spec` against A on 2000 random cases per op and mode,
     and `Spec = Ref` on another 2000; and the A-against-B self-check on
     every unary input and 2^22 random cases per op and SSE mode.
     Nightly (`half-sweeps`, 24 shards): every one of the 2^32 operand
     pairs of `add sub mul div`, and every binary32 source of the narrowing
-    to the format, for both formats in the four SSE modes (40 sweeps of
-    2^32), Ref against A and A against B; plus the CI suite with 2^20
-    pairs and a shard-dependent seed.  `nearestAway` and `odd` are covered
-    exhaustively for unary inputs and by samples for pairs.
+    to the format, for both formats in all six modes (60 sweeps of 2^32),
+    and every operand pair of `min max ucomi comi eq lt le unordered` (16
+    sweeps): Ref against A, and A against B in the SSE modes; plus the CI
+    suite with 2^20 pairs and a shard-dependent seed.  The 76 sweeps are
+    spread over 8 nights (`<slice> 8`), 9 or 10 per night.
   - **Cost** (AMD EPYC 9R14, one core): `Ref` takes about 3.3–4.3 µs
     per binary operation and 1.4–2.3 µs per unary operation or
     conversion; `Spec` about twice that; A and B together about 47 ns per
     case.  One 2^32 sweep is therefore about 4 core-hours for `Ref`
     (about one hour on a 4-core runner) and 3.5 core-minutes for the
-    self-check, and the 40 nightly sweeps about 160 core-hours.
+    self-check.  The comparisons and min/max cost about as much as the
+    arithmetic (a 2^32 sweep of binary16 `min`, Ref against A, measured
+    5.7 core-hours with the oracle stream on the same host), so the 76
+    nightly sweeps are about 300–430 core-hours, 9 or 10 sweeps (about
+    2.2 core-hours per shard of 24) a night.
 * **Known answers.** A few dozen hardware cases, each worked out by hand
   from the Intel SDM, with full outcomes.  They exercise the comparator on
   NaN payloads, flags and trap outcomes independently of the library's

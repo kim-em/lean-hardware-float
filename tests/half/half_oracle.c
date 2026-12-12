@@ -39,9 +39,28 @@
  *    narrowing above (results only); binary64 -> bfloat16 by cvtsd2ss
  *    (rounded to odd, or in the same direction) then that narrowing.
  *    Which bits each B result checks is returned in a mask.
+ *    min, max, the comparisons and classification: the binary32
+ *    instruction (minss, maxss, ucomiss, comiss, cmpss with predicates
+ *    EQ_OQ, LT_OS, LE_OS, UNORD_Q; float compares) on the operands widened
+ *    to binary32 (vcvtph2ps for binary16 numbers, the bits of a binary16
+ *    NaN so that a signalling NaN stays signalling; the shift for
+ *    bfloat16); min and max map the binary32 result back to the operand it
+ *    is.  For binary16 DE is again added by rule; for bfloat16 all flags
+ *    come from the instruction.  neg, abs: the binary32 negation and
+ *    absolute value (xorps, andps), narrowed exactly (binary16 SNaNs, which
+ *    vcvtph2ps would quiet, are skipped).
  *
  * Commands (formats f16 bf16; ops add sub mul div sqrt cvt.f32 cvt.f64
- * from.f32 from.f64; modes rne rdn rup rtz rna rod; numbers in hex):
+ * from.f32 from.f64, and min max ucomi comi eq lt le unordered (binary) and
+ * cls neg abs (unary), which ignore the rounding mode; modes rne rdn rup
+ * rtz rna rod; numbers in hex).  The 16-bit "result" of the new ops: min,
+ * max, neg, abs: the result bits; ucomi, comi: the RFLAGS bits ZF (0x40),
+ * PF (0x04), CF (0x01) (unordered 0x45, less 0x01, equal 0x40, greater 0);
+ * eq, lt, le, unordered: 1 or 0; cls: 0 zero, 1 subnormal, 2 normal,
+ * 3 infinity, 4 quiet NaN, 5 signalling NaN.  Flags: IE for any NaN (comi,
+ * lt, le, min, max) or a signalling NaN only (ucomi, eq, unordered), DE when
+ * no operand is a NaN and some operand is subnormal (SDM 4.9.1.6; Intel SDM
+ * MINSS/MAXSS/UCOMISS/COMISS/CMPSS); none for cls, neg, abs.
  *
  *   stream <fmt> <op> <rm> <start> <count>
  *       For each index i in [start, start + count) write a 4-byte
@@ -65,13 +84,17 @@
  *       (skipped: B has no prediction); at most 20 mismatches are printed.
  *       Exit status 1 on any mismatch, 4 if nothing was checked.  Other
  *       exit statuses: 2 bad arguments, 3 internal or I/O error (never a
- *       mismatch).
+ *       mismatch), 77 if B is unavailable for the whole format (binary16
+ *       without F16C): a line `SKIP ...` is printed, nothing is compared.
  *       A trailing `--fault swap|ulp|nan|flag|zerosign` breaks A on purpose
  *       (fault injection: the comparison must then fail).
  *   eval <fmt> <op> <rm> <a> [<b>]
  *       Print A's and B's results: `A <res> <flags> B <res> <flags> <mask>`.
  *   cpu
  *       Print `C f16c=<0|1> avx512bf16=<0|1> <model name>`.
+ *
+ * Environment: HALF_ORACLE_NO_F16C=1 pretends the CPU has no F16C (to test
+ * the skip path on a machine that has it).
  *
  * The caller's MXCSR is saved and restored around every hardware step; all
  * exceptions stay masked.
@@ -89,7 +112,8 @@ typedef __int128 i128;
 
 enum { IE = 1, DE = 2, ZE = 4, OE = 8, UE = 0x10, PE = 0x20 };
 enum { RNE, RDN, RUP, RTZ, RNA, ROD };
-enum { ADD, SUB, MUL, DIV, SQRT, CVT32, CVT64, FROM32, FROM64 };
+enum { ADD, SUB, MUL, DIV, SQRT, CVT32, CVT64, FROM32, FROM64,
+       MIN, MAX, UCOMI, COMI, EQ, LT, LE, UNORD, CLS, NEG, ABS, NOPS };
 
 typedef struct { int E, P; } fmt_t; /* exponent bits, precision with hidden bit */
 static const fmt_t F16 = {5, 11}, BF16 = {8, 8}, F32 = {8, 24}, F64 = {11, 53};
@@ -322,7 +346,46 @@ static res_t soft_convert(fmt_t src, fmt_t dst, int rm, uint64_t a) {
   return r;
 }
 
-static int arity(int op) { return op <= DIV ? 2 : 1; }
+static int arity(int op) { return op <= DIV || (op >= MIN && op <= UNORD) ? 2 : 1; }
+/* The rounding mode is ignored. */
+static int rmfree(int op) { return op >= MIN; }
+/* The result is a floating-point value (not a comparison or a class). */
+static int fltres(int op) { return op <= MAX || op == NEG || op == ABS; }
+
+/* Comparison by integer keys: the encodings of the non-NaN values of a
+ * format, read as sign-magnitude integers, are ordered as the values,
+ * except that both zeros are 0.  Returns -1, 0, 1, or 2 for unordered. */
+static int soft_cmp(fmt_t f, uint64_t a, uint64_t b) {
+  if (isnan_(f, a) || isnan_(f, b)) return 2;
+  int64_t ka = (int64_t)(a & ~sbit(f)), kb = (int64_t)(b & ~sbit(f));
+  if (sgn(f, a)) ka = -ka;
+  if (sgn(f, b)) kb = -kb;
+  return ka < kb ? -1 : ka > kb;
+}
+static unsigned cmp_rflags(int c) { return c == 2 ? 0x45 : c < 0 ? 0x01 : c == 0 ? 0x40 : 0; }
+
+/* min, max, the comparisons; cls, neg, abs. */
+static res_t soft_misc(fmt_t f, int op, uint64_t a, uint64_t b) {
+  int anynan = isnan_(f, a) || isnan_(f, b), anysnan = issnan(f, a) || issnan(f, b);
+  unsigned d = !anynan && (issub(f, a) || issub(f, b)) ? DE : 0;
+  unsigned qie = anysnan ? IE : 0, sie = anynan ? IE : 0; /* quiet, signalling */
+  int c = soft_cmp(f, a, b);
+  switch (op) {
+    case MIN: return mk(c == -1 ? a : b, sie | d);
+    case MAX: return mk(c == 1 ? a : b, sie | d);
+    case UCOMI: return mk(cmp_rflags(c), qie | d);
+    case COMI: return mk(cmp_rflags(c), sie | d);
+    case EQ: return mk(c == 0, qie | d);
+    case LT: return mk(c == -1, sie | d);
+    case LE: return mk(c == -1 || c == 0, sie | d);
+    case UNORD: return mk(c == 2, qie | d);
+    case CLS:
+      return mk(iszero(f, a) ? 0 : issub(f, a) ? 1 : isinf_(f, a) ? 3 : issnan(f, a) ? 5
+                : isnan_(f, a) ? 4 : 2, 0);
+    case NEG: return mk(a ^ sbit(f), 0);
+    default: return mk(a & ~sbit(f), 0);
+  }
+}
 
 /* Oracle A.  For binary ops x = a << 16 | b. */
 static res_t soft(fmt_t f, int op, int rm, uint64_t x) {
@@ -336,7 +399,8 @@ static res_t soft(fmt_t f, int op, int rm, uint64_t x) {
     case CVT32: return soft_convert(f, F32, rm, x);
     case CVT64: return soft_convert(f, F64, rm, x);
     case FROM32: return soft_convert(F32, f, rm, x);
-    default: return soft_convert(F64, f, rm, x);
+    case FROM64: return soft_convert(F64, f, rm, x);
+    default: return arity(op) == 2 ? soft_misc(f, op, a, b) : soft_misc(f, op, x, 0);
   }
 }
 
@@ -348,6 +412,8 @@ static int have_f16c, have_bf16;
 static void detect_cpu(void) {
   unsigned a, b, c, d;
   if (__get_cpuid(1, &a, &b, &c, &d)) have_f16c = (c >> 29) & 1 && (c >> 28) & 1;
+  const char *no = getenv("HALF_ORACLE_NO_F16C");
+  if (no && *no && strcmp(no, "0")) have_f16c = 0;
   if (__get_cpuid_count(7, 0, &a, &b, &c, &d)) {
     int vl = (b >> 31) & 1, f = (b >> 16) & 1;
     if (__get_cpuid_count(7, 1, &a, &b, &c, &d)) have_bf16 = vl && f && ((a >> 5) & 1);
@@ -494,7 +560,104 @@ out:
   return h;
 }
 
+/* Widen for the comparison instructions: vcvtph2ps for a binary16 number
+ * (exact, no flags), the bits of a binary16 NaN (vcvtph2ps would quiet a
+ * signalling one), the shift for bfloat16. */
+static uint32_t widen_cmp(fmt_t f, uint16_t a) {
+  if (f.P == 8) return (uint32_t)a << 16;
+  if (isnan_(F16, a)) return (uint32_t)sgn(F16, a) << 31 | 0x7F800000u | (uint32_t)frac(F16, a) << 13;
+  return h2s(a);
+}
+
+static uint32_t f32minmax(int op, uint32_t a, uint32_t b) {
+  float x, y;
+  memcpy(&x, &a, 4); memcpy(&y, &b, 4);
+  if (op == MIN) __asm__ volatile("minss %1, %0" : "+x"(x) : "x"(y));
+  else __asm__ volatile("maxss %1, %0" : "+x"(x) : "x"(y));
+  memcpy(&a, &x, 4);
+  return a;
+}
+/* ucomiss/comiss: the RFLAGS bits ZF, PF, CF of comparing a with b. */
+static unsigned f32comi(int op, uint32_t a, uint32_t b) {
+  float x, y;
+  unsigned char z, p, c;
+  memcpy(&x, &a, 4); memcpy(&y, &b, 4);
+  if (op == UCOMI)
+    __asm__ volatile("ucomiss %4, %3\n\tsetz %0\n\tsetp %1\n\tsetc %2"
+                     : "=q"(z), "=q"(p), "=q"(c) : "x"(x), "x"(y) : "cc");
+  else
+    __asm__ volatile("comiss %4, %3\n\tsetz %0\n\tsetp %1\n\tsetc %2"
+                     : "=q"(z), "=q"(p), "=q"(c) : "x"(x), "x"(y) : "cc");
+  return (unsigned)z << 6 | (unsigned)p << 2 | c;
+}
+/* cmpss with predicate EQ_OQ (0), LT_OS (1), LE_OS (2) or UNORD_Q (3). */
+static unsigned f32cmpss(int op, uint32_t a, uint32_t b) {
+  float x, y;
+  memcpy(&x, &a, 4); memcpy(&y, &b, 4);
+  switch (op) {
+    case EQ: __asm__ volatile("cmpss $0, %1, %0" : "+x"(x) : "x"(y)); break;
+    case LT: __asm__ volatile("cmpss $1, %1, %0" : "+x"(x) : "x"(y)); break;
+    case LE: __asm__ volatile("cmpss $2, %1, %0" : "+x"(x) : "x"(y)); break;
+    default: __asm__ volatile("cmpss $3, %1, %0" : "+x"(x) : "x"(y)); break;
+  }
+  memcpy(&a, &x, 4);
+  return a == 0xFFFFFFFFu ? 1 : a == 0 ? 0 : 2; /* 2: not a mask, a mismatch */
+}
+
+/* min, max, the comparisons, cls, neg, abs (no rounding). */
+static hres_t hw_misc(fmt_t f, int op, uint64_t x) {
+  int f16 = f.P == 11;
+  if (f16 && !have_f16c) return hnone();
+  unsigned saved = getcsr();
+  hres_t h = hnone();
+  uint16_t a = (uint16_t)(arity(op) == 2 ? x >> 16 : x), b = (uint16_t)x;
+  env(0);
+  if (arity(op) == 2) {
+    uint32_t wa = widen_cmp(f, a), wb = widen_cmp(f, b);
+    env(0);
+    uint64_t res;
+    if (op == MIN || op == MAX) {
+      uint32_t r = f32minmax(op, wa, wb);
+      res = r == wb ? b : r == wa ? a : 0x10000; /* 0x10000: neither operand */
+    } else if (op == UCOMI || op == COMI) res = f32comi(op, wa, wb);
+    else res = f32cmpss(op, wa, wb);
+    unsigned fl = flags();
+    if (f16 && !isnan_(F16, a) && !isnan_(F16, b) && (issub(F16, a) || issub(F16, b)))
+      fl |= DE; /* binary16 subnormals are binary32 normals: by rule */
+    h = hmk(res, fl, 0x3F);
+  } else if (op == CLS) {
+    /* the class from binary32 compares; signalling: the widening (binary16)
+     * or cvtss2sd (bfloat16) raises invalid */
+    uint32_t w = f16 ? h2s(a) : (uint32_t)a << 16;
+    if (!f16) (void)cvtss2sd(w);
+    unsigned ie = flags() & IE;
+    float v, mn = f16 ? 0x1p-14f : 0x1p-126f;
+    memcpy(&v, &w, 4);
+    env(0);
+    unsigned c = v != v ? (ie ? 5 : 4) : v == 0.0f ? 0
+               : (v == __builtin_inff() || v == -__builtin_inff()) ? 3
+               : __builtin_fabsf(v) < mn ? 1 : 2;
+    h = hmk(c, 0, 0);
+  } else { /* NEG, ABS */
+    if (f16 && issnan(F16, a)) goto out;
+    uint32_t w = f16 ? h2s(a) : (uint32_t)a << 16;
+    float v;
+    memcpy(&v, &w, 4);
+    env(0);
+    __asm__ volatile("" : "+x"(v)); /* keep the operation at run time */
+    v = op == NEG ? -v : __builtin_fabsf(v);
+    __asm__ volatile("" : "+x"(v));
+    memcpy(&w, &v, 4);
+    uint64_t res = f16 ? s2h(w, 0) : w >> 16;
+    h = hmk(res, flags(), 0x3F);
+  }
+out:
+  setcsr(saved);
+  return h;
+}
+
 static hres_t hw(fmt_t f, int op, int rm, uint64_t x) {
+  if (rmfree(op)) return hw_misc(f, op, x);
   if (op <= SQRT) return hw_half_op(f, op, rm, x);
   if (rm == RNA || rm == ROD) return hnone();
   int rc = hw_rc(rm);
@@ -589,7 +752,7 @@ static uint64_t splitmix(uint64_t *s) {
  * rounding boundary, plus some special values and uniform patterns. */
 static uint64_t rand_operand(fmt_t f, int op, uint64_t *s) {
   uint64_t r = splitmix(s);
-  if (op <= DIV) return r & 0xFFFFFFFF;
+  if (arity(op) == 2) return r & 0xFFFFFFFF;
   if (op != FROM32 && op != FROM64) return r & 0xFFFF;
   fmt_t S = op == FROM32 ? F32 : F64;
   int fb = S.P - 1;
@@ -651,8 +814,9 @@ static int parse_fmt(const char *s, fmt_t *f) {
   return 0;
 }
 static int parse_op(const char *s) {
-  static const char *names[] = {"add", "sub", "mul", "div", "sqrt", "cvt.f32", "cvt.f64", "from.f32", "from.f64"};
-  for (int i = 0; i < 9; i++) if (!strcmp(s, names[i])) return i;
+  static const char *names[] = {"add", "sub", "mul", "div", "sqrt", "cvt.f32", "cvt.f64", "from.f32", "from.f64",
+                                "min", "max", "ucomi", "comi", "eq", "lt", "le", "unordered", "cls", "neg", "abs"};
+  for (int i = 0; i < NOPS; i++) if (!strcmp(s, names[i])) return i;
   return -1;
 }
 static int parse_rm(const char *s) {
@@ -678,6 +842,8 @@ static res_t soft_faulty(fmt_t f, int op, int rm, uint64_t x) {
   fmt_t d = op == CVT32 ? F32 : op == CVT64 ? F64 : f;
   if (!strcmp(fault, "swap") && arity(op) == 2) x = (x & 0xFFFF) << 16 | (x >> 16 & 0xFFFF);
   res_t r = soft(f, op, rm, x);
+  /* For a comparison or a class, only swap and flag apply. */
+  if (!fltres(op)) { if (!strcmp(fault, "flag")) r.fl ^= PE; return r; }
   if (!strcmp(fault, "ulp") && !isnan_(d, r.bits) && !isinf_(d, r.bits) && !iszero(d, r.bits)) r.bits++;
   /* a wrong payload: keep sign and quiet bit, and keep it a NaN */
   if (!strcmp(fault, "nan") && isnan_(d, r.bits)) r.bits ^= isnan_(d, r.bits ^ 1) ? 1 : 2;
@@ -793,6 +959,10 @@ int main(int argc, char **argv) {
     int nt = argc > ai ? atoi(argv[ai]) : 1;
     if (nt < 1) nt = 1;
     if (nt > 512) nt = 512;
+    if (f.P == 11 && !have_f16c) {
+      printf("SKIP selfcheck %s %s %s: no F16C, so no hardware oracle for binary16\n", argv[2], argv[3], argv[4]);
+      return fflush(stdout) ? 3 : 77;
+    }
     job_t jobs[512];
     pthread_t th[512];
     uint64_t per = (count + nt - 1) / nt;

@@ -49,6 +49,22 @@ half-sweep-bf16 | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --
 # results and IE/DE/ZE only, so `flag` applies to binary16).
 half-selfcheck-f16 | swap ulp nan flag zerosign | .lake/half/half-oracle selfcheck f16 sub rdn 3c000000 10000 4
 half-selfcheck-bf16 | swap ulp nan zerosign | .lake/half/half-oracle selfcheck bf16 sub rdn 3f800000 10000 4
+# The ops without rounding, and the non-SSE modes, against the oracle: min
+# (a = 1.0: NaN and zero second operands are returned), max (a = -0, so
+# +0 is returned unchanged), the comparisons and predicates (only swap and
+# flag apply to a non-float result; eq and unordered are symmetric, so
+# swap cannot apply to them), classification (flag only), and round to odd.
+half-sweep-min | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --fmt f16 --op min --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-max-bf16 | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --fmt bf16 --op max --start 0x80000000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-ucomi | swap flag | .lake/build/bin/halftest sweep --fmt bf16 --op ucomi --start 0x3f800000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-lt | swap flag | .lake/build/bin/halftest sweep --fmt f16 --op lt --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-eq | flag | .lake/build/bin/halftest sweep --fmt bf16 --op eq --start 0x3f800000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-cls | flag | .lake/build/bin/halftest sweep --fmt f16 --op cls --shards 4 --max-report 3
+half-sweep-rod | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --fmt f16 --op sub --rm rod --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+half-selfcheck-f16-min | swap ulp nan flag zerosign | .lake/half/half-oracle selfcheck f16 min rne 3c000000 10000 4
+half-selfcheck-f16-comi | swap flag | .lake/half/half-oracle selfcheck f16 comi rne 3c000000 10000 4
+half-selfcheck-bf16-max | swap ulp nan flag zerosign | .lake/half/half-oracle selfcheck bf16 max rne 80000000 10000 4
+half-selfcheck-bf16-le | swap flag | .lake/half/half-oracle selfcheck bf16 le rne 3f800000 10000 4
 # Literal parsing and printing against glibc (needs `make -C tests/literals`;
 # the build job).  The fault is applied to the library results: every
 # conversion result of littest (bits and flags), and the bit pattern given

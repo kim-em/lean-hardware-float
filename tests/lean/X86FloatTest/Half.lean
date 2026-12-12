@@ -15,7 +15,11 @@ AVX512-BF16) that the C program compares with A itself (`selfcheck`).
 The model under test is `Ref` (proved equal to `Spec` in
 `X86Float/Ref/Correct.lean`), which is fast enough to sweep all 2^32 pairs;
 `Spec` itself is compared with the oracle on a seeded sample, and with
-`Ref` on another.
+`Ref` on another.  The IEEE predicates `eq lt le unordered` have no `Ref`
+form: under `Ref` they are read off `Ref.ucomi`/`Ref.comi` (as `Spec.eq`
+etc. are defined from `Spec.cmp` with the `ucomi`/`comi` flags), and the
+`Spec` sample runs `Spec.eq` etc. themselves.  Classification, `neg` and
+`abs` are the `Spec` (bit-level) definitions under both.
 
 Contract (tests/ORACLES.md): result bits including NaN payloads and zero
 signs, and all six flags, in all six rounding modes.
@@ -30,19 +34,44 @@ inductive HOp where
   | cvt32 | cvt64
   /-- From binary32 / binary64. -/
   | from32 | from64
+  /-- SSE `min`/`max`. -/
+  | min | max
+  /-- `ucomi`/`comi`: the result is the RFLAGS bits (`Spec.Cmp.rflags`). -/
+  | ucomi | comi
+  /-- IEEE predicates: the result is `1` or `0`. -/
+  | eq | lt | le | unord
+  /-- Classification: the result is the class index (`clsIndex`). -/
+  | cls
+  /-- Sign-bit operations. -/
+  | neg | abs
 deriving DecidableEq, Repr, Inhabited
 
-def HOp.all : List HOp := [.add, .sub, .mul, .div, .sqrt, .cvt32, .cvt64, .from32, .from64]
+def HOp.all : List HOp :=
+  [.add, .sub, .mul, .div, .sqrt, .cvt32, .cvt64, .from32, .from64,
+   .min, .max, .ucomi, .comi, .eq, .lt, .le, .unord, .cls, .neg, .abs]
 
 def HOp.name : HOp → String
   | .add => "add" | .sub => "sub" | .mul => "mul" | .div => "div" | .sqrt => "sqrt"
   | .cvt32 => "cvt.f32" | .cvt64 => "cvt.f64" | .from32 => "from.f32" | .from64 => "from.f64"
+  | .min => "min" | .max => "max" | .ucomi => "ucomi" | .comi => "comi"
+  | .eq => "eq" | .lt => "lt" | .le => "le" | .unord => "unordered"
+  | .cls => "cls" | .neg => "neg" | .abs => "abs"
 
 def HOp.ofString? (s : String) : Option HOp := HOp.all.find? (·.name == s)
 
 def HOp.binary : HOp → Bool
-  | .add | .sub | .mul | .div => true
+  | .add | .sub | .mul | .div | .min | .max | .ucomi | .comi | .eq | .lt | .le | .unord => true
   | _ => false
+
+/-- The operation ignores the rounding mode (checked in one mode only). -/
+def HOp.rmFree : HOp → Bool
+  | .min | .max | .ucomi | .comi | .eq | .lt | .le | .unord | .cls | .neg | .abs => true
+  | _ => false
+
+/-- The result is a floating-point value (not a comparison or a class), so
+the value faults (`ulp`, `nan`, `zerosign`) apply. -/
+def HOp.floatResult (op : HOp) : Bool :=
+  !(op matches .ucomi | .comi | .eq | .lt | .le | .unord | .cls)
 
 /-- A 16-bit format under test. -/
 structure HFmt where
@@ -69,13 +98,42 @@ def rmOfName? (s : String) : Option RoundingMode := modes.find? (rmName · == s)
 
 /-! ## The model -/
 
+/-- The operations under test: an `Impl` and the predicates, which have no
+`Impl` field. -/
+structure HImpl where
+  base : Impl
+  eq : (f : Format) → Bits f → Bits f → Bool × Flags
+  lt : (f : Format) → Bits f → Bits f → Bool × Flags
+  le : (f : Format) → Bits f → Bits f → Bool × Flags
+  unord : (f : Format) → Bits f → Bits f → Bool × Flags
+
+def specH : HImpl := ⟨specImpl, Spec.eq, Spec.lt, Spec.le, Spec.unordered⟩
+
+/-- The predicates from `Ref.ucomi` (quiet) and `Ref.comi` (signalling). -/
+def refH : HImpl where
+  base := refImpl
+  eq f a b := let r := Ref.ucomi f a b; (r.1 == .eq, r.2)
+  lt f a b := let r := Ref.comi f a b; (r.1 == .lt, r.2)
+  le f a b := let r := Ref.comi f a b; (r.1 == .lt || r.1 == .eq, r.2)
+  unord f a b := let r := Ref.ucomi f a b; (r.1 == .unordered, r.2)
+
+/-- The class index of the oracle: zero, subnormal, normal, infinity, quiet
+NaN, signalling NaN. -/
+def clsIndex : FpClass → UInt64
+  | .zero => 0 | .subnormal => 1 | .normal => 2 | .infinite => 3 | .qnan => 4 | .snan => 5
+
 @[inline] def outR {g : Format} (r : Bits g × Flags) : UInt64 × UInt8 :=
   (r.1.toNat.toUInt64, r.2.toNat.toUInt8)
+@[inline] def outC (r : Spec.Cmp × Flags) : UInt64 × UInt8 :=
+  (r.1.rflags.toUInt64, r.2.toNat.toUInt8)
+@[inline] def outB (r : Bool × Flags) : UInt64 × UInt8 :=
+  (if r.1 then 1 else 0, r.2.toNat.toUInt8)
 
 /-- The operands of an index: `a = x >>> 16`, `b = x &&& 0xFFFF` for binary
 ops, otherwise `x` is the source bits. -/
-@[inline] def eval (I : Impl) (h : HFmt) (op : HOp) (rm : RoundingMode) (x : UInt64) :
+@[inline] def eval (H : HImpl) (h : HFmt) (op : HOp) (rm : RoundingMode) (x : UInt64) :
     UInt64 × UInt8 :=
+  let I := H.base
   let f := h.f
   let a : Bits f := BitVec.ofNat _ (if op.binary then (x >>> 16) &&& 0xFFFF else x).toNat
   let b : Bits f := BitVec.ofNat _ (x &&& 0xFFFF).toNat
@@ -89,6 +147,17 @@ ops, otherwise `x` is the source bits. -/
   | .cvt64 => outR (I.convert f Format.binary64 rm a)
   | .from32 => outR (I.convert Format.binary32 f rm (BitVec.ofNat _ x.toNat))
   | .from64 => outR (I.convert Format.binary64 f rm (BitVec.ofNat _ x.toNat))
+  | .min => outR (I.min f a b)
+  | .max => outR (I.max f a b)
+  | .ucomi => outC (I.ucomi f a b)
+  | .comi => outC (I.comi f a b)
+  | .eq => outB (H.eq f a b)
+  | .lt => outB (H.lt f a b)
+  | .le => outB (H.le f a b)
+  | .unord => outB (H.unord f a b)
+  | .cls => (clsIndex (Bits.cls a), 0)
+  | .neg => (Spec.neg f a |>.toNat.toUInt64, 0)
+  | .abs => (Spec.abs f a |>.toNat.toUInt64, 0)
 
 /-! ## Raw classification (for fault injection) -/
 
@@ -103,7 +172,7 @@ def rawIsFiniteNonzero (g : Format) (r : UInt64) : Bool :=
   rawExp g r != 2 ^ g.e - 1 && !rawIsZero g r
 
 /-- The model with a fault variant applied (`X86FloatTest.FaultKind`). -/
-def faulty (k : FaultKind) (I : Impl) (h : HFmt) (op : HOp) (rm : RoundingMode) (x : UInt64) :
+def faulty (k : FaultKind) (I : HImpl) (h : HFmt) (op : HOp) (rm : RoundingMode) (x : UInt64) :
     UInt64 × UInt8 :=
   let base := eval I h op rm x
   let d := op.dst h
@@ -111,6 +180,10 @@ def faulty (k : FaultKind) (I : Impl) (h : HFmt) (op : HOp) (rm : RoundingMode) 
   | .none => base
   | .swap =>
     if op.binary then eval I h op rm (((x &&& 0xFFFF) <<< 16) ||| ((x >>> 16) &&& 0xFFFF)) else base
+  | .flag => (base.1, base.2 ^^^ 0x20)
+  -- a comparison or a class: only `swap` and `flag` apply
+  | _ => if !op.floatResult then base else
+  match k with
   | .ulp => if rawIsFiniteNonzero d base.1 then (base.1 + 1, base.2) else base
   | .nanPayload =>
     if !rawIsNaN d base.1 then base else
@@ -120,8 +193,8 @@ def faulty (k : FaultKind) (I : Impl) (h : HFmt) (op : HOp) (rm : RoundingMode) 
         (ops.find? fun y => rawIsNaN s y && (y ||| rawQuiet s) != base.1).map (· ||| rawQuiet s)
       else none
     (alt.getD (base.1 ^^^ 1), base.2)
-  | .flag => (base.1, base.2 ^^^ 0x20)
   | .zeroSign => if rawIsZero d base.1 then (base.1 ^^^ rawSign d, base.2) else base
+  | _ => base
 
 /-! ## Talking to the oracle -/
 
@@ -203,9 +276,9 @@ def sweepRange (oracle : System.FilePath) (model : UInt64 → UInt64 × UInt8) (
 
 /-- The oracle's `list` command (24-byte records: operand, result, flags). -/
 def listCheck (oracle : System.FilePath) (model : UInt64 → UInt64 × UInt8) (h : HFmt) (op : HOp)
-    (rm : RoundingMode) (gen : Array String) (maxReport : Nat) : IO Stats := do
+    (rm : RoundingMode) (gen : Array String) (expected : Nat) (maxReport : Nat) : IO Stats := do
   let args := #["list", h.name, op.name, rmName rm] ++ gen
-  let (st, _) ← withRecords oracle args 24 fun st buf i =>
+  let (st, n) ← withRecords oracle args 24 fun st buf i =>
     let x := readU64 buf i
     let er := readU64 buf (i + 8)
     let efl := readU64 buf (i + 16)
@@ -215,15 +288,24 @@ def listCheck (oracle : System.FilePath) (model : UInt64 → UInt64 × UInt8) (h
     { st with failures := st.failures + 1,
               log := if st.log.size < maxReport then st.log.push (mismatch oracle h op rm x er efl got)
                      else st.log }
+  if n != expected then
+    return { st with errors := st.errors + 1,
+                     log := st.log.push s!"ERROR: oracle {args} returned {n} of {expected} records" }
   return st
+
+/-- The number of records of the oracle's `list edge` (64 special values,
+`tests/half/half_oracle.c`, `edge_values`): every pair for binary ops. -/
+def edgeCount (op : HOp) : Nat := if op.binary then 64 * 64 else 64
 
 /-- A random operand index for `op` from the Lean generator (for the
 `Spec = Ref` sample, which needs no oracle). -/
 def randOperand (op : HOp) (g : Rng) : UInt64 × Rng :=
   let (r, g) := g.next
   match op with
-  | .add | .sub | .mul | .div | .from32 => (r &&& 0xFFFFFFFF, g)
-  | .sqrt | .cvt32 | .cvt64 => (r &&& 0xFFFF, g)
+  | .from32 => (r &&& 0xFFFFFFFF, g)
+  | .sqrt | .cvt32 | .cvt64 | .cls | .neg | .abs => (r &&& 0xFFFF, g)
+  | .add | .sub | .mul | .div | .min | .max | .ucomi | .comi | .eq | .lt | .le | .unord =>
+    (r &&& 0xFFFFFFFF, g)
   | .from64 =>
     -- exponent near the 16-bit formats' range half of the time
     let (r2, g) := g.next

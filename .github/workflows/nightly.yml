@@ -150,11 +150,15 @@ jobs:
 
   half-sweeps:
     # Every operand pair of add/sub/mul/div and every binary32 input of the
-    # narrowing, for binary16 and bfloat16 in the four SSE modes: 40 sweeps
-    # of 2^32, about 160 core-hours at ~3.3 us per Ref evaluation (measured
-    # on AMD Zen 4; see tests/ORACLES.md), so about 1.7 hours per shard on
-    # a 4-core runner, more on slower runners.  To spread the coverage over N nights instead,
-    # pass "<slice> <N>" with slice = run_number mod N to half-tests.sh.
+    # narrowing, for binary16 and bfloat16 in all six modes (60 sweeps of
+    # 2^32; A against the hardware oracle only in the four SSE modes), and
+    # every operand pair of min/max/ucomi/comi/eq/lt/le/unordered (16
+    # sweeps): 76 sweeps, about 300-430 core-hours at ~3.3-4.7 us per
+    # case (AMD Zen 4; see tests/ORACLES.md).  "<slice> 8" runs 9 or 10 of
+    # them a night (full coverage every 8 nights): about 2.2 core-hours per
+    # shard, i.e. about 35 minutes on a 4-core runner plus the CI suite,
+    # more on slower runners.  Without F16C, half-tests.sh skips only
+    # the binary16 hardware self-check.
     name: exhaustive binary16/bfloat16 sweeps (shard ${{ matrix.shard }}/24)
     runs-on: ubuntu-latest
     timeout-minutes: 345
@@ -182,7 +186,7 @@ jobs:
       - name: Build
         run: lake build halftest && make -C tests/half
       - name: Sweep
-        # One eighth of the 40 sweeps each night; full coverage every 8 nights.
+        # One eighth of the 76 sweeps each night; full coverage every 8 nights.
         run: SEED=${{ github.run_number }} ./scripts/half-tests.sh nightly ${{ matrix.shard }} 24 $(( ${{ github.run_number }} % 8 )) 8
 
   literals-long:

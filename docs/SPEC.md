@@ -781,8 +781,17 @@ isInf isZero isFinite isSubnormal toRat? defaultNaN`), and conversions:
   to binary16 is **not** binary64 → binary32 → binary16). NaNs keep the
   sign and the top fraction bits, and are quieted. Flags as in §2–§3.
 
-Integer conversions and `cvtt` have no x86 instruction at these widths and
-are not exposed (`Spec.ofInt`, `Spec.toInt?` and `Spec.cvtt` are generic).
+- `ofInt32With rm`, `ofInt64With rm`, `ofUInt32With rm`, `ofUInt64With rm`
+  (and the nearest-even `ofInt32`, …): integer to float, `Spec.ofInt` at
+  this format, rounded in mode `rm` with the flags of §2–§3 (binary16
+  overflows from 65520 upward in nearest-even);
+- `toInt32?`, `toInt64?`, `toUInt32?`, `toUInt64?`: the specification form
+  of float to integer, `Spec.toInt?` (truncation; `none` for a NaN, an
+  infinity or an out-of-range truncated value), as for `F32`/`F64`.
+
+There is no x86 instruction behind the integer conversions at these
+widths. The x86 form `cvtt` (integer indefinite value) is not exposed,
+since it is defined by `cvttss2si`/`cvttsd2si` (`Spec.cvtt` is generic).
 `EnvOps` is generic as well, but its rules (DAZ, FTZ, faults) are only
 hardware-checked for binary32 and binary64.
 
@@ -808,13 +817,22 @@ Zen 4:
 - **`vcvtneps2bf16`** gives the bits of `BF16.ofF32With .nearestEven` for
   every normal, infinite and NaN source. It raises no flags, ignores
   MXCSR, and treats subnormal sources as zero.
+- **`min`, `max`, `ucomi`, `comi`, `eq`, `lt`, `le`, `unordered`** equal
+  `minss`, `maxss`, `ucomiss`, `comiss` and `cmpss` (predicates `EQ_OQ`,
+  `LT_OS`, `LE_OS`, `UNORD_Q`) on the operands widened exactly to binary32
+  (a binary16 signalling NaN kept signalling), with `min`/`max` returning
+  the operand the instruction returns: result and flags, with DE from the
+  instruction for bfloat16 and by the rule of §3 for binary16. Checked on
+  2²² random pairs per op in CI and on every pair in the nightly sweeps.
 
 ### Bit examples
 
 Each row is a theorem in `X86Float/APIHalf.lean` (namespace
-`X86Float.HalfExamples`), checked by the kernel with `decide +kernel`, and
-agrees with the independent oracle of `tests/half`. Flags are MXCSR bits
-0–5, in hex.
+`X86Float.HalfExamples`), checked by the kernel with `decide +kernel`. The
+arithmetic and format-conversion rows also agree with the independent
+oracle of `tests/half`; the integer-conversion rows are the generic
+`Spec.ofInt`/`Spec.toInt?`, tested at every format by the tiny-format and
+binary32/binary64 harnesses. Flags are MXCSR bits 0–5, in hex.
 
 | Operation | Operands | Result | Flags | Why it matters |
 |---|---|---|---|---|
@@ -838,6 +856,18 @@ agrees with the independent oracle of `tests/half`. Flags are MXCSR bits
 | `BF16.ofF32With .nearestEven` | `3F818000` | `3F82` | 20 | 1 + 3·2⁻⁸: ties to even, upward |
 | `BF16.ofF32With .nearestEven` | `7F800001` (SNaN) | `7FC0` | 01 | quieted; the low payload bits are dropped |
 | `BF16.toF32With` | `0001` | `00010000` | 02 | widening is `a <<< 16`; DE for a subnormal |
+| `F16.ofInt32With .nearestEven` | `1` | `3C00` | 00 | integer to float |
+| `F16.ofInt32With .nearestEven` | `-2049` | `E800` | 20 | ties to even |
+| `F16.ofUInt64With .nearestEven` | `65520` | `7C00` | 28 | overflow (toward zero: `7BFF`, 20) |
+| `F16.toInt32?` | `7C00` | `none` | | infinity |
+| `F16.toInt32?` | `C100` (−2.5) | `some (-2)` | | truncation |
+| `F16.toUInt32?` | `BC00` (−1) | `none` | | out of range |
+| `BF16.ofInt32With .nearestEven` | `1` | `3F80` | 00 | integer to float |
+| `BF16.ofUInt32With .nearestEven` | `257` | `4380` | 20 | ties to even |
+| `BF16.ofUInt64` | `2⁶⁴ − 1` | `5F80` | | rounds to 2⁶⁴ |
+| `BF16.toUInt32?` | `BF00` (−0.5) | `some 0` | | truncates into range |
+| `BF16.toInt32?`, `BF16.toInt64?` | `4F00` (2³¹) | `none`, `some 2³¹` | | the `Int32` range |
+| `BF16.toUInt64?` | `5F80` (2⁶⁴) | `none` | | the `UInt64` range |
 
 ## 15. The C view — `X86Float/C.lean`
 
