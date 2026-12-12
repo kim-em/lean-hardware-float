@@ -759,6 +759,26 @@ theorem sqrt_pos_finite (ha : a.isFinite = true) (ha0 : a.isZero = false) (hs : 
   rw [sqrt_table]
   simp [ha0, hs, Bits.isInf_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isFinite ha]
 
+/-- Finite arithmetic for `fma`: three finite operands (so no NaN and no
+`0 × ∞` case) give the single rounding of the exact `x * y + z`.  An exact
+zero result has the sign of the product `x.sign != y.sign` when the product
+is zero, `z` is a zero, and the two signs agree; otherwise the sum is an
+exact zero of opposite-signed or nonzero terms and is `-0` exactly in round
+down.  The denormal flag is that of the three operands. -/
+theorem fma_finite {x y z : Bits f} (hx : x.isFinite = true) (hy : y.isFinite = true)
+    (hz : z.isFinite = true) :
+    fma f rm x y z =
+      ((finite f rm ((decode x).rat * (decode y).rat + (decode z).rat)
+          (if (decode x).rat * (decode y).rat = 0 && z.isZero && (x.sign != y.sign) == z.sign
+           then x.sign != y.sign else rm == .down)).1,
+       (finite f rm ((decode x).rat * (decode y).rat + (decode z).rat)
+          (if (decode x).rat * (decode y).rat = 0 && z.isZero && (x.sign != y.sign) == z.sign
+           then x.sign != y.sign else rm == .down)).2 ||| denormalFlag f [x, y, z]) := by
+  rw [fma_table]
+  simp [Bits.isInf_eq_false_of_isFinite hx, Bits.isInf_eq_false_of_isFinite hy,
+    Bits.isInf_eq_false_of_isFinite hz, Bits.isNaN_eq_false_of_isFinite hx,
+    Bits.isNaN_eq_false_of_isFinite hy, Bits.isNaN_eq_false_of_isFinite hz]
+
 theorem convert_nan (src dst : Format) (rm : RoundingMode) {a : Bits src} (ha : a.isNaN = true) :
     convert src dst rm a = NaN.convert src dst a := by
   rw [convert_table]; simp [ha]
