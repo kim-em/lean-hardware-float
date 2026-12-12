@@ -12,8 +12,8 @@ import X86Float.Fast.RtoArith
 `fmaU` computes all of `Ref.fma` in `UInt64` arithmetic (`fmaU_eq`), with
 no fallback to the reference.  NaN, infinite and zero operands follow the
 case split of `Ref.fma` (`fmaSpecU`): NaN propagation in the order `x`,
-`y`, `z` with quieting, invalid for a signalling operand and for
-`0 × ∞ + qNaN` (`Spec.fmaZeroInfQNaNInvalid`); `0 × ∞` and `∞ - ∞` give the
+`y`, `z` with quieting, invalid only for a signalling operand (so
+`0 × ∞ + qNaN` raises none, SDM Vol. 1 Table 14-17); `0 × ∞` and `∞ - ∞` give the
 default NaN; a zero addend with a finite nonzero product is the rounded
 product (`mulU`).
 
@@ -377,10 +377,7 @@ nonzero product is the rounded product (`mulU`); a zero product with a
 finite nonzero addend is the addend, rounded (exactly) by `roundCore`. -/
 def fmaSpecU (f : Format) (C : Consts) (rm : RoundingMode) (ux uy uz : UInt64) : UInt64 × Flags :=
   let zeroInf := (isZeroU C ux && isInfU C uy) || (isInfU C ux && isZeroU C uy)
-  if isNaNU C ux || isNaNU C uy || isNaNU C uz then
-    let r := nan3U C ux uy uz
-    if zeroInf && isQNaNU C uz && Spec.fmaZeroInfQNaNInvalid then (r.1, { r.2 with invalid := true })
-    else r
+  if isNaNU C ux || isNaNU C uy || isNaNU C uz then nan3U C ux uy uz
   else if zeroInf then (defNaNU C, { invalid := true })
   else
     let ps := signU C ux != signU C uy
@@ -452,13 +449,11 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
       (fmaSpecU f (Consts.of f) rm x.toNat.toUInt64 y.toNat.toUInt64 z.toNat.toUInt64).2) =
       Ref.fma f rm x y z := by
   unfold fmaSpecU
-  simp only [isNaNU_eq hf, isZeroU_eq hf, isInfU_eq hf, isQNaNU_eq hf, signU_eq hf, isSubU_eq hf]
+  simp only [isNaNU_eq hf, isZeroU_eq hf, isInfU_eq hf, signU_eq hf, isSubU_eq hf]
   unfold Ref.fma
   simp only [sign_decode]
   by_cases hn : (x.isNaN || y.isNaN || z.isNaN) = true
   · rw [ite_eq_left hn, propagate3_some hf x y z hn]
-    simp only
-    split <;> rfl
   · have hx : x.isNaN = false := by simp_all
     have hy : y.isNaN = false := by simp_all
     have hz : z.isNaN = false := by simp_all

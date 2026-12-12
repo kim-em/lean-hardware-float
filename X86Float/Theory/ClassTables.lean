@@ -587,7 +587,8 @@ theorem sqrt_table (a : Bits f) :
 /-- The class table of `fma x y z` (`x * y + z`).  With `zeroInf` the
 `0 × ∞` condition and `ps` the sign of the product:
 * some NaN operand: the first NaN in the order `x, y, z`, quieted; invalid iff
-  some operand is a signalling NaN, or `zeroInf` with `z` a quiet NaN;
+  some operand is a signalling NaN (so `0 × ∞ + qNaN` raises none; Intel
+  SDM Vol. 1 §14.5.2, Table 14-17);
 * `zeroInf`: invalid (default NaN);
 * an infinite product: `∞ + (−∞)` is invalid, otherwise the infinity of sign
   `ps`;
@@ -598,7 +599,7 @@ theorem fma_table (x y z : Bits f) :
       let zeroInf := (x.isZero && y.isInf) || (x.isInf && y.isZero)
       if x.isNaN || y.isNaN || z.isNaN then
         (NaN.quiet (if x.isNaN then x else if y.isNaN then y else z),
-          { invalid := x.isSNaN || y.isSNaN || z.isSNaN || (zeroInf && z.isQNaN) })
+          { invalid := x.isSNaN || y.isSNaN || z.isSNaN })
       else if zeroInf then NaN.invalid f
       else if x.isInf || y.isInf then
         (if z.isInf && z.sign != (x.sign != y.sign) then NaN.invalid f
@@ -614,22 +615,14 @@ theorem fma_table (x y z : Bits f) :
   rw [NaN.propagate_three, ← decode_sign x, ← decode_sign y, ← decode_sign z]
   have e1 : ∀ c : Bits f, (decode c).isZero = c.isZero := fun _ => rfl
   have e2 : ∀ c : Bits f, (decode c).isInf = c.isInf := fun _ => rfl
-  have e3 : ∀ c : Bits f, (decode c).isQNaN = c.isQNaN := fun _ => rfl
-  simp only [e1, e2, e3, fmaZeroInfQNaNInvalid]
-  have hzi : ∀ c : Bits f, c.isNaN = true → c.isZero = false ∧ c.isInf = false := by
-    intro c hc; unfold Bits.isNaN at hc; unfold Bits.isZero Bits.isInf
-    cases hx : decode c <;> simp_all [Value.isNaN, Value.isZero, Value.isInf, Value.cls]
-    split <;> simp
+  simp only [e1, e2]
   cases hx : x.isNaN
   · cases hy : y.isNaN
     · cases hz : z.isNaN
       · simp
       · simp [hx, hy, Bits.isSNaN_of_not_isNaN]
-        split <;> simp_all
-    · have := hzi y hy
-      simp [hx, this, Bits.isSNaN_of_not_isNaN]
-  · have := hzi x hx
-    simp [this]
+    · simp [hx, Bits.isSNaN_of_not_isNaN]
+  · simp
 
 /-! ## Conversion between formats -/
 

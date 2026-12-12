@@ -52,7 +52,11 @@ milestones 4 and 5 PR.
 
 ## Waiting on
 
-(nothing)
+- End-to-end consumer checks (PLAN.md, Consumer requirements: masked
+  `addsd` through Kraken's semantics including preserved upper bits; one C
+  conversion with its defined-input precondition) — deferred; needs the
+  scalar SSE semantics on the Kraken fork from lean-x86-64-asm (cross-repo
+  issue: https://github.com/kim-em/lean-x86-64-asm/issues/8)
 
 ## Notes for consumers
 
