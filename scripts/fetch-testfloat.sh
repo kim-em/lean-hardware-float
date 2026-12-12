@@ -3,6 +3,7 @@
 # pinned commits.  Git commit hashes are content hashes, so checking out an
 # exact commit and verifying HEAD pins the sources.  Output:
 #   .lake/testfloat/testfloat_gen
+#   .lake/testfloat/testfloat_gen.stamp  (the revisions it was built from)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SOFTFLOAT_SHA=7ba7965422693f5f45b41378481f25916673d3b1
@@ -22,10 +23,18 @@ fetch() { # repo sha dir
 }
 fetch berkeley-softfloat-3 "$SOFTFLOAT_SHA" berkeley-softfloat-3
 fetch berkeley-testfloat-3 "$TESTFLOAT_SHA" berkeley-testfloat-3
-if [[ ! -x "$dest/testfloat_gen" ]]; then
+# The binary is tied to the revisions it was built from by a stamp file next
+# to it; a change to either pin forces a clean rebuild.
+stamp="$dest/testfloat_gen.stamp"
+want="softfloat=$SOFTFLOAT_SHA testfloat=$TESTFLOAT_SHA"
+if [[ ! -x "$dest/testfloat_gen" || "$(cat "$stamp" 2>/dev/null)" != "$want" ]]; then
+  rm -f "$dest/testfloat_gen" "$stamp"
+  make -s -C "$dest/berkeley-softfloat-3/build/Linux-x86_64-GCC" clean >/dev/null
+  make -s -C "$dest/berkeley-testfloat-3/build/Linux-x86_64-GCC" clean >/dev/null
   make -s -C "$dest/berkeley-softfloat-3/build/Linux-x86_64-GCC" -j"$(nproc)" >/dev/null
   make -s -C "$dest/berkeley-testfloat-3/build/Linux-x86_64-GCC" -j"$(nproc)" testfloat_gen >/dev/null
   cp "$dest/berkeley-testfloat-3/build/Linux-x86_64-GCC/testfloat_gen" "$dest/testfloat_gen"
+  echo "$want" > "$stamp"
 fi
 "$dest/testfloat_gen" -n 46464 f64_add >/dev/null
 echo "testfloat_gen ready: $dest/testfloat_gen"
