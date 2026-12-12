@@ -18,6 +18,8 @@ operand quieted (`NaN.propagate`, `NaN.convert`) or the default NaN
 * `Spec.add_isSNaN` … `Spec.fma_isSNaN`, `Spec.convert_isSNaN`: the result of
   `add sub mul div sqrt fma convert` is never a signalling NaN, in every
   rounding mode;
+* `Spec.convert_self`: a same-format conversion of a non-signalling operand
+  is the identity;
 * `C.fmin_isSNaN`, `C.fmax_isSNaN`: likewise for the C `fmin`/`fmax`
   (two NaNs give the first quieted; one NaN gives the other operand);
 * `Bits.isQNaN_eq`: a quiet NaN is a NaN that is not signalling, so each of
@@ -183,6 +185,45 @@ theorem convert_isSNaN (src dst : Format) (hdst : dst.WF) (rm : RoundingMode) (a
   · split
     · exact inf_isSNaN _
     · dsimp only; exact finite_isSNaN hdst _ _ _
+
+/-- A same-format conversion of anything but a signalling NaN is the identity
+(in every rounding mode). -/
+theorem convert_self (hf : f.WF) (rm : RoundingMode) {a : Bits f} (ha : a.isSNaN = false) :
+    (convert f f rm a).1 = a := by
+  have key : ∀ x : Bits f, decode x = decode a → x = a := fun x h => by
+    rw [← encode_decode x, h, encode_decode]
+  cases hn : a.isNaN
+  · cases hi : a.isInf
+    · have hfin : (decode a).isFinite = true := Bits.isFinite_of_not hn hi
+      obtain ⟨v, h1, h2, h3, h4, h5⟩ :=
+        X86Float.convert_finite hf hf (Nat.le_refl _) (Nat.le_refl _) rm a hfin
+      rw [h1]
+      have hq : (decode a).toRat? = some (decode a).rat := by
+        unfold Value.rat
+        generalize decode a = x at hfin
+        cases x <;> simp_all [Value.isFinite, Value.toRat?]
+      have : v = decode a :=
+        Value.eq_of_toRat?_eq hf h2 (decode_valid a) (h5.trans hq) hq h4
+      rw [this, encode_decode]
+    · rw [convert_table]
+      simp only [hn, hi, Bool.false_eq_true, ite_false, ite_true]
+      apply key
+      rw [decode_inf]
+      unfold Bits.isInf at hi
+      rw [← decode_sign a]
+      generalize decode a = x at hi
+      cases x <;> simp_all [Value.isInf, Value.sign]
+  · rw [convert_nan _ _ _ hn]
+    apply key
+    rw [NaN.decode_convert f f hf]
+    have hq : a.isQNaN = true := Bits.isQNaN_of_isSNaN hn ha
+    have hfr : a.frac ||| Value.quietBit f = a.frac := by
+      rw [← Bits.frac_quiet hf, Bits.quiet_of_isQNaN hf hq]
+    simp only [Nat.le_refl, ite_true, Nat.sub_self, Nat.pow_zero, Nat.mul_one, hfr]
+    have hb := Bits.bexp_of_isNaN hn
+    have hm : a.frac ≠ 0 := ((Bits.isNaN_iff a).1 hn).2
+    unfold decode
+    simp [hb, hm]
 
 end Spec
 

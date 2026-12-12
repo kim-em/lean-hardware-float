@@ -42,15 +42,17 @@ Each first appeared on `main` in the PR for its milestone: PR #5
   flag). Every function runs fast code (`X86Float/Fast/C.lean`), except the
   Annex F unsigned conversions, which run the specification.
 - `X86Float.C.BinOp`/`UnOp`/`FmaPermitted`/`ConvertPermitted`
-  (`X86Float/C/Permitted.lean`): the results C permits. For arithmetic,
-  `sqrt`, `fma`, conversions and `fmin`/`fmax` that is the x86 result, or any
-  *quiet* NaN when that is a NaN (`QuietRel`); `fmin`/`fmax` of `−0` and `+0`
-  permit either zero; `-x` and `fabs` are exact. They come with evaluation
-  functions `eval`, `eval_permitted` (resting on the x86 operations never
-  producing a signalling NaN, `X86Float/Theory/QuietNaN.lean`),
-  `permitted_iff`, `Permitted.congr` (compositional under `NaNRel`, except
-  `-x`/`fabs`), `Double/Single.x86_permitted`, and decidable
-  format-specialised predicates (`Double.BinPermitted`, …,
+  (`X86Float/C/Permitted.lean`): the results C permits. A signalling-NaN
+  operand permits anything (C11 F.2.1). A same-format conversion is the
+  identity. `fmin`/`fmax` of `−0` and `+0` permit either zero. `-x` and
+  `fabs` are exact. Otherwise (arithmetic, `sqrt`, `fma`, conversions,
+  `fmin`/`fmax`) the result is the x86 result, or any *quiet* NaN when that
+  is a NaN (`QuietRel`; IEEE 754-2019 §6.2.1 quiet-bit encoding, as on x86).
+  They come with evaluation functions `eval`, `eval_permitted` (resting on
+  `X86Float/Theory/QuietNaN.lean`), `permitted_iff`, `Permitted.congr`
+  (compositional under `NaNRel` on non-signalling operands, except for
+  `-x`/`fabs`/same-format conversions), `Double/Single.x86_permitted`, and
+  decidable format-specialised predicates (`Double.BinPermitted`, …,
   `Double.ToFloatPermitted`, `Single.ToDoublePermitted`).
 - Literals:
   - `F64.ofCLiteral?`, `F32.ofCLiteral?`, `ofCLiteral`,
