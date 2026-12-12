@@ -35,6 +35,13 @@ subtraction is exact and the truncation of the difference is the truncation of `
 invalid (`f64ToU64With_nan`); inputs `≥ 2^64` and `+∞` give `0` with invalid; a negative input
 in `(-2^63 - 1, -1]` gives the *two's complement* of its truncation with no invalid flag (for
 example `-1.0 ↦ 0xFFFFFFFFFFFFFFFF`), see the concrete instances at the end.
+
+**Domain of validity.**  The sequence implements the *ordinary-C* conversion
+(`C.Double.toUInt64?`, undefined behaviour outside its domain), and only that.  It is not an
+Annex F conversion (`C.Double.toUInt64AnnexF`), which must raise invalid for every
+out-of-range operand: for `-1.0` the sequence raises nothing (`f64ToU64_not_annexF`).  A
+C implementation under Annex F needs a different sequence (one that also tests for negative
+operands), or AVX-512 `vcvttsd2usi`.
 -/
 
 namespace X86Float
@@ -312,6 +319,30 @@ theorem f32ToU64_neg_one : f32ToU64With .nearestEven 0xBF800000#32 =
 
 theorem f32ToU64_two_pow_64 : f32ToU64With .nearestEven 0x5F800000#32 =
     (0#64, { invalid := true }) := by decide +kernel
+
+/-- The sequence is not an Annex F conversion: on `-1.0` it raises no invalid flag, while the
+Annex F conversion `C.Double.toUInt64AnnexF` must (and does). -/
+theorem f64ToU64_not_annexF :
+    (f64ToU64With .nearestEven 0xBFF0000000000000#64).2.invalid = false ∧
+      (C.Double.toUInt64AnnexF 0xBFF0000000000000#64).2.invalid = true := by
+  constructor <;> decide +kernel
+
+/-- The same for `float`. -/
+theorem f32ToU64_not_annexF :
+    (f32ToU64With .nearestEven 0xBF800000#32).2.invalid = false ∧
+      (C.Single.toUInt64AnnexF 0xBF800000#32).2.invalid = true := by
+  constructor <;> decide +kernel
+
+/-- Annex F examples: `-1.0` and `2^64` raise invalid with the unspecified value all ones;
+`-0.5` truncates to `0` with inexact (it is in range: its integral part is `0`). -/
+theorem annexF_u64_examples :
+    C.Double.toUInt64AnnexF 0xBFF0000000000000#64 = (0xFFFFFFFFFFFFFFFF#64, { invalid := true }) ∧
+    C.Double.toUInt64AnnexF 0x43F0000000000000#64 = (0xFFFFFFFFFFFFFFFF#64, { invalid := true }) ∧
+    C.Double.toUInt64AnnexF 0xBFE0000000000000#64 = (0#64, { precision := true }) ∧
+    C.Double.toUInt64AnnexF 0x43EFFFFFFFFFFFFF#64 = (0xFFFFFFFFFFFFF800#64, {}) ∧
+    C.Single.toUInt32AnnexF 0x7FC00000#32 = (0xFFFFFFFF#32, { invalid := true }) ∧
+    C.Single.toUInt32AnnexF 0x4F800000#32 = (0xFFFFFFFF#32, { invalid := true }) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 end Consumer
 

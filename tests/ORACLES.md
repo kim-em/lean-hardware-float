@@ -72,7 +72,9 @@ Notes:
   the result bits and flags with the Lean composition of the specification's
   instructions. It also checks that composition against the operation it is
   proved equal to (`ofUInt64With`, `toUInt64?`, `C.fmin`, ...): result bits
-  always, and flags where that operation fixes them. No unmasked
+  always, and flags where that operation fixes them. For `fmin`/`fmax` the
+  hardware flags are also checked against the C exception contract
+  `C.MinMaxFlagsOK` (invalid only for a signalling NaN). No unmasked
   environments are run: a fault would interrupt the sequence part-way.
 * **Host model.** Lean's `Float` operations run on the host FPU in the
   default environment.  The host may canonicalise NaNs, so NaN results are

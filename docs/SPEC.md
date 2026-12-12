@@ -684,10 +684,10 @@ in `tests/hw/seq.S`, and `seqdiff` (§13) checks it against hardware.
 |---|---|---|
 | `u64ToF64With rm n`, `u64ToF32With rm n` (uint64 → double/float) | top bit clear: `cvtsi2sdq`. Top bit set: `h = (n >> 1) \| (n & 1)`; `cvtsi2sdq h`; `addsd x, x` | `u64ToF64With_eq`, `u64ToF32With_eq`: equal to `F64.ofUInt64With rm n` / `F32.ofUInt64With rm n`, **values and all flags, in every rounding mode**. Halving with a sticky bit is a round-to-odd step onto a 63-bit format (`round_odd_nat_shift1`). The conversion then rounds once more (`round_round_odd`), and doubling is exact (`round_mul_two_pow`). |
 | `u32ToF64With`, `u32ToF32With` (uint32 → double/float) | zero-extend, then `cvtsi2sdq`/`cvtsi2ssq` | equal to `ofUInt32With`, values and flags. The double result is exact with no flags (`u32ToF64With_exact`). |
-| `f64ToU64With rm x`, `f32ToU64With rm x` (double/float → uint64, truncating) | `comisd x, 2^63`; if below or unordered, `cvttsd2si`; else `subsd 2^63`, `cvttsd2si`, flip bit 63 | `f64ToU64With_of_toUInt64?`: if `F64.toUInt64? x = some u`, the result is `u` and invalid is not raised. This covers every operand in `[0, 2^64)` after truncation, including `(−1, 0)`. The subtraction is exact in this range. `f64ToU64With_nan`: a NaN gives `0x8000000000000000` with invalid. For other out-of-range operands (negative ≤ −1, ≥ 2^64, ±∞) the result is the sequence's own value, with the flags shown in the `decide` examples: `−1.0` gives `0xFFFFFFFFFFFFFFFF` with **no** flag, and `2^64` or `+∞` gives `0` with invalid. Like C, the sequence does not detect negative operands. |
-| `f32ToI32ViaF64 x`, `f32ToI64ViaF64 x` (float → int through double) | `cvtss2sd`, `cvttsd2si` | `f32ToI32ViaF64_eq`: the result bits are those of `cvttss2si` (`F32.cvtt32With`). The flags are those of `cvttss2si` plus **DE iff `x` is subnormal** (raised by `cvtss2sd`), and that is the only difference. A signalling NaN gives invalid on both paths, and the integer indefinite value on both. `f32ToI32ViaF64_denormal_example` shows the difference. |
+| `f64ToU64With rm x`, `f32ToU64With rm x` (double/float → uint64, truncating) | `comisd x, 2^63`; if below or unordered, `cvttsd2si`; else `subsd 2^63`, `cvttsd2si`, flip bit 63 | `f64ToU64With_of_toUInt64?`: if `F64.toUInt64? x = some u`, the result is `u` and invalid is not raised. This covers every operand in `[0, 2^64)` after truncation, including `(−1, 0)`. The subtraction is exact in this range. `f64ToU64With_nan`: a NaN gives `0x8000000000000000` with invalid. For other out-of-range operands (negative ≤ −1, ≥ 2^64, ±∞) the result is the sequence's own value, with the flags shown in the `decide` examples: `−1.0` gives `0xFFFFFFFFFFFFFFFF` with **no** flag, and `2^64` or `+∞` gives `0` with invalid. Like C, the sequence does not detect negative operands. **Domain of validity:** the sequence implements the ordinary-C conversion (`toUInt64?`, undefined outside its domain) only. It is *not* an Annex F conversion (`C.Double.toUInt64AnnexF`, §15), which must raise invalid for every out-of-range operand, e.g. `−1.0`. |
+| `f32ToI32ViaF64 x`, `f32ToI64ViaF64 x` (float → int through double) | `cvtss2sd`, `cvttsd2si` | `f32ToI32ViaF64_eq`: the result bits are those of `cvttss2si` (`F32.cvtt32With`). The flags are those of `cvttss2si` plus **DE iff `x` is subnormal** (raised by `cvtss2sd`), and that is the only difference. A signalling NaN gives invalid on both paths, and the integer indefinite value on both. `f32ToI32ViaF64_denormal_example` shows the difference. **Contract: result-only equality** (`f32ToI32ViaF64_result_only`, `f32ToI64ViaF64_result_only`). The sequence may replace `cvttss2si` where only the integer is observed, or where the input is known not to be subnormal (`f32ToI32ViaF64_snd_of_not_subnormal`); it is not flag-equivalent when MXCSR is observable (`f32ToI32ViaF64_flags_ne`: every subnormal input adds DE). Where flags must be preserved, use `cvttss2si`. |
 | `fabsF64`, `fnegF64`, `fabsF32`, `fnegF32` | `andpd 0x7FF…F`, `xorpd 0x800…0` | equal to `F64.abs`/`F64.neg` (§5) and to `C.Double.fabs`/`C.Double.neg`, for every bit pattern including NaNs. No flags are raised. |
-| `fminF64`, `fmaxF64`, `fminF32`, `fmaxF32` (C `fmin`/`fmax`) | two `cmpunordsd` masks; quiet `a` with `andpd`/`orpd`; two mask selects (`andpd`/`andnpd`/`orpd`) that replace a NaN operand by the other operand; `minsd y, x` and `minsd x, y`, combined with `orpd` (`fmax`: `maxsd`, `andpd`) | `fminF64_eq` etc.: equal to `C.Double.fmin`/`fmax`, `C.Single.fmin`/`fmax` **exactly**, NaN payloads and signalling NaNs included. Proved generically as `fminSeq_eq`/`fmaxSeq_eq`. The C view does not specify flags. In the sequence (and on hardware), `cmpunord` raises invalid for a signalling NaN, and `min`/`max` raise invalid for any NaN operand that reaches them. |
+| `fminF64`, `fmaxF64`, `fminF32`, `fmaxF32` (C `fmin`/`fmax`) | two `cmpunordsd` masks `ma`, `mb` and `m = ma \| mb`; quiet `a` with `andpd`/`orpd`; a mask select (`andpd`/`andnpd`/`orpd`) of the NaN result `x = mb ? a' : b`; `a0 = ~m & a`, `b0 = ~m & b` (`andnpd`: `+0` if either argument is a NaN, so **no NaN reaches `minsd`**); `minsd a0, b0` and `minsd b0, a0`, combined with `orpd` (`fmax`: `maxsd`, `andpd`); the result `m ? x : r` | `fminF64_eq` etc.: equal to `C.Double.fmin`/`fmax`, `C.Single.fmin`/`fmax` **exactly**, NaN payloads and signalling NaNs included. Proved generically as `fminSeq_eq`/`fmaxSeq_eq`. **Flags** (`fminSeqFlags_eq`, `fmaxSeqFlags_eq`): exactly invalid iff an argument is a signalling NaN (raised by `cmpunord`, a quiet predicate) and DE iff an argument is subnormal; so they meet the C contract `C.MinMaxFlagsOK` (`fminSeq_annexF`): two quiet NaNs raise nothing. (The previous form of this sequence passed a quiet NaN to `minsd`, which raises invalid for any NaN.) |
 
 ## 13. Consumer sequences on hardware — `lake exe seqdiff`
 
@@ -700,11 +700,14 @@ for `fmin`/`fmax`) and `N` random inputs per sequence, in the four masked
 rounding-control settings. It checks:
 
 1. hardware against the Lean sequence: result bits and all six sticky
-   flags. For `fmin`/`fmax` the modelled flags are the union of the
-   `Spec.unordered` and `Spec.min`/`Spec.max` flags of the instructions;
+   flags. For `fmin`/`fmax` the modelled flags are `fminSeqFlags`/`fmaxSeqFlags`,
+   the union of the `Spec.unordered` and `Spec.min`/`Spec.max` flags of the
+   instructions;
 2. the Lean sequence against the operation it is proved equal to, as far as
    that operation determines the outcome. This re-checks the theorem at run
-   time.
+   time;
+3. for `fmin`/`fmax`, the hardware flags against the C exception contract
+   `C.MinMaxFlagsOK` (§15), independently of the Lean sequence.
 
 `scripts/hw-tests.sh` runs it (5,000 random inputs per sequence in `ci`,
 200,000 in `nightly`).
@@ -796,3 +799,67 @@ agrees with the independent oracle of `tests/half`. Flags are MXCSR bits
 | `BF16.ofF32With .nearestEven` | `3F818000` | `3F82` | 20 | 1 + 3·2⁻⁸: ties to even, upward |
 | `BF16.ofF32With .nearestEven` | `7F800001` (SNaN) | `7FC0` | 01 | quieted; the low payload bits are dropped |
 | `BF16.toF32With` | `0001` | `00010000` | 02 | widening is `a <<< 16`; DE for a subnormal |
+
+## 15. The C view — `X86Float/C.lean`
+
+`C.Double` (`double`, binary64) and `C.Single` (`float`, binary32) give the
+operations a C11 Annex F semantics needs, in the default environment with
+`FLT_EVAL_METHOD == 0`. The arithmetic operators and `sqrt` are the x86
+operations.
+
+### `fmin`, `fmax`
+
+Result bits (`C.fmin`, `C.fmax`): a single NaN argument loses (the other
+argument is returned unchanged); two NaNs give the first argument quieted;
+two zeros give `a | b` for `fmin` (so `fmin(−0, +0) = −0`) and `a & b` for
+`fmax`; otherwise the numerically smaller (larger) argument. Signalling NaNs
+are treated as quiet. This differs from `minsd`/`maxsd` (§5).
+
+Exceptions (`C.MinMaxFlagsOK a b fl`): invalid only if an argument is a
+signalling NaN, and never divide-by-zero, overflow, underflow or inexact.
+C11 F.10.9.2–3 specify no exception for `fmin`/`fmax`, so quiet NaN
+arguments must not raise invalid; signalling NaNs are outside C11 Annex F
+(F.2.1), and IEEE 754 `minNum` (as C23 `fmin`) signals invalid for them.
+The x86 denormal-operand flag DE is not a C exception and is unconstrained.
+The consumer sequences (§12) raise invalid exactly for a signalling NaN.
+
+### Float to integer: two views
+
+* Ordinary C (6.3.1.4): `toInt32? toInt64? toUInt32? toUInt64?` truncate and
+  return `none` (undefined behaviour) for a NaN, an infinity or an
+  out-of-range value.
+* Annex F (F.4): `toInt32AnnexF toInt64AnnexF` (the x86 `cvtt` result and
+  flags: the integer indefinite value `0x80…0` and invalid out of range), and
+  `toUInt32AnnexF toUInt64AnnexF` (`C.toUIntAnnexF w`): out of range —
+  including every value `≤ −1` — or NaN raises invalid, with the unspecified
+  value `2^w − 1`; otherwise the truncated value, with inexact if it is not
+  integral. No SSE instruction implements the unsigned ones, which are
+  defined on the specification. Each agrees with the ordinary-C conversion
+  where that is defined (`toUInt64AnnexF_of_toUInt64?`), and raises invalid
+  exactly where it is `none` (`toUInt64AnnexF_invalid`).
+
+Which consumer sequence is valid where: `f64ToU64With`/`f32ToU64With` (§12)
+are proved only on the domain of `toUInt64?` and so implement the ordinary-C
+conversion; outside it they can return a value without invalid (`−1.0` gives
+`0xFFFFFFFFFFFFFFFF` and no flag), so they do not implement the Annex F
+conversion. `cvttsd2si`/`cvttss2si` implement both signed views.
+
+### `NaNRel`
+
+`C.NaNRel a b`: `a` and `b` are bit-equal, or both NaNs (any sign, payload
+and kind). It is an equivalence. Its soundness is **conditional**: a C
+interpreter that computes up to `NaNRel` is sound for every target for the
+operations that respect it, as proved in `X86Float/Theory/NaNRel.lean`
+(arithmetic, conversions between formats, `fmin`/`fmax`, `neg`, `fabs`, x86
+`min`/`max` on result bits; comparisons and both float-to-integer views
+exactly). It is *not* sound for these observations, which read what the
+relation forgets:
+
+* `signbit`, and `copysign(x, y)` with a NaN `y`: the sign of a NaN
+  (`nanRel_signbit_counterexample`, `nanRel_copysign_counterexample`);
+* the invalid flag, where a signalling and a quiet NaN differ: arithmetic,
+  conversions, `ucomi`/`eq`/`unordered`, and the `fmin`/`fmax` contract
+  (`nanRel_add_flags_counterexample`, `nanRel_ucomi_flags_counterexample`).
+
+An interpreter that discards NaN signs or kinds must treat these as
+nondeterministic, not evaluate them.

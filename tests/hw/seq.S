@@ -169,7 +169,9 @@ FUNC(hw_seq_fnegss)
 
 /* ---- fmin / fmax (Consumer/MinMax.lean); a in xmm0, b in xmm1 ---- */
 
-/* MINMAX(name, mov, cmpunord, and, andn, or, minmax, combine, qnan, movout) */
+/* MINMAX(name, mov, cmpunord, and, andn, or, minmax, combine, qnan, movout)
+   No NaN reaches minsd/maxsd (which raise invalid for any NaN, quiet or not):
+   when either argument is a NaN their operands are +0 and the result is x. */
 #define MINMAX(name, mov, cmpunord, and, andn, or, mm, comb, qnan, out) \
 FUNC(name)                                                              \
         PROLOGUE;                                                       \
@@ -177,21 +179,25 @@ FUNC(name)                                                              \
         cmpunord %xmm2, %xmm2;                                          \
         mov      %xmm1, %xmm3;     /* mb = isnan(b) */                  \
         cmpunord %xmm3, %xmm3;                                          \
-        mov      %xmm2, %xmm4;     /* a' = a | (ma & QNAN) */           \
-        and      qnan(%rip), %xmm4;                                     \
-        or       %xmm4, %xmm0;                                          \
-        mov      %xmm3, %xmm4;     /* x = (~mb & b) | (mb & a') */      \
-        and      %xmm0, %xmm4;                                          \
+        mov      %xmm2, %xmm4;     /* m = ma | mb */                    \
+        or       %xmm3, %xmm4;                                          \
+        and      qnan(%rip), %xmm2; /* a' = (ma & QNAN) | a */          \
+        or       %xmm0, %xmm2;                                          \
+        and      %xmm3, %xmm2;     /* x = (~mb & b) | (a' & mb) */      \
         andn     %xmm1, %xmm3;                                          \
-        or       %xmm4, %xmm3;                                          \
-        mov      %xmm2, %xmm4;     /* y = (~ma & a') | (ma & x) */      \
-        and      %xmm3, %xmm4;                                          \
-        andn     %xmm0, %xmm2;                                          \
-        or       %xmm4, %xmm2;                                          \
-        mov      %xmm2, %xmm0;     /* r = mm(y, x) comb mm(x, y) */     \
-        mm       %xmm3, %xmm0;                                          \
-        mm       %xmm2, %xmm3;                                          \
-        comb     %xmm3, %xmm0;                                          \
+        or       %xmm2, %xmm3;                                          \
+        mov      %xmm4, %xmm5;     /* a0 = ~m & a */                    \
+        andn     %xmm0, %xmm5;                                          \
+        mov      %xmm4, %xmm6;     /* b0 = ~m & b */                    \
+        andn     %xmm1, %xmm6;                                          \
+        mov      %xmm5, %xmm7;     /* r = mm(a0, b0) comb mm(b0, a0) */ \
+        mm       %xmm6, %xmm7;                                          \
+        mm       %xmm5, %xmm6;                                          \
+        comb     %xmm6, %xmm7;                                          \
+        and      %xmm4, %xmm3;     /* res = (~m & r) | (x & m) */       \
+        andn     %xmm7, %xmm4;                                          \
+        or       %xmm3, %xmm4;                                          \
+        mov      %xmm4, %xmm0;                                          \
         out;                                                            \
         EPILOGUE;                                                       \
         .size name, .-name

@@ -32,8 +32,13 @@ Each first appeared on `main` in the PR for its milestone: milestones 2, 3 and 8
   `F32/F64.…Env` run the fast operations (`X86Float/Fast/Env.lean`); the
   unbounded-exponent result, needed only with FTZ set or overflow or
   underflow unmasked, is computed by the reference implementation.
-- `X86Float.C.Double` / `C.Single`: the C11 Annex F view, `fmin`/`fmax`,
-  and `NaNRel`. Every function runs fast code (`X86Float/Fast/C.lean`).
+- `X86Float.C.Double` / `C.Single`: the C11 Annex F view, `fmin`/`fmax`
+  and their exception contract `C.MinMaxFlagsOK`, both float-to-integer views
+  (ordinary-C `toInt32?`… and Annex F `toInt32AnnexF`…`toUInt64AnnexF`), and
+  `NaNRel`, sound only for the operations that respect it
+  (`X86Float/Theory/NaNRel.lean`; not `signbit`, `copysign` or the invalid
+  flag). Every function runs fast code (`X86Float/Fast/C.lean`), except the
+  Annex F unsigned conversions, which run the specification.
 - Literals:
   - `F64.ofCLiteral?`, `F32.ofCLiteral?`, `ofCLiteral`,
     `F64/F32.ofSignedLiteral?`;
@@ -42,11 +47,13 @@ Each first appeared on `main` in the PR for its milestone: milestones 2, 3 and 8
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;
-  - f64/f32 → uint64;
+  - f64/f32 → uint64 (the ordinary-C conversion only, on the domain of
+    `toUInt64?`; not an Annex F conversion);
   - uint32 → f32/f64;
-  - f32 → int via f64;
+  - f32 → int via f64 (result-only equality: adds DE for subnormal inputs);
   - the fabs/fneg masks;
-  - fmin/fmax.
+  - fmin/fmax (results exactly, and flags: invalid only for a signalling
+    NaN, so the Annex F contract holds).
 - Theory in `X86Float/Theory/`:
   - characterisation and uniqueness in every mode, of the value and of the
     full `(Value, Flags)` pair;

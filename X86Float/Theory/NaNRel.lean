@@ -26,9 +26,17 @@ Exceptions, all because they observe something `NaNRel` forgets:
 * `signbit` and `copysign x y` with a NaN `y` read the NaN's sign
   (`nanRel_copysign_counterexample`, `nanRel_signbit_counterexample`).
 
-So a C interpreter that computes up to `NaNRel` is sound for every
-arithmetic and comparison result, but must not rely on the sign of a NaN
-(C leaves it unspecified), nor on which NaN kind raised invalid.
+So the soundness of computing up to `NaNRel` is conditional: a C interpreter
+that does so is sound for the operations proved here to respect it (every
+arithmetic and comparison result, the conversions, `fmin`/`fmax`, `neg`,
+`fabs`, float-to-integer conversions in both views), and only for those.  The
+observations that do not respect it are exactly what the relation forgets:
+* `signbit`, and `copysign x y` with a NaN `y` (the sign of a NaN);
+* the invalid flag, wherever it is raised for a signalling but not a quiet
+  NaN: arithmetic, conversions, `ucomi`/`eq`/`unordered`, and the `fmin`/`fmax`
+  exception contract `C.MinMaxFlagsOK` (the kind of a NaN).
+An interpreter that discards NaN signs or kinds must treat these as
+nondeterministic (any sign; invalid or not), not evaluate them.
 -/
 
 namespace X86Float
@@ -357,6 +365,13 @@ theorem NaNRel.cvtt (w : Nat) (ha : NaNRel a a') : Spec.cvtt f w a = Spec.cvtt f
   rcases ha with rfl | ⟨h, h'⟩
   · rfl
   · unfold Spec.cvtt; rw [toInt?_nan _ _ a h, toInt?_nan _ _ a' h']
+
+/-- The Annex F unsigned conversion (`C.toUIntAnnexF`, bits and flags) is payload independent. -/
+theorem NaNRel.toUIntAnnexF (w : Nat) (ha : NaNRel a a') :
+    C.toUIntAnnexF w a = C.toUIntAnnexF w a' := by
+  rcases ha with rfl | ⟨h, h'⟩
+  · rfl
+  · unfold C.toUIntAnnexF; rw [toInt?_nan _ _ a h, toInt?_nan _ _ a' h']
 
 end Compare
 

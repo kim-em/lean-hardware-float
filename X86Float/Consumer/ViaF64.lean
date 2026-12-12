@@ -24,6 +24,14 @@ so the truncation, its range check and its exactness are unchanged:
   the direct flags with `denormal := x.isSubnormal` added (`f32ToI32ViaF64_eq`).  A signalling
   NaN is *not* a difference: `cvtss2sd` raises invalid for it, and `cvttsd2si` of the
   resulting quiet NaN raises invalid as well, exactly as `cvttss2si` of the signalling NaN.
+
+**Contract for consumers: result-only equality.**  The sequence may replace `cvttss2si` where
+only the integer result is observed (`f32ToI32ViaF64_result_only`,
+`f32ToI64ViaF64_result_only`), or where the flags are observed but the input is known not to
+be subnormal (`f32ToI32ViaF64_snd_of_not_subnormal`).  It is **not** flag-equivalent when
+MXCSR is observable: for every subnormal input it adds DE (`f32ToI32ViaF64_flags_ne`,
+`f32ToI64ViaF64_flags_ne`); use `cvttss2si` directly where flag preservation is required.
+DE is not a C exception, so the C-level conversion `(int)f` is unaffected.
 -/
 
 namespace X86Float
@@ -150,6 +158,41 @@ theorem f32ToI32ViaF64_snd_of_not_subnormal {x : BitVec 32} (h : F32.isSubnormal
 theorem f32ToI64ViaF64_snd_of_not_subnormal {x : BitVec 32} (h : F32.isSubnormal x = false) :
     (f32ToI64ViaF64 x).2 = (F32.cvtt64With x).2 := by
   rw [f32ToI64ViaF64_eq, h, Flags.denormal_false, Flags.or_empty]
+
+/-- **Result-only equality**: the integer the sequence produces is that of `cvttss2si`, for
+every input.  The flags are not equal in general (`f32ToI32ViaF64_flags_ne`). -/
+theorem f32ToI32ViaF64_result_only (x : BitVec 32) : (f32ToI32ViaF64 x).1 = F32.cvtt32 x :=
+  f32ToI32ViaF64_fst x
+
+/-- **Result-only equality** for the 64-bit destination. -/
+theorem f32ToI64ViaF64_result_only (x : BitVec 32) : (f32ToI64ViaF64 x).1 = F32.cvtt64 x :=
+  f32ToI64ViaF64_fst x
+
+theorem cvtt_denormal_false {f : Format} (w : Nat) (x : Bits f) :
+    (Spec.cvtt f w x).2.denormal = false := by
+  unfold Spec.cvtt; split <;> rfl
+
+/-- The flags differ for every subnormal input: the sequence raises DE, `cvttss2si` never does. -/
+theorem f32ToI32ViaF64_flags_ne {x : BitVec 32} (h : F32.isSubnormal x = true) :
+    (f32ToI32ViaF64 x).2 ≠ (F32.cvtt32With x).2 := by
+  rw [f32ToI32ViaF64_eq, h]
+  intro he
+  have := congrArg Flags.denormal he
+  have h2 := cvtt_denormal_false (f := F32.fmt) 32 x
+  simp only [F32.cvtt32With] at this
+  change ((Spec.cvtt F32.fmt 32 x).2.denormal || true) = _ at this
+  rw [h2] at this; simp at this
+
+/-- The flags differ for every subnormal input (64-bit destination). -/
+theorem f32ToI64ViaF64_flags_ne {x : BitVec 32} (h : F32.isSubnormal x = true) :
+    (f32ToI64ViaF64 x).2 ≠ (F32.cvtt64With x).2 := by
+  rw [f32ToI64ViaF64_eq, h]
+  intro he
+  have := congrArg Flags.denormal he
+  have h2 := cvtt_denormal_false (f := F32.fmt) 64 x
+  simp only [F32.cvtt64With] at this
+  change ((Spec.cvtt F32.fmt 64 x).2.denormal || true) = _ at this
+  rw [h2] at this; simp at this
 
 /-- The difference is real: the smallest positive subnormal `float` converts to `0` either
 way, but only the sequence raises DE. -/

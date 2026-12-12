@@ -16,13 +16,28 @@ environment.
 * `fmin`/`fmax` follow Annex F (F.10.9.2–3) with a stated policy for the
   cases C leaves open; this differs from `minsd`/`maxsd` (see `fmin`).
 * `copysign`, `signbit`, `isnan`, `isinf`, `isfinite`, `fpclassify`.
-* Float-to-integer conversion has two views: ordinary C (6.3.1.4) leaves an
-  out-of-range conversion undefined (`toInt32?` etc. return `none`); Annex F
-  (F.4) instead requires invalid and an unspecified value (`toInt32AnnexF`
-  etc., which return the x86 result and the invalid flag).
+* Float-to-integer conversion has two views, kept distinct: ordinary C
+  (6.3.1.4) leaves an out-of-range conversion undefined (`toInt32?`,
+  `toUInt64?` etc. return `none`); Annex F (F.4) instead requires invalid
+  and an unspecified value (`toInt32AnnexF`, `toInt64AnnexF`,
+  `toUInt32AnnexF`, `toUInt64AnnexF`, which return a value and the flags).
+  The consumer sequences `f64ToU64With`/`f32ToU64With` (`X86Float.Consumer`)
+  implement the ordinary-C `toUInt64?` only: they are proved on its domain,
+  and outside it they can return a value without invalid (`-1.0` gives all
+  ones and no flag), so they are not Annex F conversions.
 * `NaNRel` relates values that are bit-equal or both NaNs, regardless of
-  sign and payload.  A C interpreter that computes up to `NaNRel` is sound for
-  every target, since C does not fix NaN payloads.
+  sign, payload and kind.  Its soundness claim is conditional: a C
+  interpreter that computes up to `NaNRel` is sound for every target *for the
+  operations that respect `NaNRel`*, proved one by one in
+  `X86Float/Theory/NaNRel.lean` (the arithmetic operations, conversions,
+  `fmin`/`fmax`, `neg`/`fabs` on result bits; comparisons and float-to-integer
+  conversions exactly).  It is not sound for observations of what the relation
+  forgets: `signbit` and `copysign(x, y)` with a NaN `y` read the NaN's sign
+  (`nanRel_signbit_counterexample`, `nanRel_copysign_counterexample`), and
+  the invalid flag distinguishes a signalling from a quiet NaN
+  (`nanRel_add_flags_counterexample`, `nanRel_ucomi_flags_counterexample`).
+  An interpreter that forgets NaN signs or kinds must treat those as
+  nondeterministic (or not model them), not evaluate them.
 -/
 
 namespace X86Float
@@ -90,9 +105,9 @@ def neg (a : Bits f) : Bits f := Spec.neg f a
 * otherwise the numerically smaller argument.
 
 Signalling NaNs are treated as quiet NaNs.  This differs from `minsd`, which
-returns the second operand whenever either is a NaN or both are zeros.  Only
-the result bits are specified; the C view does not specify flags for
-`fmin`/`fmax`. -/
+returns the second operand whenever either is a NaN or both are zeros.  These
+are the result bits; the exceptions an implementation may raise are
+`MinMaxFlagsOK`. -/
 def fmin (a b : Bits f) : Bits f :=
   if a.isNaN && b.isNaN then Bits.quiet a
   else if a.isNaN then b
@@ -109,8 +124,48 @@ def fmax (a b : Bits f) : Bits f :=
   else if a.isZero && b.isZero then a &&& b
   else if Spec.cmp f a b == .lt then b else a
 
+/-- **The exception contract of `fmin`/`fmax`** (Annex F): an implementation
+may raise invalid only if an argument is a signalling NaN, and raises none of
+divide-by-zero, overflow, underflow and inexact.  C11 F.10.9.2–3 specify no
+exception for `fmin`/`fmax`, and quiet NaN arguments must not raise invalid;
+signalling NaNs are outside C11 Annex F (F.2.1), and IEEE 754 `minNum`
+(as C23 `fmin`) signals invalid for them, so invalid is allowed then.  The
+x86 denormal-operand flag (`denormal`, DE) is not a C exception
+(`FE_ALL_EXCEPT` does not include it) and is unconstrained.  The consumer
+sequences of `X86Float/Consumer/MinMax.lean` meet it (`fminSeq_annexF`), with
+invalid exactly for a signalling NaN argument. -/
+def MinMaxFlagsOK (a b : Bits f) (fl : Flags) : Bool :=
+  (!fl.invalid || a.isSNaN || b.isSNaN) && !fl.divByZero && !fl.overflow && !fl.underflow &&
+    !fl.precision
+
+/-- Annex F (F.4) conversion to a `w`-bit unsigned integer, truncating.  A NaN,
+an infinity, or a value whose integral part is outside `[0, 2^w - 1]` (so any
+value `≤ -1`) raises invalid, with an unspecified value; this library's value
+is all ones (`2^w - 1`, the unsigned integer indefinite of AVX-512
+`vcvttsd2usi`).  Otherwise the result is the integral part, and a non-integral
+value raises inexact, as the signed `cvttsd2si` does (F.4 leaves this
+unspecified).  This is the specification: there is no SSE instruction for it. -/
+def toUIntAnnexF (w : Nat) (a : Bits f) : BitVec w × Flags :=
+  match Spec.toInt? f 0 (2 ^ w - 1) a with
+  | none => (BitVec.allOnes w, { invalid := true })
+  | some t => (BitVec.ofNat w t.toNat, { precision := ((t : Rat) != (decode a).rat) })
+
+/-- The Annex F unsigned conversion raises invalid exactly where the ordinary-C
+conversion is undefined (`Spec.toInt?` is `none`). -/
+theorem toUIntAnnexF_invalid (w : Nat) (a : Bits f) :
+    (toUIntAnnexF w a).2.invalid = (Spec.toInt? f 0 (2 ^ w - 1) a).isNone := by
+  unfold toUIntAnnexF; split <;> simp_all
+
+/-- Where the ordinary-C conversion is defined, the Annex F one has the same value. -/
+theorem toUIntAnnexF_of_toInt? (w : Nat) {a : Bits f} {t : Int}
+    (h : Spec.toInt? f 0 (2 ^ w - 1) a = some t) :
+    (toUIntAnnexF w a).1 = BitVec.ofNat w t.toNat ∧ (toUIntAnnexF w a).2.invalid = false := by
+  unfold toUIntAnnexF; rw [h]; exact ⟨rfl, rfl⟩
+
 /-- The payload-agnostic NaN relation: bit-equal, or both NaNs of the
-format (any sign and payload). -/
+format (any sign, payload and kind).  Computing up to it is sound only for
+operations that respect it (see the module documentation and
+`X86Float/Theory/NaNRel.lean`). -/
 def NaNRel (a b : Bits f) : Prop := a = b ∨ (a.isNaN = true ∧ b.isNaN = true)
 
 instance (a b : Bits f) : Decidable (NaNRel a b) := inferInstanceAs (Decidable (_ ∨ _))
@@ -183,6 +238,48 @@ integer indefinite value `0x80…0` for signed targets.  The result agrees with
 def toInt32AnnexF (a : T) : BitVec 32 × Flags := F64.cvtt32With a
 def toInt64AnnexF (a : T) : BitVec 64 × Flags := F64.cvtt64With a
 
+/-- Annex F (F.4) `(uint32_t) d`: invalid for NaN, infinity or an integral part
+outside `[0, 2^32 - 1]`, with the unspecified value `0xFFFFFFFF`
+(`C.toUIntAnnexF`).  The result agrees with `toUInt32?` whenever that is
+`some` (`toUInt32AnnexF_of_toUInt32?`).  No SSE instruction implements it; in
+particular the ordinary-C sequence `Consumer.f64ToU64With` is not one. -/
+def toUInt32AnnexF (a : T) : BitVec 32 × Flags := C.toUIntAnnexF (f := Format.binary64) 32 a
+/-- Annex F (F.4) `(uint64_t) d` (see `toUInt32AnnexF`). -/
+def toUInt64AnnexF (a : T) : BitVec 64 × Flags := C.toUIntAnnexF (f := Format.binary64) 64 a
+
+theorem toUInt32AnnexF_of_toUInt32? {a : T} {u : UInt32} (h : toUInt32? a = some u) :
+    toUInt32AnnexF a = (u.toBitVec, (toUInt32AnnexF a).2) ∧ (toUInt32AnnexF a).2.invalid = false := by
+  unfold toUInt32? F64.toUInt32? at h
+  cases ht : Spec.toInt? F64.fmt 0 (2 ^ 32 - 1) a with
+  | none => rw [ht] at h; cases h
+  | some t =>
+    rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
+    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F64.fmt) 32 ht
+    refine ⟨Prod.ext ?_ rfl, h2⟩
+    rw [← h]; exact h1
+
+theorem toUInt64AnnexF_of_toUInt64? {a : T} {u : UInt64} (h : toUInt64? a = some u) :
+    toUInt64AnnexF a = (u.toBitVec, (toUInt64AnnexF a).2) ∧ (toUInt64AnnexF a).2.invalid = false := by
+  unfold toUInt64? F64.toUInt64? at h
+  cases ht : Spec.toInt? F64.fmt 0 (2 ^ 64 - 1) a with
+  | none => rw [ht] at h; cases h
+  | some t =>
+    rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
+    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F64.fmt) 64 ht
+    refine ⟨Prod.ext ?_ rfl, h2⟩
+    rw [← h]; exact h1
+
+/-- Annex F unsigned conversions raise invalid exactly where `toUInt64?` is `none`. -/
+theorem toUInt64AnnexF_invalid (a : T) : (toUInt64AnnexF a).2.invalid = (toUInt64? a).isNone := by
+  have h := C.toUIntAnnexF_invalid (f := F64.fmt) 64 a
+  unfold toUInt64? F64.toUInt64?
+  revert h; cases Spec.toInt? F64.fmt 0 (2 ^ 64 - 1) a <;> exact id
+
+theorem toUInt32AnnexF_invalid (a : T) : (toUInt32AnnexF a).2.invalid = (toUInt32? a).isNone := by
+  have h := C.toUIntAnnexF_invalid (f := F64.fmt) 32 a
+  unfold toUInt32? F64.toUInt32?
+  revert h; cases Spec.toInt? F64.fmt 0 (2 ^ 32 - 1) a <;> exact id
+
 end Double
 
 /-! ## `float` (namespace `Single`, avoiding a clash with Lean's `Float`) -/
@@ -230,6 +327,43 @@ def toUInt64? (a : T) : Option UInt64 := F32.toUInt64? a
 
 def toInt32AnnexF (a : T) : BitVec 32 × Flags := F32.cvtt32With a
 def toInt64AnnexF (a : T) : BitVec 64 × Flags := F32.cvtt64With a
+
+/-- Annex F (F.4) `(uint32_t) f` (see `Double.toUInt32AnnexF`). -/
+def toUInt32AnnexF (a : T) : BitVec 32 × Flags := C.toUIntAnnexF (f := Format.binary32) 32 a
+/-- Annex F (F.4) `(uint64_t) f`.  The ordinary-C sequence `Consumer.f32ToU64With` is not one. -/
+def toUInt64AnnexF (a : T) : BitVec 64 × Flags := C.toUIntAnnexF (f := Format.binary32) 64 a
+
+theorem toUInt32AnnexF_of_toUInt32? {a : T} {u : UInt32} (h : toUInt32? a = some u) :
+    toUInt32AnnexF a = (u.toBitVec, (toUInt32AnnexF a).2) ∧ (toUInt32AnnexF a).2.invalid = false := by
+  unfold toUInt32? F32.toUInt32? at h
+  cases ht : Spec.toInt? F32.fmt 0 (2 ^ 32 - 1) a with
+  | none => rw [ht] at h; cases h
+  | some t =>
+    rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
+    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F32.fmt) 32 ht
+    refine ⟨Prod.ext ?_ rfl, h2⟩
+    rw [← h]; exact h1
+
+theorem toUInt64AnnexF_of_toUInt64? {a : T} {u : UInt64} (h : toUInt64? a = some u) :
+    toUInt64AnnexF a = (u.toBitVec, (toUInt64AnnexF a).2) ∧ (toUInt64AnnexF a).2.invalid = false := by
+  unfold toUInt64? F32.toUInt64? at h
+  cases ht : Spec.toInt? F32.fmt 0 (2 ^ 64 - 1) a with
+  | none => rw [ht] at h; cases h
+  | some t =>
+    rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
+    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F32.fmt) 64 ht
+    refine ⟨Prod.ext ?_ rfl, h2⟩
+    rw [← h]; exact h1
+
+theorem toUInt64AnnexF_invalid (a : T) : (toUInt64AnnexF a).2.invalid = (toUInt64? a).isNone := by
+  have h := C.toUIntAnnexF_invalid (f := F32.fmt) 64 a
+  unfold toUInt64? F32.toUInt64?
+  revert h; cases Spec.toInt? F32.fmt 0 (2 ^ 64 - 1) a <;> exact id
+
+theorem toUInt32AnnexF_invalid (a : T) : (toUInt32AnnexF a).2.invalid = (toUInt32? a).isNone := by
+  have h := C.toUIntAnnexF_invalid (f := F32.fmt) 32 a
+  unfold toUInt32? F32.toUInt32?
+  revert h; cases Spec.toInt? F32.fmt 0 (2 ^ 32 - 1) a <;> exact id
 
 end Single
 

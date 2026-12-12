@@ -11,10 +11,13 @@ instructions) and compared, in the four masked rounding-control settings,
 with
 
 * the Lean model of the sequence (the `Consumer` definition): result bits and
-  all six flags (for `fmin`/`fmax`, the flags are the union of the
-  `Spec.unordered` and `Spec.min`/`Spec.max` flags of the instructions); and
+  all six flags (for `fmin`/`fmax`, `fminSeqFlags`/`fmaxSeqFlags`: the union of the
+  `Spec.unordered` and `Spec.min`/`Spec.max` flags of the instructions);
 * the specification the sequence is proved equal to (`F64.ofUInt64With`,
-  `toUInt64?`, `C.Double.fmin`, ...), as far as that determines the result.
+  `toUInt64?`, `C.Double.fmin`, ...), as far as that determines the result;
+* for `fmin`/`fmax`, the hardware flags against the C exception contract
+  `C.MinMaxFlagsOK` (invalid only for a signalling NaN argument; no ZE, OE,
+  UE or PE), independently of the sequence model.
 
 The second comparison re-checks, at run time, a theorem; the first is the
 real test of the instruction models in composition and of the assembly.
@@ -31,19 +34,24 @@ structure SeqOp where
   seq : RoundingMode → UInt64 → UInt64 → Expect
   /-- What the specification says, where it determines it. -/
   spec : RoundingMode → UInt64 → UInt64 → Option Expect
+  /-- A contract the hardware flags (MXCSR bits 0–5) must meet, independently of the model:
+  for `fmin`/`fmax`, the C exception contract `C.MinMaxFlagsOK`. -/
+  contract : UInt64 → UInt64 → UInt32 → Bool := fun _ _ _ => true
 
 def bv64 (x : UInt64) : BitVec 64 := BitVec.ofNat 64 x.toNat
 def bv32 (x : UInt64) : BitVec 32 := BitVec.ofNat 32 x.toNat
 
 def resOnly (r : Nat) : Expect := { result := some r.toUInt64, flags := none }
 
-def mmFlags64 (mm : Bits B64 → Bits B64 → Bits B64 × Flags) (a b : Bits B64) : Flags :=
-  let (y, x) := minmaxOperands B64 a b
-  (Spec.unordered B64 a a).2 ||| (Spec.unordered B64 b b).2 ||| (mm y x).2 ||| (mm x y).2
+/-- Hardware MXCSR flag bits as `Flags`. -/
+def flagsOfMxcsr (mx : UInt32) : Flags :=
+  { invalid := mx &&& 1 != 0, denormal := mx &&& 2 != 0, divByZero := mx &&& 4 != 0,
+    overflow := mx &&& 8 != 0, underflow := mx &&& 16 != 0, precision := mx &&& 32 != 0 }
 
-def mmFlags32 (mm : Bits B32 → Bits B32 → Bits B32 × Flags) (a b : Bits B32) : Flags :=
-  let (y, x) := minmaxOperands B32 a b
-  (Spec.unordered B32 a a).2 ||| (Spec.unordered B32 b b).2 ||| (mm y x).2 ||| (mm x y).2
+def mmContract64 (a b : UInt64) (mx : UInt32) : Bool :=
+  C.MinMaxFlagsOK (f := B64) (bv64 a) (bv64 b) (flagsOfMxcsr mx)
+def mmContract32 (a b : UInt64) (mx : UInt32) : Bool :=
+  C.MinMaxFlagsOK (f := B32) (bv32 a) (bv32 b) (flagsOfMxcsr mx)
 
 def seqOps : List SeqOp := [
   { name := "seq_u64tosd", src := .i64, dst := .f64
@@ -87,17 +95,21 @@ def seqOps : List SeqOp := [
     seq := fun _ a _ => outBV (fnegF32 (bv32 a), {})
     spec := fun _ a _ => some (resOnly (F32.neg (bv32 a)).toNat) },
   { name := "seq_fminsd", src := .f64, dst := .f64, binary := true
-    seq := fun _ a b => outBV (fminF64 (bv64 a) (bv64 b), mmFlags64 (Spec.min B64) (bv64 a) (bv64 b))
-    spec := fun _ a b => some (resOnly (C.Double.fmin (bv64 a) (bv64 b)).toNat) },
+    seq := fun _ a b => outBV (fminF64 (bv64 a) (bv64 b), fminSeqFlags B64 (bv64 a) (bv64 b))
+    spec := fun _ a b => some (resOnly (C.Double.fmin (bv64 a) (bv64 b)).toNat)
+    contract := mmContract64 },
   { name := "seq_fmaxsd", src := .f64, dst := .f64, binary := true
-    seq := fun _ a b => outBV (fmaxF64 (bv64 a) (bv64 b), mmFlags64 (Spec.max B64) (bv64 a) (bv64 b))
-    spec := fun _ a b => some (resOnly (C.Double.fmax (bv64 a) (bv64 b)).toNat) },
+    seq := fun _ a b => outBV (fmaxF64 (bv64 a) (bv64 b), fmaxSeqFlags B64 (bv64 a) (bv64 b))
+    spec := fun _ a b => some (resOnly (C.Double.fmax (bv64 a) (bv64 b)).toNat)
+    contract := mmContract64 },
   { name := "seq_fminss", src := .f32, dst := .f32, binary := true
-    seq := fun _ a b => outBV (fminF32 (bv32 a) (bv32 b), mmFlags32 (Spec.min B32) (bv32 a) (bv32 b))
-    spec := fun _ a b => some (resOnly (C.Single.fmin (bv32 a) (bv32 b)).toNat) },
+    seq := fun _ a b => outBV (fminF32 (bv32 a) (bv32 b), fminSeqFlags B32 (bv32 a) (bv32 b))
+    spec := fun _ a b => some (resOnly (C.Single.fmin (bv32 a) (bv32 b)).toNat)
+    contract := mmContract32 },
   { name := "seq_fmaxss", src := .f32, dst := .f32, binary := true
-    seq := fun _ a b => outBV (fmaxF32 (bv32 a) (bv32 b), mmFlags32 (Spec.max B32) (bv32 a) (bv32 b))
-    spec := fun _ a b => some (resOnly (C.Single.fmax (bv32 a) (bv32 b)).toNat) }]
+    seq := fun _ a b => outBV (fmaxF32 (bv32 a) (bv32 b), fmaxSeqFlags B32 (bv32 a) (bv32 b))
+    spec := fun _ a b => some (resOnly (C.Single.fmax (bv32 a) (bv32 b)).toNat)
+    contract := mmContract32 }]
 
 /-- Does an outcome (`ok` only: every environment here is masked) match? -/
 def seqAgrees (dst : Kind) (e : Expect) (o : HwOut) : Bool :=
@@ -159,7 +171,10 @@ def runSeqDiff (driver : System.FilePath) (n : Nat) (seed : UInt64) (maxReport :
             IO.println s!"DRIVER ERROR [{cmds[i]!.render}] env={envName}: {msg}"
           continue
         let e := op.seq rm a b
-        let hwOk := seqAgrees op.dst e outs[i]!
+        let contractOk := match outs[i]! with
+          | .ok _ mx => op.contract a b (mx &&& 0x3F)
+          | _ => true
+        let hwOk := seqAgrees op.dst e outs[i]! && contractOk
         let specOk := (op.spec rm a b).all fun s =>
           seqAgrees op.dst s (.ok (e.result.getD 0) (e.flags.getD 0).toUInt32) ||
             (s.flags.isNone && s.result.all fun r => (r &&& widthMask op.dst) == (e.result.getD 0 &&& widthMask op.dst))
@@ -168,7 +183,7 @@ def runSeqDiff (driver : System.FilePath) (n : Nat) (seed : UInt64) (maxReport :
           if reported < maxReport then
             reported := reported + 1
             IO.println s!"MISMATCH [{cmds[i]!.render}] env={envName}: hardware {outs[i]!}, \
-              sequence model {e}, spec {op.spec rm a b}{if specOk then "" else " (sequence ≠ spec)"}"
+              sequence model {e}, spec {op.spec rm a b}{if specOk then "" else " (sequence ≠ spec)"}{if contractOk then "" else " (hardware flags break the C contract)"}"
       if !quiet || bad > 0 then
         IO.println s!"{op.name} {envName}: checked={xs.size} failures={bad}"
       totalChecked := totalChecked + xs.size

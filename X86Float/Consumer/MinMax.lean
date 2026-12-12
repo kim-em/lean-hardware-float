@@ -20,36 +20,50 @@ argument.  This branch-free SSE2 sequence implements that policy exactly (`a` in
         movapd     xmm3, xmm1
         cmpunordsd xmm3, xmm3          ; mb = isnan(b) ? ~0 : 0
         movapd     xmm4, xmm2
-        andpd      xmm4, [QNAN]        ; QNAN = 0x0008000000000000, the quiet bit
-        orpd       xmm0, xmm4          ; a' = a | (ma & QNAN): a quieted if it is a NaN
-        movapd     xmm4, xmm3
-        andpd      xmm4, xmm0          ; mb & a'
+        orpd       xmm4, xmm3          ; m = ma | mb: some argument is a NaN
+        andpd      xmm2, [QNAN]        ; QNAN = 0x0008000000000000, the quiet bit
+        orpd       xmm2, xmm0          ; a' = a | (ma & QNAN): a quieted if it is a NaN
+        andpd      xmm2, xmm3          ; mb & a'
         andnpd     xmm3, xmm1          ; ~mb & b
-        orpd       xmm3, xmm4          ; x = mb ? a' : b
-        movapd     xmm4, xmm2
-        andpd      xmm4, xmm3          ; ma & x
-        andnpd     xmm2, xmm0          ; ~ma & a'
-        orpd       xmm2, xmm4          ; y = ma ? x : a'
-        movapd     xmm0, xmm2
-        minsd      xmm0, xmm3          ; minsd(y, x) = y < x ? y : x
-        minsd      xmm3, xmm2          ; minsd(x, y) = x < y ? x : y
-        orpd       xmm0, xmm3          ; fmin = minsd(y, x) | minsd(x, y)
+        orpd       xmm3, xmm2          ; x = mb ? a' : b, the result if m
+        movapd     xmm5, xmm4
+        andnpd     xmm5, xmm0          ; a0 = ~m & a (+0 if m)
+        movapd     xmm6, xmm4
+        andnpd     xmm6, xmm1          ; b0 = ~m & b (+0 if m)
+        movapd     xmm7, xmm5
+        minsd      xmm7, xmm6          ; minsd(a0, b0)
+        minsd      xmm6, xmm5          ; minsd(b0, a0)
+        orpd       xmm7, xmm6          ; r = minsd(a0, b0) | minsd(b0, a0)
+        andpd      xmm3, xmm4          ; m & x
+        andnpd     xmm4, xmm7          ; ~m & r
+        orpd       xmm4, xmm3          ; fmin = m ? x : r
+        movapd     xmm0, xmm4
 ```
 
-(`fmax`: `maxsd` in place of `minsd`, and the last instruction `andpd`.)
+(`fmax`: `maxsd` in place of `minsd`, and `andpd` in place of the `orpd` that forms `r`.)
 
-Why it works: after the two selects, `x` and `y` are the arguments with a NaN replaced by
-the other argument (`b`'s NaN by `a'`, then `a`'s NaN by `x`), so either both are the same
-value (one or two NaN arguments; with two, both are `a` quieted) or they are `b` and `a`.
-For equal operands `minsd` returns that operand, so the OR is the operand itself; for two
-non-NaN arguments the two `minsd`s return the smaller one twice, or, for two zeros (and only
-then, since equal nonzero values have equal bits), `b` and `a`, whose OR is `−0` if either is.
+Why it works: if some argument is a NaN, the result is `x`, which is `b` when only `a` is a
+NaN and `a'` otherwise (`a` itself when only `b` is a NaN, `a` quieted when both are).  If
+neither is, the result is `r` with `a0 = a`, `b0 = b`: the two `minsd`s return the smaller
+argument twice, or, for two zeros (and only then, since equal nonzero values have equal
+bits), `b` and `a`, whose OR is `−0` if either is.
 
-**What is proved** (`fminF64_eq`, `fmaxF64_eq`, `fminF32_eq`, `fmaxF32_eq`): the result bits
-equal `C.Double.fmin`/`C.Double.fmax`/`C.Single.fmin`/`C.Single.fmax` exactly, for every pair
-of bit patterns, NaN payloads and signalling NaNs included.  Flags are not modelled (the C
-view does not specify flags for `fmin`/`fmax`); in hardware, `cmpunordsd` raises invalid for a
-signalling NaN and `minsd`/`maxsd` raise invalid for any NaN operand.
+**No NaN reaches `minsd`/`maxsd`.**  They raise invalid for *any* NaN operand, quiet or
+signalling, which C does not allow for `fmin(qNaN, qNaN)`.  So when some argument is a NaN
+both of their operands are replaced by `+0` (`a0`, `b0`), and the result is selected from
+`x` instead.  `cmpunordsd` is a quiet predicate: it raises invalid only for a signalling NaN.
+
+**What is proved.**
+* Results (`fminF64_eq`, `fmaxF64_eq`, `fminF32_eq`, `fmaxF32_eq`): the result bits equal
+  `C.Double.fmin`/`C.Double.fmax`/`C.Single.fmin`/`C.Single.fmax` exactly, for every pair of
+  bit patterns, NaN payloads and signalling NaNs included.
+* Flags (`fminSeqFlags_eq`, `fmaxSeqFlags_eq`): the union of the flags of the four flag-raising
+  instructions (two `cmpunord`, two `min`/`max`) is exactly
+  `{ invalid := isSNaN a || isSNaN b, denormal := isSubnormal a || isSubnormal b }`, in every
+  rounding mode (none of them rounds).  In particular (`fminSeq_annexF`, `fmaxSeq_annexF`) the
+  flags meet the C contract `C.MinMaxFlagsOK`: invalid only for a signalling NaN argument, and
+  none of divide-by-zero, overflow, underflow, inexact.  The x86 denormal-operand flag (DE) is
+  not a C exception (`FE_ALL_EXCEPT` does not include it) and is outside the contract.
 -/
 
 namespace X86Float
@@ -69,24 +83,45 @@ def unordMask (f : Format) (a b : Bits f) : Bits f :=
 /-- `(m & u) | (~m & v)`: the select of `u` and `v` by the mask `m` (`andpd`, `andnpd`, `orpd`). -/
 def maskSelect (m u v : Bits f) : Bits f := (~~~m &&& v) ||| (m &&& u)
 
-/-- The NaN-replaced operands `(y, x)` of the sequence. -/
-def minmaxOperands (f : Format) (a b : Bits f) : Bits f × Bits f :=
+/-- The intermediate values of the sequence: the NaN mask `m`, the NaN result `x`, and the
+operands `(a0, b0)` of `minsd`/`maxsd` (both `+0` when some argument is a NaN). -/
+structure MinMaxParts (f : Format) where
+  m : Bits f
+  x : Bits f
+  a0 : Bits f
+  b0 : Bits f
+
+/-- The masks and operands of the sequence. -/
+def minmaxParts (f : Format) (a b : Bits f) : MinMaxParts f :=
   let ma := unordMask f a a
   let mb := unordMask f b b
-  let a' := a ||| (ma &&& Bits.quietMask f)
-  let x := maskSelect mb a' b
-  let y := maskSelect ma x a'
-  (y, x)
+  let m := ma ||| mb
+  let a' := (ma &&& Bits.quietMask f) ||| a
+  let x := (~~~mb &&& b) ||| (a' &&& mb)
+  { m, x, a0 := ~~~m &&& a, b0 := ~~~m &&& b }
 
 /-- The `fmin` sequence, generically. -/
 def fminSeq (f : Format) (a b : Bits f) : Bits f :=
-  let (y, x) := minmaxOperands f a b
-  (Spec.min f y x).1 ||| (Spec.min f x y).1
+  let p := minmaxParts f a b
+  (~~~p.m &&& ((Spec.min f p.a0 p.b0).1 ||| (Spec.min f p.b0 p.a0).1)) ||| (p.x &&& p.m)
 
 /-- The `fmax` sequence, generically. -/
 def fmaxSeq (f : Format) (a b : Bits f) : Bits f :=
-  let (y, x) := minmaxOperands f a b
-  (Spec.max f y x).1 &&& (Spec.max f x y).1
+  let p := minmaxParts f a b
+  (~~~p.m &&& ((Spec.max f p.a0 p.b0).1 &&& (Spec.max f p.b0 p.a0).1)) ||| (p.x &&& p.m)
+
+/-- The flags the `fmin` sequence raises: the union of those of its two `cmpunord`s and two
+`min`s (the logical operations raise none). -/
+def fminSeqFlags (f : Format) (a b : Bits f) : Flags :=
+  let p := minmaxParts f a b
+  (Spec.unordered f a a).2 ||| (Spec.unordered f b b).2 |||
+    (Spec.min f p.a0 p.b0).2 ||| (Spec.min f p.b0 p.a0).2
+
+/-- The flags the `fmax` sequence raises. -/
+def fmaxSeqFlags (f : Format) (a b : Bits f) : Flags :=
+  let p := minmaxParts f a b
+  (Spec.unordered f a a).2 ||| (Spec.unordered f b b).2 |||
+    (Spec.max f p.a0 p.b0).2 ||| (Spec.max f p.b0 p.a0).2
 
 /-! ## The sequences, instruction by instruction -/
 
@@ -99,37 +134,49 @@ def qnanBit32 : BitVec 32 := 0x00400000#32
 def fminF64 (a b : BitVec 64) : BitVec 64 :=
   let ma := cmpunordsd a a
   let mb := cmpunordsd b b
-  let a' := orpd a (andpd ma qnanBit64)
-  let x := orpd (andnpd mb b) (andpd mb a')
-  let y := orpd (andnpd ma a') (andpd ma x)
-  orpd (F64.min y x) (F64.min x y)
+  let m := orpd ma mb
+  let a' := orpd (andpd ma qnanBit64) a
+  let x := orpd (andnpd mb b) (andpd a' mb)
+  let a0 := andnpd m a
+  let b0 := andnpd m b
+  let r := orpd (F64.min a0 b0) (F64.min b0 a0)
+  orpd (andnpd m r) (andpd x m)
 
 /-- `fmax` for `double`. -/
 def fmaxF64 (a b : BitVec 64) : BitVec 64 :=
   let ma := cmpunordsd a a
   let mb := cmpunordsd b b
-  let a' := orpd a (andpd ma qnanBit64)
-  let x := orpd (andnpd mb b) (andpd mb a')
-  let y := orpd (andnpd ma a') (andpd ma x)
-  andpd (F64.max y x) (F64.max x y)
+  let m := orpd ma mb
+  let a' := orpd (andpd ma qnanBit64) a
+  let x := orpd (andnpd mb b) (andpd a' mb)
+  let a0 := andnpd m a
+  let b0 := andnpd m b
+  let r := andpd (F64.max a0 b0) (F64.max b0 a0)
+  orpd (andnpd m r) (andpd x m)
 
 /-- `fmin` for `float`. -/
 def fminF32 (a b : BitVec 32) : BitVec 32 :=
   let ma := cmpunordss a a
   let mb := cmpunordss b b
-  let a' := orps a (andps ma qnanBit32)
-  let x := orps (andnps mb b) (andps mb a')
-  let y := orps (andnps ma a') (andps ma x)
-  orps (F32.min y x) (F32.min x y)
+  let m := orps ma mb
+  let a' := orps (andps ma qnanBit32) a
+  let x := orps (andnps mb b) (andps a' mb)
+  let a0 := andnps m a
+  let b0 := andnps m b
+  let r := orps (F32.min a0 b0) (F32.min b0 a0)
+  orps (andnps m r) (andps x m)
 
 /-- `fmax` for `float`. -/
 def fmaxF32 (a b : BitVec 32) : BitVec 32 :=
   let ma := cmpunordss a a
   let mb := cmpunordss b b
-  let a' := orps a (andps ma qnanBit32)
-  let x := orps (andnps mb b) (andps mb a')
-  let y := orps (andnps ma a') (andps ma x)
-  andps (F32.max y x) (F32.max x y)
+  let m := orps ma mb
+  let a' := orps (andps ma qnanBit32) a
+  let x := orps (andnps mb b) (andps a' mb)
+  let a0 := andnps m a
+  let b0 := andnps m b
+  let r := andps (F32.max a0 b0) (F32.max b0 a0)
+  orps (andnps m r) (andps x m)
 
 /-! ## Lemmas -/
 
@@ -175,24 +222,77 @@ theorem eq_of_cmp_eq {a b : Bits f} (hf : f.WF) (h : Spec.cmp f a b = .eq)
       refine Value.eq_of_toRat?_eq hf (decode_valid a) (decode_valid b) ra rb ?_
       rw [Ref.decode_sign, Ref.decode_sign, ← Spec.decide_rat_neg h1 h0, ← Spec.decide_rat_neg h2 h0', h3]
 
-/-- The operands after the NaN replacement, by case. -/
-theorem minmaxOperands_cases (a b : Bits f) :
-    minmaxOperands f a b =
-      if a.isNaN && b.isNaN then (Bits.quiet a, Bits.quiet a)
-      else if a.isNaN then (b, b)
-      else if b.isNaN then (a, a)
-      else (a, b) := by
-  unfold minmaxOperands
+/-- The all-zero encoding is `+0` (in a well-formed format). -/
+theorem decode_zeroBits (hf : f.WF) : decode (0#f.width) = .finite false 0 0 := by
+  have hb : Bits.bexp (f := f) 0#f.width = 0 := by simp [Bits.bexp]
+  have hm : f.maxBExp ≠ 0 := by
+    unfold Format.maxBExp
+    have : 2 ^ 2 ≤ 2 ^ f.e := Nat.pow_le_pow_right (n := 2) (by omega) hf.1
+    omega
+  unfold decode
+  simp [hb, Ne.symm hm, Bits.sign, Bits.frac]
+
+theorem zeroBits_isNaN (hf : f.WF) : Bits.isNaN (f := f) 0#f.width = false := by
+  simp [Bits.isNaN, decode_zeroBits hf, Value.isNaN]
+
+theorem zeroBits_isSubnormal (hf : f.WF) : Bits.isSubnormal (f := f) 0#f.width = false := by
+  simp [Bits.isSubnormal, decode_zeroBits hf, Value.isSubnormal, Value.cls]
+
+theorem isSNaN_of_not_isNaN {a : Bits f} (h : a.isNaN = false) : a.isSNaN = false := by
+  unfold Bits.isNaN at h; unfold Bits.isSNaN
+  cases hd : decode a <;> simp_all [Value.isNaN, Value.isSNaN, Value.cls] <;> split <;> (try split) <;> simp
+
+theorem isSubnormal_of_isNaN {a : Bits f} (h : a.isNaN = true) : a.isSubnormal = false := by
+  unfold Bits.isNaN at h; unfold Bits.isSubnormal
+  cases hd : decode a <;> simp_all [Value.isNaN, Value.isSubnormal, Value.cls] <;> split <;> (try split) <;> simp
+
+/-- The parts of the sequence when some argument is a NaN: the mask is all ones, `min`/`max`
+see two `+0`s, and the result `x` is `b` if only `a` is a NaN, else `a` quieted if a NaN. -/
+theorem minmaxParts_nan (a b : Bits f) (h : (a.isNaN || b.isNaN) = true) :
+    minmaxParts f a b =
+      { m := BitVec.allOnes f.width,
+        x := if a.isNaN && b.isNaN then Bits.quiet a else if a.isNaN then b else a,
+        a0 := 0, b0 := 0 } := by
+  unfold minmaxParts
   simp only [unordMask_self]
-  cases ha : a.isNaN <;> cases hb : b.isNaN <;>
-    simp [maskSelect_ones, maskSelect_zero, Bits.quiet]
+  cases ha : a.isNaN <;> cases hb : b.isNaN <;> simp_all [Bits.quiet, BitVec.or_comm]
+
+/-- The parts of the sequence when neither argument is a NaN: `min`/`max` see `a` and `b`. -/
+theorem minmaxParts_num (a b : Bits f) (ha : a.isNaN = false) (hb : b.isNaN = false) :
+    minmaxParts f a b = { m := 0, x := b, a0 := a, b0 := b } := by
+  unfold minmaxParts
+  simp [unordMask_self, ha, hb]
+
+/-- The `fmin` sequence, by case. -/
+theorem fminSeq_cases (a b : Bits f) :
+    fminSeq f a b =
+      if a.isNaN && b.isNaN then Bits.quiet a
+      else if a.isNaN then b
+      else if b.isNaN then a
+      else (Spec.min f a b).1 ||| (Spec.min f b a).1 := by
+  unfold fminSeq
+  cases ha : a.isNaN <;> cases hb : b.isNaN
+  · rw [minmaxParts_num a b ha hb]; simp
+  all_goals (rw [minmaxParts_nan a b (by simp [ha, hb])]; simp [ha, hb])
+
+/-- The `fmax` sequence, by case. -/
+theorem fmaxSeq_cases (a b : Bits f) :
+    fmaxSeq f a b =
+      if a.isNaN && b.isNaN then Bits.quiet a
+      else if a.isNaN then b
+      else if b.isNaN then a
+      else (Spec.max f a b).1 &&& (Spec.max f b a).1 := by
+  unfold fmaxSeq
+  cases ha : a.isNaN <;> cases hb : b.isNaN
+  · rw [minmaxParts_num a b ha hb]; simp
+  all_goals (rw [minmaxParts_nan a b (by simp [ha, hb])]; simp [ha, hb])
 
 /-- **The `fmin` sequence implements `C.fmin`**, on every pair of bit patterns. -/
 theorem fminSeq_eq (hf : f.WF) (a b : Bits f) : fminSeq f a b = C.fmin a b := by
-  unfold fminSeq C.fmin
-  rw [minmaxOperands_cases]
+  rw [fminSeq_cases]
+  unfold C.fmin
   cases ha : a.isNaN <;> cases hb : b.isNaN <;> simp only [Bool.and_self, Bool.and_false,
-    Bool.false_and, Bool.false_eq_true, ↓reduceIte, min_self, BitVec.or_self]
+    Bool.false_and, Bool.false_eq_true, ↓reduceIte]
   -- two non-NaN operands
   by_cases hz : a.isZero = true ∧ b.isZero = true
   · rw [ite_eq_left_of_eq_true _ _ (by simp [hz.1, hz.2])]
@@ -215,10 +315,10 @@ theorem fminSeq_eq (hf : f.WF) (a b : Bits f) : fminSeq f a b = C.fmin a b := by
 
 /-- **The `fmax` sequence implements `C.fmax`**, on every pair of bit patterns. -/
 theorem fmaxSeq_eq (hf : f.WF) (a b : Bits f) : fmaxSeq f a b = C.fmax a b := by
-  unfold fmaxSeq C.fmax
-  rw [minmaxOperands_cases]
+  rw [fmaxSeq_cases]
+  unfold C.fmax
   cases ha : a.isNaN <;> cases hb : b.isNaN <;> simp only [Bool.and_self, Bool.and_false,
-    Bool.false_and, Bool.false_eq_true, ↓reduceIte, max_self, BitVec.and_self]
+    Bool.false_and, Bool.false_eq_true, ↓reduceIte]
   by_cases hz : a.isZero = true ∧ b.isZero = true
   · rw [ite_eq_left_of_eq_true _ _ (by simp [hz.1, hz.2])]
     have hc : Spec.cmp f a b = .eq := by
@@ -237,6 +337,61 @@ theorem fmaxSeq_eq (hf : f.WF) (a b : Bits f) : fmaxSeq f a b = C.fmax a b := by
       | rfl
       | (rw [eq_of_cmp_eq hf h hz]; simp)
       | exact absurd ((Spec.cmp_unordered_iff a b).mp h) (by simp [ha, hb])
+
+/-! ## Flags -/
+
+/-- The flags of the sequences, exactly: invalid iff an argument is a signalling NaN, the
+denormal-operand flag iff an argument is subnormal, and nothing else. -/
+def minmaxFlags (a b : Bits f) : Flags :=
+  { invalid := a.isSNaN || b.isSNaN, denormal := a.isSubnormal || b.isSubnormal }
+
+theorem unordered_self_flags (a : Bits f) :
+    (Spec.unordered f a a).2 = { invalid := a.isSNaN, denormal := a.isSubnormal } := by
+  unfold Spec.unordered Spec.cmpDenormal
+  cases h : a.isNaN
+  · simp
+  · simp [isSubnormal_of_isNaN h]
+
+theorem flags_or_eq (x y : Flags) : x ||| y = ⟨x.invalid || y.invalid, x.denormal || y.denormal,
+    x.divByZero || y.divByZero, x.overflow || y.overflow, x.underflow || y.underflow,
+    x.precision || y.precision⟩ := rfl
+
+/-- **The flags of the `fmin` sequence**: invalid exactly for a signalling NaN argument (never
+for quiet NaNs: no NaN reaches `minsd`), and the denormal-operand flag for a subnormal one. -/
+theorem fminSeqFlags_eq (hf : f.WF) (a b : Bits f) : fminSeqFlags f a b = minmaxFlags a b := by
+  unfold fminSeqFlags minmaxFlags
+  simp only [unordered_self_flags]
+  cases ha : a.isNaN <;> cases hb : b.isNaN
+  · rw [minmaxParts_num a b ha hb]
+    simp [Spec.min, Spec.cmpDenormal, ha, hb, isSNaN_of_not_isNaN ha, isSNaN_of_not_isNaN hb,
+      flags_or_eq, Bool.or_comm]
+  all_goals
+    rw [minmaxParts_nan a b (by simp [ha, hb])]
+    simp [Spec.min, Spec.cmpDenormal, zeroBits_isNaN hf, zeroBits_isSubnormal hf, flags_or_eq]
+
+/-- **The flags of the `fmax` sequence** (as `fminSeqFlags_eq`). -/
+theorem fmaxSeqFlags_eq (hf : f.WF) (a b : Bits f) : fmaxSeqFlags f a b = minmaxFlags a b := by
+  unfold fmaxSeqFlags minmaxFlags
+  simp only [unordered_self_flags]
+  cases ha : a.isNaN <;> cases hb : b.isNaN
+  · rw [minmaxParts_num a b ha hb]
+    simp [Spec.max, Spec.cmpDenormal, ha, hb, isSNaN_of_not_isNaN ha, isSNaN_of_not_isNaN hb,
+      flags_or_eq, Bool.or_comm]
+  all_goals
+    rw [minmaxParts_nan a b (by simp [ha, hb])]
+    simp [Spec.max, Spec.cmpDenormal, zeroBits_isNaN hf, zeroBits_isSubnormal hf, flags_or_eq]
+
+theorem minmaxFlags_annexF (a b : Bits f) : C.MinMaxFlagsOK a b (minmaxFlags a b) = true := by
+  unfold C.MinMaxFlagsOK minmaxFlags
+  cases a.isSNaN <;> cases b.isSNaN <;> rfl
+
+/-- The `fmin` sequence meets the Annex F exception contract of `fmin` (`C.MinMaxFlagsOK`). -/
+theorem fminSeq_annexF (hf : f.WF) (a b : Bits f) : C.MinMaxFlagsOK a b (fminSeqFlags f a b) = true := by
+  rw [fminSeqFlags_eq hf]; exact minmaxFlags_annexF a b
+
+/-- The `fmax` sequence meets the Annex F exception contract of `fmax`. -/
+theorem fmaxSeq_annexF (hf : f.WF) (a b : Bits f) : C.MinMaxFlagsOK a b (fmaxSeqFlags f a b) = true := by
+  rw [fmaxSeqFlags_eq hf]; exact minmaxFlags_annexF a b
 
 /-! ## The instruction-level sequences -/
 
