@@ -64,3 +64,28 @@ srcDir = "tests/lean"
 name = "sweep"
 root = "X86FloatTest.SweepMain"
 srcDir = "tests/lean"
+
+# Literal parsing against strtod/strtof (tests/literals, the C oracle).
+[[lean_exe]]
+name = "littest"
+root = "X86FloatTest.LitTestMain"
+srcDir = "tests/lean"
+
+# Hex and shortest decimal printing against glibc (tests/literals, the C oracle).
+[[lean_exe]]
+name = "printtest"
+root = "X86FloatTest.PrintTestMain"
+srcDir = "tests/lean"
+
+# Consumer instruction sequences (X86Float/Consumer, tests/hw/seq.S) against hardware.
+[[lean_exe]]
+name = "seqdiff"
+root = "X86FloatTest.SeqDiffMain"
+srcDir = "tests/lean"
+
+# binary16 and bfloat16 against the oracle of tests/half (built by
+# `make -C tests/half`): exhaustive sweeps, and the CI suite.
+[[lean_exe]]
+name = "halftest"
+root = "X86FloatTest.HalfMain"
+srcDir = "tests/lean"

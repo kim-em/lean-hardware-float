@@ -6,14 +6,13 @@
 
 ## Milestones complete
 
-1 (PR #2, 6d66c99), 2, 3, 8 (PR #5, a26537c), 4, 5
+1 (PR #2, 6d66c99), 2, 3, 4, 5, 6, 7 (except the end-to-end checks with Kraken), 8, 9
 
 ## Available
 
 All of these are in `import X86Float`. Values are raw bit patterns:
-`BitVec 32` and `BitVec 64`.
-Each first appeared on `main` in PR #5 (milestones 2, 3 and 8, a26537c),
-or in the milestones 4 and 5 PR.
+`BitVec 32` and `BitVec 64`, and `BitVec 16` for binary16 and bfloat16.
+Each first appeared on `main` in the milestones 2–9 PR.
 
 - `X86Float.F32` / `X86Float.F64`:
   - `add sub mul div sqrt fma fmadd132 fmadd213 fmadd231 min max`, with
@@ -28,15 +27,26 @@ or in the milestones 4 and 5 PR.
   implementation through proved `@[csimp]` lemmas.
 - `X86Float.Spec.*`: the specification over `Rat`, generic in `Format`.
   `docs/SPEC.md` documents it.
-- `X86Float.Ref.*`: the reference implementation in exact `Nat`/`Int`
-  arithmetic, proved equal to the specification (`X86Float/Ref/Correct.lean`);
-  `X86Float.Fast.*`: the fast binary32/binary64 implementation, proved
-  equal to the reference.
 - `X86Float.Env` and `EnvOps.*` (also `F32/F64.…Env`): MXCSR rounding
   control, FTZ, DAZ, masks, sticky flags and unmasked-exception `Outcome`s.
   `F32/F64.…Env` run the fast operations (`X86Float/Fast/Env.lean`); the
   unbounded-exponent result, needed only with FTZ set or overflow or
   underflow unmasked, is computed by the reference implementation.
+- `X86Float.C.Double` / `C.Single`: the C11 Annex F view, `fmin`/`fmax`,
+  and `NaNRel`. Every function runs fast code (`X86Float/Fast/C.lean`).
+- Literals:
+  - `F64.ofCLiteral?`, `F32.ofCLiteral?`, `ofCLiteral`,
+    `F64/F32.ofSignedLiteral?`;
+  - `Literal.toHexString`, `Literal.toShortestDecimal`.
+- `X86Float.F16` / `X86Float.BF16`.
+- `X86Float.Consumer.*`: the builtin instruction sequences, each proved
+  equal to the specification. They cover:
+  - uint64 → f64/f32;
+  - f64/f32 → uint64;
+  - uint32 → f32/f64;
+  - f32 → int via f64;
+  - the fabs/fneg masks;
+  - fmin/fmax.
 - Theory in `X86Float/Theory/`:
   - characterisation and uniqueness in every mode, of the value and of the
     full `(Value, Flags)` pair;
@@ -45,9 +55,9 @@ or in the milestones 4 and 5 PR.
   - `scaleB`;
   - double rounding via round-to-odd;
   - class tables (with the finite rules `add_finite`, `mul_finite`,
-    `fma_finite`, ...), comparisons and float→int;
+    `fma_finite`, ...), comparisons, float→int and `NaNRel` compatibility;
   - arithmetic symmetry and sign laws (`X86Float/Theory/Identities.lean`,
-    `SignLaws.lean`);
+    `SignLaws.lean`), also up to `NaNRel`;
   - the environment theorems.
 
 ## Waiting on

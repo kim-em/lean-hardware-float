@@ -16,7 +16,7 @@ flags are the same.
 Consequences for `mul` and `div`: `(-a) * b = -(a * b)` and
 `(-a) / b = -(a / b)` (the right side in mode `rm.swapDir`), bits and
 flags, for non-NaN operands when the operation is not invalid (the default
-NaN has a fixed sign).  Addition has no such law:
+NaN has a fixed sign); up to `NaNRel` always.  Addition has no such law:
 `x + (-x)` is `+0` in round-to-nearest, so `(-x) + x ≠ -(x + (-x))`.
 -/
 
@@ -167,6 +167,28 @@ theorem div_neg_left {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false
   clear e e'
   cases hai : a.isInf <;> cases hbi : b.isInf <;> simp_all [denormalFlag, isSubnormal_neg]
   cases hbz : b.isZero <;> simp_all
+
+/-- `(-a) * b` and `-(a * b)` (directed modes exchanged) are always
+`NaNRel`-related. -/
+theorem mul_neg_left_nanRel (hf : f.WF) (a b : Bits f) :
+    C.NaNRel (mul f rm (neg f a) b).1 (neg f (mul f rm.swapDir a b).1) := by
+  cases ha : a.isNaN
+  · cases hb : b.isNaN
+    · by_cases h : (a.isInf && b.isZero) = false ∧ (a.isZero && b.isInf) = false
+      · rw [mul_neg_left ha hb h.1 h.2]; exact .refl _
+      · have hi : ∀ r, mul f r a b = NaN.invalid f ∧ mul f r (neg f a) b = NaN.invalid f := by
+          intro r
+          rw [mul_table, mul_table]
+          simp only [ha, hb, isNaN_neg, isInf_neg, isZero_neg, Bool.false_eq_true, ite_false]
+          cases hai : a.isInf <;> cases hbi : b.isInf <;> cases haz : a.isZero <;>
+            cases hbz : b.isZero <;> simp_all [isZero_of_isInf]
+        rw [(hi rm).2, (hi rm.swapDir).1]
+        refine .of_isNaN (Bits.defaultNaN_isNaN hf) ?_
+        rw [isNaN_neg]; exact Bits.defaultNaN_isNaN hf
+    · refine .of_isNaN (C.mul_isNaN_right hf rm _ b hb) ?_
+      rw [isNaN_neg]; exact C.mul_isNaN_right hf _ a b hb
+  · refine .of_isNaN (C.mul_isNaN_left hf rm _ b (by rw [isNaN_neg]; exact ha)) ?_
+    rw [isNaN_neg]; exact C.mul_isNaN_left hf _ a b ha
 
 end Spec
 

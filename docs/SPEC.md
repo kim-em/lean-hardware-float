@@ -423,7 +423,187 @@ All of this is checked against hardware in every MXCSR setting:
 with `hwdiff --model env --envs all`, with no
 mismatches on AMD Zen 4.
 
-## 9. Exact scaling and double rounding — `X86Float/Theory/Scaling.lean`, `X86Float/Theory/DoubleRounding.lean`
+## 9. Literals — `X86Float/Literal/`
+
+### Accepted language (`Grammar.FloatingConstant`, `parseCFloat`)
+
+`parseCFloat s` accepts exactly the C11 floating constants (6.4.4.2) whose
+suffix is empty or `f`/`F`. `X86Float/Literal/Grammar.lean` states the
+grammar as an attribute grammar over `List Char`, and
+`parseCFloat_ok_iff` proves the parser accepts exactly those strings and
+returns their attributes.
+
+| Production | Accepted form |
+|---|---|
+| decimal, with a fraction | `digits? . digits` or `digits .`, then optionally `e`/`E`, optional `+`/`-`, decimal digits |
+| decimal, without a fraction | `digits`, then a **required** exponent `e`/`E` `[+-]` digits (`1e5` is valid, `1` is not) |
+| hexadecimal | `0x`/`0X`, then hex digits with an optional `.` fraction (at least one digit), then a **required** binary exponent `p`/`P` `[+-]` *decimal* digits |
+| suffix | none (`double`) or `f`/`F` (`float`). `l`/`L` on an otherwise valid constant gives the distinct error `ParseError.longDouble` (`parseCFloat_longDouble_iff`) |
+
+Other rules:
+- There is no leading sign: C applies unary minus separately.
+  `parseSigned` is a convenience entry point that accepts one optional
+  `+` or `-` first (`parseSigned_ok_iff`).
+- The whole input must be consumed. There is no whitespace skipping, and
+  `inf` and `nan` are not constants.
+- Only the ASCII characters above are recognised, so the parser does not
+  depend on a locale.
+- The result is `Literal ⟨kind, mant, exp, type⟩`, holding the exact value
+  `mant · 10^exp` (decimal) or `mant · 2^exp` (hex). `mant` is all the
+  significand digits read as one numeral. `exp` is the written exponent
+  minus the number of fraction digits, times 4 for hex
+  (`Grammar.numeral_append`). The parser never rounds.
+
+### Conversion (`ofDecimal`, `ofHex`)
+
+| Lean | Rule |
+|---|---|
+| `ofDecimal f rm m e` | `roundBits f rm (m · 10^e)`: one correct rounding of the exact rational, with the flags of §2–3. `m = 0` gives `+0` with no flags. |
+| `ofHex f rm m e` | `roundBits f rm (m · 2^e)`. |
+| `Literal.toBits f rm l` | `ofDecimal` or `ofHex`, by the literal's kind. |
+| `ofCLiteral s` / `ofCLiteralWith rm s` | Parse, then round to the type the suffix selects: `CValue.double` (binary64) or `CValue.float` (binary32). An `f`-suffixed constant is rounded **directly** from its exact value to binary32, never through binary64. The default mode is nearest-even. |
+| `F64.ofCLiteral?`, `F32.ofCLiteral?` (and `…With?`) | Accept only constants of their own type. A constant of the other type gives `ParseError.wrongType`. |
+| `F64.ofSignedLiteral?`, `F32.ofSignedLiteral?` | `parseSigned`, then nearest-even rounding of the magnitude. A leading `-` then flips the sign bit, which is C's unary minus. |
+
+Overflow (`OE`+`PE`, ±∞ or ±max finite by direction) and underflow
+(`UE`+`PE` when the result is tiny and inexact) follow §2. Tininess is
+detected after rounding. A positive value below half the smallest
+subnormal gives `+0`, except under `up` (and `odd`), where it gives the
+smallest subnormal.
+
+### Implementation (`LitConv.ofDecimalImpl`, `LitConv.ofHexImpl`)
+
+Compiled code runs these implementations through `@[csimp]`. They are
+proved equal to the specification for every format, mode, significand and
+exponent (`ofDecimalImpl_eq`, `ofHexImpl_eq`). They use only `Nat`
+arithmetic:
+- **Exact quotient.** `LitConv.roundQ f rm neg n d k` rounds
+  `±n/d · 2^k` by shifts and one division with remainder
+  (`roundQ_eq_round`). A decimal is `m·5^e · 2^e` or `m/5^t · 2^(-t)`.
+- **Fast path.** If `m < 2^64` and `|e| ≤ 27`, the conversion goes
+  straight to the exact quotient.
+- **Short cuts.** The magnitude is estimated from `⌊log₂ m⌋` and the
+  written exponent, using `8^t ≤ 10^t`. If the estimate shows the value is
+  at least `2^(emax+1)`, the result is an overflow (`round_of_huge`). If it
+  shows the value is below `2^(emin−p)`, the result is the tiny result
+  (`round_of_tiny`). Neither builds `10^e`, so `1e999999999999` and
+  `1e-999999999999` are immediate. After the cheap test, the remaining
+  `|e|` is bounded by the size of `m`.
+- **Sticky folding.** If the value is at least `2^Elow`, every rounding
+  boundary of its binade lies on the grid `2^(E−p)·ℤ`, which is made of
+  multiples of `10^s` for `s = min(0, Elow − p)`. The digits below `10^s`
+  are therefore replaced by a single sticky digit (`round_eq_of_cell`,
+  `ofDecimal_fold`). For binary64 this keeps at most about 800 significant
+  digits.
+- **Degenerate formats** (not `Format.WF`) round the exact rational
+  directly, with no short cuts.
+
+## 10. Printing — `X86Float/Literal/HexPrint.lean`, `X86Float/Literal/Shortest.lean`
+
+Both printers work for every format; the theorems assume `Format.WF`.
+A printed literal is *read* as C reads a signed constant
+(`Literal.readSigned`): the magnitude is rounded to nearest-even (this is
+`ofDecimal`/`ofHex` in `nearestEven`, `readSigned_false_decimal`), then a
+leading `-` flips the sign bit (`Spec.neg`). So `-0e0` and `-0x0p+0` read
+as `−0`. The rounding facts used are in `X86Float/Theory/RoundInterval.lean`
+(below).
+
+### Hex printing — `toHexString f b`
+
+Output grammar (`s` is `-` iff the sign bit is set, otherwise empty;
+hex digits are lower case):
+
+| Class | Form | Example (binary64) |
+|---|---|---|
+| normal | `s0x1.HHHp±D`, or `s0x1p±D` if the fraction is 0 | `0x1.8p+1` = 3 |
+| subnormal | `s0x0.HHHp±D` with `D = emin` | `0x0.0000000000001p-1022` |
+| zero | `s0x0p+0` | `-0x0p+0` |
+| infinity | `sinf` | `-inf` |
+| quiet NaN | `sqnan:0xP` | `-qnan:0x0` (the default NaN) |
+| signalling NaN | `ssnan:0xP` | `snan:0x1` |
+
+`HHH` is the trailing significand field, left-aligned to `⌈(p−1)/4⌉` hex
+digits (binary32's 23 bits print as 6 digits, as C's `%a` does for a float
+promoted to double), with trailing zero digits removed. `D` is the unbiased
+exponent in decimal, always signed. `P` is the NaN payload (the trailing
+significand without the quiet bit), in hex without leading zeros. The
+finite forms match glibc's `%a` for binary64.
+
+| Theorem | Statement |
+|---|---|
+| `toRat?_eq_hexNum_value`, `hexStringValue_toHexString` | The exact value of the printed finite string is `toRat? b`. |
+| `readSigned_toHexNum` | Reading it back gives `b`, including `−0`. |
+| `roundBits_toHexNum_value` | For nonzero finite `b`, `roundBits f .nearestEven` of the signed value is `b`. |
+| `parseHexOutput_toHexString` | `parseHexOutput f (toHexString f b) = some b` for **every** bit pattern, including every NaN payload. |
+
+`parseHexOutput` accepts the forms above, with any number of fraction
+digits up to `⌈(p−1)/4⌉`. A finite string must name a value of the format
+in the canonical binade: leading digit `1` with `1 ≤ D + bias < 2^e − 1`,
+or leading digit `0` with `D = emin` (subnormal) or a zero fraction and
+`D = 0`.
+
+### Shortest decimal printing — `toShortestDecimal f b (suffix := false)`
+
+For a finite `b`, `toShortestDec b = ⟨neg, m, e⟩` denotes
+`(−1)^neg · m · 10^e`, where `neg` is the sign bit. The string is
+
+```
+[-] d [ . ddd ] e [-] X [f]
+```
+
+`d ddd` are the decimal digits of `m` (first digit nonzero unless `m = 0`),
+`X = e + (number of digits of m) − 1` in decimal, `-` only for a negative
+`X`, and `f` iff `suffix` is set (meant for binary32 constants). Examples:
+`1e0`, `5e-324`, `-0e0`, `1.7976931348623157e308`, `1e-1f`. Infinities
+and NaNs are not printed by this function (use `toHexString`).
+
+The decimal is chosen as follows. Let `x = |b|` and `I` its rounding
+interval. For `k = 1, 2, …`, look at the two neighbours
+`d·10^n ≤ x < (d+1)·10^n` of `x` on the `k`-digit grid of `x`'s decade
+(`n = ⌊log₁₀ x⌋ − k + 1`). Stop at the first `k` where one of them is in
+`I`, and take the one closer to `x`. **Exact ties go to the even multiplier**
+(`d` or `d+1`, whichever is even). Then remove trailing zeros. The search
+uses exact rational arithmetic, and it always stops by `n = min(qexp, 0)`,
+where `x` itself is on the grid.
+
+| Theorem | Statement (for finite `b`, `x = magnitude b = |toRat? b|`) |
+|---|---|
+| `readSigned_toShortestDec` | Round trip: `readSigned f neg (m·10^e) = b`, both zeros included. |
+| `roundBits_toShortestDec` | For nonzero `b`: `roundBits f .nearestEven (signed value) = b`. |
+| `toShortestDec_minimal` | If `readSigned f b.sign (m'·10^e') = b`, then `numDigits 10 m ≤ numDigits 10 m'`. |
+| `toShortestDec_closest` | If `numDigits 10 m' ≤ numDigits 10 m` and `m'·10^e'` reads back as `b`, then `|m·10^e − x| ≤ |m'·10^e' − x|`. If the two distances are equal and the values differ, then `m·10^e = c · 10^(⌊log₁₀ x⌋ − k + 1)` for an even `c`, where `k = numDigits 10 m`. |
+| `toShortestDec_m` | `m = 0` iff `b` is a zero; otherwise `m` has no trailing zero. |
+| `parseDecimalOutput_toShortestDecimal`, `readDecimalString_toShortestDecimal` | The string parses back to `⟨neg, m, e⟩` and the suffix flag, and reads back as `b`. |
+
+### Rounding intervals — `X86Float/Theory/RoundInterval.lean`
+
+For a positive nonzero finite value `v = M · 2^Q` (`M = v.sig`,
+`Q = v.qexp`), `Value.roundLo`/`roundHi`/`roundClosed` give the interval of
+rationals that round (nearest-even) to `v`:
+
+- upper end `(M + ½)·2^Q`. For the largest finite value this is the
+  overflow threshold;
+- lower end `(M − ½)·2^Q`, or `(M − ¼)·2^Q` at the bottom of a normal
+  binade other than the lowest (`be ≥ 2`, `m = 0`), where the next value
+  down is only half an ulp away;
+- both ends are included iff `M` is even.
+
+`round_ne_eq_iff` / `roundBits_ne_eq_iff` prove that `q` rounds to `v`
+iff `q` is in this interval. Supporting results: the specification of
+`Rat'.log2` (`log2_spec`, `log2_eq`) and of `roundToInt .nearestEven`
+(`roundToInt_ne_eq_iff`); the binade condition `qOf_eq_iff`;
+`round_ne_valid` (nearest-even rounding always produces a valid value);
+`round_ne_neg`/`roundBits_ne_neg` (rounding commutes with negation for
+`q ≠ 0`); and `roundBits_exact` (a representable value rounds to itself).
+
+**Performance.** Measured in compiled code (`lake exe printtest`), one
+binary64 value at a time: about 120–190 µs for the extremes (max finite,
+min/max subnormal, min normal), 8–9 µs for 1.0 and 0.1, a mean of about
+110 µs and a worst case of about 220 µs over random bit patterns. All are
+below the 1 ms target. The nightly run fails if any value takes more than
+1 ms.
+
+## 11. Exact scaling and double rounding — `X86Float/Theory/Scaling.lean`, `X86Float/Theory/DoubleRounding.lean`
 
 ### `scaleB f rm a k`
 
@@ -479,7 +659,8 @@ hypothesis `g.emin + f.p ≤ f.emin` (`f`'s subnormals are normal in `g`).
 Nat-level corollaries: `round_odd_nat` shows that, for an integer `n` with
 `g.p + s` bits, round-to-odd onto `g` is `(n >> s | sticky) << s`, where
 sticky is 1 iff a nonzero bit was dropped. `round_odd_nat_shift1` is the
-`s = 1` case, `2·(n/2 | n%2)`.
+`s = 1` case, `2·(n/2 | n%2)`, which is the halving step of the uint64
+sequences (§12).
 
 Round-to-nearest-even does **not** have this property, even with a much
 wider intermediate format. `double_rounding_nearest_counterexample`
@@ -487,3 +668,131 @@ wider intermediate format. `double_rounding_nearest_counterexample`
 `F64.toF32 (F64.ofInt64 n) = 0x5D800000` but `F32.ofInt64 n = 0x5D800001`.
 The intermediate rounding to `binary64` loses the low bit that broke the
 tie.
+
+## 12. Consumer sequences — `X86Float/Consumer/`
+
+These are multi-instruction sequences that compilers and runtimes use for
+operations x86-64 SSE has no single instruction for. Each one is written in
+Lean as a composition of the specification's instructions, which keeps it
+close to the assembly. Each is proved equal to the specification of the
+operation it implements. The missing instructions (`andpd`, `orpd`,
+`xorpd`, `andnpd`, `cmpunordsd` and the `ps`/`ss` forms) are small
+definitions in `X86Float.Consumer` (`Consumer/Basic.lean`). The assembly is
+in `tests/hw/seq.S`, and `seqdiff` (§13) checks it against hardware.
+
+| Sequence (Lean) | Instructions | Proved |
+|---|---|---|
+| `u64ToF64With rm n`, `u64ToF32With rm n` (uint64 → double/float) | top bit clear: `cvtsi2sdq`. Top bit set: `h = (n >> 1) \| (n & 1)`; `cvtsi2sdq h`; `addsd x, x` | `u64ToF64With_eq`, `u64ToF32With_eq`: equal to `F64.ofUInt64With rm n` / `F32.ofUInt64With rm n`, **values and all flags, in every rounding mode**. Halving with a sticky bit is a round-to-odd step onto a 63-bit format (`round_odd_nat_shift1`). The conversion then rounds once more (`round_round_odd`), and doubling is exact (`round_mul_two_pow`). |
+| `u32ToF64With`, `u32ToF32With` (uint32 → double/float) | zero-extend, then `cvtsi2sdq`/`cvtsi2ssq` | equal to `ofUInt32With`, values and flags. The double result is exact with no flags (`u32ToF64With_exact`). |
+| `f64ToU64With rm x`, `f32ToU64With rm x` (double/float → uint64, truncating) | `comisd x, 2^63`; if below or unordered, `cvttsd2si`; else `subsd 2^63`, `cvttsd2si`, flip bit 63 | `f64ToU64With_of_toUInt64?`: if `F64.toUInt64? x = some u`, the result is `u` and invalid is not raised. This covers every operand in `[0, 2^64)` after truncation, including `(−1, 0)`. The subtraction is exact in this range. `f64ToU64With_nan`: a NaN gives `0x8000000000000000` with invalid. For other out-of-range operands (negative ≤ −1, ≥ 2^64, ±∞) the result is the sequence's own value, with the flags shown in the `decide` examples: `−1.0` gives `0xFFFFFFFFFFFFFFFF` with **no** flag, and `2^64` or `+∞` gives `0` with invalid. Like C, the sequence does not detect negative operands. |
+| `f32ToI32ViaF64 x`, `f32ToI64ViaF64 x` (float → int through double) | `cvtss2sd`, `cvttsd2si` | `f32ToI32ViaF64_eq`: the result bits are those of `cvttss2si` (`F32.cvtt32With`). The flags are those of `cvttss2si` plus **DE iff `x` is subnormal** (raised by `cvtss2sd`), and that is the only difference. A signalling NaN gives invalid on both paths, and the integer indefinite value on both. `f32ToI32ViaF64_denormal_example` shows the difference. |
+| `fabsF64`, `fnegF64`, `fabsF32`, `fnegF32` | `andpd 0x7FF…F`, `xorpd 0x800…0` | equal to `F64.abs`/`F64.neg` (§5) and to `C.Double.fabs`/`C.Double.neg`, for every bit pattern including NaNs. No flags are raised. |
+| `fminF64`, `fmaxF64`, `fminF32`, `fmaxF32` (C `fmin`/`fmax`) | two `cmpunordsd` masks; quiet `a` with `andpd`/`orpd`; two mask selects (`andpd`/`andnpd`/`orpd`) that replace a NaN operand by the other operand; `minsd y, x` and `minsd x, y`, combined with `orpd` (`fmax`: `maxsd`, `andpd`) | `fminF64_eq` etc.: equal to `C.Double.fmin`/`fmax`, `C.Single.fmin`/`fmax` **exactly**, NaN payloads and signalling NaNs included. Proved generically as `fminSeq_eq`/`fmaxSeq_eq`. The C view does not specify flags. In the sequence (and on hardware), `cmpunord` raises invalid for a signalling NaN, and `min`/`max` raise invalid for any NaN operand that reaches them. |
+
+## 13. Consumer sequences on hardware — `lake exe seqdiff`
+
+`tests/hw/seq.S` implements each sequence in §12 as one driver stub
+(`seq_*`). The stubs are linked into the same driver as the
+single-instruction stubs, and the whole sequence runs under the loaded
+MXCSR. `lake exe seqdiff [--n N] [--seed S]`
+(`tests/lean/X86FloatTest/SeqDiff.lean`) runs the edge corpus (all pairs,
+for `fmin`/`fmax`) and `N` random inputs per sequence, in the four masked
+rounding-control settings. It checks:
+
+1. hardware against the Lean sequence: result bits and all six sticky
+   flags. For `fmin`/`fmax` the modelled flags are the union of the
+   `Spec.unordered` and `Spec.min`/`Spec.max` flags of the instructions;
+2. the Lean sequence against the operation it is proved equal to, as far as
+   that operation determines the outcome. This re-checks the theorem at run
+   time.
+
+`scripts/hw-tests.sh` runs it (5,000 random inputs per sequence in `ci`,
+200,000 in `nightly`).
+
+## 14. Secondary formats: binary16 and bfloat16 — `X86Float/APIHalf.lean`
+
+The specification is generic in the format, so binary16 and bfloat16 need
+no rules of their own: §1–§5 apply at `Format.binary16 = ⟨5, 11⟩` and
+`Format.bfloat16 = ⟨8, 8⟩`. The namespaces `F16` and `BF16` expose them on
+`BitVec 16`, mirroring `F32`/`F64`: `addWith rm a b` returns the result and
+the flags, and `add a b` is the nearest-even result. Every function is
+definitionally the `Spec` operation at that format.
+
+| | binary16 (`F16`) | bfloat16 (`BF16`) |
+|---|---|---|
+| `⟨e, p⟩`, bias, `emin`, `emax` | `⟨5, 11⟩`, 15, −14, 15 | `⟨8, 8⟩`, 127, −126, 127 |
+| largest finite | `7BFF` = 65504 | `7F7F` = (2 − 2⁻⁷)·2¹²⁷ |
+| smallest normal | `0400` = 2⁻¹⁴ | `0080` = 2⁻¹²⁶ |
+| smallest subnormal | `0001` = 2⁻²⁴ | `0001` = 2⁻¹³³ |
+| `+∞`, default NaN, quiet bit | `7C00`, `FE00`, `0200` | `7F80`, `FFC0`, `0040` |
+
+Operations: `add sub mul div sqrt fma` (with `…With rm`), `neg abs`,
+`min max` (SSE operand forwarding), `cmp ucomi comi cmpRflags`, the IEEE
+predicates `eq lt le unordered`, classification (`cls isNaN isSNaN isQNaN
+isInf isZero isFinite isSubnormal toRat? defaultNaN`), and conversions:
+
+- `toF32With`, `toF64With`: exact widening (`Spec.convert`). NaNs follow
+  `NaN.convert`: quiet bit set, payload shifted left. For bfloat16,
+  widening to binary32 is exactly `a <<< 16`, with the quiet bit set for a
+  NaN. DE is raised for a subnormal source.
+- `ofF32With rm`, `ofF64With rm`: one rounding from the source (binary64
+  to binary16 is **not** binary64 → binary32 → binary16). NaNs keep the
+  sign and the top fraction bits, and are quieted. Flags as in §2–§3.
+
+Integer conversions and `cvtt` have no x86 instruction at these widths and
+are not exposed (`Spec.ofInt`, `Spec.toInt?` and `Spec.cvtt` are generic).
+`EnvOps` is generic as well, but its rules (DAZ, FTZ, faults) are only
+hardware-checked for binary32 and binary64.
+
+**Relation to x86 instructions.** x86-64 has no SSE arithmetic in these
+formats. The definitions above are what the SSE rules give at this format,
+not a model of the F16C, AVX512-FP16 or AVX512-BF16 instructions. The
+tests (`tests/half`, `tests/ORACLES.md`) establish these facts, on AMD
+Zen 4:
+
+- **binary16 arithmetic** equals the binary32 SSE instruction (`addss`,
+  `subss`, `mulss`, `divss`, `sqrtss`) on the operands widened by
+  `vcvtph2ps`, rounded to odd at 24 bits, then narrowed by `vcvtps2ph` with
+  the same rounding mode, with DE added by the priority rule of §3. This
+  holds for every operand pair, in every SSE rounding mode, bits and all
+  six flags.
+- **`vcvtps2ph`** (rounding immediate 0–3) is `F16.ofF32With` on all 2³²
+  inputs in each mode, bits and all six flags (including DE for a binary32
+  subnormal source, and tininess after rounding). It ignores FTZ; with DAZ
+  a subnormal source becomes zero.
+- **`vcvtph2ps`** gives the bits of `F16.toF32With` and its invalid flag,
+  but **raises no DE** for a subnormal source, while `toF32With` does
+  (the SSE conversion rule). It ignores DAZ.
+- **`vcvtneps2bf16`** gives the bits of `BF16.ofF32With .nearestEven` for
+  every normal, infinite and NaN source. It raises no flags, ignores
+  MXCSR, and treats subnormal sources as zero.
+
+### Bit examples
+
+Each row is a theorem in `X86Float/APIHalf.lean` (namespace
+`X86Float.HalfExamples`), checked by the kernel with `decide +kernel`, and
+agrees with the independent oracle of `tests/half`. Flags are MXCSR bits
+0–5, in hex.
+
+| Operation | Operands | Result | Flags | Why it matters |
+|---|---|---|---|---|
+| `F16.addWith .nearestEven` | `3C00`, `3C00` | `4000` | 00 | 1 + 1 = 2 |
+| `F16.addWith .nearestEven` | `7BFF`, `4C00` | `7C00` | 28 | 65504 + 16 is halfway to 2¹⁶: overflow |
+| `F16.addWith .towardZero` | `7BFF`, `4C00` | `7BFF` | 20 | truncates to the largest finite value, without overflow |
+| `F16.mulWith .nearestEven` | `0001`, `3800` | `0000` | 32 | half the smallest subnormal ties to +0 (DE, UE, PE) |
+| `F16.subWith .down` | `3C00`, `3C00` | `8000` | 00 | 1 − 1 = −0 under round-down |
+| `F16.sqrtWith .nearestEven` | `8000` | `8000` | 00 | √(−0) = −0 |
+| `F16.divWith .nearestEven` | `0000`, `0000` | `FE00` | 01 | the default NaN |
+| `F16.divWith .nearestEven` | `3C00`, `0000` | `7C00` | 04 | divide-by-zero |
+| `F16.ofF32With .nearestEven` | `387FE000` (2⁻¹⁴ − 2⁻²⁵) | `0400` | 30 | rounds to the smallest normal, but tiny after rounding |
+| `F16.ofF64With .nearestEven` | `3FF0020000000000` (1 + 2⁻¹¹) | `3C00` | 20 | one rounding: the tie goes to even |
+| `F16.toF32With` | `7C01` (SNaN) | `7FC02000` | 01 | quieted, payload widened |
+| `F16.toF64With` | `0001` | `3E70000000000000` | 02 | exact, DE for the subnormal source |
+| `BF16.divWith .nearestEven` | `3F80`, `4040` | `3EAB` | 20 | 1/3 |
+| `BF16.sqrtWith .nearestEven` | `4000` | `3FB5` | 20 | √2 |
+| `BF16.addWith .nearestEven` | `7F7F`, `7F7F` | `7F80` | 28 | overflow |
+| `BF16.mulWith .nearestEven` | `0081`, `3F00` | `0040` | 30 | a subnormal tie rounds to even (UE, PE; no subnormal operand) |
+| `BF16.ofF32With .nearestEven` | `3F808000` | `3F80` | 20 | 1 + 2⁻⁸: ties to even |
+| `BF16.ofF32With .nearestEven` | `3F818000` | `3F82` | 20 | 1 + 3·2⁻⁸: ties to even, upward |
+| `BF16.ofF32With .nearestEven` | `7F800001` (SNaN) | `7FC0` | 01 | quieted; the low payload bits are dropped |
+| `BF16.toF32With` | `0001` | `00010000` | 02 | widening is `a <<< 16`; DE for a subnormal |

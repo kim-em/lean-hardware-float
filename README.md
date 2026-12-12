@@ -21,7 +21,8 @@ Dependencies: Lean core and `Std` only.
 
 Add it as a Lake dependency (`require x86float from git
 "https://github.com/kim-em/lean-x86-float" @ "<commit>"`) and `import X86Float`.
-Values are raw bit patterns: `BitVec 32` (`F32`) and `BitVec 64` (`F64`).
+Values are raw bit patterns: `BitVec 32` (`F32`) and `BitVec 64` (`F64`),
+plus `BitVec 16` for `F16` and `BF16`.
 
 ```lean
 import X86Float
@@ -29,7 +30,10 @@ open X86Float
 
 #eval F64.add 0x3FB999999999999A#64 0x3FC999999999999A#64   -- 0.1 + 0.2 = 0x3fd3333333333334
 #eval F64.addWith .up 0x3FB999999999999A#64 0x3FC999999999999A#64   -- result and MXCSR-order flags
+#eval F64.ofCLiteral? "0.1"                                  -- C literal parsing, exact rounding
+#eval Literal.toShortestDecimal Format.binary64 0x3FD3333333333334#64   -- "3.0000000000000004e-1"
 #eval F64.addEnv { Env.default with rc := .up } 0x3FB999999999999A#64 0x3FC999999999999A#64
+#eval C.Double.fmin F64.defaultNaN 0x3FF0000000000000#64     -- C11 Annex F view
 ```
 
 The layers:
@@ -37,10 +41,12 @@ The layers:
 | Layer | Where | What |
 |---|---|---|
 | Specification | `X86Float/Spec/` | `round` over `Rat` in six modes; every operation, NaN rule and flag (`docs/SPEC.md`) |
-| API | `X86Float/API.lean`, `APIEnv.lean` | `F32`/`F64` on `BitVec`, defined as the specification |
+| API | `X86Float/API.lean`, `APIEnv.lean`, `APIHalf.lean` | `F32`/`F64` (and `F16`/`BF16`) on `BitVec`, defined as the specification |
 | Reference and fast implementations | `X86Float/Ref/`, `X86Float/Fast/` | proved equal to the specification; the API runs the fast code through proved `@[csimp]` lemmas |
 | Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
-| Theory | `X86Float/Theory/` | characterisation, exactness, scaling, double rounding, class tables |
+| Literals and printing | `X86Float/Literal/` | C11 floating constants (proved parser and exact conversion), hex and shortest decimal printing |
+| C view | `X86Float/C.lean` | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |
+| Theory and consumer facts | `X86Float/Theory/`, `X86Float/Consumer/` | characterisation, exactness, scaling, double rounding, class tables, consumer instruction sequences |
 
 The specification follows the Intel SDM throughout, including FMA
 `0 × ∞ + qNaN` (the quiet NaN `z`, no invalid; Vol. 1 Table 14-17), where
@@ -53,9 +59,12 @@ lake build                      # the library
 lake test                       # unit and exhaustive tests
 ./scripts/audit.sh              # no sorry/axiom/extern/implemented_by/host floats
 make -C tests/hw                # hardware driver (x86-64 only)
-lake build hwdiff && ./scripts/hw-tests.sh ci   # hardware differential tests
+lake build hwdiff seqdiff && ./scripts/hw-tests.sh ci   # hardware differential tests
 ./scripts/fault-injection.sh    # each harness must catch broken models
 ./scripts/fetch-testfloat.sh    # Berkeley TestFloat, pinned
+make -C tests/half && lake build halftest && ./scripts/half-tests.sh ci
+                                # binary16/bfloat16 against the tests/half oracle
+./scripts/half-tests.sh sweep f16 add rne   # one exhaustive 2^32 sweep
 ```
 
 Oracle contracts are in [`tests/ORACLES.md`](tests/ORACLES.md).

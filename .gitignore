@@ -6,3 +6,5 @@
 /.claude/
 /tests/reflibs/*/.lake/
 /tests/reflibs/floatlib-oracle/lake-manifest.json
+/tests/literals/strtod-oracle
+/tests/literals/strtod_oracle

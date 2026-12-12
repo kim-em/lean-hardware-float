@@ -38,3 +38,14 @@ tiny-spec | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max
 testfloat | swap ulp flag zerosign | .lake/build/bin/testfloat --modes near_even --sample 2000 --quiet
 refcheck-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
 refcheck-floatlib | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
+# binary16/bfloat16 against the oracle of tests/half (needs `make -C tests/half`):
+# the CI suite on a small sample, and a slice of an exhaustive sweep
+# (a = 1.0 against every b, so it includes NaN operands and the exact zero 1 - 1).
+half-ci | swap ulp nan flag zerosign | .lake/build/bin/halftest ci --pairs 256 --spec-n 20 --quiet --max-report 3
+half-sweep | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --fmt f16 --op sub --rm rdn --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-bf16 | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --fmt bf16 --op sub --rm rdn --start 0x3f800000 --count 0x10000 --shards 4 --max-report 3
+# The C oracle: its own comparison of its integer-arithmetic part with the
+# hardware instructions (F16C for binary16; SSE for bfloat16, which checks
+# results and IE/DE/ZE only, so `flag` applies to binary16).
+half-selfcheck-f16 | swap ulp nan flag zerosign | .lake/half/half-oracle selfcheck f16 sub rdn 3c000000 10000 4
+half-selfcheck-bf16 | swap ulp nan zerosign | .lake/half/half-oracle selfcheck bf16 sub rdn 3f800000 10000 4

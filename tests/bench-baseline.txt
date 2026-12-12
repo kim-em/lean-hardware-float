@@ -11,7 +11,8 @@ api f32 mul|1000000|6402843
 api f32 div|1000000|5495822
 api f32 sqrt|1000000|7698323
 api f32 fma|1000000|7452894
-# Default-rounding projections must hit the fast path too.
+# Default-rounding projections and the C view must hit the fast path too.
 api f64 add (proj)|1000000|3345437
 api f32 add (proj)|1000000|10707950
+api C double add|1000000|3282908
 api f64 addEnv default|1000000|3280994

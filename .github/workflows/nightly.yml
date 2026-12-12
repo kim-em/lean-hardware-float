@@ -47,7 +47,7 @@ jobs:
           path: vendor/vendor-${{ matrix.copy }}.txt
           retention-days: 7
       - name: Build
-        run: lake build hwdiff && make -C tests/hw
+        run: lake build hwdiff seqdiff && make -C tests/hw
       - name: Long hardware run
         run: ./scripts/hw-tests.sh nightly
 
@@ -141,6 +141,71 @@ jobs:
         run: taskset -c 0 .lake/build/bin/bench --check tests/bench-baseline.txt 20000000 api
       - name: All implementations
         run: taskset -c 0 .lake/build/bin/bench --check tests/bench-baseline.txt 1000000
+
+  half-sweeps:
+    # Every operand pair of add/sub/mul/div and every binary32 input of the
+    # narrowing, for binary16 and bfloat16 in the four SSE modes: 40 sweeps
+    # of 2^32, about 160 core-hours at ~3.3 us per Ref evaluation (measured
+    # on AMD Zen 4; see tests/ORACLES.md), so about 1.7 hours per shard on
+    # a 4-core runner, more on slower runners.  To spread the coverage over N nights instead,
+    # pass "<slice> <N>" with slice = run_number mod N to half-tests.sh.
+    name: exhaustive binary16/bfloat16 sweeps (shard ${{ matrix.shard }}/24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: CPU vendor and model
+        run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
+      - name: Build
+        run: lake build halftest && make -C tests/half
+      - name: Sweep
+        # One eighth of the 40 sweeps each night; full coverage every 8 nights.
+        run: SEED=${{ github.run_number }} ./scripts/half-tests.sh nightly ${{ matrix.shard }} 24 $(( ${{ github.run_number }} % 8 )) 8
+
+  literals-long:
+    name: long literal-parsing run against strtod/strtof
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: CPU and libc
+        run: grep -m1 'model name' /proc/cpuinfo; ldd --version | head -1
+      - name: Build
+        run: lake build littest printtest && make -C tests/literals
+      - name: Long literal run (seed from the run number)
+        run: lake exe littest full ${{ github.run_number }}
+      - name: Long printing run (seed from the run number)
+        run: lake exe printtest full ${{ github.run_number }}
 
   vendor-coverage:
     name: CPU vendor coverage

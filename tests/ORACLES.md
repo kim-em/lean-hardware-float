@@ -7,15 +7,23 @@ must never report agreement on something it did not compare.
 Behaviour specific to the x86 profile — NaN payloads, the integer
 indefinite value, SSE `min`/`max` operand forwarding and the
 `comis*`/`ucomis*` flag triple — is checked **only against hardware**.
+binary16 and bfloat16 have no SSE arithmetic; there the NaN rules are
+checked against the `tests/half` oracle, whose hardware part runs them
+through the binary32 SSE instructions and F16C.
 
 | Oracle | Result bits (non-NaN) | NaN payloads | Zero signs | Sticky flags | Integer indefinite | `comis*`/`ucomis*` ZF/PF/CF | Fault outcome | Environments |
 |---|---|---|---|---|---|---|---|---|
 | Hardware (`tests/hw`, real instructions) | yes | yes | yes | all six | yes | yes (and OF/SF/AF = 0) | yes: trap taken, destination unwritten, MXCSR at fault | every MXCSR setting |
+| Hardware, consumer sequences (`tests/hw/seq.S`, `seqdiff`) | yes, against the Lean sequence (`X86Float/Consumer`) | yes | yes | all six, against the Lean sequence | yes | n/a | | the four rounding-control settings, masked, no FTZ/DAZ |
 | Known answers (`katModel`, hand-derived from the SDM) | yes | yes | yes | all six | yes | yes | yes: trap taken, destination (including RFLAGS) unwritten, flags at fault | default, unmask-ie, ftz, ftz-unmask-ue (only the listed cases) |
 | Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only |
 | Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes |
 | Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding |
 | Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ |
+| `strtod`/`strtof` (literal parsing, `tests/literals`) | yes | n/a | yes | overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) |
+| glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) |
+| binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes |
+| … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes |
 
 Notes:
 
@@ -58,6 +66,14 @@ Notes:
   including `.nearestAway` and `.odd`, which MXCSR cannot select: on the
   edge-case corpus, the constructed boundary cases and seeded random
   operands.
+* **Consumer sequences.** `lake exe seqdiff` (§13 of docs/SPEC.md) runs
+  each multi-instruction sequence of `X86Float/Consumer` as real
+  instructions (`tests/hw/seq.S`, linked into the same driver). It compares
+  the result bits and flags with the Lean composition of the specification's
+  instructions. It also checks that composition against the operation it is
+  proved equal to (`ofUInt64With`, `toUInt64?`, `C.fmin`, ...): result bits
+  always, and flags where that operation fixes them. No unmasked
+  environments are run: a fault would interrupt the sequence part-way.
 * **Host model.** Lean's `Float` operations run on the host FPU in the
   default environment.  The host may canonicalise NaNs, so NaN results are
   not checked; it gives no flags.  It is used only in tests, never in a
@@ -164,6 +180,115 @@ Notes:
   `min`/`max` and the comparisons are not cross-checked (x86-specific).
   Both libraries are run in CI (`reference-libraries` job), but since one is
   validated against the other they count as a single oracle.
+* **Shortest printing.** `tests/literals/shortest_oracle.c` (built by
+  `make -C tests/literals` to `.lake/literals/shortest-oracle`) answers
+  `K T HEX` with the shortest digit count `k` of the finite value: the
+  first `k` for which one of the three `k`-digit decimals printed by glibc
+  `printf("%.*e", k-1, |x|)` in FE_DOWNWARD, FE_TONEAREST and FE_UPWARD
+  (the grid neighbours of `|x|` and the nearest one) reads back through
+  `strtod`/`strtof` as `|x|`; it also returns the FE_TONEAREST string and
+  whether it reads back.  `C T STR` returns the bits `strtod`/`strtof`
+  read from `STR` (a trailing `f` is allowed for `strtof`).
+  `lake exe printtest` checks, on the binary64 and binary32 corpora, every
+  power of two, every binary32 boundary class, random bit patterns and
+  structured subnormal/binade-edge values: equal digit counts; equal
+  values when glibc's nearest `k`-digit decimal reads back (both are then
+  the closest `k`-digit decimal); that the decimal string reads back to
+  the same bits through `F64`/`F32.ofSignedLiteral?` and through
+  `strtod`/`strtof`; that every bit pattern's hex string reads back through
+  `parseHexOutput`, and finite and infinite ones through `strtod`/`strtof`.
+  It also times `toShortestDec` (binary64 extremes and random values; the
+  nightly run fails above 1 ms).
+* **`strtod`/`strtof`.** `tests/literals/strtod_oracle.c` (built by
+  `make -C tests/literals` to `.lake/literals/strtod-oracle`) reads lines
+  `T M S` (`T` = `d` for `strtod`, `f` for `strtof`; `M` = `n`/`u`/`d`/`z`,
+  set with `fesetround` around the call; `S` the rest of the line) and
+  prints the result bits, how many characters `strtod` consumed, the
+  string length, the exceptions raised (cleared before the call; OE = 8,
+  UE = 0x10, PE = 0x20) and whether `errno` was `ERANGE`, in the "C" locale.
+  `lake exe littest` compares values only on strings our parser accepts:
+  unsuffixed constants against `strtod`, `f`/`F`-suffixed ones against
+  `strtof` on the string with the suffix removed (so a binary32 constant
+  is checked as a single rounding, never via binary64), and requires
+  `strtod` to consume the whole string.  `strtod` accepts a superset
+  (whitespace, sign, `inf`/`nan`, hex without `p`, no suffixes), so it is
+  never used to decide acceptance: every input's accept/reject decision
+  and error class (`syntax`/`longDouble`) is checked against an
+  independent recogniser in the test code, plus a hand-written list of
+  rejected inputs and the known class of every generated grammar-valid
+  string.  Signed constants (`ofSignedLiteral?`) are compared against
+  `strtod`/`strtof` on the signed string.
+  *Flags:* glibc (2.34 and later, checked on 2.34) computes the correctly
+  rounded result in the current rounding mode and raises overflow,
+  underflow and inexact as IEEE 754 specifies for x86, with tininess
+  detected *after* rounding (e.g. `0x1.fffffffffffff8p-1023` and
+  `2.2250738585072013e-308`, which round to `2^-1022` with an unbounded
+  exponent, raise inexact only; `0x1.ffffffffffffffp-1023` toward zero
+  raises underflow).  No disagreement on these three flags was found in
+  over a million comparisons in all four modes, so all three are enforced.
+  Invalid and divide-by-zero cannot occur and are not compared;
+  `errno`/`ERANGE` is recorded but not compared.  Round to nearest away
+  and round to odd have no C equivalent; they, and all six modes, are
+  covered by the in-process cross-check of the specification
+  (`roundBits` on the exact rational) against `LitConv.ofDecimalImpl` /
+  `ofHexImpl`.
+* **binary16 and bfloat16** (PLAN.md, Testing 4).  `tests/half/half_oracle.c`
+  (built by `make -C tests/half` to `.lake/half/half-oracle`) contains two
+  oracles written independently of the Lean library and of each other:
+  - **A**, integer arithmetic: the exact sum, product, quotient or square
+    root as `m · 2^e` (a 128-bit `m`) plus a sticky bit, rounded by its own
+    `round_to` (from IEEE 754-2019 §4.3, §7.4–7.6, tininess after rounding)
+    with the SDM NaN and exception-priority rules.  Every op, both
+    formats, all six modes.
+  - **B**, the host's instructions.  binary16: the binary32 SSE
+    instruction on operands widened by `vcvtph2ps`, rounded toward zero
+    with the low bit set when inexact (round to odd at 24 ≥ p + 2 bits),
+    then narrowed by `vcvtps2ph` with the rounding immediate; invalid and
+    divide-by-zero from the SSE instruction, overflow, underflow and
+    precision from `vcvtps2ph`, DE added by the priority rule (binary16
+    subnormals are binary32 normals).  `vcvtps2ph` directly for
+    binary32 → binary16 (all six flags from hardware), `vcvtph2ps` (and
+    `cvtss2sd`) for widening, and binary64 → binary16 through `cvtsd2ss`
+    rounded to odd (sources outside binary32's normal range are clamped to
+    a value that rounds identically).  bfloat16: the binary32 SSE
+    instruction on `a <<< 16` (which raises IE, DE and ZE itself), then for
+    nearest-even the round-to-odd value narrowed by `vcvtneps2bf16` when
+    the CPU has AVX512-BF16 (it treats binary32 subnormals as zero, so
+    those intermediates, and CPUs without it, use a bit-level nearest-even
+    narrowing; where both apply they are compared too), and for directed
+    modes the binary32 result in the same mode truncated to the nested
+    bfloat16 grid.  B checks no flags for binary32 → bfloat16, and no
+    overflow, underflow or precision for bfloat16; it cannot do
+    `nearestAway` or `odd`.  Checked hardware facts are listed in
+    `docs/SPEC.md` §10 (e.g. `vcvtph2ps` raises no DE).
+  - `half-oracle selfcheck` compares A with B; `lake exe halftest`
+    compares `Ref` (and, on samples, `Spec`) with A through binary record
+    streams.  Compared: result bits exactly (NaN payloads and zero signs
+    included) and all six flags.  Failures print a replayable
+    `half-oracle eval <fmt> <op> <rm> <a> [<b>]` command and the seed.
+  - **Coverage.** CI (`scripts/half-tests.sh ci`, job `half`): every
+    input of `sqrt` and of the widenings to binary32 and binary64 (2^16 per
+    format) in all six modes; for `add sub mul div`, every pair of 64
+    special values (zeros, subnormal and normal boundaries, one and its
+    neighbours, the largest finite values, infinities, quiet and
+    signalling NaNs with several payloads) plus 2^16 seeded random pairs,
+    in all six modes; 2^18 random binary32 and binary64 sources for the
+    narrowings (biased towards the format's range and rounding
+    boundaries); `Spec` against A on 2000 random cases per op and mode,
+    and `Spec = Ref` on another 2000; and the A-against-B self-check on
+    every unary input and 2^22 random cases per op and SSE mode.
+    Nightly (`half-sweeps`, 24 shards): every one of the 2^32 operand
+    pairs of `add sub mul div`, and every binary32 source of the narrowing
+    to the format, for both formats in the four SSE modes (40 sweeps of
+    2^32), Ref against A and A against B; plus the CI suite with 2^20
+    pairs and a shard-dependent seed.  `nearestAway` and `odd` are covered
+    exhaustively for unary inputs and by samples for pairs.
+  - **Cost** (AMD EPYC 9R14, one core): `Ref` takes about 3.3–4.3 µs
+    per binary operation and 1.4–2.3 µs per unary operation or
+    conversion; `Spec` about twice that; A and B together about 47 ns per
+    case.  One 2^32 sweep is therefore about 4 core-hours for `Ref`
+    (about one hour on a 4-core runner) and 3.5 core-minutes for the
+    self-check, and the 40 nightly sweeps about 160 core-hours.
 * **Known answers.** A few dozen hardware cases, each worked out by hand
   from the Intel SDM, with full outcomes.  They exercise the comparator on
   NaN payloads, flags and trap outcomes independently of the library's
