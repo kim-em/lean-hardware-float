@@ -27,6 +27,14 @@
  *       Output: "C <vendor> fma=<0|1> <model name>"
  *   ops
  *       Output: "O <op> <op> ..." listing every available op.
+ *   sweep <op> <mxcsr> <start> <count> <b>
+ *       Run the unary or integer-source <op> on every operand a in
+ *       [start, start + count) (with prior destination b) and write, for each,
+ *       a 16-byte little-endian binary record to stdout: the result (or the
+ *       destination at a fault) as uint64, the MXCSR after (or at the fault)
+ *       as uint32, and a uint32 status (0 = ok, 1 = fault).  Used for the
+ *       exhaustive 2^32 sweeps; faults are only possible with unmasked
+ *       exceptions.
  *
  * Unknown ops produce "E unknown-op <op>".  The caller's MXCSR is always
  * restored after each command.
@@ -148,6 +156,45 @@ static __attribute__((noinline)) void run(const struct entry *e, uint64_t a,
   }
 }
 
+/* Exhaustive sweep with binary output (see the header comment).  The fault
+ * handler is armed once and re-armed only after a fault, so the common
+ * (masked) case costs no system call per input. */
+static unsigned char sweep_buf[16 * 4096];
+static volatile size_t sweep_k;
+static volatile uint64_t sweep_i;
+
+static void sweep_emit(uint64_t r, uint32_t out, uint32_t status) {
+  size_t k = sweep_k;
+  memcpy(sweep_buf + k, &r, 8); memcpy(sweep_buf + k + 8, &out, 4);
+  memcpy(sweep_buf + k + 12, &status, 4);
+  k += 16;
+  if (k == sizeof sweep_buf) { fwrite(sweep_buf, 1, k, stdout); k = 0; }
+  sweep_k = k;
+}
+
+static __attribute__((noinline)) void sweep(const struct entry *e, uint32_t in, uint64_t start,
+                                            uint64_t count, uint64_t b) {
+  static uint32_t saved;
+  __asm__ volatile("stmxcsr %0" : "=m"(saved));
+  fault_dest_kind = e->dest;
+  sweep_k = 0;
+  sweep_i = 0;
+  while (sweep_i < count) {
+    if (sigsetjmp(fault_env, 1) != 0) {
+      __asm__ volatile("ldmxcsr %0" : : "m"(saved));
+      sweep_emit(fault_dest, fault_mxcsr, 1);
+      sweep_i = sweep_i + 1;
+      continue;
+    }
+    for (; sweep_i < count; sweep_i = sweep_i + 1) {
+      uint32_t out;
+      uint64_t r = e->fn(start + sweep_i, b, 0, in, &out);
+      sweep_emit(r, out, 0);
+    }
+  }
+  if (sweep_k) fwrite(sweep_buf, 1, sweep_k, stdout);
+}
+
 int main(void) {
   struct sigaction sa;
   memset(&sa, 0, sizeof sa);
@@ -166,6 +213,21 @@ int main(void) {
     int n = sscanf(line, "%63s %llx %llx %llx %llx", op, &mx, &a, &b, &c);
     if (n < 1) continue;
     if (strcmp(op, "cpu") == 0) { print_cpu(); fflush(stdout); continue; }
+    if (strcmp(op, "sweep") == 0) {
+      char sop[64];
+      unsigned long long smx, start, count, sb;
+      if (sscanf(line, "%*s %63s %llx %llx %llx %llx", sop, &smx, &start, &count, &sb) != 5) {
+        printf("E bad-args sweep\n"); fflush(stdout); continue;
+      }
+      struct entry *se = NULL;
+      for (size_t i = 0; i < NTABLE; i++)
+        if (strcmp(sop, table[i].name) == 0) { se = &table[i]; break; }
+      if (!se || (se->is_fma && !fma_ok)) { printf("E unknown-op %s\n", sop); fflush(stdout); continue; }
+      if (smx & ~(unsigned long long)mx_ok) { printf("E bad-mxcsr %s\n", sop); fflush(stdout); continue; }
+      sweep(se, (uint32_t)smx & ~0x3Fu, start, count, sb);
+      fflush(stdout);
+      continue;
+    }
     if (strcmp(op, "ops") == 0) {
       printf("O");
       for (size_t i = 0; i < NTABLE; i++)

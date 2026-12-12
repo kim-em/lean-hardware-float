@@ -18,8 +18,10 @@ hw-host | swap ulp zerosign | .lake/build/bin/hwdiff --model host --n 2000 --see
 hw-kat | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model kat --envs default,unmask-ie,ftz,ftz-unmask-ue --no-corpus --n 0 --seed 1 --quiet
 hw-spec | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model spec --n 2000 --quiet
 hw-env | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model env --n 200 --envs all --quiet
+hw-apienv | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model apienv --n 200 --envs all --quiet
 hw-ref | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model ref --n 2000 --quiet
 hw-api-fma | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model api-fma --ops vfmadd132ss,vfmadd213ss,vfmadd231ss,vfmadd132sd,vfmadd213sd,vfmadd231sd --n 200 --quiet
+hw-fast | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model fast --n 2000 --quiet
 # Exhaustive tiny-format tests against the independent brute-force oracle
 # (fma is left out for time; it is covered by the unfaulted run).
 tiny-spec | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only add,sub,mul,div,sqrt,min,max,ucomi,comi,unordered,neg,abs,ofInt,toInt,cvtt,convert,examples
