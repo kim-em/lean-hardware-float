@@ -3,3 +3,4 @@
 *.olean
 /.decisions/
 /tests/data/cache/
+/.claude/
