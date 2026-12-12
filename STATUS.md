@@ -6,7 +6,7 @@
 
 ## Milestones complete
 
-1 (PR #2, 6d66c99), 2, 3, 4, 5, 6, 7 (except the end-to-end checks with Kraken), 8, 9
+1 (PR #2, 6d66c99), 2, 3, 4, 5, 6, 7, 8, 9
 
 ## Available
 
