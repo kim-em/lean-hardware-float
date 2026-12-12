@@ -639,8 +639,11 @@ each of them as a corollary of the theory above. The known requirements:
        including midpoints and their neighbours;
      - at least 10⁷ random inputs per operation in CI, and more in a
        nightly job.
-   - **CPU vendors:** record the CPU vendor and model with each run. Run
-     the suite on both AMD and Intel hardware, at least nightly.
+   - **CPU vendors:** record the CPU vendor and model with each run. No
+     Intel machine is available, so AMD is the required platform. The
+     nightly job reports which vendors it saw, and Intel coverage is
+     taken whenever a hosted runner happens to be Intel. Vendor
+     differences found on AMD are recorded in `docs/SPEC.md`.
 4. **Exhaustive tests.**
    - **Tiny formats:** every operand pair or triple of `(e := 3, p := 3)`
      and of a few other tiny formats, against the specification, in every
