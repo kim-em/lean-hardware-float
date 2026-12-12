@@ -229,7 +229,7 @@ def runBatch (r : Report) (F : Fmt) (tag : String) (xs : Array Nat) (pf : PrintF
     if F.readC s != some n then
       r ← r.fail s!"{tag} library reader {hexOf n}: {s} -> {F.readC s}"
     -- our own parser, on the hex string (with the `f` suffix for binary32)
-    let hs := toHexString F.f b F.suffix
+    let hs := toHexString F.f (F.printed pf n) F.suffix
     r := { r with checks := r.checks + 1 }
     if F.readC hs != some n then
       r ← r.fail s!"{tag} library reader hex {hexOf n}: {hs} -> {F.readC hs}"
