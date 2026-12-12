@@ -97,8 +97,12 @@ def randOperands (op : OpInfo) (g : Rng) : (UInt64 × UInt64 × UInt64) × Rng :
   let (c, g) := randOperand op.src g
   let (sel, g) := g.below 4
   let (d, g) := g.below 8
+  -- the sign bit of the source format (binary ops have float sources)
+  let sign := match RawFmt.ofKind op.src with
+    | some f => f.signBit
+    | none => (1 : UInt64) <<< (op.src.width - 1).toUInt64
   let b := if op.priorDest then 0x5555555555555555 &&& widthMask op.dst
-    else if sel == 0 then a ^^^ (d.toUInt64 ||| ((1 : UInt64) <<< 63) ||| ((1 : UInt64) <<< 31))  -- near ±a
+    else if sel == 0 then a ^^^ (d.toUInt64 ||| sign)  -- near -a: within 7 ulps of cancellation
     else if sel == 1 then a + d.toUInt64 - 4
     else b
   ((a, b, c), g)
