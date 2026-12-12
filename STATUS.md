@@ -6,14 +6,15 @@
 
 ## Milestones complete
 
-1 (PR #2, 6d66c99), 2, 3, 8 (PR #5, a26537c), 4, 5
+1 (PR #2, 6d66c99), 2, 3, 8 (PR #5, a26537c), 4, 5 (PR #8, ff1d9ed), 6, 7, 9
 
 ## Available
 
 All of these are in `import X86Float`. Values are raw bit patterns:
-`BitVec 32` and `BitVec 64`.
-Each first appeared on `main` in PR #5 (milestones 2, 3 and 8, a26537c),
-or in the milestones 4 and 5 PR.
+`BitVec 32` and `BitVec 64`, and `BitVec 16` for binary16 and bfloat16.
+Each first appeared on `main` in the PR for its milestone: PR #5
+(milestones 2, 3 and 8), PR #8 (milestones 4 and 5), or the milestones 6,
+7 and 9 PR.
 
 - `X86Float.F32` / `X86Float.F64`:
   - `add sub mul div sqrt fma fmadd132 fmadd213 fmadd231 min max`, with
@@ -28,15 +29,55 @@ or in the milestones 4 and 5 PR.
   implementation through proved `@[csimp]` lemmas.
 - `X86Float.Spec.*`: the specification over `Rat`, generic in `Format`.
   `docs/SPEC.md` documents it.
-- `X86Float.Ref.*`: the reference implementation in exact `Nat`/`Int`
-  arithmetic, proved equal to the specification (`X86Float/Ref/Correct.lean`);
-  `X86Float.Fast.*`: the fast binary32/binary64 implementation, proved
-  equal to the reference.
 - `X86Float.Env` and `EnvOps.*` (also `F32/F64.…Env`): MXCSR rounding
   control, FTZ, DAZ, masks, sticky flags and unmasked-exception `Outcome`s.
   `F32/F64.…Env` run the fast operations (`X86Float/Fast/Env.lean`); the
   unbounded-exponent result, needed only with FTZ set or overflow or
   underflow unmasked, is computed by the reference implementation.
+- `X86Float.C.Double` / `C.Single`: the C11 Annex F view, `fmin`/`fmax`
+  and their exception contract `C.MinMaxFlagsOK`, both float-to-integer views
+  (ordinary-C `toInt32?`… and Annex F `toInt32AnnexF`…`toUInt64AnnexF`), and
+  `NaNRel`, sound only for the operations that respect it
+  (`X86Float/Theory/NaNRel.lean`; not `signbit`, `copysign` or the invalid
+  flag). Every function runs fast code (`X86Float/Fast/C.lean`), except the
+  Annex F unsigned conversions, which run the specification.
+- `X86Float.C.BinOp`/`UnOp`/`FmaPermitted`/`ConvertPermitted`
+  (`X86Float/C/Permitted.lean`): the results C permits. A signalling-NaN
+  operand permits anything (C11 F.2.1). A same-format conversion is the
+  identity. `fmin`/`fmax` of `−0` and `+0` permit either zero. `-x` and
+  `fabs` are exact. Otherwise (arithmetic, `sqrt`, `fma`, conversions,
+  `fmin`/`fmax`) the result is the x86 result, or any *quiet* NaN when that
+  is a NaN (`QuietRel`; IEEE 754-2019 §6.2.1 quiet-bit encoding, as on x86).
+  They come with evaluation functions `eval`, `eval_permitted` (resting on
+  `X86Float/Theory/QuietNaN.lean`), `permitted_iff`, `Permitted.congr`
+  (compositional under `NaNRel` on non-signalling operands, except for
+  `-x`/`fabs`/same-format conversions), `Double/Single.x86_permitted`, and
+  decidable format-specialised predicates (`Double.BinPermitted`, …,
+  `Double.ToFloatPermitted`, `Single.ToDoublePermitted`).
+- Literals:
+  - `F64.ofCLiteral?`, `F32.ofCLiteral?`, `ofCLiteral`,
+    `F64/F32.ofSignedLiteral?`;
+  - `Literal.toHexString`, `Literal.toShortestDecimal`. Both round-trip
+    through `F64/F32.ofSignedLiteral?` for every finite value, both zeros
+    included; binary32 strings carry the `f` suffix (`suffix := true`).
+    Minimality and closeness of the shortest decimal also hold over all
+    decimal strings that the public parser accepts
+    (`X86Float/Literal/Bridge.lean`).
+- `X86Float.F16` / `X86Float.BF16`: the `F32`/`F64` operations except
+  the FMA3 forms and `cvtt32/64` (which model x86 instructions that have
+  no counterpart at these widths), including the integer conversions
+  `ofInt32/64 ofUInt32/64` (with `…With rm`) and
+  `toInt32?/64? toUInt32?/64?`, plus `toF32 toF64 ofF32 ofF64`.
+- `X86Float.Consumer.*`: the builtin instruction sequences, each proved
+  equal to the specification. They cover:
+  - uint64 → f64/f32;
+  - f64/f32 → uint64 (the ordinary-C conversion only, on the domain of
+    `toUInt64?`; not an Annex F conversion);
+  - uint32 → f32/f64;
+  - f32 → int via f64 (result-only equality: adds DE for subnormal inputs);
+  - the fabs/fneg masks;
+  - fmin/fmax (results exactly, and flags: invalid only for a signalling
+    NaN, so the Annex F contract holds).
 - Theory in `X86Float/Theory/`:
   - characterisation and uniqueness in every mode, of the value and of the
     full `(Value, Flags)` pair;
@@ -45,9 +86,9 @@ or in the milestones 4 and 5 PR.
   - `scaleB`;
   - double rounding via round-to-odd;
   - class tables (with the finite rules `add_finite`, `mul_finite`,
-    `fma_finite`, ...), comparisons and float→int;
+    `fma_finite`, ...), comparisons, float→int and `NaNRel` compatibility;
   - arithmetic symmetry and sign laws (`X86Float/Theory/Identities.lean`,
-    `SignLaws.lean`);
+    `SignLaws.lean`), also up to `NaNRel`;
   - the environment theorems.
 
 ## Waiting on

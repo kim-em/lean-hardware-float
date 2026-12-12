@@ -47,7 +47,7 @@ jobs:
       - name: Build library
         run: lake build
       - name: Build test executables
-        run: lake build unittests hwdiff audit testfloat refcheck
+        run: lake build unittests hwdiff audit testfloat refcheck halftest
       - name: Tests
         run: lake test
       - name: Audit (sorry, axiom, extern, implemented_by, host floats)
@@ -55,6 +55,17 @@ jobs:
       - name: Fault injection (tiny-format oracle)
         if: matrix.toolchain == 'pinned'
         run: ./scripts/fault-injection.sh tiny-spec
+      - name: Build strtod/strtof and shortest-printing oracles
+        run: make -C tests/literals
+      - name: Build literal tests
+        run: lake build littest printtest
+      - name: Literal parsing against strtod/strtof (quick)
+        run: lake exe littest quick
+      - name: Hex and shortest printing against glibc (quick)
+        run: lake exe printtest quick
+      - name: Fault injection (literal parsing and printing)
+        if: matrix.toolchain == 'pinned'
+        run: ./scripts/fault-injection.sh littest printtest
 
   hardware:
     name: hardware differential tests
@@ -82,17 +93,69 @@ jobs:
       - name: Build driver
         run: make -C tests/hw
       - name: Build harness
-        run: lake build hwdiff
+        run: lake build hwdiff seqdiff
       - name: Hardware differential tests (at least 10^7 random inputs per op for the fast model)
         run: ./scripts/hw-tests.sh ci
       - name: Performance targets against the stored baseline (tests/bench-baseline.txt)
         run: |
           lake build bench
           .lake/build/bin/bench --check tests/bench-baseline.txt 1000000 api
+      # PLAN.md's 1 ms per call, with a 2x margin for runner noise here (the
+      # nightly benchmark job enforces 1 ms); tests/lit-bench-baseline.txt.
+      - name: Literal conversion and printing time against the stored baseline
+        run: |
+          lake build litbench
+          .lake/build/bin/litbench --check tests/lit-bench-baseline.txt --slack 2
       - name: Fault injection
         run: |
           lake build sweep
           ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
+      - name: Fault injection (consumer sequences)
+        run: ./scripts/fault-injection.sh seqdiff
+
+  half:
+    name: binary16 and bfloat16 against the tests/half oracle
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: CPU
+        run: |
+          grep -m1 'model name' /proc/cpuinfo
+          grep -m1 -o -w f16c /proc/cpuinfo || echo "no F16C: the binary16 hardware self-check is skipped"
+          grep -m1 -o -w avx512_bf16 /proc/cpuinfo || echo "no AVX512-BF16: bfloat16 nearest-even uses the bit-level narrowing only"
+      - name: Build oracle and harness
+        run: make -C tests/half && lake build halftest
+      - name: All unary inputs, special and random pairs; oracle self-check
+        # Without F16C, half-tests.sh skips only the binary16 hardware self-check.
+        run: ./scripts/half-tests.sh ci
+      - name: Fault injection
+        # The binary16 hardware self-check lines need F16C; on a runner
+        # without it they are left out (the software-oracle lines still run).
+        run: |
+          lines="half-ci half-sweep half-sweep-bf16 half-selfcheck-bf16 half-sweep-min half-sweep-max-bf16"
+          lines="$lines half-sweep-ucomi half-sweep-lt half-sweep-eq half-sweep-cls half-sweep-rod"
+          lines="$lines half-selfcheck-bf16-max half-selfcheck-bf16-le"
+          if grep -qw f16c /proc/cpuinfo; then
+            lines="$lines half-selfcheck-f16 half-selfcheck-f16-min half-selfcheck-f16-comi"
+          else
+            echo "no F16C: half-selfcheck-f16* skipped"
+          fi
+          ./scripts/fault-injection.sh $lines
 
   testfloat:
     name: Berkeley TestFloat

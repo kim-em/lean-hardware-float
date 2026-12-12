@@ -60,7 +60,12 @@ typedef uint64_t (*stub_t)(uint64_t, uint64_t, uint64_t, uint32_t, uint32_t *);
   X(cvttss2si32) X(cvttss2si64) X(cvttsd2si32) X(cvttsd2si64)                \
   X(vfmadd132ss) X(vfmadd213ss) X(vfmadd231ss)                               \
   X(vfmadd132sd) X(vfmadd213sd) X(vfmadd231sd)                               \
-  X(vfmsub213sd) X(vfnmadd213sd) X(vfmsub213ss) X(vfnmadd213ss)
+  X(vfmsub213sd) X(vfnmadd213sd) X(vfmsub213ss) X(vfnmadd213ss)              \
+  /* consumer sequences (seq.S), not single instructions */                 \
+  X(seq_u64tosd) X(seq_u64toss) X(seq_u32tosd) X(seq_u32toss)               \
+  X(seq_sd2u64) X(seq_ss2u64) X(seq_ss2si32viasd) X(seq_ss2si64viasd)       \
+  X(seq_fabssd) X(seq_fnegsd) X(seq_fabsss) X(seq_fnegss)                   \
+  X(seq_fminsd) X(seq_fmaxsd) X(seq_fminss) X(seq_fmaxss)
 
 #define DECL(n) extern uint64_t hw_##n(uint64_t, uint64_t, uint64_t, uint32_t, uint32_t *);
 STUBS(DECL)

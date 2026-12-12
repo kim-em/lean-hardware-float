@@ -1,0 +1,77 @@
+import X86FloatTest.PrintTest
+
+/-!
+`lake exe printtest [quick|full] [seed] [--fault ulp|nan|zerosign|digits]`:
+hex and shortest decimal printing against glibc (the oracle
+`tests/literals`, built with `make -C tests/literals`).  See
+tests/ORACLES.md.  Printing time is measured by `lake exe litbench`.
+
+Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass),
+1 (mismatches), 2 (usage), 3 (infrastructure: missing or failing oracle,
+malformed answers), 4 (nothing checked).
+-/
+
+open X86Float X86Float.Literal X86FloatTest X86FloatTest.PrintTest
+
+def usage : String := "usage: printtest [quick|full] [seed] [--fault ulp|nan|zerosign|digits]"
+
+/-- Positional `[quick|full] [seed]`, and `--fault NAME`. -/
+def parseArgs : List String → List String → Option PrintFault →
+    Except String (List String × PrintFault)
+  | [], pos, f => .ok (pos.reverse, f.getD {})
+  | "--fault" :: v :: r, pos, _ => match PrintFault.ofString? v with
+    | some k => parseArgs r pos (some k)
+    | none => .error s!"bad --fault {v}"
+  | a :: r, pos, f =>
+    if a.startsWith "-" then .error s!"unknown argument {a}" else parseArgs r (a :: pos) f
+
+def run (full : Bool) (seed : UInt64) (pf : PrintFault) : IO UInt32 := do
+  let nRand := if full then 500000 else 20000
+  IO.println s!"printtest {if full then "full" else "quick"} seed {seed} fault {pf.name}"
+  unless ← oraclePath.pathExists do
+    IO.eprintln s!"oracle {oraclePath} not found: run `make -C tests/literals`"
+    return 3
+  let t0 ← IO.monoMsNow
+  let mut r : Report := {}
+  for F in [F64f, F32f] do
+    let corpus := (corpus (if F.width = 64 then .f64 else .f32)).toArray.map (·.toNat)
+    r ← runBatch r F s!"{F.ty}-corpus" corpus pf
+    r ← runBatch r F s!"{F.ty}-pow2" (powersOfTwo F) pf
+    let mut i := 0
+    while i < nRand do
+      let m := min 100000 (nRand - i)
+      r ← runBatch r F s!"{F.ty}-random" (randomBits F (Rng.deriveSeed seed s!"{F.ty}r{i}") m) pf
+      r ← runBatch r F s!"{F.ty}-structured"
+        (structured F (Rng.deriveSeed seed s!"{F.ty}s{i}") (m / 4)) pf
+      i := i + m
+  -- every binary32 boundary class: all exponents with the extreme fractions
+  let mut b32 : Array Nat := #[]
+  for be in [0:255] do
+    for fr in [0, 1, 2, 2 ^ 22, 2 ^ 23 - 2, 2 ^ 23 - 1] do
+      b32 := b32.push (be * 2 ^ 23 + fr)
+  r ← runBatch r F32f "f-boundary" b32 pf
+  let t1 ← IO.monoMsNow
+  IO.println s!"  {r.checks} checks in {t1 - t0} ms"
+  IO.println s!"  digit-count histogram (1..17): {(r.digitHist.toList.drop 1)}"
+  IO.println s!"TOTAL checked={r.checks} failures={r.failures} errors={r.errors} fault={pf.name} seed={seed}"
+  if r.errors > 0 then
+    IO.eprintln s!"FAIL: {r.errors} malformed oracle answers"
+    return 3
+  if r.checks == 0 then return 4
+  if r.failures > 0 then
+    IO.eprintln s!"FAIL: {r.failures} mismatches (seed {seed})"
+    return 1
+  IO.println "printtest: all checks passed"
+  return 0
+
+def main (args : List String) : IO UInt32 := do
+  match parseArgs args [] none with
+  | .error e => IO.eprintln s!"{e}\n{usage}"; return 2
+  | .ok (pos, pf) =>
+    if pos.length > 2 || !(pos.head?.all (· ∈ ["quick", "full"])) ||
+        !((pos.drop 1).head?.all (·.toNat?.isSome)) then
+      IO.eprintln usage; return 2
+    let full := pos.head? == some "full"
+    let seed : UInt64 := ((pos.drop 1).head?.bind String.toNat?).getD 20261 |>.toUInt64
+    try run full seed pf
+    catch e => IO.eprintln s!"printtest: infrastructure error: {e}"; return 3

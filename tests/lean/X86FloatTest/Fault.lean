@@ -35,25 +35,27 @@ def FaultKind.name : FaultKind → String
 def FaultKind.ofString? (s : String) : Option FaultKind :=
   (FaultKind.none :: FaultKind.all).find? (·.name == s)
 
-/-- Apply a fault variant to a model. -/
-def FaultKind.apply (k : FaultKind) (m : Model) : Model := fun op c =>
+/-- The variants other than `swap` on one predicted outcome `e` of an
+operation with source kind `src`, result kind `dst` and operands `ops`.
+Shared by `FaultKind.apply` and by harnesses whose model under test is not
+an instruction model (`seqdiff`, and through `FaultKind.applyBits` the
+literal and printing harnesses). -/
+def FaultKind.applyExpect (k : FaultKind) (src dst : Kind) (ops : List UInt64) (e : Expect) :
+    Expect :=
   match k with
-  | FaultKind.none => m op c
-  | .swap =>
-    if op.arity ≥ 2 then m op { c with a := c.b, b := c.a } else m op c
-  | .ulp => (m op c).map fun e =>
-    match RawFmt.ofKind op.dst, e.result with
+  | .none | .swap => e
+  | .ulp =>
+    match RawFmt.ofKind dst, e.result with
     | some f, some r =>
       if !e.fault && f.isFiniteNonzero r then { e with result := some (r + 1) } else e
     | Option.none, some r =>
       -- integer results: off by one
-      if !e.fault && op.dst != .rflags then { e with result := some (r + 1) } else e
+      if !e.fault && dst != .rflags then { e with result := some (r + 1) } else e
     | _, _ => e
-  | .nanPayload => (m op c).map fun e =>
-    match RawFmt.ofKind op.dst, RawFmt.ofKind op.src, e.result with
+  | .nanPayload =>
+    match RawFmt.ofKind dst, RawFmt.ofKind src, e.result with
     | some fd, some fs, some r =>
       if e.fault || !fd.isNaN r then e else
-      let ops := [c.a, c.b, c.c].take op.arity
       let keep := fd.signBit ||| fd.quietBit
       -- another NaN operand of the same format, quieted, whose sign and
       -- quiet bit match the result but whose payload differs
@@ -66,11 +68,25 @@ def FaultKind.apply (k : FaultKind) (m : Model) : Model := fun op c =>
       let flipped := if fd.isNaN (r ^^^ 1) then r ^^^ 1 else r ^^^ 2
       { e with result := some (alt.getD flipped) }
     | _, _, _ => e
-  | .flag => (m op c).map fun e =>
-    { e with flags := e.flags.map (· ^^^ 0x20) }
-  | .zeroSign => (m op c).map fun e =>
-    match RawFmt.ofKind op.dst, e.result with
+  | .flag => { e with flags := e.flags.map (· ^^^ 0x20) }
+  | .zeroSign =>
+    match RawFmt.ofKind dst, e.result with
     | some f, some r => if !e.fault && f.isZero r then { e with result := some (r ^^^ f.signBit) } else e
     | _, _ => e
+
+/-- Apply a fault variant to a model. -/
+def FaultKind.apply (k : FaultKind) (m : Model) : Model := fun op c =>
+  match k with
+  | .swap =>
+    if op.arity ≥ 2 then m op { c with a := c.b, b := c.a } else m op c
+  | _ => (m op c).map (k.applyExpect op.src op.dst ([c.a, c.b, c.c].take op.arity))
+
+/-- Apply a fault variant (other than `swap`) to a single floating-point
+result: bit pattern `r` of kind `k` (`.f32` or `.f64`) and flags `fl`
+(MXCSR bit order, as in `Flags.toNat`).  For the literal-parsing and
+printing harnesses, whose model under test returns one value. -/
+def FaultKind.applyBits (f : FaultKind) (k : Kind) (r fl : Nat) : Nat × Nat :=
+  let e := f.applyExpect k k [] { result := some r.toUInt64, flags := some fl.toUInt8 }
+  ((e.result.getD 0).toNat, (e.flags.getD 0).toNat)
 
 end X86FloatTest

@@ -1,0 +1,348 @@
+/-
+Copyright (c) 2026 the lean-x86-float contributors. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+import X86FloatTest.LitTest
+import X86FloatTest.PrintTest
+
+/-!
+# Timing of literal conversion and printing
+
+`lake exe litbench [--n N] [--reps R] [--seed S] [--slack K]
+[--check FILE | --record FILE]` times the public entry points
+`F64.ofCLiteral?`, `F32.ofCLiteral?`, `Literal.toShortestDecimal` and
+`Literal.toHexString`, in both formats, per call, against PLAN.md's limit
+(*Implementation*: literal conversion of any C constant under 1000
+characters, and shortest printing of any value, each under 1 ms).
+
+Each category is a set of inputs: boundary cases (≈1000-character
+decimals at and beside midpoints, the exact decimal expansions of the
+subnormal and overflow boundaries, up to 767 significant digits, huge and
+tiny written exponents, ≈1000-character hex constants, every power of two,
+the extreme values) and seeded random inputs (`--n` per random category).
+The time of an input is the best of `--reps` calls; the category's result
+is its worst input.
+
+* Every category's worst case must be under its limit times `--slack`
+  (default 1): the limit of its line in the `--check` file, else 1 ms.
+* `--check FILE`: lines `<name>|<limit ns>|<recorded worst ns>`
+  (`tests/lit-bench-baseline.txt`, the convention of
+  `tests/bench-baseline.txt` with times instead of rates).  A worst case
+  above twice the recorded one prints a warning; a listed category that
+  was not measured fails.
+* `--record FILE`: rewrite FILE with this run's worst cases (the limits are
+  PLAN.md's 1 ms).  Re-record with
+  `lake exe litbench --record tests/lit-bench-baseline.txt`.
+
+Prints `TOTAL checked=<categories> failures=<over the limit or missing>`;
+exit status 0 (pass), 1 (a limit exceeded), 2 (usage), 3 (unreadable
+baseline file).
+-/
+
+open X86Float X86Float.Literal X86FloatTest
+
+namespace X86FloatTest.LitBench
+
+open LitTest
+
+/-- The PLAN.md limit, in nanoseconds per call. -/
+def limitNs : Nat := 1000000
+
+/-- A timing category: `size` inputs; `run i salt` evaluates the API on
+input `i` (on a dummy input when `salt = 0`, which never happens, so the
+call cannot be hoisted out of the timed region) and digests the result. -/
+structure Cat where
+  name : String
+  size : Nat
+  describe : Nat → String
+  run : Nat → UInt64 → UInt64
+
+/-- A digest of a parse result. -/
+@[noinline] def digestParse {w : Nat} (r : Except ParseError (BitVec w × Flags)) : UInt64 :=
+  match r with
+  | .ok (b, fl) => b.toNat.toUInt64 ^^^ (fl.toNat.toUInt64 <<< 1)
+  | .error _ => 1
+
+/-- Show an input, shortened. -/
+def showInput (s : String) : String :=
+  if s.length ≤ 60 then s.quote
+  else s!"{(s.take 30).toString.quote}…{(s.takeEnd 20).toString.quote} ({s.length} chars)"
+
+def parseCat (name : String) (f32 : Bool) (xs : Array String) : Cat where
+  name := name
+  size := xs.size
+  describe i := showInput xs[i]!
+  run i salt :=
+    let s := if salt == 0 then "" else xs[i]!
+    if f32 then digestParse (F32.ofCLiteral? s) else digestParse (F64.ofCLiteral? s)
+
+def printCat (name : String) (F : PrintTest.Fmt) (hex : Bool) (xs : Array Nat) : Cat where
+  name := name
+  size := xs.size
+  describe i := s!"0x{PrintTest.hexOf xs[i]!}"
+  run i salt :=
+    let b := F.bits (if salt == 0 then 0 else xs[i]!)
+    let s := if hex then toHexString F.f b else toShortestDecimal F.f b F.suffix
+    s.utf8ByteSize.toUInt64
+
+/-- `d.ddd…e±x` for `d · 10^x`. -/
+def sci (d : Nat) (x : Int) (sfx : String) : String :=
+  let cs := (toString d).toList
+  s!"{String.ofList (cs.take 1)}.{String.ofList (cs.drop 1)}e{x + cs.length - 1}{sfx}"
+
+/-- About-1000-character decimals at and beside the midpoints of random
+patterns (biased to the edges). -/
+def nearMidpoints (f : LitTest.Fmt) (n : Nat) (sfx : String) : Gen (Array String) := do
+  let mut a := #[]
+  for _ in [0:n] do
+    let b ← f.randPattern
+    let (m, k) := midpoint f b
+    let (d, x) := toDec m k
+    let L := LitTest.numDigits d
+    let pad := if L < 990 then 990 - L else 0
+    let d' := d * 10 ^ pad
+    a := a.push (sci (d' + (← rand 3) - 1) (x - pad) sfx)
+  return a
+
+/-- The exact decimal expansions of the boundary values and midpoints (the
+largest subnormal has 767 significant digits in binary64), and their
+neighbours padded to about 1000 characters. -/
+def exactBoundary (f : LitTest.Fmt) (sfx : String) : Array String := Id.run do
+  let maxSub := 2 ^ f.fb - 1
+  let vals : List (Nat × Int) :=
+    [1, maxSub, maxSub + 1, f.maxFinite].map f.val ++
+    [0, 1, maxSub, f.maxFinite, f.maxFinite - 1].map (midpoint f)
+  let mut out := #[]
+  for (m, k) in vals do
+    let (d, x) := toDec m k
+    out := out.push (sci d x sfx)
+    let L := LitTest.numDigits d
+    let pad := if L < 990 then 990 - L else 0
+    out := out.push (sci (d * 10 ^ pad + 1) (x - pad) sfx)
+    out := out.push (sci (d * 10 ^ pad - 1) (x - pad) sfx)
+  return out
+
+/-- Huge and tiny written exponents, with short and long mantissas. -/
+def hugeExponents (n : Nat) (sfx : String) : Gen (Array String) := do
+  let mut bb := #[]
+  for _ in [0:n] do
+    let nd := 1 + (← rand 980)
+    let ds ← randDigits false nd
+    let ds := if ds.startsWith "0" then "1" ++ ds else ds
+    let ex ← LitTest.pick #[-99999, 99999, -999999999999, 999999999999, -1000000, 400000]
+    let ex := ex + (← LitTest.randInt (-50) 50)
+    bb := bb.push s!"{ds}e{ex}{sfx}"
+  return bb ++ #["1e-99999", "1e99999", "1e999999999999999999", "1e-999999999999999999",
+    "0." ++ zeros 990 ++ "1e-99999", "1" ++ zeros 990 ++ "e-99999", "1" ++ zeros 990 ++ "e99999",
+    "0x1p99999999999", "0x1p-99999999999", "0x1." ++ String.ofList (List.replicate 980 'f') ++ "p-99999",
+    "0." ++ zeros 990 ++ "1e1300", "1" ++ zeros 980 ++ "e-1300"].map (· ++ sfx)
+
+/-- About-1000-character hex constants. -/
+def longHex (f : LitTest.Fmt) (n : Nat) (sfx : String) : Gen (Array String) := do
+  let (lo, hi) : Int × Int := if f.ebits == 11 then (-1100, 1030) else (-160, 135)
+  let mut c := #[]
+  for _ in [0:n] do
+    let hs ← randDigits true 990
+    let ex ← LitTest.randInt lo hi
+    c := c.push s!"0x1.{hs}p{ex}{sfx}"
+  let (minE, maxE) : Int × Int := if f.ebits == 11 then (-1074, 1023) else (-149, 127)
+  return c ++ #["0x0." ++ zeros 990 ++ "1p" ++ toString (minE + 3964),
+    "0x1." ++ String.ofList (List.replicate 990 'f') ++ "p" ++ toString maxE,
+    "0x1." ++ zeros 989 ++ "1p" ++ toString (minE - 1),
+    "0x" ++ String.ofList (List.replicate 990 'f') ++ ".p-3000"].map (· ++ sfx)
+
+/-- Random grammar-valid constants of the type, and typical short literals. -/
+def randomValid (f32 : Bool) (n : Nat) : Gen (Array String) := do
+  let mut out := #[]
+  let mut tries := 0
+  while out.size < n && tries < 20 * n do
+    tries := tries + 1
+    let (s, c) ← LitTest.genValid
+    if (c == .flt && f32) || (c == .dbl && !f32) then out := out.push s
+  let short := #["0.1", "3.14159", "1e10", "1.7976931348623157e308", "4.9e-324", "123.456e-7",
+    "0x1.8p3", "6.02214076e23", "1.0", "1e-5", "2.718281828459045", "100.0", "0x1p-3",
+    "2.2250738585072014e-308", "1.401298464324817e-45", "3.4028234663852886e38"]
+  return out ++ short.map (· ++ if f32 then "f" else "")
+
+/-- Values of the printing boundary categories: every power of two, the
+extremes of each binade's fraction around zero, the subnormal boundary,
+the top binade, the specials, and structured edge values. -/
+def printBoundary (F : PrintTest.Fmt) (seed : UInt64) (n : Nat) : Array Nat := Id.run do
+  let fb := F.f.fracBits
+  let sign := 2 ^ (F.width - 1)
+  let maxB := F.f.maxBExp
+  let mut out := PrintTest.powersOfTwo F
+  for be in [0:maxB] do
+    for fr in [1, 2 ^ fb - 1] do out := out.push (be * 2 ^ fb + fr)
+  out := out ++ #[0, sign, maxB * 2 ^ fb, maxB * 2 ^ fb + 1, maxB * 2 ^ fb + 2 ^ (fb - 1),
+    sign + maxB * 2 ^ fb - 1]
+  return out ++ PrintTest.structured F (Rng.deriveSeed seed s!"bench-{F.ty}s") n
+
+/-- Every category. -/
+def categories (seed : UInt64) (n : Nat) : Array Cat := Id.run do
+  let gen {α : Type} (label : String) (g : Gen α) : α :=
+    (g.run (Rng.ofSeed (Rng.deriveSeed seed s!"bench-{label}"))).1
+  let mut cs : Array Cat := #[]
+  for (f, f32, nm, sfx) in [(LitTest.F64f, false, "f64", ""), (LitTest.F32f, true, "f32", "f")] do
+    cs := cs.push (parseCat s!"parse {nm} 1000-digit decimal near midpoint" f32
+      (gen s!"mid{nm}" (nearMidpoints f n sfx)))
+    cs := cs.push (parseCat s!"parse {nm} exact boundary expansion" f32 (exactBoundary f sfx))
+    cs := cs.push (parseCat s!"parse {nm} huge or tiny exponent" f32
+      (gen s!"huge{nm}" (hugeExponents n sfx)))
+    cs := cs.push (parseCat s!"parse {nm} 1000-digit hex" f32 (gen s!"hex{nm}" (longHex f n sfx)))
+    cs := cs.push (parseCat s!"parse {nm} random" f32 (gen s!"rand{nm}" (randomValid f32 (4 * n))))
+  for (F, nm) in [(PrintTest.F64f, "f64"), (PrintTest.F32f, "f32")] do
+    let bnd := printBoundary F seed n
+    let rnd := PrintTest.randomBits F (Rng.deriveSeed seed s!"bench-{nm}r") (4 * n)
+    let rndFin := rnd.filter (PrintTest.isFiniteBits F)
+    cs := cs.push (printCat s!"print {nm} shortest boundary" F false
+      (bnd.filter (PrintTest.isFiniteBits F)))
+    cs := cs.push (printCat s!"print {nm} shortest random" F false rndFin)
+    cs := cs.push (printCat s!"print {nm} hex boundary" F true bnd)
+    cs := cs.push (printCat s!"print {nm} hex random" F true rnd)
+  return cs
+
+/-- Time a category: per input the best of `reps` calls; returns the
+worst input's time, its index, and the mean (ns). -/
+def timeCat (acc : IO.Ref UInt64) (c : Cat) (reps : Nat) : IO (Nat × Nat × Nat) := do
+  let mut worst := 0
+  let mut arg := 0
+  let mut tot := 0
+  for i in [0:c.size] do
+    let mut best := 0
+    for r in [0:max 1 reps] do
+      let t0 ← IO.monoNanosNow
+      let d := c.run i (t0.toUInt64 ||| 1)
+      acc.modify (· ^^^ d)
+      let t1 ← IO.monoNanosNow
+      if r == 0 || t1 - t0 < best then best := t1 - t0
+    tot := tot + best
+    if best > worst then worst := best; arg := i
+  return (worst, arg, if c.size == 0 then 0 else tot / c.size)
+
+def us (ns : Nat) : String := s!"{ns / 1000}.{(ns % 1000) / 100} µs"
+
+/-- A baseline line: name, limit and recorded worst (ns). -/
+def parseBaseline (txt : String) : Except String (Array (String × Nat × Nat)) := do
+  let mut out := #[]
+  for line in txt.splitOn "\n" do
+    let line := line.trimAscii.toString
+    if line.isEmpty || line.startsWith "#" then continue
+    match line.splitOn "|" with
+    | [nm, tgt, rec] =>
+      let some t := tgt.trimAscii.toString.toNat? | throw s!"bad baseline line {line}"
+      let some r := rec.trimAscii.toString.toNat? | throw s!"bad baseline line {line}"
+      out := out.push (nm.trimAscii.toString, t, r)
+    | _ => throw s!"bad baseline line {line}"
+  return out
+
+def cpuName : IO String := do
+  try
+    let txt ← IO.FS.readFile "/proc/cpuinfo"
+    match (txt.splitOn "\n").find? (·.startsWith "model name") with
+    | some l => return ((l.splitOn ":").drop 1 |> String.intercalate ":").trimAscii.toString
+    | none => return "unknown CPU"
+  catch _ => return "unknown CPU"
+
+def today : IO String := do
+  try
+    let r ← IO.Process.output { cmd := "date", args := #["-u", "+%Y-%m-%d"] }
+    return r.stdout.trimAscii.toString
+  catch _ => return "unknown date"
+
+structure Opts where
+  n : Nat := 200
+  reps : Nat := 5
+  seed : UInt64 := 20262
+  /-- Multiplier of the limits (in tenths, so `--slack 1.5` is 15). -/
+  slack10 : Nat := 10
+  check : Option System.FilePath := none
+  record : Option System.FilePath := none
+
+/-- `K` or `K.D` (tenths). -/
+def parseTenths (s : String) : Option Nat :=
+  match s.splitOn "." with
+  | [a] => a.toNat?.map (· * 10)
+  | [a, b] => do
+    let a ← a.toNat?
+    let b ← b.toNat?
+    if b < 10 && (s.splitOn ".")[1]!.length == 1 then some (10 * a + b) else none
+  | _ => none
+
+def parseOpts : List String → Opts → Except String Opts
+  | [], o => .ok o
+  | "--n" :: v :: r, o => match v.toNat? with
+    | some k => parseOpts r { o with n := k } | none => .error s!"bad --n {v}"
+  | "--reps" :: v :: r, o => match v.toNat? with
+    | some k => parseOpts r { o with reps := k } | none => .error s!"bad --reps {v}"
+  | "--seed" :: v :: r, o => match v.toNat? with
+    | some k => parseOpts r { o with seed := k.toUInt64 } | none => .error s!"bad --seed {v}"
+  | "--slack" :: v :: r, o => match parseTenths v with
+    | some k => if k ≥ 10 then parseOpts r { o with slack10 := k } else .error "--slack must be ≥ 1"
+    | none => .error s!"bad --slack {v}"
+  | "--check" :: v :: r, o => parseOpts r { o with check := some v }
+  | "--record" :: v :: r, o => parseOpts r { o with record := some v }
+  | a :: _, _ => .error s!"unknown argument {a}"
+
+def usage : String :=
+  "usage: litbench [--n N] [--reps R] [--seed S] [--slack K] [--check FILE | --record FILE]"
+
+def run (o : Opts) : IO UInt32 := do
+  let base ← match o.check with
+    | none => pure #[]
+    | some p =>
+      let txt ← try IO.FS.readFile p catch e => do
+        IO.eprintln s!"cannot read {p}: {e}"; return 3
+      match parseBaseline txt with
+      | .ok b => pure b
+      | .error e => IO.eprintln e; return 3
+  IO.println s!"litbench: n={o.n} reps={o.reps} seed={o.seed} slack={o.slack10 / 10}.{o.slack10 % 10} cpu: {← cpuName}"
+  let acc ← IO.mkRef (0 : UInt64)
+  let mut bad := 0
+  let mut results : Array (String × Nat) := #[]
+  for c in categories o.seed o.n do
+    let (worst, arg, mean) ← timeCat acc c o.reps
+    results := results.push (c.name, worst)
+    let (lim, recd) := match base.find? (·.1 == c.name) with
+      | some (_, t, r) => (t, some r)
+      | none => (limitNs, none)
+    let limS := lim * o.slack10 / 10
+    let info := s!"{c.name}: {c.size} inputs, mean {us mean}, worst {us worst} at {c.describe arg}"
+    if worst > limS then
+      IO.println s!"OVER LIMIT {info} (limit {us limS})"
+      bad := bad + 1
+    else
+      match recd with
+      | some r =>
+        if worst > 2 * r then
+          IO.println s!"::warning::{c.name}: worst {us worst}, over twice the recorded baseline {us r} (input {c.describe arg})"
+        else IO.println s!"ok {info} (limit {us limS}, baseline {us r})"
+      | none => IO.println s!"ok {info} (limit {us limS}{if o.check.isSome then ", not in the baseline" else ""})"
+  for (nm, _, _) in base do
+    unless results.any (·.1 == nm) do
+      IO.println s!"MISSING {nm}: in the baseline but not measured"; bad := bad + 1
+  IO.println s!"  (digest {toHex (← acc.get).toNat})"
+  if let some p := o.record then
+    let hdr := s!"# Literal conversion and printing time per call (PLAN.md, Implementation:\n\
+      # under 1 ms for any C constant under 1000 characters and for shortest\n\
+      # printing of any value), and the recorded baseline.  Each category's\n\
+      # result is its worst input (best of the repetitions); see\n\
+      # tests/lean/X86FloatTest/LitBenchMain.lean for the inputs.\n\
+      # <category>|<limit ns: a worst case above it (times --slack) fails CI>|<recorded worst ns: above twice warns>\n\
+      # Recorded on {← cpuName}, `lake exe litbench --record {p}` (n={o.n} reps={o.reps}), {← today}.\n\
+      # Re-record with that command after changing the converter or the printers.\n"
+    let body := String.join (results.toList.map fun (nm, w) => s!"{nm}|{limitNs}|{w}\n")
+    IO.FS.writeFile p (hdr ++ body)
+    IO.println s!"recorded {results.size} categories in {p}"
+  IO.println s!"TOTAL checked={results.size} failures={bad} errors=0"
+  return if results.isEmpty then 4 else if bad == 0 then 0 else 1
+
+end X86FloatTest.LitBench
+
+def main (args : List String) : IO UInt32 := do
+  match X86FloatTest.LitBench.parseOpts args {} with
+  | .error e => IO.eprintln s!"{e}\n{X86FloatTest.LitBench.usage}"; return 2
+  | .ok o =>
+    if o.check.isSome && o.record.isSome then
+      IO.eprintln X86FloatTest.LitBench.usage; return 2
+    X86FloatTest.LitBench.run o

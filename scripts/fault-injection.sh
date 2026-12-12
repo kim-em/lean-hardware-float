@@ -12,6 +12,9 @@
 # `TOTAL` line (and no errors, where the harness counts them).  Any other
 # status (0: not detected; 2 and above: usage or infrastructure error, such
 # as a missing oracle or driver, or malformed replies) fails the job.
+# A baseline that exits 77 with a `SKIP ...` line (a hardware oracle this
+# machine lacks, e.g. binary16 without F16C) is reported as skipped, not
+# failed, and its variants are not run.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 matrix=tests/fault-matrix.txt
@@ -26,6 +29,10 @@ while IFS='|' read -r name faults cmd; do
   if [[ $# -gt 0 ]] && ! printf '%s\n' "$@" | grep -qxF "$name"; then continue; fi
   seen+=("$name")
   out=$($cmd 2>&1); st=$?
+  if [[ $st -eq 77 ]] && grep -qE '^SKIP' <<<"$out"; then
+    echo "skip $name: $(grep -E '^SKIP' <<<"$out" | head -1)"
+    continue
+  fi
   checked=$(field "$out" checked)
   if [[ $st -ne 0 || -z "$checked" || "$checked" -eq 0 ]]; then
     echo "FAIL $name baseline (no fault) did not pass cleanly (exit $st, checked=${checked:-?})"

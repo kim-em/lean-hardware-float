@@ -41,6 +41,8 @@ def checkBaseline (path : System.FilePath) : IO UInt32 := do
 def ob (b : Bool) : UInt64 := if b then 1 else 0
 def clsN : FpClass → UInt64
   | .zero => 0 | .subnormal => 1 | .normal => 2 | .infinite => 3 | .qnan => 4 | .snan => 5
+def catN : C.FpCategory → UInt64
+  | .nan => 0 | .infinite => 1 | .zero => 2 | .subnormal => 3 | .normal => 4
 def outN {w : Nat} : Outcome (BitVec w) → UInt64
   | .ok r fl => r.toNat.toUInt64 ^^^ (fl.toNat.toUInt64 <<< 1)
   | .fault fl => fl.toNat.toUInt64 ||| 0x8000
@@ -142,6 +144,19 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api f32 toInt64?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toInt64? a.toUInt32.toBitVec)
     benchR "api f32 toUInt32?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toUInt32? a.toUInt32.toBitVec)
     benchR "api f32 toUInt64?" n i32 fun a _ _ => optN id (F32.toUInt64? a.toUInt32.toBitVec)
+    -- the C view (X86Float/C.lean)
+    benchR "api C double add" n i64 fun a b _ => (C.Double.add a.toBitVec b.toBitVec).toNat.toUInt64
+    benchR "api C double lt" n i64 fun a b _ => ob (C.Double.lt a.toBitVec b.toBitVec)
+    benchR "api C double fmin" n i64 fun a b _ => (C.Double.fmin a.toBitVec b.toBitVec).toNat.toUInt64
+    benchR "api C double fmax" n i64 fun a b _ => (C.Double.fmax a.toBitVec b.toBitVec).toNat.toUInt64
+    benchR "api C double copysign" n i64 fun a b _ => (C.Double.copysign a.toBitVec b.toBitVec).toNat.toUInt64
+    benchR "api C double neg" n i64 fun a _ _ => (C.Double.neg a.toBitVec).toNat.toUInt64
+    benchR "api C double signbit" n i64 fun a _ _ => ob (C.Double.signbit a.toBitVec)
+    benchR "api C double isnan" n i64 fun a _ _ => ob (C.Double.isnan a.toBitVec)
+    benchR "api C double fpclassify" n i64 fun a _ _ => catN (C.Double.fpclassify a.toBitVec)
+    benchR "api C double toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (C.Double.toInt32? a.toBitVec)
+    benchR "api C float fmin" n i32 fun a b _ => (C.Single.fmin a.toUInt32.toBitVec b.toUInt32.toBitVec).toNat.toUInt64
+    benchR "api C float fpclassify" n i32 fun a _ _ => catN (C.Single.fpclassify a.toUInt32.toBitVec)
     -- the MXCSR environment (X86Float/APIEnv.lean)
     let envD := Env.default
     let envFtz : Env := { ftz := true, daz := true }
