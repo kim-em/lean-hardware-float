@@ -1,4 +1,5 @@
 import X86FloatTest.SpecModel
+import X86FloatTest.Fault
 
 /-!
 # Exhaustive sweeps against hardware
@@ -27,6 +28,75 @@ def unaryModel (I : Impl) (rm : RoundingMode) : String → Option UnaryModel
   | "cvtsi2ss32" => some fun a => let r := I.ofInt B32 rm (int32Of a); (r.1.toNat.toUInt64, r.2.toNat.toUInt8)
   | "cvtsi2sd32" => some fun a => let r := I.ofInt B64 rm (int32Of a); (r.1.toNat.toUInt64, r.2.toNat.toUInt8)
   | _ => none
+
+/-- A unary model through the compiled public API (`F32.sqrtWith`,
+`F32.toF64With`, `F32.cvtt32With`, `F32.ofInt32With`, ...), which the
+`@[csimp]` hooks of `X86Float/Fast/Csimp.lean` replace by the fast
+implementations.  In round to nearest the result bits are taken from the
+default-rounding projections (`F32.sqrt`, ...), whose hooks are separate,
+and the flags from the `With` form, so both are checked. -/
+def apiUnaryModel (rm : RoundingMode) : String → Option UnaryModel
+  | "sqrtss" => some fun a =>
+    let r := F32.sqrtWith rm (.ofNat _ a.toNat)
+    (if rm == .nearestEven then (F32.sqrt (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
+      r.2.toNat.toUInt8)
+  | "sqrtsd" => some fun a =>
+    let r := F64.sqrtWith rm (.ofNat _ a.toNat)
+    (if rm == .nearestEven then (F64.sqrt (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
+      r.2.toNat.toUInt8)
+  -- exact: no rounding mode
+  | "cvtss2sd" => some fun a =>
+    let r := F32.toF64With (.ofNat _ a.toNat)
+    ((F32.toF64 (.ofNat _ a.toNat)).toNat.toUInt64, r.2.toNat.toUInt8)
+  | "cvtsd2ss" => some fun a =>
+    let r := F64.toF32With rm (.ofNat _ a.toNat)
+    (if rm == .nearestEven then (F64.toF32 (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
+      r.2.toNat.toUInt8)
+  -- truncating: no rounding mode
+  | "cvttss2si32" => some fun a =>
+    let r := F32.cvtt32With (.ofNat _ a.toNat)
+    ((F32.cvtt32 (.ofNat _ a.toNat)).toNat.toUInt64, r.2.toNat.toUInt8)
+  | "cvttss2si64" => some fun a =>
+    let r := F32.cvtt64With (.ofNat _ a.toNat)
+    ((F32.cvtt64 (.ofNat _ a.toNat)).toNat.toUInt64, r.2.toNat.toUInt8)
+  | "cvttsd2si32" => some fun a =>
+    let r := F64.cvtt32With (.ofNat _ a.toNat)
+    ((F64.cvtt32 (.ofNat _ a.toNat)).toNat.toUInt64, r.2.toNat.toUInt8)
+  | "cvttsd2si64" => some fun a =>
+    let r := F64.cvtt64With (.ofNat _ a.toNat)
+    ((F64.cvtt64 (.ofNat _ a.toNat)).toNat.toUInt64, r.2.toNat.toUInt8)
+  | "cvtsi2ss32" => some fun a =>
+    let r := F32.ofInt32With rm (.ofNat _ a.toNat)
+    (if rm == .nearestEven then (F32.ofInt32 (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
+      r.2.toNat.toUInt8)
+  | "cvtsi2sd32" => some fun a =>
+    let r := F64.ofInt32With rm (.ofNat _ a.toNat)
+    (if rm == .nearestEven then (F64.ofInt32 (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
+      r.2.toNat.toUInt8)
+  | _ => none
+
+/-- The sweep models: `api` (the compiled public API, `apiUnaryModel`),
+`fast` (the low-level `X86Float.Fast` functions), `ref` and `spec`. -/
+def sweepModel? (model : String) (rm : RoundingMode) (op : String) : Option (Option UnaryModel) :=
+  match model with
+  | "api" => some (apiUnaryModel rm op)
+  | "fast" => some (unaryModel fastImpl rm op)
+  | "ref" => some (unaryModel refImpl rm op)
+  | "spec" => some (unaryModel specImpl rm op)
+  | _ => none
+
+/-- Apply a fault variant (`X86FloatTest.FaultKind`, the same variants as
+for `hwdiff`) to a unary model, by viewing it as a driver-command model.
+`swap` does not apply to unary operations and leaves the model unchanged. -/
+def faultUnary (k : FaultKind) (op : OpInfo) (mx : UInt32) (m : UnaryModel) : UnaryModel :=
+  let asModel : Model := fun _ c =>
+    let (r, fl) := m c.a
+    some { result := some r, flags := some fl }
+  let fm := k.apply asModel
+  fun a =>
+    match fm op { op := op.name, mxcsr := mx, a := a, b := 0, c := 0 } with
+    | some { result := some r, flags := some fl, .. } => (r, fl)
+    | _ => m a
 
 def readU64 (b : ByteArray) (i : Nat) : UInt64 := Id.run do
   let mut x : UInt64 := 0

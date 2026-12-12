@@ -22,6 +22,17 @@ hw-apienv | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model apienv -
 hw-ref | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model ref --n 2000 --quiet
 hw-api-fma | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model api-fma --ops vfmadd132ss,vfmadd213ss,vfmadd231ss,vfmadd132sd,vfmadd213sd,vfmadd231sd --n 200 --quiet
 hw-fast | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model fast --n 2000 --quiet
+# The exhaustive-sweep harness (`sweep`: binary driver protocol, operand
+# counter, result and flag comparison) on small slices: around zero and the
+# subnormals (zero, finite nonzero and inexact results), and across the
+# largest finites, infinity and the NaNs (NaN results); `cvttss2si` near
+# the integer-indefinite boundary; and the `ref` model in another rounding
+# mode.  `swap` does not
+# apply to unary operations.
+sweep-sqrtss-lo | ulp flag zerosign | .lake/build/bin/sweep --op sqrtss --model api --start 0 --count 0x4000 --shards 4
+sweep-sqrtss-hi | ulp nan flag | .lake/build/bin/sweep --op sqrtss --model api --start 0x7F7FF000 --count 0x2000 --shards 4
+sweep-cvtt | ulp flag | .lake/build/bin/sweep --op cvttss2si32 --model api --start 0x4EFFF000 --count 0x2000 --shards 4
+sweep-ref | ulp flag zerosign | .lake/build/bin/sweep --op sqrtsd --model ref --mxcsr 5f80 --start 0 --count 0x2000 --shards 4
 # Exhaustive tiny-format tests against the independent brute-force oracle
 # (fma is left out for time; it is covered by the unfaulted run).
 tiny-spec | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only add,sub,mul,div,sqrt,min,max,ucomi,comi,unordered,neg,abs,ofInt,toInt,cvtt,convert,examples

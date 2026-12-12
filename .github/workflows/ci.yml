@@ -90,7 +90,9 @@ jobs:
           lake build bench
           .lake/build/bin/bench --check tests/bench-baseline.txt 1000000 api
       - name: Fault injection
-        run: ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast
+        run: |
+          lake build sweep
+          ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
 
   testfloat:
     name: Berkeley TestFloat
