@@ -40,7 +40,7 @@ jobs:
       - name: Build library
         run: lake build
       - name: Build test executables
-        run: lake build x86float-test hwdiff audit
+        run: lake build unittests hwdiff audit
       - name: Tests
         run: lake test
       - name: Audit (sorry, axiom, extern, implemented_by, host floats)

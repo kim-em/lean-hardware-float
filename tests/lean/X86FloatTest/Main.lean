@@ -5,5 +5,5 @@ import X86Float
 open X86Float
 
 def main : IO UInt32 := do
-  IO.println "x86float-test: no tests yet"
+  IO.println "unittests: no tests yet"
   return 0

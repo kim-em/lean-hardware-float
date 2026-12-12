@@ -1,7 +1,7 @@
 name = "x86float"
 version = "0.1.0"
 defaultTargets = ["X86Float"]
-testDriver = "x86float-test"
+testDriver = "unittests"
 
 [leanOptions]
 autoImplicit = false
@@ -19,7 +19,7 @@ srcDir = "tests/lean"
 
 # Unit and exhaustive tests that need no external tools.
 [[lean_exe]]
-name = "x86float-test"
+name = "unittests"
 root = "X86FloatTest.Main"
 srcDir = "tests/lean"
 
