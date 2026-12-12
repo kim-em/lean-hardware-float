@@ -1,0 +1,7 @@
+# Fault-injection matrix.  Each line: <name> | <faults> | <command>
+# The command is run once per fault with `--fault <fault>` appended, and must
+# exit with status 1 (failures found).  Status 0 (fault not detected) or any
+# other status (harness error) fails the fault-injection job.
+# The host model cannot check NaN payloads or flags (see tests/ORACLES.md),
+# so only the remaining faults apply to it.
+hw-host | swap ulp zerosign | .lake/build/bin/hwdiff --model host --n 2000 --quiet
