@@ -13,6 +13,8 @@ WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
 License for the specific language governing permissions and limitations
 under the License.
 
+No third-party source code is included in or adapted into this library.
+
 Third-party test oracles
 ------------------------
 
@@ -21,12 +23,18 @@ pinned revisions by the test scripts at test time and built separately; no
 code from them is copied into or distributed with this repository, and none
 of them is a dependency of the library.
 
-  * Berkeley SoftFloat 3 and Berkeley TestFloat 3 (BSD licence),
-    https://github.com/ucb-bar/berkeley-softfloat-3 and
+  * Berkeley SoftFloat 3 and Berkeley TestFloat 3 (John R. Hauser), BSD
+    licence, https://github.com/ucb-bar/berkeley-softfloat-3 and
     https://github.com/ucb-bar/berkeley-testfloat-3
     (fetched by scripts/fetch-testfloat.sh)
   * kaznak/softfloat-lean-code (Apache-2.0),
     https://github.com/kaznak/softfloat-lean-code
-    (fetched by scripts/fetch-reflibs.sh)
+    (fetched by scripts/fetch-reflibs.sh, called through
+    tests/reflibs/softfloat-oracle)
   * lean-dojo/FloatLib (MIT), https://github.com/lean-dojo/FloatLib
-    (fetched by scripts/fetch-reflibs.sh)
+    (fetched by scripts/fetch-reflibs.sh, called through
+    tests/reflibs/floatlib-oracle)
+
+If code is ever adapted from softfloat-lean-code or FloatLib, the adapted
+file carries that project's copyright and licence notice in a header and is
+listed here.

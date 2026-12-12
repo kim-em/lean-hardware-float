@@ -1,4 +1,5 @@
 import X86FloatTest.Model
+import X86Float.Spec.Ops
 
 /-!
 # Known-answer model (test only)
@@ -31,6 +32,8 @@ def katPrior32 : UInt64 := 0x55555555
 
 private def dflt : UInt32 := 0x1F80
 private def unmaskIE : UInt32 := 0x1F00
+private def ftz : UInt32 := 0x9F80
+private def ftzUnmaskUE : UInt32 := 0x9780
 
 private def ok (r : UInt64) (fl : UInt8) : Expect := { result := some r, flags := some fl }
 private def trap (d : UInt64) (fl : UInt8) : Expect :=
@@ -89,16 +92,39 @@ def katTable : List Kat := [
   -- float -> integer: NaN gives the integer indefinite; 2.5 truncates to 2
   ⟨"cvttsd2si32", dflt, qA, 0x1234, 0, ok 0x80000000 0x01⟩,
   ⟨"cvttsd2si64", dflt, 0x4004000000000000, 0x1234, 0, ok 2 0x20⟩,
+  -- FMA3 (skipped on CPUs without it): vfmadd213sd computes b·a + c.
+  -- 0 × ∞ + qNaN returns the qNaN and does not raise invalid (Vol. 1
+  -- §14.5.2, Table 14-17: invalid only if the NaN addend is signalling).
+  ⟨"vfmadd213sd", dflt, 0, 0x7FF0000000000000, 0x7FF8000000000005,
+    ok 0x7FF8000000000005 0⟩,
+  ⟨"vfmadd213sd", dflt, d2, d3, d1, ok 0x401C000000000000 0⟩,
   -- invalid unmasked: the trap is taken and the destination is not written
   -- (RFLAGS keeps the stub's preloaded 0x8D5; xmm0 keeps the first source;
   -- rax keeps its preloaded value)
-  ⟨"comisd", unmaskIE, qA, d1, 0, trap 0x8D5 0x01⟩,
-  ⟨"ucomiss", unmaskIE, fsA, f1, 0, trap 0x8D5 0x01⟩,
+  ⟨"comisd", unmaskIE, qA, d1, 0, trap rflagsPreload 0x01⟩,
+  ⟨"ucomiss", unmaskIE, fsA, f1, 0, trap rflagsPreload 0x01⟩,
   ⟨"addsd", unmaskIE, sA, d1, 0, trap sA 0x01⟩,
   ⟨"cvttsd2si32", unmaskIE, qA, 0x1234, 0, trap 0x1234 0x01⟩,
   -- no exception, so no trap
   ⟨"addsd", unmaskIE, d1, d2, 0, ok d3 0⟩,
-  ⟨"ucomisd", unmaskIE, qA, d1, 0, ok 0x45 0⟩
+  ⟨"ucomisd", unmaskIE, qA, d1, 0, ok 0x45 0⟩,
+  -- FTZ (Vol. 1 §10.2.3.3): a tiny result is flushed to zero with UE PE
+  -- (here 2^-1022 × 0.5 = 2^-1023, exact); with underflow unmasked FTZ has
+  -- no effect and the tiny result traps with UE only, the destination
+  -- unwritten (xmm0 keeps the first source)
+  ⟨"mulsd", ftz, 0x0010000000000000, 0x3FE0000000000000, 0, ok 0 0x30⟩,
+  ⟨"mulsd", ftz, 0x3FE0000000000000, 0x0010000000000000, 0, ok 0 0x30⟩,
+  ⟨"mulsd", ftzUnmaskUE, 0x0010000000000000, 0x3FE0000000000000, 0,
+    trap 0x0010000000000000 0x10⟩,
+  ⟨"mulsd", ftzUnmaskUE, 0x3FE0000000000000, 0x0010000000000000, 0,
+    trap 0x3FE0000000000000 0x10⟩,
+  -- 2^-126 × (1 − 2^-24) = 2^-126 − 2^-150, the midpoint between the largest
+  -- subnormal and 2^-126: it rounds to 2^-126, but the unbounded-exponent
+  -- result 2^-126 − 2^-150 is tiny, so UE PE; under FTZ the result is +0
+  ⟨"mulss", dflt, 0x00800000, 0x3F7FFFFF, 0, ok 0x00800000 0x30⟩,
+  ⟨"mulss", dflt, 0x3F7FFFFF, 0x00800000, 0, ok 0x00800000 0x30⟩,
+  ⟨"mulss", ftz, 0x00800000, 0x3F7FFFFF, 0, ok 0 0x30⟩,
+  ⟨"mulss", ftz, 0x3F7FFFFF, 0x00800000, 0, ok 0 0x30⟩
 ]
 
 def katModel : ModelEntry where

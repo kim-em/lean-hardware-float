@@ -47,11 +47,14 @@ jobs:
       - name: Build library
         run: lake build
       - name: Build test executables
-        run: lake build unittests hwdiff audit
+        run: lake build unittests hwdiff audit testfloat refcheck
       - name: Tests
         run: lake test
       - name: Audit (sorry, axiom, extern, implemented_by, host floats)
         run: ./scripts/audit.sh
+      - name: Fault injection (tiny-format oracle)
+        if: matrix.toolchain == 'pinned'
+        run: ./scripts/fault-injection.sh tiny-spec
 
   hardware:
     name: hardware differential tests
@@ -83,19 +86,42 @@ jobs:
       - name: Hardware differential tests
         run: ./scripts/hw-tests.sh ci
       - name: Fault injection
-        run: ./scripts/fault-injection.sh
+        run: ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma
 
   testfloat:
     name: Berkeley TestFloat
     runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      # Restore (never save) the build job's Lean cache, so that this job
+      # does not race the build job for the same key.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
       - uses: actions/cache@v4
         with:
           path: .lake/testfloat
           key: testfloat-${{ hashFiles('scripts/fetch-testfloat.sh') }}
       - name: Fetch and build TestFloat
         run: ./scripts/fetch-testfloat.sh
+      - name: Build harness
+        run: lake build testfloat
+      - name: Specification against TestFloat
+        run: ./scripts/testfloat-tests.sh ci
+      - name: Fault injection
+        run: ./scripts/fault-injection.sh testfloat
 
   reference-libraries:
     name: reference libraries (test oracles, never dependencies)
@@ -113,5 +139,19 @@ jobs:
             ~/.elan
             .lake/reflibs
           key: reflibs-${{ hashFiles('scripts/fetch-reflibs.sh') }}
-      - name: Fetch and build the reference libraries
+      # Our build of the harness (our toolchain is installed by elan on
+      # first use).
+      - uses: actions/cache@v4
+        with:
+          path: .lake/build
+          key: refcheck-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            refcheck-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: Fetch and build the reference libraries and oracle drivers
         run: ./scripts/fetch-reflibs.sh
+      - name: Build the cross-check harness
+        run: lake build refcheck
+      - name: Cross-check against the reference libraries
+        run: ./scripts/reflib-tests.sh ci
+      - name: Fault injection (reference-library cross-check)
+        run: ./scripts/fault-injection.sh refcheck-softfloat refcheck-floatlib

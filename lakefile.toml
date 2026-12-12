@@ -37,3 +37,24 @@ name = "audit"
 root = "X86FloatTest.Audit"
 srcDir = "tests/lean"
 supportInterpreter = true
+
+# Throughput benchmarks.
+[[lean_exe]]
+name = "bench"
+root = "X86FloatTest.BenchMain"
+srcDir = "tests/lean"
+
+# The specification against Berkeley TestFloat (`testfloat_gen`, an
+# external oracle fetched by scripts/fetch-testfloat.sh).
+[[lean_exe]]
+name = "testfloat"
+root = "X86FloatTest.TestFloatMain"
+srcDir = "tests/lean"
+
+# Cross-check against the reference libraries through their oracle drivers
+# (tests/reflibs, built by scripts/fetch-reflibs.sh with their own
+# toolchains).  The libraries are never dependencies of this package.
+[[lean_exe]]
+name = "refcheck"
+root = "X86FloatTest.RefCheckMain"
+srcDir = "tests/lean"

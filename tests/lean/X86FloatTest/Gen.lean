@@ -1,12 +1,9 @@
 import X86FloatTest.Model
 import X86FloatTest.Rng
+import X86FloatTest.Boundary
 
 /-! # Test inputs: edge-case corpus and random generation -/
 namespace X86FloatTest
-
-/-- Build a raw encoding from sign, biased exponent and fraction. -/
-def RawFmt.enc (f : RawFmt) (s : Bool) (be frac : Nat) : UInt64 :=
-  ((if s then 1 else 0) * 2 ^ (f.width - 1) + be * 2 ^ (f.p - 1) + frac % 2 ^ (f.p - 1)).toUInt64
 
 /-- The edge-case corpus for a floating-point kind, both signs. -/
 def floatCorpus (f : RawFmt) : List UInt64 :=
@@ -107,8 +104,24 @@ def randOperands (op : OpInfo) (g : Rng) : (UInt64 × UInt64 × UInt64) × Rng :
     else b
   ((a, b, c), g)
 
+/-- Three-operand NaN cases: each source position holds a number, a quiet
+NaN or a signalling NaN, the NaNs with a payload (and sign) distinct for
+each position, so that the selected NaN identifies the position it came
+from.  Every combination of the three positions. -/
+def fmaNaNCorpus (f : RawFmt) : List (UInt64 × UInt64 × UInt64) :=
+  let maxE := 2 ^ (f.e) - 1
+  let bias := 2 ^ (f.e - 1) - 1
+  let q := 2 ^ (f.p - 2)
+  -- per position: a finite number, a quiet NaN, a signalling NaN
+  let choices (i : Nat) : List UInt64 :=
+    [f.enc false (bias + i) (q / 2), f.enc (i == 1) maxE (q + 0x11 * (i + 1)),
+     f.enc (i == 2) maxE (0x11 * (i + 1))]
+  (choices 0).flatMap fun a => (choices 1).flatMap fun b => (choices 2).map fun c => (a, b, c)
+
 /-- All corpus commands for an op in one MXCSR setting: every operand
-combination up to arity two; for three operands a structured subset. -/
+combination up to arity two; for three operands a structured subset and
+the NaN cases of `fmaNaNCorpus`; then the constructed rounding-boundary
+cases (`boundaryCmds`). -/
 def corpusCmds (op : OpInfo) (mx : UInt32) : Array HwCmd := Id.run do
   let cs := corpus op.src
   let prior := 0x5555555555555555 &&& widthMask op.dst
@@ -120,6 +133,8 @@ def corpusCmds (op : OpInfo) (mx : UInt32) : Array HwCmd := Id.run do
     let small := cs.filter (fun x => (cs.idxOf x) % 3 == 0)
     for a in small do for b in small do for c in small do
       out := out.push ⟨op.name, mx, a, b, c⟩
-  return out
+    if let some f := RawFmt.ofKind op.src then
+      for (a, b, c) in fmaNaNCorpus f do out := out.push ⟨op.name, mx, a, b, c⟩
+  return out ++ boundaryCmds op mx
 
 end X86FloatTest

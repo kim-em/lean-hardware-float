@@ -51,6 +51,36 @@ jobs:
       - name: Long hardware run
         run: ./scripts/hw-tests.sh nightly
 
+  testfloat-long:
+    name: long Berkeley TestFloat run
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - uses: actions/cache@v4
+        with:
+          path: .lake/testfloat
+          key: testfloat-${{ hashFiles('scripts/fetch-testfloat.sh') }}
+      - name: Fetch and build TestFloat
+        run: ./scripts/fetch-testfloat.sh
+      - name: Build harness
+        run: lake build testfloat
+      - name: Long TestFloat run (level 2, sampled; full level-1 mulAdd)
+        run: ./scripts/testfloat-tests.sh nightly
+
   vendor-coverage:
     name: CPU vendor coverage
     runs-on: ubuntu-latest

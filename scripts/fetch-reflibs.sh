@@ -24,4 +24,24 @@ fetch https://github.com/kaznak/softfloat-lean-code.git "$SOFTFLOAT_LEAN_SHA" so
 fetch https://github.com/lean-dojo/FloatLib.git "$FLOATLIB_SHA" FloatLib
 ( cd "$dest/softfloat-lean-code/core-operators" && lake build )
 ( cd "$dest/FloatLib" && (lake exe cache get || true) && lake build )
-echo "reference libraries built in $dest"
+# Oracle drivers (tests/reflibs), each with its library's toolchain.
+( cd tests/reflibs/softfloat-oracle && lake build )
+# The FloatLib driver reuses FloatLib's own dependency checkouts: write its
+# manifest from FloatLib's (same pinned revisions), then load it once so that
+# a broken setup fails here rather than in the cross-check.
+python3 - "$dest/FloatLib/lake-manifest.json" tests/reflibs/floatlib-oracle/lake-manifest.json <<'PY'
+import json, sys
+src = json.load(open(sys.argv[1]))
+rel = "../../../.lake/reflibs/FloatLib"
+pkgs = [{"type": "path", "scope": "", "name": "floatlib", "manifestFile": "lake-manifest.json",
+         "inherited": False, "dir": rel, "configFile": "lakefile.lean"}]
+pkgs += [dict(p, inherited=True) for p in src["packages"]]
+json.dump({"version": src["version"], "packagesDir": rel + "/.lake/packages",
+           "packages": pkgs, "name": "floatlib_oracle", "lakeDir": ".lake"},
+          open(sys.argv[2], "w"), indent=1)
+PY
+echo "f64.add rne 3ff0000000000000 3ff0000000000000" | tests/reflibs/floatlib-oracle/run.sh \
+  | grep -qx "4000000000000000 0" || { echo "FloatLib oracle driver self-test failed"; exit 1; }
+echo "f64.add rne 3ff0000000000000 3ff0000000000000" | tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle \
+  | grep -qx "4000000000000000 0" || { echo "softfloat oracle driver self-test failed"; exit 1; }
+echo "reference libraries and oracle drivers built in $dest and tests/reflibs"

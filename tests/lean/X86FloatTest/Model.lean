@@ -42,6 +42,11 @@ structure ModelEntry where
 def widthMask (k : Kind) : UInt64 :=
   if k.width = 64 then 0xFFFFFFFFFFFFFFFF else ((1 : UInt64) <<< k.width.toUInt64) - 1
 
+/-- The RFLAGS value (OF SF ZF AF PF CF all set) that the `comis*`/`ucomis*`
+stubs load before the instruction: on a trap the driver reports RFLAGS, and
+an unwritten destination still holds this. -/
+def rflagsPreload : UInt64 := 0x8D5
+
 /-- The register the driver reports as the destination of a faulting op. -/
 def Kind.destReg : Kind → String
   | .f32 | .f64 => "xmm0" | .i32 | .i64 => "rax" | .rflags => "rflags"
@@ -63,8 +68,10 @@ def agrees (op : OpInfo) (e : Expect) (o : HwOut) : Bool :=
 /-! ## Bit-level helpers on raw encodings, used by models and fault injection -/
 
 structure RawFmt where
+  mk ::
   e : Nat
   p : Nat
+deriving Inhabited
 
 def RawFmt.ofKind : Kind → Option RawFmt
   | .f32 => some ⟨8, 24⟩
@@ -81,6 +88,8 @@ def RawFmt.isZero (f : RawFmt) (x : UInt64) : Bool :=
   f.expField x == 0 && f.fracField x == 0
 def RawFmt.isFiniteNonzero (f : RawFmt) (x : UInt64) : Bool :=
   f.expField x != 2 ^ f.e - 1 && !f.isZero x
+def RawFmt.isInfinite (f : RawFmt) (x : UInt64) : Bool :=
+  f.expField x == 2 ^ f.e - 1 && f.fracField x == 0
 def RawFmt.quietBit (f : RawFmt) : UInt64 := (1 : UInt64) <<< (f.p - 2).toUInt64
 def RawFmt.isSubnormal (f : RawFmt) (x : UInt64) : Bool :=
   f.expField x == 0 && f.fracField x != 0

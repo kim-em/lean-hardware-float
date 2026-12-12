@@ -1,0 +1,8 @@
+# Fault-injection matrix for the reference-library cross-check (format as in
+# tests/fault-matrix.txt).  Needs scripts/fetch-reflibs.sh, so it is run by
+# the `reference-libraries` CI job:
+#   ./scripts/fault-injection.sh tests/fault-matrix-reflibs.txt
+# NaN payloads are not compared by this oracle (tests/ORACLES.md), so the
+# `nan` fault does not apply.
+refcheck-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
+refcheck-floatlib | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet

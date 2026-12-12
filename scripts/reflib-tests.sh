@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Cross-check the specification against the reference libraries (one oracle,
+# two drivers; see tests/ORACLES.md).  Needs scripts/fetch-reflibs.sh and
+# `lake build refcheck` first.  Usage: reflib-tests.sh ci|nightly
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mode=${1:-ci}
+case "$mode" in
+  ci) n_sf=5000; n_fl=2000 ;;
+  nightly) n_sf=200000; n_fl=50000 ;;
+  *) echo "usage: $0 ci|nightly"; exit 2 ;;
+esac
+seed=${SEED:-$(date +%s)}
+echo "seed=$seed (replay with SEED=$seed $0 $mode)"
+st=0
+echo "== softfloat-lean-code"
+.lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle \
+  --n "$n_sf" --seed "$seed" --quiet || st=1
+echo "== FloatLib"
+.lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh \
+  --n "$n_fl" --seed "$seed" --quiet || st=1
+exit $st

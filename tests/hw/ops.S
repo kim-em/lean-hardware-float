@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 the lean-x86-float contributors.
+ * Released under the Apache License 2.0; see LICENSE. */
+
 /* Hand-written stubs executing exactly one SSE/FMA3 instruction each.
  *
  * Signature of every stub (System V):

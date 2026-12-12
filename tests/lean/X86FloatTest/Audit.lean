@@ -9,7 +9,8 @@ For every declaration in a `X86Float.*` module:
   `propext`, `Classical.choice` and `Quot.sound` (so in particular no
   `sorryAx`, which `sorry` and `admit` both elaborate to, and no new axioms);
 * no declaration is an `axiom`, and none is `@[extern]` or
-  `@[implemented_by]`;
+  `@[implemented_by]` (except the compiler-generated `T.ctorIdx._impl`
+  that Lean core attaches to every inductive's `T.ctorIdx`);
 * no declaration transitively refers to host floating point (`Float`,
   `Float32` or their operations).  The walk includes the bodies of opaque
   constants and theorems, not only of definitions.
@@ -59,8 +60,12 @@ unsafe def main : IO UInt32 := do
       for a in axs do
         if !allowedAxioms.contains a then
           IO.println s!"FORBIDDEN axiom {a} used by {n}"; bad := bad + 1
-      if (Lean.Compiler.getImplementedBy? env n).isSome then
-        IO.println s!"FORBIDDEN @[implemented_by]: {n}"; bad := bad + 1
+      if let some impl := Lean.Compiler.getImplementedBy? env n then
+        -- Lean core gives every inductive `T` a `T.ctorIdx` implemented by the
+        -- compiler-generated `T.ctorIdx._impl`; that is not a user annotation.
+        let coreCtorIdx := n.isStr && n.getString! == "ctorIdx" && impl == n.str "_impl"
+        if !coreCtorIdx then
+          IO.println s!"FORBIDDEN @[implemented_by]: {n}"; bad := bad + 1
       if Lean.isExtern env n then
         IO.println s!"FORBIDDEN @[extern]: {n}"; bad := bad + 1
       if let some f := usesHostFloat env n then
