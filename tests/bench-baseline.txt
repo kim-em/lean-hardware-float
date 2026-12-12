@@ -1,0 +1,17 @@
+# Performance targets (PLAN.md, Implementation) and the recorded baseline.
+# <bench name>|<target ops/s: below fails CI>|<recorded ops/s: below half warns>
+# Recorded on AMD EPYC 9R14, one core, `bench 200000 api`, 2026-12-12.
+api f64 add|1000000|2549020
+api f64 mul|1000000|2466812
+api f64 div|1000000|2131978
+api f64 sqrt|1000000|3325098
+api f64 fma|1000000|2363257
+api f32 add|1000000|8917806
+api f32 mul|1000000|6402843
+api f32 div|1000000|5495822
+api f32 sqrt|1000000|7698323
+api f32 fma|1000000|7452894
+# Default-rounding projections must hit the fast path too.
+api f64 add (proj)|1000000|3345437
+api f32 add (proj)|1000000|10707950
+api f64 addEnv default|1000000|3280994

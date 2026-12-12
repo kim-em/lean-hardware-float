@@ -38,8 +38,9 @@ The layers:
 |---|---|---|
 | Specification | `X86Float/Spec/` | `round` over `Rat` in six modes; every operation, NaN rule and flag (`docs/SPEC.md`) |
 | API | `X86Float/API.lean`, `APIEnv.lean` | `F32`/`F64` on `BitVec`, defined as the specification |
-| Reference implementation | `X86Float/Ref/` | executable, in exact `Nat`/`Int` arithmetic; checked against hardware (`hwdiff --model ref`) |
+| Reference and fast implementations | `X86Float/Ref/`, `X86Float/Fast/` | proved equal to the specification; the API runs the fast code through proved `@[csimp]` lemmas |
 | Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
+| Theory | `X86Float/Theory/` | characterisation, exactness, scaling, double rounding, class tables |
 
 The specification follows the Intel SDM throughout, including FMA
 `0 × ∞ + qNaN` (the quiet NaN `z`, no invalid; Vol. 1 Table 14-17), where

@@ -40,6 +40,24 @@ Notes:
   (`Spec.fmadd132`…, `Ref.fmadd132`…, `F32/F64.fmadd*With` and `fmadd*`
   in model `api-fma`, `F32/F64.fmadd*Env` in model `env`), and once more
   through the generic `Spec.fma` (model `generic-fma`).
+* **Exhaustive sweeps.** `sweep` (`tests/lean/X86FloatTest/Sweep.lean`,
+  run nightly by `scripts/sweep-tests.sh`) runs a unary instruction on every
+  operand of a range through the driver's binary `sweep` command and
+  compares result bits and all six flags.  Models: `api` (the default and
+  the nightly choice: the compiled public API, `F32.sqrtWith` and
+  `F32.sqrt`, ..., through the `@[csimp]` hooks), `fast` (the low-level
+  `X86Float.Fast` functions), `ref` and `spec`; an unknown model is a usage
+  error.  The range must be nonempty and lie inside the operation's source
+  width (else exit 2), so a misconfigured shard cannot count towards
+  exhaustive coverage.
+* **Compiled API against Ref.** `lake test` (block `api`,
+  `tests/lean/X86FloatTest/ApiCheck.lean`) compares every hooked `F32` /
+  `F64` function (the `*With` forms, the default-rounding projections,
+  comparisons, conversions, classification, float to integer) with
+  `X86Float.Ref`, result bits and flags, in all six rounding modes,
+  including `.nearestAway` and `.odd`, which MXCSR cannot select: on the
+  edge-case corpus, the constructed boundary cases and seeded random
+  operands.
 * **Host model.** Lean's `Float` operations run on the host FPU in the
   default environment.  The host may canonicalise NaNs, so NaN results are
   not checked; it gives no flags.  It is used only in tests, never in a

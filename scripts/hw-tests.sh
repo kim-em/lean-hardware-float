@@ -2,18 +2,18 @@
 # Hardware differential tests.  Usage: hw-tests.sh ci|nightly
 # Every model is compared against the real instructions in the default
 # environment and in each rounding-control setting.
-# Sample budget: the random-input counts below are for the exact-arithmetic
-# models (Ref, Spec, Env), which are too slow for PLAN.md's 10^7 random
-# inputs per op; that volume is met in CI by the fast model added with
-# milestone 4 (`--model fast`, 10^7 random inputs per op).  Every run also
-# checks the fixed corpus, including the constructed rounding-boundary
+# Sample budget: PLAN.md's 10^7 random inputs per op are met in CI by the
+# fast model (`--model fast`, nfast per op and rounding-control setting,
+# so 4*nfast = 10^7 per op); the exact-arithmetic models (Ref, Spec, Env)
+# are too slow for that volume and run the smaller counts below.  Every run
+# also checks the fixed corpus, including the constructed rounding-boundary
 # cases (tests/lean/X86FloatTest/Boundary.lean).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-ci}
 case "$mode" in
-  ci) n=200000; nspec=20000; nenv=5000 ;;
-  nightly) n=10000000; nspec=1000000; nenv=200000 ;;
+  ci) n=200000; nfast=2500000; nspec=20000; nenv=5000 ;;
+  nightly) n=10000000; nfast=25000000; nspec=1000000; nenv=200000 ;;
   *) echo "usage: $0 ci|nightly"; exit 2 ;;
 esac
 seed=${SEED:-$(date +%s)}
@@ -22,6 +22,7 @@ make -s -C tests/hw
 lake build -q hwdiff
 envs=default,down,up,zero
 .lake/build/bin/hwdiff --model ref --n "$n" --seed "$seed" --envs "$envs" --quiet
+.lake/build/bin/hwdiff --model fast --n "$nfast" --seed "$seed" --envs "$envs" --quiet
 .lake/build/bin/hwdiff --model spec --n "$nspec" --seed "$seed" --envs "$envs" --quiet
 # The FMA3 forms through the instruction-form wrappers of the public API
 # (F32/F64.fmadd*With and fmadd*), and through the generic Spec.fma.
@@ -31,6 +32,8 @@ fma=vfmadd132ss,vfmadd213ss,vfmadd231ss,vfmadd132sd,vfmadd213sd,vfmadd231sd
 # every MXCSR setting: rounding control, FTZ, DAZ, each unmasked exception,
 # FTZ with underflow unmasked
 .lake/build/bin/hwdiff --model env --n "$nenv" --seed "$seed" --envs all --quiet
+# the same through the public API (F64.addEnv, ...: the fast environment operations)
+.lake/build/bin/hwdiff --model apienv --n "$nspec" --seed "$seed" --envs all --quiet
 .lake/build/bin/hwdiff --model host --n "$nspec" --seed "$seed" --quiet
 # Known-answer cases with full expectations (NaN payloads, flags, traps).
 .lake/build/bin/hwdiff --model kat --envs default,unmask-ie,ftz,ftz-unmask-ue --no-corpus --n 0 --quiet

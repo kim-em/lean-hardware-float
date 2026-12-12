@@ -422,3 +422,68 @@ All of this is checked against hardware in every MXCSR setting:
 
 with `hwdiff --model env --envs all`, with no
 mismatches on AMD Zen 4.
+
+## 9. Exact scaling and double rounding — `X86Float/Theory/Scaling.lean`, `X86Float/Theory/DoubleRounding.lean`
+
+### `scaleB f rm a k`
+
+`Spec.scaleB f rm a k` is IEEE 754-2019 §5.3.3 `scaleB(a, k)` with SSE
+flag conventions:
+
+- for a NaN, the quieted operand (`NaN.quiet a`), with invalid iff `a` is
+  signalling;
+- for an infinity, `a` unchanged, with no flags;
+- otherwise `finite f rm (a·2^k) a.sign` (§2), so zeros keep their sign.
+  The flags are those of rounding, plus DE iff `a` is subnormal.
+
+x86 has no scaleB instruction. These results connect it to the
+instructions:
+
+| Theorem | Statement |
+|---|---|
+| `mul_pow2`, `mul_pow2_left` | If `p` encodes `2^k` and `a` is not a NaN, then `mul a p` and `mul p a` are `scaleB a k`, with DE added iff `p` is subnormal. |
+| `mul_pow2_nan`, `mul_pow2_left_nan` | For a NaN `a`, `mul a p = mul p a = scaleB a k`: the quieted `a`, with invalid iff `a` is signalling (`Spec.mul`'s NaN rule with one NaN operand). |
+| `mul_pow2_of_normal` | If `p` encodes `2^k` and `emin ≤ k`, both orders equal `scaleB a k` exactly, for every `a`. |
+| `div_pow2`, `div_pow2_of_normal` | The same for `div a p` and `scaleB a (−j)`. |
+| `div_one` | `div a 1 = scaleB a 0`. |
+| `scaleB_zero` | `scaleB a 0 = (a, DE iff a subnormal)` for non-NaN `a`. |
+| `add_self` | `add a a = scaleB a 1`, for every `a`. |
+| `scaleB_exact` | If `a` is finite and `a·2^k` is representable, the result is exactly `a·2^k` with `a`'s sign, and the only possible flag is DE (iff `a` is subnormal). |
+| `scaleB_exact_of_normal` | The same, under `2^emin ≤ |a·2^k| ≤ maxFinite`: scaling in the normal range is exact. |
+| `round_mul_two_pow` | If `q` and `q·2^k` are in the normal range (`≥ 2^emin` in magnitude, and their rounded magnitudes `≤ maxFinite`), then `round (q·2^k)` is `round q` scaled by `2^k`, with the same flags and sign. |
+
+### Double rounding through round-to-odd
+
+`round_round_odd_of_minQuantumExp`: for well-formed formats `f` (the target)
+and `g` (the intermediate) with
+
+- `f.p + 2 ≤ g.p` (two extra bits of precision),
+- `g.minQuantumExp + 2 ≤ f.minQuantumExp` (`g`'s smallest quantum is at least
+  two bits finer than `f`'s; `g`'s subnormals may supply the spacing, e.g.
+  target `⟨3, 5⟩` through `⟨4, 7⟩`), and
+- `f.emax + 1 ≤ g.emax`,
+
+and every rounding mode `rm` and rational `q`:
+
+    round f rm (round g .odd q).1.rat = round f rm q
+
+This is equality of the (value, flags) pair, so overflow, underflow (with
+x86 tininess after rounding) and precision are also unchanged. The flags of
+the intermediate step are not included: a caller that or's them in gets an
+extra precision flag exactly when `q` is not representable in `g`. In that
+case `q` is not representable in `f` either, so the final precision flag is
+set anyway. `binary32` through `binary64` satisfies the hypotheses.
+`round_round_odd` is the corollary under the older, stronger lower-range
+hypothesis `g.emin + f.p ≤ f.emin` (`f`'s subnormals are normal in `g`).
+
+Nat-level corollaries: `round_odd_nat` shows that, for an integer `n` with
+`g.p + s` bits, round-to-odd onto `g` is `(n >> s | sticky) << s`, where
+sticky is 1 iff a nonzero bit was dropped. `round_odd_nat_shift1` is the
+`s = 1` case, `2·(n/2 | n%2)`.
+
+Round-to-nearest-even does **not** have this property, even with a much
+wider intermediate format. `double_rounding_nearest_counterexample`
+(`decide +kernel`): for `n = 0x1000001000000001`,
+`F64.toF32 (F64.ofInt64 n) = 0x5D800000` but `F32.ofInt64 n = 0x5D800001`.
+The intermediate rounding to `binary64` loses the low bit that broke the
+tie.

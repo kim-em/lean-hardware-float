@@ -58,3 +58,9 @@ srcDir = "tests/lean"
 name = "refcheck"
 root = "X86FloatTest.RefCheckMain"
 srcDir = "tests/lean"
+
+# Exhaustive unary sweeps against hardware.
+[[lean_exe]]
+name = "sweep"
+root = "X86FloatTest.SweepMain"
+srcDir = "tests/lean"

@@ -81,6 +81,67 @@ jobs:
       - name: Long TestFloat run (level 2, sampled; full level-1 mulAdd)
         run: ./scripts/testfloat-tests.sh nightly
 
+  binary32-sweeps:
+    name: exhaustive binary32 unary sweeps (shard ${{ matrix.shard }}/16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: CPU vendor and model
+        run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
+      - name: Build
+        run: lake build sweep
+      - name: Sweep (the compiled public API; `ref` and `spec` are also available)
+        run: ./scripts/sweep-tests.sh ${{ matrix.shard }} 16 api
+
+  benchmark:
+    name: long benchmark run
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: CPU vendor and model
+        run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
+      - name: Build
+        run: lake build bench
+      # The per-push CI job runs `bench --check ... 1000000 api`; nightly runs
+      # the public API 20 times longer, then every implementation (spec, ref,
+      # fast, api), both against the stored targets (tests/bench-baseline.txt).
+      - name: Long benchmark of the public API against the stored baseline
+        run: taskset -c 0 .lake/build/bin/bench --check tests/bench-baseline.txt 20000000 api
+      - name: All implementations
+        run: taskset -c 0 .lake/build/bin/bench --check tests/bench-baseline.txt 1000000
+
   vendor-coverage:
     name: CPU vendor coverage
     runs-on: ubuntu-latest

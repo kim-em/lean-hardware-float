@@ -105,6 +105,80 @@ def Impl.genericFma (I : Impl) : Impl :=
     fmadd213 := fun f rm a b c => I.fma f rm b a c
     fmadd231 := fun f rm a b c => I.fma f rm b c a }
 
+/-- The fast implementation (`X86Float.Fast`) for binary32 and binary64,
+with the reference for other formats. -/
+def fastConsts? (f : Format) : Option Fast.Consts :=
+  if f = B64 then some Fast.C64 else if f = B32 then some Fast.C32 else none
+
+def toB {f : Format} (r : UInt64 × Flags) : Bits f × Flags := (BitVec.ofNat _ r.1.toNat, r.2)
+def toU {f : Format} (a : Bits f) : UInt64 := a.toNat.toUInt64
+
+/-- The FMA3 forms through the fast instruction-form wrappers
+(`Fast.F32.fmadd132With`, ...) for binary32 and binary64, the reference's
+otherwise. -/
+def fastFmadd (form : Nat) (f : Format) (rm : RoundingMode) (a b c : Bits f) : Bits f × Flags :=
+  let out {w : Nat} (r : BitVec w × Flags) : Bits f × Flags := (BitVec.ofNat _ r.1.toNat, r.2)
+  if f = B32 then
+    let (a, b, c) := (BitVec.ofNat 32 a.toNat, BitVec.ofNat 32 b.toNat, BitVec.ofNat 32 c.toNat)
+    match form with
+    | 132 => out (Fast.F32.fmadd132With rm a b c)
+    | 213 => out (Fast.F32.fmadd213With rm a b c)
+    | _ => out (Fast.F32.fmadd231With rm a b c)
+  else if f = B64 then
+    let (a, b, c) := (BitVec.ofNat 64 a.toNat, BitVec.ofNat 64 b.toNat, BitVec.ofNat 64 c.toNat)
+    match form with
+    | 132 => out (Fast.F64.fmadd132With rm a b c)
+    | 213 => out (Fast.F64.fmadd213With rm a b c)
+    | _ => out (Fast.F64.fmadd231With rm a b c)
+  else
+    match form with
+    | 132 => Ref.fmadd132 f rm a b c
+    | 213 => Ref.fmadd213 f rm a b c
+    | _ => Ref.fmadd231 f rm a b c
+
+def fastImpl : Impl where
+  add f rm a b := match fastConsts? f with
+    | some C => toB (Fast.addS f C rm (toU a) (toU b)) | none => Ref.add f rm a b
+  sub f rm a b := match fastConsts? f with
+    | some C => toB (Fast.subS f C rm (toU a) (toU b)) | none => Ref.sub f rm a b
+  mul f rm a b := match fastConsts? f with
+    | some C => toB (Fast.mulS f C rm (toU a) (toU b)) | none => Ref.mul f rm a b
+  div f rm a b := match fastConsts? f with
+    | some C => toB (Fast.divS f C rm (toU a) (toU b)) | none => Ref.div f rm a b
+  sqrt f rm a := match fastConsts? f with
+    | some C => toB (Fast.sqrtS f C rm (toU a)) | none => Ref.sqrt f rm a
+  fma f rm x y z := match fastConsts? f with
+    | some C => toB (Fast.fmaU f C rm (toU x) (toU y) (toU z)) | none => Ref.fma f rm x y z
+  fmadd132 := fastFmadd 132
+  fmadd213 := fastFmadd 213
+  fmadd231 := fastFmadd 231
+  min f a b := match fastConsts? f with
+    | some C =>
+      (if Fast.cmpU C (toU a) (toU b) == .lt then a else b,
+        Fast.cmpFlags C (Fast.isNaNU C (toU a) || Fast.isNaNU C (toU b)) (toU a) (toU b))
+    | none => Ref.min f a b
+  max f a b := match fastConsts? f with
+    | some C =>
+      (if Fast.cmpU C (toU a) (toU b) == .gt then a else b,
+        Fast.cmpFlags C (Fast.isNaNU C (toU a) || Fast.isNaNU C (toU b)) (toU a) (toU b))
+    | none => Ref.max f a b
+  ucomi f a b := match fastConsts? f with
+    | some C => (Fast.cmpU C (toU a) (toU b),
+        Fast.cmpFlags C (Fast.isSNaNU C (toU a) || Fast.isSNaNU C (toU b)) (toU a) (toU b))
+    | none => Ref.ucomi f a b
+  comi f a b := match fastConsts? f with
+    | some C => (Fast.cmpU C (toU a) (toU b),
+        Fast.cmpFlags C (Fast.isNaNU C (toU a) || Fast.isNaNU C (toU b)) (toU a) (toU b))
+    | none => Ref.comi f a b
+  convert src dst rm a := match fastConsts? src, fastConsts? dst with
+    | some Cs, some Cd => toB (Fast.convertU src dst Cs Cd rm (toU a))
+    | _, _ => Ref.convert src dst rm a
+  ofInt f rm n := match fastConsts? f with
+    | some C => toB (Fast.ofIntU f C rm n) | none => Ref.ofInt f rm n
+  cvtt f w a := match fastConsts? f with
+    | some C => if 1 ≤ w then Fast.cvttU C w (toU a) else Ref.cvtt f w a
+    | none => Ref.cvtt f w a
+
 /-- The model of `I`. -/
 def specModelWith (I : Impl := specImpl) : Model := fun op c => do
   let rm ← rmOfMxcsr? c.mxcsr
@@ -213,6 +287,55 @@ def envModel : Model := fun op c => do
     | "cvttss2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvtt B32 env 64 (b32 a)))
     | "cvttsd2si32" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvtt B64 env 32 (b64 a)))
     | "cvttsd2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvtt B64 env 64 (b64 a)))
+    | "vfmadd132ss" => some (outEnv bvU pa (F32.fmadd132Env env (b32 a) (b32 b) (b32 cc)))
+    | "vfmadd213ss" => some (outEnv bvU pa (F32.fmadd213Env env (b32 a) (b32 b) (b32 cc)))
+    | "vfmadd231ss" => some (outEnv bvU pa (F32.fmadd231Env env (b32 a) (b32 b) (b32 cc)))
+    | "vfmadd132sd" => some (outEnv bvU pa (F64.fmadd132Env env (b64 a) (b64 b) (b64 cc)))
+    | "vfmadd213sd" => some (outEnv bvU pa (F64.fmadd213Env env (b64 a) (b64 b) (b64 cc)))
+    | "vfmadd231sd" => some (outEnv bvU pa (F64.fmadd231Env env (b64 a) (b64 b) (b64 cc)))
+    | _ => none
+  return e
+
+def fastModel : Model := specModelWith fastImpl
+
+/-- The environment model through the public API (`F32.addEnv`, ...,
+`X86Float/APIEnv.lean`), which runs the fast environment operations
+(`X86Float/Fast/Env.lean`). -/
+def apiEnvModel : Model := fun op c => do
+  let env := Env.ofMXCSR (c.mxcsr &&& ~~~(0x3F : UInt32)).toNat
+  let (a, b, cc) := (c.a, c.b, c.c)
+  let pa := some a
+  let pb := some b
+  let pf := some rflagsPreload
+  let e : Expect ← match op.name with
+    | "addss" => some (outEnv bvU pa (F32.addEnv env (b32 a) (b32 b)))
+    | "addsd" => some (outEnv bvU pa (F64.addEnv env (b64 a) (b64 b)))
+    | "subss" => some (outEnv bvU pa (F32.subEnv env (b32 a) (b32 b)))
+    | "subsd" => some (outEnv bvU pa (F64.subEnv env (b64 a) (b64 b)))
+    | "mulss" => some (outEnv bvU pa (F32.mulEnv env (b32 a) (b32 b)))
+    | "mulsd" => some (outEnv bvU pa (F64.mulEnv env (b64 a) (b64 b)))
+    | "divss" => some (outEnv bvU pa (F32.divEnv env (b32 a) (b32 b)))
+    | "divsd" => some (outEnv bvU pa (F64.divEnv env (b64 a) (b64 b)))
+    | "sqrtss" => some (outEnv bvU pb (F32.sqrtEnv env (b32 a)))
+    | "sqrtsd" => some (outEnv bvU pb (F64.sqrtEnv env (b64 a)))
+    | "minss" => some (outEnv bvU pa (F32.minEnv env (b32 a) (b32 b)))
+    | "minsd" => some (outEnv bvU pa (F64.minEnv env (b64 a) (b64 b)))
+    | "maxss" => some (outEnv bvU pa (F32.maxEnv env (b32 a) (b32 b)))
+    | "maxsd" => some (outEnv bvU pa (F64.maxEnv env (b64 a) (b64 b)))
+    | "ucomiss" => some (outEnv (·.rflags.toUInt64) pf (F32.ucomiEnv env (b32 a) (b32 b)))
+    | "ucomisd" => some (outEnv (·.rflags.toUInt64) pf (F64.ucomiEnv env (b64 a) (b64 b)))
+    | "comiss" => some (outEnv (·.rflags.toUInt64) pf (F32.comiEnv env (b32 a) (b32 b)))
+    | "comisd" => some (outEnv (·.rflags.toUInt64) pf (F64.comiEnv env (b64 a) (b64 b)))
+    | "cvtss2sd" => some (outEnv bvU pb (F32.toF64Env env (b32 a)))
+    | "cvtsd2ss" => some (outEnv bvU pb (F64.toF32Env env (b64 a)))
+    | "cvtsi2ss32" => some (outEnv bvU pb (F32.ofInt32Env env (BitVec.ofNat 32 a.toNat)))
+    | "cvtsi2ss64" => some (outEnv bvU pb (F32.ofInt64Env env (BitVec.ofNat 64 a.toNat)))
+    | "cvtsi2sd32" => some (outEnv bvU pb (F64.ofInt32Env env (BitVec.ofNat 32 a.toNat)))
+    | "cvtsi2sd64" => some (outEnv bvU pb (F64.ofInt64Env env (BitVec.ofNat 64 a.toNat)))
+    | "cvttss2si32" => some (outEnv (fun r => r.toNat.toUInt64) pb (F32.cvtt32Env env (b32 a)))
+    | "cvttss2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (F32.cvtt64Env env (b32 a)))
+    | "cvttsd2si32" => some (outEnv (fun r => r.toNat.toUInt64) pb (F64.cvtt32Env env (b64 a)))
+    | "cvttsd2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (F64.cvtt64Env env (b64 a)))
     | "vfmadd132ss" => some (outEnv bvU pa (F32.fmadd132Env env (b32 a) (b32 b) (b32 cc)))
     | "vfmadd213ss" => some (outEnv bvU pa (F32.fmadd213Env env (b32 a) (b32 b) (b32 cc)))
     | "vfmadd231ss" => some (outEnv bvU pa (F32.fmadd231Env env (b32 a) (b32 b) (b32 cc)))

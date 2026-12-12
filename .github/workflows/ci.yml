@@ -83,10 +83,16 @@ jobs:
         run: make -C tests/hw
       - name: Build harness
         run: lake build hwdiff
-      - name: Hardware differential tests
+      - name: Hardware differential tests (at least 10^7 random inputs per op for the fast model)
         run: ./scripts/hw-tests.sh ci
+      - name: Performance targets against the stored baseline (tests/bench-baseline.txt)
+        run: |
+          lake build bench
+          .lake/build/bin/bench --check tests/bench-baseline.txt 1000000 api
       - name: Fault injection
-        run: ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma
+        run: |
+          lake build sweep
+          ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
 
   testfloat:
     name: Berkeley TestFloat

@@ -11,7 +11,8 @@ def models : List (String × ModelEntry) :=
   [("host", { model := hostModel }), ("spec", { model := specModel }),
    ("ref", { model := refModel }), ("env", { model := envModel }),
    ("api-fma", { model := apiFmaModel }), ("generic-fma", { model := genericFmaModel }),
-   ("kat", katModel)]
+   ("apienv", { model := apiEnvModel }),
+   ("fast", { model := fastModel }), ("kat", katModel)]
 
 /-- Check the docs/SPEC.md bit examples directly against the hardware.
 Returns the number of mismatches; driver error replies are thrown as

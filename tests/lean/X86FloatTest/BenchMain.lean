@@ -37,6 +37,17 @@ def checkBaseline (path : System.FilePath) : IO UInt32 := do
   IO.println s!"bench check: {bad} failures"
   return if bad == 0 then 0 else 1
 
+/-- Benchmark encodings of non-`UInt64` results. -/
+def ob (b : Bool) : UInt64 := if b then 1 else 0
+def clsN : FpClass → UInt64
+  | .zero => 0 | .subnormal => 1 | .normal => 2 | .infinite => 3 | .qnan => 4 | .snan => 5
+def outN {w : Nat} : Outcome (BitVec w) → UInt64
+  | .ok r fl => r.toNat.toUInt64 ^^^ (fl.toNat.toUInt64 <<< 1)
+  | .fault fl => fl.toNat.toUInt64 ||| 0x8000
+def optN {α : Type} (g : α → UInt64) : Option α → UInt64
+  | some x => g x
+  | none => 0x55
+
 def main (args0 : List String) : IO UInt32 := do
   let (check, args) := match args0 with
     | "--check" :: p :: rest => (some p, rest)
@@ -52,7 +63,7 @@ def main (args0 : List String) : IO UInt32 := do
   let i32 := filt 32 (randInputs .f32 4096 7)
   let rm := RoundingMode.nearestEven
   let only := (args.drop 1).filter (· != "normal")
-  let impls := [("spec", specImpl), ("ref", refImpl)].filter
+  let impls := [("spec", specImpl), ("ref", refImpl), ("fast", fastImpl)].filter
     fun (nm, _) => only.isEmpty || only.contains nm
   for (nm, I) in impls do
     benchR s!"{nm} f64 add" n i64 fun a b _ => (I.add B64 rm (b64 a) (b64 b)).1.toNat.toUInt64
@@ -72,6 +83,108 @@ def main (args0 : List String) : IO UInt32 := do
     benchR s!"{nm} f64 cvtt64" n i64 fun a _ _ => (I.cvtt B64 64 (b64 a)).1.toNat.toUInt64
     benchR s!"{nm} f64 ucomi" n i64 fun a b _ => (I.ucomi B64 (b64 a) (b64 b)).1.rflags.toUInt64
     benchR s!"{nm} f64 min" n i64 fun a b _ => (I.min B64 (b64 a) (b64 b)).1.toNat.toUInt64
+  if only.isEmpty || only.contains "api" then
+    -- the public `F32`/`F64` API (`Spec`-defined, compiled via the `@[csimp]` hooks)
+    benchR "api f64 add" n i64 fun a b _ => (F64.addWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64
+    benchR "api f64 sub" n i64 fun a b _ => (F64.subWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64
+    benchR "api f64 mul" n i64 fun a b _ => (F64.mulWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64
+    benchR "api f64 div" n i64 fun a b _ => (F64.divWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64
+    benchR "api f64 sqrt" n i64 fun a _ _ => (F64.sqrtWith rm a.toBitVec).1.toNat.toUInt64
+    benchR "api f64 fma" n i64 fun a b c => (F64.fmaWith rm a.toBitVec b.toBitVec c.toBitVec).1.toNat.toUInt64
+    benchR "api f32 add" n i32 fun a b _ => (F32.addWith rm a.toUInt32.toBitVec b.toUInt32.toBitVec).1.toNat.toUInt64
+    benchR "api f32 mul" n i32 fun a b _ => (F32.mulWith rm a.toUInt32.toBitVec b.toUInt32.toBitVec).1.toNat.toUInt64
+    benchR "api f32 div" n i32 fun a b _ => (F32.divWith rm a.toUInt32.toBitVec b.toUInt32.toBitVec).1.toNat.toUInt64
+    benchR "api f32 sqrt" n i32 fun a _ _ => (F32.sqrtWith rm a.toUInt32.toBitVec).1.toNat.toUInt64
+    benchR "api f32 fma" n i32 fun a b c => (F32.fmaWith rm a.toUInt32.toBitVec b.toUInt32.toBitVec c.toUInt32.toBitVec).1.toNat.toUInt64
+    benchR "api f64->f32" n i64 fun a _ _ => (F64.toF32With rm a.toBitVec).1.toNat.toUInt64
+    benchR "api f32->f64" n i32 fun a _ _ => (F32.toF64With a.toUInt32.toBitVec).1.toNat.toUInt64
+    benchR "api f64 ucomi" n i64 fun a b _ => (F64.ucomi a.toBitVec b.toBitVec).1.rflags.toUInt64
+    benchR "api f64 min" n i64 fun a b _ => (F64.minWith a.toBitVec b.toBitVec).1.toNat.toUInt64
+    benchR "api f64 cvtt64" n i64 fun a _ _ => (F64.cvtt64With a.toBitVec).1.toNat.toUInt64
+    benchR "api f64 ofInt64" n i64 fun a _ _ => (F64.ofInt64With rm a.toBitVec).1.toNat.toUInt64
+    -- the cost of the `BitVec` boundary alone (an `f64` with the sign bit set is a big `Nat`)
+    benchR "api f64 BitVec round trip" n i64 fun a _ _ => a.toBitVec.toNat.toUInt64
+    benchR "api f32 BitVec round trip" n i32 fun a _ _ => a.toUInt32.toBitVec.toNat.toUInt64
+    -- the default-rounding projections, the bit operations and classification
+    benchR "api f64 add (proj)" n i64 fun a b _ => (F64.add a.toBitVec b.toBitVec).toNat.toUInt64
+    benchR "api f32 add (proj)" n i32 fun a b _ => (F32.add a.toUInt32.toBitVec b.toUInt32.toBitVec).toNat.toUInt64
+    benchR "api f64 neg" n i64 fun a _ _ => (F64.neg a.toBitVec).toNat.toUInt64
+    benchR "api f64 abs" n i64 fun a _ _ => (F64.abs a.toBitVec).toNat.toUInt64
+    benchR "api f32 neg" n i32 fun a _ _ => (F32.neg a.toUInt32.toBitVec).toNat.toUInt64
+    benchR "api f32 abs" n i32 fun a _ _ => (F32.abs a.toUInt32.toBitVec).toNat.toUInt64
+    benchR "api f64 defaultNaN" n i64 fun a _ _ => a ^^^ F64.defaultNaN.toNat.toUInt64
+    benchR "api f32 defaultNaN" n i32 fun a _ _ => a ^^^ F32.defaultNaN.toNat.toUInt64
+    benchR "api f64 cls" n i64 fun a _ _ => clsN (F64.cls a.toBitVec)
+    benchR "api f64 isNaN" n i64 fun a _ _ => ob (F64.isNaN a.toBitVec)
+    benchR "api f64 isSNaN" n i64 fun a _ _ => ob (F64.isSNaN a.toBitVec)
+    benchR "api f64 isInf" n i64 fun a _ _ => ob (F64.isInf a.toBitVec)
+    benchR "api f64 isZero" n i64 fun a _ _ => ob (F64.isZero a.toBitVec)
+    benchR "api f64 isFinite" n i64 fun a _ _ => ob (F64.isFinite a.toBitVec)
+    benchR "api f64 isSubnormal" n i64 fun a _ _ => ob (F64.isSubnormal a.toBitVec)
+    benchR "api f32 cls" n i32 fun a _ _ => clsN (F32.cls a.toUInt32.toBitVec)
+    benchR "api f32 isNaN" n i32 fun a _ _ => ob (F32.isNaN a.toUInt32.toBitVec)
+    benchR "api f32 isSNaN" n i32 fun a _ _ => ob (F32.isSNaN a.toUInt32.toBitVec)
+    benchR "api f32 isInf" n i32 fun a _ _ => ob (F32.isInf a.toUInt32.toBitVec)
+    benchR "api f32 isZero" n i32 fun a _ _ => ob (F32.isZero a.toUInt32.toBitVec)
+    benchR "api f32 isFinite" n i32 fun a _ _ => ob (F32.isFinite a.toUInt32.toBitVec)
+    benchR "api f32 isSubnormal" n i32 fun a _ _ => ob (F32.isSubnormal a.toUInt32.toBitVec)
+    benchR "api f64 toRat?" n i64 fun a _ _ =>
+      optN (fun q => q.num.toInt64.toUInt64 ^^^ q.den.toUInt64) (F64.toRat? a.toBitVec)
+    benchR "api f32 toRat?" n i32 fun a _ _ =>
+      optN (fun q => q.num.toInt64.toUInt64 ^^^ q.den.toUInt64) (F32.toRat? a.toUInt32.toBitVec)
+    benchR "api f64 cmpRflags" n i64 fun a b _ => (F64.cmpRflags a.toBitVec b.toBitVec).toNat.toUInt64
+    -- float to integer, ordinary-C form
+    benchR "api f64 toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (F64.toInt32? a.toBitVec)
+    benchR "api f64 toInt64?" n i64 fun a _ _ => optN (·.toUInt64) (F64.toInt64? a.toBitVec)
+    benchR "api f64 toUInt32?" n i64 fun a _ _ => optN (·.toUInt64) (F64.toUInt32? a.toBitVec)
+    benchR "api f64 toUInt64?" n i64 fun a _ _ => optN id (F64.toUInt64? a.toBitVec)
+    benchR "api f32 toInt32?" n i32 fun a _ _ => optN (·.toUInt32.toUInt64) (F32.toInt32? a.toUInt32.toBitVec)
+    benchR "api f32 toInt64?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toInt64? a.toUInt32.toBitVec)
+    benchR "api f32 toUInt32?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toUInt32? a.toUInt32.toBitVec)
+    benchR "api f32 toUInt64?" n i32 fun a _ _ => optN id (F32.toUInt64? a.toUInt32.toBitVec)
+    -- the MXCSR environment (X86Float/APIEnv.lean)
+    let envD := Env.default
+    let envFtz : Env := { ftz := true, daz := true }
+    let envUn : Env := { masks := { Env.default.masks with underflow := false } }
+    benchR "api f64 addEnv default" n i64 fun a b _ => outN (F64.addEnv envD a.toBitVec b.toBitVec)
+    benchR "api f64 addEnv ftz+daz" n i64 fun a b _ => outN (F64.addEnv envFtz a.toBitVec b.toBitVec)
+    benchR "api f64 addEnv unmasked-UE" n i64 fun a b _ => outN (F64.addEnv envUn a.toBitVec b.toBitVec)
+    benchR "api f64 mulEnv default" n i64 fun a b _ => outN (F64.mulEnv envD a.toBitVec b.toBitVec)
+    benchR "api f64 divEnv default" n i64 fun a b _ => outN (F64.divEnv envD a.toBitVec b.toBitVec)
+    benchR "api f64 sqrtEnv default" n i64 fun a _ _ => outN (F64.sqrtEnv envD a.toBitVec)
+    benchR "api f64 fmaEnv default" n i64 fun a b c => outN (F64.fmaEnv envD a.toBitVec b.toBitVec c.toBitVec)
+    benchR "api f64 minEnv default" n i64 fun a b _ => outN (F64.minEnv envD a.toBitVec b.toBitVec)
+    benchR "api f64 cvtt64Env default" n i64 fun a _ _ => outN (F64.cvtt64Env envD a.toBitVec)
+    benchR "api f64 ofInt64Env default" n i64 fun a _ _ => outN (F64.ofInt64Env envD a.toBitVec)
+    benchR "api f64 toF32Env default" n i64 fun a _ _ => outN (F64.toF32Env envD a.toBitVec)
+    benchR "api f32 addEnv default" n i32 fun a b _ => outN (F32.addEnv envD a.toUInt32.toBitVec b.toUInt32.toBitVec)
+    benchR "api f32 addEnv ftz+daz" n i32 fun a b _ => outN (F32.addEnv envFtz a.toUInt32.toBitVec b.toUInt32.toBitVec)
+    benchR "api f32 fmaEnv default" n i32 fun a b c =>
+      outN (F32.fmaEnv envD a.toUInt32.toBitVec b.toUInt32.toBitVec c.toUInt32.toBitVec)
+    benchR "api f32 toF64Env default" n i32 fun a _ _ => outN (F32.toF64Env envD a.toUInt32.toBitVec)
+  if only.isEmpty || only.contains "direct" then
+    benchR "direct U f64 add" n i64 fun a b _ => (Fast.addS B64 Fast.C64 rm a b).1
+    benchR "direct BV f64 add" n i64 fun a b _ => (Fast.F64.addWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64
+    benchR "direct U f64 div" n i64 fun a b _ => (Fast.divS B64 Fast.C64 rm a b).1
+    benchR "direct U f64 sqrt" n i64 fun a _ _ => (Fast.sqrtS B64 Fast.C64 rm a).1
+    benchR "direct U f32 add" n i32 fun a b _ => (Fast.addS B32 Fast.C32 rm a b).1
+    benchR "direct U null" n i64 fun a b c => a ^^^ b ^^^ c
+    benchR "direct BV null" n i64 fun a b c =>
+      a.toBitVec.toNat.toUInt64 ^^^ b.toBitVec.toNat.toUInt64 ^^^ c.toBitVec.toNat.toUInt64
+    benchR "direct U f64 add 0+b" n i64 fun _ b _ => (Fast.addS B64 Fast.C64 rm 0 b).1
+    benchR "direct U f64 mul 0*b" n i64 fun _ b _ => (Fast.mulS B64 Fast.C64 rm 0 b).1
+    benchR "direct U f64 div 0/b" n i64 fun _ b _ => (Fast.divS B64 Fast.C64 rm 0 b).1
+    benchR "direct U f64 add inf+b" n i64 fun _ b _ => (Fast.addS B64 Fast.C64 rm 0x7FF0000000000000 b).1
+    benchR "direct U f64 fma 0*b+c" n i64 fun _ b c => (Fast.fmaU B64 Fast.C64 rm 0 b c).1
+    benchR "direct U f64 fma a*b+0" n i64 fun a b _ => (Fast.fmaU B64 Fast.C64 rm a b 0).1
+    benchR "direct U f64 sqrt 0" n i64 fun _ _ _ => (Fast.sqrtS B64 Fast.C64 rm 0).1
+    benchR "direct U f64 cmp" n i64 fun a b _ => (Fast.cmpU Fast.C64 a b).rflags.toUInt64
+    benchR "direct BV f64 min" n i64 fun a b _ =>
+      (Fast.F64.minWith a.toBitVec b.toBitVec).1.toNat.toUInt64
+    benchR "direct U f64 mul" n i64 fun a b _ => (Fast.mulS B64 Fast.C64 rm a b).1
+    benchR "direct U f64 fma" n i64 fun a b c => (Fast.fmaU B64 Fast.C64 rm a b c).1
+    benchR "direct BV f64 fma" n i64 fun a b c =>
+      (Fast.F64.fmaWith rm a.toBitVec b.toBitVec c.toBitVec).1.toNat.toUInt64
   match check with
   | some p => checkBaseline p
   | none => return 0
