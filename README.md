@@ -33,4 +33,4 @@ Oracle contracts are in [`tests/ORACLES.md`](tests/ORACLES.md).
 
 ## Licence
 
-MIT; see [`LICENSE`](LICENSE).
+Apache-2.0; see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

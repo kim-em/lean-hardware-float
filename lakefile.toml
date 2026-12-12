@@ -1,5 +1,7 @@
 name = "x86float"
 version = "0.1.0"
+license = "Apache-2.0"
+licenseFiles = ["LICENSE", "NOTICE"]
 defaultTargets = ["X86Float"]
 testDriver = "unittests"
 

@@ -1,6 +1,6 @@
 /-
 Copyright (c) 2026 the lean-x86-float contributors. All rights reserved.
-Released under the MIT license; see LICENSE.
+Released under the Apache License 2.0; see LICENSE.
 -/
 
 /-!
