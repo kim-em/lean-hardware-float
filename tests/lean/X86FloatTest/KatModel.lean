@@ -36,6 +36,8 @@ def katPrior32 : UInt64 := 0x55555555
 
 private def dflt : UInt32 := 0x1F80
 private def unmaskIE : UInt32 := 0x1F00
+private def ftz : UInt32 := 0x9F80
+private def ftzUnmaskUE : UInt32 := 0x9780
 
 private def ok (r : UInt64) (fl : UInt8) : Expect := { result := some r, flags := some fl }
 private def trap (d : UInt64) (fl : UInt8) : Expect :=
@@ -108,7 +110,24 @@ def katTable (v : X86Float.Vendor) : List Kat := [
   ⟨"cvttsd2si32", unmaskIE, qA, 0x1234, 0, trap 0x1234 0x01⟩,
   -- no exception, so no trap
   ⟨"addsd", unmaskIE, d1, d2, 0, ok d3 0⟩,
-  ⟨"ucomisd", unmaskIE, qA, d1, 0, ok 0x45 0⟩
+  ⟨"ucomisd", unmaskIE, qA, d1, 0, ok 0x45 0⟩,
+  -- FTZ (Vol. 1 §10.2.3.3): a tiny result is flushed to zero with UE PE
+  -- (here 2^-1022 × 0.5 = 2^-1023, exact); with underflow unmasked FTZ has
+  -- no effect and the tiny result traps with UE only, the destination
+  -- unwritten (xmm0 keeps the first source)
+  ⟨"mulsd", ftz, 0x0010000000000000, 0x3FE0000000000000, 0, ok 0 0x30⟩,
+  ⟨"mulsd", ftz, 0x3FE0000000000000, 0x0010000000000000, 0, ok 0 0x30⟩,
+  ⟨"mulsd", ftzUnmaskUE, 0x0010000000000000, 0x3FE0000000000000, 0,
+    trap 0x0010000000000000 0x10⟩,
+  ⟨"mulsd", ftzUnmaskUE, 0x3FE0000000000000, 0x0010000000000000, 0,
+    trap 0x3FE0000000000000 0x10⟩,
+  -- 2^-126 × (1 − 2^-24) = 2^-126 − 2^-150, the midpoint between the largest
+  -- subnormal and 2^-126: it rounds to 2^-126, but the unbounded-exponent
+  -- result 2^-126 − 2^-150 is tiny, so UE PE; under FTZ the result is +0
+  ⟨"mulss", dflt, 0x00800000, 0x3F7FFFFF, 0, ok 0x00800000 0x30⟩,
+  ⟨"mulss", dflt, 0x3F7FFFFF, 0x00800000, 0, ok 0x00800000 0x30⟩,
+  ⟨"mulss", ftz, 0x00800000, 0x3F7FFFFF, 0, ok 0 0x30⟩,
+  ⟨"mulss", ftz, 0x3F7FFFFF, 0x00800000, 0, ok 0 0x30⟩
 ]
 
 def katModel (v : X86Float.Vendor) : ModelEntry where

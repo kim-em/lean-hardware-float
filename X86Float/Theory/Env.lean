@@ -12,6 +12,8 @@ import X86Float.Env
 * Sticky flags are monotone along a sequence of operations
   (`Env.update_flags_le`, `Env.updates_flags_le`).
 * DAZ and FTZ act as stated (`EnvOps.daz_*`, `EnvOps.rounded_ftz`).
+* For binary32 and binary64 the unbounded-exponent formats of conversions
+  are the expected ones (`Format.convWide_*`, `Format.intWide_*`).
 -/
 
 namespace X86Float
@@ -69,6 +71,40 @@ theorem Env.updates_flags_le {α : Type} (env : Env) (os : List (Outcome α)) :
   | cons o os ih =>
     exact Flags.le_trans (Env.update_flags_le env o) (ih (env.update o))
 
+/-! ## The unbounded-exponent formats of conversions -/
+
+/-- `cvtss2sd`: the conversion's unbounded-exponent format is `binary64.wide`. -/
+theorem Format.convWide_binary32_binary64 :
+    Format.convWide .binary32 .binary64 = Format.binary64.wide := by decide
+
+/-- `cvtsd2ss`: the precision of binary32 with the exponent range of
+`binary64.wide`, which covers every binary64 value. -/
+theorem Format.convWide_binary64_binary32 :
+    Format.convWide .binary64 .binary32 = ⟨Format.binary64.wide.e, Format.binary32.p⟩ := by
+  decide
+
+/-- For an integer of magnitude below `2^64` (every `cvtsi2ss`/`cvtsi2sd`
+source) the unbounded-exponent format of `ofInt` is `f.wide`, when `f.wide`
+has at least 9 exponent bits (binary16 and wider). -/
+theorem Format.intWide_of_lt (f : Format) (n : Int) (h : n.natAbs < 2 ^ 64)
+    (hf : 9 ≤ f.wide.e) : f.intWide n = f.wide := by
+  have hL : Nat.log2 n.natAbs < 64 := by
+    rcases Nat.eq_zero_or_pos n.natAbs with h0 | h0
+    · simp [h0]
+    · exact (Nat.log2_lt (by omega)).2 h
+  have h6 : Nat.log2 (Nat.log2 n.natAbs + 1) < 7 := (Nat.log2_lt (by omega)).2 (by omega)
+  simp only [Format.intWide, Format.wide] at hf ⊢
+  congr 1
+  omega
+
+theorem Format.intWide_binary32 (n : Int) (h : n.natAbs < 2 ^ 64) :
+    Format.binary32.intWide n = Format.binary32.wide :=
+  Format.intWide_of_lt _ n h (by decide)
+
+theorem Format.intWide_binary64 (n : Int) (h : n.natAbs < 2 ^ 64) :
+    Format.binary64.intWide n = Format.binary64.wide :=
+  Format.intWide_of_lt _ n h (by decide)
+
 /-! ## DAZ -/
 
 namespace EnvOps
@@ -95,7 +131,7 @@ theorem preFault_default (fl : Flags) : preFault Env.default fl = false := by
 
 /-- Under the default environment, the rounded wrapper returns the masked
 specification result. -/
-theorem rounded_default (narrow : Bits f × Flags) (wide : Bits f.wide × Flags) :
+theorem rounded_default {w : Format} (narrow : Bits f × Flags) (wide : Bits w × Flags) :
     rounded Env.default narrow wide = .ok narrow.1 narrow.2 := by
   obtain ⟨r, fl⟩ := narrow
   have := preFault_default fl
@@ -159,10 +195,10 @@ theorem cvtt_default (w : Nat) (a : Bits f) :
 tiny result is flushed to a zero of the result's sign, raising underflow
 and precision on top of the pre-computation flags (unless precision is
 unmasked, in which case the instruction faults with those flags). -/
-theorem rounded_ftz (env : Env) (r : Bits f) (fl : Flags) (wide : Bits f.wide × Flags)
+theorem rounded_ftz {w : Format} (env : Env) (r : Bits f) (fl : Flags) (wide : Bits w × Flags)
     (hpre : preFault env fl = false) (hov : (fl.overflow && !env.masks.overflow) = false)
     (hftz : env.ftz = true) (hum : env.masks.underflow = true) (hpm : env.masks.precision = true)
-    (htiny : tinyWide wide.1 = true) :
+    (htiny : tinyWide f wide.1 = true) :
     rounded env (r, fl) wide =
       .ok (encode (Value.zero r.sign)) (preFlags fl ||| { underflow := true, precision := true }) := by
   simp only [rounded, hpre, hov, hftz, hum, hpm, htiny]
@@ -170,7 +206,7 @@ theorem rounded_ftz (env : Env) (r : Bits f) (fl : Flags) (wide : Bits f.wide ×
 
 /-- Without FTZ (and all exceptions masked) the result is the masked
 specification result. -/
-theorem rounded_masked_noftz (env : Env) (narrow : Bits f × Flags) (wide : Bits f.wide × Flags)
+theorem rounded_masked_noftz {w : Format} (env : Env) (narrow : Bits f × Flags) (wide : Bits w × Flags)
     (hm : env.masks = ⟨true, true, true, true, true, true⟩) (hftz : env.ftz = false) :
     rounded env narrow wide = .ok narrow.1 narrow.2 := by
   obtain ⟨r, fl⟩ := narrow

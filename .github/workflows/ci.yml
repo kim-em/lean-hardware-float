@@ -86,7 +86,7 @@ jobs:
       - name: Hardware differential tests
         run: ./scripts/hw-tests.sh ci
       - name: Fault injection
-        run: ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env
+        run: ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma
 
   testfloat:
     name: Berkeley TestFloat

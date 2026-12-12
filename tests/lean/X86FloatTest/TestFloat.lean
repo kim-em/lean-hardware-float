@@ -285,6 +285,13 @@ def runJob (cfg : Config) (j : Job) : IO JobResult := do
       r := { r with failures := r.failures + 1 }
       if r.reports.size < cfg.maxReport then
         r := { r with reports := r.reports.push s!"MISMATCH {j.label} seed={cfg.seed}: {msg}" }
+  -- On a malformed line the rest of the output is not read: stop the
+  -- generator (it could otherwise block on a full stdout pipe and never
+  -- exit), drain what it already wrote, and reap it.  The job reports an
+  -- infrastructure error either way.
+  if r.error.isSome then
+    try child.kill catch _ => pure ()
+    discard <| child.stdout.readToEnd
   let err ← child.stderr.readToEnd
   let code ← child.wait
   if code != 0 && r.error.isNone then

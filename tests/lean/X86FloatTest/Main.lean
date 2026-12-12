@@ -1,7 +1,11 @@
 import X86Float
 import X86FloatTest.TinyTest
+import X86FloatTest.BitExamples
 
-/-! Unit and exhaustive tests that need no external tools.
+/-! Unit and exhaustive tests that need no external tools: the exhaustive
+tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
+docs/SPEC.md against the specification (block `examples`,
+`X86FloatTest.checkBitExamples`).
 
 Options:
 * `--fault <name>`: apply a fault variant (`swap ulp nan flag zerosign`)
@@ -33,5 +37,5 @@ def main (args : List String) : IO UInt32 := do
   match parseArgs args {} with
   | .error e => IO.eprintln s!"unittests: {e}"; return 2
   | .ok cfg =>
-    try Tiny.run cfg
+    try Tiny.run cfg [("examples", checkBitExamples cfg.fault cfg.quiet)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

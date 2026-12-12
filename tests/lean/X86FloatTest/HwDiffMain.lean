@@ -16,6 +16,7 @@ def hostVendor : IO X86Float.Vendor := do
 def models (v : X86Float.Vendor) : List (String × ModelEntry) :=
   [("host", { model := hostModel }), ("spec", { model := specModel v }),
    ("ref", { model := refModel v }), ("env", { model := envModel v }),
+   ("api-fma", { model := apiFmaModel v }), ("generic-fma", { model := genericFmaModel v }),
    ("kat", katModel v)]
 
 /-- Check the docs/SPEC.md bit examples directly against the hardware.

@@ -22,7 +22,9 @@ def envTable : List (String × UInt32) := [
   ("ftz", 0x9F80), ("daz", 0x1FC0), ("ftzdaz", 0x9FC0),
   ("unmask-ie", 0x1F00), ("unmask-de", 0x1E80), ("unmask-ze", 0x1D80),
   ("unmask-oe", 0x1B80), ("unmask-ue", 0x1780), ("unmask-pe", 0x0F80),
-  ("unmask-all", 0x0000)]
+  ("unmask-all", 0x0000),
+  -- FTZ with underflow unmasked: FTZ has no effect, a tiny result traps
+  ("ftz-unmask-ue", 0x9780)]
 
 structure HwConfig where
   modelName : String := "host"

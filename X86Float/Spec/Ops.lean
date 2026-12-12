@@ -149,11 +149,21 @@ def sqrtChoose (x : Rat) (Q : Int) : Rat × Bool :=
     | .odd => if m % 2 = 1 then lo else hi
   (r, exact)
 
-/-- Square root of a finite positive rational.  `E = ⌊log₂ √x⌋ =
-⌊⌊log₂ x⌋ / 2⌋`; the result is chosen at the quantum `Q = max(E, emin) −
-(p − 1)` of its binade (fixed in the subnormal range), so it is
-representable and is the correctly rounded square root.  Overflow cannot
-occur.  Tininess is after rounding: the root is chosen again at the
+/-- Square root of `x`, which must be **the value of a representable
+positive finite number of `f`** (as in `sqrt`, its only caller).
+`E = ⌊log₂ √x⌋ = ⌊⌊log₂ x⌋ / 2⌋`; the result is chosen at the quantum
+`Q = max(E, emin) − (p − 1)` of its binade (fixed in the subnormal range),
+so it is representable and is the correctly rounded square root.
+
+The precondition is used twice.  The square root of a representable value
+is never exactly a midpoint between two representable numbers, so the nearest
+modes need no tie rule; and it is below the largest finite value, so
+overflow cannot occur.  For other rationals neither holds, and the result
+is not specified: on `tiny33`, `sqrtPos .nearestEven (81/64)` gives `1.25`
+rather than the even neighbour `1` of the midpoint `9/8`, and
+`sqrtPos .nearestEven 256` gives infinity without overflow or precision.
+
+Tininess is after rounding: the root is chosen again at the
 unbounded quantum `E − (p − 1)`, and the result is tiny when that is below
 `2^emin`; underflow is raised when tiny and inexact.  (For binary16,
 bfloat16, binary32 and binary64 the root is always normal.) -/

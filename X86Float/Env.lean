@@ -27,9 +27,11 @@ The rules (Intel SDM Vol. 1 §11.5; confirmed on hardware, see `tests/hw`):
    pre-computation flags.
 3. **Overflow and underflow** are judged on the result *computed as though
    the exponent range were unbounded* (IEEE 754-2019 §7.4–7.5).  This is the
-   same operation evaluated in the format `f.wide` with the same precision
-   and a much wider exponent range (`Format.wide`), where no overflow or
-   underflow can occur for operands of `f`.  The result is *tiny* when that
+   same operation evaluated in a format with the same precision and a much
+   wider exponent range, where no overflow or underflow can occur for the
+   operands: `f.wide` for operands of `f` (`Format.wide`),
+   `Format.convWide src dst` for a conversion from `src` to `dst`, and
+   `Format.intWide f n` for the integer `n`.  The result is *tiny* when that
    value is nonzero with magnitude below `2^emin` (tininess after rounding).
    * Overflow unmasked: fault, with the pre-computation flags, overflow, and
      precision if the unbounded result is inexact.
@@ -138,6 +140,23 @@ products and quotients of any two values of `f` (including subnormals) and
 `fma`, with room to spare. -/
 def Format.wide (f : Format) : Format := ⟨f.e + 2 + Nat.log2 f.p, f.p⟩
 
+/-- The unbounded-exponent format of a conversion from `src` to `dst`: the
+precision of `dst`, and an exponent range covering both `dst.wide` and
+`src.wide`, so that no value of `src` (subnormals included) underflows or
+overflows in it when rounded to the precision of `dst`.  (`dst.wide` alone
+is too narrow when `src` has the wider exponent range: binary64 `2^-1022`
+would underflow in `tiny33.wide`.) -/
+def Format.convWide (src dst : Format) : Format := ⟨max src.wide.e dst.wide.e, dst.p⟩
+
+/-- The unbounded-exponent format of the conversion of the integer `n` to
+`f`: the precision of `f`, and an exponent range covering `f.wide` and
+`|n|` (rounded up to the next power of two), so that rounding `n` cannot
+overflow in it.  Its bias `2^(e − 1) − 1` is at least `2·(⌊log₂ |n|⌋ + 1)`.
+For binary32 and binary64 and `|n| < 2^64` this is the exponent width of
+`f.wide`. -/
+def Format.intWide (f : Format) (n : Int) : Format :=
+  ⟨max f.wide.e (Nat.log2 (Nat.log2 n.natAbs + 1) + 3), f.p⟩
+
 namespace EnvOps
 
 variable {f : Format}
@@ -158,22 +177,26 @@ def preFault (env : Env) (fl : Flags) : Bool :=
   (fl.invalid && !env.masks.invalid) || (fl.divByZero && !env.masks.divByZero) ||
   (fl.denormal && !env.masks.denormal)
 
-/-- Is the unbounded-exponent result (a value of `f.wide`) tiny for `f`:
-nonzero with magnitude below `2^emin`? -/
-def tinyWide (w : Bits f.wide) : Bool :=
-  match (decode w).toRat? with
+variable (f) in
+/-- Is the unbounded-exponent result (a value of a wide format `w`, such as
+`f.wide`) tiny for `f`: nonzero with magnitude below `2^emin`? -/
+def tinyWide {w : Format} (r : Bits w) : Bool :=
+  match (decode r).toRat? with
   | some q => decide (q ≠ 0 ∧ (if q < 0 then -q else q) < (2 : Rat) ^ f.emin)
   | none => false
 
 /-- The environment wrapper for an operation whose result is rounded:
 `narrow` is the masked specification result in `f`, `wide` the same
-operation in `f.wide` (the unbounded-exponent result). -/
-def rounded (env : Env) (narrow : Bits f × Flags) (wide : Bits f.wide × Flags) :
+operation in a format `w` with the precision of `f` and an exponent range
+wide enough that the operation neither overflows nor underflows in it (the
+unbounded-exponent result): `f.wide`, `Format.convWide` or
+`Format.intWide`. -/
+def rounded {w : Format} (env : Env) (narrow : Bits f × Flags) (wide : Bits w × Flags) :
     Outcome (Bits f) :=
   let (r, fl) := narrow
   let pre := preFlags fl
   if preFault env fl then .fault pre else
-  let tiny := tinyWide wide.1
+  let tiny := tinyWide f wide.1
   let wideInexact := wide.2.precision
   if fl.overflow && !env.masks.overflow then
     .fault (pre ||| { overflow := true, precision := wideInexact })
@@ -264,12 +287,13 @@ def comi (env : Env) (a b : Bits f) : Outcome Spec.Cmp :=
 /-- Conversion between formats in an environment. -/
 def convert (src dst : Format) (env : Env) (a : Bits src) : Outcome (Bits dst) :=
   let a := daz env a
-  rounded env (Spec.convert src dst env.mode a) (Spec.convert src dst.wide env.mode a)
+  rounded env (Spec.convert src dst env.mode a)
+    (Spec.convert src (Format.convWide src dst) env.mode a)
 
 variable (f) in
 /-- Integer to float in an environment. -/
 def ofInt (env : Env) (n : Int) : Outcome (Bits f) :=
-  rounded env (Spec.ofInt f env.mode n) (Spec.ofInt f.wide env.mode n)
+  rounded env (Spec.ofInt f env.mode n) (Spec.ofInt (f.intWide n) env.mode n)
 
 variable (f) in
 /-- `cvtts*2si` in an environment. -/

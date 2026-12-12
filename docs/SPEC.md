@@ -313,19 +313,31 @@ in hex.
 | `cvttsd2si` (64) | 1F80 | `C3E0000000000000` (−2⁶³) | `8000000000000000` | 00 | `INT64_MIN`, no flags |
 | `cvttsd2si` (64) | 1F80 | `C3E0000000000001` | `8000000000000000` | 01 | below the range |
 | `cvtsd2ss` | 1F80 | `380FFFFFF8000000` (2⁻¹²⁶ − 2⁻¹⁵²) | `00800000` | 20 | tininess after rounding: no underflow |
+| `mulss` | 1F80 | `00800000`, `3F7FFFFF` | `00800000` | 30 | exactly 2⁻¹²⁶ − 2⁻¹⁵⁰: rounds to 2⁻¹²⁶, but tiny with an unbounded exponent: UE PE |
 | `divsd` | 1F80 | `0000000000000001`, `0` | `7FF0000000000000` | 04 | ZE outranks DE |
 | `addsd` | 1F80 | `0000000000000001`, `7FF8000000000001` | `7FF8000000000001` | 00 | a QNaN operand suppresses DE |
 | `sqrtsd` | 1F80 | `8000000000000001` | `FFF8000000000000` | 01 | invalid outranks DE; default NaN |
 
 ## 7. Register-level notes for instruction semantics
 
-- **Upper bits are preserved.** Scalar instructions write only the low
-  32 or 64 bits of the destination XMM register. In the legacy SSE
-  encodings (`addsd` etc.), bits 64–127 (or 32–127) of the destination are
-  preserved. VEX-encoded forms (`vaddsd`, the FMA3 forms) also zero bits
-  128 and up. Preserving or zeroing the upper bits is the **instruction
-  semantics' responsibility**. This library's operations are functions on
-  the low lane only (`BitVec 32` / `BitVec 64`).
+- **The rest of the register.** This library's operations are functions
+  on the low lane only (`BitVec 32` / `BitVec 64`). What the instruction
+  does with the rest of the destination register is the **instruction
+  semantics' responsibility**, and it differs between encodings (Intel SDM
+  Vol. 2, the Operation sections of `ADDSD` and of
+  `VFMADD132SD/VFMADD213SD/VFMADD231SD`; the `ss` forms likewise with bit
+  32 in place of bit 64):
+  - **Legacy SSE** (`addsd xmm1, xmm2/m64`, likewise `sub mul div sqrt
+    min max cvt*` scalar forms): only the low lane is written; bits
+    64 to MAXVL−1 (`ss`: 32 to MAXVL−1) of the destination are unmodified.
+  - **VEX scalar arithmetic** (`vaddsd xmm1, xmm2, xmm3/m64`, and the other
+    three-operand VEX scalar forms): `DEST[63:0]` is the result,
+    `DEST[127:64] := SRC1[127:64]`, copied from the *first source* (which
+    need not be the old destination), and `DEST[MAXVL−1:128] := 0`.
+  - **FMA3 scalar** (`vfmadd132sd xmm1, xmm2, xmm3/m64`, and the `213`/`231`
+    forms): the destination is also a source; `DEST[127:64]` keeps the
+    destination's own bits (the other elements of the low 128 bits are
+    preserved) and `DEST[MAXVL−1:128] := 0`.
 - **Comparisons** write RFLAGS: ZF, PF and CF as tabled above, with OF, SF
   and AF cleared.
 - **Integer results** of `cvtts*2si` with a 32-bit destination zero-extend
@@ -362,10 +374,19 @@ The rules, in order (`EnvOps.rounded`, `EnvOps.unrounded`):
    instruction faults with exactly the pre-computation flags.
 3. **The unbounded-exponent result.** Overflow and underflow are judged on
    the result computed as though the exponent range were unbounded. This is
-   the same operation evaluated in `Format.wide f`, which has the same
-   precision and an exponent range wide enough that no operation on values
-   of `f` overflows or underflows. The result is *tiny* when that value is
-   nonzero and below `2^emin` in magnitude (tininess after rounding).
+   the same operation evaluated in a format with the destination's
+   precision and an exponent range wide enough that the operation neither
+   overflows nor underflows: `Format.wide f` for operations on values of
+   `f`; `Format.convWide src dst` for a conversion, whose exponent range
+   covers both formats (binary64 `2^-1022` converted to a format with a
+   narrow exponent range is exact and tiny there, not zero); and
+   `Format.intWide f n` for the integer `n`, whose range covers `|n|` (the
+   exact `2^32` converted to `tiny33` with overflow unmasked faults with OE
+   alone). For binary32 and binary64 these are `Format.wide` of the
+   destination, or binary64's exponent range for `cvtsd2ss`
+   (`Format.convWide_*`, `Format.intWide_*`). The result is *tiny* when
+   that value is nonzero and below `2^emin` in magnitude (tininess after
+   rounding).
    - **Overflow unmasked:** fault with the pre-computation flags, OE, and PE
      if the unbounded result is inexact. Example: `mulsd(2^1023, 2)` faults
      with OE only, since it is exact.
@@ -374,8 +395,19 @@ The rules, in order (`EnvOps.rounded`, `EnvOps.unrounded`):
      inexact. FTZ has no effect while underflow is unmasked.
 4. **FTZ.** Underflow is masked here. With FTZ set, a tiny result is
    replaced by a zero of the result's sign, raising UE and PE, even when the
-   tiny result was exact. A result that rounds up to the minimum normal is
-   not tiny and is not flushed.
+   tiny result was exact. Tininess is that of rule 3, the
+   *unbounded-exponent* rounded result, not of the result rounded into the
+   destination format:
+   - a result whose unbounded-exponent rounding reaches the minimum normal
+     is not tiny and is not flushed: `cvtsd2ss(2^-126 − 2^-152)` gives
+     `0x00800000` with PE only, with or without FTZ;
+   - a result whose unbounded-exponent rounding is below `2^emin` is tiny
+     and is flushed, even when its rounding into the destination gives the
+     minimum normal: `mulss(0x00800000, 0x3F7FFFFF)` is exactly
+     `2^-126 − 2^-150`, representable with an unbounded exponent and the
+     midpoint between the largest subnormal and `2^-126`. It rounds to
+     `0x00800000` with UE and PE without FTZ, and gives `+0` with UE and
+     PE under FTZ (both hardware-confirmed, `KatModel`).
 5. **Precision unmasked:** if the masked result raises PE, the instruction
    faults with all of that result's flags. For example, a masked overflow
    under unmasked precision faults with OE and PE.
@@ -389,6 +421,9 @@ All of this is checked against hardware in every MXCSR setting:
 - each of the four rounding-control settings;
 - FTZ, DAZ, and FTZ with DAZ;
 - each exception unmasked alone, and all exceptions unmasked;
+- FTZ with underflow unmasked (MXCSR `0x9780`): FTZ has no effect, and
+  `mulsd(2^-1022, 0.5)` traps with UE without writing the destination
+  (a known-answer case);
 
-with `hwdiff --model env --envs all`. That is 12.3M instructions, with no
+with `hwdiff --model env --envs all`, with no
 mismatches on AMD Zen 4.

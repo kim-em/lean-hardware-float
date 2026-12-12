@@ -105,6 +105,7 @@ structure St where
   reported : Nat := 0
 
 def showRes (kind : OutKind) (r : Res) : String :=
+  if r.flags &&& FAULT != 0 then s!"FAULT flags=0x{toHex (r.flags &&& 0x3F) 2}" else
   let b := match kind with
     | .float t => "0x" ++ toHex r.bits.toNat t.hexDigits
     | .cmp => "0x" ++ toHex r.bits.toNat 2
@@ -223,6 +224,111 @@ def toIntTest (t : TFmt) : M Unit := do
                | _ => default)
           (return cvtt t w a) (fun _ => descr s!"cvtt{w}" t none [a])
 
+/-! ## Conversions in the MXCSR environment -/
+
+/-- Rounding-control settings (the modes an environment can select). -/
+def envModes : List RoundingMode := [.nearestEven, .up, .down, .towardZero]
+
+def rcOf : RoundingMode → RoundingControl
+  | .up => .up | .down => .down | .towardZero => .towardZero | _ => .nearest
+
+/-- Environments for the conversion checks: all masked, each of UE, OE, PE,
+DE and IE unmasked, FTZ, FTZ with UE unmasked, DAZ. -/
+def envSets : List (String × EnvSet) := [
+  ("masked", {}), ("unmask-ue", { masks := 0x2F }), ("unmask-oe", { masks := 0x37 }),
+  ("unmask-pe", { masks := 0x1F }), ("unmask-de", { masks := 0x3D }),
+  ("unmask-ie", { masks := 0x3E }), ("ftz", { ftz := true }),
+  ("ftz-unmask-ue", { ftz := true, masks := 0x2F }), ("daz", { daz := true })]
+
+def EnvSet.toEnv (e : EnvSet) (rm : RoundingMode) : Env :=
+  { rc := rcOf rm, ftz := e.ftz, daz := e.daz, masks := Flags.ofNat e.masks }
+
+/-- An environment outcome as an oracle result (faults: bits `-1`, flag `FAULT`). -/
+def outEnvF {f : Format} : Outcome (Bits f) → Res
+  | .ok r fl => ⟨r.toNat, flagsNat fl⟩
+  | .fault fl => ⟨-1, flagsNat fl ||| FAULT⟩
+
+def binary64T : TFmt := ⟨11, 53⟩
+
+/-- The binary64 encoding of a dyadic rational in binary64's normal range. -/
+def b64Enc (q : Rat) : Nat := Id.run do
+  let a := rabs q
+  let mut k : Int := 0
+  while pow2 (k + 1) ≤ a do k := k + 1
+  while a < pow2 k do k := k - 1
+  let m := (a / pow2 (k - 52)).floor.toNat
+  return binary64T.enc (q < 0) (k + 1023).toNat (m - 2 ^ 52)
+
+/-- binary64 sources for conversions to `D`: every positive finite value of
+`D` and every midpoint between neighbours (including the midpoint between
+`0` and the smallest subnormal, and between the largest finite value and
+the next power of two), each with its binary64 neighbours, both signs;
+then binary64 extremes (`2^-1074`, `2^-1022`, the largest finite value). -/
+def b64Sources (D : Tables) : List Nat := Id.run do
+  let pos := (D.V.toList.map (·.q)).filter (0 < ·)
+  let ulp := pow2 (D.t.emin - (D.t.p - 1 : Nat))
+  let top := pow2 (D.t.bias + 1)
+  let mids := (ulp / 2) :: (top + D.maxF) / 2 :: top ::
+    ((pos.zip (pos.drop 1)).map fun (x, y) => (x + y) / 2)
+  let mut out : List Nat := []
+  for q in pos ++ mids do
+    let n := b64Enc q
+    for m in [n - 1, n, n + 1] do
+      out := m :: (m + binary64T.signBit) :: out
+  return out ++ [1, 0x0010000000000000, 0x000FFFFFFFFFFFFF, 0x7FEFFFFFFFFFFFFF,
+    0x8010000000000000, 0x7FF0000000000001, 0x7FF8000000000000]
+
+/-- Integers for conversions to tiny formats: `[-40, 40]` and `±2^k`,
+`±(2^k ± 1)` up to `2^70`. -/
+def envInts : List Int :=
+  ((List.range 81).map fun (i : Nat) => (i : Int) - 40) ++
+    (List.range 71).flatMap fun k =>
+      let x : Int := 2 ^ k
+      [x, x + 1, x - 1, -x, -x - 1, -x + 1]
+
+/-- Regression cases with outcomes worked out by hand:
+`2^-1022` (binary64) to `(3,3)` with underflow unmasked is exact and tiny
+for the destination, so it faults with UE alone (no PE); the integer `2^32`
+to `(3,3)` with overflow unmasked is exact in the unbounded exponent range,
+so it faults with OE alone.  Masked, each is UE PE resp. OE PE. -/
+def envKnown : List (String × Res × Res) :=
+  let t : Format := Format.tiny33
+  let ue : Env := { masks := ⟨true, true, true, true, false, true⟩ }
+  let oe : Env := { masks := ⟨true, true, true, false, true, true⟩ }
+  [("convert binary64 2^-1022 -> (3,3) unmask-ue",
+     outEnvF (EnvOps.convert Format.binary64 t ue (BitVec.ofNat 64 0x0010000000000000)),
+     ⟨-1, UE ||| FAULT⟩),
+   ("convert binary64 2^-1022 -> (3,3) masked",
+     outEnvF (EnvOps.convert Format.binary64 t {} (BitVec.ofNat 64 0x0010000000000000)),
+     ⟨0, UE ||| PE⟩),
+   ("ofInt 2^32 -> (3,3) unmask-oe", outEnvF (EnvOps.ofInt t oe (2 ^ 32)), ⟨-1, OE ||| FAULT⟩),
+   ("ofInt 2^32 -> (3,3) masked", outEnvF (EnvOps.ofInt t {} (2 ^ 32)), ⟨0x1C, OE ||| PE⟩)]
+
+def envTest (tables : List Tables) : M Unit :=
+  block "env" "conversions" do
+    for (name, got, exp) in envKnown do
+      check .int ⟨3, 3⟩ [] (fun _ => got) (return exp) (fun _ => name)
+    for (eName, e) in envSets do
+      for rm in envModes do
+        let env := e.toEnv rm
+        for D in tables do
+          let d := D.t
+          for S in formats do
+            for a in [0:S.count] do
+              check (.float d) S [a]
+                (fun | [x] => outEnvF (EnvOps.convert S.fmt d.fmt env (sb S x)) | _ => default)
+                (envConvert S D rm e a)
+                (fun _ => descr s!"convert->{d} {eName}" S rm [a])
+          for a in b64Sources D do
+            check (.float d) binary64T [a]
+              (fun | [x] => outEnvF (EnvOps.convert Format.binary64 d.fmt env (sb binary64T x))
+                   | _ => default)
+              (envConvert binary64T D rm e a)
+              (fun _ => descr s!"convert->{d} {eName}" binary64T rm [a])
+          for n in envInts do
+            check (.float d) d [] (fun _ => outEnvF (EnvOps.ofInt d.fmt env n))
+              (envOfInt D rm e n) (fun _ => s!"ofInt {d} {modeName rm} {eName} {n}")
+
 def testFormat (T : Tables) : M Unit := do
   let t := T.t
   let f := t.fmt
@@ -234,15 +340,20 @@ def testFormat (T : Tables) : M Unit := do
   binop T "max" (.float t) false (fun _ a b => outF (Spec.max f a b)) (fun _ a b => return max T a b)
   binop T "ucomi" .cmp false (fun _ a b => outCmp (Spec.ucomi f a b)) (fun _ a b => return ucomi T a b)
   binop T "comi" .cmp false (fun _ a b => outCmp (Spec.comi f a b)) (fun _ a b => return comi T a b)
+  binop T "unordered" .int false
+    (fun _ a b => let r := Spec.unordered f a b; ⟨if r.1 then 1 else 0, flagsNat r.2⟩)
+    (fun _ a b => return unordered T a b)
   unop T "sqrt" true (fun rm a => outF (Spec.sqrt f rm a)) (sqrt T)
   unop T "neg" false (fun _ a => ⟨(Spec.neg f a).toNat, 0⟩) (fun _ a => return neg T a)
   unop T "abs" false (fun _ a => ⟨(Spec.abs f a).toNat, 0⟩) (fun _ a => return abs T a)
   ofIntTest T
   toIntTest t
 
-/-- Run every tiny-format test.  Returns the process exit code: 0 pass,
-1 mismatches, 3 oracle self-test failure, 4 nothing checked. -/
-def run (cfg : Cfg) : IO UInt32 := do
+/-- Run every tiny-format test, then the named `extra` checks (each
+returning its numbers of checks and failures, counted in the `TOTAL`
+line; selected by `--only` by name).  Returns the process exit code:
+0 pass, 1 mismatches, 3 oracle self-test failure, 4 nothing checked. -/
+def run (cfg : Cfg) (extra : List (String × IO (Nat × Nat)) := []) : IO UInt32 := do
   let tables := formats.map mkTables
   for T in tables do
     if !T.sorted then
@@ -258,6 +369,12 @@ def run (cfg : Cfg) : IO UInt32 := do
     for S in formats do
       for D in tables do
         convertTest S D
+    IO.println "tiny conversions in the MXCSR environment"
+    envTest tables
+    for (name, act) in extra do
+      if ← wanted name then
+        let (c, f) ← act
+        modify fun s => { s with checked := s.checked + c, failures := s.failures + f }
   let ((), st) ← (prog.run cfg).run {}
   IO.println s!"TOTAL checked={st.checked} failures={st.failures} fault={cfg.fault.name}"
   if st.checked == 0 then

@@ -213,13 +213,12 @@ def flagIf (b : Bool) (fl : Nat) : Nat := if b then fl else 0
 /-! ## Rounding -/
 
 /-- Round `q ≠ 0` to the format, with flags (IEEE 754-2019 §4.3, §7.4–7.6,
-tininess after rounding). -/
-def roundRat (T : Tables) (rm : RoundingMode) (q : Rat) : Except String Res := do
+tininess after rounding), given `rU`, `q` rounded to the precision of the
+format with an unbounded exponent range. -/
+def roundRatWith (T : Tables) (rm : RoundingMode) (q : Rat) (rU : Rat) : Except String Res := do
   let t := T.t
   let pos := 0 < q
-  if rabs q < T.uLo || T.uHi < rabs q then throw s!"roundRat: {q} outside the range of U"
-  let rU ← roundIn T.U rm q
-  if T.maxF < rabs rU.q then
+  if T.maxF < rabs rU then
     let bits := match rm with
       | .nearestEven | .nearestAway => t.inf (!pos)
       | .towardZero | .odd => t.maxBits (!pos)
@@ -229,8 +228,15 @@ def roundRat (T : Tables) (rm : RoundingMode) (q : Rat) : Except String Res := d
   let r ← roundIn T.V rm q
   let inexact := r.q != q
   let bits := if r.q == 0 then t.zero (!pos) else r.bits
-  let tiny := rU.q != 0 && rabs rU.q < T.minNormal
+  let tiny := rU != 0 && rabs rU < T.minNormal
   return ⟨bits, flagIf inexact PE ||| flagIf (inexact && tiny) UE⟩
+
+/-- Round `q ≠ 0` to the format, with flags, judging overflow and tininess
+by rounding in `U`. -/
+def roundRat (T : Tables) (rm : RoundingMode) (q : Rat) : Except String Res := do
+  if rabs q < T.uLo || T.uHi < rabs q then throw s!"roundRat: {q} outside the range of U"
+  let rU ← roundIn T.U rm q
+  roundRatWith T rm q rU.q
 
 /-- An exact result `q`, with zero sign `zs` if `q = 0`. -/
 def exactResult (T : Tables) (rm : RoundingMode) (q : Rat) (zs : Bool) : Except String Res :=
@@ -417,5 +423,84 @@ def cvtt (t : TFmt) (w : Nat) (a : Nat) : Res :=
   match toInt? t (-(2 ^ (w - 1) : Nat)) (2 ^ (w - 1) - 1) a with
   | none => ⟨2 ^ (w - 1), IE⟩
   | some k => ⟨(k % (2 ^ w : Nat) : Int), flagIf ((k : Rat) != t.val a) PE⟩
+
+/-- `compareQuietUnordered`: `1` when either operand is a NaN, else `0`;
+invalid for a signalling NaN; denormal as for the other comparisons. -/
+def unordered (T : Tables) (a b : Nat) : Res :=
+  ⟨if T.t.isNaN a || T.t.isNaN b then 1 else 0,
+   flagIf (T.t.isSNaN a || T.t.isSNaN b) IE ||| cmpDen T a b⟩
+
+/-! ## The MXCSR environment, for conversions
+
+Rounding with an unbounded exponent range is done here by locating the
+binade of the exact value by counting, independently of the table `U`, so
+that sources far outside `U`'s range (binary64 values, large integers) are
+covered. -/
+
+/-- `q ≠ 0` rounded to precision `p` with an unbounded exponent range. -/
+def roundUnbounded (p : Nat) (rm : RoundingMode) (q : Rat) : Rat := Id.run do
+  let a := rabs q
+  let mut k : Int := 0
+  while pow2 (k + 1) ≤ a do k := k + 1
+  while a < pow2 k do k := k - 1
+  let u := pow2 (k - (p - 1 : Nat))
+  let m := a / u
+  let fl := m.floor
+  if (fl : Rat) == m then return q
+  let pos := 0 < q
+  -- the neighbours `lo < q < hi`, with the parity of their significands
+  let (lo, hi) : Entry × Entry :=
+    if pos then (⟨fl * u, 0, fl % 2 == 1⟩, ⟨(fl + 1) * u, 0, (fl + 1) % 2 == 1⟩)
+    else (⟨-(fl + 1) * u, 0, (fl + 1) % 2 == 1⟩, ⟨-fl * u, 0, fl % 2 == 1⟩)
+  let near := rcmp (q - lo.q) (hi.q - q)
+  return ((select rm pos (some lo) (some hi) near).getD lo).q
+
+/-- An MXCSR setting: FTZ, DAZ and the exception masks (MXCSR bit order,
+a set bit is masked). -/
+structure EnvSet where
+  ftz : Bool := false
+  daz : Bool := false
+  masks : Nat := 0x3F
+deriving Repr, Inhabited
+
+/-- A fault outcome is encoded with result bits `-1` and this bit in the flags. -/
+def FAULT : Nat := 0x40
+
+def EnvSet.unmasked (e : EnvSet) (fl : Nat) : Bool := (fl &&& (0x3F - e.masks % 64)) != 0
+
+/-- The outcome in environment `e` of a rounded operation whose masked
+result is `r`, whose pre-computation flags are `pre`, and whose exact
+value and unbounded-exponent rounding are `qu` (`none` for a NaN,
+infinite or zero result).  The rules of Intel SDM Vol. 1 §11.5.2 and
+§11.5.3, as stated in `X86Float/Env.lean`. -/
+def envFinish (D : Tables) (e : EnvSet) (r : Res) (pre : Nat) (qu : Option (Rat × Rat)) : Res :=
+  if e.unmasked pre then ⟨-1, pre ||| FAULT⟩ else
+  let (over, tiny, inexU, sgn) := match qu with
+    | some (q, u) => (decide (D.maxF < rabs u), u != 0 && decide (rabs u < D.minNormal), u != q,
+        decide (q < 0))
+    | none => (false, false, false, false)
+  if over && e.unmasked OE then ⟨-1, pre ||| OE ||| flagIf inexU PE ||| FAULT⟩
+  else if tiny && e.unmasked UE then ⟨-1, pre ||| UE ||| flagIf inexU PE ||| FAULT⟩
+  else
+    let r := if e.ftz && tiny then ⟨D.t.zero sgn, pre ||| UE ||| PE⟩ else r
+    if r.flags &&& PE != 0 && e.unmasked PE then ⟨-1, r.flags ||| FAULT⟩ else r
+
+/-- Conversion of the encoding `a` of `S` to `D` in environment `e`. -/
+def envConvert (S : TFmt) (D : Tables) (rm : RoundingMode) (e : EnvSet) (a : Nat) :
+    Except String Res := do
+  let a := if e.daz && S.isSub a then S.zero (S.sgn a) else a
+  if !S.isFinite a || S.isZero a then
+    let r ← convert S D rm a
+    return envFinish D e r (r.flags &&& (IE ||| DE)) none
+  let q := S.val a
+  let u := roundUnbounded D.t.p rm q
+  let r ← withFlags (roundRatWith D rm q u) (flagIf (S.isSub a) DE)
+  return envFinish D e r (flagIf (S.isSub a) DE) (some (q, u))
+
+/-- The integer `n` converted to `D` in environment `e`. -/
+def envOfInt (D : Tables) (rm : RoundingMode) (e : EnvSet) (n : Int) : Except String Res := do
+  if n == 0 then return envFinish D e ⟨D.t.zero false, 0⟩ 0 none
+  let u := roundUnbounded D.t.p rm n
+  return envFinish D e (← roundRatWith D rm n u) 0 (some (n, u))
 
 end X86FloatTest.Tiny

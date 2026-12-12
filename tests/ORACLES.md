@@ -11,7 +11,7 @@ indefinite value, SSE `min`/`max` operand forwarding and the
 | Oracle | Result bits (non-NaN) | NaN payloads | Zero signs | Sticky flags | Integer indefinite | `comis*`/`ucomis*` ZF/PF/CF | Fault outcome | Environments |
 |---|---|---|---|---|---|---|---|---|
 | Hardware (`tests/hw`, real instructions) | yes | yes | yes | all six | yes | yes (and OF/SF/AF = 0) | yes: trap taken, destination unwritten, MXCSR at fault | every MXCSR setting |
-| Known answers (`katModel`, hand-derived from the SDM) | yes | yes | yes | all six | yes | yes | yes: trap taken, destination (including RFLAGS) unwritten, flags at fault | default, unmask-ie (only the listed cases) |
+| Known answers (`katModel`, hand-derived from the SDM) | yes | yes | yes | all six | yes | yes | yes: trap taken, destination (including RFLAGS) unwritten, flags at fault | default, unmask-ie, ftz, ftz-unmask-ue (only the listed cases) |
 | Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only |
 | Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes |
 | Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding |
@@ -32,7 +32,14 @@ Notes:
   `0x8D5`, which the stub preloads with all six flags set.  MXCSR values
   with bits the CPU does not accept (outside the `fxsave` MXCSR_MASK) are
   rejected with an error reply instead of being loaded.  FMA3 forms are skipped
-  with a logged notice on CPUs without FMA3.
+  with a logged notice on CPUs without FMA3.  Inputs: a fixed corpus (edge
+  values, for FMA3 forms quiet and signalling NaNs with a distinct payload
+  in each source position, and the constructed rounding-boundary cases of
+  `tests/lean/X86FloatTest/Boundary.lean`), then seeded random operands.
+  The FMA3 forms are modelled through the instruction-form wrappers
+  (`Spec.fmadd132`…, `Ref.fmadd132`…, `F32/F64.fmadd*With` and `fmadd*`
+  in model `api-fma`, `F32/F64.fmadd*Env` in model `env`), and once more
+  through the generic `Spec.fma` (model `generic-fma`).
 * **Host model.** Lean's `Float` operations run on the host FPU in the
   default environment.  The host may canonicalise NaNs, so NaN results are
   not checked; it gives no flags.  It is used only in tests, never in a
@@ -42,7 +49,15 @@ Notes:
   that rounds by searching the enumerated finite values of the format, and
   decides overflow and tininess in an enumerated unbounded-exponent set.
   Formats `(3,3) (2,3) (3,4) (4,3) (2,4)`, all six rounding modes; fma
-  triples on `(3,3) (2,3) (2,4)`.
+  triples on `(3,3) (2,3) (2,4)`; `unordered` (true iff either operand is
+  a NaN, invalid iff either is signalling).  Conversions in the MXCSR
+  environment (`EnvOps.convert`, `EnvOps.ofInt`; UE, OE, PE, DE, IE
+  unmasked, FTZ, FTZ with UE unmasked, DAZ) from every tiny format, from
+  binary64 values at and beside the destination's values and midpoints,
+  and from integers up to `±2^70`, with the unbounded-exponent rounding
+  computed by locating the binade (so sources outside the enumerated set's
+  range are covered).  The same run checks the worked bit examples of
+  docs/SPEC.md §6 against the specification (block `examples`).
 * **TestFloat.** `lake exe testfloat` (`tests/lean/X86FloatTest/TestFloat.lean`,
   run by `scripts/testfloat-tests.sh ci|nightly`) reads `testfloat_gen`
   output (`-tininessafter`, the x86 rule) and checks `X86Float.Spec`
@@ -97,6 +112,13 @@ Notes:
   |---|---|---|---|
   | softfloat-oracle | `SoftFloat.softfloat sp` (`Ops`: `addition` … `fusedMultiplyAdd`, `convertFormat`, `convertFromInt`, `convertToInteger` with `exact := true`) with a specialization of our own: tininess after rounding, `0 × ∞ + qNaN` invalid | all of the above | from the library |
   | floatlib-oracle | `FloatLib.Floats.Formats.BinaryInterchange.Model.{add,sub,mul,div,sqrt,fma}` with `(mode := …) (status := true)`, on `Model.ofNatBits`/`toNatBits` of `FloatFormat.ieee 8 23` and `ieee 11 52` | arithmetic only (conversions answer `unsupported` and are counted as skipped) | from the library |
+
+  Each driver's support set is declared in `RefCheck.driverSupport` (the
+  driver is inferred from the oracle path, or given with `--driver`): an
+  `unsupported` answer for a declared op is an infrastructure error (exit
+  3), and so is a selected supported op that gets no checks in some
+  rounding mode (exit 4), so a driver that silently drops an operation
+  fails the job.  Only FloatLib's conversions may be skipped.
 
   Compared, per command, against the specification (`specModel`): the
   result bits whenever either side's result is not a NaN (both NaN counts as

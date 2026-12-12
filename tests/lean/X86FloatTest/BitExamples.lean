@@ -1,4 +1,5 @@
 import X86FloatTest.SpecModel
+import X86FloatTest.Fault
 
 /-!
 # Per-instruction bit examples
@@ -70,25 +71,31 @@ def bitExamples : List BitExample := [
     0xC3E0000000000001 0 0x8000000000000000 0x01,
   ex "cvtsd2ss: tininess is detected after rounding (2^-126 - 2^-152 -> min normal, PE only)"
     "cvtsd2ss" mxN 0x380FFFFFF8000000 0 0x00800000 0x20,
+  ex "mulss: 2^-126 - 2^-150 rounds to min normal but is tiny unbounded (UE PE)"
+    "mulss" mxN 0x00800000 0x3F7FFFFF 0x00800000 0x30,
   ex "divsd(denormal, +0): divide-by-zero outranks denormal" "divsd" mxN 1 0 0x7FF0000000000000 0x04,
   ex "addsd(denormal, QNaN): a QNaN operand suppresses denormal" "addsd" mxN
     1 0x7FF8000000000001 0x7FF8000000000001 0,
   ex "sqrtsd(-denormal): invalid outranks denormal" "sqrtsd" mxN 0x8000000000000001 0 0xFFF8000000000000 0x01
 ]
 
-/-- Check every example against the specification model. -/
-def checkBitExamples : IO Nat := do
+/-- Check every example against the specification model (with fault
+variant `fault` applied, for fault injection).  Returns the number of
+examples checked and the number of failures; part of `lake test`. -/
+def checkBitExamples (fault : FaultKind := .none) (quiet : Bool := false) : IO (Nat × Nat) := do
+  let m := fault.apply (specModelWith (some .intel) specImpl)
   let mut bad := 0
   for e in bitExamples do
     let some op := findOp? e.cmd.op | IO.println s!"unknown op in example {e.name}"; bad := bad + 1; continue
     let exp : Expect := { result := some e.result, flags := some e.flags }
-    match specModelWith (some .intel) specImpl op e.cmd with
+    match m op e.cmd with
     | none => IO.println s!"FAIL {e.name}: spec model does not cover it"; bad := bad + 1
     | some got =>
       if got != exp then
         IO.println s!"FAIL {e.name} [{e.cmd.render}]: expected {exp}, spec gives {got}"
         bad := bad + 1
-  IO.println s!"bit examples: {bitExamples.length} checked, {bad} failures"
-  return bad
+  if !quiet || bad != 0 then
+    IO.println s!"  bit examples (docs/SPEC.md): {bitExamples.length} checked, {bad} failures"
+  return (bitExamples.length, bad)
 
 end X86FloatTest

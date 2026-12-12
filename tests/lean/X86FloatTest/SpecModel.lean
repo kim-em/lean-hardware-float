@@ -46,6 +46,10 @@ structure Impl where
   div : (f : Format) → RoundingMode → Bits f → Bits f → Bits f × Flags
   sqrt : (f : Format) → RoundingMode → Bits f → Bits f × Flags
   fma : (f : Format) → RoundingMode → Bits f → Bits f → Bits f → Bits f × Flags
+  /-- The FMA3 instruction forms, with Intel operands `(a, b, c)`. -/
+  fmadd132 : (f : Format) → RoundingMode → Bits f → Bits f → Bits f → Bits f × Flags
+  fmadd213 : (f : Format) → RoundingMode → Bits f → Bits f → Bits f → Bits f × Flags
+  fmadd231 : (f : Format) → RoundingMode → Bits f → Bits f → Bits f → Bits f × Flags
   min : (f : Format) → Bits f → Bits f → Bits f × Flags
   max : (f : Format) → Bits f → Bits f → Bits f × Flags
   ucomi : (f : Format) → Bits f → Bits f → Spec.Cmp × Flags
@@ -54,11 +58,52 @@ structure Impl where
   ofInt : (f : Format) → RoundingMode → Int → Bits f × Flags
   cvtt : (f : Format) → (w : Nat) → Bits f → BitVec w × Flags
 
-def specImpl : Impl := ⟨Spec.add, Spec.sub, Spec.mul, Spec.div, Spec.sqrt, Spec.fma, Spec.min,
+def specImpl : Impl := ⟨Spec.add, Spec.sub, Spec.mul, Spec.div, Spec.sqrt, Spec.fma,
+  Spec.fmadd132, Spec.fmadd213, Spec.fmadd231, Spec.min,
   Spec.max, Spec.ucomi, Spec.comi, Spec.convert, Spec.ofInt, Spec.cvtt⟩
 
-def refImpl : Impl := ⟨Ref.add, Ref.sub, Ref.mul, Ref.div, Ref.sqrt, Ref.fma, Ref.min,
+def refImpl : Impl := ⟨Ref.add, Ref.sub, Ref.mul, Ref.div, Ref.sqrt, Ref.fma,
+  Ref.fmadd132, Ref.fmadd213, Ref.fmadd231, Ref.min,
   Ref.max, Ref.ucomi, Ref.comi, Ref.convert, Ref.ofInt, Ref.cvtt⟩
+
+/-- The FMA3 forms through the public API (`F32.fmadd132With`, ...,
+`F64.fmadd231With`) for binary32 and binary64, the specification's forms
+otherwise.  In round to nearest the result bits are those of the
+default-rounding wrappers `F32.fmadd132`, ..., so both are checked. -/
+def apiFmadd (form : Nat) (f : Format) (rm : RoundingMode) (a b c : Bits f) : Bits f × Flags :=
+  let near := rm == .nearestEven
+  let out {w : Nat} (r : BitVec w × Flags) (plain : BitVec w) : Bits f × Flags :=
+    (BitVec.ofNat _ (if near then plain else r.1).toNat, r.2)
+  if f = B32 then
+    let (a, b, c) := (BitVec.ofNat 32 a.toNat, BitVec.ofNat 32 b.toNat, BitVec.ofNat 32 c.toNat)
+    match form with
+    | 132 => out (F32.fmadd132With rm a b c) (F32.fmadd132 a b c)
+    | 213 => out (F32.fmadd213With rm a b c) (F32.fmadd213 a b c)
+    | _ => out (F32.fmadd231With rm a b c) (F32.fmadd231 a b c)
+  else if f = B64 then
+    let (a, b, c) := (BitVec.ofNat 64 a.toNat, BitVec.ofNat 64 b.toNat, BitVec.ofNat 64 c.toNat)
+    match form with
+    | 132 => out (F64.fmadd132With rm a b c) (F64.fmadd132 a b c)
+    | 213 => out (F64.fmadd213With rm a b c) (F64.fmadd213 a b c)
+    | _ => out (F64.fmadd231With rm a b c) (F64.fmadd231 a b c)
+  else
+    match form with
+    | 132 => Spec.fmadd132 f rm a b c
+    | 213 => Spec.fmadd213 f rm a b c
+    | _ => Spec.fmadd231 f rm a b c
+
+/-- The specification with the FMA3 forms through the public API. -/
+def apiImpl : Impl :=
+  { specImpl with fmadd132 := apiFmadd 132, fmadd213 := apiFmadd 213, fmadd231 := apiFmadd 231 }
+
+/-- `I` with the FMA3 forms computed by the generic `I.fma` on permuted
+operands (rather than by `I`'s instruction-form wrappers), so that the
+generic path is checked against the instructions too. -/
+def Impl.genericFma (I : Impl) : Impl :=
+  { I with
+    fmadd132 := fun f rm a b c => I.fma f rm a c b
+    fmadd213 := fun f rm a b c => I.fma f rm b a c
+    fmadd231 := fun f rm a b c => I.fma f rm b c a }
 
 /-- The model of `I` for a processor vendor.  `vendor = some v`: FMA
 `0 × ∞ + qNaN` follows `v` (`Spec.fmaVendor`; for `specImpl` this is
@@ -97,15 +142,17 @@ def specModelWith (vendor : Option Vendor) (I : Impl := specImpl) : Model := fun
     | "cvttss2si64" => some (outBV (I.cvtt B32 64 (b32 a)))
     | "cvttsd2si32" => some (outBV (I.cvtt B64 32 (b64 a)))
     | "cvttsd2si64" => some (outBV (I.cvtt B64 64 (b64 a)))
-    | "vfmadd132ss" => some (outB (I.fma B32 rm (b32 a) (b32 cc) (b32 b)))
-    | "vfmadd213ss" => some (outB (I.fma B32 rm (b32 b) (b32 a) (b32 cc)))
-    | "vfmadd231ss" => some (outB (I.fma B32 rm (b32 b) (b32 cc) (b32 a)))
-    | "vfmadd132sd" => some (outB (I.fma B64 rm (b64 a) (b64 cc) (b64 b)))
-    | "vfmadd213sd" => some (outB (I.fma B64 rm (b64 b) (b64 a) (b64 cc)))
-    | "vfmadd231sd" => some (outB (I.fma B64 rm (b64 b) (b64 cc) (b64 a)))
+    | "vfmadd132ss" => some (outB (I.fmadd132 B32 rm (b32 a) (b32 b) (b32 cc)))
+    | "vfmadd213ss" => some (outB (I.fmadd213 B32 rm (b32 a) (b32 b) (b32 cc)))
+    | "vfmadd231ss" => some (outB (I.fmadd231 B32 rm (b32 a) (b32 b) (b32 cc)))
+    | "vfmadd132sd" => some (outB (I.fmadd132 B64 rm (b64 a) (b64 b) (b64 cc)))
+    | "vfmadd213sd" => some (outB (I.fmadd213 B64 rm (b64 a) (b64 b) (b64 cc)))
+    | "vfmadd231sd" => some (outB (I.fmadd231 B64 rm (b64 a) (b64 b) (b64 cc)))
     | _ => none
   -- Decision 1 (vendor difference): AMD does not raise invalid for
-  -- `0 × ∞ + qNaN` (`Vendor.fmaZeroInfQNaNInvalid`).
+  -- `0 × ∞ + qNaN` (`Vendor.fmaZeroInfQNaNInvalid`).  Recognising that case
+  -- needs the multiplicands and the addend, so the operand roles of each
+  -- form are spelled out here (for this adjustment only).
   if op.fma then
     let (x, y, z) := match (op.name.drop 6).toString with
       | "132ss" | "132sd" => (a, cc, b)
@@ -125,6 +172,13 @@ def specModel (v : Vendor) : Model := specModelWith (some v)
 
 def refModel (v : Vendor) : Model := specModelWith (some v) refImpl
 
+/-- The FMA3 forms through the public API (`F32.fmadd132With`, `F32.fmadd132`, ...). -/
+def apiFmaModel (v : Vendor) : Model := fun op c => if op.fma then specModelWith (some v) apiImpl op c else none
+
+/-- The FMA3 forms by the generic `Spec.fma` on permuted operands. -/
+def genericFmaModel (v : Vendor) : Model := fun op c =>
+  if op.fma then specModelWith (some v) specImpl.genericFma op c else none
+
 end X86FloatTest
 
 namespace X86FloatTest
@@ -138,10 +192,36 @@ def outEnv {α : Type} (toBits : α → UInt64) (prior : Option UInt64) : Outcom
 
 def bitsU {f : Format} (r : Bits f) : UInt64 := r.toNat.toUInt64
 
+/-- A `BitVec` result as `UInt64`. -/
+def bvU {w : Nat} (r : BitVec w) : UInt64 := r.toNat.toUInt64
+
+/-- On a vendor that does not raise invalid for `0 × ∞ + qNaN` (zeros
+counted after DAZ), the outcome of that case of an FMA3 command, by the
+generic `EnvOps.fmaVendor`; `none` otherwise. -/
+def fmaVendorCase? (v : Vendor) (env : Env) (op : OpInfo) (c : HwCmd) : Option Expect := do
+  if !op.fma || v.fmaZeroInfQNaNInvalid then none
+  let (a, b, cc) := (c.a, c.b, c.c)
+  let (x, y, z) := match (op.name.drop 6).toString with
+    | "132ss" | "132sd" => (a, cc, b)
+    | "213ss" | "213sd" => (b, a, cc)
+    | _ => (b, cc, a)
+  let f ← RawFmt.ofKind op.src
+  let zero (u : UInt64) := f.isZero u || (env.daz && f.isSubnormal u)
+  let zi := (zero x && f.isInfinite y) || (f.isInfinite x && zero y)
+  if !(zi && f.isNaN z && (z &&& f.quietBit) != 0) then none
+  if op.src == .f32 then
+    some (outEnv bitsU (some a) (EnvOps.fmaVendor B32 v env (b32 x) (b32 y) (b32 z)))
+  else
+    some (outEnv bitsU (some a) (EnvOps.fmaVendor B64 v env (b64 x) (b64 y) (b64 z)))
+
 /-- The environment model: every MXCSR setting (rounding control, FTZ, DAZ,
-masks), via `X86Float.EnvOps`. -/
+masks), via `X86Float.EnvOps`; the FMA3 forms through the API's
+instruction-form wrappers (`F32.fmadd132Env`, ...), which are Intel's: on
+a vendor that differs (`fmaVendorCase?`) that case uses
+`EnvOps.fmaVendor`. -/
 def envModel (v : Vendor) : Model := fun op c => do
   let env := Env.ofMXCSR (c.mxcsr &&& ~~~(0x3F : UInt32)).toNat
+  if let some e := fmaVendorCase? v env op c then return e
   let (a, b, cc) := (c.a, c.b, c.c)
   let pa := some a  -- binary ops and FMA: the destination is xmm0 = a
   let pb := some b  -- unary ops: the destination is preloaded with b
@@ -177,12 +257,12 @@ def envModel (v : Vendor) : Model := fun op c => do
     | "cvttss2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvtt B32 env 64 (b32 a)))
     | "cvttsd2si32" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvtt B64 env 32 (b64 a)))
     | "cvttsd2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvtt B64 env 64 (b64 a)))
-    | "vfmadd132ss" => some (outEnv bitsU pa (EnvOps.fmaVendor B32 v env (b32 a) (b32 cc) (b32 b)))
-    | "vfmadd213ss" => some (outEnv bitsU pa (EnvOps.fmaVendor B32 v env (b32 b) (b32 a) (b32 cc)))
-    | "vfmadd231ss" => some (outEnv bitsU pa (EnvOps.fmaVendor B32 v env (b32 b) (b32 cc) (b32 a)))
-    | "vfmadd132sd" => some (outEnv bitsU pa (EnvOps.fmaVendor B64 v env (b64 a) (b64 cc) (b64 b)))
-    | "vfmadd213sd" => some (outEnv bitsU pa (EnvOps.fmaVendor B64 v env (b64 b) (b64 a) (b64 cc)))
-    | "vfmadd231sd" => some (outEnv bitsU pa (EnvOps.fmaVendor B64 v env (b64 b) (b64 cc) (b64 a)))
+    | "vfmadd132ss" => some (outEnv bvU pa (F32.fmadd132Env env (b32 a) (b32 b) (b32 cc)))
+    | "vfmadd213ss" => some (outEnv bvU pa (F32.fmadd213Env env (b32 a) (b32 b) (b32 cc)))
+    | "vfmadd231ss" => some (outEnv bvU pa (F32.fmadd231Env env (b32 a) (b32 b) (b32 cc)))
+    | "vfmadd132sd" => some (outEnv bvU pa (F64.fmadd132Env env (b64 a) (b64 b) (b64 cc)))
+    | "vfmadd213sd" => some (outEnv bvU pa (F64.fmadd213Env env (b64 a) (b64 b) (b64 cc)))
+    | "vfmadd231sd" => some (outEnv bvU pa (F64.fmadd231Env env (b64 a) (b64 b) (b64 cc)))
     | _ => none
   return e
 

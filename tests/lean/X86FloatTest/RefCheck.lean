@@ -47,8 +47,28 @@ def refOpOf (name : String) : Option (String × List Nat) :=
   | "vfmadd231ss" => some ("f32.fma", [1, 2, 0]) | "vfmadd231sd" => some ("f64.fma", [1, 2, 0])
   | _ => none
 
+/-- The oracle ops each driver is declared to support (tests/ORACLES.md):
+the SoftFloat driver every op of the protocol, the FloatLib driver the six
+arithmetic operations only (its conversions answer `unsupported`).  An
+`unsupported` answer for a declared op is an infrastructure error. -/
+def driverSupport (driver : String) : Option (String → Bool) :=
+  match driver with
+  | "softfloat" => some fun _ => true
+  | "floatlib" => some fun rop => rop.startsWith "f32." || rop.startsWith "f64."
+  | _ => none
+
+/-- The driver of an oracle path, by its directory name. -/
+def driverOfPath? (oracle : System.FilePath) : Option String :=
+  let s := oracle.toString
+  if (s.splitOn "softfloat-oracle").length > 1 then some "softfloat"
+  else if (s.splitOn "floatlib-oracle").length > 1 then some "floatlib"
+  else none
+
 structure RefConfig where
   oracle : System.FilePath := "tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle"
+  /-- The driver (`softfloat`, `floatlib`), whose declared support is
+  enforced; `none`: inferred from `oracle`. -/
+  driver : Option String := none
   fault : FaultKind := .none
   n : Nat := 2000
   seed : UInt64 := 1
@@ -64,6 +84,8 @@ structure RefItem where
   env : String
   cmd : HwCmd
   line : String
+  /-- Whether the driver is declared to support the item's oracle op. -/
+  supported : Bool
 
 def renderRef (rop : String) (rm : String) (perm : List Nat) (c : HwCmd) : String :=
   let xs := #[c.a, c.b, c.c]
@@ -113,7 +135,7 @@ def refAgrees (op : OpInfo) (e : Expect) (r : UInt64) (f : UInt8) : Option Bool 
 
 /-- The items of one op in one environment: corpus, then seeded random. -/
 def refItems (cfg : RefConfig) (op : OpInfo) (rop : String) (perm : List Nat)
-    (env : String × String × UInt32) : Array RefItem := Id.run do
+    (env : String × String × UInt32) (supported : Bool) : Array RefItem := Id.run do
   let (envName, rm, mx) := env
   let mut cmds : Array HwCmd := if cfg.corpus then corpusCmds op mx else #[]
   let mut g := Rng.ofSeed (Rng.deriveSeed cfg.seed s!"ref/{op.name}/{envName}")
@@ -121,12 +143,14 @@ def refItems (cfg : RefConfig) (op : OpInfo) (rop : String) (perm : List Nat)
     let ((a, b, c), g') := randOperands op g
     g := g'
     cmds := cmds.push ⟨op.name, mx, a, b, c⟩
-  return cmds.map fun c => ⟨op, envName, c, renderRef rop rm perm c⟩
+  return cmds.map fun c => ⟨op, envName, c, renderRef rop rm perm c, supported⟩
 
 structure RefTally where
   checked : Nat := 0
   skipped : Nat := 0
   failures : Nat := 0
+  /-- `unsupported` answers for an op the driver is declared to support. -/
+  dropped : Nat := 0
 
 structure RefState where
   perOp : Std.HashMap String RefTally := {}
@@ -144,6 +168,9 @@ def checkChunk (cfg : RefConfig) (m : Model) (chunk : Array RefItem) (st : RefSt
     let ans ← match parseRef outs[i]! with
       | .ok a => pure a
       | .error e => throw (IO.userError e)
+    if ans.isNone && it.supported then
+      st := { st with perOp := st.perOp.insert key { t with dropped := t.dropped + 1 } }
+      continue
     let verdict : Option (Bool × UInt64 × UInt8 × Expect) := do
       let (r, f) ← ans
       let e ← m it.op it.cmd
@@ -161,12 +188,19 @@ def checkChunk (cfg : RefConfig) (m : Model) (chunk : Array RefItem) (st : RefSt
           oracle result={toHex r.toNat} flags={toHex f.toNat 2}, spec {e}"
   return st
 
-/-- Exit status: 0 pass, 1 mismatches only, 2 usage, 4 nothing checked.
-Oracle failures (missing driver, nonzero exit, malformed or missing lines)
-are thrown as I/O errors, which `main` reports as status 3. -/
+/-- Exit status: 0 pass, 1 mismatches only, 2 usage (including an oracle
+whose driver is unknown), 3 infrastructure (the driver answered
+`unsupported` for an op it is declared to support), 4 nothing checked, or
+nothing checked for some selected op the driver supports.  Oracle failures
+(missing driver, nonzero exit, malformed or missing lines) are thrown as
+I/O errors, which `main` reports as status 3. -/
 def runRef (cfg : RefConfig) (model : Model) : IO UInt32 := do
   let m := cfg.fault.apply model
-  IO.println s!"oracle={cfg.oracle} fault={cfg.fault.name} seed={cfg.seed} n={cfg.n}"
+  let driver := cfg.driver <|> driverOfPath? cfg.oracle
+  let some supports := driver.bind driverSupport
+    | IO.eprintln s!"refcheck: unknown driver for oracle {cfg.oracle}; pass --driver softfloat|floatlib"
+      return 2
+  IO.println s!"oracle={cfg.oracle} driver={driver.getD "?"} fault={cfg.fault.name} seed={cfg.seed} n={cfg.n}"
   let mut st : RefState := {}
   -- Items are generated per op and environment and sent in chunks of
   -- `batch` lines, so memory stays bounded and the oracle is started rarely.
@@ -176,23 +210,35 @@ def runRef (cfg : RefConfig) (model : Model) : IO UInt32 := do
       if !sel.contains op.name then continue
     let some (rop, perm) := refOpOf op.name | continue
     for env in refEnvs do
-      pending := pending ++ refItems cfg op rop perm env
+      pending := pending ++ refItems cfg op rop perm env (supports rop)
       while pending.size ≥ cfg.batch do
         st ← checkChunk cfg m (pending.extract 0 cfg.batch) st
         pending := pending.extract cfg.batch pending.size
   if !pending.isEmpty then
     st ← checkChunk cfg m pending st
   let mut total : RefTally := {}
+  let mut uncovered : Array String := #[]
   for op in opTable do
+    let some (rop, _) := refOpOf op.name | continue
     for (envName, _, _) in refEnvs do
       let some t := st.perOp.get? s!"{op.name} {envName}" | continue
-      if !cfg.quiet then
-        IO.println s!"{op.name} {envName}: checked={t.checked} skipped={t.skipped} failures={t.failures}"
+      if !cfg.quiet || t.dropped > 0 then
+        IO.println s!"{op.name} {envName}: checked={t.checked} skipped={t.skipped} \
+          failures={t.failures}{if t.dropped > 0 then s!" unsupported={t.dropped}" else ""}"
+      if supports rop && t.checked == 0 then uncovered := uncovered.push s!"{op.name} {envName}"
       total := { checked := total.checked + t.checked, skipped := total.skipped + t.skipped,
-                 failures := total.failures + t.failures }
-  IO.println s!"TOTAL checked={total.checked} skipped={total.skipped} failures={total.failures}"
+                 failures := total.failures + t.failures, dropped := total.dropped + t.dropped }
+  IO.println s!"TOTAL checked={total.checked} skipped={total.skipped} failures={total.failures} \
+    errors={total.dropped}"
+  if total.dropped > 0 then
+    IO.println s!"ERROR: the {driver.getD "?"} driver answered unsupported {total.dropped} times \
+      for ops it is declared to support"
+    return 3
   if total.checked == 0 then
     IO.println "ERROR: nothing was checked"
+    return 4
+  if !uncovered.isEmpty then
+    IO.println s!"ERROR: nothing checked for supported {", ".intercalate uncovered.toList}"
     return 4
   return if total.failures == 0 then 0 else 1
 
@@ -200,6 +246,9 @@ def parseRefArgs (args : List String) (cfg : RefConfig := {}) : Except String Re
   match args with
   | [] => .ok cfg
   | "--oracle" :: v :: r => parseRefArgs r { cfg with oracle := v }
+  | "--driver" :: v :: r =>
+    if (driverSupport v).isSome then parseRefArgs r { cfg with driver := some v }
+    else .error s!"unknown driver {v} (softfloat, floatlib)"
   | "--fault" :: v :: r => match FaultKind.ofString? v with
     | some k => parseRefArgs r { cfg with fault := k }
     | none => .error s!"unknown fault {v}"

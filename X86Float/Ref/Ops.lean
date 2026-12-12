@@ -154,6 +154,13 @@ def fma (x y z : Bits f) : Bits f × Flags :=
       let (r, fl) := finiteInt f rm s k zs
       (r, fl ||| denormalFlag f [x, y, z])
 
+/-- `vfmadd132` with Intel operands `(a, b, c)` (as `Spec.fmadd132`). -/
+def fmadd132 (a b c : Bits f) : Bits f × Flags := fma f rm a c b
+/-- `vfmadd213` (as `Spec.fmadd213`). -/
+def fmadd213 (a b c : Bits f) : Bits f × Flags := fma f rm b a c
+/-- `vfmadd231` (as `Spec.fmadd231`). -/
+def fmadd231 (a b c : Bits f) : Bits f × Flags := fma f rm b c a
+
 def convert (src dst : Format) (rm : RoundingMode) (a : Bits src) : Bits dst × Flags :=
   match decode a with
   | .nan _ _ => NaN.convert src dst a
