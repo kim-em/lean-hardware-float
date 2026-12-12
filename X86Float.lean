@@ -41,6 +41,7 @@ import X86Float.Literal.Digits
 import X86Float.Literal.Value
 import X86Float.Literal.HexPrint
 import X86Float.Literal.Shortest
+import X86Float.Literal.Bridge
 import X86Float.Theory.Scaling
 import X86Float.Theory.DoubleRounding
 import X86Float.Consumer.Basic

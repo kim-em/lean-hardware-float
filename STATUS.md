@@ -42,7 +42,12 @@ Each first appeared on `main` in the PR for its milestone: milestones 2, 3 and 8
 - Literals:
   - `F64.ofCLiteral?`, `F32.ofCLiteral?`, `ofCLiteral`,
     `F64/F32.ofSignedLiteral?`;
-  - `Literal.toHexString`, `Literal.toShortestDecimal`.
+  - `Literal.toHexString`, `Literal.toShortestDecimal`. Both round-trip
+    through `F64/F32.ofSignedLiteral?` for every finite value, both zeros
+    included; binary32 strings carry the `f` suffix (`suffix := true`).
+    Minimality and closeness of the shortest decimal also hold over all
+    decimal strings that the public parser accepts
+    (`X86Float/Literal/Bridge.lean`).
 - `X86Float.F16` / `X86Float.BF16`.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:

@@ -33,6 +33,10 @@ Hex digits are lower case.  The exact value of a finite output is
 `toRat? b` (`toRat?_eq_hexNum_value`), and reading it back as a C literal
 (round the magnitude to nearest-even, apply the sign) gives back exactly
 `b`, including `-0` (`readSigned_toHexNum`).
+
+With `suffix := true`, finite outputs end in C's `f` (for binary32).  The
+round trip through the public C parser `F64/F32.ofSignedLiteral?` is in
+`X86Float/Literal/Bridge.lean`.
 -/
 
 namespace X86Float
@@ -352,9 +356,19 @@ def toHexChars {f : Format} (b : Bits f) : List Char :=
          natChars 16 (b.frac % Value.quietBit f))
   else (toHexNum b).render
 
+/-- The C suffix `f`, appended to finite outputs when `suffix` is set. -/
+def hexSuffixChars {f : Format} (b : Bits f) (suffix : Bool) : List Char :=
+  if suffix ∧ b.bexp ≠ f.maxBExp then ['f'] else []
+
 /-- Exact hexadecimal printing of a bit pattern (see the module
-documentation for the grammar). -/
-def toHexString (f : Format) (b : Bits f) : String := String.ofList (toHexChars b)
+documentation for the grammar).  `suffix` appends C's `f` to finite
+outputs (meant for binary32, so that the output is a C `float` constant);
+infinities and NaNs are never suffixed. -/
+def toHexString (f : Format) (b : Bits f) (suffix : Bool := false) : String :=
+  String.ofList (toHexChars b ++ hexSuffixChars b suffix)
+
+theorem hexSuffixChars_false {f : Format} (b : Bits f) : hexSuffixChars b false = [] := by
+  simp [hexSuffixChars]
 
 /-- Bits from a parsed finite hex float, if it is in the output grammar:
 the leading digit is `1` (normal, biased exponent in range) or `0`
@@ -562,7 +576,7 @@ payload — is recovered from its printed form. -/
 theorem parseHexOutput_toHexString {f : Format} (hf : f.WF) (b : Bits f) :
     parseHexOutput f (toHexString f b) = some b := by
   unfold parseHexOutput toHexString
-  rw [String.toList_ofList]
+  rw [String.toList_ofList, hexSuffixChars_false, List.append_nil]
   exact parseHexChars_toHexChars hf b
 
 /-- The exact signed value of a printed hex float, if it is one. -/
@@ -573,7 +587,7 @@ value of `b`. -/
 theorem hexStringValue_toHexString {f : Format} (b : Bits f) (hfin : b.bexp ≠ f.maxBExp) :
     hexStringValue (toHexString f b) = b.toRat? := by
   unfold hexStringValue toHexString toHexChars
-  rw [if_neg hfin, String.toList_ofList,
+  rw [hexSuffixChars_false, List.append_nil, if_neg hfin, String.toList_ofList,
     parseHexNum_render (toHexNum b) (toHexNum_lead_lt b) (toHexNum_frac_lt b),
     toRat?_eq_hexNum_value b hfin]
   rfl

@@ -508,7 +508,7 @@ leading `-` flips the sign bit (`Spec.neg`). So `-0e0` and `-0x0p+0` read
 as `−0`. The rounding facts used are in `X86Float/Theory/RoundInterval.lean`
 (below).
 
-### Hex printing — `toHexString f b`
+### Hex printing — `toHexString f b (suffix := false)`
 
 Output grammar (`s` is `-` iff the sign bit is set, otherwise empty;
 hex digits are lower case):
@@ -527,7 +527,9 @@ digits (binary32's 23 bits print as 6 digits, as C's `%a` does for a float
 promoted to double), with trailing zero digits removed. `D` is the unbiased
 exponent in decimal, always signed. `P` is the NaN payload (the trailing
 significand without the quiet bit), in hex without leading zeros. The
-finite forms match glibc's `%a` for binary64.
+finite forms match glibc's `%a` for binary64. With `suffix := true` a
+finite output gets C's `f` suffix (for binary32, so that it is a C `float`
+constant); infinities and NaNs never do.
 
 | Theorem | Statement |
 |---|---|
@@ -574,6 +576,41 @@ where `x` itself is on the grid.
 | `toShortestDec_closest` | If `numDigits 10 m' ≤ numDigits 10 m` and `m'·10^e'` reads back as `b`, then `|m·10^e − x| ≤ |m'·10^e' − x|`. If the two distances are equal and the values differ, then `m·10^e = c · 10^(⌊log₁₀ x⌋ − k + 1)` for an even `c`, where `k = numDigits 10 m`. |
 | `toShortestDec_m` | `m = 0` iff `b` is a zero; otherwise `m` has no trailing zero. |
 | `parseDecimalOutput_toShortestDecimal`, `readDecimalString_toShortestDecimal` | The string parses back to `⟨neg, m, e⟩` and the suffix flag, and reads back as `b`. |
+
+### Printers through the public parser — `X86Float/Literal/Bridge.lean`
+
+The theorems above use the printers' own output parsers. These state the
+same facts for the public C parser. `Literal.signedLiteral f ty` is
+`F64/F32.ofSignedLiteral?` for any format and C type (`F64.ofSignedLiteral?_eq`,
+`F32.ofSignedLiteral?_eq`). `signedLiteral_ok_iff` says what it returns:
+`parseSigned` accepts the string with the right type, and the result is
+`readSigned f neg l.value`.
+
+*Significant digits of a string.* `Literal.decimalLiteral? s` is the sign
+and literal `parseSigned` reads from `s` if it is an optionally signed
+**decimal** constant (any suffix the parser accepts), else `none`.
+`Literal.sigDigits s` is the number of digits of that literal's significand
+— integer and fraction digits together, not the exponent — with leading and
+trailing zeros removed, and at least 1. Examples: `0.0120e5` and `-12.`
+have 2, `100e-3` has 1, `0.0` has 1. Other strings have 0.
+`Literal.decimalMagnitude s` is the exact value of the literal without its
+sign. For the printer's own string these are `numDigits 10 m` and
+`m · 10^e` (`sigDigits_toShortestDecimal`,
+`decimalMagnitude_toShortestDecimal`).
+
+| Theorem | Statement (finite `b`: `F64/F32.isFinite b`) |
+|---|---|
+| `F64.ofSignedLiteral?_toShortestDecimal` | `∃ fl, F64.ofSignedLiteral? (toShortestDecimal F64.fmt b) = .ok (b, fl)`, both zeros included. |
+| `F32.ofSignedLiteral?_toShortestDecimal` | The same for `F32.ofSignedLiteral? (toShortestDecimal F32.fmt b (suffix := true))`. |
+| `F64.ofSignedLiteral?_toHexString` | `∃ fl, F64.ofSignedLiteral? (toHexString F64.fmt b) = .ok (b, fl)`. |
+| `F32.ofSignedLiteral?_toHexString` | The same for `F32.ofSignedLiteral? (toHexString F32.fmt b (suffix := true))`. |
+| `F64/F32.sigDigits_toShortestDecimal_le` | If `ofSignedLiteral? s = .ok (b, fl)` and `s` is decimal (`(decimalLiteral? s).isSome`), then `sigDigits (output) ≤ sigDigits s`. |
+| `F64/F32.toShortestDecimal_closest` | If moreover `sigDigits s ≤ sigDigits (output)`, then `absDiff (decimalMagnitude output) x ≤ absDiff (decimalMagnitude s) x`, with `x = magnitude b`. If the distances are equal and the values differ, the output's magnitude is `c · 10^(⌊log₁₀ x⌋ − k + 1)` for an even `c`, where `k = sigDigits (output)`. |
+
+The format-generic forms are `signedLiteral_toShortestDecimal`,
+`signedLiteral_toHexString`, `sigDigits_toShortestDecimal_le` and
+`toShortestDecimal_closest` in `Literal`. A string accepted by the public
+parser has the sign of its result, also for zeros (`readSigned_sign`).
 
 ### Rounding intervals — `X86Float/Theory/RoundInterval.lean`
 

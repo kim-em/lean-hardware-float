@@ -7,7 +7,17 @@ import X86Float.Literal.HexPrint
 /-!
 # Shortest round-trip decimal printing
 
-MODDOC
+`toShortestDec b` is the decimal `(-1)^neg · m · 10^e` with the fewest
+significant digits that reads back (nearest-even rounding of the
+magnitude, then the sign) as the finite `b`, and among those the one
+closest to `|b|`, exact ties going to the even multiplier on the grid.
+`toShortestDecimal f b suffix` renders it as `[-]D[.DDD]e[-]X[f]`, the `f`
+only when `suffix` is set (meant for binary32).
+
+The round trip, minimality and closeness are `readSigned_toShortestDec`,
+`toShortestDec_minimal` and `toShortestDec_closest`; the same facts for
+strings read by the public C parser `F64/F32.ofSignedLiteral?` are in
+`X86Float/Literal/Bridge.lean`.
 -/
 namespace X86Float
 namespace Literal
@@ -714,7 +724,8 @@ theorem readSigned_toShortestDec {f : Format} (hf : f.WF) (b : Bits f) (hfin : b
     exact sp.in_c
 
 /-- **Minimality.** No decimal with fewer significant digits reads back as
-`b`. -/
+`b`.  Over strings accepted by the public parser, see
+`F64/F32.sigDigits_toShortestDecimal_le` (`X86Float/Literal/Bridge.lean`). -/
 theorem toShortestDec_minimal {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.bexp ≠ f.maxBExp)
     (m : Nat) (e : Int) (h : readSigned f b.sign (decimalValue m e) = b) :
     numDigits 10 (toShortestDec b).m ≤ numDigits 10 m := by
@@ -728,7 +739,8 @@ theorem toShortestDec_minimal {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.be
 digits that read back as `b`, the output is closest to the exact magnitude
 of `b`.  If another one is equally close, the output's significand on the
 `k`-digit grid of the exact value's decade (`k` the output's digit count)
-is even. -/
+is even.  Over strings accepted by the public parser, see
+`F64/F32.toShortestDecimal_closest` (`X86Float/Literal/Bridge.lean`). -/
 theorem toShortestDec_closest {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.bexp ≠ f.maxBExp)
     (m : Nat) (e : Int) (hd : numDigits 10 m ≤ numDigits 10 (toShortestDec b).m)
     (h : readSigned f b.sign (decimalValue m e) = b) :
@@ -973,7 +985,10 @@ theorem parseDecimalOutput_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bo
 def readDecimalString (f : Format) (s : String) : Option (Bits f) :=
   (parseDecimalOutput s).map fun (d, _) => readSigned f d.neg (decimalValue d.m d.e)
 
-/-- **Round trip, on strings.** -/
+/-- **Round trip, on strings.**  For the same statement through the public
+C parser `F64/F32.ofSignedLiteral?`, see
+`F64.ofSignedLiteral?_toShortestDecimal` and
+`F32.ofSignedLiteral?_toShortestDecimal` (`X86Float/Literal/Bridge.lean`). -/
 theorem readDecimalString_toShortestDecimal {f : Format} (hf : f.WF) (b : Bits f)
     (hfin : b.bexp ≠ f.maxBExp) (sfx : Bool) :
     readDecimalString f (toShortestDecimal f b sfx) = some b := by

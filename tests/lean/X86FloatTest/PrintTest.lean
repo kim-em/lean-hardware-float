@@ -16,7 +16,9 @@ For each value:
   literal parser (`F64/F32.ofSignedLiteral?`) and through glibc
   strtod/strtof;
 * the hex string reads back through `parseHexOutput` for every bit pattern,
-  and through glibc strtod/strtof for finite values and infinities.
+  through glibc strtod/strtof for finite values and infinities, and (with
+  the `f` suffix for binary32) through `F64/F32.ofSignedLiteral?` for
+  finite values.
 -/
 
 open X86Float X86Float.Literal
@@ -134,6 +136,11 @@ def runBatch (r : Report) (F : Fmt) (tag : String) (xs : Array Nat) : IO Report 
     -- our own parser
     if F.readC s != some n then
       r ← r.fail s!"{tag} library reader {hexOf n}: {s} -> {F.readC s}"
+    -- our own parser, on the hex string (with the `f` suffix for binary32)
+    let hs := toHexString F.f b F.suffix
+    r := { r with checks := r.checks + 1 }
+    if F.readC hs != some n then
+      r ← r.fail s!"{tag} library reader hex {hexOf n}: {hs} -> {F.readC hs}"
     -- glibc strtod/strtof of the decimal
     if ans[nf + i]! != s!"B {hexOf n}" then
       r ← r.fail s!"{tag} strtod decimal {hexOf n}: {s} -> {ans[nf + i]!}"
