@@ -12,7 +12,7 @@
 
 All of these are in `import X86Float`. Values are raw bit patterns:
 `BitVec 32` and `BitVec 64`, and `BitVec 16` for binary16 and bfloat16.
-Each first appeared on `main` in the milestones 2–9 PR.
+Each first appeared on `main` in the PR for its milestone: milestones 2, 3 and 8; milestones 4 and 5; or milestones 6, 7 and 9.
 
 - `X86Float.F32` / `X86Float.F64`:
   - `add sub mul div sqrt fma fmadd132 fmadd213 fmadd231 min max`, with

@@ -260,7 +260,7 @@ Notes:
     bfloat16 grid.  B checks no flags for binary32 → bfloat16, and no
     overflow, underflow or precision for bfloat16; it cannot do
     `nearestAway` or `odd`.  Checked hardware facts are listed in
-    `docs/SPEC.md` §10 (e.g. `vcvtph2ps` raises no DE).
+    `docs/SPEC.md` §14 (e.g. `vcvtph2ps` raises no DE).
   - `half-oracle selfcheck` compares A with B; `lake exe halftest`
     compares `Ref` (and, on samples, `Spec`) with A through binary record
     streams.  Compared: result bits exactly (NaN payloads and zero signs
