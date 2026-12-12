@@ -1,4 +1,5 @@
 import X86FloatTest.Model
+import X86Float.Spec.Ops
 
 /-!
 # Known-answer model (test only)
@@ -14,6 +15,10 @@ It exists so that the fault-injection matrix can exercise the NaN-payload
 and flag variants before the library's own models exist.  Asymmetric cases
 appear in both operand orders, so that the swapped-operand variant looks up
 the other entry and predicts a different outcome.
+
+The table is parametrised by the CPU vendor (`X86Float.Vendor`): the single
+known vendor difference, the invalid flag of FMA `0 × ∞ + qNaN` (raised per
+the Intel SDM, not raised on AMD Zen 4), has a case that follows it.
 -/
 namespace X86FloatTest
 
@@ -50,7 +55,7 @@ private def f1 : UInt64 := 0x3F800000             -- 1.0f
 private def fsA : UInt64 := 0x7F800001            -- signalling NaN, payload 1
 
 /-- Flags: IE = 0x01, ZE = 0x04, OE = 0x08, PE = 0x20. -/
-def katTable : List Kat := [
+def katTable (v : X86Float.Vendor) : List Kat := [
   -- default environment
   ⟨"subsd", dflt, d3, d1, 0, ok d2 0⟩,
   ⟨"subsd", dflt, d1, d3, 0, ok 0xC000000000000000 0⟩,
@@ -89,11 +94,16 @@ def katTable : List Kat := [
   -- float -> integer: NaN gives the integer indefinite; 2.5 truncates to 2
   ⟨"cvttsd2si32", dflt, qA, 0x1234, 0, ok 0x80000000 0x01⟩,
   ⟨"cvttsd2si64", dflt, 0x4004000000000000, 0x1234, 0, ok 2 0x20⟩,
+  -- FMA3 (skipped on CPUs without it): vfmadd213sd computes b·a + c.
+  -- 0 × ∞ + qNaN returns the qNaN; invalid only where the vendor raises it.
+  ⟨"vfmadd213sd", dflt, 0, 0x7FF0000000000000, 0x7FF8000000000005,
+    ok 0x7FF8000000000005 (if v.fmaZeroInfQNaNInvalid then 0x01 else 0)⟩,
+  ⟨"vfmadd213sd", dflt, d2, d3, d1, ok 0x401C000000000000 0⟩,
   -- invalid unmasked: the trap is taken and the destination is not written
   -- (RFLAGS keeps the stub's preloaded 0x8D5; xmm0 keeps the first source;
   -- rax keeps its preloaded value)
-  ⟨"comisd", unmaskIE, qA, d1, 0, trap 0x8D5 0x01⟩,
-  ⟨"ucomiss", unmaskIE, fsA, f1, 0, trap 0x8D5 0x01⟩,
+  ⟨"comisd", unmaskIE, qA, d1, 0, trap rflagsPreload 0x01⟩,
+  ⟨"ucomiss", unmaskIE, fsA, f1, 0, trap rflagsPreload 0x01⟩,
   ⟨"addsd", unmaskIE, sA, d1, 0, trap sA 0x01⟩,
   ⟨"cvttsd2si32", unmaskIE, qA, 0x1234, 0, trap 0x1234 0x01⟩,
   -- no exception, so no trap
@@ -101,13 +111,13 @@ def katTable : List Kat := [
   ⟨"ucomisd", unmaskIE, qA, d1, 0, ok 0x45 0⟩
 ]
 
-def katModel : ModelEntry where
+def katModel (v : X86Float.Vendor) : ModelEntry where
   model := fun op c =>
-    (katTable.find? fun k =>
+    ((katTable v).find? fun k =>
       k.op == op.name && k.mxcsr == c.mxcsr && k.a == c.a && k.b == c.b && k.c == c.c).map
       (·.expect)
   extraCmds := fun op mx =>
-    ((katTable.filter fun k => k.op == op.name && k.mxcsr == mx).map
+    (((katTable v).filter fun k => k.op == op.name && k.mxcsr == mx).map
       fun k => (⟨k.op, k.mxcsr, k.a, k.b, k.c⟩ : HwCmd)).toArray
 
 end X86FloatTest

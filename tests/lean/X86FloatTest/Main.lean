@@ -1,9 +1,37 @@
 import X86Float
+import X86FloatTest.TinyTest
 
-/-! Unit and exhaustive tests that need no external tools. -/
+/-! Unit and exhaustive tests that need no external tools.
 
-open X86Float
+Options:
+* `--fault <name>`: apply a fault variant (`swap ulp nan flag zerosign`)
+  to the specification's outputs; the run must then report failures;
+* `--only <op,op,...>`: run only the named test blocks;
+* `--max-report <n>`: print at most `n` mismatches (default 20);
+* `--quiet`: print only failing blocks and the `TOTAL` line.
 
-def main : IO UInt32 := do
-  IO.println "unittests: no tests yet"
-  return 0
+Exit status: 0 pass, 1 mismatches only, 2 usage, 3 infrastructure
+(oracle self-test failure, I/O error), 4 nothing checked.
+-/
+
+open X86FloatTest
+
+def parseArgs : List String → Tiny.Cfg → Except String Tiny.Cfg
+  | [], c => .ok c
+  | "--fault" :: n :: rest, c => match FaultKind.ofString? n with
+    | some k => parseArgs rest { c with fault := k }
+    | none => .error s!"unknown fault {n}"
+  | "--only" :: l :: rest, c =>
+    parseArgs rest { c with only := some ((l.splitOn ",").filter (· ≠ "")) }
+  | "--max-report" :: n :: rest, c => match n.toNat? with
+    | some k => parseArgs rest { c with maxReport := k }
+    | none => .error s!"bad --max-report {n}"
+  | "--quiet" :: rest, c => parseArgs rest { c with quiet := true }
+  | a :: _, _ => .error s!"unknown argument {a}"
+
+def main (args : List String) : IO UInt32 := do
+  match parseArgs args {} with
+  | .error e => IO.eprintln s!"unittests: {e}"; return 2
+  | .ok cfg =>
+    try Tiny.run cfg
+    catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

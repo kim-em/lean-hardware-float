@@ -1,0 +1,16 @@
+# Test-only oracle driver around lean-dojo/FloatLib (MIT), pinned and fetched
+# by scripts/fetch-reflibs.sh.  Not part of, and never a dependency of, the
+# x86float library.
+#
+# FloatLib's dependencies (Mathlib and friends) are reused from its own
+# checkout, so nothing is fetched here.  The driver is not compiled (linking
+# would need native code for ~1800 Mathlib modules); `run.sh` runs it with
+# `lake env lean --run`, which loads FloatLib's built .olean files.
+name = "floatlib_oracle"
+version = "0.1.0"
+packagesDir = "../../../.lake/reflibs/FloatLib/.lake/packages"
+allowNonModules = true
+
+[[require]]
+name = "floatlib"
+path = "../../../.lake/reflibs/FloatLib"

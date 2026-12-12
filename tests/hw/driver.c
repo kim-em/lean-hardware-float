@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 the lean-x86-float contributors.
+ * Released under the Apache License 2.0; see LICENSE. */
+
 /* Hardware differential-testing driver for lean-x86-float.
  *
  * Reads commands from stdin, one per line, and writes one result line per

@@ -17,6 +17,34 @@ semantics (such as Kraken's) and of a C semantics, sharing one toolchain.
 `lean-c-frontend`, `lean-x86-64-asm`, `lean-verified-c-compiler` and Kraken.
 Dependencies: Lean core and `Std` only.
 
+## Using the library
+
+Add it as a Lake dependency (`require x86float from git
+"https://github.com/kim-em/lean-x86-float" @ "<commit>"`) and `import X86Float`.
+Values are raw bit patterns: `BitVec 32` (`F32`) and `BitVec 64` (`F64`).
+
+```lean
+import X86Float
+open X86Float
+
+#eval F64.add 0x3FB999999999999A#64 0x3FC999999999999A#64   -- 0.1 + 0.2 = 0x3fd3333333333334
+#eval F64.addWith .up 0x3FB999999999999A#64 0x3FC999999999999A#64   -- result and MXCSR-order flags
+#eval F64.addEnv { Env.default with rc := .up } 0x3FB999999999999A#64 0x3FC999999999999A#64
+```
+
+The layers:
+
+| Layer | Where | What |
+|---|---|---|
+| Specification | `X86Float/Spec/` | `round` over `Rat` in six modes; every operation, NaN rule and flag (`docs/SPEC.md`) |
+| API | `X86Float/API.lean`, `APIEnv.lean` | `F32`/`F64` on `BitVec`, defined as the specification |
+| Reference implementation | `X86Float/Ref/` | executable, in exact `Nat`/`Int` arithmetic; checked against hardware (`hwdiff --model ref`) |
+| Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
+
+The one vendor-dependent point (FMA `0 × ∞ + qNaN` raises invalid per the
+SDM but not on AMD Zen 4) is `Spec.fmaVendor`; everything else is
+vendor-independent and defaults to the SDM.
+
 ## Building and testing
 
 ```bash

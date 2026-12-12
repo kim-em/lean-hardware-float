@@ -9,5 +9,19 @@
 # so only the remaining faults apply to it.  The known-answer model `kat`
 # (tests/lean/X86FloatTest/KatModel.lean) has full expectations, including
 # NaN payloads, flags and trap outcomes, so every fault applies to it.
-hw-host | swap ulp zerosign          | .lake/build/bin/hwdiff --model host --n 2000 --seed 1 --quiet
-hw-kat  | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model kat --envs default,unmask-ie --no-corpus --n 0 --seed 1 --quiet
+# TestFloat excludes NaN payloads.  Every harness here uses a fixed default
+# seed, so the unfaulted and faulted runs see the same inputs.
+# `scripts/fault-injection.sh <name>...` runs only the named lines (the CI
+# job that has the prerequisites of a harness runs its lines).
+# The refcheck lines need scripts/fetch-reflibs.sh (the reference-libraries job).
+hw-host | swap ulp zerosign | .lake/build/bin/hwdiff --model host --n 2000 --seed 1 --quiet
+hw-kat | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model kat --envs default,unmask-ie --no-corpus --n 0 --seed 1 --quiet
+hw-spec | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model spec --n 2000 --quiet
+hw-env | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model env --n 200 --envs all --quiet
+hw-ref | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model ref --n 2000 --quiet
+# Exhaustive tiny-format tests against the independent brute-force oracle
+# (fma is left out for time; it is covered by the unfaulted run).
+tiny-spec | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only add,sub,mul,div,sqrt,min,max,ucomi,comi,neg,abs,ofInt,toInt,cvtt,convert
+testfloat | swap ulp flag zerosign | .lake/build/bin/testfloat --modes near_even --sample 2000 --quiet
+refcheck-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
+refcheck-floatlib | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet

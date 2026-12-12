@@ -4,3 +4,5 @@
 /.decisions/
 /tests/data/cache/
 /.claude/
+/tests/reflibs/*/.lake/
+/tests/reflibs/floatlib-oracle/lake-manifest.json

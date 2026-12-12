@@ -46,6 +46,8 @@ structure Tally where
   failures : Nat := 0
   /-- Driver error replies (infrastructure errors, not mismatches). -/
   errors : Nat := 0
+  /-- Report lines (mismatches, driver errors), printed after the op finishes. -/
+  log : Array String := #[]
 
 def Tally.add (s t : Tally) : Tally :=
   { checked := s.checked + t.checked, skipped := s.skipped + t.skipped,
@@ -79,7 +81,7 @@ def runOpEnv (cfg : HwConfig) (entry : ModelEntry) (op : OpInfo) (env : String �
       if let .err msg := outs[i]! then
         t := { t with errors := t.errors + 1 }
         if t.errors ≤ cfg.maxReport then
-          IO.println s!"DRIVER ERROR [{cmd.render}] env={env.1}: {msg}"
+          t := { t with log := t.log.push s!"DRIVER ERROR [{cmd.render}] env={env.1}: {msg}" }
         continue
       match m op cmd with
       | none => t := { t with skipped := t.skipped + 1 }
@@ -89,8 +91,8 @@ def runOpEnv (cfg : HwConfig) (entry : ModelEntry) (op : OpInfo) (env : String �
           t := { t with failures := t.failures + 1 }
           if reported < cfg.maxReport then
             reported := reported + 1
-            IO.println s!"MISMATCH [{cmd.render}] seed={cfg.seed} env={env.1}: \
-              hardware {outs[i]!}, model {e}"
+            t := { t with log := t.log.push s!"MISMATCH [{cmd.render}] seed={cfg.seed} env={env.1}: \
+              hardware {outs[i]!}, model {e}" }
     cmds := #[]
   return t
 
@@ -121,8 +123,8 @@ def runHw (cfg : HwConfig) (models : List (String × ModelEntry)) : IO UInt32 :=
   IO.println s!"cpu: {cpu}"
   IO.println s!"model={cfg.modelName} fault={cfg.fault.name} seed={cfg.seed} n={cfg.n}"
   let mut total : Tally := {}
-  -- (op, env, tally) for every op that ran on this CPU
-  let mut cells : List (String × String × Tally) := []
+  -- one task per (op, environment), run in parallel; results printed in order
+  let mut jobs : Array (OpInfo × (String × UInt32) × Task (Except IO.Error Tally)) := #[]
   for op in opTable do
     if let some sel := cfg.ops then
       if !sel.contains op.name then continue
@@ -130,11 +132,17 @@ def runHw (cfg : HwConfig) (models : List (String × ModelEntry)) : IO UInt32 :=
       IO.println s!"NOTICE: {op.name} not supported on this CPU, skipped"
       continue
     for env in cfg.envs do
-      let t ← runOpEnv cfg entry op env
-      cells := (op.name, env.1, t) :: cells
-      if t.checked > 0 && !cfg.quiet then
-        IO.println s!"{op.name} {env.1}: checked={t.checked} skipped={t.skipped} failures={t.failures}"
-      total := total.add t
+      let task ← IO.asTask (runOpEnv cfg entry op env) (prio := .dedicated)
+      jobs := jobs.push (op, env, task)
+  -- (op, env, tally) for every op that ran on this CPU
+  let mut cells : List (String × String × Tally) := []
+  for (op, env, task) in jobs do
+    let t ← IO.ofExcept task.get
+    for l in t.log do IO.println l
+    cells := (op.name, env.1, t) :: cells
+    if t.checked > 0 && !cfg.quiet then
+      IO.println s!"{op.name} {env.1}: checked={t.checked} skipped={t.skipped} failures={t.failures}"
+    total := total.add t
   IO.println s!"TOTAL checked={total.checked} skipped={total.skipped} failures={total.failures} \
     errors={total.errors}"
   if total.errors > 0 then
