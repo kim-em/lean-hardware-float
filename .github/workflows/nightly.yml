@@ -1,0 +1,92 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hardware-long:
+    name: long hardware differential run (${{ matrix.copy }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    # GitHub cannot pin a CPU vendor; several copies make it likely that both
+    # AMD and Intel runners are hit.  Each copy logs the vendor and model and
+    # uploads its vendor ID; the vendor-coverage job checks that both were
+    # seen.
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: CPU vendor and model
+        run: |
+          grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
+          mkdir -p vendor
+          grep -m1 'vendor_id' /proc/cpuinfo | sed 's/.*: *//' > vendor/vendor-${{ matrix.copy }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vendor-${{ matrix.copy }}
+          path: vendor/vendor-${{ matrix.copy }}.txt
+          retention-days: 7
+      - name: Build
+        run: lake build hwdiff && make -C tests/hw
+      - name: Long hardware run
+        run: ./scripts/hw-tests.sh nightly
+
+  vendor-coverage:
+    name: CPU vendor coverage
+    runs-on: ubuntu-latest
+    needs: hardware-long
+    if: always()
+    steps:
+      - uses: actions/download-artifact@v4
+        # no artifacts at all (every copy failed early) is reported below
+        continue-on-error: true
+        with:
+          pattern: vendor-*
+          path: vendor
+          merge-multiple: true
+      - name: Check that both AMD and Intel were covered
+        # Missing coverage is reported but does not fail the run: whether to
+        # obtain guaranteed Intel hardware is an open decision.
+        run: |
+          vendors=$(cat vendor/*.txt 2>/dev/null | sort | uniq -c || true)
+          echo "Vendors seen:"; echo "$vendors"
+          {
+            echo "## CPU vendor coverage"
+            echo
+            echo '```'
+            echo "${vendors:-none}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          missing=""
+          for v in GenuineIntel AuthenticAMD; do
+            grep -qx "$v" vendor/*.txt 2>/dev/null || missing="$missing $v"
+          done
+          if [[ -n "$missing" ]]; then
+            echo "::warning title=CPU vendor coverage missing::No nightly hardware job ran on:$missing. PLAN.md requires both AMD and Intel nightly."
+            {
+              echo
+              echo "**Vendor coverage is missing:**$missing.  The hardware suite did not run on that vendor tonight."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Both GenuineIntel and AuthenticAMD covered." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

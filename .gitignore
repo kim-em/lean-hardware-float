@@ -1,0 +1,6 @@
+/.lake/
+/build/
+*.olean
+/.decisions/
+/tests/data/cache/
+/.claude/

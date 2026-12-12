@@ -1,0 +1,39 @@
+name = "x86float"
+version = "0.1.0"
+license = "Apache-2.0"
+licenseFiles = ["LICENSE", "NOTICE"]
+defaultTargets = ["X86Float"]
+testDriver = "unittests"
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# The library.  Lean core and `Std` only.
+[[lean_lib]]
+name = "X86Float"
+
+# Test support code (harnesses, oracles, fault injection).  Never imported
+# by the library.
+[[lean_lib]]
+name = "X86FloatTest"
+srcDir = "tests/lean"
+
+# Unit and exhaustive tests that need no external tools.
+[[lean_exe]]
+name = "unittests"
+root = "X86FloatTest.Main"
+srcDir = "tests/lean"
+
+# Hardware differential testing against tests/hw (the C/asm driver).
+[[lean_exe]]
+name = "hwdiff"
+root = "X86FloatTest.HwDiffMain"
+srcDir = "tests/lean"
+
+# Axiom and forbidden-construct audit.
+[[lean_exe]]
+name = "audit"
+root = "X86FloatTest.Audit"
+srcDir = "tests/lean"
+supportInterpreter = true

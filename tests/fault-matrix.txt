@@ -1,0 +1,13 @@
+# Fault-injection matrix.  Each line: <name> | <faults> | <command>
+# scripts/fault-injection.sh first runs the command unmodified, which must
+# pass (exit 0, nonzero checks), then once per fault with `--fault <fault>`
+# appended, which must exit with status 1 (mismatches found, no driver
+# errors).  Status 0 (fault not detected) or 2 and above (usage or
+# infrastructure error) fails the fault-injection job.
+#
+# The host model cannot check NaN payloads or flags (see tests/ORACLES.md),
+# so only the remaining faults apply to it.  The known-answer model `kat`
+# (tests/lean/X86FloatTest/KatModel.lean) has full expectations, including
+# NaN payloads, flags and trap outcomes, so every fault applies to it.
+hw-host | swap ulp zerosign          | .lake/build/bin/hwdiff --model host --n 2000 --seed 1 --quiet
+hw-kat  | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model kat --envs default,unmask-ie --no-corpus --n 0 --seed 1 --quiet
