@@ -6,14 +6,14 @@
 
 ## Milestones complete
 
-1 (PR #2, 6d66c99), 2, 3, 4, 5, 8
+1 (PR #2, 6d66c99), 2, 3, 8 (PR #5, a26537c), 4, 5
 
 ## Available
 
 All of these are in `import X86Float`. Values are raw bit patterns:
 `BitVec 32` and `BitVec 64`.
-Each first appeared on `main` in the milestones 2, 3 and 8 PR, or in the
-milestones 4 and 5 PR.
+Each first appeared on `main` in PR #5 (milestones 2, 3 and 8, a26537c),
+or in the milestones 4 and 5 PR.
 
 - `X86Float.F32` / `X86Float.F64`:
   - `add sub mul div sqrt fma fmadd132 fmadd213 fmadd231 min max`, with
