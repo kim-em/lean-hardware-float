@@ -10,13 +10,21 @@ import X86Float.API
 /-!
 # Double rounding
 
-**The theorem** (`round_round_odd`).  Let `f` be the target format and `g` an intermediate
-format with
+**The theorem** (`round_round_odd_of_minQuantumExp`).  Let `f` be the target format and `g`
+an intermediate format with
 * `f.p + 2 ≤ g.p` (at least two extra bits of precision);
-* `g.emin + f.p ≤ f.emin` (`g`'s *normal* range reaches down to `2^(f.emin - f.p)`, half of
-  `f`'s smallest subnormal: below that every mode rounds to `0` or the smallest subnormal);
+* `g.minQuantumExp + 2 ≤ f.minQuantumExp` (`g`'s smallest quantum is at least two bits finer
+  than `f`'s, so `g`'s grid, subnormals included, is twice as fine as the grid of `f`'s
+  midpoints `2^(f.emin - f.p)` everywhere below `f`'s normal range);
 * `f.emax + 1 ≤ g.emax` (`g` represents `2^(f.emax + 1)`, beyond which `f` overflows in every
-  mode).
+  mode).  Since `emin = 1 - emax`, this also gives `g.emin < f.emin`, so the tininess boundary
+  just below `2^f.emin` (on the grid `2^(f.emin - 1 - f.p)` in round to nearest) lies in `g`'s
+  normal range, where `g`'s grid is fine enough.
+
+`round_round_odd` is the corollary under the older, stronger hypothesis `g.emin + f.p ≤ f.emin`
+(`g`'s *normal* range reaches down to `2^(f.emin - f.p)`, half of `f`'s smallest subnormal).
+The new hypothesis also covers pairs such as target `⟨3, 5⟩` and intermediate `⟨4, 7⟩`, where
+`g`'s subnormals supply the spacing.
 
 Then for every rational `q` and every rounding mode `rm`, rounding `q` to odd in `g` and then
 to `f` in mode `rm` gives exactly the result of rounding `q` to `f` directly:
@@ -30,8 +38,11 @@ The proof: every value that `round f rm` can distinguish is on the grid `2^(E - 
 binade `[2^E, 2^(E+1))` of `q` (`round_eq_of_cell`), and `g`'s grid is twice as fine there.
 If `q` is not representable in `g`, its two `g`-neighbours lie in the same closed cell of that
 grid, and its round-to-odd neighbour cannot be a cell end (those have even `g`-significands),
-so it lies strictly inside the same open cell as `q`.  Below `2^(f.emin - f.p)` and from
-`2^(f.emax + 1)` on, `round_of_tiny` and `round_of_huge` finish the job.
+so it lies strictly inside the same open cell as `q`.  In binades below `g.emin` (all below
+`2^(f.emin - 1)`, where every value is tiny) the cells are those of the coarser grid
+`2^(f.emin - f.p)` instead (`round_eq_of_low_cell`), whose ends are multiples of twice `g`'s
+smallest quantum (`sub_end`).  Below `2^(f.emin - f.p)` and from `2^(f.emax + 1)` on,
+`round_of_tiny` and `round_of_huge` finish the job.
 
 **The integer step** (`round_odd_nat`, `round_odd_nat_shift1`): truncating a natural number
 to its top `g.p` bits and ORing a sticky bit (whether any discarded bit was set) into the
@@ -116,17 +127,120 @@ theorem floor_cell {x : Rat} (hx : 0 ≤ x) (G : Int) :
   · have := Rat.mul_le_mul_of_nonneg_right h1 (pow_nonneg G); rwa [div_mul_pow] at this
   · have := (mul_pow_lt_iff (x := x / 2 ^ G) G).mpr h2; rwa [div_mul_pow] at this
 
+/-- `emin = 1 - emax`: the exponent range is symmetric about the bias. -/
+theorem emin_add_emax (f : Format) : f.emin + f.emax = 1 := by
+  unfold Format.emin Format.emax; omega
+
+/-- A multiple `n · 2^G` of a power at least twice `g`'s smallest quantum, at most `2^g.emin`
+(the subnormal range of `g` and its top end): it is representable in `g`, and its significand
+there is even. -/
+theorem sub_end (hg : g.WF) {n : Nat} {G : Int} (hG : g.minQuantumExp + 1 ≤ G)
+    (hle : (n : Rat) * 2 ^ G ≤ 2 ^ g.emin) :
+    Representable g ((n : Rat) * 2 ^ G) ∧ ∀ {v : Value g}, v.Valid → ∀ {s : Bool},
+      v.toRat? = some (Value.signRat s * ((n : Rat) * 2 ^ G)) → v.sig % 2 = 0 := by
+  obtain ⟨d, hd⟩ : ∃ d : Nat, G = g.minQuantumExp + 1 + d :=
+    ⟨(G - g.minQuantumExp - 1).toNat, by omega⟩
+  have e : (n : Rat) * 2 ^ G = ((n * 2 ^ (d + 1) : Nat) : Rat) * 2 ^ g.minQuantumExp := by
+    rw [hd, show g.minQuantumExp + 1 + (d : Int) = g.minQuantumExp + ((d + 1 : Nat) : Int) by omega,
+      pow_add_nat, ← Rat.mul_assoc, ← Rat.natCast_mul]
+  have hemin : (2 : Rat) ^ g.emin = ((2 ^ g.fracBits : Nat) : Rat) * 2 ^ g.minQuantumExp := by
+    rw [← pow_add_nat]; congr 1; unfold Format.minQuantumExp; omega
+  have hle' := hle
+  rw [e, hemin, mul_pow_le_iff] at hle'
+  have hm : n * 2 ^ (d + 1) ≤ 2 ^ g.fracBits := by exact_mod_cast hle'
+  have hm' : n * 2 ^ (d + 1) < 2 ^ g.p := by
+    have := two_pow_p hg; have := Nat.two_pow_pos g.fracBits; omega
+  refine ⟨?_, ?_⟩
+  · rw [e]
+    refine representable_natMul hg (Nat.le_of_lt hm') (Int.le_refl _) ?_
+    rw [← e]
+    exact Std.lt_of_le_of_lt hle (pow_lt_pow_iff.mpr (by have := emin_le_emax hg; omega))
+  · intro v hv s h
+    rw [e] at h
+    rw [sig_of_toRat?_canon hg hv h hm' (Int.le_refl _) (Or.inl rfl), Nat.pow_succ,
+      ← Nat.mul_assoc]
+    exact Nat.mul_mod_left _ _
+
+/-- Below `2^(emin - 1)` every rounding boundary of `f` (representable values and midpoints;
+everything there is tiny) is on the grid `2^(emin - p)`, half the smallest subnormal: two
+positive values strictly inside the same cell of that grid round the same. -/
+theorem round_eq_of_low_cell (f : Format) (rm : RoundingMode) (neg : Bool) (hp : 2 ≤ f.p)
+    {a₁ a₂ : Rat} {k : Nat}
+    (h1l : (k : Rat) * 2 ^ (f.emin - f.p) < a₁) (h1u : a₁ < ((k : Rat) + 1) * 2 ^ (f.emin - f.p))
+    (h2l : (k : Rat) * 2 ^ (f.emin - f.p) < a₂) (h2u : a₂ < ((k : Rat) + 1) * 2 ^ (f.emin - f.p))
+    (hlow : ((k : Rat) + 1) * 2 ^ (f.emin - f.p) ≤ 2 ^ (f.emin - 1)) :
+    round f rm (signed neg a₁) = round f rm (signed neg a₂) := by
+  have hfb := fracBits_int f (by omega)
+  have key : ∀ a : Rat, (k : Rat) * 2 ^ (f.emin - f.p) < a →
+      a < ((k : Rat) + 1) * 2 ^ (f.emin - f.p) →
+      round f rm (signed neg a) =
+        roundFinish f rm neg (cellRound rm neg k) (f.emin - f.fracBits) true true := by
+    intro a hl hu
+    have ha0 : 0 < a := Std.lt_of_le_of_lt (natMul_pow_nonneg _ _) hl
+    rw [round_signed f rm neg ha0]
+    obtain ⟨l1, l2⟩ := Rat'.log2_spec ha0
+    have hL : Rat'.log2 a + 1 < f.emin := by
+      have := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt l1 (Std.lt_of_lt_of_le hu hlow))
+      omega
+    have hQ : f.quantumExp (Rat'.log2 a) = f.emin - f.fracBits := by
+      unfold Format.quantumExp; omega
+    rw [hQ]
+    have e2 : (2 : Rat) ^ (f.emin - f.fracBits) = 2 * 2 ^ (f.emin - f.p) := by
+      rw [show f.emin - (f.fracBits : Int) = (f.emin - f.p) + ((1 : Nat) : Int) by omega,
+        pow_add_nat]; rfl
+    have hx0 : (k : Rat) / 2 < a / (2 : Rat) ^ (f.emin - f.fracBits) := by
+      rw [lt_div_two_zpow_iff, e2]
+      have : (k : Rat) / 2 * (2 * 2 ^ (f.emin - f.p)) = (k : Rat) * 2 ^ (f.emin - f.p) := by
+        rw [Rat.div_def, Rat.mul_assoc, ← Rat.mul_assoc 2⁻¹, Rat.inv_mul_cancel _ (by decide),
+          Rat.one_mul]
+      rw [this]; exact hl
+    have hx1 : a / (2 : Rat) ^ (f.emin - f.fracBits) < ((k : Rat) + 1) / 2 := by
+      rw [div_two_zpow_lt_iff, e2]
+      have : ((k : Rat) + 1) / 2 * (2 * 2 ^ (f.emin - f.p)) = ((k : Rat) + 1) * 2 ^ (f.emin - f.p) := by
+        rw [Rat.div_def, Rat.mul_assoc, ← Rat.mul_assoc 2⁻¹, Rat.inv_mul_cancel _ (by decide),
+          Rat.one_mul]
+      rw [this]; exact hu
+    rw [roundToInt_of_cell rm neg hx0 hx1]
+    have hin : decide (((cellRound rm neg k : Nat) : Rat) * (2 : Rat) ^ (f.emin - f.fracBits) ≠ a)
+        = true := by
+      simp only [decide_eq_true_eq]
+      exact mul_two_zpow_ne_of_ne (natCast_ne_of_cell hx0 hx1 _)
+    have htiny : tinyOf f rm neg a = true := by
+      unfold tinyOf
+      simp only [decide_eq_true_eq]
+      have hy : a / (2 : Rat) ^ (Rat'.log2 a - f.fracBits) < ((2 ^ f.p : Nat) : Rat) := by
+        have := div_two_zpow_lt (Q := Rat'.log2 a - f.fracBits) l2
+        rwa [show Rat'.log2 a + 1 - (Rat'.log2 a - f.fracBits) = (f.p : Int) by omega,
+          two_zpow_natCast] at this
+      have hmu := roundToInt_le_of_lt (rm := rm) (neg := neg) (Nat.two_pow_pos _) hy
+      have hmu' : ((roundToInt rm neg (a / (2 : Rat) ^ (Rat'.log2 a - f.fracBits)) : Nat) : Rat) ≤
+          ((2 ^ f.p : Nat) : Rat) := by exact_mod_cast hmu
+      have := Rat.mul_le_mul_of_nonneg_right hmu'
+        (Rat.le_of_lt (two_zpow_pos (Rat'.log2 a - f.fracBits)))
+      rw [← two_zpow_natCast, ← two_zpow_add,
+        show (f.p : Int) + (Rat'.log2 a - f.fracBits) = Rat'.log2 a + 1 by omega] at this
+      apply Std.lt_of_le_of_lt this
+      exact two_zpow_lt_two_zpow (by omega)
+    rw [hin, htiny]; rfl
+  rw [key a₁ h1l h1u, key a₂ h2l h2u]
+
 /-- **The positive case of double rounding.**  `a > 0` is not representable in `g`, `b` is one
 of its two `g`-neighbours, and `b` is the value of a `g`-value with an odd significand (that
 is, `b` is the round-to-odd of `a` in `g`).  Then `±b` and `±a` round to `f` identically. -/
 theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
-    (hlo : g.emin + f.p ≤ f.emin) (hhi : f.emax + 1 ≤ g.emax) (rm : RoundingMode) (neg : Bool)
+    (hmq : g.minQuantumExp + 2 ≤ f.minQuantumExp) (hhi : f.emax + 1 ≤ g.emax)
+    (rm : RoundingMode) (neg : Bool)
     {a b : Rat} (ha : 0 < a) (hrep : ¬ Representable g a) (hn : IsNeighbour g a b)
     {v : Value g} (hv : v.Valid) (hvb : v.toRat? = some (Value.signRat neg * b))
     (hodd : v.sig % 2 = 1) :
     round f rm (signed neg b) = round f rm (signed neg a) := by
   have hfe := emin_le_emax hf
   have hge := emin_le_emax hg
+  -- `g`'s exponent range is wider below too (`emin = 1 - emax`)
+  have hgmin : g.emin + 1 ≤ f.emin := by
+    have := emin_add_emax f; have := emin_add_emax g; omega
+  have hmq' : g.minQuantumExp + 1 ≤ f.emin - f.p := by
+    have := fracBits_add_one hf; unfold Format.minQuantumExp at hmq ⊢; omega
   -- `b > 0`
   have hb : 0 < b := by
     have hb0 : 0 ≤ b := by
@@ -157,18 +271,30 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
     · exact Or.inr hn.2.1
   rcases rat_lt_or_le a (2 ^ (f.emin - f.p)) with htiny | hnt
   · -- tiny: both below half the smallest subnormal of `f`
-    have hT := representable_two_pow hg (E := f.emin - f.p) (by omega) (by omega)
+    -- `2^(emin - p)` is representable in `g` with an even significand
+    have hTe : Representable g (2 ^ (f.emin - f.p)) ∧ ∀ {v : Value g}, v.Valid → ∀ {s : Bool},
+        v.toRat? = some (Value.signRat s * 2 ^ (f.emin - f.p)) → v.sig % 2 = 0 := by
+      by_cases hn : g.emin ≤ f.emin - f.p
+      · refine ⟨representable_two_pow hg hn (by omega), fun {v} hv {s} h => ?_⟩
+        have e : (2 : Rat) ^ (f.emin - f.p) =
+            ((2 ^ f.p : Nat) : Rat) * 2 ^ ((f.emin - f.p) - f.p) := by
+          rw [← pow_add_nat]; congr 1; omega
+        rw [e] at h
+        exact sig_even_of_cell_end hg hp hv (Nat.le_refl _)
+          (Nat.pow_le_pow_right (by omega) (by omega)) hn h
+      · have h1 : ((1 : Nat) : Rat) * (2 : Rat) ^ (f.emin - f.p) = 2 ^ (f.emin - f.p) :=
+          Rat.one_mul _
+        have := sub_end hg (n := 1) hmq' (by rw [h1]; exact pow_le_pow_iff.mpr (by omega))
+        rw [h1] at this
+        exact this
+    have hT := hTe.1
     have hbT : b < 2 ^ (f.emin - f.p) := by
       rcases Grid.rat_lt_or_le b (2 ^ (f.emin - f.p)) with h | h
       · exact h
       · have hle := above _ hT (Rat.le_of_lt htiny)
         have hbeq : b = 2 ^ (f.emin - f.p) := Rat.le_antisymm hle h
         rw [hbeq] at hvb
-        have e : (2 : Rat) ^ (f.emin - f.p) = ((2 ^ f.p : Nat) : Rat) * 2 ^ ((f.emin - f.p) - f.p) := by
-          rw [← pow_add_nat]; congr 1; omega
-        rw [e] at hvb
-        have := sig_even_of_cell_end hg hp hv (Nat.le_refl _)
-          (Nat.pow_le_pow_right (by omega) (by omega)) (by omega) hvb
+        have := hTe.2 hv hvb
         omega
     rw [round_of_tiny f rm neg (by have := hf.2; omega) hfe hb hbT,
       round_of_tiny f rm neg (by have := hf.2; omega) hfe ha htiny]
@@ -187,6 +313,58 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
   have hE1 : f.emin - (f.p : Int) ≤ E := by rw [← hEdef]; exact le_log2_of_pow_le ha hnt
   have hE2 : E ≤ f.emax := by
     have := log2_le_of_lt_pow ha (E := f.emax) hnh; omega
+  by_cases hEg' : E + 1 ≤ g.emin
+  · -- below `g`'s normal range (so in `f`'s subnormal range): the cells of `2^(emin - p)`
+    obtain ⟨c1, c2⟩ := floor_cell (Rat.le_of_lt ha) (f.emin - f.p)
+    generalize ((a / 2 ^ (f.emin - (f.p : Int))).floor.toNat : Nat) = k at c1 c2
+    -- `2^g.emin` is a multiple of the cell, so the cell is below it
+    have hM : (2 : Rat) ^ g.emin =
+        ((2 ^ (g.emin - (f.emin - f.p)).toNat : Nat) : Rat) * 2 ^ (f.emin - (f.p : Int)) := by
+      rw [← pow_add_nat]; congr 1; omega
+    have hag : a < 2 ^ g.emin := Std.lt_of_lt_of_le l2 (pow_le_pow_iff.mpr hEg')
+    have hk : k + 1 ≤ 2 ^ (g.emin - (f.emin - f.p)).toNat := by
+      have : (k : Rat) * 2 ^ (f.emin - (f.p : Int)) <
+          ((2 ^ (g.emin - (f.emin - f.p)).toNat : Nat) : Rat) * 2 ^ (f.emin - (f.p : Int)) := by
+        rw [← hM]; exact Std.lt_of_le_of_lt c1 hag
+      have := Rat.natCast_lt_natCast.mp ((mul_pow_lt_iff _).mp this); omega
+    have e1 : ((k + 1 : Nat) : Rat) = (k : Rat) + 1 := by rw [Rat.natCast_add]; rfl
+    have hk1le : ((k : Rat) + 1) * 2 ^ (f.emin - (f.p : Int)) ≤ 2 ^ g.emin := by
+      rw [hM, mul_pow_le_iff, ← e1]; exact_mod_cast hk
+    have hkle : (k : Rat) * 2 ^ (f.emin - (f.p : Int)) ≤ 2 ^ g.emin := by
+      refine Rat.le_trans ?_ hk1le
+      rw [mul_pow_le_iff]; grind
+    obtain ⟨hz0, ev0⟩ := sub_end hg hmq' hkle
+    obtain ⟨hz1, ev1⟩ := sub_end hg (n := k + 1) hmq' (by rw [e1]; exact hk1le)
+    rw [e1] at hz1 ev1
+    have c1' : (k : Rat) * 2 ^ (f.emin - (f.p : Int)) < a := by
+      rcases Grid.rat_lt_or_le ((k : Rat) * 2 ^ (f.emin - (f.p : Int))) a with h | h
+      · exact h
+      · exact absurd (Rat.le_antisymm c1 h ▸ hz0) hrep
+    have hb1 : (k : Rat) * 2 ^ (f.emin - (f.p : Int)) ≤ b := by
+      rcases b_le_a_or with h | h
+      · exact below _ hz0 c1
+      · exact Rat.le_trans c1 h
+    have hb2 : b ≤ ((k : Rat) + 1) * 2 ^ (f.emin - (f.p : Int)) := by
+      rcases b_le_a_or with h | h
+      · exact Rat.le_trans h (Rat.le_of_lt c2)
+      · exact above _ hz1 (Rat.le_of_lt c2)
+    have hb1' : (k : Rat) * 2 ^ (f.emin - (f.p : Int)) < b := by
+      rcases Grid.rat_lt_or_le ((k : Rat) * 2 ^ (f.emin - (f.p : Int))) b with h | h
+      · exact h
+      · have hbeq : b = (k : Rat) * 2 ^ (f.emin - (f.p : Int)) := Rat.le_antisymm h hb1
+        rw [hbeq] at hvb
+        have := ev0 hv hvb
+        omega
+    have hb2' : b < ((k : Rat) + 1) * 2 ^ (f.emin - (f.p : Int)) := by
+      rcases Grid.rat_lt_or_le b (((k : Rat) + 1) * 2 ^ (f.emin - (f.p : Int))) with h | h
+      · exact h
+      · have hbeq : b = ((k : Rat) + 1) * 2 ^ (f.emin - (f.p : Int)) := Rat.le_antisymm hb2 h
+        rw [hbeq] at hvb
+        have := ev1 hv hvb
+        omega
+    exact round_eq_of_low_cell f rm neg (by have := hf.2; omega) hb1' hb2' c1' c2
+      (Rat.le_trans hk1le (pow_le_pow_iff.mpr (by omega)))
+  have hEg : g.emin ≤ E := by omega
   obtain ⟨c1, c2⟩ := floor_cell (Rat.le_of_lt ha) (E - f.p)
   generalize hk : ((a / 2 ^ (E - (f.p : Int))).floor.toNat : Nat) = k at c1 c2
   have ek : (2 : Rat) ^ E = ((2 ^ f.p : Nat) : Rat) * 2 ^ (E - (f.p : Int)) := by
@@ -235,7 +413,6 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
     rcases b_le_a_or with h | h
     · exact Rat.le_trans h (Rat.le_of_lt c2)
     · exact above _ hz1' (Rat.le_of_lt c2)
-  have hEg : g.emin ≤ E := by omega
   have hb1' : (k : Rat) * 2 ^ (E - (f.p : Int)) < b := by
     rcases Grid.rat_lt_or_le ((k : Rat) * 2 ^ (E - (f.p : Int))) b with h | h
     · exact h
@@ -254,10 +431,12 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
   exact (round_eq_of_cell f rm neg (by have := hf.2; omega) l1 l2 c1' c2 hb1' hb2').symm
 
 /-- **Double rounding through round-to-odd is innocuous.**  With `g.p ≥ f.p + 2`,
-`g.emin + f.p ≤ f.emin` and `f.emax + 1 ≤ g.emax`, rounding to odd in `g` and then to `f` in
-any mode is rounding to `f` directly — value *and* flags. -/
-theorem round_round_odd (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
-    (hlo : g.emin + f.p ≤ f.emin) (hhi : f.emax + 1 ≤ g.emax) (rm : RoundingMode) (q : Rat) :
+`g.minQuantumExp + 2 ≤ f.minQuantumExp` (`g`'s smallest quantum is at least two bits finer
+than `f`'s; `g`'s subnormals may be used) and `f.emax + 1 ≤ g.emax`, rounding to odd in `g`
+and then to `f` in any mode is rounding to `f` directly — value *and* flags. -/
+theorem round_round_odd_of_minQuantumExp (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
+    (hmq : g.minQuantumExp + 2 ≤ f.minQuantumExp) (hhi : f.emax + 1 ≤ g.emax)
+    (rm : RoundingMode) (q : Rat) :
     round f rm (round g .odd q).1.rat = round f rm q := by
   by_cases hq : q = 0
   · subst hq
@@ -277,8 +456,28 @@ theorem round_round_odd (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
     rw [signed_eq_signRat, signRat_mul_abs]
   rw [hr, ← signed_eq_signRat]
   conv => rhs; rw [hq']
-  exact round_eq_of_odd_neighbour hf hg hp hlo hhi rm _ (abs_pos_of_ne hq)
+  exact round_eq_of_odd_neighbour hf hg hp hmq hhi rm _ (abs_pos_of_ne hq)
     (by rwa [representable_abs hg]) hn (round_valid hg .odd q) (by rw [h1, ← hr]) hodd
+
+/-- `round_round_odd_of_minQuantumExp` under the stronger hypothesis `g.emin + f.p ≤ f.emin`
+(`f`'s subnormals, down to half the smallest, are normal in `g`). -/
+theorem round_round_odd (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
+    (hlo : g.emin + f.p ≤ f.emin) (hhi : f.emax + 1 ≤ g.emax) (rm : RoundingMode) (q : Rat) :
+    round f rm (round g .odd q).1.rat = round f rm q :=
+  round_round_odd_of_minQuantumExp hf hg hp
+    (by have := hf.2; unfold Format.minQuantumExp Format.fracBits; omega) hhi rm q
+
+/-- The lower-range hypothesis covers intermediate formats whose *subnormals* provide the
+spacing: target `⟨3, 5⟩` and intermediate `⟨4, 7⟩` (smallest quantum exponents `-6` and
+`-12`) satisfy the hypotheses of `round_round_odd_of_minQuantumExp` but not
+`g.emin + f.p ≤ f.emin` (`-6 + 5 > -2`). -/
+example (rm : RoundingMode) (q : Rat) :
+    round ⟨3, 5⟩ rm (round ⟨4, 7⟩ .odd q).1.rat = round ⟨3, 5⟩ rm q :=
+  round_round_odd_of_minQuantumExp (by decide) (by decide) (by decide) (by decide +kernel)
+    (by decide +kernel) rm q
+
+example : ¬ ((⟨4, 7⟩ : Format).emin + (⟨3, 5⟩ : Format).p ≤ (⟨3, 5⟩ : Format).emin) := by
+  decide +kernel
 
 end
 

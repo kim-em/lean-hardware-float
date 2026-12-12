@@ -454,12 +454,13 @@ instructions:
 
 ### Double rounding through round-to-odd
 
-`round_round_odd`: for well-formed formats `f` (the target) and `g` (the
-intermediate) with
+`round_round_odd_of_minQuantumExp`: for well-formed formats `f` (the target)
+and `g` (the intermediate) with
 
 - `f.p + 2 ≤ g.p` (two extra bits of precision),
-- `g.emin + f.p ≤ f.emin` (enough extra exponent range below; `f`'s
-  subnormals are normal in `g`, with room to spare), and
+- `g.minQuantumExp + 2 ≤ f.minQuantumExp` (`g`'s smallest quantum is at least
+  two bits finer than `f`'s; `g`'s subnormals may supply the spacing, e.g.
+  target `⟨3, 5⟩` through `⟨4, 7⟩`), and
 - `f.emax + 1 ≤ g.emax`,
 
 and every rounding mode `rm` and rational `q`:
@@ -472,6 +473,8 @@ the intermediate step are not included: a caller that or's them in gets an
 extra precision flag exactly when `q` is not representable in `g`. In that
 case `q` is not representable in `f` either, so the final precision flag is
 set anyway. `binary32` through `binary64` satisfies the hypotheses.
+`round_round_odd` is the corollary under the older, stronger lower-range
+hypothesis `g.emin + f.p ≤ f.emin` (`f`'s subnormals are normal in `g`).
 
 Nat-level corollaries: `round_odd_nat` shows that, for an integer `n` with
 `g.p + s` bits, round-to-odd onto `g` is `(n >> s | sticky) << s`, where
