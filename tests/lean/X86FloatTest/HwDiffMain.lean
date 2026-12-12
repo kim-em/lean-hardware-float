@@ -6,18 +6,12 @@ import X86FloatTest.KatModel
 
 open X86FloatTest
 
-/-- The vendor of the CPU running the tests, from `/proc/cpuinfo`
-(`AuthenticAMD` → `amd`, anything else → `intel`, the SDM default). -/
-def hostVendor : IO X86Float.Vendor := do
-  let s ← try IO.FS.readFile "/proc/cpuinfo" catch _ => pure ""
-  return if (s.splitOn "AuthenticAMD").length > 1 then .amd else .intel
-
-/-- Models available to the hardware harness, for vendor `v`. -/
-def models (v : X86Float.Vendor) : List (String × ModelEntry) :=
-  [("host", { model := hostModel }), ("spec", { model := specModel v }),
-   ("ref", { model := refModel v }), ("env", { model := envModel v }),
-   ("api-fma", { model := apiFmaModel v }), ("generic-fma", { model := genericFmaModel v }),
-   ("kat", katModel v)]
+/-- Models available to the hardware harness. -/
+def models : List (String × ModelEntry) :=
+  [("host", { model := hostModel }), ("spec", { model := specModel }),
+   ("ref", { model := refModel }), ("env", { model := envModel }),
+   ("api-fma", { model := apiFmaModel }), ("generic-fma", { model := genericFmaModel }),
+   ("kat", katModel)]
 
 /-- Check the docs/SPEC.md bit examples directly against the hardware.
 Returns the number of mismatches; driver error replies are thrown as
@@ -44,9 +38,7 @@ def main (args : List String) : IO UInt32 := do
   | .ok cfg =>
     try
       let exBad ← if cfg.fault == .none then checkExamplesOnHw cfg.driver else pure 0
-      let v ← hostVendor
-      IO.println s!"vendor model: {repr v}"
-      let r ← runHw cfg (models v)
+      let r ← runHw cfg models
       return if exBad > 0 && r == 0 then 1 else r
     catch e =>
       IO.eprintln s!"hwdiff: infrastructure error: {e}"

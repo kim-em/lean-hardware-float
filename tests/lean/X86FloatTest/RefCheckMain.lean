@@ -8,7 +8,7 @@ def main (args : List String) : IO UInt32 := do
   match parseRefArgs args with
   | .error e => IO.eprintln e; return 2
   | .ok cfg =>
-    try runRef cfg (specModelWith none)
+    try runRef cfg (specModelWith)
     catch e =>
       IO.eprintln s!"refcheck: infrastructure error: {e}"
       return 3

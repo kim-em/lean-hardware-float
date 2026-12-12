@@ -19,6 +19,13 @@ on the other is a mismatch), the sign of zero results, and the five IEEE
 flags (MXCSR layout, without DE).  Not compared: NaN payloads, the integer
 indefinite value (the result bits of a truncating conversion that the
 oracle reports invalid), and the denormal-operand flag.
+
+One exemption (`zeroInfQNaNInvalidDriver`): FloatLib signals invalid for
+`fma(±0, ±∞, qNaN)`, a choice IEEE 754-2019 §7.2 leaves to the
+implementation, whereas the SDM (Vol. 1 §14.5.2, Table 14-17) does not.
+For the FloatLib driver, in exactly that case, the invalid flag is not
+compared (the result and the other flags are; the hardware harness checks
+the case); such items are counted (`ie-exempt=`), not skipped.
 -/
 namespace X86FloatTest
 
@@ -57,6 +64,11 @@ def driverSupport (driver : String) : Option (String → Bool) :=
   | "floatlib" => some fun rop => rop.startsWith "f32." || rop.startsWith "f64."
   | _ => none
 
+/-- Drivers whose library signals invalid for `fma(0, ∞, qNaN)` (FloatLib:
+`Status.fma`, documented there as its IEEE 754-2019 §7.2 choice).  The
+softfloat driver's specialization follows the SDM instead. -/
+def zeroInfQNaNInvalidDriver (driver : String) : Bool := driver == "floatlib"
+
 /-- The driver of an oracle path, by its directory name. -/
 def driverOfPath? (oracle : System.FilePath) : Option String :=
   let s := oracle.toString
@@ -86,6 +98,17 @@ structure RefItem where
   line : String
   /-- Whether the driver is declared to support the item's oracle op. -/
   supported : Bool
+  /-- An FMA with one factor a zero, the other an infinity, and a quiet-NaN
+  addend (in the oracle's operand order). -/
+  zeroInfQNaN : Bool := false
+
+/-- `x * y + z` with `0 × ∞` (either order) and `z` a quiet NaN. -/
+def zeroInfQNaNCmd (op : OpInfo) (perm : List Nat) (c : HwCmd) : Bool := Id.run do
+  let some f := RawFmt.ofKind op.src | return false
+  let xs := #[c.a, c.b, c.c]
+  let (x, y, z) := (xs[perm[0]!]!, xs[perm[1]!]!, xs[perm[2]!]!)
+  return ((f.isZero x && f.isInfinite y) || (f.isInfinite x && f.isZero y)) &&
+    f.isNaN z && (z &&& f.quietBit) != 0
 
 def renderRef (rop : String) (rm : String) (perm : List Nat) (c : HwCmd) : String :=
   let xs := #[c.a, c.b, c.c]
@@ -143,7 +166,8 @@ def refItems (cfg : RefConfig) (op : OpInfo) (rop : String) (perm : List Nat)
     let ((a, b, c), g') := randOperands op g
     g := g'
     cmds := cmds.push ⟨op.name, mx, a, b, c⟩
-  return cmds.map fun c => ⟨op, envName, c, renderRef rop rm perm c, supported⟩
+  return cmds.map fun c =>
+    ⟨op, envName, c, renderRef rop rm perm c, supported, op.fma && zeroInfQNaNCmd op perm c⟩
 
 structure RefTally where
   checked : Nat := 0
@@ -151,14 +175,18 @@ structure RefTally where
   failures : Nat := 0
   /-- `unsupported` answers for an op the driver is declared to support. -/
   dropped : Nat := 0
+  /-- Items whose invalid flag is exempt (`fma(±0, ±∞, qNaN)` on FloatLib). -/
+  exempt : Nat := 0
 
 structure RefState where
   perOp : Std.HashMap String RefTally := {}
   reported : Nat := 0
 
-/-- Send a chunk of items to the oracle and compare its answers. -/
-def checkChunk (cfg : RefConfig) (m : Model) (chunk : Array RefItem) (st : RefState) :
-    IO RefState := do
+/-- Send a chunk of items to the oracle and compare its answers.  With
+`adjust` (a `zeroInfQNaNInvalidDriver`), the invalid flag of an
+`fma(±0, ±∞, qNaN)` item is not compared. -/
+def checkChunk (cfg : RefConfig) (m : Model) (adjust : Bool) (chunk : Array RefItem)
+    (st : RefState) : IO RefState := do
   let outs ← runOracle cfg.oracle (chunk.map (·.line))
   let mut st := st
   for h : i in [0:chunk.size] do
@@ -171,10 +199,14 @@ def checkChunk (cfg : RefConfig) (m : Model) (chunk : Array RefItem) (st : RefSt
     if ans.isNone && it.supported then
       st := { st with perOp := st.perOp.insert key { t with dropped := t.dropped + 1 } }
       continue
+    let adj := adjust && it.zeroInfQNaN
+    let t := if adj then { t with exempt := t.exempt + 1 } else t
     let verdict : Option (Bool × UInt64 × UInt8 × Expect) := do
       let (r, f) ← ans
       let e ← m it.op it.cmd
-      let ok ← refAgrees it.op e r f
+      let ok ← if adj then
+          refAgrees it.op { e with flags := e.flags.map (· &&& ~~~0x01) } r (f &&& ~~~0x01)
+        else refAgrees it.op e r f
       return (ok, r, f, e)
     match verdict with
     | none =>
@@ -185,7 +217,8 @@ def checkChunk (cfg : RefConfig) (m : Model) (chunk : Array RefItem) (st : RefSt
       if !ok && st.reported < cfg.maxReport then
         st := { st with reported := st.reported + 1 }
         IO.println s!"MISMATCH {it.op.name} env={it.env} [{it.line}] seed={cfg.seed}: \
-          oracle result={toHex r.toNat} flags={toHex f.toNat 2}, spec {e}"
+          oracle result={toHex r.toNat} flags={toHex f.toNat 2}\
+          {if adj then " (IE not compared)" else ""}, spec {e}"
   return st
 
 /-- Exit status: 0 pass, 1 mismatches only, 2 usage (including an oracle
@@ -200,6 +233,7 @@ def runRef (cfg : RefConfig) (model : Model) : IO UInt32 := do
   let some supports := driver.bind driverSupport
     | IO.eprintln s!"refcheck: unknown driver for oracle {cfg.oracle}; pass --driver softfloat|floatlib"
       return 2
+  let adjust := driver.any zeroInfQNaNInvalidDriver
   IO.println s!"oracle={cfg.oracle} driver={driver.getD "?"} fault={cfg.fault.name} seed={cfg.seed} n={cfg.n}"
   let mut st : RefState := {}
   -- Items are generated per op and environment and sent in chunks of
@@ -212,10 +246,10 @@ def runRef (cfg : RefConfig) (model : Model) : IO UInt32 := do
     for env in refEnvs do
       pending := pending ++ refItems cfg op rop perm env (supports rop)
       while pending.size ≥ cfg.batch do
-        st ← checkChunk cfg m (pending.extract 0 cfg.batch) st
+        st ← checkChunk cfg m adjust (pending.extract 0 cfg.batch) st
         pending := pending.extract cfg.batch pending.size
   if !pending.isEmpty then
-    st ← checkChunk cfg m pending st
+    st ← checkChunk cfg m adjust pending st
   let mut total : RefTally := {}
   let mut uncovered : Array String := #[]
   for op in opTable do
@@ -224,12 +258,14 @@ def runRef (cfg : RefConfig) (model : Model) : IO UInt32 := do
       let some t := st.perOp.get? s!"{op.name} {envName}" | continue
       if !cfg.quiet || t.dropped > 0 then
         IO.println s!"{op.name} {envName}: checked={t.checked} skipped={t.skipped} \
-          failures={t.failures}{if t.dropped > 0 then s!" unsupported={t.dropped}" else ""}"
+          failures={t.failures}{if t.exempt > 0 then s!" ie-exempt={t.exempt}" else ""}\
+          {if t.dropped > 0 then s!" unsupported={t.dropped}" else ""}"
       if supports rop && t.checked == 0 then uncovered := uncovered.push s!"{op.name} {envName}"
       total := { checked := total.checked + t.checked, skipped := total.skipped + t.skipped,
-                 failures := total.failures + t.failures, dropped := total.dropped + t.dropped }
+                 failures := total.failures + t.failures, dropped := total.dropped + t.dropped,
+                 exempt := total.exempt + t.exempt }
   IO.println s!"TOTAL checked={total.checked} skipped={total.skipped} failures={total.failures} \
-    errors={total.dropped}"
+    errors={total.dropped} ie-exempt={total.exempt}"
   if total.dropped > 0 then
     IO.println s!"ERROR: the {driver.getD "?"} driver answered unsupported {total.dropped} times \
       for ops it is declared to support"

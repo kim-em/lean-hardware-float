@@ -41,9 +41,9 @@ The layers:
 | Reference implementation | `X86Float/Ref/` | executable, in exact `Nat`/`Int` arithmetic; checked against hardware (`hwdiff --model ref`) |
 | Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
 
-The one vendor-dependent point (FMA `0 × ∞ + qNaN` raises invalid per the
-SDM but not on AMD Zen 4) is `Spec.fmaVendor`; everything else is
-vendor-independent and defaults to the SDM.
+The specification follows the Intel SDM throughout, including FMA
+`0 × ∞ + qNaN` (the quiet NaN `z`, no invalid; Vol. 1 Table 14-17), where
+AMD Zen 4 hardware agrees.
 
 ## Building and testing
 

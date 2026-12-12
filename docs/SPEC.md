@@ -5,8 +5,8 @@ the Lean definition that implements it, so that the specification can be
 audited without reading any proof. The sources are IEEE 754-2019 and the
 Intel SDM (Vol. 1 §4.8–4.9 and Chapter 11; Vol. 2 instruction pages). Every
 rule below has been checked against hardware with `tests/hw` (see
-`tests/ORACLES.md`). Where hardware vendors are known to differ, this is
-stated.
+`tests/ORACLES.md`); AMD Zen 4 hardware agrees with every rule, including
+FMA `0 × ∞ + qNaN` (see `fma`).
 
 All definitions are in the namespace `X86Float`.
 
@@ -177,19 +177,14 @@ Every operation first applies the NaN rules (§4). After that:
 
 ### `fma` (single rounding of `x · y + z`)
 - NaN priority is `x`, then `y`, then `z`.
-- `0 × ∞` (either order) is invalid, giving the default NaN when `z` is not
-  a NaN. It is invalid **even when `z` is a quiet NaN**, which is then
-  returned quieted. This follows PLAN.md's reading of the SDM
-  (`fmaZeroInfQNaNInvalid`). **AMD Zen 4 does not raise invalid in this
-  case.** This is the library's one vendor parameter (decision 1):
-  `Vendor` (`intel | amd`, default `intel`, the SDM), with
-  `Spec.fmaVendor v` (and `fmadd132/213/231Vendor`, `EnvOps.fmaVendor`).
-  `fmaVendor .intel = fma` (`Spec.fmaVendor_intel`), and on AMD the result
-  differs only by clearing invalid in exactly this case
-  (`Spec.fmaVendor_amd`). Under an unmasked invalid exception the SDM
-  behaviour faults and the AMD one writes the quieted `z`. The hardware
-  harness detects the vendor from `/proc/cpuinfo` and compares every case,
-  flags included, against that vendor's specification.
+- If any operand is a NaN, the result is the propagated NaN (quieted), and
+  invalid is raised only if some operand is a signalling NaN.
+- `0 × ∞` (either order) with a non-NaN `z` is invalid, giving the default
+  NaN. With `z` a NaN the NaN rule above applies: `0 × ∞ + qNaN` returns
+  `z` and raises **no** invalid, and `0 × ∞ + sNaN` returns `z` quieted
+  with invalid. This is the Intel SDM, Vol. 1 §14.5.2, Table 14-17
+  ("Q(z)"; invalid only if `z` is an SNaN). AMD Zen 4 hardware agrees; the
+  hardware harness checks this case, flags included.
 - An infinite product plus an infinite `z` of the opposite sign is invalid.
 - Otherwise an infinite product, or an infinite `z`, gives that infinity.
 - Finite: `round(x·y + z)`, rounded once. The zero sign follows the sum rule

@@ -83,7 +83,7 @@ def bitExamples : List BitExample := [
 variant `fault` applied, for fault injection).  Returns the number of
 examples checked and the number of failures; part of `lake test`. -/
 def checkBitExamples (fault : FaultKind := .none) (quiet : Bool := false) : IO (Nat × Nat) := do
-  let m := fault.apply (specModelWith (some .intel) specImpl)
+  let m := fault.apply (specModelWith specImpl)
   let mut bad := 0
   for e in bitExamples do
     let some op := findOp? e.cmd.op | IO.println s!"unknown op in example {e.name}"; bad := bad + 1; continue

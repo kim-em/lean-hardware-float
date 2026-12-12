@@ -334,13 +334,14 @@ def sqrt (a : Nat) : Except String Res := do
       let tiny := rabs rU.q < T.minNormal
       return ⟨r.bits, flagIf (!exact) PE ||| flagIf (!exact && tiny) UE ||| den T [a]⟩
 
-/-- `x * y + z` with a single rounding.  NaN priority `x, y, z`; `0 × ∞` is
-invalid even when `z` is a quiet NaN (then the result is `z` quieted). -/
+/-- `x * y + z` with a single rounding.  NaN priority `x, y, z`; with a NaN
+operand the arithmetic NaN rule applies, so `0 × ∞ + qNaN` is `z` with no
+invalid (Intel SDM Vol. 1 §14.5.2, Table 14-17). -/
 def fma (x y z : Nat) : Except String Res := do
   let t := T.t
   let zeroInf := (t.isZero x && t.isInf y) || (t.isInf x && t.isZero y)
   match nanProp T [x, y, z] with
-  | some r => return (if zeroInf then { r with flags := r.flags ||| IE } else r)
+  | some r => return r
   | none =>
     if zeroInf then return invalidRes T
     let ps := t.sgn x != t.sgn y

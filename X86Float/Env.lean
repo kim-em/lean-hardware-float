@@ -256,19 +256,6 @@ def fma (env : Env) (x y z : Bits f) : Outcome (Bits f) :=
   rounded env (Spec.fma f env.mode x y z) (Spec.fma f.wide env.mode (widen x) (widen y) (widen z))
 
 variable (f) in
-/-- `fma` in an environment, as executed by a given vendor
-(`Spec.fmaVendor`).  `fmaVendor .intel = fma` (`fmaVendor_intel`). -/
-def fmaVendor (v : Vendor) (env : Env) (x y z : Bits f) : Outcome (Bits f) :=
-  let x := daz env x
-  let y := daz env y
-  let z := daz env z
-  rounded env (Spec.fmaVendor f env.mode v x y z)
-    (Spec.fmaVendor f.wide env.mode v (widen x) (widen y) (widen z))
-
-theorem fmaVendor_intel (env : Env) : fmaVendor f .intel env = fma f env := by
-  funext x y z; simp [fmaVendor, fma, Spec.fmaVendor_intel]
-
-variable (f) in
 def min (env : Env) (a b : Bits f) : Outcome (Bits f) :=
   unrounded env (Spec.min f (daz env a) (daz env b))
 

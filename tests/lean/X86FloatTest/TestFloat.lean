@@ -19,7 +19,14 @@ Contract (see `tests/ORACLES.md`):
   SoftFloat's own overflow convention and is not compared); otherwise
   `toInt? = some v` with `v` equal to TestFloat's integer;
 * flags: invalid, divide-by-zero, overflow, underflow, inexact compared
-  exactly; our denormal-operand flag is dropped (SoftFloat has none).
+  exactly; our denormal-operand flag is dropped (SoftFloat has none);
+* one exemption: for `mulAdd` with `±0 × ±∞` (either order) and a
+  quiet-NaN addend, SoftFloat 3 raises invalid (`s_mulAddF16/32/64.c`,
+  label `infProdArg`, in every specialization) while the SDM (Vol. 1
+  §14.5.2, Table 14-17) and `Spec.fma` do not.  There the invalid flag is
+  not compared (on either side); the result and the other flags are.
+  This case is checked against hardware instead (`hwdiff`).  These cases
+  are counted and reported (`ie-exempt=`), never skipped.
 
 Underflow tininess is detected after rounding (`-tininessafter`, the x86
 rule).
@@ -53,6 +60,9 @@ structure Func where
   rounding : Bool := true
   /-- Float→integer: run in `-rminMag -exact` only. -/
   toInt : Bool := false
+  /-- Cases whose invalid flag is not compared (`mulAdd` `±0 × ±∞ + qNaN`,
+  where SoftFloat raises invalid and the SDM does not; see the module doc). -/
+  ieExempt : Array Nat → Bool := fun _ => false
   eval : RoundingMode → Array Nat → Ours
 
 def bits (f : Format) (x : Nat) : Bits f := BitVec.ofNat _ x
@@ -90,6 +100,13 @@ def ints : List (Bool × Nat × String) :=
 
 def intOf (signed : Bool) (w x : Nat) : Int := if signed then signedOf w x else x
 
+/-- `x × y + z` with one of `x, y` a zero and the other an infinity, and `z`
+a quiet NaN: SoftFloat raises invalid here, the SDM does not. -/
+def zeroInfQNaN (f : Format) (x y z : Nat) : Bool :=
+  let vx := decode (bits f x)
+  let vy := decode (bits f y)
+  ((vx.isZero && vy.isInf) || (vx.isInf && vy.isZero)) && (decode (bits f z)).isQNaN
+
 def funcsFor (f : Format) (n : String) : List Func :=
   let F := Arg.float f n
   let a1 (g : Bits f → Bits f × Flags) : RoundingMode → Array Nat → Ours :=
@@ -105,7 +122,8 @@ def funcsFor (f : Format) (n : String) : List Func :=
     { name := s!"{n}_sqrt", args := [F], res := F,
       eval := fun rm v => a1 (Spec.sqrt f rm) rm v },
     { name := s!"{n}_mulAdd", args := [F, F, F], res := F,
-      eval := fun rm v => outF (Spec.fma f rm (bits f v[0]!) (bits f v[1]!) (bits f v[2]!)) },
+      eval := fun rm v => outF (Spec.fma f rm (bits f v[0]!) (bits f v[1]!) (bits f v[2]!))
+      ieExempt := fun v => zeroInfQNaN f v[0]! v[1]! v[2]! },
     { name := s!"{n}_eq", args := [F, F], res := .bool, rounding := false,
       eval := fun _ v => outB (Spec.eq f (bits f v[0]!) (bits f v[1]!)) },
     { name := s!"{n}_le", args := [F, F], res := .bool, rounding := false,
@@ -182,12 +200,17 @@ def argDigits : Arg → Nat
   | .int _ w => w / 4
   | .bool => 1
 
-/-- Compare a parsed case; `none` if it agrees, else a description. -/
+/-- Compare a parsed case; `none` if it agrees, else a description.  For
+the documented exemption (`Func.ieExempt`) the invalid flag is not
+compared. -/
 def check (k : FaultKind) (fn : Func) (rm : RoundingMode) (ops : Array Nat) (exp expFl : Nat) :
     Option String :=
   let o := evalFault k fn rm ops
   let eFl := sfToMxcsr expFl
-  let oFl := o.flags &&& 0x3D   -- drop the denormal-operand flag
+  let adj := fn.ieExempt ops
+  let eFl := if adj then eFl &&& 0x3E else eFl
+  -- drop the denormal-operand flag, and IE where exempt
+  let oFl := o.flags &&& (if adj then 0x3C else 0x3D)
   let resOk := match fn.res, o.result with
     | .float f _, some r => if fIsNaN f exp then fIsNaN f r else r == exp
     | .int .., r => if eFl &&& 1 != 0 then r.isNone else r == some exp
@@ -197,7 +220,8 @@ def check (k : FaultKind) (fn : Func) (rm : RoundingMode) (ops : Array Nat) (exp
   let d := argDigits fn.res
   let ourR := match o.result with | some r => toHex r d | none => "none"
   some s!"ops={" ".intercalate (ops.toList.zip fn.args |>.map fun (x, a) => toHex x (argDigits a))} \
-    testfloat={toHex exp d} flags={toHex eFl 2} ours={ourR} flags={toHex oFl 2}"
+    testfloat={toHex exp d} flags={toHex eFl 2}{if adj then " (IE not compared)" else ""} \
+    ours={ourR} flags={toHex oFl 2}"
 
 /-! ## Running the generator -/
 
@@ -230,6 +254,8 @@ structure JobResult where
   generated : Nat := 0
   checked : Nat := 0
   failures : Nat := 0
+  /-- Cases checked with the invalid flag exempt (`Func.ieExempt`). -/
+  exempt : Nat := 0
   reports : Array String := #[]
   error : Option String := none
   ms : Nat := 0
@@ -279,6 +305,7 @@ def runJob (cfg : Config) (j : Job) : IO JobResult := do
     let some vals := toks.mapM parseTok
       | r := { r with error := some s!"{j.label}: bad line: {line.trimAscii}" }; break
     r := { r with checked := r.checked + 1 }
+    if j.fn.ieExempt (vals.extract 0 nArgs) then r := { r with exempt := r.exempt + 1 }
     match check cfg.fault j.fn j.rm (vals.extract 0 nArgs) vals[nArgs]! vals[nArgs + 1]! with
     | none => pure ()
     | some msg =>
@@ -318,6 +345,7 @@ def run (cfg : Config) : IO UInt32 := do
   let t0 ← IO.monoMsNow
   let mut checked := 0
   let mut failures := 0
+  let mut exempt := 0
   let mut errors := 0
   let mut reported := 0
   let mut i := 0
@@ -338,11 +366,13 @@ def run (cfg : Config) : IO UInt32 := do
           reported := reported + 1
       if !cfg.quiet then
         IO.println s!"{j.label}: generated={r.generated} checked={r.checked} \
-          failures={r.failures} time={r.ms}ms"
+          failures={r.failures} ie-exempt={r.exempt} time={r.ms}ms"
       checked := checked + r.checked
+      exempt := exempt + r.exempt
       failures := failures + r.failures
   let t1 ← IO.monoMsNow
-  IO.println s!"TOTAL checked={checked} failures={failures} errors={errors} time={(t1 - t0) / 1000}s"
+  IO.println s!"TOTAL checked={checked} failures={failures} ie-exempt={exempt} errors={errors} \
+    time={(t1 - t0) / 1000}s"
   -- exit status: 0 pass, 1 mismatches only, 2 usage, 3 infrastructure
   -- (generator missing or failing, malformed lines), 4 nothing checked
   if errors > 0 then return 3

@@ -135,9 +135,7 @@ def fma (x y z : Bits f) : Bits f × Flags :=
   let vz := decode z
   let zeroInf := (vx.isZero && vy.isInf) || (vx.isInf && vy.isZero)
   match NaN.propagate [x, y, z] with
-  | some (r, fl) =>
-    if zeroInf && vz.isQNaN && Spec.fmaZeroInfQNaNInvalid then (r, { fl with invalid := true })
-    else (r, fl)
+  | some r => r
   | none =>
     if zeroInf then NaN.invalid f else
     let ps := vx.sign != vy.sign

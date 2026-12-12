@@ -20,14 +20,16 @@ import SoftFloat.Core.Operators
 
 open SoftFloat
 
-/-- A specialization with the x86 SSE choices that affect non-NaN outcomes:
-tininess after rounding, and `0 × ∞ + qNaN` invalid.  NaN results and
+/-- A specialization with the x86 SSE choices that affect the compared
+outcomes: tininess after rounding, and no invalid for `0 × ∞ + qNaN`
+(Intel SDM Vol. 1 §14.5.2, Table 14-17: invalid only for a signalling
+addend).  NaN results and
 out-of-range integer results are not used by the cross-check, so their
 choices here are arbitrary (default NaN, integer indefinite). -/
 def x86ish : Specialization where
   propagateNaN _ dst _ := dst.pack false dst.expMax (2 ^ (dst.fracBits - 1))
   setPayloadSign _ _ _ := false
-  fusedMultiplyAddZeroInfinityQuietNaNInvalid := true
+  fusedMultiplyAddZeroInfinityQuietNaNInvalid := false
   tininess := .afterRounding
   intOutOfRange _ _ _ _ w _ := 2 ^ (w - 1)
   totalOrderNaN _ _ _ := false

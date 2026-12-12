@@ -14,8 +14,8 @@ indefinite value, SSE `min`/`max` operand forwarding and the
 | Known answers (`katModel`, hand-derived from the SDM) | yes | yes | yes | all six | yes | yes | yes: trap taken, destination (including RFLAGS) unwritten, flags at fault | default, unmask-ie, ftz, ftz-unmask-ue (only the listed cases) |
 | Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only |
 | Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes |
-| Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding |
-| Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ |
+| Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding |
+| Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ |
 
 Notes:
 
@@ -78,6 +78,15 @@ Notes:
   - Flags: SoftFloat's invalid, infinite (divide-by-zero), overflow,
     underflow and inexact are compared exactly with IE, ZE, OE, UE, PE;
     our DE is dropped, since SoftFloat has no denormal-operand flag.
+  - One exemption: the invalid flag of mulAdd `±0 × ±∞ + qNaN` (either
+    order).  SoftFloat 3 raises it (`s_mulAddF16/32/64.c`, label
+    `infProdArg`, in every specialization, including 8086-SSE), whereas
+    the SDM (Vol. 1 §14.5.2, Table 14-17), `Spec.fma` and AMD Zen 4
+    hardware do not.  For exactly these cases IE is not compared on
+    either side; the result and the other flags are compared as usual,
+    and the case is checked against hardware instead (the hardware
+    harness, including a known-answer case).  They are counted, not
+    skipped: each job and the total print `ie-exempt=`.
   - Coverage: CI runs one complete level-1 sweep per function and mode,
     except the 3-operand mulAdd sweeps (6133248 cases each), of which a
     seeded uniform sample of about 500000 is checked.  The nightly run
@@ -110,7 +119,7 @@ Notes:
 
   | Driver | Library entry points | Ops | Flags |
   |---|---|---|---|
-  | softfloat-oracle | `SoftFloat.softfloat sp` (`Ops`: `addition` … `fusedMultiplyAdd`, `convertFormat`, `convertFromInt`, `convertToInteger` with `exact := true`) with a specialization of our own: tininess after rounding, `0 × ∞ + qNaN` invalid | all of the above | from the library |
+  | softfloat-oracle | `SoftFloat.softfloat sp` (`Ops`: `addition` … `fusedMultiplyAdd`, `convertFormat`, `convertFromInt`, `convertToInteger` with `exact := true`) with a specialization of our own: tininess after rounding, no invalid for `0 × ∞ + qNaN` (SDM Table 14-17) | all of the above | from the library |
   | floatlib-oracle | `FloatLib.Floats.Formats.BinaryInterchange.Model.{add,sub,mul,div,sqrt,fma}` with `(mode := …) (status := true)`, on `Model.ofNatBits`/`toNatBits` of `FloatFormat.ieee 8 23` and `ieee 11 52` | arithmetic only (conversions answer `unsupported` and are counted as skipped) | from the library |
 
   Each driver's support set is declared in `RefCheck.driverSupport` (the
@@ -125,18 +134,22 @@ Notes:
   agreement; payloads are not compared), hence zero signs; and the five
   IEEE flags (the spec's DE bit is masked off).  For truncating conversions
   the result bits are not compared when the oracle reports invalid (the
-  integer indefinite value is hardware-only), but the flags are.  For FMA
-  `0 × ∞ + qNaN` the flags are not compared (the libraries' vendor
-  convention is not the point; the hardware harness checks this case
-  against `Spec.fmaVendor` for the detected vendor).
+  integer indefinite value is hardware-only), but the flags are.  FMA
+  `0 × ∞ + qNaN` is compared like every other case, flags included: the
+  SDM (Vol. 1 §14.5.2, Table 14-17) raises no invalid there, and the
+  softfloat driver's specialization is set to match.  FloatLib signals
+  invalid there (its `Status.fma` documents this as its choice under
+  IEEE 754-2019 §7.2, which leaves it to the implementation); for the
+  FloatLib driver, in exactly that case, the invalid flag is not compared
+  (as for TestFloat; the hardware harness checks it), and such items are
+  counted (`ie-exempt=`), not skipped.
   `min`/`max` and the comparisons are not cross-checked (x86-specific).
   Both libraries are run in CI (`reference-libraries` job), but since one is
   validated against the other they count as a single oracle.
 * **Known answers.** A few dozen hardware cases, each worked out by hand
   from the Intel SDM, with full outcomes.  They exercise the comparator on
   NaN payloads, flags and trap outcomes independently of the library's
-  models; asymmetric cases appear in both operand orders.  Cases whose
-  outcome is vendor-specific follow the detected vendor.
+  models; asymmetric cases appear in both operand orders.
 * **Failures** print the exact driver command (operands in hex, replayable
   with `echo '<cmd>' | .lake/hw/x86float-hw`, or for the reference
   libraries `echo '<line>' | <driver>`) and the run's seed; every

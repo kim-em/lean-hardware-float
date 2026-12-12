@@ -32,22 +32,6 @@ namespace X86Float
 /-- The rational value of a value, `0` for non-finite values. -/
 def Value.rat {f : Format} (v : Value f) : Rat := (v.toRat?).getD 0
 
-/-- The processor vendor, used *only* where hardware is observed to differ
-from the Intel SDM (decision 1 of the project's ledger).  The default is
-`intel`, the SDM's behaviour; `amd` is AMD Zen 4 as observed.  The single
-known difference is the invalid flag of FMA `0 × ∞ + qNaN`
-(`Vendor.fmaZeroInfQNaNInvalid`). -/
-inductive Vendor where
-  | intel
-  | amd
-  deriving DecidableEq, Repr, Inhabited
-
-/-- Whether `0 × ∞ + qNaN` raises invalid in `fma`: yes per the Intel SDM
-(FMA3), no on AMD Zen 4. -/
-def Vendor.fmaZeroInfQNaNInvalid : Vendor → Bool
-  | .intel => true
-  | .amd => false
-
 namespace Spec
 
 variable (f : Format) (rm : RoundingMode)
@@ -186,22 +170,19 @@ def sqrt (a : Bits f) : Bits f × Flags :=
       else if x.sign then NaN.invalid f   -- negative nonzero
       else let (r, fl) := sqrtPos f rm x.rat; (r, fl ||| denormalFlag f [a])
 
-/-- Whether `0 × ∞ + qNaN` raises invalid in `fma` (the SDM, default
-vendor): `Vendor.intel.fmaZeroInfQNaNInvalid`.  See `fmaVendor` for AMD. -/
-def fmaZeroInfQNaNInvalid : Bool := true
-
 /-- Fused multiply-add `x * y + z` with a single rounding.  NaN priority is
-`x`, then `y`, then `z`.  `0 × ∞` is invalid even when `z` is a quiet NaN
-(see `fmaZeroInfQNaNInvalid`); the result is then `z` quieted. -/
+`x`, then `y`, then `z`.  If any operand is a NaN the result is the
+propagated NaN, and invalid is raised only for a signalling NaN: in
+particular `0 × ∞ + qNaN` returns `z` with no invalid flag (Intel SDM
+Vol. 1 §14.5.2, Table 14-17; AMD Zen 4 agrees).  `0 × ∞` with a non-NaN
+addend is invalid with the default NaN. -/
 def fma (x y z : Bits f) : Bits f × Flags :=
   let vx := decode x
   let vy := decode y
   let vz := decode z
   let zeroInf := (vx.isZero && vy.isInf) || (vx.isInf && vy.isZero)
   match NaN.propagate [x, y, z] with
-  | some (r, fl) =>
-    if zeroInf && vz.isQNaN && fmaZeroInfQNaNInvalid then (r, { fl with invalid := true })
-    else (r, fl)
+  | some r => r
   | none =>
     if zeroInf then NaN.invalid f else
     let ps := vx.sign != vy.sign
@@ -224,40 +205,6 @@ def fmadd132 (a b c : Bits f) : Bits f × Flags := fma f rm a c b
 def fmadd213 (a b c : Bits f) : Bits f × Flags := fma f rm b a c
 /-- `vfmadd231`: `dest = src2 * src3 + dest`. -/
 def fmadd231 (a b c : Bits f) : Bits f × Flags := fma f rm b c a
-
-/-- The vendor-dependent case of `fma`: one product operand is a zero and
-the other an infinity, and the addend is a quiet NaN. -/
-def fmaZeroInfQNaN (x y z : Bits f) : Bool :=
-  let vx := decode x
-  let vy := decode y
-  ((vx.isZero && vy.isInf) || (vx.isInf && vy.isZero)) && (decode z).isQNaN
-
-/-- `fma` as executed by a given vendor.  `fmaVendor .intel = fma`
-(`fmaVendor_intel`); on AMD the invalid flag of `0 × ∞ + qNaN` is not
-raised, and nothing else changes. -/
-def fmaVendor (v : Vendor) (x y z : Bits f) : Bits f × Flags :=
-  let r := fma f rm x y z
-  if fmaZeroInfQNaN f x y z && !v.fmaZeroInfQNaNInvalid then
-    (r.1, { r.2 with invalid := false })
-  else r
-
-/-- `vfmadd132` for a given vendor. -/
-def fmadd132Vendor (v : Vendor) (a b c : Bits f) : Bits f × Flags := fmaVendor f rm v a c b
-/-- `vfmadd213` for a given vendor. -/
-def fmadd213Vendor (v : Vendor) (a b c : Bits f) : Bits f × Flags := fmaVendor f rm v b a c
-/-- `vfmadd231` for a given vendor. -/
-def fmadd231Vendor (v : Vendor) (a b c : Bits f) : Bits f × Flags := fmaVendor f rm v b c a
-
-theorem fmaVendor_intel : fmaVendor f rm .intel = fma f rm := by
-  funext x y z; simp [fmaVendor, Vendor.fmaZeroInfQNaNInvalid]
-
-/-- The AMD result differs from the SDM's only by the invalid flag, and
-only in the case `fmaZeroInfQNaN`. -/
-theorem fmaVendor_amd (x y z : Bits f) :
-    fmaVendor f rm .amd x y z =
-      if fmaZeroInfQNaN f x y z then ((fma f rm x y z).1, { (fma f rm x y z).2 with invalid := false })
-      else fma f rm x y z := by
-  simp [fmaVendor, Vendor.fmaZeroInfQNaNInvalid]
 
 /-! ## Sign-bit operations -/
 
