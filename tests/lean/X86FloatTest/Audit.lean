@@ -5,12 +5,14 @@ import X86Float
 # Axiom and host-float audit
 
 For every declaration in a `X86Float.*` module:
-* every theorem may depend only on `propext`, `Classical.choice` and
-  `Quot.sound` (so in particular no `sorryAx` and no new axioms);
+* every declaration (theorem, definition or opaque) may depend only on
+  `propext`, `Classical.choice` and `Quot.sound` (so in particular no
+  `sorryAx`, which `sorry` and `admit` both elaborate to, and no new axioms);
 * no declaration is an `axiom`, and none is `@[extern]` or
   `@[implemented_by]`;
-* no definition transitively refers to host floating point (`Float`,
-  `Float32` or their operations).
+* no declaration transitively refers to host floating point (`Float`,
+  `Float32` or their operations).  The walk includes the bodies of opaque
+  constants and theorems, not only of definitions.
 -/
 
 open Lean
@@ -32,7 +34,7 @@ partial def usesHostFloat (env : Environment) (start : Name) : Option Name := Id
     seen := seen.insert n
     if isHostFloat n then return some n
     let some ci := env.find? n | continue
-    let refs := ci.type.getUsedConstants ++ (ci.value?.map (·.getUsedConstants)).getD #[]
+    let refs := ci.type.getUsedConstants ++ (ci.value? (allowOpaque := true) |>.map (·.getUsedConstants)).getD #[]
     todo := refs.toList ++ todo
   return none
 
@@ -50,15 +52,13 @@ unsafe def main : IO UInt32 := do
     match ci with
     | .axiomInfo _ =>
       IO.println s!"FORBIDDEN axiom: {n}"; bad := bad + 1
-    | .thmInfo _ =>
-      nThms := nThms + 1
+    | _ =>
+      if ci matches .thmInfo _ then nThms := nThms + 1 else nDefs := nDefs + 1
       let (axs, _) ← (Lean.collectAxioms n : CoreM _).toIO
         { fileName := "<audit>", fileMap := default, maxHeartbeats := 0 } { env := env }
       for a in axs do
         if !allowedAxioms.contains a then
           IO.println s!"FORBIDDEN axiom {a} used by {n}"; bad := bad + 1
-    | _ =>
-      nDefs := nDefs + 1
       if (Lean.Compiler.getImplementedBy? env n).isSome then
         IO.println s!"FORBIDDEN @[implemented_by]: {n}"; bad := bad + 1
       if Lean.isExtern env n then
