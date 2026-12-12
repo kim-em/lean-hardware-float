@@ -199,8 +199,12 @@ Notes:
   the same bits through `F64`/`F32.ofSignedLiteral?` and through
   `strtod`/`strtof`; that every bit pattern's hex string reads back through
   `parseHexOutput`, and finite and infinite ones through `strtod`/`strtof`.
-  It also times `toShortestDec` (binary64 extremes and random values; the
-  nightly run fails above 1 ms).
+  The digit count and the decimal value compared are read from the emitted
+  string itself, by the harness's own reader (`PrintTest.parseOutput`:
+  significand digits without leading and trailing zeros, and the
+  exponent), so a rendering with extra digits fails even when it reads
+  back.  An oracle answer that cannot be read is an infrastructure error
+  (exit 3), not a mismatch.
 * **`strtod`/`strtof`.** `tests/literals/strtod_oracle.c` (built by
   `make -C tests/literals` to `.lake/literals/strtod-oracle`) reads lines
   `T M S` (`T` = `d` for `strtod`, `f` for `strtof`; `M` = `n`/`u`/`d`/`z`,
@@ -219,7 +223,8 @@ Notes:
   independent recogniser in the test code, plus a hand-written list of
   rejected inputs and the known class of every generated grammar-valid
   string.  Signed constants (`ofSignedLiteral?`) are compared against
-  `strtod`/`strtof` on the signed string.
+  `strtod`/`strtof` on the signed string.  A missing or failing oracle is
+  an infrastructure error (exit 3).
   *Flags:* glibc (2.34 and later, checked on 2.34) computes the correctly
   rounded result in the current rounding mode and raises overflow,
   underflow and inexact as IEEE 754 specifies for x86, with tininess
@@ -300,6 +305,29 @@ Notes:
   libraries `echo '<line>' | <driver>`) and the run's seed; every
   random run is replayable with `--seed`.
 
+* **Literal and printing time.** `lake exe litbench` times the public
+  `F64.ofCLiteral?`, `F32.ofCLiteral?`, `Literal.toShortestDecimal` and
+  `Literal.toHexString`, one call at a time (the best of `--reps` calls
+  per input, the worst input per category), against PLAN.md's 1 ms per
+  call.  Categories, per format: about-1000-character decimals at and
+  beside midpoints; the exact decimal expansions of the smallest
+  subnormal, the largest subnormal (767 significant digits in binary64),
+  the smallest normal, the largest finite value and the midpoints at those
+  boundaries, and their neighbours padded to about 1000 characters; huge
+  and tiny written exponents with short and about-1000-digit mantissas;
+  about-1000-character hex constants; random grammar-valid constants;
+  and for printing, every power of two, the fraction extremes of every
+  binade, the specials, structured edge values, and random bit patterns.
+  `--check tests/lit-bench-baseline.txt` reads lines
+  `<category>|<limit ns>|<recorded worst ns>` (the convention of
+  `tests/bench-baseline.txt`, with times): a worst case above the limit
+  times `--slack` fails, one above twice the recorded worst warns, and a
+  listed category that is not measured fails.  CI (hardware job) runs it
+  with `--slack 2` for runner noise; the nightly benchmark job with no
+  margin on ten times the random inputs.  After changing the converter or
+  the printers, re-record with
+  `lake exe litbench --record tests/lit-bench-baseline.txt`.
+
 ## Fault injection
 
 `scripts/fault-injection.sh` runs each harness against deliberately broken
@@ -317,3 +345,16 @@ apply to which harness (`tests/fault-matrix-reflibs.txt` for the
 reference-library cross-check, which needs `scripts/fetch-reflibs.sh` and
 runs in the `reference-libraries` job); a variant is omitted only when the harness's
 contract above does not check the affected bits.
+
+`littest`, `printtest` and `seqdiff` take `--fault` too and follow the same
+protocol (a `TOTAL checked=… failures=… errors=…` line; exit status 0 pass,
+1 mismatches, 2 usage, 3 infrastructure, 4 nothing checked).  In `littest`
+the variant alters every result of the library's conversion (bits and
+flags; `ulp`, `flag`, `zerosign`: a constant has no operands to swap and is
+never a NaN).  In `printtest` it alters the bit pattern given to both
+printers (`ulp`, `nan`: another NaN payload in the hex form, `zerosign`;
+printing raises no flags), and the extra variant `digits` appends digits
+to the shortest decimal that still read back to the same bits, which only
+the digit-count check detects.  In `seqdiff` it alters the prediction of
+the Lean sequence model, generically over the sequences (`swap` exchanges
+the operands of the two-operand sequences).

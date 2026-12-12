@@ -77,6 +77,13 @@ name = "printtest"
 root = "X86FloatTest.PrintTestMain"
 srcDir = "tests/lean"
 
+# Per-call time of literal conversion and printing against PLAN.md's 1 ms
+# limit and the stored baseline tests/lit-bench-baseline.txt.
+[[lean_exe]]
+name = "litbench"
+root = "X86FloatTest.LitBenchMain"
+srcDir = "tests/lean"
+
 # Consumer instruction sequences (X86Float/Consumer, tests/hw/seq.S) against hardware.
 [[lean_exe]]
 name = "seqdiff"

@@ -1,6 +1,7 @@
 import X86Float
 import X86FloatTest.Rng
 import X86FloatTest.Hex
+import X86FloatTest.Fault
 import Std.Data.HashMap
 
 /-!
@@ -17,7 +18,9 @@ Support code for `lake exe littest` (`X86FloatTest.LitTestMain`):
   garbage strings;
 * the specification-versus-implementation cross-check (`ofDecimal` as
   `roundBits` on the exact rational against `LitConv.ofDecimalImpl`);
-* conversion timing.
+* fault injection (`--fault`): the variant is applied to every result of
+  the library's conversion before it is compared;
+* generators reused by the conversion timing of `lake exe litbench`.
 -/
 
 open X86Float
@@ -316,8 +319,13 @@ structure Pending where
   bits : Nat
   flags : Nat
 
+/-- The conversion result under test, with the fault variant `k` applied
+(`ty` = `'d'` or `'f'`). -/
+def faultLit (k : FaultKind) (ty : Char) (bits flags : Nat) : Nat × Nat :=
+  k.applyBits (if ty == 'd' then .f64 else .f32) bits flags
+
 /-- Run a batch of cases: class checks, typed-API checks, and the oracle. -/
-def runCases (r0 : Report) (cases : Array Case) : IO Report := do
+def runCases (r0 : Report) (cases : Array Case) (fault : FaultKind := .none) : IO Report := do
   let mut r := r0
   let mut pend : Array Pending := #[]
   for c in cases do
@@ -339,13 +347,15 @@ def runCases (r0 : Report) (cases : Array Case) : IO Report := do
               r ← r.fail s!"[{c.tag}] F64.ofCLiteralWith? disagrees with ofCLiteralWith on {repr c.s}"
             if !exEq (F32.ofCLiteralWith? rm c.s) (.error (.wrongType .float .double)) then
               r ← r.fail s!"[{c.tag}] F32.ofCLiteralWith? on double {repr c.s} is not wrongType"
-            pend := pend.push ⟨c, m, 'd', b.toNat, flagNat fl⟩
+            let (fb, ff) := faultLit fault 'd' b.toNat (flagNat fl)
+            pend := pend.push ⟨c, m, 'd', fb, ff⟩
           | .ok (.float b fl) =>
             if !exEq (F32.ofCLiteralWith? rm c.s) (.ok (b, fl)) then
               r ← r.fail s!"[{c.tag}] F32.ofCLiteralWith? disagrees with ofCLiteralWith on {repr c.s}"
             if !exEq (F64.ofCLiteralWith? rm c.s) (.error (.wrongType .double .float)) then
               r ← r.fail s!"[{c.tag}] F64.ofCLiteralWith? on float {repr c.s} is not wrongType"
-            pend := pend.push ⟨c, m, 'f', b.toNat, flagNat fl⟩
+            let (fb, ff) := faultLit fault 'f' b.toNat (flagNat fl)
+            pend := pend.push ⟨c, m, 'f', fb, ff⟩
           | .error e => r ← r.fail s!"[{c.tag}] {repr c.s} mode {m}: {repr e} (accepted in nearest)"
   let qs := pend.map fun p =>
     let s := if p.ty == 'f' then String.ofList (p.c.s.toList.dropLast) else p.c.s
@@ -562,17 +572,19 @@ def signedCases : Array String :=
 def signedRejects : Array String :=
   #["--1.5", "- 1.5", "+-1.5", "-+1.5", "-", "+", "-inf", "-1", " -1.5", "-1.5 ", "-1.5f", "-1.5l"]
 
-def runSigned (r0 : Report) : IO Report := do
+def runSigned (r0 : Report) (fault : FaultKind := .none) : IO Report := do
   let mut r := r0
   let mut qs : Array Query := #[]
   let mut ours : Array (String × Char × Nat) := #[]
   for s in signedCases do
     match F64.ofSignedLiteral? s with
-    | .ok (b, _) => qs := qs.push ⟨'d', 'n', s⟩; ours := ours.push (s, 'd', b.toNat)
+    | .ok (b, fl) =>
+      qs := qs.push ⟨'d', 'n', s⟩; ours := ours.push (s, 'd', (faultLit fault 'd' b.toNat fl.toNat).1)
     | .error e => r ← r.fail s!"[signed] F64.ofSignedLiteral? {repr s}: {repr e}"
     let sf := s ++ "f"
     match F32.ofSignedLiteral? sf with
-    | .ok (b, _) => qs := qs.push ⟨'f', 'n', s⟩; ours := ours.push (sf, 'f', b.toNat)
+    | .ok (b, fl) =>
+      qs := qs.push ⟨'f', 'n', s⟩; ours := ours.push (sf, 'f', (faultLit fault 'f' b.toNat fl.toNat).1)
     | .error e => r ← r.fail s!"[signed] F32.ofSignedLiteral? {repr sf}: {repr e}"
   let ans ← runOracle qs
   for h : i in [0:ours.size] do
@@ -643,7 +655,14 @@ def genSpecHexInput (f : Fmt) : Gen (Nat × Int) := do
     let d ← rand 3
     return (n * 16 ^ j + d - 1, k - 4 * j)
 
-def runSpecVsImpl (r0 : Report) (count : Nat) (seed : UInt64) : IO Report := do
+/-- `faultLit` on a `Bits f × Flags` result of `LitConv`. -/
+def faultImpl (k : FaultKind) (fmt : Format) (r : Bits fmt × Flags) : Bits fmt × Flags :=
+  if k == .none then r else
+  let (b, fl) := faultLit k (if fmt.width == 64 then 'd' else 'f') r.1.toNat r.2.toNat
+  (BitVec.ofNat _ b, Flags.ofNat fl)
+
+def runSpecVsImpl (r0 : Report) (count : Nat) (seed : UInt64) (fault : FaultKind := .none) :
+    IO Report := do
   let mut r := r0
   for (fm, fmt, nm) in [(F64f, Format.binary64, "binary64"), (F32f, Format.binary32, "binary32")] do
     let mut g := Rng.ofSeed (Rng.deriveSeed seed s!"spec-{nm}")
@@ -655,102 +674,15 @@ def runSpecVsImpl (r0 : Report) (count : Nat) (seed : UInt64) : IO Report := do
         r := r.check s!"spec-vs-impl-{nm}"
         let spec := roundBits fmt rm ((m : Rat) * (10 : Rat) ^ e)
         let impl := LitConv.ofDecimalImpl fmt rm m e
+        let impl := faultImpl fault fmt impl
         if spec != impl then
           r ← r.fail s!"[spec-vs-impl {nm}] m={m} e={e} {repr rm}: spec {toHex spec.1.toNat} {repr spec.2}, impl {toHex impl.1.toNat} {repr impl.2}"
         r := r.check s!"spec-vs-impl-hex-{nm}"
         let spec := roundBits fmt rm ((hm : Rat) * (2 : Rat) ^ he)
         let impl := LitConv.ofHexImpl fmt rm hm he
+        let impl := faultImpl fault fmt impl
         if spec != impl then
           r ← r.fail s!"[spec-vs-impl hex {nm}] m={hm} e={he} {repr rm}: spec {toHex spec.1.toNat} {repr spec.2}, impl {toHex impl.1.toNat} {repr impl.2}"
   return r
-
-/-! ## Timing -/
-
-/-- A cheap digest of a conversion, so the result is forced. -/
-@[noinline] def convDigest (s : String) : UInt64 :=
-  match ofCLiteral s with
-  | .ok (.double b fl) => b.toNat.toUInt64 ^^^ fl.toNat.toUInt64
-  | .ok (.float b fl) => b.toNat.toUInt64 ^^^ fl.toNat.toUInt64
-  | .error _ => 1
-
-/-- A digest of parsing alone (no rounding), for the timing breakdown. -/
-@[noinline] def parseDigest (s : String) : UInt64 :=
-  match parseCFloat s with
-  | .ok l => l.mant.toUInt64 ^^^ l.exp.toNat.toUInt64
-  | .error _ => 1
-
-/-- Per-input time in nanoseconds: the minimum of `reps` runs. -/
-def timeOne (acc : IO.Ref UInt64) (s : String) (reps : Nat := 3)
-    (f : String → UInt64 := convDigest) : IO Nat := do
-  let mut best := 0
-  for i in [0:reps] do
-    let t0 ← IO.monoNanosNow
-    -- make the input depend on `t0`, so the conversion cannot be hoisted
-    let s' := if t0 == 0 then "" else s
-    let d := f s'
-    acc.modify (· ^^^ d)
-    let t1 ← IO.monoNanosNow
-    if i == 0 || t1 - t0 < best then best := t1 - t0
-  return best
-
-def perfInputs (seed : UInt64) (n : Nat) : Array (String × Array String) := Id.run do
-  let g := Rng.ofSeed (Rng.deriveSeed seed "perf")
-  let gen : Gen (Array (String × Array String)) := do
-    -- (a) ~1000-character decimals near midpoints
-    let mut a : Array String := #[]
-    for _ in [0:n] do
-      let b ← F64f.randPattern
-      let (m, k) := midpoint F64f b
-      let (d, x) := toDec m k
-      let L := numDigits d
-      let pad := if L < 990 then 990 - L else 0
-      let d' := d * 10 ^ pad + (← rand 2)
-      let cs := (toString d').toList
-      let L' := cs.length
-      a := a.push s!"{String.ofList (cs.take 1)}.{String.ofList (cs.drop 1)}e{x - pad + L' - 1}"
-    -- (b) huge written exponents
-    let mut bb : Array String := #[]
-    for _ in [0:n] do
-      let nd := 1 + (← rand 1000)
-      let ds ← randDigits false nd
-      let ds := if ds.startsWith "0" then "1" ++ ds else ds
-      let ex ← pick #[-99999, 99999, -999999999999, 999999999999, -1000000, 400000]
-      let ex := ex + (← randInt (-50) 50)
-      bb := bb.push s!"{ds}e{ex}"
-    bb := bb ++ #["1e-99999", "1e99999", "0." ++ zeros 990 ++ "1e-99999", "1" ++ zeros 990 ++ "e-99999"]
-    -- (c) ~1000-character hex
-    let mut c : Array String := #[]
-    for _ in [0:n] do
-      let hs ← randDigits true 994
-      let ex ← randInt (-1100) 1030
-      c := c.push s!"0x1.{hs}p{ex}"
-    -- (d) typical short literals
-    let d := #["0.1", "3.14159", "1e10", "2.5f", "1.7976931348623157e308", "4.9e-324",
-      "123.456e-7", "0x1.8p3", "6.02214076e23", "1.0", "0.5f", "1e-5", "2.718281828459045",
-      "100.0", "0x1p-3", "1.5e-10f"]
-    return #[("1000-char decimal near midpoint", a), ("huge exponent", bb), ("1000-char hex", c),
-      ("short", d)]
-  return (gen.run g).1
-
-/-- Time the categories; returns the overall maximum in nanoseconds. -/
-def runPerf (seed : UInt64) (n : Nat) : IO Nat := do
-  let acc ← IO.mkRef (0 : UInt64)
-  let mut worst := 0
-  for (name, xs) in perfInputs seed n do
-    let mut mx := 0
-    let mut tot := 0
-    let mut worstS := ""
-    let mut ptot := 0
-    for s in xs do
-      let t ← timeOne acc s
-      tot := tot + t
-      if t > mx then mx := t; worstS := s
-      ptot := ptot + (← timeOne acc s (f := parseDigest))
-    let mean := tot / xs.size
-    let pmean := ptot / xs.size
-    IO.println s!"  perf {name}: {xs.size} inputs, mean {mean / 1000}.{(mean % 1000) / 100} µs, max {mx / 1000}.{(mx % 1000) / 100} µs (input length {worstS.length}); parsing alone: mean {pmean / 1000}.{(pmean % 1000) / 100} µs"
-    worst := max worst mx
-  IO.println s!"  (digest {toHex (← acc.get).toNat})"
-  return worst
 
 end X86FloatTest.LitTest

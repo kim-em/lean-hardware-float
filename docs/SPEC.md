@@ -633,12 +633,14 @@ iff `q` is in this interval. Supporting results: the specification of
 `round_ne_neg`/`roundBits_ne_neg` (rounding commutes with negation for
 `q ≠ 0`); and `roundBits_exact` (a representable value rounds to itself).
 
-**Performance.** Measured in compiled code (`lake exe printtest`), one
-binary64 value at a time: about 120–190 µs for the extremes (max finite,
-min/max subnormal, min normal), 8–9 µs for 1.0 and 0.1, a mean of about
-110 µs and a worst case of about 220 µs over random bit patterns. All are
-below the 1 ms target. The nightly run fails if any value takes more than
-1 ms.
+**Performance.** Measured in compiled code (`lake exe litbench`, the
+public `toShortestDecimal` and `toHexString` including rendering, one value
+at a time, on AMD EPYC 9R14): a worst case of about 170 µs for binary64
+(every power of two, the binade and subnormal edges, random bit patterns)
+and 35 µs for binary32 shortest printing, and under 3 µs for hex printing.
+All are below the 1 ms target; the stored per-category worst cases are
+`tests/lit-bench-baseline.txt`. CI fails above 2 ms (runner noise), the
+nightly benchmark above 1 ms.
 
 ## 11. Exact scaling and double rounding — `X86Float/Theory/Scaling.lean`, `X86Float/Theory/DoubleRounding.lean`
 

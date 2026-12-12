@@ -49,3 +49,15 @@ half-sweep-bf16 | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --
 # results and IE/DE/ZE only, so `flag` applies to binary16).
 half-selfcheck-f16 | swap ulp nan flag zerosign | .lake/half/half-oracle selfcheck f16 sub rdn 3c000000 10000 4
 half-selfcheck-bf16 | swap ulp nan zerosign | .lake/half/half-oracle selfcheck bf16 sub rdn 3f800000 10000 4
+# Literal parsing and printing against glibc (needs `make -C tests/literals`;
+# the build job).  The fault is applied to the library results: every
+# conversion result of littest (bits and flags), and the bit pattern given
+# to both printers in printtest.  A parsed constant has no operands to swap
+# and is never a NaN, and printing raises no flags.  `digits` (printtest
+# only) appends digits to the shortest decimal that still read back to the
+# same bits, so only the digit count, read from the emitted string, fails.
+littest | ulp flag zerosign | .lake/build/bin/littest quick
+printtest | ulp nan zerosign digits | .lake/build/bin/printtest quick
+# Consumer sequences against hardware (needs `make -C tests/hw`; the
+# hardware job), the fault applied to the prediction of the Lean sequence model.
+seqdiff | swap ulp nan flag zerosign | .lake/build/bin/seqdiff --n 200 --seed 1 --quiet

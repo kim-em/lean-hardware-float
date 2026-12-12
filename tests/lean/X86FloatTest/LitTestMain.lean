@@ -1,10 +1,15 @@
 import X86FloatTest.LitTest
 
 /-!
-`lake exe littest [quick|full] [seed]`: literal parsing against
-`strtod`/`strtof` (the oracle `tests/literals`, built with
-`make -C tests/literals`), the specification against the implementation,
-and conversion timing.  See tests/ORACLES.md.
+`lake exe littest [quick|full] [seed] [--fault ulp|flag|zerosign]`: literal
+parsing against `strtod`/`strtof` (the oracle `tests/literals`, built with
+`make -C tests/literals`), and the specification against the
+implementation.  See tests/ORACLES.md.  Conversion timing is
+`lake exe litbench`.
+
+Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass),
+1 (mismatches), 2 (usage), 3 (infrastructure: missing or failing oracle),
+4 (nothing checked).
 -/
 
 open X86Float X86FloatTest X86FloatTest.LitTest
@@ -15,33 +20,40 @@ structure Sizes where
   valid : Nat
   garbage : Nat
   spec : Nat
-  perf : Nat
 
-def quickSizes : Sizes := ⟨600, 300, 20000, 60000, 300, 200⟩
-def fullSizes : Sizes := ⟨15000, 8000, 400000, 2000000, 4000, 1000⟩
+def quickSizes : Sizes := ⟨600, 300, 20000, 60000, 300⟩
+def fullSizes : Sizes := ⟨15000, 8000, 400000, 2000000, 4000⟩
 
 def genCases (seed : UInt64) (label : String) (g : Gen (Array Case)) : Array Case :=
   (g.run (Rng.ofSeed (Rng.deriveSeed seed label))).1
 
-def main (args : List String) : IO UInt32 := do
-  let full := args.head? == some "full"
-  let seed : UInt64 := ((args.drop 1).head?.bind String.toNat?).getD 20260 |>.toUInt64
+/-- Positional `[quick|full] [seed]`, and `--fault NAME`. -/
+def parseArgs : List String → List String → Option FaultKind →
+    Except String (List String × FaultKind)
+  | [], pos, f => .ok (pos.reverse, f.getD .none)
+  | "--fault" :: v :: r, pos, _ => match FaultKind.ofString? v with
+    | some k => parseArgs r pos (some k)
+    | none => .error s!"bad --fault {v}"
+  | a :: r, pos, f =>
+    if a.startsWith "-" then .error s!"unknown argument {a}" else parseArgs r (a :: pos) f
+
+def run (full : Bool) (seed : UInt64) (fault : FaultKind) : IO UInt32 := do
   let sz := if full then fullSizes else quickSizes
-  IO.println s!"littest {if full then "full" else "quick"} seed {seed}"
+  IO.println s!"littest {if full then "full" else "quick"} seed {seed} fault {fault.name}"
   unless ← oraclePath.pathExists do
     IO.eprintln s!"oracle {oraclePath} not found: run `make -C tests/literals`"
-    return 2
+    return 3
   let t0 ← IO.monoMsNow
   let mut r : Report := {}
   -- hand-written cases
   let hand : Array Case :=
     extremes.map (fun s => { s, modes := allModes, tag := "extreme" }) ++
     rejects.map (fun (s, c) => { s, modes := allModes, tag := "reject", expect := some c })
-  r ← runCases r hand
-  r ← runSigned r
+  r ← runCases r hand fault
+  r ← runSigned r fault
   -- near-midpoint and near-representable cases
-  r ← runCases r (genCases seed "near64" (genNearValues F64f sz.nearF64))
-  r ← runCases r (genCases seed "near32" (genNearValues F32f sz.nearF32))
+  r ← runCases r (genCases seed "near64" (genNearValues F64f sz.nearF64)) fault
+  r ← runCases r (genCases seed "near32" (genNearValues F32f sz.nearF32)) fault
   -- grammar-valid random strings
   let valid := genCases seed "valid" do
     let mut out : Array Case := #[]
@@ -50,7 +62,7 @@ def main (args : List String) : IO UInt32 := do
       let ms ← modesFor 8
       out := out.push { s, modes := ms, tag := "random-valid", expect := some c }
     return out
-  r ← runCases r valid
+  r ← runCases r valid fault
   -- garbage
   let garbage := genCases seed "garbage" do
     let mut out : Array Case := #[]
@@ -59,23 +71,34 @@ def main (args : List String) : IO UInt32 := do
       let ms ← modesFor 8
       out := out.push { s, modes := ms, tag := "random-garbage" }
     return out
-  r ← runCases r garbage
+  r ← runCases r garbage fault
   -- the specification against the implementation
-  r ← runSpecVsImpl r sz.spec seed
+  r ← runSpecVsImpl r sz.spec seed fault
   let t1 ← IO.monoMsNow
   IO.println s!"  {r.checks} checks in {t1 - t0} ms"
   for (tag, n) in r.perTag.toArray.qsort (fun a b => a.1 < b.1) do
     IO.println s!"    {tag}: {n}"
   IO.println s!"  flag disagreements with glibc (bits equal): overflow {r.flagDiff[0]!}, underflow {r.flagDiff[1]!}, inexact {r.flagDiff[2]!} (all enforced)"
   for e in r.flagExamples do IO.println s!"    e.g. {e}"
-  -- timing
-  let worst ← runPerf seed sz.perf
-  let mut code : UInt32 := 0
-  if full && worst > 1000000 then
-    IO.eprintln s!"FAIL: a conversion took {worst / 1000} µs (limit 1000 µs)"
-    code := 1
+  IO.println s!"TOTAL checked={r.checks} failures={r.failures} errors=0 fault={fault.name} seed={seed}"
+  if r.checks == 0 then return 4
   if r.failures > 0 then
     IO.eprintln s!"FAIL: {r.failures} mismatches (seed {seed})"
-    code := 1
-  else IO.println "littest: all checks passed"
-  return code
+    return 1
+  IO.println "littest: all checks passed"
+  return 0
+
+def main (args : List String) : IO UInt32 := do
+  match parseArgs args [] none with
+  | .error e =>
+    IO.eprintln s!"{e}\nusage: littest [quick|full] [seed] [--fault ulp|flag|zerosign]"
+    return 2
+  | .ok (pos, fault) =>
+    let full := pos.head? == some "full"
+    let seed : UInt64 := ((pos.drop 1).head?.bind String.toNat?).getD 20260 |>.toUInt64
+    if pos.length > 2 || !(pos.head?.all (· ∈ ["quick", "full"])) ||
+        !((pos.drop 1).head?.all (·.toNat?.isSome)) then
+      IO.eprintln "usage: littest [quick|full] [seed] [--fault ulp|flag|zerosign]"
+      return 2
+    try run full seed fault
+    catch e => IO.eprintln s!"littest: infrastructure error: {e}"; return 3

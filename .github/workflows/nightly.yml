@@ -141,6 +141,12 @@ jobs:
         run: taskset -c 0 .lake/build/bin/bench --check tests/bench-baseline.txt 20000000 api
       - name: All implementations
         run: taskset -c 0 .lake/build/bin/bench --check tests/bench-baseline.txt 1000000
+      # Literal conversion and printing: PLAN.md's 1 ms per call, no margin,
+      # on 10 times CI's random inputs (tests/lit-bench-baseline.txt).
+      - name: Literal conversion and printing time against the stored baseline
+        run: |
+          lake build litbench
+          taskset -c 0 .lake/build/bin/litbench --check tests/lit-bench-baseline.txt --n 2000 --reps 10
 
   half-sweeps:
     # Every operand pair of add/sub/mul/div and every binary32 input of the

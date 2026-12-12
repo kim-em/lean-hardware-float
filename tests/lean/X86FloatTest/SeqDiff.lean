@@ -147,10 +147,19 @@ def seqInputs (op : SeqOp) (n : Nat) (seed : UInt64) : Array (UInt64 × UInt64) 
     xs := xs.push (a, b)
   return xs
 
+/-- The sequence model's prediction with a fault variant applied (fault
+injection, `--fault`): `swap` exchanges the operands of the binary
+sequences, the other variants alter the predicted outcome
+(`FaultKind.applyExpect`).  Generic over the sequences of `seqOps`. -/
+def faultySeq (fault : FaultKind) (op : SeqOp) (rm : RoundingMode) (a b : UInt64) : Expect :=
+  match fault with
+  | .swap => if op.binary then op.seq rm b a else op.seq rm a b
+  | k => k.applyExpect op.src op.dst (if op.binary then [a, b] else [a]) (op.seq rm a b)
+
 def runSeqDiff (driver : System.FilePath) (n : Nat) (seed : UInt64) (maxReport : Nat := 10)
-    (quiet : Bool := false) : IO UInt32 := do
+    (quiet : Bool := false) (fault : FaultKind := .none) : IO UInt32 := do
   IO.println s!"cpu: {← cpuInfo driver}"
-  IO.println s!"consumer sequences: seed={seed} n={n}"
+  IO.println s!"consumer sequences: seed={seed} n={n} fault={fault.name}"
   let mut totalChecked := 0
   let mut totalBad := 0
   let mut totalErrors := 0
@@ -170,7 +179,7 @@ def runSeqDiff (driver : System.FilePath) (n : Nat) (seed : UInt64) (maxReport :
           if totalErrors ≤ maxReport then
             IO.println s!"DRIVER ERROR [{cmds[i]!.render}] env={envName}: {msg}"
           continue
-        let e := op.seq rm a b
+        let e := faultySeq fault op rm a b
         let contractOk := match outs[i]! with
           | .ok _ mx => op.contract a b (mx &&& 0x3F)
           | _ => true

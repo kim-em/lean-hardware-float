@@ -63,6 +63,9 @@ jobs:
         run: lake exe littest quick
       - name: Hex and shortest printing against glibc (quick)
         run: lake exe printtest quick
+      - name: Fault injection (literal parsing and printing)
+        if: matrix.toolchain == 'pinned'
+        run: ./scripts/fault-injection.sh littest printtest
 
   hardware:
     name: hardware differential tests
@@ -97,10 +100,18 @@ jobs:
         run: |
           lake build bench
           .lake/build/bin/bench --check tests/bench-baseline.txt 1000000 api
+      # PLAN.md's 1 ms per call, with a 2x margin for runner noise here (the
+      # nightly benchmark job enforces 1 ms); tests/lit-bench-baseline.txt.
+      - name: Literal conversion and printing time against the stored baseline
+        run: |
+          lake build litbench
+          .lake/build/bin/litbench --check tests/lit-bench-baseline.txt --slack 2
       - name: Fault injection
         run: |
           lake build sweep
           ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
+      - name: Fault injection (consumer sequences)
+        run: ./scripts/fault-injection.sh seqdiff
 
   half:
     name: binary16 and bfloat16 against the tests/half oracle

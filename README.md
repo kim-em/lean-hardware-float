@@ -61,6 +61,7 @@ lake test                       # unit and exhaustive tests
 make -C tests/hw                # hardware driver (x86-64 only)
 lake build hwdiff seqdiff && ./scripts/hw-tests.sh ci   # hardware differential tests
 ./scripts/fault-injection.sh    # each harness must catch broken models
+lake exe litbench --check tests/lit-bench-baseline.txt   # literal/printing time per call
 ./scripts/fetch-testfloat.sh    # Berkeley TestFloat, pinned
 make -C tests/half && lake build halftest && ./scripts/half-tests.sh ci
                                 # binary16/bfloat16 against the tests/half oracle
