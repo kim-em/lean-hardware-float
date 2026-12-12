@@ -1,7 +1,19 @@
 import X86FloatTest.Fault
 import X86FloatTest.Gen
 
-/-! # Hardware differential testing harness -/
+/-!
+# Hardware differential testing harness
+
+Exit status of `hwdiff`:
+* `0`: every check agreed;
+* `1`: the run completed and found model mismatches (and nothing else went
+  wrong) — the only status that counts as a detected fault;
+* `2`: bad command line;
+* `3`: infrastructure error (driver missing or crashed, malformed or
+  error replies, other I/O errors);
+* `4`: an explicitly requested op or environment got no checks (the model
+  does not support it), or nothing at all was checked.
+-/
 namespace X86FloatTest
 
 /-- Named MXCSR settings.  The sticky flags are always cleared by the driver. -/
@@ -17,8 +29,11 @@ structure HwConfig where
   fault : FaultKind := .none
   n : Nat := 10000
   seed : UInt64 := 1
+  /-- Explicitly requested ops; `none` is the default selection (every op). -/
   ops : Option (List String) := none
   envs : List (String × UInt32) := [("default", 0x1F80)]
+  /-- Whether `envs` was given explicitly (the default is `default` only). -/
+  envsExplicit : Bool := false
   driver : System.FilePath := defaultDriver
   maxReport : Nat := 10
   corpus : Bool := true
@@ -29,12 +44,19 @@ structure Tally where
   checked : Nat := 0
   skipped : Nat := 0
   failures : Nat := 0
+  /-- Driver error replies (infrastructure errors, not mismatches). -/
+  errors : Nat := 0
+
+def Tally.add (s t : Tally) : Tally :=
+  { checked := s.checked + t.checked, skipped := s.skipped + t.skipped,
+    failures := s.failures + t.failures, errors := s.errors + t.errors }
 
 /-- Run one op in one environment. -/
-def runOpEnv (cfg : HwConfig) (model : Model) (op : OpInfo) (env : String × UInt32) :
+def runOpEnv (cfg : HwConfig) (entry : ModelEntry) (op : OpInfo) (env : String × UInt32) :
     IO Tally := do
-  let m := cfg.fault.apply model
+  let m := cfg.fault.apply entry.model
   let mut cmds : Array HwCmd := if cfg.corpus then corpusCmds op env.2 else #[]
+  cmds := cmds ++ entry.extraCmds op env.2
   let seed := Rng.deriveSeed cfg.seed s!"{op.name}/{env.1}"
   let mut g := Rng.ofSeed seed
   let mut t : Tally := {}
@@ -54,6 +76,11 @@ def runOpEnv (cfg : HwConfig) (model : Model) (op : OpInfo) (env : String × UIn
     let outs ← runBatch cfg.driver cmds
     for i in [0:cmds.size] do
       let cmd := cmds[i]!
+      if let .err msg := outs[i]! then
+        t := { t with errors := t.errors + 1 }
+        if t.errors ≤ cfg.maxReport then
+          IO.println s!"DRIVER ERROR [{cmd.render}] env={env.1}: {msg}"
+        continue
       match m op cmd with
       | none => t := { t with skipped := t.skipped + 1 }
       | some e =>
@@ -67,14 +94,35 @@ def runOpEnv (cfg : HwConfig) (model : Model) (op : OpInfo) (env : String × UIn
     cmds := #[]
   return t
 
-def runHw (cfg : HwConfig) (models : List (String × Model)) : IO UInt32 := do
-  let some model := models.lookup cfg.modelName
+/-- Explicit selections that got no checks.  With both ops and environments
+explicit, every (op, environment) pair must be checked; with only one of
+them explicit, each selected op (or environment) must be checked in some
+environment (or by some op). -/
+def unsupportedSelections (cfg : HwConfig) (cells : List (String × String × Tally)) :
+    List String :=
+  let checkedWhere (p : String × String × Tally → Bool) :=
+    cells.any fun c => p c && c.2.2.checked > 0
+  let envNames := cfg.envs.map (·.1)
+  match cfg.ops, cfg.envsExplicit with
+  | some ops, true =>
+    ops.flatMap fun o => (envNames.filter fun e =>
+      cells.any (fun c => c.1 == o) && !checkedWhere (fun c => c.1 == o && c.2.1 == e)).map
+        fun e => s!"{o} in {e}"
+  | some ops, false =>
+    (ops.filter fun o => cells.any (·.1 == o) && !checkedWhere (·.1 == o))
+  | none, true => envNames.filter fun e => !checkedWhere (·.2.1 == e)
+  | none, false => []
+
+def runHw (cfg : HwConfig) (models : List (String × ModelEntry)) : IO UInt32 := do
+  let some entry := models.lookup cfg.modelName
     | IO.eprintln s!"unknown model {cfg.modelName}"; return 2
   let cpu ← cpuInfo cfg.driver
   let avail ← supportedOps cfg.driver
   IO.println s!"cpu: {cpu}"
   IO.println s!"model={cfg.modelName} fault={cfg.fault.name} seed={cfg.seed} n={cfg.n}"
   let mut total : Tally := {}
+  -- (op, env, tally) for every op that ran on this CPU
+  let mut cells : List (String × String × Tally) := []
   for op in opTable do
     if let some sel := cfg.ops then
       if !sel.contains op.name then continue
@@ -82,15 +130,24 @@ def runHw (cfg : HwConfig) (models : List (String × Model)) : IO UInt32 := do
       IO.println s!"NOTICE: {op.name} not supported on this CPU, skipped"
       continue
     for env in cfg.envs do
-      let t ← runOpEnv cfg model op env
+      let t ← runOpEnv cfg entry op env
+      cells := (op.name, env.1, t) :: cells
       if t.checked > 0 && !cfg.quiet then
         IO.println s!"{op.name} {env.1}: checked={t.checked} skipped={t.skipped} failures={t.failures}"
-      total := { checked := total.checked + t.checked, skipped := total.skipped + t.skipped,
-                 failures := total.failures + t.failures }
-  IO.println s!"TOTAL checked={total.checked} skipped={total.skipped} failures={total.failures}"
+      total := total.add t
+  IO.println s!"TOTAL checked={total.checked} skipped={total.skipped} failures={total.failures} \
+    errors={total.errors}"
+  if total.errors > 0 then
+    IO.println s!"ERROR: {total.errors} driver error replies"
+    return 3
+  let unsupported := unsupportedSelections cfg cells
+  if !unsupported.isEmpty then
+    IO.println s!"UNSUPPORTED: model {cfg.modelName} checked nothing for: \
+      {String.intercalate ", " unsupported}"
+    return 4
   if total.checked == 0 then
     IO.println "ERROR: nothing was checked"
-    return 2
+    return 4
   return if total.failures == 0 then 0 else 1
 
 /-- Parse `--key value` arguments. -/
@@ -107,12 +164,16 @@ def parseHwArgs (args : List String) (cfg : HwConfig := {}) : Except String HwCo
   | "--seed" :: v :: r => match v.toNat? with
     | some n => parseHwArgs r { cfg with seed := n.toUInt64 }
     | none => .error s!"bad --seed {v}"
-  | "--ops" :: v :: r => parseHwArgs r { cfg with ops := some (v.splitOn ",") }
+  | "--ops" :: v :: r =>
+    let names := v.splitOn ","
+    match names.find? (fun n => (findOp? n).isNone) with
+    | some bad => .error s!"unknown op {bad}"
+    | none => parseHwArgs r { cfg with ops := some names }
   | "--envs" :: v :: r =>
     let names := v.splitOn ","
     let names := if names == ["all"] then envTable.map (·.1) else names
     match names.mapM (fun n => (envTable.lookup n).map (n, ·)) with
-    | some es => parseHwArgs r { cfg with envs := es }
+    | some es => parseHwArgs r { cfg with envs := es, envsExplicit := true }
     | none => .error s!"unknown environment in {v}"
   | "--driver" :: v :: r => parseHwArgs r { cfg with driver := v }
   | "--no-corpus" :: r => parseHwArgs r { cfg with corpus := false }

@@ -11,8 +11,9 @@ only what the model is able to check (its oracle contract, see
 namespace X86FloatTest
 
 structure Expect where
-  /-- Expected result bits (or destination contents, for a fault),
-  truncated to the result kind's width. -/
+  /-- Expected result bits (or destination contents, for a fault: for
+  `comis*`/`ucomis*` this is RFLAGS masked to `0x8D5`), truncated to the
+  result kind's width. -/
   result : Option UInt64
   /-- Expected sticky flags (MXCSR bits 0–5). -/
   flags : Option UInt8
@@ -30,18 +31,32 @@ instance : ToString Expect := ⟨Expect.toString⟩
 /-- A model: `none` means the model does not cover this command. -/
 abbrev Model := OpInfo → HwCmd → Option Expect
 
+/-- A model as registered with the hardware harness. -/
+structure ModelEntry where
+  model : Model
+  /-- Commands the model supplies itself (for example known-answer cases),
+  for an op in one MXCSR setting.  They run in addition to the corpus and
+  the random inputs. -/
+  extraCmds : OpInfo → UInt32 → Array HwCmd := fun _ _ => #[]
+
 def widthMask (k : Kind) : UInt64 :=
   if k.width = 64 then 0xFFFFFFFFFFFFFFFF else ((1 : UInt64) <<< k.width.toUInt64) - 1
 
-/-- Does the hardware outcome agree with the expectation? -/
+/-- The register the driver reports as the destination of a faulting op. -/
+def Kind.destReg : Kind → String
+  | .f32 | .f64 => "xmm0" | .i32 | .i64 => "rax" | .rflags => "rflags"
+
+/-- Does the hardware outcome agree with the expectation?  Driver errors
+(`.err`) are infrastructure failures and are handled by the harness before
+any comparison; they never agree. -/
 def agrees (op : OpInfo) (e : Expect) (o : HwOut) : Bool :=
   let m := widthMask op.dst
   match o with
   | .ok r mx =>
     !e.fault && (e.result.all fun x => (x &&& m) == (r &&& m)) &&
       (e.flags.all fun f => f.toUInt32 == (mx &&& 0x3F))
-  | .fault d mx =>
-    e.fault && (e.result.all fun x => (x &&& m) == (d &&& m)) &&
+  | .fault g d mx =>
+    e.fault && g == op.dst.destReg && (e.result.all fun x => (x &&& m) == (d &&& m)) &&
       (e.flags.all fun f => f.toUInt32 == (mx &&& 0x3F))
   | .err _ => false
 

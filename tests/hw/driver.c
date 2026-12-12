@@ -9,11 +9,17 @@
  *       Output:  "R <result> <mxcsr_after>"
  *       If the instruction faults (an unmasked SIMD floating-point
  *       exception, delivered as SIGFPE), output:
- *                "F <dest> <mxcsr_at_fault>"
- *       where <dest> is the destination register (xmm0 low 64 bits, or rax
- *       for float->integer) as it was when the fault was taken.  The stub
- *       preloads the destination with a known value, so the caller can
- *       check whether it was written.
+ *                "F <reg> <dest> <mxcsr_at_fault>"
+ *       where <reg> names the destination register and <dest> is its
+ *       contents when the fault was taken:
+ *         xmm0    low 64 bits of xmm0 (floating-point results),
+ *         rax     rax (float->integer conversions),
+ *         rflags  RFLAGS & 0x8D5, i.e. OF SF ZF AF PF CF (comis*, ucomis*).
+ *       The stub preloads the destination with a known value (for RFLAGS,
+ *       all six flags set), so the caller can check whether it was written.
+ *       mxcsr must be a value this CPU accepts (no bits outside the
+ *       MXCSR_MASK reported by fxsave, so in particular none above bit 15);
+ *       otherwise the output is "E bad-mxcsr <op>" and nothing is executed.
  *   cpu
  *       Output: "C <vendor> fma=<0|1> <model name>"
  *   ops
@@ -48,29 +54,52 @@ typedef uint64_t (*stub_t)(uint64_t, uint64_t, uint64_t, uint32_t, uint32_t *);
 #define DECL(n) extern uint64_t hw_##n(uint64_t, uint64_t, uint64_t, uint32_t, uint32_t *);
 STUBS(DECL)
 
-struct entry { const char *name; stub_t fn; int is_fma; int int_dest; };
-#define ENT(n) { #n, hw_##n, strncmp(#n, "vf", 2) == 0, strncmp(#n, "cvtt", 4) == 0 },
+enum dest { DEST_XMM0, DEST_RAX, DEST_RFLAGS };
+static const char *const dest_name[] = { "xmm0", "rax", "rflags" };
+#define DEST_OF(n)                                                            \
+  (strncmp(n, "cvtt", 4) == 0 ? DEST_RAX                                      \
+   : (strncmp(n, "comis", 5) == 0 || strncmp(n, "ucomis", 6) == 0)           \
+       ? DEST_RFLAGS : DEST_XMM0)
+
+struct entry { const char *name; stub_t fn; int is_fma; enum dest dest; };
+#define ENT(n) { #n, hw_##n, strncmp(#n, "vf", 2) == 0, DEST_OF(#n) },
 static struct entry table[] = { STUBS(ENT) };
 #define NTABLE (sizeof table / sizeof table[0])
 
 static sigjmp_buf fault_env;
 static volatile uint64_t fault_dest;
 static volatile uint32_t fault_mxcsr;
-static volatile int fault_int_dest;
+static volatile enum dest fault_dest_kind;
+
+/* RFLAGS bits written by comis* and ucomis*: OF SF ZF AF PF CF. */
+#define RFLAGS_MASK 0x8D5ull
 
 static void on_sigfpe(int sig, siginfo_t *si, void *ctx) {
   (void)sig; (void)si;
   ucontext_t *uc = (ucontext_t *)ctx;
   fpregset_t fp = uc->uc_mcontext.fpregs;
   fault_mxcsr = fp->mxcsr;
-  if (fault_int_dest) {
+  if (fault_dest_kind == DEST_RAX) {
     fault_dest = (uint64_t)uc->uc_mcontext.gregs[REG_RAX];
+  } else if (fault_dest_kind == DEST_RFLAGS) {
+    fault_dest = (uint64_t)uc->uc_mcontext.gregs[REG_EFL] & RFLAGS_MASK;
   } else {
     uint64_t lo = fp->_xmm[0].element[0];
     uint64_t hi = fp->_xmm[0].element[1];
     fault_dest = lo | (hi << 32); /* element[] holds 32-bit words */
   }
   siglongjmp(fault_env, 1);
+}
+
+/* The MXCSR bits this CPU accepts (MXCSR_MASK from the fxsave image; 0
+ * there means the architectural default 0xFFBF). */
+static uint32_t mxcsr_mask(void) {
+  static uint8_t area[512] __attribute__((aligned(16)));
+  memset(area, 0, sizeof area);
+  __asm__ volatile("fxsave %0" : "=m"(area));
+  uint32_t m;
+  memcpy(&m, area + 28, 4);
+  return m ? m : 0xFFBFu;
 }
 
 static int have_fma(void) {
@@ -105,13 +134,14 @@ static __attribute__((noinline)) void run(const struct entry *e, uint64_t a,
   static uint32_t saved, out;
   static uint64_t r;
   __asm__ volatile("stmxcsr %0" : "=m"(saved));
-  fault_int_dest = e->int_dest;
+  fault_dest_kind = e->dest;
   if (sigsetjmp(fault_env, 1) == 0) {
     r = e->fn(a, b, c, in, &out);
     printf("R %llx %x\n", (unsigned long long)r, out);
   } else {
     __asm__ volatile("ldmxcsr %0" : : "m"(saved));
-    printf("F %llx %x\n", (unsigned long long)fault_dest, fault_mxcsr);
+    printf("F %s %llx %x\n", dest_name[e->dest], (unsigned long long)fault_dest,
+           fault_mxcsr);
   }
 }
 
@@ -123,6 +153,7 @@ int main(void) {
   sigemptyset(&sa.sa_mask);
   sigaction(SIGFPE, &sa, NULL);
   int fma_ok = have_fma();
+  uint32_t mx_ok = mxcsr_mask();
 
   char line[512];
   char op[64];
@@ -143,6 +174,10 @@ int main(void) {
       if (strcmp(op, table[i].name) == 0) { e = &table[i]; break; }
     if (!e || (e->is_fma && !fma_ok) || n != 5) {
       printf("E %s %s\n", !e ? "unknown-op" : (n != 5 ? "bad-args" : "no-fma"), op);
+      continue;
+    }
+    if (mx & ~(unsigned long long)mx_ok) {
+      printf("E bad-mxcsr %s\n", op);
       continue;
     }
     run(e, a, b, c, (uint32_t)mx & ~0x3Fu);

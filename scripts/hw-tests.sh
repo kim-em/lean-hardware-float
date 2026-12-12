@@ -13,3 +13,5 @@ seed=${SEED:-$(date +%s)}
 echo "seed=$seed (replay with SEED=$seed $0 $mode)"
 make -s -C tests/hw
 .lake/build/bin/hwdiff --model host --n "$n" --seed "$seed" --quiet
+# Known-answer cases with full expectations (NaN payloads, flags, traps).
+.lake/build/bin/hwdiff --model kat --envs default,unmask-ie --no-corpus --n 0 --quiet
