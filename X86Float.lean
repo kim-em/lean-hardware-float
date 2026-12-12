@@ -22,6 +22,8 @@ import X86Float.Theory.ClassTables
 import X86Float.Theory.Compare
 import X86Float.Theory.ToInt
 import X86Float.Theory.SqrtNoTie
+import X86Float.Theory.Identities
+import X86Float.Theory.SignLaws
 import X86Float.Theory.RoundInterval
 import X86Float.Theory.Scaling
 import X86Float.Theory.DoubleRounding
