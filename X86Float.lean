@@ -33,6 +33,7 @@ import X86Float.Theory.ErrorBounds
 import X86Float.Theory.Cells
 import X86Float.Theory.ClassTables
 import X86Float.Theory.NaNRel
+import X86Float.Theory.QuietNaN
 import X86Float.C.Permitted
 import X86Float.Theory.Compare
 import X86Float.Theory.ToInt

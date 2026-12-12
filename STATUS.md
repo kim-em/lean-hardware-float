@@ -41,11 +41,17 @@ Each first appeared on `main` in the PR for its milestone: PR #5
   (`X86Float/Theory/NaNRel.lean`; not `signbit`, `copysign` or the invalid
   flag). Every function runs fast code (`X86Float/Fast/C.lean`), except the
   Annex F unsigned conversions, which run the specification.
-- `X86Float.C.BinOp`/`UnOp`/`FmaPermitted` (`X86Float/C/Permitted.lean`):
-  the results C permits (equal to the x86 result, or any NaN when that is a
-  NaN). They come with evaluation functions `eval`, `eval_permitted`,
-  `permitted_iff`, `Permitted.congr` (compositional under `NaNRel`), and
-  `Double/Single.x86_permitted`.
+- `X86Float.C.BinOp`/`UnOp`/`FmaPermitted`/`ConvertPermitted`
+  (`X86Float/C/Permitted.lean`): the results C permits. For arithmetic,
+  `sqrt`, `fma`, conversions and `fmin`/`fmax` that is the x86 result, or any
+  *quiet* NaN when that is a NaN (`QuietRel`); `fmin`/`fmax` of `−0` and `+0`
+  permit either zero; `-x` and `fabs` are exact. They come with evaluation
+  functions `eval`, `eval_permitted` (resting on the x86 operations never
+  producing a signalling NaN, `X86Float/Theory/QuietNaN.lean`),
+  `permitted_iff`, `Permitted.congr` (compositional under `NaNRel`, except
+  `-x`/`fabs`), `Double/Single.x86_permitted`, and decidable
+  format-specialised predicates (`Double.BinPermitted`, …,
+  `Double.ToFloatPermitted`, `Single.ToDoublePermitted`).
 - Literals:
   - `F64.ofCLiteral?`, `F32.ofCLiteral?`, `ofCLiteral`,
     `F64/F32.ofSignedLiteral?`;
