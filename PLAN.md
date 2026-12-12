@@ -321,8 +321,10 @@ These facts are determined by those documents, not by any compiler.
     invalid.
   - **fma** is `round (a·b + c)` with a single rounding. The specification
     states every special case:
-    - `0 × ∞` is invalid, including when the addend is a quiet NaN, as the
-      SDM specifies for FMA3;
+    - `0 × ∞` is invalid when the addend is not a NaN. When the addend is
+      a NaN, the result is that NaN quieted, and invalid is raised only if
+      some operand is signalling (SDM Vol. 1 §14.5.2, Table 14-17; AMD
+      Zen 4 hardware agrees);
     - infinite cancellation (`∞ − ∞`);
     - NaN priority among three operands, per operand order;
     - the sign of an exact zero.
@@ -380,8 +382,9 @@ These facts are determined by those documents, not by any compiler.
   `round`, encode. Generic in format and mode, obviously correct, and
   slow.
 - **Fast implementation** for binary32 and binary64. Fixed-width integer
-  arithmetic handles the common case where both operands and the result
-  are normal, and everything else falls back to the reference. Specific
+  arithmetic handles every case it is proved for, at minimum the common
+  case where both operands and the result are normal; anything else falls
+  back to the reference. Specific
   requirements:
   - binary64 multiplication needs the full 106-bit significand product;
   - division and sqrt need justified remainder and sticky-bit
