@@ -41,6 +41,11 @@ Each first appeared on `main` in the PR for its milestone: PR #5
   (`X86Float/Theory/NaNRel.lean`; not `signbit`, `copysign` or the invalid
   flag). Every function runs fast code (`X86Float/Fast/C.lean`), except the
   Annex F unsigned conversions, which run the specification.
+- `X86Float.C.BinOp`/`UnOp`/`FmaPermitted` (`X86Float/C/Permitted.lean`):
+  the results C permits (equal to the x86 result, or any NaN when that is a
+  NaN). They come with evaluation functions `eval`, `eval_permitted`,
+  `permitted_iff`, `Permitted.congr` (compositional under `NaNRel`), and
+  `Double/Single.x86_permitted`.
 - Literals:
   - `F64.ofCLiteral?`, `F32.ofCLiteral?`, `ofCLiteral`,
     `F64/F32.ofSignedLiteral?`;
