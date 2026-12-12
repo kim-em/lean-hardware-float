@@ -16,7 +16,8 @@ inductive FaultKind where
   /-- Move a finite nonzero result one ulp (add one to the bit pattern). -/
   | ulp
   /-- Choose the wrong NaN payload: return another NaN operand's quieted
-  payload, or else flip the lowest payload bit. -/
+  payload, or else flip a payload bit.  The sign and quiet bit of the
+  result are kept and it stays a NaN, so only the payload is wrong. -/
   | nanPayload
   /-- Flip the precision (inexact) flag; if precision cannot be checked,
   flip invalid. -/
@@ -53,11 +54,17 @@ def FaultKind.apply (k : FaultKind) (m : Model) : Model := fun op c =>
     | some fd, some fs, some r =>
       if e.fault || !fd.isNaN r then e else
       let ops := [c.a, c.b, c.c].take op.arity
-      -- another NaN operand of the same format, quieted
+      let keep := fd.signBit ||| fd.quietBit
+      -- another NaN operand of the same format, quieted, whose sign and
+      -- quiet bit match the result but whose payload differs
       let alt := if fd.width == fs.width then
-          ops.find? (fun x => fs.isNaN x && (x ||| fs.quietBit) != r) |>.map (· ||| fs.quietBit)
+          ops.map (· ||| fs.quietBit) |>.find? fun x =>
+            fs.isNaN x && x != r && (x &&& keep) == (r &&& keep)
         else Option.none
-      { e with result := some (alt.getD (r ^^^ 1)) }
+      -- else flip the lowest payload bit, or the next one if flipping the
+      -- lowest would turn a signalling NaN into an infinity
+      let flipped := if fd.isNaN (r ^^^ 1) then r ^^^ 1 else r ^^^ 2
+      { e with result := some (alt.getD flipped) }
     | _, _, _ => e
   | .flag => (m op c).map fun e =>
     { e with flags := e.flags.map (· ^^^ 0x20) }
