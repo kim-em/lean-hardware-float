@@ -471,17 +471,50 @@ detected after rounding. A positive value below half the smallest
 subnormal gives `+0`, except under `up` (and `odd`), where it gives the
 smallest subnormal.
 
-### Implementation (`LitConv.ofDecimalImpl`, `LitConv.ofHexImpl`)
+### Implementation
 
-Compiled code runs these implementations through `@[csimp]`. They are
-proved equal to the specification for every format, mode, significand and
-exponent (`ofDecimalImpl_eq`, `ofHexImpl_eq`). They use only `Nat`
-arithmetic:
+Compiled code runs the following through `@[csimp]`. Every piece is proved
+equal to the specification for every format, mode, significand and
+exponent; no step uses host floating point.
+
+**Bounded scan** (`X86Float/Literal/Bounded.lean`). The public converters
+(`ofCLiteralWith`, `F64/F32.ofCLiteralWith?`, `F64/F32.ofSignedLiteral?`)
+run `…Impl` versions (`ofCLiteralWith_eq_impl`, …). These parse with
+`parseCFloatDs`, which keeps the significand as its digit characters
+(`Parse.chars_eq_ds`), and convert with `LitConv.decDigits` /
+`LitConv.hexDigits` (`decDigits_eq`, `hexDigits_eq`). Only the digits
+that can affect the rounding are read into an integer:
+- **Hex.** After leading zeros, keep `⌊p/4⌋ + 2` digits (15 for binary64)
+  and replace the rest by one sticky bit (`ofHex_fold`). The value's binade
+  `E` is at least `e + 4(n−1)`, so every rounding boundary, a multiple of
+  `2^(E−p)`, is a multiple of the dropped unit.
+- **Decimal.** With `n` significant digits and `D = e + n`, the value is in
+  `[10^(D−1), 10^D)`. If `8^(D−1) ≥ 2^(emax+1)` it overflows. If
+  `10^(−D) ≥ 2^(p−emin)` it is tiny: this is tested first with `8^(−D)`,
+  then exactly. Otherwise `D` is bounded, and `2^L ≤ 10^(D−1)` is computed
+  exactly (`lowExp`). The first `K = D − min(0, L − p)` digits are kept and
+  the rest become a sticky digit (`ofDecimal_fold`). The largest `K` is 807
+  for binary64 (at `D = −323`) and 132 for binary32. Significands of at most
+  19 digits skip all of this.
+
+**Clinger fast path** (`X86Float/Literal/Clinger.lean`). `ofDecimal` runs
+as `ofDecimalFast`. For binary64, `0 < m < 2^53` and `|e| ≤ 22`, both `m`
+and `10^|e|` are exact binary64 values. The result is then a single
+`F64.mulWith` / `F64.divWith`, compiled as the 64/128-bit `Fast`
+implementation, of `F64.ofUInt64With m` and a table entry for `10^|e|`.
+binary32 works the same way, with `m < 2^24` and `|e| ≤ 10`. One rounding of
+an exact product or quotient is one rounding of `m · 10^e`, flags included
+(`mul_exactBits`, `div_exactBits`, from `Spec.mul_finite` /
+`Spec.div_finite`). Hence `clinger_eq` holds, and
+`clinger_eq_ofDecimalImpl`: the fast path equals the exact fallback.
+
+**Exact fallback** (`LitConv.ofDecimalImpl`, `LitConv.ofHexImpl`;
+`ofDecimalImpl_eq`, `ofHexImpl_eq`). This uses only `Nat` arithmetic:
 - **Exact quotient.** `LitConv.roundQ f rm neg n d k` rounds
   `±n/d · 2^k` by shifts and one division with remainder
   (`roundQ_eq_round`). A decimal is `m·5^e · 2^e` or `m/5^t · 2^(-t)`.
-- **Fast path.** If `m < 2^64` and `|e| ≤ 27`, the conversion goes
-  straight to the exact quotient.
+  If `m < 2^64` and `|e| ≤ 27`, the conversion skips the estimates below
+  and goes straight to the exact quotient.
 - **Short cuts.** The magnitude is estimated from `⌊log₂ m⌋` and the
   written exponent, using `8^t ≤ 10^t`. If the estimate shows the value is
   at least `2^(emax+1)`, the result is an overflow (`round_of_huge`). If it
@@ -493,8 +526,7 @@ arithmetic:
   boundary of its binade lies on the grid `2^(E−p)·ℤ`, which is made of
   multiples of `10^s` for `s = min(0, Elow − p)`. The digits below `10^s`
   are therefore replaced by a single sticky digit (`round_eq_of_cell`,
-  `ofDecimal_fold`). For binary64 this keeps at most about 800 significant
-  digits.
+  `ofDecimal_fold`).
 - **Degenerate formats** (not `Format.WF`) round the exact rational
   directly, with no short cuts.
 

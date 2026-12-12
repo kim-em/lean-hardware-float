@@ -72,10 +72,36 @@ def scanDigits (b : Nat) : List Char → Nat → Nat → Nat × Nat × List Char
     if isDigit b c then scanDigits b cs (step b acc c) (n + 1) else (acc, n, c :: cs)
   | [], acc, n => (acc, n, [])
 
+/-- `acc · b^|ds| + numeral b ds`, fifteen digits at a time: each chunk is
+read with machine-word (`Nat` scalar) arithmetic, `15·log₂ 16 = 60` bits,
+and only the chunks are combined in big-integer arithmetic. -/
+def numeralChunks (b : Nat) (acc : Nat) (ds : List Char) : Nat :=
+  match ds with
+  | [] => acc
+  | c :: cs =>
+    let ck := (c :: cs).take 15
+    numeralChunks b (acc * b ^ ck.length + numeral b ck) ((c :: cs).drop 15)
+termination_by ds.length
+decreasing_by simp only [List.length_drop, List.length_cons]; omega
+
+theorem numeralChunks_eq (b acc : Nat) (ds : List Char) :
+    numeralChunks b acc ds = acc * b ^ ds.length + numeral b ds := by
+  fun_induction numeralChunks b acc ds with
+  | case1 acc => simp [numeral]
+  | case2 acc c cs ck ih =>
+    rw [ih]
+    have h1 := numeral_append b ((c :: cs).take 15) ((c :: cs).drop 15)
+    rw [List.take_append_drop] at h1
+    have h2 : (c :: cs).length = ((c :: cs).take 15).length + ((c :: cs).drop 15).length := by
+      simp only [List.length_take, List.length_drop, List.length_cons]; omega
+    show (acc * b ^ ((c :: cs).take 15).length + numeral b ((c :: cs).take 15)) * _ + _ = _
+    rw [h1, h2, Nat.pow_add, Nat.add_mul, Nat.mul_assoc, Nat.add_assoc]
+
 /-- `numeral b ds`, by halving: `O(M(n) log n)` instead of the quadratic
-digit-by-digit accumulation, for very long digit strings. -/
+digit-by-digit accumulation, for very long digit strings; the leaves (at
+most 128 digits) are read by `numeralChunks`. -/
 def numeralFast (b : Nat) (ds : List Char) : Nat :=
-  if ds.length ≤ 64 then numeral b ds
+  if ds.length ≤ 128 then numeralChunks b 0 ds
   else
     let k := ds.length / 2
     numeralFast b (ds.take k) * b ^ (ds.length - k) + numeralFast b (ds.drop k)
@@ -84,7 +110,7 @@ decreasing_by all_goals simp only [List.length_take, List.length_drop]; omega
 
 theorem numeralFast_eq (b : Nat) (ds : List Char) : numeralFast b ds = numeral b ds := by
   induction ds using numeralFast.induct with
-  | case1 ds h => rw [numeralFast]; simp only [h, ↓reduceIte]
+  | case1 ds h => rw [numeralFast]; simp only [h, ↓reduceIte, numeralChunks_eq, Nat.zero_mul, Nat.zero_add]
   | case2 ds h k ih1 ih2 =>
     rw [numeralFast]; simp only [h, ↓reduceIte]
     rw [ih1, ih2, ← List.length_drop, ← numeral_append, List.take_append_drop]

@@ -20,6 +20,8 @@ import X86Float.Literal.RoundNat
 import X86Float.Literal.RoundNatCorrect
 import X86Float.Literal.Convert
 import X86Float.Literal.ConvertCorrect
+import X86Float.Literal.Clinger
+import X86Float.Literal.Bounded
 import X86Float.Literal.Parse
 import X86Float.Literal.ParseCorrect
 import X86Float.Literal.API

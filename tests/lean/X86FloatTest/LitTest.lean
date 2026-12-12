@@ -661,6 +661,23 @@ def faultImpl (k : FaultKind) (fmt : Format) (r : Bits fmt × Flags) : Bits fmt 
   let (b, fl) := faultLit k (if fmt.width == 64 then 'd' else 'f') r.1.toNat r.2.toNat
   (BitVec.ofNat _ b, Flags.ofNat fl)
 
+/-- Inputs in (and just around) the Clinger fast path's range. -/
+def genClingerInput (f : Fmt) : Gen (Nat × Int) := do
+  let (pb, emax) := if f.p == 53 then (53, 22) else (24, 10)
+  let m ← randBits (1 + (← rand (pb + 1)))
+  let e ← randInt (-(emax + 1 : Nat)) (emax + 1 : Nat)
+  return (m, e)
+
+/-- A digit list for `m`, padded with `pad` digits (all zero, or random with
+a random tail) so that the digit converters fold; returns the digits and the
+exponent adjustment. -/
+def padDigits (hex : Bool) (m : Nat) : Gen (List Char × Nat) := do
+  let base := if hex then 16 else 10
+  let pad ← if ← coin 2 then pure 0 else rand 1200
+  let tail ← if ← coin 3 then pure (String.ofList (List.replicate pad '0')) else randDigits hex pad
+  let lead := String.ofList (List.replicate (← rand 3) '0')
+  return ((lead ++ String.ofList (Nat.toDigits base m) ++ tail).toList, pad)
+
 def runSpecVsImpl (r0 : Report) (count : Nat) (seed : UInt64) (fault : FaultKind := .none) :
     IO Report := do
   let mut r := r0
@@ -669,8 +686,32 @@ def runSpecVsImpl (r0 : Report) (count : Nat) (seed : UInt64) (fault : FaultKind
     for _ in [0:count] do
       let ((m, e), g') := (genSpecInput fm).run g
       let ((hm, he), g'') := (genSpecHexInput fm).run g'
-      g := g''
+      let ((cm, ce), g3) := (genClingerInput fm).run g''
+      let ((ds, dpad), g4) := (padDigits false m).run g3
+      let ((hs, hpad), g5) := (padDigits true hm).run g4
+      g := g5
       for rm in specModes do
+        -- the Clinger fast path (and the exact fallback) against the specification
+        r := r.check s!"spec-vs-fast-{nm}"
+        let spec := roundBits fmt rm ((cm : Rat) * (10 : Rat) ^ ce)
+        let fast := faultImpl fault fmt (LitConv.ofDecimalFast fmt rm cm ce)
+        if spec != fast then
+          r ← r.fail s!"[spec-vs-fast {nm}] m={cm} e={ce} {repr rm}: spec {toHex spec.1.toNat} {repr spec.2}, fast {toHex fast.1.toNat} {repr fast.2}"
+        -- the bounded digit converters against the specification
+        r := r.check s!"spec-vs-digits-{nm}"
+        let dm := Grammar.numeral 10 ds
+        let de := e - (dpad : Int)
+        let spec := roundBits fmt rm ((dm : Rat) * (10 : Rat) ^ de)
+        let impl := faultImpl fault fmt (LitConv.decDigits fmt rm ds de)
+        if spec != impl then
+          r ← r.fail s!"[spec-vs-digits {nm}] ds={String.ofList ds} e={de} {repr rm}: spec {toHex spec.1.toNat} {repr spec.2}, impl {toHex impl.1.toNat} {repr impl.2}"
+        r := r.check s!"spec-vs-digits-hex-{nm}"
+        let hdm := Grammar.numeral 16 hs
+        let hde := he - 4 * (hpad : Int)
+        let spec := roundBits fmt rm ((hdm : Rat) * (2 : Rat) ^ hde)
+        let impl := faultImpl fault fmt (LitConv.hexDigits fmt rm hs hde)
+        if spec != impl then
+          r ← r.fail s!"[spec-vs-digits hex {nm}] ds={String.ofList hs} e={hde} {repr rm}: spec {toHex spec.1.toNat} {repr spec.2}, impl {toHex impl.1.toNat} {repr impl.2}"
         r := r.check s!"spec-vs-impl-{nm}"
         let spec := roundBits fmt rm ((m : Rat) * (10 : Rat) ^ e)
         let impl := LitConv.ofDecimalImpl fmt rm m e

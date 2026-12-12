@@ -238,7 +238,10 @@ Notes:
   and round to odd have no C equivalent; they, and all six modes, are
   covered by the in-process cross-check of the specification
   (`roundBits` on the exact rational) against `LitConv.ofDecimalImpl` /
-  `ofHexImpl`.
+  `ofHexImpl`, the Clinger fast path `LitConv.ofDecimalFast` (inputs in
+  and around its range), and the bounded digit converters
+  `LitConv.decDigits` / `hexDigits` (significands padded with up to 1200
+  zero or random digits).
 * **binary16 and bfloat16** (PLAN.md, Testing 4).  `tests/half/half_oracle.c`
   (built by `make -C tests/half` to `.lake/half/half-oracle`) contains two
   oracles written independently of the Lean library and of each other:

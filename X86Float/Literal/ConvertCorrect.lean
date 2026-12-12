@@ -8,13 +8,15 @@ import X86Float.Literal.RoundNatCorrect
 /-!
 # Literal conversion: the implementation equals the specification
 
-* `LitConv.exactDec_eq`: the exact quotient path (and hence the fast path)
-  computes `ofDecimal`;
+* `LitConv.exactDec_eq`: the exact quotient path computes `ofDecimal`;
 * `LitConv.ofDecimalImpl_eq`: `ofDecimalImpl = ofDecimal`, covering the
   overflow and tininess short cuts (`round_of_huge`, `round_of_tiny`) and
   sticky digit folding (`round_eq_of_cell`);
 * `LitConv.ofHexImpl_eq`: `ofHexImpl = ofHex`;
-* `@[csimp]` lemmas, so compiled code runs the implementations.
+* `@[csimp]` for `ofHex`, so compiled code runs `ofHexImpl`.  Compiled
+  code runs `ofDecimal` as `ofDecimalFast` (the Clinger fast path, then
+  `ofDecimalImpl`), whose `@[csimp]` lemma is in
+  `X86Float/Literal/Clinger.lean`.
 -/
 
 namespace X86Float
@@ -330,19 +332,15 @@ theorem ofHexImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
     congr 2
     simp [signed, Rat.div_def, show (1 : Rat)⁻¹ = 1 from Rat.inv_eq_of_mul_eq_one (Rat.mul_one 1)]
 
-/-- Compiled code runs the implementation. -/
-@[csimp] theorem ofDecimal_eq_ofDecimalImpl : @ofDecimal = @ofDecimalImpl := by
+/-- `ofDecimal = ofDecimalImpl`.  (Not `@[csimp]`: compiled code runs
+`ofDecimalFast`, which adds the Clinger fast path; see
+`X86Float/Literal/Clinger.lean`.) -/
+theorem ofDecimal_eq_ofDecimalImpl : @ofDecimal = @ofDecimalImpl := by
   funext f rm m e; exact (ofDecimalImpl_eq f rm m e).symm
 
 /-- Compiled code runs the implementation. -/
 @[csimp] theorem ofHex_eq_ofHexImpl : @ofHex = @ofHexImpl := by
   funext f rm m e; exact (ofHexImpl_eq f rm m e).symm
-
-/-- The fast path agrees with the specification (it is the exact quotient
-path, `exactDec_eq`, which holds unconditionally). -/
-theorem fastPath_eq (f : Format) (rm : RoundingMode) (hf : f.WF) {m : Nat} {e : Int}
-    (_h : m < 2 ^ 64 ∧ e.natAbs ≤ 27) : exactDec f rm m e = ofDecimal f rm m e :=
-  exactDec_eq f rm m e (WF.one_le_p hf)
 
 end LitConv
 end X86Float

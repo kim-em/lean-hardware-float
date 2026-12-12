@@ -9,12 +9,17 @@ import X86Float.Literal.RoundNat
 # Literal conversion: implementation
 
 `ofDecimalImpl` and `ofHexImpl` compute `ofDecimal` / `ofHex` in exact
-natural-number arithmetic with bounded resources:
+natural-number arithmetic with bounded resources.  `ofDecimalImpl` is the
+exact big-integer fallback; the Clinger fast path in front of it (for
+binary64 and binary32) is in `X86Float/Literal/Clinger.lean`, and the
+bounded digit scanning that feeds both is in
+`X86Float/Literal/Bounded.lean`.
 
-* **fast path**: a significand below `2^64` with a written exponent of at
-  most 27 in magnitude goes straight to the exact quotient rounder
+* **small inputs**: a significand below `2^64` with a written exponent of
+  at most 27 in magnitude goes straight to the exact quotient rounder
   (`10^e = 5^e · 2^e`, so the divisor is `5^|e| < 2^64`), skipping the
-  magnitude estimates below;
+  magnitude estimates below (this is not a separate algorithm: it is the
+  same exact quotient);
 * **short cuts**: a value whose magnitude estimate (from `⌊log₂ m⌋` and the
   written exponent, using `8^e ≤ 10^e` and `10^t ≥ 8^t`) is at least
   `2^(emax+1)` rounds as an overflow, and one below `2^(emin-p)` (half the
@@ -73,7 +78,7 @@ def ofDecimalImpl (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f 
   -- degenerate formats (not `Format.WF`): no short cuts, round the exact rational
   if ¬ f.WF then roundBits f rm ((m : Rat) * (10 : Rat) ^ e) else
   if m = 0 then (encode (Value.zero (f := f) false), {}) else
-  -- fast path: small significand and exponent
+  -- small significand and exponent: the exact quotient directly
   if m < 2 ^ 64 ∧ e.natAbs ≤ 27 then exactDec f rm m e else
   let lm := Nat.log2 m
   if 0 ≤ e then
