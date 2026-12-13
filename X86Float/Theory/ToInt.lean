@@ -6,16 +6,21 @@ module
 
 public import X86Float.Ref.Correct
 public import X86Float.Theory.ToIntBasic
+public import IEEEFloat.Theory.ToInt
 
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+namespace X86Float.Spec
+export IEEEFloat.Spec (truncate_eq_iff truncate_of_nonneg truncate_of_nonpos truncate_of_rat_eq_int)
+end X86Float.Spec
 -- END GENERATED ALIASES
 
 /-!
 # Float to integer
 
-* `truncate` is truncation toward zero (`truncate_eq_iff`): for a finite
+* `truncate` is truncation toward zero (`truncate_eq_iff`, proved in the
+  core, `IEEEFloat.Theory.ToInt`, and exported here): for a finite
   value `q`, `t = truncate q` is the integer with `|t| ≤ |q| < |t| + 1`
   and the sign of `q` (or zero);
 * the specification form `toInt?` and the x86 form `cvtt` agree whenever
@@ -32,76 +37,6 @@ namespace Spec
 open RatPow
 
 variable {f : Format}
-
-/-! ## Truncation -/
-
-private theorem truncate_rat_sign_false {v : Value f} (h : v.sign = false) : 0 ≤ v.rat := by
-  rw [Ref.rat_eq, h]
-  have := Rat.mul_nonneg (Rat.natCast_nonneg (a := v.sig)) (Rat.le_of_lt (two_zpow_pos v.qexp))
-  simp [Value.signRat]; grind
-
-private theorem truncate_rat_sign_true {v : Value f} (h : v.sign = true) : v.rat ≤ 0 := by
-  rw [Ref.rat_eq, h]
-  have := Rat.mul_nonneg (Rat.natCast_nonneg (a := v.sig)) (Rat.le_of_lt (two_zpow_pos v.qexp))
-  simp [Value.signRat]; grind
-
-/-- For a nonnegative value, truncation is the floor. -/
-theorem truncate_of_nonneg {v : Value f} (h : 0 ≤ v.rat) : truncate f v = v.rat.floor := by
-  unfold truncate
-  cases hs : v.sign
-  · rfl
-  · have h0 : v.rat = 0 := Rat.le_antisymm (truncate_rat_sign_true hs) h
-    simp [h0]; decide
-
-/-- For a nonpositive value, truncation is `-⌊-q⌋` (the ceiling). -/
-theorem truncate_of_nonpos {v : Value f} (h : v.rat ≤ 0) :
-    truncate f v = -((-v.rat).floor) := by
-  unfold truncate
-  cases hs : v.sign
-  · have h0 : v.rat = 0 := Rat.le_antisymm h (truncate_rat_sign_false hs)
-    simp [h0]; decide
-  · rfl
-
-/-- The integer `t` is the truncation toward zero of the rational value `q`
-of `v` exactly when `|t| ≤ |q| < |t| + 1` with `t` of the sign of `q`
-(or zero); written without absolute values. -/
-theorem truncate_eq_iff (v : Value f) (t : Int) :
-    truncate f v = t ↔
-      (0 ≤ v.rat ∧ 0 ≤ t ∧ (t : Rat) ≤ v.rat ∧ v.rat < t + 1) ∨
-      (v.rat ≤ 0 ∧ t ≤ 0 ∧ v.rat ≤ t ∧ (t : Rat) < v.rat + 1) := by
-  constructor
-  · rintro rfl
-    by_cases h : 0 ≤ v.rat
-    · left
-      rw [truncate_of_nonneg h]
-      refine ⟨h, Rat.le_floor_iff.2 (by simpa using h), Rat.floor_le _, ?_⟩
-      have := Rat.lt_floor_add_one v.rat; simpa using this
-    · right
-      have h' : v.rat ≤ 0 := Rat.le_of_lt (Rat.not_le.1 h)
-      rw [truncate_of_nonpos h']
-      have h1 := Rat.floor_le (-v.rat)
-      have h2 := Rat.lt_floor_add_one (-v.rat)
-      have h3 : (0 : Int) ≤ (-v.rat).floor := Rat.le_floor_iff.2 (by simp; grind)
-      refine ⟨h', by omega, ?_, ?_⟩
-      · rw [Rat.intCast_neg]; grind
-      · rw [Rat.intCast_neg]; simp at h2; grind
-  · rintro (⟨h, _, h1, h2⟩ | ⟨h, _, h1, h2⟩)
-    · rw [truncate_of_nonneg h, floor_eq_of_bounds h1 h2]
-    · rw [truncate_of_nonpos h]
-      have : (-v.rat).floor = -t :=
-        floor_eq_of_bounds (by rw [Rat.intCast_neg]; grind) (by rw [Rat.intCast_neg]; grind)
-      omega
-
-/-- Truncation of an exact integer value is that integer. -/
-theorem truncate_of_rat_eq_int {v : Value f} {n : Int} (h : v.rat = n) : truncate f v = n := by
-  rw [truncate_eq_iff, h]
-  by_cases hn : 0 ≤ n
-  · left
-    have : (0 : Rat) ≤ n := by exact_mod_cast hn
-    exact ⟨this, hn, Rat.le_refl, by grind⟩
-  · right
-    have : (n : Rat) ≤ 0 := by exact_mod_cast (show n ≤ 0 by omega)
-    exact ⟨this, by omega, Rat.le_refl, by grind⟩
 
 /-- A *valid* conversion whose result is `INT_MIN = -2^(w-1)` has the same
 result bits as the integer indefinite value, but does not raise invalid. -/
