@@ -10,7 +10,7 @@
 
 ## Available
 
-- **Demo walkthrough:** `docs/DEMO.md`, with the runnable `tests/lean/X86FloatTest/Demo.lean`: the x86/A64 differences, theorems proved live, literals and printing, the test story, and the axiom audit.
+- **Demo walkthrough:** `docs/DEMO.md`, with the runnable `tests/lean/X86FloatTest/Demo.lean`: the x86/A64 differences, theorems proved live, literals and printing, the test story, and the axiom audit. Prepare with `lake test`.
 
 All of these are in `import X86Float`. Values are raw bit patterns:
 `BitVec 32` and `BitVec 64`, and `BitVec 16` for binary16 and bfloat16.
