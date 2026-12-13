@@ -13,6 +13,9 @@ import X86FloatTest.A64Kat
 import X86FloatTest.A64Examples
 import X86FloatTest.A64Traps
 import X86FloatTest.A64RefCheck
+import X86FloatTest.A64CView
+import X86FloatTest.A64CModuleUse
+import X86FloatTest.A64CNarrowImport
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
@@ -30,7 +33,9 @@ the A64 hardware driver's known answers (block `a64-kat`,
 outcomes (block `a64-traps`, `X86FloatTest.A64Traps`), and the A64
 reference implementation and the compiled A64 API (which runs it through
 `@[csimp]`) against the A64 specification (block `a64-ref`,
-`X86FloatTest.A64RefCheck`).  The inner blocks of
+`X86FloatTest.A64RefCheck`), and the AArch64 C view's compiled results
+against the core C contract (block `a64-c`, `X86FloatTest.A64CView`).  The
+inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
 
@@ -77,5 +82,6 @@ def main (args : List String) : IO UInt32 := do
       ("a64-tiny", Tiny.A64Test.run cfg), ("a64-kat", A64.checkKat cfg.fault cfg.quiet),
       ("a64-examples", A64.checkExamples cfg.fault cfg.quiet),
       ("a64-traps", A64.checkTraps cfg.quiet),
-      ("a64-ref", A64.checkRef cfg.fault cfg.quiet cfg.maxReport)]
+      ("a64-ref", A64.checkRef cfg.fault cfg.quiet cfg.maxReport),
+      ("a64-c", A64C.checkC cfg.fault cfg.quiet cfg.maxReport)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

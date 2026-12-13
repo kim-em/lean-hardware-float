@@ -6,6 +6,7 @@ module
 
 public import X86Float.API
 public import IEEEFloat.C.Basic
+public import IEEEFloat.C.NaNRel
 
 @[expose] public section
 
@@ -14,17 +15,25 @@ public import IEEEFloat.C.Basic
 private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.C.fmax.eq_1
   have := @IEEEFloat.C.fmin.eq_1
+  have := @IEEEFloat.C.NaNRel.eq_1
   have := @IEEEFloat.C.copysign.eq_1
+  have := @IEEEFloat.C.instDecidableNaNRel.eq_1
   trivial
 namespace X86Float.C
-export IEEEFloat.C (copysign fmax fmin fmax.eq_1 fmin.eq_1 copysign.eq_1)
+export IEEEFloat.C (NaNRel copysign fmax fmin instDecidableNaNRel fmax.eq_1 fmin.eq_1 NaNRel.eq_1)
+export IEEEFloat.C (copysign.eq_1 instDecidableNaNRel.eq_1)
 end X86Float.C
+namespace X86Float.C.NaNRel
+export IEEEFloat.C.NaNRel (refl symm trans)
+end X86Float.C.NaNRel
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
 change what `unfold` does in importing modules.) -/
+theorem X86Float.C.NaNRel.eq_def : type_of% @IEEEFloat.C.NaNRel.eq_1 := @IEEEFloat.C.NaNRel.eq_1
 theorem X86Float.C.copysign.eq_def : type_of% @IEEEFloat.C.copysign.eq_1 := @IEEEFloat.C.copysign.eq_1
 theorem X86Float.C.fmax.eq_def : type_of% @IEEEFloat.C.fmax.eq_1 := @IEEEFloat.C.fmax.eq_1
 theorem X86Float.C.fmin.eq_def : type_of% @IEEEFloat.C.fmin.eq_1 := @IEEEFloat.C.fmin.eq_1
+theorem X86Float.C.instDecidableNaNRel.eq_def : type_of% @IEEEFloat.C.instDecidableNaNRel.eq_1 := @IEEEFloat.C.instDecidableNaNRel.eq_1
 -- END GENERATED ALIASES
 
 /-!
@@ -154,25 +163,6 @@ theorem toUIntAnnexF_of_toInt? (w : Nat) {a : Bits f} {t : Int}
     (h : Spec.toInt? f 0 (2 ^ w - 1) a = some t) :
     (toUIntAnnexF w a).1 = BitVec.ofNat w t.toNat ∧ (toUIntAnnexF w a).2.invalid = false := by
   unfold toUIntAnnexF; rw [h]; exact ⟨rfl, rfl⟩
-
-/-- The payload-agnostic NaN relation: bit-equal, or both NaNs of the
-format (any sign, payload and kind).  Computing up to it is sound only for
-operations that respect it (see the module documentation and
-`X86Float/Theory/NaNRel.lean`). -/
-def NaNRel (a b : Bits f) : Prop := a = b ∨ (a.isNaN = true ∧ b.isNaN = true)
-
-instance (a b : Bits f) : Decidable (NaNRel a b) := inferInstanceAs (Decidable (_ ∨ _))
-
-theorem NaNRel.refl (a : Bits f) : NaNRel a a := Or.inl rfl
-
-theorem NaNRel.symm {a b : Bits f} : NaNRel a b → NaNRel b a
-  | .inl h => .inl h.symm
-  | .inr ⟨ha, hb⟩ => .inr ⟨hb, ha⟩
-
-theorem NaNRel.trans {a b c : Bits f} : NaNRel a b → NaNRel b c → NaNRel a c
-  | .inl h, h' => h ▸ h'
-  | .inr ⟨ha, _⟩, .inl h => .inr ⟨ha, h ▸ ‹b.isNaN = true›⟩
-  | .inr ⟨ha, _⟩, .inr ⟨_, hc⟩ => .inr ⟨ha, hc⟩
 
 end Generic
 

@@ -60,7 +60,7 @@ jobs:
         run: ./scripts/audit.sh
       - name: Fault injection (tiny-format oracle)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh tiny-spec a64-kat a64-examples a64-tiny a64-ref
+        run: ./scripts/fault-injection.sh tiny-spec a64-kat a64-examples a64-tiny a64-ref a64-c
       - name: Build strtod/strtof and shortest-printing oracles
         run: make -C tests/literals
       - name: Build literal tests

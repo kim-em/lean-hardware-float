@@ -51,6 +51,8 @@ open AArch64Float
 #eval F32.minnmWith { fz := true } 0x7FC00000#32 0x00000001#32   -- (+0, IDC): the subnormal is flushed
 #eval F64.cvtnu32With Env.default 0x41EFFFFFFFF00000#64       -- (0xffffffff, IOC): saturates
 #eval F32.toF16With { ahp := true } 0x7F800000#32            -- (0x7fff, IOC): alternative half
+#eval C.Double.fmin 0x7FF8000000000000#64 0x3FF0000000000000#64  -- C fmin is fminnm: 0x3ff0000000000000
+#eval C.Double.toInt32AnnexF 0x7FF8000000000000#64           -- (0x00000000, IOC): (int)NaN saturates
 ```
 
 The package has three libraries:
@@ -74,7 +76,10 @@ The layers of `X86Float`:
 | Theory and consumer facts | `X86Float/Theory/`, `X86Float/Consumer/` | characterisation, exactness, scaling, double rounding, class tables, consumer instruction sequences |
 
 The AArch64 specification follows the Arm ARM (DDI 0487) pseudocode; its
-rules and bit examples are in `docs/SPEC.md` §18.  The x86 specification follows the Intel SDM throughout, including FMA
+rules and bit examples are in `docs/SPEC.md` §18, and its C view
+(`AArch64Float.C`: the C operations as single A64 instructions, proved to
+give results the core C contract permits, and the consumer facts of
+`AArch64Float.Consumer`) in §19.  The x86 specification follows the Intel SDM throughout, including FMA
 `0 × ∞ + qNaN` (the quiet NaN `z`, no invalid; Vol. 1 Table 14-17), where
 AMD Zen 4 hardware agrees.
 

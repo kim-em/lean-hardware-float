@@ -90,6 +90,11 @@ a64-tiny | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-
 # The A64 reference implementation and the compiled A64 API against the
 # A64 specification (lake test block `a64-ref`; the fault acts on Ref and the API).
 a64-ref | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-ref
+# The compiled results of the AArch64 C view against the core C contract (lake
+# test block `a64-c`).  The contract permits any quiet NaN where a NaN is
+# expected, so `nan` changes only the payload of a NaN result of `-x` and
+# `fabs`, which must keep it exactly.
+a64-c | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-c
 # A64 hardware differential tests (`a64hwdiff`, needs the A64 driver
 # tests/hw/a64 on an AArch64 host: the arm64 CI job).  One line per model,
 # each must detect every applicable fault on its own: the reference

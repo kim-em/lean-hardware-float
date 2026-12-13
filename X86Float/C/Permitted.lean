@@ -490,9 +490,9 @@ theorem BinOp.zeroTie_congr (op : BinOp) {a a' b b' : Bits f}
   unfold BinOp.zeroTie
   by_cases hza : a.isZero = true
   · by_cases hzb : b.isZero = true
-    · rw [← ha.eq_of_isZero hza, ← hb.eq_of_isZero hzb]
-    · simp [hzb, ← hb.isZero_eq]
-  · simp [hza, ← ha.isZero_eq]
+    · rw [← (NaNRel.eq_of_isZero ha hza), ← (NaNRel.eq_of_isZero hb hzb)]
+    · simp [hzb, ← NaNRel.isZero_eq hb]
+  · simp [hza, ← NaNRel.isZero_eq ha]
 
 /-- Compositionality: a result permitted on `NaNRel`-related operands is
 permitted. The related operands `a'`, `b'` must not be signalling NaNs, since
@@ -509,7 +509,7 @@ theorem BinOp.Permitted.congr (hf : f.WF) {op : BinOp} {a a' b b' r : Bits f}
   by_cases ht : op.zeroTie a b = true
   · rw [ite_eq_left ht]; rw [ite_eq_left (BinOp.zeroTie_congr op ha hb ▸ ht)] at h
     have hz := op.isZero_of_zeroTie ht
-    rw [ha.eq_of_isZero hz.1, hb.eq_of_isZero hz.2]; exact h
+    rw [(NaNRel.eq_of_isZero ha hz.1), (NaNRel.eq_of_isZero hb hz.2)]; exact h
   · rw [ite_eq_right ht]; rw [ite_eq_right (BinOp.zeroTie_congr op ha hb ▸ ht)] at h
     exact QuietRel.congr h ((Agree.nanRel (BinOp.eval_agree hf op a' b')).symm.trans
       ((BinOp.eval_congr hf op ha hb).symm.trans (Agree.nanRel (BinOp.eval_agree hf op a b))))
@@ -880,6 +880,9 @@ end IEEEFloat.C.ConvertPermitted
 namespace IEEEFloat.C.FmaPermitted
 export X86Float.C.FmaPermitted (congr)
 end IEEEFloat.C.FmaPermitted
+namespace IEEEFloat.C.NaNRel
+export X86Float.C.NaNRel (eq_of_isZero isZero_eq)
+end IEEEFloat.C.NaNRel
 namespace IEEEFloat.C.QuietRel
 export X86Float.C.QuietRel (congr nanRel self)
 end IEEEFloat.C.QuietRel
