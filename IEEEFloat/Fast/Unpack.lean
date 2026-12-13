@@ -31,6 +31,26 @@ the policy does not flush the format, or the operand is normal. -/
 @[inline] def unflushedU (P : Policy) (f : Format) (be : UInt64) : Bool :=
   (P.flushInput f).isNone || be != 0
 
+/-- The fast-path guard of a two-operand operation: both operands finite,
+nonzero and left alone by input flushing. -/
+@[inline] def fastGuard2 (P : Policy) (f : Format) (C : Consts) (ua ub : UInt64) : Bool :=
+  let bea := bexpU C ua
+  let beb := bexpU C ub
+  finNZ C bea (fracU C ua) && finNZ C beb (fracU C ub) && (unflushedU P f bea && unflushedU P f beb)
+
+/-- The fast-path guard of a one-operand operation. -/
+@[inline] def fastGuard1 (P : Policy) (f : Format) (C : Consts) (ua : UInt64) : Bool :=
+  let bea := bexpU C ua
+  finNZ C bea (fracU C ua) && unflushedU P f bea
+
+/-- The fast-path guard of a three-operand operation. -/
+@[inline] def fastGuard3 (P : Policy) (f : Format) (C : Consts) (ux uy uz : UInt64) : Bool :=
+  let bx := bexpU C ux
+  let by_ := bexpU C uy
+  let bz := bexpU C uz
+  finNZ C bx (fracU C ux) && finNZ C by_ (fracU C uy) && finNZ C bz (fracU C uz) &&
+    (unflushedU P f bx && unflushedU P f by_ && unflushedU P f bz)
+
 section
 variable {f : Format}
 

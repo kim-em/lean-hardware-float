@@ -128,10 +128,7 @@ that input flushing leaves alone, the reference `Ref.add P` / `Ref.sub P`
 otherwise. -/
 @[inline] def addUP (P : Policy) (f : Format) (C : Consts) (rm : RoundingMode) (ua ub : UInt64)
     (negB : Bool) : UInt64 × Flags :=
-  let bea := bexpU C ua
-  let beb := bexpU C ub
-  if finNZ C bea (fracU C ua) && finNZ C beb (fracU C ub) &&
-      (unflushedU P f bea && unflushedU P f beb) then
+  if fastGuard2 P f C ua ub then
     addFinW C P.tininess P.exactTinyUnderflow (P.flushOutput f) P.denormalOperand rm ua ub negB
   else
     let r := (if negB then Ref.sub P f rm else Ref.add P f rm)
@@ -397,12 +394,9 @@ theorem addUP_eq (P : Policy) (hN : P.nan.Lawful) (hf : Good f) (rm : RoundingMo
       simp only [hn, hda, hdb, Spec.sumZeroSign, isZero_finite_nz hza, Bool.false_and, ite_false,
         Bool.false_eq_true, denormalFlag_finite P hda hdb]
   unfold addUP
-  simp only
-  by_cases hg : (finNZ (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64) (fracU (Consts.of f) a.toNat.toUInt64) &&
-      finNZ (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) (fracU (Consts.of f) b.toNat.toUInt64) &&
-      (unflushedU P f (bexpU (Consts.of f) a.toNat.toUInt64) && unflushedU P f (bexpU (Consts.of f) b.toNat.toUInt64))) = true
+  by_cases hg : fastGuard2 P f (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64 = true
   · rw [if_pos hg]
-    simp only [Bool.and_eq_true] at hg
+    simp only [fastGuard2, Bool.and_eq_true] at hg
     exact key hg.1.1 hg.1.2 hg.2.1 hg.2.2
   · rw [if_neg hg]
     cases negB <;> simp [toU_toNat hf]
