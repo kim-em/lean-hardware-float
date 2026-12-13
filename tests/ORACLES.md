@@ -25,6 +25,7 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | Hardware, AArch64 (`tests/hw/a64`, real A64 instructions) | yes | yes | yes | all six cumulative flags (`IOC DZC OFC UFC IXC IDC`), as accumulated onto a supplied starting FPSR | yes: the saturated integer, and the zero-extension of a `W` write | `NZCV` of `fcmp`/`fcmpe` (in place of the x86 triple) | yes, where the FPCR trap enables stick: trap taken, destination (`v0`, `x0` or `NZCV`) unwritten, FPSR at the trap; otherwise reported as unsupported, never as a pass | every FPCR setting of `RMode FZ FZ16 DN AHP` and the trap enables, with `AH FIZ NEP` = 0 | yes: the hardware oracle for AArch64 (Integer column: saturated values; flags column: FPSR; comparison column: `NZCV`) |
 | Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only | yes, on AArch64 hardware (`a64hwdiff --model host`): `fadd fsub fmul fdiv fsqrt` at S and D, `fcvt` S↔D, `scvtf`/`ucvtf` to S and D; FPCR = 0, non-NaN result bits only |
 | Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes | yes: `lake test` block `a64-tiny`, under the AArch64 policy (tininess before rounding, flushing, `DN`) |
+| A64 `bfcvt` oracle (`A64BFOracle.lean`, the Arm ARM `FPConvertBF` on natural numbers; `lake test` block `a64-bfcvt`, `a64bfcvt spec`, `a64bfcvt hw`) | yes | yes (`FPConvertNaN`, default NaN) | yes | all six cumulative flags in the A64 FPSR layout (`IOC OFC UFC IXC IDC`; `DZC` never raised) | n/a | n/a | yes (spec mode): the trap reported (first enabled exception in pseudocode order) and the FPSR written, for the default `TrapImpl` | every FPCR value of `RMode FZ FZ16 DN AHP` and the trap enables | yes: the A64-only bfloat16 operation |
 | Core C contract on the AArch64 C view (`lake test` block `a64-c`, decidable `IEEEFloat.C.*Permitted`) | yes, against the target-independent reference (round to nearest) | no: any quiet NaN where the reference is a NaN | yes (either zero for an `fmin`/`fmax` zero tie) | `fmin`/`fmax`: only invalid, and only for a signalling NaN (`MinMaxFlagsOK`); Annex F conversions to integers: invalid exactly when out of range, no inexact for an integral operand, no divide-by-zero, overflow, underflow; integer to floating: every flag equal to the reference `Spec.ofInt refPolicy` (API forms) | the value only where the conversion is defined (any value with invalid otherwise) | n/a | | FPCR = 0; integer to floating through the API also with `RMode` RP, RM, RZ and `FZ`, `FZ16`, `UFE`, `DN` set | yes: the C view on A64 (`AArch64Float.C`), compiled |
 | Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding | yes: `testfloat --arch a64 [--model ref]` (`--model ref` is rejected without `--arch a64`, as for `refcheck`), `-tininessbefore`; the four `RMode` settings (no round-to-odd), float-to-integer in each conversion's own rounding; invalid of `0 × ∞ + qNaN` compared (A64 raises it); IDC and `NZCV` not compared |
 | Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ | yes: `refcheck --arch a64 [--model ref]`, the four `RMode` settings with `FZ DN AHP` clear; softfloat-lean-code with an AArch64 specialization (tininess before rounding, invalid for `0 × ∞ + qNaN`); FloatLib with UFC not compared (it detects tininess after rounding) |
@@ -224,7 +225,8 @@ Notes:
     the four `RMode` settings.  Compared as above, with the FPSR flags
     mapped to the MXCSR layout (IOC, DZC, OFC, UFC, IXC; IDC dropped).
     Not cross-checked: `fneg fabs`, `fmin fmax fminnm fmaxnm`,
-    `fcmp fcmpe`, `bfcvt` (no oracle operation).
+    `fcmp fcmpe`, `bfcvt` (no oracle operation; `bfcvt` has its own
+    oracle, *A64 `bfcvt`* below).
   Both libraries are run in CI (`reference-libraries` job), but since one is
   validated against the other they count as a single oracle.
 * **Shortest printing.** `tests/literals/shortest_oracle.c` (built by
@@ -505,6 +507,81 @@ Notes:
     a nightly shard about 100 minutes (`ref` FPCR = 0: 60, directed: 18,
     `spec` 6, `api` 4, `host` 3.5, settings 8), under the 300-minute job
     timeout and GitHub's 6-hour limit even at half the measured speed.
+* **A64 `bfcvt`** (PLAN.md, milestone 16).  `bfcvt` is the only A64
+  bfloat16 instruction in scope: its operand is binary32, so its whole
+  input space is the 2^32 binary32 patterns, and there are no bfloat16
+  operand pairs on A64 (the format-generic bfloat16 arithmetic, unary
+  inputs and operand pairs are swept against the `tests/half` oracle by
+  milestone 9, above).  The oracle `X86FloatTest.A64.BFOracle`
+  (`tests/lean/X86FloatTest/A64BFOracle.lean`) transcribes `FPConvertBF`,
+  `FPUnpack`, `FPConvertNaN` and `FPRoundBase` with `isbfloat16` step by
+  step on natural numbers (it imports nothing from the library), with the
+  exceptions in pseudocode order and the trap taken at the first enabled
+  one (the library's default `TrapImpl`: report that one, write the
+  untrapped flags raised); its own known answers (the three hardware
+  self-check cases and the bit examples of docs/SPEC.md §20) are checked
+  first.  Models (`A64BFCvt.lean`): `api` (`F32.toBF16With env`, or
+  `F32.toBF16Env env` with a trap enable set, and under FPCR = 0 also
+  `F32.toBF16`), `api-env` (`F32.toBF16Env` always), `ref`, `spec`.
+  Compared: the bfloat16 result and the six flags exactly, or the trap
+  cause and the FPSR written.  Input sets: `all` (2^32) and `edge` (the
+  2^25 operands with exponent field 0 or 255; `FZ` and `DN` act on no
+  other operand, `Spec.bfcvt_fz_of_not_subnormal`,
+  `Spec.bfcvt_dn_of_not_isNaN`).
+  - `lake test` block `a64-bfcvt` (about 2.7·10^6 comparisons, 3.5 s on
+    4 cores): every bfloat16 value as `hi <<< 16` with eight low halves
+    (`api`, RN) and four (`api` RP RM RZ, `ref` RN); a stride through the
+    edge set plus the subnormal and NaN extremes and 4000 random operands
+    biased to the edge exponents in 32 control settings (the four `RMode`
+    settings with nothing, `FZ`, `DN`, both, `FZ16`, `AHP`, `AHP` and
+    `FZ16`, all of them; `api` and `ref`) and 13 trap settings (`api`,
+    `api-env`, `ref`); `spec` on a sample in 7 settings.  A fault variant
+    is applied to the library models and must be detected by each.
+  - `a64bfcvt spec` (nightly job `a64-bfcvt-sweeps`, 8 shards,
+    `scripts/a64-bfcvt-tests.sh`): all 2^32 operands in FPCR 0, RP, RM, RZ
+    and with all five trap enables (`9F00`), and the edge set in 24
+    settings (`FZ`, `DN`, `FZ`+`DN` in each `RMode`; `FZ16`, `AHP`, all
+    controls; `IOE`, `UFE`, `OFE`, `IXE`, `IDE`, `FZ`+`UFE`, `FZ`+`IDE`,
+    all traps with `FZ`+`DN`, all traps in RZ).  Cost: about 3.3 µs per
+    operand on one core, the oracle included, with `Ref` behind the API
+    (measured on an x86 build host: `api` and `ref` 3.3 µs, `spec` 4.9 µs,
+    `api` under FPCR = 0 8.7 µs since it also checks the default
+    projection), so
+    one 2^32 sweep is about 4 core-hours (10.4 under FPCR = 0) and the
+    night's set about 27 core-hours, 8 shards of about 50 minutes on a
+    4-core runner.  Too slow
+    for every push, so it is nightly; with milestone 13's fast `bfcvt`
+    behind the API the same sweeps become much cheaper.
+  - `a64bfcvt hw` (the driver's binary `sweep bfcvt`, one driver process
+    per shard): the hardware against the oracle on every record (whole
+    64-bit destination, FPSR flags, trap status), and against the library
+    on every `--lib-stride`-th operand; exactly the declared number of
+    records must arrive (fewer, or any byte after them, is an
+    infrastructure error, exit 3), and a CPU without `FEAT_BF16` gives
+    `SKIP`, exit 77.  `--fault` mutates only the library predictions (the
+    oracle's stay clean), so the hardware fault lines detect faults through
+    the library comparison alone.  `scripts/a64-bfcvt-hw.sh` runs it
+    on an AArch64 host with `FEAT_BF16`: `a64hwdiff --ops bfcvt` in every
+    non-trap setting (`ref`), the four `RMode` settings (`spec`, `api`), the
+    known answers and the trap settings whose enables stick (the driver's
+    `traps` mask; none on Graviton4, so that run is logged as skipped);
+    the edge set in 15 settings; all
+    2^32 operands in RP, RM, RZ and RN (RN is also milestone 13's
+    `a64sweep --op bfcvt`, against the API).  `tests/hw/a64/bfcvt-fixture.py`
+    is a stand-in for the driver's `sweep bfcvt` (not an oracle), for
+    testing the harness on any machine (defects `wrong short extra trap
+    nobf16`).  On a Graviton4 (8 cores) `a64-bfcvt-hw.sh all` takes about
+    18 minutes: steps 1 to 3 about 30 s, each 2^32 sweep about 4 to 5
+    minutes.  Its run found no mismatches in 4 · 2^32 + 15 · 2^25
+    operands (1.77 · 10^10 records) and 2.9 · 10^6 `a64hwdiff` commands.
+  - Fault lines: `a64-bfcvt` (`ulp nan flag zerosign`), `a64bfcvt-hi`
+    (`ulp nan flag`: the largest finites in RZ, infinity, the first NaNs),
+    `a64bfcvt-edge` (`nan flag zerosign`: flushed subnormals and default
+    NaNs under `FZ`+`DN`), and the same two slices on hardware
+    (`a64bfcvt-hw-hi`, `a64bfcvt-hw-edge`, the arm64 job, the fault on
+    the library predictions on every 16th operand; skipped without
+    `FEAT_BF16`).  No `swap`
+    (one operand).
 * **A64 reference implementation against the specification.** `lake
   test` block `a64-ref` (`A64RefCheck.lean`) runs every op of the driver
   protocol through `spec`, `ref` and `api` without hardware, on the corpus

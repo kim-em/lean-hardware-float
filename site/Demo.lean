@@ -189,6 +189,31 @@ in `docs/SPEC.md`
   (0x00800000#32, { underflow := true, precision := true })
 ```
 
+*bfloat16 on Arm.* `bfcvt` converts a single to bfloat16. It uses the
+FPCR's rounding mode, `FZ` and `DN`. It ignores `FZ16` and `AHP`, which
+control half precision only. The single subnormal 2⁻¹³³ (`0x00010000`)
+converts exactly to the bfloat16 subnormal `0x0001`. With `FZ16` and `AHP`
+set the result is the same. With `FZ` set the input is flushed to zero and
+input denormal is raised. `AArch64Float/Theory/BFCvt.lean` proves these
+facts for all inputs (`docs/SPEC.md` §20).
+
+```lean (name := out5)
+#eval AArch64Float.F32.toBF16With { fz16 := true, ahp := true } 0x00010000#32
+#eval AArch64Float.F32.toBF16With { fz := true } 0x00010000#32
+```
+```leanOutput out5
+(0x0001#16,
+ { invalid := false, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
+```
+```leanOutput out5
+(0x0000#16,
+ { invalid := false, denormal := true, divByZero := false, overflow := false, underflow := false, precision := false })
+```
+```lean -show
+#guard AArch64Float.F32.toBF16With { fz16 := true, ahp := true } 0x00010000#32 == (0x0001#16, {})
+#guard AArch64Float.F32.toBF16With { fz := true } 0x00010000#32 == (0x0000#16, { denormal := true })
+```
+
 # Theorems
 %%%
 tag := "theorems"
@@ -416,6 +441,11 @@ says exactly which parts of an outcome each oracle compares.
   integer in each instruction's own rounding.
 - *Reference libraries*: softfloat-lean-code and FloatLib, in x86 and A64
   forms.
+- *A64 `bfcvt`* (Graviton4): all 2³² binary32 inputs in each of the four
+  rounding modes, and the zeros, subnormals, infinities and NaNs under
+  `FZ`, `DN`, `FZ16` and `AHP`, with no mismatches against an independent
+  oracle transcribed from the Arm ARM. The same oracle checks every input
+  in software each night.
 - *binary16 and bfloat16*: sweeps of all 2³² operand pairs of
   `add sub mul div` and every binary32 source of the narrowing, in both
   formats and all six modes, against the `tests/half` oracle, one slice a
@@ -426,7 +456,7 @@ says exactly which parts of an outcome each oracle compares.
 - *`lake test`* (no external tools): exhaustive tiny formats against a
   brute-force oracle under both policies, the compiled API against `Ref` in
   all six modes, the bit examples of `docs/SPEC.md`, and the C view against
-  the C contract: 19813648 checks in all.
+  the C contract, and `bfcvt` against its oracle: 22490099 checks in all.
 
 And the harnesses aren't vacuous: fault injection breaks the models on
 purpose (an ulp off, a wrong NaN payload, a flipped flag, a flipped zero sign,
