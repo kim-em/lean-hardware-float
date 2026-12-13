@@ -427,11 +427,7 @@ operand. -/
 alone, the reference `Ref.fma P` otherwise. -/
 @[inline] def fmaUP (P : Policy) (f : Format) (C : Consts) (rm : RoundingMode) (ux uy uz : UInt64) :
     UInt64 × Flags :=
-  let bex := bexpU C ux
-  let bey := bexpU C uy
-  let bez := bexpU C uz
-  if finNZ C bex (fracU C ux) && finNZ C bey (fracU C uy) && finNZ C bez (fracU C uz) &&
-      (unflushedU P f bex && unflushedU P f bey && unflushedU P f bez) then
+  if fastGuard3 P f C ux uy uz then
     fmaFinW C P.tininess P.exactTinyUnderflow (P.flushOutput f) P.denormalOperand rm ux uy uz
   else
     let r := Ref.fma P f rm (BitVec.ofNat _ ux.toNat) (BitVec.ofNat _ uy.toNat) (BitVec.ofNat _ uz.toNat)
@@ -622,10 +618,10 @@ theorem fmaUP_eq (P : Policy) (hN : P.nan.Lawful) (hf : Good f) (rm : RoundingMo
       (fmaUP P f (Consts.of f) rm x.toNat.toUInt64 y.toNat.toUInt64 z.toNat.toUInt64).2) =
       Ref.fma P f rm x y z := by
   unfold fmaUP
-  simp only
-  split
-  · rename_i h
-    simp only [Bool.and_eq_true] at h
+  by_cases hg : fastGuard3 P f (Consts.of f) x.toNat.toUInt64 y.toNat.toUInt64 z.toNat.toUInt64 = true
+  · rw [ite_eq_left hg]
+    have h := hg
+    simp only [fastGuard3, Bool.and_eq_true] at h
     obtain ⟨⟨⟨h1, h2⟩, h3⟩, ⟨h4, h5⟩, h6⟩ := h
     obtain ⟨hdx, -, hnzx⟩ := finNZ_spec hf x h1
     obtain ⟨hdy, -, hnzy⟩ := finNZ_spec hf y h2
@@ -651,7 +647,8 @@ theorem fmaUP_eq (P : Policy) (hN : P.nan.Lawful) (hf : Good f) (rm : RoundingMo
       show (Value.finite y.sign y.bexp y.frac : Value f).sign = y.sign from rfl]
     simp only [hp0, decide_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
     rfl
-  · simp [toU_toNat hf]
+  · rw [ite_eq_right hg]
+    simp [toU_toNat hf]
 end
 
 end Fast
