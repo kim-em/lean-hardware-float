@@ -27,8 +27,10 @@ program can produce different bits on the two.
 
 [lean-hardware-float](https://github.com/kim-em/lean-hardware-float) is a bit-exact
 Lean 4 specification of IEEE 754 binary floating point on both. On x86-64 it
-models the scalar SSE, SSE2 and FMA3 instructions with MXCSR. On AArch64 it
-models A64 scalar floating point with FPCR and FPSR. It specifies result
+models the scalar SSE, SSE2 and FMA3 instructions for arithmetic, square
+root, min and max, comparison and conversion, with MXCSR. On AArch64 it
+models the same groups of A64 scalar instructions, with FPCR and FPSR.
+Estimates and round-to-integral are out of scope on both. It specifies result
 bits, NaN payloads, zero signs and all the sticky flags. It depends only on
 Lean core and `Std`.
 
@@ -158,9 +160,9 @@ result bits would coincide, and only the flags would differ. On x86,
     (0x7FF8000000000000#64, { invalid := true })
 ```
 
-*Tininess, before or after rounding.* Convert the double $`2^{-126} - 2^{-152}`$
+*Tininess, before or after rounding.* Convert the double $`2^{-126} - 2^{-152}`
 (`0x380FFFFFF8000000`) to single precision. It rounds up to the smallest
-normal, $`2^{-126}`$ (`0x00800000`). x86 detects tininess _after_ rounding, so the
+normal, $`2^{-126}` (`0x00800000`). x86 detects tininess _after_ rounding, so the
 result isn't tiny and only inexact is raised. A64 detects tininess _before_
 rounding, so it raises underflow as well. This is the hardware check quoted
 in §2 and §18 of `docs/SPEC.md`.
@@ -186,7 +188,7 @@ in §2 and §18 of `docs/SPEC.md`.
 
 *bfloat16 on Arm.* `bfcvt` converts a single to bfloat16. It uses the
 rounding mode, `FZ` and `DN` from the FPCR. It ignores `FZ16` and `AHP`,
-which only control half precision. The single subnormal $`2^{-133}`$
+which only control half precision. The single subnormal $`2^{-133}`
 (`0x00010000`) converts exactly to the bfloat16 subnormal `0x0001`. Setting
 `FZ16` and `AHP` doesn't change the result. With `FZ` set, the input is
 flushed to zero and input denormal is raised. `AArch64Float/Theory/BFCvt.lean`
@@ -231,11 +233,12 @@ example : AArch64Float.F64.add 0x3FB999999999999A#64 0x3FC999999999999A#64 =
 
 For all doubles `a` and `b`, the bits each architecture computes for C's
 `a + b` are a result that C11 Annex F allows. A C semantics such as
-lean-c-frontend can rely on this. For `.add`,
-{name X86Float.C.Double.BinPermitted}`BinPermitted` holds when the result is
-the sum rounded to nearest, ties to even. NaNs are the exception. A NaN
-result may be any quiet NaN. If an operand is a signalling NaN, any result
-is allowed. The x86 theorem covers the other
+lean-c-frontend can rely on this. The reference result is the sum rounded to nearest, ties to even, in the
+default environment.
+{name X86Float.C.Double.BinPermitted}`BinPermitted` `.add` requires exactly
+the reference bits, zero sign included. If the reference is a NaN, any
+quiet NaN is allowed. If an operand is a signalling NaN, anything is
+allowed. The x86 theorem covers the other
 basic operations as well:
 
 ```lean (name := outC)
@@ -256,6 +259,12 @@ X86Float.C.Double.x86_permitted (a b c : T) :
 
 {name}`AArch64Float.C.Double.a64_permitted` is the same theorem for A64,
 with `fmin` and `fmax` added.
+
+```lean -show
+example (a b : BitVec 64) :
+    AArch64Float.C.Double.BinPermitted .add a b (AArch64Float.C.Double.add a b) :=
+  (AArch64Float.C.Double.a64_permitted a b a).1
+```
 
 Here are the statements of a few more. The integer reference
 implementations equal the specifications. Proved `@[csimp]` lemmas let the
@@ -428,18 +437,19 @@ says exactly which parts of an outcome each oracle compares.
   instruction with MXCSR set explicitly. It compares result bits, NaN
   payloads and all six flags, and checks faults when exceptions are
   unmasked. It covers the 34 scalar instructions in the harness's table,
-  including six `vfmadd` forms. These are skipped on a CPU without FMA3. CI runs the fast model
-  on $`2.5 \cdot 10^{6}`$ random inputs per supported op in each of the four
-  rounding-control settings, $`10^{7}`$ per op in total. It runs `Ref` on $`2 \cdot 10^{5}`$
-  and `Spec` on $`2 \cdot 10^{4}`$. It also runs a fixed corpus and constructed
-  rounding-boundary cases. Nightly runs `Ref` on $`10^{7}`$, the fast model on
-  $`2.5 \cdot 10^{7}`$ and `Spec` on $`10^{6}`$. It also sweeps all $`2^{32}`$ inputs of `sqrtss`,
+  including six `vfmadd` forms. These are skipped on a CPU without FMA3. The budgets below are per supported op and per
+  rounding-control setting, and there are four settings. CI runs the fast
+  model on $`2.5 \cdot 10^{6}` random inputs, so $`10^{7}` per op in
+  total. It runs `Ref` on $`2 \cdot 10^{5}` and `Spec` on
+  $`2 \cdot 10^{4}`. It also runs a fixed corpus and constructed
+  rounding-boundary cases. Nightly runs `Ref` on $`10^{7}`, the fast model
+  on $`2.5 \cdot 10^{7}` and `Spec` on $`10^{6}`. It also sweeps all $`2^{32}` inputs of `sqrtss`,
   `cvtss2sd`, both widths of `cvttss2si`, and `cvtsi2ss`.
 - *AArch64 hardware*: `tests/hw/a64`, on an AWS Graviton4. It covers every
-  A64 scalar op in scope at H, S and D. It ran $`10^{7}`$ random inputs per op
-  with FPCR = 0 and found no mismatches. CI also runs $`2 \cdot 10^{5}`$ per op in each directed
-  rounding mode. It runs $`2 \cdot 10^{4}`$ per op in each of the 13 non-trap FPCR
-  settings. Nightly runs $`6 \cdot 10^{7}`$ per op. There are also 89 known answers
+  A64 scalar op in scope at H, S and D. It ran $`10^{7}` random inputs per op
+  with FPCR = 0 and found no mismatches. CI also runs $`2 \cdot 10^{5}` per op in each directed
+  rounding mode. It runs $`2 \cdot 10^{4}` per op in each of the 13 non-trap FPCR
+  settings. Nightly runs $`6 \cdot 10^{7}` per op. There are also 89 known answers
   derived by hand from the Arm ARM.
 - *Berkeley TestFloat*: `add sub mul div sqrt mulAdd`, conversions and
   comparisons at binary16, binary32 and binary64. The x86 runs use tininess
@@ -450,12 +460,12 @@ says exactly which parts of an outcome each oracle compares.
   instruction's own rounding.
 - *Reference libraries*: softfloat-lean-code and FloatLib, in x86 and A64
   forms.
-- *A64 `bfcvt`*: on Graviton4, all $`2^{32}`$ binary32 inputs in each of
+- *A64 `bfcvt`*: on Graviton4, all $`2^{32}` binary32 inputs in each of
   the four rounding modes, plus the zeros, subnormals, infinities and NaNs
   under `FZ`, `DN`, `FZ16` and `AHP`. There were no mismatches against an
   independent oracle transcribed from the Arm ARM. The same oracle checks
   every input in software each night.
-- *binary16 and bfloat16*: sweeps of all $`2^{32}`$ operand pairs of
+- *binary16 and bfloat16*: sweeps of all $`2^{32}` operand pairs of
   `add sub mul div`, and of every binary32 source of the narrowing. They run
   in both formats and all six modes against the `tests/half` oracle. One
   slice runs each night, and coverage is complete every eight nights.
