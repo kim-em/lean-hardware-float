@@ -4,6 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
+public import IEEEFloat.C.Permitted
 public import IEEEFloat.Fast.Basic
 public import IEEEFloat.Fast.Core
 public import IEEEFloat.Fast.Log2

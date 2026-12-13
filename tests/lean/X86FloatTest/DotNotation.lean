@@ -7,7 +7,8 @@ import X86Float
 /-!
 # Dot notation on core types still finds the x86 methods
 
-The types `Format`, `Flags`, `Spec.Cmp`, `Value` and `Bits` moved to the
+The types `Format`, `Flags`, `Spec.Cmp`, `Value`, `Bits`, `C.BinOp` and
+`C.UnOp` moved to the
 `IEEEFloat` core; methods that stayed in the x86 layer are reached by dot
 notation through the generated method aliases (`scripts/gen-aliases.sh`).
 This module only has to elaborate; `scripts/audit.sh` checks every such
@@ -40,5 +41,14 @@ example (c : IEEEFloat.Spec.Cmp) : Nat := c.rflags
 example (f : X86Float.Format) : Format := f.wide
 
 example (v : X86Float.Value Format.binary64) : X86Float.Value Format.binary64 := v.flipSign
+
+example (op : X86Float.C.BinOp) (a b : Bits Format.binary64) : Prop := op.Permitted a b (op.eval _ a b)
+
+example (op : X86Float.C.BinOp) (a b : Bits Format.binary64) : op.Permitted a b (op.eval _ a b) :=
+  op.eval_permitted (by decide) a b
+
+/-- The x86 predicate is the core one at the x86 evaluation. -/
+example (op : C.BinOp) (a b r : Bits Format.binary64) :
+    op.Permitted a b r ↔ op.PermittedBy (C.BinOp.eval _) a b r := Iff.rfl
 
 end X86FloatTest.DotNotation

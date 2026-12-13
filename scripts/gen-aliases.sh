@@ -23,7 +23,7 @@ trap 'rm -f "$out"' EXIT
 lake env lean --run tests/lean/X86FloatTest/GenAliases.lean \
   tests/x86-names-pre-split.txt tests/x86-names-redefined.txt > "$out"
 python3 - "$out" <<'PY'
-import sys, collections, glob, os
+import sys, collections, glob, os, re
 F = collections.OrderedDict(); R = collections.OrderedDict(); M = collections.OrderedDict()
 for l in open(sys.argv[1]):
     l = l.rstrip('\n')
@@ -75,6 +75,15 @@ for path in sorted(glob.glob('X86Float/**/*.lean', recursive=True)):
         done.add(mod)
     elif mod in F or mod in R:
         sys.exit(f'{path}: aliases needed but no markers')
+    if mod in M:
+        # method aliases written by hand earlier in the module (needed when the
+        # module itself uses the dot notation) are not generated again
+        body = new.split(MBEGIN)[0]
+        for m_ in re.finditer(r'namespace (\S+)\nexport (\S+) \(([^)]*)\)', body):
+            key = (m_.group(1), m_.group(2))
+            if key in M[mod]:
+                M[mod][key] = [x for x in M[mod][key] if x not in m_.group(3).split()]
+                if not M[mod][key]: del M[mod][key]
     if mod in M or MBEGIN in new:
         if MBEGIN not in new:
             new = new.rstrip('\n') + '\n\n' + MBEGIN + '\n' + MEND + '\n'

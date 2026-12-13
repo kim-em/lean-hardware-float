@@ -6,14 +6,74 @@ module
 
 public import X86Float.Theory.NaNRel
 public import X86Float.Theory.QuietNaN
+public import IEEEFloat.C.Permitted
 
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.C.UnOp.isExact.eq_1
+  have := @IEEEFloat.C.UnOp.isExact.eq_2
+  have := @IEEEFloat.C.UnOp.isExact.eq_3
+  trivial
+namespace X86Float.C
+export IEEEFloat.C (BinOp QuietRel UnOp instDecidableEqBinOp instDecidableEqUnOp instDecidableQuietRel instReprBinOp instReprUnOp)
+export IEEEFloat.C (permitted_iff)
+end X86Float.C
+namespace X86Float.C.BinOp
+export IEEEFloat.C.BinOp (add casesOn ctorElim ctorElimType ctorIdx div fmax fmin)
+export IEEEFloat.C.BinOp (isZero_of_zeroTie mul noConfusion noConfusionType ofNat ofNat_ctorIdx rec recOn)
+export IEEEFloat.C.BinOp (sub zeroTie)
+end X86Float.C.BinOp
+namespace X86Float.C.BinOp.add
+export IEEEFloat.C.BinOp.add (elim sizeOf_spec)
+end X86Float.C.BinOp.add
+namespace X86Float.C.BinOp.div
+export IEEEFloat.C.BinOp.div (elim sizeOf_spec)
+end X86Float.C.BinOp.div
+namespace X86Float.C.BinOp.fmax
+export IEEEFloat.C.BinOp.fmax (elim sizeOf_spec)
+end X86Float.C.BinOp.fmax
+namespace X86Float.C.BinOp.fmin
+export IEEEFloat.C.BinOp.fmin (elim sizeOf_spec)
+end X86Float.C.BinOp.fmin
+namespace X86Float.C.BinOp.mul
+export IEEEFloat.C.BinOp.mul (elim sizeOf_spec)
+end X86Float.C.BinOp.mul
+namespace X86Float.C.BinOp.sub
+export IEEEFloat.C.BinOp.sub (elim sizeOf_spec)
+end X86Float.C.BinOp.sub
+namespace X86Float.C.UnOp
+export IEEEFloat.C.UnOp (casesOn ctorElim ctorElimType ctorIdx fabs isExact isExact.eq_1 isExact.eq_2)
+export IEEEFloat.C.UnOp (isExact.eq_3 neg noConfusion noConfusionType ofNat ofNat_ctorIdx rec recOn)
+export IEEEFloat.C.UnOp (sqrt)
+end X86Float.C.UnOp
+namespace X86Float.C.UnOp.fabs
+export IEEEFloat.C.UnOp.fabs (elim sizeOf_spec)
+end X86Float.C.UnOp.fabs
+namespace X86Float.C.UnOp.neg
+export IEEEFloat.C.UnOp.neg (elim sizeOf_spec)
+end X86Float.C.UnOp.neg
+namespace X86Float.C.UnOp.sqrt
+export IEEEFloat.C.UnOp.sqrt (elim sizeOf_spec)
+end X86Float.C.UnOp.sqrt
+namespace X86Float.C.instReprBinOp
+export IEEEFloat.C.instReprBinOp (repr)
+end X86Float.C.instReprBinOp
+namespace X86Float.C.instReprUnOp
+export IEEEFloat.C.instReprUnOp (repr)
+end X86Float.C.instReprUnOp
 -- END GENERATED ALIASES
 
 /-!
-# Results C permits
+# Results C permits, at x86
+
+The predicates themselves are architecture-neutral and live in the core
+(`IEEEFloat/C/Permitted.lean`: `QuietRel`, `BinOp`, `UnOp`,
+`BinOp.PermittedBy` and the rest, relative to an evaluation function).  This
+module instantiates them at the x86 evaluation, under the pre-split names
+(`BinOp.Permitted`, `FmaPermitted`, …), and proves the x86 witnesses.
 
 C (Annex F) fixes every result bit of an operation except where it says
 otherwise. This module states, for each value-returning operation, which
@@ -77,28 +137,11 @@ a NaN's sign.
 namespace X86Float
 namespace C
 
+open IEEEFloat.C (BinOp.PermittedBy UnOp.PermittedBy FmaPermittedBy ConvertPermittedBy QuietRel.of_not_isSNaN)
+
 variable {f : Format}
 
 /-! ## Quiet-NaN results -/
-
-/-- `r` is a result C permits for an operation whose x86 result is `x` and
-whose NaN results must be quiet (arithmetic, conversions, `fmin`/`fmax`):
-a non-NaN `x` is forced exactly; a NaN `x` allows any quiet NaN.
-
-"Quiet" is `Bits.isQNaN`: the most significant trailing-significand bit is
-set, the encoding IEEE 754-2019 §6.2.1 recommends and x86 uses. This
-predicate is for targets with that encoding, not, e.g., legacy MIPS. -/
-def QuietRel (r x : Bits f) : Prop :=
-  (x.isNaN = false → r = x) ∧ (x.isNaN = true → r.isQNaN = true)
-
-instance (r x : Bits f) : Decidable (QuietRel r x) :=
-  inferInstanceAs (Decidable (_ ∧ _))
-
-/-- Explicit form of `QuietRel`. -/
-theorem permitted_iff (x86 r : Bits f) :
-    QuietRel r x86 ↔ if x86.isNaN then r.isQNaN = true else r = x86 := by
-  unfold QuietRel
-  cases x86.isNaN <;> simp
 
 /-- An x86 result that is not a signalling NaN is permitted. -/
 theorem QuietRel.self {x : Bits f} (hx : x.isSNaN = false) : QuietRel x x :=
@@ -132,16 +175,6 @@ theorem NaNRel.eq_of_isZero {a a' : Bits f} (h : NaNRel a a') (ha : a.isZero = t
 
 /-! ## The operations -/
 
-/-- Value-returning binary operations of the C view. -/
-inductive BinOp
-  | add | sub | mul | div | fmin | fmax
-  deriving DecidableEq, Repr
-
-/-- Value-returning unary operations of the C view. -/
-inductive UnOp
-  | sqrt | neg | fabs
-  deriving DecidableEq, Repr
-
 /-- The x86 result of a binary operation, in the default environment. -/
 def BinOp.eval (f : Format) : BinOp → Bits f → Bits f → Bits f
   | .add, a, b => (Spec.add f .nearestEven a b).1
@@ -165,63 +198,45 @@ environment (`cvtsd2ss`, `cvtss2sd`). -/
 def convertEval (src dst : Format) (a : Bits src) : Bits dst :=
   (Spec.convert src dst .nearestEven a).1
 
-/-- The case in which C leaves the choice open between the operands: `fmin`
-or `fmax` of two zeros of opposite signs (C11 F.10.9.2–3). -/
-def BinOp.zeroTie (op : BinOp) (a b : Bits f) : Bool :=
-  (op == .fmin || op == .fmax) && a.isZero && b.isZero && a.sign != b.sign
-
-/-- The sign-bit operations, whose result is exact (`-x` and `fabs`). -/
-def UnOp.isExact : UnOp → Bool
-  | .sqrt => false
-  | .neg | .fabs => true
-
-theorem BinOp.isZero_of_zeroTie {op : BinOp} {a b : Bits f} (h : op.zeroTie a b = true) :
-    a.isZero = true ∧ b.isZero = true := by
-  unfold BinOp.zeroTie at h
-  cases ha : a.isZero <;> cases hb : b.isZero <;> simp_all
-
 /-- C permits `r` as the result of `op a b`: anything if an operand is a
 signalling NaN (C11 F.2.1); either zero for an `fmin`/`fmax` zero tie;
-otherwise `QuietRel` with the x86 result. -/
-def BinOp.Permitted (op : BinOp) (a b r : Bits f) : Prop :=
-  if (a.isSNaN || b.isSNaN) then True
-  else if op.zeroTie a b then r = a ∨ r = b else QuietRel r (op.eval f a b)
+otherwise `QuietRel` with the x86 result.  The core predicate
+`IEEEFloat.C.BinOp.PermittedBy` at the x86 evaluation. -/
+def BinOp.Permitted (op : BinOp) (a b r : Bits f) : Prop := op.PermittedBy (BinOp.eval f) a b r
 
 /-- C permits `r` as the result of `op a`: anything if `a` is a signalling
 NaN (C11 F.2.1); otherwise exactly the x86 result for `-x` and `fabs`, and
-`QuietRel` with it for `sqrt`. -/
-def UnOp.Permitted (op : UnOp) (a r : Bits f) : Prop :=
-  if a.isSNaN then True
-  else if op.isExact then r = op.eval f a else QuietRel r (op.eval f a)
+`QuietRel` with it for `sqrt` (`UnOp.PermittedBy` at the x86 evaluation). -/
+def UnOp.Permitted (op : UnOp) (a r : Bits f) : Prop := op.PermittedBy (UnOp.eval f) a r
 
 /-- C permits `r` as the result of `fma x y z`: anything if an operand is a
-signalling NaN (C11 F.2.1), otherwise `QuietRel` with the x86 result. -/
-def FmaPermitted (x y z r : Bits f) : Prop :=
-  if (x.isSNaN || y.isSNaN || z.isSNaN) then True else QuietRel r (fmaEval f x y z)
+signalling NaN (C11 F.2.1), otherwise `QuietRel` with the x86 result
+(`FmaPermittedBy` at the x86 evaluation). -/
+def FmaPermitted (x y z r : Bits f) : Prop := FmaPermittedBy (fmaEval f) x y z r
 
 /-- C permits `r` as the result of converting `a` from `src` to `dst`:
 anything if `a` is a signalling NaN (C11 F.2.1); `a` itself if the formats
 are equal (a same-type cast is the identity, C11 §6.5.4p5–6); otherwise
-`QuietRel` with the x86 result. -/
+`QuietRel` with the x86 result (`ConvertPermittedBy` at the x86
+evaluation). -/
 def ConvertPermitted (src dst : Format) (a : Bits src) (r : Bits dst) : Prop :=
-  if a.isSNaN then True
-  else if h : src = dst then r = h ▸ a else QuietRel r (convertEval src dst a)
+  ConvertPermittedBy (convertEval src dst) a r
 
-instance BinOp.decPermitted (op : BinOp) (a b r : Bits f) : Decidable (op.Permitted a b r) :=
-  inferInstanceAs (Decidable (ite _ _ _))
-instance UnOp.decPermitted (op : UnOp) (a r : Bits f) : Decidable (op.Permitted a r) :=
-  inferInstanceAs (Decidable (ite _ _ _))
+instance BinOp.decPermitted (op : BinOp) (a b r : Bits f) : Decidable ((BinOp.Permitted op) a b r) :=
+  inferInstanceAs (Decidable (op.PermittedBy _ a b r))
+instance UnOp.decPermitted (op : UnOp) (a r : Bits f) : Decidable ((UnOp.Permitted op) a r) :=
+  inferInstanceAs (Decidable (op.PermittedBy _ a r))
 instance decFmaPermitted (x y z r : Bits f) : Decidable (FmaPermitted x y z r) :=
-  inferInstanceAs (Decidable (ite _ _ _))
+  inferInstanceAs (Decidable (FmaPermittedBy _ x y z r))
 instance decConvertPermitted (src dst : Format) (a : Bits src) (r : Bits dst) :
     Decidable (ConvertPermitted src dst a r) :=
-  inferInstanceAs (Decidable (ite _ _ _))
+  inferInstanceAs (Decidable (ConvertPermittedBy _ a r))
 
 /-! ## The evaluations are permitted -/
 
 /-- No binary operation returns a signalling NaN. -/
 theorem BinOp.eval_isSNaN (hf : f.WF) (op : BinOp) (a b : Bits f) :
-    (op.eval f a b).isSNaN = false := by
+    (BinOp.eval f op a b).isSNaN = false := by
   cases op
   · exact Spec.add_isSNaN hf a b
   · exact Spec.sub_isSNaN hf a b
@@ -231,8 +246,8 @@ theorem BinOp.eval_isSNaN (hf : f.WF) (op : BinOp) (a b : Bits f) :
   · exact C.fmax_isSNaN hf a b
 
 theorem BinOp.eval_permitted (hf : f.WF) (op : BinOp) (a b : Bits f) :
-    op.Permitted a b (op.eval f a b) := by
-  unfold BinOp.Permitted
+    (BinOp.Permitted op) a b (BinOp.eval f op a b) := by
+  unfold BinOp.Permitted BinOp.PermittedBy
   split
   · trivial
   split
@@ -242,11 +257,11 @@ theorem BinOp.eval_permitted (hf : f.WF) (op : BinOp) (a b : Bits f) :
     cases op <;> simp at h
     · exact C.fmin_zeros hf ha hb
     · exact C.fmax_zeros hf ha hb
-  · exact QuietRel.self (op.eval_isSNaN hf a b)
+  · exact QuietRel.self (BinOp.eval_isSNaN hf op a b)
 
 theorem UnOp.eval_permitted (hf : f.WF) (op : UnOp) (a : Bits f) :
-    op.Permitted a (op.eval f a) := by
-  unfold UnOp.Permitted
+    (UnOp.Permitted op) a (UnOp.eval f op a) := by
+  unfold UnOp.Permitted UnOp.PermittedBy
   split
   · trivial
   cases op
@@ -256,14 +271,14 @@ theorem UnOp.eval_permitted (hf : f.WF) (op : UnOp) (a : Bits f) :
 
 theorem fmaEval_permitted (hf : f.WF) (x y z : Bits f) :
     FmaPermitted x y z (fmaEval f x y z) := by
-  unfold FmaPermitted
+  unfold FmaPermitted FmaPermittedBy
   split
   · trivial
   · exact QuietRel.self (Spec.fma_isSNaN hf x y z)
 
 theorem convertEval_permitted (src dst : Format) (hdst : dst.WF) (a : Bits src) :
     ConvertPermitted src dst a (convertEval src dst a) := by
-  unfold ConvertPermitted
+  unfold ConvertPermitted ConvertPermittedBy
   split
   · trivial
   rename_i ha
@@ -276,11 +291,11 @@ theorem convertEval_permitted (src dst : Format) (hdst : dst.WF) (a : Bits src) 
 /-! ## Explicit forms -/
 
 theorem BinOp.permitted_iff (op : BinOp) (a b r : Bits f) :
-    op.Permitted a b r ↔
+    (BinOp.Permitted op) a b r ↔
       if (a.isSNaN || b.isSNaN) then True
       else if op.zeroTie a b then r = a ∨ r = b
-      else if (op.eval f a b).isNaN then r.isQNaN = true else r = op.eval f a b := by
-  unfold BinOp.Permitted
+      else if (BinOp.eval f op a b).isNaN then r.isQNaN = true else r = BinOp.eval f op a b := by
+  unfold BinOp.Permitted BinOp.PermittedBy
   split
   · exact Iff.rfl
   split
@@ -288,11 +303,11 @@ theorem BinOp.permitted_iff (op : BinOp) (a b r : Bits f) :
   · exact C.permitted_iff _ _
 
 theorem UnOp.permitted_iff (op : UnOp) (a r : Bits f) :
-    op.Permitted a r ↔
+    (UnOp.Permitted op) a r ↔
       if a.isSNaN then True
-      else if op.isExact then r = op.eval f a
-      else if (op.eval f a).isNaN then r.isQNaN = true else r = op.eval f a := by
-  unfold UnOp.Permitted
+      else if op.isExact then r = UnOp.eval f op a
+      else if (UnOp.eval f op a).isNaN then r.isQNaN = true else r = UnOp.eval f op a := by
+  unfold UnOp.Permitted UnOp.PermittedBy
   split
   · exact Iff.rfl
   split
@@ -300,17 +315,17 @@ theorem UnOp.permitted_iff (op : UnOp) (a r : Bits f) :
   · exact C.permitted_iff _ _
 
 theorem UnOp.permitted_neg_iff {a : Bits f} (ha : a.isSNaN = false) (r : Bits f) :
-    UnOp.neg.Permitted a r ↔ r = Spec.neg f a := by
-  unfold UnOp.Permitted; simp [ha, UnOp.isExact, UnOp.eval]
+    UnOp.Permitted .neg a r ↔ r = Spec.neg f a := by
+  unfold UnOp.Permitted UnOp.PermittedBy; simp [ha, UnOp.isExact, UnOp.eval]
 theorem UnOp.permitted_fabs_iff {a : Bits f} (ha : a.isSNaN = false) (r : Bits f) :
-    UnOp.fabs.Permitted a r ↔ r = Spec.abs f a := by
-  unfold UnOp.Permitted; simp [ha, UnOp.isExact, UnOp.eval]
+    UnOp.Permitted .fabs a r ↔ r = Spec.abs f a := by
+  unfold UnOp.Permitted UnOp.PermittedBy; simp [ha, UnOp.isExact, UnOp.eval]
 
 theorem fmaPermitted_iff (x y z r : Bits f) :
     FmaPermitted x y z r ↔
       if (x.isSNaN || y.isSNaN || z.isSNaN) then True
       else if (fmaEval f x y z).isNaN then r.isQNaN = true else r = fmaEval f x y z := by
-  unfold FmaPermitted
+  unfold FmaPermitted FmaPermittedBy
   split
   · exact Iff.rfl
   · exact C.permitted_iff _ _
@@ -321,7 +336,7 @@ theorem convertPermitted_iff (src dst : Format) (a : Bits src) (r : Bits dst) :
       else if h : src = dst then r = h ▸ a
       else if (convertEval src dst a).isNaN then r.isQNaN = true
       else r = convertEval src dst a := by
-  unfold ConvertPermitted
+  unfold ConvertPermitted ConvertPermittedBy
   split
   · exact Iff.rfl
   split
@@ -332,13 +347,13 @@ theorem convertPermitted_iff (src dst : Format) (a : Bits src) (r : Bits dst) :
 signalling NaN). -/
 theorem convertPermitted_self_iff {a : Bits f} (ha : a.isSNaN = false) (r : Bits f) :
     ConvertPermitted f f a r ↔ r = a := by
-  unfold ConvertPermitted; simp [ha]
+  unfold ConvertPermitted ConvertPermittedBy; simp [ha]
 
 /-! ## Compositionality -/
 
 /-- Evaluating on operands related by `NaNRel` gives `NaNRel`-related results. -/
 theorem BinOp.eval_congr (hf : f.WF) (op : BinOp) {a a' b b' : Bits f}
-    (ha : NaNRel a a') (hb : NaNRel b b') : NaNRel (op.eval f a b) (op.eval f a' b') := by
+    (ha : NaNRel a a') (hb : NaNRel b b') : NaNRel (BinOp.eval f op a b) (BinOp.eval f op a' b') := by
   cases op
   · exact NaNRel.add hf _ ha hb
   · exact NaNRel.sub hf _ ha hb
@@ -350,7 +365,7 @@ theorem BinOp.eval_congr (hf : f.WF) (op : BinOp) {a a' b b' : Bits f}
 /-- Evaluating on `NaNRel`-related operands gives `NaNRel`-related results;
 for `-x` and `fabs` this is `NaNRel.neg`/`NaNRel.abs`. -/
 theorem UnOp.eval_congr (hf : f.WF) (op : UnOp) {a a' : Bits f} (ha : NaNRel a a') :
-    NaNRel (op.eval f a) (op.eval f a') := by
+    NaNRel (UnOp.eval f op a) (UnOp.eval f op a') := by
   cases op
   · exact NaNRel.sqrt hf _ ha
   · exact NaNRel.neg ha
@@ -380,36 +395,36 @@ permitted. The related operands `a'`, `b'` must not be signalling NaNs, since
 signalling operand. -/
 theorem BinOp.Permitted.congr (hf : f.WF) {op : BinOp} {a a' b b' r : Bits f}
     (ha : NaNRel a a') (hb : NaNRel b b') (hs : (a'.isSNaN || b'.isSNaN) = false)
-    (h : op.Permitted a' b' r) : op.Permitted a b r := by
-  unfold BinOp.Permitted at h ⊢
+    (h : (BinOp.Permitted op) a' b' r) : (BinOp.Permitted op) a b r := by
+  unfold BinOp.Permitted BinOp.PermittedBy at h ⊢
   rw [ite_eq_right (by simp [hs])] at h
   by_cases hs0 : (a.isSNaN || b.isSNaN) = true
   · rw [ite_eq_left hs0]; trivial
   rw [ite_eq_right hs0]
   by_cases ht : op.zeroTie a b = true
-  · rw [ite_eq_left ht]; rw [ite_eq_left (op.zeroTie_congr ha hb ▸ ht)] at h
+  · rw [ite_eq_left ht]; rw [ite_eq_left (BinOp.zeroTie_congr op ha hb ▸ ht)] at h
     have hz := op.isZero_of_zeroTie ht
     rw [ha.eq_of_isZero hz.1, hb.eq_of_isZero hz.2]; exact h
-  · rw [ite_eq_right ht]; rw [ite_eq_right (op.zeroTie_congr ha hb ▸ ht)] at h
-    exact QuietRel.congr h (NaNRel.symm (op.eval_congr hf ha hb))
+  · rw [ite_eq_right ht]; rw [ite_eq_right (BinOp.zeroTie_congr op ha hb ▸ ht)] at h
+    exact QuietRel.congr h (NaNRel.symm (BinOp.eval_congr hf op ha hb))
 
 /-- Compositionality for `sqrt`, the unary operation that is not exact, on a
 non-signalling `a'`. It does not hold for `-x` and `fabs`: their permitted
 result keeps the operand's NaN sign and payload. -/
 theorem UnOp.Permitted.congr (hf : f.WF) {op : UnOp} (hop : op.isExact = false) {a a' r : Bits f}
-    (ha : NaNRel a a') (hs : a'.isSNaN = false) (h : op.Permitted a' r) : op.Permitted a r := by
-  unfold UnOp.Permitted at h ⊢
+    (ha : NaNRel a a') (hs : a'.isSNaN = false) (h : (UnOp.Permitted op) a' r) : (UnOp.Permitted op) a r := by
+  unfold UnOp.Permitted UnOp.PermittedBy at h ⊢
   rw [hs, hop] at h
   rw [hop]
   split
   · trivial
-  · exact QuietRel.congr h (NaNRel.symm (op.eval_congr hf ha))
+  · exact QuietRel.congr h (NaNRel.symm (UnOp.eval_congr hf op ha))
 
 theorem FmaPermitted.congr (hf : f.WF) {x x' y y' z z' r : Bits f}
     (hx : NaNRel x x') (hy : NaNRel y y') (hz : NaNRel z z')
     (hs : (x'.isSNaN || y'.isSNaN || z'.isSNaN) = false) (h : FmaPermitted x' y' z' r) :
     FmaPermitted x y z r := by
-  unfold FmaPermitted at h ⊢
+  unfold FmaPermitted FmaPermittedBy at h ⊢
   rw [hs] at h
   split
   · trivial
@@ -421,7 +436,7 @@ the operand's NaN sign and payload, and is not compositional. -/
 theorem ConvertPermitted.congr (src dst : Format) (hdst : dst.WF) (hne : src ≠ dst)
     {a a' : Bits src} {r : Bits dst} (ha : NaNRel a a') (hs : a'.isSNaN = false)
     (h : ConvertPermitted src dst a' r) : ConvertPermitted src dst a r := by
-  unfold ConvertPermitted at h ⊢
+  unfold ConvertPermitted ConvertPermittedBy at h ⊢
   rw [hs] at h
   simp only [Bool.false_eq_true, ite_false, hne, dite_false] at h
   split
@@ -612,7 +627,7 @@ example : ConvertPermitted Format.binary64 Format.binary128
     (0 : Bits Format.binary64) (0 : Bits Format.binary128) := by decide +kernel
 example : ¬ ConvertPermitted Format.binary64 Format.binary128
     (0 : Bits Format.binary64) (1 : Bits Format.binary128) := by decide +kernel
-example : BinOp.div.Permitted (0 : Bits Format.binary16) 0 0xFE00 := by decide
+example : BinOp.Permitted .div (0 : Bits Format.binary16) 0 0xFE00 := by decide
 -- A same-format conversion is the identity, NaN payload and sign included.
 example : ConvertPermitted Format.binary64 Format.binary64
     (0xFFF8000000000001 : Bits Format.binary64) 0xFFF8000000000001 := by decide
@@ -625,3 +640,15 @@ example : (if Double.BinPermitted .div 0#64 0#64 0xFFF8000000000000#64 then 1 el
 
 end C
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.C.BinOp
+export X86Float.C.BinOp (Permitted decPermitted eval eval_congr eval_isSNaN eval_permitted permitted_iff zeroTie_congr)
+end IEEEFloat.C.BinOp
+namespace IEEEFloat.C.QuietRel
+export X86Float.C.QuietRel (congr nanRel self)
+end IEEEFloat.C.QuietRel
+namespace IEEEFloat.C.UnOp
+export X86Float.C.UnOp (Permitted decPermitted eval eval_congr eval_permitted permitted_fabs_iff permitted_iff permitted_neg_iff)
+end IEEEFloat.C.UnOp
+-- END GENERATED METHOD ALIASES
