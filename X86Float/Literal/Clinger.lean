@@ -44,8 +44,10 @@ do the one rounding.  It is proved equal to the specification
 quotient is involved.
 
 `ofDecimalFast` tries the fast path and otherwise runs the exact
-big-integer fallback `ofDecimalImpl`; it is what compiled code runs for
-`ofDecimal` (`ofDecimal_eq_ofDecimalFast`).
+big-integer fallback `ofDecimalImpl`; it is what code compiled after this
+file runs for `ofDecimal` (`ofDecimal_eq_ofDecimalFast`, which supersedes
+the core's `@[csimp]` to `ofDecimalImpl`), and `toBitsFast` is what it runs
+for `Literal.toBits` (`toBits_eq_toBitsFast`).
 -/
 
 namespace X86Float
@@ -300,6 +302,22 @@ theorem clinger_eq_ofDecimalImpl (f : Format) (rm : RoundingMode) {m : Nat} {e :
 /-- Compiled code runs the fast path, then the exact fallback. -/
 @[csimp] theorem ofDecimal_eq_ofDecimalFast : @ofDecimal = @ofDecimalFast := by
   funext f rm m e; exact (ofDecimalFast_eq f rm m e).symm
+
+/-- `Literal.toBits` with the Clinger fast path.  The core's
+`Literal.toBits` was compiled before the `@[csimp]` lemma above, so it runs
+`ofDecimalImpl`; this one is what code compiled after this file runs. -/
+def toBitsFast (f : Format) (rm : RoundingMode) (l : IEEEFloat.Literal) : Bits f × Flags :=
+  match l.kind with
+  | .decimal => ofDecimalFast f rm l.mant l.exp
+  | .hex => ofHexImpl f rm l.mant l.exp
+
+/-- Compiled code runs `Literal.toBits` with the Clinger fast path. -/
+@[csimp] theorem toBits_eq_toBitsFast : @IEEEFloat.Literal.toBits = @toBitsFast := by
+  funext f rm l
+  obtain ⟨k, m, e, ty⟩ := l
+  cases k
+  · exact (ofDecimalFast_eq f rm m e).symm
+  · exact (ofHexImpl_eq f rm m e).symm
 
 end LitConv
 end X86Float

@@ -26,6 +26,10 @@ and exits nonzero if there is one.
    `IEEEFloat.T.m` must resolve uniquely to `X86Float.T.m`, so that `x.m`
    for `x : T` still elaborates (Lean looks for methods in the namespace of
    the type's head constant).
+3. **Literal conversion.**  Compiled code after `import X86Float` runs
+   `ofDecimal` and `Literal.toBits` through the Clinger fast path
+   (`@[csimp]` targets `ofDecimalFast`, `toBitsFast`) and `ofHex` as
+   `ofHexImpl`.
 -/
 
 open Lean
@@ -108,4 +112,16 @@ unsafe def main (args : List String) : IO UInt32 := do
       dotBad := dotBad + 1
       IO.println s!"dot notation: {T'}.{m} resolves to {r}, not {c}"
   IO.println s!"x86 methods on core types: {methods}, {dotBad} not reachable by dot notation"
-  return if bad == 0 && dotBad == 0 then 0 else 1
+  -- compiled code after `import X86Float` runs literal conversion through
+  -- the Clinger fast path (superseding the core's bounded `ofDecimalImpl`)
+  let cs := Compiler.CSimp.ext.getState env
+  let mut csBad := 0
+  for (src, dst) in [(`IEEEFloat.ofDecimal, `X86Float.LitConv.ofDecimalFast),
+      (`IEEEFloat.Literal.toBits, `X86Float.LitConv.toBitsFast),
+      (`IEEEFloat.ofHex, `IEEEFloat.LitConv.ofHexImpl)] do
+    let got := (cs.map.find? src).map (·.toDeclName)
+    if got != some dst then
+      csBad := csBad + 1
+      IO.println s!"csimp: {src} is compiled as {got}, expected {dst}"
+  IO.println s!"literal conversion csimp routing: {csBad} wrong"
+  return if bad == 0 && dotBad == 0 && csBad == 0 then 0 else 1

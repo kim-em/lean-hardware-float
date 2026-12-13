@@ -121,10 +121,4 @@ def ofHexImpl (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × F
 
 end LitConv
 
-/-- Round a literal's exact value to format `f`. -/
-def Literal.toBits (f : Format) (rm : RoundingMode) (l : Literal) : Bits f × Flags :=
-  match l.kind with
-  | .decimal => ofDecimal f rm l.mant l.exp
-  | .hex => ofHex f rm l.mant l.exp
-
 end IEEEFloat

@@ -29,6 +29,9 @@ def fma64 (x y z : BitVec 64) : BitVec 64 := F64.fma x y z
 def sqrt32 (a : BitVec 32) : BitVec 32 := F32.sqrt a
 def cAdd64 (a b : BitVec 64) : BitVec 64 := C.Double.add a b
 def cFmin64 (a b : BitVec 64) : BitVec 64 := C.Double.fmin a b
+def toBits64 (l : Literal) : Bits Format.binary64 × Flags := l.toBits Format.binary64 .nearestEven
+def ofDecimal64 (m : Nat) (e : Int) : Bits Format.binary64 × Flags :=
+  ofDecimal Format.binary64 .nearestEven m e
 
 end X86FloatTest.ModuleRuntime
 

@@ -4,6 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 import X86Float
 import X86FloatTest.ModuleRuntime
+import X86FloatTest.ModuleRuntimeCore
 
 /-!
 # Runtime dispatch of a downstream module's API calls
@@ -17,6 +18,15 @@ timed in the same run on the same inputs.  The fast implementation is about
 2 to 3 times as fast as the specification, so a wrapper that fell back to
 either fails.  (A wrapper whose `@[csimp]` target were not available to
 compiled code would already fail to compile.)
+
+Literal conversion (`checkLiterals`) is checked on written exponents far
+outside every format's range, through `X86FloatTest.ModuleRuntimeCore` (a
+`module` importing only `IEEEFloat`) and `X86FloatTest.ModuleRuntime`: each
+call must return infinity or zero with the right flags in under
+`litLimitNs`.  The unbounded specification builds `10^|e|` (about 9 ms for
+`1e1000000`, and it grows faster than linearly), the bounded path a few
+microseconds.  The `@[csimp]` routing of `ofDecimal` and `Literal.toBits`
+through the Clinger fast path is checked by `X86FloatTest/NameCheck.lean`.
 -/
 
 namespace X86FloatTest.RuntimeCheck
@@ -85,6 +95,54 @@ def cases : List Case := [
     fun a b _ => u64 (Ref.min Format.binary64 (b64 a) (b64 b)).1⟩
 ]
 
+def litLimitNs : Nat := 2000000
+
+/-- Best-of-five time, in nanoseconds, of `run salt`, and its result.  `salt`
+is 1, read from the clock inside the timed region so that the call can
+neither be hoisted out of it nor shared between iterations. -/
+def timeBest {α} (run : Nat → α) : IO (Nat × α) := do
+  let mut best := 0
+  let mut r := run 1
+  for i in [0:5] do
+    let t0 ← IO.monoNanosNow
+    let salt := t0 % 1 + 1
+    r := run salt
+    let t1 ← IO.monoNanosNow
+    if i == 0 || t1 - t0 < best then best := t1 - t0
+  return (best, r)
+
+/-- Literal conversion with huge written exponents: (checks, failures). -/
+def checkLiterals : IO (Nat × Nat) := do
+  let inf : Bits Format.binary64 × Flags :=
+    (0x7FF0000000000000#64, { overflow := true, precision := true })
+  let zero : Bits Format.binary64 × Flags :=
+    (0#64, { underflow := true, precision := true })
+  let dec (e : Int) : IEEEFloat.Literal := ⟨.decimal, 1, e, .double⟩
+  let hex (e : Int) : IEEEFloat.Literal := ⟨.hex, 1, e, .double⟩
+  let cases : List (String × (Nat → Bits Format.binary64 × Flags) × (Bits Format.binary64 × Flags)) := [
+    ("core Literal.toBits 1e10000000", fun salt => ModuleRuntimeCore.toBits64 (dec (10000000 * salt)), inf),
+    ("core Literal.toBits 1e-10000000", fun salt => ModuleRuntimeCore.toBits64 (dec (-10000000 * salt)), zero),
+    ("core Literal.toBits 0x1p100000000", fun salt => ModuleRuntimeCore.toBits64 (hex (100000000 * salt)), inf),
+    ("core Literal.toBits 0x1p-100000000", fun salt => ModuleRuntimeCore.toBits64 (hex (-100000000 * salt)), zero),
+    ("core ofDecimal 1e10000000", fun salt => ModuleRuntimeCore.ofDecimal64 1 (10000000 * salt), inf),
+    ("core ofDecimal 1e-10000000", fun salt => ModuleRuntimeCore.ofDecimal64 1 (-10000000 * salt), zero),
+    ("core ofHex 0x1p100000000", fun salt => ModuleRuntimeCore.ofHex64 1 (100000000 * salt), inf),
+    ("X86Float Literal.toBits 1e10000000", fun salt => ModuleRuntime.toBits64 (dec (10000000 * salt)), inf),
+    ("X86Float Literal.toBits 1e-10000000", fun salt => ModuleRuntime.toBits64 (dec (-10000000 * salt)), zero),
+    ("X86Float Literal.toBits 0x1p100000000", fun salt => ModuleRuntime.toBits64 (hex (100000000 * salt)), inf),
+    ("X86Float ofDecimal 1e10000000", fun salt => ModuleRuntime.ofDecimal64 1 (10000000 * salt), inf),
+    ("X86Float ofDecimal 1e-10000000", fun salt => ModuleRuntime.ofDecimal64 1 (-10000000 * salt), zero)]
+  let mut checked := 0
+  let mut failures := 0
+  IO.println "literal conversion with huge exponents, from downstream modules"
+  for (name, run, want) in cases do
+    let (ns, r) ← timeBest run
+    let ok := r == want && ns < litLimitNs
+    checked := checked + 1
+    if !ok then failures := failures + 1
+    IO.println s!"  {if ok then "ok  " else "FAIL"} {name}: {ns} ns (limit {litLimitNs}){if r == want then "" else ", wrong result"}"
+  return (checked, failures)
+
 /-- Returns (checks, failures). -/
 def check : IO (Nat × Nat) := do
   let xs := inputs 4096 0x5EED
@@ -112,6 +170,7 @@ def check : IO (Nat × Nat) := do
     let ok := ratio ≥ minRatio
     if !ok then failures := failures + 1
     IO.println s!"  {if ok then "ok  " else "FAIL"} {c.name}: {fast.toUInt64} calls/s, Ref {ref.toUInt64} calls/s, ratio {(ratio * 10).round.toUInt64 / 10} (need {minRatio.toUInt64})"
-  return (checked, failures)
+  let (c, f) ← checkLiterals
+  return (checked + c, failures + f)
 
 end X86FloatTest.RuntimeCheck

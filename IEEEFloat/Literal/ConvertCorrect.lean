@@ -17,10 +17,11 @@ public import IEEEFloat.Literal.RoundNatCorrect
   overflow and tininess short cuts (`round_of_huge`, `round_of_tiny`) and
   sticky digit folding (`round_eq_of_cell`);
 * `LitConv.ofHexImpl_eq`: `ofHexImpl = ofHex`;
-* `@[csimp]` for `ofHex`, so compiled code runs `ofHexImpl`.  Compiled
-  code runs `ofDecimal` as `ofDecimalFast` (the Clinger fast path, then
-  `ofDecimalImpl`), whose `@[csimp]` lemma is in
-  `IEEEFloat/Literal/Clinger.lean`.
+* `@[csimp]` for `ofDecimal` and `ofHex`, so compiled code runs the bounded
+  `ofDecimalImpl` and `ofHexImpl`, and `Literal.toBits`, defined after them.
+  Code compiled after `X86Float/Literal/Clinger.lean` runs `ofDecimal` as
+  `ofDecimalFast` (the Clinger fast path, then `ofDecimalImpl`) and
+  `Literal.toBits` as `X86Float.LitConv.toBitsFast`.
 -/
 
 namespace IEEEFloat
@@ -336,10 +337,11 @@ theorem ofHexImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
     congr 2
     simp [signed, Rat.div_def, show (1 : Rat)⁻¹ = 1 from Rat.inv_eq_of_mul_eq_one (Rat.mul_one 1)]
 
-/-- `ofDecimal = ofDecimalImpl`.  (Not `@[csimp]`: compiled code runs
-`ofDecimalFast`, which adds the Clinger fast path; see
-`IEEEFloat/Literal/Clinger.lean`.) -/
-theorem ofDecimal_eq_ofDecimalImpl : @ofDecimal = @ofDecimalImpl := by
+/-- Compiled code runs the bounded implementation `ofDecimalImpl` (no power
+of ten that grows with a written exponent far outside the format's range).
+`X86Float/Literal/Clinger.lean` replaces this, for code compiled after it,
+by `ofDecimalFast`, which adds the Clinger fast path. -/
+@[csimp] theorem ofDecimal_eq_ofDecimalImpl : @ofDecimal = @ofDecimalImpl := by
   funext f rm m e; exact (ofDecimalImpl_eq f rm m e).symm
 
 /-- Compiled code runs the implementation. -/
@@ -347,4 +349,14 @@ theorem ofDecimal_eq_ofDecimalImpl : @ofDecimal = @ofDecimalImpl := by
   funext f rm m e; exact (ofHexImpl_eq f rm m e).symm
 
 end LitConv
+
+/-- Round a literal's exact value to format `f`.  Defined after the
+`@[csimp]` lemmas above, so its compiled code runs `ofDecimalImpl` and
+`ofHexImpl`; `X86Float/Literal/Clinger.lean` routes it through the Clinger
+fast path for code compiled after it (`Literal.toBits_eq_toBitsFast`). -/
+def Literal.toBits (f : Format) (rm : RoundingMode) (l : Literal) : Bits f × Flags :=
+  match l.kind with
+  | .decimal => ofDecimal f rm l.mant l.exp
+  | .hex => ofHex f rm l.mant l.exp
+
 end IEEEFloat
