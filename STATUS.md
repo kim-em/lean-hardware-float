@@ -10,7 +10,7 @@
 
 ## Available
 
-- **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, literals and printing, the test story and the axiom audit, with live, `#guard`-checked Lean blocks.
+- **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, performance, and the test story, with live, `#guard`-checked Lean blocks.
 
 All of these are in `import X86Float`. Values are raw bit patterns:
 `BitVec 32` and `BitVec 64`, and `BitVec 16` for binary16 and bfloat16.
