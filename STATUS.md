@@ -140,7 +140,8 @@ Non-module files may import it as before.
     `IEEEFloat.C.BinOp.Permitted`, `UnOp.Permitted`, `FmaPermitted`,
     `ConvertPermitted`, `CopysignPermitted` (exact, NaNs included) and
     `ToIntPermitted` (truncation; invalid and an unspecified value for NaN,
-    infinity or out of range). `IEEEFloat/C/Conformance.lean` reduces the
+    infinity or out of range; no exception at all, inexact included, for
+    an integral operand in range). `IEEEFloat/C/Conformance.lean` reduces the
     proof that an architecture's results are permitted to its policy
     rounding as the reference does (`Policy.SameRounding`,
     `IEEEFloat/Theory/PolicyBits.lean`); x86: `eval_agree`,
@@ -161,7 +162,13 @@ Non-module files may import it as before.
     Result bits alone need only `Policy.SameRounding` (`Spec.add_bits`, …).
   - Literal conversion in a core-only program uses the exact bounded
     algorithm (`@[csimp]` in `IEEEFloat`), so huge exponents are fast
-    without `X86Float`.
+    without `X86Float`. The bounded scan of the significand digits is in
+    the core too (`IEEEFloat/Literal/Bounded.lean`), with the string-to-bits
+    entry `IEEEFloat.Literal.parseToBits f rm s`; a core-only test converts
+    a 300000-digit significand.
+  - `IEEEFloat.Ref.toInt P f rm signed w a`, the policy-generic
+    float-to-integer reference (`Ref.toInt_eq` to `Spec.toInt`); the x86
+    `Ref.cvtt` is its `x86Policy` instance (`Ref.cvtt_eq_generic`).
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
@@ -234,6 +241,14 @@ Non-module files may import it as before.
   `x86Policy`. Proofs that unfolded them to the x86 case split should first
   rewrite with `Spec.add_eq_legacy` (etc.) and unfold `Legacy.add`; the
   values and the API are unchanged.
+- The x86 C lemmas `convertEval_permitted`, `BinOp.permitted_iff`,
+  `UnOp.permitted_iff`, `fmaPermitted_iff`, `convertPermitted_iff` and
+  `ConvertPermitted.congr` keep their pre-split explicit arguments; the
+  format well-formedness the core needs is a trailing argument filled by
+  `assumption` or `decide` (automatic at `binary32`/`binary64`; pass it, or
+  have `hf : f.WF` in context, for a variable format). The core statements
+  against the target-independent reference are
+  `IEEEFloat.C.BinOp.permitted_iff_ref` and the other `…permitted_iff_ref`.
 - DAZ and FTZ stay in `X86Float.Env`/`EnvOps` with the same API;
   `x86Policy` has no flushing. AArch64's FZ/FZ16/DN will be a policy
   computed from FPCR (`docs/SPEC.md` §16).

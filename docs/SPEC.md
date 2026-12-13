@@ -490,7 +490,10 @@ Compiled code runs the following through `@[csimp]`. Every piece is proved
 equal to the specification for every format, mode, significand and
 exponent; no step uses host floating point.
 
-**Bounded scan** (`X86Float/Literal/Bounded.lean`). The public converters
+**Bounded scan** (`IEEEFloat/Literal/Bounded.lean`; `X86Float.Literal.Bounded`
+re-exports it). The core string-to-bits entry `IEEEFloat.Literal.parseToBits f
+rm s` (the exact `parseCFloat` then `CLiteral.toBits`) runs this path
+(`parseToBits_eq_impl`) in a program that imports only `IEEEFloat`. The public converters
 (`ofCLiteralWith`, `F64/F32.ofCLiteralWith?`, `F64/F32.ofSignedLiteral?`)
 run `…Impl` versions (`ofCLiteralWith_eq_impl`, …). These parse with
 `parseCFloatDs`, which keeps the significand as its digit characters
@@ -1066,7 +1069,9 @@ x86's.
 
 **Reference operations under a policy** (`IEEEFloat/Ref/Generic.lean`).
 `IEEEFloat.Ref.add P f rm a b` … `ofInt P` are the integer-arithmetic
-reference operations under any policy (integer rounding with the policy's
+reference operations, with `Ref.toInt P f rm signed w a` (float to a `w`-bit
+integer, `Ref.toInt_eq` to `Spec.toInt`; `X86Float.Ref.cvtt_eq_generic`: the
+x86 `cvtt` is it at `x86Policy`, toward zero, signed), under any policy (integer rounding with the policy's
 tininess, exact-tiny underflow and output flushing), proved equal to the
 generic specification for every policy (`Ref.add_eq` and the rest;
 `div_eq` and `sqrt_eq` assume that the NaN rules return a result whenever
@@ -1124,8 +1129,10 @@ included; otherwise any quiet NaN if the reference is a NaN and exactly the
 reference if not (`QuietRel`). `ToIntPermitted signed w a r fl` is the
 conversion `(T)a`: truncation; for a finite `a` with its integral part in
 range, `r` is that integer and invalid is not raised; otherwise invalid is
-raised and `r` is unspecified; inexact and the denormal flag are
-unconstrained, and divide-by-zero, overflow and underflow are not raised.
+raised and `r` is unspecified; an integral operand in range raises no
+exception (inexact included, F.4), inexact is unconstrained for a
+non-integral one, the denormal flag is unconstrained, and divide-by-zero,
+overflow and underflow are not raised.
 The generic `…PermittedBy expected` forms are the building blocks, with
 `…permitted_iff_ref` the explicit forms; all the predicates are decidable.
 
