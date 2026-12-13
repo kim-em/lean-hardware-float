@@ -452,8 +452,9 @@ midpoint takes about 110 µs. Shortest printing takes about 165 µs.
 tag := "fast"
 %%%
 
-Because of the `@[csimp]` lemmas, compiled code almost never runs the {name}`Rat`
-specification. The exception is the x86 unsigned Annex F conversions. `lake test` calls the compiled API from a
+Because of the `@[csimp]` lemmas, the compiled fixed-width API almost never runs
+the {name}`Rat` specification. The exception is the x86 unsigned Annex F
+conversions. `lake test` calls the compiled API from a
 downstream `module` and measures it against the reference implementation.
 On an AMD EPYC 9R14, x86 {name X86Float.F64.add}`F64.add` runs at about 2.5 million calls per
 second. That is about 20 times the integer reference, which is itself proved
