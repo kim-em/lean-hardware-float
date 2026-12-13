@@ -1,0 +1,218 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+module
+
+public import IEEEFloat.Policy
+
+@[expose] public section
+
+/-!
+# The operations, generic in an architecture policy
+
+Each operation is specified once, for every policy `P`:
+
+1. **unpack** the operands (`P.unpack1/2/3`: input flushing, whose flags are
+   added to the result's);
+2. **NaN operands**: if NaN processing (`P.nan.nan1/2/3`) gives a result,
+   that is the result (for `fma`, `P.fmaZeroInfQNaN` may replace it by the
+   default NaN when the factors are `0` and `∞` and the addend is a quiet
+   NaN);
+3. an explicit case split on the special values: invalid operations give
+   `P.invalid` (the default NaN with invalid), infinities and exact zeros
+   their IEEE 754 results, with the denormal flag of the operands that the
+   policy raises (`P.denormalFlag`);
+4. otherwise `P.finite` of the exact rational result: `Policy.round`, with
+   the policy's tininess rule and output flushing, and the IEEE 754 §6.3
+   sign of an exact zero.
+
+The x86-64 instance (`X86Float.x86Policy`) gives exactly the pre-split x86
+specification: `X86Float.Spec.add` is `Spec.add X86Float.x86Policy`, and
+`X86Float.Legacy` proves every operation equal to its frozen pre-split
+definition.  Operand order: `add P f rm a b` is `a + b`, `fma` computes
+`x * y + z`; architecture layers map their instruction operands onto these.
+-/
+
+namespace IEEEFloat
+
+namespace Spec
+
+/-- Tininess of the square root of a finite positive `x` (the value of a
+representable number) under the rule `t`: after rounding, the root chosen
+at the unbounded quantum is below `2^emin`; before rounding, `√x < 2^emin`,
+that is `x < 2^(2·emin)`. -/
+def sqrtTiny (t : Tininess) (f : Format) (rm : RoundingMode) (x : Rat) : Bool :=
+  match t with
+  | .afterRounding =>
+    decide ((sqrtChoose rm x (Int.fdiv (Rat'.log2 x) 2 - f.fracBits)).1 < (2 : Rat) ^ f.emin)
+  | .beforeRounding => decide (x < (2 : Rat) ^ (2 * f.emin))
+
+/-- `sqrtPos` with the tininess rule `t` (`sqrtPosWith .afterRounding` is
+`sqrtPos`, by `rfl`). -/
+def sqrtPosWith (t : Tininess) (f : Format) (rm : RoundingMode) (x : Rat) : Bits f × Flags :=
+  let E := Int.fdiv (Rat'.log2 x) 2
+  let (r, exact) := sqrtChoose rm x (f.quantumExp E)
+  let tiny := match t with
+    | .afterRounding => decide ((sqrtChoose rm x (E - f.fracBits)).1 < (2 : Rat) ^ f.emin)
+    | .beforeRounding => decide (x < (2 : Rat) ^ (2 * f.emin))
+  ((roundBits f rm r).1, { precision := !exact, underflow := !exact && tiny })
+
+theorem sqrtPosWith_afterRounding : sqrtPosWith .afterRounding = sqrtPos := rfl
+
+/-- Round a finite value to an integer in mode `rm` (toward zero is
+`truncate`). -/
+def roundInt (f : Format) (rm : RoundingMode) (v : Value f) : Int :=
+  match rm with
+  | .towardZero => truncate f v
+  | rm => if v.sign then -((roundToInt rm true (-v.rat) : Nat) : Int) else (roundToInt rm false v.rat : Int)
+
+/-- Float to integer, specification form in mode `rm`: round to an integer;
+`none` for a NaN or an infinity, or when the rounded integer is outside
+`[lo, hi]`.  In `.towardZero` this is `toInt?`. -/
+def toIntRound? (f : Format) (rm : RoundingMode) (lo hi : Int) (a : Bits f) : Option Int :=
+  match decode a with
+  | .finite .. => let t := roundInt f rm (decode a); if lo ≤ t ∧ t ≤ hi then some t else none
+  | _ => none
+
+theorem toIntRound?_towardZero (f : Format) : toIntRound? f .towardZero = toInt? f := rfl
+
+variable (P : Policy) (f : Format) (rm : RoundingMode)
+
+/-- Square root of a finite positive `x` under the policy (tininess and
+output flushing). -/
+def sqrtPosP (x : Rat) : Bits f × Flags :=
+  match P.flushOutput f with
+  | none => sqrtPosWith P.tininess f rm x
+  | some fl => if sqrtTiny P.tininess f rm x then (zero f false, fl) else sqrtPosWith P.tininess f rm x
+
+/-! ## Arithmetic -/
+
+/-- Addition `a + b`. -/
+def add (a b : Bits f) : Bits f × Flags :=
+  P.unpack2 a b fun a b =>
+  match P.nan.nan2 a b with
+  | some r => r
+  | none =>
+    match decode a, decode b with
+    | .inf s, .inf t => if s == t then (inf f s, {}) else P.invalid f
+    | .inf s, _ => (inf f s, P.denormalFlag f [b])
+    | _, .inf t => (inf f t, P.denormalFlag f [a])
+    | x, y =>
+      let (r, fl) := P.finite f rm (x.rat + y.rat) (sumZeroSign f rm x y)
+      (r, fl ||| P.denormalFlag f [a, b])
+
+/-- Subtraction `a - b`. -/
+def sub (a b : Bits f) : Bits f × Flags :=
+  P.unpack2 a b fun a b =>
+  match P.nan.nan2 a b with
+  | some r => r
+  | none =>
+    match decode a, decode b with
+    | .inf s, .inf t => if s != t then (inf f s, {}) else P.invalid f
+    | .inf s, _ => (inf f s, P.denormalFlag f [b])
+    | _, .inf t => (inf f (!t), P.denormalFlag f [a])
+    | x, y =>
+      let y' : Value f := match y with | .finite s be m => .finite (!s) be m | v => v
+      let (r, fl) := P.finite f rm (x.rat - y.rat) (sumZeroSign f rm x y')
+      (r, fl ||| P.denormalFlag f [a, b])
+
+/-- Multiplication `a * b`. -/
+def mul (a b : Bits f) : Bits f × Flags :=
+  P.unpack2 a b fun a b =>
+  match P.nan.nan2 a b with
+  | some r => r
+  | none =>
+    let s := a.sign != b.sign
+    match decode a, decode b with
+    | .inf _, y => if y.isZero then P.invalid f else (inf f s, P.denormalFlag f [b])
+    | x, .inf _ => if x.isZero then P.invalid f else (inf f s, P.denormalFlag f [a])
+    | x, y =>
+      let (r, fl) := P.finite f rm (x.rat * y.rat) s
+      (r, fl ||| P.denormalFlag f [a, b])
+
+/-- Division `a / b`. -/
+def div (a b : Bits f) : Bits f × Flags :=
+  P.unpack2 a b fun a b =>
+  match P.nan.nan2 a b with
+  | some r => r
+  | none =>
+    let s := a.sign != b.sign
+    match decode a, decode b with
+    | .inf _, .inf _ => P.invalid f
+    | .inf _, _ => (inf f s, P.denormalFlag f [b])
+    | _, .inf _ => (zero f s, P.denormalFlag f [a])
+    | x, y =>
+      if y.isZero then
+        if x.isZero then P.invalid f else (inf f s, { divByZero := true })
+      else
+        let (r, fl) := P.finite f rm (x.rat / y.rat) s
+        (r, fl ||| P.denormalFlag f [a, b])
+
+/-- Square root.  `√(±0) = ±0`, `√+∞ = +∞`; a negative nonzero operand is
+invalid. -/
+def sqrt (a : Bits f) : Bits f × Flags :=
+  P.unpack1 a fun a =>
+  match P.nan.nan1 a with
+  | some r => r
+  | none =>
+    match decode a with
+    | .inf false => (inf f false, {})
+    | .inf true => P.invalid f
+    | x =>
+      if x.isZero then (a, {})
+      else if x.sign then P.invalid f
+      else let (r, fl) := sqrtPosP P f rm x.rat; (r, fl ||| P.denormalFlag f [a])
+
+/-- Fused multiply-add `x * y + z` with a single rounding. -/
+def fma (x y z : Bits f) : Bits f × Flags :=
+  P.unpack3 x y z fun x y z =>
+  let vx := decode x
+  let vy := decode y
+  let vz := decode z
+  let zeroInf := (vx.isZero && vy.isInf) || (vx.isInf && vy.isZero)
+  match P.nan.nan3 x y z with
+  | some r =>
+    bif P.fmaZeroInfQNaN && zeroInf && z.isQNaN && !x.isNaN && !y.isNaN then P.invalid f else r
+  | none =>
+    if zeroInf then P.invalid f else
+    let ps := vx.sign != vy.sign
+    if vx.isInf || vy.isInf then
+      if vz.isInf && vz.sign != ps then P.invalid f
+      else (inf f ps, P.denormalFlag f [x, y, z])
+    else if vz.isInf then (inf f vz.sign, P.denormalFlag f [x, y, z])
+    else
+      let p := vx.rat * vy.rat
+      let zs := if p = 0 && vz.isZero && ps == vz.sign then ps else rm == .down
+      let (r, fl) := P.finite f rm (p + vz.rat) zs
+      (r, fl ||| P.denormalFlag f [x, y, z])
+
+/-! ## Conversions -/
+
+/-- Conversion between formats: NaNs by the NaN rules, infinities and zeros
+keep their sign, finite values are rounded to `dst`. -/
+def convert (src dst : Format) (a : Bits src) : Bits dst × Flags :=
+  P.unpack1 a fun a =>
+  match decode a with
+  | .nan _ _ => P.nan.convert src dst a
+  | .inf s => (encode (Value.inf s), {})
+  | x =>
+    let (r, fl) := P.finite dst rm x.rat x.sign
+    (r, fl ||| P.denormalValue x)
+
+/-- Integer to float: round the integer; zero gives `+0`. -/
+def ofInt (n : Int) : Bits f × Flags := P.finite f rm n false
+
+/-- Float to a `w`-bit integer (`signed` or unsigned), rounding in mode
+`rm`: the integer when it is in range, raising precision if inexact;
+otherwise (NaN, infinity, out of range) the policy's `intInvalid`. -/
+def toInt (signed : Bool) (w : Nat) (a : Bits f) : BitVec w × Flags :=
+  P.unpack1 a fun a =>
+  match toIntRound? f rm (bif signed then -(2 ^ (w - 1) : Int) else 0)
+      (bif signed then 2 ^ (w - 1) - 1 else 2 ^ w - 1) a with
+  | none => P.intInvalid signed w a
+  | some t => (BitVec.ofInt w t, { precision := ((t : Rat) != (decode a).rat) })
+
+end Spec
+
+end IEEEFloat

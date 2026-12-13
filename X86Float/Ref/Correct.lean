@@ -47,7 +47,7 @@ variable {f : Format}
 
 theorem add_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
     Ref.add f rm a b = Spec.add f rm a b := by
-  unfold Ref.add Spec.add
+  simp only [Spec.add_eq_legacy]; unfold Ref.add Legacy.add
   cases NaN.propagate [a, b] with
   | some r => rfl
   | none =>
@@ -58,7 +58,7 @@ theorem add_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
 
 theorem sub_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
     Ref.sub f rm a b = Spec.sub f rm a b := by
-  unfold Ref.sub Spec.sub
+  simp only [Spec.sub_eq_legacy]; unfold Ref.sub Legacy.sub
   cases NaN.propagate [a, b] with
   | some r => rfl
   | none =>
@@ -70,7 +70,7 @@ theorem sub_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
 
 theorem mul_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
     Ref.mul f rm a b = Spec.mul f rm a b := by
-  unfold Ref.mul Spec.mul
+  simp only [Spec.mul_eq_legacy]; unfold Ref.mul Legacy.mul
   cases NaN.propagate [a, b] with
   | some r => rfl
   | none =>
@@ -92,7 +92,7 @@ theorem propagate_none {ops : List (Bits f)} (h : NaN.propagate ops = none) :
 
 theorem div_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
     Ref.div f rm a b = Spec.div f rm a b := by
-  unfold Ref.div Spec.div
+  simp only [Spec.div_eq_legacy]; unfold Ref.div Legacy.div
   cases hp : NaN.propagate [a, b] with
   | some r => rfl
   | none =>
@@ -122,7 +122,7 @@ variable {f : Format}
 
 theorem convert_eq (src dst : Format) (rm : RoundingMode) (a : Bits src) :
     Ref.convert src dst rm a = Spec.convert src dst rm a := by
-  unfold Ref.convert Spec.convert
+  simp only [Spec.convert_eq_legacy]; unfold Ref.convert Legacy.convert
   generalize decode a = x
   cases x with
   | nan => rfl
@@ -131,12 +131,12 @@ theorem convert_eq (src dst : Format) (rm : RoundingMode) (a : Bits src) :
 
 theorem ofInt_eq (f : Format) (rm : RoundingMode) (n : Int) :
     Ref.ofInt f rm n = Spec.ofInt f rm n := by
-  unfold Ref.ofInt Spec.ofInt
+  simp only [Spec.ofInt_eq_legacy]; unfold Ref.ofInt Legacy.ofInt
   rw [finiteInt_eq, Rat.zpow_zero, Rat.mul_one]
 
 theorem fma_eq (f : Format) (rm : RoundingMode) (x y z : Bits f) :
     Ref.fma f rm x y z = Spec.fma f rm x y z := by
-  unfold Ref.fma Spec.fma
+  simp only [Spec.fma_eq_legacy]; unfold Ref.fma Legacy.fma
   generalize decode x = vx
   generalize decode y = vy
   generalize decode z = vz
@@ -146,7 +146,7 @@ theorem fma_eq (f : Format) (rm : RoundingMode) (x y z : Bits f) :
     simp only [finiteInt_eq, fma_sum_val, fma_p_zero]
 
 theorem cvtt_eq (f : Format) (w : Nat) (a : Bits f) : Ref.cvtt f w a = Spec.cvtt f w a := by
-  unfold Ref.cvtt Spec.cvtt
+  simp only [Spec.cvtt_eq_legacy]; unfold Ref.cvtt Legacy.cvtt
   rw [toInt?_eq]
   cases h : Spec.toInt? f (-(2 ^ (w - 1) : Int)) (2 ^ (w - 1) - 1) a with
   | none => rfl
@@ -197,7 +197,7 @@ variable {f : Format}
 
 theorem sqrt_eq (f : Format) (rm : RoundingMode) (a : Bits f) :
     Ref.sqrt f rm a = Spec.sqrt f rm a := by
-  unfold Ref.sqrt Spec.sqrt
+  simp only [Spec.sqrt_eq_legacy]; unfold Ref.sqrt Legacy.sqrt
   cases hp : NaN.propagate [a] with
   | some r => rfl
   | none =>

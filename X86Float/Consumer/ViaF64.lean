@@ -98,7 +98,7 @@ theorem cvtt_convert (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.
         · rw [Bits.isNaN_eq_false_of_isFinite hfin] at h'; cases h'
         · rw [Bits.isInf_eq_false_of_isFinite hfin] at h'; cases h'
         · exact (Spec.toInt?_eq_none_iff _ _ _).mpr (.inr (.inr ⟨hfin', by rw [htr]; exact h'⟩))
-    unfold Spec.cvtt
+    simp only [Spec.cvtt_eq_legacy]; unfold Legacy.cvtt
     rw [hT, hrat]
 
 /-- The flags of the widening: invalid for a signalling NaN, denormal for a subnormal, nothing
@@ -177,7 +177,7 @@ theorem f32ToI64ViaF64_result_only (x : BitVec 32) : (f32ToI64ViaF64 x).1 = F32.
 
 theorem cvtt_denormal_false {f : Format} (w : Nat) (x : Bits f) :
     (Spec.cvtt f w x).2.denormal = false := by
-  unfold Spec.cvtt; split <;> rfl
+  simp only [Spec.cvtt_eq_legacy]; unfold Legacy.cvtt; split <;> rfl
 
 /-- The flags differ for every subnormal input: the sequence raises DE, `cvttss2si` never does. -/
 theorem f32ToI32ViaF64_flags_ne {x : BitVec 32} (h : F32.isSubnormal x = true) :

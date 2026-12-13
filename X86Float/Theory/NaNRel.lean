@@ -371,7 +371,7 @@ theorem NaNRel.toInt? (lo hi : Int) (ha : NaNRel a a') :
 theorem NaNRel.cvtt (w : Nat) (ha : NaNRel a a') : Spec.cvtt f w a = Spec.cvtt f w a' := by
   rcases ha with rfl | ⟨h, h'⟩
   · rfl
-  · unfold Spec.cvtt; rw [toInt?_nan _ _ a h, toInt?_nan _ _ a' h']
+  · simp only [Spec.cvtt_eq_legacy]; unfold Legacy.cvtt; rw [toInt?_nan _ _ a h, toInt?_nan _ _ a' h']
 
 /-- The Annex F unsigned conversion (`C.toUIntAnnexF`, bits and flags) is payload independent. -/
 theorem NaNRel.toUIntAnnexF (w : Nat) (ha : NaNRel a a') :

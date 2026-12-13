@@ -29,7 +29,7 @@ branch of `Spec.sqrtChoose` never meets an exact tie by `sqrtNoTie`, and the
 final rounding of the chosen root is never a tie either.) -/
 theorem sqrt_nearestEven_eq_nearestAway (f : Format) (a : Bits f) :
     sqrt f .nearestEven a = sqrt f .nearestAway a := by
-  unfold sqrt
+  simp only [Spec.sqrt_eq_legacy]; unfold Legacy.sqrt
   cases hp : NaN.propagate [a] with
   | some r => rfl
   | none =>

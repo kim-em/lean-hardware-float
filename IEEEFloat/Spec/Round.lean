@@ -158,5 +158,64 @@ def roundBits (f : Format) (rm : RoundingMode) (q : Rat) : Bits f × Flags :=
   (encode v, fl)
 
 
+/-! ## Tininess detection (IEEE 754-2019 §7.5)
+
+IEEE 754 lets an implementation detect tininess *after rounding* (the
+result, rounded to `p` bits with an unbounded exponent range, is nonzero and
+below `2^emin` in magnitude) or *before rounding* (the exact result is
+nonzero and below `2^emin` in magnitude).  x86 SSE detects it after
+rounding; AArch64 (with `FPCR.AH = 0`) before.  `round` is the
+after-rounding instance; `roundWith t` takes the rule as a parameter and
+`roundWith .afterRounding` is `round` (`roundWith_afterRounding`, by `rfl`).
+The rule affects only the underflow flag: the value and the other flags
+are those of `round` (`IEEEFloat.Theory.Tininess`). -/
+
+/-- The two tininess-detection rules of IEEE 754-2019 §7.5. -/
+inductive Tininess where
+  /-- Tiny when the exact result is below `2^emin` in magnitude (AArch64, `AH = 0`). -/
+  | beforeRounding
+  /-- Tiny when the result rounded with an unbounded exponent range is below
+  `2^emin` in magnitude (x86 SSE). -/
+  | afterRounding
+deriving DecidableEq, Repr, Inhabited
+
+/-- Is `q ≠ 0` tiny before rounding: is `|q| < 2^emin`? -/
+def isTinyBefore (f : Format) (q : Rat) : Bool :=
+  decide ((if q < 0 then -q else q) < (2 : Rat) ^ f.emin)
+
+/-- Tininess of `q ≠ 0` under the rule `t`. -/
+def isTinyWith : Tininess → Format → RoundingMode → Rat → Bool
+  | .afterRounding, f, rm, q => isTiny f rm q
+  | .beforeRounding, f, _, q => isTinyBefore f q
+
+/-- `round` with the tininess rule `t`: the same value and flags as `round`,
+except that underflow (raised for an inexact tiny result, exceptions
+masked) uses `t`. -/
+def roundWith (t : Tininess) (f : Format) (rm : RoundingMode) (q : Rat) : Value f × Flags :=
+  if q = 0 then (Value.zero false, {}) else
+  let neg := decide (q < 0)
+  let a := if neg then -q else q
+  let Q := f.quantumExp (Rat'.log2 a)
+  let m := roundToInt rm neg (a / (2 : Rat) ^ Q)
+  let inexact := decide ((m : Rat) * (2 : Rat) ^ Q ≠ a)
+  let (m, Q) := if m = 2 ^ f.p then (2 ^ f.fracBits, Q + 1) else (m, Q)
+  if f.maxQuantumExp < Q then
+    (overflowValue f rm neg, { overflow := true, precision := true })
+  else
+    let fl : Flags := { precision := inexact, underflow := inexact && isTinyWith t f rm q }
+    if m < 2 ^ f.fracBits then
+      (.finite neg 0 m, fl)
+    else
+      (.finite neg (Q - (f.emin - f.fracBits) + 1).toNat (m - 2 ^ f.fracBits), fl)
+
+/-- `roundWith`, then encode. -/
+def roundBitsWith (t : Tininess) (f : Format) (rm : RoundingMode) (q : Rat) : Bits f × Flags :=
+  let (v, fl) := roundWith t f rm q
+  (encode v, fl)
+
+/-- `round` is the after-rounding instance of `roundWith`. -/
+theorem roundWith_afterRounding : roundWith .afterRounding = round := rfl
+
+theorem roundBitsWith_afterRounding : roundBitsWith .afterRounding = roundBits := rfl
 
 end IEEEFloat

@@ -29,6 +29,8 @@ public import IEEEFloat.Ref.Round
 public import IEEEFloat.Ref.RoundCorrect
 public import IEEEFloat.Spec.Basic
 public import IEEEFloat.Spec.Bijection
+public import IEEEFloat.Spec.Generic
+public import IEEEFloat.Policy
 public import IEEEFloat.Spec.Round
 public import IEEEFloat.Spec.Value
 public import IEEEFloat.Theory.Cells
