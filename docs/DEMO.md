@@ -14,7 +14,8 @@ lake env lean tests/lean/X86FloatTest/Demo.lean  # under a second once built
 every `#guard` in it is checked in CI.
 
 Before the demo: run `lake test` (about 4 minutes). It builds everything
-the demo uses, including this file, and runs the full suite, so nothing
+the demo uses, including this file, and runs the unit and exhaustive tests (not TestFloat, the reference
+libraries or hardware, which have their own scripts), so nothing
 has to compile live. Only for the live hardware run of step 6, and only on
 x86-64 Linux (the driver is x86 assembly and reads the Linux signal context),
 also run `make -C tests/hw` and `lake build hwdiff`. The outputs below are
