@@ -8,6 +8,7 @@ public import AArch64Float.EnvOps
 public import AArch64Float.Theory
 public import IEEEFloat.Ref.Generic
 public import IEEEFloat.Ref.BasicCorrect
+public import AArch64Float.RefAHP
 
 @[expose] public section
 
@@ -28,10 +29,12 @@ then encode.  `fmin`/`fmax`/`fminnm`/`fmaxnm` compare with the integer
 `IEEEFloat.Ref.roundBitsP`; `fcmp`/`fcmpe` use `IEEEFloat.Ref.cmp`.
 `fneg`/`fabs` are the specification's bit operations.
 
-The one part not in integer arithmetic is the alternative half-precision
-conversion hook (`AArch64Float.ahpHook`, `FPCR.AHP = 1` only), which the
-reference conversion takes from the policy as the specification does; its
-integer form belongs to the FPCR environment work (PLAN.md milestone 14).
+The alternative half-precision conversion hook (`AArch64Float.ahpHook`,
+`FPCR.AHP = 1` only) is taken from the policy, as in the specification;
+in compiled code it is the integer `AArch64Float.Ref.ahpHookInt`
+(`AArch64Float/RefAHP.lean`, proved equal, installed by `@[csimp]` on
+`ahpHook`, `aarch64Policy` and `fcvtPolicy`), so no conversion runs over
+`Rat`.
 
 `Ref.fadd_eq_spec` … `Ref.fcvtpu_eq_spec` prove each instruction equal to
 the specification for every format and FPCR, and `Ref.EnvOps.fadd_eq` …
