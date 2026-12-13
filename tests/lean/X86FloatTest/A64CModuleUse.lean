@@ -70,4 +70,44 @@ example {a : C.Double.T} {u : UInt64} (h : C.Double.toUInt64? a = some u) :
     (C.Double.toUInt64AnnexF a).1 = u.toBitVec :=
   (Consumer.Double.toUInt64AnnexF_of_toUInt64? h).1
 
+/-! ## Premises per operation -/
+
+-- `fneg`, `fabs`: no FPCR premise
+example (env : Env) (a : BitVec 64) :
+    (IEEEFloat.C.UnOp.Permitted (f := Format.binary64) .neg) a (C.unEval env Format.binary64 .neg a) :=
+  C.fneg_permitted (f := Format.binary64) env a
+-- `fminnm`: any rounding mode, no flushing in the format (`FZ` for double)
+example (a b : BitVec 64) :
+    (IEEEFloat.C.BinOp.Permitted (f := Format.binary64) .fmin) a b
+      (C.binEval { rmode := .rp, fz16 := true } Format.binary64 .fmin a b) :=
+  C.fminnm_permitted Format.binary64_wf _ (C.noFlush_binary64 rfl) a b
+-- `fadd` on double with `FZ16` set: only `FZ` matters
+example (a b : BitVec 64) :
+    (IEEEFloat.C.BinOp.Permitted (f := Format.binary64) .add) a b
+      (C.binEval { fz16 := true } Format.binary64 .add a b) :=
+  C.binEval_permitted Format.binary64_wf _ rfl (C.noFlush_binary64 rfl) .add a b
+-- `fcvt` double to float with `AHP` set; float to double in any rounding mode
+example (a : BitVec 64) :
+    IEEEFloat.C.ConvertPermitted Format.binary64 Format.binary32 a
+      (C.convertEval { ahp := true } Format.binary64 Format.binary32 a) :=
+  C.convertEval_permitted_of_ne_half Format.binary64_wf Format.binary32_wf (by decide) (by decide)
+    (by decide) _ rfl rfl a
+example (a : BitVec 32) :
+    IEEEFloat.C.ConvertPermitted Format.binary32 Format.binary64 a
+      (C.convertEval { rmode := .rz, ahp := true } Format.binary32 Format.binary64 a) :=
+  C.convertEval_permitted_widen _ rfl a
+-- `scvtf` is the reference, flags included, under `FZ` and `UFE`
+example (x : BitVec 64) :
+    Spec.scvtf Format.binary64 { fz := true, ufe := true } x =
+      IEEEFloat.Spec.ofInt IEEEFloat.C.refPolicy Format.binary64 .nearestEven x.toInt :=
+  Consumer.scvtf_ref Format.binary64_wf _ x
+
+/-! ## NaN relation -/
+
+example (env : Env) {a b a' b' : BitVec 64}
+    (ha : IEEEFloat.C.NaNRel (f := Format.binary64) a a')
+    (hb : IEEEFloat.C.NaNRel (f := Format.binary64) b b') :
+    IEEEFloat.C.NaNRel (Spec.fadd Format.binary64 env a b).1 (Spec.fadd Format.binary64 env a' b').1 :=
+  C.NaNRel.fadd Format.binary64_wf env ha hb
+
 end X86FloatTest.A64CModuleUse

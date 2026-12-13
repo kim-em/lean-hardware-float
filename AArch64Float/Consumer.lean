@@ -5,6 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import AArch64Float.C.Permitted
+public import IEEEFloat.Theory.RoundBasic
 
 @[expose] public section
 
@@ -16,12 +17,14 @@ A64.  A64 has direct unsigned conversions and IEEE `minNum`/`maxNum`, so
 each C operation below is a single instruction, proved to give the C
 result:
 
-* **integer to floating** (`scvtf`/`ucvtf`): the result is the reference
-  conversion `IEEEFloat.Spec.ofInt refPolicy` of the integer, in every
-  rounding mode, without flushing (`scvtf_fst`, `ucvtf_fst`), and the
-  inexact flag is the reference's (`scvtf_precision`, `ucvtf_precision`);
-  at FPCR = 0, the C view's `ofInt32`, …, `ofUInt64` are the reference
-  results in round to nearest even (`Double.ofUInt64_eq`, …);
+* **integer to floating** (`scvtf`/`ucvtf`): the result and the flags are
+  the reference conversion `IEEEFloat.Spec.ofInt refPolicy` of the
+  integer, in every environment and rounding mode (`scvtf_ref`,
+  `ucvtf_ref`): a nonzero integer has magnitude at least `1 ≥ 2^emin`, so
+  it is never tiny and neither flushing, nor tininess before rounding, nor
+  `UFE` applies (`int_isTiny`, `int_isTinyBefore`); at FPCR = 0, the C
+  view's `ofInt32`, …, `ofUInt64` are the reference results in round to
+  nearest even (`Double.ofUInt64_eq`, …);
 * **floating to integer** (`fcvtzs`/`fcvtzu`): on the inputs where
   `toInt32?`, …, `toUInt64?` are defined, the Annex F conversion returns
   that integer and raises no invalid (`Double.toUInt64AnnexF_of_toUInt64?`,
@@ -48,53 +51,106 @@ variable {f : Format}
 /-! ## Integer to floating -/
 
 section
-variable (env : Env) (h : env.fz = false) (h16 : env.fz16 = false)
-include h h16
+open RatPow Grid
 
-/-- Without flushing, the A64 integer conversion rounds as the reference
-does, in every rounding mode. -/
-theorem ofInt_fst (n : Int) :
-    (IEEEFloat.Spec.ofInt (aarch64Policy env) f env.mode n).1 =
-      (IEEEFloat.Spec.ofInt refPolicy f env.mode n).1 :=
-  have hR := C.arithPolicy_sameRounding env h h16
-  PolicyBits.finite_fst (hR.tininess f) hR.flushOutput n false
+/-- A value of magnitude at least `2^emin` is not tiny after rounding. -/
+theorem isTiny_of_normal (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
+    (h : f.emin ≤ Rat'.log2 q.abs) : isTiny f rm q = false := by
+  have ha := abs_pos_of_ne hq
+  unfold isTiny
+  simp only [abs_eq_ite, decide_eq_false_iff_not, Rat.not_lt]
+  obtain ⟨l1, -⟩ := Rat'.log2_spec ha
+  generalize hE : Rat'.log2 q.abs = E at l1 h
+  have hy : ((2 ^ f.fracBits : Nat) : Rat) ≤ q.abs / 2 ^ (E - f.fracBits) := by
+    rw [← RatPow.two_zpow_natCast]
+    have := two_zpow_le_div (Q := E - f.fracBits) l1
+    rwa [show E - (E - (f.fracBits : Int)) = ((f.fracBits : Nat) : Int) by omega] at this
+  have hfl : 2 ^ f.fracBits ≤ (q.abs / 2 ^ (E - f.fracBits)).floor.toNat := by
+    have : ((2 ^ f.fracBits : Nat) : Int) ≤ (q.abs / 2 ^ (E - f.fracBits)).floor :=
+      Rat.le_floor_iff.mpr (by rw [Rat.intCast_natCast]; exact hy)
+    omega
+  have hmu := floor_toNat_le_roundToInt rm (decide (q < 0)) (q.abs / 2 ^ (E - f.fracBits))
+  have : ((2 ^ f.fracBits : Nat) : Rat) ≤
+      (roundToInt rm (decide (q < 0)) (q.abs / 2 ^ (E - f.fracBits)) : Rat) := by
+    exact_mod_cast (Nat.le_trans hfl hmu)
+  have h3 := Rat.mul_le_mul_of_nonneg_right this (pow_nonneg (E - f.fracBits))
+  rw [← RatPow.two_zpow_natCast, ← RatPow.two_zpow_add,
+    show ((f.fracBits : Nat) : Int) + (E - f.fracBits) = E by omega] at h3
+  exact Rat.le_trans (pow_le_pow_iff.mpr h) h3
 
-/-- Without flushing, the inexact flag of the A64 integer conversion is the
-reference's. -/
-theorem ofInt_precision (n : Int) :
-    (IEEEFloat.Spec.ofInt (aarch64Policy env) f env.mode n).2.precision =
-      (IEEEFloat.Spec.ofInt refPolicy f env.mode n).2.precision := by
-  have hfo : (aarch64Policy env).flushOutput f = none := flushOutput_none env h h16 f
-  unfold IEEEFloat.Spec.ofInt Policy.finite Policy.roundBits Policy.round
-  simp only [hfo, show refPolicy.flushOutput f = none from rfl]
+theorem emin_nonpos (hf : f.WF) : f.emin ≤ 0 := by
+  have h := bias_eq hf
+  have : 4 ≤ 2 ^ f.e := by
+    have := Nat.pow_le_pow_right (n := 2) (by omega) hf.1; simpa using this
+  rw [emin_eq]; omega
+
+theorem one_le_abs_int {n : Int} (hn : n ≠ 0) : (1 : Rat) ≤ (n : Rat).abs := by
+  rw [Grid.abs_intCast]
+  have : 1 ≤ n.natAbs := by omega
+  exact_mod_cast this
+
+/-- A nonzero integer is not tiny after rounding (its magnitude is at least
+`1 ≥ 2^emin`). -/
+theorem int_isTiny (hf : f.WF) (rm : RoundingMode) {n : Int} (hn : n ≠ 0) :
+    isTiny f rm (n : Rat) = false := by
+  have hq : (n : Rat) ≠ 0 := by exact_mod_cast hn
+  refine isTiny_of_normal rm hq ?_
+  have h1 := one_le_abs_int hn
+  have := le_log2_of_pow_le (abs_pos_of_ne hq) (E := 0) (by simpa using h1)
+  have := emin_nonpos hf
+  omega
+
+/-- A nonzero integer is not tiny before rounding. -/
+theorem int_isTinyBefore (hf : f.WF) {n : Int} (hn : n ≠ 0) :
+    isTinyBefore f (n : Rat) = false := by
+  unfold isTinyBefore
+  simp only [decide_eq_false_iff_not, Rat.not_lt]
+  have h0 : (2 : Rat) ^ f.emin ≤ 1 := pow_le_pow_iff.mpr (emin_nonpos hf)
+  refine Rat.le_trans h0 ?_
   split
-  · rfl
-  · cases (aarch64Policy env).exactTinyUnderflow && (aarch64Policy env).isTiny f env.mode n <;>
-      simp [IEEEFloat.roundWith_snd, refPolicy]
-
-/-- **`scvtf`** without flushing: the reference rounding of the signed
-integer. -/
-theorem scvtf_fst {w : Nat} (x : BitVec w) :
-    (Spec.scvtf f env x).1 = (IEEEFloat.Spec.ofInt refPolicy f env.mode x.toInt).1 :=
-  ofInt_fst env h h16 x.toInt
-
-/-- **`ucvtf`** without flushing: the reference rounding of the unsigned
-integer. -/
-theorem ucvtf_fst {w : Nat} (x : BitVec w) :
-    (Spec.ucvtf f env x).1 = (IEEEFloat.Spec.ofInt refPolicy f env.mode (x.toNat : Int)).1 :=
-  ofInt_fst env h h16 (x.toNat : Int)
-
-theorem scvtf_precision {w : Nat} (x : BitVec w) :
-    (Spec.scvtf f env x).2.precision =
-      (IEEEFloat.Spec.ofInt refPolicy f env.mode x.toInt).2.precision :=
-  ofInt_precision env h h16 x.toInt
-
-theorem ucvtf_precision {w : Nat} (x : BitVec w) :
-    (Spec.ucvtf f env x).2.precision =
-      (IEEEFloat.Spec.ofInt refPolicy f env.mode (x.toNat : Int)).2.precision :=
-  ofInt_precision env h h16 (x.toNat : Int)
+  · rename_i h
+    have : n < 0 := by exact_mod_cast h
+    have : ((n : Int) : Rat) ≤ ((-1 : Int) : Rat) := by exact_mod_cast (show n ≤ -1 by omega)
+    simp only [Rat.intCast_neg, Rat.intCast_one] at this
+    grind
+  · rename_i h
+    have : 0 ≤ n := by
+      have : ¬ n < 0 := fun h' => h (by exact_mod_cast h')
+      omega
+    exact_mod_cast (show 1 ≤ n by omega)
 
 end
+
+/-- **The A64 integer conversion is the reference's**, result and flags, in
+every environment and rounding mode: a nonzero integer is never tiny (in
+either tininess rule), so neither flushing (`FZ`, `FZ16`), nor tininess
+before rounding, nor `UFE` changes anything. -/
+theorem ofInt_ref (hf : f.WF) (env : Env) (rm : RoundingMode) (n : Int) :
+    IEEEFloat.Spec.ofInt (aarch64Policy env) f rm n = IEEEFloat.Spec.ofInt refPolicy f rm n := by
+  unfold IEEEFloat.Spec.ofInt Policy.finite
+  split
+  · rfl
+  rename_i hq
+  have hn : n ≠ 0 := by intro h; apply hq; simp [h]
+  have ht := int_isTiny hf rm hn
+  have hb := int_isTinyBefore hf hn
+  have he : roundWith .beforeRounding f rm n = roundWith .afterRounding f rm n := by
+    rw [roundWith_eq, roundWith_eq]; simp [isTinyWith, ht, hb]
+  unfold Policy.roundBits Policy.round Policy.isTiny
+  have htn : (aarch64Policy env).tininess = .beforeRounding := rfl
+  cases (aarch64Policy env).flushOutput f <;> simp [refPolicy, htn, isTinyWith, hb, he]
+
+/-- **`scvtf`**: the reference conversion of the signed integer, result and
+flags, in every environment. -/
+theorem scvtf_ref (hf : f.WF) (env : Env) {w : Nat} (x : BitVec w) :
+    Spec.scvtf f env x = IEEEFloat.Spec.ofInt refPolicy f env.mode x.toInt :=
+  ofInt_ref hf env env.mode x.toInt
+
+/-- **`ucvtf`**: the reference conversion of the unsigned integer, result and
+flags, in every environment. -/
+theorem ucvtf_ref (hf : f.WF) (env : Env) {w : Nat} (x : BitVec w) :
+    Spec.ucvtf f env x = IEEEFloat.Spec.ofInt refPolicy f env.mode (x.toNat : Int) :=
+  ofInt_ref hf env env.mode (x.toNat : Int)
 
 /-! ## Floating to integer -/
 
@@ -221,16 +277,16 @@ open C.Double
 
 theorem ofInt32_eq (n : BitVec 32) :
     ofInt32 n = (IEEEFloat.Spec.ofInt refPolicy Format.binary64 .nearestEven n.toInt).1 :=
-  scvtf_fst Env.default rfl rfl n
+  congrArg Prod.fst (scvtf_ref (by decide) Env.default n)
 theorem ofInt64_eq (n : BitVec 64) :
     ofInt64 n = (IEEEFloat.Spec.ofInt refPolicy Format.binary64 .nearestEven n.toInt).1 :=
-  scvtf_fst Env.default rfl rfl n
+  congrArg Prod.fst (scvtf_ref (by decide) Env.default n)
 theorem ofUInt32_eq (n : BitVec 32) :
     ofUInt32 n = (IEEEFloat.Spec.ofInt refPolicy Format.binary64 .nearestEven (n.toNat : Int)).1 :=
-  ucvtf_fst Env.default rfl rfl n
+  congrArg Prod.fst (ucvtf_ref (by decide) Env.default n)
 theorem ofUInt64_eq (n : BitVec 64) :
     ofUInt64 n = (IEEEFloat.Spec.ofInt refPolicy Format.binary64 .nearestEven (n.toNat : Int)).1 :=
-  ucvtf_fst Env.default rfl rfl n
+  congrArg Prod.fst (ucvtf_ref (by decide) Env.default n)
 
 theorem fmin_eq {a b : T} (ha : Bits.isSNaN (f := Format.binary64) a = false)
     (hb : Bits.isSNaN (f := Format.binary64) b = false) :
@@ -326,16 +382,16 @@ open C.Single
 
 theorem ofInt32_eq (n : BitVec 32) :
     ofInt32 n = (IEEEFloat.Spec.ofInt refPolicy Format.binary32 .nearestEven n.toInt).1 :=
-  scvtf_fst Env.default rfl rfl n
+  congrArg Prod.fst (scvtf_ref (by decide) Env.default n)
 theorem ofInt64_eq (n : BitVec 64) :
     ofInt64 n = (IEEEFloat.Spec.ofInt refPolicy Format.binary32 .nearestEven n.toInt).1 :=
-  scvtf_fst Env.default rfl rfl n
+  congrArg Prod.fst (scvtf_ref (by decide) Env.default n)
 theorem ofUInt32_eq (n : BitVec 32) :
     ofUInt32 n = (IEEEFloat.Spec.ofInt refPolicy Format.binary32 .nearestEven (n.toNat : Int)).1 :=
-  ucvtf_fst Env.default rfl rfl n
+  congrArg Prod.fst (ucvtf_ref (by decide) Env.default n)
 theorem ofUInt64_eq (n : BitVec 64) :
     ofUInt64 n = (IEEEFloat.Spec.ofInt refPolicy Format.binary32 .nearestEven (n.toNat : Int)).1 :=
-  ucvtf_fst Env.default rfl rfl n
+  congrArg Prod.fst (ucvtf_ref (by decide) Env.default n)
 
 theorem fmin_eq {a b : T} (ha : Bits.isSNaN (f := Format.binary32) a = false)
     (hb : Bits.isSNaN (f := Format.binary32) b = false) :
@@ -443,7 +499,8 @@ theorem toInt32AnnexF_nan :
 theorem toInt32AnnexF_big :
     toInt32AnnexF 0x4202A05F20000000#64 = (0x7FFFFFFF#32, { invalid := true }) := by decide +kernel
 
-/-- `(uint64_t)-1.0`: A64 `fcvtzu` saturates to `0` with invalid. -/
+/-- `(uint64_t)-1.0`: A64 `fcvtzu` saturates to `0` (x86: all ones,
+`UINT64_MAX`), with invalid. -/
 theorem toUInt64AnnexF_neg_one :
     toUInt64AnnexF 0xBFF0000000000000#64 = (0#64, { invalid := true }) := by decide +kernel
 

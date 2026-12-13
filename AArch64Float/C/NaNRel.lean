@@ -22,7 +22,7 @@ A64 operations of the C view respect it:
   whatever `FZ`, `FZ16`, `DN` and the rounding mode;
 * `fcvt` with `AHP = 0` (`NaNRel.fcvt`; with `AHP = 1` the half encodings
   are not IEEE);
-* `fminnm`/`fmaxnm` without flushing, **on non-signalling operands only**
+* `fminnm`/`fmaxnm` without flushing in the format (`NoFlush`), **on non-signalling operands only**
   (`NaNRel.fminnm`, `NaNRel.fmaxnm`): `fminnm(sNaN, 1) = qNaN` while
   `fminnm(qNaN, 1) = 1`, and the signalling and quiet NaN are related
   (`nanRel_fminnm_counterexample`);
@@ -208,22 +208,23 @@ theorem fcvt {src dst : Format} (hdst : dst.WF) (env : Env) (hahp : env.ahp = fa
     (fun a h => convert_isNaN hdst { env with fz16 := false } hahp _ a h) ha
 
 section
-variable (hf : f.WF) (env : Env) (hfi : (aarch64Policy env).flushInput f = none)
-  (hno : (aarch64Policy env).flushOutput f = none) {a a' b b' : Bits f}
-include hf hfi hno
+variable (hf : f.WF) (env : Env) (h : NoFlush env f) {a a' b b' : Bits f}
+include hf h
 
 /-- `fminnm` respects `NaNRel` on non-signalling operands, without flushing. -/
 theorem fminnm (ha : NaNRel a a') (hb : NaNRel b b') (has : a.isSNaN = false)
     (has' : a'.isSNaN = false) (hbs : b.isSNaN = false) (hbs' : b'.isSNaN = false) :
     NaNRel (Spec.fminnm f env a b).1 (Spec.fminnm f env a' b').1 :=
-  nanRel_of_agree (fminnm_agree hf env hfi hno has hbs) (fminnm_agree hf env hfi hno has' hbs')
+  nanRel_of_agree (fminnm_agree hf env h.flushInput h.flushOutput has hbs)
+    (fminnm_agree hf env h.flushInput h.flushOutput has' hbs')
     (fmin_nanRel hf ha hb)
 
 /-- `fmaxnm` respects `NaNRel` on non-signalling operands, without flushing. -/
 theorem fmaxnm (ha : NaNRel a a') (hb : NaNRel b b') (has : a.isSNaN = false)
     (has' : a'.isSNaN = false) (hbs : b.isSNaN = false) (hbs' : b'.isSNaN = false) :
     NaNRel (Spec.fmaxnm f env a b).1 (Spec.fmaxnm f env a' b').1 :=
-  nanRel_of_agree (fmaxnm_agree hf env hfi hno has hbs) (fmaxnm_agree hf env hfi hno has' hbs')
+  nanRel_of_agree (fmaxnm_agree hf env h.flushInput h.flushOutput has hbs)
+    (fmaxnm_agree hf env h.flushInput h.flushOutput has' hbs')
     (fmax_nanRel hf ha hb)
 
 end

@@ -47,7 +47,8 @@ bit operation:
   an unspecified value (`toInt32AnnexF`, …, `toUInt64AnnexF`: `fcvtzs`/`fcvtzu`,
   value and flags).  The A64 unspecified value **saturates**: a NaN gives 0,
   any other out-of-range operand the bound on its side (`INT_MIN`/`INT_MAX`,
-  `0`/`UINT_MAX`), where x86 gives the integer indefinite `0x80…0`.
+  `0`/`UINT_MAX`), where x86 gives the integer indefinite `0x80…0` for a
+  signed conversion and all ones (`UINT_MAX`) for an unsigned one.
 
 The results C permits, and that these are permitted results, are in
 `AArch64Float/C/Permitted.lean`; the single-instruction consumer facts in
