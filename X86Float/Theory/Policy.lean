@@ -7,6 +7,7 @@ module
 public import IEEEFloat.Theory.PolicyIndependence
 public import X86Float.Theory.ClassTables
 public import X86Float.Fast.Basic
+public import IEEEFloat.Fast.CoreWith
 
 @[expose] public section
 
@@ -21,6 +22,10 @@ lawful policy that differs from it only in its NaN rules; for example
 `N` gives the same bits and flags on non-NaN operands whenever the x86
 result is not a NaN; likewise `sub`, `mul`, `div`, `sqrt`, `fma`
 (`sub_x86_indep`, …) and `convert` (`convert_x86_indep`).
+
+`roundCoreWith_x86Policy`: the policy-generic fast rounding core
+(`IEEEFloat.Fast.roundCoreWith`, proved equal to `Policy.roundBits` for every
+policy) is, at `x86Policy`, the x86 fast core `roundCore`.
 -/
 
 namespace X86Float
@@ -79,5 +84,12 @@ theorem convert_x86_indep {src dst : Format} (hsrc : src.WF) (rm : RoundingMode)
     (N : IEEEFloat.NaNRules) (a : Bits src) (ha : a.isNaN = false) :
     IEEEFloat.Spec.convert { x86Policy with nan := N } rm src dst a = Spec.convert src dst rm a :=
   IEEEFloat.Spec.convert_withNaN x86Policy N hsrc a ha
+
+/-- The policy-generic fast rounding core at the x86 policy is the x86 fast
+core `roundCore` (which the x86 fast operations call), by definition. -/
+theorem roundCoreWith_x86Policy (f : Format) :
+    IEEEFloat.Fast.roundCoreWith (IEEEFloat.Fast.Consts.of f) x86Policy.tininess
+      x86Policy.exactTinyUnderflow (x86Policy.flushOutput f) =
+      IEEEFloat.Fast.roundCore (IEEEFloat.Fast.Consts.of f) := rfl
 
 end X86Float

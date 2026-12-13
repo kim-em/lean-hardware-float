@@ -146,6 +146,14 @@ theorem roundWith_eq (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool
   · simp [tinyWith, isTinyWith, isTinyBefore_eq f neg n d k hd hn]
   · simp only [tinyWith, isTinyWith, isTiny_eq f rm neg n d k hd hn]
 
+/-- The reference tininess test is the specification's, for both rules. -/
+theorem tinyWith_eq (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat)
+    (k : Int) (hd : 0 < d) (hn : 0 < n) :
+    tinyWith t f rm neg n d k = isTinyWith t f rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k) := by
+  cases t
+  · simp [tinyWith, isTinyWith, isTinyBefore_eq f neg n d k hd hn]
+  · simp only [tinyWith, isTinyWith, isTiny_eq f rm neg n d k hd hn]
+
 theorem roundBitsWith_eq (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat)
     (k : Int) (hd : 0 < d) :
     Ref.roundBitsWith t f rm neg n d k =
