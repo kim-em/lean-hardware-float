@@ -163,7 +163,10 @@ double precision:
   is available for testing.
 - AArch64 fixed-point conversions (the `#fbits` forms of
   `scvtf`/`fcvtzs`), the scalar SIMD&FP-register forms of the integer
-  conversions, vector (non-scalar) operations, and SVE.
+  conversions, vector (non-scalar) operations, SVE, and Streaming SVE
+  mode. The model and the hardware harness assume non-streaming
+  execution, where the trap enables behave as stated (in streaming mode
+  without `FEAT_SME_FA64` they are ignored).
 - NaN policies for architectures other than x86-64 and AArch64. The
   policy abstraction makes a third architecture possible, but none is
   planned.
@@ -465,14 +468,18 @@ specification.
   - the special-case rules that differ between architectures, such as
     `0 × ∞` with a quiet-NaN addend;
   - tininess detection: before or after rounding;
-  - the flushing rules for inputs and outputs, with their flags. These
-    sit inside rounding, so the shared rounding code takes them from the
-    policy too;
+  - the flushing rules, with their flags. Input flushing happens when the
+    operands are unpacked, *before* special-case selection: under A64's
+    `FZ`, `fdiv(1, 2^-149)` sees a zero divisor and raises input denormal
+    and divide-by-zero. Output flushing sits inside rounding, so the
+    shared rounding code takes it from the policy too;
   - the out-of-range and NaN results of float-to-integer conversion.
 
   The NaN rules don't affect finite arithmetic. Prove this once,
-  generically: for finite operands, two policies that differ *only* in
-  their NaN rules give the same result bits and flags. Tininess and
+  generically: for finite operands whose result is not a NaN, two
+  policies that differ *only* in their NaN rules give the same result
+  bits and flags. Invalid operations on finite operands, such as
+  `+0 / +0`, are excluded, since they return each policy's default NaN. Tininess and
   flushing do affect finite results and flags, even for normal operands
   with a normal result, so they are not covered by this theorem.
 
@@ -496,7 +503,8 @@ runs set them so. The rules:
 - **`DN = 1`** applies inside NaN processing: a NaN chosen by
   `FPProcessNaN` becomes the default NaN. It does not canonicalise every
   NaN-valued result. Operations that bypass NaN processing (`fneg`,
-  `fabs`) keep their operand's bits, and `fnmul` negates *after* the
+  `fabs`) change only the sign bit of a NaN operand, even under `DN = 1`,
+  and `fnmul` negates *after* the
   multiply, so its NaN result has sign 1 even under `DN = 1`.
 - **Default NaN:** sign 0, quiet bit set, payload 0.
 - **`fnmul`** is `−(a × b)`: the product is rounded, then negated. That
@@ -524,8 +532,11 @@ runs set them so. The rules:
   +subnormal)` is `+0` with `IDC` raised when `FZ = 1`. Signalling NaNs,
   and two quiet NaNs, follow ordinary NaN selection.
 - **Comparisons:** `fcmp` raises invalid only for a signalling NaN,
-  `fcmpe` for any NaN. Both set `NZCV` and write nothing else: less
-  `1000`, equal `0110`, greater `0010`, unordered `0011`.
+  `fcmpe` for any NaN. Both compare the unpacked (possibly flushed)
+  operands, set `NZCV` and update FPSR's cumulative flags, and have no
+  other destination: less `1000`, equal `0110`, greater `0010`, unordered
+  `0011`. With `FZ = 1`, `fcmp` of a positive single subnormal against
+  zero raises `IDC` and reports equal.
 - **Conversions between formats** (`fcvt`):
   - IEEE formats: a signalling NaN raises invalid, even with `DN = 1`.
     With `DN = 0` the NaN keeps its sign and is quieted; widening fills
@@ -533,9 +544,10 @@ runs set them so. The rules:
     bits. With `DN = 1` the result is the default NaN;
   - **`AHP = 1`** (alternative half precision) applies only to these
     conversions, not to half arithmetic or integer conversions. Converting
-    to half: any NaN gives a signed zero, even with `DN = 1`; an infinity
-    or a finite overflow gives the signed maximum magnitude and raises
-    invalid, not overflow or inexact. Converting from half: an all-ones
+    to half: any NaN, quiet or signalling, raises invalid and (untrapped)
+    gives a signed zero, regardless of `DN`; an infinity or a finite
+    overflow gives the signed maximum magnitude and raises invalid, not
+    overflow or inexact. Converting from half: an all-ones
     exponent is a finite value;
   - `fcvt` ignores `FZ16` (`FPUnpackCV`, `FPRoundCV`). So `fcvt` of the
     half subnormal `0x0001` to single gives `2^-24` even with
@@ -546,7 +558,9 @@ runs set them so. The rules:
   `FZ` for input and output flushing (not `FZ16` or `AHP`). The result is
   bfloat16, not an IEEE or alternative half.
 - **Float to integer** (`fcvtzs` and relatives, `FPToFixed`): the input
-  is unpacked (and flushed under `FZ`), rounded to an integer in the
+  is unpacked (and flushed: under `FZ` for single and double sources,
+  raising `IDC`; under `FZ16` for half sources, without `IDC`, unlike
+  `fcvt`), rounded to an integer in the
   instruction's mode, then range-checked. Out of range means the
   *rounded* integer doesn't fit: the result is the type's minimum or
   maximum and invalid is raised. A NaN gives 0 and raises invalid.
@@ -566,15 +580,17 @@ runs set them so. The rules:
     raising `IDC`;
   - **outputs, flushing on:** a nonzero result that is tiny before
     rounding is replaced by a zero of the same sign, and `UFC` is raised.
-    Inexact is not raised, and no underflow trap is taken, even with
-    `UFE = 1`. The write succeeds;
+    Inexact is not raised, and the flush itself takes no underflow trap,
+    even with `UFE = 1`. The write still doesn't happen if another trapped
+    exception arises, for example an input-denormal trap from a flushed
+    input;
   - **outputs, flushing off** (gradual underflow): underflow is signalled
     when the exact result is nonzero and tiny before rounding, and either
     the result is inexact or underflow is trapped (`UFE = 1`);
   - `FZ` applies to single and double, `FZ16` to half arithmetic.
 - **Register effects:** a successful write to a SIMD&FP register puts
   the scalar in the low lane and clears the rest of the vector register,
-  unlike legacy SSE. `fcmp`/`fcmpe` write only `NZCV`. This is the
+  unlike legacy SSE. `fcmp`/`fcmpe` write `NZCV` and FPSR only. This is the
   instruction semantics' responsibility, and `docs/SPEC.md` notes it.
 - **Environment:** an `Env` holds `RMode`, `FZ`, `FZ16`, `DN`, `AHP` and
   the trap enables (`IOE`, `DZE`, `OFE`, `UFE`, `IXE`, `IDE`). The
@@ -781,7 +797,8 @@ architecture are proved for both.
     mode) on the unpacked operand, so with input flushing off, or after
     flushing, whenever it returns `some`. Otherwise they return the
     saturated bound, or 0 for a NaN, and raise invalid. With `FZ = 1`,
-    `fcvtpu` of a positive subnormal is 0, not 1.
+    `fcvtpu` of a positive single or double subnormal is 0, not 1; for a
+    half source the same holds under `FZ16 = 1`, not under `FZ`.
 - **Literals and printing:**
   - `ofDecimal m e` is the rounding of `m · 10^e`, and the same holds for
     `ofHex`;
@@ -909,7 +926,8 @@ each of them as a corollary of the theory above. The known requirements:
    `NZCV`), `fcvt` between all three precisions, `scvtf`/`ucvtf` and the
    ten float-to-integer forms, at 32 and 64 bits. Each encoding is gated
    on its own feature: half arithmetic and the half-source integer
-   conversions need `FEAT_FP16`, and `bfcvt` needs `FEAT_BF16`, but `fcvt`
+   conversions, and `scvtf`/`ucvtf` to half, need `FEAT_FP16`; `bfcvt`
+   needs `FEAT_BF16`; but `fcvt`
    between H, S and D needs only `FEAT_FP`, so it (and `AHP`) is tested
    everywhere. A missing feature skips only its encodings, with a logged
    notice. The driver sets FPCR explicitly (with `AH`, `FIZ` and `NEP`
@@ -982,7 +1000,10 @@ each of them as a corollary of the theory above. The known requirements:
    the defined range are compared only against hardware. TestFloat
    covers only the IEEE operations it generates. It has no `bfcvt`,
    `fminnm`/`fmaxnm`, `AHP` or trap model, and its comparison vectors
-   don't report `NZCV` or `IDC`. `tests/ORACLES.md` lists the subset it
+   don't report `NZCV` or `IDC`. The same tininess rule applies to the
+   reference-library cross-checks: for AArch64 they are configured for
+   tininess before rounding, or their underflow flag is excluded from the
+   comparison and recorded as such in the oracle table. `tests/ORACLES.md` lists the subset it
    checks, and how comparison results map to each flag. Everything else
    is covered by hardware and by known-answer tests derived from the
    Arm ARM, and unsupported vectors don't count as coverage.
@@ -1186,7 +1207,9 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
 15. **AArch64 C view and consumer facts:** the AArch64 `C` namespace,
     its permitted-result theorems, and the single-instruction
     consumer facts in *Consumer requirements*.
-16. **AArch64 bfloat16:** `bfcvt`, with its exhaustive tests.
+16. **AArch64 bfloat16:** `bfcvt`'s specification and default hardware
+    checks come with milestones 11 and 12. This milestone adds its
+    environment interactions and the exhaustive tests.
 
 ## Definition of done
 
