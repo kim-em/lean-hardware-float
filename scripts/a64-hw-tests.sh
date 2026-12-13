@@ -17,29 +17,37 @@
 #   directed rounding modes, the compiled public API (`api`, which runs the
 #   reference implementation through @[csimp]), the specification (`spec`),
 #   Lean's host Float/Float32 (`host`, FPCR = 0, non-NaN results), the
-#   known answers and bit examples (`kat`), and `ref` under every FPCR
-#   control setting that needs no trap support (`--envs all`).  Every run
-#   also checks the corpus (tests/lean/X86FloatTest/A64Gen.lean).
+#   known answers and bit examples (`kat`), `ref` under the 64 FPCR control
+#   settings that need no trap support (`--envs all`: each RMode with each
+#   combination of FZ, FZ16, DN and AHP), `api` and `spec` there on random
+#   inputs, and `ref` under the trap-enable settings (`--envs traps`,
+#   answered `U traps` where no enable sticks, as on Graviton4).  Every run
+#   but the `--no-corpus` ones also checks the corpus
+#   (tests/lean/X86FloatTest/A64Gen.lean), and a quarter of the random
+#   commands start from a random nonzero FPSR.
 #   Sample budget per op and setting: ci n=10^7 for ref in FPCR = 0 (PLAN.md's
-#   10^7 random inputs per op in CI) and 2*10^5 in each directed rounding
-#   mode.  nightly is sharded: SHARD=k SHARDS=K runs shard k (0-based) of K,
-#   with seed SEED+k and 1/K of the nightly totals per op: ref 6*10^7 in
-#   FPCR = 0 and 6*10^6 in each directed mode, api 6*10^5 and spec 1.2*10^6
-#   in the four RMode settings, host 6*10^6, ref 6*10^5 in each of the 13
-#   non-trap settings; the known answers run in shard 0.  Sizing (measured
-#   on Graviton4, tests/ORACLES.md): with K = 6 a shard is about 1.7 hours
-#   on 4 cores, well inside the 6-hour job limit.
+#   10^7 random inputs per op in CI), 2*10^5 in each directed rounding
+#   mode, 2000 in each of the 64 settings (api and spec 500 there, ref 1000
+#   in each trap setting).  nightly is sharded: SHARD=k
+#   SHARDS=K runs shard k (0-based) of K, with seed SEED+k and 1/K of the
+#   nightly totals per op: ref 6*10^7 in FPCR = 0 and 6*10^6 in each
+#   directed mode, api 6*10^5 and spec 1.2*10^6 in the four RMode settings,
+#   host 6*10^6, ref 2*10^5 in each of the 64 settings, api and spec
+#   3*10^4 there, ref 6*10^4 in each trap setting; the known answers run in
+#   shard 0.  Sizing (measured on Graviton4, tests/ORACLES.md): with K = 6
+#   a shard is about 2 hours on 4 cores, well inside the 6-hour job limit.
 set -euo pipefail
 mode=${1:-selfcheck}
 case "$mode" in
   selfcheck) ;;
-  ci) n=10000000; ndir=200000; nspec=20000; napi=50000; nhost=200000; nenv=20000 ;;
+  ci) n=10000000; ndir=200000; nspec=20000; napi=50000; nhost=200000; nenv=2000
+      ngrid=500; ntrap=1000 ;;
   nightly)
     shards=${SHARDS:-1}; shard=${SHARD:-0}
     (( shards >= 1 && shard >= 0 && shard < shards )) || { echo "bad SHARD=$shard SHARDS=$shards"; exit 2; }
     per() { echo $(( ($1 + shards - 1) / shards )); }
     n=$(per 60000000); ndir=$(per 6000000); napi=$(per 600000); nspec=$(per 1200000)
-    nhost=$(per 6000000); nenv=$(per 600000) ;;
+    nhost=$(per 6000000); nenv=$(per 200000); ngrid=$(per 30000); ntrap=$(per 60000) ;;
   *) echo "usage: $0 [selfcheck|ci|nightly]"; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."
@@ -103,4 +111,7 @@ run --model spec --n "$nspec" --envs default,rp,rm,rz
 run --model host --n "$nhost"
 [[ $mode == nightly && $shard != 0 ]] || run --model kat --no-corpus --n 0
 run --model ref --n "$nenv" --envs all
+run --model api --no-corpus --n "$ngrid" --envs all
+run --model spec --no-corpus --n "$ngrid" --envs all
+run --model ref --n "$ntrap" --envs traps
 exit $st

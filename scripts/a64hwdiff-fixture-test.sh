@@ -9,7 +9,9 @@
 # with exit 4 (budget missed), and a wrong answer with exit 1; `U traps`
 # for a trap enable that does not stick is explained and passes, and so is
 # `U no-fp16` for a command setting FZ16 on a CPU without FEAT_FP16 (fphp=0);
-# any other `U no-fp16` fails.  Needs
+# any other `U no-fp16` fails.  On a machine where the trap enables stick
+# (fixture traps-ok) the trap settings are run and checked, and a trap the
+# specification does not permit is a mismatch (traps-trap, exit 1).  Needs
 # `lake build a64hwdiff`.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -34,5 +36,9 @@ for m in ref spec api; do
   FPHP=0 expect ok "$m" 0 default,fz16
   FPHP=0 expect u-nofp16 "$m" 4 default,fz16
   FPHP=1 expect fz16-u "$m" 4 default,fz16
+  # a machine that takes traps: trap settings are checked, not uncovered
+  expect traps-ok "$m" 0 default,ioe,all-traps,rz-fz-dn-all-traps
+  expect traps-trap "$m" 1 default,ioe
+  expect traps-ok "$m" 0 traps
 done
 exit $bad

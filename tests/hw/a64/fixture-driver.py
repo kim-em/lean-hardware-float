@@ -14,11 +14,18 @@
 #   wrong-fabs fabs_s answers with the sign bit flipped (a plain mismatch);
 #   u-nofp16   fabs_s answers `U no-fp16` to every command, FZ16 or not;
 #   fz16-u     a command setting FZ16 is answered `U no-fp16` although the
-#              CPU reports FEAT_FP16.
+#              CPU reports FEAT_FP16;
+#   traps-ok   a machine where every trap enable sticks: commands with trap
+#              enables are run (fneg_s and fabs_s raise nothing, so never trap);
+#   traps-trap as traps-ok, but fabs_s with a trap enable set answers a trap
+#              (`F v0 <preload> <fpsr> inv`) that the specification does not permit.
 # A64_FIXTURE_FPHP=0 makes it a CPU without FEAT_FP16 (`fphp=0`), which, as
 # the real driver, answers `U no-fp16` to any command setting FZ16.
 import os, sys
 mode = os.environ.get("A64_FIXTURE", "ok")
+trapping = mode in ("traps-ok", "traps-trap")
+tmask = "9f00" if trapping else "0"
+tnames = "9f00(ioe,dze,ofe,ufe,ixe,ide)" if trapping else "0000(none)"
 fphp = os.environ.get("A64_FIXTURE_FPHP", "1")
 out = sys.stdout
 for line in sys.stdin:
@@ -27,9 +34,9 @@ for line in sys.stdin:
         continue
     if t[0] == "cpu":
         print("C cpu=0 midr=0 implementer=0 part=0 variant=0 revision=0 hwcap=0 hwcap2=0 "
-              "fp=1 fphp=" + fphp + " asimdhp=" + fphp + " bf16=1 afp=0 traps=0000(none) fixture=" + mode)
+              "fp=1 fphp=" + fphp + " asimdhp=" + fphp + " bf16=1 afp=0 traps=" + tnames + " fixture=" + mode)
     elif t[0] == "traps":
-        print("T 0")
+        print("T " + tmask)
     elif t[0] == "ops":
         print("O fneg_s fabs_s")
     elif t[0] in ("fneg_s", "fabs_s") and len(t) == 6:
@@ -38,9 +45,11 @@ for line in sys.stdin:
         fpcr = int(t[1], 16)
         if fpcr & 0x80000 and (fphp == "0" or mode == "fz16-u"):
             print("U no-fp16 " + t[0])
-        elif fpcr & 0x9F00:
+        elif fpcr & 0x9F00 and not trapping:
             # as the real driver on a machine where no trap enable sticks
             print("U traps " + t[0])
+        elif fpcr & 0x9F00 and mode == "traps-trap" and t[0] == "fabs_s":
+            print("F v0 a5a5a5a5a5a5a5a5 %x inv" % fpsr)
         elif t[0] == "fabs_s" and mode == "u-nofp16":
             print("U no-fp16 fabs_s")
         elif t[0] == "fneg_s":

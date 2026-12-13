@@ -40,18 +40,38 @@ namespace X86FloatTest.A64
 
 open X86FloatTest
 
-/-- Named FPCR settings (`AH`, `FIZ`, `NEP` clear).  `all` selects the
-settings that need no trap support. -/
-def envTable : List (String × Nat) := [
-  ("default", 0), ("rp", 0x400000), ("rm", 0x800000), ("rz", 0xC00000),
-  ("fz", 0x1000000), ("fz16", 0x80000), ("dn", 0x2000000), ("ahp", 0x4000000),
-  ("fz-fz16", 0x1080000), ("fz-dn", 0x3000000), ("dn-ahp", 0x6000000),
-  ("fz-rm", 0x1800000), ("fz-fz16-dn-ahp-rz", 0x7C80000),
-  -- trap enables: answered `U traps` where they do not stick
-  ("ioe", 0x100), ("dze", 0x200), ("ofe", 0x400), ("ufe", 0x800), ("ixe", 0x1000),
-  ("ide", 0x8000), ("fz-ufe", 0x1000800), ("fz-ide-ioe", 0x1008100)]
+/-- The grid of FPCR control settings that need no trap support: each of
+the four `RMode` values with each combination of `FZ`, `FZ16`, `DN` and
+`AHP` (64 settings).  A setting's name lists its `RMode` (omitted for
+`RN`) and its set controls in the order `fz`, `fz16`, `dn`, `ahp`, joined
+by `-`; `default` is FPCR = 0. -/
+def gridEnvs : List (String × Nat) := Id.run do
+  let mut out := #[]
+  for (rn, rv) in [("", 0), ("rp", 0x400000), ("rm", 0x800000), ("rz", 0xC00000)] do
+    for i in [0:16] do
+      let ctl := [("fz", 0x1000000), ("fz16", 0x80000), ("dn", 0x2000000), ("ahp", 0x4000000)]
+      let on := (ctl.zipIdx).filter fun (_, k) => (i >>> k) % 2 == 1
+      let names := (if rn.isEmpty then [] else [rn]) ++ on.map (·.1.1)
+      let v := on.foldl (fun acc ((_, b), _) => acc ||| b) rv
+      out := out.push ((if names.isEmpty then "default" else "-".intercalate names), v)
+  return out.toList
 
-def nonTrapEnvs : List (String × Nat) := envTable.filter fun (_, v) => v &&& 0x9F00 == 0
+/-- Settings with trap enables: answered `U traps` where they do not stick.
+Each enable on its own, all six, and combinations with the other controls. -/
+def trapEnvs : List (String × Nat) := [
+  ("ioe", 0x100), ("dze", 0x200), ("ofe", 0x400), ("ufe", 0x800), ("ixe", 0x1000),
+  ("ide", 0x8000), ("fz-ufe", 0x1000800), ("fz-ide-ioe", 0x1008100),
+  ("all-traps", 0x9F00), ("rz-fz-dn-all-traps", 0x3C09F00), ("fz16-ufe-ixe", 0x81800),
+  ("ahp-ioe-ufe", 0x4000900), ("rp-ofe-ixe", 0x401400), ("rm-fz-ufe-ixe", 0x1801800),
+  ("dn-ioe", 0x2000100), ("fz-fz16-dn-ahp-ide-dze", 0x7088200)]
+
+/-- Named FPCR settings (`AH`, `FIZ`, `NEP` clear): the grid, two older
+aliases, and the trap settings.  `--envs all` (or `grid`) selects the grid,
+`--envs traps` the trap settings. -/
+def envTable : List (String × Nat) :=
+  gridEnvs ++ [("fz-rm", 0x1800000), ("fz-fz16-dn-ahp-rz", 0x7C80000)] ++ trapEnvs
+
+def nonTrapEnvs : List (String × Nat) := gridEnvs
 
 /-- A registered model. -/
 structure ModelEntry where
@@ -303,7 +323,8 @@ def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :
     | none => parseArgs r { cfg with ops := some names }
   | "--envs" :: v :: r =>
     let names := v.splitOn ","
-    let names := if names == ["all"] then nonTrapEnvs.map (·.1) else names
+    let names := if names == ["all"] || names == ["grid"] then nonTrapEnvs.map (·.1)
+      else if names == ["traps"] then trapEnvs.map (·.1) else names
     match names.mapM (fun n => (envTable.lookup n).map (n, ·)) with
     | some es => parseArgs r { cfg with envs := es, envsExplicit := true }
     | none => .error s!"unknown setting in {v}"

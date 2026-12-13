@@ -111,14 +111,18 @@ a64bfcvt-edge | nan flag zerosign | .lake/build/bin/a64bfcvt spec --inputs edge 
 # tests/hw/a64 on an AArch64 host: the arm64 CI job).  One line per model,
 # each must detect every applicable fault on its own: the reference
 # implementation, the specification and the compiled API (whole destination
-# and FPSR, so all five), the same reference model under every FPCR control
-# setting that needs no traps, the known answers and bit examples (all
-# five), and the host Float/Float32 of Lean (non-NaN result bits only, so no
-# `nan` and no `flag`).
+# and FPSR, so all five), the same reference model under the 64 FPCR control
+# settings that need no traps (random inputs only), the known answers and
+# bit examples (all five), and the host Float/Float32 of Lean (non-NaN
+# result bits only, so no `nan` and no `flag`).  The AHP line runs the
+# conversions with a half side under AHP settings only: unary (no `swap`),
+# and an AHP result or a conversion from an AHP half is never a NaN (no
+# `nan`).
 a64hw-ref | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model ref --n 2000 --quiet
 a64hw-spec | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model spec --n 500 --quiet
 a64hw-api | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model api --n 500 --quiet
-a64hw-env | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model ref --n 200 --envs all --quiet
+a64hw-env | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model ref --no-corpus --n 300 --envs all --quiet
+a64hw-ahp | ulp flag zerosign | .lake/build/bin/a64hwdiff --model ref --n 2000 --ops fcvt_s2h,fcvt_d2h,fcvt_h2s,fcvt_h2d --envs ahp,dn-ahp,rz-fz-ahp,rp-fz16-dn-ahp,rm-fz-fz16-dn-ahp --quiet
 a64hw-kat | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model kat --no-corpus --n 0 --quiet
 a64hw-host | swap ulp zerosign | .lake/build/bin/a64hwdiff --model host --n 2000 --quiet
 # The same two slices of bfcvt on the hardware (a64bfcvt hw, the driver

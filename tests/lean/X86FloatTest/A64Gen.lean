@@ -97,6 +97,18 @@ def cvtBoundaryArgsFor (t s : RawFmt) : List Nat :=
     t.minNormal, t.maxFinite]
   qs.flatMap fun q => (s.nbrsQ q).flatMap fun x => [x.toNat, (s.negBits x).toNat]
 
+/-- Narrowing `fcvt` sources for the alternative half format (`AHP`, the
+binade `[2^16, 2^17)` is normal): the source layout `s`'s values at the
+IEEE half overflow threshold `2^16 (1 - 2^-12)`, at `2^16`, at the first
+midpoint above it, at the AHP largest magnitude `2^17 (1 - 2^-10)`, at the
+AHP overflow threshold `2^17 (1 - 2^-11)` and at `2^17`, and their
+neighbours, both signs. -/
+def ahpBoundaryArgs (s : RawFmt) : List Nat :=
+  let u : Rat := pow2Q (-10)
+  let qs : List Rat := [pow2Q 16 * (1 - u / 4), pow2Q 16, pow2Q 16 * (1 + u / 2),
+    pow2Q 17 * (1 - u), pow2Q 17 * (1 - u / 2), pow2Q 17]
+  qs.flatMap fun q => (s.nbrsQ q).flatMap fun x => [x.toNat, (s.negBits x).toNat]
+
 /-- Float-to-integer sources: halfway and quarter values, and the values
 around `2^31`, `2^32`, `2^63` and `2^64` (each bound, `± 1/2`, and the
 neighbours of each), both signs. -/
@@ -147,6 +159,8 @@ def corpusCmdsA (op : AOp) (fpcr : Nat) : Array Cmd := Id.run do
       if let some t := op.dst.raw? then
         if t.width < f.width then
           for a in cvtBoundaryArgsFor t f do out := out.push ⟨op.name, fpcr, a, 0, 0, 0⟩
+          if op.dst == .h then
+            for a in ahpBoundaryArgs f do out := out.push ⟨op.name, fpcr, a, 0, 0, 0⟩
     if op.dst == .w || op.dst == .x then
       for a in toIntBoundaryArgs f do out := out.push ⟨op.name, fpcr, a, 0, 0, 0⟩
   if op.mn == "bfcvt" then

@@ -211,22 +211,56 @@ deriving Repr, Inhabited, BEq
 /-- The FPSR cumulative flags. -/
 def fpsrFlagMask : Nat := 0x9F
 
-/-- The exception a Linux `si_code` names (FPSR bit layout); `unk` and
-`other` may stand for an input-denormal trap, which has no code of its own. -/
+/-- The exception a Linux `si_code` names (FPSR bit layout): `inv`, `div`,
+`ovf`, `und`, `res` name IOF, DZF, OFF, UFF, IXF; `unk` (and `other`) name
+none (0). -/
 def causeBits : String → Nat
   | "inv" => 0x01 | "div" => 0x02 | "ovf" => 0x04 | "und" => 0x08 | "res" => 0x10
-  | "unk" | "other" => 0x80
   | _ => 0
 
+/-- The first exception of an FPSR-layout set in the pseudocode's priority
+order (`AArch64Float.FlagSet.first`: IDC, IOC, DZC, UFC, OFC, IXC); 0 if
+empty. -/
+def specFirst (e : Nat) : Nat :=
+  ([0x80, 0x01, 0x02, 0x08, 0x04, 0x10].find? (e &&& · != 0)).getD 0
+
+/-- The rank of a syndrome bit in the order in which the kernel names one
+of several (`IOF`, `DZF`, `OFF`, `UFF`, `IXF`; IDF has no code). -/
+def causeRank (b : Nat) : Nat :=
+  match b with
+  | 0x01 => 0 | 0x02 => 1 | 0x04 => 2 | 0x08 => 3 | 0x10 => 4 | _ => 5
+
+/-- The `si_code` of a trap whose syndrome (`ESR_ELx.ISS`, `TFV = 1`) holds
+the exceptions `rep` (FPSR bit layout): the first of IOF, DZF, OFF, UFF,
+IXF in `rep`, or `unk` when only IDF is set. -/
+def causeOfSyndrome (rep : Nat) : String :=
+  if rep &&& 0x01 != 0 then "inv" else if rep &&& 0x02 != 0 then "div"
+  else if rep &&& 0x04 != 0 then "ovf" else if rep &&& 0x08 != 0 then "und"
+  else if rep &&& 0x10 != 0 then "res" else "unk"
+
+/-- Is the reported cause permitted?  The syndrome `rep` of a permitted trap
+holds the first enabled exception `f` and only enabled exceptions
+(`Outcome.Permitted`); the signal names one of them (`causeOfSyndrome`), or
+none (`unk`, `other`: `TFV = 0`, the syndrome bits are UNKNOWN, or an
+input-denormal trap).  So a named exception `b` is permitted iff it is
+enabled and the syndrome `{f, b}` names it: `b = f`, or `f` is IDF (which
+has no code), or `b` ranks above `f` in `causeOfSyndrome`'s order. -/
+def TrapPermit.causeOk (p : TrapPermit) (cause : String) : Bool :=
+  let b := causeBits cause
+  if b == 0 then cause == "unk" || cause == "other"
+  else
+    let f := specFirst p.enabled
+    b &&& p.enabled != 0 && (b == f || f == 0x80 || causeRank b < causeRank f)
+
 /-- Is the trap state `(fpsr, cause)` permitted for a command starting from
-`fpsrIn`?  The reported exception must be an enabled trappable exception
-raised; FPSR keeps its other bits and `fpsrIn`'s flags and gains only
-flags the operation raises (DDI 0487 §A1.5.9.9; `Outcome.Permitted`). -/
+`fpsrIn`?  The reported exception must be permitted (`causeOk`); FPSR keeps
+its other bits and `fpsrIn`'s flags and gains only flags the operation
+raises (DDI 0487 §A1.5.9.9; `Outcome.Permitted`). -/
 def TrapPermit.allows (p : TrapPermit) (fpsrIn fpsr : Nat) (cause : String) : Bool :=
   let fi := fpsrIn &&& fpsrFlagMask
   let fs := fpsr &&& fpsrFlagMask
   fpsr - fs == fpsrIn - fi && fs &&& fi == fi && fs ||| fi ||| p.raised == fi ||| p.raised &&
-    causeBits cause &&& p.enabled != 0
+    p.enabled != 0 && p.causeOk cause
 
 /-- Does the reply agree with the expectation?  `U`/`E` replies are
 handled by the harness before any comparison.  A trap must name the right
