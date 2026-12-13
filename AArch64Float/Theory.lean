@@ -76,55 +76,55 @@ theorem aarch64Policy_nan_lawful (env : Env) : (aarch64Policy env).nan.Lawful :=
 /-! ## Policy independence at A64 -/
 
 section
-variable (hf : f.WF) (env : Env) (N : NaNRules) (hN : N.Lawful)
-include hf hN
+variable [hf : f.IsWF] (env : Env) (N : NaNRules) (hN : N.Lawful)
+include hN
 
 /-- `fadd` does not depend on the NaN rules for non-NaN operands and a
 non-NaN result. -/
 theorem fadd_indep (a b : Bits f) (ha : a.isNaN = false) (hb : b.isNaN = false)
     (hr : (Spec.fadd f env a b).1.isNaN = false) :
     IEEEFloat.Spec.add { aarch64Policy env with nan := N } f env.mode a b = Spec.fadd f env a b :=
-  IEEEFloat.Spec.add_withNaN _ N (aarch64Policy_nan_lawful env) hN hf a b ha hb hr
+  IEEEFloat.Spec.add_withNaN _ N (aarch64Policy_nan_lawful env) hN hf.wf a b ha hb hr
 
 theorem fsub_indep (a b : Bits f) (ha : a.isNaN = false) (hb : b.isNaN = false)
     (hr : (Spec.fsub f env a b).1.isNaN = false) :
     IEEEFloat.Spec.sub { aarch64Policy env with nan := N } f env.mode a b = Spec.fsub f env a b :=
-  IEEEFloat.Spec.sub_withNaN _ N (aarch64Policy_nan_lawful env) hN hf a b ha hb hr
+  IEEEFloat.Spec.sub_withNaN _ N (aarch64Policy_nan_lawful env) hN hf.wf a b ha hb hr
 
 theorem fmul_indep (a b : Bits f) (ha : a.isNaN = false) (hb : b.isNaN = false)
     (hr : (Spec.fmul f env a b).1.isNaN = false) :
     IEEEFloat.Spec.mul { aarch64Policy env with nan := N } f env.mode a b = Spec.fmul f env a b :=
-  IEEEFloat.Spec.mul_withNaN _ N (aarch64Policy_nan_lawful env) hN hf a b ha hb hr
+  IEEEFloat.Spec.mul_withNaN _ N (aarch64Policy_nan_lawful env) hN hf.wf a b ha hb hr
 
 theorem fdiv_indep (a b : Bits f) (ha : a.isNaN = false) (hb : b.isNaN = false)
     (hr : (Spec.fdiv f env a b).1.isNaN = false) :
     IEEEFloat.Spec.div { aarch64Policy env with nan := N } f env.mode a b = Spec.fdiv f env a b :=
-  IEEEFloat.Spec.div_withNaN _ N (aarch64Policy_nan_lawful env) hN hf a b ha hb hr
+  IEEEFloat.Spec.div_withNaN _ N (aarch64Policy_nan_lawful env) hN hf.wf a b ha hb hr
 
 theorem fsqrt_indep (a : Bits f) (ha : a.isNaN = false)
     (hr : (Spec.fsqrt f env a).1.isNaN = false) :
     IEEEFloat.Spec.sqrt { aarch64Policy env with nan := N } f env.mode a = Spec.fsqrt f env a :=
-  IEEEFloat.Spec.sqrt_withNaN _ N (aarch64Policy_nan_lawful env) hN hf a ha hr
+  IEEEFloat.Spec.sqrt_withNaN _ N (aarch64Policy_nan_lawful env) hN hf.wf a ha hr
 
 theorem fmadd_indep (n m a : Bits f) (hn : n.isNaN = false) (hm : m.isNaN = false)
     (ha : a.isNaN = false) (hr : (Spec.fmadd f env n m a).1.isNaN = false) :
     IEEEFloat.Spec.fma { aarch64Policy env with nan := N } f env.mode n m a =
       Spec.fmadd f env n m a :=
-  IEEEFloat.Spec.fma_withNaN _ N (aarch64Policy_nan_lawful env) hN hf n m a hn hm ha hr
+  IEEEFloat.Spec.fma_withNaN _ N (aarch64Policy_nan_lawful env) hN hf.wf n m a hn hm ha hr
 
 end
 
 /-- `DN` does not change `fadd` on non-NaN operands with a non-NaN result. -/
-theorem fadd_dn_indep (hf : f.WF) (env : Env) (a b : Bits f) (ha : a.isNaN = false)
+theorem fadd_dn_indep [f.IsWF] (env : Env) (a b : Bits f) (ha : a.isNaN = false)
     (hb : b.isNaN = false) (hr : (Spec.fadd f env a b).1.isNaN = false) :
     Spec.fadd f { env with dn := !env.dn } a b = Spec.fadd f env a b :=
-  fadd_indep hf env _ (nanRules_lawful (!env.dn)) a b ha hb hr
+  fadd_indep env _ (nanRules_lawful (!env.dn)) a b ha hb hr
 
 /-- `DN` does not change `fmadd` on non-NaN operands with a non-NaN result. -/
-theorem fmadd_dn_indep (hf : f.WF) (env : Env) (n m a : Bits f) (hn : n.isNaN = false)
+theorem fmadd_dn_indep [f.IsWF] (env : Env) (n m a : Bits f) (hn : n.isNaN = false)
     (hm : m.isNaN = false) (ha : a.isNaN = false) (hr : (Spec.fmadd f env n m a).1.isNaN = false) :
     Spec.fmadd f { env with dn := !env.dn } n m a = Spec.fmadd f env n m a :=
-  fmadd_indep hf env _ (nanRules_lawful (!env.dn)) n m a hn hm ha hr
+  fmadd_indep env _ (nanRules_lawful (!env.dn)) n m a hn hm ha hr
 
 /-! ## The FPCR layout -/
 

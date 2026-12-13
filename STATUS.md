@@ -174,7 +174,7 @@ Non-module files may import it as before.
     float-to-integer reference (`Ref.toInt_eq` to `Spec.toInt`); the x86
     `Ref.cvtt` is its `x86Policy` instance (`Ref.cvtt_eq_generic`).
 - The AArch64 specification (milestone 11, branch `m11-aarch64-spec`,
-  built on `m10-core-split`; `import AArch64Float`, namespace
+  on `main` after milestone 10; `import AArch64Float`, namespace
   `AArch64Float`; `docs/SPEC.md` §18):
   - `Env` (the modelled FPCR: `rmode : RMode`, `fz fz16 dn ahp`, trap
     enables `ioe dze ofe ufe ixe ide`; `AH`, `FIZ`, `NEP` fixed at 0),
@@ -201,18 +201,24 @@ Non-module files may import it as before.
     `Outcome`); `…Env_default` (`@[simp]`). They run the specification
     (no fast implementation yet), and `decide +kernel` evaluates them;
   - theory: `nanRules_lawful`, `fadd_indep` … `fmadd_indep`,
-    `fadd_dn_indep`, `fmadd_dn_indep`, `Env.ofFPCR_toFPCR`,
+    `fadd_dn_indep`, `fmadd_dn_indep` (format well-formedness by the
+    instance `[f.IsWF]`), `Env.ofFPCR_toFPCR`,
     `EnvOps.finish_default`, `Outcome.permitted_default`; the generic
     reference operations at the A64 policy (`fadd_eq_ref` …
-    `scvtf_eq_ref`, `toFixed_eq_ref` to `Ref.toInt`), the comparisons as the core `Spec.compare`/`eq lt le
-    unordered` (`eq_fcmp` …), and, towards milestone 15,
+    `scvtf_eq_ref`, `toFixed_eq_ref` to `Ref.toInt`), the comparisons as
+    the core `Spec.compare`/`eq lt le unordered` (`eq_fcmp` …), the trap
+    model (`finish` writes the flags raised minus the enabled trappable
+    exceptions, so a flush's `UFC` survives `UFE`), and, towards milestone 15,
     `aarch64Policy_sameRounding` (with `FZ`, `FZ16`, `AHP` clear) and
     `fcvtzs_permitted`/`fcvtzu_permitted`;
   - tests: the 89 known answers of the A64 driver self-check (`lake test`
     block `a64-kat`), exhaustive tiny-format tests against an independent
     oracle (`a64-tiny`, with per-instruction selectors such as
-    `--only a64-fcmp` or `--only a64-fcvtzs,a64-scvtf`), the bit examples (`a64-examples`), and positive and
-    negative cases of the permitted trap outcomes (`a64-traps`).
+    `--only a64-fcmp` or `--only a64-fcvtzs,a64-scvtf`), the bit examples
+    (`a64-examples`), and positive and negative cases of the permitted trap
+    outcomes (`a64-traps`); the fault variants act on the A64 result kinds
+    (`flag` flips `IXC`; `swap` only two-operand instructions; `ulp` only
+    finite and integer results; `nan` only NaN encodings, none under `AHP`).
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →

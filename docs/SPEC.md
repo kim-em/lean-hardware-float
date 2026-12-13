@@ -1339,7 +1339,8 @@ policy-independence theorems (§16) apply: `fadd_indep`, `fsub_indep`,
 `fmul_indep`, `fdiv_indep`, `fsqrt_indep`, `fmadd_indep` (any lawful NaN
 rules give the same result on non-NaN operands whose A64 result is not a
 NaN), and as instances `fadd_dn_indep`, `fmadd_dn_indep` (`DN` changes no
-such result).
+such result); they take format well-formedness as the instance
+`[f.IsWF]`.
 
 The generic reference operations (§16) at the A64 policy are the
 instructions: `fadd_eq_ref`, `fsub_eq_ref`, `fmul_eq_ref`, `fdiv_eq_ref`,
