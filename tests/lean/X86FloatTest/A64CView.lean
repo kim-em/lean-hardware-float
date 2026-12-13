@@ -338,13 +338,14 @@ def randoms (w n : Nat) (seed : UInt64) : List (BitVec w) := Id.run do
   let mut out := []
   for _ in [0:n] do
     s := s * 6364136223846793005 + 1442695040888963407
-    out := BitVec.ofNat w (s >>> 16).toNat :: out
+    -- all 64 bits for a 64-bit sample; the high bits of the state otherwise
+    out := BitVec.ofNat w (if w ≥ 64 then s.toNat else (s >>> 16).toNat) :: out
   return out
 
 /-- Check every operation of `o` on `xs` (pairs and some triples), under
 fault `k`.  Returns (checked, failures). -/
 def checkFormat {f : Format} [f.IsWF] (name : String) (o : Ops f) (xs : List (Bits f))
-    (cvt : Bits f → Bool) (k : FaultKind) (quiet : Bool) (maxReport : Nat) :
+    (cvt : Bits f → String × Bool) (k : FaultKind) (quiet : Bool) (maxReport : Nat) :
     IO (Nat × Nat) := do
   let mut checked := 0
   let mut bad := 0
@@ -355,10 +356,13 @@ def checkFormat {f : Format} [f.IsWF] (name : String) (o : Ops f) (xs : List (Bi
     for op in [UnOp.sqrt, .neg, .fabs] do
       checked := checked + 1
       let r := faultFloat k (o.un op a)
+      -- `nan`: `-x` and `fabs` must keep a quiet NaN's payload exactly
+      let r := if k == .nanPayload && op != .sqrt && r.isNaN then r ^^^ 1 else r
       if !decide ((UnOp.Permitted op) a r) then
         report s!"{repr op} {a.toHex} -> {r.toHex}" bad; bad := bad + 1
     checked := checked + 1
-    if !cvt a then report s!"convert {a.toHex}" bad; bad := bad + 1
+    let (r, ok) := cvt a
+    if !ok then report s!"convert {a.toHex} -> {r}" bad; bad := bad + 1
     let ints : List (String × Bool × Nat × (Σ w, BitVec w × Flags)) :=
       [("toInt32", true, 32, ⟨32, faultInt k (o.ti32 a)⟩), ("toInt64", true, 64, ⟨64, faultInt k (o.ti64 a)⟩),
        ("toUInt32", false, 32, ⟨32, faultInt k (o.tu32 a)⟩), ("toUInt64", false, 64, ⟨64, faultInt k (o.tu64 a)⟩)]
@@ -402,11 +406,11 @@ def checkC (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 
   let xs64 : List (Bits Format.binary64) := specials64 ++ randoms 64 40 1
   let xs32 : List (Bits Format.binary32) := specials32 ++ randoms 32 40 2
   let (c1, b1) ← checkFormat "double" ops64 xs64
-    (fun a => decide (ConvertPermitted Format.binary64 Format.binary32 a
-      (faultFloat (f := Format.binary32) k (C.Double.toFloat a)))) k quiet maxReport
+    (fun a => let r := faultFloat (f := Format.binary32) k (C.Double.toFloat a)
+      (r.toHex, decide (ConvertPermitted Format.binary64 Format.binary32 a r))) k quiet maxReport
   let (c2, b2) ← checkFormat "float" ops32 xs32
-    (fun a => decide (ConvertPermitted Format.binary32 Format.binary64 a
-      (faultFloat (f := Format.binary64) k (C.Single.toDouble a)))) k quiet maxReport
+    (fun a => let r := faultFloat (f := Format.binary64) k (C.Single.toDouble a)
+      (r.toHex, decide (ConvertPermitted Format.binary32 Format.binary64 a r))) k quiet maxReport
   return (c1 + c2, b1 + b2)
 
 end X86FloatTest.A64C

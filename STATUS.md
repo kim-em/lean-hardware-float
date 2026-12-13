@@ -299,7 +299,9 @@ Non-module files may import it as before.
     the reference, fault line `a64-c`), `A64CModuleUse`,
     `A64CNarrowImport`; the C view is compiled with the `@[csimp]` hooks
     visible, and `A64CsimpCheck` (run by the audit) checks that its 50
-    wrappers reach `AArch64Float.RefAPI`.
+    wrappers, from a fixed list, are compiled and reach
+    `AArch64Float.RefAPI`; fault line `a64-c`: `swap ulp nan flag
+    zerosign` (`nan` on the payload of `-x`/`fabs`).
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →

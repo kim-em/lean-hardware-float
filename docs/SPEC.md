@@ -1582,5 +1582,7 @@ compiled `lake test` block `a64-c`: the C view's compiled results against
 the contract on special and random operands, and `ofInt32`, `ofInt64`,
 `ofUInt32`, `ofUInt64` (and the API forms in five environments, with
 flags) against `IEEEFloat.Spec.ofInt refPolicy` on high-bit unsigned
-inputs and values that need rounding (fault line `a64-c`; `nan` does not
-apply, the contract permits any quiet NaN).
+inputs and values that need rounding (fault line `a64-c`; `nan` acts
+only on `-x` and `fabs`, which must keep a NaN payload: elsewhere the
+contract permits any quiet NaN). `A64CsimpCheck` takes the 50 wrappers from
+a fixed list, so a wrapper rewritten to call the specification fails it.

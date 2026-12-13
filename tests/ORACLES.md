@@ -526,8 +526,12 @@ Notes:
   and `MinMaxFlagsOK` for the flags of `fminnm`/`fmaxnm`.  It is a
   conformance check, not a bit-exact oracle: NaN payloads and the flags of
   the arithmetic operations are not constrained by the contract.  Fault
-  variants `swap ulp flag zerosign` (`flag` flips invalid of `fmin`/`fmax`
-  and inexact of the integer conversions); `nan` does not apply.
+  variants `swap ulp nan flag zerosign` (`flag` flips invalid of
+  `fmin`/`fmax` and inexact of the integer conversions; `nan` changes the
+  payload of a NaN result of `-x` and `fabs`, the only operations whose NaN
+  payload the contract fixes).  The integer to floating conversions are
+  compared bit-exactly with `IEEEFloat.Spec.ofInt refPolicy`, flags
+  included for the API forms.  64-bit random operands use all 64 bits.
 * **Known answers.** A few dozen hardware cases, each worked out by hand
   from the Intel SDM, with full outcomes.  They exercise the comparator on
   NaN payloads, flags and trap outcomes independently of the library's
