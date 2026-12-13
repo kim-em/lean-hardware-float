@@ -10,6 +10,9 @@ public import X86Float.Theory.NaNRel
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+namespace X86Float.Spec
+export IEEEFloat.Spec (cls_neg isSNaN_neg isSubnormal_neg isSubnormal_of_isInf isZero_neg isZero_of_isInf rat_neg sumZeroSign_comm)
+end X86Float.Spec
 -- END GENERATED ALIASES
 
 /-!
@@ -39,44 +42,11 @@ variable {f : Format} {rm : RoundingMode}
 
 /-! ## Facts about `neg` -/
 
-theorem rat_neg (a : Bits f) : (decode (neg f a)).rat = -(decode a).rat := by
-  rw [decode_neg]
-  cases decode a with
-  | finite s be m => exact rat_finite_not s be m
-  | inf s => simp [Value.rat, Value.toRat?]
-  | nan s m => simp [Value.rat, Value.toRat?]
-
-theorem cls_neg (a : Bits f) : (neg f a).cls = a.cls := by
-  unfold Bits.cls; rw [decode_neg]
-  cases decode a <;> rfl
-
-theorem isSNaN_neg (a : Bits f) : (neg f a).isSNaN = a.isSNaN := by
-  unfold Bits.isSNaN Value.isSNaN; exact congrArg (· == FpClass.snan) (cls_neg a)
-
-theorem isSubnormal_neg (a : Bits f) : (neg f a).isSubnormal = a.isSubnormal := by
-  unfold Bits.isSubnormal Value.isSubnormal; exact congrArg (· == FpClass.subnormal) (cls_neg a)
-
-theorem isZero_neg (a : Bits f) : (neg f a).isZero = a.isZero := by
-  unfold Bits.isZero Value.isZero; exact congrArg (· == FpClass.zero) (cls_neg a)
-
 theorem denormalFlag_neg_right (a b : Bits f) :
     denormalFlag f [a, neg f b] = denormalFlag f [a, b] := by
   simp [denormalFlag, isSubnormal_neg]
 
-theorem isZero_of_isInf {a : Bits f} (h : a.isInf = true) : a.isZero = false := by
-  unfold Bits.isInf at h; unfold Bits.isZero
-  cases hx : decode a <;> simp_all [Value.isInf, Value.isZero, Value.cls]
-
-theorem isSubnormal_of_isInf {a : Bits f} (h : a.isInf = true) : a.isSubnormal = false := by
-  unfold Bits.isInf at h; unfold Bits.isSubnormal
-  cases hx : decode a <;> simp_all [Value.isInf, Value.isSubnormal, Value.cls]
-
 /-! ## Commutativity -/
-
-theorem sumZeroSign_comm (x y : Value f) : sumZeroSign f rm x y = sumZeroSign f rm y x := by
-  unfold sumZeroSign
-  cases hx : x.isZero <;> cases hy : y.isZero <;> simp
-  cases hxs : x.sign <;> cases hys : y.sign <;> simp
 
 theorem denormalFlag_comm (a b : Bits f) : denormalFlag f [a, b] = denormalFlag f [b, a] := by
   simp [denormalFlag, Bool.or_comm]
