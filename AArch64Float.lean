@@ -10,6 +10,8 @@ public import AArch64Float.Policy
 public import AArch64Float.Spec
 public import AArch64Float.EnvOps
 public import AArch64Float.API
+public import AArch64Float.Theory
+public import AArch64Float.APIEnv
 
 @[expose] public section
 
