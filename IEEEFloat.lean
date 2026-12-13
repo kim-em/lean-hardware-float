@@ -4,7 +4,9 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
+public import IEEEFloat.C.Basic
 public import IEEEFloat.C.Permitted
+public import IEEEFloat.C.Conformance
 public import IEEEFloat.Fast.Basic
 public import IEEEFloat.Fast.Core
 public import IEEEFloat.Fast.CoreWith
@@ -48,6 +50,7 @@ public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Theory.SqrtNoTie
 public import IEEEFloat.Theory.Tininess
 public import IEEEFloat.Theory.PolicyIndependence
+public import IEEEFloat.Theory.PolicyBits
 
 @[expose] public section
 

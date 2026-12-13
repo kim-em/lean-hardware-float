@@ -47,8 +47,9 @@ example (op : X86Float.C.BinOp) (a b : Bits Format.binary64) : Prop := op.Permit
 example (op : X86Float.C.BinOp) (a b : Bits Format.binary64) : op.Permitted a b (op.eval _ a b) :=
   op.eval_permitted (by decide) a b
 
-/-- The x86 predicate is the core one at the x86 evaluation. -/
+/-- The C contract is the core one at the target-independent reference, not
+at the x86 evaluation. -/
 example (op : C.BinOp) (a b r : Bits Format.binary64) :
-    op.Permitted a b r ↔ op.PermittedBy (C.BinOp.eval _) a b r := Iff.rfl
+    op.Permitted a b r ↔ op.PermittedBy (IEEEFloat.C.BinOp.ref _) a b r := Iff.rfl
 
 end X86FloatTest.DotNotation
