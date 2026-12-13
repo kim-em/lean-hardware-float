@@ -130,27 +130,37 @@ def kats : List Kat := [
   -- case 89: the instruction run by the caller-state check, under FPCR = 0
   ⟨"caller FPCR/FPSR restored: the tie in RN", "fadd_s", 0x0, 0x3f800001, 0x33800000, 0x0, 0x0, 0x3f800002, 0x10, none⟩]
 
-/-- The width of the destination of a driver op (for the `zerosign` fault). -/
-def destWidth (op : String) : Nat :=
-  match op.toList.getLast? with
-  | some 'h' => 16 | some 's' => 32 | some 'd' => 64 | some 'w' => 32 | some 'x' => 64
-  | _ => if op == "bfcvt" then 16 else 4
+/-- The exponent and fraction widths of a driver op's floating-point
+destination; `none` for an integer or `NZCV` destination. -/
+def destFmt? (op : String) : Option (Nat × Nat) :=
+  let fmt : Char → Option (Nat × Nat)
+    | 'h' => some (5, 10) | 's' => some (8, 23) | 'd' => some (11, 52) | _ => none
+  match op.splitOn "_" with
+  | ["bfcvt"] => some (8, 7)
+  | [mn, p] =>
+    if mn == "fcmp" || mn == "fcmpe" then none
+    else if mn == "fcvt" || mn == "scvtf" || mn == "ucvtf" then p.toList.getLast?.bind fmt
+    else if mn.startsWith "fcvt" then none
+    else p.toList.head?.bind fmt
+  | _ => none
 
-/-- A fault variant applied to the model's reply. -/
+/-- A fault variant applied to the model's reply.  `nan` changes the
+payload of a NaN result (of the destination format) and keeps it a NaN;
+`zerosign` flips the sign of a zero floating-point result. -/
 def applyFault (k : FaultKind) (op : String) (r : Reply) : Reply :=
-  match k, r with
-  | .ulp, .ok x s => if x != 0 then .ok (x + 1) s else .ok x s
-  | .nanPayload, .ok x s =>
-    let w := destWidth op
-    -- a NaN result: flip the lowest payload bit
-    if w ≥ 16 && x != 0 && (x / 2 ^ (w - 1)) % 2 ≤ 1 && x % 2 ^ (w - 1) > 2 ^ (w - 2) then
-      .ok (x ^^^ 1) s else .ok x s
-  | .flag, .ok x s => .ok x (s ^^^ AArch64Float.IXC)
-  | .zeroSign, .ok x s =>
-    let w := destWidth op
-    if w ≥ 16 && x % 2 ^ (w - 1) == 0 && (op.splitOn "cvt").length == 1 then
-      .ok (x ^^^ 2 ^ (w - 1)) s else .ok x s
-  | _, r => r
+  match k, r, destFmt? op with
+  | .ulp, .ok x s, _ => if x != 0 then .ok (x + 1) s else .ok x s
+  | .nanPayload, .ok x s, some (e, fb) =>
+    let frac := x % 2 ^ fb
+    let bexp := x / 2 ^ fb % 2 ^ e
+    if bexp == 2 ^ e - 1 && frac != 0 then
+      -- flip the lowest payload bit, or the next one if that would leave no fraction
+      .ok (if frac ^^^ 1 == 0 then x ^^^ 2 else x ^^^ 1) s
+    else .ok x s
+  | .flag, .ok x s, _ => .ok x (s ^^^ AArch64Float.IXC)
+  | .zeroSign, .ok x s, some (e, fb) =>
+    if x % 2 ^ (e + fb) == 0 then .ok (x ^^^ 2 ^ (e + fb)) s else .ok x s
+  | _, r, _ => r
 
 def checkKat (fault : FaultKind := .none) (quiet : Bool := false) : IO (Nat × Nat) := do
   let mut bad := 0

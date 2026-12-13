@@ -77,6 +77,10 @@ printtest | ulp nan zerosign digits | .lake/build/bin/printtest quick
 # Consumer sequences against hardware (needs `make -C tests/hw`; the
 # hardware job), the fault applied to the prediction of the Lean sequence model.
 seqdiff | swap ulp nan flag zerosign | .lake/build/bin/seqdiff --n 200 --seed 1 --quiet
-# The A64 specification: the known answers of the driver self-check and the bit examples,
-# and the A64 tiny-format tests without the fused triples (for time).
-a64-spec | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-kat,a64-examples,a64-tiny --no-a64-fused
+# The A64 specification, one line per harness so that each must detect
+# every fault on its own: the known answers of the driver self-check, the
+# AArch64 bit examples, and the A64 tiny-format tests against their oracle
+# (without the fused triples, for time).
+a64-kat | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-kat
+a64-examples | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-examples
+a64-tiny | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-tiny --no-a64-fused

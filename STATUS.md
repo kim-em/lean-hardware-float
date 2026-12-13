@@ -191,7 +191,8 @@ Non-module files may import it as before.
     fnmsub fneg fabs fmin fmax fminnm fmaxnm fcmp fcmpe fcvt bfcvt scvtf
     ucvtf toFixed fcvtzs … fcvtpu`, generic in the format, returning
     `(result, Flags)`; `EnvOps.*`, `Outcome` and `Outcome.Permitted` for
-    trapped exceptions (implementation choices `TrapImpl`);
+    trapped exceptions (implementation choices `TrapImpl`: `reportAll`,
+    `writeUntrapped`, `restoreFPSR`; `finish_permitted`);
   - `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64`: `add sub mul div
     sqrt nmul madd msub nmadd nmsub neg abs min max minnm maxnm cmp cmpe
     toF16 toF32 toF64 ofInt32 ofInt64 ofUInt32 ofUInt64 cvt<k>32
@@ -204,7 +205,9 @@ Non-module files may import it as before.
     `EnvOps.finish_default`, `Outcome.permitted_default`;
   - tests: the 89 known answers of the A64 driver self-check (`lake test`
     block `a64-kat`), exhaustive tiny-format tests against an independent
-    oracle (`a64-tiny`), and the bit examples (`a64-examples`).
+    oracle (`a64-tiny`, with per-instruction selectors such as
+    `--only a64-fcmp`), the bit examples (`a64-examples`), and positive and
+    negative cases of the permitted trap outcomes (`a64-traps`).
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →

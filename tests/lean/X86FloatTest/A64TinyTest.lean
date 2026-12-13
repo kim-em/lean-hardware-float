@@ -29,10 +29,13 @@ open X86FloatTest.Tiny
 /-- The FPCR rounding modes. -/
 def rmodes : List RMode := [.rn, .rp, .rm, .rz]
 
-/-- FPCR settings: name, oracle controls, and the environment for a mode. -/
+/-- FPCR settings: name and oracle controls.
+`FZ` and `DN` alone are not separate settings (for time): `DN` changes only
+NaN results and `FZ` only subnormal operands and tiny results, and `UFE`
+changes nothing that `FZ` flushes, so `FZ+DN+UFE` exercises each of them;
+`UFE` alone covers exact tiny results without flushing. -/
 def settings : List (String × A64.Ctl) :=
-  [("fpcr=0", {}), ("FZ", { fz := true }), ("DN", { dn := true }), ("UFE", { ufe := true }),
-   ("FZ+DN+UFE", { fz := true, dn := true, ufe := true })]
+  [("fpcr=0", {}), ("UFE", { ufe := true }), ("FZ+DN+UFE", { fz := true, dn := true, ufe := true })]
 
 /-- The smaller formats get every setting; the 256-encoding formats get
 `fpcr=0` and `FZ+DN+UFE`. -/
@@ -167,29 +170,40 @@ def testFormat (T : Tables) : M Unit := do
 def fpcr0 : String × A64.Ctl := ("fpcr=0", {})
 def allOn : String × A64.Ctl := ("FZ+DN+UFE", { fz := true, dn := true, ufe := true })
 
-/-- The fused instructions, on `fmaFormats`.  On the 32-encoding format
-`(2,3)`: all four forms, every mode, `fpcr=0` and `FZ+DN+UFE`.  On the
-64-encoding formats, for time: `fmadd` only (the other forms differ from it
-by sign flips of operands, covered above), in every mode, with `fpcr=0` in
-two modes and `FZ+DN+UFE` in the other two, alternated between formats. -/
+/-- The fused instructions, on `fmaFormats`.  On `(3,3)`: all four forms,
+every triple, in all four modes with `fpcr=0`.  On `(2,3)`: all four forms,
+every mode, with `FZ+DN+UFE`.  On `(2,4)`, for time: `fmadd` with
+`FZ+DN+UFE` in RP and RM. -/
 def testFused (T : Tables) : M Unit := do
   let f := T.t.fmt
-  if T.t.width ≤ 5 then
-    let runs := [fpcr0, allOn].flatMap fun s => rmodes.map (s, ·)
+  let all4 (runs : List ((String × A64.Ctl) × RMode)) : M Unit := do
     fusedA T "fmadd" runs (Spec.fmadd f) (fun c rm => A64.fmadd T c rm)
     fusedA T "fmsub" runs (Spec.fmsub f) (fun c rm => A64.fmsub T c rm)
     fusedA T "fnmadd" runs (Spec.fnmadd f) (fun c rm => A64.fnmadd T c rm)
     fusedA T "fnmsub" runs (Spec.fnmsub f) (fun c rm => A64.fnmsub T c rm)
-  else
-    let (s1, s2) := if T.t.e == 3 then (fpcr0, allOn) else (allOn, fpcr0)
-    let runs := [(s1, RMode.rn), (s1, .rz), (s2, .rp), (s2, .rm)]
-    fusedA T "fmadd" runs (Spec.fmadd f) (fun c rm => A64.fmadd T c rm)
+  if T.t == ⟨3, 3⟩ then all4 (rmodes.map (fpcr0, ·))
+  else if T.t == ⟨2, 3⟩ then all4 (rmodes.map (allOn, ·))
+  else fusedA T "fmadd" [(allOn, .rp), (allOn, .rm)] (Spec.fmadd f) (fun c rm => A64.fmadd T c rm)
+
+/-- Is `name` a selector of a block of this module (`a64-fadd`, …), rather
+than of another A64 block or of the whole (`a64-tiny`)? -/
+def isInner (name : String) : Bool :=
+  name.startsWith "a64-" && !["a64-tiny", "a64-kat", "a64-examples", "a64-traps"].contains name
+
+/-- Should `a64-tiny` run under the selection `only`? -/
+def selected (only : Option (List String)) : Bool :=
+  match only with
+  | none => true
+  | some l => l.contains "a64-tiny" || l.any isInner
 
 /-- All the A64 tiny-format blocks, for `Tiny.run`'s `extra` list (each
 returns its numbers of checks and failures). -/
 def run (cfg : Cfg) : IO (Nat × Nat) := do
-  -- selected as a whole (`--only a64-tiny`): run every block
-  let cfg := { cfg with only := none }
+  -- selected as a whole (`--only a64-tiny`): every block; otherwise the
+  -- inner selectors (`--only a64-fcmp,a64-fmadd`) choose blocks
+  let cfg := match cfg.only with
+    | some l => if l.contains "a64-tiny" then { cfg with only := none } else cfg
+    | none => cfg
   let tables := formats.map mkTables
   let prog : M Unit := do
     IO.println "A64 tiny formats"

@@ -11,6 +11,7 @@ import X86FloatTest.DotNotation
 import X86FloatTest.A64TinyTest
 import X86FloatTest.A64Kat
 import X86FloatTest.A64Examples
+import X86FloatTest.A64Traps
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
@@ -24,7 +25,9 @@ for AArch64, the exhaustive tiny-format tests of the A64 specification
 against an independent oracle (block `a64-tiny`, `X86FloatTest.A64TinyTest`),
 the A64 hardware driver's known answers (block `a64-kat`,
 `X86FloatTest.A64Kat`) and the AArch64 bit examples of docs/SPEC.md (block
-`a64-examples`, `X86FloatTest.A64Examples`).
+`a64-examples`, `X86FloatTest.A64Examples`), and the permitted trap
+outcomes (block `a64-traps`, `X86FloatTest.A64Traps`).  The inner blocks of
+`a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`).
 
 Options:
 * `--fault <name>`: apply a fault variant (`swap ulp nan flag zerosign`)
@@ -58,9 +61,15 @@ def main (args : List String) : IO UInt32 := do
   match parseArgs args {} with
   | .error e => IO.eprintln s!"unittests: {e}"; return 2
   | .ok cfg =>
-    try Tiny.run cfg [("examples", checkBitExamples cfg.fault cfg.quiet),
+    -- an inner A64 tiny selector (`--only a64-fcmp`) selects block `a64-tiny`,
+    -- which then runs only the selected inner blocks
+    let outer := match cfg.only with
+      | some l => if Tiny.A64Test.selected cfg.only then { cfg with only := some ("a64-tiny" :: l) } else cfg
+      | none => cfg
+    try Tiny.run outer [("examples", checkBitExamples cfg.fault cfg.quiet),
       ("api", ApiCheck.check (quiet := cfg.quiet) (maxReport := cfg.maxReport)),
       ("runtime", RuntimeCheck.check), ("policy", PolicyTest.check),
       ("a64-tiny", Tiny.A64Test.run cfg), ("a64-kat", A64.checkKat cfg.fault cfg.quiet),
-      ("a64-examples", A64.checkExamples cfg.fault cfg.quiet)]
+      ("a64-examples", A64.checkExamples cfg.fault cfg.quiet),
+      ("a64-traps", A64.checkTraps cfg.quiet)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

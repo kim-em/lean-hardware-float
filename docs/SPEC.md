@@ -1297,14 +1297,19 @@ Trapping is optional; on an implementation without it the enables read as
 flush, which never traps (`FPRoundBase` sets it directly; so `FZ` with
 `UFE` flushes and raises `UFC` without trapping). If an enabled exception is
 trappable, a trap is taken. `Outcome.Permitted env flushed r` is the set of
-permitted outcomes: the trap reports a set of exceptions containing the
-first enabled one in pseudocode order (input denormal, invalid,
-divide-by-zero, underflow, overflow, inexact) and contained in the flags
-raised; FPSR receives a subset of the untrapped exceptions raised. Both
-choices are IMPLEMENTATION DEFINED (DDI 0487 §A1.5.9; `FPProcessException`),
-and `TrapImpl` names them (`reportAll`, `writeUntrapped`); `finish` is the
-outcome of one implementation. Under `Env.default` nothing traps
-(`EnvOps.finish_default`, `Outcome.permitted_default`). Trap cases have
+permitted outcomes: the trap reports a syndrome containing the first
+enabled trappable exception in pseudocode order (input denormal, invalid,
+divide-by-zero, underflow, overflow, inexact) and only enabled trappable
+exceptions (DDI 0487 §A1.5.9.9: the syndrome bit of an untrapped exception
+is 0, so an untrapped `IXC` beside a trapped overflow, or the `UFC` of a
+flush, is never reported); FPSR receives a subset of the flags raised,
+untrapped ones and, on an implementation that does not restore FPSR,
+trapped ones too. These choices are IMPLEMENTATION DEFINED
+(`FPProcessException`, §A1.5.9.9), and `TrapImpl` names them
+(`reportAll`, `writeUntrapped`, `restoreFPSR`); `finish` is the outcome of
+one implementation, and `finish_permitted` proves it permitted. Under
+`Env.default` nothing traps (`EnvOps.finish_default`,
+`Outcome.permitted_default`). Trap cases have
 not been run on hardware: Graviton4 supports no trap enable.
 
 ### The API — `AArch64Float/API.lean`

@@ -28,15 +28,18 @@ of that outcome to the implementation, so the specification is the set of
 permitted outcomes `Outcome.Permitted`:
 
 * the trap reports a set of exceptions (the ESR syndrome) that contains the
-  **first enabled exception in pseudocode order** and is contained in `fl`.
+  **first enabled exception in pseudocode order** and only enabled
+  trappable exceptions (§A1.5.9.9: an untrapped exception's syndrome bit is
+  0).
   The pseudocode raises exceptions in the order input denormal (unpacking),
   invalid or divide by zero (special cases and NaN processing), underflow or
   overflow (rounding), inexact (rounding), and takes the trap at the first
   enabled one; whether later ones are accumulated and reported is
   IMPLEMENTATION DEFINED;
-* FPSR receives some subset of the untrapped exceptions raised (whether the
-  ones raised before the trap are written, and how FPSR is restored, is
-  IMPLEMENTATION DEFINED).
+* FPSR receives some subset of the exceptions raised: untrapped ones
+  (whether those raised before the trap are written is IMPLEMENTATION
+  DEFINED), and trapped ones too on an implementation that does not restore
+  FPSR (§A1.5.9.9).
 
 `TrapImpl` names those choices, and `finish impl` computes the outcome of
 one implementation; `finish_permitted` shows it is permitted.
@@ -112,12 +115,29 @@ def enabled (env : Env) (flushed : Bool) (fl : Flags) : Flags :=
 
 /-- **The permitted outcomes** of an instruction whose untrapped outcome is
 `r`, under `env`; `flushed` says whether output flushing applies to the
-destination format (so that a `UFC` comes from flushing). -/
+destination format (so that a `UFC` comes from flushing).  A completed
+outcome is the untrapped one, when no trappable exception is enabled.  A
+trap reports a syndrome `rep` that contains the first enabled trappable
+exception and only enabled trappable exceptions (DDI 0487 §A1.5.9.9: the
+syndrome bit of an untrapped exception is 0, so neither an untrapped
+exception nor the `UFC` of an output flush is reported); FPSR receives
+some of the flags raised: untrapped ones, and also trapped ones on an
+implementation that does not restore FPSR. -/
 def Outcome.Permitted {α : Type} (env : Env) (flushed : Bool) (r : α × Flags) : Outcome α → Prop
   | .ok x fl => FlagSet.first (enabled env flushed r.2) = none ∧ x = r.1 ∧ fl = r.2
   | .trap rep fpsr =>
-    ∃ e, FlagSet.first (enabled env flushed r.2) = some e ∧ FlagSet.Sub e rep ∧ FlagSet.Sub rep r.2 ∧
-      FlagSet.Sub fpsr (FlagSet.diff r.2 env.traps)
+    match FlagSet.first (enabled env flushed r.2) with
+    | none => False
+    | some e => FlagSet.Sub e rep ∧ FlagSet.Sub rep (enabled env flushed r.2) ∧ FlagSet.Sub fpsr r.2
+
+instance {α : Type} [DecidableEq α] (env : Env) (flushed : Bool) (r : α × Flags) (o : Outcome α) :
+    Decidable (o.Permitted env flushed r) := by
+  cases o <;> unfold Outcome.Permitted
+  · exact inferInstanceAs (Decidable (_ ∧ _))
+  · generalize FlagSet.first (enabled env flushed r.2) = x
+    cases x
+    · exact inferInstanceAs (Decidable False)
+    · exact inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 
 /-- An implementation's choices for trapped exceptions. -/
 structure TrapImpl where
@@ -125,6 +145,9 @@ structure TrapImpl where
   reportAll : Bool := false
   /-- Write the untrapped exceptions raised to FPSR (`true`), or none. -/
   writeUntrapped : Bool := true
+  /-- Restore FPSR's trapped-exception bits (`true`), or leave the bits of
+  the enabled exceptions raised set (`false`). -/
+  restoreFPSR : Bool := true
 deriving DecidableEq, Repr, Inhabited
 
 /-- The outcome under implementation `impl`. -/
@@ -133,7 +156,55 @@ def finish {α : Type} (impl : TrapImpl) (env : Env) (flushed : Bool) (r : α ×
   | none => .ok r.1 r.2
   | some e =>
     .trap (bif impl.reportAll then enabled env flushed r.2 else e)
-      (bif impl.writeUntrapped then FlagSet.diff r.2 env.traps else {})
+      ((bif impl.writeUntrapped then FlagSet.diff r.2 env.traps else {}) |||
+        (bif impl.restoreFPSR then {} else enabled env flushed r.2))
+
+theorem FlagSet.first_sub (x e : Flags) (h : FlagSet.first x = some e) : FlagSet.Sub e x := by
+  obtain ⟨a, b, c, d, u, p⟩ := x
+  cases a <;> cases b <;> cases c <;> cases d <;> cases u <;> cases p <;>
+    simp [FlagSet.first] at h <;> subst h <;> decide
+
+theorem FlagSet.sub_refl (x : Flags) : FlagSet.Sub x x := by
+  obtain ⟨a, b, c, d, u, p⟩ := x
+  cases a <;> cases b <;> cases c <;> cases d <;> cases u <;> cases p <;> decide
+
+theorem FlagSet.or_eq_right {x y : Bool} (h : x = true → y = true) : (x || y) = y := by
+  cases x <;> cases y <;> simp_all
+
+/-- Containment, field by field. -/
+theorem FlagSet.sub_of_le {a b : Flags} (h1 : a.invalid = true → b.invalid = true)
+    (h2 : a.denormal = true → b.denormal = true) (h3 : a.divByZero = true → b.divByZero = true)
+    (h4 : a.overflow = true → b.overflow = true) (h5 : a.underflow = true → b.underflow = true)
+    (h6 : a.precision = true → b.precision = true) : FlagSet.Sub a b := by
+  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := a
+  obtain ⟨b1, b2, b3, b4, b5, b6⟩ := b
+  show Flags.mk _ _ _ _ _ _ = _
+  simp only at h1 h2 h3 h4 h5 h6
+  rw [FlagSet.or_eq_right h1, FlagSet.or_eq_right h2, FlagSet.or_eq_right h3,
+    FlagSet.or_eq_right h4, FlagSet.or_eq_right h5, FlagSet.or_eq_right h6]
+
+theorem fpsr_sub (w r : Bool) (env : Env) (flushed : Bool) (fl : Flags) :
+    FlagSet.Sub ((bif w then FlagSet.diff fl env.traps else {}) |||
+      (bif r then {} else enabled env flushed fl)) fl := by
+  apply FlagSet.sub_of_le <;>
+    cases w <;> cases r <;> cases flushed <;>
+    simp [enabled, trappable, FlagSet.inter, FlagSet.diff, HOr.hOr, OrOp.or] <;> (try simp_all) <;> (try (rintro (h | h) <;> exact h.1))
+
+/-- **Every implementation's outcome is permitted.** -/
+theorem finish_permitted {α : Type} (impl : TrapImpl) (env : Env) (flushed : Bool) (r : α × Flags) :
+    (finish impl env flushed r).Permitted env flushed r := by
+  unfold finish
+  split
+  · rename_i h; exact ⟨h, rfl, rfl⟩
+  · rename_i e h
+    unfold Outcome.Permitted; rw [h]
+    refine ⟨?_, ?_, fpsr_sub _ _ env flushed r.2⟩
+    · cases impl.reportAll
+      · exact FlagSet.sub_refl e
+      · exact FlagSet.first_sub _ _ h
+    · cases impl.reportAll
+      · exact FlagSet.first_sub _ _ h
+      · exact FlagSet.sub_refl _
 
 namespace EnvOps
 
