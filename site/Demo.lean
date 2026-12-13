@@ -301,12 +301,17 @@ Here are the statements of a few more. The integer reference
 implementations equal the specifications. Proved `@[csimp]` lemmas let the
 compiled API run other code. On A64 that code is, for now, the reference
 implementation itself.
+Here are the statements of a few more. The integer reference implementations
+are the specifications, and the compiled API runs other code, by proved
+`@[csimp]` lemmas, through fast implementations proved equal to the
+reference ones:
 
 ```lean (name := out5)
 #check @X86Float.Ref.add_eq_spec
 #check @AArch64Float.Ref.fadd_fn
 #check @X86Float.F64.add_eq_fast
-#check @AArch64Float.F64.add_eq_ref
+#check @AArch64Float.F64.add_eq_fast
+#check @AArch64Float.Fast.fadd_eq_ref
 ```
 ```leanOutput out5
 X86Float.Ref.add_eq_spec : X86Float.Ref.add = X86Float.Spec.add
@@ -318,7 +323,11 @@ AArch64Float.Ref.fadd_fn : AArch64Float.Ref.fadd = AArch64Float.Spec.fadd
 X86Float.F64.add_eq_fast : X86Float.F64.add = X86Float.Fast.F64.add
 ```
 ```leanOutput out5
-AArch64Float.F64.add_eq_ref : AArch64Float.F64.add = AArch64Float.RefAPI.F64.add
+AArch64Float.F64.add_eq_fast : AArch64Float.F64.add = AArch64Float.FastAPI.F64.add
+```
+```leanOutput out5
+AArch64Float.Fast.fadd_eq_ref : ∀ (f : IEEEFloat.Format) (env : AArch64Float.Env) (a b : IEEEFloat.Bits f),
+  AArch64Float.Fast.fadd f env a b = AArch64Float.Ref.fadd f env a b
 ```
 
 If two lawful policies differ only in their NaN rules, they agree at any
@@ -453,6 +462,16 @@ On an AMD EPYC 9R14, x86 {name X86Float.F64.add}`F64.add` runs at about 2.5 mill
 second. That is about 20 times the integer reference, which is itself proved
 equal to the specification. The AArch64 API currently compiles to the reference
 implementation. A fast A64 implementation is in progress.
+Because of the `@[csimp]` lemmas, compiled code almost never runs the `Rat`
+specification (the exceptions are A64 `fcvt` with `AHP = 1` and the x86
+unsigned Annex F conversions). `lake test` measures the compiled API from a downstream
+`module` against the reference implementation: on an AMD EPYC 9R14, x86
+`F64.add` runs at about 2.5 million calls per second, about 20 times the
+integer reference, which is itself proved equal to the specification. The
+AArch64 API compiles to its own fast implementation: on a Graviton4, about
+2.5 million `F64.add` calls per second and 6.6 million at binary32, with
+every add, mul, div, sqrt and fma in each format above the target of a
+million calls per second.
 
 # Testing against hardware and oracles
 %%%
@@ -513,6 +532,60 @@ To check that the harnesses aren't vacuous, fault injection breaks the
 models on purpose and checks that the harnesses report failures. The faults
 are an ulp off, a wrong NaN payload, a flipped flag, a flipped zero sign and
 swapped operands. `tests/fault-matrix*.txt` lists the combinations tested.
+And the harnesses aren't vacuous: fault injection breaks the models on
+purpose (an ulp off, a wrong NaN payload, a flipped flag, a flipped zero sign,
+swapped operands) and checks that the harnesses report failures, for the
+combinations listed in `tests/fault-matrix*.txt`.
+
+# Axioms
+%%%
+tag := "axioms"
+%%%
+
+Finally, what do these theorems rest on?
+
+```lean (name := out9)
+#print axioms X86Float.Ref.add_eq_spec
+#print axioms AArch64Float.Ref.fadd_fn
+#print axioms X86Float.F64.add_eq_fast
+#print axioms AArch64Float.F64.add_eq_fast
+#print axioms AArch64Float.Fast.fadd_eq_ref
+#print axioms X86Float.C.Double.x86_permitted
+#print axioms AArch64Float.C.Double.a64_permitted
+#print axioms AArch64Float.Consumer.Double.toInt32AnnexF_of_toInt32?
+```
+```leanOutput out9
+'X86Float.Ref.add_eq_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+```leanOutput out9
+'AArch64Float.Ref.fadd_fn' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+```leanOutput out9
+'X86Float.F64.add_eq_fast' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+```leanOutput out9
+'AArch64Float.F64.add_eq_fast' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+```leanOutput out9
+'AArch64Float.Fast.fadd_eq_ref' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+```leanOutput out9
+'X86Float.C.Double.x86_permitted' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+```leanOutput out9
+'AArch64Float.C.Double.a64_permitted' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+```leanOutput out9
+'AArch64Float.Consumer.Double.toInt32AnnexF_of_toInt32?' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+
+Only Lean's three standard axioms: no `sorryAx`, and nothing specific to
+the project. (On this toolchain a `native_decide` proof would show up here
+as a fresh axiom, which the audit rejects.) The audit script,
+`scripts/audit.sh`, checks this for every declaration of the three
+libraries, scans the sources for
+`sorry`, `axiom`, `extern`, `implemented_by`, `native_decide` and host
+floats, and checks the compiled call graphs.
 
 The repository's `README.md` explains how to use the library, and
 `STATUS.md` says what's done.
