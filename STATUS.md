@@ -244,6 +244,47 @@ Non-module files may import it as before.
     (`testfloat --arch a64 [--model spec|ref]`) and the reference-library
     cross-check (`refcheck --arch a64 [--model spec|ref]`: softfloat-lean-code
     with an AArch64 specialization, FloatLib with UFC not compared).
+- The AArch64 C view and consumer facts (milestone 15, branch
+  `m15-aarch64-c`; `import AArch64Float`, or narrowly `AArch64Float.C`,
+  `AArch64Float.C.Permitted`, `AArch64Float.Consumer`; `docs/SPEC.md` §19):
+  - `AArch64Float.C.Double`/`Single` (`T := BitVec 64`/`BitVec 32`) at
+    FPCR = 0: `add sub mul div sqrt fma neg fabs` (`fadd` … `fmadd`,
+    `fneg`, `fabs`), `fmin`/`fmax` = `fminnm`/`fmaxnm`, `copysign`,
+    `signbit isnan isinf isfinite isnormal fpclassify`, `eq ne lt le gt
+    ge`, `toFloat`/`toDouble` (`fcvt`), `ofInt32 ofInt64 ofUInt32 ofUInt64`
+    (`scvtf`/`ucvtf`), `toInt32?` … `toUInt64?` (C 6.3.1.4, `none` when
+    undefined) and `toInt32AnnexF` … `toUInt64AnnexF` (`fcvtzs`/`fcvtzu`:
+    saturating, invalid); `MinMaxFlagsOK`;
+  - permitted results (`AArch64Float/C/Permitted.lean`): `binEval`,
+    `unEval`, `fmaEval`, `convertEval` (the instruction in any `env`) and
+    `binEval_permitted`, `unEval_permitted`, `fmaEval_permitted` under
+    `env.rmode = .rn`, `FZ = 0`, `FZ16 = 0` (any `DN`, traps, `UFE`);
+    `convertEval_permitted` under `.rn`, `FZ = 0`, `AHP = 0`, distinct
+    formats; `Double.a64_permitted`, `Double.annexF_permitted` (and
+    `Single.…`); decidable `Double.BinPermitted`, `UnPermitted`,
+    `FmaPermitted`, `ToFloatPermitted`; counterexamples for `FZ`, `FZ16`,
+    `RMode`, `AHP` (`fz_not_permitted`, …);
+  - `fminnm`/`fmaxnm` (`AArch64Float/C/MinMax.lean`): equal to C
+    `IEEEFloat.C.fmin`/`fmax` on non-signalling operands without flushing
+    when `DN = 0` (`fminnm_fst`, any rounding mode, any `UFE`), `Agree`
+    with it under `DN = 1` (`fminnm_agree`), flags exactly `{ invalid :=
+    a.isSNaN || b.isSNaN }` when `UFE = 0` (`fminnm_snd`); NaN-operand
+    lemmas of the A64 policy (`AArch64Float/C/Quiet.lean`: `add_isNaN`,
+    `add_isSNaN`, …, `convert_isNaN` under `AHP = 0`);
+  - consumer facts (`AArch64Float.Consumer`): `scvtf_fst`/`ucvtf_fst`
+    (the reference `Spec.ofInt refPolicy` bits in every rounding mode;
+    `…_precision`), `Double.ofUInt64_eq` …; `toFixed_of_toInt?`,
+    `toFixed_of_toInt?_none` (= `saturate`), `Double.toUInt64AnnexF_of_toUInt64?`
+    … (`= u.toBitVec`, no invalid) and `Double.toUInt64AnnexF_of_none` …;
+    `fminnm_eq_fmin`, `fmaxnm_eq_fmax`, `fminnm_flags`, `Double.fmin_eq` …;
+    `eq_ref`, `lt_ref`, `le_ref`, `unordered_ref`; and the differences from
+    x86 (`Double.zero_div_zero`, `toInt32AnnexF_nan`, `toInt32AnnexF_big`,
+    `toUInt64AnnexF_neg_one`, `fmin_sNaN`);
+  - tests: `X86FloatTest.A64CView` (positive and negative contract
+    examples, A64 against x86 side by side, and the compiled `lake test`
+    block `a64-c`, the C view's results against the contract on special
+    and random operands, fault line `a64-c`), `A64CModuleUse`,
+    `A64CNarrowImport`.
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
