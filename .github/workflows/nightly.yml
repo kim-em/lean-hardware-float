@@ -51,6 +51,41 @@ jobs:
       - name: Long hardware run
         run: ./scripts/hw-tests.sh nightly
 
+  hardware-a64-long:
+    name: long AArch64 hardware differential run (shard ${{ matrix.shard }} of 6)
+    runs-on: ubuntu-24.04-arm
+    # About 1.5 hours per shard on the 4-vCPU runner (sizing in
+    # tests/ORACLES.md, AArch64 hardware); the six shards together give
+    # 6*10^7 random inputs per op in FPCR = 0, six times CI's.
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: Build
+        run: make -C tests/hw/a64 && lake build a64hwdiff
+      - name: Long hardware run, one shard
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 6
+          SEED: ${{ github.run_id }}
+        run: ./scripts/a64-hw-tests.sh nightly
+
   testfloat-long:
     name: long Berkeley TestFloat run
     runs-on: ubuntu-latest

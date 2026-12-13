@@ -242,6 +242,13 @@ structure Config where
   jobs : Nat := 4
   maxReport : Nat := 5
   quiet : Bool := false
+  /-- `x86` (the default: `X86Float.Spec`, tininess after rounding) or
+  `a64` (`X86FloatTest.TestFloatA64`: tininess before rounding). -/
+  arch : String := "x86"
+  /-- For `a64`: `spec` or `ref`. -/
+  model : String := "spec"
+  /-- The function table (set from `arch` and `model` by the main program). -/
+  table : List Func := X86FloatTest.TestFloat.funcs
 
 structure Job where
   fn : Func
@@ -262,7 +269,7 @@ structure JobResult where
 
 def genArgs (cfg : Config) (j : Job) (n : Nat) : Array String :=
   #["-seed", toString cfg.seed, "-level", toString cfg.level, "-n", toString n,
-    "-tininessafter", s!"-r{j.rmName}"] ++ (if j.fn.toInt then #["-exact"] else #[]) ++
+    (if cfg.arch == "a64" then "-tininessbefore" else "-tininessafter"), s!"-r{j.rmName}"] ++ (if j.fn.toInt then #["-exact"] else #[]) ++
     #[j.fn.name]
 
 /-- Ask the generator for its minimum case count (it refuses fewer). -/
@@ -328,18 +335,28 @@ def runJob (cfg : Config) (j : Job) : IO JobResult := do
   let t1 ← IO.monoMsNow
   return { r with ms := t1 - t0 }
 
+/-- The rounding modes of the A64 FPCR (`RMode`). -/
+def a64Modes : List String := ["near_even", "minMag", "min", "max"]
+
 def selectJobs (cfg : Config) : List Job :=
-  let fs := funcs.filter fun fn =>
+  let fs := cfg.table.filter fun fn =>
     cfg.funcs.all (·.contains fn.name) && !cfg.exclude.contains fn.name
+  let a64 := cfg.arch == "a64"
   fs.flatMap fun fn =>
-    let ms := if fn.toInt then modes.filter (·.2 == "minMag")
-      else if fn.rounding then modes else modes.filter (·.2 == "near_even")
-    let ms := ms.filter fun m => !fn.rounding || fn.toInt || cfg.modes.all (·.contains m.2)
+    -- x86: float to integer only truncating (`cvtt*`); A64: the five
+    -- instruction rounding modes (`fcvtz* fcvtn* fcvta* fcvtm* fcvtp*`)
+    let ms := if fn.toInt then
+        (if a64 then modes.filter (·.2 != "odd") else modes.filter (·.2 == "minMag"))
+      else if fn.rounding then
+        (if a64 then modes.filter (a64Modes.contains ·.2) else modes)
+      else modes.filter (·.2 == "near_even")
+    let ms := ms.filter fun m =>
+      !fn.rounding || (fn.toInt && !a64) || cfg.modes.all (·.contains m.2)
     ms.map fun (rm, s) => ⟨fn, rm, s⟩
 
 def run (cfg : Config) : IO UInt32 := do
   let jobs := (selectJobs cfg).toArray
-  IO.println s!"testfloat: gen={cfg.gen} level={cfg.level} n={cfg.n} seed={cfg.seed} \
+  IO.println s!"testfloat: arch={cfg.arch} model={cfg.model} gen={cfg.gen} level={cfg.level} n={cfg.n} seed={cfg.seed} \
     sample={cfg.sample} fault={cfg.fault.name} jobs={jobs.size}"
   if jobs.isEmpty then IO.println "ERROR: no functions selected"; return 2
   let t0 ← IO.monoMsNow
@@ -400,6 +417,12 @@ partial def parseArgs (args : List String) (cfg : Config := {}) : Except String 
   | "--exclude" :: v :: r => parseArgs r { cfg with exclude := v.splitOn "," }
   | "--modes" :: v :: r => parseArgs r { cfg with modes := some (v.splitOn ",") }
   | "--quiet" :: r => parseArgs r { cfg with quiet := true }
+  | "--arch" :: v :: r =>
+    if v == "x86" || v == "a64" then parseArgs r { cfg with arch := v }
+    else .error s!"unknown --arch {v}"
+  | "--model" :: v :: r =>
+    if v == "spec" || v == "ref" then parseArgs r { cfg with model := v }
+    else .error s!"unknown --model {v}"
   | a :: _ => .error s!"unknown argument {a}"
 
 end X86FloatTest.TestFloat

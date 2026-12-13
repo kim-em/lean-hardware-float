@@ -107,3 +107,10 @@ srcDir = "tests/lean"
 name = "halftest"
 root = "X86FloatTest.HalfMain"
 srcDir = "tests/lean"
+
+# AArch64 hardware differential testing against tests/hw/a64 (the A64
+# driver; needs an AArch64 Linux host).
+[[lean_exe]]
+name = "a64hwdiff"
+root = "X86FloatTest.A64HwDiffMain"
+srcDir = "tests/lean"

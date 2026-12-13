@@ -59,7 +59,7 @@ The package has three libraries:
 |---|---|
 | `IEEEFloat` | architecture-neutral IEEE 754 binary arithmetic: formats, encodings, rounding (generic in the tininess rule), the operations generic in an architecture `Policy`, literals and printing, and the theory that does not depend on an architecture |
 | `X86Float` | x86-64 SSE: `x86Policy`, the specification, reference and fast implementations, MXCSR, the API and the C view; `import X86Float` also exposes every `IEEEFloat` name it exposed before the split under its old `X86Float` name |
-| `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64` (it runs the specification; the reference and fast implementations come in milestones 12–13) |
+| `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64`, defined as the specification and run through proved `@[csimp]` lemmas by the reference implementation `AArch64Float.Ref` (integer arithmetic, proved equal to the specification; the fast implementation comes in milestone 13) |
 
 The layers of `X86Float`:
 
@@ -93,6 +93,17 @@ lake exe litbench --check tests/lit-bench-baseline.txt   # literal/printing time
 make -C tests/half && lake build halftest && ./scripts/half-tests.sh ci
                                 # binary16/bfloat16 against the tests/half oracle
 ./scripts/half-tests.sh sweep f16 add rne   # one exhaustive 2^32 sweep
+lake exe testfloat --arch a64   # the A64 forms against TestFloat (tininess before rounding)
+./scripts/fetch-reflibs.sh && lake build refcheck && ./scripts/reflib-tests.sh ci
+                                # cross-check against the reference libraries (x86 and A64 forms)
+```
+
+On an AArch64 Linux machine (the A64 hardware driver and harness):
+
+```bash
+make -C tests/hw/a64 && lake build a64hwdiff
+./scripts/a64-hw-tests.sh ci    # driver checks, self-check, differential tests (ref, api, spec, host, kat)
+lake exe a64hwdiff --model ref --n 100000 --envs all   # one model in every non-trap FPCR setting
 ```
 
 Oracle contracts are in [`tests/ORACLES.md`](tests/ORACLES.md).

@@ -212,8 +212,8 @@ def checkKat (fault : FaultKind := .none) (quiet : Bool := false) : IO (Nat × N
       let got := applyFault fault k.op k.fpcr got
       let ok := match k.fault, got with
         | none, r => r == .ok k.result k.fpsr
-        | some "div", .trap rep => rep.divByZero
-        | some "inv", .trap rep => rep.invalid
+        | some "div", .trap rep _ => rep.divByZero
+        | some "inv", .trap rep _ => rep.invalid
         | _, _ => false
       if k.fault.isSome then traps := traps + 1
       if !ok then

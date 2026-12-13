@@ -12,6 +12,9 @@ public import AArch64Float.EnvOps
 public import AArch64Float.API
 public import AArch64Float.Theory
 public import AArch64Float.APIEnv
+public import AArch64Float.Ref
+public import AArch64Float.RefAPI
+public import AArch64Float.Csimp
 
 @[expose] public section
 
@@ -29,5 +32,8 @@ following the Arm Architecture Reference Manual's pseudocode (DDI 0487):
 * `AArch64Float.Spec`: every A64 instruction in scope, generic in the
   format, returning the result bits and the FPSR flags;
 * `AArch64Float.EnvOps`, `Outcome.Permitted`: trapped exceptions;
-* `AArch64Float.F16`/`F32`/`F64`: the API on `BitVec 16/32/64`.
+* `AArch64Float.F16`/`F32`/`F64`: the API on `BitVec 16/32/64`;
+* `AArch64Float.Ref`: the reference implementation in integer arithmetic,
+  proved equal to the specification (`Ref.fadd_eq_spec`, …), which the API
+  runs through the `@[csimp]` hooks of `AArch64Float/Csimp.lean`.
 -/

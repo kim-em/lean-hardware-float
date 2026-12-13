@@ -48,15 +48,19 @@ jobs:
         run: lake build
       - name: Generated X86Float aliases of the core are current
         run: ./scripts/gen-aliases.sh && git diff --exit-code -- X86Float
+      - name: Generated AArch64 RefAPI and @[csimp] hooks are current
+        run: python3 scripts/gen-a64-ref-api.py --check
       - name: Build test executables
-        run: lake build unittests hwdiff audit testfloat refcheck halftest
+        run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff
+      - name: a64hwdiff coverage rules against a stand-in driver
+        run: ./scripts/a64hwdiff-fixture-test.sh
       - name: Tests
         run: lake test
       - name: Audit (sorry, axiom, extern, implemented_by, host floats; pre-split names)
         run: ./scripts/audit.sh
       - name: Fault injection (tiny-format oracle)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh tiny-spec a64-kat a64-examples a64-tiny
+        run: ./scripts/fault-injection.sh tiny-spec a64-kat a64-examples a64-tiny a64-ref
       - name: Build strtod/strtof and shortest-printing oracles
         run: make -C tests/literals
       - name: Build literal tests
@@ -114,6 +118,34 @@ jobs:
           ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
       - name: Fault injection (consumer sequences)
         run: ./scripts/fault-injection.sh seqdiff
+
+  hardware-a64:
+    name: AArch64 hardware differential tests
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: Build driver
+        run: make -C tests/hw/a64
+      - name: Build harness
+        run: lake build a64hwdiff
+      - name: Driver checks, CPU (MIDR_EL1, HWCAPs, traps), self-check; differential tests (10^7 random inputs per op for ref)
+        run: ./scripts/a64-hw-tests.sh ci
+      - name: Fault injection
+        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host
 
   half:
     name: binary16 and bfloat16 against the tests/half oracle
@@ -192,7 +224,7 @@ jobs:
       - name: Specification against TestFloat
         run: ./scripts/testfloat-tests.sh ci
       - name: Fault injection
-        run: ./scripts/fault-injection.sh testfloat
+        run: ./scripts/fault-injection.sh testfloat testfloat-a64 testfloat-a64-ref
 
   reference-libraries:
     name: reference libraries (test oracles, never dependencies)
@@ -225,4 +257,4 @@ jobs:
       - name: Cross-check against the reference libraries
         run: ./scripts/reflib-tests.sh ci
       - name: Fault injection (reference-library cross-check)
-        run: ./scripts/fault-injection.sh refcheck-softfloat refcheck-floatlib
+        run: ./scripts/fault-injection.sh refcheck-softfloat refcheck-floatlib refcheck-a64-softfloat refcheck-a64-softfloat-ref refcheck-a64-floatlib
