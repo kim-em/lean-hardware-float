@@ -173,6 +173,52 @@ Non-module files may import it as before.
   - `IEEEFloat.Ref.toInt P f rm signed w a`, the policy-generic
     float-to-integer reference (`Ref.toInt_eq` to `Spec.toInt`); the x86
     `Ref.cvtt` is its `x86Policy` instance (`Ref.cvtt_eq_generic`).
+- The AArch64 specification (milestone 11, branch `m11-aarch64-spec`,
+  on `main` after milestone 10; `import AArch64Float`, namespace
+  `AArch64Float`; `docs/SPEC.md` §18):
+  - `Env` (the modelled FPCR: `rmode : RMode`, `fz fz16 dn ahp`, trap
+    enables `ioe dze ofe ufe ixe ide`; `AH`, `FIZ`, `NEP` fixed at 0),
+    `Env.default`, `Env.ofFPCR`/`toFPCR`/`ofFPCR?` on the FPCR bit layout,
+    `fpsrOfFlags`/`flagsOfFPSR` (`IOC DZC OFC UFC IXC IDC`; `IDC` is
+    `Flags.denormal`);
+  - `aarch64Policy env : IEEEFloat.Policy` (and `fcvtPolicy`, which ignores
+    `FZ16`): signalling-before-quiet NaN selection, fused order `Va, Vn,
+    Vm`, `DN` inside NaN processing, default NaN `+qNaN`, `0 × ∞ + qNaN`
+    invalid, tininess before rounding, `FZ`/`FZ16` input and output
+    flushing, exact tiny underflow under `UFE`, `AHP` through the
+    conversion hook, saturating float-to-integer;
+  - `AArch64Float.Spec.fadd fsub fmul fdiv fsqrt fnmul fmadd fmsub fnmadd
+    fnmsub fneg fabs fmin fmax fminnm fmaxnm fcmp fcmpe fcvt bfcvt scvtf
+    ucvtf toFixed fcvtzs … fcvtpu`, generic in the format, returning
+    `(result, Flags)`; `EnvOps.*`, `Outcome` and `Outcome.Permitted` for
+    trapped exceptions (implementation choices `TrapImpl`: `reportAll`,
+    `writeUntrapped`, `restoreFPSR`; `finish_permitted`);
+  - `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64`: `add sub mul div
+    sqrt nmul madd msub nmadd nmsub neg abs min max minnm maxnm cmp cmpe
+    toF16 toF32 toF64 ofInt32 ofInt64 ofUInt32 ofUInt64 cvt<k>32
+    cvt<k>64` (`k` in `zs zu ns nu as au ms mu ps pu`) and `F32.toBF16`,
+    each with `…With env` (result and flags) and `…Env env` (an
+    `Outcome`); `…Env_default` (`@[simp]`). They run the specification
+    (no fast implementation yet), and `decide +kernel` evaluates them;
+  - theory: `nanRules_lawful`, `fadd_indep` … `fmadd_indep`,
+    `fadd_dn_indep`, `fmadd_dn_indep` (format well-formedness by the
+    instance `[f.IsWF]`), `Env.ofFPCR_toFPCR`,
+    `EnvOps.finish_default`, `Outcome.permitted_default`; the generic
+    reference operations at the A64 policy (`fadd_eq_ref` …
+    `scvtf_eq_ref`, `toFixed_eq_ref` to `Ref.toInt`), the comparisons as
+    the core `Spec.compare`/`eq lt le unordered` (`eq_fcmp` …), the trap
+    model (`finish` writes the flags raised minus the enabled trappable
+    exceptions, so a flush's `UFC` survives `UFE`), and, towards milestone 15,
+    `aarch64Policy_sameRounding` (with `FZ`, `FZ16`, `AHP` clear) and
+    `fcvtzs_permitted`/`fcvtzu_permitted`;
+  - tests: the 89 known answers of the A64 driver self-check (`lake test`
+    block `a64-kat`), exhaustive tiny-format tests against an independent
+    oracle (`a64-tiny`, with per-instruction selectors such as
+    `--only a64-fcmp` or `--only a64-fcvtzs,a64-scvtf`), the bit examples
+    (`a64-examples`), and positive and negative cases of the permitted trap
+    outcomes (`a64-traps`); the fault variants act on the A64 result kinds
+    (`flag` flips `IXC`; `swap` only two-operand instructions; `ulp` only
+    finite and integer results; `nan` only NaN encodings, none under `AHP`).
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
@@ -195,8 +241,12 @@ Non-module files may import it as before.
 
 - AArch64 (PLAN.md milestones 10–16). The A64 hardware test driver
   (`tests/hw/a64`, `scripts/a64-hw-tests.sh`) is in place, and its
-  self-check confirms the AArch64 rules on a Graviton4 (Neoverse V2). The
-  Lean AArch64 layer is not available yet.
+  self-check confirms the AArch64 rules on a Graviton4 (Neoverse V2).
+  Milestone 11 (the AArch64 specification, above) is on branch
+  `m11-aarch64-spec`. Next: milestone 12 (the reference implementation and
+  default-environment hardware differential testing through the driver;
+  `tests/lean/X86FloatTest/A64Model.lean` already maps driver commands to
+  the specification).
 
 ## Waiting on
 

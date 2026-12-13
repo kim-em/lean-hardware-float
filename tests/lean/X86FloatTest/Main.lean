@@ -8,6 +8,10 @@ import X86FloatTest.NarrowImport
 import X86FloatTest.RuntimeCheck
 import X86FloatTest.PolicyTest
 import X86FloatTest.DotNotation
+import X86FloatTest.A64TinyTest
+import X86FloatTest.A64Kat
+import X86FloatTest.A64Examples
+import X86FloatTest.A64Traps
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
@@ -16,14 +20,23 @@ docs/SPEC.md against the specification (block `examples`,
 `Ref` in all six rounding modes (block `api`, `X86FloatTest.ApiCheck`),
 and the speed of compiled API calls from a downstream `module` (block
 `runtime`, `X86FloatTest.RuntimeCheck`), and the generic operations under
-policies other than x86's (block `policy`, `X86FloatTest.PolicyTest`).
+policies other than x86's (block `policy`, `X86FloatTest.PolicyTest`); and
+for AArch64, the exhaustive tiny-format tests of the A64 specification
+against an independent oracle (block `a64-tiny`, `X86FloatTest.A64TinyTest`),
+the A64 hardware driver's known answers (block `a64-kat`,
+`X86FloatTest.A64Kat`) and the AArch64 bit examples of docs/SPEC.md (block
+`a64-examples`, `X86FloatTest.A64Examples`), and the permitted trap
+outcomes (block `a64-traps`, `X86FloatTest.A64Traps`).  The inner blocks of
+`a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
+conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
 
 Options:
 * `--fault <name>`: apply a fault variant (`swap ulp nan flag zerosign`)
   to the specification's outputs; the run must then report failures;
 * `--only <op,op,...>`: run only the named test blocks;
 * `--max-report <n>`: print at most `n` mismatches (default 20);
-* `--quiet`: print only failing blocks and the `TOTAL` line.
+* `--quiet`: print only failing blocks and the `TOTAL` line;
+* `--no-a64-fused`: leave out the fused triples of block `a64-tiny`.
 
 Exit status: 0 pass, 1 mismatches only, 2 usage, 3 infrastructure
 (oracle self-test failure, I/O error), 4 nothing checked.
@@ -42,13 +55,22 @@ def parseArgs : List String → Tiny.Cfg → Except String Tiny.Cfg
     | some k => parseArgs rest { c with maxReport := k }
     | none => .error s!"bad --max-report {n}"
   | "--quiet" :: rest, c => parseArgs rest { c with quiet := true }
+  | "--no-a64-fused" :: rest, c => parseArgs rest { c with a64Fused := false }
   | a :: _, _ => .error s!"unknown argument {a}"
 
 def main (args : List String) : IO UInt32 := do
   match parseArgs args {} with
   | .error e => IO.eprintln s!"unittests: {e}"; return 2
   | .ok cfg =>
-    try Tiny.run cfg [("examples", checkBitExamples cfg.fault cfg.quiet),
+    -- an inner A64 tiny selector (`--only a64-fcmp`) selects block `a64-tiny`,
+    -- which then runs only the selected inner blocks
+    let outer := match cfg.only with
+      | some l => if Tiny.A64Test.selected cfg.only then { cfg with only := some ("a64-tiny" :: l) } else cfg
+      | none => cfg
+    try Tiny.run outer [("examples", checkBitExamples cfg.fault cfg.quiet),
       ("api", ApiCheck.check (quiet := cfg.quiet) (maxReport := cfg.maxReport)),
-      ("runtime", RuntimeCheck.check), ("policy", PolicyTest.check)]
+      ("runtime", RuntimeCheck.check), ("policy", PolicyTest.check),
+      ("a64-tiny", Tiny.A64Test.run cfg), ("a64-kat", A64.checkKat cfg.fault cfg.quiet),
+      ("a64-examples", A64.checkExamples cfg.fault cfg.quiet),
+      ("a64-traps", A64.checkTraps cfg.quiet)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

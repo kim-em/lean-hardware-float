@@ -59,7 +59,7 @@ def outCmp (r : Spec.Cmp × Flags) : Res :=
 /-- Apply a fault variant to the specification's outcome on `ops` (operands
 of format `src`). -/
 def applyFault (k : FaultKind) (kind : OutKind) (src : TFmt) (ops : List Nat)
-    (spec : List Nat → Res) : Res :=
+    (spec : List Nat → Res) (flagMask : Nat := PE) : Res :=
   match k with
   | .none => spec ops
   | .swap => match ops with
@@ -84,7 +84,7 @@ def applyFault (k : FaultKind) (kind : OutKind) (src : TFmt) (ops : List Nat)
         else none
       { r with bits := (alt.getD (n ^^^ 1) : Nat) }
     | _ => r
-  | .flag => let r := spec ops; { r with flags := r.flags ^^^ PE }
+  | .flag => let r := spec ops; { r with flags := r.flags ^^^ flagMask }
   | .zeroSign =>
     let r := spec ops
     match kind with
@@ -98,6 +98,11 @@ structure Cfg where
   maxReport : Nat := 20
   only : Option (List String) := none
   quiet : Bool := false
+  /-- Run the A64 fused-instruction triples in block `a64-tiny`. -/
+  a64Fused : Bool := true
+  /-- The flag that the `flag` fault flips: x86 `PE`, or A64 `IXC` for
+  results carrying FPSR flags. -/
+  flagMask : Nat := PE
 
 structure St where
   checked : Nat := 0
@@ -118,7 +123,7 @@ abbrev M := ReaderT Cfg (StateRefT St IO)
 @[inline] def check (kind : OutKind) (src : TFmt) (ops : List Nat) (spec : List Nat → Res)
     (oracle : Except String Res) (describe : Unit → String) : M Unit := do
   let cfg ← read
-  let got := applyFault cfg.fault kind src ops spec
+  let got := applyFault cfg.fault kind src ops spec cfg.flagMask
   let ok := match oracle with | .ok r => r == got | .error _ => false
   if ok then
     modify fun s => { s with checked := s.checked + 1 }
