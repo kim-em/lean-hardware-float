@@ -48,7 +48,7 @@ jobs:
         run: lake build
       - name: Generated X86Float aliases of the core are current
         run: ./scripts/gen-aliases.sh && git diff --exit-code -- X86Float
-      - name: Generated AArch64 RefAPI and @[csimp] hooks are current
+      - name: Generated AArch64 FastAPI and @[csimp] hooks are current
         run: python3 scripts/gen-a64-ref-api.py --check
       - name: Build test executables
         run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64bfcvt
@@ -173,10 +173,16 @@ jobs:
         run: make -C tests/hw/a64
       - name: Build harness
         run: lake build a64hwdiff a64bfcvt
+      - name: Build harnesses
+        run: lake build a64hwdiff a64sweep bench
       - name: Driver checks, CPU (MIDR_EL1, HWCAPs, traps), self-check; differential tests (10^7 random inputs per op for ref)
         run: ./scripts/a64-hw-tests.sh ci
+      - name: A64 performance targets against the stored baseline (tests/bench-a64-baseline.txt)
+        run: .lake/build/bin/bench --check tests/bench-a64-baseline.txt 1000000 a64
       - name: Fault injection
         run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-ahp a64hw-kat a64hw-host a64bfcvt-hw-hi a64bfcvt-hw-edge
+        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host a64bfcvt-hw-hi a64bfcvt-hw-edge
+        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host a64sweep-sqrt-lo a64sweep-sqrt-hi a64sweep-cvtzs a64sweep-pairs a64sweep-ref a64sweep-cmp a64sweep-bfcvt
 
   half:
     name: binary16 and bfloat16 against the tests/half oracle

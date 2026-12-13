@@ -132,6 +132,25 @@ a64hw-host | swap ulp zerosign | .lake/build/bin/a64hwdiff --model host --n 2000
 # oracle comparison on every operand stays clean.
 a64bfcvt-hw-hi | ulp nan flag | .lake/build/bin/a64bfcvt hw --fpcr c00000 --start 0x7F7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
 a64bfcvt-hw-edge | nan flag zerosign | .lake/build/bin/a64bfcvt hw --inputs edge --fpcr 3000000 --start 0x7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
+# The A64 exhaustive-sweep harness (`a64sweep`: the driver's binary
+# `sweep`/`sweep2` protocol, the operand counter, result and FPSR
+# comparison; the arm64 CI job) on small slices, one line per range so that
+# each detects its faults on its own: fsqrt around zero and the subnormals
+# (finite inexact results and +-0, no NaN results), fsqrt across the largest
+# finites, infinity and the NaNs (no zero results), fcvtzs near the 2^31
+# saturation boundary (an integer result: no NaN, no sign of zero), binary16
+# operand pairs (a - 1.0 for every a, rounding down, so NaN operands and the
+# exact zero -0 occur), the reference model with FZ and FZ16 (flushed
+# subnormal inputs), fcmpe pairs (NZCV and IOC: only swap and flag apply),
+# and bfcvt across the NaNs, -0 and the negative subnormals.  `swap` does
+# not apply to unary operations.
+a64sweep-sqrt-lo | ulp flag zerosign | .lake/build/bin/a64sweep --op fsqrt_s --start 0 --count 0x4000 --shards 4 --max-report 3
+a64sweep-sqrt-hi | ulp nan flag | .lake/build/bin/a64sweep --op fsqrt_s --start 0x7F7FF000 --count 0x2000 --shards 4 --max-report 3
+a64sweep-cvtzs | ulp flag | .lake/build/bin/a64sweep --op fcvtzs_s2w --start 0x4EFFF000 --count 0x2000 --shards 4 --max-report 3
+a64sweep-pairs | swap ulp nan flag zerosign | .lake/build/bin/a64sweep --op fsub_h --pairs --fpcr 800000 --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+a64sweep-ref | ulp nan flag zerosign | .lake/build/bin/a64sweep --op fsqrt_h --model ref --fpcr 1080000 --shards 4 --max-report 3
+a64sweep-cmp | swap flag | .lake/build/bin/a64sweep --op fcmpe_h --pairs --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+a64sweep-bfcvt | ulp nan flag zerosign | .lake/build/bin/a64sweep --op bfcvt --start 0x7FFF8000 --count 0x10000 --shards 4 --max-report 3
 # TestFloat with tininess before rounding against the A64 specification and
 # the A64 reference implementation (NaN payloads excluded, so no `nan`).
 testfloat-a64 | swap ulp flag zerosign | .lake/build/bin/testfloat --arch a64 --modes near_even --sample 2000 --quiet
