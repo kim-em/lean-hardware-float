@@ -11,6 +11,8 @@ public import IEEEFloat.Policy
 /-!
 # The operations, generic in an architecture policy
 
+(The comparisons `compare`, `eq`, `lt`, `le`, `unordered` are at the end.)
+
 Each operation is specified once, for every policy `P`:
 
 1. **unpack** the operands (`P.unpack1/2/3`: input flushing, whose flags are
@@ -219,6 +221,50 @@ def toInt (signed : Bool) (w : Nat) (a : Bits f) : BitVec w × Flags :=
       (bif signed then 2 ^ (w - 1) - 1 else 2 ^ w - 1) a with
   | none => P.intInvalid signed w a
   | some t => (BitVec.ofInt w t, { precision := ((t : Rat) != (decode a).rat) })
+
+/-! ## Comparisons
+
+IEEE 754-2019 §5.11: comparisons never raise anything but invalid, which
+the quiet predicates (`compareQuietEqual`, `compareQuietUnordered`) raise
+only for a signalling NaN operand and the signalling ones
+(`compareSignalingLess`, `compareSignalingLessEqual`) for any NaN operand.
+Under a policy the operands are unpacked first, so with input flushing a
+subnormal compares as a zero of its sign (equal to the other zeros) and the
+flush flags are raised; an unflushed subnormal operand of an ordered
+comparison raises the denormal flag if the policy has one.  Architecture
+layers map their instruction encodings (x86 `ucomis*`/`comis*` and their
+RFLAGS, A64 `fcmp`/`fcmpe` and NZCV) onto `compare`. -/
+
+/-- The flags of comparing `a` with `b` (already unpacked): invalid for a
+signalling NaN, or for any NaN if `signaling`; the denormal flag of the
+policy for an ordered pair with a subnormal. -/
+def cmpFlags (signaling : Bool) (a b : Bits f) : Flags :=
+  { invalid := bif signaling then a.isNaN || b.isNaN else a.isSNaN || b.isSNaN,
+    denormal := P.denormalOperand && (!(a.isNaN || b.isNaN) && (a.isSubnormal || b.isSubnormal)) }
+
+/-- The four-way comparison under the policy, with its flags. -/
+def compare (signaling : Bool) (a b : Bits f) : Cmp × Flags :=
+  P.unpack2 a b fun a b => (cmp f a b, cmpFlags P f signaling a b)
+
+/-- IEEE `compareQuietEqual`. -/
+def eq (a b : Bits f) : Bool × Flags :=
+  let (c, fl) := compare P f false a b
+  (c == .eq, fl)
+
+/-- IEEE `compareSignalingLess`. -/
+def lt (a b : Bits f) : Bool × Flags :=
+  let (c, fl) := compare P f true a b
+  (c == .lt, fl)
+
+/-- IEEE `compareSignalingLessEqual`. -/
+def le (a b : Bits f) : Bool × Flags :=
+  let (c, fl) := compare P f true a b
+  (c == .lt || c == .eq, fl)
+
+/-- IEEE `compareQuietUnordered`. -/
+def unordered (a b : Bits f) : Bool × Flags :=
+  let (c, fl) := compare P f false a b
+  (c == .unordered, fl)
 
 end Spec
 

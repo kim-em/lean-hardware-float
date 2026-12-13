@@ -240,6 +240,24 @@ Inexact truncation raises precision.  (No denormal flag.) -/
 def cvtt (w : Nat) (a : Bits f) : BitVec w × Flags :=
   IEEEFloat.Spec.toInt x86Policy f .towardZero true w a
 
+/-! ## The comparisons are the generic ones at `x86Policy`
+
+`ucomi`/`comi` are `IEEEFloat.Spec.compare` at `x86Policy` (quiet and
+signalling), and `eq`, `lt`, `le`, `unordered` the generic IEEE
+predicates, by definition; the RFLAGS encoding (`Cmp.rflags`) and
+`min`/`max` (which return an operand) are x86's. -/
+
+section
+variable (f : Format)
+theorem ucomi_eq_generic (a b : Bits f) : ucomi f a b = IEEEFloat.Spec.compare x86Policy f false a b := rfl
+theorem comi_eq_generic (a b : Bits f) : comi f a b = IEEEFloat.Spec.compare x86Policy f true a b := rfl
+theorem eq_eq_generic (a b : Bits f) : eq f a b = IEEEFloat.Spec.eq x86Policy f a b := rfl
+theorem lt_eq_generic (a b : Bits f) : lt f a b = IEEEFloat.Spec.lt x86Policy f a b := rfl
+theorem le_eq_generic (a b : Bits f) : le f a b = IEEEFloat.Spec.le x86Policy f a b := rfl
+theorem unordered_eq_generic (a b : Bits f) :
+    unordered f a b = IEEEFloat.Spec.unordered x86Policy f a b := rfl
+end
+
 /-! ## The x86 instance is the pre-split specification
 
 Each operation above is the generic operation at `x86Policy`; each is equal,

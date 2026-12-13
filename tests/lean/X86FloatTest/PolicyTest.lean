@@ -26,6 +26,13 @@ mode), for `add sub mul div` and `sqrt`:
   and underflow is raised also for an exact subnormal result;
 * **conversion hook:** a hook replaces the generic conversion exactly
   where it returns `some`;
+* **reference operations:** the policy-generic reference operations
+  (`IEEEFloat.Ref.add P`, …) equal the generic specification under every
+  policy above and one combining them (`IEEEFloat.Ref.add_eq`, checked at
+  run time);
+* **comparisons:** `eq`, `lt`, `le`, `unordered` at `x86Policy` are x86's;
+  with input flushing a subnormal compares as the zero of its sign (the
+  smallest subnormal equals `+0`), adding the flushing flags;
 * **flushing:** with input flushing, a subnormal operand behaves as the
   zero of its sign, adding the flushing flags; with output flushing, every
   result that is not tiny, exact signed zeros included, is unchanged, and a tiny
@@ -76,6 +83,29 @@ def bin : List (String × (Policy → RoundingMode → Bits fmt → Bits fmt →
    ("mul", fun P rm a b => IEEEFloat.Spec.mul P fmt rm a b),
    ("div", fun P rm a b => IEEEFloat.Spec.div P fmt rm a b),
    ("sqrt", fun P rm a _ => IEEEFloat.Spec.sqrt P fmt rm a)]
+
+/-- The policy-generic reference operations, against `bin`. -/
+def binRef : List (Policy → RoundingMode → Bits fmt → Bits fmt → Bits fmt × Flags) :=
+  [fun P rm a b => IEEEFloat.Ref.add P fmt rm a b,
+   fun P rm a b => IEEEFloat.Ref.sub P fmt rm a b,
+   fun P rm a b => IEEEFloat.Ref.mul P fmt rm a b,
+   fun P rm a b => IEEEFloat.Ref.div P fmt rm a b,
+   fun P rm a _ => IEEEFloat.Ref.sqrt P fmt rm a]
+
+def policies : List (String × Policy) :=
+  [("x86", x86Policy), ("altNaN", altP), ("before", beforeP), ("flushIn", flushInP),
+   ("flushOut", flushOutP), ("exactTiny", exactTinyP),
+   ("all", { x86Policy with
+      tininess := .beforeRounding
+      flushInput := fun _ => some { denormal := true }
+      flushOutput := fun _ => some { underflow := true }
+      exactTinyUnderflow := true
+      denormalOperand := false })]
+
+def cmps : List (String × (Policy → Bits fmt → Bits fmt → Bool × Flags)) :=
+  [("eq", fun P a b => IEEEFloat.Spec.eq P fmt a b), ("lt", fun P a b => IEEEFloat.Spec.lt P fmt a b),
+   ("le", fun P a b => IEEEFloat.Spec.le P fmt a b),
+   ("unordered", fun P a b => IEEEFloat.Spec.unordered P fmt a b)]
 
 def withoutUnderflow (fl : Flags) : Flags := { fl with underflow := false }
 
@@ -143,6 +173,44 @@ def check : IO (Nat × Nat) := do
           if u != (x.1, { x.2 with underflow := x.2.underflow || x.1.isSubnormal }) then
             failures := failures + 1
             IO.println s!"  FAIL exactTiny {name} {repr rm} {a.toNat} {b.toNat}"
+  -- the generic reference operations equal the generic specification
+  for (pn, P) in policies do
+    for ((name, op), ref) in bin.zip binRef do
+      for rm in modes do
+        for a in bits do
+          for b in bits do
+            checked := checked + 1
+            if ref P rm a b != op P rm a b then
+              failures := failures + 1
+              IO.println s!"  FAIL Ref {pn} {name} {repr rm} {a.toNat} {b.toNat}"
+  -- comparisons: x86's are the generic ones at x86Policy; with input
+  -- flushing a subnormal compares as the zero of its sign, adding the flag
+  for (name, c) in cmps do
+    for a in bits do
+      for b in bits do
+        let x := c x86Policy a b
+        let xs := match name with
+          | "eq" => Spec.eq fmt a b | "lt" => Spec.lt fmt a b | "le" => Spec.le fmt a b
+          | _ => Spec.unordered fmt a b
+        checked := checked + 1
+        if x != xs then
+          failures := failures + 1
+          IO.println s!"  FAIL compare x86 {name} {a.toNat} {b.toNat}"
+        let fa := if a.isSubnormal then zeroOf a.sign else a
+        let fb := if b.isSubnormal then zeroOf b.sign else b
+        let i := c flushInP a b
+        let e := c x86Policy fa fb
+        checked := checked + 1
+        if i != (e.1, e.2 ||| { denormal := a.isSubnormal || b.isSubnormal }) then
+          failures := failures + 1
+          IO.println s!"  FAIL compare flushIn {name} {a.toNat} {b.toNat}"
+  -- the smallest subnormal equals +0 under input flushing, with the flush flag only
+  let tinySub : Bits fmt := 1#fmt.width
+  checked := checked + 2
+  if IEEEFloat.Spec.eq flushInP fmt tinySub (zeroOf false) != (true, { denormal := true }) ||
+      IEEEFloat.Spec.eq x86Policy fmt tinySub (zeroOf false) != (false, { denormal := true }) then
+    failures := failures + 1
+    IO.println "  FAIL compare: subnormal against +0"
   -- the conversion hook, tiny33 to binary16 and back
   for rm in modes do
     for a in bits do

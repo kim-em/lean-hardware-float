@@ -24,3 +24,7 @@ X86Float.Ref.sqrt_eq
 X86Float.Ref.fma_eq
 X86Float.Ref.convert_eq
 X86Float.Ref.ofInt_eq
+X86Float.Spec.eq
+X86Float.Spec.lt
+X86Float.Spec.le
+X86Float.Spec.unordered
