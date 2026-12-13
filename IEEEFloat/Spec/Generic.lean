@@ -196,7 +196,7 @@ def fma (x y z : Bits f) : Bits f × Flags :=
 otherwise NaNs by the NaN rules, infinities and zeros keep their sign,
 finite values are rounded to `dst`. -/
 def convert (src dst : Format) (a : Bits src) : Bits dst × Flags :=
-  match P.convertHook src dst a with
+  match P.convertHook rm src dst a with
   | some r => r
   | none =>
   P.unpack1 a fun a =>

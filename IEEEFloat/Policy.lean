@@ -46,15 +46,18 @@ is a field of a `Policy`:
   clear) and leaves it clear otherwise.  It is independent of output
   flushing: with flushing, a tiny result is flushed whether or not it is
   exact.  `Policy.isTiny` exposes the condition itself.
-* **Conversion hook** (`convertHook src dst a`): `none`, or a result that
-  replaces the generic conversion between formats for this operand.  It is
+* **Conversion hook** (`convertHook rm src dst a`): `none`, or a result
+  that replaces the generic conversion between formats for this operand in
+  rounding mode `rm`.  It is
   consulted before input flushing, so an architecture can give a format a
   different interpretation in conversions: A64 alternative half precision
   (`FPCR.AHP`) decodes a binary16-layout source with exponent field 31 as
   the finite `±(1 + m/2^10) · 2^16` rather than an infinity or a NaN, and
   converting to it turns an infinity or a NaN into an invalid result
   (`0x7FFF` / zero), and a finite value that overflows into the largest
-  magnitude with invalid.  The generic rules apply wherever the hook
+  magnitude with invalid.  The hook receives the operation's rounding mode,
+  since such conversions round (`65568` converted to AHP half is the midpoint
+  of `0x7C00` and `0x7C01`).  The generic rules apply wherever the hook
   returns `none`.
 * **Float to integer** (`intInvalid`): the result and flags of a
   conversion to a `w`-bit integer (signed or not) whose input is a NaN, an
@@ -118,8 +121,9 @@ structure Policy where
   flushOutput : Format → Option Flags
   /-- Does an exact nonzero tiny result raise underflow (trapped underflow)? -/
   exactTinyUnderflow : Bool
-  /-- A replacement for the generic conversion between formats, per operand. -/
-  convertHook : (src dst : Format) → Bits src → Option (Bits dst × Flags)
+  /-- A replacement for the generic conversion between formats, per rounding
+  mode and operand. -/
+  convertHook : RoundingMode → (src dst : Format) → Bits src → Option (Bits dst × Flags)
   /-- Float to `w`-bit integer (`signed` or not) of a NaN, an infinity or an
   out-of-range input. -/
   intInvalid : {f : Format} → (signed : Bool) → (w : Nat) → Bits f → BitVec w × Flags

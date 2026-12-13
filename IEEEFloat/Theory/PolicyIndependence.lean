@@ -202,8 +202,8 @@ theorem convert_withNaN (P : Policy) (N : NaNRules) {src dst : Format} (hsrc : s
     (a : Bits src) (ha : a.isNaN = false) :
     convert { P with nan := N } rm src dst a = convert P rm src dst a := by
   unfold convert
-  show (match P.convertHook src dst a with | some r => r | none => _) =
-    (match P.convertHook src dst a with | some r => r | none => _)
+  show (match P.convertHook rm src dst a with | some r => r | none => _) =
+    (match P.convertHook rm src dst a with | some r => r | none => _)
   split
   · rfl
   refine unpack1_congr' (P := P) (P' := { P with nan := N }) rfl hsrc ha (fun a' ha' => ?_)

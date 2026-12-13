@@ -16,7 +16,8 @@ mode), for `add sub mul div` and `sqrt`:
   position; default NaN with sign 0) gives the same bits and flags as
   `x86Policy` on non-NaN operands whenever the x86 result is not a NaN
   (`IEEEFloat.Spec.add_indep`, checked at run time), and the results differ
-  somewhere on NaN operands (so the replacement is not vacuous);
+  on some (quiet, signalling) operand pair, where the two rules select
+  different operands (so the operand-selection rule is exercised);
 * **tininess:** `x86Policy` with tininess before rounding gives the same
   bits, and the same flags except underflow; and on the rationals
   `±n · 2^k`, `Ref.roundWith` equals `roundWith` for both rules
@@ -26,7 +27,8 @@ mode), for `add sub mul div` and `sqrt`:
 * **conversion hook:** a hook replaces the generic conversion exactly
   where it returns `some`;
 * **flushing:** with input flushing, a subnormal operand behaves as the
-  zero of its sign, adding the flushing flags; with output flushing, a tiny
+  zero of its sign, adding the flushing flags; with output flushing, every
+  result that is not tiny, exact signed zeros included, is unchanged, and a tiny
   nonzero result is a zero with the flushing flag (and the operand denormal flag).
 -/
 
@@ -61,7 +63,7 @@ def exactTinyP : Policy := { x86Policy with exactTinyUnderflow := true }
 infinity converts to the all-ones finite pattern with invalid. -/
 def hookP : Policy :=
   { x86Policy with
-    convertHook := fun _ dst a =>
+    convertHook := fun _ _ dst a =>
       if a.isInf then some (BitVec.allOnes dst.width >>> 1, { invalid := true }) else none }
 
 def modes : List RoundingMode := [.nearestEven, .nearestAway, .up, .down, .towardZero, .odd]
@@ -98,7 +100,10 @@ def check : IO (Nat × Nat) := do
             if x != y then
               failures := failures + 1
               IO.println s!"  FAIL nan-indep {name} {repr rm} {a.toNat} {b.toNat}"
-          else if x != y then nanDiffers := nanDiffers + 1
+          else if x != y && (a.isQNaN && b.isSNaN) then
+            -- the two rules select different operands: x86 the first (quiet)
+            -- one, the alternative the signalling one
+            nanDiffers := nanDiffers + 1
           -- tininess
           let t := op beforeP rm a b
           checked := checked + 1
@@ -127,7 +132,8 @@ def check : IO (Nat × Nat) := do
             if o != (zeroOf x.1.sign, { denormal := x.2.denormal, underflow := true }) then
               failures := failures + 1
               IO.println s!"  FAIL flushOut {name} {repr rm} {a.toNat} {b.toNat}"
-          else if !x.1.isZero && o != x then
+          else if o != x then
+            -- everything else, exact signed zeros included, is unchanged
             failures := failures + 1
             IO.println s!"  FAIL flushOut {name} {repr rm} {a.toNat} {b.toNat}"
           -- exact tiny underflow: the same bits; underflow also for an exact
@@ -159,11 +165,11 @@ def check : IO (Nat × Nat) := do
               IO.println s!"  FAIL Ref.roundWith {n} {k}"
   if nanDiffers == 0 then
     failures := failures + 1
-    IO.println "  FAIL: the alternative NaN rules never changed a NaN result"
+    IO.println "  FAIL: the alternative NaN rules never selected a different operand (quiet, signalling)"
   if underflowDiffers == 0 then
     failures := failures + 1
     IO.println "  FAIL: tininess before rounding never changed the underflow flag"
-  IO.println s!"  policies: {checked} checked, {failures} failures ({nanDiffers} NaN results differ, {underflowDiffers} underflow flags differ)"
+  IO.println s!"  policies: {checked} checked, {failures} failures ({nanDiffers} quiet/signalling operand pairs select differently, {underflowDiffers} underflow flags differ)"
   return (checked, failures)
 
 end X86FloatTest.PolicyTest

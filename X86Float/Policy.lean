@@ -52,7 +52,7 @@ def x86Policy : IEEEFloat.Policy where
   flushInput := fun _ => none
   flushOutput := fun _ => none
   exactTinyUnderflow := false
-  convertHook := fun _ _ _ => none
+  convertHook := fun _ _ _ _ => none
   intInvalid := fun _ w _ => (Spec.intIndefinite w, { invalid := true })
 
 end X86Float

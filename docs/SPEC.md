@@ -999,7 +999,7 @@ rational result; every architecture choice is a policy field.
 | `flushInput f` | `none`, or the flags raised when a subnormal operand of format `f` is replaced by the zero of its sign; applied before NaN selection and special values. | `none` |
 | `flushOutput f` | `none`, or the flags raised, instead of underflow and precision, when a tiny nonzero result of format `f` is replaced by the zero of its sign. | `none` |
 | `exactTinyUnderflow` | `true`: a nonzero tiny result raises underflow even when exact (the condition IEEE 754-2019 §7.5 signals under trapped underflow; A64 `FPCR.UFE`). Independent of `flushOutput`. `Policy.isTiny f rm q` is the tininess condition itself. | `false` (masked underflow) |
-| `convertHook src dst a` | `none`, or a result that replaces the generic conversion for this operand, consulted before input flushing. Expresses A64 alternative half precision (`FPCR.AHP`): an AHP source with exponent field 31 is the finite `±(1 + m/2^10) · 2^16`; converting to AHP, an infinity or NaN is an invalid result and a finite overflow is the largest magnitude with invalid. | `none` |
+| `convertHook rm src dst a` | `none`, or a result that replaces the generic conversion for this operand, consulted before input flushing. Expresses A64 alternative half precision (`FPCR.AHP`): an AHP source with exponent field 31 is the finite `±(1 + m/2^10) · 2^16`; converting to AHP, an infinity or NaN is an invalid result and a finite overflow is the largest magnitude with invalid. | `none` |
 | `intInvalid signed w a` | float to `w`-bit integer of a NaN, an infinity or an out-of-range input. | the integer indefinite, invalid |
 
 Rounding is generic in the tininess rule: `roundWith t f rm q` has the value
