@@ -15,6 +15,7 @@ public import X86Float.C
 public import X86Float.Env
 public import X86Float.Theory.Env
 public import X86Float.APIEnv
+public import X86Float.Theory.APIEnv
 public import X86Float.Literal.Spec
 public import X86Float.Literal.Grammar
 public import X86Float.Theory.RoundBasic
@@ -38,6 +39,7 @@ public import X86Float.Theory.NaNRel
 public import X86Float.Theory.QuietNaN
 public import X86Float.C.Permitted
 public import X86Float.Theory.Compare
+public import X86Float.Theory.ToIntBasic
 public import X86Float.Theory.ToInt
 public import X86Float.Theory.SqrtNoTie
 public import X86Float.Theory.Identities

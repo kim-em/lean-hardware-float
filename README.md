@@ -21,6 +21,10 @@ Dependencies: Lean core and `Std` only.
 
 Add it as a Lake dependency (`require x86float from git
 "https://github.com/kim-em/lean-x86-float" @ "<commit>"`) and `import X86Float`.
+The library uses the Lean module system with `@[expose]` definitions, so it
+can be imported from both `module` files and ordinary files. In a `module`,
+use `public import X86Float`, and add `meta import X86Float` to `#eval` or
+`#guard` the API.
 Values are raw bit patterns: `BitVec 32` (`F32`) and `BitVec 64` (`F64`),
 plus `BitVec 16` for `F16` and `BF16`.
 

@@ -3,6 +3,7 @@ import X86FloatTest.TinyTest
 import X86FloatTest.BitExamples
 import X86FloatTest.ApiCheck
 import X86FloatTest.ParseUnit
+import X86FloatTest.ModuleUse
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
