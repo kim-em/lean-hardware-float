@@ -104,8 +104,8 @@ should then follow by definition.
 ## Ground rules
 
 - **Licence:** Apache-2.0. Add `LICENSE` (the full Apache License 2.0
-  text) and a `NOTICE` file with copyright "the lean-x86-float
-  contributors" in the first commit.
+  text) and a `NOTICE` file with copyright "Lean FRO, LLC" in the first
+  commit.
 - **Provenance:** write the specification and the theory from IEEE
   754-2019 and the Intel SDM.
   - Two permissively licensed libraries may be consulted as references and

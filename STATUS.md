@@ -101,7 +101,7 @@ Each first appeared on `main` in the PR for its milestone: PR #5
 
 ## Notes for consumers
 
-- The project licence is Apache-2.0.
+- The project licence is Apache-2.0, copyright Lean FRO, LLC (`NOTICE` and every file header).
 - Kraken has no MXCSR state, so use the default-environment API
   (`F64.add` etc.). Use `Env`/`EnvOps` only if MXCSR is modelled.
 - `Spec.fma` follows the SDM (Vol. 1 Table 14-17): FMA `0 × ∞ + qNaN`
