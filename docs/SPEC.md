@@ -1319,6 +1319,13 @@ trappable exceptions, so the `UFC` of an output flush is written even under
 `Outcome.permitted_default`). Trap cases have
 not been run on hardware: Graviton4 supports no trap enable.
 
+Letting trapped flags reach FPSR is a deliberate over-approximation. The
+pseudocode of `FPProcessException` (A64 ISA, 2023-12) writes FPSR only for
+untrapped exceptions. The reading of §A1.5.9.9 behind `restoreFPSR := false`
+allows an implementation to leave trapped flags set. `Outcome.Permitted`
+accepts both, so it is sound under either reading; a narrower spec would
+need the prose confirmed, and hardware with trap support to test it.
+
 ### The API — `AArch64Float/API.lean`
 
 `AArch64Float.F16`, `F32`, `F64` on `BitVec 16`, `BitVec 32`, `BitVec 64`:
