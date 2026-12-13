@@ -1,84 +1,89 @@
-# lean-x86-float: x86-64 scalar floating point in Lean 4
+# lean-x86-float: x86-64 and AArch64 scalar floating point in Lean 4
 
 ## Goal
 
 A Lean 4 library giving the exact, bit-level behaviour of IEEE 754 binary
-floating-point arithmetic as performed by x86-64 scalar SSE/SSE2
-instructions. The headline formats are binary32 and binary64. The
-*default environment* comes first: round-to-nearest-even, exceptions
-masked, denormals neither flushed nor treated as zero. After that, the
-whole MXCSR environment is covered: rounding control, flush-to-zero (FTZ),
-denormals-are-zero (DAZ), the sticky flags, and unmasked exceptions.
+floating-point arithmetic as performed by two architectures:
+- **x86-64** scalar SSE/SSE2 and FMA3 instructions;
+- **AArch64** scalar floating-point instructions (the A64 instruction set,
+  Advanced SIMD and floating-point registers used as scalars).
 
-The library has four layers:
-1. **Specification.** Each operation is defined as "round the exact
-   rational result", plus the x86 rules for special values and NaNs. It is
-   stated over Lean core's `Rat`, generically in the format and the
-   rounding mode.
-2. **Implementation.** A slow, obviously correct reference implementation,
-   and fast executable functions on bit patterns. Both are proved equal to
-   the specification.
-3. **Theory.** General results about rounding, exactness, scaling and
-   double rounding. The facts consumers need follow from them as
-   corollaries (see *Consumer requirements*).
-4. **C view.** The C11 Annex F operations and conversions, defined on top
-   of the x86 operations. This includes a payload-agnostic NaN relation for
-   C-level semantics.
+The headline formats are binary32 and binary64 on both architectures,
+with binary16 natively on AArch64. For each architecture the *default
+environment* comes first: round-to-nearest-even, exceptions masked or
+untrapped, no flushing of subnormals. After that, the whole
+floating-point environment is covered:
+- **x86-64:** the MXCSR: rounding control, flush-to-zero (FTZ),
+  denormals-are-zero (DAZ), the sticky flags, and unmasked exceptions;
+- **AArch64:** the FPCR and FPSR: rounding mode (`RMode`), flush-to-zero
+  (`FZ`, and `FZ16` for half precision), default-NaN mode (`DN`), the
+  alternative half-precision format (`AHP`), the cumulative exception
+  flags, and trapped exceptions where the implementation supports them.
 
-It is designed to be the shared floating-point vocabulary for three
+The library has a shared core and one layer per architecture:
+1. **Core (architecture-neutral).** Formats, encodings, values and
+   classification; `round` over Lean core's `Rat`, generic in the format,
+   the rounding mode and the tininess-detection rule; the exact rational
+   results of every operation; literal conversion and printing; the
+   general theory; the C-level notion of a *permitted* result.
+2. **Architecture policy.** Everything an architecture decides beyond
+   "round the exact result": which NaN is returned and how, the default
+   NaN, special cases such as `0 × ∞ + qNaN`, tininess detection,
+   flushing, float-to-integer out-of-range results, the min/max and
+   comparison instructions, and the environment register. Each
+   architecture is one instantiation, and operations are specified once,
+   generically, in terms of a policy.
+3. **Per-architecture layers** (`X86Float`, `AArch64Float`), each with:
+   - **Specification:** the generic operations at that architecture's
+     policy, plus the architecture-only instructions;
+   - **Implementation:** a slow, obviously correct reference
+     implementation, and fast executable functions on bit patterns, both
+     proved equal to the specification;
+   - **Theory:** the per-architecture corollaries consumers need;
+   - **C view:** the C11 Annex F operations and conversions on top of
+     that architecture's instructions, proved to give results the core's
+     C-level predicate permits.
+
+It is designed to be the shared floating-point vocabulary for these
 consumers:
 - a C semantics and frontend (`github.com/kim-em/lean-c-frontend`), where
   `double` and `float` operations, literal conversion and constant folding
-  use this library;
-- an x86-64 instruction semantics such as Kraken's
-  (`github.com/AeneasVerif/kraken`), where `addsd` and its relatives are
-  these functions;
-- an assembly layer (`github.com/kim-em/lean-x86-64-asm`), whose builtin
-  instruction sequences are proved against this library.
+  use this library. Its target-independent reasoning uses the core's
+  permitted-result predicate;
+- instruction semantics such as Kraken's
+  (`github.com/AeneasVerif/kraken`), which covers both x86-64 and
+  AArch64. On x86-64, `addsd` and its relatives are these functions. On
+  AArch64, `fadd` and its relatives will be, once Kraken has
+  floating-point semantics there;
+- an assembly layer (`github.com/kim-em/lean-x86-64-asm`), whose x86-64
+  builtin instruction sequences are proved against this library.
 
-Proving that a C float operation compiles to the matching instruction
-should then follow by definition.
+Proving that a C float operation compiles to the matching instruction, on
+either architecture, should then follow by definition.
 
 ## Scope
 
-**In scope**
+**In scope, shared**
 - **Formats.** A generic binary format, given by an exponent width and a
   precision. Each format has a `BitVec` encoding, wrapped in a thin
   structure if that helps typeclass hygiene.
   - binary32 and binary64 are the primary instances, with fast
-    implementations and hardware testing;
-  - binary16 and bfloat16 are secondary instances, specified and tested
-    exhaustively against the specification;
+    implementations and hardware testing on both architectures;
+  - binary16 is a primary instance on AArch64, which has native
+    half-precision arithmetic (`FEAT_FP16`); on x86-64 it is a secondary
+    instance, with conversions only;
+  - bfloat16 is a secondary instance, specified and tested exhaustively
+    against the specification, with AArch64's `BFCVT` conversion where
+    the hardware has `FEAT_BF16`;
   - tiny formats are used for exhaustive testing of the generic
     algorithms.
 - **Rounding.** All five IEEE 754 rounding-direction attributes, plus
-  round-to-odd as an internal mode used by the theory. The four SSE
-  rounding-control settings (nearest, down, up, toward zero) map onto
-  four of these.
-- **Operations.** Each has the exact SSE result, including NaN payloads
-  and zero signs, together with the exception flags it raises:
-  - `add`, `sub`, `mul`, `div` and `sqrt`;
-  - `fma` with the FMA3 operand orders (see *Specification*);
-  - `neg` and `abs`, which are sign-bit operations;
-  - `min` and `max` with the SSE `minss`/`minsd`/`maxss`/`maxsd`
-    semantics. When either operand is a NaN, or both are zeros, the
-    result is the second (source) operand, unchanged;
-  - comparisons: the IEEE predicates `eq`, `lt`, `le` and `unordered`,
-    plus the `ucomis*`/`comis*` flag triple (ZF, PF, CF) and their
-    differing invalid-flag behaviour;
-  - conversions between `f32` and `f64` in both directions, with SSE NaN
-    payload behaviour;
-  - integer to float, from `Int32`, `Int64`, `UInt32` and `UInt64`, to
-    every format.
-- **Float to integer, with truncation, in two forms:**
-  - a specification form, `toInt32? : F64 → Option Int32` and so on, for
-    all four integer types and every format. It returns `none` when the
-    input is NaN or the truncated value is out of range;
-  - an x86 form, matching `cvttss2si`/`cvttsd2si` at widths 32 and 64. It
-    truncates. A NaN or an out-of-range input gives the integer
-    indefinite value `0x80…0` and raises invalid.
-- **Literals and printing.**
-  - Correctly rounded conversion from C floating constants:
+  round-to-odd as an internal mode used by the theory. Each
+  architecture's rounding-mode settings map onto four of these. Both
+  IEEE 754 tininess-detection rules (before and after rounding) are
+  supported, since the two architectures differ.
+- **Literals and printing,** which are architecture-neutral:
+  - correctly rounded conversion from C floating constants:
     `ofDecimal (m : Nat) (e : Int)`, `ofHex (m : Nat) (e : Int)`, and
     string parsers for the C11 constant grammar;
   - exact hex-float printing for finite values, plus a bit-preserving
@@ -86,20 +91,80 @@ should then follow by definition.
   - shortest round-trip decimal printing, proved correct.
 - **Classification and decoding:** zero, subnormal, normal, infinity,
   quiet NaN and signalling NaN, plus `toRat?` for finite values.
-- **Environment.** The MXCSR state: rounding control, FTZ, DAZ, the
-  exception masks, and the six sticky flags (invalid, denormal operand,
-  divide-by-zero, overflow, underflow, precision). An operation under an
-  unmasked exception gives a fault outcome.
+- **Float to integer, specification form:** `toInt32? : F64 → Option
+  Int32` and so on, for all four integer types and every format. It
+  truncates toward zero and returns `none` when the input is NaN or the
+  truncated value is out of range. A rounding-mode variant serves
+  AArch64's rounding conversions.
 - **C view:** the Annex F operations and conversions that a C semantics
-  and the assembly library's builtins need (see *C view*).
+  and the assembly library's builtins need (see *C view*), on each
+  architecture, and the shared permitted-result predicate.
+
+**In scope, x86-64.** Each operation has the exact SSE result, including
+NaN payloads and zero signs, together with the exception flags it raises:
+- `add`, `sub`, `mul`, `div` and `sqrt`;
+- `fma` with the FMA3 operand orders (see *Specification*);
+- `neg` and `abs`, which are sign-bit operations;
+- `min` and `max` with the SSE `minss`/`minsd`/`maxss`/`maxsd`
+  semantics. When either operand is a NaN, or both are zeros, the result
+  is the second (source) operand, unchanged;
+- comparisons: the IEEE predicates `eq`, `lt`, `le` and `unordered`, plus
+  the `ucomis*`/`comis*` flag triple (ZF, PF, CF) and their differing
+  invalid-flag behaviour;
+- conversions between `f32` and `f64` in both directions, with SSE NaN
+  payload behaviour;
+- integer to float, from `Int32`, `Int64`, `UInt32` and `UInt64`, to
+  every format;
+- float to integer, matching `cvttss2si`/`cvttsd2si` at widths 32 and 64.
+  It truncates. A NaN or an out-of-range input gives the integer
+  indefinite value `0x80…0` and raises invalid;
+- the MXCSR environment: rounding control, FTZ, DAZ, the exception masks,
+  and the six sticky flags (invalid, denormal operand, divide-by-zero,
+  overflow, underflow, precision). An operation under an unmasked
+  exception gives a fault outcome.
+
+**In scope, AArch64.** Each operation has the exact A64 result, including
+NaN payloads and zero signs, together with the cumulative exception flags
+it raises (`IOC`, `DZC`, `OFC`, `UFC`, `IXC`, `IDC`), for half, single and
+double precision:
+- `fadd`, `fsub`, `fmul`, `fdiv`, `fsqrt` and `fnmul`;
+- the fused multiply-adds `fmadd`, `fmsub`, `fnmadd` and `fnmsub`;
+- `fneg` and `fabs`, which are sign-bit operations;
+- `fmin`/`fmax` (NaN-propagating) and `fminnm`/`fmaxnm` (IEEE 754-2008
+  `minNum`/`maxNum`: a quiet NaN loses to a number);
+- comparisons: `fcmp` and `fcmpe`, giving the `NZCV` flags, with their
+  differing invalid-flag behaviour; the IEEE predicates as for x86-64;
+- `fcvt` between half, single and double precision, with A64 NaN
+  behaviour and the `AHP` alternative half-precision format;
+- integer to float: `scvtf` and `ucvtf` from 32-bit and 64-bit
+  registers, to every format;
+- float to integer: `fcvtzs`/`fcvtzu` (toward zero) and the rounding
+  conversions `fcvtns`/`fcvtnu`, `fcvtas`/`fcvtau`, `fcvtms`/`fcvtmu`
+  and `fcvtps`/`fcvtpu`, at widths 32 and 64. These saturate: a NaN gives
+  0, an out-of-range input gives the nearest bound, and both raise
+  invalid;
+- the FPCR/FPSR environment: `RMode`, `FZ`, `FZ16`, `DN`, `AHP`, the
+  cumulative flags, and trapped exceptions (the trap enable bits) on
+  implementations that support trapping;
+- `bfcvt` (single to bfloat16) where the hardware has `FEAT_BF16`.
 
 **Out of scope**
 - x87, `long double` and binary128 hardware behaviour. binary128 may be
   instantiated as a format, but it is not tested against hardware.
 - Decimal floating point.
-- Remainder, and transcendental functions.
-- NaN policies for architectures other than x86. A public policy
-  abstraction is deferred until a second architecture actually needs it.
+- Remainder, transcendental functions, reciprocal and square-root
+  estimates (`frecpe`, `frsqrte` and their steps), and round-to-integral
+  (`roundss`/`roundsd`, `frint*`). These can be added later as an
+  extension.
+- AArch64 `FPCR.AH = 1` (`FEAT_AFP`, alternate floating-point handling)
+  and `FPCR.FIZ`/`NEP`. The specification fixes `AH = 0`. Adding
+  `AH = 1` is a later extension, done only once hardware with `FEAT_AFP`
+  is available for testing.
+- AArch64 fixed-point conversions (the `#fbits` forms of
+  `scvtf`/`fcvtzs`), vector (non-scalar) operations, and SVE.
+- NaN policies for architectures other than x86-64 and AArch64. The
+  policy abstraction makes a third architecture possible, but none is
+  planned.
 
 ## Ground rules
 
@@ -107,7 +172,10 @@ should then follow by definition.
   text) and a `NOTICE` file with copyright "Lean FRO, LLC" in the first
   commit.
 - **Provenance:** write the specification and the theory from IEEE
-  754-2019 and the Intel SDM.
+  754-2019, the Intel SDM (x86-64) and the Arm Architecture Reference
+  Manual for A-profile, DDI 0487 (AArch64). The Arm ARM's pseudocode may
+  be read and followed; write the Lean definitions in this library's own
+  way rather than transliterating it line by line.
   - Two permissively licensed libraries may be consulted as references and
     used as test oracles: `github.com/kaznak/softfloat-lean-code`
     (Apache-2.0) and `github.com/lean-dojo/FloatLib` (MIT). Pin both to
@@ -150,8 +218,9 @@ should then follow by definition.
     `lake-manifest.json`, runs `lake build` and the whole test suite, and
     runs the audit for forbidden constructs (`sorry`, `axiom`, `@[extern]`,
     `@[implemented_by]`).
-    The hardware differential tests run on the x86-64 runner, and
-    the workflow builds Berkeley TestFloat.
+    The x86-64 hardware differential tests run on the x86-64 runner,
+    and the AArch64 ones on a hosted arm64 runner (`ubuntu-24.04-arm`).
+    The workflow builds Berkeley TestFloat.
   - Dependencies are fetched from their public GitHub repositories at the
     commits pinned in `lake-manifest.json`, never through local paths.
     Bumping a dependency is an ordinary commit that CI checks.
@@ -222,15 +291,16 @@ should then follow by definition.
 
 The author of this plan is familiar with CompCert, including its
 floating-point library. The implementers work only from this plan and the
-sources it names: IEEE 754-2019, the Intel SDM, and the two reference
-libraries named in *Ground rules*. They do not consult CompCert. We believe
+sources it names: IEEE 754-2019, the Intel SDM, the Arm ARM, and the two
+reference libraries named in *Ground rules*. They do not consult CompCert. We believe
 the resulting library is clearly independent of CompCert.
 
 It differs from CompCert's floating-point support in substance:
-- **Bit-exact x86 behaviour.** Results are specified bit for bit as SSE
-  produces them, including NaN payload propagation, signalling-NaN
-  quieting and `min`/`max` operand forwarding. This is checked
-  against the hardware.
+- **Bit-exact architecture behaviour.** Results are specified bit for bit
+  as SSE and A64 produce them, including NaN payload propagation,
+  signalling-NaN quieting, `min`/`max` operand forwarding and saturating
+  conversions, through one generic specification instantiated per
+  architecture. This is checked against the hardware.
 - **Specification.** The specification is written directly over `Rat`,
   without building on any external floating-point formalisation. Its
   `round` has characterisation and uniqueness theorems.
@@ -247,7 +317,7 @@ It differs from CompCert's floating-point support in substance:
 - **Dependencies.** It depends on Lean core and `Std` only.
 
 The similarities are limited to what any compiler targeting IEEE 754
-arithmetic on x86-64 must use:
+arithmetic on x86-64 or AArch64 must use:
 - the facts that justify constant folding and simple algebraic rewrites,
   which IEEE 754 fixes;
 - the instruction sequences that x86-64 forces for conversions it lacks,
@@ -256,6 +326,11 @@ arithmetic on x86-64 must use:
 These facts are determined by those documents, not by any compiler.
 
 ## Specification
+
+The rules in this section up to *AArch64* are the x86-64 rules; the
+generic parts (bit identity, formats, rounding, characterisation) are
+shared. *Policies* says how the two architectures share one
+specification.
 
 - **Bit identity is the specification.**
   - Prove that decoding then encoding is the identity on every bit
@@ -300,8 +375,9 @@ These facts are determined by those documents, not by any compiler.
   - overflow at IEEE 754's threshold for each mode. Nearest gives
     infinity; the directed modes give the largest finite value or
     infinity, depending on direction;
-  - gradual underflow, and tininess detected as the SDM specifies for
-    SSE, confirmed on hardware;
+  - gradual underflow, with tininess detected before or after rounding
+    as a parameter. SSE detects it after rounding, as the SDM specifies;
+    AArch64 (with `AH = 0`) detects it before. Confirm both on hardware;
   - an exact zero result whose sign follows IEEE 754 §6.3, stated per
     operation. For example, `x + (−x)` is `+0` in every mode except round
     down, where it is `−0`. A nonzero result that rounds to zero keeps the
@@ -378,12 +454,107 @@ These facts are determined by those documents, not by any compiler.
   responsibility, and it records which bits are affected by the packed
   logical operations used for scalar sign-bit operations.
 
+- **Policies.** The operations above are specified once, generically, in
+  terms of an architecture *policy*. The x86-64 policy reproduces exactly
+  the rules in this section. The AArch64 policy follows the Arm ARM's
+  pseudocode (see below). A policy fixes:
+  - NaN selection for one, two and three operands, and quieting;
+  - the default NaN;
+  - the special-case rules that differ between architectures, such as
+    `0 × ∞` with a quiet-NaN addend;
+  - tininess detection: before or after rounding;
+  - the flushing rules for inputs and outputs, with their flags;
+  - the out-of-range and NaN results of float-to-integer conversion.
+
+  Finite arithmetic, rounding and exact results don't depend on the
+  policy. Prove this once, generically: for finite operands with a finite
+  result, the result bits are the same under every policy that differs
+  only in NaN rules.
+
+### AArch64
+
+Follow the Arm Architecture Reference Manual for A-profile (DDI 0487),
+its floating-point pseudocode in particular (`FPProcessNaNs`,
+`FPProcessNaNs3`, `FPRoundBase`, `FPMulAdd`, `FPMin`/`FPMax`,
+`FPMinNum`/`FPMaxNum`, `FPCompare`, `FPToFixed`, `FPConvert`,
+`FPUnpack`). Confirm each rule on hardware (see *Testing*). The
+specification fixes `FPCR.AH = 0`. The rules, to be checked against the
+manual and the hardware during the specification milestone:
+- **NaN selection** (`DN = 0`): a signalling NaN in the first operand,
+  then in the second, then a quiet NaN in the first, then in the second.
+  So a signalling NaN beats a quiet one regardless of position, unlike
+  x86. The chosen NaN is quieted, keeping sign and payload. Invalid is
+  raised iff some operand is signalling.
+- **Default NaN:** sign 0, quiet bit set, payload 0. With `DN = 1`, every
+  NaN result is the default NaN.
+- **Three-operand fused operations** (`fmadd` and relatives): the addend
+  takes part in NaN selection first, then the two factors
+  (`FPProcessNaNs3`). `±0 × ±∞` with a *quiet NaN* addend gives the
+  default NaN and raises invalid; this is the opposite of x86-64. The
+  sign conventions of `fmsub`, `fnmadd` and `fnmsub` are stated exactly,
+  including which operands are negated before the NaN rules apply.
+- **Sign-bit operations** (`fneg`, `fabs`): the sign changes, nothing
+  else, no flags, even for signalling NaNs.
+- **`fmin`/`fmax`:** NaN operands follow the arithmetic NaN rules.
+  Otherwise the smaller or larger value, with `−0 < +0`.
+- **`fminnm`/`fmaxnm`:** if exactly one operand is a quiet NaN, the
+  result is the other operand. Otherwise as `fmin`/`fmax`, with
+  signalling NaNs following the arithmetic NaN rules.
+- **Comparisons:** `fcmp` raises invalid only for a signalling NaN,
+  `fcmpe` for any NaN. Both set `NZCV`: less `1000`, equal `0110`,
+  greater `0010`, unordered `0011`.
+- **Conversions between formats** (`fcvt`): a NaN keeps its sign and the
+  top bits of its payload, and is quieted (or becomes the default NaN
+  under `DN = 1`). With `AHP = 1`, half precision uses the
+  alternative format, which has no infinities or NaNs; the conversion
+  rules for it are stated exactly.
+- **Float to integer** (`fcvtzs` and relatives): round in the
+  instruction's mode, then saturate. A NaN gives 0 and raises invalid;
+  an out-of-range value gives the minimum or maximum of the integer type
+  and raises invalid; otherwise inexact is raised when rounding changed
+  the value.
+- **Integer to float** (`scvtf`, `ucvtf`): a single rounding in the
+  current mode.
+- **Tininess** is detected *before* rounding (with `AH = 0`). Underflow
+  is signalled when the result is tiny and inexact, or when underflow is
+  trapped.
+- **Flushing** (`FZ`, and `FZ16` for half precision):
+  - a subnormal input is replaced by a zero of the same sign, and `IDC`
+    is raised;
+  - a result that is tiny before rounding is replaced by a zero of the
+    same sign, `UFC` is raised, and inexact is not;
+  - `FZ` doesn't apply to half precision, and `FZ16` doesn't apply to
+    single or double. Which conversions are affected is stated exactly.
+- **Register effects:** a scalar operation writes its result to the low
+  lane of the destination and clears the upper bits of the vector
+  register, unlike legacy SSE. This is the instruction semantics'
+  responsibility; `docs/SPEC.md` notes it.
+- **Environment:** an `Env` holds `RMode`, `FZ`, `FZ16`, `DN`, `AHP` and
+  the trap enables. The default-environment functions are projections,
+  with the default `Env` and flags discarded. With a trap enabled, an
+  exception that would be raised gives a fault outcome, as specified by
+  the Arm ARM. Trapping is optional in the architecture, and many
+  implementations don't support it; specify it, but test it only where
+  the hardware traps.
+- **Per-instruction bit examples** in `docs/SPEC.md`, as for x86-64:
+  signalling-before-quiet NaN selection, the default NaN, the fused
+  `0 × ∞ + qNaN` case, `fmin` against `fminnm` on NaNs and zeros,
+  saturating conversions at each bound and on NaN, and tininess before
+  rounding where x86-64 detects it after.
+
 ## Implementation
 
+- **Layout.** The core, the x86-64 layer and the AArch64 layer are
+  separate Lake libraries in this one repository (for example `IEEEFloat`,
+  `X86Float` and `AArch64Float`), so a consumer imports only what it
+  needs. `import X86Float` keeps exposing everything it exposes today.
+  All x86-64 public names stay, and their results stay bit-identical.
 - **Reference implementation:** decode, exact `Nat`/`Int` arithmetic,
-  `round`, encode. Generic in format and mode, obviously correct, and
-  slow.
-- **Fast implementation** for binary32 and binary64. Fixed-width integer
+  `round`, encode. Generic in format, mode and policy, obviously correct,
+  and slow.
+- **Fast implementation** for binary32 and binary64 on both
+  architectures, and binary16 on AArch64. The fixed-width rounding core is
+  shared; only the special-value and NaN paths differ per policy. Fixed-width integer
   arithmetic must handle at least the common case where every operand is
   normal and the rounded result is normal; it may handle more. A guard
   decides which inputs take the fixed-width path, and everything else falls
@@ -408,7 +579,8 @@ These facts are determined by those documents, not by any compiler.
     covered by the correctness proof.
 - **Performance targets:**
   - in compiled code on a CI runner, `add`, `mul`, `div`, `sqrt` and `fma`
-    each run at least 10⁶ operations per second;
+    each run at least 10⁶ operations per second, on each architecture's
+    API;
   - literal conversion of any C constant under 1000 characters takes under
     1 ms, as does shortest printing of any value;
   - track these in CI against a stored baseline.
@@ -445,8 +617,11 @@ These facts are determined by those documents, not by any compiler.
 
 ## C view
 
-A `C` namespace with the C11 Annex F operations that a C semantics and the
-assembly library's builtins share, defined on top of the x86 operations:
+Each architecture layer has a `C` namespace with the C11 Annex F
+operations that a C semantics and the assembly library's builtins share,
+defined on top of that architecture's instructions. The rules below are
+for x86-64; the AArch64 view is defined the same way on A64 instructions,
+for example `fmin` directly as `fminnm` where that meets Annex F.
 - `fmin` and `fmax`. A single NaN argument loses. Two NaNs give a NaN,
   with a stated payload. Signalling NaNs are treated as quiet, with a
   stated result. For zeros, `fmin(−0, +0) = −0` and `fmax(−0, +0) = +0`.
@@ -462,11 +637,19 @@ assembly library's builtins share, defined on top of the x86 operations:
   regardless of sign and payload. A C interpreter that uses this relation
   stays sound for every target. It is a C-level view, not an
   architecture policy.
+- **Permitted results** (core, architecture-neutral). For each C
+  operation, a predicate saying which result bits Annex F permits: a NaN
+  result may be any quiet NaN; sign-bit operations are exact; an exact tie
+  in `fmin`/`fmax` may return either zero; a signalling-NaN operand
+  permits any result (F.2.1). Each architecture proves that its
+  instructions, and its C view, give permitted results. A compiler can
+  then reason once, at C level, for both targets.
 
 ## Theory (required theorems)
 
 Each group is stated generically in the format and, where it makes sense,
-in the rounding mode.
+in the rounding mode and the policy. Groups that depend on the
+architecture are proved for both.
 
 - **Representation:**
   - decode and encode form a bijection on bit patterns;
@@ -521,15 +704,19 @@ in the rounding mode.
   - each pair of values is exactly one of less, equal, greater and
     unordered;
   - each IEEE predicate is defined in terms of that classification;
-  - the `comis*`/`ucomis*` flag triples correspond to the classification,
-    and the invalid flag is stated for each instruction.
+  - the `comis*`/`ucomis*` flag triples and the A64 `NZCV` results of
+    `fcmp`/`fcmpe` correspond to the classification, and the invalid flag
+    is stated for each instruction.
 - **Float to integer:**
   - the specification form is truncation toward zero, returning `none`
     exactly when the input is NaN or the truncated value is out of range;
   - the x86 form agrees with the specification form whenever that form
     returns `some`. Otherwise it returns the indefinite value and raises
     invalid. The valid input whose result is `INT_MIN` has the same
-    result bits but no invalid flag.
+    result bits but no invalid flag;
+  - the A64 forms agree with the specification form (in their rounding
+    mode) whenever it returns `some`. Otherwise they return the
+    saturated bound, or 0 for a NaN, and raise invalid.
 - **Literals and printing:**
   - `ofDecimal m e` is the rounding of `m · 10^e`, and the same holds for
     `ofHex`;
@@ -537,11 +724,17 @@ in the rounding mode.
   - shortest printing satisfies round-trip, minimality and closeness.
 - **Implementation:** fast equals reference equals specification, for
   every operation, format and mode.
-- **Environment:**
+- **Policies:** finite operations give the same bits under every policy
+  (see *Policies*), and the x86-64 instantiation equals the x86-64
+  specification as it stood before the core was split out.
+- **Environment,** for both MXCSR and FPCR/FPSR:
   - each environment-aware operation projects to the default-environment
     operation under the default `Env`;
-  - sticky flags are monotone along a sequence of operations;
-  - DAZ and FTZ act as stated.
+  - sticky (cumulative) flags are monotone along a sequence of
+    operations;
+  - DAZ and FTZ, and A64's `FZ`, `FZ16`, `DN` and `AHP`, act as stated.
+- **C view:** on each architecture, every C view operation gives a
+  permitted result (*C view*).
 
 ## Consumer requirements
 
@@ -593,17 +786,35 @@ each of them as a corollary of the theory above. The known requirements:
   - prove one C conversion end to end, with its defined-input
     precondition;
   - do both with the assembly library, before the theory milestone ends.
+- **AArch64.**
+  - Operations are exposed on `BitVec 16`, `BitVec 32` and `BitVec 64`,
+    the scalar lanes of the A64 `H`, `S` and `D` registers, so a future
+    floating-point semantics for Kraken's AArch64 needs no glue.
+  - No consumer needs AArch64 floating point yet, so there is no
+    end-to-end check for it. When one does (for example, AArch64
+    floating-point semantics on the project's Kraken fork), request it
+    through `lean-x86-64-asm`, which owns the fork, and add the matching
+    end-to-end checks here.
+  - The AArch64 C view has its own consumer facts. Since A64 has direct
+    unsigned conversions and IEEE `minNum`/`maxNum`, most C operations
+    are single instructions. Prove each one gives the C result, or a
+    permitted one: `ucvtf`/`scvtf` for integer to float; `fcvtzu`/
+    `fcvtzs` against `toUInt64?` and the other specification forms on
+    their defined inputs, and against Annex F's invalid otherwise;
+    `fminnm`/`fmaxnm` against C `fmin`/`fmax`.
 
 ## Testing
 
 1. **Oracle contracts.** `tests/ORACLES.md` has a table stating, for every
    oracle below, exactly which bits it checks:
-   - result bits, flags, NaN payloads and the integer indefinite value;
-   - the `comis*`/`ucomis*` flag triple.
+   - result bits, flags, NaN payloads and the integer indefinite or
+     saturated value;
+   - the `comis*`/`ucomis*` flag triple and the A64 `NZCV` flags.
 
-   Behaviours specific to the x86 profile are checked only against
-   hardware: NaN payloads, indefinite integers, SSE `min`/`max`, and the
-   `comis*` flags. Every failure prints the exact operand and result in
+   Behaviours specific to an architecture are checked only against that
+   architecture's hardware: NaN payloads, indefinite and saturated
+   integers, the min/max instructions, and the comparison flags. The
+   table has a column per architecture. Every failure prints the exact operand and result in
    hex, and every random test uses a seed that can be replayed.
 2. **Fault injection.** CI runs each harness against deliberately broken
    variants of the library, and requires each harness to report a failure.
@@ -626,13 +837,26 @@ each of them as a corollary of the theory above. The known requirements:
    - the FMA3 forms, on runners that report FMA3. Otherwise they are
      skipped with a logged notice.
 
+   On AArch64, a matching driver with a hand-written `.S` file executes
+   each covered A64 instruction: the arithmetic, `fsqrt`, the four fused
+   forms, `fmin`/`fmax`/`fminnm`/`fmaxnm`, `fcmp`/`fcmpe` (recording
+   `NZCV`), `fcvt` between all three precisions, `scvtf`/`ucvtf` and the
+   ten float-to-integer forms, at 32 and 64 bits. The half-precision
+   forms need `FEAT_FP16`, and `bfcvt` needs `FEAT_BF16`; otherwise they
+   are skipped with a logged notice. The driver sets FPCR explicitly,
+   clears FPSR before each operation, records it afterwards, and restores
+   the caller's FPCR. Trapped exceptions are tested only on hardware that
+   supports trapping; the driver detects whether the trap enable bits
+   stick, and logs a notice otherwise.
+
    Calling the instructions directly is required, so that the C compiler
    cannot reorder operands and hide NaN-ordering bugs.
-   - **MXCSR control:** the driver sets MXCSR explicitly, clears the
+   - **MXCSR control** (x86-64): the driver sets MXCSR explicitly, clears the
      sticky flags before each operation, records the flags afterwards,
      and restores the caller's MXCSR.
    - **Environments:** the default environment, then each rounding-control
-     setting, FTZ, DAZ, and unmasked exceptions. Unmasked exceptions are
+     setting, FTZ, DAZ, and unmasked exceptions on x86-64; each `RMode`,
+     `FZ`, `FZ16`, `DN` and `AHP` on AArch64. Unmasked exceptions are
      observed through the trap, recording whether the destination was
      written.
    - **Inputs:**
@@ -645,6 +869,10 @@ each of them as a corollary of the theory above. The known requirements:
        including midpoints and their neighbours;
      - at least 10⁷ random inputs per operation in CI, and more in a
        nightly job.
+   - **AArch64 hardware:** a hosted arm64 runner in CI, and for local
+     testing an Armv8.2-or-later machine with `FEAT_FP16`. Record the
+     implementer and part number (`MIDR_EL1`, as Linux reports it) and the
+     relevant feature bits with each run.
    - **CPU vendors:** record the CPU vendor and model with each run. No
      Intel machine is available, so AMD is the required platform. The
      nightly job reports which vendors it saw, and Intel coverage is
@@ -657,8 +885,13 @@ each of them as a corollary of the theory above. The known requirements:
      special values, rounding boundaries and subnormal edges.
    - **binary32 unary operations, against hardware:** all 2³² inputs of
      `sqrtss`, `cvtss2sd`, `cvttss2si` (32 and 64 bits) and `cvtsi2ss` (32
-     bits). These run nightly, sharded across jobs, after benchmarking the
-     time per shard.
+     bits) on x86-64, and of `fsqrt`, `fcvt` to double and to half,
+     `fcvtzs`/`fcvtzu` (32 and 64 bits) and `scvtf`/`ucvtf` (32 bits) on
+     AArch64. These run nightly, sharded across jobs, after benchmarking
+     the time per shard.
+   - **binary16 on AArch64, against hardware:** every unary input and
+     every operand pair of the native half-precision instructions, in
+     every rounding mode.
    - **binary16 and bfloat16:** every unary input and every operand pair,
      against the specification.
 5. **Berkeley TestFloat** (BSD), fetched and built at test time. Run
@@ -666,10 +899,14 @@ each of them as a corollary of the theory above. The known requirements:
    every rounding mode, checking results and flags against the
    specification form. NaN payloads and integer indefinite values are
    excluded, as recorded in the oracle table. So is the invalid flag of
-   `±0 × ±∞ + qNaN` in fma: TestFloat raises it, and x86 does not (see
-   *fma* above). That case is checked against hardware instead.
+   `±0 × ±∞ + qNaN` in fma on x86-64: TestFloat raises it, and x86 does
+   not (see *fma* above). That case is checked against hardware instead.
+   On AArch64, which raises it, the flag is compared. TestFloat's
+   tininess-before-rounding option is used for the AArch64 runs, and
+   tininess-after-rounding for x86-64. Float-to-integer results outside
+   the defined range are compared only against hardware.
 6. **Cross-checks** against Lean core's `Float`/`Float32`, which run on
-   hardware, and against the two reference libraries, on all non-NaN
+   the hardware of whichever architecture the test runs on, and against the two reference libraries, on all non-NaN
    results. The two reference libraries are not independent: one is
    validated against the other. So they count as a single oracle.
 7. **Literal parsing and printing.**
@@ -684,7 +921,12 @@ each of them as a corollary of the theory above. The known requirements:
      compare digit counts with an independent shortest-printing oracle.
 8. **Consumer boundary:** the end-to-end checks in *Consumer requirements*
    run in CI, against pinned revisions of the consumers.
-9. **Performance:** the targets in *Implementation*, measured in CI.
+9. **x86-64 regression across the split.** When the core is split out,
+   every x86-64 hardware, TestFloat, exhaustive and consumer test still
+   passes unchanged, and the consumers' pinned code still builds, or
+   `STATUS.md` gives a migration note under `Notes for consumers`.
+10. **Performance:** the targets in *Implementation*, measured in CI on
+   both architectures.
 
 ## Coordination between the four repositories
 
@@ -827,15 +1069,52 @@ work in other repositories, so they take priority within its plan.
 9. **Secondary formats:** binary16 and bfloat16 instances, with their
    exhaustive tests.
 
+Milestones 1–9 are the x86-64 library. Milestones 10–16 add AArch64.
+Milestone 10 comes first, and nothing in it may change an x86-64 result.
+
+10. **Core and policies:**
+    - split the core, the x86-64 layer and an empty AArch64 layer into
+      separate Lake libraries, as in *Implementation*;
+    - make `round` generic in the tininess rule, and the operations
+      generic in the policy, with the x86-64 policy as the first
+      instance;
+    - the policy-independence theorem for finite operations, and the
+      theorem that the x86-64 instance equals the pre-split
+      specification;
+    - every x86-64 test still passes, and the consumers keep building
+      (*Testing*, item 9).
+11. **AArch64 specification:** the AArch64 policy and every A64
+    operation in scope, with the FPCR environment's default setting;
+    `docs/SPEC.md`'s AArch64 section with its bit examples; exhaustive
+    tiny-format tests against the specification under the AArch64
+    policy.
+12. **AArch64 reference implementation and testing:** the A64 hardware
+    driver, default-environment hardware differential testing,
+    TestFloat with tininess before rounding, the cross-checks, and fault
+    injection for the new harnesses.
+13. **AArch64 fast implementation and theory:** binary16, binary32 and
+    binary64, proved equal to the reference; the performance targets on
+    the arm64 runner; the exhaustive binary32 and binary16 sweeps; the
+    AArch64 corollaries in *Theory* (comparisons, saturating
+    conversions, class tables).
+14. **Full FPCR/FPSR environment:** `RMode`, `FZ`, `FZ16`, `DN`, `AHP`,
+    the cumulative flags, and trapped exceptions; the environment
+    theorems; hardware testing in every setting the hardware supports.
+15. **AArch64 C view and consumer facts:** the AArch64 `C` namespace,
+    its permitted-result theorems, and the single-instruction
+    consumer facts in *Consumer requirements*.
+16. **AArch64 secondary formats:** native half-precision arithmetic and
+    `FZ16`, the `AHP` conversions, and `bfcvt`, with exhaustive tests.
+
 ## Definition of done
 
 - Every item in Testing passes in CI on main, and every theorem in Theory
   and in Consumer requirements is proved.
 - `docs/SPEC.md` documents every operation's specification, every NaN rule
-  and the environment semantics. `tests/ORACLES.md` states each oracle's
+  and the environment semantics, for both architectures. `tests/ORACLES.md` states each oracle's
   contract.
 - `README.md` explains how to build, test and use the library, including
   the common toolchain and its intended use as the floating-point
-  layer of an x86-64 instruction semantics.
+  layer of x86-64 and AArch64 instruction semantics.
 - No `sorry`, `axiom`, `@[extern]` or `@[implemented_by]`. The axiom
   audit passes.
