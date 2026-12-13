@@ -46,7 +46,8 @@ open IEEEFloat AArch64Float
 /-- A modelled reply as an expectation. -/
 def Reply.toExpect : Reply → Expect
   | .ok r s => { result := some r, fpsr := some s }
-  | .trap _ => { result := none, fpsr := none, trap := true }
+  | .trap rep s =>
+    { result := none, fpsr := some s, trap := true, reported := some (fpsrOfFlags rep).toNat }
 
 /-- The specification model. -/
 def specModel (op : AOp) (c : Cmd) : Option Expect :=
@@ -54,9 +55,8 @@ def specModel (op : AOp) (c : Cmd) : Option Expect :=
 
 /-- The reference implementation as a model of the driver's commands (as
 `X86FloatTest.A64.model`, with `AArch64Float.Ref.EnvOps`). -/
-def refReply (op : String) (fpcr a b c fpsrIn : Nat) : Option Reply := do
+def refReply (op : String) (fpcr a b c fpsrIn : Nat) (impl : TrapImpl := {}) : Option Reply := do
   let env := Env.ofFPCR (BitVec.ofNat 64 fpcr)
-  let impl : TrapImpl := {}
   match op.splitOn "_" with
   | [mn, p] =>
     if mn == "fcvt" then
@@ -124,6 +124,19 @@ def refReply (op : String) (fpcr a b c fpsrIn : Nat) : Option Reply := do
 def refModel (op : AOp) (c : Cmd) : Option Expect :=
   (refReply op.name c.fpcr c.a c.b c.c c.fpsrIn).map Reply.toExpect
 
+/-- The trapped-exception choices that expose the permitted trap states:
+reporting every enabled exception gives the enabled trappable exceptions
+raised, and writing both the untrapped and the trapped ones gives every
+flag raised. -/
+def exposeImpl : TrapImpl := { reportAll := true, writeUntrapped := true, restoreFPSR := false }
+
+/-- The trap states the specification permits for a command
+(`Outcome.Permitted`); `none` if it does not trap. -/
+def trapPermit (op : AOp) (c : Cmd) : Option TrapPermit :=
+  match model op.name c.fpcr c.a c.b c.c 0 exposeImpl with
+  | some (.trap rep s) => some ⟨(fpsrOfFlags rep).toNat, s⟩
+  | _ => none
+
 /-! ## The host model -/
 
 def hf64 (x : Nat) : Float := Float.ofBits x.toUInt64
@@ -166,7 +179,7 @@ def Kat.cmd (k : Kat) : Cmd := ⟨k.op, k.fpcr, k.a, k.b, k.c, k.fpsrIn⟩
 def Kat.expect (k : Kat) : Expect :=
   match k.fault with
   | none => { result := some k.result, fpsr := some k.fpsr }
-  | some _ => { result := none, fpsr := none, trap := true }
+  | some c => { result := none, fpsr := none, trap := true, cause := some c }
 
 /-- Known answers with the operands of an asymmetric known answer (of
 `kats` or `examples`) exchanged, derived by hand from the same rules, so
@@ -207,6 +220,6 @@ def applyFaultE (k : FaultKind) (op : AOp) (fpcr : Nat) (e : Expect) : Expect :=
   | some r =>
     match applyFault k op.name fpcr (.ok r (e.fpsr.getD 0)) with
     | .ok r' s' => { e with result := some r', fpsr := e.fpsr.map fun _ => s' }
-    | .trap _ => e
+    | .trap .. => e
 
 end X86FloatTest.A64

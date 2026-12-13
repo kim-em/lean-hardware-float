@@ -23,7 +23,7 @@ default NaN, IEEE half precision):
 | `…_eq le lt` (signalling: `le lt`) | `fcmpe` for `le lt`, `fcmp` for `eq`, read as predicates |
 | `…_eq_signaling le_quiet lt_quiet` | `fcmpe` for `eq_signaling`, `fcmp` for the quiet ones |
 | `fX_to_fY` | `fcvt` |
-| `i32 i64 ui32 ui64` to `fX` | `scvtf`/`ucvtf` from `W`/`X` |
+| `i32 i64 ui32 ui64` to `fX` | `scvtf` from `W`, `scvtf` from `X`, `ucvtf` from `W`, `ucvtf` from `X`, on the generator's bits |
 | `fX_to_i32 … ui64` with `-exact` | `fcvtzs fcvtzu` (`-rminMag`), `fcvtns fcvtnu` (`-rnear_even`), `fcvtas fcvtau` (`-rnear_maxMag`), `fcvtms fcvtmu` (`-rmin`), `fcvtps fcvtpu` (`-rmax`), to `W`/`X` |
 
 Arithmetic and `scvtf`/`ucvtf` run in the four FPCR rounding modes
@@ -65,13 +65,13 @@ structure A64Impl where
   fcmp : (f : IEEEFloat.Format) → Env → IEEEFloat.Bits f → IEEEFloat.Bits f → BitVec 4 × IEEEFloat.Flags
   fcmpe : (f : IEEEFloat.Format) → Env → IEEEFloat.Bits f → IEEEFloat.Bits f → BitVec 4 × IEEEFloat.Flags
   fcvt : Env → (src dst : IEEEFloat.Format) → IEEEFloat.Bits src → IEEEFloat.Bits dst × IEEEFloat.Flags
-  ofInt : (f : IEEEFloat.Format) → Env → Int → IEEEFloat.Bits f × IEEEFloat.Flags
+  /-- `scvtf` (`signed`) or `ucvtf` from a `W` (`w = 32`) or `X` (`w = 64`)
+  register holding the given bits. -/
+  cvtf : (f : IEEEFloat.Format) → Env → (signed : Bool) → (w : Nat) → BitVec w →
+    IEEEFloat.Bits f × IEEEFloat.Flags
   toFixed : (f : IEEEFloat.Format) → Env → IEEEFloat.RoundingMode → Bool → (w : Nat) →
     IEEEFloat.Bits f → BitVec w × IEEEFloat.Flags
 
-/-- `scvtf`/`ucvtf` of an integer value, as the instruction sees it: from a
-64-bit register, signed or unsigned by the instruction (both are
-`IEEEFloat.Spec.ofInt` of the integer's value). -/
 def specImpl : A64Impl where
   fadd := Spec.fadd
   fsub := Spec.fsub
@@ -82,8 +82,7 @@ def specImpl : A64Impl where
   fcmp := Spec.fcmp
   fcmpe := Spec.fcmpe
   fcvt := Spec.fcvt
-  ofInt f env n :=
-    if n < 0 then Spec.scvtf f env (BitVec.ofInt 64 n) else Spec.ucvtf f env (BitVec.ofNat 64 n.toNat)
+  cvtf f env signed _ x := if signed then Spec.scvtf f env x else Spec.ucvtf f env x
   toFixed := Spec.toFixed
 
 def refImpl : A64Impl where
@@ -96,8 +95,7 @@ def refImpl : A64Impl where
   fcmp := Ref.fcmp
   fcmpe := Ref.fcmpe
   fcvt := Ref.fcvt
-  ofInt f env n :=
-    if n < 0 then Ref.scvtf f env (BitVec.ofInt 64 n) else Ref.ucvtf f env (BitVec.ofNat 64 n.toNat)
+  cvtf f env signed _ x := if signed then Ref.scvtf f env x else Ref.ucvtf f env x
   toFixed := Ref.toFixed
 
 /-- The A64 predicate of an `NZCV` result. -/
@@ -147,7 +145,9 @@ def funcsForA64 (impl : A64Impl) (f : IEEEFloat.Format) (n : String) : List Func
       eval := fun rm v => outF (impl.fcvt (e rm) f g (bits f v[0]!)) }) ++
   ints.map (fun (s, w, m) =>
     { name := s!"{m}_to_{n}", args := [.int s w], res := F,
-      eval := fun rm v => outF (impl.ofInt f (e rm) (intOf s w v[0]!)) }) ++
+      -- the source's own width and signedness: `i32` is `scvtf` from `W`,
+      -- `ui64` is `ucvtf` from `X`, on the generator's bits
+      eval := fun rm v => outF (impl.cvtf f (e rm) s w (BitVec.ofNat w v[0]!)) }) ++
   ints.map (fun (s, w, m) =>
     { name := s!"{n}_to_{m}", args := [F], res := .int s w, toInt := true,
       eval := fun rm v => toFixedOurs impl f rm s w (bits f v[0]!) })

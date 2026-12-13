@@ -34,7 +34,9 @@ def check {α : Type} [BEq α] (toN : α → Nat) (fpsrIn : Nat) (env : Env) (o 
     if !(r == w.1 && fl == w.2) then inconsistent
     else if env == Env.default && !(d == r) then inconsistent
     else { result := some (toN r), fpsr := some (fpsrIn ||| (fpsrOfFlags fl).toNat) }
-  | .trap _ _ => { result := none, fpsr := none, trap := true }
+  | .trap rep fl =>
+    { result := none, fpsr := some (fpsrIn ||| (fpsrOfFlags fl).toNat), trap := true,
+      reported := some (fpsrOfFlags rep).toNat }
 
 def bvN {n : Nat} (x : BitVec n) : Nat := x.toNat
 

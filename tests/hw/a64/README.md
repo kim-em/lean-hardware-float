@@ -262,3 +262,7 @@ settings; `all` is every setting that needs no trap support), `--no-corpus`,
 count), `--driver`, `--fault`, `--quiet`.
 `scripts/a64-hw-tests.sh ci|nightly` runs it after the checks above; the
 oracle contract is in `tests/ORACLES.md` (*AArch64 hardware*).
+
+`tests/hw/a64/fixture-driver.py` is a stand-in driver for any machine (two
+sign-bit ops, with selectable defects), used by
+`scripts/a64hwdiff-fixture-test.sh` to check the harness's coverage rules.

@@ -169,16 +169,26 @@ structure Expect where
   result zero-extended, `NZCV` as 4 bits); for a trap, unused (the
   destination must keep its preload). -/
   result : Option Nat
-  /-- The whole FPSR after the instruction (`fpsr_in` plus the flags raised). -/
+  /-- The whole FPSR after the instruction (`fpsr_in` plus the flags raised;
+  for a trap, the FPSR of the model's `TrapImpl`, compared between models
+  only: on hardware a trap's FPSR is checked against `TrapPermit`). -/
   fpsr : Option Nat
   /-- A trapped exception is expected. -/
   trap : Bool := false
+  /-- For a trap: the exceptions reported (FPSR bit layout), of the model's
+  `TrapImpl` (compared between models only). -/
+  reported : Option Nat := none
+  /-- For a trap: the exact `si_code` of the hardware reply (`inv`, `div`,
+  ...), for a known answer. -/
+  cause : Option String := none
 deriving Repr, Inhabited, BEq
 
 def Expect.toString (e : Expect) : String :=
   let r := match e.result with | some r => toHex r | none => "*"
   let s := match e.fpsr with | some s => toHex s | none => "*"
-  if e.trap then s!"trap fpsr={s}" else s!"R {r} {s}"
+  let rep := match e.reported with | some r => toHex r | none => "*"
+  let c := e.cause.getD "*"
+  if e.trap then s!"trap reported={rep} fpsr={s} cause={c}" else s!"R {r} {s}"
 
 instance : ToString Expect := ⟨Expect.toString⟩
 
@@ -190,13 +200,45 @@ def preload (k : AKind) : Nat := if k == .nzcv then 0x5 else 0xA5A5A5A5A5A5A5A5
 def AKind.destReg : AKind → String
   | .w | .x => "x0" | .nzcv => "nzcv" | _ => "v0"
 
+/-- The states a trap may leave (`AArch64Float.Outcome.Permitted`), from
+the specification: `enabled`, the enabled trappable exceptions raised, and
+`raised`, every flag the untrapped outcome raises (FPSR bit layout). -/
+structure TrapPermit where
+  enabled : Nat
+  raised : Nat
+deriving Repr, Inhabited, BEq
+
+/-- The FPSR cumulative flags. -/
+def fpsrFlagMask : Nat := 0x9F
+
+/-- The exception a Linux `si_code` names (FPSR bit layout); `unk` and
+`other` may stand for an input-denormal trap, which has no code of its own. -/
+def causeBits : String → Nat
+  | "inv" => 0x01 | "div" => 0x02 | "ovf" => 0x04 | "und" => 0x08 | "res" => 0x10
+  | "unk" | "other" => 0x80
+  | _ => 0
+
+/-- Is the trap state `(fpsr, cause)` permitted for a command starting from
+`fpsrIn`?  The reported exception must be an enabled trappable exception
+raised; FPSR keeps its other bits and `fpsrIn`'s flags and gains only
+flags the operation raises (DDI 0487 §A1.5.9.9; `Outcome.Permitted`). -/
+def TrapPermit.allows (p : TrapPermit) (fpsrIn fpsr : Nat) (cause : String) : Bool :=
+  let fi := fpsrIn &&& fpsrFlagMask
+  let fs := fpsr &&& fpsrFlagMask
+  fpsr - fs == fpsrIn - fi && fs &&& fi == fi && fs ||| fi ||| p.raised == fi ||| p.raised &&
+    causeBits cause &&& p.enabled != 0
+
 /-- Does the reply agree with the expectation?  `U`/`E` replies are
-handled by the harness before any comparison. -/
-def agrees (op : AOp) (e : Expect) (o : Out) : Bool :=
+handled by the harness before any comparison.  A trap must name the right
+register, leave its preload, report the expected cause (a known answer)
+and leave a state that `permit` allows (`none`: the specification does
+not trap, so no trap state is permitted). -/
+def agrees (op : AOp) (e : Expect) (o : Out) (fpsrIn : Nat) (permit : Option TrapPermit) : Bool :=
   match o with
   | .ok r s => !e.trap && e.result.all (· == r) && e.fpsr.all (· == s)
-  | .trap g d s _ =>
-    e.trap && g == op.dst.destReg && d == preload op.dst && e.fpsr.all (· == s)
+  | .trap g d s cause =>
+    e.trap && g == op.dst.destReg && d == preload op.dst && e.cause.all (· == cause) &&
+      permit.any (·.allows fpsrIn s cause)
   | _ => false
 
 end X86FloatTest.A64

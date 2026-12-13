@@ -28,8 +28,12 @@ Exit status of `a64hwdiff`:
 * `2`: bad command line;
 * `3`: infrastructure error (driver missing or crashed, error replies,
   malformed replies, other I/O errors);
-* `4`: an explicitly requested op or setting got no checks, or nothing at
-  all was checked.
+* `4`: a supported op missed its random-input budget in some selected
+  setting (`budgetMet`: a `U` reply not explained by missing trap support,
+  or a skip by a model that predicts every command), an explicitly
+  requested op or setting got no checks, or nothing at all was checked.
+  Ops the CPU does not advertise (a missing `FEAT_FP16`/`FEAT_BF16`) are
+  skipped with a notice and not counted.
 -/
 namespace X86FloatTest.A64
 
@@ -54,10 +58,13 @@ structure ModelEntry where
   /-- Commands the model supplies itself, for an op (independent of the
   selected settings). -/
   extraCmds : AOp → Array Cmd := fun _ => #[]
+  /-- The model predicts every command (`spec`, `ref`, `api`): a skip is a
+  failure of the random-input budget. -/
+  total : Bool := false
 
 def models : List (String × ModelEntry) :=
-  [("spec", { model := specModel }), ("ref", { model := refModel }),
-   ("api", { model := ApiModel.model }), ("host", { model := hostModel }),
+  [("spec", { model := specModel, total := true }), ("ref", { model := refModel, total := true }),
+   ("api", { model := ApiModel.model, total := true }), ("host", { model := hostModel }),
    ("kat", { model := katModel, extraCmds := katCmds })]
 
 structure Config where
@@ -85,27 +92,43 @@ structure Tally where
   uncovered : Nat := 0
   failures : Nat := 0
   errors : Nat := 0
+  /-- `U` replies not explained by missing hardware support. -/
+  unexplained : Nat := 0
+  /-- Of the random commands: compared, skipped by the model, uncovered. -/
+  randomChecked : Nat := 0
+  randomSkipped : Nat := 0
+  randomUncovered : Nat := 0
   log : Array String := #[]
 
 def Tally.add (s t : Tally) : Tally :=
   { checked := s.checked + t.checked, skipped := s.skipped + t.skipped,
     uncovered := s.uncovered + t.uncovered, failures := s.failures + t.failures,
-    errors := s.errors + t.errors }
+    errors := s.errors + t.errors, unexplained := s.unexplained + t.unexplained,
+    randomChecked := s.randomChecked + t.randomChecked,
+    randomSkipped := s.randomSkipped + t.randomSkipped,
+    randomUncovered := s.randomUncovered + t.randomUncovered }
 
 /-- The model's expectation under fault `k`. -/
 def faulted (k : FaultKind) (m : AOp → Cmd → Option Expect) (op : AOp) (c : Cmd) : Option Expect :=
   let (a, b) := faultOperands k op.name c.a c.b
   (m op { c with a := a, b := b }).map (applyFaultE k op c.fpcr)
 
-/-- Run one op in one setting (`extra` commands included). -/
+/-- Run one op in one setting (`extra` commands included).  `traps`: the
+trap enables that stick on this machine. -/
 def runOpEnv (cfg : Config) (entry : ModelEntry) (op : AOp) (env : String × Nat)
-    (extra : Array Cmd) : IO Tally := do
+    (extra : Array Cmd) (traps : Nat) : IO Tally := do
   let mut cmds : Array Cmd := (if cfg.corpus then corpusCmdsA op env.2 else #[]) ++ extra
+  let nFixed := cmds.size
+  let mut seen := 0
   let mut g := Rng.ofSeed (Rng.deriveSeed cfg.seed s!"{op.name}/{env.1}")
   let mut t : Tally := {}
   let mut reported := 0
   let mut remaining := cfg.n
   let mut first := true
+  -- a `U traps` reply is explained only by a trap enable the command
+  -- requests (its own FPCR: a known answer has its own) that does not
+  -- stick here
+  let trapsExplained (fpcr : Nat) := (fpcr &&& 0x9F00) - (fpcr &&& 0x9F00 &&& traps) != 0
   while first || remaining > 0 || cmds.size > 0 do
     first := false
     let k := min remaining (cfg.batch - min cfg.batch cmds.size)
@@ -119,18 +142,33 @@ def runOpEnv (cfg : Config) (entry : ModelEntry) (op : AOp) (env : String × Nat
     let outs ← runBatch cfg.driver cmds
     for i in [0:cmds.size] do
       let cmd := cmds[i]!
+      let random := seen ≥ nFixed
+      seen := seen + 1
       match outs[i]! with
       | .err msg =>
         t := { t with errors := t.errors + 1 }
         if t.errors ≤ cfg.maxReport then
           t := { t with log := t.log.push s!"DRIVER ERROR [{cmd.render}] env={env.1}: {msg}" }
-      | .unsupported _ => t := { t with uncovered := t.uncovered + 1 }
+      | .unsupported reason =>
+        if reason == "traps" && trapsExplained cmd.fpcr then
+          t := { t with uncovered := t.uncovered + 1,
+                        randomUncovered := t.randomUncovered + (if random then 1 else 0) }
+        else
+          t := { t with unexplained := t.unexplained + 1 }
+          if t.unexplained ≤ cfg.maxReport then
+            t := { t with log := t.log.push s!"UNEXPLAINED U {reason} [{cmd.render}] env={env.1}: \
+              the driver advertises {op.name} and the setting needs no missing trap support" }
       | o =>
         match faulted cfg.fault entry.model op cmd with
-        | none => t := { t with skipped := t.skipped + 1 }
+        | none => t := { t with skipped := t.skipped + 1,
+                                randomSkipped := t.randomSkipped + (if random then 1 else 0) }
         | some e =>
-          t := { t with checked := t.checked + 1 }
-          if !agrees op e o then
+          t := { t with checked := t.checked + 1,
+                        randomChecked := t.randomChecked + (if random then 1 else 0) }
+          let permit := match o with
+            | .trap .. => trapPermit op cmd
+            | _ => none
+          if !agrees op e o cmd.fpsrIn permit then
             t := { t with failures := t.failures + 1 }
             if reported < cfg.maxReport then
               reported := reported + 1
@@ -139,13 +177,26 @@ def runOpEnv (cfg : Config) (entry : ModelEntry) (op : AOp) (env : String × Nat
     cmds := #[]
   return t
 
+/-- The random-input budget of a cell is met: no unexplained `U` reply,
+and every random command was compared, or not run for missing trap
+support, or (only for a model whose contract excludes some commands,
+`host`) skipped by the model; a model that predicts every command must
+also have compared something unless every command was explained-uncovered. -/
+def budgetMet (cfg : Config) (entry : ModelEntry) (t : Tally) : Bool :=
+  t.unexplained == 0 &&
+  (if entry.total then
+     t.randomChecked + t.randomUncovered == cfg.n && t.skipped == 0 &&
+       (t.checked > 0 || t.uncovered > 0)
+   else t.randomChecked + t.randomSkipped + t.randomUncovered == cfg.n)
+
 def run (cfg : Config) : IO UInt32 := do
   let some entry := models.lookup cfg.modelName
     | IO.eprintln s!"unknown model {cfg.modelName}"; return 2
   let cpu ← cpuInfo cfg.driver
   let avail ← supportedOps cfg.driver
   IO.println s!"cpu: {cpu}"
-  IO.println s!"traps: {toHex (← trapMask cfg.driver)}"
+  let traps ← trapMask cfg.driver
+  IO.println s!"traps: {toHex traps}"
   IO.println s!"model={cfg.modelName} fault={cfg.fault.name} seed={cfg.seed} n={cfg.n} \
     envs={",".intercalate (cfg.envs.map (·.1))}"
   let mut cellsTodo : Array (AOp × (String × Nat) × Array Cmd) := #[]
@@ -172,7 +223,7 @@ def run (cfg : Config) : IO UInt32 := do
       let i ← next.modifyGet fun i => (i, i + 1)
       if h : i < cellsTodo.size then
         let (op, env, extra) := cellsTodo[i]
-        let t ← runOpEnv cfg entry op env extra
+        let t ← runOpEnv cfg entry op env extra traps
         results.modify (·.set! i (some t))
       else break
   let mut workers : Array (Task (Except IO.Error Unit)) := #[]
@@ -193,10 +244,19 @@ def run (cfg : Config) : IO UInt32 := do
         uncovered={t.uncovered} failures={t.failures}"
     total := total.add t
   IO.println s!"TOTAL checked={total.checked} skipped={total.skipped} uncovered={total.uncovered} \
-    failures={total.failures} errors={total.errors}"
+    failures={total.failures} errors={total.errors} unexplained={total.unexplained}"
   if total.errors > 0 then
     IO.println s!"ERROR: {total.errors} driver error replies"
     return 3
+  -- every supported op in every selected setting must meet its budget
+  let short := cells.reverse.filter fun c => !budgetMet cfg entry c.2.2
+  if !short.isEmpty then
+    let listed := short.take 20 |>.map fun c =>
+      s!"{c.1} {c.2.1} (random checked={c.2.2.randomChecked} skipped={c.2.2.randomSkipped} \
+        uncovered={c.2.2.randomUncovered} of {cfg.n}, unexplained U={c.2.2.unexplained})"
+    IO.println s!"UNCOVERED: {short.length} op-and-setting cells missed their random-input budget: \
+      {", ".intercalate listed}"
+    return 4
   -- explicitly selected ops (or settings) that got no checks at all
   let checkedWhere (p : String × String × Tally → Bool) :=
     cells.any fun c => p c && c.2.2.checked > 0

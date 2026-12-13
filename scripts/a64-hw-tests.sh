@@ -21,15 +21,25 @@
 #   control setting that needs no trap support (`--envs all`).  Every run
 #   also checks the corpus (tests/lean/X86FloatTest/A64Gen.lean).
 #   Sample budget per op and setting: ci n=10^7 for ref in FPCR = 0 (PLAN.md's
-#   10^7 random inputs per op in CI; about 30 minutes on 8 Graviton4 cores)
-#   and 2*10^5 in each directed rounding mode; nightly 10^8 in FPCR = 0 and
-#   10^6 in each directed mode, with larger budgets for the other models.
+#   10^7 random inputs per op in CI) and 2*10^5 in each directed rounding
+#   mode.  nightly is sharded: SHARD=k SHARDS=K runs shard k (0-based) of K,
+#   with seed SEED+k and 1/K of the nightly totals per op: ref 6*10^7 in
+#   FPCR = 0 and 6*10^6 in each directed mode, api 6*10^5 and spec 1.2*10^6
+#   in the four RMode settings, host 6*10^6, ref 6*10^5 in each of the 13
+#   non-trap settings; the known answers run in shard 0.  Sizing (measured
+#   on Graviton4, tests/ORACLES.md): with K = 6 a shard is about 1.7 hours
+#   on 4 cores, well inside the 6-hour job limit.
 set -euo pipefail
 mode=${1:-selfcheck}
 case "$mode" in
   selfcheck) ;;
   ci) n=10000000; ndir=200000; nspec=20000; napi=50000; nhost=200000; nenv=20000 ;;
-  nightly) n=100000000; ndir=1000000; nspec=1000000; napi=1000000; nhost=10000000; nenv=200000 ;;
+  nightly)
+    shards=${SHARDS:-1}; shard=${SHARD:-0}
+    (( shards >= 1 && shard >= 0 && shard < shards )) || { echo "bad SHARD=$shard SHARDS=$shards"; exit 2; }
+    per() { echo $(( ($1 + shards - 1) / shards )); }
+    n=$(per 60000000); ndir=$(per 6000000); napi=$(per 600000); nspec=$(per 1200000)
+    nhost=$(per 6000000); nenv=$(per 600000) ;;
   *) echo "usage: $0 [selfcheck|ci|nightly]"; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."
@@ -76,7 +86,12 @@ echo traps | "$drv"
 [[ $mode == selfcheck ]] && exit 0
 
 seed=${SEED:-$(date +%s)}
-echo "seed=$seed (replay with SEED=$seed $0 $mode)"
+if [[ $mode == nightly ]]; then
+  echo "seed=$seed shard=$shard of $shards (replay with SEED=$seed SHARD=$shard SHARDS=$shards $0 $mode)"
+  seed=$(( seed + shard ))
+else
+  echo "seed=$seed (replay with SEED=$seed $0 $mode)"
+fi
 lake build -q a64hwdiff
 hw=.lake/build/bin/a64hwdiff
 st=0
@@ -86,6 +101,6 @@ run --model ref --n "$ndir" --envs rp,rm,rz
 run --model api --n "$napi" --envs default,rp,rm,rz
 run --model spec --n "$nspec" --envs default,rp,rm,rz
 run --model host --n "$nhost"
-run --model kat --no-corpus --n 0
+[[ $mode == nightly && $shard != 0 ]] || run --model kat --no-corpus --n 0
 run --model ref --n "$nenv" --envs all
 exit $st

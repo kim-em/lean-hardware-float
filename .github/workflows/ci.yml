@@ -51,7 +51,9 @@ jobs:
       - name: Generated AArch64 RefAPI and @[csimp] hooks are current
         run: python3 scripts/gen-a64-ref-api.py --check
       - name: Build test executables
-        run: lake build unittests hwdiff audit testfloat refcheck halftest
+        run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff
+      - name: a64hwdiff coverage rules against a stand-in driver
+        run: ./scripts/a64hwdiff-fixture-test.sh
       - name: Tests
         run: lake test
       - name: Audit (sorry, axiom, extern, implemented_by, host floats; pre-split names)

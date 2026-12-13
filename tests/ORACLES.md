@@ -25,7 +25,7 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | Hardware, AArch64 (`tests/hw/a64`, real A64 instructions) | yes | yes | yes | all six cumulative flags (`IOC DZC OFC UFC IXC IDC`), as accumulated onto a supplied starting FPSR | yes: the saturated integer, and the zero-extension of a `W` write | `NZCV` of `fcmp`/`fcmpe` (in place of the x86 triple) | yes, where the FPCR trap enables stick: trap taken, destination (`v0`, `x0` or `NZCV`) unwritten, FPSR at the trap; otherwise reported as unsupported, never as a pass | every FPCR setting of `RMode FZ FZ16 DN AHP` and the trap enables, with `AH FIZ NEP` = 0 | yes: the hardware oracle for AArch64 (Integer column: saturated values; flags column: FPSR; comparison column: `NZCV`) |
 | Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only | yes, on AArch64 hardware (`a64hwdiff --model host`): `fadd fsub fmul fdiv fsqrt` at S and D, `fcvt` S↔D, `scvtf`/`ucvtf` to S and D; FPCR = 0, non-NaN result bits only |
 | Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes | yes: `lake test` block `a64-tiny`, under the AArch64 policy (tininess before rounding, flushing, `DN`) |
-| Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding | yes: `testfloat --arch a64 [--model ref]`, `-tininessbefore`; the four `RMode` settings (no round-to-odd), float-to-integer in each conversion's own rounding; invalid of `0 × ∞ + qNaN` compared (A64 raises it); IDC and `NZCV` not compared |
+| Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding | yes: `testfloat --arch a64 [--model ref]` (`--model ref` is rejected without `--arch a64`, as for `refcheck`), `-tininessbefore`; the four `RMode` settings (no round-to-odd), float-to-integer in each conversion's own rounding; invalid of `0 × ∞ + qNaN` compared (A64 raises it); IDC and `NZCV` not compared |
 | Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ | yes: `refcheck --arch a64 [--model ref]`, the four `RMode` settings with `FZ DN AHP` clear; softfloat-lean-code with an AArch64 specialization (tininess before rounding, invalid for `0 × ∞ + qNaN`); FloatLib with UFC not compared (it detects tininess after rounding) |
 | `strtod`/`strtof` (literal parsing, `tests/literals`) | yes | n/a | yes | overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet |
 | glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) | not run on AArch64 yet |
@@ -135,7 +135,8 @@ Notes:
     spec`) or `AArch64Float.Ref.EnvOps` (`--model ref`) with the default
     `TrapImpl`: `add sub mul div sqrt` (`fadd` …), mulAdd (`fmadd`),
     conversions between the three formats (`fcvt`), `i32 i64 ui32 ui64` to
-    float (`scvtf`/`ucvtf`), in `near_even minMag min max` (FPCR `RMode`;
+    float (`scvtf` from `W`, `scvtf` from `X`, `ucvtf` from `W`, `ucvtf`
+    from `X`, on the generator's source bits), in `near_even minMag min max` (FPCR `RMode`;
     A64 has no round-to-odd, and `near_maxMag` only in `fcvtas`/`fcvtau`);
     float to `i32 i64 ui32 ui64` with `-exact` in each conversion's own
     rounding (`fcvtzs/zu` minMag, `fcvtns/nu` near_even, `fcvtas/au`
@@ -424,8 +425,17 @@ Notes:
     commands to the driver in batches (one driver process per batch;
     a fixed pool of `--jobs` workers, default the CPU count, takes the
     op-and-setting cells in turn, so memory stays bounded) and compares every reply with a model: the
-    whole 64-bit destination and the whole FPSR, or for a trap the
-    register named, its preload and the FPSR.  Models
+    whole 64-bit destination and the whole FPSR.  A trap reply must name
+    the right register and leave its preload, and its state must be one
+    the specification permits (`Outcome.Permitted`, `TrapPermit.allows`):
+    the reported `si_code` names an enabled trappable exception the
+    operation raises (`unk` for an input-denormal trap), and the saved
+    FPSR keeps its other bits and the starting flags and gains only flags
+    the operation raises; a known answer also fixes the `si_code`.  The
+    permitted states come from the specification run with the
+    `TrapImpl` that reports and writes everything.  No available machine
+    takes these traps, so `a64-ref` checks this comparator on synthetic
+    trap replies.  Models
     (`A64HwModels.lean`): `spec` (`AArch64Float.EnvOps`), `ref`
     (`AArch64Float.Ref.EnvOps`, the default), `api` (the public
     `F16`/`F32`/`F64` functions, `…Env`, `…With` and the default
@@ -452,8 +462,22 @@ Notes:
     (`--envs all` selects these 13), and the trap enables `ioe dze ofe ufe
     ixe ide fz-ufe fz-ide-ioe`, whose commands are answered `U traps` on
     hardware where they do not stick and counted as `uncovered`.
+  - Coverage (`budgetMet`): every op the driver advertises must meet its
+    random-input budget in every selected setting: each random command is
+    compared, or not run because a requested trap enable does not stick
+    (`U traps`), or, for `host` only, outside the model's contract.  Any
+    other `U` reply for an advertised op, or a skip by a model that
+    predicts every command (`spec`, `ref`, `api`), fails the run with exit
+    4.  Only ops the CPU does not advertise (no `FEAT_FP16`/`FEAT_BF16`)
+    are left out, with a notice.  `scripts/a64hwdiff-fixture-test.sh`
+    (CI `build` job, any machine) checks these rules against a stand-in
+    driver (`tests/hw/a64/fixture-driver.py`): an advertised op answering
+    `U` (any reason, including `traps` with no trap enable requested) must
+    fail with exit 4, a wrong answer with exit 1, and `U traps` for a trap
+    enable that does not stick must pass.
   - Exit status as `hwdiff` (0 pass, 1 mismatches, 2 usage,
-    3 infrastructure, 4 nothing checked for a requested op or setting).
+    3 infrastructure, 4 coverage: a budget missed, or nothing checked for
+    a requested op or setting).
     A failure prints the driver command, replayable with
     `echo '<cmd>' | .lake/hw/a64float-hw`, and the seed.
   - Runs: on Graviton4 (AWS c8g, `MIDR_EL1` `0x410fd4f1`, `fp16 bf16`,
@@ -462,16 +486,32 @@ Notes:
     (`hardware-a64` job; `ci`: `ref` 10^7 random inputs per op in
     FPCR = 0 and 2·10^5 in each directed `RMode`, `api` 5·10^4 and
     `spec` 2·10^4 in the four `RMode` settings, `host` 2·10^5, `kat`, and
-    `ref` 2·10^4 per op in each of the 13 non-trap settings; `nightly`
-    10^8 per op for `ref` in FPCR = 0 and larger budgets for the rest).
+    `ref` 2·10^4 per op in each of the 13 non-trap settings; `nightly`,
+    in six shards with distinct seeds, `ref` 6·10^7 per op in FPCR = 0 and
+    6·10^6 in each directed `RMode`, `api` 6·10^5 and `spec` 1.2·10^6 in
+    the four `RMode` settings, `host` 6·10^6, and `ref` 6·10^5 in each
+    non-trap setting).
+  - Sizing, measured on Graviton4 (133 ops, random inputs only, FPCR = 0,
+    `--jobs` workers): `ref` 93 000 commands per second on 1 core,
+    370 000 on 4, 705 000 on 8 (linear); on 4 cores `spec` 290 000, `api`
+    229 000, `host` 637 000 driver commands (of which 14% are in its
+    contract), `ref` over the 13 settings 358 000.  So on a 4-vCPU arm64
+    runner `ci` takes about 70 minutes (60 of them `ref` in FPCR = 0), and
+    a nightly shard about 100 minutes (`ref` FPCR = 0: 60, directed: 18,
+    `spec` 6, `api` 4, `host` 3.5, settings 8), under the 300-minute job
+    timeout and GitHub's 6-hour limit even at half the measured speed.
 * **A64 reference implementation against the specification.** `lake
   test` block `a64-ref` (`A64RefCheck.lean`) runs every op of the driver
   protocol through `spec`, `ref` and `api` without hardware, on the corpus
   in FPCR = 0 (and the three directed `RMode` settings for one- and
   two-operand ops) and on 1500 random commands per op with a random
-  non-trap FPCR and starting FPSR, and checks the operand-swapped known
-  answers against `spec`.  All three must agree on the whole destination
-  and FPSR.
+  FPCR setting of `envTable` (trap enables included) and starting FPSR.
+  All three must agree on the whole destination and FPSR, and on a trap
+  on the exceptions reported and the FPSR written (default `TrapImpl`).
+  It also checks the operand-swapped known answers against `spec`, and
+  the hardware trap comparator on synthetic trap replies.  Under a fault
+  variant only the `ref` and `api` sides are faulted, and a variant counts
+  as detected only if both comparisons detect it.
 * **Known answers.** A few dozen hardware cases, each worked out by hand
   from the Intel SDM, with full outcomes.  They exercise the comparator on
   NaN payloads, flags and trap outcomes independently of the library's

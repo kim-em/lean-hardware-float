@@ -10,6 +10,9 @@ def main (args : List String) : IO UInt32 := do
   match parseRefArgs args with
   | .error e => IO.eprintln e; return 2
   | .ok cfg =>
+    if cfg.model == "ref" && cfg.arch != "a64" then
+      IO.eprintln "refcheck: --model ref needs --arch a64 (the x86 run checks the specification)"
+      return 2
     try
       if cfg.arch == "a64" then
         if cfg.model == "ref" then A64.runRefA64 cfg "ref" A64.refModel

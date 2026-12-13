@@ -23,13 +23,16 @@ open IEEEFloat AArch64Float
 inductive Reply where
   /-- `R <result> <fpsr>` -/
   | ok (result : Nat) (fpsr : Nat)
-  /-- A trapped exception, reporting `reported`; the destination is unchanged. -/
-  | trap (reported : Flags)
+  /-- A trapped exception, reporting `reported`, with the whole FPSR
+  `fpsr` afterwards (`fpsr_in` and the flags the outcome writes); the
+  destination is unchanged. -/
+  | trap (reported : Flags) (fpsr : Nat)
 deriving BEq, Inhabited
 
 def Reply.render : Reply → String
   | .ok r s => s!"R {String.ofList (Nat.toDigits 16 r)} {String.ofList (Nat.toDigits 16 s)}"
-  | .trap fl => s!"F (reported {repr fl})"
+  | .trap fl s => s!"F (reported {String.ofList (Nat.toDigits 16 (fpsrOfFlags fl).toNat)}) \
+      {String.ofList (Nat.toDigits 16 s)}"
 
 def fmtOf? : String → Option Format
   | "h" => some Format.binary16
@@ -39,14 +42,14 @@ def fmtOf? : String → Option Format
 
 def ofOutcome {α : Type} (toNat : α → Nat) (fpsrIn : Nat) : Outcome α → Reply
   | .ok r fl => .ok (toNat r) (fpsrIn ||| (fpsrOfFlags fl).toNat)
-  | .trap rep _ => .trap rep
+  | .trap rep fl => .trap rep (fpsrIn ||| (fpsrOfFlags fl).toNat)
 
 def bv (f : Format) (n : Nat) : Bits f := BitVec.ofNat f.width n
 
-/-- The model; `none` for an op name it does not know. -/
-def model (op : String) (fpcr a b c fpsrIn : Nat) : Option Reply := do
+/-- The model; `none` for an op name it does not know.  `impl`: the
+trapped-exception implementation choices (default: the `TrapImpl` default). -/
+def model (op : String) (fpcr a b c fpsrIn : Nat) (impl : TrapImpl := {}) : Option Reply := do
   let env := Env.ofFPCR (BitVec.ofNat 64 fpcr)
-  let impl : TrapImpl := {}
   match op.splitOn "_" with
   | [mn, p] =>
     if mn == "fcvt" then
