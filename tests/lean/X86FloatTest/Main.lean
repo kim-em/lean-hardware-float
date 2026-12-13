@@ -16,6 +16,7 @@ import X86FloatTest.A64RefCheck
 import X86FloatTest.A64CView
 import X86FloatTest.A64CModuleUse
 import X86FloatTest.A64CNarrowImport
+import X86FloatTest.Demo
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
