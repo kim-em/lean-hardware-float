@@ -43,6 +43,8 @@ public import IEEEFloat.Theory.Representable
 public import IEEEFloat.Theory.RoundBasic
 public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Theory.SqrtNoTie
+public import IEEEFloat.Theory.Tininess
+public import IEEEFloat.Theory.PolicyIndependence
 
 @[expose] public section
 
