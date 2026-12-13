@@ -16,6 +16,7 @@ public import IEEEFloat.Fast.Log2
 public import IEEEFloat.Fast.Round
 public import IEEEFloat.Fast.RoundP
 public import IEEEFloat.Fast.RtoArith
+public import IEEEFloat.Fast.Sqrt
 public import IEEEFloat.Fast.U128
 public import IEEEFloat.Fast.Unpack
 public import IEEEFloat.Format
