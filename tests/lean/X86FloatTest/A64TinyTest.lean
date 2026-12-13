@@ -18,6 +18,9 @@ named `a64-<op>` (for `--only`); fault variants (`--fault`) apply as in the
 x86 tiny tests.
 -/
 
+-- `rm` names a rounding-mode setting here, not the constructor `RMode.rm`.
+set_option linter.constructorNameAsVariable false
+
 namespace X86FloatTest.Tiny.A64Test
 
 open IEEEFloat AArch64Float

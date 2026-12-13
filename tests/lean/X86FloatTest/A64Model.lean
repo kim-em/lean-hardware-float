@@ -28,7 +28,7 @@ inductive Reply where
 deriving BEq, Inhabited
 
 def Reply.render : Reply → String
-  | .ok r s => s!"R {String.mk (Nat.toDigits 16 r)} {String.mk (Nat.toDigits 16 s)}"
+  | .ok r s => s!"R {String.ofList (Nat.toDigits 16 r)} {String.ofList (Nat.toDigits 16 s)}"
   | .trap fl => s!"F (reported {repr fl})"
 
 def fmtOf? : String → Option Format
