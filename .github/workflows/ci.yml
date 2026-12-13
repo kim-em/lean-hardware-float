@@ -73,6 +73,37 @@ jobs:
         if: matrix.toolchain == 'pinned'
         run: ./scripts/fault-injection.sh littest printtest
 
+  site:
+    name: tour page (site/, Verso)
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      # Restore (never save) the build job's libraries.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      # Verso and its dependencies; also restored by pages.yml.
+      - uses: actions/cache@v4
+        with:
+          path: site/.lake
+          key: site-${{ hashFiles('site/lean-toolchain', 'site/lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            site-${{ hashFiles('site/lean-toolchain', 'site/lake-manifest.json') }}-
+      - name: Build the page (elaborates its Lean blocks and #guards) and render it
+        run: lake -d site exe demo-site --output _out && test -s _out/html-single/index.html
+
   hardware:
     name: hardware differential tests
     runs-on: ubuntu-latest
