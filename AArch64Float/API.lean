@@ -144,6 +144,22 @@ def cmpeWith (env : Env) (a b : BitVec 16) : BitVec 4 × Flags := Spec.fcmpe fmt
 @[inherit_doc cmpeWith] def cmpeEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) :
     Outcome (BitVec 4) := EnvOps.fcmpe impl fmt env a b
 
+/-- IEEE `compareQuietEqual` (the `fcmp` flags), on the unpacked operands. -/
+def eqWith (env : Env) (a b : BitVec 16) : Bool × Flags := Spec.eq fmt env a b
+@[inherit_doc eqWith] def eq (a b : BitVec 16) : Bool := (eqWith Env.default a b).1
+
+/-- IEEE `compareSignalingLess` (the `fcmpe` flags), on the unpacked operands. -/
+def ltWith (env : Env) (a b : BitVec 16) : Bool × Flags := Spec.lt fmt env a b
+@[inherit_doc ltWith] def lt (a b : BitVec 16) : Bool := (ltWith Env.default a b).1
+
+/-- IEEE `compareSignalingLessEqual` (the `fcmpe` flags), on the unpacked operands. -/
+def leWith (env : Env) (a b : BitVec 16) : Bool × Flags := Spec.le fmt env a b
+@[inherit_doc leWith] def le (a b : BitVec 16) : Bool := (leWith Env.default a b).1
+
+/-- IEEE `compareQuietUnordered` (the `fcmp` flags), on the unpacked operands. -/
+def unorderedWith (env : Env) (a b : BitVec 16) : Bool × Flags := Spec.unordered fmt env a b
+@[inherit_doc unorderedWith] def unordered (a b : BitVec 16) : Bool := (unorderedWith Env.default a b).1
+
 /-- `fcvt s0, h1`: conversion to single precision. -/
 def toF32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags := Spec.fcvt env fmt Format.binary32 a
 @[inherit_doc toF32With] def toF32 (a : BitVec 16) : BitVec 32 := (toF32With Env.default a).1
@@ -430,6 +446,22 @@ def cmpeWith (env : Env) (a b : BitVec 32) : BitVec 4 × Flags := Spec.fcmpe fmt
 @[inherit_doc cmpeWith] def cmpe (a b : BitVec 32) : BitVec 4 := (cmpeWith Env.default a b).1
 @[inherit_doc cmpeWith] def cmpeEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) :
     Outcome (BitVec 4) := EnvOps.fcmpe impl fmt env a b
+
+/-- IEEE `compareQuietEqual` (the `fcmp` flags), on the unpacked operands. -/
+def eqWith (env : Env) (a b : BitVec 32) : Bool × Flags := Spec.eq fmt env a b
+@[inherit_doc eqWith] def eq (a b : BitVec 32) : Bool := (eqWith Env.default a b).1
+
+/-- IEEE `compareSignalingLess` (the `fcmpe` flags), on the unpacked operands. -/
+def ltWith (env : Env) (a b : BitVec 32) : Bool × Flags := Spec.lt fmt env a b
+@[inherit_doc ltWith] def lt (a b : BitVec 32) : Bool := (ltWith Env.default a b).1
+
+/-- IEEE `compareSignalingLessEqual` (the `fcmpe` flags), on the unpacked operands. -/
+def leWith (env : Env) (a b : BitVec 32) : Bool × Flags := Spec.le fmt env a b
+@[inherit_doc leWith] def le (a b : BitVec 32) : Bool := (leWith Env.default a b).1
+
+/-- IEEE `compareQuietUnordered` (the `fcmp` flags), on the unpacked operands. -/
+def unorderedWith (env : Env) (a b : BitVec 32) : Bool × Flags := Spec.unordered fmt env a b
+@[inherit_doc unorderedWith] def unordered (a b : BitVec 32) : Bool := (unorderedWith Env.default a b).1
 
 /-- `fcvt h0, s1`: conversion to half precision. -/
 def toF16With (env : Env) (a : BitVec 32) : BitVec 16 × Flags := Spec.fcvt env fmt Format.binary16 a
@@ -723,6 +755,22 @@ def cmpeWith (env : Env) (a b : BitVec 64) : BitVec 4 × Flags := Spec.fcmpe fmt
 @[inherit_doc cmpeWith] def cmpe (a b : BitVec 64) : BitVec 4 := (cmpeWith Env.default a b).1
 @[inherit_doc cmpeWith] def cmpeEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) :
     Outcome (BitVec 4) := EnvOps.fcmpe impl fmt env a b
+
+/-- IEEE `compareQuietEqual` (the `fcmp` flags), on the unpacked operands. -/
+def eqWith (env : Env) (a b : BitVec 64) : Bool × Flags := Spec.eq fmt env a b
+@[inherit_doc eqWith] def eq (a b : BitVec 64) : Bool := (eqWith Env.default a b).1
+
+/-- IEEE `compareSignalingLess` (the `fcmpe` flags), on the unpacked operands. -/
+def ltWith (env : Env) (a b : BitVec 64) : Bool × Flags := Spec.lt fmt env a b
+@[inherit_doc ltWith] def lt (a b : BitVec 64) : Bool := (ltWith Env.default a b).1
+
+/-- IEEE `compareSignalingLessEqual` (the `fcmpe` flags), on the unpacked operands. -/
+def leWith (env : Env) (a b : BitVec 64) : Bool × Flags := Spec.le fmt env a b
+@[inherit_doc leWith] def le (a b : BitVec 64) : Bool := (leWith Env.default a b).1
+
+/-- IEEE `compareQuietUnordered` (the `fcmp` flags), on the unpacked operands. -/
+def unorderedWith (env : Env) (a b : BitVec 64) : Bool × Flags := Spec.unordered fmt env a b
+@[inherit_doc unorderedWith] def unordered (a b : BitVec 64) : Bool := (unorderedWith Env.default a b).1
 
 /-- `fcvt h0, d1`: conversion to half precision. -/
 def toF16With (env : Env) (a : BitVec 64) : BitVec 16 × Flags := Spec.fcvt env fmt Format.binary16 a

@@ -98,6 +98,8 @@ structure Cfg where
   maxReport : Nat := 20
   only : Option (List String) := none
   quiet : Bool := false
+  /-- Run the A64 fused-instruction triples in block `a64-tiny`. -/
+  a64Fused : Bool := true
 
 structure St where
   checked : Nat := 0

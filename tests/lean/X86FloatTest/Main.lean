@@ -31,7 +31,8 @@ Options:
   to the specification's outputs; the run must then report failures;
 * `--only <op,op,...>`: run only the named test blocks;
 * `--max-report <n>`: print at most `n` mismatches (default 20);
-* `--quiet`: print only failing blocks and the `TOTAL` line.
+* `--quiet`: print only failing blocks and the `TOTAL` line;
+* `--no-a64-fused`: leave out the fused triples of block `a64-tiny`.
 
 Exit status: 0 pass, 1 mismatches only, 2 usage, 3 infrastructure
 (oracle self-test failure, I/O error), 4 nothing checked.
@@ -50,6 +51,7 @@ def parseArgs : List String → Tiny.Cfg → Except String Tiny.Cfg
     | some k => parseArgs rest { c with maxReport := k }
     | none => .error s!"bad --max-report {n}"
   | "--quiet" :: rest, c => parseArgs rest { c with quiet := true }
+  | "--no-a64-fused" :: rest, c => parseArgs rest { c with a64Fused := false }
   | a :: _, _ => .error s!"unknown argument {a}"
 
 def main (args : List String) : IO UInt32 := do

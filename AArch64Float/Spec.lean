@@ -147,6 +147,16 @@ def fcmp (a b : Bits f) : BitVec 4 × Flags := compare f env false a b
 /-- `fcmpe`: invalid for any NaN. -/
 def fcmpe (a b : Bits f) : BitVec 4 × Flags := compare f env true a b
 
+/-- IEEE `compareQuietEqual` on the unpacked operands (as `fcmp`). -/
+def eq (a b : Bits f) : Bool × Flags := let r := fcmp f env a b; (r.1 == 0b0110, r.2)
+/-- IEEE `compareSignalingLess` (as `fcmpe`: invalid for any NaN). -/
+def lt (a b : Bits f) : Bool × Flags := let r := fcmpe f env a b; (r.1 == 0b1000, r.2)
+/-- IEEE `compareSignalingLessEqual` (as `fcmpe`). -/
+def le (a b : Bits f) : Bool × Flags :=
+  let r := fcmpe f env a b; (r.1 == 0b1000 || r.1 == 0b0110, r.2)
+/-- IEEE `compareQuietUnordered` (as `fcmp`). -/
+def unordered (a b : Bits f) : Bool × Flags := let r := fcmp f env a b; (r.1 == 0b0011, r.2)
+
 /-! ## Conversions -/
 
 /-- `fcvt` from `src` to `dst` (`FPConvert`): `FZ16` is ignored on both

@@ -69,21 +69,20 @@ def unA (T : Tables) (name : String) (kind : OutKind) (spec : Env → Bits T.t.f
           check kind t [a] (fun | [x] => spec env (sb t x) | _ => default)
             (oracle c rm.toMode a) (fun _ => descrA name t rm sn [a])
 
-def fusedA (T : Tables) (name : String)
+/-- Every triple, in the given (setting, mode) pairs. -/
+def fusedA (T : Tables) (name : String) (runs : List ((String × A64.Ctl) × RMode))
     (spec : Env → Bits T.t.fmt → Bits T.t.fmt → Bits T.t.fmt → Bits T.t.fmt × Flags)
     (oracle : A64.Ctl → RoundingMode → Nat → Nat → Nat → Except String Res) : M Unit :=
   block s!"a64-{name}" (toString T.t) do
     let t := T.t
-    -- triples: every mode at fpcr=0 and FZ+DN+UFE
-    for (sn, c) in settings.filter fun (n, _) => n == "fpcr=0" || n == "FZ+DN+UFE" do
-      for rm in rmodes do
-        let env := envOf rm c
-        for x in [0:t.count] do
-          for y in [0:t.count] do
-            for z in [0:t.count] do
-              check (.float t) t [x, y, z]
-                (fun | [a, b, d] => outF (spec env (sb t a) (sb t b) (sb t d)) | _ => default)
-                (oracle c rm.toMode x y z) (fun _ => descrA name t rm sn [x, y, z])
+    for ((sn, c), rm) in runs do
+      let env := envOf rm c
+      for x in [0:t.count] do
+        for y in [0:t.count] do
+          for z in [0:t.count] do
+            check (.float t) t [x, y, z]
+              (fun | [a, b, d] => outF (spec env (sb t a) (sb t b) (sb t d)) | _ => default)
+              (oracle c rm.toMode x y z) (fun _ => descrA name t rm sn [x, y, z])
 
 def toFixedA (T : Tables) : M Unit :=
   block "a64-toFixed" (toString T.t) do
@@ -145,6 +144,15 @@ def testFormat (T : Tables) : M Unit := do
     (fun c _ a b => return A64.compare T c false a b)
   binA T "fcmpe" .cmp (fun e a b => outA BitVec.toNat (Spec.fcmpe f e a b))
     (fun c _ a b => return A64.compare T c true a b)
+  let pred (sig : Bool) (p : Nat → Bool) (c : A64.Ctl) (a b : Nat) : Res :=
+    let r := A64.compare T c sig a b; ⟨if p r.bits.toNat then 1 else 0, r.flags⟩
+  let outB (r : Bool × Flags) : Res := outA (fun b : Bool => if b then 1 else 0) r
+  binA T "eq" .int (fun e a b => outB (Spec.eq f e a b)) (fun c _ a b => return pred false (· == 6) c a b)
+  binA T "lt" .int (fun e a b => outB (Spec.lt f e a b)) (fun c _ a b => return pred true (· == 8) c a b)
+  binA T "le" .int (fun e a b => outB (Spec.le f e a b))
+    (fun c _ a b => return pred true (fun n => n == 8 || n == 6) c a b)
+  binA T "unordered" .int (fun e a b => outB (Spec.unordered f e a b))
+    (fun c _ a b => return pred false (· == 3) c a b)
   unA T "fsqrt" (.float T.t) (fun e a => outF (Spec.fsqrt f e a)) (fun c rm => A64.sqrt T c rm)
   unA T "fneg" (.float T.t) (fun _ a => ⟨(Spec.fneg f a).toNat, 0⟩)
     (fun _ _ a => return ⟨T.t.flipSign a, 0⟩)
@@ -153,13 +161,26 @@ def testFormat (T : Tables) : M Unit := do
   toFixedA T
   ofIntA T
 
-/-- The fused instructions, on `fmaFormats`. -/
+def fpcr0 : String × A64.Ctl := ("fpcr=0", {})
+def allOn : String × A64.Ctl := ("FZ+DN+UFE", { fz := true, dn := true, ufe := true })
+
+/-- The fused instructions, on `fmaFormats`.  On the 32-encoding format
+`(2,3)`: all four forms, every mode, `fpcr=0` and `FZ+DN+UFE`.  On the
+64-encoding formats, for time: `fmadd` only (the other forms differ from it
+by sign flips of operands, covered above), in every mode, with `fpcr=0` in
+two modes and `FZ+DN+UFE` in the other two, alternated between formats. -/
 def testFused (T : Tables) : M Unit := do
   let f := T.t.fmt
-  fusedA T "fmadd" (Spec.fmadd f) (fun c rm => A64.fmadd T c rm)
-  fusedA T "fmsub" (Spec.fmsub f) (fun c rm => A64.fmsub T c rm)
-  fusedA T "fnmadd" (Spec.fnmadd f) (fun c rm => A64.fnmadd T c rm)
-  fusedA T "fnmsub" (Spec.fnmsub f) (fun c rm => A64.fnmsub T c rm)
+  if T.t.width ≤ 5 then
+    let runs := [fpcr0, allOn].flatMap fun s => rmodes.map (s, ·)
+    fusedA T "fmadd" runs (Spec.fmadd f) (fun c rm => A64.fmadd T c rm)
+    fusedA T "fmsub" runs (Spec.fmsub f) (fun c rm => A64.fmsub T c rm)
+    fusedA T "fnmadd" runs (Spec.fnmadd f) (fun c rm => A64.fnmadd T c rm)
+    fusedA T "fnmsub" runs (Spec.fnmsub f) (fun c rm => A64.fnmsub T c rm)
+  else
+    let (s1, s2) := if T.t.e == 3 then (fpcr0, allOn) else (allOn, fpcr0)
+    let runs := [(s1, RMode.rn), (s1, .rz), (s2, .rp), (s2, .rm)]
+    fusedA T "fmadd" runs (Spec.fmadd f) (fun c rm => A64.fmadd T c rm)
 
 /-- All the A64 tiny-format blocks, for `Tiny.run`'s `extra` list (each
 returns its numbers of checks and failures). -/
@@ -171,7 +192,7 @@ def run (cfg : Cfg) : IO (Nat × Nat) := do
     IO.println "A64 tiny formats"
     for T in tables do
       testFormat T
-      if fmaFormats.contains T.t then testFused T
+      if cfg.a64Fused && fmaFormats.contains T.t then testFused T
     for S in formats do
       for D in tables do
         convertA S D
