@@ -19,20 +19,20 @@ authors := ["Kim Morrison"]
 shortTitle := "lean-hardware-float"
 %%%
 
-An x86 or Arm floating point instruction that completes produces exactly one
-bit pattern and one set of sticky flags. These depend only on its inputs, the
-control register and the flags it starts with. IEEE 754 leaves a few choices
+An x86 or Arm floating point instruction produces a
+bit pattern and updates the sticky flags, or traps on an unmasked exception.
+The results depend only on its inputs, the
+control register and the initial values of the sticky flags. IEEE 754 leaves a few choices
 to the implementation. x86 and Arm make them differently, so the same C
 program can produce different bits on the two.
 
 [lean-hardware-float](https://github.com/kim-em/lean-hardware-float) is a bit-exact
-Lean 4 specification of IEEE 754 binary floating point on both. On x86-64 it
+Lean 4 specification of IEEE 754 binary floating point on both architectures. On x86-64 it
 models the scalar SSE, SSE2 and FMA3 instructions for arithmetic, square
 root, min and max, comparison and conversion, with MXCSR. On AArch64 it
 models the same groups of A64 scalar instructions, with FPCR and FPSR.
-Estimates and round-to-integral are out of scope on both. It specifies result
-bits, NaN payloads, zero signs and all the sticky flags. It depends only on
-Lean core and `Std`.
+Estimates and round-to-integral are out of scope on both. The library specifies result
+bits, NaN payloads, zero signs and all the sticky flags.
 
 # Structure of the library
 %%%
@@ -45,9 +45,12 @@ other choices. A few operations, such as min and max, are written
 separately for each architecture. Each architecture also has a reference
 implementation in integer arithmetic, proved equal to the specification.
 Proved `@[csimp]` lemmas make the compiled API run faster code. `#eval` and
-compiled programs are quick, and proofs still see the specification. On top
-sit a C11 Annex F view and the facts that verified assembly and verified C
-need.
+compiled programs are quick, and proofs still see the specification.
+
+Above these sit two more layers. One defines C's `double` and `float`
+operations on each architecture and proves they meet C11 Annex F. The other
+proves that the instruction sequences compilers emit for them, like
+`(uint64_t) d` on x86, compute the same results.
 
 ```
                   IEEEFloat  (architecture-neutral core)
