@@ -211,6 +211,37 @@ proves these facts for all inputs. See §20 of `docs/SPEC.md`.
 #guard AArch64Float.F32.toBF16With { fz := true } 0x00010000#32 == (0x0000#16, { denormal := true })
 ```
 
+*Alternative half precision on Arm.* Convert $`2^{17}` (`0x48000000`) to
+half precision. IEEE half overflows to infinity, `0x7C00`, and raises
+overflow and inexact. Setting `AHP` in the FPCR selects the alternative
+half format, which has no infinities. Its largest value is
+$`2^{17} - 2^{6}`, `0x7FFF`. The conversion saturates to it and raises
+invalid only. {name}`AArch64Float.fcvt_ahp_overflow` proves this for every
+finite input whose rounding reaches $`2^{17}`.
+
+```lean (name := outAHP)
+#eval AArch64Float.F32.toF16With .default 0x48000000#32
+#eval AArch64Float.F32.toF16With { ahp := true } 0x48000000#32
+```
+```leanOutput outAHP
+(0x7c00#16,
+ { invalid := false, denormal := false, divByZero := false, overflow := true, underflow := false, precision := true })
+```
+```leanOutput outAHP
+(0x7fff#16,
+ { invalid := true, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
+```
+```lean -show
+#guard AArch64Float.F32.toF16With .default 0x48000000#32 ==
+  (0x7C00#16, { overflow := true, precision := true })
+#guard AArch64Float.F32.toF16With { ahp := true } 0x48000000#32 == (0x7FFF#16, { invalid := true })
+```
+
+The FPCR controls only some instructions. {name}`AArch64Float.fadd_agree`
+shows that `fadd` reads the rounding mode, `DN`, `UFE` and the flush bit of
+its format, and nothing else. The hardware tests run all 64 combinations of
+the rounding mode, `FZ`, `FZ16`, `DN` and `AHP` on a Graviton4.
+
 # Main theorems
 %%%
 tag := "theorems"
