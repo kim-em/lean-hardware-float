@@ -16,9 +16,14 @@ assembler: the `FEAT_FP16` and `FEAT_BF16` encodings are `.inst` words.
 
 ## Commands
 
-One command per line on stdin, one reply line per command on stdout. All
-numbers are hexadecimal without `0x`. Blank lines and lines starting with
-`#` are ignored. Notices (CPU, missing features, trap support) go to stderr.
+One command per line on stdin, one reply line per command on stdout. Each
+reply is flushed as soon as it is written, so a client can keep the driver
+on a pipe and wait for each reply. Blank lines and lines starting with `#`
+are ignored. Notices (CPU, missing features, trap support) go to stderr.
+
+Every number is a complete hexadecimal token of 1 to 16 digits, without
+`0x`. A command with a malformed token, too few or too many fields, or a
+line over 511 characters gets `E bad-args`, and nothing runs.
 
 ```
 <op> <fpcr> <a> <b> <c> [<fpsr_in> [<pre>]]
@@ -63,7 +68,7 @@ Replies:
 | reply | meaning |
 |---|---|
 | `R <result> <fpsr>` | completed; `fpsr` is the whole FPSR read right after the instruction |
-| `F <reg> <dest> <fpsr> <cause>` | a trapped exception (SIGFPE). `reg` is `v0`, `x0` or `nzcv`, and `dest` is its contents in the signal frame (the low 64 bits for `v0`). `fpsr` is from the signal frame. `cause` is the `si_code`: `inv div ovf und res unk other` |
+| `F <reg> <dest> <fpsr> <cause>` | a trapped exception: a SIGFPE whose `si_code` is a floating-point code and whose saved PC is the stub's instruction under test. `reg` is `v0`, `x0` or `nzcv`, and `dest` is its contents in the signal frame (the low 64 bits for `v0`). `fpsr` is from the signal frame. `cause` is the `si_code`: `inv div ovf und res unk other` |
 | `U <reason> <op>` | not run, because this machine can't run it: `no-fp16`, `no-bf16`, or `traps` (a requested trap enable does not stick). A harness must count this as *not covered*, never as a pass or a mismatch |
 | `E <reason> <op> ...` | rejected, or an infrastructure failure: `unknown-op`, `bad-args`, `bad-fpcr`, `bad-fpsr`, `fpcr-readback`, `fpcr-restore` (the stub did not restore the caller's FPCR/FPSR) |
 
@@ -72,20 +77,32 @@ lacks.
 
 Other commands:
 
-- `cpu` gives `C midr=<MIDR_EL1> implementer=.. part=... variant=.
+- `cpu` gives `C cpu=<n> midr=<MIDR_EL1> implementer=.. part=... variant=.
   revision=. hwcap=.. hwcap2=.. fp=. fphp=. asimdhp=. bf16=. afp=.
   traps=<mask>(<names>)`. `MIDR_EL1` comes from
-  `/sys/devices/system/cpu/cpu0/regs/identification/midr_el1`, or failing
-  that from `/proc/cpuinfo`. The features come from
+  `/sys/devices/system/cpu/cpu<n>/regs/identification/midr_el1`, or failing
+  that from the `processor : <n>` block of `/proc/cpuinfo` (where
+  `CPU revision` is decimal). At startup the driver pins itself with
+  `sched_setaffinity` to the CPU it is running on, `<n>`, so the MIDR
+  and trap mask describe the CPU that runs every test. On a heterogeneous
+  machine, choose the core type with `taskset`. If pinning fails, `cpu=-1`
+  is shown with a notice, and the MIDR is cpu0's. The features come from
   `getauxval(AT_HWCAP/AT_HWCAP2)`.
 - `ops` gives `O <op> ...`, every op this CPU can run.
 - `traps` gives `T <mask>`, the FPCR trap enable bits that stick.
 - `sweep <op> <fpcr> <start> <count> <pre> [<fpsr_in>]` runs `op` with
-  `a` = `start` … `start+count-1` and `b` = `c` = 0. For each value it
-  writes a 16-byte little-endian record: the result (or the destination at
-  a trap) as `uint64`, the FPSR as `uint32`, and a status `uint32` (0 = ok,
-  1 = trap). This is the same format as the x86 `sweep`. A request that
-  can't run gets a single `U` or `E` line instead.
+  `a` = `start` … `start+count-1` and `b` = `c` = 0. If the request can
+  run, the driver writes the text line `S <count>` and then exactly
+  `count` 16-byte little-endian records, each holding:
+  - the result (or the destination at a trap), as `uint64`;
+  - the FPSR, as `uint32`;
+  - a status, as `uint32` (0 = ok, 1 = trap).
+
+  The record format is the same as the x86 `sweep`, which has no `S`
+  line. A request that can't run gets a single `U` or `E` line instead.
+  If an FPCR readback or restore check fails part-way, the driver reports
+  it on stderr and exits with status 3, so the client sees EOF before
+  `count` records.
 - `selfcheck`, or `a64float-hw --selfcheck` (which exits 1 on any
   failure), runs the known-answer cases below.
 
@@ -102,8 +119,16 @@ Other commands:
 That's 133 ops. The `_h` arithmetic and compares, the `h2w`/`h2x`
 conversions and `scvtf`/`ucvtf` to `h` need `FEAT_FP16` (`HWCAP_FPHP`).
 `bfcvt` needs `FEAT_BF16` (`HWCAP2_BF16`). Everything else, including every
-`fcvt`, needs only `FEAT_FP`. A missing feature skips only its own
-encodings, with a notice at startup, and they are omitted from `ops`.
+`fcvt`, needs only `FEAT_FP`. A missing `FEAT_FP16` or `FEAT_BF16` skips
+only its own encodings, with a notice at startup, and they are omitted from
+`ops`.
+
+`FEAT_FP` itself is a prerequisite. The first thing the driver does is
+check `HWCAP_FP`. If it is absent, the driver prints a message with
+`write(2)` and exits with status 2, before touching FPCR. The C library
+already assumes FP/SIMD on AArch64 Linux, so the driver does not promise
+to run without it. Only little-endian AArch64 is supported, and a
+big-endian build fails at compile time.
 
 ## FPCR and FPSR handling
 
@@ -122,13 +147,24 @@ values.
 
 ## Trapped exceptions
 
-Trapping is optional in the architecture. At startup the driver writes
-each trap enable on its own and keeps the ones that read back set. A
-command that requests a trap enable outside that set is answered
-`U traps` without being run. Where traps are supported, the SIGFPE handler
-reads the destination and FPSR from the signal frame (the `fpsimd_context`
-record and the general registers) and long-jumps back, after which the
-driver restores FPCR and FPSR.
+Trapping is optional in the architecture. At startup the driver installs
+its SIGFPE handler and unblocks SIGFPE (a launcher may pass it blocked);
+it exits if either call fails. It then writes each trap enable on its own
+and keeps the ones that read back set. A command that requests a trap
+enable outside that set is answered `U traps` without being run.
+
+Where traps are supported, the handler accepts a SIGFPE as the test's
+outcome only if all of these hold:
+- a stub is running;
+- `si_code` is one of the floating-point codes (`FPE_FLTDIV`, `OVF`,
+  `UND`, `RES`, `INV`, `UNK`);
+- the saved PC is that stub's `a64_<op>_insn`.
+
+It then reads the destination and FPSR from the signal frame (the
+`fpsimd_context` record and the general registers) and long-jumps back,
+after which the driver restores FPCR and FPSR. Any other SIGFPE, for
+example one sent with `kill` or one arriving between commands, is fatal:
+a message on stderr and exit status 4, never a reply.
 
 On Graviton4 (Neoverse V2, `MIDR_EL1` `0x410fd4f1`) no trap enable sticks,
 so trapping is unsupported there, and the SIGFPE path has not yet run on
@@ -136,7 +172,7 @@ hardware.
 
 ## Self-check
 
-The driver has 88 known-answer cases. Each expected result and FPSR value
+The driver has 89 known-answer cases. Each expected result and FPSR value
 was worked out by hand from the Arm ARM pseudocode (DDI 0487:
 `FPUnpackBase`, `FPProcessNaNs`/`FPProcessNaNs3`, `FPRoundBase`,
 `FPMulAdd`, `FPMin`/`FPMinNum`, `FPCompare`, `FPToFixed`, `FPConvert`,
@@ -190,10 +226,21 @@ The rest cover:
 - `x − x` in RM;
 - `fnmul` in RP (rounded, then negated);
 - FPSR accumulation;
-- four trap cases.
+- four trap cases;
+- the restoration of a nonzero caller state (case 89).
 
-A trap case expects a trap that leaves the preloaded destination. It is
-reported `UNSUPPORTED`, not `PASS`, where its trap enables don't stick.
+A trap case expects a trap that leaves the preloaded destination and
+reports the expected `si_code`: `FPE_FLTDIV` for the divide-by-zero case
+and `FPE_FLTINV` for the two invalid cases. It is reported `UNSUPPORTED`,
+not `PASS`, where its trap enables don't stick.
+
+Case 89 checks that the caller's state survives. It sets the caller's
+FPCR to RZ, `FZ`, `DN`, `AHP` and (with `FEAT_FP16`) `FZ16`, and the
+caller's FPSR to all six flags and `QC`. It then runs `fadd_s 3f800001
+33800000` with FPCR = 0 and FPSR = 0. This sum is a tie: it gives
+`3f800002` with `IXC` in RN, but `3f800001` under the caller's RZ. The
+case checks that result, and that the caller's FPCR and FPSR are unchanged
+afterwards.
 
 Output: one line per case, `K PASS|FAIL|SKIP|UNSUPPORTED <n> <what>: <op>
 fpcr=.. a=.. b=.. c=.. fpsr_in=.. -> <reply>[, expected <reply>]`, then

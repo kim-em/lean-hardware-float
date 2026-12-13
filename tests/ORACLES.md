@@ -351,27 +351,37 @@ Notes:
     a harness must count as not covered.  The encodings needing
     `FEAT_FP16`/`FEAT_BF16` are `.inst` words, and every build
     disassembles the stubs (`tests/hw/a64/check-encodings.sh`) to check
-    that each holds the instruction its name says.
+    that the stubs are exactly the 133 ops and that each holds the
+    instruction its name says.  `FEAT_FP` is a prerequisite (checked first;
+    exit 2 without it); only little-endian builds are accepted.
+  - Protocol robustness: every reply is flushed; tokens must be complete
+    hex numbers and the field count exact, else `E bad-args` and nothing
+    runs; a sweep is framed by an `S <count>` line before its records.
   - Trapped exceptions: at startup the driver writes each trap enable
     (`IOE DZE OFE UFE IXE IDE`) and keeps those that read back set.  A
     request for a trap enable that does not stick is answered `U traps`
     (unsupported), not run, and never counted as a pass.  Where traps
     stick, a trap is reported as `F <reg> <dest> <fpsr> <cause>` with the
     destination read from the signal frame (it is preloaded, so a write
-    is visible).  Graviton4 (Neoverse V2, `MIDR_EL1` `0x410fd4f1`):
+    is visible).  A SIGFPE counts only if a stub is active, `si_code` is
+    a floating-point code and the saved PC is the stub's instruction;
+    any other SIGFPE is fatal (exit 4).  SIGFPE is explicitly unblocked.  Graviton4 (Neoverse V2, `MIDR_EL1` `0x410fd4f1`):
     no trap enable sticks, so trapping is untested there.
-  - Every run records `MIDR_EL1` (implementer, part, variant, revision),
+  - The driver pins itself (`sched_setaffinity`) to the CPU it starts on,
+    and every run records that CPU's `MIDR_EL1` (implementer, part, variant, revision),
     `AT_HWCAP`/`AT_HWCAP2` and the decoded `fp fphp asimdhp bf16 afp`
     bits, and the trap-enable mask (`cpu`, and on stderr at startup).
-  - The known-answer self-check (`--selfcheck`, 88 cases: NaN selection
+  - The known-answer self-check (`--selfcheck`, 89 cases: NaN selection
     and the fused order, `0 × ∞ + qNaN`, `fmin`/`fminnm`, saturating and
     rounding conversions, `FZ`/`FZ16` flushing, tininess before rounding,
     `DN`, `fneg`/`fabs` of signalling NaNs, `AHP`, `fcvt` NaN widening and
     narrowing, `NZCV`, `bfcvt`, overflow, accumulation onto a nonzero
-    FPSR, and four trap cases) has its expected values worked out by hand
+    FPSR, four trap cases, and the restoration of a nonzero caller
+    FPCR/FPSR) has its expected values worked out by hand
     from the Arm ARM pseudocode; it compares result and FPSR exactly (for
-    trap cases, the unwritten destination).  On Graviton4 all 84
-    non-trap cases pass and the 4 trap cases are unsupported.
+    trap cases, the unwritten destination and the `si_code`).  On
+    Graviton4 all 85 non-trap cases pass and the 4 trap cases are
+    unsupported.
   - The Lean harness for AArch64 (PLAN.md milestone 12) is not written
     yet; until then the driver is checked only by its self-check.
 * **Known answers.** A few dozen hardware cases, each worked out by hand

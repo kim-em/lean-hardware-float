@@ -20,13 +20,22 @@
  *   ops        "O <op> <op> ..."   every op runnable on this CPU
  *   traps      "T <mask>"          FPCR trap-enable bits that stick
  *   sweep <op> <fpcr> <start> <count> <pre> [<fpsr_in>]
- *              binary records, as tests/hw/driver.c
+ *              "S <count>" then count binary 16-byte records (little-endian,
+ *              as tests/hw/driver.c), or a single U/E line
  *   selfcheck  run the built-in known-answer cases ("K ..." lines)
  *
+ * Every reply line is flushed at once, so a client may keep the driver on a
+ * pipe and wait for each reply.  Tokens must be complete hexadecimal
+ * numbers of at most 16 digits; anything else is "E bad-args".
+ *
  * Run with --selfcheck to run only the known-answer cases and exit with
- * status 1 if any fails.
+ * status 1 if any fails.  FEAT_FP is a prerequisite: without it the driver
+ * exits with status 2 at startup, before touching FPCR.  The process pins
+ * itself to the CPU it starts on, and reports that CPU's MIDR_EL1.
  */
 #define _GNU_SOURCE
+#include <errno.h>
+#include <sched.h>
 #include <setjmp.h>
 #include <signal.h>
 #include <stdint.h>
@@ -35,9 +44,13 @@
 #include <string.h>
 #include <sys/auxv.h>
 #include <ucontext.h>
+#include <unistd.h>
 
 #if !defined(__aarch64__)
 #error "tests/hw/a64 is the AArch64 driver; build tests/hw for x86-64"
+#endif
+#if defined(__AARCH64EB__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__)
+#error "tests/hw/a64 supports little-endian AArch64 only (ops.S and the sweep records assume it)"
 #endif
 
 /* Linux arm64 hwcap bits (arch/arm64/include/uapi/asm/hwcap.h), in case
@@ -129,22 +142,25 @@ static const char *const feat_name[] = { "fp", "no-fp16", "no-bf16" };
   F2I(X, fcvtps) F2I(X, fcvtpu)                                               \
   X(bfcvt, K_V, F_BF16)
 
-#define DECL(n, k, f) extern void a64_##n(struct a64_io *);
+#define DECL(n, k, f) extern void a64_##n(struct a64_io *); extern const char a64_##n##_insn[];
 OPS(DECL)
 
-struct entry { const char *name; stub_t fn; enum kind kind; enum feat feat; };
-#define ENT(n, k, f) { #n, a64_##n, k, f },
+/* insn: the address of the instruction under test (label a64_<op>_insn),
+ * the only PC at which a SIGFPE is accepted as this op's trap. */
+struct entry { const char *name; stub_t fn; const char *insn; enum kind kind; enum feat feat; };
+#define ENT(n, k, f) { #n, a64_##n, a64_##n##_insn, k, f },
 static const struct entry table[] = { OPS(ENT) };
 #define NTABLE (sizeof table / sizeof table[0])
 
 /* ---- CPU features ---- */
 
 static unsigned long hwcap, hwcap2;
-static int have_fp, have_fp16, have_bf16, have_afp;
+static int have_fp16, have_bf16, have_afp;
+static int run_cpu = -1;    /* the CPU this process is pinned to */
 static uint32_t trap_mask;  /* trap enable bits that stick when written */
 
 static int feat_ok(enum feat f) {
-  return f == F_FP ? have_fp : f == F_FP16 ? have_fp16 : have_bf16;
+  return f == F_FP ? 1 : f == F_FP16 ? have_fp16 : have_bf16;  /* FEAT_FP: checked at startup */
 }
 
 static inline uint64_t get_fpcr(void) {
@@ -187,9 +203,28 @@ static void trap_names(uint32_t m, char *buf, size_t n) {
   if (!buf[0]) snprintf(buf, n, "none");
 }
 
-/* MIDR_EL1 as Linux reports it: sysfs if present, else /proc/cpuinfo. */
-static uint64_t read_midr(void) {
-  FILE *f = fopen("/sys/devices/system/cpu/cpu0/regs/identification/midr_el1", "r");
+/* Pin the process to the CPU it is running on (within the affinity mask
+ * the launcher gave it), so that one MIDR and one trap mask describe every
+ * result.  Returns the CPU, or -1 (with a notice) if pinning failed. */
+static int pin_cpu(void) {
+  int cpu = sched_getcpu();
+  if (cpu < 0) return -1;
+  cpu_set_t set;
+  CPU_ZERO(&set);
+  CPU_SET(cpu, &set);
+  if (sched_setaffinity(0, sizeof set, &set) != 0) return -1;
+  /* the call migrates us if needed; confirm */
+  return sched_getcpu() == cpu ? cpu : -1;
+}
+
+/* MIDR_EL1 of CPU `cpu` as Linux reports it: sysfs if present, else the
+ * matching "processor" block of /proc/cpuinfo (revision in decimal, the
+ * other fields in hex, as Linux prints them). */
+static uint64_t read_midr(int cpu) {
+  char path[96];
+  snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/regs/identification/midr_el1",
+           cpu < 0 ? 0 : cpu);
+  FILE *f = fopen(path, "r");
   unsigned long long v = 0;
   if (f) {
     int ok = fscanf(f, "%llx", &v) == 1;
@@ -200,13 +235,15 @@ static uint64_t read_midr(void) {
   if (!f) return 0;
   char line[256];
   unsigned impl = 0, var = 0, part = 0, rev = 0, arch = 0xf, got = 0;
-  while (fgets(line, sizeof line, f) && got != 0x1f) {
+  int cur = -1, want = cpu < 0 ? 0 : cpu;
+  while (fgets(line, sizeof line, f)) {
     unsigned x;
+    if (sscanf(line, "processor : %u", &x) == 1) { if (cur == want) break; cur = (int)x; continue; }
+    if (cur != want) continue;
     if (sscanf(line, "CPU implementer : %x", &x) == 1) { impl = x; got |= 1; }
     else if (sscanf(line, "CPU variant : %x", &x) == 1) { var = x; got |= 2; }
     else if (sscanf(line, "CPU part : %x", &x) == 1) { part = x; got |= 4; }
-    else if (sscanf(line, "CPU revision : %x", &x) == 1) { rev = x; got |= 8; }
-    else if (sscanf(line, "CPU architecture : %u", &x) == 1) { (void)x; got |= 16; }
+    else if (sscanf(line, "CPU revision : %u", &x) == 1) { rev = x; got |= 8; }
   }
   fclose(f);
   if (!(got & 1)) return 0;
@@ -215,23 +252,24 @@ static uint64_t read_midr(void) {
 }
 
 static void print_cpu(FILE *out, const char *prefix) {
-  uint64_t midr = read_midr();
+  uint64_t midr = read_midr(run_cpu);
   char tn[64];
   trap_names(trap_mask, tn, sizeof tn);
   fprintf(out,
-          "%smidr=%llx implementer=%02x part=%03x variant=%x revision=%x "
-          "hwcap=%lx hwcap2=%lx fp=%d fphp=%d asimdhp=%d bf16=%d afp=%d "
+          "%scpu=%d midr=%llx implementer=%02x part=%03x variant=%x revision=%x "
+          "hwcap=%lx hwcap2=%lx fp=1 fphp=%d asimdhp=%d bf16=%d afp=%d "
           "traps=%04x(%s)\n",
-          prefix, (unsigned long long)midr, (unsigned)(midr >> 24) & 0xff,
+          prefix, run_cpu, (unsigned long long)midr, (unsigned)(midr >> 24) & 0xff,
           (unsigned)(midr >> 4) & 0xfff, (unsigned)(midr >> 20) & 0xf,
-          (unsigned)midr & 0xf, hwcap, hwcap2, have_fp, have_fp16,
+          (unsigned)midr & 0xf, hwcap, hwcap2, have_fp16,
           !!(hwcap & HWCAP_ASIMDHP), have_bf16, have_afp, trap_mask, tn);
 }
 
 static void startup_notices(void) {
   print_cpu(stderr, "a64float-hw: cpu ");
-  if (!have_fp)
-    fprintf(stderr, "a64float-hw: notice: FEAT_FP absent (no HWCAP_FP); every op is skipped\n");
+  if (run_cpu < 0)
+    fprintf(stderr, "a64float-hw: notice: could not pin to one CPU; the MIDR shown is cpu0's "
+                    "and may not be the CPU that runs every test\n");
   if (!have_fp16)
     fprintf(stderr, "a64float-hw: notice: FEAT_FP16 absent (no HWCAP_FPHP); skipping the "
                     "half-precision arithmetic, compares, half-source integer conversions "
@@ -262,11 +300,39 @@ static sigjmp_buf fault_env;
 static volatile uint64_t fault_dest, fault_fpsr;
 static volatile int fault_code;
 static volatile enum kind fault_kind;
+static const char *volatile fault_insn;  /* non-NULL while a stub runs */
 static uint64_t saved_fpcr, saved_fpsr;
 
+static int is_fp_trap_code(int code) {
+  switch (code) {
+  case FPE_FLTDIV: case FPE_FLTOVF: case FPE_FLTUND: case FPE_FLTRES: case FPE_FLTINV:
+#ifdef FPE_FLTUNK
+  case FPE_FLTUNK:
+#endif
+    return 1;
+  default: return 0;
+  }
+}
+
+static void die_signal(const char *msg) {
+  /* async-signal-safe: write(2) and _exit(2) only */
+  static const char pre[] = "a64float-hw: fatal: unexpected SIGFPE (";
+  if (write(2, pre, sizeof pre - 1) < 0 || write(2, msg, strlen(msg)) < 0 ||
+      write(2, "); no reply can be trusted\n", 27) < 0) _exit(4);
+  _exit(4);
+}
+
+/* A SIGFPE is a test outcome only if a stub is active, the code is a
+ * synchronous floating-point exception, sent by the kernel, and the saved
+ * PC is that stub's instruction under test.  Anything else is fatal: an
+ * oracle must not turn a stray signal into an answer. */
 static void on_sigfpe(int sig, siginfo_t *si, void *ctx) {
   (void)sig;
   ucontext_t *uc = (ucontext_t *)ctx;
+  const char *insn = fault_insn;
+  if (!insn) die_signal("no stub active");
+  if (si->si_code <= 0 || !is_fp_trap_code(si->si_code)) die_signal("not a floating-point trap code");
+  if ((uintptr_t)uc->uc_mcontext.pc != (uintptr_t)insn) die_signal("PC is not the instruction under test");
   const struct fpsimd_rec *fp = NULL;
   size_t off = 0, lim = sizeof uc->uc_mcontext.__reserved;
   while (off + sizeof(struct ctx_head) <= lim) {
@@ -280,6 +346,7 @@ static void on_sigfpe(int sig, siginfo_t *si, void *ctx) {
   if (fault_kind == K_X) fault_dest = uc->uc_mcontext.regs[0];
   else if (fault_kind == K_N) fault_dest = (uc->uc_mcontext.pstate >> 28) & 0xf;
   else fault_dest = fp ? (uint64_t)fp->vregs[0] : ~0ull;
+  fault_insn = NULL;
   siglongjmp(fault_env, 1);
 }
 
@@ -305,6 +372,16 @@ struct outcome {
   int code;          /* ST_FAULT: si_code */
 };
 
+/* Check that a request can run here; on failure fill in *o and return 1. */
+static int validate(const struct entry *e, uint64_t fpcr, uint64_t fpsr_in, struct outcome *o) {
+  if (!feat_ok(e->feat)) { o->st = ST_UNSUP; o->why = feat_name[e->feat]; return 1; }
+  if (fpcr & ~(uint64_t)FPCR_OK) { o->st = ST_ERR; o->why = "bad-fpcr"; return 1; }
+  if ((fpcr & FPCR_FZ16) && !have_fp16) { o->st = ST_UNSUP; o->why = "no-fp16"; return 1; }
+  if (fpsr_in & ~(uint64_t)FPSR_OK) { o->st = ST_ERR; o->why = "bad-fpsr"; return 1; }
+  if (fpcr & FPCR_TRAPS & ~(uint64_t)trap_mask) { o->st = ST_UNSUP; o->why = "traps"; return 1; }
+  return 0;
+}
+
 /* Validate a request and execute it.  Kept out of line, with its state in
  * statics, so that no caller locals live across sigsetjmp. */
 static __attribute__((noinline)) struct outcome execute(const struct entry *e, uint64_t fpcr,
@@ -313,18 +390,16 @@ static __attribute__((noinline)) struct outcome execute(const struct entry *e, u
   static struct a64_io io;
   static struct outcome o;
   memset(&o, 0, sizeof o);
-  if (!feat_ok(e->feat)) { o.st = ST_UNSUP; o.why = feat_name[e->feat]; return o; }
-  if (fpcr & ~(uint64_t)FPCR_OK) { o.st = ST_ERR; o.why = "bad-fpcr"; return o; }
-  if ((fpcr & FPCR_FZ16) && !have_fp16) { o.st = ST_UNSUP; o.why = "no-fp16"; return o; }
-  if (fpsr_in & ~(uint64_t)FPSR_OK) { o.st = ST_ERR; o.why = "bad-fpsr"; return o; }
-  if (fpcr & FPCR_TRAPS & ~(uint64_t)trap_mask) { o.st = ST_UNSUP; o.why = "traps"; return o; }
+  if (validate(e, fpcr, fpsr_in, &o)) return o;
   io.a = a; io.b = b; io.c = c; io.pre = pre; io.fpcr = fpcr; io.fpsr_in = fpsr_in;
   io.result = io.fpsr_out = io.fpcr_rb = 0;
   saved_fpcr = get_fpcr();
   saved_fpsr = get_fpsr();
   fault_kind = e->kind;
   if (sigsetjmp(fault_env, 1) == 0) {
+    fault_insn = e->insn;
     e->fn(&io);
+    fault_insn = NULL;
     o.st = ST_OK; o.result = io.result; o.fpsr = io.fpsr_out;
     if (get_fpcr() != saved_fpcr || get_fpsr() != saved_fpsr) {
       /* the stub must hand back the caller's FPCR and FPSR unchanged */
@@ -367,6 +442,7 @@ static void print_outcome(const struct entry *e, const struct outcome *o) {
       printf("E %s %s\n", o->why, e->name);
     break;
   }
+  fflush(stdout);
 }
 
 static const struct entry *lookup(const char *name) {
@@ -380,10 +456,14 @@ static const struct entry *lookup(const char *name) {
 static unsigned char sweep_buf[16 * 4096];
 static size_t sweep_k;
 
+static void put_le(unsigned char *p, uint64_t v, int n) {
+  for (int i = 0; i < n; i++) p[i] = (unsigned char)(v >> (8 * i));
+}
+
 static void sweep_emit(uint64_t r, uint32_t fpsr, uint32_t status) {
-  memcpy(sweep_buf + sweep_k, &r, 8);
-  memcpy(sweep_buf + sweep_k + 8, &fpsr, 4);
-  memcpy(sweep_buf + sweep_k + 12, &status, 4);
+  put_le(sweep_buf + sweep_k, r, 8);
+  put_le(sweep_buf + sweep_k + 8, fpsr, 4);
+  put_le(sweep_buf + sweep_k + 12, status, 4);
   sweep_k += 16;
   if (sweep_k == sizeof sweep_buf) { fwrite(sweep_buf, 1, sweep_k, stdout); sweep_k = 0; }
 }
@@ -394,7 +474,8 @@ static void sweep(const struct entry *e, uint64_t fpcr, uint64_t start, uint64_t
   for (uint64_t i = 0; i < count; i++) {
     struct outcome o = execute(e, fpcr, start + i, 0, 0, fpsr_in, pre);
     if (o.st != ST_OK && o.st != ST_FAULT) {
-      /* validated before the loop, so only a readback failure gets here */
+      /* validated before the loop, so only a readback or restore failure
+       * gets here; the stream is cut short, which a client sees as EOF */
       fprintf(stderr, "a64float-hw: sweep %s: %s at %llx\n", e->name, o.why,
               (unsigned long long)(start + i));
       exit(3);
@@ -422,7 +503,7 @@ struct kat {
   const char *what, *op;
   uint32_t fpcr;
   uint64_t a, b, c, fpsr_in, r, fpsr;
-  int fault;
+  int fault;   /* 0, or the si_code the trap must report */
 };
 static const struct kat kats[] = {
   /* NaN selection: signalling before quiet, first before second */
@@ -523,12 +604,42 @@ static const struct kat kats[] = {
   { "FPSR accumulates: all flags in, exact op", "fadd_s", RN, 0x3f800000, 0x3f800000, 0, 0x9f, 0x40000000, 0x9f, 0 },
   { "FPSR accumulates: IXC in, IOC added", "fsqrt_s", RN, 0xbf800000, 0, 0, FPSR_IXC, 0x7fc00000, FPSR_IXC | FPSR_IOC, 0 },
   /* trapped exceptions (only where the trap enables stick) */
-  { "trap DZE: fdiv(1,0), v0 unwritten", "fdiv_s", FPCR_DZE, 0x3f800000, 0x00000000, 0, 0, DEFAULT_PRE, 0, 1 },
-  { "trap IOE: fcvtzs(NaN), x0 unwritten", "fcvtzs_s2w", FPCR_IOE, 0x7fc00000, 0, 0, 0, DEFAULT_PRE, 0, 1 },
-  { "trap IOE: fcmpe(qNaN), NZCV unwritten", "fcmpe_s", FPCR_IOE, 0x7fc00000, 0x00000000, 0, 0, DEFAULT_PRE & 0xf, 0, 1 },
+  { "trap DZE: fdiv(1,0), v0 unwritten", "fdiv_s", FPCR_DZE, 0x3f800000, 0x00000000, 0, 0, DEFAULT_PRE, 0, FPE_FLTDIV },
+  { "trap IOE: fcvtzs(NaN), x0 unwritten", "fcvtzs_s2w", FPCR_IOE, 0x7fc00000, 0, 0, 0, DEFAULT_PRE, 0, FPE_FLTINV },
+  { "trap IOE: fcmpe(qNaN), NZCV unwritten", "fcmpe_s", FPCR_IOE, 0x7fc00000, 0x00000000, 0, 0, DEFAULT_PRE & 0xf, 0, FPE_FLTINV },
   { "FZ with UFE: the flush takes no trap", "fmul_s", FPCR_FZ | FPCR_UFE, 0x0d800001, 0x30800000, 0, 0, 0x00000000, FPSR_UFC, 0 },
 };
 #define NKATS (sizeof kats / sizeof kats[0])
+
+/* The caller's FPCR and FPSR survive an instruction run under different
+ * settings.  The caller state is nonzero (RZ, FZ, DN, AHP, and FZ16 where
+ * present; all cumulative flags and QC), and the instruction runs with
+ * FPCR = 0 and FPSR = 0: fadd_s(1+2^-23, 2^-24) is a tie, giving
+ * 3f800002 with IXC in RN, but 3f800001 under the caller's RZ, so the
+ * result also shows that the requested FPCR, not the caller's, applied.
+ * (execute() itself reports E fpcr-restore when the state changes; this
+ * case checks again from outside.) */
+static int restore_case(size_t n) {
+  const uint64_t cfpcr = RZ | FPCR_FZ | FPCR_DN | FPCR_AHP | (have_fp16 ? FPCR_FZ16 : 0);
+  const uint64_t cfpsr = 0x9f | FPSR_QC;
+  const struct entry *e = lookup("fadd_s");
+  uint64_t old_fpcr = get_fpcr(), old_fpsr = get_fpsr();
+  set_fpcr(cfpcr);
+  set_fpsr(cfpsr);
+  struct outcome o = execute(e, 0, 0x3f800001, 0x33800000, 0, 0, DEFAULT_PRE);
+  uint64_t after_fpcr = get_fpcr(), after_fpsr = get_fpsr();
+  set_fpcr(old_fpcr);
+  set_fpsr(old_fpsr);
+  int ok = o.st == ST_OK && o.result == 0x3f800002 && o.fpsr == FPSR_IXC &&
+           after_fpcr == cfpcr && after_fpsr == cfpsr;
+  printf("K %s %zu caller FPCR/FPSR restored: fadd_s fpcr=0 a=3f800001 b=33800000 with caller "
+         "fpcr=%llx fpsr=%llx -> %s %llx %llx, caller after fpcr=%llx fpsr=%llx%s\n",
+         ok ? "PASS" : "FAIL", n, (unsigned long long)cfpcr, (unsigned long long)cfpsr,
+         o.st == ST_OK ? "R" : (o.st == ST_ERR ? o.why : "?"), (unsigned long long)o.result,
+         (unsigned long long)o.fpsr, (unsigned long long)after_fpcr,
+         (unsigned long long)after_fpsr, ok ? "" : ", expected R 3f800002 10 and the caller state unchanged");
+  return ok;
+}
 
 static int selfcheck(void) {
   unsigned pass = 0, fail = 0, skip = 0, unsup = 0;
@@ -564,8 +675,9 @@ static int selfcheck(void) {
                (unsigned long long)o.fpsr);
     if (k->fault) {
       /* the FPSR on a trap is IMPLEMENTATION DEFINED in part; not compared */
-      ok = o.st == ST_FAULT && o.result == k->r;
-      snprintf(want, sizeof want, "F %s %llx *", kind_name[e->kind], (unsigned long long)k->r);
+      ok = o.st == ST_FAULT && o.result == k->r && o.code == k->fault;
+      snprintf(want, sizeof want, "F %s %llx * %s", kind_name[e->kind], (unsigned long long)k->r,
+               fpe_name(k->fault));
     } else {
       ok = o.st == ST_OK && o.result == k->r && o.fpsr == k->fpsr;
       snprintf(want, sizeof want, "R %llx %llx", (unsigned long long)k->r,
@@ -574,70 +686,153 @@ static int selfcheck(void) {
     if (ok) { printf("K PASS %zu %s: %s -> %s\n", i + 1, k->what, in, got); pass++; }
     else { printf("K FAIL %zu %s: %s -> %s, expected %s\n", i + 1, k->what, in, got, want); fail++; }
   }
+  if (restore_case(NKATS + 1)) pass++; else fail++;
   printf("K summary pass=%u fail=%u skip=%u unsupported=%u total=%zu\n", pass, fail, skip, unsup,
-         (size_t)NKATS);
+         (size_t)NKATS + 1);
   fflush(stdout);
   return fail == 0;
 }
 
 /* ---- main loop ---- */
 
-int main(int argc, char **argv) {
+/* FEAT_FP is a prerequisite.  This runs first in main, before any FPCR
+ * access, and reports with write(2) only.  (The C library itself assumes
+ * FP/SIMD on AArch64 Linux, so this is a clear diagnosis rather than a
+ * promise to run on such a machine.) */
+static void require_fp(void) {
   hwcap = getauxval(AT_HWCAP);
+  if (!(hwcap & HWCAP_FP)) {
+    static const char msg[] = "a64float-hw: FEAT_FP absent (no HWCAP_FP): the driver needs "
+                              "the floating-point unit; exiting\n";
+    if (write(2, msg, sizeof msg - 1) < 0) _exit(2);
+    _exit(2);
+  }
+}
+
+static void fatal(const char *what) {
+  fprintf(stderr, "a64float-hw: fatal: %s: %s\n", what, strerror(errno));
+  exit(4);
+}
+
+/* A complete hexadecimal token of 1 to 16 digits, no prefix. */
+static int parse_hex(const char *t, uint64_t *v) {
+  size_t n = strlen(t);
+  if (n == 0 || n > 16) return 0;
+  uint64_t x = 0;
+  for (size_t i = 0; i < n; i++) {
+    int c = (unsigned char)t[i], d;
+    if (c >= '0' && c <= '9') d = c - '0';
+    else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+    else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+    else return 0;
+    x = (x << 4) | (uint64_t)d;
+  }
+  *v = x;
+  return 1;
+}
+
+#define MAXTOK 8
+static int tokenize(char *line, char **tok) {
+  int n = 0;
+  char *save = NULL;
+  for (char *t = strtok_r(line, " \t\r\n", &save); t; t = strtok_r(NULL, " \t\r\n", &save)) {
+    if (n == MAXTOK) return MAXTOK + 1;
+    tok[n++] = t;
+  }
+  return n;
+}
+
+/* Parse tok[from .. n-1] as hex into v[]; 1 on success. */
+static int parse_all(char **tok, int from, int n, uint64_t *v) {
+  for (int i = from; i < n; i++)
+    if (!parse_hex(tok[i], &v[i - from])) return 0;
+  return 1;
+}
+
+static void reply(const char *fmt, const char *arg) {
+  printf(fmt, arg);
+  fflush(stdout);
+}
+
+int main(int argc, char **argv) {
+  require_fp();
   hwcap2 = getauxval(AT_HWCAP2);
-  have_fp = !!(hwcap & HWCAP_FP);
   have_fp16 = !!(hwcap & HWCAP_FPHP);
   have_bf16 = !!(hwcap2 & HWCAP2_BF16);
   have_afp = !!(hwcap2 & HWCAP2_AFP);
+  run_cpu = pin_cpu();
 
   struct sigaction sa;
   memset(&sa, 0, sizeof sa);
   sa.sa_sigaction = on_sigfpe;
   sa.sa_flags = SA_SIGINFO | SA_NODEFER;
   sigemptyset(&sa.sa_mask);
-  sigaction(SIGFPE, &sa, NULL);
+  if (sigaction(SIGFPE, &sa, NULL) != 0) fatal("sigaction(SIGFPE)");
+  sigset_t un;
+  sigemptyset(&un);
+  sigaddset(&un, SIGFPE);
+  if (sigprocmask(SIG_UNBLOCK, &un, NULL) != 0) fatal("sigprocmask(SIG_UNBLOCK, SIGFPE)");
   trap_mask = probe_traps();
   startup_notices();
 
   if (argc > 1) {
-    if (strcmp(argv[1], "--selfcheck") == 0) return selfcheck() ? 0 : 1;
+    if (argc == 2 && strcmp(argv[1], "--selfcheck") == 0) return selfcheck() ? 0 : 1;
     fprintf(stderr, "usage: %s [--selfcheck]   (commands on stdin; see README.md)\n", argv[0]);
     return 2;
   }
 
-  char line[512], op[64];
+  char line[512];
+  char *tok[MAXTOK];
   while (fgets(line, sizeof line, stdin)) {
-    if (line[0] == '\n' || line[0] == '#') continue;
-    unsigned long long fpcr = 0, a = 0, b = 0, c = 0, fpsr_in = 0, pre = DEFAULT_PRE;
-    int n = sscanf(line, "%63s %llx %llx %llx %llx %llx %llx", op, &fpcr, &a, &b, &c, &fpsr_in, &pre);
-    if (n < 1) continue;
-    if (strcmp(op, "cpu") == 0) { print_cpu(stdout, "C "); fflush(stdout); continue; }
-    if (strcmp(op, "traps") == 0) { printf("T %x\n", trap_mask); fflush(stdout); continue; }
-    if (strcmp(op, "selfcheck") == 0) { selfcheck(); continue; }
-    if (strcmp(op, "ops") == 0) {
-      printf("O");
-      for (size_t i = 0; i < NTABLE; i++)
-        if (feat_ok(table[i].feat)) printf(" %s", table[i].name);
-      printf("\n"); fflush(stdout); continue;
+    if (!strchr(line, '\n') && !feof(stdin)) {
+      /* overlong line: discard the rest, reject the command */
+      int ch;
+      while ((ch = getchar()) != EOF && ch != '\n') {}
+      reply("E bad-args %s\n", "line-too-long");
+      continue;
+    }
+    if (line[0] == '#') continue;
+    int n = tokenize(line, tok);
+    if (n == 0) continue;
+    const char *op = tok[0];
+    if (strcmp(op, "cpu") == 0 || strcmp(op, "traps") == 0 || strcmp(op, "ops") == 0 ||
+        strcmp(op, "selfcheck") == 0) {
+      if (n != 1) { reply("E bad-args %s\n", op); continue; }
+      if (op[0] == 'c') print_cpu(stdout, "C ");
+      else if (op[0] == 't') printf("T %x\n", trap_mask);
+      else if (op[0] == 's') selfcheck();
+      else {
+        printf("O");
+        for (size_t i = 0; i < NTABLE; i++)
+          if (feat_ok(table[i].feat)) printf(" %s", table[i].name);
+        printf("\n");
+      }
+      fflush(stdout);
+      continue;
     }
     if (strcmp(op, "sweep") == 0) {
-      char sop[64];
-      unsigned long long sfpcr, start, count, spre, sfpsr = 0;
-      int m = sscanf(line, "%*s %63s %llx %llx %llx %llx %llx", sop, &sfpcr, &start, &count, &spre, &sfpsr);
-      if (m < 5) { printf("E bad-args sweep\n"); fflush(stdout); continue; }
-      const struct entry *se = lookup(sop);
-      if (!se) { printf("E unknown-op %s\n", sop); fflush(stdout); continue; }
-      /* validate once, on the first operand, without emitting it */
-      struct outcome probe = execute(se, sfpcr, start, 0, 0, sfpsr, spre);
-      if (probe.st == ST_UNSUP || probe.st == ST_ERR) { print_outcome(se, &probe); fflush(stdout); continue; }
+      /* sweep <op> <fpcr> <start> <count> <pre> [<fpsr_in>] */
+      uint64_t v[6] = { 0 };
+      if (n < 6 || n > 7 || !parse_all(tok, 2, n, v)) { reply("E bad-args %s\n", "sweep"); continue; }
+      const struct entry *se = lookup(tok[1]);
+      if (!se) { reply("E unknown-op %s\n", tok[1]); continue; }
+      uint64_t sfpcr = v[0], start = v[1], count = v[2], spre = v[3], sfpsr = n == 7 ? v[4] : 0;
+      if (count && start + (count - 1) < start) { reply("E bad-args %s\n", "sweep"); continue; }
+      struct outcome chk;
+      memset(&chk, 0, sizeof chk);
+      if (validate(se, sfpcr, sfpsr, &chk)) { print_outcome(se, &chk); continue; }
+      printf("S %llx\n", (unsigned long long)count);
+      fflush(stdout);
       sweep(se, sfpcr, start, count, spre, sfpsr);
       fflush(stdout);
       continue;
     }
     const struct entry *e = lookup(op);
-    if (!e) { printf("E unknown-op %s\n", op); continue; }
-    if (n < 5) { printf("E bad-args %s\n", op); continue; }
-    struct outcome o = execute(e, fpcr, a, b, c, fpsr_in, pre);
+    if (!e) { reply("E unknown-op %s\n", op); continue; }
+    /* <op> <fpcr> <a> <b> <c> [<fpsr_in> [<pre>]] */
+    uint64_t v[6] = { 0, 0, 0, 0, 0, DEFAULT_PRE };
+    if (n < 5 || n > 7 || !parse_all(tok, 1, n, v)) { reply("E bad-args %s\n", op); continue; }
+    struct outcome o = execute(e, v[0], v[1], v[2], v[3], v[4], v[5]);
     print_outcome(e, &o);
   }
   return 0;
