@@ -114,3 +114,11 @@ srcDir = "tests/lean"
 name = "a64hwdiff"
 root = "X86FloatTest.A64HwDiffMain"
 srcDir = "tests/lean"
+
+# A64 bfcvt (single to bfloat16) against an independent oracle of the Arm
+# ARM's FPConvertBF: exhaustive sweeps of the library (`spec` mode) and of
+# the hardware through the A64 driver (`hw` mode).
+[[lean_exe]]
+name = "a64bfcvt"
+root = "X86FloatTest.A64BFCvtMain"
+srcDir = "tests/lean"
