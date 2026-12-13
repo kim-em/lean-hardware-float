@@ -836,6 +836,14 @@ example : (if Double.BinPermitted .div 0#64 0#64 0xFFF8000000000000#64 then 1 el
 end C
 end X86Float
 
+-- Dot notation on the core types for the x86 methods added after the split.
+namespace IEEEFloat.C.BinOp
+export X86Float.C.BinOp (eval_agree)
+end IEEEFloat.C.BinOp
+namespace IEEEFloat.C.UnOp
+export X86Float.C.UnOp (eval_agree)
+end IEEEFloat.C.UnOp
+
 -- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
 namespace IEEEFloat.C.BinOp.Permitted
 export X86Float.C.BinOp.Permitted (congr)
