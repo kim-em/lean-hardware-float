@@ -9,6 +9,10 @@ executable reference and fast implementations proved equal to it, the theory
 consumers need, and a C11 Annex F view.  See [`PLAN.md`](PLAN.md) for the
 full design and [`STATUS.md`](STATUS.md) for progress.
 
+**A guided tour**, with live Lean: the same computation on x86 and AArch64
+and where they differ bit for bit, theorems, literals, testing and axioms:
+<https://kim-em.github.io/lean-hardware-float/>.
+
 It is intended as the floating-point layer of an x86-64 instruction
 semantics (such as Kraken's) and of a C semantics, sharing one toolchain.
 
@@ -112,6 +116,22 @@ lake exe a64hwdiff --model ref --n 100000 --envs all   # one model in every non-
 ```
 
 Oracle contracts are in [`tests/ORACLES.md`](tests/ORACLES.md).
+
+### The tour page
+
+The tour is a [Verso](https://github.com/leanprover/verso) document,
+`site/Demo.lean`, in its own Lake package (`site/`), so Verso is never a
+dependency of the libraries. Its Lean blocks are elaborated, and their
+`#guard`s checked, and their printed outputs compared with the page's
+text, when it builds. Build and render it, from the repository root (so
+that elan picks the pinned toolchain), with
+
+```bash
+lake -d site exe demo-site --output _out    # the page: _out/html-single/index.html
+```
+
+The first build fetches and compiles Verso (a few minutes). The Pages
+workflow (`.github/workflows/pages.yml`) publishes it from `main`.
 
 ## Licence
 

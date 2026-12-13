@@ -8,3 +8,5 @@
 /tests/reflibs/floatlib-oracle/lake-manifest.json
 /tests/literals/strtod-oracle
 /tests/literals/strtod_oracle
+/site/.lake/
+/_out/
