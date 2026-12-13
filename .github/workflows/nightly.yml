@@ -54,7 +54,7 @@ jobs:
   hardware-a64-long:
     name: long AArch64 hardware differential run
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 300
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - name: Install elan
@@ -72,7 +72,7 @@ jobs:
             lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
       - name: Build
         run: make -C tests/hw/a64 && lake build a64hwdiff
-      - name: Long hardware run (10^7 random inputs per op in FPCR = 0)
+      - name: Long hardware run (10^8 random inputs per op in FPCR = 0)
         run: ./scripts/a64-hw-tests.sh nightly
 
   testfloat-long:

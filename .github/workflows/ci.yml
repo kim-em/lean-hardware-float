@@ -120,7 +120,7 @@ jobs:
   hardware-a64:
     name: AArch64 hardware differential tests
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - name: Install elan
@@ -140,7 +140,7 @@ jobs:
         run: make -C tests/hw/a64
       - name: Build harness
         run: lake build a64hwdiff
-      - name: Driver checks, CPU (MIDR_EL1, HWCAPs, traps), self-check; differential tests
+      - name: Driver checks, CPU (MIDR_EL1, HWCAPs, traps), self-check; differential tests (10^7 random inputs per op for ref)
         run: ./scripts/a64-hw-tests.sh ci
       - name: Fault injection
         run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host

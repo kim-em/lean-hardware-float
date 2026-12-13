@@ -458,10 +458,11 @@ Notes:
   - Runs: on Graviton4 (AWS c8g, `MIDR_EL1` `0x410fd4f1`, `fp16 bf16`,
     no `afp`, no trap enable sticks) through SSM, with the Lean toolchain
     and the sources copied in; in CI on the hosted arm64 runner
-    (`hardware-a64` job; `ci`: `ref` 2·10^5 random inputs per op in each
-    of the four `RMode` settings, `api` 5·10^4, `spec` 2·10^4, `host`
-    2·10^5, `kat`, and `ref` 2·10^4 per op in each of the 13 non-trap
-    settings; `nightly` 10^7 per op for `ref` in FPCR = 0).
+    (`hardware-a64` job; `ci`: `ref` 10^7 random inputs per op in
+    FPCR = 0 and 2·10^5 in each directed `RMode`, `api` 5·10^4 and
+    `spec` 2·10^4 in the four `RMode` settings, `host` 2·10^5, `kat`, and
+    `ref` 2·10^4 per op in each of the 13 non-trap settings; `nightly`
+    10^8 per op for `ref` in FPCR = 0 and larger budgets for the rest).
 * **A64 reference implementation against the specification.** `lake
   test` block `a64-ref` (`A64RefCheck.lean`) runs every op of the driver
   protocol through `spec`, `ref` and `api` without hardware, on the corpus

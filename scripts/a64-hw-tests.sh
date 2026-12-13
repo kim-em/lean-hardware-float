@@ -20,16 +20,16 @@
 #   known answers and bit examples (`kat`), and `ref` under every FPCR
 #   control setting that needs no trap support (`--envs all`).  Every run
 #   also checks the corpus (tests/lean/X86FloatTest/A64Gen.lean).
-#   Sample budget per op and setting: ci n=200000 for ref (8*10^5 per op
-#   over the four rounding modes); nightly n=10^7 for ref in FPCR = 0 (PLAN.md's
-#   10^7 random inputs per op; until the fast implementation of milestone 13
-#   this is too slow for every push).
+#   Sample budget per op and setting: ci n=10^7 for ref in FPCR = 0 (PLAN.md's
+#   10^7 random inputs per op in CI; about 30 minutes on 8 Graviton4 cores)
+#   and 2*10^5 in each directed rounding mode; nightly 10^8 in FPCR = 0 and
+#   10^6 in each directed mode, with larger budgets for the other models.
 set -euo pipefail
 mode=${1:-selfcheck}
 case "$mode" in
   selfcheck) ;;
-  ci) n=200000; nspec=20000; napi=50000; nhost=200000; nenv=20000 ;;
-  nightly) n=10000000; nspec=1000000; napi=1000000; nhost=10000000; nenv=200000 ;;
+  ci) n=10000000; ndir=200000; nspec=20000; napi=50000; nhost=200000; nenv=20000 ;;
+  nightly) n=100000000; ndir=1000000; nspec=1000000; napi=1000000; nhost=10000000; nenv=200000 ;;
   *) echo "usage: $0 [selfcheck|ci|nightly]"; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."
@@ -81,12 +81,8 @@ lake build -q a64hwdiff
 hw=.lake/build/bin/a64hwdiff
 st=0
 run() { echo "== a64hwdiff $*"; "$hw" --seed "$seed" --quiet "$@" || st=1; }
-if [[ $mode == nightly ]]; then
-  run --model ref --n "$n" --envs default
-  run --model ref --n 1000000 --envs rp,rm,rz
-else
-  run --model ref --n "$n" --envs default,rp,rm,rz
-fi
+run --model ref --n "$n" --envs default
+run --model ref --n "$ndir" --envs rp,rm,rz
 run --model api --n "$napi" --envs default,rp,rm,rz
 run --model spec --n "$nspec" --envs default,rp,rm,rz
 run --model host --n "$nhost"
