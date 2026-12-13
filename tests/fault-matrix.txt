@@ -132,7 +132,6 @@ a64hw-host | swap ulp zerosign | .lake/build/bin/a64hwdiff --model host --n 2000
 # oracle comparison on every operand stays clean.
 a64bfcvt-hw-hi | ulp nan flag | .lake/build/bin/a64bfcvt hw --fpcr c00000 --start 0x7F7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
 a64bfcvt-hw-edge | nan flag zerosign | .lake/build/bin/a64bfcvt hw --inputs edge --fpcr 3000000 --start 0x7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
-# The A64 exhaustive-sweep harness (`a64sweep`: the driver's binary
 # The A64 exhaustive-sweep harness (`a64sweep`: the binary
 # `sweep`/`sweep2` protocol, the operand counter, result and FPSR
 # comparison; the arm64 CI job) on small slices, one line per range so that

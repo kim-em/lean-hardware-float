@@ -563,6 +563,66 @@ Notes:
     `spec` 6, `api` 4, `host` 3.5, the grid: `ref` 15, `api` 3, `spec`
     2.5; the trap grid is skipped there), under the 300-minute job timeout and
     GitHub's 6-hour limit even at half the measured speed.
+* **A64 exhaustive sweeps.** `a64sweep`
+  (`tests/lean/X86FloatTest/A64Sweep.lean`, run by
+  `scripts/a64-sweep-tests.sh`) runs one A64 instruction on every input of
+  a range with the driver's binary `sweep` command (unary: the operand is
+  the index) or `sweep2` (half operand pairs: `a` = bits 0–15 of the
+  index, `b` = bits 16–31), one driver process per shard, and compares the
+  whole destination and the FPSR cumulative flags of every record (16
+  bytes: result, FPSR, status; FPSR starts at 0, no trap enabled).
+  Models: `api` (the default and the nightly choice: the compiled public
+  API `F16`/`F32`/`F64` `…With`, through the `@[csimp]` hooks into
+  `AArch64Float.Fast`, and under FPCR = 0 also the default projection,
+  for the integer conversions too),
+  `ref` (`AArch64Float.Ref.EnvOps`) and `spec`.  Exit status: 0 pass,
+  1 mismatches, 2 usage (a range outside the source width or empty),
+  3 infrastructure (driver missing, short output, any byte after the
+  advertised records, a `U`/`E` reply to an op the driver advertises), so
+  a misconfigured shard cannot count as coverage; 77 skipped (a `SKIP`
+  line, nothing checked) when the driver's `cpu`/`ops` replies say the CPU
+  lacks the op (`bfcvt` without FEAT_BF16, the half ops or `FZ16` without
+  FEAT_FP16).  The driver's `cpu` line (MIDR, HWCAPs) is printed with
+  every run and kept in the script's logs; `a64-sweep-tests.sh` reports
+  skipped sweeps separately from passes, validates the `nightly` shard
+  and slice bounds and rejects a selection that schedules no sweep.  The
+  rules are checked on any machine against a stand-in driver
+  (`scripts/a64sweep-fixture-test.sh`, CI job `build`).  `--fault` applies the
+  A64 fault variants of `a64hwdiff` (`applyFault`: no `swap` on unary
+  ops, `ulp` only on finite and integer results, `nan` only on NaN
+  results).
+  - The sweeps (`a64-sweep-tests.sh list`): the binary32 unary
+    instructions `fsqrt`, `fcvt` to double and to half, `fcvtzs`/`fcvtzu`
+    to `W` and `X`, `scvtf`/`ucvtf` from `W`, and `bfcvt`, on all 2^32
+    inputs in FPCR = 0 (10 sweeps); every operand pair of the native half
+    instructions `fadd fsub fmul fdiv fnmul fmin fmax fminnm fmaxnm fcmp
+    fcmpe` in each of the four `RMode` settings (44 sweeps of 2^32); and
+    every input of the half unary instructions (`fsqrt fneg fabs`, `fcvt`
+    to single and double, the 20 float-to-integer forms) in the four
+    `RMode` settings and with `FZ16`, `FZ`, `DN` and `FZ` with `FZ16`.
+  - binary16 and bfloat16 against the specification: the x86 half sweeps
+    (`halftest`, above) already check the format-generic arithmetic
+    (`Ref` and `Spec` at binary16 and bfloat16 against an independent
+    integer oracle in every mode); the A64-specific behaviour (tininess
+    before rounding, `FZ16`, the A64 NaN rules, `bfcvt`) is covered by the
+    hardware sweeps above through the API, which is proved equal to the
+    specification.
+  - Runs: the exhaustive coverage is the nightly CI job (`a64-sweeps`,
+    `ubuntu-24.04-arm`): 16 shards of each sweep's range, a quarter of the
+    sweeps a night (`<slice> 4`), so the whole set every four nights.
+    One-off evidence (milestone 13, Graviton4, 8 vCPUs, `--shards 8`,
+    model `api`): 21 of the 54 sweeps in full (the ten binary32 unary
+    sweeps and the eleven binary16 pair sweeps in round to nearest), 2^32
+    cases each, 0 mismatches.
+  - Sizing, measured on Graviton4 with 8 driver processes: a 2^32 sweep
+    takes 742–1000 s for most ops, about 2000 s for `fminnm`/`fmaxnm`
+    (more operands take the reference path) and `fcvtzs`/`fcvtzu` (out of
+    range inputs saturate through the reference path); the 21 sweeps
+    took 6.8 h, the whole set projects to 16.4 h, i.e. 131 vCPU-hours.
+    A nightly shard (1/16 of the range of 13 or 14 sweeps) is about
+    2 vCPU-hours: about 30 minutes on the 4-vCPU arm64 runner at the
+    Graviton4's per-core speed, about an hour at half of it, under the
+    300-minute timeout.
 * **A64 `bfcvt`** (PLAN.md, milestone 16).  `bfcvt` is the only A64
   bfloat16 instruction in scope: its operand is binary32, so its whole
   input space is the 2^32 binary32 patterns, and there are no bfloat16
@@ -638,66 +698,6 @@ Notes:
     the library predictions on every 16th operand; skipped without
     `FEAT_BF16`).  No `swap`
     (one operand).
-* **A64 exhaustive sweeps.** `a64sweep`
-  (`tests/lean/X86FloatTest/A64Sweep.lean`, run by
-  `scripts/a64-sweep-tests.sh`) runs one A64 instruction on every input of
-  a range with the driver's binary `sweep` command (unary: the operand is
-  the index) or `sweep2` (half operand pairs: `a` = bits 0–15 of the
-  index, `b` = bits 16–31), one driver process per shard, and compares the
-  whole destination and the FPSR cumulative flags of every record (16
-  bytes: result, FPSR, status; FPSR starts at 0, no trap enabled).
-  Models: `api` (the default and the nightly choice: the compiled public
-  API `F16`/`F32`/`F64` `…With`, through the `@[csimp]` hooks into
-  `AArch64Float.Fast`, and under FPCR = 0 also the default projection,
-  for the integer conversions too),
-  `ref` (`AArch64Float.Ref.EnvOps`) and `spec`.  Exit status: 0 pass,
-  1 mismatches, 2 usage (a range outside the source width or empty),
-  3 infrastructure (driver missing, short output, any byte after the
-  advertised records, a `U`/`E` reply to an op the driver advertises), so
-  a misconfigured shard cannot count as coverage; 77 skipped (a `SKIP`
-  line, nothing checked) when the driver's `cpu`/`ops` replies say the CPU
-  lacks the op (`bfcvt` without FEAT_BF16, the half ops or `FZ16` without
-  FEAT_FP16).  The driver's `cpu` line (MIDR, HWCAPs) is printed with
-  every run and kept in the script's logs; `a64-sweep-tests.sh` reports
-  skipped sweeps separately from passes, validates the `nightly` shard
-  and slice bounds and rejects a selection that schedules no sweep.  The
-  rules are checked on any machine against a stand-in driver
-  (`scripts/a64sweep-fixture-test.sh`, CI job `build`).  `--fault` applies the
-  A64 fault variants of `a64hwdiff` (`applyFault`: no `swap` on unary
-  ops, `ulp` only on finite and integer results, `nan` only on NaN
-  results).
-  - The sweeps (`a64-sweep-tests.sh list`): the binary32 unary
-    instructions `fsqrt`, `fcvt` to double and to half, `fcvtzs`/`fcvtzu`
-    to `W` and `X`, `scvtf`/`ucvtf` from `W`, and `bfcvt`, on all 2^32
-    inputs in FPCR = 0 (10 sweeps); every operand pair of the native half
-    instructions `fadd fsub fmul fdiv fnmul fmin fmax fminnm fmaxnm fcmp
-    fcmpe` in each of the four `RMode` settings (44 sweeps of 2^32); and
-    every input of the half unary instructions (`fsqrt fneg fabs`, `fcvt`
-    to single and double, the 20 float-to-integer forms) in the four
-    `RMode` settings and with `FZ16`, `FZ`, `DN` and `FZ` with `FZ16`.
-  - binary16 and bfloat16 against the specification: the x86 half sweeps
-    (`halftest`, above) already check the format-generic arithmetic
-    (`Ref` and `Spec` at binary16 and bfloat16 against an independent
-    integer oracle in every mode); the A64-specific behaviour (tininess
-    before rounding, `FZ16`, the A64 NaN rules, `bfcvt`) is covered by the
-    hardware sweeps above through the API, which is proved equal to the
-    specification.
-  - Runs: the exhaustive coverage is the nightly CI job (`a64-sweeps`,
-    `ubuntu-24.04-arm`): 16 shards of each sweep's range, a quarter of the
-    sweeps a night (`<slice> 4`), so the whole set every four nights.
-    One-off evidence (milestone 13, Graviton4, 8 vCPUs, `--shards 8`,
-    model `api`): 21 of the 54 sweeps in full (the ten binary32 unary
-    sweeps and the eleven binary16 pair sweeps in round to nearest), 2^32
-    cases each, 0 mismatches.
-  - Sizing, measured on Graviton4 with 8 driver processes: a 2^32 sweep
-    takes 742–1000 s for most ops, about 2000 s for `fminnm`/`fmaxnm`
-    (more operands take the reference path) and `fcvtzs`/`fcvtzu` (out of
-    range inputs saturate through the reference path); the 21 sweeps
-    took 6.8 h, the whole set projects to 16.4 h, i.e. 131 vCPU-hours.
-    A nightly shard (1/16 of the range of 13 or 14 sweeps) is about
-    2 vCPU-hours: about 30 minutes on the 4-vCPU arm64 runner at the
-    Graviton4's per-core speed, about an hour at half of it, under the
-    300-minute timeout.
 * **A64 reference implementation against the specification.** `lake
   test` block `a64-ref` (`A64RefCheck.lean`) runs every op of the driver
   protocol through `spec`, `ref` and `api` without hardware, on the corpus
