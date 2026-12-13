@@ -53,10 +53,13 @@ Non-module files may import it as before.
   operand permits anything (C11 F.2.1). A same-format conversion is the
   identity. `fmin`/`fmax` of `−0` and `+0` permit either zero. `-x` and
   `fabs` are exact. Otherwise (arithmetic, `sqrt`, `fma`, conversions,
-  `fmin`/`fmax`) the result is the x86 result, or any *quiet* NaN when that
-  is a NaN (`QuietRel`; IEEE 754-2019 §6.2.1 quiet-bit encoding, as on x86).
-  They come with evaluation functions `eval`, `eval_permitted` (resting on
-  `X86Float/Theory/QuietNaN.lean`), `permitted_iff`, `Permitted.congr`
+  `fmin`/`fmax`) the result is the target-independent reference result
+  (`IEEEFloat.C.BinOp.ref` and the rest), or any *quiet* NaN when that is a
+  NaN (`QuietRel`; IEEE 754-2019 §6.2.1 quiet-bit encoding, as on x86).
+  They come with evaluation functions `eval`, `eval_agree` (the x86 results
+  agree with the reference), `eval_permitted` (resting also on
+  `X86Float/Theory/QuietNaN.lean`), `permitted_iff` (which now takes
+  `f.WF`), `Permitted.congr`
   (compositional under `NaNRel` on non-signalling operands, except for
   `-x`/`fabs`/same-format conversions), `Double/Single.x86_permitted`, and
   decidable format-specialised predicates (`Double.BinPermitted`, …,
@@ -110,7 +113,7 @@ Non-module files may import it as before.
   - `IEEEFloat.Policy` (NaN rules, `fmaZeroInfQNaN`, tininess,
     `denormalOperand`, per-format input and output flushing, `intInvalid`)
     and the generic operations `IEEEFloat.Spec.add sub mul div sqrt fma
-    convert ofInt toInt`. `X86Float.x86Policy` is the first instance; the
+    convert ofInt toInt` (the fields are listed in `docs/SPEC.md` §16). `X86Float.x86Policy` is the first instance; the
     x86 `Spec` operations are the generic ones at `x86Policy`, each equal by
     `rfl` to its pre-generic definition in `X86Float.Legacy`
     (`Spec.add_eq_legacy`, …, `Spec.cvtt_eq_legacy`).
@@ -122,19 +125,43 @@ Non-module files may import it as before.
   - `IEEEFloat.Fast.roundCoreWith`, the fast rounding core under a policy's
     tininess, exact-tiny underflow and output flushing, proved equal to
     `Policy.roundBits` (`roundCoreWith_eq`); at x86 it is `roundCore`.
-  - The Annex F permitted-result predicates in the core
-    (`IEEEFloat.C.BinOp.PermittedBy` and the rest, relative to an evaluation
-    function); `X86Float.C.BinOp.Permitted` and the rest are the x86
-    instances. The x86 register encodings (`Spec.Cmp.rflags`, MXCSR
-    `Flags.toNat`/`ofNat`) stay in `X86Float`.
+  - Policy-aware comparisons in the core: `IEEEFloat.Spec.compare P f
+    signaling a b` (unpacking with input flushing, the IEEE invalid rules,
+    the policy's denormal flag) and `Spec.eq`, `lt`, `le`, `unordered`; the
+    x86 `ucomi`/`comi`/`eq`/`lt`/`le`/`unordered` are their `x86Policy`
+    instances by `rfl`.
+  - Policy-generic reference operations in the core (`IEEEFloat.Ref.add P`,
+    …, `ofInt P`), proved equal to the generic specification for every
+    policy (`div_eq`/`sqrt_eq` assume NaN rules that answer for every NaN
+    operand); the x86 reference operations are their `x86Policy` instances
+    by `rfl`.
+  - The Annex F contract in the core, against a target-independent
+    reference (`IEEEFloat.C.refPolicy`, `C.fmin`/`fmax`/`copysign`):
+    `IEEEFloat.C.BinOp.Permitted`, `UnOp.Permitted`, `FmaPermitted`,
+    `ConvertPermitted`, `CopysignPermitted` (exact, NaNs included) and
+    `ToIntPermitted` (truncation; invalid and an unspecified value for NaN,
+    infinity or out of range). `IEEEFloat/C/Conformance.lean` reduces the
+    proof that an architecture's results are permitted to its policy
+    rounding as the reference does (`Policy.SameRounding`,
+    `IEEEFloat/Theory/PolicyBits.lean`); x86: `eval_agree`,
+    `eval_permitted`, `x86_permitted`, `annexF_permitted`, with negative
+    tests (raw `minsd 1.0, qNaN` is not a permitted `fmin`). The x86
+    register encodings (`Spec.Cmp.rflags`, MXCSR `Flags.toNat`/`ofNat`)
+    stay in `X86Float`.
   - `Spec.add_eq_frozen`, …: the x86 operations equal copies over frozen
-    helpers (`X86Float.Legacy.Frozen`), pinning the pre-split bits.
+    helpers (`X86Float.Legacy.Frozen`, rounding included), pinning the
+    pre-split bits; `FrozenCheck` (run by `scripts/audit.sh`) pins the
+    shared encoding layer it still uses against the pre-split declarations.
   - Policy independence (`IEEEFloat.Theory.PolicyIndependence`): two
     policies that differ only in lawful NaN rules agree on non-NaN operands
     whenever the result is not a NaN (`Spec.add_indep`, `sub_indep`,
     `mul_indep`, `div_indep`, `sqrt_indep`, `fma_indep`), and always for
     `convert` of a non-NaN operand, `ofInt` and `toInt`; at x86,
     `x86Policy_nan_lawful` and `add_x86_indep`, …, `convert_x86_indep`.
+    Result bits alone need only `Policy.SameRounding` (`Spec.add_bits`, …).
+  - Literal conversion in a core-only program uses the exact bounded
+    algorithm (`@[csimp]` in `IEEEFloat`), so huge exponents are fast
+    without `X86Float`.
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
@@ -191,7 +218,10 @@ Non-module files may import it as before.
 - The core is the `IEEEFloat` library. `import X86Float` still exposes
   every old `X86Float` name, resolving uniquely to the same declaration
   (an alias where it moved to the core), including the equation lemmas
-  (`X86Float.round.eq_1`, `….eq_def`) of the baseline; dot notation on the
+  (`X86Float.round.eq_1`, `….eq_def`) of the baseline and those Lean
+  generates on first use (`X86Float.Bits.cls.eq_1`; an `eq_def` of a moved
+  definition is an x86 theorem with the core statement, so `unfold`
+  behaves as before); dot notation on the
   moved types still finds the x86 methods (`f.intWide_of_lt`,
   `c.rflags_zf`, `fl.toNat`, `op.Permitted`), through generated aliases in
   the core type namespaces. `scripts/audit.sh` checks both
