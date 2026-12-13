@@ -371,6 +371,16 @@ Non-module files may import it as before.
   V2) found no mismatches: every binary32 operand in RN, RP, RM and RZ,
   the 2^25 edge operands in 15 FPCR settings, and `a64hwdiff --ops bfcvt`
   in every non-trap setting (no trap enable sticks on Graviton4).
+- Milestone 14 (the full FPCR/FPSR environment) is on branch
+  `m14-aarch64-env`: the environment theorems
+  (`AArch64Float/Theory/Env.lean`; `…Env_noTraps` for every API operation
+  in `Theory/EnvAPI.lean`; docs/SPEC.md §18), the AHP conversions in
+  integer arithmetic (`AArch64Float/RefAHP.lean`, installed by `@[csimp]`
+  and checked by the audit's `A64AHPCheck`), and hardware testing on
+  Graviton4 in all 64 non-trap FPCR settings (`--envs all`) plus 16
+  trap-enable settings (`--envs traps`, all `U traps` there: no enable
+  sticks), with the trap-reply rule checked against the specification in
+  `a64-ref`; fault line `a64hw-ahp`.
 
 ## Waiting on
 

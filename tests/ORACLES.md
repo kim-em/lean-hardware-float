@@ -522,20 +522,25 @@ Notes:
     (`hardware-a64` job; `ci`: `ref` 10^7 random inputs per op in
     FPCR = 0 and 2·10^5 in each directed `RMode`, `api` 5·10^4 and
     `spec` 2·10^4 in the four `RMode` settings, `host` 2·10^5, `kat`, and
-    `ref` 2·10^4 per op in each of the 13 non-trap settings; `nightly`,
-    in six shards with distinct seeds, `ref` 6·10^7 per op in FPCR = 0 and
-    6·10^6 in each directed `RMode`, `api` 6·10^5 and `spec` 1.2·10^6 in
-    the four `RMode` settings, `host` 6·10^6, and `ref` 6·10^5 in each
-    non-trap setting).
+    `ref` 2000 per op in each of the 64 non-trap settings with `api` and
+    `spec` 500 there (random inputs only), and `ref` 1000 in each trap
+    setting; `nightly`, in six shards with distinct seeds, `ref` 6·10^7
+    per op in FPCR = 0 and 6·10^6 in each directed `RMode`, `api` 6·10^5
+    and `spec` 1.2·10^6 in the four `RMode` settings, `host` 6·10^6,
+    `ref` 2·10^5 in each of the 64 non-trap settings, `api` and `spec`
+    3·10^4 there, and `ref` 6·10^4 in each trap setting).
   - Sizing, measured on Graviton4 (133 ops, random inputs only, FPCR = 0,
     `--jobs` workers): `ref` 93 000 commands per second on 1 core,
     370 000 on 4, 705 000 on 8 (linear); on 4 cores `spec` 290 000, `api`
     229 000, `host` 637 000 driver commands (of which 14% are in its
-    contract), `ref` over the 13 settings 358 000.  So on a 4-vCPU arm64
-    runner `ci` takes about 70 minutes (60 of them `ref` in FPCR = 0), and
-    a nightly shard about 100 minutes (`ref` FPCR = 0: 60, directed: 18,
-    `spec` 6, `api` 4, `host` 3.5, settings 8), under the 300-minute job
-    timeout and GitHub's 6-hour limit even at half the measured speed.
+    contract), `ref` over the 13 settings of milestone 12 358 000; `ref`
+    over the 64-setting grid 690 000 on 8 cores (874 431 616 commands,
+    corpus included, in 21 minutes).  So on a 4-vCPU arm64 runner `ci`
+    takes about 72 minutes (60 of them `ref` in FPCR = 0, the grid 2), and
+    a nightly shard about 115 minutes (`ref` FPCR = 0: 60, directed: 18,
+    `spec` 6, `api` 4, `host` 3.5, the grid: `ref` 15, `api` 3, `spec`
+    2.5, the trap settings 1), under the 300-minute job timeout and
+    GitHub's 6-hour limit even at half the measured speed.
 * **A64 `bfcvt`** (PLAN.md, milestone 16).  `bfcvt` is the only A64
   bfloat16 instruction in scope: its operand is binary32, so its whole
   input space is the 2^32 binary32 patterns, and there are no bfloat16
