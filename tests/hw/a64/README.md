@@ -169,7 +169,13 @@ a message on stderr and exit status 4, never a reply.
 
 On Graviton4 (Neoverse V2, `MIDR_EL1` `0x410fd4f1`) no trap enable sticks,
 so trapping is unsupported there, and the SIGFPE path has not yet run on
-hardware.
+hardware. The harness checks a trap reply against the specification's
+permitted trap states (`TrapPermit.allows`: destination unwritten, FPSR
+gains only raised flags, and a `cause` that a permitted syndrome can name,
+or `unk`); `lake test` block `a64-ref` checks that rule on replies
+generated from the specification under every `TrapImpl`, and the
+stand-in driver's `traps-ok`/`traps-trap` modes check that trap settings
+are run and checked on a machine whose enables stick.
 
 ## Self-check
 
@@ -256,8 +262,10 @@ reference implementation, the default), `spec`, `api` (the compiled public
 API), `host` (Lean `Float`/`Float32` on the machine) or `kat` (the
 self-check's known answers, the docs/SPEC.md §18 bit examples and
 operand-swapped twins). Options: `--model`, `--n` (random inputs per op and
-setting), `--seed`, `--ops a,b,…`, `--envs default,rp,…|all` (named FPCR
-settings; `all` is every setting that needs no trap support), `--no-corpus`,
+setting), `--seed`, `--ops a,b,…`, `--envs default,rp,…|all|traps` (named FPCR
+settings; `all` is the 64 settings that need no trap support, each `RMode`
+with each combination of `FZ`, `FZ16`, `DN`, `AHP`, named like
+`rz-fz-dn-ahp`; `traps` is the 16 trap-enable settings), `--no-corpus`,
 `--no-fpsr-in`, `--batch`, `--jobs` (cells run at once; default the CPU
 count), `--driver`, `--fault`, `--quiet`.
 `scripts/a64-hw-tests.sh ci|nightly` runs it after the checks above; the

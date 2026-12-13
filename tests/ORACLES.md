@@ -460,11 +460,40 @@ Notes:
     halves, which must be ignored).  A quarter of the commands start
     from a random nonzero FPSR, so accumulation onto the starting flags
     is checked.
-  - Settings (`--envs`): `default` (FPCR = 0), `rp rm rz`, `fz fz16 dn ahp`
-    and the combinations `fz-fz16 fz-dn dn-ahp fz-rm fz-fz16-dn-ahp-rz`
-    (`--envs all` selects these 13), and the trap enables `ioe dze ofe ufe
-    ixe ide fz-ufe fz-ide-ioe`, whose commands are answered `U traps` on
-    hardware where they do not stick and counted as `uncovered`.
+  - Settings (`--envs`): the grid of the 64 settings that need no trap
+    support, each `RMode` with each combination of `FZ`, `FZ16`, `DN`
+    and `AHP`, named by the `RMode` (none for `RN`) and the set controls
+    in the order `fz fz16 dn ahp` (`default`, `rp`, `fz-dn`,
+    `rz-fz-fz16-dn-ahp`, …; `--envs all` or `grid` selects them), the
+    aliases `fz-rm` and `fz-fz16-dn-ahp-rz`, and 16 trap settings
+    (`--envs traps`: each of `ioe dze ofe ufe ixe ide`, all six
+    `all-traps`, and combinations with the other controls such as
+    `fz-ufe`, `fz-ide-ioe`, `rz-fz-dn-all-traps`, `ahp-ioe-ufe`), whose
+    commands are answered `U traps` on hardware where they do not stick
+    and counted as `uncovered`. The corpus adds, for conversions to half,
+    the AHP boundaries (`ahpBoundaryArgs`: the IEEE half overflow
+    threshold, `2^16`, the AHP largest magnitude and overflow threshold,
+    `2^17`, and neighbours).
+  - Trap replies, on hardware that takes traps: the destination must keep
+    its preload, FPSR must keep the starting flags and gain only flags the
+    operation raises, and the signal's cause must be one the syndrome of
+    a permitted trap can name (`TrapPermit.causeOk`): a permitted syndrome
+    holds the first enabled exception in the pseudocode's order and only
+    enabled ones (`Outcome.Permitted`), and the kernel names the first of
+    IOF, DZF, OFF, UFF, IXF in it, or gives `FPE_FLTUNK` (`unk`) when the
+    syndrome is not valid (`TFV = 0`) or holds only IDF. So a named
+    exception `b` is accepted iff it is enabled and raised and `b` is the
+    first, or the first is IDF, or `b` ranks above
+    the first in that order; `unk` is accepted for any trap. No available
+    machine takes floating-point traps (Graviton4: no enable sticks), so
+    `lake test` block `a64-ref` checks the comparator on fixed synthetic
+    replies and on replies generated from the specification: 3000 random
+    commands under random settings with trap enables, every trapping one
+    under all eight `TrapImpl`s, as the driver would reply (accepted), and
+    with the destination written, an unraised flag added or a cause not
+    enabled (rejected); and the stand-in driver's `traps-ok` and
+    `traps-trap` modes (trap enables stick) check that trap settings are
+    then run and checked, and an unpermitted trap is a mismatch.
   - Coverage (`budgetMet`): every op the driver advertises must meet its
     random-input budget in every selected setting: each random command is
     compared, or not run because a requested trap enable does not stick
