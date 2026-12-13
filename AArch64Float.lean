@@ -19,6 +19,7 @@ public import AArch64Float.C
 public import AArch64Float.C.Permitted
 public import AArch64Float.Consumer
 public import AArch64Float.C.NaNRel
+public import AArch64Float.Theory.BFCvt
 
 @[expose] public section
 
@@ -43,5 +44,7 @@ following the Arm Architecture Reference Manual's pseudocode (DDI 0487):
 * `AArch64Float.C`: the C view on A64 (`Double`/`Single`), the proofs that
   its results are permitted by the core C contract
   (`AArch64Float/C/Permitted.lean`), and the single-instruction consumer
-  facts (`AArch64Float.Consumer`).
+  facts (`AArch64Float.Consumer`);
+* `AArch64Float/Theory/BFCvt.lean`: `bfcvt` and the FPCR (the controls it
+  reads, `FZ`, `DN`, rounding, flags and traps).
 -/
