@@ -13,14 +13,15 @@
 #      every non-trap FPCR setting (`--envs all`: default, rp rm rz, fz fz16
 #      dn ahp and the combinations), the specification (`spec`) in the four
 #      RMode settings, the known answers (`kat`), and the trap settings
-#      (`ioe ufe ofe ixe ide fz-ufe fz-ide-ioe`; reported `uncovered` where
-#      the trap enables do not stick, as on Graviton);
+#      (`ioe ufe ofe ixe ide fz-ufe fz-ide-ioe`, only those whose enables
+#      stick in the driver's `traps` mask; the rest, all of them on
+#      Graviton4, are logged as skipped);
 #   3. `a64bfcvt hw --inputs edge` (the 2^25 operands with exponent field
 #      0 or 255: zeros, subnormals, infinities and NaNs, the only operands
 #      on which FZ and DN act) against the FPConvertBF oracle in the four
 #      RMode settings with each of FZ, DN, FZ+DN, and with FZ16, AHP and
 #      everything at once (which must change nothing), the library (`api`)
-#      on every 64th operand: 19 sweeps;
+#      on every 64th operand: 15 sweeps;
 #   4. `a64bfcvt hw` over all 2^32 operands against the oracle in RP, RM,
 #      RZ and RN (RN is also milestone 13's `a64sweep --op bfcvt`), the
 #      library on every 4096th operand.
