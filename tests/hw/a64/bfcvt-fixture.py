@@ -8,7 +8,10 @@
 # transcription of FPConvertBF (Arm ARM, DDI 0487) for the default trap
 # setting, used only to drive the harness.  A64_BF_FIXTURE selects a
 # defect: ok (default), wrong (one result in 4096 off by one), short (the
-# stream stops early), trap (one record reports a trap).
+# stream stops early), extra (one byte after the last record), trap (one
+# record reports a trap), nobf16 (the cpu reply has bf16=0 and sweep gives
+# U no-bf16).  It also answers cpu (bf16=1 unless nobf16) and traps (T 0,
+# as on Graviton4).
 import os, struct, sys
 
 mode = os.environ.get("A64_BF_FIXTURE", "ok")
@@ -56,7 +59,16 @@ def bfcvt(fpcr, a):
 out = sys.stdout.buffer
 for line in sys.stdin:
     t = line.split()
-    if len(t) == 6 and t[0] == "sweep" and t[1] == "bfcvt":
+    if t == ["cpu"]:
+        out.write(b"C fixture bf16=%d traps=0000()\n" % (0 if mode == "nobf16" else 1))
+        out.flush()
+    elif t == ["traps"]:
+        out.write(b"T 0\n")
+        out.flush()
+    elif len(t) == 6 and t[0] == "sweep" and t[1] == "bfcvt" and mode == "nobf16":
+        out.write(b"U no-bf16 bfcvt\n")
+        out.flush()
+    elif len(t) == 6 and t[0] == "sweep" and t[1] == "bfcvt":
         fpcr, start, count = int(t[2], 16), int(t[3], 16), int(t[4], 16)
         out.write(b"S %x\n" % count)
         buf = bytearray()
@@ -70,6 +82,8 @@ for line in sys.stdin:
             if mode == "trap" and i == count // 2:
                 r, st = int(t[5], 16), 1
             buf += struct.pack("<QII", r, fl, st)
+        if mode == "extra":
+            buf += b"\0"
         out.write(bytes(buf))
         out.flush()
     else:

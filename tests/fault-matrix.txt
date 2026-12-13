@@ -122,8 +122,10 @@ a64hw-env | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model ref -
 a64hw-kat | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model kat --no-corpus --n 0 --quiet
 a64hw-host | swap ulp zerosign | .lake/build/bin/a64hwdiff --model host --n 2000 --quiet
 # The same two slices of bfcvt on the hardware (a64bfcvt hw, the driver
-# tests/hw/a64, FEAT_BF16; the arm64 CI job), the fault applied to the
-# predictions (the oracle on every operand, the API on every 16th).
+# tests/hw/a64; the arm64 CI job; SKIP, exit 77, without FEAT_BF16).  The
+# fault is applied only to the library predictions (the API on every 16th
+# operand), so it is detected through the library comparison alone; the
+# oracle comparison on every operand stays clean.
 a64bfcvt-hw-hi | ulp nan flag | .lake/build/bin/a64bfcvt hw --fpcr c00000 --start 0x7F7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
 a64bfcvt-hw-edge | nan flag zerosign | .lake/build/bin/a64bfcvt hw --inputs edge --fpcr 3000000 --start 0x7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
 # TestFloat with tininess before rounding against the A64 specification and

@@ -547,26 +547,37 @@ Notes:
     (measured on an x86 build host: `api` and `ref` 3.3 µs, `spec` 4.9 µs,
     `api` under FPCR = 0 8.7 µs since it also checks the default
     projection), so
-    one 2^32 sweep is about 4 core-hours and the night's set about 21
-    core-hours, 8 shards of about 40 minutes on a 4-core runner.  Too slow
+    one 2^32 sweep is about 4 core-hours (10.4 under FPCR = 0) and the
+    night's set about 27 core-hours, 8 shards of about 50 minutes on a
+    4-core runner.  Too slow
     for every push, so it is nightly; with milestone 13's fast `bfcvt`
     behind the API the same sweeps become much cheaper.
   - `a64bfcvt hw` (the driver's binary `sweep bfcvt`, one driver process
     per shard): the hardware against the oracle on every record (whole
     64-bit destination, FPSR flags, trap status), and against the library
-    on every `--lib-stride`-th operand.  `scripts/a64-bfcvt-hw.sh` runs it
+    on every `--lib-stride`-th operand; exactly the declared number of
+    records must arrive (fewer, or any byte after them, is an
+    infrastructure error, exit 3), and a CPU without `FEAT_BF16` gives
+    `SKIP`, exit 77.  `--fault` mutates only the library predictions (the
+    oracle's stay clean), so the hardware fault lines detect faults through
+    the library comparison alone.  `scripts/a64-bfcvt-hw.sh` runs it
     on an AArch64 host with `FEAT_BF16`: `a64hwdiff --ops bfcvt` in every
     non-trap setting (`ref`), the four `RMode` settings (`spec`, `api`), the
-    known answers and the trap settings; the edge set in 15 settings; all
+    known answers and the trap settings whose enables stick (the driver's
+    `traps` mask; none on Graviton4, so that run is logged as skipped);
+    the edge set in 15 settings; all
     2^32 operands in RP, RM, RZ and RN (RN is also milestone 13's
     `a64sweep --op bfcvt`, against the API).  `tests/hw/a64/bfcvt-fixture.py`
     is a stand-in for the driver's `sweep bfcvt` (not an oracle), for
-    testing the harness on any machine.
+    testing the harness on any machine (defects `wrong short extra trap
+    nobf16`).
   - Fault lines: `a64-bfcvt` (`ulp nan flag zerosign`), `a64bfcvt-hi`
     (`ulp nan flag`: the largest finites in RZ, infinity, the first NaNs),
     `a64bfcvt-edge` (`nan flag zerosign`: flushed subnormals and default
     NaNs under `FZ`+`DN`), and the same two slices on hardware
-    (`a64bfcvt-hw-hi`, `a64bfcvt-hw-edge`, the arm64 job).  No `swap`
+    (`a64bfcvt-hw-hi`, `a64bfcvt-hw-edge`, the arm64 job, the fault on
+    the library predictions on every 16th operand; skipped without
+    `FEAT_BF16`).  No `swap`
     (one operand).
 * **A64 reference implementation against the specification.** `lake
   test` block `a64-ref` (`A64RefCheck.lean`) runs every op of the driver

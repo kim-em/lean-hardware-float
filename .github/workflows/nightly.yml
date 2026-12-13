@@ -230,9 +230,10 @@ jobs:
     # every binary32 operand in the four RMode settings and with all trap
     # enables (5 sweeps of 2^32), and every zero, subnormal, infinity and
     # NaN operand under FZ, DN, FZ16, AHP and the trap enables (24 sweeps
-    # of 2^25): about 21 core-hours at 3.3 us per operand (the reference
-    # implementation behind the API), so 8 shards of about 40 minutes on a
-    # 4-core runner.
+    # of 2^25): about 27 core-hours at 3.3 us per operand (the reference
+    # implementation behind the API) and 8.7 us under FPCR = 0 (the
+    # default-environment API is checked too), so 8 shards of about 50
+    # minutes on a 4-core runner.
     name: exhaustive A64 bfcvt sweeps (shard ${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
     timeout-minutes: 150

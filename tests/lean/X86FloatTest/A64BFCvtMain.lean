@@ -26,14 +26,18 @@ open X86FloatTest.A64.BFOracle (Out)
   model on every `K`-th index.  No trap enable may be set (the sweep
   starts with FPSR = 0 and treats a trap as a mismatch).
 
-`--fault` applies a fault variant (`ulp nan flag zerosign`) to the model
-under test: the library model in `spec` mode; in `hw` mode, the
-predictions compared with the hardware (the oracle's, and the library's on
-the stride).
+`--fault` applies a fault variant (`ulp nan flag zerosign`) to the library
+model under test, in both modes.  In `hw` mode the oracle's predictions
+stay unmodified, so a fault is detected only through the library
+comparison on the stride, and `--fault` needs `--lib-stride K > 0`.
+
+In `hw` mode a CPU without FEAT_BF16 (no `bf16=1` in the driver's `cpu`
+reply) gives a `SKIP` line and exit status 77.
 
 Every run ends with a line `TOTAL … checked=<n> failures=<n>`.  Exit
 status: 0 pass, 1 mismatches, 2 usage, 3 infrastructure (driver missing,
-short output, a `U`/`E` reply, fewer records than requested).
+short output, a `U`/`E` reply, fewer or more records than requested), 77
+skipped (`hw` without FEAT_BF16).
 -/
 
 /-- One driver process: `sweep bfcvt <fpcr> <start> <count> <pre>`, every
@@ -70,7 +74,7 @@ def hwRange (driver : String) (fpcr : Nat) (fault : FaultKind) (lib : Option (Na
       let fpsr := (readU32 pending (16 * k + 8)).toNat
       let status := (readU32 pending (16 * k + 12)).toNat
       let a := start + i
-      let e := faultOut fault fpcr (BFOracle.eval fpcr a)
+      let e := BFOracle.eval fpcr a
       let hw : Out := if status != 0 then .trap 0 fpsr else .ok r (fpsr &&& 0x9F)
       let libBad : Option Out := match lib with
         | some g => if stride > 0 && a % stride == 0 then
@@ -92,6 +96,15 @@ def hwRange (driver : String) (fpcr : Nat) (fault : FaultKind) (lib : Option (Na
     let chunk ← child.stdout.read (16 * 65536)
     if chunk.isEmpty then break
     pending := pending ++ chunk
+  -- exactly `count` records: nothing may follow them before EOF
+  let mut extra := pending.size
+  if i ≥ count then
+    repeat
+      let chunk ← child.stdout.read 65536
+      if chunk.isEmpty then break
+      extra := extra + chunk.size
+  if extra > 0 then
+    res := { res with log := res.log.push s!"ERROR: driver sent {extra} bytes after the {i} records" }
   let code ← child.wait
   if i < count || code != 0 then
     res := { res with log := res.log.push s!"ERROR: driver exited {code} after {i} of {count} records" }
@@ -154,7 +167,17 @@ where mainCore (args : List String) : IO UInt32 := do
     if fpcr &&& trapBits != 0 then
       IO.eprintln "a64bfcvt: hw: trap enables are not swept (the sweep treats a trap as a mismatch)"
       return 2
+    if fault != .none && stride == 0 then
+      IO.eprintln "a64bfcvt: hw: --fault applies to the library model, so it needs --lib-stride K > 0"
+      return 2
     let driver := get "driver" ".lake/hw/a64float-hw"
+    let cpu ← IO.Process.output { cmd := driver } (some "cpu\n")
+    if cpu.exitCode != 0 || !cpu.stdout.startsWith "C " then
+      IO.eprintln s!"a64bfcvt: driver {driver} did not answer `cpu` (exit {cpu.exitCode}): {cpu.stderr}"
+      return 3
+    if !((cpu.stdout.trimAscii.toString ++ " ").splitOn " ").contains "bf16=1" then
+      IO.println s!"SKIP a64bfcvt hw: no FEAT_BF16 on this CPU ({cpu.stdout.trimAscii})"
+      return 77
     let lib := if stride > 0 then some (model fpcr) else none
     -- shard the index range, then split each shard into contiguous operand ranges
     let per := (count + shards - 1) / shards

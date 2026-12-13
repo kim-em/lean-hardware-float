@@ -88,8 +88,23 @@ run ref-envs .lake/build/bin/a64hwdiff --model ref --ops bfcvt --envs all --n 20
 run spec-rmode .lake/build/bin/a64hwdiff --model spec --ops bfcvt --envs default,rp,rm,rz --n 20000 --jobs "$cores"
 run api-rmode .lake/build/bin/a64hwdiff --model api --ops bfcvt --envs default,rp,rm,rz --n 50000 --jobs "$cores"
 run kat .lake/build/bin/a64hwdiff --model kat --ops bfcvt --no-corpus --n 0
-# trap settings: `uncovered` (U traps) where the enables do not stick
-run traps .lake/build/bin/a64hwdiff --model ref --ops bfcvt --envs ioe,ufe,ofe,ixe,ide,fz-ufe,fz-ide-ioe --n 2000 --jobs "$cores"
+# trap settings: only those whose enables stick on this CPU (the driver's
+# `traps` mask; a64hwdiff fails a selection with nothing to compare, and
+# Graviton4 keeps no trap enable), the rest logged as skipped
+mask=$(echo traps | "$drv" 2>/dev/null | awk '$1 == "T" { print $2 }')
+[[ -n "$mask" ]] || { echo "a64-bfcvt-hw: no reply to the driver traps query" >&2; fail 3; mask=0; }
+trap_envs=()
+for te in ioe:100 ufe:800 ofe:400 ixe:1000 ide:8000 fz-ufe:800 fz-ide-ioe:8100; do
+  bits=$(( 0x${te#*:} ))
+  if (( (0x$mask & bits) == bits )); then trap_envs+=("${te%%:*}")
+  else echo "  [traps] skip ${te%%:*}: trap enables $(printf %x $bits) do not stick (mask $mask)"; fi
+done
+if (( ${#trap_envs[@]} > 0 )); then
+  envs=$(IFS=,; echo "${trap_envs[*]}")
+  run traps .lake/build/bin/a64hwdiff --model ref --ops bfcvt --envs "$envs" --n 2000 --jobs "$cores"
+else
+  echo "  [traps] skip: no requested trap enable sticks on this CPU (mask $mask)"
+fi
 
 echo "== 3. edge operands (zeros, subnormals, infinities, NaNs) ($(elapsed) s)"
 for rm in 0 400000 800000 c00000; do

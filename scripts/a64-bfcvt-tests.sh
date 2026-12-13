@@ -27,9 +27,11 @@
 # hooks), api-env, ref or spec.
 # Environment: CORES (default nproc): parallel tasks per sweep.
 # Cost (tests/ORACLES.md): with the reference implementation behind the
-# API, about 3.3 us per operand on one core, so a 2^32 sweep is about
-# 4 core-hours and one night's set (5 sweeps of 2^32, 24 of 2^25) about
-# 21 core-hours: 8 shards of about 40 minutes on a 4-core runner.
+# API, about 3.3 us per operand on one core (a 2^32 sweep about 4
+# core-hours), and 8.7 us under FPCR = 0, where api also checks the
+# default-environment API (about 10.4 core-hours); one night's set (5
+# sweeps of 2^32, 24 of 2^25) is about 27 core-hours: 8 shards of about
+# 50 minutes on a 4-core runner.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:?usage: a64-bfcvt-tests.sh nightly <shard> <nshards> [model] | one <fpcr> <all|edge> [model] | list}
