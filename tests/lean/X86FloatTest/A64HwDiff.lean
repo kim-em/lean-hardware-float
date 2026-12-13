@@ -75,6 +75,9 @@ structure Config where
   quiet : Bool := false
   /-- Random commands with a random nonzero starting FPSR (`randFpsr`). -/
   fpsrIn : Bool := true
+  /-- Op-and-setting cells run at once (each holds one batch and one
+  driver process); `0`: the number of CPUs (`nproc`). -/
+  jobs : Nat := 0
 
 structure Tally where
   checked : Nat := 0
@@ -145,7 +148,7 @@ def run (cfg : Config) : IO UInt32 := do
   IO.println s!"traps: {toHex (← trapMask cfg.driver)}"
   IO.println s!"model={cfg.modelName} fault={cfg.fault.name} seed={cfg.seed} n={cfg.n} \
     envs={",".intercalate (cfg.envs.map (·.1))}"
-  let mut jobs : Array (AOp × (String × Nat) × Task (Except IO.Error Tally)) := #[]
+  let mut cellsTodo : Array (AOp × (String × Nat) × Array Cmd) := #[]
   for op in opTable do
     if let some sel := cfg.ops then
       if !sel.contains op.name then continue
@@ -156,12 +159,33 @@ def run (cfg : Config) : IO UInt32 := do
     for env in cfg.envs do
       let extra := if firstEnv then entry.extraCmds op else #[]
       firstEnv := false
-      let task ← IO.asTask (runOpEnv cfg entry op env extra) (prio := .dedicated)
-      jobs := jobs.push (op, env, task)
+      cellsTodo := cellsTodo.push (op, env, extra)
+  -- A fixed pool of workers takes the cells in order, so memory and driver
+  -- processes stay bounded whatever the number of ops and settings.
+  let nWorkers ← if cfg.jobs != 0 then pure cfg.jobs else do
+    let o ← IO.Process.output { cmd := "nproc" }
+    pure ((o.stdout.trimAscii.toString.toNat?).getD 4)
+  let next ← IO.mkRef 0
+  let results ← IO.mkRef (Array.replicate cellsTodo.size (none : Option Tally))
+  let worker : IO Unit := do
+    repeat
+      let i ← next.modifyGet fun i => (i, i + 1)
+      if h : i < cellsTodo.size then
+        let (op, env, extra) := cellsTodo[i]
+        let t ← runOpEnv cfg entry op env extra
+        results.modify (·.set! i (some t))
+      else break
+  let mut workers : Array (Task (Except IO.Error Unit)) := #[]
+  for _ in [0:max 1 (min nWorkers cellsTodo.size)] do
+    workers := workers.push (← IO.asTask worker (prio := .dedicated))
+  for w in workers do
+    IO.ofExcept w.get
+  let results ← results.get
   let mut total : Tally := {}
   let mut cells : List (String × String × Tally) := []
-  for (op, env, task) in jobs do
-    let t ← IO.ofExcept task.get
+  for h : i in [0:cellsTodo.size] do
+    let (op, env, _) := cellsTodo[i]
+    let some t := results[i]! | throw (IO.userError s!"internal: no result for {op.name} {env.1}")
     for l in t.log do IO.println l
     cells := (op.name, env.1, t) :: cells
     if !cfg.quiet && (t.checked > 0 || t.uncovered > 0) then
@@ -221,6 +245,9 @@ def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :
   | "--no-corpus" :: r => parseArgs r { cfg with corpus := false }
   | "--no-fpsr-in" :: r => parseArgs r { cfg with fpsrIn := false }
   | "--quiet" :: r => parseArgs r { cfg with quiet := true }
+  | "--jobs" :: v :: r => match v.toNat? with
+    | some n => parseArgs r { cfg with jobs := n }
+    | none => .error s!"bad --jobs {v}"
   | a :: _ => .error s!"unknown argument {a}"
 
 end X86FloatTest.A64

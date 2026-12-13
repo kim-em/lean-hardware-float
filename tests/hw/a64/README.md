@@ -258,6 +258,7 @@ self-check's known answers, the docs/SPEC.md §18 bit examples and
 operand-swapped twins). Options: `--model`, `--n` (random inputs per op and
 setting), `--seed`, `--ops a,b,…`, `--envs default,rp,…|all` (named FPCR
 settings; `all` is every setting that needs no trap support), `--no-corpus`,
-`--no-fpsr-in`, `--batch`, `--driver`, `--fault`, `--quiet`.
+`--no-fpsr-in`, `--batch`, `--jobs` (cells run at once; default the CPU
+count), `--driver`, `--fault`, `--quiet`.
 `scripts/a64-hw-tests.sh ci|nightly` runs it after the checks above; the
 oracle contract is in `tests/ORACLES.md` (*AArch64 hardware*).

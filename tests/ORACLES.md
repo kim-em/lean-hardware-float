@@ -421,8 +421,9 @@ Notes:
   - The Lean harness, `lake exe a64hwdiff`
     (`tests/lean/X86FloatTest/A64HwDiff.lean`, run by
     `scripts/a64-hw-tests.sh ci|nightly` after the driver checks), sends
-    commands to the driver in batches (one driver process per batch,
-    batches run in parallel) and compares every reply with a model: the
+    commands to the driver in batches (one driver process per batch;
+    a fixed pool of `--jobs` workers, default the CPU count, takes the
+    op-and-setting cells in turn, so memory stays bounded) and compares every reply with a model: the
     whole 64-bit destination and the whole FPSR, or for a trap the
     register named, its preload and the FPSR.  Models
     (`A64HwModels.lean`): `spec` (`AArch64Float.EnvOps`), `ref`
