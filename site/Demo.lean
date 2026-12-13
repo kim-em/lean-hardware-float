@@ -303,8 +303,7 @@ compiled API run other code. On A64 that code is, for now, the reference
 implementation itself.
 Here are the statements of a few more. The integer reference implementations
 are the specifications, and the compiled API runs other code, by proved
-`@[csimp]` lemmas, through fast implementations proved equal to the
-reference ones:
+`@[csimp]` lemmas:
 
 ```lean (name := out5)
 #check @X86Float.Ref.add_eq_spec
@@ -468,10 +467,10 @@ unsigned Annex F conversions). `lake test` measures the compiled API from a down
 `module` against the reference implementation: on an AMD EPYC 9R14, x86
 `F64.add` runs at about 2.5 million calls per second, about 20 times the
 integer reference, which is itself proved equal to the specification. The
-AArch64 API compiles to its own fast implementation: on a Graviton4, about
-2.5 million `F64.add` calls per second and 6.6 million at binary32, with
-every add, mul, div, sqrt and fma in each format above the target of a
-million calls per second.
+AArch64 API compiles to its own fast implementation. On a Graviton4,
+`F64.add` runs at about 2.5 million calls per second and `F32.add` at about
+6.6 million. Add, mul, div, sqrt and fma are above the target of a million
+calls per second in every format.
 
 # Testing against hardware and oracles
 %%%
