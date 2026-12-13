@@ -321,21 +321,35 @@ theorem two_zpow_lowExp_le (D : Int) : (2 : Rat) ^ lowExp D ≤ (10 : Rat) ^ (D 
 /-- Convert a decimal significand given as digits, folding the digits that
 cannot affect the rounding into a sticky digit (see the module
 documentation for the bound). -/
-def decDigits (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int) : Bits f × Flags :=
+@[specialize] def decDigitsWith (conv : (f : Format) → RoundingMode → Nat → Int → Bits f × Flags)
+    (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int) : Bits f × Flags :=
   let ds := stripZeros ds
   let n := ds.length
   if n ≤ 19 ∨ ¬ f.WF ∨ ds.all (fun c => decide (digitValue c < 10)) = false then
-    ofDecimal f rm (Parse.numeralFast 10 ds) e else
+    conv f rm (Parse.numeralFast 10 ds) e else
   let D : Int := e + n
   if 0 < D ∧ f.emax + 1 ≤ 3 * (D - 1) then overflowBits f rm else
   if D ≤ 0 ∧ (tinyShift f : Int) ≤ 3 * (-D) then tinyBits f rm else
   if D ≤ 0 ∧ 2 ^ tinyShift f ≤ 10 ^ (-D).toNat then tinyBits f rm else
   let K : Int := D - min 0 (lowExp D - f.p)
-  if (n : Int) ≤ K then ofDecimal f rm (Parse.numeralFast 10 ds) e else
+  if (n : Int) ≤ K then conv f rm (Parse.numeralFast 10 ds) e else
   let k := K.toNat
   let hi := Parse.numeralFast 10 (ds.take k)
-  if (ds.drop k).all (fun c => digitValue c == 0) then ofDecimal f rm hi (e + (n - k : Nat))
-  else ofDecimal f rm (10 * hi + 1) (e + (n - k : Nat) - 1)
+  if (ds.drop k).all (fun c => digitValue c == 0) then conv f rm hi (e + (n - k : Nat))
+  else conv f rm (10 * hi + 1) (e + (n - k : Nat) - 1)
+
+/-- `decDigitsWith` with the specification `ofDecimal` as the final
+conversion (compiled, through the core `@[csimp]`, as `ofDecimalImpl`). -/
+def decDigits (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int) : Bits f × Flags :=
+  decDigitsWith ofDecimal f rm ds e
+
+/-- Any final conversion equal to `ofDecimal` gives `decDigits`; an
+architecture with a faster `ofDecimal` instantiates `decDigitsWith` with it
+in code compiled after its `@[csimp]` lemma. -/
+theorem decDigitsWith_eq {conv : (f : Format) → RoundingMode → Nat → Int → Bits f × Flags}
+    (h : ∀ f rm m e, conv f rm m e = ofDecimal f rm m e) (f : Format) (rm : RoundingMode)
+    (ds : List Char) (e : Int) : decDigitsWith conv f rm ds e = decDigits f rm ds e := by
+  unfold decDigits decDigitsWith; simp only [h]
 
 /-- The value of an `n`-digit significand is at least `10^(D-1)`. -/
 theorem dec_lower {m n : Nat} (e : Int) (h : 10 ^ (n - 1) ≤ m) (hn : 1 ≤ n) :
@@ -359,7 +373,7 @@ theorem decDigits_eq (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int)
     decDigits f rm ds e = ofDecimal f rm (numeral 10 ds) e := by
   rw [← numeral_stripZeros 10 ds]
   have hh := stripZeros_head ds
-  unfold decDigits
+  unfold decDigits decDigitsWith
   simp only [Parse.numeralFast_eq]
   generalize stripZeros ds = l at hh
   split
@@ -568,6 +582,18 @@ def DLit.toBits (f : Format) (rm : RoundingMode) (l : DLit) : Bits f × Flags :=
   match l.kind with
   | .decimal => decDigits f rm l.digits l.exp
   | .hex => hexDigits f rm l.digits l.exp
+
+/-- `DLit.toBits` with `conv` as the final decimal conversion. -/
+@[inline] def DLit.toBitsWith (conv : (f : Format) → RoundingMode → Nat → Int → Bits f × Flags)
+    (f : Format) (rm : RoundingMode) (l : DLit) : Bits f × Flags :=
+  match l.kind with
+  | .decimal => decDigitsWith conv f rm l.digits l.exp
+  | .hex => hexDigits f rm l.digits l.exp
+
+theorem DLit.toBitsWith_eq {conv : (f : Format) → RoundingMode → Nat → Int → Bits f × Flags}
+    (h : ∀ f rm m e, conv f rm m e = ofDecimal f rm m e) (f : Format) (rm : RoundingMode)
+    (l : DLit) : DLit.toBitsWith conv f rm l = DLit.toBits f rm l := by
+  unfold DLit.toBitsWith DLit.toBits; rw [decDigitsWith_eq h]
 
 end LitConv
 

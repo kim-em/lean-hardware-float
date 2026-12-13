@@ -73,8 +73,8 @@ def ofCLiteralWith (rm : RoundingMode) (s : String) : Except ParseError CValue :
 def ofCLiteralWithImpl (rm : RoundingMode) (s : String) : Except ParseError CValue := do
   let l ← parseCFloatDs s
   match l.type with
-  | .double => let r := LitConv.DLit.toBits Format.binary64 rm l; pure (.double r.1 r.2)
-  | .float => let r := LitConv.DLit.toBits Format.binary32 rm l; pure (.float r.1 r.2)
+  | .double => let r := LitConv.DLit.toBitsFast Format.binary64 rm l; pure (.double r.1 r.2)
+  | .float => let r := LitConv.DLit.toBitsFast Format.binary32 rm l; pure (.float r.1 r.2)
 
 @[csimp] theorem ofCLiteralWith_eq_impl : @ofCLiteralWith = @ofCLiteralWithImpl := by
   funext rm s
@@ -83,7 +83,7 @@ def ofCLiteralWithImpl (rm : RoundingMode) (s : String) : Except ParseError CVal
   cases parseCFloatDs s with
   | error e => rfl
   | ok l =>
-    simp only [DLit.toBits_eq]
+    simp only [LitConv.DLit.toBitsFast_eq, DLit.toBits_eq]
     rfl
 
 @[inherit_doc ofCLiteralWith]
@@ -99,7 +99,7 @@ def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec
 /-- `ofCLiteralWith?` with bounded work. -/
 def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 64 × Flags) := do
   let l ← parseCFloatDs s
-  if l.type = .double then pure (LitConv.DLit.toBits fmt rm l) else throw (.wrongType .double l.type)
+  if l.type = .double then pure (LitConv.DLit.toBitsFast fmt rm l) else throw (.wrongType .double l.type)
 
 @[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
   funext rm s
@@ -108,7 +108,7 @@ def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (Bi
   cases parseCFloatDs s with
   | error e => rfl
   | ok l =>
-    simp only [DLit.toBits_eq]
+    simp only [LitConv.DLit.toBitsFast_eq, DLit.toBits_eq]
     rfl
 
 @[inherit_doc ofCLiteralWith?]
@@ -126,7 +126,7 @@ def ofSignedLiteral? (s : String) : Except ParseError (BitVec 64 × Flags) := do
 def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 64 × Flags) := do
   let (neg, l) ← parseSignedDs s
   if l.type = .double then
-    let r := LitConv.DLit.toBits fmt .nearestEven l
+    let r := LitConv.DLit.toBitsFast fmt .nearestEven l
     pure (if neg then F64.neg r.1 else r.1, r.2)
   else throw (.wrongType .double l.type)
 
@@ -138,7 +138,7 @@ def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 64 × Flags) :
   | error e => rfl
   | ok x =>
     obtain ⟨neg, l⟩ := x
-    simp only [DLit.toBits_eq]
+    simp only [LitConv.DLit.toBitsFast_eq, DLit.toBits_eq]
     rfl
 
 end F64
@@ -154,7 +154,7 @@ def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec
 /-- `ofCLiteralWith?` with bounded work. -/
 def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 32 × Flags) := do
   let l ← parseCFloatDs s
-  if l.type = .float then pure (LitConv.DLit.toBits fmt rm l) else throw (.wrongType .float l.type)
+  if l.type = .float then pure (LitConv.DLit.toBitsFast fmt rm l) else throw (.wrongType .float l.type)
 
 @[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
   funext rm s
@@ -163,7 +163,7 @@ def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (Bi
   cases parseCFloatDs s with
   | error e => rfl
   | ok l =>
-    simp only [DLit.toBits_eq]
+    simp only [LitConv.DLit.toBitsFast_eq, DLit.toBits_eq]
     rfl
 
 @[inherit_doc ofCLiteralWith?]
@@ -181,7 +181,7 @@ def ofSignedLiteral? (s : String) : Except ParseError (BitVec 32 × Flags) := do
 def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 32 × Flags) := do
   let (neg, l) ← parseSignedDs s
   if l.type = .float then
-    let r := LitConv.DLit.toBits fmt .nearestEven l
+    let r := LitConv.DLit.toBitsFast fmt .nearestEven l
     pure (if neg then F32.neg r.1 else r.1, r.2)
   else throw (.wrongType .float l.type)
 
@@ -193,7 +193,7 @@ def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 32 × Flags) :
   | error e => rfl
   | ok x =>
     obtain ⟨neg, l⟩ := x
-    simp only [DLit.toBits_eq]
+    simp only [LitConv.DLit.toBitsFast_eq, DLit.toBits_eq]
     rfl
 
 end F32
