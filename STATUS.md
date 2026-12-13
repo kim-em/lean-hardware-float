@@ -112,8 +112,23 @@ Non-module files may import it as before.
     and the generic operations `IEEEFloat.Spec.add sub mul div sqrt fma
     convert ofInt toInt`. `X86Float.x86Policy` is the first instance; the
     x86 `Spec` operations are the generic ones at `x86Policy`, each equal by
-    `rfl` to its frozen pre-generic definition in `X86Float.Legacy`
+    `rfl` to its pre-generic definition in `X86Float.Legacy`
     (`Spec.add_eq_legacy`, …, `Spec.cvtt_eq_legacy`).
+  - Further policy choices for AArch64: `exactTinyUnderflow` (an exact
+    tiny result raises underflow, for trapped underflow; independent of
+    output flushing; `Policy.isTiny`) and `convertHook` (a per-operand
+    replacement of the generic conversion, enough to express A64
+    alternative half precision).
+  - `IEEEFloat.Fast.roundCoreWith`, the fast rounding core under a policy's
+    tininess, exact-tiny underflow and output flushing, proved equal to
+    `Policy.roundBits` (`roundCoreWith_eq`); at x86 it is `roundCore`.
+  - The Annex F permitted-result predicates in the core
+    (`IEEEFloat.C.BinOp.PermittedBy` and the rest, relative to an evaluation
+    function); `X86Float.C.BinOp.Permitted` and the rest are the x86
+    instances. The x86 register encodings (`Spec.Cmp.rflags`, MXCSR
+    `Flags.toNat`/`ofNat`) stay in `X86Float`.
+  - `Spec.add_eq_frozen`, …: the x86 operations equal copies over frozen
+    helpers (`X86Float.Legacy.Frozen`), pinning the pre-split bits.
   - Policy independence (`IEEEFloat.Theory.PolicyIndependence`): two
     policies that differ only in lawful NaN rules agree on non-NaN operands
     whenever the result is not a NaN (`Spec.add_indep`, `sub_indep`,
@@ -174,14 +189,16 @@ Non-module files may import it as before.
 - `toInt?`/`toUInt?`, classification, `neg` and `abs` still run their
   specification definitions, which are slower than the fast arithmetic.
 - The core is the `IEEEFloat` library. `import X86Float` still exposes
-  every old `X86Float` name (an alias where the declaration moved), so
-  existing code is unaffected, with these exceptions: the equation lemmas of
-  moved definitions (`X86Float.round.eq_1`, `….eq_def`) are not aliased (use
-  the `IEEEFloat` name, or `unfold`/`simp only [f]`, which find them); dot
-  notation on a core type resolves in the `IEEEFloat` namespace, so new
-  functions meant for `x.foo` on, say, `Format` belong in
-  `IEEEFloat.Format`; and `#print`/error messages show the `IEEEFloat`
-  names.
+  every old `X86Float` name, resolving uniquely to the same declaration
+  (an alias where it moved to the core), including the equation lemmas
+  (`X86Float.round.eq_1`, `….eq_def`) of the baseline; dot notation on the
+  moved types still finds the x86 methods (`f.intWide_of_lt`,
+  `c.rflags_zf`, `fl.toNat`, `op.Permitted`), through generated aliases in
+  the core type namespaces. `scripts/audit.sh` checks both
+  (`tests/lean/X86FloatTest/NameCheck.lean`). `#print` and error messages
+  show the `IEEEFloat` names, and new functions meant for dot notation on a
+  core type need an alias in its `IEEEFloat` namespace (the audit reports a
+  missing one).
 - The x86 `Spec` operations (`Spec.add`, …, `Spec.convert`, `Spec.ofInt`,
   `Spec.cvtt`) are now the generic `IEEEFloat.Spec` operations at
   `x86Policy`. Proofs that unfolded them to the x86 case split should first

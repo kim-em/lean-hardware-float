@@ -998,6 +998,8 @@ rational result; every architecture choice is a policy field.
 | `denormalOperand` | an unflushed subnormal operand raises the denormal flag. | `true` (`DE`) |
 | `flushInput f` | `none`, or the flags raised when a subnormal operand of format `f` is replaced by the zero of its sign; applied before NaN selection and special values. | `none` |
 | `flushOutput f` | `none`, or the flags raised, instead of underflow and precision, when a tiny nonzero result of format `f` is replaced by the zero of its sign. | `none` |
+| `exactTinyUnderflow` | `true`: a nonzero tiny result raises underflow even when exact (the condition IEEE 754-2019 §7.5 signals under trapped underflow; A64 `FPCR.UFE`). Independent of `flushOutput`. `Policy.isTiny f rm q` is the tininess condition itself. | `false` (masked underflow) |
+| `convertHook src dst a` | `none`, or a result that replaces the generic conversion for this operand, consulted before input flushing. Expresses A64 alternative half precision (`FPCR.AHP`): an AHP source with exponent field 31 is the finite `±(1 + m/2^10) · 2^16`; converting to AHP, an infinity or NaN is an invalid result and a finite overflow is the largest magnitude with invalid. | `none` |
 | `intInvalid signed w a` | float to `w`-bit integer of a NaN, an infinity or an out-of-range input. | the integer indefinite, invalid |
 
 Rounding is generic in the tininess rule: `roundWith t f rm q` has the value
@@ -1006,12 +1008,21 @@ not an overflow, and tiny under `t` (`roundWith_eq`); `isTinyBefore f q` is
 `|q| < 2^emin`, and `roundWith .afterRounding = round` by `rfl`, so `round`
 is the after-rounding instance under its old name. `Ref.roundWith` computes
 it on `±n/d · 2^k` (`Ref.roundWith_eq`; before rounding, tiny is
-`log2 n d k < emin`). Flushing is per format because architectures control
-it per format (A64 `FZ` for single and double, `FZ16` for half); a policy is
-a value, so an architecture with control bits in a register (A64 FPCR:
-`FZ`, `FZ16`, `DN`; `AHP` selects the half-precision format, which is a
-`Format` choice) defines its policy as a function of that register, and an
-instruction with its own unpacking rules uses a modified policy.
+`log2 n d k < emin`; `Ref.tinyWith_eq`). Flushing is per format because
+architectures control it per format (A64 `FZ` for single and double, `FZ16`
+for half); a policy is a value, so an architecture with control bits in a
+register (A64 FPCR: `FZ`, `FZ16`, `DN`, `AHP`, and `UFE` through
+`exactTinyUnderflow`) defines its policy as a function of that register, and
+an instruction with its own unpacking rules uses a modified policy.
+
+The fast rounding core is generic too (`IEEEFloat/Fast/CoreWith.lean`):
+`Fast.roundCoreWith C t et fl` rounds `±c · 2^j` in fixed width under
+tininess rule `t`, exact-tiny underflow `et` and output flushing `fl`, and
+`roundCoreWith_eq` proves it equal to `Policy.roundBits` for every policy
+(its fixed-width tininess test `tinyCore` equals `Ref.tinyWith`,
+`tinyCore_eq`). At the x86 choices it is `roundCore` by definition
+(`roundCoreWith_x86`, `X86Float.roundCoreWith_x86Policy`), so the x86 fast
+operations are unchanged.
 
 x86's DAZ and FTZ stay in the environment layer (§8, `X86Float.EnvOps`),
 unchanged: the masked specification has neither, and FTZ interacts with
@@ -1030,3 +1041,31 @@ operand, `ofInt` and `toInt` always do (`convert_indep`, `ofInt_indep`,
 `sub_x86_indep`, `mul_x86_indep`, `div_x86_indep`, `sqrt_x86_indep`,
 `fma_x86_indep` and `convert_x86_indep` state that replacing the x86 NaN
 rules by any lawful ones changes none of these results.
+
+**Pinning the x86 instance.** Each x86 operation is equal by `rfl` to two
+copies of its pre-split definition in `X86Float/Legacy.lean`:
+`Legacy.add` and the rest call the live helpers (`NaN.propagate`,
+`Spec.finite`, …), for proofs that reason by the old case split
+(`Spec.add_eq_legacy`); `Legacy.Frozen.add` and the rest call frozen copies
+of every behaviour-sensitive helper (the x86 NaN rules, the integer
+indefinite value, `finite`, `sqrtPos`, `toInt?`, …), so
+`Spec.add_eq_frozen` and the rest pin the pre-split result bits and flags
+even if a live helper changes. Only the IEEE 754 foundation is shared
+(formats, `Value`, `decode`/`encode`, `round`).
+
+## 17. The C contract in the core — `IEEEFloat/C/Permitted.lean`
+
+The Annex F permitted-result predicates of §15 are architecture-neutral:
+`IEEEFloat.C.QuietRel`, `BinOp`, `UnOp`, `BinOp.zeroTie`, and
+`BinOp.PermittedBy eval`, `UnOp.PermittedBy eval`, `FmaPermittedBy eval`,
+`ConvertPermittedBy eval`, relative to the target's evaluation function
+`eval` (its default-environment result). `…permittedBy_eval` give the
+conditions under which an evaluation is permitted (it returns no signalling
+NaN where a quiet one is required, an `fmin`/`fmax` zero tie returns an
+operand, a same-format conversion is the identity), and `…permittedBy_iff`
+the explicit forms. The x86 predicates `X86Float.C.BinOp.Permitted` and the
+rest are these at the x86 evaluation (`BinOp.eval`, `fmaEval`,
+`convertEval`), with the x86 witnesses (`eval_permitted`, `x86_permitted`)
+and the `NaNRel` compositionality theorems in `X86Float/C/Permitted.lean`.
+The register encodings of the x86 results (`Spec.Cmp.rflags`, the MXCSR
+encoding `Flags.toNat`/`ofNat`) are x86-specific and live in `X86Float`.
