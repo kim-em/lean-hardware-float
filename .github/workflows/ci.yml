@@ -51,7 +51,7 @@ jobs:
       - name: Generated AArch64 RefAPI and @[csimp] hooks are current
         run: python3 scripts/gen-a64-ref-api.py --check
       - name: Build test executables
-        run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff
+        run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64bfcvt
       - name: a64hwdiff coverage rules against a stand-in driver
         run: ./scripts/a64hwdiff-fixture-test.sh
       - name: Tests
@@ -60,7 +60,7 @@ jobs:
         run: ./scripts/audit.sh
       - name: Fault injection (tiny-format oracle)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh tiny-spec a64-kat a64-examples a64-tiny a64-ref a64-c
+        run: ./scripts/fault-injection.sh tiny-spec a64-kat a64-examples a64-tiny a64-ref a64-c a64-bfcvt a64bfcvt-hi a64bfcvt-edge
       - name: Build strtod/strtof and shortest-printing oracles
         run: make -C tests/literals
       - name: Build literal tests
@@ -172,11 +172,11 @@ jobs:
       - name: Build driver
         run: make -C tests/hw/a64
       - name: Build harness
-        run: lake build a64hwdiff
+        run: lake build a64hwdiff a64bfcvt
       - name: Driver checks, CPU (MIDR_EL1, HWCAPs, traps), self-check; differential tests (10^7 random inputs per op for ref)
         run: ./scripts/a64-hw-tests.sh ci
       - name: Fault injection
-        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host
+        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host a64bfcvt-hw-hi a64bfcvt-hw-edge
 
   half:
     name: binary16 and bfloat16 against the tests/half oracle

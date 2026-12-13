@@ -224,6 +224,42 @@ jobs:
         # One eighth of the 76 sweeps each night; full coverage every 8 nights.
         run: SEED=${{ github.run_number }} ./scripts/half-tests.sh nightly ${{ matrix.shard }} 24 $(( ${{ github.run_number }} % 8 )) 8
 
+  a64-bfcvt-sweeps:
+    # A64 bfcvt (single to bfloat16) against the independent FPConvertBF
+    # oracle, without hardware (scripts/a64-bfcvt-tests.sh, tests/ORACLES.md):
+    # every binary32 operand in the four RMode settings and with all trap
+    # enables (5 sweeps of 2^32), and every zero, subnormal, infinity and
+    # NaN operand under FZ, DN, FZ16, AHP and the trap enables (24 sweeps
+    # of 2^25): about 21 core-hours at 3.3 us per operand (the reference
+    # implementation behind the API), so 8 shards of about 40 minutes on a
+    # 4-core runner.
+    name: exhaustive A64 bfcvt sweeps (shard ${{ matrix.shard }}/8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: Build
+        run: lake build a64bfcvt
+      - name: Sweep
+        run: ./scripts/a64-bfcvt-tests.sh nightly ${{ matrix.shard }} 8 api
+
   literals-long:
     name: long literal-parsing run against strtod/strtof
     runs-on: ubuntu-latest
