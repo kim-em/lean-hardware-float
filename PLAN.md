@@ -140,12 +140,13 @@ double precision:
   registers, to every format;
 - float to integer: `fcvtzs`/`fcvtzu` (toward zero) and the rounding
   conversions `fcvtns`/`fcvtnu`, `fcvtas`/`fcvtau`, `fcvtms`/`fcvtmu`
-  and `fcvtps`/`fcvtpu`, at widths 32 and 64. These saturate: a NaN gives
-  0, an out-of-range input gives the nearest bound, and both raise
-  invalid;
+  and `fcvtps`/`fcvtpu`, at widths 32 and 64, to `W` and `X` registers.
+  These saturate: a NaN gives 0, and a value whose *rounded* integer is
+  out of range gives the nearest bound; both raise invalid;
 - the FPCR/FPSR environment: `RMode`, `FZ`, `FZ16`, `DN`, `AHP`, the
   cumulative flags, and trapped exceptions (the trap enable bits) on
-  implementations that support trapping;
+  implementations that support trapping, with `AH`, `FIZ` and `NEP`
+  fixed at 0;
 - `bfcvt` (single to bfloat16) where the hardware has `FEAT_BF16`.
 
 **Out of scope**
@@ -157,11 +158,12 @@ double precision:
   (`roundss`/`roundsd`, `frint*`). These can be added later as an
   extension.
 - AArch64 `FPCR.AH = 1` (`FEAT_AFP`, alternate floating-point handling)
-  and `FPCR.FIZ`/`NEP`. The specification fixes `AH = 0`. Adding
+  and `FPCR.FIZ`/`NEP`. The specification fixes all three at 0. Adding
   `AH = 1` is a later extension, done only once hardware with `FEAT_AFP`
   is available for testing.
 - AArch64 fixed-point conversions (the `#fbits` forms of
-  `scvtf`/`fcvtzs`), vector (non-scalar) operations, and SVE.
+  `scvtf`/`fcvtzs`), the scalar SIMD&FP-register forms of the integer
+  conversions, vector (non-scalar) operations, and SVE.
 - NaN policies for architectures other than x86-64 and AArch64. The
   policy abstraction makes a third architecture possible, but none is
   planned.
@@ -463,84 +465,141 @@ specification.
   - the special-case rules that differ between architectures, such as
     `0 × ∞` with a quiet-NaN addend;
   - tininess detection: before or after rounding;
-  - the flushing rules for inputs and outputs, with their flags;
+  - the flushing rules for inputs and outputs, with their flags. These
+    sit inside rounding, so the shared rounding code takes them from the
+    policy too;
   - the out-of-range and NaN results of float-to-integer conversion.
 
-  Finite arithmetic, rounding and exact results don't depend on the
-  policy. Prove this once, generically: for finite operands with a finite
-  result, the result bits are the same under every policy that differs
-  only in NaN rules.
+  The NaN rules don't affect finite arithmetic. Prove this once,
+  generically: for finite operands, two policies that differ *only* in
+  their NaN rules give the same result bits and flags. Tininess and
+  flushing do affect finite results and flags, even for normal operands
+  with a normal result, so they are not covered by this theorem.
 
 ### AArch64
 
 Follow the Arm Architecture Reference Manual for A-profile (DDI 0487),
-its floating-point pseudocode in particular (`FPProcessNaNs`,
-`FPProcessNaNs3`, `FPRoundBase`, `FPMulAdd`, `FPMin`/`FPMax`,
-`FPMinNum`/`FPMaxNum`, `FPCompare`, `FPToFixed`, `FPConvert`,
-`FPUnpack`). Confirm each rule on hardware (see *Testing*). The
-specification fixes `FPCR.AH = 0`. The rules, to be checked against the
-manual and the hardware during the specification milestone:
+its floating-point pseudocode in particular (`FPUnpackBase`,
+`FPProcessNaNs`, `FPProcessNaNs3`, `FPRoundBase`, `FPMulAdd`,
+`FPMin`/`FPMax`, `FPMinNum`/`FPMaxNum`, `FPCompare`, `FPToFixed`,
+`FPConvert`, `FPConvertBF`). Where this section and the pseudocode
+disagree, the pseudocode wins, and this plan is corrected. Confirm each
+rule on hardware (see *Testing*).
+
+The modelled FPCR fixes `AH = 0`, `FIZ = 0` and `NEP = 0`, and hardware
+runs set them so. The rules:
 - **NaN selection** (`DN = 0`): a signalling NaN in the first operand,
   then in the second, then a quiet NaN in the first, then in the second.
   So a signalling NaN beats a quiet one regardless of position, unlike
   x86. The chosen NaN is quieted, keeping sign and payload. Invalid is
   raised iff some operand is signalling.
-- **Default NaN:** sign 0, quiet bit set, payload 0. With `DN = 1`, every
-  NaN result is the default NaN.
-- **Three-operand fused operations** (`fmadd` and relatives): the addend
-  takes part in NaN selection first, then the two factors
-  (`FPProcessNaNs3`). `±0 × ±∞` with a *quiet NaN* addend gives the
-  default NaN and raises invalid; this is the opposite of x86-64. The
-  sign conventions of `fmsub`, `fnmadd` and `fnmsub` are stated exactly,
-  including which operands are negated before the NaN rules apply.
+- **`DN = 1`** applies inside NaN processing: a NaN chosen by
+  `FPProcessNaN` becomes the default NaN. It does not canonicalise every
+  NaN-valued result. Operations that bypass NaN processing (`fneg`,
+  `fabs`) keep their operand's bits, and `fnmul` negates *after* the
+  multiply, so its NaN result has sign 1 even under `DN = 1`.
+- **Default NaN:** sign 0, quiet bit set, payload 0.
+- **`fnmul`** is `−(a × b)`: the product is rounded, then negated. That
+  differs from `(−a) × b` under directed rounding.
+- **Three-operand fused operations** (`fmadd`, `fmsub`, `fnmadd`,
+  `fnmsub`):
+  - the sign changes come first: `fmsub` negates `Vn`, `fnmadd` negates
+    `Va` and `Vn`, and `fnmsub` negates `Va`;
+  - NaN selection (`FPProcessNaNs3`) searches signalling NaNs in the
+    order `Va`, `Vn`, `Vm`, then quiet NaNs in the same order. So a quiet
+    addend loses to a signalling factor;
+  - `±0 × ±∞` with a *quiet NaN* addend gives the default NaN and raises
+    invalid, the opposite of x86-64. The factors are tested after input
+    flushing, so a flushed subnormal counts as zero. A signalling addend
+    follows ordinary NaN selection.
 - **Sign-bit operations** (`fneg`, `fabs`): the sign changes, nothing
-  else, no flags, even for signalling NaNs.
+  else, no flags, even for signalling NaNs and under `DN = 1`.
 - **`fmin`/`fmax`:** NaN operands follow the arithmetic NaN rules.
-  Otherwise the smaller or larger value, with `−0 < +0`.
-- **`fminnm`/`fmaxnm`:** if exactly one operand is a quiet NaN, the
-  result is the other operand. Otherwise as `fmin`/`fmax`, with
-  signalling NaNs following the arithmetic NaN rules.
+  Otherwise the smaller or larger value, with `−0 < +0`. The result
+  passes through rounding, so flushing and underflow apply to it.
+- **`fminnm`/`fmaxnm`** (`FPMinNum`/`FPMaxNum`): a lone quiet NaN is
+  replaced by `+∞` (for min) or `−∞` (for max), then `fmin`/`fmax`
+  runs. So the other operand is *selected*, not forwarded: it is still
+  subject to flushing and underflow. For example, `fminnm(qNaN,
+  +subnormal)` is `+0` with `IDC` raised when `FZ = 1`. Signalling NaNs,
+  and two quiet NaNs, follow ordinary NaN selection.
 - **Comparisons:** `fcmp` raises invalid only for a signalling NaN,
-  `fcmpe` for any NaN. Both set `NZCV`: less `1000`, equal `0110`,
-  greater `0010`, unordered `0011`.
-- **Conversions between formats** (`fcvt`): a NaN keeps its sign and the
-  top bits of its payload, and is quieted (or becomes the default NaN
-  under `DN = 1`). With `AHP = 1`, half precision uses the
-  alternative format, which has no infinities or NaNs; the conversion
-  rules for it are stated exactly.
-- **Float to integer** (`fcvtzs` and relatives): round in the
-  instruction's mode, then saturate. A NaN gives 0 and raises invalid;
-  an out-of-range value gives the minimum or maximum of the integer type
-  and raises invalid; otherwise inexact is raised when rounding changed
-  the value.
-- **Integer to float** (`scvtf`, `ucvtf`): a single rounding in the
-  current mode.
-- **Tininess** is detected *before* rounding (with `AH = 0`). Underflow
-  is signalled when the result is tiny and inexact, or when underflow is
-  trapped.
-- **Flushing** (`FZ`, and `FZ16` for half precision):
-  - a subnormal input is replaced by a zero of the same sign, and `IDC`
-    is raised;
-  - a result that is tiny before rounding is replaced by a zero of the
-    same sign, `UFC` is raised, and inexact is not;
-  - `FZ` doesn't apply to half precision, and `FZ16` doesn't apply to
-    single or double. Which conversions are affected is stated exactly.
-- **Register effects:** a scalar operation writes its result to the low
-  lane of the destination and clears the upper bits of the vector
-  register, unlike legacy SSE. This is the instruction semantics'
-  responsibility; `docs/SPEC.md` notes it.
+  `fcmpe` for any NaN. Both set `NZCV` and write nothing else: less
+  `1000`, equal `0110`, greater `0010`, unordered `0011`.
+- **Conversions between formats** (`fcvt`):
+  - IEEE formats: a signalling NaN raises invalid, even with `DN = 1`.
+    With `DN = 0` the NaN keeps its sign and is quieted; widening fills
+    the new low payload bits with zeros, and narrowing drops the low
+    bits. With `DN = 1` the result is the default NaN;
+  - **`AHP = 1`** (alternative half precision) applies only to these
+    conversions, not to half arithmetic or integer conversions. Converting
+    to half: any NaN gives a signed zero, even with `DN = 1`; an infinity
+    or a finite overflow gives the signed maximum magnitude and raises
+    invalid, not overflow or inexact. Converting from half: an all-ones
+    exponent is a finite value;
+  - `fcvt` ignores `FZ16` (`FPUnpackCV`, `FPRoundCV`). So `fcvt` of the
+    half subnormal `0x0001` to single gives `2^-24` even with
+    `FZ16 = 1`. Which flush control applies to each conversion direction
+    is stated exactly.
+- **`bfcvt`** (single to bfloat16, `FPConvertBF`): rounds in `RMode`,
+  handles NaNs under `DN`, raises invalid for a signalling NaN, and uses
+  `FZ` for input and output flushing (not `FZ16` or `AHP`). The result is
+  bfloat16, not an IEEE or alternative half.
+- **Float to integer** (`fcvtzs` and relatives, `FPToFixed`): the input
+  is unpacked (and flushed under `FZ`), rounded to an integer in the
+  instruction's mode, then range-checked. Out of range means the
+  *rounded* integer doesn't fit: the result is the type's minimum or
+  maximum and invalid is raised. A NaN gives 0 and raises invalid.
+  Otherwise inexact is raised when rounding changed the value. So
+  `fcvtzu(−0.5)` is 0 with inexact, not invalid.
+- **Integer to float** (`scvtf`, `ucvtf`): a single rounding in `RMode`.
+- **Instruction forms in scope:** the conversions use general-purpose
+  registers on the integer side (`W` for 32 bits, `X` for 64), with
+  `H`, `S` or `D` on the floating side. A write to `W` zero-extends to 64
+  bits. The scalar SIMD&FP-register forms of the integer conversions
+  (for example `fcvtzs Sd, Sn`) are out of scope.
+- **Tininess** is detected *before* rounding (with `AH = 0`).
+- **Flushing and underflow** (`FPUnpackBase`, `FPRoundBase`):
+  - **inputs:** under `FZ`, a single or double subnormal input is
+    replaced by a zero of the same sign, and `IDC` is raised. Under
+    `FZ16`, a half subnormal input is replaced by a signed zero *without*
+    raising `IDC`;
+  - **outputs, flushing on:** a nonzero result that is tiny before
+    rounding is replaced by a zero of the same sign, and `UFC` is raised.
+    Inexact is not raised, and no underflow trap is taken, even with
+    `UFE = 1`. The write succeeds;
+  - **outputs, flushing off** (gradual underflow): underflow is signalled
+    when the exact result is nonzero and tiny before rounding, and either
+    the result is inexact or underflow is trapped (`UFE = 1`);
+  - `FZ` applies to single and double, `FZ16` to half arithmetic.
+- **Register effects:** a successful write to a SIMD&FP register puts
+  the scalar in the low lane and clears the rest of the vector register,
+  unlike legacy SSE. `fcmp`/`fcmpe` write only `NZCV`. This is the
+  instruction semantics' responsibility, and `docs/SPEC.md` notes it.
 - **Environment:** an `Env` holds `RMode`, `FZ`, `FZ16`, `DN`, `AHP` and
-  the trap enables. The default-environment functions are projections,
-  with the default `Env` and flags discarded. With a trap enabled, an
-  exception that would be raised gives a fault outcome, as specified by
-  the Arm ARM. Trapping is optional in the architecture, and many
-  implementations don't support it; specify it, but test it only where
-  the hardware traps.
+  the trap enables (`IOE`, `DZE`, `OFE`, `UFE`, `IXE`, `IDE`). The
+  default-environment functions are projections, with the default `Env`
+  and flags discarded.
+- **Trapped exceptions** (DDI 0487 §§A1.5.9.8–9). Trapping is optional,
+  and many implementations don't support it. A trapped exception leaves
+  the destination and `NZCV` as they were before the instruction. When
+  several trapped exceptions arise, the architecture gives their
+  priority (for example, input denormal before invalid in `fcmpe` of a
+  quiet NaN with a flushed subnormal). Where the architecture lets
+  implementations differ (how FPSR is restored, and whether
+  lower-priority trapped exceptions are reported), the specification
+  returns the set of permitted outcomes, or takes a named implementation
+  choice as a parameter. Test trapping only where the hardware supports
+  it.
 - **Per-instruction bit examples** in `docs/SPEC.md`, as for x86-64:
-  signalling-before-quiet NaN selection, the default NaN, the fused
-  `0 × ∞ + qNaN` case, `fmin` against `fminnm` on NaNs and zeros,
-  saturating conversions at each bound and on NaN, and tininess before
-  rounding where x86-64 detects it after.
+  - signalling-before-quiet NaN selection, and the fused order;
+  - the default NaN, `DN = 1` with `fneg` and `fnmul`;
+  - the fused `0 × ∞ + qNaN` case;
+  - `fmin` against `fminnm` on NaNs, zeros and flushed subnormals;
+  - saturating conversions at each bound, on NaN, and `fcvtzu(−0.5)`;
+  - tininess before rounding where x86-64 detects it after;
+  - flushed outputs with `UFC` and no `IXC`;
+  - the `AHP` conversions, and `fcvt` ignoring `FZ16`.
 
 ## Implementation
 
@@ -554,7 +613,8 @@ manual and the hardware during the specification milestone:
   and slow.
 - **Fast implementation** for binary32 and binary64 on both
   architectures, and binary16 on AArch64. The fixed-width rounding core is
-  shared; only the special-value and NaN paths differ per policy. Fixed-width integer
+  shared, and takes tininess and flushing from the policy; the
+  special-value and NaN paths differ per policy. Fixed-width integer
   arithmetic must handle at least the common case where every operand is
   normal and the rounded result is normal; it may handle more. A guard
   decides which inputs take the fixed-width path, and everything else falls
@@ -641,9 +701,12 @@ for example `fmin` directly as `fminnm` where that meets Annex F.
   operation, a predicate saying which result bits Annex F permits: a NaN
   result may be any quiet NaN; sign-bit operations are exact; an exact tie
   in `fmin`/`fmax` may return either zero; a signalling-NaN operand
-  permits any result (F.2.1). Each architecture proves that its
-  instructions, and its C view, give permitted results. A compiler can
-  then reason once, at C level, for both targets.
+  permits any result (F.2.1). Each architecture proves that its C view
+  operations, and the instruction sequences that implement them, give
+  permitted results in the C view's supported environment (the default
+  one). Raw instructions are not required to: `minsd(1, qNaN)` forwards
+  the NaN, which C `fmin` doesn't permit. A compiler can then reason
+  once, at C level, for both targets.
 
 ## Theory (required theorems)
 
@@ -715,8 +778,10 @@ architecture are proved for both.
     invalid. The valid input whose result is `INT_MIN` has the same
     result bits but no invalid flag;
   - the A64 forms agree with the specification form (in their rounding
-    mode) whenever it returns `some`. Otherwise they return the
-    saturated bound, or 0 for a NaN, and raise invalid.
+    mode) on the unpacked operand, so with input flushing off, or after
+    flushing, whenever it returns `some`. Otherwise they return the
+    saturated bound, or 0 for a NaN, and raise invalid. With `FZ = 1`,
+    `fcvtpu` of a positive subnormal is 0, not 1.
 - **Literals and printing:**
   - `ofDecimal m e` is the rounding of `m · 10^e`, and the same holds for
     `ofHex`;
@@ -724,8 +789,9 @@ architecture are proved for both.
   - shortest printing satisfies round-trip, minimality and closeness.
 - **Implementation:** fast equals reference equals specification, for
   every operation, format and mode.
-- **Policies:** finite operations give the same bits under every policy
-  (see *Policies*), and the x86-64 instantiation equals the x86-64
+- **Policies:** finite operations give the same bits and flags under two
+  policies that differ only in NaN rules (see *Policies*), and the x86-64
+  instantiation equals the x86-64
   specification as it stood before the core was split out.
 - **Environment,** for both MXCSR and FPCR/FPSR:
   - each environment-aware operation projects to the default-environment
@@ -733,8 +799,8 @@ architecture are proved for both.
   - sticky (cumulative) flags are monotone along a sequence of
     operations;
   - DAZ and FTZ, and A64's `FZ`, `FZ16`, `DN` and `AHP`, act as stated.
-- **C view:** on each architecture, every C view operation gives a
-  permitted result (*C view*).
+- **C view:** on each architecture, every C view operation and its
+  implementing instruction sequence gives a permitted result (*C view*).
 
 ## Consumer requirements
 
@@ -841,13 +907,22 @@ each of them as a corollary of the theory above. The known requirements:
    each covered A64 instruction: the arithmetic, `fsqrt`, the four fused
    forms, `fmin`/`fmax`/`fminnm`/`fmaxnm`, `fcmp`/`fcmpe` (recording
    `NZCV`), `fcvt` between all three precisions, `scvtf`/`ucvtf` and the
-   ten float-to-integer forms, at 32 and 64 bits. The half-precision
-   forms need `FEAT_FP16`, and `bfcvt` needs `FEAT_BF16`; otherwise they
-   are skipped with a logged notice. The driver sets FPCR explicitly,
-   clears FPSR before each operation, records it afterwards, and restores
-   the caller's FPCR. Trapped exceptions are tested only on hardware that
-   supports trapping; the driver detects whether the trap enable bits
-   stick, and logs a notice otherwise.
+   ten float-to-integer forms, at 32 and 64 bits. Each encoding is gated
+   on its own feature: half arithmetic and the half-source integer
+   conversions need `FEAT_FP16`, and `bfcvt` needs `FEAT_BF16`, but `fcvt`
+   between H, S and D needs only `FEAT_FP`, so it (and `AHP`) is tested
+   everywhere. A missing feature skips only its encodings, with a logged
+   notice. The driver sets FPCR explicitly (with `AH`, `FIZ` and `NEP`
+   clear), records FPSR after each operation, and restores the caller's
+   FPCR. Trapped exceptions are tested only on hardware that supports
+   trapping; the driver detects whether the trap enable bits stick, and
+   logs a notice otherwise.
+   - **FPCR combinations and cumulative flags:** besides each control on
+     its own, directed combinations such as `FZ` with `UFE`, `DN` with
+     `AHP`, and `FZ` with `IDE` and `IOE`. Some runs start with nonzero
+     FPSR, to check that flags accumulate rather than being replaced.
+     For trapped cases, the destination and `NZCV` are preloaded, and
+     the saved state is checked, not just whether a trap occurred.
 
    Calling the instructions directly is required, so that the C compiler
    cannot reorder operands and hide NaN-ordering bugs.
@@ -904,7 +979,13 @@ each of them as a corollary of the theory above. The known requirements:
    On AArch64, which raises it, the flag is compared. TestFloat's
    tininess-before-rounding option is used for the AArch64 runs, and
    tininess-after-rounding for x86-64. Float-to-integer results outside
-   the defined range are compared only against hardware.
+   the defined range are compared only against hardware. TestFloat
+   covers only the IEEE operations it generates. It has no `bfcvt`,
+   `fminnm`/`fmaxnm`, `AHP` or trap model, and its comparison vectors
+   don't report `NZCV` or `IDC`. `tests/ORACLES.md` lists the subset it
+   checks, and how comparison results map to each flag. Everything else
+   is covered by hardware and by known-answer tests derived from the
+   Arm ARM, and unsupported vectors don't count as coverage.
 6. **Cross-checks** against Lean core's `Float`/`Float32`, which run on
    the hardware of whichever architecture the test runs on, and against the two reference libraries, on all non-NaN
    results. The two reference libraries are not independent: one is
@@ -1084,7 +1165,8 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
     - every x86-64 test still passes, and the consumers keep building
       (*Testing*, item 9).
 11. **AArch64 specification:** the AArch64 policy and every A64
-    operation in scope, with the FPCR environment's default setting;
+    operation in scope, including native half-precision arithmetic, with
+    the FPCR environment's default setting;
     `docs/SPEC.md`'s AArch64 section with its bit examples; exhaustive
     tiny-format tests against the specification under the AArch64
     policy.
@@ -1097,14 +1179,14 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
     the arm64 runner; the exhaustive binary32 and binary16 sweeps; the
     AArch64 corollaries in *Theory* (comparisons, saturating
     conversions, class tables).
-14. **Full FPCR/FPSR environment:** `RMode`, `FZ`, `FZ16`, `DN`, `AHP`,
-    the cumulative flags, and trapped exceptions; the environment
-    theorems; hardware testing in every setting the hardware supports.
+14. **Full FPCR/FPSR environment:** `RMode`, `FZ`, `FZ16`, `DN`, `AHP`
+    (including the `AHP` conversions), the cumulative flags, and trapped
+    exceptions; the environment theorems; hardware testing in every
+    setting and combination the hardware supports.
 15. **AArch64 C view and consumer facts:** the AArch64 `C` namespace,
     its permitted-result theorems, and the single-instruction
     consumer facts in *Consumer requirements*.
-16. **AArch64 secondary formats:** native half-precision arithmetic and
-    `FZ16`, the `AHP` conversions, and `bfcvt`, with exhaustive tests.
+16. **AArch64 bfloat16:** `bfcvt`, with its exhaustive tests.
 
 ## Definition of done
 
