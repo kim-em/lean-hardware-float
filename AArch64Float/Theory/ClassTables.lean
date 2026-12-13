@@ -40,13 +40,13 @@ open IEEEFloat
 
 variable {f : Format}
 
-theorem pair_congr {α : Type} {p q : α × Flags} (h : p = q) (A B : Flags) :
+private theorem pair_congr {α : Type} {p q : α × Flags} (h : p = q) (A B : Flags) :
     ((p.1, p.2 ||| A ||| B) : α × Flags) = (q.1, q.2 ||| A ||| B) := by rw [h]
 
-theorem pair_congr3 {α : Type} {p q : α × Flags} (h : p = q) (A B C : Flags) :
+private theorem pair_congr3 {α : Type} {p q : α × Flags} (h : p = q) (A B C : Flags) :
     ((p.1, p.2 ||| A ||| B ||| C) : α × Flags) = (q.1, q.2 ||| A ||| B ||| C) := by rw [h]
 
-theorem pair_congr1 {α : Type} {p q : α × Flags} (h : p = q) (A : Flags) :
+private theorem pair_congr1 {α : Type} {p q : α × Flags} (h : p = q) (A : Flags) :
     ((p.1, p.2 ||| A) : α × Flags) = (q.1, q.2 ||| A) := by rw [h]
 
 section
