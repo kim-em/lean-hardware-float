@@ -47,9 +47,9 @@ permitted; it cannot choose the expected result (x86:
 * **Float to integer** (`(int)x`, C11 6.3.1.4 and F.4): truncation toward
   zero.  If the operand is a NaN or an infinity, or its integral part is out
   of range, invalid is raised and the value is unspecified; otherwise the
-  value is the integral part and invalid is not raised.  Whether inexact is
-  raised for a non-integral operand is unspecified (F.4); the other C
-  exceptions are not raised.
+  value is the integral part and invalid is not raised.  An integral operand
+  in range raises no exception; whether inexact is raised for a non-integral
+  operand is unspecified (F.4); the other C exceptions are not raised.
 
 **Encoding assumption.** "Quiet" is read with the encoding IEEE 754-2019
 §6.2.1 recommends (x86-64 and AArch64 use it): a NaN is quiet when the most
@@ -294,15 +294,18 @@ def toIntFlagsOK (fl : Flags) : Bool := !fl.divByZero && !fl.overflow && !fl.und
 anything if `a` is a signalling NaN (F.2.1); otherwise the integral part of
 `a` (truncation toward zero), without invalid, when `a` is finite and its
 integral part is in range, and invalid with any value when it is not (a
-NaN, an infinity, or out of range).  Inexact is unconstrained (F.4 leaves it
-unspecified), divide-by-zero, overflow and underflow are not raised, and
-the denormal flag, which is not a C exception, is unconstrained. -/
+NaN, an infinity, or out of range).  An in-range integral operand raises no
+exception (F.4), so not inexact either; for a non-integral in-range operand
+inexact is unconstrained (F.4 leaves it unspecified).  Divide-by-zero,
+overflow and underflow are never raised, and the denormal flag, which is not
+a C exception, is unconstrained. -/
 def ToIntPermitted (signed : Bool) (w : Nat) (a : Bits f) (r : BitVec w) (fl : Flags) : Prop :=
   if a.isSNaN then True
   else toIntFlagsOK fl = true ∧
     (match Spec.toInt? f (bif signed then -(2 ^ (w - 1) : Int) else 0)
         (bif signed then 2 ^ (w - 1) - 1 else 2 ^ w - 1) a with
-    | some t => decide (r = BitVec.ofInt w t) && !fl.invalid
+    | some t => decide (r = BitVec.ofInt w t) && !fl.invalid &&
+        (!fl.precision || ((t : Rat) != (decode a).rat))
     | none => fl.invalid) = true
 
 instance BinOp.decPermitted (op : BinOp) (a b r : Bits f) : Decidable (BinOp.Permitted op a b r) :=

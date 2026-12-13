@@ -120,4 +120,17 @@ example {f : Format} (a : Bits f) : Spec.neg f (Spec.neg f a) = a := by
   guard_target =ₛ a ^^^ Bits.signMask f ^^^ Bits.signMask f = a
   rw [BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero]
 
+/-! ## The x86 C lemmas keep their pre-split argument lists -/
+
+example (op : X86Float.C.BinOp) (a b r : Bits Format.binary64) :=
+  X86Float.C.BinOp.permitted_iff op a b r
+example (op : X86Float.C.UnOp) (a r : Bits Format.binary32) := X86Float.C.UnOp.permitted_iff op a r
+example (x y z r : Bits Format.binary64) := X86Float.C.fmaPermitted_iff x y z r
+example (a : Bits Format.binary64) (r : Bits Format.binary32) :=
+  X86Float.C.convertPermitted_iff Format.binary64 Format.binary32 a r
+example (a : Bits Format.binary64) :=
+  X86Float.C.convertEval_permitted Format.binary64 Format.binary32 Format.binary32_wf a
+example {f : Format} (hf : f.WF) (op : X86Float.C.BinOp) (a b r : Bits f) :=
+  X86Float.C.BinOp.permitted_iff op a b r
+
 end X86FloatTest.ModuleUse

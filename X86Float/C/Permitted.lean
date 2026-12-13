@@ -197,6 +197,12 @@ For each predicate:
   signalling NaN, and on a same-format conversion of a non-signalling
   operand being the identity (`X86Float/Theory/QuietNaN.lean`).
 * `permitted_iff` makes the predicate explicit in terms of the x86 result.
+  It and `convertEval_permitted`, `ConvertPermitted.congr` keep their
+  pre-split argument lists; the well-formedness of the format, which the
+  comparison with the reference needs, is a trailing argument found by
+  `assumption` or `decide` (so it is automatic for `Format.binary64` and
+  the other concrete formats).  The core `…permitted_iff_ref` forms need no
+  well-formedness.
 * `Permitted.congr` makes it compositional. A result permitted on operands
   related by `NaNRel` is permitted, provided the related operands are not
   signalling NaNs (`NaNRel` forgets a NaN's kind). This holds for every
@@ -384,7 +390,8 @@ theorem fmaEval_permitted (hf : f.WF) (x y z : Bits f) :
     FmaPermitted x y z (fmaEval f x y z) :=
   IEEEFloat.C.fmaPermitted_of_agree (Spec.fma_isSNaN hf x y z) fun _ => fmaEval_agree hf x y z
 
-theorem convertEval_permitted (src dst : Format) (hsrc : src.WF) (hdst : dst.WF) (a : Bits src) :
+theorem convertEval_permitted (src dst : Format) (hdst : dst.WF) (a : Bits src)
+    (hsrc : src.WF := by first | assumption | decide) :
     ConvertPermitted src dst a (convertEval src dst a) :=
   IEEEFloat.C.convertPermitted_of_agree (Spec.convert_isSNaN src dst hdst .nearestEven a)
     (fun h ha => by subst h; exact Spec.convert_self hdst _ ha)
@@ -399,7 +406,7 @@ private theorem quiet_iff_of_agree {r e x : Bits f} (h : Agree e x) (P : Prop) :
   · simp [h.2 hx]
   · simp
 
-theorem BinOp.permitted_iff (hf : f.WF) (op : BinOp) (a b r : Bits f) :
+theorem BinOp.permitted_iff (op : BinOp) (a b r : Bits f) (hf : f.WF := by first | assumption | decide) :
     (BinOp.Permitted op) a b r ↔
       if (a.isSNaN || b.isSNaN) then True
       else if op.zeroTie a b then r = a ∨ r = b
@@ -411,7 +418,7 @@ theorem BinOp.permitted_iff (hf : f.WF) (op : BinOp) (a b r : Bits f) :
   · exact Iff.rfl
   · exact quiet_iff_of_agree (BinOp.eval_agree hf op a b) _
 
-theorem UnOp.permitted_iff (hf : f.WF) (op : UnOp) (a r : Bits f) :
+theorem UnOp.permitted_iff (op : UnOp) (a r : Bits f) (hf : f.WF := by first | assumption | decide) :
     (UnOp.Permitted op) a r ↔
       if a.isSNaN then True
       else if op.isExact then r = UnOp.eval f op a
@@ -423,7 +430,7 @@ theorem UnOp.permitted_iff (hf : f.WF) (op : UnOp) (a r : Bits f) :
   · rename_i h; cases op <;> first | exact Iff.rfl | cases h
   · exact quiet_iff_of_agree (UnOp.eval_agree hf op a) _
 
-theorem fmaPermitted_iff (hf : f.WF) (x y z r : Bits f) :
+theorem fmaPermitted_iff (x y z r : Bits f) (hf : f.WF := by first | assumption | decide) :
     FmaPermitted x y z r ↔
       if (x.isSNaN || y.isSNaN || z.isSNaN) then True
       else if (fmaEval f x y z).isNaN then r.isQNaN = true else r = fmaEval f x y z := by
@@ -432,8 +439,8 @@ theorem fmaPermitted_iff (hf : f.WF) (x y z r : Bits f) :
   · exact Iff.rfl
   · exact quiet_iff_of_agree (fmaEval_agree hf x y z) _
 
-theorem convertPermitted_iff (src dst : Format) (hsrc : src.WF) (hdst : dst.WF) (a : Bits src)
-    (r : Bits dst) :
+theorem convertPermitted_iff (src dst : Format) (a : Bits src) (r : Bits dst)
+    (hsrc : src.WF := by first | assumption | decide) (hdst : dst.WF := by first | assumption | decide) :
     ConvertPermitted src dst a r ↔
       if a.isSNaN then True
       else if h : src = dst then r = h ▸ a
@@ -533,9 +540,10 @@ theorem FmaPermitted.congr (hf : f.WF) {x x' y y' z z' r : Bits f}
 /-- Compositionality for a conversion between different formats, on a
 non-signalling `a'`. A same-format conversion is the identity, so it keeps
 the operand's NaN sign and payload, and is not compositional. -/
-theorem ConvertPermitted.congr (src dst : Format) (hsrc : src.WF) (hdst : dst.WF) (hne : src ≠ dst)
+theorem ConvertPermitted.congr (src dst : Format) (hdst : dst.WF) (hne : src ≠ dst)
     {a a' : Bits src} {r : Bits dst} (ha : NaNRel a a') (hs : a'.isSNaN = false)
-    (h : ConvertPermitted src dst a' r) : ConvertPermitted src dst a r := by
+    (h : ConvertPermitted src dst a' r) (hsrc : src.WF := by first | assumption | decide) :
+    ConvertPermitted src dst a r := by
   unfold ConvertPermitted ConvertPermittedBy at h ⊢
   rw [hs] at h
   simp only [Bool.false_eq_true, ite_false, hne, dite_false] at h
@@ -637,7 +645,7 @@ theorem x86_permitted (a b c : T) :
    BinOp.eval_permitted hf .mul a b, BinOp.eval_permitted hf .div a b,
    UnOp.eval_permitted hf .sqrt a, fmaEval_permitted hf a b c,
    UnOp.eval_permitted hf .neg a, UnOp.eval_permitted hf .fabs a,
-   convertEval_permitted Format.binary64 Format.binary32 Format.binary64_wf Format.binary32_wf a⟩
+   convertEval_permitted Format.binary64 Format.binary32 Format.binary32_wf a Format.binary64_wf⟩
 
 /-- `copysign` and the Annex F conversions to integers are permitted. -/
 theorem annexF_permitted (a b : T) :
@@ -709,7 +717,7 @@ theorem x86_permitted (a b c : T) :
    BinOp.eval_permitted hf .mul a b, BinOp.eval_permitted hf .div a b,
    UnOp.eval_permitted hf .sqrt a, fmaEval_permitted hf a b c,
    UnOp.eval_permitted hf .neg a, UnOp.eval_permitted hf .fabs a,
-   convertEval_permitted Format.binary32 Format.binary64 Format.binary32_wf Format.binary64_wf a⟩
+   convertEval_permitted Format.binary32 Format.binary64 Format.binary64_wf a Format.binary32_wf⟩
 
 /-- `copysign` and the Annex F conversions to integers are permitted. -/
 theorem annexF_permitted (a b : T) :
@@ -832,6 +840,13 @@ example : ToIntPermitted true 32 (0x7FF8000000000000 : Bits Format.binary64)
     12345#32 { invalid := true } := by decide +kernel
 example : ¬ ToIntPermitted true 32 (0x7FF8000000000000 : Bits Format.binary64)
     0x80000000#32 {} := by decide +kernel
+-- `(int)1.0` is exact: it raises no exception, so not inexact either.
+example : ToIntPermitted true 32 (0x3FF0000000000000 : Bits Format.binary64) 1#32 {} := by
+  decide +kernel
+example : ¬ ToIntPermitted true 32 (0x3FF0000000000000 : Bits Format.binary64) 1#32
+    { precision := true } := by decide +kernel
+example : ¬ ToIntPermitted true 32 (0x3F800000 : Bits Format.binary32) 1#32
+    { precision := true } := by decide +kernel
 -- `(uint32_t)-1.0` is out of range: invalid.
 example : ¬ ToIntPermitted false 32 (0xBFF0000000000000 : Bits Format.binary64)
     0xFFFFFFFF#32 {} := by decide +kernel
