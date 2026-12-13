@@ -10,6 +10,10 @@ public import X86Float.C
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+namespace X86Float.C.NaNRel
+export IEEEFloat.C.NaNRel (cmp eq_of_not_isNaN eq₂ isNaN_eq map₁ map₂ map₃ of_isNaN)
+export IEEEFloat.C.NaNRel (toInt?)
+end X86Float.C.NaNRel
 -- END GENERATED ALIASES
 
 /-!
@@ -53,70 +57,6 @@ open Ref
 namespace C
 
 variable {f : Format}
-
-/-! ## Basic facts -/
-
-theorem NaNRel.isNaN_eq {a b : Bits f} (h : NaNRel a b) : a.isNaN = b.isNaN := by
-  rcases h with rfl | ⟨ha, hb⟩
-  · rfl
-  · rw [ha, hb]
-
-theorem NaNRel.eq_of_not_isNaN {a b : Bits f} (h : NaNRel a b) (ha : a.isNaN = false) : a = b := by
-  rcases h with h | ⟨ha', _⟩
-  · exact h
-  · rw [ha] at ha'; cases ha'
-
-theorem NaNRel.of_isNaN {a b : Bits f} (ha : a.isNaN = true) (hb : b.isNaN = true) : NaNRel a b :=
-  .inr ⟨ha, hb⟩
-
-/-- A function of one argument respects `NaNRel` if it maps NaNs to NaNs. -/
-theorem NaNRel.map₁ {g : Format} (op : Bits f → Bits g)
-    (hop : ∀ a, a.isNaN = true → (op a).isNaN = true) {a a' : Bits f} (h : NaNRel a a') :
-    NaNRel (op a) (op a') := by
-  cases ha : a.isNaN
-  · rw [h.eq_of_not_isNaN ha]; exact .refl _
-  · exact .of_isNaN (hop a ha) (hop a' (h.isNaN_eq ▸ ha))
-
-/-- A binary operation respects `NaNRel` if a NaN in either argument gives a
-NaN. -/
-theorem NaNRel.map₂ (op : Bits f → Bits f → Bits f)
-    (hl : ∀ a b, a.isNaN = true → (op a b).isNaN = true)
-    (hr : ∀ a b, b.isNaN = true → (op a b).isNaN = true)
-    {a a' b b' : Bits f} (ha : NaNRel a a') (hb : NaNRel b b') :
-    NaNRel (op a b) (op a' b') := by
-  cases h1 : a.isNaN
-  · cases h2 : b.isNaN
-    · rw [ha.eq_of_not_isNaN h1, hb.eq_of_not_isNaN h2]; exact .refl _
-    · exact .of_isNaN (hr _ _ h2) (hr _ _ (hb.isNaN_eq ▸ h2))
-  · exact .of_isNaN (hl _ _ h1) (hl _ _ (ha.isNaN_eq ▸ h1))
-
-theorem NaNRel.map₃ (op : Bits f → Bits f → Bits f → Bits f)
-    (h1 : ∀ a b c, a.isNaN = true → (op a b c).isNaN = true)
-    (h2 : ∀ a b c, b.isNaN = true → (op a b c).isNaN = true)
-    (h3 : ∀ a b c, c.isNaN = true → (op a b c).isNaN = true)
-    {a a' b b' c c' : Bits f} (ha : NaNRel a a') (hb : NaNRel b b') (hc : NaNRel c c') :
-    NaNRel (op a b c) (op a' b' c') := by
-  cases e1 : a.isNaN
-  · cases e2 : b.isNaN
-    · cases e3 : c.isNaN
-      · rw [ha.eq_of_not_isNaN e1, hb.eq_of_not_isNaN e2, hc.eq_of_not_isNaN e3]; exact .refl _
-      · exact .of_isNaN (h3 _ _ _ e3) (h3 _ _ _ (hc.isNaN_eq ▸ e3))
-    · exact .of_isNaN (h2 _ _ _ e2) (h2 _ _ _ (hb.isNaN_eq ▸ e2))
-  · exact .of_isNaN (h1 _ _ _ e1) (h1 _ _ _ (ha.isNaN_eq ▸ e1))
-
-/-- A function of two arguments that does not observe NaN payloads. -/
-theorem NaNRel.eq₂ {α : Type} (op : Bits f → Bits f → α)
-    (hl : ∀ a a' b, a.isNaN = true → a'.isNaN = true → op a b = op a' b)
-    (hr : ∀ a b b', b.isNaN = true → b'.isNaN = true → op a b = op a b')
-    {a a' b b' : Bits f} (ha : NaNRel a a') (hb : NaNRel b b') : op a b = op a' b' := by
-  have e1 : op a b = op a' b := by
-    rcases ha with rfl | ⟨h, h'⟩
-    · rfl
-    · exact hl _ _ _ h h'
-  rw [e1]
-  rcases hb with rfl | ⟨h, h'⟩
-  · rfl
-  · exact hr _ _ _ h h'
 
 /-! ## Arithmetic results are NaNs when an operand is -/
 
@@ -238,20 +178,6 @@ section Compare
 
 variable {a a' b b' : Bits f}
 
-private theorem cmp_nan_l (a a' b : Bits f) (ha : a.isNaN = true) (ha' : a'.isNaN = true) :
-    Spec.cmp f a b = Spec.cmp f a' b := by
-  unfold Spec.cmp
-  have e1 : (decode a).isNaN = true := ha
-  have e2 : (decode a').isNaN = true := ha'
-  simp [e1, e2]
-
-private theorem cmp_nan_r (a b b' : Bits f) (hb : b.isNaN = true) (hb' : b'.isNaN = true) :
-    Spec.cmp f a b = Spec.cmp f a b' := by
-  unfold Spec.cmp
-  have e1 : (decode b).isNaN = true := hb
-  have e2 : (decode b').isNaN = true := hb'
-  simp [e1, e2]
-
 private theorem cmpDenormal_nan_l (a a' b : Bits f) (ha : a.isNaN = true) (ha' : a'.isNaN = true) :
     Spec.cmpDenormal f a b = Spec.cmpDenormal f a' b := by
   unfold Spec.cmpDenormal; simp [ha, ha']
@@ -260,10 +186,6 @@ private theorem cmpDenormal_nan_r (a b b' : Bits f) (hb : b.isNaN = true) (hb' :
     Spec.cmpDenormal f a b = Spec.cmpDenormal f a b' := by
   unfold Spec.cmpDenormal; simp [hb, hb']
 
-/-- Comparison does not observe NaN payloads or signs. -/
-theorem NaNRel.cmp (ha : NaNRel a a') (hb : NaNRel b b') : Spec.cmp f a b = Spec.cmp f a' b' :=
-  NaNRel.eq₂ (Spec.cmp f) cmp_nan_l cmp_nan_r ha hb
-
 theorem NaNRel.cmpDenormal (ha : NaNRel a a') (hb : NaNRel b b') :
     Spec.cmpDenormal f a b = Spec.cmpDenormal f a' b' :=
   NaNRel.eq₂ (Spec.cmpDenormal f) cmpDenormal_nan_l cmpDenormal_nan_r ha hb
@@ -271,7 +193,7 @@ theorem NaNRel.cmpDenormal (ha : NaNRel a a') (hb : NaNRel b b') :
 /-- `comis*`: the comparison and all flags are payload independent. -/
 theorem NaNRel.comi (ha : NaNRel a a') (hb : NaNRel b b') : Spec.comi f a b = Spec.comi f a' b' := by
   unfold Spec.comi
-  rw [ha.cmp hb, ha.cmpDenormal hb, ha.isNaN_eq, hb.isNaN_eq]
+  rw [ha.cmp hb, (NaNRel.cmpDenormal ha hb), ha.isNaN_eq, hb.isNaN_eq]
 
 /-- `ucomis*`: the comparison result is payload independent (its invalid
 flag is not; see `nanRel_ucomi_flags_counterexample`). -/
@@ -279,10 +201,10 @@ theorem NaNRel.ucomi (ha : NaNRel a a') (hb : NaNRel b b') :
     (Spec.ucomi f a b).1 = (Spec.ucomi f a' b').1 := ha.cmp hb
 
 theorem NaNRel.lt (ha : NaNRel a a') (hb : NaNRel b b') : Spec.lt f a b = Spec.lt f a' b' := by
-  unfold Spec.lt; rw [ha.cmp hb, ha.cmpDenormal hb, ha.isNaN_eq, hb.isNaN_eq]
+  unfold Spec.lt; rw [ha.cmp hb, (NaNRel.cmpDenormal ha hb), ha.isNaN_eq, hb.isNaN_eq]
 
 theorem NaNRel.le (ha : NaNRel a a') (hb : NaNRel b b') : Spec.le f a b = Spec.le f a' b' := by
-  unfold Spec.le; rw [ha.cmp hb, ha.cmpDenormal hb, ha.isNaN_eq, hb.isNaN_eq]
+  unfold Spec.le; rw [ha.cmp hb, (NaNRel.cmpDenormal ha hb), ha.isNaN_eq, hb.isNaN_eq]
 
 theorem NaNRel.eq (ha : NaNRel a a') (hb : NaNRel b b') :
     (Spec.eq f a b).1 = (Spec.eq f a' b').1 := by
@@ -297,7 +219,7 @@ independent too: invalid is raised for any NaN). -/
 theorem NaNRel.min (ha : NaNRel a a') (hb : NaNRel b b') :
     NaNRel (Spec.min f a b).1 (Spec.min f a' b').1 ∧ (Spec.min f a b).2 = (Spec.min f a' b').2 := by
   unfold Spec.min
-  refine ⟨?_, by simp only; rw [ha.cmpDenormal hb, ha.isNaN_eq, hb.isNaN_eq]⟩
+  refine ⟨?_, by simp only; rw [(NaNRel.cmpDenormal ha hb), ha.isNaN_eq, hb.isNaN_eq]⟩
   simp only
   rw [← ha.cmp hb]
   cases h1 : a.isNaN
@@ -312,7 +234,7 @@ theorem NaNRel.min (ha : NaNRel a a') (hb : NaNRel b b') :
 theorem NaNRel.max (ha : NaNRel a a') (hb : NaNRel b b') :
     NaNRel (Spec.max f a b).1 (Spec.max f a' b').1 ∧ (Spec.max f a b).2 = (Spec.max f a' b').2 := by
   unfold Spec.max
-  refine ⟨?_, by simp only; rw [ha.cmpDenormal hb, ha.isNaN_eq, hb.isNaN_eq]⟩
+  refine ⟨?_, by simp only; rw [(NaNRel.cmpDenormal ha hb), ha.isNaN_eq, hb.isNaN_eq]⟩
   simp only
   rw [← ha.cmp hb]
   cases h1 : a.isNaN
@@ -359,13 +281,6 @@ private theorem toInt?_nan (lo hi : Int) (a : Bits f) (ha : a.isNaN = true) :
   unfold Spec.toInt?
   have : (decode a).isNaN = true := ha
   cases h : decode a <;> simp_all [Value.isNaN]
-
-/-- Float-to-integer conversion (specification form) is payload independent. -/
-theorem NaNRel.toInt? (lo hi : Int) (ha : NaNRel a a') :
-    Spec.toInt? f lo hi a = Spec.toInt? f lo hi a' := by
-  rcases ha with rfl | ⟨h, h'⟩
-  · rfl
-  · rw [toInt?_nan lo hi a h, toInt?_nan lo hi a' h']
 
 /-- `cvtt` (x86 form, bits and flags) is payload independent. -/
 theorem NaNRel.cvtt (w : Nat) (ha : NaNRel a a') : Spec.cvtt f w a = Spec.cvtt f w a' := by
@@ -429,3 +344,11 @@ theorem nanRel_ucomi_flags_counterexample :
 end C
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.C.NaNRel
+export X86Float.C.NaNRel (abs add cmpDenormal comi convert cvtt div eq)
+export X86Float.C.NaNRel (fma fmax fmin le lt max min mul)
+export X86Float.C.NaNRel (neg sqrt sub toUIntAnnexF ucomi unordered)
+end IEEEFloat.C.NaNRel
+-- END GENERATED METHOD ALIASES
