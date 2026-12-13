@@ -382,6 +382,33 @@ def convert (src dst : Format) (a : Bits src) : Bits dst × Flags :=
 /-- Integer to float (as `Spec.ofInt P`). -/
 def ofInt (n : Int) : Bits f × Flags := finiteIntP P f rm n 0 false
 
+/-- `v` rounded to an integer in mode `rm`, in integer arithmetic: the
+magnitude `sig · 2^qexp` is `N / D` (`scale`), rounded by `roundDiv`. -/
+def roundIntI (v : Value f) : Int :=
+  let (N, D) := scale v.sig 1 v.qexp
+  let n := (roundDiv rm v.sign N D).1
+  if v.sign then -(n : Int) else n
+
+/-- Is the finite value `v` an integer (is `sig · 2^qexp` integral)? -/
+def isIntI (v : Value f) : Bool :=
+  let (N, D) := scale v.sig 1 v.qexp
+  N % D == 0
+
+/-- `Spec.toIntRound?` in integer arithmetic. -/
+def toIntRoundI? (lo hi : Int) (a : Bits f) : Option Int :=
+  match decode a with
+  | .finite .. => let t := roundIntI f rm (decode a); if lo ≤ t ∧ t ≤ hi then some t else none
+  | _ => none
+
+/-- Float to a `w`-bit integer (`signed` or not), rounding in mode `rm` (as
+`Spec.toInt P`). -/
+def toInt (signed : Bool) (w : Nat) (a : Bits f) : BitVec w × Flags :=
+  P.unpack1 a fun a =>
+  match toIntRoundI? f rm (bif signed then -(2 ^ (w - 1) : Int) else 0)
+      (bif signed then 2 ^ (w - 1) - 1 else 2 ^ w - 1) a with
+  | none => P.intInvalid signed w a
+  | some t => (BitVec.ofInt w t, { precision := !isIntI f (decode a) })
+
 /-! ## Equal to the generic specification -/
 
 theorem add_eq (a b : Bits f) : add P f rm a b = Spec.add P f rm a b := by
@@ -504,6 +531,72 @@ theorem convert_eq (src dst : Format) (a : Bits src) :
 theorem ofInt_eq (n : Int) : ofInt P f rm n = Spec.ofInt P f rm n := by
   unfold ofInt Spec.ofInt
   rw [finiteIntP_eq, Rat.zpow_zero, Rat.mul_one]
+
+/-! ## Float to integer -/
+
+theorem roundIntI_eq (v : Value f) : roundIntI f rm v = Spec.roundInt f rm v := by
+  have hD := scale_den_pos v.sig 1 v.qexp Nat.one_pos
+  have hx := scale_val v.sig 1 v.qexp Nat.one_pos
+  rw [show ((v.sig : Nat) : Rat) / ((1 : Nat) : Rat) = (v.sig : Rat) by grind] at hx
+  have hrat := rat_eq v
+  cases rm
+  case towardZero =>
+    show _ = Spec.truncate f v
+    rw [← truncate_eq]
+    unfold roundIntI Ref.truncate
+    have h0 : ∀ N D, (roundDiv .towardZero v.sign N D).1 = N / D := fun _ _ => rfl
+    simp only [h0]
+    unfold scale
+    by_cases hq : 0 ≤ v.qexp <;> simp [hq]
+  all_goals
+    unfold roundIntI Spec.roundInt
+    simp only [roundDiv_fst _ _ _ _ hD, hx]
+    have e1 : ∀ s p : Rat, -((-1) * s * p) = s * p := by intros; grind
+    have e2 : ∀ s p : Rat, 1 * s * p = s * p := by intros; grind
+    cases hs : v.sign <;> simp only [hs, Value.signRat, ite_true, Bool.false_eq_true, ite_false] at hrat ⊢ <;>
+      rw [hrat] <;> (try simp only [e1, e2]) <;> rfl
+
+theorem isIntI_iff (v : Value f) :
+    ((roundIntI f rm v : Int) : Rat) = v.rat ↔ isIntI f v = true := by
+  have hD := scale_den_pos v.sig 1 v.qexp Nat.one_pos
+  have hx := scale_val v.sig 1 v.qexp Nat.one_pos
+  rw [show ((v.sig : Nat) : Rat) / ((1 : Nat) : Rat) = (v.sig : Rat) by grind] at hx
+  have hrat := rat_eq v
+  have key := roundDiv_exact_iff rm v.sign (scale v.sig 1 v.qexp).1 _ hD
+  rw [hx] at key
+  unfold roundIntI isIntI
+  simp only [beq_iff_eq]
+  rw [← key, hrat]
+  cases v.sign <;> simp only [Value.signRat, Rat.intCast_natCast, Rat.intCast_neg, ite_true,
+    Bool.false_eq_true, ite_false] <;> constructor <;> intro h <;> grind
+
+theorem toIntRoundI?_eq (lo hi : Int) (a : Bits f) :
+    toIntRoundI? f rm lo hi a = Spec.toIntRound? f rm lo hi a := by
+  unfold toIntRoundI? Spec.toIntRound?
+  simp only [roundIntI_eq]
+  cases decode a <;> simp only
+
+theorem toInt_eq (signed : Bool) (w : Nat) (a : Bits f) :
+    toInt P f rm signed w a = Spec.toInt P f rm signed w a := by
+  unfold toInt Spec.toInt
+  congr 1
+  funext a
+  rw [toIntRoundI?_eq]
+  split
+  · rename_i h; rw [h]
+  · rename_i t h
+    rw [h]
+    have ht : t = Spec.roundInt f rm (decode a) := by
+      unfold Spec.toIntRound? at h
+      split at h
+      · simp only at h; split at h
+        · cases h; rfl
+        · cases h
+      · cases h
+    subst ht
+    have := isIntI_iff f rm (decode a)
+    rw [roundIntI_eq] at this
+    cases hi : isIntI f (decode a) <;> simp_all
 
 end Ref
 end IEEEFloat

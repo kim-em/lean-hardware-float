@@ -30,7 +30,8 @@ policy) is, at `x86Policy`, the x86 fast core `roundCore`.
 
 `Ref.add_eq_generic` and the rest: the x86 reference operations are the
 policy-generic reference operations (`IEEEFloat.Ref.add`, …) at
-`x86Policy`, by definition.
+`x86Policy`, by definition; `Ref.cvtt_eq_generic`: `cvtt` is
+`IEEEFloat.Ref.toInt x86Policy` (toward zero, signed), by proof.
 -/
 
 namespace X86Float
@@ -115,6 +116,14 @@ theorem fma_eq_generic : Ref.fma f rm = IEEEFloat.Ref.fma x86Policy f rm := rfl
 theorem convert_eq_generic (src dst : Format) :
     Ref.convert src dst rm = IEEEFloat.Ref.convert x86Policy rm src dst := rfl
 theorem ofInt_eq_generic : Ref.ofInt f rm = IEEEFloat.Ref.ofInt x86Policy f rm := rfl
+
+/-- `cvtt` (truncating, signed) is the generic reference conversion to
+integers at `x86Policy`.  Not by definition: `cvtt` tests exactness on the
+significand and the generic one on the scaled quotient; both equal
+`Spec.cvtt` (`Ref.cvtt_eq`, `IEEEFloat.Ref.toInt_eq`). -/
+theorem cvtt_eq_generic (w : Nat) (a : Bits f) :
+    Ref.cvtt f w a = IEEEFloat.Ref.toInt x86Policy f .towardZero true w a := by
+  rw [Ref.cvtt_eq, IEEEFloat.Ref.toInt_eq]; rfl
 
 end Ref
 

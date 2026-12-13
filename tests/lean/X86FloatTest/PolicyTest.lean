@@ -66,12 +66,25 @@ def beforeP : Policy := { x86Policy with tininess := .beforeRounding }
 def flushInP : Policy := { x86Policy with flushInput := fun _ => some { denormal := true } }
 def flushOutP : Policy := { x86Policy with flushOutput := fun _ => some { underflow := true } }
 def exactTinyP : Policy := { x86Policy with exactTinyUnderflow := true }
+/-- The result of `hookP` for an infinity: per rounding mode, so that a
+conversion that does not forward its mode to the hook is caught. -/
+def hookResult (rm : RoundingMode) (dst : Format) : Option (Bits dst × Flags) :=
+  match rm with
+  | .up => some (BitVec.allOnes dst.width >>> 1, { invalid := true })
+  | .down => some (BitVec.allOnes dst.width >>> 2, { invalid := true, precision := true })
+  | _ => none
+
 /-- A conversion hook in the style of A64 alternative half precision: an
-infinity converts to the all-ones finite pattern with invalid. -/
+infinity converts to an all-ones finite pattern with invalid, a different one
+in each directed mode, and the generic conversion otherwise. -/
 def hookP : Policy :=
   { x86Policy with
-    convertHook := fun _ _ dst a =>
-      if a.isInf then some (BitVec.allOnes dst.width >>> 1, { invalid := true }) else none }
+    convertHook := fun rm _ dst a => if a.isInf then hookResult rm dst else none }
+
+/-- A saturating integer invalid result (as on A64): `0` or all ones by sign. -/
+def satP : Policy :=
+  { x86Policy with
+    intInvalid := fun _ w a => (if a.sign then 0#w else BitVec.allOnes w, { invalid := true }) }
 
 def modes : List RoundingMode := [.nearestEven, .nearestAway, .up, .down, .towardZero, .odd]
 
@@ -211,15 +224,46 @@ def check : IO (Nat × Nat) := do
       IEEEFloat.Spec.eq x86Policy fmt tinySub (zeroOf false) != (false, { denormal := true }) then
     failures := failures + 1
     IO.println "  FAIL compare: subnormal against +0"
-  -- the conversion hook, tiny33 to binary16 and back
+  -- the conversion hook, tiny33 to binary16: the mode reaches the hook, in
+  -- `Spec.convert` and in `Ref.convert`
   for rm in modes do
     for a in bits do
       let g := IEEEFloat.Spec.convert x86Policy rm fmt Format.binary16 a
       let h := IEEEFloat.Spec.convert hookP rm fmt Format.binary16 a
-      checked := checked + 1
-      if h != (if a.isInf then (0x7FFF#16, { invalid := true }) else g) then
+      let hr := IEEEFloat.Ref.convert hookP rm fmt Format.binary16 a
+      let want := if a.isInf then (hookResult rm Format.binary16).getD g else g
+      checked := checked + 2
+      if h != want then
         failures := failures + 1
-        IO.println s!"  FAIL convertHook {repr rm} {a.toNat}"
+        IO.println s!"  FAIL convertHook Spec {repr rm} {a.toNat}"
+      if hr != want then
+        failures := failures + 1
+        IO.println s!"  FAIL convertHook Ref {repr rm} {a.toNat}"
+  let infB : Bits fmt := encode (Value.inf false)
+  checked := checked + 2
+  if IEEEFloat.Spec.convert hookP .up fmt Format.binary16 infB ==
+      IEEEFloat.Spec.convert hookP .down fmt Format.binary16 infB ||
+    IEEEFloat.Ref.convert hookP .up fmt Format.binary16 infB ==
+      IEEEFloat.Ref.convert hookP .down fmt Format.binary16 infB then
+    failures := failures + 1
+    IO.println "  FAIL convertHook: the hook result does not depend on the mode"
+  -- float to integer: the generic reference equals the specification, for
+  -- every policy (and a saturating invalid result), mode, signedness and width
+  for (pn, P) in policies ++ [("saturating", satP)] do
+    for rm in modes do
+      for signed in [false, true] do
+        for w in [3, 4, 8] do
+          for a in bits do
+            checked := checked + 1
+            if IEEEFloat.Ref.toInt P fmt rm signed w a != IEEEFloat.Spec.toInt P fmt rm signed w a then
+              failures := failures + 1
+              IO.println s!"  FAIL Ref.toInt {pn} {repr rm} {signed} {w} {a.toNat}"
+  for w in [3, 4, 8] do
+    for a in bits do
+      checked := checked + 1
+      if Ref.cvtt fmt w a != IEEEFloat.Ref.toInt x86Policy fmt .towardZero true w a then
+        failures := failures + 1
+        IO.println s!"  FAIL cvtt as Ref.toInt {w} {a.toNat}"
   -- Ref.roundWith against roundWith
   for t in [Tininess.beforeRounding, .afterRounding] do
     for rm in modes do
