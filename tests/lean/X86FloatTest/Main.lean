@@ -27,7 +27,8 @@ the A64 hardware driver's known answers (block `a64-kat`,
 `X86FloatTest.A64Kat`) and the AArch64 bit examples of docs/SPEC.md (block
 `a64-examples`, `X86FloatTest.A64Examples`), and the permitted trap
 outcomes (block `a64-traps`, `X86FloatTest.A64Traps`).  The inner blocks of
-`a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`).
+`a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
+conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
 
 Options:
 * `--fault <name>`: apply a fault variant (`swap ulp nan flag zerosign`)

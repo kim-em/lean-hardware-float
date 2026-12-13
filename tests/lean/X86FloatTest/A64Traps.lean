@@ -16,7 +16,11 @@ Positive and negative cases of `AArch64Float.Outcome.Permitted` (DDI 0487
   reported;
 * FPSR need not be restored: a trapped divide by zero may leave `DZC` set
   (and `TrapImpl.restoreFPSR := false` gives that outcome), but FPSR may
-  not gain a flag that was not raised.
+  not gain a flag that was not raised;
+* the untrapped flags written to FPSR exclude only the enabled trappable
+  exceptions: under `FZ`, `IDE` and `UFE`, an `fmadd` with a flushed addend
+  and a flushed result traps on input denormal and still writes the
+  flush's `UFC`.
 -/
 
 namespace X86FloatTest.A64
@@ -34,6 +38,8 @@ def trapCases : List (String × Bool × Bool) :=
   let fl := Spec.fmul b32 flushEnv 0x0d800001#32 0x30800000#32
   let dz := Spec.fdiv b32 { dze := true } 0x3f800000#32 0#32
   let dzEnv : Env := { dze := true }
+  let fzEnv : Env := { fz := true, ide := true, ufe := true }
+  let fz := Spec.fmadd b32 fzEnv 0x00800000#32 0x3f000000#32 0x00000001#32
   let p {α : Type} [DecidableEq α] (env : Env) (flushed : Bool) (r : α × Flags) (o : Outcome α) : Bool :=
     decide (o.Permitted env flushed r)
   [("overflow under OFE: the flags are OFC IXC", ovf.2 == { overflow := true, precision := true }, true),
@@ -60,7 +66,15 @@ def trapCases : List (String × Bool × Bool) :=
      finish { restoreFPSR := false } dzEnv false dz == .trap { divByZero := true } { divByZero := true },
      true),
    ("DZE: the default implementation restores FPSR",
-     finish {} dzEnv false dz == .trap { divByZero := true } {}, true)]
+     finish {} dzEnv false dz == .trap { divByZero := true } {}, true),
+   ("FZ+IDE+UFE fmadd: flushed addend and result raise IDC UFC",
+     fz == (0#32, { denormal := true, underflow := true }), true),
+   ("FZ+IDE+UFE fmadd: finish traps IDC and writes the untrapped flush UFC",
+     finish {} fzEnv true fz == .trap { denormal := true } { underflow := true }, true),
+   ("FZ+IDE+UFE fmadd: reportAll reports IDC only",
+     finish { reportAll := true } fzEnv true fz == .trap { denormal := true } { underflow := true }, true),
+   ("FZ+IDE+UFE fmadd: no trap reporting the flush underflow",
+     p fzEnv true fz (.trap { denormal := true, underflow := true } { underflow := true }), false)]
 
 def checkTraps (quiet : Bool := false) : IO (Nat × Nat) := do
   let mut bad := 0

@@ -143,7 +143,9 @@ instance {α : Type} [DecidableEq α] (env : Env) (flushed : Bool) (r : α × Fl
 structure TrapImpl where
   /-- Report every enabled exception raised (`true`), or only the first. -/
   reportAll : Bool := false
-  /-- Write the untrapped exceptions raised to FPSR (`true`), or none. -/
+  /-- Write the untrapped exceptions raised to FPSR (`true`), or none.  The
+  untrapped ones are those that are not enabled trappable exceptions, so
+  the `UFC` of an output flush is written even with `UFE` set. -/
   writeUntrapped : Bool := true
   /-- Restore FPSR's trapped-exception bits (`true`), or leave the bits of
   the enabled exceptions raised set (`false`). -/
@@ -156,7 +158,7 @@ def finish {α : Type} (impl : TrapImpl) (env : Env) (flushed : Bool) (r : α ×
   | none => .ok r.1 r.2
   | some e =>
     .trap (bif impl.reportAll then enabled env flushed r.2 else e)
-      ((bif impl.writeUntrapped then FlagSet.diff r.2 env.traps else {}) |||
+      ((bif impl.writeUntrapped then FlagSet.diff r.2 (enabled env flushed r.2) else {}) |||
         (bif impl.restoreFPSR then {} else enabled env flushed r.2))
 
 theorem FlagSet.first_sub (x e : Flags) (h : FlagSet.first x = some e) : FlagSet.Sub e x := by
@@ -184,7 +186,7 @@ theorem FlagSet.sub_of_le {a b : Flags} (h1 : a.invalid = true → b.invalid = t
     FlagSet.or_eq_right h4, FlagSet.or_eq_right h5, FlagSet.or_eq_right h6]
 
 theorem fpsr_sub (w r : Bool) (env : Env) (flushed : Bool) (fl : Flags) :
-    FlagSet.Sub ((bif w then FlagSet.diff fl env.traps else {}) |||
+    FlagSet.Sub ((bif w then FlagSet.diff fl (enabled env flushed fl) else {}) |||
       (bif r then {} else enabled env flushed fl)) fl := by
   apply FlagSet.sub_of_le <;>
     cases w <;> cases r <;> cases flushed <;>

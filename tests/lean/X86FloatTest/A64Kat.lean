@@ -144,13 +144,52 @@ def destFmt? (op : String) : Option (Nat × Nat) :=
     else p.toList.head?.bind fmt
   | _ => none
 
-/-- A fault variant applied to the model's reply.  `nan` changes the
-payload of a NaN result (of the destination format) and keeps it a NaN;
-`zerosign` flips the sign of a zero floating-point result. -/
-def applyFault (k : FaultKind) (op : String) (r : Reply) : Reply :=
-  match k, r, destFmt? op with
-  | .ulp, .ok x s, _ => if x != 0 then .ok (x + 1) s else .ok x s
-  | .nanPayload, .ok x s, some (e, fb) =>
+/-- The kind of a driver op's result. -/
+inductive Dest
+  /-- A floating-point result with these exponent and fraction widths;
+  `ahp`: alternative half precision, where every encoding is finite. -/
+  | float (e fb : Nat) (ahp : Bool)
+  /-- An integer register. -/
+  | int
+  /-- `NZCV`. -/
+  | nzcv
+
+/-- The kind of the result of `op` under `fpcr`: a half `fcvt` result is
+alternative half precision under `FPCR.AHP` (bit 26). -/
+def dest (op : String) (fpcr : Nat) : Dest :=
+  match destFmt? op with
+  | some (e, fb) =>
+    let ahp := (op.startsWith "fcvt_") && fb == 10 && (fpcr >>> 26) % 2 == 1
+    .float e fb ahp
+  | none => if op.startsWith "fcmp" then .nzcv else .int
+
+/-- Does `op` take at least two operands (so that the `swap` fault changes
+operand order rather than substituting an unused operand)? -/
+def binaryOp (op : String) : Bool :=
+  match op.splitOn "_" with
+  | [mn, _] => ["fadd", "fsub", "fmul", "fdiv", "fnmul", "fmin", "fmax", "fminnm", "fmaxnm",
+      "fcmp", "fcmpe", "fmadd", "fmsub", "fnmadd", "fnmsub"].contains mn
+  | _ => false
+
+/-- The operands `a`, `b` under fault `k`: swapped by `swap` for an
+instruction with at least two operands. -/
+def faultOperands (k : FaultKind) (op : String) (a b : Nat) : Nat × Nat :=
+  if k == .swap && binaryOp op then (b, a) else (a, b)
+
+/-- A fault variant applied to the model's reply (`swap` is applied to the
+operands, by `faultOperands`).  `ulp` adds one to a finite nonzero
+floating-point result or to an integer result (not to `NZCV`, an infinity
+or a NaN); `nan` changes the payload of a NaN result and keeps it a NaN
+(an alternative half result has no NaN); `zerosign` flips the sign of a
+zero floating-point result; `flag` flips `IXC`. -/
+def applyFault (k : FaultKind) (op : String) (fpcr : Nat) (r : Reply) : Reply :=
+  match k, r, dest op fpcr with
+  | .ulp, .ok x s, .int => .ok (x + 1) s
+  | .ulp, .ok x s, .float e fb ahp =>
+    let mag := x % 2 ^ (e + fb)
+    let bexp := x / 2 ^ fb % 2 ^ e
+    if mag != 0 && (ahp || bexp != 2 ^ e - 1) then .ok (x + 1) s else .ok x s
+  | .nanPayload, .ok x s, .float e fb false =>
     let frac := x % 2 ^ fb
     let bexp := x / 2 ^ fb % 2 ^ e
     if bexp == 2 ^ e - 1 && frac != 0 then
@@ -158,7 +197,7 @@ def applyFault (k : FaultKind) (op : String) (r : Reply) : Reply :=
       .ok (if frac ^^^ 1 == 0 then x ^^^ 2 else x ^^^ 1) s
     else .ok x s
   | .flag, .ok x s, _ => .ok x (s ^^^ AArch64Float.IXC)
-  | .zeroSign, .ok x s, some (e, fb) =>
+  | .zeroSign, .ok x s, .float e fb _ =>
     if x % 2 ^ (e + fb) == 0 then .ok (x ^^^ 2 ^ (e + fb)) s else .ok x s
   | _, r, _ => r
 
@@ -166,11 +205,11 @@ def checkKat (fault : FaultKind := .none) (quiet : Bool := false) : IO (Nat × N
   let mut bad := 0
   let mut traps := 0
   for k in kats do
-    let (a, b) := if fault == .swap then (k.b, k.a) else (k.a, k.b)
+    let (a, b) := faultOperands fault k.op k.a k.b
     match model k.op k.fpcr a b k.c k.fpsrIn with
     | none => IO.println s!"FAIL kat {k.what}: the model does not cover {k.op}"; bad := bad + 1
     | some got =>
-      let got := applyFault fault k.op got
+      let got := applyFault fault k.op k.fpcr got
       let ok := match k.fault, got with
         | none, r => r == .ok k.result k.fpsr
         | some "div", .trap rep => rep.divByZero

@@ -1309,7 +1309,12 @@ untrapped ones and, on an implementation that does not restore FPSR,
 trapped ones too. These choices are IMPLEMENTATION DEFINED
 (`FPProcessException`, §A1.5.9.9), and `TrapImpl` names them
 (`reportAll`, `writeUntrapped`, `restoreFPSR`); `finish` is the outcome of
-one implementation, and `finish_permitted` proves it permitted. Under
+one implementation, and `finish_permitted` proves it permitted. The
+untrapped flags `finish` writes are those raised minus the enabled
+trappable exceptions, so the `UFC` of an output flush is written even under
+`UFE`: with `FZ`, `IDE` and `UFE`, `fmadd_s(0x00800000, 0x3f000000,
+0x00000001)` (flushed addend and result) traps on input denormal with
+`UFC` in FPSR. Under
 `Env.default` nothing traps (`EnvOps.finish_default`,
 `Outcome.permitted_default`). Trap cases have
 not been run on hardware: Graviton4 supports no trap enable.

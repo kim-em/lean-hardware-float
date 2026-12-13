@@ -90,23 +90,46 @@ def fusedA (T : Tables) (name : String) (runs : List ((String × A64.Ctl) × RMo
               (fun | [a, b, d] => outF (spec env (sb t a) (sb t b) (sb t d)) | _ => default)
               (oracle c rm.toMode x y z) (fun _ => descrA name t rm sn [x, y, z])
 
-def toFixedA (T : Tables) : M Unit :=
-  block "a64-toFixed" (toString T.t) do
+/-- The members of the grouped block `group` that the selection asks for:
+all of them if the group is selected (or there is no selection), else the
+named ones. -/
+def selectedIn (group : String) (names : List String) : M (List String) := do
+  match (← read).only with
+  | none => return names
+  | some l => return if l.contains group then names else names.filter l.contains
+
+/-- The float-to-integer conversions: mnemonic, rounding, signedness. -/
+def toFixedForms : List (String × RoundingMode × Bool) :=
+  [("fcvtzs", .towardZero, true), ("fcvtzu", .towardZero, false),
+   ("fcvtns", .nearestEven, true), ("fcvtnu", .nearestEven, false),
+   ("fcvtas", .nearestAway, true), ("fcvtau", .nearestAway, false),
+   ("fcvtms", .down, true), ("fcvtmu", .down, false),
+   ("fcvtps", .up, true), ("fcvtpu", .up, false)]
+
+/-- Block `a64-toFixed`; each conversion is selectable by its mnemonic
+(`--only a64-fcvtzs`). -/
+def toFixedA (T : Tables) : M Unit := do
+  let sel ← selectedIn "a64-toFixed" (toFixedForms.map fun (mn, _) => s!"a64-{mn}")
+  if sel.isEmpty then return
+  withReader (fun c => { c with only := none }) <| block "a64-toFixed" (toString T.t) do
     let t := T.t
     for (sn, c) in settingsFor t do
       let env := envOf .rn c
-      for rm in [RoundingMode.towardZero, .nearestEven, .nearestAway, .down, .up] do
-        for signed in [true, false] do
+      for (mn, rm, signed) in toFixedForms do
+        if sel.contains s!"a64-{mn}" then
           for w in [3, 4, 8] do
             for a in [0:t.count] do
               check .int t [a]
                 (fun | [x] => outA BitVec.toNat (Spec.toFixed t.fmt env rm signed w (sb t x))
                      | _ => default)
                 (return A64.toFixed T c rm signed w a)
-                (fun _ => s!"a64-toFixed {t} {repr rm} signed={signed} w={w} {sn} {hexOp t a}")
+                (fun _ => s!"a64-{mn} {t} w={w} {sn} {hexOp t a}")
 
-def ofIntA (T : Tables) : M Unit :=
-  block "a64-ofInt" (toString T.t) do
+/-- Block `a64-ofInt`; `--only a64-scvtf` or `a64-ucvtf` selects one. -/
+def ofIntA (T : Tables) : M Unit := do
+  let sel ← selectedIn "a64-ofInt" ["a64-scvtf", "a64-ucvtf"]
+  if sel.isEmpty then return
+  withReader (fun c => { c with only := none }) <| block "a64-ofInt" (toString T.t) do
     let t := T.t
     for (sn, c) in settingsFor t do
       for rm in rmodes do
@@ -114,12 +137,14 @@ def ofIntA (T : Tables) : M Unit :=
         for i in [0:601] do
           let n : Int := (i : Int) - 300
           let x : BitVec 16 := BitVec.ofInt 16 n
-          check (.float t) t []
-            (fun _ => outF (Spec.scvtf t.fmt env x))
-            (A64.ofInt T c rm.toMode n) (fun _ => s!"a64-scvtf {t} {repr rm} {sn} {n}")
-          check (.float t) t []
-            (fun _ => outF (Spec.ucvtf t.fmt env (BitVec.ofNat 10 i)))
-            (A64.ofInt T c rm.toMode i) (fun _ => s!"a64-ucvtf {t} {repr rm} {sn} {i}")
+          if sel.contains "a64-scvtf" then
+            check (.float t) t []
+              (fun _ => outF (Spec.scvtf t.fmt env x))
+              (A64.ofInt T c rm.toMode n) (fun _ => s!"a64-scvtf {t} {repr rm} {sn} {n}")
+          if sel.contains "a64-ucvtf" then
+            check (.float t) t []
+              (fun _ => outF (Spec.ucvtf t.fmt env (BitVec.ofNat 10 i)))
+              (A64.ofInt T c rm.toMode i) (fun _ => s!"a64-ucvtf {t} {repr rm} {sn} {i}")
 
 def convertA (S : TFmt) (D : Tables) : M Unit :=
   block "a64-fcvt" s!"{S}->{D.t}" do
@@ -203,6 +228,8 @@ def run (cfg : Cfg) : IO (Nat × Nat) := do
   let cfg := match cfg.only with
     | some l => if l.contains "a64-tiny" then { cfg with only := none } else cfg
     | none => cfg
+  -- results carry FPSR flags: the flag fault flips IXC
+  let cfg := { cfg with flagMask := AArch64Float.IXC }
   let tables := formats.map mkTables
   let prog : M Unit := do
     IO.println "A64 tiny formats"

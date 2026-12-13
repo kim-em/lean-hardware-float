@@ -82,11 +82,11 @@ def examples : List Kat := [
 def checkExamples (fault : FaultKind := .none) (quiet : Bool := false) : IO (Nat × Nat) := do
   let mut bad := 0
   for k in examples do
-    let (a, b) := if fault == .swap then (k.b, k.a) else (k.a, k.b)
+    let (a, b) := faultOperands fault k.op k.a k.b
     match model k.op k.fpcr a b k.c k.fpsrIn with
     | none => IO.println s!"FAIL example {k.what}: the model does not cover {k.op}"; bad := bad + 1
     | some got =>
-      let got := applyFault fault k.op got
+      let got := applyFault fault k.op k.fpcr got
       if got != .ok k.result k.fpsr then
         bad := bad + 1
         IO.println s!"FAIL example {k.what}: {k.op} fpcr={k.fpcr} a={a} b={b} c={k.c}: expected {(Reply.ok k.result k.fpsr).render}, spec gives {got.render}"

@@ -211,7 +211,7 @@ Non-module files may import it as before.
   - tests: the 89 known answers of the A64 driver self-check (`lake test`
     block `a64-kat`), exhaustive tiny-format tests against an independent
     oracle (`a64-tiny`, with per-instruction selectors such as
-    `--only a64-fcmp`), the bit examples (`a64-examples`), and positive and
+    `--only a64-fcmp` or `--only a64-fcvtzs,a64-scvtf`), the bit examples (`a64-examples`), and positive and
     negative cases of the permitted trap outcomes (`a64-traps`).
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
