@@ -8,6 +8,9 @@ import X86FloatTest.NarrowImport
 import X86FloatTest.RuntimeCheck
 import X86FloatTest.PolicyTest
 import X86FloatTest.DotNotation
+import X86FloatTest.A64TinyTest
+import X86FloatTest.A64Kat
+import X86FloatTest.A64Examples
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
@@ -16,7 +19,12 @@ docs/SPEC.md against the specification (block `examples`,
 `Ref` in all six rounding modes (block `api`, `X86FloatTest.ApiCheck`),
 and the speed of compiled API calls from a downstream `module` (block
 `runtime`, `X86FloatTest.RuntimeCheck`), and the generic operations under
-policies other than x86's (block `policy`, `X86FloatTest.PolicyTest`).
+policies other than x86's (block `policy`, `X86FloatTest.PolicyTest`); and
+for AArch64, the exhaustive tiny-format tests of the A64 specification
+against an independent oracle (block `a64-tiny`, `X86FloatTest.A64TinyTest`),
+the A64 hardware driver's known answers (block `a64-kat`,
+`X86FloatTest.A64Kat`) and the AArch64 bit examples of docs/SPEC.md (block
+`a64-examples`, `X86FloatTest.A64Examples`).
 
 Options:
 * `--fault <name>`: apply a fault variant (`swap ulp nan flag zerosign`)
@@ -50,5 +58,7 @@ def main (args : List String) : IO UInt32 := do
   | .ok cfg =>
     try Tiny.run cfg [("examples", checkBitExamples cfg.fault cfg.quiet),
       ("api", ApiCheck.check (quiet := cfg.quiet) (maxReport := cfg.maxReport)),
-      ("runtime", RuntimeCheck.check), ("policy", PolicyTest.check)]
+      ("runtime", RuntimeCheck.check), ("policy", PolicyTest.check),
+      ("a64-tiny", Tiny.A64Test.run cfg), ("a64-kat", A64.checkKat cfg.fault cfg.quiet),
+      ("a64-examples", A64.checkExamples cfg.fault cfg.quiet)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

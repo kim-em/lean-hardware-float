@@ -5,21 +5,27 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat
+public import AArch64Float.Env
+public import AArch64Float.Policy
+public import AArch64Float.Spec
+public import AArch64Float.EnvOps
+public import AArch64Float.API
 
 @[expose] public section
 
 /-!
-# AArch64Float: the AArch64 layer (skeleton)
+# AArch64Float: the AArch64 layer
 
-The A64 scalar floating-point instructions will be specified here (PLAN.md,
-milestones 11–16) as the generic operations of the core
-(`IEEEFloat.Spec.add` and the rest) at an AArch64 `IEEEFloat.Policy`,
-following the Arm Architecture Reference Manual's pseudocode: NaN selection
-`FPProcessNaNs`/`FPProcessNaNs3` (signalling before quiet; the fused order
-`Va, Vn, Vm`), the default NaN with sign 0, `0 × ∞ + qNaN` invalid, tininess
-before rounding, `FZ`/`FZ16` input and output flushing, `DN` inside NaN
-processing, and saturating float-to-integer conversions.  The policy will
-be a function of the modelled FPCR (`RMode`, `FZ`, `FZ16`, `DN`, `AHP`).
+The A64 scalar floating-point instructions (PLAN.md, milestones 11–16),
+following the Arm Architecture Reference Manual's pseudocode (DDI 0487):
 
-Nothing is defined yet.
+* `AArch64Float.Env`: the modelled FPCR (`RMode`, `FZ`, `FZ16`, `DN`, `AHP`
+  and the trap enables; `AH = FIZ = NEP = 0`), `Env.default`, and the
+  FPCR/FPSR bit layouts (`Env.ofFPCR`, `Env.toFPCR`, `fpsrOfFlags`);
+* `AArch64Float.aarch64Policy env`: the `IEEEFloat.Policy` of A64 under
+  that FPCR, and `fcvtPolicy` (`fcvt` ignores `FZ16`);
+* `AArch64Float.Spec`: every A64 instruction in scope, generic in the
+  format, returning the result bits and the FPSR flags;
+* `AArch64Float.EnvOps`, `Outcome.Permitted`: trapped exceptions;
+* `AArch64Float.F16`/`F32`/`F64`: the API on `BitVec 16/32/64`.
 -/

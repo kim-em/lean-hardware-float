@@ -1,0 +1,181 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+import AArch64Float
+import X86FloatTest.TinyTest
+import X86FloatTest.A64TinyOracle
+
+/-!
+# Exhaustive tests of the A64 specification on tiny formats
+
+Every operand (pair, triple) of the tiny formats of `X86FloatTest.Tiny`, in
+each of the four FPCR rounding modes and under several FPCR settings
+(`FZ`, `DN`, `UFE` and combinations), compared with the independent oracle
+`X86FloatTest.Tiny.A64`: result bits (NaN payloads and zero signs
+included), `NZCV`, integer results and all six FPSR flags.  The blocks are
+named `a64-<op>` (for `--only`); fault variants (`--fault`) apply as in the
+x86 tiny tests.
+-/
+
+namespace X86FloatTest.Tiny.A64Test
+
+open IEEEFloat AArch64Float
+open X86FloatTest.Tiny
+
+/-- The FPCR rounding modes. -/
+def rmodes : List RMode := [.rn, .rp, .rm, .rz]
+
+/-- FPCR settings: name, oracle controls, and the environment for a mode. -/
+def settings : List (String × A64.Ctl) :=
+  [("fpcr=0", {}), ("FZ", { fz := true }), ("DN", { dn := true }), ("UFE", { ufe := true }),
+   ("FZ+DN+UFE", { fz := true, dn := true, ufe := true })]
+
+/-- The smaller formats get every setting; the 256-encoding formats get
+`fpcr=0` and `FZ+DN+UFE`. -/
+def settingsFor (t : TFmt) : List (String × A64.Ctl) :=
+  if t.width ≤ 6 then settings else settings.filter fun (n, _) => n == "fpcr=0" || n == "FZ+DN+UFE"
+
+def envOf (rm : RMode) (c : A64.Ctl) : Env := { rmode := rm, fz := c.fz, dn := c.dn, ufe := c.ufe }
+
+def outA {α : Type} (toNat : α → Nat) (r : α × Flags) : Res := ⟨toNat r.1, (fpsrOfFlags r.2).toNat⟩
+
+def outF {f : Format} (r : Bits f × Flags) : Res := outA BitVec.toNat r
+
+def descrA (name : String) (t : TFmt) (rm : RMode) (s : String) (ops : List Nat) : String :=
+  s!"{name} {t} {repr rm} {s} {" ".intercalate (ops.map (hexOp t))}"
+
+def binA (T : Tables) (name : String) (kind : OutKind)
+    (spec : Env → Bits T.t.fmt → Bits T.t.fmt → Res)
+    (oracle : A64.Ctl → RoundingMode → Nat → Nat → Except String Res) : M Unit :=
+  block s!"a64-{name}" (toString T.t) do
+    let t := T.t
+    for (sn, c) in settingsFor t do
+      for rm in rmodes do
+        let env := envOf rm c
+        for a in [0:t.count] do
+          for b in [0:t.count] do
+            check kind t [a, b] (fun | [x, y] => spec env (sb t x) (sb t y) | _ => default)
+              (oracle c rm.toMode a b) (fun _ => descrA name t rm sn [a, b])
+
+def unA (T : Tables) (name : String) (kind : OutKind) (spec : Env → Bits T.t.fmt → Res)
+    (oracle : A64.Ctl → RoundingMode → Nat → Except String Res) : M Unit :=
+  block s!"a64-{name}" (toString T.t) do
+    let t := T.t
+    for (sn, c) in settingsFor t do
+      for rm in rmodes do
+        let env := envOf rm c
+        for a in [0:t.count] do
+          check kind t [a] (fun | [x] => spec env (sb t x) | _ => default)
+            (oracle c rm.toMode a) (fun _ => descrA name t rm sn [a])
+
+def fusedA (T : Tables) (name : String)
+    (spec : Env → Bits T.t.fmt → Bits T.t.fmt → Bits T.t.fmt → Bits T.t.fmt × Flags)
+    (oracle : A64.Ctl → RoundingMode → Nat → Nat → Nat → Except String Res) : M Unit :=
+  block s!"a64-{name}" (toString T.t) do
+    let t := T.t
+    -- triples: every mode at fpcr=0 and FZ+DN+UFE
+    for (sn, c) in settings.filter fun (n, _) => n == "fpcr=0" || n == "FZ+DN+UFE" do
+      for rm in rmodes do
+        let env := envOf rm c
+        for x in [0:t.count] do
+          for y in [0:t.count] do
+            for z in [0:t.count] do
+              check (.float t) t [x, y, z]
+                (fun | [a, b, d] => outF (spec env (sb t a) (sb t b) (sb t d)) | _ => default)
+                (oracle c rm.toMode x y z) (fun _ => descrA name t rm sn [x, y, z])
+
+def toFixedA (T : Tables) : M Unit :=
+  block "a64-toFixed" (toString T.t) do
+    let t := T.t
+    for (sn, c) in settingsFor t do
+      let env := envOf .rn c
+      for rm in [RoundingMode.towardZero, .nearestEven, .nearestAway, .down, .up] do
+        for signed in [true, false] do
+          for w in [3, 4, 8] do
+            for a in [0:t.count] do
+              check .int t [a]
+                (fun | [x] => outA BitVec.toNat (Spec.toFixed t.fmt env rm signed w (sb t x))
+                     | _ => default)
+                (return A64.toFixed T c rm signed w a)
+                (fun _ => s!"a64-toFixed {t} {repr rm} signed={signed} w={w} {sn} {hexOp t a}")
+
+def ofIntA (T : Tables) : M Unit :=
+  block "a64-ofInt" (toString T.t) do
+    let t := T.t
+    for (sn, c) in settingsFor t do
+      for rm in rmodes do
+        let env := envOf rm c
+        for i in [0:601] do
+          let n : Int := (i : Int) - 300
+          let x : BitVec 16 := BitVec.ofInt 16 n
+          check (.float t) t []
+            (fun _ => outF (Spec.scvtf t.fmt env x))
+            (A64.ofInt T c rm.toMode n) (fun _ => s!"a64-scvtf {t} {repr rm} {sn} {n}")
+          check (.float t) t []
+            (fun _ => outF (Spec.ucvtf t.fmt env (BitVec.ofNat 10 i)))
+            (A64.ofInt T c rm.toMode i) (fun _ => s!"a64-ucvtf {t} {repr rm} {sn} {i}")
+
+def convertA (S : TFmt) (D : Tables) : M Unit :=
+  block "a64-fcvt" s!"{S}->{D.t}" do
+    for (sn, c) in settings do
+      for rm in rmodes do
+        let env := envOf rm c
+        for a in [0:S.count] do
+          check (.float D.t) S [a]
+            (fun | [x] => outF (Spec.fcvt env S.fmt D.t.fmt (sb S x)) | _ => default)
+            (A64.convert S D c rm.toMode a) (fun _ => descrA s!"fcvt->{D.t}" S rm sn [a])
+
+def testFormat (T : Tables) : M Unit := do
+  let f := T.t.fmt
+  binA T "fadd" (.float T.t) (fun e a b => outF (Spec.fadd f e a b)) (fun c rm => A64.add T c rm)
+  binA T "fsub" (.float T.t) (fun e a b => outF (Spec.fsub f e a b)) (fun c rm => A64.sub T c rm)
+  binA T "fmul" (.float T.t) (fun e a b => outF (Spec.fmul f e a b)) (fun c rm => A64.mul T c rm)
+  binA T "fdiv" (.float T.t) (fun e a b => outF (Spec.fdiv f e a b)) (fun c rm => A64.div T c rm)
+  binA T "fnmul" (.float T.t) (fun e a b => outF (Spec.fnmul f e a b)) (fun c rm => A64.nmul T c rm)
+  binA T "fmin" (.float T.t) (fun e a b => outF (Spec.fmin f e a b))
+    (fun c rm => A64.minMax T c rm false)
+  binA T "fmax" (.float T.t) (fun e a b => outF (Spec.fmax f e a b))
+    (fun c rm => A64.minMax T c rm true)
+  binA T "fminnm" (.float T.t) (fun e a b => outF (Spec.fminnm f e a b))
+    (fun c rm => A64.minMaxNum T c rm false)
+  binA T "fmaxnm" (.float T.t) (fun e a b => outF (Spec.fmaxnm f e a b))
+    (fun c rm => A64.minMaxNum T c rm true)
+  binA T "fcmp" .cmp (fun e a b => outA BitVec.toNat (Spec.fcmp f e a b))
+    (fun c _ a b => return A64.compare T c false a b)
+  binA T "fcmpe" .cmp (fun e a b => outA BitVec.toNat (Spec.fcmpe f e a b))
+    (fun c _ a b => return A64.compare T c true a b)
+  unA T "fsqrt" (.float T.t) (fun e a => outF (Spec.fsqrt f e a)) (fun c rm => A64.sqrt T c rm)
+  unA T "fneg" (.float T.t) (fun _ a => ⟨(Spec.fneg f a).toNat, 0⟩)
+    (fun _ _ a => return ⟨T.t.flipSign a, 0⟩)
+  unA T "fabs" (.float T.t) (fun _ a => ⟨(Spec.fabs f a).toNat, 0⟩)
+    (fun _ _ a => return ⟨T.t.clearSign a, 0⟩)
+  toFixedA T
+  ofIntA T
+
+/-- The fused instructions, on `fmaFormats`. -/
+def testFused (T : Tables) : M Unit := do
+  let f := T.t.fmt
+  fusedA T "fmadd" (Spec.fmadd f) (fun c rm => A64.fmadd T c rm)
+  fusedA T "fmsub" (Spec.fmsub f) (fun c rm => A64.fmsub T c rm)
+  fusedA T "fnmadd" (Spec.fnmadd f) (fun c rm => A64.fnmadd T c rm)
+  fusedA T "fnmsub" (Spec.fnmsub f) (fun c rm => A64.fnmsub T c rm)
+
+/-- All the A64 tiny-format blocks, for `Tiny.run`'s `extra` list (each
+returns its numbers of checks and failures). -/
+def run (cfg : Cfg) : IO (Nat × Nat) := do
+  -- selected as a whole (`--only a64-tiny`): run every block
+  let cfg := { cfg with only := none }
+  let tables := formats.map mkTables
+  let prog : M Unit := do
+    IO.println "A64 tiny formats"
+    for T in tables do
+      testFormat T
+      if fmaFormats.contains T.t then testFused T
+    for S in formats do
+      for D in tables do
+        convertA S D
+  let ((), st) ← (prog.run cfg).run {}
+  return (st.checked, st.failures)
+
+end X86FloatTest.Tiny.A64Test
