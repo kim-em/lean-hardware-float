@@ -10,6 +10,7 @@ public import IEEEFloat.C.Conformance
 public import IEEEFloat.C.NaNRel
 public import IEEEFloat.Fast.Add
 public import IEEEFloat.Fast.Basic
+public import IEEEFloat.Fast.Conv
 public import IEEEFloat.Fast.Core
 public import IEEEFloat.Fast.CoreWith
 public import IEEEFloat.Fast.Log2
