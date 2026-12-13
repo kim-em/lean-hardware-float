@@ -1373,8 +1373,9 @@ specification.
 `AArch64Float.Fast.fadd` … `fcvtpu` have the specification's signatures
 and compute on the `UInt64` images of the encodings with the core's
 policy-generic kernels (§16), instantiated at the A64 policy, for every
-format the kernels handle (`IEEEFloat.Fast.Good f`: binary16, binary32,
-binary64, bfloat16), and through `Ref` for any other format. The x86
+format the kernels handle (`IEEEFloat.Fast.Good f`: `2 ≤ e ≤ 11` and
+`3 ≤ p ≤ 53`, for example binary16, binary32, binary64 and bfloat16), and
+through `Ref` for any other format. The x86
 kernels are the same core kernels at the x86 rounding choices, so the two
 architectures share one implementation of each algorithm:
 
@@ -1515,7 +1516,8 @@ The A64 corollaries (`AArch64Float/Theory/`):
 
 - `Theory.Unpack`: input flushing (`flushes`, `unpacked`, `unpackFlags`):
   `FZ16` flushes half precision without a flag, `FZ` the other formats
-  with `IDC`; flushing keeps the class and the sign; NaN selection in the
+  with `IDC`; flushing turns a subnormal into the zero of its sign
+  (`unpacked_of_isSubnormal`) and keeps every other input; NaN selection in the
   order `Va, Vn, Vm` (`selectNaN_one/two/three`) and the default NaN
   (`defaultNaN_spec`: sign 0, quiet).
 - `Theory.Compare`: `fcmp_eq`/`fcmpe_eq`: `NZCV` of `cmp` on the unpacked

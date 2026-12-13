@@ -16,7 +16,9 @@
 #   extra     one record more than advertised;
 #   short     one record fewer than advertised;
 #   wrong     record 5 with the low result bit flipped (a mismatch);
-#   u-adv     an advertised op answered `U no-bf16` (an unexplained U).
+#   u-adv     an advertised op answered `U no-bf16` (an unexplained U);
+#   bad-count a header with the wrong count, then 1 MiB of records (more
+#             than a pipe holds, so the driver blocks unless stopped).
 # A64_FIXTURE_BF16=0: a CPU without FEAT_BF16 (`bf16=0`, bfcvt not in the
 # `ops` reply).  A64_FIXTURE_FPHP=0: a CPU without FEAT_FP16 (`fphp=0`, no
 # half ops advertised, any FPCR with FZ16 answered `U no-fp16`).
@@ -78,6 +80,9 @@ for line in sys.stdin:
             out.write(("E unsupported %s\n" % op).encode())
         elif mode == "u-adv":
             out.write(("U no-bf16 %s\n" % op).encode())
+        elif mode == "bad-count":
+            out.write(("S %x\n" % (count + 1)).encode())
+            out.write(bytes(1 << 20))
         else:
             out.write(("S %x\n" % count).encode())
             n = count + (1 if mode == "extra" else -1 if mode == "short" else 0)

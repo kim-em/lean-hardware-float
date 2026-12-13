@@ -171,6 +171,8 @@ def sweepRange (driver : System.FilePath) (op : String) (pair : Bool) (fpcr : Na
       break
     | none => pure ()
   if header != s!"S {toHex count}" then
+    -- the driver may be blocked writing records nobody reads: stop it first
+    child.kill
     let _ ← child.wait
     return { res with log := #[s!"ERROR: driver replied {header.quote} to the sweep request"] }
   let mut i := 0

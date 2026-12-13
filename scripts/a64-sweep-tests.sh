@@ -115,6 +115,8 @@ case $mode in
     if [[ $# -eq 4 ]]; then slice=0; nslices=1; model=$4
     else slice=${4:-0}; nslices=${5:-1}; model=${6:-api}; fi
     for v in "$shard" "$nshards" "$slice" "$nslices"; do is_nat "$v" || die "nightly: '$v' is not a number"; done
+    # decimal, also with leading zeros (bash arithmetic reads 010 as octal)
+    shard=$((10#$shard)); nshards=$((10#$nshards)); slice=$((10#$slice)); nslices=$((10#$nslices))
     (( nshards >= 1 && nshards <= (1 << 32) )) || die "nightly: nshards must be in [1, 2^32], not $nshards"
     (( shard < nshards )) || die "nightly: shard $shard out of range [0, $nshards)"
     (( nslices >= 1 )) || die "nightly: nslices must be positive, not $nslices"
