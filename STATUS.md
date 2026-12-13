@@ -256,14 +256,25 @@ Non-module files may import it as before.
     undefined) and `toInt32AnnexF` … `toUInt64AnnexF` (`fcvtzs`/`fcvtzu`:
     saturating, invalid); `MinMaxFlagsOK`;
   - permitted results (`AArch64Float/C/Permitted.lean`): `binEval`,
-    `unEval`, `fmaEval`, `convertEval` (the instruction in any `env`) and
-    `binEval_permitted`, `unEval_permitted`, `fmaEval_permitted` under
-    `env.rmode = .rn`, `FZ = 0`, `FZ16 = 0` (any `DN`, traps, `UFE`);
-    `convertEval_permitted` under `.rn`, `FZ = 0`, `AHP = 0`, distinct
-    formats; `Double.a64_permitted`, `Double.annexF_permitted` (and
+    `unEval`, `fmaEval`, `convertEval` (the instruction in any `env`), with
+    the premises each instruction reads (`NoFlush env f`: `FZ16 = 0` for
+    half, `FZ = 0` otherwise): `fneg_permitted`, `fabs_permitted` (none);
+    `fminnm_permitted`, `fmaxnm_permitted` (`NoFlush`, any rounding mode);
+    `binEval_permitted`, `unEval_permitted`, `fmaEval_permitted`
+    (`env.rmode = .rn`, `NoFlush`); `convertEval_permitted` (`.rn`,
+    `FZ = 0`, `AHP = 0`, distinct formats), `convertEval_permitted_of_ne_half`
+    (single/double: no `AHP` premise), `convertEval_permitted_widen`
+    (single to double: `FZ = 0` only, any rounding mode); any `DN`, traps,
+    `UFE`; `Double.a64_permitted`, `Double.annexF_permitted` (and
     `Single.…`); decidable `Double.BinPermitted`, `UnPermitted`,
     `FmaPermitted`, `ToFloatPermitted`; counterexamples for `FZ`, `FZ16`,
     `RMode`, `AHP` (`fz_not_permitted`, …);
+  - the NaN relation: `IEEEFloat.C.NaNRel` and its target-independent
+    facts are in the core (`IEEEFloat/C/NaNRel.lean`; the x86 names are
+    aliases); `AArch64Float/C/NaNRel.lean`: the A64 arithmetic, `fneg`,
+    `fabs` (any `env`), `fcvt` (`AHP = 0`), comparisons and Annex F
+    conversions to integers respect it; `fminnm`/`fmaxnm` only on
+    non-signalling operands (`nanRel_fminnm_counterexample`);
   - `fminnm`/`fmaxnm` (`AArch64Float/C/MinMax.lean`): equal to C
     `IEEEFloat.C.fmin`/`fmax` on non-signalling operands without flushing
     when `DN = 0` (`fminnm_fst`, any rounding mode, any `UFE`), `Agree`
@@ -271,9 +282,10 @@ Non-module files may import it as before.
     a.isSNaN || b.isSNaN }` when `UFE = 0` (`fminnm_snd`); NaN-operand
     lemmas of the A64 policy (`AArch64Float/C/Quiet.lean`: `add_isNaN`,
     `add_isSNaN`, …, `convert_isNaN` under `AHP = 0`);
-  - consumer facts (`AArch64Float.Consumer`): `scvtf_fst`/`ucvtf_fst`
-    (the reference `Spec.ofInt refPolicy` bits in every rounding mode;
-    `…_precision`), `Double.ofUInt64_eq` …; `toFixed_of_toInt?`,
+  - consumer facts (`AArch64Float.Consumer`): `scvtf_ref`/`ucvtf_ref`
+    (result and flags are the reference `Spec.ofInt refPolicy` in every
+    environment, underflow included: a nonzero integer is never tiny),
+    `Double.ofUInt64_eq` …; `toFixed_of_toInt?`,
     `toFixed_of_toInt?_none` (= `saturate`), `Double.toUInt64AnnexF_of_toUInt64?`
     … (`= u.toBitVec`, no invalid) and `Double.toUInt64AnnexF_of_none` …;
     `fminnm_eq_fmin`, `fmaxnm_eq_fmax`, `fminnm_flags`, `Double.fmin_eq` …;
@@ -283,8 +295,11 @@ Non-module files may import it as before.
   - tests: `X86FloatTest.A64CView` (positive and negative contract
     examples, A64 against x86 side by side, and the compiled `lake test`
     block `a64-c`, the C view's results against the contract on special
-    and random operands, fault line `a64-c`), `A64CModuleUse`,
-    `A64CNarrowImport`.
+    and random operands, and the integer to floating conversions against
+    the reference, fault line `a64-c`), `A64CModuleUse`,
+    `A64CNarrowImport`; the C view is compiled with the `@[csimp]` hooks
+    visible, and `A64CsimpCheck` (run by the audit) checks that its 50
+    wrappers reach `AArch64Float.RefAPI`.
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →

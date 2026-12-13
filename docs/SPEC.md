@@ -1464,7 +1464,8 @@ in `tests/lean/X86FloatTest/A64CView.lean`):
   are permitted: F.2.1);
 * the Annex F conversions saturate: a NaN gives 0, any other out-of-range
   operand the bound on its side, with invalid (x86: the integer indefinite
-  `0x80…0`); `(uint64_t)` needs no sequence;
+  `0x80…0` for a signed conversion, all ones, `UINT_MAX`, for an unsigned
+  one); `(uint64_t)` needs no sequence;
 * the default NaN is `+qNaN` (`0x7FF8000000000000`; x86 `0xFFF8…`), and
   `fma(0, ∞, qNaN)` is the default NaN with invalid (x86: the quiet NaN
   operand).
@@ -1474,17 +1475,27 @@ in `tests/lean/X86FloatTest/A64CView.lean`):
 `binEval env f op`, `unEval`, `fmaEval`, `convertEval` are the A64
 instruction of each C operation in an environment `env`. By the
 conformance theorems of §17 (`Agree` with the reference, no signalling-NaN
-result), with `arithPolicy env` (the A64 policy with the reference's
-conversion hook; the arithmetic never reads the hook) for
-`SameRounding`:
+result), with `arithPolicy env` (the A64 policy without flushing and with
+the reference's conversion hook, `SameRounding refPolicy` in every
+environment) standing in for the A64 policy in a format it does not flush
+(`add_arithPolicy`, …). The hypotheses are those each instruction reads;
+`NoFlush env f` is the flush control of the format: `FZ16 = 0` for half,
+`FZ = 0` for single and double (`noFlush_binary64`, …):
 
 | Theorem | FPCR hypotheses |
 |---|---|
-| `binEval_permitted` (`+ - * /`, `fmin`, `fmax`) | `RMode = RN`, `FZ = 0`, `FZ16 = 0` |
-| `unEval_permitted` (`sqrt`, `-x`, `fabs`), `fmaEval_permitted` | `RMode = RN`, `FZ = 0`, `FZ16 = 0` |
+| `fneg_permitted`, `fabs_permitted` | none |
+| `fminnm_permitted`, `fmaxnm_permitted` (`fmin`, `fmax`) | `NoFlush env f` (any `RMode`) |
+| `binEval_permitted` (`+ - * /`, `fmin`, `fmax`) | `RMode = RN`, `NoFlush env f` |
+| `unEval_permitted` (`sqrt`, `-x`, `fabs`), `fmaEval_permitted` | `RMode = RN`, `NoFlush env f` |
 | `convertEval_permitted` (`fcvt`, distinct formats) | `RMode = RN`, `FZ = 0`, `AHP = 0` |
+| `convertEval_permitted_of_ne_half` (`fcvt` between single and double) | `RMode = RN`, `FZ = 0` |
+| `convertEval_permitted_widen` (`fcvt` single to double, exact) | `FZ = 0` |
 | `fcvtzs_permitted`, `fcvtzu_permitted` (`AArch64Float/Theory.lean`) | `FZ = 0`, `FZ16 = 0` |
 
+`fcvt` ignores `FZ16`; between single and double it does not read `AHP`
+(`fcvt_ahp`), and single to double is exact, so the reference gives the
+same result in every rounding mode (`ref_convert_widen`).
 `DN`, the trap enables and `UFE` are free: the default NaN is quiet and
 any quiet NaN is permitted where the reference is a NaN; the `Spec`
 results do not depend on the trap enables (trapping is in `EnvOps`), and
@@ -1525,10 +1536,13 @@ exactly `{ invalid := a.isSNaN || b.isSNaN }` (`fminnm_snd`, any `DN`).
 The single-instruction facts of PLAN.md's *Consumer requirements*
 (AArch64):
 
-* `scvtf_fst`/`ucvtf_fst`: without flushing, the result is the reference
-  conversion `IEEEFloat.Spec.ofInt refPolicy f env.mode n` of the integer,
-  in every rounding mode; `scvtf_precision`/`ucvtf_precision`: so is the
-  inexact flag; `Double.ofInt32_eq` … `Single.ofUInt64_eq` at FPCR = 0;
+* `scvtf_ref`/`ucvtf_ref`: in every environment, the result **and the
+  flags** are the reference conversion
+  `IEEEFloat.Spec.ofInt refPolicy f env.mode n` of the integer (a nonzero
+  integer has magnitude at least `1 ≥ 2^emin`, so it is never tiny in
+  either tininess rule, `int_isTiny`/`int_isTinyBefore`, and neither
+  flushing nor `UFE` applies); `Double.ofInt32_eq` … `Single.ofUInt64_eq`
+  at FPCR = 0;
 * `toFixed_of_toInt?`: without input flushing, a truncating conversion of
   an operand whose integral part is in range returns it with only inexact;
   `toFixed_of_toInt?_none`: otherwise it is `saturate` (invalid);
@@ -1541,6 +1555,23 @@ The single-instruction facts of PLAN.md's *Consumer requirements*
 * `eq_ref`, `lt_ref`, `le_ref`, `unordered_ref`: without input flushing,
   the A64 IEEE predicates are the reference ones, flags included.
 
+### The NaN relation — `AArch64Float/C/NaNRel.lean`
+
+`IEEEFloat.C.NaNRel` (`IEEEFloat/C/NaNRel.lean`; bit-equal, or both NaNs,
+with its target-independent facts: `refl`, `symm`, `trans`, `map₁`–`map₃`,
+`cmp`, `toInt?`; `X86Float.C.NaNRel` is an alias) is respected by
+`fadd fsub fmul fdiv fsqrt fmadd fneg fabs` in every environment
+(`C.NaNRel.fadd`, …), by `fcvt` with `AHP = 0`, by the comparisons and the
+Annex F conversions to integers without input flushing, and by
+`fminnm`/`fmaxnm` under `NoFlush` **on non-signalling operands only**:
+`fminnm(sNaN, 1)` is a quiet NaN but `fminnm(qNaN, 1) = 1`
+(`nanRel_fminnm_counterexample`).
+
+The C view is compiled with the `@[csimp]` hooks of `AArch64Float/Csimp.lean`
+visible, so its wrappers reach the reference implementation
+(`AArch64Float.RefAPI`); `tests/lean/X86FloatTest/A64CsimpCheck.lean`, run by
+the audit, checks this on the compiled IR.
+
 Testing: the elaboration-time examples and negative tests of
 `tests/lean/X86FloatTest/A64CView.lean` (a wrapping or saturating cast
 without invalid, an `fmin` returning the NaN of a number and a quiet NaN,
@@ -1548,5 +1579,8 @@ the FPCR counterexamples are rejected), `A64CModuleUse.lean` (a
 downstream `module`: `rfl`, `decide +kernel`, `#guard`, the theorems) and
 `A64CNarrowImport.lean` (only the C-view modules imported), and the
 compiled `lake test` block `a64-c`: the C view's compiled results against
-the contract on special and random operands (fault line `a64-c`; `nan`
-does not apply, the contract permits any quiet NaN).
+the contract on special and random operands, and `ofInt32`, `ofInt64`,
+`ofUInt32`, `ofUInt64` (and the API forms in five environments, with
+flags) against `IEEEFloat.Spec.ofInt refPolicy` on high-bit unsigned
+inputs and values that need rounding (fault line `a64-c`; `nan` does not
+apply, the contract permits any quiet NaN).

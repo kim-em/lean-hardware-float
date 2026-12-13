@@ -160,11 +160,23 @@ example : (BinOp.Permitted .fmin) (0xFFF8000000000001 : Bits Format.binary64) 0x
 -- `0.0 / 0.0`: positive default NaN on A64, negative on x86
 example : C.Double.div 0#64 0#64 = 0x7FF8000000000000#64 ∧
     X86Float.C.Double.div 0#64 0#64 = 0xFFF8000000000000#64 := by decide +kernel
--- `(int)NaN` and `(int)1e10`: saturation on A64, the integer indefinite on x86
+-- `(int)NaN` and `(int)1e10`: saturation on A64, the signed integer indefinite
+-- `0x80…0` (`INT_MIN`) on x86
 example : (C.Double.toInt32AnnexF 0x7FF8000000000000#64).1 = 0#32 ∧
     (X86Float.C.Double.toInt32AnnexF 0x7FF8000000000000#64).1 = 0x80000000#32 := by decide +kernel
 example : (C.Double.toInt32AnnexF 0x4202A05F20000000#64).1 = 0x7FFFFFFF#32 ∧
     (X86Float.C.Double.toInt32AnnexF 0x4202A05F20000000#64).1 = 0x80000000#32 := by decide +kernel
+-- `(uint64_t)-1.0`, `(unsigned)NaN` and `(unsigned)1e20`: saturation on A64,
+-- all ones (`UINT_MAX`) on x86, not the signed indefinite
+example : C.Double.toUInt64AnnexF 0xBFF0000000000000#64 = (0#64, { invalid := true }) ∧
+    X86Float.C.Double.toUInt64AnnexF 0xBFF0000000000000#64 =
+      (0xFFFFFFFFFFFFFFFF#64, { invalid := true }) := by decide +kernel
+example : (C.Double.toUInt32AnnexF 0x7FF8000000000000#64).1 = 0#32 ∧
+    (X86Float.C.Double.toUInt32AnnexF 0x7FF8000000000000#64).1 = 0xFFFFFFFF#32 := by decide +kernel
+example : (C.Double.toUInt32AnnexF 0x4415AF1D78B58C40#64).1 = 0xFFFFFFFF#32 ∧
+    (X86Float.C.Double.toUInt32AnnexF 0x4415AF1D78B58C40#64).1 = 0xFFFFFFFF#32 := by decide +kernel
+example : (C.Single.toUInt32AnnexF 0x7FC00000#32).1 = 0#32 ∧
+    (X86Float.C.Single.toUInt32AnnexF 0x7FC00000#32).1 = 0xFFFFFFFF#32 := by decide +kernel
 -- `fmin` is one instruction on A64 (`fminnm`); x86 `minsd` alone returns its
 -- second operand for a NaN, which C does not permit; both C views agree on
 -- non-signalling operands
@@ -188,6 +200,11 @@ structure Ops (f : Format) where
   ti64 : Bits f → BitVec 64 × Flags
   tu32 : Bits f → BitVec 32 × Flags
   tu64 : Bits f → BitVec 64 × Flags
+  /-- `ofInt32`, `ofInt64`, `ofUInt32`, `ofUInt64` of the C view (`signed`,
+  `wide`; a narrow source is the low 32 bits). -/
+  ofInt : Bool → Bool → BitVec 64 → Bits f
+  /-- The same through the API in an environment, with flags. -/
+  ofIntWith : Env → Bool → Bool → BitVec 64 → Bits f × Flags
 
 def ops64 : Ops Format.binary64 where
   bin
@@ -201,6 +218,14 @@ def ops64 : Ops Format.binary64 where
   ti64 := C.Double.toInt64AnnexF
   tu32 := C.Double.toUInt32AnnexF
   tu64 := C.Double.toUInt64AnnexF
+  ofInt
+    | true, true, x => C.Double.ofInt64 x | true, false, x => C.Double.ofInt32 (x.setWidth 32)
+    | false, true, x => C.Double.ofUInt64 x | false, false, x => C.Double.ofUInt32 (x.setWidth 32)
+  ofIntWith
+    | env, true, true, x => F64.ofInt64With env x
+    | env, true, false, x => F64.ofInt32With env (x.setWidth 32)
+    | env, false, true, x => F64.ofUInt64With env x
+    | env, false, false, x => F64.ofUInt32With env (x.setWidth 32)
 
 def ops32 : Ops Format.binary32 where
   bin
@@ -214,6 +239,14 @@ def ops32 : Ops Format.binary32 where
   ti64 := C.Single.toInt64AnnexF
   tu32 := C.Single.toUInt32AnnexF
   tu64 := C.Single.toUInt64AnnexF
+  ofInt
+    | true, true, x => C.Single.ofInt64 x | true, false, x => C.Single.ofInt32 (x.setWidth 32)
+    | false, true, x => C.Single.ofUInt64 x | false, false, x => C.Single.ofUInt32 (x.setWidth 32)
+  ofIntWith
+    | env, true, true, x => F32.ofInt64With env x
+    | env, true, false, x => F32.ofInt32With env (x.setWidth 32)
+    | env, false, true, x => F32.ofUInt64With env x
+    | env, false, false, x => F32.ofUInt32With env (x.setWidth 32)
 
 /-- A fault variant on a floating-point result. -/
 def faultFloat {f : Format} (k : FaultKind) (r : Bits f) : Bits f :=
@@ -248,6 +281,56 @@ def specials32 : List (BitVec 32) :=
    0xBFC00000, 0x40000000, 0x3F000000, 0x7F7FFFFF, 0xFF7FFFFF, 0x7F800000, 0xFF800000,
    0x7FC00000, 0xFFC00001, 0x7F800001, 0x4F000000, 0xCF000000, 0x4F800000, 0x5F000000,
    0x5F800000, 0xDF000000, 0x501502F9, 0x3F800001]
+
+/-- Integer operands: zero, ±1, the high-bit unsigned values (`2^31`,
+`2^32 - 1`, `2^63`, `2^64 - 1`, read as negative when signed), and values
+that need rounding in binary32 (`2^24 + 1`) and binary64 (`2^53 + 1`,
+`2^63 - 1`), including ties. -/
+def intSpecials : List (BitVec 64) :=
+  [0, 1, 0xFFFFFFFFFFFFFFFF, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x80000001, 0xFFFFFF7F,
+   0x01000001, 0x01000003, 0x00FFFFFF, 0x0000000100000001, 0x0020000000000001,
+   0x0020000000000003, 0x001FFFFFFFFFFFFF, 0x7FFFFFFFFFFFFFFF, 0x8000000000000000,
+   0x8000000000000001, 0xFFFFFFFFFFFFFC00, 0xFFFFFFFFFFFFF7FF, 0xFFFFFFFF7FFFFFFF]
+
+/-- The environments for the API integer conversions: the C view's, flushing
+with exact-tiny underflow (neither applies to an integer), and the other
+rounding modes. -/
+def intEnvs : List Env :=
+  [Env.default, { fz := true, fz16 := true, ufe := true }, { rmode := .rp }, { rmode := .rm, dn := true },
+   { rmode := .rz, fz := true }]
+
+/-- Check the integer to floating conversions of `o` on `ns` against the
+reference `IEEEFloat.Spec.ofInt refPolicy`: the C view's bits in round to
+nearest even, and the API's bits and flags in each of `intEnvs`.  Returns
+(checked, failures). -/
+def checkOfInt {f : Format} (name : String) (o : Ops f) (ns : List (BitVec 64)) (k : FaultKind)
+    (maxReport : Nat) : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut bad := 0
+  for x in ns do
+    for signed in [true, false] do
+      for wide in [true, false] do
+        let v : Int :=
+          if wide then (if signed then x.toInt else x.toNat)
+          else (if signed then (x.setWidth 32).toInt else (x.setWidth 32).toNat)
+        let lbl := s!"of{if signed then "" else "U"}Int{if wide then 64 else 32} {x.toHex}"
+        checked := checked + 1
+        let r := faultFloat k (o.ofInt signed wide x)
+        let e := (IEEEFloat.Spec.ofInt C.refPolicy f .nearestEven v).1
+        if r != e then
+          if bad < maxReport then IO.println s!"FAIL {name} {lbl} -> {r.toHex}, expected {e.toHex}"
+          bad := bad + 1
+        for env in intEnvs do
+          checked := checked + 1
+          let (r, fl) := o.ofIntWith env signed wide x
+          let r := faultFloat k r
+          let fl := if k == .flag then { fl with precision := !fl.precision } else fl
+          let e := IEEEFloat.Spec.ofInt C.refPolicy f env.mode v
+          if r != e.1 || fl != e.2 then
+            if bad < maxReport then
+              IO.println s!"FAIL {name} {lbl} in {repr env.rmode} -> {r.toHex} {repr fl}, expected {e.1.toHex} {repr e.2}"
+            bad := bad + 1
+  return (checked, bad)
 
 /-- `n` random bit patterns of width `w` (a 64-bit LCG). -/
 def randoms (w n : Nat) (seed : UInt64) : List (BitVec w) := Id.run do
@@ -304,6 +387,11 @@ def checkFormat {f : Format} [f.IsWF] (name : String) (o : Ops f) (xs : List (Bi
         let r := faultFloat k (if k == .swap then o.fma y z x else o.fma x y z)
         if !decide (IEEEFloat.C.FmaPermitted x y z r) then
           report s!"fma {x.toHex} {y.toHex} {z.toHex} -> {r.toHex}" bad; bad := bad + 1
+  -- integer to floating
+  let (ci, bi) ← checkOfInt name o (intSpecials ++ randoms 64 40 3 ++
+    (randoms 64 20 4).map (fun x : BitVec 64 => x >>> 20)) k maxReport
+  checked := checked + ci
+  bad := bad + bi
   if !quiet || bad != 0 then
     IO.println s!"  a64-c {name}: {checked} checked, {bad} failures"
   return (checked, bad)
