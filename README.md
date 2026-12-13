@@ -83,7 +83,8 @@ The AArch64 specification follows the Arm ARM (DDI 0487) pseudocode; its
 rules and bit examples are in `docs/SPEC.md` §18, and its C view
 (`AArch64Float.C`: the C operations as single A64 instructions, proved to
 give results the core C contract permits, and the consumer facts of
-`AArch64Float.Consumer`) in §19.  The x86 specification follows the Intel SDM throughout, including FMA
+`AArch64Float.Consumer`) in §19, and the FPCR interactions of `bfcvt`
+(`AArch64Float/Theory/BFCvt.lean`) in §20.  The x86 specification follows the Intel SDM throughout, including FMA
 `0 × ∞ + qNaN` (the quiet NaN `z`, no invalid; Vol. 1 Table 14-17), where
 AMD Zen 4 hardware agrees.
 
@@ -103,6 +104,8 @@ make -C tests/half && lake build halftest && ./scripts/half-tests.sh ci
                                 # binary16/bfloat16 against the tests/half oracle
 ./scripts/half-tests.sh sweep f16 add rne   # one exhaustive 2^32 sweep
 lake exe testfloat --arch a64   # the A64 forms against TestFloat (tininess before rounding)
+lake exe a64bfcvt spec --fpcr c00000   # bfcvt on every binary32 operand in one FPCR, against its oracle
+./scripts/a64-bfcvt-tests.sh list       # the bfcvt sweeps run nightly (8 shards)
 ./scripts/fetch-reflibs.sh && lake build refcheck && ./scripts/reflib-tests.sh ci
                                 # cross-check against the reference libraries (x86 and A64 forms)
 ```
@@ -113,6 +116,7 @@ On an AArch64 Linux machine (the A64 hardware driver and harness):
 make -C tests/hw/a64 && lake build a64hwdiff
 ./scripts/a64-hw-tests.sh ci    # driver checks, self-check, differential tests (ref, api, spec, host, kat)
 lake exe a64hwdiff --model ref --n 100000 --envs all   # one model in every non-trap FPCR setting
+./scripts/a64-bfcvt-hw.sh all   # bfcvt against the hardware (FEAT_BF16), all FPCR settings that matter
 ```
 
 Oracle contracts are in [`tests/ORACLES.md`](tests/ORACLES.md).

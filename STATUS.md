@@ -304,6 +304,37 @@ Non-module files may import it as before.
     wrappers, from a fixed list, are compiled and reach
     `AArch64Float.RefAPI`; fault line `a64-c`: `swap ulp nan flag
     zerosign` (`nan` on the payload of `-x`/`fabs`).
+- AArch64 `bfcvt` (milestone 16, branch `m16-aarch64-bf16`):
+  - `AArch64Float/Theory/BFCvt.lean` (in `import AArch64Float`; theorems
+    only, no new definitions): the FPCR interactions of `Spec.bfcvt` and
+    `EnvOps.bfcvt` (FPConvertBF). Independence: `Spec.bfcvt_congr`
+    (reads only `RMode`, `FZ`, `DN`, `UFE`), `bfcvt_fz16`, `bfcvt_ahp`,
+    `bfcvt_trapEnables`, `EnvOps.bfcvt_congr` (adds the trap enables).
+    `FZ`: `bfcvt_fz_subnormal` (a binary32 subnormal becomes a signed
+    zero with only `IDC`), `bfcvt_fz_of_not_subnormal`, `bfcvt_noflush`
+    (output flushing never fires: binary32 and bfloat16 share
+    `emin = -126`), `bfcvt_underflow_fz`. `DN`: `bfcvt_nan`,
+    `bfcvt_nan_dn` (`0x7FC0`), `bfcvt_dn_of_not_isNaN`. Rounding:
+    `bfcvt_finite` (the bfloat16 rounding of the value in `env.mode`,
+    with its flags, for every mode), `bfcvt_zero`, `bfcvt_inf`,
+    `bfcvt_eq_cases`. Flags: `bfcvt_invalid` (`= a.isSNaN`),
+    `bfcvt_divByZero`, `bfcvt_denormal`, `bfcvt_underflow` (tininess
+    before rounding; exact tiny results raise `UFC` only when `UFE = 1`).
+    Traps: `EnvOps.bfcvt_eq_finish`, `EnvOps.bfcvt_ok`. Bit examples
+    (`decide +kernel`) in `AArch64Float.BFCvt.Examples`.
+  - tests: an independent FPConvertBF/FPRoundBase oracle
+    (`X86FloatTest.A64BFOracle`, imports nothing) and the harness
+    `X86FloatTest.A64BFCvt`; `lake test` block `a64-bfcvt` (2.68M checks:
+    the API, the environment API, the reference and the specification on
+    structured operands in 32 FPCR settings, all trap settings, known
+    answers); exe `a64bfcvt` (`spec` against the oracle on any range of
+    binary32 operands in any FPCR, sharded; `hw` against the driver
+    `sweep bfcvt`); `scripts/a64-bfcvt-tests.sh` (29 sweeps, nightly in
+    8 shards: every binary32 operand in RN, RP, RM, RZ and with all traps
+    enabled, and the subnormal/NaN/edge set under FZ, DN, AHP, FZ16 and
+    the trap enables); `scripts/a64-bfcvt-hw.sh` (the Graviton run:
+    `scripts/a64-bfcvt-hw.sh all`, not yet run); fault lines `a64-bfcvt`,
+    `a64bfcvt-hi`, `a64bfcvt-edge`, `a64bfcvt-hw-hi`, `a64bfcvt-hw-edge`.
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
@@ -333,6 +364,10 @@ Non-module files may import it as before.
   cross-checks, fault injection; above) is on branch `m12-aarch64-ref`.
   Next: milestone 13 (the fast binary16/32/64 implementation and the
   AArch64 theory).
+  Milestone 16 (`bfcvt` and the FPCR: theorems, exhaustive tests against
+  an independent oracle, the hardware script) is on branch
+  `m16-aarch64-bf16`; its hardware run (`scripts/a64-bfcvt-hw.sh all` on
+  a Graviton with FEAT_BF16) is pending.
 
 ## Waiting on
 

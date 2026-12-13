@@ -1274,7 +1274,7 @@ with the trap enables ignored. `IDC` comes only from input flushing.
 - **`bfcvt`**: the generic `convert` from binary32 to bfloat16 at
   `aarch64Policy env`: rounded in `env.mode`, `FZ` for input and output
   flushing (not `FZ16`, not `AHP`), NaNs by `convertNaN` (`DN`), invalid
-  for a signalling NaN.
+  for a signalling NaN. Its FPCR interactions are proved in §20.
 - **`scvtf ucvtf`** from a `w`-bit register (`W` = 32, `X` = 64): the
   signed or unsigned integer, rounded once in `env.mode` (`Spec.ofInt`);
   zero is `+0`.
@@ -1586,3 +1586,75 @@ inputs and values that need rounding (fault line `a64-c`; `nan` acts
 only on `-x` and `fabs`, which must keep a NaN payload: elsewhere the
 contract permits any quiet NaN). `A64CsimpCheck` takes the 50 wrappers from
 a fixed list, so a wrapper rewritten to call the specification fails it.
+
+## 20. AArch64 `bfcvt` and the FPCR — `AArch64Float/Theory/BFCvt.lean`
+
+`bfcvt Hd, Sn` (`FEAT_BF16`) is `FPConvertBF(op, FPCR)` of the Arm ARM
+(DDI 0487), with `FPCR.AH = 0`. The pseudocode unpacks the single-precision
+operand (`FPUnpack`, so `FZ` flushes a subnormal to a zero of its sign with
+`IDC`), returns for a NaN the top 16 bits of `FPConvertNaN(op, 32)` (the
+quieted NaN, low payload bits dropped) or under `DN` the default NaN, with
+invalid for a signalling NaN, returns zeros and infinities with their sign,
+and otherwise rounds with `FPRoundBF`, which is `FPRoundBase` with
+`isbfloat16` (`N = 32`, `minimum_exp = -126`, `E = 8`, `F = 7`): the
+`RMode` direction, `FZ` output flushing (`N = 32`, so `FZ`, not `FZ16`),
+underflow when tiny before rounding and inexact or `UFE = 1`, overflow by
+direction (`FPInfinity` or `FPMaxNormal` of single precision, whose top
+half is `0x7F7F`). Every exception goes through `FPProcessException`, so the
+trap enables apply. It reads neither `FZ16` nor `AHP`. The specification
+(`Spec.bfcvt`, §18: the generic `convert` from binary32 to bfloat16 at
+`aarch64Policy env`; `EnvOps.bfcvt` with traps) is unchanged by milestone
+16, which proves it has exactly these interactions:
+
+| FPCR control | effect on `bfcvt` | theorem |
+|---|---|---|
+| `RMode` | the rounding direction of every finite nonzero operand that is not flushed: the result is `IEEEFloat.round bfloat16 env.mode`, with its overflow and inexact flags | `Spec.bfcvt_finite`, `Spec.bfcvt_eq_cases` |
+| `FZ` | a subnormal operand gives the zero of its sign with `IDC` only; no other operand is affected; output flushing never applies, so no `UFC` is raised under `FZ` | `Spec.bfcvt_fz_subnormal`, `Spec.bfcvt_fz_of_not_subnormal`, `Spec.bfcvt_underflow_fz` |
+| `DN` | a NaN gives the default NaN `0x7FC0` (invalid iff signalling); non-NaN operands are not affected | `Spec.bfcvt_nan_dn`, `Spec.bfcvt_nan`, `Spec.bfcvt_dn_of_not_isNaN` |
+| `UFE` | an exact subnormal operand (low 16 bits zero) raises underflow (and traps) | `Spec.bfcvt_underflow` |
+| `IOE OFE IXE IDE` | trap their exception; every flag `bfcvt` raises is trappable | `EnvOps.bfcvt_eq_finish`, `EnvOps.bfcvt_ok` |
+| `FZ16`, `AHP`, `DZE` | none | `Spec.bfcvt_fz16`, `Spec.bfcvt_ahp`, `Spec.bfcvt_trapEnables`, `EnvOps.bfcvt_fz16`, `EnvOps.bfcvt_ahp` |
+
+`Spec.bfcvt_congr` states the first five rows together: the result and
+flags depend on the FPCR only through `RMode`, `FZ`, `DN` and `UFE`
+(`EnvOps.bfcvt_congr`: `RMode`, `FZ`, `DN` and the trap enables).
+
+Output flushing cannot occur because binary32 and bfloat16 have the same
+`emin = -126`: a binary32 operand that is not subnormal is at least
+`2^-126` in magnitude, so it is not tiny before rounding, and the subnormal
+ones are flushed on input. The flags (`Spec.bfcvt_invalid`,
+`bfcvt_divByZero`, `bfcvt_denormal`, `bfcvt_underflow`): invalid iff the
+operand is a signalling NaN; never divide by zero; `IDC` iff `FZ` and a
+subnormal operand; underflow iff `FZ = 0`, the operand is subnormal (the
+only operands tiny before rounding) and the result is inexact or
+`UFE = 1`. A subnormal operand that rounds up to `2^-126` still raises
+underflow (tininess before rounding; x86 detects it after).
+
+Bit examples (all checked by `decide +kernel` in
+`AArch64Float.BFCvt.Examples`, and by the oracle of the exhaustive tests):
+
+| FPCR | `Sn` | `Hd` | FPSR | note |
+|---|---|---|---|---|
+| RN | `3F808000` | `3F80` | IXC | `1 + 2^-8` is a tie: even |
+| RP | `3F800001` | `3F81` | IXC | up |
+| RM | `BF800001` | `BF81` | IXC | toward −∞ |
+| RZ | `3F81FFFF` | `3F81` | IXC | truncation |
+| RN | `7F7FFFFF` | `7F80` | OFC IXC | overflow to ∞ |
+| RZ | `7F7FFFFF` | `7F7F` | IXC | the largest bfloat16, no overflow |
+| RN | `007F8000` | `0080` | UFC IXC | tiny before rounding, rounds up to `2^-126` |
+| FZ | `807FFFFF` | `8000` | IDC | input flush, no UFC, no IXC |
+| FZ16, AHP | `00010000` | `0001` | — | ignored: an exact subnormal |
+| DN | `FF810000` | `7FC0` | IOC | default NaN |
+| UFE | `00010000` | unwritten | trap: underflow | exact tiny result |
+| FZ, IDE | `00000001` | unwritten | trap: input denormal | |
+| OFE | `7F7FFFFF` | unwritten | trap: overflow; IXC written | |
+
+Testing (tests/ORACLES.md, *A64 bfcvt*): an independent oracle
+(`tests/lean/X86FloatTest/A64BFOracle.lean`, the pseudocode transcribed
+on natural numbers, no library code), against which `lake test` block
+`a64-bfcvt` checks the API, `Ref` and `Spec` on structured, edge and random
+operands in 32 control settings and 13 trap settings; the nightly
+`a64-bfcvt-sweeps` job checks all 2^32 operands in every `RMode` and with
+the trap enables, and every zero, subnormal, infinity and NaN under each
+control; and `scripts/a64-bfcvt-hw.sh` checks the hardware against the
+oracle in the same settings.
