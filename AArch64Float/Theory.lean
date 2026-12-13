@@ -6,6 +6,9 @@ module
 
 public import AArch64Float.API
 public import IEEEFloat.Theory.PolicyIndependence
+public import IEEEFloat.Ref.Generic
+public import IEEEFloat.C.Permitted
+public import IEEEFloat.Theory.PolicyBits
 
 @[expose] public section
 
@@ -25,6 +28,15 @@ public import IEEEFloat.Theory.PolicyIndependence
   (`EnvOps.finish_default`, `F64.addEnv_default`, …), and the
   default-environment functions are the `…With` forms at `Env.default`
   (by definition).
+* The generic reference operations at the A64 policy: `fadd_eq_ref` … give
+  each arithmetic instruction as `IEEEFloat.Ref.* (aarch64Policy env)`
+  (for `fdiv`/`fsqrt` through `nan2_none_right`/`nan1_none`).
+* The comparisons are the `fcmp`/`fcmpe` NZCV read as predicates
+  (`eq_fcmp`, `lt_fcmpe`, `le_fcmpe`, `unordered_fcmp`).
+* A first step to the C view (milestone 15): with `FZ`, `FZ16` and `AHP`
+  clear, the A64 policy rounds as the core reference does
+  (`aarch64Policy_sameRounding`), and float-to-integer with `FZ`/`FZ16`
+  clear is permitted by C (`fcvtzs_permitted`, `fcvtzu_permitted`).
 -/
 
 namespace AArch64Float
@@ -138,5 +150,111 @@ theorem Outcome.permitted_default {α : Type} (flushed : Bool) (r : α × Flags)
   | ok x fl =>
     simp only [Outcome.Permitted, h, true_and, Outcome.ok.injEq]
   | trap rep fp => simp [Outcome.Permitted, h]
+
+/-! ## The generic reference operations at A64 -/
+
+theorem selectNaN_none_isNaN {dn : Bool} {ops : List (Bits f)} (h : selectNaN dn ops = none)
+    (a : Bits f) (ha : a ∈ ops) : a.isNaN = false := by
+  unfold selectNaN at h
+  split at h
+  · cases h
+  rename_i h1
+  split at h
+  · cases h
+  rename_i h2
+  have := List.find?_eq_none.1 h2 a ha
+  simpa using this
+
+theorem nan2_none_right (env : Env) (a b : Bits f) (h : (aarch64Policy env).nan.nan2 a b = none) :
+    b.isNaN = false :=
+  selectNaN_none_isNaN h b (by simp)
+
+theorem nan1_none (env : Env) (a : Bits f) (h : (aarch64Policy env).nan.nan1 a = none) :
+    a.isNaN = false :=
+  selectNaN_none_isNaN h a (by simp)
+
+section
+variable (env : Env)
+
+theorem fadd_eq_ref (a b : Bits f) :
+    Spec.fadd f env a b = IEEEFloat.Ref.add (aarch64Policy env) f env.mode a b :=
+  (IEEEFloat.Ref.add_eq _ _ _ a b).symm
+theorem fsub_eq_ref (a b : Bits f) :
+    Spec.fsub f env a b = IEEEFloat.Ref.sub (aarch64Policy env) f env.mode a b :=
+  (IEEEFloat.Ref.sub_eq _ _ _ a b).symm
+theorem fmul_eq_ref (a b : Bits f) :
+    Spec.fmul f env a b = IEEEFloat.Ref.mul (aarch64Policy env) f env.mode a b :=
+  (IEEEFloat.Ref.mul_eq _ _ _ a b).symm
+theorem fdiv_eq_ref (a b : Bits f) :
+    Spec.fdiv f env a b = IEEEFloat.Ref.div (aarch64Policy env) f env.mode a b :=
+  (IEEEFloat.Ref.div_eq _ _ _ (nan2_none_right env) a b).symm
+theorem fsqrt_eq_ref (a : Bits f) :
+    Spec.fsqrt f env a = IEEEFloat.Ref.sqrt (aarch64Policy env) f env.mode a :=
+  (IEEEFloat.Ref.sqrt_eq _ _ _ (nan1_none env) a).symm
+theorem fmadd_eq_ref (n m a : Bits f) :
+    Spec.fmadd f env n m a = IEEEFloat.Ref.fma (aarch64Policy env) f env.mode n m a :=
+  (IEEEFloat.Ref.fma_eq _ _ _ n m a).symm
+theorem fcvt_eq_ref (src dst : Format) (a : Bits src) :
+    Spec.fcvt env src dst a = IEEEFloat.Ref.convert (fcvtPolicy env) env.mode src dst a :=
+  (IEEEFloat.Ref.convert_eq _ _ src dst a).symm
+theorem scvtf_eq_ref {w : Nat} (x : BitVec w) :
+    Spec.scvtf f env x = IEEEFloat.Ref.ofInt (aarch64Policy env) f env.mode x.toInt :=
+  (IEEEFloat.Ref.ofInt_eq _ _ _ x.toInt).symm
+
+/-! ## The comparisons are `fcmp`/`fcmpe` read as predicates -/
+
+theorem eq_fcmp (a b : Bits f) :
+    Spec.eq f env a b = ((Spec.fcmp f env a b).1 == 0b0110, (Spec.fcmp f env a b).2) := by
+  simp only [Spec.eq, Spec.fcmp, Spec.compare, IEEEFloat.Spec.eq]
+  cases (IEEEFloat.Spec.compare (aarch64Policy env) f false a b).1 <;> rfl
+theorem lt_fcmpe (a b : Bits f) :
+    Spec.lt f env a b = ((Spec.fcmpe f env a b).1 == 0b1000, (Spec.fcmpe f env a b).2) := by
+  simp only [Spec.lt, Spec.fcmpe, Spec.compare, IEEEFloat.Spec.lt]
+  cases (IEEEFloat.Spec.compare (aarch64Policy env) f true a b).1 <;> rfl
+theorem le_fcmpe (a b : Bits f) :
+    Spec.le f env a b = (((Spec.fcmpe f env a b).1 == 0b1000 || (Spec.fcmpe f env a b).1 == 0b0110),
+      (Spec.fcmpe f env a b).2) := by
+  simp only [Spec.le, Spec.fcmpe, Spec.compare, IEEEFloat.Spec.le]
+  cases (IEEEFloat.Spec.compare (aarch64Policy env) f true a b).1 <;> rfl
+theorem unordered_fcmp (a b : Bits f) :
+    Spec.unordered f env a b = ((Spec.fcmp f env a b).1 == 0b0011, (Spec.fcmp f env a b).2) := by
+  simp only [Spec.unordered, Spec.fcmp, Spec.compare, IEEEFloat.Spec.unordered]
+  cases (IEEEFloat.Spec.compare (aarch64Policy env) f false a b).1 <;> rfl
+
+end
+
+/-! ## Towards the C view -/
+
+theorem flushInput_none (env : Env) (h : env.fz = false) (h16 : env.fz16 = false) (f : Format) :
+    flushInput env f = none := by
+  unfold flushInput; split <;> simp [h, h16]
+
+theorem flushOutput_none (env : Env) (h : env.fz = false) (h16 : env.fz16 = false) (f : Format) :
+    flushOutput env f = none := by
+  unfold flushOutput; split <;> simp [h, h16]
+
+/-- With `FZ`, `FZ16` and `AHP` clear, the A64 policy rounds and flushes as
+the core reference policy does (its NaN rules, tininess before rounding
+and exact-tiny underflow may differ). -/
+theorem aarch64Policy_sameRounding (env : Env) (h : env.fz = false) (h16 : env.fz16 = false)
+    (hahp : env.ahp = false) : (aarch64Policy env).SameRounding IEEEFloat.C.refPolicy where
+  tininess f hf := absurd (flushOutput_none env h h16 f) hf
+  flushInput := funext (flushInput_none env h h16)
+  flushOutput := funext (flushOutput_none env h h16)
+  convertHook := by funext rm src dst a; simp [aarch64Policy, IEEEFloat.C.refPolicy, hahp]
+
+/-- `fcvtzs` with `FZ`/`FZ16` clear is a permitted C conversion `(T)a`. -/
+theorem fcvtzs_permitted (env : Env) (h : env.fz = false) (h16 : env.fz16 = false)
+    (w : Nat) (a : Bits f) :
+    IEEEFloat.C.ToIntPermitted true w a (Spec.fcvtzs f env w a).1 (Spec.fcvtzs f env w a).2 :=
+  IEEEFloat.C.toInt_permitted (aarch64Policy env) (flushInput_none env h h16 f)
+    (fun _ _ _ => ⟨rfl, rfl⟩) true w a
+
+/-- `fcvtzu` with `FZ`/`FZ16` clear is a permitted C conversion `(T)a`. -/
+theorem fcvtzu_permitted (env : Env) (h : env.fz = false) (h16 : env.fz16 = false)
+    (w : Nat) (a : Bits f) :
+    IEEEFloat.C.ToIntPermitted false w a (Spec.fcvtzu f env w a).1 (Spec.fcvtzu f env w a).2 :=
+  IEEEFloat.C.toInt_permitted (aarch64Policy env) (flushInput_none env h h16 f)
+    (fun _ _ _ => ⟨rfl, rfl⟩) false w a
 
 end AArch64Float

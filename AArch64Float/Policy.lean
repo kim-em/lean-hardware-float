@@ -116,7 +116,7 @@ def basePolicy (env : Env) : Policy where
   flushInput := flushInput env
   flushOutput := flushOutput env
   exactTinyUnderflow := env.ufe
-  convertHook := fun _ _ _ => none
+  convertHook := fun _ _ _ _ => none
   intInvalid := saturate
 
 /-! ## Alternative half precision -/
@@ -168,8 +168,8 @@ def fromAHPTop (env : Env) (rm : RoundingMode) (dst : Format) (s : Bool) (m : Na
 
 /-- The AHP conversion hook: conversions to half use `toAHP`; a half source
 with exponent field 31 is finite (`fromAHPTop`); every other conversion is
-the generic one.  It takes the rounding mode explicitly (`fcvt` passes the
-FPCR mode). -/
+the generic one.  The rounding mode is the one the conversion is performed
+in (the core's `convertHook rm`; `fcvt` passes the FPCR mode). -/
 def ahpHook (env : Env) (rm : RoundingMode) (src dst : Format) (a : Bits src) :
     Option (Bits dst × Flags) :=
   if dst = Format.binary16 ∧ src ≠ Format.binary16 then some (toAHP env rm src dst a)
@@ -180,7 +180,7 @@ def ahpHook (env : Env) (rm : RoundingMode) (src dst : Format) (a : Bits src) :
 /-- **The AArch64 policy** under FPCR `env`. -/
 def aarch64Policy (env : Env) : Policy :=
   { basePolicy env with
-    convertHook := fun src dst a => bif env.ahp then ahpHook env env.mode src dst a else none }
+    convertHook := fun rm src dst a => bif env.ahp then ahpHook env rm src dst a else none }
 
 /-- The policy of `fcvt` (`FPUnpackCV`, `FPRoundCV`): `FZ16` is ignored. -/
 def fcvtPolicy (env : Env) : Policy := aarch64Policy { env with fz16 := false }

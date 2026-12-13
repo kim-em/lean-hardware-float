@@ -1242,8 +1242,10 @@ with the trap enables ignored. `IDC` comes only from input flushing.
   other operand is *selected*, still subject to flushing: `fminnm(qNaN,
   +subnormal)` under `FZ` is `+0` with `IDC`. Signalling NaNs, and two
   quiet NaNs, follow NaN selection.
-- **`fcmp fcmpe`** (`compare`): the `NZCV` of the unpacked (flushed)
-  operands as a `BitVec 4` (`N = 8`): less `1000`, equal `0110`, greater
+- **`fcmp fcmpe`** (`compare`): the core comparison
+  `IEEEFloat.Spec.compare (aarch64Policy env) f signalNaNs` (§16; A64 has
+  no denormal-operand flag) as the `NZCV` of the unpacked (flushed)
+  operands, a `BitVec 4` (`N = 8`): less `1000`, equal `0110`, greater
   `0010`, unordered `0011`. `fcmp` raises `IOC` only for a signalling NaN,
   `fcmpe` for any NaN. Under `FZ`, `fcmp(+subnormal, +0)` is equal with
   `IDC`.
@@ -1267,8 +1269,8 @@ with the trap enables ignored. `IDC` comes only from input flushing.
   - from half (`fromAHPTop`): exponent field 31 is the finite
     `±2^16 · (1 + m/2^10)`, converted exactly; any other half is converted
     as IEEE half.
-  - The hook takes the rounding mode as a parameter; `aarch64Policy` passes
-    `env.mode`, the mode `fcvt` rounds in.
+  - The hook takes the rounding mode the conversion is performed in (the
+    core's `convertHook rm`); `fcvt` rounds in `env.mode`.
 - **`bfcvt`**: the generic `convert` from binary32 to bfloat16 at
   `aarch64Policy env`: rounded in `env.mode`, `FZ` for input and output
   flushing (not `FZ16`, not `AHP`), NaNs by `convertNaN` (`DN`), invalid
@@ -1333,6 +1335,19 @@ policy-independence theorems (§16) apply: `fadd_indep`, `fsub_indep`,
 rules give the same result on non-NaN operands whose A64 result is not a
 NaN), and as instances `fadd_dn_indep`, `fmadd_dn_indep` (`DN` changes no
 such result).
+
+The generic reference operations (§16) at the A64 policy are the
+instructions: `fadd_eq_ref`, `fsub_eq_ref`, `fmul_eq_ref`, `fdiv_eq_ref`,
+`fsqrt_eq_ref`, `fmadd_eq_ref`, `fcvt_eq_ref`, `scvtf_eq_ref` (for `fdiv`
+and `fsqrt` the side conditions of `Ref.div_eq`/`sqrt_eq` hold by
+`nan2_none_right`/`nan1_none`). The IEEE predicates are the core `eq lt le
+unordered` at `aarch64Policy env`, and `eq_fcmp`, `lt_fcmpe`, `le_fcmpe`,
+`unordered_fcmp` read them off `fcmp`/`fcmpe`.
+
+Towards the C view (§17, milestone 15): with `FZ`, `FZ16` and `AHP` clear,
+`aarch64Policy_sameRounding` gives `SameRounding` with
+`IEEEFloat.C.refPolicy`, and `fcvtzs_permitted`/`fcvtzu_permitted` (with
+`FZ`/`FZ16` clear) are `ToIntPermitted` by `C.toInt_permitted`.
 
 ### Register effects
 

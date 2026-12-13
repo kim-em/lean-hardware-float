@@ -136,26 +136,27 @@ def nzcv : IEEEFloat.Spec.Cmp → BitVec 4
   | .gt => 0b0010
   | .unordered => 0b0011
 
-/-- `FPCompare` with `signalNaNs`: compare the unpacked operands. -/
+/-- `FPCompare` with `signalNaNs`: the core comparison under the A64 policy
+(`IEEEFloat.Spec.compare`: operands unpacked with `FZ`/`FZ16`, invalid for a
+signalling NaN or, if `signalNaNs`, any NaN; A64 has no denormal-operand
+flag), as NZCV. -/
 def compare (signalNaNs : Bool) (a b : Bits f) : BitVec 4 × Flags :=
-  (aarch64Policy env).unpack2 a b fun a b =>
-  (nzcv (IEEEFloat.Spec.cmp f a b),
-    { invalid := a.isSNaN || b.isSNaN || (signalNaNs && (a.isNaN || b.isNaN)) })
+  let r := IEEEFloat.Spec.compare (aarch64Policy env) f signalNaNs a b
+  (nzcv r.1, r.2)
 
 /-- `fcmp`: invalid only for a signalling NaN. -/
 def fcmp (a b : Bits f) : BitVec 4 × Flags := compare f env false a b
 /-- `fcmpe`: invalid for any NaN. -/
 def fcmpe (a b : Bits f) : BitVec 4 × Flags := compare f env true a b
 
-/-- IEEE `compareQuietEqual` on the unpacked operands (as `fcmp`). -/
-def eq (a b : Bits f) : Bool × Flags := let r := fcmp f env a b; (r.1 == 0b0110, r.2)
-/-- IEEE `compareSignalingLess` (as `fcmpe`: invalid for any NaN). -/
-def lt (a b : Bits f) : Bool × Flags := let r := fcmpe f env a b; (r.1 == 0b1000, r.2)
-/-- IEEE `compareSignalingLessEqual` (as `fcmpe`). -/
-def le (a b : Bits f) : Bool × Flags :=
-  let r := fcmpe f env a b; (r.1 == 0b1000 || r.1 == 0b0110, r.2)
-/-- IEEE `compareQuietUnordered` (as `fcmp`). -/
-def unordered (a b : Bits f) : Bool × Flags := let r := fcmp f env a b; (r.1 == 0b0011, r.2)
+/-- IEEE `compareQuietEqual` (the core `eq`; flags as `fcmp`). -/
+def eq (a b : Bits f) : Bool × Flags := IEEEFloat.Spec.eq (aarch64Policy env) f a b
+/-- IEEE `compareSignalingLess` (the core `lt`; flags as `fcmpe`). -/
+def lt (a b : Bits f) : Bool × Flags := IEEEFloat.Spec.lt (aarch64Policy env) f a b
+/-- IEEE `compareSignalingLessEqual` (the core `le`; flags as `fcmpe`). -/
+def le (a b : Bits f) : Bool × Flags := IEEEFloat.Spec.le (aarch64Policy env) f a b
+/-- IEEE `compareQuietUnordered` (the core `unordered`; flags as `fcmp`). -/
+def unordered (a b : Bits f) : Bool × Flags := IEEEFloat.Spec.unordered (aarch64Policy env) f a b
 
 /-! ## Conversions -/
 

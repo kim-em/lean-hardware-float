@@ -202,7 +202,12 @@ Non-module files may import it as before.
     (no fast implementation yet), and `decide +kernel` evaluates them;
   - theory: `nanRules_lawful`, `fadd_indep` … `fmadd_indep`,
     `fadd_dn_indep`, `fmadd_dn_indep`, `Env.ofFPCR_toFPCR`,
-    `EnvOps.finish_default`, `Outcome.permitted_default`;
+    `EnvOps.finish_default`, `Outcome.permitted_default`; the generic
+    reference operations at the A64 policy (`fadd_eq_ref` …
+    `scvtf_eq_ref`), the comparisons as the core `Spec.compare`/`eq lt le
+    unordered` (`eq_fcmp` …), and, towards milestone 15,
+    `aarch64Policy_sameRounding` (with `FZ`, `FZ16`, `AHP` clear) and
+    `fcvtzs_permitted`/`fcvtzu_permitted`;
   - tests: the 89 known answers of the A64 driver self-check (`lake test`
     block `a64-kat`), exhaustive tiny-format tests against an independent
     oracle (`a64-tiny`, with per-instruction selectors such as
