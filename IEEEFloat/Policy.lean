@@ -38,6 +38,24 @@ is a field of a `Policy`:
   (*instead of* underflow and precision) when a nonzero result of format
   `f` that is tiny (under `tininess`) is replaced by a zero of its sign.
   It is part of rounding (`Policy.round`).
+* **`exactTinyUnderflow`**: whether a nonzero result that is tiny (under
+  `tininess`) raises underflow even when it is exact.  IEEE 754-2019 §7.5
+  signals underflow for an exact tiny result only under alternate
+  (trapping) exception handling; an architecture's environment layer sets
+  this when the underflow trap is enabled (A64 `FPCR.UFE`, x86 `MXCSR.UM`
+  clear) and leaves it clear otherwise.  It is independent of output
+  flushing: with flushing, a tiny result is flushed whether or not it is
+  exact.  `Policy.isTiny` exposes the condition itself.
+* **Conversion hook** (`convertHook src dst a`): `none`, or a result that
+  replaces the generic conversion between formats for this operand.  It is
+  consulted before input flushing, so an architecture can give a format a
+  different interpretation in conversions: A64 alternative half precision
+  (`FPCR.AHP`) decodes a binary16-layout source with exponent field 31 as
+  the finite `±(1 + m/2^10) · 2^16` rather than an infinity or a NaN, and
+  converting to it turns an infinity or a NaN into an invalid result
+  (`0x7FFF` / zero), and a finite value that overflows into the largest
+  magnitude with invalid.  The generic rules apply wherever the hook
+  returns `none`.
 * **Float to integer** (`intInvalid`): the result and flags of a
   conversion to a `w`-bit integer (signed or not) whose input is a NaN, an
   infinity, or rounds to an integer out of range.
@@ -98,6 +116,10 @@ structure Policy where
   flushInput : Format → Option Flags
   /-- Output flushing for results of each format. -/
   flushOutput : Format → Option Flags
+  /-- Does an exact nonzero tiny result raise underflow (trapped underflow)? -/
+  exactTinyUnderflow : Bool
+  /-- A replacement for the generic conversion between formats, per operand. -/
+  convertHook : (src dst : Format) → Bits src → Option (Bits dst × Flags)
   /-- Float to `w`-bit integer (`signed` or not) of a NaN, an infinity or an
   out-of-range input. -/
   intInvalid : {f : Format} → (signed : Bool) → (w : Nat) → Bits f → BitVec w × Flags
@@ -162,11 +184,20 @@ def unpack3 {f : Format} {α : Type} (x y z : Bits f) (k : Bits f → Bits f →
     let (r, h) := k x y z
     (r, h ||| gx ||| gy ||| gz)
 
-/-- Rounding under the policy: `roundWith` its tininess rule, with output
+/-- Is the exact result `q` nonzero and tiny under the policy's tininess
+rule?  (Underflow is raised when it is tiny and inexact, or with
+`exactTinyUnderflow` whenever it is tiny.) -/
+def isTiny (f : Format) (rm : RoundingMode) (q : Rat) : Bool :=
+  decide (q ≠ 0) && isTinyWith P.tininess f rm q
+
+/-- Rounding under the policy: `roundWith` its tininess rule, raising
+underflow for an exact tiny result if `exactTinyUnderflow`, with output
 flushing of a tiny nonzero result. -/
 def round (f : Format) (rm : RoundingMode) (q : Rat) : Value f × Flags :=
   match P.flushOutput f with
-  | none => roundWith P.tininess f rm q
+  | none =>
+    let r := roundWith P.tininess f rm q
+    bif P.exactTinyUnderflow && P.isTiny f rm q then (r.1, { r.2 with underflow := true }) else r
   | some fl =>
     if q ≠ 0 ∧ isTinyWith P.tininess f rm q = true then (Value.zero (decide (q < 0)), fl)
     else roundWith P.tininess f rm q

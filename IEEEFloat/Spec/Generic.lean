@@ -83,7 +83,10 @@ variable (P : Policy) (f : Format) (rm : RoundingMode)
 output flushing). -/
 def sqrtPosP (x : Rat) : Bits f × Flags :=
   match P.flushOutput f with
-  | none => sqrtPosWith P.tininess f rm x
+  | none =>
+    let r := sqrtPosWith P.tininess f rm x
+    bif P.exactTinyUnderflow && sqrtTiny P.tininess f rm x then (r.1, { r.2 with underflow := true })
+    else r
   | some fl => if sqrtTiny P.tininess f rm x then (zero f false, fl) else sqrtPosWith P.tininess f rm x
 
 /-! ## Arithmetic -/
@@ -189,9 +192,13 @@ def fma (x y z : Bits f) : Bits f × Flags :=
 
 /-! ## Conversions -/
 
-/-- Conversion between formats: NaNs by the NaN rules, infinities and zeros
-keep their sign, finite values are rounded to `dst`. -/
+/-- Conversion between formats: the policy's `convertHook` if it applies;
+otherwise NaNs by the NaN rules, infinities and zeros keep their sign,
+finite values are rounded to `dst`. -/
 def convert (src dst : Format) (a : Bits src) : Bits dst × Flags :=
+  match P.convertHook src dst a with
+  | some r => r
+  | none =>
   P.unpack1 a fun a =>
   match decode a with
   | .nan _ _ => P.nan.convert src dst a

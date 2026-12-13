@@ -23,6 +23,8 @@ FTZ clear (`X86Float.EnvOps` adds the MXCSR environment on top):
   Table 14-17), so `fmaZeroInfQNaN = false`;
 * tininess after rounding; a subnormal operand raises the denormal flag;
 * no input or output flushing (DAZ and FTZ are environment settings);
+* underflow only when tiny and inexact (masked underflow; the environment
+  layer handles unmasked underflow), and no conversion hook;
 * float to integer out of range or NaN: the integer indefinite value
   `0x80…0`, raising invalid.
 -/
@@ -49,6 +51,8 @@ def x86Policy : IEEEFloat.Policy where
   denormalOperand := true
   flushInput := fun _ => none
   flushOutput := fun _ => none
+  exactTinyUnderflow := false
+  convertHook := fun _ _ _ => none
   intInvalid := fun _ w _ => (Spec.intIndefinite w, { invalid := true })
 
 end X86Float

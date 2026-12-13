@@ -21,6 +21,10 @@ mode), for `add sub mul div` and `sqrt`:
   bits, and the same flags except underflow; and on the rationals
   `±n · 2^k`, `Ref.roundWith` equals `roundWith` for both rules
   (`Ref.roundWith_eq`);
+* **exact tiny underflow:** with `exactTinyUnderflow`, the bits are x86's
+  and underflow is raised also for an exact subnormal result;
+* **conversion hook:** a hook replaces the generic conversion exactly
+  where it returns `some`;
 * **flushing:** with input flushing, a subnormal operand behaves as the
   zero of its sign, adding the flushing flags; with output flushing, a tiny
   nonzero result is a zero with the flushing flag (and the operand denormal flag).
@@ -52,6 +56,13 @@ def altP : Policy := { x86Policy with nan := altNaN }
 def beforeP : Policy := { x86Policy with tininess := .beforeRounding }
 def flushInP : Policy := { x86Policy with flushInput := fun _ => some { denormal := true } }
 def flushOutP : Policy := { x86Policy with flushOutput := fun _ => some { underflow := true } }
+def exactTinyP : Policy := { x86Policy with exactTinyUnderflow := true }
+/-- A conversion hook in the style of A64 alternative half precision: an
+infinity converts to the all-ones finite pattern with invalid. -/
+def hookP : Policy :=
+  { x86Policy with
+    convertHook := fun _ dst a =>
+      if a.isInf then some (BitVec.allOnes dst.width >>> 1, { invalid := true }) else none }
 
 def modes : List RoundingMode := [.nearestEven, .nearestAway, .up, .down, .towardZero, .odd]
 
@@ -119,6 +130,22 @@ def check : IO (Nat × Nat) := do
           else if !x.1.isZero && o != x then
             failures := failures + 1
             IO.println s!"  FAIL flushOut {name} {repr rm} {a.toNat} {b.toNat}"
+          -- exact tiny underflow: the same bits; underflow also for an exact
+          -- tiny (that is, subnormal) result
+          let u := op exactTinyP rm a b
+          checked := checked + 1
+          if u != (x.1, { x.2 with underflow := x.2.underflow || x.1.isSubnormal }) then
+            failures := failures + 1
+            IO.println s!"  FAIL exactTiny {name} {repr rm} {a.toNat} {b.toNat}"
+  -- the conversion hook, tiny33 to binary16 and back
+  for rm in modes do
+    for a in bits do
+      let g := IEEEFloat.Spec.convert x86Policy rm fmt Format.binary16 a
+      let h := IEEEFloat.Spec.convert hookP rm fmt Format.binary16 a
+      checked := checked + 1
+      if h != (if a.isInf then (0x7FFF#16, { invalid := true }) else g) then
+        failures := failures + 1
+        IO.println s!"  FAIL convertHook {repr rm} {a.toNat}"
   -- Ref.roundWith against roundWith
   for t in [Tininess.beforeRounding, .afterRounding] do
     for rm in modes do
