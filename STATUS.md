@@ -412,12 +412,13 @@ Non-module files may import it as before.
   Milestone 11 (the AArch64 specification) is on `main` (PR #18).
   Milestone 12 (the reference implementation and its testing: hardware
   differential testing, TestFloat with tininess before rounding, the
-  cross-checks, fault injection; above) is on branch `m12-aarch64-ref`.
-  Next: milestone 13 (the fast binary16/32/64 implementation and the
-  AArch64 theory).
+  cross-checks, fault injection; above) is on `main` (PR #19).
+  Milestone 13 (the fast implementation, the performance targets, the
+  exhaustive sweeps and the A64 theory; above) is on branch
+  `m13-aarch64-fast`.
   Milestone 16 (`bfcvt` and the FPCR: theorems, exhaustive tests against
-  an independent oracle, the hardware script) is on branch
-  `m16-aarch64-bf16` (PR #28). Its hardware run on a Graviton4 (Neoverse
+  an independent oracle, the hardware script) is on `main`
+  (PR #28). Its hardware run on a Graviton4 (Neoverse
   V2) found no mismatches: every binary32 operand in RN, RP, RM and RZ,
   the 2^25 edge operands in 15 FPCR settings, and `a64hwdiff --ops bfcvt`
   in every non-trap setting (no trap enable sticks on Graviton4).
@@ -432,16 +433,6 @@ Non-module files may import it as before.
   the controls) is skipped there, since no enable sticks, and the
   trap-reply rule is checked against the specification in `a64-ref` and
   end to end with the stand-in driver; fault line `a64hw-ahp`.
-  cross-checks, fault injection; above) is on `main` (PR #19).
-  Milestone 13 (the fast implementation, the performance targets, the
-  exhaustive sweeps and the A64 theory; above) is on branch
-  `m13-aarch64-fast`.
-  Milestone 16 (`bfcvt` and the FPCR: theorems, exhaustive tests against
-  an independent oracle, the hardware script) is on `main`
-  (PR #28). Its hardware run on a Graviton4 (Neoverse
-  V2) found no mismatches: every binary32 operand in RN, RP, RM and RZ,
-  the 2^25 edge operands in 15 FPCR settings, and `a64hwdiff --ops bfcvt`
-  in every non-trap setting (no trap enable sticks on Graviton4).
 
 ## Waiting on
 

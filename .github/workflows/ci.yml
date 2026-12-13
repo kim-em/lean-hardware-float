@@ -180,11 +180,7 @@ jobs:
       - name: A64 performance targets against the stored baseline (tests/bench-a64-baseline.txt)
         run: .lake/build/bin/bench --check tests/bench-a64-baseline.txt 1000000 a64
       - name: Fault injection
-        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-ahp a64hw-kat a64hw-host a64bfcvt-hw-hi a64bfcvt-hw-edge
-        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host a64bfcvt-hw-hi a64bfcvt-hw-edge
-        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host a64sweep-sqrt-lo a64sweep-sqrt-hi a64sweep-cvtzs a64sweep-pairs a64sweep-ref a64sweep-cmp a64sweep-bfcvt
-        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host a64sweep-sqrt-lo a64sweep-sqrt-hi a64sweep-cvtzs a64sweep-pairs a64sweep-ref a64sweep-cmp a64sweep-bfcvt a64sweep-bfcvt-zero
-        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host a64bfcvt-hw-hi a64bfcvt-hw-edge a64sweep-sqrt-lo a64sweep-sqrt-hi a64sweep-cvtzs a64sweep-pairs a64sweep-ref a64sweep-cmp a64sweep-bfcvt a64sweep-bfcvt-zero
+        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-ahp a64hw-kat a64hw-host a64bfcvt-hw-hi a64bfcvt-hw-edge a64sweep-sqrt-lo a64sweep-sqrt-hi a64sweep-cvtzs a64sweep-pairs a64sweep-ref a64sweep-cmp a64sweep-bfcvt a64sweep-bfcvt-zero
 
   half:
     name: binary16 and bfloat16 against the tests/half oracle

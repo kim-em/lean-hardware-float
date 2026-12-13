@@ -1345,12 +1345,7 @@ and the integer rounding of the flushed operand. Each is proved equal to
 the specification (`Ref.fadd_eq_spec` …, and function-level
 `Ref.fadd_fn : @Ref.fadd = @Spec.fadd` …), and `Ref.EnvOps.*` (the
 trapped-exception outcomes over `Ref`) to `EnvOps.*`
-(`Ref.EnvOps.fadd_fn` …). `AArch64Float.RefAPI` mirrors every API function
-over `Ref`, and `AArch64Float/Csimp.lean` proves each API function equal
-to its mirror (`@[csimp] theorem F32.add_eq_ref` …, 411 hooks), so
-compiled code runs `Ref` while the definitions (and `decide +kernel`) stay
-the specification. Both files are generated from `API.lean` by
-`scripts/gen-a64-ref-api.py` (`--check` in CI). The alternative half
+(`Ref.EnvOps.fadd_fn` …). The alternative half
 format of `fcvt` under `AHP` runs in integer arithmetic too
 (`AArch64Float/RefAHP.lean`): `Ref.toAHPInt` (the tininess test by
 `IEEEFloat.Ref.log2`, the tiny branch by `Ref.roundBitsP`, the normal
@@ -1364,9 +1359,6 @@ unchanged. `scripts/audit.sh` checks the compiled code
 (`tests/lean/X86FloatTest/A64AHPCheck.lean`): no compiled `Ref`, `RefAPI`,
 `Fast` or `FastAPI` function reaches the rational hook or policies, and
 `Ref.fcvt` reaches the integer ones.
-(`Ref.EnvOps.fadd_fn` …). The alternative half format of `fcvt` under
-`AHP` goes through the policy's conversion hook (over `Rat`), as in the
-specification.
 
 ### The fast implementation — `AArch64Float/Fast/Basic.lean`, `FastAPI.lean`, `Csimp.lean`
 
@@ -1451,6 +1443,42 @@ Towards the C view (§17, milestone 15): with `FZ`, `FZ16` and `AHP` clear,
 `IEEEFloat.C.refPolicy`, and `fcvtzs_permitted`/`fcvtzu_permitted` (with
 `FZ`/`FZ16` clear) are `ToIntPermitted` by `C.toInt_permitted`.
 
+The A64 corollaries (`AArch64Float/Theory/`):
+
+- `Theory.Unpack`: input flushing (`flushes`, `unpacked`, `unpackFlags`):
+  `FZ16` flushes half precision without a flag, `FZ` the other formats
+  with `IDC`; flushing turns a subnormal into the zero of its sign
+  (`unpacked_of_isSubnormal`) and keeps every other input; NaN selection in the
+  order `Va, Vn, Vm` (`selectNaN_one/two/three`) and the default NaN
+  (`defaultNaN_spec`: sign 0, quiet).
+- `Theory.Compare`: `fcmp_eq`/`fcmpe_eq`: `NZCV` of `cmp` on the unpacked
+  operands (less 1000, equal 0110, greater 0010, unordered 0011), invalid
+  on a signalling NaN (`fcmp`) or any NaN (`fcmpe`), `IDC` on a flushed
+  subnormal; the individual `NZCV` bits, swapping the operands, and the
+  IEEE predicates `eq lt le unordered` read off `cmp` and off
+  `fcmp`/`fcmpe`; e.g. a subnormal against zero under `FZ` gives 0110 with
+  `IDC` (`F32/F64.cmpWith_subnormal_zero_fz`, by `decide +kernel`).
+- `Theory.ToInt`: `toFixed_eq`: on the unpacked operand, `toFixed` is the
+  specification's rounding to an integer (`toIntRound?`) when that is in
+  range, with the precision flag when inexact; otherwise it saturates at
+  the bound with invalid, and gives 0 with invalid for a NaN
+  (`toFixed_of_isNaN`, `toFixed_of_lt_lo`, `toFixed_of_hi_lt`,
+  `toFixed_invalid_iff`, `toFixed_precision_iff`); `fcvt_eq_toFixed`:
+  `fcvt{n,a,p,m,z}{s,u}` in their rounding modes; `fcvtpu` of a positive
+  subnormal is 0 under `FZ` for single and double, and for half under
+  `FZ16`, not `FZ` (`fcvtpu_subnormal_fz`, `_fz16`).
+- `Theory.ClassTables`: for `fadd fsub fmul fdiv fsqrt fmadd` (and the
+  negated fused forms), `fcvt` (`AHP` clear) and the `fmin` family, the
+  whole special-value cascade (`fadd_table` …) and one lemma per row: the
+  result class and payload source for signalling and quiet NaN, infinite
+  and zero operands, and the finite case as the policy's rounding.
+- `Theory.Identities`: sign laws (`fneg_fneg`, `fabs_fneg`, …),
+  commutativity of `fadd`/`fmul` when an operand is not a NaN and always
+  under `DN` (`fadd_comm_of_dn`), and `fsub_eq_fadd_fneg`.
+
+The policy-independent parts live in `IEEEFloat.Theory.Compare`,
+`BitFields` and `ToInt`.
+
 ### The environment theorems — `AArch64Float/Theory/Env.lean`, `Theory/EnvAPI.lean`
 
 The counterpart of the x86 environment theorems (§8), for FPCR and FPSR:
@@ -1512,41 +1540,6 @@ The counterpart of the x86 environment theorems (§8), for FPCR and FPSR:
 * **The default environment.** `Env.ofFPCR_zero`, `Env.toFPCR_default`,
   no flushing and no conversion hook (`flushInput_default`,
   `unpack2_default`, `convertHook_default`, `fcvtPolicy_default`).
-The A64 corollaries (`AArch64Float/Theory/`):
-
-- `Theory.Unpack`: input flushing (`flushes`, `unpacked`, `unpackFlags`):
-  `FZ16` flushes half precision without a flag, `FZ` the other formats
-  with `IDC`; flushing turns a subnormal into the zero of its sign
-  (`unpacked_of_isSubnormal`) and keeps every other input; NaN selection in the
-  order `Va, Vn, Vm` (`selectNaN_one/two/three`) and the default NaN
-  (`defaultNaN_spec`: sign 0, quiet).
-- `Theory.Compare`: `fcmp_eq`/`fcmpe_eq`: `NZCV` of `cmp` on the unpacked
-  operands (less 1000, equal 0110, greater 0010, unordered 0011), invalid
-  on a signalling NaN (`fcmp`) or any NaN (`fcmpe`), `IDC` on a flushed
-  subnormal; the individual `NZCV` bits, swapping the operands, and the
-  IEEE predicates `eq lt le unordered` read off `cmp` and off
-  `fcmp`/`fcmpe`; e.g. a subnormal against zero under `FZ` gives 0110 with
-  `IDC` (`F32/F64.cmpWith_subnormal_zero_fz`, by `decide +kernel`).
-- `Theory.ToInt`: `toFixed_eq`: on the unpacked operand, `toFixed` is the
-  specification's rounding to an integer (`toIntRound?`) when that is in
-  range, with the precision flag when inexact; otherwise it saturates at
-  the bound with invalid, and gives 0 with invalid for a NaN
-  (`toFixed_of_isNaN`, `toFixed_of_lt_lo`, `toFixed_of_hi_lt`,
-  `toFixed_invalid_iff`, `toFixed_precision_iff`); `fcvt_eq_toFixed`:
-  `fcvt{n,a,p,m,z}{s,u}` in their rounding modes; `fcvtpu` of a positive
-  subnormal is 0 under `FZ` for single and double, and for half under
-  `FZ16`, not `FZ` (`fcvtpu_subnormal_fz`, `_fz16`).
-- `Theory.ClassTables`: for `fadd fsub fmul fdiv fsqrt fmadd` (and the
-  negated fused forms), `fcvt` (`AHP` clear) and the `fmin` family, the
-  whole special-value cascade (`fadd_table` …) and one lemma per row: the
-  result class and payload source for signalling and quiet NaN, infinite
-  and zero operands, and the finite case as the policy's rounding.
-- `Theory.Identities`: sign laws (`fneg_fneg`, `fabs_fneg`, …),
-  commutativity of `fadd`/`fmul` when an operand is not a NaN and always
-  under `DN` (`fadd_comm_of_dn`), and `fsub_eq_fadd_fneg`.
-
-The policy-independent parts live in `IEEEFloat.Theory.Compare`,
-`BitFields` and `ToInt`.
 
 ### Register effects
 
