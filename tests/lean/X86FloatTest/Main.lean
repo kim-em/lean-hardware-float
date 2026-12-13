@@ -5,6 +5,7 @@ import X86FloatTest.ApiCheck
 import X86FloatTest.ParseUnit
 import X86FloatTest.ModuleUse
 import X86FloatTest.RuntimeCheck
+import X86FloatTest.PolicyTest
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
@@ -12,7 +13,8 @@ docs/SPEC.md against the specification (block `examples`,
 `X86FloatTest.checkBitExamples`), and the compiled public API against
 `Ref` in all six rounding modes (block `api`, `X86FloatTest.ApiCheck`),
 and the speed of compiled API calls from a downstream `module` (block
-`runtime`, `X86FloatTest.RuntimeCheck`).
+`runtime`, `X86FloatTest.RuntimeCheck`), and the generic operations under
+policies other than x86's (block `policy`, `X86FloatTest.PolicyTest`).
 
 Options:
 * `--fault <name>`: apply a fault variant (`swap ulp nan flag zerosign`)
@@ -46,5 +48,5 @@ def main (args : List String) : IO UInt32 := do
   | .ok cfg =>
     try Tiny.run cfg [("examples", checkBitExamples cfg.fault cfg.quiet),
       ("api", ApiCheck.check (quiet := cfg.quiet) (maxReport := cfg.maxReport)),
-      ("runtime", RuntimeCheck.check)]
+      ("runtime", RuntimeCheck.check), ("policy", PolicyTest.check)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

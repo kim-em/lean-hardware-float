@@ -1,0 +1,142 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+import IEEEFloat
+import X86Float
+
+/-!
+# The generic operations under policies other than x86's (block `policy`)
+
+Exhaustive over the tiny format `tiny33` (all operand pairs, every rounding
+mode), for `add sub mul div` and `sqrt`:
+
+* **NaN rules:** `x86Policy` with its NaN rules replaced by different
+  lawful ones (`altNaN`: a signalling NaN before a quiet one, regardless of
+  position; default NaN with sign 0) gives the same bits and flags as
+  `x86Policy` on non-NaN operands whenever the x86 result is not a NaN
+  (`IEEEFloat.Spec.add_indep`, checked at run time), and the results differ
+  somewhere on NaN operands (so the replacement is not vacuous);
+* **tininess:** `x86Policy` with tininess before rounding gives the same
+  bits, and the same flags except underflow; and on the rationals
+  `±n · 2^k`, `Ref.roundWith` equals `roundWith` for both rules
+  (`Ref.roundWith_eq`);
+* **flushing:** with input flushing, a subnormal operand behaves as the
+  zero of its sign, adding the flushing flags; with output flushing, a tiny
+  nonzero result is a zero with the flushing flag (and the operand denormal flag).
+-/
+
+open X86Float
+
+namespace X86FloatTest.PolicyTest
+
+open IEEEFloat (Policy NaNRules Tininess)
+
+def fmt : Format := Format.tiny33
+
+/-- A signalling NaN operand first, then a quiet one; quieted; invalid iff signalling. -/
+def altSelect {f : Format} (ops : List (Bits f)) : Option (Bits f × Flags) :=
+  match ops.find? Bits.isSNaN, ops.find? Bits.isNaN with
+  | some n, _ => some (Bits.quiet n, { invalid := true })
+  | none, some n => some (n, {})
+  | none, none => none
+
+def altNaN : NaNRules where
+  nan1 a := altSelect [a]
+  nan2 a b := altSelect [a, b]
+  nan3 x y z := altSelect [x, y, z]
+  defaultNaN f := encode (Value.nan false (Value.quietBit f))
+  convert src dst a := NaN.convert src dst a
+
+def altP : Policy := { x86Policy with nan := altNaN }
+def beforeP : Policy := { x86Policy with tininess := .beforeRounding }
+def flushInP : Policy := { x86Policy with flushInput := fun _ => some { denormal := true } }
+def flushOutP : Policy := { x86Policy with flushOutput := fun _ => some { underflow := true } }
+
+def modes : List RoundingMode := [.nearestEven, .nearestAway, .up, .down, .towardZero, .odd]
+
+def bits : List (Bits fmt) := (List.range (2 ^ fmt.width)).map (BitVec.ofNat _)
+
+def bin : List (String × (Policy → RoundingMode → Bits fmt → Bits fmt → Bits fmt × Flags)) :=
+  [("add", fun P rm a b => IEEEFloat.Spec.add P fmt rm a b),
+   ("sub", fun P rm a b => IEEEFloat.Spec.sub P fmt rm a b),
+   ("mul", fun P rm a b => IEEEFloat.Spec.mul P fmt rm a b),
+   ("div", fun P rm a b => IEEEFloat.Spec.div P fmt rm a b),
+   ("sqrt", fun P rm a _ => IEEEFloat.Spec.sqrt P fmt rm a)]
+
+def withoutUnderflow (fl : Flags) : Flags := { fl with underflow := false }
+
+def zeroOf (s : Bool) : Bits fmt := encode (Value.zero s)
+
+def check : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut failures := 0
+  let mut nanDiffers := 0
+  let mut underflowDiffers := 0
+  IO.println "generic operations under other policies (tiny33)"
+  for (name, op) in bin do
+    for rm in modes do
+      for a in bits do
+        for b in bits do
+          let x := op x86Policy rm a b
+          -- NaN rules
+          let y := op altP rm a b
+          let nonNaN := !a.isNaN && !b.isNaN
+          if nonNaN && !x.1.isNaN then
+            checked := checked + 1
+            if x != y then
+              failures := failures + 1
+              IO.println s!"  FAIL nan-indep {name} {repr rm} {a.toNat} {b.toNat}"
+          else if x != y then nanDiffers := nanDiffers + 1
+          -- tininess
+          let t := op beforeP rm a b
+          checked := checked + 1
+          if t.1 != x.1 || withoutUnderflow t.2 != withoutUnderflow x.2 then
+            failures := failures + 1
+            IO.println s!"  FAIL tininess {name} {repr rm} {a.toNat} {b.toNat}"
+          if t.2.underflow != x.2.underflow then underflowDiffers := underflowDiffers + 1
+          -- input flushing: the same as on the flushed operands, plus the flag
+          let fa := if a.isSubnormal then zeroOf a.sign else a
+          let fb := if b.isSubnormal then zeroOf b.sign else b
+          let i := op flushInP rm a b
+          let e := op x86Policy rm fa fb
+          let sub := a.isSubnormal || (name != "sqrt" && b.isSubnormal)
+          checked := checked + 1
+          if i != (e.1, e.2 ||| { denormal := sub }) then
+            failures := failures + 1
+            IO.println s!"  FAIL flushIn {name} {repr rm} {a.toNat} {b.toNat}"
+          -- output flushing: a tiny nonzero exact result becomes a signed
+          -- zero with the flushing flag (and the operand denormal flag).  Under x86 that is an underflow (tiny and
+          -- inexact; the rounded value may even be the smallest normal) or
+          -- an exact subnormal result
+          let o := op flushOutP rm a b
+          let tiny := x.1.isSubnormal || x.2.underflow
+          checked := checked + 1
+          if tiny then
+            if o != (zeroOf x.1.sign, { denormal := x.2.denormal, underflow := true }) then
+              failures := failures + 1
+              IO.println s!"  FAIL flushOut {name} {repr rm} {a.toNat} {b.toNat}"
+          else if !x.1.isZero && o != x then
+            failures := failures + 1
+            IO.println s!"  FAIL flushOut {name} {repr rm} {a.toNat} {b.toNat}"
+  -- Ref.roundWith against roundWith
+  for t in [Tininess.beforeRounding, .afterRounding] do
+    for rm in modes do
+      for n in List.range 300 do
+        for k in [-12, -9, -7, -5, -3, 0, 2] do
+          for neg in [false, true] do
+            checked := checked + 1
+            let q : Rat := Value.signRat neg * ((n : Rat) / 1) * 2 ^ k
+            if IEEEFloat.Ref.roundWith t fmt rm neg n 1 k != IEEEFloat.roundWith t fmt rm q then
+              failures := failures + 1
+              IO.println s!"  FAIL Ref.roundWith {n} {k}"
+  if nanDiffers == 0 then
+    failures := failures + 1
+    IO.println "  FAIL: the alternative NaN rules never changed a NaN result"
+  if underflowDiffers == 0 then
+    failures := failures + 1
+    IO.println "  FAIL: tininess before rounding never changed the underflow flag"
+  IO.println s!"  policies: {checked} checked, {failures} failures ({nanDiffers} NaN results differ, {underflowDiffers} underflow flags differ)"
+  return (checked, failures)
+
+end X86FloatTest.PolicyTest
