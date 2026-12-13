@@ -13,6 +13,7 @@ public import IEEEFloat.Fast.Basic
 public import IEEEFloat.Fast.Core
 public import IEEEFloat.Fast.CoreWith
 public import IEEEFloat.Fast.Log2
+public import IEEEFloat.Fast.Norm
 public import IEEEFloat.Fast.Round
 public import IEEEFloat.Fast.RoundP
 public import IEEEFloat.Fast.RtoArith

@@ -6,10 +6,22 @@ module
 
 public import X86Float.Fast.Basic
 public import X86Float.Fast.U128
+public import IEEEFloat.Fast.Norm
 
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Fast.norm62.eq_1
+  trivial
+namespace X86Float.Fast
+export IEEEFloat.Fast (norm62 norm62_toNat rto_bounds norm62.eq_1)
+end X86Float.Fast
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Fast.norm62.eq_def : type_of% @IEEEFloat.Fast.norm62.eq_1 := @IEEEFloat.Fast.norm62.eq_1
 -- END GENERATED ALIASES
 
 /-!
@@ -25,34 +37,6 @@ namespace X86Float
 namespace Fast
 
 open Ref
-
-theorem rto_bounds (N D : Nat) : N / D ≤ rto N D ∧ rto N D ≤ N / D + 1 := by
-  rw [rto_eq]; split <;> omega
-
-/-- Normalise a nonzero significand `m < 2^63` to `[2^62, 2^63)`. -/
-@[inline] def norm62 (m : UInt64) : UInt64 := m <<< (62 - log2U m)
-
-theorem norm62_toNat (m : UInt64) (h0 : 0 < m.toNat) (h : m.toNat < 2 ^ 63) :
-    (norm62 m).toNat = m.toNat * 2 ^ (62 - Nat.log2 m.toNat) ∧
-      2 ^ 62 ≤ (norm62 m).toNat ∧ (norm62 m).toNat < 2 ^ 63 ∧ Nat.log2 m.toNat ≤ 62 := by
-  have hL := (Nat.log2_lt (Nat.ne_of_gt h0)).2 h
-  have h1 := Nat.log2_self_le (Nat.ne_of_gt h0)
-  have h2 := @Nat.lt_log2_self m.toNat
-  have hs : (62 - log2U m) = (62 - Nat.log2 m.toNat).toUInt64 := by
-    apply UInt64.toNat_inj.1
-    rw [sub_toNat_of_le _ _ (by rw [toNat_log2U]; simp; omega), toNat_log2U,
-      toNat_toUInt64_of_lt (by omega)]; rfl
-  have lo : 2 ^ 62 ≤ m.toNat * 2 ^ (62 - Nat.log2 m.toNat) := by
-    have := Nat.mul_le_mul_right (2 ^ (62 - Nat.log2 m.toNat)) h1
-    rw [← Nat.pow_add, show Nat.log2 m.toNat + (62 - Nat.log2 m.toNat) = 62 by omega] at this
-    exact this
-  have hi : m.toNat * 2 ^ (62 - Nat.log2 m.toNat) < 2 ^ 63 := by
-    have := Nat.mul_lt_mul_of_pos_right h2 (Nat.two_pow_pos (62 - Nat.log2 m.toNat))
-    rw [← Nat.pow_add, show Nat.log2 m.toNat + 1 + (62 - Nat.log2 m.toNat) = 63 by omega] at this
-    exact this
-  have e : (norm62 m).toNat = m.toNat * 2 ^ (62 - Nat.log2 m.toNat) := by
-    unfold norm62; rw [hs, shl_toNat _ _ (by omega) (Nat.lt_trans hi (by decide))]
-  exact ⟨e, e ▸ lo, e ▸ hi, by omega⟩
 
 /-- The product of finite nonzero operands. -/
 @[inline] def mulFin (C : Consts) (rm : RoundingMode) (ua ub : UInt64) : UInt64 × Flags :=
