@@ -240,17 +240,19 @@ def causeOfSyndrome (rep : Nat) : String :=
 
 /-- Is the reported cause permitted?  The syndrome `rep` of a permitted trap
 holds the first enabled exception `f` and only enabled exceptions
-(`Outcome.Permitted`); the signal names one of them (`causeOfSyndrome`), or
-none (`unk`, `other`: `TFV = 0`, the syndrome bits are UNKNOWN, or an
-input-denormal trap).  So a named exception `b` is permitted iff it is
-enabled and the syndrome `{f, b}` names it: `b = f`, or `f` is IDF (which
-has no code), or `b` ranks above `f` in `causeOfSyndrome`'s order. -/
+(`Outcome.Permitted`).  A scalar instruction's trap has a valid syndrome
+(`AArch64.FPTrappedException`: `TFV = 1` unless `is_ase`, and then
+`ISS<7,4:0>` are the accumulated exceptions), and the signal names one of
+its exceptions (`causeOfSyndrome`), or none (`unk`) when it holds only
+IDF.  So a named exception `b` is permitted iff it is enabled and the
+syndrome `{f, b}` names it: `b = f`, or `f` is IDF (which has no code), or
+`b` ranks above `f` in `causeOfSyndrome`'s order; and `unk` (or `other`)
+iff the syndrome `{f}` is IDF alone, that is `f` is IDF. -/
 def TrapPermit.causeOk (p : TrapPermit) (cause : String) : Bool :=
   let b := causeBits cause
-  if b == 0 then cause == "unk" || cause == "other"
-  else
-    let f := specFirst p.enabled
-    b &&& p.enabled != 0 && (b == f || f == 0x80 || causeRank b < causeRank f)
+  let f := specFirst p.enabled
+  if b == 0 then (cause == "unk" || cause == "other") && f == 0x80
+  else b &&& p.enabled != 0 && (b == f || f == 0x80 || causeRank b < causeRank f)
 
 /-- Is the trap state `(fpsr, cause)` permitted for a command starting from
 `fpsrIn`?  The reported exception must be permitted (`causeOk`); FPSR keeps

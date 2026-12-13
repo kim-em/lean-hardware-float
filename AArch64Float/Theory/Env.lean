@@ -58,7 +58,9 @@ The AArch64 counterpart of `X86Float.Theory.Env` (PLAN.md, *Theory*,
   `round_noFlush`).
 * **AHP** (`fcvt` with a half side only): to half, a NaN gives the zero of
   its sign with `IOC`, under either `DN` (`fcvt_ahp_nan`), an infinity
-  `±0x7FFF` with `IOC` (`fcvt_ahp_inf`), a zero the zero (`fcvt_ahp_zero`);
+  `±0x7FFF` with `IOC` (`fcvt_ahp_inf`), a zero the zero (`fcvt_ahp_zero`),
+  a finite value whose rounding reaches the `2^17` binade `±0x7FFF` with
+  `IOC` alone, no `OFC` or `IXC` (`fcvt_ahp_overflow`);
   `DN` does not affect a conversion to AHP or from exponent field 31
   (`fcvt_ahp_dn_to`, `fcvt_ahp_dn_top`); from half, the exponent field 31
   is the finite `±2^16 · (1 + m/2^10)` (`fcvt_ahp_top`), and no half
@@ -1259,6 +1261,42 @@ theorem fcvt_ahp_zero {src : Format} (hs : src ≠ Format.binary16) (a : Bits sr
   rw [unpack1_flush, flushOp_not_subnormal _ hsub, flushFlags_not_subnormal _ hsub]
   simp only [hz, FlagSet.or_empty]
   rfl
+
+/-- **AHP, finite overflow to half**: a finite nonzero source that is not
+tiny for half (`2^-14 ≤ |q|`) and whose rounding with the AHP precision and
+an unbounded exponent (`roundWith .beforeRounding ahpRoundFmt`, biased
+exponent 31 for `[1, 2)`) reaches the `2^17` binade (biased exponent 48 or
+more, or beyond `ahpRoundFmt`) gives `sign : Ones(15)`, the AHP largest
+magnitude, with `IOC` alone: no `OFC`, no `IXC`. -/
+theorem fcvt_ahp_overflow {src : Format} (hs : src ≠ Format.binary16) (a : Bits src)
+    (ha : a.isSubnormal = false) (hz : (decode a).isZero = false)
+    (hnan : (decode a).isNaN = false) (hinf : ∀ s, decode a ≠ .inf s)
+    (hbig : ¬ (if (decode a).rat < 0 then -(decode a).rat else (decode a).rat) <
+      (2 : Rat) ^ Format.binary16.emin)
+    (hr : ∀ s be m fl, roundWith .beforeRounding ahpRoundFmt env.mode (decode a).rat =
+      (.finite s be m, fl) → 48 ≤ be) :
+    Spec.fcvt env src Format.binary16 a =
+      (BitVec.ofNat Format.binary16.width
+        (ahpMax (roundWith .beforeRounding ahpRoundFmt env.mode (decode a).rat).1.sign),
+       { invalid := true }) := by
+  rw [fcvt_ahp_to env hahp hs]
+  unfold toAHP
+  rw [unpack1_flush, flushOp_not_subnormal _ ha, flushFlags_not_subnormal _ ha, FlagSet.or_empty]
+  obtain ⟨s, e, m, hd⟩ : ∃ s e m, decode a = .finite s e m := by
+    revert hnan hinf; cases decode a with
+    | finite s e m => intros; exact ⟨s, e, m, rfl⟩
+    | inf s => intro _ h; exact absurd rfl (h s)
+    | nan s m => intro h; simp [Value.isNaN] at h
+  rw [hd] at hz hbig hr ⊢
+  simp only [hz, Bool.false_eq_true, ite_false, hbig]
+  generalize hR : roundWith .beforeRounding ahpRoundFmt env.mode (Value.finite s e m).rat = R at hr
+  obtain ⟨v, fl⟩ := R
+  cases v with
+  | finite s' be m' =>
+    have := hr s' be m' fl rfl
+    simp only [this, ite_true]; rfl
+  | inf s' => rfl
+  | nan s' m' => rfl
 
 /-- **`DN` does not affect a conversion to AHP.** -/
 theorem fcvt_ahp_dn_to (d : Bool) {src : Format} (hs : src ≠ Format.binary16) (a : Bits src) :

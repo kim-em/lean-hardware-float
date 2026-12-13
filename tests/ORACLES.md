@@ -465,35 +465,56 @@ Notes:
     and `AHP`, named by the `RMode` (none for `RN`) and the set controls
     in the order `fz fz16 dn ahp` (`default`, `rp`, `fz-dn`,
     `rz-fz-fz16-dn-ahp`, …; `--envs all` or `grid` selects them), the
-    aliases `fz-rm` and `fz-fz16-dn-ahp-rz`, and 16 trap settings
-    (`--envs traps`: each of `ioe dze ofe ufe ixe ide`, all six
-    `all-traps`, and combinations with the other controls such as
-    `fz-ufe`, `fz-ide-ioe`, `rz-fz-dn-all-traps`, `ahp-ioe-ufe`), whose
-    commands are answered `U traps` on hardware where they do not stick
+    aliases `fz-rm` and `fz-fz16-dn-ahp-rz`, 16 named trap settings (each
+    of `ioe dze ofe ufe ixe ide`, all six `all-traps`, and combinations
+    with the other controls such as `fz-ufe`, `fz-ide-ioe`,
+    `rz-fz-dn-all-traps`, `ahp-ioe-ufe`), and the trap grid
+    (`--envs traps`, below); trap-enable commands are answered `U traps` on hardware where they do not stick
     and counted as `uncovered`. The corpus adds, for conversions to half,
     the AHP boundaries (`ahpBoundaryArgs`: the IEEE half overflow
     threshold, `2^16`, the AHP largest magnitude and overflow threshold,
     `2^17`, and neighbours).
   - Trap replies, on hardware that takes traps: the destination must keep
     its preload, FPSR must keep the starting flags and gain only flags the
-    operation raises, and the signal's cause must be one the syndrome of
-    a permitted trap can name (`TrapPermit.causeOk`): a permitted syndrome
-    holds the first enabled exception in the pseudocode's order and only
-    enabled ones (`Outcome.Permitted`), and the kernel names the first of
-    IOF, DZF, OFF, UFF, IXF in it, or gives `FPE_FLTUNK` (`unk`) when the
-    syndrome is not valid (`TFV = 0`) or holds only IDF. So a named
-    exception `b` is accepted iff it is enabled and raised and `b` is the
-    first, or the first is IDF, or `b` ranks above
-    the first in that order; `unk` is accepted for any trap. No available
-    machine takes floating-point traps (Graviton4: no enable sticks), so
-    `lake test` block `a64-ref` checks the comparator on fixed synthetic
-    replies and on replies generated from the specification: 3000 random
-    commands under random settings with trap enables, every trapping one
-    under all eight `TrapImpl`s, as the driver would reply (accepted), and
-    with the destination written, an unraised flag added or a cause not
-    enabled (rejected); and the stand-in driver's `traps-ok` and
-    `traps-trap` modes (trap enables stick) check that trap settings are
-    then run and checked, and an unpermitted trap is a mismatch.
+    operation raises (as `Outcome.Permitted`), and the signal's cause must
+    be one a permitted syndrome can lead the kernel to report
+    (`TrapPermit.causeOk`). A permitted syndrome holds the first enabled
+    exception in the pseudocode's order and only enabled ones; a scalar
+    instruction's syndrome is valid (`AArch64.FPTrappedException`:
+    `TFV = 1` unless `is_ase`, and `ISS<7,4:0>` are the accumulated
+    exceptions). So a named exception `b` is accepted iff it is enabled and
+    raised and is the first, or the first is IDF, or `b` ranks above the
+    first in IOF, DZF, OFF, UFF, IXF; `unk` (and `other`) iff the first is
+    IDF, so that the syndrome can be IDF alone.
+  - **OS-interface assumption.** The cause is not architectural: the
+    harness reads the Linux SIGFPE `si_code`, and when the syndrome holds
+    several exceptions Linux chooses which one to report (the first of
+    IOF, DZF, OFF, UFF, IXF; `FPE_FLTUNK` when none of them is set). The
+    comparator therefore accepts any cause that some permitted syndrome
+    could lead Linux to name. This is test-harness behaviour only: the
+    specification (`AArch64Float.EnvOps`) relies only on the Arm ARM.
+  - Trap settings: `--envs traps` is the machine's trap grid, built from
+    the enables that stick (`trapGridEnvs`): every nonempty combination of
+    them with `FZ`, `FZ16`, `DN`, `AHP` and `RMode` RN or RZ (2016
+    settings where all six stick), on random inputs. Where no enable
+    sticks, as on Graviton4, `a64hwdiff --envs traps` exits 77 with a
+    `SKIP` line and `scripts/a64-hw-tests.sh` skips it with a `SKIP` line;
+    the named trap settings (`ioe`, `fz-ufe`, `all-traps`, …) can still
+    be selected by name.
+  - No available machine takes floating-point traps (Graviton4: no enable
+    sticks), so the trap path is checked without hardware. `lake test`
+    block `a64-ref` checks the comparator on fixed synthetic replies and
+    on replies generated from the specification: 3000 random commands
+    under random settings with trap enables, every trapping one under all
+    eight `TrapImpl`s, as the driver would reply (accepted), and with the
+    destination written, an unraised flag added, a cause not enabled, or
+    `unk` when the first exception is not IDF (rejected). The stand-in
+    driver checks it end to end through the driver protocol: in mode
+    `traps-cmp` it answers `fcmpe_s` commands that trap (IOE with a NaN,
+    IDE with an operand flushed under FZ) with a valid `F nzcv 5 <fpsr>
+    <cause>` reply, which must be accepted, and in `traps-cmp-bad` with a
+    trap FPSR that gains DZC, which must be rejected; without
+    `trapPermit` the accepting run fails (5031 of 27312 replies).
   - Coverage (`budgetMet`): every op the driver advertises must meet its
     random-input budget in every selected setting: each random command is
     compared, or not run because a requested trap enable does not stick
@@ -523,12 +544,13 @@ Notes:
     FPCR = 0 and 2·10^5 in each directed `RMode`, `api` 5·10^4 and
     `spec` 2·10^4 in the four `RMode` settings, `host` 2·10^5, `kat`, and
     `ref` 2000 per op in each of the 64 non-trap settings with `api` and
-    `spec` 500 there (random inputs only), and `ref` 1000 in each trap
-    setting; `nightly`, in six shards with distinct seeds, `ref` 6·10^7
+    `spec` 500 there (random inputs only), and, where an enable sticks,
+    `ref` 20 in each trap-grid setting; `nightly`, in six shards with distinct seeds, `ref` 6·10^7
     per op in FPCR = 0 and 6·10^6 in each directed `RMode`, `api` 6·10^5
     and `spec` 1.2·10^6 in the four `RMode` settings, `host` 6·10^6,
     `ref` 2·10^5 in each of the 64 non-trap settings, `api` and `spec`
-    3·10^4 there, and `ref` 6·10^4 in each trap setting).
+    3·10^4 there, and, where an enable sticks, `ref` 3000 in each
+    trap-grid setting).
   - Sizing, measured on Graviton4 (133 ops, random inputs only, FPCR = 0,
     `--jobs` workers): `ref` 93 000 commands per second on 1 core,
     370 000 on 4, 705 000 on 8 (linear); on 4 cores `spec` 290 000, `api`
@@ -539,7 +561,7 @@ Notes:
     takes about 72 minutes (60 of them `ref` in FPCR = 0, the grid 2), and
     a nightly shard about 115 minutes (`ref` FPCR = 0: 60, directed: 18,
     `spec` 6, `api` 4, `host` 3.5, the grid: `ref` 15, `api` 3, `spec`
-    2.5, the trap settings 1), under the 300-minute job timeout and
+    2.5; the trap grid is skipped there), under the 300-minute job timeout and
     GitHub's 6-hour limit even at half the measured speed.
 * **A64 `bfcvt`** (PLAN.md, milestone 16).  `bfcvt` is the only A64
   bfloat16 instruction in scope: its operand is binary32, so its whole

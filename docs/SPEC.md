@@ -1441,7 +1441,10 @@ The counterpart of the x86 environment theorems (§8), for FPCR and FPSR:
 * **`AHP`.** `fcvt_ahp_to`, `fcvt_ahp_top` (the conversions are `toAHP`,
   `fromAHPTop`); to half, a NaN gives the zero of its sign with `IOC`
   under either `DN` (`fcvt_ahp_nan`), an infinity `±0x7FFF` with `IOC`
-  (`fcvt_ahp_inf`), a zero the zero (`fcvt_ahp_zero`); `DN` does not
+  (`fcvt_ahp_inf`), a zero the zero (`fcvt_ahp_zero`), and a finite value
+  whose rounding (AHP precision, unbounded exponent) reaches the `2^17`
+  binade `±0x7FFF` with `IOC` alone, no `OFC` or `IXC`
+  (`fcvt_ahp_overflow`); `DN` does not
   affect them (`fcvt_ahp_dn_to`, `fcvt_ahp_dn_top`); no half converts to
   a NaN (`fcvt_ahp_from_not_isNaN`).
 * **Traps.** With no enable set every outcome completes

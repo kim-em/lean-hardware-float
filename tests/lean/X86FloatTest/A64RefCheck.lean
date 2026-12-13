@@ -60,7 +60,7 @@ def trapReplyCases : List (String × String × Cmd × Out × Bool) :=
    -- enabled exception (pseudocode order) and only enabled ones
    ("OFE+IXE: overflow named", "fmul_s", ofix, .trap "v0" pre 0 "ovf", true),
    ("OFE+IXE: inexact named although overflow is first", "fmul_s", ofix, .trap "v0" pre 0 "res", false),
-   ("OFE+IXE: no exception named (TFV = 0)", "fmul_s", ofix, .trap "v0" pre 0 "unk", true),
+   ("OFE+IXE: no exception named (a scalar trap has TFV = 1)", "fmul_s", ofix, .trap "v0" pre 0 "unk", false),
    ("UFE+IXE: underflow named", "fmul_s", ufix, .trap "v0" pre 0 "und", true),
    ("UFE+IXE: inexact named although underflow is first", "fmul_s", ufix, .trap "v0" pre 0 "res", false),
    ("IDE+IOE: input denormal first, invalid named", "fadd_s", idio, .trap "v0" pre 0 "inv", true),
@@ -71,9 +71,10 @@ def trapReplyCases : List (String × String × Cmd × Out × Bool) :=
 under random FPCR settings with trap enables, every `TrapImpl`'s trap
 outcome, as the driver would reply it (the destination's preload, the FPSR
 of that implementation, the cause the syndrome names, `causeOfSyndrome`,
-or `unk`), must be accepted by the comparator, and the same reply with the
-destination written, a flag added that the operation does not raise, or a
-cause that is not enabled must be rejected.  Returns (checked, failures). -/
+and `unk` when the first exception is IDF), must be accepted by the
+comparator, and the same reply with the destination written, a flag added
+that the operation does not raise, a cause that is not enabled, or `unk`
+when the first exception is not IDF, must be rejected.  Returns (checked, failures). -/
 def checkTrapReplies (n : Nat) (quiet : Bool) : IO (Nat × Nat) := do
   let mut g := Rng.ofSeed 14
   let mut checked := 0
@@ -111,7 +112,10 @@ def checkTrapReplies (n : Nat) (quiet : Bool) : IO (Nat × Nat) := do
       let reg := op.dst.destReg
       let pre := preload op.dst
       let ok (o : Out) := agrees op e o s permit
-      let good := [.trap reg pre fs (causeOfSyndrome r), .trap reg pre fs "unk"]
+      -- `unk` only when the syndrome can be IDF alone (IDF first)
+      let idfFirst := specFirst ((permit.map (·.enabled)).getD 0) == 0x80
+      let good := [.trap reg pre fs (causeOfSyndrome r)] ++
+        (if idfFirst then [.trap reg pre fs "unk"] else [])
       for o in good do
         checked := checked + 1
         if !ok o then
@@ -124,7 +128,8 @@ def checkTrapReplies (n : Nat) (quiet : Bool) : IO (Nat × Nat) := do
       let badReplies : List Out :=
         [.trap reg (pre ^^^ 1) fs (causeOfSyndrome r)] ++
         (extra.take 1).map (fun f => .trap reg pre (fs ||| f) (causeOfSyndrome r)) ++
-        (wrongCause.take 1).map (fun cs => .trap reg pre fs cs)
+        (wrongCause.take 1).map (fun cs => .trap reg pre fs cs) ++
+        (if idfFirst then [] else [.trap reg pre fs "unk"])
       for o in badReplies do
         checked := checked + 1
         if ok o then

@@ -28,6 +28,8 @@ Exit status of `a64hwdiff`:
 * `2`: bad command line;
 * `3`: infrastructure error (driver missing or crashed, error replies,
   malformed replies, other I/O errors);
+* `77` with a `SKIP` line: `--envs traps` on a machine where no trap
+  enable sticks (no setting to run);
 * `4`: a supported op missed its random-input budget in some selected
   setting (`budgetMet`: a `U` reply not explained by missing trap support
   or, for a command setting `FZ16`, a CPU without `FEAT_FP16`,
@@ -56,8 +58,8 @@ def gridEnvs : List (String × Nat) := Id.run do
       out := out.push ((if names.isEmpty then "default" else "-".intercalate names), v)
   return out.toList
 
-/-- Settings with trap enables: answered `U traps` where they do not stick.
-Each enable on its own, all six, and combinations with the other controls. -/
+/-- Named settings with trap enables (selectable by name): answered
+`U traps` where they do not stick. -/
 def trapEnvs : List (String × Nat) := [
   ("ioe", 0x100), ("dze", 0x200), ("ofe", 0x400), ("ufe", 0x800), ("ixe", 0x1000),
   ("ide", 0x8000), ("fz-ufe", 0x1000800), ("fz-ide-ioe", 0x1008100),
@@ -65,9 +67,29 @@ def trapEnvs : List (String × Nat) := [
   ("ahp-ioe-ufe", 0x4000900), ("rp-ofe-ixe", 0x401400), ("rm-fz-ufe-ixe", 0x1801800),
   ("dn-ioe", 0x2000100), ("fz-fz16-dn-ahp-ide-dze", 0x7088200)]
 
+/-- The trap grid of a machine whose sticking enables are `mask`
+(`--envs traps`): every nonempty combination of the sticking enables with
+every combination of the controls that change which exceptions an
+instruction raises or traps on (`FZ`, `FZ16`, `DN`, `AHP`, and `RMode`
+`RN` or `RZ`: the directed modes change overflow and inexact).  Named as
+the grid, then the enables (`rz-fz-ixe`).  Empty if no enable sticks. -/
+def trapGridEnvs (mask : Nat) : List (String × Nat) := Id.run do
+  let enables := [("ioe", 0x100), ("dze", 0x200), ("ofe", 0x400), ("ufe", 0x800),
+    ("ixe", 0x1000), ("ide", 0x8000)].filter fun (_, b) => mask &&& b != 0
+  let ctls := gridEnvs.filter fun (_, v) => v &&& 0xC00000 == 0 || v &&& 0xC00000 == 0xC00000
+  let mut out := #[]
+  for i in [1:2 ^ enables.length] do
+    let on := (enables.zipIdx).filter fun (_, k) => (i >>> k) % 2 == 1
+    let en := on.foldl (fun acc ((_, b), _) => acc ||| b) 0
+    let enName := "-".intercalate (on.map (·.1.1))
+    for (cn, cv) in ctls do
+      out := out.push ((if cn == "default" then enName else cn ++ "-" ++ enName), cv ||| en)
+  return out.toList
+
 /-- Named FPCR settings (`AH`, `FIZ`, `NEP` clear): the grid, two older
-aliases, and the trap settings.  `--envs all` (or `grid`) selects the grid,
-`--envs traps` the trap settings. -/
+aliases, and the named trap settings.  `--envs all` (or `grid`) selects
+the grid; `--envs traps` selects the trap grid of the machine
+(`trapGridEnvs` of its sticking enables). -/
 def envTable : List (String × Nat) :=
   gridEnvs ++ [("fz-rm", 0x1800000), ("fz-fz16-dn-ahp-rz", 0x7C80000)] ++ trapEnvs
 
@@ -96,6 +118,8 @@ structure Config where
   ops : Option (List String) := none
   envs : List (String × Nat) := [("default", 0)]
   envsExplicit : Bool := false
+  /-- `--envs traps`: the settings are the machine's trap grid. -/
+  trapGrid : Bool := false
   driver : System.FilePath := defaultDriver
   maxReport : Nat := 10
   corpus : Bool := true
@@ -223,8 +247,12 @@ def run (cfg : Config) : IO UInt32 := do
   let traps ← trapMask cfg.driver
   let noFp16 := (cpu.splitOn " ").contains "fphp=0"
   IO.println s!"traps: {toHex traps}"
+  let cfg := if cfg.trapGrid then { cfg with envs := trapGridEnvs traps } else cfg
+  if cfg.trapGrid && cfg.envs.isEmpty then
+    IO.println "SKIP: --envs traps: no trap enable sticks on this machine"
+    return 77
   IO.println s!"model={cfg.modelName} fault={cfg.fault.name} seed={cfg.seed} n={cfg.n} \
-    envs={",".intercalate (cfg.envs.map (·.1))}"
+    envs={if cfg.trapGrid then s!"trap grid ({cfg.envs.length} settings)" else ",".intercalate (cfg.envs.map (·.1))}"
   let mut cellsTodo : Array (AOp × (String × Nat) × Array Cmd) := #[]
   for op in opTable do
     if let some sel := cfg.ops then
@@ -323,11 +351,12 @@ def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :
     | none => parseArgs r { cfg with ops := some names }
   | "--envs" :: v :: r =>
     let names := v.splitOn ","
-    let names := if names == ["all"] || names == ["grid"] then nonTrapEnvs.map (·.1)
-      else if names == ["traps"] then trapEnvs.map (·.1) else names
-    match names.mapM (fun n => (envTable.lookup n).map (n, ·)) with
-    | some es => parseArgs r { cfg with envs := es, envsExplicit := true }
-    | none => .error s!"unknown setting in {v}"
+    if names == ["traps"] then parseArgs r { cfg with envs := [], trapGrid := true, envsExplicit := true }
+    else
+      let names := if names == ["all"] || names == ["grid"] then nonTrapEnvs.map (·.1) else names
+      match names.mapM (fun n => (envTable.lookup n).map (n, ·)) with
+      | some es => parseArgs r { cfg with envs := es, envsExplicit := true }
+      | none => .error s!"unknown setting in {v}"
   | "--driver" :: v :: r => parseArgs r { cfg with driver := v }
   | "--no-corpus" :: r => parseArgs r { cfg with corpus := false }
   | "--no-fpsr-in" :: r => parseArgs r { cfg with fpsrIn := false }
