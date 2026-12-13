@@ -21,7 +21,7 @@ end X86Float.Grammar.Kind
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
 change what `unfold` does in importing modules.) -/
-theorem X86Float.Grammar.Kind.base.eq_def : ∀ (b_0 : IEEEFloat.Grammar.Kind),   @Eq.{1} Nat (IEEEFloat.Grammar.Kind.base b_0)     (IEEEFloat.Grammar.Kind.base.match_1.{1} (fun (b_1 : IEEEFloat.Grammar.Kind) => Nat) b_0       (fun (b_1 : Unit) => @OfNat.ofNat.{0} Nat (nat_lit 10) (instOfNatNat (nat_lit 10))) fun (b_1 : Unit) =>       @OfNat.ofNat.{0} Nat (nat_lit 16) (instOfNatNat (nat_lit 16))) := by intros; rfl
+set_option linter.unusedVariables false in theorem X86Float.Grammar.Kind.base.eq_def : ∀ (b_0 : IEEEFloat.Grammar.Kind),   @Eq.{1} Nat (IEEEFloat.Grammar.Kind.base b_0)     (IEEEFloat.Grammar.Kind.base.match_1.{1} (fun (b_1 : IEEEFloat.Grammar.Kind) => Nat) b_0       (fun (b_1 : Unit) => @OfNat.ofNat.{0} Nat (nat_lit 10) (instOfNatNat (nat_lit 10))) fun (b_1 : Unit) =>       @OfNat.ofNat.{0} Nat (nat_lit 16) (instOfNatNat (nat_lit 16))) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

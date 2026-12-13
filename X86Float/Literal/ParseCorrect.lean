@@ -62,6 +62,6 @@ end X86Float.Grammar
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
 change what `unfold` does in importing modules.) -/
-theorem X86Float.Parse.NoDigitHead.eq_def : ∀ (b_0 : Nat) (b_1 : List.{0} Char),   @Eq.{1} Prop (IEEEFloat.Parse.NoDigitHead b_0 b_1)     (IEEEFloat.Parse.NoDigitHead.match_1.{1} (fun (b_2 : List.{0} Char) => Prop) b_1 (fun (b_2 : Unit) => True)       fun (b_2 : Char) (b_3 : List.{0} Char) => @Eq.{1} Bool (IEEEFloat.Grammar.isDigit b_0 b_2) Bool.false) := by intros; rfl
-theorem X86Float.Parse.NoSignHead.eq_def : ∀ (b_0 : List.{0} Char),   @Eq.{1} Prop (IEEEFloat.Parse.NoSignHead b_0)     (IEEEFloat.Parse.NoDigitHead.match_1.{1} (fun (b_1 : List.{0} Char) => Prop) b_0 (fun (b_1 : Unit) => True)       fun (b_1 : Char) (b_2 : List.{0} Char) => And (@Ne.{1} Char b_1 '+') (@Ne.{1} Char b_1 '-')) := by intros; rfl
+set_option linter.unusedVariables false in theorem X86Float.Parse.NoDigitHead.eq_def : ∀ (b_0 : Nat) (b_1 : List.{0} Char),   @Eq.{1} Prop (IEEEFloat.Parse.NoDigitHead b_0 b_1)     (IEEEFloat.Parse.NoDigitHead.match_1.{1} (fun (b_2 : List.{0} Char) => Prop) b_1 (fun (b_2 : Unit) => True)       fun (b_2 : Char) (b_3 : List.{0} Char) => @Eq.{1} Bool (IEEEFloat.Grammar.isDigit b_0 b_2) Bool.false) := by intros; rfl
+set_option linter.unusedVariables false in theorem X86Float.Parse.NoSignHead.eq_def : ∀ (b_0 : List.{0} Char),   @Eq.{1} Prop (IEEEFloat.Parse.NoSignHead b_0)     (IEEEFloat.Parse.NoDigitHead.match_1.{1} (fun (b_1 : List.{0} Char) => Prop) b_0 (fun (b_1 : Unit) => True)       fun (b_1 : Char) (b_2 : List.{0} Char) => And (@Ne.{1} Char b_1 '+') (@Ne.{1} Char b_1 '-')) := by intros; rfl
 -- END GENERATED ALIASES

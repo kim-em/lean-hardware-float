@@ -48,5 +48,5 @@ theorem X86Float.Literal.digitChars.eq_def : type_of% @IEEEFloat.Literal.digitCh
 theorem X86Float.Literal.natChars.eq_def : type_of% @IEEEFloat.Literal.natChars.eq_1 := @IEEEFloat.Literal.natChars.eq_1
 theorem X86Float.Literal.numDigits.eq_def : type_of% @IEEEFloat.Literal.numDigits.eq_1 := @IEEEFloat.Literal.numDigits.eq_1
 theorem X86Float.Literal.ofDigits.eq_def : type_of% @IEEEFloat.Literal.ofDigits.eq_1 := @IEEEFloat.Literal.ofDigits.eq_1
-theorem X86Float.Literal.NoDigitStart.eq_def : ∀ (b_0 : Nat) (b_1 : List.{0} Char),   @Eq.{1} Prop (IEEEFloat.Literal.NoDigitStart b_0 b_1)     (IEEEFloat.Literal.spanDigits.match_1.{1} (fun (b_2 : List.{0} Char) => Prop) b_1 (fun (b_2 : Unit) => True)       fun (b_2 : Char) (b_3 : List.{0} Char) =>       @Eq.{1} (Option.{0} Nat) (IEEEFloat.Literal.charVal b_0 b_2) (@Option.none.{0} Nat)) := by intros; rfl
+set_option linter.unusedVariables false in theorem X86Float.Literal.NoDigitStart.eq_def : ∀ (b_0 : Nat) (b_1 : List.{0} Char),   @Eq.{1} Prop (IEEEFloat.Literal.NoDigitStart b_0 b_1)     (IEEEFloat.Literal.spanDigits.match_1.{1} (fun (b_2 : List.{0} Char) => Prop) b_1 (fun (b_2 : Unit) => True)       fun (b_2 : Char) (b_3 : List.{0} Char) =>       @Eq.{1} (Option.{0} Nat) (IEEEFloat.Literal.charVal b_0 b_2) (@Option.none.{0} Nat)) := by intros; rfl
 -- END GENERATED ALIASES

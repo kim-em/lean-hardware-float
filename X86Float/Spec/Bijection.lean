@@ -66,5 +66,5 @@ theorem X86Float.ValidValue.eq_def : type_of% @IEEEFloat.ValidValue.eq_1 := @IEE
 theorem X86Float.bitsEquivValid.eq_def : type_of% @IEEEFloat.bitsEquivValid.eq_1 := @IEEEFloat.bitsEquivValid.eq_1
 theorem X86Float.decodeValid.eq_def : type_of% @IEEEFloat.decodeValid.eq_1 := @IEEEFloat.decodeValid.eq_1
 theorem X86Float.encodeValid.eq_def : type_of% @IEEEFloat.encodeValid.eq_1 := @IEEEFloat.encodeValid.eq_1
-theorem X86Float.Bijection.Equiv.ctorIdx.eq_def : ∀ {b_0 b_1 : Type} (b_2 : IEEEFloat.Bijection.Equiv b_0 b_1),   @Eq.{1} Nat (@IEEEFloat.Bijection.Equiv.ctorIdx b_0 b_1 b_2) (nat_lit 0) := by intros; rfl
+set_option linter.unusedVariables false in theorem X86Float.Bijection.Equiv.ctorIdx.eq_def : ∀ {b_0 b_1 : Type} (b_2 : IEEEFloat.Bijection.Equiv b_0 b_1),   @Eq.{1} Nat (@IEEEFloat.Bijection.Equiv.ctorIdx b_0 b_1 b_2) (nat_lit 0) := by intros; rfl
 -- END GENERATED ALIASES

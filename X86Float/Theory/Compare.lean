@@ -27,7 +27,7 @@ end X86Float.Bits
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
 change what `unfold` does in importing modules.) -/
-theorem X86Float.Spec.Cmp.swap.eq_def : ∀ (b_0 : IEEEFloat.Spec.Cmp),   @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Spec.Cmp.swap b_0)     (IEEEFloat.Spec.Cmp.swap.match_1.{1} (fun (b_1 : IEEEFloat.Spec.Cmp) => IEEEFloat.Spec.Cmp) b_0       (fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.gt) (fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.lt)       (fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.eq) fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.unordered) := by intros; rfl
+set_option linter.unusedVariables false in theorem X86Float.Spec.Cmp.swap.eq_def : ∀ (b_0 : IEEEFloat.Spec.Cmp),   @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Spec.Cmp.swap b_0)     (IEEEFloat.Spec.Cmp.swap.match_1.{1} (fun (b_1 : IEEEFloat.Spec.Cmp) => IEEEFloat.Spec.Cmp) b_0       (fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.gt) (fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.lt)       (fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.eq) fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.unordered) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

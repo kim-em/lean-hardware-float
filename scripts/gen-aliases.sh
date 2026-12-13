@@ -43,7 +43,7 @@ for l in open(sys.argv[1]):
         TH.setdefault(mod, []).append(f'theorem {n} : type_of% {e1} := {e1}')
     elif row[0] == 'S':
         _, mod, n, stmt = row
-        TH.setdefault(mod, []).append(f'theorem {n} : {stmt} := by intros; rfl')
+        TH.setdefault(mod, []).append(f'set_option linter.unusedVariables false in theorem {n} : {stmt} := by intros; rfl')
     elif row[0] == 'M':
         _, mod, T, xT, last = row
         M.setdefault(mod, collections.OrderedDict()).setdefault((T, xT), []).append(last)

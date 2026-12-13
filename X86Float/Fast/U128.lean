@@ -73,5 +73,5 @@ theorem X86Float.Fast.U128.shrSticky.eq_def : type_of% @IEEEFloat.Fast.U128.shrS
 theorem X86Float.Fast.U128.shrStickyF.eq_def : type_of% @IEEEFloat.Fast.U128.shrStickyF.eq_1 := @IEEEFloat.Fast.U128.shrStickyF.eq_1
 theorem X86Float.Fast.U128.sub.eq_def : type_of% @IEEEFloat.Fast.U128.sub.eq_1 := @IEEEFloat.Fast.U128.sub.eq_1
 theorem X86Float.Fast.U128.toNat.eq_def : type_of% @IEEEFloat.Fast.U128.toNat.eq_1 := @IEEEFloat.Fast.U128.toNat.eq_1
-theorem X86Float.Fast.U128.ctorIdx.eq_def : ∀ (b_0 : IEEEFloat.Fast.U128), @Eq.{1} Nat (IEEEFloat.Fast.U128.ctorIdx b_0) (nat_lit 0) := by intros; rfl
+set_option linter.unusedVariables false in theorem X86Float.Fast.U128.ctorIdx.eq_def : ∀ (b_0 : IEEEFloat.Fast.U128), @Eq.{1} Nat (IEEEFloat.Fast.U128.ctorIdx b_0) (nat_lit 0) := by intros; rfl
 -- END GENERATED ALIASES
