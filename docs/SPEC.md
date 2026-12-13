@@ -1311,7 +1311,7 @@ not been run on hardware: Graviton4 supports no trap enable.
 
 `AArch64Float.F16`, `F32`, `F64` on `BitVec 16`, `BitVec 32`, `BitVec 64`:
 `add sub mul div sqrt nmul min max minnm maxnm madd msub nmadd nmsub`,
-`neg abs`, `cmp cmpe` (`NZCV`), the conversions `toF16 toF32 toF64` (`fcvt`),
+`neg abs`, `cmp cmpe` (`NZCV`), the IEEE predicates `eq lt le unordered` (with the `fcmp` or `fcmpe` flags; `With` and default forms), the conversions `toF16 toF32 toF64` (`fcvt`),
 `F32.toBF16` (`bfcvt`), `ofInt32 ofInt64 ofUInt32 ofUInt64` (`scvtf`/`ucvtf`
 from `W`/`X`), and `cvt<k>32`/`cvt<k>64` for `k` in `zs zu ns nu as au ms mu
 ps pu` (`fcvt<k>` to `W`/`X`). Each `op` is the default-environment
