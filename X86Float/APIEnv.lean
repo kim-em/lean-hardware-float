@@ -2,8 +2,12 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.API
-import X86Float.Env
+module
+
+public import X86Float.API
+public import X86Float.Env
+
+@[expose] public section
 
 /-!
 # Public API in the MXCSR environment

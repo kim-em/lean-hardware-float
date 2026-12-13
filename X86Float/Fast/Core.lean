@@ -2,8 +2,14 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Fast.Round
-import X86Float.Fast.Log2
+module
+
+import all Init.Data.UInt.Log2
+import all Init.Data.Fin.Log2
+public import X86Float.Fast.Round
+public import X86Float.Fast.Log2
+
+@[expose] public section
 
 /-!
 # The fast rounding core
@@ -417,7 +423,7 @@ theorem lor_one (t : Nat) : t ||| 1 = t + (1 - t % 2) := by
       simp [this, Nat.mod_one]
   omega
 
-theorem toNat_log2 (c : UInt64) : c.log2.toNat = Nat.log2 c.toNat := rfl
+theorem toNat_log2 (c : UInt64) : c.log2.toNat = Nat.log2 c.toNat := by rfl
 
 theorem roundDiv_le_succ (rm : RoundingMode) (neg : Bool) (N D : Nat) :
     N / D ≤ (roundDiv rm neg N D).1 ∧ (roundDiv rm neg N D).1 ≤ N / D + 1 := by

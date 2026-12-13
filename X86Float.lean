@@ -1,59 +1,63 @@
-import X86Float.Format
-import X86Float.Spec.Value
-import X86Float.Spec.Round
-import X86Float.Spec.NaN
-import X86Float.Spec.Ops
-import X86Float.Spec.Bijection
-import X86Float.API
-import X86Float.APIHalf
-import X86Float.Ref.Round
-import X86Float.Ref.Ops
-import X86Float.Ref.Correct
-import X86Float.C
-import X86Float.Env
-import X86Float.Theory.Env
-import X86Float.APIEnv
-import X86Float.Literal.Spec
-import X86Float.Literal.Grammar
-import X86Float.Theory.RoundBasic
-import X86Float.Literal.RoundNat
-import X86Float.Literal.RoundNatCorrect
-import X86Float.Literal.Convert
-import X86Float.Literal.ConvertCorrect
-import X86Float.Literal.Clinger
-import X86Float.Literal.Bounded
-import X86Float.Literal.Parse
-import X86Float.Literal.ParseCorrect
-import X86Float.Literal.API
-import X86Float.Theory.Grid
-import X86Float.Theory.Representable
-import X86Float.Theory.Characterisation
-import X86Float.Theory.Monotone
-import X86Float.Theory.ErrorBounds
-import X86Float.Theory.Cells
-import X86Float.Theory.ClassTables
-import X86Float.Theory.NaNRel
-import X86Float.Theory.QuietNaN
-import X86Float.C.Permitted
-import X86Float.Theory.Compare
-import X86Float.Theory.ToInt
-import X86Float.Theory.SqrtNoTie
-import X86Float.Theory.Identities
-import X86Float.Theory.SignLaws
-import X86Float.Theory.RoundInterval
-import X86Float.Literal.Digits
-import X86Float.Literal.Value
-import X86Float.Literal.HexPrint
-import X86Float.Literal.Shortest
-import X86Float.Literal.Bridge
-import X86Float.Theory.Scaling
-import X86Float.Theory.DoubleRounding
-import X86Float.Consumer.Basic
-import X86Float.Consumer.UIntToFloat
-import X86Float.Consumer.FloatToUInt
-import X86Float.Consumer.ViaF64
-import X86Float.Consumer.Masks
-import X86Float.Consumer.MinMax
-import X86Float.Fast.Csimp
-import X86Float.Fast.C
-import X86Float.Fast.Env
+module
+
+public import X86Float.Format
+public import X86Float.Spec.Value
+public import X86Float.Spec.Round
+public import X86Float.Spec.NaN
+public import X86Float.Spec.Ops
+public import X86Float.Spec.Bijection
+public import X86Float.API
+public import X86Float.APIHalf
+public import X86Float.Ref.Round
+public import X86Float.Ref.Ops
+public import X86Float.Ref.Correct
+public import X86Float.C
+public import X86Float.Env
+public import X86Float.Theory.Env
+public import X86Float.APIEnv
+public import X86Float.Literal.Spec
+public import X86Float.Literal.Grammar
+public import X86Float.Theory.RoundBasic
+public import X86Float.Literal.RoundNat
+public import X86Float.Literal.RoundNatCorrect
+public import X86Float.Literal.Convert
+public import X86Float.Literal.ConvertCorrect
+public import X86Float.Literal.Clinger
+public import X86Float.Literal.Bounded
+public import X86Float.Literal.Parse
+public import X86Float.Literal.ParseCorrect
+public import X86Float.Literal.API
+public import X86Float.Theory.Grid
+public import X86Float.Theory.Representable
+public import X86Float.Theory.Characterisation
+public import X86Float.Theory.Monotone
+public import X86Float.Theory.ErrorBounds
+public import X86Float.Theory.Cells
+public import X86Float.Theory.ClassTables
+public import X86Float.Theory.NaNRel
+public import X86Float.Theory.QuietNaN
+public import X86Float.C.Permitted
+public import X86Float.Theory.Compare
+public import X86Float.Theory.ToInt
+public import X86Float.Theory.SqrtNoTie
+public import X86Float.Theory.Identities
+public import X86Float.Theory.SignLaws
+public import X86Float.Theory.RoundInterval
+public import X86Float.Literal.Digits
+public import X86Float.Literal.Value
+public import X86Float.Literal.HexPrint
+public import X86Float.Literal.Shortest
+public import X86Float.Literal.Bridge
+public import X86Float.Theory.Scaling
+public import X86Float.Theory.DoubleRounding
+public import X86Float.Consumer.Basic
+public import X86Float.Consumer.UIntToFloat
+public import X86Float.Consumer.FloatToUInt
+public import X86Float.Consumer.ViaF64
+public import X86Float.Consumer.Masks
+public import X86Float.Consumer.MinMax
+public import X86Float.Fast.Csimp
+public import X86Float.Fast.C
+public import X86Float.Fast.Env
+
+@[expose] public section

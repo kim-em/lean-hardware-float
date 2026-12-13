@@ -2,8 +2,12 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Spec.Ops
-import X86Float.Literal.Spec
+module
+
+public import X86Float.Spec.Ops
+public import X86Float.Literal.Spec
+
+@[expose] public section
 
 /-!
 # Values of literals

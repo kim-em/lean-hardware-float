@@ -2,15 +2,19 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Fast.Add
-import X86Float.Fast.Div
-import X86Float.Fast.Sqrt
-import X86Float.Fast.Wrap
-import X86Float.Fast.Conv
-import X86Float.Fast.Cmp
-import X86Float.Fast.Cvtt
-import X86Float.Fast.Fma
-import X86Float.API
+module
+
+public import X86Float.Fast.Add
+public import X86Float.Fast.Div
+public import X86Float.Fast.Sqrt
+public import X86Float.Fast.Wrap
+public import X86Float.Fast.Conv
+public import X86Float.Fast.Cmp
+public import X86Float.Fast.Cvtt
+public import X86Float.Fast.Fma
+public import X86Float.API
+
+@[expose] public section
 
 /-!
 # Fast binary32 and binary64 operations on `BitVec`

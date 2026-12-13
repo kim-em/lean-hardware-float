@@ -2,6 +2,12 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
+module
+
+import all Init.Data.UInt.Log2
+import all Init.Data.Fin.Log2
+
+@[expose] public section
 
 /-!
 # A fast `UInt64.log2`

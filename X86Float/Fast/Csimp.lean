@@ -2,8 +2,12 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Fast.APIRest
-import X86Float.Ref.Correct
+module
+
+public import X86Float.Fast.APIRest
+public import X86Float.Ref.Correct
+
+@[expose] public section
 
 /-!
 # `@[csimp]` hooks: the public API runs the fast implementations

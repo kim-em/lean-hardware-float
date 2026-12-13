@@ -2,8 +2,12 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Literal.Spec
-import X86Float.Literal.RoundNat
+module
+
+public import X86Float.Literal.Spec
+public import X86Float.Literal.RoundNat
+
+@[expose] public section
 
 /-!
 # Literal conversion: implementation
