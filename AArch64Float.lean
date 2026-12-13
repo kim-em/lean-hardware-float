@@ -20,6 +20,8 @@ public import AArch64Float.C.Permitted
 public import AArch64Float.Consumer
 public import AArch64Float.C.NaNRel
 public import AArch64Float.Theory.BFCvt
+public import AArch64Float.Theory.Env
+public import AArch64Float.Theory.EnvAPI
 
 @[expose] public section
 
@@ -40,7 +42,11 @@ following the Arm Architecture Reference Manual's pseudocode (DDI 0487):
 * `AArch64Float.F16`/`F32`/`F64`: the API on `BitVec 16/32/64`;
 * `AArch64Float.Ref`: the reference implementation in integer arithmetic,
   proved equal to the specification (`Ref.fadd_eq_spec`, …), which the API
-  runs through the `@[csimp]` hooks of `AArch64Float/Csimp.lean`;
+  runs through the `@[csimp]` hooks of `AArch64Float/Csimp.lean`; the AHP
+  conversions run in integer arithmetic (`AArch64Float/RefAHP.lean`);
+* `AArch64Float/Theory/Env.lean`, `Theory/EnvAPI.lean`: the FPCR/FPSR
+  environment theorems (flag accumulation, what each instruction reads of
+  FPCR, `DN`, `FZ`/`FZ16`, `AHP`, `UFE`, traps, the default environment);
 * `AArch64Float.C`: the C view on A64 (`Double`/`Single`), the proofs that
   its results are permitted by the core C contract
   (`AArch64Float/C/Permitted.lean`), and the single-instruction consumer
