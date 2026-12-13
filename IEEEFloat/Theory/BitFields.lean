@@ -6,6 +6,8 @@ module
 
 public import IEEEFloat.Ref.BasicCorrect
 public import IEEEFloat.Spec.Bijection
+public import IEEEFloat.Theory.Representable
+public import IEEEFloat.Theory.Grid
 
 @[expose] public section
 
@@ -379,6 +381,114 @@ theorem sumZeroSign_comm (x y : Value f) : sumZeroSign f rm x y = sumZeroSign f 
   cases hxs : x.sign <;> cases hys : y.sign <;> simp
 end
 
+/-! ## Zeros and infinities by value -/
+
+section
+open Grid
+
+/-- An infinity is the encoding of the infinity of its sign. -/
+theorem eq_inf_of_isInf {a : Bits f} (ha : a.isInf = true) : a = inf f a.sign := by
+  unfold Bits.isInf at ha
+  rw [← Ref.decode_sign a]
+  unfold inf
+  conv => lhs; rw [← encode_decode a]
+  cases h : decode a <;> simp_all [Value.isInf, Value.sign]
+
+theorem rat_eq_zero_of_isZero {a : Bits f} (ha : a.isZero = true) : (decode a).rat = 0 := by
+  unfold Bits.isZero at ha
+  cases h : decode a with
+  | finite s be m =>
+    rw [h] at ha
+    simp only [Value.isZero, Value.cls] at ha
+    by_cases hb : be = 0
+    · subst hb
+      by_cases hm : m = 0
+      · subst hm; simp [Value.rat, Value.toRat?, Value.sig]
+      · simp [hm] at ha
+    · simp [hb] at ha
+  | inf _ => rw [h] at ha; simp [Value.isZero, Value.cls] at ha
+  | nan _ _ => rw [h] at ha; simp [Value.isZero, Value.cls] at ha; split at ha <;> simp at ha
+
+/-- A finite zero is the encoding of the zero of its sign. -/
+theorem eq_zero_of_isZero (hf : f.WF) {a : Bits f} (ha : a.isZero = true) : a = zero f a.sign := by
+  unfold Bits.isZero at ha
+  apply decode_injective
+  rw [decode_zero hf, ← Ref.decode_sign a]
+  cases h : decode a with
+  | finite s be m =>
+    rw [h] at ha
+    simp only [Value.isZero, Value.cls] at ha
+    by_cases hb : be = 0
+    · subst hb
+      by_cases hm : m = 0
+      · subst hm; rfl
+      · simp [hm] at ha
+    · simp [hb] at ha
+  | inf _ => rw [h] at ha; simp [Value.isZero, Value.cls] at ha
+  | nan _ _ => rw [h] at ha; simp [Value.isZero, Value.cls] at ha; split at ha <;> simp at ha
+
+theorem isZero_of_rat_eq_zero {a : Bits f} (hfin : a.isFinite = true) (h : (decode a).rat = 0) :
+    a.isZero = true := by
+  unfold Bits.isFinite at hfin
+  unfold Bits.isZero
+  rw [Ref.rat_eq] at h
+  cases hd : decode a with
+  | finite s be m =>
+    rw [hd] at h
+    have hs := Value.signRat_ne_zero s
+    have hp := pow_pos (Value.finite s be m : Value f).qexp
+    have hsig : (Value.finite s be m : Value f).sig = 0 := by
+      false_or_by_contra
+      have : (0 : Rat) < ((Value.finite s be m : Value f).sig : Rat) := by
+        exact_mod_cast (show 0 < (Value.finite s be m : Value f).sig by omega)
+      simp only [Value.sign] at h
+      rcases Rat.mul_eq_zero.mp h with h' | h'
+      · rcases Rat.mul_eq_zero.mp h' with h'' | h'' <;> grind
+      · grind
+    simp only [Value.sig] at hsig
+    by_cases hb : be = 0
+    · subst hb; simp at hsig; subst hsig; rfl
+    · simp [hb] at hsig
+  | inf _ => rw [hd] at hfin; simp [Value.isFinite] at hfin
+  | nan _ _ => rw [hd] at hfin; simp [Value.isFinite] at hfin
+
+end
+
 end Spec
+
+/-! ## Flags -/
+
+namespace Flags
+
+theorem ext' {a b : Flags} (h1 : a.invalid = b.invalid) (h2 : a.denormal = b.denormal)
+    (h3 : a.divByZero = b.divByZero) (h4 : a.overflow = b.overflow)
+    (h5 : a.underflow = b.underflow) (h6 : a.precision = b.precision) : a = b := by
+  cases a; cases b; simp_all
+
+@[simp] theorem or_invalid (a b : Flags) : (a ||| b).invalid = (a.invalid || b.invalid) := rfl
+@[simp] theorem or_denormal (a b : Flags) : (a ||| b).denormal = (a.denormal || b.denormal) := rfl
+@[simp] theorem or_divByZero (a b : Flags) : (a ||| b).divByZero = (a.divByZero || b.divByZero) := rfl
+@[simp] theorem or_overflow (a b : Flags) : (a ||| b).overflow = (a.overflow || b.overflow) := rfl
+@[simp] theorem or_underflow (a b : Flags) : (a ||| b).underflow = (a.underflow || b.underflow) := rfl
+@[simp] theorem or_precision (a b : Flags) : (a ||| b).precision = (a.precision || b.precision) := rfl
+
+theorem or_empty (a : Flags) : (a ||| {}) = a := by
+  apply ext' <;> simp
+
+theorem empty_or' (a : Flags) : (({} : Flags) ||| a) = a := by
+  apply ext' <;> simp
+
+theorem or_comm (a b : Flags) : (a ||| b) = (b ||| a) := by
+  apply ext' <;> simp [Bool.or_comm]
+
+theorem or_assoc (a b c : Flags) : ((a ||| b) ||| c) = (a ||| (b ||| c)) := by
+  apply ext' <;> simp [Bool.or_assoc]
+
+theorem or_self (a : Flags) : (a ||| a) = a := by
+  apply ext' <;> simp
+
+theorem denormal_false : ({ denormal := false } : Flags) = {} := rfl
+
+end Flags
 
 end IEEEFloat
