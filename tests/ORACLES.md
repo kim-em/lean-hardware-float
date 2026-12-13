@@ -648,11 +648,21 @@ Notes:
   bytes: result, FPSR, status; FPSR starts at 0, no trap enabled).
   Models: `api` (the default and the nightly choice: the compiled public
   API `F16`/`F32`/`F64` `…With`, through the `@[csimp]` hooks into
-  `AArch64Float.Fast`, and under FPCR = 0 also the default projection),
+  `AArch64Float.Fast`, and under FPCR = 0 also the default projection,
+  for the integer conversions too),
   `ref` (`AArch64Float.Ref.EnvOps`) and `spec`.  Exit status: 0 pass,
   1 mismatches, 2 usage (a range outside the source width or empty),
-  3 infrastructure (driver missing, short output, a `U`/`E` reply), so a
-  misconfigured shard cannot count as coverage.  `--fault` applies the
+  3 infrastructure (driver missing, short output, any byte after the
+  advertised records, a `U`/`E` reply to an op the driver advertises), so
+  a misconfigured shard cannot count as coverage; 77 skipped (a `SKIP`
+  line, nothing checked) when the driver's `cpu`/`ops` replies say the CPU
+  lacks the op (`bfcvt` without FEAT_BF16, the half ops or `FZ16` without
+  FEAT_FP16).  The driver's `cpu` line (MIDR, HWCAPs) is printed with
+  every run and kept in the script's logs; `a64-sweep-tests.sh` reports
+  skipped sweeps separately from passes, validates the `nightly` shard
+  and slice bounds and rejects a selection that schedules no sweep.  The
+  rules are checked on any machine against a stand-in driver
+  (`scripts/a64sweep-fixture-test.sh`, CI job `build`).  `--fault` applies the
   A64 fault variants of `a64hwdiff` (`applyFault`: no `swap` on unary
   ops, `ulp` only on finite and integer results, `nan` only on NaN
   results).

@@ -372,7 +372,10 @@ Non-module files may import it as before.
     binary32 unary instructions and `bfcvt` on all 2^32 inputs, every
     binary16 operand pair of the 11 native half instructions in the four
     rounding modes, every binary16 unary input in eight FPCR settings;
-    fault-matrix lines `a64sweep-*`. The exhaustive coverage is the nightly
+    fault-matrix lines `a64sweep-*`; the harness rules (trailing output,
+    unexplained `U`, skips of ops the CPU lacks, the script's argument
+    checks) against a stand-in driver, `scripts/a64sweep-fixture-test.sh`
+    in CI. The exhaustive coverage is the nightly
     sharded job (16 shards, a quarter of the sweeps a night, the whole set
     every four nights). One-off run on Graviton4 (8 vCPUs, model `api`),
     2^32 cases each, 0 mismatches: the ten binary32 unary sweeps

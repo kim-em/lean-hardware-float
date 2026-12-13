@@ -72,26 +72,26 @@ def apiH (env : Env) (dflt : Bool) : String → Option Model2
   | "fabs_h" => some fun a _ => ((F16.abs (h a)).toNat.toUInt64, 0)
   | "fcvt_h2s" => some fun a _ => withProj dflt (F16.toF32With env (h a)) fun _ => F16.toF32 (h a)
   | "fcvt_h2d" => some fun a _ => withProj dflt (F16.toF64With env (h a)) fun _ => F16.toF64 (h a)
-  | "fcvtzs_h2w" => some fun a _ => o (F16.cvtzs32With env (h a))
-  | "fcvtzs_h2x" => some fun a _ => o (F16.cvtzs64With env (h a))
-  | "fcvtzu_h2w" => some fun a _ => o (F16.cvtzu32With env (h a))
-  | "fcvtzu_h2x" => some fun a _ => o (F16.cvtzu64With env (h a))
-  | "fcvtns_h2w" => some fun a _ => o (F16.cvtns32With env (h a))
-  | "fcvtns_h2x" => some fun a _ => o (F16.cvtns64With env (h a))
-  | "fcvtnu_h2w" => some fun a _ => o (F16.cvtnu32With env (h a))
-  | "fcvtnu_h2x" => some fun a _ => o (F16.cvtnu64With env (h a))
-  | "fcvtas_h2w" => some fun a _ => o (F16.cvtas32With env (h a))
-  | "fcvtas_h2x" => some fun a _ => o (F16.cvtas64With env (h a))
-  | "fcvtau_h2w" => some fun a _ => o (F16.cvtau32With env (h a))
-  | "fcvtau_h2x" => some fun a _ => o (F16.cvtau64With env (h a))
-  | "fcvtms_h2w" => some fun a _ => o (F16.cvtms32With env (h a))
-  | "fcvtms_h2x" => some fun a _ => o (F16.cvtms64With env (h a))
-  | "fcvtmu_h2w" => some fun a _ => o (F16.cvtmu32With env (h a))
-  | "fcvtmu_h2x" => some fun a _ => o (F16.cvtmu64With env (h a))
-  | "fcvtps_h2w" => some fun a _ => o (F16.cvtps32With env (h a))
-  | "fcvtps_h2x" => some fun a _ => o (F16.cvtps64With env (h a))
-  | "fcvtpu_h2w" => some fun a _ => o (F16.cvtpu32With env (h a))
-  | "fcvtpu_h2x" => some fun a _ => o (F16.cvtpu64With env (h a))
+  | "fcvtzs_h2w" => some fun a _ => withProj dflt (F16.cvtzs32With env (h a)) fun _ => F16.cvtzs32 (h a)
+  | "fcvtzs_h2x" => some fun a _ => withProj dflt (F16.cvtzs64With env (h a)) fun _ => F16.cvtzs64 (h a)
+  | "fcvtzu_h2w" => some fun a _ => withProj dflt (F16.cvtzu32With env (h a)) fun _ => F16.cvtzu32 (h a)
+  | "fcvtzu_h2x" => some fun a _ => withProj dflt (F16.cvtzu64With env (h a)) fun _ => F16.cvtzu64 (h a)
+  | "fcvtns_h2w" => some fun a _ => withProj dflt (F16.cvtns32With env (h a)) fun _ => F16.cvtns32 (h a)
+  | "fcvtns_h2x" => some fun a _ => withProj dflt (F16.cvtns64With env (h a)) fun _ => F16.cvtns64 (h a)
+  | "fcvtnu_h2w" => some fun a _ => withProj dflt (F16.cvtnu32With env (h a)) fun _ => F16.cvtnu32 (h a)
+  | "fcvtnu_h2x" => some fun a _ => withProj dflt (F16.cvtnu64With env (h a)) fun _ => F16.cvtnu64 (h a)
+  | "fcvtas_h2w" => some fun a _ => withProj dflt (F16.cvtas32With env (h a)) fun _ => F16.cvtas32 (h a)
+  | "fcvtas_h2x" => some fun a _ => withProj dflt (F16.cvtas64With env (h a)) fun _ => F16.cvtas64 (h a)
+  | "fcvtau_h2w" => some fun a _ => withProj dflt (F16.cvtau32With env (h a)) fun _ => F16.cvtau32 (h a)
+  | "fcvtau_h2x" => some fun a _ => withProj dflt (F16.cvtau64With env (h a)) fun _ => F16.cvtau64 (h a)
+  | "fcvtms_h2w" => some fun a _ => withProj dflt (F16.cvtms32With env (h a)) fun _ => F16.cvtms32 (h a)
+  | "fcvtms_h2x" => some fun a _ => withProj dflt (F16.cvtms64With env (h a)) fun _ => F16.cvtms64 (h a)
+  | "fcvtmu_h2w" => some fun a _ => withProj dflt (F16.cvtmu32With env (h a)) fun _ => F16.cvtmu32 (h a)
+  | "fcvtmu_h2x" => some fun a _ => withProj dflt (F16.cvtmu64With env (h a)) fun _ => F16.cvtmu64 (h a)
+  | "fcvtps_h2w" => some fun a _ => withProj dflt (F16.cvtps32With env (h a)) fun _ => F16.cvtps32 (h a)
+  | "fcvtps_h2x" => some fun a _ => withProj dflt (F16.cvtps64With env (h a)) fun _ => F16.cvtps64 (h a)
+  | "fcvtpu_h2w" => some fun a _ => withProj dflt (F16.cvtpu32With env (h a)) fun _ => F16.cvtpu32 (h a)
+  | "fcvtpu_h2x" => some fun a _ => withProj dflt (F16.cvtpu64With env (h a)) fun _ => F16.cvtpu64 (h a)
   | _ => none
 
 /-- The `api` model of a single-precision unary instruction. -/
@@ -102,14 +102,14 @@ def apiS (env : Env) (dflt : Bool) : String → Option Model2
   | "fcvt_s2d" => some fun a _ => withProj dflt (F32.toF64With env (s a)) fun _ => F32.toF64 (s a)
   | "fcvt_s2h" => some fun a _ => withProj dflt (F32.toF16With env (s a)) fun _ => F32.toF16 (s a)
   | "bfcvt" => some fun a _ => withProj dflt (F32.toBF16With env (s a)) fun _ => F32.toBF16 (s a)
-  | "fcvtzs_s2w" => some fun a _ => o (F32.cvtzs32With env (s a))
-  | "fcvtzs_s2x" => some fun a _ => o (F32.cvtzs64With env (s a))
-  | "fcvtzu_s2w" => some fun a _ => o (F32.cvtzu32With env (s a))
-  | "fcvtzu_s2x" => some fun a _ => o (F32.cvtzu64With env (s a))
-  | "fcvtns_s2w" => some fun a _ => o (F32.cvtns32With env (s a))
-  | "fcvtms_s2w" => some fun a _ => o (F32.cvtms32With env (s a))
-  | "fcvtps_s2w" => some fun a _ => o (F32.cvtps32With env (s a))
-  | "fcvtas_s2w" => some fun a _ => o (F32.cvtas32With env (s a))
+  | "fcvtzs_s2w" => some fun a _ => withProj dflt (F32.cvtzs32With env (s a)) fun _ => F32.cvtzs32 (s a)
+  | "fcvtzs_s2x" => some fun a _ => withProj dflt (F32.cvtzs64With env (s a)) fun _ => F32.cvtzs64 (s a)
+  | "fcvtzu_s2w" => some fun a _ => withProj dflt (F32.cvtzu32With env (s a)) fun _ => F32.cvtzu32 (s a)
+  | "fcvtzu_s2x" => some fun a _ => withProj dflt (F32.cvtzu64With env (s a)) fun _ => F32.cvtzu64 (s a)
+  | "fcvtns_s2w" => some fun a _ => withProj dflt (F32.cvtns32With env (s a)) fun _ => F32.cvtns32 (s a)
+  | "fcvtms_s2w" => some fun a _ => withProj dflt (F32.cvtms32With env (s a)) fun _ => F32.cvtms32 (s a)
+  | "fcvtps_s2w" => some fun a _ => withProj dflt (F32.cvtps32With env (s a)) fun _ => F32.cvtps32 (s a)
+  | "fcvtas_s2w" => some fun a _ => withProj dflt (F32.cvtas32With env (s a)) fun _ => F32.cvtas32 (s a)
   | "scvtf_w2s" => some fun a _ => withProj dflt (F32.ofInt32With env (s a)) fun _ => F32.ofInt32 (s a)
   | "ucvtf_w2s" => some fun a _ => withProj dflt (F32.ofUInt32With env (s a)) fun _ => F32.ofUInt32 (s a)
   | "scvtf_w2h" => some fun a _ => withProj dflt (F16.ofInt32With env (s a)) fun _ => F16.ofInt32 (s a)
@@ -175,7 +175,8 @@ def sweepRange (driver : System.FilePath) (op : String) (pair : Bool) (fpcr : Na
     return { res with log := #[s!"ERROR: driver replied {header.quote} to the sweep request"] }
   let mut i := 0
   while i < count do
-    let nrec := pending.size / 16
+    -- never more records than advertised; any excess is trailing output
+    let nrec := min (pending.size / 16) (count - i)
     for k in [0:nrec] do
       let r := readU64 pending (16 * k)
       let out := readU32 pending (16 * k + 8)
@@ -196,6 +197,15 @@ def sweepRange (driver : System.FilePath) (op : String) (pair : Bool) (fpcr : Na
     let chunk ← child.stdout.read (16 * 65536)
     if chunk.isEmpty then break
     pending := pending ++ chunk
+  -- after the advertised records, the driver must send nothing more
+  let mut trailing := pending.size
+  if i ≥ count then
+    repeat
+      let chunk ← child.stdout.read 65536
+      if chunk.isEmpty then break
+      trailing := trailing + chunk.size
+  if trailing != 0 then
+    res := { res with log := res.log.push s!"ERROR: {trailing} trailing bytes after the {count} records" }
   let code ← child.wait
   if i < count || code != 0 then
     res := { res with log := res.log.push s!"ERROR: driver exited {code} after {i} of {count} records" }

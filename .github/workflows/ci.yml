@@ -52,8 +52,11 @@ jobs:
         run: python3 scripts/gen-a64-ref-api.py --check
       - name: Build test executables
         run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64bfcvt
+        run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64sweep
       - name: a64hwdiff coverage rules against a stand-in driver
         run: ./scripts/a64hwdiff-fixture-test.sh
+      - name: a64sweep and a64-sweep-tests.sh rules against a stand-in driver
+        run: ./scripts/a64sweep-fixture-test.sh
       - name: Tests
         run: lake test
       - name: Audit (sorry, axiom, extern, implemented_by, host floats; pre-split names)

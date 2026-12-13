@@ -13,7 +13,9 @@ parallel, each with its own driver process.  `--pairs` sweeps half
 operand pairs (`sweep2`: index `i` is `a = i & FFFF`, `b = i >> 16`;
 default count 2^32); otherwise the index is the operand (default count:
 2^width of the source).  Statuses: 0 pass, 1 mismatches, 2 usage error,
-3 infrastructure error (driver missing, short output, `U`/`E` reply). -/
+3 infrastructure error (driver missing, short or trailing output, `U`/`E`
+reply), 77 skipped (a `SKIP` line: the CPU lacks the op's feature, as the
+driver's `cpu` and `ops` replies advertise; nothing is checked). -/
 def main (args : List String) : IO UInt32 := do
   try mainCore args
   catch e => IO.eprintln s!"a64sweep: infrastructure error: {e}"; return 3
@@ -59,6 +61,23 @@ where mainCore (args : List String) : IO UInt32 := do
     IO.eprintln s!"a64sweep: range {toHex start} + {toHex count} exceeds the {width}-bit index of {opName}"
     return 2
   if shards == 0 then IO.eprintln "a64sweep: --shards must be positive"; return 2
+  -- the CPU and the ops it runs, as the driver advertises them: an op the
+  -- CPU lacks (bfcvt without FEAT_BF16, the half ops without FEAT_FP16) or
+  -- FZ16 without FEAT_FP16 is skipped (exit 77, a `SKIP` line, nothing
+  -- checked); any `U` reply to an advertised sweep is still an error.
+  let cpu ← A64.cpuInfo driver
+  IO.println s!"CPU {cpu}"
+  let avail ← A64.supportedOps driver
+  let noFp16 := (cpu.splitOn " ").contains "fphp=0"
+  let noBf16 := (cpu.splitOn " ").contains "bf16=0"
+  if !avail.contains opName then
+    let why := if opName == "bfcvt" && noBf16 then "FEAT_BF16 absent (bf16=0)"
+      else if noFp16 then "FEAT_FP16 absent (fphp=0)" else "not advertised by the driver"
+    IO.println s!"SKIP: {opName} not runnable on this CPU: {why}; 0 of {count} inputs checked"
+    return 77
+  if fpcr &&& 0x80000 != 0 && noFp16 then
+    IO.println s!"SKIP: {opName} with FZ16 needs FEAT_FP16 (fphp=0); 0 of {count} inputs checked"
+    return 77
   let per := (count + shards - 1) / shards
   let mut tasks := #[]
   for k in [0:shards] do
