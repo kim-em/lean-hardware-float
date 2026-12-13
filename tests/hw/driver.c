@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Lean FRO, LLC.
  * Released under the Apache License 2.0; see LICENSE. */
 
-/* Hardware differential-testing driver for lean-x86-float.
+/* Hardware differential-testing driver for lean-hardware-float.
  *
  * Reads commands from stdin, one per line, and writes one result line per
  * command to stdout.  All numbers are hexadecimal without a 0x prefix.
