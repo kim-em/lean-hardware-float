@@ -183,7 +183,7 @@ def cvtt (w : Nat) (a : Bits f) : BitVec w × Flags :=
 /-! ## The x86 instance is the pre-split specification
 
 Each operation above is the generic operation at `x86Policy`; each is equal,
-by definitional unfolding, to its frozen pre-split definition in
+by definitional unfolding, to its pre-split definition in
 `X86Float.Legacy`, for every format, rounding mode and operand, bits and
 flags. -/
 
@@ -200,6 +200,28 @@ theorem convert_eq_legacy (src dst : Format) (a : Bits src) :
     convert src dst rm a = Legacy.convert src dst rm a := rfl
 theorem ofInt_eq_legacy (n : Int) : ofInt f rm n = Legacy.ofInt f rm n := rfl
 theorem cvtt_eq_legacy (w : Nat) (a : Bits f) : cvtt f w a = Legacy.cvtt f w a := rfl
+
+/-! The same, against the copies in `X86Float.Legacy.Frozen`, which share no
+helper (NaN rules, integer indefinite, `finite`, `sqrtPos`, `toInt?`, …)
+with the live specification: these pin the pre-split result bits and flags
+even if a live helper changes. -/
+
+theorem add_eq_frozen (a b : Bits f) : add f rm a b = Legacy.Frozen.add f rm a b := rfl
+theorem sub_eq_frozen (a b : Bits f) : sub f rm a b = Legacy.Frozen.sub f rm a b := rfl
+theorem mul_eq_frozen (a b : Bits f) : mul f rm a b = Legacy.Frozen.mul f rm a b := rfl
+theorem div_eq_frozen (a b : Bits f) : div f rm a b = Legacy.Frozen.div f rm a b := rfl
+theorem sqrt_eq_frozen (a : Bits f) : sqrt f rm a = Legacy.Frozen.sqrt f rm a := rfl
+theorem fma_eq_frozen (x y z : Bits f) : fma f rm x y z = Legacy.Frozen.fma f rm x y z := rfl
+theorem fmadd132_eq_frozen (a b c : Bits f) :
+    fmadd132 f rm a b c = Legacy.Frozen.fmadd132 f rm a b c := rfl
+theorem fmadd213_eq_frozen (a b c : Bits f) :
+    fmadd213 f rm a b c = Legacy.Frozen.fmadd213 f rm a b c := rfl
+theorem fmadd231_eq_frozen (a b c : Bits f) :
+    fmadd231 f rm a b c = Legacy.Frozen.fmadd231 f rm a b c := rfl
+theorem convert_eq_frozen (src dst : Format) (a : Bits src) :
+    convert src dst rm a = Legacy.Frozen.convert src dst rm a := rfl
+theorem ofInt_eq_frozen (n : Int) : ofInt f rm n = Legacy.Frozen.ofInt f rm n := rfl
+theorem cvtt_eq_frozen (w : Nat) (a : Bits f) : cvtt f w a = Legacy.Frozen.cvtt f w a := rfl
 
 end Spec
 
