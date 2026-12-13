@@ -15,7 +15,7 @@ public import X86Float.Literal.HexPrint
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.Literal.absValue.eq_1
-  have := @IEEEFloat.Literal.decimalValue.eq_1
+  have := @IEEEFloat.Literal.decExpChars.eq_1
   have := @IEEEFloat.Literal.magnitude.eq_1
   have := @IEEEFloat.Literal.parseAfterMantissa.eq_1
   have := @IEEEFloat.Literal.parseAfterMantissa.eq_2
@@ -63,7 +63,7 @@ export IEEEFloat.Literal (noDigitStart_sfx not_inInterval_of_le numDigits_lower 
 export IEEEFloat.Literal (parseDecimalOutput_toShortestDecimal parseExpTail parseExpTail_render readDecimalString readDecimalString_toShortestDecimal readSigned_iff readSigned_toShortestDec roundBits_toShortestDec)
 export IEEEFloat.Literal (roundLo_pos searchK searchK_ne_none searchK_spec shortestCore shortestCore_spec shortestCore_zero small_lt_pow)
 export IEEEFloat.Literal (strip10 strip10_spec ten_zpow_add_nat ten_zpow_le_iff ten_zpow_le_two_zpow ten_zpow_lt_iff ten_zpow_pos ten_zpow_sub_nat)
-export IEEEFloat.Literal (toRat?_eq_magnitude toShortestDec toShortestDec_closest toShortestDec_m toShortestDec_minimal toShortestDecimal absValue.eq_1 decimalValue.eq_1)
+export IEEEFloat.Literal (toRat?_eq_magnitude toShortestDec toShortestDec_closest toShortestDec_m toShortestDec_minimal toShortestDecimal absValue.eq_1 decExpChars.eq_1)
 export IEEEFloat.Literal (magnitude.eq_1 parseAfterMantissa.eq_1 parseAfterMantissa.eq_2 parseExpTail.eq_1 parseExpTail.eq_2 searchK.eq_1 searchK.eq_2 searchK.eq_def)
 export IEEEFloat.Literal (strip10.eq_1 strip10.eq_2 strip10.eq_def toShortestDec.eq_1 absDiff.eq_1 candAt.eq_1 decExp.eq_1 instDecidableEqDecimal.eq_1)
 export IEEEFloat.Literal (instReprDecimal.eq_1 parseDecimalChars.eq_1 parseDecimalOutput.eq_1 readDecimalString.eq_1 shortestCore.eq_1 toShortestDecimal.eq_1)

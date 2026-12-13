@@ -14,11 +14,20 @@ public import X86Float.Spec.Round
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Ref.round.eq_1
+  have := @IEEEFloat.Ref.roundBits.eq_1
+  have := @IEEEFloat.Ref.roundDiv.eq_1
+  have := @IEEEFloat.Ref.roundDiv.eq_2
+  have := @IEEEFloat.Ref.roundDiv.eq_3
+  have := @IEEEFloat.Ref.roundDiv.eq_4
+  have := @IEEEFloat.Ref.roundDiv.eq_5
+  have := @IEEEFloat.Ref.roundDiv.eq_6
   have := @IEEEFloat.Ref.log2.eq_1
   have := @IEEEFloat.Ref.scale.eq_1
   trivial
 namespace X86Float.Ref
-export IEEEFloat.Ref (log2 round roundBits roundDiv scale log2.eq_1 scale.eq_1)
+export IEEEFloat.Ref (log2 round roundBits roundDiv scale round.eq_1 roundBits.eq_1 roundDiv.eq_1)
+export IEEEFloat.Ref (roundDiv.eq_2 roundDiv.eq_3 roundDiv.eq_4 roundDiv.eq_5 roundDiv.eq_6 log2.eq_1 scale.eq_1)
 end X86Float.Ref
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would

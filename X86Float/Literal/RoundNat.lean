@@ -14,6 +14,12 @@ public import X86Float.Theory.RoundBasic
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.LitConv.divRound.eq_1
+  have := @IEEEFloat.LitConv.divRound.eq_2
+  have := @IEEEFloat.LitConv.divRound.eq_3
+  have := @IEEEFloat.LitConv.divRound.eq_4
+  have := @IEEEFloat.LitConv.divRound.eq_5
+  have := @IEEEFloat.LitConv.divRound.eq_6
   have := @IEEEFloat.LitConv.log2Q.eq_1
   have := @IEEEFloat.LitConv.ratOf.eq_1
   have := @IEEEFloat.LitConv.roundQ.eq_1
@@ -22,8 +28,9 @@ private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.LitConv.tinyQ.eq_1
   trivial
 namespace X86Float.LitConv
-export IEEEFloat.LitConv (divRound log2Q ratOf roundQ roundQBits scale tinyQ log2Q.eq_1)
-export IEEEFloat.LitConv (ratOf.eq_1 roundQ.eq_1 roundQBits.eq_1 scale.eq_1 tinyQ.eq_1)
+export IEEEFloat.LitConv (divRound log2Q ratOf roundQ roundQBits scale tinyQ divRound.eq_1)
+export IEEEFloat.LitConv (divRound.eq_2 divRound.eq_3 divRound.eq_4 divRound.eq_5 divRound.eq_6 log2Q.eq_1 ratOf.eq_1 roundQ.eq_1)
+export IEEEFloat.LitConv (roundQBits.eq_1 scale.eq_1 tinyQ.eq_1)
 end X86Float.LitConv
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would

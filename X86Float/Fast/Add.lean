@@ -10,18 +10,6 @@ public import X86Float.Fast.RtoArith
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Spec.denormalFlag.eq_1
-  have := @IEEEFloat.Spec.sumZeroSign.eq_1
-  have := @IEEEFloat.Value.zero.eq_1
-  trivial
-namespace X86Float.Spec
-export IEEEFloat.Spec (denormalFlag.eq_1 sumZeroSign.eq_1)
-end X86Float.Spec
-namespace X86Float.Value
-export IEEEFloat.Value (zero.eq_1)
-end X86Float.Value
 -- END GENERATED ALIASES
 
 /-!

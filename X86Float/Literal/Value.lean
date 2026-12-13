@@ -13,8 +13,14 @@ public import X86Float.Literal.Spec
 /-! The pre-split module `X86Float.Literal.Value`: its architecture-neutral content is in `IEEEFloat.Literal.Value`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Literal.decimalValue.eq_1
+  have := @IEEEFloat.Literal.hexValue.eq_1
+  have := @IEEEFloat.Literal.readSigned.eq_1
+  trivial
 namespace X86Float.Literal
-export IEEEFloat.Literal (decimalValue hexValue readSigned readSigned_false_decimal readSigned_false_hex)
+export IEEEFloat.Literal (decimalValue hexValue readSigned readSigned_false_decimal readSigned_false_hex decimalValue.eq_1 hexValue.eq_1 readSigned.eq_1)
 end X86Float.Literal
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would

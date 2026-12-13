@@ -14,6 +14,21 @@ public import X86Float.Spec.Value
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Format.maxQuantumExp.eq_1
+  have := @IEEEFloat.overflowValue.eq_1
+  have := @IEEEFloat.overflowValue.eq_2
+  have := @IEEEFloat.overflowValue.eq_3
+  have := @IEEEFloat.overflowValue.eq_4
+  have := @IEEEFloat.overflowValue.eq_5
+  have := @IEEEFloat.overflowValue.eq_6
+  have := @IEEEFloat.round.eq_1
+  have := @IEEEFloat.roundBits.eq_1
+  have := @IEEEFloat.roundToInt.eq_1
+  have := @IEEEFloat.roundToInt.eq_2
+  have := @IEEEFloat.roundToInt.eq_3
+  have := @IEEEFloat.roundToInt.eq_4
+  have := @IEEEFloat.roundToInt.eq_5
+  have := @IEEEFloat.roundToInt.eq_6
   have := @IEEEFloat.Flags.casesOn.eq_1.{0}
   have := @IEEEFloat.Flags.ctorIdx.eq_1
   have := @IEEEFloat.Flags.denormal.eq_1
@@ -57,8 +72,10 @@ private theorem realizeEquationLemmas : True := by
   trivial
 namespace X86Float
 export IEEEFloat (Flags RoundingMode instDecidableEqFlags instDecidableEqRoundingMode instInhabitedFlags instInhabitedRoundingMode instReprFlags instReprRoundingMode)
-export IEEEFloat (isTiny overflowValue round roundBits roundToInt instDecidableEqFlags.eq_1 instDecidableEqRoundingMode.eq_1 instInhabitedFlags.eq_1)
-export IEEEFloat (instInhabitedRoundingMode.eq_1 instReprFlags.eq_1 instReprRoundingMode.eq_1 isTiny.eq_1)
+export IEEEFloat (isTiny overflowValue round roundBits roundToInt overflowValue.eq_1 overflowValue.eq_2 overflowValue.eq_3)
+export IEEEFloat (overflowValue.eq_4 overflowValue.eq_5 overflowValue.eq_6 round.eq_1 roundBits.eq_1 roundToInt.eq_1 roundToInt.eq_2 roundToInt.eq_3)
+export IEEEFloat (roundToInt.eq_4 roundToInt.eq_5 roundToInt.eq_6 instDecidableEqFlags.eq_1 instDecidableEqRoundingMode.eq_1 instInhabitedFlags.eq_1 instInhabitedRoundingMode.eq_1 instReprFlags.eq_1)
+export IEEEFloat (instReprRoundingMode.eq_1 isTiny.eq_1)
 end X86Float
 namespace X86Float.Flags
 export IEEEFloat.Flags (casesOn ctorIdx denormal divByZero instOrOp invalid mk noConfusion)
@@ -70,7 +87,7 @@ namespace X86Float.Flags.mk
 export IEEEFloat.Flags.mk (inj injEq noConfusion sizeOf_spec noConfusion.eq_1)
 end X86Float.Flags.mk
 namespace X86Float.Format
-export IEEEFloat.Format (maxQuantumExp quantumExp quantumExp.eq_1)
+export IEEEFloat.Format (maxQuantumExp quantumExp maxQuantumExp.eq_1 quantumExp.eq_1)
 end X86Float.Format
 namespace X86Float.Rat'
 export IEEEFloat.Rat' (log2 log2.eq_1)

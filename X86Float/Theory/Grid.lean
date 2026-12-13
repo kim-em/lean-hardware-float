@@ -14,6 +14,7 @@ public import X86Float.Ref.Correct
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Format.minQuantumExp.eq_1
   have := @IEEEFloat.Format.maxFiniteRat.eq_1
   have := @IEEEFloat.Grid.cellQ.eq_1
   have := @IEEEFloat.Grid.cellT.eq_1
@@ -23,7 +24,7 @@ private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.OnGrid.eq_1
   trivial
 namespace X86Float.Format
-export IEEEFloat.Format (maxFiniteRat minQuantumExp maxFiniteRat.eq_1)
+export IEEEFloat.Format (maxFiniteRat minQuantumExp minQuantumExp.eq_1 maxFiniteRat.eq_1)
 end X86Float.Format
 namespace X86Float.Grid.OnGrid
 export IEEEFloat.Grid.OnGrid (canonical)

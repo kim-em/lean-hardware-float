@@ -16,15 +16,6 @@ public import X86Float.Fast.Log2
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.Fast.normRound.eq_1
-  have := @IEEEFloat.Format.bias.eq_1
-  have := @IEEEFloat.Format.emax.eq_1
-  have := @IEEEFloat.Format.emin.eq_1
-  have := @IEEEFloat.Format.maxBExp.eq_1
-  have := @IEEEFloat.Format.maxQuantumExp.eq_1
-  have := @IEEEFloat.Value.maxFinite.eq_1
-  have := @IEEEFloat.encode.eq_1
-  have := @IEEEFloat.encode.eq_2
-  have := @IEEEFloat.encode.eq_3
   have := @IEEEFloat.Fast.Consts.biasFb.eq_1
   have := @IEEEFloat.Fast.Consts.casesOn.eq_1.{0}
   have := @IEEEFloat.Fast.Consts.ctorIdx.eq_1
@@ -88,15 +79,6 @@ namespace X86Float.Fast.Good
 export IEEEFloat.Fast.Good (casesOn e11 e2 e_fb fb_le mk p3 p53)
 export IEEEFloat.Fast.Good (p_eq rec recOn two_pow_e_fb casesOn.eq_1 recOn.eq_1)
 end X86Float.Fast.Good
-namespace X86Float.Format
-export IEEEFloat.Format (bias.eq_1 emax.eq_1 emin.eq_1 maxBExp.eq_1 maxQuantumExp.eq_1)
-end X86Float.Format
-namespace X86Float.Value
-export IEEEFloat.Value (maxFinite.eq_1)
-end X86Float.Value
-namespace X86Float
-export IEEEFloat (encode.eq_1 encode.eq_2 encode.eq_3)
-end X86Float
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
 change what `unfold` does in importing modules.) -/

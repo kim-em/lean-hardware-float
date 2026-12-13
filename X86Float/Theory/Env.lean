@@ -9,14 +9,6 @@ public import X86Float.Env
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Format.intWide.eq_1
-  have := @IEEEFloat.Format.wide.eq_1
-  trivial
-namespace X86Float.Format
-export IEEEFloat.Format (intWide.eq_1 wide.eq_1)
-end X86Float.Format
 -- END GENERATED ALIASES
 
 /-!

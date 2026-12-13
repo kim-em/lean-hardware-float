@@ -10,23 +10,6 @@ public import X86Float.Spec.Bijection
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Bits.quiet.eq_1
-  have := @IEEEFloat.Spec.abs.eq_1
-  have := @IEEEFloat.Spec.inf.eq_1
-  have := @IEEEFloat.Spec.neg.eq_1
-  have := @IEEEFloat.Value.quietBit.eq_1
-  trivial
-namespace X86Float.Bits
-export IEEEFloat.Bits (quiet.eq_1)
-end X86Float.Bits
-namespace X86Float.Spec
-export IEEEFloat.Spec (abs.eq_1 inf.eq_1 neg.eq_1)
-end X86Float.Spec
-namespace X86Float.Value
-export IEEEFloat.Value (quietBit.eq_1)
-end X86Float.Value
 -- END GENERATED ALIASES
 
 /-!

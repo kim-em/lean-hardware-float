@@ -12,7 +12,6 @@ public import X86Float.Spec.Bijection
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Bits.isSNaN.eq_1
   have := @IEEEFloat.Spec.Cmp.swap.eq_1
   have := @IEEEFloat.Spec.Cmp.swap.eq_2
   have := @IEEEFloat.Spec.Cmp.swap.eq_3
@@ -21,9 +20,6 @@ private theorem realizeEquationLemmas : True := by
 namespace X86Float.Spec.Cmp
 export IEEEFloat.Spec.Cmp (swap swap_swap swap.eq_1 swap.eq_2 swap.eq_3 swap.eq_4)
 end X86Float.Spec.Cmp
-namespace X86Float.Bits
-export IEEEFloat.Bits (isSNaN.eq_1)
-end X86Float.Bits
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
 change what `unfold` does in importing modules.) -/

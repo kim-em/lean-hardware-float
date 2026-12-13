@@ -10,14 +10,6 @@ public import X86Float.Fast.Csimp
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.C.fmax.eq_1
-  have := @IEEEFloat.C.fmin.eq_1
-  trivial
-namespace X86Float.C
-export IEEEFloat.C (fmax.eq_1 fmin.eq_1)
-end X86Float.C
 -- END GENERATED ALIASES
 
 /-!

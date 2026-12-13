@@ -11,19 +11,6 @@ public import X86Float.Literal.Shortest
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Literal.HexNum.magnitude.eq_1
-  have := @IEEEFloat.Literal.decExpChars.eq_1
-  have := @IEEEFloat.Literal.hexValue.eq_1
-  have := @IEEEFloat.Literal.readSigned.eq_1
-  trivial
-namespace X86Float.Literal.HexNum
-export IEEEFloat.Literal.HexNum (magnitude.eq_1)
-end X86Float.Literal.HexNum
-namespace X86Float.Literal
-export IEEEFloat.Literal (decExpChars.eq_1 hexValue.eq_1 readSigned.eq_1)
-end X86Float.Literal
 -- END GENERATED ALIASES
 
 /-!

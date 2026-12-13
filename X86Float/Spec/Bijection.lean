@@ -14,7 +14,6 @@ public import X86Float.Spec.Value
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Format.width.eq_1
   have := @IEEEFloat.Bijection.Equiv.casesOn.eq_1.{0}
   have := @IEEEFloat.Bijection.Equiv.ctorIdx.eq_1
   have := @IEEEFloat.Bijection.Equiv.invFun.eq_1
@@ -49,9 +48,6 @@ export IEEEFloat (ValidValue bitsEquivValid decodeValid decodeValid_encodeValid 
 export IEEEFloat (encodeValid encodeValid_decodeValid encode_decode encode_injective_on_valid encode_surjective ValidValue.eq_1 bitsEquivValid.eq_1 decodeValid.eq_1)
 export IEEEFloat (encodeValid.eq_1)
 end X86Float
-namespace X86Float.Format
-export IEEEFloat.Format (width.eq_1)
-end X86Float.Format
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
 change what `unfold` does in importing modules.) -/

@@ -12,14 +12,6 @@ public import X86Float.Theory.Representable
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Bits.isFinite.eq_1
-  have := @IEEEFloat.Bits.isZero.eq_1
-  trivial
-namespace X86Float.Bits
-export IEEEFloat.Bits (isFinite.eq_1 isZero.eq_1)
-end X86Float.Bits
 -- END GENERATED ALIASES
 
 /-!

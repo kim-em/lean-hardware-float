@@ -15,6 +15,8 @@ public import X86Float.Spec.Ops
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Ref.sint.eq_1
+  have := @IEEEFloat.Ref.sumExact.eq_1
   have := @IEEEFloat.Ref.cmp.eq_1
   have := @IEEEFloat.Ref.finiteInt.eq_1
   have := @IEEEFloat.Ref.sqrtChoose.eq_1
@@ -24,7 +26,7 @@ private theorem realizeEquationLemmas : True := by
   trivial
 namespace X86Float.Ref
 export IEEEFloat.Ref (cmp finiteInt sint sqrtChoose sqrtPos sumExact toInt? truncate)
-export IEEEFloat.Ref (cmp.eq_1 finiteInt.eq_1 sqrtChoose.eq_1 sqrtPos.eq_1 toInt?.eq_1 truncate.eq_1)
+export IEEEFloat.Ref (sint.eq_1 sumExact.eq_1 cmp.eq_1 finiteInt.eq_1 sqrtChoose.eq_1 sqrtPos.eq_1 toInt?.eq_1 truncate.eq_1)
 end X86Float.Ref
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would

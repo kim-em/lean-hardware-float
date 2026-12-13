@@ -13,6 +13,11 @@ public import IEEEFloat.Format
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Format.bias.eq_1
+  have := @IEEEFloat.Format.emax.eq_1
+  have := @IEEEFloat.Format.emin.eq_1
+  have := @IEEEFloat.Format.maxBExp.eq_1
+  have := @IEEEFloat.Format.width.eq_1
   have := @IEEEFloat.Format.WF.eq_1
   have := @IEEEFloat.Format.bfloat16.eq_1
   have := @IEEEFloat.Format.binary128.eq_1
@@ -44,9 +49,9 @@ export IEEEFloat.Format (WF bfloat16 bfloat16_wf bfloat16_width bias binary128 b
 export IEEEFloat.Format (binary16_wf binary16_width binary32 binary32_wf binary32_width binary64 binary64_wf binary64_width)
 export IEEEFloat.Format (casesOn ctorIdx e emax emin fracBits instDecidableWF maxBExp)
 export IEEEFloat.Format (mk noConfusion noConfusionType p rec recOn tiny33 tiny33_wf)
-export IEEEFloat.Format (width WF.eq_1 bfloat16.eq_1 binary128.eq_1 binary16.eq_1 binary32.eq_1 binary64.eq_1 casesOn.eq_1)
-export IEEEFloat.Format (ctorIdx.eq_1 e.eq_1 fracBits.eq_1 instDecidableWF.eq_1 noConfusion.eq_1 noConfusionType.eq_1 p.eq_1 recOn.eq_1)
-export IEEEFloat.Format (tiny33.eq_1)
+export IEEEFloat.Format (width bias.eq_1 emax.eq_1 emin.eq_1 maxBExp.eq_1 width.eq_1 WF.eq_1 bfloat16.eq_1)
+export IEEEFloat.Format (binary128.eq_1 binary16.eq_1 binary32.eq_1 binary64.eq_1 casesOn.eq_1 ctorIdx.eq_1 e.eq_1 fracBits.eq_1)
+export IEEEFloat.Format (instDecidableWF.eq_1 noConfusion.eq_1 noConfusionType.eq_1 p.eq_1 recOn.eq_1 tiny33.eq_1)
 end X86Float.Format
 namespace X86Float.Format.mk
 export IEEEFloat.Format.mk (inj injEq noConfusion sizeOf_spec noConfusion.eq_1)

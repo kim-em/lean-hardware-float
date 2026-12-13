@@ -11,10 +11,12 @@ public import X86Float.Spec.Ops
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Format.intWide.eq_1
+  have := @IEEEFloat.Format.wide.eq_1
   have := @IEEEFloat.Format.convWide.eq_1
   trivial
 namespace X86Float.Format
-export IEEEFloat.Format (convWide intWide wide convWide.eq_1)
+export IEEEFloat.Format (convWide intWide wide intWide.eq_1 wide.eq_1 convWide.eq_1)
 end X86Float.Format
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would

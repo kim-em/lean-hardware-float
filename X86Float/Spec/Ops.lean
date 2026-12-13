@@ -15,6 +15,14 @@ public import X86Float.Legacy
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Spec.abs.eq_1
+  have := @IEEEFloat.Spec.denormalFlag.eq_1
+  have := @IEEEFloat.Spec.finite.eq_1
+  have := @IEEEFloat.Spec.inf.eq_1
+  have := @IEEEFloat.Spec.neg.eq_1
+  have := @IEEEFloat.Spec.sumZeroSign.eq_1
+  have := @IEEEFloat.Spec.zero.eq_1
+  have := @IEEEFloat.Value.rat.eq_1
   have := @IEEEFloat.Spec.Cmp.casesOn.eq_1.{0}
   have := @IEEEFloat.Spec.Cmp.ctorElim.eq_1.{0}
   have := @IEEEFloat.Spec.Cmp.ctorElimType.eq_1.{0}
@@ -41,8 +49,9 @@ private theorem realizeEquationLemmas : True := by
 namespace X86Float.Spec
 export IEEEFloat.Spec (Cmp abs cmp denormalFlag finite inf instDecidableEqCmp instInhabitedCmp)
 export IEEEFloat.Spec (instReprCmp neg sqrtCandidates sqrtChoose sqrtPos sumZeroSign toInt? truncate)
-export IEEEFloat.Spec (zero cmp.eq_1 instDecidableEqCmp.eq_1 instInhabitedCmp.eq_1 instReprCmp.eq_1 sqrtCandidates.eq_1 sqrtChoose.eq_1 sqrtPos.eq_1)
-export IEEEFloat.Spec (toInt?.eq_1 truncate.eq_1)
+export IEEEFloat.Spec (zero abs.eq_1 denormalFlag.eq_1 finite.eq_1 inf.eq_1 neg.eq_1 sumZeroSign.eq_1 zero.eq_1)
+export IEEEFloat.Spec (cmp.eq_1 instDecidableEqCmp.eq_1 instInhabitedCmp.eq_1 instReprCmp.eq_1 sqrtCandidates.eq_1 sqrtChoose.eq_1 sqrtPos.eq_1 toInt?.eq_1)
+export IEEEFloat.Spec (truncate.eq_1)
 end X86Float.Spec
 namespace X86Float.Spec.Cmp
 export IEEEFloat.Spec.Cmp (casesOn ctorElim ctorElimType ctorIdx eq gt lt noConfusion)
@@ -68,7 +77,7 @@ namespace X86Float.Spec.instReprCmp
 export IEEEFloat.Spec.instReprCmp (repr)
 end X86Float.Spec.instReprCmp
 namespace X86Float.Value
-export IEEEFloat.Value (rat)
+export IEEEFloat.Value (rat rat.eq_1)
 end X86Float.Value
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would

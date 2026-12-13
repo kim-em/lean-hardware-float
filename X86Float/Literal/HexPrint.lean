@@ -16,6 +16,7 @@ public import X86Float.Theory.RoundInterval
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Literal.HexNum.magnitude.eq_1
   have := @IEEEFloat.Literal.expChars.eq_1
   have := @IEEEFloat.Literal.hexSuffixChars.eq_1
   have := @IEEEFloat.Literal.infChars.eq_1
@@ -39,7 +40,6 @@ private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.Literal.strip16.eq_2
   have := @IEEEFloat.Literal.strip16.eq_def
   have := @IEEEFloat.Literal.toHexNum.eq_1
-  have := @IEEEFloat.decode.eq_1
   have := @IEEEFloat.Literal.HexNum.casesOn.eq_1.{0}
   have := @IEEEFloat.Literal.HexNum.ctorIdx.eq_1
   have := @IEEEFloat.Literal.HexNum.exp.eq_1
@@ -82,9 +82,9 @@ export IEEEFloat.Literal (toHexChars.eq_1 toHexString.eq_1)
 end X86Float.Literal
 namespace X86Float.Literal.HexNum
 export IEEEFloat.Literal.HexNum (casesOn ctorIdx exp frac lead magnitude mk neg)
-export IEEEFloat.Literal.HexNum (noConfusion noConfusionType rec recOn render value casesOn.eq_1 ctorIdx.eq_1)
-export IEEEFloat.Literal.HexNum (exp.eq_1 frac.eq_1 lead.eq_1 neg.eq_1 noConfusion.eq_1 noConfusionType.eq_1 recOn.eq_1 render.eq_1)
-export IEEEFloat.Literal.HexNum (value.eq_1)
+export IEEEFloat.Literal.HexNum (noConfusion noConfusionType rec recOn render value magnitude.eq_1 casesOn.eq_1)
+export IEEEFloat.Literal.HexNum (ctorIdx.eq_1 exp.eq_1 frac.eq_1 lead.eq_1 neg.eq_1 noConfusion.eq_1 noConfusionType.eq_1 recOn.eq_1)
+export IEEEFloat.Literal.HexNum (render.eq_1 value.eq_1)
 end X86Float.Literal.HexNum
 namespace X86Float.Literal.HexNum.mk
 export IEEEFloat.Literal.HexNum.mk (inj injEq noConfusion sizeOf_spec noConfusion.eq_1)
@@ -95,9 +95,6 @@ end X86Float.Literal.instDecidableEqHexNum
 namespace X86Float.Literal.instReprHexNum
 export IEEEFloat.Literal.instReprHexNum (repr)
 end X86Float.Literal.instReprHexNum
-namespace X86Float
-export IEEEFloat (decode.eq_1)
-end X86Float
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
 change what `unfold` does in importing modules.) -/

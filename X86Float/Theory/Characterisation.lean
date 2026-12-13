@@ -14,12 +14,6 @@ public import X86Float.Theory.Representable
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.overflowValue.eq_1
-  have := @IEEEFloat.overflowValue.eq_2
-  have := @IEEEFloat.overflowValue.eq_3
-  have := @IEEEFloat.overflowValue.eq_4
-  have := @IEEEFloat.overflowValue.eq_5
-  have := @IEEEFloat.overflowValue.eq_6
   have := @IEEEFloat.DownSpec.casesOn.eq_1.{0}
   have := @IEEEFloat.DownSpec.recOn.eq_1.{0}
   have := @IEEEFloat.FlagSpec.casesOn.eq_1.{0}
@@ -52,8 +46,8 @@ export IEEEFloat (nearestPick_rmag_even nearest_overflow_iff not_representable_g
 export IEEEFloat (picks_tie round_down_spec round_flagSpec round_lo_case round_nearestAway_spec round_nearestEven_spec round_nearest_core round_not_nan)
 export IEEEFloat (round_odd_spec round_ru_case round_sign round_toRat?_eq round_towardZero_spec round_up_spec round_valid round_zero_toRat?)
 export IEEEFloat (sig_hi sig_lo sig_of_toRat?_canon signRat_false_mul signRat_mul_eq_iff signRat_mul_signRat_mul signRat_of_neg signRat_of_pos)
-export IEEEFloat (signRat_true_mul tie_rmag_away tie_rmag_even top_cell two_pow_sub_one_odd overflowValue.eq_1 overflowValue.eq_2 overflowValue.eq_3)
-export IEEEFloat (overflowValue.eq_4 overflowValue.eq_5 overflowValue.eq_6 IsDown.eq_1 IsNearest.eq_1 IsNeighbour.eq_1 IsUp.eq_1 NearestPick.eq_1)
+export IEEEFloat (signRat_true_mul tie_rmag_away tie_rmag_even top_cell two_pow_sub_one_odd IsDown.eq_1 IsNearest.eq_1 IsNeighbour.eq_1)
+export IEEEFloat (IsUp.eq_1 NearestPick.eq_1)
 end X86Float
 namespace X86Float.DownSpec
 export IEEEFloat.DownSpec (casesOn eq_round eq_round_flags finite mk overflow rec recOn)

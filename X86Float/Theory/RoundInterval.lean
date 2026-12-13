@@ -17,9 +17,6 @@ public import X86Float.Spec.Ops
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.RoundInterval.qOf.eq_1
-  have := @IEEEFloat.Value.Valid.eq_1
-  have := @IEEEFloat.Value.Valid.eq_2
-  have := @IEEEFloat.Value.Valid.eq_3
   have := @IEEEFloat.Value.lowerGapHalf.eq_1
   have := @IEEEFloat.Value.lowerGapHalf.eq_2
   have := @IEEEFloat.Value.lowerGapHalf.eq_def
@@ -50,9 +47,8 @@ namespace X86Float.RoundInterval.NearEven
 export IEEEFloat.RoundInterval.NearEven (le_add_half sub_half_le unique)
 end X86Float.RoundInterval.NearEven
 namespace X86Float.Value
-export IEEEFloat.Value (lowerGapHalf negate roundClosed roundHi roundLo Valid.eq_1 Valid.eq_2 Valid.eq_3)
-export IEEEFloat.Value (lowerGapHalf.eq_1 lowerGapHalf.eq_2 lowerGapHalf.eq_def negate.eq_1 negate.eq_2 negate.eq_3 roundClosed.eq_1 roundHi.eq_1)
-export IEEEFloat.Value (roundLo.eq_1)
+export IEEEFloat.Value (lowerGapHalf negate roundClosed roundHi roundLo lowerGapHalf.eq_1 lowerGapHalf.eq_2 lowerGapHalf.eq_def)
+export IEEEFloat.Value (negate.eq_1 negate.eq_2 negate.eq_3 roundClosed.eq_1 roundHi.eq_1 roundLo.eq_1)
 end X86Float.Value
 namespace X86Float
 export IEEEFloat (inInterval inInterval.eq_1)

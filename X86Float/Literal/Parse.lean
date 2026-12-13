@@ -14,6 +14,14 @@ public import X86Float.Literal.Grammar
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.CType.toSuffix.eq_1
+  have := @IEEEFloat.CType.toSuffix.eq_2
+  have := @IEEEFloat.Parse.core.eq_1
+  have := @IEEEFloat.Parse.decimal.eq_1
+  have := @IEEEFloat.Parse.hex.eq_1
+  have := @IEEEFloat.Parse.isHexPrefix.eq_1
+  have := @IEEEFloat.Parse.isHexPrefix.eq_2
+  have := @IEEEFloat.Parse.isHexPrefix.eq_def
   have := @IEEEFloat.Parse.numeralChunks.eq_def
   have := @IEEEFloat.Parse.numeralFast.eq_1
   have := @IEEEFloat.Parse.numeralFast.eq_def
@@ -21,6 +29,13 @@ private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.Parse.scanDigits.eq_2
   have := @IEEEFloat.Parse.scanDigits.eq_def
   have := @IEEEFloat.Parse.scanDigitsFast.eq_1
+  have := @IEEEFloat.Parse.scanExp.eq_1
+  have := @IEEEFloat.Parse.scanExp.eq_2
+  have := @IEEEFloat.Parse.scanSign.eq_1
+  have := @IEEEFloat.Parse.scanSign.eq_2
+  have := @IEEEFloat.Parse.scanSuffix.eq_1
+  have := @IEEEFloat.Parse.scanSuffix.eq_2
+  have := @IEEEFloat.Parse.scanSuffix.eq_3
   have := @IEEEFloat.Parse.step.eq_1
   have := @IEEEFloat.CType.casesOn.eq_1.{0}
   have := @IEEEFloat.CType.ctorElim.eq_1.{0}
@@ -92,8 +107,8 @@ export IEEEFloat (parseSigned.eq_1)
 end X86Float
 namespace X86Float.CType
 export IEEEFloat.CType (casesOn ctorElim ctorElimType ctorIdx double float noConfusion noConfusionType)
-export IEEEFloat.CType (ofNat ofNat_ctorIdx rec recOn toSuffix casesOn.eq_1 ctorElim.eq_1 ctorElimType.eq_1)
-export IEEEFloat.CType (ctorIdx.eq_1 noConfusion.eq_1 noConfusionType.eq_1 ofNat.eq_1 recOn.eq_1)
+export IEEEFloat.CType (ofNat ofNat_ctorIdx rec recOn toSuffix toSuffix.eq_1 toSuffix.eq_2 casesOn.eq_1)
+export IEEEFloat.CType (ctorElim.eq_1 ctorElimType.eq_1 ctorIdx.eq_1 noConfusion.eq_1 noConfusionType.eq_1 ofNat.eq_1 recOn.eq_1)
 end X86Float.CType
 namespace X86Float.CType.double
 export IEEEFloat.CType.double (elim sizeOf_spec elim.eq_1)
@@ -112,8 +127,10 @@ end X86Float.Literal.mk
 namespace X86Float.Parse
 export IEEEFloat.Parse (chars core decimal hex isHexPrefix numeralChunks numeralChunks_eq numeralFast)
 export IEEEFloat.Parse (numeralFast_eq scanBody scanDigits scanDigitsFast scanDigits_eq_fast scanDigits_eq_scanDigitsFast scanExp scanSign)
-export IEEEFloat.Parse (scanSuffix step numeralChunks.eq_def numeralFast.eq_1 numeralFast.eq_def scanDigits.eq_1 scanDigits.eq_2 scanDigits.eq_def)
-export IEEEFloat.Parse (scanDigitsFast.eq_1 step.eq_1 chars.eq_1 numeralChunks.eq_1 numeralChunks.eq_2 scanBody.eq_1)
+export IEEEFloat.Parse (scanSuffix step core.eq_1 decimal.eq_1 hex.eq_1 isHexPrefix.eq_1 isHexPrefix.eq_2 isHexPrefix.eq_def)
+export IEEEFloat.Parse (numeralChunks.eq_def numeralFast.eq_1 numeralFast.eq_def scanDigits.eq_1 scanDigits.eq_2 scanDigits.eq_def scanDigitsFast.eq_1 scanExp.eq_1)
+export IEEEFloat.Parse (scanExp.eq_2 scanSign.eq_1 scanSign.eq_2 scanSuffix.eq_1 scanSuffix.eq_2 scanSuffix.eq_3 step.eq_1 chars.eq_1)
+export IEEEFloat.Parse (numeralChunks.eq_1 numeralChunks.eq_2 scanBody.eq_1)
 end X86Float.Parse
 namespace X86Float.Parse.numeralChunks
 export IEEEFloat.Parse.numeralChunks (induct_unfolding)

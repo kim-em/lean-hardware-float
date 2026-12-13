@@ -493,7 +493,13 @@ exponent; no step uses host floating point.
 **Bounded scan** (`IEEEFloat/Literal/Bounded.lean`; `X86Float.Literal.Bounded`
 re-exports it). The core string-to-bits entry `IEEEFloat.Literal.parseToBits f
 rm s` (the exact `parseCFloat` then `CLiteral.toBits`) runs this path
-(`parseToBits_eq_impl`) in a program that imports only `IEEEFloat`. The public converters
+(`parseToBits_eq_impl`) in a program that imports only `IEEEFloat`. The
+decimal conversion is `LitConv.decDigitsWith conv` with the final rounding
+`conv` a parameter (`decDigits` is it at `ofDecimal`, `decDigitsWith_eq`);
+the x86 layer instantiates it with the Clinger `ofDecimalFast` in code
+compiled after its `@[csimp]` (`X86Float.LitConv.DLit.toBitsFast`,
+`parseToBitsFast`, with `@[csimp]` from the core names), and the x86 string
+parsers call it; `scripts/audit.sh` checks their compiled call graph. The public converters
 (`ofCLiteralWith`, `F64/F32.ofCLiteralWith?`, `F64/F32.ofSignedLiteral?`)
 run `…Impl` versions (`ofCLiteralWith_eq_impl`, …). These parse with
 `parseCFloatDs`, which keeps the significand as its digit characters

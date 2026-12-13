@@ -11,15 +11,6 @@ public import X86Float.C
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Bits.bexp.eq_1
-  have := @IEEEFloat.Bits.frac.eq_1
-  have := @IEEEFloat.Bits.sign.eq_1
-  trivial
-namespace X86Float.Bits
-export IEEEFloat.Bits (bexp.eq_1 frac.eq_1 sign.eq_1)
-end X86Float.Bits
 -- END GENERATED ALIASES
 
 /-!

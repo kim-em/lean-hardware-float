@@ -12,10 +12,12 @@ public import IEEEFloat.C.Basic
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.C.fmax.eq_1
+  have := @IEEEFloat.C.fmin.eq_1
   have := @IEEEFloat.C.copysign.eq_1
   trivial
 namespace X86Float.C
-export IEEEFloat.C (copysign fmax fmin copysign.eq_1)
+export IEEEFloat.C (copysign fmax fmin fmax.eq_1 fmin.eq_1 copysign.eq_1)
 end X86Float.C
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would

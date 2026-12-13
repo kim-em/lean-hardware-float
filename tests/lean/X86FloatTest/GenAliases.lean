@@ -22,7 +22,8 @@ per generated line for `scripts/gen-aliases.sh`:
   since `#check X86Float.R.eq_def` elaborated before the split whether or
   not the baseline had realized it;
 * `R <module> <core name>`: an equation lemma to realize in that module
-  before it is exported (equation lemmas are created on first use);
+  before it is exported (equation lemmas are created on first use).  Every
+  equation lemma is realized and exported in the module of its definition;
 * `T <module> <x86 name>.eq_def <core name>.eq_1`: a theorem `X86Float.R.eq_def`
   with the statement and proof of the core `R.eq_1` (the same statement as
   `R.eq_def`), for a moved non-recursive definition whose `eq_def` the
@@ -187,10 +188,14 @@ unsafe def main (args : List String) : IO UInt32 := do
   let mut copies : Array (Name × String) := #[]
   let mut stated : Array (Name × String × String × List Name) := #[]
   let mut nNoDef := 0
+  -- an equation lemma goes in the module of its definition (the baseline
+  -- records the module that first realized it, which may be a later one),
+  -- so that a downstream module importing only that module still finds it
+  let defMod : Std.HashMap Name String := rows.foldl (fun m (n, mod) => m.insert n mod) {}
   for (n, mod) in rows do
     if n.getRoot == `X86Float && !isCompilerAux n && isEqnName n && moved n.getPrefix &&
         !eqns.contains n then
-      eqns := eqns.insert n mod; order := order.push n
+      eqns := eqns.insert n (defMod.getD n.getPrefix mod); order := order.push n
   for (n, mod, es, how) in lazy do
     for e in es do
       let x := Name.str n e.getString!

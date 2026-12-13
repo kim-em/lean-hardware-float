@@ -13,6 +13,12 @@ public import IEEEFloat.Literal.Grammar
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Grammar.SignOpt.eq_1
+  have := @IEEEFloat.Grammar.SuffixOpt.eq_1
+  have := @IEEEFloat.Grammar.SuffixOpt.eq_2
+  have := @IEEEFloat.Grammar.SuffixOpt.eq_3
+  have := @IEEEFloat.Grammar.SuffixOpt.eq_4
+  have := @IEEEFloat.Grammar.SuffixOpt.eq_def
   have := @IEEEFloat.Grammar.numeral.eq_1
   have := @IEEEFloat.Grammar.DigitSeq.eq_1
   have := @IEEEFloat.Grammar.DigitSeqOpt.eq_1
@@ -56,9 +62,10 @@ private theorem realizeEquationLemmas : True := by
 namespace X86Float.Grammar
 export IEEEFloat.Grammar (DigitSeq DigitSeqOpt ExpPart ExpPartOpt FloatingConstant FracConst Kind SignOpt)
 export IEEEFloat.Grammar (Suffix SuffixOpt digitValue foldl_numeral instDecidableEqKind instDecidableEqSuffix instInhabitedKind instInhabitedSuffix)
-export IEEEFloat.Grammar (instReprKind instReprSuffix isDecDigit isDigit isHexDigit numeral numeral_append numeral.eq_1)
-export IEEEFloat.Grammar (DigitSeq.eq_1 DigitSeqOpt.eq_1 ExpPart.eq_1 ExpPartOpt.eq_1 FracConst.eq_1 digitValue.eq_1 instDecidableEqKind.eq_1 instDecidableEqSuffix.eq_1)
-export IEEEFloat.Grammar (instInhabitedKind.eq_1 instInhabitedSuffix.eq_1 instReprKind.eq_1 instReprSuffix.eq_1 isDecDigit.eq_1 isDigit.eq_1 isHexDigit.eq_1)
+export IEEEFloat.Grammar (instReprKind instReprSuffix isDecDigit isDigit isHexDigit numeral numeral_append SignOpt.eq_1)
+export IEEEFloat.Grammar (SuffixOpt.eq_1 SuffixOpt.eq_2 SuffixOpt.eq_3 SuffixOpt.eq_4 SuffixOpt.eq_def numeral.eq_1 DigitSeq.eq_1 DigitSeqOpt.eq_1)
+export IEEEFloat.Grammar (ExpPart.eq_1 ExpPartOpt.eq_1 FracConst.eq_1 digitValue.eq_1 instDecidableEqKind.eq_1 instDecidableEqSuffix.eq_1 instInhabitedKind.eq_1 instInhabitedSuffix.eq_1)
+export IEEEFloat.Grammar (instReprKind.eq_1 instReprSuffix.eq_1 isDecDigit.eq_1 isDigit.eq_1 isHexDigit.eq_1)
 end X86Float.Grammar
 namespace X86Float.Grammar.FloatingConstant
 export IEEEFloat.Grammar.FloatingConstant (casesOn decFrac decInt hexFrac hexInt rec recOn)

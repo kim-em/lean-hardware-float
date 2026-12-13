@@ -15,8 +15,6 @@ public import X86Float.Spec.Bijection
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Format.minQuantumExp.eq_1
-  have := @IEEEFloat.Spec.finite.eq_1
   have := @IEEEFloat.Representable.eq_1
   trivial
 namespace X86Float.Grid
@@ -35,12 +33,6 @@ namespace X86Float.Value
 export IEEEFloat.Value (finite_eq_of_toRat? finite_facts qexp_finite_pos qexp_finite_zero sig_finite_pos sig_finite_zero signRat_mul_self signRat_ne_zero)
 export IEEEFloat.Value (sign_eq_of_toRat? toRat?_finite toRat?_sig_eq)
 end X86Float.Value
-namespace X86Float.Format
-export IEEEFloat.Format (minQuantumExp.eq_1)
-end X86Float.Format
-namespace X86Float.Spec
-export IEEEFloat.Spec (finite.eq_1)
-end X86Float.Spec
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
 statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
 change what `unfold` does in importing modules.) -/

@@ -231,4 +231,25 @@ unsafe def main (args : List String) : IO UInt32 := do
       irBad := irBad + 1
       IO.println s!"compiled {root}: IR found {!missing}, calls ofDecimalFast {reachesFast}, calls ofDecimalImpl directly {reachesSlow}"
   IO.println s!"x86 string parsers compiled through ofDecimalFast: {parsers.length - irBad} of {parsers.length}"
-  return if bad == 0 && dotBad == 0 && csBad == 0 && irBad == 0 then 0 else 1
+  -- narrow imports: each baseline equation lemma elaborates in a module
+  -- importing only the module of its definition
+  let modRows := (← IO.FS.lines namesFile).toList.filterMap fun line =>
+    match (line.splitOn "\t").take 3 with
+    | [nm, _, mod] => some (nm.toName, mod.toName)
+    | _ => none
+  let defMod : Std.HashMap Name Name := modRows.foldl (fun m (n, mod) => m.insert n mod) {}
+  let mut byMod : Std.HashMap Name (Array Name) := {}
+  for (n, _) in modRows do
+    if n.getRoot != `X86Float || isCompilerAux n || !isEqnName n then continue
+    let some m := defMod[n.getPrefix]? | continue
+    byMod := byMod.insert m ((byMod.getD m #[]).push n)
+  let mut narrow : Counts := {}
+  for (m, ns) in byMod.toList do
+    enableInitializersExecution
+    let envM ← importModules #[{ module := m }] {} (loadExts := true) (level := .exported)
+    let act : MetaM Counts := ns.foldlM (fun c n => checkName n c) {}
+    let (c, _) ← (act.run' {} {}).toIO ctx { env := envM }
+    if c.bad != 0 then IO.println s!"  (importing only {m})"
+    narrow := { narrow with direct := narrow.direct + c.direct + c.aliased, bad := narrow.bad + c.bad }
+  IO.println s!"equation lemmas under a narrow import (only the defining module): {narrow.direct} in {byMod.size} modules, {narrow.bad} missing, ambiguous or wrong"
+  return if bad == 0 && dotBad == 0 && csBad == 0 && irBad == 0 && narrow.bad == 0 then 0 else 1

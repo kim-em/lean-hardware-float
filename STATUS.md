@@ -165,7 +165,11 @@ Non-module files may import it as before.
     without `X86Float`. The bounded scan of the significand digits is in
     the core too (`IEEEFloat/Literal/Bounded.lean`), with the string-to-bits
     entry `IEEEFloat.Literal.parseToBits f rm s`; a core-only test converts
-    a 300000-digit significand.
+    a 300000-digit significand. The final decimal rounding is a parameter
+    (`LitConv.decDigitsWith`, `DLit.toBitsWith`), which the x86 layer
+    instantiates with its Clinger fast path (`DLit.toBitsFast`), so the x86
+    string parsers keep it (`F64.ofCLiteral? "1.234567e-3"` about 1.2 µs);
+    the audit walks their compiled call graph.
   - `IEEEFloat.Ref.toInt P f rm signed w a`, the policy-generic
     float-to-integer reference (`Ref.toInt_eq` to `Spec.toInt`); the x86
     `Ref.cvtt` is its `x86Policy` instance (`Ref.cvtt_eq_generic`).
@@ -231,7 +235,10 @@ Non-module files may import it as before.
   behaves as before); dot notation on the
   moved types still finds the x86 methods (`f.intWide_of_lt`,
   `c.rflags_zf`, `fl.toNat`, `op.Permitted`), through generated aliases in
-  the core type namespaces. `scripts/audit.sh` checks both
+  the core type namespaces. The equation-lemma aliases are in the module
+  that defines the function, so a narrow import (`import X86Float.C`)
+  still finds `X86Float.C.fmin.eq_1` (checked for every baseline equation
+  lemma by the audit; `tests/lean/X86FloatTest/NarrowImport.lean`). `scripts/audit.sh` checks both
   (`tests/lean/X86FloatTest/NameCheck.lean`). `#print` and error messages
   show the `IEEEFloat` names, and new functions meant for dot notation on a
   core type need an alias in its `IEEEFloat` namespace (the audit reports a

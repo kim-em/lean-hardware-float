@@ -14,6 +14,54 @@ public import X86Float.Format
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 /-- Realizes the equation lemmas of moved definitions exported below. -/
 private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Bits.bexp.eq_1
+  have := @IEEEFloat.Bits.frac.eq_1
+  have := @IEEEFloat.Bits.isFinite.eq_1
+  have := @IEEEFloat.Bits.isNaN.eq_1
+  have := @IEEEFloat.Bits.isSNaN.eq_1
+  have := @IEEEFloat.Bits.isSubnormal.eq_1
+  have := @IEEEFloat.Bits.isZero.eq_1
+  have := @IEEEFloat.Bits.quiet.eq_1
+  have := @IEEEFloat.Bits.sign.eq_1
+  have := @IEEEFloat.Value.Valid.eq_1
+  have := @IEEEFloat.Value.Valid.eq_2
+  have := @IEEEFloat.Value.Valid.eq_3
+  have := @IEEEFloat.Value.cls.eq_1
+  have := @IEEEFloat.Value.cls.eq_2
+  have := @IEEEFloat.Value.cls.eq_3
+  have := @IEEEFloat.Value.isFinite.eq_1
+  have := @IEEEFloat.Value.isFinite.eq_2
+  have := @IEEEFloat.Value.isFinite.eq_def
+  have := @IEEEFloat.Value.isInf.eq_1
+  have := @IEEEFloat.Value.isInf.eq_2
+  have := @IEEEFloat.Value.isInf.eq_def
+  have := @IEEEFloat.Value.isNaN.eq_1
+  have := @IEEEFloat.Value.isNaN.eq_2
+  have := @IEEEFloat.Value.isNaN.eq_def
+  have := @IEEEFloat.Value.isQNaN.eq_1
+  have := @IEEEFloat.Value.isSNaN.eq_1
+  have := @IEEEFloat.Value.isSubnormal.eq_1
+  have := @IEEEFloat.Value.isZero.eq_1
+  have := @IEEEFloat.Value.maxFinite.eq_1
+  have := @IEEEFloat.Value.qexp.eq_1
+  have := @IEEEFloat.Value.qexp.eq_2
+  have := @IEEEFloat.Value.qexp.eq_def
+  have := @IEEEFloat.Value.quietBit.eq_1
+  have := @IEEEFloat.Value.sig.eq_1
+  have := @IEEEFloat.Value.sig.eq_2
+  have := @IEEEFloat.Value.sig.eq_def
+  have := @IEEEFloat.Value.sign.eq_1
+  have := @IEEEFloat.Value.sign.eq_2
+  have := @IEEEFloat.Value.sign.eq_3
+  have := @IEEEFloat.Value.signRat.eq_1
+  have := @IEEEFloat.Value.toRat?.eq_1
+  have := @IEEEFloat.Value.toRat?.eq_2
+  have := @IEEEFloat.Value.toRat?.eq_def
+  have := @IEEEFloat.Value.zero.eq_1
+  have := @IEEEFloat.decode.eq_1
+  have := @IEEEFloat.encode.eq_1
+  have := @IEEEFloat.encode.eq_2
+  have := @IEEEFloat.encode.eq_3
   have := @IEEEFloat.Bits.eq_1
   have := @IEEEFloat.Bits.cls.eq_1
   have := @IEEEFloat.Bits.isInf.eq_1
@@ -72,13 +120,14 @@ private theorem realizeEquationLemmas : True := by
   trivial
 namespace X86Float
 export IEEEFloat (Bits FpClass Value decode encode instDecidableEqFpClass instDecidableEqValue instInhabitedFpClass)
-export IEEEFloat (instInhabitedValue instReprFpClass instReprValue Bits.eq_1 instDecidableEqFpClass.eq_1 instDecidableEqValue.eq_1 instInhabitedFpClass.eq_1 instInhabitedValue.eq_1)
-export IEEEFloat (instReprFpClass.eq_1 instReprValue.eq_1)
+export IEEEFloat (instInhabitedValue instReprFpClass instReprValue decode.eq_1 encode.eq_1 encode.eq_2 encode.eq_3 Bits.eq_1)
+export IEEEFloat (instDecidableEqFpClass.eq_1 instDecidableEqValue.eq_1 instInhabitedFpClass.eq_1 instInhabitedValue.eq_1 instReprFpClass.eq_1 instReprValue.eq_1)
 end X86Float
 namespace X86Float.Bits
 export IEEEFloat.Bits (bexp cls frac isFinite isInf isNaN isQNaN isSNaN)
 export IEEEFloat.Bits (isSubnormal isZero ofFields quiet quietMask sign signMask toRat?)
-export IEEEFloat.Bits (cls.eq_1 isInf.eq_1 isQNaN.eq_1 ofFields.eq_1 quietMask.eq_1 signMask.eq_1 toRat?.eq_1)
+export IEEEFloat.Bits (bexp.eq_1 frac.eq_1 isFinite.eq_1 isNaN.eq_1 isSNaN.eq_1 isSubnormal.eq_1 isZero.eq_1 quiet.eq_1)
+export IEEEFloat.Bits (sign.eq_1 cls.eq_1 isInf.eq_1 isQNaN.eq_1 ofFields.eq_1 quietMask.eq_1 signMask.eq_1 toRat?.eq_1)
 end X86Float.Bits
 namespace X86Float.FpClass
 export IEEEFloat.FpClass (casesOn ctorElim ctorElimType ctorIdx infinite noConfusion noConfusionType normal)
@@ -107,8 +156,13 @@ namespace X86Float.Value
 export IEEEFloat.Value (Valid casesOn cls ctorElim ctorElimType ctorIdx finite inf)
 export IEEEFloat.Value (instDecidableValid isFinite isInf isNaN isQNaN isSNaN isSubnormal isZero)
 export IEEEFloat.Value (maxFinite nan noConfusion noConfusionType qexp quietBit rec recOn)
-export IEEEFloat.Value (sig sign signRat toRat? zero casesOn.eq_1 ctorElim.eq_1 ctorElimType.eq_1)
-export IEEEFloat.Value (ctorIdx.eq_1 instDecidableValid.eq_1 instDecidableValid.eq_2 instDecidableValid.eq_3 noConfusion.eq_1 noConfusionType.eq_1 recOn.eq_1)
+export IEEEFloat.Value (sig sign signRat toRat? zero Valid.eq_1 Valid.eq_2 Valid.eq_3)
+export IEEEFloat.Value (cls.eq_1 cls.eq_2 cls.eq_3 isFinite.eq_1 isFinite.eq_2 isFinite.eq_def isInf.eq_1 isInf.eq_2)
+export IEEEFloat.Value (isInf.eq_def isNaN.eq_1 isNaN.eq_2 isNaN.eq_def isQNaN.eq_1 isSNaN.eq_1 isSubnormal.eq_1 isZero.eq_1)
+export IEEEFloat.Value (maxFinite.eq_1 qexp.eq_1 qexp.eq_2 qexp.eq_def quietBit.eq_1 sig.eq_1 sig.eq_2 sig.eq_def)
+export IEEEFloat.Value (sign.eq_1 sign.eq_2 sign.eq_3 signRat.eq_1 toRat?.eq_1 toRat?.eq_2 toRat?.eq_def zero.eq_1)
+export IEEEFloat.Value (casesOn.eq_1 ctorElim.eq_1 ctorElimType.eq_1 ctorIdx.eq_1 instDecidableValid.eq_1 instDecidableValid.eq_2 instDecidableValid.eq_3 noConfusion.eq_1)
+export IEEEFloat.Value (noConfusionType.eq_1 recOn.eq_1)
 end X86Float.Value
 namespace X86Float.Value.finite
 export IEEEFloat.Value.finite (elim inj injEq noConfusion sizeOf_spec elim.eq_1 noConfusion.eq_1)
