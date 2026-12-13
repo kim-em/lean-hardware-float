@@ -65,7 +65,7 @@ The package has three libraries:
 |---|---|
 | `IEEEFloat` | architecture-neutral IEEE 754 binary arithmetic: formats, encodings, rounding (generic in the tininess rule), the operations generic in an architecture `Policy`, literals and printing, and the theory that does not depend on an architecture |
 | `X86Float` | x86-64 SSE: `x86Policy`, the specification, reference and fast implementations, MXCSR, the API and the C view; `import X86Float` also exposes every `IEEEFloat` name it exposed before the split under its old `X86Float` name |
-| `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64`, defined as the specification and run through proved `@[csimp]` lemmas by the reference implementation `AArch64Float.Ref` (integer arithmetic, proved equal to the specification; the fast implementation comes in milestone 13) |
+| `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64`, defined as the specification and run through proved `@[csimp]` lemmas by the fast implementation `AArch64Float.Fast` (the core's `UInt64` kernels at the A64 policy, proved equal to the reference implementation `AArch64Float.Ref` and so to the specification); the A64 theory (comparisons and `NZCV`, saturating float-to-integer, special-value class tables, identities) |
 
 The layers of `X86Float`:
 
@@ -116,6 +116,10 @@ On an AArch64 Linux machine (the A64 hardware driver and harness):
 make -C tests/hw/a64 && lake build a64hwdiff
 ./scripts/a64-hw-tests.sh ci    # driver checks, self-check, differential tests (ref, api, spec, host, kat)
 lake exe a64hwdiff --model ref --n 100000 --envs all   # one model in every non-trap FPCR setting
+lake build a64sweep bench
+./scripts/a64-sweep-tests.sh list                     # the exhaustive sweeps (binary32 unary, binary16 pairs)
+./scripts/a64-sweep-tests.sh one fadd_h 0 pairs       # one whole sweep against the hardware
+.lake/build/bin/bench --check tests/bench-a64-baseline.txt 1000000 a64   # the A64 performance targets
 ./scripts/a64-bfcvt-hw.sh all   # bfcvt against the hardware (FEAT_BF16), all FPCR settings that matter
 ```
 

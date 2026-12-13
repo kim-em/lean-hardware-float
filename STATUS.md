@@ -202,10 +202,9 @@ Non-module files may import it as before.
     each with `…With env` (result and flags) and `…Env env` (an
     `Outcome`); `…Env_default` (`@[simp]`). They are defined as the
     specification (so `decide +kernel` evaluates them) and run the
-    reference implementation through proved `@[csimp]` lemmas
+    fast implementation through proved `@[csimp]` lemmas
     (`AArch64Float/Csimp.lean`, 411 hooks, generated with
-    `AArch64Float/RefAPI.lean` by `scripts/gen-a64-ref-api.py`; no fast
-    implementation yet);
+    `AArch64Float/FastAPI.lean` by `scripts/gen-a64-ref-api.py`);
   - `AArch64Float.Ref.*` (`AArch64Float/Ref.lean`): every A64 operation in
     integer arithmetic through the core's `IEEEFloat.Ref` (`fadd` …
     `fcvtpu`, `fmin fmax fminnm fmaxnm`, `fcmp fcmpe` and `compare eq lt
@@ -302,8 +301,59 @@ Non-module files may import it as before.
     `A64CNarrowImport`; the C view is compiled with the `@[csimp]` hooks
     visible, and `A64CsimpCheck` (run by the audit) checks that its 50
     wrappers, from a fixed list, are compiled and reach
-    `AArch64Float.RefAPI`; fault line `a64-c`: `swap ulp nan flag
+    the A64 implementation (`AArch64Float.FastAPI` since milestone 13); fault line `a64-c`: `swap ulp nan flag
     zerosign` (`nan` on the payload of `-x`/`fabs`).
+- The AArch64 fast implementation and theory (milestone 13, branch
+  `m13-aarch64-fast`; `docs/SPEC.md` §18):
+  - `AArch64Float.Fast.fadd` … `fcvtpu` (`AArch64Float/Fast/Basic.lean`)
+    on the `UInt64` images, for binary16, binary32, binary64 and bfloat16,
+    each proved equal to `Ref` (`Fast.fadd_eq_ref` …, `Fast.fadd_fn :
+    @Fast.fadd = @Spec.fadd` …, `Fast.EnvOps.*_fn`); the API runs it;
+  - the kernels are shared with x86 and generic in the policy's rounding
+    choices: `IEEEFloat.Fast.addFinW mulFinW divFinW sqrtFinW fmaFinW
+    convertFinW ofMagW toIntFinW` with the whole operations `addUP` …
+    `toIntUP`, proved equal to `Ref.add P` … for every policy with lawful
+    NaN rules (`addUP_eq` …); the x86 kernels are their instances at the
+    x86 choices (x86 behaviour, tests and bench unchanged); operand
+    classes and the encoding comparison are in the core
+    (`IEEEFloat/Fast/Classes.lean`, `Cmp.lean`); the A64 layer adds NaN
+    operands without decoding, `fsqrt` of a negative operand, `fmin`
+    family and `fcmp`/`fcmpe` on the encodings;
+  - performance (`bench a64`, compiled API, FPCR = 0, random operands with
+    special values, `tests/bench-a64-baseline.txt`, arm64 CI job), on
+    Graviton4, ops/s: f64 add 2.54M, mul 2.48M, div 2.21M, sqrt 3.30M,
+    fma 1.91M; f32 6.66M, 6.51M, 4.84M, 5.57M, 4.86M; f16 6.62M, 6.54M,
+    4.82M, 6.39M, 4.98M (target 10^6 each);
+  - theory (`AArch64Float/Theory/`): `Unpack` (input flushing, NaN
+    selection, default NaN), `Compare` (`fcmp`/`fcmpe` as `NZCV` of `cmp`
+    on the unpacked operands, the invalid and `IDC` rules, the IEEE
+    predicates), `ToInt` (`toFixed` as the specification's rounding to an
+    integer when in range, saturation with invalid otherwise, 0 for NaN,
+    `fcvtpu` of a subnormal under `FZ`/`FZ16`), `ClassTables` (the
+    special-value tables of `fadd fsub fmul fdiv fsqrt fmadd`, the negated
+    fused forms, `fcvt` and the `fmin` family), `Identities` (sign laws,
+    commutativity, `fsub_eq_fadd_fneg`); the policy-independent lemmas
+    moved to `IEEEFloat/Theory/{Compare,BitFields,ToInt}.lean` (x86 names
+    kept as aliases);
+  - exhaustive sweeps against the hardware (`lake exe a64sweep`,
+    `scripts/a64-sweep-tests.sh`, nightly job `a64-sweeps`): the
+    binary32 unary instructions and `bfcvt` on all 2^32 inputs, every
+    binary16 operand pair of the 11 native half instructions in the four
+    rounding modes, every binary16 unary input in eight FPCR settings;
+    fault-matrix lines `a64sweep-*`; the harness rules (trailing output,
+    unexplained `U`, skips of ops the CPU lacks, the script's argument
+    checks) against a stand-in driver, `scripts/a64sweep-fixture-test.sh`
+    in CI. The exhaustive coverage is the nightly
+    sharded job (16 shards, a quarter of the sweeps a night, the whole set
+    every four nights). One-off run on Graviton4 (8 vCPUs, model `api`),
+    2^32 cases each, 0 mismatches: the ten binary32 unary sweeps
+    (`fsqrt_s fcvt_s2d fcvt_s2h fcvtzs_s2w fcvtzs_s2x fcvtzu_s2w
+    fcvtzu_s2x scvtf_w2s ucvtf_w2s bfcvt`, 771–2122 s each, 3.6 h) and the
+    eleven binary16 pair sweeps in round to nearest (`fadd fsub fmul fdiv
+    fnmul fmin fmax fminnm fmaxnm fcmp fcmpe`, 742–1999 s each, 3.2 h):
+    21 of the 54 sweeps, 9.0·10^10 cases. Not run there: the 33 pair
+    sweeps in the directed modes (projected 9.6 h on the same machine)
+    and the binary16 unary sweeps (minutes).
 - AArch64 `bfcvt` (milestone 16, branch `m16-aarch64-bf16`):
   - `AArch64Float/Theory/BFCvt.lean` (in `import AArch64Float`; theorems
     only, no new definitions): the FPCR interactions of `Spec.bfcvt` and
@@ -362,12 +412,13 @@ Non-module files may import it as before.
   Milestone 11 (the AArch64 specification) is on `main` (PR #18).
   Milestone 12 (the reference implementation and its testing: hardware
   differential testing, TestFloat with tininess before rounding, the
-  cross-checks, fault injection; above) is on branch `m12-aarch64-ref`.
-  Next: milestone 13 (the fast binary16/32/64 implementation and the
-  AArch64 theory).
+  cross-checks, fault injection; above) is on `main` (PR #19).
+  Milestone 13 (the fast implementation, the performance targets, the
+  exhaustive sweeps and the A64 theory; above) is on branch
+  `m13-aarch64-fast`.
   Milestone 16 (`bfcvt` and the FPCR: theorems, exhaustive tests against
-  an independent oracle, the hardware script) is on branch
-  `m16-aarch64-bf16` (PR #28). Its hardware run on a Graviton4 (Neoverse
+  an independent oracle, the hardware script) is on `main`
+  (PR #28). Its hardware run on a Graviton4 (Neoverse
   V2) found no mismatches: every binary32 operand in RN, RP, RM and RZ,
   the 2^25 edge operands in 15 FPCR settings, and `a64hwdiff --ops bfcvt`
   in every non-trap setting (no trap enable sticks on Graviton4).

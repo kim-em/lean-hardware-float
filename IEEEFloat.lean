@@ -8,13 +8,25 @@ public import IEEEFloat.C.Basic
 public import IEEEFloat.C.Permitted
 public import IEEEFloat.C.Conformance
 public import IEEEFloat.C.NaNRel
+public import IEEEFloat.Fast.Add
 public import IEEEFloat.Fast.Basic
+public import IEEEFloat.Fast.Classes
+public import IEEEFloat.Fast.Cmp
+public import IEEEFloat.Fast.Conv
 public import IEEEFloat.Fast.Core
 public import IEEEFloat.Fast.CoreWith
+public import IEEEFloat.Fast.Div
+public import IEEEFloat.Fast.Fma
 public import IEEEFloat.Fast.Log2
+public import IEEEFloat.Fast.Mul
+public import IEEEFloat.Fast.Norm
 public import IEEEFloat.Fast.Round
+public import IEEEFloat.Fast.RoundP
 public import IEEEFloat.Fast.RtoArith
+public import IEEEFloat.Fast.Sqrt
+public import IEEEFloat.Fast.ToInt
 public import IEEEFloat.Fast.U128
+public import IEEEFloat.Fast.Unpack
 public import IEEEFloat.Format
 public import IEEEFloat.Literal.Convert
 public import IEEEFloat.Literal.ConvertCorrect
@@ -53,6 +65,9 @@ public import IEEEFloat.Theory.SqrtNoTie
 public import IEEEFloat.Theory.Tininess
 public import IEEEFloat.Theory.PolicyIndependence
 public import IEEEFloat.Theory.PolicyBits
+public import IEEEFloat.Theory.Compare
+public import IEEEFloat.Theory.BitFields
+public import IEEEFloat.Theory.ToInt
 
 @[expose] public section
 

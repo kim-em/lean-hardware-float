@@ -76,6 +76,13 @@ name = "sweep"
 root = "X86FloatTest.SweepMain"
 srcDir = "tests/lean"
 
+# Exhaustive A64 sweeps against tests/hw/a64 (binary32 unary, binary16
+# unary and operand pairs).
+[[lean_exe]]
+name = "a64sweep"
+root = "X86FloatTest.A64SweepMain"
+srcDir = "tests/lean"
+
 # Literal parsing against strtod/strtof (tests/literals, the C oracle).
 [[lean_exe]]
 name = "littest"

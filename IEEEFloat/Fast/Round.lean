@@ -289,6 +289,55 @@ theorem roundDiv_requant (rm : RoundingMode) (neg : Bool) (n d : Nat) (k j : Int
     Nat.mul_one, Nat.one_mul]
   unfold rtoAt; simp only [scale_eq]
 
+/-- The binade of an exact value is the binade of its round-to-odd
+compression, once the compression has at least two bits. -/
+theorem log2_rto (n d : Nat) (k j : Int) (hd : 0 < d) (hc : 2 ≤ rtoAt n d (k - j)) :
+    log2 n d k = (Nat.log2 (rtoAt n d (k - j)) : Int) + j := by
+  have hn := rtoAt_pos hd (by decide) hc
+  generalize hcdef : rtoAt n d (k - j) = c at hc ⊢
+  have hc0 : 0 < c := by omega
+  have hL : 1 ≤ Nat.log2 c := (Nat.le_log2 (Nat.ne_of_gt hc0)).2 (by simpa using hc)
+  rw [log2_iff n d k _ hn hd]
+  have e : k - ((Nat.log2 c : Int) + j) = (k - j) - ((Nat.log2 c : Nat) : Int) := by omega
+  rw [e]
+  have hr := scale_ratio n d (k - j) (Nat.log2 c)
+  have hD0 := scale_den_pos n d (k - j) hd
+  have hDE := scale_den_pos n d (k - j - (Nat.log2 c : Nat)) hd
+  have hev : ∀ L : Nat, 1 ≤ L → 2 ^ L % 2 = 0 := fun L hL => by
+    rw [show L = (L - 1) + 1 by omega, Nat.pow_succ]; simp
+  have k1 := rto_even (scale n d (k - j)).1 (scale n d (k - j)).2 (2 ^ Nat.log2 c) hD0
+    (hev _ (by omega))
+  have k2 := rto_even (scale n d (k - j)).1 (scale n d (k - j)).2 (2 ^ (Nat.log2 c + 1)) hD0
+    (hev _ (by omega))
+  have hcd : rto (scale n d (k - j)).1 (scale n d (k - j)).2 = c := hcdef
+  rw [hcd] at k1 k2
+  have l1 := Nat.log2_self_le (Nat.ne_of_gt hc0)
+  have l2 := @Nat.lt_log2_self c
+  generalize (scale n d (k - j - (Nat.log2 c : Nat))).1 = N' at hr ⊢
+  generalize (scale n d (k - j - (Nat.log2 c : Nat))).2 = D' at hr hDE ⊢
+  generalize (scale n d (k - j)).1 = N at hr k1 k2
+  generalize (scale n d (k - j)).2 = D at hr k1 k2 hD0
+  generalize Nat.log2 c = L at k1 k2 l1 l2 hr
+  have i1 : 2 ^ L * D ≤ N := by
+    false_or_by_contra; rename_i h; have := k1.1.1 (by omega); omega
+  have i2 : N < 2 ^ (L + 1) * D := by
+    false_or_by_contra; rename_i h
+    rcases Nat.lt_or_eq_of_le (Nat.le_of_not_lt h) with h | h
+    · have := (k1.1.1)
+      -- N > 2^(L+1) D ⇒ c ≥ 2^(L+1)
+      have h' : ¬ c < 2 ^ (L + 1) := fun h'' => by have := k2.1.2 h''; omega
+      omega
+    · have := k2.2.1 h.symm; omega
+  rw [Nat.pow_succ] at i2
+  -- transport along the ratio N' (D 2^L) = N D'
+  constructor
+  · have : D' * (D * 2 ^ L) ≤ N' * (D * 2 ^ L) := by
+      rw [hr]; have := Nat.mul_le_mul_left D' i1; grind
+    exact Nat.le_of_mul_le_mul_right this (Nat.mul_pos hD0 (Nat.two_pow_pos _))
+  · have : N' * (D * 2 ^ L) < 2 * D' * (D * 2 ^ L) := by
+      rw [hr]; have := Nat.mul_lt_mul_of_pos_left i2 hDE; grind
+    exact Nat.lt_of_mul_lt_mul_right this
+
 /-- **The compression theorem.**  If `c = rtoAt n d (k - j)` (the exact
 value `n/d · 2^k` rounded to odd at quantum `2^j`) has at least `p + 2`
 bits, rounding `c · 2^j` gives the result and flags of rounding `n/d · 2^k`. -/
@@ -296,51 +345,12 @@ theorem round_rto (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k j
     (hd : 0 < d) (hp : 1 ≤ f.p) (hc : 2 ^ (f.p + 1) ≤ rtoAt n d (k - j)) :
     Ref.round f rm neg n d k = Ref.round f rm neg (rtoAt n d (k - j)) 1 j := by
   have hn := rtoAt_pos hd (Nat.one_le_two_pow) hc
-  generalize hcdef : rtoAt n d (k - j) = c at hc
+  -- the binade
+  have hE := log2_rto n d k j hd
+    (Nat.le_trans (Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ f.p + 1 by omega)) hc)
+  generalize hcdef : rtoAt n d (k - j) = c at hc hE
   have hc0 : 0 < c := Nat.lt_of_lt_of_le (Nat.two_pow_pos _) hc
   have hL : f.p + 1 ≤ Nat.log2 c := (Nat.le_log2 (Nat.ne_of_gt hc0)).2 hc
-  -- the binade
-  have hE : log2 n d k = (Nat.log2 c : Int) + j := by
-    rw [log2_iff n d k _ hn hd]
-    have e : k - ((Nat.log2 c : Int) + j) = (k - j) - ((Nat.log2 c : Nat) : Int) := by omega
-    rw [e]
-    have hr := scale_ratio n d (k - j) (Nat.log2 c)
-    have hD0 := scale_den_pos n d (k - j) hd
-    have hDE := scale_den_pos n d (k - j - (Nat.log2 c : Nat)) hd
-    have hev : ∀ L : Nat, 1 ≤ L → 2 ^ L % 2 = 0 := fun L hL => by
-      rw [show L = (L - 1) + 1 by omega, Nat.pow_succ]; simp
-    have k1 := rto_even (scale n d (k - j)).1 (scale n d (k - j)).2 (2 ^ Nat.log2 c) hD0
-      (hev _ (by omega))
-    have k2 := rto_even (scale n d (k - j)).1 (scale n d (k - j)).2 (2 ^ (Nat.log2 c + 1)) hD0
-      (hev _ (by omega))
-    have hcd : rto (scale n d (k - j)).1 (scale n d (k - j)).2 = c := hcdef
-    rw [hcd] at k1 k2
-    have l1 := Nat.log2_self_le (Nat.ne_of_gt hc0)
-    have l2 := @Nat.lt_log2_self c
-    generalize (scale n d (k - j - (Nat.log2 c : Nat))).1 = N' at hr ⊢
-    generalize (scale n d (k - j - (Nat.log2 c : Nat))).2 = D' at hr hDE ⊢
-    generalize (scale n d (k - j)).1 = N at hr k1 k2
-    generalize (scale n d (k - j)).2 = D at hr k1 k2 hD0
-    generalize Nat.log2 c = L at k1 k2 l1 l2 hr
-    have i1 : 2 ^ L * D ≤ N := by
-      false_or_by_contra; rename_i h; have := k1.1.1 (by omega); omega
-    have i2 : N < 2 ^ (L + 1) * D := by
-      false_or_by_contra; rename_i h
-      rcases Nat.lt_or_eq_of_le (Nat.le_of_not_lt h) with h | h
-      · have := (k1.1.1)
-        -- N > 2^(L+1) D ⇒ c ≥ 2^(L+1)
-        have h' : ¬ c < 2 ^ (L + 1) := fun h'' => by have := k2.1.2 h''; omega
-        omega
-      · have := k2.2.1 h.symm; omega
-    rw [Nat.pow_succ] at i2
-    -- transport along the ratio N' (D 2^L) = N D'
-    constructor
-    · have : D' * (D * 2 ^ L) ≤ N' * (D * 2 ^ L) := by
-        rw [hr]; have := Nat.mul_le_mul_left D' i1; grind
-      exact Nat.le_of_mul_le_mul_right this (Nat.mul_pos hD0 (Nat.two_pow_pos _))
-    · have : N' * (D * 2 ^ L) < 2 * D' * (D * 2 ^ L) := by
-        rw [hr]; have := Nat.mul_lt_mul_of_pos_left i2 hDE; grind
-      exact Nat.lt_of_mul_lt_mul_right this
   have hE' : log2 c 1 j = (Nat.log2 c : Int) + j := log2_c c j hc0
   -- both quanta are at least two bits above `j`
   have hQ : ∃ s : Nat, 2 ≤ s ∧ f.quantumExp ((Nat.log2 c : Int) + j) = j + s :=
@@ -361,12 +371,10 @@ theorem round_rto (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k j
   unfold Ref.round
   simp only [hn0, hc0', ite_false, hE, hE', r1, r2]
 
-/-- An exact compression can have any number of bits. -/
-theorem round_exact (f : Format) (rm : RoundingMode) (neg : Bool) (n d c : Nat) (k j : Int)
+/-- An exact compression has the same value. -/
+theorem val_of_exact (neg : Bool) (n d c : Nat) (k j : Int)
     (hd : 0 < d) (h : (scale n d (k - j)).1 = c * (scale n d (k - j)).2) :
-    Ref.round f rm neg n d k = Ref.round f rm neg c 1 j := by
-  rw [round_eq f rm neg n d k hd, round_eq f rm neg c 1 j Nat.one_pos]
-  congr 1
+    Value.signRat neg * ((n : Rat) / d) * 2 ^ k = Value.signRat neg * ((c : Rat) / (1 : Nat)) * 2 ^ j := by
   have hv := scale_val n d (k - j) hd
   have hD : (0 : Rat) < (scale n d (k - j)).2 := by exact_mod_cast scale_den_pos n d (k - j) hd
   rw [h, Rat.natCast_mul, Rat.mul_div_cancel (Rat.ne_of_gt hD)] at hv
@@ -374,6 +382,12 @@ theorem round_exact (f : Format) (rm : RoundingMode) (neg : Bool) (n d c : Nat) 
   rw [show ((c : Nat) : Rat) / ((1 : Nat) : Rat) = c by grind, hv, Rat.mul_assoc,
     ← RatPow.two_zpow_add]
   congr 2; omega
+
+/-- An exact compression can have any number of bits. -/
+theorem round_exact (f : Format) (rm : RoundingMode) (neg : Bool) (n d c : Nat) (k j : Int)
+    (hd : 0 < d) (h : (scale n d (k - j)).1 = c * (scale n d (k - j)).2) :
+    Ref.round f rm neg n d k = Ref.round f rm neg c 1 j := by
+  rw [round_eq f rm neg n d k hd, round_eq f rm neg c 1 j Nat.one_pos, val_of_exact neg n d c k j hd h]
 
 /-- The rule the fast operations use: a round-to-odd compression with
 `p + 2` bits, or an exact one. -/

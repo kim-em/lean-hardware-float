@@ -151,6 +151,11 @@ theorem isZero_of_finite {a : Bits f} {s : Bool} {be m : Nat} (h : decode a = .f
   simp only [h, Value.isZero, Value.cls]
   cases be <;> cases m <;> simp <;> decide
 
+theorem sig_pos_of_nz (s : Bool) (be m : Nat) (h : be ≠ 0 ∨ m ≠ 0) :
+    0 < (Value.finite s be m : Value f).sig := by
+  have := Nat.two_pow_pos f.fracBits
+  simp only [Value.sig]; split <;> omega
+
 /-- The subnormal test in `UInt64`, given finite nonzero. -/
 theorem subn_eq (hf : Good f) (a : Bits f) (hnz : a.bexp ≠ 0 ∨ a.frac ≠ 0) :
     (bexpU (Consts.of f) a.toNat.toUInt64 == 0) = (a.bexp == 0 && a.frac != 0) := by

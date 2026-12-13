@@ -2,14 +2,14 @@
 # Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 # Released under the Apache License 2.0; see LICENSE.
 #
-# Generate the reference twin of the AArch64 public API and its `@[csimp]`
+# Generate the fast twin of the AArch64 public API and its `@[csimp]`
 # hooks from AArch64Float/API.lean:
-#   AArch64Float/RefAPI.lean  `AArch64Float.RefAPI.F16/F32/F64.<name>`: every
-#                             API function with `Spec.*` replaced by `Ref.*`
-#                             and `EnvOps.*` by `Ref.EnvOps.*`;
-#   AArch64Float/Csimp.lean   `@[csimp] theorem <NS>.<name>_eq_ref :
-#                             @<NS>.<name> = @RefAPI.<NS>.<name>`, proved from
-#                             the `Ref.*_eq_spec` / `Ref.EnvOps.*_eq` lemmas.
+#   AArch64Float/FastAPI.lean `AArch64Float.FastAPI.F16/F32/F64.<name>`: every
+#                             API function with `Spec.*` replaced by `Fast.*`
+#                             and `EnvOps.*` by `Fast.EnvOps.*`;
+#   AArch64Float/Csimp.lean   `@[csimp] theorem <NS>.<name>_eq_fast :
+#                             @<NS>.<name> = @FastAPI.<NS>.<name>`, proved from
+#                             the `Fast.*_fn` / `Fast.EnvOps.*_fn` lemmas.
 # Usage: scripts/gen-a64-ref-api.py [--check]   (--check: fail if out of date)
 import re, sys, os
 
@@ -57,23 +57,23 @@ def binders(sig):
 def twin(ns, lines):
     text = "\n".join(lines)
     text = re.sub(r"^@\[inherit_doc \w+\] ", "", text)
-    text = re.sub(r"\bSpec\.", "AArch64Float.Ref.", text)
-    text = re.sub(r"\bEnvOps\.", "AArch64Float.Ref.EnvOps.", text)
+    text = re.sub(r"\bSpec\.", "AArch64Float.Fast.", text)
+    text = re.sub(r"\bEnvOps\.", "AArch64Float.Fast.EnvOps.", text)
     text = re.sub(r"\bfmt\b", f"AArch64Float.{ns}.fmt", text)
     return text
 
-ref_api = [HEADER, "public import AArch64Float.API", "public import AArch64Float.Ref", "",
+ref_api = [HEADER, "public import AArch64Float.API", "public import AArch64Float.Fast", "",
            "@[expose] public section", "",
            "/-!",
-           "# The reference twin of the public API",
+           "# The fast twin of the public API",
            "",
-           "`AArch64Float.RefAPI.F64.addWith` and the rest: each function of",
+           "`AArch64Float.FastAPI.F64.addWith` and the rest: each function of",
            "`AArch64Float.F16`/`F32`/`F64` (`AArch64Float/API.lean`) with the",
-           "specification replaced by the reference implementation",
-           "(`AArch64Float.Ref`, `Ref.EnvOps`).  `AArch64Float/Csimp.lean` proves each",
+           "specification replaced by the fast implementation",
+           "(`AArch64Float.Fast`, `Fast.EnvOps`).  `AArch64Float/Csimp.lean` proves each",
            "equal to its API function and registers it as the API's compiled code.",
            "-/", "",
-           "namespace AArch64Float.RefAPI", "", "open IEEEFloat", ""]
+           "namespace AArch64Float.FastAPI", "", "open IEEEFloat", ""]
 names = {}
 for ns in ["F16", "F32", "F64"]:
     ref_api.append(f"namespace {ns}")
@@ -86,28 +86,28 @@ for ns in ["F16", "F32", "F64"]:
     ref_api.append("")
     ref_api.append(f"end {ns}")
     ref_api.append("")
-ref_api.append("end AArch64Float.RefAPI")
+ref_api.append("end AArch64Float.FastAPI")
 ref_api.append("")
 
-eqs = """Ref.fadd_fn Ref.fsub_fn Ref.fmul_fn Ref.fdiv_fn Ref.fsqrt_fn Ref.fneg_fn Ref.fabs_fn Ref.fnmul_fn Ref.fmadd_fn Ref.fmsub_fn Ref.fnmadd_fn Ref.fnmsub_fn Ref.fmin_fn Ref.fmax_fn Ref.fminnm_fn Ref.fmaxnm_fn Ref.fcmp_fn Ref.fcmpe_fn Ref.eq_fn Ref.lt_fn Ref.le_fn Ref.unordered_fn Ref.fcvt_fn Ref.bfcvt_fn Ref.scvtf_fn Ref.ucvtf_fn Ref.toFixed_fn Ref.EnvOps.fadd_fn Ref.EnvOps.fsub_fn Ref.EnvOps.fmul_fn Ref.EnvOps.fdiv_fn Ref.EnvOps.fsqrt_fn Ref.EnvOps.fnmul_fn Ref.EnvOps.fmadd_fn Ref.EnvOps.fmsub_fn Ref.EnvOps.fnmadd_fn Ref.EnvOps.fnmsub_fn Ref.EnvOps.fmin_fn Ref.EnvOps.fmax_fn Ref.EnvOps.fminnm_fn Ref.EnvOps.fmaxnm_fn Ref.EnvOps.fneg_fn Ref.EnvOps.fabs_fn Ref.EnvOps.fcmp_fn Ref.EnvOps.fcmpe_fn Ref.EnvOps.fcvt_fn Ref.EnvOps.bfcvt_fn Ref.EnvOps.scvtf_fn Ref.EnvOps.ucvtf_fn Ref.EnvOps.toFixed_fn"""
+eqs = """Fast.fadd_fn Fast.fsub_fn Fast.fmul_fn Fast.fdiv_fn Fast.fsqrt_fn Fast.fneg_fn Fast.fabs_fn Fast.fnmul_fn Fast.fmadd_fn Fast.fmsub_fn Fast.fnmadd_fn Fast.fnmsub_fn Fast.fmin_fn Fast.fmax_fn Fast.fminnm_fn Fast.fmaxnm_fn Fast.fcmp_fn Fast.fcmpe_fn Fast.eq_fn Fast.lt_fn Fast.le_fn Fast.unordered_fn Fast.fcvt_fn Fast.bfcvt_fn Fast.scvtf_fn Fast.ucvtf_fn Fast.toFixed_fn Fast.EnvOps.fadd_fn Fast.EnvOps.fsub_fn Fast.EnvOps.fmul_fn Fast.EnvOps.fdiv_fn Fast.EnvOps.fsqrt_fn Fast.EnvOps.fnmul_fn Fast.EnvOps.fmadd_fn Fast.EnvOps.fmsub_fn Fast.EnvOps.fnmadd_fn Fast.EnvOps.fnmsub_fn Fast.EnvOps.fmin_fn Fast.EnvOps.fmax_fn Fast.EnvOps.fminnm_fn Fast.EnvOps.fmaxnm_fn Fast.EnvOps.fneg_fn Fast.EnvOps.fabs_fn Fast.EnvOps.fcmp_fn Fast.EnvOps.fcmpe_fn Fast.EnvOps.fcvt_fn Fast.EnvOps.bfcvt_fn Fast.EnvOps.scvtf_fn Fast.EnvOps.ucvtf_fn Fast.EnvOps.toFixed_fn"""
 import textwrap
 def wrap(items, indent="    "):
     return textwrap.fill(", ".join(items), width=100, initial_indent=indent,
                          subsequent_indent=indent, break_long_words=False, break_on_hyphens=False)
 eqlist = wrap(eqs.split())
 
-csimp = [HEADER, "public import AArch64Float.RefAPI", "", "@[expose] public section", "",
+csimp = [HEADER, "public import AArch64Float.FastAPI", "", "@[expose] public section", "",
          "-- One lemma list for every hook; each hook uses only a few of them.",
          "set_option linter.unusedSimpArgs false", "",
          "/-!",
-         "# `@[csimp]` hooks: the public API runs the reference implementation",
+         "# `@[csimp]` hooks: the public API runs the fast implementation",
          "",
          "For every function of `AArch64Float.F16`/`F32`/`F64` (the `…With`",
          "forms, the default-environment projections and the `…Env` forms),",
-         "`<NS>.<name>_eq_ref : @<NS>.<name> = @RefAPI.<NS>.<name>` (proved from",
-         "`Ref.*_eq_spec` and `Ref.EnvOps.*_eq`), so compiled code that can see",
-         "these hooks (anything importing `AArch64Float`) runs the integer",
-         "reference implementation instead of the specification over `Rat`.  A",
+         "`<NS>.<name>_eq_fast : @<NS>.<name> = @FastAPI.<NS>.<name>` (proved from",
+         "`Fast.*_fn` and `Fast.EnvOps.*_fn`), so compiled code that can see",
+         "these hooks (anything importing `AArch64Float`) runs the fast",
+         "implementation instead of the specification over `Rat`.  A",
          "hook applies only to code compiled where it is visible, so each",
          "default projection (compiled in `AArch64Float/API.lean`) has its own.",
          "The kernel (`decide +kernel`) still evaluates the specification.",
@@ -118,10 +118,10 @@ for ns in ["F16", "F32", "F64"]:
     csimp.append("")
     for (name, bs, body) in names[ns]:
         with_names = sorted(set(re.findall(r"\b(\w+With)\b", body.split(":=", 1)[1])))
-        unfold = [f"AArch64Float.{ns}.{name}", f"AArch64Float.RefAPI.{ns}.{name}"]
+        unfold = [f"AArch64Float.{ns}.{name}", f"AArch64Float.FastAPI.{ns}.{name}"]
         for w in with_names:
-            unfold += [f"AArch64Float.{ns}.{w}", f"AArch64Float.RefAPI.{ns}.{w}"]
-        csimp.append(f"@[csimp] theorem {name}_eq_ref : @{name} = @RefAPI.{ns}.{name} := by")
+            unfold += [f"AArch64Float.{ns}.{w}", f"AArch64Float.FastAPI.{ns}.{w}"]
+        csimp.append(f"@[csimp] theorem {name}_eq_fast : @{name} = @FastAPI.{ns}.{name} := by")
         csimp.append(f"  funext {' '.join(bs)}")
         csimp.append("  (simp only [")
         csimp.append(wrap(unfold) + ",")
@@ -132,7 +132,7 @@ for ns in ["F16", "F32", "F64"]:
 csimp.append("end AArch64Float")
 csimp.append("")
 
-out = {"AArch64Float/RefAPI.lean": "\n".join(ref_api), "AArch64Float/Csimp.lean": "\n".join(csimp)}
+out = {"AArch64Float/FastAPI.lean": "\n".join(ref_api), "AArch64Float/Csimp.lean": "\n".join(csimp)}
 check = "--check" in sys.argv
 bad = False
 for p, s in out.items():

@@ -38,6 +38,13 @@ structure Good (f : Format) : Prop where
 
 theorem good_binary32 : Good Format.binary32 := ⟨by decide, by decide, by decide, by decide⟩
 theorem good_binary64 : Good Format.binary64 := ⟨by decide, by decide, by decide, by decide⟩
+theorem good_binary16 : Good Format.binary16 := ⟨by decide, by decide, by decide, by decide⟩
+theorem good_bfloat16 : Good Format.bfloat16 := ⟨by decide, by decide, by decide, by decide⟩
+
+/-- `Good f`, decided. -/
+instance (f : Format) : Decidable (Good f) :=
+  if h : 2 ≤ f.e ∧ 3 ≤ f.p ∧ f.e ≤ 11 ∧ f.p ≤ 53 then isTrue ⟨h.1, h.2.1, h.2.2.1, h.2.2.2⟩
+  else isFalse fun g => h ⟨g.e2, g.p3, g.e11, g.p53⟩
 
 /-- Precomputed constants of a format. -/
 structure Consts where

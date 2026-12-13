@@ -1330,11 +1330,10 @@ ps pu` (`fcvt<k>` to `W`/`X`). Each `op` is the default-environment
 projection, `opWith env` returns `(result, flags)`, and `opEnv env … impl`
 the `Outcome`; `opEnv_default` (`AArch64Float/APIEnv.lean`) states that under
 `Env.default` the outcome is `ok (op …) (opWith Env.default …).2`. The API
-is defined as the specification and runs the reference implementation
-below through proved `@[csimp]` lemmas (the fast implementation is
-milestone 13).
+is defined as the specification and runs the fast implementation below
+through proved `@[csimp]` lemmas.
 
-### The reference implementation — `AArch64Float/Ref.lean`, `RefAPI.lean`, `Csimp.lean`
+### The reference implementation — `AArch64Float/Ref.lean`
 
 `AArch64Float.Ref.fadd` … `fcvtpu` compute every instruction in integer
 arithmetic: the arithmetic, `fsqrt`, the fused forms, `fcvt`, `scvtf`/`ucvtf`
@@ -1346,12 +1345,7 @@ and the integer rounding of the flushed operand. Each is proved equal to
 the specification (`Ref.fadd_eq_spec` …, and function-level
 `Ref.fadd_fn : @Ref.fadd = @Spec.fadd` …), and `Ref.EnvOps.*` (the
 trapped-exception outcomes over `Ref`) to `EnvOps.*`
-(`Ref.EnvOps.fadd_fn` …). `AArch64Float.RefAPI` mirrors every API function
-over `Ref`, and `AArch64Float/Csimp.lean` proves each API function equal
-to its mirror (`@[csimp] theorem F32.add_eq_ref` …, 411 hooks), so
-compiled code runs `Ref` while the definitions (and `decide +kernel`) stay
-the specification. Both files are generated from `API.lean` by
-`scripts/gen-a64-ref-api.py` (`--check` in CI). The alternative half
+(`Ref.EnvOps.fadd_fn` …). The alternative half
 format of `fcvt` under `AHP` runs in integer arithmetic too
 (`AArch64Float/RefAHP.lean`): `Ref.toAHPInt` (the tininess test by
 `IEEEFloat.Ref.log2`, the tiny branch by `Ref.roundBitsP`, the normal
@@ -1365,6 +1359,58 @@ unchanged. `scripts/audit.sh` checks the compiled code
 (`tests/lean/X86FloatTest/A64AHPCheck.lean`): no compiled `Ref`, `RefAPI`,
 `Fast` or `FastAPI` function reaches the rational hook or policies, and
 `Ref.fcvt` reaches the integer ones.
+
+### The fast implementation — `AArch64Float/Fast/Basic.lean`, `FastAPI.lean`, `Csimp.lean`
+
+`AArch64Float.Fast.fadd` … `fcvtpu` have the specification's signatures
+and compute on the `UInt64` images of the encodings with the core's
+policy-generic kernels (§16), instantiated at the A64 policy, for every
+format the kernels handle (`IEEEFloat.Fast.Good f`: `2 ≤ e ≤ 11` and
+`3 ≤ p ≤ 53`, for example binary16, binary32, binary64 and bfloat16), and
+through `Ref` for any other format. The x86
+kernels are the same core kernels at the x86 rounding choices, so the two
+architectures share one implementation of each algorithm:
+
+- the kernels take the policy's rounding choices as arguments
+  (`roundCoreWith C t et fl`: the tininess rule, exact-tiny underflow, the
+  output flush and its flags) and a denormal-flag switch: `addFinW`,
+  `mulFinW`, `divFinW`, `sqrtFinW`, `fmaFinW`, `convertFinW`, `ofMagW`,
+  `toIntFinW`; each is proved equal to the policy's integer rounding
+  (`Ref.roundBitsP P`, `Ref.finiteIntP P`) of the exact result;
+- the whole operations `addUP P`, `mulUP P`, `divUP P`, `sqrtUP P`,
+  `fmaUP P`, `convertUP P`, `ofIntUP P`, `toIntUP P` take the kernel when
+  the operands are finite and nonzero and input flushing leaves them alone
+  (`fastGuard1/2/3`; for `fsqrt` also a positive operand whose root is
+  normal; for `fcvt` a conversion the policy's hook does not take, so
+  `AHP` conversions use `Ref`), and the reference operation at `P`
+  otherwise; `addUP_eq` … `toIntUP_eq` prove them equal to
+  `Ref.add P` … `Ref.toInt P` for every policy with lawful NaN rules;
+- the A64 layer adds the A64 cases that never reach a kernel: NaN
+  operands (`withNaN1/2/3`: `FPProcessNaNs` on the `UInt64` images, the
+  first signalling NaN, else the first quiet NaN, in the order `Va, Vn,
+  Vm` for the fused forms, quieted or the default NaN under `DN`; not for
+  `0 × ∞ + qNaN`, which is invalid), the square root of a negative
+  operand, `fmin`/`fmax`/`fminnm`/`fmaxnm` (the integer comparison of the
+  encodings `cmpU` and the rounding of the selected operand) and
+  `fcmp`/`fcmpe` (`cmpU`, with the invalid rule on the encodings) when
+  input flushing leaves the operands alone;
+- `fcvt` uses `fcvtPolicy env` (`FZ16` ignored); `bfcvt` is `convertUP`
+  from binary32 to bfloat16; `toFixed` takes `toIntUP` for widths up to 64.
+
+`Fast.fadd_eq_ref` … prove each instruction equal to `Ref`, hence to the
+specification (`Fast.fadd_fn : @Fast.fadd = @Spec.fadd` …), and
+`Fast.EnvOps.*_fn` the trapped-exception forms. `AArch64Float.FastAPI`
+mirrors every API function over `Fast`, and `AArch64Float/Csimp.lean`
+proves each API function equal to its mirror (`@[csimp] theorem
+F32.add_eq_fast` …, 411 hooks), so compiled code runs `Fast` while the
+definitions (and `decide +kernel`) stay the specification. Both files are
+generated from `API.lean` by `scripts/gen-a64-ref-api.py` (`--check` in
+CI).
+
+Throughput (`bench a64`, compiled API, FPCR = 0, random operands with
+special values; targets in `tests/bench-a64-baseline.txt`, checked by the
+arm64 CI job) is at least 10^6 operations per second for `add mul div
+sqrt fma` in each of binary16, binary32 and binary64.
 
 Testing (`tests/ORACLES.md`): `lake test` block `a64-ref` (spec, ref and
 the compiled API on every op), the hardware harness `a64hwdiff` against
@@ -1396,6 +1442,42 @@ Towards the C view (§17, milestone 15): with `FZ`, `FZ16` and `AHP` clear,
 `aarch64Policy_sameRounding` gives `SameRounding` with
 `IEEEFloat.C.refPolicy`, and `fcvtzs_permitted`/`fcvtzu_permitted` (with
 `FZ`/`FZ16` clear) are `ToIntPermitted` by `C.toInt_permitted`.
+
+The A64 corollaries (`AArch64Float/Theory/`):
+
+- `Theory.Unpack`: input flushing (`flushes`, `unpacked`, `unpackFlags`):
+  `FZ16` flushes half precision without a flag, `FZ` the other formats
+  with `IDC`; flushing turns a subnormal into the zero of its sign
+  (`unpacked_of_isSubnormal`) and keeps every other input; NaN selection in the
+  order `Va, Vn, Vm` (`selectNaN_one/two/three`) and the default NaN
+  (`defaultNaN_spec`: sign 0, quiet).
+- `Theory.Compare`: `fcmp_eq`/`fcmpe_eq`: `NZCV` of `cmp` on the unpacked
+  operands (less 1000, equal 0110, greater 0010, unordered 0011), invalid
+  on a signalling NaN (`fcmp`) or any NaN (`fcmpe`), `IDC` on a flushed
+  subnormal; the individual `NZCV` bits, swapping the operands, and the
+  IEEE predicates `eq lt le unordered` read off `cmp` and off
+  `fcmp`/`fcmpe`; e.g. a subnormal against zero under `FZ` gives 0110 with
+  `IDC` (`F32/F64.cmpWith_subnormal_zero_fz`, by `decide +kernel`).
+- `Theory.ToInt`: `toFixed_eq`: on the unpacked operand, `toFixed` is the
+  specification's rounding to an integer (`toIntRound?`) when that is in
+  range, with the precision flag when inexact; otherwise it saturates at
+  the bound with invalid, and gives 0 with invalid for a NaN
+  (`toFixed_of_isNaN`, `toFixed_of_lt_lo`, `toFixed_of_hi_lt`,
+  `toFixed_invalid_iff`, `toFixed_precision_iff`); `fcvt_eq_toFixed`:
+  `fcvt{n,a,p,m,z}{s,u}` in their rounding modes; `fcvtpu` of a positive
+  subnormal is 0 under `FZ` for single and double, and for half under
+  `FZ16`, not `FZ` (`fcvtpu_subnormal_fz`, `_fz16`).
+- `Theory.ClassTables`: for `fadd fsub fmul fdiv fsqrt fmadd` (and the
+  negated fused forms), `fcvt` (`AHP` clear) and the `fmin` family, the
+  whole special-value cascade (`fadd_table` …) and one lemma per row: the
+  result class and payload source for signalling and quiet NaN, infinite
+  and zero operands, and the finite case as the policy's rounding.
+- `Theory.Identities`: sign laws (`fneg_fneg`, `fabs_fneg`, …),
+  commutativity of `fadd`/`fmul` when an operand is not a NaN and always
+  under `DN` (`fadd_comm_of_dn`), and `fsub_eq_fadd_fneg`.
+
+The policy-independent parts live in `IEEEFloat.Theory.Compare`,
+`BitFields` and `ToInt`.
 
 ### The environment theorems — `AArch64Float/Theory/Env.lean`, `Theory/EnvAPI.lean`
 
@@ -1642,8 +1724,8 @@ Annex F conversions to integers without input flushing, and by
 (`nanRel_fminnm_counterexample`).
 
 The C view is compiled with the `@[csimp]` hooks of `AArch64Float/Csimp.lean`
-visible, so its wrappers reach the reference implementation
-(`AArch64Float.RefAPI`); `tests/lean/X86FloatTest/A64CsimpCheck.lean`, run by
+visible, so its wrappers reach the fast implementation
+(`AArch64Float.FastAPI`, `AArch64Float.Fast`); `tests/lean/X86FloatTest/A64CsimpCheck.lean`, run by
 the audit, checks this on the compiled IR.
 
 Testing: the elaboration-time examples and negative tests of

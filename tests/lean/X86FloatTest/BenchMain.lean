@@ -1,4 +1,5 @@
 import X86FloatTest.Bench
+import AArch64Float
 open X86FloatTest X86Float
 
 /-- The benchmark results of this run, `(name, ops/s)`. -/
@@ -49,6 +50,71 @@ def outN {w : Nat} : Outcome (BitVec w) → UInt64
 def optN {α : Type} (g : α → UInt64) : Option α → UInt64
   | some x => g x
   | none => 0x55
+
+/-- Random operand triples of the format `f` (as `randInputs`). -/
+def randInputsF (f : RawFmt) (n : Nat) (seed : UInt64) : Array (UInt64 × UInt64 × UInt64) := Id.run do
+  let mut g := Rng.ofSeed seed
+  let mut out := #[]
+  for _ in [0:n] do
+    let (a, g1) := randFloat f g
+    let (b, g2) := randFloat f g1
+    let (c, g3) := randFloat f g2
+    g := g3
+    out := out.push (a, b, c)
+  return out
+
+/-- The AArch64 public API (`AArch64Float.F16`/`F32`/`F64`, compiled via its
+`@[csimp]` hooks) under FPCR = 0, and with `FZ` (and `FZ16`) set. -/
+def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
+  let fin (e fb : Nat) (x : UInt64) : Bool :=
+    let be := (x >>> fb.toUInt64) &&& ((1 <<< e.toUInt64) - 1)
+    be != 0 && be != (1 <<< e.toUInt64) - 1
+  let filt (e fb : Nat) (xs : Array (UInt64 × UInt64 × UInt64)) :=
+    if normalOnly then xs.filter (fun (a, b, c) => fin e fb a && fin e fb b && fin e fb c) else xs
+  let i64 := filt 11 52 (randInputs .f64 4096 7)
+  let i32 := filt 8 23 (randInputs .f32 4096 7)
+  let i16 := filt 5 10 ((randInputsF ⟨5, 11⟩ 4096 7).map fun (a, b, c) =>
+    (a &&& 0xFFFF, b &&& 0xFFFF, c &&& 0xFFFF))
+  let e := AArch64Float.Env.default
+  let ez : AArch64Float.Env := { fz := true, fz16 := true }
+  let v64 (x : UInt64) : BitVec 64 := x.toBitVec
+  let v32 (x : UInt64) : BitVec 32 := x.toUInt32.toBitVec
+  let v16 (x : UInt64) : BitVec 16 := x.toUInt16.toBitVec
+  let o {w : Nat} (r : BitVec w × IEEEFloat.Flags) : UInt64 := r.1.toNat.toUInt64
+  benchR "a64 f64 add" n i64 fun a b _ => o (AArch64Float.F64.addWith e (v64 a) (v64 b))
+  benchR "a64 f64 mul" n i64 fun a b _ => o (AArch64Float.F64.mulWith e (v64 a) (v64 b))
+  benchR "a64 f64 div" n i64 fun a b _ => o (AArch64Float.F64.divWith e (v64 a) (v64 b))
+  benchR "a64 f64 sqrt" n i64 fun a _ _ => o (AArch64Float.F64.sqrtWith e (v64 a))
+  benchR "a64 f64 fma" n i64 fun a b c => o (AArch64Float.F64.maddWith e (v64 a) (v64 b) (v64 c))
+  benchR "a64 f32 add" n i32 fun a b _ => o (AArch64Float.F32.addWith e (v32 a) (v32 b))
+  benchR "a64 f32 mul" n i32 fun a b _ => o (AArch64Float.F32.mulWith e (v32 a) (v32 b))
+  benchR "a64 f32 div" n i32 fun a b _ => o (AArch64Float.F32.divWith e (v32 a) (v32 b))
+  benchR "a64 f32 sqrt" n i32 fun a _ _ => o (AArch64Float.F32.sqrtWith e (v32 a))
+  benchR "a64 f32 fma" n i32 fun a b c => o (AArch64Float.F32.maddWith e (v32 a) (v32 b) (v32 c))
+  benchR "a64 f16 add" n i16 fun a b _ => o (AArch64Float.F16.addWith e (v16 a) (v16 b))
+  benchR "a64 f16 mul" n i16 fun a b _ => o (AArch64Float.F16.mulWith e (v16 a) (v16 b))
+  benchR "a64 f16 div" n i16 fun a b _ => o (AArch64Float.F16.divWith e (v16 a) (v16 b))
+  benchR "a64 f16 sqrt" n i16 fun a _ _ => o (AArch64Float.F16.sqrtWith e (v16 a))
+  benchR "a64 f16 fma" n i16 fun a b c => o (AArch64Float.F16.maddWith e (v16 a) (v16 b) (v16 c))
+  -- flushing, the projections and the trapped-exception form
+  benchR "a64 f64 add fz" n i64 fun a b _ => o (AArch64Float.F64.addWith ez (v64 a) (v64 b))
+  benchR "a64 f32 mul fz" n i32 fun a b _ => o (AArch64Float.F32.mulWith ez (v32 a) (v32 b))
+  benchR "a64 f16 fma fz16" n i16 fun a b c => o (AArch64Float.F16.maddWith ez (v16 a) (v16 b) (v16 c))
+  benchR "a64 f64 add (proj)" n i64 fun a b _ => (AArch64Float.F64.add (v64 a) (v64 b)).toNat.toUInt64
+  let oN {w : Nat} : AArch64Float.Outcome (BitVec w) → UInt64
+    | .ok r fl => r.toNat.toUInt64 ^^^ (fl.toNat.toUInt64 <<< 1)
+    | .trap fl g => fl.toNat.toUInt64 ||| (g.toNat.toUInt64 <<< 8) ||| 0x8000
+  benchR "a64 f64 addEnv default" n i64 fun a b _ => oN (AArch64Float.F64.addEnv e (v64 a) (v64 b))
+  -- comparisons, min/max and conversions
+  benchR "a64 f64 cmp" n i64 fun a b _ => o (AArch64Float.F64.cmpWith e (v64 a) (v64 b))
+  benchR "a64 f64 min" n i64 fun a b _ => o (AArch64Float.F64.minWith e (v64 a) (v64 b))
+  benchR "a64 f16 min" n i16 fun a b _ => o (AArch64Float.F16.minWith e (v16 a) (v16 b))
+  benchR "a64 f16 cmp" n i16 fun a b _ => o (AArch64Float.F16.cmpWith e (v16 a) (v16 b))
+  benchR "a64 f64->f32" n i64 fun a _ _ => o (AArch64Float.F64.toF32With e (v64 a))
+  benchR "a64 f32->f16" n i32 fun a _ _ => o (AArch64Float.F32.toF16With e (v32 a))
+  benchR "a64 f64 cvtzs64" n i64 fun a _ _ => o (AArch64Float.F64.cvtzs64With e (v64 a))
+  benchR "a64 f32 cvtzu32" n i32 fun a _ _ => o (AArch64Float.F32.cvtzu32With e (v32 a))
+  benchR "a64 f64 ofInt64" n i64 fun a _ _ => o (AArch64Float.F64.ofInt64With e a.toBitVec)
 
 def main (args0 : List String) : IO UInt32 := do
   let (check, args) := match args0 with
@@ -177,6 +243,8 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api f32 fmaEnv default" n i32 fun a b c =>
       outN (F32.fmaEnv envD a.toUInt32.toBitVec b.toUInt32.toBitVec c.toUInt32.toBitVec)
     benchR "api f32 toF64Env default" n i32 fun a _ _ => outN (F32.toF64Env envD a.toUInt32.toBitVec)
+  if only.isEmpty || only.contains "a64" then
+    benchA64 n normalOnly
   if only.isEmpty || only.contains "direct" then
     benchR "direct U f64 add" n i64 fun a b _ => (Fast.addS B64 Fast.C64 rm a b).1
     benchR "direct BV f64 add" n i64 fun a b _ => (Fast.F64.addWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64

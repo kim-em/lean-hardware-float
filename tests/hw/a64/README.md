@@ -104,6 +104,11 @@ Other commands:
   If an FPCR readback or restore check fails part-way, the driver reports
   it on stderr and exits with status 3, so the client sees EOF before
   `count` records.
+- `sweep2 <op> <fpcr> <start> <count> <pre> [<fpsr_in>]` is the same
+  over operand pairs: index `i` = `start` … `start+count-1` runs `op` with
+  `a` = `i & FFFF`, `b` = `(i >> 16) & FFFF` and `c` = 0, so indices
+  `0` … `FFFFFFFF` are every pair of half-precision operands (the
+  exhaustive binary16 pair sweeps, `scripts/a64-sweep-tests.sh`).
 - `selfcheck`, or `a64float-hw --selfcheck` (which exits 1 on any
   failure), runs the known-answer cases below.
 

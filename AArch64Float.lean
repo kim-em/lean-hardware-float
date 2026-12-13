@@ -11,9 +11,15 @@ public import AArch64Float.Spec
 public import AArch64Float.EnvOps
 public import AArch64Float.API
 public import AArch64Float.Theory
+public import AArch64Float.Theory.Unpack
+public import AArch64Float.Theory.Compare
+public import AArch64Float.Theory.ToInt
+public import AArch64Float.Theory.ClassTables
+public import AArch64Float.Theory.Identities
 public import AArch64Float.APIEnv
 public import AArch64Float.Ref
-public import AArch64Float.RefAPI
+public import AArch64Float.Fast
+public import AArch64Float.FastAPI
 public import AArch64Float.Csimp
 public import AArch64Float.C
 public import AArch64Float.C.Permitted
@@ -40,6 +46,10 @@ following the Arm Architecture Reference Manual's pseudocode (DDI 0487):
   format, returning the result bits and the FPSR flags;
 * `AArch64Float.EnvOps`, `Outcome.Permitted`: trapped exceptions;
 * `AArch64Float.F16`/`F32`/`F64`: the API on `BitVec 16/32/64`;
+* `AArch64Float.Theory.*`: the A64 corollaries of the theory: unpacking
+  (`Unpack`), `fcmp`/`fcmpe` and the IEEE predicates (`Compare`), the
+  saturating conversions to integer (`ToInt`), the special-value class
+  tables (`ClassTables`) and algebraic identities (`Identities`);
 * `AArch64Float.Ref`: the reference implementation in integer arithmetic,
   proved equal to the specification (`Ref.fadd_eq_spec`, …), which the API
   runs through the `@[csimp]` hooks of `AArch64Float/Csimp.lean`; the AHP

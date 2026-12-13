@@ -1,0 +1,23 @@
+# A64 performance targets (PLAN.md, Implementation; milestone 13) and the recorded baseline.
+# <bench name>|<target ops/s: below fails CI>|<recorded ops/s: below half warns>
+# The compiled public API (`AArch64Float.F16`/`F32`/`F64`, FPCR = 0), random
+# operands with special values.  Recorded on AWS Graviton4 (c8g, Neoverse V2),
+# one core, `bench 1000000 a64`, 2026-12-13.  Checked by the arm64 CI job.
+a64 f64 add|1000000|2539702
+a64 f64 mul|1000000|2477786
+a64 f64 div|1000000|2210119
+a64 f64 sqrt|1000000|3296848
+a64 f64 fma|1000000|1913258
+a64 f32 add|1000000|6656597
+a64 f32 mul|1000000|6514299
+a64 f32 div|1000000|4843376
+a64 f32 sqrt|1000000|5567400
+a64 f32 fma|1000000|4863332
+a64 f16 add|1000000|6624401
+a64 f16 mul|1000000|6540295
+a64 f16 div|1000000|4824489
+a64 f16 sqrt|1000000|6387473
+a64 f16 fma|1000000|4976092
+# Default-rounding projection and the environment form must hit the fast path too.
+a64 f64 add (proj)|1000000|2648561
+a64 f64 addEnv default|1000000|1887574
