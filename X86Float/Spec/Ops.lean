@@ -13,29 +13,56 @@ public import X86Float.Legacy
 /-! The pre-split module `X86Float.Spec.Ops`: its architecture-neutral content is in `IEEEFloat.Spec.Basic`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Spec.Cmp.casesOn.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.ctorElim.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.ctorElimType.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.ctorIdx.eq_1
+  have := @IEEEFloat.Spec.Cmp.eq.elim.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.gt.elim.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.lt.elim.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.noConfusion.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.noConfusionType.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.ofNat.eq_1
+  have := @IEEEFloat.Spec.Cmp.recOn.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.unordered.elim.eq_1.{0}
+  have := @IEEEFloat.Spec.cmp.eq_1
+  have := @IEEEFloat.Spec.instDecidableEqCmp.eq_1
+  have := @IEEEFloat.Spec.instInhabitedCmp.eq_1
+  have := @IEEEFloat.Spec.instInhabitedCmp.default.eq_1
+  have := @IEEEFloat.Spec.instReprCmp.eq_1
+  have := @IEEEFloat.Spec.sqrtCandidates.eq_1
+  have := @IEEEFloat.Spec.sqrtChoose.eq_1
+  have := @IEEEFloat.Spec.sqrtPos.eq_1
+  have := @IEEEFloat.Spec.toInt?.eq_1
+  have := @IEEEFloat.Spec.truncate.eq_1
+  trivial
 namespace X86Float.Spec
 export IEEEFloat.Spec (Cmp abs cmp denormalFlag finite inf instDecidableEqCmp instInhabitedCmp)
 export IEEEFloat.Spec (instReprCmp neg sqrtCandidates sqrtChoose sqrtPos sumZeroSign toInt? truncate)
-export IEEEFloat.Spec (zero)
+export IEEEFloat.Spec (zero cmp.eq_1 instDecidableEqCmp.eq_1 instInhabitedCmp.eq_1 instReprCmp.eq_1 sqrtCandidates.eq_1 sqrtChoose.eq_1 sqrtPos.eq_1)
+export IEEEFloat.Spec (toInt?.eq_1 truncate.eq_1)
 end X86Float.Spec
 namespace X86Float.Spec.Cmp
 export IEEEFloat.Spec.Cmp (casesOn ctorElim ctorElimType ctorIdx eq gt lt noConfusion)
-export IEEEFloat.Spec.Cmp (noConfusionType ofNat ofNat_ctorIdx rec recOn unordered)
+export IEEEFloat.Spec.Cmp (noConfusionType ofNat ofNat_ctorIdx rec recOn unordered casesOn.eq_1 ctorElim.eq_1)
+export IEEEFloat.Spec.Cmp (ctorElimType.eq_1 ctorIdx.eq_1 noConfusion.eq_1 noConfusionType.eq_1 ofNat.eq_1 recOn.eq_1)
 end X86Float.Spec.Cmp
 namespace X86Float.Spec.Cmp.eq
-export IEEEFloat.Spec.Cmp.eq (elim sizeOf_spec)
+export IEEEFloat.Spec.Cmp.eq (elim sizeOf_spec elim.eq_1)
 end X86Float.Spec.Cmp.eq
 namespace X86Float.Spec.Cmp.gt
-export IEEEFloat.Spec.Cmp.gt (elim sizeOf_spec)
+export IEEEFloat.Spec.Cmp.gt (elim sizeOf_spec elim.eq_1)
 end X86Float.Spec.Cmp.gt
 namespace X86Float.Spec.Cmp.lt
-export IEEEFloat.Spec.Cmp.lt (elim sizeOf_spec)
+export IEEEFloat.Spec.Cmp.lt (elim sizeOf_spec elim.eq_1)
 end X86Float.Spec.Cmp.lt
 namespace X86Float.Spec.Cmp.unordered
-export IEEEFloat.Spec.Cmp.unordered (elim sizeOf_spec)
+export IEEEFloat.Spec.Cmp.unordered (elim sizeOf_spec elim.eq_1)
 end X86Float.Spec.Cmp.unordered
 namespace X86Float.Spec.instInhabitedCmp
-export IEEEFloat.Spec.instInhabitedCmp (default)
+export IEEEFloat.Spec.instInhabitedCmp (default default.eq_1)
 end X86Float.Spec.instInhabitedCmp
 namespace X86Float.Spec.instReprCmp
 export IEEEFloat.Spec.instReprCmp (repr)
@@ -43,6 +70,39 @@ end X86Float.Spec.instReprCmp
 namespace X86Float.Value
 export IEEEFloat.Value (rat)
 end X86Float.Value
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Spec.Cmp.casesOn.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.casesOn.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.casesOn.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.ctorElim.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.ctorElim.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.ctorElim.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.eq.elim.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.eq.elim.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.eq.elim.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.gt.elim.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.gt.elim.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.gt.elim.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.lt.elim.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.lt.elim.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.lt.elim.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.noConfusion.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.noConfusion.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.noConfusion.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.noConfusionType.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.noConfusionType.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.noConfusionType.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.recOn.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.recOn.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.recOn.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.unordered.elim.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.unordered.elim.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.unordered.elim.eq_1.{u_1}
+theorem X86Float.Spec.abs.eq_def : type_of% @IEEEFloat.Spec.abs.eq_1 := @IEEEFloat.Spec.abs.eq_1
+theorem X86Float.Spec.cmp.eq_def : type_of% @IEEEFloat.Spec.cmp.eq_1 := @IEEEFloat.Spec.cmp.eq_1
+theorem X86Float.Spec.denormalFlag.eq_def : type_of% @IEEEFloat.Spec.denormalFlag.eq_1 := @IEEEFloat.Spec.denormalFlag.eq_1
+theorem X86Float.Spec.finite.eq_def : type_of% @IEEEFloat.Spec.finite.eq_1 := @IEEEFloat.Spec.finite.eq_1
+theorem X86Float.Spec.inf.eq_def : type_of% @IEEEFloat.Spec.inf.eq_1 := @IEEEFloat.Spec.inf.eq_1
+theorem X86Float.Spec.instDecidableEqCmp.eq_def : type_of% @IEEEFloat.Spec.instDecidableEqCmp.eq_1 := @IEEEFloat.Spec.instDecidableEqCmp.eq_1
+theorem X86Float.Spec.instInhabitedCmp.eq_def : type_of% @IEEEFloat.Spec.instInhabitedCmp.eq_1 := @IEEEFloat.Spec.instInhabitedCmp.eq_1
+theorem X86Float.Spec.instInhabitedCmp.default.eq_def : type_of% @IEEEFloat.Spec.instInhabitedCmp.default.eq_1 := @IEEEFloat.Spec.instInhabitedCmp.default.eq_1
+theorem X86Float.Spec.instReprCmp.eq_def : type_of% @IEEEFloat.Spec.instReprCmp.eq_1 := @IEEEFloat.Spec.instReprCmp.eq_1
+theorem X86Float.Spec.neg.eq_def : type_of% @IEEEFloat.Spec.neg.eq_1 := @IEEEFloat.Spec.neg.eq_1
+theorem X86Float.Spec.sqrtCandidates.eq_def : type_of% @IEEEFloat.Spec.sqrtCandidates.eq_1 := @IEEEFloat.Spec.sqrtCandidates.eq_1
+theorem X86Float.Spec.sqrtChoose.eq_def : type_of% @IEEEFloat.Spec.sqrtChoose.eq_1 := @IEEEFloat.Spec.sqrtChoose.eq_1
+theorem X86Float.Spec.sqrtPos.eq_def : type_of% @IEEEFloat.Spec.sqrtPos.eq_1 := @IEEEFloat.Spec.sqrtPos.eq_1
+theorem X86Float.Spec.sumZeroSign.eq_def : type_of% @IEEEFloat.Spec.sumZeroSign.eq_1 := @IEEEFloat.Spec.sumZeroSign.eq_1
+theorem X86Float.Spec.toInt?.eq_def : type_of% @IEEEFloat.Spec.toInt?.eq_1 := @IEEEFloat.Spec.toInt?.eq_1
+theorem X86Float.Spec.truncate.eq_def : type_of% @IEEEFloat.Spec.truncate.eq_1 := @IEEEFloat.Spec.truncate.eq_1
+theorem X86Float.Spec.zero.eq_def : type_of% @IEEEFloat.Spec.zero.eq_1 := @IEEEFloat.Spec.zero.eq_1
+theorem X86Float.Value.rat.eq_def : type_of% @IEEEFloat.Value.rat.eq_1 := @IEEEFloat.Value.rat.eq_1
+theorem X86Float.Spec.Cmp.ctorElimType.eq_def.{u} : ∀ {b_0 : IEEEFloat.Spec.Cmp → Sort u} (b_1 : Nat),   @Eq.{(max 1 u) + 1} (Sort (max 1 u)) (@IEEEFloat.Spec.Cmp.ctorElimType.{u} b_0 b_1)     (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 1))       (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 0)) (PULift.{u, u} (b_0 IEEEFloat.Spec.Cmp.lt))         (PULift.{u, u} (b_0 IEEEFloat.Spec.Cmp.eq)))       (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 2)) (PULift.{u, u} (b_0 IEEEFloat.Spec.Cmp.gt))         (PULift.{u, u} (b_0 IEEEFloat.Spec.Cmp.unordered)))) := by intros; rfl
+theorem X86Float.Spec.Cmp.ctorIdx.eq_def : ∀ (b_0 : IEEEFloat.Spec.Cmp),   @Eq.{1} Nat (IEEEFloat.Spec.Cmp.ctorIdx b_0)     (@IEEEFloat.Spec.Cmp.casesOn.{1} (fun (b_1 : IEEEFloat.Spec.Cmp) => Nat) b_0 (nat_lit 0) (nat_lit 1) (nat_lit 2)       (nat_lit 3)) := by intros; rfl
+theorem X86Float.Spec.Cmp.ofNat.eq_def : ∀ (b_0 : Nat),   @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Spec.Cmp.ofNat b_0)     (@cond.{1} IEEEFloat.Spec.Cmp (Nat.ble b_0 (nat_lit 1))       (@cond.{1} IEEEFloat.Spec.Cmp (Nat.ble b_0 (nat_lit 0)) IEEEFloat.Spec.Cmp.lt IEEEFloat.Spec.Cmp.eq)       (@cond.{1} IEEEFloat.Spec.Cmp (Nat.ble b_0 (nat_lit 2)) IEEEFloat.Spec.Cmp.gt IEEEFloat.Spec.Cmp.unordered)) := by intros; rfl
 -- END GENERATED ALIASES
 
 namespace X86Float.Spec

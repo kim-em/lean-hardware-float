@@ -28,7 +28,11 @@ consumer relies on:
   code at elaboration time); ordinary runtime code is checked by
   `X86FloatTest.ModuleRuntime` and `X86FloatTest.RuntimeCheck`;
 * the helper lemmas (`F64.addEnv_default`, `F64.cvtt32_of_toInt32?`, …)
-  apply.
+  apply;
+* pre-split equation lemmas that Lean generated on first use still
+  elaborate (`X86Float.round.eq_def`, `X86Float.Bits.cls.eq_1`, …; all of
+  them are checked by `X86FloatTest/NameCheck.lean`), and `unfold` of a
+  moved definition still unfolds every occurrence.
 
 It is compiled as part of `lake build unittests` (imported by
 `X86FloatTest.Main`).
@@ -101,5 +105,19 @@ example {d : BitVec 64} {n : Int32} (h : C.Double.toInt32? d = some n) :
     F64.cvtt32 d = n.toBitVec := C.Double.cvtt32_of_toInt32? h
 example {d : BitVec 32} {n : Int64} (h : F32.toInt64? d = some n) :
     F32.cvtt64 d = n.toBitVec := F32.cvtt64_of_toInt64? h
+
+/-! ## Equation lemmas of moved definitions -/
+
+example := @X86Float.round.eq_def
+example := @X86Float.Format.width.eq_def
+example := @X86Float.Bits.cls.eq_1
+example := @X86Float.Bits.cls.eq_def
+example := @X86Float.Value.negate.eq_def
+example := @X86Float.Spec.neg.eq_def
+
+example {f : Format} (a : Bits f) : Spec.neg f (Spec.neg f a) = a := by
+  unfold Spec.neg
+  guard_target =ₛ a ^^^ Bits.signMask f ^^^ Bits.signMask f = a
+  rw [BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero]
 
 end X86FloatTest.ModuleUse

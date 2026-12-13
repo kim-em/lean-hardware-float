@@ -15,13 +15,20 @@ private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.RoundingMode.swapDir.eq_2
   have := @IEEEFloat.RoundingMode.swapDir.eq_3
   have := @IEEEFloat.RoundingMode.swapDir.eq_def
+  have := @IEEEFloat.Value.flipSign.eq_1
+  have := @IEEEFloat.Value.flipSign.eq_2
+  have := @IEEEFloat.Value.flipSign.eq_3
   trivial
 namespace X86Float.RoundingMode
-export IEEEFloat.RoundingMode (swapDir swapDir.eq_1 swapDir.eq_2 swapDir.eq_3 swapDir.eq_def swapDir_swapDir)
+export IEEEFloat.RoundingMode (swapDir swapDir_swapDir swapDir.eq_1 swapDir.eq_2 swapDir.eq_3 swapDir.eq_def)
 end X86Float.RoundingMode
 namespace X86Float.Value
-export IEEEFloat.Value (flipSign)
+export IEEEFloat.Value (flipSign flipSign.eq_1 flipSign.eq_2 flipSign.eq_3)
 end X86Float.Value
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Value.flipSign.eq_def : ∀ {b_0 : IEEEFloat.Format} (b_1 : IEEEFloat.Value b_0),   @Eq.{1} (IEEEFloat.Value b_0) (@IEEEFloat.Value.flipSign b_0 b_1)     (@IEEEFloat.Value.flipSign.match_1.{1} b_0 (fun (b_2 : IEEEFloat.Value b_0) => IEEEFloat.Value b_0) b_1       (fun (b_2 : Bool) (b_3 b_4 : Nat) => @IEEEFloat.Value.finite b_0 (Bool.not b_2) b_3 b_4)       (fun (b_2 : Bool) => @IEEEFloat.Value.inf b_0 (Bool.not b_2)) fun (b_2 : Bool) (b_3 : Nat) =>       @IEEEFloat.Value.nan b_0 (Bool.not b_2) b_3) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

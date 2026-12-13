@@ -12,8 +12,18 @@ public import X86Float.Ref.Correct
 /-! The pre-split module `X86Float.Theory.Grid`: its architecture-neutral content is in `IEEEFloat.Theory.Grid`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Format.maxFiniteRat.eq_1
+  have := @IEEEFloat.Grid.cellQ.eq_1
+  have := @IEEEFloat.Grid.cellT.eq_1
+  have := @IEEEFloat.Grid.hi.eq_1
+  have := @IEEEFloat.Grid.lo.eq_1
+  have := @IEEEFloat.Grid.rmag.eq_1
+  have := @IEEEFloat.OnGrid.eq_1
+  trivial
 namespace X86Float.Format
-export IEEEFloat.Format (maxFiniteRat minQuantumExp)
+export IEEEFloat.Format (maxFiniteRat minQuantumExp maxFiniteRat.eq_1)
 end X86Float.Format
 namespace X86Float.Grid.OnGrid
 export IEEEFloat.Grid.OnGrid (canonical)
@@ -30,9 +40,20 @@ export IEEEFloat.Grid (one_le_fracBits p_eq pow_add_nat pow_emax_le_maxFiniteRat
 export IEEEFloat.Grid (pow_lt_pow_iff pow_nonneg pow_pos pow_shift quantumExp_mono quantumExp_of_le quantumExp_of_lt rat_lt_or_le)
 export IEEEFloat.Grid (rmag rmag_down_false rmag_down_true rmag_eq_lo_or_hi rmag_eq_self_iff rmag_nearestAway rmag_nearestEven rmag_nonneg)
 export IEEEFloat.Grid (rmag_odd rmag_of_ite rmag_of_onGrid rmag_towardZero rmag_up_false rmag_up_true roundToInt_cases sub_lo_eq)
-export IEEEFloat.Grid (two_pow_p)
+export IEEEFloat.Grid (two_pow_p cellQ.eq_1 cellT.eq_1 hi.eq_1 lo.eq_1 rmag.eq_1)
 end X86Float.Grid
 namespace X86Float
-export IEEEFloat (OnGrid)
+export IEEEFloat (OnGrid OnGrid.eq_1)
 end X86Float
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Format.maxFiniteRat.eq_def : type_of% @IEEEFloat.Format.maxFiniteRat.eq_1 := @IEEEFloat.Format.maxFiniteRat.eq_1
+theorem X86Float.Format.minQuantumExp.eq_def : type_of% @IEEEFloat.Format.minQuantumExp.eq_1 := @IEEEFloat.Format.minQuantumExp.eq_1
+theorem X86Float.Grid.cellQ.eq_def : type_of% @IEEEFloat.Grid.cellQ.eq_1 := @IEEEFloat.Grid.cellQ.eq_1
+theorem X86Float.Grid.cellT.eq_def : type_of% @IEEEFloat.Grid.cellT.eq_1 := @IEEEFloat.Grid.cellT.eq_1
+theorem X86Float.Grid.hi.eq_def : type_of% @IEEEFloat.Grid.hi.eq_1 := @IEEEFloat.Grid.hi.eq_1
+theorem X86Float.Grid.lo.eq_def : type_of% @IEEEFloat.Grid.lo.eq_1 := @IEEEFloat.Grid.lo.eq_1
+theorem X86Float.Grid.rmag.eq_def : type_of% @IEEEFloat.Grid.rmag.eq_1 := @IEEEFloat.Grid.rmag.eq_1
+theorem X86Float.OnGrid.eq_def : type_of% @IEEEFloat.OnGrid.eq_1 := @IEEEFloat.OnGrid.eq_1
 -- END GENERATED ALIASES

@@ -9,9 +9,19 @@ public import X86Float.Spec.Ops
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Format.convWide.eq_1
+  trivial
 namespace X86Float.Format
-export IEEEFloat.Format (convWide intWide wide)
+export IEEEFloat.Format (convWide intWide wide convWide.eq_1)
 end X86Float.Format
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Format.convWide.eq_def : type_of% @IEEEFloat.Format.convWide.eq_1 := @IEEEFloat.Format.convWide.eq_1
+theorem X86Float.Format.intWide.eq_def : type_of% @IEEEFloat.Format.intWide.eq_1 := @IEEEFloat.Format.intWide.eq_1
+theorem X86Float.Format.wide.eq_def : type_of% @IEEEFloat.Format.wide.eq_1 := @IEEEFloat.Format.wide.eq_1
 -- END GENERATED ALIASES
 
 /-!

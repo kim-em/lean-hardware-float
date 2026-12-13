@@ -5,7 +5,9 @@
 #    (tests/x86-names-pre-split.txt) and now lives in `IEEEFloat` gets an
 #    `export` in the X86Float module that used to define it, between the
 #    `BEGIN/END GENERATED ALIASES` markers, including the equation lemmas of
-#    moved definitions (realized first by a private theorem);
+#    moved definitions (realized first by a private theorem); the `eq_def`
+#    of a moved non-recursive definition that the baseline did not realize
+#    is a theorem in the x86 namespace instead (see GenAliases.lean);
 #  * every pre-split x86 method `X86Float.T.m` on a type `T` that moved to
 #    the core gets an `export` into `IEEEFloat.T`, so that dot notation still
 #    finds it, between the `BEGIN/END GENERATED METHOD ALIASES` markers at
@@ -25,6 +27,7 @@ lake env lean --run tests/lean/X86FloatTest/GenAliases.lean \
 python3 - "$out" <<'PY'
 import sys, collections, glob, os, re
 F = collections.OrderedDict(); R = collections.OrderedDict(); M = collections.OrderedDict()
+TH = collections.OrderedDict()
 for l in open(sys.argv[1]):
     l = l.rstrip('\n')
     if not l: continue
@@ -35,6 +38,12 @@ for l in open(sys.argv[1]):
     elif row[0] == 'R':
         _, mod, n = row
         R.setdefault(mod, []).append(n)
+    elif row[0] == 'T':
+        _, mod, n, e1 = row
+        TH.setdefault(mod, []).append(f'theorem {n} : type_of% {e1} := {e1}')
+    elif row[0] == 'S':
+        _, mod, n, stmt = row
+        TH.setdefault(mod, []).append(f'theorem {n} : {stmt} := by intros; rfl')
     elif row[0] == 'M':
         _, mod, T, xT, last = row
         M.setdefault(mod, collections.OrderedDict()).setdefault((T, xT), []).append(last)
@@ -56,7 +65,7 @@ def replace(s, b, e, blk):
     a, rest = s.split(b, 1)
     _, c = rest.split(e, 1)
     return a + b + '\n' + '\n'.join(blk) + ('\n' if blk else '') + e + c
-wanted = set(F) | set(R) | set(M)
+wanted = set(F) | set(R) | set(M) | set(TH)
 done = set()
 for path in sorted(glob.glob('X86Float/**/*.lean', recursive=True)):
     mod = path[:-5].replace('/', '.')
@@ -71,9 +80,14 @@ for path in sorted(glob.glob('X86Float/**/*.lean', recursive=True)):
                 blk.append(f'  have := @{n}')
             blk.append('  trivial')
         blk += exports(F.get(mod, {}))
+        if mod in TH:
+            blk.append('/-! `eq_def` of moved non-recursive definitions, as before the split: the')
+            blk.append('statement of `eq_1`, or written out.  (Realizing the core `eq_def` would')
+            blk.append('change what `unfold` does in importing modules.) -/')
+            blk += TH[mod]
         new = replace(new, BEGIN, END, blk)
         done.add(mod)
-    elif mod in F or mod in R:
+    elif mod in F or mod in R or mod in TH:
         sys.exit(f'{path}: aliases needed but no markers')
     if mod in M:
         # method aliases written by hand earlier in the module (needed when the

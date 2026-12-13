@@ -22,8 +22,8 @@ private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.LitConv.divRound.eq_6
   trivial
 namespace X86Float.LitConv
-export IEEEFloat.LitConv (divRound.eq_1 divRound.eq_2 divRound.eq_3 divRound.eq_4 divRound.eq_5 divRound.eq_6 divRound_inexact floor_toNat_natDiv)
-export IEEEFloat.LitConv (le_div_iff_mul_le le_mul_two_zpow log2Q_eq mul_two_zpow_eq_iff mul_two_zpow_lt natDiv_bounds_log2 natDiv_sub_floor roundQBits_eq_roundBits)
-export IEEEFloat.LitConv (roundQ_eq_round roundToInt_natDiv scale_snd_pos scale_val scale_val_div tinyQ_eq)
+export IEEEFloat.LitConv (divRound_inexact floor_toNat_natDiv le_div_iff_mul_le le_mul_two_zpow log2Q_eq mul_two_zpow_eq_iff mul_two_zpow_lt natDiv_bounds_log2)
+export IEEEFloat.LitConv (natDiv_sub_floor roundQBits_eq_roundBits roundQ_eq_round roundToInt_natDiv scale_snd_pos scale_val scale_val_div tinyQ_eq)
+export IEEEFloat.LitConv (divRound.eq_1 divRound.eq_2 divRound.eq_3 divRound.eq_4 divRound.eq_5 divRound.eq_6)
 end X86Float.LitConv
 -- END GENERATED ALIASES

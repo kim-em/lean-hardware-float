@@ -19,19 +19,34 @@ private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.Bits.isNaN.eq_1
   have := @IEEEFloat.Bits.isSubnormal.eq_1
   have := @IEEEFloat.Value.isSubnormal.eq_1
+  have := @IEEEFloat.Fast.bexpU.eq_1
+  have := @IEEEFloat.Fast.finNZ.eq_1
+  have := @IEEEFloat.Fast.fracU.eq_1
+  have := @IEEEFloat.Fast.qexpU.eq_1
+  have := @IEEEFloat.Fast.sigU.eq_1
+  have := @IEEEFloat.Fast.signU.eq_1
   trivial
-namespace X86Float.Bits
-export IEEEFloat.Bits (isNaN.eq_1 isSubnormal.eq_1)
-end X86Float.Bits
 namespace X86Float.Fast
 export IEEEFloat.Fast (bexpU bexpU_toNat decode_finite finNZ finNZ_spec fracMask_toNat fracU fracU_toNat)
 export IEEEFloat.Fast (isNaN_of_finite isSubnormal_of_finite isZero_of_finite maxBE_eq maxBE_toNat ofNat_toNat_bits qexpU qexpU_eq)
 export IEEEFloat.Fast (sgnSh_toNat sigU sigU_lt sigU_toNat signU signU_eq subn_eq toNat_lt64)
-export IEEEFloat.Fast (toU_toNat width_le)
+export IEEEFloat.Fast (toU_toNat width_le bexpU.eq_1 finNZ.eq_1 fracU.eq_1 qexpU.eq_1 sigU.eq_1 signU.eq_1)
 end X86Float.Fast
+namespace X86Float.Bits
+export IEEEFloat.Bits (isNaN.eq_1 isSubnormal.eq_1)
+end X86Float.Bits
 namespace X86Float.Value
 export IEEEFloat.Value (isSubnormal.eq_1)
 end X86Float.Value
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Fast.bexpU.eq_def : type_of% @IEEEFloat.Fast.bexpU.eq_1 := @IEEEFloat.Fast.bexpU.eq_1
+theorem X86Float.Fast.finNZ.eq_def : type_of% @IEEEFloat.Fast.finNZ.eq_1 := @IEEEFloat.Fast.finNZ.eq_1
+theorem X86Float.Fast.fracU.eq_def : type_of% @IEEEFloat.Fast.fracU.eq_1 := @IEEEFloat.Fast.fracU.eq_1
+theorem X86Float.Fast.qexpU.eq_def : type_of% @IEEEFloat.Fast.qexpU.eq_1 := @IEEEFloat.Fast.qexpU.eq_1
+theorem X86Float.Fast.sigU.eq_def : type_of% @IEEEFloat.Fast.sigU.eq_1 := @IEEEFloat.Fast.sigU.eq_1
+theorem X86Float.Fast.signU.eq_def : type_of% @IEEEFloat.Fast.signU.eq_1 := @IEEEFloat.Fast.signU.eq_1
 -- END GENERATED ALIASES
 
 namespace X86Float

@@ -10,9 +10,18 @@ public import X86Float.Literal.Clinger
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Grammar.Kind.base.eq_1
+  have := @IEEEFloat.Grammar.Kind.base.eq_2
+  trivial
 namespace X86Float.Grammar.Kind
-export IEEEFloat.Grammar.Kind (base)
+export IEEEFloat.Grammar.Kind (base base.eq_1 base.eq_2)
 end X86Float.Grammar.Kind
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Grammar.Kind.base.eq_def : ∀ (b_0 : IEEEFloat.Grammar.Kind),   @Eq.{1} Nat (IEEEFloat.Grammar.Kind.base b_0)     (IEEEFloat.Grammar.Kind.base.match_1.{1} (fun (b_1 : IEEEFloat.Grammar.Kind) => Nat) b_0       (fun (b_1 : Unit) => @OfNat.ofNat.{0} Nat (nat_lit 10) (instOfNatNat (nat_lit 10))) fun (b_1 : Unit) =>       @OfNat.ofNat.{0} Nat (nat_lit 16) (instOfNatNat (nat_lit 16))) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

@@ -1,0 +1,3 @@
+X86Float.Spec.add.eq_999	thm	X86Float.Spec.Ops
+X86Float.Format.width.eq_7	thm	X86Float.Format
+X86Float.noSuchName	def	X86Float.Format

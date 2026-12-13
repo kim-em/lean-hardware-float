@@ -17,10 +17,8 @@ public import X86Float.Spec.Bijection
 private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.Format.minQuantumExp.eq_1
   have := @IEEEFloat.Spec.finite.eq_1
+  have := @IEEEFloat.Representable.eq_1
   trivial
-namespace X86Float.Format
-export IEEEFloat.Format (minQuantumExp.eq_1)
-end X86Float.Format
 namespace X86Float.Grid
 export IEEEFloat.Grid (abs_abs abs_eq_ite abs_intCast abs_pos_of_ne abs_signRat_mul bias_mono onGrid_abs pack_cases)
 export IEEEFloat.Grid (round_cases signRat_mul_abs)
@@ -28,18 +26,25 @@ end X86Float.Grid
 namespace X86Float
 export IEEEFloat (Representable representable_abs representable_iff representable_iff_lt representable_iff_spacing representable_int_iff representable_int_of_natAbs_le representable_int_of_natAbs_le_two_pow)
 export IEEEFloat (representable_neg representable_of_onGrid representable_zero rmag_eq_abs_iff roundBits_rat roundBits_zero round_exact_iff round_of_representable)
-export IEEEFloat (round_toRat?_of_representable round_zero)
+export IEEEFloat (round_toRat?_of_representable round_zero Representable.eq_1)
 end X86Float
 namespace X86Float.Representable
 export IEEEFloat.Representable (exists_finite onGrid widen)
 end X86Float.Representable
-namespace X86Float.Spec
-export IEEEFloat.Spec (finite.eq_1)
-end X86Float.Spec
 namespace X86Float.Value
 export IEEEFloat.Value (finite_eq_of_toRat? finite_facts qexp_finite_pos qexp_finite_zero sig_finite_pos sig_finite_zero signRat_mul_self signRat_ne_zero)
 export IEEEFloat.Value (sign_eq_of_toRat? toRat?_finite toRat?_sig_eq)
 end X86Float.Value
+namespace X86Float.Format
+export IEEEFloat.Format (minQuantumExp.eq_1)
+end X86Float.Format
+namespace X86Float.Spec
+export IEEEFloat.Spec (finite.eq_1)
+end X86Float.Spec
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Representable.eq_def : type_of% @IEEEFloat.Representable.eq_1 := @IEEEFloat.Representable.eq_1
 -- END GENERATED ALIASES
 
 namespace X86Float

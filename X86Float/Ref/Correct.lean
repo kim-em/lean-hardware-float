@@ -68,11 +68,11 @@ namespace X86Float.Ref
 export IEEEFloat.Ref (cmp_eq cmp_eq_spec decode_sign div_core div_eq_zero_iff' finiteInt_eq floor_sig_pow floor_sig_pow_exact)
 export IEEEFloat.Ref (fma_p_zero fma_sum_val half_lt_iff isTiny_eq le_natSqrt log2_eq lt_half_iff natDiv_ge_of_le)
 export IEEEFloat.Ref (natDiv_pos pow_shift quot_eq_scale rat_div_rat rat_eq rat_eq_shift rat_eq_sint rat_finite_not)
-export IEEEFloat.Ref (rat_lt_iff_shift rat_lt_iff_shift' rat_mul_rat round.eq_1 roundBits.eq_1 roundBits_eq roundBits_or_zero_eq roundDiv.eq_1)
-export IEEEFloat.Ref (roundDiv.eq_2 roundDiv.eq_3 roundDiv.eq_4 roundDiv.eq_5 roundDiv.eq_6 roundDiv_exact_iff roundDiv_fst roundDiv_fst_cases)
+export IEEEFloat.Ref (rat_lt_iff_shift rat_lt_iff_shift' rat_mul_rat roundBits_eq roundBits_or_zero_eq roundDiv_exact_iff roundDiv_fst roundDiv_fst_cases)
 export IEEEFloat.Ref (roundDiv_fst_of_exact roundDiv_snd round_eq scale_den_pos scale_val sig_ne_zero_of_not_isZero signRat_mul_signRat signed_facts)
 export IEEEFloat.Ref (sqrtChoose_eq sqrtChoose_fst_ge sqrtPos_eq sqrt_tiny_eq sumExact_val toInt?_eq toInt?_eq_spec truncate_eq)
-export IEEEFloat.Ref (truncate_eq_spec truncate_exact_iff)
+export IEEEFloat.Ref (truncate_eq_spec truncate_exact_iff round.eq_1 roundBits.eq_1 roundDiv.eq_1 roundDiv.eq_2 roundDiv.eq_3 roundDiv.eq_4)
+export IEEEFloat.Ref (roundDiv.eq_5 roundDiv.eq_6)
 end X86Float.Ref
 namespace X86Float.Value
 export IEEEFloat.Value (cls.eq_1 cls.eq_2 cls.eq_3 isInf.eq_1 isInf.eq_2 isInf.eq_def isNaN.eq_1 isNaN.eq_2)

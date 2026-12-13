@@ -12,9 +12,17 @@ public import X86Float.API
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Literal.toBits.eq_1
+  trivial
 namespace X86Float.Literal
-export IEEEFloat.Literal (toBits)
+export IEEEFloat.Literal (toBits toBits.eq_1)
 end X86Float.Literal
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Literal.toBits.eq_def : type_of% @IEEEFloat.Literal.toBits.eq_1 := @IEEEFloat.Literal.toBits.eq_1
 -- END GENERATED ALIASES
 
 /-!

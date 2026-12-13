@@ -16,47 +16,81 @@ private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.C.UnOp.isExact.eq_1
   have := @IEEEFloat.C.UnOp.isExact.eq_2
   have := @IEEEFloat.C.UnOp.isExact.eq_3
+  have := @IEEEFloat.C.BinOp.add.elim.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.casesOn.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.ctorElim.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.ctorElimType.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.ctorIdx.eq_1
+  have := @IEEEFloat.C.BinOp.div.elim.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.fmax.elim.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.fmin.elim.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.mul.elim.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.noConfusion.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.noConfusionType.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.ofNat.eq_1
+  have := @IEEEFloat.C.BinOp.recOn.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.sub.elim.eq_1.{0}
+  have := @IEEEFloat.C.BinOp.zeroTie.eq_1
+  have := @IEEEFloat.C.QuietRel.eq_1
+  have := @IEEEFloat.C.UnOp.casesOn.eq_1.{0}
+  have := @IEEEFloat.C.UnOp.ctorElim.eq_1.{0}
+  have := @IEEEFloat.C.UnOp.ctorElimType.eq_1.{0}
+  have := @IEEEFloat.C.UnOp.ctorIdx.eq_1
+  have := @IEEEFloat.C.UnOp.fabs.elim.eq_1.{0}
+  have := @IEEEFloat.C.UnOp.neg.elim.eq_1.{0}
+  have := @IEEEFloat.C.UnOp.noConfusion.eq_1.{0}
+  have := @IEEEFloat.C.UnOp.noConfusionType.eq_1.{0}
+  have := @IEEEFloat.C.UnOp.ofNat.eq_1
+  have := @IEEEFloat.C.UnOp.recOn.eq_1.{0}
+  have := @IEEEFloat.C.UnOp.sqrt.elim.eq_1.{0}
+  have := @IEEEFloat.C.instDecidableEqBinOp.eq_1
+  have := @IEEEFloat.C.instDecidableEqUnOp.eq_1
+  have := @IEEEFloat.C.instDecidableQuietRel.eq_1
+  have := @IEEEFloat.C.instReprBinOp.eq_1
+  have := @IEEEFloat.C.instReprUnOp.eq_1
   trivial
 namespace X86Float.C
 export IEEEFloat.C (BinOp QuietRel UnOp instDecidableEqBinOp instDecidableEqUnOp instDecidableQuietRel instReprBinOp instReprUnOp)
-export IEEEFloat.C (permitted_iff)
+export IEEEFloat.C (permitted_iff QuietRel.eq_1 instDecidableEqBinOp.eq_1 instDecidableEqUnOp.eq_1 instDecidableQuietRel.eq_1 instReprBinOp.eq_1 instReprUnOp.eq_1)
 end X86Float.C
 namespace X86Float.C.BinOp
 export IEEEFloat.C.BinOp (add casesOn ctorElim ctorElimType ctorIdx div fmax fmin)
 export IEEEFloat.C.BinOp (isZero_of_zeroTie mul noConfusion noConfusionType ofNat ofNat_ctorIdx rec recOn)
-export IEEEFloat.C.BinOp (sub zeroTie)
+export IEEEFloat.C.BinOp (sub zeroTie casesOn.eq_1 ctorElim.eq_1 ctorElimType.eq_1 ctorIdx.eq_1 noConfusion.eq_1 noConfusionType.eq_1)
+export IEEEFloat.C.BinOp (ofNat.eq_1 recOn.eq_1 zeroTie.eq_1)
 end X86Float.C.BinOp
 namespace X86Float.C.BinOp.add
-export IEEEFloat.C.BinOp.add (elim sizeOf_spec)
+export IEEEFloat.C.BinOp.add (elim sizeOf_spec elim.eq_1)
 end X86Float.C.BinOp.add
 namespace X86Float.C.BinOp.div
-export IEEEFloat.C.BinOp.div (elim sizeOf_spec)
+export IEEEFloat.C.BinOp.div (elim sizeOf_spec elim.eq_1)
 end X86Float.C.BinOp.div
 namespace X86Float.C.BinOp.fmax
-export IEEEFloat.C.BinOp.fmax (elim sizeOf_spec)
+export IEEEFloat.C.BinOp.fmax (elim sizeOf_spec elim.eq_1)
 end X86Float.C.BinOp.fmax
 namespace X86Float.C.BinOp.fmin
-export IEEEFloat.C.BinOp.fmin (elim sizeOf_spec)
+export IEEEFloat.C.BinOp.fmin (elim sizeOf_spec elim.eq_1)
 end X86Float.C.BinOp.fmin
 namespace X86Float.C.BinOp.mul
-export IEEEFloat.C.BinOp.mul (elim sizeOf_spec)
+export IEEEFloat.C.BinOp.mul (elim sizeOf_spec elim.eq_1)
 end X86Float.C.BinOp.mul
 namespace X86Float.C.BinOp.sub
-export IEEEFloat.C.BinOp.sub (elim sizeOf_spec)
+export IEEEFloat.C.BinOp.sub (elim sizeOf_spec elim.eq_1)
 end X86Float.C.BinOp.sub
 namespace X86Float.C.UnOp
-export IEEEFloat.C.UnOp (casesOn ctorElim ctorElimType ctorIdx fabs isExact isExact.eq_1 isExact.eq_2)
-export IEEEFloat.C.UnOp (isExact.eq_3 neg noConfusion noConfusionType ofNat ofNat_ctorIdx rec recOn)
-export IEEEFloat.C.UnOp (sqrt)
+export IEEEFloat.C.UnOp (casesOn ctorElim ctorElimType ctorIdx fabs isExact neg noConfusion)
+export IEEEFloat.C.UnOp (noConfusionType ofNat ofNat_ctorIdx rec recOn sqrt isExact.eq_1 isExact.eq_2)
+export IEEEFloat.C.UnOp (isExact.eq_3 casesOn.eq_1 ctorElim.eq_1 ctorElimType.eq_1 ctorIdx.eq_1 noConfusion.eq_1 noConfusionType.eq_1 ofNat.eq_1)
+export IEEEFloat.C.UnOp (recOn.eq_1)
 end X86Float.C.UnOp
 namespace X86Float.C.UnOp.fabs
-export IEEEFloat.C.UnOp.fabs (elim sizeOf_spec)
+export IEEEFloat.C.UnOp.fabs (elim sizeOf_spec elim.eq_1)
 end X86Float.C.UnOp.fabs
 namespace X86Float.C.UnOp.neg
-export IEEEFloat.C.UnOp.neg (elim sizeOf_spec)
+export IEEEFloat.C.UnOp.neg (elim sizeOf_spec elim.eq_1)
 end X86Float.C.UnOp.neg
 namespace X86Float.C.UnOp.sqrt
-export IEEEFloat.C.UnOp.sqrt (elim sizeOf_spec)
+export IEEEFloat.C.UnOp.sqrt (elim sizeOf_spec elim.eq_1)
 end X86Float.C.UnOp.sqrt
 namespace X86Float.C.instReprBinOp
 export IEEEFloat.C.instReprBinOp (repr)
@@ -64,6 +98,42 @@ end X86Float.C.instReprBinOp
 namespace X86Float.C.instReprUnOp
 export IEEEFloat.C.instReprUnOp (repr)
 end X86Float.C.instReprUnOp
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.C.BinOp.add.elim.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.add.elim.eq_1.{u_1} := @IEEEFloat.C.BinOp.add.elim.eq_1.{u_1}
+theorem X86Float.C.BinOp.casesOn.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.casesOn.eq_1.{u_1} := @IEEEFloat.C.BinOp.casesOn.eq_1.{u_1}
+theorem X86Float.C.BinOp.ctorElim.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.ctorElim.eq_1.{u_1} := @IEEEFloat.C.BinOp.ctorElim.eq_1.{u_1}
+theorem X86Float.C.BinOp.div.elim.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.div.elim.eq_1.{u_1} := @IEEEFloat.C.BinOp.div.elim.eq_1.{u_1}
+theorem X86Float.C.BinOp.fmax.elim.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.fmax.elim.eq_1.{u_1} := @IEEEFloat.C.BinOp.fmax.elim.eq_1.{u_1}
+theorem X86Float.C.BinOp.fmin.elim.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.fmin.elim.eq_1.{u_1} := @IEEEFloat.C.BinOp.fmin.elim.eq_1.{u_1}
+theorem X86Float.C.BinOp.mul.elim.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.mul.elim.eq_1.{u_1} := @IEEEFloat.C.BinOp.mul.elim.eq_1.{u_1}
+theorem X86Float.C.BinOp.noConfusion.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.noConfusion.eq_1.{u_1} := @IEEEFloat.C.BinOp.noConfusion.eq_1.{u_1}
+theorem X86Float.C.BinOp.noConfusionType.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.noConfusionType.eq_1.{u_1} := @IEEEFloat.C.BinOp.noConfusionType.eq_1.{u_1}
+theorem X86Float.C.BinOp.recOn.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.recOn.eq_1.{u_1} := @IEEEFloat.C.BinOp.recOn.eq_1.{u_1}
+theorem X86Float.C.BinOp.sub.elim.eq_def.{u_1} : type_of% @IEEEFloat.C.BinOp.sub.elim.eq_1.{u_1} := @IEEEFloat.C.BinOp.sub.elim.eq_1.{u_1}
+theorem X86Float.C.BinOp.zeroTie.eq_def : type_of% @IEEEFloat.C.BinOp.zeroTie.eq_1 := @IEEEFloat.C.BinOp.zeroTie.eq_1
+theorem X86Float.C.QuietRel.eq_def : type_of% @IEEEFloat.C.QuietRel.eq_1 := @IEEEFloat.C.QuietRel.eq_1
+theorem X86Float.C.UnOp.casesOn.eq_def.{u_1} : type_of% @IEEEFloat.C.UnOp.casesOn.eq_1.{u_1} := @IEEEFloat.C.UnOp.casesOn.eq_1.{u_1}
+theorem X86Float.C.UnOp.ctorElim.eq_def.{u_1} : type_of% @IEEEFloat.C.UnOp.ctorElim.eq_1.{u_1} := @IEEEFloat.C.UnOp.ctorElim.eq_1.{u_1}
+theorem X86Float.C.UnOp.fabs.elim.eq_def.{u_1} : type_of% @IEEEFloat.C.UnOp.fabs.elim.eq_1.{u_1} := @IEEEFloat.C.UnOp.fabs.elim.eq_1.{u_1}
+theorem X86Float.C.UnOp.neg.elim.eq_def.{u_1} : type_of% @IEEEFloat.C.UnOp.neg.elim.eq_1.{u_1} := @IEEEFloat.C.UnOp.neg.elim.eq_1.{u_1}
+theorem X86Float.C.UnOp.noConfusion.eq_def.{u_1} : type_of% @IEEEFloat.C.UnOp.noConfusion.eq_1.{u_1} := @IEEEFloat.C.UnOp.noConfusion.eq_1.{u_1}
+theorem X86Float.C.UnOp.noConfusionType.eq_def.{u_1} : type_of% @IEEEFloat.C.UnOp.noConfusionType.eq_1.{u_1} := @IEEEFloat.C.UnOp.noConfusionType.eq_1.{u_1}
+theorem X86Float.C.UnOp.recOn.eq_def.{u_1} : type_of% @IEEEFloat.C.UnOp.recOn.eq_1.{u_1} := @IEEEFloat.C.UnOp.recOn.eq_1.{u_1}
+theorem X86Float.C.UnOp.sqrt.elim.eq_def.{u_1} : type_of% @IEEEFloat.C.UnOp.sqrt.elim.eq_1.{u_1} := @IEEEFloat.C.UnOp.sqrt.elim.eq_1.{u_1}
+theorem X86Float.C.instDecidableEqBinOp.eq_def : type_of% @IEEEFloat.C.instDecidableEqBinOp.eq_1 := @IEEEFloat.C.instDecidableEqBinOp.eq_1
+theorem X86Float.C.instDecidableEqUnOp.eq_def : type_of% @IEEEFloat.C.instDecidableEqUnOp.eq_1 := @IEEEFloat.C.instDecidableEqUnOp.eq_1
+theorem X86Float.C.instDecidableQuietRel.eq_def : type_of% @IEEEFloat.C.instDecidableQuietRel.eq_1 := @IEEEFloat.C.instDecidableQuietRel.eq_1
+theorem X86Float.C.instReprBinOp.eq_def : type_of% @IEEEFloat.C.instReprBinOp.eq_1 := @IEEEFloat.C.instReprBinOp.eq_1
+theorem X86Float.C.instReprUnOp.eq_def : type_of% @IEEEFloat.C.instReprUnOp.eq_1 := @IEEEFloat.C.instReprUnOp.eq_1
+theorem X86Float.C.BinOp.ctorElimType.eq_def.{u} : ∀ {b_0 : IEEEFloat.C.BinOp → Sort u} (b_1 : Nat),   @Eq.{(max 1 u) + 1} (Sort (max 1 u)) (@IEEEFloat.C.BinOp.ctorElimType.{u} b_0 b_1)     (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 2))       (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 0)) (PULift.{u, u} (b_0 IEEEFloat.C.BinOp.add))         (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 1)) (PULift.{u, u} (b_0 IEEEFloat.C.BinOp.sub))           (PULift.{u, u} (b_0 IEEEFloat.C.BinOp.mul))))       (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 3)) (PULift.{u, u} (b_0 IEEEFloat.C.BinOp.div))         (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 4)) (PULift.{u, u} (b_0 IEEEFloat.C.BinOp.fmin))           (PULift.{u, u} (b_0 IEEEFloat.C.BinOp.fmax))))) := by intros; rfl
+theorem X86Float.C.BinOp.ctorIdx.eq_def : ∀ (b_0 : IEEEFloat.C.BinOp),   @Eq.{1} Nat (IEEEFloat.C.BinOp.ctorIdx b_0)     (@IEEEFloat.C.BinOp.casesOn.{1} (fun (b_1 : IEEEFloat.C.BinOp) => Nat) b_0 (nat_lit 0) (nat_lit 1) (nat_lit 2)       (nat_lit 3) (nat_lit 4) (nat_lit 5)) := by intros; rfl
+theorem X86Float.C.BinOp.ofNat.eq_def : ∀ (b_0 : Nat),   @Eq.{1} IEEEFloat.C.BinOp (IEEEFloat.C.BinOp.ofNat b_0)     (@cond.{1} IEEEFloat.C.BinOp (Nat.ble b_0 (nat_lit 2))       (@cond.{1} IEEEFloat.C.BinOp (Nat.ble b_0 (nat_lit 0)) IEEEFloat.C.BinOp.add         (@cond.{1} IEEEFloat.C.BinOp (Nat.ble b_0 (nat_lit 1)) IEEEFloat.C.BinOp.sub IEEEFloat.C.BinOp.mul))       (@cond.{1} IEEEFloat.C.BinOp (Nat.ble b_0 (nat_lit 3)) IEEEFloat.C.BinOp.div         (@cond.{1} IEEEFloat.C.BinOp (Nat.ble b_0 (nat_lit 4)) IEEEFloat.C.BinOp.fmin IEEEFloat.C.BinOp.fmax))) := by intros; rfl
+theorem X86Float.C.UnOp.ctorElimType.eq_def.{u} : ∀ {b_0 : IEEEFloat.C.UnOp → Sort u} (b_1 : Nat),   @Eq.{(max 1 u) + 1} (Sort (max 1 u)) (@IEEEFloat.C.UnOp.ctorElimType.{u} b_0 b_1)     (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 0)) (PULift.{u, u} (b_0 IEEEFloat.C.UnOp.sqrt))       (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 1)) (PULift.{u, u} (b_0 IEEEFloat.C.UnOp.neg))         (PULift.{u, u} (b_0 IEEEFloat.C.UnOp.fabs)))) := by intros; rfl
+theorem X86Float.C.UnOp.ctorIdx.eq_def : ∀ (b_0 : IEEEFloat.C.UnOp),   @Eq.{1} Nat (IEEEFloat.C.UnOp.ctorIdx b_0)     (@IEEEFloat.C.UnOp.casesOn.{1} (fun (b_1 : IEEEFloat.C.UnOp) => Nat) b_0 (nat_lit 0) (nat_lit 1) (nat_lit 2)) := by intros; rfl
+theorem X86Float.C.UnOp.isExact.eq_def : ∀ (b_0 : IEEEFloat.C.UnOp),   @Eq.{1} Bool (IEEEFloat.C.UnOp.isExact b_0)     (IEEEFloat.C.UnOp.isExact.match_1.{1} (fun (b_1 : IEEEFloat.C.UnOp) => Bool) b_0 (fun (b_1 : Unit) => Bool.false)       (fun (b_1 : Unit) => Bool.true) fun (b_1 : Unit) => Bool.true) := by intros; rfl
+theorem X86Float.C.UnOp.ofNat.eq_def : ∀ (b_0 : Nat),   @Eq.{1} IEEEFloat.C.UnOp (IEEEFloat.C.UnOp.ofNat b_0)     (@cond.{1} IEEEFloat.C.UnOp (Nat.ble b_0 (nat_lit 0)) IEEEFloat.C.UnOp.sqrt       (@cond.{1} IEEEFloat.C.UnOp (Nat.ble b_0 (nat_lit 1)) IEEEFloat.C.UnOp.neg IEEEFloat.C.UnOp.fabs)) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

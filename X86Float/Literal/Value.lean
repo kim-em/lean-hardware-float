@@ -16,4 +16,10 @@ public import X86Float.Literal.Spec
 namespace X86Float.Literal
 export IEEEFloat.Literal (decimalValue hexValue readSigned readSigned_false_decimal readSigned_false_hex)
 end X86Float.Literal
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Literal.decimalValue.eq_def : type_of% @IEEEFloat.Literal.decimalValue.eq_1 := @IEEEFloat.Literal.decimalValue.eq_1
+theorem X86Float.Literal.hexValue.eq_def : type_of% @IEEEFloat.Literal.hexValue.eq_1 := @IEEEFloat.Literal.hexValue.eq_1
+theorem X86Float.Literal.readSigned.eq_def : type_of% @IEEEFloat.Literal.readSigned.eq_1 := @IEEEFloat.Literal.readSigned.eq_1
 -- END GENERATED ALIASES

@@ -13,9 +13,30 @@ public import X86Float.Spec.Ops
 /-! The pre-split module `X86Float.Ref.Ops`: its architecture-neutral content is in `IEEEFloat.Ref.Basic`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Ref.cmp.eq_1
+  have := @IEEEFloat.Ref.finiteInt.eq_1
+  have := @IEEEFloat.Ref.sqrtChoose.eq_1
+  have := @IEEEFloat.Ref.sqrtPos.eq_1
+  have := @IEEEFloat.Ref.toInt?.eq_1
+  have := @IEEEFloat.Ref.truncate.eq_1
+  trivial
 namespace X86Float.Ref
 export IEEEFloat.Ref (cmp finiteInt sint sqrtChoose sqrtPos sumExact toInt? truncate)
+export IEEEFloat.Ref (cmp.eq_1 finiteInt.eq_1 sqrtChoose.eq_1 sqrtPos.eq_1 toInt?.eq_1 truncate.eq_1)
 end X86Float.Ref
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Ref.cmp.eq_def : type_of% @IEEEFloat.Ref.cmp.eq_1 := @IEEEFloat.Ref.cmp.eq_1
+theorem X86Float.Ref.finiteInt.eq_def : type_of% @IEEEFloat.Ref.finiteInt.eq_1 := @IEEEFloat.Ref.finiteInt.eq_1
+theorem X86Float.Ref.sint.eq_def : type_of% @IEEEFloat.Ref.sint.eq_1 := @IEEEFloat.Ref.sint.eq_1
+theorem X86Float.Ref.sqrtChoose.eq_def : type_of% @IEEEFloat.Ref.sqrtChoose.eq_1 := @IEEEFloat.Ref.sqrtChoose.eq_1
+theorem X86Float.Ref.sqrtPos.eq_def : type_of% @IEEEFloat.Ref.sqrtPos.eq_1 := @IEEEFloat.Ref.sqrtPos.eq_1
+theorem X86Float.Ref.sumExact.eq_def : type_of% @IEEEFloat.Ref.sumExact.eq_1 := @IEEEFloat.Ref.sumExact.eq_1
+theorem X86Float.Ref.toInt?.eq_def : type_of% @IEEEFloat.Ref.toInt?.eq_1 := @IEEEFloat.Ref.toInt?.eq_1
+theorem X86Float.Ref.truncate.eq_def : type_of% @IEEEFloat.Ref.truncate.eq_1 := @IEEEFloat.Ref.truncate.eq_1
 -- END GENERATED ALIASES
 
 

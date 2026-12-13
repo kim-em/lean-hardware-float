@@ -12,10 +12,20 @@ public import X86Float.Ref.Correct
 /-! The pre-split module `X86Float.Fast.Round`: its architecture-neutral content is in `IEEEFloat.Fast.Round`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Fast.rto.eq_1
+  have := @IEEEFloat.Fast.rtoAt.eq_1
+  trivial
 namespace X86Float.Fast
 export IEEEFloat.Fast (half_iff log2_c log2_iff roundBits_of_rto roundDiv_compress roundDiv_congr roundDiv_mul_mul roundDiv_ratio)
 export IEEEFloat.Fast (roundDiv_requant round_exact round_of_rto round_rto rto rtoAt rtoAt_pos rto_eq)
 export IEEEFloat.Fast (rto_even rto_ratio rto_rto scale_eq scale_fst scale_pos_fst scale_ratio scale_snd)
-export IEEEFloat.Fast (succ_div_of_even)
+export IEEEFloat.Fast (succ_div_of_even rto.eq_1 rtoAt.eq_1)
 end X86Float.Fast
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Fast.rto.eq_def : type_of% @IEEEFloat.Fast.rto.eq_1 := @IEEEFloat.Fast.rto.eq_1
+theorem X86Float.Fast.rtoAt.eq_def : type_of% @IEEEFloat.Fast.rtoAt.eq_1 := @IEEEFloat.Fast.rtoAt.eq_1
 -- END GENERATED ALIASES
