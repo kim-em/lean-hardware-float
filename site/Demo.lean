@@ -20,8 +20,8 @@ shortTitle := "lean-hardware-float"
 %%%
 
 Floating point has a reputation for being fuzzy. It isn't: given the inputs,
-the rounding mode and the control register, an x86 or Arm core produces
-exactly one bit pattern and exactly one set of sticky flags. But IEEE 754 leaves
+the control register and the flags it starts with, an x86 or Arm instruction
+that completes produces exactly one bit pattern and one set of sticky flags. But IEEE 754 leaves
 a few things to the implementation, and x86 and Arm make different choices,
 so the same C program can produce different bits on the two.
 
@@ -43,8 +43,9 @@ stops building.
 tag := "layers"
 %%%
 
-The operations are defined once, over `Rat`, generically in an architecture
-`Policy`, and each architecture is a policy instance. Each architecture comes
+The arithmetic is defined once, over `Rat`, generically in an architecture
+`Policy`, and each architecture is a policy instance (a few operations, such
+as min and max, are written per architecture). Each architecture comes
 with a reference implementation in integer arithmetic, proved equal to the
 specification. The compiled API runs faster code through proved `@[csimp]`
 lemmas, so `#eval` and compiled programs are quick while proofs see the
@@ -71,7 +72,9 @@ Values are raw bit patterns: `BitVec 64` for a double and `BitVec 32` for a
 float. Flags are IEEE 754's five (invalid, divide-by-zero, overflow,
 underflow, and inexact, which x86 calls `precision`) plus each
 architecture's sixth, `denormal`: x86 `DE` or A64 `IDC`, which are raised by
-different rules. On A64 the five are `IOC DZC OFC UFC IXC`.
+different rules. On A64 the five are `IOC DZC OFC UFC IXC`; the A64 model
+fixes `FPCR.AH = FIZ = NEP = 0`, and describes a trapping instruction by
+the set of outcomes it may have.
 
 # Same bits in, different bits out
 %%%
@@ -306,7 +309,7 @@ tag := "literals"
 
 The library parses C floating constants (decimal and hex, with the `f`
 suffix for `float`), rounding exactly and reporting the IEEE flags of the
-conversion, and prints shortest round-tripping decimal and hex.
+conversion, and prints shortest round-tripping decimal and exact hex.
 
 ```lean (name := out8)
 #eval X86Float.F64.ofCLiteral? "0.1"
@@ -368,8 +371,9 @@ shortest printing.
 tag := "fast"
 %%%
 
-Because of the `@[csimp]` lemmas, compiled code doesn't run the `Rat`
-specification. `lake test` measures the compiled API from a downstream
+Because of the `@[csimp]` lemmas, compiled code almost never runs the `Rat`
+specification (the exceptions are A64 `fcvt` with `AHP = 1` and the x86
+unsigned Annex F conversions). `lake test` measures the compiled API from a downstream
 `module` against the reference implementation: on an AMD EPYC 9R14, x86
 `F64.add` runs at about 2.5 million calls per second, about 20 times the
 integer reference, which is itself proved equal to the specification. The
@@ -391,8 +395,8 @@ says exactly which parts of an outcome each oracle compares.
   and faults with unmasked exceptions. It covers the 34 instructions of the
   harness's table (`add sub mul div min max sqrt` at ss/sd,
   `ucomis*`/`comis*`, `cvtss2sd`/`cvtsd2ss`, `cvtsi2ss`/`cvtsi2sd`, the
-  truncating `cvttss2si`/`cvttsd2si`, and the six `vfmadd` forms). CI runs
-  the fast model on 2.5·10⁶ random inputs per op in each of the four
+  truncating `cvttss2si`/`cvttsd2si`, and the six `vfmadd` forms, skipped on a CPU without FMA3). CI runs
+  the fast model on 2.5·10⁶ random inputs per supported op in each of the four
   rounding-control settings (10⁷ per op), `Ref` on 2·10⁵ and `Spec` on
   2·10⁴, plus a fixed corpus and constructed rounding-boundary cases.
   Nightly runs `Ref` on 10⁷, the fast model on 2.5·10⁷ and `Spec` on 10⁶,
@@ -405,25 +409,29 @@ says exactly which parts of an outcome each oracle compares.
   6·10⁷ per op. On top of that come 89 known answers derived by hand from
   the Arm ARM.
 - *Berkeley TestFloat*: `add sub mul div sqrt mulAdd`, conversions and
-  comparisons at binary16/32/64. For x86: all six rounding modes, including
-  round-to-odd, with tininess after rounding. For A64: tininess before
+  comparisons at binary16/32/64. For x86: tininess after rounding, with
+  conversions to integer toward zero, comparisons once, and the rest in
+  all six rounding modes, including round-to-odd. For A64: tininess before
   rounding, arithmetic in the four FPCR rounding modes, and conversions to
   integer in each instruction's own rounding.
 - *Reference libraries*: softfloat-lean-code and FloatLib, in x86 and A64
   forms.
-- *binary16 and bfloat16*: nightly sweeps of all 2³² operand pairs of
+- *binary16 and bfloat16*: sweeps of all 2³² operand pairs of
   `add sub mul div` and every binary32 source of the narrowing, in both
-  formats and all six modes, against the `tests/half` oracle.
+  formats and all six modes, against the `tests/half` oracle, one slice a
+  night (full coverage every eight nights).
 - *glibc*: `strtod`/`strtof` for literal parsing in four rounding modes,
-  and `printf` for shortest and hex printing.
+  `printf` for shortest decimal printing, and reading hex output back with
+  `strtod`/`strtof`.
 - *`lake test`* (no external tools): exhaustive tiny formats against a
   brute-force oracle under both policies, the compiled API against `Ref` in
   all six modes, the bit examples of `docs/SPEC.md`, and the C view against
   the C contract: 19813648 checks in all.
 
-And the harnesses aren't vacuous: fault injection breaks each model on
+And the harnesses aren't vacuous: fault injection breaks the models on
 purpose (an ulp off, a wrong NaN payload, a flipped flag, a flipped zero sign,
-swapped operands) and checks that each harness reports failures.
+swapped operands) and checks that the harnesses report failures, for the
+combinations listed in `tests/fault-matrix*.txt`.
 
 # Axioms
 %%%
