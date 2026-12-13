@@ -377,10 +377,11 @@ Non-module files may import it as before.
   in `Theory/EnvAPI.lean`; docs/SPEC.md §18), the AHP conversions in
   integer arithmetic (`AArch64Float/RefAHP.lean`, installed by `@[csimp]`
   and checked by the audit's `A64AHPCheck`), and hardware testing on
-  Graviton4 in all 64 non-trap FPCR settings (`--envs all`) plus 16
-  trap-enable settings (`--envs traps`, all `U traps` there: no enable
-  sticks), with the trap-reply rule checked against the specification in
-  `a64-ref`; fault line `a64hw-ahp`.
+  Graviton4 in all 64 non-trap FPCR settings (`--envs all`); the trap
+  grid (`--envs traps`, every combination of the sticking enables with
+  the controls) is skipped there, since no enable sticks, and the
+  trap-reply rule is checked against the specification in `a64-ref` and
+  end to end with the stand-in driver; fault line `a64hw-ahp`.
 
 ## Waiting on
 
