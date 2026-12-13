@@ -40,7 +40,7 @@ open RatPow
 theorem sqrtNoTie_cancel {s M : Nat} {a b : Int} (hab : a ≤ b)
     (h : (s : Rat) * 2 ^ a = (M : Rat) * 2 ^ b) : s = M * 2 ^ (b - a).toNat := by
   have e : (2 : Rat) ^ b = ((2 ^ (b - a).toNat : Nat) : Rat) * 2 ^ a := by
-    rw [two_zpow_toNat (by omega), ← two_zpow_add]; congr 1; omega
+    rw [two_zpow_toNat (by lia), ← two_zpow_add]; congr 1; lia
   rw [e, ← Rat.mul_assoc, ← Rat.natCast_mul] at h
   have h' : (s : Rat) = ((M * 2 ^ (b - a).toNat : Nat) : Rat) := by
     have h2 := congrArg (· / (2 : Rat) ^ a) h
@@ -56,11 +56,11 @@ theorem sqrtNoTie_two_adic {s M : Nat} {a b : Int} (hM : M % 2 = 1)
     rw [sqrtNoTie_cancel hab h]
     exact Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)
   · exfalso
-    have h' := sqrtNoTie_cancel (s := M) (M := s) (a := b) (b := a) (by omega) h.symm
+    have h' := sqrtNoTie_cancel (s := M) (M := s) (a := b) (b := a) (by lia) h.symm
     have e : 2 ^ (a - b).toNat = 2 * 2 ^ ((a - b).toNat - 1) := by
-      rw [← Nat.pow_succ']; congr 1; omega
+      rw [← Nat.pow_succ']; congr 1; lia
     rw [e, ← Nat.mul_assoc, Nat.mul_comm s 2, Nat.mul_assoc] at h'
-    omega
+    lia
 
 /-- The square of the midpoint of `k · 2^Q` and `(k+1) · 2^Q` is `(2k+1)² · 2^(2Q-2)`. -/
 theorem sqrtNoTie_midpoint (k : Nat) (Q : Int) :
@@ -68,7 +68,7 @@ theorem sqrtNoTie_midpoint (k : Nat) (Q : Int) :
         (((k : Rat) * 2 ^ Q + ((k : Rat) + 1) * 2 ^ Q) / 2) =
       (((2 * k + 1) * (2 * k + 1) : Nat) : Rat) * 2 ^ (2 * Q - 2) := by
   have e : (2 : Rat) ^ (2 * Q - 2) = 2 ^ Q * 2 ^ Q / 4 := by
-    rw [two_zpow_sub, ← two_zpow_add]; congr 1; congr 1; omega
+    rw [two_zpow_sub, ← two_zpow_add]; congr 1; congr 1; lia
   rw [e]
   simp only [Rat.natCast_mul, Rat.natCast_add]
   grind
@@ -80,9 +80,9 @@ theorem sqrtNoTie_E_bounds {x : Rat} (hx : 0 < x) :
   have hL := Rat'.log2_spec hx
   rw [Int.fdiv_eq_ediv_of_nonneg _ (by decide)]
   constructor
-  · exact Rat.le_trans (two_zpow_le (by omega)) hL.1
-  · have := two_zpow_le (a := Rat'.log2 x / 2 * 2 + 2) (b := 2 * (Rat'.log2 x / 2) + 2) (by omega)
-    have := two_zpow_le (a := Rat'.log2 x + 1) (b := 2 * (Rat'.log2 x / 2) + 2) (by omega)
+  · exact Rat.le_trans (two_zpow_le (by lia)) hL.1
+  · have := two_zpow_le (a := Rat'.log2 x / 2 * 2 + 2) (b := 2 * (Rat'.log2 x / 2) + 2) (by lia)
+    have := two_zpow_le (a := Rat'.log2 x + 1) (b := 2 * (Rat'.log2 x / 2) + 2) (by lia)
     grind
 
 /-- **No tie in the square root.**  Let `x = s · 2^qexp` be a positive value
@@ -106,27 +106,27 @@ theorem sqrtNoTie_core (f : Format) {s : Nat} {qexp : Int} (hs : 0 < s)
   rw [sqrtNoTie_midpoint] at h
   generalize hc : (2 * k + 1) * (2 * k + 1) = c at h
   have hodd : c % 2 = 1 := by
-    subst hc; rw [Nat.mul_mod, show (2 * k + 1) % 2 = 1 by omega]
+    subst hc; rw [Nat.mul_mod, show (2 * k + 1) % 2 = 1 by lia]
   obtain ⟨hab, hle⟩ := sqrtNoTie_two_adic hodd h
-  have hemin : f.emin ≤ 1 := by unfold Format.emin; omega
+  have hemin : f.emin ≤ 1 := by unfold Format.emin; lia
   have case1 : Q ≤ E - f.fracBits → False := by
     intro hQE
     have hc4 : c < 2 ^ (2 * f.fracBits + 2) :=
-      Nat.lt_of_le_of_lt hle (Nat.lt_of_lt_of_le hsig (Nat.pow_le_pow_right (by decide) (by omega)))
+      Nat.lt_of_le_of_lt hle (Nat.lt_of_lt_of_le hsig (Nat.pow_le_pow_right (by decide) (by lia)))
     have h1 : (c : Rat) * 2 ^ (2 * Q - 2) < ((2 ^ (2 * f.fracBits + 2) : Nat) : Rat) * 2 ^ (2 * Q - 2) :=
       Rat.mul_lt_mul_of_pos_right (by exact_mod_cast hc4) (two_zpow_pos _)
     rw [← two_zpow_natCast, ← two_zpow_add] at h1
     have h2 : (2 : Rat) ^ (((2 * f.fracBits + 2 : Nat) : Int) + (2 * Q - 2)) ≤ 2 ^ (2 * E) :=
-      two_zpow_le (by omega)
+      two_zpow_le (by lia)
     have := hE.1
     rw [h] at this
     grind
   rcases hQ with hQ | hQ
   · unfold Format.quantumExp at hQ
     by_cases hEm : f.emin ≤ E
-    · exact case1 (by omega)
-    · omega
-  · exact case1 (by omega)
+    · exact case1 (by lia)
+    · lia
+  · exact case1 (by lia)
 
 variable {f : Format}
 
@@ -158,9 +158,9 @@ theorem sqrtNoTie_value {be m : Nat} (hv : (Value.finite false be m : Value f).V
   have hsig : (Value.finite false be m : Value f).sig < 2 ^ (f.fracBits + 1) := by
     have := hv.2
     rw [Nat.pow_succ]
-    unfold Value.sig; split <;> omega
+    unfold Value.sig; split <;> lia
   have hq : f.emin - f.fracBits ≤ (Value.finite false be m : Value f).qexp := by
-    unfold Value.qexp Format.emin; omega
+    unfold Value.qexp Format.emin; lia
   show x ≠ ((Nat.sqrt (x / (2 : Rat) ^ (2 * Q)).floor.toNat : Rat) * 2 ^ Q +
       ((Nat.sqrt (x / (2 : Rat) ^ (2 * Q)).floor.toNat : Rat) + 1) * 2 ^ Q) / 2 *
       (((Nat.sqrt (x / (2 : Rat) ^ (2 * Q)).floor.toNat : Rat) * 2 ^ Q +
@@ -242,9 +242,9 @@ theorem sqrt_nearest_lo_lt {x : Rat} (hx : 0 < x) (Q : Int) :
     have : ((m * m : Nat) : Rat) ≤ ((n.toNat : Nat) : Rat) := by exact_mod_cast hm
     rw [← Rat.intCast_natCast n.toNat, Int.toNat_of_nonneg hfl, Rat.natCast_mul] at this
     exact Rat.le_trans this hfl2
-  have h2Q : (2 : Rat) ^ (2 * Q) = 2 ^ Q * 2 ^ Q := by rw [← two_zpow_add]; congr 1; omega
+  have h2Q : (2 : Rat) ^ (2 * Q) = 2 ^ Q * 2 ^ Q := by rw [← two_zpow_add]; congr 1; lia
   have h2E : (2 : Rat) ^ (2 * E + 2) = 2 ^ (E + 1) * 2 ^ (E + 1) := by
-    rw [← two_zpow_add]; congr 1; omega
+    rw [← two_zpow_add]; congr 1; lia
   have hQp := two_zpow_pos Q
   have hlo : (m : Rat) * 2 ^ Q * ((m : Rat) * 2 ^ Q) ≤ x := by
     have := Rat.mul_le_mul_of_nonneg_right hmR (Rat.le_of_lt (two_zpow_pos (2 * Q)))
@@ -275,17 +275,17 @@ theorem sqrt_nearest_noHalf (f : Format) {E Q : Int} (k : Nat)
   generalize hQ'd : f.quantumExp L = Q' at hh
   generalize ht : (r / 2 ^ Q').floor.toNat = t at hh
   have e2 : (2 : Rat) ^ Q' = 2 * 2 ^ (Q' - 1) := by
-    rw [show Q' = 1 + (Q' - 1) by omega, two_zpow_add]
-    simp only [show 1 + (Q' - 1) - 1 = Q' - 1 by omega]; rfl
+    rw [show Q' = 1 + (Q' - 1) by lia, two_zpow_add]
+    simp only [show 1 + (Q' - 1) - 1 = Q' - 1 by lia]; rfl
   have hrt : r = ((2 * t + 1 : Nat) : Rat) * 2 ^ (Q' - 1) := by
     have h1 : r = r / 2 ^ Q' * 2 ^ Q' := (Rat.div_mul_cancel (two_zpow_ne_zero _)).symm
     have h2 : r / 2 ^ Q' = (t : Rat) + 1 / 2 := by grind
     rw [h1, h2, e2]; simp only [Rat.natCast_add, Rat.natCast_mul]; grind
-  have hodd : (2 * t + 1) % 2 = 1 := by omega
+  have hodd : (2 * t + 1) % 2 = 1 := by lia
   obtain ⟨hQQ, -⟩ := sqrtNoTie_two_adic hodd (hr.trans hrt)
   unfold Format.quantumExp at hQ hQ'd
-  have hLE : E + 1 ≤ L := by omega
-  have hQ'L : Q' = L - f.fracBits := by omega
+  have hLE : E + 1 ≤ L := by lia
+  have hQ'L : Q' = L - f.fracBits := by lia
   have hrE : (2 : Rat) ^ (E + 1) ≤ r := Rat.le_trans (two_zpow_le hLE) hL.1
   -- `r` is a power of two
   have hpow : ∃ c : Int, r = ((1 : Nat) : Rat) * 2 ^ c := by
@@ -293,35 +293,35 @@ theorem sqrt_nearest_noHalf (f : Format) {E Q : Int} (k : Nat)
     by_cases hQE : Q ≤ E + 1
     · refine ⟨E + 1, ?_⟩
       have e : (2 : Rat) ^ (E + 1) = ((2 ^ (E + 1 - Q).toNat : Nat) : Rat) * 2 ^ Q := by
-        rw [two_zpow_toNat (by omega), ← two_zpow_add]; congr 1; omega
+        rw [two_zpow_toNat (by lia), ← two_zpow_add]; congr 1; lia
       rw [e, ← hr] at hrE
       rw [e, ← hr] at hlt
       have hk1 : 2 ^ (E + 1 - Q).toNat ≤ k := by
         false_or_by_contra; rename_i hc
-        have : (k : Rat) < ((2 ^ (E + 1 - Q).toNat : Nat) : Rat) := by exact_mod_cast (by omega : k < _)
+        have : (k : Rat) < ((2 ^ (E + 1 - Q).toNat : Nat) : Rat) := by exact_mod_cast (by lia : k < _)
         have := Rat.mul_lt_mul_of_pos_right this hQp
         grind
       have hk2 : k < 2 ^ (E + 1 - Q).toNat + 1 := by
         have : (k : Rat) * 2 ^ Q < ((2 ^ (E + 1 - Q).toNat + 1 : Nat) : Rat) * 2 ^ Q := by
           rw [Rat.natCast_add]; grind
         exact_mod_cast (Rat.mul_lt_mul_right hQp).1 this
-      have hk : k = 2 ^ (E + 1 - Q).toNat := by omega
+      have hk : k = 2 ^ (E + 1 - Q).toNat := by lia
       rw [← hr, hk, ← e]; simp
     · refine ⟨Q, ?_⟩
-      have h1 : (2 : Rat) ^ (E + 1) < 2 ^ Q := two_zpow_lt (by omega)
+      have h1 : (2 : Rat) ^ (E + 1) < 2 ^ Q := two_zpow_lt (by lia)
       have hk2 : k < 2 := by
         have : (k : Rat) * 2 ^ Q < ((2 : Nat) : Rat) * 2 ^ Q := by
           rw [← hr] at hlt; simp only [Rat.natCast_ofNat]; grind
         exact_mod_cast (Rat.mul_lt_mul_right hQp).1 this
       have hk0 : k ≠ 0 := by
         rintro rfl; rw [← hr] at hr0; simp at hr0
-      have hk : k = 1 := by omega
+      have hk : k = 1 := by lia
       rw [← hr, hk]
   obtain ⟨c, hc⟩ := hpow
   obtain ⟨-, h1⟩ := sqrtNoTie_two_adic hodd (hc.symm.trans hrt)
-  have ht0 : t = 0 := by omega
+  have ht0 : t = 0 := by lia
   rw [ht0, hQ'L] at hrt
-  have : (2 : Rat) ^ (L - f.fracBits - 1) < 2 ^ L := two_zpow_lt (by omega)
+  have : (2 : Rat) ^ (L - f.fracBits - 1) < 2 ^ L := two_zpow_lt (by lia)
   simp at hrt
   grind
 

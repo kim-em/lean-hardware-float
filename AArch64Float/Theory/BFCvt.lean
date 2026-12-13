@@ -93,9 +93,9 @@ theorem tiny32 (s : Bool) (be m : Nat) (hm : m < 2 ^ 23) :
   · simp only [hb, iff_false, Rat.not_lt]
     rw [Value.sig_finite_pos _ _ hb, Value.qexp_finite_pos _ _ hb, hfb, hbias]
     have h1 : ((2 ^ 23 : Nat) : Rat) ≤ ((2 ^ 23 + m : Nat) : Rat) := by
-      exact_mod_cast (show 2 ^ 23 ≤ 2 ^ 23 + m by omega)
+      exact_mod_cast (show 2 ^ 23 ≤ 2 ^ 23 + m by lia)
     have h2 : (2 : Rat) ^ (-149 : Int) ≤ 2 ^ ((be : Int) - 127 - 23) :=
-      two_zpow_le_two_zpow (by omega)
+      two_zpow_le_two_zpow (by lia)
     have h3 := Rat.mul_le_mul_of_nonneg_right h1 (Rat.le_of_lt (two_zpow_pos ((be : Int) - 127 - 23)))
     have h4 := Rat.mul_le_mul_of_nonneg_left h2 (show (0 : Rat) ≤ ((2 ^ 23 : Nat) : Rat) by exact_mod_cast Nat.zero_le _)
     rw [← two_zpow_natCast, ← two_zpow_add] at h4
@@ -147,7 +147,7 @@ theorem round_bf16_no_overflow (rm : RoundingMode) {q : Rat} (hq : q.abs < (2 : 
     obtain ⟨l1, _⟩ := Rat'.log2_spec (Grid.abs_pos_of_ne h0)
     have hL : Rat'.log2 q.abs < -126 := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt l1 hq)
     have hQ : Format.bfloat16.quantumExp (Rat'.log2 q.abs) = -133 := by
-      unfold Format.quantumExp; simp [Format.emin, Format.bias, Format.fracBits, Format.bfloat16]; omega
+      unfold Format.quantumExp; simp [Format.emin, Format.bias, Format.fracBits, Format.bfloat16]; lia
     rw [hQ]
     have hmq : Format.bfloat16.maxQuantumExp = 120 := by decide
     split <;> split <;> (try split) <;> first | rfl | (exfalso; simp_all) | simp_all
@@ -280,7 +280,7 @@ theorem bfcvt_finite (env : Env) (a : Bits Format.binary32) {s : Bool} {be m : N
   have hm23 : m < 2 ^ 23 := hm ▸ frac_lt32 a
   have hsig : (Value.finite s be m : Value Format.binary32).sig ≠ 0 := by
     have : 0 < 2 ^ Format.binary32.fracBits := Nat.two_pow_pos _
-    unfold Value.sig; split <;> omega
+    unfold Value.sig; split <;> lia
   have hq := rat_ne_zero_of_sig hsig
   have htiny : isTinyWith .beforeRounding Format.bfloat16 env.mode (Value.finite s be m : Value Format.binary32).rat
       = (be == 0) := by
@@ -345,8 +345,8 @@ theorem bfcvt_eq_cases (env : Env) (a : Bits Format.binary32) :
           intro ⟨h1, h2⟩
           apply h ⟨h1, ?_⟩
           simp only [Bits.isSubnormal, hd, Value.isSubnormal, Value.cls]
-          simp [h2]; omega
-        rw [bfcvt_finite env a hd (by omega) hf, hd]
+          simp [h2]; lia
+        rw [bfcvt_finite env a hd (by lia) hf, hd]
     | inf s => rw [bfcvt_noflush env a h, hd]
     | nan s m => rw [bfcvt_noflush env a h, hd]
 
@@ -402,11 +402,11 @@ theorem bfcvt_underflow (env : Env) (a : Bits Format.binary32) :
       · rw [ite_eq_right h0]
         cases hz : env.fz
         · by_cases hb : be = 0
-          · have hm : m ≠ 0 := by omega
+          · have hm : m ≠ 0 := by lia
             simp [hb, hm]
           · simp [hb]
         · have hb : be ≠ 0 := by
-            intro hb; apply h ⟨hz, ?_⟩; rw [hsub]; simp only [decide_eq_true_eq]; omega
+            intro hb; apply h ⟨hz, ?_⟩; rw [hsub]; simp only [decide_eq_true_eq]; lia
           simp [hb]
     | inf s => simp
     | nan s m => simp [convertNaN]

@@ -89,7 +89,7 @@ theorem mul_compress (mx my : Nat) (hx0 : 0 < mx) (hy0 : 0 < my) (hx : mx < 2 ^ 
   rw [scale_fst, scale_snd]
   generalize hs : k - (k + ((Nat.log2 mx + Nat.log2 my : Nat) : Int) - 60) = s
   have e : 2 ^ (62 - Nat.log2 mx) * 2 ^ (62 - Nat.log2 my) * 2 ^ (-s).toNat = 2 ^ s.toNat * 2 ^ 64 := by
-    rw [← Nat.pow_add, ← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
+    rw [← Nat.pow_add, ← Nat.pow_add, ← Nat.pow_add]; congr 1; lia
   calc mx * 2 ^ (62 - Nat.log2 mx) * (my * 2 ^ (62 - Nat.log2 my)) * (1 * 2 ^ (-s).toNat)
       = mx * my * (2 ^ (62 - Nat.log2 mx) * 2 ^ (62 - Nat.log2 my) * 2 ^ (-s).toNat) := by grind
     _ = mx * my * 2 ^ s.toNat * 2 ^ 64 := by rw [e]; grind
@@ -128,13 +128,13 @@ theorem mulFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
     (fracU (Consts.of f) b.toNat.toUInt64) = mb at hmy hmyl ⊢
   have hx0 : 0 < ma.toNat := hmx ▸ sig_pos_of_nz _ _ _ hza
   have hy0 : 0 < mb.toNat := hmy ▸ sig_pos_of_nz _ _ _ hzb
-  obtain ⟨nx, nx1, nx2, nx3⟩ := norm62_toNat ma hx0 (by omega)
-  obtain ⟨ny, ny1, ny2, ny3⟩ := norm62_toNat mb hy0 (by omega)
+  obtain ⟨nx, nx1, nx2, nx3⟩ := norm62_toNat ma hx0 (by lia)
+  obtain ⟨ny, ny1, ny2, ny3⟩ := norm62_toNat mb hy0 (by lia)
   have hP := U128.mul64_toNat (norm62 ma) (norm62 mb)
   have hPlo : 2 ^ 124 ≤ (norm62 ma).toNat * (norm62 mb).toNat := by
     have := Nat.mul_le_mul nx1 ny1; exact Nat.le_trans (by decide) this
   have hPhi : (norm62 ma).toNat * (norm62 mb).toNat < 2 ^ 126 := by
-    have := Nat.mul_lt_mul_of_lt_of_le nx2 (Nat.le_of_lt ny2) (by omega)
+    have := Nat.mul_lt_mul_of_lt_of_le nx2 (Nat.le_of_lt ny2) (by lia)
     exact Nat.lt_of_lt_of_le this (by decide)
   have hS := U128.shrSticky_toNat (U128.mul64 (norm62 ma) (norm62 mb)) 64
   rw [hP] at hS
@@ -143,23 +143,23 @@ theorem mulFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
     (Nat.le_div_iff_mul_le (Nat.two_pow_pos _)).2 (Nat.le_trans (by decide) hPlo)
   have ht2 : (norm62 ma).toNat * (norm62 mb).toNat / 2 ^ 64 < 2 ^ 62 :=
     (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).2 (Nat.lt_of_lt_of_le hPhi (by decide))
-  have hc := U128.lo_toNat_of_lt _ (show _ < 2 ^ 64 by rw [hS]; omega)
+  have hc := U128.lo_toNat_of_lt _ (show _ < 2 ^ 64 by rw [hS]; lia)
   rw [hS] at hc
   generalize (U128.shrSticky (U128.mul64 (norm62 ma) (norm62 mb)) 64).lo = c at hc ⊢
-  have hcl : 2 ^ 60 ≤ c.toNat := by omega
-  have hcu : c.toNat < 2 ^ 63 := by omega
-  rw [nx, ny, mul_compress _ _ hx0 hy0 (by omega) (by omega)
+  have hcl : 2 ^ 60 ≤ c.toNat := by lia
+  have hcu : c.toNat < 2 ^ 63 := by lia
+  rw [nx, ny, mul_compress _ _ hx0 hy0 (by lia) (by lia)
     (qexpU (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64) +
       qexpU (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64))] at hc
   have hcore := roundCoreWith_eqP P f hf rm (a.sign != b.sign)
     c (qexpU (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64) +
       qexpU (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) +
-      (((log2U ma).toNat + (log2U mb).toNat : Nat) : Int) - 60) (by omega) hcu
+      (((log2U ma).toNat + (log2U mb).toNat : Nat) : Int) - 60) (by lia) hcu
   simp only [toNat_log2U] at hcore ⊢
   rw [← roundBitsP_of_rto P f rm _ (ma.toNat * mb.toNat) 1 c.toNat _ _ Nat.one_pos
-    (by have := hf.p3; omega) hc (Or.inl (by
-      have : 2 ^ (f.p + 1) ≤ 2 ^ 60 := Nat.pow_le_pow_right (by decide) (by have := hf.p53; omega)
-      omega))] at hcore
+    (by have := hf.p3; lia) hc (Or.inl (by
+      have : 2 ^ (f.p + 1) ≤ 2 ^ 60 := Nat.pow_le_pow_right (by decide) (by have := hf.p53; lia)
+      lia))] at hcore
   rw [← hcore]
 
 /-- **Multiplication under any policy with lawful NaN rules**: `mulUP` is

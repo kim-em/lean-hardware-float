@@ -47,9 +47,9 @@ theorem scale_eq (n d : Nat) (s : Int) :
     scale n d s = (n * 2 ^ s.toNat, d * 2 ^ (-s).toNat) := by
   unfold scale
   split
-  · rename_i h; have : (-s).toNat = 0 := by omega
+  · rename_i h; have : (-s).toNat = 0 := by lia
     simp [this]
-  · rename_i h; have : s.toNat = 0 := by omega
+  · rename_i h; have : s.toNat = 0 := by lia
     simp [this]
 
 theorem scale_fst (n d : Nat) (s : Int) : (scale n d s).1 = n * 2 ^ s.toNat := by
@@ -80,7 +80,7 @@ theorem roundDiv_mul_mul (rm : RoundingMode) (neg : Bool) (N D a : Nat) (ha : 0 
   · rw [Nat.mul_mod_mul_right]; constructor
     · intro h; rcases Nat.mul_eq_zero.1 h with h | h
       · exact h
-      · omega
+      · lia
     · intro h; simp [h]
 
 /-- `roundDiv` depends only on the ratio. -/
@@ -112,7 +112,7 @@ theorem rto_even (N D K : Nat) (hD : 0 < D) (hK : K % 2 = 0) :
   have hlt : N < K * D ↔ N / D < K := (Nat.div_lt_iff_lt_mul hD).symm
   rw [rto_eq]
   constructor
-  · rw [hlt]; split <;> omega
+  · rw [hlt]; split <;> lia
   · constructor
     · intro h
       have h1 : N / D = K := by rw [h, Nat.mul_div_cancel _ hD]
@@ -123,28 +123,28 @@ theorem rto_even (N D K : Nat) (hD : 0 < D) (hK : K % 2 = 0) :
       · rename_i hc
         rcases hc with hc | hc
         · grind
-        · omega
-      · omega
+        · lia
+      · lia
 
 theorem succ_div_of_even (t s : Nat) (hs : 1 ≤ s) (ht : t % 2 = 0) :
     (t + 1) / 2 ^ s = t / 2 ^ s := by
   have hS : 0 < 2 ^ s := Nat.two_pow_pos s
   have hSe : 2 ^ s % 2 = 0 := by
-    obtain ⟨s', rfl⟩ : ∃ s', s = s' + 1 := ⟨s - 1, by omega⟩
+    obtain ⟨s', rfl⟩ : ∃ s', s = s' + 1 := ⟨s - 1, by lia⟩
     rw [Nat.pow_succ]; simp
   have e := Nat.div_add_mod t (2 ^ s)
   have hu := Nat.mod_lt t hS
   -- the remainder is even, hence at most `2^s - 2`
   have hue : t % 2 ^ s % 2 = 0 := by
     have : t % 2 = (t % 2 ^ s) % 2 := by
-      obtain ⟨s', rfl⟩ : ∃ s', s = s' + 1 := ⟨s - 1, by omega⟩
+      obtain ⟨s', rfl⟩ : ∃ s', s = s' + 1 := ⟨s - 1, by lia⟩
       rw [Nat.pow_succ, Nat.mod_mul_left_mod]
-    omega
+    lia
   apply Nat.div_eq_of_lt_le
-  · have := Nat.div_mul_le_self t (2 ^ s); omega
+  · have := Nat.div_mul_le_self t (2 ^ s); lia
   · rw [Nat.add_mul, Nat.one_mul]
     have : t / 2 ^ s * 2 ^ s = 2 ^ s * (t / 2 ^ s) := Nat.mul_comm _ _
-    omega
+    lia
 
 /-- **Sticky compression.**  Rounding `N / (D · 2^s)` with `s ≥ 2` equals
 rounding `c / 2^s`, `c` the round-to-odd of `N / D`, in every mode. -/
@@ -154,15 +154,15 @@ theorem roundDiv_compress (rm : RoundingMode) (neg : Bool) (N D s : Nat) (hD : 0
   have hS : 0 < 2 ^ s := Nat.two_pow_pos s
   have hDS : 0 < D * 2 ^ s := Nat.mul_pos hD hS
   have hSe : 2 ^ s = 2 * 2 ^ (s - 1) := by
-    rw [← Nat.pow_succ']; congr 1; omega
+    rw [← Nat.pow_succ']; congr 1; lia
   have hS1e : 2 ^ (s - 1) % 2 = 0 := by
-    rw [show s - 1 = (s - 2) + 1 by omega, Nat.pow_succ]; simp
+    rw [show s - 1 = (s - 2) + 1 by lia, Nat.pow_succ]; simp
   -- the truncated quotients agree
   have hT : N / (D * 2 ^ s) = rto N D / 2 ^ s := by
     rw [← Nat.div_div_eq_div_mul, rto_eq]
     split
     · rfl
-    · rename_i h; exact (succ_div_of_even _ _ (by omega) (by omega)).symm
+    · rename_i h; exact (succ_div_of_even _ _ (by lia) (by lia)).symm
   have ⟨a1, a2, a3⟩ := half_iff N (D * 2 ^ s) hDS
   have ⟨b1, b2, b3⟩ := half_iff (rto N D) (2 ^ s) hS
   rw [← hT] at b1 b2 b3
@@ -179,9 +179,9 @@ theorem roundDiv_compress (rm : RoundingMode) (neg : Bool) (N D s : Nat) (hD : 0
   have eT : T * (D * 2 ^ s) = T * 2 ^ s * D := by grind
   apply roundDiv_congr
   · exact hT
-  · rw [a1, b1, eK, eK']; have := hK.1; omega
+  · rw [a1, b1, eK, eK']; have := hK.1; lia
   · rw [a2, b2, eK, eK']
-    have h1 := hK.1; have h2 := hK.2; omega
+    have h1 := hK.1; have h2 := hK.2; lia
   · rw [a3, b3, eT]; exact hK0.2
 
 /-- Round-to-odd composes: rounding to odd at a coarser quantum after
@@ -193,9 +193,9 @@ theorem rto_rto (N D s : Nat) (hD : 0 < D) (hs : 1 ≤ s) :
     rw [← Nat.div_div_eq_div_mul, rto_eq]
     split
     · rfl
-    · rename_i h; exact (succ_div_of_even _ _ hs (by omega)).symm
+    · rename_i h; exact (succ_div_of_even _ _ hs (by lia)).symm
   have hSe : 2 ^ s % 2 = 0 := by
-    rw [show s = (s - 1) + 1 by omega, Nat.pow_succ]; simp
+    rw [show s = (s - 1) + 1 by lia, Nat.pow_succ]; simp
   have ⟨_, _, a3⟩ := half_iff N (D * 2 ^ s) (Nat.mul_pos hD hS)
   have ⟨_, _, b3⟩ := half_iff (rto N D) (2 ^ s) hS
   have hK0 := rto_even N D (N / (D * 2 ^ s) * 2 ^ s) hD (by rw [Nat.mul_mod, hSe]; simp)
@@ -244,7 +244,7 @@ theorem scale_ratio (n d : Nat) (a : Int) (b : Nat) :
       (scale n d a).1 * (scale n d (a - b)).2 := by
   simp only [scale_eq]
   have e : 2 ^ (a - b).toNat * (2 ^ (-a).toNat * 2 ^ b) = 2 ^ a.toNat * 2 ^ (-(a - b)).toNat := by
-    rw [← Nat.pow_add, ← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
+    rw [← Nat.pow_add, ← Nat.pow_add, ← Nat.pow_add]; congr 1; lia
   calc n * 2 ^ (a - b).toNat * (d * 2 ^ (-a).toNat * 2 ^ b)
       = n * d * (2 ^ (a - b).toNat * (2 ^ (-a).toNat * 2 ^ b)) := by grind
     _ = n * d * (2 ^ a.toNat * 2 ^ (-(a - b)).toNat) := by rw [e]
@@ -257,19 +257,19 @@ theorem scale_pos_fst {n d : Nat} (s : Int) (hn : 0 < n) : 0 < (scale n d s).1 :
 
 theorem log2_c (c : Nat) (j : Int) (hc : 0 < c) : log2 c 1 j = (Nat.log2 c : Int) + j := by
   rw [log2_iff c 1 j _ hc Nat.one_pos]
-  have e : j - ((Nat.log2 c : Int) + j) = -((Nat.log2 c : Nat) : Int) := by omega
+  have e : j - ((Nat.log2 c : Int) + j) = -((Nat.log2 c : Nat) : Int) := by lia
   rw [e, scale_eq]
   have h1 := Nat.log2_self_le (Nat.ne_of_gt hc)
   have h2 := @Nat.lt_log2_self c
   simp only [Int.toNat_neg_natCast, Nat.pow_zero, Nat.mul_one, Int.neg_neg, Int.toNat_natCast,
     Nat.one_mul]
   rw [Nat.pow_succ] at h2
-  omega
+  lia
 
 theorem rtoAt_pos {n d : Nat} {s : Int} (hd : 0 < d) {K : Nat} (hK : 1 ≤ K) (h : K ≤ rtoAt n d s) :
     0 < n := by
   rcases Nat.eq_zero_or_pos n with h0 | h0
-  · subst h0; unfold rtoAt at h; rw [rto_eq] at h; simp [scale_eq] at h; omega
+  · subst h0; unfold rtoAt at h; rw [rto_eq] at h; simp [scale_eq] at h; lia
   · exact h0
 
 /-- Requantizing the reference rounding: with `c = rtoAt n d (k - j)` and
@@ -279,8 +279,8 @@ theorem roundDiv_requant (rm : RoundingMode) (neg : Bool) (n d : Nat) (k j : Int
     roundDiv rm neg (scale n d (k - (j + s))).1 (scale n d (k - (j + s))).2 =
       roundDiv rm neg (scale (rtoAt n d (k - j)) 1 (j - (j + s))).1
         (scale (rtoAt n d (k - j)) 1 (j - (j + s))).2 := by
-  have e1 : k - (j + s) = (k - j) - (s : Int) := by omega
-  have e2 : j - (j + s) = -(s : Int) := by omega
+  have e1 : k - (j + s) = (k - j) - (s : Int) := by lia
+  have e2 : j - (j + s) = -(s : Int) := by lia
   rw [e1, e2]
   have hD0 := scale_den_pos n d (k - j) hd
   rw [roundDiv_ratio rm neg (scale_den_pos n d _ hd) (Nat.mul_pos hD0 (Nat.two_pow_pos s))
@@ -295,20 +295,20 @@ theorem log2_rto (n d : Nat) (k j : Int) (hd : 0 < d) (hc : 2 ≤ rtoAt n d (k -
     log2 n d k = (Nat.log2 (rtoAt n d (k - j)) : Int) + j := by
   have hn := rtoAt_pos hd (by decide) hc
   generalize hcdef : rtoAt n d (k - j) = c at hc ⊢
-  have hc0 : 0 < c := by omega
+  have hc0 : 0 < c := by lia
   have hL : 1 ≤ Nat.log2 c := (Nat.le_log2 (Nat.ne_of_gt hc0)).2 (by simpa using hc)
   rw [log2_iff n d k _ hn hd]
-  have e : k - ((Nat.log2 c : Int) + j) = (k - j) - ((Nat.log2 c : Nat) : Int) := by omega
+  have e : k - ((Nat.log2 c : Int) + j) = (k - j) - ((Nat.log2 c : Nat) : Int) := by lia
   rw [e]
   have hr := scale_ratio n d (k - j) (Nat.log2 c)
   have hD0 := scale_den_pos n d (k - j) hd
   have hDE := scale_den_pos n d (k - j - (Nat.log2 c : Nat)) hd
   have hev : ∀ L : Nat, 1 ≤ L → 2 ^ L % 2 = 0 := fun L hL => by
-    rw [show L = (L - 1) + 1 by omega, Nat.pow_succ]; simp
+    rw [show L = (L - 1) + 1 by lia, Nat.pow_succ]; simp
   have k1 := rto_even (scale n d (k - j)).1 (scale n d (k - j)).2 (2 ^ Nat.log2 c) hD0
-    (hev _ (by omega))
+    (hev _ (by lia))
   have k2 := rto_even (scale n d (k - j)).1 (scale n d (k - j)).2 (2 ^ (Nat.log2 c + 1)) hD0
-    (hev _ (by omega))
+    (hev _ (by lia))
   have hcd : rto (scale n d (k - j)).1 (scale n d (k - j)).2 = c := hcdef
   rw [hcd] at k1 k2
   have l1 := Nat.log2_self_le (Nat.ne_of_gt hc0)
@@ -319,15 +319,15 @@ theorem log2_rto (n d : Nat) (k j : Int) (hd : 0 < d) (hc : 2 ≤ rtoAt n d (k -
   generalize (scale n d (k - j)).2 = D at hr k1 k2 hD0
   generalize Nat.log2 c = L at k1 k2 l1 l2 hr
   have i1 : 2 ^ L * D ≤ N := by
-    false_or_by_contra; rename_i h; have := k1.1.1 (by omega); omega
+    false_or_by_contra; rename_i h; have := k1.1.1 (by lia); lia
   have i2 : N < 2 ^ (L + 1) * D := by
     false_or_by_contra; rename_i h
     rcases Nat.lt_or_eq_of_le (Nat.le_of_not_lt h) with h | h
     · have := (k1.1.1)
       -- N > 2^(L+1) D ⇒ c ≥ 2^(L+1)
-      have h' : ¬ c < 2 ^ (L + 1) := fun h'' => by have := k2.1.2 h''; omega
-      omega
-    · have := k2.2.1 h.symm; omega
+      have h' : ¬ c < 2 ^ (L + 1) := fun h'' => by have := k2.1.2 h''; lia
+      lia
+    · have := k2.2.1 h.symm; lia
   rw [Nat.pow_succ] at i2
   -- transport along the ratio N' (D 2^L) = N D'
   constructor
@@ -347,7 +347,7 @@ theorem round_rto (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k j
   have hn := rtoAt_pos hd (Nat.one_le_two_pow) hc
   -- the binade
   have hE := log2_rto n d k j hd
-    (Nat.le_trans (Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ f.p + 1 by omega)) hc)
+    (Nat.le_trans (Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ f.p + 1 by lia)) hc)
   generalize hcdef : rtoAt n d (k - j) = c at hc hE
   have hc0 : 0 < c := Nat.lt_of_lt_of_le (Nat.two_pow_pos _) hc
   have hL : f.p + 1 ≤ Nat.log2 c := (Nat.le_log2 (Nat.ne_of_gt hc0)).2 hc
@@ -355,11 +355,11 @@ theorem round_rto (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k j
   -- both quanta are at least two bits above `j`
   have hQ : ∃ s : Nat, 2 ≤ s ∧ f.quantumExp ((Nat.log2 c : Int) + j) = j + s :=
     ⟨(f.quantumExp ((Nat.log2 c : Int) + j) - j).toNat, by
-      unfold Format.quantumExp Format.fracBits; omega, by
-      unfold Format.quantumExp Format.fracBits; omega⟩
+      unfold Format.quantumExp Format.fracBits; lia, by
+      unfold Format.quantumExp Format.fracBits; lia⟩
   have hQu : ∃ s : Nat, 2 ≤ s ∧ (Nat.log2 c : Int) + j - f.fracBits = j + s :=
-    ⟨((Nat.log2 c : Int) - f.fracBits).toNat, by unfold Format.fracBits; omega,
-      by unfold Format.fracBits; omega⟩
+    ⟨((Nat.log2 c : Int) - f.fracBits).toNat, by unfold Format.fracBits; lia,
+      by unfold Format.fracBits; lia⟩
   obtain ⟨s, hs, hsQ⟩ := hQ
   obtain ⟨su, hsu, hsQu⟩ := hQu
   have r1 := roundDiv_requant rm neg n d k j s hd hs
@@ -381,7 +381,7 @@ theorem val_of_exact (neg : Bool) (n d c : Nat) (k j : Int)
   rw [Rat.mul_assoc, Rat.mul_assoc]; congr 1
   rw [show ((c : Nat) : Rat) / ((1 : Nat) : Rat) = c by grind, hv, Rat.mul_assoc,
     ← RatPow.two_zpow_add]
-  congr 2; omega
+  congr 2; lia
 
 /-- An exact compression can have any number of bits. -/
 theorem round_exact (f : Format) (rm : RoundingMode) (neg : Bool) (n d c : Nat) (k j : Int)

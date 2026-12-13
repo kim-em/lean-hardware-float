@@ -58,15 +58,15 @@ def exactBits (f : Format) (q : Rat) : Bits f := (roundBits f .nearestEven q).1
 theorem emin_nonpos (hf : f.WF) : f.emin ≤ 0 := by
   unfold Format.emin Format.bias
   unfold Format.WF at hf
-  have : 2 ^ 1 ≤ 2 ^ (f.e - 1) := Nat.pow_le_pow_right (by decide) (by omega)
-  omega
+  have : 2 ^ 1 ≤ 2 ^ (f.e - 1) := Nat.pow_le_pow_right (by decide) (by lia)
+  lia
 
 /-- `a · 2^k` is representable when `a ≤ 2^p`, `0 ≤ k` and `p + k ≤ emax`. -/
 theorem representable_natMul (hf : f.WF) {a k : Nat} (ha : a ≤ 2 ^ f.p)
     (hk : (f.p : Int) + k ≤ f.emax) : Representable f ((a * 2 ^ k : Nat) : Rat) := by
   have hQ : f.minQuantumExp ≤ (k : Int) := by
     have := emin_nonpos hf
-    unfold Format.minQuantumExp; omega
+    unfold Format.minQuantumExp; lia
   have hq : ((a * 2 ^ k : Nat) : Rat) = (a : Rat) * 2 ^ (k : Int) := by
     rw [Rat.natCast_mul, two_zpow_natCast]
   rw [hq]
@@ -101,7 +101,7 @@ theorem exactBits_facts (hf : f.WF) {q : Rat} (hrep : Representable f q) (hq : 1
     rw [Value.toRat?_finite, Value.qexp_finite_zero, Value.sig_finite_zero, Option.some.injEq] at h3
     have hm : m < 2 ^ f.fracBits := hv.2
     have hlt : (m : Rat) * 2 ^ f.minQuantumExp < (2 : Rat) ^ f.emin := by
-      have : f.emin = f.minQuantumExp + (f.fracBits : Nat) := by unfold Format.minQuantumExp; omega
+      have : f.emin = f.minQuantumExp + (f.fracBits : Nat) := by unfold Format.minQuantumExp; lia
       rw [this, two_zpow_add, two_zpow_natCast f.fracBits, Rat.mul_comm (2 ^ f.minQuantumExp)]
       exact Rat.mul_lt_mul_of_pos_right (Rat.natCast_lt_natCast.mpr hm) (two_zpow_pos _)
     have hle : (2 : Rat) ^ f.emin ≤ 1 := two_zpow_le_two_zpow (j := f.emin) (k := 0) (emin_nonpos hf)
@@ -197,7 +197,7 @@ theorem clinger_core (f : Format) (hf : f.WF) (rm : RoundingMode) {m k : Nat} (h
       else Spec.div f rm (exactBits f (m : Rat)) (exactBits f ((10 ^ k : Nat) : Rat))) =
       ofDecimal f rm m e := by
   have hrm : Representable f (m : Rat) := by
-    have := representable_natMul hf (k := 0) hmp (by have := emin_nonpos hf; unfold Format.emin at this; omega)
+    have := representable_natMul hf (k := 0) hmp (by have := emin_nonpos hf; unfold Format.emin at this; lia)
     simpa using this
   have hr10 : Representable f ((10 ^ k : Nat) : Rat) := by
     rw [ten_pow_split]; exact representable_natMul hf h5 hk
@@ -205,9 +205,9 @@ theorem clinger_core (f : Format) (hf : f.WF) (rm : RoundingMode) {m k : Nat} (h
   unfold ofDecimal
   split
   · rename_i h0
-    rw [mul_exactBits hf rm hrm (one_le_natCast hm) hr10 h1, show e = (k : Int) by omega, ten_zpow_natCast]
+    rw [mul_exactBits hf rm hrm (one_le_natCast hm) hr10 h1, show e = (k : Int) by lia, ten_zpow_natCast]
   · rename_i h0
-    rw [div_exactBits hf rm hrm (one_le_natCast hm) hr10 h1, show e = -(k : Int) by omega, Rat.zpow_neg,
+    rw [div_exactBits hf rm hrm (one_le_natCast hm) hr10 h1, show e = -(k : Int) by lia, Rat.zpow_neg,
       ten_zpow_natCast, Rat.div_def]
 
 theorem clinger64_eq (rm : RoundingMode) {m : Nat} {e : Int} {r : BitVec 64 × Flags}
@@ -220,16 +220,16 @@ theorem clinger64_eq (rm : RoundingMode) {m : Nat} {e : Int} {r : BitVec 64 × F
     subst h
     have ha : (F64.ofUInt64With .nearestEven (BitVec.ofNat 64 m)).1 = exactBits Format.binary64 (m : Rat) := by
       unfold F64.ofUInt64With
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by lia)]
       exact ofInt_exactBits _ hm
     have hb : pow10Tab64[e.natAbs]'(by rw [size_pow10Tab64]; exact he) =
         exactBits Format.binary64 ((10 ^ e.natAbs : Nat) : Rat) := by
       simp only [pow10Tab64, Array.getElem_ofFn]
     rw [ha, hb]
     have h5 : 5 ^ e.natAbs ≤ 2 ^ 53 :=
-      Nat.le_trans (Nat.pow_le_pow_right (by decide) (by omega)) (by decide : 5 ^ 22 ≤ 2 ^ 53)
-    exact clinger_core Format.binary64 Format.binary64_wf rm hm (by show m ≤ 2 ^ 53; omega) h5
-      (by show (53 : Int) + e.natAbs ≤ 1023; omega) e rfl
+      Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) (by decide : 5 ^ 22 ≤ 2 ^ 53)
+    exact clinger_core Format.binary64 Format.binary64_wf rm hm (by show m ≤ 2 ^ 53; lia) h5
+      (by show (53 : Int) + e.natAbs ≤ 1023; lia) e rfl
   · simp at h
 
 theorem clinger32_eq (rm : RoundingMode) {m : Nat} {e : Int} {r : BitVec 32 × Flags}
@@ -242,16 +242,16 @@ theorem clinger32_eq (rm : RoundingMode) {m : Nat} {e : Int} {r : BitVec 32 × F
     subst h
     have ha : (F32.ofUInt64With .nearestEven (BitVec.ofNat 64 m)).1 = exactBits Format.binary32 (m : Rat) := by
       unfold F32.ofUInt64With
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by lia)]
       exact ofInt_exactBits _ hm
     have hb : pow10Tab32[e.natAbs]'(by rw [size_pow10Tab32]; exact he) =
         exactBits Format.binary32 ((10 ^ e.natAbs : Nat) : Rat) := by
       simp only [pow10Tab32, Array.getElem_ofFn]
     rw [ha, hb]
     have h5 : 5 ^ e.natAbs ≤ 2 ^ 24 :=
-      Nat.le_trans (Nat.pow_le_pow_right (by decide) (by omega)) (by decide : 5 ^ 10 ≤ 2 ^ 24)
-    exact clinger_core Format.binary32 Format.binary32_wf rm hm (by show m ≤ 2 ^ 24; omega) h5
-      (by show (24 : Int) + e.natAbs ≤ 127; omega) e rfl
+      Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) (by decide : 5 ^ 10 ≤ 2 ^ 24)
+    exact clinger_core Format.binary32 Format.binary32_wf rm hm (by show m ≤ 2 ^ 24; lia) h5
+      (by show (24 : Int) + e.natAbs ≤ 127; lia) e rfl
   · simp at h
 
 /-- The fast path for any format: binary64 and binary32 have one, other

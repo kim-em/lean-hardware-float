@@ -47,7 +47,7 @@ theorem numDigits_lower {n : Nat} (hn : 0 < n) : 10 ^ (numDigits 10 n - 1) ≤ n
   obtain ⟨_, _, a3⟩ := numDigitsAux_spec (b := 10) (by decide) n n (Nat.le_refl _)
   change numDigits 10 n = 1 ∨ 10 ^ (numDigits 10 n - 1) ≤ n at a3
   rcases a3 with h | h
-  · rw [h]; simp; omega
+  · rw [h]; simp; lia
   · exact h
 
 /-- `⌊log₁₀ x⌋` for `x > 0`, from the digit counts of the numerator and
@@ -74,13 +74,13 @@ theorem decExp_spec {x : Rat} (hx : 0 < x) :
   have hp : ∀ k, 0 < 10 ^ k := fun k => Nat.pow_pos (by decide)
   have hup : x < (10 : Rat) ^ (((a - 1 : Nat) : Int) - ((c - 1 : Nat) : Int) + 1) := by
     rw [show ((a - 1 : Nat) : Int) - ((c - 1 : Nat) : Int) + 1 = ((a : Nat) : Int) - ((c - 1 : Nat) : Int)
-      by omega, ten_zpow_sub_nat]
+      by lia, ten_zpow_sub_nat]
     conv => lhs; rw [ea]
     rw [natCast_div_lt_iff hd (hp _)]
     exact Nat.mul_lt_mul_of_lt_of_le hn2 hd1 hd
   have hlo : (10 : Rat) ^ (((a - 1 : Nat) : Int) - ((c - 1 : Nat) : Int) - 1) < x := by
     rw [show ((a - 1 : Nat) : Int) - ((c - 1 : Nat) : Int) - 1 = ((a - 1 : Nat) : Int) - ((c : Nat) : Int)
-      by omega, ten_zpow_sub_nat]
+      by lia, ten_zpow_sub_nat]
     conv => rhs; rw [ea]
     rw [natCast_div_lt_iff (hp _) hd]
     exact Nat.mul_lt_mul_of_le_of_lt hn1 hd2 hn
@@ -177,7 +177,7 @@ theorem candAt_some {x lo hi : Rat} {closed : Bool} {n : Int} (hx : 0 ≤ x) {c 
   (repeat' split at h)
   all_goals (try simp only [Option.some.injEq, reduceCtorEq] at h)
   all_goals (try subst h)
-  all_goals (first | omega | (simp_all; done) | grind | (simp_all; grind))
+  all_goals (first | lia | (simp_all; done) | grind | (simp_all; grind))
 
 end Literal
 end IEEEFloat
@@ -188,7 +188,7 @@ open RoundInterval
 
 theorem grid_multiple (m : Nat) {e n : Int} (h : n ≤ e) :
     (m : Rat) * 10 ^ e = ((m * 10 ^ (e - n).toNat : Nat) : Rat) * 10 ^ n := by
-  have : e = n + ((e - n).toNat : Nat) := by omega
+  have : e = n + ((e - n).toNat : Nat) := by lia
   conv => lhs; rw [this]
   rw [ten_zpow_add_nat, Rat.natCast_mul, Rat.mul_assoc]
 
@@ -215,7 +215,7 @@ theorem grid_above (hx : 0 ≤ x) (hj : (10 : Rat) ^ j ≤ x) {m : Nat} (hm : m 
     exact Rat.mul_le_mul_of_nonneg_right (Rat.natCast_le_natCast.mpr this) (Rat.le_of_lt (ten_zpow_pos _))
   · exfalso
     have h1 := small_lt_pow hm e
-    have h2 : (10 : Rat) ^ (e + k) ≤ 10 ^ j := zpow_le_zpow (by decide) (by omega)
+    have h2 : (10 : Rat) ^ (e + k) ≤ 10 ^ j := zpow_le_zpow (by decide) (by lia)
     have := Std.lt_of_lt_of_le (Std.lt_of_lt_of_le h1 h2) hj
     exact Rat.lt_irrefl (Std.lt_trans this hv)
 
@@ -229,18 +229,18 @@ theorem grid_below (hx : 0 ≤ x) (hj : (10 : Rat) ^ j ≤ x) (hk : 1 ≤ k) {m 
   · rw [grid_multiple m he] at hv ⊢
     generalize (x / 10 ^ (j - k + 1)).floor.toNat = d at f1 f2 ⊢
     have := natCast_lt_of_mul_lt (ten_zpow_pos _) (Std.lt_of_le_of_lt hv f2)
-    exact Rat.mul_le_mul_of_nonneg_right (Rat.natCast_le_natCast.mpr (by omega))
+    exact Rat.mul_le_mul_of_nonneg_right (Rat.natCast_le_natCast.mpr (by lia))
       (Rat.le_of_lt (ten_zpow_pos _))
   · -- `v < 10^j = 10^(k-1) · 10^(j-k+1) ≤ d · 10^(j-k+1)`
     have h1 := small_lt_pow hm e
-    have h2 : (10 : Rat) ^ (e + k) ≤ 10 ^ j := zpow_le_zpow (by decide) (by omega)
+    have h2 : (10 : Rat) ^ (e + k) ≤ 10 ^ j := zpow_le_zpow (by decide) (by lia)
     have h3 : (10 : Rat) ^ j = ((10 ^ (k - 1) : Nat) : Rat) * 10 ^ (j - k + 1) := by
-      rw [← ten_zpow_add_nat]; congr 1; omega
+      rw [← ten_zpow_add_nat]; congr 1; lia
     generalize (x / 10 ^ (j - k + 1)).floor.toNat = d at f1 f2 ⊢
     rw [h3] at hj
     have := natCast_lt_of_mul_lt (ten_zpow_pos _) (Std.lt_of_le_of_lt hj f2)
     have h4 : ((10 ^ (k - 1) : Nat) : Rat) * 10 ^ (j - k + 1) ≤ (d : Rat) * 10 ^ (j - k + 1) :=
-      Rat.mul_le_mul_of_nonneg_right (Rat.natCast_le_natCast.mpr (by omega))
+      Rat.mul_le_mul_of_nonneg_right (Rat.natCast_le_natCast.mpr (by lia))
         (Rat.le_of_lt (ten_zpow_pos _))
     rw [← h3] at h4
     exact Rat.le_of_lt (Std.lt_of_lt_of_le (Std.lt_of_lt_of_le h1 h2) h4)
@@ -353,26 +353,26 @@ theorem searchK_spec {k0 fuel c k : Nat} (h : searchK x lo hi closed j k0 fuel =
     | none => rw [hc] at h; simp at h
     | some c' =>
       rw [hc] at h; simp at h; obtain ⟨rfl, rfl⟩ := h
-      exact ⟨Nat.le_refl _, hc, fun k' h1 h2 => absurd h2 (by omega)⟩
+      exact ⟨Nat.le_refl _, hc, fun k' h1 h2 => absurd h2 (by lia)⟩
   | succ fuel ih =>
     simp only [searchK] at h
     cases hc : candAt x lo hi closed (j - k0 + 1) with
     | some c' =>
       rw [hc] at h; simp at h; obtain ⟨rfl, rfl⟩ := h
-      exact ⟨Nat.le_refl _, hc, fun k' h1 h2 => absurd h2 (by omega)⟩
+      exact ⟨Nat.le_refl _, hc, fun k' h1 h2 => absurd h2 (by lia)⟩
     | none =>
       rw [hc] at h; simp only at h
       obtain ⟨a1, a2, a3⟩ := ih h
-      refine ⟨by omega, a2, fun k' h1 h2 => ?_⟩
+      refine ⟨by lia, a2, fun k' h1 h2 => ?_⟩
       by_cases hk : k' = k0
       · subst hk; exact hc
-      · exact a3 k' (by omega) h2
+      · exact a3 k' (by lia) h2
 
 theorem searchK_ne_none {k0 fuel K : Nat} (hK1 : k0 ≤ K) (hK2 : K ≤ k0 + fuel)
     (hK : candAt x lo hi closed (j - K + 1) ≠ none) : searchK x lo hi closed j k0 fuel ≠ none := by
   induction fuel generalizing k0 with
   | zero =>
-    have : K = k0 := by omega
+    have : K = k0 := by lia
     subst this
     simp only [searchK]
     cases hc : candAt x lo hi closed (j - K + 1) with
@@ -386,7 +386,7 @@ theorem searchK_ne_none {k0 fuel K : Nat} (hK1 : k0 ≤ K) (hK2 : K ≤ k0 + fue
       simp only
       apply ih (by
         refine Nat.lt_of_le_of_ne hK1 fun he => ?_
-        subst he; exact hK hc) (by omega)
+        subst he; exact hK hc) (by lia)
 
 /-- Remove trailing zeros: `(c, n) ↦ (c / 10^z, n + z)`. -/
 def strip10 : Nat → Nat → Int → Nat × Int
@@ -399,21 +399,21 @@ theorem strip10_spec (fuel c : Nat) (n : Int) (hf : c ≤ fuel) :
       (c ≠ 0 → (strip10 fuel c n).1 ≠ 0 ∧ (strip10 fuel c n).1 % 10 ≠ 0) := by
   induction fuel generalizing c n with
   | zero =>
-    have : c = 0 := by omega
+    have : c = 0 := by lia
     subst this; simp [strip10]
   | succ fuel ih =>
     unfold strip10
     split
     · rename_i h
-      obtain ⟨a1, a2, a3⟩ := ih (c / 10) (n + 1) (by omega)
-      refine ⟨?_, by omega, fun _ => a3 (by omega)⟩
+      obtain ⟨a1, a2, a3⟩ := ih (c / 10) (n + 1) (by lia)
+      refine ⟨?_, by lia, fun _ => a3 (by lia)⟩
       rw [a1, zpow_add' (by decide), Rat.zpow_one]
       have : (c : Rat) = ((c / 10 : Nat) : Rat) * 10 := by
         rw [show (10 : Rat) = ((10 : Nat) : Rat) from rfl, ← Rat.natCast_mul]
-        congr 1; omega
+        congr 1; lia
       rw [this]; grind
     · rename_i h
-      refine ⟨rfl, Nat.le_refl _, fun hc => ⟨hc, by omega⟩⟩
+      refine ⟨rfl, Nat.le_refl _, fun hc => ⟨hc, by lia⟩⟩
 
 end Literal
 end IEEEFloat
@@ -422,14 +422,14 @@ namespace Literal
 open RoundInterval
 
 theorem ten_zpow_le_two_zpow {z : Int} (hz : z ≤ 0) : (10 : Rat) ^ z ≤ 2 ^ z := by
-  have : z = -(((-z).toNat : Nat) : Int) := by omega
+  have : z = -(((-z).toNat : Nat) : Int) := by lia
   rw [this, show (10 : Rat) = ((10 : Nat) : Rat) from rfl, show (2 : Rat) = ((2 : Nat) : Rat) from rfl,
     zpow_neg_natCast, zpow_neg_natCast]
   have h1 : 0 < 10 ^ (-z).toNat := Nat.pow_pos (by decide)
   have h2 : 0 < 2 ^ (-z).toNat := Nat.pow_pos (by decide)
   rw [show (1 : Rat) = ((1 : Nat) : Rat) from rfl, natCast_div_le_iff h1 h2]
   have := Nat.pow_le_pow_left (show 2 ≤ 10 by decide) (-z).toNat
-  omega
+  lia
 
 /-- A dyadic `S · 2^Q` is an integer multiple of `10^n` for
 `n = min Q 0`. -/
@@ -438,8 +438,8 @@ theorem dyadic_grid (S : Nat) (Q : Int) :
       ((S * 2 ^ (Q - min Q 0).toNat * 5 ^ (-(min Q 0)).toNat : Nat) : Rat) * 10 ^ (min Q 0) := by
   generalize ha : (Q - min Q 0).toNat = a
   generalize ht : (-(min Q 0)).toNat = t
-  have hQ : Q = (a : Int) - t := by omega
-  have hn : min Q 0 = -(t : Int) := by omega
+  have hQ : Q = (a : Int) - t := by lia
+  have hn : min Q 0 = -(t : Int) := by lia
   rw [hn, hQ, two_zpow_sub_nat, show (10 : Rat) = ((10 : Nat) : Rat) from rfl, zpow_neg_natCast,
     show 10 ^ t = 2 ^ t * 5 ^ t from Nat.mul_pow 2 5 t]
   simp only [Rat.natCast_mul]
@@ -476,7 +476,7 @@ theorem magnitude_pos {f : Format} {b : Bits f} (h : (absValue b).sig ≠ 0) : 0
 
 theorem absValue_nz {f : Format} {b : Bits f} (h : (absValue b).sig ≠ 0) :
     b.bexp ≠ 0 ∨ b.frac ≠ 0 := by
-  unfold absValue Value.sig at h; split at h <;> omega
+  unfold absValue Value.sig at h; split at h <;> lia
 
 theorem magnitude_in {f : Format} {b : Bits f} :
     inInterval (absValue b).roundLo (absValue b).roundHi (absValue b).roundClosed (magnitude b) = true :=
@@ -497,13 +497,13 @@ theorem shortestCore_spec {f : Format} (b : Bits f) (hnz : (absValue b).sig ≠ 
   -- the exact grid `10^(min Q 0)` is at most `x`
   have hQ : (10 : Rat) ^ (min (absValue b).qexp 0) ≤ magnitude b := by
     have h1 : (10 : Rat) ^ (min (absValue b).qexp 0) ≤ 2 ^ (min (absValue b).qexp 0) :=
-      ten_zpow_le_two_zpow (by omega)
+      ten_zpow_le_two_zpow (by lia)
     have h2 : (2 : Rat) ^ (min (absValue b).qexp 0) ≤ 2 ^ (absValue b).qexp :=
-      two_zpow_le_iff.mpr (by omega)
+      two_zpow_le_iff.mpr (by lia)
     have h3 : (2 : Rat) ^ (absValue b).qexp ≤ magnitude b := by
       unfold magnitude
       have : (1 : Rat) ≤ ((absValue b).sig : Rat) := by
-        have := Rat.natCast_le_natCast.mpr (show 1 ≤ (absValue b).sig by omega); simpa using this
+        have := Rat.natCast_le_natCast.mpr (show 1 ≤ (absValue b).sig by lia); simpa using this
       have := Rat.mul_le_mul_of_nonneg_right this (Rat.le_of_lt (two_zpow_pos (absValue b).qexp))
       simpa using this
     exact Rat.le_trans h1 (Rat.le_trans h2 h3)
@@ -524,12 +524,12 @@ theorem shortestCore_spec {f : Format} (b : Bits f) (hnz : (absValue b).sig ≠ 
       simp
     rw [hfl, ← hx', hxI] at n1
     exact absurd n1 (by decide)
-  have hK : (j - min (absValue b).qexp 0 + 1).toNat ≥ 1 := by omega
+  have hK : (j - min (absValue b).qexp 0 + 1).toNat ≥ 1 := by lia
   have hKe : j - ((j - min (absValue b).qexp 0 + 1).toNat : Nat) + 1 = min (absValue b).qexp 0 := by
-    omega
+    lia
   rw [← hKe] at hfin
   have hs := searchK_ne_none (k0 := 1) (fuel := (j - min (absValue b).qexp 0 + 1).toNat - 1) hK
-    (by omega) hfin
+    (by lia) hfin
   unfold shortestCore
   simp only [hnz, ite_false]
   rw [hj]
@@ -587,7 +587,7 @@ theorem roundLo_pos {f : Format} {b : Bits f} (hnz : (absValue b).sig ≠ 0) :
   unfold Value.roundLo
   apply Rat.mul_pos _ (two_zpow_pos _)
   have : (1 : Rat) ≤ ((absValue b).sig : Rat) := by
-    have := Rat.natCast_le_natCast.mpr (show 1 ≤ (absValue b).sig by omega); simpa using this
+    have := Rat.natCast_le_natCast.mpr (show 1 ≤ (absValue b).sig by lia); simpa using this
   split <;> grind
 
 theorem not_inInterval_of_le {lo hi q : Rat} {cl : Bool} (hlo : 0 < lo) (hq : q ≤ 0) :
@@ -630,21 +630,21 @@ theorem core_facts {f : Format} (hf : f.WF) {b : Bits f} (hnz : (absValue b).sig
     rw [hd] at hw
     -- `10^(j-k+1) ≤ 10^j ≤ x < (d+1) · 10^(j-k+1)` and `x < 10^(j+1) = 10^k · 10^(j-k+1)`
     have g1 : (10 : Rat) ^ (decExp (magnitude b) - k + 1) ≤ 10 ^ decExp (magnitude b) :=
-      zpow_le_zpow (by decide) (by omega)
+      zpow_le_zpow (by decide) (by lia)
     have hd1 : 1 ≤ d := by
       have h := Std.lt_of_le_of_lt (Rat.le_trans g1 d1) f2
       have : ((1 : Nat) : Rat) * 10 ^ (decExp (magnitude b) - k + 1) <
           ((d + 1 : Nat) : Rat) * 10 ^ (decExp (magnitude b) - k + 1) := by
         rw [show ((1 : Nat) : Rat) = 1 from rfl, Rat.one_mul]; exact h
       have := natCast_lt_of_mul_lt (ten_zpow_pos _) this
-      omega
+      lia
     have e2 : (10 : Rat) ^ (decExp (magnitude b) + 1) =
         ((10 ^ k : Nat) : Rat) * 10 ^ (decExp (magnitude b) - k + 1) := by
-      rw [← ten_zpow_add_nat]; congr 1; omega
+      rw [← ten_zpow_add_nat]; congr 1; lia
     have hdk : d < 10 ^ k := by
       rw [e2] at d2
       exact natCast_lt_of_mul_lt (ten_zpow_pos _) (Std.lt_of_le_of_lt f1 d2)
-    omega
+    lia
 
 end Literal
 end IEEEFloat
@@ -693,7 +693,7 @@ theorem out_facts {f : Format} (hf : f.WF) {b : Bits f} (hnz : (absValue b).sig 
     simp [toShortestDec, h1]
   have he : (toShortestDec b).e = (strip10 c c (decExp (magnitude b) - k + 1)).2 := by
     simp [toShortestDec, h1]
-  obtain ⟨s3a, s3b⟩ := s3 (by omega)
+  obtain ⟨s3a, s3b⟩ := s3 (by lia)
   rw [← hm, ← he] at s1
   rw [← hm] at s2 s3a s3b
   have hval : decimalValue (toShortestDec b).m (toShortestDec b).e =
@@ -701,7 +701,7 @@ theorem out_facts {f : Format} (hf : f.WF) {b : Bits f} (hnz : (absValue b).sig 
   -- the output has exactly `k` digits
   have hlt : (toShortestDec b).m < 10 ^ k := by
     refine Nat.lt_of_le_of_ne (Nat.le_trans s2 hck) fun h => s3b ?_
-    rw [h]; obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
+    rw [h]; obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by lia⟩
     rw [Nat.pow_succ]; exact Nat.mul_mod_left _ _
   have hle := (lt_pow_iff_numDigits_le (b := 10) (by decide) _ hk).mp hlt
   have hge := hmin (toShortestDec b).m (toShortestDec b).e (by rw [hval]; exact sp.in_c)
@@ -715,7 +715,7 @@ theorem readSigned_toShortestDec {f : Format} (hf : f.WF) (b : Bits f) (hfin : b
     readSigned f (toShortestDec b).neg (decimalValue (toShortestDec b).m (toShortestDec b).e) = b := by
   by_cases hnz : (absValue b).sig = 0
   · have hz : b.bexp = 0 ∧ b.frac = 0 := by
-      unfold absValue Value.sig at hnz; have := Nat.two_pow_pos f.fracBits; split at hnz <;> omega
+      unfold absValue Value.sig at hnz; have := Nat.two_pow_pos f.fracBits; split at hnz <;> lia
     simp only [toShortestDec, shortestCore_zero hnz, decimalValue_zero]
     have h := readSigned_exact hf b hfin
     rw [decode_of_finite hfin] at h
@@ -780,7 +780,7 @@ theorem toShortestDec_m {f : Format} (hf : f.WF) (b : Bits f) :
       ((toShortestDec b).m ≠ 0 → (toShortestDec b).m % 10 ≠ 0) := by
   by_cases hnz : (absValue b).sig = 0
   · have hz : b.bexp = 0 ∧ b.frac = 0 := by
-      unfold absValue Value.sig at hnz; have := Nat.two_pow_pos f.fracBits; split at hnz <;> omega
+      unfold absValue Value.sig at hnz; have := Nat.two_pow_pos f.fracBits; split at hnz <;> lia
     simp [toShortestDec, shortestCore_zero hnz, hz]
   · obtain ⟨c, _, _, _, _, _, hm0, hm10⟩ := out_facts hf hnz
     refine ⟨⟨fun h => absurd h hm0, fun h => absurd ?_ hnz⟩, fun _ => hm10⟩
@@ -803,7 +803,7 @@ theorem roundBits_toShortestDec {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.
     (hnz : b.bexp ≠ 0 ∨ b.frac ≠ 0) :
     (roundBits f .nearestEven (toShortestDec b).value).1 = b := by
   have hsig : (absValue b).sig ≠ 0 := by
-    unfold absValue Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> omega
+    unfold absValue Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> lia
   have h := readSigned_toShortestDec hf b hfin
   obtain ⟨_, _, _, _, _, _, hm0, _⟩ := out_facts hf hsig
   have hpos : decimalValue (toShortestDec b).m (toShortestDec b).e ≠ 0 := by
@@ -893,7 +893,7 @@ theorem noDigitStart_sfx (sfx : Bool) : NoDigitStart 10 (if sfx then ['f'] else 
 theorem digitsW_ne_nil (n : Nat) : digitsW 10 (numDigits 10 n) n ≠ [] := by
   have hl := length_digitsW 10 (numDigits 10 n) n
   have h1 := numDigits_pos (b := 10) (by decide) n
-  intro h; rw [h] at hl; simp at hl; omega
+  intro h; rw [h] at hl; simp at hl; lia
 
 theorem parseExpTail_render (E : Int) (sfx : Bool) :
     parseExpTail (decExpChars E ++ (if sfx then ['f'] else [])) = some (E, sfx) := by
@@ -905,7 +905,7 @@ theorem parseExpTail_render (E : Int) (sfx : Bool) :
   by_cases hE : E < 0
   · simp only [hE, ite_true, List.cons_append, List.nil_append, List.append_assoc, parseExpTail]
     simp only [ite_true, hsp, hne, ite_false, hof]
-    cases sfx <;> simp <;> omega
+    cases sfx <;> simp <;> lia
   · simp only [hE, ite_false, List.nil_append, parseExpTail]
     have hcons : ∃ c r, List.map digitChar (digitsW 10 (numDigits 10 E.natAbs) E.natAbs) ++
         (if sfx = true then ['f'] else []) = c :: r ∧ c ≠ '-' := by
@@ -915,7 +915,7 @@ theorem parseExpTail_render (E : Int) (sfx : Bool) :
         refine ⟨digitChar d0, _, rfl, ?_⟩
         have : d0 < 10 := hds d0 (by rw [hds']; simp)
         intro h
-        have := charVal_digitChar (base := 16) (by decide) (show d0 < 16 by omega)
+        have := charVal_digitChar (base := 16) (by decide) (show d0 < 16 by lia)
         have hm : charVal 16 '-' = none := by decide
         rw [h, hm] at this; exact absurd this (by simp)
     obtain ⟨c, r, hcr, hc⟩ := hcons
@@ -923,7 +923,7 @@ theorem parseExpTail_render (E : Int) (sfx : Bool) :
     simp only [hc, ite_false]
     rw [← hcr, hsp]
     simp only [hne, ite_false, hof]
-    cases sfx <;> simp <;> omega
+    cases sfx <;> simp <;> lia
 
 theorem parseDecimalChars_render (d : Decimal) (sfx : Bool) :
     parseDecimalChars (d.render sfx) = some (d, sfx) := by
@@ -941,7 +941,7 @@ theorem parseDecimalChars_render (d : Decimal) (sfx : Bool) :
     have hr : ∀ x ∈ rest, x < 10 := fun x hx => hds x (by simp [hx])
     have hc0 : digitChar d0 ≠ '-' := by
       intro h
-      have := charVal_digitChar (base := 16) (by decide) (show d0 < 16 by omega)
+      have := charVal_digitChar (base := 16) (by decide) (show d0 < 16 by lia)
       have hm : charVal 16 '-' = none := by decide
       rw [h, hm] at this; exact absurd this (by simp)
     unfold parseDecimalChars
@@ -975,7 +975,7 @@ theorem parseDecimalChars_render (d : Decimal) (sfx : Bool) :
       have : ([d0] ++ rest) = d0 :: rest := rfl
       rw [this, hof]
       simp only [Decimal.mk.injEq, true_and]
-      omega
+      lia
 
 /-- **The string renders the decimal faithfully.** -/
 theorem parseDecimalOutput_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool) :

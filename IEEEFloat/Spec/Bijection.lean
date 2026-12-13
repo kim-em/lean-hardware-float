@@ -35,7 +35,7 @@ theorem div_mod_layout (S be m E F : Nat) (hbe : be < E) (hm : m < F) :
   have hE : 0 < E := Nat.lt_of_le_of_lt (Nat.zero_le _) hbe
   have h1 : S * (E * F) + be * F + m = m + F * (S * E + be) := by
     rw [Nat.mul_add, Nat.mul_comm F (S * E), Nat.mul_assoc, Nat.mul_comm F be]
-    omega
+    lia
   have hdivF : (S * (E * F) + be * F + m) / F = S * E + be := by
     rw [h1, Nat.add_mul_div_left _ _ hF, Nat.div_eq_of_lt hm, Nat.zero_add]
   refine ⟨?_, ?_, ?_⟩
@@ -57,7 +57,7 @@ theorem two_pow_sign (f : Format) : 2 ^ (f.e + f.fracBits) = 2 ^ f.e * 2 ^ f.fra
 theorem maxBExp_lt (f : Format) : f.maxBExp < 2 ^ f.e := by
   have := Nat.two_pow_pos f.e
   unfold Format.maxBExp
-  omega
+  lia
 
 end Bijection
 
@@ -109,12 +109,12 @@ theorem toNat_eq_fields (b : Bits f) :
   generalize r % E = be at h2
   subst h2
   subst h1
-  have hq' : q = 0 ∨ q = 1 := by omega
+  have hq' : q = 0 ∨ q = 1 := by lia
   rcases hq' with rfl | rfl
   · simp only [Nat.zero_mod, Nat.mul_zero, Nat.zero_add]
     show F * be + m = _
     rw [Nat.mul_comm, ite_eq_right (by decide)]
-    omega
+    lia
   · simp only [Nat.one_mod, Nat.mul_one]
     rw [ite_eq_left (show (1 == 1) = true from rfl), Nat.mul_add, Nat.mul_comm F be, Nat.mul_comm F E]
 
@@ -130,10 +130,10 @@ theorem toNat_ofFields {s : Bool} {be m : Nat} (hbe : be < 2 ^ f.e) (hm : m < 2 
     have : be * F + m < be * F + F := Nat.add_lt_add_left hm _
     have h2 : be * F + F = (be + 1) * F := by rw [Nat.succ_mul]
     have h3 : (be + 1) * F ≤ E * F := Nat.mul_le_mul_right _ hbe
-    omega
+    lia
   cases s
-  · rw [ite_eq_right (by decide)]; omega
-  · rw [ite_eq_left rfl]; omega
+  · rw [ite_eq_right (by decide)]; lia
+  · rw [ite_eq_left rfl]; lia
 
 /-- `ofFields` written uniformly with a numeric sign. -/
 private theorem toNat_ofFields' {s : Bool} {be m : Nat} (hbe : be < 2 ^ f.e)
@@ -207,7 +207,7 @@ theorem decode_valid {f : Format} (b : Bits f) : (decode b).Valid := by
     have h1 := b.bexp_lt
     have h2 := Nat.two_pow_pos f.e
     unfold Format.maxBExp at he ⊢
-    omega
+    lia
 
 /-- Encoding then decoding is the identity on valid values. -/
 theorem decode_encode {f : Format} {v : Value f} (h : v.Valid) : decode (encode v) = v := by
@@ -344,7 +344,7 @@ theorem zero_ne_maxBExp (he : 0 < f.e) : (0 : Nat) ≠ f.maxBExp := by
     have := Nat.pow_le_pow_right (by decide : 0 < 2) he
     rwa [Nat.pow_one] at this
   unfold Format.maxBExp
-  omega
+  lia
 
 theorem isZero_iff (b : Bits f) (he : 0 < f.e) :
     b.isZero = true ↔ b.bexp = 0 ∧ b.frac = 0 := by
@@ -433,7 +433,7 @@ theorem isSNaN_iff (b : Bits f) :
       · rw [ite_eq_left hq]
         exact ⟨fun h => (nomatch h), fun h => absurd (h.2.2 ▸ hq) (by decide)⟩
       · rw [ite_eq_right hq]
-        exact ⟨fun _ => ⟨hx, hm, by omega⟩, fun _ => rfl⟩
+        exact ⟨fun _ => ⟨hx, hm, by lia⟩, fun _ => rfl⟩
   · rw [ite_eq_right hx]
     refine ⟨fun h => ?_, fun h => absurd h.1 hx⟩
     split at h

@@ -59,7 +59,7 @@ theorem selectNaN_none (dn : Bool) (ops : List (Bits f)) (h : ∀ a ∈ ops, a.i
 theorem defaultNaN_isNaN (hf : f.WF) : (defaultNaN f).isNaN = true := by
   have hq : Value.quietBit f < 2 ^ f.fracBits := by
     unfold Value.quietBit
-    exact Nat.pow_lt_pow_right (by decide) (by unfold Format.fracBits; have := hf.2; omega)
+    exact Nat.pow_lt_pow_right (by decide) (by unfold Format.fracBits; have := hf.2; lia)
   unfold defaultNaN Bits.isNaN
   rw [decode_encode (v := Value.nan false (Value.quietBit f)) ⟨Nat.two_pow_pos _, hq⟩]; rfl
 

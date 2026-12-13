@@ -54,7 +54,7 @@ theorem qexp_finite_zero (s : Bool) (m : Nat) : (finite s 0 m : Value f).qexp = 
 
 theorem qexp_finite_pos (s : Bool) {be : Nat} (m : Nat) (h : be ≠ 0) :
     (finite s be m : Value f).qexp = (be : Int) - f.bias - f.fracBits := by
-  simp only [qexp]; congr; omega
+  simp only [qexp]; congr; lia
 
 theorem sig_finite_zero (s : Bool) (m : Nat) : (finite s 0 m : Value f).sig = m := rfl
 
@@ -78,10 +78,10 @@ theorem finite_facts (hf : f.WF) {s : Bool} {be m : Nat} (hv : (finite s be m : 
   · subst h0
     rw [qexp_finite_zero, sig_finite_zero]
     have := minQuantumExp_le_maxQuantumExp hf
-    refine ⟨by omega, by omega, this, Or.inl rfl, by simp [hm]⟩
+    refine ⟨by lia, by lia, this, Or.inl rfl, by simp [hm]⟩
   · rw [qexp_finite_pos s m h0, sig_finite_pos s m h0]
     unfold Format.minQuantumExp Format.maxQuantumExp Format.emin Format.emax
-    refine ⟨by omega, by omega, by omega, Or.inr (by omega), by simp [h0]⟩
+    refine ⟨by lia, by lia, by lia, Or.inr (by lia), by simp [h0]⟩
 
 theorem toRat?_sig_eq (hf : f.WF) {s : Bool} {be m : Nat} (hv : (finite s be m : Value f).Valid)
     (h : (finite s be m : Value f).sig = 0) : be = 0 ∧ m = 0 := by
@@ -112,7 +112,7 @@ theorem finite_eq_of_toRat? (hf : f.WF) {be m be' m' : Nat} {s s' : Bool}
     have hS0 : S = 0 := by
       have h'' : (S : Rat) * 2 ^ A = 0 := by rw [h']; simp
       false_or_by_contra
-      have := natMul_pow_pos (show 0 < S by omega) A
+      have := natMul_pow_pos (show 0 < S by lia) A
       grind
     subst hS0
     obtain ⟨rfl, rfl⟩ := toRat?_sig_eq hf hv hS
@@ -129,9 +129,9 @@ theorem finite_eq_of_toRat? (hf : f.WF) {be m be' m' : Nat} {s s' : Bool}
     rw [sig_finite_pos s m' h0'] at hS'
     rw [qexp_finite_pos s m h0] at hA
     rw [qexp_finite_pos s m' h0'] at hA'
-    have : be = be' := by omega
+    have : be = be' := by lia
     subst this
-    have : m = m' := by omega
+    have : m = m' := by lia
     subst this; rfl
 
 end Value
@@ -187,26 +187,26 @@ theorem pack_cases (hf : f.WF) (rm : RoundingMode) (neg : Bool) (M : Nat) (Q : I
   have hb := bias_eq hf
   have hp := two_pow_p hf
   have h4 : 4 ≤ 2 ^ f.e := by
-    have := Nat.pow_le_pow_right (n := 2) (by omega) hf.1; simpa using this
+    have := Nat.pow_le_pow_right (n := 2) (by lia) hf.1; simpa using this
   have hfb := Nat.two_pow_pos f.fracBits
   have hQe : f.minQuantumExp = 1 - (f.bias : Int) - f.fracBits := rfl
   have hemin : f.emin = 1 - (f.bias : Int) := rfl
   have hmaxB : f.maxBExp = 2 ^ f.e - 1 := rfl
   have hQx : f.maxQuantumExp = (f.bias : Int) - f.fracBits := rfl
   have hemax : f.emax = f.maxQuantumExp + (f.fracBits : Nat) := by
-    unfold Format.maxQuantumExp; omega
+    unfold Format.maxQuantumExp; lia
   have hmaxF : f.maxFiniteRat = ((2 ^ f.p - 1 : Nat) : Rat) * 2 ^ f.maxQuantumExp := rfl
   by_cases hc : M = 2 ^ f.p
   · subst hc
     simp only [↓reduceIte]
     have hlt : ¬ (2 ^ f.fracBits < 2 ^ f.fracBits) := Nat.lt_irrefl _
     have e : ((2 ^ f.p : Nat) : Rat) * 2 ^ Q = 2 ^ ((Q + 1) + (f.fracBits : Nat)) := by
-      rw [← pow_add_nat]; congr 1; have := fracBits_add_one hf; omega
+      rw [← pow_add_nat]; congr 1; have := fracBits_add_one hf; lia
     constructor
     · intro h
       have : f.maxQuantumExp < Q + 1 := by
         false_or_by_contra
-        have h1 := pow_le_pow_iff.mpr (show Q + 1 + (f.fracBits : Nat) ≤ f.emax by omega)
+        have h1 := pow_le_pow_iff.mpr (show Q + 1 + (f.fracBits : Nat) ≤ f.emax by lia)
         have h2 := pow_emax_le_maxFiniteRat hf
         rw [e] at h; grind
       simp [this]
@@ -214,63 +214,63 @@ theorem pack_cases (hf : f.WF) (rm : RoundingMode) (neg : Bool) (M : Nat) (Q : I
       have : ¬ f.maxQuantumExp < Q + 1 := by
         intro h'
         have h1 : f.maxFiniteRat < ((2 ^ f.p : Nat) : Rat) * 2 ^ f.maxQuantumExp := by
-          rw [hmaxF, mul_pow_lt_iff, Rat.natCast_lt_natCast]; omega
+          rw [hmaxF, mul_pow_lt_iff, Rat.natCast_lt_natCast]; lia
         have h2 := (mul_pow_le_iff (x := ((2 ^ f.p : Nat) : Rat)) (y := ((2 ^ f.p : Nat) : Rat))
           f.maxQuantumExp).mpr Rat.le_refl
         have h3 : ((2 ^ f.p : Nat) : Rat) * 2 ^ f.maxQuantumExp ≤ ((2 ^ f.p : Nat) : Rat) * 2 ^ Q := by
-          have := pow_le_pow_iff.mpr (show f.maxQuantumExp ≤ Q by omega)
+          have := pow_le_pow_iff.mpr (show f.maxQuantumExp ≤ Q by lia)
           exact Rat.mul_le_mul_of_nonneg_left this (Rat.natCast_nonneg)
         grind
       simp only [this, ↓reduceIte, hlt]
-      refine ⟨_, _, rfl, ⟨?_, by omega⟩, ?_⟩
-      · omega
+      refine ⟨_, _, rfl, ⟨?_, by lia⟩, ?_⟩
+      · lia
       · have hne : (Q + 1 - (f.emin - (f.fracBits : Int)) + 1).toNat ≠ 0 := by
-          omega
+          lia
         rw [Value.toRat?_finite, Value.sig_finite_pos _ _ hne, Value.qexp_finite_pos _ _ hne]
         congr 1
         rw [e, Rat.mul_assoc]; congr 1
         rw [Nat.sub_self, Nat.add_zero, ← pow_add_nat]
-        congr 1; omega
-  · have hM' : M < 2 ^ f.p := by omega
+        congr 1; lia
+  · have hM' : M < 2 ^ f.p := by lia
     simp only [hc, ↓reduceIte]
     constructor
     · intro h
       have : f.maxQuantumExp < Q := by
         false_or_by_contra
         have h1 : (M : Rat) * 2 ^ Q ≤ ((2 ^ f.p - 1 : Nat) : Rat) * 2 ^ Q := by
-          rw [mul_pow_le_iff, Rat.natCast_le_natCast]; omega
-        have h2 := Rat.mul_le_mul_of_nonneg_left (pow_le_pow_iff.mpr (show Q ≤ f.maxQuantumExp by omega))
+          rw [mul_pow_le_iff, Rat.natCast_le_natCast]; lia
+        have h2 := Rat.mul_le_mul_of_nonneg_left (pow_le_pow_iff.mpr (show Q ≤ f.maxQuantumExp by lia))
           (Rat.natCast_nonneg (a := 2 ^ f.p - 1))
         rw [← hmaxF] at h2; grind
       simp [this]
     · intro h
       have : ¬ f.maxQuantumExp < Q := by
         intro h'
-        have hM2 := hQn (by have := minQuantumExp_le_maxQuantumExp hf; omega)
+        have hM2 := hQn (by have := minQuantumExp_le_maxQuantumExp hf; lia)
         have h1 := (pow_le_natMul (m := M) Q).mpr hM2
-        have h2 := pow_le_pow_iff.mpr (show f.emax + 1 ≤ Q + (f.fracBits : Nat) by omega)
+        have h2 := pow_le_pow_iff.mpr (show f.emax + 1 ≤ Q + (f.fracBits : Nat) by lia)
         have h3 := maxFiniteRat_lt hf
         grind
       simp only [this, ↓reduceIte]
       by_cases hs : M < 2 ^ f.fracBits
       · simp only [hs, ↓reduceIte]
         refine ⟨_, _, rfl, ⟨?_, hs⟩, ?_⟩
-        · omega
+        · lia
         · rw [Value.toRat?_finite, Value.sig_finite_zero, Value.qexp_finite_zero, Rat.mul_assoc]
           have : Q = f.minQuantumExp := by
-            false_or_by_contra; have := hQn (by assumption); omega
+            false_or_by_contra; have := hQn (by assumption); lia
           rw [this]
       · simp only [hs, ↓reduceIte]
         have hne : (Q - (f.emin - (f.fracBits : Int)) + 1).toNat ≠ 0 := by
-          omega
+          lia
         refine ⟨_, _, rfl, ⟨?_, ?_⟩, ?_⟩
-        · omega
-        · omega
+        · lia
+        · lia
         · rw [Value.toRat?_finite, Value.sig_finite_pos _ _ hne, Value.qexp_finite_pos _ _ hne,
             Rat.mul_assoc]
-          have e1 : 2 ^ f.fracBits + (M - 2 ^ f.fracBits) = M := by omega
+          have e1 : 2 ^ f.fracBits + (M - 2 ^ f.fracBits) = M := by lia
           have e2 : (((Q - (f.emin - (f.fracBits : Int)) + 1).toNat : Nat) : Int) - f.bias - f.fracBits
-              = Q := by omega
+              = Q := by lia
           rw [e1, e2]
 
 
@@ -301,10 +301,10 @@ theorem round_cases (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) :
       2 ^ f.fracBits ≤ roundToInt rm (decide (q < 0)) (q.abs / 2 ^ cellQ f q.abs) := by
     intro h
     have : f.emin ≤ Rat'.log2 q.abs := by
-      false_or_by_contra; exact h (quantumExp_of_lt (by omega))
+      false_or_by_contra; exact h (quantumExp_of_lt (by lia))
     have := cellT_ge (f := f) ha this
-    omega
-  have hM : roundToInt rm (decide (q < 0)) (q.abs / 2 ^ cellQ f q.abs) ≤ 2 ^ f.p := by omega
+    lia
+  have hM : roundToInt rm (decide (q < 0)) (q.abs / 2 ^ cellQ f q.abs) ≤ 2 ^ f.p := by lia
   have P := pack_cases hf rm (decide (q < 0)) _ _ hM hQmin hQn
     { precision := decide ((roundToInt rm (decide (q < 0)) (q.abs / 2 ^ cellQ f q.abs) : Rat) *
           2 ^ cellQ f q.abs ≠ q.abs),
@@ -349,7 +349,7 @@ theorem round_zero (rm : RoundingMode) : round f rm 0 = (Value.zero false, {}) :
 
 theorem representable_zero (hf : f.WF) : Representable f 0 := by
   refine ⟨Value.zero false, ⟨?_, Nat.two_pow_pos _⟩, ?_⟩
-  · have := bias_eq hf; unfold Format.maxBExp; omega
+  · have := bias_eq hf; unfold Format.maxBExp; lia
   · simp [Value.zero, Value.toRat?, Value.sig]
 
 theorem representable_neg {q : Rat} : Representable f (-q) ↔ Representable f q := by
@@ -386,7 +386,7 @@ theorem Representable.onGrid (hf : f.WF) {q : Rat} (h : Representable f q) :
   unfold Format.maxFiniteRat
   have h1 : ((Value.finite s be m : Value f).sig : Rat) * 2 ^ (Value.finite s be m : Value f).qexp ≤
       ((2 ^ f.p - 1 : Nat) : Rat) * 2 ^ (Value.finite s be m : Value f).qexp := by
-    rw [mul_pow_le_iff, Rat.natCast_le_natCast]; omega
+    rw [mul_pow_le_iff, Rat.natCast_le_natCast]; lia
   have h2 := Rat.mul_le_mul_of_nonneg_left (pow_le_pow_iff.mpr F.2.2.1)
     (Rat.natCast_nonneg (a := 2 ^ f.p - 1))
   grind
@@ -565,8 +565,8 @@ theorem representable_int_iff (hf : f.WF) (n : Int) :
     · left; exact hQ0
   · rintro (hQ0 | hd)
     · refine ⟨n * ((2 ^ (-Q).toNat : Nat) : Int), ?_⟩
-      rw [Rat.intCast_mul, Rat.intCast_natCast, two_zpow_toNat (by omega), Rat.mul_assoc,
-        ← two_zpow_add, show -Q + Q = (0 : Int) by omega, show (2 : Rat) ^ (0 : Int) = 1 from rfl,
+      rw [Rat.intCast_mul, Rat.intCast_natCast, two_zpow_toNat (by lia), Rat.mul_assoc,
+        ← two_zpow_add, show -Q + Q = (0 : Int) by lia, show (2 : Rat) ^ (0 : Int) = 1 from rfl,
         Rat.mul_one]
     · rcases Int.lt_or_le 0 Q with hQ0 | hQ0
       · have : ((2 ^ Q.toNat : Nat) : Int) ∣ n := Int.ofNat_dvd_left.mpr hd
@@ -575,8 +575,8 @@ theorem representable_int_iff (hf : f.WF) (n : Int) :
         rw [← two_zpow_toNat (Int.le_of_lt hQ0), ← Rat.intCast_natCast, ← Rat.intCast_mul,
           Rat.intCast_inj, hc, Int.mul_comm]
       · refine ⟨n * ((2 ^ (-Q).toNat : Nat) : Int), ?_⟩
-        rw [Rat.intCast_mul, Rat.intCast_natCast, two_zpow_toNat (by omega), Rat.mul_assoc,
-          ← two_zpow_add, show -Q + Q = (0 : Int) by omega, show (2 : Rat) ^ (0 : Int) = 1 from rfl,
+        rw [Rat.intCast_mul, Rat.intCast_natCast, two_zpow_toNat (by lia), Rat.mul_assoc,
+          ← two_zpow_add, show -Q + Q = (0 : Int) by lia, show (2 : Rat) ^ (0 : Int) = 1 from rfl,
           Rat.mul_one]
 
 /-- Sufficient (not necessary) condition: `|n| ≤ 2^p` and `|n| ≤ maxFinite`. -/
@@ -584,7 +584,7 @@ theorem representable_int_of_natAbs_le (hf : f.WF) {n : Int} (h : n.natAbs ≤ 2
     (hb : (n.natAbs : Rat) ≤ f.maxFiniteRat) : Representable f n := by
   have hQ : f.minQuantumExp ≤ 0 := by
     have := one_le_fracBits hf
-    unfold Format.minQuantumExp Format.emin; omega
+    unfold Format.minQuantumExp Format.emin; lia
   have hg := onGrid_natMul hf h hQ
   rw [show (2 : Rat) ^ (0 : Int) = 1 from rfl, Rat.mul_one, ← abs_intCast] at hg
   exact representable_of_onGrid hf (onGrid_abs.mp hg) (by rw [abs_intCast]; exact hb)
@@ -604,8 +604,8 @@ theorem representable_int_of_natAbs_le_two_pow (hf : f.WF) (hpe : (f.p : Int) �
 
 theorem Grid.bias_mono {g : Format} (he : f.e ≤ g.e) : f.bias ≤ g.bias := by
   unfold Format.bias
-  have := Nat.pow_le_pow_right (n := 2) (by omega) (show f.e - 1 ≤ g.e - 1 by omega)
-  omega
+  have := Nat.pow_le_pow_right (n := 2) (by lia) (show f.e - 1 ≤ g.e - 1 by lia)
+  lia
 
 /-- **Widening**: every value representable in `f` is representable in a format `g` with at
 least as much precision and exponent width. -/
@@ -616,14 +616,14 @@ theorem Representable.widen {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
   rw [representable_iff_lt hg]
   obtain ⟨h1, h2⟩ := h
   have h3 : (2 : Rat) ^ (f.emax + 1) ≤ 2 ^ (g.emax + 1) :=
-    pow_le_pow_iff.mpr (by unfold Format.emax; omega)
+    pow_le_pow_iff.mpr (by unfold Format.emax; lia)
   refine ⟨?_, by grind⟩
   by_cases hq : q = 0
   · subst hq; exact onGrid_zero
   rw [← onGrid_abs] at h1 ⊢
   obtain ⟨m, Q, hm, hm1, hm2⟩ := (onGrid_iff_natMul hf (abs_pos_of_ne hq)).mp h1
   refine (onGrid_iff_natMul hg (abs_pos_of_ne hq)).mpr ⟨m, Q, hm, ?_, ?_⟩
-  · exact Nat.lt_of_lt_of_le hm1 (Nat.pow_le_pow_right (by omega) hp)
-  · unfold Format.minQuantumExp Format.emin Format.fracBits at *; omega
+  · exact Nat.lt_of_lt_of_le hm1 (Nat.pow_le_pow_right (by lia) hp)
+  · unfold Format.minQuantumExp Format.emin Format.fracBits at *; lia
 
 end IEEEFloat

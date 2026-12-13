@@ -59,16 +59,16 @@ theorem cvttFin_eq (w : Nat) (_hw : 1 ≤ w) (neg : Bool) (t : Nat) (exact : Boo
     have : (t >>> (w - 1) == 0) = true ↔ -(2 ^ (w - 1) : Int) ≤ t ∧ (t : Int) ≤ 2 ^ (w - 1) - 1 := by
       rw [beq_iff_eq, Nat.shiftRight_eq_div_pow, Nat.div_eq_zero_iff_lt hp]
       constructor
-      · intro h; constructor <;> omega
-      · intro h; omega
+      · intro h; constructor <;> lia
+      · intro h; lia
     simp only [this]
   · simp only [ite_true, BitVec.ofInt_neg, BitVec.ofInt_natCast]
     have : ((t - 1) >>> (w - 1) == 0) = true ↔
         -(2 ^ (w - 1) : Int) ≤ -(t : Int) ∧ -(t : Int) ≤ 2 ^ (w - 1) - 1 := by
       rw [beq_iff_eq, Nat.shiftRight_eq_div_pow, Nat.div_eq_zero_iff_lt hp]
       constructor
-      · intro h; constructor <;> omega
-      · intro h; omega
+      · intro h; constructor <;> lia
+      · intro h; lia
     simp only [this]
 
 theorem cvttU_eq (hf : Good f) (w : Nat) (hw : 1 ≤ w) (a : Bits f) :
@@ -96,11 +96,11 @@ theorem cvttU_eq (hf : Good f) (w : Nat) (hw : 1 ≤ w) (a : Bits f) :
     have hb : a.bexp ≠ 0 := by
       intro h0; rw [h0] at h; have := hf.e2; have := hf.p3
       unfold Format.bias Format.fracBits at h; simp at h
-      have : 2 ^ 1 ≤ 2 ^ (f.e - 1) := Nat.pow_le_pow_right (by decide) (by omega)
-      omega
+      have : 2 ^ 1 ≤ 2 ^ (f.e - 1) := Nat.pow_le_pow_right (by decide) (by lia)
+      lia
     simp only [Value.sig, hb, ite_false]
-    have : 2 ^ 1 ≤ 2 ^ f.fracBits := Nat.pow_le_pow_right (by decide) (by have := hf.p3; unfold Format.fracBits; omega)
-    omega
+    have : 2 ^ 1 ≤ 2 ^ f.fracBits := Nat.pow_le_pow_right (by decide) (by have := hf.p3; unfold Format.fracBits; lia)
+    lia
   generalize (Value.finite a.sign a.bexp a.frac : Value f).sig = S at *
   generalize (Value.finite a.sign a.bexp a.frac : Value f).qexp = Q at *
   generalize a.sign = neg
@@ -111,15 +111,15 @@ theorem cvttU_eq (hf : Good f) (w : Nat) (hw : 1 ≤ w) (a : Bits f) :
     · simp only [hw', ite_true]
       have : 2 ^ w ≤ S * 2 ^ Q.toNat := by
         have := Nat.pow_le_pow_right (n := 2) (by decide) hw'
-        have := Nat.mul_le_mul_right (2 ^ Q.toNat) (show 1 ≤ S by omega)
-        omega
+        have := Nat.mul_le_mul_right (2 ^ Q.toNat) (show 1 ≤ S by lia)
+        lia
       have h2 : 2 ^ w = 2 * 2 ^ (w - 1) := by
-        rw [← Nat.pow_succ']; congr 1; omega
+        rw [← Nat.pow_succ']; congr 1; lia
       have : ¬ (-(2 ^ (w - 1) : Int) ≤ (if neg then -((S * 2 ^ Q.toNat : Nat) : Int) else ((S * 2 ^ Q.toNat : Nat) : Int)) ∧
           (if neg then -((S * 2 ^ Q.toNat : Nat) : Int) else ((S * 2 ^ Q.toNat : Nat) : Int)) ≤ 2 ^ (w - 1) - 1) := by
         have hp := Nat.two_pow_pos (w - 1)
         have hc : ((2 ^ (w - 1) : Nat) : Int) = 2 ^ (w - 1) := by simp
-        cases neg <;> simp only [Bool.false_eq_true, ite_true, ite_false] <;> omega
+        cases neg <;> simp only [Bool.false_eq_true, ite_true, ite_false] <;> lia
       simp only [this, ite_false]
     · simp only [hw', ite_false]
       rw [cvttFin_eq w hw, Nat.shiftLeft_eq]
@@ -130,8 +130,8 @@ theorem cvttU_eq (hf : Good f) (w : Nat) (hw : 1 ≤ w) (a : Bits f) :
       have := Nat.mod_add_div S (2 ^ (-Q).toNat)
       rw [Nat.mul_comm] at this
       by_cases h : S % 2 ^ (-Q).toNat = 0
-      · simp only [h, decide_true, beq_iff_eq]; omega
-      · simp only [h, decide_false, beq_eq_false_iff_ne, ne_eq]; omega
+      · simp only [h, decide_true, beq_iff_eq]; lia
+      · simp only [h, decide_false, beq_eq_false_iff_ne, ne_eq]; lia
     rw [this]
     cases neg <;> simp only [ite_true, ite_false, Bool.false_eq_true] <;> split <;> simp_all
 

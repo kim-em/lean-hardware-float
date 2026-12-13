@@ -188,7 +188,7 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
         have hqz := qexpU_eq hf z z.sign
         rw [← dz] at hmz hqz
         have hnz : z.bexp ≠ 0 ∨ z.frac ≠ 0 := by
-          rw [isZero_of_finite dz] at hzz; simp at hzz; omega
+          rw [isZero_of_finite dz] at hzz; simp at hzz; lia
         have hz0 : 0 < (decode z).sig := by rw [dz]; exact sig_pos hnz
         have hp53 : 2 ^ f.p ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) hf.p53
         have hcore : (BitVec.ofNat f.width (roundCore (Consts.of f) rm z.sign
@@ -201,7 +201,7 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
           rw [← hmz, ← hqz]
           exact roundCore_eq f hf rm z.sign _ _ (by rw [hmz]; exact hz0)
             (by have : 2 ^ 53 < 2 ^ 63 := by decide
-                omega)
+                lia)
         generalize hk : Min.min ((decode x).qexp + (decode y).qexp) (decode z).qexp = k
         have hkz : k ≤ (decode z).qexp := by rw [← hk]; exact Int.min_le_right _ _
         have hB : (0 : Int) < 2 ^ ((decode z).qexp - k).toNat := Int.pow_pos (by decide)
@@ -213,14 +213,14 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
         rw [hs]
         have hs0 : (if z.sign then -((decode z).sig : Int) else (decode z).sig) *
             2 ^ ((decode z).qexp - k).toNat ≠ 0 := by
-          apply Int.mul_ne_zero _ (Int.ne_of_gt hB); cases z.sign <;> simp <;> omega
+          apply Int.mul_ne_zero _ (Int.ne_of_gt hB); cases z.sign <;> simp <;> lia
         have hneg : decide ((if z.sign then -((decode z).sig : Int) else (decode z).sig) *
             2 ^ ((decode z).qexp - k).toNat < 0) = z.sign := by
           cases hzs : z.sign
           · simp only [Bool.false_eq_true, ite_false, decide_eq_false_iff_not, Int.not_lt]
-            exact Int.mul_nonneg (by omega) (Int.le_of_lt hB)
+            exact Int.mul_nonneg (by lia) (Int.le_of_lt hB)
           · simp only [ite_true, decide_eq_true_eq]
-            exact Int.mul_neg_of_neg_of_pos (by omega) hB
+            exact Int.mul_neg_of_neg_of_pos (by lia) hB
         have habs : ((if z.sign then -((decode z).sig : Int) else (decode z).sig) *
             2 ^ ((decode z).qexp - k).toNat).natAbs = (decode z).sig * 2 ^ ((decode z).qexp - k).toNat := by
           rw [Int.natAbs_mul, Int.natAbs_pow]; cases z.sign <;> simp
@@ -230,15 +230,15 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
             Ref.roundBits f rm z.sign (decode z).sig 1 (decode z).qexp := by
           unfold Ref.roundBits
           rw [round_exact f rm _ _ 1 (decode z).sig k (decode z).qexp Nat.one_pos (by
-            rw [scale_fst, scale_snd, show (k - (decode z).qexp).toNat = 0 by omega, Nat.pow_zero, Nat.mul_one,
-              Nat.one_mul, show (-(k - (decode z).qexp)).toNat = ((decode z).qexp - k).toNat by omega])]
+            rw [scale_fst, scale_snd, show (k - (decode z).qexp).toNat = 0 by lia, Nat.pow_zero, Nat.mul_one,
+              Nat.one_mul, show (-(k - (decode z).qexp)).toNat = ((decode z).qexp - k).toNat by lia])]
         rw [hround, ← hcore]
     · rw [ite_eq_right hpz]
       simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hpz
       have hnzx : x.bexp ≠ 0 ∨ x.frac ≠ 0 := by
-        have := hpz.1; rw [isZero_of_finite dx] at this; simp at this; omega
+        have := hpz.1; rw [isZero_of_finite dx] at this; simp at this; lia
       have hnzy : y.bexp ≠ 0 ∨ y.frac ≠ 0 := by
-        have := hpz.2; rw [isZero_of_finite dy] at this; simp at this; omega
+        have := hpz.2; rw [isZero_of_finite dy] at this; simp at this; lia
       have hfin : ∀ a : Bits f, a.bexp ≠ f.maxBExp →
           finNZ (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64) (fracU (Consts.of f) a.toNat.toUInt64) =
             (a.bexp != 0 || a.frac != 0) := by
@@ -250,8 +250,8 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
       have hz00 : z.bexp = 0 ∧ z.frac = 0 := by
         simp only [Bool.and_eq_false_iff, Bool.or_eq_false_iff, bne_eq_false_iff_eq] at hnf
         rcases hnf with (h | h) | h
-        · omega
-        · omega
+        · lia
+        · lia
         · exact h
       have hzsub : z.isSubnormal = false := by rw [isSubnormal_of_finite dz]; simp [hz00.1, hz00.2]
       have hzsig : (decode z).sig = 0 := by rw [dz]; simp [Value.sig, hz00.1, hz00.2]
@@ -263,7 +263,7 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
       have hy0 := sig_pos (f := f) (s := y.sign) hnzy
       generalize (Value.finite x.sign x.bexp x.frac : Value f).sig = mx at hx0 ⊢
       generalize (Value.finite y.sign y.bexp y.frac : Value f).sig = my at hy0 ⊢
-      have hp : mx * my ≠ 0 := Nat.mul_ne_zero (by omega) (by omega)
+      have hp : mx * my ≠ 0 := Nat.mul_ne_zero (by lia) (by lia)
       generalize hkp : (Value.finite x.sign x.bexp x.frac : Value f).qexp +
         (Value.finite y.sign y.bexp y.frac : Value f).qexp = kp
       generalize hk : Min.min kp (decode z).qexp = k
@@ -277,15 +277,15 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
       rw [hs, ite_eq_right hp]
       have hs0 : (if (x.sign != y.sign) = true then -1 else 1) * ((mx * my : Nat) : Int) *
           2 ^ (kp - k).toNat ≠ 0 := by
-        apply Int.mul_ne_zero _ (Int.ne_of_gt hB); cases (x.sign != y.sign) <;> simp <;> omega
+        apply Int.mul_ne_zero _ (Int.ne_of_gt hB); cases (x.sign != y.sign) <;> simp <;> lia
       have hneg : decide ((if (x.sign != y.sign) = true then -1 else 1) * ((mx * my : Nat) : Int) *
           2 ^ (kp - k).toNat < 0) = (x.sign != y.sign) := by
-        have : (0 : Int) < ((mx * my : Nat) : Int) := by omega
+        have : (0 : Int) < ((mx * my : Nat) : Int) := by lia
         cases (x.sign != y.sign)
         · simp only [Bool.false_eq_true, ite_false, Int.one_mul, decide_eq_false_iff_not, Int.not_lt]
-          exact Int.mul_nonneg (by omega) (Int.le_of_lt hB)
+          exact Int.mul_nonneg (by lia) (Int.le_of_lt hB)
         · simp only [ite_true, decide_eq_true_eq]
-          exact Int.mul_neg_of_neg_of_pos (by omega) hB
+          exact Int.mul_neg_of_neg_of_pos (by lia) hB
       have habs : ((if (x.sign != y.sign) = true then -1 else 1) * ((mx * my : Nat) : Int) *
           2 ^ (kp - k).toNat).natAbs = mx * my * 2 ^ (kp - k).toNat := by
         rw [Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_pow, Int.natAbs_natCast]
@@ -296,8 +296,8 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
           Ref.roundBits f rm (x.sign != y.sign) (mx * my) 1 kp := by
         unfold Ref.roundBits
         rw [round_exact f rm _ _ 1 (mx * my) k kp Nat.one_pos (by
-          rw [scale_fst, scale_snd, show (k - kp).toNat = 0 by omega, Nat.pow_zero, Nat.mul_one,
-            Nat.one_mul, show (-(k - kp)).toNat = (kp - k).toNat by omega])]
+          rw [scale_fst, scale_snd, show (k - kp).toNat = 0 by lia, Nat.pow_zero, Nat.mul_one,
+            Nat.one_mul, show (-(k - kp)).toNat = (kp - k).toNat by lia])]
       rw [hround]
 
 theorem fmaU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f) :
@@ -326,8 +326,8 @@ theorem fmaU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f) :
       have := sig_pos (f := f) (s := y.sign) hnzy
       have : ((Value.finite x.sign x.bexp x.frac : Value f).sig *
           (Value.finite y.sign y.bexp y.frac : Value f).sig : Nat) ≠ 0 :=
-        Nat.mul_ne_zero (by omega) (by omega)
-      split <;> omega
+        Nat.mul_ne_zero (by lia) (by lia)
+      split <;> lia
     rw [show (Value.finite x.sign x.bexp x.frac : Value f).sign = x.sign from rfl,
       show (Value.finite y.sign y.bexp y.frac : Value f).sign = y.sign from rfl]
     simp only [hp0, decide_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte]

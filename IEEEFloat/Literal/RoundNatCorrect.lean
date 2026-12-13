@@ -34,8 +34,8 @@ theorem scale_val (n d : Nat) (s : Int) :
       Rat.mul_assoc, Rat.mul_comm _ (d : Rat)⁻¹, ← Rat.mul_assoc]
   · rename_i h
     simp only
-    rw [Rat.natCast_mul, ← two_zpow_natCast, Int.toNat_of_nonneg (by omega), div_mul_eq_div_div,
-      show s = -(-s) by omega, Rat.zpow_neg, Int.neg_neg, Rat.div_def (n / d), Rat.inv_inv]
+    rw [Rat.natCast_mul, ← two_zpow_natCast, Int.toNat_of_nonneg (by lia), div_mul_eq_div_div,
+      show s = -(-s) by lia, Rat.zpow_neg, Int.neg_neg, Rat.div_def (n / d), Rat.inv_inv]
 
 theorem le_div_iff_mul_le {a b c : Rat} (hc : 0 < c) : a ≤ b / c ↔ a * c ≤ b := by
   constructor
@@ -54,11 +54,11 @@ theorem floor_toNat_natDiv {N D : Nat} (hD : 0 < D) : ((N : Rat) / (D : Rat)).fl
         rw [Rat.floor_lt_iff, Rat.div_lt_iff hD']
         have h : N < (N / D + 1) * D := by
           have := Nat.div_add_mod N D; have := Nat.mod_lt N hD
-          rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]; omega
+          rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]; lia
         have : (N : Rat) < (((N / D + 1) * D : Nat) : Rat) := by exact_mod_cast h
         rw [Rat.natCast_mul, Rat.natCast_add] at this
         rw [Rat.intCast_add, Rat.intCast_natCast]; exact this
-      omega
+      lia
     · rw [Rat.le_floor_iff, Rat.intCast_natCast, le_div_iff_mul_le hD']
       have : (((N / D) * D : Nat) : Rat) ≤ (N : Rat) := by exact_mod_cast Nat.div_mul_le_self N D
       rwa [Rat.natCast_mul] at this
@@ -66,7 +66,7 @@ theorem floor_toNat_natDiv {N D : Nat} (hD : 0 < D) : ((N : Rat) / (D : Rat)).fl
 
 theorem natDiv_sub_floor {N D : Nat} (hD : 0 < D) :
     (N : Rat) / (D : Rat) - ((N / D : Nat) : Rat) = ((N % D : Nat) : Rat) / (D : Rat) := by
-  have hD' : (D : Rat) ≠ 0 := by exact_mod_cast (show D ≠ 0 by omega)
+  have hD' : (D : Rat) ≠ 0 := by exact_mod_cast (show D ≠ 0 by lia)
   have h : (N : Rat) = (D : Rat) * ((N / D : Nat) : Rat) + ((N % D : Nat) : Rat) := by
     have := Nat.div_add_mod N D
     have : ((D * (N / D) + N % D : Nat) : Rat) = (N : Rat) := by rw [this]
@@ -121,7 +121,7 @@ theorem divRound_inexact (rm : RoundingMode) (neg : Bool) {N D : Nat} (hD : 0 < 
     rw [hr]; symm; simp only [decide_eq_true_eq]
     intro hm
     have lo : (0 : Rat) < ((N % D : Nat) : Rat) / (D : Rat) := by
-      rw [Rat.lt_div_iff hD', Rat.zero_mul]; exact_mod_cast (show 0 < N % D by omega)
+      rw [Rat.lt_div_iff hD', Rat.zero_mul]; exact_mod_cast (show 0 < N % D by lia)
     have hi : ((N % D : Nat) : Rat) / (D : Rat) < 1 := by
       rw [Rat.div_lt_iff hD', Rat.one_mul]; exact_mod_cast Nat.mod_lt N hD
     rw [← hm] at hs
@@ -143,7 +143,7 @@ theorem natDiv_bounds_log2 {n d : Nat} (hn : n ≠ 0) (hd : 0 < d) :
   have hd' : (0 : Rat) < (d : Rat) := by exact_mod_cast hd
   have had : (n : Rat) / (d : Rat) * (d : Rat) = (n : Rat) := Rat.div_mul_cancel (Rat.ne_of_gt hd')
   obtain ⟨n1, n2⟩ := natCast_bounds_log2 hn
-  obtain ⟨d1, d2⟩ := natCast_bounds_log2 (n := d) (by omega)
+  obtain ⟨d1, d2⟩ := natCast_bounds_log2 (n := d) (by lia)
   generalize Nat.log2 n = ln at n1 n2 ⊢
   generalize Nat.log2 d = ld at d1 d2 ⊢
   constructor
@@ -151,13 +151,13 @@ theorem natDiv_bounds_log2 {n d : Nat} (hn : n ≠ 0) (hd : 0 < d) :
     rw [had]
     have : (2 : Rat) ^ ((ln : Int) - ld - 1) * (d : Rat) < 2 ^ ((ln : Int) - ld - 1) * 2 ^ ((ld : Int) + 1) :=
       Rat.mul_lt_mul_of_pos_left d2 (two_zpow_pos _)
-    rw [← two_zpow_add, show (ln : Int) - ld - 1 + (ld + 1) = ln by omega] at this
+    rw [← two_zpow_add, show (ln : Int) - ld - 1 + (ld + 1) = ln by lia] at this
     exact Std.lt_of_lt_of_le this n1
   · apply Rat.lt_of_mul_lt_mul_right (c := (d : Rat)) _ (Rat.le_of_lt hd')
     rw [had]
     have : (2 : Rat) ^ ((ln : Int) - ld + 1) * 2 ^ (ld : Int) ≤ 2 ^ ((ln : Int) - ld + 1) * (d : Rat) :=
       Rat.mul_le_mul_of_nonneg_left d1 (Rat.le_of_lt (two_zpow_pos _))
-    rw [← two_zpow_add, show (ln : Int) - ld + 1 + ld = ln + 1 by omega] at this
+    rw [← two_zpow_add, show (ln : Int) - ld + 1 + ld = ln + 1 by lia] at this
     exact Std.lt_of_lt_of_le n2 this
 
 theorem le_mul_two_zpow {x : Rat} {A : Int} (h : (2 : Rat) ^ A ≤ x) (k : Int) :
@@ -193,7 +193,7 @@ theorem log2Q_eq {n d : Nat} (hn : n ≠ 0) (hd : 0 < d) (k : Int) :
       rwa [Int.zero_add, Rat.mul_assoc, ← two_zpow_add, Int.add_left_neg, Rat.zpow_zero, Rat.mul_one] at this
     apply Rat'.log2_eq_of_bounds
     · exact le_mul_two_zpow this k
-    · rw [show l + k + 1 = (l + 1) + k by omega]; exact mul_two_zpow_lt b2 k
+    · rw [show l + k + 1 = (l + 1) + k by lia]; exact mul_two_zpow_lt b2 k
   · rename_i h
     have h1 : (N : Rat) / (D : Rat) < 1 := by
       rw [Rat.div_lt_iff hD', Rat.one_mul]; exact_mod_cast (Nat.lt_of_not_le h)
@@ -203,7 +203,7 @@ theorem log2Q_eq {n d : Nat} (hn : n ≠ 0) (hd : 0 < d) (k : Int) :
       rwa [Int.zero_add, Rat.mul_assoc, ← two_zpow_add, Int.add_left_neg, Rat.zpow_zero, Rat.mul_one] at this
     apply Rat'.log2_eq_of_bounds
     · exact le_mul_two_zpow (Rat.le_of_lt b1) k
-    · rw [show l - 1 + k + 1 = l + k by omega]; exact mul_two_zpow_lt this k
+    · rw [show l - 1 + k + 1 = l + k by lia]; exact mul_two_zpow_lt this k
 
 /-! ## Main theorem -/
 
@@ -223,7 +223,7 @@ theorem tinyQ_eq (f : Format) (rm : RoundingMode) (neg : Bool) {n d : Nat} (hn :
     tinyQ f rm neg n d k (log2Q n d k) = tinyOf f rm neg ((n : Rat) / (d : Rat) * (2 : Rat) ^ k) := by
   have ha : 0 < (n : Rat) / (d : Rat) * (2 : Rat) ^ k := by
     apply Rat.mul_pos _ (two_zpow_pos k)
-    rw [Rat.lt_div_iff (by exact_mod_cast hd), Rat.zero_mul]; exact_mod_cast (show 0 < n by omega)
+    rw [Rat.lt_div_iff (by exact_mod_cast hd), Rat.zero_mul]; exact_mod_cast (show 0 < n by lia)
   have hE := log2Q_eq hn hd k
   unfold tinyQ tinyOf
   rw [← hE]
@@ -240,27 +240,27 @@ theorem tinyQ_eq (f : Format) (rm : RoundingMode) (neg : Bool) {n d : Nat} (hn :
     rw [roundToInt_natDiv rm neg (scale_snd_pos hd _) |>.symm, hq]
     generalize roundToInt rm neg (a / (2 : Rat) ^ (log2Q n d k - f.fracBits)) = mu
     apply decide_eq_decide.mpr
-    rw [← Rat.natCast_lt_natCast, ← two_zpow_natCast, Int.toNat_of_nonneg (by omega), two_zpow_sub,
+    rw [← Rat.natCast_lt_natCast, ← two_zpow_natCast, Int.toNat_of_nonneg (by lia), two_zpow_sub,
       lt_div_two_zpow_iff]
   · rename_i hge
     symm; simp only [decide_eq_false_iff_not]
     apply Rat.not_lt.mpr
     have hy : (2 : Rat) ^ (f.fracBits : Int) ≤ a / (2 : Rat) ^ (log2Q n d k - f.fracBits) := by
       have := two_zpow_le_div (Q := log2Q n d k - f.fracBits) l1
-      rwa [show log2Q n d k - (log2Q n d k - f.fracBits) = (f.fracBits : Int) by omega] at this
+      rwa [show log2Q n d k - (log2Q n d k - f.fracBits) = (f.fracBits : Int) by lia] at this
     rw [two_zpow_natCast] at hy
     have hfl : 2 ^ f.fracBits ≤ (a / (2 : Rat) ^ (log2Q n d k - f.fracBits)).floor.toNat := by
       have : ((2 ^ f.fracBits : Nat) : Int) ≤ (a / (2 : Rat) ^ (log2Q n d k - f.fracBits)).floor := by
         rw [Rat.le_floor_iff, Rat.intCast_natCast]; exact hy
-      omega
+      lia
     have hmu := Nat.le_trans hfl (floor_toNat_le_roundToInt rm neg _)
     have hmu' : ((2 ^ f.fracBits : Nat) : Rat) ≤
         ((roundToInt rm neg (a / (2 : Rat) ^ (log2Q n d k - f.fracBits)) : Nat) : Rat) := by
       exact_mod_cast hmu
     have := Rat.mul_le_mul_of_nonneg_right hmu' (Rat.le_of_lt (two_zpow_pos (log2Q n d k - f.fracBits)))
     rw [← two_zpow_natCast, ← two_zpow_add, show (f.fracBits : Int) + (log2Q n d k - f.fracBits) =
-      log2Q n d k by omega] at this
-    exact Rat.le_trans (two_zpow_le_two_zpow (by omega)) this
+      log2Q n d k by lia] at this
+    exact Rat.le_trans (two_zpow_le_two_zpow (by lia)) this
 
 /-- The exact `Nat` rounder computes `round`. -/
 theorem roundQ_eq_round (f : Format) (rm : RoundingMode) (neg : Bool) (n : Nat) {d : Nat}
@@ -273,7 +273,7 @@ theorem roundQ_eq_round (f : Format) (rm : RoundingMode) (neg : Bool) (n : Nat) 
     rw [this]; unfold roundQ round; simp
   have ha : 0 < (n : Rat) / (d : Rat) * (2 : Rat) ^ k := by
     apply Rat.mul_pos _ (two_zpow_pos k)
-    rw [Rat.lt_div_iff (by exact_mod_cast hd), Rat.zero_mul]; exact_mod_cast (show 0 < n by omega)
+    rw [Rat.lt_div_iff (by exact_mod_cast hd), Rat.zero_mul]; exact_mod_cast (show 0 < n by lia)
   rw [round_signed f rm neg ha, ← tinyQ_eq f rm neg hn hd k hp, ← log2Q_eq hn hd k]
   unfold roundQ
   simp only [hn, ite_false]

@@ -41,7 +41,7 @@ variable {f : Format}
 theorem zero_isNaN (hf : f.WF) (s : Bool) : (encode (Value.zero s) : Bits f).isNaN = false := by
   have hv : (Value.zero s : Value f).Valid := by
     have := hf.1
-    have h1 : 0 < f.maxBExp := by unfold Format.maxBExp; have := Nat.one_lt_two_pow (n := f.e) (by omega); omega
+    have h1 : 0 < f.maxBExp := by unfold Format.maxBExp; have := Nat.one_lt_two_pow (n := f.e) (by lia); lia
     exact ⟨h1, Nat.two_pow_pos _⟩
   show (decode (encode (Value.zero s : Value f))).isNaN = false
   rw [decode_encode hv]; rfl

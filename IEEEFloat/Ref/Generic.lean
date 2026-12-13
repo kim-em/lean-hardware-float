@@ -84,7 +84,7 @@ theorem tinyP_eq (neg : Bool) (n d : Nat) (k : Int) (hd : 0 < d) :
   · have hpos : 0 < (n : Rat) / d * 2 ^ k := by
       have := Rat.mul_lt_mul_of_pos_right (natDiv_pos hn hd) (two_zpow_pos k); grind
     obtain ⟨hq0, -, -⟩ := signed_facts neg hpos
-    have hn' : (n != 0) = true := by simp; omega
+    have hn' : (n != 0) = true := by simp; lia
     rw [hn', Bool.true_and, tinyWith_eq P.tininess f rm neg n d k hd hn, Rat.mul_assoc]
     simp [hq0]
 
@@ -137,10 +137,10 @@ theorem finiteIntP_eq (s k : Int) (zs : Bool) :
     have : (s.natAbs : Rat) = if s < 0 then -(s : Rat) else s := by
       split
       · rename_i h
-        have : ((s.natAbs : Int) : Rat) = ((-s : Int) : Rat) := by congr 1; omega
+        have : ((s.natAbs : Int) : Rat) = ((-s : Int) : Rat) := by congr 1; lia
         rw [Rat.intCast_natCast] at this; rw [this, Rat.intCast_neg]
       · rename_i h
-        have : ((s.natAbs : Int) : Rat) = (s : Rat) := by congr 1; omega
+        have : ((s.natAbs : Int) : Rat) = (s : Rat) := by congr 1; lia
         rw [Rat.intCast_natCast] at this; exact this
     rw [this]
     by_cases h : s < 0 <;> simp [h, Value.signRat] <;> grind
@@ -228,11 +228,11 @@ theorem sqrtTinyI_eq (t : Tininess) (sig : Nat) (qexp : Int) (hs : 0 < sig) :
     simp only [decide_eq_decide]
     constructor
     · intro h
-      have := two_zpow_le (show Rat'.log2 ((sig : Rat) * 2 ^ qexp) + 1 ≤ 2 * f.emin by omega)
+      have := two_zpow_le (show Rat'.log2 ((sig : Rat) * 2 ^ qexp) + 1 ≤ 2 * f.emin by lia)
       grind
     · intro h
       false_or_by_contra; rename_i hc
-      have := two_zpow_le (show 2 * f.emin ≤ Rat'.log2 ((sig : Rat) * 2 ^ qexp) by omega)
+      have := two_zpow_le (show 2 * f.emin ≤ Rat'.log2 ((sig : Rat) * 2 ^ qexp) by lia)
       grind
   · unfold sqrtTinyI Spec.sqrtTiny
     have hE : Int.fdiv (Rat'.log2 ((sig : Rat) * 2 ^ qexp)) 2 = Int.fdiv (log2 sig 1 qexp) 2 := by

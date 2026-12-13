@@ -219,7 +219,7 @@ theorem denormalFlag_pow2_of_normal {p : Bits f} {k : Int}
       have h1 : ((m : Nat) : Rat) * 2 ^ f.minQuantumExp < 2 ^ (f.minQuantumExp + (f.fracBits : Nat)) :=
         (natMul_lt_pow _).mpr hv.2
       rw [hp, show f.minQuantumExp + ((f.fracBits : Nat) : Int) = f.emin by
-        unfold Format.minQuantumExp; omega] at h1
+        unfold Format.minQuantumExp; lia] at h1
       have := pow_le_pow_iff.mpr hk
       exact absurd h1 (Rat.not_lt.mpr this)
     · simp [hb]
@@ -293,8 +293,8 @@ theorem div_one (hf : f.WF) (a : Bits f) {one : Bits f} (h1 : (decode one).toRat
     div f rm a one = scaleB f rm a 0 := by
   have hp : (decode one).toRat? = some ((2 : Rat) ^ (0 : Int)) := h1
   have := div_pow2_of_normal (rm := rm) a hp (by
-    have := bias_eq hf; have := Nat.pow_le_pow_right (n := 2) (by omega) hf.1
-    unfold Format.emin; omega)
+    have := bias_eq hf; have := Nat.pow_le_pow_right (n := 2) (by lia) hf.1
+    unfold Format.emin; lia)
   rwa [Int.neg_zero] at this
 
 /-- **Adding a value to itself is `scaleB` by one**, for every operand (NaNs included). -/
@@ -410,7 +410,7 @@ theorem representable_scale_of_normal (hf : f.WF) {a : Bits f} (k : Int) (ha : a
         < 2 ^ ((Value.finite s be m : Value f).qexp + k + (f.p : Nat)) := (natMul_lt_pow _).mpr F.1
     have h4 := pow_lt_pow_iff.mp (Std.lt_of_le_of_lt h1 h3)
     have := fracBits_add_one hf
-    unfold Format.minQuantumExp; omega
+    unfold Format.minQuantumExp; lia
 
 /-- **Scaling into the normal range is exact**: if `2^emin ≤ |a · 2^k| ≤ maxFinite` then
 `scaleB a k` has exactly the value `a · 2^k` and the sign of `a`, and raises no flag except
@@ -433,13 +433,13 @@ theorem Grid.log2_mul_pow {a : Rat} (ha : 0 < a) (k : Int) : Rat'.log2 (a * 2 ^ 
   rw [Rat'.log2_eq_iff hak]
   constructor
   · rw [two_zpow_add]; exact Rat.mul_le_mul_of_nonneg_right l1 (pow_nonneg k)
-  · rw [show Rat'.log2 a + k + 1 = (Rat'.log2 a + 1) + k by omega, two_zpow_add]
+  · rw [show Rat'.log2 a + k + 1 = (Rat'.log2 a + 1) + k by lia, two_zpow_add]
     exact (mul_pow_lt_iff k).mpr l2
 
 theorem Grid.cellQ_mul_pow {a : Rat} (ha : 0 < a) (k : Int) (h1 : f.emin ≤ Rat'.log2 a)
     (h2 : f.emin ≤ Rat'.log2 a + k) : cellQ f (a * 2 ^ k) = cellQ f a + k := by
   unfold cellQ
-  rw [log2_mul_pow ha, quantumExp_of_le h1, quantumExp_of_le h2]; omega
+  rw [log2_mul_pow ha, quantumExp_of_le h1, quantumExp_of_le h2]; lia
 
 /-- In the normal range the rounded magnitude scales with the input. -/
 theorem Grid.rmag_mul_pow (rm : RoundingMode) (neg : Bool) {a : Rat} (ha : 0 < a) (k : Int)
@@ -468,18 +468,18 @@ theorem isTiny_of_normal (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
   have hy : ((2 ^ f.fracBits : Nat) : Rat) ≤ q.abs / 2 ^ (E - f.fracBits) := by
     rw [← two_zpow_natCast]
     have := two_zpow_le_div (Q := E - f.fracBits) l1
-    rwa [show E - (E - (f.fracBits : Int)) = ((f.fracBits : Nat) : Int) by omega] at this
+    rwa [show E - (E - (f.fracBits : Int)) = ((f.fracBits : Nat) : Int) by lia] at this
   have hfl : 2 ^ f.fracBits ≤ (q.abs / 2 ^ (E - f.fracBits)).floor.toNat := by
     have : ((2 ^ f.fracBits : Nat) : Int) ≤ (q.abs / 2 ^ (E - f.fracBits)).floor :=
       Rat.le_floor_iff.mpr (by rw [Rat.intCast_natCast]; exact hy)
-    omega
+    lia
   have hmu := floor_toNat_le_roundToInt rm (decide (q < 0)) (q.abs / 2 ^ (E - f.fracBits))
   have : ((2 ^ f.fracBits : Nat) : Rat) ≤
       (roundToInt rm (decide (q < 0)) (q.abs / 2 ^ (E - f.fracBits)) : Rat) := by
     exact_mod_cast (Nat.le_trans hfl hmu)
   have h3 := Rat.mul_le_mul_of_nonneg_right this (pow_nonneg (E - f.fracBits))
   rw [← two_zpow_natCast, ← two_zpow_add, show ((f.fracBits : Nat) : Int) + (E - f.fracBits) = E by
-    omega] at h3
+    lia] at h3
   exact Rat.le_trans (pow_le_pow_iff.mpr h) h3
 
 /-- **Scaling commutes with rounding** in the normal range: if `|q|` and `|q| · 2^k` are both

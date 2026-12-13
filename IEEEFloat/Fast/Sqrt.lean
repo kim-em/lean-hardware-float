@@ -69,9 +69,9 @@ theorem sqrtInv_bound {M m r : Nat} (h : SqrtInv M m r) (hM : M < 2 ^ 108) :
   obtain ⟨h1, h2, h3⟩ := h
   constructor
   · false_or_by_contra; rename_i hc
-    have : 2 ^ 54 * 2 ^ 54 ≤ m * m := Nat.mul_le_mul (by omega) (by omega)
+    have : 2 ^ 54 * 2 ^ 54 ≤ m * m := Nat.mul_le_mul (by lia) (by lia)
     have : (2 : Nat) ^ 54 * 2 ^ 54 = 2 ^ 108 := by rw [← Nat.pow_add]
-    omega
+    lia
   · grind
 
 theorem pow4 (k : Nat) : 4 ^ k = 2 ^ (2 * k) := by
@@ -84,23 +84,23 @@ theorem pair_eq (A : UInt64) (z i : Nat) (hi : i < z + 32) :
   split
   · rename_i h
     have e : A.toNat * 4 ^ z / 4 ^ i = A.toNat / 4 ^ (i - z) := by
-      have : 4 ^ i = 4 ^ z * 4 ^ (i - z) := by rw [← Nat.pow_add]; congr 1; omega
+      have : 4 ^ i = 4 ^ z * 4 ^ (i - z) := by rw [← Nat.pow_add]; congr 1; lia
       rw [this, Nat.mul_comm, Nat.mul_div_mul_left _ _ (Nat.pow_pos (by decide))]
     rw [e, UInt64.toNat_and, UInt64.toNat_shiftRight]
     rw [show (3 : UInt64).toNat = 2 ^ 2 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
-      Nat.shiftRight_eq_div_pow, pow4, toNat_toUInt64_of_lt (by omega),
-      Nat.mod_eq_of_lt (show 2 * (i - z) < 64 by omega)]
+      Nat.shiftRight_eq_div_pow, pow4, toNat_toUInt64_of_lt (by lia),
+      Nat.mod_eq_of_lt (show 2 * (i - z) < 64 by lia)]
   · rename_i h
-    have : 4 ^ z = 4 ^ i * 4 ^ (z - i) := by rw [← Nat.pow_add]; congr 1; omega
+    have : 4 ^ z = 4 ^ i * 4 ^ (z - i) := by rw [← Nat.pow_add]; congr 1; lia
     rw [this, ← Nat.mul_assoc, Nat.mul_comm _ (4 ^ i), Nat.mul_assoc,
       Nat.mul_div_cancel_left _ (Nat.pow_pos (by decide))]
     have : 4 ^ (z - i) = 4 * 4 ^ (z - i - 1) := by
-      rw [← Nat.pow_succ']; congr 1; omega
+      rw [← Nat.pow_succ']; congr 1; lia
     rw [this]; simp [Nat.mul_mod, Nat.mul_left_comm]
 
 theorem mul_add_toNat (k a b : UInt64) (h : k.toNat * a.toNat + b.toNat < 2 ^ 64) :
     (k * a + b).toNat = k.toNat * a.toNat + b.toNat := by
-  rw [UInt64.toNat_add, UInt64.toNat_mul, Nat.mod_eq_of_lt (a := k.toNat * a.toNat) (by omega),
+  rw [UInt64.toNat_add, UInt64.toNat_mul, Nat.mod_eq_of_lt (a := k.toNat * a.toNat) (by lia),
     Nat.mod_eq_of_lt h]
 
 theorem mul_toNat' (k a : UInt64) (h : k.toNat * a.toNat < 2 ^ 64) :
@@ -121,7 +121,7 @@ theorem sqrtLoop_spec (A : UInt64) (z N : Nat) (hN : N = A.toNat * 4 ^ z) (hNb :
     intro hi m r h
     have hM : N / 4 ^ (i + 1) < 2 ^ 108 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hNb
     obtain ⟨hm, hr⟩ := sqrtInv_bound h hM
-    have hb := pair_eq A z i (by omega)
+    have hb := pair_eq A z i (by lia)
     rw [← hN] at hb
     have hb4 : N / 4 ^ i % 4 < 4 := Nat.mod_lt _ (by decide)
     have e := div_four_succ N i
@@ -132,23 +132,23 @@ theorem sqrtLoop_spec (A : UInt64) (z N : Nat) (hN : N = A.toNat * 4 ^ z) (hNb :
     have h1 : (1 : UInt64).toNat = 1 := rfl
     have h2 : (2 : UInt64).toNat = 2 := rfl
     have hr' : (4 * r + bU).toNat = 4 * r.toNat + N / 4 ^ i % 4 := by
-      rw [mul_add_toNat, h4, hb]; rw [h4, hb]; omega
+      rw [mul_add_toNat, h4, hb]; rw [h4, hb]; lia
     have ht : (4 * m + 1).toNat = 4 * m.toNat + 1 := by
-      rw [mul_add_toNat, h4, h1]; rw [h4, h1]; omega
+      rw [mul_add_toNat, h4, h1]; rw [h4, h1]; lia
     simp only [sqrtLoop, hbU]
     split
     · rename_i hc
       rw [UInt64.le_iff_toNat_le, hr', ht] at hc
-      apply ih (by omega)
+      apply ih (by lia)
       have e1 : (2 * m + 1).toNat = 2 * m.toNat + 1 := by
-        rw [mul_add_toNat, h2, h1]; rw [h2, h1]; omega
+        rw [mul_add_toNat, h2, h1]; rw [h2, h1]; lia
       have e2 : (4 * r + bU - (4 * m + 1)).toNat = 4 * r.toNat + N / 4 ^ i % 4 - (4 * m.toNat + 1) := by
         rw [sub_toNat_of_le _ _ (by rw [hr', ht]; exact hc), hr', ht]
       rw [e1, e2]; exact st.1 hc
     · rename_i hc
       rw [UInt64.le_iff_toNat_le, hr', ht] at hc
-      apply ih (by omega)
-      have e1 : (2 * m).toNat = 2 * m.toNat := by rw [mul_toNat', h2]; rw [h2]; omega
+      apply ih (by lia)
+      have e1 : (2 * m).toNat = 2 * m.toNat := by rw [mul_toNat', h2]; rw [h2]; lia
       rw [e1, hr']; exact st.2 hc
 
 theorem sqrt_of_inv {N m r : Nat} (h : SqrtInv N m r) : Nat.sqrt N = m := by
@@ -156,8 +156,8 @@ theorem sqrt_of_inv {N m r : Nat} (h : SqrtInv N m r) : Nat.sqrt N = m := by
   have a := le_natSqrt h1
   have b := Nat.sqrt_le N
   false_or_by_contra; rename_i hc
-  have : (m + 1) * (m + 1) ≤ Nat.sqrt N * Nat.sqrt N := Nat.mul_le_mul (by omega) (by omega)
-  omega
+  have : (m + 1) * (m + 1) ≤ Nat.sqrt N * Nat.sqrt N := Nat.mul_le_mul (by lia) (by lia)
+  lia
 
 /-- The root chosen by direction from `m = ⌊√N⌋` and `rem = N - m²`. -/
 @[inline] def sqrtPick (rm : RoundingMode) (m rem : UInt64) : UInt64 :=
@@ -176,9 +176,9 @@ theorem sqrtPick_eq (rm : RoundingMode) (sig : Nat) (qexp Q : Int) (N : Nat) (mU
   have hsq := sqrt_of_inv hinv
   obtain ⟨_, _, h3⟩ := hinv
   have h1 : (mU + 1).toNat = mU.toNat + 1 := by
-    rw [UInt64.toNat_add]; simp only [UInt64.toNat_one]; rw [Nat.mod_eq_of_lt (by omega)]
+    rw [UInt64.toNat_add]; simp only [UInt64.toNat_one]; rw [Nat.mod_eq_of_lt (by lia)]
   have hz : (rU == 0) = decide (rU.toNat = 0) := by rw [beq_zero]; rfl
-  have hex : (mU.toNat * mU.toNat = N) ↔ rU.toNat = 0 := by omega
+  have hex : (mU.toNat * mU.toNat = N) ↔ rU.toNat = 0 := by lia
   have hnear : (4 * N < (2 * mU.toNat + 1) * (2 * mU.toNat + 1)) ↔ rU.toNat ≤ mU.toNat := by
     subst h3; constructor <;> intro h <;> grind
   have hodd : (mU % 2 = 1) ↔ mU.toNat % 2 = 1 := by
@@ -199,8 +199,8 @@ theorem sqrtPick_le (rm : RoundingMode) (m rem : UInt64) :
     rw [UInt64.toNat_add]; simp only [UInt64.toNat_one]; exact Nat.le_trans (Nat.mod_le _ _) (Nat.le_refl _)
   unfold sqrtPick
   split
-  · omega
-  · cases rm <;> simp only <;> (try split) <;> omega
+  · lia
+  · cases rm <;> simp only <;> (try split) <;> lia
 
 /-! ## No tininess at or above `emin` -/
 
@@ -219,17 +219,17 @@ theorem sqrtChoose_ge_normal (rm : RoundingMode) (sig : Nat) (qexp : Int) (hs : 
   generalize Nat.log2 sig = L at hL1
   rw [← Nat.pow_add, scale_eq]
   generalize hk : qexp - 2 * (((L : Int) + qexp) / 2 - f.fracBits) = k
-  have hk2 : 2 * f.fracBits ≤ (L : Int) + k := by omega
+  have hk2 : 2 * f.fracBits ≤ (L : Int) + k := by lia
   by_cases h0 : 0 ≤ k
-  · have e : (-k).toNat = 0 := by omega
+  · have e : (-k).toNat = 0 := by lia
     rw [e, Nat.pow_zero, Nat.mul_one, Nat.div_one]
     have := Nat.mul_le_mul_right (2 ^ k.toNat) hL1
     rw [← Nat.pow_add] at this
-    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by omega)) this
-  · have e : k.toNat = 0 := by omega
+    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) this
+  · have e : k.toNat = 0 := by lia
     rw [e, Nat.pow_zero, Nat.mul_one, Nat.one_mul, Nat.le_div_iff_mul_le (Nat.two_pow_pos _),
       ← Nat.pow_add]
-    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by omega)) hL1
+    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) hL1
 
 /-- **No tininess at or above `emin`**: when `⌊log₂ (sig · 2^qexp) / 2⌋ ≥
 emin`, the square root under any policy is `Ref.sqrtPos` (the tininess rule,
@@ -241,12 +241,12 @@ theorem sqrtPosP_of_normal (P : Policy) (f : Format) (rm : RoundingMode) (sig : 
   have hlt : decide ((sqrtChoose rm sig qexp (Int.fdiv (log2 sig 1 qexp) 2 - f.fracBits)).1 <
       2 ^ (f.emin - (Int.fdiv (log2 sig 1 qexp) 2 - f.fracBits)).toNat) = false := by
     simp only [decide_eq_false_iff_not, Nat.not_lt]
-    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by omega)) hm
+    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) hm
   have hfd : Int.fdiv (log2 sig 1 qexp) 2 = log2 sig 1 qexp / 2 :=
     Int.fdiv_eq_ediv_of_nonneg _ (by decide)
   have hT : ∀ t, sqrtTinyI t f rm sig qexp = false := by
     intro t; cases t
-    · simp only [sqrtTinyI, decide_eq_false_iff_not]; omega
+    · simp only [sqrtTinyI, decide_eq_false_iff_not]; lia
     · simp only [sqrtTinyI, hlt, Bool.and_false]
   have hU : (sqrtPos f rm sig qexp).2.underflow = false := by
     simp only [sqrtPos, hlt, Bool.and_false]
@@ -349,7 +349,7 @@ theorem sqrtFinW_spec (P : Policy) (hN : ∀ a : Bits f, a.isNaN = false → P.n
   have hzr := isZero_of_finite hdec
   rw [hdec] at hzr
   have hpos : 0 < sig.toNat := by
-    rw [hsigN]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> omega
+    rw [hsigN]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> lia
   unfold Ref.sqrt
   rw [unpack1_keep P _ a (keep_of_unflushed P hf a hk), hN a (isNaN_of_finite hdec)]
   have hz' : (a.bexp == 0 && a.frac == 0) = false := by
@@ -373,22 +373,22 @@ theorem sqrtFinW_spec (P : Policy) (hN : ∀ a : Bits f, a.isNaN = false → P.n
   have hLp : L < f.p := by rw [← hL]; exact (Nat.log2_lt (Nat.ne_of_gt hpos)).2 hsl
   have hfb := hf.fb_le
   have hp := hf.p_eq
-  have hE2 : 2 * E ≤ (L : Int) + qx ∧ (L : Int) + qx ≤ 2 * E + 1 := by omega
+  have hE2 : 2 * E ≤ (L : Int) + qx ∧ (L : Int) + qx ≤ 2 * E + 1 := by lia
   generalize hsd : (qx - 2 * (E - (f.fracBits : Int))).toNat = s
-  have hs1 : (s : Int) = qx - 2 * (E - f.fracBits) := by omega
-  have hslo : 2 * f.fracBits ≤ L + s := by omega
-  have hshi : L + s ≤ 2 * f.fracBits + 1 := by omega
+  have hs1 : (s : Int) = qx - 2 * (E - f.fracBits) := by lia
+  have hslo : 2 * f.fracBits ≤ L + s := by lia
+  have hshi : L + s ≤ 2 * f.fracBits + 1 := by lia
   have hscale : scale sig.toNat 1 (qx - 2 * (E - f.fracBits)) = (sig.toNat * 2 ^ s, 1) := by
     rw [scale_eq]
-    have : (-(qx - 2 * (E - (f.fracBits : Int)))).toNat = 0 := by omega
+    have : (-(qx - 2 * (E - (f.fracBits : Int)))).toNat = 0 := by lia
     rw [hsd, this]
   have hA : (sig <<< (s % 2).toUInt64).toNat = sig.toNat * 2 ^ (s % 2) := by
-    apply shl_toNat sig _ (by omega)
+    apply shl_toNat sig _ (by lia)
     have : 2 ^ f.p ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) hf.p53
     have : 2 ^ (s % 2) ≤ 2 := by
       rcases Nat.mod_two_eq_zero_or_one s with h | h <;> simp [h]
     have := Nat.mul_le_mul (Nat.le_of_lt (Nat.lt_of_lt_of_le hsl ‹2 ^ f.p ≤ 2 ^ 53›)) this
-    omega
+    lia
   have hA54 : (sig <<< (s % 2).toUInt64).toNat < 2 ^ 54 := by
     rw [hA]
     have : 2 ^ f.p ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) hf.p53
@@ -396,14 +396,14 @@ theorem sqrtFinW_spec (P : Policy) (hN : ∀ a : Bits f, a.isNaN = false → P.n
       rcases Nat.mod_two_eq_zero_or_one s with h | h <;> simp [h]
     have := Nat.mul_lt_mul_of_lt_of_le (Nat.lt_of_lt_of_le hsl ‹2 ^ f.p ≤ 2 ^ 53›) this
       (by decide)
-    omega
+    lia
   have hNA : sig.toNat * 2 ^ s = (sig <<< (s % 2).toUInt64).toNat * 4 ^ (s / 2) := by
-    rw [hA, pow4, Nat.mul_assoc, ← Nat.pow_add]; congr 2; omega
+    rw [hA, pow4, Nat.mul_assoc, ← Nat.pow_add]; congr 2; lia
   have hNlt : sig.toNat * 2 ^ s < 2 ^ 108 := by
     have := Nat.mul_lt_mul_of_pos_right hL2 (Nat.two_pow_pos s)
     rw [← Nat.pow_add] at this
-    have : 2 ^ (L + 1 + s) ≤ 2 ^ 108 := Nat.pow_le_pow_right (by decide) (by omega)
-    omega
+    have : 2 ^ (L + 1 + s) ≤ 2 ^ 108 := Nat.pow_le_pow_right (by decide) (by lia)
+    lia
   have hNge : 2 ^ (2 * f.fracBits) ≤ sig.toNat * 2 ^ s := by
     have := Nat.mul_le_mul_right (2 ^ s) hL1
     rw [← Nat.pow_add] at this
@@ -424,18 +424,18 @@ theorem sqrtFinW_spec (P : Policy) (hN : ∀ a : Bits f, a.isNaN = false → P.n
     false_or_by_contra; rename_i hc
     have h1 := hinv.2.1
     have : (res.1.toNat + 1) * (res.1.toNat + 1) ≤ 2 ^ f.fracBits * 2 ^ f.fracBits :=
-      Nat.mul_le_mul (by omega) (by omega)
-    rw [← Nat.pow_add, show f.fracBits + f.fracBits = 2 * f.fracBits by omega] at this
-    omega
+      Nat.mul_le_mul (by lia) (by lia)
+    rw [← Nat.pow_add, show f.fracBits + f.fracBits = 2 * f.fracBits by lia] at this
+    lia
   have hle := sqrtPick_le rm res.1 res.2
   have hcore := roundCore_eq f hf rm false (sqrtPick rm res.1 res.2) (E - f.fracBits)
-    (by rw [hpk]; have := Nat.two_pow_pos f.fracBits; omega) (by have := sqrtPick_le rm res.1 res.2; have := hmb.1; omega)
+    (by rw [hpk]; have := Nat.two_pow_pos f.fracBits; lia) (by have := sqrtPick_le rm res.1 res.2; have := hmb.1; lia)
   rw [hpk] at hcore
   rw [hpk] at hle
   generalize sqrtChoose rm sig.toNat qx (E - f.fracBits) = R at hcore hex hge hle ⊢
   have htiny : decide (R.1 < 2 ^ (f.emin - (E - f.fracBits)).toNat) = false := by
     simp only [decide_eq_false_iff_not, Nat.not_lt]
-    have : (f.emin - (E - f.fracBits)).toNat ≤ f.fracBits := by omega
+    have : (f.emin - (E - f.fracBits)).toNat ≤ f.fracBits := by lia
     exact Nat.le_trans (Nat.pow_le_pow_right (by decide) this) (Nat.le_trans hm2 hge)
   have hc1 := congrArg Prod.fst hcore
   simp only at hc1

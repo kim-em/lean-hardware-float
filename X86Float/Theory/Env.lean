@@ -98,11 +98,11 @@ theorem Format.intWide_of_lt (f : Format) (n : Int) (h : n.natAbs < 2 ^ 64)
   have hL : Nat.log2 n.natAbs < 64 := by
     rcases Nat.eq_zero_or_pos n.natAbs with h0 | h0
     · simp [h0]
-    · exact (Nat.log2_lt (by omega)).2 h
-  have h6 : Nat.log2 (Nat.log2 n.natAbs + 1) < 7 := (Nat.log2_lt (by omega)).2 (by omega)
+    · exact (Nat.log2_lt (by lia)).2 h
+  have h6 : Nat.log2 (Nat.log2 n.natAbs + 1) < 7 := (Nat.log2_lt (by lia)).2 (by lia)
   simp only [Format.intWide, Format.wide] at hf ⊢
   congr 1
-  omega
+  lia
 
 theorem Format.intWide_binary32 (n : Int) (h : n.natAbs < 2 ^ 64) :
     Format.binary32.intWide n = Format.binary32.wide :=

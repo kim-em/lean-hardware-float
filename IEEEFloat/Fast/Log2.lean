@@ -46,14 +46,14 @@ theorem nat_log2_split (n w : Nat) (h : 2 ^ w ≤ n) : Nat.log2 n = w + Nat.log2
   have hn : n ≠ 0 := Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.two_pow_pos w) h)
   have hq : n / 2 ^ w ≠ 0 := by
     have := (Nat.le_div_iff_mul_le (Nat.two_pow_pos w)).2 (by rw [Nat.one_mul]; exact h)
-    omega
+    lia
   rw [Nat.log2_eq_iff hn]
   have h1 := Nat.log2_self_le hq
   have h2 := @Nat.lt_log2_self (n / 2 ^ w)
   constructor
   · rw [Nat.pow_add, Nat.mul_comm]
     exact (Nat.le_div_iff_mul_le (Nat.two_pow_pos w)).1 h1
-  · rw [show w + Nat.log2 (n / 2 ^ w) + 1 = (Nat.log2 (n / 2 ^ w) + 1) + w by omega, Nat.pow_add]
+  · rw [show w + Nat.log2 (n / 2 ^ w) + 1 = (Nat.log2 (n / 2 ^ w) + 1) + w by lia, Nat.pow_add]
     exact (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos w)).1 h2
 
 theorem shr_toNat' (x k : UInt64) (hk : k.toNat < 64) : (x >>> k).toNat = x.toNat / 2 ^ k.toNat := by
@@ -71,19 +71,19 @@ theorem log2Step_spec (x w : UInt64) (hw : w.toNat < 64) (hx : x.toNat < 2 ^ (2 
     simp only [UInt64.toNat_zero, Nat.zero_add, Nat.zero_le, and_true]
     exact ⟨trivial, h⟩
   · have hne : (x >>> w == 0) = false := by
-      have := (Nat.le_div_iff_mul_le (Nat.two_pow_pos w.toNat)).2 (by omega : 1 * 2 ^ w.toNat ≤ x.toNat)
+      have := (Nat.le_div_iff_mul_le (Nat.two_pow_pos w.toNat)).2 (by lia : 1 * 2 ^ w.toNat ≤ x.toNat)
       apply beq_eq_false_iff_ne.2
-      intro h'; have := congrArg UInt64.toNat h'; rw [e] at this; simp at this; omega
+      intro h'; have := congrArg UInt64.toNat h'; rw [e] at this; simp at this; lia
     simp only [hne, Bool.false_eq_true, ite_false, e]
-    refine ⟨nat_log2_split _ _ (by omega), ?_, Nat.le_refl _⟩
+    refine ⟨nat_log2_split _ _ (by lia), ?_, Nat.le_refl _⟩
     apply (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).2
-    rw [← Nat.pow_add, show w.toNat + w.toNat = 2 * w.toNat by omega]; exact hx
+    rw [← Nat.pow_add, show w.toNat + w.toNat = 2 * w.toNat by lia]; exact hx
 
 theorem nat_log2_lt4 (n : Nat) (h : n < 4) : Nat.log2 n = n / 2 := by
-  rcases (show n = 0 ∨ (1 ≤ n ∧ n < 2) ∨ (2 ≤ n ∧ n < 4) by omega) with rfl | h1 | h2
+  rcases (show n = 0 ∨ (1 ≤ n ∧ n < 2) ∨ (2 ≤ n ∧ n < 4) by lia) with rfl | h1 | h2
   · simp [Nat.log2_zero]
-  · rw [show n / 2 = 0 by omega, Nat.log2_eq_iff (by omega)]; simp; omega
-  · rw [show n / 2 = 1 by omega, Nat.log2_eq_iff (by omega)]; simp; omega
+  · rw [show n / 2 = 0 by lia, Nat.log2_eq_iff (by lia)]; simp; lia
+  · rw [show n / 2 = 1 by lia, Nat.log2_eq_iff (by lia)]; simp; lia
 
 theorem toNat_log2U (x : UInt64) : (log2U x).toNat = Nat.log2 x.toNat := by
   unfold log2U
@@ -109,7 +109,7 @@ theorem toNat_log2U (x : UInt64) : (log2U x).toNat = Nat.log2 x.toNat := by
   simp only [show (32 : UInt64).toNat = 32 from rfl, show (16 : UInt64).toNat = 16 from rfl,
     show (8 : UInt64).toNat = 8 from rfl, show (4 : UInt64).toNat = 4 from rfl,
     show (2 : UInt64).toNat = 2 from rfl] at *
-  omega
+  lia
 
 theorem log2_eq_log2U : @UInt64.log2 = @log2U := by
   funext x; apply UInt64.toNat_inj.1; rw [toNat_log2U]; rfl

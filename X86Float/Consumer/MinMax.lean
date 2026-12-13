@@ -234,8 +234,8 @@ theorem decode_zeroBits (hf : f.WF) : decode (0#f.width) = .finite false 0 0 := 
   have hb : Bits.bexp (f := f) 0#f.width = 0 := by simp [Bits.bexp]
   have hm : f.maxBExp ≠ 0 := by
     unfold Format.maxBExp
-    have : 2 ^ 2 ≤ 2 ^ f.e := Nat.pow_le_pow_right (n := 2) (by omega) hf.1
-    omega
+    have : 2 ^ 2 ≤ 2 ^ f.e := Nat.pow_le_pow_right (n := 2) (by lia) hf.1
+    lia
   unfold decode
   simp [hb, Ne.symm hm, Bits.sign, Bits.frac]
 

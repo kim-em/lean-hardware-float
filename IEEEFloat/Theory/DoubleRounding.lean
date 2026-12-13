@@ -72,7 +72,7 @@ theorem signed_eq_signRat (neg : Bool) (a : Rat) : signed neg a = Value.signRat 
 theorem representable_two_pow (hg : g.WF) {E : Int} (h1 : g.emin ≤ E) (h2 : E ≤ g.emax) :
     Representable g (2 ^ E) := by
   rw [representable_iff_lt hg, Rat.abs_of_nonneg (pow_nonneg E)]
-  exact ⟨pow_onGrid hg h1, pow_lt_pow_iff.mpr (by omega)⟩
+  exact ⟨pow_onGrid hg h1, pow_lt_pow_iff.mpr (by lia)⟩
 
 /-- `m · 2^Q` is representable when `m ≤ 2^p`, `Q ≥ minQuantumExp` and it is below
 `2^(emax+1)`. -/
@@ -92,8 +92,8 @@ theorem sig_even_of_cell_end (hg : g.WF) (hp : f.p + 2 ≤ g.p) {v : Value g} (h
   have hfb := fracBits_add_one hg
   have hfb1 := one_le_fracBits hg
   -- `d` extra bits; `E - f.p = (E - g.fracBits) + d`
-  have hd : 1 ≤ g.p - 1 - f.p := by omega
-  have eG : E - (f.p : Int) = (E - g.fracBits) + ((g.p - 1 - f.p : Nat) : Int) := by omega
+  have hd : 1 ≤ g.p - 1 - f.p := by lia
+  have eG : E - (f.p : Int) = (E - g.fracBits) + ((g.p - 1 - f.p : Nat) : Int) := by lia
   rcases Nat.lt_or_eq_of_le hn2 with hlt | heq
   · have e : (n : Rat) * 2 ^ (E - (f.p : Int)) =
         ((n * 2 ^ (g.p - 1 - f.p) : Nat) : Rat) * 2 ^ (E - g.fracBits) := by
@@ -101,22 +101,22 @@ theorem sig_even_of_cell_end (hg : g.WF) (hp : f.p + 2 ≤ g.p) {v : Value g} (h
     rw [e] at h
     have hm : n * 2 ^ (g.p - 1 - f.p) < 2 ^ g.p := by
       have := Nat.mul_lt_mul_of_pos_right hlt (Nat.two_pow_pos (g.p - 1 - f.p))
-      rwa [← Nat.pow_add, show f.p + 1 + (g.p - 1 - f.p) = g.p by omega] at this
+      rwa [← Nat.pow_add, show f.p + 1 + (g.p - 1 - f.p) = g.p by lia] at this
     have hm2 : 2 ^ g.fracBits ≤ n * 2 ^ (g.p - 1 - f.p) := by
       have := Nat.mul_le_mul_right (2 ^ (g.p - 1 - f.p)) hn1
-      rwa [← Nat.pow_add, show f.p + (g.p - 1 - f.p) = g.fracBits by unfold Format.fracBits; omega]
+      rwa [← Nat.pow_add, show f.p + (g.p - 1 - f.p) = g.fracBits by unfold Format.fracBits; lia]
         at this
-    rw [sig_of_toRat?_canon hg hv h hm (by unfold Format.minQuantumExp; omega) (Or.inr hm2)]
-    rw [show g.p - 1 - f.p = (g.p - 2 - f.p) + 1 by omega, Nat.pow_succ, ← Nat.mul_assoc]
+    rw [sig_of_toRat?_canon hg hv h hm (by unfold Format.minQuantumExp; lia) (Or.inr hm2)]
+    rw [show g.p - 1 - f.p = (g.p - 2 - f.p) + 1 by lia, Nat.pow_succ, ← Nat.mul_assoc]
     exact Nat.mul_mod_left _ _
   · subst heq
     have e : ((2 ^ (f.p + 1) : Nat) : Rat) * 2 ^ (E - (f.p : Int)) =
         ((2 ^ g.fracBits : Nat) : Rat) * 2 ^ (E + 1 - g.fracBits) := by
-      rw [← pow_add_nat, ← pow_add_nat]; congr 1; omega
+      rw [← pow_add_nat, ← pow_add_nat]; congr 1; lia
     rw [e] at h
-    rw [sig_of_toRat?_canon hg hv h (Nat.pow_lt_pow_right (by omega) (by omega))
-      (by unfold Format.minQuantumExp; omega) (Or.inr (Nat.le_refl _))]
-    rw [show g.fracBits = (g.fracBits - 1) + 1 by omega, Nat.pow_succ]
+    rw [sig_of_toRat?_canon hg hv h (Nat.pow_lt_pow_right (by lia) (by lia))
+      (by unfold Format.minQuantumExp; lia) (Or.inr (Nat.le_refl _))]
+    rw [show g.fracBits = (g.fracBits - 1) + 1 by lia, Nat.pow_succ]
     exact Nat.mul_mod_left _ _
 
 theorem floor_cell {x : Rat} (hx : 0 ≤ x) (G : Int) :
@@ -132,7 +132,7 @@ theorem floor_cell {x : Rat} (hx : 0 ≤ x) (G : Int) :
 
 /-- `emin = 1 - emax`: the exponent range is symmetric about the bias. -/
 theorem emin_add_emax (f : Format) : f.emin + f.emax = 1 := by
-  unfold Format.emin Format.emax; omega
+  unfold Format.emin Format.emax; lia
 
 /-- A multiple `n · 2^G` of a power at least twice `g`'s smallest quantum, at most `2^g.emin`
 (the subnormal range of `g` and its top end): it is representable in `g`, and its significand
@@ -142,22 +142,22 @@ theorem sub_end (hg : g.WF) {n : Nat} {G : Int} (hG : g.minQuantumExp + 1 ≤ G)
     Representable g ((n : Rat) * 2 ^ G) ∧ ∀ {v : Value g}, v.Valid → ∀ {s : Bool},
       v.toRat? = some (Value.signRat s * ((n : Rat) * 2 ^ G)) → v.sig % 2 = 0 := by
   obtain ⟨d, hd⟩ : ∃ d : Nat, G = g.minQuantumExp + 1 + d :=
-    ⟨(G - g.minQuantumExp - 1).toNat, by omega⟩
+    ⟨(G - g.minQuantumExp - 1).toNat, by lia⟩
   have e : (n : Rat) * 2 ^ G = ((n * 2 ^ (d + 1) : Nat) : Rat) * 2 ^ g.minQuantumExp := by
-    rw [hd, show g.minQuantumExp + 1 + (d : Int) = g.minQuantumExp + ((d + 1 : Nat) : Int) by omega,
+    rw [hd, show g.minQuantumExp + 1 + (d : Int) = g.minQuantumExp + ((d + 1 : Nat) : Int) by lia,
       pow_add_nat, ← Rat.mul_assoc, ← Rat.natCast_mul]
   have hemin : (2 : Rat) ^ g.emin = ((2 ^ g.fracBits : Nat) : Rat) * 2 ^ g.minQuantumExp := by
-    rw [← pow_add_nat]; congr 1; unfold Format.minQuantumExp; omega
+    rw [← pow_add_nat]; congr 1; unfold Format.minQuantumExp; lia
   have hle' := hle
   rw [e, hemin, mul_pow_le_iff] at hle'
   have hm : n * 2 ^ (d + 1) ≤ 2 ^ g.fracBits := by exact_mod_cast hle'
   have hm' : n * 2 ^ (d + 1) < 2 ^ g.p := by
-    have := two_pow_p hg; have := Nat.two_pow_pos g.fracBits; omega
+    have := two_pow_p hg; have := Nat.two_pow_pos g.fracBits; lia
   refine ⟨?_, ?_⟩
   · rw [e]
     refine representable_natMul hg (Nat.le_of_lt hm') (Int.le_refl _) ?_
     rw [← e]
-    exact Std.lt_of_le_of_lt hle (pow_lt_pow_iff.mpr (by have := emin_le_emax hg; omega))
+    exact Std.lt_of_le_of_lt hle (pow_lt_pow_iff.mpr (by have := emin_le_emax hg; lia))
   · intro v hv s h
     rw [e] at h
     rw [sig_of_toRat?_canon hg hv h hm' (Int.le_refl _) (Or.inl rfl), Nat.pow_succ,
@@ -173,7 +173,7 @@ theorem round_eq_of_low_cell (f : Format) (rm : RoundingMode) (neg : Bool) (hp :
     (h2l : (k : Rat) * 2 ^ (f.emin - f.p) < a₂) (h2u : a₂ < ((k : Rat) + 1) * 2 ^ (f.emin - f.p))
     (hlow : ((k : Rat) + 1) * 2 ^ (f.emin - f.p) ≤ 2 ^ (f.emin - 1)) :
     round f rm (signed neg a₁) = round f rm (signed neg a₂) := by
-  have hfb := fracBits_int f (by omega)
+  have hfb := fracBits_int f (by lia)
   have key : ∀ a : Rat, (k : Rat) * 2 ^ (f.emin - f.p) < a →
       a < ((k : Rat) + 1) * 2 ^ (f.emin - f.p) →
       round f rm (signed neg a) =
@@ -184,12 +184,12 @@ theorem round_eq_of_low_cell (f : Format) (rm : RoundingMode) (neg : Bool) (hp :
     obtain ⟨l1, l2⟩ := Rat'.log2_spec ha0
     have hL : Rat'.log2 a + 1 < f.emin := by
       have := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt l1 (Std.lt_of_lt_of_le hu hlow))
-      omega
+      lia
     have hQ : f.quantumExp (Rat'.log2 a) = f.emin - f.fracBits := by
-      unfold Format.quantumExp; omega
+      unfold Format.quantumExp; lia
     rw [hQ]
     have e2 : (2 : Rat) ^ (f.emin - f.fracBits) = 2 * 2 ^ (f.emin - f.p) := by
-      rw [show f.emin - (f.fracBits : Int) = (f.emin - f.p) + ((1 : Nat) : Int) by omega,
+      rw [show f.emin - (f.fracBits : Int) = (f.emin - f.p) + ((1 : Nat) : Int) by lia,
         pow_add_nat]; rfl
     have hx0 : (k : Rat) / 2 < a / (2 : Rat) ^ (f.emin - f.fracBits) := by
       rw [lt_div_two_zpow_iff, e2]
@@ -213,7 +213,7 @@ theorem round_eq_of_low_cell (f : Format) (rm : RoundingMode) (neg : Bool) (hp :
       simp only [decide_eq_true_eq]
       have hy : a / (2 : Rat) ^ (Rat'.log2 a - f.fracBits) < ((2 ^ f.p : Nat) : Rat) := by
         have := div_two_zpow_lt (Q := Rat'.log2 a - f.fracBits) l2
-        rwa [show Rat'.log2 a + 1 - (Rat'.log2 a - f.fracBits) = (f.p : Int) by omega,
+        rwa [show Rat'.log2 a + 1 - (Rat'.log2 a - f.fracBits) = (f.p : Int) by lia,
           two_zpow_natCast] at this
       have hmu := roundToInt_le_of_lt (rm := rm) (neg := neg) (Nat.two_pow_pos _) hy
       have hmu' : ((roundToInt rm neg (a / (2 : Rat) ^ (Rat'.log2 a - f.fracBits)) : Nat) : Rat) ≤
@@ -221,9 +221,9 @@ theorem round_eq_of_low_cell (f : Format) (rm : RoundingMode) (neg : Bool) (hp :
       have := Rat.mul_le_mul_of_nonneg_right hmu'
         (Rat.le_of_lt (two_zpow_pos (Rat'.log2 a - f.fracBits)))
       rw [← two_zpow_natCast, ← two_zpow_add,
-        show (f.p : Int) + (Rat'.log2 a - f.fracBits) = Rat'.log2 a + 1 by omega] at this
+        show (f.p : Int) + (Rat'.log2 a - f.fracBits) = Rat'.log2 a + 1 by lia] at this
       apply Std.lt_of_le_of_lt this
-      exact two_zpow_lt_two_zpow (by omega)
+      exact two_zpow_lt_two_zpow (by lia)
     rw [hin, htiny]; rfl
   rw [key a₁ h1l h1u, key a₂ h2l h2u]
 
@@ -241,9 +241,9 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
   have hge := emin_le_emax hg
   -- `g`'s exponent range is wider below too (`emin = 1 - emax`)
   have hgmin : g.emin + 1 ≤ f.emin := by
-    have := emin_add_emax f; have := emin_add_emax g; omega
+    have := emin_add_emax f; have := emin_add_emax g; lia
   have hmq' : g.minQuantumExp + 1 ≤ f.emin - f.p := by
-    have := fracBits_add_one hf; unfold Format.minQuantumExp at hmq ⊢; omega
+    have := fracBits_add_one hf; unfold Format.minQuantumExp at hmq ⊢; lia
   -- `b > 0`
   have hb : 0 < b := by
     have hb0 : 0 ≤ b := by
@@ -256,7 +256,7 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
       subst hb'
       have : v.sig = 0 := sig_of_toRat?_canon hg hv (s := neg) (m := 0) (Q := g.minQuantumExp)
         (by rw [hvb]; simp) (Nat.two_pow_pos _) (Int.le_refl _) (Or.inl rfl)
-      omega
+      lia
   -- a representable `z ≤ a` is `≤ b`; a representable `z ≥ a` is `≥ b`
   have below : ∀ z, Representable g z → z ≤ a → z ≤ b := by
     intro z hz h
@@ -278,16 +278,16 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
     have hTe : Representable g (2 ^ (f.emin - f.p)) ∧ ∀ {v : Value g}, v.Valid → ∀ {s : Bool},
         v.toRat? = some (Value.signRat s * 2 ^ (f.emin - f.p)) → v.sig % 2 = 0 := by
       by_cases hn : g.emin ≤ f.emin - f.p
-      · refine ⟨representable_two_pow hg hn (by omega), fun {v} hv {s} h => ?_⟩
+      · refine ⟨representable_two_pow hg hn (by lia), fun {v} hv {s} h => ?_⟩
         have e : (2 : Rat) ^ (f.emin - f.p) =
             ((2 ^ f.p : Nat) : Rat) * 2 ^ ((f.emin - f.p) - f.p) := by
-          rw [← pow_add_nat]; congr 1; omega
+          rw [← pow_add_nat]; congr 1; lia
         rw [e] at h
         exact sig_even_of_cell_end hg hp hv (Nat.le_refl _)
-          (Nat.pow_le_pow_right (by omega) (by omega)) hn h
+          (Nat.pow_le_pow_right (by lia) (by lia)) hn h
       · have h1 : ((1 : Nat) : Rat) * (2 : Rat) ^ (f.emin - f.p) = 2 ^ (f.emin - f.p) :=
           Rat.one_mul _
-        have := sub_end hg (n := 1) hmq' (by rw [h1]; exact pow_le_pow_iff.mpr (by omega))
+        have := sub_end hg (n := 1) hmq' (by rw [h1]; exact pow_le_pow_iff.mpr (by lia))
         rw [h1] at this
         exact this
     have hT := hTe.1
@@ -298,12 +298,12 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
         have hbeq : b = 2 ^ (f.emin - f.p) := Rat.le_antisymm hle h
         rw [hbeq] at hvb
         have := hTe.2 hv hvb
-        omega
-    rw [round_of_tiny f rm neg (by have := hf.2; omega) hfe hb hbT,
-      round_of_tiny f rm neg (by have := hf.2; omega) hfe ha htiny]
+        lia
+    rw [round_of_tiny f rm neg (by have := hf.2; lia) hfe hb hbT,
+      round_of_tiny f rm neg (by have := hf.2; lia) hfe ha htiny]
   by_cases hhuge : (2 : Rat) ^ (f.emax + 1) ≤ a
   · -- huge: both at least `2^(emax+1)`
-    have hH := representable_two_pow hg (E := f.emax + 1) (by omega) hhi
+    have hH := representable_two_pow hg (E := f.emax + 1) (by lia) hhi
     rw [round_of_huge f rm neg (by
         rcases b_le_a_or with h | h
         · exact below _ hH hhuge
@@ -315,7 +315,7 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
   generalize hEdef : Rat'.log2 a = E at l1 l2
   have hE1 : f.emin - (f.p : Int) ≤ E := by rw [← hEdef]; exact le_log2_of_pow_le ha hnt
   have hE2 : E ≤ f.emax := by
-    have := log2_le_of_lt_pow ha (E := f.emax) hnh; omega
+    have := log2_le_of_lt_pow ha (E := f.emax) hnh; lia
   by_cases hEg' : E + 1 ≤ g.emin
   · -- below `g`'s normal range (so in `f`'s subnormal range): the cells of `2^(emin - p)`
     obtain ⟨c1, c2⟩ := floor_cell (Rat.le_of_lt ha) (f.emin - f.p)
@@ -323,13 +323,13 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
     -- `2^g.emin` is a multiple of the cell, so the cell is below it
     have hM : (2 : Rat) ^ g.emin =
         ((2 ^ (g.emin - (f.emin - f.p)).toNat : Nat) : Rat) * 2 ^ (f.emin - (f.p : Int)) := by
-      rw [← pow_add_nat]; congr 1; omega
+      rw [← pow_add_nat]; congr 1; lia
     have hag : a < 2 ^ g.emin := Std.lt_of_lt_of_le l2 (pow_le_pow_iff.mpr hEg')
     have hk : k + 1 ≤ 2 ^ (g.emin - (f.emin - f.p)).toNat := by
       have : (k : Rat) * 2 ^ (f.emin - (f.p : Int)) <
           ((2 ^ (g.emin - (f.emin - f.p)).toNat : Nat) : Rat) * 2 ^ (f.emin - (f.p : Int)) := by
         rw [← hM]; exact Std.lt_of_le_of_lt c1 hag
-      have := Rat.natCast_lt_natCast.mp ((mul_pow_lt_iff _).mp this); omega
+      have := Rat.natCast_lt_natCast.mp ((mul_pow_lt_iff _).mp this); lia
     have e1 : ((k + 1 : Nat) : Rat) = (k : Rat) + 1 := by rw [Rat.natCast_add]; rfl
     have hk1le : ((k : Rat) + 1) * 2 ^ (f.emin - (f.p : Int)) ≤ 2 ^ g.emin := by
       rw [hM, mul_pow_le_iff, ← e1]; exact_mod_cast hk
@@ -357,49 +357,49 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
       · have hbeq : b = (k : Rat) * 2 ^ (f.emin - (f.p : Int)) := Rat.le_antisymm h hb1
         rw [hbeq] at hvb
         have := ev0 hv hvb
-        omega
+        lia
     have hb2' : b < ((k : Rat) + 1) * 2 ^ (f.emin - (f.p : Int)) := by
       rcases Grid.rat_lt_or_le b (((k : Rat) + 1) * 2 ^ (f.emin - (f.p : Int))) with h | h
       · exact h
       · have hbeq : b = ((k : Rat) + 1) * 2 ^ (f.emin - (f.p : Int)) := Rat.le_antisymm hb2 h
         rw [hbeq] at hvb
         have := ev1 hv hvb
-        omega
-    exact round_eq_of_low_cell f rm neg (by have := hf.2; omega) hb1' hb2' c1' c2
-      (Rat.le_trans hk1le (pow_le_pow_iff.mpr (by omega)))
-  have hEg : g.emin ≤ E := by omega
+        lia
+    exact round_eq_of_low_cell f rm neg (by have := hf.2; lia) hb1' hb2' c1' c2
+      (Rat.le_trans hk1le (pow_le_pow_iff.mpr (by lia)))
+  have hEg : g.emin ≤ E := by lia
   obtain ⟨c1, c2⟩ := floor_cell (Rat.le_of_lt ha) (E - f.p)
   generalize hk : ((a / 2 ^ (E - (f.p : Int))).floor.toNat : Nat) = k at c1 c2
   have ek : (2 : Rat) ^ E = ((2 ^ f.p : Nat) : Rat) * 2 ^ (E - (f.p : Int)) := by
-    rw [← pow_add_nat]; congr 1; omega
+    rw [← pow_add_nat]; congr 1; lia
   have ek1 : (2 : Rat) ^ (E + 1) = ((2 ^ (f.p + 1) : Nat) : Rat) * 2 ^ (E - (f.p : Int)) := by
-    rw [← pow_add_nat]; congr 1; omega
+    rw [← pow_add_nat]; congr 1; lia
   have hk1 : 2 ^ f.p ≤ k := by
     have : ((2 ^ f.p : Nat) : Rat) * 2 ^ (E - (f.p : Int)) < ((k + 1 : Nat) : Rat) * 2 ^ (E - (f.p : Int)) := by
       rw [← ek, Rat.natCast_add]; exact Std.lt_of_le_of_lt l1 c2
-    have := Rat.natCast_lt_natCast.mp ((mul_pow_lt_iff _).mp this); omega
+    have := Rat.natCast_lt_natCast.mp ((mul_pow_lt_iff _).mp this); lia
   have hk2 : k < 2 ^ (f.p + 1) := by
     have : (k : Rat) * 2 ^ (E - (f.p : Int)) < ((2 ^ (f.p + 1) : Nat) : Rat) * 2 ^ (E - (f.p : Int)) := by
       rw [← ek1]; exact Std.lt_of_le_of_lt c1 l2
     exact Rat.natCast_lt_natCast.mp ((mul_pow_lt_iff _).mp this)
   -- the cell ends are representable in `g`
   have hfb := fracBits_add_one hg
-  have eG : E - (f.p : Int) = (E - g.fracBits) + ((g.p - 1 - f.p : Nat) : Int) := by omega
+  have eG : E - (f.p : Int) = (E - g.fracBits) + ((g.p - 1 - f.p : Nat) : Int) := by lia
   have repEnd : ∀ n : Nat, n ≤ 2 ^ (f.p + 1) → Representable g ((n : Rat) * 2 ^ (E - (f.p : Int))) := by
     intro n hn
     have hlt : (n : Rat) * 2 ^ (E - (f.p : Int)) < 2 ^ (g.emax + 1) := by
       have h1 : (n : Rat) * 2 ^ (E - (f.p : Int)) ≤ 2 ^ (E + 1) := by
         rw [ek1, mul_pow_le_iff, Rat.natCast_le_natCast]; exact hn
-      exact Std.lt_of_le_of_lt h1 (pow_lt_pow_iff.mpr (by omega))
+      exact Std.lt_of_le_of_lt h1 (pow_lt_pow_iff.mpr (by lia))
     have e : (n : Rat) * 2 ^ (E - (f.p : Int)) =
         ((n * 2 ^ (g.p - 1 - f.p) : Nat) : Rat) * 2 ^ (E - g.fracBits) := by
       rw [eG, pow_add_nat, ← Rat.mul_assoc, ← Rat.natCast_mul]
     rw [e] at hlt ⊢
-    refine representable_natMul hg ?_ (by unfold Format.minQuantumExp; omega) hlt
+    refine representable_natMul hg ?_ (by unfold Format.minQuantumExp; lia) hlt
     have := Nat.mul_le_mul_right (2 ^ (g.p - 1 - f.p)) hn
-    rwa [← Nat.pow_add, show f.p + 1 + (g.p - 1 - f.p) = g.p by omega] at this
-  have hz0 := repEnd k (by omega)
-  have hz1 := repEnd (k + 1) (by omega)
+    rwa [← Nat.pow_add, show f.p + 1 + (g.p - 1 - f.p) = g.p by lia] at this
+  have hz0 := repEnd k (by lia)
+  have hz1 := repEnd (k + 1) (by lia)
   -- `a` is strictly inside the cell (it is not representable)
   have c1' : (k : Rat) * 2 ^ (E - (f.p : Int)) < a := by
     rcases Grid.rat_lt_or_le ((k : Rat) * 2 ^ (E - (f.p : Int))) a with h | h
@@ -421,17 +421,17 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
     · exact h
     · have hbeq : b = (k : Rat) * 2 ^ (E - (f.p : Int)) := Rat.le_antisymm h hb1
       rw [hbeq] at hvb
-      have := sig_even_of_cell_end hg hp hv hk1 (by omega) hEg hvb
-      omega
+      have := sig_even_of_cell_end hg hp hv hk1 (by lia) hEg hvb
+      lia
   have hb2' : b < ((k : Rat) + 1) * 2 ^ (E - (f.p : Int)) := by
     rcases Grid.rat_lt_or_le b (((k : Rat) + 1) * 2 ^ (E - (f.p : Int))) with h | h
     · exact h
     · have hbeq : b = ((k + 1 : Nat) : Rat) * 2 ^ (E - (f.p : Int)) := by
         rw [Rat.natCast_add]; exact Rat.le_antisymm hb2 h
       rw [hbeq] at hvb
-      have := sig_even_of_cell_end hg hp hv (by omega) (by omega) hEg hvb
-      omega
-  exact (round_eq_of_cell f rm neg (by have := hf.2; omega) l1 l2 c1' c2 hb1' hb2').symm
+      have := sig_even_of_cell_end hg hp hv (by lia) (by lia) hEg hvb
+      lia
+  exact (round_eq_of_cell f rm neg (by have := hf.2; lia) l1 l2 c1' c2 hb1' hb2').symm
 
 /-- **Double rounding through round-to-odd is innocuous.**  With `g.p ≥ f.p + 2`,
 `g.minQuantumExp + 2 ≤ f.minQuantumExp` (`g`'s smallest quantum is at least two bits finer
@@ -468,7 +468,7 @@ theorem round_round_odd (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
     (hlo : g.emin + f.p ≤ f.emin) (hhi : f.emax + 1 ≤ g.emax) (rm : RoundingMode) (q : Rat) :
     round f rm (round g .odd q).1.rat = round f rm q :=
   round_round_odd_of_minQuantumExp hf hg hp
-    (by have := hf.2; unfold Format.minQuantumExp Format.fracBits; omega) hhi rm q
+    (by have := hf.2; unfold Format.minQuantumExp Format.fracBits; lia) hhi rm q
 
 /-- The lower-range hypothesis covers intermediate formats whose *subnormals* provide the
 spacing: target `⟨3, 5⟩` and intermediate `⟨4, 7⟩` (smallest quantum exponents `-6` and
@@ -495,11 +495,11 @@ theorem Nat.or_one_eq (t : Nat) : t ||| 1 = if t % 2 = 1 then t else t + 1 := by
   have e : 2 * a + 1 = 2 * a ||| 1 := by
     simpa using Nat.two_pow_add_eq_or_of_lt (i := 1) (b := 1) (by decide) a
   rcases Nat.mod_two_eq_zero_or_one t with h0 | h1
-  · have ht : t = 2 * a := by omega
+  · have ht : t = 2 * a := by lia
     subst ht
-    have hc : ¬ ((2 * a) % 2 = 1) := by omega
+    have hc : ¬ ((2 * a) % 2 = 1) := by lia
     simp only [hc, ↓reduceIte]; exact e.symm
-  · have ht : t = 2 * a + 1 := by omega
+  · have ht : t = 2 * a + 1 := by lia
     subst ht
     simp only [h1, ↓reduceIte]; rw [e, Nat.or_assoc, Nat.or_self]
 
@@ -514,7 +514,7 @@ theorem round_odd_nat (hg : g.WF) {n s : Nat} (hn1 : 2 ^ (g.p - 1 + s) ≤ n)
       (((n / 2 ^ s ||| (if n % 2 ^ s = 0 then 0 else 1)) * 2 ^ s : Nat) : Rat) := by
   have hp := p_eq hg
   have hn0 : (0 : Rat) < n := by
-    have := Nat.two_pow_pos (g.p - 1 + s); exact_mod_cast (show 0 < n by omega)
+    have := Nat.two_pow_pos (g.p - 1 + s); exact_mod_cast (show 0 < n by lia)
   have hq : (n : Rat) ≠ 0 := Rat.ne_of_gt hn0
   have habs : (n : Rat).abs = n := Rat.abs_of_nonneg (Rat.le_of_lt hn0)
   have hneg : decide ((n : Rat) < 0) = false := signRat_of_pos hn0
@@ -523,10 +523,10 @@ theorem round_odd_nat (hg : g.WF) {n s : Nat} (hn1 : 2 ^ (g.p - 1 + s) ≤ n)
     rw [Rat'.log2_eq_iff hn0]
     constructor
     · rw [two_zpow_natCast]; exact_mod_cast hn1
-    · rw [show ((g.p - 1 + s : Nat) : Int) + 1 = ((g.p + s : Nat) : Int) by omega, two_zpow_natCast]
+    · rw [show ((g.p - 1 + s : Nat) : Int) + 1 = ((g.p + s : Nat) : Int) by lia, two_zpow_natCast]
       exact_mod_cast hn2
   have hQ : cellQ g (n : Rat) = (s : Int) := by
-    unfold cellQ; rw [hE, quantumExp_of_le he1]; unfold Format.fracBits; omega
+    unfold cellQ; rw [hE, quantumExp_of_le he1]; unfold Format.fracBits; lia
   have hpow : (2 : Rat) ^ (s : Int) = ((2 ^ s : Nat) : Rat) := two_zpow_natCast s
   have hT : cellT g (n : Rat) = n / 2 ^ s := by
     unfold cellT; rw [hQ, hpow]
@@ -548,8 +548,8 @@ theorem round_odd_nat (hg : g.WF) {n s : Nat} (hn1 : 2 ^ (g.p - 1 + s) ≤ n)
     rw [hlo, Rat.natCast_inj]
     have := Nat.div_add_mod n (2 ^ s)
     constructor
-    · intro h; rw [Nat.mul_comm] at this; omega
-    · intro h; rw [Nat.mul_comm] at this; omega
+    · intro h; rw [Nat.mul_comm] at this; lia
+    · intro h; rw [Nat.mul_comm] at this; lia
   -- the result before the range check
   have hrm : rmag g .odd false (n : Rat) =
       (((n / 2 ^ s ||| (if n % 2 ^ s = 0 then 0 else 1)) * 2 ^ s : Nat) : Rat) := by
@@ -570,23 +570,23 @@ theorem round_odd_nat (hg : g.WF) {n s : Nat} (hn1 : 2 ^ (g.p - 1 + s) ≤ n)
       have : 0 < (n / 2 ^ s ||| (if n % 2 ^ s = 0 then 0 else 1)) * 2 ^ s := by
         have : 0 < n / 2 ^ s := by
           rw [Nat.lt_div_iff_mul_lt (Nat.two_pow_pos s)]
-          have := Nat.pow_le_pow_right (n := 2) (by omega) (show s ≤ g.p - 1 + s by omega)
-          omega
+          have := Nat.pow_le_pow_right (n := 2) (by lia) (show s ≤ g.p - 1 + s by lia)
+          lia
         have := Nat.left_le_or (n := n / 2 ^ s) (m := if n % 2 ^ s = 0 then 0 else 1)
-        exact Nat.mul_pos (by omega) (Nat.two_pow_pos s)
+        exact Nat.mul_pos (by lia) (Nat.two_pow_pos s)
       exact_mod_cast this
     · rw [hrm]
       have hlt : (n / 2 ^ s ||| (if n % 2 ^ s = 0 then 0 else 1)) < 2 ^ g.p := by
         apply Nat.or_lt_two_pow hTlt
         split
         · exact Nat.two_pow_pos _
-        · exact Nat.one_lt_two_pow (by have := hg.2; omega)
+        · exact Nat.one_lt_two_pow (by have := hg.2; lia)
       have : (n / 2 ^ s ||| (if n % 2 ^ s = 0 then 0 else 1)) * 2 ^ s < 2 ^ (g.p + s) := by
         rw [Nat.pow_add]; exact Nat.mul_lt_mul_of_pos_right hlt (Nat.two_pow_pos s)
       have h2 : (((n / 2 ^ s ||| (if n % 2 ^ s = 0 then 0 else 1)) * 2 ^ s : Nat) : Rat) <
           ((2 ^ (g.p + s) : Nat) : Rat) := by exact_mod_cast this
       rw [← two_zpow_natCast] at h2
-      exact Std.lt_of_lt_of_le h2 (pow_le_pow_iff.mpr (by omega))
+      exact Std.lt_of_lt_of_le h2 (pow_le_pow_iff.mpr (by lia))
   have := round_toRat?_eq hg .odd hq (by rw [hneg, habs]; exact hb)
   rw [hneg, habs, hrm, signRat_false_mul] at this
   unfold Value.rat; rw [this]; rfl
@@ -596,11 +596,11 @@ bits, rounding `n` to odd in `g` is `2 · ((n >> 1) | (n & 1))`. -/
 theorem round_odd_nat_shift1 (hg : g.WF) {n : Nat} (hn1 : 2 ^ g.p ≤ n) (hn2 : n < 2 ^ (g.p + 1))
     (he1 : g.emin ≤ (g.p : Int)) (he2 : (g.p : Int) ≤ g.emax) :
     (round g .odd (n : Rat)).1.rat = ((2 * (n / 2 ||| n % 2) : Nat) : Rat) := by
-  have h := round_odd_nat (s := 1) hg (by rw [show g.p - 1 + 1 = g.p by have := hg.2; omega]; exact hn1)
-    hn2 (by have := hg.2; omega) (by have := hg.2; omega)
+  have h := round_odd_nat (s := 1) hg (by rw [show g.p - 1 + 1 = g.p by have := hg.2; lia]; exact hn1)
+    hn2 (by have := hg.2; lia) (by have := hg.2; lia)
   rw [h, Nat.pow_one, Nat.mul_comm]
   congr 3
-  split <;> omega
+  split <;> lia
 
 end
 

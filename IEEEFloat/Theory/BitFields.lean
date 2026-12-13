@@ -55,7 +55,7 @@ theorem sign_eq_getLsbD (b : Bits f) : b.sign = b.getLsbD (f.e + f.fracBits) := 
   cases h : b.toNat / 2 ^ (f.e + f.fracBits) % 2 == 1 <;> simp_all
 
 theorem sign_lt_width (f : Format) : f.e + f.fracBits < f.width := by
-  unfold Format.width; omega
+  unfold Format.width; lia
 
 end Bits
 
@@ -65,7 +65,7 @@ namespace Bits
 
 theorem quietBit_lt (hf : f.WF) : Value.quietBit f < 2 ^ f.fracBits := by
   unfold Value.quietBit
-  exact Nat.pow_lt_pow_right (by decide) (by unfold Format.fracBits; have := hf.2; omega)
+  exact Nat.pow_lt_pow_right (by decide) (by unfold Format.fracBits; have := hf.2; lia)
 
 theorem quietBit_pos (f : Format) : 0 < Value.quietBit f := Nat.two_pow_pos _
 
@@ -76,8 +76,8 @@ theorem getLsbD_quietMask (hf : f.WF) (i : Nat) :
   unfold Format.width Format.fracBits at *
   have := hf.2
   by_cases h : i = f.p - 1 - 1
-  · subst h; simp; omega
-  · simp [h]; omega
+  · subst h; simp; lia
+  · simp [h]; lia
 
 theorem getLsbD_signMask (i : Nat) :
     (signMask f).getLsbD i = decide (i = f.e + f.fracBits) := by
@@ -86,7 +86,7 @@ theorem getLsbD_signMask (i : Nat) :
   have := sign_lt_width f
   by_cases h : i = f.e + f.fracBits
   · subst h; simp [this]
-  · simp [h]; omega
+  · simp [h]; lia
 
 /-- Quieting sets the quiet bit of the fraction and changes nothing else. -/
 theorem frac_quiet (hf : f.WF) (b : Bits f) : (quiet b).frac = b.frac ||| Value.quietBit f := by
@@ -96,18 +96,18 @@ theorem frac_quiet (hf : f.WF) (b : Bits f) : (quiet b).frac = b.frac ||| Value.
   have := hf.2
   unfold Format.fracBits at *
   by_cases h : i = f.p - 1 - 1
-  · subst h; simp; omega
+  · subst h; simp; lia
   · simp [h]; grind
 
 theorem bexp_quiet (hf : f.WF) (b : Bits f) : (quiet b).bexp = b.bexp := by
   apply Nat.eq_of_testBit_eq; intro i
   rw [testBit_bexp, testBit_bexp, quiet, BitVec.getLsbD_or, getLsbD_quietMask hf]
-  have : ¬ (i + f.fracBits = f.fracBits - 1) := by have := hf.2; unfold Format.fracBits; omega
+  have : ¬ (i + f.fracBits = f.fracBits - 1) := by have := hf.2; unfold Format.fracBits; lia
   simp [this]
 
 theorem sign_quiet (hf : f.WF) (b : Bits f) : (quiet b).sign = b.sign := by
   rw [sign_eq_getLsbD, sign_eq_getLsbD, quiet, BitVec.getLsbD_or, getLsbD_quietMask hf]
-  have : ¬ (f.e + f.fracBits = f.fracBits - 1) := by have := hf.2; unfold Format.fracBits; omega
+  have : ¬ (f.e + f.fracBits = f.fracBits - 1) := by have := hf.2; unfold Format.fracBits; lia
   simp [this]
 
 end Bits
@@ -118,7 +118,7 @@ theorem frac_neg (a : Bits f) : (neg f a).frac = a.frac := by
   apply Nat.eq_of_testBit_eq; intro i
   rw [Bits.testBit_frac, Bits.testBit_frac, neg, BitVec.getLsbD_xor, Bits.getLsbD_signMask]
   by_cases h : i < f.fracBits
-  · have : ¬ (i = f.e + f.fracBits) := by omega
+  · have : ¬ (i = f.e + f.fracBits) := by lia
     simp [this]
   · simp [h]
 
@@ -126,7 +126,7 @@ theorem bexp_neg (a : Bits f) : (neg f a).bexp = a.bexp := by
   apply Nat.eq_of_testBit_eq; intro i
   rw [Bits.testBit_bexp, Bits.testBit_bexp, neg, BitVec.getLsbD_xor, Bits.getLsbD_signMask]
   by_cases h : i < f.e
-  · have : ¬ (i = f.e) := by omega
+  · have : ¬ (i = f.e) := by lia
     simp [this]
   · simp [h]
 
@@ -139,8 +139,8 @@ theorem frac_abs (a : Bits f) : (abs f a).frac = a.frac := by
   rw [Bits.testBit_frac, Bits.testBit_frac, abs, BitVec.getLsbD_and, BitVec.getLsbD_not,
     Bits.getLsbD_signMask]
   by_cases h : i < f.fracBits
-  · have : ¬ (i = f.e + f.fracBits) := by omega
-    have : i < f.width := by unfold Format.width; omega
+  · have : ¬ (i = f.e + f.fracBits) := by lia
+    have : i < f.width := by unfold Format.width; lia
     simp [*]
   · simp [h]
 
@@ -149,8 +149,8 @@ theorem bexp_abs (a : Bits f) : (abs f a).bexp = a.bexp := by
   rw [Bits.testBit_bexp, Bits.testBit_bexp, abs, BitVec.getLsbD_and, BitVec.getLsbD_not,
     Bits.getLsbD_signMask]
   by_cases h : i < f.e
-  · have : ¬ (i = f.e) := by omega
-    have : i + f.fracBits < f.width := by unfold Format.width; omega
+  · have : ¬ (i = f.e) := by lia
+    have : i + f.fracBits < f.width := by unfold Format.width; lia
     simp [*]
   · simp [h]
 
@@ -223,7 +223,7 @@ theorem payload_quiet (hf : f.WF) (a : Bits f) :
   apply Nat.eq_of_testBit_eq; intro i
   rw [Nat.testBit_mod_two_pow, Nat.testBit_mod_two_pow, Nat.testBit_or, Nat.testBit_two_pow]
   by_cases h : i < f.fracBits - 1
-  · have : ¬ (f.fracBits - 1 = i) := by omega
+  · have : ¬ (f.fracBits - 1 = i) := by lia
     simp [h, this]
   · simp [h]
 
@@ -307,8 +307,8 @@ theorem inf_isInf (s : Bool) : (inf f s).isInf = true := by
 theorem decode_zero (hf : f.WF) (s : Bool) : decode (zero f s) = .finite s 0 0 := by
   apply decode_encode
   refine ⟨?_, Nat.two_pow_pos _⟩
-  have := Bits.zero_ne_maxBExp (f := f) (by have := hf.1; omega)
-  omega
+  have := Bits.zero_ne_maxBExp (f := f) (by have := hf.1; lia)
+  lia
 
 theorem zero_isZero (hf : f.WF) (s : Bool) : (zero f s).isZero = true := by
   unfold Bits.isZero; rw [decode_zero hf]; rfl
@@ -440,7 +440,7 @@ theorem isZero_of_rat_eq_zero {a : Bits f} (hfin : a.isFinite = true) (h : (deco
     have hsig : (Value.finite s be m : Value f).sig = 0 := by
       false_or_by_contra
       have : (0 : Rat) < ((Value.finite s be m : Value f).sig : Rat) := by
-        exact_mod_cast (show 0 < (Value.finite s be m : Value f).sig by omega)
+        exact_mod_cast (show 0 < (Value.finite s be m : Value f).sig by lia)
       simp only [Value.sign] at h
       rcases Rat.mul_eq_zero.mp h with h' | h'
       · rcases Rat.mul_eq_zero.mp h' with h'' | h'' <;> grind

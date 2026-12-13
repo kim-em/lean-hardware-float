@@ -147,15 +147,15 @@ private theorem lo_nonpos : fixedLo signed w ≤ 0 := by
   cases signed
   · show (0 : Int) ≤ 0; exact Int.le_refl 0
   · show -(2 ^ (w - 1) : Int) ≤ 0
-    have : (0 : Int) < 2 ^ (w - 1) := Int.pow_pos (by decide); omega
+    have : (0 : Int) < 2 ^ (w - 1) := Int.pow_pos (by decide); lia
 
 omit hf in
 private theorem hi_nonneg : 0 ≤ fixedHi signed w := by
   cases signed
   · show (0 : Int) ≤ 2 ^ w - 1
-    have : (0 : Int) < 2 ^ w := Int.pow_pos (by decide); omega
+    have : (0 : Int) < 2 ^ w := Int.pow_pos (by decide); lia
   · show (0 : Int) ≤ 2 ^ (w - 1) - 1
-    have : (0 : Int) < 2 ^ (w - 1) := Int.pow_pos (by decide); omega
+    have : (0 : Int) < 2 ^ (w - 1) := Int.pow_pos (by decide); lia
 
 /-- A finite input whose rounded integer is below the range saturates to the
 lower bound (it is negative). -/
@@ -168,7 +168,7 @@ theorem toFixed_of_lt_lo {a : Bits f} (ha : a.isFinite = true)
     cases hs : a.sign
     · have := IEEEFloat.Spec.roundInt_nonneg (f := f) rm
         (v := decode (unpacked env a)) (by rw [Ref.decode_sign, sign_unpacked, hs])
-      have := lo_nonpos signed w; omega
+      have := lo_nonpos signed w; lia
     · rfl
   rw [toFixed_of_none env rm signed w ((IEEEFloat.Spec.toIntRound?_eq_none_iff rm _ _ _).2
     (.inr (.inr ⟨by rw [isFinite_unpacked]; exact ha, .inl h⟩))),
@@ -187,7 +187,7 @@ theorem toFixed_of_hi_lt {a : Bits f} (ha : a.isFinite = true)
     · rfl
     · have := IEEEFloat.Spec.roundInt_nonpos (f := f) rm
         (v := decode (unpacked env a)) (by rw [Ref.decode_sign, sign_unpacked, hs])
-      have := hi_nonneg signed w; omega
+      have := hi_nonneg signed w; lia
   rw [toFixed_of_none env rm signed w ((IEEEFloat.Spec.toIntRound?_eq_none_iff rm _ _ _).2
     (.inr (.inr ⟨by rw [isFinite_unpacked]; exact ha, .inr h⟩))),
     Bits.isNaN_eq_false_of_isFinite ha, hs]

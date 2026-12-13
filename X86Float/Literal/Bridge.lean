@@ -68,11 +68,11 @@ theorem digitSeqOpt_map (b : Nat) (hb : b = 10 ∨ b = 16) (ds : List Nat) (hds 
   obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
   have := hds d hd
   rcases hb with rfl | rfl
-  · exact (digitChar_facts d (by omega)).2.2 this
+  · exact (digitChar_facts d (by lia)).2.2 this
   · exact (digitChar_facts d this).1
 
 theorem digitsW_lt' {b : Nat} (hb : b = 10 ∨ b = 16) (w n : Nat) : ∀ d ∈ digitsW b w n, d < b :=
-  digitsW_lt (by omega) w n
+  digitsW_lt (by lia) w n
 
 theorem natChars_digitSeq (n : Nat) : DigitSeq 10 (natChars 10 n) := by
   refine ⟨?_, digitSeqOpt_map 10 (.inl rfl) _ (digitsW_lt' (.inl rfl) _ _)⟩
@@ -80,7 +80,7 @@ theorem natChars_digitSeq (n : Nat) : DigitSeq 10 (natChars 10 n) := by
 
 theorem numeral_natChars (n : Nat) : numeral 10 (natChars 10 n) = n := by
   unfold natChars
-  rw [numeral_map_digitChar _ _ (fun d hd => by have := digitsW_lt' (.inl rfl) _ _ d hd; omega)]
+  rw [numeral_map_digitChar _ _ (fun d hd => by have := digitsW_lt' (.inl rfl) _ _ d hd; lia)]
   exact ofDigits_natChars_aux (by decide) n
 
 theorem digitSeq_single {d0 : Nat} {rest : List Nat} (h : ∀ x ∈ d0 :: rest, x < 10) :
@@ -177,7 +177,7 @@ theorem expPart_decExpChars (E : Int) : ExpPart ['e', 'E'] ('e' :: decExpChars E
   refine ⟨'e', if decide (E < 0) then ['-'] else [], natChars 10 E.natAbs, decide (E < 0), ?_, by simp,
     signOpt_ite _ _ rfl, natChars_digitSeq _, ?_⟩
   · simp [decExpChars]
-  · rw [numeral_natChars]; by_cases h : E < 0 <;> simp [h] <;> omega
+  · rw [numeral_natChars]; by_cases h : E < 0 <;> simp [h] <;> lia
 
 /-- The rendered decimal, after its sign, is a C11 decimal floating constant
 denoting exactly `d.m · 10^d.e`. -/
@@ -194,7 +194,7 @@ theorem render_floatingConstant (d : Decimal) (sfx : Bool) :
   cases ds with
   | nil => exact absurd rfl hne
   | cons d0 rest =>
-    have h16 : ∀ x ∈ d0 :: rest, x < 16 := fun x hx => by have := hds x hx; omega
+    have h16 : ∀ x ∈ d0 :: rest, x < 16 := fun x hx => by have := hds x hx; lia
     have hnum : numeral 10 ((d0 :: rest).map digitChar) = d.m := by
       rw [numeral_map_digitChar _ _ h16, hof]
     refine ⟨_, by simp only [List.append_assoc]; rfl, ?_⟩
@@ -220,11 +220,11 @@ theorem expPart_expChars (e : Int) : ExpPart ['p', 'P'] ('p' :: expChars e) e :=
     natChars_digitSeq _, ?_⟩
   · simp [expChars]
   · by_cases h : e < 0 <;> simp [h, SignOpt]
-  · rw [numeral_natChars]; by_cases h : e < 0 <;> simp [h] <;> omega
+  · rw [numeral_natChars]; by_cases h : e < 0 <;> simp [h] <;> lia
 
 theorem two_zpow_sub_four_mul (e : Int) (n : Nat) :
     (2 : Rat) ^ (e - 4 * (n : Int)) = (2 : Rat) ^ e / ((16 ^ n : Nat) : Rat) := by
-  rw [zpow_sub' (by decide), show 4 * (n : Int) = ((4 * n : Nat) : Int) by omega,
+  rw [zpow_sub' (by decide), show 4 * (n : Int) = ((4 * n : Nat) : Int) by lia,
     show (2 : Rat) = ((2 : Nat) : Rat) from rfl, zpow_natCast', Nat.pow_mul]
 
 /-- The rendered hex float (with an optional `f`), after its sign, is a C11
@@ -255,7 +255,7 @@ theorem hexRender_floatingConstant (h : HexNum) (hl : h.lead < 16) (hd : ∀ d �
       rw [two_zpow_sub_four_mul]
       have hP : ((16 ^ h.frac.length : Nat) : Rat) ≠ 0 := by
         have := Nat.pow_pos (n := h.frac.length) (show 0 < 16 by decide)
-        intro h0; have := Rat.natCast_inj.mp (h0.trans (by rfl : (0 : Rat) = ((0 : Nat) : Rat))); omega
+        intro h0; have := Rat.natCast_inj.mp (h0.trans (by rfl : (0 : Rat) = ((0 : Nat) : Rat))); lia
       simp only [Rat.natCast_add, Rat.natCast_mul]
       generalize ((16 ^ h.frac.length : Nat) : Rat) = P at hP ⊢
       rw [Rat.div_def, Rat.div_def]
@@ -404,10 +404,10 @@ theorem sigDigitsNat_of_mod {m : Nat} (hm : m = 0 ∨ m % 10 ≠ 0) : sigDigitsN
   unfold sigDigitsNat
   rcases hm with rfl | hm
   · rfl
-  · obtain ⟨k, hk⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
+  · obtain ⟨k, hk⟩ : ∃ k, m = k + 1 := ⟨m - 1, by lia⟩
     conv => lhs; rw [hk]
     unfold strip10
-    simp only [show ¬(k + 1 ≠ 0 ∧ (k + 1) % 10 = 0) by omega, ↓reduceIte]
+    simp only [show ¬(k + 1 ≠ 0 ∧ (k + 1) % 10 = 0) by lia, ↓reduceIte]
     rw [← hk]
 
 /-- A decimal constant has a significand without trailing zeros of

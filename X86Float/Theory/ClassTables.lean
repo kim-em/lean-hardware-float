@@ -521,12 +521,12 @@ theorem convert_frac_lt (src dst : Format) (a : Bits src) :
   split
   · rename_i hle
     have : 2 ^ dst.fracBits = 2 ^ src.fracBits * 2 ^ (dst.fracBits - src.fracBits) := by
-      rw [← Nat.pow_add]; congr 1; omega
+      rw [← Nat.pow_add]; congr 1; lia
     rw [this]
     exact Nat.mul_lt_mul_of_pos_right h (Nat.two_pow_pos _)
   · rename_i hle
     rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← Nat.pow_add]
-    exact Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by decide) (by omega))
+    exact Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by decide) (by lia))
 
 /-- A converted NaN: the sign is kept, the fraction is shifted to the
 destination width with the quiet bit set; it is a quiet NaN; invalid iff the

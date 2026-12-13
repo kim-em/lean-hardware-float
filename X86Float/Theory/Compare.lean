@@ -117,7 +117,7 @@ private theorem decode_zero (he : 0 < f.e) (s : Bool) : decode (zero f s) = Valu
   refine ⟨?_, Nat.two_pow_pos _⟩
   have := Nat.pow_le_pow_right (show 0 < 2 by decide) he
   simp only [Nat.pow_one] at this
-  unfold Format.maxBExp; omega
+  unfold Format.maxBExp; lia
 
 private theorem zero_isZero (he : 0 < f.e) (s : Bool) : (zero f s).isZero = true := by
   show (decode _).isZero = true; rw [decode_zero he]; rfl

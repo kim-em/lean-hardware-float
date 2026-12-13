@@ -120,7 +120,7 @@ def refQNaN (f : Format) (s : Bool) : Bits f := encode (.nan s (Value.quietBit f
 theorem refQNaN_isNaN (hf : f.WF) (s : Bool) : (refQNaN f s).isNaN = true := by
   have hlt : Value.quietBit f < 2 ^ f.fracBits := by
     unfold Value.quietBit
-    exact Nat.pow_lt_pow_right (by decide) (by unfold Format.fracBits; have := hf.2; omega)
+    exact Nat.pow_lt_pow_right (by decide) (by unfold Format.fracBits; have := hf.2; lia)
   show (decode (encode (Value.nan s (Value.quietBit f) : Value f))).isNaN = true
   rw [decode_encode (v := (Value.nan s (Value.quietBit f) : Value f))
     (show 0 < Value.quietBit f ∧ Value.quietBit f < 2 ^ f.fracBits from ⟨Nat.two_pow_pos _, hlt⟩)]

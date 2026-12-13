@@ -44,7 +44,7 @@ theorem qbitU_toNat (hf : Good f) : (qbitU (Consts.of f)).toNat = Value.quietBit
   unfold qbitU Value.quietBit
   rw [UInt64.toNat_shiftRight, hidden_toNat hf]
   simp only [UInt64.toNat_one, Nat.one_mod, Nat.shiftRight_eq_div_pow, Nat.pow_one]
-  have : f.fracBits = (f.fracBits - 1) + 1 := by have := hf.p3; unfold Format.fracBits; omega
+  have : f.fracBits = (f.fracBits - 1) + 1 := by have := hf.p3; unfold Format.fracBits; lia
   conv => lhs; rw [this, Nat.pow_succ]
   simp
 
@@ -65,7 +65,7 @@ theorem isSNaNU_eq (hf : Good f) (a : Bits f) : isSNaNU (Consts.of f) a.toNat.to
   have hq := qbitU_toNat hf (f := f)
   have hl := Bits.frac_lt a
   have h2 : 2 ^ f.fracBits = 2 * Value.quietBit f := by
-    unfold Value.quietBit; rw [← Nat.pow_succ']; congr 1; have := hf.p3; unfold Format.fracBits; omega
+    unfold Value.quietBit; rw [← Nat.pow_succ']; congr 1; have := hf.p3; unfold Format.fracBits; lia
   have hqp : 0 < Value.quietBit f := Nat.two_pow_pos _
   cases h : a.isSNaN
   · have hs := mt (Bits.isSNaN_iff a).2 (by simp [h])
@@ -83,8 +83,8 @@ theorem isSNaNU_eq (hf : Good f) (a : Bits f) : isSNaNU (Consts.of f) a.toNat.to
     have h3 := this.2.2
     false_or_by_contra; rename_i hge
     have : a.frac / Value.quietBit f = 1 := by
-      apply Nat.div_eq_of_lt_le <;> omega
-    omega
+      apply Nat.div_eq_of_lt_le <;> lia
+    lia
 
 
 @[inline] def isZeroU (C : Consts) (u : UInt64) : Bool := bexpU C u == 0 && fracU C u == 0
@@ -110,7 +110,7 @@ theorem isZeroU_eq (hf : Good f) (a : Bits f) :
   unfold isZeroU
   rw [beq_zero, beq_zero, bexpU_toNat hf, fracU_toNat hf]
   by_cases hm : a.bexp = f.maxBExp
-  · have h0 : a.bexp ≠ 0 := fun h => Bits.zero_ne_maxBExp (f := f) (by have := hf.e2; omega) (h ▸ hm)
+  · have h0 : a.bexp ≠ 0 := fun h => Bits.zero_ne_maxBExp (f := f) (by have := hf.e2; lia) (h ▸ hm)
     have hb : (a.bexp == 0) = false := by simp [h0]
     unfold decode; rw [ite_eq_left hm, hb, Bool.false_and]
     split
@@ -147,8 +147,8 @@ theorem infU_eq (hf : Good f) (s : Bool) :
   have hi := infBits_lt hf
   have hs := sgn_le (f := f) s
   have h2 : 2 ^ (f.e + f.fracBits) * 2 ≤ 2 ^ 64 := by
-    rw [← Nat.pow_succ]; exact Nat.pow_le_pow_right (by decide) (by have := hf.e_fb; omega)
-  rw [add_toNat_of_lt _ _ (by rw [sgn_toNat hf, infBits_toNat hf]; omega), sgn_toNat hf, infBits_toNat hf]
+    rw [← Nat.pow_succ]; exact Nat.pow_le_pow_right (by decide) (by have := hf.e_fb; lia)
+  rw [add_toNat_of_lt _ _ (by rw [sgn_toNat hf, infBits_toNat hf]; lia), sgn_toNat hf, infBits_toNat hf]
   show _ = Bits.ofFields s f.maxBExp 0
   rw [ofFields_eq]; simp [Format.maxBExp]
 
@@ -194,21 +194,21 @@ theorem finiteInt_shift (rm : RoundingMode) (s : Bool) (m : Nat) (hm : 0 < m) (q
     finiteInt f rm ((if s then -(m : Int) else m) * 2 ^ (q - k).toNat) k zs = Ref.roundBits f rm s m 1 q := by
   have hB : (0 : Int) < 2 ^ (q - k).toNat := Int.pow_pos (by decide)
   have hs0 : (if s then -(m : Int) else m) * 2 ^ (q - k).toNat ≠ 0 := by
-    apply Int.mul_ne_zero _ (Int.ne_of_gt hB); cases s <;> simp <;> omega
+    apply Int.mul_ne_zero _ (Int.ne_of_gt hB); cases s <;> simp <;> lia
   have hneg : decide ((if s then -(m : Int) else m) * 2 ^ (q - k).toNat < 0) = s := by
     cases s
     · simp only [Bool.false_eq_true, ite_false, decide_eq_false_iff_not, Int.not_lt]
-      exact Int.mul_nonneg (by omega) (Int.le_of_lt hB)
+      exact Int.mul_nonneg (by lia) (Int.le_of_lt hB)
     · simp only [ite_true, decide_eq_true_eq]
-      exact Int.mul_neg_of_neg_of_pos (by omega) hB
+      exact Int.mul_neg_of_neg_of_pos (by lia) hB
   have habs : ((if s then -(m : Int) else m) * 2 ^ (q - k).toNat).natAbs = m * 2 ^ (q - k).toNat := by
     rw [Int.natAbs_mul, Int.natAbs_pow]; cases s <;> simp
   unfold finiteInt
   rw [ite_eq_right hs0, hneg, habs]
   unfold Ref.roundBits
   rw [round_exact f rm _ _ 1 m k q Nat.one_pos (by
-    rw [scale_fst, scale_snd, show (k - q).toNat = 0 by omega, Nat.pow_zero, Nat.mul_one,
-      Nat.one_mul, show (-(k - q)).toNat = (q - k).toNat by omega])]
+    rw [scale_fst, scale_snd, show (k - q).toNat = 0 by lia, Nat.pow_zero, Nat.mul_one,
+      Nat.one_mul, show (-(k - q)).toNat = (q - k).toNat by lia])]
 
 /-- `roundCore` on the fields of a finite nonzero operand rounds its value. -/
 theorem roundCore_fin (hf : Good f) (rm : RoundingMode) (s : Bool) (a : Bits f)
@@ -225,12 +225,12 @@ theorem roundCore_fin (hf : Good f) (rm : RoundingMode) (s : Bool) (a : Bits f)
   have hq := qexpU_eq hf a a.sign
   rw [← hd] at hm hq
   have h0 : 0 < (decode a).sig := by
-    rw [hd]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> omega
+    rw [hd]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> lia
   have hp53 : 2 ^ f.p ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) hf.p53
   rw [← hm, ← hq]
   exact roundCore_eq f hf rm s _ _ (by rw [hm]; exact h0)
     (by have : 2 ^ 53 < 2 ^ 63 := by decide
-        omega)
+        lia)
 
 
 /-- Quieting a NaN in `UInt64` is `Bits.quiet`. -/
@@ -240,7 +240,7 @@ theorem quietU_toBits (hf : Good f) (a : Bits f) :
   apply BitVec.eq_of_toNat_eq
   have hq : Value.quietBit f < 2 ^ f.width := by
     unfold Value.quietBit Format.width
-    exact Nat.pow_lt_pow_right (by decide) (by omega)
+    exact Nat.pow_lt_pow_right (by decide) (by lia)
   rw [BitVec.toNat_or, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hq,
     UInt64.toNat_or, toU_toNat hf, qbitU_toNat hf]
   exact Nat.mod_eq_of_lt (Nat.or_lt_two_pow a.isLt hq)

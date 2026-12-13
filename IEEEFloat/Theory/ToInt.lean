@@ -85,7 +85,7 @@ theorem truncate_eq_iff (v : Value f) (t : Int) :
       have h1 := Rat.floor_le (-v.rat)
       have h2 := Rat.lt_floor_add_one (-v.rat)
       have h3 : (0 : Int) ≤ (-v.rat).floor := Rat.le_floor_iff.2 (by simp; grind)
-      refine ⟨h', by omega, ?_, ?_⟩
+      refine ⟨h', by lia, ?_, ?_⟩
       · rw [Rat.intCast_neg]; grind
       · rw [Rat.intCast_neg]; simp at h2; grind
   · rintro (⟨h, _, h1, h2⟩ | ⟨h, _, h1, h2⟩)
@@ -93,7 +93,7 @@ theorem truncate_eq_iff (v : Value f) (t : Int) :
     · rw [truncate_of_nonpos h]
       have : (-v.rat).floor = -t :=
         floor_eq_of_bounds (by rw [Rat.intCast_neg]; grind) (by rw [Rat.intCast_neg]; grind)
-      omega
+      lia
 
 /-- Truncation of an exact integer value is that integer. -/
 theorem truncate_of_rat_eq_int {v : Value f} {n : Int} (h : v.rat = n) : truncate f v = n := by
@@ -103,8 +103,8 @@ theorem truncate_of_rat_eq_int {v : Value f} {n : Int} (h : v.rat = n) : truncat
     have : (0 : Rat) ≤ n := by exact_mod_cast hn
     exact ⟨this, hn, Rat.le_refl, by grind⟩
   · right
-    have : (n : Rat) ≤ 0 := by exact_mod_cast (show n ≤ 0 by omega)
-    exact ⟨this, by omega, Rat.le_refl, by grind⟩
+    have : (n : Rat) ≤ 0 := by exact_mod_cast (show n ≤ 0 by lia)
+    exact ⟨this, by lia, Rat.le_refl, by grind⟩
 
 
 /-! ## Rounding to an integer -/
@@ -122,17 +122,17 @@ theorem roundToInt_zero (rm : RoundingMode) (s : Bool) : roundToInt rm s 0 = 0 :
 theorem roundInt_nonneg (rm : RoundingMode) {v : Value f} (h : v.sign = false) :
     0 ≤ roundInt f rm v := by
   have h0 := rat_nonneg_of_sign_false h
-  cases rm <;> simp only [roundInt, h, Bool.false_eq_true, ite_false] <;> try omega
+  cases rm <;> simp only [roundInt, h, Bool.false_eq_true, ite_false] <;> try lia
   rw [truncate_of_nonneg h0]; exact Rat.le_floor_iff.2 (by simpa using h0)
 
 /-- A value with sign bit 1 rounds to a nonpositive integer, in every mode. -/
 theorem roundInt_nonpos (rm : RoundingMode) {v : Value f} (h : v.sign = true) :
     roundInt f rm v ≤ 0 := by
   have h0 := rat_nonpos_of_sign_true h
-  cases rm <;> simp only [roundInt, h, ite_true] <;> try omega
+  cases rm <;> simp only [roundInt, h, ite_true] <;> try lia
   rw [truncate_of_nonpos h0]
   have : (0 : Int) ≤ (-v.rat).floor := Rat.le_floor_iff.2 (by simp; grind)
-  omega
+  lia
 
 /-- A zero rounds to `0` in every mode. -/
 theorem roundInt_zero (rm : RoundingMode) (s : Bool) : roundInt f rm (Value.zero s) = 0 := by
@@ -177,8 +177,8 @@ theorem toIntRound?_eq_none_iff (rm : RoundingMode) (lo hi : Int) (a : Bits f) :
   | finite =>
     simp only [Value.isFinite, Value.isNaN, Value.isInf, true_and]
     split
-    · simp only [reduceCtorEq, false_iff, Bool.false_eq_true, false_or]; omega
-    · simp only [true_iff, Bool.false_eq_true, false_or]; omega
+    · simp only [reduceCtorEq, false_iff, Bool.false_eq_true, false_or]; lia
+    · simp only [true_iff, Bool.false_eq_true, false_or]; lia
   | inf => simp [Value.isInf]
   | nan => simp [Value.isNaN]
 

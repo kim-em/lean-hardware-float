@@ -80,7 +80,7 @@ theorem isSNaN_encode {v : Value f} (hv : v.Valid) (hn : v.isNaN = false) :
 /-- Two zeros of the same sign are the same encoding. -/
 theorem eq_of_isZero (hf : f.WF) {a b : Bits f} (ha : a.isZero = true) (hb : b.isZero = true)
     (hs : a.sign = b.sign) : a = b := by
-  have he : 0 < f.e := by have := hf.1; omega
+  have he : 0 < f.e := by have := hf.1; lia
   have ha' := (isZero_iff a he).1 ha
   have hb' := (isZero_iff b he).1 hb
   exact ext_fields hs (by rw [ha'.1, hb'.1]) (by rw [ha'.2, hb'.2])
@@ -89,7 +89,7 @@ theorem eq_of_isZero (hf : f.WF) {a b : Bits f} (ha : a.isZero = true) (hb : b.i
 theorem eq_zero_of_isZero (hf : f.WF) {a : Bits f} (ha : a.isZero = true) (hs : a.sign = false) :
     a = 0#f.width := by
   have h0 : Bits.isZero (f := f) 0#f.width = true := by
-    have he : 0 < f.e := by have := hf.1; omega
+    have he : 0 < f.e := by have := hf.1; lia
     exact (isZero_iff (f := f) _ he).2 ⟨by simp [bexp], by simp [frac]⟩
   exact eq_of_isZero hf ha h0 (by rw [hs]; simp [sign])
 

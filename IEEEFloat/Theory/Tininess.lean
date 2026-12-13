@@ -125,10 +125,10 @@ theorem isTinyBefore_eq (f : Format) (neg : Bool) (n d : Nat) (k : Int) (hd : 0 
   constructor
   · intro h
     false_or_by_contra; rename_i hc
-    have := two_zpow_le (show f.emin ≤ Rat'.log2 ((n : Rat) / d * 2 ^ k) by omega)
+    have := two_zpow_le (show f.emin ≤ Rat'.log2 ((n : Rat) / d * 2 ^ k) by lia)
     grind
   · intro h
-    have := two_zpow_le (show Rat'.log2 ((n : Rat) / d * 2 ^ k) + 1 ≤ f.emin by omega)
+    have := two_zpow_le (show Rat'.log2 ((n : Rat) / d * 2 ^ k) + 1 ≤ f.emin by lia)
     grind
 
 theorem roundWith_eq (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat)
@@ -139,7 +139,7 @@ theorem roundWith_eq (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool
   unfold Ref.roundWith
   rcases Nat.eq_zero_or_pos n with hn | hn
   · subst hn; simp [Ref.round]
-  have hn' : (n != 0) = true := by simp; omega
+  have hn' : (n != 0) = true := by simp; lia
   simp only [hn', Bool.true_and]
   congr 3
   cases t

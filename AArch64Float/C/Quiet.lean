@@ -60,8 +60,8 @@ theorem getLsbD_quietMask (hf : f.WF) (i : Nat) :
   unfold Format.width Format.fracBits at *
   have := hf.2
   by_cases h : i = f.p - 1 - 1
-  · subst h; simp; omega
-  · simp [h]; omega
+  · subst h; simp; lia
+  · simp [h]; lia
 
 theorem frac_quiet (hf : f.WF) (b : Bits f) : (Bits.quiet b).frac = b.frac ||| Value.quietBit f := by
   apply Nat.eq_of_testBit_eq; intro i
@@ -70,20 +70,20 @@ theorem frac_quiet (hf : f.WF) (b : Bits f) : (Bits.quiet b).frac = b.frac ||| V
   have := hf.2
   unfold Format.fracBits at *
   by_cases h : i = f.p - 1 - 1
-  · subst h; simp; omega
+  · subst h; simp; lia
   · simp [h]; grind
 
 theorem bexp_quiet (hf : f.WF) (b : Bits f) : (Bits.quiet b).bexp = b.bexp := by
   apply Nat.eq_of_testBit_eq; intro i
   rw [testBit_bexp, testBit_bexp, Bits.quiet, BitVec.getLsbD_or, getLsbD_quietMask hf]
-  have : ¬ (i + f.fracBits = f.fracBits - 1) := by have := hf.2; unfold Format.fracBits; omega
+  have : ¬ (i + f.fracBits = f.fracBits - 1) := by have := hf.2; unfold Format.fracBits; lia
   simp [this]
 
 theorem quietBit_pos (f : Format) : 0 < Value.quietBit f := Nat.two_pow_pos _
 
 theorem quietBit_lt (hf : f.WF) : Value.quietBit f < 2 ^ f.fracBits := by
   unfold Value.quietBit
-  exact Nat.pow_lt_pow_right (by decide) (by unfold Format.fracBits; have := hf.2; omega)
+  exact Nat.pow_lt_pow_right (by decide) (by unfold Format.fracBits; have := hf.2; lia)
 
 /-- The quiet bit is set in `m ||| quietBit`. -/
 theorem quietBit_or_self (f : Format) (m : Nat) :
@@ -112,7 +112,7 @@ theorem isQNaN_of_not_isSNaN {a : Bits f} (hn : a.isNaN = true) (hs : a.isSNaN =
   refine (Bits.isQNaN_iff a).2 ⟨h1, h2, ?_⟩
   have h3 : a.frac / Value.quietBit f % 2 ≠ 0 := fun h => by
     have := (Bits.isSNaN_iff a).2 ⟨h1, h2, h⟩; rw [hs] at this; cases this
-  omega
+  lia
 
 /-- Quieting a NaN gives a quiet NaN. -/
 theorem quiet_isQNaN (hf : f.WF) {a : Bits f} (ha : a.isNaN = true) : (Bits.quiet a).isQNaN = true := by
@@ -146,8 +146,8 @@ theorem encode_nan_isQNaN (hf : f.WF) (s : Bool) {m : Nat} (hm : m < 2 ^ f.fracB
 
 theorem zero_valid (hf : f.WF) (s : Bool) : (Value.zero s : Value f).Valid := by
   refine ⟨?_, Nat.two_pow_pos _⟩
-  have := Bits.zero_ne_maxBExp (f := f) (by have := hf.1; omega)
-  omega
+  have := Bits.zero_ne_maxBExp (f := f) (by have := hf.1; lia)
+  lia
 
 theorem inf_isSNaN (s : Bool) : (IEEEFloat.Spec.inf f s).isSNaN = false :=
   isSNaN_encode (v := .inf s) trivial rfl
@@ -219,10 +219,10 @@ theorem convertNaN_isQNaN {src dst : Format} (hdst : dst.WF) (dn : Bool) (a : Bi
       calc a.frac * 2 ^ (dst.fracBits - src.fracBits)
           < 2 ^ src.fracBits * 2 ^ (dst.fracBits - src.fracBits) :=
             Nat.mul_lt_mul_of_pos_right hm (Nat.two_pow_pos _)
-        _ = 2 ^ dst.fracBits := by rw [← Nat.pow_add]; congr 1; omega
+        _ = 2 ^ dst.fracBits := by rw [← Nat.pow_add]; congr 1; lia
     · rename_i h
       rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← Nat.pow_add]
-      exact Nat.lt_of_lt_of_le hm (Nat.pow_le_pow_right (by decide) (by omega))
+      exact Nat.lt_of_lt_of_le hm (Nat.pow_le_pow_right (by decide) (by lia))
   · exact defaultNaN_isQNaN hdst
 
 theorem nan1_eq (env : Env) (a : Bits f) : (aarch64Policy env).nan.nan1 a = selectNaN env.dn [a] := rfl

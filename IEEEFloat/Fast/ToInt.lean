@@ -93,22 +93,22 @@ the `w`-bit pattern, zero-extended. -/
 
 theorem maskU_toNat (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) : (maskU w).toNat = 2 ^ w - 1 := by
   unfold maskU
-  rw [UInt64.toNat_shiftRight, toNat_toUInt64_of_lt (by omega),
-    Nat.mod_eq_of_lt (show 64 - w < 64 by omega), Nat.shiftRight_eq_div_pow]
+  rw [UInt64.toNat_shiftRight, toNat_toUInt64_of_lt (by lia),
+    Nat.mod_eq_of_lt (show 64 - w < 64 by lia), Nat.shiftRight_eq_div_pow]
   have h0 : (0 - 1 : UInt64).toNat = 2 ^ 64 - 1 := rfl
-  have e : 2 ^ w * 2 ^ (64 - w) = 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; omega
+  have e : 2 ^ w * 2 ^ (64 - w) = 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; lia
   have := Nat.one_le_two_pow (n := 64 - w)
   have := Nat.one_le_two_pow (n := w)
   rw [h0]
   apply Nat.div_eq_of_lt_le
-  · rw [Nat.sub_mul, e, Nat.one_mul]; omega
-  · rw [Nat.sub_add_cancel Nat.one_le_two_pow, e]; omega
+  · rw [Nat.sub_mul, e, Nat.one_mul]; lia
+  · rw [Nat.sub_add_cancel Nat.one_le_two_pow, e]; lia
 
 theorem toIntLim_toNat (signed : Bool) (w : Nat) (neg : Bool) (h1 : 1 ≤ w) (h2 : w ≤ 64) :
     (toIntLim signed w neg).toNat =
       if signed then 2 ^ (w - 1) - (if neg then 0 else 1) else if neg then 0 else 2 ^ w - 1 := by
   unfold toIntLim
-  have hp := two_pow_toUInt64 (w - 1) (by omega)
+  have hp := two_pow_toUInt64 (w - 1) (by lia)
   have := Nat.one_le_two_pow (n := w - 1)
   cases signed <;> cases neg <;> simp only [Bool.false_eq_true, ite_true, ite_false]
   · exact maskU_toNat w h1 h2
@@ -124,9 +124,9 @@ theorem toInt_range_iff (signed : Bool) (w : Nat) (neg : Bool) (n : Nat) (h1 : 1
   have hp : 0 < 2 ^ (w - 1) := Nat.two_pow_pos _
   have hc : ((2 ^ (w - 1) : Nat) : Int) = 2 ^ (w - 1) := by simp
   have hc' : ((2 ^ w : Nat) : Int) = 2 ^ w := by simp
-  have e : 2 ^ w = 2 * 2 ^ (w - 1) := by rw [← Nat.pow_succ']; congr 1; omega
+  have e : 2 ^ w = 2 * 2 ^ (w - 1) := by rw [← Nat.pow_succ']; congr 1; lia
   cases signed <;> cases neg <;> simp only [Bool.cond_true, Bool.cond_false, Bool.false_eq_true, ite_true,
-    ite_false] <;> omega
+    ite_false] <;> lia
 
 theorem toIntPat_eq (w : Nat) (neg : Bool) (t : UInt64) (h1 : 1 ≤ w) (h2 : w ≤ 64)
     (ht : t.toNat < 2 ^ w) :
@@ -142,13 +142,13 @@ theorem toIntPat_eq (w : Nat) (neg : Bool) (t : UInt64) (h1 : 1 ≤ w) (h2 : w �
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt ht]
     rw [UInt64.toNat_and, maskU_toNat w h1 h2, Nat.and_two_pow_sub_one_eq_mod, UInt64.toNat_sub]
     simp only [UInt64.toNat_zero, Nat.add_zero]
-    have e : 2 ^ w * 2 ^ (64 - w) = 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; omega
+    have e : 2 ^ w * 2 ^ (64 - w) = 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; lia
     by_cases h0 : t.toNat = 0
     · simp [h0]
-    · rw [Nat.mod_eq_of_lt (show 2 ^ 64 - t.toNat < 2 ^ 64 by omega)]
+    · rw [Nat.mod_eq_of_lt (show 2 ^ 64 - t.toNat < 2 ^ 64 by lia)]
       have := Nat.one_le_two_pow (n := 64 - w)
       have e2 : 2 ^ 64 - t.toNat = 2 ^ w * (2 ^ (64 - w) - 1) + (2 ^ w - t.toNat) := by
-        rw [Nat.mul_sub, e, Nat.mul_one]; omega
+        rw [Nat.mul_sub, e, Nat.mul_one]; lia
       rw [e2, Nat.mul_add_mod]
 
 section
@@ -209,7 +209,7 @@ theorem toIntUP_eq (P : Policy) (hf : Good f) (rm : RoundingMode) (signed : Bool
       simp only [Nat.zero_mul, Nat.one_mul, Nat.zero_mod]
       have hr : (roundDiv rm neg 0 (2 ^ (-q).toNat)).1 = 0 := by
         unfold roundDiv; have := Nat.two_pow_pos (-q).toNat
-        cases rm <;> simp <;> omega
+        cases rm <;> simp <;> lia
       rw [hr]
       have hin := (toInt_range_iff signed w neg 0 hw1).2 (Nat.zero_le _)
       rw [ite_eq_left hin]
@@ -217,21 +217,21 @@ theorem toIntUP_eq (P : Policy) (hf : Good f) (rm : RoundingMode) (signed : Bool
     · rename_i hs0
       have hs : 0 < s.toNat := by
         rw [beq_zero] at hs0; have : s.toNat ≠ 0 := by simpa using hs0
-        omega
+        lia
       simp only [hs0, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq] at hr
       obtain ⟨hL, hin⟩ := hr
       have h53 : 2 ^ f.p ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) hf.p53
       rw [toNat_log2U] at hL
       have hL2 := @Nat.lt_log2_self s.toNat
-      have hR := shiftRoundInt_spec rm neg s (-q) hs (by omega) (by
+      have hR := shiftRoundInt_spec rm neg s (-q) hs (by lia) (by
         intro h
-        have e : (- -q).toNat = q.toNat := by omega
+        have e : (- -q).toNat = q.toNat := by lia
         rw [e]
         have := Nat.mul_lt_mul_of_pos_right hL2 (Nat.two_pow_pos q.toNat)
         rw [← Nat.pow_add] at this
         have : 2 ^ (Nat.log2 s.toNat + 1 + q.toNat) ≤ 2 ^ 64 :=
-          Nat.pow_le_pow_right (by decide) (by omega)
-        omega)
+          Nat.pow_le_pow_right (by decide) (by lia)
+        lia)
       rw [Int.neg_neg] at hR
       generalize shiftRoundInt rm neg s (-q) = r at hR hin ⊢
       generalize hND : scale s.toNat 1 q = ND at hR ⊢
@@ -245,8 +245,8 @@ theorem toIntUP_eq (P : Policy) (hf : Good f) (rm : RoundingMode) (signed : Bool
       simp only [hR1]
       rw [ite_eq_left ((toInt_range_iff signed w neg _ hw1).2 hin)]
       have hlt : r.1.toNat < 2 ^ w := by
-        have e : 2 ^ w = 2 * 2 ^ (w - 1) := by rw [← Nat.pow_succ']; congr 1; omega
-        cases signed <;> cases neg <;> simp at hin <;> omega
+        have e : 2 ^ w = 2 * 2 ^ (w - 1) := by rw [← Nat.pow_succ']; congr 1; lia
+        cases signed <;> cases neg <;> simp at hin <;> lia
       rw [toIntPat_eq w neg r.1 hw1 hw2 hlt]
   · rw [ite_eq_right hg]
     simp only [toU_toNat hf, ofNat_toNat_bits]

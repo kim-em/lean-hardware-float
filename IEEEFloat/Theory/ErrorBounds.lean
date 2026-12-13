@@ -125,7 +125,7 @@ theorem round_error_normal_nearest (hf : f.WF) {rm : RoundingMode}
   refine ⟨r, h1, ?_, pow_sub_le_mul (abs_pos_of_ne hq) _⟩
   rw [quantumExp_of_le hn] at h2
   rw [show Rat'.log2 q.abs - (f.p : Int) = Rat'.log2 q.abs - f.fracBits - 1 by
-    have := fracBits_add_one hf; omega]
+    have := fracBits_add_one hf; lia]
   exact h2
 
 /-- **Directed (any) mode, normal range**: `|round q - q| < 2^(E - p + 1) ≤ |q| · 2^(1 - p)`. -/
@@ -158,9 +158,9 @@ theorem round_error_subnormal_nearest (hf : f.WF) {rm : RoundingMode}
       have : rmag f rm (decide (q < 0)) q.abs ≤ 2 ^ f.emin := by
         have := rmag_le_hi (f := f) rm (decide (q < 0)) (x := q.abs)
         have hh : hi f q.abs ≤ 2 ^ (cellQ f q.abs + (f.fracBits : Nat)) :=
-          (natMul_le_pow _).mpr (by omega)
+          (natMul_le_pow _).mpr (by lia)
         rw [hQ, show f.minQuantumExp + (f.fracBits : Nat) = f.emin by
-          unfold Format.minQuantumExp; omega] at hh
+          unfold Format.minQuantumExp; lia] at hh
         grind
       grind)
     exact ho
@@ -168,7 +168,7 @@ theorem round_error_subnormal_nearest (hf : f.WF) {rm : RoundingMode}
   refine ⟨r, h1, ?_⟩
   rw [quantumExp_of_lt hs] at h2
   rw [show f.emin - (f.p : Int) = f.minQuantumExp - 1 by
-    unfold Format.minQuantumExp; have := fracBits_add_one hf; omega]
+    unfold Format.minQuantumExp; have := fracBits_add_one hf; lia]
   exact h2
 
 /-- **Any mode, subnormal range**: `|round q - q| < 2^(emin - p + 1)`, the subnormal spacing. -/

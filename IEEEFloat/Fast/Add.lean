@@ -43,7 +43,7 @@ namespace Fast
 open Ref
 
 theorem rto_le (N D : Nat) (hD : 0 < D) : rto N D ≤ N / D + 1 := by
-  rw [rto_eq]; split <;> omega
+  rw [rto_eq]; split <;> lia
 
 theorem rto_eq_zero (N D : Nat) (hD : 0 < D) : rto N D = 0 ↔ N = 0 := by
   rw [rto_eq]
@@ -51,9 +51,9 @@ theorem rto_eq_zero (N D : Nat) (hD : 0 < D) : rto N D = 0 ↔ N = 0 := by
   constructor
   · intro h; split at h
     · rename_i h'; rcases h' with h' | h'
-      · rw [h] at this; omega
-      · omega
-    · omega
+      · rw [h] at this; lia
+      · lia
+    · lia
   · intro h; subst h; simp
 
 /-- Shift right by `d` with a sticky bit: round to odd of `v / 2^d`. -/
@@ -71,7 +71,7 @@ theorem shrSticky64_toNat (v : UInt64) (d : Nat) (hv : v.toNat < 2 ^ 63) :
   split
   · rename_i hlt
     simp only
-    have hs : d.toUInt64.toNat = d := toNat_toUInt64_of_lt (by omega)
+    have hs : d.toUInt64.toNat = d := toNat_toUInt64_of_lt (by lia)
     have ht : (v >>> d.toUInt64).toNat = v.toNat / 2 ^ d := by
       rw [UInt64.toNat_shiftRight, hs, Nat.mod_eq_of_lt hlt, Nat.shiftRight_eq_div_pow]
     have hp := two_pow_toUInt64 d hlt
@@ -85,9 +85,9 @@ theorem shrSticky64_toNat (v : UInt64) (d : Nat) (hv : v.toNat < 2 ^ 63) :
     · simp [h0, ht]
     · simp only [h0, bne_iff_ne, ne_eq, not_false_eq_true, ite_true, false_or]
       rw [UInt64.toNat_or, ht, UInt64.toNat_one, lor_one]
-      split <;> omega
+      split <;> lia
   · rename_i hge
-    have hlt : v.toNat < 2 ^ d := Nat.lt_of_lt_of_le hv (Nat.pow_le_pow_right (by decide) (by omega))
+    have hlt : v.toNat < 2 ^ d := Nat.lt_of_lt_of_le hv (Nat.pow_le_pow_right (by decide) (by lia))
     rw [Nat.div_eq_of_lt hlt, Nat.mod_eq_of_lt hlt, bne_zero]
     by_cases h0 : v.toNat = 0 <;> simp [h0]
 
@@ -149,9 +149,9 @@ theorem order_facts (s1 s2 : Bool) (be1 m1 be2 m2 : Nat) (hm1 : m1 < 2 ^ f.fracB
       (y.qexp < x.qexp → 2 ^ f.fracBits ≤ x.sig) := by
   simp only [Value.qexp, Value.sig]
   refine ⟨?_, ?_, ?_⟩
-  · omega
-  · intro h; split <;> split <;> omega
-  · intro h; split <;> omega
+  · lia
+  · intro h; split <;> split <;> lia
+  · intro h; split <;> lia
 
 theorem sumExact_comm (x y : Value f) : sumExact f x y = sumExact f y x := by
   unfold sumExact; rw [Int.min_comm]; simp only; rw [Int.add_comm]
@@ -159,7 +159,7 @@ theorem sumExact_comm (x y : Value f) : sumExact f x y = sumExact f y x := by
 theorem pow_ratio (A d : Nat) :
     (scale A 1 (9 - (d : Int))).1 * 2 ^ d = A * 2 ^ 9 * (scale A 1 (9 - (d : Int))).2 := by
   rw [scale_eq]; simp only [Nat.one_mul]
-  rw [Nat.mul_assoc, Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add]; congr 2; omega
+  rw [Nat.mul_assoc, Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add]; congr 2; lia
 
 
 theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bool) (a b : Bits f)
@@ -191,21 +191,21 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
   generalize sigU (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) (fracU (Consts.of f) b.toNat.toUInt64) = M2 at *
   generalize (Value.finite s1 a.bexp a.frac : Value f).qexp = q1 at *
   generalize (Value.finite s2 b.bexp b.frac : Value f).qexp = q2 at *
-  obtain ⟨d, rfl⟩ : ∃ d : Nat, q1 = q2 + d := ⟨(q1 - q2).toNat, by omega⟩
-  have e1 : (q2 + (d : Int) - q2).toNat = d := by omega
-  have e2 : min (q2 + (d : Int)) q2 = q2 := by omega
+  obtain ⟨d, rfl⟩ : ∃ d : Nat, q1 = q2 + d := ⟨(q1 - q2).toNat, by lia⟩
+  have e1 : (q2 + (d : Int) - q2).toNat = d := by lia
+  have e2 : min (q2 + (d : Int)) q2 = q2 := by lia
   simp only [e1, e2, Int.sub_self, Int.toNat_zero, Nat.pow_zero, Int.pow_zero, Int.mul_one]
   have hfb := hf.fb_le
-  have h2p : 2 ^ f.p = 2 * 2 ^ f.fracBits := by rw [hf.p_eq, Nat.pow_succ]; omega
+  have h2p : 2 ^ f.p = 2 * 2 ^ f.fracBits := by rw [hf.p_eq, Nat.pow_succ]; lia
   have hp53 : 2 ^ f.p ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) hf.p53
   have hX : (M1 <<< 9).toNat = M1.toNat * 2 ^ 9 := by
-    have := shl_toNat M1 9 (by decide) (by omega)
+    have := shl_toNat M1 9 (by decide) (by lia)
     simpa using this
   have hM2 : (M2 <<< 9).toNat = M2.toNat * 2 ^ 9 := by
-    have := shl_toNat M2 9 (by decide) (by omega)
+    have := shl_toNat M2 9 (by decide) (by lia)
     simpa using this
   have hY : (shrSticky64 (M2 <<< 9) d).toNat = rto (M2.toNat * 2 ^ 9) (2 ^ d) := by
-    rw [shrSticky64_toNat _ _ (by rw [hM2]; omega), hM2]
+    rw [shrSticky64_toNat _ _ (by rw [hM2]; lia), hM2]
   generalize shrSticky64 (M2 <<< 9) d = Y at hY ⊢
   generalize M1 <<< 9 = X at hX ⊢
   generalize M1.toNat = m1 at *
@@ -213,11 +213,11 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
   have hT : 0 < 2 ^ d := Nat.two_pow_pos d
   have hm2le : m2 ≤ m1 * 2 ^ d := by
     rcases Nat.eq_zero_or_pos d with h0 | h0
-    · subst h0; simp; exact o2 (by omega)
-    · have := o3 (by omega)
+    · subst h0; simp; exact o2 (by lia)
+    · have := o3 (by lia)
       have : 2 ≤ 2 ^ d := Nat.le_trans (by decide) (Nat.pow_le_pow_right (by decide) h0)
-      have := Nat.mul_le_mul (show 2 ^ f.fracBits ≤ m1 by omega) this
-      omega
+      have := Nat.mul_le_mul (show 2 ^ f.fracBits ≤ m1 by lia) this
+      lia
   -- the exact sum
   let A : Nat := if s1 == s2 then m1 * 2 ^ d + m2 else m1 * 2 ^ d - m2
   have hcast : (2 : Int) ^ d = ((2 ^ d : Nat) : Int) := by rw [Int.natCast_pow]; rfl
@@ -225,26 +225,26 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
       = if s1 = true then -(A : Int) else (A : Int) := by
     have := Int.natCast_mul m1 (2 ^ d)
     cases s1 <;> cases s2 <;> simp only [A, ite_true, ite_false, Bool.false_eq_true,
-      beq_self_eq_true, Bool.true_eq_false] <;> simp [Int.neg_mul] <;> (try rw [hcast]) <;> omega
+      beq_self_eq_true, Bool.true_eq_false] <;> simp [Int.neg_mul] <;> (try rw [hcast]) <;> lia
   simp only [hs]
   -- the compressed sum
   have hYle : rto (m2 * 2 ^ 9) (2 ^ d) ≤ m1 * 2 ^ 9 := by
     rcases Nat.eq_zero_or_pos d with h0 | h0
     · subst h0
-      have h := o2 (by omega)
+      have h := o2 (by lia)
       rw [Nat.pow_zero, rto_eq]; simp only [Nat.mod_one, true_or, ite_true, Nat.div_one]
       exact Nat.mul_le_mul_right _ h
     · have h1 := rto_le (m2 * 2 ^ 9) (2 ^ d) hT
       have h2 : m2 * 2 ^ 9 / 2 ^ d ≤ m2 * 2 ^ 9 / 2 :=
         Nat.div_le_div_left (Nat.le_trans (by decide) (Nat.pow_le_pow_right (by decide) h0))
           (by decide)
-      have := o3 (by omega)
-      omega
+      have := o3 (by lia)
+      lia
   have hS : (if (s1 == s2) = true then X + Y else X - Y).toNat = rto (A * 2 ^ 9) (2 ^ d) := by
     by_cases hss : s1 = s2
     · subst hss
       simp only [beq_self_eq_true, ite_true, A]
-      rw [add_toNat_of_lt _ _ (by rw [hX, hY]; omega), hX, hY]
+      rw [add_toNat_of_lt _ _ (by rw [hX, hY]; lia), hX, hY]
       have : (m1 * 2 ^ d + m2) * 2 ^ 9 = m1 * 2 ^ 9 * 2 ^ d + m2 * 2 ^ 9 := by grind
       rw [this, rto_add_even _ _ _ hT (by simp [Nat.mul_mod])]
     · have hb : (s1 == s2) = false := by simp [hss]
@@ -258,12 +258,12 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
     exact Nat.le_trans (rto_le _ _ hT) (Nat.succ_le_succ (Nat.div_le_self _ _))
   have hS63 : (if (s1 == s2) = true then X + Y else X - Y).toNat < 2 ^ 63 := by
     split
-    · rw [add_toNat_of_lt _ _ (by rw [hX, hY]; omega), hX, hY]; omega
-    · rw [sub_toNat_of_le _ _ (by rw [hX, hY]; exact hYle), hX, hY]; omega
+    · rw [add_toNat_of_lt _ _ (by rw [hX, hY]; lia), hX, hY]; lia
+    · rw [sub_toNat_of_le _ _ (by rw [hX, hY]; exact hYle), hX, hY]; lia
   have hbig : 10 ≤ d → 2 ^ (f.p + 1) ≤ (if (s1 == s2) = true then X + Y else X - Y).toNat := by
     intro hd
-    have hm1 := o3 (by omega)
-    have e4 : 2 ^ (f.p + 1) = 4 * 2 ^ f.fracBits := by rw [Nat.pow_succ]; omega
+    have hm1 := o3 (by lia)
+    have e4 : 2 ^ (f.p + 1) = 4 * 2 ^ f.fracBits := by rw [Nat.pow_succ]; lia
     have hdiv : m2 * 2 ^ 9 / 2 ^ d ≤ m2 * 2 ^ 9 / 2 ^ 10 :=
       Nat.div_le_div_left (Nat.pow_le_pow_right (by decide) hd) (by decide)
     have h2 : m2 * 2 ^ 9 / 2 ^ 10 = m2 / 2 := by
@@ -271,12 +271,12 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
         Nat.mul_div_cancel _ (by decide)]
     have h3 := rto_le (m2 * 2 ^ 9) (2 ^ d) hT
     split
-    · rw [add_toNat_of_lt _ _ (by rw [hX, hY]; omega), hX, hY]; omega
-    · rw [sub_toNat_of_le _ _ (by rw [hX, hY]; exact hYle), hX, hY]; omega
+    · rw [add_toNat_of_lt _ _ (by rw [hX, hY]; lia), hX, hY]; lia
+    · rw [sub_toNat_of_le _ _ (by rw [hX, hY]; exact hYle), hX, hY]; lia
   generalize (if (s1 == s2) = true then X + Y else X - Y) = S at hS hS63 hbig ⊢
   have hrto : S.toNat = rtoAt A 1 (q2 - (q2 + d - 9)) := by
     rw [hS]; unfold rtoAt
-    have e : q2 - (q2 + (d : Int) - 9) = 9 - (d : Int) := by omega
+    have e : q2 - (q2 + (d : Int) - 9) = 9 - (d : Int) := by lia
     rw [e]
     exact rto_ratio hT (scale_den_pos _ _ _ Nat.one_pos) (pow_ratio A d).symm
   have hA0 : S = 0 ↔ A = 0 := by
@@ -291,20 +291,20 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
     congr 1
     cases (rm == RoundingMode.down) <;> simp [signBit_toNat hf]
   · have hS0 : ¬ S = 0 := fun h => hA (hA0.1 h)
-    have hne : (if s1 = true then -(A : Int) else (A : Int)) ≠ 0 := by cases s1 <;> simp <;> omega
+    have hne : (if s1 = true then -(A : Int) else (A : Int)) ≠ 0 := by cases s1 <;> simp <;> lia
     have hneg : decide ((if s1 = true then -(A : Int) else (A : Int)) < 0) = s1 := by
-      cases s1 <;> simp <;> omega
+      cases s1 <;> simp <;> lia
     have habs : (if s1 = true then -(A : Int) else (A : Int)).natAbs = A := by cases s1 <;> simp
     simp only [hS0, hne, ite_false, hneg, habs]
-    rw [roundCoreWith_eqP P f hf rm s1 S _ (by have := Nat.pos_of_ne_zero (fun h => hS0 (UInt64.toNat_inj.1 (by simpa using h))); omega) hS63]
+    rw [roundCoreWith_eqP P f hf rm s1 S _ (by have := Nat.pos_of_ne_zero (fun h => hS0 (UInt64.toNat_inj.1 (by simpa using h))); lia) hS63]
     symm
-    apply roundBitsP_of_rto P f rm s1 A 1 S.toNat q2 _ Nat.one_pos (by have := hf.p3; omega) hrto
+    apply roundBitsP_of_rto P f rm s1 A 1 S.toNat q2 _ Nat.one_pos (by have := hf.p3; lia) hrto
     by_cases hd : 10 ≤ d
     · exact Or.inl (hbig hd)
     · right
-      have e : q2 - (q2 + (d : Int) - 9) = 9 - (d : Int) := by omega
+      have e : q2 - (q2 + (d : Int) - 9) = 9 - (d : Int) := by lia
       rw [e, scale_eq]
-      have : (-(9 - (d : Int))).toNat = 0 := by omega
+      have : (-(9 - (d : Int))).toNat = 0 := by lia
       simp [this, Nat.mod_one]
 
 
@@ -312,7 +312,7 @@ theorem isZero_finite_nz {s : Bool} {be m : Nat} (h : be ≠ 0 ∨ m ≠ 0) :
     (Value.finite s be m : Value f).isZero = false := by
   simp only [Value.isZero, Value.cls]
   by_cases hb : be = 0
-  · have : m ≠ 0 := by omega
+  · have : m ≠ 0 := by lia
     simp [hb, this]
   · simp [hb]
 
@@ -350,7 +350,7 @@ theorem addFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
     rw [← this]
   · rename_i hord
     have hord' : a.bexp < b.bexp ∨ (b.bexp = a.bexp ∧ a.frac ≤ b.frac) := by
-      have := of_decide_eq_false (Bool.eq_false_iff.2 hord); omega
+      have := of_decide_eq_false (Bool.eq_false_iff.2 hord); lia
     have := addCoreW_spec P hf rm (b.sign != negB) a.sign b a hzb hza hord'
     rw [sumExact_comm, ← this]
 

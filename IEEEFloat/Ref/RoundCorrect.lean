@@ -47,16 +47,16 @@ theorem one_le_two_zpow {s : Int} (h : 0 ≤ s) : 1 ≤ (2 : Rat) ^ s := by
   exact_mod_cast this
 
 theorem two_zpow_le {a b : Int} (h : a ≤ b) : (2 : Rat) ^ a ≤ 2 ^ b := by
-  have e : b = a + (b - a) := by omega
+  have e : b = a + (b - a) := by lia
   rw [e, two_zpow_add]
-  have h1 := one_le_two_zpow (s := b - a) (by omega)
+  have h1 := one_le_two_zpow (s := b - a) (by lia)
   have h2 := two_zpow_pos a
   have := Rat.mul_le_mul_of_nonneg_left h1 (Rat.le_of_lt h2)
   grind
 
 theorem two_zpow_lt {a b : Int} (h : a < b) : (2 : Rat) ^ a < 2 ^ b := by
-  have e : b = (a + 1) + (b - (a + 1)) := by omega
-  have h1 := two_zpow_le (a := a + 1) (b := b) (by omega)
+  have e : b = (a + 1) + (b - (a + 1)) := by lia
+  have h1 := two_zpow_le (a := a + 1) (b := b) (by lia)
   rw [two_zpow_add] at h1
   have := two_zpow_pos a
   grind
@@ -64,13 +64,13 @@ theorem two_zpow_lt {a b : Int} (h : a < b) : (2 : Rat) ^ a < 2 ^ b := by
 theorem two_zpow_lt_iff {a b : Int} : (2 : Rat) ^ a < 2 ^ b ↔ a < b := by
   constructor
   · intro h; false_or_by_contra
-    have := two_zpow_le (a := b) (b := a) (by omega); grind
+    have := two_zpow_le (a := b) (b := a) (by lia); grind
   · exact two_zpow_lt
 
 theorem two_zpow_le_iff {a b : Int} : (2 : Rat) ^ a ≤ 2 ^ b ↔ a ≤ b := by
   constructor
   · intro h; false_or_by_contra
-    have := two_zpow_lt (a := b) (b := a) (by omega); grind
+    have := two_zpow_lt (a := b) (b := a) (by lia); grind
   · exact two_zpow_le
 
 end RatPow
@@ -86,7 +86,7 @@ theorem floor_eq_of_bounds {a : Rat} {t : Int} (h1 : (t : Rat) ≤ a) (h2 : a < 
     a.floor = t := by
   have e1 : t ≤ a.floor := Rat.le_floor_iff.mpr h1
   have e2 : a.floor < t + 1 := Rat.floor_lt_iff.mpr (by rw [Rat.intCast_add]; exact h2)
-  omega
+  lia
 
 theorem natDiv_decomp (N D : Nat) (hD : 0 < D) :
     (N : Rat) / D = ((N / D : Nat) : Rat) + ((N % D : Nat) : Rat) / D := by
@@ -139,7 +139,7 @@ theorem scale_val (n d : Nat) (s : Int) (hd : 0 < d) :
     simp only [Rat.natCast_mul, two_zpow_toNat h]
     grind
   · rename_i h
-    simp only [Rat.natCast_mul, two_zpow_toNat (s := -s) (by omega), Rat.zpow_neg]
+    simp only [Rat.natCast_mul, two_zpow_toNat (s := -s) (by lia), Rat.zpow_neg]
     have := two_zpow_pos s
     grind
 
@@ -185,11 +185,11 @@ theorem roundDiv_fst (rm : RoundingMode) (neg : Bool) (N D : Nat) (hD : 0 < D) :
 /-- The rounded quotient is `t` or `t + 1` where `t = N / D`. -/
 theorem roundDiv_fst_cases (rm : RoundingMode) (neg : Bool) (N D : Nat) :
     (roundDiv rm neg N D).1 = N / D ∨ (roundDiv rm neg N D).1 = N / D + 1 := by
-  unfold roundDiv; cases rm <;> dsimp only <;> (repeat' split) <;> omega
+  unfold roundDiv; cases rm <;> dsimp only <;> (repeat' split) <;> lia
 
 theorem roundDiv_fst_of_exact (rm : RoundingMode) (neg : Bool) (N D : Nat) (hD : 0 < D)
     (h : N % D = 0) : (roundDiv rm neg N D).1 = N / D := by
-  unfold roundDiv; cases rm <;> simp [h] <;> omega
+  unfold roundDiv; cases rm <;> simp [h] <;> lia
 
 /-- The rounded quotient equals the exact quotient iff the division is exact. -/
 theorem roundDiv_exact_iff (rm : RoundingMode) (neg : Bool) (N D : Nat) (hD : 0 < D) :
@@ -247,7 +247,7 @@ theorem natLog2_bounds (n d : Nat) (hn : 0 < n) (hd : 0 < d) :
     have := Rat.mul_lt_mul_of_pos_left hd2 hp
     rw [← two_zpow_add] at this
     have e : (Nat.log2 n : Int) - Nat.log2 d - 1 + ((Nat.log2 d + 1 : Nat) : Int) = Nat.log2 n := by
-      omega
+      lia
     rw [e] at this
     grind
   · rw [Rat.div_lt_iff hd']
@@ -255,7 +255,7 @@ theorem natLog2_bounds (n d : Nat) (hn : 0 < n) (hd : 0 < d) :
     have := Rat.mul_le_mul_of_nonneg_left hd1 (Rat.le_of_lt hp)
     rw [← two_zpow_add] at this
     have e : (Nat.log2 n : Int) - Nat.log2 d + 1 + ((Nat.log2 d : Nat) : Int) =
-        ((Nat.log2 n + 1 : Nat) : Int) := by omega
+        ((Nat.log2 n + 1 : Nat) : Int) := by lia
     rw [e] at this
     grind
 
@@ -264,7 +264,7 @@ theorem zpow_binade_unique {a : Rat} {E E' : Int} (h1 : (2 : Rat) ^ E ≤ a) (h2
     (h1' : (2 : Rat) ^ E' ≤ a) (h2' : a < 2 ^ (E' + 1)) : E = E' := by
   have : E < E' + 1 := two_zpow_lt_iff.mp (by grind)
   have : E' < E + 1 := two_zpow_lt_iff.mp (by grind)
-  omega
+  lia
 
 end RatPow
 
@@ -284,12 +284,12 @@ theorem log2_spec {a : Rat} (ha : 0 < a) :
     have h0 : 0 ≤ a.num := Rat.num_nonneg.mpr (Rat.le_of_lt ha)
     have : a.num ≠ 0 := by
       intro h; have := num_div_den' a; rw [h] at this; grind
-    omega
+    lia
   have hden := Rat.den_pos a
   have e : ((a.num.toNat : Nat) : Rat) / (a.den : Rat) = a := by
-    have : ((a.num.toNat : Nat) : Int) = a.num := Int.toNat_of_nonneg (by omega)
+    have : ((a.num.toNat : Nat) : Int) = a.num := Int.toNat_of_nonneg (by lia)
     rw [← Rat.intCast_natCast, this]; exact num_div_den' a
-  have hb := natLog2_bounds a.num.toNat a.den (by omega) hden
+  have hb := natLog2_bounds a.num.toNat a.den (by lia) hden
   rw [e] at hb
   unfold log2
   simp only
@@ -361,7 +361,7 @@ theorem log2_eq (n d : Nat) (k : Int) (hn : 0 < n) (hd : 0 < d) :
   have hbin : ∀ E : Int, (2 : Rat) ^ E ≤ (n : Rat) / d → (n : Rat) / d < 2 ^ (E + 1) →
       (2 : Rat) ^ (E + k) ≤ (n : Rat) / d * 2 ^ k ∧ (n : Rat) / d * 2 ^ k < 2 ^ (E + k + 1) := by
     intro E h1 h2
-    rw [two_zpow_add, show E + k + 1 = (E + 1) + k by omega, two_zpow_add]
+    rw [two_zpow_add, show E + k + 1 = (E + 1) + k by lia, two_zpow_add]
     exact ⟨Rat.mul_le_mul_of_nonneg_right h1 (Rat.le_of_lt hk), Rat.mul_lt_mul_of_pos_right h2 hk⟩
   split
   · rename_i h
@@ -428,11 +428,11 @@ theorem isTiny_eq (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k :
     constructor
     · intro h'
       have : (mu : Rat) < ((2 ^ (f.emin - Qu).toNat : Nat) : Rat) := by
-        rw [two_zpow_toNat (by omega), two_zpow_sub, Rat.lt_div_iff hQ]; exact h'
+        rw [two_zpow_toNat (by lia), two_zpow_sub, Rat.lt_div_iff hQ]; exact h'
       exact_mod_cast this
     · intro h'
       have : (mu : Rat) < ((2 ^ (f.emin - Qu).toNat : Nat) : Rat) := by exact_mod_cast h'
-      rw [two_zpow_toNat (by omega), two_zpow_sub, Rat.lt_div_iff hQ] at this; exact this
+      rw [two_zpow_toNat (by lia), two_zpow_sub, Rat.lt_div_iff hQ] at this; exact this
   · rename_i h
     simp only [decide_eq_false_iff_not]
     intro hlt
@@ -440,19 +440,19 @@ theorem isTiny_eq (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k :
     have hge : ((2 ^ f.fracBits : Nat) : Rat) ≤
         ((scale n d (k - Qu)).1 : Rat) / (scale n d (k - Qu)).2 := by
       rw [← quot_eq_scale n d k Qu hd, natCast_two_pow,
-        show ((f.fracBits : Nat) : Int) = E - Qu by omega, two_zpow_sub]
+        show ((f.fracBits : Nat) : Int) = E - Qu by lia, two_zpow_sub]
       have := Rat.mul_le_mul_of_nonneg_right hspec (Rat.le_of_lt (Rat.inv_pos.mpr hQ))
       simpa [Rat.div_def] using this
     have h1 := natDiv_ge_of_le hD hge
     have h2 : 2 ^ f.fracBits ≤ mu := by
       rcases roundDiv_fst_cases rm neg (scale n d (k - Qu)).1 (scale n d (k - Qu)).2 with h' | h' <;>
-        omega
+        lia
     have h3 : ((2 ^ f.fracBits : Nat) : Rat) ≤ mu := by exact_mod_cast h2
     rw [natCast_two_pow] at h3
     have h4 := Rat.mul_le_mul_of_nonneg_right h3 (Rat.le_of_lt hQ)
     rw [← two_zpow_add] at h4
     have h5 : (2 : Rat) ^ f.emin ≤ 2 ^ ((f.fracBits : Nat) + Qu : Int) :=
-      two_zpow_le (by omega)
+      two_zpow_le (by lia)
     grind
 
 end Ref
@@ -477,7 +477,7 @@ theorem round_eq (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k : 
   have htiny := isTiny_eq f rm neg n d k hd hn
   rw [Rat.mul_assoc] at htiny ⊢
   obtain ⟨hq0, hneg, ha⟩ := signed_facts neg hapos
-  have hn0 : n ≠ 0 := by omega
+  have hn0 : n ≠ 0 := by lia
   simp only [Ref.round, IEEEFloat.round, hq0, hn0, hneg, ha, ite_false, htiny]
   rw [← log2_eq n d k hn hd]
   generalize log2 n d k = E

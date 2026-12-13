@@ -104,11 +104,11 @@ private theorem ofNat_two_pow_add {w k : Nat} (hk : k + 1 = w) (T : Nat) :
   simp only [hi, decide_true, Bool.true_and]
   by_cases h : i = k
   · subst h; rw [Nat.testBit_two_pow_add_eq]; simp
-  · rw [Nat.testBit_two_pow_add_gt (by omega)]; simp [Ne.symm h]
+  · rw [Nat.testBit_two_pow_add_gt (by lia)]; simp [Ne.symm h]
 
 theorem Spec.neg_ofFields (s : Bool) (be m : Nat) :
     Spec.neg f (Bits.ofFields s be m) = Bits.ofFields (!s) be m := by
-  have hk : f.e + f.fracBits + 1 = f.width := by unfold Format.width; omega
+  have hk : f.e + f.fracBits + 1 = f.width := by unfold Format.width; lia
   unfold Spec.neg Bits.ofFields Bits.signMask
   cases s
   · simp only [Bool.false_eq_true, ite_false, Nat.zero_add, Bool.not_false, ite_true]

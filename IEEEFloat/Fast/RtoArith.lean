@@ -20,7 +20,7 @@ namespace IEEEFloat
 namespace Fast
 
 theorem divmod_of (q s D : Nat) (hs : s < D) : (q * D + s) / D = q ∧ (q * D + s) % D = s := by
-  have hD : 0 < D := by omega
+  have hD : 0 < D := by lia
   constructor
   · rw [Nat.add_comm, Nat.add_mul_div_right _ _ hD, Nat.div_eq_of_lt hs, Nat.zero_add]
   · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hs]
@@ -32,7 +32,7 @@ theorem rto_add_even (A B D : Nat) (hD : 0 < D) (hA : A % 2 = 0) :
   have h1 : A * D + B = (A + B / D) * D + B % D := by grind
   obtain ⟨q1, q2⟩ := divmod_of (A + B / D) (B % D) D hr
   rw [rto_eq, rto_eq, h1, q1, q2]
-  split <;> split <;> omega
+  split <;> split <;> lia
 
 theorem rto_sub_even (A B D : Nat) (hD : 0 < D) (hA : A % 2 = 0) (hB : B ≤ A * D) :
     rto (A * D - B) D = A - rto B D := by
@@ -48,22 +48,22 @@ theorem rto_sub_even (A B D : Nat) (hD : 0 < D) (hA : A % 2 = 0) (hB : B ≤ A *
     rw [rto_eq, h1, q1, q2]; simp [h0]
   · have ht : B / D + 1 ≤ A := by
       false_or_by_contra; rename_i h
-      have : A ≤ B / D := by omega
+      have : A ≤ B / D := by lia
       have := Nat.mul_le_mul_right D this
       grind
-    obtain ⟨k, hk⟩ : ∃ k, A = B / D + 1 + k := ⟨A - (B / D + 1), by omega⟩
+    obtain ⟨k, hk⟩ : ∃ k, A = B / D + 1 + k := ⟨A - (B / D + 1), by lia⟩
     have h1 : A * D - B = k * D + (D - B % D) := by
       rw [hk]
       have : (B / D + 1 + k) * D = (D * (B / D) + B % D) + (k * D + (D - B % D)) := by
         rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]; grind
-      omega
-    have hs : D - B % D < D := by omega
+      lia
+    have hs : D - B % D < D := by lia
     obtain ⟨q1, q2⟩ := divmod_of k (D - B % D) D hs
     rw [rto_eq, h1, q1, q2]
     simp only [h0, false_or]
-    have : D - B % D ≠ 0 := by omega
+    have : D - B % D ≠ 0 := by lia
     simp only [this, false_or]
-    split <;> split <;> omega
+    split <;> split <;> lia
 
 end Fast
 end IEEEFloat

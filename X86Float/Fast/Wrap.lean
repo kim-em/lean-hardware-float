@@ -126,7 +126,7 @@ theorem sig_of_zero {a : Bits f} (hd : decode a = .finite a.sign a.bexp a.frac)
 
 theorem nz_of {a : Bits f} (hd : decode a = .finite a.sign a.bexp a.frac)
     (hz : (decode a).isZero = false) : a.bexp ≠ 0 ∨ a.frac ≠ 0 := by
-  rw [isZero_of_finite hd] at hz; simp at hz; omega
+  rw [isZero_of_finite hd] at hz; simp at hz; lia
 
 theorem addZI_add (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN = false)
     (hnb : b.isNaN = false)
@@ -247,7 +247,7 @@ theorem addZI_sub (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNa
       simp [za, zb, Value.sign, Value.isZero, Value.cls]
       rfl
     · rw [ite_eq_right zb]
-      have hnz : b.bexp ≠ 0 ∨ b.frac ≠ 0 := by simp at zb; omega
+      have hnz : b.bexp ≠ 0 ∨ b.frac ≠ 0 := by simp at zb; lia
       have hsy : sint f (Value.finite (!b.sign) b.bexp b.frac : Value f) =
           if (!b.sign) then -((decode b).sig : Int) else (decode b).sig := by rw [hdb]; rfl
       have hq : (Value.finite (!b.sign) b.bexp b.frac : Value f).qexp = (decode b).qexp := by rw [hdb]; rfl
@@ -257,7 +257,7 @@ theorem addZI_sub (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNa
         rw [← hq]; exact Int.min_le_right _ _), ← hc]
   · rw [ite_eq_right za]
     have zb : (b.bexp == 0 && b.frac == 0) = true := by simp_all
-    have hnz : a.bexp ≠ 0 ∨ a.frac ≠ 0 := by simp at za; omega
+    have hnz : a.bexp ≠ 0 ∨ a.frac ≠ 0 := by simp at za; lia
     have hsy : sint f (Value.finite (!b.sign) b.bexp b.frac : Value f) = 0 := by
       simp only [Bool.and_eq_true, beq_iff_eq] at zb; simp [sint, Value.sig, zb]
     rw [hsy, Int.zero_mul, Int.add_zero]
