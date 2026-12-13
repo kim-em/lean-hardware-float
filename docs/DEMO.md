@@ -13,10 +13,11 @@ lake env lean tests/lean/X86FloatTest/Demo.lean  # under a second once built
 `lake test` also builds this file (it is imported by `X86FloatTest.Main`), so
 every `#guard` in it is checked in CI.
 
-Before the demo: run `lake build`, `lake build unittests hwdiff` and
-`make -C tests/hw` so that nothing has to compile live. The live hardware
-run in step 6 needs an x86-64 machine with FMA3; the outputs below are from
-an AMD EPYC 9R14.
+Before the demo: run `lake build` and `lake build unittests` so that nothing
+has to compile live. Only for the live hardware run of step 6, and only on
+x86-64 Linux (the driver is x86 assembly and reads the Linux signal context),
+also run `make -C tests/hw` and `lake build hwdiff`. The outputs below are
+from an AMD EPYC 9R14.
 
 ## 1. The pitch (1 minute)
 
@@ -54,9 +55,11 @@ Lean core and `Std` only; no `sorry`, axioms, `extern`, `implemented_by` or
 
 ## 2. One computation, two architectures (3 minutes)
 
-`tests/lean/X86FloatTest/Demo.lean`, lines 24–53. Values are raw bit
-patterns (`BitVec 64` for double, `BitVec 32` for float); flags are the six
-IEEE/x86 flags (on A64: `IOC DZC OFC UFC IXC IDC`).
+`tests/lean/X86FloatTest/Demo.lean`, lines 24–59. Values are raw bit
+patterns (`BitVec 64` for double, `BitVec 32` for float); flags are IEEE 754's
+five (invalid, divide-by-zero, overflow, underflow, inexact = `precision`)
+plus the architecture's sixth, `denormal`: x86 `DE` or A64 `IDC`, which
+are raised by different rules (on A64 the five are `IOC DZC OFC UFC IXC`).
 
 **0.0 / 0.0.** The default NaN is negative on x86 and positive on A64.
 
@@ -83,17 +86,20 @@ IEEE/x86 flags (on A64: `IOC DZC OFC UFC IXC IDC`).
  { invalid := true, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
 ```
 
-**fma(0, ∞, qNaN).** Same result bits, different flags: x86 follows the
-Intel SDM (Vol. 1 Table 14-17: no invalid; AMD Zen 4 agrees), A64 raises
-invalid. (x86 `fma x y z` is `x*y + z`; A64 `madd n m a` is `a + n*m`.)
+**fma(0, ∞, qNaN).** x86 follows the Intel SDM (Vol. 1 Table 14-17;
+AMD Zen 4 agrees): the result is the quiet NaN addend, payload kept, and no
+invalid. A64 raises invalid, so the result is its default NaN and the
+payload is lost. (With the addend `0x7ff8000000000000`, which is the A64
+default NaN, the result bits coincide and only the flags differ.) x86
+`fma x y z` is `x*y + z`; A64 `madd n m a` is `a + n*m`.
 
 ```lean
-#eval X86Float.F64.fmaWith .nearestEven 0#64 0x7FF0000000000000#64 0x7FF8000000000000#64
+#eval X86Float.F64.fmaWith .nearestEven 0#64 0x7FF0000000000000#64 0x7FF8000000000001#64
 #eval AArch64Float.F64.maddWith AArch64Float.Env.default
-  0#64 0x7FF0000000000000#64 0x7FF8000000000000#64
+  0#64 0x7FF0000000000000#64 0x7FF8000000000001#64
 ```
 ```
-(0x7ff8000000000000#64,
+(0x7ff8000000000001#64,
  { invalid := false, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
 (0x7ff8000000000000#64,
  { invalid := true, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
@@ -116,12 +122,13 @@ precision only. A64 detects it *before* rounding: underflow and inexact.
  { invalid := false, denormal := false, divByZero := false, overflow := false, underflow := true, precision := true })
 ```
 
-Each pair is also pinned by `#guard` in the file, so a change in behaviour
-fails the build.
+Every displayed outcome is also pinned in full by a `#guard` in the file
+(result bits and all six flags; for `0/0` also the flags of `divWith`), so
+any change in behaviour fails the build.
 
 ## 3. Theorems (3 minutes)
 
-Lines 55–92 of the demo file. The API is *defined* as the specification, so
+Lines 61–98 of the demo file. The API is *defined* as the specification, so
 the kernel can evaluate it; and the headline theorems apply directly.
 
 ```lean
@@ -173,17 +180,17 @@ The headline theorems (each checked to exist by the demo file):
 | `AArch64Float.Ref.fadd_fn` (and the rest) | `AArch64Float/Ref.lean:269` | the A64 reference implementation is the specification |
 | `X86Float.F64.add_eq_fast` (`@[csimp]`) | `X86Float/Fast/Csimp.lean:101` | compiled x86 `F64.add` runs the fast implementation |
 | `AArch64Float.F64.add_eq_ref` (`@[csimp]`, 411 hooks) | `AArch64Float/Csimp.lean:4002` | compiled A64 `F64.add` runs the reference implementation |
-| `IEEEFloat.Spec.add_indep` | `IEEEFloat/Theory/PolicyIndependence.lean:231` | two policies differing only in lawful NaN rules agree whenever the result is not a NaN |
+| `IEEEFloat.Spec.add_indep` | `IEEEFloat/Theory/PolicyIndependence.lean:231` | two policies differing only in lawful NaN rules agree, at a well-formed format, on non-NaN operands whose result is not a NaN |
 | `X86Float.add_x86_indep`, `AArch64Float.fadd_indep` | `X86Float/Theory/Policy.lean:47`, `AArch64Float/Theory.lean:84` | its x86 and A64 instances |
-| `X86Float.C.Double.x86_permitted`, `annexF_permitted` | `X86Float/C/Permitted.lean:638`, `:652` | every x86 C operation gives a result the core C contract permits |
-| `AArch64Float.C.Double.a64_permitted`, `annexF_permitted` | `AArch64Float/C/Permitted.lean:561`, `:580` | the same for A64 |
+| `X86Float.C.Double.x86_permitted`, `annexF_permitted` | `X86Float/C/Permitted.lean:638`, `:652` | the core C contract permits the x86 results of `+ - * /`, `sqrt`, `fma`, `-x`, `fabs` and the double-to-float conversion (`x86_permitted`), and of `copysign` and the four Annex F conversions to integers (`annexF_permitted`) |
+| `AArch64Float.C.Double.a64_permitted`, `annexF_permitted` | `AArch64Float/C/Permitted.lean:561`, `:580` | the same groups for A64, plus `fmin`/`fmax` |
 | `X86Float.F64.cvtt32_of_toInt32?` | `X86Float/Theory/ToIntBasic.lean:139` | `cvttsd2si` is C's `(int)` cast wherever that is defined |
 | `AArch64Float.Consumer.Double.toInt32AnnexF_of_toInt32?` | `AArch64Float/Consumer.lean:300` | `fcvtzs` is C's `(int)` cast wherever that is defined, without invalid |
 | `AArch64Float.Consumer.Double.zero_div_zero` | `AArch64Float/Consumer.lean:491` | the A64 `0.0/0.0` of step 2, as a theorem |
 
 ## 4. Literals and printing (1 minute)
 
-Lines 94–103: C floating constants (decimal and hex, with the `f` suffix)
+Lines 100–116: C floating constants (decimal and hex, with the `f` suffix)
 with exact rounding and the IEEE flags of the conversion, and shortest
 round-tripping decimal and hex printing.
 
@@ -211,11 +218,12 @@ Except.ok (0x7ff0000000000000#64,
 `"0.1"` is inexact, its exact hex spelling is not; `1e400` overflows to +∞.
 
 Timing: the parser is proved, and also fast. The per-call worst cases
-recorded on AMD EPYC 9R14 in `tests/lit-bench-baseline.txt` (PLAN.md's limit
-is 1 ms) are about 110 µs for a 1000-digit decimal next to a rounding
-midpoint and about 165 µs for shortest printing; a huge written exponent
-such as `1e10000000` takes under 1 µs.  `lake test` times those huge exponents (block `runtime`, step 5):
-`ok   X86Float Literal.toBits 1e10000000: 470 ns (limit 2000000)`.
+recorded on AMD EPYC 9R14 in `tests/lit-bench-baseline.txt` (end to end,
+from the string; PLAN.md's limit is 1 ms) are about 110 µs for a
+1000-digit decimal next to a rounding midpoint and about 165 µs for
+shortest printing. Separately, `lake test` (block `runtime`, step 5) times
+the *conversion* of an already parsed literal with a huge exponent, without
+parsing: `ok   X86Float Literal.toBits 1e10000000: 470 ns (limit 2000000)`.
 
 ## 5. Compiled speed and the fast paths (2 minutes)
 
@@ -265,11 +273,11 @@ outcome each oracle compares):
 
 | Against | What | Where the number comes from |
 |---|---|---|
-| x86 hardware, AMD EPYC (`tests/hw`, one real instruction per command, MXCSR explicit) | every SSE/SSE2/FMA3 scalar op, result bits, NaN payloads, all six flags, faults with unmasked exceptions; CI: the fast model at 2.5·10⁶ random inputs per op in each of the four rounding-control settings (10⁷ per op), `Ref` 2·10⁵, `Spec` 2·10⁴, plus the fixed corpus and constructed rounding-boundary cases; nightly: `Ref` 10⁷, fast 2.5·10⁷, `Spec` 10⁶ | `scripts/hw-tests.sh` |
+| x86 hardware, AMD EPYC (`tests/hw`, one real instruction per command, MXCSR explicit) | the operations of the harness's table (`tests/lean/X86FloatTest/Ops.lean`: 34 instructions: `add sub mul div min max sqrt` at ss/sd, `ucomis*`/`comis*`, `cvtss2sd`/`cvtsd2ss`, `cvtsi2ss`/`cvtsi2sd`, the truncating `cvttss2si`/`cvttsd2si`, and the six `vfmadd` forms; not, for example, `cvtsd2si`, `cmpss` or `vfmsub*`), result bits, NaN payloads, all six flags, faults with unmasked exceptions; CI: the fast model at 2.5·10⁶ random inputs per listed op in each of the four rounding-control settings (10⁷ per op), `Ref` 2·10⁵, `Spec` 2·10⁴, plus the fixed corpus and constructed rounding-boundary cases; nightly: `Ref` 10⁷, fast 2.5·10⁷, `Spec` 10⁶ | `scripts/hw-tests.sh` |
 | x86 hardware, exhaustive | all 2³² inputs of `sqrtss`, `cvtss2sd`, `cvttss2si` (32 and 64), `cvtsi2ss`, nightly in 16 shards | `scripts/sweep-tests.sh` |
-| AArch64 hardware, Graviton4 (`tests/hw/a64`) | every A64 scalar op in scope at H/S/D: run with 10⁷ random inputs per op in FPCR = 0, no mismatches; CI also 2·10⁵ per op in each directed rounding mode and 2·10⁴ per op in each of the 13 non-trap FPCR settings; nightly 6·10⁷ per op | STATUS.md, `tests/ORACLES.md` |
+| AArch64 hardware (`tests/hw/a64`; needs AArch64 Linux, CI job on `ubuntu-24.04-arm`; measured on a Graviton4) | every A64 scalar op in scope at H/S/D: run on the Graviton4 with 10⁷ random inputs per op in FPCR = 0, no mismatches; CI also 2·10⁵ per op in each directed rounding mode and 2·10⁴ per op in each of the 13 non-trap FPCR settings; nightly 6·10⁷ per op | STATUS.md, `tests/ORACLES.md` |
 | A64 known answers | 89 hand-derived cases from the Arm ARM (the driver self-check, also a `lake test` block) | STATUS.md |
-| Berkeley TestFloat | `add sub mul div sqrt mulAdd`, conversions, comparisons at binary16/32/64, all rounding modes, tininess after (x86) and before (`--arch a64`) rounding; CI: a complete level-1 sweep per function and mode (mulAdd: about 500000 sampled of 6133248), nightly level 2 | `tests/ORACLES.md` |
+| Berkeley TestFloat | `add sub mul div sqrt mulAdd`, conversions, comparisons at binary16/32/64, x86: all six rounding modes including round-to-odd, tininess after rounding; A64 (`--arch a64`): tininess before rounding, arithmetic in the four FPCR rounding modes, conversions to integer in each instruction's own rounding; CI: a complete level-1 sweep per function and mode (mulAdd: about 500000 sampled of 6133248); nightly: level 2 sampled (2·10⁶ per function) for everything but mulAdd, and complete level 1 for mulAdd | `tests/ORACLES.md` |
 | Reference libraries | softfloat-lean-code and FloatLib, x86 and A64 forms | `scripts/reflib-tests.sh` |
 | binary16/bfloat16 oracle (`tests/half`) | nightly: every one of the 2³² operand pairs of `add sub mul div` and every binary32 source of the narrowing, both formats, all six modes (60 sweeps of 2³²), plus 16 sweeps of the comparisons and `min`/`max`; full coverage every 8 nights | `tests/ORACLES.md` |
 | glibc `strtod`/`strtof`/`printf` | literal parsing in four rounding modes, shortest and hex printing | `tests/ORACLES.md` |
@@ -302,23 +310,25 @@ TOTAL checked=14406240 skipped=0 failures=0 errors=0
 ```
 
 And the harness is not vacuous: break the model by one ulp and it fails
-(exit status 1, a few hundred mismatch lines):
+(a few hundred mismatch lines, then exit status 1; `pipefail` keeps
+`hwdiff`'s status rather than `tail`'s):
 
 ```bash
-.lake/build/bin/hwdiff --model fast --fault ulp --n 1000 --seed 1 --envs default --quiet | tail -2
+bash -c 'set -o pipefail; .lake/build/bin/hwdiff --model fast --fault ulp --n 1000 --seed 1 --envs default --quiet | tail -2; echo "exit status: $?"'
 ```
 ```
 MISMATCH [vfmadd231sd 1f80 0 3 bfd5555555555555] seed=1 env=default: hardware ok 8000000000000001 mxcsr=1fb2, model result=8000000000000002 flags=32
 TOTAL checked=235560 skipped=0 failures=113978 errors=0
+exit status: 1
 ```
 
 The full suites (`scripts/hw-tests.sh ci`, `scripts/a64-hw-tests.sh ci`,
-which needs a Graviton, and the nightly sweeps) take from tens of minutes
+which needs AArch64 Linux, and the nightly sweeps) take from tens of minutes
 to hundreds of core-hours; quote the numbers above rather than running them.
 
 ## 7. The axiom audit (1 minute)
 
-Lines 105–114 of the demo file:
+Lines 118–127 of the demo file:
 
 ```
 'X86Float.Ref.add_eq_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -330,8 +340,10 @@ Lines 105–114 of the demo file:
 'AArch64Float.Consumer.Double.toInt32AnnexF_of_toInt32?' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
-Only Lean's three standard axioms: no `sorryAx`, no `Lean.ofReduceBool`
-(which `native_decide` would add), nothing project-specific. The audit
+Only Lean's three standard axioms: no `sorryAx`, nothing project-specific.
+(On Lean 4.37.0-rc2 a `native_decide` proof would show up here as a fresh
+axiom `_native.native_decide.ax…`, which the audit rejects as outside its
+allowlist.) The audit
 script checks this for every declaration of the three libraries, scans the
 sources for `sorry`/`axiom`/`extern`/`implemented_by`/`native_decide` and
 host floats, and checks the compiled call graphs:
