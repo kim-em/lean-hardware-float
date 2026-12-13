@@ -13,6 +13,9 @@ public import X86Float.C
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Consumer sequences: instruction-level operations and shared lemmas
 

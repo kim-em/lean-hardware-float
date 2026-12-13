@@ -9,6 +9,9 @@ public import X86Float.Ref.Correct
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # `@[csimp]` hooks: the public API runs the fast implementations
 

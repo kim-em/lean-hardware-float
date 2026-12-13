@@ -13,6 +13,9 @@ public import X86Float.Fast.Classes
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # NaN, infinite and zero operands on the fast path
 

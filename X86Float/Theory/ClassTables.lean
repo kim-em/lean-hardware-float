@@ -9,6 +9,9 @@ public import X86Float.Spec.Bijection
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Special-value class tables
 
@@ -413,7 +416,7 @@ theorem add_table (a b : Bits f) :
         let (r, fl) := finite f rm ((decode a).rat + (decode b).rat)
           (sumZeroSign f rm (decode a) (decode b))
         (r, fl ||| denormalFlag f [a, b]) := by
-  unfold add
+  simp only [Spec.add_eq_legacy]; unfold Legacy.add
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -485,7 +488,7 @@ theorem sub_table (a b : Bits f) :
         let (r, fl) := finite f rm ((decode a).rat - (decode b).rat)
           (sumZeroSign f rm (decode a) (decode (neg f b)))
         (r, fl ||| denormalFlag f [a, b]) := by
-  unfold sub
+  simp only [Spec.sub_eq_legacy]; unfold Legacy.sub
   rw [NaN.propagate_two, decode_neg]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -517,7 +520,7 @@ theorem mul_table (a b : Bits f) :
       else
         let (r, fl) := finite f rm ((decode a).rat * (decode b).rat) (a.sign != b.sign)
         (r, fl ||| denormalFlag f [a, b]) := by
-  unfold mul
+  simp only [Spec.mul_eq_legacy]; unfold Legacy.mul
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -549,7 +552,7 @@ theorem div_table (a b : Bits f) :
       else
         let (r, fl) := finite f rm ((decode a).rat / (decode b).rat) (a.sign != b.sign)
         (r, fl ||| denormalFlag f [a, b]) := by
-  unfold div
+  simp only [Spec.div_eq_legacy]; unfold Legacy.div
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -575,7 +578,7 @@ theorem sqrt_table (a : Bits f) :
       else if a.isZero then (a, {})
       else if a.sign then NaN.invalid f
       else let (r, fl) := sqrtPos f rm (decode a).rat; (r, fl ||| denormalFlag f [a]) := by
-  unfold sqrt
+  simp only [Spec.sqrt_eq_legacy]; unfold Legacy.sqrt
   rw [NaN.propagate_one]
   cases ha : a.isNaN
   · simp only [Bool.false_eq_true, ite_false]
@@ -615,7 +618,7 @@ theorem fma_table (x y z : Bits f) :
           else rm == .down
         let (r, fl) := finite f rm (p + (decode z).rat) zs
         (r, fl ||| denormalFlag f [x, y, z]) := by
-  unfold fma
+  simp only [Spec.fma_eq_legacy]; unfold Legacy.fma
   rw [NaN.propagate_three, ← decode_sign x, ← decode_sign y, ← decode_sign z]
   have e1 : ∀ c : Bits f, (decode c).isZero = c.isZero := fun _ => rfl
   have e2 : ∀ c : Bits f, (decode c).isInf = c.isInf := fun _ => rfl
@@ -640,7 +643,7 @@ theorem convert_table (src dst : Format) (rm : RoundingMode) (a : Bits src) :
       else
         let (r, fl) := finite dst rm (decode a).rat a.sign
         (r, fl ||| { denormal := a.isSubnormal }) := by
-  unfold convert Bits.isNaN Bits.isInf Bits.isSubnormal
+  simp only [Spec.convert_eq_legacy]; unfold Legacy.convert Bits.isNaN Bits.isInf Bits.isSubnormal
   rw [← decode_sign a]
   cases decode a <;> simp [Value.isNaN, Value.isInf, Value.sign, inf]
 
@@ -842,3 +845,12 @@ theorem convert_isNaN (src dst : Format) (hdst : dst.WF) (a : Bits src) :
 end NaN
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Bits
+export X86Float.Bits (bexp_of_isNaN bexp_quiet decode_defaultNaN decode_quiet defaultNaN_isNaN defaultNaN_spec frac_quiet getLsbD_quietMask)
+export X86Float.Bits (getLsbD_signMask isFinite_of_isZero isFinite_of_not isInf_eq_false_of_isFinite isNaN_eq_false_of_isFinite isNaN_eq_false_of_isInf isNaN_of_isSNaN isNaN_quiet)
+export X86Float.Bits (isQNaN_quiet isSNaN_of_not_isNaN isSNaN_quiet payload_quiet quietBit_lt quietBit_pos quiet_of_isQNaN sign_eq_getLsbD)
+export X86Float.Bits (sign_lt_width sign_quiet testBit_bexp testBit_frac testBit_quietBit_self trichotomy)
+end IEEEFloat.Bits
+-- END GENERATED METHOD ALIASES

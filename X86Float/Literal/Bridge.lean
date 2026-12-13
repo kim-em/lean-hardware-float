@@ -10,6 +10,9 @@ public import X86Float.Literal.Shortest
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # The printers through the public C parser
 
@@ -579,3 +582,13 @@ theorem toShortestDecimal_closest (b : BitVec 32) (hfin : F32.isFinite b = true)
 end F32
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Literal
+export X86Float.Literal (decimalLiteral? decimalLiteral?_strip decimalLiteral?_toShortestDecimal decimalMagnitude decimalMagnitude_toShortestDecimal digitChar_facts digitSeqOpt_map digitSeq_single)
+export X86Float.Literal (digitsW_lt' expPart_decExpChars expPart_expChars hexRender_floatingConstant isFinite_iff natChars_digitSeq numeral_map_digitChar numeral_natChars)
+export X86Float.Literal (parseSigned_toHexString parseSigned_toShortestDecimal readSigned_sign render_floatingConstant round_sign_of_nonneg sfxType sigDigits sigDigitsNat)
+export X86Float.Literal (sigDigitsNat_of_mod sigDigits_toShortestDecimal sigDigits_toShortestDecimal_le signOpt_ite sign_decode signedLiteral signedLiteral_decimal signedLiteral_ok_iff)
+export X86Float.Literal (signedLiteral_toHexString signedLiteral_toShortestDecimal strip10_fst suffixOpt_sfx toBits_eq toShortestDecimal_closest two_zpow_sub_four_mul)
+end IEEEFloat.Literal
+-- END GENERATED METHOD ALIASES

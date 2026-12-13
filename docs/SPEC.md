@@ -8,9 +8,16 @@ rule below has been checked against hardware with `tests/hw` (see
 `tests/ORACLES.md`); AMD Zen 4 hardware agrees with every rule, including
 FMA `0 × ∞ + qNaN` (see `fma`).
 
-All definitions are in the namespace `X86Float`.
+All definitions below are available in the namespace `X86Float`
+(`import X86Float`). The architecture-neutral ones (formats, encodings,
+rounding, the literal grammar, conversion and printing, and the operations'
+building blocks) live in the `IEEEFloat` library, namespace `IEEEFloat`, and
+`X86Float` re-exports each under its old name; the paths below name the
+file that defines the rule. The operations are specified once, generically
+in an architecture `Policy`, and the x86 operations are the instances at
+`x86Policy` (§16).
 
-## 1. Formats and encodings — `X86Float/Format.lean`, `X86Float/Spec/Value.lean`
+## 1. Formats and encodings — `IEEEFloat/Format.lean`, `IEEEFloat/Spec/Value.lean`
 
 | Lean | Rule |
 |---|---|
@@ -22,7 +29,7 @@ All definitions are in the namespace `X86Float`.
 | `Bits f` | `BitVec f.width`. `Bits binary32` is definitionally `BitVec 32`, and `Bits binary64` is `BitVec 64`. |
 | `Bits.sign`, `bexp`, `frac` | The sign is the most significant bit. Below it come `e` bits of biased exponent, then `p − 1` bits of trailing significand. |
 | `Value` | The decoded view keeps every bit. `finite s be m` covers zeros and subnormals (`be = 0`) and normals (`0 < be < 2^e − 1`). `inf s`. `nan s m` with `m ≠ 0`; the top bit of `m` is the quiet bit and the rest is the payload. |
-| `decode`, `encode` | Mutually inverse: `encode (decode b) = b` for every bit pattern, including every NaN payload, and `decode (encode v) = v` for every valid `v` (`X86Float/Spec/Bijection.lean`). |
+| `decode`, `encode` | Mutually inverse: `encode (decode b) = b` for every bit pattern, including every NaN payload, and `decode (encode v) = v` for every valid `v` (`IEEEFloat/Spec/Bijection.lean`). |
 | `Value.cls` | Exactly one of zero, subnormal, normal, infinite, quiet NaN, signalling NaN. A NaN is quiet iff its quiet bit is 1. |
 | `Value.toRat?` | A finite value is `(−1)^s · sig · 2^qexp`, where `sig = m` for `be = 0` and `2^(p−1) + m` otherwise, and `qexp = max(be, 1) − bias − (p − 1)`. Both zeros map to `0`. Infinities and NaNs map to `none`. |
 
@@ -31,7 +38,7 @@ Three relations are kept distinct throughout:
 - **numerical equality**: `Spec.cmp a b = .eq`, where `−0 = +0` and a NaN equals nothing;
 - **the ordered comparisons**: `Spec.cmp`, with results `lt`, `eq`, `gt` and `unordered`.
 
-## 2. Rounding — `X86Float/Spec/Round.lean`
+## 2. Rounding — `IEEEFloat/Spec/Round.lean`
 
 `round f rm q : Value f × Flags` rounds a rational.
 
@@ -114,7 +121,7 @@ Exceptions to the DE rule:
 | `min`, `max` | `Spec.min`, `Spec.max`: when either operand is a NaN, the **second** operand is returned **unchanged**, signalling NaNs included. Invalid is raised for any NaN operand, quiet or signalling. |
 | Comparisons | No NaN results. `comis*` raises invalid for any NaN operand, `ucomis*` only for a signalling NaN. |
 
-## 5. Operations — `X86Float/Spec/Ops.lean`
+## 5. Operations — `X86Float/Spec/Ops.lean`, `IEEEFloat/Spec/Generic.lean`
 
 Each operation takes the format `f`, the rounding mode `rm` where it
 rounds, and its operands **in instruction order**. `Spec.add f rm a b` is
@@ -123,6 +130,12 @@ second source: `addsd %xmm1, %xmm0` in AT&T syntax with `a` in `xmm0`. It
 returns the result bits and the flags, with all exceptions masked and
 neither DAZ nor FTZ. The environment layer adds DAZ, FTZ, unmasked
 exceptions and sticky accumulation.
+
+Each is the generic operation of §16 at `x86Policy`
+(`Spec.add f rm a b = IEEEFloat.Spec.add x86Policy f rm a b`, and so on),
+and is proved equal, by `rfl`, to its frozen pre-generic definition in
+`X86Float/Legacy.lean` (`Spec.add_eq_legacy`, …). The rules below are the
+x86 instance; `Legacy` shows them as one case split per operation.
 
 Every operation first applies the NaN rules (§4). After that:
 
@@ -423,12 +436,12 @@ All of this is checked against hardware in every MXCSR setting:
 with `hwdiff --model env --envs all`, with no
 mismatches on AMD Zen 4.
 
-## 9. Literals — `X86Float/Literal/`
+## 9. Literals — `IEEEFloat/Literal/`, `X86Float/Literal/`
 
 ### Accepted language (`Grammar.FloatingConstant`, `parseCFloat`)
 
 `parseCFloat s` accepts exactly the C11 floating constants (6.4.4.2) whose
-suffix is empty or `f`/`F`. `X86Float/Literal/Grammar.lean` states the
+suffix is empty or `f`/`F`. `IEEEFloat/Literal/Grammar.lean` states the
 grammar as an attribute grammar over `List Char`, and
 `parseCFloat_ok_iff` proves the parser accepts exactly those strings and
 returns their attributes.
@@ -477,7 +490,16 @@ Compiled code runs the following through `@[csimp]`. Every piece is proved
 equal to the specification for every format, mode, significand and
 exponent; no step uses host floating point.
 
-**Bounded scan** (`X86Float/Literal/Bounded.lean`). The public converters
+**Bounded scan** (`IEEEFloat/Literal/Bounded.lean`; `X86Float.Literal.Bounded`
+re-exports it). The core string-to-bits entry `IEEEFloat.Literal.parseToBits f
+rm s` (the exact `parseCFloat` then `CLiteral.toBits`) runs this path
+(`parseToBits_eq_impl`) in a program that imports only `IEEEFloat`. The
+decimal conversion is `LitConv.decDigitsWith conv` with the final rounding
+`conv` a parameter (`decDigits` is it at `ofDecimal`, `decDigitsWith_eq`);
+the x86 layer instantiates it with the Clinger `ofDecimalFast` in code
+compiled after its `@[csimp]` (`X86Float.LitConv.DLit.toBitsFast`,
+`parseToBitsFast`, with `@[csimp]` from the core names), and the x86 string
+parsers call it; `scripts/audit.sh` checks their compiled call graph. The public converters
 (`ofCLiteralWith`, `F64/F32.ofCLiteralWith?`, `F64/F32.ofSignedLiteral?`)
 run `…Impl` versions (`ofCLiteralWith_eq_impl`, …). These parse with
 `parseCFloatDs`, which keeps the significand as its digit characters
@@ -530,14 +552,23 @@ an exact product or quotient is one rounding of `m · 10^e`, flags included
 - **Degenerate formats** (not `Format.WF`) round the exact rational
   directly, with no short cuts.
 
-## 10. Printing — `X86Float/Literal/HexPrint.lean`, `X86Float/Literal/Shortest.lean`
+**In the core.** The exact fallback and its `@[csimp]` lemma
+(`ofDecimal_eq_ofDecimalImpl`, `IEEEFloat/Literal/ConvertCorrect.lean`) are
+in `IEEEFloat`, and `IEEEFloat.Literal.toBits` is defined after it, so a
+program that imports only the core converts `1e10000000` or
+`0x1p-100000000` without building the exact rational
+(`tests/lean/X86FloatTest/ModuleRuntimeCore.lean`; `lake exe unittests`
+times such literals). Importing `X86Float` adds the Clinger fast path on
+top (`toBits_eq_toBitsFast`, a later `@[csimp]` that takes precedence).
+
+## 10. Printing — `IEEEFloat/Literal/HexPrint.lean`, `IEEEFloat/Literal/Shortest.lean`
 
 Both printers work for every format; the theorems assume `Format.WF`.
 A printed literal is *read* as C reads a signed constant
 (`Literal.readSigned`): the magnitude is rounded to nearest-even (this is
 `ofDecimal`/`ofHex` in `nearestEven`, `readSigned_false_decimal`), then a
 leading `-` flips the sign bit (`Spec.neg`). So `-0e0` and `-0x0p+0` read
-as `−0`. The rounding facts used are in `X86Float/Theory/RoundInterval.lean`
+as `−0`. The rounding facts used are in `IEEEFloat/Theory/RoundInterval.lean`
 (below).
 
 ### Hex printing — `toHexString f b (suffix := false)`
@@ -644,7 +675,7 @@ The format-generic forms are `signedLiteral_toShortestDecimal`,
 `toShortestDecimal_closest` in `Literal`. A string accepted by the public
 parser has the sign of its result, also for zeros (`readSigned_sign`).
 
-### Rounding intervals — `X86Float/Theory/RoundInterval.lean`
+### Rounding intervals — `IEEEFloat/Theory/RoundInterval.lean`
 
 For a positive nonzero finite value `v = M · 2^Q` (`M = v.sig`,
 `Q = v.qexp`), `Value.roundLo`/`roundHi`/`roundClosed` give the interval of
@@ -967,3 +998,171 @@ relation forgets:
 
 An interpreter that discards NaN signs or kinds must treat these as
 nondeterministic, not evaluate them.
+
+## 16. Policies — `IEEEFloat/Policy.lean`, `IEEEFloat/Spec/Generic.lean`
+
+The operations are specified once, in `IEEEFloat.Spec`, with an
+architecture `Policy` as the first argument: `add P f rm a b`, `sub`, `mul`,
+`div`, `sqrt`, `fma P f rm x y z`, `convert P rm src dst a`, `ofInt P f rm n`
+and `toInt P f rm signed w a`. Each unpacks its operands, selects a NaN
+result or handles the special values, and otherwise rounds the exact
+rational result; every architecture choice is a policy field.
+
+| Field | Meaning | `x86Policy` |
+|---|---|---|
+| `nan : NaNRules` | `nan1`/`nan2`/`nan3`: the NaN result and flags of an operation with one, two or three operands (expression order) when some operand is a NaN, else `none`; `defaultNaN f`; `convert src dst`, the NaN result of a conversion. A default-NaN mode (A64 `FPCR.DN`) is a choice of NaN rules. | §4: `NaN.propagate`, `NaN.default`, `NaN.convert` |
+| `fmaZeroInfQNaN` | `true`: `±0 × ±∞ + qNaN` with non-NaN factors is the default NaN with invalid; `false`: the NaN rules decide. | `false` (SDM Vol. 1 Table 14-17) |
+| `tininess` | `beforeRounding` or `afterRounding` (IEEE 754-2019 §7.5). | `afterRounding` |
+| `denormalOperand` | an unflushed subnormal operand raises the denormal flag. | `true` (`DE`) |
+| `flushInput f` | `none`, or the flags raised when a subnormal operand of format `f` is replaced by the zero of its sign; applied before NaN selection and special values. | `none` |
+| `flushOutput f` | `none`, or the flags raised, instead of underflow and precision, when a tiny nonzero result of format `f` is replaced by the zero of its sign. | `none` |
+| `exactTinyUnderflow` | `true`: a nonzero tiny result raises underflow even when exact (the condition IEEE 754-2019 §7.5 signals under trapped underflow; A64 `FPCR.UFE`). Independent of `flushOutput`. `Policy.isTiny f rm q` is the tininess condition itself. | `false` (masked underflow) |
+| `convertHook rm src dst a` | `none`, or a result that replaces the generic conversion for this operand, consulted before input flushing. Expresses A64 alternative half precision (`FPCR.AHP`): an AHP source with exponent field 31 is the finite `±(1 + m/2^10) · 2^16`; converting to AHP, an infinity or NaN is an invalid result and a finite overflow is the largest magnitude with invalid. | `none` |
+| `intInvalid signed w a` | float to `w`-bit integer of a NaN, an infinity or an out-of-range input. | the integer indefinite, invalid |
+
+Rounding is generic in the tininess rule: `roundWith t f rm q` has the value
+of `round f rm q` and raises underflow exactly when the result is inexact,
+not an overflow, and tiny under `t` (`roundWith_eq`); `isTinyBefore f q` is
+`|q| < 2^emin`, and `roundWith .afterRounding = round` by `rfl`, so `round`
+is the after-rounding instance under its old name. `Ref.roundWith` computes
+it on `±n/d · 2^k` (`Ref.roundWith_eq`; before rounding, tiny is
+`log2 n d k < emin`; `Ref.tinyWith_eq`). Flushing is per format because
+architectures control it per format (A64 `FZ` for single and double, `FZ16`
+for half); a policy is a value, so an architecture with control bits in a
+register (A64 FPCR: `FZ`, `FZ16`, `DN`, `AHP`, and `UFE` through
+`exactTinyUnderflow`) defines its policy as a function of that register, and
+an instruction with its own unpacking rules uses a modified policy.
+
+The fast rounding core is generic too (`IEEEFloat/Fast/CoreWith.lean`):
+`Fast.roundCoreWith C t et fl` rounds `±c · 2^j` in fixed width under
+tininess rule `t`, exact-tiny underflow `et` and output flushing `fl`, and
+`roundCoreWith_eq` proves it equal to `Policy.roundBits` for every policy
+(its fixed-width tininess test `tinyCore` equals `Ref.tinyWith`,
+`tinyCore_eq`). At the x86 choices it is `roundCore` by definition
+(`roundCoreWith_x86`, `X86Float.roundCoreWith_x86Policy`), so the x86 fast
+operations are unchanged.
+
+x86's DAZ and FTZ stay in the environment layer (§8, `X86Float.EnvOps`),
+unchanged: the masked specification has neither, and FTZ interacts with
+unmasked underflow, which only the environment models. `x86Policy` has no
+flushing.
+
+**Policy independence** (`IEEEFloat/Theory/PolicyIndependence.lean`). If
+`P.EqExceptNaN Q` (the policies differ at most in their NaN rules), both NaN
+rules are `Lawful` (no NaN result without a NaN operand; the default NaN is
+a NaN) and the format is well formed, then on non-NaN operands whose result
+under `P` is not a NaN, `add`, `sub`, `mul`, `div`, `sqrt` and `fma` give the
+same bits and flags under `Q` (`add_indep`, …); `convert` on a non-NaN
+operand, `ofInt` and `toInt` always do (`convert_indep`, `ofInt_indep`,
+`toInt_indep`). The x86 NaN rules are lawful (`x86Policy_nan_lawful`,
+`X86Float/Theory/Policy.lean`), so these apply to x86: `add_x86_indep`,
+`sub_x86_indep`, `mul_x86_indep`, `div_x86_indep`, `sqrt_x86_indep`,
+`fma_x86_indep` and `convert_x86_indep` state that replacing the x86 NaN
+rules by any lawful ones changes none of these results.
+
+**Comparisons** (`IEEEFloat/Spec/Generic.lean`). `Spec.compare P f
+signaling a b` unpacks both operands under the policy (so with input
+flushing a subnormal compares as a zero of its sign, raising the flush
+flags), compares them (`cmp`) and raises `cmpFlags`: invalid for a
+signalling NaN, or for any NaN if `signaling`, and the policy's denormal
+flag for an ordered pair with a subnormal. `Spec.eq`, `lt`, `le` and
+`unordered` are IEEE `compareQuietEqual`, `compareSignalingLess`,
+`compareSignalingLessEqual` and `compareQuietUnordered` on it. The x86
+`ucomi`/`comi` are `compare x86Policy` (quiet and signalling) and the x86
+`eq`/`lt`/`le`/`unordered` are the generic ones at `x86Policy`, by `rfl`
+(`ucomi_eq_generic` and the rest); the RFLAGS encoding and `min`/`max` stay
+x86's.
+
+**Reference operations under a policy** (`IEEEFloat/Ref/Generic.lean`).
+`IEEEFloat.Ref.add P f rm a b` … `ofInt P` are the integer-arithmetic
+reference operations, with `Ref.toInt P f rm signed w a` (float to a `w`-bit
+integer, `Ref.toInt_eq` to `Spec.toInt`; `X86Float.Ref.cvtt_eq_generic`: the
+x86 `cvtt` is it at `x86Policy`, toward zero, signed), under any policy (integer rounding with the policy's
+tininess, exact-tiny underflow and output flushing), proved equal to the
+generic specification for every policy (`Ref.add_eq` and the rest;
+`div_eq` and `sqrt_eq` assume that the NaN rules return a result whenever
+an operand is a NaN, `P.nan.nan2 a b = none → b.isNaN = false` and
+`P.nan.nan1 a = none → a.isNaN = false`). The x86 reference operations are
+their `x86Policy` instances by `rfl` (`X86Float.Ref.add_eq_generic` and the
+rest).
+
+**Result bits** (`IEEEFloat/Theory/PolicyBits.lean`). The denormal-operand
+flag, exact-tiny underflow and `intInvalid` affect only flags or integer
+results, and `fmaZeroInfQNaN` only operations with a NaN operand, so the
+bits need less than `EqExceptNaN`: if `P.SameRounding Q` (the same input
+and output flushing and conversion hook, and the same tininess rule for
+every format with output flushing; without flushing tininess affects only
+the underflow flag) and both NaN rules are lawful, then on non-NaN operands
+whose result under `P` is not a NaN, `add`, …, `fma` give the same result
+bits under `Q` (`Spec.add_bits`, …, `fma_bits`), and `convert` does on
+every non-NaN operand (`convert_bits`).
+
+**Pinning the x86 instance.** Each x86 operation is equal by `rfl` to two
+copies of its pre-split definition in `X86Float/Legacy.lean`:
+`Legacy.add` and the rest call the live helpers (`NaN.propagate`,
+`Spec.finite`, …), for proofs that reason by the old case split
+(`Spec.add_eq_legacy`); `Legacy.Frozen.add` and the rest call frozen copies
+of every behaviour-sensitive helper (the x86 NaN rules, the integer
+indefinite value, `finite`, `sqrtPos`, `toInt?`, and the rounding itself:
+`log2`, `roundToInt`, `quantumExp`, `maxQuantumExp`, `maxFinite`,
+`overflowValue`, `isTiny`, `round`, `roundBits`), so `Spec.add_eq_frozen`
+and the rest pin the pre-split result bits and flags even if a live helper
+changes. What remains shared is the encoding layer (formats, `Value`,
+`decode`/`encode`, `Rat'.log2` and the like); `FrozenCheck`
+(`tests/lean/X86FloatTest/FrozenCheck.lean`, run by `scripts/audit.sh`)
+compares every core or x86 constant that `Legacy.Frozen` reaches with its
+pre-split type and value, recorded in `tests/frozen-foundation.txt`.
+
+## 17. The C contract in the core — `IEEEFloat/C/Permitted.lean`
+
+The Annex F permitted-result predicates of §15 are architecture-neutral and
+compare a result with a **target-independent reference**, never with the
+target's own result: `IEEEFloat.C.BinOp.Permitted` (`+ - * /`, `fmin`,
+`fmax`), `UnOp.Permitted` (`sqrt`, `-x`, `fabs`), `FmaPermitted`,
+`ConvertPermitted`, `CopysignPermitted` and `ToIntPermitted`. The
+reference (`BinOp.ref`, `UnOp.ref`, `fmaRef`, `convertRef`) is the generic
+specification at `refPolicy` (no flushing, tininess after rounding, no
+denormal flag, NaN rules `refNaN` that return a quiet NaN of the first NaN
+operand's sign), rounding to nearest, and the C definitions `C.fmin`,
+`C.fmax`, `C.copysign` (`IEEEFloat/C/Basic.lean`; `fmin`/`fmax`: a single
+NaN argument loses, two NaNs give the first quieted, two zeros the bitwise
+OR/AND), `Spec.neg` and `Spec.abs`. Only *whether* a reference result is a
+NaN matters when it is one, and every lawful policy agrees on that. The
+rules: anything for a signalling-NaN operand (C11 F.2.1); the operand itself
+for a same-format conversion; either zero for an `fmin`/`fmax` zero tie;
+exactly the sign-bit result for `-x`, `fabs` and `copysign`, NaNs
+included; otherwise any quiet NaN if the reference is a NaN and exactly the
+reference if not (`QuietRel`). `ToIntPermitted signed w a r fl` is the
+conversion `(T)a`: truncation; for a finite `a` with its integral part in
+range, `r` is that integer and invalid is not raised; otherwise invalid is
+raised and `r` is unspecified; an integral operand in range raises no
+exception (inexact included, F.4), inexact is unconstrained for a
+non-integral one, the denormal flag is unconstrained, and divide-by-zero,
+overflow and underflow are not raised.
+The generic `…PermittedBy expected` forms are the building blocks, with
+`…permitted_iff_ref` the explicit forms; all the predicates are decidable.
+
+`IEEEFloat/C/Conformance.lean` is how an architecture proves its results
+permitted: an evaluation that is a NaN exactly when the reference is and
+equal to it otherwise (`Agree`), and that returns no signalling NaN, is
+permitted (`BinOp.permitted_of_agree` and the rest). For a policy `P` with
+lawful NaN rules and `P.SameRounding refPolicy` whose NaN operands give NaN
+results, `add_agree`, …, `fma_agree`, `convert_agree` give the agreement
+from §16's `…_bits`. `toInt_permitted` covers a policy's truncating
+float-to-integer conversion when it does not flush inputs and its
+`intInvalid` raises invalid and none of divide-by-zero, overflow and
+underflow.
+
+At x86 (`X86Float/C/Permitted.lean`), `BinOp.eval`, `UnOp.eval`, `fmaEval`
+and `convertEval` are the x86 results; `eval_agree` proves them in
+agreement with the reference (`x86Policy_sameRounding`), `eval_permitted`
+and `Double/Single.x86_permitted` that they are permitted,
+`Double/Single.annexF_permitted` the same of `copysign`, `toInt32AnnexF`,
+`toInt64AnnexF`, `toUInt32AnnexF` and `toUInt64AnnexF`, and `permitted_iff`
+the explicit forms in terms of the x86 results. Negative tests there check
+that the raw `minsd 1.0, qNaN` result (the NaN) is not a permitted
+`fmin(1.0, qNaN)`, that an evaluation of `-x` that does not flip the sign
+is rejected, and that a NaN conversion to an integer without invalid is
+rejected.
+The register encodings of the x86 results (`Spec.Cmp.rflags`, the MXCSR
+encoding `Flags.toNat`/`ofNat`) are x86-specific and live in `X86Float`.

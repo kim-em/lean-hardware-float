@@ -44,13 +44,15 @@ jobs:
             lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
       - name: Toolchain
         run: lean --version
-      - name: Build library
+      - name: Build libraries (IEEEFloat, X86Float, AArch64Float)
         run: lake build
+      - name: Generated X86Float aliases of the core are current
+        run: ./scripts/gen-aliases.sh && git diff --exit-code -- X86Float
       - name: Build test executables
         run: lake build unittests hwdiff audit testfloat refcheck halftest
       - name: Tests
         run: lake test
-      - name: Audit (sorry, axiom, extern, implemented_by, host floats)
+      - name: Audit (sorry, axiom, extern, implemented_by, host floats; pre-split names)
         run: ./scripts/audit.sh
       - name: Fault injection (tiny-format oracle)
         if: matrix.toolchain == 'pinned'

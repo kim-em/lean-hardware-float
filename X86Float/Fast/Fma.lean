@@ -10,6 +10,9 @@ public import X86Float.Fast.RtoArith
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Fast fused multiply-add
 
@@ -757,3 +760,9 @@ theorem fmaU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f) :
 end
 end Fast
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Fast.U128
+export X86Float.Fast.U128 (eta)
+end IEEEFloat.Fast.U128
+-- END GENERATED METHOD ALIASES

@@ -61,5 +61,8 @@ public import X86Float.Consumer.MinMax
 public import X86Float.Fast.Csimp
 public import X86Float.Fast.C
 public import X86Float.Fast.Env
+public import X86Float.Policy
+public import X86Float.Legacy
+public import X86Float.Theory.Policy
 
 @[expose] public section

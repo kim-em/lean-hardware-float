@@ -9,6 +9,23 @@ public import X86Float.Spec.Bijection
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Spec.Cmp.swap.eq_1
+  have := @IEEEFloat.Spec.Cmp.swap.eq_2
+  have := @IEEEFloat.Spec.Cmp.swap.eq_3
+  have := @IEEEFloat.Spec.Cmp.swap.eq_4
+  trivial
+namespace X86Float.Spec.Cmp
+export IEEEFloat.Spec.Cmp (swap swap_swap swap.eq_1 swap.eq_2 swap.eq_3 swap.eq_4)
+end X86Float.Spec.Cmp
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+set_option linter.unusedVariables false in theorem X86Float.Spec.Cmp.swap.eq_def : ∀ (b_0 : IEEEFloat.Spec.Cmp),   @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Spec.Cmp.swap b_0)     (IEEEFloat.Spec.Cmp.swap.match_1.{1} (fun (b_1 : IEEEFloat.Spec.Cmp) => IEEEFloat.Spec.Cmp) b_0       (fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.gt) (fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.lt)       (fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.eq) fun (b_1 : Unit) => IEEEFloat.Spec.Cmp.unordered) := by intros; rfl
+-- END GENERATED ALIASES
+
 /-!
 # Comparisons
 
@@ -38,14 +55,6 @@ open RatPow
 
 variable {f : Format}
 
-/-- Exchange the roles of the operands of a comparison result. -/
-def Cmp.swap : Cmp → Cmp
-  | .lt => .gt
-  | .gt => .lt
-  | .eq => .eq
-  | .unordered => .unordered
-
-@[simp] theorem Cmp.swap_swap (c : Cmp) : c.swap.swap = c := by cases c <;> rfl
 
 /-! ## Decoded values -/
 
@@ -497,3 +506,9 @@ theorem max_table (a b : Bits f) :
 
 end Spec
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Spec.Cmp
+export X86Float.Spec.Cmp (rflags_cf rflags_eq rflags_injective rflags_pf rflags_zf)
+end IEEEFloat.Spec.Cmp
+-- END GENERATED METHOD ALIASES

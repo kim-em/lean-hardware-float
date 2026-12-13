@@ -8,6 +8,9 @@ public import X86Float.Fast.Special
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Fast truncating conversion to integers (`cvtt*2si`)
 

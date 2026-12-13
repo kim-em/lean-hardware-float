@@ -5,8 +5,27 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.API
+public import IEEEFloat.C.Basic
 
 @[expose] public section
+
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.C.fmax.eq_1
+  have := @IEEEFloat.C.fmin.eq_1
+  have := @IEEEFloat.C.copysign.eq_1
+  trivial
+namespace X86Float.C
+export IEEEFloat.C (copysign fmax fmin fmax.eq_1 fmin.eq_1 copysign.eq_1)
+end X86Float.C
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.C.copysign.eq_def : type_of% @IEEEFloat.C.copysign.eq_1 := @IEEEFloat.C.copysign.eq_1
+theorem X86Float.C.fmax.eq_def : type_of% @IEEEFloat.C.fmax.eq_1 := @IEEEFloat.C.fmax.eq_1
+theorem X86Float.C.fmin.eq_def : type_of% @IEEEFloat.C.fmin.eq_1 := @IEEEFloat.C.fmin.eq_1
+-- END GENERATED ALIASES
 
 /-!
 # The C view (C11 Annex F)
@@ -18,7 +37,11 @@ environment.
 
 * The arithmetic operators `+ - * /` and `sqrt` are the x86 operations.
 * `fmin`/`fmax` follow Annex F (F.10.9.2–3) with a stated policy for the
-  cases C leaves open; this differs from `minsd`/`maxsd` (see `fmin`).
+  cases C leaves open; they and `copysign` are the architecture-neutral
+  `IEEEFloat.C.fmin`/`fmax`/`copysign` (`IEEEFloat/C/Basic.lean`).  This
+  differs from `minsd`/`maxsd`, which return the second operand whenever
+  either is a NaN or both are zeros; if both arguments are NaNs, `fmin`
+  returns the first one quieted, what `addsd a, b` produces.
 * `copysign`, `signbit`, `isnan`, `isinf`, `isfinite`, `fpclassify`.
 * Float-to-integer conversion has two views, kept distinct: ordinary C
   (6.3.1.4) leaves an out-of-range conversion undefined (`toInt32?`,
@@ -88,45 +111,11 @@ def isfinite (a : Bits f) : Bool := a.isFinite
 /-- `isnormal`. -/
 def isnormal (a : Bits f) : Bool := a.cls == .normal
 
-/-- `copysign(x, y)`: `x` with the sign bit of `y`.  A pure bit operation
-(no quieting, no flags), as Annex F requires (F.10.8.1). -/
-def copysign (x y : Bits f) : Bits f :=
-  (x &&& ~~~(Bits.signMask f)) ||| (y &&& Bits.signMask f)
-
 /-- `fabs`: clear the sign bit. -/
 def fabs (a : Bits f) : Bits f := Spec.abs f a
 
 /-- Unary minus: flip the sign bit. -/
 def neg (a : Bits f) : Bits f := Spec.neg f a
-
-/-- `fmin(a, b)` (Annex F.10.9.3), with this library's policy:
-* if exactly one argument is a NaN (quiet or signalling), the result is the
-  other argument, unchanged (a NaN argument "loses");
-* if both are NaNs, the result is the *first* argument quieted (quiet bit
-  set, sign and payload kept) — what `addsd a, b` produces;
-* if both are zeros, the result is `−0` if either is `−0` (the bitwise OR,
-  `orpd`), so `fmin(−0, +0) = fmin(+0, −0) = −0`;
-* otherwise the numerically smaller argument.
-
-Signalling NaNs are treated as quiet NaNs.  This differs from `minsd`, which
-returns the second operand whenever either is a NaN or both are zeros.  These
-are the result bits; the exceptions an implementation may raise are
-`MinMaxFlagsOK`. -/
-def fmin (a b : Bits f) : Bits f :=
-  if a.isNaN && b.isNaN then Bits.quiet a
-  else if a.isNaN then b
-  else if b.isNaN then a
-  else if a.isZero && b.isZero then a ||| b
-  else if Spec.cmp f a b == .gt then b else a
-
-/-- `fmax(a, b)`: as `fmin`, but for two zeros the result is `+0` if either
-is `+0` (the bitwise AND, `andpd`), and otherwise the numerically larger. -/
-def fmax (a b : Bits f) : Bits f :=
-  if a.isNaN && b.isNaN then Bits.quiet a
-  else if a.isNaN then b
-  else if b.isNaN then a
-  else if a.isZero && b.isZero then a &&& b
-  else if Spec.cmp f a b == .lt then b else a
 
 /-- **The exception contract of `fmin`/`fmax`** (Annex F): an implementation
 may raise invalid only if an argument is a signalling NaN, and raises none of

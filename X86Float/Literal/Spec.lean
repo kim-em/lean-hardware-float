@@ -4,28 +4,25 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
+public import IEEEFloat.Literal.Spec
 public import X86Float.Spec.Round
 
 @[expose] public section
 
-/-!
-# Literal conversion: specification
+/-! The pre-split module `X86Float.Literal.Spec`: its architecture-neutral content is in `IEEEFloat.Literal.Spec`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
-A decimal constant with significand digits `m` and (adjusted) exponent `e`
-denotes the exact rational `m · 10^e`; a hexadecimal constant denotes
-`m · 2^e`.  Conversion is a single correct rounding of that exact value
-(IEEE 754-2019 §5.12.2), with the flags rounding raises.  Zero gives `+0`
-(a C constant has no sign; unary minus is applied separately).
--/
-
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.ofDecimal.eq_1
+  have := @IEEEFloat.ofHex.eq_1
+  trivial
 namespace X86Float
-
-/-- Correctly rounded conversion of the decimal value `m · 10^e`. -/
-def ofDecimal (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Flags :=
-  roundBits f rm ((m : Rat) * (10 : Rat) ^ e)
-
-/-- Correctly rounded conversion of the binary value `m · 2^e`. -/
-def ofHex (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Flags :=
-  roundBits f rm ((m : Rat) * (2 : Rat) ^ e)
-
+export IEEEFloat (ofDecimal ofHex ofDecimal.eq_1 ofHex.eq_1)
 end X86Float
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.ofDecimal.eq_def : type_of% @IEEEFloat.ofDecimal.eq_1 := @IEEEFloat.ofDecimal.eq_1
+theorem X86Float.ofHex.eq_def : type_of% @IEEEFloat.ofHex.eq_1 := @IEEEFloat.ofHex.eq_1
+-- END GENERATED ALIASES

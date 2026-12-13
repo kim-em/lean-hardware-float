@@ -8,6 +8,24 @@ public import X86Float.Spec.Ops
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Format.intWide.eq_1
+  have := @IEEEFloat.Format.wide.eq_1
+  have := @IEEEFloat.Format.convWide.eq_1
+  trivial
+namespace X86Float.Format
+export IEEEFloat.Format (convWide intWide wide intWide.eq_1 wide.eq_1 convWide.eq_1)
+end X86Float.Format
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Format.convWide.eq_def : type_of% @IEEEFloat.Format.convWide.eq_1 := @IEEEFloat.Format.convWide.eq_1
+theorem X86Float.Format.intWide.eq_def : type_of% @IEEEFloat.Format.intWide.eq_1 := @IEEEFloat.Format.intWide.eq_1
+theorem X86Float.Format.wide.eq_def : type_of% @IEEEFloat.Format.wide.eq_1 := @IEEEFloat.Format.wide.eq_1
+-- END GENERATED ALIASES
+
 /-!
 # The MXCSR environment
 
@@ -136,30 +154,6 @@ end Outcome
 /-- Accumulate an outcome's flags into the sticky flags. -/
 def Env.update {α : Type} (env : Env) (o : Outcome α) : Env :=
   { env with flags := env.flags ||| o.raised }
-
-/-- A wide format with the same precision as `f` and an exponent range wide
-enough that no operation on values of `f` overflows or underflows in it:
-its bias `2^(e + 1 + log₂ p) − 1` is at least `2·bias + 2p + 2`, which covers
-products and quotients of any two values of `f` (including subnormals) and
-`fma`, with room to spare. -/
-def Format.wide (f : Format) : Format := ⟨f.e + 2 + Nat.log2 f.p, f.p⟩
-
-/-- The unbounded-exponent format of a conversion from `src` to `dst`: the
-precision of `dst`, and an exponent range covering both `dst.wide` and
-`src.wide`, so that no value of `src` (subnormals included) underflows or
-overflows in it when rounded to the precision of `dst`.  (`dst.wide` alone
-is too narrow when `src` has the wider exponent range: binary64 `2^-1022`
-would underflow in `tiny33.wide`.) -/
-def Format.convWide (src dst : Format) : Format := ⟨max src.wide.e dst.wide.e, dst.p⟩
-
-/-- The unbounded-exponent format of the conversion of the integer `n` to
-`f`: the precision of `f`, and an exponent range covering `f.wide` and
-`|n|` (rounded up to the next power of two), so that rounding `n` cannot
-overflow in it.  Its bias `2^(e − 1) − 1` is at least `2·(⌊log₂ |n|⌋ + 1)`.
-For binary32 and binary64 and `|n| < 2^64` this is the exponent width of
-`f.wide`. -/
-def Format.intWide (f : Format) (n : Int) : Format :=
-  ⟨max f.wide.e (Nat.log2 (Nat.log2 n.natAbs + 1) + 3), f.p⟩
 
 namespace EnvOps
 

@@ -9,6 +9,9 @@ public import X86Float.Fast.Bits
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Fast versions of the rest of the `F32` / `F64` API
 

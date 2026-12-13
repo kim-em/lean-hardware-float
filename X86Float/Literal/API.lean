@@ -11,6 +11,23 @@ public import X86Float.API
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Literal.toBits.eq_1
+  trivial
+namespace X86Float.DLit
+export IEEEFloat.DLit (toBits_eq)
+end X86Float.DLit
+namespace X86Float.Literal
+export IEEEFloat.Literal (toBits toBits.eq_1)
+end X86Float.Literal
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Literal.toBits.eq_def : type_of% @IEEEFloat.Literal.toBits.eq_1 := @IEEEFloat.Literal.toBits.eq_1
+-- END GENERATED ALIASES
+
 /-!
 # Public API: C floating constants
 
@@ -31,25 +48,12 @@ each (`…Impl`, through the `@[csimp]` lemmas below): the parser keeps the
 significand as digits (`parseCFloatDs`), and only the digits that can affect
 the rounding, plus a sticky digit, are ever read into a big integer
 (`LitConv.decDigits`, `LitConv.hexDigits`; see
-`X86Float/Literal/Bounded.lean`).  The final rounding is the Clinger fast
+`IEEEFloat/Literal/Bounded.lean`).  The final rounding is the Clinger fast
 path where it applies, otherwise the exact quotient
 (`X86Float/Literal/Clinger.lean`).
 -/
 
 namespace X86Float
-
-/-- Round a literal's exact value to format `f`. -/
-def Literal.toBits (f : Format) (rm : RoundingMode) (l : Literal) : Bits f × Flags :=
-  match l.kind with
-  | .decimal => ofDecimal f rm l.mant l.exp
-  | .hex => ofHex f rm l.mant l.exp
-
-theorem DLit.toBits_eq (f : Format) (rm : RoundingMode) (l : DLit) :
-    LitConv.DLit.toBits f rm l = l.toLiteral.toBits f rm := by
-  obtain ⟨k, ds, e, ty⟩ := l
-  cases k
-  · exact LitConv.decDigits_eq f rm ds e
-  · exact LitConv.hexDigits_eq f rm ds e
 
 /-- A converted C constant, with the type its suffix selected. -/
 inductive CValue where
@@ -69,8 +73,8 @@ def ofCLiteralWith (rm : RoundingMode) (s : String) : Except ParseError CValue :
 def ofCLiteralWithImpl (rm : RoundingMode) (s : String) : Except ParseError CValue := do
   let l ← parseCFloatDs s
   match l.type with
-  | .double => let r := LitConv.DLit.toBits Format.binary64 rm l; pure (.double r.1 r.2)
-  | .float => let r := LitConv.DLit.toBits Format.binary32 rm l; pure (.float r.1 r.2)
+  | .double => let r := LitConv.DLit.toBitsFast Format.binary64 rm l; pure (.double r.1 r.2)
+  | .float => let r := LitConv.DLit.toBitsFast Format.binary32 rm l; pure (.float r.1 r.2)
 
 @[csimp] theorem ofCLiteralWith_eq_impl : @ofCLiteralWith = @ofCLiteralWithImpl := by
   funext rm s
@@ -79,7 +83,7 @@ def ofCLiteralWithImpl (rm : RoundingMode) (s : String) : Except ParseError CVal
   cases parseCFloatDs s with
   | error e => rfl
   | ok l =>
-    simp only [DLit.toBits_eq]
+    simp only [LitConv.DLit.toBitsFast_eq, DLit.toBits_eq]
     rfl
 
 @[inherit_doc ofCLiteralWith]
@@ -95,7 +99,7 @@ def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec
 /-- `ofCLiteralWith?` with bounded work. -/
 def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 64 × Flags) := do
   let l ← parseCFloatDs s
-  if l.type = .double then pure (LitConv.DLit.toBits fmt rm l) else throw (.wrongType .double l.type)
+  if l.type = .double then pure (LitConv.DLit.toBitsFast fmt rm l) else throw (.wrongType .double l.type)
 
 @[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
   funext rm s
@@ -104,7 +108,7 @@ def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (Bi
   cases parseCFloatDs s with
   | error e => rfl
   | ok l =>
-    simp only [DLit.toBits_eq]
+    simp only [LitConv.DLit.toBitsFast_eq, DLit.toBits_eq]
     rfl
 
 @[inherit_doc ofCLiteralWith?]
@@ -122,7 +126,7 @@ def ofSignedLiteral? (s : String) : Except ParseError (BitVec 64 × Flags) := do
 def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 64 × Flags) := do
   let (neg, l) ← parseSignedDs s
   if l.type = .double then
-    let r := LitConv.DLit.toBits fmt .nearestEven l
+    let r := LitConv.DLit.toBitsFast fmt .nearestEven l
     pure (if neg then F64.neg r.1 else r.1, r.2)
   else throw (.wrongType .double l.type)
 
@@ -134,7 +138,7 @@ def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 64 × Flags) :
   | error e => rfl
   | ok x =>
     obtain ⟨neg, l⟩ := x
-    simp only [DLit.toBits_eq]
+    simp only [LitConv.DLit.toBitsFast_eq, DLit.toBits_eq]
     rfl
 
 end F64
@@ -150,7 +154,7 @@ def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec
 /-- `ofCLiteralWith?` with bounded work. -/
 def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 32 × Flags) := do
   let l ← parseCFloatDs s
-  if l.type = .float then pure (LitConv.DLit.toBits fmt rm l) else throw (.wrongType .float l.type)
+  if l.type = .float then pure (LitConv.DLit.toBitsFast fmt rm l) else throw (.wrongType .float l.type)
 
 @[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
   funext rm s
@@ -159,7 +163,7 @@ def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (Bi
   cases parseCFloatDs s with
   | error e => rfl
   | ok l =>
-    simp only [DLit.toBits_eq]
+    simp only [LitConv.DLit.toBitsFast_eq, DLit.toBits_eq]
     rfl
 
 @[inherit_doc ofCLiteralWith?]
@@ -177,7 +181,7 @@ def ofSignedLiteral? (s : String) : Except ParseError (BitVec 32 × Flags) := do
 def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 32 × Flags) := do
   let (neg, l) ← parseSignedDs s
   if l.type = .float then
-    let r := LitConv.DLit.toBits fmt .nearestEven l
+    let r := LitConv.DLit.toBitsFast fmt .nearestEven l
     pure (if neg then F32.neg r.1 else r.1, r.2)
   else throw (.wrongType .float l.type)
 
@@ -189,9 +193,12 @@ def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 32 × Flags) :
   | error e => rfl
   | ok x =>
     obtain ⟨neg, l⟩ := x
-    simp only [DLit.toBits_eq]
+    simp only [LitConv.DLit.toBitsFast_eq, DLit.toBits_eq]
     rfl
 
 end F32
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED METHOD ALIASES

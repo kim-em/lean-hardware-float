@@ -8,6 +8,9 @@ public import X86Float.Fast.Classes
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Classification and float-to-integer in `UInt64`
 

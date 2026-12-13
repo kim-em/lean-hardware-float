@@ -4,9 +4,127 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
+public import IEEEFloat.Spec.Basic
 public import X86Float.Spec.NaN
+public import X86Float.Legacy
 
 @[expose] public section
+
+/-! The pre-split module `X86Float.Spec.Ops`: its architecture-neutral content is in `IEEEFloat.Spec.Basic`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
+
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Spec.abs.eq_1
+  have := @IEEEFloat.Spec.denormalFlag.eq_1
+  have := @IEEEFloat.Spec.finite.eq_1
+  have := @IEEEFloat.Spec.inf.eq_1
+  have := @IEEEFloat.Spec.neg.eq_1
+  have := @IEEEFloat.Spec.sumZeroSign.eq_1
+  have := @IEEEFloat.Spec.zero.eq_1
+  have := @IEEEFloat.Value.rat.eq_1
+  have := @IEEEFloat.Spec.Cmp.casesOn.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.ctorElim.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.ctorElimType.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.ctorIdx.eq_1
+  have := @IEEEFloat.Spec.Cmp.eq.elim.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.gt.elim.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.lt.elim.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.noConfusion.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.noConfusionType.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.ofNat.eq_1
+  have := @IEEEFloat.Spec.Cmp.recOn.eq_1.{0}
+  have := @IEEEFloat.Spec.Cmp.unordered.elim.eq_1.{0}
+  have := @IEEEFloat.Spec.cmp.eq_1
+  have := @IEEEFloat.Spec.instDecidableEqCmp.eq_1
+  have := @IEEEFloat.Spec.instInhabitedCmp.eq_1
+  have := @IEEEFloat.Spec.instInhabitedCmp.default.eq_1
+  have := @IEEEFloat.Spec.instReprCmp.eq_1
+  have := @IEEEFloat.Spec.sqrtCandidates.eq_1
+  have := @IEEEFloat.Spec.sqrtChoose.eq_1
+  have := @IEEEFloat.Spec.sqrtPos.eq_1
+  have := @IEEEFloat.Spec.toInt?.eq_1
+  have := @IEEEFloat.Spec.truncate.eq_1
+  trivial
+namespace X86Float.Spec
+export IEEEFloat.Spec (Cmp abs cmp denormalFlag finite inf instDecidableEqCmp instInhabitedCmp)
+export IEEEFloat.Spec (instReprCmp neg sqrtCandidates sqrtChoose sqrtPos sumZeroSign toInt? truncate)
+export IEEEFloat.Spec (zero abs.eq_1 denormalFlag.eq_1 finite.eq_1 inf.eq_1 neg.eq_1 sumZeroSign.eq_1 zero.eq_1)
+export IEEEFloat.Spec (cmp.eq_1 instDecidableEqCmp.eq_1 instInhabitedCmp.eq_1 instReprCmp.eq_1 sqrtCandidates.eq_1 sqrtChoose.eq_1 sqrtPos.eq_1 toInt?.eq_1)
+export IEEEFloat.Spec (truncate.eq_1)
+end X86Float.Spec
+namespace X86Float.Spec.Cmp
+export IEEEFloat.Spec.Cmp (casesOn ctorElim ctorElimType ctorIdx eq gt lt noConfusion)
+export IEEEFloat.Spec.Cmp (noConfusionType ofNat ofNat_ctorIdx rec recOn unordered casesOn.eq_1 ctorElim.eq_1)
+export IEEEFloat.Spec.Cmp (ctorElimType.eq_1 ctorIdx.eq_1 noConfusion.eq_1 noConfusionType.eq_1 ofNat.eq_1 recOn.eq_1)
+end X86Float.Spec.Cmp
+namespace X86Float.Spec.Cmp.eq
+export IEEEFloat.Spec.Cmp.eq (elim sizeOf_spec elim.eq_1)
+end X86Float.Spec.Cmp.eq
+namespace X86Float.Spec.Cmp.gt
+export IEEEFloat.Spec.Cmp.gt (elim sizeOf_spec elim.eq_1)
+end X86Float.Spec.Cmp.gt
+namespace X86Float.Spec.Cmp.lt
+export IEEEFloat.Spec.Cmp.lt (elim sizeOf_spec elim.eq_1)
+end X86Float.Spec.Cmp.lt
+namespace X86Float.Spec.Cmp.unordered
+export IEEEFloat.Spec.Cmp.unordered (elim sizeOf_spec elim.eq_1)
+end X86Float.Spec.Cmp.unordered
+namespace X86Float.Spec.instInhabitedCmp
+export IEEEFloat.Spec.instInhabitedCmp (default default.eq_1)
+end X86Float.Spec.instInhabitedCmp
+namespace X86Float.Spec.instReprCmp
+export IEEEFloat.Spec.instReprCmp (repr)
+end X86Float.Spec.instReprCmp
+namespace X86Float.Value
+export IEEEFloat.Value (rat rat.eq_1)
+end X86Float.Value
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Spec.Cmp.casesOn.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.casesOn.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.casesOn.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.ctorElim.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.ctorElim.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.ctorElim.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.eq.elim.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.eq.elim.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.eq.elim.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.gt.elim.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.gt.elim.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.gt.elim.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.lt.elim.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.lt.elim.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.lt.elim.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.noConfusion.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.noConfusion.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.noConfusion.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.noConfusionType.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.noConfusionType.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.noConfusionType.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.recOn.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.recOn.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.recOn.eq_1.{u_1}
+theorem X86Float.Spec.Cmp.unordered.elim.eq_def.{u_1} : type_of% @IEEEFloat.Spec.Cmp.unordered.elim.eq_1.{u_1} := @IEEEFloat.Spec.Cmp.unordered.elim.eq_1.{u_1}
+theorem X86Float.Spec.abs.eq_def : type_of% @IEEEFloat.Spec.abs.eq_1 := @IEEEFloat.Spec.abs.eq_1
+theorem X86Float.Spec.cmp.eq_def : type_of% @IEEEFloat.Spec.cmp.eq_1 := @IEEEFloat.Spec.cmp.eq_1
+theorem X86Float.Spec.denormalFlag.eq_def : type_of% @IEEEFloat.Spec.denormalFlag.eq_1 := @IEEEFloat.Spec.denormalFlag.eq_1
+theorem X86Float.Spec.finite.eq_def : type_of% @IEEEFloat.Spec.finite.eq_1 := @IEEEFloat.Spec.finite.eq_1
+theorem X86Float.Spec.inf.eq_def : type_of% @IEEEFloat.Spec.inf.eq_1 := @IEEEFloat.Spec.inf.eq_1
+theorem X86Float.Spec.instDecidableEqCmp.eq_def : type_of% @IEEEFloat.Spec.instDecidableEqCmp.eq_1 := @IEEEFloat.Spec.instDecidableEqCmp.eq_1
+theorem X86Float.Spec.instInhabitedCmp.eq_def : type_of% @IEEEFloat.Spec.instInhabitedCmp.eq_1 := @IEEEFloat.Spec.instInhabitedCmp.eq_1
+theorem X86Float.Spec.instInhabitedCmp.default.eq_def : type_of% @IEEEFloat.Spec.instInhabitedCmp.default.eq_1 := @IEEEFloat.Spec.instInhabitedCmp.default.eq_1
+theorem X86Float.Spec.instReprCmp.eq_def : type_of% @IEEEFloat.Spec.instReprCmp.eq_1 := @IEEEFloat.Spec.instReprCmp.eq_1
+theorem X86Float.Spec.neg.eq_def : type_of% @IEEEFloat.Spec.neg.eq_1 := @IEEEFloat.Spec.neg.eq_1
+theorem X86Float.Spec.sqrtCandidates.eq_def : type_of% @IEEEFloat.Spec.sqrtCandidates.eq_1 := @IEEEFloat.Spec.sqrtCandidates.eq_1
+theorem X86Float.Spec.sqrtChoose.eq_def : type_of% @IEEEFloat.Spec.sqrtChoose.eq_1 := @IEEEFloat.Spec.sqrtChoose.eq_1
+theorem X86Float.Spec.sqrtPos.eq_def : type_of% @IEEEFloat.Spec.sqrtPos.eq_1 := @IEEEFloat.Spec.sqrtPos.eq_1
+theorem X86Float.Spec.sumZeroSign.eq_def : type_of% @IEEEFloat.Spec.sumZeroSign.eq_1 := @IEEEFloat.Spec.sumZeroSign.eq_1
+theorem X86Float.Spec.toInt?.eq_def : type_of% @IEEEFloat.Spec.toInt?.eq_1 := @IEEEFloat.Spec.toInt?.eq_1
+theorem X86Float.Spec.truncate.eq_def : type_of% @IEEEFloat.Spec.truncate.eq_1 := @IEEEFloat.Spec.truncate.eq_1
+theorem X86Float.Spec.zero.eq_def : type_of% @IEEEFloat.Spec.zero.eq_1 := @IEEEFloat.Spec.zero.eq_1
+theorem X86Float.Value.rat.eq_def : type_of% @IEEEFloat.Value.rat.eq_1 := @IEEEFloat.Value.rat.eq_1
+set_option linter.unusedVariables false in theorem X86Float.Spec.Cmp.ctorElimType.eq_def.{u} : ∀ {b_0 : IEEEFloat.Spec.Cmp → Sort u} (b_1 : Nat),   @Eq.{(max 1 u) + 1} (Sort (max 1 u)) (@IEEEFloat.Spec.Cmp.ctorElimType.{u} b_0 b_1)     (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 1))       (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 0)) (PULift.{u, u} (b_0 IEEEFloat.Spec.Cmp.lt))         (PULift.{u, u} (b_0 IEEEFloat.Spec.Cmp.eq)))       (@cond.{(max 1 u) + 1} (Sort (max 1 u)) (Nat.ble b_1 (nat_lit 2)) (PULift.{u, u} (b_0 IEEEFloat.Spec.Cmp.gt))         (PULift.{u, u} (b_0 IEEEFloat.Spec.Cmp.unordered)))) := by intros; rfl
+set_option linter.unusedVariables false in theorem X86Float.Spec.Cmp.ctorIdx.eq_def : ∀ (b_0 : IEEEFloat.Spec.Cmp),   @Eq.{1} Nat (IEEEFloat.Spec.Cmp.ctorIdx b_0)     (@IEEEFloat.Spec.Cmp.casesOn.{1} (fun (b_1 : IEEEFloat.Spec.Cmp) => Nat) b_0 (nat_lit 0) (nat_lit 1) (nat_lit 2)       (nat_lit 3)) := by intros; rfl
+set_option linter.unusedVariables false in theorem X86Float.Spec.Cmp.ofNat.eq_def : ∀ (b_0 : Nat),   @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Spec.Cmp.ofNat b_0)     (@cond.{1} IEEEFloat.Spec.Cmp (Nat.ble b_0 (nat_lit 1))       (@cond.{1} IEEEFloat.Spec.Cmp (Nat.ble b_0 (nat_lit 0)) IEEEFloat.Spec.Cmp.lt IEEEFloat.Spec.Cmp.eq)       (@cond.{1} IEEEFloat.Spec.Cmp (Nat.ble b_0 (nat_lit 2)) IEEEFloat.Spec.Cmp.gt IEEEFloat.Spec.Cmp.unordered)) := by intros; rfl
+-- END GENERATED ALIASES
+
+namespace X86Float.Spec
+
+/-- The RFLAGS bits set by `ucomis*`/`comis*`: ZF (`0x40`), PF (`0x04`),
+CF (`0x01`); OF, SF and AF are cleared. -/
+def Cmp.rflags : Cmp → Nat
+  | .unordered => 0x45
+  | .gt => 0x00
+  | .lt => 0x01
+  | .eq => 0x40
+
+end X86Float.Spec
 
 /-!
 # Specification of the operations
@@ -33,146 +151,30 @@ Operand order: `add a b` is `addsd` with `a` in the destination register
 
 namespace X86Float
 
-/-- The rational value of a value, `0` for non-finite values. -/
-def Value.rat {f : Format} (v : Value f) : Rat := (v.toRat?).getD 0
-
 namespace Spec
 
 variable (f : Format) (rm : RoundingMode)
-
-/-- The sign of an exact zero sum `x + y` (IEEE 754-2019 §6.3): if both
-terms are zeros of the same sign, that sign; otherwise `+0`, except in
-round-toward-negative where it is `-0`. -/
-def sumZeroSign (x y : Value f) : Bool :=
-  if x.isZero && y.isZero && x.sign == y.sign then x.sign else rm == .down
-
-/-- A finite result: the exact rational `q`, with sign `zs` if it is zero. -/
-def finite (q : Rat) (zs : Bool) : Bits f × Flags :=
-  if q = 0 then (encode (Value.zero zs), {}) else roundBits f rm q
-
-/-- The denormal-operand flag for a list of operands. -/
-def denormalFlag (ops : List (Bits f)) : Flags := { denormal := ops.any Bits.isSubnormal }
-
-def inf (s : Bool) : Bits f := encode (Value.inf s)
-def zero (s : Bool) : Bits f := encode (Value.zero s)
 
 /-! ## Arithmetic -/
 
 /-- Addition (`addss`/`addsd`). -/
 def add (a b : Bits f) : Bits f × Flags :=
-  match NaN.propagate [a, b] with
-  | some r => r
-  | none =>
-    match decode a, decode b with
-    | .inf s, .inf t => if s == t then (inf f s, {}) else NaN.invalid f
-    | .inf s, _ => (inf f s, denormalFlag f [b])
-    | _, .inf t => (inf f t, denormalFlag f [a])
-    | x, y =>
-      let (r, fl) := finite f rm (x.rat + y.rat) (sumZeroSign f rm x y)
-      (r, fl ||| denormalFlag f [a, b])
+  IEEEFloat.Spec.add x86Policy f rm a b
 
 /-- Subtraction (`subss`/`subsd`): `a - b`. -/
 def sub (a b : Bits f) : Bits f × Flags :=
-  match NaN.propagate [a, b] with
-  | some r => r
-  | none =>
-    match decode a, decode b with
-    | .inf s, .inf t => if s != t then (inf f s, {}) else NaN.invalid f
-    | .inf s, _ => (inf f s, denormalFlag f [b])
-    | _, .inf t => (inf f (!t), denormalFlag f [a])
-    | x, y =>
-      let y' : Value f := match y with | .finite s be m => .finite (!s) be m | v => v
-      let (r, fl) := finite f rm (x.rat - y.rat) (sumZeroSign f rm x y')
-      (r, fl ||| denormalFlag f [a, b])
+  IEEEFloat.Spec.sub x86Policy f rm a b
 
 /-- Multiplication (`mulss`/`mulsd`). -/
 def mul (a b : Bits f) : Bits f × Flags :=
-  match NaN.propagate [a, b] with
-  | some r => r
-  | none =>
-    let s := a.sign != b.sign
-    match decode a, decode b with
-    | .inf _, y => if y.isZero then NaN.invalid f else (inf f s, denormalFlag f [b])
-    | x, .inf _ => if x.isZero then NaN.invalid f else (inf f s, denormalFlag f [a])
-    | x, y =>
-      let (r, fl) := finite f rm (x.rat * y.rat) s
-      (r, fl ||| denormalFlag f [a, b])
+  IEEEFloat.Spec.mul x86Policy f rm a b
 
 /-- Division (`divss`/`divsd`): `a / b`. -/
 def div (a b : Bits f) : Bits f × Flags :=
-  match NaN.propagate [a, b] with
-  | some r => r
-  | none =>
-    let s := a.sign != b.sign
-    match decode a, decode b with
-    | .inf _, .inf _ => NaN.invalid f
-    | .inf _, _ => (inf f s, denormalFlag f [b])
-    | _, .inf _ => (zero f s, denormalFlag f [a])
-    | x, y =>
-      if y.isZero then
-        if x.isZero then NaN.invalid f else (inf f s, { divByZero := true })
-      else
-        let (r, fl) := finite f rm (x.rat / y.rat) s
-        (r, fl ||| denormalFlag f [a, b])
-
-/-- The square-root candidates of a finite positive rational `x` at
-quantum `2^Q`: `lo = m · 2^Q` and `hi = (m+1) · 2^Q` with `lo² ≤ x < hi²`,
-where `m = ⌊√x / 2^Q⌋ = isqrt ⌊x / 4^Q⌋`. -/
-def sqrtCandidates (x : Rat) (Q : Int) : Rat × Rat × Nat :=
-  let m := Nat.sqrt (x / (2 : Rat) ^ (2 * Q)).floor.toNat
-  (m * (2 : Rat) ^ Q, (m + 1) * (2 : Rat) ^ Q, m)
-
-/-- Choose between the candidates at quantum `2^Q` by direction; nearest
-compares `x` with the square of the midpoint (an exact tie cannot occur for
-a representable `x`).  Returns the chosen multiple of `2^Q` and whether it
-is exact. -/
-def sqrtChoose (x : Rat) (Q : Int) : Rat × Bool :=
-  let (lo, hi, m) := sqrtCandidates x Q
-  let exact := lo * lo = x
-  let r := if exact then lo else
-    match rm with
-    | .nearestEven | .nearestAway => if x < ((lo + hi) / 2) * ((lo + hi) / 2) then lo else hi
-    | .towardZero | .down => lo
-    | .up => hi
-    | .odd => if m % 2 = 1 then lo else hi
-  (r, exact)
-
-/-- Square root of `x`, which must be **the value of a representable
-positive finite number of `f`** (as in `sqrt`, its only caller).
-`E = ⌊log₂ √x⌋ = ⌊⌊log₂ x⌋ / 2⌋`; the result is chosen at the quantum
-`Q = max(E, emin) − (p − 1)` of its binade (fixed in the subnormal range),
-so it is representable and is the correctly rounded square root.
-
-The precondition is used twice.  The square root of a representable value
-is never exactly a midpoint between two representable numbers, so the nearest
-modes need no tie rule; and it is below the largest finite value, so
-overflow cannot occur.  For other rationals neither holds, and the result
-is not specified: on `tiny33`, `sqrtPos .nearestEven (81/64)` gives `1.25`
-rather than the even neighbour `1` of the midpoint `9/8`, and
-`sqrtPos .nearestEven 256` gives infinity without overflow or precision.
-
-Tininess is after rounding: the root is chosen again at the
-unbounded quantum `E − (p − 1)`, and the result is tiny when that is below
-`2^emin`; underflow is raised when tiny and inexact.  (For binary16,
-bfloat16, binary32 and binary64 the root is always normal.) -/
-def sqrtPos (x : Rat) : Bits f × Flags :=
-  let E := Int.fdiv (Rat'.log2 x) 2
-  let (r, exact) := sqrtChoose rm x (f.quantumExp E)
-  let tiny := decide ((sqrtChoose rm x (E - f.fracBits)).1 < (2 : Rat) ^ f.emin)
-  ((roundBits f rm r).1, { precision := !exact, underflow := !exact && tiny })
-
+  IEEEFloat.Spec.div x86Policy f rm a b
 /-- Square root (`sqrtss`/`sqrtsd`). -/
 def sqrt (a : Bits f) : Bits f × Flags :=
-  match NaN.propagate [a] with
-  | some r => r
-  | none =>
-    match decode a with
-    | .inf false => (inf f false, {})
-    | .inf true => NaN.invalid f
-    | x =>
-      if x.isZero then (a, {})            -- √(±0) = ±0
-      else if x.sign then NaN.invalid f   -- negative nonzero
-      else let (r, fl) := sqrtPos f rm x.rat; (r, fl ||| denormalFlag f [a])
+  IEEEFloat.Spec.sqrt x86Policy f rm a
 
 /-- Fused multiply-add `x * y + z` with a single rounding.  NaN priority is
 `x`, then `y`, then `z`.  If any operand is a NaN the result is the
@@ -181,26 +183,7 @@ particular `0 × ∞ + qNaN` returns `z` with no invalid flag (Intel SDM
 Vol. 1 §14.5.2, Table 14-17; AMD Zen 4 agrees).  `0 × ∞` with a non-NaN
 addend is invalid with the default NaN. -/
 def fma (x y z : Bits f) : Bits f × Flags :=
-  let vx := decode x
-  let vy := decode y
-  let vz := decode z
-  let zeroInf := (vx.isZero && vy.isInf) || (vx.isInf && vy.isZero)
-  match NaN.propagate [x, y, z] with
-  | some r => r
-  | none =>
-    if zeroInf then NaN.invalid f else
-    let ps := vx.sign != vy.sign
-    if vx.isInf || vy.isInf then
-      -- the product is an infinity of sign ps
-      if vz.isInf && vz.sign != ps then NaN.invalid f
-      else (inf f ps, denormalFlag f [x, y, z])
-    else if vz.isInf then (inf f vz.sign, denormalFlag f [x, y, z])
-    else
-      let p := vx.rat * vy.rat
-      -- the sign of an exact zero: as for a sum of the (signed) product and z
-      let zs := if p = 0 && vz.isZero && ps == vz.sign then ps else rm == .down
-      let (r, fl) := finite f rm (p + vz.rat) zs
-      (r, fl ||| denormalFlag f [x, y, z])
+  IEEEFloat.Spec.fma x86Policy f rm x y z
 
 /-- `vfmadd132`: `dest = dest * src3 + src2`; Intel operands `(a, b, c)`
 are the destination, second and third source. -/
@@ -209,44 +192,6 @@ def fmadd132 (a b c : Bits f) : Bits f × Flags := fma f rm a c b
 def fmadd213 (a b c : Bits f) : Bits f × Flags := fma f rm b a c
 /-- `vfmadd231`: `dest = src2 * src3 + dest`. -/
 def fmadd231 (a b c : Bits f) : Bits f × Flags := fma f rm b c a
-
-/-! ## Sign-bit operations -/
-
-/-- Negation (`xorps` with the sign mask): flips the sign bit only. -/
-def neg (a : Bits f) : Bits f := a ^^^ Bits.signMask f
-
-/-- Absolute value (`andps` with the complement of the sign mask). -/
-def abs (a : Bits f) : Bits f := a &&& ~~~(Bits.signMask f)
-
-/-! ## Comparisons -/
-
-/-- The four-way IEEE comparison. -/
-inductive Cmp where
-  | lt | eq | gt | unordered
-deriving DecidableEq, Repr, Inhabited
-
-/-- Compare two encodings numerically (`-0 = +0`; a NaN is unordered). -/
-def cmp (a b : Bits f) : Cmp :=
-  let x := decode a
-  let y := decode b
-  if x.isNaN || y.isNaN then .unordered else
-  let key (v : Value f) : Int × Rat :=
-    match v with
-    | .inf s => (if s then -1 else 1, 0)
-    | v => (0, v.rat)
-  let (kx, rx) := key x
-  let (ky, ry) := key y
-  if kx < ky then .lt else if ky < kx then .gt
-  else if rx < ry then .lt else if ry < rx then .gt else .eq
-
-/-- The RFLAGS bits set by `ucomis*`/`comis*`: ZF (`0x40`), PF (`0x04`),
-CF (`0x01`); OF, SF and AF are cleared. -/
-def Cmp.rflags : Cmp → Nat
-  | .unordered => 0x45
-  | .gt => 0x00
-  | .lt => 0x01
-  | .eq => 0x40
-
 /-- The denormal flag of a comparison: no NaN operand and some subnormal. -/
 def cmpDenormal (a b : Bits f) : Bool :=
   !(a.isNaN || b.isNaN) && (a.isSubnormal || b.isSubnormal)
@@ -293,39 +238,89 @@ def max (a b : Bits f) : Bits f × Flags :=
 NaNs by `NaN.convert`, infinities and zeros keep their sign, finite values
 are rounded. -/
 def convert (src dst : Format) (rm : RoundingMode) (a : Bits src) : Bits dst × Flags :=
-  match decode a with
-  | .nan _ _ => NaN.convert src dst a
-  | .inf s => (encode (Value.inf s), {})
-  | x =>
-    let (r, fl) := finite dst rm x.rat x.sign
-    (r, fl ||| { denormal := x.isSubnormal })
+  IEEEFloat.Spec.convert x86Policy rm src dst a
 
 /-- Integer to float (`cvtsi2ss`/`cvtsi2sd` and the unsigned sequences):
 round the integer; zero gives `+0`. -/
-def ofInt (n : Int) : Bits f × Flags := finite f rm n false
+def ofInt (n : Int) : Bits f × Flags := IEEEFloat.Spec.ofInt x86Policy f rm n
 
-/-- Truncation toward zero of a finite value. -/
-def truncate (v : Value f) : Int := if v.sign then -((-v.rat).floor) else v.rat.floor
-
-/-- Float to integer, specification form: truncate toward zero; `none`
-when the input is a NaN or infinite, or the truncated value is outside
-`[lo, hi]`. -/
-def toInt? (lo hi : Int) (a : Bits f) : Option Int :=
-  match decode a with
-  | .finite .. => let t := truncate f (decode a); if lo ≤ t ∧ t ≤ hi then some t else none
-  | _ => none
-
-/-- The `w`-bit integer indefinite value `0x80…0`. -/
-def intIndefinite (w : Nat) : BitVec w := BitVec.ofNat w (2 ^ (w - 1))
-
+-- The pre-split equation lemma of `ofInt`.
+private theorem realizeOfIntEqn : True := by
+  have := @ofInt.eq_1
+  trivial
 /-- `cvttss2si`/`cvttsd2si` at width `w`: truncate; a NaN, an infinity or an
 out-of-range input gives the integer indefinite value and raises invalid.
 Inexact truncation raises precision.  (No denormal flag.) -/
 def cvtt (w : Nat) (a : Bits f) : BitVec w × Flags :=
-  match toInt? f (-(2 ^ (w - 1) : Int)) (2 ^ (w - 1) - 1) a with
-  | none => (intIndefinite w, { invalid := true })
-  | some t => (BitVec.ofInt w t, { precision := ((t : Rat) != (decode a).rat) })
+  IEEEFloat.Spec.toInt x86Policy f .towardZero true w a
+
+/-! ## The comparisons are the generic ones at `x86Policy`
+
+`ucomi`/`comi` are `IEEEFloat.Spec.compare` at `x86Policy` (quiet and
+signalling), and `eq`, `lt`, `le`, `unordered` the generic IEEE
+predicates, by definition; the RFLAGS encoding (`Cmp.rflags`) and
+`min`/`max` (which return an operand) are x86's. -/
+
+section
+variable (f : Format)
+theorem ucomi_eq_generic (a b : Bits f) : ucomi f a b = IEEEFloat.Spec.compare x86Policy f false a b := rfl
+theorem comi_eq_generic (a b : Bits f) : comi f a b = IEEEFloat.Spec.compare x86Policy f true a b := rfl
+theorem eq_eq_generic (a b : Bits f) : eq f a b = IEEEFloat.Spec.eq x86Policy f a b := rfl
+theorem lt_eq_generic (a b : Bits f) : lt f a b = IEEEFloat.Spec.lt x86Policy f a b := rfl
+theorem le_eq_generic (a b : Bits f) : le f a b = IEEEFloat.Spec.le x86Policy f a b := rfl
+theorem unordered_eq_generic (a b : Bits f) :
+    unordered f a b = IEEEFloat.Spec.unordered x86Policy f a b := rfl
+end
+
+/-! ## The x86 instance is the pre-split specification
+
+Each operation above is the generic operation at `x86Policy`; each is equal,
+by definitional unfolding, to its pre-split definition in
+`X86Float.Legacy`, for every format, rounding mode and operand, bits and
+flags. -/
+
+theorem add_eq_legacy (a b : Bits f) : add f rm a b = Legacy.add f rm a b := rfl
+theorem sub_eq_legacy (a b : Bits f) : sub f rm a b = Legacy.sub f rm a b := rfl
+theorem mul_eq_legacy (a b : Bits f) : mul f rm a b = Legacy.mul f rm a b := rfl
+theorem div_eq_legacy (a b : Bits f) : div f rm a b = Legacy.div f rm a b := rfl
+theorem sqrt_eq_legacy (a : Bits f) : sqrt f rm a = Legacy.sqrt f rm a := rfl
+theorem fma_eq_legacy (x y z : Bits f) : fma f rm x y z = Legacy.fma f rm x y z := rfl
+theorem fmadd132_eq_legacy (a b c : Bits f) : fmadd132 f rm a b c = Legacy.fmadd132 f rm a b c := rfl
+theorem fmadd213_eq_legacy (a b c : Bits f) : fmadd213 f rm a b c = Legacy.fmadd213 f rm a b c := rfl
+theorem fmadd231_eq_legacy (a b c : Bits f) : fmadd231 f rm a b c = Legacy.fmadd231 f rm a b c := rfl
+theorem convert_eq_legacy (src dst : Format) (a : Bits src) :
+    convert src dst rm a = Legacy.convert src dst rm a := rfl
+theorem ofInt_eq_legacy (n : Int) : ofInt f rm n = Legacy.ofInt f rm n := rfl
+theorem cvtt_eq_legacy (w : Nat) (a : Bits f) : cvtt f w a = Legacy.cvtt f w a := rfl
+
+/-! The same, against the copies in `X86Float.Legacy.Frozen`, which share no
+helper (NaN rules, integer indefinite, `finite`, `sqrtPos`, `toInt?`, …)
+with the live specification: these pin the pre-split result bits and flags
+even if a live helper changes. -/
+
+theorem add_eq_frozen (a b : Bits f) : add f rm a b = Legacy.Frozen.add f rm a b := rfl
+theorem sub_eq_frozen (a b : Bits f) : sub f rm a b = Legacy.Frozen.sub f rm a b := rfl
+theorem mul_eq_frozen (a b : Bits f) : mul f rm a b = Legacy.Frozen.mul f rm a b := rfl
+theorem div_eq_frozen (a b : Bits f) : div f rm a b = Legacy.Frozen.div f rm a b := rfl
+theorem sqrt_eq_frozen (a : Bits f) : sqrt f rm a = Legacy.Frozen.sqrt f rm a := rfl
+theorem fma_eq_frozen (x y z : Bits f) : fma f rm x y z = Legacy.Frozen.fma f rm x y z := rfl
+theorem fmadd132_eq_frozen (a b c : Bits f) :
+    fmadd132 f rm a b c = Legacy.Frozen.fmadd132 f rm a b c := rfl
+theorem fmadd213_eq_frozen (a b c : Bits f) :
+    fmadd213 f rm a b c = Legacy.Frozen.fmadd213 f rm a b c := rfl
+theorem fmadd231_eq_frozen (a b c : Bits f) :
+    fmadd231 f rm a b c = Legacy.Frozen.fmadd231 f rm a b c := rfl
+theorem convert_eq_frozen (src dst : Format) (a : Bits src) :
+    convert src dst rm a = Legacy.Frozen.convert src dst rm a := rfl
+theorem ofInt_eq_frozen (n : Int) : ofInt f rm n = Legacy.Frozen.ofInt f rm n := rfl
+theorem cvtt_eq_frozen (w : Nat) (a : Bits f) : cvtt f w a = Legacy.Frozen.cvtt f w a := rfl
 
 end Spec
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Spec.Cmp
+export X86Float.Spec.Cmp (rflags)
+end IEEEFloat.Spec.Cmp
+-- END GENERATED METHOD ALIASES

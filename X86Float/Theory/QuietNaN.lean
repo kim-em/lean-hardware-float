@@ -10,6 +10,9 @@ public import X86Float.C
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Arithmetic never produces a signalling NaN
 
@@ -301,3 +304,9 @@ theorem fmax_isSNaN (hf : f.WF) (a b : Bits f) : (C.fmax a b).isSNaN = false := 
 end C
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Bits
+export X86Float.Bits (eq_of_isZero eq_zero_of_isZero isQNaN_eq isQNaN_of_isSNaN isSNaN_defaultNaN isSNaN_encode isSNaN_of_isQNaN)
+end IEEEFloat.Bits
+-- END GENERATED METHOD ALIASES

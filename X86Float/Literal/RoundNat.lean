@@ -4,79 +4,42 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
+public import IEEEFloat.Literal.RoundNat
 public import X86Float.Theory.RoundBasic
 
 @[expose] public section
 
-/-!
-# Exact rounding of `±n/d · 2^k` in natural-number arithmetic
+/-! The pre-split module `X86Float.Literal.RoundNat`: its architecture-neutral content is in `IEEEFloat.Literal.RoundNat`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
-`LitConv.roundQ f rm neg n d k` rounds `(-1)^neg · n/d · 2^k` (with
-`d > 0`) to format `f` using only `Nat` shifts, division and remainder.
-It follows the structure of `X86Float.round` step by step and is proved
-equal to it (`LitConv.roundQ_eq_round` in
-`X86Float/Literal/RoundNatCorrect.lean`).  The literal converters use it
-as their exact big-integer fallback.
-
-This is written independently of `X86Float.Ref.round` (same algorithm, its
-own correctness proof), so that literal conversion does not depend on the
-reference layer's proof.
--/
-
-namespace X86Float
-namespace LitConv
-
-/-- Round `N / D` to an integer in direction `rm` (`neg`: the value being
-rounded is really `-N/D`); also report whether the division was inexact. -/
-def divRound (rm : RoundingMode) (neg : Bool) (N D : Nat) : Nat × Bool :=
-  let t := N / D
-  let r := N % D
-  let m := match rm with
-    | .nearestEven => if 2 * r < D then t else if D < 2 * r then t + 1 else if t % 2 = 0 then t else t + 1
-    | .nearestAway => if 2 * r < D then t else t + 1
-    | .towardZero => t
-    | .up => if r = 0 || neg then t else t + 1
-    | .down => if r = 0 || !neg then t else t + 1
-    | .odd => if r = 0 || t % 2 = 1 then t else t + 1
-  (m, r != 0)
-
-/-- Numerator and denominator of `n/d · 2^s`. -/
-def scale (n d : Nat) (s : Int) : Nat × Nat :=
-  if 0 ≤ s then (n * 2 ^ s.toNat, d) else (n, d * 2 ^ (-s).toNat)
-
-/-- `⌊log₂ (n/d · 2^k)⌋` for `n, d > 0`. -/
-def log2Q (n d : Nat) (k : Int) : Int :=
-  let l : Int := (Nat.log2 n : Int) - (Nat.log2 d : Int)
-  let (N, D) := scale n d (-l)
-  (if D ≤ N then l else l - 1) + k
-
-/-- Tininess after rounding for `n/d · 2^k` with `⌊log₂⌋ = E`: round to `p`
-bits with an unbounded exponent range and compare with `2^emin`.  Only a
-value below `2^emin` can be tiny. -/
-def tinyQ (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k E : Int) : Bool :=
-  if E < f.emin then
-    let Qu := E - f.fracBits
-    let (Nu, Du) := scale n d (k - Qu)
-    (divRound rm neg Nu Du).1 < 2 ^ (f.emin - Qu).toNat
-  else false
-
-/-- Round `(-1)^neg · n/d · 2^k` to format `f`. -/
-def roundQ (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k : Int) : Value f × Flags :=
-  if n = 0 then (Value.zero false, {}) else
-  let E := log2Q n d k
-  let Q := f.quantumExp E
-  let (N, D) := scale n d (k - Q)
-  let (m, inexact) := divRound rm neg N D
-  roundFinish f rm neg m Q inexact (inexact && tinyQ f rm neg n d k E)
-
-/-- `roundQ`, then encode. -/
-def roundQBits (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k : Int) : Bits f × Flags :=
-  let (v, fl) := roundQ f rm neg n d k
-  (encode v, fl)
-
-/-- The rational `(-1)^neg · n/d · 2^k`. -/
-def ratOf (neg : Bool) (n d : Nat) (k : Int) : Rat :=
-  (if neg then -1 else 1) * ((n : Rat) / (d : Rat) * (2 : Rat) ^ k)
-
-end LitConv
-end X86Float
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.LitConv.divRound.eq_1
+  have := @IEEEFloat.LitConv.divRound.eq_2
+  have := @IEEEFloat.LitConv.divRound.eq_3
+  have := @IEEEFloat.LitConv.divRound.eq_4
+  have := @IEEEFloat.LitConv.divRound.eq_5
+  have := @IEEEFloat.LitConv.divRound.eq_6
+  have := @IEEEFloat.LitConv.log2Q.eq_1
+  have := @IEEEFloat.LitConv.ratOf.eq_1
+  have := @IEEEFloat.LitConv.roundQ.eq_1
+  have := @IEEEFloat.LitConv.roundQBits.eq_1
+  have := @IEEEFloat.LitConv.scale.eq_1
+  have := @IEEEFloat.LitConv.tinyQ.eq_1
+  trivial
+namespace X86Float.LitConv
+export IEEEFloat.LitConv (divRound log2Q ratOf roundQ roundQBits scale tinyQ divRound.eq_1)
+export IEEEFloat.LitConv (divRound.eq_2 divRound.eq_3 divRound.eq_4 divRound.eq_5 divRound.eq_6 log2Q.eq_1 ratOf.eq_1 roundQ.eq_1)
+export IEEEFloat.LitConv (roundQBits.eq_1 scale.eq_1 tinyQ.eq_1)
+end X86Float.LitConv
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.LitConv.log2Q.eq_def : type_of% @IEEEFloat.LitConv.log2Q.eq_1 := @IEEEFloat.LitConv.log2Q.eq_1
+theorem X86Float.LitConv.ratOf.eq_def : type_of% @IEEEFloat.LitConv.ratOf.eq_1 := @IEEEFloat.LitConv.ratOf.eq_1
+theorem X86Float.LitConv.roundQ.eq_def : type_of% @IEEEFloat.LitConv.roundQ.eq_1 := @IEEEFloat.LitConv.roundQ.eq_1
+theorem X86Float.LitConv.roundQBits.eq_def : type_of% @IEEEFloat.LitConv.roundQBits.eq_1 := @IEEEFloat.LitConv.roundQBits.eq_1
+theorem X86Float.LitConv.scale.eq_def : type_of% @IEEEFloat.LitConv.scale.eq_1 := @IEEEFloat.LitConv.scale.eq_1
+theorem X86Float.LitConv.tinyQ.eq_def : type_of% @IEEEFloat.LitConv.tinyQ.eq_1 := @IEEEFloat.LitConv.tinyQ.eq_1
+set_option linter.unusedVariables false in theorem X86Float.LitConv.divRound.eq_def : ∀ (b_0 : IEEEFloat.RoundingMode) (b_1 : Bool) (b_2 b_3 : Nat),   @Eq.{1} (Prod.{0, 0} Nat Bool) (IEEEFloat.LitConv.divRound b_0 b_1 b_2 b_3)     (have b_4 := @HDiv.hDiv.{0, 0, 0} Nat Nat Nat (@instHDiv.{0} Nat Nat.instDiv) b_2 b_3;     have b_5 := @HMod.hMod.{0, 0, 0} Nat Nat Nat (@instHMod.{0} Nat Nat.instMod) b_2 b_3;     have b_6 :=       IEEEFloat.LitConv.divRound.match_1.{1} (fun (b_6 : IEEEFloat.RoundingMode) => Nat) b_0         (fun (b_6 : Unit) =>           @ite.{1} Nat             (@LT.lt.{0} Nat instLTNat               (@HMul.hMul.{0, 0, 0} Nat Nat Nat (@instHMul.{0} Nat instMulNat)                 (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))) b_5)               b_3)             (Nat.decLt               (@HMul.hMul.{0, 0, 0} Nat Nat Nat (@instHMul.{0} Nat instMulNat)                 (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))) b_5)               b_3)             b_4             (@ite.{1} Nat               (@LT.lt.{0} Nat instLTNat b_3                 (@HMul.hMul.{0, 0, 0} Nat Nat Nat (@instHMul.{0} Nat instMulNat)                   (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))) b_5))               (Nat.decLt b_3                 (@HMul.hMul.{0, 0, 0} Nat Nat Nat (@instHMul.{0} Nat instMulNat)                   (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))) b_5))               (@HAdd.hAdd.{0, 0, 0} Nat Nat Nat (@instHAdd.{0} Nat instAddNat) b_4                 (@OfNat.ofNat.{0} Nat (nat_lit 1) (instOfNatNat (nat_lit 1))))               (@ite.{1} Nat                 (@Eq.{1} Nat                   (@HMod.hMod.{0, 0, 0} Nat Nat Nat (@instHMod.{0} Nat Nat.instMod) b_4                     (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))))                   (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0))))                 (instDecidableEqNat                   (@HMod.hMod.{0, 0, 0} Nat Nat Nat (@instHMod.{0} Nat Nat.instMod) b_4                     (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))))                   (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0))))                 b_4                 (@HAdd.hAdd.{0, 0, 0} Nat Nat Nat (@instHAdd.{0} Nat instAddNat) b_4                   (@OfNat.ofNat.{0} Nat (nat_lit 1) (instOfNatNat (nat_lit 1)))))))         (fun (b_6 : Unit) =>           @ite.{1} Nat             (@LT.lt.{0} Nat instLTNat               (@HMul.hMul.{0, 0, 0} Nat Nat Nat (@instHMul.{0} Nat instMulNat)                 (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))) b_5)               b_3)             (Nat.decLt               (@HMul.hMul.{0, 0, 0} Nat Nat Nat (@instHMul.{0} Nat instMulNat)                 (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))) b_5)               b_3)             b_4             (@HAdd.hAdd.{0, 0, 0} Nat Nat Nat (@instHAdd.{0} Nat instAddNat) b_4               (@OfNat.ofNat.{0} Nat (nat_lit 1) (instOfNatNat (nat_lit 1)))))         (fun (b_6 : Unit) => b_4)         (fun (b_6 : Unit) =>           @ite.{1} Nat             (@Eq.{1} Bool               (Bool.or                 (@Decidable.decide (@Eq.{1} Nat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0))))                   (instDecidableEqNat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0)))))                 b_1)               Bool.true)             (instDecidableEqBool               (Bool.or                 (@Decidable.decide (@Eq.{1} Nat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0))))                   (instDecidableEqNat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0)))))                 b_1)               Bool.true)             b_4             (@HAdd.hAdd.{0, 0, 0} Nat Nat Nat (@instHAdd.{0} Nat instAddNat) b_4               (@OfNat.ofNat.{0} Nat (nat_lit 1) (instOfNatNat (nat_lit 1)))))         (fun (b_6 : Unit) =>           @ite.{1} Nat             (@Eq.{1} Bool               (Bool.or                 (@Decidable.decide (@Eq.{1} Nat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0))))                   (instDecidableEqNat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0)))))                 (Bool.not b_1))               Bool.true)             (instDecidableEqBool               (Bool.or                 (@Decidable.decide (@Eq.{1} Nat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0))))                   (instDecidableEqNat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0)))))                 (Bool.not b_1))               Bool.true)             b_4             (@HAdd.hAdd.{0, 0, 0} Nat Nat Nat (@instHAdd.{0} Nat instAddNat) b_4               (@OfNat.ofNat.{0} Nat (nat_lit 1) (instOfNatNat (nat_lit 1)))))         fun (b_6 : Unit) =>         @ite.{1} Nat           (@Eq.{1} Bool             (Bool.or               (@Decidable.decide (@Eq.{1} Nat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0))))                 (instDecidableEqNat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0)))))               (@Decidable.decide                 (@Eq.{1} Nat                   (@HMod.hMod.{0, 0, 0} Nat Nat Nat (@instHMod.{0} Nat Nat.instMod) b_4                     (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))))                   (@OfNat.ofNat.{0} Nat (nat_lit 1) (instOfNatNat (nat_lit 1))))                 (instDecidableEqNat                   (@HMod.hMod.{0, 0, 0} Nat Nat Nat (@instHMod.{0} Nat Nat.instMod) b_4                     (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))))                   (@OfNat.ofNat.{0} Nat (nat_lit 1) (instOfNatNat (nat_lit 1))))))             Bool.true)           (instDecidableEqBool             (Bool.or               (@Decidable.decide (@Eq.{1} Nat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0))))                 (instDecidableEqNat b_5 (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0)))))               (@Decidable.decide                 (@Eq.{1} Nat                   (@HMod.hMod.{0, 0, 0} Nat Nat Nat (@instHMod.{0} Nat Nat.instMod) b_4                     (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))))                   (@OfNat.ofNat.{0} Nat (nat_lit 1) (instOfNatNat (nat_lit 1))))                 (instDecidableEqNat                   (@HMod.hMod.{0, 0, 0} Nat Nat Nat (@instHMod.{0} Nat Nat.instMod) b_4                     (@OfNat.ofNat.{0} Nat (nat_lit 2) (instOfNatNat (nat_lit 2))))                   (@OfNat.ofNat.{0} Nat (nat_lit 1) (instOfNatNat (nat_lit 1))))))             Bool.true)           b_4           (@HAdd.hAdd.{0, 0, 0} Nat Nat Nat (@instHAdd.{0} Nat instAddNat) b_4             (@OfNat.ofNat.{0} Nat (nat_lit 1) (instOfNatNat (nat_lit 1))));     @Prod.mk.{0, 0} Nat Bool b_6       (@bne.{0} Nat (@instBEqOfDecidableEq.{0} Nat instDecidableEqNat) b_5         (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0))))) := by intros; rfl
+-- END GENERATED ALIASES

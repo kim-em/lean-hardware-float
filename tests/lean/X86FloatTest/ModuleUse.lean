@@ -28,7 +28,11 @@ consumer relies on:
   code at elaboration time); ordinary runtime code is checked by
   `X86FloatTest.ModuleRuntime` and `X86FloatTest.RuntimeCheck`;
 * the helper lemmas (`F64.addEnv_default`, `F64.cvtt32_of_toInt32?`, …)
-  apply.
+  apply;
+* pre-split equation lemmas that Lean generated on first use still
+  elaborate (`X86Float.round.eq_def`, `X86Float.Bits.cls.eq_1`, …; all of
+  them are checked by `X86FloatTest/NameCheck.lean`), and `unfold` of a
+  moved definition still unfolds every occurrence.
 
 It is compiled as part of `lake build unittests` (imported by
 `X86FloatTest.Main`).
@@ -101,5 +105,61 @@ example {d : BitVec 64} {n : Int32} (h : C.Double.toInt32? d = some n) :
     F64.cvtt32 d = n.toBitVec := C.Double.cvtt32_of_toInt32? h
 example {d : BitVec 32} {n : Int64} (h : F32.toInt64? d = some n) :
     F32.cvtt64 d = n.toBitVec := F32.cvtt64_of_toInt64? h
+
+/-! ## Equation lemmas of moved definitions -/
+
+example := @X86Float.round.eq_def
+example := @X86Float.Format.width.eq_def
+example := @X86Float.Bits.cls.eq_1
+example := @X86Float.Bits.cls.eq_def
+example := @X86Float.Value.negate.eq_def
+example := @X86Float.Spec.neg.eq_def
+
+example {f : Format} (a : Bits f) : Spec.neg f (Spec.neg f a) = a := by
+  unfold Spec.neg
+  guard_target =ₛ a ^^^ Bits.signMask f ^^^ Bits.signMask f = a
+  rw [BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero]
+
+/-! ## The x86 C lemmas keep their pre-split argument lists -/
+
+example (op : X86Float.C.BinOp) (a b r : Bits Format.binary64) :=
+  X86Float.C.BinOp.permitted_iff op a b r
+example (op : X86Float.C.UnOp) (a r : Bits Format.binary32) := X86Float.C.UnOp.permitted_iff op a r
+example (x y z r : Bits Format.binary64) := X86Float.C.fmaPermitted_iff x y z r
+example (a : Bits Format.binary64) (r : Bits Format.binary32) :=
+  X86Float.C.convertPermitted_iff Format.binary64 Format.binary32 a r
+example (a : Bits Format.binary64) :=
+  X86Float.C.convertEval_permitted Format.binary64 Format.binary32 Format.binary32_wf a
+example {f : Format} (hf : f.WF) (op : X86Float.C.BinOp) (a b r : Bits f) :=
+  haveI : f.IsWF := ⟨hf⟩
+  X86Float.C.BinOp.permitted_iff op a b r
+-- and as `simp` rules at the concrete formats
+example (op : X86Float.C.BinOp) (a b r : Bits Format.binary64)
+    (h : if (a.isSNaN || b.isSNaN) then True
+      else if op.zeroTie a b then r = a ∨ r = b
+      else if (X86Float.C.BinOp.eval Format.binary64 op a b).isNaN then r.isQNaN = true
+      else r = X86Float.C.BinOp.eval Format.binary64 op a b) :
+    X86Float.C.BinOp.Permitted op a b r := by
+  simpa only [X86Float.C.BinOp.permitted_iff] using h
+example (op : X86Float.C.UnOp) (a r : Bits Format.binary32)
+    (h : X86Float.C.UnOp.Permitted op a r) :
+    if a.isSNaN then True
+      else if op.isExact then r = X86Float.C.UnOp.eval Format.binary32 op a
+      else if (X86Float.C.UnOp.eval Format.binary32 op a).isNaN then r.isQNaN = true
+      else r = X86Float.C.UnOp.eval Format.binary32 op a := by
+  simpa only [X86Float.C.UnOp.permitted_iff] using h
+example (x y z r : Bits Format.binary16)
+    (h : X86Float.C.FmaPermitted x y z r) :
+    if (x.isSNaN || y.isSNaN || z.isSNaN) then True
+      else if (X86Float.C.fmaEval Format.binary16 x y z).isNaN then r.isQNaN = true
+      else r = X86Float.C.fmaEval Format.binary16 x y z := by
+  simpa only [X86Float.C.fmaPermitted_iff] using h
+example (a : Bits Format.binary64) (r : Bits Format.binary32)
+    (h : X86Float.C.ConvertPermitted Format.binary64 Format.binary32 a r) :
+    if a.isSNaN then True
+      else if h : Format.binary64 = Format.binary32 then r = h ▸ a
+      else if (X86Float.C.convertEval Format.binary64 Format.binary32 a).isNaN then r.isQNaN = true
+      else r = X86Float.C.convertEval Format.binary64 Format.binary32 a := by
+  simpa only [X86Float.C.convertPermitted_iff] using h
 
 end X86FloatTest.ModuleUse

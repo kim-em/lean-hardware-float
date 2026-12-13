@@ -8,6 +8,9 @@ public import X86Float.Env
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Environment theorems
 
@@ -29,7 +32,7 @@ def le (a b : Flags) : Prop :=
   (a.invalid → b.invalid) ∧ (a.denormal → b.denormal) ∧ (a.divByZero → b.divByZero) ∧
   (a.overflow → b.overflow) ∧ (a.underflow → b.underflow) ∧ (a.precision → b.precision)
 
-instance : LE Flags := ⟨le⟩
+instance instLE : LE Flags := ⟨le⟩
 
 theorem le_refl (a : Flags) : a ≤ a := ⟨id, id, id, id, id, id⟩
 
@@ -219,3 +222,12 @@ theorem rounded_masked_noftz {w : Format} (env : Env) (narrow : Bits f × Flags)
 end EnvOps
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Flags
+export X86Float.Flags (instLE le le_or_left le_or_right le_refl le_trans or_none)
+end IEEEFloat.Flags
+namespace IEEEFloat.Format
+export X86Float.Format (convWide_binary32_binary64 convWide_binary64_binary32 intWide_binary32 intWide_binary64 intWide_of_lt)
+end IEEEFloat.Format
+-- END GENERATED METHOD ALIASES
