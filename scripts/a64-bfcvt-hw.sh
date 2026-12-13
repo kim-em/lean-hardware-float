@@ -5,7 +5,8 @@
 # A64 `bfcvt` on the hardware in the FPCR settings that matter (PLAN.md,
 # milestone 16).  Needs an AArch64 Linux host with FEAT_BF16 (e.g. Graviton3
 # or Graviton4); run from the repository root after `lake build`, or let
-# the script build.  About 30 minutes on 8 cores (see the time budget).
+# the script build.  About 18 minutes on a Graviton4 with 8 cores (steps
+# 1-3 about 30 s, each 2^32 sweep about 4-5 minutes; see the time budget).
 #
 #   1. the driver checks and its known-answer self-check
 #      (scripts/a64-hw-tests.sh selfcheck);

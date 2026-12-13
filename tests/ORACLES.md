@@ -570,7 +570,10 @@ Notes:
     `a64sweep --op bfcvt`, against the API).  `tests/hw/a64/bfcvt-fixture.py`
     is a stand-in for the driver's `sweep bfcvt` (not an oracle), for
     testing the harness on any machine (defects `wrong short extra trap
-    nobf16`).
+    nobf16`).  On a Graviton4 (8 cores) `a64-bfcvt-hw.sh all` takes about
+    18 minutes: steps 1 to 3 about 30 s, each 2^32 sweep about 4 to 5
+    minutes.  Its run found no mismatches in 4 · 2^32 + 15 · 2^25
+    operands (1.77 · 10^10 records) and 2.9 · 10^6 `a64hwdiff` commands.
   - Fault lines: `a64-bfcvt` (`ulp nan flag zerosign`), `a64bfcvt-hi`
     (`ulp nan flag`: the largest finites in RZ, infinity, the first NaNs),
     `a64bfcvt-edge` (`nan flag zerosign`: flushed subnormals and default

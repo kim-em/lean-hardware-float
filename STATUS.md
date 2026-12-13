@@ -333,7 +333,8 @@ Non-module files may import it as before.
     8 shards: every binary32 operand in RN, RP, RM, RZ and with all traps
     enabled, and the subnormal/NaN/edge set under FZ, DN, AHP, FZ16 and
     the trap enables); `scripts/a64-bfcvt-hw.sh` (the Graviton run:
-    `scripts/a64-bfcvt-hw.sh all`, not yet run); fault lines `a64-bfcvt`,
+    `scripts/a64-bfcvt-hw.sh all`, run on a Graviton4: no mismatches);
+    fault lines `a64-bfcvt`,
     `a64bfcvt-hi`, `a64bfcvt-edge`, `a64bfcvt-hw-hi`, `a64bfcvt-hw-edge`.
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
@@ -366,8 +367,10 @@ Non-module files may import it as before.
   AArch64 theory).
   Milestone 16 (`bfcvt` and the FPCR: theorems, exhaustive tests against
   an independent oracle, the hardware script) is on branch
-  `m16-aarch64-bf16`; its hardware run (`scripts/a64-bfcvt-hw.sh all` on
-  a Graviton with FEAT_BF16) is pending.
+  `m16-aarch64-bf16` (PR #28). Its hardware run on a Graviton4 (Neoverse
+  V2) found no mismatches: every binary32 operand in RN, RP, RM and RZ,
+  the 2^25 edge operands in 15 FPCR settings, and `a64hwdiff --ops bfcvt`
+  in every non-trap setting (no trap enable sticks on Graviton4).
 
 ## Waiting on
 
