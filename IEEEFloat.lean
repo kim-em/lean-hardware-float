@@ -29,6 +29,7 @@ public import IEEEFloat.Ref.Basic
 public import IEEEFloat.Ref.BasicCorrect
 public import IEEEFloat.Ref.Round
 public import IEEEFloat.Ref.RoundCorrect
+public import IEEEFloat.Ref.Generic
 public import IEEEFloat.Spec.Basic
 public import IEEEFloat.Spec.Bijection
 public import IEEEFloat.Spec.Generic

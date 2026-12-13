@@ -8,6 +8,7 @@ public import IEEEFloat.Theory.PolicyIndependence
 public import X86Float.Theory.ClassTables
 public import X86Float.Fast.Basic
 public import IEEEFloat.Fast.CoreWith
+public import IEEEFloat.Ref.Generic
 
 @[expose] public section
 
@@ -26,6 +27,10 @@ result is not a NaN; likewise `sub`, `mul`, `div`, `sqrt`, `fma`
 `roundCoreWith_x86Policy`: the policy-generic fast rounding core
 (`IEEEFloat.Fast.roundCoreWith`, proved equal to `Policy.roundBits` for every
 policy) is, at `x86Policy`, the x86 fast core `roundCore`.
+
+`Ref.add_eq_generic` and the rest: the x86 reference operations are the
+policy-generic reference operations (`IEEEFloat.Ref.add`, …) at
+`x86Policy`, by definition.
 -/
 
 namespace X86Float
@@ -91,5 +96,26 @@ theorem roundCoreWith_x86Policy (f : Format) :
     IEEEFloat.Fast.roundCoreWith (IEEEFloat.Fast.Consts.of f) x86Policy.tininess
       x86Policy.exactTinyUnderflow (x86Policy.flushOutput f) =
       IEEEFloat.Fast.roundCore (IEEEFloat.Fast.Consts.of f) := rfl
+
+/-! ## The x86 reference implementation is the generic one at `x86Policy`
+
+By definition: `IEEEFloat.Ref.add x86Policy` (and the rest) unfold to the
+x86 reference operations. -/
+
+namespace Ref
+
+variable (f : Format) (rm : RoundingMode)
+
+theorem add_eq_generic : Ref.add f rm = IEEEFloat.Ref.add x86Policy f rm := rfl
+theorem sub_eq_generic : Ref.sub f rm = IEEEFloat.Ref.sub x86Policy f rm := rfl
+theorem mul_eq_generic : Ref.mul f rm = IEEEFloat.Ref.mul x86Policy f rm := rfl
+theorem div_eq_generic : Ref.div f rm = IEEEFloat.Ref.div x86Policy f rm := rfl
+theorem sqrt_eq_generic : Ref.sqrt f rm = IEEEFloat.Ref.sqrt x86Policy f rm := rfl
+theorem fma_eq_generic : Ref.fma f rm = IEEEFloat.Ref.fma x86Policy f rm := rfl
+theorem convert_eq_generic (src dst : Format) :
+    Ref.convert src dst rm = IEEEFloat.Ref.convert x86Policy rm src dst := rfl
+theorem ofInt_eq_generic : Ref.ofInt f rm = IEEEFloat.Ref.ofInt x86Policy f rm := rfl
+
+end Ref
 
 end X86Float
