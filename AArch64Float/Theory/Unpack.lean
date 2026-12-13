@@ -53,6 +53,9 @@ theorem aarch64Policy_nan2 (a b : Bits f) :
 /-- The fused order is `Va, Vn, Vm`: `fma x y z` is `Vn · Vm + Va` with `z = Va`. -/
 theorem aarch64Policy_nan3 (x y z : Bits f) :
     (aarch64Policy env).nan.nan3 x y z = selectNaN env.dn [z, x, y] := rfl
+@[simp] theorem aarch64Policy_tininess : (aarch64Policy env).tininess = .beforeRounding := rfl
+@[simp] theorem aarch64Policy_exactTinyUnderflow : (aarch64Policy env).exactTinyUnderflow = env.ufe :=
+  rfl
 @[simp] theorem aarch64Policy_fmaZeroInfQNaN : (aarch64Policy env).fmaZeroInfQNaN = true := rfl
 
 end
@@ -234,12 +237,21 @@ theorem isSNaN_unpacked : (unpacked env a).isSNaN = a.isSNaN := by
       (Bits.isFinite_of_isZero (IEEEFloat.Spec.zero_isZero hf.wf _)))]
 
 omit hf in
-private theorem isQNaN_eq (b : Bits f) : b.isQNaN = (b.isNaN && !b.isSNaN) := by
+/-- A quiet NaN is a NaN that is not signalling. -/
+theorem isQNaN_eq (b : Bits f) : b.isQNaN = (b.isNaN && !b.isSNaN) := by
   unfold Bits.isQNaN Bits.isNaN Bits.isSNaN
   cases decode b with
   | finite => simp [Value.isQNaN, Value.isNaN, Value.isSNaN, Value.cls]; split <;> (try split) <;> simp
   | inf => simp [Value.isQNaN, Value.isNaN, Value.isSNaN, Value.cls]
   | nan => simp [Value.isQNaN, Value.isNaN, Value.isSNaN, Value.cls]; split <;> simp
+
+omit hf in
+theorem isNaN_of_isQNaN {b : Bits f} (h : b.isQNaN = true) : b.isNaN = true := by
+  rw [isQNaN_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1
+
+omit hf in
+theorem isSNaN_of_isQNaN {b : Bits f} (h : b.isQNaN = true) : b.isSNaN = false := by
+  rw [isQNaN_eq] at h; simp only [Bool.and_eq_true, Bool.not_eq_true'] at h; exact h.2
 
 theorem isQNaN_unpacked : (unpacked env a).isQNaN = a.isQNaN := by
   rw [isQNaN_eq, isQNaN_eq, isNaN_unpacked, isSNaN_unpacked]
@@ -275,6 +287,28 @@ theorem rat_unpacked :
   rw [IEEEFloat.Spec.decode_zero hf.wf]; simp [Value.rat, Value.toRat?, Value.sig]
 
 end
+
+/-! ## Unpacking commutes with negation -/
+
+theorem neg_zero [hf : f.IsWF] (s : Bool) :
+    IEEEFloat.Spec.neg f (IEEEFloat.Spec.zero f s) = IEEEFloat.Spec.zero f (!s) := by
+  apply decode_injective
+  rw [IEEEFloat.Spec.decode_neg, IEEEFloat.Spec.decode_zero hf.wf, IEEEFloat.Spec.decode_zero hf.wf]
+
+theorem isFinite_neg (a : Bits f) : (IEEEFloat.Spec.neg f a).isFinite = a.isFinite := by
+  unfold Bits.isFinite; rw [IEEEFloat.Spec.decode_neg]; cases decode a <;> rfl
+
+theorem unpacked_neg [f.IsWF] (env : Env) (a : Bits f) :
+    unpacked env (IEEEFloat.Spec.neg f a) = IEEEFloat.Spec.neg f (unpacked env a) := by
+  unfold unpacked
+  rw [IEEEFloat.Spec.isSubnormal_neg, IEEEFloat.Spec.sign_neg]
+  cases flushes env f && a.isSubnormal
+  · rfl
+  · exact (neg_zero _).symm
+
+theorem unpackFlags_neg (env : Env) (a : Bits f) :
+    unpackFlags env (IEEEFloat.Spec.neg f a) = unpackFlags env a := by
+  unfold unpackFlags; rw [IEEEFloat.Spec.isSubnormal_neg]
 
 /-- `IDC`: unpacking raises only the denormal flag, exactly for a subnormal
 of a format other than half under `FZ`. -/
