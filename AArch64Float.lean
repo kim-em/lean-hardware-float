@@ -15,6 +15,9 @@ public import AArch64Float.APIEnv
 public import AArch64Float.Ref
 public import AArch64Float.RefAPI
 public import AArch64Float.Csimp
+public import AArch64Float.C
+public import AArch64Float.C.Permitted
+public import AArch64Float.Consumer
 
 @[expose] public section
 
@@ -35,5 +38,9 @@ following the Arm Architecture Reference Manual's pseudocode (DDI 0487):
 * `AArch64Float.F16`/`F32`/`F64`: the API on `BitVec 16/32/64`;
 * `AArch64Float.Ref`: the reference implementation in integer arithmetic,
   proved equal to the specification (`Ref.fadd_eq_spec`, …), which the API
-  runs through the `@[csimp]` hooks of `AArch64Float/Csimp.lean`.
+  runs through the `@[csimp]` hooks of `AArch64Float/Csimp.lean`;
+* `AArch64Float.C`: the C view on A64 (`Double`/`Single`), the proofs that
+  its results are permitted by the core C contract
+  (`AArch64Float/C/Permitted.lean`), and the single-instruction consumer
+  facts (`AArch64Float.Consumer`).
 -/
