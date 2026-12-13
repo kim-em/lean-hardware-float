@@ -11,9 +11,15 @@
 #   ok         every command answered correctly;
 #   u-fabs     fabs_s answers `U bogus` to every command (advertised, never run);
 #   u-traps    fabs_s answers `U traps` although no trap enable is requested;
-#   wrong-fabs fabs_s answers with the sign bit flipped (a plain mismatch).
+#   wrong-fabs fabs_s answers with the sign bit flipped (a plain mismatch);
+#   u-nofp16   fabs_s answers `U no-fp16` to every command, FZ16 or not;
+#   fz16-u     a command setting FZ16 is answered `U no-fp16` although the
+#              CPU reports FEAT_FP16.
+# A64_FIXTURE_FPHP=0 makes it a CPU without FEAT_FP16 (`fphp=0`), which, as
+# the real driver, answers `U no-fp16` to any command setting FZ16.
 import os, sys
 mode = os.environ.get("A64_FIXTURE", "ok")
+fphp = os.environ.get("A64_FIXTURE_FPHP", "1")
 out = sys.stdout
 for line in sys.stdin:
     t = line.split()
@@ -21,7 +27,7 @@ for line in sys.stdin:
         continue
     if t[0] == "cpu":
         print("C cpu=0 midr=0 implementer=0 part=0 variant=0 revision=0 hwcap=0 hwcap2=0 "
-              "fp=1 fphp=1 asimdhp=1 bf16=1 afp=0 traps=0000(none) fixture=" + mode)
+              "fp=1 fphp=" + fphp + " asimdhp=" + fphp + " bf16=1 afp=0 traps=0000(none) fixture=" + mode)
     elif t[0] == "traps":
         print("T 0")
     elif t[0] == "ops":
@@ -29,9 +35,14 @@ for line in sys.stdin:
     elif t[0] in ("fneg_s", "fabs_s") and len(t) == 6:
         a = int(t[2], 16) & 0xFFFFFFFF
         fpsr = int(t[5], 16)
-        if int(t[1], 16) & 0x9F00:
+        fpcr = int(t[1], 16)
+        if fpcr & 0x80000 and (fphp == "0" or mode == "fz16-u"):
+            print("U no-fp16 " + t[0])
+        elif fpcr & 0x9F00:
             # as the real driver on a machine where no trap enable sticks
             print("U traps " + t[0])
+        elif t[0] == "fabs_s" and mode == "u-nofp16":
+            print("U no-fp16 fabs_s")
         elif t[0] == "fneg_s":
             print("R %x %x" % (a ^ 0x80000000, fpsr))
         elif mode == "u-fabs":

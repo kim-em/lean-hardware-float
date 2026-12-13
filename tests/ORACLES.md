@@ -465,7 +465,9 @@ Notes:
   - Coverage (`budgetMet`): every op the driver advertises must meet its
     random-input budget in every selected setting: each random command is
     compared, or not run because a requested trap enable does not stick
-    (`U traps`), or, for `host` only, outside the model's contract.  Any
+    (`U traps`) or because it sets `FZ16` on a CPU without `FEAT_FP16`
+    (`U no-fp16` with `fphp=0`), or, for `host` only, outside the model's
+    contract.  Any
     other `U` reply for an advertised op, or a skip by a model that
     predicts every command (`spec`, `ref`, `api`), fails the run with exit
     4.  Only ops the CPU does not advertise (no `FEAT_FP16`/`FEAT_BF16`)
@@ -474,7 +476,9 @@ Notes:
     driver (`tests/hw/a64/fixture-driver.py`): an advertised op answering
     `U` (any reason, including `traps` with no trap enable requested) must
     fail with exit 4, a wrong answer with exit 1, and `U traps` for a trap
-    enable that does not stick must pass.
+    enable that does not stick must pass; with `fphp=0` and `--envs
+    default,fz16`, `U no-fp16` under `FZ16` must pass and `U no-fp16`
+    without it must fail, and with `fphp=1` any `U no-fp16` must fail.
   - Exit status as `hwdiff` (0 pass, 1 mismatches, 2 usage,
     3 infrastructure, 4 coverage: a budget missed, or nothing checked for
     a requested op or setting).

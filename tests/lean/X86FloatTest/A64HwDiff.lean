@@ -29,7 +29,8 @@ Exit status of `a64hwdiff`:
 * `3`: infrastructure error (driver missing or crashed, error replies,
   malformed replies, other I/O errors);
 * `4`: a supported op missed its random-input budget in some selected
-  setting (`budgetMet`: a `U` reply not explained by missing trap support,
+  setting (`budgetMet`: a `U` reply not explained by missing trap support
+  or, for a command setting `FZ16`, a CPU without `FEAT_FP16`,
   or a skip by a model that predicts every command), an explicitly
   requested op or setting got no checks, or nothing at all was checked.
   Ops the CPU does not advertise (a missing `FEAT_FP16`/`FEAT_BF16`) are
@@ -114,9 +115,10 @@ def faulted (k : FaultKind) (m : AOp → Cmd → Option Expect) (op : AOp) (c : 
   (m op { c with a := a, b := b }).map (applyFaultE k op c.fpcr)
 
 /-- Run one op in one setting (`extra` commands included).  `traps`: the
-trap enables that stick on this machine. -/
+trap enables that stick on this machine; `noFp16`: the CPU reports no
+`FEAT_FP16` (`fphp=0`). -/
 def runOpEnv (cfg : Config) (entry : ModelEntry) (op : AOp) (env : String × Nat)
-    (extra : Array Cmd) (traps : Nat) : IO Tally := do
+    (extra : Array Cmd) (traps : Nat) (noFp16 : Bool) : IO Tally := do
   let mut cmds : Array Cmd := (if cfg.corpus then corpusCmdsA op env.2 else #[]) ++ extra
   let nFixed := cmds.size
   let mut seen := 0
@@ -150,7 +152,10 @@ def runOpEnv (cfg : Config) (entry : ModelEntry) (op : AOp) (env : String × Nat
         if t.errors ≤ cfg.maxReport then
           t := { t with log := t.log.push s!"DRIVER ERROR [{cmd.render}] env={env.1}: {msg}" }
       | .unsupported reason =>
-        if reason == "traps" && trapsExplained cmd.fpcr then
+        -- `U no-fp16` is explained only by a command setting FZ16 on a CPU
+        -- without FEAT_FP16 (the driver cannot set FZ16 there)
+        if reason == "traps" && trapsExplained cmd.fpcr ||
+            reason == "no-fp16" && noFp16 && cmd.fpcr &&& 0x80000 != 0 then
           t := { t with uncovered := t.uncovered + 1,
                         randomUncovered := t.randomUncovered + (if random then 1 else 0) }
         else
@@ -196,6 +201,7 @@ def run (cfg : Config) : IO UInt32 := do
   let avail ← supportedOps cfg.driver
   IO.println s!"cpu: {cpu}"
   let traps ← trapMask cfg.driver
+  let noFp16 := (cpu.splitOn " ").contains "fphp=0"
   IO.println s!"traps: {toHex traps}"
   IO.println s!"model={cfg.modelName} fault={cfg.fault.name} seed={cfg.seed} n={cfg.n} \
     envs={",".intercalate (cfg.envs.map (·.1))}"
@@ -223,7 +229,7 @@ def run (cfg : Config) : IO UInt32 := do
       let i ← next.modifyGet fun i => (i, i + 1)
       if h : i < cellsTodo.size then
         let (op, env, extra) := cellsTodo[i]
-        let t ← runOpEnv cfg entry op env extra traps
+        let t ← runOpEnv cfg entry op env extra traps noFp16
         results.modify (·.set! i (some t))
       else break
   let mut workers : Array (Task (Except IO.Error Unit)) := #[]
