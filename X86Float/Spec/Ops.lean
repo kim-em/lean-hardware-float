@@ -234,6 +234,11 @@ def convert (src dst : Format) (rm : RoundingMode) (a : Bits src) : Bits dst × 
 /-- Integer to float (`cvtsi2ss`/`cvtsi2sd` and the unsigned sequences):
 round the integer; zero gives `+0`. -/
 def ofInt (n : Int) : Bits f × Flags := IEEEFloat.Spec.ofInt x86Policy f rm n
+
+-- The pre-split equation lemma of `ofInt`.
+private theorem realizeOfIntEqn : True := by
+  have := @ofInt.eq_1
+  trivial
 /-- `cvttss2si`/`cvttsd2si` at width `w`: truncate; a NaN, an infinity or an
 out-of-range input gives the integer indefinite value and raises invalid.
 Inexact truncation raises precision.  (No denormal flag.) -/

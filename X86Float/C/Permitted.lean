@@ -280,6 +280,13 @@ def UnOp.eval (f : Format) : UnOp → Bits f → Bits f
   | .neg, a => Spec.neg f a
   | .fabs, a => Spec.abs f a
 
+-- The pre-split equation lemmas of `UnOp.eval` (realized there by `simp`).
+private theorem realizeEvalEqns : True := by
+  have := @UnOp.eval.eq_1
+  have := @UnOp.eval.eq_2
+  have := @UnOp.eval.eq_3
+  trivial
+
 /-- The x86 result of `fma`, in the default environment. -/
 def fmaEval (f : Format) (x y z : Bits f) : Bits f := (Spec.fma f .nearestEven x y z).1
 
