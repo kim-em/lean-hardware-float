@@ -9,6 +9,12 @@ public import X86Float.Spec.Bijection
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+namespace X86Float.Spec.Cmp
+export IEEEFloat.Spec.Cmp (swap swap_swap)
+end X86Float.Spec.Cmp
+-- END GENERATED ALIASES
+
 /-!
 # Comparisons
 
@@ -38,14 +44,6 @@ open RatPow
 
 variable {f : Format}
 
-/-- Exchange the roles of the operands of a comparison result. -/
-def Cmp.swap : Cmp → Cmp
-  | .lt => .gt
-  | .gt => .lt
-  | .eq => .eq
-  | .unordered => .unordered
-
-@[simp] theorem Cmp.swap_swap (c : Cmp) : c.swap.swap = c := by cases c <;> rfl
 
 /-! ## Decoded values -/
 

@@ -8,6 +8,9 @@ public import X86Float.API
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # The C view (C11 Annex F)
 

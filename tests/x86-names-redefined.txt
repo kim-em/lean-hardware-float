@@ -1,0 +1,2 @@
+# Pre-split X86Float names defined in the x86 layer although an IEEEFloat name
+# with the same suffix exists (never aliased).

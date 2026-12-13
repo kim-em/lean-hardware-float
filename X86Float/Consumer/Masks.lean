@@ -8,6 +8,9 @@ public import X86Float.Consumer.Basic
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # `fabs` and `fneg` by constant masks
 

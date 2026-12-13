@@ -8,6 +8,9 @@ public import X86Float.Env
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Environment theorems
 
@@ -29,7 +32,7 @@ def le (a b : Flags) : Prop :=
   (a.invalid → b.invalid) ∧ (a.denormal → b.denormal) ∧ (a.divByZero → b.divByZero) ∧
   (a.overflow → b.overflow) ∧ (a.underflow → b.underflow) ∧ (a.precision → b.precision)
 
-instance : LE Flags := ⟨le⟩
+instance instLE : LE Flags := ⟨le⟩
 
 theorem le_refl (a : Flags) : a ≤ a := ⟨id, id, id, id, id, id⟩
 

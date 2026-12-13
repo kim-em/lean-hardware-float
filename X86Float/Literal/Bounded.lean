@@ -9,6 +9,12 @@ public import X86Float.Literal.Clinger
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+namespace X86Float.Grammar.Kind
+export IEEEFloat.Grammar.Kind (base)
+end X86Float.Grammar.Kind
+-- END GENERATED ALIASES
+
 /-!
 # Bounded scan-and-convert
 
@@ -69,11 +75,6 @@ cuts above make a huge one cheap).
 namespace X86Float
 
 open Grammar
-
-/-- The base of a constant's kind. -/
-def Grammar.Kind.base : Kind → Nat
-  | .decimal => 10
-  | .hex => 16
 
 /-- A parsed floating constant with its significand still a list of digit
 characters (all the digits, integer and fraction part). -/

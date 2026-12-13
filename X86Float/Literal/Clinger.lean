@@ -11,6 +11,9 @@ public import X86Float.Theory.Representable
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Literal conversion: the Clinger fast path
 

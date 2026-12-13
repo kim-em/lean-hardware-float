@@ -10,6 +10,9 @@ public import X86Float.Fast.RtoArith
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Fast fused multiply-add
 

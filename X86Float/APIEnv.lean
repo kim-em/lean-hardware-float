@@ -9,6 +9,9 @@ public import X86Float.Env
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Public API in the MXCSR environment
 

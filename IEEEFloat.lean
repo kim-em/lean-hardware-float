@@ -1,0 +1,56 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+module
+
+public import IEEEFloat.Fast.Basic
+public import IEEEFloat.Fast.Core
+public import IEEEFloat.Fast.Log2
+public import IEEEFloat.Fast.Round
+public import IEEEFloat.Fast.RtoArith
+public import IEEEFloat.Fast.U128
+public import IEEEFloat.Format
+public import IEEEFloat.Literal.Convert
+public import IEEEFloat.Literal.ConvertCorrect
+public import IEEEFloat.Literal.Digits
+public import IEEEFloat.Literal.Grammar
+public import IEEEFloat.Literal.HexPrint
+public import IEEEFloat.Literal.Parse
+public import IEEEFloat.Literal.ParseCorrect
+public import IEEEFloat.Literal.RoundNat
+public import IEEEFloat.Literal.RoundNatCorrect
+public import IEEEFloat.Literal.Shortest
+public import IEEEFloat.Literal.Spec
+public import IEEEFloat.Literal.Value
+public import IEEEFloat.Ref.Basic
+public import IEEEFloat.Ref.BasicCorrect
+public import IEEEFloat.Ref.Round
+public import IEEEFloat.Ref.RoundCorrect
+public import IEEEFloat.Spec.Basic
+public import IEEEFloat.Spec.Bijection
+public import IEEEFloat.Spec.Round
+public import IEEEFloat.Spec.Value
+public import IEEEFloat.Theory.Cells
+public import IEEEFloat.Theory.Characterisation
+public import IEEEFloat.Theory.DoubleRounding
+public import IEEEFloat.Theory.ErrorBounds
+public import IEEEFloat.Theory.Grid
+public import IEEEFloat.Theory.Monotone
+public import IEEEFloat.Theory.Representable
+public import IEEEFloat.Theory.RoundBasic
+public import IEEEFloat.Theory.RoundInterval
+public import IEEEFloat.Theory.SqrtNoTie
+
+@[expose] public section
+
+/-!
+# IEEEFloat: the architecture-neutral core
+
+Formats, encodings, decoded values and classification; `round` over `Rat`
+in every mode, with either tininess rule; the exact results of the
+operations, specified once, generically, in an architecture `Policy`;
+literal conversion and printing; the reference and fixed-width rounding
+machinery; and the general theory.  The architecture layers are the
+`X86Float` and `AArch64Float` libraries.
+-/

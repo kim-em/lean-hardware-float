@@ -4,9 +4,45 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
+public import IEEEFloat.Spec.Basic
 public import X86Float.Spec.NaN
 
 @[expose] public section
+
+/-! The pre-split module `X86Float.Spec.Ops`: its architecture-neutral content is in `IEEEFloat.Spec.Basic`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
+
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+namespace X86Float.Spec
+export IEEEFloat.Spec (Cmp abs cmp denormalFlag finite inf instDecidableEqCmp instInhabitedCmp)
+export IEEEFloat.Spec (instReprCmp neg sqrtCandidates sqrtChoose sqrtPos sumZeroSign toInt? truncate)
+export IEEEFloat.Spec (zero)
+end X86Float.Spec
+namespace X86Float.Spec.Cmp
+export IEEEFloat.Spec.Cmp (casesOn ctorElim ctorElimType ctorIdx eq gt lt noConfusion)
+export IEEEFloat.Spec.Cmp (noConfusionType ofNat ofNat_ctorIdx rec recOn rflags unordered)
+end X86Float.Spec.Cmp
+namespace X86Float.Spec.Cmp.eq
+export IEEEFloat.Spec.Cmp.eq (elim sizeOf_spec)
+end X86Float.Spec.Cmp.eq
+namespace X86Float.Spec.Cmp.gt
+export IEEEFloat.Spec.Cmp.gt (elim sizeOf_spec)
+end X86Float.Spec.Cmp.gt
+namespace X86Float.Spec.Cmp.lt
+export IEEEFloat.Spec.Cmp.lt (elim sizeOf_spec)
+end X86Float.Spec.Cmp.lt
+namespace X86Float.Spec.Cmp.unordered
+export IEEEFloat.Spec.Cmp.unordered (elim sizeOf_spec)
+end X86Float.Spec.Cmp.unordered
+namespace X86Float.Spec.instInhabitedCmp
+export IEEEFloat.Spec.instInhabitedCmp (default)
+end X86Float.Spec.instInhabitedCmp
+namespace X86Float.Spec.instReprCmp
+export IEEEFloat.Spec.instReprCmp (repr)
+end X86Float.Spec.instReprCmp
+namespace X86Float.Value
+export IEEEFloat.Value (rat)
+end X86Float.Value
+-- END GENERATED ALIASES
 
 /-!
 # Specification of the operations
@@ -33,28 +69,9 @@ Operand order: `add a b` is `addsd` with `a` in the destination register
 
 namespace X86Float
 
-/-- The rational value of a value, `0` for non-finite values. -/
-def Value.rat {f : Format} (v : Value f) : Rat := (v.toRat?).getD 0
-
 namespace Spec
 
 variable (f : Format) (rm : RoundingMode)
-
-/-- The sign of an exact zero sum `x + y` (IEEE 754-2019 §6.3): if both
-terms are zeros of the same sign, that sign; otherwise `+0`, except in
-round-toward-negative where it is `-0`. -/
-def sumZeroSign (x y : Value f) : Bool :=
-  if x.isZero && y.isZero && x.sign == y.sign then x.sign else rm == .down
-
-/-- A finite result: the exact rational `q`, with sign `zs` if it is zero. -/
-def finite (q : Rat) (zs : Bool) : Bits f × Flags :=
-  if q = 0 then (encode (Value.zero zs), {}) else roundBits f rm q
-
-/-- The denormal-operand flag for a list of operands. -/
-def denormalFlag (ops : List (Bits f)) : Flags := { denormal := ops.any Bits.isSubnormal }
-
-def inf (s : Bool) : Bits f := encode (Value.inf s)
-def zero (s : Bool) : Bits f := encode (Value.zero s)
 
 /-! ## Arithmetic -/
 
@@ -114,53 +131,6 @@ def div (a b : Bits f) : Bits f × Flags :=
       else
         let (r, fl) := finite f rm (x.rat / y.rat) s
         (r, fl ||| denormalFlag f [a, b])
-
-/-- The square-root candidates of a finite positive rational `x` at
-quantum `2^Q`: `lo = m · 2^Q` and `hi = (m+1) · 2^Q` with `lo² ≤ x < hi²`,
-where `m = ⌊√x / 2^Q⌋ = isqrt ⌊x / 4^Q⌋`. -/
-def sqrtCandidates (x : Rat) (Q : Int) : Rat × Rat × Nat :=
-  let m := Nat.sqrt (x / (2 : Rat) ^ (2 * Q)).floor.toNat
-  (m * (2 : Rat) ^ Q, (m + 1) * (2 : Rat) ^ Q, m)
-
-/-- Choose between the candidates at quantum `2^Q` by direction; nearest
-compares `x` with the square of the midpoint (an exact tie cannot occur for
-a representable `x`).  Returns the chosen multiple of `2^Q` and whether it
-is exact. -/
-def sqrtChoose (x : Rat) (Q : Int) : Rat × Bool :=
-  let (lo, hi, m) := sqrtCandidates x Q
-  let exact := lo * lo = x
-  let r := if exact then lo else
-    match rm with
-    | .nearestEven | .nearestAway => if x < ((lo + hi) / 2) * ((lo + hi) / 2) then lo else hi
-    | .towardZero | .down => lo
-    | .up => hi
-    | .odd => if m % 2 = 1 then lo else hi
-  (r, exact)
-
-/-- Square root of `x`, which must be **the value of a representable
-positive finite number of `f`** (as in `sqrt`, its only caller).
-`E = ⌊log₂ √x⌋ = ⌊⌊log₂ x⌋ / 2⌋`; the result is chosen at the quantum
-`Q = max(E, emin) − (p − 1)` of its binade (fixed in the subnormal range),
-so it is representable and is the correctly rounded square root.
-
-The precondition is used twice.  The square root of a representable value
-is never exactly a midpoint between two representable numbers, so the nearest
-modes need no tie rule; and it is below the largest finite value, so
-overflow cannot occur.  For other rationals neither holds, and the result
-is not specified: on `tiny33`, `sqrtPos .nearestEven (81/64)` gives `1.25`
-rather than the even neighbour `1` of the midpoint `9/8`, and
-`sqrtPos .nearestEven 256` gives infinity without overflow or precision.
-
-Tininess is after rounding: the root is chosen again at the
-unbounded quantum `E − (p − 1)`, and the result is tiny when that is below
-`2^emin`; underflow is raised when tiny and inexact.  (For binary16,
-bfloat16, binary32 and binary64 the root is always normal.) -/
-def sqrtPos (x : Rat) : Bits f × Flags :=
-  let E := Int.fdiv (Rat'.log2 x) 2
-  let (r, exact) := sqrtChoose rm x (f.quantumExp E)
-  let tiny := decide ((sqrtChoose rm x (E - f.fracBits)).1 < (2 : Rat) ^ f.emin)
-  ((roundBits f rm r).1, { precision := !exact, underflow := !exact && tiny })
-
 /-- Square root (`sqrtss`/`sqrtsd`). -/
 def sqrt (a : Bits f) : Bits f × Flags :=
   match NaN.propagate [a] with
@@ -209,43 +179,6 @@ def fmadd132 (a b c : Bits f) : Bits f × Flags := fma f rm a c b
 def fmadd213 (a b c : Bits f) : Bits f × Flags := fma f rm b a c
 /-- `vfmadd231`: `dest = src2 * src3 + dest`. -/
 def fmadd231 (a b c : Bits f) : Bits f × Flags := fma f rm b c a
-
-/-! ## Sign-bit operations -/
-
-/-- Negation (`xorps` with the sign mask): flips the sign bit only. -/
-def neg (a : Bits f) : Bits f := a ^^^ Bits.signMask f
-
-/-- Absolute value (`andps` with the complement of the sign mask). -/
-def abs (a : Bits f) : Bits f := a &&& ~~~(Bits.signMask f)
-
-/-! ## Comparisons -/
-
-/-- The four-way IEEE comparison. -/
-inductive Cmp where
-  | lt | eq | gt | unordered
-deriving DecidableEq, Repr, Inhabited
-
-/-- Compare two encodings numerically (`-0 = +0`; a NaN is unordered). -/
-def cmp (a b : Bits f) : Cmp :=
-  let x := decode a
-  let y := decode b
-  if x.isNaN || y.isNaN then .unordered else
-  let key (v : Value f) : Int × Rat :=
-    match v with
-    | .inf s => (if s then -1 else 1, 0)
-    | v => (0, v.rat)
-  let (kx, rx) := key x
-  let (ky, ry) := key y
-  if kx < ky then .lt else if ky < kx then .gt
-  else if rx < ry then .lt else if ry < rx then .gt else .eq
-
-/-- The RFLAGS bits set by `ucomis*`/`comis*`: ZF (`0x40`), PF (`0x04`),
-CF (`0x01`); OF, SF and AF are cleared. -/
-def Cmp.rflags : Cmp → Nat
-  | .unordered => 0x45
-  | .gt => 0x00
-  | .lt => 0x01
-  | .eq => 0x40
 
 /-- The denormal flag of a comparison: no NaN operand and some subnormal. -/
 def cmpDenormal (a b : Bits f) : Bool :=
@@ -303,18 +236,6 @@ def convert (src dst : Format) (rm : RoundingMode) (a : Bits src) : Bits dst × 
 /-- Integer to float (`cvtsi2ss`/`cvtsi2sd` and the unsigned sequences):
 round the integer; zero gives `+0`. -/
 def ofInt (n : Int) : Bits f × Flags := finite f rm n false
-
-/-- Truncation toward zero of a finite value. -/
-def truncate (v : Value f) : Int := if v.sign then -((-v.rat).floor) else v.rat.floor
-
-/-- Float to integer, specification form: truncate toward zero; `none`
-when the input is a NaN or infinite, or the truncated value is outside
-`[lo, hi]`. -/
-def toInt? (lo hi : Int) (a : Bits f) : Option Int :=
-  match decode a with
-  | .finite .. => let t := truncate f (decode a); if lo ≤ t ∧ t ≤ hi then some t else none
-  | _ => none
-
 /-- The `w`-bit integer indefinite value `0x80…0`. -/
 def intIndefinite (w : Nat) : BitVec w := BitVec.ofNat w (2 ^ (w - 1))
 

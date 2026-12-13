@@ -10,6 +10,9 @@ public import X86Float.Literal.Shortest
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # The printers through the public C parser
 

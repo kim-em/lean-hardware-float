@@ -11,6 +11,12 @@ public import X86Float.API
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+namespace X86Float.Literal
+export IEEEFloat.Literal (toBits)
+end X86Float.Literal
+-- END GENERATED ALIASES
+
 /-!
 # Public API: C floating constants
 
@@ -37,12 +43,6 @@ path where it applies, otherwise the exact quotient
 -/
 
 namespace X86Float
-
-/-- Round a literal's exact value to format `f`. -/
-def Literal.toBits (f : Format) (rm : RoundingMode) (l : Literal) : Bits f × Flags :=
-  match l.kind with
-  | .decimal => ofDecimal f rm l.mant l.exp
-  | .hex => ofHex f rm l.mant l.exp
 
 theorem DLit.toBits_eq (f : Format) (rm : RoundingMode) (l : DLit) :
     LitConv.DLit.toBits f rm l = l.toLiteral.toBits f rm := by

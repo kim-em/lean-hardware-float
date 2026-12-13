@@ -10,6 +10,9 @@ public import X86Float.Theory.RoundBasic
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Exact scaling
 

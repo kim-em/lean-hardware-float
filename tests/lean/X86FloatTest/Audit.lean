@@ -1,10 +1,14 @@
 import Lean
+import IEEEFloat
 import X86Float
+import X86Float.Legacy
+import AArch64Float
 
 /-!
 # Axiom and host-float audit
 
-For every declaration in a `X86Float.*` module:
+For every declaration in a module of the three libraries (`IEEEFloat.*`,
+`X86Float.*`, including `X86Float.Legacy`, and `AArch64Float.*`):
 * every declaration (theorem, definition or opaque) may depend only on
   `propext`, `Classical.choice` and `Quot.sound` (so in particular no
   `sorryAx`, which `sorry` and `admit` both elaborate to, and no new axioms);
@@ -42,14 +46,16 @@ partial def usesHostFloat (env : Environment) (start : Name) : Option Name := Id
 unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  let env ← importModules #[{ module := `X86Float }] {} (loadExts := true)
+  let env ← importModules #[{ module := `IEEEFloat }, { module := `X86Float },
+    { module := `X86Float.Legacy }, { module := `AArch64Float }] {} (loadExts := true)
   let mut bad := 0
   let mut nThms := 0
   let mut nDefs := 0
   for (n, ci) in env.constants.toList do
     let some mod := env.getModuleIdxFor? n | continue
     let modName := env.header.moduleNames[mod.toNat]!
-    if !(`X86Float).isPrefixOf modName then continue
+    if !(modName.getRoot == `X86Float || modName.getRoot == `IEEEFloat ||
+        modName.getRoot == `AArch64Float) then continue
     match ci with
     | .axiomInfo _ =>
       IO.println s!"FORBIDDEN axiom: {n}"; bad := bad + 1
@@ -70,5 +76,5 @@ unsafe def main : IO UInt32 := do
         IO.println s!"FORBIDDEN @[extern]: {n}"; bad := bad + 1
       if let some f := usesHostFloat env n then
         IO.println s!"FORBIDDEN host float {f} reachable from {n}"; bad := bad + 1
-  IO.println s!"audit: {nThms} theorems, {nDefs} other declarations, {bad} problems"
+  IO.println s!"audit: {nThms} theorems, {nDefs} other declarations, {bad} problems (IEEEFloat, X86Float, AArch64Float)"
   return if bad == 0 then 0 else 1

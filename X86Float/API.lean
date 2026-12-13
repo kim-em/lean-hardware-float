@@ -8,6 +8,9 @@ public import X86Float.Spec.Ops
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Public API: binary32 and binary64 on `BitVec 32` / `BitVec 64`
 

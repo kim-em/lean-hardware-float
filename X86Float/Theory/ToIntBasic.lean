@@ -9,6 +9,9 @@ public import X86Float.C
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Float to integer: the specification and x86 forms
 

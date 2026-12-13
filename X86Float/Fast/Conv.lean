@@ -8,6 +8,9 @@ public import X86Float.Fast.Add
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Fast conversions: between formats, and from integers
 

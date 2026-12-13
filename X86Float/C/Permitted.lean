@@ -9,6 +9,9 @@ public import X86Float.Theory.QuietNaN
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Results C permits
 

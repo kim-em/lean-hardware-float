@@ -2,16 +2,29 @@ name = "x86float"
 version = "0.1.0"
 license = "Apache-2.0"
 licenseFiles = ["LICENSE", "NOTICE"]
-defaultTargets = ["X86Float"]
+defaultTargets = ["IEEEFloat", "X86Float", "AArch64Float"]
 testDriver = "unittests"
 
 [leanOptions]
 autoImplicit = false
 relaxedAutoImplicit = false
 
-# The library.  Lean core and `Std` only.
+# The libraries.  Lean core and `Std` only.
+# The architecture-neutral core: formats, values, rounding, the generic
+# operations over an architecture `Policy`, literals, theory.
+[[lean_lib]]
+name = "IEEEFloat"
+
+# The x86-64 layer (SSE/SSE2, FMA3, MXCSR).  `import X86Float` exposes every
+# pre-split name; the core names are aliases of the `IEEEFloat` ones.
+# `X86Float.Legacy` (the frozen pre-split specification) is a second root.
 [[lean_lib]]
 name = "X86Float"
+roots = ["X86Float", "X86Float.Legacy"]
+
+# The AArch64 layer (milestone 11 onwards): a skeleton for now.
+[[lean_lib]]
+name = "AArch64Float"
 
 # Test support code (harnesses, oracles, fault injection).  Never imported
 # by the library.

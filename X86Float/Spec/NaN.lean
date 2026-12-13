@@ -8,6 +8,9 @@ public import X86Float.Spec.Round
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # NaN rules, by instruction family
 

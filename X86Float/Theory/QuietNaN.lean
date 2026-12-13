@@ -10,6 +10,9 @@ public import X86Float.C
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Arithmetic never produces a signalling NaN
 

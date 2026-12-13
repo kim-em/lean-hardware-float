@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Forbidden-construct audit.  Two parts:
+# Forbidden-construct audit of the three libraries (IEEEFloat, X86Float,
+# AArch64Float).  Two parts:
 #  1. a textual scan of the library sources for `sorry`, `admit`, `axiom`,
 #     `@[extern`, `implemented_by`, `native_decide` (which would pull in
 #     the compiler as a trusted component), and code-like uses of host
@@ -11,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
 pattern='\bsorry\b|\badmit\b|^\s*(private\s+|protected\s+)?axiom\b|@\[\s*extern|implemented_by|native_decide|\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
-if grep -rnE "$pattern" X86Float X86Float.lean --include='*.lean' | grep -vE '^\S+:\s*--'; then
+if grep -rnE "$pattern" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean' | grep -vE '^\S+:\s*--'; then
   echo "audit.sh: forbidden construct found in library sources (see above)"
   status=1
 fi

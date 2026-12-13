@@ -8,6 +8,9 @@ public import X86Float.Fast.Basic
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Fast square root
 

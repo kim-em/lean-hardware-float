@@ -4,80 +4,33 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
+public import IEEEFloat.Format
+
 @[expose] public section
 
-/-!
-# Binary floating-point formats
+/-! The pre-split module `X86Float.Format`: its architecture-neutral content is in `IEEEFloat.Format`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
-A format is given by its exponent width `e` and its precision `p`, where `p`
-*includes* the hidden bit (IEEE 754-2019 §3.3).  An encoding has
-`1 + e + (p - 1)` bits: the sign, the biased exponent and the trailing
-significand field.
--/
-
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 namespace X86Float
-
-/-- A binary interchange-style format: `e` exponent bits and precision `p`
-(including the hidden bit). -/
-structure Format where
-  /-- Exponent field width. -/
-  e : Nat
-  /-- Precision, including the hidden bit. -/
-  p : Nat
-deriving DecidableEq, Repr, Inhabited
-
-namespace Format
-
-/-- Well-formedness: `e ≥ 2` and `p ≥ 3`.  Three precision bits leave two
-fraction bits, enough for a quiet bit and a nonzero signalling payload. -/
-def WF (f : Format) : Prop := 2 ≤ f.e ∧ 3 ≤ f.p
-
-instance (f : Format) : Decidable f.WF := inferInstanceAs (Decidable (_ ∧ _))
-
-/-- Width of the trailing significand field. -/
-def fracBits (f : Format) : Nat := f.p - 1
-
-/-- Total width of an encoding. -/
-def width (f : Format) : Nat := 1 + f.e + f.fracBits
-
-/-- The exponent bias, `2^(e-1) - 1`. -/
-def bias (f : Format) : Nat := 2 ^ (f.e - 1) - 1
-
-/-- The all-ones biased exponent, used by infinities and NaNs. -/
-def maxBExp (f : Format) : Nat := 2 ^ f.e - 1
-
-/-- Largest unbiased exponent of a finite value. -/
-def emax (f : Format) : Int := f.bias
-
-/-- Smallest unbiased exponent of a normal value. -/
-def emin (f : Format) : Int := 1 - (f.bias : Int)
-
-/-- binary16 (IEEE half precision). -/
-def binary16 : Format := ⟨5, 11⟩
-/-- bfloat16. -/
-def bfloat16 : Format := ⟨8, 8⟩
-/-- binary32 (`float`). -/
-def binary32 : Format := ⟨8, 24⟩
-/-- binary64 (`double`). -/
-def binary64 : Format := ⟨11, 53⟩
-/-- binary128.  Specified, but never tested against hardware. -/
-def binary128 : Format := ⟨15, 113⟩
-
-/-- The smallest well-formed format: 64 encodings, every class present. -/
-def tiny33 : Format := ⟨3, 3⟩
-
-theorem binary32_width : binary32.width = 32 := rfl
-theorem binary64_width : binary64.width = 64 := rfl
-theorem binary16_width : binary16.width = 16 := rfl
-theorem bfloat16_width : bfloat16.width = 16 := rfl
-
-theorem binary32_wf : binary32.WF := by decide
-theorem binary64_wf : binary64.WF := by decide
-theorem binary16_wf : binary16.WF := by decide
-theorem bfloat16_wf : bfloat16.WF := by decide
-theorem binary128_wf : binary128.WF := by decide
-theorem tiny33_wf : tiny33.WF := by decide
-
-end Format
-
+export IEEEFloat (Format instDecidableEqFormat instInhabitedFormat instReprFormat)
 end X86Float
+namespace X86Float.Format
+export IEEEFloat.Format (WF bfloat16 bfloat16_wf bfloat16_width bias binary128 binary128_wf binary16)
+export IEEEFloat.Format (binary16_wf binary16_width binary32 binary32_wf binary32_width binary64 binary64_wf binary64_width)
+export IEEEFloat.Format (casesOn ctorIdx e emax emin fracBits instDecidableWF maxBExp)
+export IEEEFloat.Format (mk noConfusion noConfusionType p rec recOn tiny33 tiny33_wf)
+export IEEEFloat.Format (width)
+end X86Float.Format
+namespace X86Float.Format.mk
+export IEEEFloat.Format.mk (inj injEq noConfusion sizeOf_spec)
+end X86Float.Format.mk
+namespace X86Float.instDecidableEqFormat
+export IEEEFloat.instDecidableEqFormat (decEq)
+end X86Float.instDecidableEqFormat
+namespace X86Float.instInhabitedFormat
+export IEEEFloat.instInhabitedFormat (default)
+end X86Float.instInhabitedFormat
+namespace X86Float.instReprFormat
+export IEEEFloat.instReprFormat (repr)
+end X86Float.instReprFormat
+-- END GENERATED ALIASES

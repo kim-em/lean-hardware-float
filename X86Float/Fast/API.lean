@@ -16,6 +16,9 @@ public import X86Float.API
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Fast binary32 and binary64 operations on `BitVec`
 

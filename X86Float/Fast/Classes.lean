@@ -8,6 +8,9 @@ public import X86Float.Fast.Cmp
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED ALIASES
+
 /-!
 # Operand classes in `UInt64`, and exact results
 

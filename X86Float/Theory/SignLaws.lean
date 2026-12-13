@@ -8,6 +8,15 @@ public import X86Float.Theory.Identities
 
 @[expose] public section
 
+-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+namespace X86Float.RoundingMode
+export IEEEFloat.RoundingMode (swapDir swapDir_swapDir)
+end X86Float.RoundingMode
+namespace X86Float.Value
+export IEEEFloat.Value (flipSign)
+end X86Float.Value
+-- END GENERATED ALIASES
+
 /-!
 # Sign laws
 
@@ -28,27 +37,6 @@ namespace X86Float
 
 open Ref
 
-/-- Exchange the two directed modes `up` and `down`; the other modes are
-symmetric under negation. -/
-def RoundingMode.swapDir : RoundingMode → RoundingMode
-  | .up => .down
-  | .down => .up
-  | rm => rm
-
-theorem RoundingMode.swapDir_swapDir (rm : RoundingMode) : rm.swapDir.swapDir = rm := by
-  cases rm <;> rfl
-
-namespace Value
-
-variable {f : Format}
-
-/-- Flip the sign of a value. -/
-def flipSign : Value f → Value f
-  | finite s be m => finite (!s) be m
-  | inf s => inf (!s)
-  | nan s m => nan (!s) m
-
-end Value
 
 variable {f : Format}
 
