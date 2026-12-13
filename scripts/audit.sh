@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Forbidden-construct audit of the three libraries (IEEEFloat, X86Float,
-# AArch64Float).  Three parts:
+# AArch64Float).  Four parts:
 #  1. a textual scan of the library sources for `sorry`, `admit`, `axiom`,
 #     `@[extern`, `implemented_by`, `native_decide` (which would pull in
 #     the compiler as a trusted component), and code-like uses of host
@@ -17,7 +17,10 @@
 #     definition; every x86 method on a type that moved to the core is
 #     reachable by dot notation; and literal conversion is compiled through
 #     the Clinger fast path.  It must reject every name of
-#     tests/x86-names-bad.txt.
+#     tests/x86-names-bad.txt;
+#  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
+#     every definition that X86Float.Legacy.Frozen shares with the live code
+#     has its pre-split type and value (tests/frozen-foundation.txt).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
@@ -29,6 +32,9 @@ fi
 lake exe audit || status=1
 lake build X86Float >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-pre-split.txt || status=1
+# the encoding layer that X86Float.Legacy.Frozen shares with the live code
+# is the pre-split one
+lake env lean --run tests/lean/X86FloatTest/FrozenCheck.lean check tests/frozen-foundation.txt || status=1
 # the name check rejects names that do not elaborate (an equation lemma
 # index past the last one, a name that never existed)
 bad=$(lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-bad.txt) && {

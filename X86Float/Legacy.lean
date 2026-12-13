@@ -26,15 +26,20 @@ helper with the live x86 policy or the generic operations:
 * the x86 NaN rules: `quiet`, `defaultNaN`, `propagate`, `invalid`,
   `convertNaN` (pre-split `NaN.quiet`, `NaN.default`, `NaN.propagate`,
   `NaN.invalid`, `NaN.convert`), and `intIndefinite`;
+* rounding: `log2`, `roundToInt`, `quantumExp`, `maxQuantumExp`,
+  `maxFinite`, `overflowValue`, `isTiny`, `round`, `roundBits` (pre-split
+  `Rat'.log2`, `roundToInt`, `Format.quantumExp`, `Format.maxQuantumExp`,
+  `Value.maxFinite`, `overflowValue`, `isTiny`, `round`, `roundBits`);
 * the operation helpers: `sumZeroSign`, `finite`, `denormalFlag`, `inf`,
   `zero`, `sqrtCandidates`, `sqrtChoose`, `sqrtPos`, `truncate`, `toInt?`
   (pre-split `Spec.*`).
 
-What remains shared is the IEEE 754 foundation that the policy work did not
-touch: formats, `Value`, `decode`/`encode` and the `Bits` predicates,
-`Value.rat`, `round`/`roundBits`/`roundToInt`, `Rat'.log2` and
-`Format.quantumExp` (the declaration-list comparison of milestone 10 checks
-that those definitions are unchanged from the pre-split revision).
+What remains shared is the encoding layer: formats and their parameters,
+`Value`, `decode`/`encode`, `Value.rat` and the `Bits` field accessors and
+predicates.  `tests/lean/X86FloatTest/FrozenCheck.lean` (run by
+`scripts/audit.sh`) checks that every definition the frozen copies reach
+outside `Legacy.Frozen` has the type and value it had at the pre-split
+revision (`tests/frozen-foundation.txt`).
 
 `X86Float/Spec/Ops.lean` proves each current operation, the generic
 operation at `x86Policy`, equal to both copies for every format, rounding
@@ -225,6 +230,85 @@ def intIndefinite (w : Nat) : BitVec w := BitVec.ofNat w (2 ^ (w - 1))
 
 end
 
+/-! ## Frozen helpers: rounding (pre-split `X86Float/Spec/Round.lean`)
+
+Verbatim, except that `Format.quantumExp`/`maxQuantumExp` and `Rat'.log2`
+are called by their frozen names, and `Value.maxFinite` is frozen as
+`maxFinite`. -/
+
+section
+
+/-- `⌊log₂ a⌋` for `a > 0` (pre-split `Rat'.log2`). -/
+def log2 (a : Rat) : Int :=
+  let k : Int := (Nat.log2 a.num.toNat : Int) - (Nat.log2 a.den : Int)
+  if (2 : Rat) ^ k ≤ a then k else k - 1
+
+/-- Round a nonnegative rational to an integer in direction `rm` (pre-split
+`roundToInt`). -/
+def roundToInt (rm : RoundingMode) (neg : Bool) (x : Rat) : Nat :=
+  let t := x.floor.toNat
+  let r := x - t
+  match rm with
+  | .nearestEven =>
+    if r < 1/2 then t else if 1/2 < r then t + 1 else if t % 2 = 0 then t else t + 1
+  | .nearestAway => if r < 1/2 then t else t + 1
+  | .towardZero => t
+  | .up => if r = 0 || neg then t else t + 1
+  | .down => if r = 0 || !neg then t else t + 1
+  | .odd => if r = 0 || t % 2 = 1 then t else t + 1
+
+/-- Pre-split `Format.quantumExp`. -/
+def quantumExp (f : Format) (E : Int) : Int := max E f.emin - f.fracBits
+
+/-- Pre-split `Format.maxQuantumExp`. -/
+def maxQuantumExp (f : Format) : Int := f.emax - f.fracBits
+
+/-- Pre-split `Value.maxFinite`. -/
+def maxFinite (f : Format) (s : Bool) : Value f := .finite s (f.maxBExp - 1) (2 ^ f.fracBits - 1)
+
+/-- The result of an overflow, by direction (pre-split `overflowValue`). -/
+def overflowValue (f : Format) (rm : RoundingMode) (neg : Bool) : Value f :=
+  match rm with
+  | .nearestEven | .nearestAway => .inf neg
+  | .towardZero | .odd => maxFinite f neg
+  | .up => if neg then maxFinite f true else .inf false
+  | .down => if neg then .inf true else maxFinite f false
+
+/-- Tininess after rounding (pre-split `isTiny`). -/
+def isTiny (f : Format) (rm : RoundingMode) (q : Rat) : Bool :=
+  let neg := decide (q < 0)
+  let a := if neg then -q else q
+  let Qu := log2 a - f.fracBits
+  let mu := roundToInt rm neg (a / (2 : Rat) ^ Qu)
+  decide ((mu : Rat) * (2 : Rat) ^ Qu < (2 : Rat) ^ f.emin)
+
+/-- Round a rational to format `f` (pre-split `round`). -/
+def round (f : Format) (rm : RoundingMode) (q : Rat) : Value f × Flags :=
+  if q = 0 then (Value.zero false, {}) else
+  let neg := decide (q < 0)
+  let a := if neg then -q else q
+  let Q := quantumExp f (log2 a)
+  let m := roundToInt rm neg (a / (2 : Rat) ^ Q)
+  let inexact := decide ((m : Rat) * (2 : Rat) ^ Q ≠ a)
+  -- a carry out of the top bit moves to the next binade
+  let (m, Q) := if m = 2 ^ f.p then (2 ^ f.fracBits, Q + 1) else (m, Q)
+  if maxQuantumExp f < Q then
+    (overflowValue f rm neg, { overflow := true, precision := true })
+  else
+    let fl : Flags := { precision := inexact, underflow := inexact && isTiny f rm q }
+    if m < 2 ^ f.fracBits then
+      -- zero or subnormal: the quantum is the subnormal quantum
+      (.finite neg 0 m, fl)
+    else
+      (.finite neg (Q - (f.emin - f.fracBits) + 1).toNat (m - 2 ^ f.fracBits), fl)
+
+/-- Round, then encode (pre-split `roundBits`). -/
+def roundBits (f : Format) (rm : RoundingMode) (q : Rat) : Bits f × Flags :=
+  let (v, fl) := round f rm q
+  (encode v, fl)
+
+end
+
 /-! ## Frozen helpers: the operations (pre-split `Spec.*`) -/
 
 section
@@ -257,8 +341,8 @@ def sqrtChoose (x : Rat) (Q : Int) : Rat × Bool :=
   (r, exact)
 
 def sqrtPos (x : Rat) : Bits f × Flags :=
-  let E := Int.fdiv (Rat'.log2 x) 2
-  let (r, exact) := sqrtChoose rm x (f.quantumExp E)
+  let E := Int.fdiv (log2 x) 2
+  let (r, exact) := sqrtChoose rm x (quantumExp f E)
   let tiny := decide ((sqrtChoose rm x (E - f.fracBits)).1 < (2 : Rat) ^ f.emin)
   ((roundBits f rm r).1, { precision := !exact, underflow := !exact && tiny })
 
