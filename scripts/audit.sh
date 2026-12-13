@@ -7,7 +7,11 @@
 #     `Float`/`Float32` (the Lean-level check below is authoritative);
 #  2. `lake exe audit`, which checks the axioms of every declaration (so an
 #     admitted definition is caught too) and that no
-#     definition reaches host floating point.
+#     definition reaches host floating point;
+#  3. the name check (tests/lean/X86FloatTest/NameCheck.lean): every name
+#     `import X86Float` exposed before the core was split out into
+#     `IEEEFloat` (tests/x86-names-pre-split.txt) still resolves, as a
+#     declaration or as an alias of the core declaration.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
@@ -17,4 +21,6 @@ if grep -rnE "$pattern" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64F
   status=1
 fi
 lake exe audit || status=1
+lake build X86Float >/dev/null
+lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-pre-split.txt || status=1
 exit $status

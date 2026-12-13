@@ -40,11 +40,19 @@ open X86Float
 #eval C.Double.fmin F64.defaultNaN 0x3FF0000000000000#64     -- C11 Annex F view
 ```
 
-The layers:
+The package has three libraries:
+
+| Library | What |
+|---|---|
+| `IEEEFloat` | architecture-neutral IEEE 754 binary arithmetic: formats, encodings, rounding (generic in the tininess rule), the operations generic in an architecture `Policy`, literals and printing, and the theory that does not depend on an architecture |
+| `X86Float` | x86-64 SSE: `x86Policy`, the specification, reference and fast implementations, MXCSR, the API and the C view; `import X86Float` also exposes every `IEEEFloat` name it exposed before the split under its old `X86Float` name |
+| `AArch64Float` | AArch64 (A64): a skeleton, importing `IEEEFloat` |
+
+The layers of `X86Float`:
 
 | Layer | Where | What |
 |---|---|---|
-| Specification | `X86Float/Spec/` | `round` over `Rat` in six modes; every operation, NaN rule and flag (`docs/SPEC.md`) |
+| Specification | `IEEEFloat/Spec/`, `IEEEFloat/Policy.lean`, `X86Float/Spec/` | `round` over `Rat` in six modes; every operation, generic in a `Policy`, and its x86 instance; NaN rules and flags (`docs/SPEC.md`) |
 | API | `X86Float/API.lean`, `APIEnv.lean`, `APIHalf.lean` | `F32`/`F64` (and `F16`/`BF16`) on `BitVec`, defined as the specification |
 | Reference and fast implementations | `X86Float/Ref/`, `X86Float/Fast/` | proved equal to the specification; the API runs the fast code through proved `@[csimp]` lemmas |
 | Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
@@ -59,9 +67,10 @@ AMD Zen 4 hardware agrees.
 ## Building and testing
 
 ```bash
-lake build                      # the library
+lake build                      # the libraries (IEEEFloat, X86Float, AArch64Float)
 lake test                       # unit and exhaustive tests
-./scripts/audit.sh              # no sorry/axiom/extern/implemented_by/host floats
+./scripts/audit.sh              # no sorry/axiom/extern/implemented_by/host floats; pre-split names resolve
+./scripts/gen-aliases.sh        # regenerate the X86Float aliases of IEEEFloat names
 make -C tests/hw                # hardware driver (x86-64 only)
 lake build hwdiff seqdiff && ./scripts/hw-tests.sh ci   # hardware differential tests
 ./scripts/fault-injection.sh    # each harness must catch broken models

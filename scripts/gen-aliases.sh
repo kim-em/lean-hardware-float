@@ -4,8 +4,9 @@
 # (tests/x86-names-pre-split.txt) and now lives in `IEEEFloat` gets an
 # `export` in the X86Float module that used to define it, between the
 # `BEGIN/END GENERATED ALIASES` markers.  Run after changing which
-# declarations live in the core; `lake exe namecheck` (part of `lake test`
-# through scripts/audit.sh) checks that every pre-split name still resolves.
+# declarations live in the core; scripts/audit.sh (the name check,
+# tests/lean/X86FloatTest/NameCheck.lean) checks that every pre-split name
+# still resolves, and CI checks that the generated blocks are current.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lake build IEEEFloat >/dev/null

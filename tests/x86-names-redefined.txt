@@ -1,2 +1,10 @@
 # Pre-split X86Float names defined in the x86 layer although an IEEEFloat name
 # with the same suffix exists (never aliased).
+X86Float.Spec.add
+X86Float.Spec.sub
+X86Float.Spec.mul
+X86Float.Spec.div
+X86Float.Spec.sqrt
+X86Float.Spec.fma
+X86Float.Spec.convert
+X86Float.Spec.ofInt

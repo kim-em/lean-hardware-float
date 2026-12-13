@@ -19,7 +19,8 @@ theorems of `IEEEFloat.Theory.PolicyIndependence` apply to x86 and any
 lawful policy that differs from it only in its NaN rules; for example
 (`add_x86_indep`), x86 addition with the NaN rules replaced by any lawful
 `N` gives the same bits and flags on non-NaN operands whenever the x86
-result is not a NaN.
+result is not a NaN; likewise `sub`, `mul`, `div`, `sqrt`, `fma`
+(`sub_x86_indep`, …) and `convert` (`convert_x86_indep`).
 -/
 
 namespace X86Float
@@ -37,5 +38,46 @@ theorem add_x86_indep {f : Format} (hf : f.WF) (rm : RoundingMode) (N : IEEEFloa
     (hr : (Spec.add f rm a b).1.isNaN = false) :
     IEEEFloat.Spec.add { x86Policy with nan := N } f rm a b = Spec.add f rm a b :=
   IEEEFloat.Spec.add_withNaN x86Policy N x86Policy_nan_lawful hN hf a b ha hb hr
+
+/-- x86 `sub` does not depend on the NaN rules (as `add_x86_indep`). -/
+theorem sub_x86_indep {f : Format} (hf : f.WF) (rm : RoundingMode) (N : IEEEFloat.NaNRules)
+    (hN : N.Lawful) (a b : Bits f) (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hr : (Spec.sub f rm a b).1.isNaN = false) :
+    IEEEFloat.Spec.sub { x86Policy with nan := N } f rm a b = Spec.sub f rm a b :=
+  IEEEFloat.Spec.sub_withNaN x86Policy N x86Policy_nan_lawful hN hf a b ha hb hr
+
+/-- x86 `mul` does not depend on the NaN rules (as `add_x86_indep`). -/
+theorem mul_x86_indep {f : Format} (hf : f.WF) (rm : RoundingMode) (N : IEEEFloat.NaNRules)
+    (hN : N.Lawful) (a b : Bits f) (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hr : (Spec.mul f rm a b).1.isNaN = false) :
+    IEEEFloat.Spec.mul { x86Policy with nan := N } f rm a b = Spec.mul f rm a b :=
+  IEEEFloat.Spec.mul_withNaN x86Policy N x86Policy_nan_lawful hN hf a b ha hb hr
+
+/-- x86 `div` does not depend on the NaN rules (as `add_x86_indep`). -/
+theorem div_x86_indep {f : Format} (hf : f.WF) (rm : RoundingMode) (N : IEEEFloat.NaNRules)
+    (hN : N.Lawful) (a b : Bits f) (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hr : (Spec.div f rm a b).1.isNaN = false) :
+    IEEEFloat.Spec.div { x86Policy with nan := N } f rm a b = Spec.div f rm a b :=
+  IEEEFloat.Spec.div_withNaN x86Policy N x86Policy_nan_lawful hN hf a b ha hb hr
+
+/-- x86 `sqrt` does not depend on the NaN rules (as `add_x86_indep`). -/
+theorem sqrt_x86_indep {f : Format} (hf : f.WF) (rm : RoundingMode) (N : IEEEFloat.NaNRules)
+    (hN : N.Lawful) (a : Bits f) (ha : a.isNaN = false)
+    (hr : (Spec.sqrt f rm a).1.isNaN = false) :
+    IEEEFloat.Spec.sqrt { x86Policy with nan := N } f rm a = Spec.sqrt f rm a :=
+  IEEEFloat.Spec.sqrt_withNaN x86Policy N x86Policy_nan_lawful hN hf a ha hr
+
+/-- x86 `fma` does not depend on the NaN rules (as `add_x86_indep`). -/
+theorem fma_x86_indep {f : Format} (hf : f.WF) (rm : RoundingMode) (N : IEEEFloat.NaNRules)
+    (hN : N.Lawful) (x y z : Bits f) (hx : x.isNaN = false) (hy : y.isNaN = false)
+    (hz : z.isNaN = false) (hr : (Spec.fma f rm x y z).1.isNaN = false) :
+    IEEEFloat.Spec.fma { x86Policy with nan := N } f rm x y z = Spec.fma f rm x y z :=
+  IEEEFloat.Spec.fma_withNaN x86Policy N x86Policy_nan_lawful hN hf x y z hx hy hz hr
+
+/-- x86 `convert` of a non-NaN operand does not depend on the NaN rules. -/
+theorem convert_x86_indep {src dst : Format} (hsrc : src.WF) (rm : RoundingMode)
+    (N : IEEEFloat.NaNRules) (a : Bits src) (ha : a.isNaN = false) :
+    IEEEFloat.Spec.convert { x86Policy with nan := N } rm src dst a = Spec.convert src dst rm a :=
+  IEEEFloat.Spec.convert_withNaN x86Policy N hsrc a ha
 
 end X86Float
