@@ -48,9 +48,10 @@ Proved `@[csimp]` lemmas make the compiled API run faster code. `#eval` and
 compiled programs are quick, and proofs still see the specification.
 
 Above these sit two more layers. One defines C's `double` and `float`
-operations on each architecture and proves they meet C11 Annex F. The other
-proves that the instruction sequences compilers emit for them, like
-`(uint64_t) d` on x86, compute the same results.
+operations on each architecture and proves that their results are ones C11
+Annex F permits. The other proves that the instruction sequences compilers
+emit for them, like `fabs` as an `andpd` with a mask on x86, compute the same
+results.
 
 ```
                   IEEEFloat  (architecture-neutral core)
