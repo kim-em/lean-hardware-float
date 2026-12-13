@@ -22,6 +22,10 @@
  *   sweep <op> <fpcr> <start> <count> <pre> [<fpsr_in>]
  *              "S <count>" then count binary 16-byte records (little-endian,
  *              as tests/hw/driver.c), or a single U/E line
+ *   sweep2 <op> <fpcr> <start> <count> <pre> [<fpsr_in>]
+ *              as sweep, over operand pairs: index i runs a = i & FFFF,
+ *              b = (i >> 16) & FFFF (every pair of half operands for
+ *              i < 2^32)
  *   selfcheck  run the built-in known-answer cases ("K ..." lines)
  *
  * Every reply line is flushed at once, so a client may keep the driver on a
@@ -469,10 +473,12 @@ static void sweep_emit(uint64_t r, uint32_t fpsr, uint32_t status) {
 }
 
 static void sweep(const struct entry *e, uint64_t fpcr, uint64_t start, uint64_t count,
-                  uint64_t pre, uint64_t fpsr_in) {
+                  uint64_t pre, uint64_t fpsr_in, int pair) {
   sweep_k = 0;
   for (uint64_t i = 0; i < count; i++) {
-    struct outcome o = execute(e, fpcr, start + i, 0, 0, fpsr_in, pre);
+    uint64_t x = start + i;
+    struct outcome o = pair ? execute(e, fpcr, x & 0xFFFF, (x >> 16) & 0xFFFF, 0, fpsr_in, pre)
+                            : execute(e, fpcr, x, 0, 0, fpsr_in, pre);
     if (o.st != ST_OK && o.st != ST_FAULT) {
       /* validated before the loop, so only a readback or restore failure
        * gets here; the stream is cut short, which a client sees as EOF */
@@ -810,20 +816,21 @@ int main(int argc, char **argv) {
       fflush(stdout);
       continue;
     }
-    if (strcmp(op, "sweep") == 0) {
-      /* sweep <op> <fpcr> <start> <count> <pre> [<fpsr_in>] */
+    if (strcmp(op, "sweep") == 0 || strcmp(op, "sweep2") == 0) {
+      /* sweep[2] <op> <fpcr> <start> <count> <pre> [<fpsr_in>] */
+      int pair = op[5] == '2';
       uint64_t v[6] = { 0 };
-      if (n < 6 || n > 7 || !parse_all(tok, 2, n, v)) { reply("E bad-args %s\n", "sweep"); continue; }
+      if (n < 6 || n > 7 || !parse_all(tok, 2, n, v)) { reply("E bad-args %s\n", op); continue; }
       const struct entry *se = lookup(tok[1]);
       if (!se) { reply("E unknown-op %s\n", tok[1]); continue; }
       uint64_t sfpcr = v[0], start = v[1], count = v[2], spre = v[3], sfpsr = n == 7 ? v[4] : 0;
-      if (count && start + (count - 1) < start) { reply("E bad-args %s\n", "sweep"); continue; }
+      if (count && start + (count - 1) < start) { reply("E bad-args %s\n", op); continue; }
       struct outcome chk;
       memset(&chk, 0, sizeof chk);
       if (validate(se, sfpcr, sfpsr, &chk)) { print_outcome(se, &chk); continue; }
       printf("S %llx\n", (unsigned long long)count);
       fflush(stdout);
-      sweep(se, sfpcr, start, count, spre, sfpsr);
+      sweep(se, sfpcr, start, count, spre, sfpsr, pair);
       fflush(stdout);
       continue;
     }
