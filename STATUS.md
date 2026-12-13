@@ -244,9 +244,11 @@ Non-module files may import it as before.
 - The x86 C lemmas `convertEval_permitted`, `BinOp.permitted_iff`,
   `UnOp.permitted_iff`, `fmaPermitted_iff`, `convertPermitted_iff` and
   `ConvertPermitted.congr` keep their pre-split explicit arguments; the
-  format well-formedness the core needs is a trailing argument filled by
-  `assumption` or `decide` (automatic at `binary32`/`binary64`; pass it, or
-  have `hf : f.WF` in context, for a variable format). The core statements
+  format well-formedness the core needs is a trailing instance argument
+  `[f.IsWF]` (`IEEEFloat.Format.IsWF`), found for every named format, so at
+  `binary16`/`binary32`/`binary64` the lemmas apply directly and as `simp`
+  rules as before; for a variable format with `hf : f.WF`, write
+  `haveI : f.IsWF := ⟨hf⟩`. The core statements
   against the target-independent reference are
   `IEEEFloat.C.BinOp.permitted_iff_ref` and the other `…permitted_iff_ref`.
 - DAZ and FTZ stay in `X86Float.Env`/`EnvOps` with the same API;

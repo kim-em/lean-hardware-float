@@ -78,6 +78,20 @@ theorem bfloat16_wf : bfloat16.WF := by decide
 theorem binary128_wf : binary128.WF := by decide
 theorem tiny33_wf : tiny33.WF := by decide
 
+/-- Well-formedness as a class, so that a lemma assuming it is found by
+instance resolution, by direct application and as a `simp` rule alike.
+Every named format is an instance; for a variable format with `hf : f.WF`,
+use `haveI : f.IsWF := ⟨hf⟩`. -/
+class IsWF (f : Format) : Prop where
+  wf : f.WF
+
+instance : IsWF binary16 := ⟨binary16_wf⟩
+instance : IsWF bfloat16 := ⟨bfloat16_wf⟩
+instance : IsWF binary32 := ⟨binary32_wf⟩
+instance : IsWF binary64 := ⟨binary64_wf⟩
+instance : IsWF binary128 := ⟨binary128_wf⟩
+instance : IsWF tiny33 := ⟨tiny33_wf⟩
+
 end Format
 
 end IEEEFloat

@@ -131,6 +131,35 @@ example (a : Bits Format.binary64) (r : Bits Format.binary32) :=
 example (a : Bits Format.binary64) :=
   X86Float.C.convertEval_permitted Format.binary64 Format.binary32 Format.binary32_wf a
 example {f : Format} (hf : f.WF) (op : X86Float.C.BinOp) (a b r : Bits f) :=
+  haveI : f.IsWF := ⟨hf⟩
   X86Float.C.BinOp.permitted_iff op a b r
+-- and as `simp` rules at the concrete formats
+example (op : X86Float.C.BinOp) (a b r : Bits Format.binary64)
+    (h : if (a.isSNaN || b.isSNaN) then True
+      else if op.zeroTie a b then r = a ∨ r = b
+      else if (X86Float.C.BinOp.eval Format.binary64 op a b).isNaN then r.isQNaN = true
+      else r = X86Float.C.BinOp.eval Format.binary64 op a b) :
+    X86Float.C.BinOp.Permitted op a b r := by
+  simpa only [X86Float.C.BinOp.permitted_iff] using h
+example (op : X86Float.C.UnOp) (a r : Bits Format.binary32)
+    (h : X86Float.C.UnOp.Permitted op a r) :
+    if a.isSNaN then True
+      else if op.isExact then r = X86Float.C.UnOp.eval Format.binary32 op a
+      else if (X86Float.C.UnOp.eval Format.binary32 op a).isNaN then r.isQNaN = true
+      else r = X86Float.C.UnOp.eval Format.binary32 op a := by
+  simpa only [X86Float.C.UnOp.permitted_iff] using h
+example (x y z r : Bits Format.binary16)
+    (h : X86Float.C.FmaPermitted x y z r) :
+    if (x.isSNaN || y.isSNaN || z.isSNaN) then True
+      else if (X86Float.C.fmaEval Format.binary16 x y z).isNaN then r.isQNaN = true
+      else r = X86Float.C.fmaEval Format.binary16 x y z := by
+  simpa only [X86Float.C.fmaPermitted_iff] using h
+example (a : Bits Format.binary64) (r : Bits Format.binary32)
+    (h : X86Float.C.ConvertPermitted Format.binary64 Format.binary32 a r) :
+    if a.isSNaN then True
+      else if h : Format.binary64 = Format.binary32 then r = h ▸ a
+      else if (X86Float.C.convertEval Format.binary64 Format.binary32 a).isNaN then r.isQNaN = true
+      else r = X86Float.C.convertEval Format.binary64 Format.binary32 a := by
+  simpa only [X86Float.C.convertPermitted_iff] using h
 
 end X86FloatTest.ModuleUse
