@@ -18,6 +18,9 @@
 #     reachable by dot notation; and literal conversion is compiled through
 #     the Clinger fast path.  It must reject every name of
 #     tests/x86-names-bad.txt;
+#     The AArch64 counterpart (tests/lean/X86FloatTest/A64CsimpCheck.lean):
+#     every C-view wrapper over the A64 API is compiled through the
+#     reference implementation's `@[csimp]` hooks;
 #  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
 #     every definition that X86Float.Legacy.Frozen shares with the live code
 #     has its pre-split type and value (tests/frozen-foundation.txt).
@@ -32,6 +35,10 @@ fi
 lake exe audit || status=1
 lake build X86Float >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-pre-split.txt || status=1
+# the compiled AArch64 C view reaches the reference (or fast) implementation
+# through the API's `@[csimp]` hooks, never the specification
+lake build AArch64Float >/dev/null
+lake env lean --run tests/lean/X86FloatTest/A64CsimpCheck.lean || status=1
 # the encoding layer that X86Float.Legacy.Frozen shares with the live code
 # is the pre-split one
 lake env lean --run tests/lean/X86FloatTest/FrozenCheck.lean check tests/frozen-foundation.txt || status=1
