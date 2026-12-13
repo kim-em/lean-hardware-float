@@ -12,6 +12,7 @@ public import IEEEFloat.Fast.Add
 public import IEEEFloat.Fast.Basic
 public import IEEEFloat.Fast.Core
 public import IEEEFloat.Fast.CoreWith
+public import IEEEFloat.Fast.Div
 public import IEEEFloat.Fast.Log2
 public import IEEEFloat.Fast.Mul
 public import IEEEFloat.Fast.Round
