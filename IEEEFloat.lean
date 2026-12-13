@@ -14,7 +14,9 @@ public import IEEEFloat.Fast.Classes
 public import IEEEFloat.Fast.Cmp
 public import IEEEFloat.Fast.Core
 public import IEEEFloat.Fast.CoreWith
+public import IEEEFloat.Fast.Div
 public import IEEEFloat.Fast.Log2
+public import IEEEFloat.Fast.Mul
 public import IEEEFloat.Fast.Round
 public import IEEEFloat.Fast.RoundP
 public import IEEEFloat.Fast.RtoArith

@@ -140,11 +140,6 @@ otherwise. -/
 section
 variable {f : Format}
 
-theorem sig_pos_of_nz (s : Bool) (be m : Nat) (h : be ≠ 0 ∨ m ≠ 0) :
-    0 < (Value.finite s be m : Value f).sig := by
-  have := Nat.two_pow_pos f.fracBits
-  unfold Value.sig; split <;> omega
-
 /-- Ordering by `(bexp, frac)` orders the exponents and significands. -/
 theorem order_facts (s1 s2 : Bool) (be1 m1 be2 m2 : Nat) (hm1 : m1 < 2 ^ f.fracBits)
     (hm2 : m2 < 2 ^ f.fracBits) (hord : be2 < be1 ∨ (be1 = be2 ∧ m2 ≤ m1)) :
