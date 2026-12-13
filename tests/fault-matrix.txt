@@ -96,14 +96,14 @@ a64-ref | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-r
 # `fabs`, which must keep it exactly.
 a64-c | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-c
 # A64 bfcvt against the independent FPConvertBF oracle (lake test block
-# `a64-bfcvt`: the compiled API, its trap form, Ref and Spec, each of which
-# must detect the fault on its own; and the exhaustive harness `a64bfcvt
-# spec` on two slices).  bfcvt has one operand, so no `swap`; `flag` flips
+# a64-bfcvt: the compiled API, its trap form, Ref and Spec, each of which
+# must detect the fault on its own; and the exhaustive harness a64bfcvt
+# spec on two slices).  bfcvt has one operand, so no swap; flag flips
 # IXC, in the A64 FPSR layout.  Slice hi: the largest finites rounded
 # toward zero (finite inexact results), infinity and the first NaNs (no
 # zero results).  Slice edge: the last positive subnormals and the first
 # NaNs under FZ and DN (flushed +0 with IDC, default NaNs; no finite
-# nonzero result, so no `ulp`).
+# nonzero result, so no ulp).
 a64-bfcvt | ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-bfcvt
 a64bfcvt-hi | ulp nan flag | .lake/build/bin/a64bfcvt spec --fpcr c00000 --start 0x7F7F0000 --count 0x20000 --shards 4 --max-report 3
 a64bfcvt-edge | nan flag zerosign | .lake/build/bin/a64bfcvt spec --inputs edge --fpcr 3000000 --start 0x7F0000 --count 0x20000 --shards 4 --max-report 3
@@ -121,7 +121,7 @@ a64hw-api | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model api -
 a64hw-env | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model ref --n 200 --envs all --quiet
 a64hw-kat | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model kat --no-corpus --n 0 --quiet
 a64hw-host | swap ulp zerosign | .lake/build/bin/a64hwdiff --model host --n 2000 --quiet
-# The same two slices of bfcvt on the hardware (`a64bfcvt hw`, the driver
+# The same two slices of bfcvt on the hardware (a64bfcvt hw, the driver
 # tests/hw/a64, FEAT_BF16; the arm64 CI job), the fault applied to the
 # predictions (the oracle on every operand, the API on every 16th).
 a64bfcvt-hw-hi | ulp nan flag | .lake/build/bin/a64bfcvt hw --fpcr c00000 --start 0x7F7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
