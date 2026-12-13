@@ -115,6 +115,13 @@ Non-module files may import it as before.
     default-environment result with its flags, e.g.
     `F64.addEnv Env.default a b = .ok (F64.add a b) (F64.addWith .nearestEven a b).2`.
 
+## In progress
+
+- AArch64 (PLAN.md milestones 10–16). The A64 hardware test driver
+  (`tests/hw/a64`, `scripts/a64-hw-tests.sh`) is in place, and its
+  self-check confirms the AArch64 rules on a Graviton4 (Neoverse V2). The
+  Lean AArch64 layer is not available yet.
+
 ## Waiting on
 
 - End-to-end consumer checks (PLAN.md, Consumer requirements: masked

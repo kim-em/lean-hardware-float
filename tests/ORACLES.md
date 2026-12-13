@@ -11,19 +11,26 @@ binary16 and bfloat16 have no SSE arithmetic; there the NaN rules are
 checked against the `tests/half` oracle, whose hardware part runs them
 through the binary32 SSE instructions and F16C.
 
-| Oracle | Result bits (non-NaN) | NaN payloads | Zero signs | Sticky flags | Integer indefinite | `comis*`/`ucomis*` ZF/PF/CF | Fault outcome | Environments |
-|---|---|---|---|---|---|---|---|---|
-| Hardware (`tests/hw`, real instructions) | yes | yes | yes | all six | yes | yes (and OF/SF/AF = 0) | yes: trap taken, destination unwritten, MXCSR at fault | every MXCSR setting |
-| Hardware, consumer sequences (`tests/hw/seq.S`, `seqdiff`) | yes, against the Lean sequence (`X86Float/Consumer`) | yes | yes | all six, against the Lean sequence | yes | n/a | | the four rounding-control settings, masked, no FTZ/DAZ |
-| Known answers (`katModel`, hand-derived from the SDM) | yes | yes | yes | all six | yes | yes | yes: trap taken, destination (including RFLAGS) unwritten, flags at fault | default, unmask-ie, ftz, ftz-unmask-ue (only the listed cases) |
-| Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only |
-| Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes |
-| Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding |
-| Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ |
-| `strtod`/`strtof` (literal parsing, `tests/literals`) | yes | n/a | yes | overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) |
-| glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) |
-| binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes |
-| … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes |
+The AArch64 column says how each oracle applies to the A64 profile.  Its
+architecture-specific behaviour (NaN selection and payloads, the default
+NaN, saturated integers, `fmin`/`fminnm`, `NZCV`, `AHP`, flushing and
+tininess) is checked only against AArch64 hardware: the row *Hardware,
+AArch64* below, whose cells read as for the x86 row with A64 registers.
+
+| Oracle | Result bits (non-NaN) | NaN payloads | Zero signs | Sticky flags | Integer indefinite | `comis*`/`ucomis*` ZF/PF/CF | Fault outcome | Environments | AArch64 |
+|---|---|---|---|---|---|---|---|---|---|
+| Hardware (`tests/hw`, real instructions) | yes | yes | yes | all six | yes | yes (and OF/SF/AF = 0) | yes: trap taken, destination unwritten, MXCSR at fault | every MXCSR setting | n/a (x86 instructions); see *Hardware, AArch64* |
+| Hardware, consumer sequences (`tests/hw/seq.S`, `seqdiff`) | yes, against the Lean sequence (`X86Float/Consumer`) | yes | yes | all six, against the Lean sequence | yes | n/a | | the four rounding-control settings, masked, no FTZ/DAZ | not run on AArch64 yet |
+| Known answers (`katModel`, hand-derived from the SDM) | yes | yes | yes | all six | yes | yes | yes: trap taken, destination (including RFLAGS) unwritten, flags at fault | default, unmask-ie, ftz, ftz-unmask-ue (only the listed cases) | n/a (SDM cases); the A64 known answers are the driver self-check, `a64float-hw --selfcheck`, hand-derived from the Arm ARM (see *AArch64 hardware* below) |
+| Hardware, AArch64 (`tests/hw/a64`, real A64 instructions) | yes | yes | yes | all six cumulative flags (`IOC DZC OFC UFC IXC IDC`), as accumulated onto a supplied starting FPSR | yes: the saturated integer, and the zero-extension of a `W` write | `NZCV` of `fcmp`/`fcmpe` (in place of the x86 triple) | yes, where the FPCR trap enables stick: trap taken, destination (`v0`, `x0` or `NZCV`) unwritten, FPSR at the trap; otherwise reported as unsupported, never as a pass | every FPCR setting of `RMode FZ FZ16 DN AHP` and the trap enables, with `AH FIZ NEP` = 0 | yes: the hardware oracle for AArch64 (Integer column: saturated values; flags column: FPSR; comparison column: `NZCV`) |
+| Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only | not run on AArch64 yet |
+| Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes | not run on AArch64 yet |
+| Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding | not run on AArch64 yet |
+| Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ | not run on AArch64 yet |
+| `strtod`/`strtof` (literal parsing, `tests/literals`) | yes | n/a | yes | overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet |
+| glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) | not run on AArch64 yet |
+| binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet |
+| … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet |
 
 Notes:
 
@@ -317,6 +324,66 @@ Notes:
     5.7 core-hours with the oracle stream on the same host), so the 76
     nightly sweeps are about 300–430 core-hours, 9 or 10 sweeps (about
     2.2 core-hours per shard of 24) a night.
+* **AArch64 hardware.** The driver (`tests/hw/a64/driver.c`,
+  `tests/hw/a64/ops.S`, built to `.lake/hw/a64float-hw` by
+  `scripts/a64-hw-tests.sh`; protocol in `tests/hw/a64/README.md`)
+  executes exactly one A64 instruction per command: the arithmetic,
+  `fsqrt`, `fnmul`, the four fused forms, `fneg`/`fabs`,
+  `fmin`/`fmax`/`fminnm`/`fmaxnm` and `fcmp`/`fcmpe` at H, S and D;
+  `fcvt` between H, S and D; `scvtf`/`ucvtf` from W and X to H, S, D; the
+  ten float-to-integer conversions from H, S, D to W and X; `bfcvt`.
+  - FPCR is written explicitly before each instruction (with `AH`, `FIZ`
+    and `NEP` clear; a request that sets them is rejected) and read back:
+    `AH`/`FIZ`/`NEP` must read 0 and `RMode FZ FZ16 DN AHP` must read as
+    written, else the reply is an error, never a result.  FPSR is loaded
+    from the command (default 0) and read immediately after the
+    instruction; the caller's FPCR and FPSR are restored and checked.
+  - Compared: the whole 64-bit destination (`d0` for floating-point
+    results, so the zeroing above an H or S write is seen; `x0` for
+    integer results, so the zero-extension of a `W` write is seen; for
+    `fcmp`/`fcmpe` the 4-bit `NZCV`), and the whole FPSR.
+  - Feature gating per encoding, from `AT_HWCAP`/`AT_HWCAP2`: half
+    arithmetic, half compares, half-source integer conversions and
+    `scvtf`/`ucvtf` to half need `FEAT_FP16` (`fphp`); `bfcvt` needs
+    `FEAT_BF16`; `fcvt` between H, S and D needs only `FEAT_FP`, so it and
+    `AHP` run everywhere.  A missing feature skips only its encodings,
+    with a notice on stderr and the reply `U no-fp16`/`U no-bf16`, which
+    a harness must count as not covered.  The encodings needing
+    `FEAT_FP16`/`FEAT_BF16` are `.inst` words, and every build
+    disassembles the stubs (`tests/hw/a64/check-encodings.sh`) to check
+    that the stubs are exactly the 133 ops and that each holds the
+    instruction its name says.  `FEAT_FP` is a prerequisite (checked first;
+    exit 2 without it); only little-endian builds are accepted.
+  - Protocol robustness: every reply is flushed; tokens must be complete
+    hex numbers and the field count exact, else `E bad-args` and nothing
+    runs; a sweep is framed by an `S <count>` line before its records.
+  - Trapped exceptions: at startup the driver writes each trap enable
+    (`IOE DZE OFE UFE IXE IDE`) and keeps those that read back set.  A
+    request for a trap enable that does not stick is answered `U traps`
+    (unsupported), not run, and never counted as a pass.  Where traps
+    stick, a trap is reported as `F <reg> <dest> <fpsr> <cause>` with the
+    destination read from the signal frame (it is preloaded, so a write
+    is visible).  A SIGFPE counts only if a stub is active, `si_code` is
+    a floating-point code and the saved PC is the stub's instruction;
+    any other SIGFPE is fatal (exit 4).  SIGFPE is explicitly unblocked.  Graviton4 (Neoverse V2, `MIDR_EL1` `0x410fd4f1`):
+    no trap enable sticks, so trapping is untested there.
+  - The driver pins itself (`sched_setaffinity`) to the CPU it starts on,
+    and every run records that CPU's `MIDR_EL1` (implementer, part, variant, revision),
+    `AT_HWCAP`/`AT_HWCAP2` and the decoded `fp fphp asimdhp bf16 afp`
+    bits, and the trap-enable mask (`cpu`, and on stderr at startup).
+  - The known-answer self-check (`--selfcheck`, 89 cases: NaN selection
+    and the fused order, `0 × ∞ + qNaN`, `fmin`/`fminnm`, saturating and
+    rounding conversions, `FZ`/`FZ16` flushing, tininess before rounding,
+    `DN`, `fneg`/`fabs` of signalling NaNs, `AHP`, `fcvt` NaN widening and
+    narrowing, `NZCV`, `bfcvt`, overflow, accumulation onto a nonzero
+    FPSR, four trap cases, and the restoration of a nonzero caller
+    FPCR/FPSR) has its expected values worked out by hand
+    from the Arm ARM pseudocode; it compares result and FPSR exactly (for
+    trap cases, the unwritten destination and the `si_code`).  On
+    Graviton4 all 85 non-trap cases pass and the 4 trap cases are
+    unsupported.
+  - The Lean harness for AArch64 (PLAN.md milestone 12) is not written
+    yet; until then the driver is checked only by its self-check.
 * **Known answers.** A few dozen hardware cases, each worked out by hand
   from the Intel SDM, with full outcomes.  They exercise the comparator on
   NaN payloads, flags and trap outcomes independently of the library's
