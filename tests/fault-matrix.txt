@@ -84,3 +84,24 @@ seqdiff | swap ulp nan flag zerosign | .lake/build/bin/seqdiff --n 200 --seed 1 
 a64-kat | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-kat
 a64-examples | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-examples
 a64-tiny | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-tiny --no-a64-fused
+# The A64 reference implementation and the compiled A64 API against the
+# A64 specification (lake test block `a64-ref`; the fault acts on Ref and the API).
+a64-ref | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-ref
+# A64 hardware differential tests (`a64hwdiff`, needs the A64 driver
+# tests/hw/a64 on an AArch64 host: the arm64 CI job).  One line per model,
+# each must detect every applicable fault on its own: the reference
+# implementation, the specification and the compiled API (whole destination
+# and FPSR, so all five), the same reference model under every FPCR control
+# setting that needs no traps, the known answers and bit examples (all
+# five), and the host Float/Float32 of Lean (non-NaN result bits only, so no
+# `nan` and no `flag`).
+a64hw-ref | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model ref --n 2000 --quiet
+a64hw-spec | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model spec --n 500 --quiet
+a64hw-api | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model api --n 500 --quiet
+a64hw-env | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model ref --n 200 --envs all --quiet
+a64hw-kat | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model kat --no-corpus --n 0 --quiet
+a64hw-host | swap ulp zerosign | .lake/build/bin/a64hwdiff --model host --n 2000 --quiet
+# TestFloat with tininess before rounding against the A64 specification and
+# the A64 reference implementation (NaN payloads excluded, so no `nan`).
+testfloat-a64 | swap ulp flag zerosign | .lake/build/bin/testfloat --arch a64 --modes near_even --sample 2000 --quiet
+testfloat-a64-ref | swap ulp flag zerosign | .lake/build/bin/testfloat --arch a64 --model ref --modes near_even --sample 2000 --quiet

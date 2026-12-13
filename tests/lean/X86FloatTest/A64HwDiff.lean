@@ -1,0 +1,226 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+import X86FloatTest.A64HwModels
+import X86FloatTest.A64Gen
+
+/-!
+# A64 hardware differential testing harness (`a64hwdiff`)
+
+The AArch64 counterpart of `X86FloatTest.HwDiff`: each selected op of
+`tests/hw/a64` is run on the corpus (`corpusCmdsA`), on the model's extra
+commands (the known answers, for model `kat`) and on seeded random operands,
+under each selected FPCR setting, and every reply is compared with the
+model: the whole 64-bit destination and the whole FPSR (or, for model
+`host`, the non-NaN result only).  Commands run in batches through the
+driver, one process per batch, so the harness needs only the driver binary
+on the machine under test.
+
+A `U` reply (the machine cannot run the command: a trap enable that does
+not stick, a missing `FEAT_FP16`/`FEAT_BF16`) is counted as `uncovered`,
+never as a check; ops the CPU cannot run are skipped with a notice.
+
+Exit status of `a64hwdiff`:
+* `0`: every check agreed;
+* `1`: the run completed and found model mismatches (and nothing else went
+  wrong): the only status that counts as a detected fault;
+* `2`: bad command line;
+* `3`: infrastructure error (driver missing or crashed, error replies,
+  malformed replies, other I/O errors);
+* `4`: an explicitly requested op or setting got no checks, or nothing at
+  all was checked.
+-/
+namespace X86FloatTest.A64
+
+open X86FloatTest
+
+/-- Named FPCR settings (`AH`, `FIZ`, `NEP` clear).  `all` selects the
+settings that need no trap support. -/
+def envTable : List (String × Nat) := [
+  ("default", 0), ("rp", 0x400000), ("rm", 0x800000), ("rz", 0xC00000),
+  ("fz", 0x1000000), ("fz16", 0x80000), ("dn", 0x2000000), ("ahp", 0x4000000),
+  ("fz-fz16", 0x1080000), ("fz-dn", 0x3000000), ("dn-ahp", 0x6000000),
+  ("fz-rm", 0x1800000), ("fz-fz16-dn-ahp-rz", 0x7C80000),
+  -- trap enables: answered `U traps` where they do not stick
+  ("ioe", 0x100), ("dze", 0x200), ("ofe", 0x400), ("ufe", 0x800), ("ixe", 0x1000),
+  ("ide", 0x8000), ("fz-ufe", 0x1000800), ("fz-ide-ioe", 0x1008100)]
+
+def nonTrapEnvs : List (String × Nat) := envTable.filter fun (_, v) => v &&& 0x9F00 == 0
+
+/-- A registered model. -/
+structure ModelEntry where
+  model : AOp → Cmd → Option Expect
+  /-- Commands the model supplies itself, for an op (independent of the
+  selected settings). -/
+  extraCmds : AOp → Array Cmd := fun _ => #[]
+
+def models : List (String × ModelEntry) :=
+  [("spec", { model := specModel }), ("ref", { model := refModel }),
+   ("api", { model := ApiModel.model }), ("host", { model := hostModel }),
+   ("kat", { model := katModel, extraCmds := katCmds })]
+
+structure Config where
+  modelName : String := "ref"
+  fault : FaultKind := .none
+  n : Nat := 10000
+  seed : UInt64 := 1
+  ops : Option (List String) := none
+  envs : List (String × Nat) := [("default", 0)]
+  envsExplicit : Bool := false
+  driver : System.FilePath := defaultDriver
+  maxReport : Nat := 10
+  corpus : Bool := true
+  batch : Nat := 100000
+  quiet : Bool := false
+  /-- Random commands with a random nonzero starting FPSR (`randFpsr`). -/
+  fpsrIn : Bool := true
+
+structure Tally where
+  checked : Nat := 0
+  skipped : Nat := 0
+  uncovered : Nat := 0
+  failures : Nat := 0
+  errors : Nat := 0
+  log : Array String := #[]
+
+def Tally.add (s t : Tally) : Tally :=
+  { checked := s.checked + t.checked, skipped := s.skipped + t.skipped,
+    uncovered := s.uncovered + t.uncovered, failures := s.failures + t.failures,
+    errors := s.errors + t.errors }
+
+/-- The model's expectation under fault `k`. -/
+def faulted (k : FaultKind) (m : AOp → Cmd → Option Expect) (op : AOp) (c : Cmd) : Option Expect :=
+  let (a, b) := faultOperands k op.name c.a c.b
+  (m op { c with a := a, b := b }).map (applyFaultE k op c.fpcr)
+
+/-- Run one op in one setting (`extra` commands included). -/
+def runOpEnv (cfg : Config) (entry : ModelEntry) (op : AOp) (env : String × Nat)
+    (extra : Array Cmd) : IO Tally := do
+  let mut cmds : Array Cmd := (if cfg.corpus then corpusCmdsA op env.2 else #[]) ++ extra
+  let mut g := Rng.ofSeed (Rng.deriveSeed cfg.seed s!"{op.name}/{env.1}")
+  let mut t : Tally := {}
+  let mut reported := 0
+  let mut remaining := cfg.n
+  let mut first := true
+  while first || remaining > 0 || cmds.size > 0 do
+    first := false
+    let k := min remaining (cfg.batch - min cfg.batch cmds.size)
+    for _ in [0:k] do
+      let ((a, b, c), g') := randOperandsA op g
+      let (s, g'') := if cfg.fpsrIn then randFpsr g' else (0, g')
+      g := g''
+      cmds := cmds.push ⟨op.name, env.2, a, b, c, s⟩
+    remaining := remaining - k
+    if cmds.isEmpty then break
+    let outs ← runBatch cfg.driver cmds
+    for i in [0:cmds.size] do
+      let cmd := cmds[i]!
+      match outs[i]! with
+      | .err msg =>
+        t := { t with errors := t.errors + 1 }
+        if t.errors ≤ cfg.maxReport then
+          t := { t with log := t.log.push s!"DRIVER ERROR [{cmd.render}] env={env.1}: {msg}" }
+      | .unsupported _ => t := { t with uncovered := t.uncovered + 1 }
+      | o =>
+        match faulted cfg.fault entry.model op cmd with
+        | none => t := { t with skipped := t.skipped + 1 }
+        | some e =>
+          t := { t with checked := t.checked + 1 }
+          if !agrees op e o then
+            t := { t with failures := t.failures + 1 }
+            if reported < cfg.maxReport then
+              reported := reported + 1
+              t := { t with log := t.log.push s!"MISMATCH [{cmd.render}] seed={cfg.seed} \
+                env={env.1}: hardware {o}, model {e}" }
+    cmds := #[]
+  return t
+
+def run (cfg : Config) : IO UInt32 := do
+  let some entry := models.lookup cfg.modelName
+    | IO.eprintln s!"unknown model {cfg.modelName}"; return 2
+  let cpu ← cpuInfo cfg.driver
+  let avail ← supportedOps cfg.driver
+  IO.println s!"cpu: {cpu}"
+  IO.println s!"traps: {toHex (← trapMask cfg.driver)}"
+  IO.println s!"model={cfg.modelName} fault={cfg.fault.name} seed={cfg.seed} n={cfg.n} \
+    envs={",".intercalate (cfg.envs.map (·.1))}"
+  let mut jobs : Array (AOp × (String × Nat) × Task (Except IO.Error Tally)) := #[]
+  for op in opTable do
+    if let some sel := cfg.ops then
+      if !sel.contains op.name then continue
+    if !avail.contains op.name then
+      IO.println s!"NOTICE: {op.name} not supported on this CPU, skipped"
+      continue
+    let mut firstEnv := true
+    for env in cfg.envs do
+      let extra := if firstEnv then entry.extraCmds op else #[]
+      firstEnv := false
+      let task ← IO.asTask (runOpEnv cfg entry op env extra) (prio := .dedicated)
+      jobs := jobs.push (op, env, task)
+  let mut total : Tally := {}
+  let mut cells : List (String × String × Tally) := []
+  for (op, env, task) in jobs do
+    let t ← IO.ofExcept task.get
+    for l in t.log do IO.println l
+    cells := (op.name, env.1, t) :: cells
+    if !cfg.quiet && (t.checked > 0 || t.uncovered > 0) then
+      IO.println s!"{op.name} {env.1}: checked={t.checked} skipped={t.skipped} \
+        uncovered={t.uncovered} failures={t.failures}"
+    total := total.add t
+  IO.println s!"TOTAL checked={total.checked} skipped={total.skipped} uncovered={total.uncovered} \
+    failures={total.failures} errors={total.errors}"
+  if total.errors > 0 then
+    IO.println s!"ERROR: {total.errors} driver error replies"
+    return 3
+  -- explicitly selected ops (or settings) that got no checks at all
+  let checkedWhere (p : String × String × Tally → Bool) :=
+    cells.any fun c => p c && c.2.2.checked > 0
+  let mut missing : List String := []
+  if let some ops := cfg.ops then
+    missing := missing ++ ops.filter fun o => cells.any (·.1 == o) && !checkedWhere (·.1 == o)
+  if cfg.envsExplicit then
+    missing := missing ++ (cfg.envs.map (·.1)).filter fun e =>
+      !checkedWhere (·.2.1 == e) && !(cells.any fun c => c.2.1 == e && c.2.2.uncovered > 0)
+  if !missing.isEmpty then
+    IO.println s!"UNSUPPORTED: model {cfg.modelName} checked nothing for: {", ".intercalate missing}"
+    return 4
+  if total.checked == 0 then
+    IO.println "ERROR: nothing was checked"
+    return 4
+  return if total.failures == 0 then 0 else 1
+
+def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :=
+  match args with
+  | [] => .ok cfg
+  | "--model" :: v :: r => parseArgs r { cfg with modelName := v }
+  | "--fault" :: v :: r => match FaultKind.ofString? v with
+    | some k => parseArgs r { cfg with fault := k }
+    | none => .error s!"unknown fault {v}"
+  | "--n" :: v :: r => match v.toNat? with
+    | some n => parseArgs r { cfg with n := n }
+    | none => .error s!"bad --n {v}"
+  | "--seed" :: v :: r => match v.toNat? with
+    | some n => parseArgs r { cfg with seed := n.toUInt64 }
+    | none => .error s!"bad --seed {v}"
+  | "--batch" :: v :: r => match v.toNat? with
+    | some n => if n == 0 then .error "bad --batch 0" else parseArgs r { cfg with batch := n }
+    | none => .error s!"bad --batch {v}"
+  | "--ops" :: v :: r =>
+    let names := v.splitOn ","
+    match names.find? (fun n => (findOp? n).isNone) with
+    | some bad => .error s!"unknown op {bad}"
+    | none => parseArgs r { cfg with ops := some names }
+  | "--envs" :: v :: r =>
+    let names := v.splitOn ","
+    let names := if names == ["all"] then nonTrapEnvs.map (·.1) else names
+    match names.mapM (fun n => (envTable.lookup n).map (n, ·)) with
+    | some es => parseArgs r { cfg with envs := es, envsExplicit := true }
+    | none => .error s!"unknown setting in {v}"
+  | "--driver" :: v :: r => parseArgs r { cfg with driver := v }
+  | "--no-corpus" :: r => parseArgs r { cfg with corpus := false }
+  | "--no-fpsr-in" :: r => parseArgs r { cfg with fpsrIn := false }
+  | "--quiet" :: r => parseArgs r { cfg with quiet := true }
+  | a :: _ => .error s!"unknown argument {a}"
+
+end X86FloatTest.A64

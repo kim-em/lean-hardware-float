@@ -212,7 +212,7 @@ def testFused (T : Tables) : M Unit := do
 /-- Is `name` a selector of a block of this module (`a64-fadd`, …), rather
 than of another A64 block or of the whole (`a64-tiny`)? -/
 def isInner (name : String) : Bool :=
-  name.startsWith "a64-" && !["a64-tiny", "a64-kat", "a64-examples", "a64-traps"].contains name
+  name.startsWith "a64-" && !["a64-tiny", "a64-kat", "a64-examples", "a64-traps", "a64-ref"].contains name
 
 /-- Should `a64-tiny` run under the selection `only`? -/
 def selected (only : Option (List String)) : Bool :=

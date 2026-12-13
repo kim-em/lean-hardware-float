@@ -8,7 +8,30 @@
 # (MIDR_EL1, HWCAPs, trap support) and runs the driver's built-in
 # known-answer self-check, derived by hand from the Arm ARM.  Exits nonzero
 # on any failure.  Must run on an AArch64 Linux machine.
+#
+# Usage: a64-hw-tests.sh [selfcheck|ci|nightly]
+#   selfcheck (default): the checks above only;
+#   ci, nightly: then the hardware differential tests through the Lean
+#   harness (`lake exe a64hwdiff`, tests/lean/X86FloatTest/A64HwDiff.lean):
+#   the reference implementation (model `ref`) in FPCR = 0 and the three
+#   directed rounding modes, the compiled public API (`api`, which runs the
+#   reference implementation through @[csimp]), the specification (`spec`),
+#   Lean's host Float/Float32 (`host`, FPCR = 0, non-NaN results), the
+#   known answers and bit examples (`kat`), and `ref` under every FPCR
+#   control setting that needs no trap support (`--envs all`).  Every run
+#   also checks the corpus (tests/lean/X86FloatTest/A64Gen.lean).
+#   Sample budget per op and setting: ci n=200000 for ref (8*10^5 per op
+#   over the four rounding modes); nightly n=10^7 for ref in FPCR = 0 (PLAN.md's
+#   10^7 random inputs per op; until the fast implementation of milestone 13
+#   this is too slow for every push).
 set -euo pipefail
+mode=${1:-selfcheck}
+case "$mode" in
+  selfcheck) ;;
+  ci) n=200000; nspec=20000; napi=50000; nhost=200000; nenv=20000 ;;
+  nightly) n=10000000; nspec=1000000; napi=1000000; nhost=10000000; nenv=200000 ;;
+  *) echo "usage: $0 [selfcheck|ci|nightly]"; exit 2 ;;
+esac
 cd "$(dirname "$0")/.."
 if [[ $(uname -m) != aarch64 ]]; then
   echo "a64-hw-tests: needs an AArch64 Linux host (this is $(uname -m))" >&2
@@ -50,3 +73,23 @@ echo "a64-hw-tests: protocol checks passed"
 echo cpu | "$drv"
 echo traps | "$drv"
 "$drv" --selfcheck
+[[ $mode == selfcheck ]] && exit 0
+
+seed=${SEED:-$(date +%s)}
+echo "seed=$seed (replay with SEED=$seed $0 $mode)"
+lake build -q a64hwdiff
+hw=.lake/build/bin/a64hwdiff
+st=0
+run() { echo "== a64hwdiff $*"; "$hw" --seed "$seed" --quiet "$@" || st=1; }
+if [[ $mode == nightly ]]; then
+  run --model ref --n "$n" --envs default
+  run --model ref --n 1000000 --envs rp,rm,rz
+else
+  run --model ref --n "$n" --envs default,rp,rm,rz
+fi
+run --model api --n "$napi" --envs default,rp,rm,rz
+run --model spec --n "$nspec" --envs default,rp,rm,rz
+run --model host --n "$nhost"
+run --model kat --no-corpus --n 0
+run --model ref --n "$nenv" --envs all
+exit $st
