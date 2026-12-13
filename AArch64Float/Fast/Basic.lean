@@ -6,6 +6,7 @@ module
 
 public import AArch64Float.Ref
 public import IEEEFloat.Fast.Add
+public import IEEEFloat.Fast.Cmp
 
 @[expose] public section
 
@@ -158,23 +159,147 @@ theorem fnmsub_eq_ref (n m a : Bits f) : fnmsub f env n m a = Ref.fnmsub f env n
 
 /-! ## min and max -/
 
-@[inline] def fmin (a b : Bits f) : Bits f × Flags := Ref.fmin f env a b
-@[inline] def fmax (a b : Bits f) : Bits f × Flags := Ref.fmax f env a b
-@[inline] def fminnm (a b : Bits f) : Bits f × Flags := Ref.fminnm f env a b
-@[inline] def fmaxnm (a b : Bits f) : Bits f × Flags := Ref.fmaxnm f env a b
+/-- `FPMin`/`FPMax` (`max`): on finite nonzero operands that input flushing
+leaves alone, the integer comparison of the encodings (`cmpU`) and the
+policy's rounding of the selected operand (`roundCoreWith`, exact except for
+the tininess of a subnormal); otherwise the reference. -/
+@[inline] def minMax (max : Bool) (a b : Bits f) : Bits f × Flags :=
+  if IEEEFloat.Fast.Good f then
+    let C := IEEEFloat.Fast.Consts.of f
+    if IEEEFloat.Fast.fastGuard2 (a64P env) f C (toU a) (toU b) then
+      let c := IEEEFloat.Fast.cmpU C (toU a) (toU b)
+      let r := if (bif max then c == .gt else c == .lt) then toU a else toU b
+      out f (IEEEFloat.Fast.roundCoreWith C (a64P env).tininess (a64P env).exactTinyUnderflow
+        ((a64P env).flushOutput f) env.mode (IEEEFloat.Fast.signU C r)
+        (IEEEFloat.Fast.sigU C (IEEEFloat.Fast.bexpU C r) (IEEEFloat.Fast.fracU C r))
+        (IEEEFloat.Fast.qexpU C (IEEEFloat.Fast.bexpU C r)))
+    else Ref.minMax f env max a b
+  else Ref.minMax f env max a b
 
-theorem fmin_eq_ref (a b : Bits f) : fmin f env a b = Ref.fmin f env a b := rfl
-theorem fmax_eq_ref (a b : Bits f) : fmax f env a b = Ref.fmax f env a b := rfl
-theorem fminnm_eq_ref (a b : Bits f) : fminnm f env a b = Ref.fminnm f env a b := rfl
-theorem fmaxnm_eq_ref (a b : Bits f) : fmaxnm f env a b = Ref.fmaxnm f env a b := rfl
+/-- The selected operand's rounding, on the fast path. -/
+theorem minMax_sel (hf : IEEEFloat.Fast.Good f) (a : Bits f)
+    (h : IEEEFloat.Fast.finNZ (IEEEFloat.Fast.Consts.of f)
+      (IEEEFloat.Fast.bexpU (IEEEFloat.Fast.Consts.of f) a.toNat.toUInt64)
+      (IEEEFloat.Fast.fracU (IEEEFloat.Fast.Consts.of f) a.toNat.toUInt64) = true) :
+    (decode a).isInf = false ∧ (decode a).isZero = false ∧ (decode a).sig ≠ 0 ∧
+    out f (IEEEFloat.Fast.roundCoreWith (IEEEFloat.Fast.Consts.of f) (a64P env).tininess
+        (a64P env).exactTinyUnderflow ((a64P env).flushOutput f) env.mode
+        (IEEEFloat.Fast.signU (IEEEFloat.Fast.Consts.of f) (toU a))
+        (IEEEFloat.Fast.sigU (IEEEFloat.Fast.Consts.of f) (IEEEFloat.Fast.bexpU (IEEEFloat.Fast.Consts.of f) (toU a))
+          (IEEEFloat.Fast.fracU (IEEEFloat.Fast.Consts.of f) (toU a)))
+        (IEEEFloat.Fast.qexpU (IEEEFloat.Fast.Consts.of f) (IEEEFloat.Fast.bexpU (IEEEFloat.Fast.Consts.of f) (toU a)))) =
+      IEEEFloat.Ref.roundBitsP (aarch64Policy env) f env.mode (decode a).sign (decode a).sig 1 (decode a).qexp := by
+  obtain ⟨hd, -, hz⟩ := IEEEFloat.Fast.finNZ_spec hf a h
+  refine ⟨by rw [hd]; rfl, by rw [hd]; exact IEEEFloat.Fast.isZero_finite_nz hz, ?_, ?_⟩
+  · rw [hd]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> omega
+  rw [out_eq]; simp only [toU]
+  rw [IEEEFloat.Fast.signU_eq hf, ← IEEEFloat.Fast.sign_decode a]
+  exact IEEEFloat.Fast.roundCoreWith_fin (a64P env) hf env.mode _ a hd hz
+
+theorem minMax_eq_ref (max : Bool) (a b : Bits f) : minMax f env max a b = Ref.minMax f env max a b := by
+  unfold minMax
+  split
+  · rename_i hf
+    simp only
+    split
+    · rename_i hg
+      have hg' := hg
+      simp only [IEEEFloat.Fast.fastGuard2, Bool.and_eq_true] at hg'
+      obtain ⟨⟨h1, h2⟩, h3, h4⟩ := hg'
+      obtain ⟨hda, -, -⟩ := IEEEFloat.Fast.finNZ_spec hf a h1
+      obtain ⟨hdb, -, -⟩ := IEEEFloat.Fast.finNZ_spec hf b h2
+      simp only [Ref.minMax]
+      rw [IEEEFloat.Fast.unpack2_keep (aarch64Policy env) _ a b
+        (IEEEFloat.Fast.keep_of_unflushed (aarch64Policy env) hf a h3)
+        (IEEEFloat.Fast.keep_of_unflushed (aarch64Policy env) hf b h4)]
+      rw [(aarch64Policy_nan_lawful env).nan2_none a b (IEEEFloat.Fast.isNaN_of_finite hda)
+        (IEEEFloat.Fast.isNaN_of_finite hdb)]
+      simp only [Ref.minMaxCore]
+      have hc : IEEEFloat.Fast.cmpU (IEEEFloat.Fast.Consts.of f) (toU a) (toU b) = Ref.cmp f a b :=
+        IEEEFloat.Fast.cmpU_eq hf a b
+      rw [hc]
+      by_cases hs : (bif max then Ref.cmp f a b == .gt else Ref.cmp f a b == .lt) = true
+      · rw [if_pos hs, if_pos hs]
+        obtain ⟨hi, hz, h0, he⟩ := minMax_sel f env hf a h1
+        simp only [hi, hz, h0, Bool.false_eq_true, ite_false]; exact he
+      · rw [if_neg hs, if_neg hs]
+        obtain ⟨hi, hz, h0, he⟩ := minMax_sel f env hf b h2
+        simp only [hi, hz, h0, Bool.false_eq_true, ite_false]; exact he
+    · rfl
+  · rfl
+
+@[inline] def fmin (a b : Bits f) : Bits f × Flags := minMax f env false a b
+@[inline] def fmax (a b : Bits f) : Bits f × Flags := minMax f env true a b
+
+/-- `FPMinNum`/`FPMaxNum`: a lone quiet NaN becomes `+∞` (min) or `−∞`
+(max), then `FPMin`/`FPMax`. -/
+@[inline] def minMaxNum (max : Bool) (a b : Bits f) : Bits f × Flags :=
+  let a' := if a.isQNaN && !b.isQNaN then IEEEFloat.Spec.inf f max else a
+  let b' := if !a.isQNaN && b.isQNaN then IEEEFloat.Spec.inf f max else b
+  minMax f env max a' b'
+
+@[inline] def fminnm (a b : Bits f) : Bits f × Flags := minMaxNum f env false a b
+@[inline] def fmaxnm (a b : Bits f) : Bits f × Flags := minMaxNum f env true a b
+
+theorem fmin_eq_ref (a b : Bits f) : fmin f env a b = Ref.fmin f env a b := minMax_eq_ref ..
+theorem fmax_eq_ref (a b : Bits f) : fmax f env a b = Ref.fmax f env a b := minMax_eq_ref ..
+theorem fminnm_eq_ref (a b : Bits f) : fminnm f env a b = Ref.fminnm f env a b := by
+  simp only [fminnm, Ref.fminnm, minMaxNum, Ref.minMaxNum, minMax_eq_ref]
+theorem fmaxnm_eq_ref (a b : Bits f) : fmaxnm f env a b = Ref.fmaxnm f env a b := by
+  simp only [fmaxnm, Ref.fmaxnm, minMaxNum, Ref.minMaxNum, minMax_eq_ref]
 
 /-! ## Comparisons -/
 
-@[inline] def fcmp (a b : Bits f) : BitVec 4 × Flags := Ref.fcmp f env a b
-@[inline] def fcmpe (a b : Bits f) : BitVec 4 × Flags := Ref.fcmpe f env a b
+/-- `FPCompare`: when input flushing leaves both operands alone, the
+integer comparison of the encodings and the invalid rule in `UInt64`. -/
+@[inline] def compare (signalNaNs : Bool) (a b : Bits f) : BitVec 4 × Flags :=
+  if IEEEFloat.Fast.Good f then
+    let C := IEEEFloat.Fast.Consts.of f
+    if ((a64P env).flushInput f).isNone ||
+        (!IEEEFloat.Fast.isSubU C (toU a) && !IEEEFloat.Fast.isSubU C (toU b)) then
+      (Spec.nzcv (IEEEFloat.Fast.cmpU C (toU a) (toU b)),
+        { invalid := if signalNaNs then IEEEFloat.Fast.isNaNU C (toU a) || IEEEFloat.Fast.isNaNU C (toU b)
+            else IEEEFloat.Fast.isSNaNU C (toU a) || IEEEFloat.Fast.isSNaNU C (toU b) })
+    else Ref.compare f env signalNaNs a b
+  else Ref.compare f env signalNaNs a b
 
-theorem fcmp_eq_ref (a b : Bits f) : fcmp f env a b = Ref.fcmp f env a b := rfl
-theorem fcmpe_eq_ref (a b : Bits f) : fcmpe f env a b = Ref.fcmpe f env a b := rfl
+theorem compare_eq_ref (signalNaNs : Bool) (a b : Bits f) :
+    compare f env signalNaNs a b = Ref.compare f env signalNaNs a b := by
+  unfold compare
+  split
+  · rename_i hf
+    simp only
+    split
+    · rename_i hg
+      have keep : ∀ x : Bits f, ((a64P env).flushInput f).isNone = true ∨
+          IEEEFloat.Fast.isSubU (IEEEFloat.Fast.Consts.of f) (toU x) = false →
+          (aarch64Policy env).flushInput f = none ∨ x.isSubnormal = false := by
+        intro x hx
+        rcases hx with hx | hx
+        · left; exact Option.isNone_iff_eq_none.1 hx
+        · right; rw [← IEEEFloat.Fast.isSubU_eq hf]; exact hx
+      simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at hg
+      have ka : (aarch64Policy env).flushInput f = none ∨ a.isSubnormal = false := by
+        rcases hg with h | h
+        · exact keep a (Or.inl h)
+        · exact keep a (Or.inr h.1)
+      have kb : (aarch64Policy env).flushInput f = none ∨ b.isSubnormal = false := by
+        rcases hg with h | h
+        · exact keep b (Or.inl h)
+        · exact keep b (Or.inr h.2)
+      unfold Ref.compare
+      rw [IEEEFloat.Fast.unpack2_keep _ _ a b ka kb]
+      simp only [toU, IEEEFloat.Fast.cmpU_eq hf, IEEEFloat.Fast.isNaNU_eq hf,
+        IEEEFloat.Fast.isSNaNU_eq hf, IEEEFloat.Spec.cmpFlags]
+      cases signalNaNs <;> rfl
+    · rfl
+  · rfl
+
+@[inline] def fcmp (a b : Bits f) : BitVec 4 × Flags := compare f env false a b
+@[inline] def fcmpe (a b : Bits f) : BitVec 4 × Flags := compare f env true a b
+
+theorem fcmp_eq_ref (a b : Bits f) : fcmp f env a b = Ref.fcmp f env a b := compare_eq_ref ..
+theorem fcmpe_eq_ref (a b : Bits f) : fcmpe f env a b = Ref.fcmpe f env a b := compare_eq_ref ..
 
 @[inline] def eq (a b : Bits f) : Bool × Flags := let r := fcmp f env a b; (r.1 == 0b0110, r.2)
 @[inline] def lt (a b : Bits f) : Bool × Flags := let r := fcmpe f env a b; (r.1 == 0b1000, r.2)

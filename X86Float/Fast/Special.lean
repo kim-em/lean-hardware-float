@@ -5,10 +5,29 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Fast.Basic
+public import IEEEFloat.Fast.Classes
 
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Fast.isNaNU.eq_1
+  have := @IEEEFloat.Fast.isSNaNU.eq_1
+  have := @IEEEFloat.Fast.qbitU.eq_1
+  have := @IEEEFloat.Fast.quietU.eq_1
+  trivial
+namespace X86Float.Fast
+export IEEEFloat.Fast (isNaNU isNaNU_eq isSNaNU isSNaNU_eq qbitU qbitU_toNat quietU isNaNU.eq_1)
+export IEEEFloat.Fast (isSNaNU.eq_1 qbitU.eq_1 quietU.eq_1)
+end X86Float.Fast
+/-! `eq_def` of moved non-recursive definitions, as before the split: the
+statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
+change what `unfold` does in importing modules.) -/
+theorem X86Float.Fast.isNaNU.eq_def : type_of% @IEEEFloat.Fast.isNaNU.eq_1 := @IEEEFloat.Fast.isNaNU.eq_1
+theorem X86Float.Fast.isSNaNU.eq_def : type_of% @IEEEFloat.Fast.isSNaNU.eq_1 := @IEEEFloat.Fast.isSNaNU.eq_1
+theorem X86Float.Fast.qbitU.eq_def : type_of% @IEEEFloat.Fast.qbitU.eq_1 := @IEEEFloat.Fast.qbitU.eq_1
+theorem X86Float.Fast.quietU.eq_def : type_of% @IEEEFloat.Fast.quietU.eq_1 := @IEEEFloat.Fast.quietU.eq_1
 -- END GENERATED ALIASES
 
 /-!
@@ -16,17 +35,13 @@ public import X86Float.Fast.Basic
 
 `nan2U` / `nan1U` / `nan3U` compute `NaN.propagate` (the first NaN operand,
 quieted; invalid iff some operand is signalling) on `UInt64` encodings, and
-`defNaNU` is the default NaN.
+`defNaNU` is the x86 default NaN.  The NaN tests and quieting themselves
+(`isNaNU`, `isSNaNU`, `quietU`) are the core's (`IEEEFloat.Fast.Classes`).
 -/
 
 namespace X86Float
 namespace Fast
 
-/-- The quiet bit `2^(fb-1)`. -/
-@[inline] def qbitU (C : Consts) : UInt64 := C.hidden >>> 1
-@[inline] def isNaNU (C : Consts) (u : UInt64) : Bool := bexpU C u == C.maxBE && fracU C u != 0
-@[inline] def isSNaNU (C : Consts) (u : UInt64) : Bool := isNaNU C u && fracU C u < qbitU C
-@[inline] def quietU (C : Consts) (u : UInt64) : UInt64 := u ||| qbitU C
 /-- The default NaN. -/
 @[inline] def defNaNU (C : Consts) : UInt64 := C.signBit + C.infBits + qbitU C
 
@@ -40,52 +55,6 @@ namespace Fast
 
 section
 variable {f : Format}
-
-theorem qbitU_toNat (hf : Good f) : (qbitU (Consts.of f)).toNat = Value.quietBit f := by
-  unfold qbitU Value.quietBit
-  rw [UInt64.toNat_shiftRight, hidden_toNat hf]
-  simp only [UInt64.toNat_one, Nat.one_mod, Nat.shiftRight_eq_div_pow, Nat.pow_one]
-  have : f.fracBits = (f.fracBits - 1) + 1 := by have := hf.p3; unfold Format.fracBits; omega
-  conv => lhs; rw [this, Nat.pow_succ]
-  simp
-
-theorem isNaNU_eq (hf : Good f) (a : Bits f) : isNaNU (Consts.of f) a.toNat.toUInt64 = a.isNaN := by
-  unfold isNaNU
-  rw [beq_toNat, bne_zero, bexpU_toNat hf, fracU_toNat hf, maxBE_toNat hf]
-  cases h : a.isNaN
-  · have := mt (Bits.isNaN_iff a).2 (by simp [h])
-    simp only [Format.maxBExp] at this
-    by_cases h1 : a.bexp = 2 ^ f.e - 1 <;> simp_all
-  · have := (Bits.isNaN_iff a).1 h
-    simp only [Format.maxBExp] at this
-    simp [this.1, this.2]
-
-theorem isSNaNU_eq (hf : Good f) (a : Bits f) : isSNaNU (Consts.of f) a.toNat.toUInt64 = a.isSNaN := by
-  unfold isSNaNU
-  rw [isNaNU_eq hf]
-  have hq := qbitU_toNat hf (f := f)
-  have hl := Bits.frac_lt a
-  have h2 : 2 ^ f.fracBits = 2 * Value.quietBit f := by
-    unfold Value.quietBit; rw [← Nat.pow_succ']; congr 1; have := hf.p3; unfold Format.fracBits; omega
-  have hqp : 0 < Value.quietBit f := Nat.two_pow_pos _
-  cases h : a.isSNaN
-  · have hs := mt (Bits.isSNaN_iff a).2 (by simp [h])
-    cases hn : a.isNaN
-    · rfl
-    · have := (Bits.isNaN_iff a).1 hn
-      simp only [Bool.true_and, decide_eq_false_iff_not, UInt64.lt_iff_toNat_lt, fracU_toNat hf, hq]
-      intro hlt
-      apply hs
-      refine ⟨this.1, this.2, ?_⟩
-      rw [Nat.div_eq_of_lt hlt]
-  · have := (Bits.isSNaN_iff a).1 h
-    have hn : a.isNaN = true := (Bits.isNaN_iff a).2 ⟨this.1, this.2.1⟩
-    simp only [hn, Bool.true_and, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, fracU_toNat hf, hq]
-    have h3 := this.2.2
-    false_or_by_contra; rename_i hge
-    have : a.frac / Value.quietBit f = 1 := by
-      apply Nat.div_eq_of_lt_le <;> omega
-    omega
 
 theorem quietU_eq (hf : Good f) (a : Bits f) :
     BitVec.ofNat f.width (quietU (Consts.of f) a.toNat.toUInt64).toNat = NaN.quiet a := by
