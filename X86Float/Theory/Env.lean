@@ -9,6 +9,14 @@ public import X86Float.Env
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Format.intWide.eq_1
+  have := @IEEEFloat.Format.wide.eq_1
+  trivial
+namespace X86Float.Format
+export IEEEFloat.Format (intWide.eq_1 wide.eq_1)
+end X86Float.Format
 -- END GENERATED ALIASES
 
 /-!
@@ -222,3 +230,12 @@ theorem rounded_masked_noftz {w : Format} (env : Env) (narrow : Bits f × Flags)
 end EnvOps
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Flags
+export X86Float.Flags (instLE le le_or_left le_or_right le_refl le_trans or_none)
+end IEEEFloat.Flags
+namespace IEEEFloat.Format
+export X86Float.Format (convWide_binary32_binary64 convWide_binary64_binary32 intWide_binary32 intWide_binary64 intWide_of_lt)
+end IEEEFloat.Format
+-- END GENERATED METHOD ALIASES

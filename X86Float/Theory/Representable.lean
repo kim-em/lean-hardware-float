@@ -13,6 +13,14 @@ public import X86Float.Spec.Bijection
 /-! The pre-split module `X86Float.Theory.Representable`: its architecture-neutral content is in `IEEEFloat.Theory.Representable`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Format.minQuantumExp.eq_1
+  have := @IEEEFloat.Spec.finite.eq_1
+  trivial
+namespace X86Float.Format
+export IEEEFloat.Format (minQuantumExp.eq_1)
+end X86Float.Format
 namespace X86Float.Grid
 export IEEEFloat.Grid (abs_abs abs_eq_ite abs_intCast abs_pos_of_ne abs_signRat_mul bias_mono onGrid_abs pack_cases)
 export IEEEFloat.Grid (round_cases signRat_mul_abs)
@@ -25,6 +33,9 @@ end X86Float
 namespace X86Float.Representable
 export IEEEFloat.Representable (exists_finite onGrid widen)
 end X86Float.Representable
+namespace X86Float.Spec
+export IEEEFloat.Spec (finite.eq_1)
+end X86Float.Spec
 namespace X86Float.Value
 export IEEEFloat.Value (finite_eq_of_toRat? finite_facts qexp_finite_pos qexp_finite_zero sig_finite_pos sig_finite_zero signRat_mul_self signRat_ne_zero)
 export IEEEFloat.Value (sign_eq_of_toRat? toRat?_finite toRat?_sig_eq)
@@ -184,3 +195,9 @@ theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
     rw [Nat.or_assoc, Nat.or_self]
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Flags
+export X86Float.Flags (empty_or)
+end IEEEFloat.Flags
+-- END GENERATED METHOD ALIASES

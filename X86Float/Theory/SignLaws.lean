@@ -9,8 +9,15 @@ public import X86Float.Theory.Identities
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.RoundingMode.swapDir.eq_1
+  have := @IEEEFloat.RoundingMode.swapDir.eq_2
+  have := @IEEEFloat.RoundingMode.swapDir.eq_3
+  have := @IEEEFloat.RoundingMode.swapDir.eq_def
+  trivial
 namespace X86Float.RoundingMode
-export IEEEFloat.RoundingMode (swapDir swapDir_swapDir)
+export IEEEFloat.RoundingMode (swapDir swapDir.eq_1 swapDir.eq_2 swapDir.eq_3 swapDir.eq_def swapDir_swapDir)
 end X86Float.RoundingMode
 namespace X86Float.Value
 export IEEEFloat.Value (flipSign)

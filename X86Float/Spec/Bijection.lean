@@ -12,6 +12,10 @@ public import X86Float.Spec.Value
 /-! The pre-split module `X86Float.Spec.Bijection`: its architecture-neutral content is in `IEEEFloat.Spec.Bijection`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Format.width.eq_1
+  trivial
 namespace X86Float.Bijection
 export IEEEFloat.Bijection (Equiv div_mod_layout maxBExp_lt two_pow_sign two_pow_width)
 end X86Float.Bijection
@@ -27,6 +31,9 @@ export IEEEFloat.Bits (bexp_lt bexp_ofFields cls_eq ext_fields frac_lt frac_ofFi
 export IEEEFloat.Bits (isNaN_iff isNormal_iff isQNaN_iff isSNaN_iff isSubnormal_iff isZero_iff ofFields_fields sign_ofFields)
 export IEEEFloat.Bits (toNat_eq_fields toNat_ofFields zero_ne_maxBExp)
 end X86Float.Bits
+namespace X86Float.Format
+export IEEEFloat.Format (width.eq_1)
+end X86Float.Format
 namespace X86Float
 export IEEEFloat (ValidValue bitsEquivValid decodeValid decodeValid_encodeValid decode_encode decode_injective decode_surjective_on_valid decode_valid)
 export IEEEFloat (encodeValid encodeValid_decodeValid encode_decode encode_injective_on_valid encode_surjective)

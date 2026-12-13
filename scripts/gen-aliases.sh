@@ -1,43 +1,88 @@
 #!/usr/bin/env bash
-# Regenerate the `X86Float` aliases of the core (`IEEEFloat`) names: every
-# name that `import X86Float` exposed before the core was split out
-# (tests/x86-names-pre-split.txt) and now lives in `IEEEFloat` gets an
-# `export` in the X86Float module that used to define it, between the
-# `BEGIN/END GENERATED ALIASES` markers.  Run after changing which
-# declarations live in the core; scripts/audit.sh (the name check,
-# tests/lean/X86FloatTest/NameCheck.lean) checks that every pre-split name
-# still resolves, and CI checks that the generated blocks are current.
+# Regenerate the `X86Float` aliases of the core (`IEEEFloat`) names
+# (tests/lean/X86FloatTest/GenAliases.lean describes the rows):
+#  * every name that `import X86Float` exposed before the core was split out
+#    (tests/x86-names-pre-split.txt) and now lives in `IEEEFloat` gets an
+#    `export` in the X86Float module that used to define it, between the
+#    `BEGIN/END GENERATED ALIASES` markers, including the equation lemmas of
+#    moved definitions (realized first by a private theorem);
+#  * every pre-split x86 method `X86Float.T.m` on a type `T` that moved to
+#    the core gets an `export` into `IEEEFloat.T`, so that dot notation still
+#    finds it, between the `BEGIN/END GENERATED METHOD ALIASES` markers at
+#    the end of the module (added if missing).
+# Fails if a module that should receive aliases does not exist or lacks the
+# alias markers.  Run after changing which declarations live in the core;
+# scripts/audit.sh (the name check, tests/lean/X86FloatTest/NameCheck.lean)
+# checks that every pre-split name still resolves, and CI checks that the
+# generated blocks are current.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lake build IEEEFloat >/dev/null
 out=$(mktemp)
+trap 'rm -f "$out"' EXIT
 lake env lean --run tests/lean/X86FloatTest/GenAliases.lean \
   tests/x86-names-pre-split.txt tests/x86-names-redefined.txt > "$out"
 python3 - "$out" <<'PY'
-import sys, collections, re, glob
-rows = [l.rstrip('\n').split('\t') for l in open(sys.argv[1]) if l.strip()]
-per = collections.OrderedDict()
-for mod, xns, ns, last in rows:
-    per.setdefault(mod, collections.OrderedDict()).setdefault((xns, ns), []).append(last)
+import sys, collections, glob, os
+F = collections.OrderedDict(); R = collections.OrderedDict(); M = collections.OrderedDict()
+for l in open(sys.argv[1]):
+    l = l.rstrip('\n')
+    if not l: continue
+    row = l.split('\t')
+    if row[0] == 'F':
+        _, mod, xns, ns, last = row
+        F.setdefault(mod, collections.OrderedDict()).setdefault((xns, ns), []).append(last)
+    elif row[0] == 'R':
+        _, mod, n = row
+        R.setdefault(mod, []).append(n)
+    elif row[0] == 'M':
+        _, mod, T, xT, last = row
+        M.setdefault(mod, collections.OrderedDict()).setdefault((T, xT), []).append(last)
+    else:
+        sys.exit(f'unknown row: {l}')
 BEGIN = '-- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)'
 END = '-- END GENERATED ALIASES'
-files = glob.glob('X86Float/**/*.lean', recursive=True)
-for path in files:
+MBEGIN = '-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)'
+MEND = '-- END GENERATED METHOD ALIASES'
+def exports(groups):
+    blk = []
+    for (ns, src), names in groups.items():
+        blk.append(f'namespace {ns}')
+        for i in range(0, len(names), 8):
+            blk.append(f'export {src} ({" ".join(names[i:i+8])})')
+        blk.append(f'end {ns}')
+    return blk
+def replace(s, b, e, blk):
+    a, rest = s.split(b, 1)
+    _, c = rest.split(e, 1)
+    return a + b + '\n' + '\n'.join(blk) + ('\n' if blk else '') + e + c
+wanted = set(F) | set(R) | set(M)
+done = set()
+for path in sorted(glob.glob('X86Float/**/*.lean', recursive=True)):
     mod = path[:-5].replace('/', '.')
     s = open(path).read()
-    if BEGIN not in s:
-        if mod in per: sys.exit(f'{path}: aliases needed but no markers')
-        continue
-    blk = []
-    for (xns, ns), names in per.get(mod, {}).items():
-        blk.append(f'namespace {xns}')
-        for i in range(0, len(names), 8):
-            blk.append(f'export {ns} ({" ".join(names[i:i+8])})')
-        blk.append(f'end {xns}')
-    a, rest = s.split(BEGIN, 1)
-    _, b = rest.split(END, 1)
-    new = a + BEGIN + '\n' + '\n'.join(blk) + ('\n' if blk else '') + END + b
+    new = s
+    if BEGIN in s:
+        blk = []
+        if mod in R:
+            blk.append('/-- Realizes the equation lemmas of moved definitions exported below. -/')
+            blk.append('private theorem realizeEquationLemmas : True := by')
+            for n in R[mod]:
+                blk.append(f'  have := @{n}')
+            blk.append('  trivial')
+        blk += exports(F.get(mod, {}))
+        new = replace(new, BEGIN, END, blk)
+        done.add(mod)
+    elif mod in F or mod in R:
+        sys.exit(f'{path}: aliases needed but no markers')
+    if mod in M or MBEGIN in new:
+        if MBEGIN not in new:
+            new = new.rstrip('\n') + '\n\n' + MBEGIN + '\n' + MEND + '\n'
+        new = replace(new, MBEGIN, MEND, exports(M.get(mod, {})))
+        done.add(mod)
     if new != s:
         open(path, 'w').write(new)
+missing = sorted(m for m in wanted if m not in done)
+if missing:
+    sys.exit('modules that should receive aliases were not processed (missing files?): ' + ', '.join(missing))
 PY
-rm -f "$out"

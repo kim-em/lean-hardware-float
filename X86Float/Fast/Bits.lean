@@ -9,6 +9,15 @@ public import X86Float.Fast.Classes
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Value.isFinite.eq_1
+  have := @IEEEFloat.Value.isFinite.eq_2
+  have := @IEEEFloat.Value.isFinite.eq_def
+  trivial
+namespace X86Float.Value
+export IEEEFloat.Value (isFinite.eq_1 isFinite.eq_2 isFinite.eq_def)
+end X86Float.Value
 -- END GENERATED ALIASES
 
 /-!

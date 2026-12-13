@@ -11,10 +11,14 @@ public import IEEEFloat.Literal.Grammar
 /-! The pre-split module `X86Float.Literal.Grammar`: its architecture-neutral content is in `IEEEFloat.Literal.Grammar`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Grammar.numeral.eq_1
+  trivial
 namespace X86Float.Grammar
 export IEEEFloat.Grammar (DigitSeq DigitSeqOpt ExpPart ExpPartOpt FloatingConstant FracConst Kind SignOpt)
 export IEEEFloat.Grammar (Suffix SuffixOpt digitValue foldl_numeral instDecidableEqKind instDecidableEqSuffix instInhabitedKind instInhabitedSuffix)
-export IEEEFloat.Grammar (instReprKind instReprSuffix isDecDigit isDigit isHexDigit numeral numeral_append)
+export IEEEFloat.Grammar (instReprKind instReprSuffix isDecDigit isDigit isHexDigit numeral numeral.eq_1 numeral_append)
 end X86Float.Grammar
 namespace X86Float.Grammar.FloatingConstant
 export IEEEFloat.Grammar.FloatingConstant (casesOn decFrac decInt hexFrac hexInt rec recOn)

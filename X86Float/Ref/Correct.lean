@@ -13,6 +13,49 @@ public import X86Float.Ref.Ops
 /-! The pre-split module `X86Float.Ref.Correct`: its architecture-neutral content is in `IEEEFloat.Ref.RoundCorrect` and `IEEEFloat.Ref.BasicCorrect`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Ref.round.eq_1
+  have := @IEEEFloat.Ref.roundBits.eq_1
+  have := @IEEEFloat.Ref.roundDiv.eq_1
+  have := @IEEEFloat.Ref.roundDiv.eq_2
+  have := @IEEEFloat.Ref.roundDiv.eq_3
+  have := @IEEEFloat.Ref.roundDiv.eq_4
+  have := @IEEEFloat.Ref.roundDiv.eq_5
+  have := @IEEEFloat.Ref.roundDiv.eq_6
+  have := @IEEEFloat.Value.cls.eq_1
+  have := @IEEEFloat.Value.cls.eq_2
+  have := @IEEEFloat.Value.cls.eq_3
+  have := @IEEEFloat.Value.isInf.eq_1
+  have := @IEEEFloat.Value.isInf.eq_2
+  have := @IEEEFloat.Value.isInf.eq_def
+  have := @IEEEFloat.Value.isNaN.eq_1
+  have := @IEEEFloat.Value.isNaN.eq_2
+  have := @IEEEFloat.Value.isNaN.eq_def
+  have := @IEEEFloat.Value.isZero.eq_1
+  have := @IEEEFloat.Value.qexp.eq_1
+  have := @IEEEFloat.Value.qexp.eq_2
+  have := @IEEEFloat.Value.qexp.eq_def
+  have := @IEEEFloat.Value.rat.eq_1
+  have := @IEEEFloat.Value.sig.eq_1
+  have := @IEEEFloat.Value.sig.eq_2
+  have := @IEEEFloat.Value.sig.eq_def
+  have := @IEEEFloat.Value.sign.eq_1
+  have := @IEEEFloat.Value.sign.eq_2
+  have := @IEEEFloat.Value.sign.eq_3
+  have := @IEEEFloat.Value.signRat.eq_1
+  have := @IEEEFloat.Value.toRat?.eq_1
+  have := @IEEEFloat.Value.toRat?.eq_2
+  have := @IEEEFloat.Value.toRat?.eq_def
+  have := @IEEEFloat.round.eq_1
+  have := @IEEEFloat.roundBits.eq_1
+  have := @IEEEFloat.roundToInt.eq_1
+  have := @IEEEFloat.roundToInt.eq_2
+  have := @IEEEFloat.roundToInt.eq_3
+  have := @IEEEFloat.roundToInt.eq_4
+  have := @IEEEFloat.roundToInt.eq_5
+  have := @IEEEFloat.roundToInt.eq_6
+  trivial
 namespace X86Float.Rat'
 export IEEEFloat.Rat' (log2_eq_iff log2_spec num_div_den')
 end X86Float.Rat'
@@ -25,11 +68,20 @@ namespace X86Float.Ref
 export IEEEFloat.Ref (cmp_eq cmp_eq_spec decode_sign div_core div_eq_zero_iff' finiteInt_eq floor_sig_pow floor_sig_pow_exact)
 export IEEEFloat.Ref (fma_p_zero fma_sum_val half_lt_iff isTiny_eq le_natSqrt log2_eq lt_half_iff natDiv_ge_of_le)
 export IEEEFloat.Ref (natDiv_pos pow_shift quot_eq_scale rat_div_rat rat_eq rat_eq_shift rat_eq_sint rat_finite_not)
-export IEEEFloat.Ref (rat_lt_iff_shift rat_lt_iff_shift' rat_mul_rat roundBits_eq roundBits_or_zero_eq roundDiv_exact_iff roundDiv_fst roundDiv_fst_cases)
+export IEEEFloat.Ref (rat_lt_iff_shift rat_lt_iff_shift' rat_mul_rat round.eq_1 roundBits.eq_1 roundBits_eq roundBits_or_zero_eq roundDiv.eq_1)
+export IEEEFloat.Ref (roundDiv.eq_2 roundDiv.eq_3 roundDiv.eq_4 roundDiv.eq_5 roundDiv.eq_6 roundDiv_exact_iff roundDiv_fst roundDiv_fst_cases)
 export IEEEFloat.Ref (roundDiv_fst_of_exact roundDiv_snd round_eq scale_den_pos scale_val sig_ne_zero_of_not_isZero signRat_mul_signRat signed_facts)
 export IEEEFloat.Ref (sqrtChoose_eq sqrtChoose_fst_ge sqrtPos_eq sqrt_tiny_eq sumExact_val toInt?_eq toInt?_eq_spec truncate_eq)
 export IEEEFloat.Ref (truncate_eq_spec truncate_exact_iff)
 end X86Float.Ref
+namespace X86Float.Value
+export IEEEFloat.Value (cls.eq_1 cls.eq_2 cls.eq_3 isInf.eq_1 isInf.eq_2 isInf.eq_def isNaN.eq_1 isNaN.eq_2)
+export IEEEFloat.Value (isNaN.eq_def isZero.eq_1 qexp.eq_1 qexp.eq_2 qexp.eq_def rat.eq_1 sig.eq_1 sig.eq_2)
+export IEEEFloat.Value (sig.eq_def sign.eq_1 sign.eq_2 sign.eq_3 signRat.eq_1 toRat?.eq_1 toRat?.eq_2 toRat?.eq_def)
+end X86Float.Value
+namespace X86Float
+export IEEEFloat (round.eq_1 roundBits.eq_1 roundToInt.eq_1 roundToInt.eq_2 roundToInt.eq_3 roundToInt.eq_4 roundToInt.eq_5 roundToInt.eq_6)
+end X86Float
 -- END GENERATED ALIASES
 
 /-!

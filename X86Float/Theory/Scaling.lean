@@ -618,3 +618,10 @@ theorem round_mul_two_pow (hf : f.WF) (rm : RoundingMode) {q : Rat} (k : Int) (h
     simp only [Option.getD_some, Rat.mul_assoc]
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Flags
+export X86Float.Flags (denormal_false empty_or' ext' or_assoc or_comm or_denormal or_divByZero or_empty)
+export X86Float.Flags (or_invalid or_overflow or_precision or_self or_underflow)
+end IEEEFloat.Flags
+-- END GENERATED METHOD ALIASES

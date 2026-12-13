@@ -10,8 +10,19 @@ public import X86Float.Spec.Bijection
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Bits.isSNaN.eq_1
+  have := @IEEEFloat.Spec.Cmp.swap.eq_1
+  have := @IEEEFloat.Spec.Cmp.swap.eq_2
+  have := @IEEEFloat.Spec.Cmp.swap.eq_3
+  have := @IEEEFloat.Spec.Cmp.swap.eq_4
+  trivial
+namespace X86Float.Bits
+export IEEEFloat.Bits (isSNaN.eq_1)
+end X86Float.Bits
 namespace X86Float.Spec.Cmp
-export IEEEFloat.Spec.Cmp (swap swap_swap)
+export IEEEFloat.Spec.Cmp (swap swap.eq_1 swap.eq_2 swap.eq_3 swap.eq_4 swap_swap)
 end X86Float.Spec.Cmp
 -- END GENERATED ALIASES
 
@@ -495,3 +506,9 @@ theorem max_table (a b : Bits f) :
 
 end Spec
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Spec.Cmp
+export X86Float.Spec.Cmp (rflags_cf rflags_eq rflags_injective rflags_pf rflags_zf)
+end IEEEFloat.Spec.Cmp
+-- END GENERATED METHOD ALIASES

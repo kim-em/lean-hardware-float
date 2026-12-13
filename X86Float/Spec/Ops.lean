@@ -20,7 +20,7 @@ export IEEEFloat.Spec (zero)
 end X86Float.Spec
 namespace X86Float.Spec.Cmp
 export IEEEFloat.Spec.Cmp (casesOn ctorElim ctorElimType ctorIdx eq gt lt noConfusion)
-export IEEEFloat.Spec.Cmp (noConfusionType ofNat ofNat_ctorIdx rec recOn rflags unordered)
+export IEEEFloat.Spec.Cmp (noConfusionType ofNat ofNat_ctorIdx rec recOn unordered)
 end X86Float.Spec.Cmp
 namespace X86Float.Spec.Cmp.eq
 export IEEEFloat.Spec.Cmp.eq (elim sizeOf_spec)
@@ -44,6 +44,18 @@ namespace X86Float.Value
 export IEEEFloat.Value (rat)
 end X86Float.Value
 -- END GENERATED ALIASES
+
+namespace X86Float.Spec
+
+/-- The RFLAGS bits set by `ucomis*`/`comis*`: ZF (`0x40`), PF (`0x04`),
+CF (`0x01`); OF, SF and AF are cleared. -/
+def Cmp.rflags : Cmp → Nat
+  | .unordered => 0x45
+  | .gt => 0x00
+  | .lt => 0x01
+  | .eq => 0x40
+
+end X86Float.Spec
 
 /-!
 # Specification of the operations
@@ -192,3 +204,9 @@ theorem cvtt_eq_legacy (w : Nat) (a : Bits f) : cvtt f w a = Legacy.cvtt f w a :
 end Spec
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Spec.Cmp
+export X86Float.Spec.Cmp (rflags)
+end IEEEFloat.Spec.Cmp
+-- END GENERATED METHOD ALIASES

@@ -121,15 +121,6 @@ def cmp (a b : Bits f) : Cmp :=
   if kx < ky then .lt else if ky < kx then .gt
   else if rx < ry then .lt else if ry < rx then .gt else .eq
 
-/-- The RFLAGS bits set by `ucomis*`/`comis*`: ZF (`0x40`), PF (`0x04`),
-CF (`0x01`); OF, SF and AF are cleared. -/
-def Cmp.rflags : Cmp → Nat
-  | .unordered => 0x45
-  | .gt => 0x00
-  | .lt => 0x01
-  | .eq => 0x40
-
-
 /-- Truncation toward zero of a finite value. -/
 def truncate (v : Value f) : Int := if v.sign then -((-v.rat).floor) else v.rat.floor
 

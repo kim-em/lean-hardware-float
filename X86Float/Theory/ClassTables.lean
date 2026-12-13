@@ -10,6 +10,23 @@ public import X86Float.Spec.Bijection
 @[expose] public section
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Bits.quiet.eq_1
+  have := @IEEEFloat.Spec.abs.eq_1
+  have := @IEEEFloat.Spec.inf.eq_1
+  have := @IEEEFloat.Spec.neg.eq_1
+  have := @IEEEFloat.Value.quietBit.eq_1
+  trivial
+namespace X86Float.Bits
+export IEEEFloat.Bits (quiet.eq_1)
+end X86Float.Bits
+namespace X86Float.Spec
+export IEEEFloat.Spec (abs.eq_1 inf.eq_1 neg.eq_1)
+end X86Float.Spec
+namespace X86Float.Value
+export IEEEFloat.Value (quietBit.eq_1)
+end X86Float.Value
 -- END GENERATED ALIASES
 
 /-!
@@ -845,3 +862,12 @@ theorem convert_isNaN (src dst : Format) (hdst : dst.WF) (a : Bits src) :
 end NaN
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Bits
+export X86Float.Bits (bexp_of_isNaN bexp_quiet decode_defaultNaN decode_quiet defaultNaN_isNaN defaultNaN_spec frac_quiet getLsbD_quietMask)
+export X86Float.Bits (getLsbD_signMask isFinite_of_isZero isFinite_of_not isInf_eq_false_of_isFinite isNaN_eq_false_of_isFinite isNaN_eq_false_of_isInf isNaN_of_isSNaN isNaN_quiet)
+export X86Float.Bits (isQNaN_quiet isSNaN_of_not_isNaN isSNaN_quiet payload_quiet quietBit_lt quietBit_pos quiet_of_isQNaN sign_eq_getLsbD)
+export X86Float.Bits (sign_lt_width sign_quiet testBit_bexp testBit_frac testBit_quietBit_self trichotomy)
+end IEEEFloat.Bits
+-- END GENERATED METHOD ALIASES

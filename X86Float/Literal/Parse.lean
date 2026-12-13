@@ -12,6 +12,17 @@ public import X86Float.Literal.Grammar
 /-! The pre-split module `X86Float.Literal.Parse`: its architecture-neutral content is in `IEEEFloat.Literal.Parse`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Parse.numeralChunks.eq_def
+  have := @IEEEFloat.Parse.numeralFast.eq_1
+  have := @IEEEFloat.Parse.numeralFast.eq_def
+  have := @IEEEFloat.Parse.scanDigits.eq_1
+  have := @IEEEFloat.Parse.scanDigits.eq_2
+  have := @IEEEFloat.Parse.scanDigits.eq_def
+  have := @IEEEFloat.Parse.scanDigitsFast.eq_1
+  have := @IEEEFloat.Parse.step.eq_1
+  trivial
 namespace X86Float
 export IEEEFloat (CType Literal ParseError instDecidableEqCType instDecidableEqLiteral instDecidableEqParseError instInhabitedCType instInhabitedLiteral)
 export IEEEFloat (instInhabitedParseError instReprCType instReprLiteral instReprParseError parseCFloat parseSigned)
@@ -34,9 +45,10 @@ namespace X86Float.Literal.mk
 export IEEEFloat.Literal.mk (inj injEq noConfusion sizeOf_spec)
 end X86Float.Literal.mk
 namespace X86Float.Parse
-export IEEEFloat.Parse (chars core decimal hex isHexPrefix numeralChunks numeralChunks_eq numeralFast)
-export IEEEFloat.Parse (numeralFast_eq scanBody scanDigits scanDigitsFast scanDigits_eq_fast scanDigits_eq_scanDigitsFast scanExp scanSign)
-export IEEEFloat.Parse (scanSuffix step)
+export IEEEFloat.Parse (chars core decimal hex isHexPrefix numeralChunks numeralChunks.eq_def numeralChunks_eq)
+export IEEEFloat.Parse (numeralFast numeralFast.eq_1 numeralFast.eq_def numeralFast_eq scanBody scanDigits scanDigits.eq_1 scanDigits.eq_2)
+export IEEEFloat.Parse (scanDigits.eq_def scanDigitsFast scanDigitsFast.eq_1 scanDigits_eq_fast scanDigits_eq_scanDigitsFast scanExp scanSign scanSuffix)
+export IEEEFloat.Parse (step step.eq_1)
 end X86Float.Parse
 namespace X86Float.Parse.numeralChunks
 export IEEEFloat.Parse.numeralChunks (induct_unfolding)
@@ -51,9 +63,9 @@ end X86Float.ParseError
 namespace X86Float.ParseError.longDouble
 export IEEEFloat.ParseError.longDouble (elim sizeOf_spec)
 end X86Float.ParseError.longDouble
-namespace X86Float.ParseError.syntax
-export IEEEFloat.ParseError.syntax (elim inj injEq noConfusion sizeOf_spec)
-end X86Float.ParseError.syntax
+namespace X86Float.ParseError.«syntax»
+export IEEEFloat.ParseError.«syntax» (elim inj injEq noConfusion sizeOf_spec)
+end X86Float.ParseError.«syntax»
 namespace X86Float.ParseError.wrongType
 export IEEEFloat.ParseError.wrongType (elim inj injEq noConfusion sizeOf_spec)
 end X86Float.ParseError.wrongType

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Forbidden-construct audit of the three libraries (IEEEFloat, X86Float,
-# AArch64Float).  Two parts:
+# AArch64Float).  Three parts:
 #  1. a textual scan of the library sources for `sorry`, `admit`, `axiom`,
 #     `@[extern`, `implemented_by`, `native_decide` (which would pull in
 #     the compiler as a trusted component), and code-like uses of host
@@ -10,8 +10,10 @@
 #     definition reaches host floating point;
 #  3. the name check (tests/lean/X86FloatTest/NameCheck.lean): every name
 #     `import X86Float` exposed before the core was split out into
-#     `IEEEFloat` (tests/x86-names-pre-split.txt) still resolves, as a
-#     declaration or as an alias of the core declaration.
+#     `IEEEFloat` (tests/x86-names-pre-split.txt), equation lemmas included,
+#     resolves to exactly one declaration, itself or the core declaration;
+#     and every x86 method on a type that moved to the core is reachable by
+#     dot notation.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0

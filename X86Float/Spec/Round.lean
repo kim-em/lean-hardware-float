@@ -9,7 +9,7 @@ public import X86Float.Spec.Value
 
 @[expose] public section
 
-/-! The pre-split module `X86Float.Spec.Round`: its architecture-neutral content is in `IEEEFloat.Spec.Round`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
+/-! The pre-split module `X86Float.Spec.Round`: its architecture-neutral content is in `IEEEFloat.Spec.Round`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones.  The MXCSR encoding of the flags, `Flags.toNat`/`ofNat`, is x86-specific and stays here. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
 namespace X86Float
@@ -18,8 +18,7 @@ export IEEEFloat (isTiny overflowValue round roundBits roundToInt)
 end X86Float
 namespace X86Float.Flags
 export IEEEFloat.Flags (casesOn ctorIdx denormal divByZero instOrOp invalid mk noConfusion)
-export IEEEFloat.Flags (noConfusionType none ofNat overflow precision rec recOn toNat)
-export IEEEFloat.Flags (underflow)
+export IEEEFloat.Flags (noConfusionType none overflow precision rec recOn underflow)
 end X86Float.Flags
 namespace X86Float.Flags.mk
 export IEEEFloat.Flags.mk (inj injEq noConfusion sizeOf_spec)
@@ -68,3 +67,24 @@ namespace X86Float.instReprRoundingMode
 export IEEEFloat.instReprRoundingMode (repr)
 end X86Float.instReprRoundingMode
 -- END GENERATED ALIASES
+
+/-! ## The MXCSR encoding of the flags (x86-specific) -/
+
+namespace X86Float.Flags
+
+/-- The flags as MXCSR bits 0–5. -/
+def toNat (fl : Flags) : Nat :=
+  (if fl.invalid then 1 else 0) + (if fl.denormal then 2 else 0) +
+  (if fl.divByZero then 4 else 0) + (if fl.overflow then 8 else 0) +
+  (if fl.underflow then 16 else 0) + (if fl.precision then 32 else 0)
+
+def ofNat (n : Nat) : Flags :=
+  ⟨n % 2 = 1, n / 2 % 2 = 1, n / 4 % 2 = 1, n / 8 % 2 = 1, n / 16 % 2 = 1, n / 32 % 2 = 1⟩
+
+end X86Float.Flags
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Flags
+export X86Float.Flags (ofNat toNat)
+end IEEEFloat.Flags
+-- END GENERATED METHOD ALIASES

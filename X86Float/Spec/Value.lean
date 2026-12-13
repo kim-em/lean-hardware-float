@@ -84,3 +84,12 @@ def Value.defaultNaN (f : Format) : Value f := .nan true (Value.quietBit f)
 def Bits.defaultNaN (f : Format) : Bits f := encode (Value.defaultNaN f)
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+namespace IEEEFloat.Bits
+export X86Float.Bits (defaultNaN)
+end IEEEFloat.Bits
+namespace IEEEFloat.Value
+export X86Float.Value (defaultNaN)
+end IEEEFloat.Value
+-- END GENERATED METHOD ALIASES

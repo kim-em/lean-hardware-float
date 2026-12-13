@@ -12,17 +12,27 @@ public import X86Float.Theory.Representable
 /-! The pre-split module `X86Float.Theory.Characterisation`: its architecture-neutral content is in `IEEEFloat.Theory.Characterisation`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.overflowValue.eq_1
+  have := @IEEEFloat.overflowValue.eq_2
+  have := @IEEEFloat.overflowValue.eq_3
+  have := @IEEEFloat.overflowValue.eq_4
+  have := @IEEEFloat.overflowValue.eq_5
+  have := @IEEEFloat.overflowValue.eq_6
+  trivial
 namespace X86Float
 export IEEEFloat (DownSpec FlagSpec IsDown IsNearest IsNeighbour IsUp NearestAwaySpec NearestEvenSpec)
 export IEEEFloat (NearestPick OddSpec TowardZeroSpec UpSpec abs_lt_of_neg abs_of_neg' abs_of_signRat_pick cellQ_canon)
 export IEEEFloat (dist_ge_of_onGrid eq_of_same_toRat isDown_lo isDown_maxFiniteRat isDown_neg isDown_of_neg isDown_zero isNearest_abs)
 export IEEEFloat (isNearest_neg isNearest_of_pick isNearest_zero isNearest_zero_eq isNeighbour_abs isTiny_false_of_overflow isUp_neg isUp_of_neg)
 export IEEEFloat (isUp_ru isUp_zero maxFinite_sig maxFinite_toRat? maxFinite_valid nearestPick_dist nearestPick_nonneg nearestPick_rmag_away)
-export IEEEFloat (nearestPick_rmag_even nearest_overflow_iff not_representable_ge overflowThreshold_eq overflowValue_sign overflowValue_toRat?_ne overflowValue_valid pick_of_isNearest)
-export IEEEFloat (picks_tie round_down_spec round_flagSpec round_lo_case round_nearestAway_spec round_nearestEven_spec round_nearest_core round_not_nan)
-export IEEEFloat (round_odd_spec round_ru_case round_sign round_toRat?_eq round_towardZero_spec round_up_spec round_valid round_zero_toRat?)
-export IEEEFloat (sig_hi sig_lo sig_of_toRat?_canon signRat_false_mul signRat_mul_eq_iff signRat_mul_signRat_mul signRat_of_neg signRat_of_pos)
-export IEEEFloat (signRat_true_mul tie_rmag_away tie_rmag_even top_cell two_pow_sub_one_odd)
+export IEEEFloat (nearestPick_rmag_even nearest_overflow_iff not_representable_ge overflowThreshold_eq overflowValue.eq_1 overflowValue.eq_2 overflowValue.eq_3 overflowValue.eq_4)
+export IEEEFloat (overflowValue.eq_5 overflowValue.eq_6 overflowValue_sign overflowValue_toRat?_ne overflowValue_valid pick_of_isNearest picks_tie round_down_spec)
+export IEEEFloat (round_flagSpec round_lo_case round_nearestAway_spec round_nearestEven_spec round_nearest_core round_not_nan round_odd_spec round_ru_case)
+export IEEEFloat (round_sign round_toRat?_eq round_towardZero_spec round_up_spec round_valid round_zero_toRat? sig_hi sig_lo)
+export IEEEFloat (sig_of_toRat?_canon signRat_false_mul signRat_mul_eq_iff signRat_mul_signRat_mul signRat_of_neg signRat_of_pos signRat_true_mul tie_rmag_away)
+export IEEEFloat (tie_rmag_even top_cell two_pow_sub_one_odd)
 end X86Float
 namespace X86Float.DownSpec
 export IEEEFloat.DownSpec (casesOn eq_round eq_round_flags finite mk overflow rec recOn)

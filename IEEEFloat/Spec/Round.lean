@@ -67,15 +67,6 @@ instance : OrOp Flags where
   or a b := ⟨a.invalid || b.invalid, a.denormal || b.denormal, a.divByZero || b.divByZero,
     a.overflow || b.overflow, a.underflow || b.underflow, a.precision || b.precision⟩
 
-/-- The flags as MXCSR bits 0–5. -/
-def toNat (fl : Flags) : Nat :=
-  (if fl.invalid then 1 else 0) + (if fl.denormal then 2 else 0) +
-  (if fl.divByZero then 4 else 0) + (if fl.overflow then 8 else 0) +
-  (if fl.underflow then 16 else 0) + (if fl.precision then 32 else 0)
-
-def ofNat (n : Nat) : Flags :=
-  ⟨n % 2 = 1, n / 2 % 2 = 1, n / 4 % 2 = 1, n / 8 % 2 = 1, n / 16 % 2 = 1, n / 32 % 2 = 1⟩
-
 end Flags
 
 namespace Rat'

@@ -14,12 +14,24 @@ public import X86Float.Spec.NaN
 /-! The pre-split module `X86Float.Fast.Basic`: its architecture-neutral content is in `IEEEFloat.Fast.Basic`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
 
 -- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
+/-- Realizes the equation lemmas of moved definitions exported below. -/
+private theorem realizeEquationLemmas : True := by
+  have := @IEEEFloat.Bits.isNaN.eq_1
+  have := @IEEEFloat.Bits.isSubnormal.eq_1
+  have := @IEEEFloat.Value.isSubnormal.eq_1
+  trivial
+namespace X86Float.Bits
+export IEEEFloat.Bits (isNaN.eq_1 isSubnormal.eq_1)
+end X86Float.Bits
 namespace X86Float.Fast
 export IEEEFloat.Fast (bexpU bexpU_toNat decode_finite finNZ finNZ_spec fracMask_toNat fracU fracU_toNat)
 export IEEEFloat.Fast (isNaN_of_finite isSubnormal_of_finite isZero_of_finite maxBE_eq maxBE_toNat ofNat_toNat_bits qexpU qexpU_eq)
 export IEEEFloat.Fast (sgnSh_toNat sigU sigU_lt sigU_toNat signU signU_eq subn_eq toNat_lt64)
 export IEEEFloat.Fast (toU_toNat width_le)
 end X86Float.Fast
+namespace X86Float.Value
+export IEEEFloat.Value (isSubnormal.eq_1)
+end X86Float.Value
 -- END GENERATED ALIASES
 
 namespace X86Float

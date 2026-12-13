@@ -6,6 +6,7 @@ import X86FloatTest.ParseUnit
 import X86FloatTest.ModuleUse
 import X86FloatTest.RuntimeCheck
 import X86FloatTest.PolicyTest
+import X86FloatTest.DotNotation
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
