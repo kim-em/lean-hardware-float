@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
  * Released under the Apache License 2.0; see LICENSE. */
 
-/* AArch64 hardware differential-testing driver for lean-x86-float: the A64
+/* AArch64 hardware differential-testing driver for lean-hardware-float: the A64
  * counterpart of tests/hw/driver.c, speaking the same line protocol with
  * the FPCR/FPSR in place of MXCSR.  The protocol is described in full in
  * tests/hw/a64/README.md; in brief (all numbers hexadecimal, no 0x):

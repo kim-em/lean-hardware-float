@@ -1,4 +1,4 @@
-# Status of lean-x86-float
+# Status of lean-hardware-float
 
 ## Toolchain
 
@@ -343,6 +343,8 @@ Non-module files may import it as before.
   issue: https://github.com/kim-em/lean-x86-64-asm/issues/8)
 
 ## Notes for consumers
+
+- **Renamed:** the repository is now `kim-em/lean-hardware-float` (GitHub redirects the old URL), and the Lake package is `hardwarefloat` (was `x86float`). Update `require x86float from git "https://github.com/kim-em/lean-x86-float"` to `require hardwarefloat from git "https://github.com/kim-em/lean-hardware-float"`. The module names (`IEEEFloat`, `X86Float`, `AArch64Float`) are unchanged.
 
 - The project licence is Apache-2.0, copyright Lean FRO, LLC (`NOTICE` and every file header).
 - From a `module`, `decide +kernel` evaluates the API on concrete bit

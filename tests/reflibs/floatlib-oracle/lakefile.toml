@@ -1,6 +1,6 @@
 # Test-only oracle driver around lean-dojo/FloatLib (MIT), pinned and fetched
 # by scripts/fetch-reflibs.sh.  Not part of, and never a dependency of, the
-# x86float library.
+# hardwarefloat library.
 #
 # FloatLib's dependencies (Mathlib and friends) are reused from its own
 # checkout, so nothing is fetched here.  The driver is not compiled (linking

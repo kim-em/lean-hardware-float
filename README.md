@@ -1,6 +1,6 @@
-# lean-x86-float
+# lean-hardware-float
 
-[![CI](https://github.com/kim-em/lean-x86-float/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kim-em/lean-x86-float/actions/workflows/ci.yml)
+[![CI](https://github.com/kim-em/lean-hardware-float/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kim-em/lean-hardware-float/actions/workflows/ci.yml)
 
 Bit-exact IEEE 754 binary floating point, as performed by x86-64 scalar
 SSE/SSE2 (and FMA3) instructions and by AArch64 (A64) scalar floating-point
@@ -20,8 +20,8 @@ Dependencies: Lean core and `Std` only.
 
 ## Using the library
 
-Add it as a Lake dependency (`require x86float from git
-"https://github.com/kim-em/lean-x86-float" @ "<commit>"`) and `import X86Float`.
+Add it as a Lake dependency (`require hardwarefloat from git
+"https://github.com/kim-em/lean-hardware-float" @ "<commit>"`) and `import X86Float`.
 The library uses the Lean module system with `@[expose]` definitions, so it
 can be imported from both `module` files and ordinary files. In a `module`,
 use `public import X86Float`, and add `meta import X86Float` to `#eval` or

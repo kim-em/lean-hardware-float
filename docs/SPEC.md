@@ -1,4 +1,4 @@
-# Specification of lean-x86-float
+# Specification of lean-hardware-float
 
 This document states every rule of the specification layer in prose, next to
 the Lean definition that implements it, so that the specification can be
