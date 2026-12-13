@@ -16,6 +16,9 @@ public import X86Float.API
 private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.Literal.toBits.eq_1
   trivial
+namespace X86Float.DLit
+export IEEEFloat.DLit (toBits_eq)
+end X86Float.DLit
 namespace X86Float.Literal
 export IEEEFloat.Literal (toBits toBits.eq_1)
 end X86Float.Literal
@@ -45,19 +48,12 @@ each (`…Impl`, through the `@[csimp]` lemmas below): the parser keeps the
 significand as digits (`parseCFloatDs`), and only the digits that can affect
 the rounding, plus a sticky digit, are ever read into a big integer
 (`LitConv.decDigits`, `LitConv.hexDigits`; see
-`X86Float/Literal/Bounded.lean`).  The final rounding is the Clinger fast
+`IEEEFloat/Literal/Bounded.lean`).  The final rounding is the Clinger fast
 path where it applies, otherwise the exact quotient
 (`X86Float/Literal/Clinger.lean`).
 -/
 
 namespace X86Float
-
-theorem DLit.toBits_eq (f : Format) (rm : RoundingMode) (l : DLit) :
-    LitConv.DLit.toBits f rm l = l.toLiteral.toBits f rm := by
-  obtain ⟨k, ds, e, ty⟩ := l
-  cases k
-  · exact LitConv.decDigits_eq f rm ds e
-  · exact LitConv.hexDigits_eq f rm ds e
 
 /-- A converted C constant, with the type its suffix selected. -/
 inductive CValue where
@@ -203,3 +199,6 @@ def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 32 × Flags) :
 end F32
 
 end X86Float
+
+-- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
+-- END GENERATED METHOD ALIASES

@@ -96,6 +96,8 @@ def cases : List Case := [
 ]
 
 def litLimitNs : Nat := 2000000
+/-- The limit for the 300000-digit significand (linear in the length). -/
+def longLimitNs : Nat := 50000000
 
 /-- Best-of-five time, in nanoseconds, of `run salt`, and its result.  `salt`
 is 1, read from the clock inside the timed region so that the call can
@@ -141,6 +143,17 @@ def checkLiterals : IO (Nat × Nat) := do
     checked := checked + 1
     if !ok then failures := failures + 1
     IO.println s!"  {if ok then "ok  " else "FAIL"} {name}: {ns} ns (limit {litLimitNs}){if r == want then "" else ", wrong result"}"
+  -- A huge significand through the core string-to-bits path: 300000 digits of
+  -- `0.111…`.  The exact parser reads them into one integer (about 270 ms,
+  -- growing quadratically); the bounded scan keeps a few hundred (about 6 ms).
+  let long := "0." ++ String.ofList (List.replicate 300000 '1')
+  let short := "0." ++ String.ofList (List.replicate 40 '1')
+  let want := ModuleRuntimeCore.parseToBits64 short
+  let (ns, r) ← timeBest fun salt => ModuleRuntimeCore.parseToBits64 (if salt == 1 then long else short)
+  let ok := (match r, want with | .ok a, .ok b => a == b | _, _ => false) && ns < longLimitNs
+  checked := checked + 1
+  if !ok then failures := failures + 1
+  IO.println s!"  {if ok then "ok  " else "FAIL"} core Literal.parseToBits, 300000-digit significand: {ns} ns (limit {longLimitNs})"
   return (checked, failures)
 
 /-- Returns (checks, failures). -/

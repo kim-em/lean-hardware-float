@@ -17,6 +17,7 @@ public import IEEEFloat.Fast.U128
 public import IEEEFloat.Format
 public import IEEEFloat.Literal.Convert
 public import IEEEFloat.Literal.ConvertCorrect
+public import IEEEFloat.Literal.Bounded
 public import IEEEFloat.Literal.Digits
 public import IEEEFloat.Literal.Grammar
 public import IEEEFloat.Literal.HexPrint
