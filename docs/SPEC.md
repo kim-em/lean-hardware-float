@@ -1352,13 +1352,25 @@ to its mirror (`@[csimp] theorem F32.add_eq_ref` …, 411 hooks), so
 compiled code runs `Ref` while the definitions (and `decide +kernel`) stay
 the specification. Both files are generated from `API.lean` by
 `scripts/gen-a64-ref-api.py` (`--check` in CI). The alternative half
-format of `fcvt` under `AHP` still goes through the policy's conversion
-hook (over `Rat`), as in the specification.
+format of `fcvt` under `AHP` runs in integer arithmetic too
+(`AArch64Float/RefAHP.lean`): `Ref.toAHPInt` (the tininess test by
+`IEEEFloat.Ref.log2`, the tiny branch by `Ref.roundBitsP`, the normal
+range by `Ref.roundWith` at `ahpRoundFmt`) and `Ref.fromAHPTopInt` (the
+exact `±(1024 + m) · 2^6`, rounded by `Ref.roundBitsP`) form
+`Ref.ahpHookInt`, proved equal to `ahpHook` (`Ref.ahpHookInt_eq`,
+`Ref.ahpHookInt_fn`), and `@[csimp]` lemmas replace `ahpHook`,
+`aarch64Policy` and `fcvtPolicy` in compiled code by their integer forms
+(`Ref.aarch64PolicyInt`, `Ref.fcvtPolicyInt`), so the definitions are
+unchanged. `scripts/audit.sh` checks the compiled code
+(`tests/lean/X86FloatTest/A64AHPCheck.lean`): no compiled `Ref`, `RefAPI`,
+`Fast` or `FastAPI` function reaches the rational hook or policies, and
+`Ref.fcvt` reaches the integer ones.
 
 Testing (`tests/ORACLES.md`): `lake test` block `a64-ref` (spec, ref and
 the compiled API on every op), the hardware harness `a64hwdiff` against
 real A64 instructions (on Graviton4, 10^7 random inputs per op in
-FPCR = 0, plus every non-trap FPCR setting), Berkeley TestFloat with
+FPCR = 0, plus the 64 non-trap FPCR settings: each `RMode` with each
+combination of `FZ`, `FZ16`, `DN`, `AHP`), Berkeley TestFloat with
 tininess before rounding (`testfloat --arch a64`), and the
 reference-library cross-check (`refcheck --arch a64`).
 
@@ -1384,6 +1396,68 @@ Towards the C view (§17, milestone 15): with `FZ`, `FZ16` and `AHP` clear,
 `aarch64Policy_sameRounding` gives `SameRounding` with
 `IEEEFloat.C.refPolicy`, and `fcvtzs_permitted`/`fcvtzu_permitted` (with
 `FZ`/`FZ16` clear) are `ToIntPermitted` by `C.toInt_permitted`.
+
+### The environment theorems — `AArch64Float/Theory/Env.lean`, `Theory/EnvAPI.lean`
+
+The counterpart of the x86 environment theorems (§8), for FPCR and FPSR:
+
+* **Cumulative flags.** An outcome joins its flags to FPSR and clears
+  none (`Outcome.fpsr_eq`, `fpsr_mono`, `raised_sub`); along a sequence,
+  FPSR is the starting flags joined with every instruction's flags, in
+  any order (`fpsrRun_eq`, `fpsrRun_mono`, `fpsrRun_append`,
+  `fpsrRun_swap`); in the bit layout this is a bitwise OR
+  (`flagsOfFPSR_or_fpsrOfFlags`).
+* **What each instruction reads of FPCR.** `Env.AgreeAt f e₁ e₂` (the same
+  `RMode`, `DN`, `UFE`, and `FZ16` for half, `FZ` otherwise): the
+  arithmetic, fused and min/max instructions at `f` give the same result
+  and flags under agreeing environments (`fadd_agree` … `fmaxnm_agree`),
+  so `AHP` and the trap enables other than `UFE` never matter to them,
+  `FZ16` does not affect single or double, and `FZ` does not affect half
+  arithmetic (`Env.agreeAt_ahp`, `agreeAt_traps`, `agreeAt_fz16`,
+  `agreeAt_fz_half`); `fcmp`/`fcmpe` and `toFixed` read only the flush
+  bit (`fcmp_flush`, `toFixed_flush`), `scvtf`/`ucvtf` only `RMode`
+  (`scvtf_rmode`, `ucvtf_rmode`); `fcvt` ignores `FZ16` (`fcvt_fz16`) and
+  reads `AHP` only with a half side (`fcvt_ahp_irrel`); `bfcvt` ignores
+  `FZ16` and `AHP` (`bfcvt_agree`).
+* **`UFE`** changes no result bits (`fadd_ufe_bits` … `minMax_ufe_bits`,
+  `fcvt_ufe_bits` with `AHP` clear).
+* **`DN`** changes no result that is not a NaN (`fsub_dn_indep` …), and
+  under `DN` every NaN result of the arithmetic, fused, min/max,
+  `fcvt` (`AHP` clear) and `bfcvt` instructions is the default NaN
+  (`fadd_dn_isNaN` … `fcvt_dn_isNaN`, `bfcvt_dn_isNaN`; `fnmul_dn_isNaN`:
+  its negation).
+* **`FZ`, `FZ16`.** `flushInput_eq`, `flushOutput_eq`; unpacking is the
+  continuation on the flushed operands (`flushOp`) with the flushing
+  flags (`flushFlags`) added (`unpack1_flush`, `unpack2_flush`,
+  `unpack3_flush`); under the flush bit a subnormal operand acts as the
+  zero of its sign (`fadd_flush`, `fmul_flush`, `fdiv_flush`,
+  `fsqrt_flush`, `fmadd_flush`, `compare_flush_operands`,
+  `toFixed_flush_operand`), raising `IDC` for single and double
+  (`fadd_idc`, `fsqrt_idc`, `fmadd_idc`) and nothing for half
+  (`flushFlags_half`); output flushing gives the zero of the sign with
+  `UFC` alone for a nonzero result tiny before rounding
+  (`round_flush_tiny`), and otherwise the unflushed rounding
+  (`round_flush_not_tiny`, `round_noFlush`).
+* **`AHP`.** `fcvt_ahp_to`, `fcvt_ahp_top` (the conversions are `toAHP`,
+  `fromAHPTop`); to half, a NaN gives the zero of its sign with `IOC`
+  under either `DN` (`fcvt_ahp_nan`), an infinity `±0x7FFF` with `IOC`
+  (`fcvt_ahp_inf`), a zero the zero (`fcvt_ahp_zero`), and a finite value
+  whose rounding (AHP precision, unbounded exponent) reaches the `2^17`
+  binade `±0x7FFF` with `IOC` alone, no `OFC` or `IXC`
+  (`fcvt_ahp_overflow`); `DN` does not
+  affect them (`fcvt_ahp_dn_to`, `fcvt_ahp_dn_top`); no half converts to
+  a NaN (`fcvt_ahp_from_not_isNaN`).
+* **Traps.** With no enable set every outcome completes
+  (`finish_noTraps`; `Env.untrapped env`, the FPCR as seen where no enable
+  sticks: `finish_untrapped`), and every API `opEnv` is `.ok` of `opWith`
+  (`F64.addEnv_noTraps` …, `Theory/EnvAPI.lean`); a trap is taken iff an
+  enabled trappable exception is raised (`finish_isTrap_iff`), leaves no
+  result (`finish_result?`), reports the first in the pseudocode's order
+  (`finish_reported_first`), and the `UFC` of an output flush never traps
+  (`finish_flush_underflow`).
+* **The default environment.** `Env.ofFPCR_zero`, `Env.toFPCR_default`,
+  no flushing and no conversion hook (`flushInput_default`,
+  `unpack2_default`, `convertHook_default`, `fcvtPolicy_default`).
 
 ### Register effects
 

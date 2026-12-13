@@ -41,6 +41,11 @@ def trapReplyCases : List (String × String × Cmd × Out × Bool) :=
   let dz : Cmd := ⟨"fdiv_s", 0x200, 0x3f800000, 0, 0, 0x10⟩
   let ofx : Cmd := ⟨"fmul_s", 0x400, 0x7f000000, 0x7f000000, 0, 0⟩
   let pre := 0xA5A5A5A5A5A5A5A5
+  -- overflow and inexact (OFE, IXE); underflow and inexact (UFE, IXE);
+  -- an input denormal (FZ) and a signalling NaN (IDE, IOE)
+  let ofix : Cmd := ⟨"fmul_s", 0x1400, 0x7f000000, 0x7f000000, 0, 0⟩
+  let ufix : Cmd := ⟨"fmul_s", 0x1800, 0x00800001, 0x3f000000, 0, 0⟩
+  let idio : Cmd := ⟨"fadd_s", 0x1008100, 0x00000001, 0x7f800001, 0, 0⟩
   [("DZE: FPSR restored", "fdiv_s", dz, .trap "v0" pre 0x10 "div", true),
    ("DZE: DZC left set", "fdiv_s", dz, .trap "v0" pre 0x12 "div", true),
    ("DZE: FPSR loses fpsr_in's IXC", "fdiv_s", dz, .trap "v0" pre 0 "div", false),
@@ -50,7 +55,90 @@ def trapReplyCases : List (String × String × Cmd × Out × Bool) :=
    ("DZE: wrong register", "fdiv_s", dz, .trap "x0" pre 0x10 "div", false),
    ("OFE: overflow reported, IXC written untrapped", "fmul_s", ofx, .trap "v0" pre 0x10 "ovf", true),
    ("OFE: inexact (not enabled) reported", "fmul_s", ofx, .trap "v0" pre 0x10 "res", false),
-   ("OFE: no trap taken", "fmul_s", ofx, .ok 0x7f800000 0x14, false)]
+   ("OFE: no trap taken", "fmul_s", ofx, .ok 0x7f800000 0x14, false),
+   -- the signal's cause: one exception of a syndrome that holds the first
+   -- enabled exception (pseudocode order) and only enabled ones
+   ("OFE+IXE: overflow named", "fmul_s", ofix, .trap "v0" pre 0 "ovf", true),
+   ("OFE+IXE: inexact named although overflow is first", "fmul_s", ofix, .trap "v0" pre 0 "res", false),
+   ("OFE+IXE: no exception named (a scalar trap has TFV = 1)", "fmul_s", ofix, .trap "v0" pre 0 "unk", false),
+   ("UFE+IXE: underflow named", "fmul_s", ufix, .trap "v0" pre 0 "und", true),
+   ("UFE+IXE: inexact named although underflow is first", "fmul_s", ufix, .trap "v0" pre 0 "res", false),
+   ("IDE+IOE: input denormal first, invalid named", "fadd_s", idio, .trap "v0" pre 0 "inv", true),
+   ("IDE+IOE: input denormal first, no code", "fadd_s", idio, .trap "v0" pre 0 "unk", true),
+   ("IDE+IOE: divide by zero (not enabled) named", "fadd_s", idio, .trap "v0" pre 0 "div", false)]
+
+/-- Trap replies generated from the specification: for random commands
+under random FPCR settings with trap enables, every `TrapImpl`'s trap
+outcome, as the driver would reply it (the destination's preload, the FPSR
+of that implementation, the cause the syndrome names, `causeOfSyndrome`,
+and `unk` when the first exception is IDF), must be accepted by the
+comparator, and the same reply with the destination written, a flag added
+that the operation does not raise, a cause that is not enabled, or `unk`
+when the first exception is not IDF, must be rejected.  Returns (checked, failures). -/
+def checkTrapReplies (n : Nat) (quiet : Bool) : IO (Nat × Nat) := do
+  let mut g := Rng.ofSeed 14
+  let mut checked := 0
+  let mut bad := 0
+  let mut traps := 0
+  let ops := opTable
+  let impls : List AArch64Float.TrapImpl := Id.run do
+    let mut l := []
+    for a in [false, true] do
+      for b in [false, true] do
+        for c in [false, true] do
+          l := { reportAll := a, writeUntrapped := b, restoreFPSR := c } :: l
+    return l
+  let causes := ["inv", "div", "ovf", "und", "res"]
+  for _ in [0:n] do
+    let (i, g1) := g.below ops.length
+    let op := ops[i]!
+    let ((a, b, c), g2) := randOperandsA op g1
+    let (ctl, g3) := g2.next
+    let (s, g4) := randFpsr g3
+    g := g4
+    let t := ctl.toNat
+    -- RMode, FZ16, FZ, DN, AHP from random bits, and a nonempty set of trap enables
+    let en := (t &&& 0x9F00) ||| (if t &&& 0x9F00 == 0 then 0x100 else 0)
+    let fpcr := (t &&& 0x7C80000) ||| en
+    let cmd : Cmd := ⟨op.name, fpcr, a, b, c, s⟩
+    let some e := specModel op cmd | bad := bad + 1; IO.println s!"FAIL trap replies: no model for {cmd.render}"
+    if !e.trap then continue
+    traps := traps + 1
+    let permit := trapPermit op cmd
+    for impl in impls do
+      let some (.trap rep fs) := model op.name fpcr a b c s impl
+        | bad := bad + 1; IO.println s!"FAIL trap replies: {cmd.render} traps under one TrapImpl only"
+      let r := (AArch64Float.fpsrOfFlags rep).toNat
+      let reg := op.dst.destReg
+      let pre := preload op.dst
+      let ok (o : Out) := agrees op e o s permit
+      -- `unk` only when the syndrome can be IDF alone (IDF first)
+      let idfFirst := specFirst ((permit.map (·.enabled)).getD 0) == 0x80
+      let good := [.trap reg pre fs (causeOfSyndrome r)] ++
+        (if idfFirst then [.trap reg pre fs "unk"] else [])
+      for o in good do
+        checked := checked + 1
+        if !ok o then
+          bad := bad + 1
+          IO.println s!"FAIL trap replies: {cmd.render} reply {o} (rep {toHex r}) rejected"
+      let raisedAll := (permit.map (·.raised)).getD 0
+      let enabled := (permit.map (·.enabled)).getD 0
+      let extra := [0x01, 0x02, 0x04, 0x08, 0x10, 0x80].filter fun f => (raisedAll ||| s) &&& f == 0
+      let wrongCause := causes.filter fun cs => causeBits cs &&& enabled == 0
+      let badReplies : List Out :=
+        [.trap reg (pre ^^^ 1) fs (causeOfSyndrome r)] ++
+        (extra.take 1).map (fun f => .trap reg pre (fs ||| f) (causeOfSyndrome r)) ++
+        (wrongCause.take 1).map (fun cs => .trap reg pre fs cs) ++
+        (if idfFirst then [] else [.trap reg pre fs "unk"])
+      for o in badReplies do
+        checked := checked + 1
+        if ok o then
+          bad := bad + 1
+          IO.println s!"FAIL trap replies: {cmd.render} reply {o} (rep {toHex r}) accepted"
+  if !quiet || bad != 0 then
+    IO.println s!"  A64 trap replies from the specification: {traps} trapping commands, \
+      {checked} replies checked, {bad} failures"
+  return (checked, bad)
 
 def checkRef (fault : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 10) :
     IO (Nat × Nat) := do
@@ -110,6 +198,9 @@ def checkRef (fault : FaultKind := .none) (quiet : Bool := false) (maxReport : N
   if !quiet || bad != 0 then
     IO.println s!"  A64 Ref and compiled API against Spec: {checked} checked, {bad} failures \
       (ref {badRef}, api {badApi})"
-  return (checked, bad)
+  -- the comparator on trap replies generated from the specification
+  -- (never faulted: it checks the harness, not the implementation)
+  let (c2, b2) ← checkTrapReplies 3000 quiet
+  return (checked + c2, bad + b2)
 
 end X86FloatTest.A64

@@ -20,7 +20,10 @@
 #     tests/x86-names-bad.txt;
 #     The AArch64 counterpart (tests/lean/X86FloatTest/A64CsimpCheck.lean):
 #     every C-view wrapper over the A64 API is compiled through the
-#     reference implementation's `@[csimp]` hooks;
+#     reference implementation's `@[csimp]` hooks; and
+#     (tests/lean/X86FloatTest/A64AHPCheck.lean) no compiled declaration of
+#     the A64 implementation reaches the alternative half-precision hook over
+#     `Rat`: the conversions run the integer hook of AArch64Float/RefAHP.lean;
 #  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
 #     every definition that X86Float.Legacy.Frozen shares with the live code
 #     has its pre-split type and value (tests/frozen-foundation.txt).
@@ -39,6 +42,8 @@ lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-pre-s
 # through the API's `@[csimp]` hooks, never the specification
 lake build AArch64Float >/dev/null
 lake env lean --run tests/lean/X86FloatTest/A64CsimpCheck.lean || status=1
+# the compiled A64 implementation runs the integer AHP hook, never the Rat one
+lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1
 # the encoding layer that X86Float.Legacy.Frozen shares with the live code
 # is the pre-split one
 lake env lean --run tests/lean/X86FloatTest/FrozenCheck.lean check tests/frozen-foundation.txt || status=1

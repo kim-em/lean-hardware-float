@@ -176,7 +176,7 @@ jobs:
       - name: Driver checks, CPU (MIDR_EL1, HWCAPs, traps), self-check; differential tests (10^7 random inputs per op for ref)
         run: ./scripts/a64-hw-tests.sh ci
       - name: Fault injection
-        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-kat a64hw-host a64bfcvt-hw-hi a64bfcvt-hw-edge
+        run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-ahp a64hw-kat a64hw-host a64bfcvt-hw-hi a64bfcvt-hw-edge
 
   half:
     name: binary16 and bfloat16 against the tests/half oracle
