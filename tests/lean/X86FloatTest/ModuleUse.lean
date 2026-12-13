@@ -10,19 +10,23 @@ meta import X86Float
 /-!
 # Downstream use from a `module`
 
-A consumer that sets `requiresModuleSystem = true` (Kraken) can only import
-modules.  This file is itself a `module` importing `X86Float`, and checks
-what such a consumer relies on:
+A consumer whose files are `module`s (Kraken's are) can only import modules:
+it is the `module` header that makes Lean reject an import of a non-module
+file (Lake's `requiresModuleSystem` setting is only a warning setting).
+This file is itself a `module` importing `X86Float`, and checks what such a
+consumer relies on:
 
 * definitions are exposed (`@[expose]`), so `rfl` and `unfold` see through
   the API to the specification;
 * `decide +kernel` evaluates the API on concrete bit patterns (no
-  `native_decide`); plain `decide` and `rfl` cannot evaluate the arithmetic
-  (the elaborator's reduction gets stuck in the rational arithmetic, with
-  or without the module system), but they do evaluate the classification
-  predicates;
-* `#guard` runs the compiled API, which needs `meta import X86Float` as well
-  (the module system's rule for evaluating code at elaboration time);
+  `native_decide`); plain `decide` and `rfl` reduce some cases
+  (classification, NaN results such as `∞ − ∞`) but usually get stuck in
+  the rational arithmetic of finite results, with or without the module
+  system;
+* `#guard` runs the compiled API at elaboration time, which needs
+  `meta import X86Float` as well (the module system's rule for evaluating
+  code at elaboration time); ordinary runtime code is checked by
+  `X86FloatTest.ModuleRuntime` and `X86FloatTest.RuntimeCheck`;
 * the helper lemmas (`F64.addEnv_default`, `F64.cvtt32_of_toInt32?`, …)
   apply.
 
@@ -74,9 +78,11 @@ example : F64.addEnv Env.default 0x3FF0000000000000#64 0x3FF0000000000000#64 =
     .ok 0x4000000000000000#64 {} := by decide +kernel
 example : F32.divEnv (Env.ofMXCSR 0x0F80) 0x3F800000#32 0x40400000#32 =
     .fault { precision := true } := by decide +kernel
--- classification evaluates with plain `decide`
+-- plain `decide` and `rfl` reduce classification and NaN results
 example : F64.isNaN 0x7FF8000000000000#64 = true := by decide
 example : F32.isInf 0xFF800000#32 = true := by decide
+example : F64.sub 0x7FF0000000000000#64 0x7FF0000000000000#64 = 0xFFF8000000000000#64 := by decide
+example : F64.sub 0x7FF0000000000000#64 0x7FF0000000000000#64 = 0xFFF8000000000000#64 := by rfl
 
 /-! ## Compiled evaluation -/
 

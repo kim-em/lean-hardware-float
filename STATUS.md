@@ -17,10 +17,11 @@ Each first appeared on `main` in the PR for its milestone: PR #5
 6, 7 and 9).
 
 The library uses the Lean module system: every file is a `module` with
-`public import`s and `@[expose] public section`, so a consumer with
-`requiresModuleSystem = true` (Kraken) can `import X86Float`, and every
-definition stays unfoldable (`rfl`, `unfold`, `decide +kernel`). Non-module
-files may import it as before.
+`public import`s and `@[expose] public section`, so a consumer whose files
+are `module`s (Kraken) can `import X86Float`. The API and specification
+definitions are exposed, so they unfold (`rfl`, `unfold`, `decide +kernel`);
+compiler-generated helpers such as derived `Repr` instances are not exposed.
+Non-module files may import it as before.
 
 - `X86Float.F32` / `X86Float.F64`:
   - `add sub mul div sqrt fma fmadd132 fmadd213 fmadd231 min max`, with
@@ -126,11 +127,15 @@ files may import it as before.
 
 - The project licence is Apache-2.0, copyright Lean FRO, LLC (`NOTICE` and every file header).
 - From a `module`, `decide +kernel` evaluates the API on concrete bit
-  patterns; plain `decide` and term `rfl` do not reduce the arithmetic
-  (with or without the module system). `#guard`/`#eval` of the API in a
-  `module` also needs `meta import X86Float` (the module system's rule for
-  code run at elaboration time); `tests/lean/X86FloatTest/ModuleUse.lean`
-  is such a module.
+  patterns. Plain `decide` and `rfl` reduce some cases (classification,
+  NaN results such as `∞ − ∞`) but usually get stuck in the rational
+  arithmetic of finite results, with or without the module system.
+  `#guard`/`#eval` of the API in a `module` also needs `meta import X86Float`
+  (the module system's rule for code run at elaboration time);
+  `tests/lean/X86FloatTest/ModuleUse.lean` is such a module. Ordinary
+  definitions in a `module` that call the API compile to the fast
+  implementation (`tests/lean/X86FloatTest/ModuleRuntime.lean`, timed against
+  `Ref` by `lake test`).
 - Kraken has no MXCSR state, so use the default-environment API
   (`F64.add` etc.). Use `Env`/`EnvOps` only if MXCSR is modelled.
 - `Spec.fma` follows the SDM (Vol. 1 Table 14-17): FMA `0 × ∞ + qNaN`
