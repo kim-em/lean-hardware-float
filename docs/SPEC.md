@@ -1166,3 +1166,218 @@ is rejected, and that a NaN conversion to an integer without invalid is
 rejected.
 The register encodings of the x86 results (`Spec.Cmp.rflags`, the MXCSR
 encoding `Flags.toNat`/`ofNat`) are x86-specific and live in `X86Float`.
+
+## 18. AArch64 — `AArch64Float/`
+
+The A64 scalar floating-point instructions (`import AArch64Float`, namespace
+`AArch64Float`), from the Arm Architecture Reference Manual for A-profile
+(DDI 0487) and its pseudocode (`FPUnpackBase`, `FPProcessNaNs`,
+`FPProcessNaNs3`, `FPRoundBase`, `FPMulAdd`, `FPMin`/`FPMax`,
+`FPMinNum`/`FPMaxNum`, `FPCompare`, `FPToFixed`, `FixedToFP`, `FPConvert`,
+`FPConvertBF`), with `FPCR.AH = FIZ = NEP = 0`. Every operation is the
+core's generic operation (§16) at the policy `aarch64Policy env`, or is
+built from the same pieces. The driver self-check of `tests/hw/a64` (89
+known answers, confirmed on a Graviton4, Neoverse V2, except the three
+trap cases, which that machine cannot run) is a test of this
+specification (`lake test`, block `a64-kat`).
+
+### The environment — `AArch64Float/Env.lean`
+
+| Lean | Rule |
+|---|---|
+| `Env` | The modelled FPCR: `rmode : RMode` (`rn rp rm rz`, bits 23:22), `fz` (24), `fz16` (19), `dn` (25), `ahp` (26), and the trap enables `ioe dze ofe ufe ixe` (8–12) and `ide` (15). Every field defaults to 0. |
+| `Env.default` | FPCR = 0: round to nearest even, no flushing, NaN propagation, IEEE half precision, no traps. |
+| `Env.ofFPCR`, `Env.toFPCR`, `Env.ofFPCR?` | The bit layout. `ofFPCR` ignores bits outside `modelledMask` (`0x07C89F00`); `ofFPCR?` rejects them (so `AH`, `FIZ`, `NEP`); `ofFPCR_toFPCR`. |
+| `Env.mode` | `RMode` as a rounding mode: `rn` nearestEven, `rp` up, `rm` down, `rz` towardZero. |
+| `fpsrOfFlags`, `flagsOfFPSR` | The FPSR cumulative flags: `IOC` 0 (`invalid`), `DZC` 1 (`divByZero`), `OFC` 2 (`overflow`), `UFC` 3 (`underflow`), `IXC` 4 (`precision`), `IDC` 7 (`denormal`). |
+
+### The policy — `AArch64Float/Policy.lean`
+
+| `aarch64Policy env` field | A64 rule |
+|---|---|
+| `nan` (`nanRules env.dn`) | `selectNaN`: the first signalling NaN in operand order, else the first quiet NaN; quieted (sign and payload kept), or the default NaN when `DN = 1`. Invalid iff some operand is signalling. Two operands: `a`, `b`. Fused (`nan3 x y z`, the generic `x * y + z` = `Vn · Vm + Va`): the search order is `Va, Vn, Vm`, so a quiet addend loses to a signalling factor. Conversions: `convertNaN` (below). |
+| `nan.defaultNaN` | `defaultNaN f`: sign 0, quiet bit, payload 0 (`0x7E00`, `0x7FC00000`, `0x7FF8000000000000`). |
+| `fmaZeroInfQNaN` | `true`: `±0 × ±∞ + qNaN` (non-NaN factors, after input flushing) is the default NaN with invalid. A signalling addend follows NaN selection. |
+| `tininess` | `beforeRounding`: tiny when the exact result is nonzero and below `2^emin`. |
+| `denormalOperand` | `false`: A64 has no denormal-operand flag. |
+| `flushInput` | half (`binary16`): under `FZ16`, a subnormal operand is the zero of its sign, no flag. Any other format: under `FZ`, likewise, raising `IDC`. Applied before NaN selection and special values, so `fdiv(1, 2^-149)` under `FZ` is `+∞` with `IDC DZC`. |
+| `flushOutput` | half under `FZ16`, other formats under `FZ`: a nonzero result tiny before rounding is the zero of its sign, raising `UFC` only (no `IXC`), even when exact. |
+| `exactTinyUnderflow` | `UFE`: `FPRoundBase` signals underflow when tiny and (inexact or `UFE = 1`). |
+| `convertHook` | under `AHP`, `ahpHook` (below); otherwise none. |
+| `intInvalid` | `saturate`: a NaN gives 0; any other input (an infinity, or one whose *rounded* integer is out of range) gives the bound on its side (`INT_MIN`/`INT_MAX`, or `0`/`UINT_MAX`); invalid. |
+
+`fcvtPolicy env` is `aarch64Policy { env with fz16 := false }`: `fcvt`
+unpacks and rounds with `FPUnpackCV` and `FPRoundCV`, which ignore `FZ16`.
+Flushing is chosen by format, and every format other than `binary16`
+(single, double, bfloat16, the tiny test formats) follows `FZ`.
+
+### The instructions — `AArch64Float/Spec.lean`
+
+Each `Spec.<op> f env …` returns the result bits and the flags raised,
+with the trap enables ignored. `IDC` comes only from input flushing.
+
+- **`fadd fsub fmul fdiv fsqrt`**: the generic `add sub mul div sqrt`
+  (§5, §16) in `env.mode`. In particular `x − x` is `−0` in RM only;
+  `fsqrt(−0) = −0`; `fsqrt` of a negative nonzero value is the default NaN
+  with `IOC`; `x/0` (finite nonzero `x`) is `±∞` with `DZC`.
+- **`fnmul a b`**: `fmul`, then the sign bit flipped. The product is
+  rounded first, so in RP `fnmul(1 + 2^-23, 1 + 2^-23)` is `−(1 + 3·2^-23)`
+  (`0xBF800003`), not the RP rounding of the negative product. A NaN
+  result is negated after NaN processing, so under `DN` it is
+  `0xFFC00000`.
+- **`fmadd n m a`** is `Va + Vn · Vm` with one rounding (`FPMulAdd`): the
+  generic `fma` with `x, y, z = Vn, Vm, Va`. The sign changes come first,
+  before NaN selection: `fmsub` negates `Vn`, `fnmadd` negates `Va` and
+  `Vn`, `fnmsub` negates `Va`. So `fmsub` of a quiet NaN `Vn` returns it
+  with its sign flipped.
+- **`fneg fabs`**: the sign bit only (`Spec.neg`, `Spec.abs`), no flags,
+  for every operand, NaNs included, and under `DN`.
+- **`fmin fmax`** (`minMax`): unpack (flush); NaN selection; otherwise the
+  smaller (larger) value by numerical order with `−0 < +0` (a zero result
+  has sign `s₁ ∨ s₂` for min, `s₁ ∧ s₂` for max); an infinity as is; any
+  other value goes through rounding (`Policy.finite`), so an exact
+  subnormal result raises underflow under `UFE`.
+- **`fminnm fmaxnm`** (`minMaxNum`): if exactly one operand is a quiet NaN,
+  it is replaced by `+∞` (min) or `−∞` (max), then `fmin`/`fmax`. So the
+  other operand is *selected*, still subject to flushing: `fminnm(qNaN,
+  +subnormal)` under `FZ` is `+0` with `IDC`. Signalling NaNs, and two
+  quiet NaNs, follow NaN selection.
+- **`fcmp fcmpe`** (`compare`): the `NZCV` of the unpacked (flushed)
+  operands as a `BitVec 4` (`N = 8`): less `1000`, equal `0110`, greater
+  `0010`, unordered `0011`. `fcmp` raises `IOC` only for a signalling NaN,
+  `fcmpe` for any NaN. Under `FZ`, `fcmp(+subnormal, +0)` is equal with
+  `IDC`.
+- **`fcvt src dst`**: the generic `convert` at `fcvtPolicy env`:
+  - unpack the source (a single or double source under `FZ`, with `IDC`;
+    a half source never);
+  - a NaN: `convertNaN`, invalid iff signalling (also under `DN`); under
+    `DN` the default NaN, otherwise the sign kept, the payload shifted
+    (widening appends zeros, narrowing drops the low bits) and quieted;
+  - infinities and zeros keep their sign;
+  - finite values are rounded in `env.mode`, a single or double result
+    flushed under `FZ` (`UFC`), a half result never.
+- **AHP** (`ahpHook`, under `AHP = 1`, conversions only):
+  - to half (`toAHP`): after unpacking, any NaN gives the zero of its sign
+    with `IOC`, regardless of `DN`; an infinity gives `sign : Ones(15)`
+    (`0x7FFF`/`0xFFFF`) with `IOC`; a finite value is rounded with exponent
+    field 31 an ordinary binade (largest magnitude 131008), and a result of
+    magnitude `2^17` or more gives `sign : Ones(15)` with `IOC` and no
+    `OFC` or `IXC`, in every mode; below `2^-14` the rounding is IEEE
+    half's (no `FZ16` flushing);
+  - from half (`fromAHPTop`): exponent field 31 is the finite
+    `±2^16 · (1 + m/2^10)`, converted exactly; any other half is converted
+    as IEEE half.
+  - The hook takes the rounding mode as a parameter; `aarch64Policy` passes
+    `env.mode`, the mode `fcvt` rounds in.
+- **`bfcvt`**: the generic `convert` from binary32 to bfloat16 at
+  `aarch64Policy env`: rounded in `env.mode`, `FZ` for input and output
+  flushing (not `FZ16`, not `AHP`), NaNs by `convertNaN` (`DN`), invalid
+  for a signalling NaN.
+- **`scvtf ucvtf`** from a `w`-bit register (`W` = 32, `X` = 64): the
+  signed or unsigned integer, rounded once in `env.mode` (`Spec.ofInt`);
+  zero is `+0`.
+- **`toFixed rm signed w`** (`FPToFixed` with no fraction bits) and the ten
+  named forms `fcvtzs fcvtzu` (toward zero), `fcvtns fcvtnu` (nearest,
+  ties to even), `fcvtas fcvtau` (nearest, ties away), `fcvtms fcvtmu`
+  (toward −∞), `fcvtps fcvtpu` (toward +∞): unpack the source (single,
+  double: `FZ` with `IDC`; half: `FZ16`, no `IDC`), round to an integer in
+  the *instruction's* mode, then range-check the *rounded* integer. In
+  range: that integer, `IXC` if it differs from the value. Otherwise
+  `saturate`, `IOC` only. So `fcvtzu(−0.5)` is `0` with `IXC`, and
+  `fcvtnu(2^32 − 0.5)` to `W` rounds to `2^32` and saturates to
+  `0xFFFFFFFF` with `IOC` and no `IXC`. Under `FZ`, `fcvtpu` of a positive
+  single subnormal is `0` (with `IDC`), not 1.
+
+### Trapped exceptions — `AArch64Float/EnvOps.lean`
+
+Trapping is optional; on an implementation without it the enables read as
+0. `EnvOps.<op> impl f env …` gives an `Outcome`: `ok result raised`, or
+`trap reported fpsr` (the destination, or `NZCV`, unchanged). The
+*trappable* exceptions are the flags raised, except the `UFC` of an output
+flush, which never traps (`FPRoundBase` sets it directly; so `FZ` with
+`UFE` flushes and raises `UFC` without trapping). If an enabled exception is
+trappable, a trap is taken. `Outcome.Permitted env flushed r` is the set of
+permitted outcomes: the trap reports a set of exceptions containing the
+first enabled one in pseudocode order (input denormal, invalid,
+divide-by-zero, underflow, overflow, inexact) and contained in the flags
+raised; FPSR receives a subset of the untrapped exceptions raised. Both
+choices are IMPLEMENTATION DEFINED (DDI 0487 §A1.5.9; `FPProcessException`),
+and `TrapImpl` names them (`reportAll`, `writeUntrapped`); `finish` is the
+outcome of one implementation. Under `Env.default` nothing traps
+(`EnvOps.finish_default`, `Outcome.permitted_default`). Trap cases have
+not been run on hardware: Graviton4 supports no trap enable.
+
+### The API — `AArch64Float/API.lean`
+
+`AArch64Float.F16`, `F32`, `F64` on `BitVec 16`, `BitVec 32`, `BitVec 64`:
+`add sub mul div sqrt nmul min max minnm maxnm madd msub nmadd nmsub`,
+`neg abs`, `cmp cmpe` (`NZCV`), the conversions `toF16 toF32 toF64` (`fcvt`),
+`F32.toBF16` (`bfcvt`), `ofInt32 ofInt64 ofUInt32 ofUInt64` (`scvtf`/`ucvtf`
+from `W`/`X`), and `cvt<k>32`/`cvt<k>64` for `k` in `zs zu ns nu as au ms mu
+ps pu` (`fcvt<k>` to `W`/`X`). Each `op` is the default-environment
+projection, `opWith env` returns `(result, flags)`, and `opEnv env … impl`
+the `Outcome`; `opEnv_default` (`AArch64Float/APIEnv.lean`) states that under
+`Env.default` the outcome is `ok (op …) (opWith Env.default …).2`. The API
+runs the specification (the fast implementation is milestone 13).
+
+### Theory — `AArch64Float/Theory.lean`
+
+`nanRules_lawful`: the A64 NaN rules (either `DN`) are lawful, so the
+policy-independence theorems (§16) apply: `fadd_indep`, `fsub_indep`,
+`fmul_indep`, `fdiv_indep`, `fsqrt_indep`, `fmadd_indep` (any lawful NaN
+rules give the same result on non-NaN operands whose A64 result is not a
+NaN), and as instances `fadd_dn_indep`, `fmadd_dn_indep` (`DN` changes no
+such result).
+
+### Register effects
+
+A successful write to a SIMD&FP register puts the scalar in the low lane
+and clears the rest of the vector register (unlike legacy SSE); a `W`
+write zero-extends to 64 bits; `fcmp`/`fcmpe` write only `NZCV` and FPSR.
+These are the instruction semantics' responsibility.
+
+### Bit examples
+
+Each is a test (`lake test`, block `a64-examples`,
+`tests/lean/X86FloatTest/A64Examples.lean`). Inputs are as the driver
+takes them: `fmadd n m a`; FPCR `0` unless stated. Flags are FPSR bits
+(`IOC 01`, `DZC 02`, `OFC 04`, `UFC 08`, `IXC 10`, `IDC 80`).
+
+| Case | Instruction, inputs | Result | Flags |
+|---|---|---|---|
+| a signalling second operand beats a quiet first | `fadd_s 7FC00002 7F800001` | `7FC00001` | `IOC` |
+| two signalling NaNs: the first, quieted | `fadd_d 7FF0000000000001 7FF0000000000002` | `7FF8000000000001` | `IOC` |
+| fused, quiet NaNs: `Va` first | `fmadd_s 7FC00001 7FC00002 7FC00003` | `7FC00003` | — |
+| fused: a signalling `Vn` beats a quiet `Va` | `fmadd_s 7F800001 3F800000 7FC00003` | `7FC00001` | `IOC` |
+| the default NaN has sign 0 | `fdiv_s 0 0` | `7FC00000` | `IOC` |
+| `DN`: a signalling NaN gives the default NaN | `fadd_s 7F800001 3F800000`, `DN` | `7FC00000` | `IOC` |
+| `DN`: `fneg` changes only the sign | `fneg_s 7F800001`, `DN` | `FF800001` | — |
+| `DN`: `fnmul` negates after NaN processing | `fnmul_s 7FC00002 3F800000`, `DN` | `FFC00000` | — |
+| `0 × ∞ + qNaN` (x86: `7FC00003`, no flags) | `fmadd_s 0 7F800000 7FC00003` | `7FC00000` | `IOC` |
+| `0 × ∞ + sNaN` | `fmadd_s 0 7F800000 7F800003` | `7FC00003` | `IOC` |
+| `fmin(qNaN, 1)` | `fmin_s 7FC00002 3F800000` | `7FC00002` | — |
+| `fminnm(qNaN, 1)` | `fminnm_s 7FC00002 3F800000` | `3F800000` | — |
+| `fminnm(sNaN, 1)` | `fminnm_s 7F800001 3F800000` | `7FC00001` | `IOC` |
+| `fmin(−0, +0)`, `fmax(+0, −0)` | `fmin_s 80000000 0`, `fmax_s 0 80000000` | `80000000`, `0` | — |
+| `FZ`: `fmin(+subnormal, −0)` | `fmin_s 1 80000000`, `FZ` | `80000000` | `IDC` |
+| `FZ`: `fminnm(qNaN, +subnormal)` | `fminnm_s 7FC00000 1`, `FZ` | `0` | `IDC` |
+| `fminnm(qNaN, +subnormal)` | `fminnm_s 7FC00000 1` | `1` | — |
+| `fcvtzs` to `W` of `2^31`, `−2^31 − 1`, `−2^31` | `fcvtzs_d2w 41E0000000000000`, `C1E0000000200000`, `C1E0000000000000` | `7FFFFFFF`, `80000000`, `80000000` | `IOC`, `IOC`, — |
+| `fcvtzu` to `W` of `2^32`; to `X` of `−1` | `fcvtzu_d2w 41F0000000000000`, `fcvtzu_d2x BFF0000000000000` | `FFFFFFFF`, `0` | `IOC`, `IOC` |
+| `fcvtzs` to `X` of `2^63`, `−2^63`, NaN | `fcvtzs_d2x 43E0000000000000`, `C3E0000000000000`, `7FF8000000000000` | `7FFFFFFFFFFFFFFF`, `8000000000000000`, `0` | `IOC`, —, `IOC` |
+| `fcvtzu(−0.5)` | `fcvtzu_s2w BF000000` | `0` | `IXC` |
+| `fcvtpu(2^32 − 0.5)` rounds to `2^32` | `fcvtpu_d2w 41EFFFFFFFF00000` | `FFFFFFFF` | `IOC` |
+| `FZ`: `fcvtpu(+subnormal)` is 0, not 1 | `fcvtpu_s2w 1`, `FZ` | `0` | `IDC` |
+| tininess before rounding: `2^-126 · (1 − 2^-24)` | `fmul_s 00800000 3F7FFFFF` | `00800000` | `UFC IXC` |
+| tininess before rounding (x86 `cvtsd2ss`: `PE` only) | `fcvt_d2s 380FFFFFF8000000` | `00800000` | `UFC IXC` |
+| `FZ`: a tiny product is flushed, no `IXC` | `fmul_s 0D800001 30800000`, `FZ` | `0` | `UFC` |
+| `FZ`: an exact tiny result is flushed too | `fmul_s 00800000 3F000000`, `FZ` | `0` | `UFC` |
+| the same without `FZ` | `fmul_s 00800000 3F000000` | `00400000` | — |
+| `AHP`: a quiet NaN to half | `fcvt_s2h 7FC00000`, `AHP` | `0000` | `IOC` |
+| `AHP`: `+∞` to half | `fcvt_s2h 7F800000`, `AHP` | `7FFF` | `IOC` |
+| `AHP`: `2^16` is finite (exponent field 31) | `fcvt_s2h 47800000`, `AHP` | `7C00` | — |
+| IEEE half: `2^16` overflows | `fcvt_s2h 47800000` | `7C00` | `OFC IXC` |
+| `AHP`: `2^17` is out of range | `fcvt_s2h 48000000`, `AHP` | `7FFF` | `IOC` |
+| `AHP`: half `7FFF` is 131008 | `fcvt_h2s 7FFF`, `AHP` | `47FFE000` | — |
+| `fcvt` ignores `FZ16` (both directions) | `fcvt_h2s 1`, `fcvt_s2h 33800000`, `FZ16` | `33800000`, `0001` | — |
+| `FZ16` flushes half arithmetic, no `IDC` | `fadd_h 1 0`, `FZ16` | `0` | — |

@@ -3,7 +3,8 @@
 [![CI](https://github.com/kim-em/lean-x86-float/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kim-em/lean-x86-float/actions/workflows/ci.yml)
 
 Bit-exact IEEE 754 binary floating point, as performed by x86-64 scalar
-SSE/SSE2 (and FMA3) instructions, in Lean 4: a specification over `Rat`,
+SSE/SSE2 (and FMA3) instructions and by AArch64 (A64) scalar floating-point
+instructions, in Lean 4: a specification over `Rat`,
 executable reference and fast implementations proved equal to it, the theory
 consumers need, and a C11 Annex F view.  See [`PLAN.md`](PLAN.md) for the
 full design and [`STATUS.md`](STATUS.md) for progress.
@@ -40,13 +41,25 @@ open X86Float
 #eval C.Double.fmin F64.defaultNaN 0x3FF0000000000000#64     -- C11 Annex F view
 ```
 
+The AArch64 layer (`import AArch64Float`):
+
+```lean
+import AArch64Float
+open AArch64Float
+
+#eval F32.add 0x7FC00002#32 0x7F800001#32                    -- sNaN beats qNaN: 0x7fc00001
+#eval F32.minnmWith { fz := true } 0x7FC00000#32 0x00000001#32   -- (+0, IDC): the subnormal is flushed
+#eval F64.cvtnu32With Env.default 0x41EFFFFFFFF00000#64       -- (0xffffffff, IOC): saturates
+#eval F32.toF16With { ahp := true } 0x7F800000#32            -- (0x7fff, IOC): alternative half
+```
+
 The package has three libraries:
 
 | Library | What |
 |---|---|
 | `IEEEFloat` | architecture-neutral IEEE 754 binary arithmetic: formats, encodings, rounding (generic in the tininess rule), the operations generic in an architecture `Policy`, literals and printing, and the theory that does not depend on an architecture |
 | `X86Float` | x86-64 SSE: `x86Policy`, the specification, reference and fast implementations, MXCSR, the API and the C view; `import X86Float` also exposes every `IEEEFloat` name it exposed before the split under its old `X86Float` name |
-| `AArch64Float` | AArch64 (A64): a skeleton, importing `IEEEFloat` |
+| `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64` (it runs the specification; the reference and fast implementations come in milestones 12–13) |
 
 The layers of `X86Float`:
 
@@ -60,7 +73,8 @@ The layers of `X86Float`:
 | C view | `X86Float/C.lean` | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |
 | Theory and consumer facts | `X86Float/Theory/`, `X86Float/Consumer/` | characterisation, exactness, scaling, double rounding, class tables, consumer instruction sequences |
 
-The specification follows the Intel SDM throughout, including FMA
+The AArch64 specification follows the Arm ARM (DDI 0487) pseudocode; its
+rules and bit examples are in `docs/SPEC.md` §18.  The x86 specification follows the Intel SDM throughout, including FMA
 `0 × ∞ + qNaN` (the quiet NaN `z`, no invalid; Vol. 1 Table 14-17), where
 AMD Zen 4 hardware agrees.
 
