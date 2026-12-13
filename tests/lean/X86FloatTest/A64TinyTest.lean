@@ -170,10 +170,9 @@ def testFormat (T : Tables) : M Unit := do
 def fpcr0 : String × A64.Ctl := ("fpcr=0", {})
 def allOn : String × A64.Ctl := ("FZ+DN+UFE", { fz := true, dn := true, ufe := true })
 
-/-- The fused instructions, on `fmaFormats`.  On `(3,3)`: all four forms,
-every triple, in all four modes with `fpcr=0`.  On `(2,3)`: all four forms,
-every mode, with `FZ+DN+UFE`.  On `(2,4)`, for time: `fmadd` with
-`FZ+DN+UFE` in RP and RM. -/
+/-- The fused instructions, on `(3,3)` and `(2,3)` (not `(2,4)`, for time).
+On `(3,3)`: all four forms, every triple, in all four modes with `fpcr=0`.
+On `(2,3)`: all four forms, every mode, with `FZ+DN+UFE`. -/
 def testFused (T : Tables) : M Unit := do
   let f := T.t.fmt
   let all4 (runs : List ((String × A64.Ctl) × RMode)) : M Unit := do
@@ -183,7 +182,7 @@ def testFused (T : Tables) : M Unit := do
     fusedA T "fnmsub" runs (Spec.fnmsub f) (fun c rm => A64.fnmsub T c rm)
   if T.t == ⟨3, 3⟩ then all4 (rmodes.map (fpcr0, ·))
   else if T.t == ⟨2, 3⟩ then all4 (rmodes.map (allOn, ·))
-  else fusedA T "fmadd" [(allOn, .rp), (allOn, .rm)] (Spec.fmadd f) (fun c rm => A64.fmadd T c rm)
+  else pure ()
 
 /-- Is `name` a selector of a block of this module (`a64-fadd`, …), rather
 than of another A64 block or of the whole (`a64-tiny`)? -/

@@ -28,8 +28,8 @@ public import IEEEFloat.Theory.PolicyBits
   (`EnvOps.finish_default`, `F64.addEnv_default`, …), and the
   default-environment functions are the `…With` forms at `Env.default`
   (by definition).
-* The generic reference operations at the A64 policy: `fadd_eq_ref` … give
-  each arithmetic instruction as `IEEEFloat.Ref.* (aarch64Policy env)`
+* The generic reference operations at the A64 policy: `fadd_eq_ref` …
+  `toFixed_eq_ref` give each arithmetic and conversion instruction as `IEEEFloat.Ref.* (aarch64Policy env)`
   (for `fdiv`/`fsqrt` through `nan2_none_right`/`nan1_none`).
 * The comparisons are the `fcmp`/`fcmpe` NZCV read as predicates
   (`eq_fcmp`, `lt_fcmpe`, `le_fcmpe`, `unordered_fcmp`).
@@ -200,6 +200,9 @@ theorem fcvt_eq_ref (src dst : Format) (a : Bits src) :
 theorem scvtf_eq_ref {w : Nat} (x : BitVec w) :
     Spec.scvtf f env x = IEEEFloat.Ref.ofInt (aarch64Policy env) f env.mode x.toInt :=
   (IEEEFloat.Ref.ofInt_eq _ _ _ x.toInt).symm
+theorem toFixed_eq_ref (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f) :
+    Spec.toFixed f env rm signed w a = IEEEFloat.Ref.toInt (aarch64Policy env) f rm signed w a :=
+  (IEEEFloat.Ref.toInt_eq _ _ _ signed w a).symm
 
 /-! ## The comparisons are `fcmp`/`fcmpe` read as predicates -/
 

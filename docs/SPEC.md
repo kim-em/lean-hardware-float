@@ -1338,7 +1338,7 @@ such result).
 
 The generic reference operations (§16) at the A64 policy are the
 instructions: `fadd_eq_ref`, `fsub_eq_ref`, `fmul_eq_ref`, `fdiv_eq_ref`,
-`fsqrt_eq_ref`, `fmadd_eq_ref`, `fcvt_eq_ref`, `scvtf_eq_ref` (for `fdiv`
+`fsqrt_eq_ref`, `fmadd_eq_ref`, `fcvt_eq_ref`, `scvtf_eq_ref`, `toFixed_eq_ref` (`fcvtzs` … `fcvtpu` are `toFixed`, so `Ref.toInt`) (for `fdiv`
 and `fsqrt` the side conditions of `Ref.div_eq`/`sqrt_eq` hold by
 `nan2_none_right`/`nan1_none`). The IEEE predicates are the core `eq lt le
 unordered` at `aarch64Policy env`, and `eq_fcmp`, `lt_fcmpe`, `le_fcmpe`,
