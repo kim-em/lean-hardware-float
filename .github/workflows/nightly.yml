@@ -92,7 +92,9 @@ jobs:
     # and 44 binary16 operand-pair sweeps of 2^32 cases each, plus the
     # binary16 unary sweeps on shard 0.  "<slice> 4" runs every fourth
     # sweep (13 or 14) a night, so the whole set is covered every four
-    # nights; each shard takes 1/16 of each sweep's range.
+    # nights; each shard takes 1/16 of each sweep's range.  The whole set
+    # is about 131 vCPU-hours on Graviton4 (tests/ORACLES.md), so a shard
+    # is about 2 vCPU-hours: 30-60 minutes on the 4-vCPU runner.
     name: exhaustive A64 sweeps (shard ${{ matrix.shard }}/16)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 300

@@ -672,10 +672,22 @@ Notes:
     before rounding, `FZ16`, the A64 NaN rules, `bfcvt`) is covered by the
     hardware sweeps above through the API, which is proved equal to the
     specification.
-  - Runs: on Graviton4 (8 vCPUs, `a64sweep --shards 8`), once over the
-    whole set (milestone 13; results in STATUS.md); nightly in CI
-    (`a64-sweeps`, 16 shards of each sweep's range, a quarter of the
-    sweeps a night, so the whole set every four nights).
+  - Runs: the exhaustive coverage is the nightly CI job (`a64-sweeps`,
+    `ubuntu-24.04-arm`): 16 shards of each sweep's range, a quarter of the
+    sweeps a night (`<slice> 4`), so the whole set every four nights.
+    One-off evidence (milestone 13, Graviton4, 8 vCPUs, `--shards 8`,
+    model `api`): 21 of the 54 sweeps in full (the ten binary32 unary
+    sweeps and the eleven binary16 pair sweeps in round to nearest), 2^32
+    cases each, 0 mismatches.
+  - Sizing, measured on Graviton4 with 8 driver processes: a 2^32 sweep
+    takes 742–1000 s for most ops, about 2000 s for `fminnm`/`fmaxnm`
+    (more operands take the reference path) and `fcvtzs`/`fcvtzu` (out of
+    range inputs saturate through the reference path); the 21 sweeps
+    took 6.8 h, the whole set projects to 16.4 h, i.e. 131 vCPU-hours.
+    A nightly shard (1/16 of the range of 13 or 14 sweeps) is about
+    2 vCPU-hours: about 30 minutes on the 4-vCPU arm64 runner at the
+    Graviton4's per-core speed, about an hour at half of it, under the
+    300-minute timeout.
 * **A64 reference implementation against the specification.** `lake
   test` block `a64-ref` (`A64RefCheck.lean`) runs every op of the driver
   protocol through `spec`, `ref` and `api` without hardware, on the corpus

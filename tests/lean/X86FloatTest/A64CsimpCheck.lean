@@ -13,8 +13,8 @@ Run by `scripts/audit.sh` (`lake env lean --run`).  For each wrapper of
 their bodies, so that a wrapper rewritten to call the specification
 directly still fails), requires its compiled IR declaration, walks the compiled IR call graph of
 `import AArch64Float` and checks that it reaches the reference
-implementation (`AArch64Float.RefAPI`) or a fast implementation
-(`AArch64Float.Fast`), and never an API function compiled without its
+implementation (`AArch64Float.RefAPI`) or the fast implementation
+(`AArch64Float.FastAPI`, `AArch64Float.Fast`), and never an API function compiled without its
 `@[csimp]` hook nor the specification (`AArch64Float.Spec`).  A wrapper
 compiled in a module where the hooks are not visible calls the API
 function itself, which runs the rational specification.
@@ -23,7 +23,8 @@ function itself, which runs the rational specification.
 open Lean
 
 def isImpl (n : Name) : Bool :=
-  (`AArch64Float.RefAPI).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n
+  (`AArch64Float.RefAPI).isPrefixOf n || (`AArch64Float.FastAPI).isPrefixOf n ||
+    (`AArch64Float.Fast).isPrefixOf n
 
 def isApi (n : Name) : Bool :=
   [`AArch64Float.F16, `AArch64Float.F32, `AArch64Float.F64].any (·.isPrefixOf n)

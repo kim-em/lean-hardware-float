@@ -1729,8 +1729,8 @@ Annex F conversions to integers without input flushing, and by
 (`nanRel_fminnm_counterexample`).
 
 The C view is compiled with the `@[csimp]` hooks of `AArch64Float/Csimp.lean`
-visible, so its wrappers reach the reference implementation
-(`AArch64Float.RefAPI`); `tests/lean/X86FloatTest/A64CsimpCheck.lean`, run by
+visible, so its wrappers reach the fast implementation
+(`AArch64Float.FastAPI`, `AArch64Float.Fast`); `tests/lean/X86FloatTest/A64CsimpCheck.lean`, run by
 the audit, checks this on the compiled IR.
 
 Testing: the elaboration-time examples and negative tests of

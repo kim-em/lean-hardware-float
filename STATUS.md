@@ -301,7 +301,7 @@ Non-module files may import it as before.
     `A64CNarrowImport`; the C view is compiled with the `@[csimp]` hooks
     visible, and `A64CsimpCheck` (run by the audit) checks that its 50
     wrappers, from a fixed list, are compiled and reach
-    `AArch64Float.RefAPI`; fault line `a64-c`: `swap ulp nan flag
+    the A64 implementation (`AArch64Float.FastAPI` since milestone 13); fault line `a64-c`: `swap ulp nan flag
     zerosign` (`nan` on the payload of `-x`/`fabs`).
 - AArch64 `bfcvt` (milestone 16, branch `m16-aarch64-bf16`):
   - `AArch64Float/Theory/BFCvt.lean` (in `import AArch64Float`; theorems
@@ -372,7 +372,17 @@ Non-module files may import it as before.
     binary32 unary instructions and `bfcvt` on all 2^32 inputs, every
     binary16 operand pair of the 11 native half instructions in the four
     rounding modes, every binary16 unary input in eight FPCR settings;
-    fault-matrix lines `a64sweep-*`. SWEEP_RESULTS
+    fault-matrix lines `a64sweep-*`. The exhaustive coverage is the nightly
+    sharded job (16 shards, a quarter of the sweeps a night, the whole set
+    every four nights). One-off run on Graviton4 (8 vCPUs, model `api`),
+    2^32 cases each, 0 mismatches: the ten binary32 unary sweeps
+    (`fsqrt_s fcvt_s2d fcvt_s2h fcvtzs_s2w fcvtzs_s2x fcvtzu_s2w
+    fcvtzu_s2x scvtf_w2s ucvtf_w2s bfcvt`, 771–2122 s each, 3.6 h) and the
+    eleven binary16 pair sweeps in round to nearest (`fadd fsub fmul fdiv
+    fnmul fmin fmax fminnm fmaxnm fcmp fcmpe`, 742–1999 s each, 3.2 h):
+    21 of the 54 sweeps, 9.0·10^10 cases. Not run there: the 33 pair
+    sweeps in the directed modes (projected 9.6 h on the same machine)
+    and the binary16 unary sweeps (minutes).
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
