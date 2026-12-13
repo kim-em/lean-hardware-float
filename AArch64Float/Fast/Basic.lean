@@ -67,6 +67,22 @@ theorem out_eq (r : UInt64 × Flags) : out f r = (BitVec.ofNat f.width r.1.toNat
   · rename_i h; apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_cast, BitVec.toNat_ofNat, h]; simp
   rfl
 
+/-- A `UInt64` as a `w`-bit vector (`BitVec.ofNat`), through the
+fixed-width conversions for the widths 64 and 32. -/
+@[inline] def outW (w : Nat) (u : UInt64) : BitVec w :=
+  if h : w = 64 then BitVec.cast h.symm u.toBitVec
+  else if h : w = 32 then BitVec.cast h.symm u.toUInt32.toBitVec
+  else BitVec.ofNat w u.toNat
+
+theorem outW_eq (w : Nat) (u : UInt64) : outW w u = BitVec.ofNat w u.toNat := by
+  unfold outW
+  split
+  · rename_i h; apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_cast, BitVec.toNat_ofNat, h]
+    simp [Nat.mod_eq_of_lt u.toNat_lt]
+  split
+  · rename_i h; apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_cast, BitVec.toNat_ofNat, h]; simp
+  rfl
+
 /-- `aarch64Policy env`, written out so that its fields reduce when the fast
 operations are inlined (`a64P_eq`). -/
 @[inline] def a64P (env : Env) : Policy where
@@ -282,50 +298,82 @@ theorem fsub_eq_ref (a b : Bits f) : fsub f env a b = Ref.fsub f env a b := by
 /-- `fmul`. -/
 @[inline] def fmul (a b : Bits f) : Bits f × Flags :=
   if IEEEFloat.Fast.Good f then
-    withNaN2 f env a b fun _ =>
-      out f (IEEEFloat.Fast.mulUP (a64P env) f (IEEEFloat.Fast.Consts.of f) env.mode (toU a) (toU b))
+    let C := IEEEFloat.Fast.Consts.of f
+    if IEEEFloat.Fast.fastGuard2 (a64P env) f C (toU a) (toU b) then
+      out f (IEEEFloat.Fast.mulFinW C (a64P env).tininess (a64P env).exactTinyUnderflow
+        ((a64P env).flushOutput f) (a64P env).denormalOperand env.mode (toU a) (toU b))
+    else withNaN2 f env a b (fun _ => Ref.fmul f env a b)
   else Ref.fmul f env a b
+
 /-- `fdiv`. -/
 @[inline] def fdiv (a b : Bits f) : Bits f × Flags :=
   if IEEEFloat.Fast.Good f then
-    withNaN2 f env a b fun _ =>
-      out f (IEEEFloat.Fast.divUP (a64P env) f (IEEEFloat.Fast.Consts.of f) env.mode (toU a) (toU b))
+    let C := IEEEFloat.Fast.Consts.of f
+    if IEEEFloat.Fast.fastGuard2 (a64P env) f C (toU a) (toU b) then
+      out f (IEEEFloat.Fast.divFinW C (a64P env).tininess (a64P env).exactTinyUnderflow
+        ((a64P env).flushOutput f) (a64P env).denormalOperand env.mode (toU a) (toU b))
+    else withNaN2 f env a b (fun _ => Ref.fdiv f env a b)
   else Ref.fdiv f env a b
+
 /-- `fsqrt`. -/
 @[inline] def fsqrt (a : Bits f) : Bits f × Flags :=
   if IEEEFloat.Fast.Good f then
     let C := IEEEFloat.Fast.Consts.of f
-    if IEEEFloat.Fast.fastGuard1 (a64P env) f C (toU a) && IEEEFloat.Fast.signU C (toU a) then
-      (a64P env).invalid f
-    else withNaN1 f env a fun _ => out f (IEEEFloat.Fast.sqrtUP (a64P env) f C env.mode (toU a))
+    if IEEEFloat.Fast.sqrtGuard (a64P env) f C (toU a) then
+      out f (IEEEFloat.Fast.sqrtFinW C (a64P env).denormalOperand env.mode (toU a))
+    else if IEEEFloat.Fast.fastGuard1 (a64P env) f C (toU a) && IEEEFloat.Fast.signU C (toU a) then
+      (AArch64Float.defaultNaN f, { invalid := true })
+    else withNaN1 f env a (fun _ => Ref.fsqrt f env a)
   else Ref.fsqrt f env a
+
 /-- `fmadd n m a` = `Va + Vn · Vm`. -/
 @[inline] def fmadd (n m a : Bits f) : Bits f × Flags :=
   if IEEEFloat.Fast.Good f then
-    withNaN3 f env n m a fun _ =>
-      out f (IEEEFloat.Fast.fmaUP (a64P env) f (IEEEFloat.Fast.Consts.of f) env.mode (toU n) (toU m) (toU a))
+    let C := IEEEFloat.Fast.Consts.of f
+    if IEEEFloat.Fast.fastGuard3 (a64P env) f C (toU n) (toU m) (toU a) then
+      out f (IEEEFloat.Fast.fmaFinW C (a64P env).tininess (a64P env).exactTinyUnderflow
+        ((a64P env).flushOutput f) (a64P env).denormalOperand env.mode (toU n) (toU m) (toU a))
+    else withNaN3 f env n m a (fun _ => Ref.fmadd f env n m a)
   else Ref.fmadd f env n m a
 
 theorem fmul_eq_ref (a b : Bits f) : fmul f env a b = Ref.fmul f env a b := by
   unfold fmul; split
   · rename_i hf
-    refine withNaN2_eq f env hf a b _ _ ?_ (fun r' ha hb h => by
-      simp only [Ref.fmul, IEEEFloat.Ref.mul, IEEEFloat.Fast.unpack2_keep _ _ a b ha hb, h])
-    rw [out_eq]
-    exact IEEEFloat.Fast.mulUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf env.mode a b
+    simp only
+    split
+    · rename_i hg
+      have := IEEEFloat.Fast.mulUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf env.mode a b
+      unfold IEEEFloat.Fast.mulUP at this
+      rw [ite_eq_left (show IEEEFloat.Fast.fastGuard2 (a64P env) f (IEEEFloat.Fast.Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64 = true from hg)] at this
+      rw [out_eq]; exact this
+    · exact withNaN2_eq f env hf a b _ _ rfl (fun r' ha hb h => by
+        simp only [Ref.fmul, IEEEFloat.Ref.mul, IEEEFloat.Fast.unpack2_keep _ _ a b ha hb, h])
   · rfl
+
 theorem fdiv_eq_ref (a b : Bits f) : fdiv f env a b = Ref.fdiv f env a b := by
   unfold fdiv; split
   · rename_i hf
-    refine withNaN2_eq f env hf a b _ _ ?_ (fun r' ha hb h => by
-      simp only [Ref.fdiv, IEEEFloat.Ref.div, IEEEFloat.Fast.unpack2_keep _ _ a b ha hb, h])
-    rw [out_eq]
-    exact IEEEFloat.Fast.divUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf env.mode a b
+    simp only
+    split
+    · rename_i hg
+      have := IEEEFloat.Fast.divUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf env.mode a b
+      unfold IEEEFloat.Fast.divUP at this
+      rw [ite_eq_left (show IEEEFloat.Fast.fastGuard2 (a64P env) f (IEEEFloat.Fast.Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64 = true from hg)] at this
+      rw [out_eq]; exact this
+    · exact withNaN2_eq f env hf a b _ _ rfl (fun r' ha hb h => by
+        simp only [Ref.fdiv, IEEEFloat.Ref.div, IEEEFloat.Fast.unpack2_keep _ _ a b ha hb, h])
   · rfl
+
 theorem fsqrt_eq_ref (a : Bits f) : fsqrt f env a = Ref.fsqrt f env a := by
   unfold fsqrt; split
   · rename_i hf
     simp only
+    split
+    · rename_i hg
+      have := IEEEFloat.Fast.sqrtUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf env.mode a
+      unfold IEEEFloat.Fast.sqrtUP at this
+      rw [ite_eq_left (show IEEEFloat.Fast.sqrtGuard (a64P env) f (IEEEFloat.Fast.Consts.of f) a.toNat.toUInt64 = true from hg)] at this
+      rw [out_eq]; exact this
     split
     · rename_i hg
       simp only [IEEEFloat.Fast.fastGuard1, Bool.and_eq_true, toU] at hg
@@ -338,19 +386,24 @@ theorem fsqrt_eq_ref (a : Bits f) : fsqrt f env a = Ref.fsqrt f env a := by
       rw [(aarch64Policy_nan_lawful env).nan1_none a (IEEEFloat.Fast.isNaN_of_finite hd)]
       simp only [hd, IEEEFloat.Fast.isZero_finite_nz hz, Value.sign, h3]
       rfl
-    refine withNaN1_eq f env hf a _ _ ?_ (fun r' ha h => by
-      simp only [Ref.fsqrt, IEEEFloat.Ref.sqrt, IEEEFloat.Fast.unpack1_keep _ _ a ha, h])
-    rw [out_eq]
-    exact IEEEFloat.Fast.sqrtUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf env.mode a
+    · exact withNaN1_eq f env hf a _ _ rfl (fun r' ha h => by
+        simp only [Ref.fsqrt, IEEEFloat.Ref.sqrt, IEEEFloat.Fast.unpack1_keep _ _ a ha, h])
   · rfl
+
 theorem fmadd_eq_ref (n m a : Bits f) : fmadd f env n m a = Ref.fmadd f env n m a := by
   unfold fmadd; split
   · rename_i hf
-    refine withNaN3_eq f env hf n m a _ _ ?_ (fun r' hx hy hz h0 h => by
-      simp only [Ref.fmadd, IEEEFloat.Ref.fma, IEEEFloat.Fast.unpack3_keep _ _ n m a hx hy hz, h, h0,
-        Bool.and_false, Bool.false_and, Bool.cond_false])
-    rw [out_eq]
-    exact IEEEFloat.Fast.fmaUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf env.mode n m a
+    simp only
+    split
+    · rename_i hg
+      have := IEEEFloat.Fast.fmaUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf env.mode n m a
+      unfold IEEEFloat.Fast.fmaUP at this
+      rw [ite_eq_left (show IEEEFloat.Fast.fastGuard3 (a64P env) f (IEEEFloat.Fast.Consts.of f) n.toNat.toUInt64 m.toNat.toUInt64
+        a.toNat.toUInt64 = true from hg)] at this
+      rw [out_eq]; exact this
+    · exact withNaN3_eq f env hf n m a _ _ rfl (fun r' hx hy hz h0 h => by
+        simp only [Ref.fmadd, IEEEFloat.Ref.fma, IEEEFloat.Fast.unpack3_keep _ _ n m a hx hy hz, h, h0,
+          Bool.and_false, Bool.false_and, Bool.cond_false])
   · rfl
 
 /-- `fneg`: the sign bit. -/
@@ -542,60 +595,91 @@ theorem unordered_eq_ref (a b : Bits f) : unordered f env a b = Ref.unordered f 
 /-- `fcvt`, at `fcvtPolicy env` (`FZ16` ignored). -/
 @[inline] def fcvt (src dst : Format) (a : Bits src) : Bits dst × Flags :=
   if IEEEFloat.Fast.Good src ∧ IEEEFloat.Fast.Good dst then
-    out dst (IEEEFloat.Fast.convertUP (a64P { env with fz16 := false }) src dst
-      (IEEEFloat.Fast.Consts.of src) (IEEEFloat.Fast.Consts.of dst) env.mode (toU a))
+    let Cs := IEEEFloat.Fast.Consts.of src
+    if IEEEFloat.Fast.convertGuard (a64P { env with fz16 := false }) src dst Cs env.mode (toU a) then
+      out dst (IEEEFloat.Fast.convertFinW Cs (IEEEFloat.Fast.Consts.of dst) (a64P { env with fz16 := false }).tininess (a64P { env with fz16 := false }).exactTinyUnderflow
+        ((a64P { env with fz16 := false }).flushOutput dst) (a64P { env with fz16 := false }).denormalOperand env.mode (toU a))
+    else Ref.fcvt env src dst a
   else Ref.fcvt env src dst a
 /-- `bfcvt`. -/
 @[inline] def bfcvt (a : Bits Format.binary32) : Bits Format.bfloat16 × Flags :=
-  out Format.bfloat16 (IEEEFloat.Fast.convertUP (a64P env) Format.binary32 Format.bfloat16
-    (IEEEFloat.Fast.Consts.of Format.binary32) (IEEEFloat.Fast.Consts.of Format.bfloat16) env.mode (toU a))
+  let Cs := IEEEFloat.Fast.Consts.of Format.binary32
+  if IEEEFloat.Fast.convertGuard (a64P env) Format.binary32 Format.bfloat16 Cs env.mode (toU a) then
+    out Format.bfloat16 (IEEEFloat.Fast.convertFinW Cs (IEEEFloat.Fast.Consts.of Format.bfloat16) (a64P env).tininess
+      (a64P env).exactTinyUnderflow ((a64P env).flushOutput Format.bfloat16) (a64P env).denormalOperand env.mode (toU a))
+  else Ref.bfcvt env a
+/-- `scvtf`/`ucvtf` of an integer. -/
+@[inline] def ofInt (n : Int) : Bits f × Flags :=
+  if IEEEFloat.Fast.Good f ∧ IEEEFloat.Fast.ofIntGuard n then
+    out f (IEEEFloat.Fast.ofMagW (IEEEFloat.Fast.Consts.of f) (a64P env).tininess (a64P env).exactTinyUnderflow ((a64P env).flushOutput f)
+      env.mode (decide (n < 0)) n.natAbs.toUInt64)
+  else IEEEFloat.Ref.ofInt (aarch64Policy env) f env.mode n
 /-- `scvtf` from a `w`-bit register. -/
-@[inline] def scvtf {w : Nat} (x : BitVec w) : Bits f × Flags :=
-  if IEEEFloat.Fast.Good f then
-    out f (IEEEFloat.Fast.ofIntUP (a64P env) f (IEEEFloat.Fast.Consts.of f) env.mode x.toInt)
-  else Ref.scvtf f env x
+@[inline] def scvtf {w : Nat} (x : BitVec w) : Bits f × Flags := ofInt f env x.toInt
 /-- `ucvtf` from a `w`-bit register. -/
-@[inline] def ucvtf {w : Nat} (x : BitVec w) : Bits f × Flags :=
-  if IEEEFloat.Fast.Good f then
-    out f (IEEEFloat.Fast.ofIntUP (a64P env) f (IEEEFloat.Fast.Consts.of f) env.mode (x.toNat : Int))
-  else Ref.ucvtf f env x
+@[inline] def ucvtf {w : Nat} (x : BitVec w) : Bits f × Flags := ofInt f env (x.toNat : Int)
 /-- `FPToFixed` to a `w`-bit integer in mode `rm`. -/
 @[inline] def toFixed (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f) : BitVec w × Flags :=
   if IEEEFloat.Fast.Good f ∧ w ≤ 64 then
-    let r := IEEEFloat.Fast.toIntUP (a64P env) f (IEEEFloat.Fast.Consts.of f) rm signed w (toU a)
-    (BitVec.ofNat w r.1.toNat, r.2)
+    if IEEEFloat.Fast.toIntGuard (a64P env) f (IEEEFloat.Fast.Consts.of f) rm signed w (toU a) then
+      let r := IEEEFloat.Fast.toIntFinW (IEEEFloat.Fast.Consts.of f) rm w (toU a)
+      (outW w r.1, r.2)
+    else Ref.toFixed f env rm signed w a
   else Ref.toFixed f env rm signed w a
 
 theorem fcvt_eq_ref (src dst : Format) (a : Bits src) : fcvt env src dst a = Ref.fcvt env src dst a := by
   unfold fcvt; split
-  · rename_i h; rw [out_eq]
-    exact IEEEFloat.Fast.convertUP_eq (a64P { env with fz16 := false }) h.1 h.2 env.mode a
+  · rename_i h
+    simp only
+    split
+    · rename_i hg
+      have := IEEEFloat.Fast.convertUP_eq (a64P { env with fz16 := false }) h.1 h.2 env.mode a
+      unfold IEEEFloat.Fast.convertUP at this
+      rw [ite_eq_left (show IEEEFloat.Fast.convertGuard (a64P { env with fz16 := false }) src dst (IEEEFloat.Fast.Consts.of src) env.mode a.toNat.toUInt64 = true
+        from hg)] at this
+      rw [out_eq]; exact this
+    · rfl
   · rfl
 theorem bfcvt_eq_ref (a : Bits Format.binary32) : bfcvt env a = Ref.bfcvt env a := by
-  unfold bfcvt; rw [out_eq]
-  exact IEEEFloat.Fast.convertUP_eq (a64P env) IEEEFloat.Fast.good_binary32
-    IEEEFloat.Fast.good_bfloat16 env.mode a
-theorem scvtf_eq_ref {w : Nat} (x : BitVec w) : scvtf f env x = Ref.scvtf f env x := by
-  unfold scvtf; split
-  · rename_i hf; rw [out_eq]; exact IEEEFloat.Fast.ofIntUP_eq (a64P env) hf env.mode _
+  unfold bfcvt; simp only; split
+  · rename_i hg
+    have := IEEEFloat.Fast.convertUP_eq (a64P env) IEEEFloat.Fast.good_binary32 IEEEFloat.Fast.good_bfloat16 env.mode a
+    unfold IEEEFloat.Fast.convertUP at this
+    rw [ite_eq_left (show IEEEFloat.Fast.convertGuard (a64P env) Format.binary32 Format.bfloat16
+      (IEEEFloat.Fast.Consts.of Format.binary32) env.mode a.toNat.toUInt64 = true from hg)] at this
+    rw [out_eq]; exact this
   · rfl
-theorem ucvtf_eq_ref {w : Nat} (x : BitVec w) : ucvtf f env x = Ref.ucvtf f env x := by
-  unfold ucvtf; split
-  · rename_i hf; rw [out_eq]; exact IEEEFloat.Fast.ofIntUP_eq (a64P env) hf env.mode _
+theorem ofInt_eq_ref (n : Int) : ofInt f env n = IEEEFloat.Ref.ofInt (aarch64Policy env) f env.mode n := by
+  unfold ofInt; split
+  · rename_i h
+    have := IEEEFloat.Fast.ofIntUP_eq (a64P env) h.1 env.mode n
+    unfold IEEEFloat.Fast.ofIntUP at this
+    rw [ite_eq_left h.2] at this
+    rw [out_eq]; exact this
   · rfl
+theorem scvtf_eq_ref {w : Nat} (x : BitVec w) : scvtf f env x = Ref.scvtf f env x := ofInt_eq_ref ..
+theorem ucvtf_eq_ref {w : Nat} (x : BitVec w) : ucvtf f env x = Ref.ucvtf f env x := ofInt_eq_ref ..
 theorem toFixed_eq_ref (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f) :
     toFixed f env rm signed w a = Ref.toFixed f env rm signed w a := by
   unfold toFixed; split
   · rename_i h
-    simp only [toU]
-    rw [IEEEFloat.Fast.toIntUP_eq (a64P env) h.1 rm signed w a]
-    have hl : (Ref.toFixed f env rm signed w a).1.toNat < 2 ^ 64 :=
-      Nat.lt_of_lt_of_le (BitVec.isLt _) (Nat.pow_le_pow_right (by decide) h.2)
-    have e : (IEEEFloat.Ref.toInt (a64P env) f rm signed w a) = Ref.toFixed f env rm signed w a := rfl
-    rw [e, Nat.toUInt64_eq]
-    have h2 : (UInt64.ofNat (Ref.toFixed f env rm signed w a).1.toNat).toNat = (Ref.toFixed f env rm signed w a).1.toNat := by
-      simp only [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hl]
-    rw [h2]; simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    split
+    · rename_i hg
+      have := IEEEFloat.Fast.toIntUP_eq (a64P env) h.1 rm signed w a
+      unfold IEEEFloat.Fast.toIntUP at this
+      rw [ite_eq_left (show IEEEFloat.Fast.toIntGuard (a64P env) f (IEEEFloat.Fast.Consts.of f) rm signed w a.toNat.toUInt64 = true
+        from hg)] at this
+      simp only [toU, outW_eq]
+      rw [this]
+      have hl : (Ref.toFixed f env rm signed w a).1.toNat < 2 ^ 64 :=
+        Nat.lt_of_lt_of_le (BitVec.isLt _) (Nat.pow_le_pow_right (by decide) h.2)
+      have e : (IEEEFloat.Ref.toInt (a64P env) f rm signed w a) = Ref.toFixed f env rm signed w a := rfl
+      rw [e, Nat.toUInt64_eq]
+      have h2 : (UInt64.ofNat (Ref.toFixed f env rm signed w a).1.toNat).toNat =
+          (Ref.toFixed f env rm signed w a).1.toNat := by
+        simp only [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hl]
+      rw [h2]; simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    · rfl
   · rfl
 
 /-! ## As functions: equal to the specification -/
