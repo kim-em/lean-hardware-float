@@ -2,10 +2,14 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Literal.ConvertCorrect
-import X86Float.Fast.Csimp
-import X86Float.Theory.ClassTables
-import X86Float.Theory.Representable
+module
+
+public import X86Float.Literal.ConvertCorrect
+public import X86Float.Fast.Csimp
+public import X86Float.Theory.ClassTables
+public import X86Float.Theory.Representable
+
+@[expose] public section
 
 /-!
 # Literal conversion: the Clinger fast path

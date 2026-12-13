@@ -2,12 +2,16 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Theory.Scaling
-import X86Float.Theory.DoubleRounding
-import X86Float.Theory.Compare
-import X86Float.Theory.ToInt
-import X86Float.Theory.Monotone
-import X86Float.C
+module
+
+public import X86Float.Theory.Scaling
+public import X86Float.Theory.DoubleRounding
+public import X86Float.Theory.Compare
+public import X86Float.Theory.ToInt
+public import X86Float.Theory.Monotone
+public import X86Float.C
+
+@[expose] public section
 
 /-!
 # Consumer sequences: instruction-level operations and shared lemmas

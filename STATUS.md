@@ -16,6 +16,13 @@ Each first appeared on `main` in the PR for its milestone: PR #5
 (milestones 2, 3 and 8), PR #8 (milestones 4 and 5), or PR #9 (milestones
 6, 7 and 9).
 
+The library uses the Lean module system: every file is a `module` with
+`public import`s and `@[expose] public section`, so a consumer whose files
+are `module`s (Kraken) can `import X86Float`. The API and specification
+definitions are exposed, so they unfold (`rfl`, `unfold`, `decide +kernel`);
+compiler-generated helpers such as derived `Repr` instances are not exposed.
+Non-module files may import it as before.
+
 - `X86Float.F32` / `X86Float.F64`:
   - `add sub mul div sqrt fma fmadd132 fmadd213 fmadd231 min max`, with
     `…With rm` forms returning `(result, Flags)`;
@@ -90,6 +97,23 @@ Each first appeared on `main` in the PR for its milestone: PR #5
   - arithmetic symmetry and sign laws (`X86Float/Theory/Identities.lean`,
     `SignLaws.lean`), also up to `NaNRel`;
   - the environment theorems.
+- Helper lemmas (issue #11, lean-x86-64-asm#8):
+  - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
+    `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
+    cvtt32 a = n.toBitVec` (and `Int64`), and the same for the C view
+    (`C.Double.cvtt32_of_toInt32?`, `C.Single.cvtt64_of_toInt64?`, …, and
+    `C.Double.toInt32AnnexF_of_toInt32?`, …: `(toInt32AnnexF a).1 = n.toBitVec`).
+    These, with `Spec.toInt?_eq_some_iff`, `Spec.cvtt_of_toInt?_some` and the
+    rest of the specification/x86 agreement, are in the light import
+    `X86Float.Theory.ToIntBasic`, which needs only `X86Float.API` and
+    `X86Float.C`, not `Ref.Correct`. The truncation theorems stay in
+    `X86Float.Theory.ToInt`, which needs `Ref.Correct`.
+  - `F32/F64.…Env_default` (`@[simp]`, `X86Float/Theory/APIEnv.lean`), for
+    `add sub mul div sqrt fma fmadd132 fmadd213 fmadd231 min max ucomi comi
+    ofInt32 ofInt64 ofUInt32 ofUInt64 cvtt32 cvtt64` and `F32.toF64`/`F64.toF32`:
+    the environment form under `Env.default` never faults and returns the
+    default-environment result with its flags, e.g.
+    `F64.addEnv Env.default a b = .ok (F64.add a b) (F64.addWith .nearestEven a b).2`.
 
 ## Waiting on
 
@@ -102,6 +126,16 @@ Each first appeared on `main` in the PR for its milestone: PR #5
 ## Notes for consumers
 
 - The project licence is Apache-2.0, copyright Lean FRO, LLC (`NOTICE` and every file header).
+- From a `module`, `decide +kernel` evaluates the API on concrete bit
+  patterns. Plain `decide` and `rfl` reduce some cases (classification,
+  NaN results such as `∞ − ∞`) but usually get stuck in the rational
+  arithmetic of finite results, with or without the module system.
+  `#guard`/`#eval` of the API in a `module` also needs `meta import X86Float`
+  (the module system's rule for code run at elaboration time);
+  `tests/lean/X86FloatTest/ModuleUse.lean` is such a module. Ordinary
+  definitions in a `module` that call the API compile to the fast
+  implementation (`tests/lean/X86FloatTest/ModuleRuntime.lean`, timed against
+  `Ref` by `lake test`).
 - Kraken has no MXCSR state, so use the default-environment API
   (`F64.add` etc.). Use `Env`/`EnvOps` only if MXCSR is modelled.
 - `Spec.fma` follows the SDM (Vol. 1 Table 14-17): FMA `0 × ∞ + qNaN`

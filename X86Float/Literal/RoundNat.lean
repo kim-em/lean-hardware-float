@@ -2,7 +2,11 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Theory.RoundBasic
+module
+
+public import X86Float.Theory.RoundBasic
+
+@[expose] public section
 
 /-!
 # Exact rounding of `±n/d · 2^k` in natural-number arithmetic

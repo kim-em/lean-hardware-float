@@ -2,8 +2,12 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Theory.NaNRel
-import X86Float.Theory.QuietNaN
+module
+
+public import X86Float.Theory.NaNRel
+public import X86Float.Theory.QuietNaN
+
+@[expose] public section
 
 /-!
 # Results C permits

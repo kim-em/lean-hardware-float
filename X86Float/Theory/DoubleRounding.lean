@@ -2,10 +2,14 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Theory.Characterisation
-import X86Float.Theory.RoundBasic
-import X86Float.Theory.RoundInterval
-import X86Float.API
+module
+
+public import X86Float.Theory.Characterisation
+public import X86Float.Theory.RoundBasic
+public import X86Float.Theory.RoundInterval
+public import X86Float.API
+
+@[expose] public section
 
 /-!
 # Double rounding

@@ -2,8 +2,12 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Fast.Basic
-import X86Float.Fast.U128
+module
+
+public import X86Float.Fast.Basic
+public import X86Float.Fast.U128
+
+@[expose] public section
 
 /-!
 # Fast multiplication

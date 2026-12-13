@@ -2,8 +2,12 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Theory.ClassTables
-import X86Float.C
+module
+
+public import X86Float.Theory.ClassTables
+public import X86Float.C
+
+@[expose] public section
 
 /-!
 # The payload-agnostic NaN relation is a congruence

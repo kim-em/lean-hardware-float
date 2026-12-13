@@ -2,12 +2,16 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.Fast.Add
-import X86Float.Fast.Div
-import X86Float.Fast.Sqrt
-import X86Float.Fast.Mul
-import X86Float.Fast.Special
-import X86Float.Fast.Classes
+module
+
+public import X86Float.Fast.Add
+public import X86Float.Fast.Div
+public import X86Float.Fast.Sqrt
+public import X86Float.Fast.Mul
+public import X86Float.Fast.Special
+public import X86Float.Fast.Classes
+
+@[expose] public section
 
 /-!
 # NaN, infinite and zero operands on the fast path

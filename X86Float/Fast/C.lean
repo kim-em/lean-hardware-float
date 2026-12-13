@@ -2,8 +2,12 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import X86Float.C
-import X86Float.Fast.Csimp
+module
+
+public import X86Float.C
+public import X86Float.Fast.Csimp
+
+@[expose] public section
 
 /-!
 # `@[csimp]` hooks for the C view
