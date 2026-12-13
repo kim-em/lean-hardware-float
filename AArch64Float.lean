@@ -11,6 +11,9 @@ public import AArch64Float.Spec
 public import AArch64Float.EnvOps
 public import AArch64Float.API
 public import AArch64Float.Theory
+public import AArch64Float.Theory.Unpack
+public import AArch64Float.Theory.Compare
+public import AArch64Float.Theory.ToInt
 public import AArch64Float.APIEnv
 public import AArch64Float.Ref
 public import AArch64Float.RefAPI
