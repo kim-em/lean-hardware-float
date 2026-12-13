@@ -202,10 +202,9 @@ Non-module files may import it as before.
     each with `…With env` (result and flags) and `…Env env` (an
     `Outcome`); `…Env_default` (`@[simp]`). They are defined as the
     specification (so `decide +kernel` evaluates them) and run the
-    reference implementation through proved `@[csimp]` lemmas
+    fast implementation through proved `@[csimp]` lemmas
     (`AArch64Float/Csimp.lean`, 411 hooks, generated with
-    `AArch64Float/RefAPI.lean` by `scripts/gen-a64-ref-api.py`; no fast
-    implementation yet);
+    `AArch64Float/FastAPI.lean` by `scripts/gen-a64-ref-api.py`);
   - `AArch64Float.Ref.*` (`AArch64Float/Ref.lean`): every A64 operation in
     integer arithmetic through the core's `IEEEFloat.Ref` (`fadd` …
     `fcvtpu`, `fmin fmax fminnm fmaxnm`, `fcmp fcmpe` and `compare eq lt
@@ -336,6 +335,44 @@ Non-module files may import it as before.
     `scripts/a64-bfcvt-hw.sh all`, run on a Graviton4: no mismatches);
     fault lines `a64-bfcvt`,
     `a64bfcvt-hi`, `a64bfcvt-edge`, `a64bfcvt-hw-hi`, `a64bfcvt-hw-edge`.
+- The AArch64 fast implementation and theory (milestone 13, branch
+  `m13-aarch64-fast`; `docs/SPEC.md` §18):
+  - `AArch64Float.Fast.fadd` … `fcvtpu` (`AArch64Float/Fast/Basic.lean`)
+    on the `UInt64` images, for binary16, binary32, binary64 and bfloat16,
+    each proved equal to `Ref` (`Fast.fadd_eq_ref` …, `Fast.fadd_fn :
+    @Fast.fadd = @Spec.fadd` …, `Fast.EnvOps.*_fn`); the API runs it;
+  - the kernels are shared with x86 and generic in the policy's rounding
+    choices: `IEEEFloat.Fast.addFinW mulFinW divFinW sqrtFinW fmaFinW
+    convertFinW ofMagW toIntFinW` with the whole operations `addUP` …
+    `toIntUP`, proved equal to `Ref.add P` … for every policy with lawful
+    NaN rules (`addUP_eq` …); the x86 kernels are their instances at the
+    x86 choices (x86 behaviour, tests and bench unchanged); operand
+    classes and the encoding comparison are in the core
+    (`IEEEFloat/Fast/Classes.lean`, `Cmp.lean`); the A64 layer adds NaN
+    operands without decoding, `fsqrt` of a negative operand, `fmin`
+    family and `fcmp`/`fcmpe` on the encodings;
+  - performance (`bench a64`, compiled API, FPCR = 0, random operands with
+    special values, `tests/bench-a64-baseline.txt`, arm64 CI job), on
+    Graviton4, ops/s: f64 add 2.54M, mul 2.48M, div 2.21M, sqrt 3.30M,
+    fma 1.91M; f32 6.66M, 6.51M, 4.84M, 5.57M, 4.86M; f16 6.62M, 6.54M,
+    4.82M, 6.39M, 4.98M (target 10^6 each);
+  - theory (`AArch64Float/Theory/`): `Unpack` (input flushing, NaN
+    selection, default NaN), `Compare` (`fcmp`/`fcmpe` as `NZCV` of `cmp`
+    on the unpacked operands, the invalid and `IDC` rules, the IEEE
+    predicates), `ToInt` (`toFixed` as the specification's rounding to an
+    integer when in range, saturation with invalid otherwise, 0 for NaN,
+    `fcvtpu` of a subnormal under `FZ`/`FZ16`), `ClassTables` (the
+    special-value tables of `fadd fsub fmul fdiv fsqrt fmadd`, the negated
+    fused forms, `fcvt` and the `fmin` family), `Identities` (sign laws,
+    commutativity, `fsub_eq_fadd_fneg`); the policy-independent lemmas
+    moved to `IEEEFloat/Theory/{Compare,BitFields,ToInt}.lean` (x86 names
+    kept as aliases);
+  - exhaustive sweeps against the hardware (`lake exe a64sweep`,
+    `scripts/a64-sweep-tests.sh`, nightly job `a64-sweeps`): the
+    binary32 unary instructions and `bfcvt` on all 2^32 inputs, every
+    binary16 operand pair of the 11 native half instructions in the four
+    rounding modes, every binary16 unary input in eight FPCR settings;
+    fault-matrix lines `a64sweep-*`. SWEEP_RESULTS
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
@@ -382,6 +419,10 @@ Non-module files may import it as before.
   the controls) is skipped there, since no enable sticks, and the
   trap-reply rule is checked against the specification in `a64-ref` and
   end to end with the stand-in driver; fault line `a64hw-ahp`.
+  cross-checks, fault injection; above) is on `main` (PR #19).
+  Milestone 13 (the fast implementation, the performance targets, the
+  exhaustive sweeps and the A64 theory; above) is on branch
+  `m13-aarch64-fast`.
 
 ## Waiting on
 

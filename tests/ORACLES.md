@@ -638,6 +638,44 @@ Notes:
     the library predictions on every 16th operand; skipped without
     `FEAT_BF16`).  No `swap`
     (one operand).
+* **A64 exhaustive sweeps.** `a64sweep`
+  (`tests/lean/X86FloatTest/A64Sweep.lean`, run by
+  `scripts/a64-sweep-tests.sh`) runs one A64 instruction on every input of
+  a range with the driver's binary `sweep` command (unary: the operand is
+  the index) or `sweep2` (half operand pairs: `a` = bits 0–15 of the
+  index, `b` = bits 16–31), one driver process per shard, and compares the
+  whole destination and the FPSR cumulative flags of every record (16
+  bytes: result, FPSR, status; FPSR starts at 0, no trap enabled).
+  Models: `api` (the default and the nightly choice: the compiled public
+  API `F16`/`F32`/`F64` `…With`, through the `@[csimp]` hooks into
+  `AArch64Float.Fast`, and under FPCR = 0 also the default projection),
+  `ref` (`AArch64Float.Ref.EnvOps`) and `spec`.  Exit status: 0 pass,
+  1 mismatches, 2 usage (a range outside the source width or empty),
+  3 infrastructure (driver missing, short output, a `U`/`E` reply), so a
+  misconfigured shard cannot count as coverage.  `--fault` applies the
+  A64 fault variants of `a64hwdiff` (`applyFault`: no `swap` on unary
+  ops, `ulp` only on finite and integer results, `nan` only on NaN
+  results).
+  - The sweeps (`a64-sweep-tests.sh list`): the binary32 unary
+    instructions `fsqrt`, `fcvt` to double and to half, `fcvtzs`/`fcvtzu`
+    to `W` and `X`, `scvtf`/`ucvtf` from `W`, and `bfcvt`, on all 2^32
+    inputs in FPCR = 0 (10 sweeps); every operand pair of the native half
+    instructions `fadd fsub fmul fdiv fnmul fmin fmax fminnm fmaxnm fcmp
+    fcmpe` in each of the four `RMode` settings (44 sweeps of 2^32); and
+    every input of the half unary instructions (`fsqrt fneg fabs`, `fcvt`
+    to single and double, the 20 float-to-integer forms) in the four
+    `RMode` settings and with `FZ16`, `FZ`, `DN` and `FZ` with `FZ16`.
+  - binary16 and bfloat16 against the specification: the x86 half sweeps
+    (`halftest`, above) already check the format-generic arithmetic
+    (`Ref` and `Spec` at binary16 and bfloat16 against an independent
+    integer oracle in every mode); the A64-specific behaviour (tininess
+    before rounding, `FZ16`, the A64 NaN rules, `bfcvt`) is covered by the
+    hardware sweeps above through the API, which is proved equal to the
+    specification.
+  - Runs: on Graviton4 (8 vCPUs, `a64sweep --shards 8`), once over the
+    whole set (milestone 13; results in STATUS.md); nightly in CI
+    (`a64-sweeps`, 16 shards of each sweep's range, a quarter of the
+    sweeps a night, so the whole set every four nights).
 * **A64 reference implementation against the specification.** `lake
   test` block `a64-ref` (`A64RefCheck.lean`) runs every op of the driver
   protocol through `spec`, `ref` and `api` without hardware, on the corpus
