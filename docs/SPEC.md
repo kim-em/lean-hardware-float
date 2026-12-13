@@ -1330,7 +1330,37 @@ ps pu` (`fcvt<k>` to `W`/`X`). Each `op` is the default-environment
 projection, `opWith env` returns `(result, flags)`, and `opEnv env … impl`
 the `Outcome`; `opEnv_default` (`AArch64Float/APIEnv.lean`) states that under
 `Env.default` the outcome is `ok (op …) (opWith Env.default …).2`. The API
-runs the specification (the fast implementation is milestone 13).
+is defined as the specification and runs the reference implementation
+below through proved `@[csimp]` lemmas (the fast implementation is
+milestone 13).
+
+### The reference implementation — `AArch64Float/Ref.lean`, `RefAPI.lean`, `Csimp.lean`
+
+`AArch64Float.Ref.fadd` … `fcvtpu` compute every instruction in integer
+arithmetic: the arithmetic, `fsqrt`, the fused forms, `fcvt`, `scvtf`/`ucvtf`
+and `toFixed` are the core's generic reference operations (§16,
+`IEEEFloat.Ref.add` …, `Ref.convert`, `Ref.ofInt`, `Ref.toInt`) at
+`aarch64Policy env` (`fcvtPolicy env` for `fcvt`); `fmin`/`fmax`/`fminnm`/
+`fmaxnm` and `fcmp`/`fcmpe` use the integer comparison `IEEEFloat.Ref.cmp`
+and the integer rounding of the flushed operand. Each is proved equal to
+the specification (`Ref.fadd_eq_spec` …, and function-level
+`Ref.fadd_fn : @Ref.fadd = @Spec.fadd` …), and `Ref.EnvOps.*` (the
+trapped-exception outcomes over `Ref`) to `EnvOps.*`
+(`Ref.EnvOps.fadd_fn` …). `AArch64Float.RefAPI` mirrors every API function
+over `Ref`, and `AArch64Float/Csimp.lean` proves each API function equal
+to its mirror (`@[csimp] theorem F32.add_eq_ref` …, 411 hooks), so
+compiled code runs `Ref` while the definitions (and `decide +kernel`) stay
+the specification. Both files are generated from `API.lean` by
+`scripts/gen-a64-ref-api.py` (`--check` in CI). The alternative half
+format of `fcvt` under `AHP` still goes through the policy's conversion
+hook (over `Rat`), as in the specification.
+
+Testing (`tests/ORACLES.md`): `lake test` block `a64-ref` (spec, ref and
+the compiled API on every op), the hardware harness `a64hwdiff` against
+real A64 instructions (on Graviton4, 10^7 random inputs per op in
+FPCR = 0, plus every non-trap FPCR setting), Berkeley TestFloat with
+tininess before rounding (`testfloat --arch a64`), and the
+reference-library cross-check (`refcheck --arch a64`).
 
 ### Theory — `AArch64Float/Theory.lean`
 

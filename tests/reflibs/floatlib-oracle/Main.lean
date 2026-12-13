@@ -9,13 +9,17 @@ it only calls its public binary-interchange arithmetic
 `(status := true)`).
 
 Protocol: as tests/reflibs/softfloat-oracle/Main.lean (see tests/ORACLES.md).
-Only the six arithmetic operations are supported; every other op answers
-`unsupported`.
+Only the six arithmetic operations (of `f16`, `f32`, `f64`) are supported;
+every other op answers `unsupported`.  The `a64.` prefix is accepted and
+ignored: this library has a single behaviour (tininess after rounding,
+invalid for `0 × ∞ + qNaN`), so the A64 cross-check does not compare its
+underflow flag.
 -/
 import FloatLib.Floats.Formats.BinaryInterchange.Arithmetic.Runtime
 
 open FloatLib.Floats.Formats.BinaryInterchange
 
+def F16 : FloatFormat := FloatFormat.ieee 5 10
 def F32 : FloatFormat := FloatFormat.ieee 8 23
 def F64 : FloatFormat := FloatFormat.ieee 11 52
 
@@ -64,7 +68,9 @@ def evalF (fmt : FloatFormat) (op : String) (m : Model.IEEERoundingMode) (a b c 
 
 def eval (op : String) (m : Model.IEEERoundingMode) (x : Array Nat) : Option (Nat × Nat) :=
   let (a, b, c) := (x.getD 0 0, x.getD 1 0, x.getD 2 0)
+  let op := if op.startsWith "a64." then (op.drop 4).toString else op
   match op.splitOn "." with
+  | ["f16", o] => evalF F16 o m a b c
   | ["f32", o] => evalF F32 o m a b c
   | ["f64", o] => evalF F64 o m a b c
   | _ => none

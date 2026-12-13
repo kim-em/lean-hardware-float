@@ -7,6 +7,9 @@
 #  nightly: level 2 (much larger sweeps), about 2000000 sampled cases per
 #           function and mode; mulAdd (level 2 has over 10^10 cases) gets
 #           a complete level-1 sweep instead.
+# Each mode runs the x86-64 forms (tininess after rounding), then the A64
+# forms (`--arch a64`, tininess before rounding) for the specification and
+# for the reference implementation (`--model ref`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-ci}
@@ -15,11 +18,21 @@ seed=${SEED:-$(date +%s)}
 echo "seed=$seed (replay with SEED=$seed $0 $mode)"
 tf() { .lake/build/bin/testfloat --seed "$seed" --jobs "$jobs" --quiet "$@"; }
 fma=f16_mulAdd,f32_mulAdd,f64_mulAdd
+st=0
+run() { local r=0; echo "== testfloat $*"; tf "$@" || r=$?; (( r > st )) && st=$r; return 0; }
 case "$mode" in
-  ci) tf --level 1 --sample 500000 ;;
+  ci)
+    for arch in "" "--arch a64" "--arch a64 --model ref"; do
+      # shellcheck disable=SC2086
+      run $arch --level 1 --sample 500000
+    done ;;
   nightly)
-    r1=0; tf --level 2 --sample 2000000 --exclude "$fma" || r1=$?
-    r2=0; tf --level 1 --funcs "$fma" || r2=$?
-    exit $(( r1 > r2 ? r1 : r2 )) ;;
+    for arch in "" "--arch a64" "--arch a64 --model ref"; do
+      # shellcheck disable=SC2086
+      run $arch --level 2 --sample 2000000 --exclude "$fma"
+      # shellcheck disable=SC2086
+      run $arch --level 1 --funcs "$fma"
+    done ;;
   *) echo "usage: $0 ci|nightly"; exit 2 ;;
 esac
+exit $st

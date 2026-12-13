@@ -51,6 +51,30 @@ jobs:
       - name: Long hardware run
         run: ./scripts/hw-tests.sh nightly
 
+  hardware-a64-long:
+    name: long AArch64 hardware differential run
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: Build
+        run: make -C tests/hw/a64 && lake build a64hwdiff
+      - name: Long hardware run (10^7 random inputs per op in FPCR = 0)
+        run: ./scripts/a64-hw-tests.sh nightly
+
   testfloat-long:
     name: long Berkeley TestFloat run
     runs-on: ubuntu-latest

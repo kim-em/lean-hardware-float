@@ -11,7 +11,8 @@ path, the self-check), `ops.S` (one hand-written stub per instruction),
 `check-encodings.sh` (disassembles the build and checks that each stub holds
 the instruction its name says), and `Makefile` (builds
 `.lake/hw/a64float-hw`). `scripts/a64-hw-tests.sh` builds the driver, prints
-the CPU and runs the self-check. It needs AArch64 Linux, and any ARMv8.0
+the CPU and runs the self-check (and, with `ci` or `nightly`, the Lean
+harness below). It needs AArch64 Linux, and any ARMv8.0
 assembler: the `FEAT_FP16` and `FEAT_BF16` encodings are `.inst` words.
 
 ## Commands
@@ -246,3 +247,17 @@ Output: one line per case, `K PASS|FAIL|SKIP|UNSUPPORTED <n> <what>: <op>
 fpcr=.. a=.. b=.. c=.. fpsr_in=.. -> <reply>[, expected <reply>]`, then
 `K summary pass=.. fail=.. skip=.. unsupported=.. total=..`. `SKIP` means
 a required feature is missing.
+
+## The Lean harness
+
+`lake exe a64hwdiff` (`tests/lean/X86FloatTest/A64HwDiff.lean`) drives the
+driver in batches and compares every reply with a Lean model: `ref` (the
+reference implementation, the default), `spec`, `api` (the compiled public
+API), `host` (Lean `Float`/`Float32` on the machine) or `kat` (the
+self-check's known answers, the docs/SPEC.md §18 bit examples and
+operand-swapped twins). Options: `--model`, `--n` (random inputs per op and
+setting), `--seed`, `--ops a,b,…`, `--envs default,rp,…|all` (named FPCR
+settings; `all` is every setting that needs no trap support), `--no-corpus`,
+`--no-fpsr-in`, `--batch`, `--driver`, `--fault`, `--quiet`.
+`scripts/a64-hw-tests.sh ci|nightly` runs it after the checks above; the
+oracle contract is in `tests/ORACLES.md` (*AArch64 hardware*).

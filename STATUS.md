@@ -6,7 +6,7 @@
 
 ## Milestones complete
 
-1 (PR #2, 6d66c99), 2, 3, 8 (PR #5, a26537c), 4, 5 (PR #8, ff1d9ed), 6, 7, 9 (PR #9, cb5698c)
+1 (PR #2, 6d66c99), 2, 3, 8 (PR #5, a26537c), 4, 5 (PR #8, ff1d9ed), 6, 7, 9 (PR #9, cb5698c), 10 (PR #17, 2036dcf), 11 (PR #18, adf8972)
 
 ## Available
 
@@ -198,8 +198,20 @@ Non-module files may import it as before.
     toF16 toF32 toF64 ofInt32 ofInt64 ofUInt32 ofUInt64 cvt<k>32
     cvt<k>64` (`k` in `zs zu ns nu as au ms mu ps pu`) and `F32.toBF16`,
     each with `…With env` (result and flags) and `…Env env` (an
-    `Outcome`); `…Env_default` (`@[simp]`). They run the specification
-    (no fast implementation yet), and `decide +kernel` evaluates them;
+    `Outcome`); `…Env_default` (`@[simp]`). They are defined as the
+    specification (so `decide +kernel` evaluates them) and run the
+    reference implementation through proved `@[csimp]` lemmas
+    (`AArch64Float/Csimp.lean`, 411 hooks, generated with
+    `AArch64Float/RefAPI.lean` by `scripts/gen-a64-ref-api.py`; no fast
+    implementation yet);
+  - `AArch64Float.Ref.*` (`AArch64Float/Ref.lean`): every A64 operation in
+    integer arithmetic through the core's `IEEEFloat.Ref` (`fadd` …
+    `fcvtpu`, `fmin fmax fminnm fmaxnm`, `fcmp fcmpe` and `compare eq lt
+    le unordered`, `fcvt bfcvt scvtf ucvtf toFixed`), each proved equal
+    to the specification (`Ref.fadd_eq_spec` …, function-level
+    `Ref.fadd_fn : @Ref.fadd = @Spec.fadd` …), and `Ref.EnvOps.*`, proved
+    equal to `EnvOps.*` (`Ref.EnvOps.fadd_fn` …). The `AHP` conversion
+    hook is still the policy's (rational) one;
   - theory: `nanRules_lawful`, `fadd_indep` … `fmadd_indep`,
     `fadd_dn_indep`, `fmadd_dn_indep` (format well-formedness by the
     instance `[f.IsWF]`), `Env.ofFPCR_toFPCR`,
@@ -218,7 +230,20 @@ Non-module files may import it as before.
     (`a64-examples`), and positive and negative cases of the permitted trap
     outcomes (`a64-traps`); the fault variants act on the A64 result kinds
     (`flag` flips `IXC`; `swap` only two-operand instructions; `ulp` only
-    finite and integer results; `nan` only NaN encodings, none under `AHP`).
+    finite and integer results; `nan` only NaN encodings, none under `AHP`);
+    the reference implementation and the compiled API against the
+    specification on every op without hardware (`a64-ref`);
+  - hardware differential testing (`lake exe a64hwdiff`,
+    `scripts/a64-hw-tests.sh ci|nightly`, CI job `hardware-a64` on
+    `ubuntu-24.04-arm`): models `ref`, `spec`, `api`, `host` (Lean
+    `Float`/`Float32` on the machine) and `kat`, over the corpus, the
+    constructed rounding-boundary cases and seeded random operands, in
+    every non-trap FPCR setting; run on Graviton4 with 10^7 random inputs
+    per op in FPCR = 0, no mismatches;
+  - Berkeley TestFloat with tininess before rounding
+    (`testfloat --arch a64 [--model spec|ref]`) and the reference-library
+    cross-check (`refcheck --arch a64 [--model spec|ref]`: softfloat-lean-code
+    with an AArch64 specialization, FloatLib with UFC not compared).
 - Helper lemmas (issue #11, lean-x86-64-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
@@ -242,11 +267,12 @@ Non-module files may import it as before.
 - AArch64 (PLAN.md milestones 10–16). The A64 hardware test driver
   (`tests/hw/a64`, `scripts/a64-hw-tests.sh`) is in place, and its
   self-check confirms the AArch64 rules on a Graviton4 (Neoverse V2).
-  Milestone 11 (the AArch64 specification, above) is on branch
-  `m11-aarch64-spec`. Next: milestone 12 (the reference implementation and
-  default-environment hardware differential testing through the driver;
-  `tests/lean/X86FloatTest/A64Model.lean` already maps driver commands to
-  the specification).
+  Milestone 11 (the AArch64 specification) is on `main` (PR #18).
+  Milestone 12 (the reference implementation and its testing: hardware
+  differential testing, TestFloat with tininess before rounding, the
+  cross-checks, fault injection; above) is on branch `m12-aarch64-ref`.
+  Next: milestone 13 (the fast binary16/32/64 implementation and the
+  AArch64 theory).
 
 ## Waiting on
 

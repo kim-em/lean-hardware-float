@@ -38,6 +38,9 @@ tiny-spec | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max
 testfloat | swap ulp flag zerosign | .lake/build/bin/testfloat --modes near_even --sample 2000 --quiet
 refcheck-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
 refcheck-floatlib | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
+refcheck-a64-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
+refcheck-a64-softfloat-ref | swap ulp zerosign flag | .lake/build/bin/refcheck --arch a64 --model ref --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 200 --quiet
+refcheck-a64-floatlib | swap ulp zerosign flag | .lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
 # binary16/bfloat16 against the oracle of tests/half (needs `make -C tests/half`):
 # the CI suite on a small sample, and a slice of an exhaustive sweep
 # (a = 1.0 against every b, so it includes NaN operands and the exact zero 1 - 1).

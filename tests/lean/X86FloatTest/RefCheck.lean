@@ -89,6 +89,11 @@ structure RefConfig where
   batch : Nat := 250000
   maxReport : Nat := 10
   quiet : Bool := false
+  /-- `x86` (the SSE forms, `runRef`) or `a64` (the A64 forms,
+  `X86FloatTest.A64.runRefA64`). -/
+  arch : String := "x86"
+  /-- For `a64`: `spec` (`AArch64Float.EnvOps`) or `ref` (`AArch64Float.Ref.EnvOps`). -/
+  model : String := "spec"
 
 /-- One cross-check item. -/
 structure RefItem where
@@ -300,6 +305,12 @@ def parseRefArgs (args : List String) (cfg : RefConfig := {}) : Except String Re
   | "--ops" :: v :: r => parseRefArgs r { cfg with ops := some (v.splitOn ",") }
   | "--no-corpus" :: r => parseRefArgs r { cfg with corpus := false }
   | "--quiet" :: r => parseRefArgs r { cfg with quiet := true }
+  | "--arch" :: v :: r =>
+    if v == "x86" || v == "a64" then parseRefArgs r { cfg with arch := v }
+    else .error s!"unknown arch {v} (x86, a64)"
+  | "--model" :: v :: r =>
+    if v == "spec" || v == "ref" then parseRefArgs r { cfg with model := v }
+    else .error s!"unknown model {v} (spec, ref)"
   | a :: _ => .error s!"unknown argument {a}"
 
 end X86FloatTest
