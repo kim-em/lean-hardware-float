@@ -168,7 +168,7 @@ theorem roundCoreWith_eq (P : Policy) (f : Format) (hf : Good f) (rm : RoundingM
   have hz : ∀ s : Bool, (encode (Value.zero s) : Bits f) =
       BitVec.ofNat f.width (if s then (Consts.of f).signBit else 0).toNat := by
     intro s
-    cases s <;> simp [encode, Value.zero, ofFields_eq, signBit_toNat hf]
+    cases s <;> simp [encode_eq_encodeFields, encodeFields, Value.zero, ofFields_eq, signBit_toNat hf]
   have hx : (round f rm q).2 = { (round f rm q).2 with
       underflow := (round f rm q).2.precision && !(round f rm q).2.overflow &&
         isTinyWith .afterRounding f rm q } := by

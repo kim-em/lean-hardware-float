@@ -6,10 +6,9 @@ module
 
 public import X86Float.Consumer.Basic
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Floating point to unsigned 64-bit integer

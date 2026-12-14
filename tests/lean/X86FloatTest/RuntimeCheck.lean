@@ -6,6 +6,8 @@ import X86Float
 import X86FloatTest.ModuleRuntime
 import X86FloatTest.ModuleRuntimeCore
 
+open IEEEFloat
+
 /-!
 # Runtime dispatch of a downstream module's API calls
 
@@ -26,7 +28,7 @@ call must return infinity or zero with the right flags in under
 `litLimitNs`.  The unbounded specification builds `10^|e|` (about 9 ms for
 `1e1000000`, and it grows faster than linearly), the bounded path a few
 microseconds.  The `@[csimp]` routing of `ofDecimal` and `Literal.toBits`
-through the Clinger fast path is checked by `X86FloatTest/NameCheck.lean`.
+through the Clinger fast path is checked by `X86FloatTest/LiteralCsimpCheck.lean`.
 -/
 
 namespace X86FloatTest.RuntimeCheck
@@ -75,8 +77,8 @@ def u64 (r : BitVec 64) : UInt64 := UInt64.ofBitVec r
 def u32 (r : BitVec 32) : UInt64 := (UInt32.ofBitVec r).toUInt64
 
 def outcomeBits : Outcome (BitVec 64) → UInt64
-  | .ok r fl => u64 r ^^^ (fl.toNat.toUInt64 <<< 1)
-  | .fault fl => fl.toNat.toUInt64
+  | .ok r fl => u64 r ^^^ ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
+  | .fault fl => (X86Float.Flags.toNat fl).toUInt64
 
 def cases : List Case := [
   ⟨"F64.add", fun a b _ => u64 (add64 (b64 a) (b64 b)),

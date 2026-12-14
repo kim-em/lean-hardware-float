@@ -9,12 +9,11 @@ public import X86Float.Fast.Div
 public import X86Float.Fast.Sqrt
 public import X86Float.Fast.Mul
 public import X86Float.Fast.Special
-public import X86Float.Fast.Classes
+public import X86Float.Fast.Cmp
+
+open IEEEFloat
 
 @[expose] public section
-
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
 
 /-!
 # NaN, infinite and zero operands on the fast path
@@ -27,6 +26,7 @@ finite nonzero operands: no case falls back to the reference.
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 open Ref
 

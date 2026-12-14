@@ -8,6 +8,8 @@ import X86FloatTest.A64Kat
 import X86FloatTest.Hex
 import X86FloatTest.Rng
 
+open IEEEFloat
+
 /-!
 # A64 `bfcvt` against an independent oracle (block `a64-bfcvt`, `a64bfcvt`)
 

@@ -8,6 +8,8 @@ public import AArch64Float.C.Basic
 public import AArch64Float.C.Fast
 public import AArch64Float.CmpPred
 
+open IEEEFloat
+
 @[expose] public section
 
 /-!

@@ -1,5 +1,7 @@
 import X86FloatTest.PrintTest
 
+open IEEEFloat
+
 /-!
 `lake exe printtest [quick|full] [seed] [--fault ulp|nan|zerosign|digits]`:
 hex and shortest decimal printing against glibc (the oracle
@@ -11,7 +13,7 @@ Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass),
 malformed answers), 4 (nothing checked).
 -/
 
-open X86Float X86Float.Literal X86FloatTest X86FloatTest.PrintTest
+open X86Float IEEEFloat.Literal X86FloatTest X86FloatTest.PrintTest
 
 def usage : String := "usage: printtest [quick|full] [seed] [--fault ulp|nan|zerosign|digits]"
 

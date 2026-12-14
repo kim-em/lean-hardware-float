@@ -1,5 +1,7 @@
 import X86Float.Spec.Round
 
+open IEEEFloat
+
 /-!
 # Brute-force oracle for tiny formats
 
@@ -24,7 +26,7 @@ the library are the `RoundingMode` enumeration and nothing else.
 
 namespace X86FloatTest.Tiny
 
-open X86Float (RoundingMode)
+open IEEEFloat (RoundingMode)
 
 /-! ## Formats and encodings -/
 

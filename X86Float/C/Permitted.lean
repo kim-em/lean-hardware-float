@@ -10,151 +10,9 @@ public import IEEEFloat.C.Permitted
 public import IEEEFloat.C.Conformance
 public import X86Float.Theory.Policy
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.C.UnOp.isExact.eq_1
-  have := @IEEEFloat.C.UnOp.isExact.eq_2
-  have := @IEEEFloat.C.UnOp.isExact.eq_3
-  have := @IEEEFloat.C.BinOp.Permitted.eq_1
-  have := @IEEEFloat.C.BinOp.add.elim.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.casesOn.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.ctorElim.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.ctorElimType.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.ctorIdx.eq_1
-  have := @IEEEFloat.C.BinOp.decPermitted.eq_1
-  have := @IEEEFloat.C.BinOp.div.elim.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.fmax.elim.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.fmin.elim.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.mul.elim.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.noConfusion.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.noConfusionType.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.ofNat.eq_1
-  have := @IEEEFloat.C.BinOp.recOn.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.sub.elim.eq_1.{0}
-  have := @IEEEFloat.C.BinOp.zeroTie.eq_1
-  have := @IEEEFloat.C.ConvertPermitted.eq_1
-  have := @IEEEFloat.C.FmaPermitted.eq_1
-  have := @IEEEFloat.C.QuietRel.eq_1
-  have := @IEEEFloat.C.UnOp.Permitted.eq_1
-  have := @IEEEFloat.C.UnOp.casesOn.eq_1.{0}
-  have := @IEEEFloat.C.UnOp.ctorElim.eq_1.{0}
-  have := @IEEEFloat.C.UnOp.ctorElimType.eq_1.{0}
-  have := @IEEEFloat.C.UnOp.ctorIdx.eq_1
-  have := @IEEEFloat.C.UnOp.decPermitted.eq_1
-  have := @IEEEFloat.C.UnOp.fabs.elim.eq_1.{0}
-  have := @IEEEFloat.C.UnOp.neg.elim.eq_1.{0}
-  have := @IEEEFloat.C.UnOp.noConfusion.eq_1.{0}
-  have := @IEEEFloat.C.UnOp.noConfusionType.eq_1.{0}
-  have := @IEEEFloat.C.UnOp.ofNat.eq_1
-  have := @IEEEFloat.C.UnOp.recOn.eq_1.{0}
-  have := @IEEEFloat.C.UnOp.sqrt.elim.eq_1.{0}
-  have := @IEEEFloat.C.decConvertPermitted.eq_1
-  have := @IEEEFloat.C.decFmaPermitted.eq_1
-  have := @IEEEFloat.C.instDecidableEqBinOp.eq_1
-  have := @IEEEFloat.C.instDecidableEqUnOp.eq_1
-  have := @IEEEFloat.C.instDecidableQuietRel.eq_1
-  have := @IEEEFloat.C.instReprBinOp.eq_1
-  have := @IEEEFloat.C.instReprUnOp.eq_1
-  trivial
-namespace X86Float.C
-export IEEEFloat.C (BinOp ConvertPermitted FmaPermitted QuietRel UnOp convertPermitted_self_iff decConvertPermitted decFmaPermitted)
-export IEEEFloat.C (instDecidableEqBinOp instDecidableEqUnOp instDecidableQuietRel instReprBinOp instReprUnOp permitted_iff ConvertPermitted.eq_1 FmaPermitted.eq_1)
-export IEEEFloat.C (QuietRel.eq_1 decConvertPermitted.eq_1 decFmaPermitted.eq_1 instDecidableEqBinOp.eq_1 instDecidableEqUnOp.eq_1 instDecidableQuietRel.eq_1 instReprBinOp.eq_1 instReprUnOp.eq_1)
-end X86Float.C
-namespace X86Float.C.BinOp
-export IEEEFloat.C.BinOp (Permitted add casesOn ctorElim ctorElimType ctorIdx decPermitted div)
-export IEEEFloat.C.BinOp (fmax fmin isZero_of_zeroTie mul noConfusion noConfusionType ofNat ofNat_ctorIdx)
-export IEEEFloat.C.BinOp (rec recOn sub zeroTie Permitted.eq_1 casesOn.eq_1 ctorElim.eq_1 ctorElimType.eq_1)
-export IEEEFloat.C.BinOp (ctorIdx.eq_1 decPermitted.eq_1 noConfusion.eq_1 noConfusionType.eq_1 ofNat.eq_1 recOn.eq_1 zeroTie.eq_1)
-end X86Float.C.BinOp
-namespace X86Float.C.BinOp.add
-export IEEEFloat.C.BinOp.add (elim sizeOf_spec elim.eq_1)
-end X86Float.C.BinOp.add
-namespace X86Float.C.BinOp.div
-export IEEEFloat.C.BinOp.div (elim sizeOf_spec elim.eq_1)
-end X86Float.C.BinOp.div
-namespace X86Float.C.BinOp.fmax
-export IEEEFloat.C.BinOp.fmax (elim sizeOf_spec elim.eq_1)
-end X86Float.C.BinOp.fmax
-namespace X86Float.C.BinOp.fmin
-export IEEEFloat.C.BinOp.fmin (elim sizeOf_spec elim.eq_1)
-end X86Float.C.BinOp.fmin
-namespace X86Float.C.BinOp.mul
-export IEEEFloat.C.BinOp.mul (elim sizeOf_spec elim.eq_1)
-end X86Float.C.BinOp.mul
-namespace X86Float.C.BinOp.sub
-export IEEEFloat.C.BinOp.sub (elim sizeOf_spec elim.eq_1)
-end X86Float.C.BinOp.sub
-namespace X86Float.C.UnOp
-export IEEEFloat.C.UnOp (Permitted casesOn ctorElim ctorElimType ctorIdx decPermitted fabs isExact)
-export IEEEFloat.C.UnOp (neg noConfusion noConfusionType ofNat ofNat_ctorIdx permitted_fabs_iff permitted_neg_iff rec)
-export IEEEFloat.C.UnOp (recOn sqrt isExact.eq_1 isExact.eq_2 isExact.eq_3 Permitted.eq_1 casesOn.eq_1 ctorElim.eq_1)
-export IEEEFloat.C.UnOp (ctorElimType.eq_1 ctorIdx.eq_1 decPermitted.eq_1 noConfusion.eq_1 noConfusionType.eq_1 ofNat.eq_1 recOn.eq_1)
-end X86Float.C.UnOp
-namespace X86Float.C.UnOp.fabs
-export IEEEFloat.C.UnOp.fabs (elim sizeOf_spec elim.eq_1)
-end X86Float.C.UnOp.fabs
-namespace X86Float.C.UnOp.neg
-export IEEEFloat.C.UnOp.neg (elim sizeOf_spec elim.eq_1)
-end X86Float.C.UnOp.neg
-namespace X86Float.C.UnOp.sqrt
-export IEEEFloat.C.UnOp.sqrt (elim sizeOf_spec elim.eq_1)
-end X86Float.C.UnOp.sqrt
-namespace X86Float.C.instReprBinOp
-export IEEEFloat.C.instReprBinOp (repr)
-end X86Float.C.instReprBinOp
-namespace X86Float.C.instReprUnOp
-export IEEEFloat.C.instReprUnOp (repr)
-end X86Float.C.instReprUnOp
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.BinOp.Permitted.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (op : IEEEFloat.C.BinOp) (a b r : IEEEFloat.Bits f),   @Eq.{1} Prop (@IEEEFloat.C.BinOp.Permitted f op a b r) (@IEEEFloat.C.BinOp.Permitted f op a b r) := (by intros; rfl); (conv at h => ext f op a b r; rhs; delta IEEEFloat.C.BinOp.Permitted); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.add.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.BinOp → Sort u_1} (t : IEEEFloat.C.BinOp)   (h : @Eq.{1} Nat (IEEEFloat.C.BinOp.ctorIdx t) (nat_lit 0)) (add : motive IEEEFloat.C.BinOp.add),   @Eq.{u_1} (motive t) (@IEEEFloat.C.BinOp.add.elim.{u_1} motive t h add)     (@IEEEFloat.C.BinOp.add.elim.{u_1} motive t h add) := (by intros; rfl); (conv at h => ext motive t h add; rhs; delta IEEEFloat.C.BinOp.add.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.casesOn.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.BinOp → Sort u_1} (t : IEEEFloat.C.BinOp) (add : motive IEEEFloat.C.BinOp.add)   (sub : motive IEEEFloat.C.BinOp.sub) (mul : motive IEEEFloat.C.BinOp.mul) (div : motive IEEEFloat.C.BinOp.div)   (fmin : motive IEEEFloat.C.BinOp.fmin) (fmax : motive IEEEFloat.C.BinOp.fmax),   @Eq.{u_1} (motive t) (@IEEEFloat.C.BinOp.casesOn.{u_1} motive t add sub mul div fmin fmax)     (@IEEEFloat.C.BinOp.casesOn.{u_1} motive t add sub mul div fmin fmax) := (by intros; rfl); (conv at h => ext motive t add sub mul div fmin fmax; rhs; delta IEEEFloat.C.BinOp.casesOn); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.ctorElim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.BinOp → Sort u_1} (ctorIdx : Nat) (t : IEEEFloat.C.BinOp)   (h : @Eq.{1} Nat ctorIdx (IEEEFloat.C.BinOp.ctorIdx t)) (k : @IEEEFloat.C.BinOp.ctorElimType.{u_1} motive ctorIdx),   @Eq.{u_1} (motive t) (@IEEEFloat.C.BinOp.ctorElim.{u_1} motive ctorIdx t h k)     (@IEEEFloat.C.BinOp.ctorElim.{u_1} motive ctorIdx t h k) := (by intros; rfl); (conv at h => ext motive ctorIdx t h k; rhs; delta IEEEFloat.C.BinOp.ctorElim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.ctorElimType.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.BinOp → Sort u_1} (ctorIdx : Nat),   @Eq.{(max 1 u_1) + 1} (Sort (max 1 u_1)) (@IEEEFloat.C.BinOp.ctorElimType.{u_1} motive ctorIdx)     (@IEEEFloat.C.BinOp.ctorElimType.{u_1} motive ctorIdx) := (by intros; rfl); (conv at h => ext motive ctorIdx; rhs; delta IEEEFloat.C.BinOp.ctorElimType); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.BinOp.ctorIdx.eq_def : type_of% (by have h : ∀ (x : IEEEFloat.C.BinOp), @Eq.{1} Nat (IEEEFloat.C.BinOp.ctorIdx x) (IEEEFloat.C.BinOp.ctorIdx x) := (by intros; rfl); (conv at h => ext x; rhs; delta IEEEFloat.C.BinOp.ctorIdx); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.decPermitted.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (op : IEEEFloat.C.BinOp) (a b r : IEEEFloat.Bits f),   @Eq.{1} (Decidable (@IEEEFloat.C.BinOp.Permitted f op a b r)) (@IEEEFloat.C.BinOp.decPermitted f op a b r)     (@IEEEFloat.C.BinOp.decPermitted f op a b r) := (by intros; rfl); (conv at h => ext f op a b r; rhs; delta IEEEFloat.C.BinOp.decPermitted); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.div.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.BinOp → Sort u_1} (t : IEEEFloat.C.BinOp)   (h : @Eq.{1} Nat (IEEEFloat.C.BinOp.ctorIdx t) (nat_lit 3)) (div : motive IEEEFloat.C.BinOp.div),   @Eq.{u_1} (motive t) (@IEEEFloat.C.BinOp.div.elim.{u_1} motive t h div)     (@IEEEFloat.C.BinOp.div.elim.{u_1} motive t h div) := (by intros; rfl); (conv at h => ext motive t h div; rhs; delta IEEEFloat.C.BinOp.div.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.fmax.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.BinOp → Sort u_1} (t : IEEEFloat.C.BinOp)   (h : @Eq.{1} Nat (IEEEFloat.C.BinOp.ctorIdx t) (nat_lit 5)) (fmax : motive IEEEFloat.C.BinOp.fmax),   @Eq.{u_1} (motive t) (@IEEEFloat.C.BinOp.fmax.elim.{u_1} motive t h fmax)     (@IEEEFloat.C.BinOp.fmax.elim.{u_1} motive t h fmax) := (by intros; rfl); (conv at h => ext motive t h fmax; rhs; delta IEEEFloat.C.BinOp.fmax.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.fmin.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.BinOp → Sort u_1} (t : IEEEFloat.C.BinOp)   (h : @Eq.{1} Nat (IEEEFloat.C.BinOp.ctorIdx t) (nat_lit 4)) (fmin : motive IEEEFloat.C.BinOp.fmin),   @Eq.{u_1} (motive t) (@IEEEFloat.C.BinOp.fmin.elim.{u_1} motive t h fmin)     (@IEEEFloat.C.BinOp.fmin.elim.{u_1} motive t h fmin) := (by intros; rfl); (conv at h => ext motive t h fmin; rhs; delta IEEEFloat.C.BinOp.fmin.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.mul.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.BinOp → Sort u_1} (t : IEEEFloat.C.BinOp)   (h : @Eq.{1} Nat (IEEEFloat.C.BinOp.ctorIdx t) (nat_lit 2)) (mul : motive IEEEFloat.C.BinOp.mul),   @Eq.{u_1} (motive t) (@IEEEFloat.C.BinOp.mul.elim.{u_1} motive t h mul)     (@IEEEFloat.C.BinOp.mul.elim.{u_1} motive t h mul) := (by intros; rfl); (conv at h => ext motive t h mul; rhs; delta IEEEFloat.C.BinOp.mul.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.noConfusion.eq_def.{u_1} : type_of% (by have h : ∀ {P : Sort u_1} {x y : IEEEFloat.C.BinOp} (h : @Eq.{1} IEEEFloat.C.BinOp x y),   @Eq.{u_1} (IEEEFloat.C.BinOp.noConfusionType.{u_1} P x y) (@IEEEFloat.C.BinOp.noConfusion.{u_1} P x y h)     (@IEEEFloat.C.BinOp.noConfusion.{u_1} P x y h) := (by intros; rfl); (conv at h => ext P x y h; rhs; delta IEEEFloat.C.BinOp.noConfusion); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.noConfusionType.eq_def.{u_1} : type_of% (by have h : ∀ (P : Sort u_1) (x y : IEEEFloat.C.BinOp),   @Eq.{u_1 + 1} (Sort u_1) (IEEEFloat.C.BinOp.noConfusionType.{u_1} P x y)     (IEEEFloat.C.BinOp.noConfusionType.{u_1} P x y) := (by intros; rfl); (conv at h => ext P x y; rhs; delta IEEEFloat.C.BinOp.noConfusionType); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.BinOp.ofNat.eq_def : type_of% (by have h : ∀ (n : Nat), @Eq.{1} IEEEFloat.C.BinOp (IEEEFloat.C.BinOp.ofNat n) (IEEEFloat.C.BinOp.ofNat n) := (by intros; rfl); (conv at h => ext n; rhs; delta IEEEFloat.C.BinOp.ofNat); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.recOn.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.BinOp → Sort u_1} (t : IEEEFloat.C.BinOp) (add : motive IEEEFloat.C.BinOp.add)   (sub : motive IEEEFloat.C.BinOp.sub) (mul : motive IEEEFloat.C.BinOp.mul) (div : motive IEEEFloat.C.BinOp.div)   (fmin : motive IEEEFloat.C.BinOp.fmin) (fmax : motive IEEEFloat.C.BinOp.fmax),   @Eq.{u_1} (motive t) (@IEEEFloat.C.BinOp.recOn.{u_1} motive t add sub mul div fmin fmax)     (@IEEEFloat.C.BinOp.recOn.{u_1} motive t add sub mul div fmin fmax) := (by intros; rfl); (conv at h => ext motive t add sub mul div fmin fmax; rhs; delta IEEEFloat.C.BinOp.recOn); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.BinOp.sub.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.BinOp → Sort u_1} (t : IEEEFloat.C.BinOp)   (h : @Eq.{1} Nat (IEEEFloat.C.BinOp.ctorIdx t) (nat_lit 1)) (sub : motive IEEEFloat.C.BinOp.sub),   @Eq.{u_1} (motive t) (@IEEEFloat.C.BinOp.sub.elim.{u_1} motive t h sub)     (@IEEEFloat.C.BinOp.sub.elim.{u_1} motive t h sub) := (by intros; rfl); (conv at h => ext motive t h sub; rhs; delta IEEEFloat.C.BinOp.sub.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.BinOp.zeroTie.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (op : IEEEFloat.C.BinOp) (a b : IEEEFloat.Bits f),   @Eq.{1} Bool (@IEEEFloat.C.BinOp.zeroTie f op a b) (@IEEEFloat.C.BinOp.zeroTie f op a b) := (by intros; rfl); (conv at h => ext f op a b; rhs; delta IEEEFloat.C.BinOp.zeroTie); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.ConvertPermitted.eq_def : type_of% (by have h : ∀ (src dst : IEEEFloat.Format) (a : IEEEFloat.Bits src) (r : IEEEFloat.Bits dst),   @Eq.{1} Prop (IEEEFloat.C.ConvertPermitted src dst a r) (IEEEFloat.C.ConvertPermitted src dst a r) := (by intros; rfl); (conv at h => ext src dst a r; rhs; delta IEEEFloat.C.ConvertPermitted); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.FmaPermitted.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (x y z r : IEEEFloat.Bits f),   @Eq.{1} Prop (@IEEEFloat.C.FmaPermitted f x y z r) (@IEEEFloat.C.FmaPermitted f x y z r) := (by intros; rfl); (conv at h => ext f x y z r; rhs; delta IEEEFloat.C.FmaPermitted); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.QuietRel.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (r x : IEEEFloat.Bits f),   @Eq.{1} Prop (@IEEEFloat.C.QuietRel f r x) (@IEEEFloat.C.QuietRel f r x) := (by intros; rfl); (conv at h => ext f r x; rhs; delta IEEEFloat.C.QuietRel); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.UnOp.Permitted.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (op : IEEEFloat.C.UnOp) (a r : IEEEFloat.Bits f),   @Eq.{1} Prop (@IEEEFloat.C.UnOp.Permitted f op a r) (@IEEEFloat.C.UnOp.Permitted f op a r) := (by intros; rfl); (conv at h => ext f op a r; rhs; delta IEEEFloat.C.UnOp.Permitted); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.UnOp.casesOn.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.UnOp → Sort u_1} (t : IEEEFloat.C.UnOp) (sqrt : motive IEEEFloat.C.UnOp.sqrt)   (neg : motive IEEEFloat.C.UnOp.neg) (fabs : motive IEEEFloat.C.UnOp.fabs),   @Eq.{u_1} (motive t) (@IEEEFloat.C.UnOp.casesOn.{u_1} motive t sqrt neg fabs)     (@IEEEFloat.C.UnOp.casesOn.{u_1} motive t sqrt neg fabs) := (by intros; rfl); (conv at h => ext motive t sqrt neg fabs; rhs; delta IEEEFloat.C.UnOp.casesOn); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.UnOp.ctorElim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.UnOp → Sort u_1} (ctorIdx : Nat) (t : IEEEFloat.C.UnOp)   (h : @Eq.{1} Nat ctorIdx (IEEEFloat.C.UnOp.ctorIdx t)) (k : @IEEEFloat.C.UnOp.ctorElimType.{u_1} motive ctorIdx),   @Eq.{u_1} (motive t) (@IEEEFloat.C.UnOp.ctorElim.{u_1} motive ctorIdx t h k)     (@IEEEFloat.C.UnOp.ctorElim.{u_1} motive ctorIdx t h k) := (by intros; rfl); (conv at h => ext motive ctorIdx t h k; rhs; delta IEEEFloat.C.UnOp.ctorElim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.UnOp.ctorElimType.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.UnOp → Sort u_1} (ctorIdx : Nat),   @Eq.{(max 1 u_1) + 1} (Sort (max 1 u_1)) (@IEEEFloat.C.UnOp.ctorElimType.{u_1} motive ctorIdx)     (@IEEEFloat.C.UnOp.ctorElimType.{u_1} motive ctorIdx) := (by intros; rfl); (conv at h => ext motive ctorIdx; rhs; delta IEEEFloat.C.UnOp.ctorElimType); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.UnOp.ctorIdx.eq_def : type_of% (by have h : ∀ (x : IEEEFloat.C.UnOp), @Eq.{1} Nat (IEEEFloat.C.UnOp.ctorIdx x) (IEEEFloat.C.UnOp.ctorIdx x) := (by intros; rfl); (conv at h => ext x; rhs; delta IEEEFloat.C.UnOp.ctorIdx); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.UnOp.decPermitted.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (op : IEEEFloat.C.UnOp) (a r : IEEEFloat.Bits f),   @Eq.{1} (Decidable (@IEEEFloat.C.UnOp.Permitted f op a r)) (@IEEEFloat.C.UnOp.decPermitted f op a r)     (@IEEEFloat.C.UnOp.decPermitted f op a r) := (by intros; rfl); (conv at h => ext f op a r; rhs; delta IEEEFloat.C.UnOp.decPermitted); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.UnOp.fabs.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.UnOp → Sort u_1} (t : IEEEFloat.C.UnOp)   (h : @Eq.{1} Nat (IEEEFloat.C.UnOp.ctorIdx t) (nat_lit 2)) (fabs : motive IEEEFloat.C.UnOp.fabs),   @Eq.{u_1} (motive t) (@IEEEFloat.C.UnOp.fabs.elim.{u_1} motive t h fabs)     (@IEEEFloat.C.UnOp.fabs.elim.{u_1} motive t h fabs) := (by intros; rfl); (conv at h => ext motive t h fabs; rhs; delta IEEEFloat.C.UnOp.fabs.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.UnOp.isExact.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.C.UnOp), @Eq.{1} Bool (IEEEFloat.C.UnOp.isExact b_0) (IEEEFloat.C.UnOp.isExact b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.C.UnOp.isExact); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.UnOp.neg.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.UnOp → Sort u_1} (t : IEEEFloat.C.UnOp)   (h : @Eq.{1} Nat (IEEEFloat.C.UnOp.ctorIdx t) (nat_lit 1)) (neg : motive IEEEFloat.C.UnOp.neg),   @Eq.{u_1} (motive t) (@IEEEFloat.C.UnOp.neg.elim.{u_1} motive t h neg)     (@IEEEFloat.C.UnOp.neg.elim.{u_1} motive t h neg) := (by intros; rfl); (conv at h => ext motive t h neg; rhs; delta IEEEFloat.C.UnOp.neg.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.UnOp.noConfusion.eq_def.{u_1} : type_of% (by have h : ∀ {P : Sort u_1} {x y : IEEEFloat.C.UnOp} (h : @Eq.{1} IEEEFloat.C.UnOp x y),   @Eq.{u_1} (IEEEFloat.C.UnOp.noConfusionType.{u_1} P x y) (@IEEEFloat.C.UnOp.noConfusion.{u_1} P x y h)     (@IEEEFloat.C.UnOp.noConfusion.{u_1} P x y h) := (by intros; rfl); (conv at h => ext P x y h; rhs; delta IEEEFloat.C.UnOp.noConfusion); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.UnOp.noConfusionType.eq_def.{u_1} : type_of% (by have h : ∀ (P : Sort u_1) (x y : IEEEFloat.C.UnOp),   @Eq.{u_1 + 1} (Sort u_1) (IEEEFloat.C.UnOp.noConfusionType.{u_1} P x y) (IEEEFloat.C.UnOp.noConfusionType.{u_1} P x y) := (by intros; rfl); (conv at h => ext P x y; rhs; delta IEEEFloat.C.UnOp.noConfusionType); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.C.UnOp.ofNat.eq_def : type_of% (by have h : ∀ (n : Nat), @Eq.{1} IEEEFloat.C.UnOp (IEEEFloat.C.UnOp.ofNat n) (IEEEFloat.C.UnOp.ofNat n) := (by intros; rfl); (conv at h => ext n; rhs; delta IEEEFloat.C.UnOp.ofNat); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.UnOp.recOn.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.UnOp → Sort u_1} (t : IEEEFloat.C.UnOp) (sqrt : motive IEEEFloat.C.UnOp.sqrt)   (neg : motive IEEEFloat.C.UnOp.neg) (fabs : motive IEEEFloat.C.UnOp.fabs),   @Eq.{u_1} (motive t) (@IEEEFloat.C.UnOp.recOn.{u_1} motive t sqrt neg fabs)     (@IEEEFloat.C.UnOp.recOn.{u_1} motive t sqrt neg fabs) := (by intros; rfl); (conv at h => ext motive t sqrt neg fabs; rhs; delta IEEEFloat.C.UnOp.recOn); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.UnOp.sqrt.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.C.UnOp → Sort u_1} (t : IEEEFloat.C.UnOp)   (h : @Eq.{1} Nat (IEEEFloat.C.UnOp.ctorIdx t) (nat_lit 0)) (sqrt : motive IEEEFloat.C.UnOp.sqrt),   @Eq.{u_1} (motive t) (@IEEEFloat.C.UnOp.sqrt.elim.{u_1} motive t h sqrt)     (@IEEEFloat.C.UnOp.sqrt.elim.{u_1} motive t h sqrt) := (by intros; rfl); (conv at h => ext motive t h sqrt; rhs; delta IEEEFloat.C.UnOp.sqrt.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.decConvertPermitted.eq_def : type_of% (by have h : ∀ (src dst : IEEEFloat.Format) (a : IEEEFloat.Bits src) (r : IEEEFloat.Bits dst),   @Eq.{1} (Decidable (IEEEFloat.C.ConvertPermitted src dst a r)) (IEEEFloat.C.decConvertPermitted src dst a r)     (IEEEFloat.C.decConvertPermitted src dst a r) := (by intros; rfl); (conv at h => ext src dst a r; rhs; delta IEEEFloat.C.decConvertPermitted); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.decFmaPermitted.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (x y z r : IEEEFloat.Bits f),   @Eq.{1} (Decidable (@IEEEFloat.C.FmaPermitted f x y z r)) (@IEEEFloat.C.decFmaPermitted f x y z r)     (@IEEEFloat.C.decFmaPermitted f x y z r) := (by intros; rfl); (conv at h => ext f x y z r; rhs; delta IEEEFloat.C.decFmaPermitted); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.instDecidableEqBinOp.eq_def : type_of% (by have h : ∀ (b_0 b_1 : IEEEFloat.C.BinOp),   @Eq.{1} (Decidable (@Eq.{1} IEEEFloat.C.BinOp b_0 b_1)) (IEEEFloat.C.instDecidableEqBinOp b_0 b_1)     (IEEEFloat.C.instDecidableEqBinOp b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.C.instDecidableEqBinOp); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.instDecidableEqUnOp.eq_def : type_of% (by have h : ∀ (b_0 b_1 : IEEEFloat.C.UnOp),   @Eq.{1} (Decidable (@Eq.{1} IEEEFloat.C.UnOp b_0 b_1)) (IEEEFloat.C.instDecidableEqUnOp b_0 b_1)     (IEEEFloat.C.instDecidableEqUnOp b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.C.instDecidableEqUnOp); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.instDecidableQuietRel.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (r x : IEEEFloat.Bits f),   @Eq.{1} (Decidable (@IEEEFloat.C.QuietRel f r x)) (@IEEEFloat.C.instDecidableQuietRel f r x)     (@IEEEFloat.C.instDecidableQuietRel f r x) := (by intros; rfl); (conv at h => ext f r x; rhs; delta IEEEFloat.C.instDecidableQuietRel); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.instReprBinOp.eq_def : type_of% (by have h : @Eq.{1} (Repr.{0} IEEEFloat.C.BinOp) IEEEFloat.C.instReprBinOp IEEEFloat.C.instReprBinOp := (by intros; rfl); (conv at h => rhs; delta IEEEFloat.C.instReprBinOp); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.C.instReprUnOp.eq_def : type_of% (by have h : @Eq.{1} (Repr.{0} IEEEFloat.C.UnOp) IEEEFloat.C.instReprUnOp IEEEFloat.C.instReprUnOp := (by intros; rfl); (conv at h => rhs; delta IEEEFloat.C.instReprUnOp); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Results C permits, at x86
@@ -226,6 +84,7 @@ For each predicate:
 
 namespace X86Float
 namespace C
+open IEEEFloat.C
 
 open IEEEFloat.C (BinOp.PermittedBy UnOp.PermittedBy FmaPermittedBy ConvertPermittedBy
   QuietRel.of_not_isSNaN Agree Agree.refl refPolicy BinOp.ref UnOp.ref fmaRef convertRef
@@ -860,37 +719,4 @@ example : (if Double.BinPermitted .div 0#64 0#64 0xFFF8000000000000#64 then 1 el
 end C
 end X86Float
 
--- Dot notation on the core types for the x86 methods added after the split.
-namespace IEEEFloat.C.BinOp
-export X86Float.C.BinOp (eval_agree)
-end IEEEFloat.C.BinOp
-namespace IEEEFloat.C.UnOp
-export X86Float.C.UnOp (eval_agree)
-end IEEEFloat.C.UnOp
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
-namespace IEEEFloat.C.BinOp.Permitted
-export X86Float.C.BinOp.Permitted (congr)
-end IEEEFloat.C.BinOp.Permitted
-namespace IEEEFloat.C.BinOp
-export X86Float.C.BinOp (eval eval_congr eval_isSNaN eval_permitted permitted_iff zeroTie_congr)
-end IEEEFloat.C.BinOp
-namespace IEEEFloat.C.ConvertPermitted
-export X86Float.C.ConvertPermitted (congr)
-end IEEEFloat.C.ConvertPermitted
-namespace IEEEFloat.C.FmaPermitted
-export X86Float.C.FmaPermitted (congr)
-end IEEEFloat.C.FmaPermitted
-namespace IEEEFloat.C.NaNRel
-export X86Float.C.NaNRel (eq_of_isZero isZero_eq)
-end IEEEFloat.C.NaNRel
-namespace IEEEFloat.C.QuietRel
-export X86Float.C.QuietRel (congr nanRel self)
-end IEEEFloat.C.QuietRel
-namespace IEEEFloat.C.UnOp.Permitted
-export X86Float.C.UnOp.Permitted (congr)
-end IEEEFloat.C.UnOp.Permitted
-namespace IEEEFloat.C.UnOp
-export X86Float.C.UnOp (eval eval_congr eval_permitted permitted_iff)
-end IEEEFloat.C.UnOp
--- END GENERATED METHOD ALIASES

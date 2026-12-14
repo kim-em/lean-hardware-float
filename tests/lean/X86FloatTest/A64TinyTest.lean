@@ -6,6 +6,8 @@ import AArch64Float
 import X86FloatTest.TinyTest
 import X86FloatTest.A64TinyOracle
 
+open IEEEFloat
+
 /-!
 # Exhaustive tests of the A64 specification on tiny formats
 

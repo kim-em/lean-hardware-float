@@ -70,6 +70,8 @@ cuts above make a huge one cheap).
 
 namespace IEEEFloat
 
+open RatPow
+
 open Grammar
 
 /-- A parsed floating constant with its significand still a list of digit

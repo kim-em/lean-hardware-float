@@ -50,6 +50,7 @@ namespace AArch64Float
 open IEEEFloat
 
 namespace Spec
+open IEEEFloat.Spec
 
 variable (f : Format) (env : Env)
 

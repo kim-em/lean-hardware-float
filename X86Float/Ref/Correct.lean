@@ -8,29 +8,11 @@ public import IEEEFloat.Ref.RoundCorrect
 public import IEEEFloat.Ref.BasicCorrect
 public import X86Float.Ref.Ops
 
+open IEEEFloat
+
 @[expose] public section
 
-/-! The pre-split module `X86Float.Ref.Correct`: its architecture-neutral content is in `IEEEFloat.Ref.RoundCorrect` and `IEEEFloat.Ref.BasicCorrect`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
-
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-namespace X86Float.Rat'
-export IEEEFloat.Rat' (log2_eq_iff log2_spec num_div_den')
-end X86Float.Rat'
-namespace X86Float.RatPow
-export IEEEFloat.RatPow (div_nonneg' floor_eq_of_bounds floor_natDiv mod_div_lt_one mod_div_nonneg natCast_two_pow natDiv_decomp natLog2_bounds)
-export IEEEFloat.RatPow (one_le_two_zpow two_zpow_add two_zpow_le two_zpow_le_iff two_zpow_lt two_zpow_lt_iff two_zpow_natCast two_zpow_ne_zero)
-export IEEEFloat.RatPow (two_zpow_pos two_zpow_sub two_zpow_toNat zpow_binade_unique)
-end X86Float.RatPow
-namespace X86Float.Ref
-export IEEEFloat.Ref (cmp_eq cmp_eq_spec decode_sign div_core div_eq_zero_iff' finiteInt_eq floor_sig_pow floor_sig_pow_exact)
-export IEEEFloat.Ref (fma_p_zero fma_sum_val half_lt_iff isTiny_eq le_natSqrt log2_eq lt_half_iff natDiv_ge_of_le)
-export IEEEFloat.Ref (natDiv_pos pow_shift quot_eq_scale rat_div_rat rat_eq rat_eq_shift rat_eq_sint rat_finite_not)
-export IEEEFloat.Ref (rat_lt_iff_shift rat_lt_iff_shift' rat_mul_rat roundBits_eq roundBits_or_zero_eq roundDiv_exact_iff roundDiv_fst roundDiv_fst_cases)
-export IEEEFloat.Ref (roundDiv_fst_of_exact roundDiv_snd round_eq scale_den_pos scale_val sig_ne_zero_of_not_isZero signRat_mul_signRat signed_facts)
-export IEEEFloat.Ref (sqrtChoose_eq sqrtChoose_fst_ge sqrtPos_eq sqrt_tiny_eq sumExact_val toInt?_eq toInt?_eq_spec truncate_eq)
-export IEEEFloat.Ref (truncate_eq_spec truncate_exact_iff)
-end X86Float.Ref
--- END GENERATED ALIASES
+/-! The architecture-neutral part is in `IEEEFloat.Ref.RoundCorrect` and `IEEEFloat.Ref.BasicCorrect`; this module has the x86-specific rest. -/
 
 /-!
 # Correctness of the reference implementation
@@ -41,6 +23,7 @@ arithmetic; here it is proved equal to the rational specification.
 
 namespace X86Float
 namespace Ref
+open IEEEFloat.Ref
 open RatPow
 
 variable {f : Format}
@@ -116,6 +99,7 @@ end X86Float
 
 namespace X86Float
 namespace Ref
+open IEEEFloat.Ref
 open RatPow
 
 variable {f : Format}
@@ -170,6 +154,7 @@ end X86Float
 
 namespace X86Float
 namespace Ref
+open IEEEFloat.Ref
 open RatPow
 
 variable {f : Format}
@@ -191,6 +176,7 @@ end X86Float
 
 namespace X86Float
 namespace Ref
+open IEEEFloat.Ref
 open RatPow
 
 variable {f : Format}
@@ -227,6 +213,7 @@ end X86Float
 
 namespace X86Float
 namespace Ref
+open IEEEFloat.Ref
 
 theorem add_eq_spec : @Ref.add = @Spec.add := by funext f rm a b; exact add_eq f rm a b
 theorem sub_eq_spec : @Ref.sub = @Spec.sub := by funext f rm a b; exact sub_eq f rm a b

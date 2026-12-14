@@ -7,6 +7,8 @@ module
 public import AArch64Float.APIEnv
 public import AArch64Float.Theory.Env
 
+open IEEEFloat
+
 @[expose] public section
 
 /-!

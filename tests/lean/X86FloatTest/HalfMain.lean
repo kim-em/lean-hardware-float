@@ -1,4 +1,6 @@
 import X86FloatTest.Half
+
+open IEEEFloat
 open X86FloatTest X86FloatTest.Half X86Float
 
 /-!

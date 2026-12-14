@@ -6,6 +6,8 @@ module
 
 public import AArch64Float.Csimp
 
+open IEEEFloat
+
 /-!
 # Compiled AArch64 calls under the narrow import `AArch64Float.Csimp`
 

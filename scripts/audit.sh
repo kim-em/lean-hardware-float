@@ -5,23 +5,17 @@
 #     `@[extern`, `implemented_by`, `native_decide` (which would pull in
 #     the compiler as a trusted component), `scoped csimp` and `local csimp`
 #     (compiler substitutions the audited `@[csimp]` map does not show), and code-like uses of host
-#     `Float`/`Float32` outside the core-float bridge modules (the
+#     `Float`/`Float32` outside the core-float bridge modules, other than
+#     core's pure model types `Float.Model.Format` and `UnpackedFloat` (the
 #     Lean-level check below is authoritative);
 #  2. `lake exe audit`, which checks the axioms of every declaration (so an
 #     admitted definition is caught too) and that no declaration outside
 #     the core-float bridge reaches host floating point or the bridge, and
 #     no bridge definition reaches a host float operation;
-#  3. the name check (tests/lean/X86FloatTest/NameCheck.lean): every name
-#     `import X86Float` exposed before the core was split out into
-#     `IEEEFloat` (tests/x86-names-pre-split.txt), equation lemmas included,
-#     elaborates (as `#check @n` would, generating equation lemmas on
-#     demand) to exactly one declaration, itself or the core declaration, as
-#     does every equation lemma Lean would generate for a pre-split
-#     definition; every x86 method on a type that moved to the core is
-#     reachable by dot notation; and literal conversion is compiled through
-#     the Clinger fast path.  It must reject every name of
-#     tests/x86-names-bad.txt;
-#     The AArch64 counterpart (tests/lean/X86FloatTest/A64CsimpCheck.lean):
+#  3. the literal routing check (tests/lean/X86FloatTest/LiteralCsimpCheck.lean):
+#     literal conversion is compiled through the Clinger fast path, and the
+#     compiled x86 string parsers call it.
+#     The compiled AArch64 C-view check (tests/lean/X86FloatTest/A64CsimpCheck.lean):
 #     every C-view wrapper over the A64 API is compiled through the
 #     reference implementation's `@[csimp]` hooks, the C view's own hooks
 #     reach the implementation and never the specification (also behind an
@@ -32,8 +26,9 @@
 #     the A64 implementation reaches the alternative half-precision hook over
 #     `Rat`: the conversions run the integer hook of AArch64Float/RefAHP.lean;
 #  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
-#     every definition that X86Float.Legacy.Frozen shares with the live code
-#     has its pre-split type and value (tests/frozen-foundation.txt).
+#     every definition that X86Float.Legacy.Frozen shares with the live code,
+#     and every frozen copy of the encoding layer, has its pre-split type and
+#     value (tests/frozen-foundation.txt).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
@@ -45,12 +40,49 @@ hostfloat='\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
 # The native path (milestone 18) runs core's operations in its entry points
 # (`X86Float/Native.lean`, `AArch64Float/Native.lean`); the Lean-level audit and
 # the compiled call-graph check below confine host floats to them.
+# Core's pure model types may be used everywhere from milestone 19 on:
+# `Float.Model.Format`, `UnpackedFloat` with its constructors and `Sign`,
+# `pack`, `unpack` and their parts (the list of `isCoreModelType` in
+# tests/lean/X86FloatTest/AuditCore.lean).  The scan strips exactly those
+# names; any other `Float.Model.UnpackedFloat.*` (`add`, `round`, ...) is
+# bridge-only and reported, also when written `UnpackedFloat.*` under
+# `open Float.Model`.
+coremodelfilter() {
+  perl -pe '
+    BEGIN { $parts = qr/(?:infinity|notANumber|zero|finite|rec|casesOn|recOn|noConfusion|noConfusionType|ctorIdx|pack|unpack|packComponents|packedNaN|packedInfinity|packedZero|unpackMantissa|unpackExponent|unpackSign)/; }
+    sub okModel { my $r = shift; return $r =~ /^Format(\.|$)/ || $r eq "UnpackedFloat"
+      || $r =~ /^UnpackedFloat\.Sign(\.|$)/ || $r =~ /^UnpackedFloat\.$parts(\.|$)/; }
+    my ($loc, $src) = /^([^:]+:[0-9]+:)(.*)$/s ? ($1, $2) : ("", $_);
+    $src =~ s/\bopen Float\.Model\b//g;
+    $src =~ s{(?<![\w\x27.])Float\.Model\.([\w\x27?!]+(?:\.[\w\x27?!]+)*)}{ okModel($1) ? "" : "Float.Model.$1" }ge;
+    $src =~ s{(?<![\w\x27.])(UnpackedFloat(?:\.[\w\x27?!]+)+)}{ okModel($1) ? $1 : "Float.Model.$1" }ge;
+    $_ = $loc . $src;'
+}
 bridge='^(IEEEFloat/Core/[^:]*|X86Float/LeanFloat(SInt)?\.lean|AArch64Float/LeanFloat(SInt)?\.lean|X86Float/Native\.lean|AArch64Float/Native\.lean):'
+# host floats outside the bridge, after the pure model names are stripped
+hostscan() {
+  grep -rnHE "($hostfloat)|\bUnpackedFloat\." "$@" --include='*.lean' | grep -vE "$bridge" | coremodelfilter |
+    grep -E "^[^:]+:[0-9]+:.*($hostfloat)"
+  true
+}
 if { grep -rnE "$forbidden" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean'
-     grep -rnE "$hostfloat" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean' | grep -vE "$bridge"
+     hostscan IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null)
      true
    } | grep -vE '^\S+:\s*--'; then
   echo "audit.sh: forbidden construct found in library sources (see above)"
+  status=1
+fi
+# the scan itself: every line of tests/audit-scan/Bad.lean is reported, no
+# line of tests/audit-scan/Good.lean is
+scanbad=$(hostscan tests/audit-scan/Bad.lean | grep -vE '^\S+:\s*--' | wc -l)
+scanwant=$(grep -cvE '^\s*(--|$|open )' tests/audit-scan/Bad.lean)
+if [ "$scanbad" != "$scanwant" ]; then
+  echo "audit.sh: the host-float scan reported $scanbad of the $scanwant lines of tests/audit-scan/Bad.lean"
+  status=1
+fi
+if [ -n "$(hostscan tests/audit-scan/Good.lean | grep -vE '^\S+:\s*--')" ]; then
+  echo "audit.sh: the host-float scan reported lines of tests/audit-scan/Good.lean:"
+  hostscan tests/audit-scan/Good.lean
   status=1
 fi
 lake exe audit || status=1
@@ -67,7 +99,8 @@ lake build X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheck
   X86FloatTest.NativeBoundaryFixture X86FloatTest.NativeNarrowX86 X86FloatTest.NativeNarrowA64 >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean || status=1
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean fixture || status=1
-lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-pre-split.txt || status=1
+# literal conversion is compiled through the Clinger fast path
+lake env lean --run tests/lean/X86FloatTest/LiteralCsimpCheck.lean || status=1
 # the compiled AArch64 C view reaches the reference (or fast) implementation
 # through the API's `@[csimp]` hooks, never the specification
 lake build AArch64Float X86FloatTest.A64CNarrowRuntime X86FloatTest.A64CsimpCheckFixture >/dev/null
@@ -77,13 +110,4 @@ lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1
 # the encoding layer that X86Float.Legacy.Frozen shares with the live code
 # is the pre-split one
 lake env lean --run tests/lean/X86FloatTest/FrozenCheck.lean check tests/frozen-foundation.txt || status=1
-# the name check rejects names that do not elaborate (an equation lemma
-# index past the last one, a name that never existed)
-bad=$(lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-bad.txt) && {
-  echo "audit.sh: the name check accepted tests/x86-names-bad.txt"; status=1; }
-if [ "$(grep -c '^missing: ' <<<"$bad")" != "$(wc -l < tests/x86-names-bad.txt)" ]; then
-  echo "audit.sh: the name check did not reject every name of tests/x86-names-bad.txt:"
-  echo "$bad"
-  status=1
-fi
 exit $status

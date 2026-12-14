@@ -58,6 +58,7 @@ are at FPCR = 0, the environment of the C view; `annexF_permitted` covers
 
 namespace AArch64Float
 namespace C
+open IEEEFloat.C
 
 open IEEEFloat
 open IEEEFloat.C (BinOp UnOp Agree refPolicy FmaPermitted ConvertPermitted CopysignPermitted

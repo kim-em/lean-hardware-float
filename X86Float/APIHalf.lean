@@ -6,10 +6,9 @@ module
 
 public import X86Float.Spec.Ops
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Public API: binary16 and bfloat16 on `BitVec 16`
@@ -94,7 +93,7 @@ def ucomi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.ucomi fmt a b
 /-- `comis*`-style comparison and flags (invalid for any NaN). -/
 def comi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.comi fmt a b
 /-- The RFLAGS value (`ZF PF CF` in place, `OF SF AF` clear) of `cmp`. -/
-def cmpRflags (a b : BitVec 16) : BitVec 64 := BitVec.ofNat 64 (cmp a b).rflags
+def cmpRflags (a b : BitVec 16) : BitVec 64 := BitVec.ofNat 64 (X86Float.Spec.Cmp.rflags (cmp a b))
 
 /-- IEEE `compareQuietEqual`. -/
 def eq (a b : BitVec 16) : Bool := (Spec.eq fmt a b).1
@@ -214,7 +213,7 @@ def ucomi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.ucomi fmt a b
 /-- `comis*`-style comparison and flags (invalid for any NaN). -/
 def comi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.comi fmt a b
 /-- The RFLAGS value (`ZF PF CF` in place, `OF SF AF` clear) of `cmp`. -/
-def cmpRflags (a b : BitVec 16) : BitVec 64 := BitVec.ofNat 64 (cmp a b).rflags
+def cmpRflags (a b : BitVec 16) : BitVec 64 := BitVec.ofNat 64 (X86Float.Spec.Cmp.rflags (cmp a b))
 
 /-- IEEE `compareQuietEqual`. -/
 def eq (a b : BitVec 16) : Bool := (Spec.eq fmt a b).1

@@ -4,6 +4,8 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 import AArch64Float
 
+open IEEEFloat
+
 /-!
 # The A64 specification as a model of the hardware driver's commands
 

@@ -197,7 +197,7 @@ theorem decode_quiet (hf : f.WF) {a : Bits f} (ha : a.bexp = f.maxBExp) :
     have := testBit_quietBit_self f a.frac
     rw [h, Nat.zero_div] at this
     exact absurd this (by decide)
-  unfold decode
+  simp only [decode_eq_decodeFields, decodeFields]
   rw [bexp_quiet hf, frac_quiet hf, sign_quiet hf]
   simp only [ha, hne, ite_true, ite_false]
 
@@ -314,7 +314,7 @@ theorem zero_isZero (hf : f.WF) (s : Bool) : (zero f s).isZero = true := by
   unfold Bits.isZero; rw [decode_zero hf]; rfl
 
 theorem zero_sign (s : Bool) : (zero f s).sign = s := by
-  unfold zero encode Value.zero
+  unfold zero Value.zero; rw [encode_eq_encodeFields, encodeFields]
   exact Bits.sign_ofFields (Nat.two_pow_pos _) (Nat.two_pow_pos _)
 
 /-- `neg` on decoded values: the sign flips, all other fields are kept. -/
@@ -324,7 +324,7 @@ theorem decode_neg (a : Bits f) :
       | .finite s be m => .finite (!s) be m
       | .inf s => .inf (!s)
       | .nan s m => .nan (!s) m := by
-  unfold decode
+  simp only [decode_eq_decodeFields, decodeFields]
   rw [bexp_neg, frac_neg, sign_neg]
   split
   · split <;> rfl
@@ -337,7 +337,7 @@ theorem isInf_neg (a : Bits f) : (neg f a).isInf = a.isInf := by
   unfold Bits.isInf; rw [decode_neg]; cases decode a <;> rfl
 
 theorem isNaN_abs (a : Bits f) : (abs f a).isNaN = a.isNaN := by
-  unfold Bits.isNaN decode; rw [bexp_abs, frac_abs]
+  unfold Bits.isNaN; simp only [decode_eq_decodeFields, decodeFields]; rw [bexp_abs, frac_abs]
   split
   · split <;> rfl
   · rfl

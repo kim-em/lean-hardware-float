@@ -5,6 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 import X86FloatTest.LitTest
 import X86FloatTest.PrintTest
 
+open IEEEFloat
+
 /-!
 # Timing of literal conversion and printing
 
@@ -39,7 +41,7 @@ exit status 0 (pass), 1 (a limit exceeded), 2 (usage), 3 (unreadable
 baseline file).
 -/
 
-open X86Float X86Float.Literal X86FloatTest
+open X86Float IEEEFloat.Literal X86FloatTest
 
 namespace X86FloatTest.LitBench
 
@@ -60,7 +62,7 @@ structure Cat where
 /-- A digest of a parse result. -/
 @[noinline] def digestParse {w : Nat} (r : Except ParseError (BitVec w × Flags)) : UInt64 :=
   match r with
-  | .ok (b, fl) => b.toNat.toUInt64 ^^^ (fl.toNat.toUInt64 <<< 1)
+  | .ok (b, fl) => b.toNat.toUInt64 ^^^ ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
   | .error _ => 1
 
 /-- Show an input, shortened. -/

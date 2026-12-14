@@ -6,6 +6,8 @@ module
 
 public import X86Float.Fast.C
 
+open IEEEFloat
+
 /-!
 # Compiled x86 calls under the narrow import `X86Float.Fast.C`
 

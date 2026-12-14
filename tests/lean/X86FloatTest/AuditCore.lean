@@ -10,8 +10,27 @@ fixture.
 
 open Lean
 
+/-- Core's pure model types, which every declaration may use from milestone 19
+on (PLAN.md, *Proofs*): `Float.Model.Format` with its parameters, the sign
+type `UnpackedFloat.Sign`, `UnpackedFloat` itself with its constructors and
+eliminators, and the encoding functions `pack`, `unpack` and their field
+parts.  They are ordinary Lean definitions over `Nat`, `Int` and `BitVec`,
+grant no host execution, and do not include core's model operations
+(`UnpackedFloat.add`, `round`, …), which stay in the bridge. -/
+def isCoreModelType (n : Name) : Bool :=
+  (`Float.Model.Format).isPrefixOf n || (`Float.Model.UnpackedFloat.Sign).isPrefixOf n ||
+  n == `Float.Model.UnpackedFloat ||
+  coreModelTypeParts.any fun c => (`Float.Model.UnpackedFloat ++ c).isPrefixOf n
+where
+  coreModelTypeParts : List Name :=
+    [`infinity, `notANumber, `zero, `finite, `rec, `casesOn, `recOn, `noConfusion,
+     `noConfusionType, `ctorIdx, `pack, `unpack, `packComponents, `packedNaN, `packedInfinity,
+     `packedZero, `unpackMantissa, `unpackExponent, `unpackSign]
+
+/-- Host floating point: `Float`, `Float32`, their operations and their models,
+except core's pure model types (`isCoreModelType`). -/
 def isHostFloat (n : Name) : Bool :=
-  n.getRoot == `Float || n.getRoot == `Float32
+  (n.getRoot == `Float || n.getRoot == `Float32) && !isCoreModelType n
 
 /-- Core's pure float model, which the bridge's adapter definitions may use. -/
 def isCoreModel (n : Name) : Bool :=

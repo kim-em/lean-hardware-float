@@ -6,6 +6,8 @@ import AArch64Float
 import X86Float
 import X86FloatTest.Fault
 
+open IEEEFloat
+
 /-!
 # The AArch64 C view (block `a64-c`)
 

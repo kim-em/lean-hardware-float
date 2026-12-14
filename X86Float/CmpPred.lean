@@ -8,6 +8,8 @@ public import X86Float.Fast.Csimp
 public import X86Float.C
 public import IEEEFloat.CmpPred
 
+open IEEEFloat
+
 @[expose] public section
 
 /-!
@@ -200,6 +202,7 @@ theorem cmpPredWith_fst (signaling : Bool) (p : CmpPred) (a b : BitVec 32) :
 end F32
 
 namespace C
+open IEEEFloat.C
 
 namespace Double
 

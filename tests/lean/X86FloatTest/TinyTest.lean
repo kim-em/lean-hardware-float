@@ -3,6 +3,8 @@ import X86FloatTest.TinyOracle
 import X86FloatTest.Fault
 import X86FloatTest.Hex
 
+open IEEEFloat
+
 /-!
 # Exhaustive tests of the specification on tiny formats
 

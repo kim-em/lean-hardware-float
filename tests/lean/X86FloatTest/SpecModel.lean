@@ -1,6 +1,8 @@
 import X86Float
 import X86FloatTest.Model
 
+open IEEEFloat
+
 /-!
 # Specification model
 
@@ -27,13 +29,13 @@ def b32 (x : UInt64) : Bits B32 := BitVec.ofNat _ x.toNat
 def b64 (x : UInt64) : Bits B64 := BitVec.ofNat _ x.toNat
 
 def outB {f : Format} (r : Bits f × Flags) : Expect :=
-  { result := some r.1.toNat.toUInt64, flags := some r.2.toNat.toUInt8 }
+  { result := some r.1.toNat.toUInt64, flags := some (X86Float.Flags.toNat r.2).toUInt8 }
 
 def outBV {w : Nat} (r : BitVec w × Flags) : Expect :=
-  { result := some r.1.toNat.toUInt64, flags := some r.2.toNat.toUInt8 }
+  { result := some r.1.toNat.toUInt64, flags := some (X86Float.Flags.toNat r.2).toUInt8 }
 
 def outCmp (r : Spec.Cmp × Flags) : Expect :=
-  { result := some r.1.rflags.toUInt64, flags := some r.2.toNat.toUInt8 }
+  { result := some (X86Float.Spec.Cmp.rflags r.1).toUInt64, flags := some (X86Float.Flags.toNat r.2).toUInt8 }
 
 def int32Of (x : UInt64) : Int := (BitVec.ofNat 32 x.toNat).toInt
 def int64Of (x : UInt64) : Int := (BitVec.ofNat 64 x.toNat).toInt
@@ -239,8 +241,8 @@ open X86Float
 /-- Translate an environment outcome into an expectation; on a fault the
 destination must hold its prior contents `prior`. -/
 def outEnv {α : Type} (toBits : α → UInt64) (prior : Option UInt64) : Outcome α → Expect
-  | .ok r fl => { result := some (toBits r), flags := some fl.toNat.toUInt8 }
-  | .fault fl => { result := prior, flags := some fl.toNat.toUInt8, fault := true }
+  | .ok r fl => { result := some (toBits r), flags := some (X86Float.Flags.toNat fl).toUInt8 }
+  | .fault fl => { result := prior, flags := some (X86Float.Flags.toNat fl).toUInt8, fault := true }
 
 def bitsU {f : Format} (r : Bits f) : UInt64 := r.toNat.toUInt64
 
@@ -273,10 +275,10 @@ def envModel : Model := fun op c => do
     | "minsd" => some (outEnv bitsU pa (EnvOps.min B64 env (b64 a) (b64 b)))
     | "maxss" => some (outEnv bitsU pa (EnvOps.max B32 env (b32 a) (b32 b)))
     | "maxsd" => some (outEnv bitsU pa (EnvOps.max B64 env (b64 a) (b64 b)))
-    | "ucomiss" => some (outEnv (·.rflags.toUInt64) pf (EnvOps.ucomi B32 env (b32 a) (b32 b)))
-    | "ucomisd" => some (outEnv (·.rflags.toUInt64) pf (EnvOps.ucomi B64 env (b64 a) (b64 b)))
-    | "comiss" => some (outEnv (·.rflags.toUInt64) pf (EnvOps.comi B32 env (b32 a) (b32 b)))
-    | "comisd" => some (outEnv (·.rflags.toUInt64) pf (EnvOps.comi B64 env (b64 a) (b64 b)))
+    | "ucomiss" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (EnvOps.ucomi B32 env (b32 a) (b32 b)))
+    | "ucomisd" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (EnvOps.ucomi B64 env (b64 a) (b64 b)))
+    | "comiss" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (EnvOps.comi B32 env (b32 a) (b32 b)))
+    | "comisd" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (EnvOps.comi B64 env (b64 a) (b64 b)))
     | "cvtss2sd" => some (outEnv bitsU pb (EnvOps.convert B32 B64 env (b32 a)))
     | "cvtsd2ss" => some (outEnv bitsU pb (EnvOps.convert B64 B32 env (b64 a)))
     | "cvtsi2ss32" => some (outEnv bitsU pb (EnvOps.ofInt B32 env (int32Of a)))
@@ -322,10 +324,10 @@ def apiEnvModel : Model := fun op c => do
     | "minsd" => some (outEnv bvU pa (F64.minEnv env (b64 a) (b64 b)))
     | "maxss" => some (outEnv bvU pa (F32.maxEnv env (b32 a) (b32 b)))
     | "maxsd" => some (outEnv bvU pa (F64.maxEnv env (b64 a) (b64 b)))
-    | "ucomiss" => some (outEnv (·.rflags.toUInt64) pf (F32.ucomiEnv env (b32 a) (b32 b)))
-    | "ucomisd" => some (outEnv (·.rflags.toUInt64) pf (F64.ucomiEnv env (b64 a) (b64 b)))
-    | "comiss" => some (outEnv (·.rflags.toUInt64) pf (F32.comiEnv env (b32 a) (b32 b)))
-    | "comisd" => some (outEnv (·.rflags.toUInt64) pf (F64.comiEnv env (b64 a) (b64 b)))
+    | "ucomiss" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (F32.ucomiEnv env (b32 a) (b32 b)))
+    | "ucomisd" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (F64.ucomiEnv env (b64 a) (b64 b)))
+    | "comiss" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (F32.comiEnv env (b32 a) (b32 b)))
+    | "comisd" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (F64.comiEnv env (b64 a) (b64 b)))
     | "cvtss2sd" => some (outEnv bvU pb (F32.toF64Env env (b32 a)))
     | "cvtsd2ss" => some (outEnv bvU pb (F64.toF32Env env (b64 a)))
     | "cvtsi2ss32" => some (outEnv bvU pb (F32.ofInt32Env env (BitVec.ofNat 32 a.toNat)))

@@ -5,6 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 import X86Float
 import X86FloatTest.Gen
 
+open IEEEFloat
+
 /-!
 # The compiled public API against the reference, in all six rounding modes
 
@@ -46,8 +48,8 @@ structure Case where
   api : RoundingMode → Nat → Nat → Nat → String
   ref : RoundingMode → Nat → Nat → Nat → String
 
-def showBF {w : Nat} (r : BitVec w × Flags) : String := s!"{r.1.toNat} {r.2.toNat}"
-def showCF (r : Spec.Cmp × Flags) : String := s!"{reprStr r.1} {r.2.toNat}"
+def showBF {w : Nat} (r : BitVec w × Flags) : String := s!"{r.1.toNat} {(X86Float.Flags.toNat r.2)}"
+def showCF (r : Spec.Cmp × Flags) : String := s!"{reprStr r.1} {(X86Float.Flags.toNat r.2)}"
 
 section
 variable {w : Nat}
@@ -127,7 +129,7 @@ def cases32 : List Case :=
           {F32.le (b x) (b y)} {F32.unordered (b x) (b y)}"
       ref := fun _ x y _ =>
         s!"{reprStr (Ref.cmp B32 (b x) (b y))} {showCF (Ref.ucomi B32 (b x) (b y))} \
-          {showCF (Ref.comi B32 (b x) (b y))} {(Ref.cmp B32 (b x) (b y)).rflags} \
+          {showCF (Ref.comi B32 (b x) (b y))} {(X86Float.Spec.Cmp.rflags (Ref.cmp B32 (b x) (b y)))} \
           {(Spec.eq B32 (b x) (b y)).1} {(Spec.lt B32 (b x) (b y)).1} \
           {(Spec.le B32 (b x) (b y)).1} {(Spec.unordered B32 (b x) (b y)).1}" },
     { name := "F32.cvtt", arity := 1, src := .f32, rounds := false
@@ -223,7 +225,7 @@ def cases64 : List Case :=
           {F64.le (b x) (b y)} {F64.unordered (b x) (b y)}"
       ref := fun _ x y _ =>
         s!"{reprStr (Ref.cmp B64 (b x) (b y))} {showCF (Ref.ucomi B64 (b x) (b y))} \
-          {showCF (Ref.comi B64 (b x) (b y))} {(Ref.cmp B64 (b x) (b y)).rflags} \
+          {showCF (Ref.comi B64 (b x) (b y))} {(X86Float.Spec.Cmp.rflags (Ref.cmp B64 (b x) (b y)))} \
           {(Spec.eq B64 (b x) (b y)).1} {(Spec.lt B64 (b x) (b y)).1} \
           {(Spec.le B64 (b x) (b y)).1} {(Spec.unordered B64 (b x) (b y)).1}" },
     { name := "F64.cvtt", arity := 1, src := .f64, rounds := false

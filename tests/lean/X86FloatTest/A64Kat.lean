@@ -5,6 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 import X86FloatTest.A64Model
 import X86FloatTest.Fault
 
+open IEEEFloat
+
 /-!
 # Known answers: the A64 hardware driver's self-check (block `a64-kat`)
 

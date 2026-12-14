@@ -567,7 +567,7 @@ theorem fmaFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
     rw [ite_eq_left (by simp [hR]), ite_eq_left hs0]
     have hzb : BitVec.ofNat f.width (if (rm == .down) = true then (Consts.of f).signBit else 0).toNat =
         encode (Value.zero (rm == .down) : Value f) := by
-      rw [sgn_toNat hf]; show _ = Bits.ofFields _ 0 0; rw [ofFields_eq]; simp
+      rw [sgn_toNat hf, Value.zero, encode_eq_encodeFields, encodeFields, ofFields_eq]; simp
     rw [hzb]
   · rw [ite_eq_right (by simp [hR])]
     have hN0 : s * 2 ^ (k - Min.min jp jz).toNat ≠ 0 := fun h => hR (hA.1.2 h)

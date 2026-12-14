@@ -6,6 +6,8 @@ module
 
 public import AArch64Float.C
 
+open IEEEFloat
+
 /-!
 # Compiled C-view calls under the narrow import
 

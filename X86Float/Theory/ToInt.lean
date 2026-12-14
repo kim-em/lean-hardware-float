@@ -8,13 +8,9 @@ public import X86Float.Ref.Correct
 public import X86Float.Theory.ToIntBasic
 public import IEEEFloat.Theory.ToInt
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-namespace X86Float.Spec
-export IEEEFloat.Spec (truncate_eq_iff truncate_of_nonneg truncate_of_nonpos truncate_of_rat_eq_int)
-end X86Float.Spec
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Float to integer
@@ -33,6 +29,7 @@ end X86Float.Spec
 
 namespace X86Float
 namespace Spec
+open IEEEFloat.Spec
 
 open RatPow
 

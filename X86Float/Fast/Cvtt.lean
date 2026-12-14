@@ -6,10 +6,9 @@ module
 
 public import X86Float.Fast.Special
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast truncating conversion to integers (`cvtt*2si`)
@@ -21,6 +20,7 @@ reference computes `2^k` for the whole exponent range), checks the range
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 /-- The result for a truncated magnitude `t`: in range or the integer indefinite. -/
 @[inline] def cvttFin (w : Nat) (neg : Bool) (t : Nat) (exact : Bool) : BitVec w × Flags :=
@@ -79,7 +79,7 @@ theorem cvttU_eq (hf : Good f) (w : Nat) (hw : 1 ≤ w) (a : Bits f) :
   by_cases hm : a.bexp = f.maxBExp
   · have : (a.bexp == 2 ^ f.e - 1) = true := by unfold Format.maxBExp at hm; simp [hm]
     simp only [this, ite_true]
-    unfold decode; simp only [hm, ite_true]
+    simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields]; simp only [hm, ite_true]
     by_cases h0 : a.frac = 0 <;> simp [h0]
   have : (a.bexp == 2 ^ f.e - 1) = false := by unfold Format.maxBExp at hm; simp [hm]
   simp only [this, Bool.false_eq_true, ite_false]

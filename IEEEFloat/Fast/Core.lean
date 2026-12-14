@@ -389,7 +389,7 @@ theorem overflowBits_eq (hf : Good f) (rm : RoundingMode) (neg : Bool) :
     rw [Nat.sub_mul, Nat.one_mul]; lia
   unfold overflowBits overflowValue
   cases rm <;> cases neg <;>
-    simp only [encode, ofFields_eq, Value.maxFinite, Format.maxBExp, e1, e2, infBits_toNat hf,
+    simp only [encode_eq_encodeFields, encodeFields, ofFields_eq, Value.maxFinite, Format.maxBExp, e1, e2, infBits_toNat hf,
       maxFin_toNat hf, ite_true, ite_false, Bool.false_eq_true] <;>
     (try congr 1) <;> lia
 
@@ -505,7 +505,7 @@ theorem roundCore_eq (f : Format) (hf : Good f) (rm : RoundingMode) (neg : Bool)
       by_cases hov : f.maxQuantumExp < ↑L + j - ↑f.fracBits + 1
       · simp only [hov, ite_true]; rw [overflowBits_eq hf]
       · simp only [hov, ite_false, hd (2 ^ f.p) ((L : Int) + j - f.fracBits) hpp (by lia), ite_self, Bool.and_false, Nat.lt_irrefl,
-          encode, ofFields_eq, Nat.sub_self, UInt64.sub_self]
+          encode_eq_encodeFields, encodeFields, ofFields_eq, Nat.sub_self, UInt64.sub_self]
         rw [pack_toNat hf neg _ 0 (hbe _ (by lia)) (by simp; exact Nat.two_pow_pos _)]
         simp
     · have h' : ¬ r.1 = (Consts.of f).twoP := fun h => hcar (htw.1 h)
@@ -515,7 +515,7 @@ theorem roundCore_eq (f : Format) (hf : Good f) (rm : RoundingMode) (neg : Bool)
       · have hlt : ¬ r.1.toNat < 2 ^ f.fracBits := by lia
         have h2p : 2 ^ f.p = 2 * 2 ^ f.fracBits := by rw [hp, Nat.pow_succ]; lia
         simp only [hov, ite_false, hd r.1.toNat ((L : Int) + j - f.fracBits) hm1 (by lia),
-          ite_self, Bool.and_false, hlt, encode, ofFields_eq]
+          ite_self, Bool.and_false, hlt, encode_eq_encodeFields, encodeFields, ofFields_eq]
         have hfr : (r.1 - (Consts.of f).hidden).toNat = r.1.toNat - 2 ^ f.fracBits := by
           rw [sub_toNat_of_le, hidden_toNat hf]; rw [hidden_toNat hf]; exact hm1
         rw [pack_toNat hf neg _ _ (hbe _ (by lia)) (by rw [hfr]; lia), hfr]
@@ -563,11 +563,11 @@ theorem roundCore_eq (f : Format) (hf : Good f) (rm : RoundingMode) (neg : Bool)
     rw [htiny]
     have hpk := packSub_toNat hf neg rs.1 (by lia)
     by_cases hsm : rs.1.toNat < 2 ^ f.fracBits
-    · simp only [hsm, ite_true, encode, ofFields_eq, hpk]
-      simp
+    · simp only [hsm, ite_true, hpk]
+      simp [encode_eq_encodeFields, encodeFields, ofFields_eq]
     · have he : rs.1.toNat = 2 ^ f.fracBits := by lia
-      simp only [hsm, ite_false, encode, ofFields_eq, hpk, he]
-      simp
+      simp only [hpk, he]
+      simp [encode_eq_encodeFields, encodeFields, ofFields_eq]
 
 end Fast
 end IEEEFloat

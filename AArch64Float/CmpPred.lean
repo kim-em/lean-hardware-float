@@ -297,6 +297,7 @@ theorem cmpPredWith_fst (env : Env) (signaling : Bool) (p : CmpPred) (a b : BitV
 end F64
 
 namespace C
+open IEEEFloat.C
 
 namespace Double
 

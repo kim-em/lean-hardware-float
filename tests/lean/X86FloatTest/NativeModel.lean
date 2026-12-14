@@ -5,6 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 import X86Float
 import X86FloatTest.Model
 
+open IEEEFloat
+
 /-!
 # The native path as a model of the x86 hardware driver (model `native`)
 

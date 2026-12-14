@@ -1,5 +1,7 @@
 import X86FloatTest.LitTest
 
+open IEEEFloat
+
 /-!
 `lake exe littest [quick|full] [seed] [--fault ulp|flag|zerosign]`: literal
 parsing against `strtod`/`strtof` (the oracle `tests/literals`, built with

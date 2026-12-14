@@ -7,10 +7,9 @@ module
 public import X86Float.APIEnv
 public import X86Float.Fast.Csimp
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast MXCSR-environment operations
@@ -29,6 +28,7 @@ replacing `F64.addEnv` etc. are at the end.
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 variable {f : Format}
 

@@ -123,7 +123,7 @@ theorem toIntOptU_eq (hf : Good f) (signed : Bool) (w : Nat) (h1 : 1 ≤ w) (h2 
   · have : (bexpU (Consts.of f) a.toNat.toUInt64 != (Consts.of f).maxBE) = false := by
       rw [maxBE_eq hf]; simp [hm]
     rw [this, Bool.false_and, ite_eq_right (by simp)]
-    unfold toIntRoundI?; unfold decode; simp only [hm, ite_true]
+    unfold toIntRoundI?; simp only [decode_eq_decodeFields, decodeFields]; simp only [hm, ite_true]
     by_cases h0 : a.frac = 0 <;> simp [h0]
   have hne : (bexpU (Consts.of f) a.toNat.toUInt64 != (Consts.of f).maxBE) = true := by
     rw [maxBE_eq hf]; simp [hm]

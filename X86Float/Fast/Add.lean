@@ -5,27 +5,15 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Fast.Basic
-public import X86Float.Fast.RtoArith
+public import IEEEFloat.Fast.RtoArith
+public import IEEEFloat.Fast.Round
+public import X86Float.Ref.Correct
 public import X86Float.Policy
 public import IEEEFloat.Fast.Add
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Fast.shrSticky64.eq_1
-  trivial
-namespace X86Float.Fast
-export IEEEFloat.Fast (denormalFlag2 isZero_finite_nz order_eq order_facts pow_ratio rto_eq_zero rto_le shrSticky64)
-export IEEEFloat.Fast (shrSticky64_toNat sig_pos_of_nz sumExact_comm shrSticky64.eq_1)
-end X86Float.Fast
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.shrSticky64.eq_def : type_of% (by have h : ∀ (v : UInt64) (d : Nat), @Eq.{1} UInt64 (IEEEFloat.Fast.shrSticky64 v d) (IEEEFloat.Fast.shrSticky64 v d) := (by intros; rfl); (conv at h => ext v d; rhs; delta IEEEFloat.Fast.shrSticky64); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast addition and subtraction
@@ -41,6 +29,7 @@ specifications `addCore_spec` and `addFin_spec` are the core ones at
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 open Ref
 

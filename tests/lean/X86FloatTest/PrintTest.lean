@@ -3,6 +3,8 @@ import X86FloatTest.Gen
 import X86FloatTest.Fault
 import X86FloatTest.Process
 
+open IEEEFloat
+
 /-!
 # Printing tests: shortest decimal and hex printing against glibc
 
@@ -31,7 +33,7 @@ digits to the decimal string (`d·10^j + 1` at 20 digits, which still reads
 back to the same bits), which only the digit-count check detects.
 -/
 
-open X86Float X86Float.Literal
+open X86Float IEEEFloat.Literal
 
 namespace X86FloatTest.PrintTest
 

@@ -6,6 +6,8 @@ import X86FloatTest.RefCheck
 import X86FloatTest.A64HwModels
 import X86FloatTest.A64Gen
 
+open IEEEFloat
+
 /-!
 # Cross-check of the A64 forms against the reference libraries
 

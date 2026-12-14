@@ -38,6 +38,7 @@ These are the hypotheses of the core conformance lemmas
 
 namespace AArch64Float
 namespace C
+open IEEEFloat.C
 
 open IEEEFloat
 

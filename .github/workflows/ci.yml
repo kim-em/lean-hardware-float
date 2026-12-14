@@ -65,8 +65,6 @@ jobs:
         run: lean --version
       - name: Build libraries (IEEEFloat, X86Float, AArch64Float)
         run: lake build
-      - name: Generated X86Float aliases of the core are current
-        run: ./scripts/gen-aliases.sh && git diff --exit-code -- X86Float
       - name: Generated AArch64 FastAPI and @[csimp] hooks are current
         run: python3 scripts/gen-a64-ref-api.py --check
       - name: Build test executables
@@ -77,11 +75,11 @@ jobs:
         run: ./scripts/a64sweep-fixture-test.sh
       - name: Tests
         run: lake test
-      - name: Audit (sorry, axiom, extern, implemented_by, host floats; pre-split names)
+      - name: Audit (sorry, axiom, extern, implemented_by, host floats)
         run: ./scripts/audit.sh
       - name: Fault injection (tiny-format oracle)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh tiny-spec core-float native a64-kat a64-examples a64-tiny a64-ref a64-c toint a64-bfcvt a64bfcvt-hi a64bfcvt-edge
+        run: ./scripts/fault-injection.sh tiny-spec core-float core-types native a64-kat a64-examples a64-tiny a64-ref a64-c toint a64-bfcvt a64bfcvt-hi a64bfcvt-edge
       - name: Build strtod/strtof and shortest-printing oracles
         run: make -C tests/literals
       - name: Build literal tests

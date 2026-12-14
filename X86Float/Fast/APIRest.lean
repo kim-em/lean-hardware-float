@@ -8,10 +8,9 @@ public import X86Float.Fast.API
 public import X86Float.Fast.Bits
 public import IEEEFloat.Fast.ToIntOpt
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast versions of the rest of the `F32` / `F64` API
@@ -27,6 +26,7 @@ without one it runs the specification.  The hooks are in
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 namespace F64
 
@@ -41,7 +41,7 @@ def fmadd213 (a b c : BitVec 64) : BitVec 64 := (fmaWith .nearestEven b a c).1
 def fmadd231 (a b c : BitVec 64) : BitVec 64 := (fmaWith .nearestEven b c a).1
 def min (a b : BitVec 64) : BitVec 64 := if cmp a b == .lt then a else b
 def max (a b : BitVec 64) : BitVec 64 := if cmp a b == .gt then a else b
-def cmpRflags (a b : BitVec 64) : BitVec 64 := BitVec.ofNat 64 (cmp a b).rflags
+def cmpRflags (a b : BitVec 64) : BitVec 64 := BitVec.ofNat 64 (X86Float.Spec.Cmp.rflags (cmp a b))
 def ofInt32 (n : BitVec 32) : BitVec 64 := (ofIntWith .nearestEven n.toInt).1
 def ofInt64 (n : BitVec 64) : BitVec 64 := (ofIntWith .nearestEven n.toInt).1
 def ofUInt32 (n : BitVec 32) : BitVec 64 := (ofIntWith .nearestEven n.toNat).1
@@ -116,7 +116,7 @@ def fmadd213 (a b c : BitVec 32) : BitVec 32 := (fmaWith .nearestEven b a c).1
 def fmadd231 (a b c : BitVec 32) : BitVec 32 := (fmaWith .nearestEven b c a).1
 def min (a b : BitVec 32) : BitVec 32 := if cmp a b == .lt then a else b
 def max (a b : BitVec 32) : BitVec 32 := if cmp a b == .gt then a else b
-def cmpRflags (a b : BitVec 32) : BitVec 64 := BitVec.ofNat 64 (cmp a b).rflags
+def cmpRflags (a b : BitVec 32) : BitVec 64 := BitVec.ofNat 64 (X86Float.Spec.Cmp.rflags (cmp a b))
 def ofInt32 (n : BitVec 32) : BitVec 32 := (ofIntWith .nearestEven n.toInt).1
 def ofInt64 (n : BitVec 64) : BitVec 32 := (ofIntWith .nearestEven n.toInt).1
 def ofUInt32 (n : BitVec 32) : BitVec 32 := (ofIntWith .nearestEven n.toNat).1

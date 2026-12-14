@@ -8,13 +8,14 @@ public import X86Float.Theory.Scaling
 public import X86Float.Theory.DoubleRounding
 public import X86Float.Theory.Compare
 public import X86Float.Theory.ToInt
-public import X86Float.Theory.Monotone
+public import IEEEFloat.Theory.Monotone
+public import IEEEFloat.Theory.Characterisation
+public import X86Float.Theory.Representable
 public import X86Float.C
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Consumer sequences: instruction-level operations and shared lemmas

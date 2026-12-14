@@ -9,6 +9,8 @@ public import AArch64Float.Theory
 public import IEEEFloat.Theory.Representable
 public import IEEEFloat.Theory.RoundBasic
 
+open IEEEFloat
+
 @[expose] public section
 
 /-!
@@ -64,7 +66,7 @@ these environment interactions:
 
 namespace AArch64Float
 
-open IEEEFloat Grid
+open IEEEFloat Grid RatPow
 
 namespace BFCvt
 
@@ -114,7 +116,7 @@ theorem bfcvt_hook (env : Env) (rm : RoundingMode) (a : Bits Format.binary32) :
 
 theorem decode_finite_eq {f : Format} {a : Bits f} {s : Bool} {be m : Nat}
     (h : decode a = .finite s be m) : s = a.sign ∧ be = a.bexp ∧ m = a.frac := by
-  unfold decode at h
+  simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields] at h
   split at h
   · split at h <;> cases h
   · cases h; exact ⟨rfl, rfl, rfl⟩
@@ -211,6 +213,7 @@ end BFCvt
 open BFCvt
 
 namespace Spec
+open IEEEFloat.Spec
 
 /-- **The controls `bfcvt` reads**: `RMode`, `FZ`, `DN` and `UFE` (which makes
 an exact tiny result raise underflow); nothing else of the FPCR. -/

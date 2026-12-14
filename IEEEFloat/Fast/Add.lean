@@ -287,7 +287,7 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
     simp only [hS0, ite_true, hA]
     have : (if s1 = true then -((0 : Nat) : Int) else ((0 : Nat) : Int)) = 0 := by cases s1 <;> rfl
     rw [this]; simp only [ite_true]
-    simp only [encode, Value.zero, ofFields_eq]
+    simp only [encode_eq_encodeFields, encodeFields, Value.zero, ofFields_eq]
     congr 1
     cases (rm == RoundingMode.down) <;> simp [signBit_toNat hf]
   · have hS0 : ¬ S = 0 := fun h => hA (hA0.1 h)

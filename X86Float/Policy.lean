@@ -7,6 +7,8 @@ module
 public import IEEEFloat.Spec.Generic
 public import X86Float.Spec.NaN
 
+open IEEEFloat
+
 @[expose] public section
 
 /-!
@@ -32,6 +34,7 @@ FTZ clear (`X86Float.EnvOps` adds the MXCSR environment on top):
 namespace X86Float
 
 namespace Spec
+open IEEEFloat.Spec
 
 /-- The `w`-bit integer indefinite value `0x80…0`. -/
 def intIndefinite (w : Nat) : BitVec w := BitVec.ofNat w (2 ^ (w - 1))

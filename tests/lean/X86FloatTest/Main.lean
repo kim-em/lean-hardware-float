@@ -7,7 +7,6 @@ import X86FloatTest.ModuleUse
 import X86FloatTest.NarrowImport
 import X86FloatTest.RuntimeCheck
 import X86FloatTest.PolicyTest
-import X86FloatTest.DotNotation
 import X86FloatTest.A64TinyTest
 import X86FloatTest.A64Kat
 import X86FloatTest.A64Examples
@@ -23,6 +22,9 @@ import X86FloatTest.A64CNarrowRuntime
 import X86FloatTest.CmpPredTest
 import X86FloatTest.CoreFloat
 import X86FloatTest.NativeTest
+import X86FloatTest.CoreTypes
+
+open IEEEFloat
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
@@ -52,7 +54,8 @@ against the specification (block `cmppred`, `X86FloatTest.CmpPredTest`), and
 the statements of the core `Float`/`Float32` bridge theorems on compiled
 code (block `core-float`, `X86FloatTest.CoreFloat`), and the native path
 (milestone 18) against the integer implementation (block `native`,
-`X86FloatTest.NativeTest`).  The
+`X86FloatTest.NativeTest`), and `decode` on core's `unpack` (milestone 19)
+against the field reading (block `core-types`, `X86FloatTest.CoreTypes`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -108,5 +111,6 @@ def main (args : List String) : IO UInt32 := do
       ("a64-classify", A64CClassify.check),
       ("cmppred", CmpPredTest.check),
       ("core-float", CoreFloat.check cfg.fault),
-      ("native", NativeTest.check cfg.fault)]
+      ("native", NativeTest.check cfg.fault),
+      ("core-types", CoreTypes.check cfg.fault)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

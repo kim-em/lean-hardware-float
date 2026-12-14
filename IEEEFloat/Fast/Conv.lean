@@ -161,7 +161,7 @@ theorem ofMagW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (neg : Bool) 
       = finiteIntP P f rm (if neg ∧ mag.toNat ≠ 0 then -(mag.toNat : Int) else mag.toNat) 0 false := by
   unfold ofMagW finiteIntP
   by_cases h0 : mag = 0
-  · subst h0; simp [encode, Value.zero, ofFields_eq]
+  · subst h0; simp [encode_eq_encodeFields, encodeFields, Value.zero, ofFields_eq]
   · have h0' : mag.toNat ≠ 0 := fun h => h0 (UInt64.toNat_inj.1 (by simpa using h))
     have hne : (if neg ∧ mag.toNat ≠ 0 then -(mag.toNat : Int) else mag.toNat) ≠ 0 := by
       split <;> lia

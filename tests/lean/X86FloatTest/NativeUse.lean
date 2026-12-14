@@ -7,6 +7,8 @@ module
 import X86Float
 import AArch64Float
 
+open IEEEFloat
+
 /-!
 # Downstream calls of the native operations
 

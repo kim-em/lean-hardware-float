@@ -3,6 +3,8 @@ import X86FloatTest.Fault
 import X86FloatTest.Hex
 import X86FloatTest.Rng
 
+open IEEEFloat
+
 /-!
 # Berkeley TestFloat harness
 
@@ -67,9 +69,9 @@ structure Func where
 
 def bits (f : Format) (x : Nat) : Bits f := BitVec.ofNat _ x
 
-def outF {f : Format} (r : Bits f × Flags) : Ours := ⟨some r.1.toNat, r.2.toNat⟩
+def outF {f : Format} (r : Bits f × Flags) : Ours := ⟨some r.1.toNat, (X86Float.Flags.toNat r.2)⟩
 
-def outB (r : Bool × Flags) : Ours := ⟨some (if r.1 then 1 else 0), r.2.toNat⟩
+def outB (r : Bool × Flags) : Ours := ⟨some (if r.1 then 1 else 0), (X86Float.Flags.toNat r.2)⟩
 
 def signedOf (w x : Nat) : Int := if x < 2 ^ (w - 1) then x else (x : Int) - 2 ^ w
 

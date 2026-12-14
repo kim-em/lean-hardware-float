@@ -10,6 +10,8 @@ public import X86Float.Fast.Basic
 public import IEEEFloat.Fast.CoreWith
 public import IEEEFloat.Ref.Generic
 
+open IEEEFloat
+
 @[expose] public section
 
 /-!
@@ -104,6 +106,7 @@ By definition: `IEEEFloat.Ref.add x86Policy` (and the rest) unfold to the
 x86 reference operations. -/
 
 namespace Ref
+open IEEEFloat.Ref
 
 variable (f : Format) (rm : RoundingMode)
 

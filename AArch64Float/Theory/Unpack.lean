@@ -359,7 +359,8 @@ theorem defaultNaN_spec [hf : f.IsWF] :
       (defaultNaN f).frac = Value.quietBit f := by
   have hd := decode_defaultNaN (f := f)
   refine ⟨?_, by rw [← Ref.decode_sign, hd]; rfl,
-    Bits.frac_ofFields (Bijection.maxBExp_lt f) (Bits.quietBit_lt hf.wf)⟩
+    by unfold defaultNaN; rw [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields]
+       exact Bits.frac_ofFields (Bijection.maxBExp_lt f) (Bits.quietBit_lt hf.wf)⟩
   unfold Bits.isQNaN; rw [hd]
   simp [Value.isQNaN, Value.cls, Nat.div_self (Bits.quietBit_pos f)]
 

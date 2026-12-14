@@ -3,6 +3,8 @@ import X86FloatTest.Gen
 import X86FloatTest.SpecModel
 import Std.Data.HashMap
 
+open IEEEFloat
+
 /-!
 # Cross-check against the reference libraries
 

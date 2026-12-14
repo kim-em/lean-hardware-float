@@ -6,10 +6,9 @@ module
 
 public import X86Float.Env
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Environment theorems
@@ -26,6 +25,7 @@ public import X86Float.Env
 namespace X86Float
 
 namespace Flags
+open IEEEFloat.Flags
 
 /-- Flag inclusion. -/
 def le (a b : Flags) : Prop :=
@@ -223,11 +223,3 @@ end EnvOps
 
 end X86Float
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
-namespace IEEEFloat.Flags
-export X86Float.Flags (instLE le le_or_left le_or_right le_refl le_trans or_none)
-end IEEEFloat.Flags
-namespace IEEEFloat.Format
-export X86Float.Format (convWide_binary32_binary64 convWide_binary64_binary32 intWide_binary32 intWide_binary64 intWide_of_lt)
-end IEEEFloat.Format
--- END GENERATED METHOD ALIASES

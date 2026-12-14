@@ -1,4 +1,6 @@
 import X86FloatTest.Sweep
+
+open IEEEFloat
 open X86FloatTest X86Float
 
 /-- `sweep --op sqrtss [--model api|fast|ref|spec] [--mxcsr 1f80] [--start 0]

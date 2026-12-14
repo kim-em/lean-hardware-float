@@ -47,18 +47,6 @@ theorem div_mod_layout (S be m E F : Nat) (hbe : be < E) (hm : m < F) :
     rw [hd, hdivF, Nat.add_comm, Nat.add_mul_div_right _ _ hE, Nat.div_eq_of_lt hbe,
       Nat.zero_add]
 
-theorem two_pow_width (f : Format) :
-    2 ^ f.width = 2 * (2 ^ f.e * 2 ^ f.fracBits) := by
-  rw [Format.width, Nat.pow_add, Nat.pow_add, Nat.pow_one, Nat.mul_assoc]
-
-theorem two_pow_sign (f : Format) : 2 ^ (f.e + f.fracBits) = 2 ^ f.e * 2 ^ f.fracBits :=
-  Nat.pow_add _ _ _
-
-theorem maxBExp_lt (f : Format) : f.maxBExp < 2 ^ f.e := by
-  have := Nat.two_pow_pos f.e
-  unfold Format.maxBExp
-  lia
-
 end Bijection
 
 open Bijection
@@ -118,23 +106,6 @@ theorem toNat_eq_fields (b : Bits f) :
   · simp only [Nat.one_mod, Nat.mul_one]
     rw [ite_eq_left (show (1 == 1) = true from rfl), Nat.mul_add, Nat.mul_comm F be, Nat.mul_comm F E]
 
-theorem toNat_ofFields {s : Bool} {be m : Nat} (hbe : be < 2 ^ f.e) (hm : m < 2 ^ f.fracBits) :
-    (ofFields s be m : Bits f).toNat =
-      (if s then 2 ^ (f.e + f.fracBits) else 0) + be * 2 ^ f.fracBits + m := by
-  unfold ofFields
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
-  rw [two_pow_width, two_pow_sign]
-  generalize 2 ^ f.e = E at hbe ⊢
-  generalize 2 ^ f.fracBits = F at hm ⊢
-  have h1 : be * F + m < E * F := by
-    have : be * F + m < be * F + F := Nat.add_lt_add_left hm _
-    have h2 : be * F + F = (be + 1) * F := by rw [Nat.succ_mul]
-    have h3 : (be + 1) * F ≤ E * F := Nat.mul_le_mul_right _ hbe
-    lia
-  cases s
-  · rw [ite_eq_right (by decide)]; lia
-  · rw [ite_eq_left rfl]; lia
-
 /-- `ofFields` written uniformly with a numeric sign. -/
 private theorem toNat_ofFields' {s : Bool} {be m : Nat} (hbe : be < 2 ^ f.e)
     (hm : m < 2 ^ f.fracBits) :
@@ -180,22 +151,22 @@ end Bits
 /-- Decoding then encoding is the identity on every bit pattern, including
 every NaN payload. -/
 theorem encode_decode {f : Format} (b : Bits f) : encode (decode b) = b := by
-  unfold decode
+  simp only [decode_eq_decodeFields, decodeFields]
   by_cases he : b.bexp = f.maxBExp
   · rw [ite_eq_left he]
     by_cases hm : b.frac = 0
     · rw [ite_eq_left hm]
-      show Bits.ofFields b.sign f.maxBExp 0 = b
+      rw [encode_eq_encodeFields, encodeFields]; show Bits.ofFields b.sign f.maxBExp 0 = b
       rw [← he, ← hm]; exact Bits.ofFields_fields b
     · rw [ite_eq_right hm]
-      show Bits.ofFields b.sign f.maxBExp b.frac = b
+      rw [encode_eq_encodeFields, encodeFields]; show Bits.ofFields b.sign f.maxBExp b.frac = b
       rw [← he]; exact Bits.ofFields_fields b
-  · rw [ite_eq_right he]
+  · rw [ite_eq_right he, encode_eq_encodeFields, encodeFields]
     exact Bits.ofFields_fields b
 
 /-- Every bit pattern decodes to a valid value. -/
 theorem decode_valid {f : Format} (b : Bits f) : (decode b).Valid := by
-  unfold decode
+  simp only [decode_eq_decodeFields, decodeFields]
   by_cases he : b.bexp = f.maxBExp
   · rw [ite_eq_left he]
     by_cases hm : b.frac = 0
@@ -215,20 +186,20 @@ theorem decode_encode {f : Format} {v : Value f} (h : v.Valid) : decode (encode 
   | finite s be m =>
     obtain ⟨hbe, hm⟩ := h
     have hbe' : be < 2 ^ f.e := Nat.lt_trans hbe (maxBExp_lt f)
-    show decode (Bits.ofFields s be m) = _
-    unfold decode
+    rw [encode_eq_encodeFields, encodeFields]; show decode (Bits.ofFields s be m) = _
+    simp only [decode_eq_decodeFields, decodeFields]
     rw [Bits.bexp_ofFields hbe' hm, Bits.frac_ofFields hbe' hm, Bits.sign_ofFields hbe' hm,
       ite_eq_right (Nat.ne_of_lt hbe)]
   | inf s =>
     have h0 : 0 < 2 ^ f.fracBits := Nat.two_pow_pos _
-    show decode (Bits.ofFields s f.maxBExp 0) = _
-    unfold decode
+    rw [encode_eq_encodeFields, encodeFields]; show decode (Bits.ofFields s f.maxBExp 0) = _
+    simp only [decode_eq_decodeFields, decodeFields]
     rw [Bits.bexp_ofFields (maxBExp_lt f) h0, Bits.frac_ofFields (maxBExp_lt f) h0,
       Bits.sign_ofFields (maxBExp_lt f) h0, ite_eq_left rfl, ite_eq_left rfl]
   | nan s m =>
     obtain ⟨hpos, hm⟩ := h
-    show decode (Bits.ofFields s f.maxBExp m) = _
-    unfold decode
+    rw [encode_eq_encodeFields, encodeFields]; show decode (Bits.ofFields s f.maxBExp m) = _
+    simp only [decode_eq_decodeFields, decodeFields]
     rw [Bits.bexp_ofFields (maxBExp_lt f) hm, Bits.frac_ofFields (maxBExp_lt f) hm,
       Bits.sign_ofFields (maxBExp_lt f) hm, ite_eq_left rfl, ite_eq_right (Nat.ne_of_gt hpos)]
 
@@ -285,7 +256,7 @@ namespace Bits
 variable {f : Format}
 
 theorem isNaN_iff (b : Bits f) : b.isNaN = true ↔ b.bexp = f.maxBExp ∧ b.frac ≠ 0 := by
-  unfold isNaN decode
+  unfold isNaN; simp only [decode_eq_decodeFields, decodeFields]
   by_cases he : b.bexp = f.maxBExp
   · rw [ite_eq_left he]
     by_cases hm : b.frac = 0
@@ -297,7 +268,7 @@ theorem isNaN_iff (b : Bits f) : b.isNaN = true ↔ b.bexp = f.maxBExp ∧ b.fra
     exact ⟨fun h => (nomatch h), fun h => absurd h.1 he⟩
 
 theorem isInf_iff (b : Bits f) : b.isInf = true ↔ b.bexp = f.maxBExp ∧ b.frac = 0 := by
-  unfold isInf decode
+  unfold isInf; simp only [decode_eq_decodeFields, decodeFields]
   by_cases he : b.bexp = f.maxBExp
   · rw [ite_eq_left he]
     by_cases hm : b.frac = 0
@@ -309,7 +280,7 @@ theorem isInf_iff (b : Bits f) : b.isInf = true ↔ b.bexp = f.maxBExp ∧ b.fra
     exact ⟨fun h => (nomatch h), fun h => absurd h.1 he⟩
 
 theorem isFinite_iff (b : Bits f) : b.isFinite = true ↔ b.bexp ≠ f.maxBExp := by
-  unfold isFinite decode
+  unfold isFinite; simp only [decode_eq_decodeFields, decodeFields]
   by_cases he : b.bexp = f.maxBExp
   · rw [ite_eq_left he]
     by_cases hm : b.frac = 0
@@ -330,7 +301,7 @@ theorem cls_eq (b : Bits f) :
          else if b.frac / Value.quietBit f % 2 = 1 then .qnan else .snan)
       else if b.bexp = 0 then (if b.frac = 0 then .zero else .subnormal)
       else .normal := by
-  unfold cls decode
+  unfold cls; simp only [decode_eq_decodeFields, decodeFields]
   by_cases he : b.bexp = f.maxBExp
   · rw [ite_eq_left he, ite_eq_left he]
     by_cases hm : b.frac = 0

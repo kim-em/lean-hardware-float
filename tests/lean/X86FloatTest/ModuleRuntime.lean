@@ -6,6 +6,8 @@ module
 
 public import X86Float
 
+open IEEEFloat
+
 /-!
 # Compiled API calls from a downstream `module`
 

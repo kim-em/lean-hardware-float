@@ -4,6 +4,8 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 import X86FloatTest.A64HwDiff
 
+open IEEEFloat
+
 /-!
 # The A64 reference implementation and the compiled API against the specification (block `a64-ref`)
 

@@ -35,7 +35,7 @@ plus `BitVec 16` for `F16` and `BF16`.
 
 ```lean
 import X86Float
-open X86Float
+open IEEEFloat X86Float
 
 #eval F64.add 0x3FB999999999999A#64 0x3FC999999999999A#64   -- 0.1 + 0.2 = 0x3fd3333333333334
 #eval F64.addWith .up 0x3FB999999999999A#64 0x3FC999999999999A#64   -- result and MXCSR-order flags
@@ -64,7 +64,7 @@ The package has three libraries:
 | Library | What |
 |---|---|
 | `IEEEFloat` | architecture-neutral IEEE 754 binary arithmetic: formats, encodings, rounding (generic in the tininess rule), the operations generic in an architecture `Policy`, literals and printing, and the theory that does not depend on an architecture |
-| `X86Float` | x86-64 SSE: `x86Policy`, the specification, reference and fast implementations, MXCSR, the API and the C view; `import X86Float` also exposes every `IEEEFloat` name it exposed before the split under its old `X86Float` name |
+| `X86Float` | x86-64 SSE: `x86Policy`, the specification, reference and fast implementations, MXCSR, the API and the C view; `import X86Float` also imports the `IEEEFloat` modules it is built on, whose names stay `IEEEFloat.*` |
 | `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64`, defined as the specification and run through proved `@[csimp]` lemmas by the fast implementation `AArch64Float.Fast` (the core's `UInt64` kernels at the A64 policy, proved equal to the reference implementation `AArch64Float.Ref` and so to the specification); the A64 theory (comparisons and `NZCV`, saturating float-to-integer, special-value class tables, identities) |
 
 The layers of `X86Float`:
@@ -93,8 +93,7 @@ AMD Zen 4 hardware agrees.
 ```bash
 lake build                      # the libraries (IEEEFloat, X86Float, AArch64Float)
 lake test                       # unit and exhaustive tests
-./scripts/audit.sh              # no sorry/axiom/extern/implemented_by/host floats; pre-split names resolve
-./scripts/gen-aliases.sh        # regenerate the X86Float aliases of IEEEFloat names
+./scripts/audit.sh              # no sorry/axiom/extern/implemented_by/host floats
 make -C tests/hw                # hardware driver (x86-64 only)
 lake build hwdiff seqdiff && ./scripts/hw-tests.sh ci   # hardware differential tests
 ./scripts/fault-injection.sh    # each harness must catch broken models

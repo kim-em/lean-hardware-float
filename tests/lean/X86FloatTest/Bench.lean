@@ -3,6 +3,8 @@ import X86FloatTest.Rng
 import X86FloatTest.SpecModel
 import X86FloatTest.Gen
 
+open IEEEFloat
+
 /-! Throughput benchmark of the implementations (ops per second). -/
 namespace X86FloatTest
 open X86Float

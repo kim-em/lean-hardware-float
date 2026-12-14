@@ -4,6 +4,8 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 import AArch64Float
 
+open IEEEFloat
+
 /-!
 # The permitted trap outcomes (block `a64-traps`)
 

@@ -206,7 +206,7 @@ theorem decode_abs (a : Bits f) :
       | .finite _ be m => .finite false be m
       | .inf _ => .inf false
       | .nan _ m => .nan false m := by
-  unfold decode
+  simp only [decode_eq_decodeFields, decodeFields]
   rw [Spec.bexp_abs, Spec.frac_abs, Spec.sign_abs]
   split
   · split <;> rfl
