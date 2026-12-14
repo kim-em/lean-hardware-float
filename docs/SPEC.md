@@ -8,16 +8,20 @@ x86-64, and the Arm ARM (DDI 0487) pseudocode for AArch64. Every x86 rule
 below has been checked against hardware with `tests/hw` (see
 `tests/ORACLES.md`). AMD Zen 4 hardware agrees with every rule, including
 FMA `0 × ∞ + qNaN` (see `fma`). The AArch64 rules have been checked on a
-Graviton4 with `tests/hw/a64`, except trapped exceptions, since no
-available machine takes floating-point traps (§18).
+Graviton4 with `tests/hw/a64`, except in settings with a trap enable set.
+No trap enable sticks on that machine, so the driver runs none of them,
+including those where no trap is expected, such as `FZ` with `UFE` (§18).
 
 The architecture-neutral definitions (formats, encodings, rounding, the
 literal grammar, conversion and printing, and the operations' building
 blocks) are in the `IEEEFloat` library, namespace `IEEEFloat`. The x86
 definitions are in `X86Float` and the AArch64 ones in `AArch64Float`
 (§18 to §20). `import X86Float` also imports the `IEEEFloat` modules it
-is built on, and their names stay `IEEEFloat.*`; open both namespaces to
-use the short names below. The paths in the headings name the files that
+is built on, and their names stay `IEEEFloat.*`. Some short names below
+exist in both namespaces. With `open IEEEFloat X86Float`, `Spec.add`
+resolves to the generic `IEEEFloat.Spec.add`, which takes a `Policy`, and
+not to the x86 `X86Float.Spec.add` of §5. Qualify such names, especially
+when passing them as function values. The paths in the headings name the files that
 define the rules. The operations are specified once, generically in an
 architecture `Policy`, and the x86 operations are the instances at
 `x86Policy` (§16).

@@ -9,9 +9,12 @@ Proofs use `lia`, not `omega` (PR #34).
 The build, `lake test`, the audit and the literal tests also pass on Lean
 v4.36.0, the current stable release (CI job `build (stable)` on 5369407).
 
-## Milestones complete
+## Milestones merged
 
-All nineteen milestones of PLAN.md are on `main`:
+The implementation of all nineteen milestones of PLAN.md is merged into
+`main`. Merged is not the same as complete: milestone 13 includes the
+exhaustive A64 sweeps, which have not yet all run in CI (*Definition of
+done* below).
 
 | Milestones | PR | Commit |
 |---|---|---|
@@ -49,19 +52,24 @@ PLAN.md's *Definition of done*, item by item, at 5369407.
     unary sweeps, the `bfcvt` sweeps, the long hardware, TestFloat,
     literal and benchmark runs, and one slice each of the A64 and half
     sweeps. Run 3 (49313079045) on 5369407 is queued.
-  - Not yet met: the exhaustive A64 sweeps run a quarter of the set a
-    night and the binary16/bfloat16 sweeps an eighth, chosen by run
-    number. Only one slice of each has completed on `main` so far, so the
-    whole set needs four (A64) and eight (half) green nights in a row. The
-    milestone 13 run on a Graviton4 covered 21 of the 54 A64 sweeps.
+  - Not yet met: the exhaustive A64 sweeps run one of four slices a
+    night (`run_number % 4`) and the binary16/bfloat16 sweeps one of eight
+    (`run_number % 8`). The criterion is that every slice has run on
+    `main` and passed. The runs need not be consecutive. Only slice 2 of
+    each has done so (run 2). For the A64 sweeps a passing job is not
+    enough on its own, since `scripts/a64-sweep-tests.sh` skips an
+    instruction the CPU lacks (`FEAT_FP16`, `FEAT_BF16`) without failing.
+    A slice counts as run when every shard's summary line reports
+    `0 skipped`. In run 2 all 16 shards did, on Neoverse N2 and V3 runners
+    with both features. The milestone 13 run on a Graviton4 covered 21 of
+    the 54 A64 sweeps.
   - Blocked on a consumer: Testing 8, the end-to-end consumer checks in
     CI (*Waiting on*).
 - **Every theorem in Theory and Consumer requirements is proved.** Met
   for this library's theorems: the theory groups of PLAN.md on both
   architectures, the x86 consumer sequences and the AArch64 consumer
   facts. The audit passes (`scripts/audit.sh`, in CI on 5369407). The
-  end-to-end checks through Kraken and the C frontend are blocked on
-  lean-verified-asm#8 (*Waiting on*).
+  end-to-end checks are not finished (lean-verified-asm#8, *Waiting on*).
 - **Milestone 17's bridge theorems.** Met. Every operation core defines
   through its model is related at both widths, and no core result
   disagrees with IEEE 754 on a non-NaN input, so nothing is blocked on a
@@ -733,12 +741,24 @@ Non-module files may import it as before.
 ## Waiting on
 
 - End-to-end consumer checks (PLAN.md, *Consumer requirements* and
-  Testing 8): one masked `addsd` through Kraken's semantics, including the
-  preserved upper bits, and one C conversion with its defined-input
-  precondition, both run in CI against pinned consumer revisions. They
-  need the scalar SSE semantics on the project's Kraken fork, which
-  lean-verified-asm owns (cross-repo issue
-  https://github.com/kim-em/lean-verified-asm/issues/8, open).
+  Testing 8; https://github.com/kim-em/lean-verified-asm/issues/8, open).
+  The Kraken fork at lean-verified-asm's pin (e250fa0) already defines
+  scalar SSE `addsd` as `X86Float.F64.add` on the low lane. lean-verified-asm
+  proves `addsdReg_correct`, `addsdPool_correct` and `addssReg_correct`
+  (the low lane is the sum and the other bits are unchanged) and
+  `cvttsd2siXmm0Eax_correct` (under `C.Double.toInt32? d = some n`, `%eax`
+  is `n` and the upper half of `%rax` is zero), in
+  `X86Asm/Feasibility/Float.lean`. What is missing:
+  - PLAN.md asks for MXCSR's sticky flags to be OR-ed with the returned
+    flags. Kraken has no MXCSR state and its definition is bit-only, so
+    that part cannot be stated. It needs MXCSR in Kraken, or the owner
+    to narrow the requirement to the default environment.
+  - Testing 8 asks for these checks to run in this repository's CI
+    against pinned consumer revisions. No CI job does that yet.
+  - lean-verified-asm pins this library at c4fd9b3, before milestones 18
+    and 19, and uses names that milestone 19 removed
+    (`X86Asm/Builtin/MinMax.lean`: `X86Float.Format`, `X86Float.C.fmin`).
+    It must migrate before the checks can run against current `main`.
 - A Lean release with leanprover/lean4#17183, which exposes core's signed
   `Float` conversions to the module system. It was merged on 2026-12-14
   and is in neither v4.37.0-rc2 nor v4.36.0. Until the toolchain has it,
@@ -750,7 +770,7 @@ Non-module files may import it as before.
 ## Notes for consumers
 
 - **Native path (milestone 18):** compiled default-environment binary32 and binary64 arithmetic now runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
-- **Core types (milestone 19), breaking:** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Their values are unchanged, and x86 and A64 API names and results are unchanged. The `X86Float` aliases of core names are gone: write `IEEEFloat.Format`, `IEEEFloat.Bits`, `IEEEFloat.round`, `IEEEFloat.C.fmin` and so on (or `open IEEEFloat`), and call x86 methods on core types by name (`X86Float.Spec.Cmp.rflags c` for `c.rflags`, `X86Float.Flags.toNat fl` for `fl.toNat`). The `X86Float` modules that only re-exported a core module are gone too (import `IEEEFloat.Format`, `IEEEFloat.Literal.Parse`, …). Proofs that unfolded `decode` or `encode` to fields should rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`; `decode_def` is removed. `IEEEFloat.Core.Unpack` is gone: its names are in `IEEEFloat.Format`, `IEEEFloat.Spec.Value` and `IEEEFloat.Core.Round`. `docs/migration/m19-removed-names.tsv` lists every public name of `main` before milestone 19 (bf425c9) that was removed, renamed or given a new statement, with its replacement; `scripts/check-migration-table.sh` checks that each listed name exists at bf425c9, that each replacement resolves from milestone 19 on, and that the imports suggested for each removed module compile. Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
+- **Core types (milestone 19), breaking:** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Their values are unchanged, and x86 and A64 API names and results are unchanged. The `X86Float` aliases of core names are gone: write `IEEEFloat.Format`, `IEEEFloat.Bits`, `IEEEFloat.round`, `IEEEFloat.C.fmin` and so on (or `open IEEEFloat`), and call x86 methods on core types by name (`X86Float.Spec.Cmp.rflags c` for `c.rflags`, `X86Float.Flags.toNat fl` for `fl.toNat`). The `X86Float` modules that only re-exported a core module are gone too (import `IEEEFloat.Format`, `IEEEFloat.Literal.Parse`, …). Proofs that unfolded `decode` or `encode` to fields should rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`; `decode_def` is removed. `IEEEFloat.Core.Unpack` is gone: its names are in `IEEEFloat.Format`, `IEEEFloat.Spec.Value` and `IEEEFloat.Core.Round`. `docs/migration/m19-removed-names.tsv` lists the consumer-facing changes: the removed `X86Float` aliases and re-export modules, and the renamed, removed or restated core names, each with its replacement. It is not a list of every declaration whose type changed (the signatures of `X86Float.Legacy.Frozen.*` now use the frozen `Format` and `Bits`, for example); `scripts/check-migration-table.sh` checks that each listed name exists at bf425c9, that each replacement resolves from milestone 19 on, and that the imports suggested for each removed module compile. Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
 - **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). No tags before then.
 - **A64 FPSR after a trap:** `Outcome.Permitted` deliberately allows trapped flags to remain set in FPSR (decision 23; see `docs/SPEC.md`). Don't rely on them being clear.
 - **Renamed:** (PLAN.md too) the repository is now `kim-em/lean-hardware-float` (GitHub redirects the old URL), and the Lake package is `hardwarefloat` (was `x86float`). The module names (`IEEEFloat`, `X86Float`, `AArch64Float`) are unchanged. When you bump to a commit after the rename, point the URL at `https://github.com/kim-em/lean-hardware-float`, but keep the requirement *named* `x86float` as long as anything else in your dependency graph (for example Kraken) still requires it as `x86float`. Lake accepts the old name. If two names are required, Lake installs two copies and fails on duplicate modules. Switch every path to `require hardwarefloat` together, then regenerate `lake-manifest.json`.

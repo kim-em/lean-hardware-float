@@ -22,16 +22,23 @@ relatives are. The library also relates Lean core's own `Float` and
 `Float32` to both architectures, comparing results after mapping every NaN
 to the canonical one (`docs/SPEC.md` §21). In compiled code, binary32 and
 binary64 arithmetic in the default environment runs on the host FPU
-through core's `Float`, behind proved `@[csimp]` lemmas that give the same
-bits (§22).
+through core's `Float32` and `Float`, behind proved `@[csimp]` lemmas that
+give the same bits (§22). A NaN operand never reaches the host FPU: it
+goes to the integer implementation. A NaN result from the host is thrown
+away and recomputed there too, so the architecture's own NaN is returned.
 
 ## Toolchain
 
 `leanprover/lean4:v4.37.0-rc2` (see `lean-toolchain`). This is the common
 toolchain of `lean-c-frontend`, `lean-verified-asm`,
 `lean-verified-c-compiler` and Kraken (taken from the `bump/v4.37.0-rc2`
-branch of `kim-em/kraken` until upstream Kraken moves), so all of them
-build together. CI also builds the library on the latest stable Lean,
+branch of `kim-em/kraken` until upstream Kraken moves). Sharing the
+toolchain does not make this revision a drop-in upgrade for them. Their
+current pins predate milestone 19, and code that uses the removed
+`X86Float` aliases of core names, such as `X86Float.Format` or
+`X86Float.C.fmin`, must migrate before upgrading.
+`docs/migration/m19-removed-names.tsv` gives the replacement for each
+removed name. CI also builds the library on the latest stable Lean,
 currently v4.36.0. Dependencies: Lean core and `Std` only.
 
 ## Using the library
@@ -102,13 +109,15 @@ The layers of `X86Float`:
 | C view | `X86Float/C.lean` | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |
 | Theory and consumer facts | `IEEEFloat/Theory/`, `X86Float/Theory/`, `X86Float/Consumer/` | characterisation, exactness, scaling, double rounding, class tables, consumer instruction sequences |
 | Lean core `Float` | `IEEEFloat/Core/`, `X86Float/LeanFloat*.lean` | theorems relating core's `Float` and `Float32` to the specification and the API |
-| Native path | `X86Float/Native.lean` | the default-environment binary32 and binary64 arithmetic and integer conversions compiled to core's `Float` operations |
+| Native path | `X86Float/Native.lean` | the default-environment binary32 and binary64 arithmetic, and the conversions from integers, compiled to core's `Float32` and `Float` operations; NaN operands and NaN results take the integer implementation, and the conversions to integers (`cvtt32`, `cvtt64`) stay on it |
 
 The AArch64 specification follows the Arm ARM (DDI 0487) pseudocode. Its
 rules and bit examples are in `docs/SPEC.md` §18. Its C view
-(`AArch64Float.C`) implements each C operation as a single A64
-instruction and proves that the result is one the core C contract
-permits; it and the consumer facts of `AArch64Float.Consumer` are in §19.
+(`AArch64Float.C`) implements most C operations as a single A64
+instruction and proves that each result is one the core C contract
+permits. A few are not single instructions: `copysign` is a bit
+operation, and `toInt32?` and the other ordinary-C conversions return
+`none` on undefined inputs through `Spec.toInt?`; it and the consumer facts of `AArch64Float.Consumer` are in §19.
 The FPCR interactions of `bfcvt` (`AArch64Float/Theory/BFCvt.lean`) are
 in §20. `AArch64Float/LeanFloat*.lean` and `AArch64Float/Native.lean` are
 the A64 counterparts of the core `Float` bridge and the native path.
