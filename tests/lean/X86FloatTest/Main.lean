@@ -17,6 +17,7 @@ import X86FloatTest.A64CView
 import X86FloatTest.A64CModuleUse
 import X86FloatTest.A64CNarrowImport
 import X86FloatTest.A64BFCvt
+import X86FloatTest.ToIntEdge
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
@@ -37,7 +38,9 @@ reference implementation and the compiled A64 API (which runs it through
 `X86FloatTest.A64RefCheck`), and the AArch64 C view's compiled results
 against the core C contract (block `a64-c`, `X86FloatTest.A64CView`), and
 `bfcvt` against an independent oracle of `FPConvertBF` (block `a64-bfcvt`,
-`X86FloatTest.A64BFCvt`).  The
+`X86FloatTest.A64BFCvt`), and the compiled ordinary-C float-to-integer
+conversions at the integer boundaries against the specification (block
+`toint`, `X86FloatTest.ToIntEdge`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -87,5 +90,6 @@ def main (args : List String) : IO UInt32 := do
       ("a64-traps", A64.checkTraps cfg.quiet),
       ("a64-ref", A64.checkRef cfg.fault cfg.quiet cfg.maxReport),
       ("a64-c", A64C.checkC cfg.fault cfg.quiet cfg.maxReport),
-      ("a64-bfcvt", A64.BFCvt.checkBlock cfg.fault cfg.quiet cfg.maxReport)]
+      ("a64-bfcvt", A64.BFCvt.checkBlock cfg.fault cfg.quiet cfg.maxReport),
+      ("toint", ToIntEdge.check)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

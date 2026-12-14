@@ -6,6 +6,7 @@ module
 
 public import X86Float.Fast.API
 public import X86Float.Fast.Bits
+public import IEEEFloat.Fast.ToIntOpt
 
 @[expose] public section
 
@@ -63,14 +64,10 @@ def signbit (a : BitVec 64) : Bool := signU C64 a.toNat.toUInt64
 
 def toRat? (a : BitVec 64) : Option Rat := toRatU C64 a.toNat.toUInt64
 
-def toInt32? (a : BitVec 64) : Option Int32 :=
-  (toIntU C64 (-(2 ^ 31)) (2 ^ 31 - 1) a.toNat.toUInt64).map Int32.ofInt
-def toInt64? (a : BitVec 64) : Option Int64 :=
-  (toIntU C64 (-(2 ^ 63)) (2 ^ 63 - 1) a.toNat.toUInt64).map Int64.ofInt
-def toUInt32? (a : BitVec 64) : Option UInt32 :=
-  (toIntU C64 0 (2 ^ 32 - 1) a.toNat.toUInt64).map (fun t => UInt32.ofNat t.toNat)
-def toUInt64? (a : BitVec 64) : Option UInt64 :=
-  (toIntU C64 0 (2 ^ 64 - 1) a.toNat.toUInt64).map (fun t => UInt64.ofNat t.toNat)
+def toInt32? (a : BitVec 64) : Option Int32 := IEEEFloat.Fast.toInt32OptU C64 a.toNat.toUInt64
+def toInt64? (a : BitVec 64) : Option Int64 := IEEEFloat.Fast.toInt64OptU C64 a.toNat.toUInt64
+def toUInt32? (a : BitVec 64) : Option UInt32 := IEEEFloat.Fast.toUInt32OptU C64 a.toNat.toUInt64
+def toUInt64? (a : BitVec 64) : Option UInt64 := IEEEFloat.Fast.toUInt64OptU C64 a.toNat.toUInt64
 
 theorem neg_eq (a : BitVec 64) : neg a = X86Float.F64.neg a := by
   show _ = a ^^^ 0x8000000000000000#64
@@ -95,14 +92,14 @@ theorem toInt?_eq (lo hi : Int) (hlo : -(2 ^ 64 : Int) < lo) (hhi : hi < 2 ^ 64)
     toIntU C64 lo hi a.toNat.toUInt64 = Spec.toInt? Format.binary64 lo hi a := by
   rw [← Ref.toInt?_eq_spec]; exact toIntU_eq good_binary64 lo hi hlo hhi a
 
-theorem toInt32?_eq (a : BitVec 64) : toInt32? a = X86Float.F64.toInt32? a := by
-  unfold toInt32? X86Float.F64.toInt32?; rw [toInt?_eq _ _ (by decide) (by decide)]
-theorem toInt64?_eq (a : BitVec 64) : toInt64? a = X86Float.F64.toInt64? a := by
-  unfold toInt64? X86Float.F64.toInt64?; rw [toInt?_eq _ _ (by decide) (by decide)]
-theorem toUInt32?_eq (a : BitVec 64) : toUInt32? a = X86Float.F64.toUInt32? a := by
-  unfold toUInt32? X86Float.F64.toUInt32?; rw [toInt?_eq _ _ (by decide) (by decide)]
-theorem toUInt64?_eq (a : BitVec 64) : toUInt64? a = X86Float.F64.toUInt64? a := by
-  unfold toUInt64? X86Float.F64.toUInt64?; rw [toInt?_eq _ _ (by decide) (by decide)]
+theorem toInt32?_eq (a : BitVec 64) : toInt32? a = X86Float.F64.toInt32? a :=
+  IEEEFloat.Fast.toInt32OptU_eq good_binary64 a
+theorem toInt64?_eq (a : BitVec 64) : toInt64? a = X86Float.F64.toInt64? a :=
+  IEEEFloat.Fast.toInt64OptU_eq good_binary64 a
+theorem toUInt32?_eq (a : BitVec 64) : toUInt32? a = X86Float.F64.toUInt32? a :=
+  IEEEFloat.Fast.toUInt32OptU_eq good_binary64 a
+theorem toUInt64?_eq (a : BitVec 64) : toUInt64? a = X86Float.F64.toUInt64? a :=
+  IEEEFloat.Fast.toUInt64OptU_eq good_binary64 a
 
 end F64
 
@@ -142,14 +139,10 @@ def signbit (a : BitVec 32) : Bool := signU C32 a.toNat.toUInt64
 
 def toRat? (a : BitVec 32) : Option Rat := toRatU C32 a.toNat.toUInt64
 
-def toInt32? (a : BitVec 32) : Option Int32 :=
-  (toIntU C32 (-(2 ^ 31)) (2 ^ 31 - 1) a.toNat.toUInt64).map Int32.ofInt
-def toInt64? (a : BitVec 32) : Option Int64 :=
-  (toIntU C32 (-(2 ^ 63)) (2 ^ 63 - 1) a.toNat.toUInt64).map Int64.ofInt
-def toUInt32? (a : BitVec 32) : Option UInt32 :=
-  (toIntU C32 0 (2 ^ 32 - 1) a.toNat.toUInt64).map (fun t => UInt32.ofNat t.toNat)
-def toUInt64? (a : BitVec 32) : Option UInt64 :=
-  (toIntU C32 0 (2 ^ 64 - 1) a.toNat.toUInt64).map (fun t => UInt64.ofNat t.toNat)
+def toInt32? (a : BitVec 32) : Option Int32 := IEEEFloat.Fast.toInt32OptU C32 a.toNat.toUInt64
+def toInt64? (a : BitVec 32) : Option Int64 := IEEEFloat.Fast.toInt64OptU C32 a.toNat.toUInt64
+def toUInt32? (a : BitVec 32) : Option UInt32 := IEEEFloat.Fast.toUInt32OptU C32 a.toNat.toUInt64
+def toUInt64? (a : BitVec 32) : Option UInt64 := IEEEFloat.Fast.toUInt64OptU C32 a.toNat.toUInt64
 
 theorem neg_eq (a : BitVec 32) : neg a = X86Float.F32.neg a := by
   show _ = a ^^^ 0x80000000#32
@@ -174,14 +167,14 @@ theorem toInt?_eq (lo hi : Int) (hlo : -(2 ^ 64 : Int) < lo) (hhi : hi < 2 ^ 64)
     toIntU C32 lo hi a.toNat.toUInt64 = Spec.toInt? Format.binary32 lo hi a := by
   rw [← Ref.toInt?_eq_spec]; exact toIntU_eq good_binary32 lo hi hlo hhi a
 
-theorem toInt32?_eq (a : BitVec 32) : toInt32? a = X86Float.F32.toInt32? a := by
-  unfold toInt32? X86Float.F32.toInt32?; rw [toInt?_eq _ _ (by decide) (by decide)]
-theorem toInt64?_eq (a : BitVec 32) : toInt64? a = X86Float.F32.toInt64? a := by
-  unfold toInt64? X86Float.F32.toInt64?; rw [toInt?_eq _ _ (by decide) (by decide)]
-theorem toUInt32?_eq (a : BitVec 32) : toUInt32? a = X86Float.F32.toUInt32? a := by
-  unfold toUInt32? X86Float.F32.toUInt32?; rw [toInt?_eq _ _ (by decide) (by decide)]
-theorem toUInt64?_eq (a : BitVec 32) : toUInt64? a = X86Float.F32.toUInt64? a := by
-  unfold toUInt64? X86Float.F32.toUInt64?; rw [toInt?_eq _ _ (by decide) (by decide)]
+theorem toInt32?_eq (a : BitVec 32) : toInt32? a = X86Float.F32.toInt32? a :=
+  IEEEFloat.Fast.toInt32OptU_eq good_binary32 a
+theorem toInt64?_eq (a : BitVec 32) : toInt64? a = X86Float.F32.toInt64? a :=
+  IEEEFloat.Fast.toInt64OptU_eq good_binary32 a
+theorem toUInt32?_eq (a : BitVec 32) : toUInt32? a = X86Float.F32.toUInt32? a :=
+  IEEEFloat.Fast.toUInt32OptU_eq good_binary32 a
+theorem toUInt64?_eq (a : BitVec 32) : toUInt64? a = X86Float.F32.toUInt64? a :=
+  IEEEFloat.Fast.toUInt64OptU_eq good_binary32 a
 
 end F32
 
