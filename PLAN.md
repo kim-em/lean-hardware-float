@@ -217,8 +217,10 @@ double precision:
     cheap. When stable is older than the pinned toolchain, the library
     (`lake build`) still builds on it. The rest of the stable job is
     advisory, but the stable library build must pass before a release tag.
-  - **Release tags.** From v4.37.0-rc2 on, tag a release of this library
-    for every Lean stable release and every release candidate. The tag is
+  - **Release tags.** Once this library's PLAN.md is essentially complete
+    (the Definition of done is met, apart from items recorded as blocked
+    upstream), tag a release for every Lean stable release and every
+    release candidate from then on. Before that, don't tag. The tag is
     named after the toolchain (for example `v4.37.0-rc2`) and points at a
     commit of `main` whose `lean-toolchain` is that toolchain and whose CI
     is green, including the stable library build, so downstream projects
