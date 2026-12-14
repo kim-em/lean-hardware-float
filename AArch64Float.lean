@@ -22,6 +22,7 @@ public import AArch64Float.Fast
 public import AArch64Float.FastAPI
 public import AArch64Float.Csimp
 public import AArch64Float.C
+public import AArch64Float.CmpPred
 public import AArch64Float.C.Permitted
 public import AArch64Float.Consumer
 public import AArch64Float.C.NaNRel

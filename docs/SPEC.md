@@ -245,6 +245,29 @@ Every operation first applies the NaN rules (§4). After that:
   NaN and some operand is subnormal.
 - The IEEE predicates are `eq` (quiet), `lt` and `le` (signalling) and
   `unordered` (quiet), each defined from `cmp`.
+- **Comparison with a predicate argument** (API layer, `IEEEFloat/CmpPred.lean`,
+  `X86Float/CmpPred.lean`, `AArch64Float/CmpPred.lean`; not a specification
+  definition). `IEEEFloat.CmpPred` names the 14 predicates of IEEE 754-2019
+  §5.11: `eq` (`=`), `ne` (`?<>`), `lt le gt ge`, `unordered` (`?`),
+  `ordered` (`<=>`), `lg` (`<>`), `ueq` (`?=`), `ult` (`?<`), `ule` (`?<=`),
+  `ugt` (`?>`), `uge` (`?>=`). `CmpPred.holds p c` is the truth table on the
+  four-way result; unordered operands make the ordered predicates
+  (`eq lt le gt ge ordered lg`) false and the others true
+  (`holds_unordered`). `CmpPred.spec P f p a b` is the predicate defined from
+  `Spec.eq`, `Spec.lt`, `Spec.le` and `Spec.unordered` (for example `ge a b`
+  is `le b a` and `ult a b` is `unordered a b || lt a b`), and
+  `spec_eq_holds` shows it is `holds` of the relation `Spec.compare` computes.
+  `F32/F64.cmpPred p a b` (x86, also `C.Double/C.Single.cmpPred`) and
+  `F16/F32/F64.cmpPred p a b` (A64, default environment; also the C view)
+  are one `cmp` and the table, proved equal to `CmpPred.spec` at the
+  architecture's policy (`cmpPred_eq_spec`), with one equation per
+  predicate (`cmpPred_eq` … `cmpPred_uge`), `cmpPred_of_isNaN`,
+  `cmpPred_not`, `cmpPred_swap` and `cmpPred_ge_iff`. §5.11 gives each
+  predicate a quiet and a signalling form, which differ only in the flags:
+  `cmpPredWith signaling p a b` returns the result with the flags of
+  `ucomi` (`signaling = false`) or `comi` (x86), or of `fcmp`/`fcmpe` in an
+  environment `env` (A64, `cmpPredWith env signaling`); `cmpPredWith_eq_spec`
+  states it as `CmpPred.spec` and the flags of `Spec.compare P f signaling`.
 
 ### `min`, `max`
 - `minss a b` returns `a` if `a < b` (`cmp = lt`), else `b`. So if either
@@ -1333,7 +1356,7 @@ not justify ruling out outcomes the prose permits.
 
 `AArch64Float.F16`, `F32`, `F64` on `BitVec 16`, `BitVec 32`, `BitVec 64`:
 `add sub mul div sqrt nmul min max minnm maxnm madd msub nmadd nmsub`,
-`neg abs`, `cmp cmpe` (`NZCV`), the IEEE predicates `eq lt le unordered` (with the `fcmp` or `fcmpe` flags; `With` and default forms), the conversions `toF16 toF32 toF64` (`fcvt`),
+`neg abs`, `cmp cmpe` (`NZCV`), the IEEE predicates `eq lt le unordered` (with the `fcmp` or `fcmpe` flags; `With` and default forms), `cmpPred` and `cmpPredWith` (the comparison with a predicate argument of §5; `AArch64Float/CmpPred.lean`), the conversions `toF16 toF32 toF64` (`fcvt`),
 `F32.toBF16` (`bfcvt`), `ofInt32 ofInt64 ofUInt32 ofUInt64` (`scvtf`/`ucvtf`
 from `W`/`X`), and `cvt<k>32`/`cvt<k>64` for `k` in `zs zu ns nu as au ms mu
 ps pu` (`fcvt<k>` to `W`/`X`). Each `op` is the default-environment

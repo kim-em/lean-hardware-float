@@ -34,6 +34,11 @@ Non-module files may import it as before.
     `…With rm` forms returning `(result, Flags)`;
   - `cmp ucomi comi cmpRflags eq lt le unordered neg abs`, plus
     classification;
+  - `cmpPred p a b` and `cmpPredWith signaling p a b` (issue #38,
+    `X86Float/CmpPred.lean`): the IEEE 754-2019 §5.11 comparison for a
+    predicate `p : IEEEFloat.CmpPred` (`eq ne lt le gt ge unordered ordered
+    lg ueq ult ule ugt uge`), also `C.Double/C.Single.cmpPred`; see the
+    AArch64 entry below for the theorems;
   - `ofInt32/64 ofUInt32/64 cvtt32/64 toInt32?/64? toUInt32?/64?`,
     `F32.toF64`, `F64.toF32With`.
 
@@ -209,6 +214,21 @@ Non-module files may import it as before.
     fast implementation through proved `@[csimp]` lemmas
     (`AArch64Float/Csimp.lean`, 411 hooks, generated with
     `AArch64Float/FastAPI.lean` by `scripts/gen-a64-ref-api.py`);
+  - comparison with a predicate argument (issue #38, `IEEEFloat/CmpPred.lean`,
+    `AArch64Float/CmpPred.lean`; docs/SPEC.md §5): `F16/F32/F64.cmpPred p a b`
+    (default environment) and `cmpPredWith env signaling p a b` (with the
+    `fcmp`/`fcmpe` flags), and `C.Double/C.Single.cmpPred`. On both
+    architectures: `cmpPred_eq_spec` (equal to `IEEEFloat.CmpPred.spec`, the
+    predicate defined from `Spec.eq`/`lt`/`le`/`unordered` at the
+    architecture's policy), `cmpPred_eq`, `cmpPred_ne`, …, `cmpPred_uge` (one
+    equation per predicate), `cmpPred_of_isNaN` (a NaN operand: the ordered
+    predicates false, `ne` and the unordered-or ones true), `cmpPred_not`,
+    `cmpPred_swap`, `cmpPred_ge_iff`, `cmpPredWith_eq_spec`; in the core
+    `CmpPred.spec_eq_holds`, `spec_of_isNaN`, `holds_unordered`. One
+    comparison each in compiled code (`bench`: x86 f32 29M, f64 5.7M ops/s;
+    A64 f16 12.7M, f64 4.0M); tests in `X86FloatTest.CmpPredTest` (`#guard`
+    known answers and `lake test` block `cmppred`: every corpus pair and
+    predicate, both flag forms, against the specification);
   - `AArch64Float.Ref.*` (`AArch64Float/Ref.lean`): every A64 operation in
     integer arithmetic through the core's `IEEEFloat.Ref` (`fadd` …
     `fcvtpu`, `fmin fmax fminnm fmaxnm`, `fcmp fcmpe` and `compare eq lt
@@ -318,7 +338,7 @@ Non-module files may import it as before.
     and random operands, and the integer to floating conversions against
     the reference, fault line `a64-c`), `A64CModuleUse`,
     `A64CNarrowImport`; the C view is compiled with the `@[csimp]` hooks
-    visible, and `A64CsimpCheck` (run by the audit) checks that its 50
+    visible, and `A64CsimpCheck` (run by the audit) checks that its 52
     wrappers, from a fixed list, are compiled and reach
     the A64 implementation (`AArch64Float.FastAPI` since milestone 13), and
     that the 24 wrappers with hooks of their own have them and that their
