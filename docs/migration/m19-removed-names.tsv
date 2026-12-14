@@ -1,4 +1,4 @@
-# Milestone 19: public names of origin/main removed, renamed or changed, with replacements on m19-core-types.
+# Milestone 19: public names of main before milestone 19 (bf425c9) removed, renamed or changed, with their replacements from milestone 19 (5369407) on.
 # Columns: name on main, kind, replacement (names to use instead, or modules to import), note.
 # Checked by scripts/check-migration-table.sh.
 X86Float.Bijection.Equiv	alias	IEEEFloat.Bijection.Equiv	X86Float alias of a core name (X86Float.Spec.Bijection)

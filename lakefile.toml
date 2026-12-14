@@ -19,14 +19,14 @@ name = "IEEEFloat"
 # import it; it is built as a second root.
 globs = ["IEEEFloat", "IEEEFloat.Core.LeanFloatSInt"]
 
-# The x86-64 layer (SSE/SSE2, FMA3, MXCSR).  `import X86Float` exposes every
-# pre-split name; the core names are aliases of the `IEEEFloat` ones.
+# The x86-64 layer (SSE/SSE2, FMA3, MXCSR).  `import X86Float` also imports
+# the `IEEEFloat` modules it is built on; their names stay `IEEEFloat.*`.
 [[lean_lib]]
 name = "X86Float"
 # `X86Float.LeanFloatSInt` is not a module either (see `IEEEFloat` above).
 globs = ["X86Float", "X86Float.LeanFloatSInt"]
 
-# The AArch64 layer (milestone 11 onwards): a skeleton for now.
+# The AArch64 layer (A64 scalar floating point, FPCR and FPSR).
 [[lean_lib]]
 name = "AArch64Float"
 # `AArch64Float.LeanFloatSInt` is not a module either (see `IEEEFloat` above).
