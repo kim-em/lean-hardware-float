@@ -22,6 +22,9 @@ widths and on both architectures:
   otherwise has core's bits;
 * the comparisons `lt`, `le`, `beq` on both architectures, classification,
   `ofBits`/`toBits`, `neg` and `abs`;
+* `minimum`, `maximum` and the `…Number` forms against the neutral
+  `Spec.minimum`, … on every input, signalling NaNs included, with the
+  flags of the specification (x86's denormal flag, invalid);
 * `minimum`/`maximum` against A64 `fmin`/`fmax` on every input, the
   `…Number` forms against `fminnm`/`fmaxnm` without signalling NaNs, and
   both against x86 `minsd`/`maxsd` on numbers that are not both zeros;
@@ -265,6 +268,19 @@ def more64 (fault : FaultKind) : IO (Nat × Nat) := do
           ("maximumNumber", AArch64Float.F64.maxnm ba bb, (Float.maximumNumber fa fb).toBits.toNat)] do
         checked := checked + 1
         bad ← tally s!"a64 {nm} binary64" (isNaN W (f r.toNat) == isNaN W c && (isNaN W c || (f r.toNat) == c)) bad [a, b]
+    -- the neutral IEEE forms on every input, signalling NaNs included (`isNaN64_minimumNumber`,
+    -- `eq64_minimumNumber`, …); a signalling NaN beside a number gives the number
+    for (nm, r, c) in [("minimum", Spec.minimum X86Float.x86Policy Format.binary64 ba bb, (Float.minimum fa fb).toBits.toNat),
+        ("maximum", Spec.maximum X86Float.x86Policy Format.binary64 ba bb, (Float.maximum fa fb).toBits.toNat),
+        ("minimumNumber", Spec.minimumNumber X86Float.x86Policy Format.binary64 ba bb, (Float.minimumNumber fa fb).toBits.toNat),
+        ("maximumNumber", Spec.maximumNumber X86Float.x86Policy Format.binary64 ba bb, (Float.maximumNumber fa fb).toBits.toNat)] do
+      checked := checked + 2
+      bad ← tally s!"spec {nm} binary64" (isNaN W (f r.1.toNat) == isNaN W c && (isNaN W c || (f r.1.toNat) == c)) bad [a, b]
+      -- flags: the policy's denormal flag for two numbers (x86 raises it), invalid for a signalling NaN
+      let num := !(Bits.isNaN (f := Format.binary64) ba) && !(Bits.isNaN (f := Format.binary64) bb)
+      let sub := Bits.isSubnormal (f := Format.binary64) ba || Bits.isSubnormal (f := Format.binary64) bb
+      let snan := Bits.isSNaN (f := Format.binary64) ba || Bits.isSNaN (f := Format.binary64) bb
+      bad ← tally s!"spec {nm} flags binary64" (r.2.denormal == (num && sub) && r.2.invalid == snan) bad [a, b]
     -- x86 `minsd`/`maxsd` on numbers that are not both zeros
     if !X86Float.F64.isNaN ba && !X86Float.F64.isNaN bb &&
         !(X86Float.F64.isZero ba && X86Float.F64.isZero bb) then
@@ -328,6 +344,11 @@ def more64 (fault : FaultKind) : IO (Nat × Nat) := do
       (f (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary64 .nearestEven n.toUInt16.toNat).1.toNat)) bad [n]
     bad ← tally "Int8.toFloat binary64" ((n.toUInt8.toInt8.toFloat).toBits.toNat ==
       (f (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary64 .nearestEven n.toUInt8.toInt8.toInt).1.toNat)) bad [n]
+    checked := checked + 2
+    bad ← tally "UInt8.toFloat binary64" ((n.toUInt8.toFloat).toBits.toNat ==
+      (f (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary64 .nearestEven n.toUInt8.toNat).1.toNat)) bad [n]
+    bad ← tally "Int16.toFloat binary64" ((n.toUInt16.toInt16.toFloat).toBits.toNat ==
+      (f (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary64 .nearestEven n.toUInt16.toInt16.toInt).1.toNat)) bad [n]
   return (checked, bad)
 
 def more32 (fault : FaultKind) : IO (Nat × Nat) := do
@@ -364,6 +385,19 @@ def more32 (fault : FaultKind) : IO (Nat × Nat) := do
           ("maximumNumber", AArch64Float.F32.maxnm ba bb, (Float32.maximumNumber fa fb).toBits.toNat)] do
         checked := checked + 1
         bad ← tally s!"a64 {nm} binary32" (isNaN W (f r.toNat) == isNaN W c && (isNaN W c || (f r.toNat) == c)) bad [a, b]
+    -- the neutral IEEE forms on every input, signalling NaNs included (`isNaN32_minimumNumber`,
+    -- `eq32_minimumNumber`, …); a signalling NaN beside a number gives the number
+    for (nm, r, c) in [("minimum", Spec.minimum X86Float.x86Policy Format.binary32 ba bb, (Float32.minimum fa fb).toBits.toNat),
+        ("maximum", Spec.maximum X86Float.x86Policy Format.binary32 ba bb, (Float32.maximum fa fb).toBits.toNat),
+        ("minimumNumber", Spec.minimumNumber X86Float.x86Policy Format.binary32 ba bb, (Float32.minimumNumber fa fb).toBits.toNat),
+        ("maximumNumber", Spec.maximumNumber X86Float.x86Policy Format.binary32 ba bb, (Float32.maximumNumber fa fb).toBits.toNat)] do
+      checked := checked + 2
+      bad ← tally s!"spec {nm} binary32" (isNaN W (f r.1.toNat) == isNaN W c && (isNaN W c || (f r.1.toNat) == c)) bad [a, b]
+      -- flags: the policy's denormal flag for two numbers (x86 raises it), invalid for a signalling NaN
+      let num := !(Bits.isNaN (f := Format.binary32) ba) && !(Bits.isNaN (f := Format.binary32) bb)
+      let sub := Bits.isSubnormal (f := Format.binary32) ba || Bits.isSubnormal (f := Format.binary32) bb
+      let snan := Bits.isSNaN (f := Format.binary32) ba || Bits.isSNaN (f := Format.binary32) bb
+      bad ← tally s!"spec {nm} flags binary32" (r.2.denormal == (num && sub) && r.2.invalid == snan) bad [a, b]
     -- x86 `minsd`/`maxsd` on numbers that are not both zeros
     if !X86Float.F32.isNaN ba && !X86Float.F32.isNaN bb &&
         !(X86Float.F32.isZero ba && X86Float.F32.isZero bb) then
@@ -427,6 +461,11 @@ def more32 (fault : FaultKind) : IO (Nat × Nat) := do
       (f (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary32 .nearestEven n.toUInt16.toNat).1.toNat)) bad [n]
     bad ← tally "Int8.toFloat32 binary32" ((n.toUInt8.toInt8.toFloat32).toBits.toNat ==
       (f (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary32 .nearestEven n.toUInt8.toInt8.toInt).1.toNat)) bad [n]
+    checked := checked + 2
+    bad ← tally "UInt8.toFloat32 binary32" ((n.toUInt8.toFloat32).toBits.toNat ==
+      (f (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary32 .nearestEven n.toUInt8.toNat).1.toNat)) bad [n]
+    bad ← tally "Int16.toFloat32 binary32" ((n.toUInt16.toInt16.toFloat32).toBits.toNat ==
+      (f (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary32 .nearestEven n.toUInt16.toInt16.toInt).1.toNat)) bad [n]
   return (checked, bad)
 
 /-! ## Decimal literals, `ofNat`/`ofInt`, `USize`/`ISize` -/

@@ -1124,7 +1124,9 @@ one operand is a NaN, and a NaN only when both are. `maximum` and
 `maximumNumber` are the duals. Operands are unpacked under the policy; a
 NaN result and its flags come from the policy's NaN processing
 (`P.nan.nan2`), and the one-NaN case of the `…Number` forms raises invalid
-for a signalling NaN only. Both share the selection `Spec.minMaxSel`: for
+for a signalling NaN only. Two operands that are not NaNs raise the policy's
+denormal flag if one of them is subnormal, as the ordered comparisons do
+(`Spec.minMax754_flags`, `Spec.minMaxNumber754_flags`). Both share the selection `Spec.minMaxSel`: for
 two zeros the one of the right sign, otherwise by `cmp` (equal nonzero
 operands have the same encoding). These are neither x86 `minsd`/`maxsd`
 (`a < b ? a : b`, the second operand on a NaN or two zeros) nor C

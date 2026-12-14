@@ -531,8 +531,8 @@ Non-module files may import it as before.
   models, and no other declaration may reach them. `lake test` block
   `core-float` runs every statement on compiled code, and fault injection
   (`swap`, `ulp`, `zerosign` on the model results) checks that it can fail.
-  The audit also loads the non-module files and rejects any `@[csimp]`
-  lemma that would route compiled code into the bridge. Exhaustive
+  The audit also loads the non-module files and rejects any `@[csimp]` lemma, scoped or
+  not, that would route compiled code into the bridge. Exhaustive
   tiny-format comparison of core's `UnpackedFloat` operations with the
   specification found no disagreement, and no core result disagrees with
   IEEE 754 on a non-NaN input. Not covered: the operations core

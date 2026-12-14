@@ -3,7 +3,8 @@
 # AArch64Float).  Four parts:
 #  1. a textual scan of the library sources for `sorry`, `admit`, `axiom`,
 #     `@[extern`, `implemented_by`, `native_decide` (which would pull in
-#     the compiler as a trusted component), and code-like uses of host
+#     the compiler as a trusted component), `scoped csimp` and `local csimp`
+#     (compiler substitutions the audited `@[csimp]` map does not show), and code-like uses of host
 #     `Float`/`Float32` outside the core-float bridge modules (the
 #     Lean-level check below is authoritative);
 #  2. `lake exe audit`, which checks the axioms of every declaration (so an
@@ -36,7 +37,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
-forbidden='\bsorry\b|\badmit\b|^\s*(private\s+|protected\s+)?axiom\b|@\[\s*extern|implemented_by|native_decide'
+forbidden='\bsorry\b|\badmit\b|^\s*(private\s+|protected\s+)?axiom\b|@\[\s*extern|implemented_by|native_decide|\b(scoped|local)\s+csimp\b'
 hostfloat='\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
 # The core-float bridge (milestone 17) states theorems about `Float` and
 # `Float32`; only its modules may mention them (the Lean-level audit checks
@@ -50,6 +51,9 @@ if { grep -rnE "$forbidden" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArc
   status=1
 fi
 lake exe audit || status=1
+# the check of compiler substitutions rejects a scoped `@[csimp]` into the bridge
+lake build X86FloatTest.AuditCsimpFixture >/dev/null
+lake env lean --run tests/lean/X86FloatTest/AuditCsimpCheck.lean || status=1
 lake build X86Float >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-pre-split.txt || status=1
 # the compiled AArch64 C view reaches the reference (or fast) implementation
