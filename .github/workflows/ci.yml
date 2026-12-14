@@ -123,6 +123,46 @@ jobs:
       - name: Build the page (elaborates its Lean blocks and #guards) and render it
         run: lake -d site exe demo-site --output _out && test -s _out/html-single/index.html
 
+  # PLAN.md, Testing 8: lean-verified-asm's end-to-end theorems, at the
+  # commit in tests/consumers/pins.txt, re-checked against this commit of
+  # the library (scripts/consumer-tests.sh).  Kraken stays at the
+  # consumer's pin.
+  consumers:
+    name: consumer boundary (lean-verified-asm)
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      # Restore (never save) the build job's libraries.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: Kraken pin
+        id: kraken
+        run: echo "rev=$(awk '$1 == "kraken" { print $3 }' tests/consumers/pins.txt)" >> "$GITHUB_OUTPUT"
+      # Kraken's checkout and build, keyed on its commit and the toolchain.
+      # Lake rebuilds only the Kraken modules whose imports from this
+      # library changed.
+      - uses: actions/cache@v4
+        with:
+          path: .lake/consumers/lean-verified-asm/.lake/packages/Kraken
+          key: kraken-${{ steps.kraken.outputs.rev }}-${{ hashFiles('lean-toolchain') }}-${{ github.sha }}
+          restore-keys: |
+            kraken-${{ steps.kraken.outputs.rev }}-${{ hashFiles('lean-toolchain') }}-
+      - name: Build X86Asm.Feasibility.Float against this commit; check its theorems' axioms
+        run: ./scripts/consumer-tests.sh
+
   hardware:
     name: hardware differential tests
     runs-on: ubuntu-latest

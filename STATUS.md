@@ -63,13 +63,18 @@ PLAN.md's *Definition of done*, item by item, at 5369407.
     `0 skipped`. In run 2 all 16 shards did, on Neoverse N2 and V3 runners
     with both features. The milestone 13 run on a Graviton4 covered 21 of
     the 54 A64 sweeps.
-  - Blocked on a consumer: Testing 8, the end-to-end consumer checks in
-    CI (*Waiting on*).
+  - Met: Testing 8, the consumer boundary. The `ci.yml` job `consumers`
+    (`scripts/consumer-tests.sh`) builds lean-verified-asm's end-to-end
+    proofs against the commit under test, at the consumer revision pinned
+    in `tests/consumers/pins.txt` (see *Available*). It has passed
+    locally; it has not yet run on `main`.
 - **Every theorem in Theory and Consumer requirements is proved.** Met
   for this library's theorems: the theory groups of PLAN.md on both
   architectures, the x86 consumer sequences and the AArch64 consumer
   facts. The audit passes (`scripts/audit.sh`, in CI on 5369407). The
-  end-to-end checks are not finished (lean-verified-asm#8, *Waiting on*).
+  end-to-end proofs are lean-verified-asm commit 5f42cf0
+  (lean-verified-asm#8, closed), in the default environment only (see
+  *Available*).
 - **Milestone 17's bridge theorems.** Met. Every operation core defines
   through its model is related at both widths, and no core result
   disagrees with IEEE 754 on a non-NaN input, so nothing is blocked on a
@@ -523,6 +528,39 @@ Non-module files may import it as before.
     `scripts/a64-bfcvt-hw.sh all`, run on a Graviton4: no mismatches);
     fault lines `a64-bfcvt`,
     `a64bfcvt-hi`, `a64bfcvt-edge`, `a64bfcvt-hw-hi`, `a64bfcvt-hw-edge`.
+- End-to-end consumer proofs (PLAN.md, *Consumer requirements* and
+  Testing 8; lean-verified-asm#8, closed). lean-verified-asm commit
+  5f42cf0 proves, in `X86Asm/Feasibility/Float.lean`, through the scalar
+  SSE semantics of its Kraken fork:
+  - `addsdReg_correct`, `addsdPool_correct` and `addssReg_correct`: the
+    low lane becomes `X86Float.F64.add` (or `F32.add`) of the two low
+    lanes, and the other bits of the register and the rest of the
+    machine state are unchanged;
+  - `cvttsd2siXmm0Eax_correct`: under `C.Double.toInt32? d = some n`,
+    `%eax` is `n` and the upper half of `%rax` is zero.
+
+  The scope is the default environment (round to nearest even, exceptions
+  masked, no FTZ/DAZ, flags discarded), as agreed in lean-verified-asm#8.
+  Kraken has no MXCSR state, so the sticky flags PLAN.md asks to OR into
+  MXCSR cannot be stated there; that part waits for MXCSR in Kraken.
+
+  CI re-checks these proofs on every push and PR: the `consumers` job of
+  `ci.yml` runs `scripts/consumer-tests.sh`. It clones lean-verified-asm
+  at the commit in `tests/consumers/pins.txt` (110bf0d, its `main` after
+  5f42cf0, the first to pin this library as `hardwarefloat`), checks that
+  it pins Kraken at e250fa0 and uses our toolchain, points its
+  `hardwarefloat` at the checkout under test as a path dependency, builds
+  `X86Asm.Feasibility.Float`, and runs `tests/consumers/LvaFloat.lean`,
+  which checks that the four theorems exist and depend only on `propext`,
+  `Classical.choice` and `Quot.sound`. Kraken's build is cached on its
+  commit and the toolchain. A cold run (Kraken and the file, 95 Lake jobs,
+  with this library already built) took about 2 minutes on 4 cores; with
+  Kraken cached, under 5 seconds. Renaming
+  `C.Double.cvtt32_of_toInt32?` in the library makes the job fail, as it
+  should. The consumer is a test oracle only, never a dependency.
+  lean-verified-asm at that pin still uses names milestone 19 removed in
+  `X86Asm/Builtin/MinMax.lean` (`X86Float.Format`, `X86Float.C.fmin`),
+  but that file is outside the end-to-end file's imports.
 - Helper lemmas (issue #11, lean-verified-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
@@ -740,25 +778,6 @@ Non-module files may import it as before.
 
 ## Waiting on
 
-- End-to-end consumer checks (PLAN.md, *Consumer requirements* and
-  Testing 8; https://github.com/kim-em/lean-verified-asm/issues/8, open).
-  The Kraken fork at lean-verified-asm's pin (e250fa0) already defines
-  scalar SSE `addsd` as `X86Float.F64.add` on the low lane. lean-verified-asm
-  proves `addsdReg_correct`, `addsdPool_correct` and `addssReg_correct`
-  (the low lane is the sum and the other bits are unchanged) and
-  `cvttsd2siXmm0Eax_correct` (under `C.Double.toInt32? d = some n`, `%eax`
-  is `n` and the upper half of `%rax` is zero), in
-  `X86Asm/Feasibility/Float.lean`. What is missing:
-  - PLAN.md asks for MXCSR's sticky flags to be OR-ed with the returned
-    flags. Kraken has no MXCSR state and its definition is bit-only, so
-    that part cannot be stated. It needs MXCSR in Kraken, or the owner
-    to narrow the requirement to the default environment.
-  - Testing 8 asks for these checks to run in this repository's CI
-    against pinned consumer revisions. No CI job does that yet.
-  - lean-verified-asm pins this library at c4fd9b3, before milestones 18
-    and 19, and uses names that milestone 19 removed
-    (`X86Asm/Builtin/MinMax.lean`: `X86Float.Format`, `X86Float.C.fmin`).
-    It must migrate before the checks can run against current `main`.
 - A Lean release with leanprover/lean4#17183, which exposes core's signed
   `Float` conversions to the module system. It was merged on 2026-12-14
   and is in neither v4.37.0-rc2 nor v4.36.0. Until the toolchain has it,
