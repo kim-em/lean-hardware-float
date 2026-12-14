@@ -89,11 +89,15 @@ Notes:
   default environment.  The host may canonicalise NaNs, so NaN results are
   not checked; it gives no flags.  It is used only in tests, never in a
   proved execution path (`scripts/audit.sh` enforces this).  For the
-  operations core defines through its model (`+ - * /`, `sqrt` and `fma`,
-  in both widths), the oracle is no longer independent evidence about the
-  specification: the bridge theorems of milestone 17 (docs/SPEC.md §21)
-  prove that core's model computes the x86 and A64 results up to NaN
-  canonicalisation, so a host-model mismatch on these operations means the
+  operations core defines through its model (`+ - * /`, `sqrt`, `fma`,
+  the comparisons, classification, `neg`, `abs`, `minimum`/`maximum` and
+  the `…Number` forms, and the integer conversions, in both widths), the
+  oracle is no longer independent evidence about the specification: the
+  bridge theorems of milestone 17 (docs/SPEC.md §21) prove that core's
+  model computes the x86 and A64 results up to NaN canonicalisation, on
+  every input where the architecture's operation is the IEEE one (x86
+  `minsd` and `cvttsd2si` differ by design outside numbers and outside
+  the range), so a host-model mismatch on these operations means the
   host FPU disagrees with core's model (for example in a non-default
   environment). Block `core-float` of `lake test` runs the theorem
   statements on compiled `Float`.

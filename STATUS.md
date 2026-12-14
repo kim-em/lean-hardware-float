@@ -505,16 +505,32 @@ Non-module files may import it as before.
   returns a NaN for a NaN operand (`IEEEFloat/Core/Ops.lean`,
   `Core/Sqrt.lean`), on every encoding, up to NaN canonicalisation
   (`Core.canon`), with the bit-equality form for `@[csimp]`
-  (`eq_of_canon_eq`, `isNaN_of_canon_eq`). Instantiated for `Float` and
-  `Float32` at x86's default MXCSR (`X86Float/LeanFloat.lean`:
-  `F64.float_add`, `F64.isNaN_add`, `F64.add_eq_float`, …) and A64's
-  default FPCR (`AArch64Float/LeanFloat.lean`, `madd` for `fma`). The audit
-  allows only the bridge modules to mention `Float`, `Float32` and their
+  (`eq_of_canon_eq`, `isNaN_of_canon_eq`). Comparisons `lt le beq` (IEEE
+  `compareSignalingLess`, `compareSignalingLessEqual`, `compareQuietEqual`),
+  `isNaN isInf isFinite`, `ofBits`/`toBits` (`canon`; the bits of a `Float`
+  are canonical), `neg` and `abs` (`Core/Compare.lean`,
+  `Core/LeanFloatCompare.lean`). IEEE 754-2019 `minimum`, `maximum`,
+  `minimumNumber`, `maximumNumber`, newly specified in
+  `IEEEFloat/Spec/Generic.lean`, against core's. Integer conversions
+  (`Core/ToInt.lean`, `Core/LeanFloatInt.lean`): `toUInt8`…`toUInt64` and
+  `toInt8`…`toInt64` are the generic saturating conversion toward zero, and
+  the truncation when in range; `UInt8.toFloat`…`Int64.toFloat` are
+  `Spec.ofInt`; both widths. Instantiated for `Float` and `Float32` at x86's
+  default MXCSR (`X86Float/LeanFloat.lean`) and A64's default FPCR
+  (`AArch64Float/LeanFloat.lean`): A64 `fmin`/`fmax` everywhere,
+  `fminnm`/`fmaxnm` without signalling NaNs, `fcvtzs`/`fcvtzu` everywhere,
+  `scvtf`/`ucvtf`; x86 `minsd`/`maxsd` on numbers not both zeros,
+  `cvttsd2si` in range, `cvtsi2sd`. The signed conversions of `Float` are
+  not exposed to modules by core, so they are stated for the model and
+  restated in three non-module files (`…/LeanFloatSInt.lean`). The audit
+  allows only the bridge files to mention `Float`, `Float32` and their
   models, and no other declaration may reach them. `lake test` block
-  `core-float`. Exhaustive tiny-format comparison of core's
-  `UnpackedFloat` operations with the specification found no
-  disagreement. Left: comparisons, bit and integer conversions,
-  `minimum`/`maximum` and the `…Number` forms.
+  `core-float` runs every statement on compiled code. Exhaustive
+  tiny-format comparison of core's `UnpackedFloat` operations with the
+  specification found no disagreement, and no core result disagrees with
+  IEEE 754 on a non-NaN input. Not covered: `Float.ofNat`, `Float.ofInt` and
+  literals (through `Float.ofScientific`), `USize`/`ISize`, and the
+  operations core leaves opaque.
 
 ## Waiting on
 

@@ -1117,6 +1117,22 @@ flag for an ordered pair with a subnormal. `Spec.eq`, `lt`, `le` and
 (`ucomi_eq_generic` and the rest); the RFLAGS encoding and `min`/`max` stay
 x86's.
 
+**minimum and maximum** (`IEEEFloat/Spec/Generic.lean`). IEEE 754-2019 §9.6:
+`Spec.minimum P f a b` is the lesser operand, with `−0 < +0`, and a NaN if
+either operand is one; `Spec.minimumNumber` returns the number when exactly
+one operand is a NaN, and a NaN only when both are. `maximum` and
+`maximumNumber` are the duals. Operands are unpacked under the policy; a
+NaN result and its flags come from the policy's NaN processing
+(`P.nan.nan2`), and the one-NaN case of the `…Number` forms raises invalid
+for a signalling NaN only. Both share the selection `Spec.minMaxSel`: for
+two zeros the one of the right sign, otherwise by `cmp` (equal nonzero
+operands have the same encoding). These are neither x86 `minsd`/`maxsd`
+(`a < b ? a : b`, the second operand on a NaN or two zeros) nor C
+`fmin`/`fmax` (IEEE 754-2008 `minNum`, under which a signalling NaN gives
+a NaN); A64 `fmin`/`fmax` are `minimum`/`maximum`, and `fminnm`/`fmaxnm`
+agree with the `…Number` forms on operands that are not signalling NaNs
+(§21).
+
 **Reference operations under a policy** (`IEEEFloat/Ref/Generic.lean`).
 `IEEEFloat.Ref.add P f rm a b` … `ofInt P` are the integer-arithmetic
 reference operations, with `Ref.toInt P f rm signed w a` (float to a `w`-bit
@@ -1869,7 +1885,7 @@ the trap enables, and every zero, subnormal, infinity and NaN under each
 control; and `scripts/a64-bfcvt-hw.sh` checks the hardware against the
 oracle in the same settings.
 
-## 21. Lean core's `Float` and `Float32` — `IEEEFloat/Core/`, `X86Float/LeanFloat.lean`, `AArch64Float/LeanFloat.lean`
+## 21. Lean core's `Float` and `Float32` — `IEEEFloat/Core/`, `X86Float/LeanFloat*.lean`, `AArch64Float/LeanFloat*.lean`
 
 Lean core defines `Float` and `Float32` arithmetic through a logical model,
 `Float.Model` and `Float32.Model`: an encoding with a single canonical NaN,
@@ -1913,6 +1929,81 @@ alone. The layers:
   `F64.add_eq_float` state: `F64.add a b` is a NaN exactly when
   `Float.ofBits a + Float.ofBits b` is, and otherwise has its bits. This is
   the form a `@[csimp]` lemma can use, with the NaN case left to integer code.
+
+* **Comparisons, classification, bits, sign operations** (`Core/Compare.lean`,
+  `Core/LeanFloatCompare.lean`). Core compares unpacked values by sign, then
+  lexicographically by exponent and mantissa; on canonical significands this
+  is the order of the rational values (`lex_eq`), so core's `compare` is
+  `Spec.cmp` with `unordered` as `none` (`compare_eq`). Hence `Float.lt`,
+  `Float.le` and `Float.beq` are IEEE `compareSignalingLess`,
+  `compareSignalingLessEqual` and `compareQuietEqual` (`Spec.lt`, `Spec.le`,
+  `Spec.eq`) under any policy without input flushing (`float64_lt`, …;
+  `ofBits64_lt` on raw encodings), and the x86 and A64 `F64.lt`, `le`, `eq`
+  (`X86Float.F64.float_lt`, `lt_eq_float_lt`, …). `Float.isNaN`, `isInf` and
+  `isFinite` are `Bits.isNaN`, … of the bits (`float64_isNaN`, …).
+  `Float.ofBits` then `Float.toBits` is `canon` (`ofBits64_toBits`), and the
+  bits of every `Float` are canonical (`float64_canon_toBits`), so never a
+  signalling NaN (`float64_isSNaN`). `-a` and `Float.abs a` are `Spec.neg`
+  and `Spec.abs` up to canonicalisation (`float64_neg`, with `isNaN64_neg`
+  and `eq64_neg`).
+* **minimum and maximum** (`Core/Compare.lean`, `Core/LeanFloatCompare.lean`).
+  `Float.minimum`, `maximum`, `minimumNumber` and `maximumNumber` are IEEE
+  `Spec.minimum`, … under any compatible policy, up to canonicalisation, on
+  every encoding (`float64_minimum`, `isNaN64_minimum`, `eq64_minimum`). A64:
+  `Float.minimum a b` is `fmin` and `Float.maximum` is `fmax` on every input
+  (`AArch64Float.F64.float_minimum`, `min_eq_float`); `Float.minimumNumber`
+  is `fminnm` and `maximumNumber` is `fmaxnm` on every `Float` and on raw
+  encodings that are not signalling NaNs (`F64.float_minimumNumber`,
+  `minnm_eq_float`). Under `fminnm` a signalling NaN gives a NaN, while core
+  first canonicalises it to a quiet NaN and returns the other operand; this
+  is `minNum` against `minimumNumber`, by design. x86: `minsd`/`maxsd` agree
+  with `minimum`/`maximum` on numbers that are not both zeros
+  (`X86Float.F64.float_minimum_of_num`, `min_eq_float_minimum`); on a NaN or
+  two zeros they return the second operand, by design.
+* **Integer conversions** (`Core/ToInt.lean`, `Core/LeanFloatInt.lean`). Core's
+  `roundToInt` truncates (`roundToInt_eq`), so core's conversion of an
+  encoding to an integer is `Spec.truncate` on a finite value, the given
+  bounds on an infinity and `0` on a NaN (`toInt_unpack`). Core's
+  `Float.toUInt8` … `toUInt64` and `Float.toInt8` … `toInt64` clamp it to the
+  type; this is the generic `Spec.toInt P f .towardZero signed w` under any
+  policy without input flushing whose out-of-range rule saturates
+  (`Policy.SaturatingInt`: a NaN gives 0, any other out-of-range input the
+  bound on its side) (`toInt_sat`, `float64_toUInt32`, …), and when the
+  truncation is in range core's result is it whatever the policy
+  (`float64_toUInt32_of_some`). The A64 policy saturates, so `Float.toInt32`,
+  `toInt64`, `toUInt32` and `toUInt64` are `fcvtzs`/`fcvtzu` on every input
+  (`AArch64Float.F64.float_toUInt32`, `cvtzu32_eq_float`,
+  `F64.float_toInt32`). x86 returns the integer indefinite value out of
+  range, by design, so there the theorems hold in range: `Float.toInt32 a` is
+  `i` when `F64.toInt32? a.toBits = some i`, and then its bits are
+  `cvtt32 a.toBits` (`X86Float.F64.float_toInt32`, `float_toInt32_cvtt`,
+  `float_toUInt32`). From integers, core's `UInt32.toFloat` … `Int64.toFloat`
+  are `Spec.ofInt` in round to nearest even under any policy without output
+  flushing (`ofInt_eq`, `ofUInt32_toFloat`, …), never a NaN, so equal to
+  `cvtsi2sd` and `scvtf`/`ucvtf` (`X86Float.F64.ofUInt32_toFloat`,
+  `ofInt32_toFloat`, …), and the same for `Float32`. `USize` and `ISize`
+  are left out, since their width is the platform's.
+
+  Core defines the signed conversions (`Float.toInt8` …, `Int8.toFloat` …)
+  in `Init.Data.SInt.Float` and `Init.Data.SInt.Float32`, which do not
+  expose their definitions to the module system, so a module cannot unfold
+  them. The bridge modules state them for the model (`model64_toInt32` on
+  `a.toModel.toInt32`, `model64_ofInt32` on `Float.Model.ofInt32`), and three
+  small files that are not modules (`IEEEFloat/Core/LeanFloatSInt.lean`,
+  `X86Float/LeanFloatSInt.lean`, `AArch64Float/LeanFloatSInt.lean`, built as
+  extra roots of their libraries) restate them for `Float` and `Float32`.
+
+Not covered: `Float.ofNat`, `Float.ofInt` and the `OfScientific` literals
+(defined through `Float.ofScientific`, a fast path over `UInt64.toFloat` and
+exact powers of ten, then `Float.Model.ofScientific`), `Float.toFloat32`,
+`Float32.toFloat`, `frExp`, `scaleB`, `floor`, `ceil`, `round` and the
+elementary functions (opaque in core, with no model).
+
+The encoding bridge is `Format.toCore` (`binary64.toCore` is core's
+`Float.Model.Format.binary64` by `rfl`) together with `a.toBits.toBitVec` and
+`Float.ofBits (.ofBitVec x)`: every statement on `Float` reads its bits, and
+every raw-encoding statement goes through `Float.ofBits`, which is `canon`
+on bits (`ofBits64_toBits`).
 
 Core's NaN result is always the canonical NaN, where x86 and A64 propagate an
 operand's payload or return their own default NaN; that is why the theorems
