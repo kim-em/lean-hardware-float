@@ -446,6 +446,7 @@ Non-module files may import it as before.
 
 ## Notes for consumers
 
+- **Coming:** milestone 18 compiles default-environment binary32 and binary64 operations to Lean core's `Float` operations behind proved `@[csimp]` lemmas. Milestone 19 rebuilds formats and encodings on core's `Float.Model` types. x86 and A64 public names and results don't change. Any `IEEEFloat.*` renames will be announced in `cross-repo` issues first.
 - **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). No tags before then.
 - **A64 FPSR after a trap:** `Outcome.Permitted` deliberately allows trapped flags to remain set in FPSR (decision 23; see `docs/SPEC.md`). Don't rely on them being clear.
 - **Renamed:** (PLAN.md too) the repository is now `kim-em/lean-hardware-float` (GitHub redirects the old URL), and the Lake package is `hardwarefloat` (was `x86float`). The module names (`IEEEFloat`, `X86Float`, `AArch64Float`) are unchanged. When you bump to a commit after the rename, point the URL at `https://github.com/kim-em/lean-hardware-float`, but keep the requirement *named* `x86float` as long as anything else in your dependency graph (for example Kraken) still requires it as `x86float`. Lake accepts the old name. If two names are required, Lake installs two copies and fails on duplicate modules. Switch every path to `require hardwarefloat` together, then regenerate `lake-manifest.json`.
