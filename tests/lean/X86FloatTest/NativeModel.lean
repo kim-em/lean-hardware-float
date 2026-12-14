@@ -9,10 +9,11 @@ import X86FloatTest.Model
 # The native path as a model of the x86 hardware driver (model `native`)
 
 Predicts the result of each arithmetic op from the default-rounding API
-function (`F64.add`, …, `F32.fmadd231`), and of the conversions from a
-nonnegative integer from `F64.ofUInt32`, …, `F32.ofUInt64` (x86 has no
-unsigned conversion before AVX-512, and the signed one agrees with it on
-these inputs).  Each is compiled through its
+function (`F64.add`, …, `F32.fmadd231`), and of the signed conversions
+`cvtsi2sd`/`cvtsi2ss` from `F64.ofInt32`, …, `F32.ofInt64`.  (x86 has no
+single unsigned conversion before AVX-512; `seqdiff` compares the unsigned
+`F64.ofUInt64` and the others with the compiler's sequences
+`seq_u64tosd` …, on the whole domain.)  Each is compiled through its
 `@[csimp]` hook to the native entry point (`X86Float.Native`): the host
 operation, or the integer implementation for a NaN result.  Contract: MXCSR
 control bits `0x1F80`, any sticky bits; the whole result, NaN sign and payload
@@ -47,11 +48,10 @@ def nativeModel : Model := fun op c =>
     | "vfmadd132ss" => some (F32.fmadd132 a32 b32 c32).toNat
     | "vfmadd213ss" => some (F32.fmadd213 a32 b32 c32).toNat
     | "vfmadd231ss" => some (F32.fmadd231 a32 b32 c32).toNat
-    -- the signed conversions agree with the unsigned ones on nonnegative integers
-    | "cvtsi2sd32" => if a32.msb then none else some (F64.ofUInt32 a32).toNat
-    | "cvtsi2sd64" => if a64.msb then none else some (F64.ofUInt64 a64).toNat
-    | "cvtsi2ss32" => if a32.msb then none else some (F32.ofUInt32 a32).toNat
-    | "cvtsi2ss64" => if a64.msb then none else some (F32.ofUInt64 a64).toNat
+    | "cvtsi2sd32" => some (F64.ofInt32 a32).toNat
+    | "cvtsi2sd64" => some (F64.ofInt64 a64).toNat
+    | "cvtsi2ss32" => some (F32.ofInt32 a32).toNat
+    | "cvtsi2ss64" => some (F32.ofInt64 a64).toNat
     | _ => none
   r.map fun r => { result := some r.toUInt64, flags := none }
 

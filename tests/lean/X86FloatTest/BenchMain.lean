@@ -332,9 +332,25 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "integer x86 f64 isNaN" n i64 fun a _ _ => ob (F64.isNaN (v64 a))
     benchR "host f64 isNaN" n i64 fun a _ _ => ob (hf a).isNaN
     benchR "native x86 f64 ofUInt64" n i64 fun a _ _ => u (F64.ofUInt64 (v64 a))
-    benchR "integer x86 f64 ofUInt64" n i64 fun a _ _ => u (F64.ofUInt64With .nearestEven (v64 a)).1
+    benchR "integer x86 f64 ofUInt64" n i64 fun a _ _ => u (Fast.F64.ofUInt64 (v64 a))
     benchR "native x86 f32 ofUInt32" n i32 fun a _ _ => u (F32.ofUInt32 (v32 a))
-    benchR "integer x86 f32 ofUInt32" n i32 fun a _ _ => u (F32.ofUInt32With .nearestEven (v32 a)).1
+    benchR "integer x86 f32 ofUInt32" n i32 fun a _ _ => u (Fast.F32.ofUInt32 (v32 a))
+    -- the A64 conversions to integers (which saturate like core's) and the
+    -- signed conversions from integers; for the conversions the integer line is
+    -- the fast implementation of the default-environment function (the path before
+    -- milestone 18)
+    benchR "native a64 f64 cvtzs32" n i64 fun a _ _ => u (AArch64Float.F64.cvtzs32 (v64 a))
+    benchR "integer a64 f64 cvtzs32" n i64 fun a _ _ => u (AArch64Float.FastAPI.F64.cvtzs32 (v64 a))
+    benchR "native a64 f64 cvtzu64" n i64 fun a _ _ => u (AArch64Float.F64.cvtzu64 (v64 a))
+    benchR "integer a64 f64 cvtzu64" n i64 fun a _ _ => u (AArch64Float.FastAPI.F64.cvtzu64 (v64 a))
+    benchR "native a64 f32 cvtzs32" n i32 fun a _ _ => u (AArch64Float.F32.cvtzs32 (v32 a))
+    benchR "integer a64 f32 cvtzs32" n i32 fun a _ _ => u (AArch64Float.FastAPI.F32.cvtzs32 (v32 a))
+    benchR "native a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.F32.cvtzu32 (v32 a))
+    benchR "integer a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.FastAPI.F32.cvtzu32 (v32 a))
+    benchR "native x86 f64 ofInt64" n i64 fun a _ _ => u (F64.ofInt64 (v64 a))
+    benchR "integer x86 f64 ofInt64" n i64 fun a _ _ => u (Fast.F64.ofInt64 (v64 a))
+    benchR "native x86 f32 ofInt32" n i32 fun a _ _ => u (F32.ofInt32 (v32 a))
+    benchR "integer x86 f32 ofInt32" n i32 fun a _ _ => u (Fast.F32.ofInt32 (v32 a))
   if only.isEmpty || only.contains "direct" then
     benchR "direct U f64 add" n i64 fun a b _ => (Fast.addS B64 Fast.C64 rm a b).1
     benchR "direct BV f64 add" n i64 fun a b _ => (Fast.F64.addWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64

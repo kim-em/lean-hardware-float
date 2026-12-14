@@ -173,8 +173,9 @@ def hostModel (op : AOp) (c : Cmd) : Option Expect := do
   return { result := some r, fpsr := none }
 
 /-- The native path (milestone 18) as a model (`native`): the default-environment
-binary32 and binary64 arithmetic (`F64.add`, …, `F32.madd`) and unsigned
-conversions (`ucvtf`: `F64.ofUInt32`, …, `F32.ofUInt64`), each compiled
+binary32 and binary64 arithmetic (`F64.add`, …, `F32.madd`) and the
+integer conversions (`ucvtf`, `scvtf`: `F64.ofUInt32`, …, `F32.ofInt64`;
+`fcvtzs`, `fcvtzu`: `F64.cvtzs32`, …, `F32.cvtzu64`), each compiled
 through its `@[csimp]` hook to the native entry point (`AArch64Float.Native`):
 the host operation, or the integer implementation for a NaN result.
 Contract: FPCR = 0, any FPSR; the whole result, NaN sign and payload
@@ -200,6 +201,18 @@ def nativeModel (op : AOp) (c : Cmd) : Option Expect := do
     | "ucvtf_x2d" => some (AArch64Float.F64.ofUInt64 (d c.a)).toNat
     | "ucvtf_w2s" => some (AArch64Float.F32.ofUInt32 (s c.a)).toNat
     | "ucvtf_x2s" => some (AArch64Float.F32.ofUInt64 (d c.a)).toNat
+    | "scvtf_w2d" => some (AArch64Float.F64.ofInt32 (s c.a)).toNat
+    | "scvtf_x2d" => some (AArch64Float.F64.ofInt64 (d c.a)).toNat
+    | "scvtf_w2s" => some (AArch64Float.F32.ofInt32 (s c.a)).toNat
+    | "scvtf_x2s" => some (AArch64Float.F32.ofInt64 (d c.a)).toNat
+    | "fcvtzs_d2w" => some (AArch64Float.F64.cvtzs32 (d c.a)).toNat
+    | "fcvtzs_d2x" => some (AArch64Float.F64.cvtzs64 (d c.a)).toNat
+    | "fcvtzu_d2w" => some (AArch64Float.F64.cvtzu32 (d c.a)).toNat
+    | "fcvtzu_d2x" => some (AArch64Float.F64.cvtzu64 (d c.a)).toNat
+    | "fcvtzs_s2w" => some (AArch64Float.F32.cvtzs32 (s c.a)).toNat
+    | "fcvtzs_s2x" => some (AArch64Float.F32.cvtzs64 (s c.a)).toNat
+    | "fcvtzu_s2w" => some (AArch64Float.F32.cvtzu32 (s c.a)).toNat
+    | "fcvtzu_s2x" => some (AArch64Float.F32.cvtzu64 (s c.a)).toNat
     | _ => none
   return { result := some r, fpsr := none }
 

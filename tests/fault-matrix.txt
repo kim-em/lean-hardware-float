@@ -82,8 +82,10 @@ half-selfcheck-bf16-le | swap flag | .lake/half/half-oracle selfcheck bf16 le rn
 littest | ulp flag zerosign | .lake/build/bin/littest quick
 printtest | ulp nan zerosign digits | .lake/build/bin/printtest quick
 # Consumer sequences against hardware (needs `make -C tests/hw`; the
-# hardware job), the fault applied to the prediction of the Lean sequence model.
-seqdiff | swap ulp nan flag zerosign | .lake/build/bin/seqdiff --n 200 --seed 1 --quiet
+# hardware job), the fault applied to the prediction of the Lean sequence model;
+# `native` flips the lowest bit of the native path's prediction for the
+# unsigned conversions in the default environment (milestone 18).
+seqdiff | swap ulp nan flag zerosign native | .lake/build/bin/seqdiff --n 200 --seed 1 --quiet
 # Lean core's Float/Float32 against the x86 and A64 models and the generic
 # specification (lake test block `core-float`, milestone 17); the fault acts on
 # the model results.  Core canonicalises NaNs and has no flags, so `nan` and
