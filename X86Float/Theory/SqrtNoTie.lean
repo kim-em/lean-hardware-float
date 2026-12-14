@@ -22,9 +22,10 @@ export IEEEFloat.Spec (sqrtNoTie sqrtNoTieExp sqrtNoTie_E_bounds sqrtNoTie_cance
 export IEEEFloat.Spec (sqrt_nearest_choose_cases sqrt_nearest_lo_lt sqrt_nearest_noHalf sqrt_nearest_round sqrt_nearest_roundBits sqrt_nearest_roundToInt sqrt_nearest_sqrtPos sqrtNoTieExp.eq_1)
 end X86Float.Spec
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Spec.sqrtNoTieExp.eq_def : type_of% @IEEEFloat.Spec.sqrtNoTieExp.eq_1 := @IEEEFloat.Spec.sqrtNoTieExp.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Spec.sqrtNoTieExp.eq_def : type_of% (by have h : ∀ (b_0 : Rat), @Eq.{1} Int (IEEEFloat.Spec.sqrtNoTieExp b_0) (IEEEFloat.Spec.sqrtNoTieExp b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Spec.sqrtNoTieExp); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 namespace X86Float

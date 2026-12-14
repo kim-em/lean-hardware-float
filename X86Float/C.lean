@@ -27,13 +27,14 @@ namespace X86Float.C.NaNRel
 export IEEEFloat.C.NaNRel (refl symm trans)
 end X86Float.C.NaNRel
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.C.NaNRel.eq_def : type_of% @IEEEFloat.C.NaNRel.eq_1 := @IEEEFloat.C.NaNRel.eq_1
-theorem X86Float.C.copysign.eq_def : type_of% @IEEEFloat.C.copysign.eq_1 := @IEEEFloat.C.copysign.eq_1
-theorem X86Float.C.fmax.eq_def : type_of% @IEEEFloat.C.fmax.eq_1 := @IEEEFloat.C.fmax.eq_1
-theorem X86Float.C.fmin.eq_def : type_of% @IEEEFloat.C.fmin.eq_1 := @IEEEFloat.C.fmin.eq_1
-theorem X86Float.C.instDecidableNaNRel.eq_def : type_of% @IEEEFloat.C.instDecidableNaNRel.eq_1 := @IEEEFloat.C.instDecidableNaNRel.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.C.NaNRel.eq_def : type_of% (by have h : ∀ {b_0 : IEEEFloat.Format} (b_1 b_2 : IEEEFloat.Bits b_0),   @Eq.{1} Prop (@IEEEFloat.C.NaNRel b_0 b_1 b_2) (@IEEEFloat.C.NaNRel b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.C.NaNRel); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.C.copysign.eq_def : type_of% (by have h : ∀ {b_0 : IEEEFloat.Format} (b_1 b_2 : IEEEFloat.Bits b_0),   @Eq.{1} (IEEEFloat.Bits b_0) (@IEEEFloat.C.copysign b_0 b_1 b_2) (@IEEEFloat.C.copysign b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.C.copysign); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.C.fmax.eq_def : type_of% (by have h : ∀ {b_0 : IEEEFloat.Format} (b_1 b_2 : IEEEFloat.Bits b_0),   @Eq.{1} (IEEEFloat.Bits b_0) (@IEEEFloat.C.fmax b_0 b_1 b_2) (@IEEEFloat.C.fmax b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.C.fmax); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.C.fmin.eq_def : type_of% (by have h : ∀ {b_0 : IEEEFloat.Format} (b_1 b_2 : IEEEFloat.Bits b_0),   @Eq.{1} (IEEEFloat.Bits b_0) (@IEEEFloat.C.fmin b_0 b_1 b_2) (@IEEEFloat.C.fmin b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.C.fmin); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.C.instDecidableNaNRel.eq_def : type_of% (by have h : ∀ {b_0 : IEEEFloat.Format} (b_1 b_2 : IEEEFloat.Bits b_0),   @Eq.{1} (Decidable (@IEEEFloat.C.NaNRel b_0 b_1 b_2)) (@IEEEFloat.C.instDecidableNaNRel b_0 b_1 b_2)     (@IEEEFloat.C.instDecidableNaNRel b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.C.instDecidableNaNRel); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

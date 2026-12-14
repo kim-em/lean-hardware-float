@@ -23,9 +23,10 @@ export IEEEFloat.Fast (divLoop divLoop_spec divSig div_quot div_step isZero_fini
 export IEEEFloat.Fast (divLoop.eq_1 divLoop.eq_2 divLoop.eq_def divSig.eq_1)
 end X86Float.Fast
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Fast.divSig.eq_def : type_of% @IEEEFloat.Fast.divSig.eq_1 := @IEEEFloat.Fast.divSig.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Fast.divSig.eq_def : type_of% (by have h : ∀ (b_0 b_1 : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.divSig b_0 b_1) (IEEEFloat.Fast.divSig b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.divSig); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

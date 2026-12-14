@@ -47,14 +47,15 @@ namespace X86Float
 export IEEEFloat (OnGrid OnGrid.eq_1)
 end X86Float
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Format.maxFiniteRat.eq_def : type_of% @IEEEFloat.Format.maxFiniteRat.eq_1 := @IEEEFloat.Format.maxFiniteRat.eq_1
-theorem X86Float.Format.minQuantumExp.eq_def : type_of% @IEEEFloat.Format.minQuantumExp.eq_1 := @IEEEFloat.Format.minQuantumExp.eq_1
-theorem X86Float.Grid.cellQ.eq_def : type_of% @IEEEFloat.Grid.cellQ.eq_1 := @IEEEFloat.Grid.cellQ.eq_1
-theorem X86Float.Grid.cellT.eq_def : type_of% @IEEEFloat.Grid.cellT.eq_1 := @IEEEFloat.Grid.cellT.eq_1
-theorem X86Float.Grid.hi.eq_def : type_of% @IEEEFloat.Grid.hi.eq_1 := @IEEEFloat.Grid.hi.eq_1
-theorem X86Float.Grid.lo.eq_def : type_of% @IEEEFloat.Grid.lo.eq_1 := @IEEEFloat.Grid.lo.eq_1
-theorem X86Float.Grid.rmag.eq_def : type_of% @IEEEFloat.Grid.rmag.eq_1 := @IEEEFloat.Grid.rmag.eq_1
-theorem X86Float.OnGrid.eq_def : type_of% @IEEEFloat.OnGrid.eq_1 := @IEEEFloat.OnGrid.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Format.maxFiniteRat.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format), @Eq.{1} Rat (IEEEFloat.Format.maxFiniteRat b_0) (IEEEFloat.Format.maxFiniteRat b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Format.maxFiniteRat); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Format.minQuantumExp.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format), @Eq.{1} Int (IEEEFloat.Format.minQuantumExp b_0) (IEEEFloat.Format.minQuantumExp b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Format.minQuantumExp); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Grid.cellQ.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : Rat), @Eq.{1} Int (IEEEFloat.Grid.cellQ b_0 b_1) (IEEEFloat.Grid.cellQ b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Grid.cellQ); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Grid.cellT.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : Rat), @Eq.{1} Nat (IEEEFloat.Grid.cellT b_0 b_1) (IEEEFloat.Grid.cellT b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Grid.cellT); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Grid.hi.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : Rat), @Eq.{1} Rat (IEEEFloat.Grid.hi b_0 b_1) (IEEEFloat.Grid.hi b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Grid.hi); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Grid.lo.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : Rat), @Eq.{1} Rat (IEEEFloat.Grid.lo b_0 b_1) (IEEEFloat.Grid.lo b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Grid.lo); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Grid.rmag.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : IEEEFloat.RoundingMode) (b_2 : Bool) (b_3 : Rat),   @Eq.{1} Rat (IEEEFloat.Grid.rmag b_0 b_1 b_2 b_3) (IEEEFloat.Grid.rmag b_0 b_1 b_2 b_3) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2 b_3; rhs; delta IEEEFloat.Grid.rmag); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.OnGrid.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : Rat), @Eq.{1} Prop (IEEEFloat.OnGrid b_0 b_1) (IEEEFloat.OnGrid b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.OnGrid); exact @h) := by intros; rfl
 -- END GENERATED ALIASES

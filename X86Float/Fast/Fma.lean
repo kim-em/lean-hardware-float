@@ -33,15 +33,16 @@ export IEEEFloat.Fast (norm61_toNat rto_one rto_sub_even' sgnI two_sum combine.e
 export IEEEFloat.Fast (alignAddF.eq_1 compress.eq_1 compressF.eq_1 norm61.eq_1)
 end X86Float.Fast
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Fast.alignAdd.eq_def : type_of% @IEEEFloat.Fast.alignAdd.eq_1 := @IEEEFloat.Fast.alignAdd.eq_1
-theorem X86Float.Fast.alignAddF.eq_def : type_of% @IEEEFloat.Fast.alignAddF.eq_1 := @IEEEFloat.Fast.alignAddF.eq_1
-theorem X86Float.Fast.combine.eq_def : type_of% @IEEEFloat.Fast.combine.eq_1 := @IEEEFloat.Fast.combine.eq_1
-theorem X86Float.Fast.compress.eq_def : type_of% @IEEEFloat.Fast.compress.eq_1 := @IEEEFloat.Fast.compress.eq_1
-theorem X86Float.Fast.compressF.eq_def : type_of% @IEEEFloat.Fast.compressF.eq_1 := @IEEEFloat.Fast.compressF.eq_1
-theorem X86Float.Fast.norm61.eq_def : type_of% @IEEEFloat.Fast.norm61.eq_1 := @IEEEFloat.Fast.norm61.eq_1
-theorem X86Float.Fast.sgnI.eq_def : type_of% @IEEEFloat.Fast.sgnI.eq_1 := @IEEEFloat.Fast.sgnI.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Fast.alignAdd.eq_def : type_of% (by have h : ∀ (b_0 b_1 : Bool) (b_2 b_3 : IEEEFloat.Fast.U128) (b_4 b_5 : Int),   @Eq.{1} (Prod.{0, 0} IEEEFloat.Fast.U128 Bool) (IEEEFloat.Fast.alignAdd b_0 b_1 b_2 b_3 b_4 b_5)     (IEEEFloat.Fast.alignAdd b_0 b_1 b_2 b_3 b_4 b_5) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2 b_3 b_4 b_5; rhs; delta IEEEFloat.Fast.alignAdd); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.alignAddF.eq_def : type_of% (by have h : ∀ (b_0 b_1 : Bool) (b_2 b_3 : IEEEFloat.Fast.U128) (b_4 b_5 : Int),   @Eq.{1} (Prod.{0, 0} IEEEFloat.Fast.U128 Bool) (IEEEFloat.Fast.alignAddF b_0 b_1 b_2 b_3 b_4 b_5)     (IEEEFloat.Fast.alignAddF b_0 b_1 b_2 b_3 b_4 b_5) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2 b_3 b_4 b_5; rhs; delta IEEEFloat.Fast.alignAddF); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.combine.eq_def : type_of% (by have h : ∀ (b_0 b_1 : Bool) (b_2 b_3 : IEEEFloat.Fast.U128),   @Eq.{1} (Prod.{0, 0} IEEEFloat.Fast.U128 Bool) (IEEEFloat.Fast.combine b_0 b_1 b_2 b_3)     (IEEEFloat.Fast.combine b_0 b_1 b_2 b_3) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2 b_3; rhs; delta IEEEFloat.Fast.combine); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.compress.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.U128),   @Eq.{1} (Prod.{0, 0} UInt64 Nat) (IEEEFloat.Fast.compress b_0) (IEEEFloat.Fast.compress b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Fast.compress); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.compressF.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.U128),   @Eq.{1} (Prod.{0, 0} UInt64 Nat) (IEEEFloat.Fast.compressF b_0) (IEEEFloat.Fast.compressF b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Fast.compressF); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.norm61.eq_def : type_of% (by have h : ∀ (b_0 : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.norm61 b_0) (IEEEFloat.Fast.norm61 b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Fast.norm61); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.sgnI.eq_def : type_of% (by have h : ∀ (b_0 : Bool), @Eq.{1} Int (IEEEFloat.Fast.sgnI b_0) (IEEEFloat.Fast.sgnI b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Fast.sgnI); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

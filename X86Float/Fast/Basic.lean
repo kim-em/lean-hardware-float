@@ -30,14 +30,15 @@ export IEEEFloat.Fast (sgnSh_toNat sigU sigU_lt sigU_toNat signU signU_eq subn_e
 export IEEEFloat.Fast (toU_toNat width_le bexpU.eq_1 finNZ.eq_1 fracU.eq_1 qexpU.eq_1 sigU.eq_1 signU.eq_1)
 end X86Float.Fast
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Fast.bexpU.eq_def : type_of% @IEEEFloat.Fast.bexpU.eq_1 := @IEEEFloat.Fast.bexpU.eq_1
-theorem X86Float.Fast.finNZ.eq_def : type_of% @IEEEFloat.Fast.finNZ.eq_1 := @IEEEFloat.Fast.finNZ.eq_1
-theorem X86Float.Fast.fracU.eq_def : type_of% @IEEEFloat.Fast.fracU.eq_1 := @IEEEFloat.Fast.fracU.eq_1
-theorem X86Float.Fast.qexpU.eq_def : type_of% @IEEEFloat.Fast.qexpU.eq_1 := @IEEEFloat.Fast.qexpU.eq_1
-theorem X86Float.Fast.sigU.eq_def : type_of% @IEEEFloat.Fast.sigU.eq_1 := @IEEEFloat.Fast.sigU.eq_1
-theorem X86Float.Fast.signU.eq_def : type_of% @IEEEFloat.Fast.signU.eq_1 := @IEEEFloat.Fast.signU.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Fast.bexpU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64),   @Eq.{1} UInt64 (IEEEFloat.Fast.bexpU b_0 b_1) (IEEEFloat.Fast.bexpU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.bexpU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.finNZ.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 b_2 : UInt64),   @Eq.{1} Bool (IEEEFloat.Fast.finNZ b_0 b_1 b_2) (IEEEFloat.Fast.finNZ b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Fast.finNZ); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.fracU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64),   @Eq.{1} UInt64 (IEEEFloat.Fast.fracU b_0 b_1) (IEEEFloat.Fast.fracU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.fracU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.qexpU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64),   @Eq.{1} Int (IEEEFloat.Fast.qexpU b_0 b_1) (IEEEFloat.Fast.qexpU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.qexpU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.sigU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 b_2 : UInt64),   @Eq.{1} UInt64 (IEEEFloat.Fast.sigU b_0 b_1 b_2) (IEEEFloat.Fast.sigU b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Fast.sigU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.signU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64),   @Eq.{1} Bool (IEEEFloat.Fast.signU b_0 b_1) (IEEEFloat.Fast.signU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.signU); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 namespace X86Float

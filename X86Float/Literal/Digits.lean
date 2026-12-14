@@ -40,13 +40,14 @@ export IEEEFloat.Literal (ofDigits.eq_1 spanDigits.eq_1 spanDigits.eq_2 spanDigi
 export IEEEFloat.Literal (numDigits.eq_1)
 end X86Float.Literal
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Literal.charVal.eq_def : type_of% @IEEEFloat.Literal.charVal.eq_1 := @IEEEFloat.Literal.charVal.eq_1
-theorem X86Float.Literal.digitChar.eq_def : type_of% @IEEEFloat.Literal.digitChar.eq_1 := @IEEEFloat.Literal.digitChar.eq_1
-theorem X86Float.Literal.digitChars.eq_def : type_of% @IEEEFloat.Literal.digitChars.eq_1 := @IEEEFloat.Literal.digitChars.eq_1
-theorem X86Float.Literal.natChars.eq_def : type_of% @IEEEFloat.Literal.natChars.eq_1 := @IEEEFloat.Literal.natChars.eq_1
-theorem X86Float.Literal.numDigits.eq_def : type_of% @IEEEFloat.Literal.numDigits.eq_1 := @IEEEFloat.Literal.numDigits.eq_1
-theorem X86Float.Literal.ofDigits.eq_def : type_of% @IEEEFloat.Literal.ofDigits.eq_1 := @IEEEFloat.Literal.ofDigits.eq_1
-set_option linter.unusedVariables false in theorem X86Float.Literal.NoDigitStart.eq_def : ∀ (b_0 : Nat) (b_1 : List.{0} Char),   @Eq.{1} Prop (IEEEFloat.Literal.NoDigitStart b_0 b_1)     (IEEEFloat.Literal.spanDigits.match_1.{1} (fun (b_2 : List.{0} Char) => Prop) b_1 (fun (b_2 : Unit) => True)       fun (b_2 : Char) (b_3 : List.{0} Char) =>       @Eq.{1} (Option.{0} Nat) (IEEEFloat.Literal.charVal b_0 b_2) (@Option.none.{0} Nat)) := by intros; rfl
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Literal.NoDigitStart.eq_def : type_of% (by have h : ∀ (b_0 : Nat) (b_1 : List.{0} Char),   @Eq.{1} Prop (IEEEFloat.Literal.NoDigitStart b_0 b_1) (IEEEFloat.Literal.NoDigitStart b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Literal.NoDigitStart); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Literal.charVal.eq_def : type_of% (by have h : ∀ (b_0 : Nat) (b_1 : Char),   @Eq.{1} (Option.{0} Nat) (IEEEFloat.Literal.charVal b_0 b_1) (IEEEFloat.Literal.charVal b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Literal.charVal); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Literal.digitChar.eq_def : type_of% (by have h : ∀ (b_0 : Nat), @Eq.{1} Char (IEEEFloat.Literal.digitChar b_0) (IEEEFloat.Literal.digitChar b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Literal.digitChar); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Literal.digitChars.eq_def : type_of% (by have h : @Eq.{1} (List.{0} Char) IEEEFloat.Literal.digitChars IEEEFloat.Literal.digitChars := (by intros; rfl); (conv at h => rhs; delta IEEEFloat.Literal.digitChars); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Literal.natChars.eq_def : type_of% (by have h : ∀ (b_0 b_1 : Nat), @Eq.{1} (List.{0} Char) (IEEEFloat.Literal.natChars b_0 b_1) (IEEEFloat.Literal.natChars b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Literal.natChars); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Literal.numDigits.eq_def : type_of% (by have h : ∀ (b_0 b_1 : Nat), @Eq.{1} Nat (IEEEFloat.Literal.numDigits b_0 b_1) (IEEEFloat.Literal.numDigits b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Literal.numDigits); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Literal.ofDigits.eq_def : type_of% (by have h : ∀ (b_0 : Nat) (b_1 : List.{0} Nat),   @Eq.{1} Nat (IEEEFloat.Literal.ofDigits b_0 b_1) (IEEEFloat.Literal.ofDigits b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Literal.ofDigits); exact @h) := by intros; rfl
 -- END GENERATED ALIASES

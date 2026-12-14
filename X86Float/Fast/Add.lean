@@ -21,9 +21,10 @@ export IEEEFloat.Fast (denormalFlag2 isZero_finite_nz order_eq order_facts pow_r
 export IEEEFloat.Fast (shrSticky64_toNat sig_pos_of_nz sumExact_comm shrSticky64.eq_1)
 end X86Float.Fast
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Fast.shrSticky64.eq_def : type_of% @IEEEFloat.Fast.shrSticky64.eq_1 := @IEEEFloat.Fast.shrSticky64.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Fast.shrSticky64.eq_def : type_of% (by have h : ∀ (b_0 : UInt64) (b_1 : Nat), @Eq.{1} UInt64 (IEEEFloat.Fast.shrSticky64 b_0 b_1) (IEEEFloat.Fast.shrSticky64 b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.shrSticky64); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

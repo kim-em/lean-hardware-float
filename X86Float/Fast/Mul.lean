@@ -20,9 +20,10 @@ namespace X86Float.Fast
 export IEEEFloat.Fast (denormalFlag_two fallback_eq mul_compress norm62 norm62_toNat ofNat_toU rto_bounds norm62.eq_1)
 end X86Float.Fast
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Fast.norm62.eq_def : type_of% @IEEEFloat.Fast.norm62.eq_1 := @IEEEFloat.Fast.norm62.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Fast.norm62.eq_def : type_of% (by have h : ∀ (b_0 : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.norm62 b_0) (IEEEFloat.Fast.norm62 b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Fast.norm62); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

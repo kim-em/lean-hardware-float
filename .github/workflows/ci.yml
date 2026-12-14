@@ -7,10 +7,11 @@ on:
   workflow_dispatch:
 
 # A newer push to the same branch, or to the same PR, cancels the older run
-# (the account's runner capacity is shared by several repositories).
+# (the account's runner capacity is shared by several repositories).  On
+# main every run finishes, so that main always has a completed run.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -34,14 +35,20 @@ jobs:
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      # `lean-toolchain` says just `stable` here, so the cache key also
+      # hashes the Lean version it resolves to (the file is absent, and
+      # hashed as nothing, for the pinned toolchain).
+      - name: Resolve the stable toolchain
+        if: matrix.toolchain == 'stable'
+        run: lean --version | tee lean-version.txt
       - uses: actions/cache@v4
         with:
           path: |
             ~/.elan
             .lake
-          key: lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lean-version.txt') }}-${{ github.sha }}
           restore-keys: |
-            lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lean-version.txt') }}-
       - name: Toolchain
         run: lean --version
       - name: Build libraries (IEEEFloat, X86Float, AArch64Float)

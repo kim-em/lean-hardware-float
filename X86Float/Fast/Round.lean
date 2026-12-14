@@ -24,8 +24,9 @@ export IEEEFloat.Fast (rto_even rto_ratio rto_rto scale_eq scale_fst scale_pos_f
 export IEEEFloat.Fast (succ_div_of_even rto.eq_1 rtoAt.eq_1)
 end X86Float.Fast
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Fast.rto.eq_def : type_of% @IEEEFloat.Fast.rto.eq_1 := @IEEEFloat.Fast.rto.eq_1
-theorem X86Float.Fast.rtoAt.eq_def : type_of% @IEEEFloat.Fast.rtoAt.eq_1 := @IEEEFloat.Fast.rtoAt.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Fast.rto.eq_def : type_of% (by have h : ∀ (b_0 b_1 : Nat), @Eq.{1} Nat (IEEEFloat.Fast.rto b_0 b_1) (IEEEFloat.Fast.rto b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.rto); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.rtoAt.eq_def : type_of% (by have h : ∀ (b_0 b_1 : Nat) (b_2 : Int), @Eq.{1} Nat (IEEEFloat.Fast.rtoAt b_0 b_1 b_2) (IEEEFloat.Fast.rtoAt b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Fast.rtoAt); exact @h) := by intros; rfl
 -- END GENERATED ALIASES

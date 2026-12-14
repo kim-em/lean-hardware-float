@@ -26,9 +26,10 @@ namespace X86Float.Value
 export IEEEFloat.Value (flipSign flipSign.eq_1 flipSign.eq_2 flipSign.eq_3)
 end X86Float.Value
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-set_option linter.unusedVariables false in theorem X86Float.Value.flipSign.eq_def : ∀ {b_0 : IEEEFloat.Format} (b_1 : IEEEFloat.Value b_0),   @Eq.{1} (IEEEFloat.Value b_0) (@IEEEFloat.Value.flipSign b_0 b_1)     (@IEEEFloat.Value.flipSign.match_1.{1} b_0 (fun (b_2 : IEEEFloat.Value b_0) => IEEEFloat.Value b_0) b_1       (fun (b_2 : Bool) (b_3 b_4 : Nat) => @IEEEFloat.Value.finite b_0 (Bool.not b_2) b_3 b_4)       (fun (b_2 : Bool) => @IEEEFloat.Value.inf b_0 (Bool.not b_2)) fun (b_2 : Bool) (b_3 : Nat) =>       @IEEEFloat.Value.nan b_0 (Bool.not b_2) b_3) := by intros; rfl
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Value.flipSign.eq_def : type_of% (by have h : ∀ {b_0 : IEEEFloat.Format} (b_1 : IEEEFloat.Value b_0),   @Eq.{1} (IEEEFloat.Value b_0) (@IEEEFloat.Value.flipSign b_0 b_1) (@IEEEFloat.Value.flipSign b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Value.flipSign); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

@@ -27,15 +27,16 @@ export IEEEFloat.Fast (scaledSig_mono scaledSig_zero signed_cmp sint_scale cmpK.
 export IEEEFloat.Fast (magU.eq_1 okeyU.eq_1 scaledSig.eq_1)
 end X86Float.Fast
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Fast.cmpK.eq_def : type_of% @IEEEFloat.Fast.cmpK.eq_1 := @IEEEFloat.Fast.cmpK.eq_1
-theorem X86Float.Fast.cmpU.eq_def : type_of% @IEEEFloat.Fast.cmpU.eq_1 := @IEEEFloat.Fast.cmpU.eq_1
-theorem X86Float.Fast.isSubU.eq_def : type_of% @IEEEFloat.Fast.isSubU.eq_1 := @IEEEFloat.Fast.isSubU.eq_1
-theorem X86Float.Fast.keyU.eq_def : type_of% @IEEEFloat.Fast.keyU.eq_1 := @IEEEFloat.Fast.keyU.eq_1
-theorem X86Float.Fast.magU.eq_def : type_of% @IEEEFloat.Fast.magU.eq_1 := @IEEEFloat.Fast.magU.eq_1
-theorem X86Float.Fast.okeyU.eq_def : type_of% @IEEEFloat.Fast.okeyU.eq_1 := @IEEEFloat.Fast.okeyU.eq_1
-theorem X86Float.Fast.scaledSig.eq_def : type_of% @IEEEFloat.Fast.scaledSig.eq_1 := @IEEEFloat.Fast.scaledSig.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Fast.cmpK.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 b_2 : UInt64),   @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Fast.cmpK b_0 b_1 b_2) (IEEEFloat.Fast.cmpK b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Fast.cmpK); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.cmpU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 b_2 : UInt64),   @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Fast.cmpU b_0 b_1 b_2) (IEEEFloat.Fast.cmpU b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Fast.cmpU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.isSubU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64),   @Eq.{1} Bool (IEEEFloat.Fast.isSubU b_0 b_1) (IEEEFloat.Fast.isSubU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.isSubU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.keyU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64), @Eq.{1} Int (IEEEFloat.Fast.keyU b_0 b_1) (IEEEFloat.Fast.keyU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.keyU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.magU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64),   @Eq.{1} UInt64 (IEEEFloat.Fast.magU b_0 b_1) (IEEEFloat.Fast.magU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.magU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.okeyU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64),   @Eq.{1} UInt64 (IEEEFloat.Fast.okeyU b_0 b_1) (IEEEFloat.Fast.okeyU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.okeyU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Fast.scaledSig.eq_def : type_of% (by have h : ∀ (b_0 b_1 b_2 : Nat), @Eq.{1} Nat (IEEEFloat.Fast.scaledSig b_0 b_1 b_2) (IEEEFloat.Fast.scaledSig b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Fast.scaledSig); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

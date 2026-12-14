@@ -19,11 +19,12 @@ namespace X86Float.Format
 export IEEEFloat.Format (convWide intWide wide intWide.eq_1 wide.eq_1 convWide.eq_1)
 end X86Float.Format
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Format.convWide.eq_def : type_of% @IEEEFloat.Format.convWide.eq_1 := @IEEEFloat.Format.convWide.eq_1
-theorem X86Float.Format.intWide.eq_def : type_of% @IEEEFloat.Format.intWide.eq_1 := @IEEEFloat.Format.intWide.eq_1
-theorem X86Float.Format.wide.eq_def : type_of% @IEEEFloat.Format.wide.eq_1 := @IEEEFloat.Format.wide.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Format.convWide.eq_def : type_of% (by have h : ∀ (b_0 b_1 : IEEEFloat.Format),   @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.convWide b_0 b_1) (IEEEFloat.Format.convWide b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Format.convWide); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Format.intWide.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : Int),   @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.intWide b_0 b_1) (IEEEFloat.Format.intWide b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Format.intWide); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Format.wide.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format), @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.wide b_0) (IEEEFloat.Format.wide b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Format.wide); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

@@ -29,16 +29,17 @@ export IEEEFloat.Ref (cmp finiteInt sint sqrtChoose sqrtPos sumExact toInt? trun
 export IEEEFloat.Ref (sint.eq_1 sumExact.eq_1 cmp.eq_1 finiteInt.eq_1 sqrtChoose.eq_1 sqrtPos.eq_1 toInt?.eq_1 truncate.eq_1)
 end X86Float.Ref
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Ref.cmp.eq_def : type_of% @IEEEFloat.Ref.cmp.eq_1 := @IEEEFloat.Ref.cmp.eq_1
-theorem X86Float.Ref.finiteInt.eq_def : type_of% @IEEEFloat.Ref.finiteInt.eq_1 := @IEEEFloat.Ref.finiteInt.eq_1
-theorem X86Float.Ref.sint.eq_def : type_of% @IEEEFloat.Ref.sint.eq_1 := @IEEEFloat.Ref.sint.eq_1
-theorem X86Float.Ref.sqrtChoose.eq_def : type_of% @IEEEFloat.Ref.sqrtChoose.eq_1 := @IEEEFloat.Ref.sqrtChoose.eq_1
-theorem X86Float.Ref.sqrtPos.eq_def : type_of% @IEEEFloat.Ref.sqrtPos.eq_1 := @IEEEFloat.Ref.sqrtPos.eq_1
-theorem X86Float.Ref.sumExact.eq_def : type_of% @IEEEFloat.Ref.sumExact.eq_1 := @IEEEFloat.Ref.sumExact.eq_1
-theorem X86Float.Ref.toInt?.eq_def : type_of% @IEEEFloat.Ref.toInt?.eq_1 := @IEEEFloat.Ref.toInt?.eq_1
-theorem X86Float.Ref.truncate.eq_def : type_of% @IEEEFloat.Ref.truncate.eq_1 := @IEEEFloat.Ref.truncate.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in theorem X86Float.Ref.cmp.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 b_2 : IEEEFloat.Bits b_0),   @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Ref.cmp b_0 b_1 b_2) (IEEEFloat.Ref.cmp b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Ref.cmp); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Ref.finiteInt.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : IEEEFloat.RoundingMode) (b_2 b_3 : Int) (b_4 : Bool),   @Eq.{1} (Prod.{0, 0} (IEEEFloat.Bits b_0) IEEEFloat.Flags) (IEEEFloat.Ref.finiteInt b_0 b_1 b_2 b_3 b_4)     (IEEEFloat.Ref.finiteInt b_0 b_1 b_2 b_3 b_4) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2 b_3 b_4; rhs; delta IEEEFloat.Ref.finiteInt); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Ref.sint.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : IEEEFloat.Value b_0),   @Eq.{1} Int (IEEEFloat.Ref.sint b_0 b_1) (IEEEFloat.Ref.sint b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Ref.sint); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Ref.sqrtChoose.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.RoundingMode) (b_1 : Nat) (b_2 b_3 : Int),   @Eq.{1} (Prod.{0, 0} Nat Bool) (IEEEFloat.Ref.sqrtChoose b_0 b_1 b_2 b_3) (IEEEFloat.Ref.sqrtChoose b_0 b_1 b_2 b_3) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2 b_3; rhs; delta IEEEFloat.Ref.sqrtChoose); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Ref.sqrtPos.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : IEEEFloat.RoundingMode) (b_2 : Nat) (b_3 : Int),   @Eq.{1} (Prod.{0, 0} (IEEEFloat.Bits b_0) IEEEFloat.Flags) (IEEEFloat.Ref.sqrtPos b_0 b_1 b_2 b_3)     (IEEEFloat.Ref.sqrtPos b_0 b_1 b_2 b_3) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2 b_3; rhs; delta IEEEFloat.Ref.sqrtPos); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Ref.sumExact.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 b_2 : IEEEFloat.Value b_0),   @Eq.{1} (Prod.{0, 0} Int Int) (IEEEFloat.Ref.sumExact b_0 b_1 b_2) (IEEEFloat.Ref.sumExact b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Ref.sumExact); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Ref.toInt?.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 b_2 : Int) (b_3 : IEEEFloat.Bits b_0),   @Eq.{1} (Option.{0} Int) (IEEEFloat.Ref.toInt? b_0 b_1 b_2 b_3) (IEEEFloat.Ref.toInt? b_0 b_1 b_2 b_3) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2 b_3; rhs; delta IEEEFloat.Ref.toInt?); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in theorem X86Float.Ref.truncate.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : IEEEFloat.Value b_0),   @Eq.{1} Int (IEEEFloat.Ref.truncate b_0 b_1) (IEEEFloat.Ref.truncate b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Ref.truncate); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 
