@@ -63,6 +63,10 @@ def randInputsF (f : RawFmt) (n : Nat) (seed : UInt64) : Array (UInt64 × UInt64
     out := out.push (a, b, c)
   return out
 
+/-- Benchmark encoding of an A64 C `fpclassify` result. -/
+def catN' : AArch64Float.C.FpCategory → UInt64
+  | .nan => 0 | .infinite => 1 | .zero => 2 | .subnormal => 3 | .normal => 4
+
 /-- The AArch64 public API (`AArch64Float.F16`/`F32`/`F64`, compiled via its
 `@[csimp]` hooks) under FPCR = 0, and with `FZ` (and `FZ16`) set. -/
 def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
@@ -115,6 +119,28 @@ def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
   benchR "a64 f64 cvtzs64" n i64 fun a _ _ => o (AArch64Float.F64.cvtzs64With e (v64 a))
   benchR "a64 f32 cvtzu32" n i32 fun a _ _ => o (AArch64Float.F32.cvtzu32With e (v32 a))
   benchR "a64 f64 ofInt64" n i64 fun a _ _ => o (AArch64Float.F64.ofInt64With e a.toBitVec)
+  -- the C view: ordinary-C float to integer, classification and the sign operations
+  let ob (b : Bool) : UInt64 := if b then 1 else 0
+  let optN {α : Type} (g : α → UInt64) : Option α → UInt64 := fun | some x => g x | none => 0x55
+  benchR "a64 C double toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (AArch64Float.C.Double.toInt32? (v64 a))
+  benchR "a64 C double toInt64?" n i64 fun a _ _ => optN (·.toUInt64) (AArch64Float.C.Double.toInt64? (v64 a))
+  benchR "a64 C double toUInt32?" n i64 fun a _ _ => optN (·.toUInt64) (AArch64Float.C.Double.toUInt32? (v64 a))
+  benchR "a64 C double toUInt64?" n i64 fun a _ _ => optN id (AArch64Float.C.Double.toUInt64? (v64 a))
+  benchR "a64 C float toInt32?" n i32 fun a _ _ => optN (·.toUInt32.toUInt64) (AArch64Float.C.Single.toInt32? (v32 a))
+  benchR "a64 C float toInt64?" n i32 fun a _ _ => optN (·.toUInt64) (AArch64Float.C.Single.toInt64? (v32 a))
+  benchR "a64 C float toUInt32?" n i32 fun a _ _ => optN (·.toUInt64) (AArch64Float.C.Single.toUInt32? (v32 a))
+  benchR "a64 C float toUInt64?" n i32 fun a _ _ => optN id (AArch64Float.C.Single.toUInt64? (v32 a))
+  benchR "a64 C double neg" n i64 fun a _ _ => (AArch64Float.C.Double.neg (v64 a)).toNat.toUInt64
+  benchR "a64 C double fabs" n i64 fun a _ _ => (AArch64Float.C.Double.fabs (v64 a)).toNat.toUInt64
+  benchR "a64 C double signbit" n i64 fun a _ _ => ob (AArch64Float.C.Double.signbit (v64 a))
+  benchR "a64 C double isnan" n i64 fun a _ _ => ob (AArch64Float.C.Double.isnan (v64 a))
+  benchR "a64 C double isinf" n i64 fun a _ _ => ob (AArch64Float.C.Double.isinf (v64 a))
+  benchR "a64 C double isfinite" n i64 fun a _ _ => ob (AArch64Float.C.Double.isfinite (v64 a))
+  benchR "a64 C double isnormal" n i64 fun a _ _ => ob (AArch64Float.C.Double.isnormal (v64 a))
+  benchR "a64 C double fpclassify" n i64 fun a _ _ => catN' (AArch64Float.C.Double.fpclassify (v64 a))
+  benchR "a64 C float neg" n i32 fun a _ _ => (AArch64Float.C.Single.neg (v32 a)).toNat.toUInt64
+  benchR "a64 C float isnan" n i32 fun a _ _ => ob (AArch64Float.C.Single.isnan (v32 a))
+  benchR "a64 C float fpclassify" n i32 fun a _ _ => catN' (AArch64Float.C.Single.fpclassify (v32 a))
 
 def main (args0 : List String) : IO UInt32 := do
   let (check, args) := match args0 with

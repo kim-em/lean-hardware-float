@@ -725,6 +725,19 @@ Notes:
   payload the contract fixes).  The integer to floating conversions are
   compared bit-exactly with `IEEEFloat.Spec.ofInt refPolicy`, flags
   included for the API forms.  64-bit random operands use all 64 bits.
+* **Fixed-width integer conversions and C-view classification.**
+  `lake test` block `toint` (`ToIntEdge.lean`) compares the compiled
+  `toInt32?`, `toInt64?`, `toUInt32?` and `toUInt64?` of the x86 API
+  (`F64`, `F32`) and of both C views (`C.Double`, `C.Single` on x86 and on
+  A64) with `IEEEFloat.Spec.toInt?` on the operands next to every integer
+  boundary, special values and random operands, plus hand-worked known
+  answers.  Fault variant `ulp` adds one to every defined result of the
+  compiled side.  Block `a64-classify` (`A64CClassify.lean`) compares the
+  compiled `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and
+  `fpclassify` of `AArch64Float.C.Double` and `Single` (which run the
+  `@[csimp]` hooks of `AArch64Float/C/Fast.lean`) with the generic
+  `AArch64Float.C` definitions at the format, which have no hook, on the
+  special-value corpus and random operands.
 * **Known answers.** A few dozen hardware cases, each worked out by hand
   from the Intel SDM, with full outcomes.  They exercise the comparator on
   NaN payloads, flags and trap outcomes independently of the library's

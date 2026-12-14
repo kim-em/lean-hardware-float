@@ -297,6 +297,21 @@ Non-module files may import it as before.
     `eq_ref`, `lt_ref`, `le_ref`, `unordered_ref`; and the differences from
     x86 (`Double.zero_div_zero`, `toInt32AnnexF_nan`, `toInt32AnnexF_big`,
     `toUInt64AnnexF_neg_one`, `fmin_sNaN`);
+  - compiled code (`AArch64Float/C/Fast.lean`, issue #37): the
+    ordinary-C `toInt32?` … `toUInt64?`, `signbit isnan isinf isfinite
+    isnormal fpclassify`, `neg` and `fabs` of `C.Double`/`C.Single` have
+    their own `@[csimp]` hooks to `UInt64` code (`Fast.CView.Double.toInt32?`
+    …, proved equal to the C view's definitions); the float-to-integer
+    kernel is the core's `IEEEFloat.Fast.toIntOptU`
+    (`IEEEFloat/Fast/ToIntOpt.lean`), proved equal to `Spec.toInt?` for every
+    format with `Fast.Good f` and width `1 ≤ w ≤ 64` (`toIntOptU_eq`), which
+    the x86 `F32`/`F64` `toInt32?` … `toUInt64?` also run now. `bench a64`,
+    ops/s on an x86-64 dev machine, before and after: `C.Double.toInt32?`
+    0.29M to 7.2M, `C.Single.toInt32?` 0.41M to 13.4M, `C.Double.isnan` 1.2M
+    to 9.0M, `C.Double.fpclassify` 1.3M to 11.5M, `C.Double.neg` 2.3M to
+    6.4M, `C.Double.fabs` 1.6M to 11.1M (x86 `bench api`: `F32.toInt32?`
+    15.8M to 18.6M, `F64.toInt32?` unchanged at 8.5M, bounded by the
+    `BitVec 64` boundary);
   - tests: `X86FloatTest.A64CView` (positive and negative contract
     examples, A64 against x86 side by side, and the compiled `lake test`
     block `a64-c`, the C view's results against the contract on special
@@ -305,8 +320,29 @@ Non-module files may import it as before.
     `A64CNarrowImport`; the C view is compiled with the `@[csimp]` hooks
     visible, and `A64CsimpCheck` (run by the audit) checks that its 50
     wrappers, from a fixed list, are compiled and reach
-    the A64 implementation (`AArch64Float.FastAPI` since milestone 13); fault line `a64-c`: `swap ulp nan flag
+    the A64 implementation (`AArch64Float.FastAPI` since milestone 13), and
+    that the 24 wrappers with hooks of their own have them and that their
+    replacements never reach the specification or the decoded-value layer;
+    fault line `a64-c`: `swap ulp nan flag
     zerosign` (`nan` on the payload of `-x`/`fabs`).
+  - `lake test` block `toint` (`X86FloatTest.ToIntEdge`): the compiled
+    `toInt32?` … `toUInt64?` of the x86 API, the x86 C view and the A64 C
+    view against `Spec.toInt?` at the integer boundaries (`±2^31`, `2^32`,
+    `±2^63`, `2^64` and the integers and encodings next to them), `±0`,
+    subnormals, NaNs, infinities, the corpus and random operands, with known
+    answers; fault line `toint`: `ulp`.
+  - `lake test` block `a64-classify` (`X86FloatTest.A64CClassify`): the
+    compiled `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and
+    `fpclassify` of `C.Double` and `C.Single` (the hooks) against the
+    generic `AArch64Float.C` definitions, which have no hook, on the
+    special-value corpus and random operands.
+  - The hooks live in `AArch64Float/C/Fast.lean` and `AArch64Float.C`
+    imports them (the definitions moved to `AArch64Float/C/Basic.lean`), so
+    code that imports only `AArch64Float.C` is compiled through them; the
+    audit checks this on `X86FloatTest.A64CNarrowRuntime` (19 calls).
+    `A64CsimpCheck` walks on through implementation code, so a
+    specification call behind a fast helper is reported (negative fixture
+    `X86FloatTest.A64CsimpCheckFixture`).
 - The AArch64 fast implementation and theory (milestone 13, branch
   `m13-aarch64-fast`; `docs/SPEC.md` §18):
   - `AArch64Float.Fast.fadd` … `fcvtpu` (`AArch64Float/Fast/Basic.lean`)
@@ -469,8 +505,12 @@ Non-module files may import it as before.
 - `Spec.fma` follows the SDM (Vol. 1 Table 14-17): FMA `0 × ∞ + qNaN`
   returns the quiet NaN `z` and raises no invalid; invalid is raised only
   for a signalling `z`. AMD Zen 4 hardware agrees.
-- `toInt?`/`toUInt?`, classification, `neg` and `abs` still run their
-  specification definitions, which are slower than the fast arithmetic.
+- Ordinary-C float to integer (`toInt32?`, `toInt64?`, `toUInt32?`,
+  `toUInt64?`) runs fixed-width code everywhere it is offered: the x86
+  `F32`/`F64` API and C view, and the A64 C view
+  (`IEEEFloat.Fast.toIntOptU`, issue #37). Classification, `neg` and `abs`
+  run `UInt64` code on the x86 API and C view and on the A64 C view; the
+  A64 API's `neg`/`abs` run the bit operation on `BitVec`.
 - The core is the `IEEEFloat` library. `import X86Float` still exposes
   every old `X86Float` name, resolving uniquely to the same declaration
   (an alias where it moved to the core), including the equation lemmas
