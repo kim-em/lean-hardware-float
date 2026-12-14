@@ -23,9 +23,10 @@ namespace X86Float.Literal
 export IEEEFloat.Literal (toBits toBits.eq_1)
 end X86Float.Literal
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Literal.toBits.eq_def : type_of% @IEEEFloat.Literal.toBits.eq_1 := @IEEEFloat.Literal.toBits.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Literal.toBits.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (rm : IEEEFloat.RoundingMode) (l : IEEEFloat.Literal),   @Eq.{1} (Prod.{0, 0} (IEEEFloat.Bits f) IEEEFloat.Flags) (IEEEFloat.Literal.toBits f rm l)     (IEEEFloat.Literal.toBits f rm l) := (by intros; rfl); (conv at h => ext f rm l; rhs; delta IEEEFloat.Literal.toBits); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

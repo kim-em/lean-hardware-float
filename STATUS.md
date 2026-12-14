@@ -6,6 +6,8 @@
 
 Proofs use `lia`, not `omega` (branch `omega-to-lia`).
 
+The build, tests and audit also pass on Lean v4.36.0, the current `stable` (branch `stable-4.36`).
+
 ## Milestones complete
 
 1 (PR #2, 6d66c99), 2, 3, 8 (PR #5, a26537c), 4, 5 (PR #8, ff1d9ed), 6, 7, 9 (PR #9, cb5698c), 10 (PR #17, 2036dcf), 11 (PR #18, adf8972)

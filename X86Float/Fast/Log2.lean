@@ -21,8 +21,9 @@ export IEEEFloat.Fast (log2Step log2Step_spec log2U log2U_eq log2_eq_log2U nat_l
 export IEEEFloat.Fast (toNat_log2U log2Step.eq_1 log2U.eq_1)
 end X86Float.Fast
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Fast.log2Step.eq_def : type_of% @IEEEFloat.Fast.log2Step.eq_1 := @IEEEFloat.Fast.log2Step.eq_1
-theorem X86Float.Fast.log2U.eq_def : type_of% @IEEEFloat.Fast.log2U.eq_1 := @IEEEFloat.Fast.log2U.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.log2Step.eq_def : type_of% (by have h : ∀ (w x : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.log2Step w x) (IEEEFloat.Fast.log2Step w x) := (by intros; rfl); (conv at h => ext w x; rhs; delta IEEEFloat.Fast.log2Step); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.log2U.eq_def : type_of% (by have h : ∀ (x : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.log2U x) (IEEEFloat.Fast.log2U x) := (by intros; rfl); (conv at h => ext x; rhs; delta IEEEFloat.Fast.log2U); exact @h) := by intros; rfl
 -- END GENERATED ALIASES

@@ -54,13 +54,14 @@ namespace X86Float
 export IEEEFloat (inInterval inInterval.eq_1)
 end X86Float
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.RoundInterval.NearEven.eq_def : type_of% @IEEEFloat.RoundInterval.NearEven.eq_1 := @IEEEFloat.RoundInterval.NearEven.eq_1
-theorem X86Float.RoundInterval.qOf.eq_def : type_of% @IEEEFloat.RoundInterval.qOf.eq_1 := @IEEEFloat.RoundInterval.qOf.eq_1
-theorem X86Float.Value.roundClosed.eq_def : type_of% @IEEEFloat.Value.roundClosed.eq_1 := @IEEEFloat.Value.roundClosed.eq_1
-theorem X86Float.Value.roundHi.eq_def : type_of% @IEEEFloat.Value.roundHi.eq_1 := @IEEEFloat.Value.roundHi.eq_1
-theorem X86Float.Value.roundLo.eq_def : type_of% @IEEEFloat.Value.roundLo.eq_1 := @IEEEFloat.Value.roundLo.eq_1
-theorem X86Float.inInterval.eq_def : type_of% @IEEEFloat.inInterval.eq_1 := @IEEEFloat.inInterval.eq_1
-set_option linter.unusedVariables false in theorem X86Float.Value.negate.eq_def : ∀ {b_0 : IEEEFloat.Format} (b_1 : IEEEFloat.Value b_0),   @Eq.{1} (IEEEFloat.Value b_0) (@IEEEFloat.Value.negate b_0 b_1)     (@IEEEFloat.Value.negate.match_1.{1} b_0 (fun (b_2 : IEEEFloat.Value b_0) => IEEEFloat.Value b_0) b_1       (fun (b_2 : Bool) (b_3 b_4 : Nat) => @IEEEFloat.Value.finite b_0 (Bool.not b_2) b_3 b_4)       (fun (b_2 : Bool) => @IEEEFloat.Value.inf b_0 (Bool.not b_2)) fun (b_2 : Bool) (b_3 : Nat) =>       @IEEEFloat.Value.nan b_0 (Bool.not b_2) b_3) := by intros; rfl
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.RoundInterval.NearEven.eq_def : type_of% (by have h : ∀ (x : Rat) (n : Nat), @Eq.{1} Prop (IEEEFloat.RoundInterval.NearEven x n) (IEEEFloat.RoundInterval.NearEven x n) := (by intros; rfl); (conv at h => ext x n; rhs; delta IEEEFloat.RoundInterval.NearEven); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.RoundInterval.qOf.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (q : Rat), @Eq.{1} Int (IEEEFloat.RoundInterval.qOf f q) (IEEEFloat.RoundInterval.qOf f q) := (by intros; rfl); (conv at h => ext f q; rhs; delta IEEEFloat.RoundInterval.qOf); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Value.negate.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (b_1 : IEEEFloat.Value f),   @Eq.{1} (IEEEFloat.Value f) (@IEEEFloat.Value.negate f b_1) (@IEEEFloat.Value.negate f b_1) := (by intros; rfl); (conv at h => ext f b_1; rhs; delta IEEEFloat.Value.negate); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Value.roundClosed.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (v : IEEEFloat.Value f),   @Eq.{1} Bool (@IEEEFloat.Value.roundClosed f v) (@IEEEFloat.Value.roundClosed f v) := (by intros; rfl); (conv at h => ext f v; rhs; delta IEEEFloat.Value.roundClosed); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Value.roundHi.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (v : IEEEFloat.Value f),   @Eq.{1} Rat (@IEEEFloat.Value.roundHi f v) (@IEEEFloat.Value.roundHi f v) := (by intros; rfl); (conv at h => ext f v; rhs; delta IEEEFloat.Value.roundHi); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Value.roundLo.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (v : IEEEFloat.Value f),   @Eq.{1} Rat (@IEEEFloat.Value.roundLo f v) (@IEEEFloat.Value.roundLo f v) := (by intros; rfl); (conv at h => ext f v; rhs; delta IEEEFloat.Value.roundLo); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.inInterval.eq_def : type_of% (by have h : ∀ (lo hi : Rat) (closed : Bool) (q : Rat),   @Eq.{1} Bool (IEEEFloat.inInterval lo hi closed q) (IEEEFloat.inInterval lo hi closed q) := (by intros; rfl); (conv at h => ext lo hi closed q; rhs; delta IEEEFloat.inInterval); exact @h) := by intros; rfl
 -- END GENERATED ALIASES

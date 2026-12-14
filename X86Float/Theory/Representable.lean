@@ -34,9 +34,10 @@ export IEEEFloat.Value (finite_eq_of_toRat? finite_facts qexp_finite_pos qexp_fi
 export IEEEFloat.Value (sign_eq_of_toRat? toRat?_finite toRat?_sig_eq)
 end X86Float.Value
 /-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement of `eq_1`, or written out.  (Realizing the core `eq_def` would
-change what `unfold` does in importing modules.) -/
-theorem X86Float.Representable.eq_def : type_of% @IEEEFloat.Representable.eq_1 := @IEEEFloat.Representable.eq_1
+statement computed by `delta`, so that this text does not depend on the
+toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
+importing modules.) -/
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Representable.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (q : Rat), @Eq.{1} Prop (IEEEFloat.Representable f q) (IEEEFloat.Representable f q) := (by intros; rfl); (conv at h => ext f q; rhs; delta IEEEFloat.Representable); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 namespace X86Float

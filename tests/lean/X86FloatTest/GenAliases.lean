@@ -24,13 +24,22 @@ per generated line for `scripts/gen-aliases.sh`:
 * `R <module> <core name>`: an equation lemma to realize in that module
   before it is exported (equation lemmas are created on first use).  Every
   equation lemma is realized and exported in the module of its definition;
-* `T <module> <x86 name>.eq_def <core name>.eq_1`: a theorem `X86Float.R.eq_def`
-  with the statement and proof of the core `R.eq_1` (the same statement as
-  `R.eq_def`), for a moved non-recursive definition whose `eq_def` the
-  baseline did not realize (see `eqnInfo`);
-* `S <module> <x86 name>.eq_def <statement>`: the same, with the statement
-  of the core `R.eq_def` written out (it is a `match`, unlike every
-  `R.eq_N`), proved by `rfl`;
+* `S <module> <x86 name>.eq_def <core name> <binders> <attributes> <statement>`: a
+  theorem `X86Float.R.eq_def` with the statement of the core `R.eq_def`,
+  for a moved non-recursive definition whose `eq_def` neither the baseline
+  nor the core realized (see `eqnInfo`).  The statement is not written
+  out, nor taken from `R.eq_1`: printed in full it names elaborated
+  instances and auxiliary proofs (`R._proof_1`), and whether `R.eq_1` has
+  the same statement depends on the toolchain, so the generated text would
+  differ between toolchains.  It is computed when the theorem is
+  elaborated, by `delta`-expanding the right-hand side of the printed
+  `<statement>` `∀ xs, R xs = R xs` under its binders, named `<binders>`
+  as in `R.eq_def` so that named arguments still work (`delta` does not
+  realize `R.eq_def`), and proved by `rfl`.  It carries the `dsimp`
+  attributes of `R.eq_def` (`defeq`, `backward_defeq`), `<attributes>`.  The `delta` runs in
+  a tactic block whose goal is not known in advance, which a public
+  statement allows only under `backward.proofsInPublic`; the block's proof
+  is discarded, only its type is kept;
 * `M <module> <core type> <x86 namespace> <name>`: the pre-split name
   `X86Float.T.m` stayed in the x86 layer but `T` is now the core type
   `IEEEFloat.T`; export it into `IEEEFloat.T` so that dot notation
@@ -80,24 +89,24 @@ def isTypeFormer (c : ConstantInfo) : Bool :=
 /-- How the pre-split `d.eq_def` of a moved definition `d` is provided. -/
 inductive EqDef where
   /-- realized and aliased: the baseline had it, `d` is recursive (`unfold`
-  generates it anyway), or generating `d.eq_N` realized it -/
+  generates it anyway), or the core realized it -/
   | realize
-  /-- a theorem in the x86 namespace with the statement of `d.eq_1`, which
-  is the statement of `d.eq_def` -/
-  | copy
-  /-- a theorem in the x86 namespace with the statement of `d.eq_def`
-  written out (`stmt`, universe parameters `lvls`) and proved by `rfl`: the
-  statement (a `match`) differs from every `d.eq_N` -/
-  | stated (stmt : String) (lvls : List Name)
+  /-- a theorem in the x86 namespace with the statement of `d.eq_def`,
+  computed from `stmt` (`∀ xs, d xs = d xs`, binders `xs` named `names`,
+  universe parameters `lvls`) and proved by `rfl`, with the attributes
+  `attrs` of `d.eq_def` -/
+  | stated (stmt : String) (names : List String) (lvls : List Name) (attrs : List String)
   /-- not provided: Lean generates no `eq_def` for `d` -/
   | none
 deriving BEq
 
 /-- Rename every binder of `e` to `b_<depth>`: distinct from every binder
-it is nested in, so the printer never needs an inaccessible name. -/
-partial def renameBinders (e : Expr) (d : Nat := 0) : Expr :=
+it is nested in, so the printer never needs an inaccessible name.  The
+outermost `∀` binders are named `top` instead, where given. -/
+partial def renameBinders (e : Expr) (d : Nat := 0) (top : Array Name := #[]) : Expr :=
   match e with
-  | .forallE _ t b bi => .forallE (.mkSimple s!"b_{d}") (renameBinders t d) (renameBinders b (d + 1)) bi
+  | .forallE _ t b bi =>
+    .forallE (top[d]?.getD (.mkSimple s!"b_{d}")) (renameBinders t d) (renameBinders b (d + 1) top) bi
   | .lam _ t b bi => .lam (.mkSimple s!"b_{d}") (renameBinders t d) (renameBinders b (d + 1)) bi
   | .letE _ t v b nd => .letE (.mkSimple s!"b_{d}") (renameBinders t d) (renameBinders v d)
       (renameBinders b (d + 1)) nd
@@ -107,15 +116,18 @@ partial def renameBinders (e : Expr) (d : Nat := 0) : Expr :=
   | _ => e
 
 /-- A closed term, printed so that it elaborates back to itself: every
-argument and universe explicit, full names, matchers as applications. -/
-def printClosed (e : Expr) : MetaM String := do
+argument and universe explicit except instances (synthesized again, so
+that the text does not depend on the toolchain's instance paths), full
+names, matchers as applications. -/
+def printClosed (e : Expr) (top : Array Name := #[]) : MetaM String := do
   let opts := (← getOptions)
-    |>.setBool `pp.explicit true |>.setBool `pp.fullNames true |>.setBool `pp.universes true
+    |>.setBool `pp.explicit true |>.setBool `pp.instances false
+    |>.setBool `pp.fullNames true |>.setBool `pp.universes true
     |>.setBool `pp.match false |>.setBool `pp.proofs true |>.setBool `pp.funBinderTypes true
     |>.setBool `pp.notation false |>.setBool `pp.structureInstances false
     |>.setBool `pp.fieldNotation false |>.setBool `pp.mvars false |>.set `format.width (100000 : Nat)
   withOptions (fun _ => opts) do
-    return (toString (← Meta.ppExpr (renameBinders e))).replace "\n" " "
+    return (toString (← Meta.ppExpr (renameBinders e (top := top)))).replace "\n" " "
 
 /-- The equation lemmas `d.eq_N` that Lean generates for the definition `d`
 on first use (realized in the current environment), and how `d.eq_def` is
@@ -125,15 +137,18 @@ Realizing a non-recursive definition's `eq_def` is not neutral: once it is
 in the environment, `unfold d` in an importing module rewrites with it,
 top-down and without entering the result, instead of delta-expanding every
 occurrence (`Lean.Meta.unfold`).  So it is realized only where it already
-existed before the split or would exist anyway. -/
+existed before the split or would exist anyway.  Whether generating
+`d.eq_N` also realizes `d.eq_def` depends on the toolchain, so that is
+not taken into account: the generated text is the same on every
+toolchain that builds the library. -/
 def eqnInfo (d : Name) (hasDef : Bool) : MetaM (Array Name × EqDef) := do
+  let inCore := (← getEnv).contains (Name.str d "eq_def")
   let mut eqs := #[]
   try
     if let some es ← Meta.getEqnsFor? d then eqs := es
   catch _ => pure ()
-  let defName := Name.str d "eq_def"
   let isRec ← try Lean.Meta.isRecursiveDefinition d catch _ => pure false
-  if hasDef || isRec || (← getEnv).contains defName then
+  if hasDef || isRec || inCore then
     try
       if (← Meta.getUnfoldEqnFor? d (nonRec := true)).isSome then return (eqs, .realize)
     catch _ => pure ()
@@ -142,18 +157,39 @@ def eqnInfo (d : Name) (hasDef : Bool) : MetaM (Array Name × EqDef) := do
   let s ← saveState
   let defType ← try
       match ← Meta.getUnfoldEqnFor? d (nonRec := true) with
-      | some u => let c ← getConstInfo u; pure (some (c.type, c.levelParams))
+      | some u =>
+        let c ← getConstInfo u
+        -- `dsimp` uses `d.eq_def` according to these
+        let env ← getEnv
+        let attrs := if defeqAttr.hasTag env u then ["defeq"]
+          else if backwardDefeqAttr.hasTag env u then ["backward_defeq"] else []
+        pure (some (c.type, c.levelParams, attrs))
       | none => pure none
     catch _ => pure none
+  -- universe parameters renamed `u_1`, …: those of `d` may be inaccessible
+  -- (`noConfusion`'s)
+  let lvls := match defType with
+    | some (_, ls, _) => (List.range ls.length).map (fun i => Name.mkSimple s!"u_{i + 1}")
+    | none => []
+  -- `∀ xs, d xs = d xs`, the statement before the right-hand side is unfolded
   let stmt ← match defType with
-    | some (t, _) => pure (some (← printClosed t))
+    | some (t, ls, _) =>
+      Meta.forallTelescope (t.instantiateLevelParams ls (lvls.map .param)) fun xs body => do
+        let some (_, lhs, _) := body.eq? | pure none
+        -- the binders keep the names of `d.eq_def` (named arguments), except
+        -- inaccessible, repeated or escaped ones
+        let ns ← xs.mapM fun x => return (← x.fvarId!.getDecl).userName
+        let ok (n : Name) : Bool :=
+          n.isAtomic && !n.hasMacroScopes && !n.isInternal && esc n.toString == n.toString &&
+            !n.toString.startsWith "b_" && (ns.filter (· == n)).size == 1
+        let top := ns.mapIdx fun i n => if ok n then n else .mkSimple s!"b_{i}"
+        let str ← printClosed (← Meta.mkForallFVars xs (← Meta.mkEq lhs lhs)) top
+        pure (some (str, top.toList.map toString))
     | none => pure none
   s.restore
-  match defType, eqs, stmt with
-  | some (t, ls), #[e1], some str =>
-    if (← getConstInfo e1).type == t then return (eqs, .copy) else return (eqs, .stated str ls)
-  | some (_, ls), _, some str => return (eqs, .stated str ls)
-  | _, _, _ => return (eqs, .none)
+  match stmt, defType with
+  | some (str, names), some (_, _, attrs) => return (eqs, .stated str names lvls attrs)
+  | _, _ => return (eqs, .none)
 
 unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
@@ -185,8 +221,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   let (lazy, st) ← (act.run' {} {}).toIO ctx { env }
   let mut eqns : Std.HashMap Name String := {}
   let mut order : Array Name := #[]
-  let mut copies : Array (Name × String) := #[]
-  let mut stated : Array (Name × String × String × List Name) := #[]
+  let mut stated : Array (Name × String × String × List String × List Name × List String) := #[]
   let mut nNoDef := 0
   -- an equation lemma goes in the module of its definition (the baseline
   -- records the module that first realized it, which may be a later one),
@@ -203,8 +238,7 @@ unsafe def main (args : List String) : IO UInt32 := do
     let x := Name.str n "eq_def"
     match how with
     | .realize => if !eqns.contains x then eqns := eqns.insert x mod; order := order.push x
-    | .copy => copies := copies.push (n, mod)
-    | .stated str ls => stated := stated.push (n, mod, str, ls)
+    | .stated str ns ls as => stated := stated.push (n, mod, str, ns, ls, as)
     | .none => nNoDef := nNoDef + 1; IO.eprintln s!"eq_def not provided: {x}"
   let mut nF := 0
   let mut nR := 0
@@ -237,16 +271,8 @@ unsafe def main (args : List String) : IO UInt32 := do
     IO.println s!"F\t{mod}\t{escName base.getPrefix}\t{escName (core base).getPrefix}\t{esc base.getString!}.{n.getString!}"
     nR := nR + 1; nF := nF + 1
     if !baseline.contains n then nLazy := nLazy + 1
-  let univs (k : Nat) : String :=
-    if k == 0 then "" else ".{" ++ ", ".intercalate ((List.range k).map (s!"u_{· + 1}")) ++ "}"
-  for (n, mod) in copies do
-    let e1 := Name.str (core n) "eq_1"
-    let k := match st.env.find? e1 with
-      | some c => c.levelParams.length
-      | none => 0
-    IO.println s!"T\t{mod}\t{escName (.str n "eq_def")}{univs k}\t@{escName e1}{univs k}"
-  for (n, mod, str, ls) in stated do
+  for (n, mod, str, ns, ls, as) in stated do
     let u := if ls.isEmpty then "" else ".{" ++ ", ".intercalate (ls.map toString) ++ "}"
-    IO.println s!"S\t{mod}\t{escName (.str n "eq_def")}{u}\t{str}"
-  IO.eprintln s!"{nF} aliases ({nR} equation lemmas, {nLazy} of them generated on first use), {copies.size + stated.size} eq_def theorems ({stated.size} with the statement written out), {nNoDef} eq_def not provided, {nM} method aliases"
+    IO.println s!"S\t{mod}\t{escName (.str n "eq_def")}{u}\t{escName (core n)}\t{" ".intercalate ns}\t{",".intercalate as}\t{str}"
+  IO.eprintln s!"{nF} aliases ({nR} equation lemmas, {nLazy} of them generated on first use), {stated.size} eq_def theorems, {nNoDef} eq_def not provided, {nM} method aliases"
   return 0
