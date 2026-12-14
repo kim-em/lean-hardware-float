@@ -147,7 +147,7 @@ theorem round_sign_of_nonneg (f : Format) {q : Rat} (hq : 0 ≤ q) :
     | (unfold overflowValue; rfl)
 
 theorem sign_decode {f : Format} (b : Bits f) : (decode b).sign = b.sign := by
-  simp only [IEEEFloat.decode_def]; repeat' split
+  unfold decode; repeat' split
   all_goals rfl
 
 /-- A signed reading carries the sign it was given (also for zeros). -/
@@ -268,7 +268,7 @@ theorem hexRender_floatingConstant (h : HexNum) (hl : h.lead < 16) (hd : ∀ d �
 /-! ## Round trips through the public parser -/
 
 theorem isFinite_iff {f : Format} (b : Bits f) : b.isFinite = true ↔ b.bexp ≠ f.maxBExp := by
-  unfold Bits.isFinite; simp only [IEEEFloat.decode_def]
+  unfold Bits.isFinite decode
   by_cases h : b.bexp = f.maxBExp
   · simp only [h, ite_true, ne_eq, not_true_eq_false, iff_false]; split <;> simp [Value.isFinite]
   · simp [h, Value.isFinite]

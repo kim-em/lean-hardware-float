@@ -683,7 +683,7 @@ theorem frac_neg {f : Format} (b : Bits f) : (Spec.neg f b).frac = b.frac := by
   rw [this, Nat.xor_zero]
 
 theorem decode_neg {f : Format} (b : Bits f) : decode (Spec.neg f b) = (decode b).negate := by
-  simp only [decode_def]
+  unfold decode
   rw [sign_neg, bexp_neg, frac_neg]
   split <;> (try split) <;> rfl
 

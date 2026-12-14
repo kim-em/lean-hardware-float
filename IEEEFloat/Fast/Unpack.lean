@@ -67,7 +67,7 @@ theorem keep_of_unflushed (P : Policy) (hf : Good f) (a : Bits f)
     have hb : a.bexp ≠ 0 := by
       intro h0; apply h; apply UInt64.toNat_inj.1; rw [bexpU_toNat hf]; simpa using h0
     simp only [Bits.isSubnormal, Value.isSubnormal]
-    simp only [decode_def]; split
+    unfold decode; split
     · split <;> simp only [Value.cls] <;> (try split) <;> rfl
     · simp only [Value.cls]; split <;> simp_all
 

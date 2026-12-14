@@ -269,12 +269,6 @@ namespace Value
 
 variable {f : Format}
 
-/-- Pre-split `Value.Valid`. -/
-def Valid : Value f → Prop
-  | .finite _ be m => be < f.maxBExp ∧ m < 2 ^ f.fracBits
-  | .inf _ => True
-  | .nan _ m => 0 < m ∧ m < 2 ^ f.fracBits
-
 /-- Pre-split `Value.sign`. -/
 def sign : Value f → Bool
   | .finite s _ _ => s
@@ -292,9 +286,7 @@ def cls : Value f → FpClass
 
 def isNaN (v : Value f) : Bool := match v with | .nan _ _ => true | _ => false
 def isSNaN (v : Value f) : Bool := v.cls == .snan
-def isQNaN (v : Value f) : Bool := v.cls == .qnan
 def isInf (v : Value f) : Bool := match v with | .inf _ => true | _ => false
-def isFinite (v : Value f) : Bool := match v with | .finite _ _ _ => true | _ => false
 def isZero (v : Value f) : Bool := v.cls == .zero
 def isSubnormal (v : Value f) : Bool := v.cls == .subnormal
 

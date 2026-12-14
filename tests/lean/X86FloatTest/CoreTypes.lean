@@ -37,6 +37,26 @@ namespace X86FloatTest.CoreTypes
 
 open IEEEFloat
 
+/-! `decode`'s equation lemmas keep their pre-milestone-19 statements (the
+field reading), under the `IEEEFloat` names and the `X86Float` aliases, and
+`unfold`, `rw` and `simp` use them. -/
+
+section Equations
+/-- The field reading, spelled out. -/
+abbrev fields {f : Format} (b : Bits f) : Value f :=
+  if b.bexp = f.maxBExp then
+    (if b.frac = 0 then .inf b.sign else .nan b.sign b.frac)
+  else .finite b.sign b.bexp b.frac
+variable {f : Format} (b : Bits f)
+example : decode b = fields b := decode.eq_1 b
+example : decode b = fields b := decode.eq_def b
+example : decode b = fields b := X86Float.decode.eq_1 b
+example : @decode = fun {f} (b : Bits f) => fields b := decode.eq_unfold
+example : decode b = fields b := by unfold decode; rfl
+example : decode b = fields b := by rw [decode]
+example : decode b = fields b := by simp only [decode]
+end Equations
+
 /-- The fault on a decoded value. -/
 def perturb {f : Format} (fault : FaultKind) : Value f → Value f
   | .nan s m => if fault == .nanPayload then .nan s (if m == 1 then 3 else m ^^^ 1) else .nan s m

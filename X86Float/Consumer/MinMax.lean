@@ -236,7 +236,7 @@ theorem decode_zeroBits (hf : f.WF) : decode (0#f.width) = .finite false 0 0 := 
     unfold Format.maxBExp
     have : 2 ^ 2 ≤ 2 ^ f.e := Nat.pow_le_pow_right (n := 2) (by lia) hf.1
     lia
-  simp only [IEEEFloat.decode_def]
+  unfold decode
   simp [hb, Ne.symm hm, Bits.sign, Bits.frac]
 
 theorem zeroBits_isNaN (hf : f.WF) : Bits.isNaN (f := f) 0#f.width = false := by

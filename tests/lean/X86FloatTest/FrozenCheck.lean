@@ -61,6 +61,19 @@ def normalize (s : String) : String := Id.run do
       i := i + 1
   return out
 
+/-- A normalized entry with each matcher's parent dropped
+(`@X86Float.Value.isFinite.match_N` ↦ `@match_N`).  Lean shares a matcher
+between definitions whose matches have the same shape and names it after the
+first of them, so the parent says which definition came first in the file,
+not what the matcher does. -/
+def anonMatchers (s : String) : String :=
+  let parts := s.splitOn ".match_N"
+  let isIdent (c : Char) : Bool := c.isAlphanum || "_.?!'".contains c
+  let n := parts.length
+  String.intercalate "" <| parts.zipIdx.map fun (p, i) =>
+    if i + 1 == n then p
+    else String.ofList (p.toList.reverse.dropWhile isIdent).reverse ++ "match_N"
+
 def isOurs (n : Name) : Bool := n.getRoot == `X86Float || n.getRoot == `IEEEFloat
 
 def isFrozen (n : Name) : Bool := (`X86Float.Legacy.Frozen).isPrefixOf n
@@ -109,6 +122,13 @@ under their live names relative to `IEEEFloat` (`Frozen.decode` for
 `IEEEFloat.decode`, `Frozen.Value.sign` for `IEEEFloat.Value.sign`, …);
 `Frozen.Format` and `Frozen.Value` are the shared types under a local name. -/
 def frozenPrefix : Name := `X86Float.Legacy.Frozen
+
+/-- The frozen copies of the encoding layer (formats, encodings, decoded
+values, `decode` and `encode`).  Each must stand for a recorded definition:
+the snapshot checks nothing else.  The rest of `Legacy.Frozen` (rounding and
+the operations) is the frozen reference itself. -/
+def isEncodingCopy (n : Name) : Bool :=
+  [`Format, `Value, `Bits, `decode, `encode].any fun p => (frozenPrefix ++ p).isPrefixOf n
 
 /-- The live name a frozen copy stands for. -/
 def liveOf (n : Name) : Name := n.replacePrefix frozenPrefix `IEEEFloat
@@ -179,8 +199,13 @@ unsafe def main (args : List String) : IO UInt32 := do
     let mut copies : NameSet := {}
     for (c, _) in env.constants.toList do
       if isFrozen c && !isSkipped' c && c != frozenPrefix ++ `Format &&
-          c != frozenPrefix ++ `Value && want.contains (normalize (liveOf c).toString) then
-        copies := copies.insert c
+          c != frozenPrefix ++ `Value && env.contains (liveOf c) then
+        if want.contains (normalize (liveOf c).toString) then
+          copies := copies.insert c
+        else if isEncodingCopy c then
+          -- a copy of the encoding layer that the snapshot cannot check
+          bad := bad + 1
+          IO.println s!"frozen copy not in {file}: {c} (remove it, or freeze what it copies)"
     let mut covered : NameSet := {}
     for n in ns ++ copies.toArray do
       let e ← entry env n copies
@@ -191,7 +216,7 @@ unsafe def main (args : List String) : IO UInt32 := do
         bad := bad + 1
         IO.println s!"not in {file}: {k} (a frozen definition reaches it; freeze it or record it)"
       | some w =>
-        if w != e then
+        if anonMatchers w != anonMatchers e then
           bad := bad + 1
           IO.println s!"changed since the pre-split revision: {k}\n  want {w}\n  have {e}"
     -- every recorded definition is still shared or has a frozen copy

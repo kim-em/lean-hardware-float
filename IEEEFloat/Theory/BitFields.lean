@@ -197,7 +197,7 @@ theorem decode_quiet (hf : f.WF) {a : Bits f} (ha : a.bexp = f.maxBExp) :
     have := testBit_quietBit_self f a.frac
     rw [h, Nat.zero_div] at this
     exact absurd this (by decide)
-  simp only [decode_def]
+  unfold decode
   rw [bexp_quiet hf, frac_quiet hf, sign_quiet hf]
   simp only [ha, hne, ite_true, ite_false]
 
@@ -324,7 +324,7 @@ theorem decode_neg (a : Bits f) :
       | .finite s be m => .finite (!s) be m
       | .inf s => .inf (!s)
       | .nan s m => .nan (!s) m := by
-  simp only [decode_def]
+  unfold decode
   rw [bexp_neg, frac_neg, sign_neg]
   split
   · split <;> rfl
@@ -337,7 +337,7 @@ theorem isInf_neg (a : Bits f) : (neg f a).isInf = a.isInf := by
   unfold Bits.isInf; rw [decode_neg]; cases decode a <;> rfl
 
 theorem isNaN_abs (a : Bits f) : (abs f a).isNaN = a.isNaN := by
-  unfold Bits.isNaN; simp only [decode_def]; rw [bexp_abs, frac_abs]
+  unfold Bits.isNaN decode; rw [bexp_abs, frac_abs]
   split
   · split <;> rfl
   · rfl

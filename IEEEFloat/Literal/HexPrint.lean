@@ -249,7 +249,7 @@ theorem toHexNum_frac_value {f : Format} (b : Bits f) :
 
 theorem decode_of_finite {f : Format} {b : Bits f} (h : b.bexp ≠ f.maxBExp) :
     decode b = .finite b.sign b.bexp b.frac := by
-  simp [decode_def, h]
+  simp [decode, h]
 
 /-- The printed magnitude is the exact magnitude of `b`. -/
 theorem toHexNum_magnitude {f : Format} (b : Bits f) (hfin : b.bexp ≠ f.maxBExp) :

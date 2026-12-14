@@ -5,6 +5,9 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat.Format
+meta import Lean.AddDecl
+meta import Lean.Meta.Basic
+meta import Lean.Meta.RecExt
 
 @[expose] public section
 
@@ -285,7 +288,7 @@ theorem decode_def {f : Format} (b : Bits f) : decode b =
     if b.bexp = f.maxBExp then
       (if b.frac = 0 then .inf b.sign else .nan b.sign b.frac)
     else .finite b.sign b.bexp b.frac := by
-  unfold decode
+  delta decode
   by_cases hn : b.bexp = f.maxBExp ∧ b.frac ≠ 0
   · rw [ite_eq_left hn, ite_eq_left hn.1, ite_eq_right hn.2]
   · rw [ite_eq_right hn]
@@ -300,6 +303,22 @@ theorem decode_def {f : Format} (b : Bits f) : decode b =
     · by_cases h1 : b.bexp = f.maxBExp
       · rw [ite_eq_left h1, ite_eq_left h1, ite_eq_left (hn' h1)]
       · rw [ite_eq_right h1, ite_eq_right h1]
+
+/-! The equation lemmas of `decode`.  `decode.eq_1` and `decode.eq_def` are
+the field reading `decode_def`, as before milestone 19, so that `unfold decode`,
+`rw [decode]` and `simp [decode]` give the field reading.  Lean generates
+equation lemmas on demand and uses the ones already in the environment, so
+adding them here, before anything asks for them, keeps the old statements.
+They are proved by `decode_def`.  Tagging `decode` as recursive makes `simp`
+rewrite with `decode.eq_1` instead of unfolding the definition.  The kernel and
+compiled code are unaffected. -/
+open Lean Meta in
+run_meta do
+  let info ← getConstInfo ``decode_def
+  for s in ["eq_1", "eq_def"] do
+    addDecl <| .thmDecl { name := Name.str ``decode s, levelParams := info.levelParams,
+                          type := info.type, value := mkConst ``decode_def }
+  markAsRecursive ``decode
 
 /-- The field reading of an encoding (`decode_def`), which compiled code runs
 in place of `decode` (`decode_eq_decodeFields`): the same value, without the
