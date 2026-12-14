@@ -15,11 +15,12 @@ public import IEEEFloat.CmpPred
 
 `F32.cmpPred p a b` / `F64.cmpPred p a b`: the IEEE 754-2019 §5.11
 comparison `a p b` for every predicate `p : IEEEFloat.CmpPred` (`eq ne lt
-le gt ge`, `unordered ordered`, and `lg ueq ult ule ugt uge`), as `Bool`.
+le gt ge ult ule ugt uge unordered ordered`), as `Bool`.
 It is one `ucomis*` comparison (`cmp`, whose compiled code is the fast
 implementation) followed by the predicate's truth table
 (`IEEEFloat.CmpPred.holds`).  `cmpPredWith signaling` adds the flags of the
-quiet (`ucomis*`) or signalling (`comis*`) form.  The C view's
+quiet (`ucomis*`) or signalling (`comis*`) IEEE operation
+(`CmpPred.ieeeName`; `unordered` and `ordered` are quiet only).  The C view's
 `C.Double.cmpPred` and `C.Single.cmpPred` are the same.
 
 Theorems: `cmpPred_eq_spec` (the predicate defined from the specification's
@@ -42,11 +43,15 @@ predicate false and the others (`ne`, `unordered` and the unordered-or
 predicates) true. -/
 def cmpPred (p : CmpPred) (a b : BitVec 64) : Bool := p.holds (cmp a b)
 
-/-- `cmpPred` with the flags of the quiet (`signaling = false`: `ucomisd`,
-invalid only for a signalling NaN) or signalling (`comisd`, invalid for any
-NaN) form of the predicate (§5.11). -/
+/-- `cmpPred` with flags: the IEEE 754-2019 §5.11 operation
+`p.ieeeName signaling`.  `signaling = false` is the quiet operation
+(`compareQuietEqual`, …; `ucomisd`, invalid only for a signalling NaN),
+`signaling = true` the signalling one (`compareSignalingEqual`, …;
+`comisd`, invalid for any NaN).  `unordered` and `ordered` have only the
+quiet operations `compareQuietUnordered` and `compareQuietOrdered`, so for
+them `signaling` has no effect (`CmpPred.signals`). -/
 def cmpPredWith (signaling : Bool) (p : CmpPred) (a b : BitVec 64) : Bool × Flags :=
-  let r := if signaling then comi a b else ucomi a b
+  let r := if p.signals signaling then comi a b else ucomi a b
   (p.holds r.1, r.2)
 
 /-- **Against the specification**: `cmpPred` is the predicate defined from
@@ -71,10 +76,6 @@ theorem cmpPred_eq_spec (p : CmpPred) (a b : BitVec 64) :
 @[simp] theorem cmpPred_unordered (a b : BitVec 64) : cmpPred .unordered a b = unordered a b := by
   rw [cmpPred_eq_spec]; rfl
 @[simp] theorem cmpPred_ordered (a b : BitVec 64) : cmpPred .ordered a b = !unordered a b := by
-  rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_lg (a b : BitVec 64) : cmpPred .lg a b = (lt a b || lt b a) := by
-  rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ueq (a b : BitVec 64) : cmpPred .ueq a b = (unordered a b || eq a b) := by
   rw [cmpPred_eq_spec]; rfl
 @[simp] theorem cmpPred_ult (a b : BitVec 64) : cmpPred .ult a b = (unordered a b || lt a b) := by
   rw [cmpPred_eq_spec]; rfl
@@ -101,12 +102,14 @@ theorem cmpPred_ge_iff (a b : BitVec 64) :
   rw [cmpPred_eq_spec]; exact CmpPred.spec_ge_iff _ fmt a b
 
 /-- The flag-returning form: the result of `cmpPred`, the flags of the quiet
-or signalling comparison. -/
+or signalling comparison (the quiet one for `unordered` and `ordered`). -/
 theorem cmpPredWith_eq_spec (signaling : Bool) (p : CmpPred) (a b : BitVec 64) :
     cmpPredWith signaling p a b =
-      (CmpPred.spec x86Policy fmt p a b, (IEEEFloat.Spec.compare x86Policy fmt signaling a b).2) := by
+      (CmpPred.spec x86Policy fmt p a b,
+        (IEEEFloat.Spec.compare x86Policy fmt (p.signals signaling) a b).2) := by
   rw [← cmpPred_eq_spec]
-  cases signaling <;> rfl
+  unfold cmpPredWith
+  cases p.signals signaling <;> rfl
 
 theorem cmpPredWith_fst (signaling : Bool) (p : CmpPred) (a b : BitVec 64) :
     (cmpPredWith signaling p a b).1 = cmpPred p a b := by
@@ -122,11 +125,15 @@ predicate false and the others (`ne`, `unordered` and the unordered-or
 predicates) true. -/
 def cmpPred (p : CmpPred) (a b : BitVec 32) : Bool := p.holds (cmp a b)
 
-/-- `cmpPred` with the flags of the quiet (`signaling = false`: `ucomiss`,
-invalid only for a signalling NaN) or signalling (`comiss`, invalid for any
-NaN) form of the predicate (§5.11). -/
+/-- `cmpPred` with flags: the IEEE 754-2019 §5.11 operation
+`p.ieeeName signaling`.  `signaling = false` is the quiet operation
+(`compareQuietEqual`, …; `ucomiss`, invalid only for a signalling NaN),
+`signaling = true` the signalling one (`compareSignalingEqual`, …;
+`comiss`, invalid for any NaN).  `unordered` and `ordered` have only the
+quiet operations `compareQuietUnordered` and `compareQuietOrdered`, so for
+them `signaling` has no effect (`CmpPred.signals`). -/
 def cmpPredWith (signaling : Bool) (p : CmpPred) (a b : BitVec 32) : Bool × Flags :=
-  let r := if signaling then comi a b else ucomi a b
+  let r := if p.signals signaling then comi a b else ucomi a b
   (p.holds r.1, r.2)
 
 /-- **Against the specification**: `cmpPred` is the predicate defined from
@@ -151,10 +158,6 @@ theorem cmpPred_eq_spec (p : CmpPred) (a b : BitVec 32) :
 @[simp] theorem cmpPred_unordered (a b : BitVec 32) : cmpPred .unordered a b = unordered a b := by
   rw [cmpPred_eq_spec]; rfl
 @[simp] theorem cmpPred_ordered (a b : BitVec 32) : cmpPred .ordered a b = !unordered a b := by
-  rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_lg (a b : BitVec 32) : cmpPred .lg a b = (lt a b || lt b a) := by
-  rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ueq (a b : BitVec 32) : cmpPred .ueq a b = (unordered a b || eq a b) := by
   rw [cmpPred_eq_spec]; rfl
 @[simp] theorem cmpPred_ult (a b : BitVec 32) : cmpPred .ult a b = (unordered a b || lt a b) := by
   rw [cmpPred_eq_spec]; rfl
@@ -181,12 +184,14 @@ theorem cmpPred_ge_iff (a b : BitVec 32) :
   rw [cmpPred_eq_spec]; exact CmpPred.spec_ge_iff _ fmt a b
 
 /-- The flag-returning form: the result of `cmpPred`, the flags of the quiet
-or signalling comparison. -/
+or signalling comparison (the quiet one for `unordered` and `ordered`). -/
 theorem cmpPredWith_eq_spec (signaling : Bool) (p : CmpPred) (a b : BitVec 32) :
     cmpPredWith signaling p a b =
-      (CmpPred.spec x86Policy fmt p a b, (IEEEFloat.Spec.compare x86Policy fmt signaling a b).2) := by
+      (CmpPred.spec x86Policy fmt p a b,
+        (IEEEFloat.Spec.compare x86Policy fmt (p.signals signaling) a b).2) := by
   rw [← cmpPred_eq_spec]
-  cases signaling <;> rfl
+  unfold cmpPredWith
+  cases p.signals signaling <;> rfl
 
 theorem cmpPredWith_fst (signaling : Bool) (p : CmpPred) (a b : BitVec 32) :
     (cmpPredWith signaling p a b).1 = cmpPred p a b := by

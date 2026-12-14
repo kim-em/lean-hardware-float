@@ -15,13 +15,14 @@ public import IEEEFloat.CmpPred
 
 `F16.cmpPred p a b`, `F32.cmpPred p a b`, `F64.cmpPred p a b`: the IEEE
 754-2019 §5.11 comparison `a p b` for every predicate `p :
-IEEEFloat.CmpPred` (`eq ne lt le gt ge`, `unordered ordered`, and `lg ueq
-ult ule ugt uge`), as `Bool`, in the default environment (FPCR = 0).  It is
+IEEEFloat.CmpPred` (`eq ne lt le gt ge ult ule ugt uge unordered
+ordered`), as `Bool`, in the default environment (FPCR = 0).  It is
 one `fcmp` (`cmp`, whose compiled code is the fast implementation), its
 `NZCV` decoded (`cmpOfNZCV`), then the predicate's truth table
 (`IEEEFloat.CmpPred.holds`).  `cmpPredWith env signaling` works in any
 environment and adds the flags of the quiet (`fcmp`) or signalling
-(`fcmpe`) form.  The C view's `C.Double.cmpPred` and `C.Single.cmpPred` are
+(`fcmpe`) IEEE operation (`CmpPred.ieeeName`; `unordered` and `ordered` are
+quiet only).  The C view's `C.Double.cmpPred` and `C.Single.cmpPred` are
 `F64.cmpPred` and `F32.cmpPred`.
 
 Theorems: `cmpPred_eq_spec` (the predicate defined from the specification's
@@ -51,23 +52,29 @@ truth table.  NaN operands make every ordered predicate false and the others
 (`ne`, `unordered` and the unordered-or predicates) true. -/
 def cmpPred (p : CmpPred) (a b : BitVec 16) : Bool := p.holds (cmpOfNZCV (cmp a b))
 
-/-- `cmpPred` in the environment `env`, with the flags of the quiet
-(`signaling = false`: `fcmp`, invalid only for a signalling NaN) or
-signalling (`fcmpe`, invalid for any NaN) form of the predicate (§5.11). -/
+/-- `cmpPred` in the environment `env`, with flags: the IEEE 754-2019
+§5.11 operation `p.ieeeName signaling`.  `signaling = false` is the quiet
+operation (`compareQuietEqual`, …; `fcmp`, invalid only for a signalling
+NaN), `signaling = true` the signalling one (`compareSignalingEqual`, …;
+`fcmpe`, invalid for any NaN).  `unordered` and `ordered` have only the
+quiet operations `compareQuietUnordered` and `compareQuietOrdered`, so for
+them `signaling` has no effect (`CmpPred.signals`). -/
 def cmpPredWith (env : Env) (signaling : Bool) (p : CmpPred) (a b : BitVec 16) : Bool × Flags :=
-  let r := if signaling then cmpeWith env a b else cmpWith env a b
+  let r := if p.signals signaling then cmpeWith env a b else cmpWith env a b
   (p.holds (cmpOfNZCV r.1), r.2)
 
 /-- **Against the specification**: `cmpPredWith env` is the predicate
 defined from `Spec.eq`, `Spec.lt`, `Spec.le` and `Spec.unordered` at the A64
-policy (`CmpPred.spec`), with the flags of `IEEEFloat.Spec.compare`. -/
+policy (`CmpPred.spec`), with the flags of `IEEEFloat.Spec.compare` (quiet
+for `unordered` and `ordered`). -/
 theorem cmpPredWith_eq_spec (env : Env) (signaling : Bool) (p : CmpPred) (a b : BitVec 16) :
     cmpPredWith env signaling p a b =
       (CmpPred.spec (aarch64Policy env) fmt p a b,
-        (IEEEFloat.Spec.compare (aarch64Policy env) fmt signaling a b).2) := by
+        (IEEEFloat.Spec.compare (aarch64Policy env) fmt (p.signals signaling) a b).2) := by
   rw [CmpPred.spec_eq_holds (aarch64Policy env) fmt p a b,
-    ← CmpPred.compare_fst (aarch64Policy env) fmt signaling a b]
-  cases signaling <;>
+    ← CmpPred.compare_fst (aarch64Policy env) fmt (p.signals signaling) a b]
+  unfold cmpPredWith
+  cases p.signals signaling <;>
     exact Prod.ext (congrArg p.holds (cmpOfNZCV_nzcv _)) rfl
 
 theorem cmpPred_eq_spec (p : CmpPred) (a b : BitVec 16) :
@@ -89,10 +96,6 @@ theorem cmpPred_eq_spec (p : CmpPred) (a b : BitVec 16) :
 @[simp] theorem cmpPred_unordered (a b : BitVec 16) : cmpPred .unordered a b = unordered a b := by
   rw [cmpPred_eq_spec]; rfl
 @[simp] theorem cmpPred_ordered (a b : BitVec 16) : cmpPred .ordered a b = !unordered a b := by
-  rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_lg (a b : BitVec 16) : cmpPred .lg a b = (lt a b || lt b a) := by
-  rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ueq (a b : BitVec 16) : cmpPred .ueq a b = (unordered a b || eq a b) := by
   rw [cmpPred_eq_spec]; rfl
 @[simp] theorem cmpPred_ult (a b : BitVec 16) : cmpPred .ult a b = (unordered a b || lt a b) := by
   rw [cmpPred_eq_spec]; rfl
@@ -133,23 +136,29 @@ truth table.  NaN operands make every ordered predicate false and the others
 (`ne`, `unordered` and the unordered-or predicates) true. -/
 def cmpPred (p : CmpPred) (a b : BitVec 32) : Bool := p.holds (cmpOfNZCV (cmp a b))
 
-/-- `cmpPred` in the environment `env`, with the flags of the quiet
-(`signaling = false`: `fcmp`, invalid only for a signalling NaN) or
-signalling (`fcmpe`, invalid for any NaN) form of the predicate (§5.11). -/
+/-- `cmpPred` in the environment `env`, with flags: the IEEE 754-2019
+§5.11 operation `p.ieeeName signaling`.  `signaling = false` is the quiet
+operation (`compareQuietEqual`, …; `fcmp`, invalid only for a signalling
+NaN), `signaling = true` the signalling one (`compareSignalingEqual`, …;
+`fcmpe`, invalid for any NaN).  `unordered` and `ordered` have only the
+quiet operations `compareQuietUnordered` and `compareQuietOrdered`, so for
+them `signaling` has no effect (`CmpPred.signals`). -/
 def cmpPredWith (env : Env) (signaling : Bool) (p : CmpPred) (a b : BitVec 32) : Bool × Flags :=
-  let r := if signaling then cmpeWith env a b else cmpWith env a b
+  let r := if p.signals signaling then cmpeWith env a b else cmpWith env a b
   (p.holds (cmpOfNZCV r.1), r.2)
 
 /-- **Against the specification**: `cmpPredWith env` is the predicate
 defined from `Spec.eq`, `Spec.lt`, `Spec.le` and `Spec.unordered` at the A64
-policy (`CmpPred.spec`), with the flags of `IEEEFloat.Spec.compare`. -/
+policy (`CmpPred.spec`), with the flags of `IEEEFloat.Spec.compare` (quiet
+for `unordered` and `ordered`). -/
 theorem cmpPredWith_eq_spec (env : Env) (signaling : Bool) (p : CmpPred) (a b : BitVec 32) :
     cmpPredWith env signaling p a b =
       (CmpPred.spec (aarch64Policy env) fmt p a b,
-        (IEEEFloat.Spec.compare (aarch64Policy env) fmt signaling a b).2) := by
+        (IEEEFloat.Spec.compare (aarch64Policy env) fmt (p.signals signaling) a b).2) := by
   rw [CmpPred.spec_eq_holds (aarch64Policy env) fmt p a b,
-    ← CmpPred.compare_fst (aarch64Policy env) fmt signaling a b]
-  cases signaling <;>
+    ← CmpPred.compare_fst (aarch64Policy env) fmt (p.signals signaling) a b]
+  unfold cmpPredWith
+  cases p.signals signaling <;>
     exact Prod.ext (congrArg p.holds (cmpOfNZCV_nzcv _)) rfl
 
 theorem cmpPred_eq_spec (p : CmpPred) (a b : BitVec 32) :
@@ -171,10 +180,6 @@ theorem cmpPred_eq_spec (p : CmpPred) (a b : BitVec 32) :
 @[simp] theorem cmpPred_unordered (a b : BitVec 32) : cmpPred .unordered a b = unordered a b := by
   rw [cmpPred_eq_spec]; rfl
 @[simp] theorem cmpPred_ordered (a b : BitVec 32) : cmpPred .ordered a b = !unordered a b := by
-  rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_lg (a b : BitVec 32) : cmpPred .lg a b = (lt a b || lt b a) := by
-  rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ueq (a b : BitVec 32) : cmpPred .ueq a b = (unordered a b || eq a b) := by
   rw [cmpPred_eq_spec]; rfl
 @[simp] theorem cmpPred_ult (a b : BitVec 32) : cmpPred .ult a b = (unordered a b || lt a b) := by
   rw [cmpPred_eq_spec]; rfl
@@ -215,23 +220,29 @@ truth table.  NaN operands make every ordered predicate false and the others
 (`ne`, `unordered` and the unordered-or predicates) true. -/
 def cmpPred (p : CmpPred) (a b : BitVec 64) : Bool := p.holds (cmpOfNZCV (cmp a b))
 
-/-- `cmpPred` in the environment `env`, with the flags of the quiet
-(`signaling = false`: `fcmp`, invalid only for a signalling NaN) or
-signalling (`fcmpe`, invalid for any NaN) form of the predicate (§5.11). -/
+/-- `cmpPred` in the environment `env`, with flags: the IEEE 754-2019
+§5.11 operation `p.ieeeName signaling`.  `signaling = false` is the quiet
+operation (`compareQuietEqual`, …; `fcmp`, invalid only for a signalling
+NaN), `signaling = true` the signalling one (`compareSignalingEqual`, …;
+`fcmpe`, invalid for any NaN).  `unordered` and `ordered` have only the
+quiet operations `compareQuietUnordered` and `compareQuietOrdered`, so for
+them `signaling` has no effect (`CmpPred.signals`). -/
 def cmpPredWith (env : Env) (signaling : Bool) (p : CmpPred) (a b : BitVec 64) : Bool × Flags :=
-  let r := if signaling then cmpeWith env a b else cmpWith env a b
+  let r := if p.signals signaling then cmpeWith env a b else cmpWith env a b
   (p.holds (cmpOfNZCV r.1), r.2)
 
 /-- **Against the specification**: `cmpPredWith env` is the predicate
 defined from `Spec.eq`, `Spec.lt`, `Spec.le` and `Spec.unordered` at the A64
-policy (`CmpPred.spec`), with the flags of `IEEEFloat.Spec.compare`. -/
+policy (`CmpPred.spec`), with the flags of `IEEEFloat.Spec.compare` (quiet
+for `unordered` and `ordered`). -/
 theorem cmpPredWith_eq_spec (env : Env) (signaling : Bool) (p : CmpPred) (a b : BitVec 64) :
     cmpPredWith env signaling p a b =
       (CmpPred.spec (aarch64Policy env) fmt p a b,
-        (IEEEFloat.Spec.compare (aarch64Policy env) fmt signaling a b).2) := by
+        (IEEEFloat.Spec.compare (aarch64Policy env) fmt (p.signals signaling) a b).2) := by
   rw [CmpPred.spec_eq_holds (aarch64Policy env) fmt p a b,
-    ← CmpPred.compare_fst (aarch64Policy env) fmt signaling a b]
-  cases signaling <;>
+    ← CmpPred.compare_fst (aarch64Policy env) fmt (p.signals signaling) a b]
+  unfold cmpPredWith
+  cases p.signals signaling <;>
     exact Prod.ext (congrArg p.holds (cmpOfNZCV_nzcv _)) rfl
 
 theorem cmpPred_eq_spec (p : CmpPred) (a b : BitVec 64) :
@@ -253,10 +264,6 @@ theorem cmpPred_eq_spec (p : CmpPred) (a b : BitVec 64) :
 @[simp] theorem cmpPred_unordered (a b : BitVec 64) : cmpPred .unordered a b = unordered a b := by
   rw [cmpPred_eq_spec]; rfl
 @[simp] theorem cmpPred_ordered (a b : BitVec 64) : cmpPred .ordered a b = !unordered a b := by
-  rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_lg (a b : BitVec 64) : cmpPred .lg a b = (lt a b || lt b a) := by
-  rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ueq (a b : BitVec 64) : cmpPred .ueq a b = (unordered a b || eq a b) := by
   rw [cmpPred_eq_spec]; rfl
 @[simp] theorem cmpPred_ult (a b : BitVec 64) : cmpPred .ult a b = (unordered a b || lt a b) := by
   rw [cmpPred_eq_spec]; rfl

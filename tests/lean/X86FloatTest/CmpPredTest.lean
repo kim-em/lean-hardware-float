@@ -15,7 +15,8 @@ compiled, and `decide +kernel`), and, in `lake test` (block `cmppred`), the
 compiled `cmpPred` and `cmpPredWith` on every pair of the edge-case corpus
 and every predicate against `IEEEFloat.CmpPred.spec` (defined from the
 specification's `Spec.eq`/`lt`/`le`/`unordered`, which have no `@[csimp]`
-hook) and the flags of `IEEEFloat.Spec.compare`.
+hook) and the flags of `IEEEFloat.Spec.compare` (quiet for `unordered` and
+`ordered`, which §5.11 defines only in the quiet form).
 -/
 
 namespace X86FloatTest.CmpPredTest
@@ -23,29 +24,29 @@ namespace X86FloatTest.CmpPredTest
 open IEEEFloat
 
 def preds : List CmpPred :=
-  [.eq, .ne, .lt, .le, .gt, .ge, .unordered, .ordered, .lg, .ueq, .ult, .ule, .ugt, .uge]
+  [.eq, .ne, .lt, .le, .gt, .ge, .ult, .ule, .ugt, .uge, .unordered, .ordered]
 
 /-- The predicates that hold, as a string, for display. -/
 def holding (g : CmpPred → Bool) : String := toString ((preds.filter g).map reprStr)
 
 /-! ## Known answers -/
 
--- 1 < 2 (binary64): `lt le ne ordered lg ult ule`
+-- 1 < 2 (binary64): `ne lt le ult ule ordered`
 #guard (preds.filter (X86Float.F64.cmpPred · 0x3FF0000000000000#64 0x4000000000000000#64)) ==
-  [.ne, .lt, .le, .ordered, .lg, .ult, .ule]
+  [.ne, .lt, .le, .ult, .ule, .ordered]
 -- NaN against 1: every ordered predicate false, `ne` and the unordered-or ones true
 #guard (preds.filter (X86Float.F64.cmpPred · 0x7FF8000000000000#64 0x3FF0000000000000#64)) ==
-  [.ne, .unordered, .ueq, .ult, .ule, .ugt, .uge]
+  [.ne, .ult, .ule, .ugt, .uge, .unordered]
 #guard (preds.filter (AArch64Float.F64.cmpPred · 0x3FF0000000000000#64 0x7FF0000000000001#64)) ==
-  [.ne, .unordered, .ueq, .ult, .ule, .ugt, .uge]
+  [.ne, .ult, .ule, .ugt, .uge, .unordered]
 -- -0 = +0
 #guard (preds.filter (AArch64Float.F32.cmpPred · 0x80000000#32 0#32)) ==
-  [.eq, .le, .ge, .ordered, .ueq, .ule, .uge]
+  [.eq, .le, .ge, .ule, .uge, .ordered]
 #guard (preds.filter (X86Float.F32.cmpPred · 0x80000000#32 0#32)) ==
-  [.eq, .le, .ge, .ordered, .ueq, .ule, .uge]
+  [.eq, .le, .ge, .ule, .uge, .ordered]
 -- +∞ > max finite (binary16)
 #guard (preds.filter (AArch64Float.F16.cmpPred · 0x7C00#16 0x7BFF#16)) ==
-  [.ne, .gt, .ge, .ordered, .lg, .ugt, .uge]
+  [.ne, .gt, .ge, .ugt, .uge, .ordered]
 -- `!(a >= b)` is `ult`, not `lt`
 #guard AArch64Float.C.Double.cmpPred .ult 0x7FF8000000000000#64 0#64
 #guard !AArch64Float.C.Double.cmpPred .lt 0x7FF8000000000000#64 0#64
@@ -55,12 +56,26 @@ def holding (g : CmpPred → Bool) : String := toString ((preds.filter g).map re
 #guard (X86Float.F64.cmpPredWith true .lt 0x7FF8000000000000#64 0#64).2.invalid
 #guard (AArch64Float.F32.cmpPredWith AArch64Float.Env.default false .eq 0x7F800001#32 0#32).2.invalid
 #guard !(AArch64Float.F32.cmpPredWith AArch64Float.Env.default false .eq 0x7FC00000#32 0#32).2.invalid
+-- `unordered` and `ordered` are quiet only (compareQuietUnordered, compareQuietOrdered):
+-- the signalling choice does not raise invalid for a quiet NaN
+#guard X86Float.F64.cmpPredWith true .unordered 0x7FF8000000000000#64 0#64 == (true, {})
+#guard !(AArch64Float.F64.cmpPredWith AArch64Float.Env.default true .ordered
+  0x7FF8000000000000#64 0#64).2.invalid
+#guard (AArch64Float.F64.cmpPredWith AArch64Float.Env.default true .eq
+  0x7FF8000000000000#64 0#64).2.invalid
+-- the IEEE operation names
+#guard CmpPred.ieeeName .lt true == "compareSignalingLess"
+#guard CmpPred.ieeeName .ule false == "compareQuietNotGreater"
+#guard CmpPred.ieeeName .ult true == "compareSignalingLessUnordered"
+#guard CmpPred.ieeeName .unordered true == "compareQuietUnordered"
+#guard CmpPred.ieeeName .ordered false == "compareQuietOrdered"
+#guard (preds.flatMap fun p => [p.ieeeName false, p.ieeeName true]).eraseDups.length == 22
 -- under FZ a subnormal compares equal to zero
 #guard (AArch64Float.F32.cmpPredWith { fz := true } false .eq 1#32 0#32).1
 #guard !AArch64Float.F32.cmpPred .eq 1#32 0#32
 
 example : X86Float.F64.cmpPred .uge 0x7FF8000000000000#64 0#64 = true := by decide +kernel
-example : AArch64Float.F16.cmpPred .lg 0x3C00#16 0x3C00#16 = false := by decide +kernel
+example : AArch64Float.F16.cmpPred .ne 0x3C00#16 0x3C00#16 = false := by decide +kernel
 
 /-! ## Against the specification, compiled -/
 
@@ -79,7 +94,9 @@ def checkFmt {w : Nat} (name : String) (f : Format) (P : Policy) (xs : List UInt
         let want := CmpPred.spec P f p (cast a) (cast b)
         for s in [false, true] do
           checked := checked + 1
-          let wantFl := (IEEEFloat.Spec.compare P f s (cast a) (cast b)).2
+          -- §5.11 has only quiet `unordered` and `ordered`
+          let s' := s && p != .unordered && p != .ordered
+          let wantFl := (IEEEFloat.Spec.compare P f s' (cast a) (cast b)).2
           if api p a b != want || apiWith s p a b != (want, wantFl) then
             bad := bad + 1
             if bad ≤ 5 then

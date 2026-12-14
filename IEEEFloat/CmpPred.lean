@@ -12,40 +12,42 @@ public import IEEEFloat.Theory.Compare
 /-!
 # Comparison predicates (IEEE 754-2019 §5.11)
 
-A comparison as an operator and a predicate: `CmpPred` names the predicates
-of §5.11, `CmpPred.holds p c` says whether `p` holds of two operands whose
-relation is `c` (exactly one of less, equal, greater, unordered; §5.11's
-truth table), and `CmpPred.spec P f p a b` is the predicate under a policy,
-defined from the specification's comparisons `Spec.eq`, `Spec.lt`,
-`Spec.le` and `Spec.unordered`.
+A comparison as an operator and a predicate: `CmpPred` names the twelve
+predicates of §5.11 (Tables 5.1 to 5.3), `CmpPred.holds p c` says whether
+`p` holds of two operands whose relation is `c` (exactly one of less, equal,
+greater, unordered; Table 5.1's truth table), and `CmpPred.spec P f p a b`
+is the predicate under a policy, defined from the specification's
+comparisons `Spec.eq`, `Spec.lt`, `Spec.le` and `Spec.unordered`.
 
-The predicates:
+§5.11 defines 22 comparison operations: a quiet and a signalling form of
+each of the first ten predicates below, and only a quiet form of
+`unordered` and `ordered`.  A quiet operation signals invalid only for a
+signalling NaN operand, a signalling one for any NaN operand; those are the
+flags of `Spec.compare P f signaling`, which the architecture layers'
+flag-returning forms (`cmpPredWith`) report.  The IEEE operation of a
+predicate and a signalling choice is `CmpPred.ieeeName`:
 
-| `CmpPred` | §5.11 | holds when |
-|-----------|-------|------------|
-| `eq`        | `=`   | equal |
-| `ne`        | `?<>`, `NOT(=)` | less, greater or unordered |
-| `lt`        | `<`   | less |
-| `le`        | `<=`  | less or equal |
-| `gt`        | `>`   | greater |
-| `ge`        | `>=`  | greater or equal |
-| `unordered` | `?`   | unordered |
-| `ordered`   | `<=>`, `NOT(?)` | less, equal or greater |
-| `lg`        | `<>`  | less or greater |
-| `ueq`       | `?=`  | unordered or equal |
-| `ult`       | `?<`, `NOT(>=)` | unordered or less |
-| `ule`       | `?<=`, `NOT(>)` | unordered, less or equal |
-| `ugt`       | `?>`, `NOT(<=)` | unordered or greater |
-| `uge`       | `?>=`, `NOT(<)` | unordered, greater or equal |
+| `CmpPred` | §5.11 | holds when | quiet operation | signalling operation |
+|-----------|-------|------------|-----------------|----------------------|
+| `eq`        | `=`   | equal | `compareQuietEqual` | `compareSignalingEqual` |
+| `ne`        | `?<>`, `NOT(=)` | less, greater or unordered | `compareQuietNotEqual` | `compareSignalingNotEqual` |
+| `lt`        | `<`   | less | `compareQuietLess` | `compareSignalingLess` |
+| `le`        | `<=`  | less or equal | `compareQuietLessEqual` | `compareSignalingLessEqual` |
+| `gt`        | `>`   | greater | `compareQuietGreater` | `compareSignalingGreater` |
+| `ge`        | `>=`  | greater or equal | `compareQuietGreaterEqual` | `compareSignalingGreaterEqual` |
+| `ult`       | `?<`, `NOT(>=)` | unordered or less | `compareQuietLessUnordered` | `compareSignalingLessUnordered` |
+| `ule`       | `?<=`, `NOT(>)` | unordered, less or equal | `compareQuietNotGreater` | `compareSignalingNotGreater` |
+| `ugt`       | `?>`, `NOT(<=)` | unordered or greater | `compareQuietGreaterUnordered` | `compareSignalingGreaterUnordered` |
+| `uge`       | `?>=`, `NOT(<)` | unordered, greater or equal | `compareQuietNotLess` | `compareSignalingNotLess` |
+| `unordered` | `?`   | unordered | `compareQuietUnordered` | none |
+| `ordered`   | `<=>`, `NOT(?)` | less, equal or greater | `compareQuietOrdered` | none |
 
 A NaN operand makes the operands unordered, so it makes every *ordered*
-predicate (`eq lt le gt ge ordered lg`, `CmpPred.isOrdered`) false and every
-other one (`ne unordered ueq ult ule ugt uge`) true (`holds_unordered`).
-
-The predicate decides only the result.  §5.11 also gives each predicate a
-quiet form (invalid only for a signalling NaN) and a signalling form
-(invalid for any NaN); those are the flags of `Spec.compare P f signaling`,
-which the architecture layers' flag-returning forms report.
+predicate (`eq lt le gt ge ordered`, `CmpPred.isOrdered`) false and every
+other one (`ne unordered ult ule ugt uge`) true (`holds_unordered`).
+`unordered` and `ordered` have no signalling form (`hasSignaling`): a
+flag-returning comparison given the signalling choice for them gives the
+flags of the quiet operation (`signals`).
 -/
 
 namespace IEEEFloat
@@ -54,7 +56,8 @@ namespace IEEEFloat
 documentation for the table). -/
 inductive CmpPred where
   | eq | ne | lt | le | gt | ge
-  | unordered | ordered | lg | ueq | ult | ule | ugt | uge
+  | ult | ule | ugt | uge
+  | unordered | ordered
 deriving DecidableEq, Repr, Inhabited
 
 namespace CmpPred
@@ -63,19 +66,19 @@ open Spec (Cmp)
 
 /-- Does `p` hold of operands that compare less? -/
 def onLt : CmpPred → Bool
-  | .ne | .lt | .le | .ordered | .lg | .ult | .ule => true
+  | .ne | .lt | .le | .ordered | .ult | .ule => true
   | _ => false
 /-- Does `p` hold of operands that compare equal? -/
 def onEq : CmpPred → Bool
-  | .eq | .le | .ge | .ordered | .ueq | .ule | .uge => true
+  | .eq | .le | .ge | .ordered | .ule | .uge => true
   | _ => false
 /-- Does `p` hold of operands that compare greater? -/
 def onGt : CmpPred → Bool
-  | .ne | .gt | .ge | .ordered | .lg | .ugt | .uge => true
+  | .ne | .gt | .ge | .ordered | .ugt | .uge => true
   | _ => false
 /-- Does `p` hold of unordered operands? -/
 def onUnordered : CmpPred → Bool
-  | .ne | .unordered | .ueq | .ult | .ule | .ugt | .uge => true
+  | .ne | .unordered | .ult | .ule | .ugt | .uge => true
   | _ => false
 
 /-- Does `p` hold of operands in the relation `c`? (§5.11's truth table.) -/
@@ -87,7 +90,7 @@ def holds (p : CmpPred) : Cmp → Bool
 
 /-- The ordered predicates, false when the operands are unordered. -/
 def isOrdered : CmpPred → Bool
-  | .eq | .lt | .le | .gt | .ge | .ordered | .lg => true
+  | .eq | .lt | .le | .gt | .ge | .ordered => true
   | _ => false
 
 /-- The negation (`NOT(p)` in §5.11). -/
@@ -98,7 +101,29 @@ def not : CmpPred → CmpPred
   | .gt => .ule | .ule => .gt
   | .ge => .ult | .ult => .ge
   | .unordered => .ordered | .ordered => .unordered
-  | .lg => .ueq | .ueq => .lg
+
+/-- Does §5.11 define a signalling form of `p`?  All but `unordered` and
+`ordered`, which have only the quiet form. -/
+def hasSignaling : CmpPred → Bool
+  | .unordered | .ordered => false
+  | _ => true
+
+/-- The signalling choice a flag-returning comparison makes for `p` when
+asked for `signaling`: the signalling form where §5.11 defines one, the
+quiet form otherwise. -/
+def signals (p : CmpPred) (signaling : Bool) : Bool := signaling && p.hasSignaling
+
+/-- The IEEE 754-2019 §5.11 operation that a flag-returning comparison
+computes for `p` and the signalling choice `signaling` (after `signals`). -/
+def ieeeName (p : CmpPred) (signaling : Bool) : String :=
+  let q := if p.signals signaling then "compareSignaling" else "compareQuiet"
+  q ++ match p with
+    | .eq => "Equal" | .ne => "NotEqual"
+    | .lt => "Less" | .le => "LessEqual"
+    | .gt => "Greater" | .ge => "GreaterEqual"
+    | .ult => "LessUnordered" | .ule => "NotGreater"
+    | .ugt => "GreaterUnordered" | .uge => "NotLess"
+    | .unordered => "Unordered" | .ordered => "Ordered"
 
 /-- The predicate with its operands exchanged (`a < b` is `b > a`). -/
 def swap : CmpPred → CmpPred
@@ -117,6 +142,12 @@ theorem holds_not (p : CmpPred) (c : Cmp) : p.not.holds c = !p.holds c := by
 
 theorem holds_swap (p : CmpPred) (c : Cmp) : p.swap.holds c.swap = p.holds c := by
   cases p <;> cases c <;> rfl
+
+theorem signals_of_hasSignaling {p : CmpPred} (h : p.hasSignaling = true) (s : Bool) :
+    p.signals s = s := by
+  simp [signals, h]
+
+theorem signals_false (p : CmpPred) : p.signals false = false := rfl
 
 theorem not_not (p : CmpPred) : p.not.not = p := by cases p <;> rfl
 theorem swap_swap (p : CmpPred) : p.swap.swap = p := by cases p <;> rfl
@@ -139,8 +170,6 @@ def spec (p : CmpPred) (a b : Bits f) : Bool :=
   | .ge => le b a
   | .unordered => un a b
   | .ordered => !un a b
-  | .lg => lt a b || lt b a
-  | .ueq => un a b || eq a b
   | .ult => un a b || lt a b
   | .ule => un a b || le a b
   | .ugt => un a b || lt b a

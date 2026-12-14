@@ -247,27 +247,48 @@ Every operation first applies the NaN rules (§4). After that:
   `unordered` (quiet), each defined from `cmp`.
 - **Comparison with a predicate argument** (API layer, `IEEEFloat/CmpPred.lean`,
   `X86Float/CmpPred.lean`, `AArch64Float/CmpPred.lean`; not a specification
-  definition). `IEEEFloat.CmpPred` names the 14 predicates of IEEE 754-2019
-  §5.11: `eq` (`=`), `ne` (`?<>`), `lt le gt ge`, `unordered` (`?`),
-  `ordered` (`<=>`), `lg` (`<>`), `ueq` (`?=`), `ult` (`?<`), `ule` (`?<=`),
-  `ugt` (`?>`), `uge` (`?>=`). `CmpPred.holds p c` is the truth table on the
-  four-way result; unordered operands make the ordered predicates
-  (`eq lt le gt ge ordered lg`) false and the others true
-  (`holds_unordered`). `CmpPred.spec P f p a b` is the predicate defined from
-  `Spec.eq`, `Spec.lt`, `Spec.le` and `Spec.unordered` (for example `ge a b`
-  is `le b a` and `ult a b` is `unordered a b || lt a b`), and
-  `spec_eq_holds` shows it is `holds` of the relation `Spec.compare` computes.
+  definition). `IEEEFloat.CmpPred` names the 12 predicates of IEEE 754-2019
+  §5.11 (Tables 5.1 to 5.3). With the signalling choice of the
+  flag-returning forms they give the 22 comparison operations of §5.11
+  (`CmpPred.ieeeName p signaling`):
+
+  | `CmpPred` | §5.11 | quiet (`signaling = false`) | signalling (`signaling = true`) |
+  |---|---|---|---|
+  | `eq` | `=` | `compareQuietEqual` | `compareSignalingEqual` |
+  | `ne` | `?<>`, `NOT(=)` | `compareQuietNotEqual` | `compareSignalingNotEqual` |
+  | `lt` | `<` | `compareQuietLess` | `compareSignalingLess` |
+  | `le` | `<=` | `compareQuietLessEqual` | `compareSignalingLessEqual` |
+  | `gt` | `>` | `compareQuietGreater` | `compareSignalingGreater` |
+  | `ge` | `>=` | `compareQuietGreaterEqual` | `compareSignalingGreaterEqual` |
+  | `ult` | `?<`, `NOT(>=)` | `compareQuietLessUnordered` | `compareSignalingLessUnordered` |
+  | `ule` | `?<=`, `NOT(>)` | `compareQuietNotGreater` | `compareSignalingNotGreater` |
+  | `ugt` | `?>`, `NOT(<=)` | `compareQuietGreaterUnordered` | `compareSignalingGreaterUnordered` |
+  | `uge` | `?>=`, `NOT(<)` | `compareQuietNotLess` | `compareSignalingNotLess` |
+  | `unordered` | `?` | `compareQuietUnordered` | (none; the quiet operation) |
+  | `ordered` | `<=>`, `NOT(?)` | `compareQuietOrdered` | (none; the quiet operation) |
+
+  `CmpPred.holds p c` is the truth table on the four-way result; unordered
+  operands make the ordered predicates (`eq lt le gt ge ordered`) false and
+  the others true (`holds_unordered`). `CmpPred.spec P f p a b` is the
+  predicate defined from `Spec.eq`, `Spec.lt`, `Spec.le` and
+  `Spec.unordered` (for example `ge a b` is `le b a` and `ult a b` is
+  `unordered a b || lt a b`), and `spec_eq_holds` shows it is `holds` of the
+  relation `Spec.compare` computes.
   `F32/F64.cmpPred p a b` (x86, also `C.Double/C.Single.cmpPred`) and
   `F16/F32/F64.cmpPred p a b` (A64, default environment; also the C view)
   are one `cmp` and the table, proved equal to `CmpPred.spec` at the
   architecture's policy (`cmpPred_eq_spec`), with one equation per
   predicate (`cmpPred_eq` … `cmpPred_uge`), `cmpPred_of_isNaN`,
-  `cmpPred_not`, `cmpPred_swap` and `cmpPred_ge_iff`. §5.11 gives each
-  predicate a quiet and a signalling form, which differ only in the flags:
+  `cmpPred_not`, `cmpPred_swap` and `cmpPred_ge_iff`. The quiet and
+  signalling operations differ only in the flags:
   `cmpPredWith signaling p a b` returns the result with the flags of
-  `ucomi` (`signaling = false`) or `comi` (x86), or of `fcmp`/`fcmpe` in an
-  environment `env` (A64, `cmpPredWith env signaling`); `cmpPredWith_eq_spec`
-  states it as `CmpPred.spec` and the flags of `Spec.compare P f signaling`.
+  `ucomi` (quiet) or `comi` (signalling) on x86, or of `fcmp`/`fcmpe` in an
+  environment `env` on A64 (`cmpPredWith env signaling`). For `unordered`
+  and `ordered`, which §5.11 defines only in the quiet form, `signaling` has
+  no effect: the flags are those of the quiet operation
+  (`CmpPred.signals p signaling = signaling && p.hasSignaling`).
+  `cmpPredWith_eq_spec` states it as `CmpPred.spec` and the flags of
+  `Spec.compare P f (p.signals signaling)`.
 
 ### `min`, `max`
 - `minss a b` returns `a` if `a < b` (`cmp = lt`), else `b`. So if either

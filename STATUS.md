@@ -36,8 +36,9 @@ Non-module files may import it as before.
     classification;
   - `cmpPred p a b` and `cmpPredWith signaling p a b` (issue #38,
     `X86Float/CmpPred.lean`): the IEEE 754-2019 §5.11 comparison for a
-    predicate `p : IEEEFloat.CmpPred` (`eq ne lt le gt ge unordered ordered
-    lg ueq ult ule ugt uge`), also `C.Double/C.Single.cmpPred`; see the
+    predicate `p : IEEEFloat.CmpPred` (`eq ne lt le gt ge ult ule ugt uge
+    unordered ordered`; with the signalling choice, the 22 operations of
+    §5.11, `CmpPred.ieeeName`), also `C.Double/C.Single.cmpPred`; see the
     AArch64 entry below for the theorems;
   - `ofInt32/64 ofUInt32/64 cvtt32/64 toInt32?/64? toUInt32?/64?`,
     `F32.toF64`, `F64.toF32With`.
@@ -217,7 +218,8 @@ Non-module files may import it as before.
   - comparison with a predicate argument (issue #38, `IEEEFloat/CmpPred.lean`,
     `AArch64Float/CmpPred.lean`; docs/SPEC.md §5): `F16/F32/F64.cmpPred p a b`
     (default environment) and `cmpPredWith env signaling p a b` (with the
-    `fcmp`/`fcmpe` flags), and `C.Double/C.Single.cmpPred`. On both
+    `fcmp`/`fcmpe` flags; `unordered` and `ordered` are quiet only, as in
+    §5.11), and `C.Double/C.Single.cmpPred`. On both
     architectures: `cmpPred_eq_spec` (equal to `IEEEFloat.CmpPred.spec`, the
     predicate defined from `Spec.eq`/`lt`/`le`/`unordered` at the
     architecture's policy), `cmpPred_eq`, `cmpPred_ne`, …, `cmpPred_uge` (one
@@ -225,8 +227,8 @@ Non-module files may import it as before.
     predicates false, `ne` and the unordered-or ones true), `cmpPred_not`,
     `cmpPred_swap`, `cmpPred_ge_iff`, `cmpPredWith_eq_spec`; in the core
     `CmpPred.spec_eq_holds`, `spec_of_isNaN`, `holds_unordered`. One
-    comparison each in compiled code (`bench`: x86 f32 29M, f64 5.7M ops/s;
-    A64 f16 12.7M, f64 4.0M); tests in `X86FloatTest.CmpPredTest` (`#guard`
+    comparison each in compiled code (`bench`: x86 f32 38M, f64 6.0M ops/s;
+    A64 f16 12.7M, f64 4.8M); tests in `X86FloatTest.CmpPredTest` (`#guard`
     known answers and `lake test` block `cmppred`: every corpus pair and
     predicate, both flag forms, against the specification);
   - `AArch64Float.Ref.*` (`AArch64Float/Ref.lean`): every A64 operation in
