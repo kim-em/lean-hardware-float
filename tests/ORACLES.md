@@ -24,6 +24,8 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | Known answers (`katModel`, hand-derived from the SDM) | yes | yes | yes | all six | yes | yes | yes: trap taken, destination (including RFLAGS) unwritten, flags at fault | default, unmask-ie, ftz, ftz-unmask-ue (only the listed cases) | n/a (SDM cases); the A64 known answers are the driver self-check, `a64float-hw --selfcheck`, hand-derived from the Arm ARM (see *AArch64 hardware* below) |
 | Hardware, AArch64 (`tests/hw/a64`, real A64 instructions) | yes | yes | yes | all six cumulative flags (`IOC DZC OFC UFC IXC IDC`), as accumulated onto a supplied starting FPSR | yes: the saturated integer, and the zero-extension of a `W` write | `NZCV` of `fcmp`/`fcmpe` (in place of the x86 triple) | yes, where the FPCR trap enables stick: trap taken, destination (`v0`, `x0` or `NZCV`) unwritten, FPSR at the trap; otherwise reported as unsupported, never as a pass | every FPCR setting of `RMode FZ FZ16 DN AHP` and the trap enables, with `AH FIZ NEP` = 0 | yes: the hardware oracle for AArch64 (Integer column: saturated values; flags column: FPSR; comparison column: `NZCV`) |
 | Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only | yes, on AArch64 hardware (`a64hwdiff --model host`): `fadd fsub fmul fdiv fsqrt` at S and D, `fcvt` S↔D, `scvtf`/`ucvtf` to S and D; FPCR = 0, non-NaN result bits only |
+| Native path against hardware (`nativeModel`, `hwdiff --model native`: the default-rounding API compiled to core `Float`/`Float32`, with the integer fallback) | yes | yes | yes | | | | | MXCSR control bits `0x1F80`, any sticky bits | yes, on AArch64 hardware (`a64hwdiff --model native`): `fadd fsub fmul fdiv fsqrt fmadd ucvtf` at S and D; FPCR = 0, any FPSR, the whole result |
+| Native path against the integer implementation (`lake test` block `native`) | yes | yes | yes | | n/a | n/a | | default only (round to nearest even) | yes: the A64 `F32`/`F64` arithmetic, unsigned conversions and C view, against the `…With Env.default` forms, on whichever host runs `lake test` |
 | Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes | yes: `lake test` block `a64-tiny`, under the AArch64 policy (tininess before rounding, flushing, `DN`) |
 | A64 `bfcvt` oracle (`A64BFOracle.lean`, the Arm ARM `FPConvertBF` on natural numbers; `lake test` block `a64-bfcvt`, `a64bfcvt spec`, `a64bfcvt hw`) | yes | yes (`FPConvertNaN`, default NaN) | yes | all six cumulative flags in the A64 FPSR layout (`IOC OFC UFC IXC IDC`; `DZC` never raised) | n/a | n/a | yes (spec mode): the trap reported (first enabled exception in pseudocode order) and the FPSR written, for the default `TrapImpl` | every FPCR value of `RMode FZ FZ16 DN AHP` and the trap enables | yes: the A64-only bfloat16 operation |
 | Core C contract on the AArch64 C view (`lake test` block `a64-c`, decidable `IEEEFloat.C.*Permitted`) | yes, against the target-independent reference (round to nearest) | no: any quiet NaN where the reference is a NaN | yes (either zero for an `fmin`/`fmax` zero tie) | `fmin`/`fmax`: only invalid, and only for a signalling NaN (`MinMaxFlagsOK`); Annex F conversions to integers: invalid exactly when out of range, no inexact for an integral operand, no divide-by-zero, overflow, underflow; integer to floating: every flag equal to the reference `Spec.ofInt refPolicy` (API forms) | the value only where the conversion is defined (any value with invalid otherwise) | n/a | | FPCR = 0; integer to floating through the API also with `RMode` RP, RM, RZ and `FZ`, `FZ16`, `UFE`, `DN` set | yes: the C view on A64 (`AArch64Float.C`), compiled |
@@ -107,6 +109,27 @@ Notes:
   arithmetic (`swap`), and the fault matrix (`tests/fault-matrix.txt`,
   line `core-float`) requires each variant to be detected. `nan` and `flag`
   do not apply: core canonicalises NaNs and has no flags.
+* **Native path** (milestone 18, docs/SPEC.md §22). The default-environment
+  binary32 and binary64 arithmetic of both architectures compiles to core's
+  `Float`/`Float32` operations, which run on the host FPU, with the integer
+  implementation for a NaN result. The conversions from unsigned integers
+  (`F64.ofUInt32`, …) compile to core's conversions. Its correctness on every input is
+  proved, given the host contract (§22); the tests check the host and the
+  compiled code. `lake test` block `native` calls the rewritten public
+  entry points (`F64.add`, …, the C view's `C.Double.add`, …, and the entry
+  points `Native.F64.add` themselves) on edge tuples, constructed
+  cancellations and random encodings, and compares the exact bits, NaN sign
+  and payload included, with the integer `…With` forms in round to nearest
+  even. It fails if, for some arithmetic operation, the native branch or the
+  integer fallback was never taken. The conversions get integer edges at
+  the precision boundaries and random integers of every length. The hardware models (`native` in `hwdiff` and
+  `a64hwdiff`) compare the same functions with the instruction, whole result
+  bits, no flags: the default-environment functions return none. x86 has no
+  unsigned conversion before AVX-512, so `hwdiff` checks `F64.ofUInt64`
+  and the others against `cvtsi2sd` on nonnegative integers. The extra
+  fault variant `native` flips the lowest bit of every result that is not a
+  NaN, which on these functions is exactly a result of the native branch;
+  matrix lines `native`, `hw-native` and `a64hw-native`.
 * **Tiny formats.** `lake test` compares the specification with an
   independent brute-force oracle (`tests/lean/X86FloatTest/TinyOracle.lean`)
   that rounds by searching the enumerated finite values of the format, and
@@ -799,8 +822,9 @@ mismatches (`hwdiff` exit status 1).  Usage errors (2), infrastructure
 errors such as a missing driver or malformed replies (3), and explicitly
 requested ops or environments that the model cannot check (4) are never
 counted as detections.  The variants are: swapped operands,
-a one-ulp error, the wrong NaN payload choice, a flipped flag, and a
-misclassified zero sign.  `tests/fault-matrix.txt` lists which variants
+a one-ulp error, the wrong NaN payload choice, a flipped flag, a
+misclassified zero sign, and, for the native path's harnesses only, a
+flipped lowest bit on the results of the native branch (`native`).  `tests/fault-matrix.txt` lists which variants
 apply to which harness (`tests/fault-matrix-reflibs.txt` for the
 reference-library cross-check, which needs `scripts/fetch-reflibs.sh` and
 runs in the `reference-libraries` job); a variant is omitted only when the harness's

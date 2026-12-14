@@ -538,10 +538,10 @@ Because of the `@[csimp]` lemmas, the compiled fixed-width API almost never runs
 the {name}`Rat` specification. The exception is the x86 unsigned Annex F
 conversions. `lake test` calls the compiled API from a
 downstream `module` and measures it against the reference implementation.
-On an AMD EPYC 9R14, x86 {name X86Float.F64.add}`F64.add` runs at about 2.5 million calls per
-second. That is about 20 times the integer reference, which is itself proved
+On an AMD EPYC 9R14, the integer code for x86 {name X86Float.F64.add}`F64.add` runs at about 2.5
+million calls per second. That is about 20 times the integer reference, which is itself proved
 equal to the specification. The AArch64 API compiles to its own fast
-implementation. On a Graviton4, {name AArch64Float.F64.add}`F64.add` runs at
+implementation. On a Graviton4, its integer code for {name AArch64Float.F64.add}`F64.add` runs at
 about $`2.5 \cdot 10^{6}` calls per second and
 {name AArch64Float.F32.add}`F32.add` at about $`6.6 \cdot 10^{6}`. Add, mul,
 div, sqrt and fma reach the target of $`10^{6}` calls per second in every
@@ -549,6 +549,21 @@ format. The A64 C view's conversions to integers and its classification
 functions also have fast paths. On an x86-64 machine,
 {name AArch64Float.C.Double.toInt32?}`C.Double.toInt32?` went from about
 $`0.29 \cdot 10^{6}` to $`7.2 \cdot 10^{6}` calls per second.
+
+In the default environment, the binary32 and binary64 add, sub, mul, div, sqrt
+and fma of both architectures compile to Lean core's {name}`Float` and
+{name}`Float32`, which run on the host FPU. When the host's result is a NaN,
+the integer code runs instead, because core's NaN carries none of the
+architecture's payload rules. The `@[csimp]` lemmas that do this are proved
+from the theorems about core's `Float` in the previous section. On the EPYC, x86
+{name X86Float.F32.add}`F32.add` went from about $`7.0 \cdot 10^{6}` to
+$`18.8 \cdot 10^{6}` calls per second. On the Graviton4, A64
+{name AArch64Float.F32.add}`F32.add` went from about $`7.2 \cdot 10^{6}` to
+$`24.7 \cdot 10^{6}`. A `BitVec 64` value is boxed, so binary64 gains less:
+{name X86Float.F64.add}`F64.add` runs at about $`3.4 \cdot 10^{6}` calls per
+second on both machines. The conversions from unsigned integers, such as
+{name X86Float.F64.ofUInt64}`F64.ofUInt64`, run on the host too. The
+flag-returning `…With` and `…Env` operations never use the host FPU.
 
 # Testing against hardware and oracles
 %%%
