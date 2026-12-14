@@ -63,11 +63,12 @@ PLAN.md's *Definition of done*, item by item, at 5369407.
     `0 skipped`. In run 2 all 16 shards did, on Neoverse N2 and V3 runners
     with both features. The milestone 13 run on a Graviton4 covered 21 of
     the 54 A64 sweeps.
-  - Met: Testing 8, the consumer boundary. The `ci.yml` job `consumers`
+  - Implemented, pending its first green run on `main`: Testing 8, the
+    consumer boundary. The `ci.yml` job `consumers`
     (`scripts/consumer-tests.sh`) builds lean-verified-asm's end-to-end
     proofs against the commit under test, at the consumer revision pinned
     in `tests/consumers/pins.txt` (see *Available*). It has passed
-    locally; it has not yet run on `main`.
+    locally and on the PR branch only.
 - **Every theorem in Theory and Consumer requirements is proved.** Met
   for this library's theorems: the theory groups of PLAN.md on both
   architectures, the x86 consumer sequences and the AArch64 consumer
@@ -552,10 +553,17 @@ Non-module files may import it as before.
   `hardwarefloat` at the checkout under test as a path dependency, builds
   `X86Asm.Feasibility.Float`, and runs `tests/consumers/LvaFloat.lean`,
   which checks that the four theorems exist and depend only on `propext`,
-  `Classical.choice` and `Quot.sound`. Kraken's build is cached on its
-  commit and the toolchain. A cold run (Kraken and the file, 95 Lake jobs,
-  with this library already built) took about 2 minutes on 4 cores; with
-  Kraken cached, under 5 seconds. Renaming
+  `Classical.choice` and `Quot.sound`. Both clones have their push URL
+  disabled before anything is fetched or built; the lean-verified-asm
+  clone is reset and `git clean -ffdx`-ed on every run, and a Kraken clone
+  that differs from its pin in anything but its `.lake` build directory
+  is rejected. `scripts/consumer-tests-selftest.sh`, also in the job,
+  checks that a stale `.lake/package-overrides.json` is removed, that a
+  modified Kraken is rejected, and that pins other than full commit SHAs
+  are rejected. Kraken's build is cached on its commit and the
+  toolchain. A cold run (Kraken and the file, 95 Lake jobs,
+  with this library already built) took 60 to 80 seconds on 4 cores; with
+  Kraken cached, 7 to 13 seconds. Renaming
   `C.Double.cvtt32_of_toInt32?` in the library makes the job fail, as it
   should. The consumer is a test oracle only, never a dependency.
   lean-verified-asm at that pin still uses names milestone 19 removed in

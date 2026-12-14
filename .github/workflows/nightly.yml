@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install elan
         run: |
+          set -o pipefail
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -66,6 +67,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install elan
         run: |
+          set -o pipefail
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -106,6 +108,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install elan
         run: |
+          set -o pipefail
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -130,6 +133,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install elan
         run: |
+          set -o pipefail
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -164,6 +168,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install elan
         run: |
+          set -o pipefail
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -190,6 +195,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install elan
         run: |
+          set -o pipefail
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -241,6 +247,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install elan
         run: |
+          set -o pipefail
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -281,6 +288,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install elan
         run: |
+          set -o pipefail
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -305,6 +313,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install elan
         run: |
+          set -o pipefail
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
