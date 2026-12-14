@@ -540,41 +540,57 @@ Non-module files may import it as before.
   `frExp`, `scaleB`, `floor`, `ceil`, `round`, the elementary functions).
 
 - Milestone 18 (the native path) is on branch `m18-native-path`
-  (docs/SPEC.md §22). In the default environment, the binary32 and
-  binary64 `add sub mul div sqrt` and fused multiply-add of both
-  architectures, the x86 C view's arithmetic, and the conversions from
-  unsigned integers (`ofUInt32`, `ofUInt64`) compile to Lean core's
-  `Float` and `Float32` operations (`X86Float/Native.lean`,
-  `AArch64Float/Native.lean`). Each `@[csimp]` lemma is bit equality on
-  every input. An arithmetic entry point runs core's operation and, when
-  the result is a NaN, the integer implementation instead
-  (`IEEEFloat.Fast.nan64`, integer code). The proofs use milestone 17's
-  bridge theorems. Everything else stays on the integer path: the `…With`
-  and `…Env` operations, the other rounding modes, binary16, bfloat16,
-  the A64 FZ, DN and AHP settings, comparisons, classification, signed
-  and float-to-integer conversions. Comparisons and classification
-  measure faster as integer code than core's `Float.lt` and
-  `Float.isNaN`, and core's signed conversions are not exposed to modules.
+  (PR #48, docs/SPEC.md §22). In the default environment these compile to
+  Lean core's `Float` and `Float32` operations (`X86Float/Native.lean`,
+  `AArch64Float/Native.lean`): the binary32 and binary64
+  `add sub mul div sqrt` and fused multiply-add of both architectures, the
+  conversions from `UInt32`, `UInt64`, `Int32` and `Int64`, the A64
+  conversions to integers (`cvtzs32` … `cvtzu64`, which saturate like core's),
+  and the x86 C view's arithmetic and conversions from integers. Each
+  `@[csimp]` lemma is bit equality on every input, proved from milestone
+  17's bridge theorems. A NaN operand goes to the integer implementation
+  before any host operation, tested in integer code
+  (`IEEEFloat.Fast.nan64`). A NaN result of the arithmetic also goes to the
+  integer implementation. The signed conversions use
+  `import all Init.Data.SInt.Float` and `Init.Data.SInt.Float32` for their
+  proofs, on v4.37.0-rc2 and v4.36.0. The integer `@[csimp]` hooks stay in
+  `X86Float/Fast/Csimp.lean`, `X86Float/Fast/C.lean` and
+  `AArch64Float/Csimp.lean`, so a consumer importing only those keeps the
+  fast integer path. The native modules import them, so their hooks win
+  under the umbrella imports.
+  These stay on the integer path: the `…With` and `…Env` operations, the
+  other rounding modes, binary16, bfloat16, the A64 FZ, DN and AHP
+  settings, comparisons, classification, and the x86 conversions to
+  integers (core saturates where x86 returns the integer indefinite
+  value). The comparisons measure faster as integer code. On an AMD EPYC
+  9R14, x86 `F64.lt` runs at 5.9M calls/s and core's `Float.lt` with its bit
+  casts at 4.9M. `F64.isNaN` runs at 10.9M against 9.1M. The Graviton4 shows
+  the same order.
   Host contract: MXCSR control bits `0x1F80` with any sticky bits, FPCR 0
   with any FPSR; host sticky flags may change.
   Throughput (calls per second, integer before, native after). AMD EPYC
-  9R14: x86 `F32.add` 7.0M to 18.8M, `F32.div` 4.7M to 17.4M, `F32.fma`
-  5.2M to 14.5M, `F64.add` 2.6M to 3.5M, `F64.fma` 2.0M to 2.5M,
-  `F64.ofUInt64` 4.7M to 11.1M, `F32.ofUInt32` 8.2M to 35.9M.
-  Graviton4: A64 `F32.add` 7.2M to 24.7M, `F32.madd` 5.2M to 18.6M,
-  `F64.add` 2.7M to 3.4M, `F64.sqrt` 3.4M to 6.3M. binary64 gains less
-  because a `BitVec 64` value is boxed.
+  9R14: x86 `F32.add` 8.0M to 21.7M, `F32.div` 6.7M to 23.1M, `F32.fma`
+  5.9M to 16.8M, `F64.add` 3.0M to 3.8M, `F64.fma` 2.2M to 2.9M,
+  `F64.ofUInt64` 4.4M to 10.5M, `F64.ofInt64` 1.9M to 5.8M, `F32.ofInt32`
+  3.7M to 33.6M. Graviton4: A64 `F32.add` 7.1M to 23.9M, `F32.madd` 5.2M to
+  18.7M, `F64.add` 2.6M to 3.4M, `F64.sqrt` 3.4M to 6.2M, `F64.cvtzs32` 0.6M
+  to 6.6M, `F32.cvtzu32` 1.0M to 17.2M. binary64 gains less because a
+  `BitVec 64` value is boxed.
   Tests: `lake test` block `native` compares the public functions, the C
-  view and the entry points with the integer `…With` forms on edge
-  tuples, cancellations and random inputs, NaN payloads included, and
-  requires both branches to be taken. `hwdiff --model native` (x86) and
-  `a64hwdiff --model native` (Graviton4) compare them with the
-  instructions; no mismatches. Fault variant `native` (fault lines
-  `native`, `hw-native`, `a64hw-native`). The audit lists the entry points
-  and the core operations they may call, checks the compiled call graph
-  after `@[csimp]` (`X86FloatTest/NativeCheck.lean`, with a negative
-  fixture), permits a `@[csimp]` into a host float only when the target is
-  an entry point, and still forbids `scoped` and `local` `@[csimp]`.
+  view and the entry points with the integer `…With` forms, NaN payloads
+  included, and requires both branches to be taken. `hwdiff --model native`
+  and `seqdiff` (the unsigned conversions on their whole domain) on x86, and
+  `a64hwdiff --model native` on Graviton4, found no mismatches. Fault
+  variant `native` (fault lines `native`, `hw-native`, `a64hw-native`,
+  `seqdiff`).
+  Audit: it lists the entry points, the core operations they may call, and
+  the approved native `@[csimp]` substitutions (source and target). It
+  checks the compiled call graph after `@[csimp]`
+  (`X86FloatTest/NativeCheck.lean`), and that no `…With`, `…Env`, binary16
+  or bfloat16 function reaches an entry point through its code or its
+  active substitution. Narrow-import probes check that consumers of the
+  integer hooks alone run the fast implementation. Negative fixtures cover
+  both checks. `scoped` and `local` `@[csimp]` stay forbidden.
 
 ## Waiting on
 

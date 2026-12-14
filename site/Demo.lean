@@ -552,18 +552,21 @@ $`0.29 \cdot 10^{6}` to $`7.2 \cdot 10^{6}` calls per second.
 
 In the default environment, the binary32 and binary64 add, sub, mul, div, sqrt
 and fma of both architectures compile to Lean core's {name}`Float` and
-{name}`Float32`, which run on the host FPU. When the host's result is a NaN,
-the integer code runs instead, because core's NaN carries none of the
+{name}`Float32`, which run on the host FPU. So do the conversions from
+integers, and the A64 conversions to integers. A NaN operand goes to the
+integer code before the host sees it. When the host's result is a NaN, the
+integer code runs too, because core's NaN carries none of the
 architecture's payload rules. The `@[csimp]` lemmas that do this are proved
 from the theorems about core's `Float` in the previous section. On the EPYC, x86
-{name X86Float.F32.add}`F32.add` went from about $`7.0 \cdot 10^{6}` to
-$`18.8 \cdot 10^{6}` calls per second. On the Graviton4, A64
-{name AArch64Float.F32.add}`F32.add` went from about $`7.2 \cdot 10^{6}` to
-$`24.7 \cdot 10^{6}`. A `BitVec 64` value is boxed, so binary64 gains less:
-{name X86Float.F64.add}`F64.add` runs at about $`3.4 \cdot 10^{6}` calls per
-second on both machines. The conversions from unsigned integers, such as
-{name X86Float.F64.ofUInt64}`F64.ofUInt64`, run on the host too. The
-flag-returning `…With` and `…Env` operations never use the host FPU.
+{name X86Float.F32.add}`F32.add` went from about $`8.0 \cdot 10^{6}` to
+$`21.7 \cdot 10^{6}` calls per second. On the Graviton4, A64
+{name AArch64Float.F32.add}`F32.add` went from about $`7.1 \cdot 10^{6}` to
+$`23.9 \cdot 10^{6}`. A `BitVec 64` value is boxed, so binary64 gains less:
+{name X86Float.F64.add}`F64.add` runs at about $`3.5 \cdot 10^{6}` calls per
+second on both machines. The conversions gain the most. A64
+{name AArch64Float.F64.cvtzs32}`F64.cvtzs32` went from about
+$`0.6 \cdot 10^{6}` to $`6.6 \cdot 10^{6}` calls per second on the Graviton4.
+The flag-returning `…With` and `…Env` operations never use the host FPU.
 
 # Testing against hardware and oracles
 %%%

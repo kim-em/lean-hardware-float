@@ -2037,8 +2037,8 @@ declaration outside them may reach a host float or a bridge definition,
 except through a native entry point. The walk reads kernel terms, which do
 not show compiler substitutions, so the audit also rejects any `@[csimp]`
 lemma in a bridge file, and any `@[csimp]` replacement that is, or reaches,
-a bridge definition or a host float, unless the replacement is one of the
-native entry points. The three non-module files are loaded into the audited
+a bridge definition or a host float, unless it is one of the approved
+native substitutions (§22). The three non-module files are loaded into the audited
 environment as well.
 
 Core's NaN result is always the canonical NaN, where x86 and A64 propagate an
@@ -2049,51 +2049,69 @@ only in the default environment.
 
 ## 22. The native path — `X86Float/Native.lean`, `AArch64Float/Native.lean`
 
-In the default environment, the binary32 and binary64 arithmetic of both
-architectures compiles to Lean core's `Float` and `Float32` operations, which
-run on the host FPU. These functions are replaced:
+In the default environment, the binary32 and binary64 arithmetic and
+integer conversions of both architectures compile to Lean core's `Float`
+and `Float32` operations, which run on the host FPU. These functions are
+replaced:
 
 | Architecture | Functions | Core operation |
 |---|---|---|
 | x86 | `F64.add`, `sub`, `mul`, `div`, `sqrt` and the same in `F32` | `+`, `-`, `*`, `/`, `sqrt` |
 | x86 | `F64.fma`, `fmadd132`, `fmadd213`, `fmadd231` and the same in `F32` | `fma`, with the operands in instruction order |
-| x86 | `C.Double` and `C.Single`: `add`, `sub`, `mul`, `div`, `sqrt`, `fma` | as above |
+| x86 | `C.Double` and `C.Single`: `add`, `sub`, `mul`, `div`, `sqrt`, `fma`, `ofUInt32`, `ofUInt64`, `ofInt32`, `ofInt64` | as above and below |
 | A64 | `F64.add`, `sub`, `mul`, `div`, `sqrt`, `madd` and the same in `F32` | `+`, `-`, `*`, `/`, `sqrt`, `fma` |
-| A64 | `C.Double` and `C.Single`: `add`, `sub`, `mul`, `div`, `sqrt`, `fma` | as above, through the API |
-| both | `F64.ofUInt32`, `ofUInt64` and the same in `F32` | `UInt32.toFloat`, `UInt64.toFloat`, `toFloat32` |
+| A64 | `F64.cvtzs32`, `cvtzs64`, `cvtzu32`, `cvtzu64` and the same in `F32` | `Float.toInt32`, …, `Float32.toUInt64` |
+| A64 | `C.Double` and `C.Single`: `add`, `sub`, `mul`, `div`, `sqrt`, `fma` and the conversions from integers | as above, through the API |
+| both | `F64.ofUInt32`, `ofUInt64`, `ofInt32`, `ofInt64` and the same in `F32` | `UInt32.toFloat`, …, `Int64.toFloat32` |
 
 Each function `F` has an entry point `Native.F` (for example
-`X86Float.Native.F64.add`). The entry point casts the inputs with
-`Float.ofBits` and runs core's operation. If the result is not a NaN, its
-bits are the answer. Otherwise the entry point discards it and runs the
-integer implementation (`Fast.F64.add` on x86, `FastAPI.F64.add` on A64),
-which applies the architecture's NaN rules. That covers every NaN input and
-every invalid operation. Core's own NaN result is canonical, so it is never
-used. The test for a NaN is integer code on the result bits
-(`IEEEFloat.Fast.nan64`, `nan32`). A conversion from an unsigned integer
-never gives a NaN, so its entry point is core's conversion alone, and its
-hook is milestone 17's `F64.ofUInt32_toFloat`.
+`X86Float.Native.F64.add`). An entry point with floating-point operands
+first tests them in integer code (`IEEEFloat.Fast.nan64`, `nan32`). A NaN
+operand goes to the integer implementation (`Fast.F64.add` on x86,
+`FastAPI.F64.add` on A64), which applies the architecture's NaN rules, and
+never reaches the host FPU. Otherwise the entry point casts the operands
+with `Float.ofBits` and runs core's operation. If an arithmetic result is
+not a NaN, its bits are the answer. If it is a NaN, which happens for an
+invalid operation such as `∞ - ∞` or `sqrt(-1)`, the entry point discards it
+and runs the integer implementation, which returns the architecture's
+default NaN. Core's own NaN result is canonical, so it is never used. A
+conversion from an integer never gives a NaN, so its entry point is core's
+conversion alone. A64 `fcvtzs` and `fcvtzu` saturate as core's conversions
+do, and give 0 for a NaN, so after the operand test their entry points have
+no result test.
 
 The `@[csimp]` lemma of each function, for example
 `X86Float.F64.add_eq_native : @F64.add = @Native.F64.add`, states equality
-on every input, NaN payloads included. Its proof splits on the result test:
-on the NaN branch the integer implementation is the function (the fast
-implementation's `@[csimp]` theorem, now a plain theorem), and on the other
-branch milestone 17's `F64.add_eq_float` gives the bits. The x86 C view's
-own hooks (`C.Double.add_eq_native`) point at the same entry points. The
-A64 C view is compiled where the API hooks are visible, so it calls them
-too.
+on every input, NaN payloads included. Its proof splits on the two tests:
+on the NaN branches the integer implementation is the function (the fast
+implementation's `@[csimp]` theorem), and on the other branch milestone
+17's `F64.add_eq_float` gives the bits. The conversions use
+`F64.ofUInt32_toFloat`, `F64.model_ofInt32`, `F64.cvtzs32_eq_model` and
+`F64.cvtzu32_eq_float`. Core exposes the bodies of its signed conversions
+(`Int32.toFloat`, `Float.toInt32` and the like) to a module only through
+`import all Init.Data.SInt.Float` and `Init.Data.SInt.Float32`, which the
+two native modules use; this builds on v4.37.0-rc2 and on v4.36.0. The x86
+C view's own hooks (`C.Double.add_eq_native`) point at the same entry
+points. The A64 C view is compiled where the API hooks are visible, so it
+calls them too.
+
+The fast implementation's hooks stay in `X86Float/Fast/Csimp.lean`,
+`X86Float/Fast/C.lean` and `AArch64Float/Csimp.lean`. A consumer that
+imports only those modules compiles to the integer implementation, as
+before. The native modules import them, so their own hooks for the same
+functions come later in every import order and replace them in the active
+`@[csimp]` map.
 
 These stay on the integer path: the flag-returning `…With` and `…Env`
-operations, every other rounding mode, binary16 and bfloat16, the A64
-FZ, FZ16, DN and AHP settings, and every other operation (comparisons, the
-signed and float-to-integer conversions, `min`/`max`, the sign operations,
-classification). Comparisons and classification are a few integer
-instructions on the bits, and they measure faster than core's `Float.lt`
-and `Float.isNaN` once the operands' `Float.ofBits` is counted. Core's signed
-conversions (`Int32.toFloat` and the like) are not exposed to modules, so
-the library cannot call them. Its float-to-integer conversions saturate
-where x86 and A64 return their own values.
+operations, every other rounding mode, binary16 and bfloat16, the A64 FZ,
+FZ16, DN and AHP settings, and the remaining operations: comparisons,
+classification, `min`/`max`, the sign operations, and the x86 conversions
+to integers. Comparisons and classification are a few integer instructions
+on the bits. On an AMD EPYC 9R14, x86 `F64.lt` runs at 5.9 million calls
+per second and core's `Float.lt` with its two `Float.ofBits` at 4.9
+million. `F64.isNaN` runs at 10.9 million and `Float.isNaN` at 9.1 million.
+The Graviton4 shows the same order. Core's conversions to integers saturate
+and give 0 for a NaN, where x86 returns the integer indefinite value.
 
 **Host contract.** The native path assumes that the calling thread's FPU is
 in its default state. On x86-64 that is MXCSR control bits as in `0x1F80`:
@@ -2109,13 +2127,16 @@ cumulative bits), and this library never reads them.
 The trust is that of every compiled Lean `Float` program: the C compiler,
 the C library's `sqrt` and `fma`, and the host FPU. The tests compare the
 entry points with the integer implementation (`lake test` block `native`)
-and with the hardware (`hwdiff --model native`, `a64hwdiff --model native`).
+and with the hardware (`hwdiff --model native`, `a64hwdiff --model native`,
+and `seqdiff` for the x86 unsigned conversions on their whole domain).
 
 **Audit.** `X86FloatTest/AuditCore.lean` lists the native entry points
 (`nativeEntryPoints`) and the core operations they may run
 (`nativePrimitives`: `ofBits`, `toBits`, `add`, `sub`, `mul`, `div`, `sqrt`
-and `fma` of `Float` and `Float32`, and `UInt32.toFloat`, `UInt64.toFloat`,
-`UInt32.toFloat32` and `UInt64.toFloat32`). On kernel terms, an entry point reaches
+and `fma` of `Float` and `Float32`, and the conversions between them and
+`UInt32`, `UInt64`, `Int32` and `Int64`). It also lists the approved native
+`@[csimp]` substitutions, source and target (`nativeCsimpPairs`); any other
+`@[csimp]` whose replacement reaches a host float is rejected. On kernel terms, an entry point reaches
 host floating point only through these, and every other declaration reaches
 it only through an entry point. On the compiled IR, which has every
 `@[csimp]` substitution applied, the walk from every compiled declaration
@@ -2124,4 +2145,11 @@ except through an entry point, and each entry point calls only the listed
 operations, directly (`X86FloatTest/NativeCheck.lean`). Each function in the
 table must be compiled as its entry point in the active `@[csimp]` map, and
 a downstream `module` (`X86FloatTest/NativeUse.lean`) must call the entry
-points. A `scoped` or `local` `@[csimp]` stays forbidden.
+points. No excluded function (a name component ending in `With` or `Env`,
+or a binary16 or bfloat16 namespace) may reach an entry point, through its
+compiled code or through its active `@[csimp]` substitution; a negative
+fixture (`X86FloatTest/NativeBoundaryFixture.lean`) must be caught. Calls in
+a `module` that imports only `X86Float.Fast.C` or `AArch64Float.Csimp`
+(`X86FloatTest/NativeNarrowX86.lean`, `NativeNarrowA64.lean`) must call the
+fast implementation directly. A `scoped` or `local` `@[csimp]` stays
+forbidden.
