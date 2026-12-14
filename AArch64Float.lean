@@ -21,6 +21,7 @@ public import AArch64Float.Ref
 public import AArch64Float.Fast
 public import AArch64Float.FastAPI
 public import AArch64Float.Csimp
+public import AArch64Float.Native
 public import AArch64Float.C
 public import AArch64Float.C.Permitted
 public import AArch64Float.Consumer

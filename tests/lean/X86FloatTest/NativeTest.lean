@@ -1,0 +1,471 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+import X86Float
+import AArch64Float
+import X86FloatTest.Rng
+import X86FloatTest.Fault
+import X86FloatTest.A64Kat
+
+/-!
+# The native path against the integer implementation (block `native`)
+
+Milestone 18 compiles the default-environment binary32 and binary64
+arithmetic and integer conversions of both architectures to core's
+`Float`/`Float32` operations
+(`X86Float.Native`, `AArch64Float.Native`).  This block calls the rewritten
+public entry points (`X86Float.F64.add`, …, the C view's `C.Double.add`, …,
+and the native entry points themselves) on compiled code and compares their
+exact result bits, NaN sign and payload included, with the integer
+implementation: the `…With` forms in round to nearest even
+(`F64.addWith .nearestEven`, A64 `F64.addWith Env.default`), which keep the
+integer path.
+
+The operands are every pair (or triple) of edge encodings, operand tuples
+built to hit the special cases (exact cancellation, the rounding error of a
+product as the fused addend, negated operands), and random encodings, with
+exponents spread so that overflow, underflow to subnormals and zero, invalid
+operations and NaN operands with payloads all occur.  The block counts how often the native branch (a result
+that is not a NaN) and the integer fallback (a NaN result) were taken, and
+fails if either was never taken for some operation.  The conversions from
+integers have no fallback (their result is never a NaN); their operands are
+integer edges at the precision boundaries and random integers of every
+length.  The A64 conversions to integers (`cvtzs32` …) take the integer path
+for a NaN operand; their operands are every power of two from below one to
+past `2^64`, its neighbours, and random values of each magnitude, both signs.
+
+Under `--fault native` the results of the native branch are perturbed (the
+lowest bit flipped), so the block must then fail.
+-/
+
+namespace X86FloatTest.NativeTest
+
+open IEEEFloat
+
+/-- One operation under test: its name, arity and width, and on raw encodings
+the public entry points (each must agree with `int`) and the integer path. -/
+structure Op where
+  name : String
+  arity : Nat
+  bits : Nat
+  native : List (String × (List Nat → Nat))
+  int : List Nat → Nat
+  /-- For a conversion from an unsigned integer: the integer's width.  Its
+  result is never a NaN, so there is no fallback to count. -/
+  conv : Option Nat := none
+  /-- A conversion to an integer: `bits` is the operand's width, and a NaN
+  operand (not the result) takes the integer path. -/
+  toInt : Bool := false
+
+def get (l : List Nat) (i : Nat) : Nat := l.getD i 0
+
+def b64 (l : List Nat) (i : Nat) : BitVec 64 := BitVec.ofNat 64 (get l i)
+def b32 (l : List Nat) (i : Nat) : BitVec 32 := BitVec.ofNat 32 (get l i)
+
+section x86
+open X86Float
+
+def x86Ops : List Op := [
+  { name := "x86 f64 add", arity := 2, bits := 64,
+    native := [("F64.add", fun l => (F64.add (b64 l 0) (b64 l 1)).toNat),
+      ("C.Double.add", fun l => (C.Double.add (b64 l 0) (b64 l 1)).toNat),
+      ("Native.F64.add", fun l => (Native.F64.add (b64 l 0) (b64 l 1)).toNat)],
+    int := fun l => (F64.addWith .nearestEven (b64 l 0) (b64 l 1)).1.toNat },
+  { name := "x86 f64 sub", arity := 2, bits := 64,
+    native := [("F64.sub", fun l => (F64.sub (b64 l 0) (b64 l 1)).toNat),
+      ("C.Double.sub", fun l => (C.Double.sub (b64 l 0) (b64 l 1)).toNat)],
+    int := fun l => (F64.subWith .nearestEven (b64 l 0) (b64 l 1)).1.toNat },
+  { name := "x86 f64 mul", arity := 2, bits := 64,
+    native := [("F64.mul", fun l => (F64.mul (b64 l 0) (b64 l 1)).toNat),
+      ("C.Double.mul", fun l => (C.Double.mul (b64 l 0) (b64 l 1)).toNat)],
+    int := fun l => (F64.mulWith .nearestEven (b64 l 0) (b64 l 1)).1.toNat },
+  { name := "x86 f64 div", arity := 2, bits := 64,
+    native := [("F64.div", fun l => (F64.div (b64 l 0) (b64 l 1)).toNat),
+      ("C.Double.div", fun l => (C.Double.div (b64 l 0) (b64 l 1)).toNat)],
+    int := fun l => (F64.divWith .nearestEven (b64 l 0) (b64 l 1)).1.toNat },
+  { name := "x86 f64 sqrt", arity := 1, bits := 64,
+    native := [("F64.sqrt", fun l => (F64.sqrt (b64 l 0)).toNat),
+      ("C.Double.sqrt", fun l => (C.Double.sqrt (b64 l 0)).toNat)],
+    int := fun l => (F64.sqrtWith .nearestEven (b64 l 0)).1.toNat },
+  { name := "x86 f64 fma", arity := 3, bits := 64,
+    native := [("F64.fma", fun l => (F64.fma (b64 l 0) (b64 l 1) (b64 l 2)).toNat),
+      ("C.Double.fma", fun l => (C.Double.fma (b64 l 0) (b64 l 1) (b64 l 2)).toNat)],
+    int := fun l => (F64.fmaWith .nearestEven (b64 l 0) (b64 l 1) (b64 l 2)).1.toNat },
+  { name := "x86 f64 fmadd132", arity := 3, bits := 64,
+    native := [("F64.fmadd132", fun l => (F64.fmadd132 (b64 l 0) (b64 l 1) (b64 l 2)).toNat)],
+    int := fun l => (F64.fmadd132With .nearestEven (b64 l 0) (b64 l 1) (b64 l 2)).1.toNat },
+  { name := "x86 f64 fmadd213", arity := 3, bits := 64,
+    native := [("F64.fmadd213", fun l => (F64.fmadd213 (b64 l 0) (b64 l 1) (b64 l 2)).toNat)],
+    int := fun l => (F64.fmadd213With .nearestEven (b64 l 0) (b64 l 1) (b64 l 2)).1.toNat },
+  { name := "x86 f64 fmadd231", arity := 3, bits := 64,
+    native := [("F64.fmadd231", fun l => (F64.fmadd231 (b64 l 0) (b64 l 1) (b64 l 2)).toNat)],
+    int := fun l => (F64.fmadd231With .nearestEven (b64 l 0) (b64 l 1) (b64 l 2)).1.toNat },
+  { name := "x86 f32 add", arity := 2, bits := 32,
+    native := [("F32.add", fun l => (F32.add (b32 l 0) (b32 l 1)).toNat),
+      ("C.Single.add", fun l => (C.Single.add (b32 l 0) (b32 l 1)).toNat),
+      ("Native.F32.add", fun l => (Native.F32.add (b32 l 0) (b32 l 1)).toNat)],
+    int := fun l => (F32.addWith .nearestEven (b32 l 0) (b32 l 1)).1.toNat },
+  { name := "x86 f32 sub", arity := 2, bits := 32,
+    native := [("F32.sub", fun l => (F32.sub (b32 l 0) (b32 l 1)).toNat),
+      ("C.Single.sub", fun l => (C.Single.sub (b32 l 0) (b32 l 1)).toNat)],
+    int := fun l => (F32.subWith .nearestEven (b32 l 0) (b32 l 1)).1.toNat },
+  { name := "x86 f32 mul", arity := 2, bits := 32,
+    native := [("F32.mul", fun l => (F32.mul (b32 l 0) (b32 l 1)).toNat),
+      ("C.Single.mul", fun l => (C.Single.mul (b32 l 0) (b32 l 1)).toNat)],
+    int := fun l => (F32.mulWith .nearestEven (b32 l 0) (b32 l 1)).1.toNat },
+  { name := "x86 f32 div", arity := 2, bits := 32,
+    native := [("F32.div", fun l => (F32.div (b32 l 0) (b32 l 1)).toNat),
+      ("C.Single.div", fun l => (C.Single.div (b32 l 0) (b32 l 1)).toNat)],
+    int := fun l => (F32.divWith .nearestEven (b32 l 0) (b32 l 1)).1.toNat },
+  { name := "x86 f32 sqrt", arity := 1, bits := 32,
+    native := [("F32.sqrt", fun l => (F32.sqrt (b32 l 0)).toNat),
+      ("C.Single.sqrt", fun l => (C.Single.sqrt (b32 l 0)).toNat)],
+    int := fun l => (F32.sqrtWith .nearestEven (b32 l 0)).1.toNat },
+  { name := "x86 f32 fma", arity := 3, bits := 32,
+    native := [("F32.fma", fun l => (F32.fma (b32 l 0) (b32 l 1) (b32 l 2)).toNat),
+      ("C.Single.fma", fun l => (C.Single.fma (b32 l 0) (b32 l 1) (b32 l 2)).toNat)],
+    int := fun l => (F32.fmaWith .nearestEven (b32 l 0) (b32 l 1) (b32 l 2)).1.toNat },
+  { name := "x86 f32 fmadd132", arity := 3, bits := 32,
+    native := [("F32.fmadd132", fun l => (F32.fmadd132 (b32 l 0) (b32 l 1) (b32 l 2)).toNat)],
+    int := fun l => (F32.fmadd132With .nearestEven (b32 l 0) (b32 l 1) (b32 l 2)).1.toNat },
+  { name := "x86 f32 fmadd213", arity := 3, bits := 32,
+    native := [("F32.fmadd213", fun l => (F32.fmadd213 (b32 l 0) (b32 l 1) (b32 l 2)).toNat)],
+    int := fun l => (F32.fmadd213With .nearestEven (b32 l 0) (b32 l 1) (b32 l 2)).1.toNat },
+  { name := "x86 f32 fmadd231", arity := 3, bits := 32,
+    native := [("F32.fmadd231", fun l => (F32.fmadd231 (b32 l 0) (b32 l 1) (b32 l 2)).toNat)],
+    int := fun l => (F32.fmadd231With .nearestEven (b32 l 0) (b32 l 1) (b32 l 2)).1.toNat },
+  { name := "x86 f64 ofUInt32", arity := 1, bits := 64, conv := some 32,
+    native := [("F64.ofUInt32", fun l => (F64.ofUInt32 (b32 l 0)).toNat),
+      ("C.Double.ofUInt32", fun l => (C.Double.ofUInt32 (b32 l 0)).toNat),
+      ("Native.F64.ofUInt32", fun l => (Native.F64.ofUInt32 (b32 l 0)).toNat)],
+    int := fun l => (F64.ofUInt32With .nearestEven (b32 l 0)).1.toNat },
+  { name := "x86 f64 ofUInt64", arity := 1, bits := 64, conv := some 64,
+    native := [("F64.ofUInt64", fun l => (F64.ofUInt64 (b64 l 0)).toNat),
+      ("C.Double.ofUInt64", fun l => (C.Double.ofUInt64 (b64 l 0)).toNat),
+      ("Native.F64.ofUInt64", fun l => (Native.F64.ofUInt64 (b64 l 0)).toNat)],
+    int := fun l => (F64.ofUInt64With .nearestEven (b64 l 0)).1.toNat },
+  { name := "x86 f32 ofUInt32", arity := 1, bits := 32, conv := some 32,
+    native := [("F32.ofUInt32", fun l => (F32.ofUInt32 (b32 l 0)).toNat),
+      ("C.Single.ofUInt32", fun l => (C.Single.ofUInt32 (b32 l 0)).toNat),
+      ("Native.F32.ofUInt32", fun l => (Native.F32.ofUInt32 (b32 l 0)).toNat)],
+    int := fun l => (F32.ofUInt32With .nearestEven (b32 l 0)).1.toNat },
+  { name := "x86 f32 ofUInt64", arity := 1, bits := 32, conv := some 64,
+    native := [("F32.ofUInt64", fun l => (F32.ofUInt64 (b64 l 0)).toNat),
+      ("C.Single.ofUInt64", fun l => (C.Single.ofUInt64 (b64 l 0)).toNat),
+      ("Native.F32.ofUInt64", fun l => (Native.F32.ofUInt64 (b64 l 0)).toNat)],
+    int := fun l => (F32.ofUInt64With .nearestEven (b64 l 0)).1.toNat },
+  { name := "x86 f64 ofInt32", arity := 1, bits := 64, conv := some 32,
+    native := [("F64.ofInt32", fun l => (F64.ofInt32 (b32 l 0)).toNat),
+      ("C.Double.ofInt32", fun l => (C.Double.ofInt32 (b32 l 0)).toNat),
+      ("Native.F64.ofInt32", fun l => (Native.F64.ofInt32 (b32 l 0)).toNat)],
+    int := fun l => (F64.ofInt32With .nearestEven (b32 l 0)).1.toNat },
+  { name := "x86 f64 ofInt64", arity := 1, bits := 64, conv := some 64,
+    native := [("F64.ofInt64", fun l => (F64.ofInt64 (b64 l 0)).toNat),
+      ("C.Double.ofInt64", fun l => (C.Double.ofInt64 (b64 l 0)).toNat),
+      ("Native.F64.ofInt64", fun l => (Native.F64.ofInt64 (b64 l 0)).toNat)],
+    int := fun l => (F64.ofInt64With .nearestEven (b64 l 0)).1.toNat },
+  { name := "x86 f32 ofInt32", arity := 1, bits := 32, conv := some 32,
+    native := [("F32.ofInt32", fun l => (F32.ofInt32 (b32 l 0)).toNat),
+      ("C.Single.ofInt32", fun l => (C.Single.ofInt32 (b32 l 0)).toNat),
+      ("Native.F32.ofInt32", fun l => (Native.F32.ofInt32 (b32 l 0)).toNat)],
+    int := fun l => (F32.ofInt32With .nearestEven (b32 l 0)).1.toNat },
+  { name := "x86 f32 ofInt64", arity := 1, bits := 32, conv := some 64,
+    native := [("F32.ofInt64", fun l => (F32.ofInt64 (b64 l 0)).toNat),
+      ("C.Single.ofInt64", fun l => (C.Single.ofInt64 (b64 l 0)).toNat),
+      ("Native.F32.ofInt64", fun l => (Native.F32.ofInt64 (b64 l 0)).toNat)],
+    int := fun l => (F32.ofInt64With .nearestEven (b64 l 0)).1.toNat }]
+
+end x86
+
+section a64
+open AArch64Float
+
+def a64Ops : List Op := [
+  { name := "a64 f64 add", arity := 2, bits := 64,
+    native := [("F64.add", fun l => (F64.add (b64 l 0) (b64 l 1)).toNat),
+      ("C.Double.add", fun l => (C.Double.add (b64 l 0) (b64 l 1)).toNat),
+      ("Native.F64.add", fun l => (Native.F64.add (b64 l 0) (b64 l 1)).toNat)],
+    int := fun l => (F64.addWith Env.default (b64 l 0) (b64 l 1)).1.toNat },
+  { name := "a64 f64 sub", arity := 2, bits := 64,
+    native := [("F64.sub", fun l => (F64.sub (b64 l 0) (b64 l 1)).toNat),
+      ("C.Double.sub", fun l => (C.Double.sub (b64 l 0) (b64 l 1)).toNat)],
+    int := fun l => (F64.subWith Env.default (b64 l 0) (b64 l 1)).1.toNat },
+  { name := "a64 f64 mul", arity := 2, bits := 64,
+    native := [("F64.mul", fun l => (F64.mul (b64 l 0) (b64 l 1)).toNat),
+      ("C.Double.mul", fun l => (C.Double.mul (b64 l 0) (b64 l 1)).toNat)],
+    int := fun l => (F64.mulWith Env.default (b64 l 0) (b64 l 1)).1.toNat },
+  { name := "a64 f64 div", arity := 2, bits := 64,
+    native := [("F64.div", fun l => (F64.div (b64 l 0) (b64 l 1)).toNat),
+      ("C.Double.div", fun l => (C.Double.div (b64 l 0) (b64 l 1)).toNat)],
+    int := fun l => (F64.divWith Env.default (b64 l 0) (b64 l 1)).1.toNat },
+  { name := "a64 f64 sqrt", arity := 1, bits := 64,
+    native := [("F64.sqrt", fun l => (F64.sqrt (b64 l 0)).toNat),
+      ("C.Double.sqrt", fun l => (C.Double.sqrt (b64 l 0)).toNat)],
+    int := fun l => (F64.sqrtWith Env.default (b64 l 0)).1.toNat },
+  { name := "a64 f64 madd", arity := 3, bits := 64,
+    native := [("F64.madd", fun l => (F64.madd (b64 l 0) (b64 l 1) (b64 l 2)).toNat),
+      ("C.Double.fma", fun l => (C.Double.fma (b64 l 0) (b64 l 1) (b64 l 2)).toNat)],
+    int := fun l => (F64.maddWith Env.default (b64 l 0) (b64 l 1) (b64 l 2)).1.toNat },
+  { name := "a64 f32 add", arity := 2, bits := 32,
+    native := [("F32.add", fun l => (F32.add (b32 l 0) (b32 l 1)).toNat),
+      ("C.Single.add", fun l => (C.Single.add (b32 l 0) (b32 l 1)).toNat),
+      ("Native.F32.add", fun l => (Native.F32.add (b32 l 0) (b32 l 1)).toNat)],
+    int := fun l => (F32.addWith Env.default (b32 l 0) (b32 l 1)).1.toNat },
+  { name := "a64 f32 sub", arity := 2, bits := 32,
+    native := [("F32.sub", fun l => (F32.sub (b32 l 0) (b32 l 1)).toNat),
+      ("C.Single.sub", fun l => (C.Single.sub (b32 l 0) (b32 l 1)).toNat)],
+    int := fun l => (F32.subWith Env.default (b32 l 0) (b32 l 1)).1.toNat },
+  { name := "a64 f32 mul", arity := 2, bits := 32,
+    native := [("F32.mul", fun l => (F32.mul (b32 l 0) (b32 l 1)).toNat),
+      ("C.Single.mul", fun l => (C.Single.mul (b32 l 0) (b32 l 1)).toNat)],
+    int := fun l => (F32.mulWith Env.default (b32 l 0) (b32 l 1)).1.toNat },
+  { name := "a64 f32 div", arity := 2, bits := 32,
+    native := [("F32.div", fun l => (F32.div (b32 l 0) (b32 l 1)).toNat),
+      ("C.Single.div", fun l => (C.Single.div (b32 l 0) (b32 l 1)).toNat)],
+    int := fun l => (F32.divWith Env.default (b32 l 0) (b32 l 1)).1.toNat },
+  { name := "a64 f32 sqrt", arity := 1, bits := 32,
+    native := [("F32.sqrt", fun l => (F32.sqrt (b32 l 0)).toNat),
+      ("C.Single.sqrt", fun l => (C.Single.sqrt (b32 l 0)).toNat)],
+    int := fun l => (F32.sqrtWith Env.default (b32 l 0)).1.toNat },
+  { name := "a64 f32 madd", arity := 3, bits := 32,
+    native := [("F32.madd", fun l => (F32.madd (b32 l 0) (b32 l 1) (b32 l 2)).toNat),
+      ("C.Single.fma", fun l => (C.Single.fma (b32 l 0) (b32 l 1) (b32 l 2)).toNat)],
+    int := fun l => (F32.maddWith Env.default (b32 l 0) (b32 l 1) (b32 l 2)).1.toNat },
+  { name := "a64 f64 ofUInt32", arity := 1, bits := 64, conv := some 32,
+    native := [("F64.ofUInt32", fun l => (F64.ofUInt32 (b32 l 0)).toNat),
+      ("C.Double.ofUInt32", fun l => (C.Double.ofUInt32 (b32 l 0)).toNat),
+      ("Native.F64.ofUInt32", fun l => (Native.F64.ofUInt32 (b32 l 0)).toNat)],
+    int := fun l => (F64.ofUInt32With Env.default (b32 l 0)).1.toNat },
+  { name := "a64 f64 ofUInt64", arity := 1, bits := 64, conv := some 64,
+    native := [("F64.ofUInt64", fun l => (F64.ofUInt64 (b64 l 0)).toNat),
+      ("C.Double.ofUInt64", fun l => (C.Double.ofUInt64 (b64 l 0)).toNat),
+      ("Native.F64.ofUInt64", fun l => (Native.F64.ofUInt64 (b64 l 0)).toNat)],
+    int := fun l => (F64.ofUInt64With Env.default (b64 l 0)).1.toNat },
+  { name := "a64 f32 ofUInt32", arity := 1, bits := 32, conv := some 32,
+    native := [("F32.ofUInt32", fun l => (F32.ofUInt32 (b32 l 0)).toNat),
+      ("C.Single.ofUInt32", fun l => (C.Single.ofUInt32 (b32 l 0)).toNat),
+      ("Native.F32.ofUInt32", fun l => (Native.F32.ofUInt32 (b32 l 0)).toNat)],
+    int := fun l => (F32.ofUInt32With Env.default (b32 l 0)).1.toNat },
+  { name := "a64 f32 ofUInt64", arity := 1, bits := 32, conv := some 64,
+    native := [("F32.ofUInt64", fun l => (F32.ofUInt64 (b64 l 0)).toNat),
+      ("C.Single.ofUInt64", fun l => (C.Single.ofUInt64 (b64 l 0)).toNat),
+      ("Native.F32.ofUInt64", fun l => (Native.F32.ofUInt64 (b64 l 0)).toNat)],
+    int := fun l => (F32.ofUInt64With Env.default (b64 l 0)).1.toNat },
+  { name := "a64 f64 ofInt32", arity := 1, bits := 64, conv := some 32,
+    native := [("F64.ofInt32", fun l => (F64.ofInt32 (b32 l 0)).toNat),
+      ("C.Double.ofInt32", fun l => (C.Double.ofInt32 (b32 l 0)).toNat),
+      ("Native.F64.ofInt32", fun l => (Native.F64.ofInt32 (b32 l 0)).toNat)],
+    int := fun l => (F64.ofInt32With Env.default (b32 l 0)).1.toNat },
+  { name := "a64 f64 ofInt64", arity := 1, bits := 64, conv := some 64,
+    native := [("F64.ofInt64", fun l => (F64.ofInt64 (b64 l 0)).toNat),
+      ("C.Double.ofInt64", fun l => (C.Double.ofInt64 (b64 l 0)).toNat),
+      ("Native.F64.ofInt64", fun l => (Native.F64.ofInt64 (b64 l 0)).toNat)],
+    int := fun l => (F64.ofInt64With Env.default (b64 l 0)).1.toNat },
+  { name := "a64 f32 ofInt32", arity := 1, bits := 32, conv := some 32,
+    native := [("F32.ofInt32", fun l => (F32.ofInt32 (b32 l 0)).toNat),
+      ("C.Single.ofInt32", fun l => (C.Single.ofInt32 (b32 l 0)).toNat),
+      ("Native.F32.ofInt32", fun l => (Native.F32.ofInt32 (b32 l 0)).toNat)],
+    int := fun l => (F32.ofInt32With Env.default (b32 l 0)).1.toNat },
+  { name := "a64 f32 ofInt64", arity := 1, bits := 32, conv := some 64,
+    native := [("F32.ofInt64", fun l => (F32.ofInt64 (b64 l 0)).toNat),
+      ("C.Single.ofInt64", fun l => (C.Single.ofInt64 (b64 l 0)).toNat),
+      ("Native.F32.ofInt64", fun l => (Native.F32.ofInt64 (b64 l 0)).toNat)],
+    int := fun l => (F32.ofInt64With Env.default (b64 l 0)).1.toNat },
+  { name := "a64 f64 cvtzs32", arity := 1, bits := 64, toInt := true,
+    native := [("F64.cvtzs32", fun l => (F64.cvtzs32 (b64 l 0)).toNat),
+      ("Native.F64.cvtzs32", fun l => (Native.F64.cvtzs32 (b64 l 0)).toNat)],
+    int := fun l => (F64.cvtzs32With Env.default (b64 l 0)).1.toNat },
+  { name := "a64 f64 cvtzs64", arity := 1, bits := 64, toInt := true,
+    native := [("F64.cvtzs64", fun l => (F64.cvtzs64 (b64 l 0)).toNat),
+      ("Native.F64.cvtzs64", fun l => (Native.F64.cvtzs64 (b64 l 0)).toNat)],
+    int := fun l => (F64.cvtzs64With Env.default (b64 l 0)).1.toNat },
+  { name := "a64 f64 cvtzu32", arity := 1, bits := 64, toInt := true,
+    native := [("F64.cvtzu32", fun l => (F64.cvtzu32 (b64 l 0)).toNat),
+      ("Native.F64.cvtzu32", fun l => (Native.F64.cvtzu32 (b64 l 0)).toNat)],
+    int := fun l => (F64.cvtzu32With Env.default (b64 l 0)).1.toNat },
+  { name := "a64 f64 cvtzu64", arity := 1, bits := 64, toInt := true,
+    native := [("F64.cvtzu64", fun l => (F64.cvtzu64 (b64 l 0)).toNat),
+      ("Native.F64.cvtzu64", fun l => (Native.F64.cvtzu64 (b64 l 0)).toNat)],
+    int := fun l => (F64.cvtzu64With Env.default (b64 l 0)).1.toNat },
+  { name := "a64 f32 cvtzs32", arity := 1, bits := 32, toInt := true,
+    native := [("F32.cvtzs32", fun l => (F32.cvtzs32 (b32 l 0)).toNat),
+      ("Native.F32.cvtzs32", fun l => (Native.F32.cvtzs32 (b32 l 0)).toNat)],
+    int := fun l => (F32.cvtzs32With Env.default (b32 l 0)).1.toNat },
+  { name := "a64 f32 cvtzs64", arity := 1, bits := 32, toInt := true,
+    native := [("F32.cvtzs64", fun l => (F32.cvtzs64 (b32 l 0)).toNat),
+      ("Native.F32.cvtzs64", fun l => (Native.F32.cvtzs64 (b32 l 0)).toNat)],
+    int := fun l => (F32.cvtzs64With Env.default (b32 l 0)).1.toNat },
+  { name := "a64 f32 cvtzu32", arity := 1, bits := 32, toInt := true,
+    native := [("F32.cvtzu32", fun l => (F32.cvtzu32 (b32 l 0)).toNat),
+      ("Native.F32.cvtzu32", fun l => (Native.F32.cvtzu32 (b32 l 0)).toNat)],
+    int := fun l => (F32.cvtzu32With Env.default (b32 l 0)).1.toNat },
+  { name := "a64 f32 cvtzu64", arity := 1, bits := 32, toInt := true,
+    native := [("F32.cvtzu64", fun l => (F32.cvtzu64 (b32 l 0)).toNat),
+      ("Native.F32.cvtzu64", fun l => (Native.F32.cvtzu64 (b32 l 0)).toNat)],
+    int := fun l => (F32.cvtzu64With Env.default (b32 l 0)).1.toNat }]
+
+end a64
+
+/-- Edge encodings (positive; each also with the sign bit set): zero, the
+subnormal extremes, the smallest normal, one and its neighbour, two, a half,
+the largest finite, infinity, quiet and signalling NaNs with payloads, and
+two values whose product or quotient is near the rounding boundaries. -/
+def edges (bits : Nat) : List Nat :=
+  let pos : List Nat := if bits == 64 then
+      [0, 1, 0x000FFFFFFFFFFFFF, 0x0010000000000000, 0x3FF0000000000000, 0x3FF0000000000001,
+       0x4000000000000000, 0x3FE0000000000000, 0x7FEFFFFFFFFFFFFF, 0x7FF0000000000000,
+       0x7FF8000000000000, 0x7FF0000000000001, 0x7FFC000000000123, 0x7FF4000000000456,
+       0x3CA0000000000000, 0x0000000000000003, 0x5FE0000000000000, 0x2000000000000000]
+    else
+      [0, 1, 0x007FFFFF, 0x00800000, 0x3F800000, 0x3F800001, 0x40000000, 0x3F000000,
+       0x7F7FFFFF, 0x7F800000, 0x7FC00000, 0x7F800001, 0x7FE00123, 0x7FA00456, 0x33800000, 3,
+       0x5F000000, 0x20000000]
+  pos ++ pos.map (· + 2 ^ (bits - 1))
+
+/-- A random encoding: raw bits, or a value with an exponent near the middle
+of the range, near the bottom (subnormal and tiny results), or near the top
+(overflow). -/
+def randEnc (bits : Nat) (g : Rng) : Nat × Rng := Id.run do
+  let (x, g) := g.next
+  let (k, g) := g.below 5
+  let raw := x.toNat % 2 ^ bits
+  let eb := if bits == 64 then 11 else 8
+  let fb := bits - 1 - eb
+  let top := 2 ^ eb - 1
+  let mid := 2 ^ (eb - 1) - 1
+  let e := match k with
+    | 1 => mid - 4 + raw / 2 ^ fb % 8
+    | 2 => raw / 2 ^ fb % 4
+    | 3 => top - 1 - raw / 2 ^ fb % 4
+    | _ => raw / 2 ^ fb % 2 ^ eb
+  let v := if k == 0 then raw else
+    (raw / 2 ^ (bits - 1)) * 2 ^ (bits - 1) + e * 2 ^ fb + raw % 2 ^ fb
+  return (v, g)
+
+/-- Integer edges for the conversions from a `bits`-bit unsigned integer:
+small values, the powers of two and their neighbours at the precision
+boundaries (`2^24`, `2^53`) and at the top, and ties between neighbouring
+binary32 and binary64 values. -/
+def intEdges (bits : Nat) : List Nat :=
+  let ks := [0, 1, 2, 3, 23, 24, 25, 31, 32, 52, 53, 54, 62, 63].filter (· < bits)
+  let near := ks.flatMap fun k => [2 ^ k - 1, 2 ^ k, 2 ^ k + 1]
+  let ties := [0x1000001, 0x1000003, 0x20000000000001, 0x20000000000003, 0xFFFFFF80,
+    0xFFFFFFFFFFFFFC00, 0xFFFFFFFFFFFFFBFF, 0xFFFFFF7FFFFFFFFF, 0xFFFFFF8000000000]
+  (near ++ ties ++ [2 ^ bits - 1]).filter (· < 2 ^ bits)
+
+/-- Operand tuples: every edge tuple (triples with a third edge from a short
+list), special constructions, and `nRand` random tuples. -/
+def operands (bits arity nRand : Nat) (seed : UInt64) (conv : Option Nat := none)
+    (toInt : Bool := false) : Array (List Nat) := Id.run do
+  if toInt then
+    -- the edges, and values of every magnitude from below one to past `2^64`,
+    -- both signs: each power of two, its neighbours, and random fractions
+    let eb := if bits == 64 then 11 else 8
+    let fb := bits - 1 - eb
+    let bias := 2 ^ (eb - 1) - 1
+    let mut out : Array (List Nat) := (edges bits).toArray.map ([·])
+    let mut g := Rng.ofSeed seed
+    for e in [bias - 3:bias + 67] do
+      for sg in [0, 2 ^ (bits - 1)] do
+        let p := sg + e * 2 ^ fb
+        out := ((out.push [p]).push [p + 1]).push [p - 1]
+        for _ in [0:nRand / 140 + 1] do
+          let (x, g') := g.next
+          g := g'
+          out := out.push [p + x.toNat % 2 ^ fb]
+    return out
+  if let some w := conv then
+    let mut out : Array (List Nat) := (intEdges w ++ edges w).toArray.map ([·])
+    let mut g := Rng.ofSeed seed
+    for _ in [0:nRand] do
+      let (v, g') := randEnc w g
+      let (k, g'') := g'.below (w + 1)
+      g := g''
+      -- raw bits, and the same value shortened to `k` bits
+      out := (out.push [v]).push [v % 2 ^ k]
+    return out
+  let E := edges bits
+  let mut out : Array (List Nat) := #[]
+  match arity with
+  | 1 => for a in E do out := out.push [a]
+  | 2 => for a in E do for b in E do out := out.push [a, b]
+  | _ => for a in E do for b in E do for c in E.take 10 do out := out.push [a, b, c]
+  let mut g := Rng.ofSeed seed
+  let sgn := 2 ^ (bits - 1)
+  for _ in [0:nRand] do
+    let mut l : List Nat := []
+    for _ in [0:arity] do
+      let (v, g') := randEnc bits g
+      g := g'
+      l := l ++ [v]
+    out := out.push l
+    -- exact cancellation (`a + -a`, `a - a`; `a * b - round(a * b)` for the fused
+    -- forms, whose result is the rounding error of the product); for one operand,
+    -- the negation
+    match l with
+    | a :: b :: _ =>
+      let p := if bits == 64 then (Float.ofBits a.toUInt64 * Float.ofBits b.toUInt64).toBits.toNat
+        else (Float32.ofBits a.toUInt32 * Float32.ofBits b.toUInt32).toBits.toNat
+      out := out.push (if arity == 3 then [a, b, p ^^^ sgn] else [a, a ^^^ sgn])
+      if arity == 2 then out := out.push [a, a]
+    | [a] => out := out.push [a ^^^ sgn]
+    | _ => pure ()
+  return out
+
+def isNaNBits (bits r : Nat) : Bool :=
+  let fb := if bits == 64 then 52 else 23
+  let eb := if bits == 64 then 11 else 8
+  r / 2 ^ fb % 2 ^ eb == 2 ^ eb - 1 && r % 2 ^ fb != 0
+
+def hex (x : Nat) : String := "0x" ++ String.ofList (Nat.toDigits 16 x)
+
+/-- Run the block: `(checked, failures)`. -/
+def check (fault : FaultKind) (nRand : Nat := 20000) : IO (Nat × Nat) := do
+  IO.println "native path against the integer implementation (x86 and A64, binary32 and binary64)"
+  let mut checked := 0
+  let mut failures := 0
+  for op in x86Ops ++ a64Ops do
+    let mut bad := 0
+    let mut nNative := 0
+    let mut nFallback := 0
+    for l in operands op.bits op.arity nRand (Rng.deriveSeed 18 op.name) op.conv op.toInt do
+      let want := op.int l
+      -- the integer path: a NaN result (arithmetic), or a NaN operand (conversion to integer)
+      let fallback := if op.toInt then isNaNBits op.bits (get l 0) else isNaNBits op.bits want
+      if fallback then nFallback := nFallback + 1 else nNative := nNative + 1
+      for (fn, f) in op.native do
+        let got₀ := f l
+        -- `native`: flip the lowest bit of a native-branch result
+        let got := if fault == .native && !fallback then got₀ ^^^ 1 else got₀
+        checked := checked + 1
+        if got != want then
+          bad := bad + 1
+          if bad ≤ 5 then
+            IO.println s!"  FAIL {op.name} {fn} {l.map hex}: native {hex got}, integer {hex want}"
+    if nNative == 0 || (nFallback == 0 && op.conv.isNone) then
+      IO.println s!"  FAIL {op.name}: native branch taken {nNative} times, integer fallback {nFallback} times"
+      bad := bad + 1
+    IO.println s!"  {op.name}: {nNative} native, {nFallback} {if op.toInt then "NaN operands" else "NaN results"}, {bad} failures"
+    failures := failures + bad
+  -- the `native` fault reaches the A64 conversions to integers in the hardware
+  -- comparison (`A64.applyFault`, used by `a64hwdiff`): it changes the integer
+  -- result for an operand that is not a NaN and leaves it for a NaN operand
+  let mut faultBad := 0
+  for (src, one, nan) in [("d", 0x3FF0000000000000, 0x7FF8000000000000), ("s", 0x3F800000, 0x7FC00000)] do
+    for mn in ["fcvtzs", "fcvtzu"] do
+      for dst in ["w", "x"] do
+        let op := s!"{mn}_{src}2{dst}"
+        for (a, isNaN) in [(one, false), (nan, true)] do
+          checked := checked + 1
+          let changed := match A64.applyFault .native op 0 (.ok 1 0) (some a) with
+            | .ok x _ => x != 1
+            | _ => true
+          if changed == isNaN then
+            faultBad := faultBad + 1
+            IO.println s!"  FAIL fault native on {op} {hex a}: result changed {changed}"
+  IO.println s!"  fault native on the A64 conversions to integers: {faultBad} failures"
+  failures := failures + faultBad
+  return (checked, failures)
+
+end X86FloatTest.NativeTest

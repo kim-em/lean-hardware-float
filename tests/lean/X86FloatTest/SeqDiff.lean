@@ -154,7 +154,23 @@ sequences, the other variants alter the predicted outcome
 def faultySeq (fault : FaultKind) (op : SeqOp) (rm : RoundingMode) (a b : UInt64) : Expect :=
   match fault with
   | .swap => if op.binary then op.seq rm b a else op.seq rm a b
+  -- `native` perturbs only the native path's prediction (`nativeSeq`)
+  | .native => op.seq rm a b
   | k => k.applyExpect op.src op.dst (if op.binary then [a, b] else [a]) (op.seq rm a b)
+
+/-- The native path (milestone 18) on the unsigned conversions: in the default
+environment, the hardware result of each `seq_u*to*` sequence must be the
+result bits of the default-rounding API function, which compiles to core's
+`UInt64.toFloat` and the like.  This covers the whole domain, the half with
+the top bit set included, which `hwdiff` cannot reach with the signed
+`cvtsi2sd`. -/
+def nativeSeq (name : String) (a : UInt64) : Option Nat :=
+  match name with
+  | "seq_u64tosd" => some (F64.ofUInt64 (bv64 a)).toNat
+  | "seq_u64toss" => some (F32.ofUInt64 (bv64 a)).toNat
+  | "seq_u32tosd" => some (F64.ofUInt32 (bv32 a)).toNat
+  | "seq_u32toss" => some (F32.ofUInt32 (bv32 a)).toNat
+  | _ => none
 
 def runSeqDiff (driver : System.FilePath) (n : Nat) (seed : UInt64) (maxReport : Nat := 10)
     (quiet : Bool := false) (fault : FaultKind := .none) : IO UInt32 := do
@@ -163,6 +179,7 @@ def runSeqDiff (driver : System.FilePath) (n : Nat) (seed : UInt64) (maxReport :
   let mut totalChecked := 0
   let mut totalBad := 0
   let mut totalErrors := 0
+  let mut nNative := 0
   for op in seqOps do
     let xs := seqInputs op n seed
     for (envName, mx) in seqEnvs do
@@ -183,7 +200,14 @@ def runSeqDiff (driver : System.FilePath) (n : Nat) (seed : UInt64) (maxReport :
         let contractOk := match outs[i]! with
           | .ok _ mx => op.contract a b (mx &&& 0x3F)
           | _ => true
-        let hwOk := seqAgrees op.dst e outs[i]! && contractOk
+        -- the native path, in the default environment (`--fault native` flips its lowest bit)
+        let nativeOk := envName != "default" || (nativeSeq op.name a).all fun r =>
+          let r := if fault == .native then r ^^^ 1 else r
+          match outs[i]! with
+          | .ok hw _ => (hw &&& widthMask op.dst) == (r.toUInt64 &&& widthMask op.dst)
+          | _ => false
+        if envName == "default" && (nativeSeq op.name a).isSome then nNative := nNative + 1
+        let hwOk := seqAgrees op.dst e outs[i]! && contractOk && nativeOk
         let specOk := (op.spec rm a b).all fun s =>
           seqAgrees op.dst s (.ok (e.result.getD 0) (e.flags.getD 0).toUInt32) ||
             (s.flags.isNone && s.result.all fun r => (r &&& widthMask op.dst) == (e.result.getD 0 &&& widthMask op.dst))
@@ -192,11 +216,12 @@ def runSeqDiff (driver : System.FilePath) (n : Nat) (seed : UInt64) (maxReport :
           if reported < maxReport then
             reported := reported + 1
             IO.println s!"MISMATCH [{cmds[i]!.render}] env={envName}: hardware {outs[i]!}, \
-              sequence model {e}, spec {op.spec rm a b}{if specOk then "" else " (sequence ≠ spec)"}{if contractOk then "" else " (hardware flags break the C contract)"}"
+              sequence model {e}, spec {op.spec rm a b}{if specOk then "" else " (sequence ≠ spec)"}{if contractOk then "" else " (hardware flags break the C contract)"}{if nativeOk then "" else s!" (native path {nativeSeq op.name a})"}"
       if !quiet || bad > 0 then
         IO.println s!"{op.name} {envName}: checked={xs.size} failures={bad}"
       totalChecked := totalChecked + xs.size
       totalBad := totalBad + bad
+  IO.println s!"native path (unsigned conversions, default environment): {nNative} results compared"
   IO.println s!"TOTAL checked={totalChecked} failures={totalBad} errors={totalErrors}"
   -- 0 pass, 1 mismatches only, 3 driver errors, 4 nothing checked
   if totalErrors > 0 then return 3

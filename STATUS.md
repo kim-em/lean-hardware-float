@@ -539,6 +539,63 @@ Non-module files may import it as before.
   leaves opaque, with no model (`Float.toFloat32`, `Float32.toFloat`,
   `frExp`, `scaleB`, `floor`, `ceil`, `round`, the elementary functions).
 
+- Milestone 18 (the native path) is on branch `m18-native-path`
+  (PR #48, docs/SPEC.md §22). In the default environment these compile to
+  Lean core's `Float` and `Float32` operations (`X86Float/Native.lean`,
+  `AArch64Float/Native.lean`): the binary32 and binary64
+  `add sub mul div sqrt` and fused multiply-add of both architectures, the
+  conversions from `UInt32`, `UInt64`, `Int32` and `Int64`, the A64
+  conversions to integers (`cvtzs32` … `cvtzu64`, which saturate like core's),
+  and the x86 C view's arithmetic and conversions from integers. Each
+  `@[csimp]` lemma is bit equality on every input, proved from milestone
+  17's bridge theorems. A NaN operand goes to the integer implementation
+  before any host operation, tested in integer code
+  (`IEEEFloat.Fast.nan64`). A NaN result of the arithmetic also goes to the
+  integer implementation. The signed conversions use
+  `import all Init.Data.SInt.Float` and `Init.Data.SInt.Float32` for their
+  proofs, on v4.37.0-rc2 and v4.36.0. The integer `@[csimp]` hooks stay in
+  `X86Float/Fast/Csimp.lean`, `X86Float/Fast/C.lean` and
+  `AArch64Float/Csimp.lean`, so a consumer importing only those keeps the
+  fast integer path. The native modules import them, so their hooks win
+  under the umbrella imports.
+  These stay on the integer path: the `…With` and `…Env` operations, the
+  other rounding modes, binary16, bfloat16, the A64 FZ, DN and AHP
+  settings, comparisons, classification, and the x86 conversions to
+  integers (core saturates where x86 returns the integer indefinite
+  value). The comparisons measure faster as integer code. On an AMD EPYC
+  9R14, x86 `F64.lt` runs at 5.9M calls/s and core's `Float.lt` with its bit
+  casts at 4.9M. `F64.isNaN` runs at 10.9M against 9.1M. The Graviton4 shows
+  the same order.
+  Host contract: MXCSR control bits `0x1F80` with any sticky bits, FPCR 0
+  with any FPSR; host sticky flags may change.
+  Throughput (calls per second, integer before, native after). AMD EPYC
+  9R14: x86 `F32.add` 8.0M to 21.7M, `F32.div` 6.7M to 23.1M, `F32.fma`
+  5.9M to 16.8M, `F64.add` 3.0M to 3.8M, `F64.fma` 2.2M to 2.9M,
+  `F64.ofUInt64` 4.4M to 10.5M, `F64.ofInt64` 1.9M to 5.8M, `F32.ofInt32`
+  3.7M to 33.6M. Graviton4: A64 `F32.add` 7.1M to 23.9M, `F32.madd` 5.2M to
+  18.7M, `F64.add` 2.6M to 3.4M, `F64.sqrt` 3.4M to 6.2M, `F64.cvtzs32` 0.6M
+  to 6.6M, `F32.cvtzu32` 1.0M to 17.2M. binary64 gains less because a
+  `BitVec 64` value is boxed.
+  Tests: `lake test` block `native` compares the public functions, the C
+  view and the entry points with the integer `…With` forms, NaN payloads
+  included, and requires both branches to be taken. `hwdiff --model native`
+  and `seqdiff` (the unsigned conversions on their whole domain) on x86, and
+  `a64hwdiff --model native` on Graviton4, found no mismatches. Fault
+  variant `native` (fault lines `native`, `hw-native`, `a64hw-native`,
+  `seqdiff`).
+  Audit: it lists the entry points, the core operations they may call, and
+  the approved native `@[csimp]` substitutions (source and target). It
+  checks the compiled call graph after `@[csimp]`
+  (`X86FloatTest/NativeCheck.lean`). Any other `@[csimp]` whose replacement
+  reaches a host float or an entry point, in its kernel term or its compiled
+  code, is rejected. No `…With`, `…Env`, binary16 or bfloat16 function, or
+  conversion to or from a half format, reaches an entry point through its
+  code, its active substitution, or its body where callers expand it. Each
+  entry point with a float operand branches on its NaN test before any host
+  float value. Narrow-import probes check that consumers of the integer
+  hooks alone run the fast implementation. Negative fixtures cover each
+  check. `scoped` and `local` `@[csimp]` stay forbidden.
+
 ## Waiting on
 
 - End-to-end consumer checks (PLAN.md, Consumer requirements: masked
@@ -549,7 +606,8 @@ Non-module files may import it as before.
 
 ## Notes for consumers
 
-- **Coming:** milestone 18 compiles default-environment binary32 and binary64 operations to Lean core's `Float` operations behind proved `@[csimp]` lemmas. Milestone 19 rebuilds formats and encodings on core's `Float.Model` types. x86 and A64 public names and results don't change. Any `IEEEFloat.*` renames will be announced in `cross-repo` issues first.
+- **Native path (milestone 18):** compiled default-environment binary32 and binary64 arithmetic now runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
+- **Coming:** milestone 19 rebuilds formats and encodings on core's `Float.Model` types. x86 and A64 public names and results don't change. Any `IEEEFloat.*` renames will be announced in `cross-repo` issues first.
 - **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). No tags before then.
 - **A64 FPSR after a trap:** `Outcome.Permitted` deliberately allows trapped flags to remain set in FPSR (decision 23; see `docs/SPEC.md`). Don't rely on them being clear.
 - **Renamed:** (PLAN.md too) the repository is now `kim-em/lean-hardware-float` (GitHub redirects the old URL), and the Lake package is `hardwarefloat` (was `x86float`). The module names (`IEEEFloat`, `X86Float`, `AArch64Float`) are unchanged. When you bump to a commit after the rename, point the URL at `https://github.com/kim-em/lean-hardware-float`, but keep the requirement *named* `x86float` as long as anything else in your dependency graph (for example Kraken) still requires it as `x86float`. Lake accepts the old name. If two names are required, Lake installs two copies and fails on duplicate modules. Switch every path to `require hardwarefloat` together, then regenerate `lake-manifest.json`.

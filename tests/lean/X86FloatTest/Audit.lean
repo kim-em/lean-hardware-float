@@ -21,13 +21,24 @@ For every declaration in a module of the three libraries (`IEEEFloat.*`,
   that Lean core attaches to every inductive's `T.ctorIdx`);
 * no declaration outside the core-float bridge modules (`IEEEFloat.Core.*`,
   `X86Float.LeanFloat`, `AArch64Float.LeanFloat` and the non-module
-  `X86Float.LeanFloatSInt`, `AArch64Float.LeanFloatSInt`) transitively refers to
+  `X86Float.LeanFloatSInt`, `AArch64Float.LeanFloatSInt`) transitively refers,
+  other than through a native entry point (below), to
   host floating point (`Float`, `Float32`, their operations or their
   models `Float.Model`, `Float32.Model`), or to a definition of a bridge
   module.  The walk includes the bodies of opaque constants and theorems,
   not only of definitions;
-* no `@[csimp]` lemma lives in a bridge module, none is `scoped`, and no
-  `@[csimp]` replacement is, or reaches, a bridge definition or host float,
+* the native path (milestone 18): each native entry point
+  (`nativeEntryPoints`, in `X86Float.Native` and `AArch64Float.Native`)
+  reaches host floating point only through the allowed core operations
+  (`nativePrimitives`); every other declaration may call an entry point, and
+  reaches host floating point only through one; the theorems of the native
+  modules (the `@[csimp]` lemmas, proved from the bridge) may refer to
+  anything; and every native operation's API function is compiled as its
+  entry point (the active `@[csimp]` map).  `X86FloatTest.NativeCheck`, run by
+  `scripts/audit.sh`, checks the same on the compiled call graph;
+* no `@[csimp]` lemma lives in a bridge module, none is `scoped`, and every
+  `@[csimp]` replacement is a native entry point or neither is nor reaches a
+  bridge definition or host float,
   since the walk above sees kernel terms only and not compiler substitutions
   (`X86FloatTest.AuditCore.csimpProblems`, which reads every module's own
   registrations, scoped ones included; `X86FloatTest.AuditCsimpFixture` is
@@ -55,6 +66,7 @@ unsafe def main : IO UInt32 := do
   let mut nDefs := 0
   let mut nCsimp := 0
   let mut seenMods : NameSet := {}
+  let entrySet : NameSet := nativeEntryPoints.foldl (·.insert ·) {}
   for (n, ci) in env.constants.toList do
     let some mod := env.getModuleIdxFor? n | continue
     let modName := env.header.moduleNames[mod.toNat]!
@@ -85,8 +97,26 @@ unsafe def main : IO UInt32 := do
       -- first uses them, bridge modules included
       let isBridgeConst := fun c => (moduleOf env c).any isBridgeModule &&
         !((env.find? c).any (· matches .thmInfo _))
-      if !inBridge then
-        if let some f := reaches env (fun c => isHostFloat c || isBridgeConst c) (fun _ => false) n then
+      let inNative := isNativeModule modName
+      let isEntry := entrySet.contains n
+      if isEntry then
+        -- a native entry point reaches host floating point only through the
+        -- allowed primitives (and their types)
+        let allowed := fun c => nativePrimitives.contains c || c == ``Float || c == ``Float32
+        if !inNative then
+          IO.println s!"native entry point {n} outside the native modules"; bad := bad + 1
+        if let some f := reaches env (fun c => (isHostFloat c && !allowed c) || isBridgeConst c)
+            allowed n then
+          IO.println s!"FORBIDDEN host float or bridge declaration {f} reachable from native entry point {n}"
+          bad := bad + 1
+      else if inNative && ci matches .thmInfo _ then
+        -- the `@[csimp]` lemmas of the native path, proved from the bridge
+        pure ()
+      else if !inBridge then
+        -- everything else may call a native entry point, and reach host
+        -- floating point only through one
+        if let some f := reaches env (fun c => isHostFloat c || isBridgeConst c)
+            entrySet.contains n then
           IO.println s!"FORBIDDEN host float or bridge declaration {f} reachable from {n}"; bad := bad + 1
       else if !(ci matches .thmInfo _) then
         if let some f := reaches env (fun c => isHostFloat c && !isCoreModel c) isCoreModel n then
@@ -99,5 +129,13 @@ unsafe def main : IO UInt32 := do
     m.getRoot == `X86Float || m.getRoot == `IEEEFloat || m.getRoot == `AArch64Float
   nCsimp := n
   bad := bad + p
+  -- the native path is active: every native operation's API function (and
+  -- the x86 C view's arithmetic) is replaced by its entry point
+  let csimpMap := (Compiler.CSimp.ext.getState env).map
+  for (api, entry) in nativeCsimpPairs do
+    match csimpMap.find? api with
+    | some e => if e.toDeclName != entry then
+        IO.println s!"native path: {api} is compiled as {e.toDeclName}, not {entry}"; bad := bad + 1
+    | none => IO.println s!"native path: {api} has no @[csimp] hook to {entry}"; bad := bad + 1
   IO.println s!"audit: {nThms} theorems, {nDefs} other declarations, {nCsimp} csimp lemmas, {bad} problems (IEEEFloat, X86Float, AArch64Float)"
   return if bad == 0 then 0 else 1

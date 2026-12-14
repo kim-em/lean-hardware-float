@@ -6,6 +6,7 @@ module
 
 public import AArch64Float.API
 public import AArch64Float.Csimp
+public import AArch64Float.Native
 public import IEEEFloat.C.Basic
 
 @[expose] public section

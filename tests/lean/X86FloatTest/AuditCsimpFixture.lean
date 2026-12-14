@@ -10,7 +10,9 @@ import IEEEFloat
 A `scoped` `@[csimp]` rule that replaces an ordinary function by a bridge
 definition (`IEEEFloat.Core.canon`).  It is not in the active `@[csimp]` map
 after import, yet a caller that opens the namespace compiles to the bridge.
-`X86FloatTest.AuditCsimpCheck` requires `csimpProblems` to report it.  Test
+`X86FloatTest.AuditCsimpCheck` requires `csimpProblems` to report it.  A global
+`@[csimp]` onto host float arithmetic (`slowAdd` to `hostAdd`) must be reported
+too, and permitted only when the pair is an approved native substitution.  Test
 code only.
 -/
 
@@ -24,5 +26,19 @@ def slowCanon {f : Format} (b : Bits f) : Bits f := Core.canon b
 theorem slowCanon_eq_canon : @slowCanon = @Core.canon := rfl
 
 attribute [scoped csimp] slowCanon_eq_canon
+
+/-- Host float arithmetic, standing in for a native entry point. -/
+def hostAdd (a b : BitVec 64) : BitVec 64 :=
+  (Float.ofBits (.ofBitVec a) + Float.ofBits (.ofBitVec b)).toBits.toBitVec
+
+/-- An ordinary function, defined as `hostAdd`. -/
+def slowAdd (a b : BitVec 64) : BitVec 64 := hostAdd a b
+
+theorem slowAdd_eq_hostAdd : @slowAdd = @hostAdd := rfl
+
+/- A global `@[csimp]` onto the host.  `X86FloatTest.AuditCsimpCheck` requires
+`csimpProblems` to report it, unless `slowAdd` to `hostAdd` is given as an approved
+native substitution. -/
+attribute [csimp] slowAdd_eq_hostAdd
 
 end X86FloatTest.AuditFixture

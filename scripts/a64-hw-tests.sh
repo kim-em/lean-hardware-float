@@ -17,6 +17,8 @@
 #   directed rounding modes, the compiled public API (`api`, which runs the
 #   reference implementation through @[csimp]), the specification (`spec`),
 #   Lean's host Float/Float32 (`host`, FPCR = 0, non-NaN results), the
+#   native path (`native`, FPCR = 0: the default-environment binary32 and
+#   binary64 arithmetic compiled to core's Float/Float32, whole result), the
 #   known answers and bit examples (`kat`), `ref` under the 64 FPCR control
 #   settings that need no trap support (`--envs all`: each RMode with each
 #   combination of FZ, FZ16, DN and AHP), `api` and `spec` there on random
@@ -30,11 +32,11 @@
 #   Sample budget per op and setting: ci n=10^7 for ref in FPCR = 0 (PLAN.md's
 #   10^7 random inputs per op in CI), 2*10^5 in each directed rounding
 #   mode, 2000 in each of the 64 settings (api and spec 500 there, ref 20
-#   in each trap-grid setting).  nightly is sharded: SHARD=k
+#   in each trap-grid setting; native 10^6 in FPCR = 0).  nightly is sharded: SHARD=k
 #   SHARDS=K runs shard k (0-based) of K, with seed SEED+k and 1/K of the
 #   nightly totals per op: ref 6*10^7 in FPCR = 0 and 6*10^6 in each
 #   directed mode, api 6*10^5 and spec 1.2*10^6 in the four RMode settings,
-#   host 6*10^6, ref 2*10^5 in each of the 64 settings, api and spec
+#   host and native 6*10^6, ref 2*10^5 in each of the 64 settings, api and spec
 #   3*10^4 there, ref 3000 in each trap-grid setting; the known answers run in
 #   shard 0.  Sizing (measured on Graviton4, tests/ORACLES.md): with K = 6
 #   a shard is about 2 hours on 4 cores, well inside the 6-hour job limit.
@@ -43,13 +45,14 @@ mode=${1:-selfcheck}
 case "$mode" in
   selfcheck) ;;
   ci) n=10000000; ndir=200000; nspec=20000; napi=50000; nhost=200000; nenv=2000
-      ngrid=500; ntrap=20 ;;
+      ngrid=500; ntrap=20; nnative=1000000 ;;
   nightly)
     shards=${SHARDS:-1}; shard=${SHARD:-0}
     (( shards >= 1 && shard >= 0 && shard < shards )) || { echo "bad SHARD=$shard SHARDS=$shards"; exit 2; }
     per() { echo $(( ($1 + shards - 1) / shards )); }
     n=$(per 60000000); ndir=$(per 6000000); napi=$(per 600000); nspec=$(per 1200000)
-    nhost=$(per 6000000); nenv=$(per 200000); ngrid=$(per 30000); ntrap=$(per 3000) ;;
+    nhost=$(per 6000000); nenv=$(per 200000); ngrid=$(per 30000); ntrap=$(per 3000)
+    nnative=$(per 6000000) ;;
   *) echo "usage: $0 [selfcheck|ci|nightly]"; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."
@@ -111,6 +114,7 @@ run --model ref --n "$ndir" --envs rp,rm,rz
 run --model api --n "$napi" --envs default,rp,rm,rz
 run --model spec --n "$nspec" --envs default,rp,rm,rz
 run --model host --n "$nhost"
+run --model native --n "$nnative"
 [[ $mode == nightly && $shard != 0 ]] || run --model kat --no-corpus --n 0
 run --model ref --n "$nenv" --envs all
 run --model api --no-corpus --n "$ngrid" --envs all

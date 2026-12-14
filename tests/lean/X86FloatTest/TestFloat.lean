@@ -172,7 +172,8 @@ def fIsFiniteNonzero (f : Format) (x : Nat) : Bool :=
 /-- Our side, with a fault variant applied (see `FaultKind`). -/
 def evalFault (k : FaultKind) (fn : Func) (rm : RoundingMode) (v : Array Nat) : Ours :=
   match k with
-  | .none => fn.eval rm v
+  -- `native` perturbs the native path only, which TestFloat does not run
+  | .none | .native => fn.eval rm v
   | .swap => fn.eval rm (if v.size ≥ 2 then (v.set! 0 v[1]!).set! 1 v[0]! else v)
   | .flag => let o := fn.eval rm v; { o with flags := o.flags ^^^ 0x20 }
   | .ulp =>
