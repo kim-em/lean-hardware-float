@@ -24,13 +24,18 @@ inductive FaultKind where
   | flag
   /-- Flip the sign of a zero result. -/
   | zeroSign
+  /-- Perturb the native path (milestone 18): flip the lowest bit of a result
+  that is not a NaN.  On a native operation these are exactly the results of
+  the native branch, the host operation; NaN results come from the integer
+  fallback and are kept.  Listed only for the harnesses of the native path. -/
+  | native
 deriving DecidableEq, Repr, Inhabited
 
-def FaultKind.all : List FaultKind := [.swap, .ulp, .nanPayload, .flag, .zeroSign]
+def FaultKind.all : List FaultKind := [.swap, .ulp, .nanPayload, .flag, .zeroSign, .native]
 
 def FaultKind.name : FaultKind → String
   | .none => "none" | .swap => "swap" | .ulp => "ulp" | .nanPayload => "nan"
-  | .flag => "flag" | .zeroSign => "zerosign"
+  | .flag => "flag" | .zeroSign => "zerosign" | .native => "native"
 
 def FaultKind.ofString? (s : String) : Option FaultKind :=
   (FaultKind.none :: FaultKind.all).find? (·.name == s)
@@ -69,6 +74,10 @@ def FaultKind.applyExpect (k : FaultKind) (src dst : Kind) (ops : List UInt64) (
       { e with result := some (alt.getD flipped) }
     | _, _, _ => e
   | .flag => { e with flags := e.flags.map (· ^^^ 0x20) }
+  | .native =>
+    match RawFmt.ofKind dst, e.result with
+    | some f, some r => if !e.fault && !f.isNaN r then { e with result := some (r ^^^ 1) } else e
+    | _, _ => e
   | .zeroSign =>
     match RawFmt.ofKind dst, e.result with
     | some f, some r => if !e.fault && f.isZero r then { e with result := some (r ^^^ f.signBit) } else e

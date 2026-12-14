@@ -22,6 +22,10 @@ hw-apienv | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model apienv -
 hw-ref | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model ref --n 2000 --quiet
 hw-api-fma | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model api-fma --ops vfmadd132ss,vfmadd213ss,vfmadd231ss,vfmadd132sd,vfmadd213sd,vfmadd231sd --n 200 --quiet
 hw-fast | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model fast --n 2000 --quiet
+# The native path (milestone 18) against hardware: result bits only (no flags),
+# so no `flag`; `native` flips the lowest bit of a result that is not a NaN,
+# which is exactly a result of the native branch.
+hw-native | swap ulp nan zerosign native | .lake/build/bin/hwdiff --model native --n 2000 --seed 1 --quiet
 # The exhaustive-sweep harness (`sweep`: binary driver protocol, operand
 # counter, result and flag comparison) on small slices: around zero and the
 # subnormals (zero, finite nonzero and inexact results), and across the
@@ -85,6 +89,10 @@ seqdiff | swap ulp nan flag zerosign | .lake/build/bin/seqdiff --n 200 --seed 1 
 # the model results.  Core canonicalises NaNs and has no flags, so `nan` and
 # `flag` do not apply.
 core-float | swap ulp zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only core-float
+# The native path (milestone 18) against the integer implementation (lake test
+# block `native`): `native` flips the lowest bit of each result of the native
+# branch (a result that is not a NaN), on every public entry point.
+native | native | .lake/build/bin/unittests --quiet --max-report 3 --only native
 # The A64 specification, one line per harness so that each must detect
 # every fault on its own: the known answers of the driver self-check, the
 # AArch64 bit examples, and the A64 tiny-format tests against their oracle
@@ -131,6 +139,8 @@ a64hw-env | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model ref -
 a64hw-ahp | ulp flag zerosign | .lake/build/bin/a64hwdiff --model ref --n 2000 --ops fcvt_s2h,fcvt_d2h,fcvt_h2s,fcvt_h2d --envs ahp,dn-ahp,rz-fz-ahp,rp-fz16-dn-ahp,rm-fz-fz16-dn-ahp --quiet
 a64hw-kat | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model kat --no-corpus --n 0 --quiet
 a64hw-host | swap ulp zerosign | .lake/build/bin/a64hwdiff --model host --n 2000 --quiet
+# The native path (milestone 18) in FPCR = 0: whole result bits, no FPSR (no `flag`).
+a64hw-native | swap ulp nan zerosign native | .lake/build/bin/a64hwdiff --model native --n 2000 --quiet
 # The same two slices of bfcvt on the hardware (a64bfcvt hw, the driver
 # tests/hw/a64; the arm64 CI job; SKIP, exit 77, without FEAT_BF16).  The
 # fault is applied only to the library predictions (the API on every 16th

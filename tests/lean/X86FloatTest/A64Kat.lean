@@ -199,6 +199,9 @@ def applyFault (k : FaultKind) (op : String) (fpcr : Nat) (r : Reply) : Reply :=
   | .flag, .ok x s, _ => .ok x (s ^^^ AArch64Float.IXC)
   | .zeroSign, .ok x s, .float e fb _ =>
     if x % 2 ^ (e + fb) == 0 then .ok (x ^^^ 2 ^ (e + fb)) s else .ok x s
+  -- the native path: a result that is not a NaN
+  | .native, .ok x s, .float e fb false =>
+    if x / 2 ^ fb % 2 ^ e == 2 ^ e - 1 && x % 2 ^ fb != 0 then .ok x s else .ok (x ^^^ 1) s
   | _, r, _ => r
 
 def checkKat (fault : FaultKind := .none) (quiet : Bool := false) : IO (Nat × Nat) := do

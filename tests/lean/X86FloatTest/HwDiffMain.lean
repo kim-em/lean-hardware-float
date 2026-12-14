@@ -3,6 +3,7 @@ import X86FloatTest.HostModel
 import X86FloatTest.SpecModel
 import X86FloatTest.BitExamples
 import X86FloatTest.KatModel
+import X86FloatTest.NativeModel
 
 open X86FloatTest
 
@@ -12,7 +13,7 @@ def models : List (String × ModelEntry) :=
    ("ref", { model := refModel }), ("env", { model := envModel }),
    ("api-fma", { model := apiFmaModel }), ("generic-fma", { model := genericFmaModel }),
    ("apienv", { model := apiEnvModel }),
-   ("fast", { model := fastModel }), ("kat", katModel)]
+   ("fast", { model := fastModel }), ("native", { model := nativeModel }), ("kat", katModel)]
 
 /-- Check the docs/SPEC.md bit examples directly against the hardware.
 Returns the number of mismatches; driver error replies are thrown as

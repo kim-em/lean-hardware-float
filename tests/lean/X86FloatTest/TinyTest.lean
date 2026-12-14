@@ -61,7 +61,8 @@ of format `src`). -/
 def applyFault (k : FaultKind) (kind : OutKind) (src : TFmt) (ops : List Nat)
     (spec : List Nat → Res) (flagMask : Nat := PE) : Res :=
   match k with
-  | .none => spec ops
+  -- `native` perturbs the native path only, which the tiny formats do not have
+  | .none | .native => spec ops
   | .swap => match ops with
     | a :: b :: rest => spec (b :: a :: rest)
     | _ => spec ops

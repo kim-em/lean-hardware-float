@@ -12,8 +12,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-ci}
 case "$mode" in
-  ci) n=200000; nfast=2500000; nspec=20000; nenv=5000; nseq=5000 ;;
-  nightly) n=10000000; nfast=25000000; nspec=1000000; nenv=200000; nseq=200000 ;;
+  ci) n=200000; nfast=2500000; nspec=20000; nenv=5000; nseq=5000; nnative=1000000 ;;
+  nightly) n=10000000; nfast=25000000; nspec=1000000; nenv=200000; nseq=200000; nnative=10000000 ;;
   *) echo "usage: $0 ci|nightly"; exit 2 ;;
 esac
 seed=${SEED:-$(date +%s)}
@@ -35,6 +35,9 @@ fma=vfmadd132ss,vfmadd213ss,vfmadd231ss,vfmadd132sd,vfmadd213sd,vfmadd231sd
 # the same through the public API (F64.addEnv, ...: the fast environment operations)
 .lake/build/bin/hwdiff --model apienv --n "$nspec" --seed "$seed" --envs all --quiet
 .lake/build/bin/hwdiff --model host --n "$nspec" --seed "$seed" --quiet
+# the native path (milestone 18): the default-rounding API, compiled to core's
+# Float/Float32 with the integer fallback for NaN results, whole result bits
+.lake/build/bin/hwdiff --model native --n "$nnative" --seed "$seed" --quiet
 # the consumer sequences (X86Float/Consumer, tests/hw/seq.S)
 .lake/build/bin/seqdiff --n "$nseq" --seed "$seed" --quiet
 # Known-answer cases with full expectations (NaN payloads, flags, traps).

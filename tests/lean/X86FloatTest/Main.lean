@@ -22,6 +22,7 @@ import X86FloatTest.A64CClassify
 import X86FloatTest.A64CNarrowRuntime
 import X86FloatTest.CmpPredTest
 import X86FloatTest.CoreFloat
+import X86FloatTest.NativeTest
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
@@ -49,14 +50,17 @@ classification against the generic definitions (block `a64-classify`,
 `X86FloatTest.A64CClassify`), and the comparison with a predicate argument
 against the specification (block `cmppred`, `X86FloatTest.CmpPredTest`), and
 the statements of the core `Float`/`Float32` bridge theorems on compiled
-code (block `core-float`, `X86FloatTest.CoreFloat`).  The
+code (block `core-float`, `X86FloatTest.CoreFloat`), and the native path
+(milestone 18) against the integer implementation (block `native`,
+`X86FloatTest.NativeTest`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
 
 Options:
 * `--fault <name>`: apply a fault variant (`swap ulp nan flag zerosign`)
-  to the specification's outputs; the run must then report failures;
+  to the specification's outputs, or (`native`, block `native`) to the
+  native path's; the run must then report failures;
 * `--only <op,op,...>`: run only the named test blocks;
 * `--max-report <n>`: print at most `n` mismatches (default 20);
 * `--quiet`: print only failing blocks and the `TOTAL` line;
@@ -103,5 +107,6 @@ def main (args : List String) : IO UInt32 := do
       ("toint", ToIntEdge.check cfg.fault),
       ("a64-classify", A64CClassify.check),
       ("cmppred", CmpPredTest.check),
-      ("core-float", CoreFloat.check cfg.fault)]
+      ("core-float", CoreFloat.check cfg.fault),
+      ("native", NativeTest.check cfg.fault)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

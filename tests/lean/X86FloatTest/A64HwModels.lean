@@ -172,6 +172,37 @@ def hostModel (op : AOp) (c : Cmd) : Option Expect := do
   if f.isNaN r.toUInt64 then none
   return { result := some r, fpsr := none }
 
+/-- The native path (milestone 18) as a model (`native`): the default-environment
+binary32 and binary64 arithmetic (`F64.add`, …, `F32.madd`) and unsigned
+conversions (`ucvtf`: `F64.ofUInt32`, …, `F32.ofUInt64`), each compiled
+through its `@[csimp]` hook to the native entry point (`AArch64Float.Native`):
+the host operation, or the integer implementation for a NaN result.
+Contract: FPCR = 0, any FPSR; the whole result, NaN sign and payload
+included; no FPSR, since the default-environment functions return no flags. -/
+def nativeModel (op : AOp) (c : Cmd) : Option Expect := do
+  if c.fpcr != 0 then none
+  let d (x : Nat) : BitVec 64 := BitVec.ofNat 64 x
+  let s (x : Nat) : BitVec 32 := BitVec.ofNat 32 x
+  let r : Nat ← match op.name with
+    | "fadd_d" => some (AArch64Float.F64.add (d c.a) (d c.b)).toNat
+    | "fsub_d" => some (AArch64Float.F64.sub (d c.a) (d c.b)).toNat
+    | "fmul_d" => some (AArch64Float.F64.mul (d c.a) (d c.b)).toNat
+    | "fdiv_d" => some (AArch64Float.F64.div (d c.a) (d c.b)).toNat
+    | "fsqrt_d" => some (AArch64Float.F64.sqrt (d c.a)).toNat
+    | "fmadd_d" => some (AArch64Float.F64.madd (d c.a) (d c.b) (d c.c)).toNat
+    | "fadd_s" => some (AArch64Float.F32.add (s c.a) (s c.b)).toNat
+    | "fsub_s" => some (AArch64Float.F32.sub (s c.a) (s c.b)).toNat
+    | "fmul_s" => some (AArch64Float.F32.mul (s c.a) (s c.b)).toNat
+    | "fdiv_s" => some (AArch64Float.F32.div (s c.a) (s c.b)).toNat
+    | "fsqrt_s" => some (AArch64Float.F32.sqrt (s c.a)).toNat
+    | "fmadd_s" => some (AArch64Float.F32.madd (s c.a) (s c.b) (s c.c)).toNat
+    | "ucvtf_w2d" => some (AArch64Float.F64.ofUInt32 (s c.a)).toNat
+    | "ucvtf_x2d" => some (AArch64Float.F64.ofUInt64 (d c.a)).toNat
+    | "ucvtf_w2s" => some (AArch64Float.F32.ofUInt32 (s c.a)).toNat
+    | "ucvtf_x2s" => some (AArch64Float.F32.ofUInt64 (d c.a)).toNat
+    | _ => none
+  return { result := some r, fpsr := none }
+
 /-! ## The known answers -/
 
 def Kat.cmd (k : Kat) : Cmd := ⟨k.op, k.fpcr, k.a, k.b, k.c, k.fpsrIn⟩

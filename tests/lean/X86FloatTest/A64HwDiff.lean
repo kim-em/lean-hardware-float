@@ -108,6 +108,7 @@ structure ModelEntry where
 def models : List (String × ModelEntry) :=
   [("spec", { model := specModel, total := true }), ("ref", { model := refModel, total := true }),
    ("api", { model := ApiModel.model, total := true }), ("host", { model := hostModel }),
+   ("native", { model := nativeModel }),
    ("kat", { model := katModel, extraCmds := katCmds })]
 
 structure Config where
