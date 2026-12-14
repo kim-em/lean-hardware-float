@@ -694,5 +694,110 @@ theorem sqrt_eq (hP : P.CoreCompatible f) (a : Bits f) :
     rw [canon_of_isNaN hrn, ofValue_decode_of_isNaN ha]
     rfl
 
+/-! ## Fused multiply-add -/
+
+theorem nan3_result (hP : P.CoreCompatible f) {x y z : Bits f}
+    (hn : (x.isNaN || y.isNaN || z.isNaN) = true) :
+    ∃ r, P.nan.nan3 x y z = some r ∧ r.1.isNaN = true := by
+  have h := hP.nan3 x y z hn
+  cases hr : P.nan.nan3 x y z with
+  | none => rw [hr] at h; simp at h
+  | some r => rw [hr] at h; simp at h; exact ⟨r, rfl, h⟩
+
+/-- Core's fused multiply-add of three finite nonzero values. -/
+theorem pack_fma_finite (s t u : Bool) (be m be' m' be'' m'' : Nat)
+    (hsx : (Value.finite s be m : Value f).sig ≠ 0) (hsy : (Value.finite t be' m' : Value f).sig ≠ 0)
+    (hsz : (Value.finite u be'' m'' : Value f).sig ≠ 0) :
+    (pack f.toCore (UnpackedFloat.fma f.toCore (ofValue (Value.finite s be m : Value f))
+      (ofValue (Value.finite t be' m' : Value f)) (ofValue (Value.finite u be'' m'' : Value f))) : Bits f) =
+      (Spec.finite f .nearestEven ((Value.finite s be m : Value f).rat * (Value.finite t be' m' : Value f).rat +
+        (Value.finite u be'' m'' : Value f).rat) false).1 := by
+  rw [ofValue_finite hsx, ofValue_finite hsy, ofValue_finite hsz]
+  simp only [UnpackedFloat.fma, decreaseExponent]
+  rw [show (Sign.positive) = sgn false from rfl, pack_normalize, sgn_mul, aligned_val,
+    rat_finite, rat_finite, rat_finite, Rat.natCast_mul, two_zpow_add]
+  cases s <;> cases t <;> simp [Value.signRat] <;> grind
+
+theorem rat_zero_add (x : Rat) : 0 + x = x := by grind
+theorem rat_add_zero (x : Rat) : x + 0 = x := by grind
+theorem rat_zero_mul (x : Rat) : 0 * x = 0 := by grind
+theorem rat_mul_zero (x : Rat) : x * 0 = 0 := by grind
+
+theorem fma_eq (hP : P.CoreCompatible f) (x y z : Bits f) :
+    canon (Spec.fma P f .nearestEven x y z).1 =
+      pack f.toCore (UnpackedFloat.fma f.toCore (UnpackedFloat.unpack f.toCore x)
+        (UnpackedFloat.unpack f.toCore y) (UnpackedFloat.unpack f.toCore z)) := by
+  rw [unpack_eq, unpack_eq, unpack_eq]
+  unfold Spec.fma Policy.unpack3
+  rw [hP.flushInput]
+  simp only
+  by_cases hn : (x.isNaN || y.isNaN || z.isNaN) = true
+  · obtain ⟨r, hr, hrn⟩ := nan3_result hP hn
+    have hinv := PolicyIndependence.invalid_isNaN (f := f) hP.lawful hf.wf
+    rw [hr]; simp only
+    have hl : canon (bif P.fmaZeroInfQNaN && ((decode x).isZero && (decode y).isInf ||
+        (decode x).isInf && (decode y).isZero) && z.isQNaN && !x.isNaN && !y.isNaN then P.invalid f
+        else r).1 = pack f.toCore .notANumber := by
+      cases (P.fmaZeroInfQNaN && ((decode x).isZero && (decode y).isInf ||
+        (decode x).isInf && (decode y).isZero) && z.isQNaN && !x.isNaN && !y.isNaN)
+      · exact canon_of_isNaN hrn
+      · exact canon_of_isNaN hinv
+    rw [hl]
+    congr 1
+    cases hx : x.isNaN
+    · cases hy : y.isNaN
+      · have hz : z.isNaN = true := by simpa [hx, hy] using hn
+        rw [ofValue_decode_of_isNaN hz]
+        cases ofValue (decode x) <;> cases ofValue (decode y) <;> rfl
+      · rw [ofValue_decode_of_isNaN hy]
+        cases ofValue (decode x) <;> rfl
+    · rw [ofValue_decode_of_isNaN hx]; rfl
+  · have hx : x.isNaN = false := by cases h : x.isNaN <;> simp_all
+    have hy : y.isNaN = false := by cases h : y.isNaN <;> simp_all
+    have hz : z.isNaN = false := by cases h : z.isNaN <;> simp_all
+    rw [hP.lawful.nan3_none x y z hx hy hz]
+    simp only
+    have hvx := decode_valid x
+    have hvy := decode_valid y
+    have hvz := decode_valid z
+    have hinv := canon_of_isNaN (PolicyIndependence.invalid_isNaN (f := f) hP.lawful hf.wf)
+    rcases classify hx with ⟨s, hdx⟩ | ⟨s, hdx⟩ | ⟨s, be, m, hdx, hsx⟩ <;>
+    rcases classify hy with ⟨t, hdy⟩ | ⟨t, hdy⟩ | ⟨t, be', m', hdy, hsy⟩ <;>
+    rcases classify hz with ⟨u, hdz⟩ | ⟨u, hdz⟩ | ⟨u, be'', m'', hdz, hsz⟩ <;>
+    rw [hdx, hdy, hdz] <;> rw [hdx] at hvx <;> rw [hdy] at hvy <;> rw [hdz] at hvz <;>
+    (try simp only [isZero_finite hsx]) <;> (try simp only [isZero_finite hsy]) <;>
+    (try simp only [isZero_finite hsz]) <;>
+    (try simp only [ofValue_finite hsx]) <;> (try simp only [ofValue_finite hsy]) <;>
+    (try simp only [ofValue_finite hsz]) <;>
+    simp only [isZero_zero, isZero_inf, Value.isInf, Value.sign, ofValue_inf, ofValue_zero,
+      Bool.and_true, Bool.and_false, Bool.true_and, Bool.false_and, Bool.or_false, Bool.false_or,
+      Bool.true_or, Bool.or_true, ite_true, ite_false, Bool.false_eq_true, UnpackedFloat.fma,
+      sgn_mul, sgn_beq] <;>
+    first
+    | exact hinv
+    | exact canon_eq_pack (pack_infinity_eq (f := f) _).symm
+    | (cases s <;> cases t <;> cases u <;> simp (config := { decide := true }) only [ite_true, ite_false] <;>
+       first
+       | exact hinv
+       | exact canon_eq_pack (pack_infinity_eq (f := f) _).symm)
+    | (rw [policy_finite_fst hP.flushOutput]
+       first
+       | (have h := pack_fma_finite s t u be m be' m' be'' m'' hsx hsy hsz
+          simp only [ofValue_finite hsx, ofValue_finite hsy, ofValue_finite hsz, UnpackedFloat.fma,
+            sgn_mul] at h
+          exact canon_eq_pack h.symm)
+       | (rw [rat_zero u, rat_add_zero]
+          apply canon_eq_pack
+          rw [← sgn_mul, pack_mul_finite hvx hvy hsx hsy])
+       | (simp only [rat_zero, rat_zero_mul, rat_mul_zero, rat_zero_add, rat_add_zero]
+          apply canon_eq_pack
+          rw [finite_self hvz rfl (rat_ne_zero hsz), ← ofValue_finite hsz]
+          exact (pack_ofValue hvz rfl).symm)
+       | (simp only [rat_zero, rat_zero_mul, rat_mul_zero, rat_zero_add, rat_add_zero, decide_true,
+            Bool.true_and]
+          rw [finite_zero_rat]
+          cases s <;> cases t <;> cases u <;> simp (config := { decide := true }) only [ite_true, ite_false] <;>
+          exact canon_eq_pack (pack_zero_eq (f := f) _).symm))
+
 end Core
 end IEEEFloat
