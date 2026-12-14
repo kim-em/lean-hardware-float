@@ -481,11 +481,12 @@ tag := "core-float"
 
 Lean core defines {name}`Float` and {name}`Float32` through logical models,
 {name}`Float.Model` and {name}`Float32.Model`. The models round to nearest, ties to even, and have a
-single canonical NaN each. This library's formats map into core's through
-{name IEEEFloat.Format.toCore}`Format.toCore`, and
-{name IEEEFloat.decode}`decode` reads every encoding of a standard format with
-core's unpacking, except a NaN. A NaN keeps its sign and payload, which core's model has no
-room for. The library relates core's operations to the x86 and
+single canonical NaN each. Every well-formed format of this library maps to one of core's through
+{name IEEEFloat.Format.toCore}`Format.toCore`. For those formats
+{name IEEEFloat.decode}`decode` is defined by core's unpacking, except on a
+NaN, which keeps its sign and payload. Core's model has no room for them.
+Compiled code still reads the bit fields directly, which a `@[csimp]` lemma
+proves gives the same result. The library relates core's operations to the x86 and
 A64 specifications at their default control registers. Arithmetic, square root, `fma`, negation and
 absolute value agree once every NaN is replaced by the canonical NaN.
 {name IEEEFloat.Core.canon}`Core.canon` does that replacement. Comparisons
