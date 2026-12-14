@@ -1,0 +1,325 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+module
+
+public import IEEEFloat.Core.Round
+public import IEEEFloat.Spec.Generic
+public import IEEEFloat.Theory.PolicyBits
+
+@[expose] public section
+
+/-!
+# Lean core's float operations are the generic operations, up to NaNs
+
+For every policy that, on format `f`, neither flushes inputs nor outputs and
+whose NaN processing gives a NaN whenever an operand is a NaN
+(`Policy.CoreCompatible`), core's model operation on unpacked encodings,
+packed again, is the generic operation in round-to-nearest-even with every
+NaN result replaced by core's canonical NaN (`Core.canon`):
+
+`canon (Spec.add P f .nearestEven a b).1 = pack (UnpackedFloat.add (unpack a) (unpack b))`
+
+and the same for `sub`, `mul`, `div`, `sqrt` and `fma`.  The architecture
+layers instantiate these at their default-environment policies.
+-/
+
+namespace IEEEFloat
+
+/-- A policy whose results on format `f` core's float model can match: no
+input or output flushing, lawful NaN rules, and NaN processing that returns a
+NaN whenever an operand is a NaN. -/
+structure Policy.CoreCompatible (P : Policy) (f : Format) : Prop where
+  flushInput : P.flushInput f = none
+  flushOutput : P.flushOutput f = none
+  lawful : P.nan.Lawful
+  nan1 : ∀ a : Bits f, a.isNaN = true → (P.nan.nan1 a).map (·.1.isNaN) = some true
+  nan2 : ∀ a b : Bits f, (a.isNaN || b.isNaN) = true → (P.nan.nan2 a b).map (·.1.isNaN) = some true
+  nan3 : ∀ x y z : Bits f, (x.isNaN || y.isNaN || z.isNaN) = true →
+    (P.nan.nan3 x y z).map (·.1.isNaN) = some true
+
+namespace Core
+
+open Float.Model UnpackedFloat RatPow
+
+variable {f : Format} [hf : f.IsWF]
+
+/-! ## NaNs and values -/
+
+theorem canon_of_isNaN {b : Bits f} (h : b.isNaN = true) : canon b = pack f.toCore .notANumber := by
+  rw [pack_notANumber_eq]; unfold canon; rw [ite_eq_left h]
+
+theorem canon_of_not_isNaN {b : Bits f} (h : b.isNaN = false) : canon b = b := by
+  unfold canon; rw [ite_eq_right (by simp [h])]
+
+theorem ofValue_nan (s : Bool) (m : Nat) : ofValue (Value.nan s m : Value f) = .notANumber := rfl
+
+theorem ofValue_decode_of_isNaN {a : Bits f} (h : a.isNaN = true) : ofValue (decode a) = .notANumber := by
+  unfold Bits.isNaN at h
+  generalize decode a = v at h
+  cases v <;> simp_all [Value.isNaN] <;> rfl
+
+theorem sig_eq_zero {s : Bool} {be m : Nat} :
+    (Value.finite s be m : Value f).sig = 0 ↔ be = 0 ∧ m = 0 := by
+  unfold Value.sig
+  by_cases h : be = 0
+  · simp [h]
+  · have := Nat.two_pow_pos f.fracBits
+    simp [h] <;> lia
+
+/-- `pack` of the unpacked view of a valid non-NaN value is its encoding. -/
+theorem pack_ofValue {v : Value f} (hv : v.Valid) (hn : v.isNaN = false) :
+    (pack f.toCore (ofValue v) : Bits f) = encode v := by
+  cases v with
+  | nan _ _ => simp [Value.isNaN] at hn
+  | inf s => exact pack_infinity_eq s
+  | finite s be m =>
+    dsimp only [ofValue]
+    split
+    · rename_i h
+      obtain ⟨rfl, rfl⟩ := sig_eq_zero.1 h
+      exact pack_zero_eq s
+    · rename_i h
+      have hb := Grid.bias_eq hf.wf
+      have hp := Grid.two_pow_p hf.wf
+      obtain ⟨hbe, hm⟩ := hv
+      have hmaxB : f.maxBExp = 2 ^ f.e - 1 := rfl
+      have hQe : f.minQuantumExp = 1 - (f.bias : Int) - f.fracBits := rfl
+      have hQx : f.maxQuantumExp = (f.bias : Int) - f.fracBits := rfl
+      have hemin : f.emin = 1 - (f.bias : Int) := rfl
+      have h4 : 4 ≤ 2 ^ f.e := by
+        have := Nat.pow_le_pow_right (n := 2) (by lia) hf.wf.1; simpa using this
+      by_cases h0 : be = 0
+      · subst h0
+        rw [pack_finite_eq s _ (by simp [Value.sig]; lia) (by simp [Value.qexp]; lia)]
+        simp only [Value.sig, Value.qexp, ite_true, show max 0 1 = 1 from rfl]
+        rw [ite_eq_right (by lia), ite_eq_left hm]
+      · rw [pack_finite_eq s _ (by simp only [Value.sig, h0, ite_false]; lia) (by simp [Value.qexp]; lia)]
+        simp only [Value.sig, Value.qexp, h0, ite_false]
+        rw [ite_eq_right (by lia), ite_eq_right (by lia)]
+        congr 2
+        · lia
+        · lia
+
+theorem pack_ofValue_decode {a : Bits f} (h : a.isNaN = false) :
+    (pack f.toCore (ofValue (decode a)) : Bits f) = a := by
+  rw [pack_ofValue (decode_valid a) h, encode_decode]
+
+/-- Rounding the value of a finite nonzero encoding gives it back. -/
+theorem finite_rat_self {a : Bits f} (hfin : (decode a).isFinite = true)
+    (hnz : (decode a).rat ≠ 0) (zs : Bool) :
+    (Spec.finite f .nearestEven (decode a).rat zs).1 = a := by
+  unfold Spec.finite; rw [ite_eq_right hnz, roundBits_rat hf.wf .nearestEven a hfin hnz]
+
+/-- Without output flushing, a policy's finite result has the bits of `Spec.finite`. -/
+theorem policy_finite_fst {P : Policy} (h : P.flushOutput f = none) (rm : RoundingMode) (q : Rat)
+    (zs : Bool) : (P.finite f rm q zs).1 = (Spec.finite f rm q zs).1 := by
+  unfold Policy.finite Spec.finite Policy.roundBits Policy.round roundBits
+  split
+  · rfl
+  · rw [h]
+    simp only
+    rw [show ∀ (c : Bool) (r : Value f × Flags) (g : Flags), (bif c then (r.1, g) else r).1 = r.1 from
+      fun c _ _ => by cases c <;> rfl]
+    rw [PolicyBits.roundWith_fst P.tininess .afterRounding q]; rfl
+
+theorem canon_of_valid (b : Bits f) (hv : f.toCore.Valid b) : canon b = b := by
+  unfold canon
+  by_cases h : b.isNaN = true
+  · rw [ite_eq_left h]
+    have := Bits.isNaN_iff b |>.1 h
+    have e := hv.eq_packedNaN (by
+        rw [← BitVec.toNat_inj, toNat_unpackExponent, BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes]
+        exact this.1)
+      (by intro h'; apply this.2; rw [← toNat_unpackMantissa, h']; rfl)
+    rw [← packedNaN_eq]; exact e.symm
+  · rw [ite_eq_right h]
+
+/-- Core's packed results are canonical: their NaN is core's NaN. -/
+theorem canon_pack (u : UnpackedFloat) : canon (pack f.toCore u : Bits f) = pack f.toCore u :=
+  canon_of_valid _ valid_pack
+
+/-- The three shapes of a non-NaN decoded value. -/
+theorem classify {a : Bits f} (h : a.isNaN = false) :
+    (∃ s, decode a = .inf s) ∨ (∃ s, decode a = .finite s 0 0) ∨
+      (∃ s be m, decode a = .finite s be m ∧ (Value.finite s be m : Value f).sig ≠ 0) := by
+  unfold Bits.isNaN at h
+  generalize decode a = v at h
+  cases v with
+  | nan => simp [Value.isNaN] at h
+  | inf s => exact Or.inl ⟨s, rfl⟩
+  | finite s be m =>
+    by_cases hs : (Value.finite s be m : Value f).sig = 0
+    · obtain ⟨rfl, rfl⟩ := sig_eq_zero.1 hs; exact Or.inr (Or.inl ⟨s, rfl⟩)
+    · exact Or.inr (Or.inr ⟨s, be, m, rfl, hs⟩)
+
+theorem ofValue_zero (s : Bool) : ofValue (Value.finite s 0 0 : Value f) = .zero (sgn s) := by
+  simp [ofValue, Value.sig]
+
+theorem ofValue_finite {s : Bool} {be m : Nat} (h : (Value.finite s be m : Value f).sig ≠ 0) :
+    ofValue (Value.finite s be m : Value f) =
+      .finite (sgn s) (Value.finite s be m : Value f).sig (Value.finite s be m : Value f).qexp
+        (Nat.pos_of_ne_zero h) := by
+  simp only [ofValue, h]; rfl
+
+theorem sgn_beq (s t : Bool) : (sgn s == sgn t) = (s == t) := by cases s <;> cases t <;> rfl
+theorem neg_sgn (s : Bool) : -sgn s = sgn (!s) := by cases s <;> rfl
+theorem sgn_mul (s t : Bool) : sgn s * sgn t = sgn (s != t) := by cases s <;> cases t <;> rfl
+theorem sgn_div (s t : Bool) : sgn s / sgn t = sgn (s != t) := by cases s <;> cases t <;> rfl
+theorem apply_sgn (s : Bool) (m : Nat) : (sgn s).apply m = if s then -(m : Int) else m := by
+  cases s <;> rfl
+
+/-! ## Arithmetic -/
+
+variable {P : Policy}
+
+theorem nan2_result (hP : P.CoreCompatible f) {a b : Bits f} (hn : (a.isNaN || b.isNaN) = true) :
+    ∃ r, P.nan.nan2 a b = some r ∧ r.1.isNaN = true := by
+  have h := hP.nan2 a b hn
+  cases hr : P.nan.nan2 a b with
+  | none => rw [hr] at h; simp at h
+  | some r => rw [hr] at h; simp at h; exact ⟨r, rfl, h⟩
+
+theorem not_nan2 {a b : Bits f} (hn : ¬ (a.isNaN || b.isNaN) = true) :
+    a.isNaN = false ∧ b.isNaN = false := by
+  cases ha : a.isNaN <;> cases hb : b.isNaN <;> simp_all
+
+/-- Two finite operands as core sees them, aligned to the smaller exponent. -/
+theorem aligned_val (s₁ s₂ : Bool) (m₁ m₂ : Nat) (e₁ e₂ : Int) :
+    (((sgn s₁).apply (m₁ <<< (e₁ - min e₁ e₂).toNat) + (sgn s₂).apply (m₂ <<< (e₂ - min e₁ e₂).toNat) : Int)
+        : Rat) * 2 ^ (min e₁ e₂) =
+      Value.signRat s₁ * m₁ * 2 ^ e₁ + Value.signRat s₂ * m₂ * 2 ^ e₂ := by
+  have e : ∀ q : Int, min e₁ e₂ ≤ q →
+      ((2 ^ (q - min e₁ e₂).toNat : Nat) : Rat) * 2 ^ min e₁ e₂ = 2 ^ q := by
+    intro q hq
+    rw [two_zpow_toNat (by lia), ← two_zpow_add]
+    congr 1; lia
+  have e1 := e e₁ (Int.min_le_left _ _)
+  have e2 := e e₂ (Int.min_le_right _ _)
+  rw [apply_sgn, apply_sgn, Nat.shiftLeft_eq, Nat.shiftLeft_eq]
+  cases s₁ <;> cases s₂ <;> simp [Value.signRat, Rat.intCast_add, Rat.intCast_neg] <;> grind
+
+theorem canon_eq_pack {x : Bits f} {u : UnpackedFloat} (h : x = pack f.toCore u) :
+    canon x = pack f.toCore u := h ▸ canon_pack u
+
+theorem ofValue_inf (s : Bool) : ofValue (Value.inf s : Value f) = .infinity (sgn s) := rfl
+
+theorem rat_finite (s : Bool) (be m : Nat) :
+    (Value.finite s be m : Value f).rat =
+      Value.signRat s * (Value.finite s be m : Value f).sig * 2 ^ (Value.finite s be m : Value f).qexp :=
+  Ref.rat_eq _
+
+theorem rat_ne_zero {s : Bool} {be m : Nat} (h : (Value.finite s be m : Value f).sig ≠ 0) :
+    (Value.finite s be m : Value f).rat ≠ 0 := by
+  rw [rat_finite]
+  have h1 : (0 : Rat) < (Value.finite s be m : Value f).sig := by exact_mod_cast Nat.pos_of_ne_zero h
+  have h2 := two_zpow_pos (Value.finite s be m : Value f).qexp
+  have h3 := Value.signRat_ne_zero s
+  intro h0
+  rcases Rat.mul_eq_zero.1 h0 with h0 | h0
+  · rcases Rat.mul_eq_zero.1 h0 with h0 | h0
+    · exact h3 h0
+    · grind
+  · grind
+
+theorem rat_zero (s : Bool) : (Value.finite s 0 0 : Value f).rat = 0 := by
+  rw [rat_finite]; simp [Value.sig]
+
+/-- Rounding the value of a valid finite nonzero value gives its encoding. -/
+theorem finite_self {v : Value f} (hv : v.Valid) (hfin : v.isFinite = true) (hnz : v.rat ≠ 0)
+    (zs : Bool) : (Spec.finite f .nearestEven v.rat zs).1 = encode v := by
+  have h := finite_rat_self (a := encode v) (by rw [decode_encode hv]; exact hfin)
+    (by rw [decode_encode hv]; exact hnz) zs
+  rwa [decode_encode hv] at h
+
+theorem finite_zero_rat (zs : Bool) :
+    (Spec.finite f .nearestEven 0 zs).1 = encode (Value.zero zs : Value f) := by
+  unfold Spec.finite; rw [ite_eq_left rfl]
+
+theorem pack_finite_sum (s t : Bool) (be m be' m' : Nat)
+    (hsa : (Value.finite s be m : Value f).sig ≠ 0) (hsb : (Value.finite t be' m' : Value f).sig ≠ 0)
+    (q : Rat) (hq : q = (Value.finite s be m : Value f).rat + (Value.finite t be' m' : Value f).rat) :
+    (pack f.toCore (UnpackedFloat.add f.toCore (ofValue (Value.finite s be m : Value f))
+      (ofValue (Value.finite t be' m' : Value f))) : Bits f) = (Spec.finite f .nearestEven q false).1 := by
+  rw [ofValue_finite hsa, ofValue_finite hsb]
+  simp only [UnpackedFloat.add, decreaseExponent]
+  rw [show (Sign.positive) = sgn false from rfl, pack_normalize, hq, aligned_val, rat_finite, rat_finite]
+
+theorem add_eq (hP : P.CoreCompatible f) (a b : Bits f) :
+    canon (Spec.add P f .nearestEven a b).1 =
+      pack f.toCore (UnpackedFloat.add f.toCore (UnpackedFloat.unpack f.toCore a)
+        (UnpackedFloat.unpack f.toCore b)) := by
+  rw [unpack_eq, unpack_eq]
+  unfold Spec.add Policy.unpack2
+  rw [hP.flushInput]
+  simp only
+  by_cases hn : (a.isNaN || b.isNaN) = true
+  · obtain ⟨r, hr, hrn⟩ := nan2_result hP hn
+    rw [hr]; simp only
+    rw [canon_of_isNaN hrn]
+    congr 1
+    cases ha : a.isNaN
+    · rw [ofValue_decode_of_isNaN (a := b) (by simpa [ha] using hn)]
+      generalize ofValue (decode a) = u; cases u <;> rfl
+    · rw [ofValue_decode_of_isNaN ha]; rfl
+  · obtain ⟨ha, hb⟩ := not_nan2 hn
+    rw [hP.lawful.nan2_none a b ha hb]
+    simp only
+    have hva := decode_valid a
+    have hvb := decode_valid b
+    rcases classify ha with ⟨s, hda⟩ | ⟨s, hda⟩ | ⟨s, be, m, hda, hsa⟩ <;>
+    rcases classify hb with ⟨t, hdb⟩ | ⟨t, hdb⟩ | ⟨t, be', m', hdb, hsb⟩ <;>
+    rw [hda, hdb] <;> rw [hda] at hva <;> rw [hdb] at hvb <;> simp only
+    · -- ∞ + ∞
+      by_cases hst : s = t
+      · subst hst
+        rw [ite_eq_left (by simp)]
+        apply canon_eq_pack
+        simp only [ofValue_inf, UnpackedFloat.add, beq_self_eq_true, ite_true]
+        exact (pack_infinity_eq (f := f) s).symm
+      · rw [ite_eq_right (by simpa using hst),
+          canon_of_isNaN (PolicyIndependence.invalid_isNaN (f := f) hP.lawful hf.wf)]
+        congr 1
+        cases s <;> cases t <;> simp at hst <;> rfl
+    · apply canon_eq_pack
+      simp only [ofValue_inf, ofValue_zero, UnpackedFloat.add]
+      exact (pack_infinity_eq (f := f) s).symm
+    · apply canon_eq_pack
+      simp only [ofValue_inf, ofValue_finite hsb, UnpackedFloat.add]
+      exact (pack_infinity_eq (f := f) s).symm
+    · apply canon_eq_pack
+      simp only [ofValue_inf, ofValue_zero, UnpackedFloat.add]
+      exact (pack_infinity_eq (f := f) t).symm
+    · -- 0 + 0
+      apply canon_eq_pack
+      rw [policy_finite_fst hP.flushOutput, rat_zero, rat_zero, Rat.add_zero, finite_zero_rat]
+      simp only [ofValue_zero, UnpackedFloat.add, sgn_beq]
+      unfold Spec.sumZeroSign
+      cases s <;> cases t <;> simp [Value.isZero, Value.cls, Value.sign] <;>
+        first | exact (pack_zero_eq (f := f) _).symm | rfl
+    · -- 0 + y
+      apply canon_eq_pack
+      rw [policy_finite_fst hP.flushOutput, rat_zero, Rat.zero_add, finite_self hvb rfl (rat_ne_zero hsb)]
+      simp only [ofValue_zero, ofValue_finite hsb, UnpackedFloat.add]
+      rw [← ofValue_finite hsb, pack_ofValue hvb rfl]
+    · apply canon_eq_pack
+      simp only [ofValue_inf, ofValue_finite hsa, UnpackedFloat.add]
+      exact (pack_infinity_eq (f := f) t).symm
+    · -- x + 0
+      apply canon_eq_pack
+      rw [policy_finite_fst hP.flushOutput, rat_zero, Rat.add_zero, finite_self hva rfl (rat_ne_zero hsa)]
+      simp only [ofValue_zero, ofValue_finite hsa, UnpackedFloat.add]
+      rw [← ofValue_finite hsa, pack_ofValue hva rfl]
+    · -- x + y
+      apply canon_eq_pack
+      rw [policy_finite_fst hP.flushOutput, pack_finite_sum s t be m be' m' hsa hsb _ rfl]
+      congr 2
+      unfold Spec.sumZeroSign
+      have : (Value.finite s be m : Value f).isZero = false := by
+        have h1 : ¬ (be = 0 ∧ m = 0) := fun h => hsa (sig_eq_zero.2 h)
+        simp only [Value.isZero, Value.cls]; split <;> simp_all
+      simp [this]
+
+end Core
+end IEEEFloat
