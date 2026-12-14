@@ -6,6 +6,7 @@ module
 
 public import IEEEFloat.Core.Ops
 public import IEEEFloat.Theory.BitFields
+public import IEEEFloat.Ref.BasicCorrect
 
 @[expose] public section
 
@@ -115,6 +116,24 @@ theorem beq_eq (a b : Bits f) :
       (Spec.cmp f a b == .eq) := by
   unfold UnpackedFloat.beq; rw [← compare_eq]; cases Spec.cmp f a b <;> rfl
 
+variable {P : Policy} in
+/-- Without input flushing, IEEE `compareSignalingLess` under a policy is `Spec.cmp … = .lt`. -/
+theorem spec_lt (h : P.flushInput f = none) (a b : Bits f) :
+    (Spec.lt P f a b).1 = (Spec.cmp f a b == .lt) := by
+  unfold Spec.lt Spec.compare Policy.unpack2; rw [h]
+
+variable {P : Policy} in
+/-- Without input flushing, IEEE `compareSignalingLessEqual` under a policy. -/
+theorem spec_le (h : P.flushInput f = none) (a b : Bits f) :
+    (Spec.le P f a b).1 = (Spec.cmp f a b == .lt || Spec.cmp f a b == .eq) := by
+  unfold Spec.le Spec.compare Policy.unpack2; rw [h]
+
+variable {P : Policy} in
+/-- Without input flushing, IEEE `compareQuietEqual` under a policy. -/
+theorem spec_eq (h : P.flushInput f = none) (a b : Bits f) :
+    (Spec.eq P f a b).1 = (Spec.cmp f a b == .eq) := by
+  unfold Spec.eq Spec.compare Policy.unpack2; rw [h]
+
 /-! ## Classification -/
 
 theorem isNaN_eq (a : Bits f) : (UnpackedFloat.unpack f.toCore a).isNaN = a.isNaN := by
@@ -203,6 +222,110 @@ theorem abs_eq (a : Bits f) :
       · rw [ofValue_finite hs, ofValue_finite (s := false) (by exact hs)]; rfl
     erw [← e, pack_ofValue_decode hn]
   · rw [canon_of_isNaN (by rw [Spec.isNaN_abs]; exact ha), ofValue_decode_of_isNaN ha]; rfl
+
+/-! ## minimum and maximum -/
+
+omit hf in
+theorem isZero_zero' (s : Bool) : (Value.finite s 0 0 : Value f).isZero = true := rfl
+omit hf in
+theorem isZero_inf' (s : Bool) : (Value.inf s : Value f).isZero = false := rfl
+
+/-- On numbers, the specification's selection is core's `minimum` or `maximum`. -/
+theorem minMaxSel_eq (max : Bool) {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false) :
+    UnpackedFloat.unpack f.toCore (Spec.minMaxSel f max a b) =
+      (bif max then UnpackedFloat.maximum else UnpackedFloat.minimum)
+        (UnpackedFloat.unpack f.toCore a) (UnpackedFloat.unpack f.toCore b) := by
+  have hc := (compare_eq a b).symm
+  have sa := Ref.decode_sign a
+  have sb := Ref.decode_sign b
+  unfold Spec.minMaxSel Bits.isZero
+  rw [unpack_eq a, unpack_eq b] at hc ⊢
+  generalize Spec.cmp f a b = c at hc ⊢
+  rcases classify ha with ⟨s, hda⟩ | ⟨s, hda⟩ | ⟨s, be, m, hda, hs⟩ <;>
+  rcases classify hb with ⟨t, hdb⟩ | ⟨t, hdb⟩ | ⟨t, be', m', hdb, ht⟩ <;>
+  rw [hda] at hc sa ⊢ <;> rw [hdb] at hc sb ⊢ <;>
+  cases max <;> cases c <;> cases s <;> cases t <;>
+  simp_all [Spec.Cmp.toOrdering, UnpackedFloat.compare, UnpackedFloat.minimum, UnpackedFloat.maximum,
+    UnpackedFloat.le, sgn, isZero_zero', isZero_inf', unpack_eq, ofValue_finite, ofValue_zero, ofValue_inf,
+    isZero_finite, Value.sign] <;> rfl
+
+variable {P : Policy}
+
+/-- Core's `minimum`/`maximum` is IEEE `minimum`/`maximum` under a compatible policy, up to NaN
+canonicalisation. -/
+theorem minMax754_eq (hP : P.CoreCompatible f) (max : Bool) (a b : Bits f) :
+    canon (Spec.minMax754 P f max a b).1 =
+      pack f.toCore ((bif max then UnpackedFloat.maximum else UnpackedFloat.minimum)
+        (UnpackedFloat.unpack f.toCore a) (UnpackedFloat.unpack f.toCore b)) := by
+  unfold Spec.minMax754 Policy.unpack2
+  rw [hP.flushInput]
+  simp only
+  by_cases hn : (a.isNaN || b.isNaN) = true
+  · obtain ⟨r, hr, hrn⟩ := nan2_result hP hn
+    rw [hr]; simp only
+    rw [canon_of_isNaN hrn, unpack_eq, unpack_eq]
+    congr 1
+    cases ha : a.isNaN
+    · rw [ofValue_decode_of_isNaN (a := b) (by simpa [ha] using hn)]
+      generalize ofValue (decode a) = u; cases max <;> cases u <;> rfl
+    · rw [ofValue_decode_of_isNaN ha]; cases max <;> rfl
+  · obtain ⟨ha, hb⟩ := not_nan2 hn
+    rw [hP.lawful.nan2_none a b ha hb]
+    simp only
+    rw [← minMaxSel_eq max ha hb, pack_unpack]
+
+/-- Core's `minimumNumber`/`maximumNumber` is IEEE `minimumNumber`/`maximumNumber` under a
+compatible policy, up to NaN canonicalisation. -/
+theorem minMaxNumber754_eq (hP : P.CoreCompatible f) (max : Bool) (a b : Bits f) :
+    canon (Spec.minMaxNumber754 P f max a b).1 =
+      pack f.toCore ((bif max then UnpackedFloat.maximumNumber else UnpackedFloat.minimumNumber)
+        (UnpackedFloat.unpack f.toCore a) (UnpackedFloat.unpack f.toCore b)) := by
+  unfold Spec.minMaxNumber754 Policy.unpack2
+  rw [hP.flushInput]
+  simp only
+  cases ha : a.isNaN <;> cases hb : b.isNaN <;> simp only [Bool.and_self, Bool.and_false,
+    Bool.false_and, Bool.false_eq_true, ite_false, ite_true]
+  · rw [← pack_unpack (Spec.minMaxSel f max a b), minMaxSel_eq max ha hb]
+    congr 1
+    rw [unpack_eq a, unpack_eq b]
+    rcases classify ha with ⟨s, hda⟩ | ⟨s, hda⟩ | ⟨s, be, m, hda, hs⟩ <;>
+    rcases classify hb with ⟨t, hdb⟩ | ⟨t, hdb⟩ | ⟨t, be', m', hdb, ht⟩ <;>
+    rw [hda, hdb] <;>
+    (try simp only [ofValue_inf, ofValue_zero]) <;> (try rw [ofValue_finite hs]) <;>
+    (try rw [ofValue_finite ht]) <;> cases max <;> cases s <;> cases t <;> rfl
+  · rw [← pack_unpack a]
+    congr 1
+    rw [unpack_eq b, ofValue_decode_of_isNaN hb]
+    generalize UnpackedFloat.unpack f.toCore a = u; cases u <;> cases max <;> rfl
+  · rw [← pack_unpack b]
+    congr 1
+    rw [unpack_eq a, ofValue_decode_of_isNaN ha]
+    cases max <;> rfl
+  · obtain ⟨r, hr, hrn⟩ := nan2_result hP (a := a) (b := b) (by simp [ha])
+    rw [hr]; simp only
+    rw [canon_of_isNaN hrn, unpack_eq, unpack_eq, ofValue_decode_of_isNaN ha,
+      ofValue_decode_of_isNaN hb]
+    cases max <;> rfl
+
+theorem minimum_eq (hP : P.CoreCompatible f) (a b : Bits f) :
+    canon (Spec.minimum P f a b).1 =
+      pack f.toCore (UnpackedFloat.minimum (UnpackedFloat.unpack f.toCore a)
+        (UnpackedFloat.unpack f.toCore b)) := minMax754_eq hP false a b
+
+theorem maximum_eq (hP : P.CoreCompatible f) (a b : Bits f) :
+    canon (Spec.maximum P f a b).1 =
+      pack f.toCore (UnpackedFloat.maximum (UnpackedFloat.unpack f.toCore a)
+        (UnpackedFloat.unpack f.toCore b)) := minMax754_eq hP true a b
+
+theorem minimumNumber_eq (hP : P.CoreCompatible f) (a b : Bits f) :
+    canon (Spec.minimumNumber P f a b).1 =
+      pack f.toCore (UnpackedFloat.minimumNumber (UnpackedFloat.unpack f.toCore a)
+        (UnpackedFloat.unpack f.toCore b)) := minMaxNumber754_eq hP false a b
+
+theorem maximumNumber_eq (hP : P.CoreCompatible f) (a b : Bits f) :
+    canon (Spec.maximumNumber P f a b).1 =
+      pack f.toCore (UnpackedFloat.maximumNumber (UnpackedFloat.unpack f.toCore a)
+        (UnpackedFloat.unpack f.toCore b)) := minMaxNumber754_eq hP true a b
 
 end Core
 end IEEEFloat
