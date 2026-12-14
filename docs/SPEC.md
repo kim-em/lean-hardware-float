@@ -245,6 +245,50 @@ Every operation first applies the NaN rules (§4). After that:
   NaN and some operand is subnormal.
 - The IEEE predicates are `eq` (quiet), `lt` and `le` (signalling) and
   `unordered` (quiet), each defined from `cmp`.
+- **Comparison with a predicate argument** (API layer, `IEEEFloat/CmpPred.lean`,
+  `X86Float/CmpPred.lean`, `AArch64Float/CmpPred.lean`; not a specification
+  definition). `IEEEFloat.CmpPred` names the 12 predicates of IEEE 754-2019
+  §5.11 (Tables 5.1 to 5.3). With the signalling choice of the
+  flag-returning forms they give the 22 comparison operations of §5.11
+  (`CmpPred.ieeeName p signaling`):
+
+  | `CmpPred` | §5.11 | quiet (`signaling = false`) | signalling (`signaling = true`) |
+  |---|---|---|---|
+  | `eq` | `=` | `compareQuietEqual` | `compareSignalingEqual` |
+  | `ne` | `?<>`, `NOT(=)` | `compareQuietNotEqual` | `compareSignalingNotEqual` |
+  | `lt` | `<` | `compareQuietLess` | `compareSignalingLess` |
+  | `le` | `<=` | `compareQuietLessEqual` | `compareSignalingLessEqual` |
+  | `gt` | `>` | `compareQuietGreater` | `compareSignalingGreater` |
+  | `ge` | `>=` | `compareQuietGreaterEqual` | `compareSignalingGreaterEqual` |
+  | `ult` | `?<`, `NOT(>=)` | `compareQuietLessUnordered` | `compareSignalingLessUnordered` |
+  | `ule` | `?<=`, `NOT(>)` | `compareQuietNotGreater` | `compareSignalingNotGreater` |
+  | `ugt` | `?>`, `NOT(<=)` | `compareQuietGreaterUnordered` | `compareSignalingGreaterUnordered` |
+  | `uge` | `?>=`, `NOT(<)` | `compareQuietNotLess` | `compareSignalingNotLess` |
+  | `unordered` | `?` | `compareQuietUnordered` | (none; the quiet operation) |
+  | `ordered` | `<=>`, `NOT(?)` | `compareQuietOrdered` | (none; the quiet operation) |
+
+  `CmpPred.holds p c` is the truth table on the four-way result; unordered
+  operands make the ordered predicates (`eq lt le gt ge ordered`) false and
+  the others true (`holds_unordered`). `CmpPred.spec P f p a b` is the
+  predicate defined from `Spec.eq`, `Spec.lt`, `Spec.le` and
+  `Spec.unordered` (for example `ge a b` is `le b a` and `ult a b` is
+  `unordered a b || lt a b`), and `spec_eq_holds` shows it is `holds` of the
+  relation `Spec.compare` computes.
+  `F32/F64.cmpPred p a b` (x86, also `C.Double/C.Single.cmpPred`) and
+  `F16/F32/F64.cmpPred p a b` (A64, default environment; also the C view)
+  are one `cmp` and the table, proved equal to `CmpPred.spec` at the
+  architecture's policy (`cmpPred_eq_spec`), with one equation per
+  predicate (`cmpPred_eq` … `cmpPred_uge`), `cmpPred_of_isNaN`,
+  `cmpPred_not`, `cmpPred_swap` and `cmpPred_ge_iff`. The quiet and
+  signalling operations differ only in the flags:
+  `cmpPredWith signaling p a b` returns the result with the flags of
+  `ucomi` (quiet) or `comi` (signalling) on x86, or of `fcmp`/`fcmpe` in an
+  environment `env` on A64 (`cmpPredWith env signaling`). For `unordered`
+  and `ordered`, which §5.11 defines only in the quiet form, `signaling` has
+  no effect: the flags are those of the quiet operation
+  (`CmpPred.signals p signaling = signaling && p.hasSignaling`).
+  `cmpPredWith_eq_spec` states it as `CmpPred.spec` and the flags of
+  `Spec.compare P f (p.signals signaling)`.
 
 ### `min`, `max`
 - `minss a b` returns `a` if `a < b` (`cmp = lt`), else `b`. So if either
@@ -1333,7 +1377,7 @@ not justify ruling out outcomes the prose permits.
 
 `AArch64Float.F16`, `F32`, `F64` on `BitVec 16`, `BitVec 32`, `BitVec 64`:
 `add sub mul div sqrt nmul min max minnm maxnm madd msub nmadd nmsub`,
-`neg abs`, `cmp cmpe` (`NZCV`), the IEEE predicates `eq lt le unordered` (with the `fcmp` or `fcmpe` flags; `With` and default forms), the conversions `toF16 toF32 toF64` (`fcvt`),
+`neg abs`, `cmp cmpe` (`NZCV`), the IEEE predicates `eq lt le unordered` (with the `fcmp` or `fcmpe` flags; `With` and default forms), `cmpPred` and `cmpPredWith` (the comparison with a predicate argument of §5; `AArch64Float/CmpPred.lean`), the conversions `toF16 toF32 toF64` (`fcvt`),
 `F32.toBF16` (`bfcvt`), `ofInt32 ofInt64 ofUInt32 ofUInt64` (`scvtf`/`ucvtf`
 from `W`/`X`), and `cvt<k>32`/`cvt<k>64` for `k` in `zs zu ns nu as au ms mu
 ps pu` (`fcvt<k>` to `W`/`X`). Each `op` is the default-environment
@@ -1604,7 +1648,7 @@ takes them: `fmadd n m a`; FPCR `0` unless stated. Flags are FPSR bits
 | `fcvt` ignores `FZ16` (both directions) | `fcvt_h2s 1`, `fcvt_s2h 33800000`, `FZ16` | `33800000`, `0001` | — |
 | `FZ16` flushes half arithmetic, no `IDC` | `fadd_h 1 0`, `FZ16` | `0` | — |
 
-## 19. The AArch64 C view — `AArch64Float/C.lean` (`C/Basic.lean`, the hooks in `C/Fast.lean`), `AArch64Float/C/`, `AArch64Float/Consumer.lean`
+## 19. The AArch64 C view — `AArch64Float/C.lean` (`C/Basic.lean`, the hooks in `C/Fast.lean`, `cmpPred` in `CmpPred.lean`), `AArch64Float/C/`, `AArch64Float/Consumer.lean`
 
 `AArch64Float.C.Double`/`Single` mirror the x86 view (§15) on the A64
 instructions at FPCR = 0 (`Env.default`: round to nearest even, no

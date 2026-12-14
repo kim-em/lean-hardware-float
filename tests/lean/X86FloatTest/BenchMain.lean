@@ -114,6 +114,11 @@ def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
   benchR "a64 f64 min" n i64 fun a b _ => o (AArch64Float.F64.minWith e (v64 a) (v64 b))
   benchR "a64 f16 min" n i16 fun a b _ => o (AArch64Float.F16.minWith e (v16 a) (v16 b))
   benchR "a64 f16 cmp" n i16 fun a b _ => o (AArch64Float.F16.cmpWith e (v16 a) (v16 b))
+  let preds : Array IEEEFloat.CmpPred :=
+    #[.eq, .ne, .lt, .le, .gt, .ge, .ult, .ule, .ugt, .uge, .unordered, .ordered]
+  let ob (x : Bool) : UInt64 := if x then 1 else 0
+  benchR "a64 f64 cmpPred" n i64 fun a b c => ob (AArch64Float.F64.cmpPred preds[(c % 12).toNat]! (v64 a) (v64 b))
+  benchR "a64 f16 cmpPred" n i16 fun a b c => ob (AArch64Float.F16.cmpPred preds[(c % 12).toNat]! (v16 a) (v16 b))
   benchR "a64 f64->f32" n i64 fun a _ _ => o (AArch64Float.F64.toF32With e (v64 a))
   benchR "a64 f32->f16" n i32 fun a _ _ => o (AArch64Float.F32.toF16With e (v32 a))
   benchR "a64 f64 cvtzs64" n i64 fun a _ _ => o (AArch64Float.F64.cvtzs64With e (v64 a))
@@ -227,6 +232,12 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api f32 toRat?" n i32 fun a _ _ =>
       optN (fun q => q.num.toInt64.toUInt64 ^^^ q.den.toUInt64) (F32.toRat? a.toUInt32.toBitVec)
     benchR "api f64 cmpRflags" n i64 fun a b _ => (F64.cmpRflags a.toBitVec b.toBitVec).toNat.toUInt64
+    -- the comparison with a predicate argument, cycling through the predicates
+    let preds : Array IEEEFloat.CmpPred :=
+      #[.eq, .ne, .lt, .le, .gt, .ge, .ult, .ule, .ugt, .uge, .unordered, .ordered]
+    benchR "api f64 cmpPred" n i64 fun a b c => ob (F64.cmpPred preds[(c % 12).toNat]! a.toBitVec b.toBitVec)
+    benchR "api f32 cmpPred" n i32 fun a b c =>
+      ob (F32.cmpPred preds[(c % 12).toNat]! a.toUInt32.toBitVec b.toUInt32.toBitVec)
     -- float to integer, ordinary-C form
     benchR "api f64 toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (F64.toInt32? a.toBitVec)
     benchR "api f64 toInt64?" n i64 fun a _ _ => optN (·.toUInt64) (F64.toInt64? a.toBitVec)

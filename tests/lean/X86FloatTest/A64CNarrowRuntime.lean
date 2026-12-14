@@ -41,6 +41,8 @@ def sIsnan (a : BitVec 32) : Bool := C.Single.isnan a
 def sFpclassify (a : BitVec 32) : C.FpCategory := C.Single.fpclassify a
 def sIsnormal (a : BitVec 32) : Bool := C.Single.isnormal a
 def sFabs (a : BitVec 32) : BitVec 32 := C.Single.fabs a
+def dCmpPred (p : IEEEFloat.CmpPred) (a b : BitVec 64) : Bool := C.Double.cmpPred p a b
+def sCmpPred (p : IEEEFloat.CmpPred) (a b : BitVec 32) : Bool := C.Single.cmpPred p a b
 
 end X86FloatTest.A64CNarrowRuntime
 

@@ -12,6 +12,7 @@ public import X86Float.Ref.Round
 public import X86Float.Ref.Ops
 public import X86Float.Ref.Correct
 public import X86Float.C
+public import X86Float.CmpPred
 public import X86Float.Env
 public import X86Float.Theory.Env
 public import X86Float.APIEnv

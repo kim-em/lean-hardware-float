@@ -44,7 +44,7 @@ def isApi (n : Name) : Bool :=
 /-- The C-view operations that must run the implementation, per format. -/
 def ops : List String :=
   ["add", "sub", "mul", "div", "sqrt", "fma", "neg", "fabs", "fmin", "fmax", "eq", "ne", "lt",
-   "le", "gt", "ge", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "toInt32AnnexF",
+   "le", "gt", "ge", "cmpPred", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "toInt32AnnexF",
    "toInt64AnnexF", "toUInt32AnnexF", "toUInt64AnnexF"]
 
 def wrappers : List Name :=
@@ -147,13 +147,15 @@ unsafe def main : IO UInt32 := do
   let mut nbad := 0
   for c in narrow do
     let some d := IR.findEnvDecl envN c | continue
-    -- `dAdd` calls an API operation, whose reference fallback uses the
+    -- `dAdd` and `dCmpPred`/`sCmpPred` call an API operation (`add`, `cmp`),
+    -- whose reference fallback (taken only when inputs are flushed) uses the
     -- core's decoded values; the others must avoid them altogether
-    let (impl, slow) := walk envN c d (if c.getString! == "dAdd" then fun _ => false else isCoreSlow)
+    let viaApi := ["dAdd", "dCmpPred", "sCmpPred"].contains c.getString!
+    let (impl, slow) := walk envN c d (if viaApi then fun _ => false else isCoreSlow)
     if !impl || !slow.isEmpty then
       nbad := nbad + 1
       IO.println s!"narrow import: compiled {c}: reaches the implementation {impl}, calls {slow}"
   IO.println s!"AArch64 C view under `import AArch64Float.C`: {narrow.length - nbad} of {narrow.length} \
     downstream calls compiled through the implementation"
-  return if bad == 0 && checked == wrappers.length && hbad == 0 && nbad == 0 && narrow.length ≥ 19
+  return if bad == 0 && checked == wrappers.length && hbad == 0 && nbad == 0 && narrow.length ≥ 21
     then 0 else 1
