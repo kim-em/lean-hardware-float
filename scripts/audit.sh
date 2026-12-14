@@ -41,7 +41,7 @@ hostfloat='\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
 # The core-float bridge (milestone 17) states theorems about `Float` and
 # `Float32`; only its modules may mention them (the Lean-level audit checks
 # that no implementation declaration reaches them).
-bridge='^(IEEEFloat/Core/[^:]*|X86Float/LeanFloat\.lean|AArch64Float/LeanFloat\.lean):'
+bridge='^(IEEEFloat/Core/[^:]*|X86Float/LeanFloat(SInt)?\.lean|AArch64Float/LeanFloat(SInt)?\.lean):'
 if { grep -rnE "$forbidden" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean'
      grep -rnE "$hostfloat" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean' | grep -vE "$bridge"
      true

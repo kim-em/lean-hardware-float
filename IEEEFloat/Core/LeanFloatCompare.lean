@@ -19,7 +19,8 @@ For each width:
   without input flushing; `ofBits64_lt` etc. state the same on raw encodings;
 * `float64_isNaN`, `float64_isInf`, `float64_isFinite`: core's
   classification is `Bits.isNaN`, `Bits.isInf`, `Bits.isFinite` of the bits;
-* `ofBits64_toBits`: `Float.ofBits` then `Float.toBits` is `canon`;
+* `ofBits64_toBits`: `Float.ofBits` then `Float.toBits` is `canon`, and
+  `float64_canon_toBits`: the bits of a `Float` are canonical;
 * `float64_neg`, `float64_abs`: core's negation and absolute value are
   `Spec.neg` and `Spec.abs` up to NaN canonicalisation, with `isNaN64_neg` and
   `eq64_neg` (and the same for `abs`) on raw encodings;
@@ -105,6 +106,14 @@ theorem ofBits64_isFinite (a : BitVec 64) : Bits.isFinite (f := Format.binary64)
   show _ = Float.Model.UnpackedFloat.isFinite (Float.Model.UnpackedFloat.unpack Format.binary64.toCore (Float.Model.UnpackedFloat.pack Format.binary64.toCore (Float.Model.UnpackedFloat.unpack Format.binary64.toCore a)))
   erw [unpack_pack_unpack (f := Format.binary64) a]
   exact (isFinite_eq (f := Format.binary64) a).symm
+
+/-- The bits of a `Float` are canonical: its NaN, if any, is core's canonical NaN. -/
+theorem float64_canon_toBits (a : Float) : canon (f := Format.binary64) a.toBits.toBitVec = a.toBits.toBitVec :=
+  canon_of_valid _ a.toModel.valid
+
+/-- The bits of a `Float` are never a signalling NaN. -/
+theorem float64_isSNaN (a : Float) : Bits.isSNaN (f := Format.binary64) a.toBits.toBitVec = false := by
+  rw [← float64_canon_toBits]; exact isSNaN_canon _
 
 /-- `Float.ofBits` followed by `Float.toBits` canonicalises NaNs and keeps every other encoding. -/
 theorem ofBits64_toBits (a : BitVec 64) : (Float.ofBits (.ofBitVec a)).toBits.toBitVec = canon (f := Format.binary64) a :=
@@ -302,6 +311,14 @@ theorem ofBits32_isFinite (a : BitVec 32) : Bits.isFinite (f := Format.binary32)
   show _ = Float.Model.UnpackedFloat.isFinite (Float.Model.UnpackedFloat.unpack Format.binary32.toCore (Float.Model.UnpackedFloat.pack Format.binary32.toCore (Float.Model.UnpackedFloat.unpack Format.binary32.toCore a)))
   erw [unpack_pack_unpack (f := Format.binary32) a]
   exact (isFinite_eq (f := Format.binary32) a).symm
+
+/-- The bits of a `Float32` are canonical: its NaN, if any, is core's canonical NaN. -/
+theorem float32_canon_toBits (a : Float32) : canon (f := Format.binary32) a.toBits.toBitVec = a.toBits.toBitVec :=
+  canon_of_valid _ a.toModel.valid
+
+/-- The bits of a `Float32` are never a signalling NaN. -/
+theorem float32_isSNaN (a : Float32) : Bits.isSNaN (f := Format.binary32) a.toBits.toBitVec = false := by
+  rw [← float32_canon_toBits]; exact isSNaN_canon _
 
 /-- `Float32.ofBits` followed by `Float32.toBits` canonicalises NaNs and keeps every other encoding. -/
 theorem ofBits32_toBits (a : BitVec 32) : (Float32.ofBits (.ofBitVec a)).toBits.toBitVec = canon (f := Format.binary32) a :=

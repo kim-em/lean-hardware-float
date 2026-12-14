@@ -182,6 +182,21 @@ theorem pack_unpack (a : Bits f) :
   · rw [canon_of_not_isNaN ha]; exact pack_ofValue_decode ha
   · rw [canon_of_isNaN ha, ofValue_decode_of_isNaN ha]
 
+/-- A canonical encoding is not a signalling NaN. -/
+theorem isSNaN_canon (x : Bits f) : (canon x).isSNaN = false := by
+  unfold canon
+  cases h : x.isNaN
+  · simp only [Bool.false_eq_true, ite_false]
+    unfold Bits.isNaN at h; unfold Bits.isSNaN
+    generalize decode x = v at h
+    cases v <;> simp_all [Value.isNaN, Value.isSNaN, Value.cls] <;> split <;> (try split) <;> simp
+  · simp only [ite_true]
+    unfold Bits.isSNaN
+    rw [decode_encode (v := Value.nan false (Value.quietBit f))
+      ⟨Nat.two_pow_pos _, Bits.quietBit_lt hf.wf⟩]
+    have hq : 0 < Value.quietBit f := Nat.two_pow_pos _
+    simp [Value.isSNaN, Value.cls, Nat.div_self hq]
+
 /-! ## Sign operations -/
 
 omit hf in
@@ -253,6 +268,37 @@ theorem minMaxSel_eq (max : Bool) {a b : Bits f} (ha : a.isNaN = false) (hb : b.
     UnpackedFloat.le, sgn, isZero_zero', isZero_inf', unpack_eq, ofValue_finite, ofValue_zero, ofValue_inf,
     isZero_finite, Value.sign] <;> rfl
 
+/-- Two numbers that are not both zeros compare less, greater, or are the same encoding. -/
+theorem cmp_num {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hz : ¬(a.isZero = true ∧ b.isZero = true)) :
+    Spec.cmp f a b = .lt ∨ Spec.cmp f a b = .gt ∨ a = b := by
+  have hc := compare_eq a b
+  rw [unpack_eq, unpack_eq] at hc
+  unfold Bits.isZero at hz
+  generalize hcd : Spec.cmp f a b = c at hc
+  cases c with
+  | lt => exact .inl rfl
+  | gt => exact .inr (.inl rfl)
+  | eq =>
+    replace hc := hc.symm
+    refine .inr (.inr ?_)
+    rw [← canon_of_not_isNaN ha, ← canon_of_not_isNaN hb, ← pack_unpack, ← pack_unpack,
+      unpack_eq a, unpack_eq b]
+    congr 1
+    rcases classify ha with ⟨s, hda⟩ | ⟨s, hda⟩ | ⟨s, be, m, hda, hs⟩ <;>
+    rcases classify hb with ⟨t, hdb⟩ | ⟨t, hdb⟩ | ⟨t, be', m', hdb, ht⟩ <;>
+    rw [hda, hdb] at hc hz ⊢ <;>
+    cases s <;> cases t <;>
+    simp_all [Spec.Cmp.toOrdering, UnpackedFloat.compare, sgn, isZero_zero', isZero_inf',
+      ofValue_finite, ofValue_zero, ofValue_inf, isZero_finite, Ordering.then_eq_eq, Ordering.swap_eq_eq] <;>
+    first | rfl | (exfalso; revert hc; decide) | skip
+  | unordered =>
+    exfalso
+    rcases classify ha with ⟨s, hda⟩ | ⟨s, hda⟩ | ⟨s, be, m, hda, hs⟩ <;>
+    rcases classify hb with ⟨t, hdb⟩ | ⟨t, hdb⟩ | ⟨t, be', m', hdb, ht⟩ <;>
+    rw [hda, hdb] at hc <;> cases s <;> cases t <;>
+    simp_all [Spec.Cmp.toOrdering, UnpackedFloat.compare, sgn, ofValue_finite, ofValue_zero, ofValue_inf]
+
 variable {P : Policy}
 
 /-- Core's `minimum`/`maximum` is IEEE `minimum`/`maximum` under a compatible policy, up to NaN
@@ -310,6 +356,46 @@ theorem minMaxNumber754_eq (hP : P.CoreCompatible f) (max : Bool) (a b : Bits f)
     rw [canon_of_isNaN hrn, unpack_eq, unpack_eq, ofValue_decode_of_isNaN ha,
       ofValue_decode_of_isNaN hb]
     cases max <;> rfl
+
+omit hf in
+/-- Of two numbers, the selection is one of them, so not a NaN. -/
+theorem minMaxSel_isNaN (max : Bool) {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false) :
+    (Spec.minMaxSel f max a b).isNaN = false := by
+  unfold Spec.minMaxSel
+  split
+  · cases a.sign != max <;> assumption
+  · split <;> cases max <;> assumption
+
+omit hf in
+/-- On numbers, IEEE `minimum`/`maximum` under a compatible policy is the selection. -/
+theorem minMax754_num (hP : P.CoreCompatible f) (max : Bool) {a b : Bits f} (ha : a.isNaN = false)
+    (hb : b.isNaN = false) : (Spec.minMax754 P f max a b).1 = Spec.minMaxSel f max a b := by
+  unfold Spec.minMax754 Policy.unpack2
+  rw [hP.flushInput]
+  simp only
+  rw [hP.lawful.nan2_none a b ha hb]
+
+/-- Of two numbers that are not both zeros, `minimum` is `a < b ? a : b` (the x86 `minsd`
+selection). -/
+theorem minMaxSel_false_of_num {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hz : ¬(a.isZero = true ∧ b.isZero = true)) :
+    Spec.minMaxSel f false a b = if Spec.cmp f a b == .lt then a else b := by
+  unfold Spec.minMaxSel
+  rw [ite_eq_right (by simpa using hz)]
+  rcases cmp_num ha hb hz with h | h | h <;> try rw [h]
+  · rfl
+  · rfl
+  · subst h; split <;> split <;> rfl
+
+omit hf in
+/-- Of two operands that are not both zeros, `maximum` is `a > b ? a : b` (the x86 `maxsd`
+selection). -/
+theorem minMaxSel_true_of_num {a b : Bits f}
+    (hz : ¬(a.isZero = true ∧ b.isZero = true)) :
+    Spec.minMaxSel f true a b = if Spec.cmp f a b == .gt then a else b := by
+  unfold Spec.minMaxSel
+  rw [ite_eq_right (by simpa using hz)]
+  rfl
 
 theorem minimum_eq (hP : P.CoreCompatible f) (a b : Bits f) :
     canon (Spec.minimum P f a b).1 =

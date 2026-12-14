@@ -3,6 +3,9 @@ import IEEEFloat
 import X86Float
 import X86Float.Legacy
 import AArch64Float
+import IEEEFloat.Core.LeanFloatSInt
+import X86Float.LeanFloatSInt
+import AArch64Float.LeanFloatSInt
 
 /-!
 # Axiom and host-float audit
@@ -16,7 +19,8 @@ For every declaration in a module of the three libraries (`IEEEFloat.*`,
   `@[implemented_by]` (except the compiler-generated `T.ctorIdx._impl`
   that Lean core attaches to every inductive's `T.ctorIdx`);
 * no declaration outside the core-float bridge modules (`IEEEFloat.Core.*`,
-  `X86Float.LeanFloat`, `AArch64Float.LeanFloat`) transitively refers to
+  `X86Float.LeanFloat`, `AArch64Float.LeanFloat` and the non-module
+  `X86Float.LeanFloatSInt`, `AArch64Float.LeanFloatSInt`) transitively refers to
   host floating point (`Float`, `Float32`, their operations or their
   models `Float.Model`, `Float32.Model`), or to a definition of a bridge
   module.  The walk includes the bodies of opaque constants and theorems,
@@ -40,7 +44,8 @@ def isCoreModel (n : Name) : Bool :=
 
 /-- The modules of the bridge between core's `Float`/`Float32` and this library. -/
 def isBridgeModule (m : Name) : Bool :=
-  (`IEEEFloat.Core).isPrefixOf m || m == `X86Float.LeanFloat || m == `AArch64Float.LeanFloat
+  (`IEEEFloat.Core).isPrefixOf m || m == `X86Float.LeanFloat || m == `AArch64Float.LeanFloat ||
+    m == `X86Float.LeanFloatSInt || m == `AArch64Float.LeanFloatSInt
 
 /-- The first constant transitively used by `start` that `bad` rejects, not
 walking into constants that `stop` accepts. -/

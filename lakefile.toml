@@ -23,10 +23,14 @@ globs = ["IEEEFloat", "IEEEFloat.Core.LeanFloatSInt"]
 # pre-split name; the core names are aliases of the `IEEEFloat` ones.
 [[lean_lib]]
 name = "X86Float"
+# `X86Float.LeanFloatSInt` is not a module either (see `IEEEFloat` above).
+globs = ["X86Float", "X86Float.LeanFloatSInt"]
 
 # The AArch64 layer (milestone 11 onwards): a skeleton for now.
 [[lean_lib]]
 name = "AArch64Float"
+# `AArch64Float.LeanFloatSInt` is not a module either (see `IEEEFloat` above).
+globs = ["AArch64Float", "AArch64Float.LeanFloatSInt"]
 
 # Test support code (harnesses, oracles, fault injection).  Never imported
 # by the library.
