@@ -88,7 +88,25 @@ Notes:
 * **Host model.** Lean's `Float` operations run on the host FPU in the
   default environment.  The host may canonicalise NaNs, so NaN results are
   not checked; it gives no flags.  It is used only in tests, never in a
-  proved execution path (`scripts/audit.sh` enforces this).
+  proved execution path (`scripts/audit.sh` enforces this).  For the
+  operations core defines through its model (`+ - * /`, `sqrt`, `fma`,
+  the comparisons, classification, `neg`, `abs`, `minimum`/`maximum` and
+  the `…Number` forms, and the integer conversions, in both widths), the
+  oracle is no longer independent evidence about the specification: the
+  bridge theorems of milestone 17 (docs/SPEC.md §21) prove that core's
+  model computes the x86 and A64 results up to NaN canonicalisation, on
+  every input where the architecture's operation is the IEEE one (x86
+  `minsd` and `cvttsd2si` differ by design outside numbers and outside
+  the range), so a host-model mismatch on these operations means the
+  host FPU disagrees with core's model (for example in a non-default
+  environment). Block `core-float` of `lake test` runs the theorem
+  statements on compiled `Float`, decimal literals (`Float.ofScientific`
+  against `ofDecimal`), `ofNat`/`ofInt` and the `USize`/`ISize`
+  conversions included. Under `--fault` the block faults the model
+  results (`ulp`, `zerosign`) or swaps the operands of the binary
+  arithmetic (`swap`), and the fault matrix (`tests/fault-matrix.txt`,
+  line `core-float`) requires each variant to be detected. `nan` and `flag`
+  do not apply: core canonicalises NaNs and has no flags.
 * **Tiny formats.** `lake test` compares the specification with an
   independent brute-force oracle (`tests/lean/X86FloatTest/TinyOracle.lean`)
   that rounds by searching the enumerated finite values of the format, and

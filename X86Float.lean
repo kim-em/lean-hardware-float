@@ -65,5 +65,6 @@ public import X86Float.Fast.Env
 public import X86Float.Policy
 public import X86Float.Legacy
 public import X86Float.Theory.Policy
+public import X86Float.LeanFloat
 
 @[expose] public section

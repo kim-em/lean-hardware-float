@@ -11,7 +11,8 @@ public import IEEEFloat.Policy
 /-!
 # The operations, generic in an architecture policy
 
-(The comparisons `compare`, `eq`, `lt`, `le`, `unordered` are at the end.)
+(The comparisons `compare`, `eq`, `lt`, `le`, `unordered` and IEEE
+`minimum`/`maximum` and their `…Number` forms are at the end.)
 
 Each operation is specified once, for every policy `P`:
 
@@ -265,6 +266,71 @@ def le (a b : Bits f) : Bool × Flags :=
 def unordered (a b : Bits f) : Bool × Flags :=
   let (c, fl) := compare P f false a b
   (c == .unordered, fl)
+
+/-! ## minimum and maximum
+
+IEEE 754-2019 §9.6.  `minimum(x, y)` is `x` if `x < y`, `y` if `y < x`, and a
+quiet NaN if either operand is a NaN; for this operation `−0` is less than
+`+0`.  `minimumNumber` is the same except that a NaN operand loses to a
+number: the result is a NaN only if both operands are.  `maximum` and
+`maximumNumber` are the duals.  The only exception is invalid, for a
+signalling NaN operand.  Under a policy the operands are unpacked first, a
+NaN result is the policy's NaN processing, and, as for the ordered
+comparisons, two operands that are not NaNs raise the policy's denormal flag
+if one of them is subnormal. -/
+
+/-- The lesser (`max = false`) or greater (`max = true`) of two operands that
+are not NaNs, with `−0 < +0`.  Equal nonzero operands have the same encoding,
+so which of them is returned does not matter. -/
+def minMaxSel (max : Bool) (a b : Bits f) : Bits f :=
+  if a.isZero && b.isZero then bif a.sign != max then a else b
+  else if cmp f a b == .gt then (bif max then a else b) else (bif max then b else a)
+
+/-- IEEE `minimum` (`max = false`) and `maximum` (`max = true`). -/
+def minMax754 (max : Bool) (a b : Bits f) : Bits f × Flags :=
+  P.unpack2 a b fun a b =>
+  match P.nan.nan2 a b with
+  | some r => r
+  | none => (minMaxSel f max a b, P.denormalFlag f [a, b])
+
+/-- IEEE `minimumNumber` (`max = false`) and `maximumNumber` (`max = true`). -/
+def minMaxNumber754 (max : Bool) (a b : Bits f) : Bits f × Flags :=
+  P.unpack2 a b fun a b =>
+  if a.isNaN && b.isNaN then
+    match P.nan.nan2 a b with
+    | some r => r
+    | none => (a, { invalid := a.isSNaN || b.isSNaN })
+  else if a.isNaN then (b, { invalid := a.isSNaN })
+  else if b.isNaN then (a, { invalid := b.isSNaN })
+  else (minMaxSel f max a b, P.denormalFlag f [a, b])
+
+/-- IEEE `minimum`. -/
+def minimum (a b : Bits f) : Bits f × Flags := minMax754 P f false a b
+/-- IEEE `maximum`. -/
+def maximum (a b : Bits f) : Bits f × Flags := minMax754 P f true a b
+/-- IEEE `minimumNumber`. -/
+def minimumNumber (a b : Bits f) : Bits f × Flags := minMaxNumber754 P f false a b
+/-- IEEE `maximumNumber`. -/
+def maximumNumber (a b : Bits f) : Bits f × Flags := minMaxNumber754 P f true a b
+
+omit rm in
+/-- The flags of `minimum`/`maximum` on two numbers, without input flushing: the policy's
+denormal flag of the operands. -/
+theorem minMax754_flags {P : Policy} {f : Format} (hP : P.flushInput f = none) (hl : P.nan.Lawful)
+    (max : Bool) {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false) :
+    (minMax754 P f max a b).2 = P.denormalFlag f [a, b] := by
+  unfold minMax754 Policy.unpack2
+  rw [hP]
+  simp only [hl.nan2_none a b ha hb]
+
+omit rm in
+/-- The same for `minimumNumber`/`maximumNumber`. -/
+theorem minMaxNumber754_flags {P : Policy} {f : Format} (hP : P.flushInput f = none) (max : Bool)
+    {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false) :
+    (minMaxNumber754 P f max a b).2 = P.denormalFlag f [a, b] := by
+  unfold minMaxNumber754 Policy.unpack2
+  rw [hP]
+  simp [ha, hb]
 
 end Spec
 

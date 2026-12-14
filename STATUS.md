@@ -496,6 +496,49 @@ Non-module files may import it as before.
   trap-reply rule is checked against the specification in `a64-ref` and
   end to end with the stand-in driver; fault line `a64hw-ahp`.
 
+- Milestone 17 (Lean core `Float` bridge) is on branch
+  `m17-lean-float-bridge`. Done: the format and encoding layer
+  (`IEEEFloat/Core/Unpack.lean`: `Format.toCore`, `unpack_eq`,
+  `pack_ofValue`, `unpack_pack_unpack`), core's rounding as round to
+  nearest even (`IEEEFloat/Core/Round.lean`), and `add sub mul div sqrt fma`
+  against the generic operations for every policy that does not flush and
+  returns a NaN for a NaN operand (`IEEEFloat/Core/Ops.lean`,
+  `Core/Sqrt.lean`), on every encoding, up to NaN canonicalisation
+  (`Core.canon`), with the bit-equality form for `@[csimp]`
+  (`eq_of_canon_eq`, `isNaN_of_canon_eq`). Comparisons `lt le beq` (IEEE
+  `compareSignalingLess`, `compareSignalingLessEqual`, `compareQuietEqual`),
+  `isNaN isInf isFinite`, `ofBits`/`toBits` (`canon`; the bits of a `Float`
+  are canonical), `neg` and `abs` (`Core/Compare.lean`,
+  `Core/LeanFloatCompare.lean`). IEEE 754-2019 `minimum`, `maximum`,
+  `minimumNumber`, `maximumNumber`, newly specified in
+  `IEEEFloat/Spec/Generic.lean`, against core's. Integer conversions
+  (`Core/ToInt.lean`, `Core/LeanFloatInt.lean`): `toUInt8`…`toUInt64` and
+  `toInt8`…`toInt64` are the generic saturating conversion toward zero, and
+  the truncation when in range; `UInt8.toFloat`…`Int64.toFloat` are
+  `Spec.ofInt`; `USize` and `ISize` at `System.Platform.numBits`
+  (`Core/LeanFloatSize.lean`); both widths. `Float.ofScientific` and
+  `Float32.ofScientific` (the literals), on core's exact-power fast path and
+  on its model path, are `ofDecimal` in round to nearest even, and
+  `ofNat`/`ofInt` are `Spec.ofInt` (`Core/OfScientific.lean`). Instantiated for `Float` and `Float32` at x86's
+  default MXCSR (`X86Float/LeanFloat.lean`) and A64's default FPCR
+  (`AArch64Float/LeanFloat.lean`): A64 `fmin`/`fmax` everywhere,
+  `fminnm`/`fmaxnm` without signalling NaNs, `fcvtzs`/`fcvtzu` everywhere,
+  `scvtf`/`ucvtf`; x86 `minsd`/`maxsd` on numbers not both zeros,
+  `cvttsd2si` in range, `cvtsi2sd`. The signed conversions of `Float` are
+  not exposed to modules by core, so they are stated for the model and
+  restated in three non-module files (`…/LeanFloatSInt.lean`). The audit
+  allows only the bridge files to mention `Float`, `Float32` and their
+  models, and no other declaration may reach them. `lake test` block
+  `core-float` runs every statement on compiled code, and fault injection
+  (`swap`, `ulp`, `zerosign` on the model results) checks that it can fail.
+  The audit also loads the non-module files and rejects any `@[csimp]` lemma, scoped or
+  not, that would route compiled code into the bridge. Exhaustive
+  tiny-format comparison of core's `UnpackedFloat` operations with the
+  specification found no disagreement, and no core result disagrees with
+  IEEE 754 on a non-NaN input. Not covered: the operations core
+  leaves opaque, with no model (`Float.toFloat32`, `Float32.toFloat`,
+  `frExp`, `scaleB`, `floor`, `ceil`, `round`, the elementary functions).
+
 ## Waiting on
 
 - End-to-end consumer checks (PLAN.md, Consumer requirements: masked
