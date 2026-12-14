@@ -25,6 +25,9 @@ For every declaration in a module of the three libraries (`IEEEFloat.*`,
   models `Float.Model`, `Float32.Model`), or to a definition of a bridge
   module.  The walk includes the bodies of opaque constants and theorems,
   not only of definitions;
+* no `@[csimp]` lemma lives in a bridge module, and no `@[csimp]`
+  replacement is, or reaches, a bridge definition or host float, since the
+  walk above sees kernel terms only and not compiler substitutions;
 * in the bridge modules, theorems may refer to anything; every other
   declaration (the pure adapters between core's model and this library's
   types) may refer to core's model (`Float.Model.*`, `Float32.Model.*`) but
@@ -71,15 +74,21 @@ unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let env ← importModules #[{ module := `IEEEFloat }, { module := `X86Float },
-    { module := `X86Float.Legacy }, { module := `AArch64Float }] {} (loadExts := true)
+    { module := `X86Float.Legacy }, { module := `AArch64Float },
+    -- the non-module glue, which the umbrella modules cannot import
+    { module := `IEEEFloat.Core.LeanFloatSInt }, { module := `X86Float.LeanFloatSInt },
+    { module := `AArch64Float.LeanFloatSInt }] {} (loadExts := true)
   let mut bad := 0
   let mut nThms := 0
   let mut nDefs := 0
+  let mut nCsimp := 0
+  let mut seenMods : NameSet := {}
   for (n, ci) in env.constants.toList do
     let some mod := env.getModuleIdxFor? n | continue
     let modName := env.header.moduleNames[mod.toNat]!
     if !(modName.getRoot == `X86Float || modName.getRoot == `IEEEFloat ||
         modName.getRoot == `AArch64Float) then continue
+    seenMods := seenMods.insert modName
     match ci with
     | .axiomInfo _ =>
       IO.println s!"FORBIDDEN axiom: {n}"; bad := bad + 1
@@ -110,5 +119,27 @@ unsafe def main : IO UInt32 := do
       else if !(ci matches .thmInfo _) then
         if let some f := reaches env (fun c => isHostFloat c && !isCoreModel c) isCoreModel n then
           IO.println s!"FORBIDDEN host float {f} reachable from bridge definition {n}"; bad := bad + 1
-  IO.println s!"audit: {nThms} theorems, {nDefs} other declarations, {bad} problems (IEEEFloat, X86Float, AArch64Float)"
+  for m in [`IEEEFloat.Core.LeanFloatSInt, `X86Float.LeanFloatSInt, `AArch64Float.LeanFloatSInt] do
+    if !seenMods.contains m then
+      IO.println s!"audit did not load the declarations of {m}"; bad := bad + 1
+  -- Compiler substitutions: `reaches` walks kernel terms only, so a `@[csimp]`
+  -- replacement could route compiled code into the bridge.  Until the native
+  -- path (milestone 18), no `@[csimp]` lemma may live in a bridge module, and no
+  -- replacement may be, or reach, a bridge definition or host float.
+  let isBridgeDef := fun c => (moduleOf env c).any isBridgeModule &&
+    !((env.find? c).any (· matches .thmInfo _))
+  for (_, entry) in (Lean.Compiler.CSimp.ext.getState env).map.toList do
+    let ours := (moduleOf env entry.thmName).any fun m =>
+      m.getRoot == `X86Float || m.getRoot == `IEEEFloat || m.getRoot == `AArch64Float
+    if !ours then continue
+    nCsimp := nCsimp + 1
+    let thmBridge := (moduleOf env entry.thmName).any isBridgeModule
+    let toBridge := (moduleOf env entry.toDeclName).any isBridgeModule
+    if thmBridge || toBridge then
+      IO.println s!"FORBIDDEN @[csimp] {entry.thmName} into the bridge ({entry.toDeclName})"; bad := bad + 1
+    else if let some f := reaches env (fun c => isHostFloat c || isBridgeDef c) (fun _ => false)
+        entry.toDeclName then
+      IO.println s!"FORBIDDEN @[csimp] {entry.thmName}: replacement {entry.toDeclName} reaches {f}"
+      bad := bad + 1
+  IO.println s!"audit: {nThms} theorems, {nDefs} other declarations, {nCsimp} csimp lemmas, {bad} problems (IEEEFloat, X86Float, AArch64Float)"
   return if bad == 0 then 0 else 1

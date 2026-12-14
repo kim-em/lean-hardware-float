@@ -80,6 +80,11 @@ printtest | ulp nan zerosign digits | .lake/build/bin/printtest quick
 # Consumer sequences against hardware (needs `make -C tests/hw`; the
 # hardware job), the fault applied to the prediction of the Lean sequence model.
 seqdiff | swap ulp nan flag zerosign | .lake/build/bin/seqdiff --n 200 --seed 1 --quiet
+# Lean core's Float/Float32 against the x86 and A64 models and the generic
+# specification (lake test block `core-float`, milestone 17); the fault acts on
+# the model results.  Core canonicalises NaNs and has no flags, so `nan` and
+# `flag` do not apply.
+core-float | swap ulp zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only core-float
 # The A64 specification, one line per harness so that each must detect
 # every fault on its own: the known answers of the driver self-check, the
 # AArch64 bit examples, and the A64 tiny-format tests against their oracle

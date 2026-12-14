@@ -103,5 +103,5 @@ def main (args : List String) : IO UInt32 := do
       ("toint", ToIntEdge.check cfg.fault),
       ("a64-classify", A64CClassify.check),
       ("cmppred", CmpPredTest.check),
-      ("core-float", CoreFloat.check)]
+      ("core-float", CoreFloat.check cfg.fault)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

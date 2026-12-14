@@ -205,10 +205,18 @@ theorem aligned_val (s₁ s₂ : Bool) (m₁ m₂ : Nat) (e₁ e₂ : Int) :
     intro q hq
     rw [two_zpow_toNat (by lia), ← two_zpow_add]
     congr 1; lia
-  have e1 := e e₁ (Int.min_le_left _ _)
-  have e2 := e e₂ (Int.min_le_right _ _)
-  rw [apply_sgn, apply_sgn, Nat.shiftLeft_eq, Nat.shiftLeft_eq]
-  cases s₁ <;> cases s₂ <;> simp [Value.signRat, Rat.intCast_add, Rat.intCast_neg] <;> grind
+  have term : ∀ (s : Bool) (m : Nat) (q : Int), min e₁ e₂ ≤ q →
+      (((if s then -((m * 2 ^ (q - min e₁ e₂).toNat : Nat) : Int) else ((m * 2 ^ (q - min e₁ e₂).toNat : Nat) : Int))
+        : Int) : Rat) * 2 ^ min e₁ e₂ = Value.signRat s * m * 2 ^ q := by
+    intro s m q hq
+    have hm : (((m * 2 ^ (q - min e₁ e₂).toNat : Nat) : Int) : Rat) * 2 ^ min e₁ e₂ = (m : Rat) * 2 ^ q := by
+      rw [Rat.intCast_natCast, Rat.natCast_mul, Rat.mul_assoc, e q hq]
+    cases s <;> simp only [Bool.false_eq_true, ↓reduceIte]
+    · rw [hm, show Value.signRat false = 1 from rfl, Rat.one_mul]
+    · rw [Rat.intCast_neg, Rat.neg_mul, hm, show Value.signRat true = -1 from rfl, Rat.neg_mul,
+        Rat.one_mul, Rat.neg_mul]
+  rw [apply_sgn, apply_sgn, Nat.shiftLeft_eq, Nat.shiftLeft_eq, Rat.intCast_add, Rat.add_mul,
+    term s₁ m₁ e₁ (Int.min_le_left _ _), term s₂ m₂ e₂ (Int.min_le_right _ _)]
 
 theorem canon_eq_pack {x : Bits f} {u : UnpackedFloat} (h : x = pack f.toCore u) :
     canon x = pack f.toCore u := h ▸ canon_pack u

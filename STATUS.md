@@ -515,7 +515,11 @@ Non-module files may import it as before.
   (`Core/ToInt.lean`, `Core/LeanFloatInt.lean`): `toUInt8`…`toUInt64` and
   `toInt8`…`toInt64` are the generic saturating conversion toward zero, and
   the truncation when in range; `UInt8.toFloat`…`Int64.toFloat` are
-  `Spec.ofInt`; both widths. Instantiated for `Float` and `Float32` at x86's
+  `Spec.ofInt`; `USize` and `ISize` at `System.Platform.numBits`
+  (`Core/LeanFloatSize.lean`); both widths. `Float.ofScientific` and
+  `Float32.ofScientific` (the literals), on core's exact-power fast path and
+  on its model path, are `ofDecimal` in round to nearest even, and
+  `ofNat`/`ofInt` are `Spec.ofInt` (`Core/OfScientific.lean`). Instantiated for `Float` and `Float32` at x86's
   default MXCSR (`X86Float/LeanFloat.lean`) and A64's default FPCR
   (`AArch64Float/LeanFloat.lean`): A64 `fmin`/`fmax` everywhere,
   `fminnm`/`fmaxnm` without signalling NaNs, `fcvtzs`/`fcvtzu` everywhere,
@@ -525,12 +529,15 @@ Non-module files may import it as before.
   restated in three non-module files (`…/LeanFloatSInt.lean`). The audit
   allows only the bridge files to mention `Float`, `Float32` and their
   models, and no other declaration may reach them. `lake test` block
-  `core-float` runs every statement on compiled code. Exhaustive
+  `core-float` runs every statement on compiled code, and fault injection
+  (`swap`, `ulp`, `zerosign` on the model results) checks that it can fail.
+  The audit also loads the non-module files and rejects any `@[csimp]`
+  lemma that would route compiled code into the bridge. Exhaustive
   tiny-format comparison of core's `UnpackedFloat` operations with the
   specification found no disagreement, and no core result disagrees with
-  IEEE 754 on a non-NaN input. Not covered: `Float.ofNat`, `Float.ofInt` and
-  literals (through `Float.ofScientific`), `USize`/`ISize`, and the
-  operations core leaves opaque.
+  IEEE 754 on a non-NaN input. Not covered: the operations core
+  leaves opaque, with no model (`Float.toFloat32`, `Float32.toFloat`,
+  `frExp`, `scaleB`, `floor`, `ceil`, `round`, the elementary functions).
 
 ## Waiting on
 

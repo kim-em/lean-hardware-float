@@ -3,6 +3,7 @@ Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
 import IEEEFloat.Core.LeanFloatInt
+import IEEEFloat.Core.LeanFloatSize
 
 /-!
 # Core's signed integer conversions of `Float` and `Float32`
@@ -13,7 +14,8 @@ Core defines `Float.toInt8`, …, `Float.toInt64`, `Int8.toFloat`, … and their
 system.  A module cannot unfold them, so the bridge states them for the model
 (`IEEEFloat.Core.model64_toInt32` and so on, on `a.toModel.toInt32`) and this
 file, which is not a module and so sees the definitions, restates them for
-`Float` and `Float32` themselves.  Every proof is the model theorem.
+`Float` and `Float32` themselves, `ISize` (at `System.Platform.numBits`)
+included.  Every proof is the model theorem.
 -/
 
 namespace IEEEFloat
@@ -160,6 +162,46 @@ theorem float32_toInt64_of_some {a : Float32} {t : Int}
 theorem ofInt64_toFloat32 (hP : P.flushOutput Format.binary32 = none) (n : Int64) :
     n.toFloat32.toBits.toBitVec = (Spec.ofInt P Format.binary32 .nearestEven n.toInt).1 :=
   model32_ofInt64 hP n
+
+/-! ## `ISize` and `Float` -/
+
+theorem float64_toISize (hP : P.flushInput Format.binary64 = none) (hs : P.SaturatingInt Format.binary64) (a : Float) :
+    a.toISize.toBitVec = (Spec.toInt P Format.binary64 .towardZero true System.Platform.numBits a.toBits.toBitVec).1 :=
+  model64_toISize hP hs a
+
+theorem ofBits64_toISize (hP : P.flushInput Format.binary64 = none) (hs : P.SaturatingInt Format.binary64) (a : BitVec 64) :
+    (Spec.toInt P Format.binary64 .towardZero true System.Platform.numBits a).1 = (Float.ofBits (.ofBitVec a)).toISize.toBitVec :=
+  modelOfBits64_toISize hP hs a
+
+theorem float64_toISize_of_some {a : Float} {t : Int}
+    (h : Spec.toInt? Format.binary64 (-(2 ^ (System.Platform.numBits - 1))) (2 ^ (System.Platform.numBits - 1) - 1)
+      a.toBits.toBitVec = some t) :
+    a.toISize = ISize.ofInt t :=
+  model64_toISize_of_some h
+
+theorem ofISize_toFloat (hP : P.flushOutput Format.binary64 = none) (n : ISize) :
+    n.toFloat.toBits.toBitVec = (Spec.ofInt P Format.binary64 .nearestEven n.toInt).1 :=
+  model64_ofISize hP n
+
+/-! ## `ISize` and `Float32` -/
+
+theorem float32_toISize (hP : P.flushInput Format.binary32 = none) (hs : P.SaturatingInt Format.binary32) (a : Float32) :
+    a.toISize.toBitVec = (Spec.toInt P Format.binary32 .towardZero true System.Platform.numBits a.toBits.toBitVec).1 :=
+  model32_toISize hP hs a
+
+theorem ofBits32_toISize (hP : P.flushInput Format.binary32 = none) (hs : P.SaturatingInt Format.binary32) (a : BitVec 32) :
+    (Spec.toInt P Format.binary32 .towardZero true System.Platform.numBits a).1 = (Float32.ofBits (.ofBitVec a)).toISize.toBitVec :=
+  modelOfBits32_toISize hP hs a
+
+theorem float32_toISize_of_some {a : Float32} {t : Int}
+    (h : Spec.toInt? Format.binary32 (-(2 ^ (System.Platform.numBits - 1))) (2 ^ (System.Platform.numBits - 1) - 1)
+      a.toBits.toBitVec = some t) :
+    a.toISize = ISize.ofInt t :=
+  model32_toISize_of_some h
+
+theorem ofISize_toFloat32 (hP : P.flushOutput Format.binary32 = none) (n : ISize) :
+    n.toFloat32.toBits.toBitVec = (Spec.ofInt P Format.binary32 .nearestEven n.toInt).1 :=
+  model32_ofISize hP n
 
 end Core
 end IEEEFloat

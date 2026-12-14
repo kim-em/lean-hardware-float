@@ -100,7 +100,13 @@ Notes:
   the range), so a host-model mismatch on these operations means the
   host FPU disagrees with core's model (for example in a non-default
   environment). Block `core-float` of `lake test` runs the theorem
-  statements on compiled `Float`.
+  statements on compiled `Float`, decimal literals (`Float.ofScientific`
+  against `ofDecimal`), `ofNat`/`ofInt` and the `USize`/`ISize`
+  conversions included. Under `--fault` the block faults the model
+  results (`ulp`, `zerosign`) or swaps the operands of the binary
+  arithmetic (`swap`), and the fault matrix (`tests/fault-matrix.txt`,
+  line `core-float`) requires each variant to be detected. `nan` and `flag`
+  do not apply: core canonicalises NaNs and has no flags.
 * **Tiny formats.** `lake test` compares the specification with an
   independent brute-force oracle (`tests/lean/X86FloatTest/TinyOracle.lean`)
   that rounds by searching the enumerated finite values of the format, and

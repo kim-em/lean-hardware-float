@@ -1982,7 +1982,12 @@ alone. The layers:
   flushing (`ofInt_eq`, `ofUInt32_toFloat`, …), never a NaN, so equal to
   `cvtsi2sd` and `scvtf`/`ucvtf` (`X86Float.F64.ofUInt32_toFloat`,
   `ofInt32_toFloat`, …), and the same for `Float32`. `USize` and `ISize`
-  are left out, since their width is the platform's.
+  have the platform's width, `System.Platform.numBits`, and are stated at
+  that width (`Core/LeanFloatSize.lean`): `Float.toUSize` is
+  `Spec.toInt P binary64 .towardZero false System.Platform.numBits`
+  (`float64_toUSize`), `Float.toISize` the signed form (`float64_toISize`),
+  and `USize.toFloat`, `ISize.toFloat` are `Spec.ofInt` of `toNat` and
+  `toInt` (`ofUSize_toFloat`, `ofISize_toFloat`).
 
   Core defines the signed conversions (`Float.toInt8` …, `Int8.toFloat` …)
   in `Init.Data.SInt.Float` and `Init.Data.SInt.Float32`, which do not
@@ -1993,9 +1998,27 @@ alone. The layers:
   `X86Float/LeanFloatSInt.lean`, `AArch64Float/LeanFloatSInt.lean`, built as
   extra roots of their libraries) restate them for `Float` and `Float32`.
 
-Not covered: `Float.ofNat`, `Float.ofInt` and the `OfScientific` literals
-(defined through `Float.ofScientific`, a fast path over `UInt64.toFloat` and
-exact powers of ten, then `Float.Model.ofScientific`), `Float.toFloat32`,
+* **Decimal literals, `ofNat` and `ofInt`** (`Core/OfScientific.lean`).
+  `Float.ofScientific m s e` is `ofDecimal binary64 .nearestEven m (±e)`, the
+  correctly rounded `m · 10^(±e)` (§5.12.2), and `Float32.ofScientific` the
+  same at `binary32` (`float64_ofScientific`, `float32_ofScientific`). Core
+  has two paths. When `m < 2^53` and `e ≤ 22` (`m < 2^23`, `e ≤ 10` for
+  `Float32`) it converts `m` with `UInt64.toFloat` and multiplies or divides
+  by `10^e` from a table of exact encodings (checked against core's own
+  conversion of `10^e` by `decide +kernel`). Both operands are exactly
+  representable, so the one rounding of the product or quotient rounds the
+  exact decimal (`pack_fast`). Otherwise core runs its model
+  `UnpackedFloat.ofScientific`, which is `ofDecimal` for every format with
+  `p ≤ 2^e` (`pack_ofScientific`). Its short cuts (an exponent above `2^e`
+  gives `+∞`, one below `-(2^e + log₂ m)` gives `+0`) are what correct
+  rounding gives there. For a format whose significand is much wider than
+  its exponent range the second short cut would fire too early, but
+  binary64 and binary32 are far from that. `Float.ofNat n` is the rounding
+  of `n` (`float64_ofNat`), and `Float.ofNat`, `Float.ofInt` are `Spec.ofInt`
+  under any policy without output flushing (`float64_ofNat_spec`,
+  `float64_ofInt`). None of these is ever a NaN.
+
+Not covered: `Float.toFloat32`,
 `Float32.toFloat`, `frExp`, `scaleB`, `floor`, `ceil`, `round` and the
 elementary functions (opaque in core, with no model).
 
@@ -2004,6 +2027,15 @@ The encoding bridge is `Format.toCore` (`binary64.toCore` is core's
 `Float.ofBits (.ofBitVec x)`: every statement on `Float` reads its bits, and
 every raw-encoding statement goes through `Float.ofBits`, which is `canon`
 on bits (`ofBits64_toBits`).
+
+The audit (`lake exe audit`, run by `scripts/audit.sh`) keeps the bridge out
+of the implementation. Only the bridge files may mention `Float`, `Float32`
+and their models, and no declaration outside them may reach a host float or
+a bridge definition. The walk reads kernel terms, which do not show compiler
+substitutions, so until the native path (milestone 18) the audit also
+rejects any `@[csimp]` lemma in a bridge file and any `@[csimp]` replacement
+that is, or reaches, a bridge definition or a host float. The three
+non-module files are loaded into the audited environment as well.
 
 Core's NaN result is always the canonical NaN, where x86 and A64 propagate an
 operand's payload or return their own default NaN; that is why the theorems

@@ -25,7 +25,7 @@ For each width and each of `Int8`, `Int16`, `Int32`, `Int64` and `UInt8`, …,
   nearest even under any policy without output flushing (never a NaN, so no
   canonicalisation).
 
-`USize` and `ISize` are left out: their width is the platform's.
+`USize` and `ISize` are in `IEEEFloat.Core.LeanFloatSize`.
 -/
 
 namespace IEEEFloat
