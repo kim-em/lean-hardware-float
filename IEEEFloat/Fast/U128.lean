@@ -190,7 +190,7 @@ theorem add_toNat (a b : U128) (h : a.toNat + b.toNat < 2 ^ 128) :
     rw [add_toNat_of_lt _ _ hh]; grind
   · have hlo : (a.lo + b.lo).toNat = a.lo.toNat + b.lo.toNat - 2 ^ 64 := by
       rw [UInt64.toNat_add]; lia
-    have : (a.lo + b.lo < a.lo) := by rw [UInt64.lt_iff_toNat_lt, hlo]; lia
+    have : (a.lo + b.lo < a.lo) := by rw [UInt64.lt_iff_toNat_lt, hlo]; generalize 2 ^ 64 = M at *; lia
     simp only [this, ite_true, hlo]
     have hh : a.hi.toNat + b.hi.toNat + 1 < 2 ^ 64 := by
       false_or_by_contra; rename_i h'
