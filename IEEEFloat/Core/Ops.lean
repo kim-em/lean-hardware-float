@@ -799,5 +799,45 @@ theorem fma_eq (hP : P.CoreCompatible f) (x y z : Bits f) :
           cases s <;> cases t <;> cases u <;> simp (config := { decide := true }) only [ite_true, ite_false] <;>
           exact canon_eq_pack (pack_zero_eq (f := f) _).symm))
 
+/-! ## From NaN-canonical agreement to bit equality
+
+Each agreement theorem above has the form `canon x = pack u`.  The two lemmas
+below turn it into the form a `@[csimp]` lemma consumes: `x` is a NaN exactly
+when core's result is, and otherwise `x` is core's result bit for bit. -/
+
+theorem isNaN_canonNaN : (encode (Value.nan false (Value.quietBit f)) : Bits f).isNaN = true := by
+  unfold Bits.isNaN
+  rw [decode_encode (v := Value.nan false (Value.quietBit f))
+    ⟨Nat.two_pow_pos _, Bits.quietBit_lt hf.wf⟩]
+  rfl
+
+theorem isNaN_canon (x : Bits f) : (canon x).isNaN = x.isNaN := by
+  unfold canon
+  cases h : x.isNaN
+  · simp only [Bool.false_eq_true, ite_false]; exact h
+  · simp only [ite_true]; exact isNaN_canonNaN
+
+theorem isNaN_of_canon_eq {x : Bits f} {u : UnpackedFloat} (h : canon x = pack f.toCore u) :
+    x.isNaN = Bits.isNaN (f := f) (pack f.toCore u) := by
+  rw [← isNaN_canon, h]
+
+theorem eq_of_canon_eq {x : Bits f} {u : UnpackedFloat} (h : canon x = pack f.toCore u)
+    (hn : Bits.isNaN (f := f) (pack f.toCore u) = false) : x = pack f.toCore u := by
+  rw [← h, canon_of_not_isNaN (by rw [isNaN_of_canon_eq h]; exact hn)]
+
+/-- Core's reading of the canonicalised encoding is its reading of the encoding: unpacking
+ignores NaN payloads. -/
+theorem unpack_pack_unpack (x : Bits f) :
+    UnpackedFloat.unpack f.toCore (pack f.toCore (UnpackedFloat.unpack f.toCore x) : Bits f) =
+      UnpackedFloat.unpack f.toCore x := by
+  rw [unpack_eq (f := f) x]
+  cases h : x.isNaN
+  · have e := pack_ofValue_decode (f := f) h
+    erw [e]; exact unpack_eq x
+  · rw [ofValue_decode_of_isNaN h]
+    erw [pack_notANumber_eq, unpack_eq]
+    rw [decode_encode (v := Value.nan false (Value.quietBit f)) ⟨Nat.two_pow_pos _, Bits.quietBit_lt hf.wf⟩]
+    rfl
+
 end Core
 end IEEEFloat
