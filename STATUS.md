@@ -330,7 +330,19 @@ Non-module files may import it as before.
     view against `Spec.toInt?` at the integer boundaries (`±2^31`, `2^32`,
     `±2^63`, `2^64` and the integers and encodings next to them), `±0`,
     subnormals, NaNs, infinities, the corpus and random operands, with known
-    answers.
+    answers; fault line `toint`: `ulp`.
+  - `lake test` block `a64-classify` (`X86FloatTest.A64CClassify`): the
+    compiled `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and
+    `fpclassify` of `C.Double` and `C.Single` (the hooks) against the
+    generic `AArch64Float.C` definitions, which have no hook, on the
+    special-value corpus and random operands.
+  - The hooks live in `AArch64Float/C/Fast.lean` and `AArch64Float.C`
+    imports them (the definitions moved to `AArch64Float/C/Basic.lean`), so
+    code that imports only `AArch64Float.C` is compiled through them; the
+    audit checks this on `X86FloatTest.A64CNarrowRuntime` (19 calls).
+    `A64CsimpCheck` walks on through implementation code, so a
+    specification call behind a fast helper is reported (negative fixture
+    `X86FloatTest.A64CsimpCheckFixture`).
 - The AArch64 fast implementation and theory (milestone 13, branch
   `m13-aarch64-fast`; `docs/SPEC.md` §18):
   - `AArch64Float.Fast.fadd` … `fcvtpu` (`AArch64Float/Fast/Basic.lean`)

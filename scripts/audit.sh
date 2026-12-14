@@ -20,7 +20,11 @@
 #     tests/x86-names-bad.txt;
 #     The AArch64 counterpart (tests/lean/X86FloatTest/A64CsimpCheck.lean):
 #     every C-view wrapper over the A64 API is compiled through the
-#     reference implementation's `@[csimp]` hooks; and
+#     reference implementation's `@[csimp]` hooks, the C view's own hooks
+#     reach the implementation and never the specification (also behind an
+#     implementation helper: tests/lean/X86FloatTest/A64CsimpCheckFixture.lean
+#     must be caught), and so do a downstream module's calls under the narrow
+#     `import AArch64Float.C` (tests/lean/X86FloatTest/A64CNarrowRuntime.lean); and
 #     (tests/lean/X86FloatTest/A64AHPCheck.lean) no compiled declaration of
 #     the A64 implementation reaches the alternative half-precision hook over
 #     `Rat`: the conversions run the integer hook of AArch64Float/RefAHP.lean;
@@ -40,7 +44,7 @@ lake build X86Float >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-pre-split.txt || status=1
 # the compiled AArch64 C view reaches the reference (or fast) implementation
 # through the API's `@[csimp]` hooks, never the specification
-lake build AArch64Float >/dev/null
+lake build AArch64Float X86FloatTest.A64CNarrowRuntime X86FloatTest.A64CsimpCheckFixture >/dev/null
 lake env lean --run tests/lean/X86FloatTest/A64CsimpCheck.lean || status=1
 # the compiled A64 implementation runs the integer AHP hook, never the Rat one
 lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1

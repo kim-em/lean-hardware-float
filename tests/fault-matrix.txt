@@ -95,6 +95,7 @@ a64-ref | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-r
 # expected, so `nan` changes only the payload of a NaN result of `-x` and
 # `fabs`, which must keep it exactly.
 a64-c | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-c
+toint | ulp | .lake/build/bin/unittests --quiet --max-report 3 --only toint
 # A64 bfcvt against the independent FPConvertBF oracle (lake test block
 # a64-bfcvt: the compiled API, its trap form, Ref and Spec, each of which
 # must detect the fault on its own; and the exhaustive harness a64bfcvt

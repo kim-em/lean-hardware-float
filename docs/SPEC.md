@@ -1604,7 +1604,7 @@ takes them: `fmadd n m a`; FPCR `0` unless stated. Flags are FPSR bits
 | `fcvt` ignores `FZ16` (both directions) | `fcvt_h2s 1`, `fcvt_s2h 33800000`, `FZ16` | `33800000`, `0001` | — |
 | `FZ16` flushes half arithmetic, no `IDC` | `fadd_h 1 0`, `FZ16` | `0` | — |
 
-## 19. The AArch64 C view — `AArch64Float/C.lean`, `AArch64Float/C/`, `AArch64Float/Consumer.lean`
+## 19. The AArch64 C view — `AArch64Float/C.lean` (`C/Basic.lean`, the hooks in `C/Fast.lean`), `AArch64Float/C/`, `AArch64Float/Consumer.lean`
 
 `AArch64Float.C.Double`/`Single` mirror the x86 view (§15) on the A64
 instructions at FPCR = 0 (`Env.default`: round to nearest even, no

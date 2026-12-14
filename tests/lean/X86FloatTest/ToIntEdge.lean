@@ -6,6 +6,7 @@ import X86Float
 import AArch64Float
 import X86FloatTest.Gen
 import X86FloatTest.Bench
+import X86FloatTest.Fault
 
 /-!
 # Ordinary-C float to integer at the integer boundaries
@@ -26,7 +27,8 @@ specification `IEEEFloat.Spec.toInt?` (which has no hook), on:
 * the edge-case corpus and random operands.
 
 Known answers pin a few of these (`known`), and `#guard`s check them at
-build time.  Part of `lake test` (block `toint`).
+build time.  `--fault ulp` adds one to every defined result of the compiled
+functions (not of the specification), which the block must detect.  Part of `lake test` (block `toint`).
 -/
 
 namespace X86FloatTest.ToIntEdge
@@ -40,25 +42,30 @@ def specStr (f : Format) (a : Bits f) : String :=
     {(Spec.toInt? f 0 (2 ^ 32 - 1) a).map (fun t => UInt32.ofNat t.toNat) |>.map (·.toNat)} \
     {(Spec.toInt? f 0 (2 ^ 64 - 1) a).map (fun t => UInt64.ofNat t.toNat) |>.map (·.toNat)}"
 
-def render (a : Option Int32) (b : Option Int64) (c : Option UInt32) (d : Option UInt64) : String :=
+/-- The four results, rendered; `ulp` (fault injection, `--fault ulp`) adds one
+to each defined result first. -/
+def render (a : Option Int32) (b : Option Int64) (c : Option UInt32) (d : Option UInt64)
+    (ulp : Bool := false) : String :=
+  let (a, b, c, d) := if ulp then (a.map (· + 1), b.map (· + 1), c.map (· + 1), d.map (· + 1))
+    else (a, b, c, d)
   s!"{a.map (·.toInt)} {b.map (·.toInt)} {c.map (·.toNat)} {d.map (·.toNat)}"
 
-def x86F64 (a : BitVec 64) : String :=
-  render (X86Float.F64.toInt32? a) (X86Float.F64.toInt64? a) (X86Float.F64.toUInt32? a) (X86Float.F64.toUInt64? a)
-def x86F32 (a : BitVec 32) : String :=
-  render (X86Float.F32.toInt32? a) (X86Float.F32.toInt64? a) (X86Float.F32.toUInt32? a) (X86Float.F32.toUInt64? a)
-def x86CD (a : BitVec 64) : String :=
+def x86F64 (a : BitVec 64) (ulp : Bool := false) : String :=
+  render (X86Float.F64.toInt32? a) (X86Float.F64.toInt64? a) (X86Float.F64.toUInt32? a) (X86Float.F64.toUInt64? a) ulp
+def x86F32 (a : BitVec 32) (ulp : Bool := false) : String :=
+  render (X86Float.F32.toInt32? a) (X86Float.F32.toInt64? a) (X86Float.F32.toUInt32? a) (X86Float.F32.toUInt64? a) ulp
+def x86CD (a : BitVec 64) (ulp : Bool := false) : String :=
   render (X86Float.C.Double.toInt32? a) (X86Float.C.Double.toInt64? a) (X86Float.C.Double.toUInt32? a)
-    (X86Float.C.Double.toUInt64? a)
-def x86CS (a : BitVec 32) : String :=
+    (X86Float.C.Double.toUInt64? a) ulp
+def x86CS (a : BitVec 32) (ulp : Bool := false) : String :=
   render (X86Float.C.Single.toInt32? a) (X86Float.C.Single.toInt64? a) (X86Float.C.Single.toUInt32? a)
-    (X86Float.C.Single.toUInt64? a)
-def a64CD (a : BitVec 64) : String :=
+    (X86Float.C.Single.toUInt64? a) ulp
+def a64CD (a : BitVec 64) (ulp : Bool := false) : String :=
   render (AArch64Float.C.Double.toInt32? a) (AArch64Float.C.Double.toInt64? a)
-    (AArch64Float.C.Double.toUInt32? a) (AArch64Float.C.Double.toUInt64? a)
-def a64CS (a : BitVec 32) : String :=
+    (AArch64Float.C.Double.toUInt32? a) (AArch64Float.C.Double.toUInt64? a) ulp
+def a64CS (a : BitVec 32) (ulp : Bool := false) : String :=
   render (AArch64Float.C.Single.toInt32? a) (AArch64Float.C.Single.toInt64? a)
-    (AArch64Float.C.Single.toUInt32? a) (AArch64Float.C.Single.toUInt64? a)
+    (AArch64Float.C.Single.toUInt32? a) (AArch64Float.C.Single.toUInt64? a) ulp
 
 /-- The encoding of `±2^k` (`k` within the normal range). -/
 def pow2 (e fb : Nat) (neg : Bool) (k : Nat) : UInt64 :=
@@ -148,7 +155,8 @@ def known32 : List (UInt64 × String) := [
   (0xFF800001, "none none none none")]
 
 /-- Returns (checks, failures). -/
-def check : IO (Nat × Nat) := do
+def check (fault : FaultKind := .none) : IO (Nat × Nat) := do
+  let u := fault == .ulp
   let mut checked := 0
   let mut failures := 0
   let report (what : String) (x : UInt64) (got want : String) : IO Unit :=
@@ -156,25 +164,25 @@ def check : IO (Nat × Nat) := do
   for x in operands64 do
     let a : BitVec 64 := x.toBitVec
     let want := specStr Format.binary64 a
-    for (nm, got) in [("x86 F64", x86F64 a), ("x86 C double", x86CD a), ("a64 C double", a64CD a)] do
+    for (nm, got) in [("x86 F64", x86F64 a u), ("x86 C double", x86CD a u), ("a64 C double", a64CD a u)] do
       checked := checked + 1
       if got != want then failures := failures + 1; report nm x got want
   for x in operands32 do
     let a : BitVec 32 := x.toUInt32.toBitVec
     let want := specStr Format.binary32 a
-    for (nm, got) in [("x86 F32", x86F32 a), ("x86 C float", x86CS a), ("a64 C float", a64CS a)] do
+    for (nm, got) in [("x86 F32", x86F32 a u), ("x86 C float", x86CS a u), ("a64 C float", a64CS a u)] do
       checked := checked + 1
       if got != want then failures := failures + 1; report nm x got want
   for (x, want) in known64 do
     let a : BitVec 64 := x.toBitVec
-    for (nm, got) in [("spec binary64", specStr Format.binary64 a), ("x86 F64", x86F64 a),
-        ("a64 C double", a64CD a)] do
+    for (nm, got) in [("spec binary64", specStr Format.binary64 a), ("x86 F64", x86F64 a u),
+        ("a64 C double", a64CD a u)] do
       checked := checked + 1
       if got != want then failures := failures + 1; report s!"known {nm}" x got want
   for (x, want) in known32 do
     let a : BitVec 32 := x.toUInt32.toBitVec
-    for (nm, got) in [("spec binary32", specStr Format.binary32 a), ("x86 F32", x86F32 a),
-        ("a64 C float", a64CS a)] do
+    for (nm, got) in [("spec binary32", specStr Format.binary32 a), ("x86 F32", x86F32 a u),
+        ("a64 C float", a64CS a u)] do
       checked := checked + 1
       if got != want then failures := failures + 1; report s!"known {nm}" x got want
   IO.println s!"toInt? at the integer boundaries: {checked} checks, {failures} failures"
