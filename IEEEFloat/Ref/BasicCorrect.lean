@@ -64,10 +64,10 @@ theorem finiteInt_eq (f : Format) (rm : RoundingMode) (s k : Int) (zs : Bool) :
     have : (s.natAbs : Rat) = if s < 0 then -(s : Rat) else s := by
       split
       · rename_i h
-        have : ((s.natAbs : Int) : Rat) = ((-s : Int) : Rat) := by congr 1; omega
+        have : ((s.natAbs : Int) : Rat) = ((-s : Int) : Rat) := by congr 1; lia
         rw [Rat.intCast_natCast] at this; rw [this, Rat.intCast_neg]
       · rename_i h
-        have : ((s.natAbs : Int) : Rat) = (s : Rat) := by congr 1; omega
+        have : ((s.natAbs : Int) : Rat) = (s : Rat) := by congr 1; lia
         rw [Rat.intCast_natCast] at this; exact this
     rw [this]
     by_cases h : s < 0 <;> simp [h, Value.signRat] <;> grind
@@ -79,8 +79,8 @@ theorem sumExact_val (x y : Value f) :
   have e : ∀ q : Int, Min.min x.qexp y.qexp ≤ q →
       ((2 : Int) : Rat) ^ (q - Min.min x.qexp y.qexp).toNat * 2 ^ Min.min x.qexp y.qexp = 2 ^ q := by
     intro q hq
-    rw [Rat.intCast_ofNat, ← Rat.zpow_natCast, Int.toNat_of_nonneg (by omega), ← two_zpow_add]
-    congr 1; omega
+    rw [Rat.intCast_ofNat, ← Rat.zpow_natCast, Int.toNat_of_nonneg (by lia), ← two_zpow_add]
+    congr 1; lia
   have e1 := e x.qexp (Int.min_le_left _ _)
   have e2 := e y.qexp (Int.min_le_right _ _)
   rw [Rat.add_mul, Rat.mul_assoc, Rat.mul_assoc, e1, e2]
@@ -117,7 +117,7 @@ theorem sig_ne_zero_of_not_isZero {s : Bool} {be m : Nat}
     (h : (Value.finite s be m : Value f).isZero = false) : (Value.finite s be m : Value f).sig ≠ 0 := by
   simp only [Value.isZero, Value.cls] at h
   simp only [Value.sig]
-  split <;> split at h <;> (try split at h) <;> simp_all <;> omega
+  split <;> split at h <;> (try split at h) <;> simp_all <;> lia
 
 theorem rat_div_rat (x y : Value f) (hy : y.sig ≠ 0) :
     x.rat / y.rat = Value.signRat (x.sign != y.sign) * ((x.sig : Rat) / (y.sig : Rat)) *
@@ -155,9 +155,9 @@ variable {f : Format}
 
 theorem pow_shift (q k : Int) (h : k ≤ q) :
     ((2 ^ (q - k).toNat : Int) : Rat) * 2 ^ k = 2 ^ q := by
-  rw [Rat.intCast_pow, Rat.intCast_ofNat, ← Rat.zpow_natCast, Int.toNat_of_nonneg (by omega),
+  rw [Rat.intCast_pow, Rat.intCast_ofNat, ← Rat.zpow_natCast, Int.toNat_of_nonneg (by lia),
     ← two_zpow_add]
-  congr 1; omega
+  congr 1; lia
 
 theorem fma_sum_val (vx vy vz : Value f) :
     let p : Int := (if vx.sign != vy.sign then -1 else 1) * ((vx.sig * vy.sig : Nat) : Int)
@@ -189,7 +189,7 @@ theorem fma_p_zero (vx vy : Value f) :
   constructor
   · intro h
     have : P = 0 := by
-      cases b <;> simp at h <;> omega
+      cases b <;> simp at h <;> lia
     rw [this]; simp
   · intro h
     have : P = 0 := by
@@ -208,7 +208,7 @@ theorem floor_sig_pow (sig : Nat) (q : Int) :
     rw [← two_zpow_toNat h, ← Rat.natCast_mul, ← Rat.intCast_natCast, Rat.floor_intCast]
   · rename_i h
     have e : (sig : Rat) * 2 ^ q = (sig : Rat) / ((2 ^ (-q).toNat : Nat) : Rat) := by
-      rw [two_zpow_toNat (by omega), Rat.zpow_neg, Rat.div_def, Rat.inv_inv]
+      rw [two_zpow_toNat (by lia), Rat.zpow_neg, Rat.div_def, Rat.inv_inv]
     rw [e, floor_natDiv _ _ (Nat.two_pow_pos _)]
 
 theorem truncate_eq (f : Format) (v : Value f) : Ref.truncate f v = Spec.truncate f v := by
@@ -239,7 +239,7 @@ theorem floor_sig_pow_exact (sig : Nat) (q : Int) :
     simp only [h, decide_false, Bool.false_or, decide_eq_true_eq]
     have hD : 0 < 2 ^ (-q).toNat := Nat.two_pow_pos _
     have e : (sig : Rat) * 2 ^ q = (sig : Rat) / ((2 ^ (-q).toNat : Nat) : Rat) := by
-      rw [two_zpow_toNat (by omega), Rat.zpow_neg, Rat.div_def, Rat.inv_inv]
+      rw [two_zpow_toNat (by lia), Rat.zpow_neg, Rat.div_def, Rat.inv_inv]
     rw [e, Rat.intCast_natCast, natDiv_decomp _ _ hD, ← div_eq_zero_iff' _ _ hD]
     grind
 
@@ -306,11 +306,11 @@ variable {f : Format}
 theorem le_natSqrt {k n : Nat} (h : k * k ≤ n) : k ≤ Nat.sqrt n := by
   false_or_by_contra
   rename_i hc
-  have h1 : Nat.sqrt n + 1 ≤ k := by omega
+  have h1 : Nat.sqrt n + 1 ≤ k := by lia
   have h2 := Nat.mul_le_mul h1 h1
   have h3 := Nat.lt_succ_sqrt n
   simp only [Nat.succ_eq_add_one] at h3
-  omega
+  lia
 
 /-- The reference square-root choice at quantum `2^Q` computes the specification's, scaled. -/
 theorem sqrtChoose_eq (rm : RoundingMode) (sig : Nat) (qexp Q : Int) :
@@ -320,7 +320,7 @@ theorem sqrtChoose_eq (rm : RoundingMode) (sig : Nat) (qexp Q : Int) :
   have hv := scale_val sig 1 (qexp - 2 * Q) Nat.one_pos
   have hQ := two_zpow_pos Q
   have h2Q : (2 : Rat) ^ (2 * Q) = 2 ^ Q * 2 ^ Q := by
-    rw [← two_zpow_add]; congr 1; omega
+    rw [← two_zpow_add]; congr 1; lia
   have hx : (sig : Rat) * 2 ^ qexp / 2 ^ (2 * Q) =
       ((scale sig 1 (qexp - 2 * Q)).1 : Rat) / (scale sig 1 (qexp - 2 * Q)).2 := by
     rw [hv, two_zpow_sub]; have := two_zpow_pos (2 * Q); grind
@@ -384,7 +384,7 @@ theorem sqrtChoose_fst_ge (rm : RoundingMode) (sig : Nat) (qexp Q : Int) :
   generalize scale sig 1 (qexp - 2 * Q) = ND
   obtain ⟨N, D⟩ := ND
   simp only
-  cases rm <;> simp only <;> (repeat' split) <;> omega
+  cases rm <;> simp only <;> (repeat' split) <;> lia
 
 theorem sqrt_tiny_eq (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) (hs : 0 < sig)
     (E : Int) (hE : Int.fdiv (Rat'.log2 ((sig : Rat) * 2 ^ qexp)) 2 = E) :
@@ -400,10 +400,10 @@ theorem sqrt_tiny_eq (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) (
     constructor
     · intro h'
       have : (ru : Rat) < ((2 ^ (f.emin - Qu).toNat : Nat) : Rat) := by exact_mod_cast h'
-      rw [two_zpow_toNat (by omega), two_zpow_sub, Rat.lt_div_iff hQ] at this; exact this
+      rw [two_zpow_toNat (by lia), two_zpow_sub, Rat.lt_div_iff hQ] at this; exact this
     · intro h'
       have : (ru : Rat) < ((2 ^ (f.emin - Qu).toNat : Nat) : Rat) := by
-        rw [two_zpow_toNat (by omega), two_zpow_sub, Rat.lt_div_iff hQ]; exact h'
+        rw [two_zpow_toNat (by lia), two_zpow_sub, Rat.lt_div_iff hQ]; exact h'
       exact_mod_cast this
   · simp only [h, decide_false, Bool.false_and, false_eq_decide_iff]
     intro hlt
@@ -412,7 +412,7 @@ theorem sqrt_tiny_eq (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) (
       have := Rat.mul_lt_mul_of_pos_right this (two_zpow_pos qexp); grind
     have hL := (Rat'.log2_spec hxpos).1
     have h2E : 2 * E ≤ Rat'.log2 ((sig : Rat) * 2 ^ qexp) := by
-      rw [Int.fdiv_eq_ediv_of_nonneg _ (by decide)] at hE; omega
+      rw [Int.fdiv_eq_ediv_of_nonneg _ (by decide)] at hE; lia
     have hx2E : (2 : Rat) ^ (2 * E) ≤ (sig : Rat) * 2 ^ qexp :=
       Rat.le_trans (two_zpow_le h2E) hL
     have hD := scale_den_pos sig 1 (qexp - 2 * Qu) Nat.one_pos
@@ -420,7 +420,7 @@ theorem sqrt_tiny_eq (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) (
     have hge : ((2 ^ f.fracBits * 2 ^ f.fracBits : Nat) : Rat) ≤
         ((scale sig 1 (qexp - 2 * Qu)).1 : Rat) / (scale sig 1 (qexp - 2 * Qu)).2 := by
       rw [hv, Rat.natCast_mul, natCast_two_pow, ← two_zpow_add,
-        show ((f.fracBits : Nat) : Int) + ((f.fracBits : Nat) : Int) = 2 * E - 2 * Qu by omega,
+        show ((f.fracBits : Nat) : Int) + ((f.fracBits : Nat) : Int) = 2 * E - 2 * Qu by lia,
         two_zpow_sub, two_zpow_sub, show ((1 : Nat) : Rat) = 1 from rfl]
       have := Rat.mul_le_mul_of_nonneg_right hx2E
         (Rat.le_of_lt (Rat.inv_pos.mpr (two_zpow_pos (2 * Qu))))
@@ -433,7 +433,7 @@ theorem sqrt_tiny_eq (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) (
     rw [natCast_two_pow] at h3
     have h4 := Rat.mul_le_mul_of_nonneg_right h3 (Rat.le_of_lt hQ)
     rw [← two_zpow_add] at h4
-    have h5 : (2 : Rat) ^ f.emin ≤ 2 ^ ((f.fracBits : Nat) + Qu : Int) := two_zpow_le (by omega)
+    have h5 : (2 : Rat) ^ f.emin ≤ 2 ^ ((f.fracBits : Nat) + Qu : Int) := two_zpow_le (by lia)
     grind
 
 theorem sqrtPos_eq (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) (hs : 0 < sig) :

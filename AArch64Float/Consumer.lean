@@ -64,29 +64,29 @@ theorem isTiny_of_normal (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
   have hy : ((2 ^ f.fracBits : Nat) : Rat) ≤ q.abs / 2 ^ (E - f.fracBits) := by
     rw [← RatPow.two_zpow_natCast]
     have := two_zpow_le_div (Q := E - f.fracBits) l1
-    rwa [show E - (E - (f.fracBits : Int)) = ((f.fracBits : Nat) : Int) by omega] at this
+    rwa [show E - (E - (f.fracBits : Int)) = ((f.fracBits : Nat) : Int) by lia] at this
   have hfl : 2 ^ f.fracBits ≤ (q.abs / 2 ^ (E - f.fracBits)).floor.toNat := by
     have : ((2 ^ f.fracBits : Nat) : Int) ≤ (q.abs / 2 ^ (E - f.fracBits)).floor :=
       Rat.le_floor_iff.mpr (by rw [Rat.intCast_natCast]; exact hy)
-    omega
+    lia
   have hmu := floor_toNat_le_roundToInt rm (decide (q < 0)) (q.abs / 2 ^ (E - f.fracBits))
   have : ((2 ^ f.fracBits : Nat) : Rat) ≤
       (roundToInt rm (decide (q < 0)) (q.abs / 2 ^ (E - f.fracBits)) : Rat) := by
     exact_mod_cast (Nat.le_trans hfl hmu)
   have h3 := Rat.mul_le_mul_of_nonneg_right this (pow_nonneg (E - f.fracBits))
   rw [← RatPow.two_zpow_natCast, ← RatPow.two_zpow_add,
-    show ((f.fracBits : Nat) : Int) + (E - f.fracBits) = E by omega] at h3
+    show ((f.fracBits : Nat) : Int) + (E - f.fracBits) = E by lia] at h3
   exact Rat.le_trans (pow_le_pow_iff.mpr h) h3
 
 theorem emin_nonpos (hf : f.WF) : f.emin ≤ 0 := by
   have h := bias_eq hf
   have : 4 ≤ 2 ^ f.e := by
-    have := Nat.pow_le_pow_right (n := 2) (by omega) hf.1; simpa using this
-  rw [emin_eq]; omega
+    have := Nat.pow_le_pow_right (n := 2) (by lia) hf.1; simpa using this
+  rw [emin_eq]; lia
 
 theorem one_le_abs_int {n : Int} (hn : n ≠ 0) : (1 : Rat) ≤ (n : Rat).abs := by
   rw [Grid.abs_intCast]
-  have : 1 ≤ n.natAbs := by omega
+  have : 1 ≤ n.natAbs := by lia
   exact_mod_cast this
 
 /-- A nonzero integer is not tiny after rounding (its magnitude is at least
@@ -98,7 +98,7 @@ theorem int_isTiny (hf : f.WF) (rm : RoundingMode) {n : Int} (hn : n ≠ 0) :
   have h1 := one_le_abs_int hn
   have := le_log2_of_pow_le (abs_pos_of_ne hq) (E := 0) (by simpa using h1)
   have := emin_nonpos hf
-  omega
+  lia
 
 /-- A nonzero integer is not tiny before rounding. -/
 theorem int_isTinyBefore (hf : f.WF) {n : Int} (hn : n ≠ 0) :
@@ -110,14 +110,14 @@ theorem int_isTinyBefore (hf : f.WF) {n : Int} (hn : n ≠ 0) :
   split
   · rename_i h
     have : n < 0 := by exact_mod_cast h
-    have : ((n : Int) : Rat) ≤ ((-1 : Int) : Rat) := by exact_mod_cast (show n ≤ -1 by omega)
+    have : ((n : Int) : Rat) ≤ ((-1 : Int) : Rat) := by exact_mod_cast (show n ≤ -1 by lia)
     simp only [Rat.intCast_neg, Rat.intCast_one] at this
     grind
   · rename_i h
     have : 0 ≤ n := by
       have : ¬ n < 0 := fun h' => h (by exact_mod_cast h')
-      omega
-    exact_mod_cast (show 1 ≤ n by omega)
+      lia
+    exact_mod_cast (show 1 ≤ n by lia)
 
 end
 

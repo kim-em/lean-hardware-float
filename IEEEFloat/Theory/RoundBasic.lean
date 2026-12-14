@@ -62,21 +62,21 @@ theorem one_le_two_zpow_of_nonneg {k : Int} (h : 0 ≤ k) : 1 ≤ (2 : Rat) ^ k 
 theorem two_le_two_zpow_of_pos {k : Int} (h : 0 < k) : 2 ≤ (2 : Rat) ^ k := by
   obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt h)
   rw [two_zpow_natCast]
-  have : 2 ^ 1 ≤ 2 ^ n := Nat.pow_le_pow_right (by decide) (by omega)
+  have : 2 ^ 1 ≤ 2 ^ n := Nat.pow_le_pow_right (by decide) (by lia)
   exact_mod_cast this
 
 theorem two_zpow_le_two_zpow {j k : Int} (h : j ≤ k) : (2 : Rat) ^ j ≤ 2 ^ k := by
-  have e : (2 : Rat) ^ k = 2 ^ j * 2 ^ (k - j) := by rw [← two_zpow_add]; congr 1; omega
+  have e : (2 : Rat) ^ k = 2 ^ j * 2 ^ (k - j) := by rw [← two_zpow_add]; congr 1; lia
   rw [e]
-  have := one_le_two_zpow_of_nonneg (k := k - j) (by omega)
+  have := one_le_two_zpow_of_nonneg (k := k - j) (by lia)
   have hp := two_zpow_pos j
   have := Rat.mul_le_mul_of_nonneg_left this (Rat.le_of_lt hp)
   rwa [Rat.mul_one] at this
 
 theorem two_zpow_lt_two_zpow {j k : Int} (h : j < k) : (2 : Rat) ^ j < 2 ^ k := by
-  have e : (2 : Rat) ^ k = 2 ^ j * 2 ^ (k - j) := by rw [← two_zpow_add]; congr 1; omega
+  have e : (2 : Rat) ^ k = 2 ^ j * 2 ^ (k - j) := by rw [← two_zpow_add]; congr 1; lia
   rw [e]
-  have h2 := two_le_two_zpow_of_pos (k := k - j) (by omega)
+  have h2 := two_le_two_zpow_of_pos (k := k - j) (by lia)
   have hp := two_zpow_pos j
   have := Rat.mul_lt_mul_of_pos_left (show (1 : Rat) < 2 ^ (k - j) by grind) hp
   rwa [Rat.mul_one] at this
@@ -98,7 +98,7 @@ theorem natCast_bounds_log2 {n : Nat} (hn : n ≠ 0) :
     (2 : Rat) ^ (Nat.log2 n : Int) ≤ (n : Rat) ∧ (n : Rat) < (2 : Rat) ^ ((Nat.log2 n : Int) + 1) := by
   have h1 := Nat.log2_self_le hn
   have h2 := @Nat.lt_log2_self n
-  rw [two_zpow_natCast, show ((Nat.log2 n : Int) + 1) = ((Nat.log2 n + 1 : Nat) : Int) by omega,
+  rw [two_zpow_natCast, show ((Nat.log2 n : Int) + 1) = ((Nat.log2 n + 1 : Nat) : Int) by lia,
     two_zpow_natCast]
   exact ⟨by exact_mod_cast h1, by exact_mod_cast h2⟩
 
@@ -116,7 +116,7 @@ theorem Rat'.log2_eq_of_bounds {a : Rat} {E : Int} (h1 : (2 : Rat) ^ E ≤ a) (h
   obtain ⟨l1, l2⟩ := Rat'.log2_spec ha
   have := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt h1 l2)
   have := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt l1 h2)
-  omega
+  lia
 
 /-! ## `roundToInt` on a half-integer cell -/
 
@@ -139,7 +139,7 @@ theorem natCast_half_split (c : Nat) :
 theorem floor_toNat_of_cell {c : Nat} {x : Rat} (h1 : (c : Rat) / 2 < x) (h2 : x < ((c : Rat) + 1) / 2) :
     x.floor.toNat = c / 2 := by
   have hc := natCast_half_split c
-  have hb' : ((c % 2 : Nat) : Rat) ≤ 1 := by exact_mod_cast (show c % 2 ≤ 1 by omega)
+  have hb' : ((c % 2 : Nat) : Rat) ≤ 1 := by exact_mod_cast (show c % 2 ≤ 1 by lia)
   have hb0 : (0 : Rat) ≤ ((c % 2 : Nat) : Rat) := Rat.natCast_nonneg
   have e : x.floor = ((c / 2 : Nat) : Int) := by
     apply Int.le_antisymm
@@ -150,7 +150,7 @@ theorem floor_toNat_of_cell {c : Nat} {x : Rat} (h1 : (c : Rat) / 2 < x) (h2 : x
         generalize (c : Rat) = C at *
         change x < T + 1
         grind
-      omega
+      lia
     · rw [Rat.le_floor_iff, Rat.intCast_natCast]
       generalize ((c / 2 : Nat) : Rat) = T at *
       generalize ((c % 2 : Nat) : Rat) = B at *
@@ -196,7 +196,7 @@ theorem natCast_ne_of_cell {c : Nat} {x : Rat} (h1 : (c : Rat) / 2 < x) (h2 : x 
       rw [Rat.natCast_mul, Rat.natCast_add]; generalize (n : Rat) = N at *; generalize (c : Rat) = C at *
       change 2 * N < C + 1; grind
     exact_mod_cast this
-  omega
+  lia
 
 /-! ## The structure of `round` -/
 
@@ -260,7 +260,7 @@ theorem roundFinish_overflow (f : Format) (rm : RoundingMode) (neg : Bool) (m : 
     roundFinish f rm neg m Q i u = (overflowValue f rm neg, { overflow := true, precision := true }) := by
   unfold roundFinish
   by_cases hc : m = 2 ^ f.p
-  · simp [hc, show f.maxQuantumExp < Q + 1 by omega]
+  · simp [hc, show f.maxQuantumExp < Q + 1 by lia]
   · simp [hc, h]
 
 theorem roundFinish_subnormal (f : Format) (rm : RoundingMode) (neg : Bool) {m : Nat} {Q : Int}
@@ -273,21 +273,21 @@ theorem roundFinish_subnormal (f : Format) (rm : RoundingMode) (neg : Bool) {m :
 
 theorem floor_toNat_le_roundToInt (rm : RoundingMode) (neg : Bool) (x : Rat) :
     x.floor.toNat ≤ roundToInt rm neg x := by
-  unfold roundToInt; cases rm <;> simp only <;> (repeat' split) <;> omega
+  unfold roundToInt; cases rm <;> simp only <;> (repeat' split) <;> lia
 
 theorem roundToInt_le_floor_toNat_add_one (rm : RoundingMode) (neg : Bool) (x : Rat) :
     roundToInt rm neg x ≤ x.floor.toNat + 1 := by
-  unfold roundToInt; cases rm <;> simp only <;> (repeat' split) <;> omega
+  unfold roundToInt; cases rm <;> simp only <;> (repeat' split) <;> lia
 
 theorem floor_toNat_lt_of_lt {x : Rat} {n : Nat} (hn : 0 < n) (h : x < (n : Rat)) : x.floor.toNat < n := by
   have : x.floor < (n : Int) := by rw [Rat.floor_lt_iff, Rat.intCast_natCast]; exact h
-  omega
+  lia
 
 theorem roundToInt_le_of_lt {rm : RoundingMode} {neg : Bool} {x : Rat} {n : Nat} (hn : 0 < n)
     (h : x < (n : Rat)) : roundToInt rm neg x ≤ n := by
   have := floor_toNat_lt_of_lt hn h
   have := roundToInt_le_floor_toNat_add_one rm neg x
-  omega
+  lia
 
 /-! ## Division by powers of two -/
 
@@ -310,7 +310,7 @@ theorem mul_two_zpow_ne_of_ne {m : Nat} {a : Rat} {Q : Int} (h : (m : Rat) ≠ a
   intro h'; apply h; rw [← h', Rat.mul_div_cancel (two_zpow_ne_zero Q)]
 
 theorem fracBits_int (f : Format) (hp : 1 ≤ f.p) : (f.fracBits : Int) = f.p - 1 := by
-  unfold Format.fracBits; omega
+  unfold Format.fracBits; lia
 
 /-! ## Overflow and tiny values -/
 
@@ -322,7 +322,7 @@ theorem round_of_huge (f : Format) (rm : RoundingMode) (neg : Bool) {a : Rat}
   rw [round_signed f rm neg ha0]
   apply roundFinish_overflow
   have := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt ha (Rat'.log2_spec ha0).2)
-  unfold Format.quantumExp Format.maxQuantumExp; omega
+  unfold Format.quantumExp Format.maxQuantumExp; lia
 
 /-- A positive value below half the smallest subnormal, `2^(emin - p)`,
 rounds (with sign `neg`) to zero or the smallest subnormal, by direction,
@@ -332,15 +332,15 @@ theorem round_of_tiny (f : Format) (rm : RoundingMode) (neg : Bool) (hp : 2 ≤ 
     round f rm (signed neg a) =
       (.finite neg 0 (cellRound rm neg 0), { underflow := true, precision := true }) := by
   rw [round_signed f rm neg ha0]
-  have hfb := fracBits_int f (by omega)
+  have hfb := fracBits_int f (by lia)
   obtain ⟨l1, l2⟩ := Rat'.log2_spec ha0
   have hL : Rat'.log2 a < f.emin - f.p := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt l1 ha)
   have hQ : f.quantumExp (Rat'.log2 a) = f.emin - f.fracBits := by
-    unfold Format.quantumExp; omega
+    unfold Format.quantumExp; lia
   rw [hQ]
   have hx1 : a / (2 : Rat) ^ (f.emin - f.fracBits) < ((0 : Nat) + 1 : Rat) / 2 := by
     have := div_two_zpow_lt (Q := f.emin - f.fracBits) ha
-    rw [show f.emin - (f.p : Int) - (f.emin - f.fracBits) = -1 by omega, two_zpow_neg_one] at this
+    rw [show f.emin - (f.p : Int) - (f.emin - f.fracBits) = -1 by lia, two_zpow_neg_one] at this
     rw [show ((0 : Nat) : Rat) = 0 from rfl, Rat.zero_add]; exact this
   have hx0 : ((0 : Nat) : Rat) / 2 < a / (2 : Rat) ^ (f.emin - f.fracBits) := by
     rw [show ((0 : Nat) : Rat) = 0 from rfl, Rat.div_def, Rat.zero_mul]
@@ -354,27 +354,27 @@ theorem round_of_tiny (f : Format) (rm : RoundingMode) (neg : Bool) (hp : 2 ≤ 
     simp only [decide_eq_true_eq]
     have hy : a / (2 : Rat) ^ (Rat'.log2 a - f.fracBits) < ((2 ^ f.p : Nat) : Rat) := by
       have := div_two_zpow_lt (Q := Rat'.log2 a - f.fracBits) l2
-      rwa [show Rat'.log2 a + 1 - (Rat'.log2 a - f.fracBits) = (f.p : Int) by omega,
+      rwa [show Rat'.log2 a + 1 - (Rat'.log2 a - f.fracBits) = (f.p : Int) by lia,
         two_zpow_natCast] at this
     have hmu := roundToInt_le_of_lt (rm := rm) (neg := neg) (Nat.two_pow_pos _) hy
     have hmu' : ((roundToInt rm neg (a / (2 : Rat) ^ (Rat'.log2 a - f.fracBits)) : Nat) : Rat) ≤
         ((2 ^ f.p : Nat) : Rat) := by exact_mod_cast hmu
     have := Rat.mul_le_mul_of_nonneg_right hmu' (Rat.le_of_lt (two_zpow_pos (Rat'.log2 a - f.fracBits)))
     rw [← two_zpow_natCast, ← two_zpow_add,
-      show (f.p : Int) + (Rat'.log2 a - f.fracBits) = Rat'.log2 a + 1 by omega] at this
+      show (f.p : Int) + (Rat'.log2 a - f.fracBits) = Rat'.log2 a + 1 by lia] at this
     apply Std.lt_of_le_of_lt this
-    exact two_zpow_lt_two_zpow (by omega)
+    exact two_zpow_lt_two_zpow (by lia)
   rw [hin, htiny]
   have hc : cellRound rm neg 0 ≤ 1 := by cases rm <;> cases neg <;> decide
   have h2 : 2 ≤ 2 ^ f.fracBits := by
-    have := Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ f.fracBits by unfold Format.fracBits; omega)
+    have := Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ f.fracBits by unfold Format.fracBits; lia)
     simpa using this
   have h4 : 4 ≤ 2 ^ f.p := by
     have := Nat.pow_le_pow_right (n := 2) (by decide) hp
     simpa using this
-  rw [roundFinish_subnormal f rm neg _ _ (by omega) (by omega)]
+  rw [roundFinish_subnormal f rm neg _ _ (by lia) (by lia)]
   · rfl
-  · unfold Format.maxQuantumExp; omega
+  · unfold Format.maxQuantumExp; lia
 
 /-! ## Values in the same grid cell round the same -/
 
@@ -386,11 +386,11 @@ half-integer cell of `⌊k/J⌋`. -/
 theorem cell_scale {y : Rat} {k J : Nat} (hJ : 0 < J) (h1 : (k : Rat) < y) (h2 : y < (k : Rat) + 1) :
     ((k / J : Nat) : Rat) / 2 < y / ((2 * J : Nat) : Rat) ∧
       y / ((2 * J : Nat) : Rat) < (((k / J : Nat) : Rat) + 1) / 2 := by
-  have hJ' : (0 : Rat) < ((2 * J : Nat) : Rat) := by exact_mod_cast (show 0 < 2 * J by omega)
+  have hJ' : (0 : Rat) < ((2 * J : Nat) : Rat) := by exact_mod_cast (show 0 < 2 * J by lia)
   have n1 : (k / J) * J ≤ k := Nat.div_mul_le_self k J
   have n2 : k + 1 ≤ (k / J + 1) * J := by
     have := Nat.div_add_mod k J; have := Nat.mod_lt k hJ
-    rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]; omega
+    rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]; lia
   have r1 : (((k / J) * J : Nat) : Rat) ≤ (k : Rat) := by exact_mod_cast n1
   have r2 : ((k + 1 : Nat) : Rat) ≤ (((k / J + 1) * J : Nat) : Rat) := by exact_mod_cast n2
   rw [Rat.natCast_mul] at r1 r2 hJ' ⊢
@@ -435,17 +435,17 @@ theorem round_eq_of_cell (f : Format) (rm : RoundingMode) (neg : Bool) (hp : 1 �
   have y2u := div_two_zpow_lt_iff.mpr h2u
   have hk1 : 2 ^ f.p ≤ k := by
     have := two_zpow_le_div (Q := E - f.p) hE1
-    rw [show E - (E - (f.p : Int)) = (f.p : Int) by omega, two_zpow_natCast] at this
+    rw [show E - (E - (f.p : Int)) = (f.p : Int) by lia, two_zpow_natCast] at this
     have : ((2 ^ f.p : Nat) : Rat) < ((k + 1 : Nat) : Rat) := by
       rw [Rat.natCast_add]; exact Std.lt_of_le_of_lt this y1u
     have := Rat.natCast_lt_natCast.mp this
-    omega
+    lia
   have hk2 : k + 1 ≤ 2 ^ (f.p + 1) := by
     have := div_two_zpow_lt (Q := E - f.p) hE2
-    rw [show E + 1 - (E - (f.p : Int)) = ((f.p + 1 : Nat) : Int) by omega, two_zpow_natCast] at this
+    rw [show E + 1 - (E - (f.p : Int)) = ((f.p + 1 : Nat) : Int) by lia, two_zpow_natCast] at this
     have : (k : Rat) < ((2 ^ (f.p + 1) : Nat) : Rat) := Std.lt_of_lt_of_le y1l (Rat.le_of_lt this)
     have := Rat.natCast_lt_natCast.mp this
-    omega
+    lia
   have ha2 : 0 < a₂ := Std.lt_of_le_of_lt
     (Rat.mul_nonneg (Rat.natCast_nonneg) (Rat.le_of_lt (two_zpow_pos _))) h2l
   -- `a₂` is in the same binade
@@ -454,11 +454,11 @@ theorem round_eq_of_cell (f : Format) (rm : RoundingMode) (neg : Bool) (hp : 1 �
     apply Rat'.log2_eq_of_bounds
     · have : ((2 ^ f.p : Nat) : Rat) ≤ (k : Rat) := by exact_mod_cast hk1
       have := Rat.mul_le_mul_of_nonneg_right this (Rat.le_of_lt (two_zpow_pos (E - f.p)))
-      rw [← two_zpow_natCast, ← two_zpow_add, show (f.p : Int) + (E - f.p) = E by omega] at this
+      rw [← two_zpow_natCast, ← two_zpow_add, show (f.p : Int) + (E - f.p) = E by lia] at this
       exact Rat.le_of_lt (Std.lt_of_le_of_lt this h2l)
     · have : ((k + 1 : Nat) : Rat) ≤ ((2 ^ (f.p + 1) : Nat) : Rat) := by exact_mod_cast hk2
       have := Rat.mul_le_mul_of_nonneg_right this (Rat.le_of_lt (two_zpow_pos (E - f.p)))
-      rw [← two_zpow_natCast, ← two_zpow_add, show ((f.p + 1 : Nat) : Int) + (E - f.p) = E + 1 by omega,
+      rw [← two_zpow_natCast, ← two_zpow_add, show ((f.p + 1 : Nat) : Int) + (E - f.p) = E + 1 by lia,
         Rat.natCast_add] at this
       exact Std.lt_of_lt_of_le h2u this
   -- the rounding cell at a quantum `Q ≥ E - p + 1`
@@ -470,18 +470,18 @@ theorem round_eq_of_cell (f : Format) (rm : RoundingMode) (neg : Bool) (hp : 1 �
     have hJ : 0 < 2 ^ (Q - (E - f.p) - 1).toNat := Nat.two_pow_pos _
     have e : a / (2 : Rat) ^ Q = a / (2 : Rat) ^ (E - f.p) / ((2 * 2 ^ (Q - (E - f.p) - 1).toNat : Nat) : Rat) := by
       rw [← div_mul_eq_div_div, show 2 * 2 ^ (Q - (E - f.p) - 1).toNat = 2 ^ (Q - (E - f.p)).toNat by
-          rw [← Nat.pow_succ']; congr 1; omega,
-        ← two_zpow_natCast, Int.toNat_of_nonneg (by omega), ← two_zpow_add]
-      congr 2; omega
+          rw [← Nat.pow_succ']; congr 1; lia,
+        ← two_zpow_natCast, Int.toNat_of_nonneg (by lia), ← two_zpow_add]
+      congr 2; lia
     rw [e]; exact cell_scale hJ hl hu
   rw [round_signed f rm neg ha1, round_signed f rm neg ha2]
   unfold tinyOf
   rw [hL1, hL2]
   dsimp only
-  have hQ : E - f.p < f.quantumExp E := by unfold Format.quantumExp; omega
+  have hQ : E - f.p < f.quantumExp E := by unfold Format.quantumExp; lia
   obtain ⟨c1l, c1u⟩ := cellAt _ hQ a₁ y1l y1u
   obtain ⟨c2l, c2u⟩ := cellAt _ hQ a₂ y2l y2u
-  have hQu : E - f.p < E - f.fracBits := by omega
+  have hQu : E - f.p < E - f.fracBits := by lia
   obtain ⟨d1l, d1u⟩ := cellAt _ hQu a₁ y1l y1u
   obtain ⟨d2l, d2u⟩ := cellAt _ hQu a₂ y2l y2u
   rw [roundToInt_of_cell rm neg c1l c1u, roundToInt_of_cell rm neg c2l c2u,

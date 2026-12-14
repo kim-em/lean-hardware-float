@@ -71,7 +71,7 @@ theorem scanDigits_append (b : Nat) (ds r : List Char) (acc n : Nat)
   | cons d ds ih =>
     simp only [List.mem_cons, forall_eq_or_imp] at hds
     simp only [List.cons_append, scanDigits, hds.1, ite_true, List.foldl_cons, List.length_cons]
-    rw [ih _ _ hds.2]; simp; omega
+    rw [ih _ _ hds.2]; simp; lia
 
 theorem scanDigits_split (b : Nat) (cs : List Char) (acc n : Nat) :
     ∃ ds r, cs = ds ++ r ∧ (∀ c ∈ ds, isDigit b c = true) ∧ NoDigitHead b r ∧
@@ -85,7 +85,7 @@ theorem scanDigits_split (b : Nat) (cs : List Char) (acc n : Nat) :
       obtain ⟨ds, r, rfl, hds, hr, heq⟩ := ih (step b acc c) (n + 1)
       refine ⟨c :: ds, r, rfl, ?_, hr, ?_⟩
       · simp only [List.mem_cons, forall_eq_or_imp]; exact ⟨hc, hds⟩
-      · simp only [scanDigits, hc, ite_true, heq, List.foldl_cons, List.length_cons]; simp; omega
+      · simp only [scanDigits, hc, ite_true, heq, List.foldl_cons, List.length_cons]; simp; lia
 
 /-! ### The significand -/
 

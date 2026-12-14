@@ -52,8 +52,8 @@ theorem rto_one (N : Nat) : rto N 1 = N := by rw [rto_eq]; simp [Nat.mod_one]
 theorem rto_sub_even' (A B D : Nat) (hD : 0 < D) (hA : A % 2 = 0) (hB : A * D ≤ B) :
     rto (B - A * D) D = rto B D - A := by
   have := rto_add_even A (B - A * D) D hD hA
-  rw [show A * D + (B - A * D) = B by omega] at this
-  omega
+  rw [show A * D + (B - A * D) = B by lia] at this
+  lia
 
 /-- Add or subtract two signed magnitudes. -/
 @[inline] def combine (σA σB : Bool) (A B' : U128) : U128 × Bool :=
@@ -81,35 +81,35 @@ theorem two_sum (A B : U128) (σA σB : Bool) (d : Nat)
     · subst h0; rw [Nat.pow_zero, rto_one]; exact hB2
     · have : b / 2 ^ d ≤ b / 2 := Nat.div_le_div_left (Nat.le_trans (by decide)
         (Nat.pow_le_pow_right (by decide) h0)) (by decide)
-      have : b / 2 < 2 ^ 125 := (Nat.div_lt_iff_lt_mul (by decide)).2 (by omega)
-      omega
+      have : b / 2 < 2 ^ 125 := (Nat.div_lt_iff_lt_mul (by decide)).2 (by lia)
+      lia
   -- for `d > 10` the shifted term is small
   have hsmall : 10 < d → rto b (2 ^ d) < 2 ^ 116 := by
     intro h
     have : b / 2 ^ d ≤ b / 2 ^ 11 := Nat.div_le_div_left (Nat.pow_le_pow_right (by decide) h) (by decide)
-    have : b / 2 ^ 11 < 2 ^ 115 := (Nat.div_lt_iff_lt_mul (by decide)).2 (by omega)
-    omega
+    have : b / 2 ^ 11 < 2 ^ 115 := (Nat.div_lt_iff_lt_mul (by decide)).2 (by lia)
+    lia
   -- for `d ≤ 10` the shift is exact
   have hexact : d ≤ 10 → b % 2 ^ d = 0 := by
     intro h
-    have e : (2 : Nat) ^ 10 = 2 ^ d * 2 ^ (10 - d) := by rw [← Nat.pow_add]; congr 1; omega
+    have e : (2 : Nat) ^ 10 = 2 ^ d * 2 ^ (10 - d) := by rw [← Nat.pow_add]; congr 1; lia
     rw [e] at hBd
     exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans (Nat.dvd_mul_right _ _) (Nat.dvd_of_mod_eq_zero hBd))
   have hadD : a * 2 ^ d % 2 ^ d = 0 := Nat.mul_mod_left _ _
-  have hD11 : 10 < d → 2 ^ 11 ≤ 2 ^ d := fun h => Nat.pow_le_pow_right (by decide) (by omega)
+  have hD11 : 10 < d → 2 ^ 11 ≤ 2 ^ d := fun h => Nat.pow_le_pow_right (by decide) (by lia)
   generalize 2 ^ d = D at *
   by_cases hs : σA = σB
   · subst hs
     have hR : combine σA σA A B' = (U128.add A B', σA) := by simp [combine]
     rw [hR]
     have hN : N.natAbs = a * D + b := by
-      rw [hNd]; cases σA <;> simp [sgnI] <;> omega
-    have hadd := U128.add_toNat A B' (by rw [hb', ha]; omega)
+      rw [hNd]; cases σA <;> simp [sgnI] <;> lia
+    have hadd := U128.add_toNat A B' (by rw [hb', ha]; lia)
     rw [hb', ha] at hadd
     simp only
     rw [hadd, hN, Nat.mul_comm a, Nat.mul_comm (D), rto_add_even _ _ _ hD hAe]
-    refine ⟨rfl, ⟨fun h => by omega, fun h => by rw [hNd] at h; simp [sgnI] at h; cases σA <;> simp at h <;> omega⟩,
-      fun _ => by rw [hNd]; simp only [sgnI]; cases σA <;> simp <;> omega, by omega, fun h => by omega⟩
+    refine ⟨rfl, ⟨fun h => by lia, fun h => by rw [hNd] at h; simp [sgnI] at h; cases σA <;> simp at h <;> lia⟩,
+      fun _ => by rw [hNd]; simp only [sgnI]; cases σA <;> simp <;> lia, by lia, fun h => by lia⟩
   · have hne : (σA == σB) = false := by simp [hs]
     by_cases hle : rto b (D) ≤ a
     · have hR : combine σA σB A B' = (U128.sub A B', σA) := by
@@ -123,29 +123,29 @@ theorem two_sum (A B : U128) (σA σB : Bool) (d : Nat)
       have hσB : σB = !σA := by cases σA <;> cases σB <;> simp_all
       subst hσB
       have hN : N.natAbs = a * D - b := by
-        rw [hNd]; cases σA <;> simp [sgnI] <;> omega
-      have hsub := U128.sub_toNat A B' (by rw [hb', ha]; omega)
+        rw [hNd]; cases σA <;> simp [sgnI] <;> lia
+      have hsub := U128.sub_toNat A B' (by rw [hb', ha]; lia)
       rw [hb', ha] at hsub
       simp only
       rw [hsub, hN, rto_sub_even _ _ _ hD hAe hb_le]
-      refine ⟨rfl, ⟨fun h => ?_, fun h => ?_⟩, fun h => ?_, by omega, fun h => ?_⟩
-      · have : rto b (D) = a := by omega
+      refine ⟨rfl, ⟨fun h => ?_, fun h => ?_⟩, fun h => ?_, by lia, fun h => ?_⟩
+      · have : rto b (D) = a := by lia
         have := hK.2.2 this
-        rw [hNd]; simp only [sgnI]; cases σA <;> simp <;> omega
+        rw [hNd]; simp only [sgnI]; cases σA <;> simp <;> lia
       · have : b = a * D := by
-          rw [hNd] at h; simp only [sgnI] at h; cases σA <;> simp at h <;> omega
-        have := hK.2.1 this; omega
+          rw [hNd] at h; simp only [sgnI] at h; cases σA <;> simp at h <;> lia
+        have := hK.2.1 this; lia
       · have : b < a * D := by
           rcases Nat.lt_or_eq_of_le hb_le with h' | h'
           · exact h'
-          · exact absurd (by rw [hNd]; simp only [sgnI]; cases σA <;> simp <;> omega) h
-        rw [hNd]; simp only [sgnI]; cases σA <;> simp <;> omega
+          · exact absurd (by rw [hNd]; simp only [sgnI]; cases σA <;> simp <;> lia) h
+        rw [hNd]; simp only [sgnI]; cases σA <;> simp <;> lia
       · rcases Nat.lt_or_ge 10 d with hd | hd
         · have := hsmall hd
           have : 2 ^ 116 + 2 ^ 123 ≤ 2 ^ 124 := by decide
-          omega
+          lia
         · have := hexact hd
-          rw [Nat.sub_mod_eq_zero_of_mod_eq (by omega)]
+          rw [Nat.sub_mod_eq_zero_of_mod_eq (by lia)]
     · have hR : combine σA σB A B' = (U128.sub B' A, σB) := by
         simp only [combine, hne, U128.ble_eq, hb', hle, ha]; simp
       rw [hR]
@@ -154,30 +154,30 @@ theorem two_sum (A B : U128) (σA σB : Bool) (d : Nat)
         rcases Nat.lt_or_ge (a * D) b with h | h
         · exact h
         · exfalso; rcases Nat.lt_or_eq_of_le h with h | h
-          · have := hK.1.1 h; omega
-          · have := hK.2.1 h; omega
+          · have := hK.1.1 h; lia
+          · have := hK.2.1 h; lia
       have hσB : σB = !σA := by cases σA <;> cases σB <;> simp_all
       subst hσB
       have hN : N.natAbs = b - a * D := by
-        rw [hNd]; cases σA <;> simp [sgnI] <;> omega
-      have hsub := U128.sub_toNat B' A (by rw [hb', ha]; omega)
+        rw [hNd]; cases σA <;> simp [sgnI] <;> lia
+      have hsub := U128.sub_toNat B' A (by rw [hb', ha]; lia)
       rw [hb', ha] at hsub
       -- here `d ≤ 1`, so everything is exact
       have hd1 : d ≤ 10 := by
         false_or_by_contra; rename_i h
-        have := Nat.mul_le_mul hA1 (hD11 (by omega))
+        have := Nat.mul_le_mul hA1 (hD11 (by lia))
         have : (2 : Nat) ^ 124 * 2 ^ 11 = 2 ^ 135 := by decide
         have : (2 : Nat) ^ 126 < 2 ^ 135 := by decide
-        omega
+        lia
       have hbx := hexact hd1
       simp only
       rw [hsub, hN, rto_sub_even' _ _ _ hD hAe (Nat.le_of_lt hb_gt)]
       have hrb : rto b (D) = b / D := by rw [rto_eq]; simp [hbx]
       have hq : a < b / D := by
-        rw [← hrb]; omega
-      refine ⟨rfl, ⟨fun h => by omega, fun h => ?_⟩, fun _ => ?_, by omega, fun _ => ?_⟩
-      · rw [hNd] at h; simp only [sgnI] at h; cases σA <;> simp at h <;> omega
-      · rw [hNd]; simp only [sgnI]; cases σA <;> simp <;> omega
+        rw [← hrb]; lia
+      refine ⟨rfl, ⟨fun h => by lia, fun h => ?_⟩, fun _ => ?_, by lia, fun _ => ?_⟩
+      · rw [hNd] at h; simp only [sgnI] at h; cases σA <;> simp at h <;> lia
+      · rw [hNd]; simp only [sgnI]; cases σA <;> simp <;> lia
       · exact Nat.sub_mod_eq_zero_of_mod_eq (by rw [hbx, hadD])
 
 theorem lo_shr (S : U128) (sh : Nat) (h : rto S.toNat (2 ^ sh) < 2 ^ 64) :
@@ -189,11 +189,11 @@ theorem compress_big (N sh : Nat) (hL : 62 < Nat.log2 N) (hsh : Nat.log2 N - 62 
   have h1 := Nat.log2_self_le (Nat.ne_of_gt h0)
   have h2 := @Nat.lt_log2_self N
   have hb := rto_bounds N (2 ^ sh)
-  have e1 : 2 ^ Nat.log2 N = 2 ^ 62 * 2 ^ sh := by rw [← Nat.pow_add]; congr 1; omega
-  have e2 : 2 ^ (Nat.log2 N + 1) = 2 ^ 63 * 2 ^ sh := by rw [← Nat.pow_add]; congr 1; omega
-  have t1 : 2 ^ 62 ≤ N / 2 ^ sh := (Nat.le_div_iff_mul_le (Nat.two_pow_pos _)).2 (by omega)
+  have e1 : 2 ^ Nat.log2 N = 2 ^ 62 * 2 ^ sh := by rw [← Nat.pow_add]; congr 1; lia
+  have e2 : 2 ^ (Nat.log2 N + 1) = 2 ^ 63 * 2 ^ sh := by rw [← Nat.pow_add]; congr 1; lia
+  have t1 : 2 ^ 62 ≤ N / 2 ^ sh := (Nat.le_div_iff_mul_le (Nat.two_pow_pos _)).2 (by lia)
   have hK := rto_even N (2 ^ sh) (2 ^ 63) (Nat.two_pow_pos _) (Nat.two_pow_mod_two_eq_zero.2 (by decide))
-  exact ⟨by omega, hK.1.1 (by rw [Nat.mul_comm]; omega)⟩
+  exact ⟨by lia, hK.1.1 (by rw [Nat.mul_comm]; lia)⟩
 /-- Compress a nonzero 128-bit value to at most 63 bits by round to odd;
 returns the value and the shift. -/
 @[inline] def compress (S : U128) : UInt64 × Nat :=
@@ -210,7 +210,7 @@ theorem compress_spec (S : U128) (h0 : 0 < S.toNat) :
   · rename_i hL
     rw [e] at hL
     have h2 := @Nat.lt_log2_self S.toNat
-    have hlt : S.toNat < 2 ^ 63 := Nat.lt_of_lt_of_le h2 (Nat.pow_le_pow_right (by decide) (by omega))
+    have hlt : S.toNat < 2 ^ 63 := Nat.lt_of_lt_of_le h2 (Nat.pow_le_pow_right (by decide) (by lia))
     have := U128.lo_toNat_of_lt S (Nat.lt_trans hlt (Nat.pow_lt_pow_right (by decide) (by decide)))
     rw [Nat.pow_zero, rto_one, this]
     exact ⟨rfl, h0, hlt, Or.inl ⟨rfl, hlt⟩⟩
@@ -219,7 +219,7 @@ theorem compress_spec (S : U128) (h0 : 0 < S.toNat) :
     have hc := compress_big S.toNat (S.log2 - 62) (Nat.lt_of_not_le hL) (by rw [e]) h0
     rw [lo_shr S _ (Nat.lt_trans hc.2 (Nat.pow_lt_pow_right (by decide) (by decide)))]
     exact ⟨rfl, Nat.lt_of_lt_of_le (Nat.two_pow_pos _) hc.1, hc.2,
-      Or.inr ⟨by have := Nat.lt_of_not_le hL; omega, hc.1⟩⟩
+      Or.inr ⟨by have := Nat.lt_of_not_le hL; lia, hc.1⟩⟩
 
 /-- Normalise a nonzero significand `m < 2^62` to `[2^61, 2^62)`. -/
 @[inline] def norm61 (m : UInt64) : UInt64 := m <<< (61 - log2U m)
@@ -232,18 +232,18 @@ theorem norm61_toNat (m : UInt64) (h0 : 0 < m.toNat) (h : m.toNat < 2 ^ 62) :
   have h2 := @Nat.lt_log2_self m.toNat
   have hs : (61 - log2U m) = (61 - Nat.log2 m.toNat).toUInt64 := by
     apply UInt64.toNat_inj.1
-    rw [sub_toNat_of_le _ _ (by rw [toNat_log2U]; simp; omega), toNat_log2U,
-      toNat_toUInt64_of_lt (by omega)]; rfl
+    rw [sub_toNat_of_le _ _ (by rw [toNat_log2U]; simp; lia), toNat_log2U,
+      toNat_toUInt64_of_lt (by lia)]; rfl
   have lo : 2 ^ 61 ≤ m.toNat * 2 ^ (61 - Nat.log2 m.toNat) := by
     have := Nat.mul_le_mul_right (2 ^ (61 - Nat.log2 m.toNat)) h1
-    rw [← Nat.pow_add, show Nat.log2 m.toNat + (61 - Nat.log2 m.toNat) = 61 by omega] at this
+    rw [← Nat.pow_add, show Nat.log2 m.toNat + (61 - Nat.log2 m.toNat) = 61 by lia] at this
     exact this
   have hi : m.toNat * 2 ^ (61 - Nat.log2 m.toNat) < 2 ^ 62 := by
     have := Nat.mul_lt_mul_of_pos_right h2 (Nat.two_pow_pos (61 - Nat.log2 m.toNat))
-    rw [← Nat.pow_add, show Nat.log2 m.toNat + 1 + (61 - Nat.log2 m.toNat) = 62 by omega] at this
+    rw [← Nat.pow_add, show Nat.log2 m.toNat + 1 + (61 - Nat.log2 m.toNat) = 62 by lia] at this
     exact this
   have e : (norm61 m).toNat = m.toNat * 2 ^ (61 - Nat.log2 m.toNat) := by
-    unfold norm61; rw [hs, shl_toNat _ _ (by omega) (Nat.lt_trans hi (by decide))]
+    unfold norm61; rw [hs, shl_toNat _ _ (by lia) (Nat.lt_trans hi (by decide))]
   exact ⟨e, e ▸ lo, e ▸ hi⟩
 
 theorem fin_step (S : U128) (n d : Nat) (jb ja : Int) (hd : ja - jb = d)
@@ -256,8 +256,8 @@ theorem fin_step (S : U128) (n d : Nat) (jb ja : Int) (hd : ja - jb = d)
   obtain ⟨hc, hc0, hc63, halt⟩ := compress_spec S h0
   generalize (compress S).1 = c at *
   generalize (compress S).2 = sh at *
-  have e1 : (jb - (ja + (sh : Int))).toNat = 0 := by omega
-  have e2 : (-(jb - (ja + (sh : Int)))).toNat = d + sh := by omega
+  have e1 : (jb - (ja + (sh : Int))).toNat = 0 := by lia
+  have e2 : (-(jb - (ja + (sh : Int)))).toNat = d + sh := by lia
   unfold rtoAt
   rw [scale_fst, scale_snd, e1, e2, Nat.pow_zero, Nat.mul_one, Nat.one_mul]
   refine ⟨?_, hc0, hc63, ?_⟩
@@ -283,21 +283,21 @@ theorem alignAdd_spec (ps sz : Bool) (P Z : U128) (jp jz : Int)
         (alignAdd ps sz P Z jp jz).1.toNat = rto N.natAbs (2 ^ (max jp jz - min jp jz).toNat) ∧
         ((alignAdd ps sz P Z jp jz).1.toNat < 2 ^ 123 →
           N.natAbs % 2 ^ (max jp jz - min jp jz).toNat = 0)) := by
-  have ev : ∀ x : Nat, x % 2 ^ 10 = 0 → x % 2 = 0 := fun x h => by omega
+  have ev : ∀ x : Nat, x % 2 ^ 10 = 0 → x % 2 = 0 := fun x h => by lia
   unfold alignAdd
   split
   · rename_i h
-    have e0 : (jz - min jp jz).toNat = 0 := by omega
-    have e1 : (jp - min jp jz).toNat = (jp - jz).toNat := by omega
-    have e2 : (max jp jz - min jp jz).toNat = (jp - jz).toNat := by omega
+    have e0 : (jz - min jp jz).toNat = 0 := by lia
+    have e1 : (jp - min jp jz).toNat = (jp - jz).toNat := by lia
+    have e2 : (max jp jz - min jp jz).toNat = (jp - jz).toNat := by lia
     rw [e0, Nat.pow_zero, Nat.mul_one, e1] at hN
     rw [e2]
     obtain ⟨t1, t2, t3, -, t5⟩ := two_sum P Z ps sz (jp - jz).toNat hP1 hP2 hZ1 hZ2 hZd (ev _ hPd) N hN
     exact ⟨t2, fun h => ⟨t3 h, t1, t5⟩⟩
   · rename_i h
-    have e0 : (jp - min jp jz).toNat = 0 := by omega
-    have e1 : (jz - min jp jz).toNat = (jz - jp).toNat := by omega
-    have e2 : (max jp jz - min jp jz).toNat = (jz - jp).toNat := by omega
+    have e0 : (jp - min jp jz).toNat = 0 := by lia
+    have e1 : (jz - min jp jz).toNat = (jz - jp).toNat := by lia
+    have e2 : (max jp jz - min jp jz).toNat = (jz - jp).toNat := by lia
     rw [e0, Nat.pow_zero, Nat.mul_one, e1, Int.add_comm] at hN
     rw [e2]
     obtain ⟨t1, t2, t3, -, t5⟩ := two_sum Z P sz ps (jz - jp).toNat hZ1 hZ2 hP1 hP2 hPd (ev _ hZd) N hN
@@ -312,9 +312,9 @@ theorem fma_N (ps sz : Bool) (mx my mz Lx Ly Lz : Nat) (qx qy qz jp jz : Int)
       (if sz then -(mz : Int) else mz) * 2 ^ (qz - min (qx + qy) qz).toNat) *
         2 ^ (min (qx + qy) qz - min jp jz).toNat := by
   have a1 : (62 - Lx) + (62 - Ly) + (jp - min jp jz).toNat =
-      (qx + qy - min (qx + qy) qz).toNat + (min (qx + qy) qz - min jp jz).toNat := by omega
+      (qx + qy - min (qx + qy) qz).toNat + (min (qx + qy) qz - min jp jz).toNat := by lia
   have a2 : (61 - Lz) + 64 + (jz - min jp jz).toNat =
-      (qz - min (qx + qy) qz).toNat + (min (qx + qy) qz - min jp jz).toNat := by omega
+      (qz - min (qx + qy) qz).toNat + (min (qx + qy) qz - min jp jz).toNat := by lia
   have b1 : mx * 2 ^ (62 - Lx) * (my * 2 ^ (62 - Ly)) * 2 ^ (jp - min jp jz).toNat =
       mx * my * 2 ^ (qx + qy - min (qx + qy) qz).toNat * 2 ^ (min (qx + qy) qz - min jp jz).toNat := by
     rw [Nat.mul_assoc (mx * my), ← Nat.pow_add, ← a1, Nat.pow_add, Nat.pow_add]
@@ -343,7 +343,7 @@ theorem compressF_eq (S : U128) : compressF S = compress S := by
   simp only [U128.shrStickyF_eq]
   split
   · rename_i h
-    rw [show S.log2 - 62 = 0 by omega]
+    rw [show S.log2 - 62 = 0 by lia]
     unfold U128.shrSticky U128.shr U128.lowNZ
     simp [U128.oddify_eq]
   · rfl
@@ -505,20 +505,20 @@ theorem fmaFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
   have hLx := (Nat.log2_lt (Nat.ne_of_gt hx0)).2 (Nat.lt_of_lt_of_le hmxl hp53)
   have hLy := (Nat.log2_lt (Nat.ne_of_gt hy0)).2 (Nat.lt_of_lt_of_le hmyl hp53)
   have hLz := (Nat.log2_lt (Nat.ne_of_gt hz0)).2 (Nat.lt_of_lt_of_le hmzl hp53)
-  obtain ⟨nx, nx1, nx2, -⟩ := norm62_toNat mx hx0 (by omega)
-  obtain ⟨ny, ny1, ny2, -⟩ := norm62_toNat my hy0 (by omega)
-  obtain ⟨nz, nz1, nz2⟩ := norm61_toNat mz hz0 (by omega)
+  obtain ⟨nx, nx1, nx2, -⟩ := norm62_toNat mx hx0 (by lia)
+  obtain ⟨ny, ny1, ny2, -⟩ := norm62_toNat my hy0 (by lia)
+  obtain ⟨nz, nz1, nz2⟩ := norm61_toNat mz hz0 (by lia)
   have hP := U128.mul64_toNat (norm62 mx) (norm62 my)
   have hPlo : 2 ^ 124 ≤ (U128.mul64 (norm62 mx) (norm62 my)).toNat := by
     rw [hP]; have := Nat.mul_le_mul nx1 ny1; exact Nat.le_trans (by decide) this
   have hPhi : (U128.mul64 (norm62 mx) (norm62 my)).toNat < 2 ^ 126 := by
     rw [hP]
-    have := Nat.mul_lt_mul_of_lt_of_le nx2 (Nat.le_of_lt ny2) (by omega)
+    have := Nat.mul_lt_mul_of_lt_of_le nx2 (Nat.le_of_lt ny2) (by lia)
     exact Nat.lt_of_lt_of_le this (by decide)
   have hPd : (U128.mul64 (norm62 mx) (norm62 my)).toNat % 2 ^ 10 = 0 := by
     rw [hP, nx]
     apply Nat.mod_eq_zero_of_dvd
-    exact Nat.dvd_trans (Nat.dvd_trans (Nat.pow_dvd_pow 2 (by omega : 10 ≤ 62 - Nat.log2 mx.toNat))
+    exact Nat.dvd_trans (Nat.dvd_trans (Nat.pow_dvd_pow 2 (by lia : 10 ≤ 62 - Nat.log2 mx.toNat))
       (Nat.dvd_mul_left _ _)) (Nat.dvd_mul_right _ _)
   have hZ : (U128.mk (norm61 mz) 0).toNat = mz.toNat * 2 ^ (61 - Nat.log2 mz.toNat) * 2 ^ 64 := by
     rw [U128.toNat_mk, nz, UInt64.toNat_zero, Nat.add_zero]
@@ -539,13 +539,13 @@ theorem fmaFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
   generalize qexpU (Consts.of f) (bexpU (Consts.of f) y.toNat.toUInt64) = qy
   generalize qexpU (Consts.of f) (bexpU (Consts.of f) z.toNat.toUInt64) = qz
   have hNs := fma_N (x.sign != y.sign) z.sign mx.toNat my.toNat mz.toNat (Nat.log2 mx.toNat)
-    (Nat.log2 my.toNat) (Nat.log2 mz.toNat) qx qy qz _ _ (by omega) (by omega) (by omega) rfl rfl
+    (Nat.log2 my.toNat) (Nat.log2 mz.toNat) qx qy qz _ _ (by lia) (by lia) (by lia) rfl rfl
   have hA := alignAdd_spec (x.sign != y.sign) z.sign (U128.mul64 (norm62 mx) (norm62 my))
     ⟨norm61 mz, 0⟩ (qx + qy + ((Nat.log2 mx.toNat + Nat.log2 my.toNat : Nat) : Int) - 124)
     (qz + ((Nat.log2 mz.toNat : Nat) : Int) - 125) hPlo hPhi hZlo hZhi hPd hZd _ (by rw [hP, nx, ny, hZ])
   simp only [U128.isZero_eq]
   have hjb : Min.min (qx + qy + ((Nat.log2 mx.toNat + Nat.log2 my.toNat : Nat) : Int) - 124)
-      (qz + ((Nat.log2 mz.toNat : Nat) : Int) - 125) ≤ Min.min (qx + qy) qz := by omega
+      (qz + ((Nat.log2 mz.toNat : Nat) : Int) - 125) ≤ Min.min (qx + qy) qz := by lia
   generalize hjp : qx + qy + ((Nat.log2 mx.toNat + Nat.log2 my.toNat : Nat) : Int) - 124 = jp
     at hNs hA hjb ⊢
   generalize hjz : qz + ((Nat.log2 mz.toNat : Nat) : Int) - 125 = jz at hNs hA hjb ⊢
@@ -563,7 +563,7 @@ theorem fmaFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
       have := hA.1.1 hR
       rcases Int.mul_eq_zero.1 this with h | h
       · exact h
-      · omega
+      · lia
     rw [ite_eq_left (by simp [hR]), ite_eq_left hs0]
     have hzb : BitVec.ofNat f.width (if (rm == .down) = true then (Consts.of f).signBit else 0).toNat =
         encode (Value.zero (rm == .down) : Value f) := by
@@ -575,16 +575,16 @@ theorem fmaFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
     rw [ite_eq_right hs0]
     obtain ⟨hsg, hrto, hex⟩ := hA.2 hN0
     obtain ⟨hc, hc0, hc63, halt⟩ :=
-      fin_step R.1 _ _ (Min.min jp jz) (Max.max jp jz) (by omega) hrto (by omega) hex
+      fin_step R.1 _ _ (Min.min jp jz) (Max.max jp jz) (by lia) hrto (by lia) hex
     have hcore := roundCoreWith_eqP P f hf rm R.2 (compress R.1).1
       (Max.max jp jz + ((compress R.1).2 : Int)) hc0 hc63
-    rw [← roundBitsP_of_rto P f rm R.2 _ 1 _ (Min.min jp jz) _ Nat.one_pos (by have := hf.p3; omega) hc
+    rw [← roundBitsP_of_rto P f rm R.2 _ 1 _ (Min.min jp jz) _ Nat.one_pos (by have := hf.p3; lia) hc
       (halt.imp_left fun h => Nat.le_trans (Nat.pow_le_pow_right (by decide)
-        (by have := hf.p53; omega)) h)] at hcore
+        (by have := hf.p53; lia)) h)] at hcore
     have hneg : (s * 2 ^ (k - Min.min jp jz).toNat < 0) ↔ s < 0 :=
       ⟨fun h => by
         false_or_by_contra
-        exact absurd h (Int.not_lt.2 (Int.mul_nonneg (by omega) (Int.le_of_lt hw))),
+        exact absurd h (Int.not_lt.2 (Int.mul_nonneg (by lia) (Int.le_of_lt hw))),
        fun h => Int.mul_neg_of_neg_of_pos h hw⟩
     rw [hsg, decide_eq_decide.2 hneg] at hcore ⊢
     have hround : roundBitsP P f rm (decide (s < 0)) s.natAbs 1 k =
@@ -593,7 +593,7 @@ theorem fmaFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
       rw [roundBitsP_exact P f rm _ s.natAbs 1 (s * 2 ^ (k - Min.min jp jz).toNat).natAbs k
         (Min.min jp jz) Nat.one_pos (by
         rw [scale_fst, scale_snd, Int.natAbs_mul, Int.natAbs_pow,
-          show (-(k - Min.min jp jz)).toNat = 0 by omega, Nat.pow_zero, Nat.mul_one,
+          show (-(k - Min.min jp jz)).toNat = 0 by lia, Nat.pow_zero, Nat.mul_one,
           show Int.natAbs 2 = 2 from rfl])]
     rw [hround, ← hcore]
 
@@ -641,8 +641,8 @@ theorem fmaUP_eq (P : Policy) (hN : P.nan.Lawful) (hf : Good f) (rm : RoundingMo
       have := sig_pos_of_nz (f := f) y.sign _ _ hnzy
       have : ((Value.finite x.sign x.bexp x.frac : Value f).sig *
           (Value.finite y.sign y.bexp y.frac : Value f).sig : Nat) ≠ 0 :=
-        Nat.mul_ne_zero (by omega) (by omega)
-      split <;> omega
+        Nat.mul_ne_zero (by lia) (by lia)
+      split <;> lia
     rw [show (Value.finite x.sign x.bexp x.frac : Value f).sign = x.sign from rfl,
       show (Value.finite y.sign y.bexp y.frac : Value f).sign = y.sign from rfl]
     simp only [hp0, decide_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte]

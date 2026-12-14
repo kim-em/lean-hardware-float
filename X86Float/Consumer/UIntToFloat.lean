@@ -98,13 +98,13 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
       Spec.ofInt f rm (n : Int) := by
   generalize hH : n / 2 ||| n % 2 = H
   have hH1 : 2 ^ 62 ≤ H := by
-    have := Nat.left_le_or (n := n / 2) (m := n % 2); omega
+    have := Nat.left_le_or (n := n / 2) (m := n % 2); lia
   have hH2 : H < 2 ^ 63 := by
-    rw [← hH]; exact Nat.or_lt_two_pow (by omega) (by have := Nat.mod_lt n (show 2 > 0 by omega); omega)
-  have hHpos : (0 : Rat) < (H : Rat) := by exact_mod_cast (show 0 < H by omega)
+    rw [← hH]; exact Nat.or_lt_two_pow (by lia) (by have := Nat.mod_lt n (show 2 > 0 by lia); lia)
+  have hHpos : (0 : Rat) < (H : Rat) := by exact_mod_cast (show 0 < H by lia)
   have hH0 : (H : Rat) ≠ 0 := Rat.ne_of_gt hHpos
   have hn0 : (n : Rat) ≠ 0 := by
-    have : 0 < n := by omega
+    have : 0 < n := by lia
     exact Rat.ne_of_gt (by exact_mod_cast this)
   have hneg : decide ((H : Rat) < 0) = false := signRat_of_pos hHpos
   have habs : (H : Rat).abs = H := Rat.abs_of_nonneg (Rat.le_of_lt hHpos)
@@ -128,16 +128,16 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
   have hmax64 : (2 : Rat) ^ (64 : Int) ≤ f.maxFiniteRat :=
     Rat.le_trans (pow_le_pow_iff.mpr hemax) (pow_emax_le_maxFiniteRat hf)
   have hhiH : hi f (H : Rat) ≤ 2 ^ (63 : Int) :=
-    hi_le hf hHpos (pow_onGrid hf (by omega)) (by
+    hi_le hf hHpos (pow_onGrid hf (by lia)) (by
       rw [show (2 : Rat) ^ (63 : Int) = ((2 ^ 63 : Nat) : Rat) from two_zpow_natCast 63]
       exact_mod_cast hH2)
   have hr1 : rmag f rm false (H : Rat) ≤ 2 ^ (63 : Int) := Rat.le_trans (rmag_le_hi rm false) hhiH
   have hr0 : (2 : Rat) ^ (62 : Int) ≤ rmag f rm false (H : Rat) := by
     refine Rat.le_trans ?_ (lo_le_rmag rm false)
-    exact le_lo hf hHpos (pow_onGrid hf (by omega)) h62
+    exact le_lo hf hHpos (pow_onGrid hf (by lia)) h62
   have e64 : (2 : Rat) ^ (63 : Int) * 2 ^ (1 : Int) = 2 ^ (64 : Int) := by rw [← two_zpow_add]; rfl
   have ho1 : rmag f rm false (H : Rat) ≤ f.maxFiniteRat :=
-    Rat.le_trans hr1 (Rat.le_trans (pow_le_pow_iff.mpr (by omega)) hmax64)
+    Rat.le_trans hr1 (Rat.le_trans (pow_le_pow_iff.mpr (by lia)) hmax64)
   have ho2 : rmag f rm false (H : Rat) * 2 ^ (1 : Int) ≤ f.maxFiniteRat := by
     refine Rat.le_trans ?_ hmax64
     rw [← e64]; exact (mul_pow_le_iff 1).mpr hr1
@@ -198,13 +198,13 @@ theorem halve_toInt (n : BitVec 64) :
   rw [halve_toNat]
   have := n.isLt
   have : n.toNat / 2 ||| n.toNat % 2 < 2 ^ 63 :=
-    Nat.or_lt_two_pow (by omega) (by have := Nat.mod_lt n.toNat (show 2 > 0 by omega); omega)
-  omega
+    Nat.or_lt_two_pow (by lia) (by have := Nat.mod_lt n.toNat (show 2 > 0 by lia); lia)
+  lia
 
 theorem toInt_of_msb_false {n : BitVec 64} (h : n.msb = false) : n.toInt = (n.toNat : Int) := by
   rw [BitVec.msb_eq_decide] at h
   simp only [decide_eq_false_iff_not, Nat.not_le] at h
-  exact BitVec.toInt_eq_toNat_of_lt (by omega)
+  exact BitVec.toInt_eq_toNat_of_lt (by lia)
 
 theorem msb_true_bounds {n : BitVec 64} (h : n.msb = true) : 2 ^ 63 ≤ n.toNat ∧ n.toNat < 2 ^ 64 := by
   rw [BitVec.msb_eq_decide] at h
@@ -252,8 +252,8 @@ theorem u64ToF32_eq (n : BitVec 64) : (u64ToF32With .nearestEven n).1 = F32.ofUI
 
 theorem zeroExtend_toInt (n : BitVec 32) : (n.zeroExtend 64).toInt = (n.toNat : Int) := by
   have : (n.zeroExtend 64).toNat = n.toNat := by
-    rw [BitVec.toNat_setWidth]; exact Nat.mod_eq_of_lt (by have := n.isLt; omega)
-  rw [BitVec.toInt_eq_toNat_of_lt (by rw [this]; have := n.isLt; omega), this]
+    rw [BitVec.toNat_setWidth]; exact Nat.mod_eq_of_lt (by have := n.isLt; lia)
+  rw [BitVec.toInt_eq_toNat_of_lt (by rw [this]; have := n.isLt; lia), this]
 
 /-- **`uint32 → double`** is `F64.ofUInt32With`, in every rounding mode. -/
 theorem u32ToF64With_eq (rm : RoundingMode) (n : BitVec 32) :
@@ -275,8 +275,8 @@ theorem u32ToF64With_exact (rm : RoundingMode) (n : BitVec 32) :
     apply representable_int_of_natAbs_le_two_pow Format.binary64_wf (by decide)
     rw [Int.natAbs_natCast]
     have := n.isLt
-    have : 2 ^ 32 ≤ 2 ^ Format.binary64.p := Nat.pow_le_pow_right (by omega) (by decide)
-    omega
+    have : 2 ^ 32 ≤ 2 ^ Format.binary64.p := Nat.pow_le_pow_right (by lia) (by decide)
+    lia
   obtain ⟨h1, h2, -⟩ := finite_of_representable Format.binary64_wf rm false hrep
   refine ⟨h2, ?_⟩
   unfold F64.toRat? Bits.toRat?

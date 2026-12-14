@@ -57,7 +57,7 @@ theorem zpow_sub' {c : Rat} (hc : 0 < c) (a b : Int) : c ^ (a - b) = c ^ a / c ^
 
 theorem zpow_le_zpow {c : Rat} (hc : 1 ≤ c) {a b : Int} (h : a ≤ b) : c ^ a ≤ c ^ b := by
   have hc0 : 0 < c := by grind
-  obtain ⟨n, hn⟩ : ∃ n : Nat, b = a + n := ⟨(b - a).toNat, by omega⟩
+  obtain ⟨n, hn⟩ : ∃ n : Nat, b = a + n := ⟨(b - a).toNat, by lia⟩
   rw [hn, zpow_add' hc0, Rat.zpow_natCast]
   have h1 := pow_nat_ge_one hc n
   have h2 := zpow_pos' hc0 a
@@ -71,7 +71,7 @@ theorem zpow_lt_zpow {c : Rat} (hc : 1 < c) {a b : Int} (h : a < b) : c ^ a < c 
     have h2 := zpow_pos' hc0 a
     have := Rat.mul_lt_mul_of_pos_left hc h2
     grind
-  have := zpow_le_zpow (Rat.le_of_lt hc) (show a + 1 ≤ b by omega)
+  have := zpow_le_zpow (Rat.le_of_lt hc) (show a + 1 ≤ b by lia)
   grind
 
 theorem zpow_le_zpow_iff {c : Rat} (hc : 1 < c) {a b : Int} : c ^ a ≤ c ^ b ↔ a ≤ b := by
@@ -101,16 +101,16 @@ theorem zpow_neg_natCast (c : Nat) (n : Nat) :
 theorem two_zpow_eq (z : Int) :
     (2 : Rat) ^ z = ((2 ^ z.toNat : Nat) : Rat) / ((2 ^ (-z).toNat : Nat) : Rat) := by
   rcases Int.le_total 0 z with h | h
-  · have : (-z).toNat = 0 := by omega
+  · have : (-z).toNat = 0 := by lia
     rw [this, Nat.pow_zero, Rat.natCast_ofNat, Rat.div_def]
-    have : z = (z.toNat : Int) := by omega
+    have : z = (z.toNat : Int) := by lia
     conv => lhs; rw [this]
     rw [show (2 : Rat) = ((2 : Nat) : Rat) from rfl, zpow_natCast']
     have h1 : (1 : Rat)⁻¹ = 1 := Rat.inv_eq_of_mul_eq_one (Rat.mul_one 1)
     simp [h1]
-  · have : z.toNat = 0 := by omega
+  · have : z.toNat = 0 := by lia
     rw [this, Nat.pow_zero]
-    have : z = -((-z).toNat : Int) := by omega
+    have : z = -((-z).toNat : Int) := by lia
     conv => lhs; rw [this]
     rw [show (2 : Rat) = ((2 : Nat) : Rat) from rfl, zpow_neg_natCast]
     simp
@@ -129,7 +129,7 @@ theorem natCast_div_lt_iff {a b c d : Nat} (hb : 0 < b) (hd : 0 < d) :
 
 theorem natCast_div_le_iff {a b c d : Nat} (hb : 0 < b) (hd : 0 < d) :
     (a : Rat) / b ≤ (c : Rat) / d ↔ a * d ≤ c * b := by
-  rw [← Rat.not_lt, natCast_div_lt_iff hd hb]; omega
+  rw [← Rat.not_lt, natCast_div_lt_iff hd hb]; lia
 
 theorem eq_num_div_den (a : Rat) : a = (a.num : Rat) / (a.den : Rat) := by
   conv => lhs; rw [← Rat.num_divInt_den a]
@@ -144,7 +144,7 @@ theorem eq_natNum_div_den {a : Rat} (ha : 0 ≤ a) : a = (a.num.toNat : Rat) / (
 theorem num_toNat_pos {a : Rat} (ha : 0 < a) : 0 < a.num.toNat := by
   have h := Rat.num_nonneg.mpr (Rat.le_of_lt ha)
   have h2 : a.num ≠ 0 := fun h0 => Rat.ne_of_gt ha (Rat.num_eq_zero.mp h0)
-  omega
+  lia
 
 theorem two_zpow_sub_nat (u v : Nat) :
     (2 : Rat) ^ ((u : Int) - v) = ((2 ^ u : Nat) : Rat) / ((2 ^ v : Nat) : Rat) := by
@@ -164,14 +164,14 @@ theorem log2_spec {a : Rat} (ha : 0 < a) :
   have hp : ∀ k, 0 < 2 ^ k := Nat.two_pow_pos
   have hup : a < (2 : Rat) ^ ((Nat.log2 a.num.toNat : Int) - Nat.log2 a.den + 1) := by
     rw [show (Nat.log2 a.num.toNat : Int) - Nat.log2 a.den + 1 =
-      ((Nat.log2 a.num.toNat + 1 : Nat) : Int) - (Nat.log2 a.den : Nat) by omega,
+      ((Nat.log2 a.num.toNat + 1 : Nat) : Int) - (Nat.log2 a.den : Nat) by lia,
       two_zpow_sub_nat]
     conv => lhs; rw [ea]
     rw [natCast_div_lt_iff hd (hp _)]
     exact Nat.mul_lt_mul_of_lt_of_le hn2 hd1 hd
   have hlo : (2 : Rat) ^ ((Nat.log2 a.num.toNat : Int) - Nat.log2 a.den - 1) < a := by
     rw [show (Nat.log2 a.num.toNat : Int) - Nat.log2 a.den - 1 =
-      ((Nat.log2 a.num.toNat : Nat) : Int) - (Nat.log2 a.den + 1 : Nat) by omega,
+      ((Nat.log2 a.num.toNat : Nat) : Int) - (Nat.log2 a.den + 1 : Nat) by lia,
       two_zpow_sub_nat]
     conv => rhs; rw [ea]
     rw [natCast_div_lt_iff (hp _) hd]
@@ -192,12 +192,12 @@ theorem log2_eq {a : Rat} {E : Int} (h1 : (2 : Rat) ^ E ≤ a) (h2 : a < (2 : Ra
   obtain ⟨l1, l2⟩ := log2_spec ha
   have a1 := (zpow_lt_zpow_iff (c := 2) (by decide)).mp (Std.lt_of_le_of_lt l1 h2)
   have a2 := (zpow_lt_zpow_iff (c := 2) (by decide)).mp (Std.lt_of_le_of_lt h1 l2)
-  omega
+  lia
 
 theorem natCast_le_of_lt_add_one {a b : Nat} (h : (a : Rat) < (b : Rat) + 1) : a ≤ b := by
   have : (a : Rat) < ((b + 1 : Nat) : Rat) := by rw [Rat.natCast_add]; exact h
   have := Rat.natCast_lt_natCast.mp this
-  omega
+  lia
 
 theorem floor_toNat_le {x : Rat} (hx : 0 ≤ x) : (x.floor.toNat : Rat) ≤ x := by
   have h0 : 0 ≤ x.floor := Rat.le_floor_iff.mpr (by simpa using hx)
@@ -223,14 +223,14 @@ theorem NearEven.unique {x : Rat} {n n' : Nat} (h : NearEven x n) (h' : NearEven
     exact Rat.natCast_le_natCast.mp this
   have a1 := le_of (a := n) (b := n') (by grind)
   have a2 := le_of (a := n') (b := n) (by grind)
-  rcases (by omega : n = n' ∨ n = n' + 1 ∨ n' = n + 1) with e | e | e
+  rcases (by lia : n = n' ∨ n = n' + 1 ∨ n' = n + 1) with e | e | e
   · exact e
   · subst e; rw [Rat.natCast_add] at h; exfalso
     have : n' % 2 = 0 ∧ (n' + 1) % 2 = 0 := by grind
-    omega
+    lia
   · subst e; rw [Rat.natCast_add] at h'; exfalso
     have : n % 2 = 0 ∧ (n + 1) % 2 = 0 := by grind
-    omega
+    lia
 
 theorem nearEven_roundToInt {x : Rat} (hx : 0 ≤ x) (neg : Bool) :
     NearEven x (roundToInt .nearestEven neg x) := by
@@ -249,7 +249,7 @@ theorem nearEven_roundToInt {x : Rat} (hx : 0 ≤ x) (neg : Bool) :
         · assumption
       · right; constructor
         · left; rw [Rat.natCast_add]; grind
-        · omega
+        · lia
 
 theorem roundToInt_ne_eq_iff {x : Rat} (hx : 0 ≤ x) (neg : Bool) (n : Nat) :
     roundToInt .nearestEven neg x = n ↔ NearEven x n :=
@@ -307,14 +307,14 @@ theorem two_zpow_le_iff {a b : Int} : (2 : Rat) ^ a ≤ 2 ^ b ↔ a ≤ b := zpo
 namespace Fmt
 variable {f : Format} (hf : f.WF)
 include hf
-theorem p_eq : f.p = f.fracBits + 1 := by unfold Format.fracBits; have := hf.2; omega
+theorem p_eq : f.p = f.fracBits + 1 := by unfold Format.fracBits; have := hf.2; lia
 theorem pow_p : 2 ^ f.p = 2 * 2 ^ f.fracBits := by rw [p_eq hf, Nat.pow_succ, Nat.mul_comm]
 theorem maxBExp_eq : f.maxBExp = 2 * f.bias + 1 := by
   unfold Format.maxBExp Format.bias
   have h1 : 2 ^ f.e = 2 * 2 ^ (f.e - 1) := by
-    rw [← Nat.pow_succ']; congr 1; have := hf.1; omega
+    rw [← Nat.pow_succ']; congr 1; have := hf.1; lia
   have := Nat.two_pow_pos (f.e - 1)
-  omega
+  lia
 end Fmt
 
 /-- The binade condition, in units of `2^Z`: `round` uses quantum exponent
@@ -335,37 +335,37 @@ theorem qOf_eq_iff {f : Format} (hf : f.WF) {t : Rat} (ht : 0 < t) (Z : Int) :
   constructor
   · intro h
     rcases Int.le_total E f.emin with hE | hE
-    · have hZ : Z = f.emin - f.fracBits := by omega
+    · have hZ : Z = f.emin - f.fracBits := by lia
       refine ⟨?_, Or.inl hZ⟩
-      have : (2 : Rat) ^ (E + 1) ≤ 2 ^ (Z + (f.p : Nat)) := two_zpow_le_iff.mpr (by omega)
+      have : (2 : Rat) ^ (E + 1) ≤ 2 ^ (Z + (f.p : Nat)) := two_zpow_le_iff.mpr (by lia)
       rw [eP] at this
       exact (mul_two_zpow_lt_iff Z).mp (Std.lt_of_lt_of_le l2 this)
-    · have hZ : Z = E - f.fracBits := by omega
+    · have hZ : Z = E - f.fracBits := by lia
       by_cases hE' : E = f.emin
-      · refine ⟨?_, Or.inl (by omega)⟩
-        have : (2 : Rat) ^ (E + 1) ≤ 2 ^ (Z + (f.p : Nat)) := two_zpow_le_iff.mpr (by omega)
+      · refine ⟨?_, Or.inl (by lia)⟩
+        have : (2 : Rat) ^ (E + 1) ≤ 2 ^ (Z + (f.p : Nat)) := two_zpow_le_iff.mpr (by lia)
         rw [eP] at this
         exact (mul_two_zpow_lt_iff Z).mp (Std.lt_of_lt_of_le l2 this)
-      · refine ⟨?_, Or.inr ⟨by omega, ?_⟩⟩
-        · have : (2 : Rat) ^ (E + 1) = 2 ^ (Z + (f.p : Nat)) := by congr 1; omega
+      · refine ⟨?_, Or.inr ⟨by lia, ?_⟩⟩
+        · have : (2 : Rat) ^ (E + 1) = 2 ^ (Z + (f.p : Nat)) := by congr 1; lia
           rw [this, eP] at l2
           exact (mul_two_zpow_lt_iff Z).mp l2
-        · have : (2 : Rat) ^ E = 2 ^ (Z + (f.fracBits : Nat)) := by congr 1; omega
+        · have : (2 : Rat) ^ E = 2 ^ (Z + (f.fracBits : Nat)) := by congr 1; lia
           rw [this, eF] at l1
           exact (mul_two_zpow_le_iff Z).mp l1
   · rintro ⟨h1, h2 | ⟨h2, h3⟩⟩
     · have : t * 2 ^ Z < 2 ^ (Z + (f.p : Nat)) := by
         rw [eP]; exact (mul_two_zpow_lt_iff Z).mpr h1
       have := two_zpow_lt_iff.mp (Std.lt_of_le_of_lt l1 this)
-      omega
+      lia
     · have a1 : (2 : Rat) ^ (Z + (f.fracBits : Nat)) ≤ t * 2 ^ Z := by
         rw [eF]; exact (mul_two_zpow_le_iff Z).mpr h3
       have a2 : t * 2 ^ Z < 2 ^ (Z + (f.fracBits : Nat) + 1) := by
-        rw [show Z + (f.fracBits : Nat) + 1 = Z + (f.p : Nat) by omega, eP]
+        rw [show Z + (f.fracBits : Nat) + 1 = Z + (f.p : Nat) by lia, eP]
         exact (mul_two_zpow_lt_iff Z).mpr h1
       have b1 := two_zpow_lt_iff.mp (Std.lt_of_le_of_lt l1 a2)
       have b2 := two_zpow_lt_iff.mp (Std.lt_of_le_of_lt a1 l2)
-      omega
+      lia
 
 theorem natCast_le_of_le_add_half {a : Nat} {x : Rat} {b : Nat} (h1 : (a : Rat) - 1/2 ≤ x)
     (h2 : x < b) : a ≤ b := by
@@ -408,9 +408,9 @@ theorem round_pos_eq_finite_iff {f : Format} (hf : f.WF) {q : Rat} (hq : 0 < q) 
   have hnF : f.emin - f.fracBits < Q → 2 ^ f.fracBits ≤ n := by
     intro h
     rcases hbin.2 with h' | ⟨_, h'⟩
-    · omega
+    · lia
     · exact le_natCast_of_add_half hne.le_add_half h'
-  have hQmin : f.emin - f.fracBits ≤ Q := by rcases hbin.2 with h | ⟨h, _⟩ <;> omega
+  have hQmin : f.emin - f.fracBits ≤ Q := by rcases hbin.2 with h | ⟨h, _⟩ <;> lia
   -- the nearest-even conditions on the right are conditions on `n`
   have key : ∀ (Z : Int) (k : Nat), Q = Z → (NearEven (q / 2 ^ Z) k ↔ n = k) := by
     rintro Z k rfl
@@ -437,21 +437,21 @@ theorem round_pos_eq_finite_iff {f : Format} (hf : f.WF) {q : Rat} (hq : 0 < q) 
   have e2 : f.emin = 1 - (f.bias : Int) := rfl
   have hb1 : 1 ≤ f.bias := by
     unfold Format.bias
-    have : 2 ^ 1 ≤ 2 ^ (f.e - 1) := Nat.pow_le_pow_right (by decide) (by have := hf.1; omega)
-    omega
+    have : 2 ^ 1 ≤ 2 ^ (f.e - 1) := Nat.pow_le_pow_right (by decide) (by have := hf.1; lia)
+    lia
   have hmx : (max be 1 : Nat) = if be = 0 then 1 else be := by
-    split <;> omega
+    split <;> lia
   rw [hmx] at hQv
   by_cases hb0 : be = 0
   · subst hb0
     simp only [ite_true] at hQv hS
     subst hQv hS
     repeat' split
-    all_goals (simp only [Value.finite.injEq, reduceCtorEq, false_iff, true_and]; omega)
+    all_goals (simp only [Value.finite.injEq, reduceCtorEq, false_iff, true_and]; lia)
   · simp only [hb0, ite_false] at hQv hS
     subst hQv hS
     repeat' split
-    all_goals (simp only [Value.finite.injEq, reduceCtorEq, false_iff, true_and]; omega)
+    all_goals (simp only [Value.finite.injEq, reduceCtorEq, false_iff, true_and]; lia)
 
 end RoundInterval
 end IEEEFloat
@@ -524,17 +524,17 @@ theorem round_ne_eq_iff {f : Format} (hf : f.WF) {be m : Nat} (hbe : be < f.maxB
   have hmax := Fmt.maxBExp_eq hf
   have hpP := Fmt.pow_p hf
   have hF2 : 2 ^ f.fracBits % 2 = 0 := by
-    have : f.fracBits = (f.fracBits - 1) + 1 := by have := hf.2; unfold Format.fracBits; omega
-    rw [this, Nat.pow_succ]; omega
+    have : f.fracBits = (f.fracBits - 1) + 1 := by have := hf.2; unfold Format.fracBits; lia
+    rw [this, Nat.pow_succ]; lia
   have e2 : f.emin = 1 - (f.bias : Int) := rfl
   have hb1 : 1 ≤ f.bias := by
     unfold Format.bias
-    have : 2 ^ 1 ≤ 2 ^ (f.e - 1) := Nat.pow_le_pow_right (by decide) (by have := hf.1; omega)
-    omega
+    have : 2 ^ 1 ≤ 2 ^ (f.e - 1) := Nat.pow_le_pow_right (by decide) (by have := hf.1; lia)
+    lia
   -- the significand and exponent of the value
   have hS : (Value.finite false be m : Value f).sig = if be = 0 then m else 2 ^ f.fracBits + m := rfl
   have hQv : (Value.finite false be m : Value f).qexp = (max be 1 : Nat) - (f.bias : Int) - f.fracBits := rfl
-  have hS1 : 1 ≤ (Value.finite false be m : Value f).sig := by rw [hS]; split <;> omega
+  have hS1 : 1 ≤ (Value.finite false be m : Value f).sig := by rw [hS]; split <;> lia
   simp only [Value.roundLo, Value.roundHi, Value.roundClosed, Value.lowerGapHalf]
   by_cases hq : 0 < q
   · rw [round_pos_eq_finite_iff hf hq hbe hm hnz]
@@ -562,16 +562,16 @@ theorem round_ne_eq_iff {f : Format} (hf : f.WF) {be m : Nat} (hbe : be < f.maxB
     rw [c1]
     generalize hP' : 2 ^ f.fracBits = P at *
     have hPr : (1 : Rat) ≤ P := by
-      have := Rat.natCast_le_natCast.mpr (show 1 ≤ P by omega); simpa using this
+      have := Rat.natCast_le_natCast.mpr (show 1 ≤ P by lia); simpa using this
     unfold NearEven inInterval
     by_cases hb0 : be = 0
     · subst hb0
       simp only [ite_true] at hS
       subst hS
-      have : Qv = f.emin - f.fracBits := by omega
-      simp only [show ¬ (2 ≤ 0) by omega, decide_false, Bool.false_and, Bool.false_eq_true, ite_false]
+      have : Qv = f.emin - f.fracBits := by lia
+      simp only [show ¬ (2 ≤ 0) by lia, decide_false, Bool.false_and, Bool.false_eq_true, ite_false]
       have hmP : (S : Rat) + 1 ≤ P := by
-        have := Rat.natCast_le_natCast.mpr (show S + 1 ≤ P by omega); simpa using this
+        have := Rat.natCast_le_natCast.mpr (show S + 1 ≤ P by lia); simpa using this
       by_cases hev : S % 2 = 0
       · simp [hev, Rat.natCast_mul]
         constructor <;> intro h <;> grind
@@ -580,23 +580,23 @@ theorem round_ne_eq_iff {f : Format} (hf : f.WF) {be m : Nat} (hbe : be < f.maxB
     · simp only [hb0, ite_false] at hS
       subst hS
       have hmP : (m : Rat) + 1 ≤ P := by
-        have := Rat.natCast_le_natCast.mpr (show m + 1 ≤ P by omega); simpa using this
-      have hQv' : Qv = f.emin - f.fracBits + (be - 1 : Nat) := by omega
+        have := Rat.natCast_le_natCast.mpr (show m + 1 ≤ P by lia); simpa using this
+      have hQv' : Qv = f.emin - f.fracBits + (be - 1 : Nat) := by lia
       by_cases hb1 : be = 1
       · subst hb1
-        have : Qv = f.emin - f.fracBits := by omega
-        simp only [show ¬ (2 ≤ 1) by omega, decide_false, Bool.false_and, Bool.false_eq_true,
+        have : Qv = f.emin - f.fracBits := by lia
+        simp only [show ¬ (2 ≤ 1) by lia, decide_false, Bool.false_and, Bool.false_eq_true,
           ite_false]
         by_cases hev : (P + m) % 2 = 0
         · simp [hev, Rat.natCast_mul, Rat.natCast_add]
           constructor <;> intro h <;> grind
         · simp [hev, Rat.natCast_mul, Rat.natCast_add]
           intro h1 h2; grind
-      · have hlt : f.emin - f.fracBits < Qv := by omega
+      · have hlt : f.emin - f.fracBits < Qv := by lia
         by_cases hm0 : m = 0
         · subst hm0
-          simp [show 2 ≤ be by omega, hF2, Rat.natCast_mul]
-          have hQ1 : Qv - 1 = f.emin - f.fracBits ∨ f.emin - f.fracBits < Qv - 1 := by omega
+          simp [show 2 ≤ be by lia, hF2, Rat.natCast_mul]
+          have hQ1 : Qv - 1 = f.emin - f.fracBits ∨ f.emin - f.fracBits < Qv - 1 := by lia
           constructor
           · intro h; grind
           · intro h
@@ -605,7 +605,7 @@ theorem round_ne_eq_iff {f : Format} (hf : f.WF) {be m : Nat} (hbe : be < f.maxB
             · right; grind
         · simp only [hm0, false_and, and_false, or_false]
           have hm1 : (1 : Rat) ≤ m := by
-            have := Rat.natCast_le_natCast.mpr (show 1 ≤ m by omega); simpa using this
+            have := Rat.natCast_le_natCast.mpr (show 1 ≤ m by lia); simpa using this
           by_cases hev : (P + m) % 2 = 0
           · simp [hev, hm0, Rat.natCast_add]
             constructor <;> intro h <;> grind
@@ -618,7 +618,7 @@ theorem round_ne_eq_iff {f : Format} (hf : f.WF) {be m : Nat} (hbe : be < f.maxB
       by_cases h0 : q = 0
       · subst h0
         simp [round, Value.zero] at h
-        omega
+        lia
       · have := round_sign_of_neg f .nearestEven (Rat.lt_of_le_of_ne hq' h0)
         rw [h] at this
         simp [Value.sign] at this
@@ -652,7 +652,7 @@ theorem signMask_toNat (f : Format) : (Bits.signMask f).toNat = 2 ^ (f.e + f.fra
   rw [BitVec.toNat_ofNat]
   apply Nat.mod_eq_of_lt
   unfold Format.width
-  exact Nat.pow_lt_pow_right (by decide) (by omega)
+  exact Nat.pow_lt_pow_right (by decide) (by lia)
 
 theorem neg_toNat {f : Format} (b : Bits f) :
     (Spec.neg f b).toNat = b.toNat ^^^ 2 ^ (f.e + f.fracBits) := by
@@ -671,7 +671,7 @@ theorem bexp_neg {f : Format} (b : Bits f) : (Spec.neg f b).bexp = b.bexp := by
   rw [Nat.testBit_mod_two_pow, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow,
     Nat.testBit_div_two_pow, Nat.testBit_xor, Nat.testBit_two_pow]
   by_cases h : i < f.e
-  · have : ¬ (f.e = i) := by omega
+  · have : ¬ (f.e = i) := by lia
     simp [h, this]
   · simp [h]
 
@@ -779,7 +779,7 @@ theorem round_pos_facts {f : Format} (hf : f.WF) {q : Rat} (hq : 0 < q) :
   have hqt : q = q / 2 ^ Q * 2 ^ Q := (Rat.div_mul_cancel (Rat.ne_of_gt (two_zpow_pos Q))).symm
   have hbin := (qOf_eq_iff hf ht0 Q).mp (by rw [← hqt]; exact hQ)
   exact ⟨natCast_le_of_le_add_half hne.sub_half_le hbin.1,
-    by rcases hbin.2 with h | ⟨h, _⟩ <;> omega⟩
+    by rcases hbin.2 with h | ⟨h, _⟩ <;> lia⟩
 
 /-- Nearest-even rounding always produces a valid value. -/
 theorem round_ne_valid {f : Format} (hf : f.WF) (q : Rat) : (round f .nearestEven q).1.Valid := by
@@ -798,11 +798,11 @@ theorem round_ne_valid {f : Format} (hf : f.WF) (q : Rat) : (round f .nearestEve
     repeat' split
     all_goals first
       | trivial
-      | (simp only [Value.Valid]; omega)
+      | (simp only [Value.Valid]; lia)
   by_cases h0 : q = 0
   · subst h0
     simp only [round, ite_true, Value.zero, Value.Valid]
-    omega
+    lia
   by_cases hn : q < 0
   · have hr : 0 < -q := by grind
     have := round_ne_neg f (show -q ≠ 0 by grind)
@@ -868,7 +868,7 @@ theorem roundBits_exact {f : Format} (hf : f.WF) {be m : Nat} (hbe : be < f.maxB
   · obtain ⟨rfl, rfl⟩ := hz
     have : ((Value.finite false 0 0 : Value f).sig : Rat) = 0 := by simp [Value.sig]
     rw [this, Rat.zero_mul, roundBits_zero]; rfl
-  · have hnz : be ≠ 0 ∨ m ≠ 0 := by omega
+  · have hnz : be ≠ 0 ∨ m ≠ 0 := by lia
     rw [roundBits_eq_iff_round_eq hf, decode_encode (v := (Value.finite false be m : Value f)) ⟨hbe, hm⟩, round_ne_eq_iff hf hbe hm hnz]
     exact inInterval_self
 

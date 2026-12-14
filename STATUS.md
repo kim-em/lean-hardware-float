@@ -4,6 +4,8 @@
 
 `leanprover/lean4:v4.37.0-rc2`
 
+Proofs use `lia`, not `omega` (branch `omega-to-lia`).
+
 ## Milestones complete
 
 1 (PR #2, 6d66c99), 2, 3, 8 (PR #5, a26537c), 4, 5 (PR #8, ff1d9ed), 6, 7, 9 (PR #9, cb5698c), 10 (PR #17, 2036dcf), 11 (PR #18, adf8972)

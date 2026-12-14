@@ -43,14 +43,14 @@ theorem tiny_of_rto (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool)
   · subst hn
     have : c = 0 := by rw [hc]; unfold rtoAt; rw [rto_eq]; simp [scale_eq]
     subst this; rfl
-  have hn' : (n != 0) = true := by simp; omega
+  have hn' : (n != 0) = true := by simp; lia
   rcases h with h | h
   · -- a compression with `p + 2` bits: the same binade, and the same rounding
     -- at the unbounded quantum, two or more bits above `j`
     have hc0 : 0 < c := Nat.lt_of_lt_of_le (Nat.two_pow_pos _) h
-    have hc' : (c != 0) = true := by simp; omega
+    have hc' : (c != 0) = true := by simp; lia
     have h2 : 2 ≤ rtoAt n d (k - j) := by
-      rw [← hc]; exact Nat.le_trans (Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ f.p + 1 by omega)) h
+      rw [← hc]; exact Nat.le_trans (Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ f.p + 1 by lia)) h
     have hE := log2_rto n d k j hd h2
     rw [← hc] at hE
     have hE' := log2_c c j hc0
@@ -60,8 +60,8 @@ theorem tiny_of_rto (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool)
     · simp only [tinyWith, hE, hE']
     · simp only [tinyWith, hE, hE']
       have hsu : ∃ s : Nat, 2 ≤ s ∧ (Nat.log2 c : Int) + j - f.fracBits = j + s :=
-        ⟨((Nat.log2 c : Int) - f.fracBits).toNat, by unfold Format.fracBits; omega,
-          by unfold Format.fracBits; omega⟩
+        ⟨((Nat.log2 c : Int) - f.fracBits).toNat, by unfold Format.fracBits; lia,
+          by unfold Format.fracBits; lia⟩
       obtain ⟨s, hs, hsQu⟩ := hsu
       have r := roundDiv_requant rm neg n d k j s hd hs
       rw [← hc, ← hsQu] at r
@@ -74,9 +74,9 @@ theorem tiny_of_rto (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool)
     have hN := scale_pos_fst (d := d) (k - j) hn
     have hc0 : 0 < c := by
       rcases Nat.eq_zero_or_pos c with h0 | h0
-      · rw [h0, Nat.zero_mul] at hmul; omega
+      · rw [h0, Nat.zero_mul] at hmul; lia
       · exact h0
-    have hc' : (c != 0) = true := by simp; omega
+    have hc' : (c != 0) = true := by simp; lia
     rw [hn', hc', Bool.true_and, Bool.true_and, tinyWith_eq t f rm neg n d k hd hn,
       tinyWith_eq t f rm neg c 1 j Nat.one_pos hc0, val_of_exact neg n d c k j hd hmul]
 

@@ -76,8 +76,8 @@ theorem toInt?_eq_none_iff (lo hi : Int) (a : Bits f) :
   | finite =>
     simp only [Value.isFinite, Value.isNaN, Value.isInf, true_and]
     split
-    · simp only [reduceCtorEq, false_iff, Bool.false_eq_true, false_or]; omega
-    · simp only [true_iff, Bool.false_eq_true, false_or]; omega
+    · simp only [reduceCtorEq, false_iff, Bool.false_eq_true, false_or]; lia
+    · simp only [true_iff, Bool.false_eq_true, false_or]; lia
   | inf => simp [Value.isInf]
   | nan => simp [Value.isNaN]
 
@@ -119,16 +119,16 @@ theorem cvtt_precision_iff (w : Nat) {a : Bits f} {t : Int}
 /-- The integer indefinite value is the bit pattern of `INT_MIN = -2^(w-1)`. -/
 theorem intIndefinite_eq_ofInt {w : Nat} (hw : 1 ≤ w) :
     intIndefinite w = BitVec.ofInt w (-(2 ^ (w - 1) : Int)) := by
-  obtain ⟨k, rfl⟩ : ∃ k, w = k + 1 := ⟨w - 1, by omega⟩
+  obtain ⟨k, rfl⟩ : ∃ k, w = k + 1 := ⟨w - 1, by lia⟩
   apply BitVec.eq_of_toNat_eq
   rw [intIndefinite, BitVec.toNat_ofNat, BitVec.toNat_ofInt]
   simp only [Nat.add_sub_cancel]
   have hp : (2 : Nat) ^ (k + 1) = 2 * 2 ^ k := by rw [Nat.pow_succ, Nat.mul_comm]
   have hk := Nat.two_pow_pos k
-  rw [Nat.mod_eq_of_lt (by omega)]
+  rw [Nat.mod_eq_of_lt (by lia)]
   have e : (-(2 ^ k : Int)) = (2 ^ k : Int) + (-1) * ((2 ^ (k + 1) : Nat) : Int) := by
-    rw [hp]; push_cast; omega
-  rw [e, Int.add_mul_emod_self_right, Int.emod_eq_of_lt (by omega) (by rw [hp]; push_cast; omega)]
+    rw [hp]; push_cast; lia
+  rw [e, Int.add_mul_emod_self_right, Int.emod_eq_of_lt (by lia) (by rw [hp]; push_cast; lia)]
   rw [show ((2 : Int) ^ k) = ((2 ^ k : Nat) : Int) by push_cast; rfl, Int.toNat_natCast]
 
 end Spec

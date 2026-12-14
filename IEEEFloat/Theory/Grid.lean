@@ -83,7 +83,7 @@ theorem pow_add_nat (Q : Int) (n : Nat) : (2 : Rat) ^ (Q + n) = ((2 ^ n : Nat) :
 
 theorem pow_shift (Q Q' : Int) (h : Q ≤ Q') :
     (2 : Rat) ^ Q' = ((2 ^ (Q' - Q).toNat : Nat) : Rat) * 2 ^ Q := by
-  rw [← pow_add_nat, Int.toNat_of_nonneg (by omega)]; congr 1; omega
+  rw [← pow_add_nat, Int.toNat_of_nonneg (by lia)]; congr 1; lia
 
 theorem natMul_lt_pow {m n : Nat} (Q : Int) : (m : Rat) * 2 ^ Q < 2 ^ (Q + n) ↔ m < 2 ^ n := by
   rw [pow_add_nat, mul_pow_lt_iff]; exact Rat.natCast_lt_natCast
@@ -113,23 +113,23 @@ theorem log2_le_of_lt_pow {a : Rat} (ha : 0 < a) {E : Int} (h : a < 2 ^ (E + 1))
     Rat'.log2 a ≤ E := by
   have := (Rat'.log2_spec ha).1
   have : Rat'.log2 a < E + 1 := pow_lt_pow_iff.mp (by grind)
-  omega
+  lia
 
 theorem le_log2_of_pow_le {a : Rat} (ha : 0 < a) {E : Int} (h : 2 ^ E ≤ a) :
     E ≤ Rat'.log2 a := by
   have := (Rat'.log2_spec ha).2
   have : E < Rat'.log2 a + 1 := pow_lt_pow_iff.mp (by grind)
-  omega
+  lia
 
 theorem log2_mono {a b : Rat} (ha : 0 < a) (h : a ≤ b) : Rat'.log2 a ≤ Rat'.log2 b :=
   le_log2_of_pow_le (by grind) (Rat.le_trans (Rat'.log2_spec ha).1 h)
 
 theorem log2_pow (E : Int) : Rat'.log2 (2 ^ E) = E :=
-  (Rat'.log2_eq_iff (pow_pos E) E).mpr ⟨Rat.le_refl, pow_lt_pow_iff.mpr (by omega)⟩
+  (Rat'.log2_eq_iff (pow_pos E) E).mpr ⟨Rat.le_refl, pow_lt_pow_iff.mpr (by lia)⟩
 
 theorem lt_pow_of_log2_lt {a : Rat} (ha : 0 < a) {E : Int} (h : Rat'.log2 a < E) : a < 2 ^ E :=
   by
-  have := (Rat'.log2_spec ha).2; have : (2:Rat) ^ (Rat'.log2 a + 1) ≤ 2 ^ E := pow_le_pow_iff.mpr (by omega)
+  have := (Rat'.log2_spec ha).2; have : (2:Rat) ^ (Rat'.log2 a + 1) ≤ 2 ^ E := pow_le_pow_iff.mpr (by lia)
   grind
 
 theorem pow_le_of_le_log2 {a : Rat} (ha : 0 < a) {E : Int} (h : E ≤ Rat'.log2 a) : 2 ^ E ≤ a :=
@@ -140,69 +140,69 @@ theorem pow_le_of_le_log2 {a : Rat} (ha : 0 < a) {E : Int} (h : E ≤ Rat'.log2 
 variable {f : Format}
 
 theorem fracBits_add_one (hf : f.WF) : (f.fracBits : Int) + 1 = f.p := by
-  unfold Format.fracBits; have := hf.2; omega
+  unfold Format.fracBits; have := hf.2; lia
 
 theorem p_eq (hf : f.WF) : f.p = f.fracBits + 1 := by
-  unfold Format.fracBits; have := hf.2; omega
+  unfold Format.fracBits; have := hf.2; lia
 
 theorem one_le_fracBits (hf : f.WF) : 1 ≤ f.fracBits := by
-  unfold Format.fracBits; have := hf.2; omega
+  unfold Format.fracBits; have := hf.2; lia
 
 theorem two_pow_p (hf : f.WF) : 2 ^ f.p = 2 * 2 ^ f.fracBits := by
-  rw [p_eq hf, Nat.pow_succ]; omega
+  rw [p_eq hf, Nat.pow_succ]; lia
 
 theorem emin_eq : f.emin = 1 - (f.bias : Int) := rfl
 
 theorem bias_eq (hf : f.WF) : 2 * f.bias + 2 = 2 ^ f.e := by
   unfold Format.bias
   have : 2 ^ f.e = 2 * 2 ^ (f.e - 1) := by
-    rw [← Nat.pow_succ']; congr 1; have := hf.1; omega
+    rw [← Nat.pow_succ']; congr 1; have := hf.1; lia
   have : 1 ≤ 2 ^ (f.e - 1) := Nat.one_le_two_pow
-  omega
+  lia
 
 theorem emin_le_emax (hf : f.WF) : f.emin ≤ f.emax := by
   have := bias_eq hf
   have : 4 ≤ 2 ^ f.e := by
-    have := Nat.pow_le_pow_right (n := 2) (by omega) hf.1; simpa using this
-  unfold Format.emin Format.emax; omega
+    have := Nat.pow_le_pow_right (n := 2) (by lia) hf.1; simpa using this
+  unfold Format.emin Format.emax; lia
 
 theorem minQuantumExp_le_maxQuantumExp (hf : f.WF) : f.minQuantumExp ≤ f.maxQuantumExp := by
   have := emin_le_emax hf
-  unfold Format.minQuantumExp Format.maxQuantumExp; omega
+  unfold Format.minQuantumExp Format.maxQuantumExp; lia
 
 theorem quantumExp_mono {E E' : Int} (h : E ≤ E') : f.quantumExp E ≤ f.quantumExp E' := by
-  unfold Format.quantumExp; omega
+  unfold Format.quantumExp; lia
 
 theorem minQuantumExp_le (E : Int) : f.minQuantumExp ≤ f.quantumExp E := by
-  unfold Format.quantumExp Format.minQuantumExp; omega
+  unfold Format.quantumExp Format.minQuantumExp; lia
 
 theorem quantumExp_of_le {E : Int} (h : f.emin ≤ E) : f.quantumExp E = E - f.fracBits := by
-  unfold Format.quantumExp; omega
+  unfold Format.quantumExp; lia
 
 theorem quantumExp_of_lt {E : Int} (h : E < f.emin) : f.quantumExp E = f.minQuantumExp := by
-  unfold Format.quantumExp Format.minQuantumExp; omega
+  unfold Format.quantumExp Format.minQuantumExp; lia
 
 theorem maxFiniteRat_pos (hf : f.WF) : 0 < f.maxFiniteRat := by
   unfold Format.maxFiniteRat
   apply natMul_pow_pos
   have : 2 ≤ 2 ^ f.p := by
-    have := Nat.pow_le_pow_right (n := 2) (by omega) (show 1 ≤ f.p by have := hf.2; omega)
+    have := Nat.pow_le_pow_right (n := 2) (by lia) (show 1 ≤ f.p by have := hf.2; lia)
     simpa using this
-  omega
+  lia
 
 theorem maxFiniteRat_lt (hf : f.WF) : f.maxFiniteRat < 2 ^ (f.emax + 1) := by
   unfold Format.maxFiniteRat
   have e : f.emax + 1 = f.maxQuantumExp + (f.p : Nat) := by
-    unfold Format.maxQuantumExp; have := fracBits_add_one hf; omega
+    unfold Format.maxQuantumExp; have := fracBits_add_one hf; lia
   rw [e, natMul_lt_pow]
-  have := Nat.two_pow_pos f.p; omega
+  have := Nat.two_pow_pos f.p; lia
 
 theorem pow_emax_le_maxFiniteRat (hf : f.WF) : (2 : Rat) ^ f.emax ≤ f.maxFiniteRat := by
   unfold Format.maxFiniteRat
   have e : f.emax = f.maxQuantumExp + (f.fracBits : Nat) := by
-    unfold Format.maxQuantumExp; omega
+    unfold Format.maxQuantumExp; lia
   rw [e, pow_le_natMul, two_pow_p hf]
-  have := Nat.two_pow_pos f.fracBits; omega
+  have := Nat.two_pow_pos f.fracBits; lia
 
 
 /-! ## Grid points -/
@@ -225,13 +225,13 @@ theorem onGrid_natMul_lt (hf : f.WF) {m : Nat} {Q : Int} (hm : m < 2 ^ f.p)
   have hx := natMul_pow_pos hpos Q
   have hlt : (m : Rat) * 2 ^ Q < 2 ^ (Q + (f.p : Nat)) := (natMul_lt_pow Q).mpr hm
   have hE := log2_le_of_lt_pow hx (E := Q + f.fracBits) (by
-    rw [show Q + (f.fracBits : Int) + 1 = Q + (f.p : Nat) by have := fracBits_add_one hf; omega]
+    rw [show Q + (f.fracBits : Int) + 1 = Q + (f.p : Nat) by have := fracBits_add_one hf; lia]
     exact hlt)
   unfold OnGrid
   rw [abs_of_pos hx]
   generalize Rat'.log2 ((m : Rat) * 2 ^ Q) = E at hE
   have hqe : f.quantumExp E ≤ Q := by
-    unfold Format.quantumExp; unfold Format.minQuantumExp at hQ; omega
+    unfold Format.quantumExp; unfold Format.minQuantumExp at hQ; lia
   refine ⟨((m * 2 ^ (Q - f.quantumExp E).toNat : Nat) : Int), ?_⟩
   rw [Rat.intCast_natCast, Rat.natCast_mul, Rat.mul_assoc, ← pow_shift _ _ hqe]
 
@@ -242,9 +242,9 @@ theorem onGrid_natMul (hf : f.WF) {m : Nat} {Q : Int} (hm : m ≤ 2 ^ f.p)
   · exact onGrid_natMul_lt hf h hQ
   · subst h
     have e : ((2 ^ f.p : Nat) : Rat) * 2 ^ Q = ((2 ^ f.fracBits : Nat) : Rat) * 2 ^ (Q + 1) := by
-      rw [← pow_add_nat, ← pow_add_nat]; congr 1; have := fracBits_add_one hf; omega
+      rw [← pow_add_nat, ← pow_add_nat]; congr 1; have := fracBits_add_one hf; lia
     rw [e]
-    exact onGrid_natMul_lt hf (Nat.pow_lt_pow_right (by omega) (by rw [p_eq hf]; omega)) (by omega)
+    exact onGrid_natMul_lt hf (Nat.pow_lt_pow_right (by lia) (by rw [p_eq hf]; lia)) (by lia)
 
 /-- The canonical form of a positive grid point: `x = m · 2^quantumExp (log₂ x)` with
 `0 < m < 2^p`. -/
@@ -255,18 +255,18 @@ theorem OnGrid.canonical (hf : f.WF) {x : Rat} (h : OnGrid f x) (hx : 0 < x) :
   generalize hQ : f.quantumExp (Rat'.log2 x) = Q at hk
   have hk0 : 0 < k := by
     false_or_by_contra
-    have : (k : Rat) ≤ 0 := by exact_mod_cast (show k ≤ 0 by omega)
+    have : (k : Rat) ≤ 0 := by exact_mod_cast (show k ≤ 0 by lia)
     have := Rat.mul_le_mul_of_nonneg_right this (pow_nonneg Q)
     grind
-  refine ⟨k.toNat, ?_, by omega, ?_⟩
-  · rw [hk, ← Rat.intCast_natCast, Int.toNat_of_nonneg (by omega)]
+  refine ⟨k.toNat, ?_, by lia, ?_⟩
+  · rw [hk, ← Rat.intCast_natCast, Int.toNat_of_nonneg (by lia)]
   · have h2 := (Rat'.log2_spec hx).2
     have hQE : Rat'.log2 x + 1 ≤ Q + (f.p : Nat) := by
-      rw [← hQ]; unfold Format.quantumExp; have := fracBits_add_one hf; omega
+      rw [← hQ]; unfold Format.quantumExp; have := fracBits_add_one hf; lia
     have h3 : x < 2 ^ (Q + (f.p : Nat)) := by
       have := pow_le_pow_iff.mpr hQE; grind
     have e : x = ((k.toNat : Nat) : Rat) * 2 ^ Q := by
-      rw [hk, ← Rat.intCast_natCast, Int.toNat_of_nonneg (by omega)]
+      rw [hk, ← Rat.intCast_natCast, Int.toNat_of_nonneg (by lia)]
     rw [e] at h3
     exact (natMul_lt_pow Q).mp h3
 
@@ -288,12 +288,12 @@ theorem le_maxFiniteRat_of_onGrid (hf : f.WF) {x : Rat} (h : OnGrid f x) (hx : 0
   have hE := log2_le_of_lt_pow hx hlt
   have hQ : f.quantumExp (Rat'.log2 x) ≤ f.maxQuantumExp := by
     have := emin_le_emax hf
-    unfold Format.quantumExp Format.maxQuantumExp; omega
+    unfold Format.quantumExp Format.maxQuantumExp; lia
   rw [hm]; unfold Format.maxFiniteRat
   rw [pow_shift _ _ hQ, ← Rat.mul_assoc, mul_pow_le_iff, ← Rat.natCast_mul, Rat.natCast_le_natCast]
   have := Nat.one_le_two_pow (n := (f.maxQuantumExp - f.quantumExp (Rat'.log2 x)).toNat)
-  have : m ≤ 2 ^ f.p - 1 := by omega
-  exact Nat.le_trans this (Nat.le_mul_of_pos_right _ (by omega))
+  have : m ≤ 2 ^ f.p - 1 := by lia
+  exact Nat.le_trans this (Nat.le_mul_of_pos_right _ (by lia))
 
 /-! ## The cell of a positive rational -/
 
@@ -336,7 +336,7 @@ theorem lt_hi (hx : 0 < x) : x < hi f x := by
 
 theorem lo_nonneg : 0 ≤ lo f x := natMul_pow_nonneg _ _
 
-theorem hi_pos : 0 < hi f x := natMul_pow_pos (by omega) _
+theorem hi_pos : 0 < hi f x := natMul_pow_pos (by lia) _
 
 theorem hi_sub_lo : hi f x - lo f x = 2 ^ cellQ f x := by
   unfold hi lo; rw [Rat.natCast_add]; grind
@@ -348,7 +348,7 @@ theorem cellT_lt (hf : f.WF) (hx : 0 < x) : cellT f x < 2 ^ f.p := by
   have h1 := lo_le (f := f) hx
   have h2 := (Rat'.log2_spec hx).2
   have hQE : Rat'.log2 x + 1 ≤ cellQ f x + (f.p : Nat) := by
-    unfold cellQ Format.quantumExp; have := fracBits_add_one hf; omega
+    unfold cellQ Format.quantumExp; have := fracBits_add_one hf; lia
   have h3 := pow_le_pow_iff.mpr hQE
   have : lo f x < 2 ^ (cellQ f x + (f.p : Nat)) := by grind
   exact (natMul_lt_pow _).mp this
@@ -357,18 +357,18 @@ theorem cellT_ge (hx : 0 < x) (h : f.emin ≤ Rat'.log2 x) : 2 ^ f.fracBits ≤ 
   have h1 := lt_hi (f := f) hx
   have h2 := (Rat'.log2_spec hx).1
   have e : Rat'.log2 x = cellQ f x + (f.fracBits : Nat) := by
-    unfold cellQ; rw [quantumExp_of_le h]; omega
+    unfold cellQ; rw [quantumExp_of_le h]; lia
   rw [e] at h2
   have : (2 : Rat) ^ (cellQ f x + (f.fracBits : Nat)) < hi f x := by grind
   unfold hi at this
   have := (pow_lt_natMul _).mp this
-  omega
+  lia
 
 theorem cellT_lt_sub (hx : 0 < x) (h : Rat'.log2 x < f.emin) : cellT f x < 2 ^ f.fracBits := by
   have h1 := lo_le (f := f) hx
   have h2 := lt_pow_of_log2_lt hx h
   have e : f.emin = cellQ f x + (f.fracBits : Nat) := by
-    unfold cellQ; rw [quantumExp_of_lt h]; unfold Format.minQuantumExp; omega
+    unfold cellQ; rw [quantumExp_of_lt h]; unfold Format.minQuantumExp; lia
   rw [e] at h2
   exact (natMul_lt_pow (cellQ f x)).mp (by unfold lo at h1; grind)
 
@@ -386,7 +386,7 @@ theorem onGrid_lo (hf : f.WF) : OnGrid f (lo f x) := by
           have := Rat.floor_le (x / 2 ^ cellQ f x)
           have : ((x / 2 ^ cellQ f x).floor : Rat) ≤ 0 := by grind
           exact_mod_cast this
-        omega
+        lia
       rw [this]; exact Nat.zero_le _) (minQuantumExp_le _)
 
 theorem onGrid_hi (hf : f.WF) (hx : 0 < x) : OnGrid f (hi f x) :=
@@ -402,27 +402,27 @@ theorem le_lo_or_hi_le (hf : f.WF) (hx : 0 < x) {z : Rat} (hz : OnGrid f z) (hz0
     left
     have h1 : Rat'.log2 z < Rat'.log2 x := by
       false_or_by_contra
-      have := quantumExp_mono (f := f) (show Rat'.log2 x ≤ Rat'.log2 z by omega)
-      unfold cellQ at h; omega
+      have := quantumExp_mono (f := f) (show Rat'.log2 x ≤ Rat'.log2 z by lia)
+      unfold cellQ at h; lia
     have h2 : f.emin ≤ Rat'.log2 x := by
       false_or_by_contra
       have := minQuantumExp_le (f := f) (Rat'.log2 z)
-      have := quantumExp_of_lt (f := f) (E := Rat'.log2 x) (by omega)
-      unfold cellQ at h; omega
+      have := quantumExp_of_lt (f := f) (E := Rat'.log2 x) (by lia)
+      unfold cellQ at h; lia
     have h3 := lt_pow_of_log2_lt hz0 (E := Rat'.log2 x) h1
     have h4 := cellT_ge (f := f) hx h2
     have e : Rat'.log2 x = cellQ f x + (f.fracBits : Nat) := by
-      unfold cellQ; rw [quantumExp_of_le h2]; omega
+      unfold cellQ; rw [quantumExp_of_le h2]; lia
     rw [e] at h3
     have := (pow_le_natMul (cellQ f x)).mpr h4
     unfold lo; grind
   · rw [h] at hk
     rcases Nat.lt_or_ge (cellT f x) k with h' | h'
-    · right; unfold hi; rw [hk, mul_pow_le_iff, Rat.natCast_le_natCast]; omega
-    · left; unfold lo; rw [hk, mul_pow_le_iff, Rat.natCast_le_natCast]; omega
+    · right; unfold hi; rw [hk, mul_pow_le_iff, Rat.natCast_le_natCast]; lia
+    · left; unfold lo; rw [hk, mul_pow_le_iff, Rat.natCast_le_natCast]; lia
   · right
     have h1 : cellQ f x + (f.p : Nat) ≤ Rat'.log2 z := by
-      unfold cellQ Format.quantumExp at *; have := fracBits_add_one hf; omega
+      unfold cellQ Format.quantumExp at *; have := fracBits_add_one hf; lia
     have h2 := pow_le_of_le_log2 hz0 h1
     have : hi f x ≤ 2 ^ (cellQ f x + (f.p : Nat)) := (natMul_le_pow _).mpr hT
     grind
@@ -610,25 +610,25 @@ theorem canon_unique (hf : f.WF) {s m : Nat} {A B : Int} (h : (s : Rat) * 2 ^ A 
   rcases Int.lt_trichotomy A B with hlt | heq | hgt
   · have e := natMul_pow_eq_shift h (Int.le_of_lt hlt)
     have h2 : 2 ≤ 2 ^ (B - A).toNat := by
-      have := Nat.pow_le_pow_right (n := 2) (by omega) (show 1 ≤ (B - A).toNat by omega)
+      have := Nat.pow_le_pow_right (n := 2) (by lia) (show 1 ≤ (B - A).toNat by lia)
       simpa using this
-    have : 2 ^ f.fracBits ≤ m := by rcases hB' with h' | h' <;> omega
+    have : 2 ^ f.fracBits ≤ m := by rcases hB' with h' | h' <;> lia
     have : 2 * m ≤ s := by rw [e, Nat.mul_comm 2 m]; exact Nat.mul_le_mul_left m h2
-    omega
+    lia
   · subst heq
     rw [mul_pow_inj] at h
     exact ⟨by exact_mod_cast h, rfl⟩
   · have e := natMul_pow_eq_shift h.symm (Int.le_of_lt hgt)
     have h2 : 2 ≤ 2 ^ (A - B).toNat := by
-      have := Nat.pow_le_pow_right (n := 2) (by omega) (show 1 ≤ (A - B).toNat by omega)
+      have := Nat.pow_le_pow_right (n := 2) (by lia) (show 1 ≤ (A - B).toNat by lia)
       simpa using this
     have hs0 : 0 < s := by
       rcases Nat.eq_zero_or_pos s with h0 | h0
-      · subst h0; simp at e; omega
+      · subst h0; simp at e; lia
       · exact h0
-    have : 2 ^ f.fracBits ≤ s := by rcases hA' with h' | h' <;> omega
+    have : 2 ^ f.fracBits ≤ s := by rcases hA' with h' | h' <;> lia
     have : 2 * s ≤ m := by rw [e, Nat.mul_comm 2 s]; exact Nat.mul_le_mul_left s h2
-    omega
+    lia
 
 end Grid
 

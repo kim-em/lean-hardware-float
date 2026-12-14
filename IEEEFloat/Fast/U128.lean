@@ -30,16 +30,16 @@ theorem toNat_lt (v : U128) : v.toNat < 2 ^ 128 := by
   unfold toNat
   have := v.hi.toNat_lt; have := v.lo.toNat_lt
   have : v.hi.toNat * 2 ^ 64 + v.lo.toNat < (v.hi.toNat + 1) * 2 ^ 64 := by
-    rw [Nat.succ_mul]; omega
-  have := Nat.mul_le_mul_right (2 ^ 64) (show v.hi.toNat + 1 ≤ 2 ^ 64 by omega)
-  omega
+    rw [Nat.succ_mul]; lia
+  have := Nat.mul_le_mul_right (2 ^ 64) (show v.hi.toNat + 1 ≤ 2 ^ 64 by lia)
+  lia
 
 theorem lo_toNat_of_lt (v : U128) (h : v.toNat < 2 ^ 64) : v.lo.toNat = v.toNat := by
   unfold toNat at *
   have : v.hi.toNat = 0 := by
     false_or_by_contra; rename_i h'
-    have : 2 ^ 64 ≤ v.hi.toNat * 2 ^ 64 := Nat.le_mul_of_pos_left _ (by omega)
-    omega
+    have : 2 ^ 64 ≤ v.hi.toNat * 2 ^ 64 := Nat.le_mul_of_pos_left _ (by lia)
+    lia
   rw [this]; simp
 
 /-- Exact 64 × 64 → 128-bit product, by 32-bit halves. -/
@@ -93,7 +93,7 @@ theorem mul32_lt (a b : Nat) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) : a * b < 2 ^ 6
   have := Nat.mul_le_mul (Nat.le_of_lt_succ ha) (Nat.le_of_lt_succ hb)
   have : (2 ^ 32 - 1) * (2 ^ 32 - 1) < 2 ^ 64 := by decide
   have h2 : Nat.succ (2 ^ 32 - 1) = 2 ^ 32 := by decide
-  omega
+  lia
 
 theorem mul64_toNat (x y : UInt64) : (mul64 x y).toNat = x.toNat * y.toNat := by
   have hx := x.toNat_lt
@@ -133,8 +133,8 @@ theorem mul64_toNat (x y : UInt64) : (mul64 x y).toNat = x.toNat * y.toNat := by
     have a3 := Nat.mod_lt p10.toNat (show 0 < 2 ^ 32 by decide)
     have s1 : ((p00 >>> 32) + (p01 &&& (0xFFFFFFFF : UInt64))).toNat =
         p00.toNat / 2 ^ 32 + p01.toNat % 2 ^ 32 := by
-      rw [add_toNat_of_lt _ _ (by rw [shr32, mask32]; omega), shr32, mask32]
-    rw [add_toNat_of_lt _ _ (by rw [s1, mask32]; omega), s1, mask32]
+      rw [add_toNat_of_lt _ _ (by rw [shr32, mask32]; lia), shr32, mask32]
+    rw [add_toNat_of_lt _ _ (by rw [s1, mask32]; lia), s1, mask32]
   generalize (p00 >>> 32) + (p01 &&& (0xFFFFFFFF : UInt64)) + (p10 &&& (0xFFFFFFFF : UInt64)) = mid at hm ⊢
   rw [← hm] at hsplit
   have hlo : ((mid <<< 32) + (p00 &&& (0xFFFFFFFF : UInt64))).toNat = (mid.toNat % 2 ^ 32) * 2 ^ 32 + p00.toNat % 2 ^ 32 := by
@@ -146,24 +146,24 @@ theorem mul64_toNat (x y : UInt64) : (mul64 x y).toNat = x.toNat * y.toNat := by
     have := Nat.mod_lt p00.toNat (show 0 < 2 ^ 32 by decide)
     rw [add_toNat_of_lt, e, mask32]
     rw [e, mask32]
-    have : mid.toNat % 2 ^ 32 * 2 ^ 32 ≤ (2 ^ 32 - 1) * 2 ^ 32 := Nat.mul_le_mul_right _ (by omega)
-    omega
+    have : mid.toNat % 2 ^ 32 * 2 ^ 32 ≤ (2 ^ 32 - 1) * 2 ^ 32 := Nat.mul_le_mul_right _ (by lia)
+    lia
   rw [hlo]
   have hxy : x.toNat * y.toNat < 2 ^ 128 := by
-    have := Nat.mul_lt_mul_of_lt_of_le hx (Nat.le_of_lt hy) (by omega)
+    have := Nat.mul_lt_mul_of_lt_of_le hx (Nat.le_of_lt hy) (by lia)
     simpa using this
   have hH : p11.toNat + p01.toNat / 2 ^ 32 + p10.toNat / 2 ^ 32 + mid.toNat / 2 ^ 32 < 2 ^ 64 := by
     false_or_by_contra; rename_i h
     have := Nat.mul_le_mul_right (2 ^ 64) (Nat.le_of_not_lt h)
     have : (2 : Nat) ^ 64 * 2 ^ 64 = 2 ^ 128 := by decide
-    omega
+    lia
   have t1 : (p11 + (p01 >>> 32)).toNat = p11.toNat + p01.toNat / 2 ^ 32 := by
-    rw [add_toNat_of_lt _ _ (by rw [shr32]; omega), shr32]
+    rw [add_toNat_of_lt _ _ (by rw [shr32]; lia), shr32]
   have t2 : (p11 + (p01 >>> 32) + (p10 >>> 32)).toNat =
       p11.toNat + p01.toNat / 2 ^ 32 + p10.toNat / 2 ^ 32 := by
-    rw [add_toNat_of_lt _ _ (by rw [t1, shr32]; omega), t1, shr32]
-  rw [add_toNat_of_lt _ _ (by rw [t2, shr32]; omega), t2, shr32]
-  omega
+    rw [add_toNat_of_lt _ _ (by rw [t1, shr32]; lia), t1, shr32]
+  rw [add_toNat_of_lt _ _ (by rw [t2, shr32]; lia), t2, shr32]
+  lia
 
 theorem toNat_mk (h l : UInt64) : (U128.mk h l).toNat = h.toNat * 2 ^ 64 + l.toNat := rfl
 
@@ -182,21 +182,21 @@ theorem add_toNat (a b : U128) (h : a.toNat + b.toNat < 2 ^ 128) :
   rw [e128] at h
   by_cases hc : a.lo.toNat + b.lo.toNat < 2 ^ 64
   · have hlo : (a.lo + b.lo).toNat = a.lo.toNat + b.lo.toNat := add_toNat_of_lt _ _ hc
-    have : ¬ (a.lo + b.lo < a.lo) := by rw [UInt64.lt_iff_toNat_lt, hlo]; omega
+    have : ¬ (a.lo + b.lo < a.lo) := by rw [UInt64.lt_iff_toNat_lt, hlo]; lia
     simp only [this, ite_false, UInt64.add_zero, hlo]
     have hh : a.hi.toNat + b.hi.toNat < 2 ^ 64 := by
       false_or_by_contra; rename_i h'
       have := Nat.mul_le_mul_right (2 ^ 64) (Nat.le_of_not_lt h'); grind
     rw [add_toNat_of_lt _ _ hh]; grind
   · have hlo : (a.lo + b.lo).toNat = a.lo.toNat + b.lo.toNat - 2 ^ 64 := by
-      rw [UInt64.toNat_add]; omega
-    have : (a.lo + b.lo < a.lo) := by rw [UInt64.lt_iff_toNat_lt, hlo]; omega
+      rw [UInt64.toNat_add]; lia
+    have : (a.lo + b.lo < a.lo) := by rw [UInt64.lt_iff_toNat_lt, hlo]; generalize 2 ^ 64 = M at *; lia
     simp only [this, ite_true, hlo]
     have hh : a.hi.toNat + b.hi.toNat + 1 < 2 ^ 64 := by
       false_or_by_contra; rename_i h'
       have := Nat.mul_le_mul_right (2 ^ 64) (Nat.le_of_not_lt h'); grind
-    have h1 : (a.hi + b.hi).toNat = a.hi.toNat + b.hi.toNat := add_toNat_of_lt _ _ (by omega)
-    rw [add_toNat_of_lt _ _ (by rw [h1]; simp; omega), h1]; simp only [UInt64.toNat_one]; grind
+    have h1 : (a.hi + b.hi).toNat = a.hi.toNat + b.hi.toNat := add_toNat_of_lt _ _ (by lia)
+    rw [add_toNat_of_lt _ _ (by rw [h1]; simp; lia), h1]; simp only [UInt64.toNat_one]; grind
 
 @[inline] def sub (a b : U128) : U128 :=
   ⟨a.hi - b.hi - (if a.lo < b.lo then 1 else 0), a.lo - b.lo⟩
@@ -210,28 +210,28 @@ theorem sub_toNat (a b : U128) (h : b.toNat ≤ a.toNat) :
   · rw [UInt64.lt_iff_toNat_lt] at hc
     have hh : b.hi.toNat + 1 ≤ a.hi.toNat := by
       false_or_by_contra; rename_i h'
-      have := Nat.mul_le_mul_right (2 ^ 64) (show a.hi.toNat ≤ b.hi.toNat by omega); omega
+      have := Nat.mul_le_mul_right (2 ^ 64) (show a.hi.toNat ≤ b.hi.toNat by lia); lia
     have hlo : (a.lo - b.lo).toNat = a.lo.toNat + 2 ^ 64 - b.lo.toNat := by
-      rw [UInt64.toNat_sub]; omega
+      rw [UInt64.toNat_sub]; lia
     have h1 : (a.hi - b.hi).toNat = a.hi.toNat - b.hi.toNat :=
-      sub_toNat_of_le _ _ (by omega)
+      sub_toNat_of_le _ _ (by lia)
     simp only [show a.lo < b.lo from UInt64.lt_iff_toNat_lt.2 hc, ite_true]
-    rw [sub_toNat_of_le _ _ (by rw [h1]; simp; omega), h1, hlo]; simp only [UInt64.toNat_one]
+    rw [sub_toNat_of_le _ _ (by rw [h1]; simp; lia), h1, hlo]; simp only [UInt64.toNat_one]
     rw [Nat.sub_sub, Nat.sub_mul, Nat.add_mul, Nat.one_mul]
     have := Nat.mul_le_mul_right (2 ^ 64) hh
     rw [Nat.add_mul, Nat.one_mul] at this
-    omega
+    lia
   · rw [UInt64.lt_iff_toNat_lt] at hc
     have hh : b.hi.toNat ≤ a.hi.toNat := by
       false_or_by_contra; rename_i h'
-      have := Nat.mul_le_mul_right (2 ^ 64) (show a.hi.toNat + 1 ≤ b.hi.toNat by omega)
-      rw [Nat.add_mul, Nat.one_mul] at this; omega
-    have hlo : (a.lo - b.lo).toNat = a.lo.toNat - b.lo.toNat := sub_toNat_of_le _ _ (by omega)
+      have := Nat.mul_le_mul_right (2 ^ 64) (show a.hi.toNat + 1 ≤ b.hi.toNat by lia)
+      rw [Nat.add_mul, Nat.one_mul] at this; lia
+    have hlo : (a.lo - b.lo).toNat = a.lo.toNat - b.lo.toNat := sub_toNat_of_le _ _ (by lia)
     simp only [show ¬ a.lo < b.lo from fun h' => hc (UInt64.lt_iff_toNat_lt.1 h'), ite_false,
       UInt64.sub_zero]
     rw [sub_toNat_of_le _ _ hh, hlo, Nat.sub_mul]
     have := Nat.mul_le_mul_right (2 ^ 64) hh
-    omega
+    lia
 
 /-- `a ≤ b`. -/
 @[inline] def ble (a b : U128) : Bool := a.hi < b.hi || (a.hi == b.hi && a.lo ≤ b.lo)
@@ -241,15 +241,15 @@ theorem ble_eq (a b : U128) : ble a b = decide (a.toNat ≤ b.toNat) := by
   have := a.lo.toNat_lt; have := b.lo.toNat_lt
   rw [beq_toNat]
   by_cases h1 : a.hi.toNat < b.hi.toNat
-  · have := Nat.mul_le_mul_right (2 ^ 64) (show a.hi.toNat + 1 ≤ b.hi.toNat by omega)
+  · have := Nat.mul_le_mul_right (2 ^ 64) (show a.hi.toNat + 1 ≤ b.hi.toNat by lia)
     rw [Nat.add_mul, Nat.one_mul] at this
-    simp [UInt64.lt_iff_toNat_lt, h1]; omega
+    simp [UInt64.lt_iff_toNat_lt, h1]; lia
   · by_cases h2 : a.hi.toNat = b.hi.toNat
     · simp [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, h2]
-    · have := Nat.mul_le_mul_right (2 ^ 64) (show b.hi.toNat + 1 ≤ a.hi.toNat by omega)
+    · have := Nat.mul_le_mul_right (2 ^ 64) (show b.hi.toNat + 1 ≤ a.hi.toNat by lia)
       rw [Nat.add_mul, Nat.one_mul] at this
       rw [show (a.hi.toNat == b.hi.toNat) = false from beq_eq_false_iff_ne.2 h2]
-      simp [UInt64.lt_iff_toNat_lt, h1]; omega
+      simp [UInt64.lt_iff_toNat_lt, h1]; lia
 
 theorem isZero_eq (v : U128) : (v.hi == 0 && v.lo == 0) = decide (v.toNat = 0) := by
   unfold toNat
@@ -260,8 +260,8 @@ theorem isZero_eq (v : U128) : (v.hi == 0 && v.lo == 0) = decide (v.toNat = 0) :
     · simp [h2]
     · rw [show (v.lo.toNat == 0) = false from beq_eq_false_iff_ne.2 h2]; simp [h2]
   · rw [show (v.hi.toNat == 0) = false from beq_eq_false_iff_ne.2 h1]
-    have := Nat.le_mul_of_pos_left (2 ^ 64) (show 0 < v.hi.toNat by omega)
-    simp; omega
+    have := Nat.le_mul_of_pos_left (2 ^ 64) (show 0 < v.hi.toNat by lia)
+    simp; lia
 
 /-! ### Shifts -/
 
@@ -276,20 +276,20 @@ theorem shl1_toNat (v : U128) (h : v.toNat < 2 ^ 127) : (shl1 v).toNat = 2 * v.t
     false_or_by_contra; rename_i h'
     have := Nat.mul_le_mul_right (2 ^ 64) (Nat.le_of_not_lt h')
     have : (2 : Nat) ^ 63 * 2 ^ 64 = 2 ^ 127 := by decide
-    omega
+    lia
   have e1 : (v.hi <<< 1).toNat = 2 * v.hi.toNat := by
     rw [UInt64.toNat_shiftLeft]; show v.hi.toNat <<< 1 % 2 ^ 64 = _
-    rw [Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega)]; omega
+    rw [Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by lia)]; lia
   have e2 : (v.lo >>> 63).toNat = v.lo.toNat / 2 ^ 63 := by
     rw [UInt64.toNat_shiftRight]; show v.lo.toNat >>> 63 = _; rw [Nat.shiftRight_eq_div_pow]
   have e3 : (v.lo <<< 1).toNat = 2 * v.lo.toNat % 2 ^ 64 := by
     rw [UInt64.toNat_shiftLeft]; show v.lo.toNat <<< 1 % 2 ^ 64 = _
-    rw [Nat.shiftLeft_eq]; omega
-  have hq : v.lo.toNat / 2 ^ 63 < 2 := (Nat.div_lt_iff_lt_mul (by decide)).2 (by omega)
-  rw [add_toNat_of_lt _ _ (by rw [e1, e2]; omega), e1, e2, e3]
+    rw [Nat.shiftLeft_eq]; lia
+  have hq : v.lo.toNat / 2 ^ 63 < 2 := (Nat.div_lt_iff_lt_mul (by decide)).2 (by lia)
+  rw [add_toNat_of_lt _ _ (by rw [e1, e2]; lia), e1, e2, e3]
   have := Nat.div_add_mod v.lo.toNat (2 ^ 63)
   have := Nat.mod_lt v.lo.toNat (show 0 < 2 ^ 63 by decide)
-  omega
+  lia
 
 /-- `v / 2^d` for `d < 128`. -/
 @[inline] def shr (v : U128) (d : Nat) : U128 :=
@@ -308,7 +308,7 @@ theorem shr_nat (h l : Nat) (hl : l < 2 ^ 64) (d : Nat) (hd : d < 64) :
     l / 2 ^ d + h % 2 ^ d * 2 ^ (64 - d) < 2 ^ 64 ∧
     (h * 2 ^ 64 + l) % 2 ^ d = l % 2 ^ d := by
   have hP : 0 < 2 ^ d := Nat.two_pow_pos d
-  have e : (2 : Nat) ^ 64 = 2 ^ d * 2 ^ (64 - d) := by rw [← Nat.pow_add]; congr 1; omega
+  have e : (2 : Nat) ^ 64 = 2 ^ d * 2 ^ (64 - d) := by rw [← Nat.pow_add]; congr 1; lia
   have ea := Nat.div_add_mod h (2 ^ d)
   have eb := Nat.div_add_mod l (2 ^ d)
   have hb := Nat.mod_lt h hP
@@ -326,7 +326,7 @@ theorem shr_nat (h l : Nat) (hl : l < 2 ^ 64) (d : Nat) (hd : d < 64) :
   · have : (P * a + b) * (P * Q) + (P * c + r) = (a * (P * Q) + (c + b * Q)) * P + r := by grind
     rw [this, Nat.add_comm _ r, Nat.add_mul_div_right _ _ hP, Nat.div_eq_of_lt hr, Nat.zero_add]
   · have : b * Q + Q ≤ P * Q := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hb
-    omega
+    lia
   · have : (P * a + b) * (P * Q) + (P * c + r) = r + P * ((P * a + b) * Q + c) := by grind
     rw [this, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hr]
 
@@ -340,24 +340,24 @@ theorem shr_toNat (v : U128) (d : Nat) (hd : d < 128) : (shr v d).toNat = v.toNa
     split
     · rename_i h
       have hs : ∀ k : Nat, k < 64 → (k.toUInt64).toNat % 64 = k := fun k hk => by
-        rw [toNat_toUInt64_of_lt (by omega)]; exact Nat.mod_eq_of_lt hk
+        rw [toNat_toUInt64_of_lt (by lia)]; exact Nat.mod_eq_of_lt hk
       have e1 : (v.hi >>> d.toUInt64).toNat = v.hi.toNat / 2 ^ d := by
         rw [UInt64.toNat_shiftRight, hs d h, Nat.shiftRight_eq_div_pow]
       have e2 : (v.lo >>> d.toUInt64).toNat = v.lo.toNat / 2 ^ d := by
         rw [UInt64.toNat_shiftRight, hs d h, Nat.shiftRight_eq_div_pow]
       have e3 : (v.hi <<< (64 - d).toUInt64).toNat = v.hi.toNat % 2 ^ d * 2 ^ (64 - d) := by
-        rw [UInt64.toNat_shiftLeft, hs (64 - d) (by omega), Nat.shiftLeft_eq]
-        have e : (2 : Nat) ^ 64 = 2 ^ d * 2 ^ (64 - d) := by rw [← Nat.pow_add]; congr 1; omega
+        rw [UInt64.toNat_shiftLeft, hs (64 - d) (by lia), Nat.shiftLeft_eq]
+        have e : (2 : Nat) ^ 64 = 2 ^ d * 2 ^ (64 - d) := by rw [← Nat.pow_add]; congr 1; lia
         rw [e, Nat.mul_mod_mul_right]
       obtain ⟨n1, n2, -⟩ := shr_nat v.hi.toNat v.lo.toNat hl d h
       rw [toNat_mk, e1, add_toNat_of_lt _ _ (by rw [e2, e3]; exact n2), e2, e3]
       unfold toNat; rw [n1]
     · rename_i h
       have hs : ((d - 64).toUInt64).toNat % 64 = d - 64 := by
-        rw [toNat_toUInt64_of_lt (by omega)]; exact Nat.mod_eq_of_lt (by omega)
+        rw [toNat_toUInt64_of_lt (by lia)]; exact Nat.mod_eq_of_lt (by lia)
       rw [toNat_mk, UInt64.toNat_shiftRight, hs, Nat.shiftRight_eq_div_pow]
       unfold toNat
-      have e : (2 : Nat) ^ d = 2 ^ 64 * 2 ^ (d - 64) := by rw [← Nat.pow_add]; congr 1; omega
+      have e : (2 : Nat) ^ d = 2 ^ 64 * 2 ^ (d - 64) := by rw [← Nat.pow_add]; congr 1; lia
       have h64 : (v.hi.toNat * 2 ^ 64 + v.lo.toNat) / 2 ^ 64 = v.hi.toNat := by
         rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by decide), Nat.div_eq_of_lt hl, Nat.zero_add]
       rw [e, ← Nat.div_div_eq_div_mul, h64]; simp
@@ -379,8 +379,8 @@ theorem lowNZ_eq (v : U128) (d : Nat) (hd : d < 128) :
     rw [bne_zero, mask_toNat _ _ h]; unfold toNat; rw [n3]
     by_cases h' : v.lo.toNat % 2 ^ d = 0 <;> simp [h']
   · rename_i h
-    rw [bne_zero, bne_zero, mask_toNat _ _ (by omega)]
-    have e : (2 : Nat) ^ d = 2 ^ (d - 64) * 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; omega
+    rw [bne_zero, bne_zero, mask_toNat _ _ (by lia)]
+    have e : (2 : Nat) ^ d = 2 ^ (d - 64) * 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; lia
     have em : v.toNat % 2 ^ d = v.hi.toNat % 2 ^ (d - 64) * 2 ^ 64 + v.lo.toNat := by
       unfold toNat
       have ea := Nat.div_add_mod v.hi.toNat (2 ^ (d - 64))
@@ -393,8 +393,8 @@ theorem lowNZ_eq (v : U128) (d : Nat) (hd : d < 128) :
       generalize v.hi.toNat = H at *
       subst ea
       have hlt : r * 2 ^ 64 + l < P * 2 ^ 64 := by
-        have := Nat.mul_le_mul_right (2 ^ 64) (show r + 1 ≤ P by omega)
-        rw [Nat.add_mul, Nat.one_mul] at this; omega
+        have := Nat.mul_le_mul_right (2 ^ 64) (show r + 1 ≤ P by lia)
+        rw [Nat.add_mul, Nat.one_mul] at this; lia
       have : (P * q + r) * 2 ^ 64 + l = (r * 2 ^ 64 + l) + P * 2 ^ 64 * q := by grind
       rw [this, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hlt]
     rw [em]
@@ -406,7 +406,7 @@ theorem lowNZ_eq (v : U128) (d : Nat) (hd : d < 128) :
       · intro h'; rw [h', Nat.zero_mul]
     rw [Bool.eq_iff_iff]
     simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq, Nat.add_eq_zero_iff, hz]
-    omega
+    lia
 
 /-- Set the last bit if `s` (sticky into an even value). -/
 @[inline] def oddify (t : U128) (s : Bool) : U128 :=
@@ -418,11 +418,11 @@ theorem oddify_toNat (t : U128) (s : Bool) :
   have hm : (t.lo &&& 1).toNat = t.lo.toNat % 2 := by
     rw [UInt64.toNat_and]; exact Nat.and_two_pow_sub_one_eq_mod _ 1
   have hp : t.toNat % 2 = t.lo.toNat % 2 := by
-    unfold toNat; omega
+    unfold toNat; lia
   rw [beq_zero, hm, hp]
   have := t.lo.toNat_lt
   cases s <;> by_cases h : t.lo.toNat % 2 = 0 <;> simp [h]
-  · rw [toNat_mk, add_toNat_of_lt _ _ (by simp; omega)]; unfold toNat; simp; omega
+  · rw [toNat_mk, add_toNat_of_lt _ _ (by simp; lia)]; unfold toNat; simp; lia
 
 /-- Round to odd of `v / 2^d`, any `d`. -/
 @[inline] def shrSticky (v : U128) (d : Nat) : U128 :=
@@ -437,7 +437,7 @@ theorem shrSticky_toNat (v : U128) (d : Nat) : (shrSticky v d).toNat = rto v.toN
     rw [oddify_toNat, shr_toNat _ _ h, lowNZ_eq _ _ h]
     by_cases h' : v.toNat % 2 ^ d = 0 <;> simp [h']
   · rename_i h
-    have hlt : v.toNat < 2 ^ d := Nat.lt_of_lt_of_le v.toNat_lt (Nat.pow_le_pow_right (by decide) (by omega))
+    have hlt : v.toNat < 2 ^ d := Nat.lt_of_lt_of_le v.toNat_lt (Nat.pow_le_pow_right (by decide) (by lia))
     rw [Nat.div_eq_of_lt hlt, Nat.mod_eq_of_lt hlt, isZero_eq, toNat_mk]
     by_cases h' : v.toNat = 0 <;> simp [h']
 
@@ -455,11 +455,11 @@ theorem oddify_eq (t : U128) (s : Bool) : oddify t s = ⟨t.hi, t.lo ||| (if s t
       simp only [Bool.true_and, beq_self_eq_true, ite_true]
       congr 1
       apply UInt64.toNat_inj.1
-      rw [hor, h, add_toNat_of_lt _ _ (by simp; omega)]; rfl
+      rw [hor, h, add_toNat_of_lt _ _ (by simp; lia)]; rfl
     · rw [beq_zero, hm, show (t.lo.toNat % 2 == 0) = false from beq_eq_false_iff_ne.2 h]
       simp only [Bool.true_and, Bool.false_eq_true, ite_false, ite_true]
       show t = ⟨t.hi, t.lo ||| 1⟩
-      have : t.lo ||| 1 = t.lo := UInt64.toNat_inj.1 (by rw [hor]; omega)
+      have : t.lo ||| 1 = t.lo := UInt64.toNat_inj.1 (by rw [hor]; lia)
       rw [this]
 
 /-- `shrSticky` with the constructor outermost: once inlined, the fields
@@ -481,8 +481,8 @@ theorem shrStickyF_eq (v : U128) (d : Nat) : shrStickyF v d = shrSticky v d := b
     · simp [h0]
     · by_cases h64 : d < 64 <;> simp [h0, h64]
   · simp only [h, ite_false]
-    have h0 : d ≠ 0 := by omega
-    have h64 : ¬ d < 64 := by omega
+    have h0 : d ≠ 0 := by lia
+    have h64 : ¬ d < 64 := by lia
     simp only [h0, h64, ite_false, UInt64.zero_or]
     by_cases a : v.hi = 0 <;> by_cases b : v.lo = 0 <;> simp [a, b]
 
@@ -497,7 +497,7 @@ theorem log2_eq (v : U128) : log2 v = Nat.log2 v.toNat := by
   · simp [h, toNat, toNat_log2U]
   · simp only [h, beq_iff_eq, ite_false, toNat_log2U]
     have hn : v.toNat ≠ 0 := by
-      unfold toNat; have := Nat.le_mul_of_pos_left (2 ^ 64) (show 0 < v.hi.toNat by omega); omega
+      unfold toNat; have := Nat.le_mul_of_pos_left (2 ^ 64) (show 0 < v.hi.toNat by lia); lia
     symm; rw [Nat.log2_eq_iff hn]
     have h1 := Nat.log2_self_le h
     have h2 := @Nat.lt_log2_self v.hi.toNat
@@ -506,7 +506,7 @@ theorem log2_eq (v : U128) : log2 v = Nat.log2 v.toNat := by
     have a : 2 ^ (64 + Nat.log2 v.hi.toNat) = 2 ^ Nat.log2 v.hi.toNat * 2 ^ 64 := by
       rw [Nat.pow_add, Nat.mul_comm]
     have b : 2 ^ (64 + Nat.log2 v.hi.toNat + 1) = 2 ^ (Nat.log2 v.hi.toNat + 1) * 2 ^ 64 := by
-      rw [show 64 + Nat.log2 v.hi.toNat + 1 = (Nat.log2 v.hi.toNat + 1) + 64 by omega, Nat.pow_add]
+      rw [show 64 + Nat.log2 v.hi.toNat + 1 = (Nat.log2 v.hi.toNat + 1) + 64 by lia, Nat.pow_add]
     rw [a, b]
     constructor
     · exact Nat.le_trans (Nat.mul_le_mul_right (2 ^ 64) h1) (Nat.le_add_right _ _)

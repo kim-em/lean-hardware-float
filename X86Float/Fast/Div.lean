@@ -60,7 +60,7 @@ def divU (f : Format) (C : Consts) (rm : RoundingMode) (ua ub : UInt64) : UInt64
 theorem sig_pos {f : Format} {s : Bool} {be m : Nat} (h : be ≠ 0 ∨ m ≠ 0) :
     0 < (Value.finite s be m : Value f).sig := by
   have := Nat.two_pow_pos f.fracBits
-  unfold Value.sig; split <;> omega
+  unfold Value.sig; split <;> lia
 
 /-- The fast quotient, for finite nonzero operands, as `Ref` computes it. -/
 theorem divFin_spec {f : Format} (hf : Good f) (rm : RoundingMode) (a b : Bits f)

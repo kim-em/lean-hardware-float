@@ -112,11 +112,11 @@ theorem toIntU_eq (hf : Good f) (lo hi : Int) (hlo : -(2 ^ 64 : Int) < lo) (hhi 
     have hb : a.bexp ≠ 0 := by
       intro h0; rw [h0] at h; have := hf.e2; have := hf.p3
       unfold Format.bias Format.fracBits at h; simp at h
-      have : 2 ^ 1 ≤ 2 ^ (f.e - 1) := Nat.pow_le_pow_right (by decide) (by omega)
-      omega
+      have : 2 ^ 1 ≤ 2 ^ (f.e - 1) := Nat.pow_le_pow_right (by decide) (by lia)
+      lia
     simp only [Value.sig, hb, ite_false]
     have := Nat.two_pow_pos f.fracBits
-    omega
+    lia
   generalize (Value.finite a.sign a.bexp a.frac : Value f).sig = S at *
   generalize (Value.finite a.sign a.bexp a.frac : Value f).qexp = Q at *
   generalize a.sign = neg
@@ -128,10 +128,10 @@ theorem toIntU_eq (hf : Good f) (lo hi : Int) (hlo : -(2 ^ 64 : Int) < lo) (hhi 
       have : 2 ^ 64 ≤ S * 2 ^ Q.toNat := by
         have := Nat.pow_le_pow_right (n := 2) (by decide) h64
         have := Nat.mul_le_mul_right (2 ^ Q.toNat) hS1
-        omega
+        lia
       have : ((2 ^ 64 : Nat) : Int) ≤ ((S * 2 ^ Q.toNat : Nat) : Int) := by exact_mod_cast this
       have hc : ((2 ^ 64 : Nat) : Int) = 2 ^ 64 := by simp
-      cases neg <;> simp only [Bool.false_eq_true, ite_true, ite_false] <;> split <;> first | rfl | omega
+      cases neg <;> simp only [Bool.false_eq_true, ite_true, ite_false] <;> split <;> first | rfl | lia
     · simp only [h64, decide_false, Bool.false_eq_true, ite_false]
   · simp only [hq, decide_false, Bool.false_and, Bool.false_eq_true, ite_false, Nat.shiftRight_eq_div_pow]
 
@@ -160,7 +160,7 @@ theorem toRatU_eq (hf : Good f) (a : Bits f) : toRatU (Consts.of f) a.toNat.toUI
       ← Rat.zpow_natCast, Int.toNat_of_nonneg hq]
   · simp only [hq, ite_false]
     rw [Rat.mkRat_eq_div, hn, Rat.natCast_pow, show ((2 : Nat) : Rat) = 2 from rfl,
-      ← Rat.zpow_natCast, Int.toNat_of_nonneg (by omega), Rat.div_def, ← Rat.zpow_neg, Int.neg_neg]
+      ← Rat.zpow_natCast, Int.toNat_of_nonneg (by lia), Rat.div_def, ← Rat.zpow_neg, Int.neg_neg]
 
 end
 

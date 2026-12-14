@@ -249,13 +249,13 @@ theorem numeral_lt (b : Nat) (l : List Char) (h : ∀ c ∈ l, digitValue c < b)
     have : (digitValue c + 1) * b ^ l.length ≤ b ^ l.length * b := by
       rw [Nat.mul_comm (b ^ l.length)]; exact Nat.mul_le_mul_right _ h2
     rw [Nat.add_mul, Nat.one_mul] at this
-    omega
+    lia
 
 theorem pow_le_numeral (b : Nat) {c : Char} {l : List Char} (hc : digitValue c ≠ 0) :
     b ^ l.length ≤ numeral b (c :: l) := by
   rw [numeral_cons]
-  have : b ^ l.length ≤ digitValue c * b ^ l.length := Nat.le_mul_of_pos_left _ (by omega)
-  omega
+  have : b ^ l.length ≤ digitValue c * b ^ l.length := Nat.le_mul_of_pos_left _ (by lia)
+  lia
 
 theorem numeral_eq_zero_iff (b : Nat) (hb : 0 < b) (l : List Char) :
     numeral b l = 0 ↔ ∀ c ∈ l, digitValue c = 0 := by
@@ -267,12 +267,12 @@ theorem numeral_eq_zero_iff (b : Nat) (hb : 0 < b) (l : List Char) :
     constructor
     · intro h x hx
       simp only [List.mem_cons] at hx
-      have h1 : digitValue c * b ^ l.length = 0 := by omega
+      have h1 : digitValue c * b ^ l.length = 0 := by lia
       rcases hx with rfl | hx
       · rcases Nat.mul_eq_zero.mp h1 with h | h
         · exact h
-        · omega
-      · exact ih.mp (by omega) x hx
+        · lia
+      · exact ih.mp (by lia) x hx
     · intro h
       rw [h c (by simp), ih.mpr (fun x hx => h x (by simp [hx]))]; simp
 
@@ -306,16 +306,16 @@ theorem ten_pow_ne_zero (n : Nat) : 10 ^ n ≠ 0 := Nat.pos_iff_ne_zero.mp (Nat.
 theorem two_zpow_lowExp_le (D : Int) : (2 : Rat) ^ lowExp D ≤ (10 : Rat) ^ (D - 1) := by
   unfold lowExp
   split
-  · rw [show D - 1 = ((D - 1).toNat : Int) by omega, ten_zpow_natCast]
+  · rw [show D - 1 = ((D - 1).toNat : Int) by lia, ten_zpow_natCast]
     exact (natCast_bounds_log2 (ten_pow_ne_zero _)).1
   · have hb := (natCast_bounds_log2 (ten_pow_ne_zero (1 - D).toNat)).2
     generalize Nat.log2 (10 ^ (1 - D).toNat) = a at hb
     have hP : (0 : Rat) < ((10 ^ (1 - D).toNat : Nat) : Rat) := by exact_mod_cast Nat.pow_pos (by decide)
-    rw [show D - 1 = -(((1 - D).toNat : Nat) : Int) by omega, Rat.zpow_neg (10 : Rat), ten_zpow_natCast,
+    rw [show D - 1 = -(((1 - D).toNat : Nat) : Int) by lia, Rat.zpow_neg (10 : Rat), ten_zpow_natCast,
       show ((10 ^ (1 - D).toNat : Nat) : Rat)⁻¹ = 1 / ((10 ^ (1 - D).toNat : Nat) : Rat) by
         rw [Rat.div_def, Rat.one_mul], le_div_iff_mul_le hP]
     have := Rat.mul_le_mul_of_nonneg_left (Rat.le_of_lt hb) (Rat.le_of_lt (two_zpow_pos (-((a : Int) + 1))))
-    rw [← two_zpow_add, show -((a : Int) + 1) + ((a : Int) + 1) = 0 by omega] at this
+    rw [← two_zpow_add, show -((a : Int) + 1) + ((a : Int) + 1) = 0 by lia] at this
     exact this
 
 /-- Convert a decimal significand given as digits, folding the digits that
@@ -354,14 +354,14 @@ theorem decDigitsWith_eq {conv : (f : Format) → RoundingMode → Nat → Int �
 /-- The value of an `n`-digit significand is at least `10^(D-1)`. -/
 theorem dec_lower {m n : Nat} (e : Int) (h : 10 ^ (n - 1) ≤ m) (hn : 1 ≤ n) :
     (10 : Rat) ^ (e + n - 1) ≤ (m : Rat) * (10 : Rat) ^ e := by
-  rw [show e + (n : Int) - 1 = (((n - 1 : Nat) : Int)) + e by omega, ten_zpow_add, ten_zpow_natCast]
+  rw [show e + (n : Int) - 1 = (((n - 1 : Nat) : Int)) + e by lia, ten_zpow_add, ten_zpow_natCast]
   exact Rat.mul_le_mul_of_nonneg_right (Rat.natCast_le_natCast.mpr h) (Rat.le_of_lt (ten_zpow_pos e))
 
 /-- The tiny short cut: `m < 10^n`, `D = e + n ≤ 0` and `2^(p - emin) ≤ 10^(-D)`. -/
 theorem dec_tiny (f : Format) (rm : RoundingMode) (hf : f.WF) {m n : Nat} {e : Int} (hm0 : m ≠ 0)
     (hup : m < 10 ^ n) (hD : e + n ≤ 0) (h : 2 ^ tinyShift f ≤ 10 ^ (-(e + n)).toNat) :
     ofDecimal f rm m e = tinyBits f rm := by
-  have he : e = -((n + (-(e + n)).toNat : Nat) : Int) := by omega
+  have he : e = -((n + (-(e + n)).toNat : Nat) : Int) := by lia
   have hlt : m * 2 ^ tinyShift f < 10 ^ (n + (-(e + n)).toNat) := by
     rw [Nat.pow_add]
     calc m * 2 ^ tinyShift f < 10 ^ n * 2 ^ tinyShift f := Nat.mul_lt_mul_of_pos_right hup (Nat.two_pow_pos _)
@@ -387,17 +387,17 @@ theorem decDigits_eq (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int)
     · subst h; simp at hn19
     · simpa using pow_le_numeral 10 (l := l') hc
   have hup : numeral 10 l < 10 ^ l.length := numeral_lt 10 l hdig
-  have hn1 : 1 ≤ l.length := by omega
+  have hn1 : 1 ≤ l.length := by lia
   have hm0 : numeral 10 l ≠ 0 := by
-    have := Nat.pow_pos (n := l.length - 1) (show 0 < 10 by decide); omega
+    have := Nat.pow_pos (n := l.length - 1) (show 0 < 10 by decide); lia
   have hlow := dec_lower e hlead hn1
   split
   · -- overflow
     rename_i hov
     obtain ⟨hD, hov⟩ := hov
     refine (ofDecimal_of_huge f rm ?_).symm
-    obtain ⟨j, hj⟩ : ∃ j : Nat, (j : Int) = e + l.length - 1 := ⟨(e + l.length - 1).toNat, by omega⟩
-    apply Rat.le_trans (two_zpow_le_two_zpow (show f.emax + 1 ≤ ((3 * j : Nat) : Int) by omega))
+    obtain ⟨j, hj⟩ : ∃ j : Nat, (j : Int) = e + l.length - 1 := ⟨(e + l.length - 1).toNat, by lia⟩
+    apply Rat.le_trans (two_zpow_le_two_zpow (show f.emax + 1 ≤ ((3 * j : Nat) : Int) by lia))
     rw [two_zpow_natCast]
     rw [← hj, ten_zpow_natCast] at hlow
     exact Rat.le_trans (Rat.natCast_le_natCast.mpr (eight_pow_le_ten_pow j)) hlow
@@ -406,7 +406,7 @@ theorem decDigits_eq (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int)
     rename_i hti
     obtain ⟨hD, hti⟩ := hti
     refine (dec_tiny f rm hf hm0 hup hD ?_).symm
-    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by omega)) (eight_pow_le_ten_pow _)
+    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) (eight_pow_le_ten_pow _)
   split
   · -- tiny, exact test
     rename_i hti
@@ -415,13 +415,13 @@ theorem decDigits_eq (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int)
   · rfl
   rename_i hnK
   generalize hk : (e + (l.length : Int) - min 0 (lowExp (e + l.length) - f.p)).toNat = k
-  have hs : e + ((l.length - k : Nat) : Int) ≤ min 0 (lowExp (e + l.length) - f.p) := by omega
-  obtain ⟨t, ht⟩ : ∃ t : Nat, e = -(t : Int) := ⟨(-e).toNat, by omega⟩
-  have hrt : l.length - k ≤ t := by omega
+  have hs : e + ((l.length - k : Nat) : Int) ≤ min 0 (lowExp (e + l.length) - f.p) := by lia
+  obtain ⟨t, ht⟩ : ∃ t : Nat, e = -(t : Int) := ⟨(-e).toNat, by lia⟩
+  have hrt : l.length - k ≤ t := by lia
   have hdm := numeral_div_mod 10 l k hdig
   have hlow' : (2 : Rat) ^ (((l.length - k : Nat) : Int) - t + f.p) ≤ (numeral 10 l : Rat) * (10 : Rat) ^ (-(t : Int)) := by
     rw [← ht]
-    refine Rat.le_trans (two_zpow_le_two_zpow (show _ ≤ lowExp (e + l.length) by omega)) ?_
+    refine Rat.le_trans (two_zpow_le_two_zpow (show _ ≤ lowExp (e + l.length) by lia)) ?_
     refine Rat.le_trans (two_zpow_lowExp_le _) hlow
   split
   · rename_i hz
@@ -429,13 +429,13 @@ theorem decDigits_eq (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int)
       rw [hdm.2]
       exact (numeral_eq_zero_iff 10 (by decide) _).mpr (fun c hc => by simpa using List.all_eq_true.mp hz c hc)
     rw [ht, ofDecimal_drop_zeros f rm hlo, hdm.1]
-    congr 1; omega
+    congr 1; lia
   · rename_i hz
     have hlo : numeral 10 l % 10 ^ (l.length - k) ≠ 0 := by
       rw [hdm.2]; intro h0; apply hz
       exact List.all_eq_true.mpr (fun c hc => by simpa using (numeral_eq_zero_iff 10 (by decide) _).mp h0 c hc)
     rw [ht, ofDecimal_fold f rm hf hrt hlow' hlo, hdm.1]
-    congr 1; omega
+    congr 1; lia
 
 /-! ## Hexadecimal -/
 
@@ -451,7 +451,7 @@ theorem round_eq_of_nat_cell (f : Format) (rm : RoundingMode) (hp : 1 ≤ f.p) {
   have n1 : (hi / G) * G ≤ hi := Nat.div_mul_le_self hi G
   have n2 : hi + 1 ≤ (hi / G + 1) * G := by
     have := Nat.div_add_mod hi G; have := Nat.mod_lt hi hG
-    rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]; omega
+    rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]; lia
   have hW := two_zpow_pos w
   have cast_lt : ∀ X Y : Nat, X < Y → (X : Rat) * (2 : Rat) ^ w < (Y : Rat) * (2 : Rat) ^ w :=
     fun X Y h => (Rat.mul_lt_mul_right hW).mpr (Rat.natCast_lt_natCast.mpr h)
@@ -465,10 +465,10 @@ theorem round_eq_of_nat_cell (f : Format) (rm : RoundingMode) (hp : 1 ≤ f.p) {
     constructor
     · apply cast_lt
       have := Nat.mul_le_mul_right J n1
-      rw [Nat.mul_assoc] at this; omega
+      rw [Nat.mul_assoc] at this; lia
     · apply cast_lt
       have := Nat.mul_le_mul_right J n2
-      rw [Nat.mul_assoc] at this; omega
+      rw [Nat.mul_assoc] at this; lia
   obtain ⟨c1l, c1u⟩ := cell A₁ h1 h1'
   obtain ⟨c2l, c2u⟩ := cell A₂ h2 h2'
   rw [round_pos f rm, round_pos f rm ((A₂ : Rat) * _)]
@@ -489,16 +489,16 @@ theorem ofHex_fold (f : Format) (rm : RoundingMode) (hf : f.WF) {m c : Nat} (e :
     ofHex f rm m e = ofHex f rm (2 * (m / 2 ^ c) + 1) (e + c - 1) := by
   have hp := WF.one_le_p hf
   unfold ofHex roundBits
-  have hm0 : m ≠ 0 := by have := Nat.two_pow_pos (c + f.p); omega
+  have hm0 : m ≠ 0 := by have := Nat.two_pow_pos (c + f.p); lia
   -- both values in units of `2^(e-1)`
   have r1 : (m : Rat) * (2 : Rat) ^ e = ((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by
     have h2 := two_zpow_add 1 (e - 1)
-    rw [show (1 : Int) + (e - 1) = e by omega, Rat.zpow_one] at h2
+    rw [show (1 : Int) + (e - 1) = e by lia, Rat.zpow_one] at h2
     rw [h2, Rat.natCast_mul, show ((2 : Nat) : Rat) = 2 from rfl, ← Rat.mul_assoc, Rat.mul_comm (m : Rat) 2]
   have r2 : ((2 * (m / 2 ^ c) + 1 : Nat) : Rat) * (2 : Rat) ^ (e + c - 1) =
       (((2 * (m / 2 ^ c) + 1) * 2 ^ c : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by
     rw [Rat.natCast_mul (2 * (m / 2 ^ c) + 1), ← two_zpow_natCast, Rat.mul_assoc, ← two_zpow_add,
-      show (c : Int) + (e - 1) = e + c - 1 by omega]
+      show (c : Int) + (e - 1) = e + c - 1 by lia]
   rw [r1, r2]
   have ha : 0 < ((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by
     rw [← r1]; exact Rat.mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hm0) (two_zpow_pos e)
@@ -506,14 +506,14 @@ theorem ofHex_fold (f : Format) (rm : RoundingMode) (hf : f.WF) {m c : Nat} (e :
   generalize Rat'.log2 (((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1)) = E at l1 l2
   have hcE : (c : Int) + f.p + e ≤ E := by
     have : (2 : Rat) ^ ((c : Int) + f.p + e) ≤ ((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by
-      rw [← r1, show (c : Int) + f.p + e = ((c + f.p : Nat) : Int) + e by omega, two_zpow_add,
+      rw [← r1, show (c : Int) + f.p + e = ((c + f.p : Nat) : Int) + e by lia, two_zpow_add,
         two_zpow_natCast]
       exact Rat.mul_le_mul_of_nonneg_right (Rat.natCast_le_natCast.mpr hm) (Rat.le_of_lt (two_zpow_pos e))
-    have := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt this l2); omega
+    have := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt this l2); lia
   have hgrid : (2 : Rat) ^ (E - f.p) =
       ((2 ^ (E - f.p - c - e).toNat * 2 ^ (c + 1) : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by
     rw [Rat.natCast_mul, ← two_zpow_natCast, ← two_zpow_natCast, ← two_zpow_add, ← two_zpow_add]
-    congr 1; omega
+    congr 1; lia
   have hq := Nat.div_add_mod m (2 ^ c)
   have hr := Nat.mod_lt m (Nat.two_pow_pos c)
   have hc2 : 2 ^ (c + 1) = 2 ^ c * 2 := by rw [Nat.pow_succ]
@@ -560,20 +560,20 @@ theorem hexDigits_eq (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int)
   have h16 : ∀ j, 16 ^ j = 2 ^ (4 * j) := fun j => by rw [Nat.pow_mul]
   rw [h16] at hdm hlead
   have hm : 2 ^ (4 * (l.length - (f.p / 4 + 2)) + f.p) ≤ numeral 16 l :=
-    Nat.le_trans (Nat.pow_le_pow_right (by decide) (by omega)) hlead
+    Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) hlead
   split
   · rename_i hz
     have hlo : numeral 16 l % 2 ^ (4 * (l.length - (f.p / 4 + 2))) = 0 := by
       rw [hdm.2]
       exact (numeral_eq_zero_iff 16 (by decide) _).mpr (fun c hc => by simpa using List.all_eq_true.mp hz c hc)
     rw [ofHex_drop_zeros f rm e hlo, hdm.1]
-    congr 1; try omega
+    congr 1; try lia
   · rename_i hz
     have hlo : numeral 16 l % 2 ^ (4 * (l.length - (f.p / 4 + 2))) ≠ 0 := by
       rw [hdm.2]; intro h0; apply hz
       exact List.all_eq_true.mpr (fun c hc => by simpa using (numeral_eq_zero_iff 16 (by decide) _).mp h0 c hc)
     rw [ofHex_fold f rm hf e hm hlo, hdm.1]
-    congr 1; try omega
+    congr 1; try lia
 
 /-! ## Literals -/
 

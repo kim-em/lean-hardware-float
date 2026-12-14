@@ -62,7 +62,7 @@ theorem quietU_eq (hf : Good f) (a : Bits f) :
   apply BitVec.eq_of_toNat_eq
   have hq : Value.quietBit f < 2 ^ f.width := by
     unfold Value.quietBit Format.width
-    exact Nat.pow_lt_pow_right (by decide) (by omega)
+    exact Nat.pow_lt_pow_right (by decide) (by lia)
   rw [BitVec.toNat_or, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hq,
     UInt64.toNat_or, toU_toNat hf, qbitU_toNat hf]
   exact Nat.mod_eq_of_lt (Nat.or_lt_two_pow a.isLt hq)
@@ -75,19 +75,19 @@ theorem defNaNU_eq (hf : Good f) :
   have hi := infBits_lt hf
   have h2 := hf.two_pow_e_fb
   have hql : Value.quietBit f < 2 ^ f.fracBits := by
-    unfold Value.quietBit; exact Nat.pow_lt_pow_right (by decide) (by have := hf.p3; unfold Format.fracBits; omega)
+    unfold Value.quietBit; exact Nat.pow_lt_pow_right (by decide) (by have := hf.p3; unfold Format.fracBits; lia)
   congr 1
   rw [add_toNat_of_lt, add_toNat_of_lt, signBit_toNat hf, infBits_toNat hf, hq]
   · simp [Format.maxBExp]
-  · rw [signBit_toNat hf, infBits_toNat hf]; omega
+  · rw [signBit_toNat hf, infBits_toNat hf]; lia
   · rw [add_toNat_of_lt, signBit_toNat hf, infBits_toNat hf, hq]
     · have : (2 ^ f.e - 1) * 2 ^ f.fracBits + Value.quietBit f < 2 ^ (f.e + f.fracBits) := by
         rw [Nat.pow_add, Nat.sub_mul, Nat.one_mul]
         have : 2 ^ f.fracBits ≤ 2 ^ f.e * 2 ^ f.fracBits :=
           Nat.le_mul_of_pos_left _ (Nat.two_pow_pos _)
-        omega
-      omega
-    · rw [signBit_toNat hf, infBits_toNat hf]; omega
+        lia
+      lia
+    · rw [signBit_toNat hf, infBits_toNat hf]; lia
 
 theorem invalid_eq (hf : Good f) :
     (BitVec.ofNat f.width (defNaNU (Consts.of f)).toNat, ({ invalid := true } : Flags)) = NaN.invalid f := by

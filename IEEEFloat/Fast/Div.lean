@@ -118,33 +118,33 @@ theorem divLoop_spec (Y : UInt64) (hY : 0 < Y.toNat) (hY53 : Y.toNat < 2 ^ 53) :
     have hmono : N * 2 ^ 10 / Y.toNat ≤ N * 2 ^ (10 * (n + 1)) / Y.toNat := by
       apply Nat.div_le_div_right
       apply Nat.mul_le_mul_left
-      exact Nat.pow_le_pow_right (by decide) (by omega)
+      exact Nat.pow_le_pow_right (by decide) (by lia)
     have ⟨s1, s2⟩ := div_step N Y.toNat hY
     have h64 : (2 : Nat) ^ 63 < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by decide)
     have hrs : (r <<< 10).toNat = N % Y.toNat * 2 ^ 10 :=
       shl10 r (by rw [hr]; have : N % Y.toNat * 2 ^ 10 < 2 ^ 53 * 2 ^ 10 :=
-        Nat.mul_lt_mul_of_pos_right (by omega) (by decide)
+        Nat.mul_lt_mul_of_pos_right (by lia) (by decide)
                   have : (2 : Nat) ^ 53 * 2 ^ 10 = 2 ^ 63 := by decide
-                  omega) |>.trans (by rw [hr])
+                  lia) |>.trans (by rw [hr])
     have hqs : (q <<< 10).toNat = N / Y.toNat * 2 ^ 10 :=
       shl10 q (by
         rw [hq]
         have e0 := Nat.zero_le (N % Y.toNat * 2 ^ 10 / Y.toNat)
-        have : N / Y.toNat * 2 ^ 10 ≤ N * 2 ^ 10 / Y.toNat := by omega
+        have : N / Y.toNat * 2 ^ 10 ≤ N * 2 ^ 10 / Y.toNat := by lia
         have : (2 : Nat) ^ 61 < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by decide)
-        omega) |>.trans (by rw [hq])
+        lia) |>.trans (by rw [hq])
     have hd : ((r <<< 10) / Y).toNat = N % Y.toNat * 2 ^ 10 / Y.toNat := by
       rw [UInt64.toNat_div, hrs]
     have hbd : (q <<< 10).toNat + ((r <<< 10) / Y).toNat < 2 ^ 64 := by
       rw [hqs, hd, s1]
       have : (2 : Nat) ^ 61 < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by decide)
-      omega
+      lia
     have hq' : ((q <<< 10) + (r <<< 10) / Y).toNat = N * 2 ^ 10 / Y.toNat := by
       rw [add_toNat_of_lt _ _ hbd, hqs, hd, s1]
     have hr'' : ((r <<< 10) % Y).toNat = N * 2 ^ 10 % Y.toNat := by
       rw [UInt64.toNat_mod, hrs, s2]
     have e : N * 2 ^ 10 * 2 ^ (10 * n) = N * 2 ^ (10 * (n + 1)) := by
-      rw [Nat.mul_assoc, ← Nat.pow_add]; congr 2; omega
+      rw [Nat.mul_assoc, ← Nat.pow_add]; congr 2; lia
     have := ih (N * 2 ^ 10) _ _ hq' hr'' (by rw [e]; exact hb)
     simp only [divLoop]
     rw [e] at this; exact this
@@ -159,18 +159,18 @@ theorem shl_norm (s : UInt64) (hs : 0 < s.toNat) (hs53 : s.toNat < 2 ^ 53) :
   have hl : (log2U s).toNat = Nat.log2 s.toNat := toNat_log2U s
   generalize Nat.log2 s.toNat = L at hL1 hL2 hL hl
   have hsub : ((52 : UInt64) - log2U s).toNat = 52 - L := by
-    rw [sub_toNat_of_le _ _ (by simp; omega), hl]; rfl
+    rw [sub_toNat_of_le _ _ (by simp; lia), hl]; rfl
   have b1 : 2 ^ 52 ≤ s.toNat * 2 ^ (52 - L) := by
-    calc 2 ^ 52 = 2 ^ L * 2 ^ (52 - L) := by rw [← Nat.pow_add]; congr 1; omega
+    calc 2 ^ 52 = 2 ^ L * 2 ^ (52 - L) := by rw [← Nat.pow_add]; congr 1; lia
       _ ≤ _ := Nat.mul_le_mul_right _ hL1
   have b2 : s.toNat * 2 ^ (52 - L) < 2 ^ 53 := by
     calc s.toNat * 2 ^ (52 - L) < 2 ^ (L + 1) * 2 ^ (52 - L) :=
           Nat.mul_lt_mul_of_pos_right hL2 (Nat.two_pow_pos _)
-      _ = 2 ^ 53 := by rw [← Nat.pow_add]; congr 1; omega
+      _ = 2 ^ 53 := by rw [← Nat.pow_add]; congr 1; lia
   refine ⟨?_, b1, b2⟩
   have h64 : (2 : Nat) ^ 53 < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by decide)
-  rw [UInt64.toNat_shiftLeft, hsub, Nat.mod_eq_of_lt (show 52 - L < 64 by omega), Nat.shiftLeft_eq,
-    Nat.mod_eq_of_lt (show s.toNat * 2 ^ (52 - L) < 2 ^ 64 by omega)]
+  rw [UInt64.toNat_shiftLeft, hsub, Nat.mod_eq_of_lt (show 52 - L < 64 by lia), Nat.shiftLeft_eq,
+    Nat.mod_eq_of_lt (show s.toNat * 2 ^ (52 - L) < 2 ^ 64 by lia)]
 
 /-- The quotient with its sticky bit is the round-to-odd of `X · 2^60 / Y`. -/
 theorem div_quot (X Y : UInt64) (hX1 : 2 ^ 52 ≤ X.toNat) (hX2 : X.toNat < 2 ^ 53)
@@ -179,10 +179,10 @@ theorem div_quot (X Y : UInt64) (hX1 : 2 ^ 52 ≤ X.toNat) (hX2 : X.toNat < 2 ^ 
     let c := if qr.2 != 0 && qr.1 % 2 == 0 then qr.1 + 1 else qr.1
     c.toNat = rto (X.toNat * 2 ^ 60) Y.toNat ∧ 2 ^ 59 ≤ c.toNat ∧ c.toNat < 2 ^ 63 := by
   intro qr c
-  have hY : 0 < Y.toNat := by omega
+  have hY : 0 < Y.toNat := by lia
   have hlo : 2 ^ 59 ≤ X.toNat * 2 ^ 60 / Y.toNat := by
     rw [Nat.le_div_iff_mul_le hY]
-    calc 2 ^ 59 * Y.toNat ≤ 2 ^ 59 * 2 ^ 53 := Nat.mul_le_mul_left _ (by omega)
+    calc 2 ^ 59 * Y.toNat ≤ 2 ^ 59 * 2 ^ 53 := Nat.mul_le_mul_left _ (by lia)
       _ = 2 ^ 52 * 2 ^ 60 := by decide
       _ ≤ _ := Nat.mul_le_mul_right _ hX1
   have hhi : X.toNat * 2 ^ 60 / Y.toNat < 2 ^ 61 := by
@@ -206,13 +206,13 @@ theorem div_quot (X Y : UInt64) (hX1 : 2 ^ 52 ≤ X.toNat) (hX2 : X.toNat < 2 ^ 
     by_cases hr : R = 0
     · simp [hr, h1]
     · by_cases hq : Q % 2 = 1
-      · have : (Q % 2 == 0) = false := by simp; omega
+      · have : (Q % 2 == 0) = false := by simp; lia
         simp [hr, hq, this, h1]
-      · have : (Q % 2 == 0) = true := by simp; omega
+      · have : (Q % 2 == 0) = true := by simp; lia
         have hr' : (R != 0) = true := by simp [hr]
-        rw [hr', this, Bool.and_self, if_pos rfl, if_neg (by omega), add_toNat_of_lt, h1] <;>
-          simp [h1] <;> omega
-  refine ⟨hc, ?_, ?_⟩ <;> rw [hc, rto_eq] <;> split <;> omega
+        rw [hr', this, Bool.and_self, if_pos rfl, if_neg (by lia), add_toNat_of_lt, h1] <;>
+          simp [h1] <;> lia
+  refine ⟨hc, ?_, ?_⟩ <;> rw [hc, rto_eq] <;> split <;> lia
 
 /-! ## Correctness -/
 
@@ -257,8 +257,8 @@ theorem divFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
   rw [← hsa, ← hsb]
   rw [← hsa] at hxs; rw [← hsb] at hys
   have h53 : 2 ^ f.p ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) hf.p53
-  obtain ⟨hXe, hX1, hX2⟩ := shl_norm sa hxs (by omega)
-  obtain ⟨hYe, hY1, hY2⟩ := shl_norm sb hys (by omega)
+  obtain ⟨hXe, hX1, hX2⟩ := shl_norm sa hxs (by lia)
+  obtain ⟨hYe, hY1, hY2⟩ := shl_norm sb hys (by lia)
   obtain ⟨hc, hc1, hc2⟩ := div_quot _ _ (hXe ▸ hX1) (hXe ▸ hX2) (hYe ▸ hY1) (hYe ▸ hY2)
   have hcd : divSig sa sb = (let X := sa <<< (52 - log2U sa)
       let Y := sb <<< (52 - log2U sb)
@@ -274,22 +274,22 @@ theorem divFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
   have hcr : c.toNat = rtoAt sa.toNat sb.toNat
       (qa - qb - (qa - ((52 - La : Nat) : Int) - (qb - ((52 - Lb : Nat) : Int)) - 60)) := by
     rw [hc]; unfold rtoAt
-    apply rto_ratio (by omega) (scale_den_pos _ _ _ hys)
+    apply rto_ratio (by lia) (scale_den_pos _ _ _ hys)
     rw [scale_eq]
     have et : qa - qb - (qa - ((52 - La : Nat) : Int) - (qb - ((52 - Lb : Nat) : Int)) - 60) =
-        ((60 + (52 - La) - (52 - Lb) : Nat) : Int) := by omega
+        ((60 + (52 - La) - (52 - Lb) : Nat) : Int) := by lia
     rw [et]
     simp only [Int.toNat_natCast, Int.toNat_neg_natCast, Nat.pow_zero, Nat.mul_one]
     have ep : 2 ^ (52 - La) * 2 ^ 60 = 2 ^ (60 + (52 - La) - (52 - Lb)) * 2 ^ (52 - Lb) := by
       rw [← Nat.pow_add, ← Nat.pow_add,
-        show 52 - La + 60 = 60 + (52 - La) - (52 - Lb) + (52 - Lb) by omega]
+        show 52 - La + 60 = 60 + (52 - La) - (52 - Lb) + (52 - Lb) by lia]
     calc sa.toNat * 2 ^ (52 - La) * 2 ^ 60 * sb.toNat
         = sa.toNat * sb.toNat * (2 ^ (52 - La) * 2 ^ 60) := by grind
       _ = sa.toNat * sb.toNat * (2 ^ (60 + (52 - La) - (52 - Lb)) * 2 ^ (52 - Lb)) := by rw [ep]
       _ = _ := by grind
-  rw [roundBitsP_of_rto P f rm _ sa.toNat sb.toNat c.toNat _ _ hys (by have := hf.p3; omega) hcr
-    (Or.inl (Nat.le_trans (Nat.pow_le_pow_right (by decide) (by have := hf.p53; omega)) hc1)),
-    ← roundCoreWith_eqP P f hf rm _ c _ (by omega) hc2]
+  rw [roundBitsP_of_rto P f rm _ sa.toNat sb.toNat c.toNat _ _ hys (by have := hf.p3; lia) hcr
+    (Or.inl (Nat.le_trans (Nat.pow_le_pow_right (by decide) (by have := hf.p53; lia)) hc1)),
+    ← roundCoreWith_eqP P f hf rm _ c _ (by lia) hc2]
 
 /-- **Division under any policy with lawful NaN rules**: `divUP` is
 `Ref.div P`. -/

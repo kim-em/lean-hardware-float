@@ -86,7 +86,7 @@ def numeralChunks (b : Nat) (acc : Nat) (ds : List Char) : Nat :=
     let ck := (c :: cs).take 15
     numeralChunks b (acc * b ^ ck.length + numeral b ck) ((c :: cs).drop 15)
 termination_by ds.length
-decreasing_by simp only [List.length_drop, List.length_cons]; omega
+decreasing_by simp only [List.length_drop, List.length_cons]; lia
 
 theorem numeralChunks_eq (b acc : Nat) (ds : List Char) :
     numeralChunks b acc ds = acc * b ^ ds.length + numeral b ds := by
@@ -97,7 +97,7 @@ theorem numeralChunks_eq (b acc : Nat) (ds : List Char) :
     have h1 := numeral_append b ((c :: cs).take 15) ((c :: cs).drop 15)
     rw [List.take_append_drop] at h1
     have h2 : (c :: cs).length = ((c :: cs).take 15).length + ((c :: cs).drop 15).length := by
-      simp only [List.length_take, List.length_drop, List.length_cons]; omega
+      simp only [List.length_take, List.length_drop, List.length_cons]; lia
     show (acc * b ^ ((c :: cs).take 15).length + numeral b ((c :: cs).take 15)) * _ + _ = _
     rw [h1, h2, Nat.pow_add, Nat.add_mul, Nat.mul_assoc, Nat.add_assoc]
 
@@ -110,7 +110,7 @@ def numeralFast (b : Nat) (ds : List Char) : Nat :=
     let k := ds.length / 2
     numeralFast b (ds.take k) * b ^ (ds.length - k) + numeralFast b (ds.drop k)
 termination_by ds.length
-decreasing_by all_goals simp only [List.length_take, List.length_drop]; omega
+decreasing_by all_goals simp only [List.length_take, List.length_drop]; lia
 
 theorem numeralFast_eq (b : Nat) (ds : List Char) : numeralFast b ds = numeral b ds := by
   induction ds using numeralFast.induct with

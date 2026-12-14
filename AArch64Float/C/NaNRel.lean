@@ -50,22 +50,22 @@ theorem isNaN_neg (a : Bits f) : (IEEEFloat.Spec.neg f a).isNaN = a.isNaN := by
     intro i
     unfold Bits.signMask
     rw [BitVec.getLsbD_ofNat, Nat.testBit_two_pow]
-    have : f.e + f.fracBits < f.width := by unfold Format.width; omega
+    have : f.e + f.fracBits < f.width := by unfold Format.width; lia
     by_cases h : i = f.e + f.fracBits
     · subst h; simp [this]
-    · simp [h]; omega
+    · simp [h]; lia
   have hfr : (IEEEFloat.Spec.neg f a).frac = a.frac := by
     apply Nat.eq_of_testBit_eq; intro i
     rw [testBit_frac, testBit_frac, IEEEFloat.Spec.neg, BitVec.getLsbD_xor, hs]
     by_cases h : i < f.fracBits
-    · have : ¬ (i = f.e + f.fracBits) := by omega
+    · have : ¬ (i = f.e + f.fracBits) := by lia
       simp [this]
     · simp [h]
   have hbe : (IEEEFloat.Spec.neg f a).bexp = a.bexp := by
     apply Nat.eq_of_testBit_eq; intro i
     rw [testBit_bexp, testBit_bexp, IEEEFloat.Spec.neg, BitVec.getLsbD_xor, hs]
     by_cases h : i < f.e
-    · have : ¬ (i = f.e) := by omega
+    · have : ¬ (i = f.e) := by lia
       simp [this]
     · simp [h]
   cases h1 : a.isNaN
@@ -83,24 +83,24 @@ theorem isNaN_abs (a : Bits f) : (IEEEFloat.Spec.abs f a).isNaN = a.isNaN := by
     intro i
     unfold Bits.signMask
     rw [BitVec.getLsbD_ofNat, Nat.testBit_two_pow]
-    have : f.e + f.fracBits < f.width := by unfold Format.width; omega
+    have : f.e + f.fracBits < f.width := by unfold Format.width; lia
     by_cases h : i = f.e + f.fracBits
     · subst h; simp [this]
-    · simp [h]; omega
+    · simp [h]; lia
   have hfr : (IEEEFloat.Spec.abs f a).frac = a.frac := by
     apply Nat.eq_of_testBit_eq; intro i
     rw [testBit_frac, testBit_frac, IEEEFloat.Spec.abs, BitVec.getLsbD_and, BitVec.getLsbD_not, hs]
     by_cases h : i < f.fracBits
-    · have : ¬ (i = f.e + f.fracBits) := by omega
-      have : i < f.width := by unfold Format.width; omega
+    · have : ¬ (i = f.e + f.fracBits) := by lia
+      have : i < f.width := by unfold Format.width; lia
       simp [*]
     · simp [h]
   have hbe : (IEEEFloat.Spec.abs f a).bexp = a.bexp := by
     apply Nat.eq_of_testBit_eq; intro i
     rw [testBit_bexp, testBit_bexp, IEEEFloat.Spec.abs, BitVec.getLsbD_and, BitVec.getLsbD_not, hs]
     by_cases h : i < f.e
-    · have : ¬ (i = f.e) := by omega
-      have : i + f.fracBits < f.width := by unfold Format.width; omega
+    · have : ¬ (i = f.e) := by lia
+      have : i + f.fracBits < f.width := by unfold Format.width; lia
       simp [*]
     · simp [h]
   cases h1 : a.isNaN

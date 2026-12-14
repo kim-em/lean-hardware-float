@@ -121,17 +121,17 @@ theorem parseNatDigits_natChars (n : Nat) : parseNatDigits (natChars 10 n) = som
   have hl := length_digitsW 10 (numDigits 10 n) n
   have h1 := numDigits_pos (b := 10) (by decide) n
   have hne : digitsW 10 (numDigits 10 n) n ≠ [] := by
-    intro h; rw [h] at hl; simp at hl; omega
+    intro h; rw [h] at hl; simp at hl; lia
   simp [hne, ofDigits_natChars_aux (b := 10) (by decide)]
 
 theorem parseExp_expChars (e : Int) : parseExp (expChars e) = some e := by
   by_cases h : e < 0
   · simp only [expChars, h, ite_true, parseExp]
     simp only [parseNatDigits_natChars]
-    simp; omega
+    simp; lia
   · simp only [expChars, h, ite_false, parseExp]
     simp only [parseNatDigits_natChars]
-    simp; omega
+    simp; lia
 
 theorem noDigitStart_p (r : List Char) : NoDigitStart 16 ('p' :: r) := by
   show charVal 16 'p' = none
@@ -187,11 +187,11 @@ theorem strip16_spec (k D : Nat) :
     split
     · rename_i h
       obtain ⟨a1, a2, a3⟩ := ih (D / 16)
-      refine ⟨by omega, ?_, fun hD => a3 ?_⟩
-      · rw [show k + 1 - (strip16 k (D / 16)).2 = (k - (strip16 k (D / 16)).2) + 1 by omega,
+      refine ⟨by lia, ?_, fun hD => a3 ?_⟩
+      · rw [show k + 1 - (strip16 k (D / 16)).2 = (k - (strip16 k (D / 16)).2) + 1 by lia,
           Nat.pow_succ, ← Nat.mul_assoc, a2]
-        omega
-      · rw [Nat.pow_succ] at hD; omega
+        lia
+      · rw [Nat.pow_succ] at hD; lia
     · simp
 
 /-- The hex-float syntax of a finite bit pattern. -/
@@ -223,7 +223,7 @@ theorem toHexNum_frac_value {f : Format} (b : Bits f) :
   generalize strip16 (hexWidth f) (b.frac * 2 ^ hexShift f) = r at a1 a2 a3
   obtain ⟨D, n⟩ := r
   simp only at a1 a2 a3 ⊢
-  have hw : 4 * hexWidth f = f.fracBits + hexShift f := by unfold hexShift hexWidth; omega
+  have hw : 4 * hexWidth f = f.fracBits + hexShift f := by unfold hexShift hexWidth; lia
   have h16 : ∀ k, 16 ^ k = 2 ^ (4 * k) := fun k => by rw [Nat.pow_mul]
   have hlt : b.frac * 2 ^ hexShift f < 16 ^ hexWidth f := by
     rw [h16, hw, Nat.pow_add]
@@ -235,7 +235,7 @@ theorem toHexNum_frac_value {f : Format} (b : Bits f) :
   have e1 : D * 2 ^ f.fracBits * 16 ^ hexWidth f * 2 ^ hexShift f =
       b.frac * 16 ^ n * 16 ^ hexWidth f * 2 ^ hexShift f := by
     have : 16 ^ hexWidth f = 16 ^ (hexWidth f - n) * 16 ^ n := by
-      rw [← Nat.pow_add]; congr 1; omega
+      rw [← Nat.pow_add]; congr 1; lia
     calc D * 2 ^ f.fracBits * 16 ^ hexWidth f * 2 ^ hexShift f
         = D * 16 ^ (hexWidth f - n) * 16 ^ n * (2 ^ f.fracBits * 2 ^ hexShift f) := by
           rw [this]; simp only [Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm]
@@ -265,7 +265,7 @@ theorem toHexNum_magnitude {f : Format} (b : Bits f) (hfin : b.bexp ≠ f.maxBEx
     · simp [hm, Rat.div_def]; exact Rat.add_zero 0
     · simp only [hm, ite_false, Nat.zero_max]
       have e := two_zpow_add_nat (f.emin - f.fracBits) f.fracBits
-      rw [show f.emin - (f.fracBits : Int) + (f.fracBits : Nat) = f.emin by omega] at e
+      rw [show f.emin - (f.fracBits : Int) + (f.fracBits : Nat) = f.emin by lia] at e
       rw [e, show ((1 : Nat) : Int) - f.bias - f.fracBits = f.emin - f.fracBits from rfl]
       generalize (2 : Rat) ^ (f.emin - f.fracBits) = X
       generalize ((2 ^ f.fracBits : Nat) : Rat) = P at hP hP' ⊢
@@ -273,8 +273,8 @@ theorem toHexNum_magnitude {f : Format} (b : Bits f) (hfin : b.bexp ≠ f.maxBEx
   · simp only [h0, ite_false]
     have e := two_zpow_add_nat ((b.bexp : Int) - f.bias - f.fracBits) f.fracBits
     rw [show (b.bexp : Int) - f.bias - f.fracBits + (f.fracBits : Nat) = (b.bexp : Int) - f.bias
-      by omega] at e
-    rw [e, show ((max b.bexp 1 : Nat) : Int) = b.bexp by omega, Rat.natCast_add]
+      by lia] at e
+    rw [e, show ((max b.bexp 1 : Nat) : Int) = b.bexp by lia, Rat.natCast_add]
     generalize (2 : Rat) ^ ((b.bexp : Int) - f.bias - f.fracBits) = X
     generalize ((2 ^ f.fracBits : Nat) : Rat) = P at hP hP' ⊢
     grind
@@ -332,8 +332,8 @@ theorem roundBits_toHexNum_value {f : Format} (hf : f.WF) (b : Bits f) (hfin : b
       simp only [Value.sig] at this
       have hP := Nat.two_pow_pos f.fracBits
       split at this
-      · omega
-      · omega
+      · lia
+      · lia
     · exact Rat.ne_of_gt (two_zpow_pos _) h
   have := readSigned_toHexNum hf b hfin
   unfold readSigned at this
@@ -428,9 +428,9 @@ theorem hexNumToBits_toHexNum {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.be
     hexNumToBits f (toHexNum b) = some b := by
   have hbl : b.bexp < f.maxBExp := by
     have := Bits.bexp_lt b; have := Bijection.maxBExp_lt f
-    unfold Format.maxBExp at *; omega
+    unfold Format.maxBExp at *; lia
   obtain ⟨a1, a2, a3⟩ := strip16_spec (hexWidth f) (b.frac * 2 ^ hexShift f)
-  have hw : 4 * hexWidth f = f.fracBits + hexShift f := by unfold hexShift hexWidth; omega
+  have hw : 4 * hexWidth f = f.fracBits + hexShift f := by unfold hexShift hexWidth; lia
   have hlt : b.frac * 2 ^ hexShift f < 16 ^ hexWidth f := by
     rw [show 16 ^ hexWidth f = 2 ^ (4 * hexWidth f) by rw [Nat.pow_mul], hw, Nat.pow_add]
     exact Nat.mul_lt_mul_of_lt_of_le (Bits.frac_lt b) (Nat.le_refl _) (Nat.two_pow_pos _)
@@ -449,14 +449,14 @@ theorem hexNumToBits_toHexNum {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.be
     · simp [hm]; rw [hm] at hb; exact hb.symm
     · simp [hm]; exact hb.symm
   · simp only [h0, ite_false, ite_true]
-    have : (b.bexp : Int) - f.bias + f.bias = b.bexp := by omega
+    have : (b.bexp : Int) - f.bias + f.bias = b.bexp := by lia
     rw [this]
-    simp only [show 1 ≤ (b.bexp : Int) by omega, show (b.bexp : Int) < f.maxBExp by omega,
+    simp only [show 1 ≤ (b.bexp : Int) by lia, show (b.bexp : Int) < f.maxBExp by lia,
       and_self, ite_true, Int.toNat_natCast]
     exact congrArg some hb.symm
 
 theorem toHexNum_lead_lt {f : Format} (b : Bits f) : (toHexNum b).lead < 16 := by
-  simp only [toHexNum]; split <;> omega
+  simp only [toHexNum]; split <;> lia
 
 theorem toHexNum_frac_lt {f : Format} (b : Bits f) : ∀ d ∈ (toHexNum b).frac, d < 16 :=
   digitsW_lt (by decide) _ _
@@ -511,7 +511,7 @@ theorem parseNaN_natChars {f : Format} (neg quiet : Bool) (pl : Nat) (hpl : pl <
   have hl := length_digitsW 16 (numDigits 16 pl) pl
   have h1 := numDigits_pos (b := 16) (by decide) pl
   have hne : digitsW 16 (numDigits 16 pl) pl ≠ [] := by
-    intro h; rw [h] at hl; simp at hl; omega
+    intro h; rw [h] at hl; simp at hl; lia
   simp only [ne_eq, hne, not_false_eq_true, and_true, ite_true,
     ofDigits_natChars_aux (b := 16) (by decide), hpl, true_and]
   rw [if_pos (by simpa using hq)]
@@ -523,9 +523,9 @@ theorem parseHexChars_toHexChars {f : Format} (hf : f.WF) (b : Bits f) :
   · rw [if_pos hmax]
     have hb : b = Bits.ofFields b.sign b.bexp b.frac := (Bits.ofFields_fields b).symm
     rw [hmax] at hb
-    have hF : 1 ≤ f.fracBits := by unfold Format.fracBits; have := hf.2; omega
+    have hF : 1 ≤ f.fracBits := by unfold Format.fracBits; have := hf.2; lia
     have hqb : 2 ^ f.fracBits = 2 * Value.quietBit f := by
-      unfold Value.quietBit; rw [← Nat.pow_succ']; congr 1; omega
+      unfold Value.quietBit; rw [← Nat.pow_succ']; congr 1; lia
     have hfr := Bits.frac_lt b
     have hqb0 : 0 < Value.quietBit f := Nat.two_pow_pos _
     by_cases h0 : b.frac = 0
@@ -539,7 +539,7 @@ theorem parseHexChars_toHexChars {f : Format} (hf : f.WF) (b : Bits f) :
       have hsplit : b.frac = Value.quietBit f * (b.frac / Value.quietBit f) + b.frac % Value.quietBit f :=
         (Nat.div_add_mod _ _).symm
       have hq01 : b.frac / Value.quietBit f < 2 := by
-        rw [Nat.div_lt_iff_lt_mul hqb0]; omega
+        rw [Nat.div_lt_iff_lt_mul hqb0]; lia
       generalize hdq : b.frac / Value.quietBit f = dq at *
       generalize hrq : b.frac % Value.quietBit f = rq at *
       unfold parseHexChars
@@ -547,7 +547,7 @@ theorem parseHexChars_toHexChars {f : Format} (hf : f.WF) (b : Bits f) :
       · rw [if_pos hq]
         have hpar := parseNaN_natChars (f := f) b.sign true rq hpl (Or.inl rfl)
         have hval : (if true = true then Value.quietBit f else 0) + rq = b.frac := by
-          simp only [ite_true]; rw [hq] at hsplit; omega
+          simp only [ite_true]; rw [hq] at hsplit; lia
         rw [hval] at hpar
         rw [show qnanChars ++ natChars 16 rq =
             'q' :: (List.tail qnanChars ++ natChars 16 rq) from rfl,
@@ -557,13 +557,13 @@ theorem parseHexChars_toHexChars {f : Format} (hf : f.WF) (b : Bits f) :
           parseSpecial_qnan, hpar]
         exact congrArg some hb.symm
       · rw [if_neg hq]
-        have hq0 : dq = 0 := by omega
+        have hq0 : dq = 0 := by lia
         subst hq0
-        have hpl0 : rq ≠ 0 := by simp at hsplit; omega
+        have hpl0 : rq ≠ 0 := by simp at hsplit; lia
         have hpar := parseNaN_natChars (f := f) b.sign false rq hpl
           (Or.inr hpl0)
         have hval : (if false = true then Value.quietBit f else 0) + rq = b.frac := by
-          simp only [Bool.false_eq_true, ite_false]; simp at hsplit; omega
+          simp only [Bool.false_eq_true, ite_false]; simp at hsplit; lia
         rw [hval] at hpar
         rw [show snanChars ++ natChars 16 rq =
             's' :: (List.tail snanChars ++ natChars 16 rq) from rfl,

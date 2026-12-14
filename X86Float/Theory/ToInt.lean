@@ -46,7 +46,7 @@ theorem cvtt_intMin {w : Nat} (hw : 1 ≤ w) {a : Bits f} (ha : a.isFinite = tru
   have hs : toInt? f (cvttLo w) (cvttHi w) a = some (-(2 ^ (w - 1) : Int)) := by
     rw [toInt?_eq_some_iff]
     have := Int.pow_pos (m := w - 1) (show (0 : Int) < 2 by decide)
-    exact ⟨ha, ht, Int.le_refl _, by unfold cvttHi; omega⟩
+    exact ⟨ha, ht, Int.le_refl _, by unfold cvttHi; lia⟩
   rw [cvtt_of_toInt?_some w hs, intIndefinite_eq_ofInt hw]
   simp
 
@@ -59,7 +59,7 @@ theorem cvtt_of_rat_eq_intMin {w : Nat} (hw : 1 ≤ w) {a : Bits f} (ha : a.isFi
   have hs : toInt? f (cvttLo w) (cvttHi w) a = some (-(2 ^ (w - 1) : Int)) := by
     rw [toInt?_eq_some_iff]
     have := Int.pow_pos (m := w - 1) (show (0 : Int) < 2 by decide)
-    exact ⟨ha, ht, Int.le_refl _, by unfold cvttHi; omega⟩
+    exact ⟨ha, ht, Int.le_refl _, by unfold cvttHi; lia⟩
   rw [cvtt_of_toInt?_some w hs, intIndefinite_eq_ofInt hw, ← hq]
   simp
 

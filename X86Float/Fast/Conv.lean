@@ -82,8 +82,8 @@ theorem ofIntU_eq (hf : Good f) (rm : RoundingMode) (n : Int) :
     congr 1
     rw [toNat_toUInt64_of_lt h]
     by_cases hn : n < 0
-    · simp [hn]; omega
-    · simp [hn]; omega
+    · simp [hn]; lia
+    · simp [hn]; lia
   · simp [toU_toNat hf]
 
 end

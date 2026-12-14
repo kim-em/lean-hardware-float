@@ -81,49 +81,49 @@ theorem tinyCore_eq (f : Format) (hf : Good f) (t : Tininess) (rm : RoundingMode
   have hp := hf.p_eq
   have hN := shiftRoundInt_spec rm neg c ((L : Int) - f.fracBits) hc hc63 (by
     intro h
-    have e : (-((L : Int) - f.fracBits)).toNat = f.fracBits - L := by omega
+    have e : (-((L : Int) - f.fracBits)).toNat = f.fracBits - L := by lia
     rw [e]
     have := Nat.mul_lt_mul_of_pos_right hL2 (Nat.two_pow_pos (f.fracBits - L))
     rw [← Nat.pow_add] at this
-    have : 2 ^ (L + 1 + (f.fracBits - L)) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega)
-    omega)
-  have hNlo := quot_ge c.toNat L (-((L : Int) - f.fracBits)) f.fracBits hL1 (by omega)
-  have hNhi := quot_lt c.toNat L (-((L : Int) - f.fracBits)) f.p hL2 (by omega)
+    have : 2 ^ (L + 1 + (f.fracBits - L)) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by lia)
+    lia)
+  have hNlo := quot_ge c.toNat L (-((L : Int) - f.fracBits)) f.fracBits hL1 (by lia)
+  have hNhi := quot_lt c.toNat L (-((L : Int) - f.fracBits)) f.p hL2 (by lia)
   have hNb := roundDiv_le_succ rm neg (scale c.toNat 1 (-((L : Int) - f.fracBits))).1
     (scale c.toNat 1 (-((L : Int) - f.fracBits))).2
   rw [hN] at hNb
-  have ex : j - ((L : Int) + j - f.fracBits) = -((L : Int) - f.fracBits) := by omega
+  have ex : j - ((L : Int) + j - f.fracBits) = -((L : Int) - f.fracBits) := by lia
   simp only [ex, hN]
   generalize shiftRoundInt rm neg c ((L : Int) - f.fracBits) = r at hN hNb
-  have hr1 : r.1.toNat ≤ 2 ^ f.p := by simp only at hNb; omega
+  have hr1 : r.1.toNat ≤ 2 ^ f.p := by simp only at hNb; lia
   have hm1 : 2 ^ f.fracBits ≤ r.1.toNat := Nat.le_trans hNlo hNb.1
   by_cases hE : f.emin ≤ (L : Int) + j
-  · have h0 : decide ((L : Int) + j < f.emin) = false := by simp; omega
+  · have h0 : decide ((L : Int) + j < f.emin) = false := by simp; lia
     rw [h0, Bool.false_and]
     split
     · have : 2 ^ (f.emin - ((L : Int) + j - f.fracBits)).toNat ≤ 2 ^ f.fracBits :=
-        Nat.pow_le_pow_right (by decide) (by omega)
-      rw [eq_comm, decide_eq_false_iff_not]; omega
+        Nat.pow_le_pow_right (by decide) (by lia)
+      rw [eq_comm, decide_eq_false_iff_not]; lia
     · rfl
-  · have hQu : (L : Int) + j - f.fracBits < f.emin := by omega
-    have h0 : decide ((L : Int) + j < f.emin) = true := by simp; omega
+  · have hQu : (L : Int) + j - f.fracBits < f.emin := by lia
+    have h0 : decide ((L : Int) + j < f.emin) = true := by simp; lia
     rw [h0, Bool.true_and, ite_eq_left hQu]
     rw [beq_toNat r.1, twoP_toNat hf]
     by_cases h1 : (L : Int) + j = f.emin - 1
-    · have e : (f.emin - (↑L + j - ↑f.fracBits)).toNat = f.p := by omega
+    · have e : (f.emin - (↑L + j - ↑f.fracBits)).toNat = f.p := by lia
       have h1' : ((L : Int) + j == f.emin - 1) = true := by simp [h1]
       rw [e, h1', Bool.true_and]
       rcases Nat.lt_or_eq_of_le hr1 with h | h
-      · have h' : (r.1.toNat == 2 ^ f.p) = false := by simp; omega
+      · have h' : (r.1.toNat == 2 ^ f.p) = false := by simp; lia
         rw [h']; simp [h]
       · rw [h]; simp
     · have : 2 ^ (f.p + 1) ≤ 2 ^ (f.emin - (↑L + j - ↑f.fracBits)).toNat :=
-        Nat.pow_le_pow_right (by decide) (by omega)
-      have : 2 ^ (f.p + 1) = 2 * 2 ^ f.p := by rw [Nat.pow_succ]; omega
+        Nat.pow_le_pow_right (by decide) (by lia)
+      have : 2 ^ (f.p + 1) = 2 * 2 ^ f.p := by rw [Nat.pow_succ]; lia
       have h1' : ((L : Int) + j == f.emin - 1) = false := by simp [h1]
       rw [h1', Bool.false_and, Bool.not_false, eq_comm, decide_eq_true_iff]
       have : 0 < 2 ^ f.p := Nat.two_pow_pos _
-      omega
+      lia
 
 /-- **`roundCoreWith` at a policy's choices is the policy's rounding**, for
 every policy: bits and flags of `Policy.roundBits` at `(-1)^neg · c · 2^j`. -/

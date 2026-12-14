@@ -112,16 +112,16 @@ theorem representable_sub_two_pow (hf : f.WF) {x : Rat} {K : Int} (hx : Represen
   have hL : Rat'.log2 x = K := (Rat'.log2_eq_iff hpos K).mpr ⟨h1, h2⟩
   rw [hL, quantumExp_of_le hK] at hm
   have eK : (2 : Rat) ^ K = ((2 ^ f.fracBits : Nat) : Rat) * 2 ^ (K - f.fracBits) := by
-    rw [← pow_add_nat]; congr 1; omega
+    rw [← pow_add_nat]; congr 1; lia
   have hm1 : 2 ^ f.fracBits ≤ m := by
     have : ((2 ^ f.fracBits : Nat) : Rat) * 2 ^ (K - f.fracBits) ≤ (m : Rat) * 2 ^ (K - f.fracBits) := by
       rw [← eK, ← hm]; exact h1
     exact Rat.natCast_le_natCast.mp ((mul_pow_le_iff _).mp this)
-  obtain ⟨j, rfl⟩ : ∃ j, m = 2 ^ f.fracBits + j := ⟨m - 2 ^ f.fracBits, by omega⟩
+  obtain ⟨j, rfl⟩ : ∃ j, m = 2 ^ f.fracBits + j := ⟨m - 2 ^ f.fracBits, by lia⟩
   have e : x - 2 ^ K = (j : Rat) * 2 ^ (K - f.fracBits) := by
     rw [hm, eK, Rat.natCast_add]; grind
   rw [e]
-  refine representable_natMul hf (Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.le_add_left j _) hm2)) (by unfold Format.minQuantumExp; omega) ?_
+  refine representable_natMul hf (Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.le_add_left j _) hm2)) (by unfold Format.minQuantumExp; lia) ?_
   rw [← e]
   have := maxFiniteRat_lt hf
   have : x ≤ f.maxFiniteRat := by rwa [Rat.abs_of_nonneg (Rat.le_of_lt hpos)] at hb
@@ -133,14 +133,14 @@ theorem representable_sub_two_pow (hf : f.WF) {x : Rat} {K : Int} (hx : Represen
 theorem ofInt_xor_signBit {u : Int} (h0 : 0 ≤ u) (h1 : u < 2 ^ 63) :
     BitVec.ofInt 64 u ^^^ signBit64 = BitVec.ofNat 64 (u + 2 ^ 63).toNat := by
   obtain ⟨k, rfl⟩ : ∃ k : Nat, u = (k : Int) := ⟨u.toNat, (Int.toNat_of_nonneg h0).symm⟩
-  have hk : k < 2 ^ 63 := by omega
+  have hk : k < 2 ^ 63 := by lia
   rw [BitVec.ofInt_natCast]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_xor, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-    show signBit64.toNat = 2 ^ 63 from rfl, Nat.mod_eq_of_lt (show k < 2 ^ 64 by omega),
+    show signBit64.toNat = 2 ^ 63 from rfl, Nat.mod_eq_of_lt (show k < 2 ^ 64 by lia),
     Nat.xor_two_pow_of_lt hk]
-  have e : ((k : Int) + 2 ^ 63).toNat = k + 2 ^ 63 := by omega
-  rw [e, Nat.mod_eq_of_lt (show k + 2 ^ 63 < 2 ^ 64 by omega)]; omega
+  have e : ((k : Int) + 2 ^ 63).toNat = k + 2 ^ 63 := by lia
+  rw [e, Nat.mod_eq_of_lt (show k + 2 ^ 63 < 2 ^ 64 by lia)]; lia
 
 /-- **The sequence agrees with the specification form** on every input whose truncation is
 in `[0, 2^64)`: the result is the truncation, and invalid is not raised. -/
@@ -163,7 +163,7 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
     rcases htr' with ⟨-, -, h, -⟩ | ⟨h1, h2, -, -⟩
     · exact h
     · have hX0' : X = 0 := Rat.le_antisymm h1 hX0
-      have ht0 : t = 0 := by omega
+      have ht0 : t = 0 := by lia
       rw [ht0, hX0']; exact Rat.le_refl
   have hinv0 : (Spec.comi f x c).2.invalid = false := by
     simp [Spec.comi, xn, cn]
@@ -176,7 +176,7 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
       rcases Grid.rat_lt_or_le X 0 with hn | hn
       · rcases htr' with ⟨h, -, -, -⟩ | ⟨-, h, -, -⟩
         · exact absurd h (Rat.not_le.mpr hn)
-        · omega
+        · lia
       · have := Std.lt_of_le_of_lt (hXge hn) hlt
         have : (t : Rat) < ((2 ^ 63 : Int) : Rat) := by
           rw [show ((2 ^ 63 : Int) : Rat) = (2 : Rat) ^ (63 : Int) from by
@@ -185,8 +185,8 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
           exact this
         exact Rat.intCast_lt_intCast.mp this
     have hs : Spec.toInt? f (Spec.cvttLo 64) (Spec.cvttHi 64) x = some t :=
-      (Spec.toInt?_eq_some_iff _ _ _ _).mpr ⟨hxfin, htr, by unfold Spec.cvttLo; omega,
-        by unfold Spec.cvttHi; omega⟩
+      (Spec.toInt?_eq_some_iff _ _ _ _).mpr ⟨hxfin, htr, by unfold Spec.cvttLo; lia,
+        by unfold Spec.cvttHi; lia⟩
     rw [Spec.cvtt_of_toInt?_some 64 hs]
     refine ⟨?_, ?_⟩
     · show BitVec.ofInt 64 t = _
@@ -211,11 +211,11 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
     have ht63 : 2 ^ 63 ≤ t := by
       have : ((2 ^ 63 : Int) : Rat) < ((t + 1 : Int) : Rat) := by
         rw [← e63, Rat.intCast_add]; exact Std.lt_of_le_of_lt hge hXlt
-      have := Rat.intCast_lt_intCast.mp this; omega
+      have := Rat.intCast_lt_intCast.mp this; lia
     have hXlt64 : X < 2 ^ (63 + 1 : Int) := by
       rw [e64]
       have : ((t + 1 : Int) : Rat) ≤ ((2 ^ 64 : Int) : Rat) := by
-        exact_mod_cast (show t + 1 ≤ 2 ^ 64 by omega)
+        exact_mod_cast (show t + 1 ≤ 2 ^ 64 by lia)
       rw [Rat.intCast_add] at this
       exact Std.lt_of_lt_of_le hXlt this
     -- the subtraction is exact
@@ -232,19 +232,19 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
       (Spec.sumZeroSign f rm (decode x) (decode (Spec.neg f c))) = Y at y1 y2 y3
     have hyrat : (decode Y.1).rat = X - 2 ^ (63 : Int) := by unfold Value.rat; rw [y1]; rfl
     have hs : Spec.toInt? f (Spec.cvttLo 64) (Spec.cvttHi 64) Y.1 = some (t - 2 ^ 63) := by
-      refine (Spec.toInt?_eq_some_iff _ _ _ _).mpr ⟨y3, ?_, by unfold Spec.cvttLo; omega,
-        by unfold Spec.cvttHi; omega⟩
+      refine (Spec.toInt?_eq_some_iff _ _ _ _).mpr ⟨y3, ?_, by unfold Spec.cvttLo; lia,
+        by unfold Spec.cvttHi; lia⟩
       rw [Spec.truncate_eq_iff, hyrat]
       left
       have htX := hXge hX0
-      refine ⟨by grind, by omega, ?_, ?_⟩
+      refine ⟨by grind, by lia, ?_, ?_⟩
       · rw [Rat.intCast_sub, ← e63]; grind
       · rw [Rat.intCast_sub, ← e63]; grind
     rw [Spec.cvtt_of_toInt?_some 64 hs]
     refine ⟨?_, ?_⟩
     · show BitVec.ofInt 64 (t - 2 ^ 63) ^^^ signBit64 = _
-      rw [ofInt_xor_signBit (by omega) (by omega)]
-      congr 2; omega
+      rw [ofInt_xor_signBit (by lia) (by lia)]
+      congr 2; lia
     · simp [xn, cn, y2, Spec.denormalFlag]
 
 /-- **`double → uint64`**: whenever `toUInt64?` is `some u`, the sequence returns `u`

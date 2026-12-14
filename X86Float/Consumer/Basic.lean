@@ -125,7 +125,7 @@ theorem isSubnormal_false_of_le {v : Value f} (hv : v.Valid) {r : Rat}
         have h1 : ((m : Nat) : Rat) * 2 ^ f.minQuantumExp < 2 ^ (f.minQuantumExp + (f.fracBits : Nat)) :=
           (natMul_lt_pow _).mpr hv.2
         rw [show f.minQuantumExp + ((f.fracBits : Nat) : Int) = f.emin by
-          unfold Format.minQuantumExp; omega] at h1
+          unfold Format.minQuantumExp; lia] at h1
         exact absurd hr (Rat.not_le.mpr h1)
     · simp [hb]
 
@@ -136,10 +136,10 @@ theorem Nat.xor_two_pow_of_lt {m k : Nat} (h : m < 2 ^ k) : m ^^^ 2 ^ k = 2 ^ k 
   · rw [Nat.testBit_two_pow_add_gt hi]; simp [Nat.ne_of_gt hi]
   · subst hi; rw [Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow h]; simp
   · have h1 : m.testBit i = false := Nat.testBit_lt_two_pow
-      (Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by omega) (by omega)))
+      (Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by lia) (by lia)))
     have h2 : (2 ^ k + m).testBit i = false := Nat.testBit_lt_two_pow (by
-      have : 2 ^ (k + 1) ≤ 2 ^ i := Nat.pow_le_pow_right (by omega) hi
-      rw [Nat.pow_succ] at this; omega)
+      have : 2 ^ (k + 1) ≤ 2 ^ i := Nat.pow_le_pow_right (by lia) hi
+      rw [Nat.pow_succ] at this; lia)
     rw [h1, h2]; simp [Nat.ne_of_lt hi]
 
 end Consumer

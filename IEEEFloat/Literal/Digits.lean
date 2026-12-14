@@ -38,7 +38,7 @@ theorem charVal_digitChar_aux : ∀ d < 16, digitChars.idxOf? (digitChar d) = so
 theorem charVal_digitChar {base d : Nat} (hb : base ≤ 16) (hd : d < base) :
     charVal base (digitChar d) = some d := by
   unfold charVal
-  rw [charVal_digitChar_aux d (by omega)]
+  rw [charVal_digitChar_aux d (by lia)]
   simp [hd]
 
 /-- `w` digits of `n` in base `b`, most significant first (`n` is reduced
@@ -59,7 +59,7 @@ theorem ofDigits_digitsW (b w n : Nat) : ofDigits b (digitsW b w n) = n % b ^ w 
   | zero => simp [digitsW, ofDigits, Nat.mod_one]
   | succ w ih =>
     rw [digitsW, ofDigits_append_single, ih, Nat.pow_succ, Nat.mul_comm (b ^ w) b, Nat.mod_mul]
-    rw [Nat.mul_comm b]; omega
+    rw [Nat.mul_comm b]; lia
 
 theorem length_digitsW (b w n : Nat) : (digitsW b w n).length = w := by
   induction w generalizing n with
@@ -87,8 +87,8 @@ theorem foldl_lt {b : Nat} (l : List Nat) (hl : ∀ d ∈ l, d < b) (acc : Nat) 
     have h3 : (acc * b + d + 1) * b ^ l.length ≤ (acc + 1) * b ^ (l.length + 1) := by
       rw [Nat.pow_succ, Nat.mul_comm (b ^ l.length) b, ← Nat.mul_assoc]
       apply Nat.mul_le_mul_right
-      rw [Nat.succ_mul]; omega
-    omega
+      rw [Nat.succ_mul]; lia
+    lia
 
 theorem ofDigits_lt {b : Nat} (l : List Nat) (hl : ∀ d ∈ l, d < b) : ofDigits b l < b ^ l.length := by
   have := foldl_lt l hl 0
@@ -108,29 +108,29 @@ theorem numDigitsAux_spec {b : Nat} (hb : 2 ≤ b) (fuel n : Nat) (hn : n ≤ fu
       (numDigitsAux b fuel n = 1 ∨ b ^ (numDigitsAux b fuel n - 1) ≤ n) := by
   induction fuel generalizing n with
   | zero =>
-    have : n = 0 := by omega
-    subst this; simp [numDigitsAux]; omega
+    have : n = 0 := by lia
+    subst this; simp [numDigitsAux]; lia
   | succ fuel ih =>
     unfold numDigitsAux
     split
-    · simp; omega
+    · simp; lia
     · rename_i h
       have hdiv : n / b ≤ fuel := by
-        have : n / b < n := Nat.div_lt_self (by omega) (by omega)
-        omega
+        have : n / b < n := Nat.div_lt_self (by lia) (by lia)
+        lia
       obtain ⟨a1, a2, a3⟩ := ih (n / b) hdiv
-      refine ⟨by omega, ?_, Or.inr ?_⟩
+      refine ⟨by lia, ?_, Or.inr ?_⟩
       · rw [Nat.pow_succ]
-        have := (Nat.div_lt_iff_lt_mul (by omega)).mp a2
+        have := (Nat.div_lt_iff_lt_mul (by lia)).mp a2
         exact this
       · rw [Nat.add_sub_cancel]
         rcases a3 with a3 | a3
-        · rw [a3, Nat.pow_one]; omega
+        · rw [a3, Nat.pow_one]; lia
         · have : b ^ (numDigitsAux b fuel (n / b) - 1) * b ≤ n := by
             have := Nat.mul_le_mul_right b a3
             exact Nat.le_trans this (Nat.div_mul_le_self n b)
           rw [← Nat.pow_succ, Nat.succ_eq_add_one,
-            show numDigitsAux b fuel (n / b) - 1 + 1 = numDigitsAux b fuel (n / b) by omega] at this
+            show numDigitsAux b fuel (n / b) - 1 + 1 = numDigitsAux b fuel (n / b) by lia] at this
           exact this
 
 theorem numDigits_pos {b : Nat} (hb : 2 ≤ b) (n : Nat) : 1 ≤ numDigits b n :=
@@ -150,11 +150,11 @@ theorem lt_pow_iff_numDigits_le {b : Nat} (hb : 2 ≤ b) (n : Nat) {k : Nat} (hk
   · intro h
     refine Nat.not_lt.mp fun hlt => ?_
     rcases a3 with a3 | a3
-    · omega
-    · have : b ^ k ≤ b ^ (numDigits b n - 1) := Nat.pow_le_pow_right (by omega) (by omega)
-      omega
+    · lia
+    · have : b ^ k ≤ b ^ (numDigits b n - 1) := Nat.pow_le_pow_right (by lia) (by lia)
+      lia
   · intro h
-    exact Nat.lt_of_lt_of_le a2 (Nat.pow_le_pow_right (by omega) h)
+    exact Nat.lt_of_lt_of_le a2 (Nat.pow_le_pow_right (by lia) h)
 
 /-- The digit characters of `n` in base `b` (no leading zeros; `0` is
 `"0"`). -/

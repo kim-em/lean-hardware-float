@@ -105,7 +105,7 @@ theorem same_cell (hf : f.WF) {x₁ x₂ : Rat} (h1 : 0 < x₁) (h : x₁ ≤ x�
     rw [hlo, hhi, e1] at e2
     have a := pow_le_pow_iff.mp (show (2 : Rat) ^ cellQ f x₂ ≤ 2 ^ cellQ f x₁ by rw [e2]; exact Rat.le_refl)
     have b := pow_le_pow_iff.mp (show (2 : Rat) ^ cellQ f x₁ ≤ 2 ^ cellQ f x₂ by rw [e2]; exact Rat.le_refl)
-    omega
+    lia
   refine ⟨hlo, hhi, hQ, ?_⟩
   have := hlo
   unfold lo at this

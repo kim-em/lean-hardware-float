@@ -63,7 +63,7 @@ theorem magU_toNat (hf : Good f) (a : Bits f) :
   rw [show (1 : UInt64).toNat = 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.pow_add,
     Nat.mul_comm (2 ^ f.e), Nat.mod_mul]
   unfold Bits.bexp Bits.frac
-  rw [Nat.mul_comm]; omega
+  rw [Nat.mul_comm]; lia
 
 theorem isSubU_eq (hf : Good f) (a : Bits f) :
     isSubU (Consts.of f) a.toNat.toUInt64 = a.isSubnormal := by
@@ -71,7 +71,7 @@ theorem isSubU_eq (hf : Good f) (a : Bits f) :
   rw [beq_zero, bne_zero, bexpU_toNat hf, fracU_toNat hf]
   by_cases h : a.bexp = 0
   · have hne : a.bexp ≠ f.maxBExp := by
-      have := Bits.zero_ne_maxBExp (f := f) (by have := hf.e2; omega); omega
+      have := Bits.zero_ne_maxBExp (f := f) (by have := hf.e2; lia); lia
     rw [isSubnormal_of_finite (decode_finite hne), h]
   · have hb : (a.bexp == 0) = false := by simp [h]
     rw [hb, Bool.false_and]
@@ -89,37 +89,37 @@ theorem scaledSig_lt (fb be fr : Nat) (h : fr < 2 ^ fb) :
     scaledSig fb be fr < 2 ^ fb * 2 ^ be := by
   unfold scaledSig
   by_cases h0 : be = 0
-  · subst h0; simp; omega
+  · subst h0; simp; lia
   · simp only [h0, ite_false]
-    have : max be 1 - 1 + 1 = be := by omega
+    have : max be 1 - 1 + 1 = be := by lia
     calc (2 ^ fb + fr) * 2 ^ (max be 1 - 1) < (2 ^ fb * 2) * 2 ^ (max be 1 - 1) :=
-          Nat.mul_lt_mul_of_pos_right (by omega) (Nat.two_pow_pos _)
+          Nat.mul_lt_mul_of_pos_right (by lia) (Nat.two_pow_pos _)
       _ = 2 ^ fb * 2 ^ be := by rw [Nat.mul_assoc, Nat.mul_comm 2, ← Nat.pow_succ, Nat.succ_eq_add_one, this]
 
 theorem scaledSig_ge (fb be fr : Nat) (h : be ≠ 0) : 2 ^ fb * 2 ^ (be - 1) ≤ scaledSig fb be fr := by
   unfold scaledSig
   simp only [h, ite_false]
-  rw [show max be 1 - 1 = be - 1 by omega]
-  exact Nat.mul_le_mul_right _ (by omega)
+  rw [show max be 1 - 1 = be - 1 by lia]
+  exact Nat.mul_le_mul_right _ (by lia)
 
 theorem scaledSig_mono (fb be1 fr1 be2 fr2 : Nat) (h1 : fr1 < 2 ^ fb) (h2 : fr2 < 2 ^ fb)
     (h : be1 * 2 ^ fb + fr1 < be2 * 2 ^ fb + fr2) : scaledSig fb be1 fr1 < scaledSig fb be2 fr2 := by
   rcases Nat.lt_trichotomy be1 be2 with hb | hb | hb
   · have hl := scaledSig_lt fb be1 fr1 h1
-    have hg := scaledSig_ge fb be2 fr2 (by omega)
+    have hg := scaledSig_ge fb be2 fr2 (by lia)
     have : 2 ^ fb * 2 ^ be1 ≤ 2 ^ fb * 2 ^ (be2 - 1) :=
-      Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
-    omega
+      Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by lia))
+    lia
   · subst hb
-    have : fr1 < fr2 := by omega
+    have : fr1 < fr2 := by lia
     unfold scaledSig
     apply Nat.mul_lt_mul_of_pos_right _ (Nat.two_pow_pos _)
-    split <;> omega
+    split <;> lia
   · exfalso
     have : be2 * 2 ^ fb + 2 ^ fb ≤ be1 * 2 ^ fb := by
-      have := Nat.mul_le_mul_right (2 ^ fb) (show be2 + 1 ≤ be1 by omega)
+      have := Nat.mul_le_mul_right (2 ^ fb) (show be2 + 1 ≤ be1 by lia)
       rw [Nat.add_mul, Nat.one_mul] at this; exact this
-    omega
+    lia
 
 theorem scaledSig_zero (fb be fr : Nat) : scaledSig fb be fr = 0 ↔ be * 2 ^ fb + fr = 0 := by
   unfold scaledSig
@@ -129,14 +129,14 @@ theorem scaledSig_zero (fb be fr : Nat) : scaledSig fb be fr = 0 ↔ be * 2 ^ fb
   · intro h
     rcases Nat.mul_eq_zero.1 h with h | h
     · split at h
-      · subst_vars; omega
-      · omega
-    · omega
+      · subst_vars; lia
+      · lia
+    · lia
   · intro h
     have hb : be = 0 := by
       rcases Nat.eq_zero_or_pos be with hb | hb
       · exact hb
-      · have := Nat.mul_le_mul_right (2 ^ fb) hb; omega
+      · have := Nat.mul_le_mul_right (2 ^ fb) hb; lia
     subst hb; simp at h; simp [h]
 
 theorem signed_cmp (s1 s2 : Bool) (M1 M2 g1 g2 : Nat) (hlt : M1 < M2 → g1 < g2)
@@ -146,12 +146,12 @@ theorem signed_cmp (s1 s2 : Bool) (M1 M2 g1 g2 : Nat) (hlt : M1 < M2 → g1 < g2
       (if s1 then -(M1 : Int) else M1) < (if s2 then -(M2 : Int) else M2)) := by
   rcases Nat.lt_trichotomy M1 M2 with h | h | h
   · have := hlt h
-    cases s1 <;> cases s2 <;> simp <;> omega
+    cases s1 <;> cases s2 <;> simp <;> lia
   · have := heq h
     subst h
-    cases s1 <;> cases s2 <;> simp <;> omega
+    cases s1 <;> cases s2 <;> simp <;> lia
   · have := hgt h
-    cases s1 <;> cases s2 <;> simp <;> omega
+    cases s1 <;> cases s2 <;> simp <;> lia
 
 /-- `Ref.cmp`'s scaled integers, multiplied by a common power of two, are the
 signed scaled significands. -/
@@ -163,11 +163,11 @@ theorem sint_scale (s : Bool) (be fr B : Nat) (q2 : Int) (hq2 : q2 = (B : Int) -
       = (if s then -(scaledSig f.fracBits be fr : Int) else (scaledSig f.fracBits be fr : Int)) := by
   have ht : ((Value.finite s be fr : Value f).qexp -
       min (Value.finite s be fr : Value f).qexp q2).toNat = max be 1 - min (max be 1) B := by
-    simp only [Value.qexp]; omega
+    simp only [Value.qexp]; lia
   rw [ht]
   have hp : (2 : Int) ^ (max be 1 - min (max be 1) B) * 2 ^ (min (max be 1) B - 1)
       = ((2 ^ (max be 1 - 1) : Nat) : Int) := by
-    rw [← Int.pow_add, show max be 1 - min (max be 1) B + (min (max be 1) B - 1) = max be 1 - 1 by omega]
+    rw [← Int.pow_add, show max be 1 - min (max be 1) B + (min (max be 1) B - 1) = max be 1 - 1 by lia]
     simp
   unfold Ref.sint scaledSig
   simp only [Value.sign, Value.sig]
@@ -178,9 +178,9 @@ theorem mag_lt_inf (a : Bits f) (h : a.bexp ≠ f.maxBExp) :
     a.bexp * 2 ^ f.fracBits + a.frac < f.maxBExp * 2 ^ f.fracBits := by
   have hb := Bits.bexp_lt a
   have hfr := Bits.frac_lt a
-  have : a.bexp + 1 ≤ f.maxBExp := by unfold Format.maxBExp at *; omega
+  have : a.bexp + 1 ≤ f.maxBExp := by unfold Format.maxBExp at *; lia
   have := Nat.mul_le_mul_right (2 ^ f.fracBits) this
-  rw [Nat.add_mul, Nat.one_mul] at this; omega
+  rw [Nat.add_mul, Nat.one_mul] at this; lia
 
 theorem keyU_eq (hf : Good f) (a : Bits f) :
     keyU (Consts.of f) a.toNat.toUInt64 =
@@ -199,11 +199,11 @@ theorem okeyU_toNat (hf : Good f) (u : UInt64) :
     have := hf.two_pow_e_fb
     rw [signBit_toNat hf] at *
     simp only [UInt64.toNat_one] at *
-    omega
+    lia
   unfold okeyU keyU
   split
-  · rw [sub_toNat_of_le _ _ (by simp; omega)]; simp; omega
-  · rw [add_toNat_of_lt _ _ (by simp; omega)]; simp
+  · rw [sub_toNat_of_le _ _ (by simp; lia)]; simp; lia
+  · rw [add_toNat_of_lt _ _ (by simp; lia)]; simp
 
 theorem cmpU_cmpK (hf : Good f) (ua ub : UInt64) :
     cmpU (Consts.of f) ua ub = cmpK (Consts.of f) ua ub := by
@@ -213,10 +213,10 @@ theorem cmpU_cmpK (hf : Good f) (ua ub : UInt64) :
   simp only [UInt64.lt_iff_toNat_lt]
   have e1 : ((okeyU (Consts.of f) ua).toNat < (okeyU (Consts.of f) ub).toNat) =
       (keyU (Consts.of f) ua < keyU (Consts.of f) ub) := by
-    apply propext; omega
+    apply propext; lia
   have e2 : ((okeyU (Consts.of f) ub).toNat < (okeyU (Consts.of f) ua).toNat) =
       (keyU (Consts.of f) ub < keyU (Consts.of f) ua) := by
-    apply propext; omega
+    apply propext; lia
   simp only [e1, e2]
 
 theorem cmpU_eq (hf : Good f) (a b : Bits f) :
@@ -252,12 +252,12 @@ theorem cmpU_eq (hf : Good f) (a b : Bits f) :
     rw [ha3, hb3, ha1, ha2, hb1, hb2]
     have : 0 < f.maxBExp * 2 ^ f.fracBits := by
       have := hf.e2
-      have : 2 ^ 1 ≤ 2 ^ f.e := Nat.pow_le_pow_right (by decide) (by omega)
-      unfold Format.maxBExp; exact Nat.mul_pos (by omega) (Nat.two_pow_pos _)
+      have : 2 ^ 1 ≤ 2 ^ f.e := Nat.pow_le_pow_right (by decide) (by lia)
+      unfold Format.maxBExp; exact Nat.mul_pos (by lia) (Nat.two_pow_pos _)
     simp only [Value.isInf, Nat.add_zero]
     generalize f.maxBExp * 2 ^ f.fracBits = I at *
-    have h1 : ¬ (I : Int) < -I := by omega
-    have h2 : -(I : Int) < I := by omega
+    have h1 : ¬ (I : Int) < -I := by lia
+    have h2 : -(I : Int) < I := by lia
     cases a.sign <;> cases b.sign <;> simp [h1, h2]
   · -- `a` infinite, `b` finite
     rw [ha3, hb3, ha1, ha2]
@@ -265,14 +265,14 @@ theorem cmpU_eq (hf : Good f) (a b : Bits f) :
     simp only [Value.isInf, Nat.add_zero]
     generalize f.maxBExp * 2 ^ f.fracBits = I at *
     generalize b.bexp * 2 ^ f.fracBits + b.frac = M at *
-    have h1 : -(I : Int) < M := by omega
-    have h2 : -(I : Int) < -M := by omega
-    have h3 : (M : Int) < I := by omega
-    have h4 : -(M : Int) < I := by omega
-    have h5 : ¬ (I : Int) < M := by omega
-    have h6 : ¬ (I : Int) < -M := by omega
-    have h7 : ¬ (M : Int) < -I := by omega
-    have h8 : ¬ -(M : Int) < -I := by omega
+    have h1 : -(I : Int) < M := by lia
+    have h2 : -(I : Int) < -M := by lia
+    have h3 : (M : Int) < I := by lia
+    have h4 : -(M : Int) < I := by lia
+    have h5 : ¬ (I : Int) < M := by lia
+    have h6 : ¬ (I : Int) < -M := by lia
+    have h7 : ¬ (M : Int) < -I := by lia
+    have h8 : ¬ -(M : Int) < -I := by lia
     cases a.sign <;> cases b.sign <;> simp [h1, h2, h3, h4, h5, h6]
   · -- `a` finite, `b` infinite
     rw [ha3, hb3, hb1, hb2]
@@ -280,19 +280,19 @@ theorem cmpU_eq (hf : Good f) (a b : Bits f) :
     simp only [Value.isInf, Nat.add_zero]
     generalize f.maxBExp * 2 ^ f.fracBits = I at *
     generalize a.bexp * 2 ^ f.fracBits + a.frac = M at *
-    have h1 : -(I : Int) < M := by omega
-    have h2 : -(I : Int) < -M := by omega
-    have h3 : (M : Int) < I := by omega
-    have h4 : -(M : Int) < I := by omega
-    have h5 : ¬ (I : Int) < M := by omega
-    have h6 : ¬ (I : Int) < -M := by omega
-    have h7 : ¬ (M : Int) < -I := by omega
-    have h8 : ¬ -(M : Int) < -I := by omega
+    have h1 : -(I : Int) < M := by lia
+    have h2 : -(I : Int) < -M := by lia
+    have h3 : (M : Int) < I := by lia
+    have h4 : -(M : Int) < I := by lia
+    have h5 : ¬ (I : Int) < M := by lia
+    have h6 : ¬ (I : Int) < -M := by lia
+    have h7 : ¬ (M : Int) < -I := by lia
+    have h8 : ¬ -(M : Int) < -I := by lia
     cases a.sign <;> cases b.sign <;> simp [h1, h2, h3, h4, h7, h8]
   · -- both finite
     rw [ha3, hb3]
     simp only [Value.isInf, Int.lt_irrefl, ite_false, Bool.false_eq_true]
-    have hm : 1 ≤ min (max a.bexp 1) (max b.bexp 1) := by omega
+    have hm : 1 ≤ min (max a.bexp 1) (max b.bexp 1) := by lia
     have e1 := sint_scale (f := f) a.sign a.bexp a.frac (max b.bexp 1)
       (Value.finite b.sign b.bexp b.frac : Value f).qexp rfl hm
     have e2 := sint_scale (f := f) b.sign b.bexp b.frac (max a.bexp 1)
@@ -310,7 +310,7 @@ theorem cmpU_eq (hf : Good f) (a b : Bits f) :
           rwa [Nat.mul_comm, Nat.mul_add_div (Nat.two_pow_pos _), Nat.div_eq_of_lt hfa,
             Nat.mul_comm, Nat.mul_add_div (Nat.two_pow_pos _), Nat.div_eq_of_lt hfb,
             Nat.add_zero, Nat.add_zero] at this
-        have h2 : a.frac = b.frac := by rw [h1] at h; omega
+        have h2 : a.frac = b.frac := by rw [h1] at h; lia
         rw [h1, h2])
       (scaledSig_zero _ _ _) (scaledSig_zero _ _ _)
     have sc' := signed_cmp b.sign a.sign (b.bexp * 2 ^ f.fracBits + b.frac)
@@ -323,7 +323,7 @@ theorem cmpU_eq (hf : Good f) (a b : Bits f) :
           rwa [Nat.mul_comm, Nat.mul_add_div (Nat.two_pow_pos _), Nat.div_eq_of_lt hfb,
             Nat.mul_comm, Nat.mul_add_div (Nat.two_pow_pos _), Nat.div_eq_of_lt hfa,
             Nat.add_zero, Nat.add_zero] at this
-        have h2 : b.frac = a.frac := by rw [h1] at h; omega
+        have h2 : b.frac = a.frac := by rw [h1] at h; lia
         rw [h1, h2])
       (scaledSig_zero _ _ _) (scaledSig_zero _ _ _)
     have hlt : Ref.sint f (Value.finite a.sign a.bexp a.frac : Value f) *
@@ -366,12 +366,12 @@ theorem roundCoreWith_fin (P : Policy) (hf : Good f) (rm : RoundingMode) (s : Bo
   have hq := qexpU_eq hf a a.sign
   rw [← hd] at hm hq
   have h0 : 0 < (decode a).sig := by
-    rw [hd]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> omega
+    rw [hd]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> lia
   have hp53 : 2 ^ f.p ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) hf.p53
   rw [← hm, ← hq]
   exact roundCoreWith_eqP P f hf rm s _ _ (by rw [hm]; exact h0)
     (by have : 2 ^ 53 < 2 ^ 63 := by decide
-        omega)
+        lia)
 end
 
 end Fast

@@ -70,7 +70,7 @@ theorem convert_finite {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (
     by_cases h0 : (Value.finite s be m : Value f).rat = 0
     · refine ⟨Value.zero s, ?_, ⟨?_, Nat.two_pow_pos _⟩, rfl, rfl, ?_⟩
       · simp only [h0, ↓reduceIte, Value.sign, Flags.empty_or]
-      · have := bias_eq hg; unfold Format.maxBExp; omega
+      · have := bias_eq hg; unfold Format.maxBExp; lia
       · rw [hq, h0]; simp [Value.zero, Value.toRat?, Value.sig]
     · have hrep : Representable g (Value.finite s be m : Value f).rat :=
         Representable.widen hf hg hp he ⟨_, hv, hq⟩
@@ -112,7 +112,7 @@ theorem convert_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) 
     · simp only [h0, ↓reduceIte]
       have hsig : (Value.finite s' be m : Value f).sig = 0 := by
         false_or_by_contra
-        have := natMul_pow_pos (show 0 < (Value.finite s' be m : Value f).sig by omega)
+        have := natMul_pow_pos (show 0 < (Value.finite s' be m : Value f).sig by lia)
           (Value.finite s' be m : Value f).qexp
         unfold Value.rat at h0
         rw [Value.toRat?_finite, Option.getD_some, Rat.mul_assoc] at h0
@@ -152,22 +152,22 @@ theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
     (rm rm' : RoundingMode) (a : Bits f) (ha : (decode a).isNaN) :
     (Spec.convert g f rm' (Spec.convert f g rm a).1).1 =
       encode (Value.nan a.sign (a.frac ||| Value.quietBit f)) := by
-  have hfb : f.fracBits ≤ g.fracBits := by unfold Format.fracBits; omega
+  have hfb : f.fracBits ≤ g.fracBits := by unfold Format.fracBits; lia
   have h1f := one_le_fracBits hf
   have hfr := a.frac_lt
   have hq : Value.quietBit g = 2 ^ (f.fracBits - 1 + (g.fracBits - f.fracBits)) := by
-    unfold Value.quietBit; congr 1; omega
+    unfold Value.quietBit; congr 1; lia
   have hqlt : Value.quietBit g < 2 ^ g.fracBits := by
-    unfold Value.quietBit; exact Nat.pow_lt_pow_right (by omega) (by have := one_le_fracBits hg; omega)
+    unfold Value.quietBit; exact Nat.pow_lt_pow_right (by lia) (by have := one_le_fracBits hg; lia)
   have hMlt : a.frac * 2 ^ (g.fracBits - f.fracBits) ||| Value.quietBit g < 2 ^ g.fracBits := by
     apply Nat.or_lt_two_pow _ hqlt
     have : a.frac * 2 ^ (g.fracBits - f.fracBits) < 2 ^ f.fracBits * 2 ^ (g.fracBits - f.fracBits) :=
       Nat.mul_lt_mul_of_pos_right hfr (Nat.two_pow_pos _)
-    rwa [← Nat.pow_add, show f.fracBits + (g.fracBits - f.fracBits) = g.fracBits by omega] at this
+    rwa [← Nat.pow_add, show f.fracBits + (g.fracBits - f.fracBits) = g.fracBits by lia] at this
   have hMpos : 0 < a.frac * 2 ^ (g.fracBits - f.fracBits) ||| Value.quietBit g := by
     have : 0 < Value.quietBit g := Nat.two_pow_pos _
     have := Nat.right_le_or (n := a.frac * 2 ^ (g.fracBits - f.fracBits)) (m := Value.quietBit g)
-    omega
+    lia
   have hdec : decode a = .nan a.sign a.frac := by
     unfold decode at ha ⊢
     by_cases h1 : a.bexp = f.maxBExp <;> by_cases h2 : a.frac = 0 <;> simp_all [Value.isNaN]
@@ -180,9 +180,9 @@ theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
   unfold encode
   rw [Bits.frac_ofFields hmB hMlt, Bits.sign_ofFields hmB hMlt]
   by_cases hd : g.fracBits ≤ f.fracBits
-  · have e : g.fracBits = f.fracBits := by omega
-    have e' : g.fracBits - f.fracBits = 0 := by omega
-    have e'' : f.fracBits - g.fracBits = 0 := by omega
+  · have e : g.fracBits = f.fracBits := by lia
+    have e' : g.fracBits - f.fracBits = 0 := by lia
+    have e'' : f.fracBits - g.fracBits = 0 := by lia
     simp only [hd, ↓reduceIte, e', e'', Nat.pow_zero, Nat.mul_one]
     have : Value.quietBit g = Value.quietBit f := by unfold Value.quietBit; rw [e]
     rw [this, Nat.or_assoc, Nat.or_self]

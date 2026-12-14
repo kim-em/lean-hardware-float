@@ -49,24 +49,24 @@ theorem overflowValue_sign (rm : RoundingMode) (neg : Bool) :
 theorem maxFinite_valid (hf : f.WF) (s : Bool) : (Value.maxFinite f s).Valid := by
   have := bias_eq hf
   refine ⟨?_, ?_⟩
-  · unfold Format.maxBExp; omega
-  · have := Nat.two_pow_pos f.fracBits; omega
+  · unfold Format.maxBExp; lia
+  · have := Nat.two_pow_pos f.fracBits; lia
 
 theorem maxFinite_toRat? (hf : f.WF) (s : Bool) :
     (Value.maxFinite f s).toRat? = some (Value.signRat s * f.maxFiniteRat) := by
   have hb := bias_eq hf
   have h4 : 4 ≤ 2 ^ f.e := by
-    have := Nat.pow_le_pow_right (n := 2) (by omega) hf.1; simpa using this
-  have hne : f.maxBExp - 1 ≠ 0 := by unfold Format.maxBExp; omega
+    have := Nat.pow_le_pow_right (n := 2) (by lia) hf.1; simpa using this
+  have hne : f.maxBExp - 1 ≠ 0 := by unfold Format.maxBExp; lia
   unfold Value.maxFinite
   rw [Value.toRat?_finite, Value.sig_finite_pos _ _ hne, Value.qexp_finite_pos _ _ hne,
     Rat.mul_assoc]
   unfold Format.maxFiniteRat
   have hmaxB : f.maxBExp = 2 ^ f.e - 1 := rfl
   have e1 : 2 ^ f.fracBits + (2 ^ f.fracBits - 1) = 2 ^ f.p - 1 := by
-    rw [two_pow_p hf]; have := Nat.two_pow_pos f.fracBits; omega
+    rw [two_pow_p hf]; have := Nat.two_pow_pos f.fracBits; lia
   have e2 : (((f.maxBExp - 1 : Nat) : Nat) : Int) - f.bias - f.fracBits = f.maxQuantumExp := by
-    unfold Format.maxQuantumExp Format.emax; omega
+    unfold Format.maxQuantumExp Format.emax; lia
   rw [e1, e2]
 
 theorem overflowValue_valid (hf : f.WF) (rm : RoundingMode) (neg : Bool) :
@@ -78,7 +78,7 @@ theorem round_valid (hf : f.WF) (rm : RoundingMode) (q : Rat) : (round f rm q).1
   by_cases hq : q = 0
   · subst hq; rw [round_zero]
     have := bias_eq hf
-    exact ⟨by unfold Format.maxBExp; omega, Nat.two_pow_pos _⟩
+    exact ⟨by unfold Format.maxBExp; lia, Nat.two_pow_pos _⟩
   have C := round_cases hf rm hq
   rcases rat_lt_or_le f.maxFiniteRat (rmag f rm (decide (q < 0)) q.abs) with h | h
   · rw [C.1 h]; exact overflowValue_valid hf rm _
@@ -155,18 +155,18 @@ theorem Grid.pow_le_of_onGrid_gt (hf : f.WF) {z : Rat} (hz : OnGrid f z)
 
 theorem Grid.pow_onGrid (hf : f.WF) {E : Int} (hE : f.emin ≤ E) : OnGrid f (2 ^ E) := by
   have e : (2 : Rat) ^ E = ((2 ^ f.fracBits : Nat) : Rat) * 2 ^ (E - f.fracBits) := by
-    rw [← pow_add_nat]; congr 1; omega
+    rw [← pow_add_nat]; congr 1; lia
   rw [e]
-  exact onGrid_natMul hf (Nat.le_of_lt (Nat.pow_lt_pow_right (by omega) (by rw [p_eq hf]; omega)))
-    (by unfold Format.minQuantumExp; omega)
+  exact onGrid_natMul hf (Nat.le_of_lt (Nat.pow_lt_pow_right (by lia) (by rw [p_eq hf]; lia)))
+    (by unfold Format.minQuantumExp; lia)
 
 theorem Grid.pow_emax_succ_sub (hf : f.WF) :
     (2 : Rat) ^ (f.emax + 1) - f.maxFiniteRat = 2 ^ f.maxQuantumExp := by
   unfold Format.maxFiniteRat
   have e : f.emax + 1 = f.maxQuantumExp + (f.p : Nat) := by
-    unfold Format.maxQuantumExp; have := fracBits_add_one hf; omega
+    unfold Format.maxQuantumExp; have := fracBits_add_one hf; lia
   rw [e, pow_add_nat]
-  have h0 : 2 ^ f.p - 1 + 1 = 2 ^ f.p := by have := Nat.two_pow_pos f.p; omega
+  have h0 : 2 ^ f.p - 1 + 1 = 2 ^ f.p := by have := Nat.two_pow_pos f.p; lia
   have h1 : ((2 ^ f.p - 1 : Nat) : Rat) = ((2 ^ f.p : Nat) : Rat) - 1 := by
     have : ((2 ^ f.p - 1 + 1 : Nat) : Rat) = ((2 ^ f.p - 1 : Nat) : Rat) + 1 := by
       rw [Rat.natCast_add]; rfl
@@ -522,7 +522,7 @@ theorem sig_of_toRat?_canon (hf : f.WF) {v : Value f} (hv : v.Valid) {s : Bool} 
       have : ((Value.finite s' be mm : Value f).sig : Rat) * 2 ^ (Value.finite s' be mm : Value f).qexp
           = 0 := by rw [h']; simp
       false_or_by_contra
-      have := natMul_pow_pos (show 0 < (Value.finite s' be mm : Value f).sig by omega)
+      have := natMul_pow_pos (show 0 < (Value.finite s' be mm : Value f).sig by lia)
         (Value.finite s' be mm : Value f).qexp
       grind
     · exact (canon_unique hf h' F.1 hm F.2.1 hQ F.2.2.2.1 hc hpos).1
@@ -531,7 +531,7 @@ theorem cellQ_canon {x : Rat} (hx : 0 < x) :
     cellQ f x = f.minQuantumExp ∨ 2 ^ f.fracBits ≤ cellT f x := by
   by_cases h : f.emin ≤ Rat'.log2 x
   · exact Or.inr (cellT_ge hx h)
-  · left; unfold cellQ; exact quantumExp_of_lt (by omega)
+  · left; unfold cellQ; exact quantumExp_of_lt (by lia)
 
 theorem sig_lo (hf : f.WF) {x : Rat} (hx : 0 < x) {v : Value f} (hv : v.Valid) {s : Bool}
     (h : v.toRat? = some (Value.signRat s * lo f x)) : v.sig = cellT f x :=
@@ -542,19 +542,19 @@ theorem sig_hi (hf : f.WF) {x : Rat} (hx : 0 < x) {v : Value f} (hv : v.Valid) {
   have hT := cellT_lt hf hx
   by_cases hc : cellT f x + 1 = 2 ^ f.p
   · have e : hi f x = ((2 ^ f.fracBits : Nat) : Rat) * 2 ^ (cellQ f x + 1) := by
-      unfold hi; rw [hc, ← pow_add_nat, ← pow_add_nat]; congr 1; have := fracBits_add_one hf; omega
+      unfold hi; rw [hc, ← pow_add_nat, ← pow_add_nat]; congr 1; have := fracBits_add_one hf; lia
     rw [e] at h
     have := sig_of_toRat?_canon hf hv h
-      (Nat.pow_lt_pow_right (by omega) (by rw [p_eq hf]; omega))
-      (by have := minQuantumExp_le (f := f) (Rat'.log2 x); unfold cellQ; omega) (Or.inr (Nat.le_refl _))
+      (Nat.pow_lt_pow_right (by lia) (by rw [p_eq hf]; lia))
+      (by have := minQuantumExp_le (f := f) (Rat'.log2 x); unfold cellQ; lia) (Or.inr (Nat.le_refl _))
     rw [this, hc, p_eq hf, Nat.pow_succ]
     have := one_le_fracBits hf
-    rw [show f.fracBits = (f.fracBits - 1) + 1 by omega, Nat.pow_succ]
+    rw [show f.fracBits = (f.fracBits - 1) + 1 by lia, Nat.pow_succ]
     simp [Nat.mul_mod_left]
-  · have := sig_of_toRat?_canon hf hv h (by omega) (minQuantumExp_le _)
+  · have := sig_of_toRat?_canon hf hv h (by lia) (minQuantumExp_le _)
       (by rcases cellQ_canon (f := f) hx with h' | h'
           · exact Or.inl h'
-          · exact Or.inr (by omega))
+          · exact Or.inr (by lia))
     rw [this]
 
 /-! ## Round to nearest: the positive case -/
@@ -568,10 +568,10 @@ theorem overflowThreshold_eq (hf : f.WF) :
     f.overflowThreshold = 2 ^ (f.emax + 1) - 2 ^ (f.emax - f.p) := by
   have h1 := pow_emax_succ_sub hf
   have e : f.emax - f.p = f.maxQuantumExp - 1 := by
-    unfold Format.maxQuantumExp; have := fracBits_add_one hf; omega
+    unfold Format.maxQuantumExp; have := fracBits_add_one hf; lia
   rw [e]
   have h2 : (2 : Rat) ^ f.maxQuantumExp = 2 ^ (f.maxQuantumExp - 1) + 2 ^ (f.maxQuantumExp - 1) := by
-    rw [show f.maxQuantumExp = (f.maxQuantumExp - 1) + 1 by omega, two_zpow_add]
+    rw [show f.maxQuantumExp = (f.maxQuantumExp - 1) + 1 by lia, two_zpow_add]
     simp only [Int.add_sub_cancel]; rw [show (2 : Rat) ^ (1 : Int) = 2 from rfl]; grind
   unfold Format.overflowThreshold; grind
 
@@ -675,7 +675,7 @@ theorem top_cell (hf : f.WF) {x : Rat} (h1 : f.maxFiniteRat < x) (h2 : x < 2 ^ (
   have hlo2 := le_maxFiniteRat_of_onGrid hf (onGrid_lo (x := x) hf) (by grind)
     (by have := lo_le (f := f) hx; grind)
   have hlo : lo f x = f.maxFiniteRat := Rat.le_antisymm hlo2 hlo1
-  have hhi1 := hi_le hf hx (pow_onGrid hf (E := f.emax + 1) (by have := emin_le_emax hf; omega)) h2
+  have hhi1 := hi_le hf hx (pow_onGrid hf (E := f.emax + 1) (by have := emin_le_emax hf; lia)) h2
   have hhi2 := pow_le_of_onGrid_gt hf (onGrid_hi hf hx) (by have := lt_hi (f := f) hx; grind)
   have hhi : hi f x = 2 ^ (f.emax + 1) := Rat.le_antisymm hhi1 hhi2
   refine ⟨hlo, hhi, ?_⟩
@@ -684,7 +684,7 @@ theorem top_cell (hf : f.WF) {x : Rat} (h1 : f.maxFiniteRat < x) (h2 : x < 2 ^ (
     rw [hlo, hhi, pow_emax_succ_sub hf] at this
     have a := pow_le_pow_iff.mp (show (2 : Rat) ^ cellQ f x ≤ 2 ^ f.maxQuantumExp by rw [this]; exact Rat.le_refl)
     have b := pow_le_pow_iff.mp (show (2 : Rat) ^ f.maxQuantumExp ≤ 2 ^ cellQ f x by rw [this]; exact Rat.le_refl)
-    omega
+    lia
   have := hlo
   unfold lo Format.maxFiniteRat at this
   rw [hQ, mul_pow_inj] at this
@@ -710,14 +710,14 @@ theorem nearest_overflow_iff (hf : f.WF) {x r : Rat} (hx : 0 < x) (h : NearestPi
         have := pow_emax_succ_sub hf
         have e : (2 : Rat) ^ f.maxQuantumExp = 2 ^ (f.emax - f.p) + 2 ^ (f.emax - f.p) := by
           rw [show f.maxQuantumExp = (f.emax - f.p) + 1 by
-            unfold Format.maxQuantumExp; have := fracBits_add_one hf; omega, two_zpow_add]
+            unfold Format.maxQuantumExp; have := fracBits_add_one hf; lia, two_zpow_add]
           rw [show (2 : Rat) ^ (1 : Int) = 2 from rfl]; grind
         grind
       have hodd : cellT f x % 2 = 1 := by
         rw [ht]; have := Nat.two_pow_pos f.p
         have : 2 ^ f.p % 2 = 0 := by
           rw [p_eq hf, Nat.pow_succ]; simp
-        omega
+        lia
       unfold NearestPick at h
       rw [hlo, hhi] at h htie
       rcases h with ⟨rfl, hd⟩ | ⟨rfl, hd⟩
@@ -733,7 +733,7 @@ theorem nearest_overflow_iff (hf : f.WF) {x r : Rat} (hx : 0 < x) (h : NearestPi
     · constructor
       · intro _; grind
       · intro _
-        have := le_lo hf hx (pow_onGrid hf (E := f.emax + 1) (by have := emin_le_emax hf; omega)) hx2
+        have := le_lo hf hx (pow_onGrid hf (E := f.emax + 1) (by have := emin_le_emax hf; lia)) hx2
         rcases h with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> grind
   · constructor
     · intro h'
@@ -777,7 +777,7 @@ theorem tie_rmag_even {x : Rat} (neg : Bool) :
   rw [rmag_nearestEven]
   have a : ¬ x - lo f x < hi f x - x := by grind
   have b : ¬ hi f x - x < x - lo f x := by grind
-  have c : ¬ cellT f x % 2 = 0 := by omega
+  have c : ¬ cellT f x % 2 = 0 := by lia
   simp [a, b, c]
 
 theorem tie_rmag_away {x : Rat} (neg : Bool) :
@@ -876,8 +876,8 @@ theorem round_nearestEven_spec (hf : f.WF) :
           show ¬ hi f q.abs - q.abs < q.abs - lo f q.abs by grind, ht]
       rw [e] at h1
       rw [sig_lo hf ha hv h1]; exact ht
-    · rw [tie_rmag_even _ htie (by omega)] at h1
-      rw [sig_hi hf ha hv h1]; omega
+    · rw [tie_rmag_even _ htie (by lia)] at h1
+      rw [sig_hi hf ha hv h1]; lia
 
 /-- **Uniqueness** for ties-to-even: `NearestEvenSpec` determines the function. -/
 theorem NearestEvenSpec.eq_round (hf : f.WF) {g : Rat → Value f} (h : NearestEvenSpec f g) :
@@ -917,11 +917,11 @@ theorem NearestEvenSpec.eq_round (hf : f.WF) {g : Rat → Value f} (h : NearestE
   · rw [ea] at h1s; rw [eb] at h1s'
     have := sig_lo hf ha (h.valid q) h1s
     have := sig_hi hf ha (R.valid q) h1s'
-    omega
+    lia
   · rw [ea] at h1s; rw [eb] at h1s'
     have := sig_hi hf ha (h.valid q) h1s
     have := sig_lo hf ha (R.valid q) h1s'
-    omega
+    lia
 
 /-! ## Round to nearest, ties away from zero -/
 
@@ -1021,14 +1021,14 @@ theorem isNeighbour_abs {q r : Rat} (hq : q ≠ 0) :
 theorem maxFinite_sig (hf : f.WF) (s : Bool) : (Value.maxFinite f s).sig = 2 ^ f.p - 1 := by
   have h := maxFinite_toRat? hf s
   unfold Format.maxFiniteRat at h
-  refine sig_of_toRat?_canon hf (maxFinite_valid hf s) h (by have := Nat.two_pow_pos f.p; omega)
+  refine sig_of_toRat?_canon hf (maxFinite_valid hf s) h (by have := Nat.two_pow_pos f.p; lia)
     (minQuantumExp_le_maxQuantumExp hf) (Or.inr ?_)
-  rw [two_pow_p hf]; have := Nat.two_pow_pos f.fracBits; omega
+  rw [two_pow_p hf]; have := Nat.two_pow_pos f.fracBits; lia
 
 theorem two_pow_sub_one_odd (hf : f.WF) : (2 ^ f.p - 1) % 2 = 1 := by
   have : 2 ^ f.p % 2 = 0 := by rw [p_eq hf, Nat.pow_succ]; simp
   have := Nat.two_pow_pos f.p
-  omega
+  lia
 
 /-- Specification of round-to-odd: `q` itself when representable; otherwise the one of the two
 representable neighbours of `q` that has an odd significand (beyond the range, `±maxFinite`). -/
@@ -1084,7 +1084,7 @@ theorem round_odd_spec (hf : f.WF) : OddSpec f (fun q => (round f .odd q).1) := 
       have eru : ru f q.abs = hi f q.abs := by unfold ru; simp [hlo]
       rw [e] at hto hb ⊢
       refine ⟨Or.inr (eru ▸ isUp_ru hf ha (by rw [eru]; exact hb)), ?_⟩
-      rw [sig_hi hf ha hv hto]; omega
+      rw [sig_hi hf ha hv hto]; lia
 
 /-- **Uniqueness** for round-to-odd: `OddSpec` determines the function. -/
 theorem OddSpec.eq_round (hf : f.WF) {g : Rat → Value f} (h : OddSpec f g) :
@@ -1128,7 +1128,7 @@ theorem OddSpec.eq_round (hf : f.WF) {g : Rat → Value f} (h : OddSpec f g) :
     rw [hdl] at e1; rw [hul] at e2
     have := sig_lo hf ha hv e1
     have := sig_hi hf ha hw e2
-    omega
+    lia
   rcases n1 with n1 | n1 <;> rcases n2 with n2 | n2
   · exact n1.unique n2
   · exact (key (h.valid q) (R.valid q) n1 n2 h1s h1s' o1 o2).elim
@@ -1181,7 +1181,7 @@ theorem isTiny_false_of_overflow (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq :
     simp only [decide_eq_false_iff_not]
     intro h'; grind
   · exfalso
-    have hlt : q.abs < 2 ^ f.emin := lt_pow_of_log2_lt ha (by omega)
+    have hlt : q.abs < 2 ^ f.emin := lt_pow_of_log2_lt ha (by lia)
     have hg : OnGrid f (2 ^ f.emin) := pow_onGrid hf (Int.le_refl _)
     have hle : rmag f rm (decide (q < 0)) q.abs ≤ 2 ^ f.emin := by
       rcases rmag_eq_lo_or_hi (f := f) (x := q.abs) rm (decide (q < 0)) with e | e <;> rw [e]
