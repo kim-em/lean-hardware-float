@@ -192,6 +192,9 @@ double precision:
   - Do not adapt FloatLib's rounding-theory layer, and do not read or
     adapt any other Lean, Coq or Isabelle floating-point formalisation.
     Organise the theory in this library's own way, with its own names.
+  - The one exception is Lean core's `Float` model (`Init/Data/Float`),
+    which milestone 17 must read because it is the subject of the bridge
+    theorems. It is not a source for this library's specifications.
 - **Language and dependencies:** Lean 4 and Lake, with Lean core and `Std`
   only. No Mathlib and no Batteries, so that Kraken and other projects can
   depend on this library cheaply. The reference libraries are built in a
@@ -212,13 +215,20 @@ double precision:
       once.
   - CI also builds on the latest stable Lean, so that future bumps are
     cheap. When stable is older than the pinned toolchain, the library
-    still builds on it.
+    (`lake build`) still builds on it. The rest of the stable job is
+    advisory, but the stable library build must pass before a release tag.
   - **Release tags.** From v4.37.0-rc2 on, tag a release of this library
     for every Lean stable release and every release candidate. The tag is
     named after the toolchain (for example `v4.37.0-rc2`) and points at a
     commit of `main` whose `lean-toolchain` is that toolchain and whose CI
-    is green, so downstream projects can pin a tag that matches their
-    toolchain. The other three repositories follow the same policy.
+    is green, including the stable library build, so downstream projects
+    can pin a tag that matches their toolchain.
+    - Tags follow the lockstep bumps: a toolchain that `main` never adopts,
+      such as a release candidate superseded before every repository was
+      ready, gets no tag. Don't backfill tags on side branches.
+    - Each repository's agent tags its own repository, after its
+      dependencies have a tag for that toolchain, and records the tag in
+      STATUS.md. The other three repositories follow the same policy.
 - **Proofs:** `sorry`, `axiom`, `@[extern]` and `@[implemented_by]` are
   forbidden. Audit theorem dependencies to confirm that only Lean's
   standard axioms are used, and that no host float operation appears in a
@@ -1016,7 +1026,8 @@ each of them as a corollary of the theory above. The known requirements:
    Arm ARM, and unsupported vectors don't count as coverage.
 6. **Cross-checks** against Lean core's `Float`/`Float32`, which run on
    the hardware of whichever architecture the test runs on, and against the two reference libraries, on all non-NaN
-   results. The two reference libraries are not independent: one is
+   results. These runtime checks stay after milestone 17: its theorems are
+   about core's logical model, and these test the compiled code. The two reference libraries are not independent: one is
    validated against the other. So they count as a single oracle.
 7. **Literal parsing and printing.**
    - Compare parsing against `strtod`, and `f`-suffixed constants
@@ -1043,10 +1054,11 @@ This project is four repositories, each built by its own agent running
 `/goal PLAN.md`, all at the same time:
 - `kim-em/lean-hardware-float` (formerly `kim-em/lean-x86-float`, which the other plans may still use; GitHub redirects it, and either name refers to this repository in `Waiting on` entries and `[from …]` issue titles);
 - `kim-em/lean-c-frontend`;
-- `kim-em/lean-verified-asm`;
+- `kim-em/lean-verified-asm` (formerly `kim-em/lean-x86-64-asm`, which the other plans may still use; either name refers to this repository in `Waiting on` entries and `[from …]` issue titles);
 - `kim-em/lean-verified-c-compiler`.
 
-This section is identical in all four plans.
+This section is identical in all four plans. The copies are synchronised
+through `cross-repo` issues, so a rename may reach them at different times.
 
 **Ownership.**
 - Each agent owns only its own repository. Never push to, open PRs
@@ -1218,20 +1230,41 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
     checks come with milestones 11 and 12. This milestone adds its
     environment interactions and the exhaustive tests.
 17. **Lean core `Float` bridge:** Lean core gives `Float` and `Float32`
-    a logical model (`Init/Data/Float/Model`, `Float.Model`, round to
-    nearest even, every NaN canonical). Prove, without axioms, that every
-    operation core defines through that model agrees with the x86 and
-    A64 models up to NaN canonicalisation, for both widths: arithmetic,
-    `sqrt`, `fma`, negation and absolute value, comparisons, the bit and
-    integer conversions, and `minimum`/`maximum`. The host-model
-    cross-check (*Testing*, item 6) stays for the operations core leaves
-    opaque. A disagreement between core's model and IEEE 754 on a non-NaN
-    input is reported upstream, not patched here.
+    a logical model (`Init/Data/Float/Model`, `Float.Model`: round to
+    nearest even, every NaN canonical, no flags). For every operation
+    core defines through that model, at both widths, prove a theorem
+    relating it to this library in the default environment.
+    - **What is compared:** result bits after mapping every NaN to the
+      canonical one, or the Boolean result of a comparison or
+      classification. Flags and traps are not compared, since core has
+      none.
+    - **Where the operations correspond directly** (arithmetic, `sqrt`,
+      `fma`, negation, absolute value, comparisons, the bit conversions),
+      the theorem relates core's operation to the x86 and A64 API
+      operations.
+    - **Where core's semantics differ by design** (`minimum`/`maximum`
+      against SSE `min`/`max`, saturating integer conversions against
+      x86's integer indefinite), the theorem relates core's operation to
+      the architecture-neutral specification, or to the architecture
+      operation on the inputs where they agree. The statement says
+      which. These differences are expected, not upstream bugs.
+    - **Audit:** the bridge lives in its own modules. The audit allows
+      them, and only them, to refer to `Float`, `Float32` and
+      `Float.Model`, in theorem statements and proofs only. No
+      implementation declaration may reach a host float operation.
+      Lean's standard axioms are allowed, as everywhere.
+    - **If core's model disagrees with IEEE 754** on a non-NaN input
+      where it claims IEEE semantics, report it upstream with the
+      counterexample. The milestone is then done for the other
+      operations, and that one is recorded in STATUS.md as blocked on a
+      fixed Lean release.
+
 
 ## Definition of done
 
-- Every item in Testing passes in CI on main, and every theorem in Theory
-  and in Consumer requirements is proved.
+- Every item in Testing passes in CI on main, every theorem in Theory
+  and in Consumer requirements is proved, and so are milestone 17's
+  bridge theorems, apart from any recorded as blocked upstream.
 - `docs/SPEC.md` documents every operation's specification, every NaN rule
   and the environment semantics, for both architectures. `tests/ORACLES.md` states each oracle's
   contract.
