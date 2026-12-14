@@ -108,5 +108,262 @@ theorem roundedMantissa_eq {em : ExtendedMantissa} {N D : Nat} (hD : 0 < D) (h :
       have : ¬ 2 * (N % D) < D := by lia
       simp only [a, b, Accuracy.roundToNearestEven, h, ite_true, this, ite_false]
 
+/-! ## Exponents -/
+
+variable {f : Format} [hf : f.IsWF]
+
+open RatPow
+
+/-- Core's target exponent for a total exponent `t` (the position of the
+leading digit plus one) is the quantum exponent of the binade `t - 1`. -/
+theorem targetExponent_eq (t : Int) : f.toCore.targetExponent t = f.quantumExp (t - 1) := by
+  unfold Float.Model.Format.targetExponent Float.Model.Format.minExponent
+    Float.Model.Format.mantissaBits Format.quantumExp Format.emin Format.bias
+  have h1 : 1 ≤ 2 ^ (f.e - 1) := Nat.one_le_two_pow
+  have h2 : (((2 ^ (f.e - 1) - 1 : Nat)) : Int) = ((2 ^ (f.e - 1) : Nat) : Int) - 1 := Int.ofNat_sub h1
+  have h3 : ((2 ^ (f.e - 1) : Nat) : Int) = (2 : Int) ^ (f.e - 1) := Int.natCast_pow 2 _
+  rw [h2, h3]
+  show max (t - ((1 + f.fracBits : Nat) : Int)) (3 - 2 ^ (f.e - 1) - ((1 + f.fracBits : Nat) : Int)) = _
+  lia
+
+theorem totalExponent_zero (k : Int) : totalExponent 0 k = k + 1 := by
+  unfold totalExponent; simp; lia
+
+/-- The binade of `n/d · 2^k` (`n, d > 0`) and the integer part of `n / d`. -/
+theorem log2_of_div {n d : Nat} (hn : 0 < n) (hd : 0 < d) (k : Int) (h : 0 < n / d) :
+    Ref.log2 n d k = ((n / d).log2 : Int) + k := by
+  rw [Ref.log2_eq n d k hn hd, Rat'.log2_eq_iff (by
+    have := Ref.natDiv_pos hn hd; have := two_zpow_pos k
+    exact Rat.mul_pos (by assumption) (by assumption))]
+  have hdec := natDiv_decomp n d hd
+  have hlt := mod_div_lt_one n d hd
+  have hnn := mod_div_nonneg n d hd
+  have hL1 : 2 ^ (n / d).log2 ≤ n / d := Nat.log2_self_le (by lia)
+  have hL2 : n / d < 2 ^ ((n / d).log2 + 1) := Nat.lt_log2_self
+  have r1 : ((2 ^ (n / d).log2 : Nat) : Rat) ≤ ((n / d : Nat) : Rat) := by exact_mod_cast hL1
+  have r2 : ((n / d : Nat) : Rat) + 1 ≤ ((2 ^ ((n / d).log2 + 1) : Nat) : Rat) := by
+    exact_mod_cast hL2
+  rw [natCast_two_pow] at r1 r2
+  have hk := two_zpow_pos k
+  constructor
+  · rw [two_zpow_add]
+    apply Rat.mul_le_mul_of_nonneg_right _ (Rat.le_of_lt hk)
+    rw [hdec]; grind
+  · rw [show ((n / d).log2 : Int) + k + 1 = (((n / d).log2 + 1 : Nat) : Int) + k by lia, two_zpow_add]
+    apply Rat.mul_lt_mul_of_pos_right _ hk
+    rw [hdec]; grind
+
+theorem log2_lt_of_div_zero {n d : Nat} (hn : 0 < n) (hd : 0 < d) (k : Int) (h : n / d = 0) :
+    Ref.log2 n d k < k := by
+  have ha : 0 < (n : Rat) / d * 2 ^ k :=
+    Rat.mul_pos (Ref.natDiv_pos hn hd) (two_zpow_pos k)
+  rw [Ref.log2_eq n d k hn hd]
+  have hs := (Rat'.log2_spec ha).1
+  have hlt : (n : Rat) / d < 1 := by
+    have := natDiv_decomp n d hd; have := mod_div_lt_one n d hd; rw [h] at *; grind
+  have : (n : Rat) / d * 2 ^ k < 2 ^ k := by
+    have := Rat.mul_lt_mul_of_pos_right hlt (two_zpow_pos k); grind
+  exact two_zpow_lt_iff.mp (Std.lt_of_le_of_lt hs this)
+
+/-- Core's first target exponent is the quantum exponent of the value. -/
+theorem target_first {n d : Nat} (hn : 0 < n) (hd : 0 < d) {k : Int}
+    (hk : k ≤ f.quantumExp (Ref.log2 n d k)) :
+    f.toCore.targetExponent (totalExponent (n / d) k) = f.quantumExp (Ref.log2 n d k) := by
+  rw [targetExponent_eq]
+  rcases Nat.eq_zero_or_pos (n / d) with h | h
+  · rw [h, totalExponent_zero]
+    have hl := log2_lt_of_div_zero hn hd k h
+    have hfb := Grid.one_le_fracBits hf.wf
+    unfold Format.quantumExp at *
+    lia
+  · rw [log2_of_div hn hd k h]
+    unfold totalExponent
+    congr 1; lia
+
+theorem div_scale_eq {n d : Nat} (k Q : Int) (hk : k ≤ Q) :
+    (n : Rat) / ((d * 2 ^ (Q - k).toNat : Nat) : Rat) = (n : Rat) / d * 2 ^ k / 2 ^ Q := by
+  have e : (2 : Rat) ^ Q = 2 ^ k * ((2 ^ (Q - k).toNat : Nat) : Rat) := by
+    rw [two_zpow_toNat (by lia), ← two_zpow_add]; congr 1; lia
+  rw [e, Rat.natCast_mul]
+  have h1 := two_zpow_ne_zero k
+  generalize ((2 ^ (Q - k).toNat : Nat) : Rat) = P
+  generalize (2 : Rat) ^ k = K at *
+  rw [Rat.div_def, Rat.div_def, Rat.div_def, Rat.inv_mul_rev, Rat.inv_mul_rev]
+  have hK := Rat.mul_inv_cancel K h1
+  grind
+
+/-- The integer part `t` of the value at its quantum exponent has at most `p`
+bits, and at least `p` bits unless the quantum is the subnormal one. -/
+theorem cell_bounds {n d : Nat} (hn : 0 < n) (hd : 0 < d) {k : Int}
+    (hk : k ≤ f.quantumExp (Ref.log2 n d k)) :
+    n / (d * 2 ^ (f.quantumExp (Ref.log2 n d k) - k).toNat) < 2 ^ f.p ∧
+      (f.quantumExp (Ref.log2 n d k) ≠ f.minQuantumExp →
+        2 ^ f.fracBits ≤ n / (d * 2 ^ (f.quantumExp (Ref.log2 n d k) - k).toNat)) := by
+  have ha : 0 < (n : Rat) / d * 2 ^ k :=
+    Rat.mul_pos (Ref.natDiv_pos hn hd) (two_zpow_pos k)
+  have hs := Rat'.log2_spec ha
+  rw [← Ref.log2_eq n d k hn hd] at hs
+  generalize Ref.log2 n d k = E at hs hk ⊢
+  generalize hQ : f.quantumExp E = Q at hk ⊢
+  have hD : 0 < d * 2 ^ (Q - k).toNat := Nat.mul_pos hd (Nat.two_pow_pos _)
+  have hdec := natDiv_decomp n _ hD
+  have hlt := mod_div_lt_one n _ hD
+  have hnn := mod_div_nonneg n _ hD
+  rw [div_scale_eq k Q hk] at hdec
+  generalize n / (d * 2 ^ (Q - k).toNat) = t at hdec ⊢
+  generalize (n : Rat) / d * 2 ^ k = a at hs hdec ha
+  have hfb := Grid.fracBits_add_one hf.wf
+  have hQ2 := hQ
+  unfold Format.quantumExp at hQ2
+  constructor
+  · have h1 : a / 2 ^ Q < 2 ^ ((E + 1) - Q) := by
+      rw [Rat.div_lt_iff (two_zpow_pos Q), ← two_zpow_add]
+      rw [show E + 1 - Q + Q = E + 1 by lia]; exact hs.2
+    have h2 : (2 : Rat) ^ ((E + 1) - Q) ≤ 2 ^ ((f.p : Nat) : Int) := two_zpow_le (by lia)
+    have : (t : Rat) < ((2 ^ f.p : Nat) : Rat) := by
+      rw [natCast_two_pow]; grind
+    exact_mod_cast this
+  · intro hne
+    have hE : f.emin ≤ E := by
+      false_or_by_contra
+      apply hne; rw [← hQ]; unfold Format.quantumExp Format.minQuantumExp; lia
+    have h1 : (2 : Rat) ^ (E - Q) ≤ a / 2 ^ Q := by
+      apply Rat.not_lt.mp; intro h
+      rw [Rat.div_lt_iff (two_zpow_pos Q), ← two_zpow_add, show E - Q + Q = E by lia] at h
+      exact absurd hs.1 (Rat.not_le.mpr h)
+    rw [show E - Q = ((f.fracBits : Nat) : Int) by lia, two_zpow_natCast] at h1
+    have : ((2 ^ f.fracBits : Nat) : Rat) < ((t + 1 : Nat) : Rat) := by
+      rw [Rat.natCast_add]; grind
+    have := Rat.natCast_lt_natCast.mp this
+    lia
+
+theorem describes_exact (m : Nat) : Describes (ExtendedMantissa.ofMantissaAndAccuracy m .exact) m 1 := by
+  refine ⟨?_, ?_, ?_⟩ <;> simp [ExtendedMantissa.ofMantissaAndAccuracy, Nat.mod_one]
+
+/-- Core's second shift, after rounding: a carry to `2^p` moves to the next
+binade; otherwise nothing changes. -/
+theorem second_shift {r : Nat} {Q : Int} (hr : r ≤ 2 ^ f.p) (hQ : f.minQuantumExp ≤ Q)
+    (hn : Q ≠ f.minQuantumExp → 2 ^ f.fracBits ≤ r) :
+    (shiftToTargetExponent f.toCore r Q .exact).1.mantissa = (if r = 2 ^ f.p then 2 ^ f.fracBits else r) ∧
+      (shiftToTargetExponent f.toCore r Q .exact).2 = (if r = 2 ^ f.p then Q + 1 else Q) := by
+  unfold shiftToTargetExponent shiftToExponent
+  simp only
+  rw [targetExponent_eq]
+  have hd := describes_shiftRight (Nat.one_pos) (describes_exact r)
+  have hp := Grid.two_pow_p hf.wf
+  have hfb := Grid.fracBits_add_one hf.wf
+  have hfb1 := Grid.one_le_fracBits hf.wf
+  have hQe : f.minQuantumExp = f.emin - f.fracBits := rfl
+  have htot : totalExponent r Q - 1 = (r.log2 : Int) + Q := by unfold totalExponent; lia
+  rw [htot]
+  by_cases h1 : r = 2 ^ f.p
+  · have hl : r.log2 = f.fracBits + 1 := by rw [h1, Grid.p_eq hf.wf, Nat.log2_two_pow]
+    have hs : (f.quantumExp ((r.log2 : Int) + Q) - Q).toNat = 1 := by
+      unfold Format.quantumExp; rw [hl]; lia
+    rw [hs, (hd 1).1, ite_eq_left h1, ite_eq_left h1]
+    refine ⟨?_, by lia⟩
+    rw [h1, hp]; simp
+  · rw [ite_eq_right h1, ite_eq_right h1]
+    have hs : (f.quantumExp ((r.log2 : Int) + Q) - Q).toNat = 0 := by
+      unfold Format.quantumExp
+      by_cases h2 : 2 ^ f.fracBits ≤ r
+      · have hl : r.log2 = f.fracBits := by
+          rcases Nat.eq_zero_or_pos r with h | h
+          · lia
+          · exact (Nat.log2_eq_iff (by lia)).2 ⟨h2, by rw [Nat.pow_succ]; lia⟩
+        rw [hl]; lia
+      · have hQ' : Q = f.minQuantumExp := by false_or_by_contra; rename_i h; exact h2 (hn h)
+        have hl : r.log2 < f.fracBits := by
+          rcases Nat.eq_zero_or_pos r with h | h
+          · subst h; simp; lia
+          · exact (Nat.log2_lt (by lia)).2 (by lia)
+        lia
+    rw [hs, (hd 0).1]
+    simp
+
+theorem scale_of_le (n d : Nat) {k Q : Int} (hk : k ≤ Q) :
+    Ref.scale n d (k - Q) = (n, d * 2 ^ (Q - k).toNat) := by
+  unfold Ref.scale
+  by_cases h : 0 ≤ k - Q
+  · rw [ite_eq_left h, show (k - Q).toNat = 0 by lia, show (Q - k).toNat = 0 by lia]; simp
+  · rw [ite_eq_right h, show (-(k - Q)).toNat = (Q - k).toNat by lia]
+
+/-- Core's final step: zero, or a finite value. -/
+def mkU (s : Sign) (m : Nat) (e : Int) : UnpackedFloat :=
+  if h : m = 0 then .zero s else .finite s m e (Nat.pos_of_ne_zero h)
+
+omit hf in
+theorem roundWithAccuracy_eq (spec : Float.Model.Format) (s : Sign) (m : Nat) (e : Int) (acc : Accuracy) :
+    roundWithAccuracy spec s m e acc =
+      mkU s (shiftToTargetExponent spec (shiftToTargetExponent spec m e acc).1.roundedMantissa
+          (shiftToTargetExponent spec m e acc).2 .exact).1.mantissa
+        (shiftToTargetExponent spec (shiftToTargetExponent spec m e acc).1.roundedMantissa
+          (shiftToTargetExponent spec m e acc).2 .exact).2 := rfl
+
+theorem pack_mkU (neg : Bool) {m : Nat} {e : Int} (hm : m < 2 ^ f.p) (he : f.minQuantumExp ≤ e)
+    (hz : m = 0 → e ≤ f.maxQuantumExp) :
+    (pack f.toCore (mkU (sgn neg) m e) : Bits f) =
+      encode (if f.maxQuantumExp < e then Value.inf neg
+        else if m < 2 ^ f.fracBits then .finite neg 0 m
+        else .finite neg (e - (f.emin - f.fracBits) + 1).toNat (m - 2 ^ f.fracBits)) := by
+  unfold mkU
+  split
+  · rename_i h; subst h
+    rw [pack_zero_eq, ite_eq_right (by have := hz rfl; lia), ite_eq_left (Nat.two_pow_pos _)]; rfl
+  · exact pack_finite_eq neg _ hm he
+
+theorem first_shift {n d : Nat} (hn : 0 < n) (hd : 0 < d) {k : Int}
+    (hk : k ≤ f.quantumExp (Ref.log2 n d k)) :
+    Describes (shiftToTargetExponent f.toCore (n / d) k (accuracyOfFraction (n % d) d)).1 n
+        (d * 2 ^ (f.quantumExp (Ref.log2 n d k) - k).toNat) ∧
+      (shiftToTargetExponent f.toCore (n / d) k (accuracyOfFraction (n % d) d)).2 =
+        f.quantumExp (Ref.log2 n d k) := by
+  unfold shiftToTargetExponent shiftToExponent
+  simp only
+  rw [target_first hn hd hk]
+  exact ⟨describes_shiftRight hd (describes_ofMantissaAndAccuracy hd) _, by lia⟩
+
+/-- **Core's rounding is round-to-nearest-even.**  The exact value
+`(-1)^neg · n/d · 2^k`, given to core as the mantissa `⌊n/d⌋` at exponent `k`
+with the accuracy of the fraction `(n mod d)/d`, packs to this library's
+rounding of it, provided `k` is at most the quantum exponent of the value. -/
+theorem pack_roundWithAccuracy (neg : Bool) {n d : Nat} (hn : 0 < n) (hd : 0 < d) {k : Int}
+    (hk : k ≤ f.quantumExp (Ref.log2 n d k)) :
+    (pack f.toCore (roundWithAccuracy f.toCore (sgn neg) (n / d) k (accuracyOfFraction (n % d) d))
+      : Bits f) = encode (Ref.round f .nearestEven neg n d k).1 := by
+  have hb := cell_bounds hn hd hk
+  obtain ⟨hdesc, hQ1⟩ := first_shift hn hd hk
+  have hn0 : n ≠ 0 := by lia
+  rw [roundWithAccuracy_eq]
+  simp only [Ref.round, hn0, ite_false]
+  generalize shiftToTargetExponent f.toCore (n / d) k (accuracyOfFraction (n % d) d) = P1 at hdesc hQ1 ⊢
+  generalize hE : Ref.log2 n d k = E at hb hk hdesc hQ1 ⊢
+  generalize hQ : f.quantumExp E = Q at hb hk hdesc hQ1 ⊢
+  rw [scale_of_le n d hk]
+  simp only
+  rw [hQ1, roundedMantissa_eq (Nat.mul_pos hd (Nat.two_pow_pos _)) hdesc neg]
+  have hQmin : f.minQuantumExp ≤ Q := by rw [← hQ]; exact Grid.minQuantumExp_le E
+  have hrd := Ref.roundDiv_fst_cases .nearestEven neg n (d * 2 ^ (Q - k).toNat)
+  generalize Ref.roundDiv .nearestEven neg n (d * 2 ^ (Q - k).toNat) = R at hrd ⊢
+  obtain ⟨r, ix⟩ := R
+  simp only at hrd ⊢
+  generalize n / (d * 2 ^ (Q - k).toNat) = t at hb hrd
+  have hr1 : r ≤ 2 ^ f.p := by lia
+  have hr2 : Q ≠ f.minQuantumExp → 2 ^ f.fracBits ≤ r := fun h => by have := hb.2 h; lia
+  obtain ⟨hm, he⟩ := second_shift hr1 hQmin hr2
+  have hp := Grid.two_pow_p hf.wf
+  have hfb := Nat.two_pow_pos f.fracBits
+  have hmm := Grid.minQuantumExp_le_maxQuantumExp hf.wf
+  rw [pack_mkU neg (by rw [hm]; split <;> lia) (by rw [he]; split <;> lia) (by
+      rw [hm, he]; intro h0
+      have hr0 : r = 0 := by split at h0 <;> lia
+      have : Q = f.minQuantumExp := by false_or_by_contra; rename_i h; have := hr2 h; lia
+      split <;> lia), hm, he]
+  by_cases hc : r = 2 ^ f.p
+  · simp only [hc, ite_true]
+    (repeat' split) <;> rfl
+  · simp only [hc, ite_false]
+    (repeat' split) <;> rfl
+
 end Core
 end IEEEFloat
