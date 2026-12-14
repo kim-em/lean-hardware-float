@@ -369,6 +369,29 @@ defined. There, `fcvtzs` also doesn't raise invalid:
       (AArch64Float.C.Double.toInt32AnnexF a).snd.invalid = false
 ```
 
+{name}`X86Float.F64.cmpPred` compares two doubles under any of the twelve
+predicates of IEEE 754 §5.11, given as an argument. A NaN operand makes the
+operands unordered. The ordered predicates are then false and the others are
+true. {name}`X86Float.F64.cmpPred_eq_spec` proves the x86 version equal to
+the specification, and {name}`AArch64Float.F64.cmpPred_eq_spec` does the
+same for A64.
+
+```lean (name := outCmp)
+#eval X86Float.F64.cmpPred .lt 0x7FF8000000000000#64 0#64
+#eval X86Float.F64.cmpPred .ult 0x7FF8000000000000#64 0#64
+```
+```leanOutput outCmp
+false
+```
+```leanOutput outCmp
+true
+```
+```lean -show
+#guard X86Float.F64.cmpPred .lt 0x7FF8000000000000#64 0#64 == false
+#guard X86Float.F64.cmpPred .ult 0x7FF8000000000000#64 0#64 == true
+#guard AArch64Float.F64.cmpPred .ult 0x7FF8000000000000#64 0#64 == true
+```
+
 Some others have statements too long to print here. Hover over a name to
 see its statement.
 
@@ -451,6 +474,60 @@ records the per-call worst cases on an AMD EPYC 9R14, measured end to end
 from the string. The limit is 1 ms. A 1000-digit decimal next to a rounding
 midpoint takes about 110 µs. Shortest printing takes about 165 µs.
 
+# Lean's Float and Float32
+%%%
+tag := "core-float"
+%%%
+
+Lean core defines {name}`Float` and {name}`Float32` through a logical model,
+{name}`Float.Model`. The model rounds to nearest, ties to even, and has a
+single canonical NaN. The library relates core's operations to the x86 and
+A64 specifications at their default control registers. Arithmetic, square root, `fma`, negation and
+absolute value agree once every NaN is replaced by the canonical NaN.
+{name IEEEFloat.Core.canon}`Core.canon` does that replacement. Comparisons
+and classification agree exactly. Conversions to integers match A64 on
+every input, and x86 when the result is in range.
+{name}`IEEEFloat.Core.float64_ofScientific` proves that
+{name}`Float.ofScientific`, which Lean uses for decimal literals, is the
+library's correctly rounded decimal conversion.
+
+Here is the x86 theorem for addition, {name}`X86Float.F64.float_add`:
+
+```lean
+open IEEEFloat X86Float.F64 in
+example (a b : Float) :
+    (a + b).toBits.toBitVec =
+      Core.canon (f := .binary64)
+        (add a.toBits.toBitVec b.toBits.toBitVec) :=
+  float_add a b
+```
+
+Core's `0.0 / 0.0` is the canonical NaN, which is positive. The x86
+specification gives its negative default NaN. The two agree after
+canonicalisation.
+
+```lean (name := outCore2)
+#eval (0.0 / 0.0 : Float).toBits.toBitVec.toHex
+#eval (X86Float.F64.div 0#64 0#64).toHex
+open IEEEFloat in
+#eval (Core.canon (f := .binary64) (X86Float.F64.div 0#64 0#64)).toHex
+```
+```leanOutput outCore2
+"7ff8000000000000"
+```
+```leanOutput outCore2
+"fff8000000000000"
+```
+```leanOutput outCore2
+"7ff8000000000000"
+```
+```lean -show
+#guard (0.0 / 0.0 : Float).toBits.toBitVec == 0x7FF8000000000000#64
+#guard X86Float.F64.div 0#64 0#64 == 0xFFF8000000000000#64
+#guard IEEEFloat.Core.canon (f := .binary64) (X86Float.F64.div 0#64 0#64) ==
+  0x7FF8000000000000#64
+```
+
 # Performance
 %%%
 tag := "fast"
@@ -467,7 +544,10 @@ implementation. On a Graviton4, {name AArch64Float.F64.add}`F64.add` runs at
 about $`2.5 \cdot 10^{6}` calls per second and
 {name AArch64Float.F32.add}`F32.add` at about $`6.6 \cdot 10^{6}`. Add, mul,
 div, sqrt and fma reach the target of $`10^{6}` calls per second in every
-format.
+format. The A64 C view's conversions to integers and its classification
+functions also have fast paths. On an x86-64 machine,
+{name AArch64Float.C.Double.toInt32?}`C.Double.toInt32?` went from about
+$`0.29 \cdot 10^{6}` to $`7.2 \cdot 10^{6}` calls per second.
 
 # Testing against hardware and oracles
 %%%
@@ -494,8 +574,9 @@ says exactly which parts of an outcome each oracle compares.
 - *AArch64 hardware*: `tests/hw/a64`, on an AWS Graviton4. It covers every
   A64 scalar op in scope at H, S and D. It ran $`10^{7}` random inputs per op
   with FPCR = 0 and found no mismatches. CI also runs $`2 \cdot 10^{5}` per op in each directed
-  rounding mode. It runs $`2 \cdot 10^{4}` per op in each of the 13 non-trap FPCR
-  settings. Nightly runs $`6 \cdot 10^{7}` per op. There are also 89 known answers
+  rounding mode. It runs 2000 per op in each of the 64 FPCR control
+  settings that need no trap support. Nightly runs $`6 \cdot 10^{7}` per
+  op with FPCR = 0. There are also 89 known answers
   derived by hand from the Arm ARM.
 - *Berkeley TestFloat*: `add sub mul div sqrt mulAdd`, conversions and
   comparisons at binary16, binary32 and binary64. The x86 runs use tininess
@@ -521,8 +602,9 @@ says exactly which parts of an outcome each oracle compares.
 - *`lake test`*: this needs no external tools. It checks tiny formats
   exhaustively against a brute-force oracle under both policies. It checks
   the compiled API against `Ref` in all six modes. It checks the bit
-  examples of `docs/SPEC.md`, the C view against the C contract, and `bfcvt`
-  against its oracle. That is 22490099 checks in all.
+  examples of `docs/SPEC.md`, the C view against the C contract, `bfcvt`
+  against its oracle, and Lean's `Float` and `Float32` against both
+  models. That is 24489617 checks in all.
 
 To check that the harnesses aren't vacuous, fault injection breaks the
 models on purpose and checks that the harnesses report failures. The faults
