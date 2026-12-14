@@ -464,5 +464,141 @@ theorem mul_eq (hP : P.CoreCompatible f) (a b : Bits f) :
           | (rw [rat_zero, Rat.mul_zero, finite_zero_rat]; exact (pack_zero_eq (f := f) _).symm)
           | (rw [← sgn_mul, pack_mul_finite hva hvb hsa hsb])))
 
+theorem rat_zero_sub (x : Rat) : 0 - x = -x := by grind
+theorem rat_sub_zero (x : Rat) : x - 0 = x := by grind
+
+theorem apply_sub (s t : Bool) (m₁ m₂ : Nat) :
+    (sgn s).apply m₁ - (sgn t).apply m₂ = (sgn s).apply m₁ + (sgn (!t)).apply m₂ := by
+  cases t <;> simp [apply_sgn] <;> lia
+
+theorem rat_flip (t : Bool) (be m : Nat) :
+    (Value.finite (!t) be m : Value f).rat = -(Value.finite t be m : Value f).rat :=
+  Ref.rat_finite_not t be m
+
+theorem flip_valid {t : Bool} {be m : Nat} (h : (Value.finite t be m : Value f).Valid) :
+    (Value.finite (!t) be m : Value f).Valid := h
+
+theorem sig_flip (t : Bool) (be m : Nat) :
+    (Value.finite (!t) be m : Value f).sig = (Value.finite t be m : Value f).sig := rfl
+
+theorem qexp_flip (t : Bool) (be m : Nat) :
+    (Value.finite (!t) be m : Value f).qexp = (Value.finite t be m : Value f).qexp := rfl
+
+theorem sub_eq (hP : P.CoreCompatible f) (a b : Bits f) :
+    canon (Spec.sub P f .nearestEven a b).1 =
+      pack f.toCore (UnpackedFloat.sub f.toCore (UnpackedFloat.unpack f.toCore a)
+        (UnpackedFloat.unpack f.toCore b)) := by
+  rw [unpack_eq, unpack_eq]
+  unfold Spec.sub Policy.unpack2
+  rw [hP.flushInput]
+  simp only
+  by_cases hn : (a.isNaN || b.isNaN) = true
+  · exact binop_nan hP hn (UnpackedFloat.sub f.toCore) (fun u => rfl) (fun u => by cases u <;> rfl)
+  · obtain ⟨ha, hb⟩ := not_nan2 hn
+    rw [hP.lawful.nan2_none a b ha hb]
+    simp only
+    have hva := decode_valid a
+    have hvb := decode_valid b
+    have hinv := canon_of_isNaN (PolicyIndependence.invalid_isNaN (f := f) hP.lawful hf.wf)
+    rcases classify ha with ⟨s, hda⟩ | ⟨s, hda⟩ | ⟨s, be, m, hda, hsa⟩ <;>
+    rcases classify hb with ⟨t, hdb⟩ | ⟨t, hdb⟩ | ⟨t, be', m', hdb, hsb⟩ <;>
+    rw [hda, hdb] <;> rw [hda] at hva <;> rw [hdb] at hvb <;> simp only
+    · by_cases hst : s = t
+      · subst hst
+        rw [ite_eq_right (by simp), hinv]
+        congr 1
+        cases s <;> rfl
+      · rw [ite_eq_left (by simpa using hst)]
+        apply canon_eq_pack
+        simp only [ofValue_inf, UnpackedFloat.sub]
+        rw [ite_eq_left (by cases s <;> cases t <;> simp_all <;> rfl)]
+        exact (pack_infinity_eq (f := f) s).symm
+    · apply canon_eq_pack
+      simp only [ofValue_inf, ofValue_zero, UnpackedFloat.sub]
+      exact (pack_infinity_eq (f := f) s).symm
+    · apply canon_eq_pack
+      simp only [ofValue_inf, ofValue_finite hsb, UnpackedFloat.sub]
+      exact (pack_infinity_eq (f := f) s).symm
+    · apply canon_eq_pack
+      simp only [ofValue_inf, ofValue_zero, UnpackedFloat.sub, neg_sgn]
+      exact (pack_infinity_eq (f := f) _).symm
+    · -- 0 - 0
+      apply canon_eq_pack
+      rw [policy_finite_fst hP.flushOutput, rat_zero, rat_zero, Rat.sub_self, finite_zero_rat]
+      simp only [ofValue_zero, UnpackedFloat.sub, neg_sgn, sgn_beq]
+      unfold Spec.sumZeroSign
+      cases s <;> cases t <;> simp [Value.isZero, Value.cls, Value.sign] <;>
+        first | exact (pack_zero_eq (f := f) _).symm | rfl
+    · -- 0 - y
+      apply canon_eq_pack
+      rw [policy_finite_fst hP.flushOutput, rat_zero, rat_zero_sub, ← rat_flip,
+        finite_self (flip_valid hvb) rfl (by rw [rat_flip]; intro h; exact rat_ne_zero hsb (by grind))]
+      simp only [ofValue_zero, ofValue_finite hsb, UnpackedFloat.sub, neg_sgn]
+      have hsb' : (Value.finite (!t) be' m' : Value f).sig ≠ 0 := hsb
+      have e := pack_ofValue (f := f) (flip_valid hvb) rfl
+      rw [ofValue_finite hsb'] at e
+      exact e.symm
+    · apply canon_eq_pack
+      simp only [ofValue_inf, ofValue_finite hsa, UnpackedFloat.sub, neg_sgn]
+      exact (pack_infinity_eq (f := f) _).symm
+    · -- x - 0
+      apply canon_eq_pack
+      rw [policy_finite_fst hP.flushOutput, rat_zero, rat_sub_zero, finite_self hva rfl (rat_ne_zero hsa)]
+      simp only [ofValue_zero, ofValue_finite hsa, UnpackedFloat.sub]
+      rw [← ofValue_finite hsa, pack_ofValue hva rfl]
+    · -- x - y
+      apply canon_eq_pack
+      have hsb' : (Value.finite (!t) be' m' : Value f).sig ≠ 0 := hsb
+      rw [policy_finite_fst hP.flushOutput]
+      have e := pack_finite_sum (f := f) s (!t) be m be' m' hsa hsb' _ rfl
+      rw [ofValue_finite hsa, ofValue_finite hsb'] at e
+      simp only [UnpackedFloat.add] at e
+      simp only [ofValue_finite hsa, ofValue_finite hsb, UnpackedFloat.sub]
+      rw [← sig_flip t be' m', ← qexp_flip t be' m', apply_sub, e, rat_flip, ← Rat.sub_eq_add_neg]
+      congr 2
+      unfold Spec.sumZeroSign
+      simp [isZero_finite hsa]
+
+/-- Core's quotient of two finite nonzero values is rounded correctly. -/
+theorem pack_div_finite {s t : Bool} {m₁ m₂ : Nat} {e₁ e₂ : Int} (h₁ : 0 < m₁) (h₂ : 0 < m₂) (zs : Bool) :
+    (pack f.toCore (roundWithAccuracy f.toCore (sgn s / sgn t) (divCore f.toCore m₁ e₁ m₂ e₂).1
+        (divCore f.toCore m₁ e₁ m₂ e₂).2.1 (divCore f.toCore m₁ e₁ m₂ e₂).2.2) : Bits f) =
+      (Spec.finite f .nearestEven
+        ((Value.signRat s * m₁ * 2 ^ e₁) / (Value.signRat t * m₂ * 2 ^ e₂)) zs).1 := by
+  unfold divCore
+  simp only
+  generalize ht : min (e₁ - e₂) (f.toCore.targetExponent (totalExponent m₁ e₁ - totalExponent m₂ e₂)) = T
+  have hT1 : T ≤ e₁ - e₂ := by rw [← ht]; exact Int.min_le_left _ _
+  have hT2 : T ≤ f.toCore.targetExponent (totalExponent m₁ e₁ - totalExponent m₂ e₂) := by
+    rw [← ht]; exact Int.min_le_right _ _
+  have hn : 0 < m₁ <<< (e₁ - e₂ - T).toNat := by
+    rw [Nat.shiftLeft_eq]; exact Nat.mul_pos h₁ (Nat.two_pow_pos _)
+  have hval : ((m₁ <<< (e₁ - e₂ - T).toNat : Nat) : Rat) / m₂ * 2 ^ T = (m₁ : Rat) / m₂ * 2 ^ (e₁ - e₂) := by
+    rw [Nat.shiftLeft_eq, Rat.natCast_mul, natCast_two_pow]
+    have : (2 : Rat) ^ (((e₁ - e₂ - T).toNat : Nat) : Int) * 2 ^ T = 2 ^ (e₁ - e₂) := by
+      rw [← two_zpow_add]; congr 1; lia
+    grind
+  have hk : T ≤ f.quantumExp (Ref.log2 (m₁ <<< (e₁ - e₂ - T).toNat) m₂ T) := by
+    refine Int.le_trans hT2 ?_
+    rw [targetExponent_eq]
+    apply Grid.quantumExp_mono
+    rw [Ref.log2_eq _ _ _ hn h₂, hval]
+    have hq : 0 < (m₁ : Rat) / m₂ * 2 ^ (e₁ - e₂) := Rat.mul_pos (Ref.natDiv_pos h₁ h₂) (two_zpow_pos _)
+    have hb := (natLog2_bounds m₁ m₂ h₁ h₂).1
+    have : (2 : Rat) ^ ((Nat.log2 m₁ : Int) - Nat.log2 m₂ - 1 + (e₁ - e₂)) ≤ (m₁ : Rat) / m₂ * 2 ^ (e₁ - e₂) := by
+      rw [two_zpow_add]
+      exact Rat.mul_le_mul_of_nonneg_right (Rat.le_of_lt hb) (Rat.le_of_lt (two_zpow_pos _))
+    have := Grid.le_log2_of_pow_le hq this
+    unfold totalExponent; lia
+  have h := pack_roundWithAccuracy (f := f) (s != t) hn h₂ hk
+  rw [← sgn_div] at h
+  rw [h]
+  apply ref_round_eq_finite _ hn h₂
+  rw [Rat.mul_assoc (Value.signRat (s != t)), hval]
+  have hp1 := two_zpow_ne_zero e₂
+  have hm2 : (m₂ : Rat) ≠ 0 := by exact_mod_cast (show m₂ ≠ 0 by lia)
+  rw [show (2 : Rat) ^ (e₁ - e₂) = 2 ^ e₁ / 2 ^ e₂ from two_zpow_sub _ _]
+  cases s <;> cases t <;> simp [Value.signRat] <;> grind
+
 end Core
 end IEEEFloat
