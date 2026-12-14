@@ -234,9 +234,22 @@ double precision:
       policy: a Kraken commit that the repository's CI tests on that
       toolchain is enough. The other three repositories follow the same policy.
 - **Proofs:** `sorry`, `axiom`, `@[extern]` and `@[implemented_by]` are
-  forbidden. Audit theorem dependencies to confirm that only Lean's
-  standard axioms are used, and that no host float operation appears in a
-  proved execution path.
+  forbidden in this library. Audit theorem dependencies to confirm that
+  only Lean's standard axioms are used. The only host float operations
+  allowed in compiled code are core `Float`/`Float32` operations that core
+  defines through its logical model (`Float.Model`), reached only from
+  the native entry points of milestone 18 through proved `@[csimp]`
+  lemmas.
+  - The audit lists the allowed primitives and the native entry points.
+    It checks the compiled call graph after `@[csimp]` substitution, so
+    that those primitives are reached only through those entry points.
+    Callers of the entry points, such as the C view's `C.Double.add`,
+    reach the native path through them, and that is allowed.
+  - Using core's pure model types (`Float.Model.Format`, `UnpackedFloat`,
+    pack and unpack) in definitions and theorems is allowed from
+    milestone 19 on, and grants no host execution.
+  - Every other host float operation, and every operation core leaves
+    opaque, stays out of execution paths.
 - **CI.** Set it up in milestone 1, before other work:
   - `.github/workflows/ci.yml` runs on every push and PR, on
     `ubuntu-latest` (x86-64). It installs elan from `lean-toolchain`,
@@ -665,6 +678,65 @@ runs set them so. The rules:
 
   Prove `fast = reference` for every operation, and `reference =
   specification`.
+- **Native path** (milestone 18). In the default environment, round to
+  nearest even, the binary32 and binary64 API operations whose results
+  core's `Float`/`Float32` model computes (add, sub, mul, div, sqrt, fma,
+  and the comparisons and conversions where milestone 17 proves
+  agreement) compile to core's operation.
+  - NaN inputs and NaN results are handled in integer code with each
+    architecture's NaN policy, since core canonicalises NaNs.
+  - The `@[csimp]` lemma is proved from milestone 17's bridge.
+  - The flag-returning `…With` operations, the other rounding modes,
+    binary16, bfloat16 and the A64 FZ/DN/AHP settings keep the integer
+    fast implementation.
+  - **Host contract.** The native path assumes the calling thread's FPU
+    is in its default state: round to nearest even, no flushing, all
+    exceptions masked: MXCSR control bits as in `0x1F80`, with any
+    sticky status bits, and FPCR `0`, with any FPSR. This is the assumption
+    core's `Float` model already makes, and the Lean runtime never
+    changes it. A program that changes it through FFI loses the
+    guarantee for core `Float` and for this path alike. It can call the
+    `…With` or `…Env` operations instead, which never use the host FPU.
+    Host sticky flags may change, and this library never reads them.
+    `docs/SPEC.md` states the contract.
+  - **Eligibility.** A wrapper replaces an API operation only through a
+    `@[csimp]` lemma of full bit-level equality on every input. Inputs
+    outside the proved native domain (NaNs, and for conversions
+    out-of-range values) take the integer path inside the wrapper. A
+    bridge restricted to some inputs is enough when it covers every input
+    the wrapper's guard sends to the native branch, as for x86 `cvtt`
+    with an in-range guard. An operation with no proof for some input the
+    guard admits, or whose bridge is blocked upstream, stays on the
+    integer path.
+  - **Trust and testing.** Compiled code on this path trusts the C
+    compiler and the host FPU, exactly as every Lean `Float` program
+    does. Tests call the rewritten public entry points directly and
+    compare exact bits, NaN sign and payload included, against the
+    integer implementation and against the hardware oracle, on both
+    architectures.
+- **Core types** (milestone 19). Formats and encodings are built on
+  core's `Float.Model.Format` and `UnpackedFloat`, with pack and unpack,
+  wherever that loses nothing. This library's specification (`Rat`
+  rounding in every mode, tininess, flags, NaN payloads through the
+  `Policy`) extends core's types; it doesn't replace them.
+  - **NaNs.** Core's `UnpackedFloat` has one payload-free NaN. The
+    decoded representation here keeps the NaN's sign, quiet bit and
+    payload: a NaN branch on the raw bits, or a wrapper around
+    `UnpackedFloat`. Only the projection to core's canonical model is
+    definitional. Encode/decode stays an identity on every bit pattern.
+  - **Formats.** `IEEEFloat.Format` keeps its current domain and
+    constructor. A proved, width-preserving map sends each well-formed
+    format (`e ≥ 2`, `p ≥ 3`) to core's `Format`. Its image is the core
+    formats with at least two stored mantissa bits. No unconditional
+    theorem narrows its domain.
+  - **Regression reference.** `X86Float.Legacy.Frozen` calls the live
+    `encode`, `decode` and format helpers. Before the migration, copy
+    those pre-split encoding dependencies into the frozen reference, and
+    check the copies against the existing snapshot (`FrozenCheck`). The
+    migrated definitions are then proved equal to the frozen ones, and
+    the snapshot is not regenerated.
+  - Public names of the x86 and A64 APIs and their results stay
+    unchanged.
 - **Literal conversion.**
   - Use a fast path (Eisel–Lemire or Clinger style) for short mantissas
     and small exponents, and an exact big-integer quotient as the fallback.
@@ -1256,17 +1328,33 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
       such as `Float.ofScientific` and `Float32.ofScientific`, are related
       to the architecture-neutral specification (for literals,
       `IEEEFloat.ofDecimal`).
-    - **Audit:** the bridge lives in its own modules. The audit allows
-      them, and only them, to refer to `Float`, `Float32` and
-      `Float.Model`, in theorems and in pure adapter definitions between
-      core's model and this library's types. No implementation
-      declaration may reach a bridge module or a host float operation.
+    - **Audit:** the bridge lives in its own modules. Until milestones
+      18 and 19 widen it (see *Proofs*), the audit allows them, and only
+      them, to refer to `Float`, `Float32` and `Float.Model`, in theorems
+      and in pure adapter definitions between core's model and this
+      library's types. No implementation declaration may reach a bridge
+      module or a host float operation.
       Lean's standard axioms are allowed, as everywhere.
+    - **Foundation for 18 and 19:** state the format and encoding bridge
+      so that milestone 19 can make it definitional.
     - **If core's model disagrees with IEEE 754** on a non-NaN input
       where it claims IEEE semantics, report it upstream with the
       counterexample. The milestone is then done for the other
       operations, and that one is recorded in STATUS.md as blocked on a
       fixed Lean release.
+18. **Native path:** the *Native path* of *Implementation*, with its
+    `@[csimp]` lemmas, the audit's list of allowed core operations, hardware
+    and host tests of the native path on both architectures, and
+    throughput measured against the integer fast path on both runners.
+19. **Core types:** move formats, encodings and decoding onto core's
+    `Float.Model.Format` and `UnpackedFloat` (*Implementation*, *Core
+    types*). Every existing theorem keeps its meaning, possibly with a
+    new proof; public x86 and A64 names and results are unchanged.
+    - Announce the change to the other three repositories with a
+      `cross-repo` issue before it lands, listing any core-layer
+      (`IEEEFloat.*`) names that change and their replacements.
+    - Talk to Lean core's `Float` maintainers, through the owner, about
+      whether the general specification belongs upstream.
 
 
 ## Definition of done
@@ -1274,6 +1362,7 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
 - Every item in Testing passes in CI on main, every theorem in Theory
   and in Consumer requirements is proved, and so are milestone 17's
   bridge theorems, apart from any recorded as blocked upstream.
+  Milestones 18 and 19 are done.
 - `docs/SPEC.md` documents every operation's specification, every NaN rule
   and the environment semantics, for both architectures. `tests/ORACLES.md` states each oracle's
   contract.
