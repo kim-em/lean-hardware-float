@@ -215,7 +215,7 @@ double precision:
       once.
   - CI also builds on the latest stable Lean, so that future bumps are
     cheap. When stable is older than the pinned toolchain, the library
-    (`lake build`) still builds on it. The rest of the stable job is
+    (`lake build`) must still build on it. The rest of the stable job is
     advisory, but the stable library build must pass before a release tag.
   - **Release tags.** Once this library's PLAN.md is essentially complete
     (the Definition of done is met, apart from items recorded as blocked
@@ -229,8 +229,10 @@ double precision:
       such as a release candidate superseded before every repository was
       ready, gets no tag. Don't backfill tags on side branches.
     - Each repository's agent tags its own repository, after its
-      dependencies have a tag for that toolchain, and records the tag in
-      STATUS.md. The other three repositories follow the same policy.
+      dependencies among the four repositories have a tag for that
+      toolchain, and records the tag in STATUS.md. Kraken is outside this
+      policy: a Kraken commit that the repository's CI tests on that
+      toolchain is enough. The other three repositories follow the same policy.
 - **Proofs:** `sorry`, `axiom`, `@[extern]` and `@[implemented_by]` are
   forbidden. Audit theorem dependencies to confirm that only Lean's
   standard axioms are used, and that no host float operation appears in a
@@ -1250,10 +1252,15 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
       the architecture-neutral specification, or to the architecture
       operation on the inputs where they agree. The statement says
       which. These differences are expected, not upstream bugs.
+    - **Neutral targets:** operations with no instruction counterpart,
+      such as `Float.ofScientific` and `Float32.ofScientific`, are related
+      to the architecture-neutral specification (for literals,
+      `IEEEFloat.ofDecimal`).
     - **Audit:** the bridge lives in its own modules. The audit allows
       them, and only them, to refer to `Float`, `Float32` and
-      `Float.Model`, in theorem statements and proofs only. No
-      implementation declaration may reach a host float operation.
+      `Float.Model`, in theorems and in pure adapter definitions between
+      core's model and this library's types. No implementation
+      declaration may reach a bridge module or a host float operation.
       Lean's standard axioms are allowed, as everywhere.
     - **If core's model disagrees with IEEE 754** on a non-NaN input
       where it claims IEEE semantics, report it upstream with the
