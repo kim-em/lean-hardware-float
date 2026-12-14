@@ -30,9 +30,9 @@ in an architecture `Policy`, and the x86 operations are the instances at
 | `Bits.sign`, `bexp`, `frac` | The sign is the most significant bit. Below it come `e` bits of biased exponent, then `p − 1` bits of trailing significand. |
 | `Value` | The decoded view keeps every bit. `finite s be m` covers zeros and subnormals (`be = 0`) and normals (`0 < be < 2^e − 1`). `inf s`. `nan s m` with `m ≠ 0`; the top bit of `m` is the quiet bit and the rest is the payload. |
 | `Format.toCore`, `Format.ofCore` | Lean core's model format (`Float.Model.Format`) of a well-formed format: `p − 1` stored mantissa bits and `e` exponent bits, so `f.toCore.numBits` is `f.width` by definition (`numBits_toCore`) and `binary64.toCore`, `binary32.toCore` are core's `binary64`, `binary32` by `rfl`. `toCore` is injective, its image is the core formats with at least two stored mantissa bits (`exists_toCore_iff`), and `ofCore` is its inverse there (`ofCore_toCore`, `toCore_ofCore`). A format that is not well-formed is outside the domain of `toCore` (core can still represent its width: `ofCore` sends 2 exponent bits and 1 stored mantissa bit to `⟨2, 2⟩`, which is not well-formed). Such formats are kept, and no theorem about all formats is narrowed. |
-| `decode` | A NaN (exponent field all ones, trailing field nonzero) is `nan s m` with the sign and trailing field of the raw bits, since core's `UnpackedFloat` has one payload-free NaN. Every other encoding of a well-formed format is core's `UnpackedFloat.unpack f.toCore`, read as fields (`Value.ofUnpacked`). A format that is not well-formed is read field by field. On every encoding this is the field reading `decode_def`: an all-ones exponent field gives `inf s` (trailing field 0) or `nan s m`, any other gives `finite s be m` with the fields of the bits. `decode`'s own equation lemmas (`decode.eq_1`, `decode.eq_def`, used by `unfold decode` and `simp [decode]`) state the definition above; proofs that want the field reading rewrite with `decode_def`. Keeping the old statements under those names would need equation lemmas added by a metaprogram, and its `meta import` of Lean links Lean into every executable. Compiled code runs that field reading (`decodeFields`, through the `@[csimp]` lemma `decode_eq_decodeFields`). |
+| `decode` | A NaN (exponent field all ones, trailing field nonzero) is `nan s m` with the sign and trailing field of the raw bits, since core's `UnpackedFloat` has one payload-free NaN. Every other encoding of a well-formed format is core's `UnpackedFloat.unpack f.toCore`, read as fields (`Value.ofUnpacked`). A format that is not well-formed is read field by field. On every encoding this is the field reading `decodeFields` (`decode_eq_decodeFields`): an all-ones exponent field gives `inf s` (trailing field 0) or `nan s m`, any other gives `finite s be m` with the fields of the bits. `decode`'s own equation lemmas (`decode.eq_1`, `decode.eq_def`, used by `unfold decode` and `simp [decode]`) state the definition above; proofs that want the field reading rewrite with `decode_eq_decodeFields` and unfold `decodeFields`. Keeping the field reading under `decode`'s own equation lemmas would need equation lemmas added by a metaprogram, and its `meta import` of Lean links Lean into every executable. `decode_eq_decodeFields` is also a `@[csimp]` lemma, so compiled code runs the field reading. |
 | `Core.ofValue`, `Core.canon` | The projection of a decoded value to core's canonical model: a NaN is `notANumber`, an infinity or zero keeps its sign, a nonzero finite value is `±sig · 2^qexp`. For a well-formed format, `ofValue (decode b)` is core's `unpack` of `b` (`Core.unpack_eq`). `canon` replaces every NaN encoding by core's canonical NaN. |
-| `decode`, `encode` | Mutually inverse: `encode (decode b) = b` for every bit pattern, including every NaN payload, and `decode (encode v) = v` for every valid `v` (`IEEEFloat/Spec/Bijection.lean`). `encode` assembles the fields. For a well-formed format (`IsWF`), on every valid value that is not a NaN it is core's `pack` of `ofValue v` (`Core.pack_ofValue`); a NaN keeps its payload, which `pack` would drop. `encode` stays the field assembly, not a call to `pack`, so that its equation lemmas `encode.eq_1`–`eq_3` (public under `X86Float` too) keep their statements and the kernel evaluates it without `pack`'s `Nat.log2`. |
+| `decode`, `encode` | Mutually inverse: `encode (decode b) = b` for every bit pattern, including every NaN payload, and `decode (encode v) = v` for every valid `v` (`IEEEFloat/Spec/Bijection.lean`). For a well-formed format, `encode` of a valid value that is not a NaN is core's `pack` of `ofValue v` (`Core.packValue`; `Core.pack_ofValue` states it for `IsWF`). Otherwise it assembles the fields (`encodeFields`): a NaN keeps its payload, which `pack` would drop, and an invalid value or a format that is not well-formed has no core counterpart. `encode_eq_encodeFields` proves `encode` equal to the field assembly on every input; it is the rewrite for proofs that want fields, and as a `@[csimp]` lemma it makes compiled code assemble fields. |
 | `Value.cls` | Exactly one of zero, subnormal, normal, infinite, quiet NaN, signalling NaN. A NaN is quiet iff its quiet bit is 1. |
 | `Value.toRat?` | A finite value is `(−1)^s · sig · 2^qexp`, where `sig = m` for `be = 0` and `2^(p−1) + m` otherwise, and `qexp = max(be, 1) − bias − (p − 1)`. Both zeros map to `0`. Infinities and NaNs map to `none`. |
 
@@ -537,8 +537,7 @@ Compiled code runs the following through `@[csimp]`. Every piece is proved
 equal to the specification for every format, mode, significand and
 exponent; no step uses host floating point.
 
-**Bounded scan** (`IEEEFloat/Literal/Bounded.lean`; `X86Float.Literal.Bounded`
-re-exports it). The core string-to-bits entry `IEEEFloat.Literal.parseToBits f
+**Bounded scan** (`IEEEFloat/Literal/Bounded.lean`). The core string-to-bits entry `IEEEFloat.Literal.parseToBits f
 rm s` (the exact `parseCFloat` then `CLiteral.toBits`) runs this path
 (`parseToBits_eq_impl`) in a program that imports only `IEEEFloat`. The
 decimal conversion is `LitConv.decDigitsWith conv` with the final rounding
@@ -1795,7 +1794,7 @@ The single-instruction facts of PLAN.md's *Consumer requirements*
 
 `IEEEFloat.C.NaNRel` (`IEEEFloat/C/NaNRel.lean`; bit-equal, or both NaNs,
 with its target-independent facts: `refl`, `symm`, `trans`, `map₁`–`map₃`,
-`cmp`, `toInt?`; `X86Float.C.NaNRel` is an alias) is respected by
+`cmp`, `toInt?`) is respected by
 `fadd fsub fmul fdiv fsqrt fmadd fneg fabs` in every environment
 (`C.NaNRel.fadd`, …), by `fcvt` with `AHP = 0`, by the comparisons and the
 Annex F conversions to integers without input flushing, and by
@@ -1908,18 +1907,21 @@ library's operations up to NaN canonicalisation.
 payload 0: `0x7FF8000000000000`, `0x7FC00000`) and leaves every other encoding
 alone. The layers:
 
-* **Formats and encodings** (§1, `Core/Unpack.lean`). Since milestone 19
+* **Formats and encodings** (§1, `Spec/Value.lean`). Since milestone 19
   these are part of the specification layer. `Format.toCore` sends a
   well-formed format to core's `Float.Model.Format` with the same widths
   (`binary64.toCore` is `Float.Model.Format.binary64` by `rfl`, and the same for
-  `binary32`), and `decode` reads every non-NaN encoding through core's
-  `unpack`. `encode` stays the field assembly (its equation lemmas
-  `encode.eq_1`–`eq_3` are public x86 names, and the kernel evaluates it
-  without `pack`), and core's `pack` is proved equal to it below.
+  `binary32`). `decode` reads every non-NaN encoding through core's
+  `unpack`, and `encode` writes every valid non-NaN value through core's
+  `pack`; NaNs keep their payload through the field reading and assembly.
   `Core.ofValue` reads a decoded `Value` as an `UnpackedFloat`.
   For a well-formed format (`IsWF`): `unpack_eq`, core's `unpack` is
   `ofValue ∘ decode` on every encoding; `pack_ofValue`, core's `pack` of
-  `ofValue v` is `encode v` for every valid non-NaN `v`. `unpack_pack_unpack`: packing loses only the NaN payload.
+  `ofValue v` is `encode v` for every valid non-NaN `v`; `pack_zero_eq`,
+  `pack_infinity_eq`, `pack_notANumber_eq` (`Spec/Value.lean`) and
+  `pack_finite_eq` (`Core/Round.lean`) give `pack` of each kind of unpacked
+  value. `unpack_pack_unpack` (`Core/Ops.lean`): packing loses only the NaN
+  payload.
 * **Rounding** (`Core/Round.lean`). Core's rounding of a quotient with its
   accuracy description is `Ref.round … .nearestEven` (`pack_roundWithAccuracy`),
   so it is round to nearest even of IEEE 754-2019 §4.3.1; `pack_round` and

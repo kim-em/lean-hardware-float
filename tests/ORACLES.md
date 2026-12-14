@@ -139,21 +139,23 @@ Notes:
   `a64hw-native` and `seqdiff`.
 * **Core types** (milestone 19, docs/SPEC.md §1). `decode` reads every
   non-NaN encoding of a well-formed format through core's
-  `UnpackedFloat.unpack`. The oracle is the pre-split field reading, kept
+  `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value
+  through core's `pack`. The oracle is the pre-split field reading, kept
   verbatim as `X86Float.Legacy.Frozen.decode` and pinned to the
   pre-split snapshot by `FrozenCheck`. `lake test` block `core-types` runs
   the compiled `decode` on every encoding of every format with `e ≤ 4` and
   `p ≤ 6`, well-formed or not, on every binary16 and bfloat16 encoding, and
   on binary32 and binary64 edges and random encodings. It checks that the
-  result is the frozen field reading (compiled `decode` runs the field reading
-  `decodeFields`, through a proved `@[csimp]` lemma), that `decode`'s
+  result is the frozen field reading (compiled `decode` and `encode` run the
+  field reading and assembly `decodeFields` and `encodeFields`, through
+  proved `@[csimp]` lemmas), that `decode`'s
   definition, core's `unpack` read as fields, is the same on every non-NaN
   encoding of a well-formed format, that `encode` maps it back to the bits,
   and, for a well-formed format, that `Core.ofValue` of it is core's
   `unpack` and that core's `pack` of it is the bits when they are not a NaN.
   The comparison is exact, NaN sign and payload included; core's model has
-  no flags. The kernel checks the definitions themselves (compiled `decode`
-  runs the field reading) on every encoding of `⟨3, 3⟩` by `decide +kernel`:
+  no flags. The kernel checks the definitions themselves (through `unpack`
+  and `pack`, which compiled code does not run) on every encoding of `⟨3, 3⟩` by `decide +kernel`:
   `encode (decode b) = b`, and core's `pack` of `ofValue (decode b)` is `b`
   for every non-NaN `b`.
   Under `--fault`, `nan` flips a NaN payload bit, `ulp` changes a

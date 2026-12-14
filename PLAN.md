@@ -656,8 +656,10 @@ runs set them so. The rules:
 - **Layout.** The core, the x86-64 layer and the AArch64 layer are
   separate Lake libraries in this one repository (for example `IEEEFloat`,
   `X86Float` and `AArch64Float`), so a consumer imports only what it
-  needs. `import X86Float` keeps exposing everything it exposes today.
-  All x86-64 public names stay, and their results stay bit-identical.
+  needs. The x86-64 API names (`F64.*`, `F32.*`, the environment, the `C`
+  view) stay, and their results stay bit-identical. Names that moved to
+  the core are `IEEEFloat.*` names; milestone 19 removed the `X86Float`
+  aliases of them, at the owner's direction.
 - **Reference implementation:** decode, exact `Nat`/`Int` arithmetic,
   `round`, encode. Generic in format, mode and policy, obviously correct,
   and slow.
@@ -735,7 +737,7 @@ runs set them so. The rules:
     check the copies against the existing snapshot (`FrozenCheck`). The
     migrated definitions are then proved equal to the frozen ones, and
     the snapshot is not regenerated.
-  - Public names of the x86 and A64 APIs and their results stay
+  - The names of the x86 and A64 API operations and their results stay
     unchanged.
 - **Literal conversion.**
   - Use a fast path (Eisel–Lemire or Clinger style) for short mantissas
@@ -1349,12 +1351,18 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
 19. **Core types:** move formats, encodings and decoding onto core's
     `Float.Model.Format` and `UnpackedFloat` (*Implementation*, *Core
     types*). Every existing theorem keeps its meaning, possibly with a
-    new proof; public x86 and A64 names and results are unchanged.
+    new proof; the x86 and A64 API names and results are unchanged.
     - Announce the change to the other three repositories with a
       `cross-repo` issue before it lands, listing any core-layer
       (`IEEEFloat.*`) names that change and their replacements.
-    - Talk to Lean core's `Float` maintainers, through the owner, about
-      whether the general specification belongs upstream.
+    - Upstreaming the general specification to Lean core was considered
+      and deferred by the owner (decision 31).
+    - Greenfield design (owner's direction on PR #49): `encode` goes
+      through core's `pack` where that is lossless, with the field
+      assembly as the fallback and a `@[csimp]` lemma; the `X86Float`
+      aliases of core names, the re-export-only modules and
+      `IEEEFloat.Core.Unpack` are removed. The removed and renamed names
+      are posted on the `cross-repo` issues.
 
 
 ## Definition of done
