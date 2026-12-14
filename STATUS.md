@@ -361,7 +361,7 @@ Non-module files may import it as before.
   - The hooks live in `AArch64Float/C/Fast.lean` and `AArch64Float.C`
     imports them (the definitions moved to `AArch64Float/C/Basic.lean`), so
     code that imports only `AArch64Float.C` is compiled through them; the
-    audit checks this on `X86FloatTest.A64CNarrowRuntime` (19 calls).
+    audit checks this on `X86FloatTest.A64CNarrowRuntime` (21 calls, `cmpPred` included).
     `A64CsimpCheck` walks on through implementation code, so a
     specification call behind a fast helper is reported (negative fixture
     `X86FloatTest.A64CsimpCheckFixture`).
