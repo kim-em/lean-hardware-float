@@ -480,8 +480,12 @@ tag := "core-float"
 %%%
 
 Lean core defines {name}`Float` and {name}`Float32` through logical models,
-{name}`Float.Model` and {name}`Float32.Model`. The models round to nearest, ties to even, and has a
-single canonical NaN each. The library relates core's operations to the x86 and
+{name}`Float.Model` and {name}`Float32.Model`. The models round to nearest, ties to even, and have a
+single canonical NaN each. This library's formats map into core's through
+{name IEEEFloat.Format.toCore}`Format.toCore`, and
+{name IEEEFloat.decode}`decode` reads every encoding of a standard format with
+core's unpacking, except a NaN. A NaN keeps its sign and payload, which core's model has no
+room for. The library relates core's operations to the x86 and
 A64 specifications at their default control registers. Arithmetic, square root, `fma`, negation and
 absolute value agree once every NaN is replaced by the canonical NaN.
 {name IEEEFloat.Core.canon}`Core.canon` does that replacement. Comparisons
@@ -622,8 +626,9 @@ says exactly which parts of an outcome each oracle compares.
   exhaustively against a brute-force oracle under both policies. It checks
   the compiled API against `Ref` in all six modes. It checks the bit
   examples of `docs/SPEC.md`, the C view against the C contract, `bfcvt`
-  against its oracle, and Lean's `Float` and `Float32` against both
-  models. That is 24489617 checks in all.
+  against its oracle, Lean's `Float` and `Float32` against both
+  models, and the decoding against a frozen copy of the old one. That is
+  30184357 checks in all.
 
 To check that the harnesses aren't vacuous, fault injection breaks the
 models on purpose and checks that the harnesses report failures. The faults
