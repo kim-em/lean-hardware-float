@@ -5,6 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Fast.Csimp
+public import X86Float.C
 public import X86Float.LeanFloat
 public import IEEEFloat.Fast.NaNMask
 
@@ -16,7 +17,10 @@ public import IEEEFloat.Fast.NaNMask
 In the default environment (round to nearest even, MXCSR control bits as in
 `0x1F80`), `F64.add`, `sub`, `mul`, `div`, `sqrt`, `fma`, `fmadd132`,
 `fmadd213` and `fmadd231`, and the same `F32` operations, compile to Lean
-core's `Float` and `Float32` operations.  These run on the host FPU.
+core's `Float` and `Float32` operations.  These run on the host FPU.  So do
+the conversions from unsigned integers `F64.ofUInt32`, `F64.ofUInt64`,
+`F32.ofUInt32` and `F32.ofUInt64`, which compile to `UInt32.toFloat` and the
+like.  Their result is never a NaN, so they have no fallback.
 
 Each entry point `Native.F64.add` computes core's operation on the inputs.
 When that result is not a NaN it is the answer: milestone 17's bridge
@@ -90,6 +94,12 @@ namespace F64
   let r := (Float.fma (Float.ofBits (.ofBitVec b)) (Float.ofBits (.ofBitVec c)) (Float.ofBits (.ofBitVec a))).toBits
   if IEEEFloat.Fast.nan64 r then Fast.F64.fmadd231 a b c else r.toBitVec
 
+/-- `F64.ofUInt32` on the host: `UInt32.toFloat`.  Its result is never a NaN. -/
+@[noinline] def ofUInt32 (n : BitVec 32) : BitVec 64 := (UInt32.ofBitVec n).toFloat.toBits.toBitVec
+
+/-- `F64.ofUInt64` on the host: `UInt64.toFloat`.  Its result is never a NaN. -/
+@[noinline] def ofUInt64 (n : BitVec 64) : BitVec 64 := (UInt64.ofBitVec n).toFloat.toBits.toBitVec
+
 end F64
 
 namespace F32
@@ -138,6 +148,12 @@ namespace F32
 @[noinline] def fmadd231 (a b c : BitVec 32) : BitVec 32 :=
   let r := (Float32.fma (Float32.ofBits (.ofBitVec b)) (Float32.ofBits (.ofBitVec c)) (Float32.ofBits (.ofBitVec a))).toBits
   if IEEEFloat.Fast.nan32 r then Fast.F32.fmadd231 a b c else r.toBitVec
+
+/-- `F32.ofUInt32` on the host: `UInt32.toFloat32`.  Its result is never a NaN. -/
+@[noinline] def ofUInt32 (n : BitVec 32) : BitVec 32 := (UInt32.ofBitVec n).toFloat32.toBits.toBitVec
+
+/-- `F32.ofUInt64` on the host: `UInt64.toFloat32`.  Its result is never a NaN. -/
+@[noinline] def ofUInt64 (n : BitVec 64) : BitVec 32 := (UInt64.ofBitVec n).toFloat32.toBits.toBitVec
 
 end F32
 
@@ -216,6 +232,14 @@ namespace F64
     show fma b c a = _
     exact fma_eq_float b c a (by rw [← IEEEFloat.Fast.nan64_eq]; simpa using h)
 
+@[csimp] theorem ofUInt32_eq_native : @ofUInt32 = @Native.F64.ofUInt32 := by
+  funext n
+  simpa [Native.F64.ofUInt32] using (ofUInt32_toFloat (UInt32.ofBitVec n)).symm
+
+@[csimp] theorem ofUInt64_eq_native : @ofUInt64 = @Native.F64.ofUInt64 := by
+  funext n
+  simpa [Native.F64.ofUInt64] using (ofUInt64_toFloat (UInt64.ofBitVec n)).symm
+
 end F64
 
 namespace F32
@@ -291,6 +315,51 @@ namespace F32
     show fma b c a = _
     exact fma_eq_float b c a (by rw [← IEEEFloat.Fast.nan32_eq]; simpa using h)
 
+@[csimp] theorem ofUInt32_eq_native : @ofUInt32 = @Native.F32.ofUInt32 := by
+  funext n
+  simpa [Native.F32.ofUInt32] using (ofUInt32_toFloat32 (UInt32.ofBitVec n)).symm
+
+@[csimp] theorem ofUInt64_eq_native : @ofUInt64 = @Native.F32.ofUInt64 := by
+  funext n
+  simpa [Native.F32.ofUInt64] using (ofUInt64_toFloat32 (UInt64.ofBitVec n)).symm
+
 end F32
+
+/-! The C view's arithmetic, compiled in `X86Float/C.lean` where the hooks above are not
+visible, runs the same entry points. -/
+
+namespace C
+
+namespace Double
+
+@[csimp] theorem add_eq_native : @add = @Native.F64.add := by funext a b; simp only [add, F64.add_eq_native]
+@[csimp] theorem sub_eq_native : @sub = @Native.F64.sub := by funext a b; simp only [sub, F64.sub_eq_native]
+@[csimp] theorem mul_eq_native : @mul = @Native.F64.mul := by funext a b; simp only [mul, F64.mul_eq_native]
+@[csimp] theorem div_eq_native : @div = @Native.F64.div := by funext a b; simp only [div, F64.div_eq_native]
+@[csimp] theorem sqrt_eq_native : @sqrt = @Native.F64.sqrt := by funext a; simp only [sqrt, F64.sqrt_eq_native]
+@[csimp] theorem fma_eq_native : @fma = @Native.F64.fma := by funext x y z; simp only [fma, F64.fma_eq_native]
+@[csimp] theorem ofUInt32_eq_native : @ofUInt32 = @Native.F64.ofUInt32 := by
+  funext n; simp only [ofUInt32, F64.ofUInt32_eq_native]
+@[csimp] theorem ofUInt64_eq_native : @ofUInt64 = @Native.F64.ofUInt64 := by
+  funext n; simp only [ofUInt64, F64.ofUInt64_eq_native]
+
+end Double
+
+namespace Single
+
+@[csimp] theorem add_eq_native : @add = @Native.F32.add := by funext a b; simp only [add, F32.add_eq_native]
+@[csimp] theorem sub_eq_native : @sub = @Native.F32.sub := by funext a b; simp only [sub, F32.sub_eq_native]
+@[csimp] theorem mul_eq_native : @mul = @Native.F32.mul := by funext a b; simp only [mul, F32.mul_eq_native]
+@[csimp] theorem div_eq_native : @div = @Native.F32.div := by funext a b; simp only [div, F32.div_eq_native]
+@[csimp] theorem sqrt_eq_native : @sqrt = @Native.F32.sqrt := by funext a; simp only [sqrt, F32.sqrt_eq_native]
+@[csimp] theorem fma_eq_native : @fma = @Native.F32.fma := by funext x y z; simp only [fma, F32.fma_eq_native]
+@[csimp] theorem ofUInt32_eq_native : @ofUInt32 = @Native.F32.ofUInt32 := by
+  funext n; simp only [ofUInt32, F32.ofUInt32_eq_native]
+@[csimp] theorem ofUInt64_eq_native : @ofUInt64 = @Native.F32.ofUInt64 := by
+  funext n; simp only [ofUInt64, F32.ofUInt64_eq_native]
+
+end Single
+
+end C
 
 end X86Float

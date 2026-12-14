@@ -37,6 +37,11 @@ theorem nan64_eq (u : UInt64) : nan64 u = Bits.isNaN (f := Format.binary64) u.to
     Format.binary64]
   change 0x7FF0000000000000 < u.toNat % 2 ^ 63 ↔
     u.toNat / 2 ^ (53 - 1) % 2 ^ 11 = 2 ^ 11 - 1 ∧ u.toNat % 2 ^ (53 - 1) ≠ 0
+  rw [show (2 : Nat) ^ 63 = 2 ^ (53 - 1) * 2 ^ 11 from rfl, Nat.mod_mul]
+  have he : u.toNat / 2 ^ (53 - 1) % 2 ^ 11 < 2 ^ 11 := Nat.mod_lt _ (by decide)
+  have hf : u.toNat % 2 ^ (53 - 1) < 2 ^ (53 - 1) := Nat.mod_lt _ (by decide)
+  generalize u.toNat / 2 ^ (53 - 1) % 2 ^ 11 = e at *
+  generalize u.toNat % 2 ^ (53 - 1) = f at *
   lia
 
 theorem nan32_eq (u : UInt32) : nan32 u = Bits.isNaN (f := Format.binary32) u.toBitVec := by
@@ -49,6 +54,11 @@ theorem nan32_eq (u : UInt32) : nan32 u = Bits.isNaN (f := Format.binary32) u.to
     Format.binary32]
   change 0x7F800000 < u.toNat % 2 ^ 31 ↔
     u.toNat / 2 ^ (24 - 1) % 2 ^ 8 = 2 ^ 8 - 1 ∧ u.toNat % 2 ^ (24 - 1) ≠ 0
+  rw [show (2 : Nat) ^ 31 = 2 ^ (24 - 1) * 2 ^ 8 from rfl, Nat.mod_mul]
+  have he : u.toNat / 2 ^ (24 - 1) % 2 ^ 8 < 2 ^ 8 := Nat.mod_lt _ (by decide)
+  have hf : u.toNat % 2 ^ (24 - 1) < 2 ^ (24 - 1) := Nat.mod_lt _ (by decide)
+  generalize u.toNat / 2 ^ (24 - 1) % 2 ^ 8 = e at *
+  generalize u.toNat % 2 ^ (24 - 1) = f at *
   lia
 
 end Fast

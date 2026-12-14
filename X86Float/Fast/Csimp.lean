@@ -96,9 +96,10 @@ namespace F64
 
 
 /-! The default-rounding projections, compiled in `X86Float/API.lean` where the hooks above are
-not visible.  The arithmetic ones (`add` … `fmadd231`) are plain theorems: their `@[csimp]`
-hooks are in `X86Float/Native.lean`, which runs them on the host and falls back to these
-fast implementations for NaN results. -/
+not visible.  The arithmetic ones (`add` … `fmadd231`) and the unsigned conversions
+(`ofUInt32`, `ofUInt64`) are plain theorems: their `@[csimp]` hooks are in
+`X86Float/Native.lean`, which runs them on the host (the arithmetic falling back to these fast
+implementations for NaN results). -/
 
 theorem add_eq_fast : @add = @Fast.F64.add := by
   funext a b; simp only [add, Fast.F64.add, addWith_eq_fast]
@@ -126,9 +127,9 @@ theorem fmadd231_eq_fast : @fmadd231 = @Fast.F64.fmadd231 := by
   funext n; simp only [ofInt32, Fast.F64.ofInt32, ofInt32With_eq_fast, Fast.F64.ofInt32With]
 @[csimp] theorem ofInt64_eq_fast : @ofInt64 = @Fast.F64.ofInt64 := by
   funext n; simp only [ofInt64, Fast.F64.ofInt64, ofInt64With_eq_fast, Fast.F64.ofInt64With]
-@[csimp] theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F64.ofUInt32 := by
+theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F64.ofUInt32 := by
   funext n; simp only [ofUInt32, Fast.F64.ofUInt32, ofUInt32With_eq_fast, Fast.F64.ofUInt32With]
-@[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F64.ofUInt64 := by
+theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F64.ofUInt64 := by
   funext n; simp only [ofUInt64, Fast.F64.ofUInt64, ofUInt64With_eq_fast, Fast.F64.ofUInt64With]
 @[csimp] theorem cvtt32_eq_fast : @cvtt32 = @Fast.F64.cvtt32 := by
   funext a; simp only [cvtt32, Fast.F64.cvtt32, cvtt32With_eq_fast]
@@ -231,9 +232,10 @@ namespace F32
 
 
 /-! The default-rounding projections, compiled in `X86Float/API.lean` where the hooks above are
-not visible.  The arithmetic ones (`add` … `fmadd231`) are plain theorems: their `@[csimp]`
-hooks are in `X86Float/Native.lean`, which runs them on the host and falls back to these
-fast implementations for NaN results. -/
+not visible.  The arithmetic ones (`add` … `fmadd231`) and the unsigned conversions
+(`ofUInt32`, `ofUInt64`) are plain theorems: their `@[csimp]` hooks are in
+`X86Float/Native.lean`, which runs them on the host (the arithmetic falling back to these fast
+implementations for NaN results). -/
 
 theorem add_eq_fast : @add = @Fast.F32.add := by
   funext a b; simp only [add, Fast.F32.add, addWith_eq_fast]
@@ -261,9 +263,9 @@ theorem fmadd231_eq_fast : @fmadd231 = @Fast.F32.fmadd231 := by
   funext n; simp only [ofInt32, Fast.F32.ofInt32, ofInt32With_eq_fast, Fast.F32.ofInt32With]
 @[csimp] theorem ofInt64_eq_fast : @ofInt64 = @Fast.F32.ofInt64 := by
   funext n; simp only [ofInt64, Fast.F32.ofInt64, ofInt64With_eq_fast, Fast.F32.ofInt64With]
-@[csimp] theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F32.ofUInt32 := by
+theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F32.ofUInt32 := by
   funext n; simp only [ofUInt32, Fast.F32.ofUInt32, ofUInt32With_eq_fast, Fast.F32.ofUInt32With]
-@[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F32.ofUInt64 := by
+theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F32.ofUInt64 := by
   funext n; simp only [ofUInt64, Fast.F32.ofUInt64, ofUInt64With_eq_fast, Fast.F32.ofUInt64With]
 @[csimp] theorem cvtt32_eq_fast : @cvtt32 = @Fast.F32.cvtt32 := by
   funext a; simp only [cvtt32, Fast.F32.cvtt32, cvtt32With_eq_fast]

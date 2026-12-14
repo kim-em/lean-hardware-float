@@ -16,7 +16,10 @@ public import IEEEFloat.Fast.NaNMask
 In the default environment (`FPCR = 0`: round to nearest even, no flushing,
 no default NaN), `F64.add`, `sub`, `mul`, `div`, `sqrt` and `madd`, and the
 same `F32` operations, compile to Lean core's `Float` and `Float32`
-operations.  These run on the host FPU.
+operations.  These run on the host FPU.  So do the conversions from unsigned
+integers `F64.ofUInt32`, `F64.ofUInt64`, `F32.ofUInt32` and `F32.ofUInt64`,
+which compile to `UInt32.toFloat` and the like.  Their result is never a NaN,
+so they have no fallback.
 
 Each entry point `Native.F64.add` computes core's operation on the inputs.
 When that result is not a NaN it is the answer: milestone 17's bridge
@@ -76,6 +79,12 @@ namespace F64
   let r := (Float.fma (Float.ofBits (.ofBitVec n)) (Float.ofBits (.ofBitVec m)) (Float.ofBits (.ofBitVec a))).toBits
   if IEEEFloat.Fast.nan64 r then FastAPI.F64.madd n m a else r.toBitVec
 
+/-- `F64.ofUInt32` on the host: `UInt32.toFloat`.  Its result is never a NaN. -/
+@[noinline] def ofUInt32 (n : BitVec 32) : BitVec 64 := (UInt32.ofBitVec n).toFloat.toBits.toBitVec
+
+/-- `F64.ofUInt64` on the host: `UInt64.toFloat`.  Its result is never a NaN. -/
+@[noinline] def ofUInt64 (n : BitVec 64) : BitVec 64 := (UInt64.ofBitVec n).toFloat.toBits.toBitVec
+
 end F64
 
 namespace F32
@@ -109,6 +118,12 @@ namespace F32
 @[noinline] def madd (n m a : BitVec 32) : BitVec 32 :=
   let r := (Float32.fma (Float32.ofBits (.ofBitVec n)) (Float32.ofBits (.ofBitVec m)) (Float32.ofBits (.ofBitVec a))).toBits
   if IEEEFloat.Fast.nan32 r then FastAPI.F32.madd n m a else r.toBitVec
+
+/-- `F32.ofUInt32` on the host: `UInt32.toFloat32`.  Its result is never a NaN. -/
+@[noinline] def ofUInt32 (n : BitVec 32) : BitVec 32 := (UInt32.ofBitVec n).toFloat32.toBits.toBitVec
+
+/-- `F32.ofUInt64` on the host: `UInt64.toFloat32`.  Its result is never a NaN. -/
+@[noinline] def ofUInt64 (n : BitVec 64) : BitVec 32 := (UInt64.ofBitVec n).toFloat32.toBits.toBitVec
 
 end F32
 
@@ -158,6 +173,14 @@ namespace F64
   · rw [madd_eq_fast]
   · next h => exact madd_eq_float n m a (by rw [← IEEEFloat.Fast.nan64_eq]; simpa using h)
 
+@[csimp] theorem ofUInt32_eq_native : @ofUInt32 = @Native.F64.ofUInt32 := by
+  funext n
+  simpa [Native.F64.ofUInt32] using (ofUInt32_toFloat (UInt32.ofBitVec n)).symm
+
+@[csimp] theorem ofUInt64_eq_native : @ofUInt64 = @Native.F64.ofUInt64 := by
+  funext n
+  simpa [Native.F64.ofUInt64] using (ofUInt64_toFloat (UInt64.ofBitVec n)).symm
+
 end F64
 
 namespace F32
@@ -203,6 +226,14 @@ namespace F32
   split
   · rw [madd_eq_fast]
   · next h => exact madd_eq_float n m a (by rw [← IEEEFloat.Fast.nan32_eq]; simpa using h)
+
+@[csimp] theorem ofUInt32_eq_native : @ofUInt32 = @Native.F32.ofUInt32 := by
+  funext n
+  simpa [Native.F32.ofUInt32] using (ofUInt32_toFloat32 (UInt32.ofBitVec n)).symm
+
+@[csimp] theorem ofUInt64_eq_native : @ofUInt64 = @Native.F32.ofUInt64 := by
+  funext n
+  simpa [Native.F32.ofUInt64] using (ofUInt64_toFloat32 (UInt64.ofBitVec n)).symm
 
 end F32
 
