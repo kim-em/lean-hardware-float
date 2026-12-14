@@ -6,6 +6,8 @@ import AArch64Float
 import X86FloatTest.Gen
 import X86FloatTest.Bench
 
+open IEEEFloat
+
 /-!
 # Compiled A64 C-view classification
 

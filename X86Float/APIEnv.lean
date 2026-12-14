@@ -7,10 +7,9 @@ module
 public import X86Float.API
 public import X86Float.Env
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Public API in the MXCSR environment

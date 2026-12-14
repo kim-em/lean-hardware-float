@@ -16,6 +16,8 @@ public import IEEEFloat.Literal.RoundNat
 -/
 
 namespace IEEEFloat
+
+open RatPow
 namespace LitConv
 
 /-! ## `scale` -/

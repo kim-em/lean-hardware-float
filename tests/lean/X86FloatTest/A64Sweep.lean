@@ -6,6 +6,8 @@ import AArch64Float
 import X86FloatTest.A64HwModels
 import X86FloatTest.Sweep
 
+open IEEEFloat
+
 /-!
 # Exhaustive A64 sweeps against hardware
 

@@ -7,10 +7,9 @@ module
 public import X86Float.C
 public import X86Float.Fast.Csimp
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # `@[csimp]` hooks for the C view
@@ -24,6 +23,7 @@ or to a `UInt64` version (`Fast.CView`) proved equal.
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 namespace CView
 
 namespace Double
@@ -53,13 +53,13 @@ def fmax (a b : T) : T :=
   else if F64.isZero a && F64.isZero b then a &&& b
   else if F64.cmp a b == .lt then b else a
 
-theorem fmin_eq (a b : T) : fmin a b = X86Float.C.fmin (f := Format.binary64) a b := by
-  simp only [fmin, X86Float.C.fmin, F64.isNaN_eq, F64.isZero_eq, F64.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
+theorem fmin_eq (a b : T) : fmin a b = IEEEFloat.C.fmin (f := Format.binary64) a b := by
+  simp only [fmin, IEEEFloat.C.fmin, F64.isNaN_eq, F64.isZero_eq, F64.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
 
-theorem fmax_eq (a b : T) : fmax a b = X86Float.C.fmax (f := Format.binary64) a b := by
-  simp only [fmax, X86Float.C.fmax, F64.isNaN_eq, F64.isZero_eq, F64.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
+theorem fmax_eq (a b : T) : fmax a b = IEEEFloat.C.fmax (f := Format.binary64) a b := by
+  simp only [fmax, IEEEFloat.C.fmax, F64.isNaN_eq, F64.isZero_eq, F64.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
 
-theorem copysign_eq (x y : T) : copysign x y = X86Float.C.copysign (f := Format.binary64) x y := by
+theorem copysign_eq (x y : T) : copysign x y = IEEEFloat.C.copysign (f := Format.binary64) x y := by
   show _ = (x &&& ~~~0x8000000000000000#64) ||| (y &&& 0x8000000000000000#64)
   rw [copysign, UInt64.toBitVec_or, UInt64.toBitVec_and, UInt64.toBitVec_and]; simp
 
@@ -92,13 +92,13 @@ def fmax (a b : T) : T :=
   else if F32.isZero a && F32.isZero b then a &&& b
   else if F32.cmp a b == .lt then b else a
 
-theorem fmin_eq (a b : T) : fmin a b = X86Float.C.fmin (f := Format.binary32) a b := by
-  simp only [fmin, X86Float.C.fmin, F32.isNaN_eq, F32.isZero_eq, F32.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
+theorem fmin_eq (a b : T) : fmin a b = IEEEFloat.C.fmin (f := Format.binary32) a b := by
+  simp only [fmin, IEEEFloat.C.fmin, F32.isNaN_eq, F32.isZero_eq, F32.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
 
-theorem fmax_eq (a b : T) : fmax a b = X86Float.C.fmax (f := Format.binary32) a b := by
-  simp only [fmax, X86Float.C.fmax, F32.isNaN_eq, F32.isZero_eq, F32.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
+theorem fmax_eq (a b : T) : fmax a b = IEEEFloat.C.fmax (f := Format.binary32) a b := by
+  simp only [fmax, IEEEFloat.C.fmax, F32.isNaN_eq, F32.isZero_eq, F32.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
 
-theorem copysign_eq (x y : T) : copysign x y = X86Float.C.copysign (f := Format.binary32) x y := by
+theorem copysign_eq (x y : T) : copysign x y = IEEEFloat.C.copysign (f := Format.binary32) x y := by
   show _ = (x &&& ~~~0x80000000#32) ||| (y &&& 0x80000000#32)
   rw [copysign, UInt32.toBitVec_or, UInt32.toBitVec_and, UInt32.toBitVec_and]; simp
 
@@ -108,6 +108,7 @@ end CView
 end Fast
 
 namespace C
+open IEEEFloat.C
 
 namespace Double
 

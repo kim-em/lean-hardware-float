@@ -8,6 +8,8 @@ import IEEEFloat.Core.LeanFloatSInt
 import X86Float.LeanFloatSInt
 import AArch64Float.LeanFloatSInt
 
+open IEEEFloat
+
 /-!
 # Axiom and host-float audit
 

@@ -8,21 +8,9 @@ public import X86Float.Ref.Correct
 public import X86Float.Spec.Bijection
 public import IEEEFloat.Theory.BitFields
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-namespace X86Float.Bits
-export IEEEFloat.Bits (bexp_of_isNaN bexp_quiet decode_quiet frac_quiet getLsbD_quietMask getLsbD_signMask isFinite_of_isZero isFinite_of_not)
-export IEEEFloat.Bits (isInf_eq_false_of_isFinite isNaN_eq_false_of_isFinite isNaN_eq_false_of_isInf isNaN_of_isSNaN isNaN_quiet isQNaN_quiet isSNaN_of_not_isNaN isSNaN_quiet)
-export IEEEFloat.Bits (payload_quiet quietBit_lt quietBit_pos quiet_of_isQNaN sign_eq_getLsbD sign_lt_width sign_quiet testBit_bexp)
-export IEEEFloat.Bits (testBit_frac testBit_quietBit_self trichotomy)
-end X86Float.Bits
-namespace X86Float.Spec
-export IEEEFloat.Spec (abs_abs abs_neg bexp_abs bexp_neg decode_inf decode_neg decode_zero frac_abs)
-export IEEEFloat.Spec (frac_neg inf_isInf inf_sign isInf_neg isNaN_abs isNaN_neg neg_neg sign_abs)
-export IEEEFloat.Spec (sign_neg zero_isZero zero_sign)
-end X86Float.Spec
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Special-value class tables
@@ -51,6 +39,7 @@ variable {f : Format}
 /-! ## The default NaN -/
 
 namespace Bits
+open IEEEFloat.Bits
 
 theorem decode_defaultNaN (hf : f.WF) : decode (defaultNaN f) = .nan true (Value.quietBit f) :=
   decode_encode ⟨quietBit_pos f, quietBit_lt hf⟩
@@ -108,6 +97,7 @@ end NaN
 /-! ## Addition -/
 
 namespace Spec
+open IEEEFloat.Spec
 
 variable {rm : RoundingMode}
 
@@ -562,8 +552,3 @@ end NaN
 
 end X86Float
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
-namespace IEEEFloat.Bits
-export X86Float.Bits (decode_defaultNaN defaultNaN_isNaN defaultNaN_spec)
-end IEEEFloat.Bits
--- END GENERATED METHOD ALIASES

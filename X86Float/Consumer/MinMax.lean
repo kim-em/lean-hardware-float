@@ -6,16 +6,15 @@ module
 
 public import X86Float.Consumer.Basic
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # `fmin` and `fmax`
 
 Raw `minsd`/`maxsd` return the second operand whenever either operand is a NaN or both are
-zeros, so they do not implement C `fmin`/`fmax`.  The C view (`X86Float.C.fmin`) fixes this
+zeros, so they do not implement C `fmin`/`fmax`.  The C view (`IEEEFloat.C.fmin`) fixes this
 library's policy: a single NaN argument loses; two NaNs give the first argument quieted; for
 two zeros `fmin` ORs and `fmax` ANDs the sign bits; otherwise the numerically smaller (larger)
 argument.  This branch-free SSE2 sequence implements that policy exactly (`a` in `xmm0`,

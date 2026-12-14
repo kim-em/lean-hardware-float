@@ -36,6 +36,7 @@ from `FZ = 0` and `FZ16 = 0`.  The comparison facts used (`cmp_zero_zero`,
 
 namespace AArch64Float
 namespace C
+open IEEEFloat.C
 
 open IEEEFloat
 

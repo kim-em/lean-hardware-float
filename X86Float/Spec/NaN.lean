@@ -6,10 +6,9 @@ module
 
 public import X86Float.Spec.Round
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # NaN rules, by instruction family

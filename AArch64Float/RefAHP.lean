@@ -36,6 +36,7 @@ namespace AArch64Float
 open IEEEFloat
 
 namespace Ref
+open IEEEFloat.Ref
 
 open RatPow
 

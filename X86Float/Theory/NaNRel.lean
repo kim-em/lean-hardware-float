@@ -7,14 +7,9 @@ module
 public import X86Float.Theory.ClassTables
 public import X86Float.C
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-namespace X86Float.C.NaNRel
-export IEEEFloat.C.NaNRel (cmp eq_of_not_isNaN eq₂ isNaN_eq map₁ map₂ map₃ of_isNaN)
-export IEEEFloat.C.NaNRel (toInt?)
-end X86Float.C.NaNRel
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # The payload-agnostic NaN relation is a congruence
@@ -55,6 +50,7 @@ namespace X86Float
 open Ref
 
 namespace C
+open IEEEFloat.C
 
 variable {f : Format}
 
@@ -345,10 +341,3 @@ end C
 
 end X86Float
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
-namespace IEEEFloat.C.NaNRel
-export X86Float.C.NaNRel (abs add cmpDenormal comi convert cvtt div eq)
-export X86Float.C.NaNRel (fma fmax fmin le lt max min mul)
-export X86Float.C.NaNRel (neg sqrt sub toUIntAnnexF ucomi unordered)
-end IEEEFloat.C.NaNRel
--- END GENERATED METHOD ALIASES

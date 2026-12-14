@@ -6,31 +6,9 @@ module
 
 public import X86Float.Theory.Identities
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.RoundingMode.swapDir.eq_1
-  have := @IEEEFloat.RoundingMode.swapDir.eq_2
-  have := @IEEEFloat.RoundingMode.swapDir.eq_3
-  have := @IEEEFloat.RoundingMode.swapDir.eq_def
-  have := @IEEEFloat.Value.flipSign.eq_1
-  have := @IEEEFloat.Value.flipSign.eq_2
-  have := @IEEEFloat.Value.flipSign.eq_3
-  trivial
-namespace X86Float.RoundingMode
-export IEEEFloat.RoundingMode (swapDir swapDir_swapDir swapDir.eq_1 swapDir.eq_2 swapDir.eq_3 swapDir.eq_def)
-end X86Float.RoundingMode
-namespace X86Float.Value
-export IEEEFloat.Value (flipSign flipSign.eq_1 flipSign.eq_2 flipSign.eq_3)
-end X86Float.Value
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Value.flipSign.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (b_1 : IEEEFloat.Value f),   @Eq.{1} (IEEEFloat.Value f) (@IEEEFloat.Value.flipSign f b_1) (@IEEEFloat.Value.flipSign f b_1) := (by intros; rfl); (conv at h => ext f b_1; rhs; delta IEEEFloat.Value.flipSign); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Sign laws
@@ -51,7 +29,6 @@ NaN has a fixed sign); up to `NaNRel` always.  Addition has no such law:
 namespace X86Float
 
 open Ref
-
 
 variable {f : Format}
 
@@ -85,7 +62,7 @@ theorem isTiny_neg (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) :
 theorem round_neg (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) :
     round f rm (-q) = ((round f rm.swapDir q).1.flipSign, (round f rm.swapDir q).2) := by
   have hq' : -q ≠ 0 := by grind
-  unfold round
+  unfold IEEEFloat.round
   rw [isTiny_neg rm hq]
   simp only [hq, hq', ite_false]
   rw [abs_neg' q hq, decide_neg_lt hq, roundToInt_not, overflowValue_not]
@@ -121,6 +98,7 @@ theorem Spec.neg_encode (v : Value f) : Spec.neg f (encode v) = encode v.flipSig
   cases v <;> (simp only [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields, Value.flipSign]; exact Spec.neg_ofFields _ _ _)
 
 namespace Spec
+open IEEEFloat.Spec
 
 /-- `finite` commutes with negation, exchanging the directed modes. -/
 theorem finite_neg (rm : RoundingMode) (q : Rat) (zs : Bool) :
@@ -131,7 +109,7 @@ theorem finite_neg (rm : RoundingMode) (q : Rat) (zs : Bool) :
     simp only [hq, ite_true]
     rw [neg_encode]; rfl
   · have : -q ≠ 0 := by grind
-    simp only [this, hq, ite_false, roundBits]
+    simp only [this, hq, ite_false, IEEEFloat.roundBits]
     rw [round_neg rm hq, neg_encode]
 
 variable {rm : RoundingMode}

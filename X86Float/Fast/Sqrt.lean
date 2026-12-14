@@ -8,34 +8,9 @@ public import X86Float.Fast.Basic
 public import X86Float.Policy
 public import IEEEFloat.Fast.Sqrt
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Fast.SqrtInv.eq_1
-  have := @IEEEFloat.Fast.sqrtLoop.eq_1
-  have := @IEEEFloat.Fast.sqrtLoop.eq_2
-  have := @IEEEFloat.Fast.sqrtLoop.eq_def
-  have := @IEEEFloat.Fast.sqrtPick.eq_1
-  have := @IEEEFloat.Fast.sqrtPick.eq_2
-  have := @IEEEFloat.Fast.sqrtPick.eq_3
-  have := @IEEEFloat.Fast.sqrtPick.eq_4
-  have := @IEEEFloat.Fast.sqrtPick.eq_5
-  have := @IEEEFloat.Fast.sqrtPick.eq_6
-  trivial
-namespace X86Float.Fast
-export IEEEFloat.Fast (SqrtInv div_four_succ mul_add_toNat mul_toNat' pair_eq pow4 sqrtInv_bound sqrtLoop)
-export IEEEFloat.Fast (sqrtLoop_spec sqrtPick sqrtPick_eq sqrtPick_le sqrt_of_inv sqrt_step SqrtInv.eq_1 sqrtLoop.eq_1)
-export IEEEFloat.Fast (sqrtLoop.eq_2 sqrtLoop.eq_def sqrtPick.eq_1 sqrtPick.eq_2 sqrtPick.eq_3 sqrtPick.eq_4 sqrtPick.eq_5 sqrtPick.eq_6)
-end X86Float.Fast
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.SqrtInv.eq_def : type_of% (by have h : ∀ (M m r : Nat), @Eq.{1} Prop (IEEEFloat.Fast.SqrtInv M m r) (IEEEFloat.Fast.SqrtInv M m r) := (by intros; rfl); (conv at h => ext M m r; rhs; delta IEEEFloat.Fast.SqrtInv); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.sqrtPick.eq_def : type_of% (by have h : ∀ (rm : IEEEFloat.RoundingMode) (m rem : UInt64),   @Eq.{1} UInt64 (IEEEFloat.Fast.sqrtPick rm m rem) (IEEEFloat.Fast.sqrtPick rm m rem) := (by intros; rfl); (conv at h => ext rm m rem; rhs; delta IEEEFloat.Fast.sqrtPick); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast square root
@@ -50,6 +25,7 @@ reference `Ref.sqrt x86Policy` is `Ref.sqrt` by definition.
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 open Ref
 

@@ -7,7 +7,6 @@ import X86FloatTest.ModuleUse
 import X86FloatTest.NarrowImport
 import X86FloatTest.RuntimeCheck
 import X86FloatTest.PolicyTest
-import X86FloatTest.DotNotation
 import X86FloatTest.A64TinyTest
 import X86FloatTest.A64Kat
 import X86FloatTest.A64Examples
@@ -24,6 +23,8 @@ import X86FloatTest.CmpPredTest
 import X86FloatTest.CoreFloat
 import X86FloatTest.NativeTest
 import X86FloatTest.CoreTypes
+
+open IEEEFloat
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of

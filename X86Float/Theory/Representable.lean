@@ -8,37 +8,11 @@ public import IEEEFloat.Theory.Representable
 public import X86Float.Theory.Grid
 public import X86Float.Spec.Bijection
 
+open IEEEFloat
+
 @[expose] public section
 
-/-! The pre-split module `X86Float.Theory.Representable`: its architecture-neutral content is in `IEEEFloat.Theory.Representable`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
-
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Representable.eq_1
-  trivial
-namespace X86Float.Grid
-export IEEEFloat.Grid (abs_abs abs_eq_ite abs_intCast abs_pos_of_ne abs_signRat_mul bias_mono onGrid_abs pack_cases)
-export IEEEFloat.Grid (round_cases signRat_mul_abs)
-end X86Float.Grid
-namespace X86Float
-export IEEEFloat (Representable representable_abs representable_iff representable_iff_lt representable_iff_spacing representable_int_iff representable_int_of_natAbs_le representable_int_of_natAbs_le_two_pow)
-export IEEEFloat (representable_neg representable_of_onGrid representable_zero rmag_eq_abs_iff roundBits_rat roundBits_zero round_exact_iff round_of_representable)
-export IEEEFloat (round_toRat?_of_representable round_zero Representable.eq_1)
-end X86Float
-namespace X86Float.Representable
-export IEEEFloat.Representable (exists_finite onGrid widen)
-end X86Float.Representable
-namespace X86Float.Value
-export IEEEFloat.Value (finite_eq_of_toRat? finite_facts qexp_finite_pos qexp_finite_zero sig_finite_pos sig_finite_zero signRat_mul_self signRat_ne_zero)
-export IEEEFloat.Value (sign_eq_of_toRat? toRat?_finite toRat?_sig_eq)
-end X86Float.Value
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Representable.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (q : Rat), @Eq.{1} Prop (IEEEFloat.Representable f q) (IEEEFloat.Representable f q) := (by intros; rfl); (conv at h => ext f q; rhs; delta IEEEFloat.Representable); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+/-! The architecture-neutral part is in `IEEEFloat.Theory.Representable`; this module has the x86-specific rest. -/
 
 namespace X86Float
 
@@ -187,14 +161,9 @@ theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
     have : Value.quietBit g = Value.quietBit f := by unfold Value.quietBit; rw [e]
     rw [this, Nat.or_assoc, Nat.or_self]
   · simp only [hd, ↓reduceIte]
-    rw [hq, or_shift_div]
+    rw [hq, Grid.or_shift_div]
     unfold Value.quietBit
     rw [Nat.or_assoc, Nat.or_self]
 
 end X86Float
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
-namespace IEEEFloat.Flags
-export X86Float.Flags (empty_or)
-end IEEEFloat.Flags
--- END GENERATED METHOD ALIASES

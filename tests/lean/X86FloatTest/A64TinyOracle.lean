@@ -4,6 +4,8 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 import X86FloatTest.TinyOracle
 
+open IEEEFloat
+
 /-!
 # Brute-force oracle for tiny formats under the A64 rules
 
@@ -26,7 +28,7 @@ IDC 128`).
 
 namespace X86FloatTest.Tiny.A64
 
-open X86Float (RoundingMode)
+open IEEEFloat (RoundingMode)
 
 def IOC : Nat := 0x01
 def DZC : Nat := 0x02

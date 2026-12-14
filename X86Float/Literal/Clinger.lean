@@ -9,10 +9,9 @@ public import X86Float.Fast.Csimp
 public import X86Float.Theory.ClassTables
 public import X86Float.Theory.Representable
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Literal conversion: the Clinger fast path
@@ -44,6 +43,7 @@ for `Literal.toBits` (`toBits_eq_toBitsFast`).
 
 namespace X86Float
 namespace LitConv
+open IEEEFloat.LitConv
 
 open RatPow Grid
 
@@ -68,12 +68,12 @@ theorem representable_natMul (hf : f.WF) {a k : Nat} (ha : a ≤ 2 ^ f.p)
     have := emin_nonpos hf
     unfold Format.minQuantumExp; lia
   have hq : ((a * 2 ^ k : Nat) : Rat) = (a : Rat) * 2 ^ (k : Int) := by
-    rw [Rat.natCast_mul, two_zpow_natCast]
+    rw [Rat.natCast_mul, RatPow.two_zpow_natCast]
   rw [hq]
   apply representable_of_onGrid hf (onGrid_natMul hf ha hQ)
   rw [Rat.abs_of_nonneg (natMul_pow_nonneg _ _)]
   have h1 : (a : Rat) * 2 ^ (k : Int) ≤ (2 : Rat) ^ ((f.p : Int) + k) := by
-    rw [two_zpow_add, two_zpow_natCast f.p]
+    rw [RatPow.two_zpow_add, RatPow.two_zpow_natCast f.p]
     exact Rat.mul_le_mul_of_nonneg_right (Rat.natCast_le_natCast.mpr ha) (Rat.le_of_lt (two_zpow_pos _))
   exact Rat.le_trans h1 (Rat.le_trans (two_zpow_le_two_zpow hk) (pow_emax_le_maxFiniteRat hf))
 
@@ -102,7 +102,7 @@ theorem exactBits_facts (hf : f.WF) {q : Rat} (hrep : Representable f q) (hq : 1
     have hm : m < 2 ^ f.fracBits := hv.2
     have hlt : (m : Rat) * 2 ^ f.minQuantumExp < (2 : Rat) ^ f.emin := by
       have : f.emin = f.minQuantumExp + (f.fracBits : Nat) := by unfold Format.minQuantumExp; lia
-      rw [this, two_zpow_add, two_zpow_natCast f.fracBits, Rat.mul_comm (2 ^ f.minQuantumExp)]
+      rw [this, RatPow.two_zpow_add, RatPow.two_zpow_natCast f.fracBits, Rat.mul_comm (2 ^ f.minQuantumExp)]
       exact Rat.mul_lt_mul_of_pos_right (Rat.natCast_lt_natCast.mpr hm) (two_zpow_pos _)
     have hle : (2 : Rat) ^ f.emin ≤ 1 := two_zpow_le_two_zpow (j := f.emin) (k := 0) (emin_nonpos hf)
     rw [← h3, show Value.signRat false = 1 from rfl, Rat.one_mul] at hq

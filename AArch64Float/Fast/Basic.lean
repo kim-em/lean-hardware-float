@@ -41,6 +41,7 @@ namespace AArch64Float
 open IEEEFloat
 
 namespace Fast
+open IEEEFloat.Fast
 
 variable (f : Format) (env : Env)
 

@@ -15,7 +15,8 @@ public import IEEEFloat.Ref.RoundCorrect
 General lemmas about the specification's rounding function, reused by the
 literal conversion proofs and the theory layer:
 
-* powers of two in `Rat` (`two_zpow_*`);
+* powers of two in `Rat` (`one_le_two_zpow_of_nonneg`; the basic
+  `two_zpow_*` facts are `RatPow`'s);
 * `Rat'.log2` is the binade: `2^(log2 a) ≤ a < 2^(log2 a + 1)`
   (`Rat'.log2_spec`), and it is the unique such exponent
   (`Rat'.log2_eq_of_bounds`);
@@ -34,24 +35,11 @@ literal conversion proofs and the theory layer:
 
 namespace IEEEFloat
 
+open RatPow
+
 /-! ## Powers of two -/
 
 theorem two_ne_zero_rat : (2 : Rat) ≠ 0 := by decide
-
-theorem two_zpow_pos (k : Int) : 0 < (2 : Rat) ^ k := Rat.zpow_pos (by decide)
-
-theorem two_zpow_ne_zero (k : Int) : (2 : Rat) ^ k ≠ 0 := Rat.ne_of_gt (two_zpow_pos k)
-
-theorem two_zpow_add (j k : Int) : (2 : Rat) ^ (j + k) = 2 ^ j * 2 ^ k :=
-  Rat.zpow_add two_ne_zero_rat j k
-
-theorem two_zpow_natCast (n : Nat) : (2 : Rat) ^ (n : Int) = ((2 ^ n : Nat) : Rat) := by
-  rw [Rat.zpow_natCast, Rat.natCast_pow]; rfl
-
-theorem two_zpow_sub (j k : Int) : (2 : Rat) ^ (j - k) = 2 ^ j / 2 ^ k := by
-  have h := two_zpow_add (j - k) k
-  rw [Int.sub_add_cancel] at h
-  rw [h, Rat.mul_div_cancel (two_zpow_ne_zero k)]
 
 theorem one_le_two_zpow_of_nonneg {k : Int} (h : 0 ≤ k) : 1 ≤ (2 : Rat) ^ k := by
   obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le h

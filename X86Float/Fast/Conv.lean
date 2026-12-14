@@ -7,13 +7,9 @@ module
 public import X86Float.Fast.Add
 public import IEEEFloat.Fast.Conv
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-namespace X86Float.Fast
-export IEEEFloat.Fast (isSubnormal_finite_nz lor_and_one)
-end X86Float.Fast
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast conversions: between formats, and from integers
@@ -28,6 +24,7 @@ whose references `Ref.convert x86Policy` and `Ref.finiteIntP x86Policy` are
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 open Ref
 

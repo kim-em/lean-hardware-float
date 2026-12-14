@@ -429,6 +429,7 @@ end F32
 the hooks above are not visible, run the same entry points. -/
 
 namespace C
+open IEEEFloat.C
 
 namespace Double
 

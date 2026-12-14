@@ -5,6 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 import AArch64Float
 import X86FloatTest.A64Hw
 
+open IEEEFloat
+
 /-!
 # The public A64 API as a model of the hardware driver (model `api`)
 

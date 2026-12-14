@@ -9,22 +9,9 @@ public import X86Float.Fast.U128
 public import X86Float.Policy
 public import IEEEFloat.Fast.Mul
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Fast.norm62.eq_1
-  trivial
-namespace X86Float.Fast
-export IEEEFloat.Fast (denormalFlag_two fallback_eq mul_compress norm62 norm62_toNat ofNat_toU rto_bounds norm62.eq_1)
-end X86Float.Fast
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.norm62.eq_def : type_of% (by have h : ∀ (m : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.norm62 m) (IEEEFloat.Fast.norm62 m) := (by intros; rfl); (conv at h => ext m; rhs; delta IEEEFloat.Fast.norm62); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast multiplication
@@ -40,6 +27,7 @@ Everything else goes to `Ref.mul`.
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 open Ref
 

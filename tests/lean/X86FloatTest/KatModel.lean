@@ -1,6 +1,8 @@
 import X86FloatTest.Model
 import X86Float.Spec.Ops
 
+open IEEEFloat
+
 /-!
 # Known-answer model (test only)
 

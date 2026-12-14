@@ -6,6 +6,8 @@ module
 
 public import X86Float.Policy
 
+open IEEEFloat
+
 @[expose] public section
 
 /-!

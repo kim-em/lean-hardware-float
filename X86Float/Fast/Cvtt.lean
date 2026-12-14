@@ -6,10 +6,9 @@ module
 
 public import X86Float.Fast.Special
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast truncating conversion to integers (`cvtt*2si`)
@@ -21,6 +20,7 @@ reference computes `2^k` for the whole exponent range), checks the range
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 /-- The result for a truncated magnitude `t`: in range or the integer indefinite. -/
 @[inline] def cvttFin (w : Nat) (neg : Bool) (t : Nat) (exact : Bool) : BitVec w × Flags :=

@@ -9,6 +9,8 @@ public import AArch64Float.Theory
 public import IEEEFloat.Theory.Representable
 public import IEEEFloat.Theory.RoundBasic
 
+open IEEEFloat
+
 @[expose] public section
 
 /-!
@@ -64,7 +66,7 @@ these environment interactions:
 
 namespace AArch64Float
 
-open IEEEFloat Grid
+open IEEEFloat Grid RatPow
 
 namespace BFCvt
 
@@ -211,6 +213,7 @@ end BFCvt
 open BFCvt
 
 namespace Spec
+open IEEEFloat.Spec
 
 /-- **The controls `bfcvt` reads**: `RMode`, `FZ`, `DN` and `UFE` (which makes
 an exact tiny result raise underflow); nothing else of the FPCR. -/

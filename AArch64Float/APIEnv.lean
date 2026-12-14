@@ -6,6 +6,8 @@ module
 
 public import AArch64Float.Theory
 
+open IEEEFloat
+
 @[expose] public section
 
 /-!

@@ -5,6 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 import IEEEFloat
 import X86Float
 
+open IEEEFloat
+
 /-!
 # The generic operations under policies other than x86's (block `policy`)
 

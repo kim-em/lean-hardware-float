@@ -6,4 +6,6 @@ module
 
 public import AArch64Float.Fast.Basic
 
+open IEEEFloat
+
 /-! The A64 fast implementation (`AArch64Float.Fast`); see `AArch64Float/Fast/Basic.lean`. -/

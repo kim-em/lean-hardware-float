@@ -14,10 +14,9 @@ public import X86Float.Fast.Cvtt
 public import X86Float.Fast.Fma
 public import X86Float.API
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast binary32 and binary64 operations on `BitVec`
@@ -30,6 +29,7 @@ replacing the public API by these are in `X86Float/Fast/Csimp.lean`.
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 /-- binary64 constants (computed once). -/
 def C64 : Consts := Consts.of Format.binary64

@@ -6,23 +6,23 @@ module
 
 public import X86Float.C
 
-/-!
-# Equation lemmas under a narrow import
+open IEEEFloat
 
-A downstream `module` that imports only `X86Float.C` (not `X86Float`) still
-finds the pre-split equation lemmas of the definitions there: the generated
-aliases of a moved definition's equation lemmas live in the module that
-defines it.  `scripts/audit.sh` checks every baseline equation lemma this
-way (`NameCheck.lean`); this file is the compiled example.
+/-!
+# The C view under a narrow import
+
+A downstream `module` that imports only `X86Float.C` (not `X86Float`) can
+use the C view and the equation lemmas of the core C functions it is built
+on.
 -/
 
-open X86Float
+open IEEEFloat X86Float
 
-example : type_of% @X86Float.C.fmin.eq_1 := @X86Float.C.fmin.eq_1
-example : type_of% @X86Float.C.fmax.eq_1 := @X86Float.C.fmax.eq_1
-example : type_of% @X86Float.C.copysign.eq_1 := @X86Float.C.copysign.eq_1
+example : type_of% @IEEEFloat.C.fmin.eq_1 := @IEEEFloat.C.fmin.eq_1
 
 -- usable as a rewrite rule
-example {f : Format} (a : Bits f) (h : a.isNaN = false) : C.fmin a a = a := by
-  rw [X86Float.C.fmin.eq_1]
+example {f : Format} (a : Bits f) (h : a.isNaN = false) : IEEEFloat.C.fmin a a = a := by
+  rw [IEEEFloat.C.fmin.eq_1]
   simp [h]
+
+example (a b : C.Double.T) : C.Double.fmin a b = IEEEFloat.C.fmin (f := Format.binary64) a b := rfl

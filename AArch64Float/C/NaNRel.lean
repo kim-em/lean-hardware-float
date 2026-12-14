@@ -39,6 +39,7 @@ not respect it.
 
 namespace AArch64Float
 namespace C
+open IEEEFloat.C
 
 open IEEEFloat
 open IEEEFloat.C (NaNRel Agree)

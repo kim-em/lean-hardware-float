@@ -8,114 +8,14 @@ public import IEEEFloat.Spec.Basic
 public import X86Float.Spec.NaN
 public import X86Float.Legacy
 
+open IEEEFloat
+
 @[expose] public section
 
-/-! The pre-split module `X86Float.Spec.Ops`: its architecture-neutral content is in `IEEEFloat.Spec.Basic`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
-
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Spec.abs.eq_1
-  have := @IEEEFloat.Spec.denormalFlag.eq_1
-  have := @IEEEFloat.Spec.finite.eq_1
-  have := @IEEEFloat.Spec.inf.eq_1
-  have := @IEEEFloat.Spec.neg.eq_1
-  have := @IEEEFloat.Spec.sumZeroSign.eq_1
-  have := @IEEEFloat.Spec.zero.eq_1
-  have := @IEEEFloat.Value.rat.eq_1
-  have := @IEEEFloat.Spec.Cmp.casesOn.eq_1.{0}
-  have := @IEEEFloat.Spec.Cmp.ctorElim.eq_1.{0}
-  have := @IEEEFloat.Spec.Cmp.ctorElimType.eq_1.{0}
-  have := @IEEEFloat.Spec.Cmp.ctorIdx.eq_1
-  have := @IEEEFloat.Spec.Cmp.eq.elim.eq_1.{0}
-  have := @IEEEFloat.Spec.Cmp.gt.elim.eq_1.{0}
-  have := @IEEEFloat.Spec.Cmp.lt.elim.eq_1.{0}
-  have := @IEEEFloat.Spec.Cmp.noConfusion.eq_1.{0}
-  have := @IEEEFloat.Spec.Cmp.noConfusionType.eq_1.{0}
-  have := @IEEEFloat.Spec.Cmp.ofNat.eq_1
-  have := @IEEEFloat.Spec.Cmp.recOn.eq_1.{0}
-  have := @IEEEFloat.Spec.Cmp.unordered.elim.eq_1.{0}
-  have := @IEEEFloat.Spec.cmp.eq_1
-  have := @IEEEFloat.Spec.instDecidableEqCmp.eq_1
-  have := @IEEEFloat.Spec.instInhabitedCmp.eq_1
-  have := @IEEEFloat.Spec.instInhabitedCmp.default.eq_1
-  have := @IEEEFloat.Spec.instReprCmp.eq_1
-  have := @IEEEFloat.Spec.sqrtCandidates.eq_1
-  have := @IEEEFloat.Spec.sqrtChoose.eq_1
-  have := @IEEEFloat.Spec.sqrtPos.eq_1
-  have := @IEEEFloat.Spec.toInt?.eq_1
-  have := @IEEEFloat.Spec.truncate.eq_1
-  trivial
-namespace X86Float.Spec
-export IEEEFloat.Spec (Cmp abs cmp denormalFlag finite inf instDecidableEqCmp instInhabitedCmp)
-export IEEEFloat.Spec (instReprCmp neg sqrtCandidates sqrtChoose sqrtPos sumZeroSign toInt? truncate)
-export IEEEFloat.Spec (zero abs.eq_1 denormalFlag.eq_1 finite.eq_1 inf.eq_1 neg.eq_1 sumZeroSign.eq_1 zero.eq_1)
-export IEEEFloat.Spec (cmp.eq_1 instDecidableEqCmp.eq_1 instInhabitedCmp.eq_1 instReprCmp.eq_1 sqrtCandidates.eq_1 sqrtChoose.eq_1 sqrtPos.eq_1 toInt?.eq_1)
-export IEEEFloat.Spec (truncate.eq_1)
-end X86Float.Spec
-namespace X86Float.Spec.Cmp
-export IEEEFloat.Spec.Cmp (casesOn ctorElim ctorElimType ctorIdx eq gt lt noConfusion)
-export IEEEFloat.Spec.Cmp (noConfusionType ofNat ofNat_ctorIdx rec recOn unordered casesOn.eq_1 ctorElim.eq_1)
-export IEEEFloat.Spec.Cmp (ctorElimType.eq_1 ctorIdx.eq_1 noConfusion.eq_1 noConfusionType.eq_1 ofNat.eq_1 recOn.eq_1)
-end X86Float.Spec.Cmp
-namespace X86Float.Spec.Cmp.eq
-export IEEEFloat.Spec.Cmp.eq (elim sizeOf_spec elim.eq_1)
-end X86Float.Spec.Cmp.eq
-namespace X86Float.Spec.Cmp.gt
-export IEEEFloat.Spec.Cmp.gt (elim sizeOf_spec elim.eq_1)
-end X86Float.Spec.Cmp.gt
-namespace X86Float.Spec.Cmp.lt
-export IEEEFloat.Spec.Cmp.lt (elim sizeOf_spec elim.eq_1)
-end X86Float.Spec.Cmp.lt
-namespace X86Float.Spec.Cmp.unordered
-export IEEEFloat.Spec.Cmp.unordered (elim sizeOf_spec elim.eq_1)
-end X86Float.Spec.Cmp.unordered
-namespace X86Float.Spec.instInhabitedCmp
-export IEEEFloat.Spec.instInhabitedCmp (default default.eq_1)
-end X86Float.Spec.instInhabitedCmp
-namespace X86Float.Spec.instReprCmp
-export IEEEFloat.Spec.instReprCmp (repr)
-end X86Float.Spec.instReprCmp
-namespace X86Float.Value
-export IEEEFloat.Value (rat rat.eq_1)
-end X86Float.Value
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.Cmp.casesOn.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.Spec.Cmp → Sort u_1} (t : IEEEFloat.Spec.Cmp) (lt : motive IEEEFloat.Spec.Cmp.lt)   (eq : motive IEEEFloat.Spec.Cmp.eq) (gt : motive IEEEFloat.Spec.Cmp.gt)   (unordered : motive IEEEFloat.Spec.Cmp.unordered),   @Eq.{u_1} (motive t) (@IEEEFloat.Spec.Cmp.casesOn.{u_1} motive t lt eq gt unordered)     (@IEEEFloat.Spec.Cmp.casesOn.{u_1} motive t lt eq gt unordered) := (by intros; rfl); (conv at h => ext motive t lt eq gt unordered; rhs; delta IEEEFloat.Spec.Cmp.casesOn); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.Cmp.ctorElim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.Spec.Cmp → Sort u_1} (ctorIdx : Nat) (t : IEEEFloat.Spec.Cmp)   (h : @Eq.{1} Nat ctorIdx (IEEEFloat.Spec.Cmp.ctorIdx t)) (k : @IEEEFloat.Spec.Cmp.ctorElimType.{u_1} motive ctorIdx),   @Eq.{u_1} (motive t) (@IEEEFloat.Spec.Cmp.ctorElim.{u_1} motive ctorIdx t h k)     (@IEEEFloat.Spec.Cmp.ctorElim.{u_1} motive ctorIdx t h k) := (by intros; rfl); (conv at h => ext motive ctorIdx t h k; rhs; delta IEEEFloat.Spec.Cmp.ctorElim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.Cmp.ctorElimType.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.Spec.Cmp → Sort u_1} (ctorIdx : Nat),   @Eq.{(max 1 u_1) + 1} (Sort (max 1 u_1)) (@IEEEFloat.Spec.Cmp.ctorElimType.{u_1} motive ctorIdx)     (@IEEEFloat.Spec.Cmp.ctorElimType.{u_1} motive ctorIdx) := (by intros; rfl); (conv at h => ext motive ctorIdx; rhs; delta IEEEFloat.Spec.Cmp.ctorElimType); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.Cmp.ctorIdx.eq_def : type_of% (by have h : ∀ (x : IEEEFloat.Spec.Cmp), @Eq.{1} Nat (IEEEFloat.Spec.Cmp.ctorIdx x) (IEEEFloat.Spec.Cmp.ctorIdx x) := (by intros; rfl); (conv at h => ext x; rhs; delta IEEEFloat.Spec.Cmp.ctorIdx); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.Cmp.eq.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.Spec.Cmp → Sort u_1} (t : IEEEFloat.Spec.Cmp)   (h : @Eq.{1} Nat (IEEEFloat.Spec.Cmp.ctorIdx t) (nat_lit 1)) (eq : motive IEEEFloat.Spec.Cmp.eq),   @Eq.{u_1} (motive t) (@IEEEFloat.Spec.Cmp.eq.elim.{u_1} motive t h eq)     (@IEEEFloat.Spec.Cmp.eq.elim.{u_1} motive t h eq) := (by intros; rfl); (conv at h => ext motive t h eq; rhs; delta IEEEFloat.Spec.Cmp.eq.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.Cmp.gt.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.Spec.Cmp → Sort u_1} (t : IEEEFloat.Spec.Cmp)   (h : @Eq.{1} Nat (IEEEFloat.Spec.Cmp.ctorIdx t) (nat_lit 2)) (gt : motive IEEEFloat.Spec.Cmp.gt),   @Eq.{u_1} (motive t) (@IEEEFloat.Spec.Cmp.gt.elim.{u_1} motive t h gt)     (@IEEEFloat.Spec.Cmp.gt.elim.{u_1} motive t h gt) := (by intros; rfl); (conv at h => ext motive t h gt; rhs; delta IEEEFloat.Spec.Cmp.gt.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.Cmp.lt.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.Spec.Cmp → Sort u_1} (t : IEEEFloat.Spec.Cmp)   (h : @Eq.{1} Nat (IEEEFloat.Spec.Cmp.ctorIdx t) (nat_lit 0)) (lt : motive IEEEFloat.Spec.Cmp.lt),   @Eq.{u_1} (motive t) (@IEEEFloat.Spec.Cmp.lt.elim.{u_1} motive t h lt)     (@IEEEFloat.Spec.Cmp.lt.elim.{u_1} motive t h lt) := (by intros; rfl); (conv at h => ext motive t h lt; rhs; delta IEEEFloat.Spec.Cmp.lt.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.Cmp.noConfusion.eq_def.{u_1} : type_of% (by have h : ∀ {P : Sort u_1} {x y : IEEEFloat.Spec.Cmp} (h : @Eq.{1} IEEEFloat.Spec.Cmp x y),   @Eq.{u_1} (IEEEFloat.Spec.Cmp.noConfusionType.{u_1} P x y) (@IEEEFloat.Spec.Cmp.noConfusion.{u_1} P x y h)     (@IEEEFloat.Spec.Cmp.noConfusion.{u_1} P x y h) := (by intros; rfl); (conv at h => ext P x y h; rhs; delta IEEEFloat.Spec.Cmp.noConfusion); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.Cmp.noConfusionType.eq_def.{u_1} : type_of% (by have h : ∀ (P : Sort u_1) (x y : IEEEFloat.Spec.Cmp),   @Eq.{u_1 + 1} (Sort u_1) (IEEEFloat.Spec.Cmp.noConfusionType.{u_1} P x y)     (IEEEFloat.Spec.Cmp.noConfusionType.{u_1} P x y) := (by intros; rfl); (conv at h => ext P x y; rhs; delta IEEEFloat.Spec.Cmp.noConfusionType); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.Cmp.ofNat.eq_def : type_of% (by have h : ∀ (n : Nat), @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Spec.Cmp.ofNat n) (IEEEFloat.Spec.Cmp.ofNat n) := (by intros; rfl); (conv at h => ext n; rhs; delta IEEEFloat.Spec.Cmp.ofNat); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.Cmp.recOn.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.Spec.Cmp → Sort u_1} (t : IEEEFloat.Spec.Cmp) (lt : motive IEEEFloat.Spec.Cmp.lt)   (eq : motive IEEEFloat.Spec.Cmp.eq) (gt : motive IEEEFloat.Spec.Cmp.gt)   (unordered : motive IEEEFloat.Spec.Cmp.unordered),   @Eq.{u_1} (motive t) (@IEEEFloat.Spec.Cmp.recOn.{u_1} motive t lt eq gt unordered)     (@IEEEFloat.Spec.Cmp.recOn.{u_1} motive t lt eq gt unordered) := (by intros; rfl); (conv at h => ext motive t lt eq gt unordered; rhs; delta IEEEFloat.Spec.Cmp.recOn); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.Cmp.unordered.elim.eq_def.{u_1} : type_of% (by have h : ∀ {motive : IEEEFloat.Spec.Cmp → Sort u_1} (t : IEEEFloat.Spec.Cmp)   (h : @Eq.{1} Nat (IEEEFloat.Spec.Cmp.ctorIdx t) (nat_lit 3)) (unordered : motive IEEEFloat.Spec.Cmp.unordered),   @Eq.{u_1} (motive t) (@IEEEFloat.Spec.Cmp.unordered.elim.{u_1} motive t h unordered)     (@IEEEFloat.Spec.Cmp.unordered.elim.{u_1} motive t h unordered) := (by intros; rfl); (conv at h => ext motive t h unordered; rhs; delta IEEEFloat.Spec.Cmp.unordered.elim); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.abs.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (a : IEEEFloat.Bits f),   @Eq.{1} (IEEEFloat.Bits f) (IEEEFloat.Spec.abs f a) (IEEEFloat.Spec.abs f a) := (by intros; rfl); (conv at h => ext f a; rhs; delta IEEEFloat.Spec.abs); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.cmp.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (a b : IEEEFloat.Bits f),   @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Spec.cmp f a b) (IEEEFloat.Spec.cmp f a b) := (by intros; rfl); (conv at h => ext f a b; rhs; delta IEEEFloat.Spec.cmp); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.denormalFlag.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (ops : List.{0} (IEEEFloat.Bits f)),   @Eq.{1} IEEEFloat.Flags (IEEEFloat.Spec.denormalFlag f ops) (IEEEFloat.Spec.denormalFlag f ops) := (by intros; rfl); (conv at h => ext f ops; rhs; delta IEEEFloat.Spec.denormalFlag); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.finite.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (rm : IEEEFloat.RoundingMode) (q : Rat) (zs : Bool),   @Eq.{1} (Prod.{0, 0} (IEEEFloat.Bits f) IEEEFloat.Flags) (IEEEFloat.Spec.finite f rm q zs)     (IEEEFloat.Spec.finite f rm q zs) := (by intros; rfl); (conv at h => ext f rm q zs; rhs; delta IEEEFloat.Spec.finite); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.inf.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (s : Bool), @Eq.{1} (IEEEFloat.Bits f) (IEEEFloat.Spec.inf f s) (IEEEFloat.Spec.inf f s) := (by intros; rfl); (conv at h => ext f s; rhs; delta IEEEFloat.Spec.inf); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.instDecidableEqCmp.eq_def : type_of% (by have h : ∀ (b_0 b_1 : IEEEFloat.Spec.Cmp),   @Eq.{1} (Decidable (@Eq.{1} IEEEFloat.Spec.Cmp b_0 b_1)) (IEEEFloat.Spec.instDecidableEqCmp b_0 b_1)     (IEEEFloat.Spec.instDecidableEqCmp b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Spec.instDecidableEqCmp); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.instInhabitedCmp.eq_def : type_of% (by have h : @Eq.{1} (Inhabited.{1} IEEEFloat.Spec.Cmp) IEEEFloat.Spec.instInhabitedCmp IEEEFloat.Spec.instInhabitedCmp := (by intros; rfl); (conv at h => rhs; delta IEEEFloat.Spec.instInhabitedCmp); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.instInhabitedCmp.default.eq_def : type_of% (by have h : @Eq.{1} IEEEFloat.Spec.Cmp IEEEFloat.Spec.instInhabitedCmp.default IEEEFloat.Spec.instInhabitedCmp.default := (by intros; rfl); (conv at h => rhs; delta IEEEFloat.Spec.instInhabitedCmp.default); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.instReprCmp.eq_def : type_of% (by have h : @Eq.{1} (Repr.{0} IEEEFloat.Spec.Cmp) IEEEFloat.Spec.instReprCmp IEEEFloat.Spec.instReprCmp := (by intros; rfl); (conv at h => rhs; delta IEEEFloat.Spec.instReprCmp); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.neg.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (a : IEEEFloat.Bits f),   @Eq.{1} (IEEEFloat.Bits f) (IEEEFloat.Spec.neg f a) (IEEEFloat.Spec.neg f a) := (by intros; rfl); (conv at h => ext f a; rhs; delta IEEEFloat.Spec.neg); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.sqrtCandidates.eq_def : type_of% (by have h : ∀ (x : Rat) (Q : Int),   @Eq.{1} (Prod.{0, 0} Rat (Prod.{0, 0} Rat Nat)) (IEEEFloat.Spec.sqrtCandidates x Q)     (IEEEFloat.Spec.sqrtCandidates x Q) := (by intros; rfl); (conv at h => ext x Q; rhs; delta IEEEFloat.Spec.sqrtCandidates); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.sqrtChoose.eq_def : type_of% (by have h : ∀ (rm : IEEEFloat.RoundingMode) (x : Rat) (Q : Int),   @Eq.{1} (Prod.{0, 0} Rat Bool) (IEEEFloat.Spec.sqrtChoose rm x Q) (IEEEFloat.Spec.sqrtChoose rm x Q) := (by intros; rfl); (conv at h => ext rm x Q; rhs; delta IEEEFloat.Spec.sqrtChoose); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.sqrtPos.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (rm : IEEEFloat.RoundingMode) (x : Rat),   @Eq.{1} (Prod.{0, 0} (IEEEFloat.Bits f) IEEEFloat.Flags) (IEEEFloat.Spec.sqrtPos f rm x)     (IEEEFloat.Spec.sqrtPos f rm x) := (by intros; rfl); (conv at h => ext f rm x; rhs; delta IEEEFloat.Spec.sqrtPos); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.sumZeroSign.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (rm : IEEEFloat.RoundingMode) (x y : IEEEFloat.Value f),   @Eq.{1} Bool (IEEEFloat.Spec.sumZeroSign f rm x y) (IEEEFloat.Spec.sumZeroSign f rm x y) := (by intros; rfl); (conv at h => ext f rm x y; rhs; delta IEEEFloat.Spec.sumZeroSign); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.toInt?.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (lo hi : Int) (a : IEEEFloat.Bits f),   @Eq.{1} (Option.{0} Int) (IEEEFloat.Spec.toInt? f lo hi a) (IEEEFloat.Spec.toInt? f lo hi a) := (by intros; rfl); (conv at h => ext f lo hi a; rhs; delta IEEEFloat.Spec.toInt?); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.truncate.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (v : IEEEFloat.Value f),   @Eq.{1} Int (IEEEFloat.Spec.truncate f v) (IEEEFloat.Spec.truncate f v) := (by intros; rfl); (conv at h => ext f v; rhs; delta IEEEFloat.Spec.truncate); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.zero.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (s : Bool), @Eq.{1} (IEEEFloat.Bits f) (IEEEFloat.Spec.zero f s) (IEEEFloat.Spec.zero f s) := (by intros; rfl); (conv at h => ext f s; rhs; delta IEEEFloat.Spec.zero); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Value.rat.eq_def : type_of% (by have h : ∀ {f : IEEEFloat.Format} (v : IEEEFloat.Value f), @Eq.{1} Rat (@IEEEFloat.Value.rat f v) (@IEEEFloat.Value.rat f v) := (by intros; rfl); (conv at h => ext f v; rhs; delta IEEEFloat.Value.rat); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+/-! The architecture-neutral part is in `IEEEFloat.Spec.Basic`; this module has the x86-specific rest. -/
 
 namespace X86Float.Spec
+open IEEEFloat.Spec
 
 /-- The RFLAGS bits set by `ucomis*`/`comis*`: ZF (`0x40`), PF (`0x04`),
 CF (`0x01`); OF, SF and AF are cleared. -/
@@ -153,6 +53,7 @@ Operand order: `add a b` is `addsd` with `a` in the destination register
 namespace X86Float
 
 namespace Spec
+open IEEEFloat.Spec
 
 variable (f : Format) (rm : RoundingMode)
 
@@ -346,6 +247,7 @@ theorem frozen_toInt?_eq : @Frozen.toInt? = @IEEEFloat.Spec.toInt? := by
 end Legacy
 
 namespace Spec
+open IEEEFloat.Spec
 
 variable (f : Format) (rm : RoundingMode)
 
@@ -394,8 +296,3 @@ end Spec
 
 end X86Float
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
-namespace IEEEFloat.Spec.Cmp
-export X86Float.Spec.Cmp (rflags)
-end IEEEFloat.Spec.Cmp
--- END GENERATED METHOD ALIASES

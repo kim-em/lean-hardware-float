@@ -8,26 +8,9 @@ public import X86Float.Fast.Basic
 public import X86Float.Policy
 public import IEEEFloat.Fast.Div
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Fast.divLoop.eq_1
-  have := @IEEEFloat.Fast.divLoop.eq_2
-  have := @IEEEFloat.Fast.divLoop.eq_def
-  have := @IEEEFloat.Fast.divSig.eq_1
-  trivial
-namespace X86Float.Fast
-export IEEEFloat.Fast (divLoop divLoop_spec divSig div_quot div_step isZero_finite_false shl10 shl_norm)
-export IEEEFloat.Fast (divLoop.eq_1 divLoop.eq_2 divLoop.eq_def divSig.eq_1)
-end X86Float.Fast
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.divSig.eq_def : type_of% (by have h : ∀ (sa sb : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.divSig sa sb) (IEEEFloat.Fast.divSig sa sb) := (by intros; rfl); (conv at h => ext sa sb; rhs; delta IEEEFloat.Fast.divSig); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast division
@@ -43,6 +26,7 @@ Everything else falls back to `Ref.div`.
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 open Ref
 

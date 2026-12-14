@@ -4,6 +4,8 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 import IEEEFloat
 
+open IEEEFloat
+
 /-!
 # A negative case for `A64CsimpCheck`
 

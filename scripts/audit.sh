@@ -12,17 +12,10 @@
 #     admitted definition is caught too) and that no declaration outside
 #     the core-float bridge reaches host floating point or the bridge, and
 #     no bridge definition reaches a host float operation;
-#  3. the name check (tests/lean/X86FloatTest/NameCheck.lean): every name
-#     `import X86Float` exposed before the core was split out into
-#     `IEEEFloat` (tests/x86-names-pre-split.txt), equation lemmas included,
-#     elaborates (as `#check @n` would, generating equation lemmas on
-#     demand) to exactly one declaration, itself or the core declaration, as
-#     does every equation lemma Lean would generate for a pre-split
-#     definition; every x86 method on a type that moved to the core is
-#     reachable by dot notation; and literal conversion is compiled through
-#     the Clinger fast path.  It must reject every name of
-#     tests/x86-names-bad.txt;
-#     The AArch64 counterpart (tests/lean/X86FloatTest/A64CsimpCheck.lean):
+#  3. the literal routing check (tests/lean/X86FloatTest/LiteralCsimpCheck.lean):
+#     literal conversion is compiled through the Clinger fast path, and the
+#     compiled x86 string parsers call it.
+#     The compiled AArch64 C-view check (tests/lean/X86FloatTest/A64CsimpCheck.lean):
 #     every C-view wrapper over the A64 API is compiled through the
 #     reference implementation's `@[csimp]` hooks, the C view's own hooks
 #     reach the implementation and never the specification (also behind an
@@ -74,7 +67,8 @@ lake build X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheck
   X86FloatTest.NativeBoundaryFixture X86FloatTest.NativeNarrowX86 X86FloatTest.NativeNarrowA64 >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean || status=1
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean fixture || status=1
-lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-pre-split.txt || status=1
+# literal conversion is compiled through the Clinger fast path
+lake env lean --run tests/lean/X86FloatTest/LiteralCsimpCheck.lean || status=1
 # the compiled AArch64 C view reaches the reference (or fast) implementation
 # through the API's `@[csimp]` hooks, never the specification
 lake build AArch64Float X86FloatTest.A64CNarrowRuntime X86FloatTest.A64CsimpCheckFixture >/dev/null
@@ -84,13 +78,4 @@ lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1
 # the encoding layer that X86Float.Legacy.Frozen shares with the live code
 # is the pre-split one
 lake env lean --run tests/lean/X86FloatTest/FrozenCheck.lean check tests/frozen-foundation.txt || status=1
-# the name check rejects names that do not elaborate (an equation lemma
-# index past the last one, a name that never existed)
-bad=$(lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-bad.txt) && {
-  echo "audit.sh: the name check accepted tests/x86-names-bad.txt"; status=1; }
-if [ "$(grep -c '^missing: ' <<<"$bad")" != "$(wc -l < tests/x86-names-bad.txt)" ]; then
-  echo "audit.sh: the name check did not reject every name of tests/x86-names-bad.txt:"
-  echo "$bad"
-  status=1
-fi
 exit $status

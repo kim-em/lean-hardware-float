@@ -8,17 +8,9 @@ public import X86Float.Theory.Characterisation
 public import X86Float.Theory.ClassTables
 public import X86Float.Theory.RoundBasic
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-namespace X86Float.Flags
-export IEEEFloat.Flags (denormal_false empty_or' ext' or_assoc or_comm or_denormal or_divByZero or_empty)
-export IEEEFloat.Flags (or_invalid or_overflow or_precision or_self or_underflow)
-end X86Float.Flags
-namespace X86Float.Spec
-export IEEEFloat.Spec (eq_inf_of_isInf eq_zero_of_isZero isZero_of_rat_eq_zero rat_eq_zero_of_isZero)
-end X86Float.Spec
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Exact scaling
@@ -50,8 +42,8 @@ open RatPow Grid
 
 variable {f : Format}
 
-
 namespace Spec
+open IEEEFloat.Spec
 
 theorem denormalFlag_pair (a b : Bits f) :
     denormalFlag f [a, b] = (denormalFlag f [a] ||| denormalFlag f [b]) := by
@@ -68,6 +60,7 @@ end Spec
 /-! ## The definition -/
 
 namespace Spec
+open IEEEFloat.Spec
 
 variable (f : Format) (rm : RoundingMode)
 
@@ -89,6 +82,7 @@ def scaleB (a : Bits f) (k : Int) : Bits f × Flags :=
 end Spec
 
 namespace Spec
+open IEEEFloat.Spec
 
 variable {rm : RoundingMode}
 
@@ -138,13 +132,13 @@ theorem pow2_facts {p : Bits f} {k : Int} (hp : (decode p).toRat? = some (2 ^ k)
     cases h : p.isZero
     · rfl
     · have := rat_eq_zero_of_isZero h; rw [hrat] at this
-      exact absurd this (two_zpow_ne_zero k)
+      exact absurd this (RatPow.two_zpow_ne_zero k)
   have hs : p.sign = false := by
     rw [← Ref.decode_sign p]
     cases h : decode p with
     | finite s be m =>
       rw [h] at hp
-      have := Value.sign_eq_of_toRat? hp (two_zpow_ne_zero k)
+      have := Value.sign_eq_of_toRat? hp (RatPow.two_zpow_ne_zero k)
       rw [← this]; simp only [Value.sign, decide_eq_false_iff_not]
       exact Rat.not_lt.mpr (Rat.le_of_lt (pow_pos k))
     | inf _ => rw [h] at hp; simp [Value.toRat?] at hp
@@ -209,7 +203,7 @@ theorem denormalFlag_pow2_of_normal {p : Bits f} {k : Int}
     by_cases hb : be = 0
     · subst hb
       exfalso
-      have hs := Value.sign_eq_of_toRat? hp (two_zpow_ne_zero k)
+      have hs := Value.sign_eq_of_toRat? hp (RatPow.two_zpow_ne_zero k)
       have hpos : decide ((2 : Rat) ^ k < 0) = false := by
         simp only [decide_eq_false_iff_not]; exact Rat.not_lt.mpr (Rat.le_of_lt (pow_pos k))
       rw [hpos] at hs; subst hs
@@ -314,7 +308,7 @@ theorem add_self (a : Bits f) : add f rm a a = scaleB f rm a 1 := by
           have := isZero_of_rat_eq_zero hfin (by
             rcases Rat.mul_eq_zero.mp h0 with h | h
             · exact h
-            · exact absurd h (two_zpow_ne_zero 1))
+            · exact absurd h (RatPow.two_zpow_ne_zero 1))
           exact this
         simp [sumZeroSign, hz, Ref.decode_sign]
       · simp only [finite, h0, ↓reduceIte]
@@ -340,6 +334,7 @@ theorem Grid.abs_mul_pow (q : Rat) (k : Int) : (q * 2 ^ k).abs = q.abs * 2 ^ k :
   · rw [Rat.abs_of_nonneg (Rat.mul_nonneg h (pow_nonneg k)), Rat.abs_of_nonneg h]
 
 namespace Spec
+open IEEEFloat.Spec
 
 variable {rm : RoundingMode}
 
@@ -401,7 +396,7 @@ theorem representable_scale_of_normal (hf : f.WF) {a : Bits f} (k : Int) (ha : a
         ((Value.finite s be m : Value f).sig : Rat) * 2 ^ ((Value.finite s be m : Value f).qexp + k) := by
       rw [Ref.rat_eq, Rat.mul_assoc, Rat.mul_assoc, abs_signRat_mul _ (by
         exact Rat.mul_nonneg (Rat.natCast_nonneg) (Rat.mul_nonneg (pow_nonneg _) (pow_nonneg _))),
-        two_zpow_add]
+        RatPow.two_zpow_add]
     have h1 : (2 : Rat) ^ f.emin ≤ ((Value.finite s be m : Value f).sig : Rat) *
         2 ^ ((Value.finite s be m : Value f).qexp + k) := e ▸ h1
     refine ⟨(Value.finite s be m : Value f).sig, (Value.finite s be m : Value f).qexp + k, e, F.1, ?_⟩
@@ -432,8 +427,8 @@ theorem Grid.log2_mul_pow {a : Rat} (ha : 0 < a) (k : Int) : Rat'.log2 (a * 2 ^ 
   obtain ⟨l1, l2⟩ := Rat'.log2_spec ha
   rw [Rat'.log2_eq_iff hak]
   constructor
-  · rw [two_zpow_add]; exact Rat.mul_le_mul_of_nonneg_right l1 (pow_nonneg k)
-  · rw [show Rat'.log2 a + k + 1 = (Rat'.log2 a + 1) + k by lia, two_zpow_add]
+  · rw [RatPow.two_zpow_add]; exact Rat.mul_le_mul_of_nonneg_right l1 (pow_nonneg k)
+  · rw [show Rat'.log2 a + k + 1 = (Rat'.log2 a + 1) + k by lia, RatPow.two_zpow_add]
     exact (mul_pow_lt_iff k).mpr l2
 
 theorem Grid.cellQ_mul_pow {a : Rat} (ha : 0 < a) (k : Int) (h1 : f.emin ≤ Rat'.log2 a)
@@ -446,14 +441,14 @@ theorem Grid.rmag_mul_pow (rm : RoundingMode) (neg : Bool) {a : Rat} (ha : 0 < a
     (h1 : f.emin ≤ Rat'.log2 a) (h2 : f.emin ≤ Rat'.log2 a + k) :
     rmag f rm neg (a * 2 ^ k) = rmag f rm neg a * 2 ^ k := by
   unfold rmag
-  rw [cellQ_mul_pow ha k h1 h2, two_zpow_add]
+  rw [cellQ_mul_pow ha k h1 h2, RatPow.two_zpow_add]
   have e : a * 2 ^ k / (2 ^ cellQ f a * 2 ^ k) = a / 2 ^ cellQ f a := by
-    have := two_zpow_ne_zero k
-    have := two_zpow_ne_zero (cellQ f a)
+    have := RatPow.two_zpow_ne_zero k
+    have := RatPow.two_zpow_ne_zero (cellQ f a)
     rw [Rat.div_def, Rat.div_def, Rat.inv_mul_rev]
     rw [show a * 2 ^ k * ((2 ^ k)⁻¹ * (2 ^ cellQ f a)⁻¹) = a * (2 ^ k * (2 ^ k)⁻¹) * (2 ^ cellQ f a)⁻¹ by
       grind]
-    rw [Rat.mul_inv_cancel _ (two_zpow_ne_zero k), Rat.mul_one]
+    rw [Rat.mul_inv_cancel _ (RatPow.two_zpow_ne_zero k), Rat.mul_one]
   rw [e, Rat.mul_assoc]
 
 /-- A normal value is never tiny. -/
@@ -466,7 +461,7 @@ theorem isTiny_of_normal (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
   generalize hE : Rat'.log2 q.abs = E at l1 h
   -- `⌊|q| / 2^(E - fracBits)⌋ ≥ 2^fracBits`
   have hy : ((2 ^ f.fracBits : Nat) : Rat) ≤ q.abs / 2 ^ (E - f.fracBits) := by
-    rw [← two_zpow_natCast]
+    rw [← RatPow.two_zpow_natCast]
     have := two_zpow_le_div (Q := E - f.fracBits) l1
     rwa [show E - (E - (f.fracBits : Int)) = ((f.fracBits : Nat) : Int) by lia] at this
   have hfl : 2 ^ f.fracBits ≤ (q.abs / 2 ^ (E - f.fracBits)).floor.toNat := by
@@ -478,7 +473,7 @@ theorem isTiny_of_normal (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
       (roundToInt rm (decide (q < 0)) (q.abs / 2 ^ (E - f.fracBits)) : Rat) := by
     exact_mod_cast (Nat.le_trans hfl hmu)
   have h3 := Rat.mul_le_mul_of_nonneg_right this (pow_nonneg (E - f.fracBits))
-  rw [← two_zpow_natCast, ← two_zpow_add, show ((f.fracBits : Nat) : Int) + (E - f.fracBits) = E by
+  rw [← RatPow.two_zpow_natCast, ← RatPow.two_zpow_add, show ((f.fracBits : Nat) : Int) + (E - f.fracBits) = E by
     lia] at h3
   exact Rat.le_trans (pow_le_pow_iff.mpr h) h3
 
@@ -497,7 +492,7 @@ theorem round_mul_two_pow (hf : f.WF) (rm : RoundingMode) {q : Rat} (k : Int) (h
   have hqk : q * 2 ^ k ≠ 0 := fun h => by
     rcases Rat.mul_eq_zero.mp h with h | h
     · exact hq h
-    · exact two_zpow_ne_zero k h
+    · exact RatPow.two_zpow_ne_zero k h
   have hE1 := le_log2_of_pow_le ha h1
   have hE2 : f.emin ≤ Rat'.log2 q.abs + k := by
     have := le_log2_of_pow_le (Rat.mul_pos ha (pow_pos k)) h2
@@ -526,5 +521,3 @@ theorem round_mul_two_pow (hf : f.WF) (rm : RoundingMode) {q : Rat} (k : Int) (h
 
 end X86Float
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
--- END GENERATED METHOD ALIASES

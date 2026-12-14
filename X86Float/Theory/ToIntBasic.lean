@@ -7,10 +7,9 @@ module
 public import X86Float.API
 public import X86Float.C
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Float to integer: the specification and x86 forms
@@ -33,6 +32,7 @@ import:
 
 namespace X86Float
 namespace Spec
+open IEEEFloat.Spec
 
 variable {f : Format}
 

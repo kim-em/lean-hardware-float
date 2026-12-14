@@ -2,6 +2,8 @@ import X86Float
 import X86FloatTest.HwDiff
 import X86FloatTest.SpecModel
 
+open IEEEFloat
+
 /-!
 # Consumer sequences against hardware
 

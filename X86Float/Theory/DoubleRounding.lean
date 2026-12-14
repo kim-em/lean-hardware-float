@@ -10,19 +10,11 @@ public import X86Float.Theory.RoundBasic
 public import X86Float.Theory.RoundInterval
 public import X86Float.API
 
+open IEEEFloat
+
 @[expose] public section
 
-/-! The pre-split module `X86Float.Theory.DoubleRounding`: its architecture-neutral content is in `IEEEFloat.Theory.DoubleRounding`; the `X86Float` names are aliases (`export`) for the `IEEEFloat` ones. -/
-
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-namespace X86Float.Nat
-export IEEEFloat.Nat (or_one_eq)
-end X86Float.Nat
-namespace X86Float
-export IEEEFloat (emin_add_emax floor_cell representable_natMul representable_two_pow round_eq_of_low_cell round_eq_of_odd_neighbour round_odd_nat round_odd_nat_shift1)
-export IEEEFloat (round_round_odd round_round_odd_of_minQuantumExp sig_even_of_cell_end signed_eq_signRat sub_end)
-end X86Float
--- END GENERATED ALIASES
+/-! The architecture-neutral part is in `IEEEFloat.Theory.DoubleRounding`; this module has the x86-specific rest. -/
 
 namespace X86Float
 

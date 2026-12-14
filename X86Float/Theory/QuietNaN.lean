@@ -8,10 +8,9 @@ public import X86Float.Theory.ClassTables
 public import X86Float.Theory.Characterisation
 public import X86Float.C
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Arithmetic never produces a signalling NaN
@@ -46,6 +45,7 @@ open Ref
 variable {f : Format}
 
 namespace Bits
+open IEEEFloat.Bits
 
 /-- A quiet NaN is a NaN that is not signalling. -/
 theorem isQNaN_eq (a : Bits f) : a.isQNaN = (a.isNaN && !a.isSNaN) := by
@@ -96,6 +96,7 @@ theorem eq_zero_of_isZero (hf : f.WF) {a : Bits f} (ha : a.isZero = true) (hs : 
 end Bits
 
 namespace Spec
+open IEEEFloat.Spec
 
 variable {rm : RoundingMode}
 
@@ -235,6 +236,7 @@ theorem convert_self (hf : f.WF) (rm : RoundingMode) {a : Bits f} (ha : a.isSNaN
 end Spec
 
 namespace C
+open IEEEFloat.C
 
 /-- `fmin` of two zeros is one of them. -/
 theorem fmin_zeros (hf : f.WF) {a b : Bits f} (ha : a.isZero = true) (hb : b.isZero = true) :
@@ -305,8 +307,3 @@ end C
 
 end X86Float
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
-namespace IEEEFloat.Bits
-export X86Float.Bits (eq_of_isZero eq_zero_of_isZero isQNaN_eq isQNaN_of_isSNaN isSNaN_defaultNaN isSNaN_encode isSNaN_of_isQNaN)
-end IEEEFloat.Bits
--- END GENERATED METHOD ALIASES

@@ -1,5 +1,7 @@
 import X86FloatTest.Bench
 import AArch64Float
+
+open IEEEFloat
 open X86FloatTest X86Float
 
 /-- The benchmark results of this run, `(name, ops/s)`. -/
@@ -45,8 +47,8 @@ def clsN : FpClass → UInt64
 def catN : C.FpCategory → UInt64
   | .nan => 0 | .infinite => 1 | .zero => 2 | .subnormal => 3 | .normal => 4
 def outN {w : Nat} : Outcome (BitVec w) → UInt64
-  | .ok r fl => r.toNat.toUInt64 ^^^ (fl.toNat.toUInt64 <<< 1)
-  | .fault fl => fl.toNat.toUInt64 ||| 0x8000
+  | .ok r fl => r.toNat.toUInt64 ^^^ ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
+  | .fault fl => (X86Float.Flags.toNat fl).toUInt64 ||| 0x8000
 def optN {α : Type} (g : α → UInt64) : Option α → UInt64
   | some x => g x
   | none => 0x55
@@ -106,8 +108,8 @@ def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
   benchR "a64 f16 fma fz16" n i16 fun a b c => o (AArch64Float.F16.maddWith ez (v16 a) (v16 b) (v16 c))
   benchR "a64 f64 add (proj)" n i64 fun a b _ => (AArch64Float.F64.add (v64 a) (v64 b)).toNat.toUInt64
   let oN {w : Nat} : AArch64Float.Outcome (BitVec w) → UInt64
-    | .ok r fl => r.toNat.toUInt64 ^^^ (fl.toNat.toUInt64 <<< 1)
-    | .trap fl g => fl.toNat.toUInt64 ||| (g.toNat.toUInt64 <<< 8) ||| 0x8000
+    | .ok r fl => r.toNat.toUInt64 ^^^ ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
+    | .trap fl g => (X86Float.Flags.toNat fl).toUInt64 ||| ((X86Float.Flags.toNat g).toUInt64 <<< 8) ||| 0x8000
   benchR "a64 f64 addEnv default" n i64 fun a b _ => oN (AArch64Float.F64.addEnv e (v64 a) (v64 b))
   -- comparisons, min/max and conversions
   benchR "a64 f64 cmp" n i64 fun a b _ => o (AArch64Float.F64.cmpWith e (v64 a) (v64 b))
@@ -180,7 +182,7 @@ def main (args0 : List String) : IO UInt32 := do
     benchR s!"{nm} f32->f64" n i32 fun a _ _ => (I.convert B32 B64 rm (b32 a)).1.toNat.toUInt64
     benchR s!"{nm} f64 ofInt64" n i64 fun a _ _ => (I.ofInt B64 rm (int64Of a)).1.toNat.toUInt64
     benchR s!"{nm} f64 cvtt64" n i64 fun a _ _ => (I.cvtt B64 64 (b64 a)).1.toNat.toUInt64
-    benchR s!"{nm} f64 ucomi" n i64 fun a b _ => (I.ucomi B64 (b64 a) (b64 b)).1.rflags.toUInt64
+    benchR s!"{nm} f64 ucomi" n i64 fun a b _ => (X86Float.Spec.Cmp.rflags (I.ucomi B64 (b64 a) (b64 b)).1).toUInt64
     benchR s!"{nm} f64 min" n i64 fun a b _ => (I.min B64 (b64 a) (b64 b)).1.toNat.toUInt64
   if only.isEmpty || only.contains "api" then
     -- the public `F32`/`F64` API (`Spec`-defined, compiled via the `@[csimp]` hooks)
@@ -197,7 +199,7 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api f32 fma" n i32 fun a b c => (F32.fmaWith rm a.toUInt32.toBitVec b.toUInt32.toBitVec c.toUInt32.toBitVec).1.toNat.toUInt64
     benchR "api f64->f32" n i64 fun a _ _ => (F64.toF32With rm a.toBitVec).1.toNat.toUInt64
     benchR "api f32->f64" n i32 fun a _ _ => (F32.toF64With a.toUInt32.toBitVec).1.toNat.toUInt64
-    benchR "api f64 ucomi" n i64 fun a b _ => (F64.ucomi a.toBitVec b.toBitVec).1.rflags.toUInt64
+    benchR "api f64 ucomi" n i64 fun a b _ => (X86Float.Spec.Cmp.rflags (F64.ucomi a.toBitVec b.toBitVec).1).toUInt64
     benchR "api f64 min" n i64 fun a b _ => (F64.minWith a.toBitVec b.toBitVec).1.toNat.toUInt64
     benchR "api f64 cvtt64" n i64 fun a _ _ => (F64.cvtt64With a.toBitVec).1.toNat.toUInt64
     benchR "api f64 ofInt64" n i64 fun a _ _ => (F64.ofInt64With rm a.toBitVec).1.toNat.toUInt64
@@ -367,7 +369,7 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "direct U f64 fma 0*b+c" n i64 fun _ b c => (Fast.fmaU B64 Fast.C64 rm 0 b c).1
     benchR "direct U f64 fma a*b+0" n i64 fun a b _ => (Fast.fmaU B64 Fast.C64 rm a b 0).1
     benchR "direct U f64 sqrt 0" n i64 fun _ _ _ => (Fast.sqrtS B64 Fast.C64 rm 0).1
-    benchR "direct U f64 cmp" n i64 fun a b _ => (Fast.cmpU Fast.C64 a b).rflags.toUInt64
+    benchR "direct U f64 cmp" n i64 fun a b _ => (X86Float.Spec.Cmp.rflags (Fast.cmpU Fast.C64 a b)).toUInt64
     benchR "direct BV f64 min" n i64 fun a b _ =>
       (Fast.F64.minWith a.toBitVec b.toBitVec).1.toNat.toUInt64
     benchR "direct U f64 mul" n i64 fun a b _ => (Fast.mulS B64 Fast.C64 rm a b).1

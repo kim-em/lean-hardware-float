@@ -7,13 +7,9 @@ module
 public import X86Float.Theory.ClassTables
 public import X86Float.Theory.NaNRel
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-namespace X86Float.Spec
-export IEEEFloat.Spec (cls_neg isSNaN_neg isSubnormal_neg isSubnormal_of_isInf isZero_neg isZero_of_isInf rat_neg sumZeroSign_comm)
-end X86Float.Spec
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Algebraic identities
@@ -37,6 +33,7 @@ namespace X86Float
 open Ref
 
 namespace Spec
+open IEEEFloat.Spec
 
 variable {f : Format} {rm : RoundingMode}
 

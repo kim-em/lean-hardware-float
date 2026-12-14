@@ -7,6 +7,8 @@ module
 public import AArch64Float.C.Basic
 public import IEEEFloat.Fast.ToIntOpt
 
+open IEEEFloat
+
 @[expose] public section
 
 /-!
@@ -25,6 +27,7 @@ C view's definition.
 
 namespace AArch64Float
 namespace Fast
+open IEEEFloat.Fast
 namespace CView
 
 open IEEEFloat IEEEFloat.Fast
@@ -152,6 +155,7 @@ end CView
 end Fast
 
 namespace C
+open IEEEFloat.C
 
 namespace Double
 

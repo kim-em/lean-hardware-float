@@ -25,6 +25,8 @@ public import IEEEFloat.Literal.RoundNatCorrect
 -/
 
 namespace IEEEFloat
+
+open RatPow
 namespace LitConv
 
 /-! ## Powers of ten -/

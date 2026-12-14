@@ -8,6 +8,8 @@ public import AArch64Float.C
 public import AArch64Float.C.Permitted
 public import AArch64Float.Consumer
 
+open IEEEFloat
+
 /-!
 # The AArch64 C view under a narrow import
 

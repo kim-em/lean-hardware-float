@@ -7,6 +7,8 @@ module
 public import AArch64Float
 meta import AArch64Float
 
+open IEEEFloat
+
 /-!
 # The AArch64 C view from a downstream `module`
 

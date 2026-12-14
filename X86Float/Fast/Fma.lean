@@ -10,40 +10,9 @@ public import X86Float.Fast.RtoArith
 public import X86Float.Policy
 public import IEEEFloat.Fast.Fma
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Fast.combine.eq_1
-  have := @IEEEFloat.Fast.sgnI.eq_1
-  have := @IEEEFloat.Fast.alignAdd.eq_1
-  have := @IEEEFloat.Fast.alignAddF.eq_1
-  have := @IEEEFloat.Fast.compress.eq_1
-  have := @IEEEFloat.Fast.compressF.eq_1
-  have := @IEEEFloat.Fast.norm61.eq_1
-  trivial
-namespace X86Float.Fast.U128
-export IEEEFloat.Fast.U128 (eta)
-end X86Float.Fast.U128
-namespace X86Float.Fast
-export IEEEFloat.Fast (alignAdd alignAddF alignAddF_eq alignAdd_spec combine compress compressF compressF_eq)
-export IEEEFloat.Fast (compress_big compress_spec denormalFlag_three fin_step fma_N isInf_finite lo_shr norm61)
-export IEEEFloat.Fast (norm61_toNat rto_one rto_sub_even' sgnI two_sum combine.eq_1 sgnI.eq_1 alignAdd.eq_1)
-export IEEEFloat.Fast (alignAddF.eq_1 compress.eq_1 compressF.eq_1 norm61.eq_1)
-end X86Float.Fast
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.alignAdd.eq_def : type_of% (by have h : ∀ (ps sz : Bool) (P Z : IEEEFloat.Fast.U128) (jp jz : Int),   @Eq.{1} (Prod.{0, 0} IEEEFloat.Fast.U128 Bool) (IEEEFloat.Fast.alignAdd ps sz P Z jp jz)     (IEEEFloat.Fast.alignAdd ps sz P Z jp jz) := (by intros; rfl); (conv at h => ext ps sz P Z jp jz; rhs; delta IEEEFloat.Fast.alignAdd); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.alignAddF.eq_def : type_of% (by have h : ∀ (ps sz : Bool) (P Z : IEEEFloat.Fast.U128) (jp jz : Int),   @Eq.{1} (Prod.{0, 0} IEEEFloat.Fast.U128 Bool) (IEEEFloat.Fast.alignAddF ps sz P Z jp jz)     (IEEEFloat.Fast.alignAddF ps sz P Z jp jz) := (by intros; rfl); (conv at h => ext ps sz P Z jp jz; rhs; delta IEEEFloat.Fast.alignAddF); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.combine.eq_def : type_of% (by have h : ∀ (σA σB : Bool) (A B' : IEEEFloat.Fast.U128),   @Eq.{1} (Prod.{0, 0} IEEEFloat.Fast.U128 Bool) (IEEEFloat.Fast.combine σA σB A B') (IEEEFloat.Fast.combine σA σB A B') := (by intros; rfl); (conv at h => ext σA σB A B'; rhs; delta IEEEFloat.Fast.combine); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.compress.eq_def : type_of% (by have h : ∀ (S : IEEEFloat.Fast.U128), @Eq.{1} (Prod.{0, 0} UInt64 Nat) (IEEEFloat.Fast.compress S) (IEEEFloat.Fast.compress S) := (by intros; rfl); (conv at h => ext S; rhs; delta IEEEFloat.Fast.compress); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.compressF.eq_def : type_of% (by have h : ∀ (S : IEEEFloat.Fast.U128), @Eq.{1} (Prod.{0, 0} UInt64 Nat) (IEEEFloat.Fast.compressF S) (IEEEFloat.Fast.compressF S) := (by intros; rfl); (conv at h => ext S; rhs; delta IEEEFloat.Fast.compressF); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.norm61.eq_def : type_of% (by have h : ∀ (m : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.norm61 m) (IEEEFloat.Fast.norm61 m) := (by intros; rfl); (conv at h => ext m; rhs; delta IEEEFloat.Fast.norm61); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.sgnI.eq_def : type_of% (by have h : ∀ (s : Bool), @Eq.{1} Int (IEEEFloat.Fast.sgnI s) (IEEEFloat.Fast.sgnI s) := (by intros; rfl); (conv at h => ext s; rhs; delta IEEEFloat.Fast.sgnI); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Fast fused multiply-add
@@ -68,6 +37,7 @@ definition.
 
 namespace X86Float
 namespace Fast
+open IEEEFloat.Fast
 
 open Ref
 
@@ -340,5 +310,3 @@ end
 end Fast
 end X86Float
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
--- END GENERATED METHOD ALIASES

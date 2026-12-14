@@ -426,8 +426,8 @@ conversion. It prints shortest round-tripping decimal and exact hex.
 #eval X86Float.F64.ofCLiteral? "0x1.999999999999ap-4"
 #eval X86Float.F32.ofCLiteral? "0.1f"
 #eval X86Float.F64.ofCLiteral? "1e400"
-#eval X86Float.Literal.toShortestDecimal .binary64 0x3FD3333333333334#64
-#eval X86Float.Literal.toHexString .binary64 0x3FD3333333333334#64
+#eval IEEEFloat.Literal.toShortestDecimal .binary64 0x3FD3333333333334#64
+#eval IEEEFloat.Literal.toHexString .binary64 0x3FD3333333333334#64
 ```
 ```leanOutput out8
 Except.ok (0x3fb999999999999a#64,
@@ -460,9 +460,9 @@ Except.ok (0x7ff0000000000000#64,
   some (0x3DCCCCCD#32, { precision := true })
 #guard (X86Float.F64.ofCLiteral? "1e400").toOption ==
   some (0x7FF0000000000000#64, { overflow := true, precision := true })
-#guard X86Float.Literal.toShortestDecimal .binary64
+#guard IEEEFloat.Literal.toShortestDecimal .binary64
   0x3FD3333333333334#64 == "3.0000000000000004e-1"
-#guard X86Float.Literal.toHexString .binary64
+#guard IEEEFloat.Literal.toHexString .binary64
   0x3FD3333333333334#64 == "0x1.3333333333334p-2"
 ```
 

@@ -8,10 +8,9 @@ public import X86Float.Literal.API
 public import X86Float.Literal.ParseCorrect
 public import X86Float.Literal.Shortest
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # The printers through the public C parser
@@ -41,6 +40,7 @@ theorem `parseSigned_ok_iff` and the specification `ofDecimal`/`ofHex`.
 
 namespace X86Float
 namespace Literal
+open IEEEFloat.Literal
 
 open Grammar RoundInterval
 
@@ -104,9 +104,9 @@ theorem _root_.X86Float.F64.ofSignedLiteral?_eq (s : String) :
 theorem _root_.X86Float.F32.ofSignedLiteral?_eq (s : String) :
     F32.ofSignedLiteral? s = signedLiteral F32.fmt .float s := rfl
 
-theorem toBits_eq (f : Format) (rm : RoundingMode) (l : X86Float.Literal) :
+theorem toBits_eq (f : Format) (rm : RoundingMode) (l : IEEEFloat.Literal) :
     l.toBits f rm = roundBits f rm l.value := by
-  unfold X86Float.Literal.toBits X86Float.Literal.value
+  unfold IEEEFloat.Literal.toBits IEEEFloat.Literal.value
   cases l.kind <;> rfl
 
 /-- What the public signed parsers accept and return: an optionally signed
@@ -359,6 +359,7 @@ theorem ofSignedLiteral?_toHexString (b : BitVec 32) (hfin : F32.isFinite b = tr
 end F32
 
 namespace Literal
+open IEEEFloat.Literal
 
 /-! ## Significant digits of strings -/
 
@@ -369,7 +370,7 @@ def sigDigitsNat (m : Nat) : Nat := numDigits 10 (strip10 m m 0).1
 /-- The optionally signed *decimal* floating constant that `s` spells, as
 `parseSigned` reads it (sign and literal); `none` if `parseSigned` rejects
 `s` or `s` is hexadecimal.  The suffix may be none or `f`/`F`. -/
-def decimalLiteral? (s : String) : Option (Bool × X86Float.Literal) :=
+def decimalLiteral? (s : String) : Option (Bool × IEEEFloat.Literal) :=
   match parseSigned s with
   | .ok (neg, l) => if l.kind = .decimal then some (neg, l) else none
   | .error _ => none
@@ -412,7 +413,7 @@ theorem sigDigitsNat_of_mod {m : Nat} (hm : m = 0 ∨ m % 10 ≠ 0) : sigDigitsN
 
 /-- A decimal constant has a significand without trailing zeros of
 `sigDigits` digits denoting the same value. -/
-theorem decimalLiteral?_strip {s : String} {neg : Bool} {l : X86Float.Literal}
+theorem decimalLiteral?_strip {s : String} {neg : Bool} {l : IEEEFloat.Literal}
     (h : decimalLiteral? s = some (neg, l)) :
     parseSigned s = .ok (neg, l) ∧ ∃ m e, sigDigits s = numDigits 10 m ∧
       decimalMagnitude s = decimalValue m e ∧ l.value = decimalValue m e := by
@@ -424,7 +425,7 @@ theorem decimalLiteral?_strip {s : String} {neg : Bool} {l : X86Float.Literal}
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       have hval : l'.value = decimalValue l'.mant l'.exp := by
-        unfold X86Float.Literal.value; rw [hk]; rfl
+        unfold IEEEFloat.Literal.value; rw [hk]; rfl
       obtain ⟨s1, -, -⟩ := strip10_spec l'.mant l'.mant l'.exp (Nat.le_refl _)
       refine ⟨hp, (strip10 l'.mant l'.mant l'.exp).1, (strip10 l'.mant l'.mant l'.exp).2, ?_, ?_, ?_⟩
       · unfold sigDigits decimalLiteral?; simp only [hp, hk, ite_true]
@@ -583,12 +584,3 @@ end F32
 
 end X86Float
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
-namespace IEEEFloat.Literal
-export X86Float.Literal (decimalLiteral? decimalLiteral?_strip decimalLiteral?_toShortestDecimal decimalMagnitude decimalMagnitude_toShortestDecimal digitChar_facts digitSeqOpt_map digitSeq_single)
-export X86Float.Literal (digitsW_lt' expPart_decExpChars expPart_expChars hexRender_floatingConstant isFinite_iff natChars_digitSeq numeral_map_digitChar numeral_natChars)
-export X86Float.Literal (parseSigned_toHexString parseSigned_toShortestDecimal readSigned_sign render_floatingConstant round_sign_of_nonneg sfxType sigDigits sigDigitsNat)
-export X86Float.Literal (sigDigitsNat_of_mod sigDigits_toShortestDecimal sigDigits_toShortestDecimal_le signOpt_ite sign_decode signedLiteral signedLiteral_decimal signedLiteral_ok_iff)
-export X86Float.Literal (signedLiteral_toHexString signedLiteral_toShortestDecimal strip10_fst suffixOpt_sfx toBits_eq toShortestDecimal_closest two_zpow_sub_four_mul)
-end IEEEFloat.Literal
--- END GENERATED METHOD ALIASES

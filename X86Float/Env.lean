@@ -6,26 +6,9 @@ module
 
 public import X86Float.Spec.Ops
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Format.intWide.eq_1
-  have := @IEEEFloat.Format.wide.eq_1
-  have := @IEEEFloat.Format.convWide.eq_1
-  trivial
-namespace X86Float.Format
-export IEEEFloat.Format (convWide intWide wide intWide.eq_1 wide.eq_1 convWide.eq_1)
-end X86Float.Format
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Format.convWide.eq_def : type_of% (by have h : ∀ (src dst : IEEEFloat.Format),   @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.convWide src dst) (IEEEFloat.Format.convWide src dst) := (by intros; rfl); (conv at h => ext src dst; rhs; delta IEEEFloat.Format.convWide); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Format.intWide.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (n : Int),   @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.intWide f n) (IEEEFloat.Format.intWide f n) := (by intros; rfl); (conv at h => ext f n; rhs; delta IEEEFloat.Format.intWide); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Format.wide.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format), @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.wide f) (IEEEFloat.Format.wide f) := (by intros; rfl); (conv at h => ext f; rhs; delta IEEEFloat.Format.wide); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # The MXCSR environment
@@ -122,7 +105,7 @@ def ofMXCSR (m : Nat) : Env where
 
 /-- Encode MXCSR (reserved bits zero). -/
 def toMXCSR (env : Env) : Nat :=
-  env.flags.toNat + (if env.daz then 2 ^ 6 else 0) + env.masks.toNat * 2 ^ 7 +
+  (X86Float.Flags.toNat env.flags) + (if env.daz then 2 ^ 6 else 0) + (X86Float.Flags.toNat env.masks) * 2 ^ 7 +
   env.rc.toNat * 2 ^ 13 + (if env.ftz then 2 ^ 15 else 0)
 
 def mode (env : Env) : RoundingMode := env.rc.toMode

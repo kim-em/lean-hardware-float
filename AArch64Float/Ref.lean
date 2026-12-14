@@ -47,6 +47,7 @@ namespace AArch64Float
 open IEEEFloat
 
 namespace Ref
+open IEEEFloat.Ref
 
 variable (f : Format) (env : Env)
 

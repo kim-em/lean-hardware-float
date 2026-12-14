@@ -11,10 +11,9 @@ public import X86Float.Theory.ToInt
 public import X86Float.Theory.Monotone
 public import X86Float.C
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Consumer sequences: instruction-level operations and shared lemmas

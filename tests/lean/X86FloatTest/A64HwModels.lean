@@ -8,6 +8,8 @@ import X86FloatTest.A64Kat
 import X86FloatTest.A64Examples
 import X86FloatTest.A64ApiModel
 
+open IEEEFloat
+
 /-!
 # Models of the A64 hardware driver
 

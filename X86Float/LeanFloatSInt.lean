@@ -5,6 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 import X86Float.LeanFloat
 import IEEEFloat.Core.LeanFloatSInt
 
+open IEEEFloat
+
 /-!
 # Core's signed integer conversions of `Float` and `Float32` against x86
 

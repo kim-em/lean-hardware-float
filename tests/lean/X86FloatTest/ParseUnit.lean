@@ -1,9 +1,10 @@
 import X86Float.Literal.Parse
 
+open IEEEFloat
+
 /-! Unit checks for the C11 floating-constant parser (checked at build time). -/
 namespace X86FloatTest.ParseUnit
 
-open X86Float
 
 def isSyntax : Except ParseError Literal → Bool
   | .error (.syntax _) => true

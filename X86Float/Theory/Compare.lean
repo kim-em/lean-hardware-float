@@ -8,29 +8,9 @@ public import X86Float.Ref.Correct
 public import X86Float.Spec.Bijection
 public import IEEEFloat.Theory.Compare
 
-@[expose] public section
+open IEEEFloat
 
--- BEGIN GENERATED ALIASES (scripts/gen-aliases.sh)
-/-- Realizes the equation lemmas of moved definitions exported below. -/
-private theorem realizeEquationLemmas : True := by
-  have := @IEEEFloat.Spec.Cmp.swap.eq_1
-  have := @IEEEFloat.Spec.Cmp.swap.eq_2
-  have := @IEEEFloat.Spec.Cmp.swap.eq_3
-  have := @IEEEFloat.Spec.Cmp.swap.eq_4
-  trivial
-namespace X86Float.Spec.Cmp
-export IEEEFloat.Spec.Cmp (swap swap_swap swap.eq_1 swap.eq_2 swap.eq_3 swap.eq_4)
-end X86Float.Spec.Cmp
-namespace X86Float.Spec
-export IEEEFloat.Spec (cmp_cases cmp_eq_comm cmp_eq_iff cmp_eq_iff_of_finite cmp_gt_iff cmp_gt_iff_of_finite cmp_inf_left cmp_inf_right)
-export IEEEFloat.Spec (cmp_lt_iff cmp_lt_iff_gt cmp_lt_iff_of_finite cmp_of_finite cmp_of_isZero cmp_self cmp_swap cmp_unordered_iff)
-end X86Float.Spec
-/-! `eq_def` of moved non-recursive definitions, as before the split: the
-statement computed by `delta`, so that this text does not depend on the
-toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
-importing modules.) -/
-set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.Cmp.swap.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Spec.Cmp), @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Spec.Cmp.swap b_0) (IEEEFloat.Spec.Cmp.swap b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Spec.Cmp.swap); exact @h) := by intros; rfl
--- END GENERATED ALIASES
+@[expose] public section
 
 /-!
 # Comparisons
@@ -57,11 +37,11 @@ The four-way comparison `Spec.cmp` and the predicates, instructions and
 
 namespace X86Float
 namespace Spec
+open IEEEFloat.Spec
 
 open RatPow
 
 variable {f : Format}
-
 
 /-! ## The IEEE predicates -/
 
@@ -144,25 +124,25 @@ theorem le_invalid (a b : Bits f) : (le f a b).2.invalid = (a.isNaN || b.isNaN) 
 /-! ## `ucomis*` and `comis*` -/
 
 /-- ZF (bit 6) of the RFLAGS image: equal or unordered. -/
-theorem Cmp.rflags_zf (c : Cmp) : c.rflags.testBit 6 = (c == .eq || c == .unordered) := by
+theorem Cmp.rflags_zf (c : Cmp) : (X86Float.Spec.Cmp.rflags c).testBit 6 = (c == .eq || c == .unordered) := by
   cases c <;> decide
 
 /-- PF (bit 2): unordered. -/
-theorem Cmp.rflags_pf (c : Cmp) : c.rflags.testBit 2 = (c == .unordered) := by
+theorem Cmp.rflags_pf (c : Cmp) : (X86Float.Spec.Cmp.rflags c).testBit 2 = (c == .unordered) := by
   cases c <;> decide
 
 /-- CF (bit 0): less or unordered. -/
-theorem Cmp.rflags_cf (c : Cmp) : c.rflags.testBit 0 = (c == .lt || c == .unordered) := by
+theorem Cmp.rflags_cf (c : Cmp) : (X86Float.Spec.Cmp.rflags c).testBit 0 = (c == .lt || c == .unordered) := by
   cases c <;> decide
 
 /-- Only ZF, PF and CF can be set (OF, SF, AF are cleared). -/
 theorem Cmp.rflags_eq (c : Cmp) :
-    c.rflags = (if c.rflags.testBit 6 then 0x40 else 0) + (if c.rflags.testBit 2 then 0x04 else 0) +
-      (if c.rflags.testBit 0 then 0x01 else 0) := by
+    (X86Float.Spec.Cmp.rflags c) = (if (X86Float.Spec.Cmp.rflags c).testBit 6 then 0x40 else 0) + (if (X86Float.Spec.Cmp.rflags c).testBit 2 then 0x04 else 0) +
+      (if (X86Float.Spec.Cmp.rflags c).testBit 0 then 0x01 else 0) := by
   cases c <;> decide
 
 /-- The RFLAGS triple determines the comparison result. -/
-theorem Cmp.rflags_injective {c d : Cmp} (h : c.rflags = d.rflags) : c = d := by
+theorem Cmp.rflags_injective {c d : Cmp} (h : (X86Float.Spec.Cmp.rflags c) = (X86Float.Spec.Cmp.rflags d)) : c = d := by
   cases c <;> cases d <;> first | rfl | (simp [Cmp.rflags] at h)
 
 theorem ucomi_fst (a b : Bits f) : (ucomi f a b).1 = cmp f a b := rfl
@@ -185,7 +165,7 @@ theorem comi_snd (a b : Bits f) :
 /-- The `ucomis*`/`comis*` RFLAGS table: `ZF PF CF` is `1 1 1` for
 unordered, `0 0 0` for greater, `0 0 1` for less, `1 0 0` for equal. -/
 theorem ucomi_rflags (a b : Bits f) :
-    (ucomi f a b).1.rflags =
+    (X86Float.Spec.Cmp.rflags (ucomi f a b).1) =
       if a.isNaN = true ∨ b.isNaN = true then 0x45
       else if cmp f a b = .lt then 0x01
       else if cmp f a b = .eq then 0x40 else 0x00 := by
@@ -196,22 +176,22 @@ theorem ucomi_rflags (a b : Bits f) :
     have := mt (cmp_unordered_iff a b).1 h
     revert this; cases cmp f a b <;> simp [Cmp.rflags]
 
-theorem comi_rflags (a b : Bits f) : (comi f a b).1.rflags = (ucomi f a b).1.rflags := rfl
+theorem comi_rflags (a b : Bits f) : (X86Float.Spec.Cmp.rflags (comi f a b).1) = (X86Float.Spec.Cmp.rflags (ucomi f a b).1) := rfl
 
 /-- `ucomis*` ZF: equal or unordered. -/
 theorem ucomi_zf (a b : Bits f) :
-    (ucomi f a b).1.rflags.testBit 6 = true ↔
+    (X86Float.Spec.Cmp.rflags (ucomi f a b).1).testBit 6 = true ↔
       cmp f a b = .eq ∨ a.isNaN = true ∨ b.isNaN = true := by
   rw [Cmp.rflags_zf, ucomi_fst, ← cmp_unordered_iff]; simp
 
 /-- `ucomis*` PF: unordered. -/
 theorem ucomi_pf (a b : Bits f) :
-    (ucomi f a b).1.rflags.testBit 2 = true ↔ a.isNaN = true ∨ b.isNaN = true := by
+    (X86Float.Spec.Cmp.rflags (ucomi f a b).1).testBit 2 = true ↔ a.isNaN = true ∨ b.isNaN = true := by
   rw [Cmp.rflags_pf, ucomi_fst, ← cmp_unordered_iff]; simp
 
 /-- `ucomis*` CF: less or unordered. -/
 theorem ucomi_cf (a b : Bits f) :
-    (ucomi f a b).1.rflags.testBit 0 = true ↔
+    (X86Float.Spec.Cmp.rflags (ucomi f a b).1).testBit 0 = true ↔
       cmp f a b = .lt ∨ a.isNaN = true ∨ b.isNaN = true := by
   rw [Cmp.rflags_cf, ucomi_fst, ← cmp_unordered_iff]; simp
 
@@ -294,8 +274,3 @@ theorem max_table (a b : Bits f) :
 end Spec
 end X86Float
 
--- BEGIN GENERATED METHOD ALIASES (scripts/gen-aliases.sh)
-namespace IEEEFloat.Spec.Cmp
-export X86Float.Spec.Cmp (rflags_cf rflags_eq rflags_injective rflags_pf rflags_zf)
-end IEEEFloat.Spec.Cmp
--- END GENERATED METHOD ALIASES
