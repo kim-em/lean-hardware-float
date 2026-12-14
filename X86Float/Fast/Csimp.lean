@@ -96,28 +96,25 @@ namespace F64
 
 
 /-! The default-rounding projections, compiled in `X86Float/API.lean` where the hooks above are
-not visible.  The arithmetic ones (`add` … `fmadd231`) and the unsigned conversions
-(`ofUInt32`, `ofUInt64`) are plain theorems: their `@[csimp]` hooks are in
-`X86Float/Native.lean`, which runs them on the host (the arithmetic falling back to these fast
-implementations for NaN results). -/
+not visible. -/
 
-theorem add_eq_fast : @add = @Fast.F64.add := by
+@[csimp] theorem add_eq_fast : @add = @Fast.F64.add := by
   funext a b; simp only [add, Fast.F64.add, addWith_eq_fast]
-theorem sub_eq_fast : @sub = @Fast.F64.sub := by
+@[csimp] theorem sub_eq_fast : @sub = @Fast.F64.sub := by
   funext a b; simp only [sub, Fast.F64.sub, subWith_eq_fast]
-theorem mul_eq_fast : @mul = @Fast.F64.mul := by
+@[csimp] theorem mul_eq_fast : @mul = @Fast.F64.mul := by
   funext a b; simp only [mul, Fast.F64.mul, mulWith_eq_fast]
-theorem div_eq_fast : @div = @Fast.F64.div := by
+@[csimp] theorem div_eq_fast : @div = @Fast.F64.div := by
   funext a b; simp only [div, Fast.F64.div, divWith_eq_fast]
-theorem sqrt_eq_fast : @sqrt = @Fast.F64.sqrt := by
+@[csimp] theorem sqrt_eq_fast : @sqrt = @Fast.F64.sqrt := by
   funext a; simp only [sqrt, Fast.F64.sqrt, sqrtWith_eq_fast]
-theorem fma_eq_fast : @fma = @Fast.F64.fma := by
+@[csimp] theorem fma_eq_fast : @fma = @Fast.F64.fma := by
   funext x y z; simp only [fma, Fast.F64.fma, fmaWith_eq_fast]
-theorem fmadd132_eq_fast : @fmadd132 = @Fast.F64.fmadd132 := by
+@[csimp] theorem fmadd132_eq_fast : @fmadd132 = @Fast.F64.fmadd132 := by
   funext a b c; simp only [fmadd132, Fast.F64.fmadd132, fmadd132With_eq_fast, Fast.F64.fmadd132With]
-theorem fmadd213_eq_fast : @fmadd213 = @Fast.F64.fmadd213 := by
+@[csimp] theorem fmadd213_eq_fast : @fmadd213 = @Fast.F64.fmadd213 := by
   funext a b c; simp only [fmadd213, Fast.F64.fmadd213, fmadd213With_eq_fast, Fast.F64.fmadd213With]
-theorem fmadd231_eq_fast : @fmadd231 = @Fast.F64.fmadd231 := by
+@[csimp] theorem fmadd231_eq_fast : @fmadd231 = @Fast.F64.fmadd231 := by
   funext a b c; simp only [fmadd231, Fast.F64.fmadd231, fmadd231With_eq_fast, Fast.F64.fmadd231With]
 @[csimp] theorem min_eq_fast : @min = @Fast.F64.min := by
   funext a b; simp only [min, Fast.F64.min, minWith_eq_fast, Fast.F64.minWith]
@@ -127,9 +124,9 @@ theorem fmadd231_eq_fast : @fmadd231 = @Fast.F64.fmadd231 := by
   funext n; simp only [ofInt32, Fast.F64.ofInt32, ofInt32With_eq_fast, Fast.F64.ofInt32With]
 @[csimp] theorem ofInt64_eq_fast : @ofInt64 = @Fast.F64.ofInt64 := by
   funext n; simp only [ofInt64, Fast.F64.ofInt64, ofInt64With_eq_fast, Fast.F64.ofInt64With]
-theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F64.ofUInt32 := by
+@[csimp] theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F64.ofUInt32 := by
   funext n; simp only [ofUInt32, Fast.F64.ofUInt32, ofUInt32With_eq_fast, Fast.F64.ofUInt32With]
-theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F64.ofUInt64 := by
+@[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F64.ofUInt64 := by
   funext n; simp only [ofUInt64, Fast.F64.ofUInt64, ofUInt64With_eq_fast, Fast.F64.ofUInt64With]
 @[csimp] theorem cvtt32_eq_fast : @cvtt32 = @Fast.F64.cvtt32 := by
   funext a; simp only [cvtt32, Fast.F64.cvtt32, cvtt32With_eq_fast]
@@ -232,28 +229,25 @@ namespace F32
 
 
 /-! The default-rounding projections, compiled in `X86Float/API.lean` where the hooks above are
-not visible.  The arithmetic ones (`add` … `fmadd231`) and the unsigned conversions
-(`ofUInt32`, `ofUInt64`) are plain theorems: their `@[csimp]` hooks are in
-`X86Float/Native.lean`, which runs them on the host (the arithmetic falling back to these fast
-implementations for NaN results). -/
+not visible. -/
 
-theorem add_eq_fast : @add = @Fast.F32.add := by
+@[csimp] theorem add_eq_fast : @add = @Fast.F32.add := by
   funext a b; simp only [add, Fast.F32.add, addWith_eq_fast]
-theorem sub_eq_fast : @sub = @Fast.F32.sub := by
+@[csimp] theorem sub_eq_fast : @sub = @Fast.F32.sub := by
   funext a b; simp only [sub, Fast.F32.sub, subWith_eq_fast]
-theorem mul_eq_fast : @mul = @Fast.F32.mul := by
+@[csimp] theorem mul_eq_fast : @mul = @Fast.F32.mul := by
   funext a b; simp only [mul, Fast.F32.mul, mulWith_eq_fast]
-theorem div_eq_fast : @div = @Fast.F32.div := by
+@[csimp] theorem div_eq_fast : @div = @Fast.F32.div := by
   funext a b; simp only [div, Fast.F32.div, divWith_eq_fast]
-theorem sqrt_eq_fast : @sqrt = @Fast.F32.sqrt := by
+@[csimp] theorem sqrt_eq_fast : @sqrt = @Fast.F32.sqrt := by
   funext a; simp only [sqrt, Fast.F32.sqrt, sqrtWith_eq_fast]
-theorem fma_eq_fast : @fma = @Fast.F32.fma := by
+@[csimp] theorem fma_eq_fast : @fma = @Fast.F32.fma := by
   funext x y z; simp only [fma, Fast.F32.fma, fmaWith_eq_fast]
-theorem fmadd132_eq_fast : @fmadd132 = @Fast.F32.fmadd132 := by
+@[csimp] theorem fmadd132_eq_fast : @fmadd132 = @Fast.F32.fmadd132 := by
   funext a b c; simp only [fmadd132, Fast.F32.fmadd132, fmadd132With_eq_fast, Fast.F32.fmadd132With]
-theorem fmadd213_eq_fast : @fmadd213 = @Fast.F32.fmadd213 := by
+@[csimp] theorem fmadd213_eq_fast : @fmadd213 = @Fast.F32.fmadd213 := by
   funext a b c; simp only [fmadd213, Fast.F32.fmadd213, fmadd213With_eq_fast, Fast.F32.fmadd213With]
-theorem fmadd231_eq_fast : @fmadd231 = @Fast.F32.fmadd231 := by
+@[csimp] theorem fmadd231_eq_fast : @fmadd231 = @Fast.F32.fmadd231 := by
   funext a b c; simp only [fmadd231, Fast.F32.fmadd231, fmadd231With_eq_fast, Fast.F32.fmadd231With]
 @[csimp] theorem min_eq_fast : @min = @Fast.F32.min := by
   funext a b; simp only [min, Fast.F32.min, minWith_eq_fast, Fast.F32.minWith]
@@ -263,9 +257,9 @@ theorem fmadd231_eq_fast : @fmadd231 = @Fast.F32.fmadd231 := by
   funext n; simp only [ofInt32, Fast.F32.ofInt32, ofInt32With_eq_fast, Fast.F32.ofInt32With]
 @[csimp] theorem ofInt64_eq_fast : @ofInt64 = @Fast.F32.ofInt64 := by
   funext n; simp only [ofInt64, Fast.F32.ofInt64, ofInt64With_eq_fast, Fast.F32.ofInt64With]
-theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F32.ofUInt32 := by
+@[csimp] theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F32.ofUInt32 := by
   funext n; simp only [ofUInt32, Fast.F32.ofUInt32, ofUInt32With_eq_fast, Fast.F32.ofUInt32With]
-theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F32.ofUInt64 := by
+@[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F32.ofUInt64 := by
   funext n; simp only [ofUInt64, Fast.F32.ofUInt64, ofUInt64With_eq_fast, Fast.F32.ofUInt64With]
 @[csimp] theorem cvtt32_eq_fast : @cvtt32 = @Fast.F32.cvtt32 := by
   funext a; simp only [cvtt32, Fast.F32.cvtt32, cvtt32With_eq_fast]

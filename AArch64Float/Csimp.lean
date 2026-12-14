@@ -23,9 +23,6 @@ these hooks (anything importing `AArch64Float`) runs the fast
 implementation instead of the specification over `Rat`.  A
 hook applies only to code compiled where it is visible, so each
 default projection (compiled in `AArch64Float/API.lean`) has its own.
-The binary32 and binary64 `add`, `sub`, `mul`, `div`, `sqrt`, `madd`,
-`ofUInt32` and `ofUInt64` are plain theorems here: their hooks are in
-`AArch64Float/Native.lean`.
 The kernel (`decide +kernel`) still evaluates the specification.
 -/
 
@@ -2141,7 +2138,7 @@ namespace F32
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem add_eq_fast : @add = @FastAPI.F32.add := by
+@[csimp] theorem add_eq_fast : @add = @FastAPI.F32.add := by
   funext a b
   (simp only [
     AArch64Float.F32.add, AArch64Float.FastAPI.F32.add, AArch64Float.F32.addWith,
@@ -2187,7 +2184,7 @@ theorem add_eq_fast : @add = @FastAPI.F32.add := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem sub_eq_fast : @sub = @FastAPI.F32.sub := by
+@[csimp] theorem sub_eq_fast : @sub = @FastAPI.F32.sub := by
   funext a b
   (simp only [
     AArch64Float.F32.sub, AArch64Float.FastAPI.F32.sub, AArch64Float.F32.subWith,
@@ -2233,7 +2230,7 @@ theorem sub_eq_fast : @sub = @FastAPI.F32.sub := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem mul_eq_fast : @mul = @FastAPI.F32.mul := by
+@[csimp] theorem mul_eq_fast : @mul = @FastAPI.F32.mul := by
   funext a b
   (simp only [
     AArch64Float.F32.mul, AArch64Float.FastAPI.F32.mul, AArch64Float.F32.mulWith,
@@ -2279,7 +2276,7 @@ theorem mul_eq_fast : @mul = @FastAPI.F32.mul := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem div_eq_fast : @div = @FastAPI.F32.div := by
+@[csimp] theorem div_eq_fast : @div = @FastAPI.F32.div := by
   funext a b
   (simp only [
     AArch64Float.F32.div, AArch64Float.FastAPI.F32.div, AArch64Float.F32.divWith,
@@ -2555,7 +2552,7 @@ theorem div_eq_fast : @div = @FastAPI.F32.div := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem sqrt_eq_fast : @sqrt = @FastAPI.F32.sqrt := by
+@[csimp] theorem sqrt_eq_fast : @sqrt = @FastAPI.F32.sqrt := by
   funext a
   (simp only [
     AArch64Float.F32.sqrt, AArch64Float.FastAPI.F32.sqrt, AArch64Float.F32.sqrtWith,
@@ -2601,7 +2598,7 @@ theorem sqrt_eq_fast : @sqrt = @FastAPI.F32.sqrt := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem madd_eq_fast : @madd = @FastAPI.F32.madd := by
+@[csimp] theorem madd_eq_fast : @madd = @FastAPI.F32.madd := by
   funext n m a
   (simp only [
     AArch64Float.F32.madd, AArch64Float.FastAPI.F32.madd, AArch64Float.F32.maddWith,
@@ -3261,7 +3258,7 @@ theorem madd_eq_fast : @madd = @FastAPI.F32.madd := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem ofUInt32_eq_fast : @ofUInt32 = @FastAPI.F32.ofUInt32 := by
+@[csimp] theorem ofUInt32_eq_fast : @ofUInt32 = @FastAPI.F32.ofUInt32 := by
   funext x
   (simp only [
     AArch64Float.F32.ofUInt32, AArch64Float.FastAPI.F32.ofUInt32, AArch64Float.F32.ofUInt32With,
@@ -3307,7 +3304,7 @@ theorem ofUInt32_eq_fast : @ofUInt32 = @FastAPI.F32.ofUInt32 := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem ofUInt64_eq_fast : @ofUInt64 = @FastAPI.F32.ofUInt64 := by
+@[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @FastAPI.F32.ofUInt64 := by
   funext x
   (simp only [
     AArch64Float.F32.ofUInt64, AArch64Float.FastAPI.F32.ofUInt64, AArch64Float.F32.ofUInt64With,
@@ -4278,7 +4275,7 @@ namespace F64
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem add_eq_fast : @add = @FastAPI.F64.add := by
+@[csimp] theorem add_eq_fast : @add = @FastAPI.F64.add := by
   funext a b
   (simp only [
     AArch64Float.F64.add, AArch64Float.FastAPI.F64.add, AArch64Float.F64.addWith,
@@ -4324,7 +4321,7 @@ theorem add_eq_fast : @add = @FastAPI.F64.add := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem sub_eq_fast : @sub = @FastAPI.F64.sub := by
+@[csimp] theorem sub_eq_fast : @sub = @FastAPI.F64.sub := by
   funext a b
   (simp only [
     AArch64Float.F64.sub, AArch64Float.FastAPI.F64.sub, AArch64Float.F64.subWith,
@@ -4370,7 +4367,7 @@ theorem sub_eq_fast : @sub = @FastAPI.F64.sub := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem mul_eq_fast : @mul = @FastAPI.F64.mul := by
+@[csimp] theorem mul_eq_fast : @mul = @FastAPI.F64.mul := by
   funext a b
   (simp only [
     AArch64Float.F64.mul, AArch64Float.FastAPI.F64.mul, AArch64Float.F64.mulWith,
@@ -4416,7 +4413,7 @@ theorem mul_eq_fast : @mul = @FastAPI.F64.mul := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem div_eq_fast : @div = @FastAPI.F64.div := by
+@[csimp] theorem div_eq_fast : @div = @FastAPI.F64.div := by
   funext a b
   (simp only [
     AArch64Float.F64.div, AArch64Float.FastAPI.F64.div, AArch64Float.F64.divWith,
@@ -4692,7 +4689,7 @@ theorem div_eq_fast : @div = @FastAPI.F64.div := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem sqrt_eq_fast : @sqrt = @FastAPI.F64.sqrt := by
+@[csimp] theorem sqrt_eq_fast : @sqrt = @FastAPI.F64.sqrt := by
   funext a
   (simp only [
     AArch64Float.F64.sqrt, AArch64Float.FastAPI.F64.sqrt, AArch64Float.F64.sqrtWith,
@@ -4738,7 +4735,7 @@ theorem sqrt_eq_fast : @sqrt = @FastAPI.F64.sqrt := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem madd_eq_fast : @madd = @FastAPI.F64.madd := by
+@[csimp] theorem madd_eq_fast : @madd = @FastAPI.F64.madd := by
   funext n m a
   (simp only [
     AArch64Float.F64.madd, AArch64Float.FastAPI.F64.madd, AArch64Float.F64.maddWith,
@@ -5352,7 +5349,7 @@ theorem madd_eq_fast : @madd = @FastAPI.F64.madd := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem ofUInt32_eq_fast : @ofUInt32 = @FastAPI.F64.ofUInt32 := by
+@[csimp] theorem ofUInt32_eq_fast : @ofUInt32 = @FastAPI.F64.ofUInt32 := by
   funext x
   (simp only [
     AArch64Float.F64.ofUInt32, AArch64Float.FastAPI.F64.ofUInt32, AArch64Float.F64.ofUInt32With,
@@ -5398,7 +5395,7 @@ theorem ofUInt32_eq_fast : @ofUInt32 = @FastAPI.F64.ofUInt32 := by
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
-theorem ofUInt64_eq_fast : @ofUInt64 = @FastAPI.F64.ofUInt64 := by
+@[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @FastAPI.F64.ofUInt64 := by
   funext x
   (simp only [
     AArch64Float.F64.ofUInt64, AArch64Float.FastAPI.F64.ofUInt64, AArch64Float.F64.ofUInt64With,

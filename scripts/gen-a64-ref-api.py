@@ -110,14 +110,9 @@ csimp = [HEADER, "public import AArch64Float.FastAPI", "", "@[expose] public sec
          "implementation instead of the specification over `Rat`.  A",
          "hook applies only to code compiled where it is visible, so each",
          "default projection (compiled in `AArch64Float/API.lean`) has its own.",
-         "The binary32 and binary64 `add`, `sub`, `mul`, `div`, `sqrt`, `madd`,",
-         "`ofUInt32` and `ofUInt64` are plain theorems here: their hooks are in",
-         "`AArch64Float/Native.lean`.",
          "The kernel (`decide +kernel`) still evaluates the specification.",
          "-/", "",
          "namespace AArch64Float", "", "open IEEEFloat", ""]
-native = {(ns, op) for ns in ["F32", "F64"]
-          for op in ["add", "sub", "mul", "div", "sqrt", "madd", "ofUInt32", "ofUInt64"]}
 for ns in ["F16", "F32", "F64"]:
     csimp.append(f"namespace {ns}")
     csimp.append("")
@@ -126,12 +121,7 @@ for ns in ["F16", "F32", "F64"]:
         unfold = [f"AArch64Float.{ns}.{name}", f"AArch64Float.FastAPI.{ns}.{name}"]
         for w in with_names:
             unfold += [f"AArch64Float.{ns}.{w}", f"AArch64Float.FastAPI.{ns}.{w}"]
-        # The binary32 and binary64 default-environment arithmetic and unsigned
-        # conversions have their
-        # `@[csimp]` hook in AArch64Float/Native.lean (the native path), which
-        # falls back to these fast implementations for NaN results.
-        attr = "" if (ns, name) in native else "@[csimp] "
-        csimp.append(f"{attr}theorem {name}_eq_fast : @{name} = @FastAPI.{ns}.{name} := by")
+        csimp.append(f"@[csimp] theorem {name}_eq_fast : @{name} = @FastAPI.{ns}.{name} := by")
         csimp.append(f"  funext {' '.join(bs)}")
         csimp.append("  (simp only [")
         csimp.append(wrap(unfold) + ",")
