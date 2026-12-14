@@ -8,7 +8,7 @@ import IEEEFloat
 # A negative case for the audit's check of compiler substitutions
 
 A `scoped` `@[csimp]` rule that replaces an ordinary function by a bridge
-definition (`IEEEFloat.Core.canon`).  It is not in the active `@[csimp]` map
+definition (`IEEEFloat.Spec.Cmp.toOrdering`, in `IEEEFloat/Core/Compare.lean`).  It is not in the active `@[csimp]` map
 after import, yet a caller that opens the namespace compiles to the bridge.
 `X86FloatTest.AuditCsimpCheck` requires `csimpProblems` to report it.  A global
 `@[csimp]` onto host float arithmetic (`slowAdd` to `hostAdd`) must be reported
@@ -20,12 +20,12 @@ namespace X86FloatTest.AuditFixture
 
 open IEEEFloat
 
-/-- An ordinary function, defined as the bridge's `canon`. -/
-def slowCanon {f : Format} (b : Bits f) : Bits f := Core.canon b
+/-- An ordinary function, defined as the bridge's `Spec.Cmp.toOrdering`. -/
+def slowToOrdering (c : Spec.Cmp) : Option Ordering := Spec.Cmp.toOrdering c
 
-theorem slowCanon_eq_canon : @slowCanon = @Core.canon := rfl
+theorem slowToOrdering_eq_toOrdering : @slowToOrdering = @Spec.Cmp.toOrdering := rfl
 
-attribute [scoped csimp] slowCanon_eq_canon
+attribute [scoped csimp] slowToOrdering_eq_toOrdering
 
 /-- Host float arithmetic, standing in for a native entry point. -/
 def hostAdd (a b : BitVec 64) : BitVec 64 :=

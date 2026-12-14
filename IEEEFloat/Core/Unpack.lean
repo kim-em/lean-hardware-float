@@ -17,15 +17,16 @@ unpacked view `Float.Model.UnpackedFloat` (`infinity`, `notANumber`, `zero`,
 `finite s m e` with value `±m · 2^e`), and `pack`/`unpack` between it and
 `BitVec numBits`.
 
-This file relates them to this library's `Format`, `Bits` and `Value`:
-
-* `Format.toCore f` is the core format of `f`; its `numBits` is `f.width`
-  by definition, so `Bits f` is the core's bit vector type;
-* `Core.ofValue` is the unpacked view of a decoded value, and
-  `Core.unpack_eq`: core's `unpack` is `ofValue ∘ decode`;
-* `Core.canon` maps every NaN encoding to core's canonical NaN
-  `packedNaN` (sign 0, quiet bit set, payload 0) and leaves every other
-  encoding alone.
+Since milestone 19 the definitions live in the specification layer:
+`Format.toCore` (`IEEEFloat/Format.lean`: the core format of `f`, whose
+`numBits` is `f.width` by definition, so `Bits f` is core's bit vector type),
+`decode`, which reads every non-NaN encoding of a well-formed format through
+core's `unpack`, the projection `Core.ofValue` of a decoded value to core's
+canonical model, and `Core.canon`, which maps every NaN encoding to core's
+canonical NaN `packedNaN` (sign 0, quiet bit set, payload 0) and leaves
+every other encoding alone (`IEEEFloat/Spec/Value.lean`).  This file proves
+`Core.unpack_eq` (core's `unpack` is `ofValue ∘ decode`) and the packing
+lemmas.
 -/
 
 namespace IEEEFloat

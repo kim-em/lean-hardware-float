@@ -137,6 +137,21 @@ Notes:
   of A64 `fcvtzs`/`fcvtzu` for an operand that is not a NaN (block `native`
   checks this on `A64.applyFault`); matrix lines `native`, `hw-native`,
   `a64hw-native` and `seqdiff`.
+* **Core types** (milestone 19, docs/SPEC.md §1). `decode` reads every
+  non-NaN encoding of a well-formed format through core's
+  `UnpackedFloat.unpack`. The oracle is the pre-split field reading, kept
+  verbatim as `X86Float.Legacy.Frozen.decode` and pinned to the
+  pre-split snapshot by `FrozenCheck`. `lake test` block `core-types` runs
+  the compiled `decode` on every encoding of every format with `e ≤ 4` and
+  `p ≤ 6`, well-formed or not, on every binary16 and bfloat16 encoding, and
+  on binary32 and binary64 edges and random encodings. It checks that the
+  result is the frozen field reading, that `encode` maps it back to the bits,
+  and, for a well-formed format, that `Core.ofValue` of it is core's
+  `unpack` and that core's `pack` of it is the bits when they are not a NaN.
+  The comparison is exact, NaN sign and payload included; core's model has
+  no flags. Under `--fault`, `nan` flips a NaN payload bit, `ulp` changes a
+  nonzero trailing field and `zerosign` flips the sign of a zero, and the
+  fault matrix (line `core-types`) requires each to be detected.
 * **Tiny formats.** `lake test` compares the specification with an
   independent brute-force oracle (`tests/lean/X86FloatTest/TinyOracle.lean`)
   that rounds by searching the enumerated finite values of the format, and

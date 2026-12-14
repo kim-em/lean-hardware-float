@@ -5,7 +5,8 @@
 #     `@[extern`, `implemented_by`, `native_decide` (which would pull in
 #     the compiler as a trusted component), `scoped csimp` and `local csimp`
 #     (compiler substitutions the audited `@[csimp]` map does not show), and code-like uses of host
-#     `Float`/`Float32` outside the core-float bridge modules (the
+#     `Float`/`Float32` outside the core-float bridge modules, other than
+#     core's pure model types `Float.Model.Format` and `UnpackedFloat` (the
 #     Lean-level check below is authoritative);
 #  2. `lake exe audit`, which checks the axioms of every declaration (so an
 #     admitted definition is caught too) and that no declaration outside
@@ -32,8 +33,9 @@
 #     the A64 implementation reaches the alternative half-precision hook over
 #     `Rat`: the conversions run the integer hook of AArch64Float/RefAHP.lean;
 #  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
-#     every definition that X86Float.Legacy.Frozen shares with the live code
-#     has its pre-split type and value (tests/frozen-foundation.txt).
+#     every definition that X86Float.Legacy.Frozen shares with the live code,
+#     and every frozen copy of the encoding layer, has its pre-split type and
+#     value (tests/frozen-foundation.txt).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
@@ -45,9 +47,14 @@ hostfloat='\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
 # The native path (milestone 18) runs core's operations in its entry points
 # (`X86Float/Native.lean`, `AArch64Float/Native.lean`); the Lean-level audit and
 # the compiled call-graph check below confine host floats to them.
+# Core's pure model types (`Float.Model.Format`, `UnpackedFloat`, `pack`,
+# `unpack`) may be used everywhere from milestone 19 on; the Lean-level audit
+# (`isCoreModelType`) has the exact list.
+coremodel='\bFloat\.Model\.(Format|UnpackedFloat)\b[A-Za-z0-9_.]*|\bopen Float\.Model\b'
 bridge='^(IEEEFloat/Core/[^:]*|X86Float/LeanFloat(SInt)?\.lean|AArch64Float/LeanFloat(SInt)?\.lean|X86Float/Native\.lean|AArch64Float/Native\.lean):'
 if { grep -rnE "$forbidden" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean'
-     grep -rnE "$hostfloat" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean' | grep -vE "$bridge"
+     grep -rnE "$hostfloat" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean' | grep -vE "$bridge" |
+       sed -E "s/$coremodel//g" | grep -E "^[^:]+:[0-9]+:.*($hostfloat)"
      true
    } | grep -vE '^\S+:\s*--'; then
   echo "audit.sh: forbidden construct found in library sources (see above)"

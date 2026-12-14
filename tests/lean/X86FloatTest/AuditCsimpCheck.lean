@@ -17,7 +17,7 @@ unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let env ← importModules #[{ module := `X86FloatTest.AuditCsimpFixture }] {} (loadExts := true)
-  let fixture := `X86FloatTest.AuditFixture.slowCanon_eq_canon
+  let fixture := `X86FloatTest.AuditFixture.slowToOrdering_eq_toOrdering
   let inMap := (Compiler.CSimp.ext.getState env).map.toList.any (·.2.thmName == fixture)
   let ours := (· == `X86FloatTest.AuditCsimpFixture)
   let (n, p) ← csimpProblems env ours []

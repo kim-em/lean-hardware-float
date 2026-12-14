@@ -305,28 +305,28 @@ end Spec
 `decode` is the field reading, which is `decode_def`.  The frozen helpers that
 decode are rewritten to the live ones, and the rest is definitional. -/
 
-namespace Legacy.Frozen
+namespace Legacy
 
-theorem decode_eq : @decode = @IEEEFloat.decode := by
+theorem frozen_decode_eq : @Frozen.decode = @IEEEFloat.decode := by
   funext f b; exact (IEEEFloat.decode_def b).symm
 
-theorem Bits.isNaN_eq : @Bits.isNaN = @IEEEFloat.Bits.isNaN := by
-  funext f b; show Value.isNaN (decode b) = _; rw [decode_eq]; rfl
-theorem Bits.isSNaN_eq : @Bits.isSNaN = @IEEEFloat.Bits.isSNaN := by
-  funext f b; show Value.isSNaN (decode b) = _; rw [decode_eq]; rfl
-theorem Bits.isSubnormal_eq : @Bits.isSubnormal = @IEEEFloat.Bits.isSubnormal := by
-  funext f b; show Value.isSubnormal (decode b) = _; rw [decode_eq]; rfl
+theorem frozen_isNaN_eq : @Frozen.Bits.isNaN = @IEEEFloat.Bits.isNaN := by
+  funext f b; show Frozen.Value.isNaN (Frozen.decode b) = _; rw [frozen_decode_eq]; rfl
+theorem frozen_isSNaN_eq : @Frozen.Bits.isSNaN = @IEEEFloat.Bits.isSNaN := by
+  funext f b; show Frozen.Value.isSNaN (Frozen.decode b) = _; rw [frozen_decode_eq]; rfl
+theorem frozen_isSubnormal_eq : @Frozen.Bits.isSubnormal = @IEEEFloat.Bits.isSubnormal := by
+  funext f b; show Frozen.Value.isSubnormal (Frozen.decode b) = _; rw [frozen_decode_eq]; rfl
 
-theorem propagate_eq : @propagate = @NaN.propagate := by
-  funext f ops; unfold propagate; rw [Bits.isNaN_eq, Bits.isSNaN_eq]; rfl
-theorem denormalFlag_eq : @denormalFlag = @IEEEFloat.Spec.denormalFlag := by
-  funext f ops; unfold denormalFlag; rw [Bits.isSubnormal_eq]; rfl
-theorem convertNaN_eq : @convertNaN = @NaN.convert := by
-  funext src dst a; unfold convertNaN; rw [Bits.isSNaN_eq]; rfl
-theorem toInt?_eq : @toInt? = @IEEEFloat.Spec.toInt? := by
-  funext f lo hi a; unfold toInt?; rw [decode_eq]; rfl
+theorem frozen_propagate_eq : @Frozen.propagate = @NaN.propagate := by
+  funext f ops; unfold Frozen.propagate; rw [frozen_isNaN_eq, frozen_isSNaN_eq]; rfl
+theorem frozen_denormalFlag_eq : @Frozen.denormalFlag = @IEEEFloat.Spec.denormalFlag := by
+  funext f ops; unfold Frozen.denormalFlag; rw [frozen_isSubnormal_eq]; rfl
+theorem frozen_convertNaN_eq : @Frozen.convertNaN = @NaN.convert := by
+  funext src dst a; unfold Frozen.convertNaN; rw [frozen_isSNaN_eq]; rfl
+theorem frozen_toInt?_eq : @Frozen.toInt? = @IEEEFloat.Spec.toInt? := by
+  funext f lo hi a; unfold Frozen.toInt?; rw [frozen_decode_eq]; rfl
 
-end Legacy.Frozen
+end Legacy
 
 namespace Spec
 
@@ -336,9 +336,9 @@ variable (f : Format) (rm : RoundingMode)
 and close by definitional unfolding. -/
 local macro "frozen_eq" op:ident : tactic =>
   `(tactic| (unfold $op
-             (try rw [Legacy.Frozen.propagate_eq]); (try rw [Legacy.Frozen.decode_eq])
-             (try rw [Legacy.Frozen.denormalFlag_eq]); (try rw [Legacy.Frozen.convertNaN_eq])
-             (try rw [Legacy.Frozen.toInt?_eq]); rfl))
+             (try rw [Legacy.frozen_propagate_eq]); (try rw [Legacy.frozen_decode_eq])
+             (try rw [Legacy.frozen_denormalFlag_eq]); (try rw [Legacy.frozen_convertNaN_eq])
+             (try rw [Legacy.frozen_toInt?_eq]); rfl))
 
 theorem add_eq_frozen (a b : Bits f) : add f rm a b = Legacy.Frozen.add f rm a b := by
   frozen_eq Legacy.Frozen.add

@@ -29,7 +29,10 @@ in an architecture `Policy`, and the x86 operations are the instances at
 | `Bits f` | `BitVec f.width`. `Bits binary32` is definitionally `BitVec 32`, and `Bits binary64` is `BitVec 64`. |
 | `Bits.sign`, `bexp`, `frac` | The sign is the most significant bit. Below it come `e` bits of biased exponent, then `p − 1` bits of trailing significand. |
 | `Value` | The decoded view keeps every bit. `finite s be m` covers zeros and subnormals (`be = 0`) and normals (`0 < be < 2^e − 1`). `inf s`. `nan s m` with `m ≠ 0`; the top bit of `m` is the quiet bit and the rest is the payload. |
-| `decode`, `encode` | Mutually inverse: `encode (decode b) = b` for every bit pattern, including every NaN payload, and `decode (encode v) = v` for every valid `v` (`IEEEFloat/Spec/Bijection.lean`). |
+| `Format.toCore`, `Format.ofCore` | Lean core's model format (`Float.Model.Format`) of a well-formed format: `p − 1` stored mantissa bits and `e` exponent bits, so `f.toCore.numBits` is `f.width` by definition (`numBits_toCore`) and `binary64.toCore`, `binary32.toCore` are core's `binary64`, `binary32` by `rfl`. `toCore` is injective, its image is the core formats with at least two stored mantissa bits (`exists_toCore_iff`), and `ofCore` is its inverse there (`ofCore_toCore`, `toCore_ofCore`). A format that is not well-formed has no core counterpart and is kept: no theorem about all formats is narrowed. |
+| `decode` | A NaN (exponent field all ones, trailing field nonzero) is `nan s m` with the sign and trailing field of the raw bits, since core's `UnpackedFloat` has one payload-free NaN. Every other encoding of a well-formed format is core's `UnpackedFloat.unpack f.toCore`, read as fields (`Value.ofUnpacked`). A format that is not well-formed is read field by field. On every encoding this is the field reading `decode_def`: an all-ones exponent field gives `inf s` (trailing field 0) or `nan s m`, any other gives `finite s be m` with the fields of the bits. |
+| `Core.ofValue`, `Core.canon` | The projection of a decoded value to core's canonical model: a NaN is `notANumber`, an infinity or zero keeps its sign, a nonzero finite value is `±sig · 2^qexp`. `ofValue (decode b)` is core's `unpack` of `b` (`Core.unpack_eq`). `canon` replaces every NaN encoding by core's canonical NaN. |
+| `decode`, `encode` | Mutually inverse: `encode (decode b) = b` for every bit pattern, including every NaN payload, and `decode (encode v) = v` for every valid `v` (`IEEEFloat/Spec/Bijection.lean`). `encode` assembles the fields. On every valid value that is not a NaN it is core's `pack` of `ofValue v` (`Core.pack_ofValue`); a NaN keeps its payload, which `pack` would drop. |
 | `Value.cls` | Exactly one of zero, subnormal, normal, infinite, quiet NaN, signalling NaN. A NaN is quiet iff its quiet bit is 1. |
 | `Value.toRat?` | A finite value is `(−1)^s · sig · 2^qexp`, where `sig = m` for `be = 0` and `2^(p−1) + m` otherwise, and `qexp = max(be, 1) − bias − (p − 1)`. Both zeros map to `0`. Infinities and NaNs map to `none`. |
 
@@ -1900,10 +1903,12 @@ library's operations up to NaN canonicalisation.
 payload 0: `0x7FF8000000000000`, `0x7FC00000`) and leaves every other encoding
 alone. The layers:
 
-* **Formats and encodings** (`Core/Unpack.lean`). `Format.toCore` sends a
+* **Formats and encodings** (§1, `Core/Unpack.lean`). Since milestone 19
+  these are part of the specification layer. `Format.toCore` sends a
   well-formed format to core's `Float.Model.Format` with the same widths
   (`binary64.toCore` is `Float.Model.Format.binary64` by `rfl`, and the same for
-  `binary32`). `Core.ofValue` reads a decoded `Value` as an `UnpackedFloat`.
+  `binary32`), and `decode` reads every non-NaN encoding through core's
+  `unpack`. `Core.ofValue` reads a decoded `Value` as an `UnpackedFloat`.
   `unpack_eq`: core's `unpack` is `ofValue ∘ decode` on every encoding.
   `pack_ofValue`: core's `pack` of `ofValue v` is `encode v` for every valid
   non-NaN `v`. `unpack_pack_unpack`: packing loses only the NaN payload.
@@ -2032,7 +2037,13 @@ on bits (`ofBits64_toBits`).
 
 The audit (`lake exe audit`, run by `scripts/audit.sh`) keeps the bridge out
 of the implementation. Only the bridge files and the native path's two
-modules (§22) may mention `Float`, `Float32` and their models. No
+modules (§22) may mention `Float`, `Float32` and their models, except core's
+pure model types: from milestone 19 every declaration may use
+`Float.Model.Format`, `UnpackedFloat` with its constructors and `Sign`, and
+`pack`, `unpack` and their field parts (`isCoreModelType` in
+`X86FloatTest/AuditCore.lean`). They are ordinary definitions over `Nat`,
+`Int` and `BitVec` and run no host floating point; core's model operations
+(`UnpackedFloat.add`, `round`, …) stay in the bridge. No
 declaration outside them may reach a host float or a bridge definition,
 except through a native entry point. The walk reads kernel terms, which do
 not show compiler substitutions, so the audit also rejects any `@[csimp]`

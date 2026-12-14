@@ -229,6 +229,8 @@ def canon (b : Bits f) : Bits f :=
 
 /-! ### `decode` is the field reading -/
 
+private theorem frac_lt' (b : Bits f) : b.frac < 2 ^ f.fracBits := Nat.mod_lt _ (Nat.two_pow_pos _)
+
 variable [hf : f.IsWF]
 
 theorem numBits_toCore : f.toCore.numBits = f.width := rfl
@@ -262,8 +264,6 @@ theorem ofBitVec_unpackSign (b : Bits f) :
 
 theorem sgnBit_sgn (s : Bool) : sgnBit (sgn s) = s := by cases s <;> rfl
 
-private theorem frac_lt' (b : Bits f) : b.frac < 2 ^ f.fracBits := Nat.mod_lt _ (Nat.two_pow_pos _)
-
 /-- Core's `unpack` of an encoding that is not a NaN, read as fields, is the
 field reading. -/
 theorem ofUnpacked_unpack (b : Bits f) (hn : ¬ (b.bexp = f.maxBExp ∧ b.frac ≠ 0)) :
@@ -292,12 +292,12 @@ theorem ofUnpacked_unpack (b : Bits f) (hn : ¬ (b.bexp = f.maxBExp ∧ b.frac �
       · rw [dite_eq_left (eM.2 h4)]
         simp only [Value.ofUnpacked, sgnBit_sgn, h3, h4]
       · rw [dite_eq_right (fun h => h4 (eM.1 h))]
-        simp only [Value.ofUnpacked, sgnBit_sgn, hM, h3, hfl, if_true]
+        simp only [Value.ofUnpacked, sgnBit_sgn, hM, h3, hfl, ite_true]
     · rw [ite_eq_right (fun h => h3 (eZ.1 h))]
       have hA : (1#1 ++ unpackMantissa (spec := f.toCore) b).toNat = 2 ^ f.fracBits + b.frac := by
         rw [BitVec.toNat_append_eq_mul_add, hM]; simp [toCore_fracBits]
       simp only [Value.ofUnpacked, sgnBit_sgn, hA]
-      rw [if_neg (by lia)]
+      rw [ite_eq_right (by lia)]
       congr 1
       · simp only [Format.exponentBias, toCore_e, toCore_fracBits]
         erw [hE]; unfold Format.bias; lia
@@ -315,18 +315,18 @@ theorem decode_def {f : Format} (b : Bits f) : decode b =
     else .finite b.sign b.bexp b.frac := by
   unfold decode
   by_cases hn : b.bexp = f.maxBExp ∧ b.frac ≠ 0
-  · rw [if_pos hn, if_pos hn.1, if_neg hn.2]
-  · rw [if_neg hn]
+  · rw [ite_eq_left hn, ite_eq_left hn.1, ite_eq_right hn.2]
+  · rw [ite_eq_right hn]
     have hn' : b.bexp = f.maxBExp → b.frac = 0 := fun h1 => Classical.byContradiction fun h => hn ⟨h1, h⟩
     split
     · rename_i h
       haveI : f.IsWF := ⟨h⟩
       rw [Core.ofUnpacked_unpack b hn]
       by_cases h1 : b.bexp = f.maxBExp
-      · rw [if_pos h1, if_pos h1, if_pos (hn' h1)]
-      · rw [if_neg h1, if_neg h1]
+      · rw [ite_eq_left h1, ite_eq_left h1, ite_eq_left (hn' h1)]
+      · rw [ite_eq_right h1, ite_eq_right h1]
     · by_cases h1 : b.bexp = f.maxBExp
-      · rw [if_pos h1, if_pos h1, if_pos (hn' h1)]
-      · rw [if_neg h1, if_neg h1]
+      · rw [ite_eq_left h1, ite_eq_left h1, ite_eq_left (hn' h1)]
+      · rw [ite_eq_right h1, ite_eq_right h1]
 
 end IEEEFloat
