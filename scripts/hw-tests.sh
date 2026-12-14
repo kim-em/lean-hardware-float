@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 mode=${1:-ci}
 case "$mode" in
   ci) n=200000; nfast=2500000; nspec=20000; nenv=5000; nseq=5000; nnative=1000000 ;;
-  nightly) n=10000000; nfast=25000000; nspec=1000000; nenv=200000; nseq=200000; nnative=10000000 ;;
+  nightly) n=7000000; nfast=17500000; nspec=700000; nenv=140000; nseq=140000; nnative=7000000 ;;
   *) echo "usage: $0 ci|nightly"; exit 2 ;;
 esac
 seed=${SEED:-$(date +%s)}

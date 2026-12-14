@@ -12,7 +12,9 @@ jobs:
   hardware-long:
     name: long hardware differential run (${{ matrix.copy }})
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    # hw-tests.sh nightly takes about 3.3 hours on a hosted runner; GitHub's
+    # cap for hosted jobs is 6 hours.
+    timeout-minutes: 355
     # GitHub cannot pin a CPU vendor; several copies make it likely that both
     # AMD and Intel runners are hit.  Each copy logs the vendor and model and
     # uploads its vendor ID; the vendor-coverage job checks that both were

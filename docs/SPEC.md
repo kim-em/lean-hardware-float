@@ -870,7 +870,7 @@ rounding-control settings. It checks:
    `C.MinMaxFlagsOK` (§15), independently of the Lean sequence.
 
 `scripts/hw-tests.sh` runs it (5,000 random inputs per sequence in `ci`,
-200,000 in `nightly`).
+140,000 in `nightly`).
 
 ## 14. Secondary formats: binary16 and bfloat16 — `X86Float/APIHalf.lean`
 
