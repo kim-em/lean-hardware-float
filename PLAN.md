@@ -237,10 +237,17 @@ double precision:
   forbidden in this library. Audit theorem dependencies to confirm that
   only Lean's standard axioms are used. The only host float operations
   allowed in compiled code are core `Float`/`Float32` operations that core
-  defines through its logical model (`Float.Model`), reached through a
-  proved `@[csimp]` lemma (milestone 18). The audit lists them. Every
-  other host float operation, and every operation core leaves opaque,
-  stays out of execution paths.
+  defines through its logical model (`Float.Model`), reached only from
+  the native entry points of milestone 18 through proved `@[csimp]`
+  lemmas.
+  - The audit lists the allowed primitives and the native entry points.
+    It checks the compiled call graph after `@[csimp]` substitution, so
+    that only those entry points reach those primitives.
+  - Using core's pure model types (`Float.Model.Format`, `UnpackedFloat`,
+    pack and unpack) in definitions and theorems is allowed from
+    milestone 19 on, and grants no host execution.
+  - Every other host float operation, and every operation core leaves
+    opaque, stays out of execution paths.
 - **CI.** Set it up in milestone 1, before other work:
   - `.github/workflows/ci.yml` runs on every push and PR, on
     `ubuntu-latest` (x86-64). It installs elan from `lean-toolchain`,
@@ -680,15 +687,46 @@ runs set them so. The rules:
   - The flag-returning `…With` operations, the other rounding modes,
     binary16, bfloat16 and the A64 FZ/DN/AHP settings keep the integer
     fast implementation.
-  - Compiled code on this path trusts the C compiler and the host FPU,
-    exactly as every Lean `Float` program does. Hardware differential
-    testing covers it on both architectures.
+  - **Host contract.** The native path assumes the calling thread's FPU
+    is in its default state: round to nearest even, no flushing, all
+    exceptions masked (MXCSR `0x1F80`, FPCR `0`). This is the assumption
+    core's `Float` model already makes, and the Lean runtime never
+    changes it. A program that changes it through FFI loses the
+    guarantee for core `Float` and for this path alike. It can call the
+    `…With` or `…Env` operations instead, which never use the host FPU.
+    Host sticky flags may change, and this library never reads them.
+    `docs/SPEC.md` states the contract.
+  - **Eligibility.** A wrapper replaces an API operation only through a
+    `@[csimp]` lemma of full bit-level equality on every input. Inputs
+    outside the proved native domain (NaNs, and for conversions
+    out-of-range values) take the integer path inside the wrapper. An
+    operation whose bridge is partial or blocked upstream stays on the
+    integer path.
+  - **Trust and testing.** Compiled code on this path trusts the C
+    compiler and the host FPU, exactly as every Lean `Float` program
+    does. Tests call the rewritten public entry points directly and
+    compare exact bits, NaN sign and payload included, against the
+    integer implementation and against the hardware oracle, on both
+    architectures.
 - **Core types** (milestone 19). Formats and encodings are built on
   core's `Float.Model.Format` and `UnpackedFloat`, with pack and unpack,
-  and not on a parallel copy. This library's specification (`Rat`
+  wherever that loses nothing. This library's specification (`Rat`
   rounding in every mode, tininess, flags, NaN payloads through the
-  `Policy`) extends core's types; it doesn't replace them. Public names
-  of the x86 and A64 APIs and their results stay unchanged.
+  `Policy`) extends core's types; it doesn't replace them.
+  - **NaNs.** Core's `UnpackedFloat` has one payload-free NaN. The
+    decoded representation here keeps the NaN's sign, quiet bit and
+    payload: a NaN branch on the raw bits, or a wrapper around
+    `UnpackedFloat`. Only the projection to core's canonical model is
+    definitional. Encode/decode stays an identity on every bit pattern.
+  - **Formats.** `IEEEFloat.Format` keeps its current domain and
+    constructor. Core's `Format` (at least two exponent bits, a positive
+    stored mantissa) is the image of the well-formed formats, through a
+    proved map. No unconditional theorem narrows its domain.
+  - **Regression reference.** `X86Float.Legacy.Frozen` keeps its
+    original encoding definitions, unchanged. The migrated definitions
+    are proved equal to it, and the snapshot is not regenerated.
+  - Public names of the x86 and A64 APIs and their results stay
+    unchanged.
 - **Literal conversion.**
   - Use a fast path (Eisel–Lemire or Clinger style) for short mantissas
     and small exponents, and an exact big-integer quotient as the fallback.
@@ -1280,11 +1318,12 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
       such as `Float.ofScientific` and `Float32.ofScientific`, are related
       to the architecture-neutral specification (for literals,
       `IEEEFloat.ofDecimal`).
-    - **Audit:** the bridge lives in its own modules. The audit allows
-      them, and only them, to refer to `Float`, `Float32` and
-      `Float.Model`, in theorems and in pure adapter definitions between
-      core's model and this library's types. No implementation
-      declaration may reach a bridge module or a host float operation.
+    - **Audit:** the bridge lives in its own modules. Until milestones
+      18 and 19 widen it (see *Proofs*), the audit allows them, and only
+      them, to refer to `Float`, `Float32` and `Float.Model`, in theorems
+      and in pure adapter definitions between core's model and this
+      library's types. No implementation declaration may reach a bridge
+      module or a host float operation.
       Lean's standard axioms are allowed, as everywhere.
     - **Foundation for 18 and 19:** state the format and encoding bridge
       so that milestone 19 can make it definitional.
