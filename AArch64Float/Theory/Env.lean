@@ -1324,7 +1324,7 @@ theorem fcvt_ahp_from_not_isNaN {dst : Format} (hf : dst.WF) (hd : dst ≠ Forma
     rw [unpack1_flush]; dsimp only
     have ha : ∃ s e m, decode a = .finite s e m := by
       refine ⟨a.sign, a.bexp, a.frac, ?_⟩
-      unfold decode
+      simp only [IEEEFloat.decode_def]
       rw [ite_eq_right (by intro h; exact he (by rw [h]; rfl))]
     obtain ⟨s, e, m, hv⟩ := decode_flushOp_finite (by decide) ((fcvtPolicy env).flushInput _) ha
     rw [hv]

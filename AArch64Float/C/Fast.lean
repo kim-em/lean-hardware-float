@@ -46,7 +46,7 @@ theorem isFiniteU_eq (hf : Good f) (a : Bits f) :
     isFiniteU (Consts.of f) a.toNat.toUInt64 = a.isFinite := by
   unfold isFiniteU
   rw [maxBE_eq hf]
-  unfold Bits.isFinite decode
+  unfold Bits.isFinite; simp only [IEEEFloat.decode_def]
   by_cases hm : a.bexp = f.maxBExp
   · simp only [hm, bne_self_eq_false, ite_true]; split <;> rfl
   · simp [hm, Value.isFinite]

@@ -92,6 +92,67 @@ instance : IsWF binary64 := ⟨binary64_wf⟩
 instance : IsWF binary128 := ⟨binary128_wf⟩
 instance : IsWF tiny33 := ⟨tiny33_wf⟩
 
+/-! ## Lean core's model formats
+
+Lean core's `Float.Model.Format` (`Init/Data/Float/Model/Format`) has
+`mantissaBitsWithoutImplicit` trailing significand bits (at least 1) and
+`exponentBits` exponent bits (at least 2).  `toCore` sends a well-formed
+format to the core format with the same fields, so `f.toCore.numBits` is
+`f.width` by definition and `Bits f` is core's bit vector type
+(`numBits_toCore`).  It is injective, and its image is the core formats with
+at least two stored mantissa bits (`exists_toCore_iff`); `ofCore` is its
+inverse there.  Formats that are not well-formed have no core counterpart,
+and the library keeps them: nothing here narrows `Format`. -/
+
+/-- Lean core's model format of a well-formed format: `p - 1` trailing
+significand bits and `e` exponent bits. -/
+def toCore (f : Format) [h : f.IsWF] : Float.Model.Format where
+  mantissaBitsWithoutImplicit := f.fracBits
+  hm := by have := h.wf; unfold Format.WF at this; unfold Format.fracBits; lia
+  exponentBits := f.e
+  he := h.wf.1
+
+/-- The format of a core model format: `exponentBits` exponent bits and
+precision `mantissaBitsWithoutImplicit + 1`. -/
+def ofCore (g : Float.Model.Format) : Format := ⟨g.exponentBits, g.mantissaBitsWithoutImplicit + 1⟩
+
+theorem numBits_toCore (f : Format) [f.IsWF] : f.toCore.numBits = f.width := rfl
+theorem toCore_mantissaBitsWithoutImplicit (f : Format) [f.IsWF] :
+    f.toCore.mantissaBitsWithoutImplicit = f.fracBits := rfl
+theorem toCore_exponentBits (f : Format) [f.IsWF] : f.toCore.exponentBits = f.e := rfl
+
+theorem width_ofCore (g : Float.Model.Format) : (ofCore g).width = g.numBits := by
+  unfold ofCore width fracBits Float.Model.Format.numBits; simp only [Nat.add_sub_cancel]
+
+theorem wf_ofCore_iff (g : Float.Model.Format) :
+    (ofCore g).WF ↔ 2 ≤ g.mantissaBitsWithoutImplicit := by
+  have := g.he; unfold ofCore WF; simp only; lia
+
+theorem ofCore_toCore (f : Format) [f.IsWF] : ofCore f.toCore = f := by
+  have := (IsWF.wf (f := f)).2
+  cases f with | mk e p => unfold ofCore toCore fracBits; simp only at this ⊢; congr 1; lia
+
+theorem toCore_ofCore (g : Float.Model.Format) [(ofCore g).IsWF] : (ofCore g).toCore = g := by
+  cases g with
+  | mk m hm e he => unfold toCore ofCore fracBits; simp only [Nat.add_sub_cancel]
+
+/-- `toCore` is injective. -/
+theorem toCore_injective {f g : Format} [f.IsWF] [g.IsWF] (h : f.toCore = g.toCore) : f = g := by
+  rw [← ofCore_toCore f, ← ofCore_toCore g, h]
+
+/-- The image of `toCore`: the core formats with at least two stored mantissa bits. -/
+theorem exists_toCore_iff (g : Float.Model.Format) :
+    (∃ (f : Format) (_ : f.IsWF), f.toCore = g) ↔ 2 ≤ g.mantissaBitsWithoutImplicit := by
+  constructor
+  · rintro ⟨f, hf, rfl⟩
+    have := hf.wf.2; show 2 ≤ f.p - 1; lia
+  · intro h
+    have : (ofCore g).IsWF := ⟨(wf_ofCore_iff g).2 h⟩
+    exact ⟨ofCore g, this, toCore_ofCore g⟩
+
+theorem binary64_toCore : binary64.toCore = Float.Model.Format.binary64 := rfl
+theorem binary32_toCore : binary32.toCore = Float.Model.Format.binary32 := rfl
+
 end Format
 
 end IEEEFloat

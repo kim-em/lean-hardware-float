@@ -30,65 +30,11 @@ This file relates them to this library's `Format`, `Bits` and `Value`:
 
 namespace IEEEFloat
 
-/-- Lean core's model format of a well-formed format: `p - 1` trailing
-significand bits and `e` exponent bits. -/
-def Format.toCore (f : Format) [h : f.IsWF] : Float.Model.Format where
-  mantissaBitsWithoutImplicit := f.fracBits
-  hm := by have := h.wf; unfold Format.WF at this; unfold Format.fracBits; lia
-  exponentBits := f.e
-  he := h.wf.1
-
 namespace Core
 
 open Float.Model UnpackedFloat
 
 variable {f : Format} [hf : f.IsWF]
-
-/-- The core sign of a sign bit. -/
-def sgn (s : Bool) : Sign := if s then .negative else .positive
-
-/-- The core's unpacked view of a decoded value. -/
-def ofValue : Value f → UnpackedFloat
-  | .nan _ _ => .notANumber
-  | .inf s => .infinity (sgn s)
-  | .finite s be m =>
-    if h : (Value.finite s be m : Value f).sig = 0 then .zero (sgn s)
-    else .finite (sgn s) (Value.finite s be m : Value f).sig (Value.finite s be m : Value f).qexp
-      (Nat.pos_of_ne_zero h)
-
-/-- Core's canonical NaN for every NaN encoding, every other encoding unchanged. -/
-def canon (b : Bits f) : Bits f :=
-  if b.isNaN then encode (Value.nan false (Value.quietBit f)) else b
-
-theorem numBits_toCore : f.toCore.numBits = f.width := rfl
-
-theorem toCore_fracBits : f.toCore.mantissaBitsWithoutImplicit = f.fracBits := rfl
-theorem toCore_e : f.toCore.exponentBits = f.e := rfl
-
-theorem toNat_unpackExponent (b : Bits f) :
-    (unpackExponent (spec := f.toCore) b).toNat = b.bexp := by
-  show (b.toNat >>> f.fracBits) % 2 ^ f.e = _
-  rw [Nat.shiftRight_eq_div_pow]; rfl
-
-theorem toNat_unpackMantissa (b : Bits f) :
-    (unpackMantissa (spec := f.toCore) b).toNat = b.frac := by
-  show (b.toNat >>> 0) % 2 ^ f.fracBits = _
-  rw [Nat.shiftRight_zero]; rfl
-
-theorem ofBitVec_unpackSign (b : Bits f) :
-    Sign.ofBitVec (unpackSign (spec := f.toCore) b) = sgn b.sign := by
-  have h : (unpackSign (spec := f.toCore) b).toNat = b.toNat / 2 ^ (f.e + f.fracBits) % 2 := by
-    show (b.toNat >>> (f.fracBits + f.e)) % 2 ^ 1 = _
-    rw [Nat.shiftRight_eq_div_pow, Nat.pow_one, Nat.add_comm]
-  unfold Sign.ofBitVec sgn Bits.sign
-  have h2 := Nat.mod_lt (b.toNat / 2 ^ (f.e + f.fracBits)) (show 0 < 2 by decide)
-  have e0 : (unpackSign (spec := f.toCore) b = 0#1) ↔ b.toNat / 2 ^ (f.e + f.fracBits) % 2 = 0 := by
-    rw [← BitVec.toNat_inj, h]; simp
-  by_cases hz : b.toNat / 2 ^ (f.e + f.fracBits) % 2 = 0
-  · rw [ite_eq_left (e0.2 hz), hz]; rfl
-  · rw [ite_eq_right (fun h' => hz (e0.1 h'))]
-    have : b.toNat / 2 ^ (f.e + f.fracBits) % 2 = 1 := by lia
-    rw [this]; rfl
 
 theorem finite_congr {s s' : Sign} {m m' : Nat} {e e' : Int} {h : 0 < m} {h' : 0 < m'}
     (hs : s = s') (hm : m = m') (he : e = e') : UnpackedFloat.finite s m e h = .finite s' m' e' h' := by
@@ -104,7 +50,7 @@ theorem unpack_eq (b : Bits f) : UnpackedFloat.unpack f.toCore b = ofValue (deco
     rw [← BitVec.toNat_inj, hE]; simp
   have eM : (unpackMantissa (spec := f.toCore) b = 0#_) ↔ b.frac = 0 := by
     rw [← BitVec.toNat_inj, hM]; simp
-  unfold UnpackedFloat.unpack decode
+  unfold UnpackedFloat.unpack; rw [decode_def]
   simp only [hS]
   by_cases h1 : b.bexp = f.maxBExp
   · rw [ite_eq_left (eE.2 h1), ite_eq_left h1]

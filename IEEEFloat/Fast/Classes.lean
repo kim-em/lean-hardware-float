@@ -101,7 +101,7 @@ theorem zero_bits (hf : Good f) (s : Bool) :
   rw [sgn_toNat hf]; show _ = Bits.ofFields s 0 0; rw [ofFields_eq]; simp
 
 theorem sign_decode (a : Bits f) : (decode a).sign = a.sign := by
-  unfold decode; split
+  simp only [decode_def]; split
   · split <;> rfl
   · rfl
 
@@ -112,7 +112,7 @@ theorem isZeroU_eq (hf : Good f) (a : Bits f) :
   by_cases hm : a.bexp = f.maxBExp
   · have h0 : a.bexp ≠ 0 := fun h => Bits.zero_ne_maxBExp (f := f) (by have := hf.e2; lia) (h ▸ hm)
     have hb : (a.bexp == 0) = false := by simp [h0]
-    unfold decode; rw [ite_eq_left hm, hb, Bool.false_and]
+    simp only [decode_def]; rw [ite_eq_left hm, hb, Bool.false_and]
     split
     · rfl
     · simp only [Value.isZero, Value.cls]; split <;> rfl
@@ -123,7 +123,7 @@ theorem isInfU_eq (hf : Good f) (a : Bits f) :
   unfold isInfU
   rw [beq_toNat, bexpU_toNat hf, maxBE_toNat hf, beq_zero, fracU_toNat hf]
   have e : f.maxBExp = 2 ^ f.e - 1 := rfl
-  unfold decode
+  simp only [decode_def]
   by_cases hm : a.bexp = f.maxBExp
   · rw [ite_eq_left hm, ← e, hm]
     by_cases h0 : a.frac = 0 <;> simp [h0, Value.isInf]
@@ -155,8 +155,8 @@ theorem infU_eq (hf : Good f) (s : Bool) :
 theorem bexp_ne_of (a : Bits f) (hn : a.isNaN = false) (hi : (decode a).isInf = false) :
     a.bexp ≠ f.maxBExp := by
   intro hm
-  unfold Bits.isNaN decode at hn
-  unfold decode at hi
+  unfold Bits.isNaN at hn; simp only [decode_def] at hn
+  simp only [decode_def] at hi
   rw [ite_eq_left hm] at hn hi
   by_cases h0 : a.frac = 0
   · rw [ite_eq_left h0] at hi; simp [Value.isInf] at hi
@@ -172,7 +172,7 @@ theorem sig_zero {s : Bool} {be m : Nat} (h : (Value.finite s be m : Value f).is
   · simp [hb] at h
 
 theorem decode_inf {a : Bits f} (h : (decode a).isInf = true) : decode a = .inf a.sign := by
-  unfold decode at h ⊢
+  simp only [decode_def] at h ⊢
   by_cases h1 : a.bexp = f.maxBExp
   · by_cases h2 : a.frac = 0
     · simp [h1, h2]
