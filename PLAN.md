@@ -242,7 +242,9 @@ double precision:
   lemmas.
   - The audit lists the allowed primitives and the native entry points.
     It checks the compiled call graph after `@[csimp]` substitution, so
-    that only those entry points reach those primitives.
+    that those primitives are reached only through those entry points.
+    Callers of the entry points, such as the C view's `C.Double.add`,
+    reach the native path through them, and that is allowed.
   - Using core's pure model types (`Float.Model.Format`, `UnpackedFloat`,
     pack and unpack) in definitions and theorems is allowed from
     milestone 19 on, and grants no host execution.
@@ -689,7 +691,8 @@ runs set them so. The rules:
     fast implementation.
   - **Host contract.** The native path assumes the calling thread's FPU
     is in its default state: round to nearest even, no flushing, all
-    exceptions masked (MXCSR `0x1F80`, FPCR `0`). This is the assumption
+    exceptions masked: MXCSR control bits as in `0x1F80`, with any
+    sticky status bits, and FPCR `0`, with any FPSR. This is the assumption
     core's `Float` model already makes, and the Lean runtime never
     changes it. A program that changes it through FFI loses the
     guarantee for core `Float` and for this path alike. It can call the
@@ -699,8 +702,11 @@ runs set them so. The rules:
   - **Eligibility.** A wrapper replaces an API operation only through a
     `@[csimp]` lemma of full bit-level equality on every input. Inputs
     outside the proved native domain (NaNs, and for conversions
-    out-of-range values) take the integer path inside the wrapper. An
-    operation whose bridge is partial or blocked upstream stays on the
+    out-of-range values) take the integer path inside the wrapper. A
+    bridge restricted to some inputs is enough when it covers every input
+    the wrapper's guard sends to the native branch, as for x86 `cvtt`
+    with an in-range guard. An operation with no proof for some input the
+    guard admits, or whose bridge is blocked upstream, stays on the
     integer path.
   - **Trust and testing.** Compiled code on this path trusts the C
     compiler and the host FPU, exactly as every Lean `Float` program
@@ -719,12 +725,16 @@ runs set them so. The rules:
     `UnpackedFloat`. Only the projection to core's canonical model is
     definitional. Encode/decode stays an identity on every bit pattern.
   - **Formats.** `IEEEFloat.Format` keeps its current domain and
-    constructor. Core's `Format` (at least two exponent bits, a positive
-    stored mantissa) is the image of the well-formed formats, through a
-    proved map. No unconditional theorem narrows its domain.
-  - **Regression reference.** `X86Float.Legacy.Frozen` keeps its
-    original encoding definitions, unchanged. The migrated definitions
-    are proved equal to it, and the snapshot is not regenerated.
+    constructor. A proved, width-preserving map sends each well-formed
+    format (`e ≥ 2`, `p ≥ 3`) to core's `Format`. Its image is the core
+    formats with at least two stored mantissa bits. No unconditional
+    theorem narrows its domain.
+  - **Regression reference.** `X86Float.Legacy.Frozen` calls the live
+    `encode`, `decode` and format helpers. Before the migration, copy
+    those pre-split encoding dependencies into the frozen reference, and
+    check the copies against the existing snapshot (`FrozenCheck`). The
+    migrated definitions are then proved equal to the frozen ones, and
+    the snapshot is not regenerated.
   - Public names of the x86 and A64 APIs and their results stay
     unchanged.
 - **Literal conversion.**
