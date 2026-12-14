@@ -2,19 +2,24 @@
 
 This document states every rule of the specification layer in prose, next to
 the Lean definition that implements it, so that the specification can be
-audited without reading any proof. The sources are IEEE 754-2019 and the
-Intel SDM (Vol. 1 §4.8–4.9 and Chapter 11; Vol. 2 instruction pages). Every
-rule below has been checked against hardware with `tests/hw` (see
-`tests/ORACLES.md`); AMD Zen 4 hardware agrees with every rule, including
-FMA `0 × ∞ + qNaN` (see `fma`).
+audited without reading any proof. The sources are IEEE 754-2019, the
+Intel SDM (Vol. 1 §4.8–4.9 and Chapter 11; Vol. 2 instruction pages) for
+x86-64, and the Arm ARM (DDI 0487) pseudocode for AArch64. Every x86 rule
+below has been checked against hardware with `tests/hw` (see
+`tests/ORACLES.md`). AMD Zen 4 hardware agrees with every rule, including
+FMA `0 × ∞ + qNaN` (see `fma`). The AArch64 rules have been checked on a
+Graviton4 with `tests/hw/a64`, except trapped exceptions, since no
+available machine takes floating-point traps (§18).
 
-All definitions below are available in the namespace `X86Float`
-(`import X86Float`). The architecture-neutral ones (formats, encodings,
-rounding, the literal grammar, conversion and printing, and the operations'
-building blocks) live in the `IEEEFloat` library, namespace `IEEEFloat`, and
-`X86Float` re-exports each under its old name; the paths below name the
-file that defines the rule. The operations are specified once, generically
-in an architecture `Policy`, and the x86 operations are the instances at
+The architecture-neutral definitions (formats, encodings, rounding, the
+literal grammar, conversion and printing, and the operations' building
+blocks) are in the `IEEEFloat` library, namespace `IEEEFloat`. The x86
+definitions are in `X86Float` and the AArch64 ones in `AArch64Float`
+(§18 to §20). `import X86Float` also imports the `IEEEFloat` modules it
+is built on, and their names stay `IEEEFloat.*`; open both namespaces to
+use the short names below. The paths in the headings name the files that
+define the rules. The operations are specified once, generically in an
+architecture `Policy`, and the x86 operations are the instances at
 `x86Policy` (§16).
 
 ## 1. Formats and encodings — `IEEEFloat/Format.lean`, `IEEEFloat/Spec/Value.lean`
@@ -79,7 +84,7 @@ Three relations are kept distinct throughout:
 - **Precision** is raised iff the result differs from `q`, including on
   overflow.
 - **Zero.** `round` of `0` is `+0`. The sign of an *exact* zero result is
-  stated by each operation (§6.3). A nonzero `q` that rounds to zero keeps
+  stated by each operation in §5 (IEEE 754-2019 §6.3). A nonzero `q` that rounds to zero keeps
   the sign of `q`.
 - `roundBits` is `round` followed by `encode`.
 
@@ -1246,8 +1251,8 @@ The A64 scalar floating-point instructions (`import AArch64Float`, namespace
 `FPConvertBF`), with `FPCR.AH = FIZ = NEP = 0`. Every operation is the
 core's generic operation (§16) at the policy `aarch64Policy env`, or is
 built from the same pieces. The driver self-check of `tests/hw/a64` (89
-known answers, confirmed on a Graviton4, Neoverse V2, except the three
-trap cases, which that machine cannot run) is a test of this
+known answers, confirmed on a Graviton4, Neoverse V2, except the four
+cases that set a trap enable, which that machine cannot run) is a test of this
 specification (`lake test`, block `a64-kat`).
 
 ### The environment — `AArch64Float/Env.lean`

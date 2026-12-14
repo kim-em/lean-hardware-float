@@ -13,11 +13,12 @@ open IEEEFloat
 Every known-answer case of `tests/hw/a64/driver.c` (`kats[]`, 88 cases, and
 the result of the caller-state case 89), with the same inputs and the same
 expected outputs, checked against the specification (`X86FloatTest.A64.model`,
-that is `AArch64Float.EnvOps`).  The 85 cases without a trap expectation and
-case 89 were confirmed on a Graviton4 (Neoverse V2); there, no trap enable
-sticks, so the three trap cases (expected: a trap leaving the destination,
-reporting divide by zero or invalid) are derived from the Arm ARM pseudocode
-only.  For a trap case the reported exceptions must include the expected
+that is `AArch64Float.EnvOps`).  The 84 cases that set no trap enable and
+case 89 were confirmed on a Graviton4 (Neoverse V2).  No trap enable sticks
+there, so the four cases that set one are derived from the Arm ARM
+pseudocode only: the three trap cases (expected: a trap leaving the
+destination, reporting divide by zero or invalid) and `FZ` with `UFE`
+(expected: the flush takes no trap).  For a trap case the reported exceptions must include the expected
 one (the driver does not compare FPSR on a trap either).
 
 The expected values were copied from `driver.c` by script (op, FPCR, `a`,

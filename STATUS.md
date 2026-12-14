@@ -4,23 +4,92 @@
 
 `leanprover/lean4:v4.37.0-rc2`
 
-Proofs use `lia`, not `omega` (branch `omega-to-lia`).
+Proofs use `lia`, not `omega` (PR #34).
 
-The build, tests and audit also pass on Lean v4.36.0, the current `stable` (branch `stable-4.36`).
+The build, `lake test`, the audit and the literal tests also pass on Lean
+v4.36.0, the current stable release (CI job `build (stable)` on 5369407).
 
 ## Milestones complete
 
-1 (PR #2, 6d66c99), 2, 3, 8 (PR #5, a26537c), 4, 5 (PR #8, ff1d9ed), 6, 7, 9 (PR #9, cb5698c), 10 (PR #17, 2036dcf), 11 (PR #18, adf8972)
+All nineteen milestones of PLAN.md are on `main`:
+
+| Milestones | PR | Commit |
+|---|---|---|
+| 1 | #2 | 6d66c99 |
+| 2, 3, 8 | #5 | a26537c |
+| 4, 5 | #8 | ff1d9ed |
+| 6, 7, 9 | #9 | cb5698c |
+| 10 | #17 | 2036dcf |
+| 11 | #18 | adf8972 |
+| 12 | #19 | b9b5c2a |
+| 13 | #23 | 5324057 |
+| 14 | #29 | 901780b |
+| 15 | #20 | e9f7138 |
+| 16 | #28 | aca7043 |
+| 17 | #43 | 80aa1db |
+| 18 | #48 | bf425c9 |
+| 19 | #49 | 5369407 |
+
+CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
+
+## Definition of done
+
+PLAN.md's *Definition of done*, item by item, at 5369407.
+
+- **Testing passes in CI on `main`.** Partly met.
+  - Met: every job of `ci.yml` passes on 5369407 (run 49294740385). That
+    covers the oracle table, fault injection, hardware differential tests
+    on x86-64 and AArch64 with at least 10^7 random inputs per operation,
+    the tiny-format exhaustive tests, TestFloat, the reference libraries,
+    literals and printing, the regression checks across the split, the
+    performance baselines on both architectures, and the build on Lean
+    stable.
+  - Nightly: the last completed run, run 2 on 80aa1db (milestone 17,
+    before milestones 18 and 19), passed every job: the x86 binary32
+    unary sweeps, the `bfcvt` sweeps, the long hardware, TestFloat,
+    literal and benchmark runs, and one slice each of the A64 and half
+    sweeps. Run 3 (49313079045) on 5369407 is queued.
+  - Not yet met: the exhaustive A64 sweeps run a quarter of the set a
+    night and the binary16/bfloat16 sweeps an eighth, chosen by run
+    number. Only one slice of each has completed on `main` so far, so the
+    whole set needs four (A64) and eight (half) green nights in a row. The
+    milestone 13 run on a Graviton4 covered 21 of the 54 A64 sweeps.
+  - Blocked on a consumer: Testing 8, the end-to-end consumer checks in
+    CI (*Waiting on*).
+- **Every theorem in Theory and Consumer requirements is proved.** Met
+  for this library's theorems: the theory groups of PLAN.md on both
+  architectures, the x86 consumer sequences and the AArch64 consumer
+  facts. The audit passes (`scripts/audit.sh`, in CI on 5369407). The
+  end-to-end checks through Kraken and the C frontend are blocked on
+  lean-verified-asm#8 (*Waiting on*).
+- **Milestone 17's bridge theorems.** Met. Every operation core defines
+  through its model is related at both widths, and no core result
+  disagrees with IEEE 754 on a non-NaN input, so nothing is blocked on a
+  core fix. The signed-conversion statements for `Float` and `Float32`
+  live in non-module files until a Lean release has
+  leanprover/lean4#17183 (*Waiting on*).
+- **Milestones 18 and 19 are done.** Met: PR #48 (bf425c9) and PR #49
+  (5369407).
+- **`docs/SPEC.md` and `tests/ORACLES.md`.** Met. SPEC documents every
+  operation, NaN rule and environment for both architectures (§1–§17 for
+  x86-64 and the core, §18–§20 for AArch64, §21–§22 for core `Float` and
+  the native path). ORACLES states each oracle's contract, and the fault
+  lines it names are those of `tests/fault-matrix.txt` and
+  `tests/fault-matrix-reflibs.txt`.
+- **`README.md`.** Met: building, testing, use, the common toolchain, and
+  the intended use as the floating-point layer of x86-64 and AArch64
+  instruction semantics.
+- **No `sorry`, `axiom`, `@[extern]` or `@[implemented_by]`; the axiom
+  audit passes.** Met: `scripts/audit.sh` passes in CI on 5369407.
 
 ## Available
 
 - **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, Lean's own `Float`, performance, and the test story, with live, `#guard`-checked Lean blocks. Since milestone 14, A64 AHP conversion compiles to integer code too.
 
-All of these are in `import X86Float`. Values are raw bit patterns:
-`BitVec 32` and `BitVec 64`, and `BitVec 16` for binary16 and bfloat16.
-Each first appeared on `main` in the PR for its milestone: PR #5
-(milestones 2, 3 and 8), PR #8 (milestones 4 and 5), or PR #9 (milestones
-6, 7 and 9).
+The x86 items are in `import X86Float` and the AArch64 items in
+`import AArch64Float`; both import the `IEEEFloat` core they use. Values
+are raw bit patterns: `BitVec 32` and `BitVec 64`, and `BitVec 16` for
+binary16 and bfloat16.
 
 The library uses the Lean module system: every file is a `module` with
 `public import`s and `@[expose] public section`, so a consumer whose files
@@ -60,8 +129,9 @@ Non-module files may import it as before.
   (`X86Float/Theory/NaNRel.lean`; not `signbit`, `copysign` or the invalid
   flag). Every function runs fast code (`X86Float/Fast/C.lean`), except the
   Annex F unsigned conversions, which run the specification.
-- `X86Float.C.BinOp`/`UnOp`/`FmaPermitted`/`ConvertPermitted`
-  (`X86Float/C/Permitted.lean`): the results C permits. A signalling-NaN
+- `IEEEFloat.C.BinOp`/`UnOp`/`FmaPermitted`/`ConvertPermitted`, with the
+  x86 evaluation in `X86Float.C` (`X86Float/C/Permitted.lean`): the results
+  C permits. A signalling-NaN
   operand permits anything (C11 F.2.1). A same-format conversion is the
   identity. `fmin`/`fmax` of `−0` and `+0` permit either zero. `-x` and
   `fabs` are exact. Otherwise (arithmetic, `sqrt`, `fma`, conversions,
@@ -70,8 +140,8 @@ Non-module files may import it as before.
   NaN (`QuietRel`; IEEE 754-2019 §6.2.1 quiet-bit encoding, as on x86).
   They come with evaluation functions `eval`, `eval_agree` (the x86 results
   agree with the reference), `eval_permitted` (resting also on
-  `X86Float/Theory/QuietNaN.lean`), `permitted_iff` (which now takes
-  `f.WF`), `Permitted.congr`
+  `X86Float/Theory/QuietNaN.lean`), `permitted_iff` (with the instance
+  `[f.IsWF]`), `Permitted.congr`
   (compositional under `NaNRel` on non-signalling operands, except for
   `-x`/`fabs`/same-format conversions), `Double/Single.x86_permitted`, and
   decidable format-specialised predicates (`Double.BinPermitted`, …,
@@ -112,9 +182,9 @@ Non-module files may import it as before.
   - arithmetic symmetry and sign laws (`X86Float/Theory/Identities.lean`,
     `SignLaws.lean`), also up to `NaNRel`;
   - the environment theorems.
-- Libraries and policies (milestone 10, branch `m10-core-split`):
+- Libraries and policies (milestone 10):
   - three Lake libraries: `IEEEFloat` (the architecture-neutral core),
-    `X86Float` (x86-64) and `AArch64Float` (a skeleton). Names whose
+    `X86Float` (x86-64) and `AArch64Float` (AArch64). Names whose
     declarations moved to the core are `IEEEFloat.*` names (milestone 10
     kept `export` aliases of them under `X86Float`; milestone 19 removed
     them).
@@ -184,8 +254,8 @@ Non-module files may import it as before.
   - `IEEEFloat.Ref.toInt P f rm signed w a`, the policy-generic
     float-to-integer reference (`Ref.toInt_eq` to `Spec.toInt`); the x86
     `Ref.cvtt` is its `x86Policy` instance (`Ref.cvtt_eq_generic`).
-- The AArch64 specification (milestone 11, branch `m11-aarch64-spec`,
-  on `main` after milestone 10; `import AArch64Float`, namespace
+- The AArch64 specification, reference implementation and testing
+  (milestones 11 and 12; `import AArch64Float`, namespace
   `AArch64Float`; `docs/SPEC.md` §18):
   - `Env` (the modelled FPCR: `rmode : RMode`, `fz fz16 dn ahp`, trap
     enables `ioe dze ofe ufe ixe ide`; `AH`, `FIZ`, `NEP` fixed at 0),
@@ -237,7 +307,8 @@ Non-module files may import it as before.
     to the specification (`Ref.fadd_eq_spec` …, function-level
     `Ref.fadd_fn : @Ref.fadd = @Spec.fadd` …), and `Ref.EnvOps.*`, proved
     equal to `EnvOps.*` (`Ref.EnvOps.fadd_fn` …). The `AHP` conversion
-    hook is still the policy's (rational) one;
+    hook of the definitions is the policy's (rational) one, and compiled
+    code runs the integer version of milestone 14 (`AArch64Float/RefAHP.lean`);
   - theory: `nanRules_lawful`, `fadd_indep` … `fmadd_indep`,
     `fadd_dn_indep`, `fmadd_dn_indep` (format well-formedness by the
     instance `[f.IsWF]`), `Env.ofFPCR_toFPCR`,
@@ -246,7 +317,7 @@ Non-module files may import it as before.
     `scvtf_eq_ref`, `toFixed_eq_ref` to `Ref.toInt`), the comparisons as
     the core `Spec.compare`/`eq lt le unordered` (`eq_fcmp` …), the trap
     model (`finish` writes the flags raised minus the enabled trappable
-    exceptions, so a flush's `UFC` survives `UFE`), and, towards milestone 15,
+    exceptions, so a flush's `UFC` survives `UFE`), and
     `aarch64Policy_sameRounding` (with `FZ`, `FZ16`, `AHP` clear) and
     `fcvtzs_permitted`/`fcvtzu_permitted`;
   - tests: the 89 known answers of the A64 driver self-check (`lake test`
@@ -270,8 +341,7 @@ Non-module files may import it as before.
     (`testfloat --arch a64 [--model spec|ref]`) and the reference-library
     cross-check (`refcheck --arch a64 [--model spec|ref]`: softfloat-lean-code
     with an AArch64 specialization, FloatLib with UFC not compared).
-- The AArch64 C view and consumer facts (milestone 15, branch
-  `m15-aarch64-c`; `import AArch64Float`, or narrowly `AArch64Float.C`,
+- The AArch64 C view and consumer facts (milestone 15; `import AArch64Float`, or narrowly `AArch64Float.C`,
   `AArch64Float.C.Permitted`, `AArch64Float.Consumer`; `docs/SPEC.md` §19):
   - `AArch64Float.C.Double`/`Single` (`T := BitVec 64`/`BitVec 32`) at
     FPCR = 0: `add sub mul div sqrt fma neg fabs` (`fadd` … `fmadd`,
@@ -363,8 +433,8 @@ Non-module files may import it as before.
     `A64CsimpCheck` walks on through implementation code, so a
     specification call behind a fast helper is reported (negative fixture
     `X86FloatTest.A64CsimpCheckFixture`).
-- The AArch64 fast implementation and theory (milestone 13, branch
-  `m13-aarch64-fast`; `docs/SPEC.md` §18):
+- The AArch64 fast implementation and theory (milestone 13;
+  `docs/SPEC.md` §18):
   - `AArch64Float.Fast.fadd` … `fcvtpu` (`AArch64Float/Fast/Basic.lean`)
     on the `UInt64` images, for binary16, binary32, binary64 and bfloat16,
     each proved equal to `Ref` (`Fast.fadd_eq_ref` …, `Fast.fadd_fn :
@@ -413,7 +483,7 @@ Non-module files may import it as before.
     21 of the 54 sweeps, 9.0·10^10 cases. Not run there: the 33 pair
     sweeps in the directed modes (projected 9.6 h on the same machine)
     and the binary16 unary sweeps (minutes).
-- AArch64 `bfcvt` (milestone 16, branch `m16-aarch64-bf16`):
+- AArch64 `bfcvt` (milestone 16):
   - `AArch64Float/Theory/BFCvt.lean` (in `import AArch64Float`; theorems
     only, no new definitions): the FPCR interactions of `Spec.bfcvt` and
     `EnvOps.bfcvt` (FPConvertBF). Independence: `Spec.bfcvt_congr`
@@ -445,7 +515,7 @@ Non-module files may import it as before.
     `scripts/a64-bfcvt-hw.sh all`, run on a Graviton4: no mismatches);
     fault lines `a64-bfcvt`,
     `a64bfcvt-hi`, `a64bfcvt-edge`, `a64bfcvt-hw-hi`, `a64bfcvt-hw-edge`.
-- Helper lemmas (issue #11, lean-x86-64-asm#8):
+- Helper lemmas (issue #11, lean-verified-asm#8):
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
     cvtt32 a = n.toBitVec` (and `Int64`), and the same for the C view
@@ -463,26 +533,13 @@ Non-module files may import it as before.
     default-environment result with its flags, e.g.
     `F64.addEnv Env.default a b = .ok (F64.add a b) (F64.addWith .nearestEven a b).2`.
 
-## In progress
-
-- AArch64 (PLAN.md milestones 10–16). The A64 hardware test driver
-  (`tests/hw/a64`, `scripts/a64-hw-tests.sh`) is in place, and its
-  self-check confirms the AArch64 rules on a Graviton4 (Neoverse V2).
-  Milestone 11 (the AArch64 specification) is on `main` (PR #18).
-  Milestone 12 (the reference implementation and its testing: hardware
-  differential testing, TestFloat with tininess before rounding, the
-  cross-checks, fault injection; above) is on `main` (PR #19).
-  Milestone 13 (the fast implementation, the performance targets, the
-  exhaustive sweeps and the A64 theory; above) is on branch
-  `m13-aarch64-fast`.
-  Milestone 16 (`bfcvt` and the FPCR: theorems, exhaustive tests against
-  an independent oracle, the hardware script) is on `main`
-  (PR #28). Its hardware run on a Graviton4 (Neoverse
-  V2) found no mismatches: every binary32 operand in RN, RP, RM and RZ,
-  the 2^25 edge operands in 15 FPCR settings, and `a64hwdiff --ops bfcvt`
-  in every non-trap setting (no trap enable sticks on Graviton4).
-- Milestone 14 (the full FPCR/FPSR environment) is on branch
-  `m14-aarch64-env`: the environment theorems
+- AArch64 hardware. The A64 hardware test driver (`tests/hw/a64`,
+  `scripts/a64-hw-tests.sh`) self-check confirms the AArch64 rules on a
+  Graviton4 (Neoverse V2). The milestone 16 hardware run of `bfcvt` on a
+  Graviton4 found no mismatches: every binary32 operand in RN, RP, RM and
+  RZ, the 2^25 edge operands in 15 FPCR settings, and `a64hwdiff --ops
+  bfcvt` in every non-trap setting (no trap enable sticks on Graviton4).
+- The full FPCR/FPSR environment (milestone 14): the environment theorems
   (`AArch64Float/Theory/Env.lean`; `…Env_noTraps` for every API operation
   in `Theory/EnvAPI.lean`; docs/SPEC.md §18), the AHP conversions in
   integer arithmetic (`AArch64Float/RefAHP.lean`, installed by `@[csimp]`
@@ -493,10 +550,10 @@ Non-module files may import it as before.
   trap-reply rule is checked against the specification in `a64-ref` and
   end to end with the stand-in driver; fault line `a64hw-ahp`.
 
-- Milestone 17 (Lean core `Float` bridge) is on branch
-  `m17-lean-float-bridge`. Done: the format and encoding layer
+- The Lean core `Float` bridge (milestone 17, docs/SPEC.md §21): the
+  format and encoding layer
   (`Format.toCore`, `unpack_eq`, `pack_ofValue`, `unpack_pack_unpack`;
-  `IEEEFloat/Core/Unpack.lean` then, now `IEEEFloat/Format.lean`,
+  since milestone 19 in `IEEEFloat/Format.lean`,
   `IEEEFloat/Spec/Value.lean` and `IEEEFloat/Core/Ops.lean`), core's rounding as round to
   nearest even (`IEEEFloat/Core/Round.lean`), and `add sub mul div sqrt fma`
   against the generic operations for every policy that does not flush and
@@ -508,7 +565,7 @@ Non-module files may import it as before.
   `isNaN isInf isFinite`, `ofBits`/`toBits` (`canon`; the bits of a `Float`
   are canonical), `neg` and `abs` (`Core/Compare.lean`,
   `Core/LeanFloatCompare.lean`). IEEE 754-2019 `minimum`, `maximum`,
-  `minimumNumber`, `maximumNumber`, newly specified in
+  `minimumNumber`, `maximumNumber`, specified in
   `IEEEFloat/Spec/Generic.lean`, against core's. Integer conversions
   (`Core/ToInt.lean`, `Core/LeanFloatInt.lean`): `toUInt8`…`toUInt64` and
   `toInt8`…`toInt64` are the generic saturating conversion toward zero, and
@@ -525,8 +582,10 @@ Non-module files may import it as before.
   `cvttsd2si` in range, `cvtsi2sd`. The signed conversions of `Float` are
   not exposed to modules by core, so they are stated for the model and
   restated in three non-module files (`…/LeanFloatSInt.lean`). The audit
-  allows only the bridge files to mention `Float`, `Float32` and their
-  models, and no other declaration may reach them. `lake test` block
+  allows only the bridge files, and since milestone 18 the two native
+  modules, to mention `Float`, `Float32` and their models (since milestone
+  19 every declaration may use core's pure model types), and no other
+  declaration may reach them except through a native entry point. `lake test` block
   `core-float` runs every statement on compiled code, and fault injection
   (`swap`, `ulp`, `zerosign` on the model results) checks that it can fail.
   The audit also loads the non-module files and rejects any `@[csimp]` lemma, scoped or
@@ -537,8 +596,8 @@ Non-module files may import it as before.
   leaves opaque, with no model (`Float.toFloat32`, `Float32.toFloat`,
   `frExp`, `scaleB`, `floor`, `ceil`, `round`, the elementary functions).
 
-- Milestone 18 (the native path) is on branch `m18-native-path`
-  (PR #48, docs/SPEC.md §22). In the default environment these compile to
+- The native path (milestone 18, docs/SPEC.md §22). In the default
+  environment these compile to
   Lean core's `Float` and `Float32` operations (`X86Float/Native.lean`,
   `AArch64Float/Native.lean`): the binary32 and binary64
   `add sub mul div sqrt` and fused multiply-add of both architectures, the
@@ -594,9 +653,8 @@ Non-module files may import it as before.
   hooks alone run the fast implementation. Negative fixtures cover each
   check. `scoped` and `local` `@[csimp]` stay forbidden.
 
-- Milestone 19 (core types) is on branch `m19-core-types`
-  (docs/SPEC.md §1, §21). Formats and decoding now use Lean core's model
-  types. `IEEEFloat.Format` keeps its domain and constructor.
+- Core types (milestone 19, docs/SPEC.md §1, §21). Formats and decoding
+  use Lean core's model types. `IEEEFloat.Format` keeps its domain and constructor.
   `Format.toCore` (moved from the bridge to `IEEEFloat/Format.lean`) sends a
   well-formed format to core's `Float.Model.Format` with the same width
   (`numBits_toCore`, by `rfl`). It is injective, its image is the core
@@ -623,9 +681,11 @@ Non-module files may import it as before.
   `IEEEFloat/Spec/Value.lean`, and `pack_finite_eq` in
   `IEEEFloat/Core/Round.lean`.
   The owner chose not to keep backward compatibility here. The `X86Float`
-  aliases of core names are removed: the 2739 names that moved to
-  `IEEEFloat` in milestone 10, the 113 aliases of x86 methods in the core
-  type namespaces, and the generated `eq_def` theorems and equation lemmas.
+  aliases of core names are removed: the names that moved to `IEEEFloat`
+  in milestone 10 (2753 rows of kind `alias` in the migration table), the
+  aliases of x86 methods in the core type namespaces (115 rows of kind
+  `method alias`), and the generated `eq_def` theorems and equation lemmas
+  (617 rows).
   So are the `X86Float` modules that only re-exported a core module
   (`X86Float.Format`, `X86Float.Literal.Parse`, …; import the `IEEEFloat`
   module). Code uses `IEEEFloat.*` names (or `open IEEEFloat`), and x86
@@ -672,16 +732,25 @@ Non-module files may import it as before.
 
 ## Waiting on
 
-- End-to-end consumer checks (PLAN.md, Consumer requirements: masked
-  `addsd` through Kraken's semantics including preserved upper bits; one C
-  conversion with its defined-input precondition) — deferred; needs the
-  scalar SSE semantics on the Kraken fork from lean-x86-64-asm (cross-repo
-  issue: https://github.com/kim-em/lean-x86-64-asm/issues/8)
+- End-to-end consumer checks (PLAN.md, *Consumer requirements* and
+  Testing 8): one masked `addsd` through Kraken's semantics, including the
+  preserved upper bits, and one C conversion with its defined-input
+  precondition, both run in CI against pinned consumer revisions. They
+  need the scalar SSE semantics on the project's Kraken fork, which
+  lean-verified-asm owns (cross-repo issue
+  https://github.com/kim-em/lean-verified-asm/issues/8, open).
+- A Lean release with leanprover/lean4#17183, which exposes core's signed
+  `Float` conversions to the module system. It was merged on 2026-12-14
+  and is in neither v4.37.0-rc2 nor v4.36.0. Until the toolchain has it,
+  the signed-conversion bridge theorems for `Float` and `Float32` stay in
+  the three non-module files `IEEEFloat/Core/LeanFloatSInt.lean`,
+  `X86Float/LeanFloatSInt.lean` and `AArch64Float/LeanFloatSInt.lean`.
+  Every statement is proved; only their placement waits.
 
 ## Notes for consumers
 
 - **Native path (milestone 18):** compiled default-environment binary32 and binary64 arithmetic now runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
-- **Core types (milestone 19), breaking:** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Their values are unchanged, and x86 and A64 API names and results are unchanged. The `X86Float` aliases of core names are gone: write `IEEEFloat.Format`, `IEEEFloat.Bits`, `IEEEFloat.round`, `IEEEFloat.C.fmin` and so on (or `open IEEEFloat`), and call x86 methods on core types by name (`X86Float.Spec.Cmp.rflags c` for `c.rflags`, `X86Float.Flags.toNat fl` for `fl.toNat`). The `X86Float` modules that only re-exported a core module are gone too (import `IEEEFloat.Format`, `IEEEFloat.Literal.Parse`, …). Proofs that unfolded `decode` or `encode` to fields should rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`; `decode_def` is removed. `IEEEFloat.Core.Unpack` is gone: its names are in `IEEEFloat.Format`, `IEEEFloat.Spec.Value` and `IEEEFloat.Core.Round`. `docs/migration/m19-removed-names.tsv` lists every name of `main` that was removed, renamed or given a new statement, with its replacement; `scripts/check-migration-table.sh` checks that each listed name exists on `main`, that each replacement resolves on this branch, and that the imports suggested for each removed module compile. Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
+- **Core types (milestone 19), breaking:** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Their values are unchanged, and x86 and A64 API names and results are unchanged. The `X86Float` aliases of core names are gone: write `IEEEFloat.Format`, `IEEEFloat.Bits`, `IEEEFloat.round`, `IEEEFloat.C.fmin` and so on (or `open IEEEFloat`), and call x86 methods on core types by name (`X86Float.Spec.Cmp.rflags c` for `c.rflags`, `X86Float.Flags.toNat fl` for `fl.toNat`). The `X86Float` modules that only re-exported a core module are gone too (import `IEEEFloat.Format`, `IEEEFloat.Literal.Parse`, …). Proofs that unfolded `decode` or `encode` to fields should rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`; `decode_def` is removed. `IEEEFloat.Core.Unpack` is gone: its names are in `IEEEFloat.Format`, `IEEEFloat.Spec.Value` and `IEEEFloat.Core.Round`. `docs/migration/m19-removed-names.tsv` lists every public name of `main` before milestone 19 (bf425c9) that was removed, renamed or given a new statement, with its replacement; `scripts/check-migration-table.sh` checks that each listed name exists at bf425c9, that each replacement resolves from milestone 19 on, and that the imports suggested for each removed module compile. Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
 - **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). No tags before then.
 - **A64 FPSR after a trap:** `Outcome.Permitted` deliberately allows trapped flags to remain set in FPSR (decision 23; see `docs/SPEC.md`). Don't rely on them being clear.
 - **Renamed:** (PLAN.md too) the repository is now `kim-em/lean-hardware-float` (GitHub redirects the old URL), and the Lake package is `hardwarefloat` (was `x86float`). The module names (`IEEEFloat`, `X86Float`, `AArch64Float`) are unchanged. When you bump to a commit after the rename, point the URL at `https://github.com/kim-em/lean-hardware-float`, but keep the requirement *named* `x86float` as long as anything else in your dependency graph (for example Kraken) still requires it as `x86float`. Lake accepts the old name. If two names are required, Lake installs two copies and fails on duplicate modules. Switch every path to `require hardwarefloat` together, then regenerate `lake-manifest.json`.
@@ -728,5 +797,6 @@ Non-module files may import it as before.
   against the target-independent reference are
   `IEEEFloat.C.BinOp.permitted_iff_ref` and the other `…permitted_iff_ref`.
 - DAZ and FTZ stay in `X86Float.Env`/`EnvOps` with the same API;
-  `x86Policy` has no flushing. AArch64's FZ/FZ16/DN will be a policy
-  computed from FPCR (`docs/SPEC.md` §16).
+  `x86Policy` has no flushing. AArch64's `FZ`, `FZ16` and `DN` are part of
+  the policy `aarch64Policy env`, computed from the FPCR (`docs/SPEC.md`
+  §16 and §18).

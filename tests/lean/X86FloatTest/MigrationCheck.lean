@@ -9,10 +9,10 @@ import Lean
 
 Run by `scripts/check-migration-table.sh` as
 `lake env lean --run MigrationCheck.lean MODE TABLE` against a built checkout.
-`old` (on `origin/main`): every name of the first column resolves after
+`old` (on `main` before milestone 19, commit bf425c9): every name of the first column resolves after
 `import IEEEFloat X86Float AArch64Float`, as `#check @n` would resolve it
 (aliases and equation lemmas generated on demand included), and every removed
-module exists.  `new` (on the branch): every replacement name of the third
+module exists.  `new` (on milestone 19 or later): every replacement name of the third
 column resolves, and no removed name does unless the table says it was kept
 with a changed statement.  Module replacements are checked by the shell
 script, which compiles their imports.

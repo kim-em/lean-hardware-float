@@ -9,23 +9,46 @@ executable reference and fast implementations proved equal to it, the theory
 consumers need, and a C11 Annex F view.  See [`PLAN.md`](PLAN.md) for the
 full design and [`STATUS.md`](STATUS.md) for progress.
 
-**A guided tour**, with live Lean: the same computation on x86 and AArch64
-and where they differ bit for bit, theorems, literals, testing and axioms:
-<https://kim-em.github.io/lean-hardware-float/>.
+A guided tour with live Lean is at
+<https://kim-em.github.io/lean-hardware-float/>. It runs the same
+computations on x86 and AArch64 and shows where they differ bit for bit.
+It also covers the main theorems, C literals, Lean's own `Float`,
+performance and testing.
 
-It is intended as the floating-point layer of an x86-64 instruction
-semantics (such as Kraken's) and of a C semantics, sharing one toolchain.
+It is meant to be the floating-point layer of x86-64 and AArch64
+instruction semantics, such as Kraken's, and of a C semantics. On x86-64,
+`addsd` and its relatives are these functions; on AArch64, `fadd` and its
+relatives are. The library also relates Lean core's own `Float` and
+`Float32` to both architectures, comparing results after mapping every NaN
+to the canonical one (`docs/SPEC.md` §21). In compiled code, binary32 and
+binary64 arithmetic in the default environment runs on the host FPU
+through core's `Float`, behind proved `@[csimp]` lemmas that give the same
+bits (§22).
 
 ## Toolchain
 
-`leanprover/lean4:v4.37.0-rc2` (see `lean-toolchain`), shared with
-`lean-c-frontend`, `lean-x86-64-asm`, `lean-verified-c-compiler` and Kraken.
-Dependencies: Lean core and `Std` only.
+`leanprover/lean4:v4.37.0-rc2` (see `lean-toolchain`). This is the common
+toolchain of `lean-c-frontend`, `lean-verified-asm`,
+`lean-verified-c-compiler` and Kraken (taken from the `bump/v4.37.0-rc2`
+branch of `kim-em/kraken` until upstream Kraken moves), so all of them
+build together. CI also builds the library on the latest stable Lean,
+currently v4.36.0. Dependencies: Lean core and `Std` only.
 
 ## Using the library
 
-Add it as a Lake dependency (`require hardwarefloat from git
-"https://github.com/kim-em/lean-hardware-float" @ "<commit>"`) and `import X86Float`.
+Add it as a Lake dependency:
+
+```toml
+[[require]]
+name = "hardwarefloat"
+git = "https://github.com/kim-em/lean-hardware-float"
+rev = "<commit>"
+```
+
+Then `import X86Float` for x86-64, `import AArch64Float` for AArch64, or
+`import IEEEFloat` for the architecture-neutral core alone. Names in the
+core are `IEEEFloat.*` (`IEEEFloat.Format`, `IEEEFloat.round`, …), and
+the architecture layers are `X86Float.*` and `AArch64Float.*`.
 The library uses the Lean module system with `@[expose]` definitions, so it
 can be imported from both `module` files and ordinary files. In a `module`,
 use `public import X86Float`, and add `meta import X86Float` to `#eval` or
@@ -65,7 +88,7 @@ The package has three libraries:
 |---|---|
 | `IEEEFloat` | architecture-neutral IEEE 754 binary arithmetic: formats, encodings, rounding (generic in the tininess rule), the operations generic in an architecture `Policy`, literals and printing, and the theory that does not depend on an architecture |
 | `X86Float` | x86-64 SSE: `x86Policy`, the specification, reference and fast implementations, MXCSR, the API and the C view; `import X86Float` also imports the `IEEEFloat` modules it is built on, whose names stay `IEEEFloat.*` |
-| `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64`, defined as the specification and run through proved `@[csimp]` lemmas by the fast implementation `AArch64Float.Fast` (the core's `UInt64` kernels at the A64 policy, proved equal to the reference implementation `AArch64Float.Ref` and so to the specification); the A64 theory (comparisons and `NZCV`, saturating float-to-integer, special-value class tables, identities) |
+| `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64`, defined as the specification and run through proved `@[csimp]` lemmas by the fast implementation `AArch64Float.Fast` (the core's `UInt64` kernels at the A64 policy, proved equal to the reference implementation `AArch64Float.Ref` and so to the specification); the A64 theory (comparisons and `NZCV`, saturating float-to-integer, special-value class tables, identities, the FPCR environment theorems); the C view `AArch64Float.C` and its consumer facts |
 
 The layers of `X86Float`:
 
@@ -75,18 +98,24 @@ The layers of `X86Float`:
 | API | `X86Float/API.lean`, `APIEnv.lean`, `APIHalf.lean` | `F32`/`F64` (and `F16`/`BF16`) on `BitVec`, defined as the specification |
 | Reference and fast implementations | `X86Float/Ref/`, `X86Float/Fast/` | proved equal to the specification; the API runs the fast code through proved `@[csimp]` lemmas |
 | Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
-| Literals and printing | `X86Float/Literal/` | C11 floating constants (proved parser and exact conversion), hex and shortest decimal printing |
+| Literals and printing | `IEEEFloat/Literal/`, `X86Float/Literal/` | C11 floating constants (proved parser and exact conversion), hex and shortest decimal printing; the x86 layer adds the `F32`/`F64` entry points and the Clinger fast path |
 | C view | `X86Float/C.lean` | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |
-| Theory and consumer facts | `X86Float/Theory/`, `X86Float/Consumer/` | characterisation, exactness, scaling, double rounding, class tables, consumer instruction sequences |
+| Theory and consumer facts | `IEEEFloat/Theory/`, `X86Float/Theory/`, `X86Float/Consumer/` | characterisation, exactness, scaling, double rounding, class tables, consumer instruction sequences |
+| Lean core `Float` | `IEEEFloat/Core/`, `X86Float/LeanFloat*.lean` | theorems relating core's `Float` and `Float32` to the specification and the API |
+| Native path | `X86Float/Native.lean` | the default-environment binary32 and binary64 arithmetic and integer conversions compiled to core's `Float` operations |
 
-The AArch64 specification follows the Arm ARM (DDI 0487) pseudocode; its
-rules and bit examples are in `docs/SPEC.md` §18, and its C view
-(`AArch64Float.C`: the C operations as single A64 instructions, proved to
-give results the core C contract permits, and the consumer facts of
-`AArch64Float.Consumer`) in §19, and the FPCR interactions of `bfcvt`
-(`AArch64Float/Theory/BFCvt.lean`) in §20.  The x86 specification follows the Intel SDM throughout, including FMA
-`0 × ∞ + qNaN` (the quiet NaN `z`, no invalid; Vol. 1 Table 14-17), where
-AMD Zen 4 hardware agrees.
+The AArch64 specification follows the Arm ARM (DDI 0487) pseudocode. Its
+rules and bit examples are in `docs/SPEC.md` §18. Its C view
+(`AArch64Float.C`) implements each C operation as a single A64
+instruction and proves that the result is one the core C contract
+permits; it and the consumer facts of `AArch64Float.Consumer` are in §19.
+The FPCR interactions of `bfcvt` (`AArch64Float/Theory/BFCvt.lean`) are
+in §20. `AArch64Float/LeanFloat*.lean` and `AArch64Float/Native.lean` are
+the A64 counterparts of the core `Float` bridge and the native path.
+
+The x86 specification follows the Intel SDM throughout. That includes FMA
+`0 × ∞ + qNaN`, which returns the quiet NaN `z` and raises no invalid
+(Vol. 1 Table 14-17). AMD Zen 4 hardware agrees.
 
 ## Building and testing
 
@@ -96,9 +125,12 @@ lake test                       # unit and exhaustive tests
 ./scripts/audit.sh              # no sorry/axiom/extern/implemented_by/host floats
 make -C tests/hw                # hardware driver (x86-64 only)
 lake build hwdiff seqdiff && ./scripts/hw-tests.sh ci   # hardware differential tests
-./scripts/fault-injection.sh    # each harness must catch broken models
+./scripts/fault-injection.sh tiny-spec core-types   # named lines of tests/fault-matrix.txt; each must catch broken models
 lake exe litbench --check tests/lit-bench-baseline.txt   # literal/printing time per call
-./scripts/fetch-testfloat.sh    # Berkeley TestFloat, pinned
+make -C tests/literals && lake build littest printtest
+lake exe littest quick && lake exe printtest quick   # literals against strtod/strtof, printing against glibc
+./scripts/fetch-testfloat.sh && lake build testfloat && ./scripts/testfloat-tests.sh ci
+                                # Berkeley TestFloat, pinned: the x86 and A64 forms
 make -C tests/half && lake build halftest && ./scripts/half-tests.sh ci
                                 # binary16/bfloat16 against the tests/half oracle
 ./scripts/half-tests.sh sweep f16 add rne   # one exhaustive 2^32 sweep

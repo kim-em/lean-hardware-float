@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Check docs/migration/m19-removed-names.tsv, the milestone 19 migration table.
 # Usage: scripts/check-migration-table.sh MAIN_DIR
-# MAIN_DIR is a built checkout of origin/main (for example
-#   git archive origin/main | tar -x -C /tmp/main && (cd /tmp/main && lake build)).
-#  * on origin/main, every name in the first column resolves and every removed
+# MAIN_DIR is a built checkout of main before milestone 19, commit bf425c9
+#   (for example git archive bf425c9 | tar -x -C /tmp/main && (cd /tmp/main && lake build)).
+#  * there, every name in the first column resolves and every removed
 #    module exists;
 #  * on this checkout (built), every replacement name resolves, no removed
 #    name still resolves, and the imports suggested for each removed module
