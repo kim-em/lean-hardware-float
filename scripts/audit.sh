@@ -42,7 +42,10 @@ hostfloat='\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
 # The core-float bridge (milestone 17) states theorems about `Float` and
 # `Float32`; only its modules may mention them (the Lean-level audit checks
 # that no implementation declaration reaches them).
-bridge='^(IEEEFloat/Core/[^:]*|X86Float/LeanFloat(SInt)?\.lean|AArch64Float/LeanFloat(SInt)?\.lean):'
+# The native path (milestone 18) runs core's operations in its entry points
+# (`X86Float/Native.lean`, `AArch64Float/Native.lean`); the Lean-level audit and
+# the compiled call-graph check below confine host floats to them.
+bridge='^(IEEEFloat/Core/[^:]*|X86Float/LeanFloat(SInt)?\.lean|AArch64Float/LeanFloat(SInt)?\.lean|X86Float/Native\.lean|AArch64Float/Native\.lean):'
 if { grep -rnE "$forbidden" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean'
      grep -rnE "$hostfloat" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean' | grep -vE "$bridge"
      true
@@ -54,7 +57,13 @@ lake exe audit || status=1
 # the check of compiler substitutions rejects a scoped `@[csimp]` into the bridge
 lake build X86FloatTest.AuditCsimpFixture >/dev/null
 lake env lean --run tests/lean/X86FloatTest/AuditCsimpCheck.lean || status=1
-lake build X86Float >/dev/null
+# the compiled call graph (after `@[csimp]` substitution) reaches host floats
+# only through the native entry points, which run only the allowed core
+# operations; downstream calls reach the entry points; and the check reports
+# the leaks of its negative fixture
+lake build X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheckFixture >/dev/null
+lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean || status=1
+lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean fixture || status=1
 lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-pre-split.txt || status=1
 # the compiled AArch64 C view reaches the reference (or fast) implementation
 # through the API's `@[csimp]` hooks, never the specification
