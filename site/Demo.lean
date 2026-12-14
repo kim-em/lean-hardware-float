@@ -479,14 +479,15 @@ midpoint takes about 110 µs. Shortest printing takes about 165 µs.
 tag := "core-float"
 %%%
 
-Lean core defines {name}`Float` and {name}`Float32` through a logical model,
-{name}`Float.Model`. The model rounds to nearest, ties to even, and has a
-single canonical NaN. The library relates core's operations to the x86 and
+Lean core defines {name}`Float` and {name}`Float32` through logical models,
+{name}`Float.Model` and {name}`Float32.Model`. The models round to nearest, ties to even, and has a
+single canonical NaN each. The library relates core's operations to the x86 and
 A64 specifications at their default control registers. Arithmetic, square root, `fma`, negation and
 absolute value agree once every NaN is replaced by the canonical NaN.
 {name IEEEFloat.Core.canon}`Core.canon` does that replacement. Comparisons
-and classification agree exactly. Conversions to integers match A64 on
-every input, and x86 when the result is in range.
+and classification agree exactly. Conversions to 32- and 64-bit integers match A64 on
+every input, and x86 when the result is in range. The narrower ones
+saturate, as the specification's saturating conversion does.
 {name}`IEEEFloat.Core.float64_ofScientific` proves that
 {name}`Float.ofScientific`, which Lean uses for decimal literals, is the
 library's correctly rounded decimal conversion.
