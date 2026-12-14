@@ -1132,11 +1132,10 @@ This project is four repositories, each built by its own agent running
 `/goal PLAN.md`, all at the same time:
 - `kim-em/lean-hardware-float` (formerly `kim-em/lean-x86-float`, which the other plans may still use; GitHub redirects it, and either name refers to this repository in `Waiting on` entries and `[from …]` issue titles);
 - `kim-em/lean-c-frontend`;
-- `kim-em/lean-verified-asm` (formerly `kim-em/lean-x86-64-asm`, which the other plans may still use; either name refers to this repository in `Waiting on` entries and `[from …]` issue titles);
+- `kim-em/lean-verified-asm`;
 - `kim-em/lean-verified-c-compiler`.
 
-This section is identical in all four plans. The copies are synchronised
-through `cross-repo` issues, so a rename may reach them at different times.
+This section is identical in all four plans.
 
 **Ownership.**
 - Each agent owns only its own repository. Never push to, open PRs
@@ -1218,9 +1217,7 @@ requests.
 |---|---|
 | `lean-hardware-float`, all | nothing |
 | `lean-c-frontend` 1 | nothing |
-| `lean-c-frontend` 2 (integration gate) | `lean-verified-c-compiler` 1 |
-| `lean-c-frontend` 4 | `lean-hardware-float` 6 and 7 (literals, C view). A temporary stand-in is allowed until then |
-| `lean-c-frontend` 9, 10 (tests through the core) | `lean-verified-asm` 10, 11, and the matching `lean-verified-c-compiler` slices |
+| `lean-c-frontend` 4 | nothing: a stand-in for `lean-hardware-float` 6 and 7 (literals, C view) is used until they exist, and replaced when they land |
 | `lean-verified-asm` 1 | the Kraken branch |
 | `lean-verified-asm` 2 (integration gate) | `lean-verified-c-compiler` 1 |
 | `lean-verified-asm` 3 (SSE instructions) | `lean-hardware-float` 3, and 7 for the C view |
@@ -1228,11 +1225,16 @@ requests.
 | `lean-verified-c-compiler` 2 | the Kraken branch |
 | `lean-verified-c-compiler` 3 | `lean-c-frontend` 5 and 6, and `lean-verified-asm` 3–5 |
 | `lean-verified-c-compiler` floats slice | `lean-hardware-float` 7 |
+| `lean-verified-c-compiler` complex slice | the complex AST, layout and interpreter of `lean-c-frontend` 14, published on its `main`; the agreed complex entry in `docs/PROFILE.md`; the floats and varargs slices; `lean-verified-asm` 5 (the shared SysV classifier) and 8 (the proofs of its varargs prologue), unless the core proves those itself |
 | `lean-verified-c-compiler` 6 (PIE, PIC) | `lean-verified-asm` 4 and 6 |
 | `lean-verified-c-compiler` 9 (VLAs, TLS, atomics, inline asm) | `lean-c-frontend` 9, 10 and 13, and `lean-verified-asm` 10 and 11 |
 
-`lean-verified-c-compiler` milestone 1 unblocks two integration gates, so
-it goes first. `lean-hardware-float` milestones 3, 6 and 7 unblock the most
+`lean-verified-c-compiler` milestone 1 unblocks `lean-verified-asm`'s
+integration gate, so it goes first. End-to-end tests of
+`lean-c-frontend`'s features belong to `lean-verified-c-compiler`'s
+milestones: no
+`lean-c-frontend` milestone waits for another repository.
+`lean-hardware-float` milestones 3, 6 and 7 unblock the most
 work in other repositories, so they take priority within its plan.
 
 ## Milestones
