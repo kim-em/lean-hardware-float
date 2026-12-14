@@ -180,30 +180,6 @@ def encode {f : Format} : Value f → Bits f
   | .inf s => Bits.ofFields s f.maxBExp 0
   | .nan s m => Bits.ofFields s f.maxBExp m
 
-namespace Bits
-
-variable {f : Format}
-
-def cls (b : Bits f) : FpClass := (decode b).cls
-def isNaN (b : Bits f) : Bool := (decode b).isNaN
-def isSNaN (b : Bits f) : Bool := (decode b).isSNaN
-def isQNaN (b : Bits f) : Bool := (decode b).isQNaN
-def isInf (b : Bits f) : Bool := (decode b).isInf
-def isZero (b : Bits f) : Bool := (decode b).isZero
-def isSubnormal (b : Bits f) : Bool := (decode b).isSubnormal
-def isFinite (b : Bits f) : Bool := (decode b).isFinite
-def toRat? (b : Bits f) : Option Rat := (decode b).toRat?
-
-/-- The quiet-bit mask. -/
-def quietMask (f : Format) : Bits f := BitVec.ofNat f.width (Value.quietBit f)
-
-/-- The sign-bit mask. -/
-def signMask (f : Format) : Bits f := BitVec.ofNat f.width (2 ^ (f.e + f.fracBits))
-
-/-- Set the quiet bit (used when an SNaN is propagated). -/
-def quiet (b : Bits f) : Bits f := b ||| quietMask f
-
-end Bits
 
 namespace Core
 
@@ -222,10 +198,6 @@ def ofValue : Value f → UnpackedFloat
     if h : (Value.finite s be m : Value f).sig = 0 then .zero (sgn s)
     else .finite (sgn s) (Value.finite s be m : Value f).sig (Value.finite s be m : Value f).qexp
       (Nat.pos_of_ne_zero h)
-
-/-- Core's canonical NaN for every NaN encoding, every other encoding unchanged. -/
-def canon (b : Bits f) : Bits f :=
-  if b.isNaN then encode (Value.nan false (Value.quietBit f)) else b
 
 /-! ### `decode` is the field reading -/
 
@@ -328,5 +300,56 @@ theorem decode_def {f : Format} (b : Bits f) : decode b =
     · by_cases h1 : b.bexp = f.maxBExp
       · rw [ite_eq_left h1, ite_eq_left h1, ite_eq_left (hn' h1)]
       · rw [ite_eq_right h1, ite_eq_right h1]
+
+/-- The field reading of an encoding (`decode_def`), which compiled code runs
+in place of `decode` (`decode_eq_decodeFields`): the same value, without the
+round trip through core's unpacked mantissa and exponent. -/
+def decodeFields {f : Format} (b : Bits f) : Value f :=
+  if b.bexp = f.maxBExp then
+    (if b.frac = 0 then .inf b.sign else .nan b.sign b.frac)
+  else .finite b.sign b.bexp b.frac
+
+@[csimp] theorem decode_eq_decodeFields : @decode = @decodeFields := by
+  funext f b; exact decode_def b
+
+/-! ## Predicates on encodings
+
+After `decode_eq_decodeFields`, so that their compiled code runs the field
+reading. -/
+
+namespace Bits
+
+variable {f : Format}
+
+def cls (b : Bits f) : FpClass := (decode b).cls
+def isNaN (b : Bits f) : Bool := (decode b).isNaN
+def isSNaN (b : Bits f) : Bool := (decode b).isSNaN
+def isQNaN (b : Bits f) : Bool := (decode b).isQNaN
+def isInf (b : Bits f) : Bool := (decode b).isInf
+def isZero (b : Bits f) : Bool := (decode b).isZero
+def isSubnormal (b : Bits f) : Bool := (decode b).isSubnormal
+def isFinite (b : Bits f) : Bool := (decode b).isFinite
+def toRat? (b : Bits f) : Option Rat := (decode b).toRat?
+
+/-- The quiet-bit mask. -/
+def quietMask (f : Format) : Bits f := BitVec.ofNat f.width (Value.quietBit f)
+
+/-- The sign-bit mask. -/
+def signMask (f : Format) : Bits f := BitVec.ofNat f.width (2 ^ (f.e + f.fracBits))
+
+/-- Set the quiet bit (used when an SNaN is propagated). -/
+def quiet (b : Bits f) : Bits f := b ||| quietMask f
+
+end Bits
+
+namespace Core
+
+variable {f : Format}
+
+/-- Core's canonical NaN for every NaN encoding, every other encoding unchanged. -/
+def canon (b : Bits f) : Bits f :=
+  if b.isNaN then encode (Value.nan false (Value.quietBit f)) else b
+
+end Core
 
 end IEEEFloat

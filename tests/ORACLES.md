@@ -145,7 +145,10 @@ Notes:
   the compiled `decode` on every encoding of every format with `e ≤ 4` and
   `p ≤ 6`, well-formed or not, on every binary16 and bfloat16 encoding, and
   on binary32 and binary64 edges and random encodings. It checks that the
-  result is the frozen field reading, that `encode` maps it back to the bits,
+  result is the frozen field reading (compiled `decode` runs the field reading
+  `decodeFields`, through a proved `@[csimp]` lemma), that `decode`'s
+  definition, core's `unpack` read as fields, is the same on every non-NaN
+  encoding of a well-formed format, that `encode` maps it back to the bits,
   and, for a well-formed format, that `Core.ofValue` of it is core's
   `unpack` and that core's `pack` of it is the bits when they are not a NaN.
   The comparison is exact, NaN sign and payload included; core's model has

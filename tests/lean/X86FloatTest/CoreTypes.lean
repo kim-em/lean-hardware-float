@@ -18,7 +18,10 @@ on every binary16 and bfloat16 encoding, and on edge and random binary32 and
 binary64 encodings:
 
 * `decode b` is the pre-split field reading `X86Float.Legacy.Frozen.decode b`
-  (`decode_def`);
+  (`decode_def`; compiled `decode` runs the field reading `decodeFields`,
+  through `decode_eq_decodeFields`), and so is `decode`'s definition on a
+  non-NaN encoding of a well-formed format, core's `unpack` read as fields
+  (`Value.ofUnpacked`);
 * `encode (decode b) = b` (`encode_decode`);
 * for a well-formed format, `Core.ofValue (decode b)` is core's `unpack b`
   (`Core.unpack_eq`), and for a non-NaN `b`, core's `pack` of it is `b`
@@ -51,7 +54,11 @@ def checkOne (fault : FaultKind) (f : Format) (n : Nat) : Nat :=
   let ok2 := encode v == b
   let ok3 := if h : f.WF then
       haveI : f.IsWF := ⟨h⟩
-      (Core.ofValue v == Float.Model.UnpackedFloat.unpack f.toCore b) &&
+      let u := Float.Model.UnpackedFloat.unpack f.toCore b
+      (Core.ofValue v == u) &&
+        -- `decode`'s definition on a non-NaN encoding: core's `unpack`, read as fields
+        -- (compiled `decode` runs the field reading, `decode_eq_decodeFields`)
+        (b.isNaN || perturb fault (Value.ofUnpacked f u) == X86Float.Legacy.Frozen.decode b) &&
         (b.isNaN || (Float.Model.UnpackedFloat.pack f.toCore (Core.ofValue v) == b))
     else true
   if ok1 && ok2 && ok3 then 0 else 1

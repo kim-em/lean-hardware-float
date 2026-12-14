@@ -608,6 +608,8 @@ Non-module files may import it as before.
   format through core's `UnpackedFloat.unpack` (`Value.ofUnpacked`), and
   reads a format that is not well-formed field by field. Its value is the
   same on every encoding, and `decode_def` is the old field reading.
+  Compiled code runs the field reading `decodeFields` through the
+  `@[csimp]` lemma `decode_eq_decodeFields`.
   `encode` still assembles fields; on valid non-NaN values it is core's
   `pack` (`Core.pack_ofValue`). The projection `Core.ofValue`, `Core.sgn`
   and `Core.canon` moved from `IEEEFloat/Core/Unpack.lean` to
