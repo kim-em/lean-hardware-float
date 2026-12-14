@@ -628,6 +628,13 @@ Non-module files may import it as before.
   `core-types` (`nan`, `ulp`, `zerosign`). Upstream
   leanprover/lean4#17183 (`@[expose]` on `Init/Data/SInt/Float*`) is in
   neither v4.37.0-rc2 nor v4.36.0, so the three `LeanFloatSInt` files stay.
+  Benchmark: the machine was too loaded for wall-clock times, so the
+  comparison with milestone 18 is by instruction count (`perf stat`).
+  `bench 20000` runs 98977753141 instructions against 98977754685 before,
+  and the ref, spec, fast and api sections match to within 0.001%, with the
+  same checksums. The native path and the integer `@[csimp]` fast paths
+  still fire (audit `NativeCheck`, and the compiled IR calls
+  `decodeFields`).
 
 ## Waiting on
 
