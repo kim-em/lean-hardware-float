@@ -2135,8 +2135,10 @@ and `seqdiff` for the x86 unsigned conversions on their whole domain).
 (`nativePrimitives`: `ofBits`, `toBits`, `add`, `sub`, `mul`, `div`, `sqrt`
 and `fma` of `Float` and `Float32`, and the conversions between them and
 `UInt32`, `UInt64`, `Int32` and `Int64`). It also lists the approved native
-`@[csimp]` substitutions, source and target (`nativeCsimpPairs`); any other
-`@[csimp]` whose replacement reaches a host float is rejected. On kernel terms, an entry point reaches
+`@[csimp]` substitutions, source and target (`nativeCsimpPairs`). Any other
+`@[csimp]` is rejected if its replacement reaches a host float or a native
+entry point, in its kernel term or in its compiled code, following the
+replacement's own active `@[csimp]` chain. On kernel terms, an entry point reaches
 host floating point only through these, and every other declaration reaches
 it only through an entry point. On the compiled IR, which has every
 `@[csimp]` substitution applied, the walk from every compiled declaration
@@ -2145,10 +2147,17 @@ except through an entry point, and each entry point calls only the listed
 operations, directly (`X86FloatTest/NativeCheck.lean`). Each function in the
 table must be compiled as its entry point in the active `@[csimp]` map, and
 a downstream `module` (`X86FloatTest/NativeUse.lean`) must call the entry
-points. No excluded function (a name component ending in `With` or `Env`,
-or a binary16 or bfloat16 namespace) may reach an entry point, through its
-compiled code or through its active `@[csimp]` substitution; a negative
-fixture (`X86FloatTest/NativeBoundaryFixture.lean`) must be caught. Calls in
+points. No excluded function may reach an entry point. The excluded
+functions are those with a name component ending in `With` or `Env`, or
+containing `F16`: the binary16 and bfloat16 namespaces and the conversions
+to and from them, such as `F32.toBF16`. The check follows each one's
+compiled code, its active `@[csimp]` chain, and, for a definition that
+callers expand (`@[macro_inline]`, `@[inline]`, or with no compiled code of
+its own), the constants of its body under their substitutions. The compiled
+body of each entry point with a floating-point operand must branch on its
+integer NaN test before its first host float value, so a NaN operand cannot
+reach the host. A negative fixture (`X86FloatTest/NativeBoundaryFixture.lean`)
+has a probe for each of these rules, and each must be caught. Calls in
 a `module` that imports only `X86Float.Fast.C` or `AArch64Float.Csimp`
 (`X86FloatTest/NativeNarrowX86.lean`, `NativeNarrowA64.lean`) must call the
 fast implementation directly. A `scoped` or `local` `@[csimp]` stays

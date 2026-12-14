@@ -133,7 +133,10 @@ Notes:
   environment, with the compiler's sequences (`seq_u64tosd`, …) on their
   whole domain, the half with the top bit set included. The extra fault
   variant `native` flips the lowest bit of every result of the native
-  branch; matrix lines `native`, `hw-native`, `a64hw-native` and `seqdiff`.
+  branch: a floating-point result that is not a NaN, and the integer result
+  of A64 `fcvtzs`/`fcvtzu` for an operand that is not a NaN (block `native`
+  checks this on `A64.applyFault`); matrix lines `native`, `hw-native`,
+  `a64hw-native` and `seqdiff`.
 * **Tiny formats.** `lake test` compares the specification with an
   independent brute-force oracle (`tests/lean/X86FloatTest/TinyOracle.lean`)
   that rounds by searching the enumerated finite values of the format, and

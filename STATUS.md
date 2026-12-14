@@ -586,11 +586,15 @@ Non-module files may import it as before.
   Audit: it lists the entry points, the core operations they may call, and
   the approved native `@[csimp]` substitutions (source and target). It
   checks the compiled call graph after `@[csimp]`
-  (`X86FloatTest/NativeCheck.lean`), and that no `…With`, `…Env`, binary16
-  or bfloat16 function reaches an entry point through its code or its
-  active substitution. Narrow-import probes check that consumers of the
-  integer hooks alone run the fast implementation. Negative fixtures cover
-  both checks. `scoped` and `local` `@[csimp]` stay forbidden.
+  (`X86FloatTest/NativeCheck.lean`). Any other `@[csimp]` whose replacement
+  reaches a host float or an entry point, in its kernel term or its compiled
+  code, is rejected. No `…With`, `…Env`, binary16 or bfloat16 function, or
+  conversion to or from a half format, reaches an entry point through its
+  code, its active substitution, or its body where callers expand it. Each
+  entry point with a float operand branches on its NaN test before any host
+  float value. Narrow-import probes check that consumers of the integer
+  hooks alone run the fast implementation. Negative fixtures cover each
+  check. `scoped` and `local` `@[csimp]` stay forbidden.
 
 ## Waiting on
 
