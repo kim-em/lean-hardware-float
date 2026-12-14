@@ -40,17 +40,49 @@ hostfloat='\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
 # The native path (milestone 18) runs core's operations in its entry points
 # (`X86Float/Native.lean`, `AArch64Float/Native.lean`); the Lean-level audit and
 # the compiled call-graph check below confine host floats to them.
-# Core's pure model types (`Float.Model.Format`, `UnpackedFloat`, `pack`,
-# `unpack`) may be used everywhere from milestone 19 on; the Lean-level audit
-# (`isCoreModelType`) has the exact list.
-coremodel='\bFloat\.Model\.(Format|UnpackedFloat)\b[A-Za-z0-9_.]*|\bopen Float\.Model\b'
+# Core's pure model types may be used everywhere from milestone 19 on:
+# `Float.Model.Format`, `UnpackedFloat` with its constructors and `Sign`,
+# `pack`, `unpack` and their parts (the list of `isCoreModelType` in
+# tests/lean/X86FloatTest/AuditCore.lean).  The scan strips exactly those
+# names; any other `Float.Model.UnpackedFloat.*` (`add`, `round`, ...) is
+# bridge-only and reported, also when written `UnpackedFloat.*` under
+# `open Float.Model`.
+coremodelfilter() {
+  perl -pe '
+    BEGIN { $parts = qr/(?:infinity|notANumber|zero|finite|rec|casesOn|recOn|noConfusion|noConfusionType|ctorIdx|pack|unpack|packComponents|packedNaN|packedInfinity|packedZero|unpackMantissa|unpackExponent|unpackSign)/; }
+    sub okModel { my $r = shift; return $r =~ /^Format(\.|$)/ || $r eq "UnpackedFloat"
+      || $r =~ /^UnpackedFloat\.Sign(\.|$)/ || $r =~ /^UnpackedFloat\.$parts(\.|$)/; }
+    my ($loc, $src) = /^([^:]+:[0-9]+:)(.*)$/s ? ($1, $2) : ("", $_);
+    $src =~ s/\bopen Float\.Model\b//g;
+    $src =~ s{(?<![\w\x27.])Float\.Model\.([\w\x27?!]+(?:\.[\w\x27?!]+)*)}{ okModel($1) ? "" : "Float.Model.$1" }ge;
+    $src =~ s{(?<![\w\x27.])(UnpackedFloat(?:\.[\w\x27?!]+)+)}{ okModel($1) ? $1 : "Float.Model.$1" }ge;
+    $_ = $loc . $src;'
+}
 bridge='^(IEEEFloat/Core/[^:]*|X86Float/LeanFloat(SInt)?\.lean|AArch64Float/LeanFloat(SInt)?\.lean|X86Float/Native\.lean|AArch64Float/Native\.lean):'
+# host floats outside the bridge, after the pure model names are stripped
+hostscan() {
+  grep -rnHE "($hostfloat)|\bUnpackedFloat\." "$@" --include='*.lean' | grep -vE "$bridge" | coremodelfilter |
+    grep -E "^[^:]+:[0-9]+:.*($hostfloat)"
+  true
+}
 if { grep -rnE "$forbidden" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean'
-     grep -rnE "$hostfloat" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean' | grep -vE "$bridge" |
-       sed -E "s/$coremodel//g" | grep -E "^[^:]+:[0-9]+:.*($hostfloat)"
+     hostscan IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null)
      true
    } | grep -vE '^\S+:\s*--'; then
   echo "audit.sh: forbidden construct found in library sources (see above)"
+  status=1
+fi
+# the scan itself: every line of tests/audit-scan/Bad.lean is reported, no
+# line of tests/audit-scan/Good.lean is
+scanbad=$(hostscan tests/audit-scan/Bad.lean | grep -vE '^\S+:\s*--' | wc -l)
+scanwant=$(grep -cvE '^\s*(--|$|open )' tests/audit-scan/Bad.lean)
+if [ "$scanbad" != "$scanwant" ]; then
+  echo "audit.sh: the host-float scan reported $scanbad of the $scanwant lines of tests/audit-scan/Bad.lean"
+  status=1
+fi
+if [ -n "$(hostscan tests/audit-scan/Good.lean | grep -vE '^\S+:\s*--')" ]; then
+  echo "audit.sh: the host-float scan reported lines of tests/audit-scan/Good.lean:"
+  hostscan tests/audit-scan/Good.lean
   status=1
 fi
 lake exe audit || status=1

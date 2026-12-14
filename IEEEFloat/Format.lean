@@ -101,8 +101,11 @@ format to the core format with the same fields, so `f.toCore.numBits` is
 `f.width` by definition and `Bits f` is core's bit vector type
 (`numBits_toCore`).  It is injective, and its image is the core formats with
 at least two stored mantissa bits (`exists_toCore_iff`); `ofCore` is its
-inverse there.  Formats that are not well-formed have no core counterpart,
-and the library keeps them: nothing here narrows `Format`. -/
+inverse there.  `toCore` is defined only for well-formed formats (`IsWF`).
+Core can represent some formats that are not well-formed (`ofCore` sends 2
+exponent bits and 1 stored mantissa bit to `⟨2, 2⟩`), but they are outside
+the domain of `toCore`, and the library keeps them: nothing here narrows
+`Format`. -/
 
 /-- Lean core's model format of a well-formed format: `p - 1` trailing
 significand bits and `e` exponent bits. -/

@@ -162,8 +162,8 @@ its sign and its trailing significand field (quiet bit and payload), read
 from the raw bits, since core's `UnpackedFloat` has a single payload-free NaN.
 Every other encoding of a well-formed format is core's
 `Float.Model.UnpackedFloat.unpack f.toCore`, read as fields
-(`Value.ofUnpacked`).  A format that is not well-formed has no core
-counterpart and is read field by field.  On every encoding the result is
+(`Value.ofUnpacked`).  A format that is not well-formed is outside the
+domain of `toCore`, which requires `IsWF`, and is read field by field.  On every encoding the result is
 the field reading `decodeFields` (`decode_eq_decodeFields`). -/
 def decode {f : Format} (b : Bits f) : Value f :=
   if b.bexp = f.maxBExp ∧ b.frac ≠ 0 then .nan b.sign b.frac
@@ -429,8 +429,9 @@ def decodeFields {f : Format} (b : Bits f) : Value f :=
 /-- Encode a value.  On a valid value that is not a NaN, in a well-formed
 format, this is Lean core's `Float.Model.UnpackedFloat.pack f.toCore` of its
 unpacked view (`Core.packValue`).  A NaN keeps its sign and payload, which
-core's single NaN would drop, and an invalid value or a format that is not
-well-formed is assembled from its fields.  On every value the result is the
+core's single NaN would drop.  An invalid value, and any value of a format
+that is not well-formed (outside the domain of `toCore`, which requires
+`IsWF`), is assembled from its fields.  On every value the result is the
 field assembly `encodeFields` (`encode_eq_encodeFields`). -/
 def encode {f : Format} (v : Value f) : Bits f :=
   if h : f.WF ∧ v.Valid ∧ v.isNaN = false then
