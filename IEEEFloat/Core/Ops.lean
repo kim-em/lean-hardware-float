@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import IEEEFloat.Core.Round
+public import IEEEFloat.Core.Sqrt
 public import IEEEFloat.Spec.Generic
 public import IEEEFloat.Theory.PolicyBits
 
@@ -635,6 +635,64 @@ theorem div_eq (hP : P.CoreCompatible f) (a b : Bits f) :
           | (rw [rat_zero, rat_zero_div, finite_zero_rat]; exact (pack_zero_eq (f := f) _).symm)
           | (rw [rat_finite, rat_finite, ← sgn_div]
              exact (pack_div_finite (Nat.pos_of_ne_zero hsa) (Nat.pos_of_ne_zero hsb) _).symm)))
+
+theorem nan1_result (hP : P.CoreCompatible f) {a : Bits f} (hn : a.isNaN = true) :
+    ∃ r, P.nan.nan1 a = some r ∧ r.1.isNaN = true := by
+  have h := hP.nan1 a hn
+  cases hr : P.nan.nan1 a with
+  | none => rw [hr] at h; simp at h
+  | some r => rw [hr] at h; simp at h; exact ⟨r, rfl, h⟩
+
+/-- The bits of the square root under a policy without output flushing do not depend on the
+tininess rule or exact-tiny underflow. -/
+theorem sqrtPosP_fst_eq (hP : P.flushOutput f = none) (rm : RoundingMode) (x : Rat) :
+    (Spec.sqrtPosP P f rm x).1 = (Spec.sqrtPos f rm x).1 := by
+  unfold Spec.sqrtPosP
+  rw [hP]
+  simp only
+  have : (Spec.sqrtPosWith P.tininess f rm x).1 = (Spec.sqrtPos f rm x).1 := by
+    cases P.tininess <;> rfl
+  cases (P.exactTinyUnderflow && Spec.sqrtTiny P.tininess f rm x) <;> exact this
+
+theorem sqrt_eq (hP : P.CoreCompatible f) (a : Bits f) :
+    canon (Spec.sqrt P f .nearestEven a).1 =
+      pack f.toCore (UnpackedFloat.sqrt f.toCore (UnpackedFloat.unpack f.toCore a)) := by
+  rw [unpack_eq]
+  unfold Spec.sqrt Policy.unpack1
+  rw [hP.flushInput]
+  simp only
+  cases ha : a.isNaN
+  · rw [hP.lawful.nan1_none a ha]
+    simp only
+    have hva := decode_valid a
+    have hinv := canon_of_isNaN (PolicyIndependence.invalid_isNaN (f := f) hP.lawful hf.wf)
+    rcases classify ha with ⟨s, hda⟩ | ⟨s, hda⟩ | ⟨s, be, m, hda, hsa⟩
+    · rw [hda]; cases s
+      · apply canon_eq_pack
+        exact (pack_infinity_eq (f := f) false).symm
+      · rw [hinv]; rfl
+    · rw [hda]
+      simp only [isZero_zero, ite_true]
+      rw [canon_of_not_isNaN ha, ofValue_zero]
+      rw [← encode_decode a, hda]
+      exact (pack_zero_eq (f := f) s).symm
+    · rw [hda]
+      simp only [isZero_finite hsa, Bool.false_eq_true, ite_false, Value.sign]
+      rw [ofValue_finite hsa]
+      cases s
+      · simp only [Bool.false_eq_true, ite_false]
+        apply canon_eq_pack
+        rw [sqrtPosP_fst_eq hP.flushOutput, rat_finite]
+        simp only [Value.signRat, ite_false, Bool.false_eq_true, Rat.one_mul]
+        rw [hda] at hva
+        have ca := canonical hva
+        exact (pack_sqrtCore (Nat.pos_of_ne_zero hsa) ca.1 ca.2.1).symm
+      · simp only [ite_true]
+        rw [hinv]; rfl
+  · obtain ⟨r, hr, hrn⟩ := nan1_result hP ha
+    rw [hr]; simp only
+    rw [canon_of_isNaN hrn, ofValue_decode_of_isNaN ha]
+    rfl
 
 end Core
 end IEEEFloat
