@@ -157,7 +157,7 @@ def runRefA64 (cfg : RefConfig) (modelName : String) (model : AOp → Cmd → Op
     fault={cfg.fault.name} seed={cfg.seed} n={cfg.n}"
   let m : AOp → Cmd → Option Expect := fun op c =>
     let (a, b) := faultOperands cfg.fault op.name c.a c.b
-    (model op { c with a := a, b := b }).map (applyFaultE cfg.fault op c.fpcr)
+    (model op { c with a := a, b := b }).map (fun e => applyFaultE cfg.fault op c.fpcr e (some a))
   let mut perOp : Std.HashMap String RefTally := {}
   let mut reported := 0
   let mut pending : Array RefItemA := #[]

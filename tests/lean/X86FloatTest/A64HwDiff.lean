@@ -157,7 +157,7 @@ def Tally.add (s t : Tally) : Tally :=
 /-- The model's expectation under fault `k`. -/
 def faulted (k : FaultKind) (m : AOp → Cmd → Option Expect) (op : AOp) (c : Cmd) : Option Expect :=
   let (a, b) := faultOperands k op.name c.a c.b
-  (m op { c with a := a, b := b }).map (applyFaultE k op c.fpcr)
+  (m op { c with a := a, b := b }).map (fun e => applyFaultE k op c.fpcr e (some a))
 
 /-- Run one op in one setting (`extra` commands included).  `traps`: the
 trap enables that stick on this machine; `noFp16`: the CPU reports no

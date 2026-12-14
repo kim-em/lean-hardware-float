@@ -257,12 +257,13 @@ def katCmds (op : AOp) : Array Cmd :=
 /-- A fault variant applied to an expectation (`swap` is applied to the
 operands, by `faultOperands`).  A missing FPSR (the host model) stays
 missing; a trap is left alone. -/
-def applyFaultE (k : FaultKind) (op : AOp) (fpcr : Nat) (e : Expect) : Expect :=
+def applyFaultE (k : FaultKind) (op : AOp) (fpcr : Nat) (e : Expect) (a : Option Nat := none) :
+    Expect :=
   if e.trap then e else
   match e.result with
   | none => e
   | some r =>
-    match applyFault k op.name fpcr (.ok r (e.fpsr.getD 0)) with
+    match applyFault k op.name fpcr (.ok r (e.fpsr.getD 0)) a with
     | .ok r' s' => { e with result := some r', fpsr := e.fpsr.map fun _ => s' }
     | .trap .. => e
 

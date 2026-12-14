@@ -181,8 +181,12 @@ operands, by `faultOperands`).  `ulp` adds one to a finite nonzero
 floating-point result or to an integer result (not to `NZCV`, an infinity
 or a NaN); `nan` changes the payload of a NaN result and keeps it a NaN
 (an alternative half result has no NaN); `zerosign` flips the sign of a
-zero floating-point result; `flag` flips `IXC`. -/
-def applyFault (k : FaultKind) (op : String) (fpcr : Nat) (r : Reply) : Reply :=
+zero floating-point result; `flag` flips `IXC`.  `native` flips the lowest
+bit of a result of the native path (milestone 18): a floating-point result
+that is not a NaN, and the integer result of `fcvtzs`/`fcvtzu` for an
+operand `a` that is not a NaN (every integer result when `a` is not given). -/
+def applyFault (k : FaultKind) (op : String) (fpcr : Nat) (r : Reply) (a : Option Nat := none) :
+    Reply :=
   match k, r, dest op fpcr with
   | .ulp, .ok x s, .int => .ok (x + 1) s
   | .ulp, .ok x s, .float e fb ahp =>
@@ -202,6 +206,15 @@ def applyFault (k : FaultKind) (op : String) (fpcr : Nat) (r : Reply) : Reply :=
   -- the native path: a result that is not a NaN
   | .native, .ok x s, .float e fb false =>
     if x / 2 ^ fb % 2 ^ e == 2 ^ e - 1 && x % 2 ^ fb != 0 then .ok x s else .ok (x ^^^ 1) s
+  | .native, .ok x s, .int =>
+    if !(op.startsWith "fcvtzs_" || op.startsWith "fcvtzu_") then .ok x s else
+    -- the operand's format is the first letter after the underscore
+    let src : Option (Nat × Nat) := match (op.toList.drop 7).head? with
+      | some 'h' => some (5, 10) | some 's' => some (8, 23) | some 'd' => some (11, 52) | _ => none
+    let isNaN := match a, src with
+      | some a, some (e, fb) => a / 2 ^ fb % 2 ^ e == 2 ^ e - 1 && a % 2 ^ fb != 0
+      | _, _ => false
+    if isNaN then .ok x s else .ok (x ^^^ 1) s
   | _, r, _ => r
 
 def checkKat (fault : FaultKind := .none) (quiet : Bool := false) : IO (Nat × Nat) := do

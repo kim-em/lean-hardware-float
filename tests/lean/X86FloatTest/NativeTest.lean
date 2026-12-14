@@ -6,6 +6,7 @@ import X86Float
 import AArch64Float
 import X86FloatTest.Rng
 import X86FloatTest.Fault
+import X86FloatTest.A64Kat
 
 /-!
 # The native path against the integer implementation (block `native`)
@@ -447,6 +448,24 @@ def check (fault : FaultKind) (nRand : Nat := 20000) : IO (Nat × Nat) := do
       bad := bad + 1
     IO.println s!"  {op.name}: {nNative} native, {nFallback} {if op.toInt then "NaN operands" else "NaN results"}, {bad} failures"
     failures := failures + bad
+  -- the `native` fault reaches the A64 conversions to integers in the hardware
+  -- comparison (`A64.applyFault`, used by `a64hwdiff`): it changes the integer
+  -- result for an operand that is not a NaN and leaves it for a NaN operand
+  let mut faultBad := 0
+  for (src, one, nan) in [("d", 0x3FF0000000000000, 0x7FF8000000000000), ("s", 0x3F800000, 0x7FC00000)] do
+    for mn in ["fcvtzs", "fcvtzu"] do
+      for dst in ["w", "x"] do
+        let op := s!"{mn}_{src}2{dst}"
+        for (a, isNaN) in [(one, false), (nan, true)] do
+          checked := checked + 1
+          let changed := match A64.applyFault .native op 0 (.ok 1 0) (some a) with
+            | .ok x _ => x != 1
+            | _ => true
+          if changed == isNaN then
+            faultBad := faultBad + 1
+            IO.println s!"  FAIL fault native on {op} {hex a}: result changed {changed}"
+  IO.println s!"  fault native on the A64 conversions to integers: {faultBad} failures"
+  failures := failures + faultBad
   return (checked, failures)
 
 end X86FloatTest.NativeTest
