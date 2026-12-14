@@ -42,7 +42,7 @@ theorem rat_eq_sint (v : Value f) : v.rat = (sint f v : Rat) * 2 ^ v.qexp := by
   rw [rat_eq]; unfold sint; cases v.sign <;> simp [Value.signRat, Rat.intCast_natCast] <;> grind
 
 theorem decode_sign (a : Bits f) : (decode a).sign = a.sign := by
-  unfold decode; split
+  simp only [decode_def]; split
   · split <;> rfl
   · rfl
 

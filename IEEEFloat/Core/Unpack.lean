@@ -51,7 +51,7 @@ theorem unpack_eq (b : Bits f) : UnpackedFloat.unpack f.toCore b = ofValue (deco
     rw [← BitVec.toNat_inj, hE]; simp
   have eM : (unpackMantissa (spec := f.toCore) b = 0#_) ↔ b.frac = 0 := by
     rw [← BitVec.toNat_inj, hM]; simp
-  unfold UnpackedFloat.unpack decode
+  unfold UnpackedFloat.unpack; rw [decode_def]
   simp only [hS]
   by_cases h1 : b.bexp = f.maxBExp
   · rw [ite_eq_left (eE.2 h1), ite_eq_left h1]

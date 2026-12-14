@@ -37,25 +37,14 @@ namespace X86FloatTest.CoreTypes
 
 open IEEEFloat
 
-/-! `decode`'s equation lemmas keep their pre-milestone-19 statements (the
-field reading), under the `IEEEFloat` names and the `X86Float` aliases, and
-`unfold`, `rw` and `simp` use them. -/
-
-section Equations
-/-- The field reading, spelled out. -/
-abbrev fields {f : Format} (b : Bits f) : Value f :=
-  if b.bexp = f.maxBExp then
-    (if b.frac = 0 then .inf b.sign else .nan b.sign b.frac)
-  else .finite b.sign b.bexp b.frac
-variable {f : Format} (b : Bits f)
-example : decode b = fields b := decode.eq_1 b
-example : decode b = fields b := decode.eq_def b
-example : decode b = fields b := X86Float.decode.eq_1 b
-example : @decode = fun {f} (b : Bits f) => fields b := decode.eq_unfold
-example : decode b = fields b := by unfold decode; rfl
-example : decode b = fields b := by rw [decode]
-example : decode b = fields b := by simp only [decode]
-end Equations
+/-! The kernel evaluates `decode` through core's `unpack` and core's `pack`
+directly (compiled code runs the field readings): on every encoding of
+`⟨3, 3⟩`, decoding then encoding is the identity, and core's `pack` of the
+unpacked view of every non-NaN encoding is the encoding (`Core.pack_ofValue`). -/
+example : ∀ b : Bits Format.tiny33, encode (decode b) = b := by decide +kernel
+example : ∀ b : Bits Format.tiny33, b.isNaN = false →
+    (Float.Model.UnpackedFloat.pack Format.tiny33.toCore (Core.ofValue (decode b))).toNat = b.toNat := by
+  decide +kernel
 
 /-- The fault on a decoded value. -/
 def perturb {f : Format} (fault : FaultKind) : Value f → Value f

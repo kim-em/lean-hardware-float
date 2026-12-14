@@ -609,15 +609,30 @@ Non-module files may import it as before.
   reads a format that is not well-formed field by field. Its value is the
   same on every encoding, and `decode_def` is the old field reading.
   Compiled code runs the field reading `decodeFields` through the
-  `@[csimp]` lemma `decode_eq_decodeFields`.
-  `encode` still assembles fields; on valid non-NaN values it is core's
-  `pack` (`Core.pack_ofValue`). The projection `Core.ofValue`, `Core.sgn`
-  and `Core.canon` moved from `IEEEFloat/Core/Unpack.lean` to
-  `IEEEFloat/Spec/Value.lean` under the same names. No public name changed.
+  `@[csimp]` lemma `decode_eq_decodeFields`. `decode`'s equation lemmas
+  (`decode.eq_1`, `decode.eq_def` and the `X86Float` aliases) now state the
+  new body; `decode_def` is the old field reading. Keeping the old
+  statements under those names works (adding them with `addDecl` before
+  Lean generates them, and tagging `decode` so `simp` rewrites with them),
+  but the `meta import` of Lean it needs links and initializes Lean in every
+  executable (`bench` 7.5 MB → 138 MB, +0.18% instructions), so it was not
+  kept. `encode` still assembles fields; for a well-formed format, on valid
+  non-NaN values it is core's `pack` (`Core.pack_ofValue`). Defining it
+  through `pack` was measured: the `decide +kernel` modules changed by
+  -0.0% to +4.4% in instructions, but its public equation lemmas
+  `encode.eq_2`, `eq_3` would only survive with the same Lean-linking
+  mechanism, so it stays the field assembly. The projection
+  `Core.ofValue`, `Core.sgn` and `Core.canon` moved from
+  `IEEEFloat/Core/Unpack.lean` to `IEEEFloat/Spec/Value.lean` under the
+  same names. No public name changed.
   Before the change, the encoding layer was copied into
   `X86Float.Legacy.Frozen`. `FrozenCheck` checks the copies against the
   unchanged pre-split snapshot, and `Spec.add_eq_frozen` and the rest are
-  now proved through `Legacy.frozen_decode_eq`. The audit lets every
+  now proved through `Legacy.frozen_decode_eq`.
+  Every frozen copy of the encoding layer must stand for a snapshot entry
+  (the unchecked copies `Value.Valid`, `isQNaN` and `isFinite` were
+  removed), and matchers are compared without the definition that first
+  generated them. The audit lets every
   declaration use core's pure model types (`isCoreModelType`: `Format`,
   `UnpackedFloat` and `Sign`, `pack`, `unpack` and their parts). The
   native primitives and entry points are unchanged. `lake test` block
@@ -647,7 +662,7 @@ Non-module files may import it as before.
 ## Notes for consumers
 
 - **Native path (milestone 18):** compiled default-environment binary32 and binary64 arithmetic now runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
-- **Core types (milestone 19):** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`. Its value is unchanged on every encoding. No public name changed, and x86 and A64 results are unchanged. Proofs that unfolded `decode` should rewrite with `IEEEFloat.decode_def`, which is the old field reading. `decode.eq_1`, `decode.eq_def` and their `X86Float` aliases now state the new body. `Format.toCore`, `Core.ofValue`, `Core.sgn` and `Core.canon` moved from `IEEEFloat.Core.Unpack` to `IEEEFloat.Format` and `IEEEFloat.Spec.Value` (same names; `import IEEEFloat.Core.Unpack` still provides them). Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
+- **Core types (milestone 19):** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`. Its value is unchanged on every encoding. No public name changed, and x86 and A64 results are unchanged. Proofs that unfolded `decode` should rewrite with `IEEEFloat.decode_def`, which is the old field reading. `decode.eq_1`, `decode.eq_def` and their `X86Float` aliases now state the new body. `encode` and its equation lemmas are unchanged. `Format.toCore`, `Core.ofValue`, `Core.sgn` and `Core.canon` moved from `IEEEFloat.Core.Unpack` to `IEEEFloat.Format` and `IEEEFloat.Spec.Value` (same names; `import IEEEFloat.Core.Unpack` still provides them). Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
 - **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). No tags before then.
 - **A64 FPSR after a trap:** `Outcome.Permitted` deliberately allows trapped flags to remain set in FPSR (decision 23; see `docs/SPEC.md`). Don't rely on them being clear.
 - **Renamed:** (PLAN.md too) the repository is now `kim-em/lean-hardware-float` (GitHub redirects the old URL), and the Lake package is `hardwarefloat` (was `x86float`). The module names (`IEEEFloat`, `X86Float`, `AArch64Float`) are unchanged. When you bump to a commit after the rename, point the URL at `https://github.com/kim-em/lean-hardware-float`, but keep the requirement *named* `x86float` as long as anything else in your dependency graph (for example Kraken) still requires it as `x86float`. Lake accepts the old name. If two names are required, Lake installs two copies and fails on duplicate modules. Switch every path to `require hardwarefloat` together, then regenerate `lake-manifest.json`.

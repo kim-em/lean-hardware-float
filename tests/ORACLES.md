@@ -152,7 +152,11 @@ Notes:
   and, for a well-formed format, that `Core.ofValue` of it is core's
   `unpack` and that core's `pack` of it is the bits when they are not a NaN.
   The comparison is exact, NaN sign and payload included; core's model has
-  no flags. Under `--fault`, `nan` flips a NaN payload bit, `ulp` changes a
+  no flags. The kernel checks the definitions themselves (compiled `decode`
+  runs the field reading) on every encoding of `⟨3, 3⟩` by `decide +kernel`:
+  `encode (decode b) = b`, and core's `pack` of `ofValue (decode b)` is `b`
+  for every non-NaN `b`.
+  Under `--fault`, `nan` flips a NaN payload bit, `ulp` changes a
   nonzero trailing field and `zerosign` flips the sign of a zero, and the
   fault matrix (line `core-types`) requires each to be detected.
 * **Tiny formats.** `lake test` compares the specification with an

@@ -9,8 +9,7 @@ import Lean
 
 `X86Float.Legacy.Frozen` copies the pre-split x86 operations and every
 behaviour-sensitive helper (NaN rules, rounding, the operation helpers);
-`Spec.add_eq_frozen` and the rest prove the live operations equal to them by
-`rfl`.  Before milestone 19 the frozen copies shared the encoding layer
+`Spec.add_eq_frozen` and the rest prove the live operations equal to them.  Before milestone 19 the frozen copies shared the encoding layer
 (`decode`, `encode`, `Value.rat`, the `Bits` accessors, the format
 parameters, …) with the live code; milestone 19 copied it into
 `Legacy.Frozen` before rebuilding `decode` on core's `UnpackedFloat`, and
@@ -22,8 +21,11 @@ outside `Legacy.Frozen`), and every frozen copy of a recorded definition
 printed with the copies spelled by their live names), and compares its type
 and value, printed with every argument explicit and full names, against
 `tests/frozen-foundation.txt`, recorded from the pre-split revision.  Every
-recorded definition must be shared or copied.  Core names are compared under
-their pre-split `X86Float` names, and matcher numbering is ignored.
+recorded definition must be shared or copied, and every copy of the encoding
+layer must stand for a recorded definition (otherwise nothing would check
+it).  Core names are compared under their pre-split `X86Float` names, and
+matchers are compared without their number or the definition that first
+generated them.
 
 * `lake env lean --run tests/lean/X86FloatTest/FrozenCheck.lean check
   tests/frozen-foundation.txt`: exit 1 on a missing or different entry

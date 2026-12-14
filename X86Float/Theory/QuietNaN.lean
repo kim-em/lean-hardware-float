@@ -229,7 +229,7 @@ theorem convert_self (hf : f.WF) (rm : RoundingMode) {a : Bits f} (ha : a.isSNaN
     simp only [Nat.le_refl, ite_true, Nat.sub_self, Nat.pow_zero, Nat.mul_one, hfr]
     have hb := Bits.bexp_of_isNaN hn
     have hm : a.frac ≠ 0 := ((Bits.isNaN_iff a).1 hn).2
-    unfold decode
+    simp only [IEEEFloat.decode_def]
     simp [hb, hm]
 
 end Spec
