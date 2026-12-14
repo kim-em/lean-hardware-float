@@ -5,9 +5,15 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat.Theory.DoubleRounding
-public import X86Float.Theory.Characterisation
-public import X86Float.Theory.RoundBasic
-public import X86Float.Theory.RoundInterval
+public import IEEEFloat.Theory.Characterisation
+public import X86Float.Theory.Representable
+public import IEEEFloat.Theory.RoundBasic
+public import X86Float.Spec.Round
+public import X86Float.Ref.Correct
+public import IEEEFloat.Theory.RoundInterval
+public import IEEEFloat.Spec.Bijection
+public import X86Float.Spec.Value
+public import X86Float.Spec.Ops
 public import X86Float.API
 
 open IEEEFloat

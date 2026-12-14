@@ -5,7 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat.Ref.Basic
-public import X86Float.Ref.Round
+public import IEEEFloat.Ref.Round
+public import X86Float.Spec.Round
 public import X86Float.Spec.Ops
 
 open IEEEFloat

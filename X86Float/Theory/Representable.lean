@@ -5,8 +5,10 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat.Theory.Representable
-public import X86Float.Theory.Grid
-public import X86Float.Spec.Bijection
+public import IEEEFloat.Theory.Grid
+public import X86Float.Ref.Correct
+public import IEEEFloat.Spec.Bijection
+public import X86Float.Spec.Value
 
 open IEEEFloat
 

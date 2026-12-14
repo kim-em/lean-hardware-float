@@ -8,7 +8,9 @@ public import X86Float.Theory.Scaling
 public import X86Float.Theory.DoubleRounding
 public import X86Float.Theory.Compare
 public import X86Float.Theory.ToInt
-public import X86Float.Theory.Monotone
+public import IEEEFloat.Theory.Monotone
+public import IEEEFloat.Theory.Characterisation
+public import X86Float.Theory.Representable
 public import X86Float.C
 
 open IEEEFloat

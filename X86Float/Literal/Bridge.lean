@@ -5,8 +5,19 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Literal.API
-public import X86Float.Literal.ParseCorrect
-public import X86Float.Literal.Shortest
+public import IEEEFloat.Literal.ParseCorrect
+public import IEEEFloat.Literal.Parse
+public import IEEEFloat.Literal.Grammar
+public import IEEEFloat.Literal.Shortest
+public import IEEEFloat.Literal.HexPrint
+public import IEEEFloat.Literal.Digits
+public import IEEEFloat.Literal.Value
+public import X86Float.Spec.Ops
+public import IEEEFloat.Literal.Spec
+public import X86Float.Spec.Round
+public import IEEEFloat.Theory.RoundInterval
+public import IEEEFloat.Spec.Bijection
+public import X86Float.Spec.Value
 
 open IEEEFloat
 

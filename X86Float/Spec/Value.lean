@@ -5,7 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat.Spec.Value
-public import X86Float.Format
+public import IEEEFloat.Format
 
 open IEEEFloat
 

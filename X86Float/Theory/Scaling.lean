@@ -4,9 +4,12 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.Theory.Characterisation
+public import IEEEFloat.Theory.Characterisation
+public import X86Float.Theory.Representable
 public import X86Float.Theory.ClassTables
-public import X86Float.Theory.RoundBasic
+public import IEEEFloat.Theory.RoundBasic
+public import X86Float.Spec.Round
+public import X86Float.Ref.Correct
 
 open IEEEFloat
 

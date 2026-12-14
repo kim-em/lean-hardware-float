@@ -5,8 +5,12 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat.Fast.Basic
-public import X86Float.Fast.Core
-public import X86Float.Spec.Bijection
+public import IEEEFloat.Fast.Core
+public import IEEEFloat.Fast.Round
+public import X86Float.Ref.Correct
+public import IEEEFloat.Fast.Log2
+public import IEEEFloat.Spec.Bijection
+public import X86Float.Spec.Value
 public import X86Float.Spec.NaN
 
 open IEEEFloat

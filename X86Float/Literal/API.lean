@@ -4,8 +4,16 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.Literal.Parse
-public import X86Float.Literal.ConvertCorrect
+public import IEEEFloat.Literal.Parse
+public import IEEEFloat.Literal.Grammar
+public import IEEEFloat.Literal.ConvertCorrect
+public import IEEEFloat.Literal.Convert
+public import IEEEFloat.Literal.Spec
+public import X86Float.Spec.Round
+public import IEEEFloat.Literal.RoundNat
+public import IEEEFloat.Theory.RoundBasic
+public import X86Float.Ref.Correct
+public import IEEEFloat.Literal.RoundNatCorrect
 public import X86Float.Literal.Bounded
 public import X86Float.API
 

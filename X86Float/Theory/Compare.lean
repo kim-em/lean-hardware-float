@@ -5,7 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Ref.Correct
-public import X86Float.Spec.Bijection
+public import IEEEFloat.Spec.Bijection
+public import X86Float.Spec.Value
 public import IEEEFloat.Theory.Compare
 
 open IEEEFloat

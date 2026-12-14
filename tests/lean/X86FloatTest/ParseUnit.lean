@@ -1,4 +1,5 @@
-import X86Float.Literal.Parse
+import IEEEFloat.Literal.Parse
+import IEEEFloat.Literal.Grammar
 
 open IEEEFloat
 

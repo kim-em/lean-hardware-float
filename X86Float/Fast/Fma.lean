@@ -5,8 +5,10 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Fast.Mul
-public import X86Float.Fast.Classes
-public import X86Float.Fast.RtoArith
+public import X86Float.Fast.Cmp
+public import IEEEFloat.Fast.RtoArith
+public import IEEEFloat.Fast.Round
+public import X86Float.Ref.Correct
 public import X86Float.Policy
 public import IEEEFloat.Fast.Fma
 

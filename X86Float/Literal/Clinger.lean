@@ -4,7 +4,14 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.Literal.ConvertCorrect
+public import IEEEFloat.Literal.ConvertCorrect
+public import IEEEFloat.Literal.Convert
+public import IEEEFloat.Literal.Spec
+public import X86Float.Spec.Round
+public import IEEEFloat.Literal.RoundNat
+public import IEEEFloat.Theory.RoundBasic
+public import X86Float.Ref.Correct
+public import IEEEFloat.Literal.RoundNatCorrect
 public import X86Float.Fast.Csimp
 public import X86Float.Theory.ClassTables
 public import X86Float.Theory.Representable

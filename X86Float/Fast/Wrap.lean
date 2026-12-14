@@ -9,7 +9,7 @@ public import X86Float.Fast.Div
 public import X86Float.Fast.Sqrt
 public import X86Float.Fast.Mul
 public import X86Float.Fast.Special
-public import X86Float.Fast.Classes
+public import X86Float.Fast.Cmp
 
 open IEEEFloat
 

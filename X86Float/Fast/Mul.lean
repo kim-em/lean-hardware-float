@@ -5,7 +5,11 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Fast.Basic
-public import X86Float.Fast.U128
+public import IEEEFloat.Fast.U128
+public import IEEEFloat.Fast.Core
+public import IEEEFloat.Fast.Round
+public import X86Float.Ref.Correct
+public import IEEEFloat.Fast.Log2
 public import X86Float.Policy
 public import IEEEFloat.Fast.Mul
 

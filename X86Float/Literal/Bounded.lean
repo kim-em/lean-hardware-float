@@ -5,7 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat.Literal.Bounded
-public import X86Float.Literal.Parse
+public import IEEEFloat.Literal.Parse
+public import IEEEFloat.Literal.Grammar
 public import X86Float.Literal.Clinger
 
 open IEEEFloat
