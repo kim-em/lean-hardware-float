@@ -34,12 +34,18 @@ helper with the live x86 policy or the generic operations:
   `zero`, `sqrtCandidates`, `sqrtChoose`, `sqrtPos`, `truncate`, `toInt?`
   (pre-split `Spec.*`).
 
-What remains shared is the encoding layer: formats and their parameters,
-`Value`, `decode`/`encode`, `Value.rat` and the `Bits` field accessors and
-predicates.  `tests/lean/X86FloatTest/FrozenCheck.lean` (run by
-`scripts/audit.sh`) checks that every definition the frozen copies reach
-outside `Legacy.Frozen` has the type and value it had at the pre-split
-revision (`tests/frozen-foundation.txt`).
+* the encoding layer (milestone 19, copied before `decode` was rebuilt on
+  Lean core's `UnpackedFloat`): the format parameters (`Format.fracBits`,
+  `width`, `bias`, `maxBExp`, `emax`, `emin`), `Bits`, the `Bits` field
+  accessors and predicates, the `Value` functions, `Value.rat`, `decode`
+  and `encode`, under their live names inside `Frozen`.
+
+What remains shared are the types: `Format`, `Value`, `Flags`,
+`RoundingMode` and `FpClass`.  `tests/lean/X86FloatTest/FrozenCheck.lean`
+(run by `scripts/audit.sh`) checks that every definition the frozen copies
+reach outside `Legacy.Frozen`, and every frozen copy of the encoding layer,
+has the type and value it had at the pre-split revision
+(`tests/frozen-foundation.txt`).
 
 `X86Float/Spec/Ops.lean` proves each current operation, the generic
 operation at `x86Policy`, equal to both copies for every format, rounding
@@ -197,6 +203,149 @@ end Live
 /-! ## Frozen copies, sharing no helper with the live specification -/
 
 namespace Frozen
+
+/-! ## Frozen encoding layer (pre-split `X86Float/Format.lean`, `X86Float/Spec/Value.lean`)
+
+Verbatim copies of the format parameters, the `Bits` field accessors and
+predicates, the `Value` functions, `decode` and `encode` that the frozen
+operations use, so that they share no function with the live encoding
+layer (milestone 19 rebuilt `decode` on Lean core's `UnpackedFloat`).
+`Frozen.Format`, `Frozen.Value` are the shared types under a local name, so
+that dot notation in the frozen code finds these copies; the types
+themselves (`Format`, `Value`, `Flags`, `RoundingMode`, `FpClass`) are
+still shared, and `FrozenCheck` checks them and these copies against the
+pre-split snapshot. -/
+
+/-- The shared `Format` type, under a name whose namespace holds the frozen helpers. -/
+abbrev Format := IEEEFloat.Format
+/-- The shared `Value` type, under a name whose namespace holds the frozen helpers. -/
+abbrev Value (f : Format) := IEEEFloat.Value f
+
+namespace Format
+
+/-- Pre-split `Format.fracBits`. -/
+def fracBits (f : Format) : Nat := f.p - 1
+
+/-- Pre-split `Format.width`. -/
+def width (f : Format) : Nat := 1 + f.e + f.fracBits
+
+/-- Pre-split `Format.bias`. -/
+def bias (f : Format) : Nat := 2 ^ (f.e - 1) - 1
+
+/-- Pre-split `Format.maxBExp`. -/
+def maxBExp (f : Format) : Nat := 2 ^ f.e - 1
+
+/-- Pre-split `Format.emax`. -/
+def emax (f : Format) : Int := f.bias
+
+/-- Pre-split `Format.emin`. -/
+def emin (f : Format) : Int := 1 - (f.bias : Int)
+
+end Format
+
+/-- Pre-split `Bits`. -/
+abbrev Bits (f : Format) := BitVec f.width
+
+namespace Bits
+
+variable {f : Format}
+
+/-- Pre-split `Bits.sign`. -/
+def sign (b : Bits f) : Bool := b.toNat / 2 ^ (f.e + f.fracBits) % 2 == 1
+
+/-- Pre-split `Bits.bexp`. -/
+def bexp (b : Bits f) : Nat := b.toNat / 2 ^ f.fracBits % 2 ^ f.e
+
+/-- Pre-split `Bits.frac`. -/
+def frac (b : Bits f) : Nat := b.toNat % 2 ^ f.fracBits
+
+/-- Pre-split `Bits.ofFields`. -/
+def ofFields (s : Bool) (be m : Nat) : Bits f :=
+  BitVec.ofNat f.width ((if s then 2 ^ (f.e + f.fracBits) else 0) + be * 2 ^ f.fracBits + m)
+
+end Bits
+
+namespace Value
+
+variable {f : Format}
+
+/-- Pre-split `Value.Valid`. -/
+def Valid : Value f → Prop
+  | .finite _ be m => be < f.maxBExp ∧ m < 2 ^ f.fracBits
+  | .inf _ => True
+  | .nan _ m => 0 < m ∧ m < 2 ^ f.fracBits
+
+/-- Pre-split `Value.sign`. -/
+def sign : Value f → Bool
+  | .finite s _ _ => s
+  | .inf s => s
+  | .nan s _ => s
+
+/-- Pre-split `Value.quietBit`. -/
+def quietBit (f : Format) : Nat := 2 ^ (f.fracBits - 1)
+
+/-- Pre-split `Value.cls`. -/
+def cls : Value f → FpClass
+  | .finite _ be m => if be = 0 then (if m = 0 then .zero else .subnormal) else .normal
+  | .inf _ => .infinite
+  | .nan _ m => if m / quietBit f % 2 = 1 then .qnan else .snan
+
+def isNaN (v : Value f) : Bool := match v with | .nan _ _ => true | _ => false
+def isSNaN (v : Value f) : Bool := v.cls == .snan
+def isQNaN (v : Value f) : Bool := v.cls == .qnan
+def isInf (v : Value f) : Bool := match v with | .inf _ => true | _ => false
+def isFinite (v : Value f) : Bool := match v with | .finite _ _ _ => true | _ => false
+def isZero (v : Value f) : Bool := v.cls == .zero
+def isSubnormal (v : Value f) : Bool := v.cls == .subnormal
+
+/-- Pre-split `Value.sig`. -/
+def sig : Value f → Nat
+  | .finite _ be m => if be = 0 then m else 2 ^ f.fracBits + m
+  | _ => 0
+
+/-- Pre-split `Value.qexp`. -/
+def qexp : Value f → Int
+  | .finite _ be _ => ((max be 1 : Nat) : Int) - f.bias - f.fracBits
+  | _ => 0
+
+/-- Pre-split `Value.signRat`. -/
+def signRat (s : Bool) : Rat := if s then -1 else 1
+
+/-- Pre-split `Value.toRat?`. -/
+def toRat? (v : Value f) : Option Rat :=
+  match v with
+  | .finite s _ _ => some (signRat s * v.sig * (2 : Rat) ^ v.qexp)
+  | _ => none
+
+/-- Pre-split `Value.zero`. -/
+def zero (s : Bool) : Value f := .finite s 0 0
+
+/-- Pre-split `Value.rat`. -/
+def rat (v : Value f) : Rat := (v.toRat?).getD 0
+
+end Value
+
+/-- Pre-split `decode`. -/
+def decode {f : Format} (b : Bits f) : Value f :=
+  if b.bexp = f.maxBExp then
+    (if b.frac = 0 then .inf b.sign else .nan b.sign b.frac)
+  else .finite b.sign b.bexp b.frac
+
+/-- Pre-split `encode`. -/
+def encode {f : Format} : Value f → Bits f
+  | .finite s be m => Bits.ofFields s be m
+  | .inf s => Bits.ofFields s f.maxBExp 0
+  | .nan s m => Bits.ofFields s f.maxBExp m
+
+namespace Bits
+
+variable {f : Format}
+
+def isNaN (b : Bits f) : Bool := (decode b).isNaN
+def isSNaN (b : Bits f) : Bool := (decode b).isSNaN
+def isSubnormal (b : Bits f) : Bool := (decode b).isSubnormal
+
+end Bits
 
 /-! ## Frozen helpers: the x86 NaN rules -/
 
