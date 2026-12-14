@@ -365,5 +365,58 @@ theorem pack_roundWithAccuracy (neg : Bool) {n d : Nat} (hn : 0 < n) (hd : 0 < d
   · simp only [hc, ite_false]
     (repeat' split) <;> rfl
 
+theorem accuracyOfFraction_zero (d : Nat) : accuracyOfFraction 0 d = .exact := rfl
+
+theorem rat_shift (m sh : Nat) (e : Int) :
+    (((m <<< sh : Nat) : Rat) / ((1 : Nat) : Rat)) * 2 ^ (e - (sh : Int)) = (m : Rat) / ((1 : Nat) : Rat) * 2 ^ e := by
+  rw [Nat.shiftLeft_eq, Rat.natCast_mul, natCast_two_pow]
+  have : (2 : Rat) ^ ((sh : Nat) : Int) * 2 ^ (e - (sh : Int)) = 2 ^ e := by
+    rw [← two_zpow_add]; congr 1; lia
+  grind
+
+/-- `UnpackedFloat.round`, core's rounding of an exact `±m · 2^e`, is
+round-to-nearest-even. -/
+theorem pack_round (neg : Bool) {m : Nat} (hm : 0 < m) (e : Int) :
+    (pack f.toCore (UnpackedFloat.round f.toCore (sgn neg) m e) : Bits f) =
+      encode (Ref.round f .nearestEven neg m 1 e).1 := by
+  unfold UnpackedFloat.round decreaseExponent
+  simp only
+  generalize hsh : (e - f.toCore.targetExponent (totalExponent m e)).toNat = sh
+  have hT : f.toCore.targetExponent (totalExponent m e) = f.quantumExp (Ref.log2 m 1 e) := by
+    rw [targetExponent_eq, log2_of_div hm Nat.one_pos e (by simpa using hm)]
+    unfold totalExponent; simp only [Nat.div_one]; congr 1; lia
+  have hpos : 0 < m <<< sh := by rw [Nat.shiftLeft_eq]; exact Nat.mul_pos hm (Nat.two_pow_pos _)
+  have hl : Ref.log2 (m <<< sh) 1 (e - sh) = Ref.log2 m 1 e := by
+    rw [Ref.log2_eq _ _ _ hpos Nat.one_pos, Ref.log2_eq _ _ _ hm Nat.one_pos]
+    exact congrArg Rat'.log2 (rat_shift m sh e)
+  have hk : e - (sh : Int) ≤ f.quantumExp (Ref.log2 (m <<< sh) 1 (e - sh)) := by
+    rw [hl, ← hT]; lia
+  have h := pack_roundWithAccuracy (f := f) neg hpos Nat.one_pos hk
+  rw [Nat.div_one, Nat.mod_one, accuracyOfFraction_zero] at h
+  rw [h, Ref.round_eq _ _ _ _ _ _ Nat.one_pos, Ref.round_eq _ _ _ _ _ _ Nat.one_pos, Rat.mul_assoc,
+    Rat.mul_assoc, rat_shift]
+
+/-- `UnpackedFloat.normalize` of an exact `N · 2^e` is this library's finite
+result in round-to-nearest-even, with zero sign `zs` for `N = 0`. -/
+theorem pack_normalize (N e : Int) (zs : Bool) :
+    (pack f.toCore (normalize f.toCore N e (sgn zs)) : Bits f) =
+      (Spec.finite f .nearestEven ((N : Rat) * 2 ^ e) zs).1 := by
+  rw [← Ref.finiteInt_eq]
+  unfold normalize Ref.finiteInt
+  rcases Int.lt_trichotomy N 0 with h | h | h
+  · have : compare N 0 = .lt := Int.compare_eq_lt.mpr h
+    rw [this, ite_eq_right (by lia)]
+    have hp : 0 < (-N).toNat := by lia
+    rw [show (Sign.negative) = sgn true from rfl, pack_round true hp e]
+    simp only [Ref.roundBits, decide_eq_true h, show (-N).toNat = N.natAbs by lia]; rfl
+  · subst h
+    rw [show compare (0 : Int) 0 = .eq from rfl, ite_eq_left rfl]
+    exact pack_zero_eq zs
+  · have : compare N 0 = .gt := Int.compare_eq_gt.mpr h
+    rw [this, ite_eq_right (by lia)]
+    have hp : 0 < N.toNat := by lia
+    rw [show (Sign.positive) = sgn false from rfl, pack_round false hp e]
+    simp only [Ref.roundBits, decide_eq_false (show ¬ N < 0 by lia), show N.toNat = N.natAbs by lia]; rfl
+
 end Core
 end IEEEFloat
