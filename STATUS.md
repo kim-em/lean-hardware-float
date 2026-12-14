@@ -6,7 +6,7 @@
 
 Proofs use `lia`, not `omega` (branch `omega-to-lia`).
 
-The build also passes on Lean v4.36.0, the current `stable` (branch `stable-4.36`).
+The build, tests and audit also pass on Lean v4.36.0, the current `stable` (branch `stable-4.36`).
 
 ## Milestones complete
 

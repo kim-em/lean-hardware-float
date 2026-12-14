@@ -2,6 +2,7 @@ import X86Float
 import X86FloatTest.Rng
 import X86FloatTest.Hex
 import X86FloatTest.Fault
+import X86FloatTest.Process
 import Std.Data.HashMap
 
 /-!
@@ -239,7 +240,7 @@ def runOracle (qs : Array Query) : IO (Array Answer) := do
   while i < qs.size do
     let part := qs.extract i (i + chunk)
     let input := String.join (part.toList.map fun q => s!"{q.ty} {q.mode} {q.s}\n")
-    let r ← IO.Process.output { cmd := oraclePath.toString } (some input)
+    let r ← X86FloatTest.outputWithInput oraclePath.toString input
     if r.exitCode != 0 then
       throw <| IO.userError s!"oracle exited with {r.exitCode}: {r.stderr}"
     let lines := (r.stdout.splitOn "\n").filter (· ≠ "")
