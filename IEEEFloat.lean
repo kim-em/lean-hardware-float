@@ -15,6 +15,8 @@ public import IEEEFloat.Core.Ops
 public import IEEEFloat.Core.LeanFloat
 public import IEEEFloat.Core.Compare
 public import IEEEFloat.Core.LeanFloatCompare
+public import IEEEFloat.Core.ToInt
+public import IEEEFloat.Core.LeanFloatInt
 public import IEEEFloat.Fast.Add
 public import IEEEFloat.Fast.Basic
 public import IEEEFloat.Fast.Classes

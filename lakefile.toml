@@ -14,6 +14,10 @@ relaxedAutoImplicit = false
 # operations over an architecture `Policy`, literals, theory.
 [[lean_lib]]
 name = "IEEEFloat"
+# `IEEEFloat.Core.LeanFloatSInt` is not a module (core's signed integer
+# conversions of `Float` are not exposed to modules), so the root cannot
+# import it; it is built as a second root.
+globs = ["IEEEFloat", "IEEEFloat.Core.LeanFloatSInt"]
 
 # The x86-64 layer (SSE/SSE2, FMA3, MXCSR).  `import X86Float` exposes every
 # pre-split name; the core names are aliases of the `IEEEFloat` ones.

@@ -50,16 +50,20 @@ variable {f : Format} [hf : f.IsWF]
 theorem canon_of_isNaN {b : Bits f} (h : b.isNaN = true) : canon b = pack f.toCore .notANumber := by
   rw [pack_notANumber_eq]; unfold canon; rw [ite_eq_left h]
 
+omit hf in
 theorem canon_of_not_isNaN {b : Bits f} (h : b.isNaN = false) : canon b = b := by
   unfold canon; rw [ite_eq_right (by simp [h])]
 
+omit hf in
 theorem ofValue_nan (s : Bool) (m : Nat) : ofValue (Value.nan s m : Value f) = .notANumber := rfl
 
+omit hf in
 theorem ofValue_decode_of_isNaN {a : Bits f} (h : a.isNaN = true) : ofValue (decode a) = .notANumber := by
   unfold Bits.isNaN at h
   generalize decode a = v at h
   cases v <;> simp_all [Value.isNaN] <;> rfl
 
+omit hf in
 theorem sig_eq_zero {s : Bool} {be m : Nat} :
     (Value.finite s be m : Value f).sig = 0 ↔ be = 0 ∧ m = 0 := by
   unfold Value.sig
@@ -112,6 +116,7 @@ theorem finite_rat_self {a : Bits f} (hfin : (decode a).isFinite = true)
     (Spec.finite f .nearestEven (decode a).rat zs).1 = a := by
   unfold Spec.finite; rw [ite_eq_right hnz, roundBits_rat hf.wf .nearestEven a hfin hnz]
 
+omit hf in
 /-- Without output flushing, a policy's finite result has the bits of `Spec.finite`. -/
 theorem policy_finite_fst {P : Policy} (h : P.flushOutput f = none) (rm : RoundingMode) (q : Rat)
     (zs : Bool) : (P.finite f rm q zs).1 = (Spec.finite f rm q zs).1 := by
@@ -140,6 +145,7 @@ theorem canon_of_valid (b : Bits f) (hv : f.toCore.Valid b) : canon b = b := by
 theorem canon_pack (u : UnpackedFloat) : canon (pack f.toCore u : Bits f) = pack f.toCore u :=
   canon_of_valid _ valid_pack
 
+omit hf in
 /-- The three shapes of a non-NaN decoded value. -/
 theorem classify {a : Bits f} (h : a.isNaN = false) :
     (∃ s, decode a = .inf s) ∨ (∃ s, decode a = .finite s 0 0) ∨
@@ -154,9 +160,11 @@ theorem classify {a : Bits f} (h : a.isNaN = false) :
     · obtain ⟨rfl, rfl⟩ := sig_eq_zero.1 hs; exact Or.inr (Or.inl ⟨s, rfl⟩)
     · exact Or.inr (Or.inr ⟨s, be, m, rfl, hs⟩)
 
+omit hf in
 theorem ofValue_zero (s : Bool) : ofValue (Value.finite s 0 0 : Value f) = .zero (sgn s) := by
   simp [ofValue, Value.sig]
 
+omit hf in
 theorem ofValue_finite {s : Bool} {be m : Nat} (h : (Value.finite s be m : Value f).sig ≠ 0) :
     ofValue (Value.finite s be m : Value f) =
       .finite (sgn s) (Value.finite s be m : Value f).sig (Value.finite s be m : Value f).qexp
@@ -174,6 +182,7 @@ theorem apply_sgn (s : Bool) (m : Nat) : (sgn s).apply m = if s then -(m : Int) 
 
 variable {P : Policy}
 
+omit hf in
 theorem nan2_result (hP : P.CoreCompatible f) {a b : Bits f} (hn : (a.isNaN || b.isNaN) = true) :
     ∃ r, P.nan.nan2 a b = some r ∧ r.1.isNaN = true := by
   have h := hP.nan2 a b hn
@@ -181,6 +190,7 @@ theorem nan2_result (hP : P.CoreCompatible f) {a b : Bits f} (hn : (a.isNaN || b
   | none => rw [hr] at h; simp at h
   | some r => rw [hr] at h; simp at h; exact ⟨r, rfl, h⟩
 
+omit hf in
 theorem not_nan2 {a b : Bits f} (hn : ¬ (a.isNaN || b.isNaN) = true) :
     a.isNaN = false ∧ b.isNaN = false := by
   cases ha : a.isNaN <;> cases hb : b.isNaN <;> simp_all
@@ -203,13 +213,16 @@ theorem aligned_val (s₁ s₂ : Bool) (m₁ m₂ : Nat) (e₁ e₂ : Int) :
 theorem canon_eq_pack {x : Bits f} {u : UnpackedFloat} (h : x = pack f.toCore u) :
     canon x = pack f.toCore u := h ▸ canon_pack u
 
+omit hf in
 theorem ofValue_inf (s : Bool) : ofValue (Value.inf s : Value f) = .infinity (sgn s) := rfl
 
+omit hf in
 theorem rat_finite (s : Bool) (be m : Nat) :
     (Value.finite s be m : Value f).rat =
       Value.signRat s * (Value.finite s be m : Value f).sig * 2 ^ (Value.finite s be m : Value f).qexp :=
   Ref.rat_eq _
 
+omit hf in
 theorem rat_ne_zero {s : Bool} {be m : Nat} (h : (Value.finite s be m : Value f).sig ≠ 0) :
     (Value.finite s be m : Value f).rat ≠ 0 := by
   rw [rat_finite]
@@ -223,6 +236,7 @@ theorem rat_ne_zero {s : Bool} {be m : Nat} (h : (Value.finite s be m : Value f)
     · grind
   · grind
 
+omit hf in
 theorem rat_zero (s : Bool) : (Value.finite s 0 0 : Value f).rat = 0 := by
   rw [rat_finite]; simp [Value.sig]
 
@@ -233,6 +247,7 @@ theorem finite_self {v : Value f} (hv : v.Valid) (hfin : v.isFinite = true) (hnz
     (by rw [decode_encode hv]; exact hnz) zs
   rwa [decode_encode hv] at h
 
+omit hf in
 theorem finite_zero_rat (zs : Bool) :
     (Spec.finite f .nearestEven 0 zs).1 = encode (Value.zero zs : Value f) := by
   unfold Spec.finite; rw [ite_eq_left rfl]
@@ -246,6 +261,7 @@ theorem pack_finite_sum (s t : Bool) (be m be' m' : Nat)
   simp only [UnpackedFloat.add, decreaseExponent]
   rw [show (Sign.positive) = sgn false from rfl, pack_normalize, hq, aligned_val, rat_finite, rat_finite]
 
+omit hf in
 /-- The Ref rounding of `±n/d · 2^k` (`n, d > 0`) is the finite result of
 that rational. -/
 theorem ref_round_eq_finite (neg : Bool) {n d : Nat} (hn : 0 < n) (hd : 0 < d) (k : Int) {q : Rat}
@@ -400,16 +416,20 @@ theorem add_eq (hP : P.CoreCompatible f) (a b : Bits f) :
         simp only [Value.isZero, Value.cls]; split <;> simp_all
       simp [this]
 
+omit hf in
 theorem isZero_zero (s : Bool) : (Value.finite s 0 0 : Value f).isZero = true := by
   simp [Value.isZero, Value.cls]
 
+omit hf in
 theorem isZero_finite {s : Bool} {be m : Nat} (h : (Value.finite s be m : Value f).sig ≠ 0) :
     (Value.finite s be m : Value f).isZero = false := by
   have h1 : ¬ (be = 0 ∧ m = 0) := fun h' => h (sig_eq_zero.2 h')
   simp only [Value.isZero, Value.cls]; split <;> simp_all
 
+omit hf in
 theorem isZero_inf (s : Bool) : (Value.inf s : Value f).isZero = false := rfl
 
+omit hf in
 theorem sign_of_decode {a : Bits f} {v : Value f} (h : decode a = v) : a.sign = v.sign := by
   rw [← Ref.decode_sign, h]
 
@@ -450,7 +470,7 @@ theorem mul_eq (hP : P.CoreCompatible f) (a b : Bits f) :
     rw [sign_of_decode hda, sign_of_decode hdb] <;>
     rw [hda, hdb] <;> rw [hda] at hva <;> rw [hdb] at hvb <;>
     (try simp only [isZero_finite hsa]) <;> (try simp only [isZero_finite hsb]) <;>
-    simp only [isZero_zero, isZero_inf, ite_true, ite_false, Value.sign] <;>
+    simp only [isZero_zero, isZero_inf, ite_true, Value.sign] <;>
     first
     | (rw [hinv]; rfl)
     | (apply canon_eq_pack
@@ -471,16 +491,20 @@ theorem apply_sub (s t : Bool) (m₁ m₂ : Nat) :
     (sgn s).apply m₁ - (sgn t).apply m₂ = (sgn s).apply m₁ + (sgn (!t)).apply m₂ := by
   cases t <;> simp [apply_sgn] <;> lia
 
+omit hf in
 theorem rat_flip (t : Bool) (be m : Nat) :
     (Value.finite (!t) be m : Value f).rat = -(Value.finite t be m : Value f).rat :=
   Ref.rat_finite_not t be m
 
+omit hf in
 theorem flip_valid {t : Bool} {be m : Nat} (h : (Value.finite t be m : Value f).Valid) :
     (Value.finite (!t) be m : Value f).Valid := h
 
+omit hf in
 theorem sig_flip (t : Bool) (be m : Nat) :
     (Value.finite (!t) be m : Value f).sig = (Value.finite t be m : Value f).sig := rfl
 
+omit hf in
 theorem qexp_flip (t : Bool) (be m : Nat) :
     (Value.finite (!t) be m : Value f).qexp = (Value.finite t be m : Value f).qexp := rfl
 
@@ -621,7 +645,7 @@ theorem div_eq (hP : P.CoreCompatible f) (a b : Bits f) :
     rw [sign_of_decode hda, sign_of_decode hdb] <;>
     rw [hda, hdb] <;>
     (try simp only [isZero_finite hsa]) <;> (try simp only [isZero_finite hsb]) <;>
-    simp only [isZero_zero, isZero_inf, ite_true, ite_false, Value.sign, Bool.false_eq_true] <;>
+    simp only [isZero_zero, ite_true, ite_false, Value.sign, Bool.false_eq_true] <;>
     first
     | (rw [hinv]; rfl)
     | (apply canon_eq_pack
@@ -636,6 +660,7 @@ theorem div_eq (hP : P.CoreCompatible f) (a b : Bits f) :
           | (rw [rat_finite, rat_finite, ← sgn_div]
              exact (pack_div_finite (Nat.pos_of_ne_zero hsa) (Nat.pos_of_ne_zero hsb) _).symm)))
 
+omit hf in
 theorem nan1_result (hP : P.CoreCompatible f) {a : Bits f} (hn : a.isNaN = true) :
     ∃ r, P.nan.nan1 a = some r ∧ r.1.isNaN = true := by
   have h := hP.nan1 a hn
@@ -643,6 +668,7 @@ theorem nan1_result (hP : P.CoreCompatible f) {a : Bits f} (hn : a.isNaN = true)
   | none => rw [hr] at h; simp at h
   | some r => rw [hr] at h; simp at h; exact ⟨r, rfl, h⟩
 
+omit hf in
 /-- The bits of the square root under a policy without output flushing do not depend on the
 tininess rule or exact-tiny underflow. -/
 theorem sqrtPosP_fst_eq (hP : P.flushOutput f = none) (rm : RoundingMode) (x : Rat) :
@@ -696,6 +722,7 @@ theorem sqrt_eq (hP : P.CoreCompatible f) (a : Bits f) :
 
 /-! ## Fused multiply-add -/
 
+omit hf in
 theorem nan3_result (hP : P.CoreCompatible f) {x y z : Bits f}
     (hn : (x.isNaN || y.isNaN || z.isNaN) = true) :
     ∃ r, P.nan.nan3 x y z = some r ∧ r.1.isNaN = true := by
@@ -770,8 +797,8 @@ theorem fma_eq (hP : P.CoreCompatible f) (x y z : Bits f) :
     (try simp only [ofValue_finite hsx]) <;> (try simp only [ofValue_finite hsy]) <;>
     (try simp only [ofValue_finite hsz]) <;>
     simp only [isZero_zero, isZero_inf, Value.isInf, Value.sign, ofValue_inf, ofValue_zero,
-      Bool.and_true, Bool.and_false, Bool.true_and, Bool.false_and, Bool.or_false, Bool.false_or,
-      Bool.true_or, Bool.or_true, ite_true, ite_false, Bool.false_eq_true, UnpackedFloat.fma,
+      Bool.and_true, Bool.and_false, Bool.true_and, Bool.false_and, Bool.or_false,
+      Bool.or_true, ite_true, ite_false, Bool.false_eq_true, UnpackedFloat.fma,
       sgn_mul, sgn_beq] <;>
     first
     | exact hinv
@@ -793,7 +820,7 @@ theorem fma_eq (hP : P.CoreCompatible f) (x y z : Bits f) :
           apply canon_eq_pack
           rw [finite_self hvz rfl (rat_ne_zero hsz), ← ofValue_finite hsz]
           exact (pack_ofValue hvz rfl).symm)
-       | (simp only [rat_zero, rat_zero_mul, rat_mul_zero, rat_zero_add, rat_add_zero, decide_true,
+       | (simp only [rat_zero, rat_zero_mul, rat_mul_zero, rat_add_zero, decide_true,
             Bool.true_and]
           rw [finite_zero_rat]
           cases s <;> cases t <;> cases u <;> simp (config := { decide := true }) only [ite_true, ite_false] <;>

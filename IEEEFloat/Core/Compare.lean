@@ -117,18 +117,21 @@ theorem beq_eq (a b : Bits f) :
   unfold UnpackedFloat.beq; rw [← compare_eq]; cases Spec.cmp f a b <;> rfl
 
 variable {P : Policy} in
+omit hf in
 /-- Without input flushing, IEEE `compareSignalingLess` under a policy is `Spec.cmp … = .lt`. -/
 theorem spec_lt (h : P.flushInput f = none) (a b : Bits f) :
     (Spec.lt P f a b).1 = (Spec.cmp f a b == .lt) := by
   unfold Spec.lt Spec.compare Policy.unpack2; rw [h]
 
 variable {P : Policy} in
+omit hf in
 /-- Without input flushing, IEEE `compareSignalingLessEqual` under a policy. -/
 theorem spec_le (h : P.flushInput f = none) (a b : Bits f) :
     (Spec.le P f a b).1 = (Spec.cmp f a b == .lt || Spec.cmp f a b == .eq) := by
   unfold Spec.le Spec.compare Policy.unpack2; rw [h]
 
 variable {P : Policy} in
+omit hf in
 /-- Without input flushing, IEEE `compareQuietEqual` under a policy. -/
 theorem spec_eq (h : P.flushInput f = none) (a b : Bits f) :
     (Spec.eq P f a b).1 = (Spec.cmp f a b == .eq) := by
@@ -181,6 +184,7 @@ theorem pack_unpack (a : Bits f) :
 
 /-! ## Sign operations -/
 
+omit hf in
 theorem decode_abs (a : Bits f) :
     decode (Spec.abs f a) =
       match decode a with
