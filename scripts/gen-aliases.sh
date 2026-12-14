@@ -40,12 +40,12 @@ for l in open(sys.argv[1]):
         _, mod, n = row
         R.setdefault(mod, []).append(n)
     elif row[0] == 'S':
-        _, mod, n, d, k, stmt = row
-        ext = ' '.join(f'b_{i}' for i in range(int(k)))
+        _, mod, n, d, ext, attrs, stmt = row
         conv = f'ext {ext}; rhs; delta {d}' if ext else f'rhs; delta {d}'
+        attr = f'@[{attrs.replace(",", ", ")}] ' if attrs else ''
         TH.setdefault(mod, []).append(
             f'set_option backward.proofsInPublic true in '
-            f'theorem {n} : type_of% (by have h : {stmt} := (by intros; rfl); '
+            f'{attr}theorem {n} : type_of% (by have h : {stmt} := (by intros; rfl); '
             f'(conv at h => {conv}); exact @h) := by intros; rfl')
     elif row[0] == 'M':
         _, mod, T, xT, last = row

@@ -7,10 +7,11 @@ on:
   workflow_dispatch:
 
 # A newer push to the same branch, or to the same PR, cancels the older run
-# (the account's runner capacity is shared by several repositories).  On
-# main every run finishes, so that main always has a completed run.
+# (the account's runner capacity is shared by several repositories).  Each
+# push to main has a group of its own, so every main run starts and
+# finishes.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -27,28 +28,39 @@ jobs:
         toolchain: [pinned, stable]
     steps:
       - uses: actions/checkout@v4
+      # The current stable release, by its tag, so that the cache key (which
+      # hashes lean-toolchain) changes when stable moves, and the build uses
+      # the release the key names.  Resolved without installing it.
       - name: Select toolchain
         if: matrix.toolchain == 'stable'
-        run: echo 'leanprover/lean4:stable' > lean-toolchain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(curl -sSfL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/leanprover/lean4/releases/latest | jq -r .tag_name) || tag=
+          if [ -z "$tag" ] || [ "$tag" = null ]; then
+            # fallback: the redirect of the latest-release page
+            tag=$(curl -sSfL -o /dev/null -w '%{url_effective}' \
+              https://github.com/leanprover/lean4/releases/latest)
+            tag=${tag##*/}
+          fi
+          case "$tag" in
+            v[0-9]*) echo "leanprover/lean4:$tag" | tee lean-toolchain ;;
+            *) echo "could not resolve the stable Lean release (got '$tag')"; exit 1 ;;
+          esac
       - name: Install elan
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      # `lean-toolchain` says just `stable` here, so the cache key also
-      # hashes the Lean version it resolves to (the file is absent, and
-      # hashed as nothing, for the pinned toolchain).
-      - name: Resolve the stable toolchain
-        if: matrix.toolchain == 'stable'
-        run: lean --version | tee lean-version.txt
       - uses: actions/cache@v4
         with:
           path: |
             ~/.elan
             .lake
-          key: lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lean-version.txt') }}-${{ github.sha }}
+          key: lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lean-version.txt') }}-
+            lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
       - name: Toolchain
         run: lean --version
       - name: Build libraries (IEEEFloat, X86Float, AArch64Float)

@@ -27,6 +27,6 @@ end X86Float.Fast
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Fast.rto.eq_def : type_of% (by have h : ∀ (b_0 b_1 : Nat), @Eq.{1} Nat (IEEEFloat.Fast.rto b_0 b_1) (IEEEFloat.Fast.rto b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.rto); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in theorem X86Float.Fast.rtoAt.eq_def : type_of% (by have h : ∀ (b_0 b_1 : Nat) (b_2 : Int), @Eq.{1} Nat (IEEEFloat.Fast.rtoAt b_0 b_1 b_2) (IEEEFloat.Fast.rtoAt b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Fast.rtoAt); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.rto.eq_def : type_of% (by have h : ∀ (N D : Nat), @Eq.{1} Nat (IEEEFloat.Fast.rto N D) (IEEEFloat.Fast.rto N D) := (by intros; rfl); (conv at h => ext N D; rhs; delta IEEEFloat.Fast.rto); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.rtoAt.eq_def : type_of% (by have h : ∀ (n d : Nat) (s : Int), @Eq.{1} Nat (IEEEFloat.Fast.rtoAt n d s) (IEEEFloat.Fast.rtoAt n d s) := (by intros; rfl); (conv at h => ext n d s; rhs; delta IEEEFloat.Fast.rtoAt); exact @h) := by intros; rfl
 -- END GENERATED ALIASES

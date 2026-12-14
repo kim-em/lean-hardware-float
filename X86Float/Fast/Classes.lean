@@ -25,10 +25,10 @@ end X86Float.Fast
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Fast.infU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : Bool), @Eq.{1} UInt64 (IEEEFloat.Fast.infU b_0 b_1) (IEEEFloat.Fast.infU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.infU); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in theorem X86Float.Fast.isInfU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64),   @Eq.{1} Bool (IEEEFloat.Fast.isInfU b_0 b_1) (IEEEFloat.Fast.isInfU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.isInfU); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in theorem X86Float.Fast.isQNaNU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64),   @Eq.{1} Bool (IEEEFloat.Fast.isQNaNU b_0 b_1) (IEEEFloat.Fast.isQNaNU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.isQNaNU); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in theorem X86Float.Fast.isZeroU.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Fast.Consts) (b_1 : UInt64),   @Eq.{1} Bool (IEEEFloat.Fast.isZeroU b_0 b_1) (IEEEFloat.Fast.isZeroU b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.isZeroU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.infU.eq_def : type_of% (by have h : ∀ (C : IEEEFloat.Fast.Consts) (s : Bool), @Eq.{1} UInt64 (IEEEFloat.Fast.infU C s) (IEEEFloat.Fast.infU C s) := (by intros; rfl); (conv at h => ext C s; rhs; delta IEEEFloat.Fast.infU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.isInfU.eq_def : type_of% (by have h : ∀ (C : IEEEFloat.Fast.Consts) (u : UInt64), @Eq.{1} Bool (IEEEFloat.Fast.isInfU C u) (IEEEFloat.Fast.isInfU C u) := (by intros; rfl); (conv at h => ext C u; rhs; delta IEEEFloat.Fast.isInfU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.isQNaNU.eq_def : type_of% (by have h : ∀ (C : IEEEFloat.Fast.Consts) (u : UInt64), @Eq.{1} Bool (IEEEFloat.Fast.isQNaNU C u) (IEEEFloat.Fast.isQNaNU C u) := (by intros; rfl); (conv at h => ext C u; rhs; delta IEEEFloat.Fast.isQNaNU); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.isZeroU.eq_def : type_of% (by have h : ∀ (C : IEEEFloat.Fast.Consts) (u : UInt64), @Eq.{1} Bool (IEEEFloat.Fast.isZeroU C u) (IEEEFloat.Fast.isZeroU C u) := (by intros; rfl); (conv at h => ext C u; rhs; delta IEEEFloat.Fast.isZeroU); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

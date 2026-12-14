@@ -25,7 +25,7 @@ end X86Float.Spec
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Spec.sqrtNoTieExp.eq_def : type_of% (by have h : ∀ (b_0 : Rat), @Eq.{1} Int (IEEEFloat.Spec.sqrtNoTieExp b_0) (IEEEFloat.Spec.sqrtNoTieExp b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Spec.sqrtNoTieExp); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[defeq] theorem X86Float.Spec.sqrtNoTieExp.eq_def : type_of% (by have h : ∀ (x : Rat), @Eq.{1} Int (IEEEFloat.Spec.sqrtNoTieExp x) (IEEEFloat.Spec.sqrtNoTieExp x) := (by intros; rfl); (conv at h => ext x; rhs; delta IEEEFloat.Spec.sqrtNoTieExp); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 namespace X86Float

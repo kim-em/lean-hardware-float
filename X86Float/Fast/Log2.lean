@@ -24,6 +24,6 @@ end X86Float.Fast
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Fast.log2Step.eq_def : type_of% (by have h : ∀ (b_0 b_1 : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.log2Step b_0 b_1) (IEEEFloat.Fast.log2Step b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Fast.log2Step); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in theorem X86Float.Fast.log2U.eq_def : type_of% (by have h : ∀ (b_0 : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.log2U b_0) (IEEEFloat.Fast.log2U b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Fast.log2U); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.log2Step.eq_def : type_of% (by have h : ∀ (w x : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.log2Step w x) (IEEEFloat.Fast.log2Step w x) := (by intros; rfl); (conv at h => ext w x; rhs; delta IEEEFloat.Fast.log2Step); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.log2U.eq_def : type_of% (by have h : ∀ (x : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.log2U x) (IEEEFloat.Fast.log2U x) := (by intros; rfl); (conv at h => ext x; rhs; delta IEEEFloat.Fast.log2U); exact @h) := by intros; rfl
 -- END GENERATED ALIASES

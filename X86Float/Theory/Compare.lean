@@ -29,7 +29,7 @@ end X86Float.Spec
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Spec.Cmp.swap.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Spec.Cmp), @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Spec.Cmp.swap b_0) (IEEEFloat.Spec.Cmp.swap b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Spec.Cmp.swap); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Spec.Cmp.swap.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Spec.Cmp), @Eq.{1} IEEEFloat.Spec.Cmp (IEEEFloat.Spec.Cmp.swap b_0) (IEEEFloat.Spec.Cmp.swap b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Spec.Cmp.swap); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

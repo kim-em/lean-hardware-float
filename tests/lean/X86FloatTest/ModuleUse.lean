@@ -120,6 +120,21 @@ example {f : Format} (a : Bits f) : Spec.neg f (Spec.neg f a) = a := by
   guard_target =ₛ a ^^^ Bits.signMask f ^^^ Bits.signMask f = a
   rw [BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero]
 
+/- The generated `eq_def` theorems (scripts/gen-aliases.sh) keep the
+parameter names of the core `eq_def`, so named arguments work, and its
+`dsimp` attributes (here `backward_defeq`). -/
+example := X86Float.Bits.bexp.eq_def (f := Format.binary32)
+example := X86Float.Fast.roundCore.eq_def (rm := .nearestEven) (neg := false)
+example := X86Float.LitConv.tinyMant.eq_def (rm := .up)
+set_option backward.defeqAttrib.useBackward true in
+example (rm : RoundingMode) (h : X86Float.LitConv.tinyMant rm = 5) : True := by
+  dsimp only [X86Float.LitConv.tinyMant.eq_def] at h
+  trivial
+set_option backward.defeqAttrib.useBackward true in
+example (a b : IEEEFloat.ExtRat) (h : X86Float.ExtRat.le a b) : True := by
+  dsimp only [X86Float.ExtRat.le.eq_def] at h
+  trivial
+
 /-! ## The x86 C lemmas keep their pre-split argument lists -/
 
 example (op : X86Float.C.BinOp) (a b r : Bits Format.binary64) :=

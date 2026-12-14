@@ -37,7 +37,7 @@ end X86Float.Value
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Representable.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : Rat), @Eq.{1} Prop (IEEEFloat.Representable b_0 b_1) (IEEEFloat.Representable b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Representable); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Representable.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (q : Rat), @Eq.{1} Prop (IEEEFloat.Representable f q) (IEEEFloat.Representable f q) := (by intros; rfl); (conv at h => ext f q; rhs; delta IEEEFloat.Representable); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 namespace X86Float

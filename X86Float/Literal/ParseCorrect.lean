@@ -34,6 +34,6 @@ end X86Float
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Parse.NoDigitHead.eq_def : type_of% (by have h : ∀ (b_0 : Nat) (b_1 : List.{0} Char),   @Eq.{1} Prop (IEEEFloat.Parse.NoDigitHead b_0 b_1) (IEEEFloat.Parse.NoDigitHead b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Parse.NoDigitHead); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in theorem X86Float.Parse.NoSignHead.eq_def : type_of% (by have h : ∀ (b_0 : List.{0} Char), @Eq.{1} Prop (IEEEFloat.Parse.NoSignHead b_0) (IEEEFloat.Parse.NoSignHead b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Parse.NoSignHead); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Parse.NoDigitHead.eq_def : type_of% (by have h : ∀ (b : Nat) (b_1 : List.{0} Char), @Eq.{1} Prop (IEEEFloat.Parse.NoDigitHead b b_1) (IEEEFloat.Parse.NoDigitHead b b_1) := (by intros; rfl); (conv at h => ext b b_1; rhs; delta IEEEFloat.Parse.NoDigitHead); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Parse.NoSignHead.eq_def : type_of% (by have h : ∀ (b_0 : List.{0} Char), @Eq.{1} Prop (IEEEFloat.Parse.NoSignHead b_0) (IEEEFloat.Parse.NoSignHead b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Parse.NoSignHead); exact @h) := by intros; rfl
 -- END GENERATED ALIASES

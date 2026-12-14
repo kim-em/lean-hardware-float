@@ -33,8 +33,8 @@ end X86Float.Fast
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Fast.SqrtInv.eq_def : type_of% (by have h : ∀ (b_0 b_1 b_2 : Nat), @Eq.{1} Prop (IEEEFloat.Fast.SqrtInv b_0 b_1 b_2) (IEEEFloat.Fast.SqrtInv b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Fast.SqrtInv); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in theorem X86Float.Fast.sqrtPick.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.RoundingMode) (b_1 b_2 : UInt64),   @Eq.{1} UInt64 (IEEEFloat.Fast.sqrtPick b_0 b_1 b_2) (IEEEFloat.Fast.sqrtPick b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Fast.sqrtPick); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.SqrtInv.eq_def : type_of% (by have h : ∀ (M m r : Nat), @Eq.{1} Prop (IEEEFloat.Fast.SqrtInv M m r) (IEEEFloat.Fast.SqrtInv M m r) := (by intros; rfl); (conv at h => ext M m r; rhs; delta IEEEFloat.Fast.SqrtInv); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.sqrtPick.eq_def : type_of% (by have h : ∀ (rm : IEEEFloat.RoundingMode) (m rem : UInt64),   @Eq.{1} UInt64 (IEEEFloat.Fast.sqrtPick rm m rem) (IEEEFloat.Fast.sqrtPick rm m rem) := (by intros; rfl); (conv at h => ext rm m rem; rhs; delta IEEEFloat.Fast.sqrtPick); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

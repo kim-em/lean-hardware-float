@@ -22,9 +22,9 @@ end X86Float.Format
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Format.convWide.eq_def : type_of% (by have h : ∀ (b_0 b_1 : IEEEFloat.Format),   @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.convWide b_0 b_1) (IEEEFloat.Format.convWide b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Format.convWide); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in theorem X86Float.Format.intWide.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : Int),   @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.intWide b_0 b_1) (IEEEFloat.Format.intWide b_0 b_1) := (by intros; rfl); (conv at h => ext b_0 b_1; rhs; delta IEEEFloat.Format.intWide); exact @h) := by intros; rfl
-set_option backward.proofsInPublic true in theorem X86Float.Format.wide.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format), @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.wide b_0) (IEEEFloat.Format.wide b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Format.wide); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Format.convWide.eq_def : type_of% (by have h : ∀ (src dst : IEEEFloat.Format),   @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.convWide src dst) (IEEEFloat.Format.convWide src dst) := (by intros; rfl); (conv at h => ext src dst; rhs; delta IEEEFloat.Format.convWide); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Format.intWide.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (n : Int),   @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.intWide f n) (IEEEFloat.Format.intWide f n) := (by intros; rfl); (conv at h => ext f n; rhs; delta IEEEFloat.Format.intWide); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Format.wide.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format), @Eq.{1} IEEEFloat.Format (IEEEFloat.Format.wide f) (IEEEFloat.Format.wide f) := (by intros; rfl); (conv at h => ext f; rhs; delta IEEEFloat.Format.wide); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

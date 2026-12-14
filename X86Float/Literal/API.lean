@@ -26,7 +26,7 @@ end X86Float.Literal
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Literal.toBits.eq_def : type_of% (by have h : ∀ (b_0 : IEEEFloat.Format) (b_1 : IEEEFloat.RoundingMode) (b_2 : IEEEFloat.Literal),   @Eq.{1} (Prod.{0, 0} (IEEEFloat.Bits b_0) IEEEFloat.Flags) (IEEEFloat.Literal.toBits b_0 b_1 b_2)     (IEEEFloat.Literal.toBits b_0 b_1 b_2) := (by intros; rfl); (conv at h => ext b_0 b_1 b_2; rhs; delta IEEEFloat.Literal.toBits); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Literal.toBits.eq_def : type_of% (by have h : ∀ (f : IEEEFloat.Format) (rm : IEEEFloat.RoundingMode) (l : IEEEFloat.Literal),   @Eq.{1} (Prod.{0, 0} (IEEEFloat.Bits f) IEEEFloat.Flags) (IEEEFloat.Literal.toBits f rm l)     (IEEEFloat.Literal.toBits f rm l) := (by intros; rfl); (conv at h => ext f rm l; rhs; delta IEEEFloat.Literal.toBits); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!

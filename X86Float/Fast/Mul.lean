@@ -23,7 +23,7 @@ end X86Float.Fast
 statement computed by `delta`, so that this text does not depend on the
 toolchain.  (Realizing the core `eq_def` would change what `unfold` does in
 importing modules.) -/
-set_option backward.proofsInPublic true in theorem X86Float.Fast.norm62.eq_def : type_of% (by have h : ∀ (b_0 : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.norm62 b_0) (IEEEFloat.Fast.norm62 b_0) := (by intros; rfl); (conv at h => ext b_0; rhs; delta IEEEFloat.Fast.norm62); exact @h) := by intros; rfl
+set_option backward.proofsInPublic true in @[backward_defeq] theorem X86Float.Fast.norm62.eq_def : type_of% (by have h : ∀ (m : UInt64), @Eq.{1} UInt64 (IEEEFloat.Fast.norm62 m) (IEEEFloat.Fast.norm62 m) := (by intros; rfl); (conv at h => ext m; rhs; delta IEEEFloat.Fast.norm62); exact @h) := by intros; rfl
 -- END GENERATED ALIASES
 
 /-!
