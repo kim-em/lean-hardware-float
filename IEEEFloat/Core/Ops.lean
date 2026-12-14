@@ -600,5 +600,41 @@ theorem pack_div_finite {s t : Bool} {m₁ m₂ : Nat} {e₁ e₂ : Int} (h₁ :
   rw [show (2 : Rat) ^ (e₁ - e₂) = 2 ^ e₁ / 2 ^ e₂ from two_zpow_sub _ _]
   cases s <;> cases t <;> simp [Value.signRat] <;> grind
 
+theorem rat_zero_div (x : Rat) : 0 / x = 0 := by grind
+
+theorem div_eq (hP : P.CoreCompatible f) (a b : Bits f) :
+    canon (Spec.div P f .nearestEven a b).1 =
+      pack f.toCore (UnpackedFloat.div f.toCore (UnpackedFloat.unpack f.toCore a)
+        (UnpackedFloat.unpack f.toCore b)) := by
+  rw [unpack_eq, unpack_eq]
+  unfold Spec.div Policy.unpack2
+  rw [hP.flushInput]
+  simp only
+  by_cases hn : (a.isNaN || b.isNaN) = true
+  · exact binop_nan hP hn (UnpackedFloat.div f.toCore) (fun u => rfl) (fun u => by cases u <;> rfl)
+  · obtain ⟨ha, hb⟩ := not_nan2 hn
+    rw [hP.lawful.nan2_none a b ha hb]
+    simp only
+    have hinv := canon_of_isNaN (PolicyIndependence.invalid_isNaN (f := f) hP.lawful hf.wf)
+    rcases classify ha with ⟨s, hda⟩ | ⟨s, hda⟩ | ⟨s, be, m, hda, hsa⟩ <;>
+    rcases classify hb with ⟨t, hdb⟩ | ⟨t, hdb⟩ | ⟨t, be', m', hdb, hsb⟩ <;>
+    rw [sign_of_decode hda, sign_of_decode hdb] <;>
+    rw [hda, hdb] <;>
+    (try simp only [isZero_finite hsa]) <;> (try simp only [isZero_finite hsb]) <;>
+    simp only [isZero_zero, isZero_inf, ite_true, ite_false, Value.sign, Bool.false_eq_true] <;>
+    first
+    | (rw [hinv]; rfl)
+    | (apply canon_eq_pack
+       (try simp only [ofValue_finite hsa]); (try simp only [ofValue_finite hsb])
+       simp only [ofValue_inf, ofValue_zero, UnpackedFloat.div, sgn_div]
+       first
+       | exact (pack_infinity_eq (f := f) _).symm
+       | exact (pack_zero_eq (f := f) _).symm
+       | (rw [policy_finite_fst hP.flushOutput]
+          first
+          | (rw [rat_zero, rat_zero_div, finite_zero_rat]; exact (pack_zero_eq (f := f) _).symm)
+          | (rw [rat_finite, rat_finite, ← sgn_div]
+             exact (pack_div_finite (Nat.pos_of_ne_zero hsa) (Nat.pos_of_ne_zero hsb) _).symm)))
+
 end Core
 end IEEEFloat
