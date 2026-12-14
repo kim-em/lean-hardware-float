@@ -592,8 +592,9 @@ says exactly which parts of an outcome each oracle compares.
   model on $`2.5 \cdot 10^{6}` random inputs, so $`10^{7}` per op in
   total. It runs `Ref` on $`2 \cdot 10^{5}` and `Spec` on
   $`2 \cdot 10^{4}`. It also runs a fixed corpus and constructed
-  rounding-boundary cases. Nightly runs `Ref` on $`10^{7}`, the fast model
-  on $`2.5 \cdot 10^{7}` and `Spec` on $`10^{6}`. It also sweeps all $`2^{32}` inputs of `sqrtss`,
+  rounding-boundary cases. Nightly runs `Ref` on $`7 \cdot 10^{6}`, the fast model
+  on $`1.75 \cdot 10^{7}` and `Spec` on $`7 \cdot 10^{5}`, in each of six
+  copies with different seeds. It also sweeps all $`2^{32}` inputs of `sqrtss`,
   `cvtss2sd`, both widths of `cvttss2si`, and `cvtsi2ss`.
 - *AArch64 hardware*: `tests/hw/a64`, on an AWS Graviton4. It covers every
   A64 scalar op in scope at H, S and D. It ran $`10^{7}` random inputs per op
