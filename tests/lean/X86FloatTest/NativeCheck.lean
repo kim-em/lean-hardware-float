@@ -20,7 +20,16 @@ the compiled IR, which has every `@[csimp]` hook applied.
   `X86FloatTest.NativeUse` (a downstream `module` calling the API and the C
   view) calls its native entry point directly, and so does the compiled AArch64
   C view's arithmetic.
-* Negative cases: on `X86FloatTest.NativeCheckFixture`, with its own entry
+* `nativeBoundaryProblems`: no excluded API function (`…With`, `…Env`,
+  binary16, bfloat16) reaches a native entry point, through its compiled
+  code or its active `@[csimp]` substitution.
+* Narrow imports: the definitions of `X86FloatTest.NativeNarrowX86` (a
+  `module` importing only `X86Float.Fast.C`) and
+  `X86FloatTest.NativeNarrowA64` (only `AArch64Float.Csimp`) call the fast
+  integer implementation directly, never the API function, which would run
+  the rational specification.
+* Negative cases: on `X86FloatTest.NativeBoundaryFixture`, the boundary
+  check must report the two probes listed there.  On `X86FloatTest.NativeCheckFixture`, with its own entry
   points, the check must report exactly the leaks listed there, and must not
   report the caller of an entry point.
 -/
@@ -44,18 +53,31 @@ def mustCall : List (Name × Name) :=
    (u ++ `aCmul, `AArch64Float.Native.F64.mul), (u ++ `aCsub, `AArch64Float.Native.F32.sub),
    (u ++ `x64ofU32, `X86Float.Native.F64.ofUInt32), (u ++ `x32ofU64, `X86Float.Native.F32.ofUInt64),
    (u ++ `xCofU64, `X86Float.Native.F64.ofUInt64), (u ++ `a64ofU64, `AArch64Float.Native.F64.ofUInt64),
-   (u ++ `a32ofU32, `AArch64Float.Native.F32.ofUInt32)] ++
+   (u ++ `a32ofU32, `AArch64Float.Native.F32.ofUInt32),
+   (u ++ `x64ofI64, `X86Float.Native.F64.ofInt64), (u ++ `xCofI32, `X86Float.Native.F32.ofInt32),
+   (u ++ `a64cvtzs32, `AArch64Float.Native.F64.cvtzs32),
+   (u ++ `a32cvtzu64, `AArch64Float.Native.F32.cvtzu64),
+   (u ++ `a32ofI32, `AArch64Float.Native.F32.ofInt32)] ++
   -- the A64 C view is compiled where the API's native hooks are visible
-  (["add", "sub", "mul", "div", "sqrt", "ofUInt32", "ofUInt64"].flatMap fun o =>
+  (["add", "sub", "mul", "div", "sqrt", "ofUInt32", "ofUInt64", "ofInt32", "ofInt64"].flatMap fun o =>
     [(`AArch64Float.C.Double ++ o.toName, `AArch64Float.Native.F64 ++ o.toName),
      (`AArch64Float.C.Single ++ o.toName, `AArch64Float.Native.F32 ++ o.toName)]) ++
   [(`AArch64Float.C.Double.fma, `AArch64Float.Native.F64.madd),
    (`AArch64Float.C.Single.fma, `AArch64Float.Native.F32.madd)]
 
+/-- The modules with downstream calls under a narrow import of the integer
+hooks, the prefix of the fast implementation each call must reach directly,
+and the API namespaces it must not call. -/
+def narrow : List (Name × Name × List Name) :=
+  [(`X86FloatTest.NativeNarrowX86, `X86Float.Fast,
+     [`X86Float.F64, `X86Float.F32, `X86Float.C, `X86Float.Native]),
+   (`X86FloatTest.NativeNarrowA64, `AArch64Float.FastAPI,
+     [`AArch64Float.F64, `AArch64Float.F32, `AArch64Float.Native])]
+
 /-- Negative cases (`fixture` argument; a second import needs a process of its own). -/
 unsafe def fixture : IO UInt32 := do
-  let envF ← importModules #[{ module := `X86FloatTest.NativeCheckFixture }] {} (loadExts := true)
-    (level := .private)
+  let envF ← importModules #[{ module := `X86FloatTest.NativeCheckFixture },
+    { module := `X86FloatTest.NativeBoundaryFixture }] {} (loadExts := true) (level := .private)
   let fx := `X86FloatTest.NativeFixture
   let (_, fprobs) ← nativeIRProblems envF (· == `X86FloatTest.NativeCheckFixture)
     [fx ++ `entryOk, fx ++ `entryBad]
@@ -64,7 +86,14 @@ unsafe def fixture : IO UInt32 := do
   let missed := expected.filter (!fprobs.contains ·)
   let spurious := fprobs.toList.filter (wrong.contains ·)
   IO.println s!"native check fixture: {fprobs.size} problems reported, missed {missed}, spurious {spurious}"
-  return if missed.isEmpty && spurious.isEmpty then 0 else 1
+  let bx := `X86FloatTest.NativeBoundary
+  let (_, bprobs) ← nativeBoundaryProblems envF (· == `X86FloatTest.NativeBoundaryFixture)
+  let bExpected := [`F64.addWith, `F64.mulWith].map (bx ++ ·)
+  let bWrong := [`F64.subWith, `addOk].map (bx ++ ·)
+  let bMissed := bExpected.filter (!bprobs.contains ·)
+  let bSpurious := bprobs.toList.filter (bWrong.contains ·)
+  IO.println s!"native boundary fixture: {bprobs.size} problems reported, missed {bMissed}, spurious {bSpurious}"
+  return if missed.isEmpty && spurious.isEmpty && bMissed.isEmpty && bSpurious.isEmpty then 0 else 1
 
 unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
@@ -73,7 +102,8 @@ unsafe def main (args : List String) : IO UInt32 := do
   let env ← importModules #[{ module := `IEEEFloat }, { module := `X86Float },
     { module := `X86Float.Legacy }, { module := `AArch64Float },
     { module := `IEEEFloat.Core.LeanFloatSInt }, { module := `X86Float.LeanFloatSInt },
-    { module := `AArch64Float.LeanFloatSInt }, { module := `X86FloatTest.NativeUse }]
+    { module := `AArch64Float.LeanFloatSInt }, { module := `X86FloatTest.NativeUse },
+    { module := `X86FloatTest.NativeNarrowX86 }, { module := `X86FloatTest.NativeNarrowA64 }]
     {} (loadExts := true) (level := .private)
   let ours := fun (m : Name) =>
     m.getRoot == `X86Float || m.getRoot == `IEEEFloat || m.getRoot == `AArch64Float
@@ -81,6 +111,9 @@ unsafe def main (args : List String) : IO UInt32 := do
   IO.println s!"native path, compiled call graph: {nRoots} compiled declarations of the libraries, \
     {nativeEntryPoints.length} entry points, {probs.size} problems"
   let mut bad := probs.size
+  let (nB, bprobs) ← nativeBoundaryProblems env ours
+  IO.println s!"native path, integer-only boundary: {nB} excluded API declarations, {bprobs.size} reach a native entry point"
+  bad := bad + bprobs.size
   let decls := irDecls env
   for (caller, entry) in mustCall do
     match decls.get? caller with
@@ -90,4 +123,18 @@ unsafe def main (args : List String) : IO UInt32 := do
         IO.println s!"{caller} does not call the native entry point {entry}: calls {irCallees env d}"
         bad := bad + 1
   IO.println s!"native path reached: {mustCall.length} compiled callers checked"
+  -- under a narrow import of the integer hooks, the calls run the fast
+  -- implementation (the IR of the narrow modules was compiled under their own imports)
+  let mut nNarrow := 0
+  for (mod, fast, banned) in narrow do
+    let callers := decls.toList.filterMap fun (n, (m, d)) =>
+      if m == mod && (mod.isPrefixOf n) && !(n matches .str _ "_boxed") then some (n, d) else none
+    if callers.isEmpty then IO.println s!"{mod}: no compiled declarations"; bad := bad + 1
+    for (n, d) in callers do
+      nNarrow := nNarrow + 1
+      let cs := irCallees env d
+      if !cs.any (fast.isPrefixOf ·) || cs.any (fun c => banned.any (·.isPrefixOf c)) then
+        IO.println s!"{n} (narrow import) does not run the fast implementation {fast}: calls {cs}"
+        bad := bad + 1
+  IO.println s!"narrow imports of the integer hooks: {nNarrow} compiled callers run the fast implementation"
   return if bad == 0 then 0 else 1

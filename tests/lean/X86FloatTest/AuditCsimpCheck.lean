@@ -7,8 +7,8 @@ import X86FloatTest.AuditCore
 Loads the negative fixture `X86FloatTest.AuditCsimpFixture` (a `scoped`
 `@[csimp]` rule into a bridge definition, absent from the active `@[csimp]`
 map) and requires `csimpProblems` to report it; and a global `@[csimp]` onto
-host float arithmetic, which must be reported unless its replacement is
-given as a native entry point.  Run by `scripts/audit.sh`.
+host float arithmetic, which must be reported unless the substitution
+(source and target) is given as an approved native one.  Run by `scripts/audit.sh`.
 -/
 
 open Lean
@@ -22,7 +22,11 @@ unsafe def main : IO UInt32 := do
   let ours := (· == `X86FloatTest.AuditCsimpFixture)
   let (n, p) ← csimpProblems env ours []
   IO.println s!"csimp fixture: in the active map {inMap}, {n} registrations read, {p} problems reported"
-  -- with `hostAdd` as an entry point, only the scoped rule into the bridge is reported
-  let (_, pE) ← csimpProblems env ours [`X86FloatTest.AuditFixture.hostAdd]
-  IO.println s!"csimp fixture with hostAdd as an entry point: {pE} problems reported"
-  return if n ≥ 2 && p ≥ 3 && pE == 2 then 0 else 1
+  let fx := `X86FloatTest.AuditFixture
+  -- with `slowAdd` to `hostAdd` approved, only the scoped rule into the bridge is reported
+  let (_, pE) ← csimpProblems env ours [(fx ++ `slowAdd, fx ++ `hostAdd)]
+  IO.println s!"csimp fixture with slowAdd to hostAdd approved: {pE} problems reported"
+  -- approving `hostAdd` as the target of another source does not approve this one
+  let (_, pW) ← csimpProblems env ours [(fx ++ `otherAdd, fx ++ `hostAdd)]
+  IO.println s!"csimp fixture with only otherAdd to hostAdd approved: {pW} problems reported"
+  return if n ≥ 2 && p ≥ 3 && pE == 2 && pW == 3 then 0 else 1

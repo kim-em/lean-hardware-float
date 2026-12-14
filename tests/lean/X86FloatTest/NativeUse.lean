@@ -42,5 +42,10 @@ public def x32ofU64 (n : BitVec 64) : BitVec 32 := X86Float.F32.ofUInt64 n
 public def xCofU64 (n : BitVec 64) : BitVec 64 := X86Float.C.Double.ofUInt64 n
 public def a64ofU64 (n : BitVec 64) : BitVec 64 := AArch64Float.F64.ofUInt64 n
 public def a32ofU32 (n : BitVec 32) : BitVec 32 := AArch64Float.F32.ofUInt32 n
+public def x64ofI64 (n : BitVec 64) : BitVec 64 := X86Float.F64.ofInt64 n
+public def xCofI32 (n : BitVec 32) : BitVec 32 := X86Float.C.Single.ofInt32 n
+public def a64cvtzs32 (a : BitVec 64) : BitVec 32 := AArch64Float.F64.cvtzs32 a
+public def a32cvtzu64 (a : BitVec 32) : BitVec 64 := AArch64Float.F32.cvtzu64 a
+public def a32ofI32 (n : BitVec 32) : BitVec 32 := AArch64Float.F32.ofInt32 n
 
 end X86FloatTest.NativeUse

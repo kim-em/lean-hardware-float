@@ -30,29 +30,54 @@ model, reached only from the native entry points through proved `@[csimp]`
 lemmas.  The two lists below are that policy. -/
 
 /-- The core operations the native entry points may run: bit casts in and out,
-and the model-defined arithmetic. -/
+the model-defined arithmetic, and the conversions between integers and floats. -/
 def nativePrimitives : List Name :=
   [``Float.ofBits, ``Float.toBits, ``Float.add, ``Float.sub, ``Float.mul, ``Float.div,
    ``Float.sqrt, ``Float.fma,
    ``Float32.ofBits, ``Float32.toBits, ``Float32.add, ``Float32.sub, ``Float32.mul,
    ``Float32.div, ``Float32.sqrt, ``Float32.fma,
-   ``UInt32.toFloat, ``UInt64.toFloat, ``UInt32.toFloat32, ``UInt64.toFloat32]
+   ``UInt32.toFloat, ``UInt64.toFloat, ``UInt32.toFloat32, ``UInt64.toFloat32,
+   ``Int32.toFloat, ``Int64.toFloat, ``Int32.toFloat32, ``Int64.toFloat32,
+   ``Float.toInt32, ``Float.toInt64, ``Float.toUInt32, ``Float.toUInt64,
+   ``Float32.toInt32, ``Float32.toInt64, ``Float32.toUInt32, ``Float32.toUInt64]
 
 /-- The operations of each architecture's binary32 and binary64 API that
 compile to the native path, with the entry point of each:
 `X86Float.F64.add` is replaced by `X86Float.Native.F64.add`, and so on. -/
 def nativeOps : List (Name × List String) :=
   [(`X86Float, ["add", "sub", "mul", "div", "sqrt", "fma", "fmadd132", "fmadd213", "fmadd231",
-     "ofUInt32", "ofUInt64"]),
-   (`AArch64Float, ["add", "sub", "mul", "div", "sqrt", "madd", "ofUInt32", "ofUInt64"])]
+     "ofUInt32", "ofUInt64", "ofInt32", "ofInt64"]),
+   (`AArch64Float, ["add", "sub", "mul", "div", "sqrt", "madd", "ofUInt32", "ofUInt64",
+     "ofInt32", "ofInt64", "cvtzs32", "cvtzs64", "cvtzu32", "cvtzu64"])]
 
 /-- `(API function, native entry point)` for every native operation. -/
 def nativePairs : List (Name × Name) :=
   nativeOps.flatMap fun (arch, ops) => ["F64", "F32"].flatMap fun w =>
     ops.map fun o => (arch ++ w.toName ++ o.toName, arch ++ `Native ++ w.toName ++ o.toName)
 
+/-- `(C-view function, native entry point)` for the x86 C view, whose hooks are
+in `X86Float/Native.lean`.  (The AArch64 C view is compiled where the API's
+hooks are visible and has none of its own.) -/
+def nativeCViewPairs : List (Name × Name) :=
+  ["add", "sub", "mul", "div", "sqrt", "fma", "ofUInt32", "ofUInt64", "ofInt32", "ofInt64"].flatMap
+    fun o => [(`X86Float.C.Double ++ o.toName, `X86Float.Native.F64 ++ o.toName),
+              (`X86Float.C.Single ++ o.toName, `X86Float.Native.F32 ++ o.toName)]
+
+/-- The approved native `@[csimp]` substitutions, source to target.  No other
+`@[csimp]` lemma may have a replacement that reaches a host float. -/
+def nativeCsimpPairs : List (Name × Name) := nativePairs ++ nativeCViewPairs
+
 /-- The native entry points. -/
 def nativeEntryPoints : List Name := nativePairs.map (·.2)
+
+/-- The API functions that must keep the integer path: any declaration with a
+name component ending in `With` or `Env` (the flag-returning forms, the other
+rounding modes, every FPCR setting with FZ, DN or AHP), and everything in a
+binary16 or bfloat16 namespace. -/
+def isExcludedApi (n : Name) : Bool :=
+  n.components.any fun c => match c with
+    | .str _ s => s.endsWith "With" || s.endsWith "Env" || s == "F16" || s == "BF16"
+    | _ => false
 
 /-- The modules that define the native entry points. -/
 def isNativeModule (m : Name) : Bool :=
@@ -108,12 +133,14 @@ def csimpEntries (env : Environment) (ours : Name → Bool) : Array (Compiler.CS
 `@[csimp]` replacement could route compiled code into the bridge or onto the
 host FPU.  No `@[csimp]` lemma of the modules `ours` accepts may be `scoped`
 (it would rewrite only callers that open its namespace, out of sight of the
-active map) or live in a bridge module.  Its replacement must be a native entry
-point (`nativeEntryPoints`, milestone 18), or else neither be nor reach a
-bridge definition or host float.  Returns the number of registrations checked
+active map) or live in a bridge module.  Its substitution must be one of the
+approved native ones (`nativeCsimpPairs`, milestone 18: source and target both
+listed), or else its replacement must neither be nor reach a bridge
+definition or host float, so a native entry point is reached only from its own
+API function.  Returns the number of registrations checked
 and of problems, printing each problem. -/
 def csimpProblems (env : Environment) (ours : Name → Bool)
-    (entryPoints : List Name := nativeEntryPoints) : IO (Nat × Nat) := do
+    (approved : List (Name × Name) := nativeCsimpPairs) : IO (Nat × Nat) := do
   let entries := csimpEntries env ours
   let mut bad := 0
   for (entry, isScoped) in entries do
@@ -124,7 +151,7 @@ def csimpProblems (env : Environment) (ours : Name → Bool)
       bad := bad + 1
     if thmBridge || toBridge then
       IO.println s!"FORBIDDEN @[csimp] {entry.thmName} into the bridge ({entry.toDeclName})"; bad := bad + 1
-    else if entryPoints.contains entry.toDeclName then
+    else if approved.contains (entry.fromDeclName, entry.toDeclName) then
       pure ()
     else if let some f := reaches env (fun c => isHostFloat c || isBridgeDef env c) (fun _ => false)
         entry.toDeclName then
@@ -242,3 +269,56 @@ def nativeIRProblems (env : Environment) (ours : Name → Bool)
         continue
       todoE := (irCallees env dn).toList.map (·, false) ++ todoE
   return (roots.length, bad)
+
+/-- The integer-only boundary (PLAN.md, milestone 18): no excluded API
+function (`isExcludedApi`) of a module that `ours` accepts may reach a native
+entry point, neither through its compiled code nor through its active
+`@[csimp]` substitution, which is what a downstream caller runs.  The walk
+follows the compiled call graph from the root and from its replacement.
+Returns the number of roots and the roots at fault, printing a path for
+each. -/
+def nativeBoundaryProblems (env : Environment) (ours : Name → Bool)
+    (entryPoints : List Name := nativeEntryPoints) : IO (Nat × Array Name) := do
+  let decls := irDecls env
+  let csimp := (Compiler.CSimp.ext.getState env).map
+  let isEntry := fun (n : Name) => entryPoints.contains n
+  let roots := decls.toList.filterMap fun (n, (mod, _)) =>
+    if ours mod && isExcludedApi n then some n else none
+  -- kernel-level API functions without IR of their own still have a substitution
+  let csimpRoots := csimp.toList.filterMap fun (n, e) =>
+    if isExcludedApi n && ((env.getModuleIdxFor? e.thmName).map fun i =>
+        ours env.header.moduleNames[i.toNat]!).getD false then some n else none
+  let mut bad : Array Name := #[]
+  -- reached-from memo: a declaration already known not to reach an entry point
+  let mut clean : NameSet := {}
+  for r in (roots ++ csimpRoots).eraseDups do
+    let start := r :: (match csimp.find? r with | some e => [e.toDeclName] | none => [])
+    let mut seen : NameSet := {}
+    let mut parent : Std.HashMap Name Name := {}
+    let mut todo := start
+    let mut hit : Option Name := none
+    while !todo.isEmpty && hit.isNone do
+      let n := todo.head!
+      todo := todo.tail!
+      if seen.contains n || clean.contains n then continue
+      seen := seen.insert n
+      if isEntry n then hit := some n; break
+      let some (_, d) := decls.get? n | continue
+      for c in irCallees env d do
+        if !seen.contains c && !clean.contains c then
+          if !parent.contains c then parent := parent.insert c n
+          todo := c :: todo
+    match hit with
+    | some h =>
+      let mut path := [h]
+      let mut c := h
+      while true do
+        match parent.get? c with
+        | some p => path := p :: path; c := p
+        | none => break
+      let via := " → ".intercalate (path.map toString)
+      let how := if path.head? == some r then "" else " through its @[csimp] substitution"
+      IO.println s!"FORBIDDEN excluded API {r} reaches the native entry point {h}{how}: {via}"
+      bad := bad.push r
+    | none => clean := seen.foldl (·.insert ·) clean
+  return ((roots ++ csimpRoots).eraseDups.length, bad)

@@ -12,7 +12,7 @@ definition (`IEEEFloat.Core.canon`).  It is not in the active `@[csimp]` map
 after import, yet a caller that opens the namespace compiles to the bridge.
 `X86FloatTest.AuditCsimpCheck` requires `csimpProblems` to report it.  A global
 `@[csimp]` onto host float arithmetic (`slowAdd` to `hostAdd`) must be reported
-too, and permitted only when its replacement is a native entry point.  Test
+too, and permitted only when the pair is an approved native substitution.  Test
 code only.
 -/
 
@@ -37,7 +37,8 @@ def slowAdd (a b : BitVec 64) : BitVec 64 := hostAdd a b
 theorem slowAdd_eq_hostAdd : @slowAdd = @hostAdd := rfl
 
 /- A global `@[csimp]` onto the host.  `X86FloatTest.AuditCsimpCheck` requires
-`csimpProblems` to report it, unless `hostAdd` is given as an entry point. -/
+`csimpProblems` to report it, unless `slowAdd` to `hostAdd` is given as an approved
+native substitution. -/
 attribute [csimp] slowAdd_eq_hostAdd
 
 end X86FloatTest.AuditFixture

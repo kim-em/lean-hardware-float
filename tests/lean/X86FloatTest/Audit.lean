@@ -132,10 +132,7 @@ unsafe def main : IO UInt32 := do
   -- the native path is active: every native operation's API function (and
   -- the x86 C view's arithmetic) is replaced by its entry point
   let csimpMap := (Compiler.CSimp.ext.getState env).map
-  let xC := ["add", "sub", "mul", "div", "sqrt", "fma", "ofUInt32", "ofUInt64"].flatMap fun o =>
-    [(`X86Float.C.Double ++ o.toName, `X86Float.Native.F64 ++ o.toName),
-     (`X86Float.C.Single ++ o.toName, `X86Float.Native.F32 ++ o.toName)]
-  for (api, entry) in nativePairs ++ xC do
+  for (api, entry) in nativeCsimpPairs do
     match csimpMap.find? api with
     | some e => if e.toDeclName != entry then
         IO.println s!"native path: {api} is compiled as {e.toDeclName}, not {entry}"; bad := bad + 1

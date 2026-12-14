@@ -59,9 +59,12 @@ lake build X86FloatTest.AuditCsimpFixture >/dev/null
 lake env lean --run tests/lean/X86FloatTest/AuditCsimpCheck.lean || status=1
 # the compiled call graph (after `@[csimp]` substitution) reaches host floats
 # only through the native entry points, which run only the allowed core
-# operations; downstream calls reach the entry points; and the check reports
-# the leaks of its negative fixture
-lake build X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheckFixture >/dev/null
+# operations; no excluded API function (`…With`, `…Env`, binary16, bfloat16)
+# reaches an entry point; downstream calls reach the entry points; calls under
+# a narrow import of the integer hooks run the fast implementation; and the
+# check reports the leaks of its negative fixtures
+lake build X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheckFixture \
+  X86FloatTest.NativeBoundaryFixture X86FloatTest.NativeNarrowX86 X86FloatTest.NativeNarrowA64 >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean || status=1
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean fixture || status=1
 lake env lean --run tests/lean/X86FloatTest/NameCheck.lean tests/x86-names-pre-split.txt || status=1
