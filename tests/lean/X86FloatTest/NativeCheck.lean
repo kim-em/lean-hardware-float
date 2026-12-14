@@ -28,8 +28,13 @@ the compiled IR, which has every `@[csimp]` hook applied.
   `X86FloatTest.NativeNarrowA64` (only `AArch64Float.Csimp`) call the fast
   integer implementation directly, never the API function, which would run
   the rational specification.
+* The compiled order (`nativeOrderProblems`): every entry point with a
+  floating-point operand branches on its integer NaN test before its first
+  host float operation, so a NaN operand never reaches the host FPU.
 * Negative cases: on `X86FloatTest.NativeBoundaryFixture`, the boundary
-  check must report the two probes listed there.  On `X86FloatTest.NativeCheckFixture`, with its own entry
+  check must report the four probes listed there, `csimpProblems` the two
+  substitutions whose compiled replacements run a native entry point, and
+  the order check `late`, which tests its operand after the host operation.  On `X86FloatTest.NativeCheckFixture`, with its own entry
   points, the check must report exactly the leaks listed there, and must not
   report the caller of an entry point.
 -/
@@ -88,12 +93,20 @@ unsafe def fixture : IO UInt32 := do
   IO.println s!"native check fixture: {fprobs.size} problems reported, missed {missed}, spurious {spurious}"
   let bx := `X86FloatTest.NativeBoundary
   let (_, bprobs) ← nativeBoundaryProblems envF (· == `X86FloatTest.NativeBoundaryFixture)
-  let bExpected := [`F64.addWith, `F64.mulWith].map (bx ++ ·)
+  let bExpected := [`F64.addWith, `F64.mulWith, `F64.macroWith, `F32.toBF16].map (bx ++ ·)
   let bWrong := [`F64.subWith, `addOk].map (bx ++ ·)
   let bMissed := bExpected.filter (!bprobs.contains ·)
   let bSpurious := bprobs.toList.filter (bWrong.contains ·)
   IO.println s!"native boundary fixture: {bprobs.size} problems reported, missed {bMissed}, spurious {bSpurious}"
-  return if missed.isEmpty && spurious.isEmpty && bMissed.isEmpty && bSpurious.isEmpty then 0 else 1
+  -- an unapproved substitution whose replacement's compiled code runs a native entry point
+  let (nC, pC) ← csimpProblems envF (· == `X86FloatTest.NativeBoundaryFixture)
+  IO.println s!"native csimp fixture: {nC} registrations read, {pC} problems reported (2 expected)"
+  -- the compiled order: each entry point with a floating-point operand branches
+  -- on the operand test before any host float operation
+  let (_, oprobs) ← nativeOrderProblems envF [`X86FloatTest.NativeBoundary.late]
+  IO.println s!"native order fixture: {oprobs.size} problems reported (1 expected)"
+  return if missed.isEmpty && spurious.isEmpty && bMissed.isEmpty && bSpurious.isEmpty &&
+    nC == 2 && pC == 2 && oprobs.size == 1 then 0 else 1
 
 unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
@@ -111,6 +124,9 @@ unsafe def main (args : List String) : IO UInt32 := do
   IO.println s!"native path, compiled call graph: {nRoots} compiled declarations of the libraries, \
     {nativeEntryPoints.length} entry points, {probs.size} problems"
   let mut bad := probs.size
+  let (nO, oprobs) ← nativeOrderProblems env
+  IO.println s!"native path, operand test first: {nO} entry points with float operands, {oprobs.size} problems"
+  bad := bad + oprobs.size
   let (nB, bprobs) ← nativeBoundaryProblems env ours
   IO.println s!"native path, integer-only boundary: {nB} excluded API declarations, {bprobs.size} reach a native entry point"
   bad := bad + bprobs.size

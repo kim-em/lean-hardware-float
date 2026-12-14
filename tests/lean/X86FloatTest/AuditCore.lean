@@ -72,11 +72,13 @@ def nativeEntryPoints : List Name := nativePairs.map (·.2)
 
 /-- The API functions that must keep the integer path: any declaration with a
 name component ending in `With` or `Env` (the flag-returning forms, the other
-rounding modes, every FPCR setting with FZ, DN or AHP), and everything in a
-binary16 or bfloat16 namespace. -/
+rounding modes, every FPCR setting with FZ, DN or AHP), and any with a name
+component containing `F16`: everything in a binary16 or bfloat16 namespace,
+and the conversions to and from the half formats (`F32.toF16`,
+`F32.toBF16`, `F64.toF16`, …). -/
 def isExcludedApi (n : Name) : Bool :=
   n.components.any fun c => match c with
-    | .str _ s => s.endsWith "With" || s.endsWith "Env" || s == "F16" || s == "BF16"
+    | .str _ s => s.endsWith "With" || s.endsWith "Env" || (s.splitOn "F16").length > 1
     | _ => false
 
 /-- The modules that define the native entry points. -/
@@ -129,36 +131,6 @@ def csimpEntries (env : Environment) (ours : Name → Bool) : Array (Compiler.CS
         out := out.push (e, isScoped)
   return out
 
-/-- Compiler substitutions: the walk of the audit reads kernel terms only, so a
-`@[csimp]` replacement could route compiled code into the bridge or onto the
-host FPU.  No `@[csimp]` lemma of the modules `ours` accepts may be `scoped`
-(it would rewrite only callers that open its namespace, out of sight of the
-active map) or live in a bridge module.  Its substitution must be one of the
-approved native ones (`nativeCsimpPairs`, milestone 18: source and target both
-listed), or else its replacement must neither be nor reach a bridge
-definition or host float, so a native entry point is reached only from its own
-API function.  Returns the number of registrations checked
-and of problems, printing each problem. -/
-def csimpProblems (env : Environment) (ours : Name → Bool)
-    (approved : List (Name × Name) := nativeCsimpPairs) : IO (Nat × Nat) := do
-  let entries := csimpEntries env ours
-  let mut bad := 0
-  for (entry, isScoped) in entries do
-    let thmBridge := (moduleOf env entry.thmName).any isBridgeModule
-    let toBridge := (moduleOf env entry.toDeclName).any isBridgeModule
-    if isScoped then
-      IO.println s!"FORBIDDEN scoped @[csimp] {entry.thmName} ({entry.fromDeclName} to {entry.toDeclName})"
-      bad := bad + 1
-    if thmBridge || toBridge then
-      IO.println s!"FORBIDDEN @[csimp] {entry.thmName} into the bridge ({entry.toDeclName})"; bad := bad + 1
-    else if approved.contains (entry.fromDeclName, entry.toDeclName) then
-      pure ()
-    else if let some f := reaches env (fun c => isHostFloat c || isBridgeDef env c) (fun _ => false)
-        entry.toDeclName then
-      IO.println s!"FORBIDDEN @[csimp] {entry.thmName}: replacement {entry.toDeclName} reaches {f}"
-      bad := bad + 1
-  return (entries.size, bad)
-
 /-! ## The compiled call graph -/
 
 /-- Every IR declaration of every loaded module, by name.  Read from the
@@ -202,6 +174,96 @@ def irIsHostFloat (n : Name) (d : IR.Decl) : Bool :=
 /-- Direct callees of an IR declaration. -/
 def irCallees (env : Environment) (d : IR.Decl) : Array Name :=
   (IR.collectUsedDecls env [d]).filter (· != d.name)
+
+/-- The active `@[csimp]` chain from `n`: `n`, its replacement, that one's, and so on. -/
+def csimpChain (csimp : SMap Name Compiler.CSimp.Entry) (n : Name) : List Name := Id.run do
+  let mut out := [n]
+  let mut c := n
+  for _ in [0:16] do
+    match csimp.find? c with
+    | some e => if out.contains e.toDeclName then break
+                out := out ++ [e.toDeclName]; c := e.toDeclName
+    | none => break
+  return out
+
+/-- Does the code a caller of `start` runs reach a native entry point (`entries`)
+or a host float declaration: walking from the active `@[csimp]` chain of
+`start` through compiled callees?  `clean` memoises the declarations known to
+reach neither.  Returns the declaration reached with a path, and the updated
+memo. -/
+def csimpTargetReachesHost (env : Environment) (decls : Std.HashMap Name (Name × IR.Decl))
+    (csimp : SMap Name Compiler.CSimp.Entry) (entries : NameSet) (clean : NameSet) (start : Name) :
+    Option (Name × String) × NameSet := Id.run do
+  let mut seen : NameSet := {}
+  let mut parent : Std.HashMap Name Name := {}
+  let chain := csimpChain csimp start
+  for (x, y) in chain.zip chain.tail do parent := parent.insert y x
+  let mut todo := chain
+  let mut hit : Option Name := none
+  while !todo.isEmpty && hit.isNone do
+    let n := todo.head!
+    todo := todo.tail!
+    if seen.contains n || clean.contains n then continue
+    seen := seen.insert n
+    if entries.contains n then hit := some n; break
+    let some (_, d) := decls.get? n | continue
+    if irIsHostFloat n d then hit := some n; break
+    for c in irCallees env d do
+      if !seen.contains c && !clean.contains c then
+        if !parent.contains c then parent := parent.insert c n
+        todo := c :: todo
+  match hit with
+  | some h =>
+    let mut path := [h]
+    let mut c := h
+    while true do
+      match parent.get? c with
+      | some p => if path.contains p then break
+                  path := p :: path; c := p
+      | none => break
+    return (some (h, " → ".intercalate (path.map toString)), clean)
+  | none => return (none, seen.foldl (·.insert ·) clean)
+
+/-- Compiler substitutions: the walk of the audit reads kernel terms only, so a
+`@[csimp]` replacement could route compiled code into the bridge or onto the
+host FPU.  No `@[csimp]` lemma of the modules `ours` accepts may be `scoped`
+(it would rewrite only callers that open its namespace, out of sight of the
+active map) or live in a bridge module.  Its substitution must be one of the
+approved native ones (`nativeCsimpPairs`, milestone 18: source and target both
+listed), or else its replacement must neither be nor reach a bridge
+definition or host float, so a native entry point is reached only from its own
+API function.  Returns the number of registrations checked
+and of problems, printing each problem. -/
+def csimpProblems (env : Environment) (ours : Name → Bool)
+    (approved : List (Name × Name) := nativeCsimpPairs) : IO (Nat × Nat) := do
+  let entries := csimpEntries env ours
+  let decls := irDecls env
+  let csimp := (Compiler.CSimp.ext.getState env).map
+  let entrySet : NameSet := (nativeEntryPoints ++ approved.map (·.2)).foldl (·.insert ·) {}
+  let mut clean : NameSet := {}
+  let mut bad := 0
+  for (entry, isScoped) in entries do
+    let thmBridge := (moduleOf env entry.thmName).any isBridgeModule
+    let toBridge := (moduleOf env entry.toDeclName).any isBridgeModule
+    if isScoped then
+      IO.println s!"FORBIDDEN scoped @[csimp] {entry.thmName} ({entry.fromDeclName} to {entry.toDeclName})"
+      bad := bad + 1
+    if thmBridge || toBridge then
+      IO.println s!"FORBIDDEN @[csimp] {entry.thmName} into the bridge ({entry.toDeclName})"; bad := bad + 1
+    else if approved.contains (entry.fromDeclName, entry.toDeclName) then
+      pure ()
+    else if let some f := reaches env (fun c => isHostFloat c || isBridgeDef env c) (fun _ => false)
+        entry.toDeclName then
+      IO.println s!"FORBIDDEN @[csimp] {entry.thmName}: replacement {entry.toDeclName} reaches {f}"
+      bad := bad + 1
+    else
+      let (hit, clean') := csimpTargetReachesHost env decls csimp entrySet clean entry.toDeclName
+      clean := clean'
+      if let some (f, via) := hit then
+        IO.println s!"FORBIDDEN @[csimp] {entry.thmName}: replacement {entry.toDeclName} runs {f} \
+          in its compiled code: {via}"
+        bad := bad + 1
+  return (entries.size, bad)
 
 /-- The compiled call graph after `@[csimp]` substitution (the IR is compiled
 with the hooks applied).  Every IR declaration of a module that `ours`
@@ -273,8 +335,11 @@ def nativeIRProblems (env : Environment) (ours : Name → Bool)
 /-- The integer-only boundary (PLAN.md, milestone 18): no excluded API
 function (`isExcludedApi`) of a module that `ours` accepts may reach a native
 entry point, neither through its compiled code nor through its active
-`@[csimp]` substitution, which is what a downstream caller runs.  The walk
-follows the compiled call graph from the root and from its replacement.
+`@[csimp]` substitution, which is what a downstream caller runs, nor through
+its body when a caller expands it (`@[macro_inline]`, `@[inline]`, or no
+compiled code of its own).  The walk follows the compiled call graph from the
+root, from its active substitution chain, and from the constants of an
+expanded body, each under its own chain.
 Returns the number of roots and the roots at fault, printing a path for
 each. -/
 def nativeBoundaryProblems (env : Environment) (ours : Name → Bool)
@@ -288,11 +353,29 @@ def nativeBoundaryProblems (env : Environment) (ours : Name → Bool)
   let csimpRoots := csimp.toList.filterMap fun (n, e) =>
     if isExcludedApi n && ((env.getModuleIdxFor? e.thmName).map fun i =>
         ours env.header.moduleNames[i.toNat]!).getD false then some n else none
+  -- definitions that a caller expands (`@[macro_inline]`, `@[inline]`, or with
+  -- no compiled code of their own): the constants of the body, each under its
+  -- active substitution, as the caller compiles them
+  let inModule := fun (n : Name) => ((env.getModuleIdxFor? n).map fun i =>
+    ours env.header.moduleNames[i.toNat]!).getD false
+  let expanded : List (Name × List Name) := env.constants.toList.filterMap fun (n, ci) =>
+    match ci with
+    | .defnInfo v =>
+      let expands := (match Compiler.getInlineAttribute? env n with
+        | some .noinline => false
+        | some _ => true
+        | none => !decls.contains n)
+      if isExcludedApi n && inModule n && expands && !n.isInternal then
+        some (n, v.value.getUsedConstants.toList.flatMap fun c => csimpChain csimp c)
+      else none
+    | _ => none
+  let expandedMap : Std.HashMap Name (List Name) := expanded.foldl (fun m (n, cs) => m.insert n cs) {}
   let mut bad : Array Name := #[]
   -- reached-from memo: a declaration already known not to reach an entry point
   let mut clean : NameSet := {}
-  for r in (roots ++ csimpRoots).eraseDups do
-    let start := r :: (match csimp.find? r with | some e => [e.toDeclName] | none => [])
+  let allRoots := (roots ++ csimpRoots ++ expanded.map (·.1)).eraseDups
+  for r in allRoots do
+    let start := csimpChain csimp r ++ (expandedMap.getD r [])
     let mut seen : NameSet := {}
     let mut parent : Std.HashMap Name Name := {}
     let mut todo := start
@@ -317,8 +400,45 @@ def nativeBoundaryProblems (env : Environment) (ours : Name → Bool)
         | some p => path := p :: path; c := p
         | none => break
       let via := " → ".intercalate (path.map toString)
-      let how := if path.head? == some r then "" else " through its @[csimp] substitution"
+      let how := if path.head? == some r then ""
+        else if (path.head?.map fun h => (csimpChain csimp r).contains h).getD false then
+          " through its @[csimp] substitution"
+        else " through its body, expanded at call sites"
       IO.println s!"FORBIDDEN excluded API {r} reaches the native entry point {h}{how}: {via}"
       bad := bad.push r
     | none => clean := seen.foldl (·.insert ·) clean
-  return ((roots ++ csimpRoots).eraseDups.length, bad)
+  return (allRoots.length, bad)
+
+/-- Does the compiled body branch, on a path free of host float values, before
+its first host float value?  Some alternative of that first `case` must
+compute no host float (the integer path for a NaN operand). -/
+partial def branchesBeforeFloat : IR.FnBody → Bool
+  | .vdecl _ ty _ b => !ty.isFloat && branchesBeforeFloat b
+  | .jdecl _ _ _ b => branchesBeforeFloat b
+  | .case _ _ ty alts => !ty.isFloat && alts.any (!bodyHasFloat ·.body)
+  | e => if e.isTerminal then false else branchesBeforeFloat e.body
+
+/-- The native entry points with a floating-point operand: all but the
+conversions from integers. -/
+def nativeFloatOperandEntryPoints : List Name :=
+  nativeEntryPoints.filter fun n => match n with
+    | .str _ s => !s.startsWith "of"
+    | _ => true
+
+/-- The operand test comes first (PLAN.md, milestone 18: a NaN operand takes
+the integer path and never reaches the host): the compiled body of each entry
+point with a floating-point operand branches before its first host float
+value (`branchesBeforeFloat`).  Moving the test after the host operation
+fails this.  Returns the number of entry points and those at fault. -/
+def nativeOrderProblems (env : Environment)
+    (entryPoints : List Name := nativeFloatOperandEntryPoints) : IO (Nat × Array Name) := do
+  let decls := irDecls env
+  let mut bad : Array Name := #[]
+  for e in entryPoints do
+    match decls.get? e with
+    | some (_, .fdecl (body := b) ..) =>
+      if !branchesBeforeFloat b then
+        IO.println s!"FORBIDDEN native entry point {e}: a host float value is computed before the operand test"
+        bad := bad.push e
+    | _ => IO.println s!"native entry point {e} has no compiled body"; bad := bad.push e
+  return (entryPoints.length, bad)

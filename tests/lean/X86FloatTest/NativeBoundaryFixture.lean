@@ -12,8 +12,18 @@ module and requires exactly these reports: `F64.addWith`, an excluded name
 whose compiled code calls the rewritten `F64.add` and so reaches
 `Native.F64.add`; and `F64.mulWith`, whose own code is the integer
 implementation but whose active `@[csimp]` substitution (`mulHost`) reaches
-`Native.F64.mul`.  `F64.subWith` (the integer implementation) and `addOk` (not
-an excluded name) must not be reported.  Test code only.
+`Native.F64.mul`; `F64.macroWith`, a `@[macro_inline]` definition with no
+compiled code of its own, whose body (expanded in `useMacro`) calls the
+rewritten `F64.add`; and `F32.toBF16`, a conversion to a half format whose
+code calls the rewritten `F32.mul`.  `F64.subWith` (the integer
+implementation) and `addOk` (not an excluded name) must not be reported.
+
+`csimpProblems` on this module must report `slowVia_eq_viaApi`, an
+unapproved substitution whose replacement `viaApi` passes the kernel walk
+(it calls `F64.add`, defined over the specification) but whose compiled code
+calls `Native.F64.add`, and `mulWith_eq_mulHost` for the same reason.  The
+order check must report `late`, which tests its operands after the host
+operation.  Test code only.
 -/
 
 namespace X86FloatTest.NativeBoundary
@@ -29,5 +39,23 @@ def F64.mulWith (a b : BitVec 64) : BitVec 64 := (X86Float.F64.mulWith .nearestE
 def mulHost (a b : BitVec 64) : BitVec 64 := X86Float.F64.mul a b
 
 @[csimp] theorem mulWith_eq_mulHost : @F64.mulWith = @mulHost := rfl
+
+@[macro_inline] def F64.macroWith (a b : BitVec 64) : BitVec 64 := X86Float.F64.add a b
+
+def useMacro (a b : BitVec 64) : BitVec 64 := F64.macroWith a b
+
+def F32.toBF16 (a : BitVec 32) : BitVec 32 := X86Float.F32.mul a a
+
+def viaApi (a b : BitVec 64) : BitVec 64 := X86Float.F64.add a b
+
+def slowVia (a b : BitVec 64) : BitVec 64 := (X86Float.F64.addWith .nearestEven a b).1
+
+@[csimp] theorem slowVia_eq_viaApi : @slowVia = @viaApi := rfl
+
+/-- An entry point that tests its operands after the host operation. -/
+@[noinline] def late (a b : BitVec 64) : BitVec 64 :=
+  let r := (Float.ofBits (.ofBitVec a) + Float.ofBits (.ofBitVec b)).toBits
+  if IEEEFloat.Fast.nan64 (.ofBitVec a) || IEEEFloat.Fast.nan64 (.ofBitVec b) ||
+    IEEEFloat.Fast.nan64 r then X86Float.Fast.F64.add a b else r.toBitVec
 
 end X86FloatTest.NativeBoundary
