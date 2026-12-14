@@ -15,9 +15,16 @@ For every declaration in a module of the three libraries (`IEEEFloat.*`,
 * no declaration is an `axiom`, and none is `@[extern]` or
   `@[implemented_by]` (except the compiler-generated `T.ctorIdx._impl`
   that Lean core attaches to every inductive's `T.ctorIdx`);
-* no declaration transitively refers to host floating point (`Float`,
-  `Float32` or their operations).  The walk includes the bodies of opaque
-  constants and theorems, not only of definitions.
+* no declaration outside the core-float bridge modules (`IEEEFloat.Core.*`,
+  `X86Float.LeanFloat`, `AArch64Float.LeanFloat`) transitively refers to
+  host floating point (`Float`, `Float32`, their operations or their
+  models `Float.Model`, `Float32.Model`), or to a definition of a bridge
+  module.  The walk includes the bodies of opaque constants and theorems,
+  not only of definitions;
+* in the bridge modules, theorems may refer to anything; every other
+  declaration (the pure adapters between core's model and this library's
+  types) may refer to core's model (`Float.Model.*`, `Float32.Model.*`) but
+  not to `Float`, `Float32` or their operations.
 -/
 
 open Lean
@@ -27,9 +34,17 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 def isHostFloat (n : Name) : Bool :=
   n.getRoot == `Float || n.getRoot == `Float32
 
-/-- Constants transitively used by `c`, stopping at constants outside the
-library and the prelude (whose own uses are checked separately). -/
-partial def usesHostFloat (env : Environment) (start : Name) : Option Name := Id.run do
+/-- Core's pure float model, which the bridge's adapter definitions may use. -/
+def isCoreModel (n : Name) : Bool :=
+  (`Float.Model).isPrefixOf n || (`Float32.Model).isPrefixOf n
+
+/-- The modules of the bridge between core's `Float`/`Float32` and this library. -/
+def isBridgeModule (m : Name) : Bool :=
+  (`IEEEFloat.Core).isPrefixOf m || m == `X86Float.LeanFloat || m == `AArch64Float.LeanFloat
+
+/-- The first constant transitively used by `start` that `bad` rejects, not
+walking into constants that `stop` accepts. -/
+partial def reaches (env : Environment) (bad stop : Name → Bool) (start : Name) : Option Name := Id.run do
   let mut seen : NameSet := {}
   let mut todo := [start]
   while !todo.isEmpty do
@@ -37,11 +52,15 @@ partial def usesHostFloat (env : Environment) (start : Name) : Option Name := Id
     todo := todo.tail!
     if seen.contains n then continue
     seen := seen.insert n
-    if isHostFloat n then return some n
+    if n != start && bad n then return some n
+    if n != start && stop n then continue
     let some ci := env.find? n | continue
     let refs := ci.type.getUsedConstants ++ (ci.value? (allowOpaque := true) |>.map (·.getUsedConstants)).getD #[]
     todo := refs.toList ++ todo
   return none
+
+def moduleOf (env : Environment) (n : Name) : Option Name :=
+  env.getModuleIdxFor? n |>.map fun i => env.header.moduleNames[i.toNat]!
 
 unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
@@ -74,7 +93,17 @@ unsafe def main : IO UInt32 := do
           IO.println s!"FORBIDDEN @[implemented_by]: {n}"; bad := bad + 1
       if Lean.isExtern env n then
         IO.println s!"FORBIDDEN @[extern]: {n}"; bad := bad + 1
-      if let some f := usesHostFloat env n then
-        IO.println s!"FORBIDDEN host float {f} reachable from {n}"; bad := bad + 1
+      let inBridge := isBridgeModule modName
+      -- a bridge definition; theorems are excluded, since Lean realises the
+      -- equation lemmas of library definitions on demand in whichever module
+      -- first uses them, bridge modules included
+      let isBridgeConst := fun c => (moduleOf env c).any isBridgeModule &&
+        !((env.find? c).any (· matches .thmInfo _))
+      if !inBridge then
+        if let some f := reaches env (fun c => isHostFloat c || isBridgeConst c) (fun _ => false) n then
+          IO.println s!"FORBIDDEN host float or bridge declaration {f} reachable from {n}"; bad := bad + 1
+      else if !(ci matches .thmInfo _) then
+        if let some f := reaches env (fun c => isHostFloat c && !isCoreModel c) isCoreModel n then
+          IO.println s!"FORBIDDEN host float {f} reachable from bridge definition {n}"; bad := bad + 1
   IO.println s!"audit: {nThms} theorems, {nDefs} other declarations, {bad} problems (IEEEFloat, X86Float, AArch64Float)"
   return if bad == 0 then 0 else 1

@@ -496,6 +496,26 @@ Non-module files may import it as before.
   trap-reply rule is checked against the specification in `a64-ref` and
   end to end with the stand-in driver; fault line `a64hw-ahp`.
 
+- Milestone 17 (Lean core `Float` bridge) is on branch
+  `m17-lean-float-bridge`. Done: the format and encoding layer
+  (`IEEEFloat/Core/Unpack.lean`: `Format.toCore`, `unpack_eq`,
+  `pack_ofValue`, `unpack_pack_unpack`), core's rounding as round to
+  nearest even (`IEEEFloat/Core/Round.lean`), and `add sub mul div sqrt fma`
+  against the generic operations for every policy that does not flush and
+  returns a NaN for a NaN operand (`IEEEFloat/Core/Ops.lean`,
+  `Core/Sqrt.lean`), on every encoding, up to NaN canonicalisation
+  (`Core.canon`), with the bit-equality form for `@[csimp]`
+  (`eq_of_canon_eq`, `isNaN_of_canon_eq`). Instantiated for `Float` and
+  `Float32` at x86's default MXCSR (`X86Float/LeanFloat.lean`:
+  `F64.float_add`, `F64.isNaN_add`, `F64.add_eq_float`, …) and A64's
+  default FPCR (`AArch64Float/LeanFloat.lean`, `madd` for `fma`). The audit
+  allows only the bridge modules to mention `Float`, `Float32` and their
+  models, and no other declaration may reach them. `lake test` block
+  `core-float`. Exhaustive tiny-format comparison of core's
+  `UnpackedFloat` operations with the specification found no
+  disagreement. Left: comparisons, bit and integer conversions,
+  `minimum`/`maximum` and the `…Number` forms.
+
 ## Waiting on
 
 - End-to-end consumer checks (PLAN.md, Consumer requirements: masked

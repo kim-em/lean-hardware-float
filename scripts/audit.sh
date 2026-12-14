@@ -4,10 +4,12 @@
 #  1. a textual scan of the library sources for `sorry`, `admit`, `axiom`,
 #     `@[extern`, `implemented_by`, `native_decide` (which would pull in
 #     the compiler as a trusted component), and code-like uses of host
-#     `Float`/`Float32` (the Lean-level check below is authoritative);
+#     `Float`/`Float32` outside the core-float bridge modules (the
+#     Lean-level check below is authoritative);
 #  2. `lake exe audit`, which checks the axioms of every declaration (so an
-#     admitted definition is caught too) and that no
-#     definition reaches host floating point;
+#     admitted definition is caught too) and that no declaration outside
+#     the core-float bridge reaches host floating point or the bridge, and
+#     no bridge definition reaches a host float operation;
 #  3. the name check (tests/lean/X86FloatTest/NameCheck.lean): every name
 #     `import X86Float` exposed before the core was split out into
 #     `IEEEFloat` (tests/x86-names-pre-split.txt), equation lemmas included,
@@ -34,8 +36,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
-pattern='\bsorry\b|\badmit\b|^\s*(private\s+|protected\s+)?axiom\b|@\[\s*extern|implemented_by|native_decide|\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
-if grep -rnE "$pattern" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean' | grep -vE '^\S+:\s*--'; then
+forbidden='\bsorry\b|\badmit\b|^\s*(private\s+|protected\s+)?axiom\b|@\[\s*extern|implemented_by|native_decide'
+hostfloat='\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
+# The core-float bridge (milestone 17) states theorems about `Float` and
+# `Float32`; only its modules may mention them (the Lean-level audit checks
+# that no implementation declaration reaches them).
+bridge='^(IEEEFloat/Core/[^:]*|X86Float/LeanFloat\.lean|AArch64Float/LeanFloat\.lean):'
+if { grep -rnE "$forbidden" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean'
+     grep -rnE "$hostfloat" IEEEFloat IEEEFloat.lean X86Float X86Float.lean AArch64Float.lean $(ls -d AArch64Float 2>/dev/null) --include='*.lean' | grep -vE "$bridge"
+     true
+   } | grep -vE '^\S+:\s*--'; then
   echo "audit.sh: forbidden construct found in library sources (see above)"
   status=1
 fi

@@ -21,6 +21,7 @@ import X86FloatTest.ToIntEdge
 import X86FloatTest.A64CClassify
 import X86FloatTest.A64CNarrowRuntime
 import X86FloatTest.CmpPredTest
+import X86FloatTest.CoreFloat
 
 /-! Unit and exhaustive tests that need no external tools: the exhaustive
 tiny-format tests (`X86FloatTest.TinyTest`) and the worked bit examples of
@@ -46,7 +47,9 @@ conversions at the integer boundaries against the specification (block
 `toint`, `X86FloatTest.ToIntEdge`), and the compiled A64 C-view
 classification against the generic definitions (block `a64-classify`,
 `X86FloatTest.A64CClassify`), and the comparison with a predicate argument
-against the specification (block `cmppred`, `X86FloatTest.CmpPredTest`).  The
+against the specification (block `cmppred`, `X86FloatTest.CmpPredTest`), and
+the statements of the core `Float`/`Float32` bridge theorems on compiled
+code (block `core-float`, `X86FloatTest.CoreFloat`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -99,5 +102,6 @@ def main (args : List String) : IO UInt32 := do
       ("a64-bfcvt", A64.BFCvt.checkBlock cfg.fault cfg.quiet cfg.maxReport),
       ("toint", ToIntEdge.check cfg.fault),
       ("a64-classify", A64CClassify.check),
-      ("cmppred", CmpPredTest.check)]
+      ("cmppred", CmpPredTest.check),
+      ("core-float", CoreFloat.check)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

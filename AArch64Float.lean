@@ -28,6 +28,7 @@ public import AArch64Float.C.NaNRel
 public import AArch64Float.Theory.BFCvt
 public import AArch64Float.Theory.Env
 public import AArch64Float.Theory.EnvAPI
+public import AArch64Float.LeanFloat
 
 @[expose] public section
 

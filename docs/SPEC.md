@@ -1868,3 +1868,54 @@ operands in 32 control settings and 13 trap settings; the nightly
 the trap enables, and every zero, subnormal, infinity and NaN under each
 control; and `scripts/a64-bfcvt-hw.sh` checks the hardware against the
 oracle in the same settings.
+
+## 21. Lean core's `Float` and `Float32` — `IEEEFloat/Core/`, `X86Float/LeanFloat.lean`, `AArch64Float/LeanFloat.lean`
+
+Lean core defines `Float` and `Float32` arithmetic through a logical model,
+`Float.Model` and `Float32.Model`: an encoding with a single canonical NaN,
+read as an `UnpackedFloat` (zero, infinity, NaN, or a finite `m · 2^e`),
+operated on and rounded to nearest even, and packed again. The bridge proves,
+with no axioms beyond Lean's standard ones, that this model agrees with this
+library's operations up to NaN canonicalisation.
+
+`Core.canon` maps every NaN encoding to core's canonical NaN (quiet, sign 0,
+payload 0: `0x7FF8000000000000`, `0x7FC00000`) and leaves every other encoding
+alone. The layers:
+
+* **Formats and encodings** (`Core/Unpack.lean`). `Format.toCore` sends a
+  well-formed format to core's `Float.Model.Format` with the same widths
+  (`binary64.toCore` is `Float.Model.Format.binary64` by `rfl`, and the same for
+  `binary32`). `Core.ofValue` reads a decoded `Value` as an `UnpackedFloat`.
+  `unpack_eq`: core's `unpack` is `ofValue ∘ decode` on every encoding.
+  `pack_ofValue`: core's `pack` of `ofValue v` is `encode v` for every valid
+  non-NaN `v`. `unpack_pack_unpack`: packing loses only the NaN payload.
+* **Rounding** (`Core/Round.lean`). Core's rounding of a quotient with its
+  accuracy description is `Ref.round … .nearestEven` (`pack_roundWithAccuracy`),
+  so it is round to nearest even of IEEE 754-2019 §4.3.1; `pack_round` and
+  `pack_normalize` are the integer and signed cases.
+* **Operations** (`Core/Ops.lean`, `Core/Sqrt.lean`). For every policy `P`
+  that does not flush and whose NaN processing returns a NaN for a NaN
+  operand (`Policy.CoreCompatible`):
+
+  `canon (Spec.add P f .nearestEven a b).1 = pack (UnpackedFloat.add (unpack a) (unpack b))`
+
+  and the same for `sub`, `mul`, `div`, `sqrt` and `fma`, on every encoding.
+  `isNaN_of_canon_eq` and `eq_of_canon_eq` turn each into bit equality: the
+  result is a NaN exactly when core's is, and otherwise has core's bits.
+* **`Float` and `Float32`** (`Core/LeanFloat.lean`, and per architecture). At
+  x86's default MXCSR and at A64's default FPCR:
+
+  `(a + b).toBits.toBitVec = canon (X86Float.F64.add a.toBits.toBitVec b.toBits.toBitVec)`
+
+  (`X86Float.F64.float_add`; `AArch64Float.F64.float_add` for A64), and the
+  same for `-`, `*`, `/`, `Float.sqrt`, `Float.fma` (A64 `madd`) and the
+  `Float32` (`F32`) operations. On raw encodings, `F64.isNaN_add` and
+  `F64.add_eq_float` state: `F64.add a b` is a NaN exactly when
+  `Float.ofBits a + Float.ofBits b` is, and otherwise has its bits. This is
+  the form a `@[csimp]` lemma can use, with the NaN case left to integer code.
+
+Core's NaN result is always the canonical NaN, where x86 and A64 propagate an
+operand's payload or return their own default NaN; that is why the theorems
+compare canonicalised results. The theorems are about core's model, not about
+the host: compiled `Float` code runs on the host FPU, which matches the model
+only in the default environment.
