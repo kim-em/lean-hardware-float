@@ -60,8 +60,6 @@ private theorem realizeEquationLemmas : True := by
   have := @IEEEFloat.Value.zero.eq_1
   have := @IEEEFloat.decode.eq_1
   have := @IEEEFloat.encode.eq_1
-  have := @IEEEFloat.encode.eq_2
-  have := @IEEEFloat.encode.eq_3
   have := @IEEEFloat.Bits.eq_1
   have := @IEEEFloat.Bits.cls.eq_1
   have := @IEEEFloat.Bits.isInf.eq_1
@@ -120,7 +118,7 @@ private theorem realizeEquationLemmas : True := by
   trivial
 namespace X86Float
 export IEEEFloat (Bits FpClass Value decode encode instDecidableEqFpClass instDecidableEqValue instInhabitedFpClass)
-export IEEEFloat (instInhabitedValue instReprFpClass instReprValue decode.eq_1 encode.eq_1 encode.eq_2 encode.eq_3 Bits.eq_1)
+export IEEEFloat (instInhabitedValue instReprFpClass instReprValue decode.eq_1 encode.eq_1 Bits.eq_1)
 export IEEEFloat (instDecidableEqFpClass.eq_1 instDecidableEqValue.eq_1 instInhabitedFpClass.eq_1 instInhabitedValue.eq_1 instReprFpClass.eq_1 instReprValue.eq_1)
 end X86Float
 namespace X86Float.Bits

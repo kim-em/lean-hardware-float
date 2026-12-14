@@ -114,7 +114,7 @@ theorem bfcvt_hook (env : Env) (rm : RoundingMode) (a : Bits Format.binary32) :
 
 theorem decode_finite_eq {f : Format} {a : Bits f} {s : Bool} {be m : Nat}
     (h : decode a = .finite s be m) : s = a.sign ∧ be = a.bexp ∧ m = a.frac := by
-  simp only [IEEEFloat.decode_def] at h
+  simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields] at h
   split at h
   · split at h <;> cases h
   · cases h; exact ⟨rfl, rfl, rfl⟩

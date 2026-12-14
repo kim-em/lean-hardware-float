@@ -302,13 +302,13 @@ even if a live helper changes. -/
 end Spec
 
 /-! Milestone 19 rebuilt `decode` on core's `UnpackedFloat`; the frozen
-`decode` is the field reading, which is `decode_def`.  The frozen helpers that
+`decode` is the field reading, which is `IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields`.  The frozen helpers that
 decode are rewritten to the live ones, and the rest is definitional. -/
 
 namespace Legacy
 
 theorem frozen_decode_eq : @Frozen.decode = @IEEEFloat.decode := by
-  funext f b; exact (IEEEFloat.decode_def b).symm
+  funext f b; rw [IEEEFloat.decode_eq_decodeFields]; rfl
 
 theorem frozen_isNaN_eq : @Frozen.Bits.isNaN = @IEEEFloat.Bits.isNaN := by
   funext f b; show Frozen.Value.isNaN (Frozen.decode b) = _; rw [frozen_decode_eq]; rfl
@@ -317,12 +317,29 @@ theorem frozen_isSNaN_eq : @Frozen.Bits.isSNaN = @IEEEFloat.Bits.isSNaN := by
 theorem frozen_isSubnormal_eq : @Frozen.Bits.isSubnormal = @IEEEFloat.Bits.isSubnormal := by
   funext f b; show Frozen.Value.isSubnormal (Frozen.decode b) = _; rw [frozen_decode_eq]; rfl
 
+theorem frozen_encode_eq : @Frozen.encode = @IEEEFloat.encode := by
+  funext f v; rw [IEEEFloat.encode_eq_encodeFields]; cases v <;> rfl
+theorem frozen_defaultNaN_eq : @Frozen.defaultNaN = @NaN.default := by
+  funext f; unfold Frozen.defaultNaN; rw [frozen_encode_eq]; rfl
+theorem frozen_invalid_eq : @Frozen.invalid = @NaN.invalid := by
+  funext f; unfold Frozen.invalid; rw [frozen_defaultNaN_eq]; rfl
+theorem frozen_roundBits_eq : @Frozen.roundBits = @IEEEFloat.roundBits := by
+  funext f rm q; unfold Frozen.roundBits; rw [frozen_encode_eq]; rfl
+theorem frozen_sqrtPos_eq : @Frozen.sqrtPos = @IEEEFloat.Spec.sqrtPos := by
+  funext f rm x; unfold Frozen.sqrtPos; rw [frozen_roundBits_eq]; rfl
+theorem frozen_finite_eq : @Frozen.finite = @IEEEFloat.Spec.finite := by
+  funext f rm q zs; unfold Frozen.finite; rw [frozen_encode_eq, frozen_roundBits_eq]; rfl
+theorem frozen_inf_eq : @Frozen.inf = @IEEEFloat.Spec.inf := by
+  funext f s; unfold Frozen.inf; rw [frozen_encode_eq]; rfl
+theorem frozen_zero_eq : @Frozen.zero = @IEEEFloat.Spec.zero := by
+  funext f s; unfold Frozen.zero; rw [frozen_encode_eq]; rfl
+
 theorem frozen_propagate_eq : @Frozen.propagate = @NaN.propagate := by
   funext f ops; unfold Frozen.propagate; rw [frozen_isNaN_eq, frozen_isSNaN_eq]; rfl
 theorem frozen_denormalFlag_eq : @Frozen.denormalFlag = @IEEEFloat.Spec.denormalFlag := by
   funext f ops; unfold Frozen.denormalFlag; rw [frozen_isSubnormal_eq]; rfl
 theorem frozen_convertNaN_eq : @Frozen.convertNaN = @NaN.convert := by
-  funext src dst a; unfold Frozen.convertNaN; rw [frozen_isSNaN_eq]; rfl
+  funext src dst a; unfold Frozen.convertNaN; rw [frozen_isSNaN_eq, frozen_encode_eq]; rfl
 theorem frozen_toInt?_eq : @Frozen.toInt? = @IEEEFloat.Spec.toInt? := by
   funext f lo hi a; unfold Frozen.toInt?; rw [frozen_decode_eq]; rfl
 
@@ -338,7 +355,11 @@ local macro "frozen_eq" op:ident : tactic =>
   `(tactic| (unfold $op
              (try rw [Legacy.frozen_propagate_eq]); (try rw [Legacy.frozen_decode_eq])
              (try rw [Legacy.frozen_denormalFlag_eq]); (try rw [Legacy.frozen_convertNaN_eq])
-             (try rw [Legacy.frozen_toInt?_eq]); rfl))
+             (try rw [Legacy.frozen_toInt?_eq]); (try rw [Legacy.frozen_finite_eq])
+             (try rw [Legacy.frozen_roundBits_eq]); (try rw [Legacy.frozen_inf_eq])
+             (try rw [Legacy.frozen_zero_eq]); (try rw [Legacy.frozen_invalid_eq])
+             (try rw [Legacy.frozen_sqrtPos_eq])
+             (try rw [Legacy.frozen_encode_eq]); rfl))
 
 theorem add_eq_frozen (a b : Bits f) : add f rm a b = Legacy.Frozen.add f rm a b := by
   frozen_eq Legacy.Frozen.add
@@ -364,7 +385,8 @@ theorem fmadd231_eq_frozen (a b c : Bits f) :
 theorem convert_eq_frozen (src dst : Format) (a : Bits src) :
     convert src dst rm a = Legacy.Frozen.convert src dst rm a := by
   frozen_eq Legacy.Frozen.convert
-theorem ofInt_eq_frozen (n : Int) : ofInt f rm n = Legacy.Frozen.ofInt f rm n := rfl
+theorem ofInt_eq_frozen (n : Int) : ofInt f rm n = Legacy.Frozen.ofInt f rm n := by
+  frozen_eq Legacy.Frozen.ofInt
 theorem cvtt_eq_frozen (w : Nat) (a : Bits f) : cvtt f w a = Legacy.Frozen.cvtt f w a := by
   frozen_eq Legacy.Frozen.cvtt
 

@@ -18,7 +18,7 @@ on every binary16 and bfloat16 encoding, and on edge and random binary32 and
 binary64 encodings:
 
 * `decode b` is the pre-split field reading `X86Float.Legacy.Frozen.decode b`
-  (`decode_def`; compiled `decode` runs the field reading `decodeFields`,
+  (`decode_eq_decodeFields`; compiled `decode` runs the field reading `decodeFields`,
   through `decode_eq_decodeFields`), and so is `decode`'s definition on a
   non-NaN encoding of a well-formed format, core's `unpack` read as fields
   (`Value.ofUnpacked`);

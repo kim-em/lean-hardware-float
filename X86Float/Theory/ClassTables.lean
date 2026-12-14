@@ -62,8 +62,8 @@ theorem defaultNaN_spec (hf : f.WF) :
       (defaultNaN f).frac = Value.quietBit f ∧ (defaultNaN f).frac % Value.quietBit f = 0 := by
   have hd := decode_defaultNaN hf
   have hs : (defaultNaN f).sign = true := by rw [← decode_sign, hd]; rfl
-  have hfr : (defaultNaN f).frac = Value.quietBit f :=
-    frac_ofFields (Bijection.maxBExp_lt f) (quietBit_lt hf)
+  have hfr : (defaultNaN f).frac = Value.quietBit f := by
+    unfold defaultNaN Value.defaultNaN; rw [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields]; exact frac_ofFields (Bijection.maxBExp_lt f) (quietBit_lt hf)
   refine ⟨?_, hs, hfr, by rw [hfr, Nat.mod_self]⟩
   unfold isQNaN; rw [hd]
   simp [Value.isQNaN, Value.cls, Nat.div_self (quietBit_pos f)]

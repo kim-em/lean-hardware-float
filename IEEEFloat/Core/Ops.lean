@@ -72,40 +72,6 @@ theorem sig_eq_zero {s : Bool} {be m : Nat} :
   · have := Nat.two_pow_pos f.fracBits
     simp [h] <;> lia
 
-/-- `pack` of the unpacked view of a valid non-NaN value is its encoding. -/
-theorem pack_ofValue {v : Value f} (hv : v.Valid) (hn : v.isNaN = false) :
-    (pack f.toCore (ofValue v) : Bits f) = encode v := by
-  cases v with
-  | nan _ _ => simp [Value.isNaN] at hn
-  | inf s => exact pack_infinity_eq s
-  | finite s be m =>
-    dsimp only [ofValue]
-    split
-    · rename_i h
-      obtain ⟨rfl, rfl⟩ := sig_eq_zero.1 h
-      exact pack_zero_eq s
-    · rename_i h
-      have hb := Grid.bias_eq hf.wf
-      have hp := Grid.two_pow_p hf.wf
-      obtain ⟨hbe, hm⟩ := hv
-      have hmaxB : f.maxBExp = 2 ^ f.e - 1 := rfl
-      have hQe : f.minQuantumExp = 1 - (f.bias : Int) - f.fracBits := rfl
-      have hQx : f.maxQuantumExp = (f.bias : Int) - f.fracBits := rfl
-      have hemin : f.emin = 1 - (f.bias : Int) := rfl
-      have h4 : 4 ≤ 2 ^ f.e := by
-        have := Nat.pow_le_pow_right (n := 2) (by lia) hf.wf.1; simpa using this
-      by_cases h0 : be = 0
-      · subst h0
-        rw [pack_finite_eq s _ (by simp [Value.sig]; lia) (by simp [Value.qexp]; lia)]
-        simp only [Value.sig, Value.qexp, ite_true, show max 0 1 = 1 from rfl]
-        rw [ite_eq_right (by lia), ite_eq_left hm]
-      · rw [pack_finite_eq s _ (by simp only [Value.sig, h0, ite_false]; lia) (by simp [Value.qexp]; lia)]
-        simp only [Value.sig, Value.qexp, h0, ite_false]
-        rw [ite_eq_right (by lia), ite_eq_right (by lia)]
-        congr 2
-        · lia
-        · lia
-
 theorem pack_ofValue_decode {a : Bits f} (h : a.isNaN = false) :
     (pack f.toCore (ofValue (decode a)) : Bits f) = a := by
   rw [pack_ofValue (decode_valid a) h, encode_decode]
@@ -138,7 +104,7 @@ theorem canon_of_valid (b : Bits f) (hv : f.toCore.Valid b) : canon b = b := by
         rw [← BitVec.toNat_inj, toNat_unpackExponent, BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes]
         exact this.1)
       (by intro h'; apply this.2; rw [← toNat_unpackMantissa, h']; rfl)
-    rw [← packedNaN_eq]; exact e.symm
+    rw [← pack_notANumber_eq]; exact e.symm
   · rw [ite_eq_right h]
 
 /-- Core's packed results are canonical: their NaN is core's NaN. -/

@@ -8,7 +8,6 @@ public import IEEEFloat.C.Basic
 public import IEEEFloat.C.Permitted
 public import IEEEFloat.C.Conformance
 public import IEEEFloat.C.NaNRel
-public import IEEEFloat.Core.Unpack
 public import IEEEFloat.Core.Round
 public import IEEEFloat.Core.Sqrt
 public import IEEEFloat.Core.Ops

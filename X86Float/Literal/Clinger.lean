@@ -109,7 +109,7 @@ theorem exactBits_facts (hf : f.WF) {q : Rat} (hrep : Representable f q) (hq : 1
     exact absurd (Std.lt_of_lt_of_le (Std.lt_of_le_of_lt hq hlt) hle) (Rat.lt_irrefl)
   have hsign : (exactBits f q).sign = false := by
     have := hd
-    simp only [IEEEFloat.decode_def] at this
+    simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields] at this
     split at this
     · split at this <;> simp at this
     · simp only [Value.finite.injEq] at this; exact this.1

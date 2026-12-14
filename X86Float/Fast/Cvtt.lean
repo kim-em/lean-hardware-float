@@ -79,7 +79,7 @@ theorem cvttU_eq (hf : Good f) (w : Nat) (hw : 1 ≤ w) (a : Bits f) :
   by_cases hm : a.bexp = f.maxBExp
   · have : (a.bexp == 2 ^ f.e - 1) = true := by unfold Format.maxBExp at hm; simp [hm]
     simp only [this, ite_true]
-    simp only [IEEEFloat.decode_def]; simp only [hm, ite_true]
+    simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields]; simp only [hm, ite_true]
     by_cases h0 : a.frac = 0 <;> simp [h0]
   have : (a.bexp == 2 ^ f.e - 1) = false := by unfold Format.maxBExp at hm; simp [hm]
   simp only [this, Bool.false_eq_true, ite_false]

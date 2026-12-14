@@ -164,8 +164,7 @@ Every other encoding of a well-formed format is core's
 `Float.Model.UnpackedFloat.unpack f.toCore`, read as fields
 (`Value.ofUnpacked`).  A format that is not well-formed has no core
 counterpart and is read field by field.  On every encoding the result is
-the field reading `decode_def`: the biased exponent selects infinities and
-NaNs (all ones) and finite values, and the fields are kept. -/
+the field reading `decodeFields` (`decode_eq_decodeFields`). -/
 def decode {f : Format} (b : Bits f) : Value f :=
   if b.bexp = f.maxBExp ∧ b.frac ≠ 0 then .nan b.sign b.frac
   else if h : f.WF then
@@ -174,11 +173,49 @@ def decode {f : Format} (b : Bits f) : Value f :=
   else if b.bexp = f.maxBExp then .inf b.sign
   else .finite b.sign b.bexp b.frac
 
-/-- Encode a value. -/
-def encode {f : Format} : Value f → Bits f
+/-- The field assembly of a value: the sign, biased exponent and trailing
+field, with an all-ones exponent for infinities and NaNs.  `encode` is this on
+every value, and compiled code runs it (`encode_eq_encodeFields`). -/
+def encodeFields {f : Format} : Value f → Bits f
   | .finite s be m => Bits.ofFields s be m
   | .inf s => Bits.ofFields s f.maxBExp 0
   | .nan s m => Bits.ofFields s f.maxBExp m
+
+/-! ### The field layout -/
+
+namespace Bijection
+
+theorem two_pow_width (f : Format) :
+    2 ^ f.width = 2 * (2 ^ f.e * 2 ^ f.fracBits) := by
+  rw [Format.width, Nat.pow_add, Nat.pow_add, Nat.pow_one, Nat.mul_assoc]
+
+theorem two_pow_sign (f : Format) : 2 ^ (f.e + f.fracBits) = 2 ^ f.e * 2 ^ f.fracBits :=
+  Nat.pow_add _ _ _
+
+theorem maxBExp_lt (f : Format) : f.maxBExp < 2 ^ f.e := by
+  have := Nat.two_pow_pos f.e
+  unfold Format.maxBExp
+  lia
+
+end Bijection
+
+theorem Bits.toNat_ofFields {f : Format} {s : Bool} {be m : Nat} (hbe : be < 2 ^ f.e)
+    (hm : m < 2 ^ f.fracBits) :
+    (Bits.ofFields s be m : Bits f).toNat =
+      (if s then 2 ^ (f.e + f.fracBits) else 0) + be * 2 ^ f.fracBits + m := by
+  unfold Bits.ofFields
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
+  rw [Bijection.two_pow_width, Bijection.two_pow_sign]
+  generalize 2 ^ f.e = E at hbe ⊢
+  generalize 2 ^ f.fracBits = F at hm ⊢
+  have h1 : be * F + m < E * F := by
+    have : be * F + m < be * F + F := Nat.add_lt_add_left hm _
+    have h2 : be * F + F = (be + 1) * F := by rw [Nat.succ_mul]
+    have h3 : (be + 1) * F ≤ E * F := Nat.mul_le_mul_right _ hbe
+    lia
+  cases s
+  · rw [ite_eq_right (by decide)]; lia
+  · rw [ite_eq_left rfl]; lia
 
 
 namespace Core
@@ -275,17 +312,105 @@ theorem ofUnpacked_unpack (b : Bits f) (hn : ¬ (b.bexp = f.maxBExp ∧ b.frac �
         erw [hE]; unfold Format.bias; lia
       · lia
 
+/-! ### Packing is the field assembly -/
+
+theorem toNat_toBitVec_sgn (s : Bool) : (sgn s).toBitVec.toNat = if s then 1 else 0 := by
+  cases s <;> rfl
+
+theorem toNat_packComponents (s : Bool) {be m : Nat} (hbe : be < 2 ^ f.e) (hm : m < 2 ^ f.fracBits) :
+    (packComponents f.toCore (sgn s) (BitVec.ofNat _ be) (BitVec.ofNat _ m)).toNat =
+      (if s then 2 ^ (f.e + f.fracBits) else 0) + be * 2 ^ f.fracBits + m := by
+  unfold packComponents
+  rw [BitVec.toNat_append_eq_mul_add, BitVec.toNat_append_eq_mul_add, toNat_toBitVec_sgn,
+    BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  simp only [toCore_e, toCore_fracBits]
+  rw [Nat.mod_eq_of_lt hbe, Nat.mod_eq_of_lt hm]
+  cases s
+  · simp
+  · simp only [ite_true, Nat.one_mul, Nat.pow_add]; rw [Nat.add_mul]
+
+theorem packComponents_eq (s : Bool) {be m : Nat} (hbe : be < 2 ^ f.e) (hm : m < 2 ^ f.fracBits) :
+    (packComponents f.toCore (sgn s) (BitVec.ofNat _ be) (BitVec.ofNat _ m) : Bits f) =
+      Bits.ofFields s be m :=
+  BitVec.eq_of_toNat_eq ((toNat_packComponents s hbe hm).trans (Bits.toNat_ofFields hbe hm).symm)
+
+theorem neg_one_eq_ofNat : (-1#f.toCore.exponentBits) = BitVec.ofNat _ f.maxBExp := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes, BitVec.toNat_ofNat, toCore_e,
+    Nat.mod_eq_of_lt (Bijection.maxBExp_lt f)]; rfl
+
+/-- Core's `pack` of the unpacked view of a value, as an encoding. -/
+def packValue (v : Value f) : Bits f := pack f.toCore (ofValue v)
+
+/-- Core's `pack` of the unpacked view of a valid value that is not a NaN is
+its field assembly. -/
+private theorem pack_ofValue_fields {v : Value f} (hv : v.Valid) (hn : v.isNaN = false) :
+    (pack f.toCore (ofValue v) : Bits f) = encodeFields v := by
+  cases v with
+  | nan _ _ => simp [Value.isNaN] at hn
+  | inf s =>
+    show (packedInfinity f.toCore (sgn s) : Bits f) = Bits.ofFields s f.maxBExp 0
+    unfold packedInfinity
+    rw [neg_one_eq_ofNat, show (0 : BitVec f.toCore.mantissaBitsWithoutImplicit) = BitVec.ofNat _ 0 from rfl]
+    exact packComponents_eq s (Bijection.maxBExp_lt f) (Nat.two_pow_pos _)
+  | finite s be m =>
+    obtain ⟨hbe, hm⟩ := hv
+    have hbe' : be < 2 ^ f.e := Nat.lt_trans hbe (Bijection.maxBExp_lt f)
+    have hmaxB : f.maxBExp = 2 ^ f.e - 1 := rfl
+    have hF := Nat.two_pow_pos f.fracBits
+    show (pack f.toCore (ofValue (.finite s be m)) : Bits f) = Bits.ofFields s be m
+    dsimp only [ofValue]
+    split
+    · rename_i h
+      have h0 : be = 0 ∧ m = 0 := by
+        by_cases hb : be = 0
+        · simp only [Value.sig, hb, ite_true] at h; exact ⟨hb, h⟩
+        · simp only [Value.sig, hb, ite_false] at h; lia
+      obtain ⟨rfl, rfl⟩ := h0
+      exact packComponents_eq s (Nat.two_pow_pos _) (Nat.two_pow_pos _)
+    · rename_i h
+      rw [UnpackedFloat.pack.eq_4]
+      have hbias : f.toCore.exponentBias = f.bias := rfl
+      have hmB : f.toCore.mantissaBits = 1 + f.fracBits := rfl
+      simp only [hbias, toCore_e, toCore_fracBits, hmB]
+      have hB : ((Value.finite s be m : Value f).qexp + f.bias + f.fracBits).toNat = max be 1 := by
+        simp only [Value.qexp]
+        rw [show ((max be 1 : Nat) : Int) - f.bias - f.fracBits + f.bias + f.fracBits =
+          ((max be 1 : Nat) : Int) by lia]
+        rfl
+      rw [hB]
+      have h4 : 4 ≤ 2 ^ f.e := by
+        have := Nat.pow_le_pow_right (n := 2) (by lia) hf.wf.1; simpa using this
+      rw [ite_eq_right (by lia)]
+      by_cases h0 : be = 0
+      · subst h0
+        have hs : (Value.finite s 0 m : Value f).sig = m := by simp [Value.sig]
+        have hl : m.log2 < f.fracBits := (Nat.log2_lt (by simp_all)).2 hm
+        rw [ite_eq_right (by rw [hs]; lia)]
+        rw [hs]; exact packComponents_eq s (Nat.two_pow_pos _) hm
+      · have hs : (Value.finite s be m : Value f).sig = 2 ^ f.fracBits + m := by simp [Value.sig, h0]
+        have hl : (2 ^ f.fracBits + m).log2 = f.fracBits :=
+          (Nat.log2_eq_iff (by lia)).2 ⟨by lia, by rw [Nat.pow_succ]; lia⟩
+        rw [hs, ite_eq_left (by rw [hl]; lia), show max be 1 = be by lia]
+        have e1 : (BitVec.ofNat f.fracBits (2 ^ f.fracBits + m)) = BitVec.ofNat _ m := by
+          apply BitVec.eq_of_toNat_eq
+          rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.add_mod_left]
+        erw [e1]; exact packComponents_eq s hbe' hm
+
 end Core
 
-/-- `decode` is the field reading of an encoding: the biased exponent
-selects infinities and NaNs (all ones) and finite values, and the fields are
-kept.  This is `decode`'s definition before milestone 19 (`decode` itself
-goes through Lean core's `unpack`), and the form proofs unfold. -/
-theorem decode_def {f : Format} (b : Bits f) : decode b =
-    if b.bexp = f.maxBExp then
-      (if b.frac = 0 then .inf b.sign else .nan b.sign b.frac)
-    else .finite b.sign b.bexp b.frac := by
-  unfold decode
+/-- The field reading of an encoding: the biased exponent selects infinities
+and NaNs (all ones) and finite values, and the fields are kept.  `decode` is
+this on every encoding (`decode_eq_decodeFields`), and compiled code runs it. -/
+def decodeFields {f : Format} (b : Bits f) : Value f :=
+  if b.bexp = f.maxBExp then
+    (if b.frac = 0 then .inf b.sign else .nan b.sign b.frac)
+  else .finite b.sign b.bexp b.frac
+
+/-- `decode` is the field reading. -/
+@[csimp] theorem decode_eq_decodeFields : @decode = @decodeFields := by
+  funext f b
+  unfold decode decodeFields
   by_cases hn : b.bexp = f.maxBExp ∧ b.frac ≠ 0
   · rw [ite_eq_left hn, ite_eq_left hn.1, ite_eq_right hn.2]
   · rw [ite_eq_right hn]
@@ -301,16 +426,121 @@ theorem decode_def {f : Format} (b : Bits f) : decode b =
       · rw [ite_eq_left h1, ite_eq_left h1, ite_eq_left (hn' h1)]
       · rw [ite_eq_right h1, ite_eq_right h1]
 
-/-- The field reading of an encoding (`decode_def`), which compiled code runs
-in place of `decode` (`decode_eq_decodeFields`): the same value, without the
-round trip through core's unpacked mantissa and exponent. -/
-def decodeFields {f : Format} (b : Bits f) : Value f :=
-  if b.bexp = f.maxBExp then
-    (if b.frac = 0 then .inf b.sign else .nan b.sign b.frac)
-  else .finite b.sign b.bexp b.frac
+/-- Encode a value.  On a valid value that is not a NaN, in a well-formed
+format, this is Lean core's `Float.Model.UnpackedFloat.pack f.toCore` of its
+unpacked view (`Core.packValue`).  A NaN keeps its sign and payload, which
+core's single NaN would drop, and an invalid value or a format that is not
+well-formed is assembled from its fields.  On every value the result is the
+field assembly `encodeFields` (`encode_eq_encodeFields`). -/
+def encode {f : Format} (v : Value f) : Bits f :=
+  if h : f.WF ∧ v.Valid ∧ v.isNaN = false then
+    haveI : f.IsWF := ⟨h.1⟩
+    Core.packValue v
+  else encodeFields v
 
-@[csimp] theorem decode_eq_decodeFields : @decode = @decodeFields := by
-  funext f b; exact decode_def b
+/-- `encode` is the field assembly. -/
+@[csimp] theorem encode_eq_encodeFields : @encode = @encodeFields := by
+  funext f v
+  unfold encode
+  by_cases h : f.WF ∧ v.Valid ∧ v.isNaN = false
+  · rw [dite_eq_left h]
+    haveI : f.IsWF := ⟨h.1⟩
+    exact Core.pack_ofValue_fields h.2.1 h.2.2
+  · rw [dite_eq_right h]
+
+/-- For a well-formed format, core's `pack` of the unpacked view of a valid
+value that is not a NaN is its encoding. -/
+theorem Core.pack_ofValue {f : Format} [f.IsWF] {v : Value f} (hv : v.Valid)
+    (hn : v.isNaN = false) :
+    (Float.Model.UnpackedFloat.pack f.toCore (Core.ofValue v) : Bits f) = encode v := by
+  rw [encode_eq_encodeFields]; exact Core.pack_ofValue_fields hv hn
+
+
+/-! ### Core's `unpack` and `pack` on encodings -/
+
+namespace Core
+
+open Float.Model UnpackedFloat
+
+variable {f : Format} [hf : f.IsWF]
+
+private theorem finite_congr {s s' : Sign} {m m' : Nat} {e e' : Int} {h : 0 < m} {h' : 0 < m'}
+    (hs : s = s') (hm : m = m') (he : e = e') : UnpackedFloat.finite s m e h = .finite s' m' e' h' := by
+  subst hs hm he; rfl
+
+/-- Core's `unpack` is `ofValue ∘ decode`. -/
+theorem unpack_eq (b : Bits f) : UnpackedFloat.unpack f.toCore b = ofValue (decode b) := by
+  have hE := toNat_unpackExponent b
+  have hM := toNat_unpackMantissa b
+  have hS := ofBitVec_unpackSign b
+  have eE : (unpackExponent (spec := f.toCore) b = -1#_) ↔ b.bexp = f.maxBExp := by
+    rw [← BitVec.toNat_inj, hE, BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes]; rfl
+  have eZ : (unpackExponent (spec := f.toCore) b = 0#_) ↔ b.bexp = 0 := by
+    rw [← BitVec.toNat_inj, hE]; simp
+  have eM : (unpackMantissa (spec := f.toCore) b = 0#_) ↔ b.frac = 0 := by
+    rw [← BitVec.toNat_inj, hM]; simp
+  unfold UnpackedFloat.unpack; rw [decode_eq_decodeFields, decodeFields]
+  simp only [hS]
+  by_cases h1 : b.bexp = f.maxBExp
+  · rw [ite_eq_left (eE.2 h1), ite_eq_left h1]
+    by_cases h2 : b.frac = 0
+    · rw [ite_eq_left (eM.2 h2), ite_eq_left h2]; rfl
+    · rw [ite_eq_right (fun h => h2 (eM.1 h)), ite_eq_right h2]; rfl
+  · rw [ite_eq_right (fun h => h1 (eE.1 h)), ite_eq_right h1]
+    by_cases h3 : b.bexp = 0
+    · rw [ite_eq_left (eZ.2 h3)]
+      by_cases h4 : b.frac = 0
+      · rw [dite_eq_left (eM.2 h4)]
+        dsimp only [ofValue]; rw [dite_eq_left (by simp [Value.sig, h3, h4])]
+      · rw [dite_eq_right (fun h => h4 (eM.1 h))]
+        dsimp only [ofValue]
+        rw [dite_eq_right (by simp [Value.sig, h3, h4])]
+        apply finite_congr rfl
+        · simp [hM, Value.sig, h3]
+        · simp only [Value.qexp, Format.exponentBias, toCore_e, toCore_fracBits, h3, Format.bias]
+          erw [hE]; lia
+    · rw [ite_eq_right (fun h => h3 (eZ.1 h))]
+      dsimp only [ofValue]
+      rw [dite_eq_right (by simp [Value.sig, h3])]
+      apply finite_congr rfl
+      · rw [BitVec.toNat_append_eq_mul_add, hM]; simp [Value.sig, h3, toCore_fracBits]
+      · simp only [Value.qexp, Format.exponentBias, toCore_e, Format.bias, toCore_fracBits]
+        have : max b.bexp 1 = b.bexp := by lia
+        rw [this]; erw [hE]; lia
+
+theorem pack_zero_eq (s : Bool) :
+    (pack f.toCore (.zero (sgn s)) : Bits f) = encode (Value.zero s : Value f) := by
+  rw [Value.zero, encode_eq_encodeFields, encodeFields]
+  exact packComponents_eq s (Nat.two_pow_pos _) (Nat.two_pow_pos _)
+
+theorem pack_infinity_eq (s : Bool) :
+    (pack f.toCore (.infinity (sgn s)) : Bits f) = encode (Value.inf s : Value f) := by
+  show (packedInfinity f.toCore (sgn s) : Bits f) = _
+  unfold packedInfinity
+  rw [neg_one_eq_ofNat, show (0 : BitVec f.toCore.mantissaBitsWithoutImplicit) = BitVec.ofNat _ 0 from rfl]
+  rw [encode_eq_encodeFields, encodeFields]
+  exact packComponents_eq s (Bijection.maxBExp_lt f) (Nat.two_pow_pos _)
+
+/-- Core's NaN is the quiet NaN of sign 0 and payload 0. -/
+theorem pack_notANumber_eq :
+    (pack f.toCore .notANumber : Bits f) = encode (Value.nan false (Value.quietBit f)) := by
+  have hq : Value.quietBit f < 2 ^ f.fracBits := by
+    have := hf.wf.2; unfold Value.quietBit Format.fracBits
+    exact Nat.pow_lt_pow_right (by decide) (by lia)
+  show (packedNaN f.toCore : Bits f) = _
+  unfold packedNaN
+  have e : (1#f.toCore.mantissaBitsWithoutImplicit <<< (f.toCore.mantissaBitsWithoutImplicit - 1)) =
+      BitVec.ofNat _ (Value.quietBit f) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp only [toCore_fracBits, Value.quietBit, Nat.shiftLeft_eq]
+    have : 1 % 2 ^ f.fracBits = 1 := Nat.mod_eq_of_lt (Nat.one_lt_two_pow
+      (by have := hf.wf.2; unfold Format.fracBits; lia))
+    rw [this, Nat.one_mul]
+  rw [neg_one_eq_ofNat, e, encode_eq_encodeFields, encodeFields]
+  exact packComponents_eq false (Bijection.maxBExp_lt f) hq
+
+end Core
 
 /-! ## Predicates on encodings
 

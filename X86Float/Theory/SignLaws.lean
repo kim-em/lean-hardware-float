@@ -118,7 +118,7 @@ theorem Spec.neg_ofFields (s : Bool) (be m : Nat) :
     rw [Nat.add_assoc, ofNat_two_pow_add hk, BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero]
 
 theorem Spec.neg_encode (v : Value f) : Spec.neg f (encode v) = encode v.flipSign := by
-  cases v <;> exact Spec.neg_ofFields _ _ _
+  cases v <;> (simp only [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields, Value.flipSign]; exact Spec.neg_ofFields _ _ _)
 
 namespace Spec
 

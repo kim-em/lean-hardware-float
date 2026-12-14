@@ -185,7 +185,7 @@ theorem sqrtNoTie (a : Bits f) (hfin : a.isFinite = true) (hs : a.sign = false)
   have hz' : (decode a).isZero = false := hz
   have hd : decode a = .finite false a.bexp a.frac := by
     have := (Bits.isFinite_iff a).1 hfin
-    simp only [decode_def]; rw [ite_eq_right this, hs]
+    simp only [decode_eq_decodeFields, decodeFields]; rw [ite_eq_right this, hs]
   rw [hd] at hv hz' hQ ⊢
   exact sqrtNoTie_value hv hz' Q hQ
 

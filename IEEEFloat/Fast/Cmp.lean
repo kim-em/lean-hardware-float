@@ -75,7 +75,7 @@ theorem isSubU_eq (hf : Good f) (a : Bits f) :
     rw [isSubnormal_of_finite (decode_finite hne), h]
   · have hb : (a.bexp == 0) = false := by simp [h]
     rw [hb, Bool.false_and]
-    unfold Bits.isSubnormal; simp only [decode_def]
+    unfold Bits.isSubnormal; simp only [decode_eq_decodeFields, decodeFields]
     split
     · split <;> simp only [Value.isSubnormal, Value.cls] <;> (try split) <;> decide
     · simp only [Value.isSubnormal, Value.cls, h, ite_false]
@@ -238,12 +238,12 @@ theorem cmpU_eq (hf : Good f) (a b : Bits f) :
     by_cases h : c.bexp = f.maxBExp
     · left
       have : c.frac = 0 := by
-        simp only [decode_def] at hc; simp only [h, ite_true] at hc
+        simp only [decode_eq_decodeFields, decodeFields] at hc; simp only [h, ite_true] at hc
         cases h0 : c.frac
         · rfl
         · simp [h0, Value.isNaN] at hc
       refine ⟨h, this, ?_⟩
-      simp only [decode_def]; simp [h, this]
+      simp only [decode_eq_decodeFields, decodeFields]; simp [h, this]
     · right; exact ⟨h, decode_finite h⟩
   simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hn
   rcases cls a hn.1 with ⟨ha1, ha2, ha3⟩ | ⟨ha1, ha3⟩ <;>

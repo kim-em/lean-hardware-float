@@ -85,7 +85,7 @@ theorem signU_eq (hf : Good f) (a : Bits f) : signU (Consts.of f) a.toNat.toUInt
 
 theorem decode_finite {a : Bits f} (h : a.bexp ≠ f.maxBExp) :
     decode a = .finite a.sign a.bexp a.frac := by
-  simp only [decode_def]; simp [h]
+  simp only [decode_eq_decodeFields, decodeFields]; simp [h]
 
 theorem maxBE_eq (hf : Good f) (a : Bits f) :
     (bexpU (Consts.of f) a.toNat.toUInt64 != (Consts.of f).maxBE) = (a.bexp != f.maxBExp) := by

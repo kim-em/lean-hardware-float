@@ -96,11 +96,11 @@ theorem eq_zero_of_decode {a : Bits f} {s : Bool} (h : decode a = .finite s 0 0)
 
 theorem zero_or_zero (s t : Bool) :
     IEEEFloat.Spec.zero f s ||| IEEEFloat.Spec.zero f t = IEEEFloat.Spec.zero f (s || t) := by
-  cases s <;> cases t <;> simp [IEEEFloat.Spec.zero, encode, Value.zero, Bits.ofFields]
+  cases s <;> cases t <;> simp [IEEEFloat.Spec.zero, IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields, Value.zero, Bits.ofFields]
 
 theorem zero_and_zero (s t : Bool) :
     IEEEFloat.Spec.zero f s &&& IEEEFloat.Spec.zero f t = IEEEFloat.Spec.zero f (s && t) := by
-  cases s <;> cases t <;> simp [IEEEFloat.Spec.zero, encode, Value.zero, Bits.ofFields]
+  cases s <;> cases t <;> simp [IEEEFloat.Spec.zero, IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields, Value.zero, Bits.ofFields]
 
 /-! ## The comparison -/
 

@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import IEEEFloat.Core.Unpack
+public import IEEEFloat.Theory.BitFields
 
 @[expose] public section
 
@@ -113,6 +113,50 @@ theorem roundedMantissa_eq {em : ExtendedMantissa} {N D : Nat} (hD : 0 < D) (h :
 variable {f : Format} [hf : f.IsWF]
 
 open RatPow
+
+/-- `pack` of a finite core value at a quantum exponent of the format. -/
+theorem pack_finite_eq (neg : Bool) {m : Nat} {Q : Int} (hm0 : 0 < m) (hm : m < 2 ^ f.p)
+    (hQ : f.minQuantumExp ≤ Q) :
+    (pack f.toCore (.finite (sgn neg) m Q hm0) : Bits f) =
+      encode (if f.maxQuantumExp < Q then Value.inf neg
+        else if m < 2 ^ f.fracBits then .finite neg 0 m
+        else .finite neg (Q - (f.emin - f.fracBits) + 1).toNat (m - 2 ^ f.fracBits)) := by
+  have hb := Grid.bias_eq hf.wf
+  have hp := Grid.two_pow_p hf.wf
+  have hQe : f.minQuantumExp = 1 - (f.bias : Int) - f.fracBits := rfl
+  have hQx : f.maxQuantumExp = (f.bias : Int) - f.fracBits := rfl
+  have hemin : f.emin = 1 - (f.bias : Int) := rfl
+  have hmaxB : f.maxBExp = 2 ^ f.e - 1 := rfl
+  unfold UnpackedFloat.pack
+  have hbias : f.toCore.exponentBias = f.bias := rfl
+  rw [hbias]
+  have hB : (((Q + f.bias + f.fracBits).toNat : Nat) : Int) = Q + f.bias + f.fracBits := by
+    rw [Int.toNat_of_nonneg]; lia
+  have hmB : f.toCore.mantissaBits = 1 + f.fracBits := rfl
+  by_cases ho : f.maxQuantumExp < Q
+  · rw [ite_eq_left ho, ite_eq_left (by simp only [toCore_e, toCore_fracBits]; lia)]
+    exact pack_infinity_eq neg
+  · rw [ite_eq_right ho, ite_eq_right (by simp only [toCore_e, toCore_fracBits]; lia)]
+    have hBlt : (Q + f.bias + f.fracBits).toNat < 2 ^ f.e := by lia
+    by_cases hs : m < 2 ^ f.fracBits
+    · rw [ite_eq_right (by
+          have := (Nat.log2_lt (Nat.pos_iff_ne_zero.mp hm0)).2 hs; rw [hmB]; lia), ite_eq_left hs]
+      rw [encode_eq_encodeFields, encodeFields]; exact packComponents_eq neg (Nat.two_pow_pos _) hs
+    · have hm' : m - 2 ^ f.fracBits < 2 ^ f.fracBits := by lia
+      have hl : m.log2 = f.fracBits :=
+        (Nat.log2_eq_iff (Nat.pos_iff_ne_zero.mp hm0)).2 ⟨by lia, by rw [Nat.pow_succ]; lia⟩
+      rw [ite_eq_left (by rw [hmB]; lia), ite_eq_right hs]
+      have e1 : (BitVec.ofNat f.toCore.mantissaBitsWithoutImplicit m) =
+          BitVec.ofNat _ (m - 2 ^ f.fracBits) := by
+        apply BitVec.eq_of_toNat_eq
+        rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, toCore_fracBits, Nat.mod_eq_of_lt hm']
+        rw [show m = (m - 2 ^ f.fracBits) + 2 ^ f.fracBits * 1 by lia, Nat.add_mul_mod_self_left,
+          Nat.mod_eq_of_lt hm']
+        lia
+      have e2 : (Q - (f.emin - f.fracBits) + 1).toNat = (Q + f.bias + f.fracBits).toNat := by lia
+      rw [e1, e2, encode_eq_encodeFields, encodeFields]
+      exact packComponents_eq neg hBlt hm'
+
 
 /-- Core's target exponent for a total exponent `t` (the position of the
 leading digit plus one) is the quantum exponent of the binade `t - 1`. -/

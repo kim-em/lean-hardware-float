@@ -164,7 +164,7 @@ theorem keep_of_unflushed_or (P : Policy) (hf : Good f) (a : Bits f)
   · right
     have h0 : a.frac = 0 := by rw [beq_zero, fracU_toNat hf] at h; simpa using h
     simp only [Bits.isSubnormal, Value.isSubnormal]
-    simp only [decode_def]; split <;> (try split) <;> simp_all [Value.cls] <;> split <;> simp
+    simp only [decode_eq_decodeFields, decodeFields]; split <;> (try split) <;> simp_all [Value.cls] <;> split <;> simp
 
 theorem roundDiv_snd' (rm : RoundingMode) (neg : Bool) (N D : Nat) :
     (roundDiv rm neg N D).2 = (N % D != 0) := by

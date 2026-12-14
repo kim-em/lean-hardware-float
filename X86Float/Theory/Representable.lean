@@ -170,15 +170,14 @@ theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
     have := Nat.right_le_or (n := a.frac * 2 ^ (g.fracBits - f.fracBits)) (m := Value.quietBit g)
     lia
   have hdec : decode a = .nan a.sign a.frac := by
-    simp only [IEEEFloat.decode_def] at ha ⊢
+    simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields] at ha ⊢
     by_cases h1 : a.bexp = f.maxBExp <;> by_cases h2 : a.frac = 0 <;> simp_all [Value.isNaN]
   have hmB : g.maxBExp < 2 ^ g.e := Bijection.maxBExp_lt g
   simp only [Spec.convert_eq_legacy]; unfold Legacy.convert
   rw [hdec]
   simp only [NaN.convert, hfb, ↓reduceIte]
   rw [decode_encode (v := (Value.nan a.sign _ : Value g)) ⟨hMpos, hMlt⟩]
-  simp only
-  unfold encode
+  simp only [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields]
   rw [Bits.frac_ofFields hmB hMlt, Bits.sign_ofFields hmB hMlt]
   by_cases hd : g.fracBits ≤ f.fracBits
   · have e : g.fracBits = f.fracBits := by lia
