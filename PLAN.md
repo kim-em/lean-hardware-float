@@ -55,7 +55,7 @@ consumers:
   AArch64. On x86-64, `addsd` and its relatives are these functions. On
   AArch64, `fadd` and its relatives will be, once Kraken has
   floating-point semantics there;
-- an assembly layer (`github.com/kim-em/lean-x86-64-asm`), whose x86-64
+- an assembly layer (`github.com/kim-em/lean-verified-asm`), whose x86-64
   builtin instruction sequences are proved against this library.
 
 Proving that a C float operation compiles to the matching instruction, on
@@ -192,6 +192,9 @@ double precision:
   - Do not adapt FloatLib's rounding-theory layer, and do not read or
     adapt any other Lean, Coq or Isabelle floating-point formalisation.
     Organise the theory in this library's own way, with its own names.
+  - The one exception is Lean core's `Float` model (`Init/Data/Float`),
+    which milestone 17 must read because it is the subject of the bridge
+    theorems. It is not a source for this library's specifications.
 - **Language and dependencies:** Lean 4 and Lake, with Lean core and `Std`
   only. No Mathlib and no Batteries, so that Kraken and other projects can
   depend on this library cheaply. The reference libraries are built in a
@@ -199,7 +202,7 @@ double precision:
   the implementation layer is executable.
 - **Toolchains.**
   - **Toolchain: `leanprover/lean4:v4.37.0-rc2`.** All four repositories
-    (`lean-c-frontend`, `lean-x86-64-asm`, `lean-hardware-float`,
+    (`lean-c-frontend`, `lean-verified-asm`, `lean-hardware-float`,
     `lean-verified-c-compiler`) and Kraken use this same toolchain, so
     everything builds in one process.
     - Upstream Kraken `main` is on an older nightly. Until it moves, take
@@ -211,7 +214,25 @@ double precision:
     - Bump the toolchain only for all four repositories and Kraken at
       once.
   - CI also builds on the latest stable Lean, so that future bumps are
-    cheap.
+    cheap. When stable is older than the pinned toolchain, the library
+    (`lake build`) must still build on it. The rest of the stable job is
+    advisory, but the stable library build must pass before a release tag.
+  - **Release tags.** Once this library's PLAN.md is essentially complete
+    (the Definition of done is met, apart from items recorded as blocked
+    upstream), tag a release for every Lean stable release and every
+    release candidate from then on. Before that, don't tag. The tag is
+    named after the toolchain (for example `v4.37.0-rc2`) and points at a
+    commit of `main` whose `lean-toolchain` is that toolchain and whose CI
+    is green, including the stable library build, so downstream projects
+    can pin a tag that matches their toolchain.
+    - Tags follow the lockstep bumps: a toolchain that `main` never adopts,
+      such as a release candidate superseded before every repository was
+      ready, gets no tag. Don't backfill tags on side branches.
+    - Each repository's agent tags its own repository, after its
+      dependencies among the four repositories have a tag for that
+      toolchain, and records the tag in STATUS.md. Kraken is outside this
+      policy: a Kraken commit that the repository's CI tests on that
+      toolchain is enough. The other three repositories follow the same policy.
 - **Proofs:** `sorry`, `axiom`, `@[extern]` and `@[implemented_by]` are
   forbidden. Audit theorem dependencies to confirm that only Lean's
   standard axioms are used, and that no host float operation appears in a
@@ -856,7 +877,7 @@ each of them as a corollary of the theory above. The known requirements:
   - Operations are exposed on exactly the `BitVec 32` and `BitVec 64` lane
     types of `Kraken/X64/SIMD.lean`, so the SSE semantics needs no glue.
   - Kraken's scalar SSE semantics is written on the project's Kraken
-    fork, on top of this library (see `lean-x86-64-asm`'s *Working with
+    fork, on top of this library (see `lean-verified-asm`'s *Working with
     Kraken*). Agents never act on the upstream Kraken repository. When the
     first scalar-SSE branch is offered to the human as an upstream PR, the
     proposed description suggests this library as a dependency. If the
@@ -876,7 +897,7 @@ each of them as a corollary of the theory above. The known requirements:
   - No consumer needs AArch64 floating point yet, so there is no
     end-to-end check for it. When one does (for example, AArch64
     floating-point semantics on the project's Kraken fork), request it
-    through `lean-x86-64-asm`, which owns the fork, and add the matching
+    through `lean-verified-asm`, which owns the fork, and add the matching
     end-to-end checks here.
   - The AArch64 C view has its own consumer facts. Since A64 has direct
     unsigned conversions and IEEE `minNum`/`maxNum`, most C operations
@@ -1009,7 +1030,8 @@ each of them as a corollary of the theory above. The known requirements:
    Arm ARM, and unsupported vectors don't count as coverage.
 6. **Cross-checks** against Lean core's `Float`/`Float32`, which run on
    the hardware of whichever architecture the test runs on, and against the two reference libraries, on all non-NaN
-   results. The two reference libraries are not independent: one is
+   results. These runtime checks stay after milestone 17: its theorems are
+   about core's logical model, and these test the compiled code. The two reference libraries are not independent: one is
    validated against the other. So they count as a single oracle.
 7. **Literal parsing and printing.**
    - Compare parsing against `strtod`, and `f`-suffixed constants
@@ -1036,18 +1058,19 @@ This project is four repositories, each built by its own agent running
 `/goal PLAN.md`, all at the same time:
 - `kim-em/lean-hardware-float` (formerly `kim-em/lean-x86-float`, which the other plans may still use; GitHub redirects it, and either name refers to this repository in `Waiting on` entries and `[from …]` issue titles);
 - `kim-em/lean-c-frontend`;
-- `kim-em/lean-x86-64-asm`;
+- `kim-em/lean-verified-asm` (formerly `kim-em/lean-x86-64-asm`, which the other plans may still use; either name refers to this repository in `Waiting on` entries and `[from …]` issue titles);
 - `kim-em/lean-verified-c-compiler`.
 
-This section is identical in all four plans.
+This section is identical in all four plans. The copies are synchronised
+through `cross-repo` issues, so a rename may reach them at different times.
 
 **Ownership.**
 - Each agent owns only its own repository. Never push to, open PRs
   against, or edit another one. Communicate through `STATUS.md` and
   issues, as described below.
-- The `kim-em/kraken` fork belongs to the `lean-x86-64-asm` agent. If
+- The `kim-em/kraken` fork belongs to the `lean-verified-asm` agent. If
   another repository needs a Kraken change, it asks for it as a request to
-  `lean-x86-64-asm`.
+  `lean-verified-asm`.
 
 **`STATUS.md`.** Each repository keeps `STATUS.md` at its root on `main`,
 and updates it in every merged PR. It has these headings:
@@ -1106,11 +1129,11 @@ Read another repository's status with
   consumers`, adapt to it in that same kind of separate PR.
 
 **Kraken.**
-- `lean-x86-64-asm` and `lean-verified-c-compiler` build against the
+- `lean-verified-asm` and `lean-verified-c-compiler` build against the
   `bump/v4.37.0-rc2` branch of `kim-em/kraken`, which the human prepares
   outside this process. If that branch doesn't exist yet or doesn't build,
   treat Kraken as a dependency that isn't ready, as above.
-- After that, Kraken is the `lean-x86-64-asm` agent's responsibility (see
+- After that, Kraken is the `lean-verified-asm` agent's responsibility (see
   its *Working with Kraken*).
 
 **Expected dependencies.** These are milestone numbers in each
@@ -1123,16 +1146,16 @@ requests.
 | `lean-c-frontend` 1 | nothing |
 | `lean-c-frontend` 2 (integration gate) | `lean-verified-c-compiler` 1 |
 | `lean-c-frontend` 4 | `lean-hardware-float` 6 and 7 (literals, C view). A temporary stand-in is allowed until then |
-| `lean-c-frontend` 9, 10 (tests through the core) | `lean-x86-64-asm` 10, 11, and the matching `lean-verified-c-compiler` slices |
-| `lean-x86-64-asm` 1 | the Kraken branch |
-| `lean-x86-64-asm` 2 (integration gate) | `lean-verified-c-compiler` 1 |
-| `lean-x86-64-asm` 3 (SSE instructions) | `lean-hardware-float` 3, and 7 for the C view |
+| `lean-c-frontend` 9, 10 (tests through the core) | `lean-verified-asm` 10, 11, and the matching `lean-verified-c-compiler` slices |
+| `lean-verified-asm` 1 | the Kraken branch |
+| `lean-verified-asm` 2 (integration gate) | `lean-verified-c-compiler` 1 |
+| `lean-verified-asm` 3 (SSE instructions) | `lean-hardware-float` 3, and 7 for the C view |
 | `lean-verified-c-compiler` 1 | nothing (it uses its allowed stand-ins) |
 | `lean-verified-c-compiler` 2 | the Kraken branch |
-| `lean-verified-c-compiler` 3 | `lean-c-frontend` 5 and 6, and `lean-x86-64-asm` 3–5 |
+| `lean-verified-c-compiler` 3 | `lean-c-frontend` 5 and 6, and `lean-verified-asm` 3–5 |
 | `lean-verified-c-compiler` floats slice | `lean-hardware-float` 7 |
-| `lean-verified-c-compiler` 6 (PIE, PIC) | `lean-x86-64-asm` 4 and 6 |
-| `lean-verified-c-compiler` 9 (VLAs, TLS, atomics, inline asm) | `lean-c-frontend` 9, 10 and 13, and `lean-x86-64-asm` 10 and 11 |
+| `lean-verified-c-compiler` 6 (PIE, PIC) | `lean-verified-asm` 4 and 6 |
+| `lean-verified-c-compiler` 9 (VLAs, TLS, atomics, inline asm) | `lean-c-frontend` 9, 10 and 13, and `lean-verified-asm` 10 and 11 |
 
 `lean-verified-c-compiler` milestone 1 unblocks two integration gates, so
 it goes first. `lean-hardware-float` milestones 3, 6 and 7 unblock the most
@@ -1210,11 +1233,47 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
 16. **AArch64 bfloat16:** `bfcvt`'s specification and default hardware
     checks come with milestones 11 and 12. This milestone adds its
     environment interactions and the exhaustive tests.
+17. **Lean core `Float` bridge:** Lean core gives `Float` and `Float32`
+    a logical model (`Init/Data/Float/Model`, `Float.Model`: round to
+    nearest even, every NaN canonical, no flags). For every operation
+    core defines through that model, at both widths, prove a theorem
+    relating it to this library in the default environment.
+    - **What is compared:** result bits after mapping every NaN to the
+      canonical one, or the Boolean result of a comparison or
+      classification. Flags and traps are not compared, since core has
+      none.
+    - **Where the operations correspond directly** (arithmetic, `sqrt`,
+      `fma`, negation, absolute value, comparisons, the bit conversions),
+      the theorem relates core's operation to the x86 and A64 API
+      operations.
+    - **Where core's semantics differ by design** (`minimum`/`maximum`
+      against SSE `min`/`max`, saturating integer conversions against
+      x86's integer indefinite), the theorem relates core's operation to
+      the architecture-neutral specification, or to the architecture
+      operation on the inputs where they agree. The statement says
+      which. These differences are expected, not upstream bugs.
+    - **Neutral targets:** operations with no instruction counterpart,
+      such as `Float.ofScientific` and `Float32.ofScientific`, are related
+      to the architecture-neutral specification (for literals,
+      `IEEEFloat.ofDecimal`).
+    - **Audit:** the bridge lives in its own modules. The audit allows
+      them, and only them, to refer to `Float`, `Float32` and
+      `Float.Model`, in theorems and in pure adapter definitions between
+      core's model and this library's types. No implementation
+      declaration may reach a bridge module or a host float operation.
+      Lean's standard axioms are allowed, as everywhere.
+    - **If core's model disagrees with IEEE 754** on a non-NaN input
+      where it claims IEEE semantics, report it upstream with the
+      counterexample. The milestone is then done for the other
+      operations, and that one is recorded in STATUS.md as blocked on a
+      fixed Lean release.
+
 
 ## Definition of done
 
-- Every item in Testing passes in CI on main, and every theorem in Theory
-  and in Consumer requirements is proved.
+- Every item in Testing passes in CI on main, every theorem in Theory
+  and in Consumer requirements is proved, and so are milestone 17's
+  bridge theorems, apart from any recorded as blocked upstream.
 - `docs/SPEC.md` documents every operation's specification, every NaN rule
   and the environment semantics, for both architectures. `tests/ORACLES.md` states each oracle's
   contract.
