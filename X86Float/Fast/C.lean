@@ -6,6 +6,7 @@ module
 
 public import X86Float.C
 public import X86Float.Fast.Csimp
+public import X86Float.Native
 
 @[expose] public section
 
@@ -18,8 +19,9 @@ public import X86Float.Fast.Csimp
 `X86Float/C.lean` defines `C.Double` / `C.Single` on top of the `F64` / `F32`
 API and of format-generic definitions (`C.fmin`, `C.fpclassify`, ...).  It is
 compiled without the hooks of `X86Float/Fast/Csimp.lean`, so each of its
-functions gets its own hook here: to the `Fast` API function it forwards to,
-or to a `UInt64` version (`Fast.CView`) proved equal.
+functions gets its own hook here: to the native entry point of
+`X86Float/Native.lean` for the arithmetic (`add` … `fma`), to the `Fast` API
+function it forwards to, or to a `UInt64` version (`Fast.CView`) proved equal.
 -/
 
 namespace X86Float
@@ -111,12 +113,12 @@ namespace C
 
 namespace Double
 
-@[csimp] theorem add_eq_fast : @add = @Fast.F64.add := by funext a b; simp only [add, F64.add_eq_fast]
-@[csimp] theorem sub_eq_fast : @sub = @Fast.F64.sub := by funext a b; simp only [sub, F64.sub_eq_fast]
-@[csimp] theorem mul_eq_fast : @mul = @Fast.F64.mul := by funext a b; simp only [mul, F64.mul_eq_fast]
-@[csimp] theorem div_eq_fast : @div = @Fast.F64.div := by funext a b; simp only [div, F64.div_eq_fast]
-@[csimp] theorem sqrt_eq_fast : @sqrt = @Fast.F64.sqrt := by funext a; simp only [sqrt, F64.sqrt_eq_fast]
-@[csimp] theorem fma_eq_fast : @fma = @Fast.F64.fma := by funext x y z; simp only [fma, F64.fma_eq_fast]
+@[csimp] theorem add_eq_native : @add = @Native.F64.add := by funext a b; simp only [add, F64.add_eq_native]
+@[csimp] theorem sub_eq_native : @sub = @Native.F64.sub := by funext a b; simp only [sub, F64.sub_eq_native]
+@[csimp] theorem mul_eq_native : @mul = @Native.F64.mul := by funext a b; simp only [mul, F64.mul_eq_native]
+@[csimp] theorem div_eq_native : @div = @Native.F64.div := by funext a b; simp only [div, F64.div_eq_native]
+@[csimp] theorem sqrt_eq_native : @sqrt = @Native.F64.sqrt := by funext a; simp only [sqrt, F64.sqrt_eq_native]
+@[csimp] theorem fma_eq_native : @fma = @Native.F64.fma := by funext x y z; simp only [fma, F64.fma_eq_native]
 @[csimp] theorem neg_eq_fast : @neg = @Fast.F64.neg := by funext a; simp only [neg, F64.neg_eq_fast]
 @[csimp] theorem fabs_eq_fast : @fabs = @Fast.F64.abs := by funext a; simp only [fabs, F64.abs_eq_fast]
 @[csimp] theorem fmin_eq_fast : @fmin = @Fast.CView.Double.fmin := by
@@ -171,12 +173,12 @@ end Double
 
 namespace Single
 
-@[csimp] theorem add_eq_fast : @add = @Fast.F32.add := by funext a b; simp only [add, F32.add_eq_fast]
-@[csimp] theorem sub_eq_fast : @sub = @Fast.F32.sub := by funext a b; simp only [sub, F32.sub_eq_fast]
-@[csimp] theorem mul_eq_fast : @mul = @Fast.F32.mul := by funext a b; simp only [mul, F32.mul_eq_fast]
-@[csimp] theorem div_eq_fast : @div = @Fast.F32.div := by funext a b; simp only [div, F32.div_eq_fast]
-@[csimp] theorem sqrt_eq_fast : @sqrt = @Fast.F32.sqrt := by funext a; simp only [sqrt, F32.sqrt_eq_fast]
-@[csimp] theorem fma_eq_fast : @fma = @Fast.F32.fma := by funext x y z; simp only [fma, F32.fma_eq_fast]
+@[csimp] theorem add_eq_native : @add = @Native.F32.add := by funext a b; simp only [add, F32.add_eq_native]
+@[csimp] theorem sub_eq_native : @sub = @Native.F32.sub := by funext a b; simp only [sub, F32.sub_eq_native]
+@[csimp] theorem mul_eq_native : @mul = @Native.F32.mul := by funext a b; simp only [mul, F32.mul_eq_native]
+@[csimp] theorem div_eq_native : @div = @Native.F32.div := by funext a b; simp only [div, F32.div_eq_native]
+@[csimp] theorem sqrt_eq_native : @sqrt = @Native.F32.sqrt := by funext a; simp only [sqrt, F32.sqrt_eq_native]
+@[csimp] theorem fma_eq_native : @fma = @Native.F32.fma := by funext x y z; simp only [fma, F32.fma_eq_native]
 @[csimp] theorem neg_eq_fast : @neg = @Fast.F32.neg := by funext a; simp only [neg, F32.neg_eq_fast]
 @[csimp] theorem fabs_eq_fast : @fabs = @Fast.F32.abs := by funext a; simp only [fabs, F32.abs_eq_fast]
 @[csimp] theorem fmin_eq_fast : @fmin = @Fast.CView.Single.fmin := by

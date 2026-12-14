@@ -29,6 +29,7 @@ public import IEEEFloat.Fast.CoreWith
 public import IEEEFloat.Fast.Div
 public import IEEEFloat.Fast.Fma
 public import IEEEFloat.Fast.Log2
+public import IEEEFloat.Fast.NaNMask
 public import IEEEFloat.Fast.Mul
 public import IEEEFloat.Fast.Norm
 public import IEEEFloat.Fast.Round

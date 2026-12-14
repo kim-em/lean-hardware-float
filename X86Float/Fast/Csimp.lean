@@ -96,25 +96,27 @@ namespace F64
 
 
 /-! The default-rounding projections, compiled in `X86Float/API.lean` where the hooks above are
-not visible. -/
+not visible.  The arithmetic ones (`add` … `fmadd231`) are plain theorems: their `@[csimp]`
+hooks are in `X86Float/Native.lean`, which runs them on the host and falls back to these
+fast implementations for NaN results. -/
 
-@[csimp] theorem add_eq_fast : @add = @Fast.F64.add := by
+theorem add_eq_fast : @add = @Fast.F64.add := by
   funext a b; simp only [add, Fast.F64.add, addWith_eq_fast]
-@[csimp] theorem sub_eq_fast : @sub = @Fast.F64.sub := by
+theorem sub_eq_fast : @sub = @Fast.F64.sub := by
   funext a b; simp only [sub, Fast.F64.sub, subWith_eq_fast]
-@[csimp] theorem mul_eq_fast : @mul = @Fast.F64.mul := by
+theorem mul_eq_fast : @mul = @Fast.F64.mul := by
   funext a b; simp only [mul, Fast.F64.mul, mulWith_eq_fast]
-@[csimp] theorem div_eq_fast : @div = @Fast.F64.div := by
+theorem div_eq_fast : @div = @Fast.F64.div := by
   funext a b; simp only [div, Fast.F64.div, divWith_eq_fast]
-@[csimp] theorem sqrt_eq_fast : @sqrt = @Fast.F64.sqrt := by
+theorem sqrt_eq_fast : @sqrt = @Fast.F64.sqrt := by
   funext a; simp only [sqrt, Fast.F64.sqrt, sqrtWith_eq_fast]
-@[csimp] theorem fma_eq_fast : @fma = @Fast.F64.fma := by
+theorem fma_eq_fast : @fma = @Fast.F64.fma := by
   funext x y z; simp only [fma, Fast.F64.fma, fmaWith_eq_fast]
-@[csimp] theorem fmadd132_eq_fast : @fmadd132 = @Fast.F64.fmadd132 := by
+theorem fmadd132_eq_fast : @fmadd132 = @Fast.F64.fmadd132 := by
   funext a b c; simp only [fmadd132, Fast.F64.fmadd132, fmadd132With_eq_fast, Fast.F64.fmadd132With]
-@[csimp] theorem fmadd213_eq_fast : @fmadd213 = @Fast.F64.fmadd213 := by
+theorem fmadd213_eq_fast : @fmadd213 = @Fast.F64.fmadd213 := by
   funext a b c; simp only [fmadd213, Fast.F64.fmadd213, fmadd213With_eq_fast, Fast.F64.fmadd213With]
-@[csimp] theorem fmadd231_eq_fast : @fmadd231 = @Fast.F64.fmadd231 := by
+theorem fmadd231_eq_fast : @fmadd231 = @Fast.F64.fmadd231 := by
   funext a b c; simp only [fmadd231, Fast.F64.fmadd231, fmadd231With_eq_fast, Fast.F64.fmadd231With]
 @[csimp] theorem min_eq_fast : @min = @Fast.F64.min := by
   funext a b; simp only [min, Fast.F64.min, minWith_eq_fast, Fast.F64.minWith]
@@ -229,25 +231,27 @@ namespace F32
 
 
 /-! The default-rounding projections, compiled in `X86Float/API.lean` where the hooks above are
-not visible. -/
+not visible.  The arithmetic ones (`add` … `fmadd231`) are plain theorems: their `@[csimp]`
+hooks are in `X86Float/Native.lean`, which runs them on the host and falls back to these
+fast implementations for NaN results. -/
 
-@[csimp] theorem add_eq_fast : @add = @Fast.F32.add := by
+theorem add_eq_fast : @add = @Fast.F32.add := by
   funext a b; simp only [add, Fast.F32.add, addWith_eq_fast]
-@[csimp] theorem sub_eq_fast : @sub = @Fast.F32.sub := by
+theorem sub_eq_fast : @sub = @Fast.F32.sub := by
   funext a b; simp only [sub, Fast.F32.sub, subWith_eq_fast]
-@[csimp] theorem mul_eq_fast : @mul = @Fast.F32.mul := by
+theorem mul_eq_fast : @mul = @Fast.F32.mul := by
   funext a b; simp only [mul, Fast.F32.mul, mulWith_eq_fast]
-@[csimp] theorem div_eq_fast : @div = @Fast.F32.div := by
+theorem div_eq_fast : @div = @Fast.F32.div := by
   funext a b; simp only [div, Fast.F32.div, divWith_eq_fast]
-@[csimp] theorem sqrt_eq_fast : @sqrt = @Fast.F32.sqrt := by
+theorem sqrt_eq_fast : @sqrt = @Fast.F32.sqrt := by
   funext a; simp only [sqrt, Fast.F32.sqrt, sqrtWith_eq_fast]
-@[csimp] theorem fma_eq_fast : @fma = @Fast.F32.fma := by
+theorem fma_eq_fast : @fma = @Fast.F32.fma := by
   funext x y z; simp only [fma, Fast.F32.fma, fmaWith_eq_fast]
-@[csimp] theorem fmadd132_eq_fast : @fmadd132 = @Fast.F32.fmadd132 := by
+theorem fmadd132_eq_fast : @fmadd132 = @Fast.F32.fmadd132 := by
   funext a b c; simp only [fmadd132, Fast.F32.fmadd132, fmadd132With_eq_fast, Fast.F32.fmadd132With]
-@[csimp] theorem fmadd213_eq_fast : @fmadd213 = @Fast.F32.fmadd213 := by
+theorem fmadd213_eq_fast : @fmadd213 = @Fast.F32.fmadd213 := by
   funext a b c; simp only [fmadd213, Fast.F32.fmadd213, fmadd213With_eq_fast, Fast.F32.fmadd213With]
-@[csimp] theorem fmadd231_eq_fast : @fmadd231 = @Fast.F32.fmadd231 := by
+theorem fmadd231_eq_fast : @fmadd231 = @Fast.F32.fmadd231 := by
   funext a b c; simp only [fmadd231, Fast.F32.fmadd231, fmadd231With_eq_fast, Fast.F32.fmadd231With]
 @[csimp] theorem min_eq_fast : @min = @Fast.F32.min := by
   funext a b; simp only [min, Fast.F32.min, minWith_eq_fast, Fast.F32.minWith]

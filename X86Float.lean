@@ -60,6 +60,7 @@ public import X86Float.Consumer.ViaF64
 public import X86Float.Consumer.Masks
 public import X86Float.Consumer.MinMax
 public import X86Float.Fast.Csimp
+public import X86Float.Native
 public import X86Float.Fast.C
 public import X86Float.Fast.Env
 public import X86Float.Policy
