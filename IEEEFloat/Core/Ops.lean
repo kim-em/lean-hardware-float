@@ -246,6 +246,85 @@ theorem pack_finite_sum (s t : Bool) (be m be' m' : Nat)
   simp only [UnpackedFloat.add, decreaseExponent]
   rw [show (Sign.positive) = sgn false from rfl, pack_normalize, hq, aligned_val, rat_finite, rat_finite]
 
+/-- The Ref rounding of `±n/d · 2^k` (`n, d > 0`) is the finite result of
+that rational. -/
+theorem ref_round_eq_finite (neg : Bool) {n d : Nat} (hn : 0 < n) (hd : 0 < d) (k : Int) {q : Rat}
+    (hq : q = Value.signRat neg * ((n : Rat) / d) * 2 ^ k) (zs : Bool) :
+    encode (Ref.round f .nearestEven neg n d k).1 = (Spec.finite f .nearestEven q zs).1 := by
+  have hq0 : q ≠ 0 := by
+    rw [hq]
+    have h1 := Ref.natDiv_pos hn hd
+    have h2 := two_zpow_pos k
+    have h3 := Value.signRat_ne_zero neg
+    intro h0
+    rcases Rat.mul_eq_zero.1 h0 with h0 | h0
+    · rcases Rat.mul_eq_zero.1 h0 with h0 | h0
+      · exact h3 h0
+      · grind
+    · grind
+  unfold Spec.finite roundBits
+  rw [ite_eq_right hq0, Ref.round_eq _ _ _ _ _ _ hd, ← hq]
+
+/-- The significand and quantum exponent of a valid finite value are canonical. -/
+theorem canonical {s : Bool} {be m : Nat} (hv : (Value.finite s be m : Value f).Valid) :
+    (Value.finite s be m : Value f).sig < 2 ^ f.p ∧
+      f.minQuantumExp ≤ (Value.finite s be m : Value f).qexp ∧
+      ((Value.finite s be m : Value f).qexp = f.minQuantumExp ∨
+        2 ^ f.fracBits ≤ (Value.finite s be m : Value f).sig) := by
+  have hp := Grid.two_pow_p hf.wf
+  obtain ⟨hbe, hm⟩ := hv
+  have hQe : f.minQuantumExp = 1 - (f.bias : Int) - f.fracBits := rfl
+  by_cases h0 : be = 0
+  · subst h0; simp only [Value.sig, Value.qexp, ite_true]; refine ⟨by lia, by lia, Or.inl (by lia)⟩
+  · simp only [Value.sig, Value.qexp, h0, ite_false]; refine ⟨by lia, by lia, Or.inr (by lia)⟩
+
+theorem minQuantumExp_neg : f.minQuantumExp < 0 := by
+  have := Grid.one_le_fracBits hf.wf
+  have hQe : f.minQuantumExp = 1 - (f.bias : Int) - f.fracBits := rfl
+  have hb := Grid.bias_eq hf.wf
+  have h4 : 4 ≤ 2 ^ f.e := by
+    have := Nat.pow_le_pow_right (n := 2) (by lia) hf.wf.1; simpa using this
+  lia
+
+/-- Core's product of two canonical finite values is rounded correctly. -/
+theorem pack_mul_finite {s t : Bool} {be m be' m' : Nat}
+    (hva : (Value.finite s be m : Value f).Valid) (hvb : (Value.finite t be' m' : Value f).Valid)
+    (hsa : (Value.finite s be m : Value f).sig ≠ 0) (hsb : (Value.finite t be' m' : Value f).sig ≠ 0)
+    (zs : Bool) :
+    (pack f.toCore (roundWithAccuracy f.toCore (sgn s * sgn t)
+        ((Value.finite s be m : Value f).sig * (Value.finite t be' m' : Value f).sig)
+        ((Value.finite s be m : Value f).qexp + (Value.finite t be' m' : Value f).qexp) .exact) : Bits f) =
+      (Spec.finite f .nearestEven ((Value.finite s be m : Value f).rat * (Value.finite t be' m' : Value f).rat)
+        zs).1 := by
+  have ca := canonical hva
+  have cb := canonical hvb
+  rw [rat_finite, rat_finite]
+  generalize (Value.finite s be m : Value f).sig = m₁ at *
+  generalize (Value.finite t be' m' : Value f).sig = m₂ at *
+  generalize (Value.finite s be m : Value f).qexp = e₁ at *
+  generalize (Value.finite t be' m' : Value f).qexp = e₂ at *
+  have h1 : 0 < m₁ * m₂ := Nat.mul_pos (Nat.pos_of_ne_zero hsa) (Nat.pos_of_ne_zero hsb)
+  have hk : e₁ + e₂ ≤ f.quantumExp (Ref.log2 (m₁ * m₂) 1 (e₁ + e₂)) := by
+    rw [log2_of_div h1 Nat.one_pos _ (by simpa using h1), Nat.div_one]
+    have hmn := minQuantumExp_neg (f := f)
+    have hq := Grid.minQuantumExp_le (f := f) (((m₁ * m₂).log2 : Int) + (e₁ + e₂))
+    unfold Format.quantumExp at *
+    rcases ca.2.2 with ha | ha
+    · rcases cb.2.2 with hb | hb
+      · lia
+      · have : f.fracBits ≤ (m₁ * m₂).log2 := (Nat.le_log2 (by lia)).2
+          (Nat.le_trans hb (Nat.le_mul_of_pos_left _ (by lia)))
+        lia
+    · have : f.fracBits ≤ (m₁ * m₂).log2 := (Nat.le_log2 (by lia)).2
+        (Nat.le_trans ha (Nat.le_mul_of_pos_right _ (by lia)))
+      lia
+  have h := pack_roundWithAccuracy (f := f) (s != t) h1 Nat.one_pos hk
+  rw [Nat.div_one, Nat.mod_one, accuracyOfFraction_zero, ← sgn_mul] at h
+  rw [h]
+  apply ref_round_eq_finite _ h1 Nat.one_pos
+  rw [Rat.natCast_mul, two_zpow_add]
+  cases s <;> cases t <;> simp [Value.signRat] <;> grind
+
 theorem add_eq (hP : P.CoreCompatible f) (a b : Bits f) :
     canon (Spec.add P f .nearestEven a b).1 =
       pack f.toCore (UnpackedFloat.add f.toCore (UnpackedFloat.unpack f.toCore a)
@@ -320,6 +399,70 @@ theorem add_eq (hP : P.CoreCompatible f) (a b : Bits f) :
         have h1 : ¬ (be = 0 ∧ m = 0) := fun h => hsa (sig_eq_zero.2 h)
         simp only [Value.isZero, Value.cls]; split <;> simp_all
       simp [this]
+
+theorem isZero_zero (s : Bool) : (Value.finite s 0 0 : Value f).isZero = true := by
+  simp [Value.isZero, Value.cls]
+
+theorem isZero_finite {s : Bool} {be m : Nat} (h : (Value.finite s be m : Value f).sig ≠ 0) :
+    (Value.finite s be m : Value f).isZero = false := by
+  have h1 : ¬ (be = 0 ∧ m = 0) := fun h' => h (sig_eq_zero.2 h')
+  simp only [Value.isZero, Value.cls]; split <;> simp_all
+
+theorem isZero_inf (s : Bool) : (Value.inf s : Value f).isZero = false := rfl
+
+theorem sign_of_decode {a : Bits f} {v : Value f} (h : decode a = v) : a.sign = v.sign := by
+  rw [← Ref.decode_sign, h]
+
+/-- Shared tail of the binary operations: the NaN case and the special-value case split. -/
+theorem binop_nan {R : Bits f × Flags} (hP : P.CoreCompatible f)
+    {a b : Bits f} (hn : (a.isNaN || b.isNaN) = true)
+    (op : UnpackedFloat → UnpackedFloat → UnpackedFloat)
+    (hop1 : ∀ u, op .notANumber u = .notANumber) (hop2 : ∀ u, op u .notANumber = .notANumber) :
+    canon ((match P.nan.nan2 a b with
+      | some r => r
+      | none => R).1) = pack f.toCore (op (ofValue (decode a)) (ofValue (decode b))) := by
+  obtain ⟨r, hr, hrn⟩ := nan2_result hP hn
+  rw [hr]; simp only
+  rw [canon_of_isNaN hrn]
+  congr 1
+  cases ha : a.isNaN
+  · rw [ofValue_decode_of_isNaN (a := b) (by simpa [ha] using hn), hop2]
+  · rw [ofValue_decode_of_isNaN ha, hop1]
+
+theorem mul_eq (hP : P.CoreCompatible f) (a b : Bits f) :
+    canon (Spec.mul P f .nearestEven a b).1 =
+      pack f.toCore (UnpackedFloat.mul f.toCore (UnpackedFloat.unpack f.toCore a)
+        (UnpackedFloat.unpack f.toCore b)) := by
+  rw [unpack_eq, unpack_eq]
+  unfold Spec.mul Policy.unpack2
+  rw [hP.flushInput]
+  simp only
+  by_cases hn : (a.isNaN || b.isNaN) = true
+  · exact binop_nan hP hn (UnpackedFloat.mul f.toCore) (fun u => rfl) (fun u => by cases u <;> rfl)
+  · obtain ⟨ha, hb⟩ := not_nan2 hn
+    rw [hP.lawful.nan2_none a b ha hb]
+    simp only
+    have hva := decode_valid a
+    have hvb := decode_valid b
+    have hinv := canon_of_isNaN (PolicyIndependence.invalid_isNaN (f := f) hP.lawful hf.wf)
+    rcases classify ha with ⟨s, hda⟩ | ⟨s, hda⟩ | ⟨s, be, m, hda, hsa⟩ <;>
+    rcases classify hb with ⟨t, hdb⟩ | ⟨t, hdb⟩ | ⟨t, be', m', hdb, hsb⟩ <;>
+    rw [sign_of_decode hda, sign_of_decode hdb] <;>
+    rw [hda, hdb] <;> rw [hda] at hva <;> rw [hdb] at hvb <;>
+    (try simp only [isZero_finite hsa]) <;> (try simp only [isZero_finite hsb]) <;>
+    simp only [isZero_zero, isZero_inf, ite_true, ite_false, Value.sign] <;>
+    first
+    | (rw [hinv]; rfl)
+    | (apply canon_eq_pack
+       (try simp only [ofValue_finite hsa]); (try simp only [ofValue_finite hsb])
+       simp only [ofValue_inf, ofValue_zero, UnpackedFloat.mul, sgn_mul]
+       first
+       | exact (pack_infinity_eq (f := f) _).symm
+       | (rw [policy_finite_fst hP.flushOutput]
+          first
+          | (rw [rat_zero, Rat.zero_mul, finite_zero_rat]; exact (pack_zero_eq (f := f) _).symm)
+          | (rw [rat_zero, Rat.mul_zero, finite_zero_rat]; exact (pack_zero_eq (f := f) _).symm)
+          | (rw [← sgn_mul, pack_mul_finite hva hvb hsa hsb])))
 
 end Core
 end IEEEFloat
