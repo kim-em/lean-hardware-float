@@ -308,11 +308,17 @@ def sqrtModel (k : Fault) (rm : RoundingMode) (a : Nat) : Expect :=
 
 /-! ### Consumer sequences
 
-The composed instruction models (as `arith.S` executes them), and the
-specification function each must agree with: `ofUInt64`, `toUInt64?`
-(where it returns `some`) and `fisttp`.  The composed models are written
-here; the C view will provide them as library functions, against which
-these can be pointed. -/
+The hardware is compared with the library's sequences
+(`X86Float/Consumer/X87.lean`): `Consumer.u64ToF80With` for
+`seq_u64told`, `Consumer.f80ToU64With` (GCC's sequence) for `seq_ldtou64`
+and `Consumer.fistTruncEnv` for `seq_trunc16/32/64`, in the stub's
+environment (the control word, `C3 C1 C0` preset).  Each must also agree
+with the test's own composition of the instructions below, and with its
+specification function: `ofUInt64` with no flags, `toUInt64?` where it is
+`some`, and `fisttpEnv`.  Clang's `long double → uint64` (`seq_ldtou64c`)
+has no library version: it is compared with the test's composition
+(`seqF80ToU64Clang`), which must agree with `toUInt64?` where that is
+`some` and with `f80ToU64With` there. -/
 
 def orFlags (a b : Flags) : Flags :=
   { invalid := a.invalid || b.invalid, denormal := a.denormal || b.denormal,
@@ -366,30 +372,61 @@ def seqFault (k : Fault) (e : Expect) : Expect :=
   | .c1 => { e with c1 := !e.c1 }
   | _ => e
 
+/-- The control word of the harness's rounding mode (`cwTable`). -/
+def cwOfMode : RoundingMode → BitVec 16
+  | .nearestEven => 0x037F | .down => 0x077F | .up => 0x0B7F | _ => 0x0F7F
+
+/-- The stubs' environment before a sequence: the control word, and the
+status word with `C3 C1 C0` preset. -/
+def seqEnv (rm : RoundingMode) : X87.Env :=
+  { cw := cwOfMode rm, sw := { c0 := true, c1 := true, c3 := true } }
+
 def seqModel (name : String) (k : Fault) (rm : RoundingMode) (a : Nat) : Expect :=
   let st (s : X87.Status) : Expect := { flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
   let e : Expect := match name with
     | "seq_u64told" =>
-      let r := seqU64ToF80 rm (BitVec.ofNat 64 a)
+      let n := BitVec.ofNat 64 a
+      let r := Consumer.u64ToF80With rm n
+      let comp := seqU64ToF80 rm n
       let spec := X87.ofUInt64 a.toUInt64
-      let ok := spec == r.1 && r.2 == {}
-      { st r.2 with r0 := some r.1.toNat,
-                    note := if ok then "" else s!"ofUInt64 gives {hexN spec.toNat} with no flags" }
+      let note :=
+        if comp != r then s!"the test's composition gives {hexN comp.1.toNat} {repr comp.2}"
+        else if !(spec == r.1 && r.2 == {}) then s!"ofUInt64 gives {hexN spec.toNat} with no flags"
+        else ""
+      { st r.2 with r0 := some r.1.toNat, note }
     | "seq_ldtou64" | "seq_ldtou64c" =>
       let x := rd k a
-      let r := if name == "seq_ldtou64" then seqF80ToU64Gcc rm x else seqF80ToU64Clang rm x
+      let lib := Consumer.f80ToU64With rm x
+      let gcc := name == "seq_ldtou64"
+      let r := if gcc then lib else seqF80ToU64Clang rm x
       let spec := X87.toUInt64? x
-      let ok := match spec with | some v => v.toNat == r.1.toNat | none => true
-      { st r.2 with r0 := some r.1.toNat,
-                    note := if ok then "" else s!"toUInt64? gives {(spec.map (·.toNat)).map hexN}" }
+      let note :=
+        if gcc && seqF80ToU64Gcc rm x != r then
+          s!"the test's composition gives {repr (seqF80ToU64Gcc rm x)}"
+        else match spec with
+          | some v =>
+            if v.toNat != r.1.toNat then s!"toUInt64? gives {hexN v.toNat}"
+            else if lib.1 != r.1 then s!"f80ToU64With gives {hexN lib.1.toNat}"
+            else ""
+          | none => ""
+      { st r.2 with r0 := some r.1.toNat, note }
     | _ =>
       let w := if name == "seq_trunc16" then 16 else if name == "seq_trunc32" then 32 else 64
       let x := rd k a
-      let r := seqTrunc w x
-      let spec := X87.fisttp w x
-      let ok := spec.1 == r.1 && spec.2 == r.2
-      { st r.2 with r0 := some r.1.toNat,
-                    note := if ok then "" else s!"fisttp gives {hexN spec.1.toNat} {repr spec.2}" }
+      let env := seqEnv rm
+      let r := Consumer.fistTruncEnv w env x
+      let t := X87.fisttpEnv env w x
+      let comp := seqTrunc w x
+      match r with
+      | some (v, env') =>
+        let note :=
+          if r != t then "fisttpEnv differs"
+          else if env'.cw != env.cw then "the control word is not restored"
+          else if comp != (v, ({ flags := env'.sw.flags, c1 := env'.sw.c1 } : X87.Status)) then
+            s!"the test's composition gives {repr comp}"
+          else ""
+        { r0 := some v.toNat, flags := X86Float.Flags.toNat env'.sw.flags, c1 := env'.sw.c1, note }
+      | none => { r0 := some 0, note := "fistTruncEnv gives none" }
   -- a sequence that disagrees with its specification function never passes
   let e := if e.note == "" then e else { e with r0 := some (2 ^ 81) }
   seqFault k e
