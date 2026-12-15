@@ -16,6 +16,13 @@ parse f32 exact boundary expansion|1000000|47220
 parse f32 huge or tiny exponent|1000000|34230
 parse f32 1000-digit hex|1000000|43760
 parse f32 random|1000000|22940
+# x87 long double constants (milestone 20b), X87.ofCLiteral?: recorded on AMD EPYC 9R14
+# with `lake exe litbench` (n=200 reps=5), 2026-12-15.
+parse x87 1000-digit decimal near midpoint|1000000|169300
+parse x87 boundary expansion (990 digits)|1000000|163700
+parse x87 huge or tiny exponent|1000000|161800
+parse x87 1000-digit hex|1000000|59400
+parse x87 random|1000000|59000
 print f64 shortest boundary|1000000|165640
 print f64 shortest random|1000000|161240
 print f64 hex boundary|1000000|2240

@@ -1,4 +1,5 @@
 import X86FloatTest.LitTest
+import X86FloatTest.LitTestX87
 
 open IEEEFloat
 
@@ -9,9 +10,14 @@ parsing against `strtod`/`strtof` (the oracle `tests/literals`, built with
 implementation.  See tests/ORACLES.md.  Conversion timing is
 `lake exe litbench`.
 
+`lake exe littest x87 [quick|full] [seed] [--fault ulp|flag|zerosign]`: the
+x87 `long double` entry points (`X87.ofCLiteralWith?`, `X87.ofCLiteral?`,
+`X87.ofSignedLiteral?`) against `strtold` (`X86FloatTest.LitTestX87`).
+
 Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass),
 1 (mismatches), 2 (usage), 3 (infrastructure: missing or failing oracle),
-4 (nothing checked).
+4 (nothing checked), and for `x87` 77 with a `SKIP` line where `long
+double` is not the x87 format.
 -/
 
 open X86Float X86FloatTest X86FloatTest.LitTest
@@ -90,17 +96,29 @@ def run (full : Bool) (seed : UInt64) (fault : FaultKind) : IO UInt32 := do
   IO.println "littest: all checks passed"
   return 0
 
+def usage : String :=
+  "usage: littest [x87] [quick|full] [seed] [--fault ulp|flag|zerosign]"
+
 def main (args : List String) : IO UInt32 := do
   match parseArgs args [] none with
   | .error e =>
-    IO.eprintln s!"{e}\nusage: littest [quick|full] [seed] [--fault ulp|flag|zerosign]"
+    IO.eprintln s!"{e}\n{usage}"
     return 2
+  | .ok ("x87" :: pos, fault) =>
+    let full := pos.head? == some "full"
+    let seed : UInt64 := ((pos.drop 1).head?.bind String.toNat?).getD 20260 |>.toUInt64
+    if pos.length > 2 || !(pos.head?.all (· ∈ ["quick", "full"])) ||
+        !((pos.drop 1).head?.all (·.toNat?.isSome)) then
+      IO.eprintln usage
+      return 2
+    try LitTestX87.run full seed fault
+    catch e => IO.eprintln s!"littest x87: infrastructure error: {e}"; return 3
   | .ok (pos, fault) =>
     let full := pos.head? == some "full"
     let seed : UInt64 := ((pos.drop 1).head?.bind String.toNat?).getD 20260 |>.toUInt64
     if pos.length > 2 || !(pos.head?.all (· ∈ ["quick", "full"])) ||
         !((pos.drop 1).head?.all (·.toNat?.isSome)) then
-      IO.eprintln "usage: littest [quick|full] [seed] [--fault ulp|flag|zerosign]"
+      IO.eprintln usage
       return 2
     try run full seed fault
     catch e => IO.eprintln s!"littest: infrastructure error: {e}"; return 3

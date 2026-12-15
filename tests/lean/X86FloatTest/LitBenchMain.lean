@@ -3,6 +3,7 @@ Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
 import X86FloatTest.LitTest
+import X86FloatTest.LitTestX87
 import X86FloatTest.PrintTest
 
 open IEEEFloat
@@ -12,8 +13,9 @@ open IEEEFloat
 
 `lake exe litbench [--n N] [--reps R] [--seed S] [--slack K]
 [--check FILE | --record FILE]` times the public entry points
-`F64.ofCLiteral?`, `F32.ofCLiteral?`, `Literal.toShortestDecimal` and
-`Literal.toHexString`, in both formats, per call, against PLAN.md's limit
+`F64.ofCLiteral?`, `F32.ofCLiteral?`, `X87.ofCLiteral?` (the x87 `long
+double` constants, milestone 20b), `Literal.toShortestDecimal` and
+`Literal.toHexString` (binary64 and binary32), per call, against PLAN.md's limit
 (*Implementation*: literal conversion of any C constant under 1000
 characters, and shortest printing of any value, each under 1 ms).
 
@@ -22,6 +24,10 @@ decimals at and beside midpoints, the exact decimal expansions of the
 subnormal and overflow boundaries, up to 767 significant digits, huge and
 tiny written exponents, ≈1000-character hex constants, every power of two,
 the extreme values) and seeded random inputs (`--n` per random category).
+At the x87 format the exact expansions of the boundaries have up to 11 500
+significant digits, so its boundary category takes their first 990 digits
+(and the neighbours of that), and its midpoint category truncates in the
+same way.
 The time of an input is the best of `--reps` calls; the category's result
 is its worst input.
 
@@ -69,6 +75,22 @@ structure Cat where
 def showInput (s : String) : String :=
   if s.length ≤ 60 then s.quote
   else s!"{(s.take 30).toString.quote}…{(s.takeEnd 20).toString.quote} ({s.length} chars)"
+
+/-- A digest of an x87 parse result. -/
+@[noinline] def digestParse80 (r : Except ParseError (X87.F80 × Flags)) : UInt64 :=
+  match r with
+  | .ok (b, fl) => b.toNat.toUInt64 ^^^ (b.toNat >>> 64).toUInt64 ^^^
+      ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
+  | .error _ => 1
+
+/-- `X87.ofCLiteral?` on each input. -/
+def parseCat80 (name : String) (xs : Array String) : Cat where
+  name := name
+  size := xs.size
+  describe i := showInput xs[i]!
+  run i salt :=
+    let s := if salt == 0 then "" else xs[i]!
+    digestParse80 (X87.ofCLiteral? s)
 
 def parseCat (name : String) (f32 : Bool) (xs : Array String) : Cat where
   name := name
@@ -166,6 +188,86 @@ def randomValid (f32 : Bool) (n : Nat) : Gen (Array String) := do
     "2.2250738585072014e-308", "1.401298464324817e-45", "3.4028234663852886e38"]
   return out ++ short.map (· ++ if f32 then "f" else "")
 
+/-! ### x87 `long double` constants -/
+
+/-- `d · 10^x` with at most 990 significant digits: `d` itself, or its first
+990 digits (`trunc`), the next value up and the one down (`delta`). -/
+def first990 (d : Nat) (x : Int) (delta : Int) : Nat × Int :=
+  let L := LitTest.numDigits d
+  let (d, x) := if L > 990 then (d / 10 ^ (L - 990), x + (L - 990 : Nat)) else (d, x)
+  ((d + delta).toNat, x)
+
+/-- About-1000-character decimals at and beside x87 midpoints: padded to 990
+digits below that, truncated to 990 digits above. -/
+def nearMidpoints80 (n : Nat) : Gen (Array String) := do
+  let mut a := #[]
+  for _ in [0:n] do
+    let b ← LitTestX87.randPattern80
+    let (m, k) := midpoint LitTestX87.F80f b
+    let (d, x) := toDec m k
+    let L := LitTest.numDigits d
+    let pad := if L < 990 then 990 - L else 0
+    let (d, x) := first990 (d * 10 ^ pad) (x - pad) ((← rand 3 : Nat) - 1 : Int)
+    a := a.push (sci d x "L")
+  return a
+
+/-- The boundary values and midpoints of the x87 format (the smallest
+subnormal and normal, the largest subnormal, the largest finite, the
+overflow threshold), each by its first 990 significant digits and their
+neighbours, and the exact expansion where it is shorter. -/
+def exactBoundary80 : Array String := Id.run do
+  let f := LitTestX87.F80f
+  let maxSub := 2 ^ f.fb - 1
+  let vals : List (Nat × Int) :=
+    [1, maxSub, maxSub + 1, f.maxFinite].map f.val ++
+    [0, 1, maxSub, f.maxFinite, f.maxFinite - 1].map (midpoint f)
+  let mut out := #[]
+  for (m, k) in vals do
+    let (d, x) := toDec m k
+    for delta in [-1, 0, 1] do
+      let (d', x') := first990 d x delta
+      out := out.push (sci d' x' "L")
+  return out
+
+/-- Huge and tiny written exponents, and long mantissas around the overflow
+threshold (1e4932) and the subnormal range (1e-4951). -/
+def hugeExponents80 (n : Nat) : Gen (Array String) := do
+  let base ← hugeExponents n "L"
+  let mut out := base
+  for _ in [0:n] do
+    let ds ← randDigits false (1 + (← rand 980))
+    let ds := if ds.startsWith "0" then "1" ++ ds else ds
+    let ex ← LitTest.pick #[4932, 4931, -4951, -4950, -4932, -4952]
+    out := out.push s!"{ds.take 1}.{ds.drop 1}e{ex}L"
+  return out ++ #["1e4932L", "1.18973149535723176502e4932L", "1.18973149535723176506e4932L",
+    "3.6e-4951L", "1e-4952L", "0x1p16384L", "0x1p-16446L", "1e99999999999999L", "1e-99999999999999L"]
+
+/-- About-1000-character hex constants at the x87 ranges. -/
+def longHex80 (n : Nat) : Gen (Array String) := do
+  let mut c := #[]
+  for _ in [0:n] do
+    let hs ← randDigits true 990
+    let ex ← LitTest.randInt (-16470) 16390
+    c := c.push s!"0x1.{hs}p{ex}L"
+  return c ++ #["0x0." ++ zeros 990 ++ "1p" ++ toString (-16445 + 3964) ++ "L",
+    "0x1." ++ String.ofList (List.replicate 990 'f') ++ "p16383L",
+    "0x1." ++ zeros 989 ++ "1p-16446L",
+    "0x" ++ String.ofList (List.replicate 988 'f') ++ ".p-20000L"]
+
+/-- Random grammar-valid `l`/`L` constants, and typical short ones. -/
+def randomValid80 (n : Nat) : Gen (Array String) := do
+  let mut out := #[]
+  let mut tries := 0
+  while out.size < n && tries < 20 * n do
+    tries := tries + 1
+    let (s, c) ← LitTestX87.genValid
+    if c == .long && s.length < 1000 then out := out.push s
+  let short := #["0.1L", "3.14159265358979323846L", "1e10L", "1.18973149535723176502e4932L",
+    "3.64519953188247460253e-4951L", "123.456e-7L", "0x1.8p3L", "6.02214076e23L", "1.0L", "1e-5L",
+    "2.71828182845904523536L", "100.0L", "0x1p-3L", "3.36210314311209350626e-4932L",
+    "1.7976931348623157e308L", "0xc.90fdaa22168c235p-2L"]
+  return out ++ short
+
 /-- Values of the printing boundary categories: every power of two, the
 extremes of each binade's fraction around zero, the subnormal boundary,
 the top binade, the specials, and structured edge values. -/
@@ -193,6 +295,11 @@ def categories (seed : UInt64) (n : Nat) : Array Cat := Id.run do
       (gen s!"huge{nm}" (hugeExponents n sfx)))
     cs := cs.push (parseCat s!"parse {nm} 1000-digit hex" f32 (gen s!"hex{nm}" (longHex f n sfx)))
     cs := cs.push (parseCat s!"parse {nm} random" f32 (gen s!"rand{nm}" (randomValid f32 (4 * n))))
+  cs := cs.push (parseCat80 "parse x87 1000-digit decimal near midpoint" (gen "mid80" (nearMidpoints80 n)))
+  cs := cs.push (parseCat80 "parse x87 boundary expansion (990 digits)" exactBoundary80)
+  cs := cs.push (parseCat80 "parse x87 huge or tiny exponent" (gen "huge80" (hugeExponents80 n)))
+  cs := cs.push (parseCat80 "parse x87 1000-digit hex" (gen "hex80" (longHex80 n)))
+  cs := cs.push (parseCat80 "parse x87 random" (gen "rand80" (randomValid80 (4 * n))))
   for (F, nm) in [(PrintTest.F64f, "f64"), (PrintTest.F32f, "f32")] do
     let bnd := printBoundary F seed n
     let rnd := PrintTest.randomBits F (Rng.deriveSeed seed s!"bench-{nm}r") (4 * n)
