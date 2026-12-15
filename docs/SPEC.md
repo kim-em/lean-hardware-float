@@ -2487,25 +2487,28 @@ without building `10^e`. There is no Clinger fast path at this format.
 
 `X87.toHexString x (suffix := false)` and `X87.toShortestDecimal x
 (suffix := false)` are the generic printers of §10 at `Format.x87`,
-applied to the value `x` reads as (`printBits`, from `XBits.operand`):
+applied to the value `x` reads as (its operand, `XBits.operand`):
 
 | Encoding | Printed as |
 |---|---|
 | canonical | its `J`-dropped bits, by the generic printer: finite values, `inf`, `qnan:0xP`, `snan:0xP` |
 | pseudo-denormal | its value, the value of the canonical normal with biased exponent 1 (`toHexString_pseudoDenormal`, `toShortestDecimal_pseudoDenormal`) |
-| unnormal, pseudo-infinity, pseudo-NaN | `[-]x87:0xHHHHHHHHHHHHHHHHHHHH`: `-` iff the sign bit is set, then the 20 lower-case hex digits of all 80 bits (so the sign appears twice) |
+| unnormal, pseudo-infinity, pseudo-NaN | `[-]x87:0xHHHHHHHHHHHHHHHHHHHH`: `-` iff the sign bit is set, then the 20 lower-case hex digits of all 80 bits (so the sign appears twice), by both printers (`toShortestDecimal_unsupported`) |
 
 `suffix := true` appends `L` to a finite output, so that it is a
 `long double` constant; infinities, NaNs and the raw form never get it.
-`toShortestDecimal` prints only finite values (use `toHexString` for the
-others). `X87.parseHexOutput` reads the generic hex forms as canonical
-encodings (`ofCanon`) and the raw form back to its bits. It accepts a raw
+`toShortestDecimal` is meant for finite values (use `toHexString` for
+infinities and NaNs); it prints an unsupported encoding in the raw form, as
+`toHexString` does, never as a number. `X87.parseHexOutput` reads the
+generic hex forms as canonical encodings (`ofCanon`) and the raw form back
+to its bits. It accepts a raw
 form only with exactly 20 digits, a `-` that matches the sign bit, and an
 unsupported encoding.
 
 | Theorem | Statement |
 |---|---|
 | `parseHexOutput_toHexString_eq` | For every encoding, `parseHexOutput (toHexString x) = some x`, or `some x.pseudoNormal` for a pseudo-denormal; `parseHexOutput_toHexString` (canonical), `…_unsupported` and `…_pseudoDenormal` are the cases. |
+| `parseHexOutput_toShortestDecimal_unsupported` | For an unsupported encoding, `parseHexOutput (toShortestDecimal x s) = some x`, for either `s`. |
 | `ofSignedLiteral?_toShortestDecimal`, `ofSignedLiteral?_toHexString` | For canonical finite `x`, `∃ fl, X87.ofSignedLiteral? (toShortestDecimal x true) = .ok (x, fl)`, and the same for `toHexString x true`, both zeros included. |
 | `…_pseudoDenormal` versions | The same strings read back as `x.pseudoNormal`, whose value equals `x`'s: numerical equality, not bit equality. |
 | `sigDigits_toShortestDecimal_le[_canonical]`, `toShortestDecimal_closest[_canonical]` | Minimality and closeness as for `F64` (§10), with `sigDigitsL` and `decimalMagnitudeL`, the forms of `sigDigits` and `decimalMagnitude` on `parseSignedL`. |
@@ -2513,8 +2516,8 @@ unsupported encoding.
 The round trips are instances of the generic ones through `signedLiteralL`
 (`signedLiteralL_ok_iff`), the `parseSignedL` form of `signedLiteral`.
 Proofs avoid unfolding a `match` on `x.operand` at `Format.x87` (§23):
-`printBits` and the character function are irreducible and stated through
-`printOf` and `hexCharsOf`.
+the character functions `toHexChars` and `toDecChars` are irreducible and
+stated through `hexCharsOf` and `decCharsOf`.
 
 **Implementation and performance.** Compiled code runs `toShortestDecimal`
 as `toShortestDecimalImpl` (`toShortestDecimal_eq_impl`), whose search is

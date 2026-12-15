@@ -20,7 +20,8 @@ normal with exponent 1 and the same sign and fraction).  For each pattern:
 
 * the hex string reads back through `X87.parseHexOutput` as the canonical
   encoding; an unsupported encoding (`J = 0` with a nonzero exponent) prints
-  exactly as `[-]x87:0x` and its 20 hex digits;
+  exactly as `[-]x87:0x` and its 20 hex digits, from `X87.toHexString` and
+  from `X87.toShortestDecimal` with and without the suffix;
 * for a finite value (canonical finite or pseudo-denormal):
   * the digit count of the `L`-suffixed shortest decimal equals the
     oracle's (`printf("%.*Le")` in FE_DOWNWARD, FE_TOWARDZERO, FE_UPWARD
@@ -158,6 +159,11 @@ def runBatch (r : Report) (tag : String) (xs : Array Nat) (pf : PrintFault := {}
       r := { r with checks := r.checks + 1 }
       if s != rawForm n then
         r ← r.fail s!"{tag} x87 raw form {hex20 n}: {s}, want {rawForm n}"
+      for sfx in [false, true] do
+        r := { r with checks := r.checks + 1 }
+        let d := X87.toShortestDecimal (f80 (printed pf n)) sfx
+        if d != rawForm n then
+          r ← r.fail s!"{tag} x87 decimal raw form {hex20 n}: {d}, want {rawForm n}"
   let fin := xs.filter isFin
   let infs := xs.filter (cls80 · == .inf)
   let decs := fin.map (decString pf)

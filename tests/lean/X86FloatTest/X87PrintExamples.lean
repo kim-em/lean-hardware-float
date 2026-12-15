@@ -10,7 +10,8 @@ import X86Float
 `X87.toHexString` and `X87.toShortestDecimal` on one encoding of each
 class (milestone 20b; `lake test` block `x87-print`), with and without the
 `L` suffix, and the read-back through `X87.parseHexOutput` and
-`X87.ofSignedLiteral?`.  The finite decimal strings were checked against
+`X87.ofSignedLiteral?`.  An unsupported encoding prints in the raw form
+from both printers.  The finite decimal strings were checked against
 glibc by `lake exe printtest --x87`.  Encodings are written as the 16-bit
 sign-and-exponent and the 64-bit significand.
 -/
@@ -64,6 +65,8 @@ def examples : List Ex := [
   ex "signalling NaN" (x80 0x7FFF 0x8000000000000005) "snan:0x5" "snan:0x5" none,
   ex "unnormal: raw form" (x80 0x3FFF 0x4000000000000000) "x87:0x3fff4000000000000000"
     "x87:0x3fff4000000000000000" none,
+  ex "unnormal with the value of one, if J were set" (x80 0x3FFF 0) "x87:0x3fff0000000000000000"
+    "x87:0x3fff0000000000000000" none,
   ex "negative unnormal: the sign twice" (x80 0xBFFF 0x4000000000000000) "-x87:0xbfff4000000000000000"
     "-x87:0xbfff4000000000000000" none,
   ex "pseudo-zero (unnormal, zero fraction)" (x80 0x0001 0) "x87:0x00010000000000000000"
@@ -84,6 +87,13 @@ def check (quiet : Bool := false) : IO (Nat × Nat) := do
     if hL != e.hexL then errs := errs ++ [s!"hex L {hL}, want {e.hexL}"]
     if (parseHexOutput h).map BitVec.toNat != some e.back.toNat then
       errs := errs ++ [s!"parseHexOutput {h}: {(parseHexOutput h).map (hex ·.toNat)}"]
+    if e.x.cls.isUnsupported then
+      -- the decimal printer gives the raw form too, never a number
+      for sfx in [false, true] do
+        let s := toShortestDecimal e.x sfx
+        if s != e.hex then errs := errs ++ [s!"decimal (suffix {sfx}) {s}, want {e.hex}"]
+        if (parseHexOutput s).map BitVec.toNat != some e.x.toNat then
+          errs := errs ++ [s!"parseHexOutput of decimal {s}"]
     if let some d := e.decL then
       let s := toShortestDecimal e.x true
       if s != d then errs := errs ++ [s!"decimal {s}, want {d}"]

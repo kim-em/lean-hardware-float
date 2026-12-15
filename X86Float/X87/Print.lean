@@ -28,7 +28,7 @@ generic printers at `Format.x87` (`IEEEFloat/Literal/HexPrint.lean`,
   value.  It prints in the raw form `[-]x87:0xHHHHHHHHHHHHHHHHHHHH`: `-` iff
   the sign bit is set, then the 20 lower-case hex digits of the whole
   80-bit pattern (so the sign appears twice, once as `-` and once in the
-  bits).
+  bits).  Both printers use it (`toShortestDecimal_unsupported`).
 * `suffix := true` appends C's `L` to finite outputs, so that the string is
   a `long double` constant.  Infinities, NaNs (`inf`, `qnan:0xP`,
   `snan:0xP`) and the raw form are never suffixed, as in the generic printer.
@@ -37,7 +37,9 @@ Theorems:
 
 * `parseHexOutput_toHexString`: the hex output parser recovers every
   canonical encoding and every unsupported encoding exactly, and the equal
-  canonical normal for a pseudo-denormal.
+  canonical normal for a pseudo-denormal.  `toShortestDecimal` prints an
+  unsupported encoding in the same raw form, which the parser reads back
+  exactly (`parseHexOutput_toShortestDecimal_unsupported`).
 * Through the public parser `X87.ofSignedLiteral?`, on the `L`-suffixed
   strings: every canonical finite encoding is read back exactly
   (`ofSignedLiteral?_toShortestDecimal`, `ofSignedLiteral?_toHexString`),
@@ -176,22 +178,6 @@ open IEEEFloat.Literal Grammar RoundInterval
 
 /-! ## The printers -/
 
-/-- The operand's bits, or `dflt` if there is none.  (The printers are
-stated over `x.operand` through this function: the kernel cannot unfold a
-`match` on `x.operand` at `Format.x87` for a variable `x`, see
-`docs/SPEC.md` §23.) -/
-def printOf (o : Option (Bits fmt × Bool)) (dflt : Bits fmt) : Bits fmt :=
-  match o with
-  | some (b, _) => b
-  | none => dflt
-
-/-- The encoding of `Format.x87` whose value the printers print: the
-operand of `x` (`XBits.operand`), which is `x` itself without `J` for a
-canonical encoding and the canonical normal of the same value for a
-pseudo-denormal.  An unsupported encoding has no operand, and gives its
-`J`-dropped bits (the hex printer prints the raw form instead). -/
-@[irreducible] def printBits (x : F80) : Bits fmt := printOf x.operand x.dropJ
-
 /-- The `L` suffix of a finite output, when `suffix` is set. -/
 def lSuffixChars (b : Bits fmt) (suffix : Bool) : List Char :=
   if suffix ∧ b.bexp ≠ fmt.maxBExp then ['L'] else []
@@ -204,7 +190,12 @@ the 20 lower-case hex digits of the 80 bits. -/
 def rawHexChars (x : F80) : List Char :=
   (if x.sign then ['-'] else []) ++ rawChars ++ (digitsW 16 20 x.toNat).map digitChar
 
-/-- The hex printer on the operand `o` of `x`, as characters. -/
+/-- The hex printer on the operand `o` of `x` (`XBits.operand`: `x` without
+`J` for a canonical encoding, the canonical normal of the same value for a
+pseudo-denormal, none for an unsupported encoding), as characters.  (The
+printers are stated over `x.operand` through such functions: the kernel
+cannot unfold a `match` on `x.operand` at `Format.x87` for a variable `x`,
+see `docs/SPEC.md` §23.) -/
 def hexCharsOf (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List Char :=
   match o with
   | some (b, _) => Literal.toHexChars b ++ lSuffixChars b suffix
@@ -214,38 +205,62 @@ def hexCharsOf (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List 
 @[irreducible] def toHexChars (x : F80) (suffix : Bool) : List Char := hexCharsOf x.operand x suffix
 
 /-- **Exact hex printing of an 80-bit encoding.**  A canonical or
-pseudo-denormal encoding prints as `toHexString Format.x87` of its operand
-(`printBits`): `[-]0x1.HHHp±D` (16 fraction digits at most), `[-]0x0.HHHp-16382`,
+pseudo-denormal encoding prints as `toHexString Format.x87` of its operand:
+`[-]0x1.HHHp±D` (16 fraction digits at most), `[-]0x0.HHHp-16382`,
 `[-]0x0p+0`, `[-]inf`, `[-]qnan:0xP`, `[-]snan:0xP`.  An unsupported
 encoding prints as `[-]x87:0x` and its 20 hex digits (`rawHexChars`).
 `suffix` appends `L` to finite outputs. -/
 def toHexString (x : F80) (suffix : Bool := false) : String :=
   String.ofList (toHexChars x suffix)
 
+/-- The shortest decimal printer on the operand `o` of `x`, as characters:
+the generic shortest decimal of the operand, then `L` when `suffix` is
+set; the raw form for an encoding without an operand. -/
+def decCharsOf (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List Char :=
+  match o with
+  | some (b, _) => (toShortestDec b).render false ++ if suffix then ['L'] else []
+  | none => rawHexChars x
+
+/-- The shortest decimal printer, as characters. -/
+@[irreducible] def toDecChars (x : F80) (suffix : Bool) : List Char := decCharsOf x.operand x suffix
+
 /-- **Shortest decimal printing of an 80-bit encoding**: the generic
-`toShortestDecimal Format.x87` of its operand (`printBits`), followed by `L`
-when `suffix` is set.  Meant for finite values (canonical finite encodings
-and pseudo-denormals); use `toHexString` for the others. -/
+`toShortestDecimal Format.x87` of its operand (canonical encodings and
+pseudo-denormals), followed by `L` when `suffix` is set.  An unsupported
+encoding prints as the raw form `[-]x87:0x` and its 20 hex digits, as in
+`toHexString`.  Meant for finite values; use `toHexString` for infinities
+and NaNs. -/
 def toShortestDecimal (x : F80) (suffix : Bool := false) : String :=
-  String.ofList ((toShortestDec (printBits x)).render false ++ if suffix then ['L'] else [])
+  String.ofList (toDecChars x suffix)
+
+/-- `decCharsOf` with the search on natural numbers. -/
+def decCharsOfFast (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List Char :=
+  match o with
+  | some (b, _) =>
+    let r := shortestCoreFast b
+    (⟨b.sign, r.1, r.2⟩ : Decimal).render false ++ if suffix then ['L'] else []
+  | none => rawHexChars x
 
 /-- `toShortestDecimal` with the search on natural numbers. -/
 def toShortestDecimalImpl (x : F80) (suffix : Bool := false) : String :=
-  let b := printBits x
-  let r := shortestCoreFast b
-  String.ofList ((⟨b.sign, r.1, r.2⟩ : Decimal).render false ++ if suffix then ['L'] else [])
+  String.ofList (decCharsOfFast x.operand x suffix)
+
+theorem decCharsOfFast_eq (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) :
+    decCharsOfFast o x suffix = decCharsOf o x suffix := by
+  cases o with
+  | none => rfl
+  | some p =>
+    obtain ⟨b, d⟩ := p
+    unfold decCharsOfFast decCharsOf toShortestDec
+    dsimp only
+    rw [shortestCoreFast_eq]
 
 @[csimp] theorem toShortestDecimal_eq_impl : @toShortestDecimal = @toShortestDecimalImpl := by
   funext x suffix
-  unfold toShortestDecimal toShortestDecimalImpl toShortestDec
-  dsimp only
-  rw [shortestCoreFast_eq]
+  unfold toShortestDecimal toShortestDecimalImpl toDecChars
+  rw [decCharsOfFast_eq]
 
 /-! ## Operands -/
-
-theorem printBits_of_operand {x : F80} {b : Bits fmt} {d : Bool} (h : x.operand = some (b, d)) :
-    printBits x = b := by
-  unfold printBits; rw [h]; rfl
 
 theorem operand_of_isCanonical {x : F80} (hc : x.isCanonical = true) :
     x.operand = some (x.dropJ, false) := by
@@ -275,11 +290,20 @@ theorem toHexString_pseudoDenormal {x : F80} (h : x.cls = .pseudoDenormal) (suff
   rw [toHexChars_of_operand (operand_of_pseudoDenormal h), XBits.pseudoNormal,
     toHexChars_of_operand (XBits.operand_ofCanon _)]
 
+theorem toDecChars_of_operand {x : F80} {b : Bits fmt} {d : Bool} (h : x.operand = some (b, d))
+    (suffix : Bool) :
+    toDecChars x suffix = (toShortestDec b).render false ++ if suffix then ['L'] else [] := by
+  unfold toDecChars; rw [h]; rfl
+
+theorem toDecChars_of_operand_none {x : F80} (h : x.operand = none) (suffix : Bool) :
+    toDecChars x suffix = rawHexChars x := by
+  unfold toDecChars; rw [h]; rfl
+
 theorem toShortestDecimal_pseudoDenormal {x : F80} (h : x.cls = .pseudoDenormal) (suffix : Bool) :
     toShortestDecimal x suffix = toShortestDecimal x.pseudoNormal suffix := by
   unfold toShortestDecimal
-  rw [printBits_of_operand (operand_of_pseudoDenormal h), XBits.pseudoNormal,
-    printBits_of_operand (XBits.operand_ofCanon _)]
+  rw [toDecChars_of_operand (operand_of_pseudoDenormal h), XBits.pseudoNormal,
+    toDecChars_of_operand (XBits.operand_ofCanon _)]
 
 /-! ## Hex round trip through the output parser -/
 
@@ -378,6 +402,23 @@ theorem parseHexOutput_toHexString_unsupported {x : F80} (hu : x.cls.isUnsupport
   · unfold Literal.parseHexOutput rawHexChars
     rw [String.toList_ofList, parseHexChars_raw]
 
+/-- **Shortest decimal of an unsupported encoding**: the raw form, the same
+string as `toHexString`, whatever `suffix` is. -/
+theorem toShortestDecimal_unsupported {x : F80} (hu : x.cls.isUnsupported = true) (suffix : Bool) :
+    toShortestDecimal x suffix = String.ofList (rawHexChars x) ∧
+      toShortestDecimal x suffix = toHexString x := by
+  have hn := (XBits.operand_eq_none_iff x).2 hu
+  unfold toShortestDecimal toHexString
+  rw [toDecChars_of_operand_none hn, toHexChars_of_operand_none hn]
+  exact ⟨rfl, rfl⟩
+
+/-- **Round trip of the shortest decimal printer, unsupported encodings**:
+the output parser reads the exact bits back from the raw form. -/
+theorem parseHexOutput_toShortestDecimal_unsupported {x : F80} (hu : x.cls.isUnsupported = true)
+    (suffix : Bool) : parseHexOutput (toShortestDecimal x suffix) = some x := by
+  rw [(toShortestDecimal_unsupported hu suffix).2]
+  exact parseHexOutput_toHexString_unsupported hu
+
 /-- **Hex round trip, every encoding.**  The output parser returns the bits
 of every canonical and every unsupported encoding, and for a
 pseudo-denormal the canonical normal of the same value. -/
@@ -438,17 +479,18 @@ theorem parseSignedL_render (b : Bits fmt) :
     Literal.floatingConstant_retype hc Literal.suffixOpt_L⟩
   rw [String.toList_ofList, hr]; simp
 
-theorem toShortestDecimal_true (x : F80) :
-    toShortestDecimal x true = String.ofList ((toShortestDec (printBits x)).render false ++ ['L']) :=
-  rfl
+theorem toShortestDecimal_true {x : F80} {b : Bits fmt} {d : Bool} (h : x.operand = some (b, d)) :
+    toShortestDecimal x true = String.ofList ((toShortestDec b).render false ++ ['L']) := by
+  unfold toShortestDecimal; rw [toDecChars_of_operand h]; rfl
 
 /-- The constant `parseSignedL` reads from the `L`-suffixed shortest
-decimal string. -/
-theorem parseSignedL_toShortestDecimal (x : F80) :
+decimal string of an encoding with operand `b`. -/
+theorem parseSignedL_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
+    (h : x.operand = some (b, d)) :
     parseSignedL (toShortestDecimal x true) =
-      .ok ((toShortestDec (printBits x)).neg,
-        ⟨.decimal, (toShortestDec (printBits x)).m, (toShortestDec (printBits x)).e, .longDouble⟩) := by
-  rw [toShortestDecimal_true]; exact parseSignedL_render _
+      .ok ((toShortestDec b).neg,
+        ⟨.decimal, (toShortestDec b).m, (toShortestDec b).e, .longDouble⟩) := by
+  rw [toShortestDecimal_true h]; exact parseSignedL_render _
 
 /-- **Shortest decimal, public round trip**, for an encoding whose operand
 `b` is finite: `X87.ofSignedLiteral?` reads the `L`-suffixed string as the
@@ -456,8 +498,7 @@ canonical encoding of `b`. -/
 theorem ofSignedLiteral?_toShortestDecimal_operand {x : F80} {b : Bits fmt} {d : Bool}
     (h : x.operand = some (b, d)) (hfin : b.bexp ≠ fmt.maxBExp) :
     ∃ fl, ofSignedLiteral? (toShortestDecimal x true) = .ok (ofCanon b, fl) := by
-  have hp := parseSignedL_toShortestDecimal x
-  rw [printBits_of_operand h] at hp
+  have hp := parseSignedL_toShortestDecimal h
   refine ⟨_, ofSignedLiteral?_ok ((Literal.signedLiteralL_ok_iff _ _ _ _ _).2
     ⟨_, _, hp, rfl, (readSigned_toShortestDec Format.x87_wf b hfin).symm, rfl⟩)⟩
 
@@ -549,21 +590,24 @@ theorem decimalMagnitudeL_render (b : Bits fmt) :
       (toShortestDec b).magnitude := by
   unfold Literal.decimalMagnitudeL; rw [decimalLiteralL?_render]; rfl
 
-theorem decimalLiteralL?_toShortestDecimal (x : F80) :
+theorem decimalLiteralL?_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
+    (h : x.operand = some (b, d)) :
     Literal.decimalLiteralL? (toShortestDecimal x true) =
-      some ((toShortestDec (printBits x)).neg,
-        ⟨.decimal, (toShortestDec (printBits x)).m, (toShortestDec (printBits x)).e, .longDouble⟩) := by
-  rw [toShortestDecimal_true]; exact decimalLiteralL?_render _
+      some ((toShortestDec b).neg,
+        ⟨.decimal, (toShortestDec b).m, (toShortestDec b).e, .longDouble⟩) := by
+  rw [toShortestDecimal_true h]; exact decimalLiteralL?_render _
 
 /-- The shortest decimal string has the significant digits of its
 significand. -/
-theorem sigDigitsL_toShortestDecimal (x : F80) :
-    Literal.sigDigitsL (toShortestDecimal x true) = numDigits 10 (toShortestDec (printBits x)).m := by
-  rw [toShortestDecimal_true]; exact sigDigitsL_render _
+theorem sigDigitsL_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
+    (h : x.operand = some (b, d)) :
+    Literal.sigDigitsL (toShortestDecimal x true) = numDigits 10 (toShortestDec b).m := by
+  rw [toShortestDecimal_true h]; exact sigDigitsL_render _
 
-theorem decimalMagnitudeL_toShortestDecimal (x : F80) :
-    Literal.decimalMagnitudeL (toShortestDecimal x true) = (toShortestDec (printBits x)).magnitude := by
-  rw [toShortestDecimal_true]; exact decimalMagnitudeL_render _
+theorem decimalMagnitudeL_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
+    (h : x.operand = some (b, d)) :
+    Literal.decimalMagnitudeL (toShortestDecimal x true) = (toShortestDec b).magnitude := by
+  rw [toShortestDecimal_true h]; exact decimalMagnitudeL_render _
 
 /-- **Minimality, public parser.**  For an encoding whose operand `b` is
 finite (a canonical finite encoding, `b` its `J`-dropped bits, or a
@@ -577,7 +621,7 @@ theorem sigDigits_toShortestDecimal_le {x : F80} {b : Bits fmt} {d : Bool}
     Literal.sigDigitsL (toShortestDecimal x true) ≤ Literal.sigDigitsL s := by
   obtain ⟨m, e, h1, -, h3⟩ :=
     Literal.signedLiteralL_decimal Format.x87_wf (signedLiteralL_of_ofSignedLiteral? hs) hd
-  rw [sigDigitsL_toShortestDecimal, printBits_of_operand h, h1]
+  rw [sigDigitsL_toShortestDecimal h, h1]
   exact toShortestDec_minimal Format.x87_wf b hfin m e h3
 
 /-- **Closeness, public parser, with the tie rule.**  Among optionally
@@ -600,8 +644,8 @@ theorem toShortestDecimal_closest {x : F80} {b : Bits fmt} {d : Bool}
           (c : Rat) * 10 ^ (decExp (magnitude b) - Literal.sigDigitsL (toShortestDecimal x true) + 1)) := by
   obtain ⟨m, e, h1, h2, h3⟩ :=
     Literal.signedLiteralL_decimal Format.x87_wf (signedLiteralL_of_ofSignedLiteral? hs) hd
-  rw [sigDigitsL_toShortestDecimal, printBits_of_operand h, h1] at hk
-  rw [sigDigitsL_toShortestDecimal, decimalMagnitudeL_toShortestDecimal, printBits_of_operand h, h2]
+  rw [sigDigitsL_toShortestDecimal h, h1] at hk
+  rw [sigDigitsL_toShortestDecimal h, decimalMagnitudeL_toShortestDecimal h, h2]
   exact toShortestDec_closest Format.x87_wf b hfin m e hk h3
 
 /-- **Minimality, canonical encodings.** -/
