@@ -7,8 +7,11 @@
 # (family `lib`, tests/ORACLES.md).  Usage: x87-arith-tests.sh ci|nightly|vendor
 #   vendor: only the named vendor-difference check (family `vendor`: the
 #   fcomi family leaves C1 unchanged on the AMD test machine, where the SDM
-#   and the specification clear it; decision 42), which fails if the
-#   hardware's behaviour differs, for example on another vendor's processor.
+#   and the specification clear it; decision 42).  The CPU vendor is read
+#   with cpuid by the driver: on AuthenticAMD the check expects C1
+#   unchanged, on GenuineIntel cleared as the SDM specifies, and it fails if
+#   the hardware differs; on any other vendor it is skipped (a SKIP line,
+#   status 0).  The other modes run the ordinary checks on every vendor.
 # Sample budget, as scripts/x87-hw-tests.sh: 10^7 random inputs per
 # instruction op in CI (N per rounding control, four controls) and 3*10^7
 # nightly; override with N=... (per control word).  The libm oracles get a
@@ -28,9 +31,14 @@ seed=${SEED:-$(date +%s)}
 echo "seed=$seed n=$n lib_n=$lib_n (replay with SEED=$seed N=$n LIB_N=$lib_n $0 $mode)"
 make -s -C tests/hw/x87
 lake build -q x87arithdiff
-grep -m1 'vendor_id' /proc/cpuinfo || true
+# The CPU vendor and model as cpuid gives them (the driver's `cpu` command).
+echo cpu | .lake/hw/x87-hw
 if [ "$mode" = vendor ]; then
-  exec .lake/build/bin/x87arithdiff --family vendor --n "$n" --seed "$seed" --quiet
+  st=0
+  .lake/build/bin/x87arithdiff --family vendor --n "$n" --seed "$seed" --quiet || st=$?
+  # 77: neither AuthenticAMD nor GenuineIntel, the check was skipped
+  (( st == 77 )) && st=0
+  exit $st
 fi
 st=0
 .lake/build/bin/x87arithdiff --family arith,sqrt,cmp,seq --n "$n" --seed "$seed" --quiet || st=$?

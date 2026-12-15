@@ -43,8 +43,8 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | C compiler's `__int128` conversions (`tests/int128`, `lake exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake test` block `int128` | n/a |
 | Hardware, x87 (`tests/hw/x87`, real x87 instructions, `x87hwdiff`; milestone 20a) | yes: the whole result at its memory width (80 bits for register results, raw: non-canonical encodings are compared as stored) | yes | yes | all six (`IE DE ZE OE UE PE`, status-word bits 0–5), and `SF` = `ES` = 0 | yes: `fist`, `fistp`, `fisttp` at 16, 32 and 64 bits; `toInt128?`/`toUInt128?` against the C compiler's conversions where C defines them | n/a (no `fcomi`/`fucomi` in 20a) | | the four rounding controls with every exception masked and precision control extended (`0x037F 0x077F 0x0B7F 0x0F7F`) | n/a (x86 instructions) | `C1` (bit 9) for every op; `C3 C2 C0` (bits 14, 10, 8) for `fxam`, not compared for the other ops (undefined there); `TOP` (bits 11–13) not compared |
 | … exhaustive sweeps (`x87hwdiff sweep`: `fld m32fp`, `fild m32int`) | yes, all 2^32 operands | yes | yes | all six, and `SF` = `ES` = 0 | n/a | n/a | | `0x037F` | n/a | `C1` (bit 9) |
-| Hardware, x87 arithmetic and comparisons (`tests/hw/x87/arith.S`, `x87arithdiff`; milestone 20c) | yes: every register left on the stack, raw 80 bits (the result and the untouched operand register), for every encoded form of `fadd fsub fsubr fmul fdiv fdivr` (`ST(0),ST(i)`, `ST(i),ST(0)`, popping, `m32fp`, `m64fp`, `m16int`, `m32int`) and `fsqrt`; the operands left by every comparison | yes | yes | all six, and `SF` = `ES` = 0 | n/a | yes: `ZF PF CF` of `fcomi`/`fcomip`/`fucomi`/`fucomip`, and `OF SF AF` = 0 | | the four rounding controls, masked, precision control extended | n/a (x86 instructions) | `C1` for every op, with `C1` preset to 1 before the instruction (except the `fcomi` family, preset 0; see the notes); `C3 C2 C0` for the comparisons (`fcomi` family: left as preset, `1 0 1`); not compared after arithmetic |
-| … vendor-difference check (`x87arithdiff --family vendor`: `fcomi_c1`, `fcomip_c1`, `fucomi_c1`, `fucomip_c1`) | yes, as above | yes | yes | all six | n/a | yes, as above | | as above | n/a | `C1` preset to 1 must stay 1 (the AMD test machine; the SDM and the specification clear it, decision 42); `C3 C2 C0` left as preset |
+| Hardware, x87 arithmetic and comparisons (`tests/hw/x87/arith.S`, `x87arithdiff`; milestone 20c) | yes: every register left on the stack, raw 80 bits (the result and the untouched operand register), for every encoded form of `fadd fsub fsubr fmul fdiv fdivr` (`ST(0),ST(i)`, `ST(i),ST(0)`, popping, `m32fp`, `m64fp`, `m16int`, `m32int`) and `fsqrt`; the operands left by every comparison | yes | yes | all six, and `SF` = `ES` = 0 | n/a | yes: `ZF PF CF` of `fcomi`/`fcomip`/`fucomi`/`fucomip`, and `OF SF AF` = 0 | | the four rounding controls, masked, precision control extended | n/a (x86 instructions) | `C1` for every op, with `C1` preset to 1 before the instruction (except the `fcomi` family, preset 0; see the notes); `C3 C2 C0` for the comparisons (`fcomi` family: left as preset, `1 0 1`); not compared after arithmetic; `TOP` (bits 11–13) after the instruction, against the registers the form leaves (one fewer per pop), and after the stub's stores the tag word `0xFFFF` and `TOP` = 0 |
+| … vendor-difference check (`x87arithdiff --family vendor`: `fcomi_c1`, `fcomip_c1`, `fucomi_c1`, `fucomip_c1`) | yes, as above | yes | yes | all six | n/a | yes, as above | | as above | n/a | by the CPUID vendor (the driver's `cpuid`): `C1` preset to 1 must stay 1 on `AuthenticAMD` (the AMD test machine; decision 42) and be cleared on `GenuineIntel` (the SDM and the specification); skipped on other vendors; `C3 C2 C0` left as preset; `TOP` as above |
 | … consumer sequences (`x87arithdiff --family seq`: `uint64 → long double`, GCC's and Clang's `long double → uint64`, truncation by the rounding control and `fistp` at 16, 32, 64 bits) | yes: against the composed instruction models, which must equal `X87.ofUInt64`, `X87.toUInt64?` (where `some`) and `X87.fisttp` | yes | yes | all six, against the composed models (`fisttp`'s for the truncation) | yes (`fist`/`fisttp` indefinite inside the sequences) | n/a | | the four rounding controls, masked | n/a | `C1` (preset to 1) |
 | glibc `fmal`, `sqrtl` (x87 `long double`, `x87arithdiff --family lib`; black box) | yes, canonical operands only; against `X87.fma` and `X87.fsqrt` | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; `fmal`: invalid of `±0 × ±∞ + qNaN` not compared) | n/a | n/a | | nearest, down, up, toward zero (x87 control word and `fesetround`) | not run on AArch64 (there `long double` is binary128) | not compared |
 
@@ -1040,7 +1040,16 @@ Notes:
   `N=250000`, 10^6 random per op: 7.2·10^7 checks, 4347 core-seconds, 73 s
   on 192 cores), including `DE` from a pseudo-denormal, an unsupported
   operand against a NaN, a signalling NaN memory operand, the comparison
-  codes and flags, and `C1`, except as below.
+  codes and flags, and `C1`, except as below.  `TOP` in the status word
+  read after the instruction must show the registers the form leaves
+  (`fninit` leaves `TOP` = 0, the stub's loads decrement it, each pop
+  increments it: 6 after the forms that keep both registers, 7 after the
+  popping forms, `fcomp`, `fucomp` and the memory forms, 0 after `fcompp`,
+  `fucompp` and `fcomp m32fp/m64fp`), and each stub ends with `fnstenv`,
+  whose tag word must be `0xFFFF` and `TOP` 0: the stores emptied the
+  stack.  The register fields alone cannot show a missing pop: a stub with
+  `fadd ST(0), ST(1)` for `faddp` or `fcomp` for `fcompp` stores the same
+  values (the `pop` fault variant).
   The harness sends the operands through the driver's binary `bin2`
   command (48-byte records each way, the same stubs; a mismatch is
   reported as the text command, which replays it), and `--profile` prints
@@ -1066,9 +1075,17 @@ Notes:
   specified).  The specification follows the SDM.  The regular stubs of
   these four preset only `C3` and `C0` (`C1` = 0, as `fninit` leaves it),
   where hardware and specification agree; the `_c1` stubs (family
-  `vendor`) preset `C1` = 1 and require it to stay 1, so the check fails if
-  the behaviour changes (for example on another vendor's processor), and
-  that is a finding to record, not a harness fault.
+  `vendor`) preset `C1` = 1.  What they require depends on the CPU vendor,
+  which the driver reads with `cpuid` leaf 0: on `AuthenticAMD`, that `C1`
+  stays 1; on `GenuineIntel`, that it is cleared, as the SDM specifies (no
+  Intel machine has run it yet); on any other vendor the check prints
+  `SKIP` and exits 77 (`x87-arith-tests.sh vendor` then exits 0, and the
+  fault-injection line is skipped).  A failure on either vendor is a
+  finding to record, not a harness fault.  CI's hardware job writes the
+  vendor and the outcome to its step summary; each nightly
+  `hardware-long` copy runs the check and uploads its outcome with its
+  vendor ID, and the CPU vendor coverage job reports the outcomes by
+  vendor.
 * **x87 consumer sequences** (milestone 20c).  The stubs `seq_*` run the
   sequences GCC 11 and Clang 15 emit at `-O2`: `fild m64int` and, with the
   top bit set, `fadd m32fp` of 2^64; GCC's `long double → uint64` (`fld
@@ -1089,8 +1106,10 @@ Notes:
   (`fesetround`), every flag cleared (`feclearexcept`, `fnclex`), and report
   the OR of the x87 and MXCSR flags.  Compared against `X87.fma` and
   `X87.fsqrt` on canonical operands only (random operands are made
-  canonical; the corpus is the 46 canonical class values, all triples for
-  `fmal`): the result bits where the specification's result is not a NaN
+  canonical; the corpus is the 46 canonical class values, all triples, for
+  `fmal`, and the canonical values of the one-operand 80-bit corpus for
+  `sqrtl`, 71607 of its 71854 values; the 247 non-canonical ones go only
+  to `fsqrt`): the result bits where the specification's result is not a NaN
   (a NaN must be a NaN), invalid, divide-by-zero, overflow, underflow and
   inexact.  Not compared, from observation: the denormal-operand flag
   (`fmal` raises `DE` where the SDM's priority suppresses it, for example
@@ -1168,8 +1187,11 @@ contract above does not check the affected bits.
 `jbit`, `c1` and `late` as for `x87hwdiff`, and `firstnan` (when both
 operands are NaNs of the same kind, the first, quieted, in place of the one
 with the larger significand) and `swap` (the operands exchanged: `fsub` as
-`fsubr`, `fdiv` as `fdivr`, a comparison's operands swapped).  Each matrix
-line lists the variants its contract checks (see `tests/fault-matrix.txt`).
+`fsubr`, `fdiv` as `fdivr`, a comparison's operands swapped), and `pop`
+(not a model change: the driver's `_pop` stubs, in which each popping form
+pops once fewer, with the same value in `ST(0)` and the same stores, so
+only the `TOP` and empty-stack checks see it).  Each matrix line lists the
+variants its contract checks (see `tests/fault-matrix.txt`).
 
 `x87hwdiff` (and `x87hwdiff sweep`) take `--fault` with the variants
 `ulp`, `nan`, `flag`, `zerosign` as above, and the x87 variants `jbit`
