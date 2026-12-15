@@ -526,7 +526,7 @@ returns their attributes.
 | decimal, with a fraction | `digits? . digits` or `digits .`, then optionally `e`/`E`, optional `+`/`-`, decimal digits |
 | decimal, without a fraction | `digits`, then a **required** exponent `e`/`E` `[+-]` digits (`1e5` is valid, `1` is not) |
 | hexadecimal | `0x`/`0X`, then hex digits with an optional `.` fraction (at least one digit), then a **required** binary exponent `p`/`P` `[+-]` *decimal* digits |
-| suffix | none (`double`) or `f`/`F` (`float`). `l`/`L` on an otherwise valid constant gives the distinct error `ParseError.longDouble` (`parseCFloat_longDouble_iff`) |
+| suffix | none (`double`) or `f`/`F` (`float`). `l`/`L` on an otherwise valid constant gives the distinct error `ParseError.longDouble` (`parseCFloat_longDouble_iff`). `parseCFloatL` and `parseSignedL` accept it, with type `CType.longDouble` (`parseCFloatL_ok_iff`, `parseSignedL_ok_iff`) |
 
 Other rules:
 - There is no leading sign: C applies unary minus separately.
@@ -2337,6 +2337,7 @@ Each operation returns its result with a `Status`: the six sticky flags and
 | `fisttp w` | `fisttp m16int`, `m32int`, `m64int` | `fist .towardZero w`, with `C1` cleared. |
 | `toInt?`, `toIntRound?`, `toInt16?` … `toUInt64?`, `toInt128?`, `toUInt128?` | (none) | The specification forms: truncate (or round in `rm`); `none` for an unsupported encoding, a NaN, an infinity or an out-of-range value. A pseudo-denormal is read by its value. |
 | `ofInt64`, `ofUInt64`, `ofInt128 rm`, `ofUInt128 rm` | (none) | From 64-bit integers, exact. From 128-bit integers, rounded in `rm`. |
+| `ofCLiteral?`, `toHexString`, `toShortestDecimal` | | `long double` literals and printing: §24. |
 | `indefinite` | | The QNaN floating-point indefinite, `0xFFFF C000000000000000` (`indefinite_toNat`). |
 
 **`C1`.** For the rounding instructions (`fst`, `fstp`, `fist`, `fistp`)
@@ -2432,3 +2433,99 @@ Proofs about `fstTo`, `fist`, `toInt?` and `toIntRound?` should therefore
 rewrite with `fstTo_eq_fstOp`, `fist_eq_fistOp`, `toInt?_eq_toIntOp` or
 `toIntRound?_eq_toIntRoundOp`. These state each operation over the operand
 value, and each holds by `rfl`. Then generalise `x.operand`.
+
+## 24. x87 extended: literals and printing — `X86Float/X87/Literal.lean`, `X86Float/X87/Print.lean`
+
+### Literals
+
+C's `long double` constants on x86-64 are the constants with an `l`/`L`
+suffix, at the x87 format. `parseCFloatL` and `parseSignedL` accept every
+C11 suffix and return `CType.longDouble` for `l`/`L`
+(`parseCFloatL_ok_iff`, `parseSignedL_ok_iff`). The `double`/`float`
+parsers and entry points are unchanged and still give
+`ParseError.longDouble` on an `l`/`L` suffix.
+
+| Lean | Rule |
+|---|---|
+| `X87.ofCLiteralWith? rm s` | `parseCFloatL`, then, for an `l`/`L` constant, `Literal.toBits Format.x87 rm`: one correct rounding of the exact value to the x87 format, never through binary64, with the five IEEE flags of §2–3 (tininess after rounding). The result is the canonical 80-bit encoding (`ofCanon`), which sets `J` whenever the biased exponent is nonzero: for a normal result and also for infinity on overflow (`0x1p16384L` gives `7FFF 8000000000000000`). `J` is 0 for zeros and subnormals. A constant with another suffix gives `ParseError.wrongType .longDouble ty`. |
+| `X87.ofCLiteral? s` | `ofCLiteralWith? .nearestEven s`. |
+| `X87.ofSignedLiteral? s` | `parseSignedL`, then nearest-even rounding of the magnitude, then a leading `-` flips the sign bit (C's unary minus). |
+
+This is `strtold`'s rounding of the constant without its suffix, in every
+rounding mode.
+
+At the x87 format the overflow threshold depends on the mode. In
+nearest-even it is the midpoint `(2 − 2^−64)·2^16383 ≈
+1.18973149535723176505e4932`, so `1.18973149535723176506e4932L` gives `+∞`
+with OE and PE. Toward zero (and downward for positive values) the same
+constant gives the largest finite value, `7FFE FFFFFFFFFFFFFFFF`, with PE
+only: rounded with an unbounded exponent it is still the largest finite
+value, so there is no overflow. Only values of at least `2^16384`
+(`0x1p16384L`) overflow there, giving the largest finite value with OE
+and PE. Tininess is detected after rounding: `0x1.fffffffffffffffep-16383L`
+(`2^−16382 − 2^−16446`) rounds to `2^−16382` with UE and PE, and
+`0x1.ffffffffffffffffp-16383L` rounds to `2^−16382` with PE only.
+
+**Performance** (`lake exe litbench`, AMD EPYC 9R14, through
+`X87.ofCLiteral?`): at most about 170 µs for a 1000-character decimal
+constant (at and beside midpoints, the first 990 digits of the boundary
+expansions, long significands near `1e4932` and `1e-4951`), about 60 µs for
+1000-character hex, and up to about 70 µs for random constants, below the
+1 ms bound. The worst cases are in `tests/lit-bench-baseline.txt`. The result type is `F80 × Flags`: `C1` has no meaning for a
+translation-time constant.
+
+**Implementation.** Compiled code runs `ofCLiteralWithImpl?` and
+`ofSignedLiteralImpl?` (`ofCLiteralWith?_eq_impl`,
+`ofSignedLiteral?_eq_impl`): the digit-list parsers `parseCFloatDsL` and
+`parseSignedDsL` (`parseCFloatL_eq_ds`, `parseSignedL_eq_ds`) and the
+bounded conversion `LitConv.DLit.toBits` of §9, at `Format.x87`. Only the
+digits that can affect the rounding are read into an integer, and a
+written exponent far outside the range gives the overflow or tiny result
+without building `10^e`. There is no Clinger fast path at this format.
+
+### Printing — `X86Float/X87/Print.lean`
+
+`X87.toHexString x (suffix := false)` and `X87.toShortestDecimal x
+(suffix := false)` are the generic printers of §10 at `Format.x87`,
+applied to the value `x` reads as (its operand, `XBits.operand`):
+
+| Encoding | Printed as |
+|---|---|
+| canonical | its `J`-dropped bits, by the generic printer: finite values, `inf`, `qnan:0xP`, `snan:0xP` |
+| pseudo-denormal | its value, the value of the canonical normal with biased exponent 1 (`toHexString_pseudoDenormal`, `toShortestDecimal_pseudoDenormal`) |
+| unnormal, pseudo-infinity, pseudo-NaN | `[-]x87:0xHHHHHHHHHHHHHHHHHHHH`: `-` iff the sign bit is set, then the 20 lower-case hex digits of all 80 bits (so the sign appears twice), by both printers (`toShortestDecimal_unsupported`) |
+
+`suffix := true` appends `L` to a finite output, so that it is a
+`long double` constant; infinities, NaNs and the raw form never get it.
+`toShortestDecimal` is meant for finite values (use `toHexString` for
+infinities and NaNs); it prints an unsupported encoding in the raw form, as
+`toHexString` does, never as a number. `X87.parseHexOutput` reads the
+generic hex forms as canonical encodings (`ofCanon`) and the raw form back
+to its bits. It accepts a raw
+form only with exactly 20 digits, a `-` that matches the sign bit, and an
+unsupported encoding.
+
+| Theorem | Statement |
+|---|---|
+| `parseHexOutput_toHexString_eq` | For every encoding, `parseHexOutput (toHexString x) = some x`, or `some x.pseudoNormal` for a pseudo-denormal; `parseHexOutput_toHexString` (canonical), `…_unsupported` and `…_pseudoDenormal` are the cases. |
+| `parseHexOutput_toShortestDecimal_unsupported` | For an unsupported encoding, `parseHexOutput (toShortestDecimal x s) = some x`, for either `s`. |
+| `ofSignedLiteral?_toShortestDecimal`, `ofSignedLiteral?_toHexString` | For canonical finite `x`, `∃ fl, X87.ofSignedLiteral? (toShortestDecimal x true) = .ok (x, fl)`, and the same for `toHexString x true`, both zeros included. |
+| `…_pseudoDenormal` versions | The same strings read back as `x.pseudoNormal`, whose value equals `x`'s: numerical equality, not bit equality. |
+| `sigDigits_toShortestDecimal_le[_canonical]`, `toShortestDecimal_closest[_canonical]` | Minimality and closeness as for `F64` (§10), with `sigDigitsL` and `decimalMagnitudeL`, the forms of `sigDigits` and `decimalMagnitude` on `parseSignedL`. |
+
+The round trips are instances of the generic ones through `signedLiteralL`
+(`signedLiteralL_ok_iff`), the `parseSignedL` form of `signedLiteral`.
+Proofs avoid unfolding a `match` on `x.operand` at `Format.x87` (§23):
+the character functions `toHexChars` and `toDecChars` are irreducible and
+stated through `hexCharsOf` and `decCharsOf`.
+
+**Implementation and performance.** Compiled code runs `toShortestDecimal`
+as `toShortestDecimalImpl` (`toShortestDecimal_eq_impl`), whose search is
+`shortestCoreFast` (`IEEEFloat/Literal/ShortestFast.lean`,
+`shortestCoreFast_eq`: equal to `shortestCore`). It works on natural
+numbers, estimates the digit count from `Nat.log2` instead of dividing by
+10 once per digit, and uses one division and a few products per search
+step. Through the generic search a value near `2^±16445` took about 8 ms.
+With it, the worst cases (`lake exe litbench`, AMD EPYC 9R14) are about
+185 µs for shortest printing and 9 µs for hex printing. The binary64 and
+binary32 printers are unchanged.

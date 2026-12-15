@@ -19,16 +19,116 @@
  *   `C T STR`  Answer: `B HEX`, the bits of strtod(STR) / strtof(STR)
  *              (round to nearest), or `E` if STR is not consumed entirely.
  *
+ * T = l is the x87 `long double` (x86-64 only), HEX its 80 bits as 20 hex
+ * digits (sign and exponent, then the 64-bit significand):
+ *
+ *   `K l HEX`  as above with printf("%.*Le") and strtold, k up to 21, the
+ *              neighbours taken in FE_DOWNWARD, FE_TOWARDZERO and
+ *              FE_UPWARD.  A value reads back if strtold's result compares
+ *              equal to |x|.  (glibc's %Le reads a pseudo-denormal as a
+ *              denormal, ignoring the integer bit, so the caller gives the
+ *              equal canonical normal instead.)
+ *   `A l HEX`  printf("%La", x) in each of the four rounding modes.
+ *              Answer: `A STR BITS SAME`, STR the FE_TONEAREST string, BITS
+ *              the 80 bits strtold reads from it, SAME = 1 iff the four
+ *              strings are identical.
+ *   `C l STR`  Answer: `B HEX`, the 80 bits of strtold(STR) (round to
+ *              nearest; a trailing `L` or `l` is allowed), or `E`.
+ *   `P l 0`    Answer: `P ok`.  A probe that the x87 queries are available.
+ *
+ * The `l` queries need `long double` to be the x87 format (LDBL_MANT_DIG ==
+ * 64, LDBL_MAX_EXP == 16384, at least 10 bytes).  Elsewhere every `l` query
+ * is answered `SKIP long double is not the x87 format (...)`, and the
+ * binary64 and binary32 queries still work.
+ *
  * Runs in the "C" locale.
  */
 #define _GNU_SOURCE
 #include <fenv.h>
+#include <float.h>
 #include <locale.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static long double ld_of_hex(const char *h) {
+  size_t n = strlen(h);
+  char hi[8] = {0};
+  if (n < 16 || n > 20) return 0;
+  memcpy(hi, h, n - 16);
+  uint16_t se = (uint16_t)strtoul(hi, NULL, 16);
+  uint64_t m = strtoull(h + n - 16, NULL, 16);
+  unsigned char b[sizeof(long double)];
+  memset(b, 0, sizeof b);
+  memcpy(b, &m, 8);
+  memcpy(b + 8, &se, 2);
+  long double x;
+  memcpy(&x, b, sizeof x);
+  return x;
+}
+
+static void print_ld_bits(long double x) {
+  unsigned char b[sizeof(long double)];
+  memcpy(b, &x, sizeof b);
+  uint16_t se; uint64_t m;
+  memcpy(&m, b, 8);
+  memcpy(&se, b + 8, 2);
+  printf("%04x%016llx", se, (unsigned long long)m);
+}
+
+/* The x87 queries (T = l). */
+static void query_l(char q, const char *arg) {
+  char buf[256], near[256], s0[256];
+  if (LDBL_MANT_DIG != 64 || LDBL_MAX_EXP != 16384 || sizeof(long double) < 10) {
+    printf("SKIP long double is not the x87 format (LDBL_MANT_DIG=%d LDBL_MAX_EXP=%d)\n",
+           (int)LDBL_MANT_DIG, (int)LDBL_MAX_EXP);
+    return;
+  }
+  if (q == 'P') { printf("P ok\n"); return; }
+  if (q == 'C') {
+    char tmp[4096];
+    size_t n = strlen(arg);
+    if (n >= sizeof tmp) { printf("E\n"); return; }
+    memcpy(tmp, arg, n + 1);
+    if (n > 0 && (tmp[n - 1] == 'L' || tmp[n - 1] == 'l')) tmp[n - 1] = 0;
+    char *end = NULL;
+    fesetround(FE_TONEAREST);
+    long double r = strtold(tmp, &end);
+    if (*end || end == tmp) { printf("E\n"); return; }
+    printf("B "); print_ld_bits(r); printf("\n");
+    return;
+  }
+  long double x = ld_of_hex(arg);
+  if (q == 'A') {
+    int modes[4] = {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO};
+    int same = 1;
+    for (int i = 0; i < 4; i++) {
+      fesetround(modes[i]);
+      snprintf(buf, sizeof buf, "%La", x);
+      if (i == 0) strcpy(s0, buf); else if (strcmp(buf, s0)) same = 0;
+    }
+    fesetround(FE_TONEAREST);
+    long double r = strtold(s0, NULL);
+    printf("A %s ", s0); print_ld_bits(r); printf(" %d\n", same);
+    return;
+  }
+  long double ax = fabsl(x);
+  int found = 0;
+  for (int k = 1; k <= 21 && !found; k++) {
+    int modes[4] = {FE_DOWNWARD, FE_TOWARDZERO, FE_UPWARD, FE_TONEAREST};
+    for (int i = 0; i < 4; i++) {
+      fesetround(modes[i]);
+      snprintf(buf, sizeof buf, "%.*Le", k - 1, ax);
+      fesetround(FE_TONEAREST);
+      if (i == 3) strcpy(near, buf);
+      if (strtold(buf, NULL) == ax) found = 1;
+    }
+    if (found) printf("K %d %s %d\n", k, near, strtold(near, NULL) == ax);
+  }
+  if (!found) printf("E\n");
+}
 
 static int reads_back(char ty, const char *s, double xd, float xf) {
   if (ty == 'd') { double r = strtod(s, NULL); return memcmp(&r, &xd, 8) == 0; }
@@ -48,6 +148,7 @@ int main(void) {
     if (n < 5 || line[1] != ' ' || line[3] != ' ') { printf("E\n"); continue; }
     char q = line[0], ty = line[2];
     const char *arg = line + 4;
+    if (ty == 'l') { query_l(q, arg); continue; }
     if (q == 'C') {
       char *end = NULL;
       fesetround(FE_TONEAREST);

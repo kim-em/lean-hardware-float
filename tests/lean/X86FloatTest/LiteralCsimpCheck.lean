@@ -17,6 +17,13 @@ never the core `ofDecimalImpl` except through it: a `@[csimp]` lemma does not
 change code compiled before it, so a parser that called a core function
 compiled with `ofDecimalImpl` would pass the routing check and still be slow
 (found by walking the IR call graph).
+
+The x87 shortest printer `X87.toShortestDecimal` is compiled as
+`X87.toShortestDecimalImpl`, whose code calls the natural-number search
+`shortestCoreFast` and never the rational `shortestCore` (milestone 20b).
+The walk records that `shortestCoreFast` is reached and goes on into its
+callees, so a fallback to `shortestCore` (or the rational `searchK` and
+`candAt`) inside the fast search is caught as well.
 -/
 
 open Lean
@@ -31,7 +38,8 @@ unsafe def main : IO UInt32 := do
       (`IEEEFloat.Literal.toBits, `X86Float.LitConv.toBitsFast),
       (`IEEEFloat.ofHex, `IEEEFloat.LitConv.ofHexImpl),
       (`IEEEFloat.LitConv.DLit.toBits, `X86Float.LitConv.DLit.toBitsFast),
-      (`IEEEFloat.Literal.parseToBits, `X86Float.LitConv.parseToBitsFast)] do
+      (`IEEEFloat.Literal.parseToBits, `X86Float.LitConv.parseToBitsFast),
+      (`X86Float.X87.toShortestDecimal, `X86Float.X87.toShortestDecimalImpl)] do
     let got := (cs.map.find? src).map (·.toDeclName)
     if got != some dst then
       csBad := csBad + 1
@@ -67,4 +75,30 @@ unsafe def main : IO UInt32 := do
       irBad := irBad + 1
       IO.println s!"compiled {root}: IR found {!missing}, calls ofDecimalFast {reachesFast}, calls ofDecimalImpl directly {reachesSlow}"
   IO.println s!"x86 string parsers compiled through ofDecimalFast: {parsers.length - irBad} of {parsers.length}"
-  return if csBad == 0 && irBad == 0 then 0 else 1
+  -- the x87 shortest printer: shortestCoreFast, never shortestCore, also
+  -- not below shortestCoreFast
+  let mut seen : NameSet := {}
+  let mut todo := [`X86Float.X87.toShortestDecimalImpl]
+  let mut fastX := false
+  let mut slowX := false
+  while !todo.isEmpty do
+    let n := todo.head!
+    todo := todo.tail!
+    if seen.contains n then continue
+    seen := seen.insert n
+    if (`IEEEFloat.Literal.shortestCoreFast).isPrefixOf n then fastX := true
+    -- the rational search and its auxiliaries; a closed term (a constant
+    -- the compiler shared, such as the `Int` zero `shortestCore._closed_0`
+    -- that `decExpChars` uses) is not a call, and its body is walked
+    let closed := match n with
+      | .str _ c => c.startsWith "_closed"
+      | _ => false
+    if !closed && [`IEEEFloat.Literal.shortestCore, `IEEEFloat.Literal.searchK,
+        `IEEEFloat.Literal.candAt].any (·.isPrefixOf n) then
+      slowX := true; continue
+    match IR.findEnvDecl envIR n with
+    | some d => todo := (IR.collectUsedDecls envIR [d]).toList.filter (· != n) ++ todo
+    | none => pure ()
+  let x87Bad := if fastX && !slowX then 0 else 1
+  IO.println s!"x87 shortest printer compiled through shortestCoreFast: {fastX}, calls shortestCore: {slowX}"
+  return if csBad == 0 && irBad == 0 && x87Bad == 0 then 0 else 1

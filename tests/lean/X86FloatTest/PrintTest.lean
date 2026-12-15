@@ -78,10 +78,11 @@ def parseE (s : String) : Option (Nat × Int) := do
     return (m, e)
   | _ => none
 
-/-- A decimal string `[-]D[.DDD]e[-]X[f]` as read by the harness:
-sign, significand `m` with trailing zeros removed, exponent `e` (value
-`m · 10^e`), whether it has the `f` suffix, and the number of significant
-digits of the string (leading and trailing zeros not counted; 1 for zero). -/
+/-- A decimal string `[-]D[.DDD]e[-]X[f]` (or `…L` for x87) as read by the
+harness: sign, significand `m` with trailing zeros removed, exponent `e`
+(value `m · 10^e`), whether it has the suffix, and the number of
+significant digits of the string (leading and trailing zeros not counted;
+1 for zero). -/
 structure OutDec where
   neg : Bool
   m : Nat
@@ -90,13 +91,14 @@ structure OutDec where
   digits : Nat
 
 /-- Read a decimal string emitted by the library (independently of the
-library's `parseDecimalOutput`). -/
-def parseOutput (s : String) : Option OutDec := do
+library's `parseDecimalOutput`), with the suffix `sc` (`f`, or `L` for
+x87). -/
+def parseOutput (s : String) (sc : Char := 'f') : Option OutDec := do
   let cs := s.toList
   let (neg, cs) := match cs with
     | '-' :: r => (true, r)
     | r => (false, r)
-  let (suffix, cs) := if cs.getLast? == some 'f' then (true, cs.dropLast) else (false, cs)
+  let (suffix, cs) := if cs.getLast? == some sc then (true, cs.dropLast) else (false, cs)
   let isD := fun (c : Char) => '0' ≤ c && c ≤ '9'
   let ip := cs.takeWhile isD
   let cs := cs.drop ip.length
@@ -118,25 +120,32 @@ def parseOutput (s : String) : Option OutDec := do
   if m == 0 then e := 0
   return ⟨neg, m, e, suffix, max 1 sig.length⟩
 
-/-- Render `(-1)^neg · m · 10^e` as `[-]D[.DDD]e[-]X[f]` (for the `digits` fault). -/
-def renderOut (neg : Bool) (m : Nat) (e : Int) (suffix : Bool) : String :=
+/-- Render `(-1)^neg · m · 10^e` as `[-]D[.DDD]e[-]X[f]` (for the `digits` fault;
+the suffix `sc` is `f`, or `L` for x87). -/
+def renderOut (neg : Bool) (m : Nat) (e : Int) (suffix : Bool) (sc : String := "f") : String :=
   let ds := (toString m).toList
   let x := e + (ds.length - 1 : Nat)
   let body := match ds with
     | d0 :: rest@(_ :: _) => String.ofList (d0 :: '.' :: rest)
     | _ => String.ofList ds
-  s!"{if neg then "-" else ""}{body}e{x}{if suffix then "f" else ""}"
+  s!"{if neg then "-" else ""}{body}e{x}{if suffix then sc else ""}"
 
 /-- A fault variant of the printers: a wrong bit pattern printed (`kind`),
-or extra digits (`digits`). -/
+extra digits (`digits`), or, for x87 only, the pattern printed with the
+integer bit the exponent implies (`jbit`: a pseudo-denormal as a denormal,
+an unsupported encoding as a canonical one). -/
 structure PrintFault where
   kind : FaultKind := .none
   digits : Bool := false
+  jbit : Bool := false
 
-def PrintFault.name (f : PrintFault) : String := if f.digits then "digits" else f.kind.name
+def PrintFault.name (f : PrintFault) : String :=
+  if f.digits then "digits" else if f.jbit then "jbit" else f.kind.name
 
 def PrintFault.ofString? (s : String) : Option PrintFault :=
-  if s == "digits" then some { digits := true } else (FaultKind.ofString? s).map ({ kind := · })
+  if s == "digits" then some { digits := true }
+  else if s == "jbit" then some { jbit := true }
+  else (FaultKind.ofString? s).map ({ kind := · })
 
 structure Report where
   checks : Nat := 0

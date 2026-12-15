@@ -81,17 +81,21 @@ jobs:
       - name: Fault injection (tiny-format oracle)
         if: matrix.toolchain == 'pinned'
         run: ./scripts/fault-injection.sh tiny-spec core-float core-types x87-tiny native a64-kat a64-examples a64-tiny a64-ref a64-c toint a64-bfcvt a64bfcvt-hi a64bfcvt-edge
-      - name: Build strtod/strtof and shortest-printing oracles
+      - name: Build strtod/strtof, strtold and shortest-printing oracles
         run: make -C tests/literals
       - name: Build literal tests
         run: lake build littest printtest
       - name: Literal parsing against strtod/strtof (quick)
         run: lake exe littest quick
+      - name: x87 long double literals against strtold (quick)
+        run: lake exe littest x87
       - name: Hex and shortest printing against glibc (quick)
         run: lake exe printtest quick
+      - name: x87 printing against glibc %La, %.*Le and strtold (quick)
+        run: lake exe printtest quick --x87
       - name: Fault injection (literal parsing and printing)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh littest printtest
+        run: ./scripts/fault-injection.sh littest littest-x87 printtest printtest-x87
       - name: Build the __int128 conversion oracle and its test
         run: make -C tests/int128 && lake build int128oracle
       - name: 128-bit integer conversions against the C compiler's __int128 conversions

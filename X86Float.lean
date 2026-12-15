@@ -77,5 +77,7 @@ public import X86Float.X87.FastConv
 public import X86Float.X87.FastStore
 public import X86Float.X87.FastInt
 public import X86Float.X87.Csimp
+public import X86Float.X87.Literal
+public import X86Float.X87.Print
 
 @[expose] public section

@@ -61,6 +61,7 @@ def ofCLiteralWith (rm : RoundingMode) (s : String) : Except ParseError CValue :
   match l.type with
   | .double => let r := l.toBits Format.binary64 rm; pure (.double r.1 r.2)
   | .float => let r := l.toBits Format.binary32 rm; pure (.float r.1 r.2)
+  | .longDouble => throw .longDouble
 
 /-- `ofCLiteralWith` with bounded work. -/
 def ofCLiteralWithImpl (rm : RoundingMode) (s : String) : Except ParseError CValue := do
@@ -68,6 +69,7 @@ def ofCLiteralWithImpl (rm : RoundingMode) (s : String) : Except ParseError CVal
   match l.type with
   | .double => let r := LitConv.DLit.toBitsFast Format.binary64 rm l; pure (.double r.1 r.2)
   | .float => let r := LitConv.DLit.toBitsFast Format.binary32 rm l; pure (.float r.1 r.2)
+  | .longDouble => throw .longDouble
 
 @[csimp] theorem ofCLiteralWith_eq_impl : @ofCLiteralWith = @ofCLiteralWithImpl := by
   funext rm s

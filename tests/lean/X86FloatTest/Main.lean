@@ -2,6 +2,8 @@ import X86Float
 import X86FloatTest.TinyTest
 import X86FloatTest.BitExamples
 import X86FloatTest.X87Examples
+import X86FloatTest.X87LitExamples
+import X86FloatTest.X87PrintExamples
 import X86FloatTest.X87Fast
 import X86FloatTest.ApiCheck
 import X86FloatTest.ParseUnit
@@ -62,7 +64,10 @@ code (block `core-float`, `X86FloatTest.CoreFloat`), and the native path
 against the field reading (block `core-types`, `X86FloatTest.CoreTypes`), and
 the explicit-integer-bit encodings (milestone 20a) and x87-style conversions
 on tiny formats against a field reading and a rational oracle (block
-`x87-tiny`, `X86FloatTest.X87Tiny`).  The
+`x87-tiny`, `X86FloatTest.X87Tiny`), known answers of the x87 `long
+double` literal entry points (milestone 20b; block `x87-literals`,
+`X86FloatTest.X87LitExamples`), and the x87 printers on one encoding
+of each class (block `x87-print`, `X86FloatTest.X87PrintExamples`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -122,6 +127,8 @@ def main (args : List String) : IO UInt32 := do
       ("core-types", CoreTypes.check cfg.fault),
       ("int128", Int128Test.check),
       ("x87-examples", X87Examples.check cfg.quiet),
+      ("x87-literals", X87LitExamples.check cfg.quiet),
+      ("x87-print", X87PrintExamples.check cfg.quiet),
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
       ("x87-fast", X87Fast.check cfg.maxReport)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3
