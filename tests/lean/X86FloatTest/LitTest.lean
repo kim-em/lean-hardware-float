@@ -115,7 +115,22 @@ def midpoint (f : Fmt) (b : Nat) : Nat × Int :=
 def toDec (n : Nat) (k : Int) : Nat × Int :=
   if k ≥ 0 then (n * 2 ^ k.toNat, 0) else (n * 5 ^ (-k).toNat, k)
 
-def numDigits (d : Nat) : Nat := (toString d).length
+/-- The decimal digits of `n`, exactly `w` of them with leading zeros if
+`w ≠ 0` (then `n < 10^w`).  By halving, so that numbers of thousands of
+digits (the exact expansions at the x87 format) convert quickly. -/
+partial def decStrAux (n w : Nat) : String :=
+  if (w == 0 && n < 10 ^ 18) || (w != 0 && w ≤ 18) then
+    let s := toString n
+    if w == 0 then s else zeros (w - s.length) ++ s
+  else
+    let k := (if w == 0 then n.log2 * 3 / 10 + 1 else w) / 2
+    let p := 10 ^ k
+    decStrAux (n / p) (if w == 0 then 0 else w - k) ++ decStrAux (n % p) k
+
+/-- `toString n`, by halving. -/
+def decStr (n : Nat) : String := decStrAux n 0
+
+def numDigits (d : Nat) : Nat := (decStr d).length
 
 /-! ## Rendering -/
 
@@ -126,7 +141,7 @@ def expStr (letter : Char) (x : Int) : Gen String := do
 
 /-- A decimal C constant (no suffix) for `d · 10^x`, in a random style. -/
 def renderDec (d : Nat) (x : Int) : Gen String := do
-  let cs := (toString d).toList
+  let cs := (decStr d).toList
   let L := cs.length
   let letter ← if ← coin 4 then pure 'E' else pure 'e'
   let lead ← if ← coin 10 then pure (zeros (1 + (← rand 3))) else pure ""

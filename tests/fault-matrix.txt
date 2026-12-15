@@ -83,6 +83,9 @@ half-selfcheck-bf16-le | swap flag | .lake/half/half-oracle selfcheck bf16 le rn
 # only) appends digits to the shortest decimal that still read back to the
 # same bits, so only the digit count, read from the emitted string, fails.
 littest | ulp flag zerosign | .lake/build/bin/littest quick
+# The x87 long double entry points against strtold (milestone 20b; the same
+# oracle build), the fault applied to every 80-bit result and its flags.
+littest-x87 | ulp flag zerosign | .lake/build/bin/littest x87
 printtest | ulp nan zerosign digits | .lake/build/bin/printtest quick
 # Consumer sequences against hardware (needs `make -C tests/hw`; the
 # hardware job), the fault applied to the prediction of the Lean sequence model;
