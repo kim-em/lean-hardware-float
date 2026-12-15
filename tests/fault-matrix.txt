@@ -84,6 +84,11 @@ half-selfcheck-bf16-le | swap flag | .lake/half/half-oracle selfcheck bf16 le rn
 # same bits, so only the digit count, read from the emitted string, fails.
 littest | ulp flag zerosign | .lake/build/bin/littest quick
 printtest | ulp nan zerosign digits | .lake/build/bin/printtest quick
+# The x87 printers (milestone 20b): the same checks on 80-bit encodings of
+# every class, unsupported ones and pseudo-denormals included.  `jbit`
+# prints the pattern with the integer bit the exponent implies (a
+# pseudo-denormal as a denormal, an unsupported encoding as a canonical one).
+printtest-x87 | ulp nan zerosign digits jbit | .lake/build/bin/printtest quick --x87
 # Consumer sequences against hardware (needs `make -C tests/hw`; the
 # hardware job), the fault applied to the prediction of the Lean sequence model;
 # `native` flips the lowest bit of the native path's prediction for the

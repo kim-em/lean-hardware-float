@@ -1,11 +1,14 @@
 import X86FloatTest.PrintTest
+import X86FloatTest.PrintTestX87
 
 open IEEEFloat
 
 /-!
-`lake exe printtest [quick|full] [seed] [--fault ulp|nan|zerosign|digits]`:
+`lake exe printtest [quick|full] [seed] [--x87] [--fault ulp|nan|zerosign|digits|jbit]`:
 hex and shortest decimal printing against glibc (the oracle
-`tests/literals`, built with `make -C tests/literals`).  See
+`tests/literals`, built with `make -C tests/literals`).  With `--x87`, the
+x87 `long double` printers instead of binary64 and binary32
+(`X86FloatTest.PrintTestX87`); the fault `jbit` is for that mode only.  See
 tests/ORACLES.md.  Printing time is measured by `lake exe litbench`.
 
 Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass),
@@ -15,27 +18,30 @@ malformed answers), 4 (nothing checked).
 
 open X86Float IEEEFloat.Literal X86FloatTest X86FloatTest.PrintTest
 
-def usage : String := "usage: printtest [quick|full] [seed] [--fault ulp|nan|zerosign|digits]"
+def usage : String :=
+  "usage: printtest [quick|full] [seed] [--x87] [--fault ulp|nan|zerosign|digits|jbit]"
 
-/-- Positional `[quick|full] [seed]`, and `--fault NAME`. -/
-def parseArgs : List String → List String → Option PrintFault →
-    Except String (List String × PrintFault)
-  | [], pos, f => .ok (pos.reverse, f.getD {})
-  | "--fault" :: v :: r, pos, _ => match PrintFault.ofString? v with
-    | some k => parseArgs r pos (some k)
+/-- Positional `[quick|full] [seed]`, `--x87` and `--fault NAME`. -/
+def parseArgs : List String → List String → Option PrintFault → Bool →
+    Except String (List String × PrintFault × Bool)
+  | [], pos, f, x => .ok (pos.reverse, f.getD {}, x)
+  | "--fault" :: v :: r, pos, _, x => match PrintFault.ofString? v with
+    | some k => parseArgs r pos (some k) x
     | none => .error s!"bad --fault {v}"
-  | a :: r, pos, f =>
-    if a.startsWith "-" then .error s!"unknown argument {a}" else parseArgs r (a :: pos) f
+  | "--x87" :: r, pos, f, _ => parseArgs r pos f true
+  | a :: r, pos, f, x =>
+    if a.startsWith "-" then .error s!"unknown argument {a}" else parseArgs r (a :: pos) f x
 
-def run (full : Bool) (seed : UInt64) (pf : PrintFault) : IO UInt32 := do
+def run (full : Bool) (seed : UInt64) (pf : PrintFault) (x87 : Bool) : IO UInt32 := do
   let nRand := if full then 500000 else 20000
-  IO.println s!"printtest {if full then "full" else "quick"} seed {seed} fault {pf.name}"
+  IO.println s!"printtest {if full then "full" else "quick"}{if x87 then " x87" else ""} seed {seed} fault {pf.name}"
   unless ← oraclePath.pathExists do
     IO.eprintln s!"oracle {oraclePath} not found: run `make -C tests/literals`"
     return 3
   let t0 ← IO.monoMsNow
   let mut r : Report := {}
-  for F in [F64f, F32f] do
+  if x87 then r ← PrintTestX87.run full seed pf
+  for F in (if x87 then [] else [F64f, F32f]) do
     let corpus := (corpus (if F.width = 64 then .f64 else .f32)).toArray.map (·.toNat)
     r ← runBatch r F s!"{F.ty}-corpus" corpus pf
     r ← runBatch r F s!"{F.ty}-pow2" (powersOfTwo F) pf
@@ -51,10 +57,10 @@ def run (full : Bool) (seed : UInt64) (pf : PrintFault) : IO UInt32 := do
   for be in [0:255] do
     for fr in [0, 1, 2, 2 ^ 22, 2 ^ 23 - 2, 2 ^ 23 - 1] do
       b32 := b32.push (be * 2 ^ 23 + fr)
-  r ← runBatch r F32f "f-boundary" b32 pf
+  unless x87 do r ← runBatch r F32f "f-boundary" b32 pf
   let t1 ← IO.monoMsNow
   IO.println s!"  {r.checks} checks in {t1 - t0} ms"
-  IO.println s!"  digit-count histogram (1..17): {(r.digitHist.toList.drop 1)}"
+  IO.println s!"  digit-count histogram (1..{r.digitHist.size - 1}): {(r.digitHist.toList.drop 1)}"
   IO.println s!"TOTAL checked={r.checks} failures={r.failures} errors={r.errors} fault={pf.name} seed={seed}"
   if r.errors > 0 then
     IO.eprintln s!"FAIL: {r.errors} malformed oracle answers"
@@ -67,13 +73,13 @@ def run (full : Bool) (seed : UInt64) (pf : PrintFault) : IO UInt32 := do
   return 0
 
 def main (args : List String) : IO UInt32 := do
-  match parseArgs args [] none with
+  match parseArgs args [] none false with
   | .error e => IO.eprintln s!"{e}\n{usage}"; return 2
-  | .ok (pos, pf) =>
+  | .ok (pos, pf, x87) =>
     if pos.length > 2 || !(pos.head?.all (· ∈ ["quick", "full"])) ||
-        !((pos.drop 1).head?.all (·.toNat?.isSome)) then
+        !((pos.drop 1).head?.all (·.toNat?.isSome)) || (pf.jbit && !x87) then
       IO.eprintln usage; return 2
     let full := pos.head? == some "full"
     let seed : UInt64 := ((pos.drop 1).head?.bind String.toNat?).getD 20261 |>.toUInt64
-    try run full seed pf
+    try run full seed pf x87
     catch e => IO.eprintln s!"printtest: infrastructure error: {e}"; return 3

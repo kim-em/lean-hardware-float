@@ -4,6 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 import X86FloatTest.LitTest
 import X86FloatTest.PrintTest
+import X86FloatTest.PrintTestX87
 
 open IEEEFloat
 
@@ -13,7 +14,8 @@ open IEEEFloat
 `lake exe litbench [--n N] [--reps R] [--seed S] [--slack K]
 [--check FILE | --record FILE]` times the public entry points
 `F64.ofCLiteral?`, `F32.ofCLiteral?`, `Literal.toShortestDecimal` and
-`Literal.toHexString`, in both formats, per call, against PLAN.md's limit
+`Literal.toHexString`, in both formats, and the x87 printers
+`X87.toShortestDecimal` and `X87.toHexString` (with the `L` suffix), per call, against PLAN.md's limit
 (*Implementation*: literal conversion of any C constant under 1000
 characters, and shortest printing of any value, each under 1 ms).
 
@@ -86,6 +88,22 @@ def printCat (name : String) (F : PrintTest.Fmt) (hex : Bool) (xs : Array Nat) :
     let b := F.bits (if salt == 0 then 0 else xs[i]!)
     let s := if hex then toHexString F.f b else toShortestDecimal F.f b F.suffix
     s.utf8ByteSize.toUInt64
+
+def printCatX87 (name : String) (hex : Bool) (xs : Array Nat) : Cat where
+  name := name
+  size := xs.size
+  describe i := s!"0x{PrintTestX87.hex20 xs[i]!}"
+  run i salt :=
+    let x := PrintTestX87.f80 (if salt == 0 then 0 else xs[i]!)
+    let s := if hex then X87.toHexString x true else X87.toShortestDecimal x true
+    s.utf8ByteSize.toUInt64
+
+/-- x87 printing boundary values: powers of two and binade edges at every
+13th and 61st exponent (and the ends), the class corpus (pseudo-denormals
+and unsupported encodings included), and structured edge values. -/
+def printBoundaryX87 (seed : UInt64) (n : Nat) : Array Nat :=
+  PrintTestX87.powersOfTwo 13 ++ PrintTestX87.binadeEdges 61 ++ X87Hw.classCorpus80.toArray ++
+    PrintTestX87.structured (Rng.deriveSeed seed "bench-x87s") n
 
 /-- `d.ddd…e±x` for `d · 10^x`. -/
 def sci (d : Nat) (x : Int) (sfx : String) : String :=
@@ -202,6 +220,13 @@ def categories (seed : UInt64) (n : Nat) : Array Cat := Id.run do
     cs := cs.push (printCat s!"print {nm} shortest random" F false rndFin)
     cs := cs.push (printCat s!"print {nm} hex boundary" F true bnd)
     cs := cs.push (printCat s!"print {nm} hex random" F true rnd)
+  let bnd := printBoundaryX87 seed n
+  let rnd := PrintTestX87.randomBits (Rng.deriveSeed seed "bench-x87r") (4 * n) true
+  let rndC := PrintTestX87.randomBits (Rng.deriveSeed seed "bench-x87c") (4 * n) false
+  cs := cs.push (printCatX87 "print x87 shortest boundary" false (bnd.filter PrintTestX87.isFin))
+  cs := cs.push (printCatX87 "print x87 shortest random" false (rndC.filter PrintTestX87.isFin))
+  cs := cs.push (printCatX87 "print x87 hex boundary" true bnd)
+  cs := cs.push (printCatX87 "print x87 hex random" true rnd)
   return cs
 
 /-- Time a category: per input the best of `reps` calls; returns the
