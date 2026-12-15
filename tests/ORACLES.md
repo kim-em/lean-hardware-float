@@ -920,7 +920,13 @@ Notes:
   our decimal and hex strings.  glibc 2.34's `%Le` reads a pseudo-denormal
   as a denormal (it ignores `J`), so the digit-count query is given the
   equal canonical normal; `%La` prints its value correctly.  Unsupported
-  encodings are checked against the raw form and `X87.parseHexOutput`.
+  encodings are checked against the raw form, from both printers, and
+  `X87.parseHexOutput`.  The oracle answers the `l` queries only where
+  `long double` is the x87 format (`LDBL_MANT_DIG` 64, `LDBL_MAX_EXP`
+  16384, at least 10 bytes); elsewhere it answers them with a `SKIP` line,
+  still answers the binary64 and binary32 queries, and `printtest --x87`
+  exits 77.  The `digits` fault appends digits only to a nonzero value and
+  only when the longer string reads back to the same bits.
   Quick mode (CI): 70800 checks, 6 s; `full` (nightly): about 3.1 million,
   4 minutes.  Fault line `printtest-x87` (`ulp nan zerosign digits jbit`;
   `jbit` prints the pattern with `J` as the exponent implies).

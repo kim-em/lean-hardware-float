@@ -34,11 +34,18 @@
  *              strings are identical.
  *   `C l STR`  Answer: `B HEX`, the 80 bits of strtold(STR) (round to
  *              nearest; a trailing `L` or `l` is allowed), or `E`.
+ *   `P l 0`    Answer: `P ok`.  A probe that the x87 queries are available.
+ *
+ * The `l` queries need `long double` to be the x87 format (LDBL_MANT_DIG ==
+ * 64, LDBL_MAX_EXP == 16384, at least 10 bytes).  Elsewhere every `l` query
+ * is answered `SKIP long double is not the x87 format (...)`, and the
+ * binary64 and binary32 queries still work.
  *
  * Runs in the "C" locale.
  */
 #define _GNU_SOURCE
 #include <fenv.h>
+#include <float.h>
 #include <locale.h>
 #include <math.h>
 #include <stdint.h>
@@ -74,6 +81,12 @@ static void print_ld_bits(long double x) {
 /* The x87 queries (T = l). */
 static void query_l(char q, const char *arg) {
   char buf[256], near[256], s0[256];
+  if (LDBL_MANT_DIG != 64 || LDBL_MAX_EXP != 16384 || sizeof(long double) < 10) {
+    printf("SKIP long double is not the x87 format (LDBL_MANT_DIG=%d LDBL_MAX_EXP=%d)\n",
+           (int)LDBL_MANT_DIG, (int)LDBL_MAX_EXP);
+    return;
+  }
+  if (q == 'P') { printf("P ok\n"); return; }
   if (q == 'C') {
     char tmp[4096];
     size_t n = strlen(arg);

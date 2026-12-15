@@ -13,7 +13,8 @@ tests/ORACLES.md.  Printing time is measured by `lake exe litbench`.
 
 Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass),
 1 (mismatches), 2 (usage), 3 (infrastructure: missing or failing oracle,
-malformed answers), 4 (nothing checked).
+malformed answers), 4 (nothing checked), 77 with a `SKIP` line for `--x87`
+where `long double` is not the x87 format.
 -/
 
 open X86Float IEEEFloat.Literal X86FloatTest X86FloatTest.PrintTest
@@ -38,6 +39,10 @@ def run (full : Bool) (seed : UInt64) (pf : PrintFault) (x87 : Bool) : IO UInt32
   unless ← oraclePath.pathExists do
     IO.eprintln s!"oracle {oraclePath} not found: run `make -C tests/literals`"
     return 3
+  if x87 then
+    if let some why ← PrintTestX87.oracleSkip? then
+      IO.println why
+      return 77
   let t0 ← IO.monoMsNow
   let mut r : Report := {}
   if x87 then r ← PrintTestX87.run full seed pf

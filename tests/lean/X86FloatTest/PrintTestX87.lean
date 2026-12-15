@@ -133,19 +133,24 @@ def printed (pf : PrintFault) (n : Nat) : Nat :=
 def f80 (n : Nat) : X87.F80 := BitVec.ofNat 80 n
 
 /-- The decimal string under test. -/
+def readC (s : String) : Option Nat :=
+  match X87.ofSignedLiteral? s with
+  | .ok (b, _) => some b.toNat
+  | .error _ => none
+
+/-- The decimal string under test.  The `digits` fault appends digits to a
+nonzero value, and only when the longer string still reads back to the same
+bits; zeros are left alone. -/
 def decString (pf : PrintFault) (n : Nat) : String :=
   let s := X87.toShortestDecimal (f80 (printed pf n)) true
   if !pf.digits then s else
   match parseOutput s 'L' with
   | some d =>
+    if d.m == 0 then s else
     let j := 25 - min 21 (toString d.m).length
-    renderOut d.neg (d.m * 10 ^ j + 1) (d.e - j) d.suffix "L"
+    let t := renderOut d.neg (d.m * 10 ^ j + 1) (d.e - j) d.suffix "L"
+    if readC t == readC s then t else s
   | none => s
-
-def readC (s : String) : Option Nat :=
-  match X87.ofSignedLiteral? s with
-  | .ok (b, _) => some b.toNat
-  | .error _ => none
 
 /-- Check a batch of 80-bit patterns. -/
 def runBatch (r : Report) (tag : String) (xs : Array Nat) (pf : PrintFault := {}) : IO Report := do
@@ -287,6 +292,16 @@ def structured (seed : UInt64) (count : Nat) : Array Nat := Id.run do
     let j := if be == 0 then y.toNat / 64 % 4 == 0 else true
     out := out.push (mk80 (y.toNat / 128 % 2 == 1) be j fr)
   return out
+
+/-- `some why` if the oracle cannot answer x87 queries here (`long double`
+is not the x87 format): it answers the probe `P l 0` with a `SKIP` line. -/
+def oracleSkip? : IO (Option String) := do
+  let ans ← runOracle #["P l 0"]
+  match ans[0]? with
+  | some "P ok" => return none
+  | some a => if a.startsWith "SKIP" then return some a else
+      throw <| IO.userError s!"oracle answer {a} to the x87 probe"
+  | none => throw <| IO.userError "no oracle answer to the x87 probe"
 
 /-- The x87 mode of `printtest`. -/
 def run (full : Bool) (seed : UInt64) (pf : PrintFault) : IO Report := do
