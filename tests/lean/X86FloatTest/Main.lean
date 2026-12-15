@@ -29,6 +29,8 @@ import X86FloatTest.NativeTest
 import X86FloatTest.CoreTypes
 import X86FloatTest.Int128Test
 import X86FloatTest.X87Tiny
+import X86FloatTest.X87TinyArith
+import X86FloatTest.X87ArithExamples
 
 open IEEEFloat
 
@@ -67,7 +69,11 @@ on tiny formats against a field reading and a rational oracle (block
 `x87-tiny`, `X86FloatTest.X87Tiny`), known answers of the x87 `long
 double` literal entry points (milestone 20b; block `x87-literals`,
 `X86FloatTest.X87LitExamples`), and the x87 printers on one encoding
-of each class (block `x87-print`, `X86FloatTest.X87PrintExamples`).  The
+of each class (block `x87-print`, `X86FloatTest.X87PrintExamples`), the
+x87 arithmetic and comparison bit examples of milestone 20c (block
+`x87-arith-examples`, `X86FloatTest.X87ArithExamples`), and the x87
+arithmetic, `fma` and comparisons on tiny explicit-bit formats against an
+independent model (block `x87-tiny-arith`, `X86FloatTest.X87TinyArith`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -130,5 +136,7 @@ def main (args : List String) : IO UInt32 := do
       ("x87-literals", X87LitExamples.check cfg.quiet),
       ("x87-print", X87PrintExamples.check cfg.quiet),
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
+      ("x87-arith-examples", X87ArithExamples.check cfg.quiet),
+      ("x87-tiny-arith", X87TinyArith.check cfg.fault cfg.maxReport),
       ("x87-fast", X87Fast.check cfg.maxReport)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

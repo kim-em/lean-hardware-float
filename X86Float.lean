@@ -71,7 +71,9 @@ public import X86Float.LeanFloat
 public import X86Float.X87.Policy
 public import X86Float.X87.Spec
 public import X86Float.X87.Arith
+public import X86Float.X87.RefArith
 public import X86Float.X87.Theory
+public import X86Float.X87.TheoryArith
 public import X86Float.X87.Ref
 public import X86Float.X87.FastBasic
 public import X86Float.X87.FastConv

@@ -2529,3 +2529,188 @@ step. Through the generic search a value near `2^±16445` took about 8 ms.
 With it, the worst cases (`lake exe litbench`, AMD EPYC 9R14) are about
 185 µs for shortest printing and 9 µs for hex printing. The binary64 and
 binary32 printers are unchanged.
+
+## 25. x87 extended: arithmetic and comparisons — `X86Float/X87/Arith.lean`, `RefArith.lean`, `TheoryArith.lean`
+
+Milestone 20c. The x87 arithmetic instructions `fadd`, `fsub`, `fsubr`,
+`fmul`, `fdiv`, `fdivr` and `fsqrt`, the library's correctly rounded `fma`,
+and the comparisons `fcom`/`fcomp`/`fcompp`, `fucom`/`fucomp`/`fucompp`,
+`fcomi`/`fcomip`, `fucomi`/`fucomip` and `ftst`. Precision control is
+extended and every exception is masked. The sources are the Intel SDM,
+Vol. 1 §4.8.3.5 and its NaN table (x87 column), §4.9.2 (exception
+priority), §8.1 (the status word) and §8.2.2 (unsupported encodings), and
+the Vol. 2 page of each instruction. The popping forms differ from the
+plain ones only in the register stack, so they share a specification.
+Which register is written, and the pops, are the instruction semantics'
+responsibility.
+
+### Operands — `X87.Operand`
+
+An instruction reads each operand as an `Operand`: `some (b, d)` with `b`
+the encoding of `Format.x87` it computes with and `d` the *mark*, which
+says that reading it raises the denormal-operand flag beyond what the
+generic operation raises; or `none` for an unsupported register.
+
+| Lean | Operand | Reading |
+|---|---|---|
+| `reg x` | a register | `x.operand` (§23): a canonical encoding is itself, unmarked; a pseudo-denormal is the normal of biased exponent 1 with the same sign and fraction, marked; an unnormal, pseudo-infinity or pseudo-NaN is `none`. |
+| `mem32 m`, `mem64 m` (`widenMem`) | `m32fp`, `m64fp` | Widened exactly. A NaN keeps its sign and its fraction moves to the top of the 63-bit fraction, so a signalling NaN stays signalling and the operation's NaN rule sees it as signalling. This is not `fld` followed by the operation, which would quiet it first. A subnormal is widened to an x87 normal and marked. |
+| `memInt w n` | `m16int`, `m32int` | Converted exactly, unmarked. |
+
+### The operations
+
+| Lean | Instruction | Rule |
+|---|---|---|
+| `add rm`, `sub rm`, `mul rm`, `div rm` | | The generic operation at `x87Policy` in mode `rm` on two operands, `sub rm x y` being `x − y`. The result is the canonical encoding. An unsupported operand gives the indefinite `FFFF C000000000000000` with invalid alone, whatever the other operand is. |
+| `arith op rm dst src` | | `op` = `add sub subr mul div divr`. `sub` is `dst − src`, `subr` is `src − dst`, and the same for `div` and `divr`. |
+| `arithReg op rm dst src` | `fop ST(0), ST(i)`, `fop ST(i), ST(0)`, `fopp ST(i), ST(0)` | `dst` is `ST(0)` in the first form and `ST(i)` in the other two. |
+| `arithM32`, `arithM64`, `arithInt` | `fop m32fp`, `m64fp`, `fiop m16int`, `m32int` | `dst` is `ST(0)` and the memory operand is the source. |
+| `fsqrt rm` (`sqrt`) | `fsqrt` | The generic square root at `x87Policy`. |
+| `fma rm x y z` | (none) | `x · y + z` rounded once, at `x87Policy`. x87 has no fused multiply-add, so this is a library definition: NaN selection is the x87 rule over the three operands, and `0 · ∞ + qNaN` returns the quiet NaN and raises nothing. The C view's `fmal` is this `fma`. |
+| `compare signaling x y` | | The generic comparison at `x87Policy`, which uses no NaN rule and so is the SSE comparison (`compare_x87_ucomi`, `compare_x87_comi`). An unsupported operand compares unordered with invalid. |
+| `fcom`, `fcomM32`, `fcomM64` | `fcom`/`fcomp`/`fcompp`, memory forms | `C3 C2 C0`; invalid for any NaN. |
+| `fucom` | `fucom`/`fucomp`/`fucompp` | `C3 C2 C0`; invalid only for a signalling NaN. |
+| `ftst` | `ftst` | `ST(0)` against `+0`, invalid for any NaN. |
+| `fcomi`, `fucomi` | `fcomi`/`fcomip`, `fucomi`/`fucomip` | `ZF PF CF` (`cmpZPC`), with the invalid rule of `fcom` and `fucom`. `C3 C2 C0` are unchanged. |
+| `cmpPredWith`, `cmpPred` | (none) | The IEEE 754-2019 §5.11 predicates on two registers. |
+
+**Condition codes.** `cmpCodes` gives `C3 C2 C0` = `000` for greater,
+`001` for less, `100` for equal and `111` for unordered. `cmpZPC` gives
+`ZF PF CF` with the same pattern, as `ucomis*` sets them. A comparison
+returns its codes as an update (`CmpOutcome.codes = some …`). Part 20d
+returns `none` for an invalid comparison with invalid unmasked, which
+leaves the codes unchanged. Every comparison clears `C1`.
+
+**Vendor difference: `C1` after `fcomi`.** The specification follows the
+SDM: `fcomi`, `fcomip`, `fucomi` and `fucomip` clear `C1`. On the AMD test
+machine (EPYC 9R14) these four leave `C1` unchanged; everything else they
+produce matches the specification. A run that starts from `fninit` cannot
+see the difference, since `C1` is then already 0, so the hardware harness
+checks it separately with `C1` preset to 1. The owner kept the SDM rule
+(decisions ledger, decision 42).
+
+**The denormal-operand flag and the priority.** The generic operation
+raises the denormal flag for a canonical subnormal operand unless the
+result is a NaN, an invalid operation or a division by zero. A marked
+operand raises it under the same condition (`markDE`): no operand is a
+NaN, and the operation raised neither invalid nor divide-by-zero. This
+gives the masked cases of the SDM's priority (Vol. 1 §4.9.2):
+- an unsupported operand beats a signalling NaN: the indefinite with
+  invalid alone;
+- a NaN operand suppresses the denormal flag of the other operand;
+- divide-by-zero suppresses the denormal flag of a denormal dividend;
+- otherwise the denormal flag comes before overflow, underflow and
+  precision, which are added to it as the rounding gives them.
+
+**NaN results.** One NaN operand: that NaN, quieted. Two NaNs: a quiet NaN
+beats a signalling one, then the larger fraction wins, then the positive
+sign. The rule is symmetric, so the result does not depend on the operand
+positions, `fsubr` and `fdivr` included (`nanResult_comm`). Invalid is
+raised exactly when some operand is a signalling NaN.
+
+**`C1`.** For the arithmetic and `fma`, `C1` is 1 exactly when the result
+is inexact and larger in magnitude than the exact result. An overflow to
+infinity counts, an overflow to the largest finite value does not. For
+`fsqrt` it is 1 when the result is inexact and its square exceeds the
+operand. A result that raises no precision has `C1 = 0`.
+
+### Bit examples
+
+Each is a `lake test` case (block `x87-arith-examples`,
+`tests/lean/X86FloatTest/X87ArithExamples.lean`). Encodings are written
+sign-and-exponent, then the 64-bit significand; `rn` is round to nearest.
+
+| Operation | Operands | Result | Flags |
+|---|---|---|---|
+| `fadd rn` | `3FFF 4000000000000000` (unnormal), `3FFF 8000000000000000` (1) | `FFFF C000000000000000` | IE |
+| `fadd rn` | 1, unnormal | `FFFF C000000000000000` | IE |
+| `fadd rn` | `7FFF 0000000000000000` (pseudo-infinity), 1 | `FFFF C000000000000000` | IE |
+| `fadd rn` | `7FFF 4000000000000001` (pseudo-NaN), 1 | `FFFF C000000000000000` | IE |
+| `fadd rn` | `0000 8000000000000001` (pseudo-denormal), 1 | `3FFF 8000000000000000` | DE, PE |
+| `fadd rn` | pseudo-denormal, `0000 0000000000000000` | `0001 8000000000000001` (the canonical normal) | DE |
+| `fadd rn` | unnormal, `7FFF 8000000000000005` (signalling NaN) | `FFFF C000000000000000` | IE |
+| `fadd rn` | `7FFF C000000000000001` (quiet NaN), pseudo-denormal | `7FFF C000000000000001` | none (no DE) |
+| `fdiv rn` | pseudo-denormal, +0 | `7FFF 8000000000000000` | ZE (no DE) |
+| `fadd rn` | `7FFF C000000000000002`, `7FFF C000000000000001`, in both orders | `7FFF C000000000000002` | none |
+| `fadd rn` | `FFFF C000000000000001`, `7FFF C000000000000001`, in both orders | `7FFF C000000000000001` | none |
+| `fadd rn` | `7FFF C000000000000001`, `7FFF 8000000000000005`, in both orders | `7FFF C000000000000001` | IE |
+| `fsubr rn` | `7FFF 8000000000000005`, `7FFF C000000000000001` | `7FFF C000000000000001` | IE |
+| `fadd rn` | `7FFF 8000000000000005`, 1 | `7FFF C000000000000005` | IE |
+| `fadd down` | `BFFF 8000000000000000` (−1), `BFBF 8000000000000000` (−2^−64) | `BFFF 8000000000000001` | PE, `C1` |
+| `fadd up` | −1, −2^−64 | `BFFF 8000000000000000` | PE (no `C1`) |
+| `fadd m32fp rn` | 1, `0x7F800001` (signalling NaN) | `7FFF C000010000000000` | IE |
+| `fadd m32fp rn` | 1, `0x00000001` (subnormal) | `3FFF 8000000000000000` | DE, PE |
+| `fsqrt rn` | `4000 8000000000000000` (2) | `3FFF B504F333F9DE6484` | PE (no `C1`) |
+| `fcom` | quiet NaN, 1 | `111` | IE |
+| `fucom` | quiet NaN, 1 | `111` | none |
+| `fucom` | signalling NaN, 1 | `111` | IE |
+| `fcom`, `fucom` | unnormal, 1 | `111` | IE |
+| `fcom` | 1, 2 | `001` | none |
+| `fcom` | −0, +0 | `100` | none |
+| `fcom` | pseudo-denormal, +0 | `000` | DE |
+| `ftst` | pseudo-denormal | `000` | DE |
+| `fcomi` | quiet NaN, 1 | `ZF PF CF = 111` | IE |
+| `fucomi` | quiet NaN, 1 | `ZF PF CF = 111` | none |
+
+### Reference and theory — `X86Float/X87/RefArith.lean`, `X86Float/X87/TheoryArith.lean`
+
+`X87.Ref` defines each operation for the explicit integer-bit encoding of
+every format (`addX`, `arithRegX`, `fsqrtX`, `fmaX`, `arithMemX`, `fcomX`
+and the rest), with the rounding done by the generic reference
+implementation (`IEEEFloat.Ref.add` and the others) in integer arithmetic.
+The comparisons use `Spec.compare`, which computes on the classification
+only. The instances at `Format.x87` are proved equal to the specification
+on every input (`add_eq`, `arithReg_eq`, `arithM32_eq`, `fsqrt_eq`,
+`fma_eq`, `fcom_eq`, `fucomi_eq`, `cmpPred_eq` and the others). The
+generic forms are what block `x87-tiny-arith` of `lake test` runs on tiny
+formats (below).
+
+The theorems of PLAN.md's *Theory* for these operations are in
+`X86Float/X87/TheoryArith.lean`:
+
+| Theorem | Statement |
+|---|---|
+| `arith_some`, `arithReg_of_operand` | On two operands with values, every two-operand form is `arithOut` of the generic operation (`ArithOp.spec`): the canonical encoding, the flags with `markDE` of the marks, and `C1` for the exact result `ArithOp.exact`. |
+| `arith_isCanonical`, `arithReg_isCanonical`, `arithM32_isCanonical`, `arithM64_isCanonical`, `arithInt_isCanonical`, `fsqrt_isCanonical`, `fma_isCanonical` | Every computing operation returns a canonical encoding. |
+| `arith_c1`, `arithReg_c1`, `fma_c1` | `C1 = 1` iff precision is raised and the result is an infinity or larger in magnitude than the exact result. |
+| `fsqrt_c1` | `C1 = 1` iff precision is raised and the square of the result exceeds the operand. |
+| `arithReg_unsupported_left`, `…_right`, `arithM32_unsupported`, `fsqrt_unsupported`, `fma_unsupported` | An unsupported operand gives `unsupportedResult`, the indefinite with invalid alone. |
+| `arithReg_unsupported_snan` | The same with a signalling NaN as the other operand. |
+| `arithReg_pseudoDenormal_left`, `…_right`, `fsqrt_pseudoDenormal` | A pseudo-denormal operand gives the result and `C1` of its normal (`pseudoNormal`), with `markDE true` applied to the flags. |
+| `arithReg_ofCanon` | On canonical operands, the generic operation with its own flags. |
+| `arith_nan`, `nanResult_comm` | With a NaN operand the result is `nanResult` (the same in either position), the flags are invalid iff some operand is signalling, and nothing else, so no denormal flag from the other operand. |
+| `arith_qnan_snan`, `arith_nan_larger`, `arith_nan_positive` | Quiet beats signalling, the larger fraction wins, and on equal fractions the positive NaN wins, each in both positions. |
+| `div_by_zero`, `arith_div_by_zero` | A finite nonzero dividend, marked or not, over a zero gives the infinity of the xor sign with divide-by-zero alone. |
+| `x87Policy_nan_lawful`, `add_x87_x86` … `fma_x87_x86`, `add_x87_default` | `x87Policy` is lawful and differs from `x86Policy` only in its NaN rules (`x86Policy_eqExceptNaN_x87`). By `IEEEFloat.Spec.add_indep` and the others, on non-NaN operands with a non-NaN SSE result the x87 operation is the SSE one, bits and flags, so the x86 class tables (§16) apply. An invalid operation without NaN operands gives the default NaN. |
+| `compare_some`, `fcom_of_operand`, `fucom_of_operand`, `fcomi_of_operand`, `fucomi_of_operand`, `ftst_of_operand` | The codes are `cmpCodes (Spec.cmp a b)` (or `cmpZPC`); invalid is `a.isNaN ∨ b.isNaN` for `fcom`, `fcomi` and `ftst` and `a.isSNaN ∨ b.isSNaN` for `fucom` and `fucomi`; the denormal flag is raised when no operand is a NaN and one is subnormal or marked. |
+| `cmpCodes_eq`, `cmpCodes_injective`, `cmpZPC_eq` | `C3` is equal-or-unordered, `C2` unordered, `C0` less-or-unordered. |
+| `fcomi_ofCanon`, `fucomi_ofCanon` | On canonical operands `fcomi` and `fucomi` are SSE's `comis*` and `ucomis*`. |
+| `fcom_unsupported_left` … `ftst_unsupported` | An unsupported operand compares unordered (`111`) with invalid alone. |
+| `fcom_c1` … `fcomM64_c1`, `fcom_codes_isSome` … | The comparisons clear `C1` and, masked, always write their codes. |
+| `cmpPredWith_of_operand`, `cmpPred_of_operand` | A predicate holds of the comparison classification. |
+| `widenMem_isSNaN`, `mem32_isSNaN`, `arithM32_snan`, `arithM64_snan` | A signalling NaN memory operand stays signalling, so with a non-NaN register the result is the widened NaN quieted, with invalid. |
+| `widenMem_subnormal`, `arith_denormal_of_marked`, `fcomM32_subnormal` | A subnormal memory operand becomes a canonical normal of the same value and is marked; a marked operand raises the denormal flag when no operand is a NaN and the operation raises neither invalid nor divide-by-zero. |
+| `fma_zero_inf_qnan` | `0 · ∞ + qNaN` gives the quiet NaN with no flags. |
+
+**Unfolding at the concrete format.** As in §23, a proof must not ask the
+kernel to unfold the match of `X87.fma` on `reg x` for a variable `x`.
+`Ref.fmaOp` states `fma` over its operands with the same matcher, and
+`Ref.fma_eq_fmaOp` holds by `rfl`; the other operations match on
+`Operand` values or on the `ArithOp`, so they reduce once the operands are
+rewritten (`arithReg_eq_arith`, `fsqrt_eq_sqrt`, `fcom_eq_compare`).
+
+**Tiny exhaustive tests** (block `x87-tiny-arith`,
+`tests/lean/X86FloatTest/X87TinyArith.lean`). The generic reference forms
+on the explicit-bit forms of `⟨3, 3⟩`, `⟨3, 4⟩`, `⟨4, 3⟩` and `⟨2, 3⟩`
+are compared, result bits, all six flags and `C1`, with a model written in
+the test from the rules above. The model reads each pattern by its fields,
+rounds exact results with the rational oracle of block `x87-tiny`, and
+finds square roots by searching the grid by squares. Every operand pair
+runs through the six two-operand forms and every operand through `fsqrt`
+in the four rounding modes, and every pair through `fcom`, `fucom`,
+`fcomi`, `fucomi`, `ftst` and the quiet `lt` predicate. `fma` is sampled:
+every triple of `⟨3, 3⟩` with an addend from a fixed set of 24 patterns
+covering each class and both signs, and 20000 random triples per mode of
+each other format. The memory forms run every IEEE `⟨2, 3⟩` pattern widened
+into `⟨3, 3⟩` against every register. About 6.3 million cases in all,
+in about 40 seconds. `--fault ulp|nan|flag|zerosign` must produce failures.
