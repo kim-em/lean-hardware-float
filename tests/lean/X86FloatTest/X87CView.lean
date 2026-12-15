@@ -1,0 +1,156 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+import X86Float
+
+/-!
+# The x87 environment, consumer sequences and `long double` C view
+
+Model-side checks of milestone 20c (`lake test` block `x87-cview`):
+
+* `Consumer.u64ToF80With rm n` is `X87.ofInt .nearestEven n` in every
+  rounding control (the theorem `u64ToF80With_eq`);
+* `Consumer.f80ToU64With rm x` returns `u` without invalid whenever
+  `X87.toUInt64? x = some u` (`f80ToU64With_of_toUInt64?`);
+* `Consumer.fistTruncEnv w env x` is `X87.fisttpEnv env w x` in every
+  environment (`fistTruncEnv_eq`);
+* the `C.LongDouble` operations give permitted results, evaluated with the
+  decidable predicates, on operands that include NaNs, pseudo-denormals and
+  unsupported encodings.
+-/
+namespace X86FloatTest
+namespace X87CView
+
+open IEEEFloat X86Float X87
+
+def x80 (se : Nat) (m : Nat) : F80 := BitVec.ofNat 80 (se * 2 ^ 64 + m)
+
+def modes : List RoundingMode := [.nearestEven, .down, .up, .towardZero]
+
+def u64s : List (BitVec 64) :=
+  [0, 1, 2, 3, 0x7FFFFFFFFFFFFFFF, 0x8000000000000000, 0x8000000000000001,
+   0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFE, 0x8000000000000400, 0xC000000000000000,
+   0x0123456789ABCDEF, 0xFEDCBA9876543210, 0x00000000FFFFFFFF, 0x9E3779B97F4A7C15]
+
+/-- `long double` operands: zeros, integers around `2^63` and `2^64`,
+fractions, negatives, infinities, NaNs, a pseudo-denormal and unsupported
+encodings. -/
+def f80s : List F80 :=
+  [x80 0x0000 0, x80 0x8000 0, x80 0x3FFF 0x8000000000000000, x80 0x3FFE 0x8000000000000000,
+   x80 0x3FFF 0xC000000000000000, x80 0xBFFF 0x8000000000000000, x80 0xBFFE 0xFFFFFFFFFFFFFFFF,
+   x80 0x403D 0xFFFFFFFFFFFFFFFF, x80 0x403E 0x8000000000000000, x80 0x403E 0x8000000000000001,
+   x80 0x403E 0xFFFFFFFFFFFFFFFF, x80 0x403F 0x8000000000000000, x80 0x403E 0xC000000000000000,
+   x80 0x403D 0xFFFFFFFFFFFFFFFF + 0, x80 0x403F 0xFFFFFFFFFFFFFFFF, x80 0x401E 0x8000000000000000,
+   x80 0x401D 0xFFFFFFFE00000000, x80 0x7FFF 0x8000000000000000, x80 0xFFFF 0x8000000000000000,
+   x80 0x7FFF 0xC000000000000000, x80 0x7FFF 0x8000000000000001, x80 0xFFFF 0xC000000000000000,
+   x80 0x0000 0x8000000000000001, x80 0x0000 0x0000000000000001,
+   x80 0x3FFF 0x4000000000000000, x80 0x7FFF 0x0000000000000000, x80 0x7FFF 0x4000000000000001,
+   x80 0x4040 0x0000000000000001]
+
+/-- Control words: the default, each rounding control, an unmasked
+exception, and non-extended precision control. -/
+def cws : List (BitVec 16) := [0x037F, 0x077F, 0x0B7F, 0x0F7F, 0x037E, 0x027F, 0x007F, 0x0F40]
+
+def envs : List X87.Env :=
+  cws.flatMap fun cw =>
+    [{ cw := cw }, { cw := cw, sw := { flags := { precision := true, invalid := true }, c1 := true } }]
+
+def u64Check : List String := Id.run do
+  let mut out := []
+  for rm in modes do
+    for n in u64s do
+      if Consumer.u64ToF80With rm n != X87.ofInt .nearestEven (n.toNat : Int) then
+        out := s!"u64ToF80With {repr rm} {n.toHex}" :: out
+  return out
+
+def f80ToU64Check : List String := Id.run do
+  let mut out := []
+  for rm in modes do
+    for x in f80s do
+      match X87.toUInt64? x with
+      | some u =>
+        let r := Consumer.f80ToU64With rm x
+        if r.1 != u.toBitVec || r.2.flags.invalid then
+          out := s!"f80ToU64With {repr rm} {x.toHex}" :: out
+      | none => pure ()
+  return out
+
+def fistCheck : List String := Id.run do
+  let mut out := []
+  for env in envs do
+    for x in f80s do
+      if Consumer.fistTruncEnv 16 env x != X87.fisttpEnv env 16 x then
+        out := s!"fistTruncEnv 16 {env.cw.toHex} {x.toHex}" :: out
+      if Consumer.fistTruncEnv 32 env x != X87.fisttpEnv env 32 x then
+        out := s!"fistTruncEnv 32 {env.cw.toHex} {x.toHex}" :: out
+      if Consumer.fistTruncEnv 64 env x != X87.fisttpEnv env 64 x then
+        out := s!"fistTruncEnv 64 {env.cw.toHex} {x.toHex}" :: out
+  return out
+
+open C.LongDouble in
+def permittedCheck : List String := Id.run do
+  let mut out := []
+  for x in f80s do
+    let un := decide (UnPermitted .sqrt x (sqrt x)) && decide (UnPermitted .neg x (neg x)) &&
+      decide (UnPermitted .fabs x (fabs x)) && decide (ToFloatPermitted x (toFloat x)) &&
+      decide (ToDoublePermitted x (toDouble x)) &&
+      decide (ToIntAnnexFPermitted true 32 x (toInt32AnnexF x).1 (toInt32AnnexF x).2) &&
+      decide (ToIntAnnexFPermitted true 64 x (toInt64AnnexF x).1 (toInt64AnnexF x).2) &&
+      decide (ToIntAnnexFPermitted false 32 x (toUInt32AnnexF x).1 (toUInt32AnnexF x).2) &&
+      decide (ToIntAnnexFPermitted false 64 x (toUInt64AnnexF x).1 (toUInt64AnnexF x).2) &&
+      decide (NaNRel x x)
+    if !un then out := s!"unary {x.toHex}" :: out
+    for y in f80s do
+      let bin := decide (BinPermitted .add x y (add x y)) &&
+        decide (BinPermitted .sub x y (sub x y)) && decide (BinPermitted .mul x y (mul x y)) &&
+        decide (BinPermitted .div x y (div x y)) && decide (BinPermitted .fmin x y (fmin x y)) &&
+        decide (BinPermitted .fmax x y (fmax x y)) &&
+        decide (CopysignPermitted x y (copysign x y)) &&
+        decide (FmaPermitted x y x (fma x y x))
+      if !bin then out := s!"binary {x.toHex} {y.toHex}" :: out
+  return out
+
+/-- Spot values, each observed behaviour of the instruction sequences. -/
+def spot : List (String × Bool) :=
+  [("ofUInt64 max", C.LongDouble.ofUInt64 0xFFFFFFFFFFFFFFFF = x80 0x403E 0xFFFFFFFFFFFFFFFF),
+   ("ofUInt64 2^63", C.LongDouble.ofUInt64 0x8000000000000000 = x80 0x403E 0x8000000000000000),
+   ("f80ToU64 -1", Consumer.f80ToU64With .nearestEven (x80 0xBFFF 0x8000000000000000) =
+      (0xFFFFFFFFFFFFFFFF, {})),
+   ("f80ToU64 NaN", (Consumer.f80ToU64With .nearestEven (x80 0x7FFF 0xC000000000000000)).1 =
+      0x8000000000000000),
+   ("toUInt64AnnexF 2^64", C.LongDouble.toUInt64AnnexF (x80 0x403F 0x8000000000000000) =
+      (0xFFFFFFFFFFFFFFFF, { invalid := true })),
+   ("unsupported related", decide (C.LongDouble.NaNRel (x80 0x3FFF 0x4000000000000000)
+      (x80 0x7FFF 0x0000000000000000))),
+   ("unsupported not NaN", !decide (C.LongDouble.NaNRel (x80 0x3FFF 0x4000000000000000)
+      (x80 0x7FFF 0xC000000000000000))),
+   ("NaNs related", decide (C.LongDouble.NaNRel (x80 0x7FFF 0xC000000000000000)
+      (x80 0xFFFF 0x8000000000000001))),
+   ("fistTrunc out of scope", Consumer.fistTruncEnv 32 { cw := 0x027F } 0 = none),
+   ("env default flags kept", ((X87.fisttpEnv { sw := { flags := { invalid := true } } } 32
+      (x80 0x3FFF 0xC000000000000000)).map (·.2.sw.flags.invalid)) = some true)]
+
+def check (quiet : Bool := false) : IO (Nat × Nat) := do
+  let groups := [("u64ToF80With = ofInt", u64Check, modes.length * u64s.length),
+    ("f80ToU64With agrees with toUInt64?", f80ToU64Check, modes.length * f80s.length),
+    ("fistTruncEnv = fisttpEnv", fistCheck, 3 * envs.length * f80s.length),
+    ("C.LongDouble permitted", permittedCheck, f80s.length * (f80s.length + 1))]
+  let mut checked := 0
+  let mut fails := 0
+  for (name, bad, n) in groups do
+    checked := checked + n
+    fails := fails + bad.length
+    for b in bad.reverse do IO.println s!"FAIL x87-cview {name}: {b}"
+    if bad.isEmpty && !quiet then IO.println s!"ok   x87-cview {name} ({n})"
+  for (name, ok) in spot do
+    checked := checked + 1
+    if !ok then
+      fails := fails + 1
+      IO.println s!"FAIL x87-cview {name}"
+    else if !quiet then
+      IO.println s!"ok   x87-cview {name}"
+  return (checked, fails)
+
+end X87CView
+end X86FloatTest

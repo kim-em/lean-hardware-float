@@ -80,5 +80,10 @@ public import X86Float.X87.FastInt
 public import X86Float.X87.Csimp
 public import X86Float.X87.Literal
 public import X86Float.X87.Print
+public import X86Float.X87.Env
+public import X86Float.Consumer.X87
+public import X86Float.C.LongDouble.Policy
+public import X86Float.C.LongDouble
+public import X86Float.C.LongDouble.Permitted
 
 @[expose] public section
