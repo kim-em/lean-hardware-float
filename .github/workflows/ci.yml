@@ -91,9 +91,11 @@ jobs:
         run: lake exe littest x87
       - name: Hex and shortest printing against glibc (quick)
         run: lake exe printtest quick
+      - name: x87 printing against glibc %La, %.*Le and strtold (quick)
+        run: lake exe printtest quick --x87
       - name: Fault injection (literal parsing and printing)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh littest littest-x87 printtest
+        run: ./scripts/fault-injection.sh littest littest-x87 printtest printtest-x87
       - name: Build the __int128 conversion oracle and its test
         run: make -C tests/int128 && lake build int128oracle
       - name: 128-bit integer conversions against the C compiler's __int128 conversions

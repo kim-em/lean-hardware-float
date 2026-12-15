@@ -230,6 +230,25 @@ Non-module files may import it as before.
   on `x.operand` at the concrete format (`docs/SPEC.md` §23). The
   arithmetic, comparisons, literals and the C view `C.LongDouble` come in
   parts 20b and 20c. `docs/SPEC.md` §23 documents the rules.
+- `X86Float.X87` literals and printing (milestone 20b; `X86Float/X87/Literal.lean`,
+  `X86Float/X87/Print.lean`): `X87.ofCLiteral?`, `ofCLiteralWith? rm` and
+  `ofSignedLiteral?` round `l`/`L` constants directly to the x87 format
+  (`strtold`'s semantics) and return the canonical encoding with the flags;
+  other suffixes give `ParseError.wrongType .longDouble`. They use the
+  new parsers `parseCFloatL`/`parseSignedL` and `CType.longDouble`
+  (decision 39, pending). `X87.toHexString` and `X87.toShortestDecimal`
+  print through the generic printers, with a `suffix` flag that appends
+  `L`; a pseudo-denormal prints as its value, and an unnormal,
+  pseudo-infinity or pseudo-NaN as the raw `[-]x87:0x…` form (decision
+  40, pending), which `X87.parseHexOutput` reads back. The round trips
+  through `X87.ofSignedLiteral?`, minimality and closeness are proved as
+  instances of the generic theorems (bit equality on canonical encodings,
+  numerical equality for pseudo-denormals). Compiled code runs the
+  bounded literal path (no Clinger fast path at this format) and a faster
+  proved shortest search, `shortestCoreFast`. Worst cases: about 170 µs
+  per 1000-character literal, 185 µs per shortest printing, 9 µs per hex
+  printing. Tested against glibc `strtold`, `%La` and `%.*Le` in every
+  rounding mode (`littest x87`, `printtest --x87`). `docs/SPEC.md` §24.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;

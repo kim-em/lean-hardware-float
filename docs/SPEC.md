@@ -2337,6 +2337,7 @@ Each operation returns its result with a `Status`: the six sticky flags and
 | `fisttp w` | `fisttp m16int`, `m32int`, `m64int` | `fist .towardZero w`, with `C1` cleared. |
 | `toInt?`, `toIntRound?`, `toInt16?` … `toUInt64?`, `toInt128?`, `toUInt128?` | (none) | The specification forms: truncate (or round in `rm`); `none` for an unsupported encoding, a NaN, an infinity or an out-of-range value. A pseudo-denormal is read by its value. |
 | `ofInt64`, `ofUInt64`, `ofInt128 rm`, `ofUInt128 rm` | (none) | From 64-bit integers, exact. From 128-bit integers, rounded in `rm`. |
+| `ofCLiteral?`, `toHexString`, `toShortestDecimal` | | `long double` literals and printing: §24. |
 | `indefinite` | | The QNaN floating-point indefinite, `0xFFFF C000000000000000` (`indefinite_toNat`). |
 
 **`C1`.** For the rounding instructions (`fst`, `fstp`, `fist`, `fistp`)
@@ -2481,3 +2482,47 @@ bounded conversion `LitConv.DLit.toBits` of §9, at `Format.x87`. Only the
 digits that can affect the rounding are read into an integer, and a
 written exponent far outside the range gives the overflow or tiny result
 without building `10^e`. There is no Clinger fast path at this format.
+
+### Printing — `X86Float/X87/Print.lean`
+
+`X87.toHexString x (suffix := false)` and `X87.toShortestDecimal x
+(suffix := false)` are the generic printers of §10 at `Format.x87`,
+applied to the value `x` reads as (`printBits`, from `XBits.operand`):
+
+| Encoding | Printed as |
+|---|---|
+| canonical | its `J`-dropped bits, by the generic printer: finite values, `inf`, `qnan:0xP`, `snan:0xP` |
+| pseudo-denormal | its value, the value of the canonical normal with biased exponent 1 (`toHexString_pseudoDenormal`, `toShortestDecimal_pseudoDenormal`) |
+| unnormal, pseudo-infinity, pseudo-NaN | `[-]x87:0xHHHHHHHHHHHHHHHHHHHH`: `-` iff the sign bit is set, then the 20 lower-case hex digits of all 80 bits (so the sign appears twice) |
+
+`suffix := true` appends `L` to a finite output, so that it is a
+`long double` constant; infinities, NaNs and the raw form never get it.
+`toShortestDecimal` prints only finite values (use `toHexString` for the
+others). `X87.parseHexOutput` reads the generic hex forms as canonical
+encodings (`ofCanon`) and the raw form back to its bits. It accepts a raw
+form only with exactly 20 digits, a `-` that matches the sign bit, and an
+unsupported encoding.
+
+| Theorem | Statement |
+|---|---|
+| `parseHexOutput_toHexString_eq` | For every encoding, `parseHexOutput (toHexString x) = some x`, or `some x.pseudoNormal` for a pseudo-denormal; `parseHexOutput_toHexString` (canonical), `…_unsupported` and `…_pseudoDenormal` are the cases. |
+| `ofSignedLiteral?_toShortestDecimal`, `ofSignedLiteral?_toHexString` | For canonical finite `x`, `∃ fl, X87.ofSignedLiteral? (toShortestDecimal x true) = .ok (x, fl)`, and the same for `toHexString x true`, both zeros included. |
+| `…_pseudoDenormal` versions | The same strings read back as `x.pseudoNormal`, whose value equals `x`'s: numerical equality, not bit equality. |
+| `sigDigits_toShortestDecimal_le[_canonical]`, `toShortestDecimal_closest[_canonical]` | Minimality and closeness as for `F64` (§10), with `sigDigitsL` and `decimalMagnitudeL`, the forms of `sigDigits` and `decimalMagnitude` on `parseSignedL`. |
+
+The round trips are instances of the generic ones through `signedLiteralL`
+(`signedLiteralL_ok_iff`), the `parseSignedL` form of `signedLiteral`.
+Proofs avoid unfolding a `match` on `x.operand` at `Format.x87` (§23):
+`printBits` and the character function are irreducible and stated through
+`printOf` and `hexCharsOf`.
+
+**Implementation and performance.** Compiled code runs `toShortestDecimal`
+as `toShortestDecimalImpl` (`toShortestDecimal_eq_impl`), whose search is
+`shortestCoreFast` (`IEEEFloat/Literal/ShortestFast.lean`,
+`shortestCoreFast_eq`: equal to `shortestCore`). It works on natural
+numbers, estimates the digit count from `Nat.log2` instead of dividing by
+10 once per digit, and uses one division and a few products per search
+step. Through the generic search a value near `2^±16445` took about 8 ms.
+With it, the worst cases (`lake exe litbench`, AMD EPYC 9R14) are about
+185 µs for shortest printing and 9 µs for hex printing. The binary64 and
+binary32 printers are unchanged.

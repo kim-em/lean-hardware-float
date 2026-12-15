@@ -36,6 +36,8 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ | yes: `refcheck --arch a64 [--model ref]`, the four `RMode` settings with `FZ DN AHP` clear; softfloat-lean-code with an AArch64 specialization (tininess before rounding, invalid for `0 × ∞ + qNaN`); FloatLib with UFC not compared (it detects tininess after rounding) | n/a |
 | `strtod`/`strtof` (literal parsing, `tests/literals`) | yes | n/a | yes | overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet | n/a |
 | glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) | not run on AArch64 yet | n/a |
+| glibc `strtold` (x87 `long double` literal parsing, `tests/literals/strtold_oracle.c`, `littest x87`; milestone 20b) | yes: the 80-bit pattern | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | n/a: `long double` is binary128 there (milestone 21); the oracle exits 5 and `littest x87` skips | n/a |
+| glibc `printf("%La")`, `printf("%.*Le")` + `strtold` (x87 printing, `shortest_oracle.c` type `l`, `printtest --x87`; milestone 20b) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; the exact value of `%La` against our hex string; `strtold` read-back of our decimal and hex strings | n/a (NaN and raw forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.*Le` neighbours in down, toward zero, up; `strtold` nearest | n/a: x87 only | n/a |
 | binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet | n/a |
 | … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet | n/a |
 | C compiler's `__int128` conversions (`tests/int128`, `lake exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake test` block `int128` | n/a |
@@ -880,6 +882,48 @@ Notes:
   `@[csimp]` hooks of `AArch64Float/C/Fast.lean`) with the generic
   `AArch64Float.C` definitions at the format, which have no hook, on the
   special-value corpus and random operands.
+* **`strtold`** (milestone 20b).  `tests/literals/strtold_oracle.c`
+  (built by `make -C tests/literals` to `.lake/literals/strtold-oracle`)
+  checks at startup that `long double` is the x87 format
+  (`LDBL_MANT_DIG == 64`, `LDBL_MAX_EXP == 16384`); otherwise it prints
+  `SKIP …` and exits 5, and `littest x87` exits 77.  It reads lines `M S`
+  and prints the 80-bit result (sign and exponent, then the 64-bit
+  significand), the characters consumed, the length, the exceptions raised
+  (cleared before the call; `fetestexcept` covers the x87 status word and
+  MXCSR) and `ERANGE`, in the "C" locale.  `lake exe littest x87` gives it
+  each `l`/`L` constant our parser accepts, with the suffix removed, and
+  requires it to consume the whole string.  The inputs: long decimals near
+  the halfway points of the 64-bit significand in the normal and subnormal
+  ranges and at the overflow threshold, extreme and enormous written
+  exponents, subnormals and hex constants, every suffix and rejected
+  inputs, then random strings, in the four modes.  Acceptance and the
+  `wrongType`/`syntax` class come from the independent recogniser, as for
+  `strtod`; on every `l`/`L` constant the `double`/`float` entry points must
+  still give `ParseError.longDouble`.  Signed constants
+  (`X87.ofSignedLiteral?`) are compared on the signed text in nearest-even.
+  Flags: glibc 2.34 `strtold` raises overflow, underflow (tininess after
+  rounding) and inexact as IEEE 754 specifies; no disagreement on any of
+  IE, ZE, OE, UE or PE turned up in about 2.5 million comparisons, so all
+  five are compared.  DE is not reported by the oracle, and ours must be
+  clear.  `errno` is recorded but not compared.  Round to nearest away and
+  round to odd are covered by an in-process check of `roundBits Format.x87`
+  against `X87.ofCLiteralWith?` in all six modes.  Quick mode (CI): 118940
+  checks, about 11 s; `full` (nightly): about 2.5 million checks, 13
+  minutes.  Fault line `littest-x87` (`ulp flag zerosign`).
+* **x87 printing** (milestone 20b).  `printtest --x87` runs the x87 printers
+  on random and boundary encodings (every class, both signs, the binade and
+  subnormal edges, pseudo-denormals, unsupported encodings) against
+  `tests/literals/shortest_oracle.c` queries of type `l`: `%.*Le` digit
+  counts (with the grid neighbours in down, toward zero and up), `%La` in
+  all four modes compared by exact value (glibc prints x87 values as
+  `0x8.…p`, not `0x1.…p`) and read back with `strtold`, and `strtold` of
+  our decimal and hex strings.  glibc 2.34's `%Le` reads a pseudo-denormal
+  as a denormal (it ignores `J`), so the digit-count query is given the
+  equal canonical normal; `%La` prints its value correctly.  Unsupported
+  encodings are checked against the raw form and `X87.parseHexOutput`.
+  Quick mode (CI): 70800 checks, 6 s; `full` (nightly): about 3.1 million,
+  4 minutes.  Fault line `printtest-x87` (`ulp nan zerosign digits jbit`;
+  `jbit` prints the pattern with `J` as the exponent implies).
 * **x87 hardware** (PLAN.md, Testing 11; milestone 20a).  The driver
   (`tests/hw/x87/driver.c`, `tests/hw/x87/ops.S`, built to
   `.lake/hw/x87-hw`) executes one x87 instruction per command,
