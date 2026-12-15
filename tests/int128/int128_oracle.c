@@ -19,6 +19,13 @@
  * with <bits> the result's encoding in hexadecimal and <flags> the raised
  * exceptions as a bit set: 1 invalid, 4 divide-by-zero, 8 overflow,
  * 16 underflow, 32 inexact (the MXCSR flag positions).
+ *
+ * The runtime must honour the dynamic rounding mode and raise the IEEE
+ * exceptions.  libgcc's helpers do; compiler-rt's (`clang --rtlib=compiler-rt`)
+ * round to nearest and raise nothing.  At startup the oracle checks a few
+ * conversions whose results follow from IEEE 754-2019 alone and exits with
+ * status 4 if the runtime gets any of them wrong, so a bad runtime is
+ * reported as an oracle error, never as a library mismatch.
  */
 #include <fenv.h>
 #include <stdint.h>
@@ -27,6 +34,46 @@
 
 typedef unsigned __int128 u128;
 typedef __int128 s128;
+
+static uint64_t conv(const char *op, u128 x);
+static unsigned flags_now(void);
+
+/* Known answers (IEEE 754-2019 §4.3, §7.4, §7.6): <op> <mode> <operand>
+ * <bits> <flags>. */
+struct known { const char *op; int mode; u128 x; uint64_t bits; unsigned flags; };
+
+static int self_check(void) {
+  const u128 all = ~(u128)0;                      /* 2^128 - 1 */
+  const u128 p64 = ((u128)1 << 64) + 1;           /* 2^64 + 1 */
+  const struct known k[] = {
+    /* round down: FLT_MAX, inexact only (no overflow below 2^128) */
+    { "u2s", FE_DOWNWARD, all, 0x7f7fffffu, 32 },
+    /* nearest: rounds to 2^128, so +inf with overflow and inexact */
+    { "u2s", FE_TONEAREST, all, 0x7f800000u, 8 | 32 },
+    /* up: the float after 2^64 */
+    { "u2s", FE_UPWARD, p64, 0x5f800001u, 32 },
+    /* toward zero: the largest double below 2^128, 2^128 - 2^75 */
+    { "u2d", FE_TOWARDZERO, all, 0x47efffffffffffffull, 32 },
+    /* exact: no flags */
+    { "s2d", FE_UPWARD, (u128)1 << 64, 0x43f0000000000000ull, 0 },
+  };
+  int ok = 1;
+  for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++) {
+    fesetround(k[i].mode);
+    feclearexcept(FE_ALL_EXCEPT);
+    uint64_t r = conv(k[i].op, k[i].x);
+    unsigned fl = flags_now();
+    fesetround(FE_TONEAREST);
+    if (r != k[i].bits || fl != k[i].flags) {
+      fprintf(stderr, "int128-oracle: runtime self-check %u (%s) failed: got %llx %x, expected %llx %x; "
+              "the 128-bit conversion helpers ignore the rounding mode or the flags "
+              "(use libgcc, not compiler-rt)\n", i, k[i].op, (unsigned long long)r, fl,
+              (unsigned long long)k[i].bits, k[i].flags);
+      ok = 0;
+    }
+  }
+  return ok;
+}
 
 static int mode_of(const char *rm) {
   if (strcmp(rm, "rne") == 0) return FE_TONEAREST;
@@ -48,7 +95,7 @@ static unsigned flags_now(void) {
 
 /* Out of line, with volatile operands, so that the conversion is done at
  * run time in the mode just set. */
-static __attribute__((noinline)) uint64_t conv(const char *op, u128 x) {
+__attribute__((noinline)) static uint64_t conv(const char *op, u128 x) {
   volatile u128 vx = x;
   if (strcmp(op, "u2s") == 0) { volatile float f = (float)vx; uint32_t b; memcpy(&b, (const void *)&f, 4); return b; }
   if (strcmp(op, "s2s") == 0) { volatile float f = (float)(s128)vx; uint32_t b; memcpy(&b, (const void *)&f, 4); return b; }
@@ -57,6 +104,7 @@ static __attribute__((noinline)) uint64_t conv(const char *op, u128 x) {
 }
 
 int main(void) {
+  if (!self_check()) return 4;
   char line[256], op[16], rm[16];
   unsigned long long hi, lo;
   while (fgets(line, sizeof line, stdin)) {

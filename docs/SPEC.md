@@ -1518,7 +1518,11 @@ and compute on the `UInt64` images of the encodings with the core's
 policy-generic kernels (§16), instantiated at the A64 policy, for every
 format the kernels handle (`IEEEFloat.Fast.Good f`: `2 ≤ e ≤ 11` and
 `3 ≤ p ≤ 53`, for example binary16, binary32, binary64 and bfloat16), and
-through `Ref` for any other format. The x86
+through `Ref` for any other format. The generated fixed-format API calls
+`scvtfGood`/`ucvtfGood` (`ofIntGood`, the kernels without the `Good f`
+test; `scvtfGood_binary32` and the rest prove them the specification at
+binary16, binary32 and binary64), so its compiled integer-to-float
+conversions have no reference edge. The x86
 kernels are the same core kernels at the x86 rounding choices, so the two
 architectures share one implementation of each algorithm:
 

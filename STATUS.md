@@ -147,7 +147,11 @@ Non-module files may import it as before.
   `main`): `F32`/`F64` `ofInt128`/`ofUInt128` (and `…With rm`) on x86
   and AArch64, and `C.Double`/`C.Single` `ofInt128`/`ofUInt128` in both C
   views, `(BitVec 128) → T`, correctly rounded to nearest even and compiled
-  to integer code (no specification, no `Rat`; `Int128CsimpCheck`). The
+  to integer code (no specification, no `Rat`, no reference fallback; the
+  A64 fixed-format API calls the kernels without the `Good f` test,
+  `AArch64Float.Fast.scvtfGood`/`ucvtfGood`; `Int128CsimpCheck`, which also
+  checks callers compiled under the narrow imports `X86Float.C.Int128` and
+  `AArch64Float.C.Int128`). The
   binary32 overflow threshold is `C.Single.ofUInt128_finite_iff`: finite
   exactly below `2^128 - 2^103`, `+∞` from there
   (`ofUInt128_eq_inf`), `FLT_MAX` just above `FLT_MAX`

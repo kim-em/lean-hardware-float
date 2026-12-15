@@ -15,10 +15,14 @@ graph of `import X86Float` / `import AArch64Float` from the target of its
 body is the specification), or, for the AArch64 C view, compiled where the
 API hooks are visible, from its own compiled code and requires that it reaches the fast implementation and never
 the specification (`X86Float.Spec`, `AArch64Float.Spec`, `IEEEFloat.Spec`),
-an API function compiled without its hook, nor `Rat`.  On x86 it must not
-reach the reference implementation either: the conversion has no fallback,
-large magnitudes take the sticky-compression kernel
-(`IEEEFloat.Fast.ofNatMagW`).
+an API function compiled without its hook, nor `Rat`, nor the reference
+implementation (`X86Float.Ref`, `IEEEFloat.Ref`): the conversions have no
+fallback, large magnitudes take the sticky-compression kernel
+(`IEEEFloat.Fast.ofNatMagW`), and the A64 fixed-format API calls the
+kernels without the `Good f` test (`AArch64Float.Fast.scvtfGood`).  It also
+walks the callers in `X86FloatTest.Int128NarrowX86`/`Int128NarrowA64`,
+compiled under the narrow imports `X86Float.C.Int128` and
+`AArch64Float.C.Int128`, from their own code.
 -/
 
 open Lean
@@ -35,13 +39,17 @@ def a64Roots : List Name :=
   (["ofInt128", "ofUInt128"].flatMap fun o =>
     [`AArch64Float.C.Single ++ o.toName, `AArch64Float.C.Double ++ o.toName])
 
+def narrowRoots (ns : Name) : List Name :=
+  ["cSofUInt128", "cSofInt128", "cDofUInt128", "cDofInt128"].map (ns ++ ·.toName)
+
 def isApi (n : Name) : Bool :=
   [`X86Float.F32, `X86Float.F64, `AArch64Float.F32, `AArch64Float.F64].any (·.isPrefixOf n)
 
-def isSlow (refOk : Bool) (n : Name) : Bool :=
+def isSlow (n : Name) : Bool :=
   isApi n || (`X86Float.Spec).isPrefixOf n || (`AArch64Float.Spec).isPrefixOf n ||
     (`IEEEFloat.Spec).isPrefixOf n || (`Rat).isPrefixOf n ||
-    (!refOk && ((`X86Float.Ref).isPrefixOf n || (`IEEEFloat.Ref).isPrefixOf n))
+    (`X86Float.Ref).isPrefixOf n || (`IEEEFloat.Ref).isPrefixOf n ||
+    (`AArch64Float.Ref).isPrefixOf n
 
 /-- Walk the compiled call graph from `c`: does it reach `impl`, and which
 slow declarations does it call? -/
@@ -66,29 +74,33 @@ def walk (env : Environment) (c : Name) (d : IR.Decl) (impl : Name → Bool) (sl
 unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  let env ← importModules #[{ module := `X86Float }, { module := `AArch64Float }] {}
+  let env ← importModules #[{ module := `X86Float }, { module := `AArch64Float },
+      { module := `X86FloatTest.Int128NarrowX86 }, { module := `X86FloatTest.Int128NarrowA64 }] {}
     (loadExts := true) (level := .private)
   let csimp := (Compiler.CSimp.ext.getState env).map
   let mut bad := 0
-  -- x86: no reference fallback at all; AArch64: the reference is reached only
-  -- for a format the fast kernels do not handle (`Good f` false)
-  for (roots, impl, refOk) in [(x86Roots, (`X86Float.Fast).isPrefixOf, false),
-      (a64Roots, fun n => (`AArch64Float.FastAPI).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n, true)] do
+  let a64Impl := fun n => (`AArch64Float.FastAPI).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n
+  let narrowX86 := narrowRoots `X86FloatTest.Int128NarrowX86
+  let narrowA64 := narrowRoots `X86FloatTest.Int128NarrowA64
+  let total := x86Roots.length + a64Roots.length + narrowX86.length + narrowA64.length
+  for (roots, impl) in [(x86Roots, (`X86Float.Fast).isPrefixOf), (a64Roots, a64Impl),
+      (narrowX86, (`X86Float.Fast).isPrefixOf), (narrowA64, a64Impl)] do
     for c in roots do
-      -- the AArch64 C view is compiled where the API hooks are visible, so its
-      -- own compiled code is what runs; everything else runs its hook's target
-      let ownCode := (`AArch64Float.C).isPrefixOf c
+      -- the AArch64 C view is compiled where the API hooks are visible, and
+      -- the narrow-import callers are ordinary downstream code, so their own
+      -- compiled code is what runs; everything else runs its hook's target
+      let ownCode := (`AArch64Float.C).isPrefixOf c || (`X86FloatTest).isPrefixOf c
       let t ← if ownCode then pure c else
         match csimp.find? c with
         | some e => pure e.toDeclName
         | none => bad := bad + 1; IO.println s!"{c}: no @[csimp] hook"; continue
       let some d := IR.findEnvDecl env t
         | bad := bad + 1; IO.println s!"{c}: hook target {t} has no IR declaration"; continue
-      let (i, s) := walk env t d impl (isSlow refOk)
+      let (i, s) := walk env t d impl isSlow
       let i := i || impl t
       if !i || !s.isEmpty then
         bad := bad + 1
         IO.println s!"compiled {c}: reaches the fast implementation {i}, calls {s}"
   IO.println s!"128-bit integer conversions compiled through integer code: \
-    {x86Roots.length + a64Roots.length - bad} of {x86Roots.length + a64Roots.length}"
+    {total - bad} of {total}"
   return if bad == 0 then 0 else 1

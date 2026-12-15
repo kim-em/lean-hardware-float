@@ -26,7 +26,8 @@
 #     the A64 implementation reaches the alternative half-precision hook over
 #     `Rat`: the conversions run the integer hook of AArch64Float/RefAHP.lean;
 #     The 128-bit conversion check (tests/lean/X86FloatTest/Int128CsimpCheck.lean):
-#     the compiled `ofInt128`/`ofUInt128` of both APIs and C views reach the
+#     the compiled `ofInt128`/`ofUInt128` of both APIs and C views (and callers
+#     under the narrow `C.Int128` imports) reach the
 #     fast implementation and never the specification or `Rat`;
 #  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
 #     every definition that X86Float.Legacy.Frozen shares with the live code,
@@ -108,8 +109,10 @@ lake env lean --run tests/lean/X86FloatTest/LiteralCsimpCheck.lean || status=1
 # through the API's `@[csimp]` hooks, never the specification
 lake build AArch64Float X86FloatTest.A64CNarrowRuntime X86FloatTest.A64CsimpCheckFixture >/dev/null
 lake env lean --run tests/lean/X86FloatTest/A64CsimpCheck.lean || status=1
-# the compiled 128-bit integer conversions (x86 and A64, API and C view) run
-# integer code only: no specification, no Rat, and on x86 no reference fallback
+# the compiled 128-bit integer conversions (x86 and A64, API and C view, and
+# callers under the narrow imports `X86Float.C.Int128`/`AArch64Float.C.Int128`)
+# run integer code only: no specification, no Rat, no reference fallback
+lake build X86FloatTest.Int128NarrowX86 X86FloatTest.Int128NarrowA64 >/dev/null
 lake env lean --run tests/lean/X86FloatTest/Int128CsimpCheck.lean || status=1
 # the compiled A64 implementation runs the integer AHP hook, never the Rat one
 lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1

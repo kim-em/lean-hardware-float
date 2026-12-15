@@ -59,6 +59,8 @@ def twin(ns, lines):
     text = re.sub(r"^@\[inherit_doc \w+\] ", "", text)
     text = re.sub(r"\bSpec\.", "AArch64Float.Fast.", text)
     text = re.sub(r"\bEnvOps\.", "AArch64Float.Fast.EnvOps.", text)
+    # the fixed formats satisfy `Good`: no reference fallback in compiled code
+    text = re.sub(r"\bAArch64Float\.Fast\.(scvtf|ucvtf)\b", r"AArch64Float.Fast.\1Good", text)
     text = re.sub(r"\bfmt\b", f"AArch64Float.{ns}.fmt", text)
     return text
 
@@ -89,7 +91,7 @@ for ns in ["F16", "F32", "F64"]:
 ref_api.append("end AArch64Float.FastAPI")
 ref_api.append("")
 
-eqs = """Fast.fadd_fn Fast.fsub_fn Fast.fmul_fn Fast.fdiv_fn Fast.fsqrt_fn Fast.fneg_fn Fast.fabs_fn Fast.fnmul_fn Fast.fmadd_fn Fast.fmsub_fn Fast.fnmadd_fn Fast.fnmsub_fn Fast.fmin_fn Fast.fmax_fn Fast.fminnm_fn Fast.fmaxnm_fn Fast.fcmp_fn Fast.fcmpe_fn Fast.eq_fn Fast.lt_fn Fast.le_fn Fast.unordered_fn Fast.fcvt_fn Fast.bfcvt_fn Fast.scvtf_fn Fast.ucvtf_fn Fast.toFixed_fn Fast.EnvOps.fadd_fn Fast.EnvOps.fsub_fn Fast.EnvOps.fmul_fn Fast.EnvOps.fdiv_fn Fast.EnvOps.fsqrt_fn Fast.EnvOps.fnmul_fn Fast.EnvOps.fmadd_fn Fast.EnvOps.fmsub_fn Fast.EnvOps.fnmadd_fn Fast.EnvOps.fnmsub_fn Fast.EnvOps.fmin_fn Fast.EnvOps.fmax_fn Fast.EnvOps.fminnm_fn Fast.EnvOps.fmaxnm_fn Fast.EnvOps.fneg_fn Fast.EnvOps.fabs_fn Fast.EnvOps.fcmp_fn Fast.EnvOps.fcmpe_fn Fast.EnvOps.fcvt_fn Fast.EnvOps.bfcvt_fn Fast.EnvOps.scvtf_fn Fast.EnvOps.ucvtf_fn Fast.EnvOps.toFixed_fn"""
+eqs = """Fast.fadd_fn Fast.fsub_fn Fast.fmul_fn Fast.fdiv_fn Fast.fsqrt_fn Fast.fneg_fn Fast.fabs_fn Fast.fnmul_fn Fast.fmadd_fn Fast.fmsub_fn Fast.fnmadd_fn Fast.fnmsub_fn Fast.fmin_fn Fast.fmax_fn Fast.fminnm_fn Fast.fmaxnm_fn Fast.fcmp_fn Fast.fcmpe_fn Fast.eq_fn Fast.lt_fn Fast.le_fn Fast.unordered_fn Fast.fcvt_fn Fast.bfcvt_fn Fast.scvtf_fn Fast.ucvtf_fn Fast.scvtfGood_binary16 Fast.ucvtfGood_binary16 Fast.scvtfGood_binary32 Fast.ucvtfGood_binary32 Fast.scvtfGood_binary64 Fast.ucvtfGood_binary64 Fast.toFixed_fn Fast.EnvOps.fadd_fn Fast.EnvOps.fsub_fn Fast.EnvOps.fmul_fn Fast.EnvOps.fdiv_fn Fast.EnvOps.fsqrt_fn Fast.EnvOps.fnmul_fn Fast.EnvOps.fmadd_fn Fast.EnvOps.fmsub_fn Fast.EnvOps.fnmadd_fn Fast.EnvOps.fnmsub_fn Fast.EnvOps.fmin_fn Fast.EnvOps.fmax_fn Fast.EnvOps.fminnm_fn Fast.EnvOps.fmaxnm_fn Fast.EnvOps.fneg_fn Fast.EnvOps.fabs_fn Fast.EnvOps.fcmp_fn Fast.EnvOps.fcmpe_fn Fast.EnvOps.fcvt_fn Fast.EnvOps.bfcvt_fn Fast.EnvOps.scvtf_fn Fast.EnvOps.ucvtf_fn Fast.EnvOps.toFixed_fn"""
 import textwrap
 def wrap(items, indent="    "):
     return textwrap.fill(", ".join(items), width=100, initial_indent=indent,

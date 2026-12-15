@@ -1,3 +1,5 @@
+# The runtime must honour fesetround and raise the IEEE flags (libgcc does,
+# compiler-rt does not); the oracle checks this at startup and exits 4 if not.
 CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra
 BUILD ?= ../../.lake/int128

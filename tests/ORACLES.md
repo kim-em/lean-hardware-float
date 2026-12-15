@@ -371,7 +371,13 @@ Notes:
   C compiler's own conversions (with GCC and Clang on x86-64 Linux, the
   runtime's `__floattisf`, `__floatuntisf`, `__floattidf`,
   `__floatuntidf`) in the mode set with `fesetround`, and reads the flags
-  back with `fetestexcept`. `lake exe int128oracle` compares it, bits and
+  back with `fetestexcept`. The runtime must honour the rounding mode and
+  raise the flags: libgcc's helpers do, compiler-rt's
+  (`clang --rtlib=compiler-rt`) do not, so the oracle first checks five
+  conversions whose answers follow from IEEE 754-2019 alone (for example
+  `u2s rdn` of `2^128 - 1` is `FLT_MAX` with inexact) and exits with status
+  4 if any is wrong, which `int128oracle` reports as an oracle error.
+  `lake exe int128oracle` compares it, bits and
   flags, with the library on the boundary corpus of `lake test` block
   `int128` (powers of two and neighbours, the ties at 24 and 53 bits,
   `FLT_MAX`, `2^128 - 2^103` and neighbours, the signed extremes) and on
