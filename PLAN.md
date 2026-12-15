@@ -851,9 +851,11 @@ the SDM until the owner decides otherwise.
   §4.9.1.5), which is after rounding as for SSE. Confirm it on hardware
   before the policy is fixed.
 - **Denormal operands.** `DE` is raised when an operand is a denormal or
-  a pseudo-denormal, for the instructions whose SDM page lists `#D`:
-  arithmetic, comparisons, and `fld` of a binary32 or binary64
-  subnormal. The `fst`/`fstp` page does not list `#D`, so a narrowing
+  a pseudo-denormal, for the instructions whose SDM page lists `#D`, or,
+  where the Vol. 2 page and Vol. 1 Table C-2 disagree, as Table C-2 and
+  the hardware give it: arithmetic, comparisons (`fcomi` and `fucomi`
+  included, whose Vol. 2 page omits `#D`), and `fld` of a binary32 or
+  binary64 subnormal. The `fst`/`fstp` page does not list `#D`, so a narrowing
   store of a denormal or pseudo-denormal raises underflow and precision
   as the rounding gives them, and not `DE` (the AMD test machine agrees).
   The stores therefore use the policy with the denormal-operand flag
