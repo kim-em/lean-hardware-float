@@ -82,6 +82,7 @@ public import IEEEFloat.Theory.PolicyBits
 public import IEEEFloat.Theory.DefaultNaN
 public import IEEEFloat.Theory.Compare
 public import IEEEFloat.Theory.BitFields
+public import IEEEFloat.Theory.Explicit
 public import IEEEFloat.Theory.ToInt
 
 @[expose] public section
