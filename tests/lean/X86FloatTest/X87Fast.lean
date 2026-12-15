@@ -15,7 +15,8 @@ integer arithmetic, no hooks) on edge and random 80-bit encodings, every
 class included (zeros, denormals, pseudo-denormals, normals, unnormals,
 infinities, pseudo-infinities, quiet, signalling and pseudo-NaNs), in every
 rounding mode, and on edge and random binary32, binary64 and integer
-inputs for the loads.
+inputs for the loads; and the arithmetic and comparisons against the
+specification (`checkArith`).
 -/
 namespace X86FloatTest
 namespace X87Fast
@@ -101,6 +102,190 @@ def ints : Array Int := Id.run do
     out := out.push (if b &&& 1 == 1 then -n else n)
   return out
 
+/-! ### The arithmetic (milestone 20c) against the specification
+
+The specification of each operation is spelled out here from its parts
+(`arith2`, `Spec.sqrt`, `Spec.fma`, `Spec.compare`), which carry no hooks,
+so these calls run the specification's own definitions. -/
+
+def specArith (op : ArithOp) (rm : RoundingMode) (x y : Operand) : F80 × Status :=
+  match op with
+  | .add => arith2 (Spec.add x87Policy fmt rm) (· + ·) x y
+  | .sub => arith2 (Spec.sub x87Policy fmt rm) (· - ·) x y
+  | .subr => arith2 (Spec.sub x87Policy fmt rm) (· - ·) y x
+  | .mul => arith2 (Spec.mul x87Policy fmt rm) (· * ·) x y
+  | .div => arith2 (Spec.div x87Policy fmt rm) (· / ·) x y
+  | .divr => arith2 (Spec.div x87Policy fmt rm) (· / ·) y x
+
+def specSqrt (rm : RoundingMode) (x : Operand) : F80 × Status :=
+  match x with
+  | some (a, d) =>
+    let r := Spec.sqrt x87Policy fmt rm a
+    let fl := markDE d [a] r.2
+    let c1 := fl.precision && decide ((decode a).rat < (decode r.1).rat * (decode r.1).rat)
+    (ofCanon r.1, { flags := fl, c1 := c1 })
+  | none => unsupportedResult
+
+def specFma (rm : RoundingMode) (x y z : F80) : F80 × Status :=
+  match x.operand, y.operand, z.operand with
+  | some (a, da), some (b, db), some (c, dc) =>
+    let r := Spec.fma x87Policy fmt rm a b c
+    let fl := markDE (da || db || dc) [a, b, c] r.2
+    let c1 := roundedUp ((decode a).rat * (decode b).rat + (decode c).rat) (decode r.1) fl
+    (ofCanon r.1, { flags := fl, c1 := c1 })
+  | _, _, _ => unsupportedResult
+
+def specCompare (signaling : Bool) (x y : Operand) : Spec.Cmp × Flags :=
+  match x, y with
+  | some (a, da), some (b, db) =>
+    let r := Spec.compare x87Policy fmt signaling a b
+    (r.1, markDE (da || db) [a, b] r.2)
+  | _, _ => (.unordered, { invalid := true })
+
+def ops : List ArithOp := [.add, .sub, .subr, .mul, .div, .divr]
+
+/-- Operand pairs: random encodings of every class, and normals of nearby
+exponents (cancellation, carries, quotients near 1). -/
+def pairs80 : Array (F80 × F80) := Id.run do
+  let mut out := #[]
+  let mut g := Rng.ofSeed 0x2020
+  for _ in [0:600] do
+    let (a, g1) := g.next
+    let (b, g2) := g1.next
+    g := g2
+    out := out.push (inputs80[a.toNat % inputs80.size]!, inputs80[b.toNat % inputs80.size]!)
+  for _ in [0:600] do
+    let (a, g1) := g.next
+    let (b, g2) := g1.next
+    let (c, g3) := g2.next
+    g := g3
+    let e := 0x3FC0 + c.toNat % 0x80
+    let d := (c.toNat / 0x100) % 70
+    let s1 := if c &&& 1 == 1 then 0x8000 else 0
+    let s2 := if c &&& 2 == 2 then 0x8000 else 0
+    -- the second significand near the first now and then
+    let mb := if c &&& 4 == 4 then (a.toNat ^^^ (b.toNat % 2 ^ (c.toNat / 0x10000 % 64))) else b.toNat
+    out := out.push (x80 (s1 + e) (a.toNat ||| 2 ^ 63), x80 (s2 + e - d % 3 + d / 3 % 2) (mb ||| 2 ^ 63))
+  -- the exponent range edges: overflow and underflow
+  for _ in [0:200] do
+    let (a, g1) := g.next
+    let (b, g2) := g1.next
+    let (c, g3) := g2.next
+    g := g3
+    let e1 := if c &&& 1 == 1 then 0x7FFE - c.toNat / 4 % 8 else 1 + c.toNat / 4 % 8
+    let e2 := if c &&& 2 == 2 then 0x3FFF + c.toNat / 64 % 4 else 0x3FFF - c.toNat / 64 % 4
+    out := out.push (x80 e1 (a.toNat ||| 2 ^ 63), x80 e2 (b.toNat ||| 2 ^ 63))
+  return out
+
+/-- Triples for `fma`: random encodings, and normals whose addend lies at
+every offset from the product, its negated product among them. -/
+def triples80 : Array (F80 × F80 × F80) := Id.run do
+  let mut out := #[]
+  let mut g := Rng.ofSeed 0xF3A
+  for _ in [0:300] do
+    let (a, g1) := g.next
+    let (b, g2) := g1.next
+    let (c, g3) := g2.next
+    g := g3
+    out := out.push (inputs80[a.toNat % inputs80.size]!, inputs80[b.toNat % inputs80.size]!,
+      inputs80[c.toNat % inputs80.size]!)
+  for i in [0:900] do
+    let (a, g1) := g.next
+    let (b, g2) := g1.next
+    let (c, g3) := g2.next
+    let (d, g4) := g3.next
+    g := g4
+    let e1 := 0x3FF0 + c.toNat % 0x20
+    let e2 := 0x3FF0 + (c.toNat / 0x20) % 0x20
+    -- the addend's quantum is `t` above the product's: t from -140 to 140
+    let t : Int := (i % 281 : Nat) - 140
+    let e3 : Int := (e1 : Int) + e2 - 16383 + t - 63 + (if c &&& 0x8000 != 0 then 1 else 0)
+    let s := fun (k : UInt64) => if c &&& k != 0 then 0x8000 else 0
+    let x := x80 (s 1 + e1) (a.toNat ||| 2 ^ 63)
+    let y := x80 (s 2 + e2) (b.toNat ||| 2 ^ 63)
+    let z := if i % 7 == 0 then (X87.arithReg .mul .nearestEven x y).1 ^^^ 0x80000000000000000000
+      else x80 (s 4 + e3.toNat) (d.toNat ||| 2 ^ 63)
+    out := out.push (x, y, z)
+  return out
+
+def checkArith (maxReport : Nat) : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut fails := 0
+  let fail (name : String) (fails : Nat) : IO Unit := do
+    if fails < maxReport then IO.println s!"FAIL x87-fast {name}"
+  for (x, y) in pairs80 do
+    let h := s!"{x.toNat} {y.toNat}"
+    for rm in modes do
+      for op in ops do
+        checked := checked + 2
+        if arithReg op rm x y != specArith op rm x.operand y.operand then
+          fail s!"arithReg {repr op} {repr rm} {h}" fails; fails := fails + 1
+        if arith op rm x.operand y.operand != specArith op rm x.operand y.operand then
+          fail s!"arith {repr op} {repr rm} {h}" fails; fails := fails + 1
+      checked := checked + 4
+      if add rm x.operand y.operand != specArith .add rm x.operand y.operand then
+        fail s!"add {repr rm} {h}" fails; fails := fails + 1
+      if sub rm x.operand y.operand != specArith .sub rm x.operand y.operand then
+        fail s!"sub {repr rm} {h}" fails; fails := fails + 1
+      if mul rm x.operand y.operand != specArith .mul rm x.operand y.operand then
+        fail s!"mul {repr rm} {h}" fails; fails := fails + 1
+      if div rm x.operand y.operand != specArith .div rm x.operand y.operand then
+        fail s!"div {repr rm} {h}" fails; fails := fails + 1
+    for sig in [false, true] do
+      checked := checked + 1
+      if compare sig x.operand y.operand != specCompare sig x.operand y.operand then
+        fail s!"compare {sig} {h}" fails; fails := fails + 1
+    let ce := specCompare true x.operand y.operand
+    let cq := specCompare false x.operand y.operand
+    checked := checked + 4
+    if fcom x y != cmpOutcome cmpCodes ce then fail s!"fcom {h}" fails; fails := fails + 1
+    if fucom x y != cmpOutcome cmpCodes cq then fail s!"fucom {h}" fails; fails := fails + 1
+    if fcomi x y != cmpOutcome cmpZPC ce then fail s!"fcomi {h}" fails; fails := fails + 1
+    if fucomi x y != cmpOutcome cmpZPC cq then fail s!"fucomi {h}" fails; fails := fails + 1
+    for p in [CmpPred.eq, .lt, .le, .gt, .unordered, .ne] do
+      for sig in [false, true] do
+        checked := checked + 1
+        let r := specCompare (p.signals sig) x.operand y.operand
+        if cmpPredWith sig p x y != (p.holds r.1, r.2) then
+          fail s!"cmpPredWith {sig} {h}" fails; fails := fails + 1
+  for x in inputs80 do
+    for rm in modes do
+      checked := checked + 2
+      if fsqrt rm x != specSqrt rm x.operand then fail s!"fsqrt {repr rm} {x.toNat}" fails; fails := fails + 1
+      if sqrt rm x.operand != specSqrt rm x.operand then fail s!"sqrt {repr rm} {x.toNat}" fails; fails := fails + 1
+    checked := checked + 1
+    if ftst x != cmpOutcome cmpCodes (specCompare true x.operand (some (Spec.zero fmt false, false))) then
+      fail s!"ftst {x.toNat}" fails; fails := fails + 1
+  for ((x, y), i) in pairs80.zipIdx do
+    let m64 := inputs64[i % inputs64.size]!
+    let m32 := inputs32[i % inputs32.size]!
+    let n := ints[i % ints.size]!
+    for rm in [RoundingMode.nearestEven, .down] do
+      for op in ops do
+        checked := checked + 4
+        if arithM64 op rm x m64 != specArith op rm x.operand (mem64 m64) then
+          fail s!"arithM64 {repr op} {repr rm} {x.toNat} {m64.toNat}" fails; fails := fails + 1
+        if arithM32 op rm x m32 != specArith op rm x.operand (mem32 m32) then
+          fail s!"arithM32 {repr op} {repr rm} {x.toNat} {m32.toNat}" fails; fails := fails + 1
+        let n16 := BitVec.ofInt 16 n
+        let n32 := BitVec.ofInt 32 n
+        if arithInt op rm 16 x n16 != specArith op rm x.operand (memInt 16 n16) then
+          fail s!"arithInt 16 {repr op} {repr rm} {x.toNat} {n}" fails; fails := fails + 1
+        if arithInt op rm 32 x n32 != specArith op rm x.operand (memInt 32 n32) then
+          fail s!"arithInt 32 {repr op} {repr rm} {x.toNat} {n}" fails; fails := fails + 1
+    checked := checked + 2
+    if fcomM64 x m64 != cmpOutcome cmpCodes (specCompare true x.operand (mem64 m64)) then
+      fail s!"fcomM64 {x.toNat} {m64.toNat}" fails; fails := fails + 1
+    if fcomM32 x m32 != cmpOutcome cmpCodes (specCompare true x.operand (mem32 m32)) then
+      fail s!"fcomM32 {x.toNat} {m32.toNat}" fails; fails := fails + 1
+    let _ := y
+  for (x, y, z) in triples80 do
+    for rm in modes do
+      checked := checked + 1
+      if fma rm x y z != specFma rm x y z then
+        fail s!"fma {repr rm} {x.toNat} {y.toNat} {z.toNat}" fails; fails := fails + 1
+  return (checked, fails)
+
 /-- Block `x87-fast`: (checked, failures). -/
 def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
   let mut checked := 0
@@ -155,6 +340,9 @@ def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
       let b := BitVec.ofInt 128 n
       if ofInt128 rm b != Ref.ofInt128 rm b then fail s!"ofInt128 {repr rm} {n}" fails; fails := fails + 1
       if ofUInt128 rm b != Ref.ofUInt128 rm b then fail s!"ofUInt128 {repr rm} {n}" fails; fails := fails + 1
+  let (c2, f2) ← checkArith (maxReport - min maxReport fails)
+  checked := checked + c2
+  fails := fails + f2
   IO.println s!"x87-fast: {checked} checks, {fails} failures"
   return (checked, fails)
 
