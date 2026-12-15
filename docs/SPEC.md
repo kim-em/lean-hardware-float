@@ -2432,3 +2432,33 @@ Proofs about `fstTo`, `fist`, `toInt?` and `toIntRound?` should therefore
 rewrite with `fstTo_eq_fstOp`, `fist_eq_fistOp`, `toInt?_eq_toIntOp` or
 `toIntRound?_eq_toIntRoundOp`. These state each operation over the operand
 value, and each holds by `rfl`. Then generalise `x.operand`.
+
+## 24. x87 extended: literals and printing — `X86Float/X87/Literal.lean`, `X86Float/X87/Print.lean`
+
+### Literals
+
+C's `long double` constants on x86-64 are the constants with an `l`/`L`
+suffix, at the x87 format. `parseCFloatL` and `parseSignedL` accept every
+C11 suffix and return `CType.longDouble` for `l`/`L`
+(`parseCFloatL_ok_iff`, `parseSignedL_ok_iff`). The `double`/`float`
+parsers and entry points are unchanged and still give
+`ParseError.longDouble` on an `l`/`L` suffix.
+
+| Lean | Rule |
+|---|---|
+| `X87.ofCLiteralWith? rm s` | `parseCFloatL`, then, for an `l`/`L` constant, `Literal.toBits Format.x87 rm`: one correct rounding of the exact value to the x87 format, never through binary64, with the five IEEE flags of §2–3 (tininess after rounding). The result is the canonical 80-bit encoding (`ofCanon`), so `J` is 1 exactly for a nonzero normal result. A constant with another suffix gives `ParseError.wrongType .longDouble ty`. |
+| `X87.ofCLiteral? s` | `ofCLiteralWith? .nearestEven s`. |
+| `X87.ofSignedLiteral? s` | `parseSignedL`, then nearest-even rounding of the magnitude, then a leading `-` flips the sign bit (C's unary minus). |
+
+This is `strtold`'s rounding of the constant without its suffix, in every
+rounding mode. The result type is `F80 × Flags`: `C1` has no meaning for a
+translation-time constant.
+
+**Implementation.** Compiled code runs `ofCLiteralWithImpl?` and
+`ofSignedLiteralImpl?` (`ofCLiteralWith?_eq_impl`,
+`ofSignedLiteral?_eq_impl`): the digit-list parsers `parseCFloatDsL` and
+`parseSignedDsL` (`parseCFloatL_eq_ds`, `parseSignedL_eq_ds`) and the
+bounded conversion `LitConv.DLit.toBits` of §9, at `Format.x87`. Only the
+digits that can affect the rounding are read into an integer, and a
+written exponent far outside the range gives the overflow or tiny result
+without building `10^e`. There is no Clinger fast path at this format.
