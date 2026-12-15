@@ -392,7 +392,7 @@ theorem convertEval_permitted {src dst : Format} (hsrc : src.WF) (hdst : dst.WF)
   have hR := aarch64Policy_sameRounding { env with fz16 := false } h rfl hahp
   have hm := mode_rn hrm
   refine IEEEFloat.C.convertPermitted_of_agree ?_ (fun e => absurd e hne) (fun _ _ => ?_)
-  · exact convert_isSNaN hdst { env with fz16 := false } hahp _ a
+  · exact fun _ _ => convert_isSNaN hdst { env with fz16 := false } hahp _ a
   · show Agree (IEEEFloat.Spec.convert (fcvtPolicy env) env.mode src dst a).1 _
     rw [hm]
     exact IEEEFloat.C.convert_agree hR hsrc hdst .nearestEven a
@@ -471,7 +471,7 @@ theorem convertEval_permitted_widen (env : Env) (h : env.fz = false) (a : Bits F
   unfold convertEval
   rw [fcvt_ahp (by decide) (by decide)]
   refine IEEEFloat.C.convertPermitted_of_agree ?_ (fun e => absurd e (by decide)) (fun _ _ => ?_)
-  · exact convert_isSNaN hdst { env with fz16 := false, ahp := false } rfl _ a
+  · exact fun _ _ => convert_isSNaN hdst { env with fz16 := false, ahp := false } rfl _ a
   · show Agree (IEEEFloat.Spec.convert (fcvtPolicy { env with ahp := false })
       ({ env with ahp := false } : Env).mode _ _ a).1 _
     have := IEEEFloat.C.convert_agree hR hsrc hdst ({ env with ahp := false } : Env).mode a

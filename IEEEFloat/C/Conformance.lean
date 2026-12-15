@@ -102,7 +102,7 @@ theorem fmaPermitted_of_agree {e : Bits f} {x y z : Bits f} (hs : e.isSNaN = fal
     exact QuietRel.of_agree' (QuietRel.of_not_isSNaN hs) (ha (Bool.eq_false_iff.mpr h))
 
 theorem convertPermitted_of_agree {src dst : Format} {a : Bits src} {e : Bits dst}
-    (hs : e.isSNaN = false) (hself : ∀ h : src = dst, e = h ▸ a)
+    (hs : src ≠ dst → a.isSNaN = false → e.isSNaN = false) (hself : ∀ h : src = dst, e = h ▸ a)
     (ha : src ≠ dst → a.isSNaN = false → Agree e (convertRef src dst a)) :
     ConvertPermitted src dst a e := by
   unfold ConvertPermitted ConvertPermittedBy
@@ -112,7 +112,8 @@ theorem convertPermitted_of_agree {src dst : Format} {a : Bits src} {e : Bits ds
   split
   · trivial
   rename_i h1
-  exact QuietRel.of_agree' (QuietRel.of_not_isSNaN hs) (ha hne (by simpa using h1))
+  have h1' : a.isSNaN = false := by simpa using h1
+  exact QuietRel.of_agree' (QuietRel.of_not_isSNaN (hs hne h1')) (ha hne h1')
 
 /-! ## The reference on NaN operands -/
 

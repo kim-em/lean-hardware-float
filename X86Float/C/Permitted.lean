@@ -26,11 +26,12 @@ definitions of `fmin`, `fmax` and `copysign`), never with the x86 result.
 This module proves that the x86 results are permitted.  The rules, in
 priority order (see the core module for the details):
 
-* **Signalling-NaN operands**: every result is permitted (C11 F.2.1).
-* **Same-format conversions** are the identity.
-* **`fmin`/`fmax` of two zeros of opposite signs**: either zero.
 * **`-x`, `fabs` and `copysign`** are exact sign-bit operations, NaNs
-  included.
+  included, signalling ones too.
+* **Same-format conversions** are the identity, for every operand.
+* **Signalling-NaN operands** of the other operations: every result is
+  permitted (C11 F.2.1).
+* **`fmin`/`fmax` of two zeros of opposite signs**: either zero.
 * **Otherwise** a NaN result must be a quiet NaN, with any sign and payload,
   and a non-NaN result is the reference result exactly; in particular, if
   exactly one operand of `fmin`/`fmax` is a (quiet) NaN, the result is
@@ -54,9 +55,11 @@ For each predicate:
   (`X86Float/Theory/NaNRel.lean`).  `eval_permitted` says the evaluation is
   permitted; it rests in addition on the x86 operations never producing a
   signalling NaN (`X86Float/Theory/QuietNaN.lean`).  `convertEval_permitted`
-  is for conversions between different formats: a same-format cast is the
-  identity (no instruction), permitted by `convertPermitted_self`, while
-  `Spec.convert f f` quiets a signalling NaN.
+  is for conversions between different formats and
+  `convertEval_permitted_self` for a same-format one of a non-signalling
+  operand.  A same-format cast of a signalling NaN is the identity (no
+  instruction), permitted by `convertPermitted_self`, while
+  `Spec.convert f f` quiets it.
 * `permitted_iff` makes the predicate explicit in terms of the x86 result.
   It and `convertEval_permitted`, `ConvertPermitted.congr` keep their
   pre-split explicit arguments; the well-formedness of the format, which
@@ -256,9 +259,18 @@ theorem fmaEval_permitted (hf : f.WF) (x y z : Bits f) :
 theorem convertEval_permitted (src dst : Format) (hdst : dst.WF) (hne : src ≠ dst) (a : Bits src)
     [hsrc : src.IsWF] :
     ConvertPermitted src dst a (convertEval src dst a) :=
-  IEEEFloat.C.convertPermitted_of_agree (Spec.convert_isSNaN src dst hdst .nearestEven a)
+  IEEEFloat.C.convertPermitted_of_agree (fun _ _ => Spec.convert_isSNaN src dst hdst .nearestEven a)
     (fun h => absurd h hne)
     (fun _ _ => convertEval_agree hsrc.wf hdst a)
+
+/-- A same-format `convertEval` of anything but a signalling NaN is permitted:
+it is the operand itself (`Spec.convert_self`).  On a signalling NaN it is
+not: `Spec.convert f f` quiets it, while C's same-format cast is the
+identity (C11 6.5.4p6; `convertPermitted_self`), so a same-format cast
+compiles to no instruction rather than to `convertEval`. -/
+theorem convertEval_permitted_self (hf : f.WF) (a : Bits f) (ha : a.isSNaN = false) :
+    ConvertPermitted f f a (convertEval f f a) :=
+  (IEEEFloat.C.convertPermitted_self_iff a _).2 (Spec.convert_self hf .nearestEven ha)
 
 /-! ## Explicit forms -/
 
@@ -676,6 +688,13 @@ example : ConvertPermitted Format.binary64 Format.binary64
     (0x7FF0000000000001 : Bits Format.binary64) 0x7FF0000000000001 := by decide
 example : ¬ ConvertPermitted Format.binary64 Format.binary64
     (0x7FF0000000000001 : Bits Format.binary64) 0x7FF8000000000001 := by decide
+-- `convertEval` (the instruction-level conversion) quiets it, so it is not
+-- a permitted same-format cast of a signalling NaN; of a quiet NaN it is.
+example : ¬ ConvertPermitted Format.binary64 Format.binary64 (0x7FF0000000000001 : Bits Format.binary64)
+    (convertEval Format.binary64 Format.binary64 0x7FF0000000000001) := by decide +kernel
+example : ConvertPermitted Format.binary64 Format.binary64 (0x7FF8000000000001 : Bits Format.binary64)
+    (convertEval Format.binary64 Format.binary64 0x7FF8000000000001) :=
+  convertEval_permitted_self Format.binary64_wf _ rfl
 
 /-! ## The contract is not the x86 result
 

@@ -1297,6 +1297,8 @@ underflow.
 At x86 (`X86Float/C/Permitted.lean`), `BinOp.eval`, `UnOp.eval`, `fmaEval`
 and `convertEval` are the x86 results; `eval_agree` proves them in
 agreement with the reference (`x86Policy_sameRounding`), `eval_permitted`
+(`convertEval_permitted` for distinct formats, `convertEval_permitted_self`
+for a same-format conversion of a non-signalling operand)
 and `Double/Single.x86_permitted` that they are permitted,
 `Double/Single.annexF_permitted` the same of `copysign`, `toInt32AnnexF`,
 `toInt64AnnexF`, `toUInt32AnnexF` and `toUInt64AnnexF`, and `permitted_iff`

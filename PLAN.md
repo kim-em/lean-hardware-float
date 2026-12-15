@@ -1283,9 +1283,11 @@ for example `fmin` directly as `fminnm` where that meets Annex F.
     unsupported encodings related to each other and to nothing else.
 - **Permitted results** (core, architecture-neutral). For each C
   operation, a predicate saying which result bits Annex F permits: a NaN
-  result may be any quiet NaN; sign-bit operations are exact; an exact tie
-  in `fmin`/`fmax` may return either zero; a signalling-NaN operand
-  permits any result (F.2.1). Each architecture proves that its C view
+  result may be any quiet NaN; sign-bit operations (`-x`, `fabs`,
+  `copysign`) and same-format conversions are exact, signalling NaNs
+  included; an exact tie in `fmin`/`fmax` may return either
+  zero; for every other operation a signalling-NaN operand permits any
+  result (F.2.1). Each architecture proves that its C view
   operations, and the instruction sequences that implement them, give
   permitted results in the C view's supported environment (the default
   one). Raw instructions are not required to: `minsd(1, qNaN)` forwards
