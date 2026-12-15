@@ -6,6 +6,9 @@ module
 
 public import X86Float.X87.Arith
 public import X86Float.Theory.Env
+-- the `@[csimp]` hooks, so that the wrappers below compile to the fast operations
+public import X86Float.X87.Csimp
+public import X86Float.X87.CsimpArith
 
 open IEEEFloat
 
@@ -92,7 +95,7 @@ def allMasked (m : Flags) : Bool :=
 
 /-- The control words part 20c specifies: precision control extended and
 every exception masked. -/
-def inScope (cw : BitVec 16) : Bool := pcOf cw == .extended && allMasked (masksOf cw)
+@[inline] def inScope (cw : BitVec 16) : Bool := pcOf cw == .extended && allMasked (masksOf cw)
 
 /-- The rounding control as two bits: `RC = 11` is bit 10 and bit 11. -/
 def rcOfBits (b10 b11 : Bool) : RoundingMode :=
@@ -143,10 +146,10 @@ namespace Env
 def default : Env := {}
 
 /-- The rounding mode of the control word. -/
-def mode (env : Env) : RoundingMode := rcMode env.cw
+@[inline] def mode (env : Env) : RoundingMode := rcMode env.cw
 
 /-- Is the control word in part 20c's scope (`inScope`)? -/
-def inScope (env : Env) : Bool := X87.inScope env.cw
+@[inline] def inScope (env : Env) : Bool := X87.inScope env.cw
 
 /-- `fldcw`: load a control word. -/
 def fldcw (env : Env) (cw : BitVec 16) : Env := { env with cw := cw }
@@ -155,7 +158,7 @@ def fldcw (env : Env) (cw : BitVec 16) : Env := { env with cw := cw }
 def fnstcw (env : Env) : BitVec 16 := env.cw
 
 /-- Record an operation's status: accumulate the flags, write `C1`. -/
-def record (env : Env) (st : Status) : Env :=
+@[inline] def record (env : Env) (st : Status) : Env :=
   { env with sw := { env.sw with flags := env.sw.flags ||| st.flags, c1 := st.c1 } }
 
 /-- Record a comparison's outcome: accumulate the flags, write `C1`, and
@@ -180,7 +183,7 @@ def writeFxam (env : Env) (r : FxamClass × Bool) : Env :=
 /-- Run a masked operation (given its rounding mode) in the environment:
 in scope, its result in the control word's rounding mode, with its status
 recorded; `none` (part 20d) otherwise. -/
-def run {α : Type} (env : Env) (op : RoundingMode → α × Status) : Option (α × Env) :=
+@[inline] def run {α : Type} (env : Env) (op : RoundingMode → α × Status) : Option (α × Env) :=
   if env.inScope then
     let r := op env.mode
     some (r.1, env.record r.2)
@@ -188,7 +191,7 @@ def run {α : Type} (env : Env) (op : RoundingMode → α × Status) : Option (�
 
 /-- Run a comparison: in scope, its codes update (for `fcomi`/`fucomi`) and
 the recorded outcome. -/
-def runCmp (env : Env) (cc : Bool) (o : CmpOutcome) :
+@[inline] def runCmp (env : Env) (cc : Bool) (o : CmpOutcome) :
     Option (Option (Bool × Bool × Bool) × Env) :=
   if env.inScope then some (o.codes, env.recordCmp cc o) else none
 

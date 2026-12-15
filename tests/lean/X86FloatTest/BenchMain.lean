@@ -234,6 +234,21 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   let n64 : Array (BitVec 64) := w2.map fun x => (X87.fst64 rm x).1
   benchX "x87 fadd m64 rn" n (wide.zip n64) fun (x, m) => let r := X87.arithM64 .add rm x m; u80 r.1 ^^^ stN r.2
   benchX "x87 fma rn" n triples fun ((x, y), z) => let r := X87.fma rm x y z; u80 r.1 ^^^ stN r.2
+  -- the environment wrappers (default control word) and the C view
+  let env := X87.Env.default
+  let eN (r : Option (X87.F80 × X87.Env)) : UInt64 := match r with
+    | some (v, e) => u80 v ^^^ (X86Float.Flags.toNat e.sw.flags).toUInt64
+    | none => 0
+  benchX "x87 env fadd" n pairs fun (x, y) => eN (X87.arithRegEnv env .add x y)
+  benchX "x87 env fmul" n pairs fun (x, y) => eN (X87.arithRegEnv env .mul x y)
+  benchX "x87 env fdiv" n pairs fun (x, y) => eN (X87.arithRegEnv env .div x y)
+  benchX "x87 env fsqrt" n pos fun x => eN (X87.fsqrtEnv env x)
+  benchX "x87 env fma" n triples fun ((x, y), z) => eN (X87.fmaEnv env x y z)
+  benchX "C long double add" n pairs fun (x, y) => u80 (C.LongDouble.add x y)
+  benchX "C long double mul" n pairs fun (x, y) => u80 (C.LongDouble.mul x y)
+  benchX "C long double div" n pairs fun (x, y) => u80 (C.LongDouble.div x y)
+  benchX "C long double sqrt" n pos fun x => u80 (C.LongDouble.sqrt x)
+  benchX "C long double fma" n triples fun ((x, y), z) => u80 (C.LongDouble.fma x y z)
   -- the hardware diff's random operands (every class, exponents near each
   -- other and near the ends of the range): add, sub, mul, div and sqrt in
   -- turn, and glibc `fmal`'s triples
@@ -269,9 +284,13 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 ref fld64" (n / 20) b64 fun a => let r := X87.Ref.fld64 a; u80 r.1 ^^^ stN r.2
 
 /-- The x87 operations with a hard throughput target (PLAN.md): the fast
-path on normal registers. -/
+path on normal registers, directly, through the environment wrappers and
+through the C view. -/
 def x87Floor : List String :=
-  ["x87 fadd rn", "x87 fmul rn", "x87 fdiv rn", "x87 fsqrt rn", "x87 fma rn"]
+  ["x87 fadd rn", "x87 fmul rn", "x87 fdiv rn", "x87 fsqrt rn", "x87 fma rn",
+   "x87 env fadd", "x87 env fmul", "x87 env fdiv", "x87 env fsqrt", "x87 env fma",
+   "C long double add", "C long double mul", "C long double div", "C long double sqrt",
+   "C long double fma"]
 
 /-- `--floor <ops/s>`: each of `x87Floor` must reach `floor` ops/s. -/
 def checkFloor (floor : Nat) : IO UInt32 := do

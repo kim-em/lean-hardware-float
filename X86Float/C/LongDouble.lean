@@ -356,6 +356,54 @@ theorem toInt32AnnexF_eq_fisttp (x : T) :
 theorem toInt64AnnexF_eq_fisttp (x : T) :
     toInt64AnnexF x = ((fisttp 64 x).1, (fisttp 64 x).2.flags) := toIntAnnexFOp_eq 64 x
 
+/-! ## The compiled operations
+
+The arithmetic and the stores above are written over the specification;
+these `@[csimp]` hooks compile them as the x87 instructions they equal,
+whose own hooks (visible here through `X86Float.X87.Env`) run the fast
+kernels. -/
+
+/-- The value of a result (`.1`, behind a definition, so that the kernel
+compares the compiled forms below without evaluating the operation). -/
+def valOf {α : Type} (p : α × Status) : α := p.1
+/-- The value and flags of a result. -/
+def valFlags {α : Type} (p : α × Status) : α × Flags := (p.1, p.2.flags)
+
+theorem valOf_eq {α : Type} (p : α × Status) : valOf p = p.1 := rfl
+theorem valFlags_eq {α : Type} (p : α × Status) : valFlags p = (p.1, p.2.flags) := rfl
+
+def addFast (x y : T) : T := valOf (arithReg .add .nearestEven x y)
+def subFast (x y : T) : T := valOf (arithReg .sub .nearestEven x y)
+def mulFast (x y : T) : T := valOf (arithReg .mul .nearestEven x y)
+def divFast (x y : T) : T := valOf (arithReg .div .nearestEven x y)
+def sqrtFast (x : T) : T := valOf (fsqrt .nearestEven x)
+def fmaFast (x y z : T) : T := valOf (X87.fma .nearestEven x y z)
+def toFloatFast (x : T) : BitVec 32 := valOf (fst32 .nearestEven x)
+def toDoubleFast (x : T) : BitVec 64 := valOf (fst64 .nearestEven x)
+def toInt32AnnexFFast (x : T) : BitVec 32 × Flags := valFlags (fisttp 32 x)
+def toInt64AnnexFFast (x : T) : BitVec 64 × Flags := valFlags (fisttp 64 x)
+
+@[csimp] theorem add_eq_addFast : @add = @addFast := funext fun x => funext fun y => by
+  rw [add_eq_fadd, show addFast x y = valOf (arithReg .add .nearestEven x y) from rfl, valOf_eq]
+@[csimp] theorem sub_eq_subFast : @sub = @subFast := funext fun x => funext fun y => by
+  rw [sub_eq_fsub, show subFast x y = valOf (arithReg .sub .nearestEven x y) from rfl, valOf_eq]
+@[csimp] theorem mul_eq_mulFast : @mul = @mulFast := funext fun x => funext fun y => by
+  rw [mul_eq_fmul, show mulFast x y = valOf (arithReg .mul .nearestEven x y) from rfl, valOf_eq]
+@[csimp] theorem div_eq_divFast : @div = @divFast := funext fun x => funext fun y => by
+  rw [div_eq_fdiv, show divFast x y = valOf (arithReg .div .nearestEven x y) from rfl, valOf_eq]
+@[csimp] theorem sqrt_eq_sqrtFast : @sqrt = @sqrtFast := funext fun x => by
+  rw [sqrt_eq_fsqrt, show sqrtFast x = valOf (fsqrt .nearestEven x) from rfl, valOf_eq]
+@[csimp] theorem fma_eq_fmaFast : @fma = @fmaFast := funext fun x => funext fun y => funext fun z => by
+  rw [fma_eq_x87, show fmaFast x y z = valOf (X87.fma .nearestEven x y z) from rfl, valOf_eq]
+@[csimp] theorem toFloat_eq_toFloatFast : @toFloat = @toFloatFast := funext fun x => by
+  rw [toFloat_eq_fst32, show toFloatFast x = valOf (fst32 .nearestEven x) from rfl, valOf_eq]
+@[csimp] theorem toDouble_eq_toDoubleFast : @toDouble = @toDoubleFast := funext fun x => by
+  rw [toDouble_eq_fst64, show toDoubleFast x = valOf (fst64 .nearestEven x) from rfl, valOf_eq]
+@[csimp] theorem toInt32AnnexF_eq_fast : @toInt32AnnexF = @toInt32AnnexFFast := funext fun x => by
+  rw [toInt32AnnexF_eq_fisttp, show toInt32AnnexFFast x = valFlags (fisttp 32 x) from rfl, valFlags_eq]
+@[csimp] theorem toInt64AnnexF_eq_fast : @toInt64AnnexF = @toInt64AnnexFFast := funext fun x => by
+  rw [toInt64AnnexF_eq_fisttp, show toInt64AnnexFFast x = valFlags (fisttp 64 x) from rfl, valFlags_eq]
+
 end LongDouble
 end C
 end X86Float
