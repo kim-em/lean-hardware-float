@@ -21,6 +21,9 @@ compiled with `ofDecimalImpl` would pass the routing check and still be slow
 The x87 shortest printer `X87.toShortestDecimal` is compiled as
 `X87.toShortestDecimalImpl`, whose code calls the natural-number search
 `shortestCoreFast` and never the rational `shortestCore` (milestone 20b).
+The walk records that `shortestCoreFast` is reached and goes on into its
+callees, so a fallback to `shortestCore` (or the rational `searchK` and
+`candAt`) inside the fast search is caught as well.
 -/
 
 open Lean
@@ -72,7 +75,8 @@ unsafe def main : IO UInt32 := do
       irBad := irBad + 1
       IO.println s!"compiled {root}: IR found {!missing}, calls ofDecimalFast {reachesFast}, calls ofDecimalImpl directly {reachesSlow}"
   IO.println s!"x86 string parsers compiled through ofDecimalFast: {parsers.length - irBad} of {parsers.length}"
-  -- the x87 shortest printer: shortestCoreFast, never shortestCore
+  -- the x87 shortest printer: shortestCoreFast, never shortestCore, also
+  -- not below shortestCoreFast
   let mut seen : NameSet := {}
   let mut todo := [`X86Float.X87.toShortestDecimalImpl]
   let mut fastX := false
@@ -82,8 +86,15 @@ unsafe def main : IO UInt32 := do
     todo := todo.tail!
     if seen.contains n then continue
     seen := seen.insert n
-    if (`IEEEFloat.Literal.shortestCoreFast).isPrefixOf n then fastX := true; continue
-    if n == `IEEEFloat.Literal.shortestCore || (`IEEEFloat.Literal.searchK).isPrefixOf n then
+    if (`IEEEFloat.Literal.shortestCoreFast).isPrefixOf n then fastX := true
+    -- the rational search and its auxiliaries; a closed term (a constant
+    -- the compiler shared, such as the `Int` zero `shortestCore._closed_0`
+    -- that `decExpChars` uses) is not a call, and its body is walked
+    let closed := match n with
+      | .str _ c => c.startsWith "_closed"
+      | _ => false
+    if !closed && [`IEEEFloat.Literal.shortestCore, `IEEEFloat.Literal.searchK,
+        `IEEEFloat.Literal.candAt].any (·.isPrefixOf n) then
       slowX := true; continue
     match IR.findEnvDecl envIR n with
     | some d => todo := (IR.collectUsedDecls envIR [d]).toList.filter (· != n) ++ todo
