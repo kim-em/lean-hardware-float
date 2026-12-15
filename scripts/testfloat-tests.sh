@@ -7,8 +7,9 @@
 #  nightly: level 2 (much larger sweeps), about 2000000 sampled cases per
 #           function and mode; mulAdd (level 2 has over 10^10 cases) gets
 #           a complete level-1 sweep instead.
-# Each mode runs the x86-64 forms (tininess after rounding), then the A64
-# forms (`--arch a64`, tininess before rounding) for the specification and
+# Each mode runs the x86-64 forms (tininess after rounding), which include
+# the x87 extF80 conversions (complete sweeps at both levels: they are
+# small), then the A64 forms (`--arch a64`, tininess before rounding) for the specification and
 # for the reference implementation (`--model ref`).
 set -euo pipefail
 cd "$(dirname "$0")/.."

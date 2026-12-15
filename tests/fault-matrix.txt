@@ -40,6 +40,9 @@ sweep-ref | ulp flag zerosign | .lake/build/bin/sweep --op sqrtsd --model ref --
 # (fma is left out for time; it is covered by the unfaulted run).
 tiny-spec | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only add,sub,mul,div,sqrt,min,max,ucomi,comi,unordered,neg,abs,ofInt,toInt,cvtt,convert,examples
 testfloat | swap ulp flag zerosign | .lake/build/bin/testfloat --modes near_even --sample 2000 --quiet
+# The x87 conversions (extF80, milestone 20a) against TestFloat, in the four x87
+# rounding modes: one full level-1 sweep each.  All are unary, so no `swap`.
+testfloat-x87 | ulp flag zerosign | .lake/build/bin/testfloat --funcs f32_to_extF80,f64_to_extF80,extF80_to_f32,extF80_to_f64,i32_to_extF80,i64_to_extF80,ui32_to_extF80,ui64_to_extF80,extF80_to_i32,extF80_to_i64,extF80_to_ui32,extF80_to_ui64 --quiet
 refcheck-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
 refcheck-floatlib | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
 refcheck-a64-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
@@ -94,6 +97,10 @@ core-float | swap ulp zerosign | .lake/build/bin/unittests --quiet --max-report 
 # Decoding on core's `unpack` (milestone 19) against the frozen field reading,
 # `encode` and core's `pack`/`unpack` (lake test block `core-types`).
 core-types | nan ulp zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only core-types
+# The explicit-integer-bit encodings (milestone 20a) and the x87-style
+# conversions on tiny formats against a field reading and a rational oracle
+# (lake test block `x87-tiny`); the conversions are unary, so no `swap`.
+x87-tiny | ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only x87-tiny
 # The native path (milestone 18) against the integer implementation (lake test
 # block `native`): `native` flips the lowest bit of each result of the native
 # branch (a result that is not a NaN), on every public entry point.
