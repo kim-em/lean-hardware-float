@@ -123,6 +123,14 @@ name = "halftest"
 root = "X86FloatTest.HalfMain"
 srcDir = "tests/lean"
 
+# x87 hardware differential testing against tests/hw/x87 (the x87 driver):
+# the milestone 20a loads, stores and integer conversions, and the
+# exhaustive fld m32fp and fild m32int sweeps (`x87hwdiff sweep`).
+[[lean_exe]]
+name = "x87hwdiff"
+root = "X86FloatTest.X87HwDiffMain"
+srcDir = "tests/lean"
+
 # AArch64 hardware differential testing against tests/hw/a64 (the A64
 # driver; needs an AArch64 Linux host).
 [[lean_exe]]

@@ -69,7 +69,7 @@ jobs:
       - name: Generated AArch64 FastAPI and @[csimp] hooks are current
         run: python3 scripts/gen-a64-ref-api.py --check
       - name: Build test executables
-        run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64sweep a64bfcvt
+        run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64sweep a64bfcvt x87hwdiff
       - name: a64hwdiff coverage rules against a stand-in driver
         run: ./scripts/a64hwdiff-fixture-test.sh
       - name: a64sweep and a64-sweep-tests.sh rules against a stand-in driver
@@ -214,6 +214,13 @@ jobs:
           ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast hw-native sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
       - name: Fault injection (consumer sequences)
         run: ./scripts/fault-injection.sh seqdiff
+      # x87 (milestone 20a): the x87 driver, tests/hw/x87, against X86Float.X87.
+      - name: Build x87 driver and harness
+        run: make -C tests/hw/x87 && lake build x87hwdiff
+      - name: x87 hardware differential tests (every op, each rounding control; 10^6 random inputs per op)
+        run: ./scripts/x87-hw-tests.sh ci
+      - name: Fault injection (x87 harness and sweep)
+        run: ./scripts/fault-injection.sh x87hw x87hw-random x87hw-late x87sweep-fld32-lo x87sweep-fld32-hi x87sweep-fild32
 
   hardware-a64:
     name: AArch64 hardware differential tests
