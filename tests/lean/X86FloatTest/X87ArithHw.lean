@@ -1,0 +1,634 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+import X86FloatTest.X87Hw
+
+/-!
+# x87 arithmetic and comparison harness: ops, model, inputs
+
+The milestone 20c ops of the x87 driver (`tests/hw/x87/arith.S`, the
+`<op2>` commands of `tests/hw/x87/driver.c`): every encoded form of `fadd`,
+`fsub`, `fsubr`, `fmul`, `fdiv` and `fdivr`, `fsqrt`, every comparison, the
+x87 consumer sequences, and glibc's `fmal` and `sqrtl`; the model of each
+in `X86Float.X87` (`X86Float/X87/Arith.lean`); the edge corpus and random
+inputs; the fault variants (PLAN.md, Testing 11).
+
+A reply is `R <r0> <r1> <sw> <rflags>`: the registers left on the stack
+after the instruction (raw 80-bit patterns, `ST(0)` first), the status word
+read at once after it, and for `fcomi`/`fucomi` RFLAGS.  The stubs preset
+`C3 C1 C0` to 1 before the instruction, so the model predicts every
+condition code the instruction must write.
+-/
+namespace X86FloatTest.X87Arith
+open IEEEFloat X86Float X86FloatTest.X87Hw
+
+/-! ## Expected and observed outcomes -/
+
+/-- What the model predicts.  `r0`, `r1`: the registers left (or a
+sequence's integer result), `none` when the op leaves none there. -/
+structure Expect where
+  r0 : Option Nat := none
+  r1 : Option Nat := none
+  flags : Nat := 0
+  c1 : Bool := false
+  /-- `C3 C2 C0`, compared when given. -/
+  codes : Option (Bool × Bool × Bool) := none
+  /-- `ZF PF CF`, compared when given (and then `OF SF AF` must be 0). -/
+  zpc : Option (Bool × Bool × Bool) := none
+  /-- The flags compared (status-word bits 0–5). -/
+  flagMask : Nat := 0x3F
+  /-- `C1` compared. -/
+  c1Check : Bool := true
+  /-- A NaN `r0` is matched by any NaN (the libm oracles: non-NaN result
+  bits only). -/
+  nanAny : Bool := false
+  /-- A note printed with a mismatch (the sequences' specification
+  function, when it disagrees with the composed instructions). -/
+  note : String := ""
+deriving Repr, Inhabited, BEq
+
+def b01 (b : Bool) : String := if b then "1" else "0"
+
+def optHex : Option Nat → String
+  | some x => hexN x
+  | none => "-"
+
+def Expect.render (e : Expect) : String :=
+  let codes := match e.codes with
+    | some (c3, c2, c0) => s!" C3C2C0={b01 c3}{b01 c2}{b01 c0}" | none => ""
+  let zpc := match e.zpc with
+    | some (z, p, c) => s!" ZPC={b01 z}{b01 p}{b01 c}" | none => ""
+  let mask := if e.flagMask == 0x3F then "" else s!" (flags mask {toHex e.flagMask})"
+  let c1 := if e.c1Check then s!" C1={b01 e.c1}" else ""
+  let note := if e.note == "" then "" else s!" [{e.note}]"
+  s!"{optHex e.r0} {optHex e.r1} flags={toHex e.flags}{mask}{c1}{codes}{zpc}{note}"
+
+/-- A hardware reply, or `err msg` (an infrastructure error). -/
+inductive HwOut where
+  | ok (r0 r1 : Option Nat) (sw : Nat) (rf : Option Nat)
+  | err (msg : String)
+deriving Repr, Inhabited, BEq
+
+def HwOut.render : HwOut → String
+  | .ok r0 r1 sw rf =>
+    let rfs := match rf with
+      | some f => s!" rflags={toHex f} (ZPC={b01 (bit f 6)}{b01 (bit f 2)}{b01 (bit f 0)} \
+          OF SF AF={b01 (bit f 11)}{b01 (bit f 7)}{b01 (bit f 4)})"
+      | none => ""
+    s!"{optHex r0} {optHex r1} sw={toHex sw 4} (flags={toHex (sw % 64)} C1={b01 (bit sw 9)} \
+      C3C2C0={b01 (bit sw 14)}{b01 (bit sw 10)}{b01 (bit sw 8)}){rfs}"
+  | .err m => s!"error {m}"
+
+def isNaN80 (x : Nat) : Bool := exp80 x == 32767 && jbit80 x && frac80 x != 0
+
+def agrees (e : Expect) : HwOut → Bool
+  | .ok r0 r1 sw rf =>
+    let r0ok := match e.r0, r0 with
+      | some x, some y => if e.nanAny && isNaN80 x then isNaN80 y else x == y
+      | none, none => true
+      | _, _ => false
+    let rfok := match e.zpc, rf with
+      | some (z, p, c), some f =>
+        bit f 6 == z && bit f 2 == p && bit f 0 == c && !bit f 11 && !bit f 7 && !bit f 4
+      | none, none => true
+      | _, _ => false
+    r0ok && r1 == e.r1 && rfok &&
+      (sw % 64) &&& e.flagMask == e.flags &&& e.flagMask && !bit sw 6 && !bit sw 7 &&
+      (!e.c1Check || bit sw 9 == e.c1) &&
+      match e.codes with
+      | some (c3, c2, c0) => bit sw 14 == c3 && bit sw 10 == c2 && bit sw 8 == c0
+      | none => true
+  | .err _ => false
+
+/-! ## Fault variants -/
+
+inductive Fault where
+  | none
+  /-- A finite nonzero computed result off by one in its last place. -/
+  | ulp
+  /-- A NaN result with another payload. -/
+  | nan
+  /-- The precision flag flipped. -/
+  | flag
+  /-- The sign of a zero result flipped. -/
+  | zeroSign
+  /-- The integer bit ignored: each 80-bit operand read with `J` as its
+  exponent implies (a pseudo-denormal is a denormal, an unnormal a normal,
+  a pseudo-infinity an infinity, a pseudo-NaN a NaN). -/
+  | jbit
+  /-- `C1` flipped. -/
+  | c1
+  /-- When both operands of the operation are NaNs of the same kind, the
+  first one (quieted) in place of the one with the larger significand. -/
+  | firstNaN
+  /-- The operands of the operation exchanged (`fsub` computed as `fsubr`,
+  a comparison's operands swapped). -/
+  | swap
+  /-- Not a model variant: the driver's `_late` stubs, which read the
+  status word after the first result store. -/
+  | late
+deriving DecidableEq, Repr, Inhabited
+
+def Fault.all : List Fault := [.ulp, .nan, .flag, .zeroSign, .jbit, .c1, .firstNaN, .swap, .late]
+
+def Fault.name : Fault → String
+  | .none => "none" | .ulp => "ulp" | .nan => "nan" | .flag => "flag" | .zeroSign => "zerosign"
+  | .jbit => "jbit" | .c1 => "c1" | .firstNaN => "firstnan" | .swap => "swap" | .late => "late"
+
+def Fault.ofString? (s : String) : Option Fault := (Fault.none :: Fault.all).find? (·.name == s)
+
+/-! ## The model -/
+
+def f80 (x : Nat) : X87.F80 := BitVec.ofNat 80 x
+
+/-- An 80-bit operand as the model reads it under fault `k`. -/
+def rd (k : Fault) (x : Nat) : X87.F80 := f80 (if k == .jbit then canonJ x else x)
+
+/-- The widened 80-bit pattern of an operand (for `firstNaN`): `none` for
+an unsupported one. -/
+def opBits (o : X87.Operand) : Option Nat := o.map fun (b, _) => (X87.ofCanon b).toNat
+
+/-- Is `x` a canonical signalling NaN? -/
+def isSNaN80 (x : Nat) : Bool := isNaN80 x && !bit x 62
+
+/-- `firstNaN`: the first NaN (quieted) when both operands are NaNs of the
+same kind. -/
+def firstNaNOf (x y : X87.Operand) : Option Nat :=
+  match opBits x, opBits y with
+  | some a, some b =>
+    if isNaN80 a && isNaN80 b && isSNaN80 a == isSNaN80 b then some (a ||| 2 ^ 62) else none
+  | _, _ => none
+
+/-- Apply a result fault to a computed 80-bit result. -/
+def faultResult (k : Fault) (r : X87.F80 × X87.Status) : Nat × X87.Status :=
+  let x := r.1.toNat
+  let s := r.2
+  match k with
+  | .ulp => (if isFiniteNonzeroOf .f80 x then (x + 1) % 2 ^ 80 else x, s)
+  | .nan =>
+    if isNaN80 x then (if isNaN80 (x ^^^ 1) then x ^^^ 1 else x ^^^ 2, s) else (x, s)
+  | .flag => (x, { s with flags := { s.flags with precision := !s.flags.precision } })
+  | .zeroSign => (if isZeroOf .f80 x then x ^^^ 2 ^ 79 else x, s)
+  | .c1 => (x, { s with c1 := !s.c1 })
+  | _ => (x, s)
+
+/-- A comparison outcome under a fault (`flag`, `c1`; the operand faults
+are applied by the caller). -/
+def faultCmp (k : Fault) (o : X87.CmpOutcome) : X87.CmpOutcome :=
+  match k with
+  | .flag => { o with status := { o.status with flags := { o.status.flags with
+      precision := !o.status.flags.precision } } }
+  | .c1 => { o with status := { o.status with c1 := !o.status.c1 } }
+  | _ => o
+
+/-- The encoded forms of a two-operand arithmetic instruction. -/
+inductive Form where
+  /-- `op ST(0), ST(1)` -/
+  | st0i
+  /-- `op ST(1), ST(0)` -/
+  | sti0
+  /-- `opp ST(1), ST(0)` -/
+  | pop
+  | m32 | m64 | i16 | i32
+deriving DecidableEq, Repr, Inhabited
+
+def Form.all : List Form := [.st0i, .sti0, .pop, .m32, .m64, .i16, .i32]
+
+def arithName (op : X87.ArithOp) : String :=
+  match op with
+  | .add => "add" | .sub => "sub" | .subr => "subr" | .mul => "mul" | .div => "div" | .divr => "divr"
+
+def Form.opName (f : Form) (op : X87.ArithOp) : String :=
+  let n := arithName op
+  match f with
+  | .st0i => s!"f{n}_st0i" | .sti0 => s!"f{n}_sti0" | .pop => s!"f{n}p"
+  | .m32 => s!"f{n}_m32" | .m64 => s!"f{n}_m64" | .i16 => s!"fi{n}_m16" | .i32 => s!"fi{n}_m32"
+
+def Form.src : Form → Kind
+  | .st0i | .sti0 | .pop => .f80 | .m32 => .f32 | .m64 => .f64 | .i16 => .int 16 | .i32 => .int 32
+
+/-- The operation with its operands exchanged (`swap`). -/
+def ArithOp.swapped : X87.ArithOp → X87.ArithOp
+  | .sub => .subr | .subr => .sub | .div => .divr | .divr => .div | o => o
+
+/-- The model of an arithmetic form: `a` is `ST(0)`, `b` is `ST(1)` or the
+memory operand. -/
+def arithModel (op : X87.ArithOp) (form : Form) (k : Fault) (rm : RoundingMode) (a b : Nat) :
+    Expect :=
+  let op := if k == .swap then ArithOp.swapped op else op
+  -- destination and source operands of the instruction
+  let (dst, src) : X87.Operand × X87.Operand := match form with
+    | .st0i => (X87.reg (rd k a), X87.reg (rd k b))
+    | .sti0 | .pop => (X87.reg (rd k b), X87.reg (rd k a))
+    | .m32 => (X87.reg (rd k a), X87.mem32 (BitVec.ofNat 32 b))
+    | .m64 => (X87.reg (rd k a), X87.mem64 (BitVec.ofNat 64 b))
+    | .i16 => (X87.reg (rd k a), X87.memInt 16 (BitVec.ofNat 16 b))
+    | .i32 => (X87.reg (rd k a), X87.memInt 32 (BitVec.ofNat 32 b))
+  let r := X87.arith op rm dst src
+  -- the operands of the expression, in order (for `firstNaN`)
+  let (x, y) := match op with
+    | .subr | .divr => (src, dst)
+    | _ => (dst, src)
+  let (v, s) := faultResult k r
+  let v := if k == .firstNaN then (firstNaNOf x y).getD v else v
+  let base : Expect := { flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
+  match form with
+  | .st0i => { base with r0 := some v, r1 := some b }
+  | .sti0 => { base with r0 := some a, r1 := some v }
+  | _ => { base with r0 := some v }
+
+/-- The comparison forms. -/
+inductive CmpForm where
+  /-- `fcom`/`fucom ST(1)` (two registers left), `fcomp`/`fucomp ST(1)`
+  (one), `fcompp`/`fucompp` (none). -/
+  | reg (keep : Nat)
+  /-- `fcom`/`fcomp m32fp` (one, none left). -/
+  | m32 (keep : Nat)
+  | m64 (keep : Nat)
+  /-- `fcomi`/`fucomi` (two left), `fcomip`/`fucomip` (one). -/
+  | comi (keep : Nat)
+  | tst
+deriving DecidableEq, Repr, Inhabited
+
+/-- The registers left: `ST(0) = a`, `ST(1) = b` before, `keep` of them
+after (the popped ones are the top). -/
+def kept (keep : Nat) (a b : Nat) : Option Nat × Option Nat :=
+  match keep with
+  | 2 => (some a, some b)
+  | 1 => (some b, none)
+  | _ => (none, none)
+
+def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) : Expect :=
+  let (x, y) := if k == .swap then (b, a) else (a, b)
+  let cmpWith (f : X87.F80 → X87.F80 → X87.CmpOutcome) := faultCmp k (f (rd k x) (rd k y))
+  let st (o : X87.CmpOutcome) : Expect :=
+    { flags := X86Float.Flags.toNat o.status.flags, c1 := o.status.c1 }
+  match form with
+  | .reg keep =>
+    let o := cmpWith (if signaling then X87.fcom else X87.fucom)
+    let (r0, r1) := kept keep a b
+    { st o with r0, r1, codes := o.codes }
+  | .m32 keep =>
+    let o := faultCmp k (X87.fcomM32 (rd k a) (BitVec.ofNat 32 b))
+    let o := if k == .swap then { o with codes := o.codes.map fun (c3, c2, c0) =>
+      if c2 then (c3, c2, c0) else (c3, c2, !c0 && !c3) } else o
+    { st o with r0 := if keep == 1 then some a else none, codes := o.codes }
+  | .m64 keep =>
+    let o := faultCmp k (X87.fcomM64 (rd k a) (BitVec.ofNat 64 b))
+    let o := if k == .swap then { o with codes := o.codes.map fun (c3, c2, c0) =>
+      if c2 then (c3, c2, c0) else (c3, c2, !c0 && !c3) } else o
+    { st o with r0 := if keep == 1 then some a else none, codes := o.codes }
+  | .comi keep =>
+    let o := cmpWith (if signaling then X87.fcomi else X87.fucomi)
+    let (r0, r1) := kept keep a b
+    -- C3 C2 C0 unchanged: the stub's preset 1 0 1
+    { st o with r0, r1, zpc := o.codes, codes := some (true, false, true) }
+  | .tst =>
+    let o := faultCmp k (X87.ftst (rd k a))
+    { st o with r0 := some a, codes := o.codes }
+
+def sqrtModel (k : Fault) (rm : RoundingMode) (a : Nat) : Expect :=
+  let (v, s) := faultResult k (X87.fsqrt rm (rd k a))
+  { r0 := some v, flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
+
+/-! ### Consumer sequences
+
+The composed instruction models (as `arith.S` executes them), and the
+specification function each must agree with: `ofUInt64`, `toUInt64?`
+(where it returns `some`) and `fisttp`.  The composed models are written
+here; the C view will provide them as library functions, against which
+these can be pointed. -/
+
+def orFlags (a b : Flags) : Flags :=
+  { invalid := a.invalid || b.invalid, denormal := a.denormal || b.denormal,
+    divByZero := a.divByZero || b.divByZero, overflow := a.overflow || b.overflow,
+    underflow := a.underflow || b.underflow, precision := a.precision || b.precision }
+
+/-- `uint64 → long double`: `fild m64int`, then `fadd m32fp` of `2^64`
+(`0x5F800000`) when the top bit is set. -/
+def seqU64ToF80 (rm : RoundingMode) (n : BitVec 64) : X87.F80 × X87.Status :=
+  let r := X87.fild 64 n
+  if n.msb then
+    let s := X87.arithM32 .add rm r.1 0x5F800000
+    (s.1, { flags := orFlags r.2.flags s.2.flags, c1 := s.2.c1 })
+  else r
+
+/-- `2^63` as loaded by `fld m32fp` of `0x5F000000`. -/
+def two63 : X87.F80 := (X87.fld32 0x5F000000).1
+
+/-- `long double → uint64`, GCC (`fcomi`, `fsubrp`, `fisttp`, `btc`). -/
+def seqF80ToU64Gcc (rm : RoundingMode) (x : X87.F80) : BitVec 64 × X87.Status :=
+  let c := X87.fcomi x two63
+  let cf := match c.codes with | some (_, _, cf) => cf | none => true
+  if !cf then
+    let d := X87.arithReg .subr rm two63 x
+    let t := X87.fisttp 64 d.1
+    (t.1 ^^^ BitVec.ofNat 64 (2 ^ 63),
+      { flags := orFlags c.status.flags (orFlags d.2.flags t.2.flags), c1 := t.2.c1 })
+  else
+    let t := X87.fisttp 64 x
+    (t.1, { flags := orFlags c.status.flags t.2.flags, c1 := t.2.c1 })
+
+/-- `long double → uint64`, Clang (`fucomi` of `2^63` with `x`, `fcmovbe`,
+`fsubp`, truncation by the rounding control and `fistp`, `xor`). -/
+def seqF80ToU64Clang (rm : RoundingMode) (x : X87.F80) : BitVec 64 × X87.Status :=
+  let c := X87.fucomi two63 x
+  let be := match c.codes with | some (zf, _, cf) => zf || cf | none => true
+  let s : X87.F80 := if be then two63 else 0
+  let d := X87.arithReg .sub rm x s
+  let t := X87.fist .towardZero 64 d.1
+  (t.1 ^^^ (if be then BitVec.ofNat 64 (2 ^ 63) else 0),
+    { flags := orFlags c.status.flags (orFlags d.2.flags t.2.flags), c1 := t.2.c1 })
+
+/-- Truncation without `fisttp`: `fistp` under rounding control toward
+zero. -/
+def seqTrunc (w : Nat) (x : X87.F80) : BitVec w × X87.Status := X87.fist .towardZero w x
+
+def seqFault (k : Fault) (e : Expect) : Expect :=
+  match k with
+  | .ulp => { e with r0 := e.r0.map fun v => v + 1 }
+  | .flag => { e with flags := e.flags ^^^ 0x20 }
+  | .c1 => { e with c1 := !e.c1 }
+  | _ => e
+
+def seqModel (name : String) (k : Fault) (rm : RoundingMode) (a : Nat) : Expect :=
+  let st (s : X87.Status) : Expect := { flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
+  let e : Expect := match name with
+    | "seq_u64told" =>
+      let r := seqU64ToF80 rm (BitVec.ofNat 64 a)
+      let spec := X87.ofUInt64 a.toUInt64
+      let ok := spec == r.1 && r.2 == {}
+      { st r.2 with r0 := some r.1.toNat,
+                    note := if ok then "" else s!"ofUInt64 gives {hexN spec.toNat} with no flags" }
+    | "seq_ldtou64" | "seq_ldtou64c" =>
+      let x := rd k a
+      let r := if name == "seq_ldtou64" then seqF80ToU64Gcc rm x else seqF80ToU64Clang rm x
+      let spec := X87.toUInt64? x
+      let ok := match spec with | some v => v.toNat == r.1.toNat | none => true
+      { st r.2 with r0 := some r.1.toNat,
+                    note := if ok then "" else s!"toUInt64? gives {(spec.map (·.toNat)).map hexN}" }
+    | _ =>
+      let w := if name == "seq_trunc16" then 16 else if name == "seq_trunc32" then 32 else 64
+      let x := rd k a
+      let r := seqTrunc w x
+      let spec := X87.fisttp w x
+      let ok := spec.1 == r.1 && spec.2 == r.2
+      { st r.2 with r0 := some r.1.toNat,
+                    note := if ok then "" else s!"fisttp gives {hexN spec.1.toNat} {repr spec.2}" }
+  -- a sequence that disagrees with its specification function never passes
+  let e := if e.note == "" then e else { e with r0 := some (2 ^ 81) }
+  seqFault k e
+
+/-! ### glibc `fmal` and `sqrtl`
+
+Black-box oracles for the non-NaN result bits of `X87.fma` and `X87.sqrt`
+(a NaN result is matched by any NaN); `C1` is not compared, and the flags
+compared are those of `libFlagMask`. -/
+
+/-- The flags glibc raises as the specification does (tests/ORACLES.md):
+invalid, divide-by-zero, overflow, underflow, inexact; the
+denormal-operand flag is not compared. -/
+def libFlagMask : Nat := 0x3D
+
+/-- `±0 × ±∞ + qNaN`, in either factor order: glibc's `fmal` raises
+invalid (C11 F.10.10.1 lets it), the library's `fma` does not. -/
+def zeroInfQNaN (a b c : Nat) : Bool :=
+  let zero (x : Nat) := isZeroOf .f80 x
+  let inf (x : Nat) := exp80 x == 32767 && jbit80 x && frac80 x == 0
+  ((zero a && inf b) || (inf a && zero b)) && isNaN80 c && bit c 62
+
+def libModel (name : String) (k : Fault) (rm : RoundingMode) (args : Array Nat) : Expect :=
+  let r := if name == "lib_fmal" then X87.fma rm (rd k args[0]!) (rd k args[1]!) (rd k args[2]!)
+    else X87.fsqrt rm (rd k args[0]!)
+  let (v, s) := faultResult k r
+  let mask := if name == "lib_fmal" && zeroInfQNaN args[0]! args[1]! args[2]! then
+    libFlagMask &&& 0x3E else libFlagMask
+  { r0 := some v, flags := X86Float.Flags.toNat s.flags, flagMask := mask,
+    c1Check := false, nanAny := true }
+
+/-! ## Ops -/
+
+structure Op where
+  name : String
+  /-- The operand kinds, in order. -/
+  args : List Kind
+  family : String
+  model : Fault → RoundingMode → Array Nat → Expect
+
+def arithOps : List Op :=
+  [X87.ArithOp.add, .sub, .subr, .mul, .div, .divr].flatMap fun op =>
+    Form.all.map fun f =>
+      { name := f.opName op, args := [.f80, f.src], family := "arith",
+        model := fun k rm v => arithModel op f k rm v[0]! v[1]! }
+
+def cmpOps : List Op :=
+  let mk (n : String) (sig : Bool) (f : CmpForm) (src : Kind) : Op :=
+    { name := n, args := if f == .tst then [.f80] else [.f80, src], family := "cmp",
+      model := fun k _ v => cmpModel sig f k v[0]! (v[1]?.getD 0) }
+  [ mk "ftst" true .tst .f80,
+    mk "fcom_st1" true (.reg 2) .f80, mk "fcomp_st1" true (.reg 1) .f80,
+    mk "fcompp" true (.reg 0) .f80,
+    mk "fcom_m32" true (.m32 1) .f32, mk "fcom_m64" true (.m64 1) .f64,
+    mk "fcomp_m32" true (.m32 0) .f32, mk "fcomp_m64" true (.m64 0) .f64,
+    mk "fucom_st1" false (.reg 2) .f80, mk "fucomp_st1" false (.reg 1) .f80,
+    mk "fucompp" false (.reg 0) .f80,
+    mk "fcomi" true (.comi 2) .f80, mk "fcomip" true (.comi 1) .f80,
+    mk "fucomi" false (.comi 2) .f80, mk "fucomip" false (.comi 1) .f80 ]
+
+def sqrtOp : Op :=
+  { name := "fsqrt", args := [.f80], family := "sqrt", model := fun k rm v => sqrtModel k rm v[0]! }
+
+def seqOps : List Op :=
+  ["seq_u64told", "seq_ldtou64", "seq_ldtou64c", "seq_trunc16", "seq_trunc32", "seq_trunc64"].map
+    fun n =>
+      { name := n, args := [if n == "seq_u64told" then .int 64 else .f80], family := "seq",
+        model := fun k rm v => seqModel n k rm v[0]! }
+
+def libOps : List Op :=
+  [ { name := "lib_fmal", args := [.f80, .f80, .f80], family := "lib",
+      model := fun k rm v => libModel "lib_fmal" k rm v },
+    { name := "lib_sqrtl", args := [.f80], family := "lib",
+      model := fun k rm v => libModel "lib_sqrtl" k rm v } ]
+
+def opTable : List Op := arithOps ++ [sqrtOp] ++ cmpOps ++ seqOps ++ libOps
+
+def findOp? (name : String) : Option Op := opTable.find? (·.name == name)
+
+/-- The model under fault `k` for control word `cw`. -/
+def expect (k : Fault) (op : Op) (cw : Nat) (v : Array Nat) : Expect :=
+  op.model k (X87.rcMode (BitVec.ofNat 16 cw)) v
+
+/-! ## The edge corpus -/
+
+/-- Class representatives at the x87 format, with distinct payloads, both
+signs: zeros, denormals, normals at the boundaries, infinities, quiet and
+signalling NaNs (equal payloads at both signs, so both orders of an
+equal-significand opposite-sign pair occur among the pairs),
+pseudo-denormals, unnormals and pseudo-zeros, pseudo-infinities and
+pseudo-NaNs. -/
+def classReps : List Nat :=
+  let fm := 2 ^ 63
+  let qb := 2 ^ 62
+  let p := 0x123456789ABCDEF
+  bothSigns80 [
+    mk80 false 0 false 0,                                            -- zero
+    mk80 false 0 false 1, mk80 false 0 false qb, mk80 false 0 false (fm - 1),  -- denormals
+    mk80 false 1 true 0, mk80 false 1 true (fm - 1), mk80 false 2 true 1,
+    mk80 false 16383 true 0, mk80 false 16383 true qb, mk80 false 16383 true 1,
+    mk80 false 16382 true (fm - 1), mk80 false 16446 true 0, mk80 false 16446 true (fm - 1),
+    mk80 false 32766 true 0, mk80 false 32766 true (fm - 1),
+    mk80 false 32767 true 0,                                         -- infinity
+    mk80 false 32767 true qb, mk80 false 32767 true (qb + 1),        -- quiet NaNs
+    mk80 false 32767 true (qb + p), mk80 false 32767 true (fm - 1),
+    mk80 false 32767 true 1, mk80 false 32767 true p,                -- signalling NaNs
+    mk80 false 32767 true (qb - 1),
+    mk80 false 0 true 0, mk80 false 0 true 1, mk80 false 0 true (fm - 1),  -- pseudo-denormals
+    mk80 false 1 false 0, mk80 false 16383 false 0,                  -- pseudo-zeros
+    mk80 false 1 false 1, mk80 false 16383 false p, mk80 false 32766 false (fm - 1),  -- unnormals
+    mk80 false 32767 false 0,                                        -- pseudo-infinity
+    mk80 false 32767 false 1, mk80 false 32767 false qb, mk80 false 32767 false (qb + p) ]
+
+/-- Values at the rounding boundaries of the two-operand operations:
+significands with structured tails at exponents around the denormal
+threshold, `1`, the 64-bit cancellation distance and the overflow
+threshold, and their halves (products and quotients near both ends). -/
+def boundaryReps : List Nat :=
+  let top := 2 ^ 63
+  let sigs := [top, top + 1, top + 2 ^ 62, 2 ^ 64 - 1, 2 ^ 64 - 2, top + 2 ^ 10 + 1]
+  let exps := [1, 2, 3, 8191, 8192, 16382, 16383, 16384, 16446, 24574, 24575, 32765, 32766]
+  bothSigns80 <| exps.flatMap fun e => sigs.map fun s => mk80 false e true (s % 2 ^ 63)
+
+/-- The binary32/binary64 memory operands: every class, the subnormal
+boundaries, NaN payloads with the quiet bit set and clear, both signs. -/
+def memReps (k : Kind) : List Nat :=
+  match k with
+  | .f32 => dedup (binCorpus 8 24)
+  | .f64 => dedup (binCorpus 11 53)
+  | .int w => dedup (fildCorpus w)
+  | .f80 => dedup (classReps ++ boundaryReps)
+
+/-- The corpus of an op: tuples of operands. -/
+def corpusFor (op : Op) : Array (Array Nat) :=
+  match op.args with
+  | [.f80] =>
+    (dedup (classReps ++ boundaryReps ++ corpus80)).toArray.map (#[·])
+  | [.int 64] => (dedup (fildCorpus 64)).toArray.map (#[·])
+  | [.f80, .f80] =>
+    let reps := dedup (classReps ++ boundaryReps)
+    (reps.flatMap fun a => reps.map fun b => #[a, b]).toArray
+  | [.f80, k] =>
+    let reps := dedup (classReps ++ boundaryReps)
+    (reps.flatMap fun a => (memReps k).map fun b => #[a, b]).toArray
+  | [.f80, .f80, .f80] =>
+    -- glibc fmal: canonical class representatives only
+    let reps := dedup (classReps.filter fun x => XBits.isCanonical (f := Format.x87) (f80 x))
+    (reps.flatMap fun a => reps.flatMap fun b => reps.map fun c => #[a, b, c]).toArray
+  | _ => #[]
+
+/-! ## Random inputs -/
+
+/-- A random value at unbiased exponent `e` (clamped to the encodable
+range), `J` set unless the exponent is 0 (mostly). -/
+def atExp (s : Bool) (e : Int) : Gen Nat := do
+  let be := max 0 (min 32766 (e + 16383))
+  let j := be != 0 || (← randBelow 8) == 0
+  return mk80 s be.toNat j (← randSig)
+
+def unbiased (x : Nat) : Int := (exp80 x : Int) - 16383
+
+/-- A random 80-bit operand pair: independent operands (any encoding),
+close exponents (cancellation, alignment and sticky bits), exponents
+whose sum or difference is near the overflow or underflow threshold, or
+a class representative against a random value. -/
+def randPair80 : Gen (Nat × Nat) := do
+  match ← randBelow 6 with
+  | 0 => return (← rand80 "fadd", ← rand80 "fadd")
+  | 1 | 2 =>
+    let a ← rand80 "fadd"
+    let d : Int := (← randBelow 141 : Nat) - 70
+    return (a, ← atExp (← randBool) (unbiased a + d))
+  | 3 =>
+    -- product or quotient near the ends of the exponent range
+    let target : Int ← pick [16383, 16384, -16382, -16383, -16400, -16446, -16447]
+    let ea : Int := (← randBelow 32766 : Nat) - 16382
+    let eb := if ← randBool then target - ea else ea - target
+    return (← atExp (← randBool) ea, ← atExp (← randBool) eb)
+  | 4 =>
+    let r ← pick classReps
+    let x ← rand80 "fadd"
+    return if ← randBool then (r, x) else (x, r)
+  | _ => return (← pick boundaryReps, ← pick boundaryReps)
+
+/-- A random memory operand, its exponent near `a`'s half the time. -/
+def randMem (k : Kind) (a : Nat) : Gen Nat := do
+  match k with
+  | .f32 | .f64 =>
+    let (e, p) := if k == .f32 then (8, 24) else (11, 53)
+    if ← randBool then randBin e p else
+    let bias : Int := 2 ^ (e - 1) - 1
+    let d : Int := (← randBelow 141 : Nat) - 70
+    let be := max 0 (min (2 ^ e - 2 : Int) (unbiased a + d + bias))
+    return mkBin e p (← randBool) be.toNat ((← randSig) % 2 ^ (p - 1))
+  | .int w => randInt w
+  | .f80 => rand80 "fadd"
+
+/-- A random `fsqrt` operand: as for the other ops, or an exact square
+(a 32-bit integer squared, scaled by an even power of two). -/
+def randSqrt : Gen Nat := do
+  if (← randBelow 4) != 0 then rand80 "fsqrt" else
+  let m := (← randBelow (2 ^ 32 - 1)) + 1
+  let q : Int := 2 * (((← randBelow 16000 : Nat) : Int) - 8000)
+  return (ofScaled false (m * m) q).getD 0
+
+def randArgs' (op : Op) : Gen (Array Nat) := do
+  match op.args with
+  | [.f80] =>
+    if op.name == "fsqrt" || op.name == "lib_sqrtl" then return #[← randSqrt]
+    else if op.name.startsWith "seq" then return #[← rand80 "fistp64"]
+    else return #[← rand80 "fadd"]
+  | [.int 64] => return #[← randInt 64]
+  | [.f80, .f80] => let (a, b) ← randPair80; return #[a, b]
+  | [.f80, k] => let a ← rand80 "fadd"; return #[a, ← randMem k a]
+  | [.f80, .f80, .f80] =>
+    let (a, b) ← randPair80
+    -- the addend near the product's exponent half the time
+    let c ← if ← randBool then rand80 "fadd" else
+      atExp (← randBool) (unbiased a + unbiased b + ((← randBelow 141 : Nat) : Int) - 70)
+    return #[a, b, c]
+  | _ => return #[]
+
+/-- Random operands; for the libm oracles, canonical ones only (glibc's
+reading of a non-canonical encoding is not the SDM's; those are checked
+against the instructions). -/
+def randArgs (op : Op) : Gen (Array Nat) := do
+  let v ← randArgs' op
+  return if op.family == "lib" then v.map canonJ else v
+
+/-! ## The driver -/
+
+def render (op : String) (cw : Nat) (v : Array Nat) : String :=
+  " ".intercalate (op :: hexN cw :: v.toList.map hexN)
+
+def parseField (s : String) : Option (Option Nat) :=
+  if s == "-" then some none else (parseHexN? s).map some
+
+def parseOut (line : String) : HwOut :=
+  match line.trimAscii.toString.splitOn " " with
+  | ["R", r0, r1, sw, rf] =>
+    match parseField r0, parseField r1, parseHexN? sw, parseField rf with
+    | some r0, some r1, some sw, some rf => .ok r0 r1 sw rf
+    | _, _, _, _ => .err line
+  | _ => .err line
+
+def runBatch (driver : System.FilePath) (cmds : Array String) : IO (Array HwOut) := do
+  let input := String.intercalate "\n" cmds.toList ++ "\n"
+  let out ← outputWithInput driver.toString input
+  if out.exitCode != 0 then
+    throw <| IO.userError s!"driver exited with {out.exitCode}: {out.stderr}"
+  let lines := (out.stdout.splitOn "\n").filter (· ≠ "")
+  if lines.length != cmds.size then
+    throw <| IO.userError s!"driver returned {lines.length} lines for {cmds.size} commands"
+  return (lines.map parseOut).toArray
+
+end X86FloatTest.X87Arith
