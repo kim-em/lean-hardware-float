@@ -916,15 +916,14 @@ Notes:
   integer boundaries.  Then seeded random operands (`--n` per op and
   control word, `--seed`): uniform bit patterns, special exponents with
   random `J`, and values in the exponent windows around each op's rounding
-  boundaries with structured significand tails.  Throughput on an AMD EPYC
-  9R14, with the specification (exact rational arithmetic until the x87
-  fast paths land): 11–30 µs per check on one core (about 16 µs on
-  average, of which about 6 µs is harness overhead), so 10^7 random inputs
-  per op (21 ops) take about 3400 core-seconds, 79 s on 192 cores and
-  about 15 minutes on a 4-core runner.  CI therefore runs 10^6 per op
-  (`scripts/x87-hw-tests.sh ci`) and the nightly `x87-long` job 10^7.
-  On that machine a run of 10^7 per op (seed 12345) checked 214595132
-  cases with no mismatch.
+  boundaries with structured significand tails.  The public x87 functions run the
+  proved fast implementation (`X86Float/X87/Csimp.lean`). On an AMD EPYC
+  9R14, 10^7 random inputs per op (21 ops, 214595132 checks with the
+  corpus) take about 1400 core-seconds, 21 s on 192 cores and about 6
+  minutes on a 4-core runner, so CI runs 10^7 per op
+  (`scripts/x87-hw-tests.sh ci`) and the nightly `x87-long` job 3·10^7.
+  Before the fast paths, with exact rational arithmetic, a check cost
+  11–30 µs on one core.
 * **x87 exhaustive sweeps.** `x87hwdiff sweep --op fld32|fild32` uses the
   driver's binary `sweep <op> <cw> <start> <count>` command (16-byte
   records: the 10 result bytes, the status word, 4 zero bytes) and compares

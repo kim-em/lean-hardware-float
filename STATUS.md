@@ -211,8 +211,15 @@ Non-module files may import it as before.
   - `fchs fabs fxam`, `rcMode`, `defaultCW` (`0x037F`), `indefinite`,
     and the policies `x87Policy` and `x87StorePolicy`.
 
-  The arithmetic, comparisons, literals and the C view `C.LongDouble` come
-  in parts 20b and 20c. `docs/SPEC.md` §23 documents the rules.
+  The public functions run a proved fast implementation through
+  `@[csimp]` (`X86Float/X87/Csimp.lean`), at more than 10^6 operations per
+  second. The theorems of PLAN.md's *Theory* for these operations are in
+  `X86Float/X87/Theory.lean` and `IEEEFloat/Theory/Explicit.lean`. Proofs
+  about `fstTo`, `fist`, `toInt?` and `toIntRound?` should rewrite with
+  `fstTo_eq_fstOp` and its siblings: the kernel can't unfold their `match`
+  on `x.operand` at the concrete format (`docs/SPEC.md` §23). The
+  arithmetic, comparisons, literals and the C view `C.LongDouble` come in
+  parts 20b and 20c. `docs/SPEC.md` §23 documents the rules.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;

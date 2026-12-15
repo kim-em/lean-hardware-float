@@ -2373,3 +2373,52 @@ Encodings are written sign-and-exponent, then the 64-bit significand.
 | `fild 64` | `−2^63` | `C03E 8000000000000000` | none |
 | `fxam` | `0000 8000000000000001` | `110` (denormal), `C1 = 0` | none |
 | `fxam` | `3FFF 4000000000000000` | `000` (unsupported) | none |
+
+### Reference, fast path and theory — `X86Float/X87/Ref.lean`, `Fast*.lean`, `Csimp.lean`, `Theory.lean`, `IEEEFloat/Theory/Explicit.lean`
+
+`X87.Ref.*` builds each operation on the generic reference implementation
+(`IEEEFloat.Ref`), proved equal to the specification on every input. The
+fast implementation (`X87.Fast.*`) reads an 80-bit pattern as a 16-bit
+sign-and-exponent word and a 64-bit significand word. It covers `fld32`,
+`fld64`, `fst32`, `fst64`, `ofInt` (to magnitude `2^64`), `fild`, `ofInt64`,
+`ofUInt64`, `fist`, `fisttp`, `toInt16?` … `toUInt64?`, `cls`, `fxamClass`,
+`fxam`, `fchs` and `fabs`. It falls back to the reference outside its
+guard, and it is proved equal to the reference on every input. The
+`@[csimp]` lemmas in `X86Float/X87/Csimp.lean` (`fst64_eq_fast` and the
+others) make the public functions compile to it. The 128-bit integer
+conversions and the format-generic helpers (`fldFrom`, `fstTo`, `toInt?`,
+`toIntRound?`) run their definitions.
+
+The theorems of PLAN.md's *Theory* for these operations are in
+`IEEEFloat/Theory/Explicit.lean` (generic in the format) and
+`X86Float/X87/Theory.lean`:
+- classification, complete and exclusive (`cls_canonical_iff`,
+  `cls_pseudoDenormal_iff` and the others);
+- the operand reading (`operand_eq_none_iff`, `operand_eq_some_true_iff`);
+- the bijection between canonical encodings and `Bits f` (`canonEquiv`);
+- values (`toRat?_pseudoDenormal`, `toRat?_canonical_eq_iff`,
+  `toRat?_eq_iff`);
+- canonical results (`fld32_isCanonical` and the others);
+- the sign-bit operations (`fchs_fields`, `cls_fchs`);
+- exact widening and the round trips, with signalling NaNs apart
+  (`fld32_exact`, `fst32_fld32`, `fst32_fld32_snan`);
+- exact 64-bit integers (`fild_exact`, `ofUInt64_exact`);
+- double rounding through round-to-odd at the x87 format
+  (`round_round_odd_binary64`), and the counterexample for rounding to
+  nearest twice (`double_rounding_nearest_counterexample`). For
+  `q = 2^80 + 2^27 + 1`, rounding to nearest at the x87 format and then to
+  binary64 gives `2^80`, and rounding directly gives `2^80 + 2^28`;
+- the integer stores against the specification forms
+  (`fist_of_toIntRound?`, `fisttp_of_toInt?`, `fist_intMin_64`);
+- `C1` (`fstTo_c1`, `fist_c1`, `fisttp_c1`, `fxam_c1`);
+- the class tables (`fstTo_unsupported`, `fist_pseudoDenormal`,
+  `cls_fld64_normal` and the others).
+
+**Unfolding at the concrete format.** The kernel cannot check a
+definitional unfolding of a `match` on `x.operand` at `Format.x87` for a
+variable `x`. It starts to evaluate the field arithmetic and runs out of
+time or recursion depth, and this affects even the generated `fstTo.eq_def`.
+Proofs about `fstTo`, `fist`, `toInt?` and `toIntRound?` should therefore
+rewrite with `fstTo_eq_fstOp`, `fist_eq_fistOp`, `toInt?_eq_toIntOp` or
+`toIntRound?_eq_toIntRoundOp`. These state each operation over the operand
+value, and each holds by `rfl`. Then generalise `x.operand`.

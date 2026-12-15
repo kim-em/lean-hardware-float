@@ -4,17 +4,15 @@
 # driver under each rounding control (0x037F, 0x077F, 0x0B7F, 0x0F7F), on
 # the edge corpus and on seeded random operands.  Usage: x87-hw-tests.sh ci|nightly
 # Sample budget: PLAN.md asks for 10^7 random inputs per op in CI.  The
-# specification is exact rational arithmetic until the x87 fast paths land
-# (they will speed this up through @[csimp] without changes here), and
-# costs about 10-30 us per check on one core (tests/ORACLES.md, x87
-# hardware), so CI runs 10^6 per op (n per rounding control, four
-# controls) and nightly runs 10^7.
+# public x87 functions run the proved fast implementation through
+# @[csimp], so CI runs 10^7 per op (n per rounding control, four controls)
+# and nightly 3*10^7 (tests/ORACLES.md, x87 hardware).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-ci}
 case "$mode" in
-  ci) n=250000 ;;
-  nightly) n=2500000 ;;
+  ci) n=2500000 ;;
+  nightly) n=7500000 ;;
   *) echo "usage: $0 ci|nightly"; exit 2 ;;
 esac
 seed=${SEED:-$(date +%s)}
