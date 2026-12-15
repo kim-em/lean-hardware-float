@@ -604,5 +604,30 @@ theorem toShortestDecimal_closest {x : F80} {b : Bits fmt} {d : Bool}
   rw [sigDigitsL_toShortestDecimal, decimalMagnitudeL_toShortestDecimal, printBits_of_operand h, h2]
   exact toShortestDec_closest Format.x87_wf b hfin m e hk h3
 
+/-- **Minimality, canonical encodings.** -/
+theorem sigDigits_toShortestDecimal_le_canonical {x : F80} (hc : x.isCanonical = true)
+    (hfin : x.bexp ≠ fmt.maxBExp) {s : String} {fl : Flags} (hs : ofSignedLiteral? s = .ok (x, fl))
+    (hd : (Literal.decimalLiteralL? s).isSome) :
+    Literal.sigDigitsL (toShortestDecimal x true) ≤ Literal.sigDigitsL s := by
+  rw [← ofCanon_dropJ_of_isCanonical hc] at hs
+  exact sigDigits_toShortestDecimal_le (operand_of_isCanonical hc) hfin hs hd
+
+/-- **Closeness, canonical encodings**, with `|x|` the magnitude of the
+`J`-dropped encoding. -/
+theorem toShortestDecimal_closest_canonical {x : F80} (hc : x.isCanonical = true)
+    (hfin : x.bexp ≠ fmt.maxBExp) {s : String} {fl : Flags} (hs : ofSignedLiteral? s = .ok (x, fl))
+    (hd : (Literal.decimalLiteralL? s).isSome)
+    (hk : Literal.sigDigitsL s ≤ Literal.sigDigitsL (toShortestDecimal x true)) :
+    absDiff (Literal.decimalMagnitudeL (toShortestDecimal x true)) (magnitude x.dropJ) ≤
+        absDiff (Literal.decimalMagnitudeL s) (magnitude x.dropJ) ∧
+      (absDiff (Literal.decimalMagnitudeL s) (magnitude x.dropJ) =
+          absDiff (Literal.decimalMagnitudeL (toShortestDecimal x true)) (magnitude x.dropJ) →
+        Literal.decimalMagnitudeL s ≠ Literal.decimalMagnitudeL (toShortestDecimal x true) →
+        ∃ c : Nat, c % 2 = 0 ∧ Literal.decimalMagnitudeL (toShortestDecimal x true) =
+          (c : Rat) * 10 ^ (decExp (magnitude x.dropJ) -
+            Literal.sigDigitsL (toShortestDecimal x true) + 1)) := by
+  rw [← ofCanon_dropJ_of_isCanonical hc] at hs
+  exact toShortestDecimal_closest (operand_of_isCanonical hc) hfin hs hd hk
+
 end X87
 end X86Float
