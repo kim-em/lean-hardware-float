@@ -1136,5 +1136,94 @@ theorem fucom_codes_isSome (x y : F80) : (fucom x y).codes.isSome = true := rfl
 theorem fcomi_codes_isSome (x y : F80) : (fcomi x y).codes.isSome = true := rfl
 theorem fucomi_codes_isSome (x y : F80) : (fucomi x y).codes.isSome = true := rfl
 
+/-! ## Integer memory operands -/
+
+/-- The exact encoding of an integer read from memory. -/
+abbrev intBits (n : Int) : Bits fmt := (IEEEFloat.Spec.ofInt x87Policy fmt .nearestEven n).1
+
+theorem memInt_eq (w : Nat) (n : BitVec w) : memInt w n = some (intBits n.toInt, false) := rfl
+
+/-- **An integer memory operand is exact**: for `w ≤ 64` the operand is
+unmarked, finite and has the integer's value. -/
+theorem memInt_exact {w : Nat} (hw : w ≤ 64) (n : BitVec w) :
+    memInt w n = some (intBits n.toInt, false) ∧ (intBits n.toInt).toRat? = some (n.toInt : Rat) ∧
+      (intBits n.toInt).isFinite = true := by
+  have h := (fild_exact hw n).1
+  have e : (fild w n).1 = ofCanon (intBits n.toInt) := rfl
+  rw [e, toRat?_ofCanon] at h
+  refine ⟨rfl, h, ?_⟩
+  obtain ⟨s, be, m, hd⟩ := Bits.exists_finite_of_toRat? h
+  unfold Bits.isFinite; rw [hd]; rfl
+
+/-- `fiadd`, `fisub`, … : the register operation with the integer's exact
+encoding as an unmarked source. -/
+theorem arithInt_eq_arith (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80)
+    (n : BitVec w) :
+    arithInt op rm w st0 n = arith op rm (reg st0) (some (intBits n.toInt, false)) := rfl
+
+/-! ## The denormal flag of a subnormal `m32fp` addend -/
+
+theorem roundWith_invalid_divByZero (t : Tininess) (f : Format) (rm : RoundingMode) (q : Rat) :
+    (roundWith t f rm q).2.invalid = false ∧ (roundWith t f rm q).2.divByZero = false := by
+  unfold roundWith
+  split
+  · exact ⟨rfl, rfl⟩
+  · dsimp only
+    repeat' split
+    all_goals exact ⟨rfl, rfl⟩
+
+/-- Addition of two finite values at `x87Policy` raises neither invalid
+nor divide-by-zero. -/
+theorem add_finite_invalid_divByZero {f : Format} (rm : RoundingMode) {a b : Bits f}
+    (ha : a.isFinite = true) (hb : b.isFinite = true) :
+    (IEEEFloat.Spec.add x87Policy f rm a b).2.invalid = false ∧
+      (IEEEFloat.Spec.add x87Policy f rm a b).2.divByZero = false := by
+  have hn : x87Policy.nan.nan2 a b = none := by
+    show X87.propagate [a, b] = none
+    unfold X87.propagate
+    rw [List.filter_eq_nil_iff.mpr (by
+      simp [Bits.isNaN_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isFinite hb])]
+  obtain ⟨s, be, m, hda⟩ : ∃ s be m, decode a = .finite s be m := by
+    unfold Bits.isFinite at ha
+    cases hd : decode a <;> rw [hd] at ha <;> first | exact ⟨_, _, _, rfl⟩ | cases ha
+  obtain ⟨t, be', m', hdb⟩ : ∃ s be m, decode b = .finite s be m := by
+    unfold Bits.isFinite at hb
+    cases hd : decode b <;> rw [hd] at hb <;> first | exact ⟨_, _, _, rfl⟩ | cases hb
+  simp only [IEEEFloat.Spec.add, Policy.unpack2, show x87Policy.flushInput f = none from rfl, hn,
+    hda, hdb]
+  generalize hq : (Value.finite s be m : Value f).rat + (Value.finite t be' m' : Value f).rat = q
+  unfold Policy.finite
+  split
+  · exact ⟨rfl, rfl⟩
+  · unfold Policy.roundBits
+    rw [show x87Policy.round f rm q = roundWith .afterRounding f rm q from rfl]
+    have h := roundWith_invalid_divByZero .afterRounding f rm q
+    generalize roundWith .afterRounding f rm q = R at h
+    obtain ⟨R1, R2⟩ := R
+    obtain ⟨h1, h2⟩ := h
+    exact ⟨by show (R2.invalid || _) = false; rw [h1]; rfl,
+      by show (R2.divByZero || _) = false; rw [h2]; rfl⟩
+
+/-- **`fadd m32fp` with a subnormal memory operand** and a finite
+register (a pseudo-denormal included) raises the denormal flag. -/
+theorem arithM32_add_subnormal (rm : RoundingMode) {x : F80} {c : Bits fmt} {dc : Bool}
+    (hx : x.operand = some (c, dc)) (hc : c.isFinite = true) {m : BitVec 32}
+    (hm : Bits.isSubnormal (f := Format.binary32) m = true) :
+    (arithM32 .add rm x m).2.flags.denormal = true := by
+  obtain ⟨h1, -, h3⟩ := widenMem_subnormal (src := Format.binary32) Format.binary32_wf (by decide)
+    (by decide) (by decide) hm
+  have hbf : (widenMem Format.binary32 m).1.isFinite = true := by
+    obtain ⟨q, hq⟩ : ∃ q, Bits.toRat? (f := Format.binary32) m = some q :=
+      ⟨_, Bits.toRat?_of_isFinite (isFinite_of_isSubnormal hm)⟩
+    rw [hq] at h3
+    obtain ⟨s, be, mm, hd⟩ := Bits.exists_finite_of_toRat? h3
+    unfold Bits.isFinite; rw [hd]; rfl
+  obtain ⟨hi, hz⟩ := add_finite_invalid_divByZero rm hc hbf
+  show (arith .add rm x.operand (some (widenMem Format.binary32 m))).2.flags.denormal = true
+  rw [hx, show widenMem Format.binary32 m = ((widenMem Format.binary32 m).1, true) from
+    Prod.ext rfl h1]
+  exact (arith_denormal_of_marked .add rm dc (Bits.isNaN_eq_false_of_isFinite hc)
+    (Bits.isNaN_eq_false_of_isFinite hbf) hi hz).1
+
 end X87
 end X86Float
