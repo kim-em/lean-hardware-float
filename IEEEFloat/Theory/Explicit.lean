@@ -441,6 +441,13 @@ theorem toRat?_canonical_eq_iff (hf : f.WF) {x y : XBits f} (hx : x.isCanonical 
     · exact .inl (ofCanon_injective h)
     · simp only [XClass.canonical.injEq] at h1 h2; simp [h1, h2]
 
+theorem toRat?_of_operand {x : XBits f} {b : Bits f} {d : Bool} (h : x.operand = some (b, d)) :
+    x.toRat? = b.toRat? := by
+  unfold toRat?; rw [h]
+
+theorem toRat?_of_operand_none {x : XBits f} (h : x.operand = none) : x.toRat? = none := by
+  unfold toRat?; rw [h]
+
 theorem toRat?_eq_some {x : XBits f} {q : Rat} (h : x.toRat? = some q) :
     ∃ b d, x.operand = some (b, d) ∧ b.toRat? = some q := by
   unfold toRat? at h

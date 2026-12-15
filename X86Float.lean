@@ -69,5 +69,6 @@ public import X86Float.Theory.Policy
 public import X86Float.LeanFloat
 public import X86Float.X87.Policy
 public import X86Float.X87.Spec
+public import X86Float.X87.Theory
 
 @[expose] public section
