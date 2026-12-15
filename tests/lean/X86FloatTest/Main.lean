@@ -31,6 +31,7 @@ import X86FloatTest.Int128Test
 import X86FloatTest.X87Tiny
 import X86FloatTest.X87TinyArith
 import X86FloatTest.X87ArithExamples
+import X86FloatTest.X87CView
 
 open IEEEFloat
 
@@ -138,5 +139,6 @@ def main (args : List String) : IO UInt32 := do
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
       ("x87-arith-examples", X87ArithExamples.check cfg.quiet),
       ("x87-tiny-arith", X87TinyArith.check cfg.fault cfg.maxReport),
-      ("x87-fast", X87Fast.check cfg.maxReport)]
+      ("x87-fast", X87Fast.check cfg.maxReport),
+      ("x87-cview", X87CView.check cfg.quiet)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3
