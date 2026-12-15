@@ -2586,8 +2586,9 @@ SDM: `fcomi`, `fcomip`, `fucomi` and `fucomip` clear `C1`. On the AMD test
 machine (EPYC 9R14) these four leave `C1` unchanged; everything else they
 produce matches the specification. A run that starts from `fninit` cannot
 see the difference, since `C1` is then already 0, so the hardware harness
-checks it separately with `C1` preset to 1. The owner kept the SDM rule
-(decisions ledger, decision 42).
+checks it separately with `C1` preset to 1 (`x87arithdiff --family
+vendor`), which fails if the behaviour changes. The owner kept the SDM
+rule (decisions ledger, decision 42).
 
 **The denormal-operand flag and the priority.** The generic operation
 raises the denormal flag for a canonical subnormal operand unless the
