@@ -113,7 +113,7 @@ example (x y z r : Bits Format.binary64) := X86Float.C.fmaPermitted_iff x y z r
 example (a : Bits Format.binary64) (r : Bits Format.binary32) :=
   X86Float.C.convertPermitted_iff Format.binary64 Format.binary32 a r
 example (a : Bits Format.binary64) :=
-  X86Float.C.convertEval_permitted Format.binary64 Format.binary32 Format.binary32_wf a
+  X86Float.C.convertEval_permitted Format.binary64 Format.binary32 Format.binary32_wf (by decide) a
 example {f : Format} (hf : f.WF) (op : IEEEFloat.C.BinOp) (a b r : Bits f) :=
   haveI : f.IsWF := ⟨hf⟩
   X86Float.C.BinOp.permitted_iff op a b r
@@ -127,8 +127,8 @@ example (op : IEEEFloat.C.BinOp) (a b r : Bits Format.binary64)
   simpa only [X86Float.C.BinOp.permitted_iff] using h
 example (op : IEEEFloat.C.UnOp) (a r : Bits Format.binary32)
     (h : IEEEFloat.C.UnOp.Permitted op a r) :
-    if a.isSNaN then True
-      else if op.isExact then r = X86Float.C.UnOp.eval Format.binary32 op a
+    if op.isExact then r = X86Float.C.UnOp.eval Format.binary32 op a
+      else if a.isSNaN then True
       else if (X86Float.C.UnOp.eval Format.binary32 op a).isNaN then r.isQNaN = true
       else r = X86Float.C.UnOp.eval Format.binary32 op a := by
   simpa only [X86Float.C.UnOp.permitted_iff] using h
@@ -140,8 +140,8 @@ example (x y z r : Bits Format.binary16)
   simpa only [X86Float.C.fmaPermitted_iff] using h
 example (a : Bits Format.binary64) (r : Bits Format.binary32)
     (h : IEEEFloat.C.ConvertPermitted Format.binary64 Format.binary32 a r) :
-    if a.isSNaN then True
-      else if h : Format.binary64 = Format.binary32 then r = h ▸ a
+    if h : Format.binary64 = Format.binary32 then r = h ▸ a
+      else if a.isSNaN then True
       else if (X86Float.C.convertEval Format.binary64 Format.binary32 a).isNaN then r.isQNaN = true
       else r = X86Float.C.convertEval Format.binary64 Format.binary32 a := by
   simpa only [X86Float.C.convertPermitted_iff] using h

@@ -79,17 +79,17 @@ theorem BinOp.permitted_of_agree {eval : BinOp → Bits f → Bits f → Bits f}
 
 theorem UnOp.permitted_of_agree {eval : UnOp → Bits f → Bits f}
     (hs : ∀ op a, op.isExact = false → (eval op a).isSNaN = false)
-    (hx : ∀ op a, op.isExact = true → a.isSNaN = false → eval op a = UnOp.ref f op a)
+    (hx : ∀ op a, op.isExact = true → eval op a = UnOp.ref f op a)
     (ha : ∀ op a, op.isExact = false → a.isSNaN = false → Agree (eval op a) (UnOp.ref f op a))
     (op : UnOp) (a : Bits f) : UnOp.Permitted op a (eval op a) := by
   unfold UnOp.Permitted UnOp.PermittedBy
   split
-  · trivial
-  rename_i h1
-  split
-  · exact hx op a ‹_› (by simpa using h1)
+  · exact hx op a ‹_›
   rename_i h2
   have h2' : op.isExact = false := by simpa using h2
+  split
+  · trivial
+  rename_i h1
   exact QuietRel.of_agree' (QuietRel.of_not_isSNaN (hs op a h2')) (ha op a h2' (by simpa using h1))
 
 theorem fmaPermitted_of_agree {e : Bits f} {x y z : Bits f} (hs : e.isSNaN = false)
@@ -102,16 +102,17 @@ theorem fmaPermitted_of_agree {e : Bits f} {x y z : Bits f} (hs : e.isSNaN = fal
     exact QuietRel.of_agree' (QuietRel.of_not_isSNaN hs) (ha (Bool.eq_false_iff.mpr h))
 
 theorem convertPermitted_of_agree {src dst : Format} {a : Bits src} {e : Bits dst}
-    (hs : e.isSNaN = false) (hself : ∀ h : src = dst, a.isSNaN = false → e = h ▸ a)
+    (hs : e.isSNaN = false) (hself : ∀ h : src = dst, e = h ▸ a)
     (ha : src ≠ dst → a.isSNaN = false → Agree e (convertRef src dst a)) :
     ConvertPermitted src dst a e := by
   unfold ConvertPermitted ConvertPermittedBy
   split
+  · exact hself ‹_›
+  rename_i hne
+  split
   · trivial
   rename_i h1
-  split
-  · exact hself ‹_› (by simpa using h1)
-  · exact QuietRel.of_agree' (QuietRel.of_not_isSNaN hs) (ha ‹_› (by simpa using h1))
+  exact QuietRel.of_agree' (QuietRel.of_not_isSNaN hs) (ha hne (by simpa using h1))
 
 /-! ## The reference on NaN operands -/
 

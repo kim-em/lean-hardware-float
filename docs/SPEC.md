@@ -1268,10 +1268,11 @@ operand's sign), rounding to nearest, and the C definitions `C.fmin`,
 NaN argument loses, two NaNs give the first quieted, two zeros the bitwise
 OR/AND), `Spec.neg` and `Spec.abs`. Only *whether* a reference result is a
 NaN matters when it is one, and every lawful policy agrees on that. The
-rules: anything for a signalling-NaN operand (C11 F.2.1); the operand itself
-for a same-format conversion; either zero for an `fmin`/`fmax` zero tie;
-exactly the sign-bit result for `-x`, `fabs` and `copysign`, NaNs
-included; otherwise any quiet NaN if the reference is a NaN and exactly the
+rules, in order: exactly the sign-bit result for `-x`, `fabs` and
+`copysign`, and the operand itself for a same-format conversion, signalling
+NaNs included (these are bit operations, IEEE 754-2019 §5.5.1, and C11
+6.5.4p6, F.3, F.10.8.1); anything for a signalling-NaN operand of any other
+operation (C11 F.2.1); either zero for an `fmin`/`fmax` zero tie; otherwise any quiet NaN if the reference is a NaN and exactly the
 reference if not (`QuietRel`). `ToIntPermitted signed w a r fl` is the
 conversion `(T)a`: truncation; for a finite `a` with its integral part in
 range, `r` is that integer and invalid is not raised; otherwise invalid is

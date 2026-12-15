@@ -351,7 +351,7 @@ theorem fmaxnm_permitted (hf : f.WF) (env : Env) (h : NoFlush env f) (a b : Bits
 `fsqrt`, `fneg` and `fabs` give permitted results. -/
 theorem unEval_permitted (hf : f.WF) (env : Env) (hrm : env.rmode = .rn) (h : NoFlush env f)
     (op : UnOp) (a : Bits f) : (UnOp.Permitted op) a (unEval env f op a) := by
-  refine IEEEFloat.C.UnOp.permitted_of_agree (fun op a hop => ?_) (fun op a hop _ => ?_)
+  refine IEEEFloat.C.UnOp.permitted_of_agree (fun op a hop => ?_) (fun op a hop => ?_)
     (fun op a _ _ => unEval_agree hf env hrm h op a) op a
   · cases op
     · exact sqrt_isSNaN hf env _ a
@@ -366,16 +366,12 @@ theorem unEval_permitted (hf : f.WF) (env : Env) (hrm : env.rmode = .rn) (h : No
 FPCR control). -/
 theorem fneg_permitted (env : Env) (a : Bits f) : (UnOp.Permitted .neg) a (unEval env f .neg a) := by
   unfold UnOp.Permitted UnOp.PermittedBy
-  split
-  · trivial
-  · simp only [UnOp.isExact, ↓reduceIte]; rfl
+  simp only [UnOp.isExact, ↓reduceIte]; rfl
 
 /-- `fabs` gives permitted `fabs` results in every environment. -/
 theorem fabs_permitted (env : Env) (a : Bits f) : (UnOp.Permitted .fabs) a (unEval env f .fabs a) := by
   unfold UnOp.Permitted UnOp.PermittedBy
-  split
-  · trivial
-  · simp only [UnOp.isExact, ↓reduceIte]; rfl
+  simp only [UnOp.isExact, ↓reduceIte]; rfl
 
 /-- With round to nearest even and no flushing in `f`, whatever `DN`,
 `fmadd` gives permitted `fma` results. -/
@@ -395,7 +391,7 @@ theorem convertEval_permitted {src dst : Format} (hsrc : src.WF) (hdst : dst.WF)
     (a : Bits src) : ConvertPermitted src dst a (convertEval env src dst a) := by
   have hR := aarch64Policy_sameRounding { env with fz16 := false } h rfl hahp
   have hm := mode_rn hrm
-  refine IEEEFloat.C.convertPermitted_of_agree ?_ (fun e _ => absurd e hne) (fun _ _ => ?_)
+  refine IEEEFloat.C.convertPermitted_of_agree ?_ (fun e => absurd e hne) (fun _ _ => ?_)
   · exact convert_isSNaN hdst { env with fz16 := false } hahp _ a
   · show Agree (IEEEFloat.Spec.convert (fcvtPolicy env) env.mode src dst a).1 _
     rw [hm]
@@ -474,7 +470,7 @@ theorem convertEval_permitted_widen (env : Env) (h : env.fz = false) (a : Bits F
   have hR := aarch64Policy_sameRounding { env with fz16 := false, ahp := false } h rfl rfl
   unfold convertEval
   rw [fcvt_ahp (by decide) (by decide)]
-  refine IEEEFloat.C.convertPermitted_of_agree ?_ (fun e _ => absurd e (by decide)) (fun _ _ => ?_)
+  refine IEEEFloat.C.convertPermitted_of_agree ?_ (fun e => absurd e (by decide)) (fun _ _ => ?_)
   · exact convert_isSNaN hdst { env with fz16 := false, ahp := false } rfl _ a
   · show Agree (IEEEFloat.Spec.convert (fcvtPolicy { env with ahp := false })
       ({ env with ahp := false } : Env).mode _ _ a).1 _
