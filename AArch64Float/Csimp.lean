@@ -3335,6 +3335,68 @@ namespace F32
     Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
     Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
     Fast.EnvOps.toFixed_fn]) <;> rfl
+@[csimp] theorem ofInt128With_eq_fast : @ofInt128With = @FastAPI.F32.ofInt128With := by
+  funext env x
+  (simp only [
+    AArch64Float.F32.ofInt128With, AArch64Float.FastAPI.F32.ofInt128With,
+    Fast.fadd_fn, Fast.fsub_fn, Fast.fmul_fn, Fast.fdiv_fn, Fast.fsqrt_fn, Fast.fneg_fn,
+    Fast.fabs_fn, Fast.fnmul_fn, Fast.fmadd_fn, Fast.fmsub_fn, Fast.fnmadd_fn, Fast.fnmsub_fn,
+    Fast.fmin_fn, Fast.fmax_fn, Fast.fminnm_fn, Fast.fmaxnm_fn, Fast.fcmp_fn, Fast.fcmpe_fn,
+    Fast.eq_fn, Fast.lt_fn, Fast.le_fn, Fast.unordered_fn, Fast.fcvt_fn, Fast.bfcvt_fn,
+    Fast.scvtf_fn, Fast.ucvtf_fn, Fast.toFixed_fn, Fast.EnvOps.fadd_fn, Fast.EnvOps.fsub_fn,
+    Fast.EnvOps.fmul_fn, Fast.EnvOps.fdiv_fn, Fast.EnvOps.fsqrt_fn, Fast.EnvOps.fnmul_fn,
+    Fast.EnvOps.fmadd_fn, Fast.EnvOps.fmsub_fn, Fast.EnvOps.fnmadd_fn, Fast.EnvOps.fnmsub_fn,
+    Fast.EnvOps.fmin_fn, Fast.EnvOps.fmax_fn, Fast.EnvOps.fminnm_fn, Fast.EnvOps.fmaxnm_fn,
+    Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
+    Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
+    Fast.EnvOps.toFixed_fn]) <;> rfl
+@[csimp] theorem ofInt128_eq_fast : @ofInt128 = @FastAPI.F32.ofInt128 := by
+  funext x
+  (simp only [
+    AArch64Float.F32.ofInt128, AArch64Float.FastAPI.F32.ofInt128, AArch64Float.F32.ofInt128With,
+    AArch64Float.FastAPI.F32.ofInt128With,
+    Fast.fadd_fn, Fast.fsub_fn, Fast.fmul_fn, Fast.fdiv_fn, Fast.fsqrt_fn, Fast.fneg_fn,
+    Fast.fabs_fn, Fast.fnmul_fn, Fast.fmadd_fn, Fast.fmsub_fn, Fast.fnmadd_fn, Fast.fnmsub_fn,
+    Fast.fmin_fn, Fast.fmax_fn, Fast.fminnm_fn, Fast.fmaxnm_fn, Fast.fcmp_fn, Fast.fcmpe_fn,
+    Fast.eq_fn, Fast.lt_fn, Fast.le_fn, Fast.unordered_fn, Fast.fcvt_fn, Fast.bfcvt_fn,
+    Fast.scvtf_fn, Fast.ucvtf_fn, Fast.toFixed_fn, Fast.EnvOps.fadd_fn, Fast.EnvOps.fsub_fn,
+    Fast.EnvOps.fmul_fn, Fast.EnvOps.fdiv_fn, Fast.EnvOps.fsqrt_fn, Fast.EnvOps.fnmul_fn,
+    Fast.EnvOps.fmadd_fn, Fast.EnvOps.fmsub_fn, Fast.EnvOps.fnmadd_fn, Fast.EnvOps.fnmsub_fn,
+    Fast.EnvOps.fmin_fn, Fast.EnvOps.fmax_fn, Fast.EnvOps.fminnm_fn, Fast.EnvOps.fmaxnm_fn,
+    Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
+    Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
+    Fast.EnvOps.toFixed_fn]) <;> rfl
+@[csimp] theorem ofUInt128With_eq_fast : @ofUInt128With = @FastAPI.F32.ofUInt128With := by
+  funext env x
+  (simp only [
+    AArch64Float.F32.ofUInt128With, AArch64Float.FastAPI.F32.ofUInt128With,
+    Fast.fadd_fn, Fast.fsub_fn, Fast.fmul_fn, Fast.fdiv_fn, Fast.fsqrt_fn, Fast.fneg_fn,
+    Fast.fabs_fn, Fast.fnmul_fn, Fast.fmadd_fn, Fast.fmsub_fn, Fast.fnmadd_fn, Fast.fnmsub_fn,
+    Fast.fmin_fn, Fast.fmax_fn, Fast.fminnm_fn, Fast.fmaxnm_fn, Fast.fcmp_fn, Fast.fcmpe_fn,
+    Fast.eq_fn, Fast.lt_fn, Fast.le_fn, Fast.unordered_fn, Fast.fcvt_fn, Fast.bfcvt_fn,
+    Fast.scvtf_fn, Fast.ucvtf_fn, Fast.toFixed_fn, Fast.EnvOps.fadd_fn, Fast.EnvOps.fsub_fn,
+    Fast.EnvOps.fmul_fn, Fast.EnvOps.fdiv_fn, Fast.EnvOps.fsqrt_fn, Fast.EnvOps.fnmul_fn,
+    Fast.EnvOps.fmadd_fn, Fast.EnvOps.fmsub_fn, Fast.EnvOps.fnmadd_fn, Fast.EnvOps.fnmsub_fn,
+    Fast.EnvOps.fmin_fn, Fast.EnvOps.fmax_fn, Fast.EnvOps.fminnm_fn, Fast.EnvOps.fmaxnm_fn,
+    Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
+    Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
+    Fast.EnvOps.toFixed_fn]) <;> rfl
+@[csimp] theorem ofUInt128_eq_fast : @ofUInt128 = @FastAPI.F32.ofUInt128 := by
+  funext x
+  (simp only [
+    AArch64Float.F32.ofUInt128, AArch64Float.FastAPI.F32.ofUInt128, AArch64Float.F32.ofUInt128With,
+    AArch64Float.FastAPI.F32.ofUInt128With,
+    Fast.fadd_fn, Fast.fsub_fn, Fast.fmul_fn, Fast.fdiv_fn, Fast.fsqrt_fn, Fast.fneg_fn,
+    Fast.fabs_fn, Fast.fnmul_fn, Fast.fmadd_fn, Fast.fmsub_fn, Fast.fnmadd_fn, Fast.fnmsub_fn,
+    Fast.fmin_fn, Fast.fmax_fn, Fast.fminnm_fn, Fast.fmaxnm_fn, Fast.fcmp_fn, Fast.fcmpe_fn,
+    Fast.eq_fn, Fast.lt_fn, Fast.le_fn, Fast.unordered_fn, Fast.fcvt_fn, Fast.bfcvt_fn,
+    Fast.scvtf_fn, Fast.ucvtf_fn, Fast.toFixed_fn, Fast.EnvOps.fadd_fn, Fast.EnvOps.fsub_fn,
+    Fast.EnvOps.fmul_fn, Fast.EnvOps.fdiv_fn, Fast.EnvOps.fsqrt_fn, Fast.EnvOps.fnmul_fn,
+    Fast.EnvOps.fmadd_fn, Fast.EnvOps.fmsub_fn, Fast.EnvOps.fnmadd_fn, Fast.EnvOps.fnmsub_fn,
+    Fast.EnvOps.fmin_fn, Fast.EnvOps.fmax_fn, Fast.EnvOps.fminnm_fn, Fast.EnvOps.fmaxnm_fn,
+    Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
+    Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
+    Fast.EnvOps.toFixed_fn]) <;> rfl
 @[csimp] theorem cvtzs32With_eq_fast : @cvtzs32With = @FastAPI.F32.cvtzs32With := by
   funext env a
   (simp only [
@@ -5415,6 +5477,68 @@ namespace F64
   funext env x impl
   (simp only [
     AArch64Float.F64.ofUInt64Env, AArch64Float.FastAPI.F64.ofUInt64Env,
+    Fast.fadd_fn, Fast.fsub_fn, Fast.fmul_fn, Fast.fdiv_fn, Fast.fsqrt_fn, Fast.fneg_fn,
+    Fast.fabs_fn, Fast.fnmul_fn, Fast.fmadd_fn, Fast.fmsub_fn, Fast.fnmadd_fn, Fast.fnmsub_fn,
+    Fast.fmin_fn, Fast.fmax_fn, Fast.fminnm_fn, Fast.fmaxnm_fn, Fast.fcmp_fn, Fast.fcmpe_fn,
+    Fast.eq_fn, Fast.lt_fn, Fast.le_fn, Fast.unordered_fn, Fast.fcvt_fn, Fast.bfcvt_fn,
+    Fast.scvtf_fn, Fast.ucvtf_fn, Fast.toFixed_fn, Fast.EnvOps.fadd_fn, Fast.EnvOps.fsub_fn,
+    Fast.EnvOps.fmul_fn, Fast.EnvOps.fdiv_fn, Fast.EnvOps.fsqrt_fn, Fast.EnvOps.fnmul_fn,
+    Fast.EnvOps.fmadd_fn, Fast.EnvOps.fmsub_fn, Fast.EnvOps.fnmadd_fn, Fast.EnvOps.fnmsub_fn,
+    Fast.EnvOps.fmin_fn, Fast.EnvOps.fmax_fn, Fast.EnvOps.fminnm_fn, Fast.EnvOps.fmaxnm_fn,
+    Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
+    Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
+    Fast.EnvOps.toFixed_fn]) <;> rfl
+@[csimp] theorem ofInt128With_eq_fast : @ofInt128With = @FastAPI.F64.ofInt128With := by
+  funext env x
+  (simp only [
+    AArch64Float.F64.ofInt128With, AArch64Float.FastAPI.F64.ofInt128With,
+    Fast.fadd_fn, Fast.fsub_fn, Fast.fmul_fn, Fast.fdiv_fn, Fast.fsqrt_fn, Fast.fneg_fn,
+    Fast.fabs_fn, Fast.fnmul_fn, Fast.fmadd_fn, Fast.fmsub_fn, Fast.fnmadd_fn, Fast.fnmsub_fn,
+    Fast.fmin_fn, Fast.fmax_fn, Fast.fminnm_fn, Fast.fmaxnm_fn, Fast.fcmp_fn, Fast.fcmpe_fn,
+    Fast.eq_fn, Fast.lt_fn, Fast.le_fn, Fast.unordered_fn, Fast.fcvt_fn, Fast.bfcvt_fn,
+    Fast.scvtf_fn, Fast.ucvtf_fn, Fast.toFixed_fn, Fast.EnvOps.fadd_fn, Fast.EnvOps.fsub_fn,
+    Fast.EnvOps.fmul_fn, Fast.EnvOps.fdiv_fn, Fast.EnvOps.fsqrt_fn, Fast.EnvOps.fnmul_fn,
+    Fast.EnvOps.fmadd_fn, Fast.EnvOps.fmsub_fn, Fast.EnvOps.fnmadd_fn, Fast.EnvOps.fnmsub_fn,
+    Fast.EnvOps.fmin_fn, Fast.EnvOps.fmax_fn, Fast.EnvOps.fminnm_fn, Fast.EnvOps.fmaxnm_fn,
+    Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
+    Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
+    Fast.EnvOps.toFixed_fn]) <;> rfl
+@[csimp] theorem ofInt128_eq_fast : @ofInt128 = @FastAPI.F64.ofInt128 := by
+  funext x
+  (simp only [
+    AArch64Float.F64.ofInt128, AArch64Float.FastAPI.F64.ofInt128, AArch64Float.F64.ofInt128With,
+    AArch64Float.FastAPI.F64.ofInt128With,
+    Fast.fadd_fn, Fast.fsub_fn, Fast.fmul_fn, Fast.fdiv_fn, Fast.fsqrt_fn, Fast.fneg_fn,
+    Fast.fabs_fn, Fast.fnmul_fn, Fast.fmadd_fn, Fast.fmsub_fn, Fast.fnmadd_fn, Fast.fnmsub_fn,
+    Fast.fmin_fn, Fast.fmax_fn, Fast.fminnm_fn, Fast.fmaxnm_fn, Fast.fcmp_fn, Fast.fcmpe_fn,
+    Fast.eq_fn, Fast.lt_fn, Fast.le_fn, Fast.unordered_fn, Fast.fcvt_fn, Fast.bfcvt_fn,
+    Fast.scvtf_fn, Fast.ucvtf_fn, Fast.toFixed_fn, Fast.EnvOps.fadd_fn, Fast.EnvOps.fsub_fn,
+    Fast.EnvOps.fmul_fn, Fast.EnvOps.fdiv_fn, Fast.EnvOps.fsqrt_fn, Fast.EnvOps.fnmul_fn,
+    Fast.EnvOps.fmadd_fn, Fast.EnvOps.fmsub_fn, Fast.EnvOps.fnmadd_fn, Fast.EnvOps.fnmsub_fn,
+    Fast.EnvOps.fmin_fn, Fast.EnvOps.fmax_fn, Fast.EnvOps.fminnm_fn, Fast.EnvOps.fmaxnm_fn,
+    Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
+    Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
+    Fast.EnvOps.toFixed_fn]) <;> rfl
+@[csimp] theorem ofUInt128With_eq_fast : @ofUInt128With = @FastAPI.F64.ofUInt128With := by
+  funext env x
+  (simp only [
+    AArch64Float.F64.ofUInt128With, AArch64Float.FastAPI.F64.ofUInt128With,
+    Fast.fadd_fn, Fast.fsub_fn, Fast.fmul_fn, Fast.fdiv_fn, Fast.fsqrt_fn, Fast.fneg_fn,
+    Fast.fabs_fn, Fast.fnmul_fn, Fast.fmadd_fn, Fast.fmsub_fn, Fast.fnmadd_fn, Fast.fnmsub_fn,
+    Fast.fmin_fn, Fast.fmax_fn, Fast.fminnm_fn, Fast.fmaxnm_fn, Fast.fcmp_fn, Fast.fcmpe_fn,
+    Fast.eq_fn, Fast.lt_fn, Fast.le_fn, Fast.unordered_fn, Fast.fcvt_fn, Fast.bfcvt_fn,
+    Fast.scvtf_fn, Fast.ucvtf_fn, Fast.toFixed_fn, Fast.EnvOps.fadd_fn, Fast.EnvOps.fsub_fn,
+    Fast.EnvOps.fmul_fn, Fast.EnvOps.fdiv_fn, Fast.EnvOps.fsqrt_fn, Fast.EnvOps.fnmul_fn,
+    Fast.EnvOps.fmadd_fn, Fast.EnvOps.fmsub_fn, Fast.EnvOps.fnmadd_fn, Fast.EnvOps.fnmsub_fn,
+    Fast.EnvOps.fmin_fn, Fast.EnvOps.fmax_fn, Fast.EnvOps.fminnm_fn, Fast.EnvOps.fmaxnm_fn,
+    Fast.EnvOps.fneg_fn, Fast.EnvOps.fabs_fn, Fast.EnvOps.fcmp_fn, Fast.EnvOps.fcmpe_fn,
+    Fast.EnvOps.fcvt_fn, Fast.EnvOps.bfcvt_fn, Fast.EnvOps.scvtf_fn, Fast.EnvOps.ucvtf_fn,
+    Fast.EnvOps.toFixed_fn]) <;> rfl
+@[csimp] theorem ofUInt128_eq_fast : @ofUInt128 = @FastAPI.F64.ofUInt128 := by
+  funext x
+  (simp only [
+    AArch64Float.F64.ofUInt128, AArch64Float.FastAPI.F64.ofUInt128, AArch64Float.F64.ofUInt128With,
+    AArch64Float.FastAPI.F64.ofUInt128With,
     Fast.fadd_fn, Fast.fsub_fn, Fast.fmul_fn, Fast.fdiv_fn, Fast.fsqrt_fn, Fast.fneg_fn,
     Fast.fabs_fn, Fast.fnmul_fn, Fast.fmadd_fn, Fast.fmsub_fn, Fast.fnmadd_fn, Fast.fnmsub_fn,
     Fast.fmin_fn, Fast.fmax_fn, Fast.fminnm_fn, Fast.fmaxnm_fn, Fast.fcmp_fn, Fast.fcmpe_fn,

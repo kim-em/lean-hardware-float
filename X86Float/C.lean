@@ -183,6 +183,13 @@ def ofInt32 (n : BitVec 32) : T := F64.ofInt32 n
 def ofInt64 (n : BitVec 64) : T := F64.ofInt64 n
 def ofUInt32 (n : BitVec 32) : T := F64.ofUInt32 n
 def ofUInt64 (n : BitVec 64) : T := F64.ofUInt64 n
+/-- `(double) n` for `__int128` and `unsigned __int128`: correctly rounded
+to nearest even (`F64.ofInt128`, `F64.ofUInt128`).  Every 128-bit integer
+is below `DBL_MAX`, so both are finite (`Double.ofInt128_isfinite`,
+`Double.ofUInt128_isfinite`) and defined under either reading of C11
+6.3.1.4p2. -/
+def ofInt128 (n : BitVec 128) : T := F64.ofInt128 n
+@[inherit_doc ofInt128] def ofUInt128 (n : BitVec 128) : T := F64.ofUInt128 n
 
 /-- Ordinary C (6.3.1.4): `(int32_t) d` truncates; `none` (undefined
 behaviour) for NaN, infinity or an out-of-range value. -/
@@ -279,6 +286,31 @@ def ofInt32 (n : BitVec 32) : T := F32.ofInt32 n
 def ofInt64 (n : BitVec 64) : T := F32.ofInt64 n
 def ofUInt32 (n : BitVec 32) : T := F32.ofUInt32 n
 def ofUInt64 (n : BitVec 64) : T := F32.ofUInt64 n
+/-- `(float) n` for `__int128`: correctly rounded to nearest even
+(`F32.ofInt128`).  Every signed 128-bit integer has magnitude at most
+`2^127 < FLT_MAX`, so the result is finite (`Single.ofInt128_isfinite`) and
+the conversion is defined under either reading of C11 6.3.1.4p2. -/
+def ofInt128 (n : BitVec 128) : T := F32.ofInt128 n
+/-- `(float) n` for `unsigned __int128`: correctly rounded to nearest even
+(`F32.ofUInt128`).  It is finite exactly below `2^128 - 2^103`, the
+midpoint between `FLT_MAX = 2^128 - 2^104` and `2^128`, and `+∞` from there
+on (`Single.ofUInt128_isfinite_iff`, `Single.ofUInt128_eq_inf`).  For C11
+6.3.1.4p2's undefined case see `ofUInt128InRange` and
+`ofUInt128RoundsFinite`, the two readings of its range. -/
+def ofUInt128 (n : BitVec 128) : T := F32.ofUInt128 n
+
+/-- C11 6.3.1.4p2 for `(float) n` of `unsigned __int128`, reading "the range
+of values that can be represented" as `[-FLT_MAX, FLT_MAX]`: defined exactly
+for `n ≤ FLT_MAX = 2^128 - 2^104` (`IEEEFloat.C.Int128.toFloatInRange`).  One
+of two candidate domain predicates; the choice is not yet made. -/
+def ofUInt128InRange (n : BitVec 128) : Bool := IEEEFloat.C.Int128.toFloatInRange n
+
+/-- C11 6.3.1.4p2 for `(float) n` of `unsigned __int128`, reading the range
+as the values that round to a finite `float`: defined exactly for
+`n < 2^128 - 2^103`, where `ofUInt128 n` is finite
+(`ofUInt128RoundsFinite_iff`).  One of two candidate domain predicates; the
+choice is not yet made. -/
+def ofUInt128RoundsFinite (n : BitVec 128) : Bool := IEEEFloat.C.Int128.toFloatRoundsFinite n
 
 def toInt32? (a : T) : Option Int32 := F32.toInt32? a
 def toInt64? (a : T) : Option Int64 := F32.toInt64? a

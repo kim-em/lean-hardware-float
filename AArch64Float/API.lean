@@ -505,6 +505,17 @@ def ofUInt64With (env : Env) (x : BitVec 64) : BitVec 32 × Flags := Spec.ucvtf 
 @[inherit_doc ofUInt64With] def ofUInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
     Outcome (BitVec 32) := EnvOps.ucvtf impl fmt env x
 
+/-- A signed 128-bit integer (C `__int128`) to float, rounded in the FPCR's
+mode.  No A64 instruction converts a 128-bit integer; this is `scvtf`'s
+`FixedToFP` rounding (Arm ARM `FPRound`) applied to the 128-bit value. -/
+def ofInt128With (env : Env) (x : BitVec 128) : BitVec 32 × Flags := Spec.scvtf fmt env x
+@[inherit_doc ofInt128With] def ofInt128 (x : BitVec 128) : BitVec 32 := (ofInt128With Env.default x).1
+
+/-- An unsigned 128-bit integer (C `unsigned __int128`) to float, as `ucvtf`
+on a 128-bit value (see `ofInt128With`). -/
+def ofUInt128With (env : Env) (x : BitVec 128) : BitVec 32 × Flags := Spec.ucvtf fmt env x
+@[inherit_doc ofUInt128With] def ofUInt128 (x : BitVec 128) : BitVec 32 := (ofUInt128With Env.default x).1
+
 /-- `fcvtzs w0, s1` (rounding `.towardZero`, saturating). -/
 def cvtzs32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
   Spec.toFixed fmt env .towardZero true 32 a
@@ -807,6 +818,17 @@ def ofUInt64With (env : Env) (x : BitVec 64) : BitVec 64 × Flags := Spec.ucvtf 
 @[inherit_doc ofUInt64With] def ofUInt64 (x : BitVec 64) : BitVec 64 := (ofUInt64With Env.default x).1
 @[inherit_doc ofUInt64With] def ofUInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
     Outcome (BitVec 64) := EnvOps.ucvtf impl fmt env x
+
+/-- A signed 128-bit integer (C `__int128`) to float, rounded in the FPCR's
+mode.  No A64 instruction converts a 128-bit integer; this is `scvtf`'s
+`FixedToFP` rounding (Arm ARM `FPRound`) applied to the 128-bit value. -/
+def ofInt128With (env : Env) (x : BitVec 128) : BitVec 64 × Flags := Spec.scvtf fmt env x
+@[inherit_doc ofInt128With] def ofInt128 (x : BitVec 128) : BitVec 64 := (ofInt128With Env.default x).1
+
+/-- An unsigned 128-bit integer (C `unsigned __int128`) to float, as `ucvtf`
+on a 128-bit value (see `ofInt128With`). -/
+def ofUInt128With (env : Env) (x : BitVec 128) : BitVec 64 × Flags := Spec.ucvtf fmt env x
+@[inherit_doc ofUInt128With] def ofUInt128 (x : BitVec 128) : BitVec 64 := (ofUInt128With Env.default x).1
 
 /-- `fcvtzs w0, d1` (rounding `.towardZero`, saturating). -/
 def cvtzs32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=

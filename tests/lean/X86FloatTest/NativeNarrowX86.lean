@@ -33,6 +33,8 @@ def cDadd (a b : BitVec 64) : BitVec 64 := C.Double.add a b
 def cSsqrt (a : BitVec 32) : BitVec 32 := C.Single.sqrt a
 def cDofUInt32 (n : BitVec 32) : BitVec 64 := C.Double.ofUInt32 n
 def cSofInt64 (n : BitVec 64) : BitVec 32 := C.Single.ofInt64 n
+def cSofUInt128 (n : BitVec 128) : BitVec 32 := C.Single.ofUInt128 n
+def cDofInt128 (n : BitVec 128) : BitVec 64 := C.Double.ofInt128 n
 
 end X86FloatTest.NativeNarrowX86
 

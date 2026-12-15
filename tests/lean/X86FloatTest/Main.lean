@@ -23,6 +23,7 @@ import X86FloatTest.CmpPredTest
 import X86FloatTest.CoreFloat
 import X86FloatTest.NativeTest
 import X86FloatTest.CoreTypes
+import X86FloatTest.Int128Test
 
 open IEEEFloat
 
@@ -112,5 +113,6 @@ def main (args : List String) : IO UInt32 := do
       ("cmppred", CmpPredTest.check),
       ("core-float", CoreFloat.check cfg.fault),
       ("native", NativeTest.check cfg.fault),
-      ("core-types", CoreTypes.check cfg.fault)]
+      ("core-types", CoreTypes.check cfg.fault),
+      ("int128", Int128Test.check)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

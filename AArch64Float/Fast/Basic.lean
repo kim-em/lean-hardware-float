@@ -609,11 +609,15 @@ theorem unordered_eq_ref (a b : Bits f) : unordered f env a b = Ref.unordered f 
     out Format.bfloat16 (IEEEFloat.Fast.convertFinW Cs (IEEEFloat.Fast.Consts.of Format.bfloat16) (a64P env).tininess
       (a64P env).exactTinyUnderflow ((a64P env).flushOutput Format.bfloat16) (a64P env).denormalOperand env.mode (toU a))
   else Ref.bfcvt env a
-/-- `scvtf`/`ucvtf` of an integer. -/
+/-- `scvtf`/`ucvtf` of an integer: a magnitude below `2^64` directly, a
+larger one (from 128-bit integers) through the core's sticky compression to
+63 bits (`IEEEFloat.Fast.ofIntWP`). -/
 @[inline] def ofInt (n : Int) : Bits f × Flags :=
-  if IEEEFloat.Fast.Good f ∧ IEEEFloat.Fast.ofIntGuard n then
-    out f (IEEEFloat.Fast.ofMagW (IEEEFloat.Fast.Consts.of f) (a64P env).tininess (a64P env).exactTinyUnderflow ((a64P env).flushOutput f)
-      env.mode (decide (n < 0)) n.natAbs.toUInt64)
+  if IEEEFloat.Fast.Good f then
+    if IEEEFloat.Fast.ofIntGuard n then
+      out f (IEEEFloat.Fast.ofMagW (IEEEFloat.Fast.Consts.of f) (a64P env).tininess (a64P env).exactTinyUnderflow ((a64P env).flushOutput f)
+        env.mode (decide (n < 0)) n.natAbs.toUInt64)
+    else out f (IEEEFloat.Fast.ofIntWP (a64P env) (IEEEFloat.Fast.Consts.of f) env.mode f n)
   else IEEEFloat.Ref.ofInt (aarch64Policy env) f env.mode n
 /-- `scvtf` from a `w`-bit register. -/
 @[inline] def scvtf {w : Nat} (x : BitVec w) : Bits f × Flags := ofInt f env x.toInt
@@ -652,11 +656,14 @@ theorem bfcvt_eq_ref (a : Bits Format.binary32) : bfcvt env a = Ref.bfcvt env a 
   · rfl
 theorem ofInt_eq_ref (n : Int) : ofInt f env n = IEEEFloat.Ref.ofInt (aarch64Policy env) f env.mode n := by
   unfold ofInt; split
-  · rename_i h
-    have := IEEEFloat.Fast.ofIntUP_eq (a64P env) h.1 env.mode n
-    unfold IEEEFloat.Fast.ofIntUP at this
-    rw [ite_eq_left h.2] at this
-    rw [out_eq]; exact this
+  · rename_i hg
+    split
+    · rename_i h
+      have := IEEEFloat.Fast.ofIntUP_eq (a64P env) hg env.mode n
+      unfold IEEEFloat.Fast.ofIntUP at this
+      rw [ite_eq_left h] at this
+      rw [out_eq]; exact this
+    · rw [out_eq]; exact IEEEFloat.Fast.ofIntWP_eq (a64P env) hg env.mode n
   · rfl
 theorem scvtf_eq_ref {w : Nat} (x : BitVec w) : scvtf f env x = Ref.scvtf f env x := ofInt_eq_ref ..
 theorem ucvtf_eq_ref {w : Nat} (x : BitVec w) : ucvtf f env x = Ref.ucvtf f env x := ofInt_eq_ref ..

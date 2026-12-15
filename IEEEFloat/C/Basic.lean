@@ -57,5 +57,35 @@ def fmax (a b : Bits f) : Bits f :=
   else if a.isZero && b.isZero then a &&& b
   else if Spec.cmp f a b == .lt then b else a
 
+/-! ## `unsigned __int128` to `float`: the two readings of C11 6.3.1.4p2
+
+C11 6.3.1.4p2 makes an integer-to-floating conversion undefined when "the
+value being converted is outside the range of values that can be
+represented".  For binary32 and `unsigned __int128` the two candidate
+readings differ on `(FLT_MAX, 2^128 - 2^103)`, whose integers round to
+`FLT_MAX`.  Both are given; which one the C views adopt is not yet decided,
+so there is no `ofUInt128Defined`.  The other 128-bit conversions (signed to
+`float`, either to `double`) are finite for every operand. -/
+
+namespace Int128
+
+/-- `FLT_MAX = (2 - 2^-23) · 2^127 = 2^128 - 2^104`, as an integer. -/
+def fltMax : Nat := 2 ^ 128 - 2 ^ 104
+
+/-- The bound below which `(float) n` is finite under round to nearest even:
+`2^128 - 2^103`, the midpoint between `FLT_MAX` and `2^128`. -/
+def floatFiniteBound : Nat := 2 ^ 128 - 2 ^ 103
+
+/-- The range read as `[-FLT_MAX, FLT_MAX]`: `(float) n` of an `unsigned
+__int128` is defined exactly for `n ≤ FLT_MAX`.  `FLT_MAX + 1` is then
+undefined, although it rounds to `FLT_MAX`. -/
+def toFloatInRange (n : BitVec 128) : Bool := n.toNat ≤ fltMax
+
+/-- The range read as the values that round to a finite `float`: defined
+exactly for `n < 2^128 - 2^103`. -/
+def toFloatRoundsFinite (n : BitVec 128) : Bool := n.toNat < floatFiniteBound
+
+end Int128
+
 end C
 end IEEEFloat

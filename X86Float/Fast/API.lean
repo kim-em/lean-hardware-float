@@ -87,6 +87,8 @@ def ofInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 64 × Flags := ofIn
 def ofInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 64 × Flags := ofIntWith rm n.toInt
 def ofUInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 64 × Flags := ofIntWith rm n.toNat
 def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 64 × Flags := ofIntWith rm n.toNat
+def ofInt128With (rm : RoundingMode) (n : BitVec 128) : BitVec 64 × Flags := ofIntWith rm n.toInt
+def ofUInt128With (rm : RoundingMode) (n : BitVec 128) : BitVec 64 × Flags := ofIntWith rm n.toNat
 
 /-! Comparisons -/
 
@@ -185,6 +187,8 @@ def ofInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 32 × Flags := ofIn
 def ofInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 32 × Flags := ofIntWith rm n.toInt
 def ofUInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 32 × Flags := ofIntWith rm n.toNat
 def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 32 × Flags := ofIntWith rm n.toNat
+def ofInt128With (rm : RoundingMode) (n : BitVec 128) : BitVec 32 × Flags := ofIntWith rm n.toInt
+def ofUInt128With (rm : RoundingMode) (n : BitVec 128) : BitVec 32 × Flags := ofIntWith rm n.toNat
 
 /-! Comparisons -/
 

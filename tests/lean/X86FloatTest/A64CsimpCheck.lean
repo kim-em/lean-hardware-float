@@ -48,7 +48,7 @@ def isApi (n : Name) : Bool :=
 /-- The C-view operations that must run the implementation, per format. -/
 def ops : List String :=
   ["add", "sub", "mul", "div", "sqrt", "fma", "neg", "fabs", "fmin", "fmax", "eq", "ne", "lt",
-   "le", "gt", "ge", "cmpPred", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "toInt32AnnexF",
+   "le", "gt", "ge", "cmpPred", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "ofInt128", "ofUInt128", "toInt32AnnexF",
    "toInt64AnnexF", "toUInt32AnnexF", "toUInt64AnnexF"]
 
 def wrappers : List Name :=

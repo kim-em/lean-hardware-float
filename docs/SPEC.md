@@ -321,6 +321,25 @@ Every operation first applies the NaN rules (§4). After that:
 - `cvtsi2ss`/`cvtsi2sd` from 32-bit and 64-bit sources are
   `ofInt` of the signed value. The unsigned sources are `ofInt` of the
   unsigned value.
+- `F32`/`F64` `ofInt128With rm`/`ofUInt128With rm` (and `ofInt128`,
+  `ofUInt128`) are `ofInt` of a 128-bit integer (C `__int128`, `unsigned
+  __int128`). No x86-64 instruction converts one; these are the IEEE 754
+  conversion at the same specification. Compiled, every magnitude runs the
+  fast kernel: below `2^64` directly, above it after a round-to-odd
+  compression to 63 bits, `⌊m / 2^s⌋` with a sticky bit for
+  `s = log2 m - 62` (`IEEEFloat.Fast.ofNatMagW`, proved equal to the
+  reference rounding for every policy, `ofNatMagW_spec`). Neither the
+  rational specification nor the reference runs.
+- **Overflow under round to nearest even**
+  (`IEEEFloat/Theory/IntOverflow.lean`): for every policy without output
+  flushing, `ofInt n` is finite exactly when `|n|` is below
+  `overflowThreshold = maxFinite + 2^(emax - p)`, the midpoint between the
+  largest finite value and `2^(emax+1)` (`ofInt_nearestEven_isFinite_iff`),
+  and is the infinity of `n`'s sign from there on
+  (`ofInt_nearestEven_eq_inf`). An integer strictly between `maxFinite` and
+  the threshold gives `maxFinite` (`ofInt_nearestEven_eq_maxFinite`). The
+  threshold is `2^128 - 2^103` for binary32 (`binary32_overflowThreshold`)
+  and `2^1024 - 2^970` for binary64.
 
 ### Float to integer, with truncation
 - **Specification form** `toInt? f lo hi a`: truncation toward zero
@@ -1034,6 +1053,43 @@ conversion; outside it they can return a value without invalid (`−1.0` gives
 `0xFFFFFFFFFFFFFFFF` and no flag), so they do not implement the Annex F
 conversion. `cvttsd2si`/`cvttss2si` implement both signed views.
 
+### 128-bit integer to float — `X86Float/C/Int128.lean`
+
+`C.Double.ofInt128`, `C.Double.ofUInt128`, `C.Single.ofInt128` and
+`C.Single.ofUInt128` are `(double) n` and `(float) n` for `__int128` and
+`unsigned __int128`: the API's `ofInt128`/`ofUInt128`, correctly rounded to
+nearest even. GCC and Clang implement them with runtime helpers
+(`__floatuntisf` and the like); the C view is the IEEE conversion itself.
+
+* `Single.ofUInt128_finite_iff n : isfinite (ofUInt128 n) = true ↔ n.toNat < 2^128 - 2^103`;
+* `Single.ofUInt128_eq_inf`: from `2^128 - 2^103` on, the result is `+∞`
+  (`0x7F800000`), with overflow and inexact;
+* `Single.ofUInt128_eq_fltMax`: strictly between `FLT_MAX = 2^128 - 2^104`
+  and `2^128 - 2^103` the result is `FLT_MAX` (`0x7F7FFFFF`), with inexact
+  only. `FLT_MAX + 1` is one of these;
+* `Single.ofInt128_finite`, `Double.ofInt128_finite`,
+  `Double.ofUInt128_finite`: the other three never overflow
+  (`|n| ≤ 2^127 < FLT_MAX`, and `2^128 < DBL_MAX`).
+
+**The domain (C11 6.3.1.4p2) is not decided yet.** C11 makes the
+conversion undefined if "the value being converted is outside the range of
+values that can be represented". Two predicates are provided, one for each
+candidate reading, and the C view does not yet say which one it adopts, so
+there is no `ofUInt128Defined`:
+
+* `Single.ofUInt128InRange n`: `n ≤ FLT_MAX` (the range read as
+  `[-FLT_MAX, FLT_MAX]`; `FLT_MAX + 1` would be undefined although it
+  rounds to `FLT_MAX`);
+* `Single.ofUInt128RoundsFinite n`: `n < 2^128 - 2^103` (the values that
+  round to a finite `float`), which is `isfinite (ofUInt128 n)`
+  (`Single.ofUInt128RoundsFinite_iff`).
+
+The first implies the second (`ofUInt128RoundsFinite_of_inRange`), and they
+differ exactly on `(FLT_MAX, 2^128 - 2^103)`
+(`ofUInt128_readings_differ_iff`). Both are
+`IEEEFloat.C.Int128.toFloatInRange` and `toFloatRoundsFinite`
+(`IEEEFloat/C/Basic.lean`), shared with the AArch64 C view.
+
 ### `NaNRel`
 
 `C.NaNRel a b`: `a` and `b` are bit-equal, or both NaNs (any sign, payload
@@ -1413,7 +1469,8 @@ not justify ruling out outcomes the prose permits.
 `add sub mul div sqrt nmul min max minnm maxnm madd msub nmadd nmsub`,
 `neg abs`, `cmp cmpe` (`NZCV`), the IEEE predicates `eq lt le unordered` (with the `fcmp` or `fcmpe` flags; `With` and default forms), `cmpPred` and `cmpPredWith` (the comparison with a predicate argument of §5; `AArch64Float/CmpPred.lean`), the conversions `toF16 toF32 toF64` (`fcvt`),
 `F32.toBF16` (`bfcvt`), `ofInt32 ofInt64 ofUInt32 ofUInt64` (`scvtf`/`ucvtf`
-from `W`/`X`), and `cvt<k>32`/`cvt<k>64` for `k` in `zs zu ns nu as au ms mu
+from `W`/`X`), `F32`/`F64` `ofInt128 ofUInt128` (a 128-bit integer, rounded
+as `scvtf`/`ucvtf` round; no A64 instruction converts one), and `cvt<k>32`/`cvt<k>64` for `k` in `zs zu ns nu as au ms mu
 ps pu` (`fcvt<k>` to `W`/`X`). Each `op` is the default-environment
 projection, `opWith env` returns `(result, flags)`, and `opEnv env … impl`
 the `Outcome`; `opEnv_default` (`AArch64Float/APIEnv.lean`) states that under
@@ -1473,6 +1530,9 @@ architectures share one implementation of each algorithm:
   `AHP` conversions use `Ref`), and the reference operation at `P`
   otherwise; `addUP_eq` … `toIntUP_eq` prove them equal to
   `Ref.add P` … `Ref.toInt P` for every policy with lawful NaN rules;
+- integer to float has no reference fallback for large magnitudes: from
+  `2^64` on, `ofIntWP P` compresses the magnitude to 63 bits with a sticky
+  bit (`ofNatMagW`), so the 128-bit conversions run the kernel too;
 - the A64 layer adds the A64 cases that never reach a kernel: NaN
   operands (`withNaN1/2/3`: `FPProcessNaNs` on the `UInt64` images, the
   first signalling NaN, else the first quiet NaN, in the order `Va, Vn,
@@ -1693,7 +1753,10 @@ fmadd` (`fma(x, y, z)` is `fmadd` with `n = x`, `m = y`, `a = z`); `-x`,
 and the classification macros are bit operations; `== !=` are the quiet
 and `< <= > >=` the signalling IEEE predicates (`fcmp`/`fcmpe` flags);
 `(float)`/`(double)` are `fcvt`; integer to floating is `scvtf`/`ucvtf`
-from `W` or `X`. Floating to integer keeps C's two views apart:
+from `W` or `X`, and for `__int128` and `unsigned __int128` (`ofInt128`,
+`ofUInt128`, which no instruction implements) the same rounding of the
+128-bit value, with the overflow theorems and the two candidate domain
+predicates of the x86 view (`AArch64Float/C/Int128.lean`; §15). Floating to integer keeps C's two views apart:
 `toInt32?` … `toUInt64?` are `Spec.toInt?` (`none` where 6.3.1.4 leaves
 the conversion undefined), and `toInt32AnnexF` … `toUInt64AnnexF` are
 `fcvtzs`/`fcvtzu` (F.4: invalid and an unspecified value).

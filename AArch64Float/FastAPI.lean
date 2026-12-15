@@ -331,6 +331,10 @@ def ofUInt64With (env : Env) (x : BitVec 64) : BitVec 32 × Flags := AArch64Floa
 def ofUInt64 (x : BitVec 64) : BitVec 32 := (ofUInt64With Env.default x).1
 def ofUInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
     Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.ucvtf impl AArch64Float.F32.fmt env x
+def ofInt128With (env : Env) (x : BitVec 128) : BitVec 32 × Flags := AArch64Float.Fast.scvtf AArch64Float.F32.fmt env x
+def ofInt128 (x : BitVec 128) : BitVec 32 := (ofInt128With Env.default x).1
+def ofUInt128With (env : Env) (x : BitVec 128) : BitVec 32 × Flags := AArch64Float.Fast.ucvtf AArch64Float.F32.fmt env x
+def ofUInt128 (x : BitVec 128) : BitVec 32 := (ofUInt128With Env.default x).1
 def cvtzs32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
   AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .towardZero true 32 a
 def cvtzs32 (a : BitVec 32) : BitVec 32 := (cvtzs32With Env.default a).1
@@ -534,6 +538,10 @@ def ofUInt64With (env : Env) (x : BitVec 64) : BitVec 64 × Flags := AArch64Floa
 def ofUInt64 (x : BitVec 64) : BitVec 64 := (ofUInt64With Env.default x).1
 def ofUInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
     Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.ucvtf impl AArch64Float.F64.fmt env x
+def ofInt128With (env : Env) (x : BitVec 128) : BitVec 64 × Flags := AArch64Float.Fast.scvtf AArch64Float.F64.fmt env x
+def ofInt128 (x : BitVec 128) : BitVec 64 := (ofInt128With Env.default x).1
+def ofUInt128With (env : Env) (x : BitVec 128) : BitVec 64 × Flags := AArch64Float.Fast.ucvtf AArch64Float.F64.fmt env x
+def ofUInt128 (x : BitVec 128) : BitVec 64 := (ofUInt128With Env.default x).1
 def cvtzs32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
   AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .towardZero true 32 a
 def cvtzs32 (a : BitVec 64) : BitVec 32 := (cvtzs32With Env.default a).1

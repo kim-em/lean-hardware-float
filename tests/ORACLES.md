@@ -37,6 +37,7 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) | not run on AArch64 yet |
 | binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet |
 | … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet |
+| C compiler's `__int128` conversions (`tests/int128`, `lake exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake test` block `int128` |
 
 Notes:
 
@@ -364,6 +365,20 @@ Notes:
   and around its range), and the bounded digit converters
   `LitConv.decDigits` / `hexDigits` (significands padded with up to 1200
   zero or random digits).
+* **128-bit integer conversions.** No x86-64 or A64 instruction converts a
+  128-bit integer, so there is no hardware oracle. `tests/int128/int128_oracle.c`
+  (built by `make -C tests/int128` to `.lake/int128/int128-oracle`) runs the
+  C compiler's own conversions (with GCC and Clang on x86-64 Linux, the
+  runtime's `__floattisf`, `__floatuntisf`, `__floattidf`,
+  `__floatuntidf`) in the mode set with `fesetround`, and reads the flags
+  back with `fetestexcept`. `lake exe int128oracle` compares it, bits and
+  flags, with the library on the boundary corpus of `lake test` block
+  `int128` (powers of two and neighbours, the ties at 24 and 53 bits,
+  `FLT_MAX`, `2^128 - 2^103` and neighbours, the signed extremes) and on
+  random operands. Block `int128` itself checks the compiled API and C
+  views of both architectures against `Ref` (all six modes on x86, the four
+  `RMode` settings on A64), against `Spec` (round to nearest), and at the
+  binary32 overflow boundary.
 * **binary16 and bfloat16** (PLAN.md, Testing 4).  `tests/half/half_oracle.c`
   (built by `make -C tests/half` to `.lake/half/half-oracle`) contains two
   oracles written independently of the Lean library and of each other:
