@@ -1130,7 +1130,7 @@ each of them as a corollary of the theory above. The known requirements:
 
 This project is four repositories, each built by its own agent running
 `/goal PLAN.md`, all at the same time:
-- `kim-em/lean-hardware-float` (formerly `kim-em/lean-x86-float`, which the other plans may still use; GitHub redirects it, and either name refers to this repository in `Waiting on` entries and `[from …]` issue titles);
+- `kim-em/lean-hardware-float`;
 - `kim-em/lean-c-frontend`;
 - `kim-em/lean-verified-asm`;
 - `kim-em/lean-verified-c-compiler`.
