@@ -54,7 +54,7 @@ def mulWith (rm : RoundingMode) (a b : BitVec 64) : BitVec 64 × Flags :=
 def divWith (rm : RoundingMode) (a b : BitVec 64) : BitVec 64 × Flags :=
   out (divS Format.binary64 C64 rm a.toNat.toUInt64 b.toNat.toUInt64)
 def sqrtWith (rm : RoundingMode) (a : BitVec 64) : BitVec 64 × Flags :=
-  out (sqrtS Format.binary64 C64 rm a.toNat.toUInt64)
+  out (sqrtSN C64 rm a.toNat.toUInt64)
 def ofIntWith (rm : RoundingMode) (n : Int) : BitVec 64 × Flags :=
   out (ofIntU Format.binary64 C64 rm n)
 def toF32With (rm : RoundingMode) (a : BitVec 64) : BitVec 32 × Flags :=
@@ -74,7 +74,7 @@ theorem divWith_eq_ref (rm : RoundingMode) (a b : BitVec 64) :
   rw [← divS_eq good_binary64 rm a b]; simp only [divWith, out, C64, toBitVec_eq64]; rfl
 theorem sqrtWith_eq_ref (rm : RoundingMode) (a : BitVec 64) :
     sqrtWith rm a = Ref.sqrt Format.binary64 rm a := by
-  rw [← sqrtS_eq good_binary64 rm a]; simp only [sqrtWith, out, C64, toBitVec_eq64]; rfl
+  rw [← sqrtSN_eq good_binary64 (by decide) rm a]; simp only [sqrtWith, out, C64, toBitVec_eq64]; rfl
 theorem ofIntWith_eq_ref (rm : RoundingMode) (n : Int) :
     ofIntWith rm n = Ref.ofInt Format.binary64 rm n := by
   rw [← ofIntU_eq good_binary64 rm n]; simp only [ofIntWith, out, C64, toBitVec_eq64]; rfl
@@ -154,7 +154,7 @@ def mulWith (rm : RoundingMode) (a b : BitVec 32) : BitVec 32 × Flags :=
 def divWith (rm : RoundingMode) (a b : BitVec 32) : BitVec 32 × Flags :=
   out (divS Format.binary32 C32 rm a.toNat.toUInt64 b.toNat.toUInt64)
 def sqrtWith (rm : RoundingMode) (a : BitVec 32) : BitVec 32 × Flags :=
-  out (sqrtS Format.binary32 C32 rm a.toNat.toUInt64)
+  out (sqrtSN C32 rm a.toNat.toUInt64)
 def ofIntWith (rm : RoundingMode) (n : Int) : BitVec 32 × Flags :=
   out (ofIntU Format.binary32 C32 rm n)
 def toF64With (a : BitVec 32) : BitVec 64 × Flags :=
@@ -174,7 +174,7 @@ theorem divWith_eq_ref (rm : RoundingMode) (a b : BitVec 32) :
   rw [← divS_eq good_binary32 rm a b]; simp only [divWith, out, C32, toBitVec_eq32]; rfl
 theorem sqrtWith_eq_ref (rm : RoundingMode) (a : BitVec 32) :
     sqrtWith rm a = Ref.sqrt Format.binary32 rm a := by
-  rw [← sqrtS_eq good_binary32 rm a]; simp only [sqrtWith, out, C32, toBitVec_eq32]; rfl
+  rw [← sqrtSN_eq good_binary32 (by decide) rm a]; simp only [sqrtWith, out, C32, toBitVec_eq32]; rfl
 theorem ofIntWith_eq_ref (rm : RoundingMode) (n : Int) :
     ofIntWith rm n = Ref.ofInt Format.binary32 rm n := by
   rw [← ofIntU_eq good_binary32 rm n]; simp only [ofIntWith, out, C32, toBitVec_eq32]; rfl

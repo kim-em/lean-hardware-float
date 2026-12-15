@@ -109,7 +109,7 @@ The layers of `X86Float`:
 | Reference and fast implementations | `X86Float/Ref/`, `X86Float/Fast/` | proved equal to the specification; the API runs the fast code through proved `@[csimp]` lemmas |
 | Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
 | Literals and printing | `IEEEFloat/Literal/`, `X86Float/Literal/` | C11 floating constants (proved parser and exact conversion), hex and shortest decimal printing; the x86 layer adds the `F32`/`F64` entry points and the Clinger fast path |
-| C view | `X86Float/C.lean` | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |
+| C view | `X86Float/C/Basic.lean` (definitions), `X86Float/C.lean` (with the hooks) | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |
 | Theory and consumer facts | `IEEEFloat/Theory/`, `X86Float/Theory/`, `X86Float/Consumer/` | characterisation, exactness, scaling, double rounding, class tables, consumer instruction sequences |
 | Lean core `Float` | `IEEEFloat/Core/`, `X86Float/LeanFloat*.lean` | theorems relating core's `Float` and `Float32` to the specification and the API |
 | Native path | `X86Float/Native.lean` | the default-environment binary32 and binary64 arithmetic, and the conversions from integers, compiled to core's `Float32` and `Float` operations; NaN operands and NaN results take the integer implementation, and the conversions to integers (`cvtt32`, `cvtt64`) stay on it |

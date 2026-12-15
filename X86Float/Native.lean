@@ -425,7 +425,7 @@ namespace F32
 
 end F32
 
-/-! The C view's arithmetic and conversions from integers, compiled in `X86Float/C.lean` where
+/-! The C view's arithmetic and conversions from integers, compiled in `X86Float/C/Basic.lean` where
 the hooks above are not visible, run the same entry points. -/
 
 namespace C

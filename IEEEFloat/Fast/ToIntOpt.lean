@@ -230,6 +230,89 @@ theorem toUInt64OptU_eq (hf : Good f) (a : Bits f) :
   | none => rfl
   | some t => exact congrArg some (pat_uint64 t (toInt?_range h).1)
 
+/-! ## The C11 Annex F unsigned conversion
+
+C11 F.4: a conversion to an unsigned integer type whose integral part is out
+of range (or of a NaN or an infinity) raises invalid with an unspecified
+value; otherwise the result is the integral part, and this library raises
+inexact for a non-integral operand.  The library's unspecified value is all
+ones (`2^w - 1`).  `toUIntAnnexFU` is the range test and the kernel of
+`toIntOptU` with those flags, with no fallback. -/
+
+/-- The kernel of `toUIntAnnexFU`: the finite in-range operand `ua`
+truncated (`toIntFinW`), as a `w`-bit vector, with precision when inexact. -/
+@[inline] def toUIntAnnexFFinU (C : Consts) (w : Nat) (ua : UInt64) : BitVec w × Flags :=
+  let r := toIntFinW C .towardZero w ua
+  (BitVec.ofNat w r.1.toNat, r.2)
+
+/-- C11 Annex F float to a `w`-bit unsigned integer, truncating, on
+encodings in `UInt64` (`1 ≤ w ≤ 64`): all ones with invalid for NaNs,
+infinities and values whose integral part is out of `[0, 2^w - 1]`, the
+integral part otherwise (`toUIntAnnexFU_eq`). -/
+def toUIntAnnexFU (C : Consts) (w : Nat) (ua : UInt64) : BitVec w × Flags :=
+  if bexpU C ua != C.maxBE && toIntInRange C .towardZero false w ua then toUIntAnnexFFinU C w ua
+  else (BitVec.allOnes w, { invalid := true })
+
+theorem ofNat_ofInt_toNat (w : Nat) (h2 : w ≤ 64) (t : Int) (h : 0 ≤ t) :
+    BitVec.ofNat w (BitVec.ofInt w t).toNat.toUInt64.toNat = BitVec.ofNat w t.toNat := by
+  have hw : 2 ^ w ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) h2
+  rw [toNat_toUInt64_of_lt (Nat.lt_of_lt_of_le (BitVec.isLt _) hw)]
+  obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le h
+  apply BitVec.eq_of_toNat_eq
+  simp
+
+/-- **The Annex F unsigned conversion** is `toUIntAnnexFU`: on the range of
+`Spec.toInt?`, the truncated value with precision when it differs from the
+operand; elsewhere all ones with invalid. -/
+theorem toUIntAnnexFU_eq (hf : Good f) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (a : Bits f) :
+    toUIntAnnexFU (Consts.of f) w a.toNat.toUInt64 =
+      match Spec.toInt? f 0 (2 ^ w - 1) a with
+      | none => (BitVec.allOnes w, { invalid := true })
+      | some t => (BitVec.ofNat w t.toNat, { precision := ((t : Rat) != (decode a).rat) }) := by
+  unfold toUIntAnnexFU
+  by_cases hm : a.bexp = f.maxBExp
+  · have : (bexpU (Consts.of f) a.toNat.toUInt64 != (Consts.of f).maxBE) = false := by
+      rw [maxBE_eq hf]; simp [hm]
+    rw [this, Bool.false_and, ite_eq_right (by simp)]
+    have hn : Spec.toInt? f 0 (2 ^ w - 1) a = none := by
+      rw [← Spec.toIntRound?_towardZero, ← toIntRoundI?_eq]
+      unfold toIntRoundI?; simp only [decode_eq_decodeFields, decodeFields]; simp only [hm, ite_true]
+      by_cases h0 : a.frac = 0 <;> simp [h0]
+    rw [hn]
+  have hne : (bexpU (Consts.of f) a.toNat.toUInt64 != (Consts.of f).maxBE) = true := by
+    rw [maxBE_eq hf]; simp [hm]
+  rw [hne, Bool.true_and]
+  cases hr : toIntInRange (Consts.of f) .towardZero false w a.toNat.toUInt64
+  · have hn := toIntInRange_false hf .towardZero false w h1 h2 a hm hr
+    simp only [Bool.cond_false] at hn
+    rw [toIntRoundI?_eq, Spec.toIntRound?_towardZero] at hn
+    rw [hn]; rfl
+  · -- the guard of `toIntUP` holds at the reference policy, so it is the kernel
+    have hg : toIntGuard C.refPolicy f (Consts.of f) .towardZero false w a.toNat.toUInt64 = true := by
+      unfold toIntGuard unflushedU
+      simp [hne, hr, h1, h2, C.refPolicy]
+    have hu := toIntUP_eq C.refPolicy hf .towardZero false w a
+    unfold toIntUP at hu
+    rw [ite_eq_left hg, Ref.toInt_eq] at hu
+    unfold Spec.toInt at hu
+    rw [unpack1_keep C.refPolicy _ a (Or.inl rfl)] at hu
+    simp only [Bool.cond_false, Spec.toIntRound?_towardZero] at hu
+    rw [ite_eq_left rfl]
+    unfold toUIntAnnexFFinU
+    revert hu
+    cases h : Spec.toInt? f 0 (2 ^ w - 1) a with
+    | none =>
+      intro hu
+      have := congrArg (fun p => p.2.invalid) hu
+      simp only [C.refPolicy] at this
+      unfold toIntFinW at this
+      dsimp only at this
+      split at this <;> simp at this
+    | some t =>
+      intro hu
+      simp only [hu]
+      rw [ofNat_ofInt_toNat w h2 t (toInt?_range h).1]
+
 end
 
 end Fast

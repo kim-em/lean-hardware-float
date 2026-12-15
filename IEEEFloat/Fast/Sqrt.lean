@@ -455,6 +455,29 @@ theorem sqrtUP_eq (P : Policy) (hN : P.nan.Lawful) (hf : Good f) (rm : RoundingM
   · rw [ite_eq_right hg]
     rw [toU_toNat hf, ofNat_toNat_bits, toNat_toUInt64_of_lt (toNat_lt64 hf _), ofNat_toNat_bits]
 
+/-- **No square root is tiny** in a format whose fraction is at most `-emin`
+bits wide (binary16, binary32, binary64): every finite nonzero operand
+passes `sqrtExpOk` (stated for every encoding).  The smallest one,
+`2^(emin - fracBits)`, has the root `2^((emin - fracBits) / 2) ≥ 2^emin`. -/
+theorem sqrtExpOk_of (hf : Good f) (hr : (f.fracBits : Int) ≤ -f.emin) (a : Bits f) :
+    sqrtExpOk (Consts.of f) a.toNat.toUInt64 = true := by
+  unfold sqrtExpOk
+  simp only [Consts.of_emin]
+  rw [toNat_log2U, sigU_toNat hf a false, qexpU_eq hf a false]
+  simp only [Value.sig, Value.qexp]
+  have he : f.emin = 1 - (f.bias : Int) := rfl
+  suffices h : f.emin - f.fracBits ≤
+      ((Nat.log2 (if a.bexp = 0 then a.frac else 2 ^ f.fracBits + a.frac) : Nat) : Int) +
+        (((max a.bexp 1 : Nat) : Int) - f.bias - f.fracBits) by lia
+  by_cases hb : a.bexp = 0
+  · rw [ite_eq_left hb, hb]
+    have : max 0 1 = 1 := rfl
+    rw [this]; lia
+  · rw [ite_eq_right hb]
+    have hl : f.fracBits ≤ Nat.log2 (2 ^ f.fracBits + a.frac) :=
+      (Nat.le_log2 (by have := Nat.two_pow_pos f.fracBits; lia)).2 (by lia)
+    lia
+
 end
 
 end Fast

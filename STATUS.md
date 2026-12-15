@@ -141,8 +141,16 @@ Non-module files may import it as before.
   (ordinary-C `toInt32?`… and Annex F `toInt32AnnexF`…`toUInt64AnnexF`), and
   `NaNRel`, sound only for the operations that respect it
   (`X86Float/Theory/NaNRel.lean`; not `signbit`, `copysign` or the invalid
-  flag). Every function runs fast code (`X86Float/Fast/C.lean`), except the
-  Annex F unsigned conversions, which run the specification.
+  flag). Every function runs host or fast code (`X86Float/Fast/C.lean`,
+  `X86Float/Native.lean`); the Annex F unsigned conversions run the integer
+  kernel `IEEEFloat.Fast.toUIntAnnexFU`. `X86Float.C` re-exports the hooks
+  with the definitions (`X86Float/C/Basic.lean`), so a narrow import of it
+  compiles through them. `CViewCsimpCheck` (run by the audit) walks the
+  compiled code of probe callers of every entry point under `import
+  X86Float`, `X86Float.C` and `X86Float.Fast.C`, and allows no rational
+  code at all: the binary32/binary64 square root (`Fast.sqrtSN`) and the
+  conversions' zeros, infinities and NaNs (`Fast.convertZIN`) have integer
+  special cases and no reference fallback.
 - 128-bit integer to float (issue #46; branch `c128-int128`, not yet on
   `main`): `F32`/`F64` `ofInt128`/`ofUInt128` (and `…With rm`) on x86
   and AArch64, and `C.Double`/`C.Single` `ofInt128`/`ofUInt128` in both C
