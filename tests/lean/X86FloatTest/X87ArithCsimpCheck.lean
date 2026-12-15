@@ -18,7 +18,9 @@ specification fallbacks (`X86Float.X87.*` outside `Fast`, `X86Float.Spec`,
 `IEEEFloat.Spec`, the reference implementations, `Rat`), which the fast
 versions call on operands other than normals.  It also walks each kernel
 and requires that it reaches none of them: the kernels run integer code
-only.
+only, apart from the reference rounding `rndSlow` that `rndX` calls for a
+subnormal result just below the normal range and for an all-ones
+truncation that carries; the kernel walk stops there.
 -/
 
 open Lean
@@ -45,7 +47,8 @@ def isSlow (n : Name) : Bool :=
 
 /-- Walk the compiled call graph from `c`, stopping at slow declarations:
 the declarations reached, and the slow ones among them. -/
-def walk (env : Environment) (c : Name) (d : IR.Decl) : NameSet × List Name := Id.run do
+def walk (env : Environment) (c : Name) (d : IR.Decl) (stop : List Name := []) :
+    NameSet × List Name := Id.run do
   let mut seen : NameSet := {}
   let mut todo := (IR.collectUsedDecls env [d]).toList.filter (· != c)
   let mut slow : List Name := []
@@ -54,6 +57,7 @@ def walk (env : Environment) (c : Name) (d : IR.Decl) : NameSet × List Name := 
     todo := todo.tail!
     if seen.contains n then continue
     seen := seen.insert n
+    if stop.contains n then continue
     if isSlow n then slow := n :: slow; continue
     match IR.findEnvDecl env n with
     | some d => todo := (IR.collectUsedDecls env [d]).toList.filter (· != n) ++ todo
@@ -82,7 +86,7 @@ unsafe def main : IO UInt32 := do
   for kern in kernels do
     let some d := IR.findEnvDecl env kern
       | bad := bad + 1; IO.println s!"kernel {kern} has no IR declaration"; continue
-    let (_, slow) := walk env kern d
+    let (_, slow) := walk env kern d [k "rndSlow"]
     if !slow.isEmpty then
       bad := bad + 1; IO.println s!"kernel {kern} calls {slow}"
   let total := roots.length + kernels.length

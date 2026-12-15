@@ -24,9 +24,12 @@ truncation `t` is one 128-bit shift, and the remainder below it is compared
 with one half (`pick`, the core's rounding decision).  It declines
 (`none`) for a zero `c`, for a result exponent outside `[emin, emax]`
 (possible overflow, or a tiny or subnormal result) and for a truncation of
-all ones (whose rounding up carries into the next binade); the operations
-then take their reference.  `C1` (inexact and rounded up in magnitude) is
-whether the truncation was incremented.
+all ones (whose rounding up carries into the next binade).  `rndX` then
+takes `rndW`: an exponent above `emax` gives the overflow result at once, an
+exponent below that of half the smallest subnormal the rounding of a tiny
+value (`rndTiny`), and the rest the reference rounding `Ref.roundBits`
+with `C1` from `c` (`rndSlow`, `c1X`).  `C1` (inexact and rounded up in
+magnitude) is whether the truncation was incremented.
 
 `rnd_correct` proves a result of `rnd` equal to the reference rounding of
 the exact value, with its `C1`, whenever `c` is its round-to-odd
@@ -494,8 +497,8 @@ theorem round_over (rm : RoundingMode) (neg : Bool) (c : Nat) (j : Int) (hc : 0 
   obtain ⟨m, ix⟩ := R
   simp only
   split
-  · rw [if_pos (by rw [maxQ_eq]; lia)]
-  · rw [if_pos (by rw [maxQ_eq]; lia)]
+  · rw [ite_eq_left (by rw [maxQ_eq]; lia)]
+  · rw [ite_eq_left (by rw [maxQ_eq]; lia)]
 
 theorem scale_div_lt (c : Nat) (L : Nat) (s : Int) (B : Nat) (hc : c < 2 ^ (L + 1))
     (h : (L : Int) + 1 + s ≤ B) :
@@ -629,7 +632,7 @@ quantum, `c` first compressed to below `2^63` when it is longer. -/
   (mk (if neg then 0x8000 else 0) r.1,
     { flags := { precision := r.2, underflow := r.2 }, c1 := r.2 && decide (t < r.1) })
 
-theorem tiny_lt (rm : RoundingMode) (neg : Bool) (c : Nat) (j : Int) (hc : 0 < c)
+theorem tiny_lt (rm : RoundingMode) (neg : Bool) (c : Nat) (j : Int) (_hc : 0 < c)
     (hE : (Nat.log2 c : Int) + j ≤ -16385) :
     (roundDiv rm neg (scale c 1 (j + 16445)).1 (scale c 1 (j + 16445)).2).1 < 2 ^ 62 := by
   have hL2 : c < 2 ^ (Nat.log2 c + 1) := Nat.lt_log2_self
@@ -663,7 +666,7 @@ theorem rndTiny_r (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (hc : 0 
   obtain ⟨L, hL⟩ : ∃ L, Nat.log2 c.toNat = L := ⟨_, rfl⟩
   rw [hL] at hE hL1 hL2 ⊢
   by_cases h63 : 63 ≤ L
-  · rw [if_pos h63]
+  · rw [ite_eq_left h63]
     have hD : 0 < 2 ^ (L - 62) := Nat.two_pow_pos _
     have hq1 : 2 ^ 62 ≤ c.toNat / 2 ^ (L - 62) := (Nat.le_div_iff_mul_le hD).2 (by
       rw [← Nat.pow_add, show 62 + (L - 62) = L by lia]; exact hL1)
@@ -692,7 +695,7 @@ theorem rndTiny_r (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (hc : 0 
       Nat.pow_zero, Nat.mul_one, Nat.mul_one,
       show (-(j + 16445)).toNat = (L - 62) + (-(-(-16445 - j - ((L - 62 : Nat) : Int)))).toNat by lia,
       Nat.pow_add, roundDiv_compress rm neg c.toNat (2 ^ (L - 62)) _ hD (by lia)]
-  · rw [if_neg h63]
+  · rw [ite_eq_right h63]
     have hc63 : c.toNat < 2 ^ 63 := Nat.lt_of_lt_of_le hL2 (Nat.pow_le_pow_right (by decide) (by lia))
     have hst : (U128.shrSticky c 0).toNat = c.toNat := by
       rw [U128.shrSticky_toNat, Nat.pow_zero, rto_eq]; simp [Nat.mod_one]
@@ -708,7 +711,7 @@ theorem rndTiny_r (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (hc : 0 
           _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by lia))
     rw [← hsp, hlo, show -(-16445 - j - ((0 : Nat) : Int)) = j + 16445 by lia]
 
-theorem tiny_t (c : U128) (j : Int) (hc : 0 < c.toNat) (hE : (Nat.log2 c.toNat : Int) + j ≤ -16385) :
+theorem tiny_t (c : U128) (j : Int) (_hc : 0 < c.toNat) (hE : (Nat.log2 c.toNat : Int) + j ≤ -16385) :
     (if -16445 - j < 128 then (U128.shr c (-16445 - j).toNat).lo else 0).toNat =
       c.toNat / 2 ^ (-16445 - j).toNat := by
   have hL2 : c.toNat < 2 ^ (Nat.log2 c.toNat + 1) := Nat.lt_log2_self
@@ -726,7 +729,7 @@ theorem tiny_t (c : U128) (j : Int) (hc : 0 < c.toNat) (hE : (Nat.log2 c.toNat :
 
 /-- Round `(-1)^neg · c · 2^j` (`0 < c`) outside the normal path: the
 overflow result, the tiny branch, or the reference rounding. -/
-@[inline] def rndW (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : F80 × Status :=
+@[noinline] def rndW (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : F80 × Status :=
   let L := U128.log2 c
   let E : Int := (L : Int) + j
   if 16384 ≤ E then
@@ -749,7 +752,7 @@ theorem c1X_tiny (neg : Bool) (c : U128) (j : Int) (hc : 0 < c.toNat)
     rw [maxBExp_eq, fracBits_eq]; exact ⟨by decide, hM⟩
   unfold c1X
   rw [decode_encode hv]
-  have hsig : (Value.finite neg 0 M.toNat : Value fmt).sig = M.toNat := if_pos rfl
+  have hsig : (Value.finite neg 0 M.toNat : Value fmt).sig = M.toNat := ite_eq_left rfl
   simp only [hsig, qexp_sub]
   cases hix : ix
   · simp only [Bool.false_and]
@@ -777,11 +780,11 @@ theorem rndW_eq (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (hc : 0 < 
   unfold rndW
   simp only [U128.log2_eq]
   by_cases hE : 16384 ≤ (Nat.log2 c.toNat : Int) + j
-  · rw [if_pos hE]
+  · rw [ite_eq_left hE]
     rw [rndSlow_of rm neg c j _ _ (round_over rm neg c.toNat j hc hE), c1X_over rm neg c j hc hE, ovW_eq]
-  rw [if_neg hE]
+  rw [ite_eq_right hE]
   by_cases hE' : (Nat.log2 c.toNat : Int) + j ≤ -16385
-  · rw [if_pos hE']
+  · rw [ite_eq_left hE']
     have hr := rndTiny_r rm neg c j hc hE'
     have hlt := tiny_lt rm neg c.toNat j hc hE'
     unfold rndTiny
@@ -802,7 +805,7 @@ theorem rndW_eq (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (hc : 0 < 
     · simp only
       congr 1
       exact c1X_tiny neg c j hc hE' M ix hr hM
-  rw [if_neg hE']
+  rw [ite_eq_right hE']
 
 /-- Round `(-1)^neg · c · 2^j`, any result; `none` for a zero `c`. -/
 @[inline] def rndX (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Option (F80 × Status) :=
@@ -868,7 +871,7 @@ theorem c1X_eq (neg : Bool) (c : U128) (j : Int) (n d : Nat) (k : Int) (hd : 0 <
       rw [Rat.mul_assoc, ← two_zpow_add]; congr 2; lia
     rw [hx]
     by_cases hb : 2 ^ 65 ≤ c.toNat
-    · simp only [hb, decide_true, ite_true]
+    · simp only [hb, ite_true]
       by_cases hjq : j < Q
       · simp only [hjq, ite_true]
         have hY : (S : Rat) * 2 ^ Q = ((S * 2 ^ (Q - j).toNat : Nat) : Rat) * 2 ^ j := by
@@ -914,7 +917,7 @@ theorem c1X_eq (neg : Bool) (c : U128) (j : Int) (n d : Nat) (k : Int) (hd : 0 <
         simp only [decide_eq_false_iff_not]
         intro hlt
         grind
-    · simp only [hb, decide_false, Bool.false_eq_true, ite_false]
+    · simp only [hb, ite_false]
       have hex := hbig.resolve_left hb
       have hxc : (n : Rat) / d * 2 ^ (k - j) = (c.toNat : Rat) := by
         have hD := scale_den_pos n d (k - j) hd

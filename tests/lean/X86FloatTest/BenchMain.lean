@@ -1,4 +1,5 @@
 import X86FloatTest.Bench
+import X86FloatTest.X87ArithHw
 import AArch64Float
 
 open IEEEFloat
@@ -159,7 +160,8 @@ def benchX {α : Type} [Inhabited α] (name : String) (n : Nat) (inputs : Array 
   let t1 ← IO.monoNanosNow
   let secs := (t1 - t0).toFloat / 1e9
   let rate := n.toFloat / secs
-  IO.println s!"{name}: {rate.round} ops/s (checksum {acc})"
+  let us := if (name.splitOn "mix").length > 1 then s!", {(1e6 / rate * 100).round / 100} us/op" else ""
+  IO.println s!"{name}: {rate.round} ops/s{us} (checksum {acc})"
   results.modify (·.push (name, rate))
 
 /-- Random x87 encodings: sign random, biased exponent `base + [0, span)`,
@@ -232,6 +234,33 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   let n64 : Array (BitVec 64) := w2.map fun x => (X87.fst64 rm x).1
   benchX "x87 fadd m64 rn" n (wide.zip n64) fun (x, m) => let r := X87.arithM64 .add rm x m; u80 r.1 ^^^ stN r.2
   benchX "x87 fma rn" n triples fun ((x, y), z) => let r := X87.fma rm x y z; u80 r.1 ^^^ stN r.2
+  -- the hardware diff's random operands (every class, exponents near each
+  -- other and near the ends of the range): add, sub, mul, div and sqrt in
+  -- turn, and glibc `fmal`'s triples
+  let mixGen : X87Hw.Gen (Array (Nat × X87.F80 × X87.F80)) := do
+    let mut out := #[]
+    for i in [0:4096] do
+      let k := i % 5
+      if k == 4 then out := out.push (k, X87Arith.f80 (← X87Arith.randSqrt), 0)
+      else let (a, b) ← X87Arith.randPair80; out := out.push (k, X87Arith.f80 a, X87Arith.f80 b)
+    return out
+  let mix := (mixGen.run (Rng.ofSeed 92)).1
+  let fmaGen : X87Hw.Gen (Array (X87.F80 × X87.F80 × X87.F80)) := do
+    let mut out := #[]
+    for _ in [0:4096] do
+      let v ← match X87Arith.libOps.head? with | some op => X87Arith.randArgs' op | none => pure #[]
+      out := out.push (X87Arith.f80 v[0]!, X87Arith.f80 v[1]!, X87Arith.f80 v[2]!)
+    return out
+  let fmaMix := (fmaGen.run (Rng.ofSeed 93)).1
+  benchX "x87 arith mix rn" (n / 4) mix fun (k, x, y) =>
+    let r := match k with
+      | 0 => X87.arithReg .add rm x y
+      | 1 => X87.arithReg .sub rm x y
+      | 2 => X87.arithReg .mul rm x y
+      | 3 => X87.arithReg .div rm x y
+      | _ => X87.fsqrt rm x
+    u80 r.1 ^^^ stN r.2
+  benchX "x87 fma mix rn" (n / 4) fmaMix fun (x, y, z) => let r := X87.fma rm x y z; u80 r.1 ^^^ stN r.2
   benchX "x87 fcom" n pairs fun (x, y) => let r := X87.fcom x y; (if r.codes == some (false, false, true) then 1 else 0) ^^^ stN r.status
   -- the reference on the same inputs, for comparison
   benchX "x87 ref fst64 rn" (n / 20) wide fun x => let r := X87.Ref.fst64 rm x; r.1.toNat.toUInt64 ^^^ stN r.2

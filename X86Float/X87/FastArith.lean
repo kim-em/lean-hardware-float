@@ -16,13 +16,17 @@ open IEEEFloat
 /-!
 # Fast x87 arithmetic: the operand forms
 
-The kernels (`addW`, `mulW`, `divW`, `sqrtW`) take the fields of normal
-operands.  Here they are wired to the operations of `X86Float/X87/Arith.lean`:
-a register whose biased exponent is in `[1, 32766]` with the integer bit
-set is read from its two words (`normW`); a binary32 or binary64 memory
+The kernels (`addW`, `mulW`, `divW`, `sqrtW`) take the fields of finite
+nonzero operands.  Here they are wired to the operations of
+`X86Float/X87/Arith.lean`: a normal, pseudo-denormal or denormal register
+is read from its two words (`finW`, `markW`); a binary32 or binary64 memory
 operand of a normal value, and an integer operand, are read through the
-fast loads (`Fast.fld32`, `Fast.fld64`, `Fast.fild`).  Any other operand,
-and a kernel that declines, take the specification.
+fast loads (`Fast.fld32`, `Fast.fld64`, `Fast.fild`).  The square root of a
+negative operand is the indefinite at once.  An unsupported register gives
+the indefinite at once; any other operand (zeros, infinities, NaNs), and a
+kernel that declines, take the integer reference operations (`Ref.add` and
+so on, equal to the specification by `Ref.add_eq` and the others), with
+`C1` computed only for an inexact result.
 -/
 
 namespace X86Float
@@ -146,7 +150,7 @@ theorem finW_spec (x : F80) {s : Bool} {e : Nat} {m : UInt64} {d : Bool}
   simp only at h
   split at h
   · apply hm
-    unfold markW; simp only; rw [if_pos (by assumption)]; exact h
+    unfold markW; simp only; rw [ite_eq_left (by assumption)]; exact h
   · rename_i hj
     split at h
     · rename_i hc
@@ -280,14 +284,29 @@ theorem twoW_eq (op : ArithOp) (rm : RoundingMode) (x y : F80) (slow : Unit → 
     · rfl
   · rfl
 
-/-- The square root of a positive normal or pseudo-denormal register,
-else `slow`. -/
+/-- The square root of a negative normal or pseudo-denormal is the
+indefinite with invalid. -/
+theorem sqrt_neg (rm : RoundingMode) {a : Bits fmt} {e : Nat} {m : UInt64} (ha : NormOp a true e m) :
+    X87.sqrt rm (some (a, false)) = unsupportedResult := by
+  unfold X87.sqrt
+  simp only [markDE_false]
+  rw [← Ref.sqrt_eq _ _ _ (fun _ h => propagate_none1 h)]
+  unfold Ref.sqrt
+  rw [unpack1_keep _ _ a (Or.inl rfl), propagate_none1' ha.isNaN]
+  have hz := ha.isZero
+  rw [ha.dec] at hz
+  simp only [ha.dec, hz, Bool.false_eq_true, ite_false, Value.sign, ite_true]
+  rfl
+
+/-- The square root of a normal or pseudo-denormal register (the
+indefinite for a negative one), else `slow`. -/
 @[inline] def oneW (rm : RoundingMode) (x : F80) (slow : Unit → F80 × Status) : F80 × Status :=
   match markW x with
   | some (false, e, m, d) =>
     match sqrtW rm e m with
     | some r => markR d r
     | none => slow ()
+  | some (true, _, _, d) => markR d unsupportedResult
   | _ => slow ()
 
 theorem oneW_eq (rm : RoundingMode) (x : F80) (slow : Unit → F80 × Status)
@@ -302,6 +321,10 @@ theorem oneW_eq (rm : RoundingMode) (x : F80) (slow : Unit → F80 × Status)
       obtain ⟨a, ra, na⟩ := markW_spec x hx
       rw [ra, sqrt_mark rm a d na.isNaN, sqrtW_spec rm na r hr]
     · rfl
+  · rename_i e m d hx
+    rw [h]
+    obtain ⟨a, ra, na⟩ := markW_spec x hx
+    rw [ra, sqrt_mark rm a d na.isNaN, sqrt_neg rm na]
   · rfl
 
 theorem reg_ofCanon (b : Bits fmt) : reg (ofCanon b) = some (b, false) := XBits.operand_ofCanon b
@@ -438,17 +461,43 @@ theorem div_eq (rm : RoundingMode) (x y : Operand) : div rm x y = X87.div rm x y
 theorem arith_eq (op : ArithOp) (rm : RoundingMode) (x y : Operand) :
     arith op rm x y = X87.arith op rm x y := opB_eq _ _ _ _
 
+/-- `X87.sqrt` with the integer reference square root. -/
+def sqrtRef (rm : RoundingMode) (x : Operand) : F80 × Status :=
+  match x with
+  | some (a, d) =>
+    let r := Ref.sqrt x87Policy fmt rm a
+    let fl := markDE d [a] r.2
+    let c1 := fl.precision && decide ((decode a).rat < (decode r.1).rat * (decode r.1).rat)
+    (ofCanon r.1, { flags := fl, c1 := c1 })
+  | none => unsupportedResult
+
+theorem sqrtRef_eq (rm : RoundingMode) (x : Operand) : sqrtRef rm x = X87.sqrt rm x := by
+  rcases x with _ | ⟨a, d⟩
+  · rfl
+  · unfold sqrtRef X87.sqrt
+    simp only [Ref.sqrt_eq _ _ _ (fun _ h => propagate_none1 h)]
+
+/-- The square root of a register outside the kernel. -/
+@[noinline] def sqrtSlow (rm : RoundingMode) (x : F80) : F80 × Status :=
+  if unsW x then unsupportedResult else sqrtRef rm (reg x)
+
+theorem sqrtSlow_eq (rm : RoundingMode) (x : F80) : sqrtSlow rm x = X87.sqrt rm (reg x) := by
+  unfold sqrtSlow
+  split
+  · rename_i h; rw [reg_unsW x h]; rfl
+  · exact sqrtRef_eq _ _
+
 /-- `x87` square root of an operand. -/
 def sqrt (rm : RoundingMode) (x : Operand) : F80 × Status :=
   match x with
-  | some (a, false) => oneW rm (ofCanon a) (fun _ => X87.sqrt rm x)
-  | _ => X87.sqrt rm x
+  | some (a, false) => oneW rm (ofCanon a) (fun _ => sqrtRef rm x)
+  | _ => sqrtRef rm x
 
 theorem sqrt_eq (rm : RoundingMode) (x : Operand) : sqrt rm x = X87.sqrt rm x := by
   unfold sqrt
   split
-  · exact oneW_eq _ _ _ (by rw [reg_ofCanon])
-  · rfl
+  · rw [sqrtRef_eq]; exact oneW_eq _ _ _ (by rw [reg_ofCanon])
+  · exact sqrtRef_eq _ _
 
 /-! ## The encoded forms -/
 
@@ -460,11 +509,11 @@ theorem arithReg_eq (op : ArithOp) (rm : RoundingMode) (dst src : F80) :
   unfold arithReg
   rw [twoW_eq _ _ _ _ _ (slowW_eq _ _ _ _), slowW_eq]; rfl
 
-def fsqrt (rm : RoundingMode) (x : F80) : F80 × Status := oneW rm x (fun _ => X87.fsqrt rm x)
+def fsqrt (rm : RoundingMode) (x : F80) : F80 × Status := oneW rm x (fun _ => sqrtSlow rm x)
 
 theorem fsqrt_eq (rm : RoundingMode) (x : F80) : fsqrt rm x = X87.fsqrt rm x := by
   unfold fsqrt
-  exact oneW_eq _ _ _ rfl
+  rw [oneW_eq _ _ _ (sqrtSlow_eq _ _), sqrtSlow_eq]; rfl
 
 /-! ### Memory operands -/
 
