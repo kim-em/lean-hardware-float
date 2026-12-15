@@ -250,7 +250,7 @@ Non-module files may import it as before.
   printing. Tested against glibc `strtold`, `%La` and `%.*Le` in every
   rounding mode (`littest x87`, `printtest --x87`). `docs/SPEC.md` §24.
 - `X86Float.X87` arithmetic and comparisons (milestone 20c;
-  `X86Float/X87/Arith.lean`): `fadd`, `fsub`, `fsubr`, `fmul`, `fdiv`,
+  `X86Float/X87/Arith/Basic.lean`): `fadd`, `fsub`, `fsubr`, `fmul`, `fdiv`,
   `fdivr` in their register, `m32fp`/`m64fp` and `m16int`/`m32int` forms
   (`arithReg`, `arithM32`, `arithM64`, `arithInt`, with `ArithOp`), `fsqrt`,
   the library's correctly rounded `fma`, and the comparisons `fcom`,

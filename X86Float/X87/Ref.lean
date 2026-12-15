@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.X87.Spec
+public import X86Float.X87.Spec.Basic
 public import IEEEFloat.Ref.Generic
 
 open IEEEFloat

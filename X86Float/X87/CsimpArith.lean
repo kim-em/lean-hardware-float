@@ -14,7 +14,7 @@ open IEEEFloat
 /-!
 # `@[csimp]` hooks: the x87 arithmetic runs the fast implementations
 
-Each theorem states that a public function of `X86Float/X87/Arith.lean`
+Each theorem states that a public function of `X86Float/X87/Arith/Basic.lean`
 equals its `X86Float.X87.Fast` counterpart; the compiler then uses the fast
 version wherever these hooks are visible (`import X86Float`).  The fast
 versions take the kernels on normal operands and the specification's

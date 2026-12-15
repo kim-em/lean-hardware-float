@@ -6,7 +6,7 @@ module
 
 public import X86Float.X87.FastRound
 public import IEEEFloat.Fast.Add
-public import X86Float.X87.Arith
+public import X86Float.X87.Arith.Basic
 
 open IEEEFloat
 
