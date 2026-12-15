@@ -306,6 +306,108 @@ theorem oneW_eq (rm : RoundingMode) (x : F80) (slow : Unit → F80 × Status)
 
 theorem reg_ofCanon (b : Bits fmt) : reg (ofCanon b) = some (b, false) := XBits.operand_ofCanon b
 
+/-! ## The other operands
+
+An unsupported register gives the indefinite at once; any other operand
+pair (zeros, infinities, NaNs, and what the kernels decline) takes the
+integer reference operation (`Ref.add` and so on) in place of the
+specification.  `C1` is computed only for an inexact result, which these
+operands give only through the reference rounding. -/
+
+/-- Is the register unsupported (nonzero biased exponent, `J = 0`)? -/
+@[inline] def unsW (x : F80) : Bool := beU (hiOf x) != 0 && !jU (loOf x)
+
+theorem reg_unsW (x : F80) (h : unsW x = true) : reg x = none := by
+  unfold unsW at h
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, Bool.not_eq_true'] at h
+  apply operand_none
+  refine ⟨fun h0 => h.1 ?_, ?_⟩
+  · apply UInt16.toNat_inj.1; rw [beU_toNat, h0]; rfl
+  · rw [← jU_eq]; exact h.2
+
+/-- `arith2` computing `C1` (a comparison of rationals) only for an inexact
+result. -/
+@[inline] def arith2L (op : Bits fmt → Bits fmt → Bits fmt × Flags) (ex : Rat → Rat → Rat)
+    (x y : Operand) : F80 × Status :=
+  match x, y with
+  | some (a, da), some (b, db) =>
+    let r := op a b
+    let fl := markDE (da || db) [a, b] r.2
+    let c1 := if fl.precision then roundedUp (ex (decode a).rat (decode b).rat) (decode r.1) fl else false
+    (ofCanon r.1, { flags := fl, c1 := c1 })
+  | _, _ => unsupportedResult
+
+theorem arith2L_eq (op : Bits fmt → Bits fmt → Bits fmt × Flags) (ex : Rat → Rat → Rat) (x y : Operand) :
+    arith2L op ex x y = arith2 op ex x y := by
+  unfold arith2L arith2
+  rcases x with _ | ⟨a, da⟩ <;> rcases y with _ | ⟨b, db⟩
+  · rfl
+  · rfl
+  · rfl
+  · simp only
+    congr 2
+    split
+    · rfl
+    · rename_i h; unfold roundedUp; simp [h]
+
+/-- An arithmetic instruction with the integer reference operations. -/
+def arithRef (op : ArithOp) (rm : RoundingMode) (x y : Operand) : F80 × Status :=
+  match op with
+  | .add => arith2L (Ref.add x87Policy fmt rm) (· + ·) x y
+  | .sub => arith2L (Ref.sub x87Policy fmt rm) (· - ·) x y
+  | .subr => arith2L (Ref.sub x87Policy fmt rm) (· - ·) y x
+  | .mul => arith2L (Ref.mul x87Policy fmt rm) (· * ·) x y
+  | .div => arith2L (Ref.div x87Policy fmt rm) (· / ·) x y
+  | .divr => arith2L (Ref.div x87Policy fmt rm) (· / ·) y x
+
+theorem arithRef_eq (op : ArithOp) (rm : RoundingMode) (x y : Operand) :
+    arithRef op rm x y = X87.arith op rm x y := by
+  have ha : Ref.add x87Policy fmt rm = Spec.add x87Policy fmt rm := funext fun a => funext fun b => Ref.add_eq _ _ _ a b
+  have hs : Ref.sub x87Policy fmt rm = Spec.sub x87Policy fmt rm := funext fun a => funext fun b => Ref.sub_eq _ _ _ a b
+  have hm : Ref.mul x87Policy fmt rm = Spec.mul x87Policy fmt rm := funext fun a => funext fun b => Ref.mul_eq _ _ _ a b
+  have hd : Ref.div x87Policy fmt rm = Spec.div x87Policy fmt rm :=
+    funext fun a => funext fun b => Ref.div_eq _ _ _ (fun _ _ h => propagate_none2_b h) a b
+  cases op <;> simp only [arithRef, arith2L_eq, X87.arith, X87.add, X87.sub, X87.mul, X87.div, ha, hs, hm, hd]
+
+theorem arith2_none_right (op : Bits fmt → Bits fmt → Bits fmt × Flags) (ex : Rat → Rat → Rat)
+    (x : Operand) : arith2 op ex x none = unsupportedResult := by
+  cases x with
+  | none => rfl
+  | some p => obtain ⟨a, d⟩ := p; rfl
+
+theorem arith_none (op : ArithOp) (rm : RoundingMode) (x y : Operand) (h : x = none ∨ y = none) :
+    X87.arith op rm x y = unsupportedResult := by
+  rcases h with h | h <;> subst h <;> cases op <;>
+    simp only [X87.arith, X87.add, X87.sub, X87.mul, X87.div, arith2_none_right] <;> rfl
+
+/-- The instruction on two registers outside the kernels. -/
+@[noinline] def slowW (op : ArithOp) (rm : RoundingMode) (x y : F80) : F80 × Status :=
+  if unsW x || unsW y then unsupportedResult else arithRef op rm (reg x) (reg y)
+
+theorem slowW_eq (op : ArithOp) (rm : RoundingMode) (x y : F80) :
+    slowW op rm x y = X87.arith op rm (reg x) (reg y) := by
+  unfold slowW
+  split
+  · rename_i h
+    rw [arith_none]
+    simp only [Bool.or_eq_true] at h
+    rcases h with h | h
+    · exact Or.inl (reg_unsW x h)
+    · exact Or.inr (reg_unsW y h)
+  · exact arithRef_eq _ _ _ _
+
+/-- The instruction on a register and a memory operand outside the kernels. -/
+@[noinline] def slowO (op : ArithOp) (rm : RoundingMode) (x : F80) (y : Operand) : F80 × Status :=
+  if unsW x then unsupportedResult else arithRef op rm (reg x) y
+
+theorem slowO_eq (op : ArithOp) (rm : RoundingMode) (x : F80) (y : Operand) :
+    slowO op rm x y = X87.arith op rm (reg x) y := by
+  unfold slowO
+  split
+  · rename_i h
+    rw [arith_none _ _ _ _ (Or.inl (reg_unsW x h))]
+  · exact arithRef_eq _ _ _ _
+
 /-! ## The operations on operands -/
 
 /-- An arithmetic instruction on operands: the kernels on two unmarked
@@ -313,15 +415,15 @@ normal operands. -/
 @[inline] def opB (op : ArithOp) (rm : RoundingMode) (x y : Operand) : F80 × Status :=
   match x, y with
   | some (a, false), some (b, false) =>
-    twoW op rm (ofCanon a) (ofCanon b) (fun _ => X87.arith op rm x y)
-  | _, _ => X87.arith op rm x y
+    twoW op rm (ofCanon a) (ofCanon b) (fun _ => arithRef op rm x y)
+  | _, _ => arithRef op rm x y
 
 theorem opB_eq (op : ArithOp) (rm : RoundingMode) (x y : Operand) :
     opB op rm x y = X87.arith op rm x y := by
   unfold opB
   split
-  · exact twoW_eq _ _ _ _ _ (by rw [reg_ofCanon, reg_ofCanon])
-  · rfl
+  · rw [arithRef_eq]; exact twoW_eq _ _ _ _ _ (by rw [reg_ofCanon, reg_ofCanon])
+  · exact arithRef_eq _ _ _ _
 
 def add (rm : RoundingMode) (x y : Operand) : F80 × Status := opB .add rm x y
 def sub (rm : RoundingMode) (x y : Operand) : F80 × Status := opB .sub rm x y
@@ -351,12 +453,12 @@ theorem sqrt_eq (rm : RoundingMode) (x : Operand) : sqrt rm x = X87.sqrt rm x :=
 /-! ## The encoded forms -/
 
 def arithReg (op : ArithOp) (rm : RoundingMode) (dst src : F80) : F80 × Status :=
-  twoW op rm dst src (fun _ => X87.arithReg op rm dst src)
+  twoW op rm dst src (fun _ => slowW op rm dst src)
 
 theorem arithReg_eq (op : ArithOp) (rm : RoundingMode) (dst src : F80) :
     arithReg op rm dst src = X87.arithReg op rm dst src := by
   unfold arithReg
-  exact twoW_eq _ _ _ _ _ rfl
+  rw [twoW_eq _ _ _ _ _ (slowW_eq _ _ _ _), slowW_eq]; rfl
 
 def fsqrt (rm : RoundingMode) (x : F80) : F80 × Status := oneW rm x (fun _ => X87.fsqrt rm x)
 
@@ -449,8 +551,8 @@ theorem bexp32W_ne (m : BitVec 32) (h : (bexp32W m != 0 && bexp32W m != 255) = t
 def arithM32 (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) : F80 × Status :=
   let be := bexp32W m
   if be != 0 && be != 255 then
-    twoW op rm st0 (Fast.fld32 m).1 (fun _ => X87.arithM32 op rm st0 m)
-  else X87.arithM32 op rm st0 m
+    twoW op rm st0 (Fast.fld32 m).1 (fun _ => slowO op rm st0 (mem32 m))
+  else slowO op rm st0 (mem32 m)
 
 theorem arithM32_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) :
     arithM32 op rm st0 m = X87.arithM32 op rm st0 m := by
@@ -459,16 +561,14 @@ theorem arithM32_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 3
   split
   · rename_i hc
     replace hc := bexp32W_ne m hc
-    refine twoW_eq _ _ _ _ _ ?_
-    show X87.arith op rm (reg st0) (mem32 m) = _
-    rw [reg_fld32 m hc.1 hc.2]
-  · rfl
+    rw [twoW_eq _ _ _ _ _ (by rw [slowO_eq, reg_fld32 m hc.1 hc.2]), slowO_eq]; rfl
+  · rw [slowO_eq]; rfl
 
 def arithM64 (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) : F80 × Status :=
   let be := bexp64W m
   if be != 0 && be != 2047 then
-    twoW op rm st0 (Fast.fld64 m).1 (fun _ => X87.arithM64 op rm st0 m)
-  else X87.arithM64 op rm st0 m
+    twoW op rm st0 (Fast.fld64 m).1 (fun _ => slowO op rm st0 (mem64 m))
+  else slowO op rm st0 (mem64 m)
 
 theorem arithM64_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) :
     arithM64 op rm st0 m = X87.arithM64 op rm st0 m := by
@@ -477,21 +577,17 @@ theorem arithM64_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 6
   split
   · rename_i hc
     replace hc := bexp64W_ne m hc
-    refine twoW_eq _ _ _ _ _ ?_
-    show X87.arith op rm (reg st0) (mem64 m) = _
-    rw [reg_fld64 m hc.1 hc.2]
-  · rfl
+    rw [twoW_eq _ _ _ _ _ (by rw [slowO_eq, reg_fld64 m hc.1 hc.2]), slowO_eq]; rfl
+  · rw [slowO_eq]; rfl
 
 def arithInt (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
     F80 × Status :=
-  twoW op rm st0 (Fast.fild w n).1 (fun _ => X87.arithInt op rm w st0 n)
+  twoW op rm st0 (Fast.fild w n).1 (fun _ => slowO op rm st0 (memInt w n))
 
 theorem arithInt_eq (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
     arithInt op rm w st0 n = X87.arithInt op rm w st0 n := by
   unfold arithInt
-  refine twoW_eq _ _ _ _ _ ?_
-  show X87.arith op rm (reg st0) (memInt w n) = _
-  rw [reg_fild]
+  rw [twoW_eq _ _ _ _ _ (by rw [slowO_eq, reg_fild]), slowO_eq]; rfl
 
 end Fast
 end X87
