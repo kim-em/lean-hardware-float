@@ -2641,6 +2641,12 @@ sign-and-exponent, then the 64-bit significand; `rn` is round to nearest.
 | `fadd up` | −1, −2^−64 | `BFFF 8000000000000000` | PE (no `C1`) |
 | `fadd m32fp rn` | 1, `0x7F800001` (signalling NaN) | `7FFF C000010000000000` | IE |
 | `fadd m32fp rn` | 1, `0x00000001` (subnormal) | `3FFF 8000000000000000` | DE, PE |
+| `fiadd m16int rn` | 1, −32768 | `C00D FFFE000000000000` (−32767) | none |
+| `fisub m32int rn` | pseudo-denormal, 1 | `BFFF 8000000000000000` | DE, PE, `C1` |
+| `fisubr m32int rn` | pseudo-denormal, 1 | `3FFF 8000000000000000` | DE, PE, `C1` |
+| `fidiv m32int rn` | 1, 0 | `7FFF 8000000000000000` | ZE |
+| `fidiv m32int rn` | +0, 0 | `FFFF C000000000000000` | IE |
+| `fimul m16int rn` | `7FFF 8000000000000005`, 3 | `7FFF C000000000000005` | IE |
 | `fsqrt rn` | `4000 8000000000000000` (2) | `3FFF B504F333F9DE6484` | PE (no `C1`) |
 | `fcom` | quiet NaN, 1 | `111` | IE |
 | `fucom` | quiet NaN, 1 | `111` | none |
@@ -2691,6 +2697,8 @@ The theorems of PLAN.md's *Theory* for these operations are in
 | `cmpPredWith_of_operand`, `cmpPred_of_operand` | A predicate holds of the comparison classification. |
 | `widenMem_isSNaN`, `mem32_isSNaN`, `arithM32_snan`, `arithM64_snan` | A signalling NaN memory operand stays signalling, so with a non-NaN register the result is the widened NaN quieted, with invalid. |
 | `widenMem_subnormal`, `arith_denormal_of_marked`, `fcomM32_subnormal` | A subnormal memory operand becomes a canonical normal of the same value and is marked; a marked operand raises the denormal flag when no operand is a NaN and the operation raises neither invalid nor divide-by-zero. |
+| `arithM32_add_subnormal` | `fadd m32fp` with a subnormal memory operand and a finite register (a pseudo-denormal included) raises the denormal flag. The step is `add_finite_invalid_divByZero`: adding two finite values raises neither invalid nor divide-by-zero. |
+| `memInt_exact`, `arithInt_eq_arith` | For `w ≤ 64` an integer operand is `intBits n.toInt`, unmarked, finite and of value `n.toInt`, so `fiop` is the register operation on that encoding. |
 | `fma_zero_inf_qnan` | `0 · ∞ + qNaN` gives the quiet NaN with no flags. |
 
 **Unfolding at the concrete format.** As in §23, a proof must not ask the

@@ -71,6 +71,17 @@ def examples : List Ex := [
   ex80 "fadd m32fp signalling NaN: stays signalling, then quieted"
     (arithM32 .add rn one 0x7F800001) (x80 0x7FFF 0xC000010000000000) "IE",
   ex80 "fadd m32fp subnormal: DE" (arithM32 .add rn one 0x00000001) one "DE PE",
+  ex80 "fiadd m16int -32768 to 1: exact" (arithInt .add rn 16 one (BitVec.ofInt 16 (-32768)))
+    (x80 0xC00D 0xFFFE000000000000) "",
+  ex80 "fisub m32int 1 from a pseudo-denormal: DE PE C1"
+    (arithInt .sub rn 32 pseudoDen (1 : BitVec 32)) (x80 0xBFFF 0x8000000000000000) "DE PE C1",
+  ex80 "fisubr m32int 1 with a pseudo-denormal: DE PE C1"
+    (arithInt .subr rn 32 pseudoDen (1 : BitVec 32)) one "DE PE C1",
+  ex80 "fidiv 1 by integer 0: infinity, ZE" (arithInt .div rn 32 one (0 : BitVec 32))
+    (x80 0x7FFF 0x8000000000000000) "ZE",
+  ex80 "fidiv 0 by integer 0: indefinite" (arithInt .div rn 32 zero (0 : BitVec 32)) indef "IE",
+  ex80 "fimul signalling NaN by integer 3: quieted" (arithInt .mul rn 16 snan5 (3 : BitVec 16))
+    (x80 0x7FFF 0xC000000000000005) "IE",
   ex80 "fsqrt 2: C1 clear (rounded down)" (fsqrt rn (x80 0x4000 0x8000000000000000))
     (x80 0x3FFF 0xB504F333F9DE6484) "PE",
   exCmp "fcom quiet NaN" (fcom qnan1 one) "111" "IE",
