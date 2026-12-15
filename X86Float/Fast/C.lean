@@ -18,7 +18,9 @@ open IEEEFloat
 API and of format-generic definitions (`C.fmin`, `C.fpclassify`, ...).  It is
 compiled without the hooks of `X86Float/Fast/Csimp.lean`, so each of its
 functions gets its own hook here: to the `Fast` API function it forwards to,
-or to a `UInt64` version (`Fast.CView`) proved equal.
+or to a `UInt64` version (`Fast.CView`) proved equal.  The Annex F unsigned
+conversions `toUInt32AnnexF`/`toUInt64AnnexF`, which have no x86 instruction,
+run the integer kernel `IEEEFloat.Fast.toUIntAnnexFU` on the word.
 -/
 
 namespace X86Float
@@ -63,6 +65,21 @@ theorem copysign_eq (x y : T) : copysign x y = IEEEFloat.C.copysign (f := Format
   show _ = (x &&& ~~~0x8000000000000000#64) ||| (y &&& 0x8000000000000000#64)
   rw [copysign, UInt64.toBitVec_or, UInt64.toBitVec_and, UInt64.toBitVec_and]; simp
 
+/-- `C.toUIntAnnexF` (C11 F.4) to `uint32_t`, on the word (`toUIntAnnexFU`). -/
+def toUInt32AnnexF (a : T) : BitVec 32 × Flags := toUIntAnnexFU C64 32 a.toNat.toUInt64
+/-- `C.toUIntAnnexF` (C11 F.4) to `uint64_t`, on the word (`toUIntAnnexFU`). -/
+def toUInt64AnnexF (a : T) : BitVec 64 × Flags := toUIntAnnexFU C64 64 a.toNat.toUInt64
+
+theorem toUInt32AnnexF_eq (a : T) :
+    toUInt32AnnexF a = X86Float.C.toUIntAnnexF (f := Format.binary64) 32 a := by
+  unfold toUInt32AnnexF X86Float.C.toUIntAnnexF
+  exact toUIntAnnexFU_eq good_binary64 32 (by decide) (by decide) a
+
+theorem toUInt64AnnexF_eq (a : T) :
+    toUInt64AnnexF a = X86Float.C.toUIntAnnexF (f := Format.binary64) 64 a := by
+  unfold toUInt64AnnexF X86Float.C.toUIntAnnexF
+  exact toUIntAnnexFU_eq good_binary64 64 (by decide) (by decide) a
+
 end Double
 
 namespace Single
@@ -101,6 +118,21 @@ theorem fmax_eq (a b : T) : fmax a b = IEEEFloat.C.fmax (f := Format.binary32) a
 theorem copysign_eq (x y : T) : copysign x y = IEEEFloat.C.copysign (f := Format.binary32) x y := by
   show _ = (x &&& ~~~0x80000000#32) ||| (y &&& 0x80000000#32)
   rw [copysign, UInt32.toBitVec_or, UInt32.toBitVec_and, UInt32.toBitVec_and]; simp
+
+/-- `C.toUIntAnnexF` (C11 F.4) to `uint32_t`, on the word (`toUIntAnnexFU`). -/
+def toUInt32AnnexF (a : T) : BitVec 32 × Flags := toUIntAnnexFU C32 32 a.toNat.toUInt64
+/-- `C.toUIntAnnexF` (C11 F.4) to `uint64_t`, on the word (`toUIntAnnexFU`). -/
+def toUInt64AnnexF (a : T) : BitVec 64 × Flags := toUIntAnnexFU C32 64 a.toNat.toUInt64
+
+theorem toUInt32AnnexF_eq (a : T) :
+    toUInt32AnnexF a = X86Float.C.toUIntAnnexF (f := Format.binary32) 32 a := by
+  unfold toUInt32AnnexF X86Float.C.toUIntAnnexF
+  exact toUIntAnnexFU_eq good_binary32 32 (by decide) (by decide) a
+
+theorem toUInt64AnnexF_eq (a : T) :
+    toUInt64AnnexF a = X86Float.C.toUIntAnnexF (f := Format.binary32) 64 a := by
+  unfold toUInt64AnnexF X86Float.C.toUIntAnnexF
+  exact toUIntAnnexFU_eq good_binary32 64 (by decide) (by decide) a
 
 end Single
 
@@ -171,6 +203,10 @@ namespace Double
   funext a; simp only [toInt32AnnexF, F64.cvtt32With_eq_fast]
 @[csimp] theorem toInt64AnnexF_eq_fast : @toInt64AnnexF = @Fast.F64.cvtt64With := by
   funext a; simp only [toInt64AnnexF, F64.cvtt64With_eq_fast]
+@[csimp] theorem toUInt32AnnexF_eq_fast : @toUInt32AnnexF = @Fast.CView.Double.toUInt32AnnexF := by
+  funext a; exact (Fast.CView.Double.toUInt32AnnexF_eq a).symm
+@[csimp] theorem toUInt64AnnexF_eq_fast : @toUInt64AnnexF = @Fast.CView.Double.toUInt64AnnexF := by
+  funext a; exact (Fast.CView.Double.toUInt64AnnexF_eq a).symm
 
 end Double
 
@@ -235,6 +271,10 @@ namespace Single
   funext a; simp only [toInt32AnnexF, F32.cvtt32With_eq_fast]
 @[csimp] theorem toInt64AnnexF_eq_fast : @toInt64AnnexF = @Fast.F32.cvtt64With := by
   funext a; simp only [toInt64AnnexF, F32.cvtt64With_eq_fast]
+@[csimp] theorem toUInt32AnnexF_eq_fast : @toUInt32AnnexF = @Fast.CView.Single.toUInt32AnnexF := by
+  funext a; exact (Fast.CView.Single.toUInt32AnnexF_eq a).symm
+@[csimp] theorem toUInt64AnnexF_eq_fast : @toUInt64AnnexF = @Fast.CView.Single.toUInt64AnnexF := by
+  funext a; exact (Fast.CView.Single.toUInt64AnnexF_eq a).symm
 
 end Single
 

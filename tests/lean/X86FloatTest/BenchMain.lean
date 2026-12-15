@@ -332,6 +332,11 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api C double isnan" n i64 fun a _ _ => ob (C.Double.isnan a.toBitVec)
     benchR "api C double fpclassify" n i64 fun a _ _ => catN (C.Double.fpclassify a.toBitVec)
     benchR "api C double toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (C.Double.toInt32? a.toBitVec)
+    -- the Annex F unsigned conversions (integer kernel `IEEEFloat.Fast.toUIntAnnexFU`)
+    benchR "api C double toUInt64AnnexF" n i64 fun a _ _ =>
+      let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+    benchR "api C float toUInt64AnnexF" n i32 fun a _ _ =>
+      let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
     benchR "api C float fmin" n i32 fun a b _ => (C.Single.fmin a.toUInt32.toBitVec b.toUInt32.toBitVec).toNat.toUInt64
     benchR "api C float fpclassify" n i32 fun a _ _ => catN (C.Single.fpclassify a.toUInt32.toBitVec)
     -- the MXCSR environment (X86Float/APIEnv.lean)

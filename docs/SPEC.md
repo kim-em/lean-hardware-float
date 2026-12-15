@@ -1043,7 +1043,8 @@ The consumer sequences (§12) raise invalid exactly for a signalling NaN.
   including every value `≤ −1` — or NaN raises invalid, with the unspecified
   value `2^w − 1`; otherwise the truncated value, with inexact if it is not
   integral. No SSE instruction implements the unsigned ones, which are
-  defined on the specification. Each agrees with the ordinary-C conversion
+  defined on the specification and compiled to the integer kernel
+  `IEEEFloat.Fast.toUIntAnnexFU` (`toUIntAnnexFU_eq`). Each agrees with the ordinary-C conversion
   where that is defined (`toUInt64AnnexF_of_toUInt64?`), and raises invalid
   exactly where it is `none` (`toUInt64AnnexF_invalid`).
 
