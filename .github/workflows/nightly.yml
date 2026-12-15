@@ -132,7 +132,11 @@ jobs:
       - name: Build
         run: make -C tests/hw/a64 && lake build a64sweep
       - name: Sweep (the compiled public API; `ref` and `spec` are also available)
-        run: ./scripts/a64-sweep-tests.sh nightly ${{ matrix.shard }} 16 $(( ${{ inputs.slice || github.run_number }} % 4 )) 4 api
+        env:
+          SLICE: ${{ inputs.slice || github.run_number }}
+        run: |
+          [[ "$SLICE" =~ ^[0-9]+$ ]] || { echo "slice must be a decimal number: $SLICE"; exit 1; }
+          ./scripts/a64-sweep-tests.sh nightly ${{ matrix.shard }} 16 $(( 10#$SLICE % 4 )) 4 api
 
   testfloat-long:
     name: long Berkeley TestFloat run
@@ -274,7 +278,11 @@ jobs:
         run: lake build halftest && make -C tests/half
       - name: Sweep
         # One eighth of the 76 sweeps each night; full coverage every 8 nights.
-        run: SEED=${{ github.run_number }} ./scripts/half-tests.sh nightly ${{ matrix.shard }} 24 $(( ${{ inputs.slice || github.run_number }} % 8 )) 8
+        env:
+          SLICE: ${{ inputs.slice || github.run_number }}
+        run: |
+          [[ "$SLICE" =~ ^[0-9]+$ ]] || { echo "slice must be a decimal number: $SLICE"; exit 1; }
+          SEED=${{ github.run_number }} ./scripts/half-tests.sh nightly ${{ matrix.shard }} 24 $(( 10#$SLICE % 8 )) 8
 
   a64-bfcvt-sweeps:
     # A64 bfcvt (single to bfloat16) against the independent FPConvertBF
