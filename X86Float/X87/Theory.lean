@@ -919,5 +919,79 @@ theorem cls_fldFrom {src : Format} (hp : src.p ≤ 64) (a : Bits src) :
     unfold Bits.cls
     rw [decode_encode (show (Value.zero a.sign : Value fmt).Valid from ⟨by decide, by decide⟩)]; rfl
 
+/-- If `m · 2^E = n · 2^F` with `n ≥ 1` and `E + k ≤ F`, then `2^k ≤ m`. -/
+private theorem nat_le_of_mul_two_zpow_eq {m n k : Nat} {E F : Int} (hn : 1 ≤ n)
+    (hk : E + k ≤ F) (h : (m : Rat) * 2 ^ E = (n : Rat) * 2 ^ F) : 2 ^ k ≤ m := by
+  obtain ⟨d, hd⟩ : ∃ d : Nat, F = E + d := ⟨(F - E).toNat, by lia⟩
+  rw [hd, RoundInterval.two_zpow_add_nat, ← Rat.mul_assoc] at h
+  have h' := congrArg (· / (2 : Rat) ^ E) h
+  simp only [Rat.mul_div_cancel (RatPow.two_zpow_ne_zero E)] at h'
+  have hm : m = n * 2 ^ d := by exact_mod_cast h'
+  have : 2 ^ k ≤ 2 ^ d := Nat.pow_le_pow_right (by decide) (by lia)
+  rw [hm]; exact Nat.le_trans this (Nat.le_mul_of_pos_left _ hn)
+
+/-- **Widening a nonzero finite value gives a canonical normal encoding.**
+When the least quantum of the source format is at least the x87 smallest
+normal magnitude `2^emin` (binary16, bfloat16, binary32 and binary64), every
+nonzero finite source, subnormal or normal, lands on a canonical normal x87
+encoding: an x87 encoding with biased exponent zero has magnitude below
+`2^emin`. -/
+theorem cls_fldFrom_normal {src : Format} (hs : src.WF) (hp : src.p ≤ 64) (he : src.e ≤ 15)
+    (hq : fmt.emin ≤ src.emin - src.fracBits) {a : Bits src} (hf : a.isFinite = true)
+    (hz : a.isZero = false) : cls (fldFrom src a).1 = .canonical .normal := by
+  rw [fldFrom_eq]
+  obtain ⟨v, h1, h2, h3, h4, h5⟩ :=
+    X86Float.convert_finite hs Format.x87_wf hp he .nearestEven a hf
+  rw [h1]; unfold cls ofCanon; rw [XBits.cls_ofCanon]; unfold Bits.cls; rw [decode_encode h2]
+  cases v with
+  | inf _ => simp [Value.isFinite] at h3
+  | nan _ _ => simp [Value.isFinite] at h3
+  | finite s be m =>
+    by_cases hbe : be = 0
+    · exfalso
+      subst hbe
+      have hm : m < 2 ^ 63 := h2.2
+      rw [Spec.decode_eq_of_isFinite hf] at h4 h5
+      have hs4 : s = a.sign := h4
+      rw [← hs4] at h5
+      simp only [Value.toRat?, Option.some.injEq] at h5
+      have hc : ((m : Nat) : Rat) * 2 ^ (Value.finite s 0 m : Value fmt).qexp =
+          ((Value.finite s a.bexp a.frac : Value src).sig : Rat) *
+            2 ^ (Value.finite s a.bexp a.frac : Value src).qexp := by
+        have := congrArg (Value.signRat s * ·) h5
+        simp only [← Rat.mul_assoc, Value.signRat_mul_self, Rat.one_mul] at this
+        exact this
+      have hsig : 1 ≤ (Value.finite s a.bexp a.frac : Value src).sig := by
+        unfold Value.sig
+        split
+        · rename_i h0
+          have : a.frac ≠ 0 := by
+            intro h0'
+            have hz' : (decode a).isZero = false := hz
+            rw [Spec.decode_eq_of_isFinite hf] at hz'
+            simp [Value.isZero, Value.cls, h0, h0'] at hz'
+          lia
+        · have := Nat.one_le_two_pow (n := src.fracBits); lia
+      have hE : (Value.finite s 0 m : Value fmt).qexp + (63 : Nat) ≤
+          (Value.finite s a.bexp a.frac : Value src).qexp := by
+        simp only [Value.qexp]
+        simp only [Format.emin] at hq
+        have : fmt.bias = 16383 := by decide
+        have : fmt.fracBits = 63 := by decide
+        lia
+      have := nat_le_of_mul_two_zpow_eq hsig hE hc
+      lia
+    · simp [Value.cls, hbe]
+
+theorem cls_fld32_normal {a : BitVec 32} (hf : Bits.isFinite (f := Format.binary32) a = true)
+    (hz : Bits.isZero (f := Format.binary32) a = false) :
+    cls (fld32 a).1 = .canonical .normal :=
+  cls_fldFrom_normal Format.binary32_wf (by decide) (by decide) (by decide) hf hz
+
+theorem cls_fld64_normal {a : BitVec 64} (hf : Bits.isFinite (f := Format.binary64) a = true)
+    (hz : Bits.isZero (f := Format.binary64) a = false) :
+    cls (fld64 a).1 = .canonical .normal :=
+  cls_fldFrom_normal Format.binary64_wf (by decide) (by decide) (by decide) hf hz
+
 end X87
 end X86Float
