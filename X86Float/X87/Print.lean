@@ -24,14 +24,20 @@ generic printers at `Format.x87` (`IEEEFloat/Literal/HexPrint.lean`,
   A pseudo-denormal prints as its value: the generic printers are given
   its operand (`XBits.operand`), the canonical normal with biased
   exponent 1 and the same sign and fraction, which has the same value.
+* An unsupported encoding (unnormal, pseudo-infinity, pseudo-NaN) has no
+  value.  It prints in the raw form `[-]x87:0xHHHHHHHHHHHHHHHHHHHH`: `-` iff
+  the sign bit is set, then the 20 lower-case hex digits of the whole
+  80-bit pattern (so the sign appears twice, once as `-` and once in the
+  bits).
 * `suffix := true` appends C's `L` to finite outputs, so that the string is
-  a `long double` constant.  Infinities and NaNs (`inf`, `qnan:0xP`,
-  `snan:0xP`) are never suffixed, as in the generic printer.
+  a `long double` constant.  Infinities, NaNs (`inf`, `qnan:0xP`,
+  `snan:0xP`) and the raw form are never suffixed, as in the generic printer.
 
 Theorems:
 
 * `parseHexOutput_toHexString`: the hex output parser recovers every
-  canonical encoding, and the equal canonical normal for a pseudo-denormal.
+  canonical encoding and every unsupported encoding exactly, and the equal
+  canonical normal for a pseudo-denormal.
 * Through the public parser `X87.ofSignedLiteral?`, on the `L`-suffixed
   strings: every canonical finite encoding is read back exactly
   (`ofSignedLiteral?_toShortestDecimal`, `ofSignedLiteral?_toHexString`),
@@ -183,18 +189,26 @@ def printOf (o : Option (Bits fmt × Bool)) (dflt : Bits fmt) : Bits fmt :=
 operand of `x` (`XBits.operand`), which is `x` itself without `J` for a
 canonical encoding and the canonical normal of the same value for a
 pseudo-denormal.  An unsupported encoding has no operand, and gives its
-`J`-dropped bits (the hex printer does not use them). -/
+`J`-dropped bits (the hex printer prints the raw form instead). -/
 @[irreducible] def printBits (x : F80) : Bits fmt := printOf x.operand x.dropJ
 
 /-- The `L` suffix of a finite output, when `suffix` is set. -/
 def lSuffixChars (b : Bits fmt) (suffix : Bool) : List Char :=
   if suffix ∧ b.bexp ≠ fmt.maxBExp then ['L'] else []
 
+/-- `x87:0x`, the prefix of the raw form. -/
+def rawChars : List Char := ['x', '8', '7', ':', '0', 'x']
+
+/-- The raw form of an encoding: `-` iff the sign bit is set, `x87:0x`, and
+the 20 lower-case hex digits of the 80 bits. -/
+def rawHexChars (x : F80) : List Char :=
+  (if x.sign then ['-'] else []) ++ rawChars ++ (digitsW 16 20 x.toNat).map digitChar
+
 /-- The hex printer on the operand `o` of `x`, as characters. -/
 def hexCharsOf (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List Char :=
   match o with
   | some (b, _) => Literal.toHexChars b ++ lSuffixChars b suffix
-  | none => Literal.toHexChars x.dropJ
+  | none => rawHexChars x
 
 /-- The hex printer, as characters. -/
 @[irreducible] def toHexChars (x : F80) (suffix : Bool) : List Char := hexCharsOf x.operand x suffix
@@ -202,8 +216,9 @@ def hexCharsOf (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List 
 /-- **Exact hex printing of an 80-bit encoding.**  A canonical or
 pseudo-denormal encoding prints as `toHexString Format.x87` of its operand
 (`printBits`): `[-]0x1.HHHp±D` (16 fraction digits at most), `[-]0x0.HHHp-16382`,
-`[-]0x0p+0`, `[-]inf`, `[-]qnan:0xP`, `[-]snan:0xP`.  `suffix` appends `L` to
-finite outputs. -/
+`[-]0x0p+0`, `[-]inf`, `[-]qnan:0xP`, `[-]snan:0xP`.  An unsupported
+encoding prints as `[-]x87:0x` and its 20 hex digits (`rawHexChars`).
+`suffix` appends `L` to finite outputs. -/
 def toHexString (x : F80) (suffix : Bool := false) : String :=
   String.ofList (toHexChars x suffix)
 
@@ -268,9 +283,39 @@ theorem toShortestDecimal_pseudoDenormal {x : F80} (h : x.cls = .pseudoDenormal)
 
 /-! ## Hex round trip through the output parser -/
 
+/-- The raw form: `-` exactly when the sign bit of the bits is set, then
+`x87:0x` and exactly 20 hex digits, of an unsupported encoding. -/
+def parseRaw (cs : List Char) : Option F80 :=
+  let sb := splitSign cs
+  if sb.2.take 6 = rawChars then
+    let s := spanDigits 16 (sb.2.drop 6)
+    if s.1.length = 20 ∧ s.2 = [] then
+      let x : F80 := BitVec.ofNat (fmt.width + 1) (ofDigits 16 s.1)
+      if x.sign = sb.1 ∧ x.cls.isUnsupported = true then some x else none
+    else none
+  else none
+
 /-- Read back the output of `toHexString` (without the suffix): the generic
-forms of `parseHexOutput Format.x87`, as canonical encodings. -/
-def parseHexOutput (s : String) : Option F80 := (Literal.parseHexOutput fmt s).map ofCanon
+forms of `parseHexOutput Format.x87`, as canonical encodings, and the raw
+form of an unsupported encoding. -/
+def parseHexOutput (s : String) : Option F80 :=
+  match Literal.parseHexOutput fmt s with
+  | some b => some (ofCanon b)
+  | none => parseRaw s.toList
+
+theorem parseHexOutput_of_some {s : String} {b : Bits fmt} (h : Literal.parseHexOutput fmt s = some b) :
+    parseHexOutput s = some (ofCanon b) := by
+  unfold parseHexOutput
+  split
+  · rename_i b' h'; rw [h] at h'; cases h'; rfl
+  · rename_i h'; rw [h] at h'; cases h'
+
+theorem parseHexOutput_of_none {s : String} (h : Literal.parseHexOutput fmt s = none) :
+    parseHexOutput s = parseRaw s.toList := by
+  unfold parseHexOutput
+  split
+  · rename_i b' h'; rw [h] at h'; cases h'
+  · rfl
 
 theorem toHexString_operand {x : F80} {b : Bits fmt} {d : Bool} (h : x.operand = some (b, d)) :
     toHexString x = Literal.toHexString fmt b := by
@@ -283,8 +328,8 @@ a pseudo-denormal), the output parser returns the canonical encoding of the
 operand. -/
 theorem parseHexOutput_toHexString_operand {x : F80} {b : Bits fmt} {d : Bool}
     (h : x.operand = some (b, d)) : parseHexOutput (toHexString x) = some (ofCanon b) := by
-  unfold parseHexOutput
-  rw [toHexString_operand h, Literal.parseHexOutput_toHexString Format.x87_wf]; rfl
+  rw [toHexString_operand h]
+  exact parseHexOutput_of_some (Literal.parseHexOutput_toHexString Format.x87_wf b)
 
 /-- **Hex round trip, canonical encodings**: the exact bits, for every
 canonical encoding (finite, infinite, or NaN with any payload). -/
@@ -292,6 +337,61 @@ theorem parseHexOutput_toHexString {x : F80} (hc : x.isCanonical = true) :
     parseHexOutput (toHexString x) = some x := by
   rw [parseHexOutput_toHexString_operand (operand_of_isCanonical hc),
     ofCanon_dropJ_of_isCanonical hc]
+
+theorem toHexChars_of_operand_none {x : F80} (h : x.operand = none) (suffix : Bool) :
+    toHexChars x suffix = rawHexChars x := by
+  unfold toHexChars; rw [h]; rfl
+
+/-- The generic output parser rejects the raw form. -/
+theorem parseHexChars_raw (neg : Bool) (rest : List Char) :
+    parseHexChars fmt ((if neg then ['-'] else []) ++ rawChars ++ rest) = none := by
+  cases neg <;>
+    simp [parseHexChars, splitSign, parseSpecial, infChars, qnanChars, snanChars, rawChars,
+      parseHexNum, parseHexBody]
+
+theorem toNat_lt_16_pow (x : F80) : x.toNat < 16 ^ 20 := by
+  have := x.isLt; exact Nat.lt_of_lt_of_le this (by decide)
+
+theorem parseRaw_rawHexChars {x : F80} (hu : x.cls.isUnsupported = true) :
+    parseRaw (rawHexChars x) = some x := by
+  unfold parseRaw rawHexChars
+  rw [List.append_assoc, show rawChars ++ (digitsW 16 20 x.toNat).map digitChar =
+    'x' :: (['8', '7', ':', '0', 'x'] ++ (digitsW 16 20 x.toNat).map digitChar) from rfl,
+    splitSign_signed _ _ _ (by decide),
+    ← show rawChars ++ (digitsW 16 20 x.toNat).map digitChar =
+    'x' :: (['8', '7', ':', '0', 'x'] ++ (digitsW 16 20 x.toNat).map digitChar) from rfl]
+  dsimp only
+  rw [List.take_left' (l₁ := rawChars) (i := 6) rfl, List.drop_left' (l₁ := rawChars) (i := 6) rfl, ← List.append_nil (List.map digitChar _),
+    spanDigits_map (by decide) _ (digitsW_lt (by decide) _ _) [] trivial,
+    length_digitsW, ofDigits_digitsW, Nat.mod_eq_of_lt (toNat_lt_16_pow x), BitVec.ofNat_toNat,
+    BitVec.setWidth_eq]
+  simp [hu]
+
+/-- **Hex round trip, unsupported encodings**: the exact bits, from the
+raw form. -/
+theorem parseHexOutput_toHexString_unsupported {x : F80} (hu : x.cls.isUnsupported = true) :
+    parseHexOutput (toHexString x) = some x := by
+  have e : toHexString x = String.ofList (rawHexChars x) := by
+    unfold toHexString; rw [toHexChars_of_operand_none ((XBits.operand_eq_none_iff x).2 hu)]
+  rw [e, parseHexOutput_of_none, String.toList_ofList]
+  · exact parseRaw_rawHexChars hu
+  · unfold Literal.parseHexOutput rawHexChars
+    rw [String.toList_ofList, parseHexChars_raw]
+
+/-- **Hex round trip, every encoding.**  The output parser returns the bits
+of every canonical and every unsupported encoding, and for a
+pseudo-denormal the canonical normal of the same value. -/
+theorem parseHexOutput_toHexString_eq (x : F80) :
+    parseHexOutput (toHexString x) =
+      some (if x.cls = .pseudoDenormal then x.pseudoNormal else x) := by
+  by_cases hp : x.cls = .pseudoDenormal
+  · simp only [hp, ↓reduceIte]; exact parseHexOutput_toHexString_operand (operand_of_pseudoDenormal hp)
+  · simp only [hp, ↓reduceIte]
+    by_cases hu : x.cls.isUnsupported = true
+    · exact parseHexOutput_toHexString_unsupported hu
+    · refine parseHexOutput_toHexString ((XBits.isCanonical_iff_cls x).2 ?_)
+      revert hp hu
+      cases x.cls <;> simp [XClass.isUnsupported]
 
 /-- **Hex round trip, pseudo-denormals**: the canonical normal of the same
 value. -/
