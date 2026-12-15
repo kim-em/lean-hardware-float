@@ -1041,13 +1041,24 @@ Notes:
   on 192 cores), including `DE` from a pseudo-denormal, an unsupported
   operand against a NaN, a signalling NaN memory operand, the comparison
   codes and flags, and `C1`, except as below.
-  Cost with the reference specification (the 20c fast paths not yet in):
-  about 75 µs per check for the arithmetic, 37 for `fsqrt`, 27 for the
-  comparisons and 16 for the sequences on one core, so 10^7 per op (66
-  ops) is about 10 core-hours; `scripts/x87-arith-tests.sh` keeps the
-  `x87-hw-tests.sh` budget (CI `N=2500000` per control word, nightly
-  `7500000`), overridable with `N=`, to be measured again with the fast
-  paths.
+  The harness sends the operands through the driver's binary `bin2`
+  command (48-byte records each way, the same stubs; a mismatch is
+  reported as the text command, which replays it), and `--profile` prints
+  the time per check of generation, driver and model for each op.  Cost
+  with the 20c fast paths, on one core of the (shared, loaded) AMD EPYC
+  9R14: about 25 µs per check for the arithmetic and 9 to 12 for `fsqrt`,
+  the comparisons and the sequences, of which generation is about 3 µs and
+  the driver about 2; the rest is the model.  For the arithmetic the
+  model's time is the specification's slow path: on the random pairs about
+  55% take the fast kernels (about 1 µs), while a denormal or
+  pseudo-denormal operand (about 10% of pairs) or an addition whose
+  exponents are too far apart for the kernel (about 9%) costs 115 to 130
+  µs.  `x87-arith-tests.sh ci` with `N=250000` (10^6 per op): 7.2·10^7
+  checks in 1565 user-seconds.  At 10^7 per op (66 ops) that is about 3.6
+  core-hours, about 55 minutes on a 4-core runner (no `timeout-minutes`
+  on the hardware job: GitHub's 360-minute default).
+  `scripts/x87-arith-tests.sh` keeps the `x87-hw-tests.sh` budget (CI
+  `N=2500000` per control word, nightly `7500000`), overridable with `N=`.
 * **Vendor difference: `C1` after `fcomi`** (decision 42).  The SDM says
   `fcomi`, `fcomip`, `fucomi` and `fucomip` set `C1` to 0; the AMD EPYC
   9R14 leaves it unchanged (with `C1` = 1 before the instruction it is

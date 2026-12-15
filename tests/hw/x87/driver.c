@@ -42,6 +42,9 @@
  *       Output: "O <op> <op> ..." listing every op (without `_late`).
  *   ops2
  *       Output: "O <op2> <op2> ..." listing every milestone 20c op.
+ *   bin2 <op2> <cw> <count>
+ *       The binary form of <op2> (see bin2 below).  A malformed command
+ *       or a short input stream ends the driver with status 1.
  *   sweep <op> <cw> <start> <count>
  *       Run <op> (an op with an operand of at most 64 bits) on every
  *       operand a in [start, start + count) and write, for each, a 16-byte
@@ -307,6 +310,46 @@ static void run2(const struct entry2 *e, int late, const char *op, const char *c
   else printf("-\n");
 }
 
+/* bin2 <op2> <cw> <count>: then count 48-byte records on stdin (a, b, c at
+ * offsets 0, 16, 32, each little-endian in its memory format, zero beyond
+ * the operand width); writes count 48-byte records to stdout: r0 at 0 and
+ * r1 at 16 (the stub's out+0 and out+16, bytes beyond the result width
+ * zero), the status word (uint16) at 32, a presence byte at 34 (bit 0: r0,
+ * bit 1: r1, bit 2: rflags; bit 7: the record's operands did not fit their
+ * widths, nothing was run), zeros at 35-39, and RFLAGS & 0xfff (uint64) at
+ * 40.  The binary form of <op2>, for the harness's throughput. */
+static int bin2(const struct entry2 *e, int late, uint32_t cw, uint64_t count) {
+  static uint8_t ibuf[48 * 1024], obuf[48 * 1024];
+  stub_t fn = late ? e->late : e->fn;
+  while (count > 0) {
+    size_t n = count < 1024 ? (size_t)count : 1024;
+    if (fread(ibuf, 48, n, stdin) != n) return 0;
+    for (size_t i = 0; i < n; i++) {
+      uint8_t in[48] __attribute__((aligned(16)));
+      uint8_t out[48] __attribute__((aligned(16)));
+      uint8_t *o = obuf + 48 * i;
+      memcpy(in, ibuf + 48 * i, 48);
+      memset(o, 0, 48);
+      int ok = 1;
+      for (int k = 0; k < 3; k++) if (!fits(in + 16 * k, e->in[k])) ok = 0;
+      if (!ok) { o[34] = 0x80; continue; }
+      if (e->konst) memcpy(in + 16, &e->konst, 4);
+      memset(out, 0x5a, sizeof out);
+      uint16_t sw = 0;
+      fn(in, out, cw, &sw);
+      memcpy(o, out, (size_t)e->r0);
+      memcpy(o + 16, out + 16, (size_t)e->r1);
+      memcpy(o + 32, &sw, 2);
+      o[34] = (uint8_t)((e->r0 ? 1 : 0) | (e->r1 ? 2 : 0) | (e->rflags ? 4 : 0));
+      if (e->rflags) { uint64_t f; memcpy(&f, out + 32, 8); f &= 0xfff; memcpy(o + 40, &f, 8); }
+    }
+    fwrite(obuf, 48, n, stdout);
+    count -= n;
+  }
+  fflush(stdout);
+  return 1;
+}
+
 static void sweep(const struct entry *e, stub_t fn, uint32_t cw, uint64_t start, uint64_t count) {
   static unsigned char buf[16 * 4096];
   size_t k = 0;
@@ -340,6 +383,20 @@ int main(void) {
       printf("O");
       for (size_t i = 0; i < NTABLE; i++) printf(" %s", table[i].name);
       printf("\n"); fflush(stdout); continue;
+    }
+    if (strcmp(op, "bin2") == 0) {
+      int late;
+      uint8_t cwv[16], ct[16];
+      const struct entry2 *e = n == 4 ? find2(cws, &late) : NULL;
+      if (!e || !parse_hex(as, cwv) || !fits(cwv, 2) || !parse_hex(ss, ct) || !fits(ct, 8)) {
+        printf("E bad-args bin2\n"); fflush(stdout); return 1;
+      }
+      uint32_t cw = (uint32_t)cwv[0] | ((uint32_t)cwv[1] << 8);
+      if ((cw & 0x3f) != 0x3f) { printf("E unmasked %s\n", cws); fflush(stdout); return 1; }
+      uint64_t count;
+      memcpy(&count, ct, 8);
+      if (!bin2(e, late, cw, count)) return 1;
+      continue;
     }
     if (strcmp(op, "ops2") == 0) {
       printf("O");

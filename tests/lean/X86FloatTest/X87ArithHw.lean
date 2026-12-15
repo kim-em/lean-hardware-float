@@ -217,21 +217,30 @@ memory operand. -/
 def arithModel (op : X87.ArithOp) (form : Form) (k : Fault) (rm : RoundingMode) (a b : Nat) :
     Expect :=
   let op := if k == .swap then ArithOp.swapped op else op
-  -- destination and source operands of the instruction
-  let (dst, src) : X87.Operand × X87.Operand := match form with
-    | .st0i => (X87.reg (rd k a), X87.reg (rd k b))
-    | .sti0 | .pop => (X87.reg (rd k b), X87.reg (rd k a))
-    | .m32 => (X87.reg (rd k a), X87.mem32 (BitVec.ofNat 32 b))
-    | .m64 => (X87.reg (rd k a), X87.mem64 (BitVec.ofNat 64 b))
-    | .i16 => (X87.reg (rd k a), X87.memInt 16 (BitVec.ofNat 16 b))
-    | .i32 => (X87.reg (rd k a), X87.memInt 32 (BitVec.ofNat 32 b))
-  let r := X87.arith op rm dst src
-  -- the operands of the expression, in order (for `firstNaN`)
-  let (x, y) := match op with
-    | .subr | .divr => (src, dst)
-    | _ => (dst, src)
+  -- the encoded form's public function (each runs the fast path)
+  let r := match form with
+    | .st0i => X87.arithReg op rm (rd k a) (rd k b)
+    | .sti0 | .pop => X87.arithReg op rm (rd k b) (rd k a)
+    | .m32 => X87.arithM32 op rm (rd k a) (BitVec.ofNat 32 b)
+    | .m64 => X87.arithM64 op rm (rd k a) (BitVec.ofNat 64 b)
+    | .i16 => X87.arithInt op rm 16 (rd k a) (BitVec.ofNat 16 b)
+    | .i32 => X87.arithInt op rm 32 (rd k a) (BitVec.ofNat 32 b)
   let (v, s) := faultResult k r
-  let v := if k == .firstNaN then (firstNaNOf x y).getD v else v
+  let v := if k == .firstNaN then
+      -- destination and source operands of the instruction, and of the
+      -- expression in order
+      let (dst, src) : X87.Operand × X87.Operand := match form with
+        | .st0i => (X87.reg (rd k a), X87.reg (rd k b))
+        | .sti0 | .pop => (X87.reg (rd k b), X87.reg (rd k a))
+        | .m32 => (X87.reg (rd k a), X87.mem32 (BitVec.ofNat 32 b))
+        | .m64 => (X87.reg (rd k a), X87.mem64 (BitVec.ofNat 64 b))
+        | .i16 => (X87.reg (rd k a), X87.memInt 16 (BitVec.ofNat 16 b))
+        | .i32 => (X87.reg (rd k a), X87.memInt 32 (BitVec.ofNat 32 b))
+      let (x, y) := match op with
+        | .subr | .divr => (src, dst)
+        | _ => (dst, src)
+      (firstNaNOf x y).getD v
+    else v
   let base : Expect := { flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
   match form with
   | .st0i => { base with r0 := some v, r1 := some b }
@@ -639,5 +648,68 @@ def runBatch (driver : System.FilePath) (cmds : Array String) : IO (Array HwOut)
   if lines.length != cmds.size then
     throw <| IO.userError s!"driver returned {lines.length} lines for {cmds.size} commands"
   return (lines.map parseOut).toArray
+
+/-! ### The binary protocol (`bin2`)
+
+The throughput form of the same commands: 48-byte records each way (see
+`tests/hw/x87/driver.c`).  A mismatch is still reported as the text
+command, which replays it. -/
+
+def pushU64 (b : ByteArray) (x : UInt64) : ByteArray := Id.run do
+  let mut b := b
+  for i in [0:8] do
+    b := b.push ((x >>> (8 * i).toUInt64) &&& 0xFF).toUInt8
+  return b
+
+/-- An operand below `2^128` as 16 little-endian bytes. -/
+def pushN (b : ByteArray) (x : Nat) : ByteArray :=
+  pushU64 (pushU64 b x.toUInt64) (x >>> 64).toUInt64
+
+def getU64 (b : ByteArray) (i : Nat) : UInt64 := Id.run do
+  let mut x : UInt64 := 0
+  for j in [0:8] do
+    x := x ||| ((b.get! (i + j)).toUInt64 <<< (8 * j).toUInt64)
+  return x
+
+def getN (b : ByteArray) (i : Nat) : Nat :=
+  let lo := getU64 b i
+  let hi := getU64 b (i + 8)
+  if hi == 0 then lo.toNat else (hi.toNat <<< 64) ||| lo.toNat
+
+def parseRecord (b : ByteArray) (i : Nat) : HwOut :=
+  let p := b.get! (i + 34)
+  if p &&& 0x80 != 0 then .err "operand does not fit its width" else
+  let sw := (b.get! (i + 32)).toNat + (b.get! (i + 33)).toNat * 256
+  .ok (if p &&& 1 != 0 then some (getN b i) else none)
+    (if p &&& 2 != 0 then some (getN b (i + 16)) else none) sw
+    (if p &&& 4 != 0 then some (getU64 b (i + 40)).toNat else none)
+
+/-- Run a batch of operand tuples of `op` under `cw` through the driver's
+`bin2` command. -/
+def runBatchBin (driver : System.FilePath) (op : String) (cw : Nat) (vs : Array (Array Nat)) :
+    IO (Array HwOut) := do
+  let mut inp := s!"bin2 {op} {hexN cw} {hexN vs.size}\n".toUTF8
+  for v in vs do
+    for k in [0:3] do
+      inp := pushN inp (v[k]?.getD 0)
+  let child ← IO.Process.spawn
+    { cmd := driver.toString, stdin := .piped, stdout := .piped, stderr := .piped }
+  let (stdin, child) ← child.takeStdin
+  let input := inp
+  let writer ← IO.asTask (prio := .dedicated) do
+    stdin.write input
+    stdin.flush
+  let err ← IO.asTask (prio := .dedicated) child.stderr.readToEnd
+  let out ← child.stdout.readBinToEnd
+  let code ← child.wait
+  let err ← IO.ofExcept err.get
+  if let .error e := writer.get then
+    if code == 0 then throw e
+  if code != 0 then
+    throw <| IO.userError s!"driver exited with {code} on bin2 {op}: {err} \
+      {String.fromUTF8? out |>.getD ""}"
+  if out.size != 48 * vs.size then
+    throw <| IO.userError s!"driver returned {out.size} bytes for {vs.size} records"
+  return (Array.range vs.size).map fun i => parseRecord out (48 * i)
 
 end X86FloatTest.X87Arith

@@ -33,16 +33,32 @@ structure Config where
   corpus : Bool := true
   batch : Nat := 20000
   quiet : Bool := false
+  /-- Print the time per check of each stage (generation, driver, model and
+  comparison) per op. -/
+  profile : Bool := false
 
 structure Tally where
   checked : Nat := 0
   failures : Nat := 0
   errors : Nat := 0
   log : Array String := #[]
+  genNs : Nat := 0
+  drvNs : Nat := 0
+  modelNs : Nat := 0
 
 def Tally.add (s t : Tally) : Tally :=
   { checked := s.checked + t.checked, failures := s.failures + t.failures,
-    errors := s.errors + t.errors }
+    errors := s.errors + t.errors, genNs := s.genNs + t.genNs, drvNs := s.drvNs + t.drvNs,
+    modelNs := s.modelNs + t.modelNs }
+
+/-- Nanoseconds per check, to 0.1 µs. -/
+def usPer (ns n : Nat) : String :=
+  let d := ns / (max n 1 * 100)
+  s!"{d / 10}.{d % 10}"
+
+def Tally.profile (t : Tally) : String :=
+  s!"gen={usPer t.genNs t.checked} driver={usPer t.drvNs t.checked} \
+    model={usPer t.modelNs t.checked} us/check"
 
 def driverOp (cfg : Config) (op : Op) : String :=
   if cfg.fault == .late then op.name ++ "_late" else op.name
@@ -58,12 +74,15 @@ def runOpCw (cfg : Config) (op : Op) (cw : String × Nat) : IO Tally := do
     let mut pending : Array (Array Nat) := corpus.extract next (next + cfg.batch)
     next := next + pending.size
     let k := min remaining (cfg.batch - pending.size)
+    let t0 ← IO.monoNanosNow
     for _ in [0:k] do
       let (v, g') := (randArgs op).run g
       g := g'
       pending := pending.push v
     remaining := remaining - k
-    let outs ← runBatch cfg.driver (pending.map (render dop cw.2))
+    let t1 ← IO.monoNanosNow
+    let outs ← runBatchBin cfg.driver dop cw.2 pending
+    let t2 ← IO.monoNanosNow
     for i in [0:pending.size] do
       let v := pending[i]!
       let o := outs[i]!
@@ -79,6 +98,9 @@ def runOpCw (cfg : Config) (op : Op) (cw : String × Nat) : IO Tally := do
         if t.failures ≤ cfg.maxReport then
           t := { t with log := t.log.push s!"MISMATCH [{render dop cw.2 v}] seed={cfg.seed} \
             cw={cw.1}: hardware {o.render}, model {e.render}" }
+    let t3 ← IO.monoNanosNow
+    t := { t with genNs := t.genNs + (t1 - t0), drvNs := t.drvNs + (t2 - t1),
+                  modelNs := t.modelNs + (t3 - t2) }
   return t
 
 def runAll (cfg : Config) : IO UInt32 := do
@@ -105,12 +127,14 @@ def runAll (cfg : Config) : IO UInt32 := do
   for (op, cw, task) in jobs do
     let t ← IO.ofExcept task.get
     for l in t.log do IO.println l
-    if !cfg.quiet || t.failures > 0 then
-      IO.println s!"{op.name} {cw.1}: checked={t.checked} failures={t.failures}"
+    if !cfg.quiet || t.failures > 0 || cfg.profile then
+      let prof := if cfg.profile then " " ++ t.profile else ""
+      IO.println s!"{op.name} {cw.1}: checked={t.checked} failures={t.failures}{prof}"
     total := total.add t
   let t1 ← IO.monoMsNow
   IO.println s!"TOTAL checked={total.checked} failures={total.failures} errors={total.errors} \
     ms={t1 - t0}"
+  if cfg.profile then IO.println s!"PROFILE {total.profile} (summed over tasks)"
   if total.errors > 0 then
     IO.println s!"ERROR: {total.errors} driver error replies"
     return 3
@@ -160,6 +184,7 @@ def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :
     | none => .error s!"bad --max-report {v}"
   | "--no-corpus" :: r => parseArgs r { cfg with corpus := false }
   | "--quiet" :: r => parseArgs r { cfg with quiet := true }
+  | "--profile" :: r => parseArgs r { cfg with profile := true }
   | a :: _ => .error s!"unknown argument {a}"
 
 end X86FloatTest.X87Arith
