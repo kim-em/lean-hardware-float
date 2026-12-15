@@ -241,17 +241,19 @@ always finite (`Single.ofInt128_finite`). -/
 def ofInt128 (n : BitVec 128) : T := F32.ofInt128 n
 /-- `(float) n` for `unsigned __int128`, rounded to nearest even
 (`F32.ofUInt128`): finite exactly below `2^128 - 2^103`
-(`Single.ofUInt128_finite_iff`), `+∞` from there on. -/
+(`Single.ofUInt128_finite_iff`), `+∞` from there on.  Always defined: the C
+view treats every operand as in range (C11 5.2.4.2.2p5, F.1). -/
 def ofUInt128 (n : BitVec 128) : T := F32.ofUInt128 n
 
 /-- C11 6.3.1.4p2 for `(float) n` of `unsigned __int128`, reading the range
-as `[-FLT_MAX, FLT_MAX]` (`IEEEFloat.C.Int128.toFloatInRange`).  One of two
-candidate domain predicates; the choice is not yet made. -/
+as `[-FLT_MAX, FLT_MAX]` (`IEEEFloat.C.Int128.toFloatInRange`).  A stricter
+reading than the C view's, which treats every operand as in range (C11
+5.2.4.2.2p5, F.1). -/
 def ofUInt128InRange (n : BitVec 128) : Bool := IEEEFloat.C.Int128.toFloatInRange n
 /-- C11 6.3.1.4p2 for `(float) n` of `unsigned __int128`, reading the range
 as the values that round to a finite `float`
-(`IEEEFloat.C.Int128.toFloatRoundsFinite`).  One of two candidate domain
-predicates; the choice is not yet made. -/
+(`IEEEFloat.C.Int128.toFloatRoundsFinite`).  A stricter reading than the C
+view's, which treats every operand as in range (C11 5.2.4.2.2p5, F.1). -/
 def ofUInt128RoundsFinite (n : BitVec 128) : Bool := IEEEFloat.C.Int128.toFloatRoundsFinite n
 
 def toInt32? (a : T) : Option Int32 :=

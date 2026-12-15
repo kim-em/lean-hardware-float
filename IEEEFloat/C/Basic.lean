@@ -57,14 +57,22 @@ def fmax (a b : Bits f) : Bits f :=
   else if a.isZero && b.isZero then a &&& b
   else if Spec.cmp f a b == .lt then b else a
 
-/-! ## `unsigned __int128` to `float`: the two readings of C11 6.3.1.4p2
+/-! ## `unsigned __int128` to `float`: the range in C11 6.3.1.4p2
 
 C11 6.3.1.4p2 makes an integer-to-floating conversion undefined when "the
 value being converted is outside the range of values that can be
-represented".  For binary32 and `unsigned __int128` the two candidate
-readings differ on `(FLT_MAX, 2^128 - 2^103)`, whose integers round to
-`FLT_MAX`.  Both are given; which one the C views adopt is not yet decided,
-so there is no `ofUInt128Defined`.  The other 128-bit conversions (signed to
+represented".  The C views treat every `__int128` and `unsigned __int128`
+value as in range, so the conversion is always defined.  C11 5.2.4.2.2p5
+extends a type's range to all positive (negative) reals when positive
+(negative) infinity is representable, and F.1 says that with IEC 60559
+formats "all real numbers lie within the range of representable values".
+There is no `ofUInt128Defined`.
+
+Two stricter readings are given as predicates for consumers that adopt one:
+the range as `[-FLT_MAX, FLT_MAX]` (`toFloatInRange`) and as the values that
+round to a finite `float` (`toFloatRoundsFinite`).  For binary32 and
+`unsigned __int128` they differ on `(FLT_MAX, 2^128 - 2^103)`, whose
+integers round to `FLT_MAX`.  The other 128-bit conversions (signed to
 `float`, either to `double`) are finite for every operand. -/
 
 namespace Int128

@@ -1071,11 +1071,17 @@ nearest even. GCC and Clang implement them with runtime helpers
   `Double.ofUInt128_finite`: the other three never overflow
   (`|n| ≤ 2^127 < FLT_MAX`, and `2^128 < DBL_MAX`).
 
-**The domain (C11 6.3.1.4p2) is not decided yet.** C11 makes the
+**The domain (C11 6.3.1.4p2): every value is in range.** C11 makes the
 conversion undefined if "the value being converted is outside the range of
-values that can be represented". Two predicates are provided, one for each
-candidate reading, and the C view does not yet say which one it adopts, so
-there is no `ofUInt128Defined`:
+values that can be represented". The C view treats every `__int128` and
+`unsigned __int128` value as in range, so the conversion is always defined
+and there is no `ofUInt128Defined`. C11 5.2.4.2.2p5 extends a type's
+range to all positive (negative) reals when positive (negative) infinity is
+representable, and F.1 says that with IEC 60559 formats "all real numbers
+lie within the range of representable values". GCC and Clang agree: the
+result is `+∞` from `2^128 - 2^103` on, and their undefined-behaviour
+sanitizers do not check integer-to-float conversions. Two stricter readings
+are provided as predicates, for consumers whose own C profile adopts one:
 
 * `Single.ofUInt128InRange n`: `n ≤ FLT_MAX` (the range read as
   `[-FLT_MAX, FLT_MAX]`; `FLT_MAX + 1` would be undefined although it
@@ -1755,8 +1761,9 @@ and `< <= > >=` the signalling IEEE predicates (`fcmp`/`fcmpe` flags);
 `(float)`/`(double)` are `fcvt`; integer to floating is `scvtf`/`ucvtf`
 from `W` or `X`, and for `__int128` and `unsigned __int128` (`ofInt128`,
 `ofUInt128`, which no instruction implements) the same rounding of the
-128-bit value, with the overflow theorems and the two candidate domain
-predicates of the x86 view (`AArch64Float/C/Int128.lean`; §15). Floating to integer keeps C's two views apart:
+128-bit value, always defined, with the overflow theorems and the two
+stricter domain predicates of the x86 view (`AArch64Float/C/Int128.lean`;
+§15). Floating to integer keeps C's two views apart:
 `toInt32?` … `toUInt64?` are `Spec.toInt?` (`none` where 6.3.1.4 leaves
 the conversion undefined), and `toInt32AnnexF` … `toUInt64AnnexF` are
 `fcvtzs`/`fcvtzu` (F.4: invalid and an unspecified value).

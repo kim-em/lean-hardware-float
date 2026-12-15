@@ -143,19 +143,22 @@ Non-module files may import it as before.
   (`X86Float/Theory/NaNRel.lean`; not `signbit`, `copysign` or the invalid
   flag). Every function runs fast code (`X86Float/Fast/C.lean`), except the
   Annex F unsigned conversions, which run the specification.
-- 128-bit integer to float (issue #46; branch `c128-and-profile`, not yet
-  on `main`): `F32`/`F64` `ofInt128`/`ofUInt128` (and `…With rm`) on x86
+- 128-bit integer to float (issue #46; branch `c128-int128`, not yet on
+  `main`): `F32`/`F64` `ofInt128`/`ofUInt128` (and `…With rm`) on x86
   and AArch64, and `C.Double`/`C.Single` `ofInt128`/`ofUInt128` in both C
   views, `(BitVec 128) → T`, correctly rounded to nearest even and compiled
   to integer code (no specification, no `Rat`; `Int128CsimpCheck`). The
   binary32 overflow threshold is `C.Single.ofUInt128_finite_iff`: finite
   exactly below `2^128 - 2^103`, `+∞` from there
   (`ofUInt128_eq_inf`), `FLT_MAX` just above `FLT_MAX`
-  (`ofUInt128_eq_fltMax`); the other three never overflow. The domain
-  predicate for C11 6.3.1.4p2 is not chosen yet: `C.Single.ofUInt128InRange`
-  (`n ≤ FLT_MAX`) and `C.Single.ofUInt128RoundsFinite` (`n < 2^128 -
-  2^103`) are both provided, and `ofUInt128Defined` waits for the owner's
-  decision. Not provided: `toInt128?`/`toUInt128?` and 128-bit consumer
+  (`ofUInt128_eq_fltMax`); the other three never overflow. The C views
+  treat every 128-bit value as in range for C11 6.3.1.4p2, so the
+  conversions are always defined (C11 5.2.4.2.2p5 and F.1: with infinities,
+  every real is in range), and there is no `ofUInt128Defined`. The stricter
+  readings `C.Single.ofUInt128InRange` (`n ≤ FLT_MAX`) and
+  `C.Single.ofUInt128RoundsFinite` (`n < 2^128 - 2^103`) are provided for
+  consumers that adopt one. Not provided: `toInt128?`/`toUInt128?` and
+  128-bit consumer
   sequences.
 - `IEEEFloat.C.BinOp`/`UnOp`/`FmaPermitted`/`ConvertPermitted`, with the
   x86 evaluation in `X86Float.C` (`X86Float/C/Permitted.lean`): the results

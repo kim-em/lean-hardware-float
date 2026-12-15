@@ -23,7 +23,9 @@ between `FLT_MAX` and that bound round to `FLT_MAX`
 128-bit conversions never overflow (`Single.ofInt128_finite`,
 `Double.ofInt128_finite`, `Double.ofUInt128_finite`).
 
-The two candidate domain predicates for C11 6.3.1.4p2 differ exactly on
+The C view treats every operand as in range, so these conversions are
+always defined (C11 5.2.4.2.2p5, F.1).  The two stricter readings of C11
+6.3.1.4p2's range, kept for consumers that adopt one, differ exactly on
 `(FLT_MAX, 2^128 - 2^103)`: `ofUInt128RoundsFinite` is "the result is
 finite" (`Single.ofUInt128RoundsFinite_iff`), and `ofUInt128InRange` implies
 it (`Single.ofUInt128RoundsFinite_of_inRange`).
