@@ -42,12 +42,12 @@ rounding choices. -/
 @[inline] def ofMagU (C : Consts) (rm : RoundingMode) (neg : Bool) (mag : UInt64) : UInt64 × Flags :=
   IEEEFloat.Fast.ofMagW C .afterRounding false none rm neg mag
 
-/-- Integer to float. -/
-def ofIntU (f : Format) (C : Consts) (rm : RoundingMode) (n : Int) : UInt64 × Flags :=
+/-- Integer to float: a magnitude below `2^64` directly, a larger one (from
+128-bit integers) through the core's sticky compression to 63 bits
+(`IEEEFloat.Fast.ofNatMagW`). -/
+def ofIntU (_f : Format) (C : Consts) (rm : RoundingMode) (n : Int) : UInt64 × Flags :=
   if n.natAbs < 2 ^ 64 then ofMagU C rm (decide (n < 0)) n.natAbs.toUInt64
-  else
-    let r := Ref.ofInt f rm n
-    (r.1.toNat.toUInt64, r.2)
+  else IEEEFloat.Fast.ofNatMagW C .afterRounding false none rm (decide (n < 0)) n.natAbs
 
 section
 variable {f : Format}
@@ -81,7 +81,7 @@ theorem ofIntU_eq (hf : Good f) (rm : RoundingMode) (n : Int) :
     by_cases hn : n < 0
     · simp [hn]; lia
     · simp [hn]; lia
-  · simp [toU_toNat hf]
+  · exact IEEEFloat.Fast.ofIntWP_eq x86Policy hf rm n
 
 end
 

@@ -67,6 +67,7 @@ public import IEEEFloat.Spec.Round
 public import IEEEFloat.Spec.Value
 public import IEEEFloat.Theory.Cells
 public import IEEEFloat.Theory.Characterisation
+public import IEEEFloat.Theory.IntOverflow
 public import IEEEFloat.Theory.DoubleRounding
 public import IEEEFloat.Theory.ErrorBounds
 public import IEEEFloat.Theory.Grid

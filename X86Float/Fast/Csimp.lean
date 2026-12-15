@@ -50,6 +50,10 @@ namespace F64
   funext rm n; rw [Fast.F64.ofUInt32With, Fast.F64.ofIntWith_eq_ref, X86Float.Ref.ofInt_eq_spec]; rfl
 @[csimp] theorem ofUInt64With_eq_fast : @ofUInt64With = @Fast.F64.ofUInt64With := by
   funext rm n; rw [Fast.F64.ofUInt64With, Fast.F64.ofIntWith_eq_ref, X86Float.Ref.ofInt_eq_spec]; rfl
+@[csimp] theorem ofInt128With_eq_fast : @ofInt128With = @Fast.F64.ofInt128With := by
+  funext rm n; rw [Fast.F64.ofInt128With, Fast.F64.ofIntWith_eq_ref, X86Float.Ref.ofInt_eq_spec]; rfl
+@[csimp] theorem ofUInt128With_eq_fast : @ofUInt128With = @Fast.F64.ofUInt128With := by
+  funext rm n; rw [Fast.F64.ofUInt128With, Fast.F64.ofIntWith_eq_ref, X86Float.Ref.ofInt_eq_spec]; rfl
 @[csimp] theorem toF32With_eq_fast : @toF32With = @Fast.F64.toF32With := by
   funext rm a; rw [Fast.F64.toF32With_eq_ref, X86Float.Ref.convert_eq_spec]; rfl
 
@@ -120,6 +124,10 @@ not visible. -/
   funext n; simp only [ofUInt32, Fast.F64.ofUInt32, ofUInt32With_eq_fast, Fast.F64.ofUInt32With]
 @[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F64.ofUInt64 := by
   funext n; simp only [ofUInt64, Fast.F64.ofUInt64, ofUInt64With_eq_fast, Fast.F64.ofUInt64With]
+@[csimp] theorem ofInt128_eq_fast : @ofInt128 = @Fast.F64.ofInt128 := by
+  funext n; simp only [ofInt128, Fast.F64.ofInt128, ofInt128With_eq_fast, Fast.F64.ofInt128With]
+@[csimp] theorem ofUInt128_eq_fast : @ofUInt128 = @Fast.F64.ofUInt128 := by
+  funext n; simp only [ofUInt128, Fast.F64.ofUInt128, ofUInt128With_eq_fast, Fast.F64.ofUInt128With]
 @[csimp] theorem cvtt32_eq_fast : @cvtt32 = @Fast.F64.cvtt32 := by
   funext a; simp only [cvtt32, Fast.F64.cvtt32, cvtt32With_eq_fast]
 @[csimp] theorem cvtt64_eq_fast : @cvtt64 = @Fast.F64.cvtt64 := by
@@ -182,6 +190,10 @@ namespace F32
   funext rm n; rw [Fast.F32.ofUInt32With, Fast.F32.ofIntWith_eq_ref, X86Float.Ref.ofInt_eq_spec]; rfl
 @[csimp] theorem ofUInt64With_eq_fast : @ofUInt64With = @Fast.F32.ofUInt64With := by
   funext rm n; rw [Fast.F32.ofUInt64With, Fast.F32.ofIntWith_eq_ref, X86Float.Ref.ofInt_eq_spec]; rfl
+@[csimp] theorem ofInt128With_eq_fast : @ofInt128With = @Fast.F32.ofInt128With := by
+  funext rm n; rw [Fast.F32.ofInt128With, Fast.F32.ofIntWith_eq_ref, X86Float.Ref.ofInt_eq_spec]; rfl
+@[csimp] theorem ofUInt128With_eq_fast : @ofUInt128With = @Fast.F32.ofUInt128With := by
+  funext rm n; rw [Fast.F32.ofUInt128With, Fast.F32.ofIntWith_eq_ref, X86Float.Ref.ofInt_eq_spec]; rfl
 @[csimp] theorem toF64With_eq_fast : @toF64With = @Fast.F32.toF64With := by
   funext a; rw [Fast.F32.toF64With_eq_ref, X86Float.Ref.convert_eq_spec]; rfl
 
@@ -252,6 +264,10 @@ not visible. -/
   funext n; simp only [ofUInt32, Fast.F32.ofUInt32, ofUInt32With_eq_fast, Fast.F32.ofUInt32With]
 @[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F32.ofUInt64 := by
   funext n; simp only [ofUInt64, Fast.F32.ofUInt64, ofUInt64With_eq_fast, Fast.F32.ofUInt64With]
+@[csimp] theorem ofInt128_eq_fast : @ofInt128 = @Fast.F32.ofInt128 := by
+  funext n; simp only [ofInt128, Fast.F32.ofInt128, ofInt128With_eq_fast, Fast.F32.ofInt128With]
+@[csimp] theorem ofUInt128_eq_fast : @ofUInt128 = @Fast.F32.ofUInt128 := by
+  funext n; simp only [ofUInt128, Fast.F32.ofUInt128, ofUInt128With_eq_fast, Fast.F32.ofUInt128With]
 @[csimp] theorem cvtt32_eq_fast : @cvtt32 = @Fast.F32.cvtt32 := by
   funext a; simp only [cvtt32, Fast.F32.cvtt32, cvtt32With_eq_fast]
 @[csimp] theorem cvtt64_eq_fast : @cvtt64 = @Fast.F32.cvtt64 := by

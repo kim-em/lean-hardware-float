@@ -24,6 +24,7 @@ public import AArch64Float.Csimp
 public import AArch64Float.Native
 public import AArch64Float.C
 public import AArch64Float.C.Permitted
+public import AArch64Float.C.Int128
 public import AArch64Float.Consumer
 public import AArch64Float.C.NaNRel
 public import AArch64Float.Theory.BFCvt

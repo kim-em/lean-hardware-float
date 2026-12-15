@@ -164,6 +164,12 @@ def ofInt32 (n : BitVec 32) : T := F64.ofInt32 n
 def ofInt64 (n : BitVec 64) : T := F64.ofInt64 n
 def ofUInt32 (n : BitVec 32) : T := F64.ofUInt32 n
 def ofUInt64 (n : BitVec 64) : T := F64.ofUInt64 n
+/-- `(double) n` for `__int128` and `unsigned __int128`, rounded to nearest
+even (`F64.ofInt128`, `F64.ofUInt128`; no A64 instruction converts a 128-bit
+integer).  Both are finite for every operand (`Double.ofInt128_finite`,
+`Double.ofUInt128_finite`). -/
+def ofInt128 (n : BitVec 128) : T := F64.ofInt128 n
+@[inherit_doc ofInt128] def ofUInt128 (n : BitVec 128) : T := F64.ofUInt128 n
 
 /-- Ordinary C (6.3.1.4): `(int32_t) d` truncates; `none` (undefined
 behaviour) for NaN, infinity or an out-of-range value. -/
@@ -230,6 +236,25 @@ def ofInt32 (n : BitVec 32) : T := F32.ofInt32 n
 def ofInt64 (n : BitVec 64) : T := F32.ofInt64 n
 def ofUInt32 (n : BitVec 32) : T := F32.ofUInt32 n
 def ofUInt64 (n : BitVec 64) : T := F32.ofUInt64 n
+/-- `(float) n` for `__int128`, rounded to nearest even (`F32.ofInt128`):
+always finite (`Single.ofInt128_finite`). -/
+def ofInt128 (n : BitVec 128) : T := F32.ofInt128 n
+/-- `(float) n` for `unsigned __int128`, rounded to nearest even
+(`F32.ofUInt128`): finite exactly below `2^128 - 2^103`
+(`Single.ofUInt128_finite_iff`), `+∞` from there on.  Always defined: the C
+view treats every operand as in range (C11 5.2.4.2.2p5, F.1). -/
+def ofUInt128 (n : BitVec 128) : T := F32.ofUInt128 n
+
+/-- C11 6.3.1.4p2 for `(float) n` of `unsigned __int128`, reading the range
+as `[-FLT_MAX, FLT_MAX]` (`IEEEFloat.C.Int128.toFloatInRange`).  A stricter
+reading than the C view's, which treats every operand as in range (C11
+5.2.4.2.2p5, F.1). -/
+def ofUInt128InRange (n : BitVec 128) : Bool := IEEEFloat.C.Int128.toFloatInRange n
+/-- C11 6.3.1.4p2 for `(float) n` of `unsigned __int128`, reading the range
+as the values that round to a finite `float`
+(`IEEEFloat.C.Int128.toFloatRoundsFinite`).  A stricter reading than the C
+view's, which treats every operand as in range (C11 5.2.4.2.2p5, F.1). -/
+def ofUInt128RoundsFinite (n : BitVec 128) : Bool := IEEEFloat.C.Int128.toFloatRoundsFinite n
 
 def toInt32? (a : T) : Option Int32 :=
   (IEEEFloat.Spec.toInt? Format.binary32 (-(2 ^ 31)) (2 ^ 31 - 1) a).map Int32.ofInt

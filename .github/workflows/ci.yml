@@ -92,6 +92,10 @@ jobs:
       - name: Fault injection (literal parsing and printing)
         if: matrix.toolchain == 'pinned'
         run: ./scripts/fault-injection.sh littest printtest
+      - name: Build the __int128 conversion oracle and its test
+        run: make -C tests/int128 && lake build int128oracle
+      - name: 128-bit integer conversions against the C compiler's __int128 conversions
+        run: lake exe int128oracle --n 20000
 
   site:
     name: tour page (site/, Verso)

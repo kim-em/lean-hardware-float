@@ -155,6 +155,10 @@ namespace Double
   funext n; simp only [ofUInt32, F64.ofUInt32_eq_fast]
 @[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F64.ofUInt64 := by
   funext n; simp only [ofUInt64, F64.ofUInt64_eq_fast]
+@[csimp] theorem ofInt128_eq_fast : @ofInt128 = @Fast.F64.ofInt128 := by
+  funext n; simp only [ofInt128, F64.ofInt128_eq_fast]
+@[csimp] theorem ofUInt128_eq_fast : @ofUInt128 = @Fast.F64.ofUInt128 := by
+  funext n; simp only [ofUInt128, F64.ofUInt128_eq_fast]
 @[csimp] theorem toInt32?_eq_fast : @toInt32? = @Fast.F64.toInt32? := by
   funext a; simp only [toInt32?, F64.toInt32?_eq_fast]
 @[csimp] theorem toInt64?_eq_fast : @toInt64? = @Fast.F64.toInt64? := by
@@ -215,6 +219,10 @@ namespace Single
   funext n; simp only [ofUInt32, F32.ofUInt32_eq_fast]
 @[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F32.ofUInt64 := by
   funext n; simp only [ofUInt64, F32.ofUInt64_eq_fast]
+@[csimp] theorem ofInt128_eq_fast : @ofInt128 = @Fast.F32.ofInt128 := by
+  funext n; simp only [ofInt128, F32.ofInt128_eq_fast]
+@[csimp] theorem ofUInt128_eq_fast : @ofUInt128 = @Fast.F32.ofUInt128 := by
+  funext n; simp only [ofUInt128, F32.ofUInt128_eq_fast]
 @[csimp] theorem toInt32?_eq_fast : @toInt32? = @Fast.F32.toInt32? := by
   funext a; simp only [toInt32?, F32.toInt32?_eq_fast]
 @[csimp] theorem toInt64?_eq_fast : @toInt64? = @Fast.F32.toInt64? := by

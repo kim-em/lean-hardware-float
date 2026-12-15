@@ -137,3 +137,10 @@ srcDir = "tests/lean"
 name = "a64bfcvt"
 root = "X86FloatTest.A64BFCvtMain"
 srcDir = "tests/lean"
+
+# 128-bit integer to float conversions against the C compiler's `__int128`
+# conversions (tests/int128, the C oracle, built by `make -C tests/int128`).
+[[lean_exe]]
+name = "int128oracle"
+root = "X86FloatTest.Int128OracleMain"
+srcDir = "tests/lean"

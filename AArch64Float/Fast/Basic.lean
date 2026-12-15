@@ -609,16 +609,33 @@ theorem unordered_eq_ref (a b : Bits f) : unordered f env a b = Ref.unordered f 
     out Format.bfloat16 (IEEEFloat.Fast.convertFinW Cs (IEEEFloat.Fast.Consts.of Format.bfloat16) (a64P env).tininess
       (a64P env).exactTinyUnderflow ((a64P env).flushOutput Format.bfloat16) (a64P env).denormalOperand env.mode (toU a))
   else Ref.bfcvt env a
-/-- `scvtf`/`ucvtf` of an integer. -/
+/-- `scvtf`/`ucvtf` of an integer: a magnitude below `2^64` directly, a
+larger one (from 128-bit integers) through the core's sticky compression to
+63 bits (`IEEEFloat.Fast.ofIntWP`). -/
 @[inline] def ofInt (n : Int) : Bits f × Flags :=
-  if IEEEFloat.Fast.Good f ∧ IEEEFloat.Fast.ofIntGuard n then
-    out f (IEEEFloat.Fast.ofMagW (IEEEFloat.Fast.Consts.of f) (a64P env).tininess (a64P env).exactTinyUnderflow ((a64P env).flushOutput f)
-      env.mode (decide (n < 0)) n.natAbs.toUInt64)
+  if IEEEFloat.Fast.Good f then
+    if IEEEFloat.Fast.ofIntGuard n then
+      out f (IEEEFloat.Fast.ofMagW (IEEEFloat.Fast.Consts.of f) (a64P env).tininess (a64P env).exactTinyUnderflow ((a64P env).flushOutput f)
+        env.mode (decide (n < 0)) n.natAbs.toUInt64)
+    else out f (IEEEFloat.Fast.ofIntWP (a64P env) (IEEEFloat.Fast.Consts.of f) env.mode f n)
   else IEEEFloat.Ref.ofInt (aarch64Policy env) f env.mode n
 /-- `scvtf` from a `w`-bit register. -/
 @[inline] def scvtf {w : Nat} (x : BitVec w) : Bits f × Flags := ofInt f env x.toInt
 /-- `ucvtf` from a `w`-bit register. -/
 @[inline] def ucvtf {w : Nat} (x : BitVec w) : Bits f × Flags := ofInt f env (x.toNat : Int)
+/-- `ofInt` for a format known to satisfy `IEEEFloat.Fast.Good` (binary16,
+binary32, binary64): the fast kernels with no `Good f` test, so compiled
+code has no reference fallback (`ofInt_eq_good`).  The fixed-format API
+(`AArch64Float/FastAPI.lean`) calls this. -/
+@[inline] def ofIntGood (n : Int) : Bits f × Flags :=
+  if IEEEFloat.Fast.ofIntGuard n then
+    out f (IEEEFloat.Fast.ofMagW (IEEEFloat.Fast.Consts.of f) (a64P env).tininess (a64P env).exactTinyUnderflow ((a64P env).flushOutput f)
+      env.mode (decide (n < 0)) n.natAbs.toUInt64)
+  else out f (IEEEFloat.Fast.ofIntWP (a64P env) (IEEEFloat.Fast.Consts.of f) env.mode f n)
+/-- `scvtf` for a format satisfying `Good`. -/
+@[inline] def scvtfGood {w : Nat} (x : BitVec w) : Bits f × Flags := ofIntGood f env x.toInt
+/-- `ucvtf` for a format satisfying `Good`. -/
+@[inline] def ucvtfGood {w : Nat} (x : BitVec w) : Bits f × Flags := ofIntGood f env (x.toNat : Int)
 /-- `FPToFixed` to a `w`-bit integer in mode `rm`. -/
 @[inline] def toFixed (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f) : BitVec w × Flags :=
   if IEEEFloat.Fast.Good f ∧ w ≤ 64 then
@@ -652,12 +669,17 @@ theorem bfcvt_eq_ref (a : Bits Format.binary32) : bfcvt env a = Ref.bfcvt env a 
   · rfl
 theorem ofInt_eq_ref (n : Int) : ofInt f env n = IEEEFloat.Ref.ofInt (aarch64Policy env) f env.mode n := by
   unfold ofInt; split
-  · rename_i h
-    have := IEEEFloat.Fast.ofIntUP_eq (a64P env) h.1 env.mode n
-    unfold IEEEFloat.Fast.ofIntUP at this
-    rw [ite_eq_left h.2] at this
-    rw [out_eq]; exact this
+  · rename_i hg
+    split
+    · rename_i h
+      have := IEEEFloat.Fast.ofIntUP_eq (a64P env) hg env.mode n
+      unfold IEEEFloat.Fast.ofIntUP at this
+      rw [ite_eq_left h] at this
+      rw [out_eq]; exact this
+    · rw [out_eq]; exact IEEEFloat.Fast.ofIntWP_eq (a64P env) hg env.mode n
   · rfl
+theorem ofInt_eq_good (hg : IEEEFloat.Fast.Good f) (n : Int) : ofInt f env n = ofIntGood f env n := by
+  unfold ofInt ofIntGood; rw [ite_cond_eq_true _ _ (eq_true hg)]
 theorem scvtf_eq_ref {w : Nat} (x : BitVec w) : scvtf f env x = Ref.scvtf f env x := ofInt_eq_ref ..
 theorem ucvtf_eq_ref {w : Nat} (x : BitVec w) : ucvtf f env x = Ref.ucvtf f env x := ofInt_eq_ref ..
 theorem toFixed_eq_ref (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f) :
@@ -712,6 +734,26 @@ theorem bfcvt_fn : @bfcvt = @Spec.bfcvt := by funext; rw [bfcvt_eq_ref, Ref.bfcv
 theorem scvtf_fn : @scvtf = @Spec.scvtf := by funext; rw [scvtf_eq_ref, Ref.scvtf_eq_spec]
 theorem ucvtf_fn : @ucvtf = @Spec.ucvtf := by funext; rw [ucvtf_eq_ref, Ref.ucvtf_eq_spec]
 theorem toFixed_fn : @toFixed = @Spec.toFixed := by funext; rw [toFixed_eq_ref, Ref.toFixed_eq_spec]
+
+/-! The fixed-format `scvtf`/`ucvtf` of the generated fast API. -/
+theorem scvtfGood_binary16 (env : Env) {w : Nat} (x : BitVec w) :
+    scvtfGood Format.binary16 env x = Spec.scvtf Format.binary16 env x := by
+  rw [← scvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary16 _).symm
+theorem ucvtfGood_binary16 (env : Env) {w : Nat} (x : BitVec w) :
+    ucvtfGood Format.binary16 env x = Spec.ucvtf Format.binary16 env x := by
+  rw [← ucvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary16 _).symm
+theorem scvtfGood_binary32 (env : Env) {w : Nat} (x : BitVec w) :
+    scvtfGood Format.binary32 env x = Spec.scvtf Format.binary32 env x := by
+  rw [← scvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary32 _).symm
+theorem ucvtfGood_binary32 (env : Env) {w : Nat} (x : BitVec w) :
+    ucvtfGood Format.binary32 env x = Spec.ucvtf Format.binary32 env x := by
+  rw [← ucvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary32 _).symm
+theorem scvtfGood_binary64 (env : Env) {w : Nat} (x : BitVec w) :
+    scvtfGood Format.binary64 env x = Spec.scvtf Format.binary64 env x := by
+  rw [← scvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary64 _).symm
+theorem ucvtfGood_binary64 (env : Env) {w : Nat} (x : BitVec w) :
+    ucvtfGood Format.binary64 env x = Spec.ucvtf Format.binary64 env x := by
+  rw [← ucvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary64 _).symm
 
 end Fast
 

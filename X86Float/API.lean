@@ -110,6 +110,15 @@ def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 32 × Flags := Spe
 @[inherit_doc ofUInt32With] def ofUInt32 (n : BitVec 32) : BitVec 32 := (ofUInt32With .nearestEven n).1
 @[inherit_doc ofUInt64With] def ofUInt64 (n : BitVec 64) : BitVec 32 := (ofUInt64With .nearestEven n).1
 
+/-- Signed 128-bit integer to float (C `__int128`), correctly rounded.  No
+x86-64 instruction converts a 128-bit integer; this is the IEEE 754
+conversion (`Spec.ofInt`), as `cvtsi2ss` is for 64 bits. -/
+def ofInt128With (rm : RoundingMode) (n : BitVec 128) : BitVec 32 × Flags := Spec.ofInt fmt rm n.toInt
+/-- Unsigned 128-bit integer to float (C `unsigned __int128`), correctly rounded. -/
+def ofUInt128With (rm : RoundingMode) (n : BitVec 128) : BitVec 32 × Flags := Spec.ofInt fmt rm n.toNat
+@[inherit_doc ofInt128With] def ofInt128 (n : BitVec 128) : BitVec 32 := (ofInt128With .nearestEven n).1
+@[inherit_doc ofUInt128With] def ofUInt128 (n : BitVec 128) : BitVec 32 := (ofUInt128With .nearestEven n).1
+
 /-- `cvttss2si` with a 32-bit destination: truncation, or the integer
 indefinite value `0x80000000` with invalid. -/
 def cvtt32With (a : BitVec 32) : BitVec 32 × Flags := Spec.cvtt fmt 32 a
@@ -235,6 +244,15 @@ def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 64 × Flags := Spe
 @[inherit_doc ofInt64With] def ofInt64 (n : BitVec 64) : BitVec 64 := (ofInt64With .nearestEven n).1
 @[inherit_doc ofUInt32With] def ofUInt32 (n : BitVec 32) : BitVec 64 := (ofUInt32With .nearestEven n).1
 @[inherit_doc ofUInt64With] def ofUInt64 (n : BitVec 64) : BitVec 64 := (ofUInt64With .nearestEven n).1
+
+/-- Signed 128-bit integer to float (C `__int128`), correctly rounded.  No
+x86-64 instruction converts a 128-bit integer; this is the IEEE 754
+conversion (`Spec.ofInt`), as `cvtsi2sd` is for 64 bits. -/
+def ofInt128With (rm : RoundingMode) (n : BitVec 128) : BitVec 64 × Flags := Spec.ofInt fmt rm n.toInt
+/-- Unsigned 128-bit integer to float (C `unsigned __int128`), correctly rounded. -/
+def ofUInt128With (rm : RoundingMode) (n : BitVec 128) : BitVec 64 × Flags := Spec.ofInt fmt rm n.toNat
+@[inherit_doc ofInt128With] def ofInt128 (n : BitVec 128) : BitVec 64 := (ofInt128With .nearestEven n).1
+@[inherit_doc ofUInt128With] def ofUInt128 (n : BitVec 128) : BitVec 64 := (ofUInt128With .nearestEven n).1
 
 /-- `cvttsd2si` with a 32-bit destination: truncation, or the integer
 indefinite value `0x80000000` with invalid. -/
