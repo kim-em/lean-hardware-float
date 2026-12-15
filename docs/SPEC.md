@@ -2723,3 +2723,110 @@ covering each class and both signs, and 20000 random triples per mode of
 each other format. The memory forms run every IEEE `⟨2, 3⟩` pattern widened
 into `⟨3, 3⟩` against every register. About 6.3 million cases in all,
 in about 40 seconds. `--fault ulp|nan|flag|zerosign` must produce failures.
+
+## 26. x87 extended: environment, consumer sequences and the `long double` C view — `X86Float/X87/Env.lean`, `X86Float/Consumer/X87.lean`, `X86Float/C/LongDouble*.lean`
+
+Milestone 20c. This section threads the x87 operations of §23 and of
+`X86Float/X87/Arith.lean` through the control and status words, gives the
+instruction sequences compilers emit where x86-64 has no instruction, and
+builds C's `long double` on x86-64 from them. The sources are the Intel
+SDM, Vol. 1 §8.1.3 (status word), §8.1.5 (control word), §4.9 and §8.4–8.5
+(exceptions), and C11 §5.2.4.2.2, §6.3.1.4, §6.3.1.5, §7.12 and Annex F.
+
+### The environment — `X86Float/X87/Env.lean`
+
+`X87.Env` is the 16-bit control word `cw` and a status word `sw`.
+
+| Lean | Rule |
+|---|---|
+| `Env.cw`, `fldcw`, `fnstcw` | The control word is kept as its 16 bits, so `fnstcw` then `fldcw` restores it exactly. |
+| `rcMode`, `pcOf`, `masksOf` | The fields read off it: `RC` (bits 10–11), `PC` (bits 8–9: single, reserved, double, extended), and the masks `IM DM ZM OM UM PM` (bits 0–5, set = masked). |
+| `SW` | The six sticky flags and `C0 C1 C2 C3`. `TOP`, `SF`, `ES` and `B` are not modelled; with every exception masked `ES` and `B` are 0, and `SW.toBits` writes them so. |
+| `Env.inScope` | `PC` is extended and every exception is masked. `0x037F` (`defaultCW`) is in scope. |
+| `Env.run` | Runs a masked operation in the control word's rounding mode, ORs its flags into the sticky flags and writes its `C1`. |
+| `fld32Env` … `fsqrtEnv`, `fmaEnv`, `fistEnv`, `fisttpEnv`, `arithEnv`, `arithRegEnv`, … | The operations of §23 and of `Arith.lean` in an environment. |
+| `fcomEnv`, `fucomEnv`, `ftstEnv`, `fcomiEnv`, `fucomiEnv` | `fcom`, `fucom` and `ftst` write `C3 C2 C0`; `fcomi` and `fucomi` return the `ZF PF CF` update and leave `C3 C2 C0` alone. All clear `C1`. |
+| `fchsEnv`, `fabsEnv`, `fxamEnv` | Defined under every control word: they raise nothing and do not round. `fxam` writes `C3 C2 C0` and sets `C1` to the sign. |
+
+**Scope.** Outside `inScope` every operation except `fchs`, `fabs` and
+`fxam` returns `none`. This means that this part does not specify the
+result, not that the instruction does nothing. What an unmasked exception
+or a precision control of single or double does is milestone 20d.
+
+| Theorem | Statement |
+|---|---|
+| `Env.run_of_default`, `…Env_default` | Under `cw = 0x037F` each operation returns its masked specification in round to nearest, and the environment with its flags accumulated. |
+| `Env.run_of_inScope` | In scope, each operation is its masked specification in `rcMode cw`. |
+| `Env.runSeq_flags_le`, `…Env_sticky` | Along any sequence of operations the sticky flags never go from set to clear. |
+
+### The consumer sequences — `X86Float/Consumer/X87.lean`
+
+Each sequence is written instruction by instruction over §23 and
+`Arith.lean`. These are the functions the hardware diff compares.
+
+| Lean | Sequence | Theorem |
+|---|---|---|
+| `u64ToF80With rm n` | `uint64 → long double`: `fild m64int` of the bits (read as signed), then `fadd m32fp` of `2^64` (`0x5F800000`) when the top bit is set. | `u64ToF80With_eq`: it equals `ofInt .nearestEven n`, in every rounding control. Both steps are exact, so `rm` has no effect and no flag is raised. |
+| `f80ToU64With rm x` | `long double → uint64`: `fld m32fp` of `2^63`, `fcomi`; below `2^63` (or unordered) `fisttp m64int`; otherwise `fsub` of `2^63` (exact), `fisttp m64int` and `btc rax, 63`. | `f80ToU64With_of_toUInt64?`: whenever `toUInt64? x = some u`, the result is `u` and invalid is not raised, in every rounding control. Outside that range the result is what the instructions give; for example `-1.0` gives `0xFFFFFFFFFFFFFFFF` with no flag, so this sequence is not an Annex F conversion. |
+| `fistTruncEnv w env x` | Truncation without SSE3: `fnstcw`, set `RC` to toward zero, `fldcw`, `fistp`, `fldcw` of the saved word. | `fistTruncEnv_eq`: it equals `fisttpEnv env w x` in every environment, `none` outside the scope included. |
+
+### `long double` — `X86Float/C/LongDouble.lean`
+
+`C.LongDouble.T` is `X87.F80`. The operations are those of `C.Double`, in
+the default environment.
+
+- An operation is the x87 instruction where one exists: `+ - * /` are
+  `fadd`, `fsub`, `fmul`, `fdiv`, `sqrtl` is `fsqrt`, `-x` is `fchs`,
+  `fabsl` is `fabs`, the comparisons are those of `cmpPred`, `(float)` and
+  `(double)` are `fstp m32fp`/`m64fp` and back `fld`, `(long double)` of
+  `int32_t` and `int64_t` is `fild`, and the Annex F conversions to
+  `int32_t` and `int64_t` are `fisttp`. The functions that read operand
+  values are written on `XBits.operand` and proved equal to the
+  instruction (`add_eq_fadd`, `sqrt_eq_fsqrt`, `toFloat_eq_fst32`,
+  `toInt32AnnexF_eq_fisttp` and the others), since proofs cannot evaluate
+  an instruction on a variable operand.
+- Where compilers use a sequence, it is the proved one: `uint32_t` is
+  zero-extended and loaded with `fild m64int`, and `uint64_t` is
+  `u64ToF80With`.
+- Otherwise it is the specification: `fmal` is `X87.fma`, `fminl` and
+  `fmaxl` are `C.fmin` and `C.fmax` on the operand values, the ordinary C
+  conversions to integers are `X87.toInt32?` and the others, the Annex F
+  unsigned conversions are `C.toUIntAnnexF` on the operand value, and the
+  128-bit conversions are `X87.ofInt128`, `ofUInt128`, `toInt128?` and
+  `toUInt128?`. `copysignl` is `C.copysign` on the `J`-dropped encodings,
+  keeping the first operand's `J`.
+
+A pseudo-denormal is a finite value: every operation reads it as its
+value, so `fpclassify` of one is `normal`. `-x`, `fabsl` and `copysignl`
+change only the sign bit and keep it a pseudo-denormal.
+
+Unsupported encodings are outside the C contract, and no operation on
+other encodings produces one. On them the C view returns the hardware
+result where there is an instruction: the indefinite with invalid for the
+arithmetic, the default NaN for `(float)` and `(double)`, the integer
+indefinite for `fisttp`, unordered for the comparisons. Where there is no
+instruction it reads them the same way: `fminl`, `fmaxl` and `fmal` give
+the indefinite, the classification macros call them NaNs (they compare
+unordered with themselves), and the Annex F unsigned conversions give all
+ones with invalid. Whether a C implementation treats them as trap
+representations is not decided here.
+
+### The contract — `X86Float/C/LongDouble/Permitted.lean`
+
+The predicates carry §17's contract over to 80-bit encodings.
+
+| Lean | Permitted results |
+|---|---|
+| `BinPermitted op x y r`, `FmaPermitted`, `UnPermitted .sqrt` | For operands that are not unsupported: `r` is canonical and `r.dropJ` is permitted for the operand values (`BinOp.Permitted`, …). Nothing is asked when an operand is unsupported. |
+| `UnPermitted .neg`, `.fabs`, `CopysignPermitted` | On every encoding: `r` keeps the operand's `J` and `r.dropJ` is the exact result on the `J`-dropped operands. |
+| `ToFloatPermitted`, `ToDoublePermitted` | `ConvertPermitted` on the operand value. |
+| `OfFloatPermitted`, `OfDoublePermitted` | `r` is canonical and `r.dropJ` is `ConvertPermitted` from the source. |
+| `ToIntAnnexFPermitted signed w` | `ToIntPermitted` on the operand value. |
+| `NaNRel x y` | Equal, or both canonical NaNs, or both unsupported. It is an equivalence; on canonical encodings it is `NaNRel` of the `J`-dropped encodings (`nanRel_ofCanon`); an unsupported encoding is related to the unsupported encodings and to nothing else (`nanRel_unsupported`). |
+
+All are decidable. `x87_permitted` and `annexF_permitted` say that every
+`C.LongDouble` operation gives a permitted result. The proofs are those of
+§17: `x87Policy` differs from `x86Policy` only in which NaN it returns, so
+it rounds as the reference does and its NaN rules are lawful, a NaN
+operand gives a NaN, and no result is a signalling NaN
+(`X86Float/C/LongDouble/Policy.lean`).
