@@ -61,6 +61,13 @@ theorem defaultNaN_spec (hf : f.WF) :
 theorem defaultNaN_isNaN (hf : f.WF) : (defaultNaN f).isNaN = true := by
   unfold isNaN; rw [decode_defaultNaN hf]; rfl
 
+/-- The x86 default NaN of binary64: `0xFFF8000000000000`. -/
+theorem defaultNaN_binary64 : defaultNaN Format.binary64 = 0xFFF8000000000000#64 := rfl
+/-- The x86 default NaN of binary32: `0xFFC00000`. -/
+theorem defaultNaN_binary32 : defaultNaN Format.binary32 = 0xFFC00000#32 := rfl
+/-- The x86 default NaN of binary16: `0xFE00`. -/
+theorem defaultNaN_binary16 : defaultNaN Format.binary16 = 0xFE00#16 := rfl
+
 end Bits
 
 /-! ## NaN propagation -/
@@ -498,6 +505,17 @@ theorem convert_finite (src dst : Format) (rm : RoundingMode) {a : Bits src}
       (finite dst rm (decode a).rat a.sign).2 ||| { denormal := a.isSubnormal }) := by
   rw [convert_table]
   simp [Bits.isInf_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isFinite ha]
+
+/-- **Converting a finite input rounds its value**: the result bits of
+`convert` on a finite input are those of `finite` of its value, with its sign
+for an exact zero. -/
+theorem convert_fst_of_isFinite (src dst : Format) (rm : RoundingMode) {a : Bits src}
+    (ha : a.isFinite = true) :
+    (convert src dst rm a).1 = (finite dst rm (decode a).rat (decode a).sign).1 := by
+  rw [convert_finite src dst rm ha, Ref.decode_sign]
+
+/-- Integer to float is `finite` of the integer, `+0` for zero. -/
+theorem ofInt_eq_finite (n : Int) : ofInt f rm n = finite f rm n false := rfl
 
 end Rows
 

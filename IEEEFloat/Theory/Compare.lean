@@ -24,7 +24,12 @@ is built on):
   semantic characterisations `cmp_lt_iff`, `cmp_eq_iff`, `cmp_gt_iff`;
 * antisymmetry `cmp b a = (cmp a b).swap` (`cmp_swap`), and exactly one of
   the four outcomes (`cmp_cases`);
-* a non-NaN value is equal to itself (`cmp_self`).
+* a non-NaN value is equal to itself (`cmp_self`);
+* the encodings are ordered by their signed magnitudes: the value of a
+  finite encoding is the integer `±(sig · 2^(max be 1 − 1))` scaled by
+  `2^(emin − (p − 1))` (`rat_decode_of_isFinite`), so on finite operands
+  `cmp` is the integer comparison of these signed magnitudes
+  (`cmp_of_finite_int`).
 -/
 
 namespace IEEEFloat
@@ -254,6 +259,53 @@ theorem cmp_self (a : Bits f) (h : a.isNaN = false) : cmp f a a = .eq := by
     rcases (cmp_unordered_iff a a).1 h' with h'' | h'' <;> simp_all
   revert hs hu; cases cmp f a a <;> simp [Cmp.swap]
 
+/-! ## The integer order of finite encodings -/
+
+/-- A finite encoding decodes to its fields. -/
+theorem decode_eq_of_isFinite {a : Bits f} (ha : a.isFinite = true) :
+    decode a = .finite a.sign a.bexp a.frac := by
+  unfold Bits.isFinite at ha
+  rw [decode_eq_decodeFields, decodeFields] at ha ⊢
+  split at ha
+  · split at ha <;> simp [Value.isFinite] at ha
+  · rw [ite_eq_right ‹_›]
+
+/-- **The value of a finite encoding is an integer multiple of the least
+quantum**: the signed magnitude `±(sig · 2^(max be 1 − 1))`, an integer,
+scaled by `2^(emin − (p − 1))` (the quantum of the subnormals). -/
+theorem rat_decode_of_isFinite {a : Bits f} (ha : a.isFinite = true) :
+    (decode a).rat =
+      ((if a.sign then -(((decode a).sig * 2 ^ (max a.bexp 1 - 1) : Nat) : Int)
+        else (((decode a).sig * 2 ^ (max a.bexp 1 - 1) : Nat) : Int) : Int) : Rat) *
+        2 ^ (f.emin - f.fracBits) := by
+  rw [Ref.rat_eq]
+  have hq : (decode a).qexp = ((max a.bexp 1 - 1 : Nat) : Int) + (f.emin - f.fracBits) := by
+    rw [decode_eq_of_isFinite ha]; simp only [Value.qexp, Format.emin]; lia
+  rw [hq, two_zpow_add, ← natCast_two_pow, Ref.decode_sign]
+  cases a.sign <;> simp [Value.signRat] <;> grind
+
+/-- **Finite encodings are ordered by their signed magnitudes** (IEEE 754
+encodings are sign-magnitude ordered): on two finite operands, `cmp` is the
+integer comparison of `±(sig · 2^(max be 1 − 1))`, the values in units of
+`2^(emin − (p − 1))` (`rat_decode_of_isFinite`).  Both zeros have signed
+magnitude `0`. -/
+theorem cmp_of_finite_int {a b : Bits f} (ha : a.isFinite = true) (hb : b.isFinite = true) :
+    cmp f a b =
+      let ka : Int := if a.sign then -(((decode a).sig * 2 ^ (max a.bexp 1 - 1) : Nat) : Int)
+        else (((decode a).sig * 2 ^ (max a.bexp 1 - 1) : Nat) : Int)
+      let kb : Int := if b.sign then -(((decode b).sig * 2 ^ (max b.bexp 1 - 1) : Nat) : Int)
+        else (((decode b).sig * 2 ^ (max b.bexp 1 - 1) : Nat) : Int)
+      if ka < kb then .lt else if kb < ka then .gt else .eq := by
+  rw [cmp_of_finite ha hb, rat_decode_of_isFinite ha, rat_decode_of_isFinite hb]
+  generalize (if a.sign then -(((decode a).sig * 2 ^ (max a.bexp 1 - 1) : Nat) : Int)
+    else (((decode a).sig * 2 ^ (max a.bexp 1 - 1) : Nat) : Int)) = x
+  generalize (if b.sign then -(((decode b).sig * 2 ^ (max b.bexp 1 - 1) : Nat) : Int)
+    else (((decode b).sig * 2 ^ (max b.bexp 1 - 1) : Nat) : Int)) = y
+  have hc := two_zpow_pos (f.emin - f.fracBits)
+  have e : ∀ u v : Int,
+      (u : Rat) * 2 ^ (f.emin - f.fracBits) < (v : Rat) * 2 ^ (f.emin - f.fracBits) ↔ u < v :=
+    fun u v => by rw [Rat.mul_lt_mul_right hc]; exact_mod_cast Iff.rfl
+  simp only [e]
 
 end Spec
 end IEEEFloat

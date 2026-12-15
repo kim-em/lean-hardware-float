@@ -452,6 +452,31 @@ theorem isZero_of_rat_eq_zero {a : Bits f} (hfin : a.isFinite = true) (h : (deco
   | inf _ => rw [hd] at hfin; simp [Value.isFinite] at hfin
   | nan _ _ => rw [hd] at hfin; simp [Value.isFinite] at hfin
 
+/-- An encoding with a nonzero value is finite. -/
+theorem isFinite_of_rat_ne_zero {a : Bits f} (h : (decode a).rat ≠ 0) : a.isFinite = true := by
+  unfold Bits.isFinite
+  cases hd : decode a with
+  | finite => rfl
+  | inf => rw [hd] at h; exact absurd rfl h
+  | nan => rw [hd] at h; exact absurd rfl h
+
+/-- An encoding with a nonzero value is not a zero. -/
+theorem isZero_of_rat_ne_zero {a : Bits f} (h : (decode a).rat ≠ 0) : a.isZero = false := by
+  cases hz : a.isZero
+  · rfl
+  · exact absurd (rat_eq_zero_of_isZero hz) h
+
+/-- The sign bit of an encoding with a nonzero value is the sign of the value. -/
+theorem sign_eq_of_rat_ne_zero {a : Bits f} (h : (decode a).rat ≠ 0) :
+    a.sign = decide ((decode a).rat < 0) := by
+  rw [← Ref.decode_sign]
+  cases hd : decode a with
+  | finite s be m =>
+    rw [hd] at h
+    exact (Value.sign_eq_of_toRat? (q := (Value.finite s be m : Value f).rat) rfl h).symm
+  | inf => rw [hd] at h; exact absurd rfl h
+  | nan => rw [hd] at h; exact absurd rfl h
+
 end
 
 end Spec

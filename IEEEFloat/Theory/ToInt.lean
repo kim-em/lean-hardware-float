@@ -7,6 +7,7 @@ module
 public import IEEEFloat.Ref.BasicCorrect
 public import IEEEFloat.Theory.BitFields
 public import IEEEFloat.Spec.Generic
+public import IEEEFloat.Theory.Compare
 
 @[expose] public section
 
@@ -26,10 +27,35 @@ the specification form `Spec.toIntRound? f rm lo hi` (`toInt?` in
 * `toIntRound? f rm lo hi a` is `some t` exactly for a finite `a` whose
   rounded integer `t` is in `[lo, hi]` (`toIntRound?_eq_some_iff`), and
   `none` exactly for a NaN, an infinity or a finite input whose rounded
-  integer is out of range (`toIntRound?_eq_none_iff`).
+  integer is out of range (`toIntRound?_eq_none_iff`);
+* the floor of a dyadic: `⌊n · 2^-k⌋ = n / 2^k` for natural `n` and `k`
+  (`RatPow.floor_natCast_mul_two_zpow_neg`, `RatPow.floor_natCast_div_two_pow`);
+* the truncation of a finite encoding is a natural-number quotient: its
+  magnitude `sig · 2^(max be 1 − 1)` divided by `2^(bias + p − 2)`, with its
+  sign (`truncate_decode_of_isFinite`).
 -/
 
 namespace IEEEFloat
+
+namespace RatPow
+
+/-- **The floor of a dyadic**: `⌊n · 2^-k⌋ = n / 2^k` for natural `n` and `k`. -/
+theorem floor_natCast_mul_two_zpow_neg (n k : Nat) :
+    ((n : Rat) * 2 ^ (-(k : Int))).floor = ((n / 2 ^ k : Nat) : Int) := by
+  rw [Ref.floor_sig_pow]
+  split
+  · have hk : k = 0 := by lia
+    subst hk; simp
+  · simp
+
+/-- The same, written as a division: `⌊n / 2^k⌋ = n / 2^k`. -/
+theorem floor_natCast_div_two_pow (n k : Nat) :
+    ((n : Rat) / 2 ^ k).floor = ((n / 2 ^ k : Nat) : Int) := by
+  rw [show ((2 : Rat) ^ k) = ((2 ^ k : Nat) : Rat) by rw [Rat.natCast_pow]; rfl]
+  exact floor_natDiv _ _ (Nat.two_pow_pos _)
+
+end RatPow
+
 namespace Spec
 
 open RatPow
@@ -181,6 +207,31 @@ theorem toIntRound?_eq_none_iff (rm : RoundingMode) (lo hi : Int) (a : Bits f) :
     · simp only [true_iff, Bool.false_eq_true, false_or]; lia
   | inf => simp [Value.isInf]
   | nan => simp [Value.isNaN]
+
+/-! ## Truncation of a finite encoding -/
+
+/-- **Truncation of a finite encoding as a natural-number quotient**: the
+magnitude `sig · 2^(max be 1 − 1)` (the value in units of `2^(emin − (p − 1))`,
+`rat_decode_of_isFinite`) divided by `2^(bias + p − 2)`, with the sign of the
+encoding. -/
+theorem truncate_decode_of_isFinite (hf : f.WF) {a : Bits f} (ha : a.isFinite = true) :
+    truncate f (decode a) =
+      if a.sign then
+        -((((decode a).sig * 2 ^ (max a.bexp 1 - 1)) / 2 ^ (f.bias + f.fracBits - 1) : Nat) : Int)
+      else ((((decode a).sig * 2 ^ (max a.bexp 1 - 1)) / 2 ^ (f.bias + f.fracBits - 1) : Nat) : Int) := by
+  have hb : 1 ≤ f.bias := by
+    have := hf.1; unfold Format.bias
+    have := Nat.pow_le_pow_right (n := 2) (by lia) (show 1 ≤ f.e - 1 by lia); simp at this; lia
+  have hE : f.emin - (f.fracBits : Int) = -((f.bias + f.fracBits - 1 : Nat) : Int) := by
+    unfold Format.emin; lia
+  unfold truncate
+  rw [rat_decode_of_isFinite ha, hE, Ref.decode_sign]
+  generalize (decode a).sig * 2 ^ (max a.bexp 1 - 1) = M
+  cases a.sign
+  · simp only [Bool.false_eq_true, ite_false, Rat.intCast_natCast]
+    rw [floor_natCast_mul_two_zpow_neg]
+  · simp only [ite_true, Rat.intCast_neg, Rat.intCast_natCast]
+    rw [Rat.neg_mul, Rat.neg_neg, floor_natCast_mul_two_zpow_neg]
 
 end Spec
 end IEEEFloat

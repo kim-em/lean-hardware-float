@@ -5,6 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat.Theory.PolicyIndependence
+public import IEEEFloat.Theory.DefaultNaN
 public import X86Float.Theory.ClassTables
 public import X86Float.Fast.Basic
 public import IEEEFloat.Fast.CoreWith
@@ -25,6 +26,12 @@ lawful policy that differs from it only in its NaN rules; for example
 `N` gives the same bits and flags on non-NaN operands whenever the x86
 result is not a NaN; likewise `sub`, `mul`, `div`, `sqrt`, `fma`
 (`sub_x86_indep`, …) and `convert` (`convert_x86_indep`).
+
+`add_eq_default` and the rest: an x86 operation with no NaN operand whose
+result is a NaN (an invalid operation) returns the default NaN `NaN.default f`,
+*QNaN floating-point indefinite*: `0xFFF8000000000000` in binary64 and
+`0xFFC00000` in binary32 (`Bits.defaultNaN_binary64`, `Bits.defaultNaN_binary32`).
+Instances of `IEEEFloat.Spec.add_eq_defaultNaN` and the rest.
 
 `roundCoreWith_x86Policy`: the policy-generic fast rounding core
 (`IEEEFloat.Fast.roundCoreWith`, proved equal to `Policy.roundBits` for every
@@ -92,6 +99,46 @@ theorem convert_x86_indep {src dst : Format} (hsrc : src.WF) (rm : RoundingMode)
     (N : IEEEFloat.NaNRules) (a : Bits src) (ha : a.isNaN = false) :
     IEEEFloat.Spec.convert { x86Policy with nan := N } rm src dst a = Spec.convert src dst rm a :=
   IEEEFloat.Spec.convert_withNaN x86Policy N hsrc a ha
+
+/-! ## Invalid operations give the x86 default NaN -/
+
+section
+variable {f : Format} (hf : f.WF) (rm : RoundingMode)
+include hf
+
+/-- **An invalid x86 addition gives the default NaN**: with no NaN operand, a
+NaN result is `NaN.default f` (`0xFFF8000000000000`, `0xFFC00000`). -/
+theorem Spec.add_eq_default {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (Spec.add f rm a b).1.isNaN = true) : (Spec.add f rm a b).1 = NaN.default f :=
+  IEEEFloat.Spec.add_eq_defaultNaN x86Policy_nan_lawful hf ha hb h
+
+/-- An invalid x86 subtraction gives the default NaN. -/
+theorem Spec.sub_eq_default {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (Spec.sub f rm a b).1.isNaN = true) : (Spec.sub f rm a b).1 = NaN.default f :=
+  IEEEFloat.Spec.sub_eq_defaultNaN x86Policy_nan_lawful hf ha hb h
+
+/-- An invalid x86 multiplication gives the default NaN. -/
+theorem Spec.mul_eq_default {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (Spec.mul f rm a b).1.isNaN = true) : (Spec.mul f rm a b).1 = NaN.default f :=
+  IEEEFloat.Spec.mul_eq_defaultNaN x86Policy_nan_lawful hf ha hb h
+
+/-- An invalid x86 division gives the default NaN. -/
+theorem Spec.div_eq_default {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (Spec.div f rm a b).1.isNaN = true) : (Spec.div f rm a b).1 = NaN.default f :=
+  IEEEFloat.Spec.div_eq_defaultNaN x86Policy_nan_lawful hf ha hb h
+
+/-- An invalid x86 square root gives the default NaN. -/
+theorem Spec.sqrt_eq_default {a : Bits f} (ha : a.isNaN = false)
+    (h : (Spec.sqrt f rm a).1.isNaN = true) : (Spec.sqrt f rm a).1 = NaN.default f :=
+  IEEEFloat.Spec.sqrt_eq_defaultNaN x86Policy_nan_lawful hf ha h
+
+/-- An invalid x86 fused multiply-add gives the default NaN. -/
+theorem Spec.fma_eq_default {x y z : Bits f} (hx : x.isNaN = false) (hy : y.isNaN = false)
+    (hz : z.isNaN = false) (h : (Spec.fma f rm x y z).1.isNaN = true) :
+    (Spec.fma f rm x y z).1 = NaN.default f :=
+  IEEEFloat.Spec.fma_eq_defaultNaN x86Policy_nan_lawful hf hx hy hz h
+
+end
 
 /-- The policy-generic fast rounding core at the x86 policy is the x86 fast
 core `roundCore` (which the x86 fast operations call), by definition. -/
