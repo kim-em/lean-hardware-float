@@ -20,6 +20,11 @@ floating-point environment is covered:
   alternative half-precision format (`AHP`), the cumulative exception
   flags, and trapped exceptions where the implementation supports them.
 
+Two later milestones, 20 and 21, add C's `long double` on each
+architecture: the x87 80-bit extended format on x86-64, and binary128 on
+AArch64. They come after the Definition of done and are not part of it
+(see *Milestones*).
+
 The library has a shared core and one layer per architecture:
 1. **Core (architecture-neutral).** Formats, encodings, values and
    classification; `round` over Lean core's `Rat`, generic in the format,
@@ -75,6 +80,11 @@ either architecture, should then follow by definition.
   - bfloat16 is a secondary instance, specified and tested exhaustively
     against the specification, with AArch64's `BFCVT` conversion where
     the hardware has `FEAT_BF16`;
+  - binary128 is AArch64's `long double` from milestone 21 (see *In
+    scope, binary128*). Before that it is instantiated as a format only;
+  - the x87 extended format is x86-64's `long double` from milestone 20
+    (see *In scope, x87*). Its values are those of the generic format
+    `⟨15, 64⟩`, and it has its own 80-bit encoding layer;
   - tiny formats are used for exhaustive testing of the generic
     algorithms.
 - **Rounding.** All five IEEE 754 rounding-direction attributes, plus
@@ -149,9 +159,80 @@ double precision:
   fixed at 0;
 - `bfcvt` (single to bfloat16) where the hardware has `FEAT_BF16`.
 
+**In scope, x87 (milestone 20).** C's `long double` on x86-64 is the x87
+80-bit double extended-precision format. Each operation has the exact x87
+result, including NaN payloads, zero signs and the treatment of
+non-canonical encodings, together with the status-word flags it raises
+(see *x87 extended* under *Specification* for the rules):
+- the 80-bit encoding, with its explicit integer bit, decoded into the
+  canonical values of the generic format `⟨15, 64⟩` and the four
+  non-canonical classes (pseudo-denormals, unnormals, pseudo-infinities
+  and pseudo-NaNs); classification, including the `fxam` classes;
+- `fchs` and `fabs`, which are sign-bit operations on every encoding;
+- loads and stores: `fld` with `m32fp`, `m64fp` and `m80fp` operands,
+  `fst`/`fstp` with `m32fp` and `m64fp`, and `fstp m80fp` (there is no
+  `fst m80fp`), so conversions to and from binary32 and binary64;
+- integer conversions: `fild` from 16, 32 and 64 bits, `fist`/`fistp`
+  (rounding under the control word) and `fisttp` (truncating) to 16, 32
+  and 64 bits, with the integer indefinite value for NaN and out-of-range
+  inputs; the specification forms `toInt32?` … `toUInt64?` and the
+  128-bit ones (`toInt128?`, `toUInt128?`, and `ofInt` from 128-bit
+  integers), which have no instruction;
+- `fadd`, `fsub`, `fsubr`, `fmul`, `fdiv` and `fdivr`, in their
+  encodable register forms (`ST(0), ST(i)`, `ST(i), ST(0)` and the
+  popping `ST(i), ST(0)` forms) and memory-operand forms (`m32fp`,
+  `m64fp`, `m16int`, `m32int`), and `fsqrt` (on `ST(0)` only), at
+  precision control *extended*;
+- `fma` at the x87 format, correctly rounded. x87 has no fused
+  multiply-add instruction, so this is a library operation, not an
+  instruction model (see *x87 extended*);
+- comparisons: `fcom`/`fcomp`/`fcompp`, `fucom`/`fucomp`/`fucompp`,
+  `fcomi`/`fcomip`, `fucomi`/`fucomip`, `ftst`, with the condition codes
+  `C0`, `C2`, `C3` or the `ZF`/`PF`/`CF` triple, and the IEEE predicates;
+- the x87 environment as a value-level API needs it: the control word's
+  rounding control, exception masks and precision control, and the
+  status word's six sticky flags and `C1`. Unmasked exceptions and the
+  precision-control settings other than extended come last (part 20d);
+- decimal and hexadecimal literals correctly rounded to the x87 format
+  (`strtold`), and hex and shortest decimal printing;
+- the C view `C.LongDouble` on x86-64, and the instruction sequences
+  compilers use for the unsigned 64-bit conversions.
+
+**In scope, binary128 (milestone 21).** C's `long double` on AArch64 is
+IEEE 754 binary128. No A64 instruction operates on it; compiled code calls
+soft-float library routines. The specification is the generic one at
+`Format.binary128`, with a stated policy (see *binary128* under
+*Specification*):
+- encoding, classification, decoding, `neg` and `abs`;
+- `add`, `sub`, `mul`, `div`, `sqrt` and `fma`, in the four rounding
+  modes, with the exception flags;
+- comparisons and the IEEE predicates;
+- conversions to and from binary16, binary32 and binary64, and to and
+  from signed and unsigned integers of 32, 64 and 128 bits, truncating
+  to integers as C requires;
+- literals and printing at binary128;
+- the C view `C.LongDouble` on AArch64.
+
 **Out of scope**
-- x87, `long double` and binary128 hardware behaviour. binary128 may be
-  instantiated as a format, but it is not tested against hardware.
+- The x87 register stack: `TOP`, the tag word, stack overflow and
+  underflow, and so the stack-fault flag `SF` and the stack meaning of
+  `C1`. Operations take and return values, as the SSE operations do, and
+  the stack is the instruction semantics' responsibility (see *x87
+  extended*). Also `fsave`/`frstor`/`fxsave`/`fldenv` and the other
+  state-management instructions, the `B` and `ES` status bits outside the
+  unmasked-exception outcome of part 20d, and the infinity-control bit
+  (which has no effect on x86-64).
+- x87 instructions outside *In scope, x87*: `fprem`, `fprem1`, `fscale`,
+  `fxtract`, `frndint`, the transcendental instructions, the BCD
+  instructions `fbld`/`fbstp`, the constant loads (`fld1`, `fldz`,
+  `fldpi` and the others), and `ficom`/`ficomp`.
+- `long double` on 32-bit x86, and x87 evaluation of `float` and `double`
+  expressions (`FLT_EVAL_METHOD = 2`). x86-64 evaluates them with SSE.
+- binary128 hardware behaviour, since neither architecture has
+  binary128 instructions. On AArch64, binary128 is modelled through the
+  soft-float oracle of milestone 21. x86-64's `__float128` is not a
+  modelled type, though its library routines may serve as an extra
+  oracle for non-NaN results.
 - Decimal floating point.
 - Remainder, transcendental functions, reciprocal and square-root
   estimates (`frecpe`, `frsqrte` and their steps), and round-to-integral
@@ -195,6 +276,25 @@ double precision:
   - The one exception is Lean core's `Float` model (`Init/Data/Float`),
     which milestone 17 must read because it is the subject of the bridge
     theorems. It is not a source for this library's specifications.
+  - **`long double` (milestones 20 and 21).** The x87 rules come from the
+    Intel SDM alone: Vol. 1 chapters 4 and 8 (the data types, the
+    unsupported encodings, the control and status words, the NaN table
+    and the exception rules), and the Vol. 2 instruction pages. binary128
+    comes from IEEE 754-2019, with C11 Annex F for the C view. The two
+    reference libraries are not consulted for either format; if they
+    implement it, they may be run as black-box oracles, as below.
+  - **Black-box oracles.** The hardware, and the system's libraries
+    (libgcc or compiler-rt soft-float routines such as `__addtf3`,
+    glibc's `strtold`, `printf`, `fmal` and `sqrtl`), are used only by
+    running them on inputs and comparing outputs. Their source code,
+    their tests and their implementation notes are never read. A rule
+    observed on an oracle and not stated by a permitted source is written
+    down as an observation, with the runs that show it (see *binary128*).
+  - Which format `long double` has on each target is an ABI fact (the
+    System V x86-64 psABI and the AAPCS64). The plan records it, and the
+    test harnesses confirm it on each machine through `LDBL_MANT_DIG` and
+    `sizeof(long double)`. The ABI documents are not a source for any
+    floating-point rule.
 - **Language and dependencies:** Lean 4 and Lake, with Lean core and `Std`
   only. No Mathlib and no Batteries, so that Kraken and other projects can
   depend on this library cheaply. The reference libraries are built in a
@@ -219,7 +319,8 @@ double precision:
     advisory, but the stable library build must pass before a release tag.
   - **Release tags.** Once this library's PLAN.md is essentially complete
     (the Definition of done is met, apart from items recorded as blocked
-    upstream), tag a release for every Lean stable release and every
+    upstream; milestones 20 and 21 are not part of it), tag a release
+    for every Lean stable release and every
     release candidate from then on. Before that, don't tag. The tag is
     named after the toolchain (for example `v4.37.0-rc2`) and points at a
     commit of `main` whose `lean-toolchain` is that toolchain and whose CI
@@ -330,8 +431,8 @@ double precision:
 
 The author of this plan is familiar with CompCert, including its
 floating-point library. The implementers work only from this plan and the
-sources it names: IEEE 754-2019, the Intel SDM, the Arm ARM, and the two
-reference libraries named in *Ground rules*. They do not consult CompCert. We believe
+sources it names: IEEE 754-2019, the Intel SDM, the Arm ARM, the C11
+standard, and the two reference libraries named in *Ground rules*. They do not consult CompCert. We believe
 the resulting library is clearly independent of CompCert.
 
 It differs from CompCert's floating-point support in substance:
@@ -651,6 +752,311 @@ runs set them so. The rules:
   - flushed outputs with `UFC` and no `IXC`;
   - the `AHP` conversions, and `fcvt` ignoring `FZ16`.
 
+### x87 extended (milestone 20)
+
+Follow the Intel SDM: Vol. 1 §4.2.2 and §8.2.2 for the data type and its
+unsupported encodings, §8.1 for the control and status words, §4.8.3.5
+and its NaN table for the NaN rules, §4.9 and §8.4–8.5 for the
+exceptions, and the Vol. 2 page of each instruction for its flags and
+results. Confirm each rule on hardware (see *Testing*, item 11). The AMD
+test machine is the required platform, as for SSE. Where it disagrees
+with the SDM, the disagreement is recorded in `docs/SPEC.md` as a vendor
+difference and goes to the decisions ledger. The specification follows
+the SDM until the owner decides otherwise.
+
+- **The format fits the generic machinery.** The x87 double
+  extended-precision format is not an IEEE 754 interchange format: its
+  significand has an explicit integer bit `J` (bit 63), between the
+  15-bit biased exponent and the 63-bit fraction. But by the SDM's table
+  of its encodings, its *canonical* encodings are exactly those of a
+  generic binary format with `e = 15` and `p = 64`:
+  - the bias is 16383, normals have `J = 1` and a biased exponent from 1
+    to 32766, so `emin = −16382` and `emax = 16383`;
+  - denormals have biased exponent 0 and `J = 0`, with value
+    `±0.f · 2^−16382`, which is gradual underflow at the generic quantum;
+  - infinities and NaNs have the all-ones exponent and `J = 1`. Bit 62,
+    the top fraction bit, is the quiet bit, so `Value.quietBit` at
+    `⟨15, 64⟩` is the x87 quiet bit;
+  - the *QNaN floating-point indefinite* is `0xFFFF C000000000000000`:
+    sign 1, all-ones exponent, `J = 1`, quiet bit set and the remaining 62
+    fraction bits zero. Without `J` it is the generic default NaN shape
+    that SSE also uses.
+
+  So `Format.x87 := ⟨15, 64⟩` (width 79) carries the values, rounding,
+  classification and theory unchanged, and x87 rounding is the generic
+  `round` at `p = 64`, `e = 15`. On top of it sits a separate encoding
+  layer on `BitVec 80`. It is generic in the format (an *explicit
+  integer bit* encoding of any well-formed format, width `f.width + 1`),
+  so that tiny instances can be tested exhaustively, and `x87` is its
+  instance at `⟨15, 64⟩`.
+- **The encoding layer.** Decoding an 80-bit pattern gives one of:
+  - a *canonical* encoding, the 79-bit `Bits Format.x87` obtained by
+    dropping `J`, when `J` is what the generic format implies (1 for a
+    nonzero biased exponent, 0 for biased exponent 0);
+  - a *pseudo-denormal*: biased exponent 0 and `J = 1`. The SDM gives it
+    the value `±1.f · 2^−16382`, the same as the normal with biased
+    exponent 1, and treats it as a denormal operand: it raises the
+    denormal-operand flag, then takes part in the operation by that
+    value. The processor never produces one;
+  - an *unnormal*: biased exponent from 1 to 32766 and `J = 0`;
+  - a *pseudo-infinity* (all-ones exponent, `J = 0`, fraction 0) or a
+    *pseudo-NaN* (all-ones exponent, `J = 0`, fraction nonzero).
+
+  Unnormals, pseudo-infinities and pseudo-NaNs are *unsupported*. As an
+  operand of arithmetic, a comparison, a store to a narrower format or an
+  integer store, an unsupported encoding raises invalid and, masked, gives
+  the QNaN floating-point indefinite, the unordered result or the integer
+  indefinite. Prove that decoding then encoding is the identity on all
+  2^80 patterns, and that encoding then decoding is the identity on
+  decoded values.
+- **Canonical results.** Every operation that computes a result (the
+  arithmetic, the conversions into the x87 format, `fild`) returns a
+  canonical encoding, whatever its operands. Prove this for each such
+  operation. The raw-bit operations (`fchs`, `fabs`, `fld m80fp`,
+  `fstp m80fp`) do not canonicalise: they change only the sign bit, or
+  nothing, and so return a non-canonical encoding for a non-canonical
+  operand. They stay on the 80-bit encoding layer. The theory of the
+  computing operations then works on `Bits Format.x87` and its generic
+  theorems, and only their operand side needs the non-canonical classes.
+- **Loads and stores of `m80fp`** (`fld m80fp`, `fstp m80fp`) copy the 80
+  bits unchanged and raise nothing, signalling NaNs and unsupported
+  encodings included, as the SDM's instruction pages state. They need no
+  operation of their own, and `docs/SPEC.md` says so. In memory, a
+  `long double` occupies 16 bytes, of which bytes 10 to 15 are padding;
+  `docs/SPEC.md` records this for the instruction semantics and the C
+  view.
+- **NaN rules** (the SDM's NaN table, x87 column):
+  - one operand: a signalling NaN is quieted, a quiet NaN is returned;
+  - a NaN and a number: the NaN, quieted;
+  - a signalling and a quiet NaN: the quiet NaN, whatever its position;
+  - two NaNs of the same kind: the one with the larger significand,
+    quieted. The SDM does not say which wins when the significands are
+    equal and the signs differ. On the AMD test machine the positive one
+    wins, in both operand orders, for quiet and for signalling NaNs. This
+    is recorded as a hardware observation (*Ground rules*, *Black-box
+    oracles*), and the corpus has same-significand, opposite-sign pairs
+    in both orders. The reversed forms (`fsubr`, `fdivr`), the
+    `ST(i), ST(0)` forms and the memory-operand forms are tested
+    separately, so that any dependence on position is caught;
+  - an invalid operation with no NaN operand: the QNaN floating-point
+    indefinite;
+  - conversions: widening (`fld m32fp`/`m64fp`) shifts the payload to the
+    top of the 63-bit fraction, and narrowing (`fst m32fp`/`m64fp`) keeps
+    its top bits. Both quiet a signalling NaN, and raise invalid for it.
+
+  These are the NaN rules of an `x87Policy`, an instance of the existing
+  `Policy` at `Format.x87`. Its `nan2` depends on both operands, which
+  `NaNRules` already allows.
+- **Tininess** is detected as the SDM states for the x87 FPU (Vol. 1
+  §4.9.1.5), which is after rounding as for SSE. Confirm it on hardware
+  before the policy is fixed.
+- **Denormal operands.** `DE` is raised when an operand is a denormal or
+  a pseudo-denormal, for the instructions whose SDM page lists `#D`:
+  arithmetic, comparisons, and `fld` of a binary32 or binary64
+  subnormal. The `fst`/`fstp` page does not list `#D`, so a narrowing
+  store of a denormal or pseudo-denormal raises underflow and precision
+  as the rounding gives them, and not `DE` (the AMD test machine agrees).
+  The stores therefore use the policy with the denormal-operand flag
+  off. `fld m80fp`, `fild`, `fist` and `fisttp` raise no `DE` either.
+  There is no flushing: the x87 unit has no FTZ or DAZ.
+- **Memory-operand forms.** `fadd m32fp` and the other forms with a
+  binary32 or binary64 memory operand, and the `fiadd`-family forms with
+  an integer memory operand, use an operand widened exactly to the x87
+  format. Widening keeps a signalling NaN signalling, so the operation's
+  NaN rule sees it as signalling, and a subnormal memory operand raises
+  `DE`. This is not the composition `fld` then operate, which would
+  quiet the NaN first. State the forms this way, check them on hardware,
+  and correct the plan if the hardware differs.
+- **Arithmetic** (`fadd`, `fsub`, `fsubr`, `fmul`, `fdiv`, `fdivr`,
+  `fsqrt`): the generic operations at `x87Policy`. Each encoded form is
+  defined by its destination and source: `fsub ST(0), ST(i)` computes
+  `ST(0) − ST(i)` into `ST(0)`, `fsub ST(i), ST(0)` computes
+  `ST(i) − ST(0)` into `ST(i)`, and the `r` forms reverse the
+  subtraction or division of the same form. The value-level operation
+  takes its operands in the order of the expression computed (`sub a b`
+  is `a − b`), and each form is stated as an instance of it. The special
+  cases, zero signs and flags are the generic ones, with the masked
+  precedence rules below.
+- **`fma`.** x87 has no fused multiply-add. C's `fmal` is a library call,
+  required by C11 (7.12.13.1) to round once. The library specifies `fma`
+  at `Format.x87` as the generic correctly rounded `round (x·y + z)`,
+  with every special case, under `x87Policy` extended to three operands:
+  - as for two operands: a quiet NaN beats a signalling one, among NaNs
+    of the same kind the larger significand wins, and on equal
+    significands the positive one;
+  - `±0 × ±∞` with a quiet NaN addend returns that NaN and raises nothing.
+
+  The NaN choices are library definitions with no instruction behind
+  them, and `docs/SPEC.md` says so. The C view's `fmal` is this `fma`.
+  The C permitted-result predicate allows any quiet NaN for it, so the
+  NaN choice is not a C-level commitment. glibc's `fmal` is an oracle
+  for its non-NaN results and flags (*Testing*, item 11).
+- **Comparisons.** `fcom`, `fcomp`, `fcompp` and `ftst` raise invalid
+  for any NaN operand. `fucom`, `fucomp` and `fucompp` raise it only for
+  a signalling NaN. Both kinds raise it for an unsupported operand. They
+  set `C3 C2 C0` to `000` for greater, `001` for less, `100` for equal and
+  `111` for unordered, and clear `C1`. `fcomi`/`fcomip` and
+  `fucomi`/`fucomip` have the same invalid rules, set `ZF PF CF` as
+  `ucomis*` does, clear `C1`, and leave `C3 C2 C0` unchanged. With
+  invalid unmasked (part 20d), an invalid comparison leaves its
+  condition codes (`C3 C2 C0`, or `ZF PF CF`) unchanged rather than
+  writing unordered. The specification therefore returns the codes as
+  an update, so that an unordered result and unchanged codes are
+  distinguished. The popping forms differ from the plain ones only in
+  the register stack, which is out of scope, so they share a
+  specification and are tested separately. `fxam` gives the class in
+  `C3 C2 C0` (`000` for an unsupported encoding) and the sign in `C1`, and
+  raises nothing.
+- **Conversions to and from binary32 and binary64.** `fld m32fp` and
+  `fld m64fp` are exact widenings. `fst`/`fstp m32fp` and `m64fp` round
+  under the control word's rounding control, not its precision control,
+  with overflow, underflow and precision as the generic conversion gives
+  them. Conversions to and from binary16 are the generic conversions.
+  No x87 instruction performs them, so their only oracle is the
+  specification, plus libgcc's `__extendhfxf2`/`__truncxfhf2` as a black
+  box where the toolchain has them.
+- **Integer conversions.** `fild` from 16, 32 and 64 bits is exact.
+  `fist`/`fistp` round under the rounding control. `fisttp` truncates
+  whatever the rounding control. For a NaN, an infinity, an unsupported
+  encoding or a rounded value out of range, the result is the integer
+  indefinite of the width (`0x8000`, `0x80000000`, `0x8000000000000000`)
+  and invalid is raised. Otherwise precision is raised when the value
+  changed. `fist` has 16-bit and 32-bit forms, `fistp` and `fisttp` all
+  three widths; the specification is per width, and the stubs follow the
+  SDM's encodings. Unsigned
+  conversions and those to and from 128-bit integers have no instruction.
+  They are the specification forms `toUInt64?`, `toInt128?` and so on,
+  and `ofInt` at `Format.x87`, as for the other formats.
+- **The control word.** `FNINIT` sets `0x037F`, which is also the
+  Linux default: precision control *extended* (`PC = 11`), round to
+  nearest (`RC = 00`), all six exceptions masked. The modelled fields:
+  - `RC`, mapped to the four IEEE directions;
+  - the six masks `IM DM ZM OM UM PM`;
+  - `PC`. Parts 20a to 20c fix it at extended. Part 20d adds single
+    (`00`) and double (`10`). The SDM states that `PC` affects only the
+    results of `fadd`, `fsub`, `fsubr`, `fmul`, `fdiv`, `fdivr` and
+    `fsqrt` and their memory forms, which are rounded to 24 or 53
+    significant bits while the exponent range stays extended. Where a
+    tiny result is rounded under `PC` (on the extended subnormal grid, or
+    to 24 or 53 bits below it) is settled on hardware before it is
+    specified. If the result is not `round` at some format with a
+    generic quantum, the plan is corrected.
+- **The status word.** The six sticky flags `IE DE ZE OE UE PE` are the
+  existing `Flags`. `C1` is returned with each result, by instruction:
+  - for the rounding instructions (arithmetic, `fst`/`fstp` to a
+    narrower format, `fist`/`fistp`) with exceptions masked, it is 1
+    exactly when the result is inexact and was rounded up. The SDM says
+    "rounded up"; the AMD test machine shows it means up in magnitude,
+    including an overflow to infinity and a tiny result rounded away
+    from zero, in every rounding mode;
+  - `fisttp` clears it, even when it raises precision;
+  - `fld`, `fild` and the comparisons clear it, and `fxam` sets it to the
+    sign;
+  - with an unmasked overflow or underflow on a memory store (part 20d),
+    the SDM's rule for that case applies. `C0`, `C2` and `C3` are set
+  by comparisons and `fxam` as above. The stack-fault flag `SF`, `TOP`
+  and `C1`'s stack meaning are out of scope (*Out of scope*): with no
+  stack fault, `SF` stays 0, and invalid always means an invalid
+  arithmetic operand (`#IA`).
+- **Exception priority** follows the SDM (Vol. 1 §4.9.2): invalid from
+  an unsupported operand, then from a signalling NaN; then a quiet NaN
+  operand; then any other invalid, or divide-by-zero; then denormal
+  operand; then overflow or underflow, possibly with precision; then
+  precision alone. Masking does not make the flags additive: a
+  higher-priority condition suppresses the lower ones. A quiet NaN
+  operand suppresses `DE` from the other operand, divide-by-zero
+  suppresses `DE` from a denormal dividend, and an unsupported operand
+  takes precedence over a signalling NaN. These masked cases are part
+  of 20c's class tables, checked on hardware with mixed operands. Only
+  the unmasked outcomes wait for 20d.
+- **Unmasked exceptions** (part 20d). An unmasked x87 exception is
+  deferred: the instruction completes as far as the SDM says, the status
+  word records the exception and `ES`, and the fault is delivered at the
+  next waiting x87 instruction. The outcome states the status word, the
+  pending exception, and the destination. For invalid and
+  divide-by-zero, the destination is not written. For denormal, the SDM
+  gives the result per instruction. In particular `fld m32fp`/`m64fp` of
+  a denormal with `DM` clear still pushes the widened value, which is
+  observable in the value-level API without modelling `TOP`. For unmasked overflow or
+  underflow with a register destination, the result is written with its
+  exponent adjusted by the SDM's bias constant. With a memory
+  destination (`fst m32fp`/`m64fp`, `fist`), it is not written. For an
+  unmasked precision exception, the result is written.
+- **Register effects.** The value-level API takes and returns 80-bit
+  values. Which stack register an instruction reads and writes, the
+  popping forms, `TOP` and the tag word are the instruction semantics'
+  responsibility, and `docs/SPEC.md` notes it, as for the SSE upper lanes.
+- **Per-instruction bit examples** in `docs/SPEC.md`, each also a test:
+  - each non-canonical class as an `fadd` operand, and `fld`/`fstp
+    m80fp` copying it unchanged;
+  - a pseudo-denormal added to zero, giving the canonical normal with
+    `DE`, and stored to `m32fp` with underflow and no `DE`;
+  - the larger-significand NaN rule, and quiet-beats-signalling
+    regardless of position;
+  - `fst m32fp` of a signalling NaN, and `fld m64fp` of a binary64
+    subnormal, which becomes a normal with `DE`;
+  - `fistp` and `fisttp` on NaN, on values just out of range, and on the
+    input that gives the minimum integer;
+  - `C1` after rounding up a negative result;
+  - the `fcom` and `fucom` codes on a quiet NaN.
+
+### binary128 (milestone 21)
+
+binary128 is IEEE 754-2019's interchange format `⟨15, 113⟩`, and the
+generic specification covers it: `Format.binary128` already exists and is
+well-formed. What milestone 21 adds is a policy, the operations at that
+policy, fast paths, an oracle and the C view.
+
+- **No instruction defines it.** A64 has no binary128 arithmetic, so the
+  Arm ARM does not fix its NaN rules, tininess or flags. On AArch64
+  Linux, compiled `long double` code calls soft-float routines
+  (`__addtf3`, `__subtf3`, `__multf3`, `__divtf3`, the comparisons such as
+  `__lttf2` and `__unordtf2`, and the conversions `__extenddftf2`,
+  `__trunctfdf2`, `__fixtfdi`, `__floatditf` and the like), and libm's
+  `sqrtl` and `fmal`. These are the oracle.
+- **The policy, from observation.** Before the policy is written, the
+  harness runs calibration vectors through each routine, in every
+  rounding mode, clearing the exception flags (`feclearexcept`) before
+  every call and reading them with `fetestexcept` after it, so that no
+  flag is carried from one vector to the next:
+  - the NaN corpus, for the NaN results and their flags;
+  - finite halfway cases and cases just either side of them, to show
+    whether the routine honours the rounding mode;
+  - finite cases whose exact result is below `2^emin` but rounds to
+    `2^emin`, which separate tininess before rounding from tininess
+    after it, and exact tiny results, for the underflow flag;
+  - `0 × ∞ + qNaN` for `fmal`, and the out-of-range and NaN integer
+    conversions.
+
+  Each routine is calibrated separately, since their contracts can
+  differ. The policy is then written as a `Policy`
+  instance from those observations and from the rules in IEEE 754-2019,
+  never from the routines' source:
+  - if the observations match the AArch64 policy at binary128 (A64 NaN
+    selection, default NaN with sign 0, tininess before rounding, the A64
+    `0 × ∞ + qNaN` and integer rules), the binary128 policy *is*
+    `a64Policy` at that format, and a theorem says so;
+  - otherwise it is its own instance, `docs/SPEC.md` states each rule as
+    observed behaviour, and the observation runs are kept as tests;
+  - if some rule (a NaN payload, a flag) does not follow a simple stated
+    rule, or depends on the library version, it is left out of the
+    oracle comparison and recorded in `tests/ORACLES.md`. The C view does
+    not depend on it, since the permitted-result predicate allows any
+    quiet NaN.
+- **Rounding modes and flags.** The routines are expected to honour
+  FPCR's rounding mode and to raise FPSR's cumulative flags. If the
+  oracle ignores either, that part is not compared, and the exception is
+  recorded in `tests/ORACLES.md`. The specification still covers all four
+  modes and the flags, checked against TestFloat and known answers.
+- **No flushing and no traps.** The soft-float routines are not
+  expected to read `FZ`, `DN` or the trap enables, so the binary128
+  operations have no environment beyond the rounding mode and the
+  cumulative flags. The harness checks this with `FZ` and `DN` set, and an
+  observation to the contrary corrects the plan.
+- **API.** The operations are exposed on `BitVec 128`, under
+  `AArch64Float.F128`, with `…With` forms returning flags, as for the
+  other formats.
+
 ## Implementation
 
 - **Layout.** The core, the x86-64 layer and the AArch64 layer are
@@ -739,6 +1145,32 @@ runs set them so. The rules:
     the snapshot is not regenerated.
   - The names of the x86 and A64 API operations and their results stay
     unchanged.
+- **`long double` (milestones 20 and 21).**
+  - **Layout.** The generic explicit-integer-bit encoding is in the core
+    (`IEEEFloat`). The x87 policy, operations, environment and C view are
+    in the `X86Float` library under `X86Float.X87`, since they are x86-64
+    behaviour. The binary128 policy, API and C view are in `AArch64Float`
+    under `AArch64Float.F128`. Neither changes an existing name or
+    result.
+  - **Reference.** The generic reference implementation at
+    `Format.x87` and `Format.binary128`, with the x87 encoding layer
+    around it, proved equal to the specification.
+  - **Fast paths,** proved equal to the reference, with a guard and a
+    fallback as for the other formats:
+    - x87: every operation and conversion in scope. A 64-bit significand
+      fits a `UInt64`. Multiplication needs the full 128-bit product,
+      and division, `sqrt` and `fma` need justified remainder and
+      sticky-bit calculations, as for binary64;
+    - binary128: `add`, `sub`, `mul`, `div`, `sqrt`, `fma` and the
+      conversions. The 113-bit significands may use `U128` pairs or
+      `Nat` arithmetic, whichever meets the target.
+  - **No native path.** Lean core has no `long double`, so there is no
+    bridge (milestone 17) and no native path (milestone 18) for either
+    format. The audit's list of native entry points does not change.
+  - **Performance targets:** in compiled code on a CI runner, at least
+    10⁶ operations per second for x87 `add`, `mul`, `div`, `sqrt` and
+    `fma`, and 10⁵ for binary128. The literal and printing bound below
+    applies to both formats.
 - **Literal conversion.**
   - Use a fast path (Eisel–Lemire or Clinger style) for short mantissas
     and small exponents, and an exact big-integer quotient as the fallback.
@@ -763,7 +1195,16 @@ runs set them so. The rules:
   - decimal constants with an optional exponent;
   - hexadecimal constants, which require a `p` binary exponent;
   - the suffixes `f`/`F` and none. An `l`/`L` suffix gets a distinct
-    "long double" error.
+    "long double" error from these entry points, which keep it after
+    milestone 20.
+  - **`long double` literals** (milestones 20 and 21). New entry points
+    take the target's `long double` format, accept exactly the constants
+    with an `l`/`L` suffix, and round the exact value directly to that
+    format, never through binary64: the x87 format on x86-64, giving the
+    canonical 80-bit encoding, and binary128 on AArch64. The other
+    suffixes get a distinct wrong-type error there, as the typed entry
+    points do today. These are `strtold`'s semantics for the suffix-free
+    text, in every rounding mode.
 - **Details of the grammar:**
   - a leading sign is not part of a constant, since C applies unary minus
     separately;
@@ -785,6 +1226,14 @@ runs set them so. The rules:
     rule.
   - Prove the round-trip, the minimality and the closeness. Zeros, `±0`
     and the subnormal range are included.
+- **`long double` printing.** Hex and shortest decimal printing at the
+  x87 format and binary128, with the same theorems, as instances of the
+  generic ones. The bit-level round trips (print, parse, get the same
+  bits) are stated on canonical encodings. A pseudo-denormal prints as
+  its value, which parses back to the equal canonical normal, so for it
+  the theorem is numerical equality, not bit equality. An unnormal,
+  pseudo-infinity or pseudo-NaN has no value, and prints in a
+  bit-preserving form, as a NaN does.
 
 ## C view
 
@@ -808,6 +1257,30 @@ for example `fmin` directly as `fminnm` where that meets Annex F.
   regardless of sign and payload. A C interpreter that uses this relation
   stays sound for every target. It is a C-level view, not an
   architecture policy.
+- **`C.LongDouble`** (milestones 20 and 21): the same operations and
+  both conversion views for `long double`, on each architecture's
+  format, with conversions to and from `float`, `double` and the integer
+  types up to 64 bits, and to and from `__int128` and `unsigned
+  __int128`. On x86-64 each is the x87 instruction where one exists
+  (`fadd` for `+`, `fsqrt` for `sqrtl`, `fisttp` for a truncating
+  conversion), the proved sequence where compilers use one, and the
+  specification otherwise (`fmal`, the 128-bit conversions). On AArch64
+  each is the binary128 operation.
+  - Pseudo-denormals are finite values: the C view and the
+    permitted-result predicate treat one as its value, the value of the
+    canonical normal with biased exponent 1, as the hardware does.
+  - The unsupported encodings (unnormals, pseudo-infinities,
+    pseudo-NaNs) are outside the C contract. No C operation on canonical
+    values or pseudo-denormals produces one (see *Canonical results*;
+    `fchs`/`fabs` preserve the class), and no C implementation document
+    available to this project says what C makes of them. So the
+    permitted-result predicate is stated for operands that are not
+    unsupported, and the C view functions return the hardware result on
+    the others, stated by the instruction-level specification. Whether a
+    C implementation calls them trap representations (C11 6.2.6.1) is
+    not decided here.
+  - The payload-agnostic NaN relation extends to `long double`, with the
+    unsupported encodings related to each other and to nothing else.
 - **Permitted results** (core, architecture-neutral). For each C
   operation, a predicate saying which result bits Annex F permits: a NaN
   result may be any quiet NaN; sign-bit operations are exact; an exact tie
@@ -913,6 +1386,55 @@ architecture are proved for both.
   - DAZ and FTZ, and A64's `FZ`, `FZ16`, `DN` and `AHP`, act as stated.
 - **C view:** on each architecture, every C view operation and its
   implementing instruction sequence gives a permitted result (*C view*).
+- **x87 and binary128** (milestones 20 and 21). The groups above, at
+  `Format.x87` and `Format.binary128` where they are generic, so as
+  instances. In addition:
+  - the 80-bit encoding layer is a bijection on all 2^80 patterns; the
+    canonical patterns are in bijection with `Bits Format.x87`; every
+    decoded class is one of the canonical classes, pseudo-denormal,
+    unnormal, pseudo-infinity or pseudo-NaN, and exactly one;
+  - a pseudo-denormal is numerically equal to the normal with the same
+    significand and biased exponent 1. So `toRat?` on raw 80-bit
+    encodings is injective (up to the sign of zero) only on canonical
+    encodings; on all supported encodings, equal values are exactly the
+    canonical pairs and the pseudo-denormal/normal pairs;
+  - the computing operations return canonical results, and `fchs`/`fabs`
+    preserve the class of their operand (*Canonical results*);
+  - the class tables include the four non-canonical operand classes;
+  - widening from binary32 and binary64 to the x87 format and to
+    binary128 is exact, and widening then narrowing is the identity on
+    every encoding that is not a signalling NaN. A signalling NaN is
+    quieted with invalid on widening, so it gets its own theorem: the
+    round trip gives its quieted bits, sign and payload kept;
+  - every 64-bit integer, signed or unsigned, is exactly representable at
+    the x87 format, so `fild` and the unsigned `ofInt` are exact;
+  - the x87 format is a valid intermediate for round-to-odd double
+    rounding to binary64 (`64 ≥ 53 + 2`, and the exponent range covers
+    binary64's with room to spare), and binary128 is one for binary64
+    and the x87 format. Rounding to nearest at the x87 format and then to
+    binary64 is not a single rounding, recorded as a non-theorem with a
+    counterexample;
+  - `fist`/`fistp` and `fisttp` agree with the specification forms
+    (`toIntRound?` in the rounding control, `toInt?`) whenever those
+    return `some`, and otherwise return the indefinite value and raise
+    invalid. The valid input that gives the minimum integer has the same
+    bits and no invalid;
+  - the `fcom`/`fucom` codes `C3 C2 C0` and the `fcomi`/`fucomi` triple
+    correspond to the comparison classification, with invalid stated for
+    each instruction; `fxam` corresponds to the classification;
+  - for the rounding instructions with exceptions masked (*The status
+    word*), `C1` is 1 exactly when the result is inexact and its
+    magnitude is greater than the exact value's; `fisttp`, `fld`, `fild`
+    and the comparisons clear it, and `fxam` gives the sign;
+  - the environment theorems for the x87 control word (projection to the
+    default, sticky flags monotone);
+  - if the binary128 policy is `a64Policy` at binary128 (*binary128*),
+    the theorem that says so. If it differs from `a64Policy` only in its
+    NaN rules (`Policy.EqExceptNaN`), the policy-independence theorem
+    relates them. If it differs in anything else (tininess, the
+    `0 × ∞ + qNaN` rule, the integer results), the theory states only
+    what agrees: the result and flags on the inputs, and the fields, that
+    the differing rules don't touch.
 
 ## Consumer requirements
 
@@ -946,7 +1468,22 @@ each of them as a corollary of the theory above. The known requirements:
   - constant folding of every C arithmetic operator and conversion on
     `float` and `double`;
   - the C view, including the payload-agnostic NaN relation for its
-    interpreter.
+    interpreter;
+  - from milestones 20 and 21, the same for `long double`: `L`-suffix
+    literals, constant folding of every operator and conversion on
+    `long double`, and `C.LongDouble` on each target (issue #57).
+- **x87 sequences** (milestone 20). x86-64 has no x87 instruction for the
+  unsigned 64-bit conversions, so compilers emit sequences:
+  - **`uint64 → long double`:** `fild m64int` of the bits, then, when the
+    top bit is set, an `fadd` of 2⁶⁴. Every 64-bit integer is exactly
+    representable, so both steps are exact;
+  - **`long double → uint64`:** a comparison with 2⁶³, a subtraction of
+    2⁶³ when the input is at least that (exact by representability), a
+    truncating conversion, and the top bit restored. It agrees with
+    `toUInt64?` whenever that returns `some`;
+  - **truncation without `fisttp`:** saving the control word, setting
+    `RC` to toward zero, `fistp`, and restoring the control word, equals
+    `fisttp`.
 - **Kraken.**
   - Operations are exposed on exactly the `BitVec 32` and `BitVec 64` lane
     types of `Kraken/X64/SIMD.lean`, so the SSE semantics needs no glue.
@@ -1083,7 +1620,8 @@ each of them as a corollary of the theory above. The known requirements:
    - **binary16 and bfloat16:** every unary input and every operand pair,
      against the specification.
 5. **Berkeley TestFloat** (BSD), fetched and built at test time. Run
-   `testfloat_gen` vectors for every operation and conversion in scope, in
+   `testfloat_gen` vectors for every operation and conversion in scope
+   (for `long double`, see item 11), in
    every rounding mode, checking results and flags against the
    specification form. NaN payloads and integer indefinite values are
    excluded, as recorded in the oracle table. So is the invalid flag of
@@ -1124,7 +1662,90 @@ each of them as a corollary of the theory above. The known requirements:
    passes unchanged, and the consumers' pinned code still builds, or
    `STATUS.md` gives a migration note under `Notes for consumers`.
 10. **Performance:** the targets in *Implementation*, measured in CI on
-   both architectures.
+   both architectures (for `long double`, from milestones 20 and 21).
+11. **`long double`** (milestones 20 and 21; not part of the Definition
+   of done).
+   - **x87 hardware.** A driver with a hand-written `.S` file, in the
+     style of `tests/hw`, executes each covered x87 instruction on
+     supplied 80-bit patterns. Each stub runs `fninit`, loads the control
+     word with `fldcw`, loads its operands with `fld m80fp` (or the memory
+     operand of the form under test), executes the one instruction, and
+     then at once records the status word with `fnstsw` (and, for
+     `fcomi`/`fucomi`, RFLAGS) before anything else touches the x87
+     state: a later `fstp m80fp` clears `C1`, as the AMD test machine
+     shows. Only then does it store the result with `fstp m80fp` (or
+     read the instruction's own store). It leaves the register stack empty and restores the caller's
+     control word and MXCSR. Covered, in encodable forms only: `fadd`,
+     `fsub`, `fsubr`, `fmul`, `fdiv` and `fdivr` in their `ST(0), ST(i)`,
+     `ST(i), ST(0)` and popping forms and their `m32fp`, `m64fp`,
+     `m16int` and `m32int` forms; `fsqrt` on `ST(0)`; `fchs`, `fabs`,
+     `fxam` and `ftst`; every comparison in *In scope, x87*; `fld` at
+     `m32fp`, `m64fp` and `m80fp`, `fst`/`fstp` at `m32fp` and `m64fp`,
+     and `fstp m80fp`; `fild`, `fist`/`fistp` and `fisttp` at every width
+     the instruction has. The `fld`/`fstp m80fp` round trip is
+     checked on the whole corpus, so the harness itself cannot
+     canonicalise operands unnoticed.
+   - **Control words:** the default `0x037F`, each rounding control, and
+     in part 20d each precision control and each mask unmasked. An
+     unmasked exception is observed through `SIGFPE` at the next waiting
+     instruction. The signal handler records the status word and the
+     destination register from the saved x87 state in the signal context,
+     and the stub preloads the destination so that an unwritten one is
+     seen.
+   - **Inputs:** the edge-case corpus at the x87 format, plus every
+     non-canonical class with distinct payloads in each operand position,
+     pseudo-denormals at both signs, NaN pairs with equal significands
+     and opposite signs in both operand orders, mixed operands for the
+     masked precedence rules, the binary32 and binary64 boundaries
+     for the store conversions, and the integer boundaries at 16, 32 and
+     64 bits; the structured hard cases; at least 10⁷ random inputs per
+     operation in CI, and more nightly.
+   - **Exhaustive:** `fld m32fp` on all 2³² inputs, and `fild m32int` on
+     all 2³² integers, nightly, against the specification; every
+     operand pair of the explicit-integer-bit encoding of `⟨3, 3⟩` (128
+     encodings) and of a few other tiny formats, in every rounding mode,
+     against the specification, on every push.
+   - **TestFloat** `extF80` vectors at rounding precision 80, with
+     tininess after rounding, and `f128` vectors, for every operation and
+     conversion in scope that TestFloat generates, checking results and
+     flags as in item 5. The `f128` runs take their settings (tininess,
+     the `0 × ∞ + qNaN` invalid flag, the integer results) from the
+     modelled binary128 policy, not from item 5's AArch64 settings, and
+     `tests/ORACLES.md` lists any field excluded. Vectors with a non-canonical operand are
+     excluded, since TestFloat's treatment of them is not the SDM's, and
+     those cases are checked against hardware instead.
+   - **binary128 oracle.** A C driver calls the soft-float routines and
+     `sqrtl`/`fmal` on supplied 128-bit patterns, under each rounding
+     mode set with `fesetround`, clearing the flags before each call and
+     recording `fetestexcept` after it. It runs on
+     the arm64 runner, where it is the oracle for the whole outcome as
+     far as *binary128* says, with at least 10⁶ random inputs per
+     operation in CI and 10⁷ nightly. On the x86-64 runner the same
+     driver runs on `__float128` as an extra check of non-NaN result bits
+     only, calling the binary128 entry points (`sqrtf128`/`fmaf128`, or
+     libquadmath's `sqrtq`/`fmaq`), since there `sqrtl` and `fmal` take
+     the x87 format. Known-answer tests derived from IEEE 754-2019 cover the cases
+     the oracle is not compared on.
+   - **`fmal` and `sqrtl` on x86-64:** glibc's `fmal` and `sqrtl` as
+     oracles for the non-NaN result bits of `fma` and `sqrt` at the x87
+     format, and for their flags if the library raises them reliably,
+     recorded in `tests/ORACLES.md`.
+   - **Literals and printing:** `strtold` on both targets, and
+     `printf("%La")` and `printf("%.*Le")` for printing, as in item 7, in
+     every rounding mode.
+   - **Consumer sequences:** the x87 unsigned-conversion sequences on
+     hardware, as for the SSE ones.
+   - **Fault injection,** as in item 2, for every new harness, with
+     these variants added:
+     - the integer bit ignored, so that a pseudo-denormal is treated as
+       unsupported, or an unnormal as a normal;
+     - the first NaN operand chosen in place of the larger significand;
+     - `C1` flipped, and a driver variant that reads the status word after
+       the result store, which the C1 checks must catch;
+     - the wrong integer indefinite width;
+     - for binary128, a one-ulp error and a dropped flag.
+   - **Oracle table.** `tests/ORACLES.md` gets a row per new oracle and a
+     column for the x87 status-word bits (`C0 C1 C2 C3`).
 
 ## Coordination between the four repositories
 
@@ -1272,6 +1893,8 @@ work in other repositories, so they take priority within its plan.
 
 Milestones 1–9 are the x86-64 library. Milestones 10–16 add AArch64.
 Milestone 10 comes first, and nothing in it may change an x86-64 result.
+Milestones 17–19 relate the library to Lean core's `Float`. Milestones 20
+and 21 add `long double`, after the Definition of done.
 
 10. **Core and policies:**
     - split the core, the x86-64 layer and an empty AArch64 layer into
@@ -1366,16 +1989,108 @@ Milestone 10 comes first, and nothing in it may change an x86-64 result.
       `IEEEFloat.Core.Unpack` are removed. The removed and renamed names
       are posted on the `cross-repo` issues.
 
+Milestones 20 and 21 add `long double` at lean-c-frontend's request
+(issue #57). They come after the Definition of done and are not part of
+it: the Definition of done and the release-tag gate (*Ground rules*,
+*Release tags*) do not wait for them. While they are open, main stays
+green as always, so a CI job they add that fails is fixed before other
+work. Milestone 20 is split into ordered parts, so that lean-c-frontend
+gets the format, encodings and conversions first and the arithmetic
+later. Each part is its own PR, and none may change an existing x86-64
+or AArch64 result.
+
+20. **x87 extended format** (*In scope, x87*; *x87 extended*).
+    - **20a. Format, encoding and conversions.**
+      - `Format.x87`, the generic explicit-integer-bit encoding with its
+        x87 instance on `BitVec 80`, decoding into the canonical and
+        the four non-canonical classes, classification and `fxam`, and
+        `toRat?` for canonical and pseudo-denormal encodings;
+      - `fchs`, `fabs`, `fld`/`fst`/`fstp` at `m32fp` and `m64fp`, `fild`,
+        `fist`/`fistp` and `fisttp` at every width, the specification
+        forms `toInt32?` … `toUInt64?`, `toInt128?`, `toUInt128?`, and
+        `ofInt` from 64-bit and 128-bit integers, all under the four
+        rounding controls with masked exceptions, with `x87Policy`'s NaN,
+        tininess and denormal rules, and `C1`;
+      - the reference implementation proved equal to the specification,
+        and fast paths for all of these proved equal to the reference;
+      - the theorems of *Theory* for these operations: the bijections,
+        the classification, canonical results, pseudo-denormal values,
+        exact widening, exact 64-bit integers, the double-rounding
+        statements, the `fist`/`fisttp` agreement, `C1`, and the class
+        tables;
+      - the x87 hardware driver for these instructions (*Testing*, item
+        11), the exhaustive `fld m32fp` and `fild m32int` sweeps, the
+        tiny explicit-bit exhaustive tests, the TestFloat conversion
+        vectors, fault injection for the new harness, and the oracle rows;
+      - `docs/SPEC.md`'s x87 section for all of the above, with its bit
+        examples.
+    - **20b. Literals and printing:** the `L`-suffix entry points at the
+      x87 format, hex and shortest decimal printing, with their proofs
+      as instances, the resource bounds, and the `strtold` and `printf`
+      tests in every rounding mode.
+    - **20c. Arithmetic, comparisons and the C view:**
+      - `fadd`, `fsub`, `fsubr`, `fmul`, `fdiv`, `fdivr` and `fsqrt` in
+        their encodable register and memory-operand forms, the correctly
+        rounded `fma`, and every comparison, at precision control
+        extended, masked, in the four rounding controls, with the masked
+        exception precedence rules;
+      - reference equals specification, fast paths equal to the
+        reference, and the performance targets;
+      - the *Theory* groups for these operations, including the class
+        tables with non-canonical operands, the comparison codes and the
+        policy-independence instance;
+      - hardware differential tests for every instruction, TestFloat
+        `extF80` vectors, the glibc `fmal`/`sqrtl` checks, fault
+        injection and the oracle rows;
+      - `C.LongDouble` on x86-64 with its permitted-result theorems, the
+        x87 consumer sequences with their proofs and hardware tests, and
+        `docs/SPEC.md` for all of it.
+    - **20d. The full control word:** unmasked exceptions with their
+      deferred-fault outcomes and condition-code write rules, and precision control
+      single and double, settled on hardware first as *x87 extended*
+      says; the environment theorems; hardware testing in every setting.
+      lean-c-frontend does not need this part.
+21. **binary128** (*In scope, binary128*; *binary128*).
+    - The observation runs of the soft-float oracle on the arm64 runner,
+      and the binary128 policy written from them, with the theorem
+      relating it to `a64Policy`;
+    - every operation in scope at binary128 in the four rounding modes:
+      arithmetic, `fma`, comparisons, conversions to and from binary16,
+      binary32, binary64 and the integers up to 128 bits;
+    - reference equals specification, fast paths equal to the reference,
+      and the performance target;
+    - the *Theory* instances at binary128;
+    - the binary128 oracle tests on the arm64 runner and the `__float128`
+      check on x86-64, TestFloat `f128` vectors, known answers, fault
+      injection and the oracle rows;
+    - `L`-suffix literals and printing at binary128, tested against
+      glibc on the arm64 runner;
+    - `C.LongDouble` on AArch64 with its permitted-result theorems, and
+      `docs/SPEC.md`'s binary128 section.
+
 
 ## Definition of done
 
-- Every item in Testing passes in CI on main, every theorem in Theory
-  and in Consumer requirements is proved, and so are milestone 17's
+Milestones 20 and 21, and *Testing* item 11, are not part of the
+Definition of done. It is the same with or without them, and so is the
+release-tag gate.
+
+- Every item in Testing up to item 10 passes in CI on main, for the
+  operations and formats of milestones 1–19 (references there to "every
+  operation in scope" and to the *Implementation* targets don't include
+  `long double`), every theorem in Theory and in Consumer requirements is
+  proved (apart from the x87 and
+  binary128 ones of milestones 20 and 21), and so are milestone 17's
   bridge theorems, apart from any recorded as blocked upstream.
   Milestones 18 and 19 are done.
 - `docs/SPEC.md` documents every operation's specification, every NaN rule
-  and the environment semantics, for both architectures. `tests/ORACLES.md` states each oracle's
-  contract.
+  and the environment semantics, for both architectures, and
+  `tests/ORACLES.md` states each oracle's contract, for milestones 1–19.
+  The `long double` sections and oracle rows are milestones 20 and 21's,
+  and their absence or incompleteness doesn't block the Definition of
+  done or a tag.
+- CI jobs added by milestones 20 and 21 must still pass on main, like any
+  other job: main stays green.
 - `README.md` explains how to build, test and use the library, including
   the common toolchain and its intended use as the floating-point
   layer of x86-64 and AArch64 instruction semantics.
