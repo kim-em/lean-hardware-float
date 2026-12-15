@@ -214,6 +214,25 @@ theorem convert_ofInt {g : Format} (hg : g.WF) (hpe : (g.p : Int) ≤ g.emax) (r
     (convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1 :=
   convert_ofInt_of_representable hg rm rm' (representable_int_of_natAbs_le_two_pow hg hpe hn)
 
+/-- **Converting an integer that `g` holds exactly**, strict form: for
+`|n| < 2^p` in a format `g` whose range reaches `2^(p-1)` (`p − 1 ≤ emax`, for
+example `⟨3, 4⟩`, where every `|n| ≤ 15` is exact),
+`(convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1`. -/
+theorem convert_ofInt_lt {g : Format} (hg : g.WF) (hfe : (g.fracBits : Int) ≤ g.emax)
+    (rm rm' : RoundingMode) {n : Int} (hn : n.natAbs < 2 ^ g.p) :
+    (convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1 := by
+  apply convert_ofInt_of_representable hg rm rm'
+  apply representable_int_of_natAbs_le hg (Nat.le_of_lt hn)
+  unfold Format.maxFiniteRat
+  have h1 : (n.natAbs : Rat) ≤ ((2 ^ g.p - 1 : Nat) : Rat) := by
+    exact_mod_cast (show n.natAbs ≤ 2 ^ g.p - 1 by lia)
+  have h2 : (1 : Rat) ≤ 2 ^ g.maxQuantumExp := by
+    exact IEEEFloat.RatPow.one_le_two_zpow (by unfold Format.maxQuantumExp; lia)
+  have h3 : (0 : Rat) ≤ ((2 ^ g.p - 1 : Nat) : Rat) := Rat.natCast_nonneg
+  have := Rat.mul_le_mul_of_nonneg_left h2 h3
+  rw [Rat.mul_one] at this
+  exact Rat.le_trans h1 this
+
 end Spec
 
 end X86Float
