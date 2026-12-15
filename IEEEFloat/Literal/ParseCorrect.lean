@@ -15,6 +15,8 @@ public import IEEEFloat.Literal.Parse
 grammar `IEEEFloat.Grammar.FloatingConstant` (with suffix none/`f`/`F`), and
 returns exactly the attributes the grammar assigns; an `l`/`L` suffix on a
 valid constant, and nothing else, gives `ParseError.longDouble`.
+`parseCFloatL` and `parseSignedL`, for the long double entry points, accept
+every suffix.
 -/
 
 namespace IEEEFloat
@@ -212,13 +214,22 @@ theorem suffixOpt_cases {sf : List Char} {sfx : Suffix} (h : SuffixOpt sf sfx) :
   | _ :: _ :: _, sfx, h => cases sfx <;> simp [SuffixOpt] at h
 
 theorem scanSuffix_ok (r : List Char) (ty : CType) :
-    scanSuffix r = .ok ty ↔ SuffixOpt r ty.toSuffix := by
+    scanSuffix r = .ok ty ↔ SuffixOpt r ty.toSuffix ∧ ty ≠ .longDouble := by
   match r with
   | [] => cases ty <;> simp [scanSuffix, SuffixOpt, CType.toSuffix]
   | [c] =>
     cases ty <;> simp only [scanSuffix, SuffixOpt, CType.toSuffix] <;> split <;> (try split) <;>
       simp_all
   | _ :: _ :: _ => cases ty <;> simp [scanSuffix, SuffixOpt]
+
+theorem scanSuffixL_ok (r : List Char) (ty : CType) :
+    scanSuffixL r = .ok ty ↔ SuffixOpt r ty.toSuffix := by
+  match r with
+  | [] => cases ty <;> simp [scanSuffixL, SuffixOpt, CType.toSuffix]
+  | [c] =>
+    cases ty <;> simp only [scanSuffixL, SuffixOpt, CType.toSuffix] <;> split <;> (try split) <;>
+      simp_all <;> grind
+  | _ :: _ :: _ => cases ty <;> simp [scanSuffixL, SuffixOpt]
 
 theorem scanSuffix_long (r : List Char) :
     scanSuffix r = .error .longDouble ↔ SuffixOpt r .long := by
@@ -478,7 +489,8 @@ theorem noSignHead_of_floatingConstant {s : List Char} {k : Kind} {m : Nat} {e :
   | hexInt hpre _ _ _ => rcases hpre with rfl | rfl <;> simp [NoSignHead]
 
 theorem chars_ok_iff (cs : List Char) (l : Literal) :
-    chars cs = .ok l ↔ FloatingConstant cs l.kind l.mant l.exp l.type.toSuffix := by
+    chars cs = .ok l ↔
+      FloatingConstant cs l.kind l.mant l.exp l.type.toSuffix ∧ l.type ≠ .longDouble := by
   constructor
   · intro h
     unfold chars at h
@@ -489,12 +501,32 @@ theorem chars_ok_iff (cs : List Char) (l : Literal) :
       | error err => simp [hs, Except.map] at h
       | ok ty =>
         simp [hs, Except.map] at h; subst h
-        exact core_sound hc ((scanSuffix_ok r ty).1 hs)
-  · intro h
+        obtain ⟨hsf, hty⟩ := (scanSuffix_ok r ty).1 hs
+        exact ⟨core_sound hc hsf, hty⟩
+  · rintro ⟨h, hty⟩
     obtain ⟨r, hc, hsf⟩ := core_complete h
     unfold chars
     rw [hc]
-    simp [(scanSuffix_ok r l.type).2 hsf, Except.map]
+    simp [(scanSuffix_ok r l.type).2 ⟨hsf, hty⟩, Except.map]
+
+theorem charsL_ok_iff (cs : List Char) (l : Literal) :
+    charsL cs = .ok l ↔ FloatingConstant cs l.kind l.mant l.exp l.type.toSuffix := by
+  constructor
+  · intro h
+    unfold charsL at h
+    split at h
+    · simp at h
+    · rename_i k m e r hc
+      cases hs : scanSuffixL r with
+      | error err => simp [hs, Except.map] at h
+      | ok ty =>
+        simp [hs, Except.map] at h; subst h
+        exact core_sound hc ((scanSuffixL_ok r ty).1 hs)
+  · intro h
+    obtain ⟨r, hc, hsf⟩ := core_complete h
+    unfold charsL
+    rw [hc]
+    simp [(scanSuffixL_ok r l.type).2 hsf, Except.map]
 
 theorem chars_longDouble_iff (cs : List Char) :
     chars cs = .error .longDouble ↔ ∃ k m e, FloatingConstant cs k m e .long := by
@@ -528,8 +560,17 @@ see `Grammar.numeral_append`) and `l.exp` is `x - |fp|` (decimal) or
 constant. -/
 theorem parseCFloat_ok_iff (s : String) (l : Literal) :
     parseCFloat s = .ok l ↔
-      Grammar.FloatingConstant s.toList l.kind l.mant l.exp l.type.toSuffix :=
+      Grammar.FloatingConstant s.toList l.kind l.mant l.exp l.type.toSuffix ∧
+        l.type ≠ .longDouble :=
   Parse.chars_ok_iff s.toList l
+
+/-- `parseCFloatL` accepts exactly the C11 floating constants, with any
+suffix (`l`/`L` included), and returns exactly the attributes of the
+grammar. -/
+theorem parseCFloatL_ok_iff (s : String) (l : Literal) :
+    parseCFloatL s = .ok l ↔
+      Grammar.FloatingConstant s.toList l.kind l.mant l.exp l.type.toSuffix :=
+  Parse.charsL_ok_iff s.toList l
 
 /-- `parseCFloat` reports `longDouble` exactly for valid floating constants
 with an `l`/`L` suffix. -/
@@ -566,7 +607,8 @@ floating constant (suffix none/`f`/`F`); `neg` records whether the sign was
 theorem parseSigned_ok_iff (s : String) (neg : Bool) (l : Literal) :
     parseSigned s = .ok (neg, l) ↔
       ∃ sg r, s.toList = sg ++ r ∧ Grammar.SignOpt sg neg ∧
-        Grammar.FloatingConstant r l.kind l.mant l.exp l.type.toSuffix := by
+        Grammar.FloatingConstant r l.kind l.mant l.exp l.type.toSuffix ∧
+          l.type ≠ .longDouble := by
   unfold parseSigned
   constructor
   · intro h
@@ -578,8 +620,29 @@ theorem parseSigned_ok_iff (s : String) (neg : Bool) (l : Literal) :
     | ok l' =>
       simp [hc, Except.map] at h; obtain ⟨rfl, rfl⟩ := h
       exact ⟨sg, r, hsr, hsg, (Parse.chars_ok_iff r _).1 hc⟩
+  · rintro ⟨sg, r, hsr, hsg, h, hty⟩
+    rw [hsr, Parse.scanSign_complete hsg (Parse.noSignHead_of_floatingConstant h)]
+    simp [(Parse.chars_ok_iff r l).2 ⟨h, hty⟩, Except.map]
+
+/-- `parseSignedL` accepts exactly an optional sign `+`/`-` followed by a
+C11 floating constant with any suffix (`l`/`L` included). -/
+theorem parseSignedL_ok_iff (s : String) (neg : Bool) (l : Literal) :
+    parseSignedL s = .ok (neg, l) ↔
+      ∃ sg r, s.toList = sg ++ r ∧ Grammar.SignOpt sg neg ∧
+        Grammar.FloatingConstant r l.kind l.mant l.exp l.type.toSuffix := by
+  unfold parseSignedL
+  constructor
+  · intro h
+    rcases hs : Parse.scanSign s.toList with ⟨neg', r⟩
+    rw [hs] at h
+    obtain ⟨sg, hsr, hsg⟩ := Parse.scanSign_sound hs
+    cases hc : Parse.charsL r with
+    | error _ => simp [hc, Except.map] at h
+    | ok l' =>
+      simp [hc, Except.map] at h; obtain ⟨rfl, rfl⟩ := h
+      exact ⟨sg, r, hsr, hsg, (Parse.charsL_ok_iff r _).1 hc⟩
   · rintro ⟨sg, r, hsr, hsg, h⟩
     rw [hsr, Parse.scanSign_complete hsg (Parse.noSignHead_of_floatingConstant h)]
-    simp [(Parse.chars_ok_iff r l).2 h, Except.map]
+    simp [(Parse.charsL_ok_iff r l).2 h, Except.map]
 
 end IEEEFloat

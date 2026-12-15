@@ -290,7 +290,8 @@ theorem parseSigned_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool) :
     parseSigned (toShortestDecimal f b sfx) =
       .ok ((toShortestDec b).neg, ⟨.decimal, (toShortestDec b).m, (toShortestDec b).e, sfxType sfx⟩) := by
   obtain ⟨r, hr, hc⟩ := render_floatingConstant (toShortestDec b) sfx
-  refine (parseSigned_ok_iff _ _ _).2 ⟨_, r, ?_, signOpt_ite _ _ rfl, hc⟩
+  refine (parseSigned_ok_iff _ _ _).2 ⟨_, r, ?_, signOpt_ite _ _ rfl, hc,
+    by unfold sfxType; split <;> simp⟩
   unfold toShortestDecimal; rw [String.toList_ofList, hr]
 
 /-- **Round trip of the shortest decimal through the public parser**, for any
@@ -309,8 +310,8 @@ theorem parseSigned_toHexString {f : Format} (b : Bits f) (hfin : b.bexp ≠ f.m
       l.type = sfxType sfx ∧ l.value = (toHexNum b).magnitude := by
   obtain ⟨r, m, e, hr, hc, hv⟩ :=
     hexRender_floatingConstant (toHexNum b) (toHexNum_lead_lt b) (toHexNum_frac_lt b) sfx
-  refine ⟨⟨.hex, m, e, sfxType sfx⟩, (parseSigned_ok_iff _ _ _).2 ⟨_, r, ?_, signOpt_ite _ _ rfl, hc⟩,
-    rfl, rfl, hv⟩
+  refine ⟨⟨.hex, m, e, sfxType sfx⟩, (parseSigned_ok_iff _ _ _).2 ⟨_, r, ?_, signOpt_ite _ _ rfl, hc,
+    by unfold sfxType; split <;> simp⟩, rfl, rfl, hv⟩
   have hs : hexSuffixChars b sfx = if sfx then ['f'] else [] := by
     unfold hexSuffixChars; cases sfx <;> simp [hfin]
   unfold toHexString toHexChars

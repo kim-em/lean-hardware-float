@@ -526,7 +526,7 @@ returns their attributes.
 | decimal, with a fraction | `digits? . digits` or `digits .`, then optionally `e`/`E`, optional `+`/`-`, decimal digits |
 | decimal, without a fraction | `digits`, then a **required** exponent `e`/`E` `[+-]` digits (`1e5` is valid, `1` is not) |
 | hexadecimal | `0x`/`0X`, then hex digits with an optional `.` fraction (at least one digit), then a **required** binary exponent `p`/`P` `[+-]` *decimal* digits |
-| suffix | none (`double`) or `f`/`F` (`float`). `l`/`L` on an otherwise valid constant gives the distinct error `ParseError.longDouble` (`parseCFloat_longDouble_iff`) |
+| suffix | none (`double`) or `f`/`F` (`float`). `l`/`L` on an otherwise valid constant gives the distinct error `ParseError.longDouble` (`parseCFloat_longDouble_iff`). `parseCFloatL` and `parseSignedL` accept it, with type `CType.longDouble` (`parseCFloatL_ok_iff`, `parseSignedL_ok_iff`) |
 
 Other rules:
 - There is no leading sign: C applies unary minus separately.

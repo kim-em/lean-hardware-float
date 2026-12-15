@@ -183,7 +183,43 @@ theorem chars_eq_ds (cs : List Char) : chars cs = (charsDs cs).map DLit.toLitera
     simp only [Except.map, readCore]
     cases scanSuffix r <;> rfl
 
+/-- `charsL`, returning the digits. -/
+def charsDsL (cs : List Char) : Except ParseError DLit :=
+  match coreDs cs with
+  | .error msg => .error (.syntax msg)
+  | .ok (k, ds, e, r) => (scanSuffixL r).map fun ty => ⟨k, ds, e, ty⟩
+
+theorem charsL_eq_ds (cs : List Char) : charsL cs = (charsDsL cs).map DLit.toLiteral := by
+  unfold charsL charsDsL
+  rw [core_eq_ds]
+  cases coreDs cs with
+  | error msg => rfl
+  | ok x =>
+    obtain ⟨k, ds, e, r⟩ := x
+    simp only [Except.map, readCore]
+    cases scanSuffixL r <;> rfl
+
 end Parse
+
+/-- `parseCFloatL`, with the significand as digits. -/
+def parseCFloatDsL (s : String) : Except ParseError DLit := Parse.charsDsL s.toList
+
+/-- `parseSignedL`, with the significand as digits. -/
+def parseSignedDsL (s : String) : Except ParseError (Bool × DLit) :=
+  match Parse.scanSign s.toList with
+  | (neg, r) => (Parse.charsDsL r).map (neg, ·)
+
+theorem parseCFloatL_eq_ds (s : String) : parseCFloatL s = (parseCFloatDsL s).map DLit.toLiteral :=
+  Parse.charsL_eq_ds _
+
+theorem parseSignedL_eq_ds (s : String) :
+    parseSignedL s = (parseSignedDsL s).map fun x => (x.1, x.2.toLiteral) := by
+  unfold parseSignedL parseSignedDsL
+  generalize Parse.scanSign s.toList = S
+  obtain ⟨neg, r⟩ := S
+  simp only
+  rw [Parse.charsL_eq_ds]
+  cases Parse.charsDsL r <;> rfl
 
 /-- `parseCFloat`, with the significand as digits. -/
 def parseCFloatDs (s : String) : Except ParseError DLit := Parse.charsDs s.toList
