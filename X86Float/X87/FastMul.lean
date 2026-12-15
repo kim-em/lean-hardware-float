@@ -29,7 +29,7 @@ open IEEEFloat.Fast IEEEFloat.Ref
 /-- The product of two normal operands. -/
 @[noinline] def mulW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
     (m2 : UInt64) : Option (F80 × Status) :=
-  rnd rm (s1 != s2) (U128.mul64 m1 m2) ((e1 : Int) + e2 - 32892)
+  rndX rm (s1 != s2) (U128.mul64 m1 m2) ((e1 : Int) + e2 - 32892)
 
 theorem signRat_div_one (s : Bool) (n : Nat) (k : Int) :
     Value.signRat s * ((n : Rat) / ((1 : Nat) : Rat)) * 2 ^ k = Value.signRat s * (n : Rat) * 2 ^ k := by
@@ -201,7 +201,7 @@ theorem mulW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2
   have hp : m1.toNat * m2.toNat ≠ 0 := by have := ha.m1; have := hb.m1; exact Nat.mul_ne_zero (by lia) (by lia)
   rw [ite_eq_right hp]
   obtain ⟨F, st⟩ := r
-  have := rnd_correct rm (s1 != s2) (U128.mul64 m1 m2) ((e1 : Int) + e2 - 32892)
+  have := rndX_correct rm (s1 != s2) (U128.mul64 m1 m2) ((e1 : Int) + e2 - 32892)
     (m1.toNat * m2.toNat) 1 ((e1 : Int) + e2 - 32892) Nat.one_pos
     (by rw [U128.mul64_toNat]; exact (rtoAt_one_zero _ _).symm)
     (Or.inr (exact_one_zero _ _)) F st h

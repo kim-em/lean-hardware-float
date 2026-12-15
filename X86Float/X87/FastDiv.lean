@@ -225,7 +225,7 @@ theorem quot66_spec (m1 m2 : UInt64) (_h1 : 2 ^ 63 ≤ m1.toNat) (h2 : 2 ^ 63 �
     (m2 : UInt64) : Option (F80 × Status) :=
   match quot66 m1 m2 with
   | none => none
-  | some c => rnd rm (s1 != s2) c ((e1 : Int) - e2 - 66)
+  | some c => rndX rm (s1 != s2) c ((e1 : Int) - e2 - 66)
 
 theorem propagate_none2_b {a b : Bits fmt} (h : x87Policy.nan.nan2 a b = none) : b.isNaN = false := by
   change propagate [a, b] = none at h
@@ -264,7 +264,7 @@ theorem divW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2
   obtain ⟨F, st⟩ := r
   have hm2 := hb.m1
   have hm1 := ha.m1
-  have := rnd_correct rm (s1 != s2) c ((e1 : Int) - e2 - 66) m1.toNat m2.toNat ((e1 : Int) - e2)
+  have := rndX_correct rm (s1 != s2) c ((e1 : Int) - e2 - 66) m1.toNat m2.toNat ((e1 : Int) - e2)
     (by lia) (by
       rw [hc]; unfold rtoAt
       rw [show (e1 : Int) - e2 - ((e1 : Int) - e2 - 66) = 66 by lia, scale_eq]; simp)

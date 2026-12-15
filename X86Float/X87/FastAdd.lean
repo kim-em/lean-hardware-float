@@ -118,7 +118,7 @@ the first not smaller in magnitude. -/
   let X := up63 m1
   let Y := U128.shrSticky (up63 m2) (e1 - e2)
   let S := if s1 == s2 then U128.add X Y else U128.sub X Y
-  rnd rm s1 S ((e1 : Int) - 16446 - 63)
+  rndX rm s1 S ((e1 : Int) - 16446 - 63)
 
 /-- The sum of two normal operands, ordered by magnitude. -/
 @[noinline] def addW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
@@ -219,12 +219,12 @@ theorem addCore_spec (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s
     rw [show (e2 : Int) - 16446 - ((e1 : Int) - 16446 - 63) = 63 - (d : Int) by lia]
     exact rto_ratio hT (scale_den_pos _ _ _ Nat.one_pos) (pow_ratio63 _ d).symm
   refine ⟨?_, ?_⟩
-  · have h0 := (rnd_some rm s1 S _ F st h).1
+  · have h0 := rndX_pos rm s1 S _ (F, st) h
     rw [hS] at h0
     false_or_by_contra; rename_i hA
     have : (if s1 = s2 then m1.toNat * 2 ^ d + m2.toNat else m1.toNat * 2 ^ d - m2.toNat) = 0 := by lia
     rw [this, Nat.zero_mul, rto_eq] at h0; simp at h0
-  exact rnd_correct rm s1 S _ _ 1 _ Nat.one_pos hrto (by
+  exact rndX_correct rm s1 S _ _ 1 _ Nat.one_pos hrto (by
     by_cases hd64 : 64 ≤ d
     · exact Or.inl (hbig hd64)
     · right

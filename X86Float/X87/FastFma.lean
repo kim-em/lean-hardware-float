@@ -157,7 +157,7 @@ signs. -/
 @[noinline] def fmaW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
     (m2 : UInt64) (s3 : Bool) (e3 : Nat) (m3 : UInt64) : Option (F80 × Status) :=
   match fmaCore s1 e1 m1 s2 e2 m2 s3 e3 m3 with
-  | some (neg, c, j) => rnd rm neg c j
+  | some (neg, c, j) => rndX rm neg c j
   | none => none
 
 /-! ## Correctness of the kernel -/
@@ -455,13 +455,13 @@ theorem fmaW_sum (rm : RoundingMode) (s1 s2 s3 : Bool) (e1 e2 e3 : Nat) (m1 m2 m
     obtain ⟨F, st⟩ := r
     obtain ⟨hkj, hc, hbig, hsg⟩ := fmaCore_spec s1 s2 s3 e1 e2 e3 m1 m2 m3 hm1 hm2 hm3 neg c j hcore
       k hk S hS
-    obtain ⟨hc0, -⟩ := rnd_some rm neg c j F st h
+    have hc0 := rndX_pos rm neg c j (F, st) h
     have hS0 : S ≠ 0 := by
       intro h0
       rw [h0] at hc
       simp [rto_eq] at hc
       lia
-    have := rnd_correct rm neg c j S.natAbs 1 k Nat.one_pos (by rw [rtoAt_le _ _ _ hkj]; exact hc)
+    have := rndX_correct rm neg c j S.natAbs 1 k Nat.one_pos (by rw [rtoAt_le _ _ _ hkj]; exact hc)
       (by
         rcases hbig with h' | h'
         · exact Or.inl h'
@@ -523,47 +523,51 @@ end
 /-! ## The operation -/
 
 def fma (rm : RoundingMode) (x y z : F80) : F80 × Status :=
-  match normW x, normW y, normW z with
-  | some (s1, e1, m1), some (s2, e2, m2), some (s3, e3, m3) =>
+  match markW x, markW y, markW z with
+  | some (s1, e1, m1, d1), some (s2, e2, m2, d2), some (s3, e3, m3, d3) =>
     match fmaW rm s1 e1 m1 s2 e2 m2 s3 e3 m3 with
-    | some r => r
+    | some r => markR (d1 || d2 || d3) r
     | none => X87.fma rm x y z
   | _, _, _ => X87.fma rm x y z
 
-theorem fma_regs (rm : RoundingMode) (x y z : F80) (a b c : Bits fmt)
-    (hx : reg x = some (a, false)) (hy : reg y = some (b, false)) (hz : reg z = some (c, false)) :
+theorem fma_regs (rm : RoundingMode) (x y z : F80) (a b c : Bits fmt) (da db dc : Bool)
+    (hx : reg x = some (a, da)) (hy : reg y = some (b, db)) (hz : reg z = some (c, dc)) :
     X87.fma rm x y z = (ofCanon (Spec.fma x87Policy fmt rm a b c).1,
-      { flags := markDE false [a, b, c] (Spec.fma x87Policy fmt rm a b c).2,
+      { flags := markDE (da || db || dc) [a, b, c] (Spec.fma x87Policy fmt rm a b c).2,
         c1 := roundedUp ((decode a).rat * (decode b).rat + (decode c).rat)
           (decode (Spec.fma x87Policy fmt rm a b c).1)
-          (markDE false [a, b, c] (Spec.fma x87Policy fmt rm a b c).2) }) := by
+          (markDE (da || db || dc) [a, b, c] (Spec.fma x87Policy fmt rm a b c).2) }) := by
   have key : ∀ g : F80 → F80 → F80 → F80 × Status, g = X87.fma rm → g x y z =
       (ofCanon (Spec.fma x87Policy fmt rm a b c).1,
-        { flags := markDE false [a, b, c] (Spec.fma x87Policy fmt rm a b c).2,
+        { flags := markDE (da || db || dc) [a, b, c] (Spec.fma x87Policy fmt rm a b c).2,
           c1 := roundedUp ((decode a).rat * (decode b).rat + (decode c).rat)
             (decode (Spec.fma x87Policy fmt rm a b c).1)
-            (markDE false [a, b, c] (Spec.fma x87Policy fmt rm a b c).2) }) := by
+            (markDE (da || db || dc) [a, b, c] (Spec.fma x87Policy fmt rm a b c).2) }) := by
     intro g hg
     delta X87.fma at hg
     generalize hr : X87.reg = r at hg hx hy hz
     subst hg
     dsimp -zeta only []
     rw [hx, hy, hz]
-    rfl
   exact key _ rfl
 
 theorem fma_eq (rm : RoundingMode) (x y z : F80) : fma rm x y z = X87.fma rm x y z := by
   unfold fma
   split
-  · rename_i s1 e1 m1 s2 e2 m2 s3 e3 m3 hx hy hz
+  · rename_i s1 e1 m1 d1 s2 e2 m2 d2 s3 e3 m3 d3 hx hy hz
     split
     · rename_i r hr
-      obtain ⟨rx, nx⟩ := normW_spec x hx
-      obtain ⟨ry, ny⟩ := normW_spec y hy
-      obtain ⟨rz, nz⟩ := normW_spec z hz
-      rw [fma_regs rm x y z _ _ _ rx ry rz]
-      simp only [markDE_false]
-      exact fmaW_spec rm nx ny nz r hr
+      obtain ⟨a, rx, nx⟩ := markW_spec x hx
+      obtain ⟨b, ry, ny⟩ := markW_spec y hy
+      obtain ⟨c, rz, nz⟩ := markW_spec z hz
+      have hn : [a, b, c].any Bits.isNaN = false := by simp [nx.isNaN, ny.isNaN, nz.isNaN]
+      rw [fma_regs rm x y z _ _ _ _ _ _ rx ry rz, fmaW_spec rm nx ny nz r hr, markDE_eq _ _ hn]
+      unfold markR
+      cases d1 || d2 || d3
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+      · simp only [↓reduceIte]
+        congr 2
+        exact roundedUp_congr _ _ _ _ (markF_precision _).symm
     · rfl
   · rfl
 

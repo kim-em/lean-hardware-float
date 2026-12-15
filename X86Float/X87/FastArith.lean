@@ -7,6 +7,7 @@ module
 public import X86Float.X87.FastSqrt
 public import X86Float.X87.FastConv
 public import X86Float.X87.FastInt
+import IEEEFloat.Theory.Explicit
 
 open IEEEFloat
 
@@ -74,6 +75,110 @@ theorem normW_spec (x : F80) {s : Bool} {e : Nat} {m : UInt64} (h : normW x = so
     · lia
   · simp at h
 
+/-- The sign, biased exponent and significand of a normal or pseudo-denormal
+register (read as the normal of biased exponent 1), and whether it is
+marked (a pseudo-denormal). -/
+@[inline] def markW (x : F80) : Option (Bool × Nat × UInt64 × Bool) :=
+  let hi := hiOf x
+  let lo := loOf x
+  let be := beU hi
+  if jU lo then
+    if be == 0 then some (sgnU hi, 1, lo, true)
+    else if be != 0x7FFF then some (sgnU hi, be.toNat, lo, false) else none
+  else none
+
+theorem markW_spec (x : F80) {s : Bool} {e : Nat} {m : UInt64} {d : Bool}
+    (h : markW x = some (s, e, m, d)) : ∃ b, reg x = some (b, d) ∧ NormOp b s e m := by
+  unfold markW at h
+  simp only at h
+  split at h
+  · rename_i hj
+    have hj' : x.jbit = true := by rw [← jU_eq]; exact hj
+    have hb := beU_toNat x
+    have hlo := loOf_eq x
+    rw [hj'] at hlo
+    simp only [ite_true] at hlo
+    have hu : ¬ unsupported x := fun h' => by
+      unfold unsupported at h'; rw [hj'] at h'; exact Bool.noConfusion h'.2
+    split at h
+    · rename_i h0
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      have h0' : x.dropJ.bexp = 0 := by
+        rw [← hb]; simp only [beq_iff_eq] at h0; rw [h0]; rfl
+      refine ⟨Bits.ofFields x.dropJ.sign 1 x.dropJ.frac, ?_, ⟨?_, Nat.le_refl _, by decide, by lia⟩⟩
+      · unfold reg
+        rw [operand_some x hu]
+        unfold opBits
+        simp [h0', hj']
+      · rw [decode_ofFields1 _ _ (frac_lt63 x), sgnU_eq, hlo, Nat.add_sub_cancel_left]
+    · split at h
+      · rename_i h0 h7
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+        have h : normW x = some (sgnU (hiOf x), (beU (hiOf x)).toNat, loOf x) := by
+          unfold normW
+          simp only [beq_iff_eq] at h0
+          simp [h0, h7, hj]
+        exact ⟨_, normW_spec x h⟩
+      · simp at h
+  · simp at h
+
+/-- The denormal-operand mark on a result's flags (`markDE` for operands
+that are not NaNs). -/
+@[inline] def markF (fl : Flags) : Flags :=
+  if !fl.invalid && !fl.divByZero then { fl with denormal := true } else fl
+
+/-- Mark a result when an operand was marked. -/
+@[inline] def markR (d : Bool) (r : F80 × Status) : F80 × Status :=
+  if d then (r.1, { r.2 with flags := markF r.2.flags }) else r
+
+theorem markDE_eq (d : Bool) (ops : List (Bits fmt)) (hn : ops.any Bits.isNaN = false) (fl : Flags) :
+    markDE d ops fl = if d then markF fl else fl := by
+  unfold markDE markF
+  cases d <;> simp [hn]
+
+theorem roundedUp_congr {g : Format} (q : Rat) (v : Value g) (fl fl' : Flags)
+    (h : fl.precision = fl'.precision) : roundedUp q v fl = roundedUp q v fl' := by
+  unfold roundedUp; rw [h]
+
+theorem markF_precision (fl : Flags) : (markF fl).precision = fl.precision := by
+  unfold markF; split <;> rfl
+
+theorem arith2_mark (op : Bits fmt → Bits fmt → Bits fmt × Flags) (ex : Rat → Rat → Rat)
+    (a b : Bits fmt) (da db : Bool) (ha : a.isNaN = false) (hb : b.isNaN = false) :
+    arith2 op ex (some (a, da)) (some (b, db)) =
+      markR (da || db) (arith2 op ex (some (a, false)) (some (b, false))) := by
+  unfold arith2 markR
+  have hn : [a, b].any Bits.isNaN = false := by simp [ha, hb]
+  simp only [markDE_eq _ _ hn, Bool.or_false]
+  cases da || db
+  · rfl
+  · simp only [ite_true]
+    congr 2
+    exact roundedUp_congr _ _ _ _ (markF_precision _)
+
+theorem arith_mark (op : ArithOp) (rm : RoundingMode) (a b : Bits fmt) (da db : Bool)
+    (ha : a.isNaN = false) (hb : b.isNaN = false) :
+    X87.arith op rm (some (a, da)) (some (b, db)) =
+      markR (da || db) (X87.arith op rm (some (a, false)) (some (b, false))) := by
+  cases op
+  · exact arith2_mark _ _ a b da db ha hb
+  · exact arith2_mark _ _ a b da db ha hb
+  · rw [Bool.or_comm]; exact arith2_mark _ _ b a db da hb ha
+  · exact arith2_mark _ _ a b da db ha hb
+  · exact arith2_mark _ _ a b da db ha hb
+  · rw [Bool.or_comm]; exact arith2_mark _ _ b a db da hb ha
+
+theorem sqrt_mark (rm : RoundingMode) (a : Bits fmt) (d : Bool) (ha : a.isNaN = false) :
+    X87.sqrt rm (some (a, d)) = markR d (X87.sqrt rm (some (a, false))) := by
+  unfold X87.sqrt markR
+  have hn : [a].any Bits.isNaN = false := by simp [ha]
+  simp only [markDE_eq _ _ hn]
+  cases d
+  · rfl
+  · simp only [ite_true, Bool.false_eq_true, ↓reduceIte, markF_precision]
+
 /-! ## The two-operand kernels -/
 
 /-- The kernel of an arithmetic instruction on normal operands. -/
@@ -106,48 +211,53 @@ end
 /-- The fast path on two registers' words, else `slow`. -/
 @[inline] def twoW (op : ArithOp) (rm : RoundingMode) (x y : F80) (slow : Unit → F80 × Status) :
     F80 × Status :=
-  match normW x, normW y with
-  | some (s1, e1, m1), some (s2, e2, m2) =>
+  match markW x, markW y with
+  | some (s1, e1, m1, d1), some (s2, e2, m2, d2) =>
     match opW op rm s1 e1 m1 s2 e2 m2 with
-    | some r => r
+    | some r => markR (d1 || d2) r
     | none => slow ()
   | _, _ => slow ()
 
 theorem twoW_eq (op : ArithOp) (rm : RoundingMode) (x y : F80) (slow : Unit → F80 × Status)
-    (h : normW x ≠ none → normW y ≠ none →
-      slow () = X87.arith op rm (some (x.dropJ, false)) (some (y.dropJ, false))) :
+    (h : slow () = X87.arith op rm (reg x) (reg y)) :
     twoW op rm x y slow = slow () := by
   unfold twoW
   split
-  · rename_i s1 e1 m1 s2 e2 m2 hx hy
+  · rename_i s1 e1 m1 d1 s2 e2 m2 d2 hx hy
     split
     · rename_i r hr
-      rw [h (by simp [hx]) (by simp [hy])]
-      exact opW_spec op rm (normW_spec x hx).2 (normW_spec y hy).2 r hr
+      rw [h]
+      obtain ⟨a, ra, na⟩ := markW_spec x hx
+      obtain ⟨b, rb, nb⟩ := markW_spec y hy
+      rw [ra, rb, arith_mark op rm a b d1 d2 na.isNaN nb.isNaN, opW_spec op rm na nb r hr]
     · rfl
   · rfl
 
-/-- The square root of a positive normal register, else `slow`. -/
+/-- The square root of a positive normal or pseudo-denormal register,
+else `slow`. -/
 @[inline] def oneW (rm : RoundingMode) (x : F80) (slow : Unit → F80 × Status) : F80 × Status :=
-  match normW x with
-  | some (false, e, m) =>
+  match markW x with
+  | some (false, e, m, d) =>
     match sqrtW rm e m with
-    | some r => r
+    | some r => markR d r
     | none => slow ()
   | _ => slow ()
 
 theorem oneW_eq (rm : RoundingMode) (x : F80) (slow : Unit → F80 × Status)
-    (h : normW x ≠ none → slow () = X87.sqrt rm (some (x.dropJ, false))) :
+    (h : slow () = X87.sqrt rm (reg x)) :
     oneW rm x slow = slow () := by
   unfold oneW
   split
-  · rename_i e m hx
+  · rename_i e m d hx
     split
     · rename_i r hr
-      rw [h (by simp [hx])]
-      exact sqrtW_spec rm (normW_spec x hx).2 r hr
+      rw [h]
+      obtain ⟨a, ra, na⟩ := markW_spec x hx
+      rw [ra, sqrt_mark rm a d na.isNaN, sqrtW_spec rm na r hr]
     · rfl
   · rfl
+
+theorem reg_ofCanon (b : Bits fmt) : reg (ofCanon b) = some (b, false) := XBits.operand_ofCanon b
 
 /-! ## The operations on operands -/
 
@@ -163,7 +273,7 @@ theorem opB_eq (op : ArithOp) (rm : RoundingMode) (x y : Operand) :
     opB op rm x y = X87.arith op rm x y := by
   unfold opB
   split
-  · exact twoW_eq _ _ _ _ _ (fun _ _ => by simp only [dropJ_ofCanon])
+  · exact twoW_eq _ _ _ _ _ (by rw [reg_ofCanon, reg_ofCanon])
   · rfl
 
 def add (rm : RoundingMode) (x y : Operand) : F80 × Status := opB .add rm x y
@@ -188,7 +298,7 @@ def sqrt (rm : RoundingMode) (x : Operand) : F80 × Status :=
 theorem sqrt_eq (rm : RoundingMode) (x : Operand) : sqrt rm x = X87.sqrt rm x := by
   unfold sqrt
   split
-  · exact oneW_eq _ _ _ (fun _ => by simp only [dropJ_ofCanon])
+  · exact oneW_eq _ _ _ (by rw [reg_ofCanon])
   · rfl
 
 /-! ## The encoded forms -/
@@ -199,20 +309,13 @@ def arithReg (op : ArithOp) (rm : RoundingMode) (dst src : F80) : F80 × Status 
 theorem arithReg_eq (op : ArithOp) (rm : RoundingMode) (dst src : F80) :
     arithReg op rm dst src = X87.arithReg op rm dst src := by
   unfold arithReg
-  refine twoW_eq _ _ _ _ _ (fun hx hy => ?_)
-  obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
-  obtain ⟨⟨s2, e2, m2⟩, h2⟩ := Option.ne_none_iff_exists'.1 hy
-  show X87.arith op rm (reg dst) (reg src) = _
-  rw [(normW_spec dst h1).1, (normW_spec src h2).1]
+  exact twoW_eq _ _ _ _ _ rfl
 
 def fsqrt (rm : RoundingMode) (x : F80) : F80 × Status := oneW rm x (fun _ => X87.fsqrt rm x)
 
 theorem fsqrt_eq (rm : RoundingMode) (x : F80) : fsqrt rm x = X87.fsqrt rm x := by
   unfold fsqrt
-  refine oneW_eq _ _ _ (fun hx => ?_)
-  obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
-  show X87.sqrt rm (reg x) = _
-  rw [(normW_spec x h1).1]
+  exact oneW_eq _ _ _ rfl
 
 /-! ### Memory operands -/
 
@@ -241,6 +344,23 @@ theorem memInt_eq (w : Nat) (n : BitVec w) : memInt w n = some ((Fast.fild w n).
   unfold memInt
   rw [Fast.fild_eq, Ref.fild_eq]
   simp only [X87.fild, X87.ofInt, dropJ_ofCanon]
+
+theorem reg_fld32 (m : BitVec 32) (h0 : Bits.bexp (f := Format.binary32) m ≠ 0)
+    (h1 : Bits.bexp (f := Format.binary32) m ≠ 255) : reg (Fast.fld32 m).1 = mem32 m := by
+  rw [mem32_normal m h0 h1, Fast.fld32_eq, Ref.fld32_eq]
+  simp only [X87.fld32, fldFrom, dropJ_ofCanon]
+  exact reg_ofCanon _
+
+theorem reg_fld64 (m : BitVec 64) (h0 : Bits.bexp (f := Format.binary64) m ≠ 0)
+    (h1 : Bits.bexp (f := Format.binary64) m ≠ 2047) : reg (Fast.fld64 m).1 = mem64 m := by
+  rw [mem64_normal m h0 h1, Fast.fld64_eq, Ref.fld64_eq]
+  simp only [X87.fld64, fldFrom, dropJ_ofCanon]
+  exact reg_ofCanon _
+
+theorem reg_fild (w : Nat) (n : BitVec w) : reg (Fast.fild w n).1 = memInt w n := by
+  rw [memInt_eq, Fast.fild_eq, Ref.fild_eq]
+  simp only [X87.fild, X87.ofInt, dropJ_ofCanon]
+  exact reg_ofCanon _
 
 /-- The biased exponent of a binary64 memory operand, as word operations. -/
 @[inline] def bexp64W (m : BitVec 64) : UInt64 := (u64Of m.toNat >>> 52) &&& 0x7FF
@@ -292,10 +412,9 @@ theorem arithM32_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 3
   split
   · rename_i hc
     replace hc := bexp32W_ne m hc
-    refine twoW_eq _ _ _ _ _ (fun hx _ => ?_)
-    obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
+    refine twoW_eq _ _ _ _ _ ?_
     show X87.arith op rm (reg st0) (mem32 m) = _
-    rw [(normW_spec st0 h1).1, mem32_normal m hc.1 hc.2]
+    rw [reg_fld32 m hc.1 hc.2]
   · rfl
 
 def arithM64 (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) : F80 × Status :=
@@ -311,10 +430,9 @@ theorem arithM64_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 6
   split
   · rename_i hc
     replace hc := bexp64W_ne m hc
-    refine twoW_eq _ _ _ _ _ (fun hx _ => ?_)
-    obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
+    refine twoW_eq _ _ _ _ _ ?_
     show X87.arith op rm (reg st0) (mem64 m) = _
-    rw [(normW_spec st0 h1).1, mem64_normal m hc.1 hc.2]
+    rw [reg_fld64 m hc.1 hc.2]
   · rfl
 
 def arithInt (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
@@ -324,10 +442,9 @@ def arithInt (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVe
 theorem arithInt_eq (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
     arithInt op rm w st0 n = X87.arithInt op rm w st0 n := by
   unfold arithInt
-  refine twoW_eq _ _ _ _ _ (fun hx _ => ?_)
-  obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
+  refine twoW_eq _ _ _ _ _ ?_
   show X87.arith op rm (reg st0) (memInt w n) = _
-  rw [(normW_spec st0 h1).1, memInt_eq]
+  rw [reg_fild]
 
 end Fast
 end X87
