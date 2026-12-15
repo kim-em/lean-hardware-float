@@ -337,6 +337,16 @@ def main (args0 : List String) : IO UInt32 := do
       let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
     benchR "api C float toUInt64AnnexF" n i32 fun a _ _ =>
       let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+    -- in-range operands with fractional parts (truncation and the precision flag):
+    -- positive, unbiased exponent in [-1, 51] (binary64) or [-1, 22] (binary32)
+    let inU64 := i64.map fun (a, b, c) =>
+      (((1022 + a % 53) <<< 52) ||| (b &&& 0xFFFFFFFFFFFFF), b, c)
+    let inU32 := i32.map fun (a, b, c) =>
+      (((126 + a % 24) <<< 23) ||| (b &&& 0x7FFFFF), b, c)
+    benchR "api C double toUInt64AnnexF in range" n inU64 fun a _ _ =>
+      let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+    benchR "api C float toUInt64AnnexF in range" n inU32 fun a _ _ =>
+      let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
     benchR "api C float fmin" n i32 fun a b _ => (C.Single.fmin a.toUInt32.toBitVec b.toUInt32.toBitVec).toNat.toUInt64
     benchR "api C float fpclassify" n i32 fun a _ _ => catN (C.Single.fpclassify a.toUInt32.toBitVec)
     -- the MXCSR environment (X86Float/APIEnv.lean)
