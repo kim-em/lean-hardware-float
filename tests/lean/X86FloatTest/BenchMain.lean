@@ -191,7 +191,9 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
     | none => 0xFFFF
   let b64 : Array (BitVec 64) := i64.map (·.1.toBitVec)
   let b32 : Array (BitVec 32) := i32.map (·.1.toUInt32.toBitVec)
-  let u80 (x : X87.F80) : UInt64 := x.toNat.toUInt64
+  -- the checksum reads the low word as the fast operations do (`Nat.toUInt64`
+  -- of a big number computes a remainder in a fresh number: 60 ns a call)
+  let u80 (x : X87.F80) : UInt64 := X87.Fast.loOf x
   let rm := RoundingMode.nearestEven
   benchX "x87 fld32" n b32 fun a => let r := X87.fld32 a; u80 r.1 ^^^ stN r.2
   benchX "x87 fld64" n b64 fun a => let r := X87.fld64 a; u80 r.1 ^^^ stN r.2
@@ -226,7 +228,9 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 fmul rn" n pairs fun (x, y) => let r := X87.arithReg .mul rm x y; u80 r.1 ^^^ stN r.2
   benchX "x87 fdiv rn" n pairs fun (x, y) => let r := X87.arithReg .div rm x y; u80 r.1 ^^^ stN r.2
   benchX "x87 fsqrt rn" n pos fun x => let r := X87.fsqrt rm x; u80 r.1 ^^^ stN r.2
-  benchX "x87 fadd m64 rn" n (wide.zip b64) fun (x, m) => let r := X87.arithM64 .add rm x m; u80 r.1 ^^^ stN r.2
+  -- normal binary64 operands: the stores of the second operands
+  let n64 : Array (BitVec 64) := w2.map fun x => (X87.fst64 rm x).1
+  benchX "x87 fadd m64 rn" n (wide.zip n64) fun (x, m) => let r := X87.arithM64 .add rm x m; u80 r.1 ^^^ stN r.2
   benchX "x87 fma rn" n triples fun ((x, y), z) => let r := X87.fma rm x y z; u80 r.1 ^^^ stN r.2
   benchX "x87 fcom" n pairs fun (x, y) => let r := X87.fcom x y; (if r.codes == some (false, false, true) then 1 else 0) ^^^ stN r.status
   -- the reference on the same inputs, for comparison
@@ -235,10 +239,30 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 ref toInt128?" (n / 20) ints128 fun x => b128 (X87.Ref.toInt128? x)
   benchX "x87 ref fld64" (n / 20) b64 fun a => let r := X87.Ref.fld64 a; u80 r.1 ^^^ stN r.2
 
+/-- The x87 operations with a hard throughput target (PLAN.md): the fast
+path on normal registers. -/
+def x87Floor : List String :=
+  ["x87 fadd rn", "x87 fmul rn", "x87 fdiv rn", "x87 fsqrt rn", "x87 fma rn"]
+
+/-- `--floor <ops/s>`: each of `x87Floor` must reach `floor` ops/s. -/
+def checkFloor (floor : Nat) : IO UInt32 := do
+  let rs ← results.get
+  let mut bad := 0
+  for nm in x87Floor do
+    match rs.find? (·.1 == nm) with
+    | none => IO.println s!"MISSING {nm}: not measured"; bad := bad + 1
+    | some (_, r) =>
+      if r < floor.toFloat then
+        IO.println s!"BELOW FLOOR {nm}: {r.round} ops/s < {floor}"; bad := bad + 1
+      else IO.println s!"ok {nm}: {r.round} ops/s (floor {floor})"
+  IO.println s!"x87 floor check: {bad} failures"
+  return if bad == 0 then 0 else 1
+
 def main (args0 : List String) : IO UInt32 := do
-  let (check, args) := match args0 with
-    | "--check" :: p :: rest => (some p, rest)
-    | a => (none, a)
+  let (check, floor, args) := match args0 with
+    | "--check" :: p :: rest => (some p, none, rest)
+    | "--floor" :: f :: rest => (none, some f, rest)
+    | a => (none, none, a)
   let n := (args.head? >>= String.toNat?).getD 200000
   let finite (w : Nat) (x : UInt64) : Bool :=
     let e := if w == 64 then (x >>> 52) &&& 0x7FF else (x >>> 23) &&& 0xFF
@@ -464,6 +488,10 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "direct U f64 fma" n i64 fun a b c => (Fast.fmaU B64 Fast.C64 rm a b c).1
     benchR "direct BV f64 fma" n i64 fun a b c =>
       (Fast.F64.fmaWith rm a.toBitVec b.toBitVec c.toBitVec).1.toNat.toUInt64
-  match check with
-  | some p => checkBaseline p
-  | none => return 0
+  match check, floor with
+  | some p, _ => checkBaseline p
+  | none, some f =>
+    match f.toNat? with
+    | some f => checkFloor f
+    | none => IO.eprintln s!"bad floor {f}"; return 3
+  | none, none => return 0

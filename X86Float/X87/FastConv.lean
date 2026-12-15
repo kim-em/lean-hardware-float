@@ -247,20 +247,21 @@ theorem fldFin_eq {src : Format} (hs : Good src) (a : Bits src)
 
 /-- `fld m32fp`: the fast path for finite sources, the reference otherwise. -/
 @[inline] def fld32 (a : BitVec 32) : F80 × Status :=
-  let ua := a.toNat.toUInt64
+  let ua := u64Of a.toNat
   if bexpU (Consts.of Format.binary32) ua != (Consts.of Format.binary32).maxBE then
     fldFin (Consts.of Format.binary32) ua
   else Ref.fld32 a
 
 /-- `fld m64fp`: the fast path for finite sources, the reference otherwise. -/
 @[inline] def fld64 (a : BitVec 64) : F80 × Status :=
-  let ua := a.toNat.toUInt64
+  let ua := u64Of a.toNat
   if bexpU (Consts.of Format.binary64) ua != (Consts.of Format.binary64).maxBE then
     fldFin (Consts.of Format.binary64) ua
   else Ref.fld64 a
 
 theorem fld32_eq (a : BitVec 32) : fld32 a = Ref.fld32 a := by
   unfold fld32
+  rw [u64Of_eq]
   dsimp only
   split
   · exact fldFin_eq (src := Format.binary32) good_binary32 a (by assumption)
@@ -268,6 +269,7 @@ theorem fld32_eq (a : BitVec 32) : fld32 a = Ref.fld32 a := by
 
 theorem fld64_eq (a : BitVec 64) : fld64 a = Ref.fld64 a := by
   unfold fld64
+  rw [u64Of_eq]
   dsimp only
   split
   · exact fldFin_eq (src := Format.binary64) good_binary64 a (by assumption)

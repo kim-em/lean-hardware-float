@@ -210,6 +210,10 @@ jobs:
         run: |
           lake build bench
           .lake/build/bin/bench --check tests/bench-baseline.txt 1000000 api
+      # PLAN.md's 10^6 ops/s for the x87 fast arithmetic (add, mul, div, sqrt,
+      # fma on normal registers), its own group apart from the api baseline
+      - name: x87 arithmetic throughput floor
+        run: .lake/build/bin/bench --floor 1000000 1000000 x87
       # PLAN.md's 1 ms per call, with a 2x margin for runner noise here (the
       # nightly benchmark job enforces 1 ms); tests/lit-bench-baseline.txt.
       - name: Literal conversion and printing time against the stored baseline

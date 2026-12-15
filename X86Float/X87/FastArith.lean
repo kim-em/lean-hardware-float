@@ -242,8 +242,45 @@ theorem memInt_eq (w : Nat) (n : BitVec w) : memInt w n = some ((Fast.fild w n).
   rw [Fast.fild_eq, Ref.fild_eq]
   simp only [X87.fild, X87.ofInt, dropJ_ofCanon]
 
+/-- The biased exponent of a binary64 memory operand, as word operations. -/
+@[inline] def bexp64W (m : BitVec 64) : UInt64 := (u64Of m.toNat >>> 52) &&& 0x7FF
+/-- The biased exponent of a binary32 memory operand, as word operations. -/
+@[inline] def bexp32W (m : BitVec 32) : UInt64 := (u64Of m.toNat >>> 23) &&& 0xFF
+
+theorem bexp64W_toNat (m : BitVec 64) : (bexp64W m).toNat = Bits.bexp (f := Format.binary64) m := by
+  unfold bexp64W Bits.bexp
+  have hm := m.isLt
+  rw [UInt64.toNat_and, UInt64.toNat_shiftRight, u64Of_toNat, Nat.mod_eq_of_lt hm,
+    show (0x7FF : UInt64).toNat = 2 ^ 11 - 1 by rfl, Nat.and_two_pow_sub_one_eq_mod,
+    show (52 : UInt64).toNat % 64 = 52 by rfl, Nat.shiftRight_eq_div_pow]
+  rfl
+
+theorem bexp32W_toNat (m : BitVec 32) : (bexp32W m).toNat = Bits.bexp (f := Format.binary32) m := by
+  unfold bexp32W Bits.bexp
+  have hm : m.toNat < 2 ^ 64 := Nat.lt_trans m.isLt (by decide)
+  rw [UInt64.toNat_and, UInt64.toNat_shiftRight, u64Of_toNat, Nat.mod_eq_of_lt hm,
+    show (0xFF : UInt64).toNat = 2 ^ 8 - 1 by rfl, Nat.and_two_pow_sub_one_eq_mod,
+    show (23 : UInt64).toNat % 64 = 23 by rfl, Nat.shiftRight_eq_div_pow]
+  rfl
+
+theorem bexp64W_ne (m : BitVec 64) (h : (bexp64W m != 0 && bexp64W m != 2047) = true) :
+    Bits.bexp (f := Format.binary64) m ≠ 0 ∧ Bits.bexp (f := Format.binary64) m ≠ 2047 := by
+  rw [← bexp64W_toNat]
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at h
+  constructor <;> intro e
+  · exact h.1 (UInt64.toNat_inj.1 e)
+  · exact h.2 (UInt64.toNat_inj.1 e)
+
+theorem bexp32W_ne (m : BitVec 32) (h : (bexp32W m != 0 && bexp32W m != 255) = true) :
+    Bits.bexp (f := Format.binary32) m ≠ 0 ∧ Bits.bexp (f := Format.binary32) m ≠ 255 := by
+  rw [← bexp32W_toNat]
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at h
+  constructor <;> intro e
+  · exact h.1 (UInt64.toNat_inj.1 e)
+  · exact h.2 (UInt64.toNat_inj.1 e)
+
 def arithM32 (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) : F80 × Status :=
-  let be := Bits.bexp (f := Format.binary32) m
+  let be := bexp32W m
   if be != 0 && be != 255 then
     twoW op rm st0 (Fast.fld32 m).1 (fun _ => X87.arithM32 op rm st0 m)
   else X87.arithM32 op rm st0 m
@@ -254,7 +291,7 @@ theorem arithM32_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 3
   simp only
   split
   · rename_i hc
-    simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hc
+    replace hc := bexp32W_ne m hc
     refine twoW_eq _ _ _ _ _ (fun hx _ => ?_)
     obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
     show X87.arith op rm (reg st0) (mem32 m) = _
@@ -262,7 +299,7 @@ theorem arithM32_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 3
   · rfl
 
 def arithM64 (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) : F80 × Status :=
-  let be := Bits.bexp (f := Format.binary64) m
+  let be := bexp64W m
   if be != 0 && be != 2047 then
     twoW op rm st0 (Fast.fld64 m).1 (fun _ => X87.arithM64 op rm st0 m)
   else X87.arithM64 op rm st0 m
@@ -273,7 +310,7 @@ theorem arithM64_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 6
   simp only
   split
   · rename_i hc
-    simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hc
+    replace hc := bexp64W_ne m hc
     refine twoW_eq _ _ _ _ _ (fun hx _ => ?_)
     obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
     show X87.arith op rm (reg st0) (mem64 m) = _

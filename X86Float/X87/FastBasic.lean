@@ -37,8 +37,26 @@ namespace Fast
 /-- The upper 16 bits: the sign and the biased exponent. -/
 @[inline] def hiOf (x : F80) : UInt16 := (x.toNat >>> 64).toUInt16
 
+/-- `n mod 2^64`.  On a 64-bit platform `Nat.toUSize` reads the low limb of a
+big number directly, where `Nat.toUInt64` computes the remainder in a fresh
+number. -/
+@[inline] def u64Of (n : Nat) : UInt64 :=
+  if System.Platform.numBits = 64 then n.toUSize.toUInt64 else n.toUInt64
+
+theorem u64Of_toNat (n : Nat) : (u64Of n).toNat = n % 2 ^ 64 := by
+  unfold u64Of
+  split
+  · rename_i h
+    rw [USize.toNat_toUInt64, Nat.toUSize]
+    simp [h]
+  · simp
+
+theorem u64Of_eq (n : Nat) : u64Of n = n.toUInt64 := by
+  apply UInt64.toNat_inj.1
+  rw [u64Of_toNat]; simp
+
 /-- The lower 64 bits: the significand, with the integer bit. -/
-@[inline] def loOf (x : F80) : UInt64 := x.toNat.toUInt64
+@[inline] def loOf (x : F80) : UInt64 := u64Of x.toNat
 
 theorem mk_lt (hi : UInt16) (lo : UInt64) : hi.toNat * 2 ^ 64 + lo.toNat < 2 ^ (fmt.width + 1) := by
   have h1 := hi.toNat_lt
@@ -47,9 +65,41 @@ theorem mk_lt (hi : UInt16) (lo : UInt64) : hi.toNat * 2 ^ 64 + lo.toNat < 2 ^ (
   show _ < 2 ^ 80
   lia
 
+/-- `i · 2^64 + 2^63` for every upper word `i`, built by the compiler on first
+use (a closed term of a function that is not inlined, so it is built once).
+Its entries are computed from small numbers only: a big literal there would
+be a lazily initialised constant inside the table's own lazy
+initialisation. -/
+@[noinline] def hiTable (_ : Unit) : Array Nat := Array.ofFn (n := 65536) fun i => (i.val * 2 + 1) <<< 63
+
+theorem hiTable_size : (hiTable ()).size = 65536 := by simp [hiTable]
+
+/-- `hi · 2^64 + lo`.  With `J` set (every normal result) it is one
+addition of a small number to the table entry of `hi`: a single big-number
+allocation per result, where the sum `hi · 2^64 + lo` makes three. -/
+@[inline] def mkNat (hi : UInt16) (lo : UInt64) : Nat :=
+  if h : 0x8000000000000000 ≤ lo then
+    (hiTable ())[hi.toNat]'(by rw [hiTable_size]; exact hi.toNat_lt) +
+      (lo &&& 0x7FFFFFFFFFFFFFFF).toNat
+  else hi.toNat * 2 ^ 64 + lo.toNat
+
+theorem mkNat_eq (hi : UInt16) (lo : UInt64) : mkNat hi lo = hi.toNat * 2 ^ 64 + lo.toNat := by
+  unfold mkNat
+  split
+  · rename_i h
+    simp only [hiTable]
+    rw [Array.getElem_ofFn, UInt64.toNat_and, Nat.shiftLeft_eq]
+    have h1 : 2 ^ 63 ≤ lo.toNat := by simpa [UInt64.le_iff_toNat_le] using h
+    have h2 := lo.toNat_lt
+    have e : lo.toNat &&& (0x7FFFFFFFFFFFFFFF : UInt64).toNat = lo.toNat % 2 ^ 63 := by
+      rw [show (0x7FFFFFFFFFFFFFFF : UInt64).toNat = 2 ^ 63 - 1 by rfl, Nat.and_two_pow_sub_one_eq_mod]
+    rw [e, Nat.mod_eq_sub_mod h1, Nat.mod_eq_of_lt (by lia)]
+    lia
+  · rfl
+
 /-- The encoding with upper word `hi` and lower word `lo`. -/
 @[inline] def mk (hi : UInt16) (lo : UInt64) : F80 :=
-  BitVec.ofNatLT (hi.toNat * 2 ^ 64 + lo.toNat) (mk_lt hi lo)
+  BitVec.ofNatLT (mkNat hi lo) (mkNat_eq hi lo ▸ mk_lt hi lo)
 
 theorem toNat_lt (x : F80) : x.toNat < 2 ^ 80 := x.isLt
 
@@ -62,10 +112,10 @@ theorem hiOf_toNat (x : F80) : (hiOf x).toNat = x.toNat / 2 ^ 64 := by
   simp only [Nat.toUInt16]
   exact Nat.mod_eq_of_lt this
 
-theorem loOf_toNat (x : F80) : (loOf x).toNat = x.toNat % 2 ^ 64 := by
-  simp [loOf]
+theorem loOf_toNat (x : F80) : (loOf x).toNat = x.toNat % 2 ^ 64 := u64Of_toNat _
 
-theorem mk_toNat (hi : UInt16) (lo : UInt64) : (mk hi lo).toNat = hi.toNat * 2 ^ 64 + lo.toNat := rfl
+theorem mk_toNat (hi : UInt16) (lo : UInt64) : (mk hi lo).toNat = hi.toNat * 2 ^ 64 + lo.toNat :=
+  mkNat_eq hi lo
 
 theorem hiOf_lt (x : F80) : (hiOf x).toNat < 2 ^ 16 := (hiOf x).toNat_lt
 theorem loOf_lt (x : F80) : (loOf x).toNat < 2 ^ 64 := (loOf x).toNat_lt

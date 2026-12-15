@@ -177,7 +177,7 @@ theorem fucomi_eq (st0 sti : F80) : fucomi st0 sti = X87.fucomi st0 sti := by
   unfold fucomi X87.fucomi; rw [cmpRegW_eq false _ _ _ (compare_regs false st0 sti)]
 
 def fcomM32 (st0 : F80) (m : BitVec 32) : CmpOutcome :=
-  let be := Bits.bexp (f := Format.binary32) m
+  let be := bexp32W m
   if be != 0 && be != 255 then
     cmpOutcome cmpCodes (cmpRegW st0 (Fast.fld32 m).1 (fun _ => X87.compare true (reg st0) (mem32 m)))
   else X87.fcomM32 st0 m
@@ -187,7 +187,7 @@ theorem fcomM32_eq (st0 : F80) (m : BitVec 32) : fcomM32 st0 m = X87.fcomM32 st0
   simp only
   split
   · rename_i hc
-    simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hc
+    replace hc := bexp32W_ne m hc
     unfold X87.fcomM32
     rw [cmpRegW_eq true _ _ _ (fun hx _ => by
       obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
@@ -195,7 +195,7 @@ theorem fcomM32_eq (st0 : F80) (m : BitVec 32) : fcomM32 st0 m = X87.fcomM32 st0
   · rfl
 
 def fcomM64 (st0 : F80) (m : BitVec 64) : CmpOutcome :=
-  let be := Bits.bexp (f := Format.binary64) m
+  let be := bexp64W m
   if be != 0 && be != 2047 then
     cmpOutcome cmpCodes (cmpRegW st0 (Fast.fld64 m).1 (fun _ => X87.compare true (reg st0) (mem64 m)))
   else X87.fcomM64 st0 m
@@ -205,7 +205,7 @@ theorem fcomM64_eq (st0 : F80) (m : BitVec 64) : fcomM64 st0 m = X87.fcomM64 st0
   simp only
   split
   · rename_i hc
-    simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hc
+    replace hc := bexp64W_ne m hc
     unfold X87.fcomM64
     rw [cmpRegW_eq true _ _ _ (fun hx _ => by
       obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
