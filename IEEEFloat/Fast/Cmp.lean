@@ -14,8 +14,9 @@ public import IEEEFloat.Fast.RoundP
 
 On non-NaN encodings the numerical order is the order of the sign-magnitude
 integers `±(bexp · 2^fb + frac)` (both zeros map to `0`, infinities to
-`±(maxBExp · 2^fb)`).  `cmpU` compares these keys; `cmpU_eq` proves it
-equal to `Ref.cmp`.
+`±(maxBExp · 2^fb)`).  `cmpKeyB` compares these keys in any format
+(`cmpKeyB_eq`); `cmpU` compares them on `UInt64` words, and `cmpU_eq` proves
+it equal to `Ref.cmp`.
 -/
 
 namespace IEEEFloat
@@ -219,11 +220,22 @@ theorem cmpU_cmpK (hf : Good f) (ua ub : UInt64) :
     apply propext; lia
   simp only [e1, e2]
 
-theorem cmpU_eq (hf : Good f) (a b : Bits f) :
-    cmpU (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64 = Ref.cmp f a b := by
-  rw [cmpU_cmpK hf]
-  unfold cmpK Ref.cmp
-  rw [isNaNU_eq hf, isNaNU_eq hf, keyU_eq hf, keyU_eq hf]
+/-- The sign-magnitude key of an encoding, in any format. -/
+def keyB (a : Bits f) : Int :=
+  if a.sign then -((a.bexp * 2 ^ f.fracBits + a.frac : Nat) : Int)
+  else ((a.bexp * 2 ^ f.fracBits + a.frac : Nat) : Int)
+
+/-- The comparison on the keys of the encodings, in any format. -/
+def cmpKeyB (a b : Bits f) : Spec.Cmp :=
+  if a.isNaN || b.isNaN then .unordered else
+  let ka := keyB a
+  let kb := keyB b
+  if ka < kb then .lt else if kb < ka then .gt else .eq
+
+/-- The key comparison is `Ref.cmp`, in any format with at least two
+exponent bits. -/
+theorem cmpKeyB_eq (he : 2 ≤ f.e) (a b : Bits f) : cmpKeyB a b = Ref.cmp f a b := by
+  unfold cmpKeyB keyB Ref.cmp
   simp only [Bits.isNaN]
   by_cases hn : ((decode a).isNaN || (decode b).isNaN) = true
   · simp only [hn, ite_true]
@@ -251,7 +263,7 @@ theorem cmpU_eq (hf : Good f) (a b : Bits f) :
   · -- both infinite
     rw [ha3, hb3, ha1, ha2, hb1, hb2]
     have : 0 < f.maxBExp * 2 ^ f.fracBits := by
-      have := hf.e2
+      have := he
       have : 2 ^ 1 ≤ 2 ^ f.e := Nat.pow_le_pow_right (by decide) (by lia)
       unfold Format.maxBExp; exact Nat.mul_pos (by lia) (Nat.two_pow_pos _)
     simp only [Value.isInf, Nat.add_zero]
@@ -347,6 +359,13 @@ theorem cmpU_eq (hf : Good f) (a b : Bits f) :
         (if b.sign then -((b.bexp * 2 ^ f.fracBits + b.frac : Nat) : Int) else ((b.bexp * 2 ^ f.fracBits + b.frac : Nat) : Int)) < (if a.sign then -((a.bexp * 2 ^ f.fracBits + a.frac : Nat) : Int) else ((a.bexp * 2 ^ f.fracBits + a.frac : Nat) : Int)) := by
       rw [← L, e1, e2]; exact sc'
     simp only [hlt, hgt]
+
+theorem cmpU_eq (hf : Good f) (a b : Bits f) :
+    cmpU (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64 = Ref.cmp f a b := by
+  rw [cmpU_cmpK hf, ← cmpKeyB_eq hf.e2]
+  unfold cmpK cmpKeyB
+  rw [isNaNU_eq hf, isNaNU_eq hf, keyU_eq hf, keyU_eq hf]
+  rfl
 
 
 

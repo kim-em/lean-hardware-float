@@ -6,6 +6,7 @@ module
 
 public import X86Float.C
 public import X86Float.Consumer.X87
+public import IEEEFloat.Fast.Cmp
 
 open IEEEFloat
 
@@ -403,6 +404,181 @@ def toInt64AnnexFFast (x : T) : BitVec 64 × Flags := valFlags (fisttp 64 x)
   rw [toInt32AnnexF_eq_fisttp, show toInt32AnnexFFast x = valFlags (fisttp 32 x) from rfl, valFlags_eq]
 @[csimp] theorem toInt64AnnexF_eq_fast : @toInt64AnnexF = @toInt64AnnexFFast := funext fun x => by
   rw [toInt64AnnexF_eq_fisttp, show toInt64AnnexFFast x = valFlags (fisttp 64 x) from rfl, valFlags_eq]
+
+/-! ## The unsigned Annex F conversions and `fminl`/`fmaxl`, compiled
+
+`C.toUIntAnnexF` and `C.fmin`/`C.fmax` have no instruction; these hooks
+compile them as integer kernels on the words (the conversion) and on the
+encodings' sign-magnitude keys (the comparison in `fminl`/`fmaxl`). -/
+
+section
+open X87.Fast IEEEFloat.Fast
+
+/-- `C.toUIntAnnexF` of a supported finite operand `(-1)^neg · lo · 2^q`. -/
+def toUIntAnnexFFin (w : Nat) (neg : Bool) (lo : UInt64) (q : Int) : BitVec w × Flags :=
+  if lo == 0 then (BitVec.ofNat w 0, {})
+  else match toIntMag .towardZero neg lo q with
+    | none => (BitVec.allOnes w, { invalid := true })
+    | some (t, inex, _) =>
+      if t ≤ toIntLim false w neg then (BitVec.ofNat w t.toNat, { precision := inex })
+      else (BitVec.allOnes w, { invalid := true })
+
+/-- `toUIntAnnexFOp w x.operand` on the words, for `1 ≤ w ≤ 64`. -/
+@[inline] def toUIntAnnexFWord (w : Nat) (x : T) : BitVec w × Flags :=
+  let hi := hiOf x
+  let lo := loOf x
+  let be := beU hi
+  if be != 0 && !jU lo then (BitVec.allOnes w, { invalid := true })
+  else if be == 0x7FFF then (BitVec.allOnes w, { invalid := true })
+  else toUIntAnnexFFin w (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
+
+theorem precision_isIntI (v : Value X87.fmt) :
+    ((((IEEEFloat.Ref.roundIntI X87.fmt .towardZero v : Int) : Rat)) != v.rat) =
+      !IEEEFloat.Ref.isIntI X87.fmt v := by
+  have := IEEEFloat.Ref.isIntI_iff X87.fmt .towardZero v
+  cases h : IEEEFloat.Ref.isIntI X87.fmt v <;> simp_all
+
+theorem toUIntAnnexFFin_eq (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (b : Bits X87.fmt)
+    (s : Bool) (be fr : Nat) (lo : UInt64) (q : Int) (hd : decode b = .finite s be fr)
+    (hsig : (Value.finite s be fr : Value X87.fmt).sig = lo.toNat)
+    (hq : (Value.finite s be fr : Value X87.fmt).qexp = q) :
+    toUIntAnnexFFin w s lo q = C.toUIntAnnexF w b := by
+  unfold C.toUIntAnnexF
+  rw [← Spec.toIntRound?_towardZero, ← IEEEFloat.Ref.toIntRoundI?_eq]
+  unfold IEEEFloat.Ref.toIntRoundI?
+  rw [hd]
+  simp only
+  have hP := precision_isIntI (Value.finite s be fr)
+  rw [X87.Fast.roundIntI_fin, isIntI_fin, hsig, hq] at hP
+  rw [X87.Fast.roundIntI_fin, hsig, hq]
+  have hlim := toIntLim_toNat false w s h1 h2
+  have hrg := toInt_range_iff false w s
+  simp only [Bool.cond_false, Bool.false_eq_true, ite_false] at hrg hlim
+  unfold toUIntAnnexFFin
+  by_cases h0 : lo.toNat = 0
+  · rw [ite_eq_left (by rw [beq_zero, h0]; rfl), h0, magRef_zero]
+    have hin := (hrg 0 h1).2 (Nat.zero_le _)
+    have e0 : (if s then -((0 : Nat) : Int) else ((0 : Nat) : Int)) = 0 := by cases s <;> rfl
+    rw [h0, magRef_zero, e0] at hP
+    rw [e0] at hin ⊢
+    rw [ite_eq_left hin]
+    simp only
+    rw [hP]
+    have hz : (IEEEFloat.Ref.scale 0 1 q).1 % (IEEEFloat.Ref.scale 0 1 q).2 = 0 := by unfold IEEEFloat.Ref.scale; split <;> simp
+    simp only [hz, beq_self_eq_true, Bool.not_true]
+    rfl
+  rw [ite_eq_right (by rw [beq_zero]; simpa using h0)]
+  have hspec := toIntMag_spec .towardZero s lo q (Nat.pos_of_ne_zero h0)
+  revert hspec
+  cases toIntMag .towardZero s lo q with
+  | none =>
+    intro hspec
+    simp only
+    rw [ite_eq_right]
+    rw [hrg _ h1]
+    have : 2 ^ w ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by lia)
+    cases s <;> simp <;> lia
+  | some r =>
+    obtain ⟨t, inex, up⟩ := r
+    intro hspec
+    obtain ⟨ht, hinex, -⟩ := hspec
+    simp only
+    simp only [UInt64.le_iff_toNat_le]
+    rw [hlim, ht]
+    by_cases hin : magRef .towardZero s lo.toNat q ≤ (if s then 0 else 2 ^ w - 1)
+    · rw [ite_eq_left hin, ite_eq_left ((hrg _ h1).2 hin)]
+      have hinex' : (!((IEEEFloat.Ref.scale lo.toNat 1 q).1 % (IEEEFloat.Ref.scale lo.toNat 1 q).2 == 0)) = inex := by
+        rw [hinex]; rfl
+      simp only
+      rw [hP, hinex']
+      cases s <;> simp at hin ⊢ <;> simp [hin]
+    · rw [ite_eq_right hin, ite_eq_right (fun h => hin ((hrg _ h1).1 h))]
+
+theorem toUIntAnnexFOp_none (w : Nat) :
+    toUIntAnnexFOp w none = (BitVec.allOnes w, { invalid := true }) := rfl
+theorem toUIntAnnexFOp_some (w : Nat) (a : Bits X87.fmt) (d : Bool) :
+    toUIntAnnexFOp w (some (a, d)) = C.toUIntAnnexF w a := rfl
+
+/-- `C.toUIntAnnexF` of an infinity or a NaN (stated for every format, where
+the kernel need not evaluate the decoding). -/
+theorem toUIntAnnexF_of_decode {f : Format} (w : Nat) (b : Bits f) (v : Value f)
+    (hv : decode b = v) (hnf : v.isFinite = false) :
+    C.toUIntAnnexF w b = (BitVec.allOnes w, { invalid := true }) := by
+  unfold C.toUIntAnnexF Spec.toInt?
+  rw [hv]
+  cases v with
+  | finite => simp [Value.isFinite] at hnf
+  | inf => rfl
+  | nan => rfl
+
+theorem toUIntAnnexFWord_eq (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (x : T) :
+    toUIntAnnexFWord w x = toUIntAnnexFOp w x.operand := by
+  unfold toUIntAnnexFWord
+  simp only
+  by_cases hu : unsupported x
+  · rw [ite_eq_left ((unsupported_iff x).2 hu), operand_none x hu, toUIntAnnexFOp_none]
+  rw [ite_eq_right (fun h => hu ((unsupported_iff x).1 h)), operand_some x hu, toUIntAnnexFOp_some]
+  by_cases hmx : x.dropJ.bexp = 32767
+  · rw [ite_eq_left (by rw [beU_beq, hmx]; rfl), opBits_max x hmx]
+    have hv := decode_dropJ x
+    rw [ite_eq_left hmx] at hv
+    rw [toUIntAnnexF_of_decode w _ _ hv (by split <;> rfl)]
+  rw [ite_eq_right (by rw [beU_beq]; simpa using hmx)]
+  have hdec := decode_opBits_finite x hu hmx
+  have hsig := sig_opBits x hu hmx
+  have hq := qexp_opBits x hu hmx
+  rw [hdec] at hsig hq
+  rw [beU_toNat, sgnU_eq]
+  exact toUIntAnnexFFin_eq w h1 h2 (opBits x) _ _ _ _ _ hdec hsig hq
+
+def toUInt32AnnexFFast (x : T) : BitVec 32 × Flags := toUIntAnnexFWord 32 x
+def toUInt64AnnexFFast (x : T) : BitVec 64 × Flags := toUIntAnnexFWord 64 x
+
+@[csimp] theorem toUInt32AnnexF_eq_fast : @toUInt32AnnexF = @toUInt32AnnexFFast := funext fun x =>
+  (toUIntAnnexFWord_eq 32 (by decide) (by decide) x).symm
+@[csimp] theorem toUInt64AnnexF_eq_fast : @toUInt64AnnexF = @toUInt64AnnexFFast := funext fun x =>
+  (toUIntAnnexFWord_eq 64 (by decide) (by decide) x).symm
+
+/-- `C.fmin` with the comparison on the encodings' keys. -/
+@[inline] def fminKey (a b : Bits X87.fmt) : Bits X87.fmt :=
+  if a.isNaN && b.isNaN then Bits.quiet a
+  else if a.isNaN then b
+  else if b.isNaN then a
+  else if a.isZero && b.isZero then a ||| b
+  else if IEEEFloat.Fast.cmpKeyB a b == .gt then b else a
+
+/-- `C.fmax` with the comparison on the encodings' keys. -/
+@[inline] def fmaxKey (a b : Bits X87.fmt) : Bits X87.fmt :=
+  if a.isNaN && b.isNaN then Bits.quiet a
+  else if a.isNaN then b
+  else if b.isNaN then a
+  else if a.isZero && b.isZero then a &&& b
+  else if IEEEFloat.Fast.cmpKeyB a b == .lt then b else a
+
+theorem fminKey_eq : fminKey = IEEEFloat.C.fmin := by
+  funext a b
+  unfold fminKey IEEEFloat.C.fmin
+  rw [IEEEFloat.Fast.cmpKeyB_eq (by decide), IEEEFloat.Ref.cmp_eq_spec]
+
+theorem fmaxKey_eq : fmaxKey = IEEEFloat.C.fmax := by
+  funext a b
+  unfold fmaxKey IEEEFloat.C.fmax
+  rw [IEEEFloat.Fast.cmpKeyB_eq (by decide), IEEEFloat.Ref.cmp_eq_spec]
+
+def fminFast (x y : T) : T := liftBin fminKey x.operand y.operand
+def fmaxFast (x y : T) : T := liftBin fmaxKey x.operand y.operand
+
+@[csimp] theorem fmin_eq_fminFast : @fmin = @fminFast := by
+  funext x y
+  unfold fmin fminFast
+  rw [fminKey_eq]; rfl
+
+@[csimp] theorem fmax_eq_fmaxFast : @fmax = @fmaxFast := by
+  funext x y
+  unfold fmax fmaxFast
+  rw [fmaxKey_eq]; rfl
+
+end
 
 end LongDouble
 end C

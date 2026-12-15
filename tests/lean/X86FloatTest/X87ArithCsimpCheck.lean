@@ -71,6 +71,11 @@ The fallbacks and the inputs that reach them:
   `toInt32AnnexF`/`toInt64AnnexF`): an infinite or NaN register (all-ones
   biased exponent), or a width outside `[1, 64]`.
 
+The C view's unsigned Annex F conversions (`toUInt32AnnexF`,
+`toUInt64AnnexF`, kernel `toUIntAnnexFFin`) and `fmin`/`fmax` (kernel
+`IEEEFloat.Fast.cmpKeyB`, the comparison on the sign-magnitude keys) have
+no fallback: every input runs integer code.
+
 The roots are the operations of `X86Float/X87/Arith.lean` (through their
 hooks), the environment wrappers of `X86Float/X87/Env.lean` (`arithRegEnv`
 and the others, compiled with the hooks in scope), and the entry points of
@@ -178,7 +183,11 @@ def ldHooked : List (String × String × Name × List Name) :=
    ("toFloat", "toFloatFast", .anonymous, [x "Ref.fstTo"]),
    ("toDouble", "toDoubleFast", .anonymous, [x "Ref.fstTo"]),
    ("toInt32AnnexF", "toInt32AnnexFFast", .anonymous, [x "Ref.fist"]),
-   ("toInt64AnnexF", "toInt64AnnexFFast", .anonymous, [x "Ref.fist"])]
+   ("toInt64AnnexF", "toInt64AnnexFFast", .anonymous, [x "Ref.fist"]),
+   ("toUInt32AnnexF", "toUInt32AnnexFFast", ld "toUIntAnnexFFin", []),
+   ("toUInt64AnnexF", "toUInt64AnnexFFast", ld "toUIntAnnexFFin", []),
+   ("fmin", "fminFast", `IEEEFloat.Fast.cmpKeyB, []),
+   ("fmax", "fmaxFast", `IEEEFloat.Fast.cmpKeyB, [])]
 
 /-- Each kernel and its allowed fallbacks. -/
 def kernels : List (Name × List Name) :=

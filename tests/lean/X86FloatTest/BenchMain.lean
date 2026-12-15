@@ -249,6 +249,9 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "C long double div" n pairs fun (x, y) => u80 (C.LongDouble.div x y)
   benchX "C long double sqrt" n pos fun x => u80 (C.LongDouble.sqrt x)
   benchX "C long double fma" n triples fun ((x, y), z) => u80 (C.LongDouble.fma x y z)
+  benchX "C long double toUInt64AnnexF" n ints fun x =>
+    let r := C.LongDouble.toUInt64AnnexF x; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+  benchX "C long double fmin" n pairs fun (x, y) => u80 (C.LongDouble.fmin x y)
   -- the hardware diff's random operands (every class, exponents near each
   -- other and near the ends of the range): add, sub, mul, div and sqrt in
   -- turn, and glibc `fmal`'s triples
@@ -290,7 +293,7 @@ def x87Floor : List String :=
   ["x87 fadd rn", "x87 fmul rn", "x87 fdiv rn", "x87 fsqrt rn", "x87 fma rn",
    "x87 env fadd", "x87 env fmul", "x87 env fdiv", "x87 env fsqrt", "x87 env fma",
    "C long double add", "C long double mul", "C long double div", "C long double sqrt",
-   "C long double fma"]
+   "C long double fma", "C long double toUInt64AnnexF", "C long double fmin"]
 
 /-- `--floor <ops/s>`: each of `x87Floor` must reach `floor` ops/s. -/
 def checkFloor (floor : Nat) : IO UInt32 := do
