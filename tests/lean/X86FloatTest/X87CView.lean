@@ -128,6 +128,28 @@ def spot : List (String × Bool) :=
    ("NaNs related", decide (C.LongDouble.NaNRel (x80 0x7FFF 0xC000000000000000)
       (x80 0xFFFF 0x8000000000000001))),
    ("fistTrunc out of scope", Consumer.fistTruncEnv 32 { cw := 0x027F } 0 = none),
+   -- Permitted results are values: an sNaN operand permits any result,
+   -- canonical, pseudo-denormal or unsupported.
+   ("sNaN + 0 permits a canonical normal", decide (C.LongDouble.BinPermitted .add
+      (x80 0x7FFF 0x8000000000000001) (x80 0x0000 0) (x80 0x0001 0x8000000000000000))),
+   ("sNaN + 0 permits a pseudo-denormal", decide (C.LongDouble.BinPermitted .add
+      (x80 0x7FFF 0x8000000000000001) (x80 0x0000 0) (x80 0x0000 0x8000000000000000))),
+   ("sNaN + 0 permits an unsupported result", decide (C.LongDouble.BinPermitted .add
+      (x80 0x7FFF 0x8000000000000001) (x80 0x0000 0) (x80 0x3FFF 0x4000000000000000))),
+   -- 2^-16382 + 0: the canonical normal and the pseudo-denormal of the same
+   -- value are both permitted; another value and an unsupported result are not.
+   ("2^-16382 + 0 permits the canonical normal", decide (C.LongDouble.BinPermitted .add
+      (x80 0x0001 0x8000000000000000) (x80 0x0000 0) (x80 0x0001 0x8000000000000000))),
+   ("2^-16382 + 0 permits the pseudo-denormal", decide (C.LongDouble.BinPermitted .add
+      (x80 0x0001 0x8000000000000000) (x80 0x0000 0) (x80 0x0000 0x8000000000000000))),
+   ("2^-16382 + 0 rejects another value", !decide (C.LongDouble.BinPermitted .add
+      (x80 0x0001 0x8000000000000000) (x80 0x0000 0) (x80 0x0001 0x8000000000000001))),
+   ("2^-16382 + 0 rejects an unsupported result", !decide (C.LongDouble.BinPermitted .add
+      (x80 0x0001 0x8000000000000000) (x80 0x0000 0) (x80 0x3FFF 0x4000000000000000))),
+   ("sqrt of a pseudo-denormal-valued result", decide (C.LongDouble.UnPermitted .sqrt
+      (x80 0x0000 0x8000000000000000) (C.LongDouble.sqrt (x80 0x0001 0x8000000000000000)))),
+   ("(long double) of float 2^-126 via its value", decide (C.LongDouble.OfFloatPermitted
+      0x00800000 (C.LongDouble.ofFloat 0x00800000))),
    ("env default flags kept", ((X87.fisttpEnv { sw := { flags := { invalid := true } } } 32
       (x80 0x3FFF 0xC000000000000000)).map (·.2.sw.flags.invalid)) = some true)]
 

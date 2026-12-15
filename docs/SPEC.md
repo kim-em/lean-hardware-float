@@ -2843,12 +2843,14 @@ The predicates carry §17's contract over to 80-bit encodings.
 
 | Lean | Permitted results |
 |---|---|
-| `BinPermitted op x y r`, `FmaPermitted`, `UnPermitted .sqrt` | For operands that are not unsupported: `r` is canonical and `r.dropJ` is permitted for the operand values (`BinOp.Permitted`, …). Nothing is asked when an operand is unsupported. |
+| `BinPermitted op x y r`, `FmaPermitted`, `UnPermitted .sqrt` | For operands that are not unsupported: the value of `r`, read as an operand is (a pseudo-denormal as its value), is permitted for the operand values (`BinOp.Permitted`, …). So any encoding of a permitted value is accepted. An unsupported `r` has no value and is accepted only when an operand is a signalling NaN, the one case where every result is (`ValueWith`). Nothing is asked when an operand is unsupported. |
 | `UnPermitted .neg`, `.fabs`, `CopysignPermitted` | On every encoding: `r` keeps the operand's `J` and `r.dropJ` is the exact result on the `J`-dropped operands. |
 | `ToFloatPermitted`, `ToDoublePermitted` | `ConvertPermitted` on the operand value. |
-| `OfFloatPermitted`, `OfDoublePermitted` | `r` is canonical and `r.dropJ` is `ConvertPermitted` from the source. |
+| `OfFloatPermitted`, `OfDoublePermitted` | The value of `r` is `ConvertPermitted` from the source; an unsupported `r` only for a signalling-NaN source. |
 | `ToIntAnnexFPermitted signed w` | `ToIntPermitted` on the operand value. |
 | `NaNRel x y` | Equal, or both canonical NaNs, or both unsupported. It is an equivalence; on canonical encodings it is `NaNRel` of the `J`-dropped encodings (`nanRel_ofCanon`); an unsupported encoding is related to the unsupported encodings and to nothing else (`nanRel_unsupported`). |
+
+The predicates do not require a canonical encoding. That the C view returns one is a theorem about the implementation: `computing_isCanonical` (every computing operation, on every operand encoding).
 
 All are decidable. `x87_permitted` and `annexF_permitted` say that every
 `C.LongDouble` operation gives a permitted result. The proofs are those of
