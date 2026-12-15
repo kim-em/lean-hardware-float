@@ -2724,6 +2724,32 @@ each other format. The memory forms run every IEEE `⟨2, 3⟩` pattern widened
 into `⟨3, 3⟩` against every register. About 6.3 million cases in all,
 in about 40 seconds. `--fault ulp|nan|flag|zerosign` must produce failures.
 
+**Implementation and performance.** Compiled code runs fast kernels
+(`X86Float/X87/FastRound.lean`, `FastAdd.lean`, `FastMul.lean`,
+`FastDiv.lean`, `FastSqrt.lean`, `FastFma.lean`, `FastCmp.lean`, at the
+operation level `FastArith.lean`), each proved equal to its specification
+on every input (`Fast.add_eq` … `Fast.fma_eq`, `Fast.compare_eq` and the
+form and comparison instances) and routed with `@[csimp]`
+(`CsimpArith.lean`; the audit's `X87ArithCsimpCheck` checks the 38 routes
+and that the kernels reach no rational arithmetic outside the reference
+rounding `rndSlow`). The 80-bit encoding is read as a 16-bit and a 64-bit
+word and a result is built with one big-number allocation. Addition
+aligns the significands in 128 bits with a sticky bit; multiplication
+takes the full 128-bit product; division forms a 66-bit quotient whose
+sticky bit is a nonzero remainder; the square root is the integer square
+root of the scaled radicand, with the remainder deciding the sticky bit
+and the nearest-even tie; `fma` adds the exact 128-bit product to the
+shifted addend and compresses the sum to round to odd. Denormal and
+pseudo-denormal operands are normalised into the kernels; unsupported
+operands give the indefinite at once; the remaining special cases (NaN
+operands, denormal square roots, carries out of an all-ones significand)
+take the integer reference. `C1` is computed from integers, not from the
+exact rational. On the AMD EPYC 9R14 (`lake exe bench 200000 x87`, one
+core, under load) add, sub, mul, div, sqrt and `fma` run at about 1.3 to
+1.7·10^6 operations per second, and the mix of the hardware diff's random
+operands (every class) at about 1.3 to 1.8 µs per operation. CI runs
+`bench --floor 1000000 1000000 x87`, which fails below PLAN's 10^6.
+
 ## 26. x87 extended: environment, consumer sequences and the `long double` C view — `X86Float/X87/Env.lean`, `X86Float/Consumer/X87.lean`, `X86Float/C/LongDouble*.lean`
 
 Milestone 20c. This section threads the x87 operations of §23 and of
