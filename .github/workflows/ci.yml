@@ -80,7 +80,7 @@ jobs:
         run: ./scripts/audit.sh
       - name: Fault injection (tiny-format oracle)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh tiny-spec core-float core-types native a64-kat a64-examples a64-tiny a64-ref a64-c toint a64-bfcvt a64bfcvt-hi a64bfcvt-edge
+        run: ./scripts/fault-injection.sh tiny-spec core-float core-types x87-tiny native a64-kat a64-examples a64-tiny a64-ref a64-c toint a64-bfcvt a64bfcvt-hi a64bfcvt-edge
       - name: Build strtod/strtof and shortest-printing oracles
         run: make -C tests/literals
       - name: Build literal tests
@@ -325,7 +325,7 @@ jobs:
       - name: Specification against TestFloat
         run: ./scripts/testfloat-tests.sh ci
       - name: Fault injection
-        run: ./scripts/fault-injection.sh testfloat testfloat-a64 testfloat-a64-ref
+        run: ./scripts/fault-injection.sh testfloat testfloat-x87 testfloat-a64 testfloat-a64-ref
 
   reference-libraries:
     name: reference libraries (test oracles, never dependencies)

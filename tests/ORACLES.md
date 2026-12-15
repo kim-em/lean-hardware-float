@@ -29,9 +29,10 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | Core `Float` statements (`lake test` block `core-float`: the bridge theorems run on compiled `Float`/`Float32`) | yes, after mapping every NaN to the canonical one | no (core has one NaN) | yes | core has none; on the library side, the denormal and invalid flags of the neutral `minimum`, `maximum` and `…Number` operations at both widths | the saturated or in-range value each statement fixes | n/a | | default only | yes: the A64 statements (arithmetic, `madd`, comparisons, sign operations, the `fmin` family and the integer conversions), on whichever host runs `lake test` |
 | Frozen field reading (`X86Float.Legacy.Frozen.decode`; `lake test` block `core-types`) | yes: compiled `decode` against it; `encode` only as the round trip `encode (decode b) = b`; core's `unpack`/`pack` on non-NaN encodings | yes | yes | n/a (no flags) | n/a | n/a | | n/a (no environment) | n/a: the encoding layer is architecture-neutral |
 | Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes | yes: `lake test` block `a64-tiny`, under the AArch64 policy (tininess before rounding, flushing, `DN`) |
+| Explicit-integer-bit encodings, tiny formats (exhaustive; `lake test` block `x87-tiny`: a field reading and a rational rounding oracle) | yes: `xdecode`/`xencode`, the class, the fields, `operand` and `toRat?` of every pattern, and x87-style loads and stores between tiny explicit and tiny IEEE formats | yes (SDM quieting and truncation; the default NaN) | yes | all six | n/a | n/a | | the four x87 rounding modes | n/a: x87 only |
 | A64 `bfcvt` oracle (`A64BFOracle.lean`, the Arm ARM `FPConvertBF` on natural numbers; `lake test` block `a64-bfcvt`, `a64bfcvt spec`, `a64bfcvt hw`) | yes | yes (`FPConvertNaN`, default NaN) | yes | all six cumulative flags in the A64 FPSR layout (`IOC OFC UFC IXC IDC`; `DZC` never raised) | n/a | n/a | yes (spec mode): the trap reported (first enabled exception in pseudocode order) and the FPSR written, for the default `TrapImpl` | every FPCR value of `RMode FZ FZ16 DN AHP` and the trap enables | yes: the A64-only bfloat16 operation |
 | Core C contract on the AArch64 C view (`lake test` block `a64-c`, decidable `IEEEFloat.C.*Permitted`) | yes, against the target-independent reference (round to nearest) | no: any quiet NaN where the reference is a NaN | yes (either zero for an `fmin`/`fmax` zero tie) | `fmin`/`fmax`: only invalid, and only for a signalling NaN (`MinMaxFlagsOK`); Annex F conversions to integers: invalid exactly when out of range, no inexact for an integral operand, no divide-by-zero, overflow, underflow; integer to floating: every flag equal to the reference `Spec.ofInt refPolicy` (API forms) | the value only where the conversion is defined (any value with invalid otherwise) | n/a | | FPCR = 0; integer to floating through the API also with `RMode` RP, RM, RZ and `FZ`, `FZ16`, `UFE`, `DN` set | yes: the C view on A64 (`AArch64Float.C`), compiled |
-| Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding | yes: `testfloat --arch a64 [--model ref]` (`--model ref` is rejected without `--arch a64`, as for `refcheck`), `-tininessbefore`; the four `RMode` settings (no round-to-odd), float-to-integer in each conversion's own rounding; invalid of `0 × ∞ + qNaN` compared (A64 raises it); IDC and `NZCV` not compared |
+| Berkeley TestFloat (`testfloat_gen`) | yes; also the x87 `extF80` conversions (`X86Float.X87` `fld32 fld64 fst32 fst64 ofInt fild fist fisttp ofUInt64` and the specification forms), canonical operands only: non-canonical `extF80` operands are excluded and counted (`excluded=`), and checked against hardware | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag, no x87 `C1`; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`, or invalid from `fist`/`fisttp`) | | | all rounding modes and round-to-odd; tininess after rounding; `extF80` at rounding precision 80 in the four x87 modes (`near_even min max minMag`), conversions to integer in each | yes: `testfloat --arch a64 [--model ref]` (`--model ref` is rejected without `--arch a64`, as for `refcheck`), `-tininessbefore`; the four `RMode` settings (no round-to-odd), float-to-integer in each conversion's own rounding; invalid of `0 × ∞ + qNaN` compared (A64 raises it); IDC and `NZCV` not compared |
 | Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ | yes: `refcheck --arch a64 [--model ref]`, the four `RMode` settings with `FZ DN AHP` clear; softfloat-lean-code with an AArch64 specialization (tininess before rounding, invalid for `0 × ∞ + qNaN`); FloatLib with UFC not compared (it detects tininess after rounding) |
 | `strtod`/`strtof` (literal parsing, `tests/literals`) | yes | n/a | yes | overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet |
 | glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) | not run on AArch64 yet |
@@ -164,6 +165,26 @@ Notes:
   Under `--fault`, `nan` flips a NaN payload bit, `ulp` changes a
   nonzero trailing field and `zerosign` flips the sign of a zero, and the
   fault matrix (line `core-types`) requires each to be detected.
+* **Explicit-integer-bit encodings** (milestone 20a, `IEEEFloat.Explicit`).
+  `lake test` block `x87-tiny` (`tests/lean/X86FloatTest/X87Tiny.lean`)
+  takes every pattern of the explicit-bit forms of `⟨3, 3⟩` (128),
+  `⟨3, 4⟩` and `⟨4, 3⟩` (256 each), reads its sign, biased exponent,
+  integer bit and fraction by division, and checks against that reading
+  `xencode (xdecode x) = x`, the canonical tag, `XBits.cls` (pseudo-denormal,
+  unnormal, pseudo-infinity, pseudo-NaN or the IEEE class), the field
+  accessors, `ofCanon`, `neg`, `abs`, `XBits.operand` (a pseudo-denormal is
+  the normal of biased exponent 1, flagged, of equal value by `toRat?`) and
+  `XBits.toRat?`.  It then runs stores (`XBits.operand`, then `Spec.convert
+  x87StorePolicy rm`, the default NaN with invalid for an unsupported
+  operand) and loads (`Spec.convert x87Policy rm`, then `ofCanon`) between
+  each of these and the tiny IEEE formats `⟨3, 3⟩ ⟨2, 3⟩ ⟨3, 4⟩ ⟨4, 3⟩
+  ⟨2, 4⟩`, in the four x87 rounding modes, against an oracle that rounds
+  the exact value of the source fields directly (binade, quantum clamped
+  at the subnormal quantum, overflow and tininess after rounding judged
+  with an unbounded exponent range) and writes the result's fields, `J`
+  included.  Result bits and all six flags are compared, NaN payloads
+  included.  The fault matrix (line `x87-tiny`) requires `ulp`, `nan`,
+  `flag` and `zerosign` to be detected.
 * **Tiny formats.** `lake test` compares the specification with an
   independent brute-force oracle (`tests/lean/X86FloatTest/TinyOracle.lean`)
   that rounds by searching the enumerated finite values of the format, and
@@ -189,6 +210,29 @@ Notes:
   operand); and `eq le lt eq_signaling le_quiet lt_quiet` (`Spec.eq`,
   `Spec.le`, `Spec.lt`; the other three are test-model predicates built
   from `Spec.cmp` with quiet or signalling invalid behaviour).
+  - x87 (`TestFloatX87.lean`, milestone 20a): `testfloat_gen` `extF80`
+    at rounding precision 80 (its default, `-precision80`) in
+    `near_even min max minMag`.  `f32_to_extF80` and `f64_to_extF80`
+    against `X87.fld32`/`fld64`; `extF80_to_f32` and `extF80_to_f64`
+    against `X87.fst32 rm`/`fst64 rm`; `i32 i64 ui32 ui64` to `extF80`
+    against `X87.ofInt rm`, required to agree with `X87.fild 32`/`fild 64`,
+    `X87.ofInt64` and `X87.ofUInt64`; `extF80_to_i32` and `extF80_to_i64`
+    (`-exact`) against `X87.fist rm`, required to agree with
+    `X87.toIntRound? rm`, and in `minMag` with `X87.fisttp` and
+    `X87.toInt?`; `extF80_to_ui32` and `extF80_to_ui64` (`-exact`) against
+    `X87.toIntRound? rm` on `[0, 2^w - 1]` (inexact iff the integer differs
+    from the operand), and in `minMag` `X87.toInt?` and
+    `X87.toUInt32?`/`toUInt64?`.  The extF80 hex is the 80-bit encoding
+    (sign and exponent, then the significand with its integer bit).  `C1`
+    and the denormal-operand flag are not compared.  An `extF80` operand
+    that is not canonical (pseudo-denormal, unnormal, pseudo-infinity,
+    pseudo-NaN) is excluded and counted (`excluded=` per job and in the
+    total); the pinned generator produced none at level 1 or level 2, and
+    these encodings are checked against hardware.  Each function has a
+    complete sweep at both levels (level 1: 372 to 912 cases per function
+    and mode, 36384 in all; level 2: 8800 to 63756, 1678400 in all).  The
+    fault matrix line `testfloat-x87` requires `ulp`, `flag` and
+    `zerosign` to be detected.
   - Results: bits compared exactly, zero signs included.  When TestFloat's
     result is a NaN we require only a NaN of the same format (SoftFloat's
     NaN payload conventions are its own).  For float→integer, when

@@ -23,6 +23,7 @@ import X86FloatTest.CmpPredTest
 import X86FloatTest.CoreFloat
 import X86FloatTest.NativeTest
 import X86FloatTest.CoreTypes
+import X86FloatTest.X87Tiny
 
 open IEEEFloat
 
@@ -55,7 +56,10 @@ the statements of the core `Float`/`Float32` bridge theorems on compiled
 code (block `core-float`, `X86FloatTest.CoreFloat`), and the native path
 (milestone 18) against the integer implementation (block `native`,
 `X86FloatTest.NativeTest`), and `decode` on core's `unpack` (milestone 19)
-against the field reading (block `core-types`, `X86FloatTest.CoreTypes`).  The
+against the field reading (block `core-types`, `X86FloatTest.CoreTypes`), and
+the explicit-integer-bit encodings (milestone 20a) and x87-style conversions
+on tiny formats against a field reading and a rational oracle (block
+`x87-tiny`, `X86FloatTest.X87Tiny`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -112,5 +116,6 @@ def main (args : List String) : IO UInt32 := do
       ("cmppred", CmpPredTest.check),
       ("core-float", CoreFloat.check cfg.fault),
       ("native", NativeTest.check cfg.fault),
-      ("core-types", CoreTypes.check cfg.fault)]
+      ("core-types", CoreTypes.check cfg.fault),
+      ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

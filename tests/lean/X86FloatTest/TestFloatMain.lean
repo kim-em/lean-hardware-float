@@ -1,8 +1,10 @@
 import X86FloatTest.TestFloat
 import X86FloatTest.TestFloatA64
+import X86FloatTest.TestFloatX87
 
 /-! `lake exe testfloat`: the specification against Berkeley TestFloat
-(`--arch x86`, the default; `--arch a64 [--model spec|ref]` for AArch64). -/
+(`--arch x86`, the default, which includes the x87 conversions of
+`X86FloatTest.TestFloatX87`; `--arch a64 [--model spec|ref]` for AArch64). -/
 
 def main (args : List String) : IO UInt32 := do
   match X86FloatTest.TestFloat.parseArgs args with
@@ -15,7 +17,7 @@ def main (args : List String) : IO UInt32 := do
       else X86FloatTest.TestFloat.specImpl
     let cfg := if cfg.arch == "a64" then
         { cfg with table := X86FloatTest.TestFloat.funcsA64 impl }
-      else cfg
+      else { cfg with table := cfg.table ++ X86FloatTest.TestFloat.funcsX87 }
     try X86FloatTest.TestFloat.run cfg
     catch e =>
       IO.eprintln s!"testfloat: infrastructure error: {e}"
