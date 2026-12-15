@@ -40,6 +40,7 @@ public import IEEEFloat.Fast.ToIntOpt
 public import IEEEFloat.Fast.U128
 public import IEEEFloat.Fast.Unpack
 public import IEEEFloat.Format
+public import IEEEFloat.Explicit
 public import IEEEFloat.CmpPred
 public import IEEEFloat.Literal.Convert
 public import IEEEFloat.Literal.ConvertCorrect
