@@ -2447,7 +2447,7 @@ parsers and entry points are unchanged and still give
 
 | Lean | Rule |
 |---|---|
-| `X87.ofCLiteralWith? rm s` | `parseCFloatL`, then, for an `l`/`L` constant, `Literal.toBits Format.x87 rm`: one correct rounding of the exact value to the x87 format, never through binary64, with the five IEEE flags of §2–3 (tininess after rounding). The result is the canonical 80-bit encoding (`ofCanon`), so `J` is 1 exactly for a nonzero normal result. A constant with another suffix gives `ParseError.wrongType .longDouble ty`. |
+| `X87.ofCLiteralWith? rm s` | `parseCFloatL`, then, for an `l`/`L` constant, `Literal.toBits Format.x87 rm`: one correct rounding of the exact value to the x87 format, never through binary64, with the five IEEE flags of §2–3 (tininess after rounding). The result is the canonical 80-bit encoding (`ofCanon`), which sets `J` whenever the biased exponent is nonzero: for a normal result and also for infinity on overflow (`0x1p16384L` gives `7FFF 8000000000000000`). `J` is 0 for zeros and subnormals. A constant with another suffix gives `ParseError.wrongType .longDouble ty`. |
 | `X87.ofCLiteral? s` | `ofCLiteralWith? .nearestEven s`. |
 | `X87.ofSignedLiteral? s` | `parseSignedL`, then nearest-even rounding of the magnitude, then a leading `-` flips the sign bit (C's unary minus). |
 
