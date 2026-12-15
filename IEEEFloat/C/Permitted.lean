@@ -26,18 +26,19 @@ and the C definitions of `fmin`, `fmax` and `copysign`
 permitted; it cannot choose the expected result (x86:
 `X86Float/C/Permitted.lean`).  The rules, in priority order:
 
-* **Signalling-NaN operands**: C11 F.2.1 does not define the behaviour of
-  signalling NaNs, so if any operand is a signalling NaN, every result is
-  permitted.  This applies to every operation here, `-x`, `fabs` and
-  `copysign` included.
+* **`-x`, `fabs` and `copysign`** are sign-bit operations (C11 F.3,
+  F.10.8.1; IEEE 754-2019 §5.5.1, where `negate`, `abs` and `copySign` are
+  quiet operations that change only the sign bit, signalling NaNs
+  included): the permitted result is exactly the sign-bit result
+  (`Spec.neg`, `Spec.abs`, `copysign`), for every operand.
 * **Same-format conversions** are the identity (a cast to the operand's own
-  type, C11 §6.5.4p5–6): the permitted result is the operand itself, NaN sign
-  and payload included.
+  type, C11 §6.5.4p5–6; IEEE 754-2019 §5.5.1 `copy`): the permitted result
+  is the operand itself, NaN sign and payload included, for every operand.
+* **Signalling-NaN operands** of the other operations: C11 F.2.1 does not
+  define the behaviour of signalling NaNs, so if any operand is a
+  signalling NaN, every result is permitted.
 * **`fmin`/`fmax` of two zeros of opposite signs**: C11 F.10.9.2–3 permit
   either zero, so both operands are accepted.
-* **`-x`, `fabs` and `copysign`** are sign-bit operations (C11 F.3,
-  F.10.8.1; IEEE 754-2019 §5.5.1): the permitted result is exactly the
-  sign-bit result (`Spec.neg`, `Spec.abs`, `copysign`), NaNs included.
 * **Otherwise** (`+ - * /`, `sqrt`, `fma`, conversions between different
   formats, `fmin`/`fmax`): a NaN result must be a *quiet* NaN (C11 F.2.1;
   IEEE 754-2019 §6.2), with any sign and payload.  A non-NaN result is the
@@ -226,12 +227,13 @@ def BinOp.PermittedBy (expected : BinOp → Bits f → Bits f → Bits f) (op : 
   if (a.isSNaN || b.isSNaN) then True
   else if op.zeroTie a b then r = a ∨ r = b else QuietRel r (expected op a b)
 
-/-- `r` is permitted as the result of `op a`: anything if `a` is a
-signalling NaN; otherwise exactly the expected result for `-x` and `fabs`,
-and `QuietRel` with it for `sqrt`. -/
+/-- `r` is permitted as the result of `op a`: exactly the expected result
+for `-x` and `fabs`, whatever `a` (signalling NaNs included); for `sqrt`,
+anything if `a` is a signalling NaN and `QuietRel` with the expected result
+otherwise. -/
 def UnOp.PermittedBy (expected : UnOp → Bits f → Bits f) (op : UnOp) (a r : Bits f) : Prop :=
-  if a.isSNaN then True
-  else if op.isExact then r = expected op a else QuietRel r (expected op a)
+  if op.isExact then r = expected op a
+  else if a.isSNaN then True else QuietRel r (expected op a)
 
 /-- `r` is permitted as the result of `fma x y z`: anything if an operand is
 a signalling NaN, otherwise `QuietRel` with the expected result. -/
@@ -239,12 +241,13 @@ def FmaPermittedBy (expected : Bits f → Bits f → Bits f → Bits f) (x y z r
   if (x.isSNaN || y.isSNaN || z.isSNaN) then True else QuietRel r (expected x y z)
 
 /-- `r` is permitted as the result of converting `a` from `src` to `dst`:
-anything if `a` is a signalling NaN; `a` itself if the formats are equal;
-otherwise `QuietRel` with the expected result. -/
+`a` itself if the formats are equal (signalling NaNs included); otherwise
+anything if `a` is a signalling NaN, and `QuietRel` with the expected result
+if not. -/
 def ConvertPermittedBy {src dst : Format} (expected : Bits src → Bits dst) (a : Bits src)
     (r : Bits dst) : Prop :=
-  if a.isSNaN then True
-  else if h : src = dst then r = h ▸ a else QuietRel r (expected a)
+  if h : src = dst then r = h ▸ a
+  else if a.isSNaN then True else QuietRel r (expected a)
 
 instance BinOp.decPermittedBy (expected : BinOp → Bits f → Bits f → Bits f) (op : BinOp)
     (a b r : Bits f) : Decidable (op.PermittedBy expected a b r) :=
@@ -257,7 +260,7 @@ instance decFmaPermittedBy (expected : Bits f → Bits f → Bits f → Bits f) 
   inferInstanceAs (Decidable (ite _ _ _))
 instance decConvertPermittedBy {src dst : Format} (expected : Bits src → Bits dst) (a : Bits src)
     (r : Bits dst) : Decidable (ConvertPermittedBy expected a r) :=
-  inferInstanceAs (Decidable (ite _ _ _))
+  inferInstanceAs (Decidable (dite _ _ _))
 
 /-! ## The C contract -/
 
@@ -279,11 +282,10 @@ identity, C11 §6.5.4p5–6). -/
 def ConvertPermitted (src dst : Format) (a : Bits src) (r : Bits dst) : Prop :=
   ConvertPermittedBy (convertRef src dst) a r
 
-/-- C permits `r` as the result of `copysign(x, y)`: anything if an operand
-is a signalling NaN (C11 F.2.1); otherwise exactly `copysign x y`, NaNs
-included (F.10.8.1). -/
-def CopysignPermitted (x y r : Bits f) : Prop :=
-  if (x.isSNaN || y.isSNaN) then True else r = copysign x y
+/-- C permits `r` as the result of `copysign(x, y)`: exactly `copysign x y`,
+NaNs included, signalling ones too (F.10.8.1: the result is exact; IEEE
+754-2019 §5.5.1 `copySign` is a quiet operation). -/
+def CopysignPermitted (x y r : Bits f) : Prop := r = copysign x y
 
 /-- The C exceptions a float-to-integer conversion may raise besides invalid
 and inexact: none (no divide-by-zero, overflow or underflow). -/
@@ -318,7 +320,7 @@ instance decConvertPermitted (src dst : Format) (a : Bits src) (r : Bits dst) :
     Decidable (ConvertPermitted src dst a r) :=
   inferInstanceAs (Decidable (ConvertPermittedBy _ a r))
 instance decCopysignPermitted (x y r : Bits f) : Decidable (CopysignPermitted x y r) :=
-  inferInstanceAs (Decidable (ite _ _ _))
+  inferInstanceAs (Decidable (_ = _))
 instance decToIntPermitted (signed : Bool) (w : Nat) (a : Bits f) (r : BitVec w) (fl : Flags) :
     Decidable (ToIntPermitted signed w a r fl) :=
   inferInstanceAs (Decidable (ite _ _ _))
@@ -340,8 +342,8 @@ theorem BinOp.permittedBy_iff (expected : BinOp → Bits f → Bits f → Bits f
 
 theorem UnOp.permittedBy_iff (expected : UnOp → Bits f → Bits f) (op : UnOp) (a r : Bits f) :
     op.PermittedBy expected a r ↔
-      if a.isSNaN then True
-      else if op.isExact then r = expected op a
+      if op.isExact then r = expected op a
+      else if a.isSNaN then True
       else if (expected op a).isNaN then r.isQNaN = true else r = expected op a := by
   unfold UnOp.PermittedBy
   split
@@ -362,8 +364,8 @@ theorem fmaPermittedBy_iff (expected : Bits f → Bits f → Bits f → Bits f) 
 theorem convertPermittedBy_iff {src dst : Format} (expected : Bits src → Bits dst) (a : Bits src)
     (r : Bits dst) :
     ConvertPermittedBy expected a r ↔
-      if a.isSNaN then True
-      else if h : src = dst then r = h ▸ a
+      if h : src = dst then r = h ▸ a
+      else if a.isSNaN then True
       else if (expected a).isNaN then r.isQNaN = true else r = expected a := by
   unfold ConvertPermittedBy
   split
@@ -381,8 +383,8 @@ theorem BinOp.permitted_iff_ref (op : BinOp) (a b r : Bits f) :
 
 theorem UnOp.permitted_iff_ref (op : UnOp) (a r : Bits f) :
     UnOp.Permitted op a r ↔
-      if a.isSNaN then True
-      else if op.isExact then r = UnOp.ref f op a
+      if op.isExact then r = UnOp.ref f op a
+      else if a.isSNaN then True
       else if (UnOp.ref f op a).isNaN then r.isQNaN = true else r = UnOp.ref f op a :=
   UnOp.permittedBy_iff _ op a r
 
@@ -394,29 +396,39 @@ theorem fmaPermitted_iff_ref (x y z r : Bits f) :
 
 theorem convertPermitted_iff_ref (src dst : Format) (a : Bits src) (r : Bits dst) :
     ConvertPermitted src dst a r ↔
-      if a.isSNaN then True
-      else if h : src = dst then r = h ▸ a
+      if h : src = dst then r = h ▸ a
+      else if a.isSNaN then True
       else if (convertRef src dst a).isNaN then r.isQNaN = true else r = convertRef src dst a :=
   convertPermittedBy_iff _ a r
 
-theorem UnOp.permitted_neg_iff {a : Bits f} (ha : a.isSNaN = false) (r : Bits f) :
+/-- `-x` permits exactly the sign-flipped operand, for every operand
+(signalling NaNs included). -/
+theorem UnOp.permitted_neg_iff (a r : Bits f) :
     UnOp.Permitted .neg a r ↔ r = Spec.neg f a := by
-  unfold UnOp.Permitted UnOp.PermittedBy; simp [ha, UnOp.isExact, UnOp.ref]
-theorem UnOp.permitted_fabs_iff {a : Bits f} (ha : a.isSNaN = false) (r : Bits f) :
+  unfold UnOp.Permitted UnOp.PermittedBy; simp [UnOp.isExact, UnOp.ref]
+/-- `fabs` permits exactly the operand with its sign cleared, for every operand. -/
+theorem UnOp.permitted_fabs_iff (a r : Bits f) :
     UnOp.Permitted .fabs a r ↔ r = Spec.abs f a := by
-  unfold UnOp.Permitted UnOp.PermittedBy; simp [ha, UnOp.isExact, UnOp.ref]
+  unfold UnOp.Permitted UnOp.PermittedBy; simp [UnOp.isExact, UnOp.ref]
 
-/-- A same-format conversion permits exactly the operand (unless it is a
-signalling NaN). -/
-theorem convertPermitted_self_iff {a : Bits f} (ha : a.isSNaN = false) (r : Bits f) :
+/-- A same-format conversion permits exactly the operand, for every operand
+(signalling NaNs included). -/
+theorem convertPermitted_self_iff (a r : Bits f) :
     ConvertPermitted f f a r ↔ r = a := by
-  unfold ConvertPermitted ConvertPermittedBy; simp [ha]
+  unfold ConvertPermitted ConvertPermittedBy; simp
+
+/-- `copysign` permits exactly `copysign x y`, for every operand. -/
+theorem copysignPermitted_iff (x y r : Bits f) :
+    CopysignPermitted x y r ↔ r = copysign x y := Iff.rfl
 
 /-! ## Witnesses -/
 
 /-- `copysign` is permitted. -/
-theorem copysign_permitted (x y : Bits f) : CopysignPermitted x y (copysign x y) := by
-  unfold CopysignPermitted; split <;> trivial
+theorem copysign_permitted (x y : Bits f) : CopysignPermitted x y (copysign x y) := rfl
+
+/-- The identity is a permitted same-format conversion. -/
+theorem convertPermitted_self (a : Bits f) : ConvertPermitted f f a a :=
+  (convertPermitted_self_iff a a).2 rfl
 
 /-- A policy's truncating float-to-integer conversion is permitted if the
 policy does not flush the operand and its `intInvalid` raises invalid and

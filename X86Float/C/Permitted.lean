@@ -26,11 +26,12 @@ definitions of `fmin`, `fmax` and `copysign`), never with the x86 result.
 This module proves that the x86 results are permitted.  The rules, in
 priority order (see the core module for the details):
 
-* **Signalling-NaN operands**: every result is permitted (C11 F.2.1).
-* **Same-format conversions** are the identity.
-* **`fmin`/`fmax` of two zeros of opposite signs**: either zero.
 * **`-x`, `fabs` and `copysign`** are exact sign-bit operations, NaNs
-  included.
+  included, signalling ones too.
+* **Same-format conversions** are the identity, for every operand.
+* **Signalling-NaN operands** of the other operations: every result is
+  permitted (C11 F.2.1).
+* **`fmin`/`fmax` of two zeros of opposite signs**: either zero.
 * **Otherwise** a NaN result must be a quiet NaN, with any sign and payload,
   and a non-NaN result is the reference result exactly; in particular, if
   exactly one operand of `fmin`/`fmax` is a (quiet) NaN, the result is
@@ -53,8 +54,12 @@ For each predicate:
   `IEEEFloat/Theory/PolicyBits.lean` applies, and a NaN operand gives a NaN
   (`X86Float/Theory/NaNRel.lean`).  `eval_permitted` says the evaluation is
   permitted; it rests in addition on the x86 operations never producing a
-  signalling NaN, and on a same-format conversion of a non-signalling
-  operand being the identity (`X86Float/Theory/QuietNaN.lean`).
+  signalling NaN (`X86Float/Theory/QuietNaN.lean`).  `convertEval_permitted`
+  is for conversions between different formats and
+  `convertEval_permitted_self` for a same-format one of a non-signalling
+  operand.  A same-format cast of a signalling NaN is the identity (no
+  instruction), permitted by `convertPermitted_self`, while
+  `Spec.convert f f` quiets it.
 * `permitted_iff` makes the predicate explicit in terms of the x86 result.
   It and `convertEval_permitted`, `ConvertPermitted.congr` keep their
   pre-split explicit arguments; the well-formedness of the format, which
@@ -236,7 +241,7 @@ theorem BinOp.eval_permitted (hf : f.WF) (op : BinOp) (a b : Bits f) :
 
 theorem UnOp.eval_permitted (hf : f.WF) (op : UnOp) (a : Bits f) :
     (UnOp.Permitted op) a (UnOp.eval f op a) := by
-  refine IEEEFloat.C.UnOp.permitted_of_agree (fun op a h => ?_) (fun op a h _ => ?_)
+  refine IEEEFloat.C.UnOp.permitted_of_agree (fun op a h => ?_) (fun op a h => ?_)
     (fun op a _ _ => UnOp.eval_agree hf op a) op a
   · cases op
     · exact Spec.sqrt_isSNaN hf a
@@ -251,12 +256,21 @@ theorem fmaEval_permitted (hf : f.WF) (x y z : Bits f) :
     FmaPermitted x y z (fmaEval f x y z) :=
   IEEEFloat.C.fmaPermitted_of_agree (Spec.fma_isSNaN hf x y z) fun _ => fmaEval_agree hf x y z
 
-theorem convertEval_permitted (src dst : Format) (hdst : dst.WF) (a : Bits src)
+theorem convertEval_permitted (src dst : Format) (hdst : dst.WF) (hne : src ≠ dst) (a : Bits src)
     [hsrc : src.IsWF] :
     ConvertPermitted src dst a (convertEval src dst a) :=
-  IEEEFloat.C.convertPermitted_of_agree (Spec.convert_isSNaN src dst hdst .nearestEven a)
-    (fun h ha => by subst h; exact Spec.convert_self hdst _ ha)
+  IEEEFloat.C.convertPermitted_of_agree (fun _ _ => Spec.convert_isSNaN src dst hdst .nearestEven a)
+    (fun h => absurd h hne)
     (fun _ _ => convertEval_agree hsrc.wf hdst a)
+
+/-- A same-format `convertEval` of anything but a signalling NaN is permitted:
+it is the operand itself (`Spec.convert_self`).  On a signalling NaN it is
+not: `Spec.convert f f` quiets it, while C's same-format cast is the
+identity (C11 6.5.4p6; `convertPermitted_self`), so a same-format cast
+compiles to no instruction rather than to `convertEval`. -/
+theorem convertEval_permitted_self (hf : f.WF) (a : Bits f) (ha : a.isSNaN = false) :
+    ConvertPermitted f f a (convertEval f f a) :=
+  (IEEEFloat.C.convertPermitted_self_iff a _).2 (Spec.convert_self hf .nearestEven ha)
 
 /-! ## Explicit forms -/
 
@@ -281,14 +295,14 @@ theorem BinOp.permitted_iff (op : BinOp) (a b r : Bits f) [hf : f.IsWF] :
 
 theorem UnOp.permitted_iff (op : UnOp) (a r : Bits f) [hf : f.IsWF] :
     (UnOp.Permitted op) a r ↔
-      if a.isSNaN then True
-      else if op.isExact then r = UnOp.eval f op a
+      if op.isExact then r = UnOp.eval f op a
+      else if a.isSNaN then True
       else if (UnOp.eval f op a).isNaN then r.isQNaN = true else r = UnOp.eval f op a := by
   rw [IEEEFloat.C.UnOp.permitted_iff_ref]
   split
-  · exact Iff.rfl
-  split
   · rename_i h; cases op <;> first | exact Iff.rfl | cases h
+  split
+  · exact Iff.rfl
   · exact quiet_iff_of_agree (UnOp.eval_agree hf.wf op a) _
 
 theorem fmaPermitted_iff (x y z r : Bits f) [hf : f.IsWF] :
@@ -303,8 +317,8 @@ theorem fmaPermitted_iff (x y z r : Bits f) [hf : f.IsWF] :
 theorem convertPermitted_iff (src dst : Format) (a : Bits src) (r : Bits dst)
     [hsrc : src.IsWF] [hdst : dst.IsWF] :
     ConvertPermitted src dst a r ↔
-      if a.isSNaN then True
-      else if h : src = dst then r = h ▸ a
+      if h : src = dst then r = h ▸ a
+      else if a.isSNaN then True
       else if (convertEval src dst a).isNaN then r.isQNaN = true
       else r = convertEval src dst a := by
   rw [IEEEFloat.C.convertPermitted_iff_ref]
@@ -380,8 +394,8 @@ result keeps the operand's NaN sign and payload. -/
 theorem UnOp.Permitted.congr (hf : f.WF) {op : UnOp} (hop : op.isExact = false) {a a' r : Bits f}
     (ha : NaNRel a a') (hs : a'.isSNaN = false) (h : (UnOp.Permitted op) a' r) : (UnOp.Permitted op) a r := by
   unfold UnOp.Permitted UnOp.PermittedBy at h ⊢
-  rw [hs, hop] at h
-  rw [hop]
+  rw [hop, hs] at h
+  simp only [hop, Bool.false_eq_true, ite_false] at h ⊢
   split
   · trivial
   · exact QuietRel.congr h ((Agree.nanRel (UnOp.eval_agree hf op a')).symm.trans
@@ -407,7 +421,7 @@ theorem ConvertPermitted.congr (src dst : Format) (hdst : dst.WF) (hne : src ≠
     ConvertPermitted src dst a r := by
   unfold ConvertPermitted ConvertPermittedBy at h ⊢
   rw [hs] at h
-  simp only [Bool.false_eq_true, ite_false, hne, dite_false] at h
+  simp only [Bool.false_eq_true, ite_false, hne, dite_false] at h ⊢
   split
   · trivial
   · exact QuietRel.congr h ((Agree.nanRel (convertEval_agree hsrc.wf hdst a')).symm.trans
@@ -506,7 +520,7 @@ theorem x86_permitted (a b c : T) :
    BinOp.eval_permitted hf .mul a b, BinOp.eval_permitted hf .div a b,
    UnOp.eval_permitted hf .sqrt a, fmaEval_permitted hf a b c,
    UnOp.eval_permitted hf .neg a, UnOp.eval_permitted hf .fabs a,
-   convertEval_permitted Format.binary64 Format.binary32 Format.binary32_wf a⟩
+   convertEval_permitted Format.binary64 Format.binary32 Format.binary32_wf (by decide) a⟩
 
 /-- `copysign` and the Annex F conversions to integers are permitted. -/
 theorem annexF_permitted (a b : T) :
@@ -578,7 +592,7 @@ theorem x86_permitted (a b c : T) :
    BinOp.eval_permitted hf .mul a b, BinOp.eval_permitted hf .div a b,
    UnOp.eval_permitted hf .sqrt a, fmaEval_permitted hf a b c,
    UnOp.eval_permitted hf .neg a, UnOp.eval_permitted hf .fabs a,
-   convertEval_permitted Format.binary32 Format.binary64 Format.binary64_wf a⟩
+   convertEval_permitted Format.binary32 Format.binary64 Format.binary64_wf (by decide) a⟩
 
 /-- `copysign` and the Annex F conversions to integers are permitted. -/
 theorem annexF_permitted (a b : T) :
@@ -639,8 +653,12 @@ example : Double.UnPermitted .neg 0x7FF8000000000000#64 0xFFF8000000000000#64 :=
 example : ¬ Double.UnPermitted .neg 0x7FF8000000000000#64 0x7FF8000000000000#64 := by decide
 example : Single.UnPermitted .fabs 0xFFC00001#32 0x7FC00001#32 := by decide
 example : ¬ Single.UnPermitted .fabs 0xFFC00001#32 0x7FC00000#32 := by decide
--- ... except on a signalling NaN, where anything is permitted.
-example : Double.UnPermitted .neg 0x7FF0000000000001#64 0#64 := by decide
+-- ... signalling NaNs included (IEEE 754-2019 §5.5.1: `negate` and `abs` are
+-- quiet bit operations): the sign flips and the NaN stays signalling.
+example : Double.UnPermitted .neg 0x7FF0000000000001#64 0xFFF0000000000001#64 := by decide
+example : ¬ Double.UnPermitted .neg 0x7FF0000000000001#64 0#64 := by decide
+example : ¬ Double.UnPermitted .neg 0x7FF0000000000001#64 0xFFF8000000000001#64 := by decide
+example : Single.UnPermitted .fabs 0xFF800001#32 0x7F800001#32 := by decide
 
 -- Conversions: `(float)` of a quiet NaN permits any quiet NaN, not a
 -- signalling one; `(float)` of a signalling NaN permits anything.
@@ -665,6 +683,18 @@ example : ConvertPermitted Format.binary64 Format.binary64
     (0xFFF8000000000001 : Bits Format.binary64) 0xFFF8000000000001 := by decide
 example : ¬ ConvertPermitted Format.binary64 Format.binary64
     (0xFFF8000000000001 : Bits Format.binary64) 0x7FF8000000000000 := by decide
+-- ... signalling NaNs included: a same-format cast does not quiet them.
+example : ConvertPermitted Format.binary64 Format.binary64
+    (0x7FF0000000000001 : Bits Format.binary64) 0x7FF0000000000001 := by decide
+example : ¬ ConvertPermitted Format.binary64 Format.binary64
+    (0x7FF0000000000001 : Bits Format.binary64) 0x7FF8000000000001 := by decide
+-- `convertEval` (the instruction-level conversion) quiets it, so it is not
+-- a permitted same-format cast of a signalling NaN; of a quiet NaN it is.
+example : ¬ ConvertPermitted Format.binary64 Format.binary64 (0x7FF0000000000001 : Bits Format.binary64)
+    (convertEval Format.binary64 Format.binary64 0x7FF0000000000001) := by decide +kernel
+example : ConvertPermitted Format.binary64 Format.binary64 (0x7FF8000000000001 : Bits Format.binary64)
+    (convertEval Format.binary64 Format.binary64 0x7FF8000000000001) :=
+  convertEval_permitted_self Format.binary64_wf _ rfl
 
 /-! ## The contract is not the x86 result
 
@@ -687,7 +717,12 @@ example : ¬ ∀ a : Double.T, Double.UnPermitted .neg a a := fun h =>
   absurd (h 0x3FF0000000000000#64) (by decide)
 example : ¬ ∀ a : Double.T, Double.UnPermitted .neg a a := fun h =>
   absurd (h 0x7FF8000000000000#64) (by decide)
--- `copysign` is exact on NaNs: `copysign(qNaN, -1.0)` is the negative NaN.
+-- `copysign` is exact on NaNs, signalling ones too.
+example : CopysignPermitted (0x7FF0000000000001 : Bits Format.binary64) 0xBFF0000000000000
+    0xFFF0000000000001 := by decide
+example : ¬ CopysignPermitted (0x7FF0000000000001 : Bits Format.binary64) 0xBFF0000000000000
+    0 := by decide
+-- `copysign(qNaN, -1.0)` is the negative NaN.
 example : CopysignPermitted (0x7FF8000000000000 : Bits Format.binary64) 0xBFF0000000000000
     0xFFF8000000000000 := by decide
 example : ¬ CopysignPermitted (0x7FF8000000000000 : Bits Format.binary64) 0xBFF0000000000000
