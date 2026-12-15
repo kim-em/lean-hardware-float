@@ -72,7 +72,8 @@ The fallbacks and the inputs that reach them:
   biased exponent), or a width outside `[1, 64]`.
 
 The C view's unsigned Annex F conversions (`toUInt32AnnexF`,
-`toUInt64AnnexF`, kernel `toUIntAnnexFFin`) and `fmin`/`fmax` (kernel
+`toUInt64AnnexF`, kernel `toUIntAnnexFFin`) and `fmin`/`fmax` (two normal
+registers by `cmpW` on their fields, any other pair by
 `IEEEFloat.Fast.cmpKeyB`, the comparison on the sign-magnitude keys) have
 no fallback: every input runs integer code.
 

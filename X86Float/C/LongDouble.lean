@@ -565,18 +565,90 @@ theorem fmaxKey_eq : fmaxKey = IEEEFloat.C.fmax := by
   unfold fmaxKey IEEEFloat.C.fmax
   rw [IEEEFloat.Fast.cmpKeyB_eq (by decide), IEEEFloat.Ref.cmp_eq_spec]
 
-def fminFast (x y : T) : T := liftBin fminKey x.operand y.operand
-def fmaxFast (x y : T) : T := liftBin fmaxKey x.operand y.operand
+/-- `fmin` with the key comparison, for operands that are not two normals. -/
+def fminKeyed (x y : T) : T := liftBin fminKey x.operand y.operand
+/-- `fmax` with the key comparison, for operands that are not two normals. -/
+def fmaxKeyed (x y : T) : T := liftBin fmaxKey x.operand y.operand
+
+theorem fmin_eq_keyed (x y : T) : fmin x y = fminKeyed x y := by
+  unfold fmin fminKeyed
+  rw [fminKey_eq]; rfl
+
+theorem fmax_eq_keyed (x y : T) : fmax x y = fmaxKeyed x y := by
+  unfold fmax fmaxKeyed
+  rw [fmaxKey_eq]; rfl
+
+/-- A register `normW` reads as normal is canonical. -/
+theorem normW_isCanonical (x : T) {s : Bool} {e : Nat} {m : UInt64}
+    (h : normW x = some (s, e, m)) : x.isCanonical = true := by
+  unfold normW at h
+  simp only at h
+  split at h
+  · rename_i hc
+    simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hc
+    obtain ⟨⟨h0, -⟩, hj⟩ := hc
+    have hb := beU_toNat x
+    have h0' : x.dropJ.bexp ≠ 0 := by
+      intro h'; apply h0; apply UInt16.toNat_inj.1; rw [hb, h']; rfl
+    rw [XBits.isCanonical_iff_jbit, ← jU_eq, hj]
+    unfold XBits.bexp
+    simp [h0']
+  · simp at h
+
+/-- `fminl` on two normal registers: the comparison of their fields, the
+result one of the two words.  Any other pair takes `fminKeyed`. -/
+def fminFast (x y : T) : T :=
+  match normW x, normW y with
+  | some (s1, e1, m1), some (s2, e2, m2) => if X87.Fast.cmpW s1 e1 m1 s2 e2 m2 == .gt then y else x
+  | _, _ => fminKeyed x y
+
+/-- `fmaxl` on two normal registers, as `fminFast`. -/
+def fmaxFast (x y : T) : T :=
+  match normW x, normW y with
+  | some (s1, e1, m1), some (s2, e2, m2) => if X87.Fast.cmpW s1 e1 m1 s2 e2 m2 == .lt then y else x
+  | _, _ => fmaxKeyed x y
 
 @[csimp] theorem fmin_eq_fminFast : @fmin = @fminFast := by
   funext x y
-  unfold fmin fminFast
-  rw [fminKey_eq]; rfl
+  rw [fmin_eq_keyed]
+  unfold fminFast
+  split
+  · rename_i s1 e1 m1 s2 e2 m2 hx hy
+    obtain ⟨rx, nx⟩ := normW_spec x hx
+    obtain ⟨ry, ny⟩ := normW_spec y hy
+    show liftBin fminKey (reg x) (reg y) = _
+    rw [rx, ry]
+    simp only [liftBin]
+    rw [fminKey_eq]
+    unfold IEEEFloat.C.fmin
+    simp only [nx.isNaN, ny.isNaN, Bits.isZero, nx.isZero, Bool.false_and, Bool.and_false,
+      Bool.false_eq_true, ite_false]
+    rw [X87.Fast.cmp_norm nx ny]
+    split
+    · exact XBits.ofCanon_dropJ_of_isCanonical (normW_isCanonical y hy)
+    · exact XBits.ofCanon_dropJ_of_isCanonical (normW_isCanonical x hx)
+  · rfl
 
 @[csimp] theorem fmax_eq_fmaxFast : @fmax = @fmaxFast := by
   funext x y
-  unfold fmax fmaxFast
-  rw [fmaxKey_eq]; rfl
+  rw [fmax_eq_keyed]
+  unfold fmaxFast
+  split
+  · rename_i s1 e1 m1 s2 e2 m2 hx hy
+    obtain ⟨rx, nx⟩ := normW_spec x hx
+    obtain ⟨ry, ny⟩ := normW_spec y hy
+    show liftBin fmaxKey (reg x) (reg y) = _
+    rw [rx, ry]
+    simp only [liftBin]
+    rw [fmaxKey_eq]
+    unfold IEEEFloat.C.fmax
+    simp only [nx.isNaN, ny.isNaN, Bits.isZero, nx.isZero, Bool.false_and, Bool.and_false,
+      Bool.false_eq_true, ite_false]
+    rw [X87.Fast.cmp_norm nx ny]
+    split
+    · exact XBits.ofCanon_dropJ_of_isCanonical (normW_isCanonical y hy)
+    · exact XBits.ofCanon_dropJ_of_isCanonical (normW_isCanonical x hx)
+  · rfl
 
 end
 
