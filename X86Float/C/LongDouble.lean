@@ -1,0 +1,361 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+module
+
+public import X86Float.C
+public import X86Float.Consumer.X87
+
+open IEEEFloat
+
+@[expose] public section
+
+/-!
+# The C view of `long double` on x86-64 (milestone 20c)
+
+C's `long double` on x86-64 is the x87 80-bit format (`X87.F80`, a
+`BitVec 80`; in memory it takes 16 bytes, of which bytes 10 to 15 are
+padding).  The operations are those of `C.Double`, in the default
+environment (control word `0x037F`: round to nearest, precision control
+extended, every exception masked).
+
+* **Each operation is the x87 instruction where one exists**: `+ - * /` are
+  `fadd`, `fsub`, `fmul`, `fdiv` on registers (`X87.arithReg`), `sqrtl` is
+  `fsqrt`, `-x` is `fchs`, `fabsl` is `fabs`, the comparisons are
+  `fucomi`/`fcomi` (`X87.cmpPred`), `(float)` and `(double)` are
+  `fstp m32fp`/`m64fp`, and back `fld m32fp`/`m64fp`, `(int32_t)` and
+  `(int64_t)` from integers are `fild`, and the Annex F truncating
+  conversions to `int32_t` and `int64_t` are `fisttp`.  The operations that
+  read their operands' values are written as functions of
+  `XBits.operand` (`liftBin`, `liftUn`, `liftTri`, `storeOp`,
+  `toIntAnnexFOp`), the form proofs can use, and proved equal to the
+  instructions (`add_eq_fadd`, `sub_eq_fsub`, `mul_eq_fmul`, `div_eq_fdiv`,
+  `sqrt_eq_fsqrt`, `fma_eq_x87`, `toFloat_eq_fst32`, `toDouble_eq_fst64`,
+  `toInt32AnnexF_eq_fisttp`, `toInt64AnnexF_eq_fisttp`).
+* **The proved sequence where compilers use one**: `(long double)` of a
+  `uint32_t` zero-extends and uses `fild m64int`, and of a `uint64_t` is
+  `Consumer.u64ToF80With` (equal to `ofInt`, `u64ToF80With_eq`).
+* **The specification otherwise**: `fmal` is `X87.fma` (C11 7.12.13.1
+  requires one rounding; there is no instruction), `fminl`/`fmaxl` are the
+  architecture-neutral `C.fmin`/`C.fmax` on the operands' values, the
+  ordinary-C conversions to integers are the specification forms
+  (`X87.toInt32?` …), the Annex F unsigned conversions are
+  `C.toUIntAnnexF`, and the 128-bit conversions are `X87.ofInt128`,
+  `X87.ofUInt128` and `X87.toInt128?`, `X87.toUInt128?`.
+
+**Pseudo-denormals** are finite values: every operation reads one as its
+value, the value of the canonical normal with biased exponent 1, as the
+hardware does.  So `fpclassify` of a pseudo-denormal is `normal`.  The
+sign-bit operations `-x`, `fabsl` and `copysignl` change only the sign bit,
+of every encoding (IEEE 754-2019 §5.5.1), so they keep a pseudo-denormal.
+
+**Unsupported encodings** (unnormals, pseudo-infinities, pseudo-NaNs) are
+outside the C contract.  No operation on canonical values or
+pseudo-denormals produces one (the computing operations return canonical
+encodings, and `-x`, `fabsl` and `copysignl` keep the class).  On them the
+functions return the hardware result: the instruction's result where the
+operation is an instruction (the QNaN floating-point indefinite with
+invalid for arithmetic, the destination's default NaN for `(float)` and
+`(double)`, the integer indefinite for `fisttp`, unordered for the
+comparisons), and on the same reading otherwise.  The classification
+macros follow the comparisons: an unsupported encoding compares unordered
+with itself, so `isnan` is true and `fpclassify` is `FP_NAN`, and it is
+neither infinite nor finite.  `fminl`/`fmaxl` of an unsupported operand
+give the indefinite, as the arithmetic instructions do.  Whether a C
+implementation treats these encodings as trap representations (C11
+6.2.6.1) is not decided here.
+
+**Precision.** The default control word sets precision control to
+extended, so the arithmetic rounds to the 64-bit significand of the
+format.  Other control words are milestone 20d.
+-/
+
+namespace X86Float
+namespace C
+namespace LongDouble
+
+open X87
+
+abbrev T := F80
+
+/-- The value an operation reads from an operand: `XBits.operand` without
+its denormal-operand mark; `none` for an unsupported encoding. -/
+def value? (x : T) : Option (Bits X87.fmt) := x.operand.map Prod.fst
+
+/-- Is the encoding one the C contract covers (not unsupported)? -/
+def supported (x : T) : Bool := x.operand.isSome
+
+/-! ## Arithmetic
+
+Each operation is written as a function of the operands' values
+(`XBits.operand`), and proved equal to the x87 instruction below
+(`add_eq_fadd` and the others).  The kernel cannot evaluate an x87
+instruction on a variable operand, so this form is the one proofs use. -/
+
+/-- The x87 result of a binary operation on operand values, in the default
+environment: `fadd`, `fsub`, `fmul`, `fdiv` under `x87Policy`, and the
+architecture-neutral `fmin`/`fmax`. -/
+def BinOp.eval87 : IEEEFloat.C.BinOp → Bits X87.fmt → Bits X87.fmt → Bits X87.fmt
+  | .add, a, b => (IEEEFloat.Spec.add x87Policy X87.fmt .nearestEven a b).1
+  | .sub, a, b => (IEEEFloat.Spec.sub x87Policy X87.fmt .nearestEven a b).1
+  | .mul, a, b => (IEEEFloat.Spec.mul x87Policy X87.fmt .nearestEven a b).1
+  | .div, a, b => (IEEEFloat.Spec.div x87Policy X87.fmt .nearestEven a b).1
+  | .fmin, a, b => IEEEFloat.C.fmin a b
+  | .fmax, a, b => IEEEFloat.C.fmax a b
+
+/-- A binary operation on two operand values; the QNaN floating-point
+indefinite if an operand is unsupported (as the arithmetic instructions
+give). -/
+def liftBin (g : Bits X87.fmt → Bits X87.fmt → Bits X87.fmt) :
+    Option (Bits X87.fmt × Bool) → Option (Bits X87.fmt × Bool) → T
+  | some (a, _), some (b, _) => ofCanon (g a b)
+  | none, _ => indefinite
+  | some _, none => indefinite
+
+/-- `a + b` (`fadd`, `add_eq_fadd`). -/
+def add (a b : T) : T := liftBin (BinOp.eval87 .add) a.operand b.operand
+/-- `a - b` (`fsub`). -/
+def sub (a b : T) : T := liftBin (BinOp.eval87 .sub) a.operand b.operand
+/-- `a * b` (`fmul`). -/
+def mul (a b : T) : T := liftBin (BinOp.eval87 .mul) a.operand b.operand
+/-- `a / b` (`fdiv`). -/
+def div (a b : T) : T := liftBin (BinOp.eval87 .div) a.operand b.operand
+/-- `fminl`: `C.fmin` on the operands' values. -/
+def fmin (a b : T) : T := liftBin (BinOp.eval87 .fmin) a.operand b.operand
+/-- `fmaxl`: `C.fmax` on the operands' values. -/
+def fmax (a b : T) : T := liftBin (BinOp.eval87 .fmax) a.operand b.operand
+
+/-- A unary operation on an operand value; the indefinite if it is
+unsupported. -/
+def liftUn (g : Bits X87.fmt → Bits X87.fmt) : Option (Bits X87.fmt × Bool) → T
+  | some (a, _) => ofCanon (g a)
+  | none => indefinite
+
+/-- A ternary operation on three operand values. -/
+def liftTri (g : Bits X87.fmt → Bits X87.fmt → Bits X87.fmt → Bits X87.fmt) :
+    Option (Bits X87.fmt × Bool) → Option (Bits X87.fmt × Bool) → Option (Bits X87.fmt × Bool) → T
+  | some (a, _), some (b, _), some (c, _) => ofCanon (g a b c)
+  | none, _, _ => indefinite
+  | some _, none, _ => indefinite
+  | some _, some _, none => indefinite
+
+/-- `sqrtl` (`fsqrt`, `sqrt_eq_fsqrt`). -/
+def sqrt (a : T) : T :=
+  liftUn (fun b => (IEEEFloat.Spec.sqrt x87Policy X87.fmt .nearestEven b).1) a.operand
+
+/-- `fmal`: the library's correctly rounded `X87.fma` (`fma_eq_x87`). -/
+def fma (x y z : T) : T :=
+  liftTri (fun a b c => (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1)
+    x.operand y.operand z.operand
+
+/-- `-a` (`fchs`). -/
+def neg (a : T) : T := (fchs a).1
+/-- `fabsl` (`fabs`). -/
+def fabs (a : T) : T := (X87.fabs a).1
+
+/-- `copysignl(x, y)`: `x` with the sign bit of `y`, on every encoding
+(`C.copysign` on the `J`-dropped encodings, keeping `x`'s `J` bit). -/
+def copysign (x y : T) : T := XBits.insertJ x.jbit (IEEEFloat.C.copysign x.dropJ y.dropJ)
+
+/-! ## Classification -/
+
+/-- `signbit`: the sign bit, of every encoding. -/
+def signbit (a : T) : Bool := XBits.sign a
+
+/-- The classification of an operand value; an unsupported encoding is
+classified as the comparisons see it, a NaN. -/
+def fpclassifyOp : Option (Bits X87.fmt × Bool) → FpCategory
+  | some (a, _) => C.fpclassify a
+  | none => .nan
+
+def fpclassify (a : T) : FpCategory := fpclassifyOp a.operand
+def isnan (a : T) : Bool := fpclassify a == .nan
+def isinf (a : T) : Bool := fpclassify a == .infinite
+def isfinite (a : T) : Bool := fpclassify a == .zero || fpclassify a == .subnormal ||
+  fpclassify a == .normal
+
+/-! ## Comparisons -/
+
+/-- `==`, `!=`, `<`, `<=`, `>`, `>=` (IEEE predicates; `!=` is true for NaNs). -/
+def eq (a b : T) : Bool := cmpPred .eq a b
+def ne (a b : T) : Bool := !cmpPred .eq a b
+def lt (a b : T) : Bool := cmpPred .lt a b
+def le (a b : T) : Bool := cmpPred .le a b
+def gt (a b : T) : Bool := cmpPred .lt b a
+def ge (a b : T) : Bool := cmpPred .le b a
+
+/-! ## Conversions between floating types -/
+
+/-- A store to `dst` of an operand value, rounding to nearest; the
+destination's default NaN for an unsupported encoding. -/
+def storeOp (dst : Format) : Option (Bits X87.fmt × Bool) → Bits dst
+  | some (b, _) => (X86Float.Spec.convert X87.fmt dst .nearestEven b).1
+  | none => NaN.default dst
+
+/-- `(float) x` (`fstp m32fp`, `toFloat_eq_fst32`). -/
+def toFloat (a : T) : BitVec 32 := storeOp Format.binary32 a.operand
+/-- `(double) x` (`fstp m64fp`, `toDouble_eq_fst64`). -/
+def toDouble (a : T) : BitVec 64 := storeOp Format.binary64 a.operand
+/-- `(long double) f` (`fld m32fp`): exact. -/
+def ofFloat (a : BitVec 32) : T := (fld32 a).1
+/-- `(long double) d` (`fld m64fp`): exact. -/
+def ofDouble (a : BitVec 64) : T := (fld64 a).1
+
+/-! ## Integer to `long double` -/
+
+/-- `(long double) n` for `int32_t` (`fild m32int`): exact. -/
+def ofInt32 (n : BitVec 32) : T := (fild 32 n).1
+/-- `(long double) n` for `int64_t` (`fild m64int`): exact. -/
+def ofInt64 (n : BitVec 64) : T := (fild 64 n).1
+/-- `(long double) n` for `uint32_t`: zero-extended, then `fild m64int`. -/
+def ofUInt32 (n : BitVec 32) : T := (fild 64 (n.zeroExtend 64)).1
+/-- `(long double) n` for `uint64_t`: the sequence `Consumer.u64ToF80With`. -/
+def ofUInt64 (n : BitVec 64) : T := (Consumer.u64ToF80With .nearestEven n).1
+/-- `(long double) n` for `__int128`: rounded to nearest even
+(`X87.ofInt128`); every 128-bit integer is far below `LDBL_MAX`. -/
+def ofInt128 (n : BitVec 128) : T := (X87.ofInt128 .nearestEven n).1
+/-- `(long double) n` for `unsigned __int128`. -/
+def ofUInt128 (n : BitVec 128) : T := (X87.ofUInt128 .nearestEven n).1
+
+/-! ## `long double` to integer -/
+
+/-- Ordinary C (6.3.1.4): truncation; `none` (undefined behaviour) for a
+NaN, an infinity, an unsupported encoding or an out-of-range value. -/
+def toInt32? (a : T) : Option Int32 := X87.toInt32? a
+def toInt64? (a : T) : Option Int64 := X87.toInt64? a
+def toUInt32? (a : T) : Option UInt32 := X87.toUInt32? a
+def toUInt64? (a : T) : Option UInt64 := X87.toUInt64? a
+/-- To `__int128` and `unsigned __int128`, as `BitVec 128`. -/
+def toInt128? (a : T) : Option (BitVec 128) := X87.toInt128? a
+def toUInt128? (a : T) : Option (BitVec 128) := X87.toUInt128? a
+
+/-- Annex F (F.4) conversion to a `w`-bit signed integer, truncating
+(`fisttp`, `toInt32AnnexF_eq_fisttp`): the integer indefinite with invalid
+for a NaN, an infinity, an out-of-range value or an unsupported encoding. -/
+def toIntAnnexFOp (w : Nat) : Option (Bits X87.fmt × Bool) → BitVec w × Flags
+  | some (a, _) => IEEEFloat.Spec.toInt x87Policy X87.fmt .towardZero true w a
+  | none => (X86Float.Spec.intIndefinite w, { invalid := true })
+
+/-- Annex F (F.4) `(int32_t) x` (`fisttp m32int`). -/
+def toInt32AnnexF (a : T) : BitVec 32 × Flags := toIntAnnexFOp 32 a.operand
+/-- Annex F (F.4) `(int64_t) x` (`fisttp m64int`). -/
+def toInt64AnnexF (a : T) : BitVec 64 × Flags := toIntAnnexFOp 64 a.operand
+
+/-- Annex F (F.4) conversion to a `w`-bit unsigned integer
+(`C.toUIntAnnexF` on the operand's value); an unsupported encoding raises
+invalid with the unspecified value all ones. -/
+def toUIntAnnexFOp (w : Nat) : Option (Bits X87.fmt × Bool) → BitVec w × Flags
+  | some (a, _) => C.toUIntAnnexF w a
+  | none => (BitVec.allOnes w, { invalid := true })
+
+def toUInt32AnnexF (a : T) : BitVec 32 × Flags := toUIntAnnexFOp 32 a.operand
+def toUInt64AnnexF (a : T) : BitVec 64 × Flags := toUIntAnnexFOp 64 a.operand
+
+/-! ## The NaN relation -/
+
+/-- Is the encoding a (canonical) NaN of the format? -/
+def isNaNEnc (x : T) : Bool := x.isCanonical && Bits.isNaN x.dropJ
+
+/-- Is the encoding unsupported? -/
+def isUnsupported (x : T) : Bool := x.operand.isNone
+
+/-- The payload-agnostic NaN relation on `long double`: bit-equal, or both
+NaNs (whatever their signs, payloads and kinds), or both unsupported.  An
+unsupported encoding is related to no other encoding. -/
+def NaNRel (x y : T) : Prop :=
+  x = y ∨ (isNaNEnc x = true ∧ isNaNEnc y = true) ∨
+    (isUnsupported x = true ∧ isUnsupported y = true)
+
+instance (x y : T) : Decidable (NaNRel x y) := inferInstanceAs (Decidable (_ ∨ _))
+
+/-! ## The operations are the x87 instructions -/
+
+private theorem liftBin_eq_arith2 (g : Bits X87.fmt → Bits X87.fmt → Bits X87.fmt)
+    (op : Bits X87.fmt → Bits X87.fmt → Bits X87.fmt × Flags) (ex : Rat → Rat → Rat)
+    (hg : ∀ a b, g a b = (op a b).1) (o1 o2 : Option (Bits X87.fmt × Bool)) :
+    liftBin g o1 o2 = (arith2 op ex o1 o2).1 := by
+  rcases o1 with _ | ⟨a, da⟩
+  · rfl
+  rcases o2 with _ | ⟨b, db⟩
+  · rfl
+  rw [Consumer.arith2_some]
+  show ofCanon (g a b) = ofCanon (op a b).1
+  rw [hg]
+
+theorem add_eq_fadd (x y : T) : add x y = (arithReg .add .nearestEven x y).1 := by
+  rw [show arithReg .add .nearestEven x y =
+    arith2 (IEEEFloat.Spec.add x87Policy X87.fmt .nearestEven) (· + ·) x.operand y.operand from rfl]
+  exact liftBin_eq_arith2 _ _ _ (fun _ _ => rfl) _ _
+theorem sub_eq_fsub (x y : T) : sub x y = (arithReg .sub .nearestEven x y).1 := by
+  rw [show arithReg .sub .nearestEven x y =
+    arith2 (IEEEFloat.Spec.sub x87Policy X87.fmt .nearestEven) (· - ·) x.operand y.operand from rfl]
+  exact liftBin_eq_arith2 _ _ _ (fun _ _ => rfl) _ _
+theorem mul_eq_fmul (x y : T) : mul x y = (arithReg .mul .nearestEven x y).1 := by
+  rw [show arithReg .mul .nearestEven x y =
+    arith2 (IEEEFloat.Spec.mul x87Policy X87.fmt .nearestEven) (· * ·) x.operand y.operand from rfl]
+  exact liftBin_eq_arith2 _ _ _ (fun _ _ => rfl) _ _
+theorem div_eq_fdiv (x y : T) : div x y = (arithReg .div .nearestEven x y).1 := by
+  rw [show arithReg .div .nearestEven x y =
+    arith2 (IEEEFloat.Spec.div x87Policy X87.fmt .nearestEven) (· / ·) x.operand y.operand from rfl]
+  exact liftBin_eq_arith2 _ _ _ (fun _ _ => rfl) _ _
+
+theorem sqrt_eq_fsqrt (x : T) : sqrt x = (fsqrt .nearestEven x).1 := by
+  rw [show fsqrt .nearestEven x = X87.sqrt .nearestEven x.operand from rfl,
+    show sqrt x = liftUn (fun b => (IEEEFloat.Spec.sqrt x87Policy X87.fmt .nearestEven b).1)
+      x.operand from rfl]
+  rcases x.operand with _ | ⟨a, da⟩ <;> rfl
+
+/-- `X87.fma` as a function of the operands (its own match, so that the
+kernel compares it with `X87.fma` structurally). -/
+def fmaOp (rm : RoundingMode) (o1 o2 o3 : Operand) : F80 × Status :=
+  X87.fma.match_1 (fun _ _ _ => F80 × Status) o1 o2 o3
+    (fun a da b db c dc =>
+      let r := IEEEFloat.Spec.fma x87Policy fmt rm a b c
+      let fl := markDE (da || db || dc) [a, b, c] r.2
+      let c1 := roundedUp ((decode a).rat * (decode b).rat + (decode c).rat) (decode r.1) fl
+      (ofCanon r.1, { flags := fl, c1 := c1 }))
+    (fun _ _ _ => unsupportedResult)
+
+theorem fma_eq_fmaOp (rm : RoundingMode) (x y z : T) :
+    X87.fma rm x y z = fmaOp rm (reg x) (reg y) (reg z) := rfl
+
+theorem fma_eq_x87 (x y z : T) : fma x y z = (X87.fma .nearestEven x y z).1 := by
+  rw [show fma x y z = liftTri (fun a b c => (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1)
+      x.operand y.operand z.operand from rfl, fma_eq_fmaOp,
+    show reg x = x.operand from rfl, show reg y = y.operand from rfl, show reg z = z.operand from rfl]
+  rcases x.operand with _ | ⟨a, da⟩
+  · rfl
+  rcases y.operand with _ | ⟨b, db⟩
+  · rfl
+  rcases z.operand with _ | ⟨c, dc⟩ <;> rfl
+
+theorem toFloat_eq_fst32 (x : T) : toFloat x = (fst32 .nearestEven x).1 := by
+  rw [show fst32 .nearestEven x = fstOp Format.binary32 .nearestEven x.operand from rfl,
+    show toFloat x = storeOp Format.binary32 x.operand from rfl]
+  rcases x.operand with _ | ⟨a, da⟩
+  · rfl
+  · exact (convert_store_fst _ _ _ _).symm
+
+theorem toDouble_eq_fst64 (x : T) : toDouble x = (fst64 .nearestEven x).1 := by
+  rw [show fst64 .nearestEven x = fstOp Format.binary64 .nearestEven x.operand from rfl,
+    show toDouble x = storeOp Format.binary64 x.operand from rfl]
+  rcases x.operand with _ | ⟨a, da⟩
+  · rfl
+  · exact (convert_store_fst _ _ _ _).symm
+
+private theorem toIntAnnexFOp_eq (w : Nat) (x : T) :
+    toIntAnnexFOp w x.operand = ((fisttp w x).1, (fisttp w x).2.flags) := by
+  rw [fisttp_eq, fist_eq_fistOp]
+  rcases x.operand with _ | ⟨a, da⟩
+  · rfl
+  · exact Prod.ext rfl rfl
+
+theorem toInt32AnnexF_eq_fisttp (x : T) :
+    toInt32AnnexF x = ((fisttp 32 x).1, (fisttp 32 x).2.flags) := toIntAnnexFOp_eq 32 x
+theorem toInt64AnnexF_eq_fisttp (x : T) :
+    toInt64AnnexF x = ((fisttp 64 x).1, (fisttp 64 x).2.flags) := toIntAnnexFOp_eq 64 x
+
+end LongDouble
+end C
+end X86Float

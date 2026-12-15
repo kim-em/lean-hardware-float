@@ -152,3 +152,11 @@ srcDir = "tests/lean"
 name = "int128oracle"
 root = "X86FloatTest.Int128OracleMain"
 srcDir = "tests/lean"
+
+# x87 arithmetic and comparison differential testing against tests/hw/x87
+# (arith.S, milestone 20c): every encoded form, the comparisons, the x87
+# consumer sequences, and glibc's fmal and sqrtl as black-box oracles.
+[[lean_exe]]
+name = "x87arithdiff"
+root = "X86FloatTest.X87ArithDiffMain"
+srcDir = "tests/lean"
