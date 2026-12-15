@@ -228,8 +228,8 @@ Non-module files may import it as before.
   about `fstTo`, `fist`, `toInt?` and `toIntRound?` should rewrite with
   `fstTo_eq_fstOp` and its siblings: the kernel can't unfold their `match`
   on `x.operand` at the concrete format (`docs/SPEC.md` §23). The
-  arithmetic, comparisons, literals and the C view `C.LongDouble` come in
-  parts 20b and 20c. `docs/SPEC.md` §23 documents the rules.
+  arithmetic, comparisons and the C view `C.LongDouble` come in part 20c;
+  literals and printing are part 20b (below). `docs/SPEC.md` §23 documents the rules.
 - `X86Float.X87` literals and printing (milestone 20b; `X86Float/X87/Literal.lean`,
   `X86Float/X87/Print.lean`): `X87.ofCLiteral?`, `ofCLiteralWith? rm` and
   `ofSignedLiteral?` round `l`/`L` constants directly to the x87 format
