@@ -186,3 +186,22 @@ a64sweep-bfcvt-zero | nan flag zerosign | .lake/build/bin/a64sweep --op bfcvt --
 # the A64 reference implementation (NaN payloads excluded, so no `nan`).
 testfloat-a64 | swap ulp flag zerosign | .lake/build/bin/testfloat --arch a64 --modes near_even --sample 2000 --quiet
 testfloat-a64-ref | swap ulp flag zerosign | .lake/build/bin/testfloat --arch a64 --model ref --modes near_even --sample 2000 --quiet
+# The x87 hardware harness (x87hwdiff, tests/hw/x87; milestone 20a), with
+# exceptions masked.  `jbit`: the model reads the operand with the integer
+# bit the exponent implies (a pseudo-denormal as a denormal, an unnormal as
+# a normal); `c1`: C1 flipped; `indefw`: the integer indefinite of the
+# wrong width; `late`: the driver's `_late` stubs, which read the status
+# word after the result store, so the C1 checks must catch them.  The
+# corpus lines cover every op; `x87hw-random` checks that the random inputs
+# alone reach every fault; `x87hw-late` that the C1 checks of fst, fist
+# and fxam catch the late status read.  `swap` does not apply (one operand).
+x87hw | ulp nan flag zerosign jbit c1 indefw late | .lake/build/bin/x87hwdiff --cws up --n 2000 --seed 1 --quiet
+x87hw-random | ulp nan flag zerosign jbit c1 indefw late | .lake/build/bin/x87hwdiff --no-corpus --n 5000 --seed 1 --quiet
+x87hw-late | late c1 | .lake/build/bin/x87hwdiff --ops fst32,fst64,fist16,fist32,fxam --cws up --no-corpus --n 5000 --seed 1 --quiet
+# The x87 sweep (binary sweep protocol): fld m32fp around zero and the
+# subnormals (DE, zero results), across the largest finites, infinity and
+# the NaNs (NaN results, invalid); fild m32int from zero.  fld and fild
+# clear C1 and fstp m80fp keeps it clear, so `late` does not apply.
+x87sweep-fld32-lo | ulp flag zerosign c1 | .lake/build/bin/x87hwdiff sweep --op fld32 --start 0 --count 0x4000 --shards 4
+x87sweep-fld32-hi | ulp nan flag c1 | .lake/build/bin/x87hwdiff sweep --op fld32 --start 0x7F7FF000 --count 0x2000 --shards 4
+x87sweep-fild32 | ulp flag zerosign c1 | .lake/build/bin/x87hwdiff sweep --op fild32 --start 0 --count 0x2000 --shards 4
