@@ -17,27 +17,30 @@ NaN, saturated integers, `fmin`/`fminnm`, `NZCV`, `AHP`, flushing and
 tininess) is checked only against AArch64 hardware: the row *Hardware,
 AArch64* below, whose cells read as for the x86 row with A64 registers.
 
-| Oracle | Result bits (non-NaN) | NaN payloads | Zero signs | Sticky flags | Integer indefinite | `comis*`/`ucomis*` ZF/PF/CF | Fault outcome | Environments | AArch64 |
-|---|---|---|---|---|---|---|---|---|---|
-| Hardware (`tests/hw`, real instructions) | yes | yes | yes | all six | yes | yes (and OF/SF/AF = 0) | yes: trap taken, destination unwritten, MXCSR at fault | every MXCSR setting | n/a (x86 instructions); see *Hardware, AArch64* |
-| Hardware, consumer sequences (`tests/hw/seq.S`, `seqdiff`) | yes, against the Lean sequence (`X86Float/Consumer`) | yes | yes | all six, against the Lean sequence | yes | n/a | | the four rounding-control settings, masked, no FTZ/DAZ | n/a: these are x86 sequences; on A64 most C operations are one instruction (row *Core C contract on the AArch64 C view*) |
-| Known answers (`katModel`, hand-derived from the SDM) | yes | yes | yes | all six | yes | yes | yes: trap taken, destination (including RFLAGS) unwritten, flags at fault | default, unmask-ie, ftz, ftz-unmask-ue (only the listed cases) | n/a (SDM cases); the A64 known answers are the driver self-check, `a64float-hw --selfcheck`, hand-derived from the Arm ARM (see *AArch64 hardware* below) |
-| Hardware, AArch64 (`tests/hw/a64`, real A64 instructions) | yes | yes | yes | all six cumulative flags (`IOC DZC OFC UFC IXC IDC`), as accumulated onto a supplied starting FPSR | yes: the saturated integer, and the zero-extension of a `W` write | `NZCV` of `fcmp`/`fcmpe` (in place of the x86 triple) | yes, where the FPCR trap enables stick: trap taken, destination (`v0`, `x0` or `NZCV`) unwritten, FPSR at the trap; otherwise reported as unsupported, never as a pass | every FPCR setting of `RMode FZ FZ16 DN AHP` and the trap enables, with `AH FIZ NEP` = 0 | yes: the hardware oracle for AArch64 (Integer column: saturated values; flags column: FPSR; comparison column: `NZCV`) |
-| Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only | yes, on AArch64 hardware (`a64hwdiff --model host`): `fadd fsub fmul fdiv fsqrt` at S and D, `fcvt` S↔D, `scvtf`/`ucvtf` to S and D; FPCR = 0, non-NaN result bits only |
-| Native path against hardware (`nativeModel`, `hwdiff --model native`, and `seqdiff` for the unsigned conversions: the default-rounding API compiled to core `Float`/`Float32`, with the integer fallback) | yes | yes | yes | | | | | MXCSR control bits `0x1F80`, any sticky bits | yes, on AArch64 hardware (`a64hwdiff --model native`): `fadd fsub fmul fdiv fsqrt fmadd ucvtf scvtf fcvtzs fcvtzu` at S and D; FPCR = 0, any FPSR, the whole result |
-| Native path against the integer implementation (`lake test` block `native`) | yes | yes | yes | | n/a | n/a | | default only (round to nearest even) | yes: the A64 `F32`/`F64` arithmetic, integer conversions and C view, against the `…With Env.default` forms, on whichever host runs `lake test` |
-| Core `Float` statements (`lake test` block `core-float`: the bridge theorems run on compiled `Float`/`Float32`) | yes, after mapping every NaN to the canonical one | no (core has one NaN) | yes | core has none; on the library side, the denormal and invalid flags of the neutral `minimum`, `maximum` and `…Number` operations at both widths | the saturated or in-range value each statement fixes | n/a | | default only | yes: the A64 statements (arithmetic, `madd`, comparisons, sign operations, the `fmin` family and the integer conversions), on whichever host runs `lake test` |
-| Frozen field reading (`X86Float.Legacy.Frozen.decode`; `lake test` block `core-types`) | yes: compiled `decode` against it; `encode` only as the round trip `encode (decode b) = b`; core's `unpack`/`pack` on non-NaN encodings | yes | yes | n/a (no flags) | n/a | n/a | | n/a (no environment) | n/a: the encoding layer is architecture-neutral |
-| Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes | yes: `lake test` block `a64-tiny`, under the AArch64 policy (tininess before rounding, flushing, `DN`) |
-| A64 `bfcvt` oracle (`A64BFOracle.lean`, the Arm ARM `FPConvertBF` on natural numbers; `lake test` block `a64-bfcvt`, `a64bfcvt spec`, `a64bfcvt hw`) | yes | yes (`FPConvertNaN`, default NaN) | yes | all six cumulative flags in the A64 FPSR layout (`IOC OFC UFC IXC IDC`; `DZC` never raised) | n/a | n/a | yes (spec mode): the trap reported (first enabled exception in pseudocode order) and the FPSR written, for the default `TrapImpl` | every FPCR value of `RMode FZ FZ16 DN AHP` and the trap enables | yes: the A64-only bfloat16 operation |
-| Core C contract on the AArch64 C view (`lake test` block `a64-c`, decidable `IEEEFloat.C.*Permitted`) | yes, against the target-independent reference (round to nearest) | no: any quiet NaN where the reference is a NaN | yes (either zero for an `fmin`/`fmax` zero tie) | `fmin`/`fmax`: only invalid, and only for a signalling NaN (`MinMaxFlagsOK`); Annex F conversions to integers: invalid exactly when out of range, no inexact for an integral operand, no divide-by-zero, overflow, underflow; integer to floating: every flag equal to the reference `Spec.ofInt refPolicy` (API forms) | the value only where the conversion is defined (any value with invalid otherwise) | n/a | | FPCR = 0; integer to floating through the API also with `RMode` RP, RM, RZ and `FZ`, `FZ16`, `UFE`, `DN` set | yes: the C view on A64 (`AArch64Float.C`), compiled |
-| Berkeley TestFloat (`testfloat_gen`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`) | | | all rounding modes and round-to-odd; tininess after rounding | yes: `testfloat --arch a64 [--model ref]` (`--model ref` is rejected without `--arch a64`, as for `refcheck`), `-tininessbefore`; the four `RMode` settings (no round-to-odd), float-to-integer in each conversion's own rounding; invalid of `0 × ∞ + qNaN` compared (A64 raises it); IDC and `NZCV` not compared |
-| Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ | yes: `refcheck --arch a64 [--model ref]`, the four `RMode` settings with `FZ DN AHP` clear; softfloat-lean-code with an AArch64 specialization (tininess before rounding, invalid for `0 × ∞ + qNaN`); FloatLib with UFC not compared (it detects tininess after rounding) |
-| `strtod`/`strtof` (literal parsing, `tests/literals`) | yes | n/a | yes | overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet |
-| glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) | not run on AArch64 yet |
-| binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet |
-| … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet |
-| C compiler's `__int128` conversions (`tests/int128`, `lake exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake test` block `int128` |
+| Oracle | Result bits (non-NaN) | NaN payloads | Zero signs | Sticky flags | Integer indefinite | `comis*`/`ucomis*` ZF/PF/CF | Fault outcome | Environments | AArch64 | x87 status word (`C0 C1 C2 C3`) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Hardware (`tests/hw`, real instructions) | yes | yes | yes | all six | yes | yes (and OF/SF/AF = 0) | yes: trap taken, destination unwritten, MXCSR at fault | every MXCSR setting | n/a (x86 instructions); see *Hardware, AArch64* | n/a |
+| Hardware, consumer sequences (`tests/hw/seq.S`, `seqdiff`) | yes, against the Lean sequence (`X86Float/Consumer`) | yes | yes | all six, against the Lean sequence | yes | n/a | | the four rounding-control settings, masked, no FTZ/DAZ | n/a: these are x86 sequences; on A64 most C operations are one instruction (row *Core C contract on the AArch64 C view*) | n/a |
+| Known answers (`katModel`, hand-derived from the SDM) | yes | yes | yes | all six | yes | yes | yes: trap taken, destination (including RFLAGS) unwritten, flags at fault | default, unmask-ie, ftz, ftz-unmask-ue (only the listed cases) | n/a (SDM cases); the A64 known answers are the driver self-check, `a64float-hw --selfcheck`, hand-derived from the Arm ARM (see *AArch64 hardware* below) | n/a |
+| Hardware, AArch64 (`tests/hw/a64`, real A64 instructions) | yes | yes | yes | all six cumulative flags (`IOC DZC OFC UFC IXC IDC`), as accumulated onto a supplied starting FPSR | yes: the saturated integer, and the zero-extension of a `W` write | `NZCV` of `fcmp`/`fcmpe` (in place of the x86 triple) | yes, where the FPCR trap enables stick: trap taken, destination (`v0`, `x0` or `NZCV`) unwritten, FPSR at the trap; otherwise reported as unsupported, never as a pass | every FPCR setting of `RMode FZ FZ16 DN AHP` and the trap enables, with `AH FIZ NEP` = 0 | yes: the hardware oracle for AArch64 (Integer column: saturated values; flags column: FPSR; comparison column: `NZCV`) | n/a |
+| Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only | yes, on AArch64 hardware (`a64hwdiff --model host`): `fadd fsub fmul fdiv fsqrt` at S and D, `fcvt` S↔D, `scvtf`/`ucvtf` to S and D; FPCR = 0, non-NaN result bits only | n/a |
+| Native path against hardware (`nativeModel`, `hwdiff --model native`, and `seqdiff` for the unsigned conversions: the default-rounding API compiled to core `Float`/`Float32`, with the integer fallback) | yes | yes | yes | | | | | MXCSR control bits `0x1F80`, any sticky bits | yes, on AArch64 hardware (`a64hwdiff --model native`): `fadd fsub fmul fdiv fsqrt fmadd ucvtf scvtf fcvtzs fcvtzu` at S and D; FPCR = 0, any FPSR, the whole result | n/a |
+| Native path against the integer implementation (`lake test` block `native`) | yes | yes | yes | | n/a | n/a | | default only (round to nearest even) | yes: the A64 `F32`/`F64` arithmetic, integer conversions and C view, against the `…With Env.default` forms, on whichever host runs `lake test` | n/a |
+| Core `Float` statements (`lake test` block `core-float`: the bridge theorems run on compiled `Float`/`Float32`) | yes, after mapping every NaN to the canonical one | no (core has one NaN) | yes | core has none; on the library side, the denormal and invalid flags of the neutral `minimum`, `maximum` and `…Number` operations at both widths | the saturated or in-range value each statement fixes | n/a | | default only | yes: the A64 statements (arithmetic, `madd`, comparisons, sign operations, the `fmin` family and the integer conversions), on whichever host runs `lake test` | n/a |
+| Frozen field reading (`X86Float.Legacy.Frozen.decode`; `lake test` block `core-types`) | yes: compiled `decode` against it; `encode` only as the round trip `encode (decode b) = b`; core's `unpack`/`pack` on non-NaN encodings | yes | yes | n/a (no flags) | n/a | n/a | | n/a (no environment) | n/a: the encoding layer is architecture-neutral | n/a |
+| Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes | yes: `lake test` block `a64-tiny`, under the AArch64 policy (tininess before rounding, flushing, `DN`) | n/a |
+| Explicit-integer-bit encodings, tiny formats (exhaustive; `lake test` block `x87-tiny`: a field reading and a rational rounding oracle) | yes: `xdecode`/`xencode`, the class, the fields, `operand` and `toRat?` of every pattern, and x87-style loads and stores between tiny explicit and tiny IEEE formats | yes (SDM quieting and truncation; the default NaN) | yes | all six | n/a | n/a | | the four x87 rounding modes | n/a: x87 only | n/a |
+| A64 `bfcvt` oracle (`A64BFOracle.lean`, the Arm ARM `FPConvertBF` on natural numbers; `lake test` block `a64-bfcvt`, `a64bfcvt spec`, `a64bfcvt hw`) | yes | yes (`FPConvertNaN`, default NaN) | yes | all six cumulative flags in the A64 FPSR layout (`IOC OFC UFC IXC IDC`; `DZC` never raised) | n/a | n/a | yes (spec mode): the trap reported (first enabled exception in pseudocode order) and the FPSR written, for the default `TrapImpl` | every FPCR value of `RMode FZ FZ16 DN AHP` and the trap enables | yes: the A64-only bfloat16 operation | n/a |
+| Core C contract on the AArch64 C view (`lake test` block `a64-c`, decidable `IEEEFloat.C.*Permitted`) | yes, against the target-independent reference (round to nearest) | no: any quiet NaN where the reference is a NaN | yes (either zero for an `fmin`/`fmax` zero tie) | `fmin`/`fmax`: only invalid, and only for a signalling NaN (`MinMaxFlagsOK`); Annex F conversions to integers: invalid exactly when out of range, no inexact for an integral operand, no divide-by-zero, overflow, underflow; integer to floating: every flag equal to the reference `Spec.ofInt refPolicy` (API forms) | the value only where the conversion is defined (any value with invalid otherwise) | n/a | | FPCR = 0; integer to floating through the API also with `RMode` RP, RM, RZ and `FZ`, `FZ16`, `UFE`, `DN` set | yes: the C view on A64 (`AArch64Float.C`), compiled | n/a |
+| Berkeley TestFloat (`testfloat_gen`) | yes; also the x87 `extF80` conversions (`X86Float.X87` `fld32 fld64 fst32 fst64 ofInt fild fist fisttp ofUInt64` and the specification forms), canonical operands only: non-canonical `extF80` operands are excluded and counted (`excluded=`), and checked against hardware | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag, no x87 `C1`; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`, or invalid from `fist`/`fisttp`) | | | all rounding modes and round-to-odd; tininess after rounding; `extF80` at rounding precision 80 in the four x87 modes (`near_even min max minMag`), conversions to integer in each | yes: `testfloat --arch a64 [--model ref]` (`--model ref` is rejected without `--arch a64`, as for `refcheck`), `-tininessbefore`; the four `RMode` settings (no round-to-odd), float-to-integer in each conversion's own rounding; invalid of `0 × ∞ + qNaN` compared (A64 raises it); IDC and `NZCV` not compared | n/a |
+| Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ | yes: `refcheck --arch a64 [--model ref]`, the four `RMode` settings with `FZ DN AHP` clear; softfloat-lean-code with an AArch64 specialization (tininess before rounding, invalid for `0 × ∞ + qNaN`); FloatLib with UFC not compared (it detects tininess after rounding) | n/a |
+| `strtod`/`strtof` (literal parsing, `tests/literals`) | yes | n/a | yes | overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet | n/a |
+| glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) | not run on AArch64 yet | n/a |
+| binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet | n/a |
+| … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet | n/a |
+| C compiler's `__int128` conversions (`tests/int128`, `lake exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake test` block `int128` | n/a |
+| Hardware, x87 (`tests/hw/x87`, real x87 instructions, `x87hwdiff`; milestone 20a) | yes: the whole result at its memory width (80 bits for register results, raw: non-canonical encodings are compared as stored) | yes | yes | all six (`IE DE ZE OE UE PE`, status-word bits 0–5), and `SF` = `ES` = 0 | yes: `fist`, `fistp`, `fisttp` at 16, 32 and 64 bits; `toInt128?`/`toUInt128?` against the C compiler's conversions where C defines them | n/a (no `fcomi`/`fucomi` in 20a) | | the four rounding controls with every exception masked and precision control extended (`0x037F 0x077F 0x0B7F 0x0F7F`) | n/a (x86 instructions) | `C1` (bit 9) for every op; `C3 C2 C0` (bits 14, 10, 8) for `fxam`, not compared for the other ops (undefined there); `TOP` (bits 11–13) not compared |
+| … exhaustive sweeps (`x87hwdiff sweep`: `fld m32fp`, `fild m32int`) | yes, all 2^32 operands | yes | yes | all six, and `SF` = `ES` = 0 | n/a | n/a | | `0x037F` | n/a | `C1` (bit 9) |
 
 Notes:
 
@@ -165,6 +168,26 @@ Notes:
   Under `--fault`, `nan` flips a NaN payload bit, `ulp` changes a
   nonzero trailing field and `zerosign` flips the sign of a zero, and the
   fault matrix (line `core-types`) requires each to be detected.
+* **Explicit-integer-bit encodings** (milestone 20a, `IEEEFloat.Explicit`).
+  `lake test` block `x87-tiny` (`tests/lean/X86FloatTest/X87Tiny.lean`)
+  takes every pattern of the explicit-bit forms of `⟨3, 3⟩` (128),
+  `⟨3, 4⟩` and `⟨4, 3⟩` (256 each), reads its sign, biased exponent,
+  integer bit and fraction by division, and checks against that reading
+  `xencode (xdecode x) = x`, the canonical tag, `XBits.cls` (pseudo-denormal,
+  unnormal, pseudo-infinity, pseudo-NaN or the IEEE class), the field
+  accessors, `ofCanon`, `neg`, `abs`, `XBits.operand` (a pseudo-denormal is
+  the normal of biased exponent 1, flagged, of equal value by `toRat?`) and
+  `XBits.toRat?`.  It then runs stores (`XBits.operand`, then `Spec.convert
+  x87StorePolicy rm`, the default NaN with invalid for an unsupported
+  operand) and loads (`Spec.convert x87Policy rm`, then `ofCanon`) between
+  each of these and the tiny IEEE formats `⟨3, 3⟩ ⟨2, 3⟩ ⟨3, 4⟩ ⟨4, 3⟩
+  ⟨2, 4⟩`, in the four x87 rounding modes, against an oracle that rounds
+  the exact value of the source fields directly (binade, quantum clamped
+  at the subnormal quantum, overflow and tininess after rounding judged
+  with an unbounded exponent range) and writes the result's fields, `J`
+  included.  Result bits and all six flags are compared, NaN payloads
+  included.  The fault matrix (line `x87-tiny`) requires `ulp`, `nan`,
+  `flag` and `zerosign` to be detected.
 * **Tiny formats.** `lake test` compares the specification with an
   independent brute-force oracle (`tests/lean/X86FloatTest/TinyOracle.lean`)
   that rounds by searching the enumerated finite values of the format, and
@@ -190,6 +213,29 @@ Notes:
   operand); and `eq le lt eq_signaling le_quiet lt_quiet` (`Spec.eq`,
   `Spec.le`, `Spec.lt`; the other three are test-model predicates built
   from `Spec.cmp` with quiet or signalling invalid behaviour).
+  - x87 (`TestFloatX87.lean`, milestone 20a): `testfloat_gen` `extF80`
+    at rounding precision 80 (its default, `-precision80`) in
+    `near_even min max minMag`.  `f32_to_extF80` and `f64_to_extF80`
+    against `X87.fld32`/`fld64`; `extF80_to_f32` and `extF80_to_f64`
+    against `X87.fst32 rm`/`fst64 rm`; `i32 i64 ui32 ui64` to `extF80`
+    against `X87.ofInt rm`, required to agree with `X87.fild 32`/`fild 64`,
+    `X87.ofInt64` and `X87.ofUInt64`; `extF80_to_i32` and `extF80_to_i64`
+    (`-exact`) against `X87.fist rm`, required to agree with
+    `X87.toIntRound? rm`, and in `minMag` with `X87.fisttp` and
+    `X87.toInt?`; `extF80_to_ui32` and `extF80_to_ui64` (`-exact`) against
+    `X87.toIntRound? rm` on `[0, 2^w - 1]` (inexact iff the integer differs
+    from the operand), and in `minMag` `X87.toInt?` and
+    `X87.toUInt32?`/`toUInt64?`.  The extF80 hex is the 80-bit encoding
+    (sign and exponent, then the significand with its integer bit).  `C1`
+    and the denormal-operand flag are not compared.  An `extF80` operand
+    that is not canonical (pseudo-denormal, unnormal, pseudo-infinity,
+    pseudo-NaN) is excluded and counted (`excluded=` per job and in the
+    total); the pinned generator produced none at level 1 or level 2, and
+    these encodings are checked against hardware.  Each function has a
+    complete sweep at both levels (level 1: 372 to 912 cases per function
+    and mode, 36384 in all; level 2: 8800 to 63756, 1678400 in all).  The
+    fault matrix line `testfloat-x87` requires `ulp`, `flag` and
+    `zerosign` to be detected.
   - Results: bits compared exactly, zero signs included.  When TestFloat's
     result is a NaN we require only a NaN of the same format (SoftFloat's
     NaN payload conventions are its own).  For float→integer, when
@@ -834,6 +880,74 @@ Notes:
   `@[csimp]` hooks of `AArch64Float/C/Fast.lean`) with the generic
   `AArch64Float.C` definitions at the format, which have no hook, on the
   special-value corpus and random operands.
+* **x87 hardware** (PLAN.md, Testing 11; milestone 20a).  The driver
+  (`tests/hw/x87/driver.c`, `tests/hw/x87/ops.S`, built to
+  `.lake/hw/x87-hw`) executes one x87 instruction per command,
+  `<op> <cw> <a>` with the operand in its memory format, and replies
+  `R <result> <sw>`.  Each stub saves the caller's control word and MXCSR,
+  runs `fninit`, loads the control word with `fldcw`, loads the operand
+  (`fld m80fp`, or the memory operand of the load under test), executes the
+  instruction, and at once stores the status word with `fnstsw`, before
+  `fstp m80fp` (which clears `C1`) stores a register result or `fstp st(0)`
+  pops the operand of a non-popping store; the stack is empty on return and
+  the caller's state restored.  After the `fstp m80fp` of a register result
+  the stub reads the status word again and ORs its exception, `SF` and `ES`
+  bits into the reported word, so a flag raised by the store itself is
+  checked too (the flags are sticky; `C1` stays as the instruction left
+  it).  The destination memory is prefilled with
+  `0x5a` bytes.  Ops: `fld` at `m32fp`, `m64fp`, `m80fp` (the last with
+  `fstp m80fp`: the round trip, run on the whole 80-bit corpus, so the
+  harness cannot canonicalise an operand unnoticed), `fild` at 16, 32 and
+  64 bits, `fst`/`fstp` at `m32fp` and `m64fp`, `fist` at 16 and 32 bits,
+  `fistp` and `fisttp` at 16, 32 and 64 bits, `fchs`, `fabs`, `fxam`.
+  The model is `X86Float.X87` (`fld32`, `fld64`, `fild`, `fst32`/`fst64`
+  and `fist` in the control word's rounding mode, `fisttp`, `fchs`, `fabs`,
+  `fxam`), whose `Status` gives `C1` for every op (`fild`, `fchs` and
+  `fabs` clear it, as their SDM pages state).  Two more ops, `cvts128` and
+  `cvtu128`, are not instructions: they are the C compiler's conversions
+  of a `long double` to `__int128` and `unsigned __int128` (GCC on x86-64
+  calls libgcc's `__fixxfti` and `__fixunsxfti`), with the C exception
+  flags.  C11 6.3.1.4p1 leaves an out-of-range conversion undefined, and
+  libgcc does not raise invalid for every one, so they check `toInt128?`
+  and `toUInt128?` one way only: where the specification gives a value,
+  the C result must be that value without invalid.
+  `cpu` reports the vendor, the model name and `LDBL_MANT_DIG`/`sizeof(long
+  double)`, which must be `64/16`.  Inputs: for 80-bit operands, every
+  canonical class and every non-canonical class (pseudo-denormals with
+  zero and nonzero fractions, unnormals at exponents 1, 2, 63, 64, 16383,
+  16446, 32765 and 32766 including pseudo-zeros, pseudo-infinities, and
+  pseudo-NaNs with and without the quiet bit), quiet and signalling NaNs
+  with distinct payloads, both signs; significands halfway (and one below
+  and above) at every bit position, at every x87 exponent from above the
+  binary32 and binary64 overflow thresholds down through their subnormal
+  ranges to below half the smallest subnormal; the integer boundaries at
+  16, 32, 64 and 128 bits (the limits, the minimum integer, just inside and just
+  outside, halves, quarters and small offsets, with their bit-pattern
+  neighbours): 71768 operands.  For the loads, the binary32 and binary64
+  edge encodings (all classes, subnormal boundaries, NaN payloads) and the
+  integer boundaries.  Then seeded random operands (`--n` per op and
+  control word, `--seed`): uniform bit patterns, special exponents with
+  random `J`, and values in the exponent windows around each op's rounding
+  boundaries with structured significand tails.  The public x87 functions run the
+  proved fast implementation (`X86Float/X87/Csimp.lean`). On an AMD EPYC
+  9R14, 10^7 random inputs per op (23 ops, 235169468 checks with the
+  corpus) take about 1400 to 1800 core-seconds (21 to 32 s on 192 shared
+  cores), so about 6 to 8 minutes on a 4-core runner, so CI runs 10^7 per op
+  (`scripts/x87-hw-tests.sh ci`) and the nightly `x87-long` job 3·10^7.
+  Before the fast paths, with exact rational arithmetic, a check cost
+  11–30 µs on one core.
+* **x87 exhaustive sweeps.** `x87hwdiff sweep --op fld32|fild32` uses the
+  driver's binary `sweep <op> <cw> <start> <count>` command (16-byte
+  records: the 10 result bytes, the status word, 4 zero bytes) and compares
+  each record as above.  Each shard reads its stream to the end, which must
+  be exactly 16 bytes per operand: a short stream, a partial record or
+  bytes after the last record are an infrastructure error (status 3).
+  `scripts/x87-hw-tests.sh` checks this with stand-in drivers that append a
+  stray byte or drop the last one.  About 10.7 µs per input on one core of the AMD
+  EPYC 9R14 (shard 0 of 16, both sweeps: 5764 core-seconds, 69 s on 192
+  cores, no mismatch), so both sweeps together are about 26 core-hours;
+  the nightly `x87-sweeps` job splits them into 16 shards
+  (`scripts/x87-sweep-tests.sh <shard> 16`), each about 1.6 core-hours.
 * **Known answers.** A few dozen hardware cases, each worked out by hand
   from the Intel SDM, with full outcomes.  They exercise the comparator on
   NaN payloads, flags and trap outcomes independently of the library's
@@ -884,6 +998,15 @@ apply to which harness (`tests/fault-matrix-reflibs.txt` for the
 reference-library cross-check, which needs `scripts/fetch-reflibs.sh` and
 runs in the `reference-libraries` job); a variant is omitted only when the harness's
 contract above does not check the affected bits.
+
+`x87hwdiff` (and `x87hwdiff sweep`) take `--fault` with the variants
+`ulp`, `nan`, `flag`, `zerosign` as above, and the x87 variants `jbit`
+(the model reads the operand with the integer bit the exponent implies, so
+a pseudo-denormal is a denormal and an unnormal a normal), `c1` (`C1`
+flipped), `indefw` (the integer indefinite of the wrong width) and `late`
+(not a model change: the driver's `_late` stubs read the status word after
+the result store, so `C1` from `fst`, `fist` and `fxam` is lost, which the
+`C1` checks must catch).
 
 `littest`, `printtest` and `seqdiff` take `--fault` too and follow the same
 protocol (a `TOTAL checked=… failures=… errors=…` line; exit status 0 pass,

@@ -43,6 +43,10 @@ inductive Arg where
   | float (f : Format) (name : String)
   | int (signed : Bool) (w : Nat)
   | bool
+  /-- An x87 80-bit extended encoding (`X86Float.X87.F80`, TestFloat's
+  `extF80`: 20 hex digits, sign and exponent then the 64-bit significand
+  with its explicit integer bit). -/
+  | x80
 
 def Arg.isFloat : Arg → Bool | .float .. => true | _ => false
 
@@ -51,7 +55,7 @@ conversion with no value, i.e. `toInt? = none`) and MXCSR flags. -/
 structure Ours where
   result : Option Nat
   flags : Nat
-deriving Repr, Inhabited
+deriving Repr, Inhabited, BEq
 
 structure Func where
   /-- testfloat_gen function name. -/
@@ -65,6 +69,14 @@ structure Func where
   /-- Cases whose invalid flag is not compared (`mulAdd` `±0 × ±∞ + qNaN`,
   where SoftFloat raises invalid and the SDM does not; see the module doc). -/
   ieExempt : Array Nat → Bool := fun _ => false
+  /-- If set, the rounding modes (testfloat_gen names) the function runs
+  in, instead of the default set (used for the x87 functions, which have
+  the four x87 rounding modes, and whose conversions to integer run in
+  each of them). -/
+  modeSet : Option (List String) := none
+  /-- Cases not checked here but counted (`excluded=`): x87 operands that
+  are not canonical encodings, which are checked against hardware. -/
+  excluded : Array Nat → Bool := fun _ => false
   eval : RoundingMode → Array Nat → Ours
 
 def bits (f : Format) (x : Nat) : Bits f := BitVec.ofNat _ x
@@ -171,6 +183,13 @@ def fIsFiniteNonzero (f : Format) (x : Nat) : Bool :=
   | .finite _ be m => be != 0 || m != 0
   | _ => false
 
+/-- The class of an 80-bit x87 encoding. -/
+def xCls (x : Nat) : XClass := XBits.cls (f := Format.x87) (BitVec.ofNat 80 x)
+def xIsNaN (x : Nat) : Bool := xCls x == .canonical .qnan || xCls x == .canonical .snan
+def xIsZero (x : Nat) : Bool := xCls x == .canonical .zero
+def xIsFiniteNonzero (x : Nat) : Bool :=
+  xCls x == .canonical .normal || xCls x == .canonical .subnormal
+
 /-- Our side, with a fault variant applied (see `FaultKind`). -/
 def evalFault (k : FaultKind) (fn : Func) (rm : RoundingMode) (v : Array Nat) : Ours :=
   match k with
@@ -182,18 +201,21 @@ def evalFault (k : FaultKind) (fn : Func) (rm : RoundingMode) (v : Array Nat) : 
     let o := fn.eval rm v
     match fn.res, o.result with
     | .float f _, some r => if fIsFiniteNonzero f r then { o with result := some (r + 1) } else o
+    | .x80, some r => if xIsFiniteNonzero r then { o with result := some (r ^^^ 1) } else o
     | .int _ w, some r => { o with result := some ((r + 1) % 2 ^ w) }
     | _, _ => o
   | .nanPayload =>
     let o := fn.eval rm v
     match fn.res, o.result with
     | .float f _, some r => if fIsNaN f r then { o with result := some (r ^^^ 1) } else o
+    | .x80, some r => if xIsNaN r then { o with result := some (r ^^^ 1) } else o
     | _, _ => o
   | .zeroSign =>
     let o := fn.eval rm v
     match fn.res, o.result with
     | .float f _, some r =>
       if fIsZero f r then { o with result := some (r ^^^ 2 ^ (f.width - 1)) } else o
+    | .x80, some r => if xIsZero r then { o with result := some (r ^^^ 2 ^ 79) } else o
     | _, _ => o
 
 /-! ## Checking one case -/
@@ -202,6 +224,7 @@ def argDigits : Arg → Nat
   | .float f _ => f.width / 4
   | .int _ w => w / 4
   | .bool => 1
+  | .x80 => 20
 
 /-- Compare a parsed case; `none` if it agrees, else a description.  For
 the documented exemption (`Func.ieExempt`) the invalid flag is not
@@ -216,6 +239,7 @@ def check (k : FaultKind) (fn : Func) (rm : RoundingMode) (ops : Array Nat) (exp
   let oFl := o.flags &&& (if adj then 0x3C else 0x3D)
   let resOk := match fn.res, o.result with
     | .float f _, some r => if fIsNaN f exp then fIsNaN f r else r == exp
+    | .x80, some r => if xIsNaN exp then xIsNaN r else r == exp
     | .int .., r => if eFl &&& 1 != 0 then r.isNone else r == some exp
     | .bool, some r => r == exp
     | _, none => false
@@ -266,6 +290,8 @@ structure JobResult where
   failures : Nat := 0
   /-- Cases checked with the invalid flag exempt (`Func.ieExempt`). -/
   exempt : Nat := 0
+  /-- Cases not checked (`Func.excluded`). -/
+  excluded : Nat := 0
   reports : Array String := #[]
   error : Option String := none
   ms : Nat := 0
@@ -314,6 +340,9 @@ def runJob (cfg : Config) (j : Job) : IO JobResult := do
       break
     let some vals := toks.mapM parseTok
       | r := { r with error := some s!"{j.label}: bad line: {line.trimAscii}" }; break
+    if j.fn.excluded (vals.extract 0 nArgs) then
+      r := { r with excluded := r.excluded + 1 }
+      continue
     r := { r with checked := r.checked + 1 }
     if j.fn.ieExempt (vals.extract 0 nArgs) then r := { r with exempt := r.exempt + 1 }
     match check cfg.fault j.fn j.rm (vals.extract 0 nArgs) vals[nArgs]! vals[nArgs + 1]! with
@@ -348,12 +377,16 @@ def selectJobs (cfg : Config) : List Job :=
   fs.flatMap fun fn =>
     -- x86: float to integer only truncating (`cvtt*`); A64: the five
     -- instruction rounding modes (`fcvtz* fcvtn* fcvta* fcvtm* fcvtp*`)
-    let ms := if fn.toInt then
+    -- x87 (`Func.modeSet`): the listed modes, narrowed by `--modes`
+    let ms : List (RoundingMode × String) := if let some l := fn.modeSet then
+        modes.filter fun (m : RoundingMode × String) =>
+          l.contains m.2 && (!fn.rounding || cfg.modes.all (·.contains m.2))
+      else if fn.toInt then
         (if a64 then modes.filter (·.2 != "odd") else modes.filter (·.2 == "minMag"))
       else if fn.rounding then
         (if a64 then modes.filter (a64Modes.contains ·.2) else modes)
       else modes.filter (·.2 == "near_even")
-    let ms := ms.filter fun m =>
+    let ms := if fn.modeSet.isSome then ms else ms.filter fun m =>
       !fn.rounding || (fn.toInt && !a64) || cfg.modes.all (·.contains m.2)
     ms.map fun (rm, s) => ⟨fn, rm, s⟩
 
@@ -366,6 +399,7 @@ def run (cfg : Config) : IO UInt32 := do
   let mut checked := 0
   let mut failures := 0
   let mut exempt := 0
+  let mut excluded := 0
   let mut errors := 0
   let mut reported := 0
   let mut i := 0
@@ -386,12 +420,13 @@ def run (cfg : Config) : IO UInt32 := do
           reported := reported + 1
       if !cfg.quiet then
         IO.println s!"{j.label}: generated={r.generated} checked={r.checked} \
-          failures={r.failures} ie-exempt={r.exempt} time={r.ms}ms"
+          failures={r.failures} ie-exempt={r.exempt}{if r.excluded > 0 then s!" excluded={r.excluded}" else ""} time={r.ms}ms"
       checked := checked + r.checked
       exempt := exempt + r.exempt
+      excluded := excluded + r.excluded
       failures := failures + r.failures
   let t1 ← IO.monoMsNow
-  IO.println s!"TOTAL checked={checked} failures={failures} ie-exempt={exempt} errors={errors} \
+  IO.println s!"TOTAL checked={checked} failures={failures} ie-exempt={exempt} excluded={excluded} errors={errors} \
     time={(t1 - t0) / 1000}s"
   -- exit status: 0 pass, 1 mismatches only, 2 usage, 3 infrastructure
   -- (generator missing or failing, malformed lines), 4 nothing checked

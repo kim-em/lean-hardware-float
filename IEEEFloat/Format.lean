@@ -62,6 +62,10 @@ def binary32 : Format := ⟨8, 24⟩
 def binary64 : Format := ⟨11, 53⟩
 /-- binary128.  Specified, but never tested against hardware. -/
 def binary128 : Format := ⟨15, 113⟩
+/-- The values of the x87 double extended-precision format: 15 exponent bits
+and 64 bits of precision.  Its canonical 80-bit encodings are those of this
+format with the integer bit made explicit (`IEEEFloat.XBits`); `width` is 79. -/
+def x87 : Format := ⟨15, 64⟩
 
 /-- The smallest well-formed format: 64 encodings, every class present. -/
 def tiny33 : Format := ⟨3, 3⟩
@@ -76,6 +80,8 @@ theorem binary64_wf : binary64.WF := by decide
 theorem binary16_wf : binary16.WF := by decide
 theorem bfloat16_wf : bfloat16.WF := by decide
 theorem binary128_wf : binary128.WF := by decide
+theorem x87_wf : x87.WF := by decide
+theorem x87_width : x87.width = 79 := rfl
 theorem tiny33_wf : tiny33.WF := by decide
 
 /-- Well-formedness as a class, so that a lemma assuming it is found by
@@ -90,6 +96,7 @@ instance : IsWF bfloat16 := ⟨bfloat16_wf⟩
 instance : IsWF binary32 := ⟨binary32_wf⟩
 instance : IsWF binary64 := ⟨binary64_wf⟩
 instance : IsWF binary128 := ⟨binary128_wf⟩
+instance : IsWF x87 := ⟨x87_wf⟩
 instance : IsWF tiny33 := ⟨tiny33_wf⟩
 
 /-! ## Lean core's model formats

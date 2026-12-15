@@ -149,6 +149,78 @@ def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
   benchR "a64 C float isnan" n i32 fun a _ _ => ob (AArch64Float.C.Single.isnan (v32 a))
   benchR "a64 C float fpclassify" n i32 fun a _ _ => catN' (AArch64Float.C.Single.fpclassify (v32 a))
 
+/-- Benchmark an operation on an array of inputs of any type (as `benchR`). -/
+def benchX {α : Type} [Inhabited α] (name : String) (n : Nat) (inputs : Array α)
+    (op : α → UInt64) : IO Unit := do
+  let t0 ← IO.monoNanosNow
+  let mut acc : UInt64 := 0
+  for i in [0:n] do
+    acc := acc ^^^ op inputs[i % inputs.size]!
+  let t1 ← IO.monoNanosNow
+  let secs := (t1 - t0).toFloat / 1e9
+  let rate := n.toFloat / secs
+  IO.println s!"{name}: {rate.round} ops/s (checksum {acc})"
+  results.modify (·.push (name, rate))
+
+/-- Random x87 encodings: sign random, biased exponent `base + [0, span)`,
+`J` set. -/
+def randX87 (n : Nat) (seed : UInt64) (base span : Nat) : Array X87.F80 := Id.run do
+  let mut g := Rng.ofSeed seed
+  let mut out := #[]
+  for _ in [0:n] do
+    let (a, g1) := g.next
+    let (b, g2) := g1.next
+    g := g2
+    let se := (if b &&& 1 == 1 then 0x8000 else 0) + base + (b.toNat / 2) % span
+    out := out.push (BitVec.ofNat 80 (se * 2 ^ 64 + (a.toNat ||| 2 ^ 63)))
+  return out
+
+def stN (s : X87.Status) : UInt64 := (X86Float.Flags.toNat s.flags).toUInt64 ^^^ (if s.c1 then 0x100 else 0)
+def fxN : X87.FxamClass → UInt64
+  | .unsupported => 0 | .nan => 1 | .normal => 2 | .infinity => 3 | .zero => 4 | .empty => 5
+  | .denormal => 6
+
+/-- The x87 conversions (milestone 20a), compiled through their `@[csimp]` hooks. -/
+def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit := do
+  let wide := randX87 4096 87 0x3F00 0x200
+  let ints := randX87 4096 88 0x3FF0 0x4F
+  -- magnitudes 2^-15 .. 2^128: in and out of the 128-bit ranges
+  let ints128 := randX87 4096 89 0x3FF0 0x90
+  let b128 (v : Option (BitVec 128)) : UInt64 := match v with
+    | some b => (b.toNat % 2 ^ 64).toUInt64 ^^^ (b.toNat >>> 64).toUInt64
+    | none => 0xFFFF
+  let b64 : Array (BitVec 64) := i64.map (·.1.toBitVec)
+  let b32 : Array (BitVec 32) := i32.map (·.1.toUInt32.toBitVec)
+  let u80 (x : X87.F80) : UInt64 := x.toNat.toUInt64
+  let rm := RoundingMode.nearestEven
+  benchX "x87 fld32" n b32 fun a => let r := X87.fld32 a; u80 r.1 ^^^ stN r.2
+  benchX "x87 fld64" n b64 fun a => let r := X87.fld64 a; u80 r.1 ^^^ stN r.2
+  benchX "x87 fst32 rn" n wide fun x => let r := X87.fst32 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 fst64 rn" n wide fun x => let r := X87.fst64 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 fst64 up" n wide fun x => let r := X87.fst64 .up x; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 fild 64" n b64 fun a => let r := X87.fild 64 a; u80 r.1 ^^^ stN r.2
+  benchX "x87 fild 32" n b32 fun a => let r := X87.fild 32 a; u80 r.1 ^^^ stN r.2
+  benchX "x87 ofInt64" n b64 fun a => u80 (X87.ofInt64 ⟨⟨a⟩⟩)
+  benchX "x87 ofUInt64" n b64 fun a => u80 (X87.ofUInt64 ⟨a⟩)
+  benchX "x87 fist 64 rn" n ints fun x => let r := X87.fist rm 64 x; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 fist 32 rn" n ints fun x => let r := X87.fist rm 32 x; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 fist 16 down" n ints fun x => let r := X87.fist .down 16 x; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 fisttp 64" n ints fun x => let r := X87.fisttp 64 x; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 toInt64?" n ints fun x => optN (·.toUInt64) (X87.toInt64? x)
+  benchX "x87 toUInt64?" n ints fun x => optN id (X87.toUInt64? x)
+  benchX "x87 toInt32?" n ints fun x => optN (·.toUInt32.toUInt64) (X87.toInt32? x)
+  benchX "x87 toUInt16?" n ints fun x => optN (·.toUInt64) (X87.toUInt16? x)
+  benchX "x87 toInt128?" n ints128 fun x => b128 (X87.toInt128? x)
+  benchX "x87 toUInt128?" n ints128 fun x => b128 (X87.toUInt128? x)
+  benchX "x87 fxam" n wide fun x => let r := X87.fxam x; fxN r.1 ^^^ (if r.2 then 8 else 0)
+  benchX "x87 fchs" n wide fun x => let r := X87.fchs x; u80 r.1 ^^^ stN r.2
+  benchX "x87 fabs" n wide fun x => let r := X87.fabs x; u80 r.1 ^^^ stN r.2
+  -- the reference on the same inputs, for comparison
+  benchX "x87 ref fst64 rn" (n / 20) wide fun x => let r := X87.Ref.fst64 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 ref fist 64 rn" (n / 20) ints fun x => let r := X87.Ref.fist rm 64 x; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 ref toInt128?" (n / 20) ints128 fun x => b128 (X87.Ref.toInt128? x)
+  benchX "x87 ref fld64" (n / 20) b64 fun a => let r := X87.Ref.fld64 a; u80 r.1 ^^^ stN r.2
+
 def main (args0 : List String) : IO UInt32 := do
   let (check, args) := match args0 with
     | "--check" :: p :: rest => (some p, rest)
@@ -284,6 +356,8 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api f32 toF64Env default" n i32 fun a _ _ => outN (F32.toF64Env envD a.toUInt32.toBitVec)
   if only.isEmpty || only.contains "a64" then
     benchA64 n normalOnly
+  if only.isEmpty || only.contains "x87" then
+    benchX87 n i64 i32
   if only.isEmpty || only.contains "native" then
     -- the native path (milestone 18): the default-environment API, compiled to
     -- core's Float/Float32 operations, against the integer implementation (the

@@ -195,6 +195,41 @@ Non-module files may import it as before.
   no counterpart at these widths), including the integer conversions
   `ofInt32/64 ofUInt32/64` (with `…With rm`) and
   `toInt32?/64? toUInt32?/64?`, plus `toF32 toF64 ofF32 ofF64`.
+- `X86Float.X87` (milestone 20a, `X86Float/X87/`): the x87 80-bit
+  extended format (`long double` on x86-64) on `F80`, which is `BitVec 80`.
+  - Encodings: `IEEEFloat.XBits`, the generic explicit-integer-bit
+    encoding, with `xdecode`/`xencode` (a bijection on every pattern), the
+    classes `XClass` (the IEEE classes of canonical encodings, plus
+    pseudo-denormal, unnormal, pseudo-infinity and pseudo-NaN) and
+    `XBits.operand`. The values are those of `IEEEFloat.Format.x87 =
+    ⟨15, 64⟩`.
+  - Conversions, exceptions masked, each returning its result with a
+    `Status` (the six flags and `C1`): `fld32 fld64` (exact), `fst32 rm`
+    and `fst64 rm`, `fild w`, `fist rm w`, `fisttp w` (w = 16, 32, 64),
+    `fchs` and `fabs`, and `ofInt rm`, `ofInt128 rm`, `ofUInt128 rm`. The
+    specification forms `toInt16? … toUInt64? toInt128? toUInt128?`,
+    `ofInt64` and `ofUInt64` return the value only.
+  - `fxam` (the class, and `C1` = the sign), `rcMode`, `defaultCW`
+    (`0x037F`), `indefinite`, and the policies `x87Policy` and
+    `x87StorePolicy`.
+
+  The public functions run a proved fast implementation through
+  `@[csimp]` (`X86Float/X87/Csimp.lean`), at more than 10^6 operations per
+  second, the 128-bit `toInt128?` and `toUInt128?` included. Only the
+  format-generic `fldFrom`, `fstTo`, `toInt?` and `toIntRound?` run their
+  definitions. Tests: the x87 hardware driver (`tests/hw/x87`, every
+  instruction above under the four rounding controls, the flags of the
+  result store included), with the C compiler's `long double` to
+  `__int128` conversions as the oracle for `toInt128?` and `toUInt128?`
+  where C defines them; exhaustive `fld m32fp` and `fild m32int` sweeps
+  (nightly); TestFloat `extF80` vectors; exhaustive tiny explicit-bit
+  formats; fault injection. The theorems of PLAN.md's *Theory* for these operations are in
+  `X86Float/X87/Theory.lean` and `IEEEFloat/Theory/Explicit.lean`. Proofs
+  about `fstTo`, `fist`, `toInt?` and `toIntRound?` should rewrite with
+  `fstTo_eq_fstOp` and its siblings: the kernel can't unfold their `match`
+  on `x.operand` at the concrete format (`docs/SPEC.md` §23). The
+  arithmetic, comparisons, literals and the C view `C.LongDouble` come in
+  parts 20b and 20c. `docs/SPEC.md` §23 documents the rules.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;

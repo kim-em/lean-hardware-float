@@ -40,6 +40,7 @@ public import IEEEFloat.Fast.ToIntOpt
 public import IEEEFloat.Fast.U128
 public import IEEEFloat.Fast.Unpack
 public import IEEEFloat.Format
+public import IEEEFloat.Explicit
 public import IEEEFloat.CmpPred
 public import IEEEFloat.Literal.Convert
 public import IEEEFloat.Literal.ConvertCorrect
@@ -82,6 +83,7 @@ public import IEEEFloat.Theory.PolicyBits
 public import IEEEFloat.Theory.DefaultNaN
 public import IEEEFloat.Theory.Compare
 public import IEEEFloat.Theory.BitFields
+public import IEEEFloat.Theory.Explicit
 public import IEEEFloat.Theory.ToInt
 
 @[expose] public section
