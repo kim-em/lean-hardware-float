@@ -281,9 +281,17 @@ Non-module files may import it as before.
   through the control word, proved and tested on hardware; and the C view
   of `long double` on x86-64, with its permitted-result theorems and the
   payload-agnostic NaN relation (unsupported encodings related only to each
-  other). What the C view returns on unsupported encodings where no
-  instruction decides (`fmin`, `fmax`, `fma`, classification) is decision
-  43, pending the owner. `docs/SPEC.md` §26.
+  other). Compiled code runs the fast x87 kernels for the environment
+  wrappers and for every `C.LongDouble` operation: the arithmetic, `sqrtl`,
+  `fmal`, the conversions, and the signed and unsigned Annex F integer
+  conversions. `fminl` and `fmaxl` compare two normal registers by their
+  fields and any other pair by the encodings' sign-magnitude keys. None of
+  these paths computes with rationals except through the named fallbacks
+  of the x87 routing check (114 roots, in the audit). On the AMD EPYC
+  9R14 the environment and `C.LongDouble` rows of `bench --floor` run at
+  about 1.1 to 2.9·10^6 operations per second. What the C view returns
+  on unsupported encodings where no instruction decides (`fmin`, `fmax`,
+  `fma`, classification) is decision 43, pending the owner. `docs/SPEC.md` §26.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;

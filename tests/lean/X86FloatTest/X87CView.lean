@@ -111,6 +111,58 @@ def permittedCheck : List String := Id.run do
       if !bin then out := s!"binary {x.toHex} {y.toHex}" :: out
   return out
 
+/-- `fminl`/`fmaxl` examples, C11 F.10.9.2: a NaN operand gives the other
+operand and two NaNs a quiet NaN.  For two zeros of opposite signs C
+permits either zero; the implementation gives `-0` for `fminl` and `+0`
+for `fmaxl`.  Each expected result is also checked against
+`BinPermitted`. -/
+def fminmaxExamples : List (String × Bool) :=
+  let pz := x80 0x0000 0
+  let nz := x80 0x8000 0
+  let one := x80 0x3FFF 0x8000000000000000
+  let two := x80 0x4000 0x8000000000000000
+  let mone := x80 0xBFFF 0x8000000000000000
+  let mtwo := x80 0xC000 0x8000000000000000
+  let pinf := x80 0x7FFF 0x8000000000000000
+  let ninf := x80 0xFFFF 0x8000000000000000
+  let qnan := x80 0x7FFF 0xC000000000000001
+  let qnan2 := x80 0xFFFF 0xC000000000000000
+  let snan := x80 0x7FFF 0x8000000000000001
+  -- 2^-16382 as a pseudo-denormal and as its canonical twin
+  let pd := x80 0x0000 0x8000000000000000
+  let tw := x80 0x0001 0x8000000000000000
+  let mn (name : String) (x y r : F80) : List (String × Bool) :=
+    [(s!"fminl {name}", C.LongDouble.fmin x y = r),
+     (s!"fminl {name} permitted", decide (C.LongDouble.BinPermitted .fmin x y r))]
+  let mx (name : String) (x y r : F80) : List (String × Bool) :=
+    [(s!"fmaxl {name}", C.LongDouble.fmax x y = r),
+     (s!"fmaxl {name} permitted", decide (C.LongDouble.BinPermitted .fmax x y r))]
+  mn "(+0, -0)" pz nz nz ++ mn "(-0, +0)" nz pz nz ++
+  mx "(+0, -0)" pz nz pz ++ mx "(-0, +0)" nz pz pz ++
+  mn "(1, 2)" one two one ++ mn "(-1, -2)" mone mtwo mtwo ++
+  mx "(1, 2)" one two two ++ mx "(-1, -2)" mone mtwo mone ++
+  mn "(qNaN, 1)" qnan one one ++ mn "(1, qNaN)" one qnan one ++
+  mx "(qNaN, 1)" qnan one one ++ mx "(1, qNaN)" one qnan one ++
+  mn "(qNaN, qNaN')" qnan qnan2 qnan ++ mx "(qNaN', qNaN)" qnan2 qnan qnan2 ++
+  mn "(sNaN, 1)" snan one one ++ mx "(1, sNaN)" one snan one ++
+  mn "(sNaN, sNaN)" snan snan qnan ++
+  mn "(pseudo-denormal, twin)" pd tw tw ++ mn "(twin, pseudo-denormal)" tw pd tw ++
+  mx "(pseudo-denormal, twin)" pd tw tw ++ mx "(twin, pseudo-denormal)" tw pd tw ++
+  mn "(-inf, +inf)" ninf pinf ninf ++ mx "(-inf, +inf)" ninf pinf pinf ++
+  mn "(+inf, 1)" pinf one one ++ mx "(-inf, 1)" ninf one one ++
+  mn "(-inf, qNaN)" ninf qnan ninf ++ mx "(qNaN, +inf)" qnan pinf pinf ++
+  -- the sNaN case permits any encoding, the pseudo-denormal case its value
+  [("fminl (sNaN, 1) permits an unsupported result",
+      decide (C.LongDouble.BinPermitted .fmin snan one (x80 0x3FFF 0x4000000000000000))),
+   ("fminl (pseudo-denormal, twin) permits the pseudo-denormal",
+      decide (C.LongDouble.BinPermitted .fmin pd tw pd)),
+   ("fminl (1, 2) rejects 2", !decide (C.LongDouble.BinPermitted .fmin one two two)),
+   -- C11 F.10.9.2-3 leave the sign of a zero result from opposite zeros
+   -- open: both zeros are permitted, nothing else is
+   ("fmaxl (+0, -0) permits -0", decide (C.LongDouble.BinPermitted .fmax pz nz nz)),
+   ("fmaxl (+0, -0) rejects 1", !decide (C.LongDouble.BinPermitted .fmax pz nz one)),
+   ("fminl (qNaN, 1) rejects the NaN", !decide (C.LongDouble.BinPermitted .fmin qnan one qnan))]
+
 /-- Spot values, each observed behaviour of the instruction sequences. -/
 def spot : List (String × Bool) :=
   [("ofUInt64 max", C.LongDouble.ofUInt64 0xFFFFFFFFFFFFFFFF = x80 0x403E 0xFFFFFFFFFFFFFFFF),
@@ -165,7 +217,7 @@ def check (quiet : Bool := false) : IO (Nat × Nat) := do
     fails := fails + bad.length
     for b in bad.reverse do IO.println s!"FAIL x87-cview {name}: {b}"
     if bad.isEmpty && !quiet then IO.println s!"ok   x87-cview {name} ({n})"
-  for (name, ok) in spot do
+  for (name, ok) in spot ++ fminmaxExamples do
     checked := checked + 1
     if !ok then
       fails := fails + 1
