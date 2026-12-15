@@ -2451,7 +2451,26 @@ parsers and entry points are unchanged and still give
 | `X87.ofSignedLiteral? s` | `parseSignedL`, then nearest-even rounding of the magnitude, then a leading `-` flips the sign bit (C's unary minus). |
 
 This is `strtold`'s rounding of the constant without its suffix, in every
-rounding mode. The result type is `F80 × Flags`: `C1` has no meaning for a
+rounding mode.
+
+At the x87 format the overflow threshold depends on the mode. In
+nearest-even it is the midpoint `(2 − 2^−64)·2^16383 ≈
+1.18973149535723176505e4932`, so `1.18973149535723176506e4932L` gives `+∞`
+with OE and PE. Toward zero (and downward for positive values) the same
+constant gives the largest finite value, `7FFE FFFFFFFFFFFFFFFF`, with PE
+only: rounded with an unbounded exponent it is still the largest finite
+value, so there is no overflow. Only values of at least `2^16384`
+(`0x1p16384L`) overflow there, giving the largest finite value with OE
+and PE. Tininess is detected after rounding: `0x1.fffffffffffffffep-16383L`
+(`2^−16382 − 2^−16446`) rounds to `2^−16382` with UE and PE, and
+`0x1.ffffffffffffffffp-16383L` rounds to `2^−16382` with PE only.
+
+**Performance** (`lake exe litbench`, AMD EPYC 9R14, through
+`X87.ofCLiteral?`): at most about 170 µs for a 1000-character decimal
+constant (at and beside midpoints, the first 990 digits of the boundary
+expansions, long significands near `1e4932` and `1e-4951`), about 60 µs for
+1000-character hex, and up to about 70 µs for random constants, below the
+1 ms bound. The worst cases are in `tests/lit-bench-baseline.txt`. The result type is `F80 × Flags`: `C1` has no meaning for a
 translation-time constant.
 
 **Implementation.** Compiled code runs `ofCLiteralWithImpl?` and
