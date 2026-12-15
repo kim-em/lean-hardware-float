@@ -124,6 +124,51 @@ theorem markW_spec (x : F80) {s : Bool} {e : Nat} {m : UInt64} {d : Bool}
       · simp at h
   · simp at h
 
+/-- The sign, `max(bexp, 1)` and significand of a finite nonzero register
+(a normal, a pseudo-denormal read as the normal of biased exponent 1, or a
+denormal), and whether it is marked (a pseudo-denormal). -/
+@[inline] def finW (x : F80) : Option (Bool × Nat × UInt64 × Bool) :=
+  let hi := hiOf x
+  let lo := loOf x
+  let be := beU hi
+  if jU lo then
+    if be == 0 then some (sgnU hi, 1, lo, true)
+    else if be != 0x7FFF then some (sgnU hi, be.toNat, lo, false) else none
+  else if be == 0 && lo != 0 then some (sgnU hi, 1, lo, false)
+  else none
+
+theorem finW_spec (x : F80) {s : Bool} {e : Nat} {m : UInt64} {d : Bool}
+    (h : finW x = some (s, e, m, d)) : ∃ b, reg x = some (b, d) ∧ FinOp b s e m := by
+  have hm : markW x = some (s, e, m, d) → ∃ b, reg x = some (b, d) ∧ FinOp b s e m := fun h' => by
+    obtain ⟨b, hb, hn⟩ := markW_spec x h'
+    exact ⟨b, hb, hn.finOp⟩
+  unfold finW at h
+  simp only at h
+  split at h
+  · apply hm
+    unfold markW; simp only; rw [if_pos (by assumption)]; exact h
+  · rename_i hj
+    split at h
+    · rename_i hc
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      have hj' : x.jbit = false := by rw [← jU_eq]; simpa using hj
+      simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at hc
+      have hb : x.dropJ.bexp = 0 := by rw [← beU_toNat, hc.1]; rfl
+      have hlo := loOf_eq x
+      rw [hj'] at hlo
+      simp only [Bool.false_eq_true, ite_false] at hlo
+      have hu : ¬ unsupported x := fun h' => h'.1 hb
+      refine ⟨x.dropJ, ?_, ⟨⟨0, x.dropJ.frac, ?_, rfl, ?_, frac_lt63 x⟩, by decide, ?_⟩⟩
+      · unfold reg
+        rw [operand_some x hu]
+        unfold opBits
+        simp [hb, hj']
+      · rw [decode_dropJ, ite_eq_right (by rw [hb]; decide), hb, sgnU_eq]
+      · simp only [ite_true]; rw [hlo, Nat.zero_add]
+      · intro h0; apply hc.2; exact UInt64.toNat_inj.1 (by rw [h0]; rfl)
+    · simp at h
+
 /-- The denormal-operand mark on a result's flags (`markDE` for operands
 that are not NaNs). -/
 @[inline] def markF (fl : Flags) : Flags :=
@@ -177,7 +222,7 @@ theorem sqrt_mark (rm : RoundingMode) (a : Bits fmt) (d : Bool) (ha : a.isNaN = 
   simp only [markDE_eq _ _ hn]
   cases d
   · rfl
-  · simp only [ite_true, Bool.false_eq_true, ↓reduceIte, markF_precision]
+  · simp only [Bool.false_eq_true, ↓reduceIte, markF_precision]
 
 /-! ## The two-operand kernels -/
 
@@ -195,26 +240,27 @@ theorem sqrt_mark (rm : RoundingMode) (a : Bits fmt) (d : Bool) (ha : a.isNaN = 
 section
 variable {a b : Bits fmt} {s1 s2 : Bool} {e1 e2 : Nat} {m1 m2 : UInt64}
 
-theorem opW_spec (op : ArithOp) (rm : RoundingMode) (ha : NormOp a s1 e1 m1)
-    (hb : NormOp b s2 e2 m2) (r : F80 × Status) (h : opW op rm s1 e1 m1 s2 e2 m2 = some r) :
-    r = X87.arith op rm (some (a, false)) (some (b, false)) := by
+theorem opW_spec (op : ArithOp) (rm : RoundingMode) (ha : FinOp a s1 e1 m1)
+    (hb : FinOp b s2 e2 m2) (r : F80 × Status) (h : opW op rm s1 e1 m1 s2 e2 m2 = some r) :
+    orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
+      X87.arith op rm (some (a, false)) (some (b, false)) := by
   cases op <;> simp only [opW] at h <;> simp only [X87.arith, X87.add, X87.sub, X87.mul, X87.div]
   · exact addW_spec rm ha hb r h
   · exact subW_spec rm ha hb r h
-  · exact subW_spec rm hb ha r h
+  · rw [Bool.or_comm]; exact subW_spec rm hb ha r h
   · exact mulW_spec rm ha hb r h
   · exact divW_spec rm ha hb r h
-  · exact divW_spec rm hb ha r h
+  · rw [Bool.or_comm]; exact divW_spec rm hb ha r h
 
 end
 
 /-- The fast path on two registers' words, else `slow`. -/
 @[inline] def twoW (op : ArithOp) (rm : RoundingMode) (x y : F80) (slow : Unit → F80 × Status) :
     F80 × Status :=
-  match markW x, markW y with
+  match finW x, finW y with
   | some (s1, e1, m1, d1), some (s2, e2, m2, d2) =>
     match opW op rm s1 e1 m1 s2 e2 m2 with
-    | some r => markR (d1 || d2) r
+    | some r => markR (d1 || d2) (orDE (decide (m1 < 0x8000000000000000) || decide (m2 < 0x8000000000000000)) r)
     | none => slow ()
   | _, _ => slow ()
 
@@ -227,9 +273,10 @@ theorem twoW_eq (op : ArithOp) (rm : RoundingMode) (x y : F80) (slow : Unit → 
     split
     · rename_i r hr
       rw [h]
-      obtain ⟨a, ra, na⟩ := markW_spec x hx
-      obtain ⟨b, rb, nb⟩ := markW_spec y hy
-      rw [ra, rb, arith_mark op rm a b d1 d2 na.isNaN nb.isNaN, opW_spec op rm na nb r hr]
+      obtain ⟨a, ra, na⟩ := finW_spec x hx
+      obtain ⟨b, rb, nb⟩ := finW_spec y hy
+      rw [ra, rb, arith_mark op rm a b d1 d2 na.isNaN nb.isNaN, ← opW_spec op rm na nb r hr]
+      simp only [UInt64.lt_iff_toNat_lt, show (0x8000000000000000 : UInt64).toNat = 2 ^ 63 from rfl]
     · rfl
   · rfl
 

@@ -73,6 +73,76 @@ theorem NormOp.isZero (h : NormOp a s e m) : (decode a).isZero = false := by
 
 end
 
+/-! ## Finite nonzero operands -/
+
+/-- A finite nonzero operand of the x87 format (normal or subnormal): sign
+`s`, `e = max(bexp, 1)` (so the quantum is `2^(e - 16446)`), significand `m`
+(`2^63 + frac` for a normal, `frac` for a subnormal). -/
+structure FinOp (a : Bits fmt) (s : Bool) (e : Nat) (m : UInt64) : Prop where
+  fin : ∃ be fr, decode a = .finite s be fr ∧ max be 1 = e ∧
+    (if be = 0 then fr else 2 ^ 63 + fr) = m.toNat ∧ fr < 2 ^ 63
+  e2 : e ≤ 32766
+  nz : m.toNat ≠ 0
+
+section
+variable {a : Bits fmt} {s : Bool} {e : Nat} {m : UInt64}
+
+theorem NormOp.finOp (h : NormOp a s e m) : FinOp a s e m :=
+  ⟨⟨e, m.toNat - 2 ^ 63, h.dec, by have := h.e1; lia, by
+    rw [ite_eq_right (by have := h.e1; lia)]; have := h.m1; lia, by have := m.toNat_lt; have := h.m1; lia⟩,
+    h.e2, by have := h.m1; lia⟩
+
+theorem FinOp.e1 (h : FinOp a s e m) : 1 ≤ e := by
+  obtain ⟨be, fr, _, he, _⟩ := h.fin; lia
+
+theorem FinOp.sig (h : FinOp a s e m) : (decode a).sig = m.toNat := by
+  obtain ⟨be, fr, hd, _, hm, _⟩ := h.fin
+  rw [hd, ← hm]
+  show (if be = 0 then _ else 2 ^ fmt.fracBits + _) = _
+  rw [fracBits_eq]
+
+theorem FinOp.qexp (h : FinOp a s e m) : (decode a).qexp = (e : Int) - 16446 := by
+  obtain ⟨be, fr, hd, he, _⟩ := h.fin
+  rw [hd]
+  show ((max be 1 : Nat) : Int) - (fmt.bias : Int) - (fmt.fracBits : Int) = _
+  rw [bias_eq, fracBits_eq, he]; lia
+
+theorem FinOp.sign (h : FinOp a s e m) : a.sign = s := by
+  obtain ⟨be, fr, hd, _⟩ := h.fin
+  rw [← decode_sign, hd]; rfl
+
+theorem FinOp.isNaN (h : FinOp a s e m) : a.isNaN = false := by
+  obtain ⟨be, fr, hd, _⟩ := h.fin
+  exact isNaN_of_finite hd
+
+theorem FinOp.isSubnormal (h : FinOp a s e m) : a.isSubnormal = decide (m.toNat < 2 ^ 63) := by
+  obtain ⟨be, fr, hd, _, hm, hfr⟩ := h.fin
+  rw [isSubnormal_of_finite hd]
+  have := h.nz
+  by_cases hb : be = 0
+  · subst hb; simp at hm; subst hm; simp; lia
+  · rw [ite_eq_right hb] at hm; simp; lia
+
+theorem FinOp.isZero (h : FinOp a s e m) : (decode a).isZero = false := by
+  obtain ⟨be, fr, hd, _, hm, _⟩ := h.fin
+  rw [hd]; refine isZero_finite_nz ?_
+  have := h.nz
+  by_cases hb : be = 0
+  · rw [ite_eq_left hb] at hm; right; lia
+  · left; exact hb
+
+/-- An operand of quantum above `2^-16445` is normal. -/
+theorem FinOp.m1 (h : FinOp a s e m) (he : 2 ≤ e) : 2 ^ 63 ≤ m.toNat := by
+  obtain ⟨be, fr, _, hbe, hm, _⟩ := h.fin
+  rw [ite_eq_right (by lia)] at hm; lia
+
+theorem FinOp.dec' (h : FinOp a s e m) : ∃ v : Value fmt, decode a = v ∧ v.sig = m.toNat ∧
+    v.qexp = (e : Int) - 16446 ∧ v.sign = s := by
+  refine ⟨decode a, rfl, h.sig, h.qexp, ?_⟩
+  rw [decode_sign]; exact h.sign
+
+end
+
 /-- No NaN operand: the x87 NaN rule selects nothing. -/
 theorem propagate_none2 {a b : Bits fmt} (ha : a.isNaN = false) (hb : b.isNaN = false) :
     x87Policy.nan.nan2 a b = none := by
@@ -87,6 +157,25 @@ theorem denormalFlag_norm2 {a b : Bits fmt} (ha : a.isSubnormal = false)
 
 theorem markDE_false (ops : List (Bits fmt)) (fl : Flags) : markDE false ops fl = fl := by
   simp [markDE]
+
+/-- Set the denormal flag of a result when `u` (a subnormal operand). -/
+@[inline] def orDE (u : Bool) (r : F80 × Status) : F80 × Status :=
+  if u then (r.1, { r.2 with flags := r.2.flags ||| { denormal := true } }) else r
+
+/-- A result with the denormal flag of subnormal operands or-ed in. -/
+theorem orDE_spec (u : Bool) (F : Bits fmt) (fl : Flags) (q : Rat) :
+    orDE u (ofCanon F, { flags := fl, c1 := roundedUp q (decode F) fl }) =
+      (ofCanon F, { flags := fl ||| { denormal := u }, c1 := roundedUp q (decode F) (fl ||| { denormal := u }) }) := by
+  cases u
+  · simp only [orDE, Bool.false_eq_true, ite_false]
+    rw [show ({ denormal := false } : Flags) = {} from rfl, flags_or_empty]
+  · simp only [orDE, ite_true]
+    congr 2
+    unfold roundedUp
+    have : (fl ||| ({ denormal := true } : Flags)).precision = fl.precision := by
+      show (fl.precision || false) = fl.precision
+      rw [Bool.or_false]
+    rw [this]
 
 /-! ## The kernel -/
 
@@ -136,7 +225,7 @@ theorem pow_ratio63 (A d : Nat) :
 /-- The kernel on ordered operands: the reference rounding of the exact sum
 `A · 2^q₂` (`A = m₁ · 2^d ± m₂`). -/
 theorem addCore_spec (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
-    (m2 : UInt64) (hm1 : 2 ^ 63 ≤ m1.toNat) (hord : e2 < e1 ∨ (e1 = e2 ∧ m2.toNat ≤ m1.toNat))
+    (m2 : UInt64) (hm1 : e2 < e1 → 2 ^ 63 ≤ m1.toNat) (hord : e2 < e1 ∨ (e1 = e2 ∧ m2.toNat ≤ m1.toNat))
     (F : F80) (st : Status) (h : addCore rm s1 e1 m1 s2 e2 m2 = some (F, st)) :
     let A := if s1 = s2 then m1.toNat * 2 ^ (e1 - e2) + m2.toNat
       else m1.toNat * 2 ^ (e1 - e2) - m2.toNat
@@ -155,6 +244,7 @@ theorem addCore_spec (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s
     · lia
   rw [hd] at h
   simp only [A, hd]
+  have hm1d : 0 < d → 2 ^ 63 ≤ m1.toNat := fun h0 => hm1 (by lia)
   have hm1lt := m1.toNat_lt
   have hm2lt := m2.toNat_lt
   have hT : 0 < 2 ^ d := Nat.two_pow_pos d
@@ -167,7 +257,7 @@ theorem addCore_spec (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s
     rcases Nat.eq_zero_or_pos d with h0 | h0
     · subst h0; simp; lia
     · have : 2 ≤ 2 ^ d := Nat.le_trans (by decide) (Nat.pow_le_pow_right (by decide) h0)
-      have := Nat.mul_le_mul (show 2 ^ 63 ≤ m1.toNat by lia) this
+      have := Nat.mul_le_mul (hm1d h0) this
       lia
   have hYle : rto (m2.toNat * 2 ^ 63) (2 ^ d) ≤ m1.toNat * 2 ^ 63 := by
     rcases Nat.eq_zero_or_pos d with h0 | h0
@@ -203,6 +293,7 @@ theorem addCore_spec (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s
         (by have := Nat.mul_le_mul_right (2 ^ 63) hm2le; grind)]
   have hbig : 64 ≤ d → 2 ^ 65 ≤ (if (s1 == s2) = true then U128.add X Y else U128.sub X Y).toNat := by
     intro hd64
+    have := hm1d (by lia)
     have hdiv : m2.toNat * 2 ^ 63 / 2 ^ d ≤ m2.toNat * 2 ^ 63 / 2 ^ 64 :=
       Nat.div_le_div_left (Nat.pow_le_pow_right (by decide) hd64) (by decide)
     have h2 : m2.toNat * 2 ^ 63 / 2 ^ 64 = m2.toNat / 2 := by

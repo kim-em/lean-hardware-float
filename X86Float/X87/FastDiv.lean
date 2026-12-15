@@ -220,12 +220,45 @@ theorem quot66_spec (m1 m2 : UInt64) (_h1 : 2 ^ 63 ≤ m1.toNat) (h2 : 2 ^ 63 �
   cases b1 <;> cases b2 <;> by_cases h0 : r2.toNat = 0 <;> by_cases hb : m2 ≤ m1 <;>
     simp [h0, hb] <;> lia
 
-/-- The quotient of two normal operands. -/
+/-- A nonzero significand shifted left to its top bit, and the shift. -/
+@[inline] def normU (m : UInt64) : UInt64 × Nat :=
+  if 0x8000000000000000 ≤ m then (m, 0)
+  else
+    let z := 63 - (log2U m).toNat
+    (m <<< z.toUInt64, z)
+
+theorem normU_spec (m : UInt64) (hm : m.toNat ≠ 0) :
+    (normU m).1.toNat = m.toNat * 2 ^ (normU m).2 ∧ 2 ^ 63 ≤ (normU m).1.toNat := by
+  unfold normU
+  split
+  · rename_i h
+    simp only [Nat.pow_zero, Nat.mul_one, true_and]
+    exact (UInt64.le_iff_toNat_le.1 h)
+  · rename_i h
+    have h' : m.toNat < 2 ^ 63 := by
+      have := UInt64.le_iff_toNat_le (a := 0x8000000000000000) (b := m); simp_all
+    simp only [toNat_log2U]
+    have hL1 := Nat.log2_self_le hm
+    have hL2 : m.toNat < 2 ^ (Nat.log2 m.toNat + 1) := Nat.lt_log2_self
+    have hL : Nat.log2 m.toNat < 63 := (Nat.log2_lt hm).2 h'
+    have hfit : m.toNat * 2 ^ (63 - Nat.log2 m.toNat) < 2 ^ 64 := by
+      calc m.toNat * 2 ^ (63 - Nat.log2 m.toNat) < 2 ^ (Nat.log2 m.toNat + 1) * 2 ^ (63 - Nat.log2 m.toNat) :=
+            Nat.mul_lt_mul_of_pos_right hL2 (Nat.two_pow_pos _)
+        _ = 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; lia
+    rw [shl_toNat _ _ (by lia) hfit]
+    refine ⟨rfl, ?_⟩
+    calc 2 ^ 63 = 2 ^ Nat.log2 m.toNat * 2 ^ (63 - Nat.log2 m.toNat) := by rw [← Nat.pow_add]; congr 1; lia
+      _ ≤ m.toNat * 2 ^ (63 - Nat.log2 m.toNat) := Nat.mul_le_mul_right _ hL1
+
+/-- The quotient of two finite nonzero operands (subnormal significands
+first shifted to their top bit). -/
 @[noinline] def divW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
     (m2 : UInt64) : Option (F80 × Status) :=
-  match quot66 m1 m2 with
+  let n1 := normU m1
+  let n2 := normU m2
+  match quot66 n1.1 n2.1 with
   | none => none
-  | some c => rndX rm (s1 != s2) c ((e1 : Int) - e2 - 66)
+  | some c => rndX rm (s1 != s2) c ((e1 : Int) - e2 - 66 - n1.2 + n2.2)
 
 theorem propagate_none2_b {a b : Bits fmt} (h : x87Policy.nan.nan2 a b = none) : b.isNaN = false := by
   change propagate [a, b] = none at h
@@ -235,48 +268,86 @@ theorem propagate_none2_b {a b : Bits fmt} (h : x87Policy.nan.nan2 a b = none) :
 section
 variable {a b : Bits fmt} {s1 s2 : Bool} {e1 e2 : Nat} {m1 m2 : UInt64}
 
-/-- **Division of normal operands.** -/
-theorem divW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2 e2 m2)
+open RatPow in
+theorem rat_norm (n d z1 z2 : Nat) (K : Int) (hd : d ≠ 0) :
+    ((n * 2 ^ z1 : Nat) : Rat) / ((d * 2 ^ z2 : Nat) : Rat) * 2 ^ (K - z1 + z2) = (n : Rat) / d * 2 ^ K := by
+  have h1 : (((2 ^ z1 : Nat)) : Rat) = 2 ^ (z1 : Int) := (two_zpow_natCast z1).symm
+  have h2 : (((2 ^ z2 : Nat)) : Rat) = 2 ^ (z2 : Int) := (two_zpow_natCast z2).symm
+  rw [Rat.natCast_mul, Rat.natCast_mul, h1, h2]
+  have e : (2 : Rat) ^ (K - z1 + z2) = 2 ^ K * 2 ^ (-(z1 : Int)) * 2 ^ (z2 : Int) := by
+    rw [← two_zpow_add, ← two_zpow_add]; congr 1
+  have i1 : (2 : Rat) ^ (z1 : Int) * 2 ^ (-(z1 : Int)) = 1 := by
+    rw [← two_zpow_add, show (z1 : Int) + -(z1 : Int) = 0 by lia]; rfl
+  have p2 : (2 : Rat) ^ (z2 : Int) ≠ 0 := Rat.ne_of_gt (two_zpow_pos _)
+  have hd' : (d : Rat) ≠ 0 := by exact_mod_cast hd
+  rw [e]
+  grind
+
+/-- Rounding depends on the exact value only. -/
+theorem roundBitsP_congr (rm : RoundingMode) (neg : Bool) {n d n' d' : Nat} {k k' : Int}
+    (hd : 0 < d) (hd' : 0 < d') (h : (n : Rat) / d * 2 ^ k = (n' : Rat) / d' * 2 ^ k') :
+    roundBitsP x87Policy fmt rm neg n d k = roundBitsP x87Policy fmt rm neg n' d' k' := by
+  rw [roundBitsP_eq _ _ _ _ _ _ _ hd, roundBitsP_eq _ _ _ _ _ _ _ hd', Rat.mul_assoc, Rat.mul_assoc, h]
+
+/-- **Division of finite nonzero operands.** -/
+theorem divW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2)
     (r : F80 × Status) (h : divW rm s1 e1 m1 s2 e2 m2 = some r) :
-    r = arith2 (Spec.div x87Policy fmt rm) (· / ·) (some (a, false)) (some (b, false)) := by
+    orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
+      arith2 (Spec.div x87Policy fmt rm) (· / ·) (some (a, false)) (some (b, false)) := by
   unfold divW at h
+  simp only at h
+  obtain ⟨hn1, hn1'⟩ := normU_spec m1 ha.nz
+  obtain ⟨hn2, hn2'⟩ := normU_spec m2 hb.nz
+  generalize normU m1 = N1 at h hn1 hn1'
+  generalize normU m2 = N2 at h hn2 hn2'
+  obtain ⟨M1, z1⟩ := N1
+  obtain ⟨M2, z2⟩ := N2
+  simp only at h hn1 hn1' hn2 hn2'
   split at h
   · simp at h
   rename_i c hq
-  have hc := quot66_spec m1 m2 ha.m1 hb.m1 c hq
+  have hc := quot66_spec M1 M2 hn1' hn2' c hq
   unfold arith2
   simp only []
   rw [← Ref.div_eq _ _ _ (fun _ _ h => propagate_none2_b h)]
-  have hsig : (decode b).sig ≠ 0 := by rw [hb.sig]; have := hb.m1; lia
+  have hsig : (decode b).sig ≠ 0 := by rw [hb.sig]; exact hb.nz
   have hrat : (decode a).rat / (decode b).rat =
-      Value.signRat (s1 != s2) * ((m1.toNat : Rat) / (m2.toNat : Rat)) * 2 ^ ((e1 : Int) - e2) := by
-    rw [rat_div_rat _ _ hsig, ha.sig, hb.sig, ha.qexp, hb.qexp, decode_sign, decode_sign, ha.sign, hb.sign]
-    congr 2; lia
+      Value.signRat (s1 != s2) * ((M1.toNat : Rat) / (M2.toNat : Rat)) *
+        2 ^ ((e1 : Int) - e2 - z1 + z2) := by
+    rw [rat_div_rat _ _ hsig, ha.sig, hb.sig, ha.qexp, hb.qexp, decode_sign, decode_sign, ha.sign, hb.sign,
+      Rat.mul_assoc, Rat.mul_assoc, hn1, hn2, rat_norm _ _ _ _ _ hb.nz]
+    congr 3; lia
   rw [hrat]
   unfold Ref.div
   rw [unpack2_keep _ _ a b (Or.inl rfl) (Or.inl rfl), propagate_none2 ha.isNaN hb.isNaN]
+  obtain ⟨be1, fr1, hd1, -⟩ := ha.fin
+  obtain ⟨be2, fr2, hd2, -⟩ := hb.fin
+  have hx := hd1 ▸ ha.sig
+  have hxq := hd1 ▸ ha.qexp
+  have hy := hd2 ▸ hb.sig
+  have hyq := hd2 ▸ hb.qexp
   have hz := hb.isZero
-  rw [hb.dec] at hz
-  simp only [ha.dec, hb.dec, ha.sign, hb.sign, ha.sig', hb.sig', ha.qexp', hb.qexp', hz,
-    denormalFlag_norm2 ha.isSubnormal hb.isSubnormal, flags_or_empty, Bool.false_eq_true, ite_false]
-  have hp : m1.toNat ≠ 0 := by have := ha.m1; lia
-  rw [ite_eq_right hp]
+  rw [hd2] at hz
+  simp only [hd1, hd2, ha.sign, hb.sign, hx, hy, hxq, hyq, hz, denormalFlag2, ha.isSubnormal,
+    hb.isSubnormal, Bool.false_eq_true, ite_false]
+  rw [ite_eq_right ha.nz]
   obtain ⟨F, st⟩ := r
-  have hm2 := hb.m1
-  have hm1 := ha.m1
-  have := rndX_correct rm (s1 != s2) c ((e1 : Int) - e2 - 66) m1.toNat m2.toNat ((e1 : Int) - e2)
+  have := rndX_correct rm (s1 != s2) c ((e1 : Int) - e2 - 66 - z1 + z2) M1.toNat M2.toNat
+    ((e1 : Int) - e2 - z1 + z2)
     (by lia) (by
       rw [hc]; unfold rtoAt
-      rw [show (e1 : Int) - e2 - ((e1 : Int) - e2 - 66) = 66 by lia, scale_eq]; simp)
+      rw [show (e1 : Int) - e2 - z1 + z2 - ((e1 : Int) - e2 - 66 - z1 + z2) = 66 by lia, scale_eq]; simp)
     (Or.inl (by
       rw [hc]
       refine Nat.le_trans ?_ (rto_le_floor _ _)
       apply (Nat.le_div_iff_mul_le (by lia)).2
-      have := m1.toNat_lt
-      calc 2 ^ 65 * m2.toNat ≤ 2 ^ 65 * (2 * m1.toNat) := Nat.mul_le_mul_left _ (by have := m2.toNat_lt; lia)
-        _ = m1.toNat * 2 ^ 66 := by rw [show (2 : Nat) ^ 66 = 2 ^ 65 * 2 by decide]; lia)) F st h
-  rw [this]
-  congr 4 <;> lia
+      have := M1.toNat_lt
+      calc 2 ^ 65 * M2.toNat ≤ 2 ^ 65 * (2 * M1.toNat) := Nat.mul_le_mul_left _ (by have := M2.toNat_lt; lia)
+        _ = M1.toNat * 2 ^ 66 := by rw [show (2 : Nat) ^ 66 = 2 ^ 65 * 2 by decide]; lia)) F st h
+  rw [this, roundBitsP_congr rm (s1 != s2) (d := M2.toNat) (d' := m2.toNat) (k' := (e1 : Int) - 16446 - ((e2 : Int) - 16446))
+    (by lia) (Nat.pos_of_ne_zero hb.nz) (by
+      rw [hn1, hn2, rat_norm _ _ _ _ _ hb.nz]; congr 2; lia)]
+  exact orDE_spec _ _ _ _
 
 end
 

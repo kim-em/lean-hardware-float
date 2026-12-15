@@ -64,31 +64,31 @@ theorem vqexp (s : Bool) (e m : Nat) (he : 1 ≤ e) :
 /-- The kernel on ordered operands is the reference rounding of the exact
 sum, for any sign of an exact zero (the kernel declines a zero sum). -/
 theorem addCore_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UInt64)
-    (h11 : 1 ≤ e1) (h21 : 1 ≤ e2) (hm1 : 2 ^ 63 ≤ m1.toNat) (hm2 : 2 ^ 63 ≤ m2.toNat)
+    (x y : Value fmt) (hx : x.sig = m1.toNat) (hxq : x.qexp = (e1 : Int) - 16446) (hxs : x.sign = s1)
+    (hy : y.sig = m2.toNat) (hyq : y.qexp = (e2 : Int) - 16446) (hys : y.sign = s2)
+    (hm1 : e2 < e1 → 2 ^ 63 ≤ m1.toNat)
     (hord : e2 < e1 ∨ (e1 = e2 ∧ m2.toNat ≤ m1.toNat)) (zs : Bool) (r : F80 × Status)
     (h : addCore rm s1 e1 m1 s2 e2 m2 = some r) :
     r = (ofCanon (finiteIntP x87Policy fmt rm
-          (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).1
-          (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).2 zs).1,
+          (sumExact fmt x y).1
+          (sumExact fmt x y).2 zs).1,
         { flags := (finiteIntP x87Policy fmt rm
-            (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).1
-            (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).2 zs).2,
-          c1 := roundedUp ((Value.finite s1 e1 (m1.toNat - 2 ^ 63) : Value fmt).rat +
-              (Value.finite s2 e2 (m2.toNat - 2 ^ 63) : Value fmt).rat)
+            (sumExact fmt x y).1
+            (sumExact fmt x y).2 zs).2,
+          c1 := roundedUp (x.rat + y.rat)
             (decode (finiteIntP x87Policy fmt rm
-              (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).1
-              (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).2 zs).1)
+              (sumExact fmt x y).1
+              (sumExact fmt x y).2 zs).1)
             (finiteIntP x87Policy fmt rm
-              (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).1
-              (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).2 zs).2 }) := by
+              (sumExact fmt x y).1
+              (sumExact fmt x y).2 zs).2 }) := by
   obtain ⟨F, st⟩ := r
   obtain ⟨hA, hr⟩ := addCore_spec rm s1 e1 m1 s2 e2 m2 hm1 hord F st h
   rw [← sumExact_val]
-  generalize hSk : sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63)) = Sk
+  generalize hSk : sumExact fmt x y = Sk
   obtain ⟨S, k⟩ := Sk
   unfold sumExact sint at hSk
-  simp only [vsig _ _ _ h11 hm1, vsig _ _ _ h21 hm2, vqexp _ _ _ h11, vqexp _ _ _ h21, Value.sign,
-    Prod.mk.injEq] at hSk
+  simp only [hx, hy, hxq, hyq, hxs, hys, Prod.mk.injEq] at hSk
   obtain ⟨hS, hk⟩ := hSk
   have hk' : k = (e2 : Int) - 16446 := by rw [← hk]; lia
   obtain ⟨d, hd⟩ : ∃ d, e1 - e2 = d := ⟨_, rfl⟩
@@ -125,31 +125,32 @@ theorem addCore_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UI
 /-- **The sum of two normal operands** is the reference rounding of the
 exact sum, for any sign of an exact zero. -/
 theorem addW_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UInt64)
-    (h11 : 1 ≤ e1) (h21 : 1 ≤ e2) (hm1 : 2 ^ 63 ≤ m1.toNat) (hm2 : 2 ^ 63 ≤ m2.toNat)
+    (x y : Value fmt) (hx : x.sig = m1.toNat) (hxq : x.qexp = (e1 : Int) - 16446) (hxs : x.sign = s1)
+    (hy : y.sig = m2.toNat) (hyq : y.qexp = (e2 : Int) - 16446) (hys : y.sign = s2)
+    (h11 : 1 ≤ e1) (h21 : 1 ≤ e2) (hm1 : 2 ≤ e1 → 2 ^ 63 ≤ m1.toNat) (hm2 : 2 ≤ e2 → 2 ^ 63 ≤ m2.toNat)
     (zs : Bool) (r : F80 × Status) (h : addW rm s1 e1 m1 s2 e2 m2 = some r) :
     r = (ofCanon (finiteIntP x87Policy fmt rm
-          (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).1
-          (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).2 zs).1,
+          (sumExact fmt x y).1
+          (sumExact fmt x y).2 zs).1,
         { flags := (finiteIntP x87Policy fmt rm
-            (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).1
-            (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).2 zs).2,
-          c1 := roundedUp ((Value.finite s1 e1 (m1.toNat - 2 ^ 63) : Value fmt).rat +
-              (Value.finite s2 e2 (m2.toNat - 2 ^ 63) : Value fmt).rat)
+            (sumExact fmt x y).1
+            (sumExact fmt x y).2 zs).2,
+          c1 := roundedUp (x.rat + y.rat)
             (decode (finiteIntP x87Policy fmt rm
-              (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).1
-              (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).2 zs).1)
+              (sumExact fmt x y).1
+              (sumExact fmt x y).2 zs).1)
             (finiteIntP x87Policy fmt rm
-              (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).1
-              (sumExact fmt (.finite s1 e1 (m1.toNat - 2 ^ 63)) (.finite s2 e2 (m2.toNat - 2 ^ 63))).2 zs).2 }) := by
+              (sumExact fmt x y).1
+              (sumExact fmt x y).2 zs).2 }) := by
   unfold addW at h
   split at h
   · rename_i hord
-    apply addCore_sum rm s1 s2 e1 e2 m1 m2 h11 h21 hm1 hm2 _ zs r h
+    apply addCore_sum rm s1 s2 e1 e2 m1 m2 x y hx hxq hxs hy hyq hys (fun h => hm1 (by lia)) _ zs r h
     simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true, beq_iff_eq,
       UInt64.le_iff_toNat_le] at hord
     lia
   · rename_i hord
-    have := addCore_sum rm s2 s1 e2 e1 m2 m1 h21 h11 hm2 hm1 (by
+    have := addCore_sum rm s2 s1 e2 e1 m2 m1 y x hy hyq hys hx hxq hxs (fun h => hm2 (by lia)) (by
       simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true, beq_iff_eq,
         UInt64.le_iff_toNat_le, not_or, not_and, Nat.not_lt] at hord
       by_cases he : e1 = e2
@@ -157,35 +158,61 @@ theorem addW_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UInt6
       · lia) zs r h
     rw [this, sumExact_comm, Rat.add_comm]
 
-/-- **Addition of normal operands.** -/
-theorem addW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2 e2 m2)
+/-- The denormal flag of two operands. -/
+theorem denormalFlag2 (a b : Bits fmt) :
+    x87Policy.denormalFlag fmt [a, b] = { denormal := a.isSubnormal || b.isSubnormal } := by
+  unfold Policy.denormalFlag
+  rw [show x87Policy.denormalOperand = true from rfl]
+  simp [Spec.denormalFlag]
+
+/-- **Addition of finite nonzero operands.** -/
+theorem addW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2)
     (r : F80 × Status) (h : addW rm s1 e1 m1 s2 e2 m2 = some r) :
-    r = arith2 (Spec.add x87Policy fmt rm) (· + ·) (some (a, false)) (some (b, false)) := by
+    orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
+      arith2 (Spec.add x87Policy fmt rm) (· + ·) (some (a, false)) (some (b, false)) := by
   unfold arith2
   simp only []
   rw [← Ref.add_eq]
   unfold Ref.add
   rw [unpack2_keep _ _ a b (Or.inl rfl) (Or.inl rfl), propagate_none2 ha.isNaN hb.isNaN]
-  simp only [ha.dec, hb.dec, denormalFlag_norm2 ha.isSubnormal hb.isSubnormal, flags_or_empty]
-  exact addW_sum rm s1 s2 e1 e2 m1 m2 ha.e1 hb.e1 ha.m1 hb.m1 _ r h
+  obtain ⟨be1, fr1, hd1, -⟩ := ha.fin
+  obtain ⟨be2, fr2, hd2, -⟩ := hb.fin
+  have hx := hd1 ▸ ha.sig
+  have hxq := hd1 ▸ ha.qexp
+  have hy := hd2 ▸ hb.sig
+  have hyq := hd2 ▸ hb.qexp
+  simp only [hd1, hd2, denormalFlag2, ha.isSubnormal, hb.isSubnormal]
+  rw [addW_sum rm s1 s2 e1 e2 m1 m2 _ _ hx hxq rfl hy hyq rfl ha.e1 hb.e1 ha.m1 hb.m1 _ r h]
+  exact orDE_spec _ _ _ _
 
-/-- **Subtraction of normal operands.** -/
-theorem subW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2 e2 m2)
+/-- **Subtraction of finite nonzero operands.** -/
+theorem subW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2)
     (r : F80 × Status) (h : addW rm s1 e1 m1 (!s2) e2 m2 = some r) :
-    r = arith2 (Spec.sub x87Policy fmt rm) (· - ·) (some (a, false)) (some (b, false)) := by
+    orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
+      arith2 (Spec.sub x87Policy fmt rm) (· - ·) (some (a, false)) (some (b, false)) := by
   unfold arith2
   simp only []
   rw [← Ref.sub_eq]
   unfold Ref.sub
   rw [unpack2_keep _ _ a b (Or.inl rfl) (Or.inl rfl), propagate_none2 ha.isNaN hb.isNaN]
-  simp only [ha.dec, hb.dec, denormalFlag_norm2 ha.isSubnormal hb.isSubnormal, flags_or_empty]
+  obtain ⟨be1, fr1, hd1, -⟩ := ha.fin
+  obtain ⟨be2, fr2, hd2, -⟩ := hb.fin
+  have hx := hd1 ▸ ha.sig
+  have hxq := hd1 ▸ ha.qexp
+  have hy0 := hd2 ▸ hb.sig
+  have hyq0 := hd2 ▸ hb.qexp
+  have hy : (Value.finite (!s2) be2 fr2 : Value fmt).sig = m2.toNat := hy0
+  have hyq : (Value.finite (!s2) be2 fr2 : Value fmt).qexp = (e2 : Int) - 16446 := hyq0
+  simp only [hd1, hd2, denormalFlag2, ha.isSubnormal, hb.isSubnormal]
   rw [Rat.sub_eq_add_neg, ← rat_finite_not]
-  exact addW_sum rm s1 (!s2) e1 e2 m1 m2 ha.e1 hb.e1 ha.m1 hb.m1 _ r h
+  rw [addW_sum rm s1 (!s2) e1 e2 m1 m2 _ _ hx hxq rfl hy hyq rfl ha.e1 hb.e1 ha.m1 hb.m1 _ r h]
+  exact orDE_spec _ _ _ _
 
-/-- **Multiplication of normal operands.** -/
-theorem mulW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2 e2 m2)
+/-- **Multiplication of finite nonzero operands.** -/
+theorem mulW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2)
     (r : F80 × Status) (h : mulW rm s1 e1 m1 s2 e2 m2 = some r) :
-    r = arith2 (Spec.mul x87Policy fmt rm) (· * ·) (some (a, false)) (some (b, false)) := by
+    orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
+      arith2 (Spec.mul x87Policy fmt rm) (· * ·) (some (a, false)) (some (b, false)) := by
   unfold arith2
   simp only []
   rw [← Ref.mul_eq]
@@ -196,17 +223,23 @@ theorem mulW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2
   rw [hrat]
   unfold Ref.mul
   rw [unpack2_keep _ _ a b (Or.inl rfl) (Or.inl rfl), propagate_none2 ha.isNaN hb.isNaN]
-  simp only [ha.dec, hb.dec, ha.sign, hb.sign, ha.sig', hb.sig', ha.qexp', hb.qexp',
-    denormalFlag_norm2 ha.isSubnormal hb.isSubnormal, flags_or_empty]
-  have hp : m1.toNat * m2.toNat ≠ 0 := by have := ha.m1; have := hb.m1; exact Nat.mul_ne_zero (by lia) (by lia)
+  obtain ⟨be1, fr1, hd1, -⟩ := ha.fin
+  obtain ⟨be2, fr2, hd2, -⟩ := hb.fin
+  have hx := hd1 ▸ ha.sig
+  have hxq := hd1 ▸ ha.qexp
+  have hy := hd2 ▸ hb.sig
+  have hyq := hd2 ▸ hb.qexp
+  simp only [hd1, hd2, ha.sign, hb.sign, hx, hy, hxq, hyq, denormalFlag2, ha.isSubnormal,
+    hb.isSubnormal]
+  have hp : m1.toNat * m2.toNat ≠ 0 := Nat.mul_ne_zero ha.nz hb.nz
   rw [ite_eq_right hp]
   obtain ⟨F, st⟩ := r
   have := rndX_correct rm (s1 != s2) (U128.mul64 m1 m2) ((e1 : Int) + e2 - 32892)
     (m1.toNat * m2.toNat) 1 ((e1 : Int) + e2 - 32892) Nat.one_pos
     (by rw [U128.mul64_toNat]; exact (rtoAt_one_zero _ _).symm)
     (Or.inr (exact_one_zero _ _)) F st h
-  rw [this, signRat_div_one]
-  congr 4 <;> lia
+  rw [this, signRat_div_one, show (e1 : Int) - 16446 + ((e2 : Int) - 16446) = (e1 : Int) + e2 - 32892 by lia]
+  exact orDE_spec _ _ _ _
 
 end
 
