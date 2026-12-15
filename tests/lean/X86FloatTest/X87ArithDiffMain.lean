@@ -6,7 +6,7 @@ import X86FloatTest.X87ArithDiff
 
 open X86FloatTest.X87Arith
 
-/-- `x87arithdiff [--n N] [--seed S] [--ops a,b] [--family arith,sqrt,cmp,seq,lib]
+/-- `x87arithdiff [--n N] [--seed S] [--ops a,b] [--family arith,sqrt,cmp,vendor,seq,lib]
 [--cws nearest,down,up,zero] [--fault f] [--no-corpus] [--quiet] [--driver path]`.
 See `X86FloatTest.X87ArithDiff` for the exit statuses; any uncaught I/O
 error is an infrastructure error (status 3). -/

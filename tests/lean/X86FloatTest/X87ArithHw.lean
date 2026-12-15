@@ -246,8 +246,9 @@ inductive CmpForm where
   /-- `fcom`/`fcomp m32fp` (one, none left). -/
   | m32 (keep : Nat)
   | m64 (keep : Nat)
-  /-- `fcomi`/`fucomi` (two left), `fcomip`/`fucomip` (one). -/
-  | comi (keep : Nat)
+  /-- `fcomi`/`fucomi` (two left), `fcomip`/`fucomip` (one).  `c1`: the
+  vendor-difference stubs, run with `C1` preset to 1. -/
+  | comi (keep : Nat) (c1 : Bool := false)
   | tst
 deriving DecidableEq, Repr, Inhabited
 
@@ -279,11 +280,15 @@ def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) : Expec
     let o := if k == .swap then { o with codes := o.codes.map fun (c3, c2, c0) =>
       if c2 then (c3, c2, c0) else (c3, c2, !c0 && !c3) } else o
     { st o with r0 := if keep == 1 then some a else none, codes := o.codes }
-  | .comi keep =>
+  | .comi keep c1 =>
     let o := cmpWith (if signaling then X87.fcomi else X87.fucomi)
     let (r0, r1) := kept keep a b
     -- C3 C2 C0 unchanged: the stub's preset 1 0 1
-    { st o with r0, r1, zpc := o.codes, codes := some (true, false, true) }
+    let e := { st o with r0, r1, zpc := o.codes, codes := some (true, false, true) }
+    -- the vendor difference (tests/ORACLES.md): the SDM and the
+    -- specification clear C1; the AMD test machine leaves it unchanged, so
+    -- the preset 1 is observed.  Everything else is the specification's.
+    if c1 then { e with c1 := !e.c1 } else e
   | .tst =>
     let o := faultCmp k (X87.ftst (rd k a))
     { st o with r0 := some a, codes := o.codes }
@@ -434,7 +439,11 @@ def cmpOps : List Op :=
     mk "fucom_st1" false (.reg 2) .f80, mk "fucomp_st1" false (.reg 1) .f80,
     mk "fucompp" false (.reg 0) .f80,
     mk "fcomi" true (.comi 2) .f80, mk "fcomip" true (.comi 1) .f80,
-    mk "fucomi" false (.comi 2) .f80, mk "fucomip" false (.comi 1) .f80 ]
+    mk "fucomi" false (.comi 2) .f80, mk "fucomip" false (.comi 1) .f80 ] ++
+  -- the named vendor-difference check: C1 preset to 1 and left unchanged
+  [ mk "fcomi_c1" true (.comi 2 true) .f80, mk "fcomip_c1" true (.comi 1 true) .f80,
+    mk "fucomi_c1" false (.comi 2 true) .f80, mk "fucomip_c1" false (.comi 1 true) .f80 ].map
+    fun o => { o with family := "vendor" }
 
 def sqrtOp : Op :=
   { name := "fsqrt", args := [.f80], family := "sqrt", model := fun k rm v => sqrtModel k rm v[0]! }

@@ -87,9 +87,7 @@ def x87Func (name : String) (args : List Arg) (res : Arg)
     (eval : RoundingMode → Array Nat → Ours) : Func :=
   { name, args, res, eval, modeSet := some x87Modes
     toInt := match res with | .int .. => true | _ => false
-    excluded := fun v => match args with
-      | [.x80] => nonCanonical v[0]!
-      | _ => false }
+    excluded := fun v => (args.zipIdx.any fun (a, i) => (match a with | .x80 => true | _ => false) && nonCanonical v[i]!) }
 
 /-- Float to a signed `w`-bit integer: `fist rm`, `toIntRound? rm`, and in
 `minMag` also `fisttp` and `toInt?`. -/
@@ -115,6 +113,51 @@ def toUnsigned (w : Nat) (rm : RoundingMode) (x : X87.F80) : Ours :=
 /-- An exact result with no flags, for an agreement check. -/
 def exact (x : X87.F80) : Ours := ⟨some x.toNat, 0⟩
 
+/-- A two-operand x87 arithmetic result (`C1` dropped), required to agree
+with the reversed form (`fsubr`, `fdivr` with the operands exchanged) where
+there is one. -/
+def arithX (op : X87.ArithOp) (rm : RoundingMode) (a b : X87.F80) : Ours :=
+  let o := outX BitVec.toNat (X87.arithReg op rm a b)
+  match op with
+  | .sub => agree o [outX BitVec.toNat (X87.arithReg .subr rm b a)]
+  | .div => agree o [outX BitVec.toNat (X87.arithReg .divr rm b a)]
+  | _ => o
+
+/-- A comparison predicate (`signaling`: invalid for any NaN), from
+`X87.cmpPredWith`, required to agree with the condition codes and flags of
+the instruction of the same kind: `fcom`/`fucom` (`C3 C2 C0`) for `eq`,
+`fcomi`/`fucomi` (`ZF PF CF`) for `lt` and `le`. -/
+def cmpX (signaling : Bool) (p : CmpPred) (a b : X87.F80) : Ours :=
+  let r := X87.cmpPredWith signaling p a b
+  let o : Ours := ⟨some (if r.1 then 1 else 0), X86Float.Flags.toNat r.2⟩
+  let viaCodes (out : X87.CmpOutcome) (holds : Bool × Bool × Bool → Bool) : Ours :=
+    ⟨out.codes.map fun c => if holds c then 1 else 0, X86Float.Flags.toNat out.status.flags⟩
+  let alt := match p with
+    | .eq => viaCodes (if signaling then X87.fcom a b else X87.fucom a b)
+        fun (c3, c2, _) => c3 && !c2
+    | .lt => viaCodes (if signaling then X87.fcomi a b else X87.fucomi a b)
+        fun (_, pf, cf) => cf && !pf
+    | _ => viaCodes (if signaling then X87.fcomi a b else X87.fucomi a b)
+        fun (zf, pf, cf) => (zf || cf) && !pf
+  agree o [alt]
+
+/-- The x87 arithmetic and comparisons of the TestFloat run (milestone
+20c): `extF80_add sub mul div sqrt` against `X87.arithReg` and
+`X87.fsqrt` in the four x87 modes, and `extF80_eq le lt eq_signaling
+le_quiet lt_quiet` against `X87.cmpPredWith`.  testfloat_gen has no
+`extF80_mulAdd`. -/
+def funcsX87Arith : List Func :=
+  let xa := Arg.x80
+  let ar (n : String) (op : X87.ArithOp) :=
+    x87Func s!"extF80_{n}" [xa, xa] xa fun rm v => arithX op rm (f80 v[0]!) (f80 v[1]!)
+  let cmp (n : String) (sig : Bool) (p : CmpPred) :=
+    { x87Func s!"extF80_{n}" [xa, xa] .bool (fun _ v => cmpX sig p (f80 v[0]!) (f80 v[1]!)) with
+      rounding := false, modeSet := none }
+  [ ar "add" .add, ar "sub" .sub, ar "mul" .mul, ar "div" .div,
+    x87Func "extF80_sqrt" [xa] xa fun rm v => outX BitVec.toNat (X87.fsqrt rm (f80 v[0]!)),
+    cmp "eq" false .eq, cmp "le" true .le, cmp "lt" true .lt,
+    cmp "eq_signaling" true .eq, cmp "le_quiet" false .le, cmp "lt_quiet" false .lt ]
+
 /-- The x87 conversions of the TestFloat run. -/
 def funcsX87 : List Func :=
   let xa := Arg.x80
@@ -139,8 +182,9 @@ def funcsX87 : List Func :=
         [outX BitVec.toNat (X87.fild 64 (BitVec.ofNat 64 v[0]!)), exact (X87.ofUInt64 v[0]!.toUInt64)],
     x87Func "ui64_to_extF80" [.int false 64] xa fun rm v =>
       agree (outX BitVec.toNat (X87.ofInt rm v[0]!)) [exact (X87.ofUInt64 v[0]!.toUInt64)] ] ++
-  [32, 64].flatMap fun w =>
+  [32, 64].flatMap (fun w =>
     [ x87Func s!"extF80_to_i{w}" [xa] (.int true w) fun rm v => toSigned w rm (f80 v[0]!),
-      x87Func s!"extF80_to_ui{w}" [xa] (.int false w) fun rm v => toUnsigned w rm (f80 v[0]!) ]
+      x87Func s!"extF80_to_ui{w}" [xa] (.int false w) fun rm v => toUnsigned w rm (f80 v[0]!) ]) ++
+  funcsX87Arith
 
 end X86FloatTest.TestFloat

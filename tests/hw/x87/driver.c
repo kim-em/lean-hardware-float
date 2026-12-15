@@ -149,6 +149,8 @@ void x87_cvtu128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_
   X(fucompp, 10, 10, 0, 0, 0, 0, 0)                                           \
   X(fcomi, 10, 10, 0, 10, 10, 1, 0) X(fcomip, 10, 10, 0, 10, 0, 1, 0)         \
   X(fucomi, 10, 10, 0, 10, 10, 1, 0) X(fucomip, 10, 10, 0, 10, 0, 1, 0)       \
+  X(fcomi_c1, 10, 10, 0, 10, 10, 1, 0) X(fcomip_c1, 10, 10, 0, 10, 0, 1, 0)   \
+  X(fucomi_c1, 10, 10, 0, 10, 10, 1, 0) X(fucomip_c1, 10, 10, 0, 10, 0, 1, 0) \
   X(seq_u64told, 8, 0, 0, 10, 0, 0, 0x5F800000)                               \
   X(seq_ldtou64, 10, 0, 0, 8, 0, 0, 0x5F000000)                               \
   X(seq_ldtou64c, 10, 0, 0, 8, 0, 0, 0x5F000000)                              \

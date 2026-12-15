@@ -26,7 +26,8 @@
  * for fcomi/fucomi RFLAGS), before anything else touches the x87 state.
  * The preset shows that the instruction writes C1 (cleared unless the
  * result was rounded up) and, for comparisons, C3 C2 C0; fcomi and fucomi
- * must leave C3 C2 C0 = 1 0 1.  Then the registers left are stored, the
+ * must leave C3 C2 C0 = 1 0 1 (their regular stubs preset only C3 and C0,
+ * see below).  Then the registers left are stored, the
  * flags of each store ORed into *sw (STOREFLAGS, as in ops.S), so the stack
  * is empty on return; the caller's control word and MXCSR are restored.
  *
@@ -59,9 +60,10 @@
 
 /* C3 C1 C0 := 1 (status-word bits 14, 9, 8), all else unchanged.  The
  * 28-byte environment's status word is at offset 4. */
+#define PRESETBITS 0x4300
 #define PRESET                    \
         fnstenv 16(%rsp);         \
-        orw     $0x4300, 20(%rsp); \
+        orw     $PRESETBITS, 20(%rsp); \
         fldenv  16(%rsp)
 
 #define HEAD(name)                \
@@ -262,10 +264,23 @@ name:   PRO
         KEEP2(fucom_st1, I_fucom_st1, NOFL)
         KEEP1(fucomp_st1, LOAD2, I_fucomp_st1, NOFL)
         KEEP0(fucompp, LOAD2, I_fucompp)
+/* fcomi, fcomip, fucomi, fucomip: C3 and C0 preset (C3 C2 C0 must stay
+ * 1 0 1), C1 clear as fninit leaves it.  The AMD test machine leaves C1
+ * unchanged where the SDM says these instructions clear it (a vendor
+ * difference; docs/SPEC.md), so the regular stubs do not preset it, and
+ * the `_c1` stubs, which do, check the observed behaviour separately. */
+#undef PRESETBITS
+#define PRESETBITS 0x4100
         KEEP2(fcomi, I_fcomi, RFLAGS)
         KEEP1(fcomip, LOAD2, I_fcomip, RFLAGS)
         KEEP2(fucomi, I_fucomi, RFLAGS)
         KEEP1(fucomip, LOAD2, I_fucomip, RFLAGS)
+#undef PRESETBITS
+#define PRESETBITS 0x4300
+        KEEP2(fcomi_c1, I_fcomi, RFLAGS)
+        KEEP1(fcomip_c1, LOAD2, I_fcomip, RFLAGS)
+        KEEP2(fucomi_c1, I_fucomi, RFLAGS)
+        KEEP1(fucomip_c1, LOAD2, I_fucomip, RFLAGS)
 
 /* Consumer sequences (PLAN.md, x87 sequences), as GCC 11 and Clang 15 emit
  * them at -O2 for x86-64 (the instruction bytes as the compilers'
