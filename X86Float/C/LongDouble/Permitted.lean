@@ -24,10 +24,17 @@ encoding not at all.  The predicates here carry the contract over:
 
 * **Computing operations** (`+ - * /`, `fminl`, `fmaxl`, `sqrtl`, `fmal`,
   the conversions to and from `float` and `double`).  For operands that
-  are not unsupported, the result must be a canonical encoding, and its
-  `J`-dropped form a permitted result (`BinOp.Permitted`, …) for the
-  operands' values.  On an unsupported operand the contract asks nothing,
-  and the C view returns the hardware result.
+  are not unsupported, the result's value must be a permitted result
+  (`BinOp.Permitted`, …) for the operands' values.  The value of a result
+  is read as an operand is: any encoding of a permitted value is accepted,
+  a pseudo-denormal as well as the canonical normal with the same value,
+  and a NaN result is judged by the NaN rule on its canonical encoding.
+  An unsupported result has no value, so it is accepted only where every
+  result is, when an operand is a signalling NaN (C11 F.2.1); otherwise it
+  is rejected (`ValueWith`).  On an unsupported operand the contract asks
+  nothing, and the C view returns the hardware result.  That the C view
+  in fact returns canonical encodings is a separate theorem about the
+  implementation (`computing_isCanonical`).
 * **`-x`, `fabsl` and `copysignl`** change the sign bit only, on every
   encoding: the result keeps the operand's `J` bit, and its `J`-dropped
   form is the exact result on the `J`-dropped operands.
@@ -100,29 +107,44 @@ instance decOnOperand3 (p : Bits X87.fmt → Bits X87.fmt → Bits X87.fmt → P
   | some _, none, _ => isTrue trivial
   | some _, some _, none => isTrue trivial
 
-/-- Is `r` a canonical encoding whose `J`-dropped form satisfies `p`? -/
-def CanonWith (p : Bits X87.fmt → Prop) (r : T) : Prop := r.isCanonical = true ∧ p r.dropJ
+/-- A property of a result's value, read as an operand is: a canonical
+encoding as itself, a pseudo-denormal as its value.  An unsupported result
+has no value; it is accepted exactly when `any` says that every result is
+(a signalling-NaN operand, C11 F.2.1). -/
+def ValueOf (any : Bool) (p : Bits X87.fmt → Prop) : Option (Bits X87.fmt × Bool) → Prop
+  | some (c, _) => p c
+  | none => any = true
 
-instance decCanonWith (p : Bits X87.fmt → Prop) [∀ a, Decidable (p a)] (r : T) :
-    Decidable (CanonWith p r) :=
-  instDecidableAnd
+instance decValueOf (any : Bool) (p : Bits X87.fmt → Prop) [∀ a, Decidable (p a)] :
+    (o : Option (Bits X87.fmt × Bool)) → Decidable (ValueOf any p o)
+  | some (c, _) => inferInstanceAs (Decidable (p c))
+  | none => inferInstanceAs (Decidable (any = true))
+
+/-- `ValueOf` of a result encoding. -/
+def ValueWith (any : Bool) (p : Bits X87.fmt → Prop) (r : T) : Prop := ValueOf any p r.operand
+
+instance decValueWith (any : Bool) (p : Bits X87.fmt → Prop) [∀ a, Decidable (p a)] (r : T) :
+    Decidable (ValueWith any p r) :=
+  decValueOf any p r.operand
 
 /-! ## The predicates -/
 
 /-- The results C permits for a binary operation on `long double`. -/
 def BinPermitted (op : BinOp) (x y r : T) : Prop :=
-  OnOperand2 (fun a b => CanonWith (BinOp.Permitted op a b) r) x.operand y.operand
+  OnOperand2 (fun a b => ValueWith (a.isSNaN || b.isSNaN) (BinOp.Permitted op a b) r)
+    x.operand y.operand
 
 /-- The results C permits for a unary operation: `sqrtl` on the operand's
 value; `-x` and `fabsl` exactly, on every encoding, keeping `J`. -/
 def UnPermitted : UnOp → T → T → Prop
-  | .sqrt, x, r => OnOperand (fun a => CanonWith (UnOp.Permitted .sqrt a) r) x.operand
+  | .sqrt, x, r => OnOperand (fun a => ValueWith a.isSNaN (UnOp.Permitted .sqrt a) r) x.operand
   | .neg, x, r => r.jbit = x.jbit ∧ UnOp.Permitted .neg x.dropJ r.dropJ
   | .fabs, x, r => r.jbit = x.jbit ∧ UnOp.Permitted .fabs x.dropJ r.dropJ
 
 /-- The results C permits for `fmal`. -/
 def FmaPermitted (x y z r : T) : Prop :=
-  OnOperand3 (fun a b c => CanonWith (C.FmaPermitted a b c) r) x.operand y.operand z.operand
+  OnOperand3 (fun a b c => ValueWith (a.isSNaN || b.isSNaN || c.isSNaN) (C.FmaPermitted a b c) r)
+    x.operand y.operand z.operand
 
 /-- The results C permits for `copysignl`: exact, on every encoding,
 keeping `x`'s `J`. -/
@@ -139,11 +161,11 @@ def ToDoublePermitted (x : T) (r : BitVec 64) : Prop :=
 
 /-- The results C permits for `(long double) f`. -/
 def OfFloatPermitted (a : BitVec 32) (r : T) : Prop :=
-  CanonWith (ConvertPermitted Format.binary32 X87.fmt a) r
+  ValueWith (Bits.isSNaN (f := Format.binary32) a) (ConvertPermitted Format.binary32 X87.fmt a) r
 
 /-- The results C permits for `(long double) d`. -/
 def OfDoublePermitted (a : BitVec 64) (r : T) : Prop :=
-  CanonWith (ConvertPermitted Format.binary64 X87.fmt a) r
+  ValueWith (Bits.isSNaN (f := Format.binary64) a) (ConvertPermitted Format.binary64 X87.fmt a) r
 
 /-- The results and flags C permits for an Annex F conversion to a `w`-bit
 integer. -/
@@ -164,9 +186,9 @@ instance (x : T) (r : BitVec 32) : Decidable (ToFloatPermitted x r) :=
 instance (x : T) (r : BitVec 64) : Decidable (ToDoublePermitted x r) :=
   @decOnOperand _ (fun a => IEEEFloat.C.decConvertPermitted X87.fmt Format.binary64 a r) _
 instance (a : BitVec 32) (r : T) : Decidable (OfFloatPermitted a r) :=
-  @decCanonWith _ (fun b => IEEEFloat.C.decConvertPermitted Format.binary32 X87.fmt a b) r
+  @decValueWith _ _ (fun b => IEEEFloat.C.decConvertPermitted Format.binary32 X87.fmt a b) r
 instance (a : BitVec 64) (r : T) : Decidable (OfDoublePermitted a r) :=
-  @decCanonWith _ (fun b => IEEEFloat.C.decConvertPermitted Format.binary64 X87.fmt a b) r
+  @decValueWith _ _ (fun b => IEEEFloat.C.decConvertPermitted Format.binary64 X87.fmt a b) r
 instance (signed : Bool) (w : Nat) (x : T) (r : BitVec w) (fl : Flags) :
     Decidable (ToIntAnnexFPermitted signed w x r fl) := decOnOperand _ _
 
@@ -239,17 +261,30 @@ theorem fma87_permitted (a b c : Bits X87.fmt) :
 
 /-! ## Every `long double` operation gives a permitted result -/
 
-private theorem canon (p : Bits X87.fmt → Prop) {r : Bits X87.fmt} (h : p r) :
-    CanonWith p (ofCanon r) :=
-  ⟨IEEEFloat.isCanonical_ofCanon r, by unfold ofCanon; rw [XBits.ofCanon_dropJ]; exact h⟩
+-- The kernel would otherwise unfold `ValueWith` before `OnOperand2` and
+-- try to evaluate the result's `operand`.
+private theorem onOperand_some (p : Bits X87.fmt → Prop) (a : Bits X87.fmt) (da : Bool) :
+    OnOperand p (some (a, da)) = p a := rfl
+private theorem onOperand2_some (p : Bits X87.fmt → Bits X87.fmt → Prop) (a b : Bits X87.fmt)
+    (da db : Bool) : OnOperand2 p (some (a, da)) (some (b, db)) = p a b := rfl
+private theorem onOperand3_some (p : Bits X87.fmt → Bits X87.fmt → Bits X87.fmt → Prop)
+    (a b c : Bits X87.fmt) (da db dc : Bool) :
+    OnOperand3 p (some (a, da)) (some (b, db)) (some (c, dc)) = p a b c := rfl
+
+private theorem canon (p : Bits X87.fmt → Prop) {any : Bool} {r : Bits X87.fmt} (h : p r) :
+    ValueWith any p (ofCanon r) := by
+  show ValueOf any p (XBits.ofCanon r).operand
+  rw [XBits.operand_ofCanon]; exact h
 
 private theorem liftBin_permitted (op : BinOp) (o1 o2 : Option (Bits X87.fmt × Bool)) :
-    OnOperand2 (fun a b => CanonWith (BinOp.Permitted op a b) (liftBin (BinOp.eval87 op) o1 o2))
+    OnOperand2 (fun a b => ValueWith (a.isSNaN || b.isSNaN) (BinOp.Permitted op a b) (liftBin (BinOp.eval87 op) o1 o2))
       o1 o2 := by
   rcases o1 with _ | ⟨a, da⟩
   · trivial
   rcases o2 with _ | ⟨b, db⟩
   · trivial
+  rw [onOperand2_some, show liftBin (BinOp.eval87 op) (some (a, da)) (some (b, db)) =
+    ofCanon (BinOp.eval87 op a b) from rfl]
   exact canon _ (BinOp.eval87_permitted op a b)
 
 theorem add_permitted (x y : T) : BinPermitted .add x y (add x y) := liftBin_permitted _ _ _
@@ -260,10 +295,12 @@ theorem fmin_permitted (x y : T) : BinPermitted .fmin x y (fmin x y) := liftBin_
 theorem fmax_permitted (x y : T) : BinPermitted .fmax x y (fmax x y) := liftBin_permitted _ _ _
 
 private theorem liftSqrt_permitted (o : Option (Bits X87.fmt × Bool)) :
-    OnOperand (fun a => CanonWith (UnOp.Permitted .sqrt a)
+    OnOperand (fun a => ValueWith a.isSNaN (UnOp.Permitted .sqrt a)
       (liftUn (fun b => (IEEEFloat.Spec.sqrt x87Policy X87.fmt .nearestEven b).1) o)) o := by
   rcases o with _ | ⟨a, da⟩
   · trivial
+  rw [onOperand_some, show liftUn (fun b => (IEEEFloat.Spec.sqrt x87Policy X87.fmt .nearestEven b).1) (some (a, da)) =
+    ofCanon (UnOp.eval87 .sqrt a) from rfl]
   exact canon _ (UnOp.eval87_permitted .sqrt a)
 
 theorem sqrt_permitted (x : T) : UnPermitted .sqrt x (sqrt x) := liftSqrt_permitted _
@@ -283,7 +320,7 @@ theorem fabs_permitted (x : T) : UnPermitted .fabs x (fabs x) :=
     by rw [fabs_eq, XBits.dropJ_abs]; exact UnOp.eval87_permitted .fabs _⟩
 
 private theorem liftFma_permitted (o1 o2 o3 : Option (Bits X87.fmt × Bool)) :
-    OnOperand3 (fun a b c => CanonWith (C.FmaPermitted a b c)
+    OnOperand3 (fun a b c => ValueWith (a.isSNaN || b.isSNaN || c.isSNaN) (C.FmaPermitted a b c)
       (liftTri (fun a b c => (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1)
         o1 o2 o3)) o1 o2 o3 := by
   rcases o1 with _ | ⟨a, da⟩
@@ -292,6 +329,9 @@ private theorem liftFma_permitted (o1 o2 o3 : Option (Bits X87.fmt × Bool)) :
   · trivial
   rcases o3 with _ | ⟨c, dc⟩
   · trivial
+  rw [onOperand3_some, show liftTri (fun a b c => (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1)
+    (some (a, da)) (some (b, db)) (some (c, dc)) =
+      ofCanon (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1 from rfl]
   exact canon _ (fma87_permitted a b c)
 
 theorem fma_permitted (x y z : T) : FmaPermitted x y z (fma x y z) := liftFma_permitted _ _ _
@@ -382,6 +422,60 @@ theorem annexF_permitted (x y : T) :
     ToIntAnnexFPermitted false 64 x (toUInt64AnnexF x).1 (toUInt64AnnexF x).2 :=
   ⟨copysign_permitted x y, toInt32AnnexF_permitted x, toInt64AnnexF_permitted x,
    toUInt32AnnexF_permitted x, toUInt64AnnexF_permitted x⟩
+
+/-! ## The computing operations return canonical encodings
+
+A property of the implementation, not part of the contract: the permitted
+results accept any encoding of a permitted value. -/
+
+private theorem indefinite_isCanonical : X87.indefinite.isCanonical = true :=
+  IEEEFloat.isCanonical_ofCanon _
+
+private theorem liftBin_isCanonical (g : Bits X87.fmt → Bits X87.fmt → Bits X87.fmt)
+    (o1 o2 : Option (Bits X87.fmt × Bool)) : (liftBin g o1 o2).isCanonical = true := by
+  rcases o1 with _ | ⟨a, da⟩
+  · exact indefinite_isCanonical
+  rcases o2 with _ | ⟨b, db⟩
+  · exact indefinite_isCanonical
+  exact IEEEFloat.isCanonical_ofCanon _
+
+private theorem liftUn_isCanonical (g : Bits X87.fmt → Bits X87.fmt)
+    (o : Option (Bits X87.fmt × Bool)) : (liftUn g o).isCanonical = true := by
+  rcases o with _ | ⟨a, da⟩
+  · exact indefinite_isCanonical
+  exact IEEEFloat.isCanonical_ofCanon _
+
+private theorem liftTri_isCanonical (g : Bits X87.fmt → Bits X87.fmt → Bits X87.fmt → Bits X87.fmt)
+    (o1 o2 o3 : Option (Bits X87.fmt × Bool)) : (liftTri g o1 o2 o3).isCanonical = true := by
+  rcases o1 with _ | ⟨a, da⟩
+  · exact indefinite_isCanonical
+  rcases o2 with _ | ⟨b, db⟩
+  · exact indefinite_isCanonical
+  rcases o3 with _ | ⟨c, dc⟩
+  · exact indefinite_isCanonical
+  exact IEEEFloat.isCanonical_ofCanon _
+
+/-- **Every `C.LongDouble` computing operation returns a canonical
+encoding**, on every operand encoding (an unsupported operand gives the
+canonical indefinite).  `-x`, `fabsl` and `copysignl` keep the operand's
+class instead. -/
+theorem computing_isCanonical (x y z : T) (f : BitVec 32) (d : BitVec 64) (i : BitVec 32)
+    (l : BitVec 64) (n : BitVec 128) :
+    (add x y).isCanonical ∧ (sub x y).isCanonical ∧ (mul x y).isCanonical ∧
+    (div x y).isCanonical ∧ (fmin x y).isCanonical ∧ (fmax x y).isCanonical ∧
+    (sqrt x).isCanonical ∧ (fma x y z).isCanonical ∧
+    (ofFloat f).isCanonical ∧ (ofDouble d).isCanonical ∧
+    (ofInt32 i).isCanonical ∧ (ofInt64 l).isCanonical ∧ (ofUInt32 i).isCanonical ∧
+    (ofUInt64 l).isCanonical ∧ (ofInt128 n).isCanonical ∧ (ofUInt128 n).isCanonical := by
+  refine ⟨liftBin_isCanonical _ _ _, liftBin_isCanonical _ _ _, liftBin_isCanonical _ _ _,
+    liftBin_isCanonical _ _ _, liftBin_isCanonical _ _ _, liftBin_isCanonical _ _ _,
+    liftUn_isCanonical _ _, liftTri_isCanonical _ _ _ _, ?_, ?_, fild_isCanonical _ _,
+    fild_isCanonical _ _, fild_isCanonical _ _, ?_, ofInt_isCanonical _ _, ofInt_isCanonical _ _⟩
+  · rw [ofFloat_eq]; exact IEEEFloat.isCanonical_ofCanon _
+  · rw [ofDouble_eq]; exact IEEEFloat.isCanonical_ofCanon _
+  · rw [show ofUInt64 l = (Consumer.u64ToF80With .nearestEven l).1 from rfl,
+      Consumer.u64ToF80With_eq]
+    exact ofInt_isCanonical _ _
 
 /-! ## The NaN relation -/
 
