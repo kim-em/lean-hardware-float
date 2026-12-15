@@ -1,6 +1,7 @@
 import X86Float
 import X86FloatTest.TinyTest
 import X86FloatTest.BitExamples
+import X86FloatTest.X87Examples
 import X86FloatTest.ApiCheck
 import X86FloatTest.ParseUnit
 import X86FloatTest.ModuleUse
@@ -112,5 +113,6 @@ def main (args : List String) : IO UInt32 := do
       ("cmppred", CmpPredTest.check),
       ("core-float", CoreFloat.check cfg.fault),
       ("native", NativeTest.check cfg.fault),
-      ("core-types", CoreTypes.check cfg.fault)]
+      ("core-types", CoreTypes.check cfg.fault),
+      ("x87-examples", X87Examples.check cfg.quiet)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

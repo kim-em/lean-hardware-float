@@ -2192,3 +2192,107 @@ a `module` that imports only `X86Float.Fast.C` or `AArch64Float.Csimp`
 (`X86FloatTest/NativeNarrowX86.lean`, `NativeNarrowA64.lean`) must call the
 fast implementation directly. A `scoped` or `local` `@[csimp]` stays
 forbidden.
+
+## 23. x87 extended: encodings and conversions — `IEEEFloat/Explicit.lean`, `X86Float/X87/`
+
+Milestone 20a. C's `long double` on x86-64 is the x87 80-bit double
+extended-precision format. This section gives its encodings, its
+classification and its conversions to and from binary32, binary64 and the
+integers, with exceptions masked. The sources are the Intel SDM, Vol. 1
+§4.2.2 and §8.2.2 (the data type and its unsupported encodings), §8.1 (the
+control and status words), §4.8.3.5 (NaNs) and §4.9 (exceptions), and the
+Vol. 2 pages of `FLD`, `FST`/`FSTP`, `FILD`, `FIST`/`FISTP`, `FISTTP`,
+`FCHS`, `FABS` and `FXAM`. Every rule was checked on an AMD EPYC 9R14 (Zen
+4) with `tests/hw/x87`. Where the SDM is silent and the rule comes from
+that machine, the table says so.
+
+### The format and the encoding layer
+
+| Lean | Rule |
+|---|---|
+| `Format.x87` | `⟨15, 64⟩`: the values of the format. Its canonical encodings are exactly those of this generic format with the integer bit made explicit: bias 16383, `emin = −16382`, `emax = 16383`, denormals at biased exponent 0 with value `±0.f · 2^−16382`, quiet bit 62. So the generic `round`, classification and theory apply unchanged. `Format.x87.width` is 79. |
+| `XBits f` | An encoding with an explicit integer bit: `f.width + 1` bits, the sign on top, then `e` exponent bits, then the integer bit `J` (bit `p − 1`), then the `p − 1` fraction bits. `X86Float.X87.F80` is `XBits Format.x87`, which is `BitVec 80` by definition (`f80_eq`). |
+| `XBits.jbit`, `dropJ`, `insertJ` | `J`; the encoding with `J` removed (a `Bits f`); `J` inserted. `insertJ x.jbit x.dropJ = x` and `(insertJ j b).dropJ = b`. |
+| `XBits.impliedJ`, `ofCanon` | The integer bit a canonical encoding has: 1 unless the biased exponent is 0. `ofCanon b` inserts it. |
+| `xdecode`, `xencode`, `XValue` | `xdecode x` is `canonical x.dropJ` when `J` is the implied bit and `noncanonical x.dropJ` otherwise. `xencode` inverts it. `xencode (xdecode x) = x` for all `2^(width+1)` patterns, and `xdecode (xencode v) = v` for every `v`, with no validity condition, since the tag fixes `J` (`xencode_xdecode`, `xdecode_xencode`). `xdecode x = canonical b` exactly when `x = ofCanon b` (`xdecode_canonical_iff`). |
+| `XClass`, `XBits.cls` | A canonical encoding has the IEEE class of its `Bits f`. A non-canonical one is a *pseudo-denormal* (biased exponent 0, `J = 1`), a *pseudo-infinity* (all-ones exponent, `J = 0`, fraction 0), a *pseudo-NaN* (all-ones exponent, `J = 0`, fraction nonzero), or an *unnormal* (any other exponent, `J = 0`, including a zero fraction). The last three are *unsupported* (`XClass.isUnsupported`). |
+| `XBits.operand` | What an arithmetic or conversion instruction reads. A canonical encoding is itself. A pseudo-denormal is the normal with biased exponent 1 and the same sign and fraction, which has its value `±1.f · 2^−16382` (SDM §8.2.2), flagged as a denormal operand. An unsupported encoding is `none`. |
+| `XBits.toRat?` | The value of a canonical or pseudo-denormal encoding, `none` otherwise. A pseudo-denormal and its normal have the same value, so `toRat?` on raw encodings is injective (up to the sign of zero) only on canonical ones. |
+| `XBits.neg`, `abs` | Change, or clear, the sign bit only. |
+
+### The x87 policy — `X86Float/X87/Policy.lean`
+
+`x87Policy` is the SSE policy `x86Policy` (§16) with x87 NaN selection
+(`x87Policy_eqExceptNaN`). With more than one NaN operand, the result is
+the winning NaN, quieted, and invalid is raised iff some operand is
+signalling (`X87.propagate`, `X87.nanWins`):
+- a quiet NaN beats a signalling one, wherever it is (SDM NaN table, x87
+  column);
+- among NaNs of the same kind, the larger significand wins (the same
+  table);
+- with equal significands and opposite signs, the positive NaN wins, in
+  either operand order and for quiet and signalling pairs. The SDM does not
+  say this. It is observed on the AMD test machine.
+
+The default NaN, the NaN rule of conversions, tininess after rounding, the
+denormal-operand flag, no flushing, and the integer indefinite are those of
+SSE. The arithmetic that uses the selection among several NaNs is milestone
+20c. `x87StorePolicy` is `x87Policy` without the denormal-operand flag.
+The narrowing stores use it, since the `FST`/`FSTP` page lists no `#D`, and
+the AMD machine agrees.
+
+### The operations — `X86Float/X87/Spec.lean`
+
+Each operation returns its result with a `Status`: the six sticky flags and
+`C1`. Exceptions are masked. Rounding modes come from the control word's
+`RC` field (`rcMode`: `00` nearest, `01` down, `10` up, `11` toward zero).
+`defaultCW` is `0x037F`, the `FNINIT` and Linux default.
+
+| Lean | Instruction | Rule |
+|---|---|---|
+| (none) | `fld m80fp`, `fstp m80fp` | Copy the 80 bits unchanged, every encoding included, and raise nothing. |
+| `fchs`, `fabs` | `fchs`, `fabs` | Change or clear the sign bit only, on every encoding. No flags. A non-canonical operand gives a non-canonical result. |
+| `fxam`, `fxamClass` | `fxam` | `C3 C2 C0`: `000` unsupported, `001` NaN, `010` normal, `011` infinity, `100` zero, `110` denormal or pseudo-denormal (`101`, empty, is outside the value-level API). `C1` is the sign. No flags. |
+| `fld32`, `fld64` (`fldFrom`) | `fld m32fp`, `fld m64fp` | The exact widening, the generic conversion under `x87Policy`. A subnormal source raises the denormal-operand flag and becomes an x87 normal. A signalling NaN is quieted with invalid, its payload moved to the top of the 63-bit fraction. `C1` is 0. The result is canonical. |
+| `fst32 rm`, `fst64 rm` (`fstTo`) | `fst`/`fstp m32fp`, `m64fp` | An unsupported operand gives the destination's default NaN (`0xFFC00000`, `0xFFF8000000000000`) with invalid. Otherwise the generic conversion under `x87StorePolicy` in mode `rm`, a pseudo-denormal by its value. No denormal-operand flag. Overflow, underflow (tininess after rounding) and precision as the rounding gives them. A NaN keeps its sign and the top bits of its payload, and a signalling NaN is quieted with invalid. |
+| `ofInt rm`, `fild w` | `fild m16int`, `m32int`, `m64int` | The integer rounded to the x87 format, exact for every magnitude below `2^64`, so `fild` raises nothing. |
+| `fist rm w` | `fist`/`fistp m16int`, `m32int`, and `fistp m64int` | An unsupported operand, a NaN, an infinity, or a value whose rounded integer is out of range gives the integer indefinite `0x80…0` with invalid. Otherwise the integer rounded in `rm`, with precision if it differs from the value. No denormal-operand flag. |
+| `fisttp w` | `fisttp m16int`, `m32int`, `m64int` | `fist .towardZero w`, with `C1` cleared. |
+| `toInt?`, `toIntRound?`, `toInt16?` … `toUInt64?`, `toInt128?`, `toUInt128?` | (none) | The specification forms: truncate (or round in `rm`); `none` for an unsupported encoding, a NaN, an infinity or an out-of-range value. A pseudo-denormal is read by its value. |
+| `ofInt64`, `ofUInt64`, `ofInt128 rm`, `ofUInt128 rm` | (none) | From 64-bit integers, exact. From 128-bit integers, rounded in `rm`. |
+| `indefinite` | | The QNaN floating-point indefinite, `0xFFFF C000000000000000` (`indefinite_toNat`). |
+
+**`C1`.** For the rounding instructions (`fst`, `fstp`, `fist`, `fistp`)
+`C1` is 1 exactly when the result is inexact and larger in magnitude than
+the exact value (`roundedUp`, `roundedUpInt`). An overflow to infinity
+counts, and an overflow to the largest finite value does not. The SDM
+says "rounded up". The AMD machine shows that this means up in magnitude,
+in every rounding mode: under round-down, `−(1 + 2^−64)` stored to
+`m32fp` gives `−(1 + 2^−23)` with `C1 = 1`. `fisttp`, `fld` and `fild`
+clear `C1`. Any later `fstp m80fp` also clears it, so a harness must read
+the status word straight after the instruction under test.
+
+### Bit examples
+
+Each is checked on hardware by `tests/hw/x87` (and in `lake test`).
+Encodings are written sign-and-exponent, then the 64-bit significand.
+
+| Operation | Operand | Result | Flags |
+|---|---|---|---|
+| `fst32 rn` | `0000 8000000000000001` (pseudo-denormal) | `0x00000000` | UE, PE (no DE) |
+| `fst32 rn` | `3FFF 4000000000000000` (unnormal) | `0xFFC00000` | IE |
+| `fst32 rn` | `7FFF 8000000000000005` (signalling NaN) | `0x7FC00000` | IE |
+| `fld32` | `0x00000001` | `3F6A 8000000000000000` | DE |
+| `fld32` | `0x7F800001` | `7FFF C000010000000000` | IE |
+| `fst64 rn` | `3C00 FFFFFFFFFFFFFFFF` (`2^−1022 (1 − 2^−64)`) | `0x0010000000000000` | PE, `C1` (no UE: tininess after rounding) |
+| `fst32 down` | `BFFF 8000008000000000` (`−(1 + 2^−24)`) | `0xBF800001` | PE, `C1` |
+| `fst32 up` | `3F37 8000000000000000` (`2^−200`) | `0x00000001` | UE, PE, `C1` |
+| `fst32 tz` | `40C7 8000000000000000` (`2^200`) | `0x7F7FFFFF` | OE, PE (no `C1`) |
+| `fst32 rn` | `40C7 8000000000000000` (`2^200`) | `0x7F800000` | OE, PE, `C1` |
+| `fist rn 32` | `BFFF C000000000000000` (`−1.5`) | `−2` | PE, `C1` |
+| `fist rn 16` | `400E 8000000000000000` (`32768`) | `0x8000` | IE |
+| `fisttp 16` | `C00E 8000100000000000` (just below `−32768`) | `0x8000` | PE |
+| `fisttp 16` | `C00E 8000000000000000` (`−32768`) | `0x8000` | none: the same bits as the indefinite, without invalid |
+| `fild 64` | `−2^63` | `C03E 8000000000000000` | none |
+| `fxam` | `0000 8000000000000001` | `110` (denormal), `C1 = 0` | none |
+| `fxam` | `3FFF 4000000000000000` | `000` (unsupported) | none |
