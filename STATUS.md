@@ -596,8 +596,9 @@ Non-module files may import it as before.
     `X86Float.Bits.defaultNaN_binary64` (`0xFFF8000000000000`),
     `…_binary32` (`0xFFC00000`), `…_binary16`, and
     `AArch64Float.defaultNaN_binary64` (`0x7FF8000000000000`) and the rest;
-  - rounding never gives a NaN: `roundBits_isNaN`, `Spec.finite_isNaN`,
-    `Policy.roundBits_isNaN`, `Policy.finite_isNaN`;
+  - rounding never gives a NaN in a well-formed format (`f.WF`; without it,
+    `roundBits ⟨0, 3⟩ .towardZero 1` decodes as a NaN): `roundBits_isNaN`,
+    `Spec.finite_isNaN`, `Policy.roundBits_isNaN`, `Policy.finite_isNaN`;
   - finite encodings are sign-magnitude ordered: `Spec.rat_decode_of_isFinite`
     (the value is `±(sig · 2^(max be 1 − 1)) · 2^(emin − (p − 1))`) and
     `Spec.cmp_of_finite_int` (`IEEEFloat/Theory/Compare.lean`);
@@ -614,8 +615,9 @@ Non-module files may import it as before.
   - converting a finite input rounds its value: generically
     `IEEEFloat.Spec.convert_of_isFinite` (no conversion hook, no input
     flushing), on x86 `Spec.convert_fst_of_isFinite`, and the integer
-    corollaries `Spec.convert_ofInt_of_representable` and
-    `Spec.convert_ofInt` (`X86Float/Theory/Representable.lean`).
+    corollaries `Spec.convert_ofInt_of_representable`, `Spec.convert_ofInt`
+    (`|n| ≤ 2^p`, `p ≤ emax`) and `Spec.convert_ofInt_lt` (`|n| < 2^p`,
+    `p − 1 ≤ emax`) (`X86Float/Theory/Representable.lean`).
 
 - AArch64 hardware. The A64 hardware test driver (`tests/hw/a64`,
   `scripts/a64-hw-tests.sh`) self-check confirms the AArch64 rules on a
