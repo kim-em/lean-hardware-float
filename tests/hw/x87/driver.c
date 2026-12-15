@@ -25,10 +25,23 @@
  *       cw must leave all six exception masks set (cw & 0x3f == 0x3f):
  *       unmasked x87 exceptions are not supported by this driver (part
  *       20d); otherwise the output is "E unmasked <op>".
+ *   <op2> <cw> <a> [<b> [<c>]]
+ *       (milestone 20c) Execute the stub x87_<op2> of arith.S (or the libm
+ *       call lib_fmal / lib_sqrtl, see below) on the operands a, b, c (as
+ *       many as the op takes, each in its memory format; for the register
+ *       forms a = ST(0) and b = ST(1)).
+ *       Output:  "R <r0> <r1> <sw> <rflags>"
+ *       where <r0> and <r1> are what the stub left at out+0 and out+16 (the
+ *       registers left on the stack, ST(0) first, stored with fstp m80fp,
+ *       or a sequence's integer result), <sw> the status word as for <op>,
+ *       and <rflags> RFLAGS read at once after fcomi/fucomi.  A field the
+ *       op does not produce is "-".  Prefilled with 0x5a bytes.
  *   cpu
  *       Output: "C <vendor> ldbl=<LDBL_MANT_DIG>/<sizeof(long double)> <model name>"
  *   ops
  *       Output: "O <op> <op> ..." listing every op (without `_late`).
+ *   ops2
+ *       Output: "O <op2> <op2> ..." listing every milestone 20c op.
  *   sweep <op> <cw> <start> <count>
  *       Run <op> (an op with an operand of at most 64 bits) on every
  *       operand a in [start, start + count) and write, for each, a 16-byte
@@ -41,6 +54,7 @@
  */
 #include <cpuid.h>
 #include <fenv.h>
+#include <math.h>
 #include <float.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -97,6 +111,102 @@ void x87_cvts128(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(
 void x87_cvtu128(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(in, out, cw, sw, 0); }
 void x87_cvts128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(in, out, cw, sw, 1); }
 void x87_cvtu128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(in, out, cw, sw, 0); }
+
+/* Milestone 20c: arith.S.  name, operand bytes (a, b, c), result bytes
+ * (r0, r1), RFLAGS reported, constant m32fp operand put at in+16 (0 if
+ * none: the sequences' 2^64 and 2^63). */
+#define STUBS2(X)                                                             \
+  X(fadd_st0i, 10, 10, 0, 10, 10, 0, 0) X(fadd_sti0, 10, 10, 0, 10, 10, 0, 0) \
+  X(faddp, 10, 10, 0, 10, 0, 0, 0) X(fadd_m32, 10, 4, 0, 10, 0, 0, 0)         \
+  X(fadd_m64, 10, 8, 0, 10, 0, 0, 0) X(fiadd_m16, 10, 2, 0, 10, 0, 0, 0)      \
+  X(fiadd_m32, 10, 4, 0, 10, 0, 0, 0)                                         \
+  X(fmul_st0i, 10, 10, 0, 10, 10, 0, 0) X(fmul_sti0, 10, 10, 0, 10, 10, 0, 0) \
+  X(fmulp, 10, 10, 0, 10, 0, 0, 0) X(fmul_m32, 10, 4, 0, 10, 0, 0, 0)         \
+  X(fmul_m64, 10, 8, 0, 10, 0, 0, 0) X(fimul_m16, 10, 2, 0, 10, 0, 0, 0)      \
+  X(fimul_m32, 10, 4, 0, 10, 0, 0, 0)                                         \
+  X(fsub_st0i, 10, 10, 0, 10, 10, 0, 0) X(fsub_sti0, 10, 10, 0, 10, 10, 0, 0) \
+  X(fsubp, 10, 10, 0, 10, 0, 0, 0) X(fsub_m32, 10, 4, 0, 10, 0, 0, 0)         \
+  X(fsub_m64, 10, 8, 0, 10, 0, 0, 0) X(fisub_m16, 10, 2, 0, 10, 0, 0, 0)      \
+  X(fisub_m32, 10, 4, 0, 10, 0, 0, 0)                                         \
+  X(fsubr_st0i, 10, 10, 0, 10, 10, 0, 0) X(fsubr_sti0, 10, 10, 0, 10, 10, 0, 0) \
+  X(fsubrp, 10, 10, 0, 10, 0, 0, 0) X(fsubr_m32, 10, 4, 0, 10, 0, 0, 0)       \
+  X(fsubr_m64, 10, 8, 0, 10, 0, 0, 0) X(fisubr_m16, 10, 2, 0, 10, 0, 0, 0)    \
+  X(fisubr_m32, 10, 4, 0, 10, 0, 0, 0)                                        \
+  X(fdiv_st0i, 10, 10, 0, 10, 10, 0, 0) X(fdiv_sti0, 10, 10, 0, 10, 10, 0, 0) \
+  X(fdivp, 10, 10, 0, 10, 0, 0, 0) X(fdiv_m32, 10, 4, 0, 10, 0, 0, 0)         \
+  X(fdiv_m64, 10, 8, 0, 10, 0, 0, 0) X(fidiv_m16, 10, 2, 0, 10, 0, 0, 0)      \
+  X(fidiv_m32, 10, 4, 0, 10, 0, 0, 0)                                         \
+  X(fdivr_st0i, 10, 10, 0, 10, 10, 0, 0) X(fdivr_sti0, 10, 10, 0, 10, 10, 0, 0) \
+  X(fdivrp, 10, 10, 0, 10, 0, 0, 0) X(fdivr_m32, 10, 4, 0, 10, 0, 0, 0)       \
+  X(fdivr_m64, 10, 8, 0, 10, 0, 0, 0) X(fidivr_m16, 10, 2, 0, 10, 0, 0, 0)    \
+  X(fidivr_m32, 10, 4, 0, 10, 0, 0, 0)                                        \
+  X(fsqrt, 10, 0, 0, 10, 0, 0, 0) X(ftst, 10, 0, 0, 10, 0, 0, 0)              \
+  X(fcom_st1, 10, 10, 0, 10, 10, 0, 0) X(fcomp_st1, 10, 10, 0, 10, 0, 0, 0)   \
+  X(fcompp, 10, 10, 0, 0, 0, 0, 0)                                            \
+  X(fcom_m32, 10, 4, 0, 10, 0, 0, 0) X(fcom_m64, 10, 8, 0, 10, 0, 0, 0)       \
+  X(fcomp_m32, 10, 4, 0, 0, 0, 0, 0) X(fcomp_m64, 10, 8, 0, 0, 0, 0, 0)       \
+  X(fucom_st1, 10, 10, 0, 10, 10, 0, 0) X(fucomp_st1, 10, 10, 0, 10, 0, 0, 0) \
+  X(fucompp, 10, 10, 0, 0, 0, 0, 0)                                           \
+  X(fcomi, 10, 10, 0, 10, 10, 1, 0) X(fcomip, 10, 10, 0, 10, 0, 1, 0)         \
+  X(fucomi, 10, 10, 0, 10, 10, 1, 0) X(fucomip, 10, 10, 0, 10, 0, 1, 0)       \
+  X(fcomi_c1, 10, 10, 0, 10, 10, 1, 0) X(fcomip_c1, 10, 10, 0, 10, 0, 1, 0)   \
+  X(fucomi_c1, 10, 10, 0, 10, 10, 1, 0) X(fucomip_c1, 10, 10, 0, 10, 0, 1, 0) \
+  X(seq_u64told, 8, 0, 0, 10, 0, 0, 0x5F800000)                               \
+  X(seq_ldtou64, 10, 0, 0, 8, 0, 0, 0x5F000000)                               \
+  X(seq_ldtou64c, 10, 0, 0, 8, 0, 0, 0x5F000000)                              \
+  X(seq_trunc16, 10, 0, 0, 2, 0, 0, 0) X(seq_trunc32, 10, 0, 0, 4, 0, 0, 0)   \
+  X(seq_trunc64, 10, 0, 0, 8, 0, 0, 0)                                        \
+  X(lib_fmal, 10, 10, 10, 10, 0, 0, 0) X(lib_sqrtl, 10, 0, 0, 10, 0, 0, 0)
+
+#define DECL2(n, a, b, c, r0, r1, rf, k)                                      \
+  extern void x87_##n(const void *, void *, uint32_t, uint16_t *);            \
+  extern void x87_##n##_late(const void *, void *, uint32_t, uint16_t *);
+STUBS2(DECL2)
+
+/* lib_fmal, lib_sqrtl: glibc's fmal and sqrtl as black-box oracles (PLAN.md,
+ * Testing 11), called through volatile pointers so that the compiler cannot
+ * expand them inline.  The x87 control word is set to cw and MXCSR's
+ * rounding control to the same direction (fesetround), every flag of both
+ * units is cleared (feclearexcept and fnclex, the latter for DE), and the
+ * "status word" reported is the OR of the x87 status word's and MXCSR's
+ * six flags after the call (bits 0-5 have the same meaning in both). */
+static long double (*volatile fmal_p)(long double, long double, long double) = fmal;
+static long double (*volatile sqrtl_p)(long double) = sqrtl;
+
+static void libm_call(const void *in, void *out, uint32_t cw, uint16_t *sw, int which) {
+  long double a, b, c, r;
+  uint16_t oldcw, cw16 = (uint16_t)cw, st;
+  uint32_t oldmx, mx;
+  static const int modes[4] = { FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO };
+  memset(&a, 0, sizeof a); memset(&b, 0, sizeof b); memset(&c, 0, sizeof c);
+  memcpy(&a, in, 10); memcpy(&b, (const char *)in + 16, 10); memcpy(&c, (const char *)in + 32, 10);
+  __asm__ volatile("fnstcw %0" : "=m"(oldcw));
+  __asm__ volatile("stmxcsr %0" : "=m"(oldmx));
+  fesetround(modes[(cw >> 10) & 3]);
+  __asm__ volatile("fldcw %0" : : "m"(cw16));
+  feclearexcept(FE_ALL_EXCEPT);
+  __asm__ volatile("fnclex");
+  __asm__ volatile("stmxcsr %0" : "=m"(mx));
+  mx &= ~0x3fu;
+  __asm__ volatile("ldmxcsr %0" : : "m"(mx));
+  r = which ? sqrtl_p(a) : fmal_p(a, b, c);
+  __asm__ volatile("fnstsw %0" : "=m"(st));
+  __asm__ volatile("stmxcsr %0" : "=m"(mx));
+  __asm__ volatile("fnclex");
+  __asm__ volatile("fldcw %0" : : "m"(oldcw));
+  __asm__ volatile("ldmxcsr %0" : : "m"(oldmx));
+  memcpy(out, &r, 10);
+  *sw = (uint16_t)((st | mx) & 0x3f);
+}
+void x87_lib_fmal(const void *in, void *out, uint32_t cw, uint16_t *sw) { libm_call(in, out, cw, sw, 0); }
+void x87_lib_sqrtl(const void *in, void *out, uint32_t cw, uint16_t *sw) { libm_call(in, out, cw, sw, 1); }
+void x87_lib_fmal_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { libm_call(in, out, cw, sw, 0); }
+void x87_lib_sqrtl_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { libm_call(in, out, cw, sw, 1); }
+
+struct entry2 { const char *name; stub_t fn, late; int in[3], r0, r1, rflags; uint32_t konst; };
+#define ENT2(n, a, b, c, r0, r1, rf, k) { #n, x87_##n, x87_##n##_late, { a, b, c }, r0, r1, rf, k },
+static const struct entry2 table2[] = { STUBS2(ENT2) };
+#define NTABLE2 (sizeof table2 / sizeof table2[0])
 
 struct entry { const char *name; stub_t fn, late; int in, out; };
 #define ENT(n, i, o) { #n, x87_##n, x87_##n##_late, i, o },
@@ -158,6 +268,45 @@ static const struct entry *find(const char *name, int *late) {
   return NULL;
 }
 
+static const struct entry2 *find2(const char *name, int *late) {
+  size_t n = strlen(name);
+  *late = n > 5 && strcmp(name + n - 5, "_late") == 0;
+  size_t base = *late ? n - 5 : n;
+  for (size_t i = 0; i < NTABLE2; i++)
+    if (strlen(table2[i].name) == base && strncmp(name, table2[i].name, base) == 0)
+      return &table2[i];
+  return NULL;
+}
+
+/* <op2> <cw> <a> [<b> [<c>]]: args[0..nargs) are the operand strings. */
+static void run2(const struct entry2 *e, int late, const char *op, const char *cws, char args[3][64], int nargs) {
+  uint8_t cwv[16];
+  uint8_t in[48] __attribute__((aligned(16)));
+  uint8_t out[48] __attribute__((aligned(16)));
+  int need = 0;
+  for (int k = 0; k < 3; k++) if (e->in[k]) need++;
+  if (nargs != need || !parse_hex(cws, cwv) || !fits(cwv, 2)) { printf("E bad-args %s\n", op); return; }
+  memset(in, 0, sizeof in);
+  for (int k = 0; k < need; k++) {
+    uint8_t v[16];
+    if (!parse_hex(args[k], v) || !fits(v, e->in[k])) { printf("E bad-args %s\n", op); return; }
+    memcpy(in + 16 * k, v, 16);
+  }
+  if (e->konst) memcpy(in + 16, &e->konst, 4);
+  uint32_t cw = (uint32_t)cwv[0] | ((uint32_t)cwv[1] << 8);
+  if ((cw & 0x3f) != 0x3f) { printf("E unmasked %s\n", op); return; }
+  memset(out, 0x5a, sizeof out);
+  uint16_t sw = 0;
+  (late ? e->late : e->fn)(in, out, cw, &sw);
+  printf("R ");
+  if (e->r0) print_hex(out, e->r0); else printf("-");
+  printf(" ");
+  if (e->r1) print_hex(out + 16, e->r1); else printf("-");
+  printf(" %x ", sw);
+  if (e->rflags) { uint64_t f; memcpy(&f, out + 32, 8); printf("%llx\n", (unsigned long long)(f & 0xfff)); }
+  else printf("-\n");
+}
+
 static void sweep(const struct entry *e, stub_t fn, uint32_t cw, uint64_t start, uint64_t count) {
   static unsigned char buf[16 * 4096];
   size_t k = 0;
@@ -181,16 +330,35 @@ static void sweep(const struct entry *e, stub_t fn, uint32_t cw, uint64_t start,
 
 int main(void) {
   char line[512];
-  char op[64], cws[64], as[64], ss[64], cs[64];
+  char op[64], cws[64], as[64], ss[64], cs[64], xs[64];
   while (fgets(line, sizeof line, stdin)) {
     if (line[0] == '\n' || line[0] == '#') continue;
-    int n = sscanf(line, "%63s %63s %63s %63s %63s", op, cws, as, ss, cs);
+    int n = sscanf(line, "%63s %63s %63s %63s %63s %63s", op, cws, as, ss, cs, xs);
     if (n < 1) continue;
     if (strcmp(op, "cpu") == 0) { print_cpu(); fflush(stdout); continue; }
     if (strcmp(op, "ops") == 0) {
       printf("O");
       for (size_t i = 0; i < NTABLE; i++) printf(" %s", table[i].name);
       printf("\n"); fflush(stdout); continue;
+    }
+    if (strcmp(op, "ops2") == 0) {
+      printf("O");
+      for (size_t i = 0; i < NTABLE2; i++) printf(" %s", table2[i].name);
+      printf("\n"); fflush(stdout); continue;
+    }
+    {
+      int late2;
+      const struct entry2 *e2 = find2(op, &late2);
+      if (e2) {
+        char args[3][64];
+        int nargs = n - 2 < 0 ? 0 : n - 2;
+        if (nargs > 3 || n < 2) { printf("E bad-args %s\n", op); continue; }
+        if (nargs > 0) strcpy(args[0], as);
+        if (nargs > 1) strcpy(args[1], ss);
+        if (nargs > 2) strcpy(args[2], cs);
+        run2(e2, late2, op, cws, args, nargs);
+        continue;
+      }
     }
     if (strcmp(op, "sweep") == 0) {
       /* sweep <op> <cw> <start> <count>: shift the fields */
