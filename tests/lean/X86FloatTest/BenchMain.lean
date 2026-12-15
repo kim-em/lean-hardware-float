@@ -215,6 +215,20 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 fxam" n wide fun x => let r := X87.fxam x; fxN r.1 ^^^ (if r.2 then 8 else 0)
   benchX "x87 fchs" n wide fun x => let r := X87.fchs x; u80 r.1 ^^^ stN r.2
   benchX "x87 fabs" n wide fun x => let r := X87.fabs x; u80 r.1 ^^^ stN r.2
+  -- the arithmetic (milestone 20c) on normal registers
+  let w2 := randX87 4096 90 0x3F00 0x200
+  let w3 := randX87 4096 91 0x3F00 0x200
+  let pairs := (wide.zip w2)
+  let triples := (pairs.zip w3)
+  let pos := wide.map fun x => x &&& (0x7FFFFFFFFFFFFFFFFFFF : X87.F80)
+  benchX "x87 fadd rn" n pairs fun (x, y) => let r := X87.arithReg .add rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fsub rn" n pairs fun (x, y) => let r := X87.arithReg .sub rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fmul rn" n pairs fun (x, y) => let r := X87.arithReg .mul rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fdiv rn" n pairs fun (x, y) => let r := X87.arithReg .div rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fsqrt rn" n pos fun x => let r := X87.fsqrt rm x; u80 r.1 ^^^ stN r.2
+  benchX "x87 fadd m64 rn" n (wide.zip b64) fun (x, m) => let r := X87.arithM64 .add rm x m; u80 r.1 ^^^ stN r.2
+  benchX "x87 fma rn" n triples fun ((x, y), z) => let r := X87.fma rm x y z; u80 r.1 ^^^ stN r.2
+  benchX "x87 fcom" n pairs fun (x, y) => let r := X87.fcom x y; (if r.codes == some (false, false, true) then 1 else 0) ^^^ stN r.status
   -- the reference on the same inputs, for comparison
   benchX "x87 ref fst64 rn" (n / 20) wide fun x => let r := X87.Ref.fst64 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
   benchX "x87 ref fist 64 rn" (n / 20) ints fun x => let r := X87.Ref.fist rm 64 x; r.1.toNat.toUInt64 ^^^ stN r.2

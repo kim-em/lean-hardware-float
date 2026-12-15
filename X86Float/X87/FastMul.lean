@@ -27,7 +27,7 @@ namespace Fast
 open IEEEFloat.Fast IEEEFloat.Ref
 
 /-- The product of two normal operands. -/
-@[inline] def mulW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
+@[noinline] def mulW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
     (m2 : UInt64) : Option (F80 × Status) :=
   rnd rm (s1 != s2) (U128.mul64 m1 m2) ((e1 : Int) + e2 - 32892)
 
@@ -162,7 +162,7 @@ theorem addW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2
     (r : F80 × Status) (h : addW rm s1 e1 m1 s2 e2 m2 = some r) :
     r = arith2 (Spec.add x87Policy fmt rm) (· + ·) (some (a, false)) (some (b, false)) := by
   unfold arith2
-  simp only [markDE_false]
+  simp only []
   rw [← Ref.add_eq]
   unfold Ref.add
   rw [unpack2_keep _ _ a b (Or.inl rfl) (Or.inl rfl), propagate_none2 ha.isNaN hb.isNaN]
@@ -174,7 +174,7 @@ theorem subW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2
     (r : F80 × Status) (h : addW rm s1 e1 m1 (!s2) e2 m2 = some r) :
     r = arith2 (Spec.sub x87Policy fmt rm) (· - ·) (some (a, false)) (some (b, false)) := by
   unfold arith2
-  simp only [markDE_false]
+  simp only []
   rw [← Ref.sub_eq]
   unfold Ref.sub
   rw [unpack2_keep _ _ a b (Or.inl rfl) (Or.inl rfl), propagate_none2 ha.isNaN hb.isNaN]
@@ -187,7 +187,7 @@ theorem mulW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2
     (r : F80 × Status) (h : mulW rm s1 e1 m1 s2 e2 m2 = some r) :
     r = arith2 (Spec.mul x87Policy fmt rm) (· * ·) (some (a, false)) (some (b, false)) := by
   unfold arith2
-  simp only [markDE_false]
+  simp only []
   rw [← Ref.mul_eq]
   have hrat : (decode a).rat * (decode b).rat =
       Value.signRat (s1 != s2) * ((m1.toNat * m2.toNat : Nat) : Rat) * 2 ^ ((e1 : Int) + e2 - 32892) := by

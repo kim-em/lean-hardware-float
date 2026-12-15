@@ -130,7 +130,7 @@ theorem divStep_spec (r v : UInt64) (hr : r.toNat < v.toNat) :
     · have hc' : (0x8000000000000000 ≤ r || v ≤ r <<< 1) = false := by
         simp [UInt64.le_iff_toNat_le, hr2, h8]; lia
       rw [ite_eq_right (by rw [hc']; simp)]
-      simp only [Bool.false_eq_true, ite_false, Nat.zero_add, hr2]
+      simp only [Nat.zero_add]
       constructor <;> lia
 
 /-! ## The kernel -/
@@ -153,7 +153,7 @@ fails. -/
       (qA <<< 2) + (if s1.1 then (2 : UInt64) else 0) +
         (if s2.1 then (1 : UInt64) else (if s2.2 != 0 then 1 else 0))⟩
 
-theorem quot66_spec (m1 m2 : UInt64) (h1 : 2 ^ 63 ≤ m1.toNat) (h2 : 2 ^ 63 ≤ m2.toNat) (c : U128)
+theorem quot66_spec (m1 m2 : UInt64) (_h1 : 2 ^ 63 ≤ m1.toNat) (h2 : 2 ^ 63 ≤ m2.toNat) (c : U128)
     (h : quot66 m1 m2 = some c) : c.toNat = rto (m1.toNat * 2 ^ 66) m2.toNat := by
   unfold quot66 at h
   simp only at h
@@ -221,7 +221,7 @@ theorem quot66_spec (m1 m2 : UInt64) (h1 : 2 ^ 63 ≤ m1.toNat) (h2 : 2 ^ 63 ≤
     simp [h0, hb] <;> lia
 
 /-- The quotient of two normal operands. -/
-@[inline] def divW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
+@[noinline] def divW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
     (m2 : UInt64) : Option (F80 × Status) :=
   match quot66 m1 m2 with
   | none => none
@@ -245,7 +245,7 @@ theorem divW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2
   rename_i c hq
   have hc := quot66_spec m1 m2 ha.m1 hb.m1 c hq
   unfold arith2
-  simp only [markDE_false]
+  simp only []
   rw [← Ref.div_eq _ _ _ (fun _ _ h => propagate_none2_b h)]
   have hsig : (decode b).sig ≠ 0 := by rw [hb.sig]; have := hb.m1; lia
   have hrat : (decode a).rat / (decode b).rat =

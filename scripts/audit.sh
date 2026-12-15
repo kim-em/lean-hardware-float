@@ -29,6 +29,9 @@
 #     the compiled `ofInt128`/`ofUInt128` of both APIs and C views (and callers
 #     under the narrow `C.Int128` imports) reach the
 #     fast implementation and never the specification or `Rat`;
+#     The x87 arithmetic check (tests/lean/X86FloatTest/X87ArithCsimpCheck.lean):
+#     every operation of X86Float/X87/Arith.lean is hooked to its fast version,
+#     which reaches its integer kernel;
 #  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
 #     every definition that X86Float.Legacy.Frozen shares with the live code,
 #     and every frozen copy of the encoding layer, has its pre-split type and
@@ -114,6 +117,9 @@ lake env lean --run tests/lean/X86FloatTest/A64CsimpCheck.lean || status=1
 # run integer code only: no specification, no Rat, no reference fallback
 lake build X86FloatTest.Int128NarrowX86 X86FloatTest.Int128NarrowA64 >/dev/null
 lake env lean --run tests/lean/X86FloatTest/Int128CsimpCheck.lean || status=1
+# the compiled x87 arithmetic and comparisons reach the fast kernels, which
+# run integer code only
+lake env lean --run tests/lean/X86FloatTest/X87ArithCsimpCheck.lean || status=1
 # the compiled A64 implementation runs the integer AHP hook, never the Rat one
 lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1
 # the encoding layer that X86Float.Legacy.Frozen shares with the live code

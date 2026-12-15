@@ -77,7 +77,16 @@ public import X86Float.X87.FastBasic
 public import X86Float.X87.FastConv
 public import X86Float.X87.FastStore
 public import X86Float.X87.FastInt
+public import X86Float.X87.FastRound
+public import X86Float.X87.FastAdd
+public import X86Float.X87.FastMul
+public import X86Float.X87.FastDiv
+public import X86Float.X87.FastSqrt
+public import X86Float.X87.FastArith
+public import X86Float.X87.FastFma
+public import X86Float.X87.FastCmp
 public import X86Float.X87.Csimp
+public import X86Float.X87.CsimpArith
 public import X86Float.X87.Literal
 public import X86Float.X87.Print
 

@@ -121,7 +121,7 @@ the first not smaller in magnitude. -/
   rnd rm s1 S ((e1 : Int) - 16446 - 63)
 
 /-- The sum of two normal operands, ordered by magnitude. -/
-@[inline] def addW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
+@[noinline] def addW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
     (m2 : UInt64) : Option (F80 × Status) :=
   if e2 < e1 || (e1 == e2 && m2 ≤ m1) then addCore rm s1 e1 m1 s2 e2 m2
   else addCore rm s2 e2 m2 s1 e1 m1

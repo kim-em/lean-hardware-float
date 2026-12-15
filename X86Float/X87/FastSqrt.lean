@@ -96,7 +96,7 @@ by direction (`sqrtChoose`). -/
   | .odd => if t % 2 = 1 then t else t + 1
 
 /-- The square root of the positive normal `m · 2^(e - 16446)`. -/
-@[inline] def sqrtW (rm : RoundingMode) (e : Nat) (m : UInt64) : Option (F80 × Status) :=
+@[noinline] def sqrtW (rm : RoundingMode) (e : Nat) (m : UInt64) : Option (F80 × Status) :=
   let N : U128 := if e % 2 == 1 then up63 m else ⟨m, 0⟩
   match isqrt128 N with
   | none => none
@@ -144,13 +144,13 @@ theorem sqrtPickR_eq (rm : RoundingMode) (t : UInt64) (R : U128) (N : Nat)
   unfold sqrtPickR
   by_cases h0 : R.toNat = 0
   · have : (R.hi == 0 && R.lo == 0) = true := by rw [hz]; simp [h0]
-    rw [if_pos this, if_pos (by rw [h0]; lia)]
+    rw [ite_eq_left this, ite_eq_left (by rw [h0]; lia)]
   · have : (R.hi == 0 && R.lo == 0) = false := by rw [hz]; simp [h0]
     simp only [this, Bool.false_eq_true, ite_false]
-    rw [if_neg (show ¬ (t.toNat * t.toNat = t.toNat * t.toNat + R.toNat) by lia)]
+    rw [ite_eq_right (show ¬ (t.toNat * t.toNat = t.toNat * t.toNat + R.toNat) by lia)]
     have hodd' : (t % 2 = 1) = (t.toNat % 2 = 1) := propext hodd
     by_cases hRt : R.toNat ≤ t.toNat <;> by_cases ho : t.toNat % 2 = 1 <;> cases rm <;>
-      simp [hble, h1, hle, hRt, hodd', ho, h0]
+      simp [hble, h1, hle, hRt, hodd', ho]
 
 /-- The reference's choice for the radicand `N` itself, from `t = ⌊√N⌋` and
 `R = N - t²`. -/
@@ -160,7 +160,7 @@ theorem sqrtChoose_pick (rm : RoundingMode) (t : UInt64) (R : U128) (N : Nat)
   have hp := sqrtPickR_eq rm t R N hN ht
   unfold sqrtChoose
   simp only [show (0 : Int) - 2 * 0 = 0 by rfl, scale_eq, Int.neg_zero, Int.toNat_zero, Nat.pow_zero,
-    Nat.mul_one, Nat.one_mul, Nat.div_one, hs]
+    Nat.mul_one, Nat.div_one, hs]
   refine Prod.ext ?_ ?_
   · rw [hp]; cases rm <;> simp
   · simp only; rw [decide_eq_decide]; lia
