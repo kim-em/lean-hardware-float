@@ -5,47 +5,40 @@ Released under the Apache License 2.0; see LICENSE.
 import Lean
 
 /-!
-# The compiled `C.Double` and `C.Single` views run integer or host code
+# Compiled callers of `C.Double` and `C.Single` run integer or host code
 
-Run by `scripts/audit.sh` (`lake env lean --run`).  For each entry point of
-`X86Float.C.Double` and `X86Float.C.Single` (`X86Float/C.lean`,
-`X86Float/CmpPred.lean`), requires the `@[csimp]` hook it must have, with
-its exact target (`X86Float.Native` for the operations the host runs,
-`X86Float.Fast` otherwise), and walks the whole compiled IR call graph of
-`import X86Float` from that target (from the entry's own code for the
-entries without a hook).  Where a kernel is named, the walk must reach it
-(or its `_redArg` form, the compiled kernel without its erased arguments).
+Run by `scripts/audit.sh` (`lake env lean --run`), after the probe modules
+are built.  The probes are downstream `module`s that each import one
+supported entry module and call every entry point of `X86Float.C.Double`
+and `X86Float.C.Single` it provides, one definition per entry point:
 
-A *rational node* is a declaration under `Rat`, `IEEEFloat.Spec`,
-`X86Float.Spec`, `IEEEFloat.Ref` or `X86Float.Ref`, or one of the
-specification functions of the C view (`specFns`, with their compiled
-auxiliaries).  Reaching one fails the check, unless it is reached through
-a fallback on the entry's allowlist.  The allowlist holds exact names.  The
-walk records that a fallback was reached and does not descend into it, but
-it walks every other callee of the caller, including the code after the
-call.  Every listed fallback must actually be reached, so a stale entry is
-reported.  Each kernel is walked the same way, with its own allowlist.
+* `X86FloatTest/CViewProbeFull.lean`: `import X86Float`;
+* `X86FloatTest/CViewProbeC.lean`: the narrow import `X86Float.C`, which
+  re-exports the hooks of `X86Float/Fast/C.lean` with the definitions of
+  `X86Float/C/Basic.lean`;
+* `X86FloatTest/CViewProbeFastC.lean`: the narrow import `X86Float.Fast.C`
+  (the integer hooks without the native path).
 
-The fallbacks and the inputs that reach them:
+The check walks the whole compiled IR call graph of each probe definition,
+as the compiler produced it under that probe's imports, whatever
+`@[csimp]` substitutions it applied.  A *rational node* is a declaration
+under `Rat`, `IEEEFloat.Spec`, `X86Float.Spec`, `IEEEFloat.Ref` or
+`X86Float.Ref`, or one of the specification functions of the C view
+(`specFns`, with their compiled auxiliaries).  Reaching one fails the
+check: there is no fallback allowlist, so no rational fallback is allowed
+anywhere below an entry point.  An entry compiled without its hooks calls
+its own definition, which runs the specification, and is reported.  Where
+the entry has a kernel (`kernelOf`), the walk must reach it (or its
+`_redArg` form, the compiled kernel without its erased arguments), and each
+kernel is walked the same way on its own.
 
-* `X86Float.Ref.sqrt` (from `X86Float.Fast.sqrtU`, under `sqrt`): an
-  operand that is not finite, nonzero and positive (the guard also requires
-  `sqrtExpOk`, which every positive finite binary32 or binary64 operand
-  passes).  From `C.Double.sqrt`/`C.Single.sqrt`, compiled as
-  `Native.F64.sqrt`/`Native.F32.sqrt`, the integer path runs only for a NaN
-  operand or a NaN host result, so the inputs that reach the fallback are
-  the NaNs (quiet or signalling, either sign) and the negative operands
-  other than `-0` (negative normals, negative subnormals, `-∞`).  The host
-  computes `±0` and `+∞`.
-* `X86Float.Ref.convert` (from `X86Float.Fast.convertU`, under
-  `C.Double.toFloat` and `C.Single.toDouble`): an operand that is not
-  finite and nonzero, that is `±0`, `±∞` and every NaN.
-
-`fma` has no fallback: its integer path (`Fast.fmaU`, reached from
-`Native.F64.fma`/`Native.F32.fma` for a NaN operand or result) takes a zero
-addend with a finite nonzero product to the multiplication kernel `mulFin`.
-`toUInt32AnnexF`/`toUInt64AnnexF` (kernel `IEEEFloat.Fast.toUIntAnnexFU`)
-have none either: every input runs integer code.
+The special values that used to fall back to the reference are integer
+helpers: the square root (`Fast.sqrtSN`, binary32 and binary64 have no tiny
+square root, `sqrtExpOk_of`) handles NaNs, zeros, infinities and negative
+operands in `UInt64` and runs the kernel for every other operand, and a
+format conversion (`Fast.convertU`) sends `±0`, `±∞` and NaNs to
+`Fast.convertZIN`, which has no rounding path.  `fma` takes a zero addend
+with a finite nonzero product to `mulFin`.
 
 One declaration under the rational prefixes is integer code and is walked
 like any other (`integerDecls`): `X86Float.Spec.intIndefinite` (`2^(w-1)`,
@@ -53,12 +46,21 @@ the integer indefinite of `cvttsd2si`, under `toInt32AnnexF` and
 `toInt64AnnexF`).  It must be reached, and the walk checks that it reaches
 no rational code.
 
-Every definition of the two namespaces that has compiled code must be a
-root, or one of the decidability instances of the C contract
-(`contractDecls`: `BinPermitted`, `UnPermitted`, `FmaPermitted` and the
-conversion's), which decide whether a result is permitted by comparing it
-with the target-independent reference and so run the specification by
-design.
+The check also requires, in the environment of `import X86Float`, the exact
+first `@[csimp]` target of each hooked entry (`hooked`), so that a change
+of route is noticed.
+
+**Completeness.**  An *entry point* is a public, non-internal `def` or
+`opaque` of either namespace that has compiled code or a `@[csimp]` hook
+(so a `noncomputable def` made executable by a hook counts).  Each probe
+must call every entry point defined in a module it imports.  The only
+exclusions are by exact name (`contractDecls`): the decidability instances
+of the C contract, `instDecidableBinPermitted`, `instDecidableUnPermitted`
+and `instDecidableFmaPermitted` of both views, and
+`C.Double.instDecidableToFloatPermitted` and
+`C.Single.instDecidableToDoublePermitted`.  They decide whether a result
+is permitted by comparing it with the target-independent reference, so
+they run the specification by design.
 -/
 
 open Lean
@@ -84,66 +86,63 @@ def isRational (n : Name) : Bool :=
   !integerDecls.contains n && (specOf n || (`Rat).isPrefixOf n || (`IEEEFloat.Spec).isPrefixOf n ||
     (`X86Float.Spec).isPrefixOf n || (`IEEEFloat.Ref).isPrefixOf n || (`X86Float.Ref).isPrefixOf n)
 
-def sqrtFb : List Name := [`X86Float.Ref.sqrt]
-def convFb : List Name := [`X86Float.Ref.convert]
+/-- The kernel each entry point must reach, by its base name. -/
+def kernelOf : String → Name
+  | "sqrt" => `X86Float.Fast.sqrtSN
+  | "fma" => `X86Float.Fast.fmaU
+  | "toFloat" | "toDouble" => `X86Float.Fast.convertU
+  | "toInt32AnnexF" | "toInt64AnnexF" => `X86Float.Fast.cvttU
+  | "toUInt32AnnexF" | "toUInt64AnnexF" => `IEEEFloat.Fast.toUIntAnnexFU
+  | _ => .anonymous
 
 /-- For one of the two views (`C.Double` with `F64` and the conversion
-`toFloat`, or `C.Single` with `F32` and `toDouble`): each hooked entry, its
-hook target, the kernel it must reach (`.anonymous` for none) and its
-allowed fallbacks. -/
-def hookedOf (view api : Name) (conv : String × String) : List (Name × Name × Name × List Name) :=
+`toFloat`, or `C.Single` with `F32` and `toDouble`): each hooked entry and
+its exact hook target under `import X86Float`. -/
+def hookedOf (view api : Name) (conv : String × String) : List (Name × Name) :=
   let ns (s : String) : Name := `X86Float.C ++ view ++ s.toName
   let nat (s : String) : Name := `X86Float.Native ++ api ++ s.toName
   let fast (s : String) : Name := `X86Float.Fast ++ api ++ s.toName
   let cview (s : String) : Name := `X86Float.Fast.CView ++ view ++ s.toName
-  (["add", "sub", "mul", "div", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64"].map fun o =>
-    (ns o, nat o, Name.anonymous, ([] : List Name))) ++
-  [(ns "sqrt", nat "sqrt", `X86Float.Fast.sqrtU, sqrtFb),
-   (ns "fma", nat "fma", `X86Float.Fast.fmaU, [])] ++
+  (["add", "sub", "mul", "div", "sqrt", "fma", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64"].map
+    fun o => (ns o, nat o)) ++
   ([("eq", "eq"), ("lt", "lt"), ("le", "le"), ("neg", "neg"), ("fabs", "abs"),
     ("signbit", "signbit"), ("isnan", "isNaN"), ("isinf", "isInf"), ("isfinite", "isFinite"),
     ("ofInt128", "ofInt128"), ("ofUInt128", "ofUInt128"), ("toInt32?", "toInt32?"),
-    ("toInt64?", "toInt64?"), ("toUInt32?", "toUInt32?"), ("toUInt64?", "toUInt64?")].map fun (o, t) =>
-    (ns o, fast t, Name.anonymous, ([] : List Name))) ++
-  [(ns conv.1, fast conv.2, `X86Float.Fast.convertU, convFb),
-   (ns "toInt32AnnexF", fast "cvtt32With", `X86Float.Fast.cvttU, []),
-   (ns "toInt64AnnexF", fast "cvtt64With", `X86Float.Fast.cvttU, [])] ++
-  (["copysign", "fmin", "fmax", "fpclassify", "ne", "gt", "ge"].map fun o =>
-    (ns o, cview o, Name.anonymous, ([] : List Name))) ++
-  (["toUInt32AnnexF", "toUInt64AnnexF"].map fun o =>
-    (ns o, cview o, `IEEEFloat.Fast.toUIntAnnexFU, ([] : List Name)))
+    ("toInt64?", "toInt64?"), ("toUInt32?", "toUInt32?"), ("toUInt64?", "toUInt64?"), conv,
+    ("toInt32AnnexF", "cvtt32With"), ("toInt64AnnexF", "cvtt64With")].map fun (o, t) =>
+    (ns o, fast t)) ++
+  (["copysign", "fmin", "fmax", "fpclassify", "ne", "gt", "ge", "toUInt32AnnexF",
+    "toUInt64AnnexF"].map fun o => (ns o, cview o))
 
-def hooked : List (Name × Name × Name × List Name) :=
+def hooked : List (Name × Name) :=
   hookedOf `Double `F64 ("toFloat", "toF32") ++ hookedOf `Single `F32 ("toDouble", "toF64")
 
-/-- Entries without a hook, walked from their own compiled code. -/
-def direct : List (Name × Name × List Name) :=
-  [(cd "cmpPred", .anonymous, []), (cs "cmpPred", .anonymous, []),
-   (cs "ofUInt128InRange", .anonymous, []), (cs "ofUInt128RoundsFinite", .anonymous, [])]
-
-/-- The decidability instances of the C contract, not roots. -/
+/-- The decidability instances of the C contract, not entry points. -/
 def contractDecls : List Name :=
   ["instDecidableBinPermitted", "instDecidableUnPermitted", "instDecidableFmaPermitted"].flatMap
     (fun o => [cd o, cs o]) ++
   [cd "instDecidableToFloatPermitted", cs "instDecidableToDoublePermitted"]
 
-/-- Each kernel and its allowed fallbacks. -/
-def kernels : List (Name × List Name) :=
-  [(`X86Float.Fast.sqrtU, sqrtFb), (`X86Float.Fast.convertU, convFb), (`X86Float.Fast.fmaU, []),
-   (`X86Float.Fast.cvttU, []), (`IEEEFloat.Fast.toUIntAnnexFU, [])]
+/-- The probe modules (`X86FloatTest/CViewProbe*.lean`). -/
+def probes : List Name :=
+  [`X86FloatTest.CViewProbeFull, `X86FloatTest.CViewProbeC, `X86FloatTest.CViewProbeFastC]
+
+/-- The kernels, each walked on its own. -/
+def kernels : List Name :=
+  [`X86Float.Fast.sqrtSN, `X86Float.Fast.convertU, `X86Float.Fast.fmaU, `X86Float.Fast.cvttU,
+   `IEEEFloat.Fast.toUIntAnnexFU]
+
+def inView (n : Name) : Bool := (`X86Float.C.Double).isPrefixOf n || (`X86Float.C.Single).isPrefixOf n
 
 structure Walk where
   /-- Every declaration reached. -/
   seen : NameSet := {}
-  /-- The allowed fallbacks reached. -/
-  fallbacks : NameSet := {}
-  /-- The rational nodes reached outside the fallbacks, with a call path. -/
+  /-- The rational nodes reached, with a call path. -/
   rational : Array (Name × List Name) := #[]
 
-/-- Walk the whole compiled call graph from `c`: a callee on `allowed` is
-recorded and not entered, a rational callee is recorded as a violation, and
-every other callee is walked. -/
-def walk (env : Environment) (c : Name) (allowed : List Name) : Walk := Id.run do
+/-- Walk the whole compiled call graph from `c`: a rational callee is
+recorded as a violation, and every other callee is walked. -/
+def walk (env : Environment) (c : Name) : Walk := Id.run do
   let mut w : Walk := {}
   let mut todo : List (Name × List Name) := [(c, [])]
   while !todo.isEmpty do
@@ -154,67 +153,90 @@ def walk (env : Environment) (c : Name) (allowed : List Name) : Walk := Id.run d
     let some d := IR.findEnvDecl env n | continue
     for callee in (IR.collectUsedDecls env [d]).toList do
       if callee == n then continue
-      if allowed.contains callee then
-        w := { w with fallbacks := w.fallbacks.insert callee }
-      else if isRational callee then
+      if isRational callee then
         w := { w with rational := w.rational.push (callee, n :: path) }
       else todo := (callee, n :: path) :: todo
   return w
 
-/-- Report a walk's violations and stale fallbacks; the number of problems. -/
-def report (what : Name) (w : Walk) (allowed : List Name) : IO Nat := do
+/-- Report a walk's violations and a missing kernel; the number of problems. -/
+def report (what : Name) (w : Walk) (kern : Name) : IO Nat := do
   let mut bad := 0
   for (r, path) in w.rational do
     bad := bad + 1
-    IO.println s!"{what} reaches {r} outside its fallbacks: {(r :: path).reverse}"
-  for f in allowed do
-    if !w.fallbacks.contains f then
-      bad := bad + 1; IO.println s!"{what}: listed fallback {f} is not reached (stale entry)"
+    IO.println s!"{what} reaches {r}: {(r :: path).reverse}"
+  -- the compiler may reach a kernel through its `_redArg` form (erased arguments)
+  if !kern.isAnonymous && !w.seen.contains kern && !w.seen.contains (kern ++ `_redArg) then
+    bad := bad + 1; IO.println s!"compiled {what} does not reach the kernel {kern}"
   return bad
+
+/-- The modules imported by `m`, transitively, with `m`. -/
+def importClosure (env : Environment) (m : Name) : NameSet := Id.run do
+  let mut seen : NameSet := {}
+  let mut todo := [m]
+  while !todo.isEmpty do
+    let n := todo.head!
+    todo := todo.tail!
+    if seen.contains n then continue
+    seen := seen.insert n
+    let some i := env.getModuleIdx? n | continue
+    for imp in env.header.moduleData[i.toNat]!.imports do todo := imp.module :: todo
+  return seen
+
+def moduleOf (env : Environment) (n : Name) : Name :=
+  match env.getModuleIdxFor? n with
+  | some i => env.header.moduleNames[i.toNat]!
+  | none => .anonymous
 
 unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  let env ← importModules #[{ module := `X86Float }] {} (loadExts := true) (level := .private)
+  let env ← importModules ((`X86Float :: probes).toArray.map ({ module := · })) {}
+    (loadExts := true) (level := .private)
   let csimp := (Compiler.CSimp.ext.getState env).map
   let mut bad := 0
-  let mut integerSeen : NameSet := {}
-  let mut walked : List (Name × Name × List Name) := []
-  for (c, t, kern, allowed) in hooked do
+  -- the exact first hook of each hooked entry under `import X86Float`
+  for (c, t) in hooked do
     match csimp.find? c with
     | some e =>
       if e.toDeclName != t then
-        bad := bad + 1; IO.println s!"{c}: hook target {e.toDeclName}, expected {t}"; continue
-    | none => bad := bad + 1; IO.println s!"{c}: no @[csimp] hook"; continue
-    walked := (t, kern, allowed) :: walked
-  for (c, kern, allowed) in direct do
-    if csimp.contains c then
-      bad := bad + 1; IO.println s!"{c}: unexpected @[csimp] hook (add it to the hooked roots)"
-    walked := (c, kern, allowed) :: walked
-  for (c, kern, allowed) in walked.reverse do
-    if (IR.findEnvDecl env c).isNone then
-      bad := bad + 1; IO.println s!"{c} has no IR declaration"; continue
-    let w := walk env c allowed
-    integerSeen := integerDecls.foldl (fun a n => if w.seen.contains n then a.insert n else a) integerSeen
-    -- the compiler may reach a kernel through its `_redArg` form (erased arguments)
-    if !kern.isAnonymous && !w.seen.contains kern && !w.seen.contains (kern ++ `_redArg) then
-      bad := bad + 1; IO.println s!"compiled {c} does not reach the kernel {kern}"
-    bad := bad + (← report c w allowed)
+        bad := bad + 1; IO.println s!"{c}: hook target {e.toDeclName}, expected {t}"
+    | none => bad := bad + 1; IO.println s!"{c}: no @[csimp] hook"
+  -- the entry points
+  let mut entries : Array Name := #[]
+  for (n, ci) in env.constants.toList do
+    unless inView n do continue
+    unless ci matches .defnInfo _ || ci matches .opaqueInfo _ do continue
+    if n.isInternal || isPrivateName n || contractDecls.contains n then continue
+    unless (IR.findEnvDecl env n).isSome || csimp.contains n do continue
+    entries := entries.push n
+  -- the probes' compiled callers
+  let mut integerSeen : NameSet := {}
+  let mut calls := 0
+  for pm in probes do
+    let closure := importClosure env pm
+    let mut called : NameSet := {}
+    for (n, ci) in env.constants.toList do
+      unless moduleOf env n == pm do continue
+      let .defnInfo d := ci | continue
+      if n.isInternal || (IR.findEnvDecl env n).isNone then continue
+      let targets := d.value.getUsedConstants.filter fun c => entries.contains c
+      let some e := targets[0]? | continue
+      called := called.insert e
+      calls := calls + 1
+      let w := walk env n
+      integerSeen := integerDecls.foldl (fun a i => if w.seen.contains i then a.insert i else a) integerSeen
+      bad := bad + (← report n w (kernelOf (e.componentsRev.head!.toString)))
+    for e in entries do
+      if closure.contains (moduleOf env e) && !called.contains e then
+        bad := bad + 1
+        IO.println s!"{pm} does not call the entry point {e} (add a probe definition)"
   for n in integerDecls do
     if !integerSeen.contains n then
       bad := bad + 1; IO.println s!"integer declaration {n} is not reached (stale entry)"
-  for (kern, allowed) in kernels do
+  for kern in kernels do
     if (IR.findEnvDecl env kern).isNone then
       bad := bad + 1; IO.println s!"kernel {kern} has no IR declaration"; continue
-    bad := bad + (← report kern (walk env kern allowed) allowed)
-  -- every compiled definition of the two views is a root or a contract instance
-  let roots := hooked.map (·.1) ++ direct.map (·.1) ++ contractDecls
-  for (n, ci) in env.constants.toList do
-    unless (`X86Float.C.Double).isPrefixOf n || (`X86Float.C.Single).isPrefixOf n do continue
-    unless ci matches .defnInfo _ do continue
-    if n.isInternal || (IR.findEnvDecl env n).isNone || roots.contains n then continue
-    bad := bad + 1; IO.println s!"{n} has compiled code but is not checked (add it to the roots)"
-  let total := hooked.length + direct.length + kernels.length
-  IO.println s!"C.Double and C.Single compiled through the fast or host implementation, \
-    rational code only through the listed fallbacks: {bad} problems in {total} roots"
+    bad := bad + (← report kern (walk env kern) .anonymous)
+  IO.println s!"C.Double and C.Single: {entries.size} entry points, {calls} compiled probe calls \
+    under {probes.length} imports and {kernels.length} kernels walked, no fallback: {bad} problems"
   return if bad == 0 then 0 else 1

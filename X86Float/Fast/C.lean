@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.C
+public import X86Float.C.Basic
 public import X86Float.Fast.Csimp
 
 open IEEEFloat
@@ -14,7 +14,7 @@ open IEEEFloat
 /-!
 # `@[csimp]` hooks for the C view
 
-`X86Float/C.lean` defines `C.Double` / `C.Single` on top of the `F64` / `F32`
+`X86Float/C/Basic.lean` defines `C.Double` / `C.Single` on top of the `F64` / `F32`
 API and of format-generic definitions (`C.fmin`, `C.fpclassify`, ...).  It is
 compiled without the hooks of `X86Float/Fast/Csimp.lean`, so each of its
 functions gets its own hook here: to the `Fast` API function it forwards to,

@@ -321,7 +321,7 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api f32 toInt64?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toInt64? a.toUInt32.toBitVec)
     benchR "api f32 toUInt32?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toUInt32? a.toUInt32.toBitVec)
     benchR "api f32 toUInt64?" n i32 fun a _ _ => optN id (F32.toUInt64? a.toUInt32.toBitVec)
-    -- the C view (X86Float/C.lean)
+    -- the C view (X86Float/C/Basic.lean)
     benchR "api C double add" n i64 fun a b _ => (C.Double.add a.toBitVec b.toBitVec).toNat.toUInt64
     benchR "api C double lt" n i64 fun a b _ => ob (C.Double.lt a.toBitVec b.toBitVec)
     benchR "api C double fmin" n i64 fun a b _ => (C.Double.fmin a.toBitVec b.toBitVec).toNat.toUInt64

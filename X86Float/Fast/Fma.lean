@@ -44,11 +44,14 @@ open IEEEFloat.Fast
 
 open Ref
 
+-- `f` is unused since the zero-addend case calls `mulFin`; it keeps its name
+-- for callers that pass it by name (`fmaSpecU (f := …)`)
+set_option linter.unusedVariables false in
 /-- Fused multiply-add when some operand is a NaN, an infinity or a zero:
 the case split of `Ref.fma`, in `UInt64`.  A zero addend with a finite
 nonzero product is the rounded product (`mulFin`); a zero product with a
 finite nonzero addend is the addend, rounded (exactly) by `roundCore`. -/
-def fmaSpecU (_f : Format) (C : Consts) (rm : RoundingMode) (ux uy uz : UInt64) : UInt64 × Flags :=
+def fmaSpecU (f : Format) (C : Consts) (rm : RoundingMode) (ux uy uz : UInt64) : UInt64 × Flags :=
   let zeroInf := (isZeroU C ux && isInfU C uy) || (isInfU C ux && isZeroU C uy)
   if isNaNU C ux || isNaNU C uy || isNaNU C uz then nan3U C ux uy uz
   else if zeroInf then (defNaNU C, { invalid := true })

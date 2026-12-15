@@ -6,6 +6,7 @@ module
 
 public import X86Float.Fast.Add
 public import IEEEFloat.Fast.Conv
+public import X86Float.Fast.Wrap
 
 open IEEEFloat
 
@@ -19,7 +20,9 @@ The kernels are the core's policy-generic `IEEEFloat.Fast.convertFinW` and
 after rounding, no exact-tiny underflow, no output flushing, and the
 denormal flag.  The x86 specifications are the core ones at `x86Policy`,
 whose references `Ref.convert x86Policy` and `Ref.finiteIntP x86Policy` are
-`Ref.convert` and `Ref.finiteInt` by definition.
+`Ref.convert` and `Ref.finiteInt` by definition.  A conversion of a zero, an
+infinity or a NaN is `convertZIN`, in integer code; no case runs the
+reference.
 -/
 
 namespace X86Float
@@ -28,14 +31,24 @@ open IEEEFloat.Fast
 
 open Ref
 
-/-- Format conversion on `UInt64` encodings. -/
+/-- Format conversion of an operand outside `finNZ`, that is a zero, an
+infinity or a NaN: a NaN by `NaN.convert` (an integer operation on the
+payload), an infinity or a zero of the operand's sign.  It has no rounding
+path: a finite nonzero operand gives a zero (`convertU` never passes one). -/
+def convertZIN (src dst : Format) (Cs Cd : Consts) (ua : UInt64) : UInt64 × Flags :=
+  if isNaNU Cs ua then
+    let r := NaN.convert src dst (BitVec.ofNat src.width ua.toNat)
+    (r.1.toNat.toUInt64, r.2)
+  else if isInfU Cs ua then (infU Cd (signU Cs ua), {})
+  else ((if signU Cs ua then Cd.signBit else 0), {})
+
+/-- Format conversion on `UInt64` encodings: the kernel for a finite nonzero
+operand, `convertZIN` for the others.  No case runs the reference. -/
 def convertU (src dst : Format) (Cs Cd : Consts) (rm : RoundingMode) (ua : UInt64) :
     UInt64 × Flags :=
   if finNZ Cs (bexpU Cs ua) (fracU Cs ua) then
     IEEEFloat.Fast.convertFinW Cs Cd .afterRounding false none true rm ua
-  else
-    let r := Ref.convert src dst rm (BitVec.ofNat _ ua.toNat)
-    (r.1.toNat.toUInt64, r.2)
+  else convertZIN src dst Cs Cd ua
 
 /-- Round `(-1)^neg · mag` (`mag < 2^64`): the core kernel at the x86
 rounding choices. -/
@@ -61,7 +74,34 @@ theorem convertU_eq {src dst : Format} (hs : Good src) (hd : Good dst) (rm : Rou
   split
   · rename_i h
     exact IEEEFloat.Fast.convertFinW_eq x86Policy hs hd rm a h rfl rfl
-  · simp [toU_toNat hs, toU_toNat hd]
+  · rename_i h
+    unfold convertZIN Ref.convert
+    rw [isNaNU_eq hs, isInfU_eq hs, signU_eq hs]
+    by_cases hn : a.isNaN = true
+    · rw [ite_eq_left hn]
+      have hv : ∃ s m, decode a = .nan s m := by
+        unfold Bits.isNaN at hn; revert hn; cases decode a <;> simp [Value.isNaN]
+      obtain ⟨s, m, hv⟩ := hv
+      rw [hv]
+      simp only [toU_toNat hs, ofNat_toNat_bits]
+      exact fallback_eq hd _
+    rw [ite_eq_right hn]
+    simp only [Bool.not_eq_true] at hn
+    by_cases hi : (decode a).isInf = true
+    · rw [ite_eq_left hi, decode_inf hi]
+      simp only [infU_eq hd]; rfl
+    rw [ite_eq_right hi]
+    simp only [Bool.not_eq_true] at hi
+    obtain ⟨hda, hfa⟩ := fin_of hs a hn hi
+    rw [hfa] at h
+    have hz : (decode a).isZero = true := by simpa using h
+    rw [hda]
+    rw [hda] at hz
+    simp only [sig_zero hz, ite_true, zero_bits hd]
+    have hz' := hz
+    rw [← hda, isZero_of_finite hda] at hz'
+    simp only [Bool.and_eq_true, beq_iff_eq] at hz'
+    simp [Value.isSubnormal, Value.cls, Value.sign, hz'.1, hz'.2]; rfl
 
 theorem ofMagU_eq (hf : Good f) (rm : RoundingMode) (neg : Bool) (mag : UInt64) :
     (BitVec.ofNat f.width (ofMagU (Consts.of f) rm neg mag).1.toNat, (ofMagU (Consts.of f) rm neg mag).2)

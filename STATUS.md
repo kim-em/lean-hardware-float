@@ -143,11 +143,14 @@ Non-module files may import it as before.
   (`X86Float/Theory/NaNRel.lean`; not `signbit`, `copysign` or the invalid
   flag). Every function runs host or fast code (`X86Float/Fast/C.lean`,
   `X86Float/Native.lean`); the Annex F unsigned conversions run the integer
-  kernel `IEEEFloat.Fast.toUIntAnnexFU`. `CViewCsimpCheck` (run by the
-  audit) walks the whole compiled call graph of every entry point and allows
-  rational code only through named fallbacks: `X86Float.Ref.sqrt` under
-  `sqrt` (NaN and negative nonzero operands) and `X86Float.Ref.convert`
-  under `toFloat`/`toDouble` (zeros, infinities and NaNs).
+  kernel `IEEEFloat.Fast.toUIntAnnexFU`. `X86Float.C` re-exports the hooks
+  with the definitions (`X86Float/C/Basic.lean`), so a narrow import of it
+  compiles through them. `CViewCsimpCheck` (run by the audit) walks the
+  compiled code of probe callers of every entry point under `import
+  X86Float`, `X86Float.C` and `X86Float.Fast.C`, and allows no rational
+  code at all: the binary32/binary64 square root (`Fast.sqrtSN`) and the
+  conversions' zeros, infinities and NaNs (`Fast.convertZIN`) have integer
+  special cases and no reference fallback.
 - 128-bit integer to float (issue #46; branch `c128-int128`, not yet on
   `main`): `F32`/`F64` `ofInt128`/`ofUInt128` (and `…With rm`) on x86
   and AArch64, and `C.Double`/`C.Single` `ofInt128`/`ofUInt128` in both C

@@ -1009,12 +1009,21 @@ binary32/binary64 harnesses. Flags are MXCSR bits 0–5, in hex.
 | `BF16.toInt32?`, `BF16.toInt64?` | `4F00` (2³¹) | `none`, `some 2³¹` | | the `Int32` range |
 | `BF16.toUInt64?` | `5F80` (2⁶⁴) | `none` | | the `UInt64` range |
 
-## 15. The C view — `X86Float/C.lean`
+## 15. The C view — `X86Float/C/Basic.lean`, `X86Float/C.lean`
 
 `C.Double` (`double`, binary64) and `C.Single` (`float`, binary32) give the
 operations a C11 Annex F semantics needs, in the default environment with
 `FLT_EVAL_METHOD == 0`. The arithmetic operators and `sqrt` are the x86
 operations.
+
+The definitions are in `X86Float/C/Basic.lean` and are written over the
+specification; their `@[csimp]` hooks (`X86Float/Fast/C.lean`) run the
+native or integer implementation, and `X86Float.C` re-exports them, so code
+that imports `X86Float` or only `X86Float.C` is compiled through them. The
+audit (`X86FloatTest/CViewCsimpCheck.lean`) walks the compiled code of probe
+callers of every entry point under `import X86Float`, `X86Float.C` and
+`X86Float.Fast.C` and allows no rational code below them: there is no
+reference fallback.
 
 ### `fmin`, `fmax`
 
