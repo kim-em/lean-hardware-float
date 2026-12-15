@@ -210,6 +210,24 @@ def convert (src dst : Format) (a : Bits src) : Bits dst × Flags :=
     let (r, fl) := P.finite dst rm x.rat x.sign
     (r, fl ||| P.denormalValue x)
 
+omit f rm in
+/-- **Converting a finite input rounds its value** (with its sign for an exact
+zero), when the policy has neither a conversion hook for it nor input
+flushing for the source format.  The flags add the policy's denormal flag of
+the input. -/
+theorem convert_of_isFinite {P : Policy} {rm : RoundingMode} {src dst : Format} {a : Bits src}
+    (hh : P.convertHook rm src dst a = none) (hi : P.flushInput src = none)
+    (ha : a.isFinite = true) :
+    convert P rm src dst a =
+      ((P.finite dst rm (decode a).rat (decode a).sign).1,
+        (P.finite dst rm (decode a).rat (decode a).sign).2 ||| P.denormalValue (decode a)) := by
+  unfold convert Policy.unpack1
+  rw [hh, hi]
+  dsimp only
+  unfold Bits.isFinite at ha
+  generalize decode a = x at ha ⊢
+  cases x <;> simp_all [Value.isFinite]
+
 /-- Integer to float: round the integer; zero gives `+0`. -/
 def ofInt (n : Int) : Bits f × Flags := P.finite f rm n false
 

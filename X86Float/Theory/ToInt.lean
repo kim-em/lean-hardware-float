@@ -7,6 +7,8 @@ module
 public import X86Float.Ref.Correct
 public import X86Float.Theory.ToIntBasic
 public import IEEEFloat.Theory.ToInt
+public import X86Float.Theory.ClassTables
+public import X86Float.Theory.Representable
 
 open IEEEFloat
 
@@ -24,7 +26,11 @@ open IEEEFloat
   API: `toInt?_eq_some_iff`, `cvtt_of_toInt?_some`, `F64.cvtt32_of_toInt32?`, …);
 * a valid input whose result is `INT_MIN = -2^(w-1)` gives the same bits as
   the indefinite value, but no invalid flag (`cvtt_intMin`,
-  `cvtt_of_rat_eq_intMin`), with concrete binary32/binary64 instances.
+  `cvtt_of_rat_eq_intMin`), with concrete binary32/binary64 instances;
+* widening before truncation changes nothing: if `f` fits in `g` (no more
+  precision and no wider exponent field), `toInt? g lo hi` of the
+  conversion of `x` to `g` is `toInt? f lo hi x`, for every `x`
+  (`toInt?_convert`).
 -/
 
 namespace X86Float
@@ -34,6 +40,36 @@ open IEEEFloat.Spec
 open RatPow
 
 variable {f : Format}
+
+/-- **Widening before truncation changes nothing**: if `f` fits in `g` (at
+least as much precision and exponent width), truncating the conversion of `x`
+to `g` is truncating `x`, with the same range check, for every `x`: a NaN
+stays a NaN, an infinity an infinity, and a finite value is converted
+exactly. -/
+theorem toInt?_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.e)
+    (rm : RoundingMode) (lo hi : Int) (x : Bits f) :
+    toInt? g lo hi (convert f g rm x).1 = toInt? f lo hi x := by
+  rcases Bits.trichotomy x with ⟨hn, -, -⟩ | ⟨-, hi', -⟩ | ⟨-, -, hfin⟩
+  · rw [convert_nan _ _ _ hn, toInt?_of_isNaN _ _ (NaN.convert_isNaN f g hg x),
+      toInt?_of_isNaN _ _ hn]
+  · rw [convert_table]
+    simp only [Bits.isNaN_eq_false_of_isInf hi', hi', Bool.false_eq_true, ↓reduceIte]
+    rw [toInt?_of_isInf _ _ (inf_isInf _), toInt?_of_isInf _ _ hi']
+  · obtain ⟨v, h1, h2, h3, h4, h5⟩ := X86Float.convert_finite hf hg hp he rm x hfin
+    rw [h1]
+    have hd : decode (encode v) = v := decode_encode h2
+    have htr : truncate g (decode (encode v)) = truncate f (decode x) := by
+      rw [hd]; unfold truncate; unfold Value.rat; rw [h4, h5]
+    have hfin' : (encode v).isFinite = true := by unfold Bits.isFinite; rw [hd]; exact h3
+    cases h : toInt? f lo hi x with
+    | some t =>
+      obtain ⟨-, ht, hl, hh⟩ := (toInt?_eq_some_iff _ _ _ _).mp h
+      exact (toInt?_eq_some_iff _ _ _ _).mpr ⟨hfin', by rw [htr, ht], hl, hh⟩
+    | none =>
+      rcases (toInt?_eq_none_iff _ _ _).mp h with h' | h' | ⟨-, h'⟩
+      · rw [Bits.isNaN_eq_false_of_isFinite hfin] at h'; cases h'
+      · rw [Bits.isInf_eq_false_of_isFinite hfin] at h'; cases h'
+      · exact (toInt?_eq_none_iff _ _ _).mpr (.inr (.inr ⟨hfin', by rw [htr]; exact h'⟩))
 
 /-- A *valid* conversion whose result is `INT_MIN = -2^(w-1)` has the same
 result bits as the integer indefinite value, but does not raise invalid. -/

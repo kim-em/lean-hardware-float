@@ -77,26 +77,11 @@ theorem cvtt_convert (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.
     simp only [Bits.isNaN_eq_false_of_isInf hi, hi, Bool.false_eq_true, ↓reduceIte]
     rw [Spec.cvtt_of_toInt?_none w (Spec.toInt?_of_isInf _ _ (Spec.inf_isInf _)),
       Spec.cvtt_of_toInt?_none w (Spec.toInt?_of_isInf _ _ hi)]
-  · obtain ⟨v, h1, h2, h3, h4, h5⟩ := X86Float.convert_finite hf hg hp he rm x hfin
-    rw [h1]
-    simp only
-    have hd : decode (encode v) = v := decode_encode h2
+  · have hT := Spec.toInt?_convert hf hg hp he rm (x := x)
+    obtain ⟨v, h1, h2, -, -, h5⟩ := X86Float.convert_finite hf hg hp he rm x hfin
+    rw [h1] at hT ⊢
     have hrat : (decode (encode v)).rat = (decode x).rat := by
-      rw [hd]; unfold Value.rat; rw [h5]
-    have htr : Spec.truncate g (decode (encode v)) = Spec.truncate f (decode x) := by
-      rw [hd]; exact (truncate_congr (by rw [h4]) (by rw [← hrat, hd])).symm
-    have hfin' : (encode v).isFinite = true := by unfold Bits.isFinite; rw [hd]; exact h3
-    have hT : ∀ lo hi : Int, Spec.toInt? g lo hi (encode v) = Spec.toInt? f lo hi x := by
-      intro lo hi
-      cases h : Spec.toInt? f lo hi x with
-      | some t =>
-        obtain ⟨-, ht, hl, hh⟩ := (Spec.toInt?_eq_some_iff _ _ _ _).mp h
-        exact (Spec.toInt?_eq_some_iff _ _ _ _).mpr ⟨hfin', by rw [htr, ht], hl, hh⟩
-      | none =>
-        rcases (Spec.toInt?_eq_none_iff _ _ _).mp h with h' | h' | ⟨-, h'⟩
-        · rw [Bits.isNaN_eq_false_of_isFinite hfin] at h'; cases h'
-        · rw [Bits.isInf_eq_false_of_isFinite hfin] at h'; cases h'
-        · exact (Spec.toInt?_eq_none_iff _ _ _).mpr (.inr (.inr ⟨hfin', by rw [htr]; exact h'⟩))
+      rw [decode_encode h2]; unfold Value.rat; rw [h5]
     simp only [Spec.cvtt_eq_legacy]; unfold Legacy.cvtt
     rw [hT, hrat]
 

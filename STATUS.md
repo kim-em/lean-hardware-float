@@ -540,6 +540,36 @@ Non-module files may import it as before.
     the environment form under `Env.default` never faults and returns the
     default-environment result with its flags, e.g.
     `F64.addEnv Env.default a b = .ok (F64.add a b) (F64.addWith .nearestEven a b).2`.
+- Specification lemmas for consumers (issues #42 and #44):
+  - invalid operations give the default NaN: with no NaN operand, a NaN
+    result of `add sub mul div sqrt fma` is `P.nan.defaultNaN f` for any
+    policy with lawful NaN rules (`IEEEFloat.Spec.add_eq_defaultNaN` …,
+    `IEEEFloat/Theory/DefaultNaN.lean`), `NaN.default f` on x86
+    (`X86Float.Spec.add_eq_default` …) and `defaultNaN f` on A64
+    (`AArch64Float.fadd_eq_defaultNaN` …). The constants are
+    `X86Float.Bits.defaultNaN_binary64` (`0xFFF8000000000000`),
+    `…_binary32` (`0xFFC00000`), `…_binary16`, and
+    `AArch64Float.defaultNaN_binary64` (`0x7FF8000000000000`) and the rest;
+  - rounding never gives a NaN: `roundBits_isNaN`, `Spec.finite_isNaN`,
+    `Policy.roundBits_isNaN`, `Policy.finite_isNaN`;
+  - finite encodings are sign-magnitude ordered: `Spec.rat_decode_of_isFinite`
+    (the value is `±(sig · 2^(max be 1 − 1)) · 2^(emin − (p − 1))`) and
+    `Spec.cmp_of_finite_int` (`IEEEFloat/Theory/Compare.lean`);
+  - truncation as a `Nat` quotient: `Spec.truncate_decode_of_isFinite`, and
+    the dyadic floor `RatPow.floor_natCast_mul_two_zpow_neg`
+    (`⌊n · 2^-k⌋ = n / 2^k`) and `RatPow.floor_natCast_div_two_pow`
+    (`IEEEFloat/Theory/ToInt.lean`);
+  - x86 division by an exact reciprocal is multiplication
+    (`X86Float.Spec.div_eq_mul_of_mul_eq_one`), and `add`/`mul` commute,
+    bits and flags, when at most one operand is a NaN (`Spec.add_comm`,
+    `Spec.mul_comm`; `X86Float/Theory/Identities.lean`);
+  - widening before truncation changes nothing (`X86Float.Spec.toInt?_convert`,
+    the former internal step of `Consumer.cvtt_convert`);
+  - converting a finite input rounds its value: generically
+    `IEEEFloat.Spec.convert_of_isFinite` (no conversion hook, no input
+    flushing), on x86 `Spec.convert_fst_of_isFinite`, and the integer
+    corollaries `Spec.convert_ofInt_of_representable` and
+    `Spec.convert_ofInt` (`X86Float/Theory/Representable.lean`).
 
 - AArch64 hardware. The A64 hardware test driver (`tests/hw/a64`,
   `scripts/a64-hw-tests.sh`) self-check confirms the AArch64 rules on a

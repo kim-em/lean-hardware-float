@@ -9,6 +9,7 @@ public import IEEEFloat.Theory.Grid
 public import X86Float.Ref.Correct
 public import IEEEFloat.Spec.Bijection
 public import X86Float.Spec.Value
+public import X86Float.Theory.ClassTables
 
 open IEEEFloat
 
@@ -167,5 +168,52 @@ theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
     unfold Value.quietBit
     rw [Nat.or_assoc, Nat.or_self]
 
-end X86Float
+/-! ## Converting an exactly converted integer -/
 
+namespace Spec
+open IEEEFloat.Spec
+
+/-- **Double rounding of an exact integer is harmless**: if `n` is
+representable in `g`, converting `n` to `g` (in any mode `rm'`) and then to
+`f` rounds `n` once, to `f`, in mode `rm`. -/
+theorem convert_ofInt_of_representable {g : Format} (hg : g.WF) (rm rm' : RoundingMode) {n : Int}
+    (hn : Representable g n) :
+    (convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1 := by
+  rw [ofInt_eq_finite, ofInt_eq_finite]
+  by_cases h0 : n = 0
+  · subst h0
+    have hv : (Value.zero false : Value g).Valid := by
+      have := hg.1
+      exact ⟨by unfold Format.maxBExp; have := Nat.one_lt_two_pow (n := g.e) (by lia); lia,
+        Nat.two_pow_pos _⟩
+    have hz : (finite g rm' ((0 : Int) : Rat) false).1 = encode (Value.zero false) := by
+      unfold finite; rw [ite_eq_left (by rfl)]
+    rw [hz, convert_fst_of_isFinite]
+    · rw [decode_encode hv]
+      have : (Value.zero false : Value g).rat = ((0 : Int) : Rat) := by
+        simp [Value.rat, Value.toRat?, Value.zero, Value.sig]
+      rw [this]; rfl
+    · unfold Bits.isFinite; rw [decode_encode hv]; rfl
+  · have hq : ((n : Rat)) ≠ 0 := by exact_mod_cast h0
+    obtain ⟨be, m, h1, h2, h3, -⟩ := round_of_representable hg rm' hn hq
+    have hfin : (finite g rm' n false).1 = encode (Value.finite (decide ((n : Rat) < 0)) be m) := by
+      unfold finite roundBits; rw [ite_eq_right hq]; dsimp only; rw [h1]
+    rw [hfin, convert_fst_of_isFinite]
+    · rw [decode_encode h2]
+      have : (Value.finite (decide ((n : Rat) < 0)) be m : Value g).rat = n := by
+        unfold Value.rat; rw [← h1, h3]; rfl
+      rw [this]; unfold finite; rw [ite_eq_right hq, ite_eq_right hq]
+    · unfold Bits.isFinite; rw [decode_encode h2]; rfl
+
+/-- **Converting an integer that `g` holds exactly**: for `|n| ≤ 2^p` in a
+format `g` whose range reaches `2^p` (`p ≤ emax`: binary16, bfloat16,
+binary32, binary64), `(convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1`.
+When the first rounding is exact, double rounding is harmless. -/
+theorem convert_ofInt {g : Format} (hg : g.WF) (hpe : (g.p : Int) ≤ g.emax) (rm rm' : RoundingMode)
+    {n : Int} (hn : n.natAbs ≤ 2 ^ g.p) :
+    (convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1 :=
+  convert_ofInt_of_representable hg rm rm' (representable_int_of_natAbs_le_two_pow hg hpe hn)
+
+end Spec
+
+end X86Float

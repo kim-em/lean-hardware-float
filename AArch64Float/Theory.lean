@@ -9,6 +9,7 @@ public import IEEEFloat.Theory.PolicyIndependence
 public import IEEEFloat.Ref.Generic
 public import IEEEFloat.C.Permitted
 public import IEEEFloat.Theory.PolicyBits
+public import IEEEFloat.Theory.DefaultNaN
 
 @[expose] public section
 
@@ -22,6 +23,11 @@ public import IEEEFloat.Theory.PolicyBits
   replacing its NaN rules by any lawful ones (x86's, for instance) changes
   no result on non-NaN operands whose A64 result is not a NaN.  In
   particular `DN` does not affect such results (`fadd_dn_indep`, …).
+* Invalid operations give the A64 default NaN (`FPDefaultNaN`, the positive
+  quiet NaN `0x7FF8000000000000` / `0x7FC00000` / `0x7E00`,
+  `defaultNaN_binary64` …): with no NaN operand, a NaN result of `fadd`,
+  `fsub`, `fmul`, `fdiv`, `fsqrt` or `fmadd` is `defaultNaN f`, whatever
+  the environment (`fadd_eq_defaultNaN` and the rest).
 * The FPCR layout round-trips: `Env.ofFPCR_toFPCR`.
 * Default-environment projections: under `Env.default` nothing traps, so
   every `…Env` form completes with the `…With` result and flags
@@ -74,6 +80,53 @@ theorem aarch64Policy_nan_lawful (env : Env) : (aarch64Policy env).nan.Lawful :=
   nanRules_lawful env.dn
 
 /-! ## Policy independence at A64 -/
+
+/-! ## Invalid operations give the default NaN -/
+
+/-- The A64 default NaN of binary64: `0x7FF8000000000000`. -/
+theorem defaultNaN_binary64 : defaultNaN Format.binary64 = 0x7FF8000000000000#64 := rfl
+/-- The A64 default NaN of binary32: `0x7FC00000`. -/
+theorem defaultNaN_binary32 : defaultNaN Format.binary32 = 0x7FC00000#32 := rfl
+/-- The A64 default NaN of binary16: `0x7E00`. -/
+theorem defaultNaN_binary16 : defaultNaN Format.binary16 = 0x7E00#16 := rfl
+
+section
+variable [hf : f.IsWF] (env : Env)
+
+/-- **An invalid A64 addition gives the default NaN**: with no NaN operand, a
+NaN result is `defaultNaN f` (`0x7FF8000000000000`, `0x7FC00000`), in every
+environment. -/
+theorem fadd_eq_defaultNaN {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (Spec.fadd f env a b).1.isNaN = true) : (Spec.fadd f env a b).1 = defaultNaN f :=
+  IEEEFloat.Spec.add_eq_defaultNaN (aarch64Policy_nan_lawful env) hf.wf ha hb h
+
+/-- An invalid A64 subtraction gives the default NaN. -/
+theorem fsub_eq_defaultNaN {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (Spec.fsub f env a b).1.isNaN = true) : (Spec.fsub f env a b).1 = defaultNaN f :=
+  IEEEFloat.Spec.sub_eq_defaultNaN (aarch64Policy_nan_lawful env) hf.wf ha hb h
+
+/-- An invalid A64 multiplication gives the default NaN. -/
+theorem fmul_eq_defaultNaN {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (Spec.fmul f env a b).1.isNaN = true) : (Spec.fmul f env a b).1 = defaultNaN f :=
+  IEEEFloat.Spec.mul_eq_defaultNaN (aarch64Policy_nan_lawful env) hf.wf ha hb h
+
+/-- An invalid A64 division gives the default NaN. -/
+theorem fdiv_eq_defaultNaN {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (Spec.fdiv f env a b).1.isNaN = true) : (Spec.fdiv f env a b).1 = defaultNaN f :=
+  IEEEFloat.Spec.div_eq_defaultNaN (aarch64Policy_nan_lawful env) hf.wf ha hb h
+
+/-- An invalid A64 square root gives the default NaN. -/
+theorem fsqrt_eq_defaultNaN {a : Bits f} (ha : a.isNaN = false)
+    (h : (Spec.fsqrt f env a).1.isNaN = true) : (Spec.fsqrt f env a).1 = defaultNaN f :=
+  IEEEFloat.Spec.sqrt_eq_defaultNaN (aarch64Policy_nan_lawful env) hf.wf ha h
+
+/-- An invalid A64 fused multiply-add gives the default NaN. -/
+theorem fmadd_eq_defaultNaN {n m a : Bits f} (hn : n.isNaN = false) (hm : m.isNaN = false)
+    (ha : a.isNaN = false) (h : (Spec.fmadd f env n m a).1.isNaN = true) :
+    (Spec.fmadd f env n m a).1 = defaultNaN f :=
+  IEEEFloat.Spec.fma_eq_defaultNaN (aarch64Policy_nan_lawful env) hf.wf hn hm ha h
+
+end
 
 section
 variable [hf : f.IsWF] (env : Env) (N : NaNRules) (hN : N.Lawful)
