@@ -134,11 +134,13 @@ def fxam (x : F80) : FxamClass × Bool := (fxamClass x, x.sign)
 
 /-! ## Sign-bit operations -/
 
-/-- `fchs`: change the sign bit only, on every encoding; no flags. -/
-def fchs (x : F80) : F80 := x.neg
+/-- `fchs`: change the sign bit only, on every encoding; no flags, and
+`C1` cleared. -/
+def fchs (x : F80) : F80 × Status := (x.neg, {})
 
-/-- `fabs`: clear the sign bit only, on every encoding; no flags. -/
-def fabs (x : F80) : F80 := x.abs
+/-- `fabs`: clear the sign bit only, on every encoding; no flags, and `C1`
+cleared. -/
+def fabs (x : F80) : F80 × Status := (x.abs, {})
 
 /-! ## `C1` of a rounded result -/
 
@@ -199,8 +201,9 @@ def ofInt (rm : RoundingMode) (n : Int) : F80 × Status :=
   let r := Spec.ofInt x87Policy fmt rm n
   (ofCanon r.1, { flags := r.2, c1 := roundedUp (n : Rat) (decode r.1) r.2 })
 
-/-- `fild m16int`, `m32int`, `m64int` (`w` = 16, 32, 64): exact. -/
-def fild (w : Nat) (n : BitVec w) : F80 := (ofInt .nearestEven n.toInt).1
+/-- `fild m16int`, `m32int`, `m64int` (`w` = 16, 32, 64): exact, so no
+flags and `C1` cleared (`fild_exact`). -/
+def fild (w : Nat) (n : BitVec w) : F80 × Status := ofInt .nearestEven n.toInt
 
 /-- `fist`/`fistp` to a `w`-bit integer (`w` = 16, 32, 64; `fist` has no
 64-bit form) in rounding mode `rm`: the rounded integer when it is in

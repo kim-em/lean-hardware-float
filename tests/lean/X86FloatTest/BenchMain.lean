@@ -184,6 +184,11 @@ def fxN : X87.FxamClass → UInt64
 def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit := do
   let wide := randX87 4096 87 0x3F00 0x200
   let ints := randX87 4096 88 0x3FF0 0x4F
+  -- magnitudes 2^-15 .. 2^128: in and out of the 128-bit ranges
+  let ints128 := randX87 4096 89 0x3FF0 0x90
+  let b128 (v : Option (BitVec 128)) : UInt64 := match v with
+    | some b => (b.toNat % 2 ^ 64).toUInt64 ^^^ (b.toNat >>> 64).toUInt64
+    | none => 0xFFFF
   let b64 : Array (BitVec 64) := i64.map (·.1.toBitVec)
   let b32 : Array (BitVec 32) := i32.map (·.1.toUInt32.toBitVec)
   let u80 (x : X87.F80) : UInt64 := x.toNat.toUInt64
@@ -193,8 +198,8 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 fst32 rn" n wide fun x => let r := X87.fst32 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
   benchX "x87 fst64 rn" n wide fun x => let r := X87.fst64 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
   benchX "x87 fst64 up" n wide fun x => let r := X87.fst64 .up x; r.1.toNat.toUInt64 ^^^ stN r.2
-  benchX "x87 fild 64" n b64 fun a => u80 (X87.fild 64 a)
-  benchX "x87 fild 32" n b32 fun a => u80 (X87.fild 32 a)
+  benchX "x87 fild 64" n b64 fun a => let r := X87.fild 64 a; u80 r.1 ^^^ stN r.2
+  benchX "x87 fild 32" n b32 fun a => let r := X87.fild 32 a; u80 r.1 ^^^ stN r.2
   benchX "x87 ofInt64" n b64 fun a => u80 (X87.ofInt64 ⟨⟨a⟩⟩)
   benchX "x87 ofUInt64" n b64 fun a => u80 (X87.ofUInt64 ⟨a⟩)
   benchX "x87 fist 64 rn" n ints fun x => let r := X87.fist rm 64 x; r.1.toNat.toUInt64 ^^^ stN r.2
@@ -205,12 +210,15 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 toUInt64?" n ints fun x => optN id (X87.toUInt64? x)
   benchX "x87 toInt32?" n ints fun x => optN (·.toUInt32.toUInt64) (X87.toInt32? x)
   benchX "x87 toUInt16?" n ints fun x => optN (·.toUInt64) (X87.toUInt16? x)
+  benchX "x87 toInt128?" n ints128 fun x => b128 (X87.toInt128? x)
+  benchX "x87 toUInt128?" n ints128 fun x => b128 (X87.toUInt128? x)
   benchX "x87 fxam" n wide fun x => let r := X87.fxam x; fxN r.1 ^^^ (if r.2 then 8 else 0)
-  benchX "x87 fchs" n wide fun x => u80 (X87.fchs x)
-  benchX "x87 fabs" n wide fun x => u80 (X87.fabs x)
+  benchX "x87 fchs" n wide fun x => let r := X87.fchs x; u80 r.1 ^^^ stN r.2
+  benchX "x87 fabs" n wide fun x => let r := X87.fabs x; u80 r.1 ^^^ stN r.2
   -- the reference on the same inputs, for comparison
   benchX "x87 ref fst64 rn" (n / 20) wide fun x => let r := X87.Ref.fst64 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
   benchX "x87 ref fist 64 rn" (n / 20) ints fun x => let r := X87.Ref.fist rm 64 x; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 ref toInt128?" (n / 20) ints128 fun x => b128 (X87.Ref.toInt128? x)
   benchX "x87 ref fld64" (n / 20) b64 fun a => let r := X87.Ref.fld64 a; u80 r.1 ^^^ stN r.2
 
 def main (args0 : List String) : IO UInt32 := do

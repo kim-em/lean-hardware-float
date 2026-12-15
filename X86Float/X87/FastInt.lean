@@ -12,7 +12,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# Fast x87 integer stores: `fist`, `fistp`, `fisttp` and `toInt16?` … `toUInt64?`
+# Fast x87 integer stores: `fist`, `fistp`, `fisttp` and `toInt16?` … `toUInt128?`
 
 A supported finite x87 operand `(-1)^s · lo · 2^q` (`FastBasic`) is rounded
 to an integer by a shift of its 64-bit significand (`toIntMag`): an exact
@@ -22,6 +22,9 @@ bit 63 set) otherwise.  One comparison with the largest magnitude of the
 range (`toIntLim`) decides invalid; `C1` (inexact and rounded up in
 magnitude) is the rounded magnitude exceeding the truncated one.
 Widths outside `1..64` and the all-ones biased exponent take the reference.
+The 128-bit forms `toInt128?` and `toUInt128?` truncate by a shift of a
+natural number (`magTZ`), at most 192 bits wide, and build the pattern from
+the magnitude (`toI128`); `toIntBig` is the same truncation to an `Int`.
 -/
 
 namespace X86Float
@@ -544,6 +547,183 @@ theorem toUInt64?_eq (x : F80) : toUInt64? x = Ref.toUInt64? x := by
   cases h : Ref.toInt? 0 (2 ^ 64 - 1) x with
   | none => rfl
   | some t => exact congrArg some (pat_uint64 t (toInt?_range h).1)
+
+/-! ## The 128-bit specification forms `toInt128?`, `toUInt128?` -/
+
+/-- Truncation of `c · 2^q` to an integer: a shift of a natural number. -/
+@[inline] def magTZ (c : Nat) (q : Int) : Nat :=
+  if 0 ≤ q then c <<< q.toNat else c >>> (-q).toNat
+
+theorem magTZ_eq (neg : Bool) (c : Nat) (q : Int) : magTZ c q = magRef .towardZero neg c q := by
+  unfold magTZ magRef scale
+  by_cases hq : 0 ≤ q
+  · rw [ite_eq_left hq, ite_eq_left hq, roundDiv_one, Nat.shiftLeft_eq]
+  · rw [ite_eq_right hq, ite_eq_right hq, Nat.shiftRight_eq_div_pow, Nat.one_mul]
+    rfl
+
+/-- Truncation of a supported finite operand `(-1)^neg · lo · 2^q` to an
+integer in `[l, h]`; at `q ≥ 128` a nonzero operand is out of every range
+inside `(-2^128, 2^128)`, so no shift is wider than 192 bits. -/
+@[inline] def toIntBigFin (l h : Int) (neg : Bool) (lo : UInt64) (q : Int) : Option Int :=
+  if lo == 0 then (if l ≤ 0 ∧ 0 ≤ h then some 0 else none)
+  else if 128 ≤ q then none
+  else
+    let m := magTZ lo.toNat q
+    let t : Int := if neg then -(m : Int) else m
+    if l ≤ t ∧ t ≤ h then some t else none
+
+/-- `toInt?` on the words, for bounds inside `(-2^128, 2^128)`. -/
+@[inline] def toIntBig (l h : Int) (x : F80) : Option Int :=
+  let hi := hiOf x
+  let lo := loOf x
+  let be := beU hi
+  if be != 0 && !jU lo then none
+  else if be == 0x7FFF then none
+  else toIntBigFin l h (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
+
+theorem toIntBigFin_eq (l h : Int) (hl : -2 ^ 128 < l) (hh : h < 2 ^ 128) (b : Bits fmt)
+    (s : Bool) (be fr : Nat) (lo : UInt64) (q : Int) (hd : decode b = .finite s be fr)
+    (hsig : (Value.finite s be fr : Value fmt).sig = lo.toNat)
+    (hq : (Value.finite s be fr : Value fmt).qexp = q) :
+    toIntBigFin l h s lo q = toIntRoundI? fmt .towardZero l h b := by
+  unfold toIntRoundI? toIntBigFin
+  rw [hd]
+  simp only
+  rw [roundIntI_fin, hsig, hq, ← magTZ_eq]
+  by_cases h0 : lo.toNat = 0
+  · rw [ite_eq_left (by rw [beq_zero, h0]; rfl), h0]
+    have e0 : magTZ 0 q = 0 := by unfold magTZ; split <;> simp
+    rw [e0]
+    cases s <;> simp
+  rw [ite_eq_right (by rw [beq_zero]; simpa using h0)]
+  by_cases hq128 : 128 ≤ q
+  · rw [ite_eq_left hq128]
+    have hm : 2 ^ 128 ≤ magTZ lo.toNat q := by
+      unfold magTZ
+      rw [ite_eq_left (by lia), Nat.shiftLeft_eq]
+      have : 2 ^ 128 ≤ 2 ^ q.toNat := Nat.pow_le_pow_right (by decide) (by lia)
+      have := Nat.mul_le_mul_right (2 ^ q.toNat) (Nat.one_le_iff_ne_zero.2 h0)
+      lia
+    have hm' : (2 ^ 128 : Int) ≤ (magTZ lo.toNat q : Int) := by exact_mod_cast hm
+    rw [ite_eq_right]
+    cases s <;> simp <;> lia
+  · rw [ite_eq_right hq128]
+
+theorem toIntBig_eq (l h : Int) (hl : -2 ^ 128 < l) (hh : h < 2 ^ 128) (x : F80) :
+    toIntBig l h x = Ref.toInt? l h x := by
+  unfold toIntBig Ref.toInt?
+  simp only
+  by_cases hu : unsupported x
+  · rw [ite_eq_left ((unsupported_iff x).2 hu), Ref.toIntRoundX?_none _ _ _ x (operand_none x hu)]
+  rw [ite_eq_right (fun h => hu ((unsupported_iff x).1 h)),
+    Ref.toIntRoundX?_some _ _ _ x _ _ (operand_some x hu)]
+  by_cases hmx : x.dropJ.bexp = 32767
+  · rw [ite_eq_left (by rw [beU_beq, hmx]; rfl), opBits_max x hmx]
+    have hv := decode_dropJ x
+    rw [ite_eq_left hmx] at hv
+    rw [toIntRoundI?_of_decode _ _ _ _ _ hv (by split <;> rfl)]
+  rw [ite_eq_right (by rw [beU_beq]; simpa using hmx)]
+  have hdec := decode_opBits_finite x hu hmx
+  have hsig := sig_opBits x hu hmx
+  have hq := qexp_opBits x hu hmx
+  rw [hdec] at hsig hq
+  rw [beU_toNat, sgnU_eq]
+  exact toIntBigFin_eq l h hl hh (opBits x) _ _ _ _ _ hdec hsig hq
+
+/-- The 128-bit pattern of the truncated magnitude `m` of sign `neg`, if it
+is in range (`signed` or not), built without `Int` arithmetic. -/
+@[inline] def toI128Mag (signed neg : Bool) (m : Nat) : Option (BitVec 128) :=
+  if hm : m = 0 then some 0
+  else if neg then
+    if h : signed = true ∧ m ≤ 2 ^ 127 then some (BitVec.ofNatLT (2 ^ 128 - m) (by lia))
+    else none
+  else if h : m ≤ (if signed then 2 ^ 127 - 1 else 2 ^ 128 - 1) then
+    some (BitVec.ofNatLT m (Nat.lt_of_le_of_lt h (by cases signed <;> decide)))
+  else none
+
+/-- `toInt128?` (`signed`) or `toUInt128?` of a supported finite operand. -/
+@[inline] def toI128Fin (signed neg : Bool) (lo : UInt64) (q : Int) : Option (BitVec 128) :=
+  if lo == 0 then some 0
+  else if 128 ≤ q then none
+  else toI128Mag signed neg (magTZ lo.toNat q)
+
+@[inline] def toI128 (signed : Bool) (x : F80) : Option (BitVec 128) :=
+  let hi := hiOf x
+  let lo := loOf x
+  let be := beU hi
+  if be != 0 && !jU lo then none
+  else if be == 0x7FFF then none
+  else toI128Fin signed (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
+
+theorem toI128Fin_eq (signed neg : Bool) (lo : UInt64) (q : Int) :
+    toI128Fin signed neg lo q =
+      (toIntBigFin (bif signed then -2 ^ 127 else 0) (bif signed then 2 ^ 127 - 1 else 2 ^ 128 - 1)
+        neg lo q).map (BitVec.ofInt 128) := by
+  unfold toI128Fin toIntBigFin
+  by_cases h0 : lo == 0
+  · rw [ite_eq_left h0, ite_eq_left h0]
+    cases signed <;> rfl
+  rw [ite_eq_right h0, ite_eq_right h0]
+  by_cases hq : 128 ≤ q
+  · rw [ite_eq_left hq, ite_eq_left hq]; rfl
+  rw [ite_eq_right hq, ite_eq_right hq]
+  simp only
+  generalize magTZ lo.toNat q = m
+  unfold toI128Mag
+  by_cases hm : m = 0
+  · subst hm
+    rw [dite_eq_left rfl]
+    cases signed <;> cases neg <;> rfl
+  rw [dite_eq_right hm]
+  cases neg with
+  | true =>
+    simp only [ite_true]
+    by_cases hs : signed = true ∧ m ≤ 2 ^ 127
+    · rw [dite_eq_left hs]
+      obtain ⟨rfl, hle⟩ := hs
+      simp only [Bool.cond_true]
+      rw [ite_eq_left (by lia)]
+      simp only [Option.map_some, Option.some.injEq]
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_ofNatLT, BitVec.toNat_ofInt]
+      lia
+    · rw [dite_eq_right hs]
+      rw [ite_eq_right]
+      · rfl
+      cases signed <;> simp at hs ⊢ <;> lia
+  | false =>
+    simp only [Bool.false_eq_true, ite_false]
+    by_cases hs : m ≤ (if signed then 2 ^ 127 - 1 else 2 ^ 128 - 1)
+    · rw [dite_eq_left hs, ite_eq_left (by cases signed <;> simp at hs ⊢ <;> lia)]
+      simp only [Option.map_some, Option.some.injEq]
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_ofNatLT, BitVec.toNat_ofInt]
+      cases signed <;> simp at hs <;> lia
+    · rw [dite_eq_right hs, ite_eq_right]
+      · rfl
+      cases signed <;> simp at hs ⊢ <;> lia
+
+theorem toI128_eq (signed : Bool) (x : F80) :
+    toI128 signed x =
+      (toIntBig (bif signed then -2 ^ 127 else 0) (bif signed then 2 ^ 127 - 1 else 2 ^ 128 - 1)
+        x).map (BitVec.ofInt 128) := by
+  unfold toI128 toIntBig
+  simp only
+  split
+  · rfl
+  split
+  · rfl
+  exact toI128Fin_eq _ _ _ _
+
+@[inline] def toInt128? (x : F80) : Option (BitVec 128) := toI128 true x
+@[inline] def toUInt128? (x : F80) : Option (BitVec 128) := toI128 false x
+
+theorem toInt128?_eq (x : F80) : toInt128? x = Ref.toInt128? x := by
+  unfold toInt128? Ref.toInt128?
+  rw [toI128_eq, toIntBig_eq _ _ (by decide) (by decide)]; rfl
+theorem toUInt128?_eq (x : F80) : toUInt128? x = Ref.toUInt128? x := by
+  unfold toUInt128? Ref.toUInt128?
+  rw [toI128_eq, toIntBig_eq _ _ (by decide) (by decide)]; rfl
 
 end Fast
 end X87

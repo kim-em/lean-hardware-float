@@ -194,7 +194,7 @@ theorem fldFrom_isCanonical (src : Format) (a : Bits src) : (fldFrom src a).1.is
 theorem ofInt_isCanonical (rm : RoundingMode) (n : Int) : (ofInt rm n).1.isCanonical = true :=
   isCanonical_ofCanon _
 
-theorem fild_isCanonical (w : Nat) (n : BitVec w) : (fild w n).isCanonical = true :=
+theorem fild_isCanonical (w : Nat) (n : BitVec w) : (fild w n).1.isCanonical = true :=
   isCanonical_ofCanon _
 
 theorem ofInt64_isCanonical (n : Int64) : (ofInt64 n).isCanonical = true :=
@@ -215,32 +215,36 @@ theorem ofUInt128_isCanonical (rm : RoundingMode) (n : BitVec 128) :
 
 /-- `fchs` flips the sign of the `J`-dropped encoding and keeps `J`. -/
 theorem fchs_fields (x : F80) :
-    (fchs x).jbit = x.jbit ∧ (fchs x).dropJ = IEEEFloat.Spec.neg fmt x.dropJ :=
+    (fchs x).1.jbit = x.jbit ∧ (fchs x).1.dropJ = IEEEFloat.Spec.neg fmt x.dropJ :=
   ⟨XBits.jbit_neg x, XBits.dropJ_neg x⟩
 
 /-- `fabs` clears the sign of the `J`-dropped encoding and keeps `J`. -/
 theorem fabs_fields (x : F80) :
-    (fabs x).jbit = x.jbit ∧ (fabs x).dropJ = IEEEFloat.Spec.abs fmt x.dropJ :=
+    (fabs x).1.jbit = x.jbit ∧ (fabs x).1.dropJ = IEEEFloat.Spec.abs fmt x.dropJ :=
   ⟨XBits.jbit_abs x, XBits.dropJ_abs x⟩
 
 theorem fchs_sign (x : F80) :
-    (fchs x).sign = !x.sign ∧ (fchs x).bexp = x.bexp ∧ (fchs x).frac = x.frac :=
+    (fchs x).1.sign = !x.sign ∧ (fchs x).1.bexp = x.bexp ∧ (fchs x).1.frac = x.frac :=
   ⟨XBits.sign_neg x, XBits.bexp_neg x, XBits.frac_neg x⟩
 
 theorem fabs_sign (x : F80) :
-    (fabs x).sign = false ∧ (fabs x).bexp = x.bexp ∧ (fabs x).frac = x.frac :=
+    (fabs x).1.sign = false ∧ (fabs x).1.bexp = x.bexp ∧ (fabs x).1.frac = x.frac :=
   ⟨XBits.sign_abs x, XBits.bexp_abs x, XBits.frac_abs x⟩
 
 /-- `fchs` keeps the class, canonical or not (the IEEE classes carry no sign),
 and canonicity. -/
-theorem cls_fchs (x : F80) : cls (fchs x) = cls x ∧ (fchs x).isCanonical = x.isCanonical :=
+theorem cls_fchs (x : F80) : cls (fchs x).1 = cls x ∧ (fchs x).1.isCanonical = x.isCanonical :=
   ⟨XBits.cls_neg x, XBits.isCanonical_neg x⟩
 
-theorem cls_fabs (x : F80) : cls (fabs x) = cls x ∧ (fabs x).isCanonical = x.isCanonical :=
+theorem cls_fabs (x : F80) : cls (fabs x).1 = cls x ∧ (fabs x).1.isCanonical = x.isCanonical :=
   ⟨XBits.cls_abs x, XBits.isCanonical_abs x⟩
 
+/-- `fchs` and `fabs` raise nothing and clear `C1`. -/
+theorem fchs_status (x : F80) : (fchs x).2 = {} := rfl
+theorem fabs_status (x : F80) : (fabs x).2 = {} := rfl
+
 /-- `fchs` is an involution. -/
-theorem fchs_fchs (x : F80) : fchs (fchs x) = x := by
+theorem fchs_fchs (x : F80) : (fchs (fchs x).1).1 = x := by
   unfold fchs XBits.neg; rw [BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero]
 
 /-! ## Exact widening and the round trip through a store -/
@@ -481,10 +485,10 @@ theorem ofInt_exact (rm : RoundingMode) {n : Int} (hn : n.natAbs ≤ 2 ^ 64) :
   refine ⟨h1, ?_⟩
   rw [h2, roundedUp_empty]
 
-/-- `fild` from 16, 32 or 64 bits is exact, and the conversion raises
-nothing. -/
+/-- `fild` from 16, 32 or 64 bits is exact, raises nothing and clears
+`C1`. -/
 theorem fild_exact {w : Nat} (hw : w ≤ 64) (n : BitVec w) :
-    (fild w n).toRat? = some (n.toInt : Rat) ∧ (ofInt .nearestEven n.toInt).2 = {} := by
+    (fild w n).1.toRat? = some (n.toInt : Rat) ∧ (fild w n).2 = {} := by
   have h1 := BitVec.le_toInt n
   have h2 := BitVec.toInt_lt (x := n)
   have e : ((2 ^ (w - 1) : Nat) : Int) = 2 ^ (w - 1) := by push_cast; rfl

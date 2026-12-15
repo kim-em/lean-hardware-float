@@ -35,7 +35,9 @@ def edgeExps : List Nat :=
    0x3BCC, 0x3BCD, 0x3BCE, 0x3C00, 0x3C01, 0x43FE, 0x43FF,
    -- integers: 2^14 .. 2^16, 2^30 .. 2^32, 2^62 .. 2^64, and far below 1
    0x400C, 0x400D, 0x400E, 0x400F, 0x401D, 0x401E, 0x401F, 0x403D, 0x403E, 0x403F, 0x4040,
-   0x3FFD, 0x3FBE, 0x3FBD, 0x3FBC, 0x3F00]
+   0x3FFD, 0x3FBE, 0x3FBD, 0x3FBC, 0x3F00,
+   -- 128-bit integers: 2^126 .. 2^128, the shift cap q = 128 (2^191), and 2^255
+   0x407D, 0x407E, 0x407F, 0x4080, 0x40BD, 0x40BE, 0x40BF, 0x40FE]
 
 def edgeSigs : List Nat :=
   [0, 1, 2, 0x4000000000000000, 0x7FFFFFFFFFFFFFFF, 0x8000000000000000, 0x8000000000000001,
@@ -117,13 +119,15 @@ def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
     for w in [16, 32, 64] do
       checked := checked + 1
       if fisttp w x != Ref.fisttp w x then fail s!"fisttp {w} {hx}" fails; fails := fails + 1
-    checked := checked + 11
+    checked := checked + 13
     if toInt16? x != Ref.toInt16? x then fail s!"toInt16? {hx}" fails; fails := fails + 1
     if toInt32? x != Ref.toInt32? x then fail s!"toInt32? {hx}" fails; fails := fails + 1
     if toInt64? x != Ref.toInt64? x then fail s!"toInt64? {hx}" fails; fails := fails + 1
     if toUInt16? x != Ref.toUInt16? x then fail s!"toUInt16? {hx}" fails; fails := fails + 1
     if toUInt32? x != Ref.toUInt32? x then fail s!"toUInt32? {hx}" fails; fails := fails + 1
     if toUInt64? x != Ref.toUInt64? x then fail s!"toUInt64? {hx}" fails; fails := fails + 1
+    if toInt128? x != Ref.toInt128? x then fail s!"toInt128? {hx}" fails; fails := fails + 1
+    if toUInt128? x != Ref.toUInt128? x then fail s!"toUInt128? {hx}" fails; fails := fails + 1
     if cls x != Ref.cls x then fail s!"cls {hx}" fails; fails := fails + 1
     if fxamClass x != Ref.fxamClass x then fail s!"fxamClass {hx}" fails; fails := fails + 1
     if fxam x != Ref.fxam x then fail s!"fxam {hx}" fails; fails := fails + 1

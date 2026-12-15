@@ -14,7 +14,10 @@
  *       Output:  "R <result> <sw>"
  *       where <result> is the destination in its memory format (80 bits
  *       for the register results, stored with fstp m80fp) and <sw> the
- *       status word read with fnstsw right after the instruction.
+ *       status word read with fnstsw right after the instruction (with the
+       exception flags of the result store ORed in, see ops.S).  The ops
+       cvts128 and cvtu128 are the C compiler's long double to 128-bit
+       integer conversions, not instructions (see below).
  *       The destination memory is prefilled with 0x5a bytes and only the
  *       destination's width is reported.
  *       <op> may carry the suffix `_late`: the deliberately broken stubs
@@ -37,6 +40,7 @@
  * The caller's control word and MXCSR are restored by every stub.
  */
 #include <cpuid.h>
+#include <fenv.h>
 #include <float.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -53,12 +57,46 @@ typedef void (*stub_t)(const void *, void *, uint32_t, uint16_t *);
   X(fist16, 10, 2) X(fist32, 10, 4)                                           \
   X(fistp16, 10, 2) X(fistp32, 10, 4) X(fistp64, 10, 8)                       \
   X(fisttp16, 10, 2) X(fisttp32, 10, 4) X(fisttp64, 10, 8)                    \
-  X(fchs, 10, 10) X(fabs, 10, 10) X(fxam, 10, 10)
+  X(fchs, 10, 10) X(fabs, 10, 10) X(fxam, 10, 10)                            \
+  X(cvts128, 10, 16) X(cvtu128, 10, 16)
 
 #define DECL(n, i, o)                                                         \
   extern void x87_##n(const void *, void *, uint32_t, uint16_t *);            \
   extern void x87_##n##_late(const void *, void *, uint32_t, uint16_t *);
 STUBS(DECL)
+
+/* cvts128, cvtu128: not x87 instructions but the C compiler's conversions
+ * `(__int128)` and `(unsigned __int128)` of a `long double` (on x86-64
+ * GCC and Clang, a call to the runtime's __fixxfti and __fixunsxfti), run
+ * under the given control word.  The "status word" is the C exception flags
+ * (fetestexcept, whose x86 bits are the status-word positions).  C11
+ * 6.3.1.4p1 leaves an out-of-range conversion undefined, so the harness
+ * only checks the in-range results: the value, and no invalid flag.  They
+ * have no `_late` variant (the same function). */
+typedef __int128 s128;
+typedef unsigned __int128 u128;
+__attribute__((noinline)) static s128 to_s128(volatile long double *x) { return (s128)*x; }
+__attribute__((noinline)) static u128 to_u128(volatile long double *x) { return (u128)*x; }
+
+static void c_conv(const void *in, void *out, uint32_t cw, uint16_t *sw, int sign) {
+  uint16_t old, cw16 = (uint16_t)cw;
+  volatile long double x;
+  memset((void *)&x, 0, sizeof x);
+  memcpy((void *)&x, in, 10);
+  __asm__ volatile("fnstcw %0" : "=m"(old));
+  __asm__ volatile("fldcw %0" : : "m"(cw16));
+  feclearexcept(FE_ALL_EXCEPT);
+  u128 r = sign ? (u128)to_s128(&x) : to_u128(&x);
+  int fl = fetestexcept(FE_ALL_EXCEPT);
+  __asm__ volatile("fldcw %0" : : "m"(old));
+  feclearexcept(FE_ALL_EXCEPT);
+  memcpy(out, &r, 16);
+  *sw = (uint16_t)(fl & 0x3f);
+}
+void x87_cvts128(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(in, out, cw, sw, 1); }
+void x87_cvtu128(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(in, out, cw, sw, 0); }
+void x87_cvts128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(in, out, cw, sw, 1); }
+void x87_cvtu128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(in, out, cw, sw, 0); }
 
 struct entry { const char *name; stub_t fn, late; int in, out; };
 #define ENT(n, i, o) { #n, x87_##n, x87_##n##_late, i, o },
@@ -159,7 +197,7 @@ int main(void) {
       int late;
       uint8_t cwv[16], st[16], ct[16];
       const struct entry *e = n == 5 ? find(cws, &late) : NULL;
-      if (!e || e->in > 8 || !parse_hex(as, cwv) || !fits(cwv, 2) || !parse_hex(ss, st) ||
+      if (!e || e->in > 8 || e->out > 10 || !parse_hex(as, cwv) || !fits(cwv, 2) || !parse_hex(ss, st) ||
           !fits(st, 8) || !parse_hex(cs, ct) || !fits(ct, 8)) {
         printf("E bad-args sweep\n"); fflush(stdout); continue;
       }

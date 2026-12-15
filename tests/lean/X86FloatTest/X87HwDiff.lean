@@ -166,10 +166,16 @@ def readLE (b : ByteArray) (i n : Nat) : Nat := Id.run do
 structure SweepResult where
   checked : Nat := 0
   failures : Nat := 0
+  /-- Infrastructure errors: the driver failed, or its stream was not
+  exactly `16 · count` bytes. -/
+  errors : Nat := 0
   log : Array String := #[]
 
 /-- Sweep `[start, start + count)` with one driver process.  Each record
-is the 10 result bytes, the status word and 4 zero bytes. -/
+is the 10 result bytes, the status word and 4 zero bytes.  The stream is
+read to its end and must be exactly `16 · count` bytes: a short stream, a
+partial record or bytes after the last record are infrastructure errors
+(counted in `errors`), never a pass. -/
 def sweepRange (driver : System.FilePath) (fault : Fault) (op : Op) (cw start count : Nat)
     (maxReport : Nat) : IO SweepResult := do
   let child ← IO.Process.spawn { cmd := driver.toString, stdin := .piped, stdout := .piped }
@@ -181,12 +187,14 @@ def sweepRange (driver : System.FilePath) (fault : Fault) (op : Op) (cw start co
   let w := op.dst.width
   let mut res : SweepResult := {}
   let mut i := 0
+  let mut total := 0
   let mut pending := ByteArray.empty
-  while i < count do
+  repeat
     let chunk ← child.stdout.read (16 * 65536)
     if chunk.isEmpty then break
+    total := total + chunk.size
     let buf := pending ++ chunk
-    let nrec := buf.size / 16
+    let nrec := min (buf.size / 16) (count - i)
     for k in [0:nrec] do
       let r := readLE buf (16 * k) (w / 8)
       let sw := readLE buf (16 * k + 10) 2
@@ -201,11 +209,20 @@ def sweepRange (driver : System.FilePath) (fault : Fault) (op : Op) (cw start co
             hardware {o.render}, model {e.render}" }
       i := i + 1
     res := { res with checked := res.checked + nrec }
-    pending := buf.extract (16 * nrec) buf.size
+    -- keep at most a partial record; anything past `count` records is only counted
+    pending := if i < count then buf.extract (16 * nrec) buf.size else ByteArray.empty
   let code ← child.wait
-  if i < count || code != 0 then
-    res := { res with log := res.log.push s!"ERROR: driver exited {code} after {i} of {count} records" }
-    if code != 0 && i ≥ count then res := { res with checked := 0 }
+  if code != 0 then
+    res := { res with errors := res.errors + 1,
+                      log := res.log.push s!"ERROR: driver exited {code} after {i} of {count} records" }
+  if total < 16 * count then
+    res := { res with errors := res.errors + 1,
+                      log := res.log.push s!"ERROR: short stream: {total} bytes for {count} records \
+                        ({16 * count} expected)" }
+  else if total > 16 * count then
+    res := { res with errors := res.errors + 1,
+                      log := res.log.push s!"ERROR: trailing bytes: {total} bytes for {count} records \
+                        ({16 * count} expected)" }
   return res
 
 /-- `x87hwdiff sweep --op fld32|fild32 [--cw 37f] [--start 0] [--count 2^32]
@@ -252,13 +269,16 @@ def sweepMain (args : List String) : IO UInt32 := do
     tasks := tasks.push (← IO.asTask (sweepRange driver fault op cw st n 5) (prio := .dedicated))
   let mut checked := 0
   let mut failures := 0
+  let mut errors := 0
   for t in tasks do
     let r ← IO.ofExcept t.get
     for l in r.log do IO.println l
     checked := checked + r.checked
     failures := failures + r.failures
+    errors := errors + r.errors
   IO.println s!"TOTAL op={opName} fault={fault.name} cw={toHex cw} start={toHex start} \
-    count={count} checked={checked} failures={failures}"
+    count={count} checked={checked} failures={failures} errors={errors}"
+  if errors != 0 then IO.println s!"ERROR: {errors} shard stream errors"; return 3
   if checked != count then IO.println s!"ERROR: {checked} of {count} inputs checked"; return 3
   return if failures == 0 then 0 else 1
 

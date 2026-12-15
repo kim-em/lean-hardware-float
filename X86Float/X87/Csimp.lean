@@ -19,8 +19,8 @@ Each theorem states that a public `X86Float.X87` function (defined by the
 specification, `X86Float/X87/Spec.lean`) equals its `X86Float.X87.Fast`
 counterpart, through the reference (`X86Float.X87.Ref`); the compiler then
 uses the fast version wherever these hooks are visible (`import X86Float`).
-The generic forms `fldFrom`, `fstTo`, `toInt?`, `toIntRound?` and the
-128-bit conversions to integers stay on the specification's definitions;
+The generic forms `fldFrom`, `fstTo`, `toInt?` and `toIntRound?` stay on
+the specification's definitions;
 `ofInt128` and `ofUInt128` run the fast `ofInt`, which takes the reference
 for magnitudes of `2^64` and above.
 -/
@@ -54,6 +54,10 @@ namespace X87
   funext rm w x; rw [Fast.fist_eq, Ref.fist_eq]
 @[csimp] theorem fisttp_eq_fast : @fisttp = @Fast.fisttp := by
   funext w x; rw [Fast.fisttp_eq, Ref.fisttp_eq]
+@[csimp] theorem toInt128?_eq_fast : @toInt128? = @Fast.toInt128? := by
+  funext x; rw [Fast.toInt128?_eq, Ref.toInt128?_eq]
+@[csimp] theorem toUInt128?_eq_fast : @toUInt128? = @Fast.toUInt128? := by
+  funext x; rw [Fast.toUInt128?_eq, Ref.toUInt128?_eq]
 @[csimp] theorem toInt16?_eq_fast : @toInt16? = @Fast.toInt16? := by
   funext x; rw [Fast.toInt16?_eq, Ref.toInt16?_eq]
 @[csimp] theorem toInt32?_eq_fast : @toInt32? = @Fast.toInt32? := by

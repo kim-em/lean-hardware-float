@@ -129,14 +129,14 @@ def funcsX87 : List Func :=
     x87Func "i32_to_extF80" [.int true 32] xa fun rm v =>
       let n := signedOf 32 v[0]!
       agree (outX BitVec.toNat (X87.ofInt rm n))
-        [exact (X87.fild 32 (BitVec.ofNat 32 v[0]!)), exact (X87.fild 64 (BitVec.ofInt 64 n))],
+        [outX BitVec.toNat (X87.fild 32 (BitVec.ofNat 32 v[0]!)), outX BitVec.toNat (X87.fild 64 (BitVec.ofInt 64 n))],
     x87Func "i64_to_extF80" [.int true 64] xa fun rm v =>
       let n := signedOf 64 v[0]!
       agree (outX BitVec.toNat (X87.ofInt rm n))
-        [exact (X87.fild 64 (BitVec.ofNat 64 v[0]!)), exact (X87.ofInt64 (Int64.ofInt n))],
+        [outX BitVec.toNat (X87.fild 64 (BitVec.ofNat 64 v[0]!)), exact (X87.ofInt64 (Int64.ofInt n))],
     x87Func "ui32_to_extF80" [.int false 32] xa fun rm v =>
       agree (outX BitVec.toNat (X87.ofInt rm v[0]!))
-        [exact (X87.fild 64 (BitVec.ofNat 64 v[0]!)), exact (X87.ofUInt64 v[0]!.toUInt64)],
+        [outX BitVec.toNat (X87.fild 64 (BitVec.ofNat 64 v[0]!)), exact (X87.ofUInt64 v[0]!.toUInt64)],
     x87Func "ui64_to_extF80" [.int false 64] xa fun rm v =>
       agree (outX BitVec.toNat (X87.ofInt rm v[0]!)) [exact (X87.ofUInt64 v[0]!.toUInt64)] ] ++
   [32, 64].flatMap fun w =>

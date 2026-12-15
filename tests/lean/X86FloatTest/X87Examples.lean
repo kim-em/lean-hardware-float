@@ -50,6 +50,8 @@ def examples : List Ex := [
   ex32 "fst32 rn signalling NaN" (fst32 .nearestEven (x80 0x7FFF 0x8000000000000005)) 0x7FC00000 "IE",
   ex80 "fld32 smallest subnormal: DE" (fld32 0x00000001) (x80 0x3F6A 0x8000000000000000) "DE",
   ex80 "fld32 signalling NaN" (fld32 0x7F800001) (x80 0x7FFF 0xC000010000000000) "IE",
+  ex80 "fld64 smallest subnormal: DE" (fld64 0x0000000000000001) (x80 0x3BCD 0x8000000000000000) "DE",
+  ex80 "fld64 signalling NaN" (fld64 0xFFF0000000000001) (x80 0xFFFF 0xC000000000000800) "IE",
   ex64 "fst64 rn 2^-1022 (1 - 2^-64): no UE" (fst64 .nearestEven (x80 0x3C00 0xFFFFFFFFFFFFFFFF))
     0x0010000000000000 "PE C1",
   ex32 "fst32 down -(1 + 2^-24): C1" (fst32 .down (x80 0xBFFF 0x8000008000000000)) 0xBF800001 "PE C1",
@@ -60,16 +62,17 @@ def examples : List Ex := [
     0x7F800000 "OE PE C1",
   exInt "fist rn 32 -1.5" (fist .nearestEven 32 (x80 0xBFFF 0xC000000000000000)) (-2) "PE C1",
   exInt "fist rn 16 32768: indefinite" (fist .nearestEven 16 (x80 0x400E 0x8000000000000000)) (-32768) "IE",
+  exInt "fistp 16 quiet NaN: indefinite" (fist .nearestEven 16 (x80 0x7FFF 0xC000000000000000)) (-32768) "IE",
+  exInt "fisttp 16 quiet NaN: indefinite" (fisttp 16 (x80 0x7FFF 0xC000000000000000)) (-32768) "IE",
   exInt "fisttp 16 just below -32768" (fisttp 16 (x80 0xC00E 0x8000100000000000)) (-32768) "PE",
+  exInt "fisttp 16 -32769.5: indefinite" (fisttp 16 (x80 0xC00E 0x8001800000000000)) (-32768) "IE",
   exInt "fisttp 16 -32768: valid, no IE" (fisttp 16 (x80 0xC00E 0x8000000000000000)) (-32768) "",
-  ⟨"fild 64 -2^63", (hex (fild 64 (BitVec.ofInt 64 (-2 ^ 63))).toNat, ""),
-    (hex (x80 0xC03E 0x8000000000000000).toNat, "")⟩,
+  ex80 "fild 64 -2^63" (fild 64 (BitVec.ofInt 64 (-2 ^ 63))) (x80 0xC03E 0x8000000000000000) "",
   ⟨"fxam pseudo-denormal", (reprStr (fxam (x80 0x0000 0x8000000000000001)), ""),
     (reprStr (FxamClass.denormal, false), "")⟩,
   ⟨"fxam unnormal", (reprStr (fxam (x80 0x3FFF 0x4000000000000000)), ""),
     (reprStr (FxamClass.unsupported, false), "")⟩,
-  ⟨"fchs unnormal", (hex (fchs (x80 0x3FFF 0x4000000000000000)).toNat, ""),
-    (hex (x80 0xBFFF 0x4000000000000000).toNat, "")⟩,
+  ex80 "fchs unnormal" (fchs (x80 0x3FFF 0x4000000000000000)) (x80 0xBFFF 0x4000000000000000) "",
   ⟨"indefinite", (hex indefinite.toNat, ""), (hex (x80 0xFFFF 0xC000000000000000).toNat, "")⟩]
 
 /-- Block `x87-examples`: (checked, failures). -/

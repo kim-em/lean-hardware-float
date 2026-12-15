@@ -63,7 +63,7 @@ def ofInt (rm : RoundingMode) (n : Int) : F80 × Status :=
   let r := IEEEFloat.Ref.ofInt x87Policy fmt rm n
   (ofCanon r.1, { flags := r.2, c1 := roundedUp (n : Rat) (decode r.1) r.2 })
 
-def fild (w : Nat) (n : BitVec w) : F80 := (ofInt .nearestEven n.toInt).1
+def fild (w : Nat) (n : BitVec w) : F80 × Status := ofInt .nearestEven n.toInt
 
 /-- `fist` for an operand of any format. -/
 def fistX {f : Format} (rm : RoundingMode) (w : Nat) (x : XBits f) : BitVec w × Status :=
@@ -125,8 +125,8 @@ def fxamOf : XClass → FxamClass
 
 def fxamClass (x : F80) : FxamClass := fxamOf x.cls
 def fxam (x : F80) : FxamClass × Bool := (fxamClass x, x.sign)
-def fchs (x : F80) : F80 := x.neg
-def fabs (x : F80) : F80 := x.abs
+def fchs (x : F80) : F80 × Status := (x.neg, {})
+def fabs (x : F80) : F80 × Status := (x.abs, {})
 
 /-! ## The operand cases -/
 

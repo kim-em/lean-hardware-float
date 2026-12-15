@@ -2328,11 +2328,11 @@ Each operation returns its result with a `Status`: the six sticky flags and
 | Lean | Instruction | Rule |
 |---|---|---|
 | (none) | `fld m80fp`, `fstp m80fp` | Copy the 80 bits unchanged, every encoding included, and raise nothing. |
-| `fchs`, `fabs` | `fchs`, `fabs` | Change or clear the sign bit only, on every encoding. No flags. A non-canonical operand gives a non-canonical result. |
+| `fchs`, `fabs` | `fchs`, `fabs` | Change or clear the sign bit only, on every encoding. No flags, and `C1` is 0. A non-canonical operand gives a non-canonical result. |
 | `fxam`, `fxamClass` | `fxam` | `C3 C2 C0`: `000` unsupported, `001` NaN, `010` normal, `011` infinity, `100` zero, `110` denormal or pseudo-denormal (`101`, empty, is outside the value-level API). `C1` is the sign. No flags. |
 | `fld32`, `fld64` (`fldFrom`) | `fld m32fp`, `fld m64fp` | The exact widening, the generic conversion under `x87Policy`. A subnormal source raises the denormal-operand flag and becomes an x87 normal. A signalling NaN is quieted with invalid, its payload moved to the top of the 63-bit fraction. `C1` is 0. The result is canonical. |
 | `fst32 rm`, `fst64 rm` (`fstTo`) | `fst`/`fstp m32fp`, `m64fp` | An unsupported operand gives the destination's default NaN (`0xFFC00000`, `0xFFF8000000000000`) with invalid. Otherwise the generic conversion under `x87StorePolicy` in mode `rm`, a pseudo-denormal by its value. No denormal-operand flag. Overflow, underflow (tininess after rounding) and precision as the rounding gives them. A NaN keeps its sign and the top bits of its payload, and a signalling NaN is quieted with invalid. |
-| `ofInt rm`, `fild w` | `fild m16int`, `m32int`, `m64int` | The integer rounded to the x87 format, exact for every magnitude below `2^64`, so `fild` raises nothing. |
+| `ofInt rm`, `fild w` | `fild m16int`, `m32int`, `m64int` | The integer rounded to the x87 format, exact for every magnitude below `2^64`, so `fild` raises nothing and gives `C1 = 0`. |
 | `fist rm w` | `fist`/`fistp m16int`, `m32int`, and `fistp m64int` | An unsupported operand, a NaN, an infinity, or a value whose rounded integer is out of range gives the integer indefinite `0x80…0` with invalid. Otherwise the integer rounded in `rm`, with precision if it differs from the value. No denormal-operand flag. |
 | `fisttp w` | `fisttp m16int`, `m32int`, `m64int` | `fist .towardZero w`, with `C1` cleared. |
 | `toInt?`, `toIntRound?`, `toInt16?` … `toUInt64?`, `toInt128?`, `toUInt128?` | (none) | The specification forms: truncate (or round in `rm`); `none` for an unsupported encoding, a NaN, an infinity or an out-of-range value. A pseudo-denormal is read by its value. |
@@ -2344,9 +2344,9 @@ Each operation returns its result with a `Status`: the six sticky flags and
 the exact value (`roundedUp`, `roundedUpInt`). An overflow to infinity
 counts, and an overflow to the largest finite value does not. The SDM
 says "rounded up". The AMD machine shows that this means up in magnitude,
-in every rounding mode: under round-down, `−(1 + 2^−64)` stored to
-`m32fp` gives `−(1 + 2^−23)` with `C1 = 1`. `fisttp`, `fld` and `fild`
-clear `C1`. Any later `fstp m80fp` also clears it, so a harness must read
+in every rounding mode: under round-down, `−(1 + 2^−24)` stored to
+`m32fp` gives `−(1 + 2^−23)` with `C1 = 1`. `fisttp`, `fld`, `fild`,
+`fchs` and `fabs` clear `C1`. Any later `fstp m80fp` also clears it, so a harness must read
 the status word straight after the instruction under test.
 
 ### Bit examples
@@ -2361,6 +2361,8 @@ Encodings are written sign-and-exponent, then the 64-bit significand.
 | `fst32 rn` | `7FFF 8000000000000005` (signalling NaN) | `0x7FC00000` | IE |
 | `fld32` | `0x00000001` | `3F6A 8000000000000000` | DE |
 | `fld32` | `0x7F800001` | `7FFF C000010000000000` | IE |
+| `fld64` | `0x0000000000000001` | `3BCD 8000000000000000` | DE |
+| `fld64` | `0xFFF0000000000001` | `FFFF C000000000000800` | IE |
 | `fst64 rn` | `3C00 FFFFFFFFFFFFFFFF` (`2^−1022 (1 − 2^−64)`) | `0x0010000000000000` | PE, `C1` (no UE: tininess after rounding) |
 | `fst32 down` | `BFFF 8000008000000000` (`−(1 + 2^−24)`) | `0xBF800001` | PE, `C1` |
 | `fst32 up` | `3F37 8000000000000000` (`2^−200`) | `0x00000001` | UE, PE, `C1` |
@@ -2368,9 +2370,13 @@ Encodings are written sign-and-exponent, then the 64-bit significand.
 | `fst32 rn` | `40C7 8000000000000000` (`2^200`) | `0x7F800000` | OE, PE, `C1` |
 | `fist rn 32` | `BFFF C000000000000000` (`−1.5`) | `−2` | PE, `C1` |
 | `fist rn 16` | `400E 8000000000000000` (`32768`) | `0x8000` | IE |
+| `fistp rn 16` | `7FFF C000000000000000` (quiet NaN) | `0x8000` | IE |
+| `fisttp 16` | `7FFF C000000000000000` (quiet NaN) | `0x8000` | IE |
 | `fisttp 16` | `C00E 8000100000000000` (just below `−32768`) | `0x8000` | PE |
 | `fisttp 16` | `C00E 8000000000000000` (`−32768`) | `0x8000` | none: the same bits as the indefinite, without invalid |
+| `fisttp 16` | `C00E 8001800000000000` (`−32769.5`, `−32769` after truncation) | `0x8000` | IE (no PE) |
 | `fild 64` | `−2^63` | `C03E 8000000000000000` | none |
+| `fchs` | `3FFF 4000000000000000` (unnormal) | `BFFF 4000000000000000` | none |
 | `fxam` | `0000 8000000000000001` | `110` (denormal), `C1 = 0` | none |
 | `fxam` | `3FFF 4000000000000000` | `000` (unsupported) | none |
 
@@ -2381,13 +2387,17 @@ Encodings are written sign-and-exponent, then the 64-bit significand.
 fast implementation (`X87.Fast.*`) reads an 80-bit pattern as a 16-bit
 sign-and-exponent word and a 64-bit significand word. It covers `fld32`,
 `fld64`, `fst32`, `fst64`, `ofInt` (to magnitude `2^64`), `fild`, `ofInt64`,
-`ofUInt64`, `fist`, `fisttp`, `toInt16?` … `toUInt64?`, `cls`, `fxamClass`,
-`fxam`, `fchs` and `fabs`. It falls back to the reference outside its
-guard, and it is proved equal to the reference on every input. The
-`@[csimp]` lemmas in `X86Float/X87/Csimp.lean` (`fst64_eq_fast` and the
-others) make the public functions compile to it. The 128-bit integer
-conversions and the format-generic helpers (`fldFrom`, `fstTo`, `toInt?`,
-`toIntRound?`) run their definitions.
+`ofUInt64`, `fist`, `fisttp`, `toInt16?` … `toUInt64?`, `toInt128?`,
+`toUInt128?`, `cls`, `fxamClass`, `fxam`, `fchs` and `fabs`. The 128-bit
+forms truncate by one shift of a natural number of at most 192 bits and
+build the 128-bit pattern from the magnitude (`Fast.toI128`; at an
+exponent of `2^128` or more every nonzero value is out of range). It falls back to the reference outside its guard, and it is
+proved equal to the reference on every input. The `@[csimp]` lemmas in
+`X86Float/X87/Csimp.lean` (`fst64_eq_fast` and the others) make the public
+functions compile to it; `ofInt128` and `ofUInt128` run the fast `ofInt`,
+which takes the reference from magnitude `2^64`. The format-generic
+helpers (`fldFrom`, `fstTo`, `toInt?`, `toIntRound?`) run their
+definitions.
 
 The theorems of PLAN.md's *Theory* for these operations are in
 `IEEEFloat/Theory/Explicit.lean` (generic in the format) and

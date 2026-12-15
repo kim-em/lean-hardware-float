@@ -403,19 +403,21 @@ theorem fxam_eq (x : F80) : fxam x = Ref.fxam x := by
 
 /-! ## The sign-bit operations -/
 
-/-- `fchs`: the sign bit flipped by one exclusive or with a constant. -/
-@[inline] def fchs (x : F80) : F80 := x ^^^ (0x80000000000000000000 : F80)
+/-- `fchs`: the sign bit flipped by one exclusive or with a constant;
+`C1` cleared. -/
+@[inline] def fchs (x : F80) : F80 × Status := (x ^^^ (0x80000000000000000000 : F80), {})
 
-/-- `fabs`: the sign bit cleared by one conjunction with a constant. -/
-@[inline] def fabs (x : F80) : F80 := x &&& (0x7FFFFFFFFFFFFFFFFFFF : F80)
+/-- `fabs`: the sign bit cleared by one conjunction with a constant; `C1`
+cleared. -/
+@[inline] def fabs (x : F80) : F80 × Status := (x &&& (0x7FFFFFFFFFFFFFFFFFFF : F80), {})
 
 theorem fchs_eq (x : F80) : fchs x = Ref.fchs x := by
   unfold fchs Ref.fchs XBits.neg
-  congr 1
+  congr 2
 
 theorem fabs_eq (x : F80) : fabs x = Ref.fabs x := by
   unfold fabs Ref.fabs XBits.abs
-  congr 1
+  congr 2
 
 end Fast
 end X87

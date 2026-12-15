@@ -20,7 +20,11 @@
  * `fnstsw` to *sw, before anything else touches the x87 state: `fstp m80fp`
  * clears C1.  Only then does it store the register result, or pop the
  * operand of a non-popping store, so the register stack is empty on
- * return; then it restores the caller's control word and MXCSR.
+ * return; then it restores the caller's control word and MXCSR.  After the
+ * `fstp m80fp` of a register result (the loads, `fchs`, `fabs`, `fxam`) it
+ * reads the status word again and ORs that store's exception flags into
+ * *sw (`STOREFLAGS`), so the store's own flags are checked too: `fld m80fp`
+ * followed by `fstp m80fp` must raise nothing.
  *
  * The `_late` stubs are a deliberately broken variant for fault injection:
  * they store the status word after the result store (or the pop), so C1
@@ -53,6 +57,17 @@ name:   PRO;                      \
         EPI;                      \
         .size name, .-name
 
+/* After the `fstp m80fp` of a register result: OR the exception, SF and
+ * ES bits (0-7) of the status word as the store left them into *sw, so a
+ * flag raised by the store itself is reported.  The flags are sticky, so
+ * this adds exactly the store's; C1 and the other condition codes stay as
+ * the instruction under test left them.  Uses %ax and 12(%rsp). */
+#define STOREFLAGS                \
+        fnstsw  12(%rsp);         \
+        movw    12(%rsp), %ax;    \
+        andw    $0x00FF, %ax;     \
+        orw     %ax, (%rcx)
+
 /* load from memory: the instruction under test is the load */
 #define LOAD(name, insn)          \
         HEAD(x87_##name);         \
@@ -60,6 +75,7 @@ x87_##name##_insn:                \
         insn    (%rdi);           \
         fnstsw  (%rcx);           \
         fstpt   (%rsi);           \
+        STOREFLAGS;               \
         TAIL(x87_##name);         \
         HEAD(x87_##name##_late);  \
 x87_##name##_late_insn:           \
@@ -76,6 +92,7 @@ x87_##name##_insn:                \
         insn;                     \
         fnstsw  (%rcx);           \
         fstpt   (%rsi);           \
+        STOREFLAGS;               \
         TAIL(x87_##name);         \
         HEAD(x87_##name##_late);  \
         fldt    (%rdi);           \

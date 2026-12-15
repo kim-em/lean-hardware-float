@@ -309,11 +309,19 @@ theorem ofInt_eq (rm : RoundingMode) (n : Int) : ofInt rm n = Ref.ofInt rm n := 
       rfl
   · rfl
 
-/-- `fild` (any width; exact). -/
-@[inline] def fild (w : Nat) (n : BitVec w) : F80 := (ofInt .nearestEven n.toInt).1
+/-- `fild` (any width; exact).  At 64 bits the operand is read as an
+`Int64`, which avoids the `2^64` of `BitVec.toInt`. -/
+@[inline] def fild (w : Nat) (n : BitVec w) : F80 × Status :=
+  if h : w = 64 then ofInt .nearestEven (Int64.ofBitVec (h ▸ n)).toInt
+  else ofInt .nearestEven n.toInt
 
 theorem fild_eq (w : Nat) (n : BitVec w) : fild w n = Ref.fild w n := by
-  unfold fild Ref.fild; rw [ofInt_eq]
+  unfold fild Ref.fild
+  split
+  · rename_i h
+    subst h
+    rw [Int64.toInt_ofBitVec, ofInt_eq]
+  · rw [ofInt_eq]
 
 @[inline] def ofInt64 (n : Int64) : F80 := (ofInt .nearestEven n.toInt).1
 @[inline] def ofUInt64 (n : UInt64) : F80 := ofMag false n

@@ -39,7 +39,7 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet | n/a |
 | … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet | n/a |
 | C compiler's `__int128` conversions (`tests/int128`, `lake exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake test` block `int128` | n/a |
-| Hardware, x87 (`tests/hw/x87`, real x87 instructions, `x87hwdiff`; milestone 20a) | yes: the whole result at its memory width (80 bits for register results, raw: non-canonical encodings are compared as stored) | yes | yes | all six (`IE DE ZE OE UE PE`, status-word bits 0–5), and `SF` = `ES` = 0 | yes: `fist`, `fistp`, `fisttp` at 16, 32 and 64 bits | n/a (no `fcomi`/`fucomi` in 20a) | | the four rounding controls with every exception masked and precision control extended (`0x037F 0x077F 0x0B7F 0x0F7F`) | n/a (x86 instructions) | `C1` (bit 9) for every op; `C3 C2 C0` (bits 14, 10, 8) for `fxam`, not compared for the other ops (undefined there); `TOP` (bits 11–13) not compared |
+| Hardware, x87 (`tests/hw/x87`, real x87 instructions, `x87hwdiff`; milestone 20a) | yes: the whole result at its memory width (80 bits for register results, raw: non-canonical encodings are compared as stored) | yes | yes | all six (`IE DE ZE OE UE PE`, status-word bits 0–5), and `SF` = `ES` = 0 | yes: `fist`, `fistp`, `fisttp` at 16, 32 and 64 bits; `toInt128?`/`toUInt128?` against the C compiler's conversions where C defines them | n/a (no `fcomi`/`fucomi` in 20a) | | the four rounding controls with every exception masked and precision control extended (`0x037F 0x077F 0x0B7F 0x0F7F`) | n/a (x86 instructions) | `C1` (bit 9) for every op; `C3 C2 C0` (bits 14, 10, 8) for `fxam`, not compared for the other ops (undefined there); `TOP` (bits 11–13) not compared |
 | … exhaustive sweeps (`x87hwdiff sweep`: `fld m32fp`, `fild m32int`) | yes, all 2^32 operands | yes | yes | all six, and `SF` = `ES` = 0 | n/a | n/a | | `0x037F` | n/a | `C1` (bit 9) |
 
 Notes:
@@ -890,7 +890,11 @@ Notes:
   instruction, and at once stores the status word with `fnstsw`, before
   `fstp m80fp` (which clears `C1`) stores a register result or `fstp st(0)`
   pops the operand of a non-popping store; the stack is empty on return and
-  the caller's state restored.  The destination memory is prefilled with
+  the caller's state restored.  After the `fstp m80fp` of a register result
+  the stub reads the status word again and ORs its exception, `SF` and `ES`
+  bits into the reported word, so a flag raised by the store itself is
+  checked too (the flags are sticky; `C1` stays as the instruction left
+  it).  The destination memory is prefilled with
   `0x5a` bytes.  Ops: `fld` at `m32fp`, `m64fp`, `m80fp` (the last with
   `fstp m80fp`: the round trip, run on the whole 80-bit corpus, so the
   harness cannot canonicalise an operand unnoticed), `fild` at 16, 32 and
@@ -898,7 +902,15 @@ Notes:
   `fistp` and `fisttp` at 16, 32 and 64 bits, `fchs`, `fabs`, `fxam`.
   The model is `X86Float.X87` (`fld32`, `fld64`, `fild`, `fst32`/`fst64`
   and `fist` in the control word's rounding mode, `fisttp`, `fchs`, `fabs`,
-  `fxam`; `C1` cleared for `fchs` and `fabs`, as their SDM pages state).
+  `fxam`), whose `Status` gives `C1` for every op (`fild`, `fchs` and
+  `fabs` clear it, as their SDM pages state).  Two more ops, `cvts128` and
+  `cvtu128`, are not instructions: they are the C compiler's conversions
+  of a `long double` to `__int128` and `unsigned __int128` (GCC on x86-64
+  calls libgcc's `__fixxfti` and `__fixunsxfti`), with the C exception
+  flags.  C11 6.3.1.4p1 leaves an out-of-range conversion undefined, and
+  libgcc does not raise invalid for every one, so they check `toInt128?`
+  and `toUInt128?` one way only: where the specification gives a value,
+  the C result must be that value without invalid.
   `cpu` reports the vendor, the model name and `LDBL_MANT_DIG`/`sizeof(long
   double)`, which must be `64/16`.  Inputs: for 80-bit operands, every
   canonical class and every non-canonical class (pseudo-denormals with
@@ -909,25 +921,29 @@ Notes:
   and above) at every bit position, at every x87 exponent from above the
   binary32 and binary64 overflow thresholds down through their subnormal
   ranges to below half the smallest subnormal; the integer boundaries at
-  16, 32 and 64 bits (the limits, the minimum integer, just inside and just
+  16, 32, 64 and 128 bits (the limits, the minimum integer, just inside and just
   outside, halves, quarters and small offsets, with their bit-pattern
-  neighbours): 71765 operands.  For the loads, the binary32 and binary64
+  neighbours): 71768 operands.  For the loads, the binary32 and binary64
   edge encodings (all classes, subnormal boundaries, NaN payloads) and the
   integer boundaries.  Then seeded random operands (`--n` per op and
   control word, `--seed`): uniform bit patterns, special exponents with
   random `J`, and values in the exponent windows around each op's rounding
   boundaries with structured significand tails.  The public x87 functions run the
   proved fast implementation (`X86Float/X87/Csimp.lean`). On an AMD EPYC
-  9R14, 10^7 random inputs per op (21 ops, 214595132 checks with the
-  corpus) take about 1400 core-seconds, 21 s on 192 cores and about 6
-  minutes on a 4-core runner, so CI runs 10^7 per op
+  9R14, 10^7 random inputs per op (23 ops, 235169468 checks with the
+  corpus) take about 1400 to 1800 core-seconds (21 to 32 s on 192 shared
+  cores), so about 6 to 8 minutes on a 4-core runner, so CI runs 10^7 per op
   (`scripts/x87-hw-tests.sh ci`) and the nightly `x87-long` job 3·10^7.
   Before the fast paths, with exact rational arithmetic, a check cost
   11–30 µs on one core.
 * **x87 exhaustive sweeps.** `x87hwdiff sweep --op fld32|fild32` uses the
   driver's binary `sweep <op> <cw> <start> <count>` command (16-byte
   records: the 10 result bytes, the status word, 4 zero bytes) and compares
-  each record as above.  About 10.7 µs per input on one core of the AMD
+  each record as above.  Each shard reads its stream to the end, which must
+  be exactly 16 bytes per operand: a short stream, a partial record or
+  bytes after the last record are an infrastructure error (status 3).
+  `scripts/x87-hw-tests.sh` checks this with stand-in drivers that append a
+  stray byte or drop the last one.  About 10.7 µs per input on one core of the AMD
   EPYC 9R14 (shard 0 of 16, both sweeps: 5764 core-seconds, 69 s on 192
   cores, no mismatch), so both sweeps together are about 26 core-hours;
   the nightly `x87-sweeps` job splits them into 16 shards

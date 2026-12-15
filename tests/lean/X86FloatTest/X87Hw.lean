@@ -44,7 +44,10 @@ def opTable : List Op := [
   ⟨"fist16", .f80, .int 16⟩, ⟨"fist32", .f80, .int 32⟩,
   ⟨"fistp16", .f80, .int 16⟩, ⟨"fistp32", .f80, .int 32⟩, ⟨"fistp64", .f80, .int 64⟩,
   ⟨"fisttp16", .f80, .int 16⟩, ⟨"fisttp32", .f80, .int 32⟩, ⟨"fisttp64", .f80, .int 64⟩,
-  ⟨"fchs", .f80, .f80⟩, ⟨"fabs", .f80, .f80⟩, ⟨"fxam", .f80, .f80⟩]
+  ⟨"fchs", .f80, .f80⟩, ⟨"fabs", .f80, .f80⟩, ⟨"fxam", .f80, .f80⟩,
+  -- the C compiler's `long double` to `__int128` conversions (not
+  -- instructions): `toInt128?` and `toUInt128?`
+  ⟨"cvts128", .f80, .int 128⟩, ⟨"cvtu128", .f80, .int 128⟩]
 
 def findOp? (name : String) : Option Op := opTable.find? (·.name == name)
 
@@ -63,6 +66,12 @@ structure Expect where
   flags : Nat := 0
   c1 : Bool := false
   codes : Option (Bool × Bool × Bool) := none
+  /-- For `cvts128`/`cvtu128` (C conversions): only the value and the
+  absence of the invalid flag are checked, and only where the
+  specification's conversion is defined; `undefined` when it is `none`
+  (C11 6.3.1.4p1: out of range is undefined), when nothing is checked. -/
+  cOnly : Bool := false
+  undefined : Bool := false
 deriving Repr, Inhabited, BEq
 
 def Expect.render (e : Expect) : String :=
@@ -94,6 +103,7 @@ fault flag `SF` (bit 6) and the exception summary `ES` (bit 7) must be clear
 11–13), `B` and, outside `fxam`, `C0 C2 C3` are not part of the model. -/
 def agrees (e : Expect) : HwOut → Bool
   | .ok r sw =>
+    if e.cOnly then e.undefined || (r == e.result && !bit sw 0) else
     r == e.result && sw % 64 == e.flags && bit sw 9 == e.c1 && !bit sw 6 && !bit sw 7 &&
       match e.codes with
       | some (c3, c2, c0) => bit sw 14 == c3 && bit sw 10 == c2 && bit sw 8 == c0
@@ -105,18 +115,25 @@ def agrees (e : Expect) : HwOut → Bool
 def ofStatus (r : Nat) (s : X87.Status) : Expect :=
   { result := r, flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
 
+/-- The expectation of a C conversion to a 128-bit integer. -/
+def cOnly : Option (BitVec 128) → Expect
+  | some v => { result := v.toNat, cOnly := true }
+  | none => { result := 0, cOnly := true, undefined := true }
+
 /-- The specification's prediction for `op` under control word `cw` on the
 operand `a`.  `none` for an unknown op. -/
+
 def specExpect (op : String) (cw : Nat) (a : Nat) : Option Expect :=
   let rm := X87.rcMode (BitVec.ofNat 16 cw)
   let x : X87.F80 := BitVec.ofNat 80 a
   let fist (w : Nat) := let r := X87.fist rm w x; ofStatus r.1.toNat r.2
   let fisttp (w : Nat) := let r := X87.fisttp w x; ofStatus r.1.toNat r.2
-  let fild (w : Nat) : Expect := { result := (X87.fild w (BitVec.ofNat w a)).toNat }
+  let fild (w : Nat) := let r := X87.fild w (BitVec.ofNat w a); ofStatus r.1.toNat r.2
   match op with
   | "fld32" => let r := X87.fld32 (BitVec.ofNat 32 a); some (ofStatus r.1.toNat r.2)
   | "fld64" => let r := X87.fld64 (BitVec.ofNat 64 a); some (ofStatus r.1.toNat r.2)
-  -- fld m80fp then fstp m80fp: the 80 bits unchanged, nothing raised
+  -- fld m80fp then fstp m80fp: the 80 bits unchanged, nothing raised by
+  -- either (the stub reports the flags of both), C1 cleared
   | "fld80" => some { result := a % 2 ^ 80 }
   | "fild16" => some (fild 16)
   | "fild32" => some (fild 32)
@@ -129,11 +146,12 @@ def specExpect (op : String) (cw : Nat) (a : Nat) : Option Expect :=
   | "fisttp16" => some (fisttp 16)
   | "fisttp32" => some (fisttp 32)
   | "fisttp64" => some (fisttp 64)
-  -- the SDM's `FCHS` and `FABS` pages: C1 is cleared
-  | "fchs" => some { result := (X87.fchs x).toNat }
-  | "fabs" => some { result := (X87.fabs x).toNat }
+  | "fchs" => let r := X87.fchs x; some (ofStatus r.1.toNat r.2)
+  | "fabs" => let r := X87.fabs x; some (ofStatus r.1.toNat r.2)
   -- fxam leaves the register unchanged; the stub stores it afterwards
   | "fxam" => let (c, s) := X87.fxam x; some { result := a % 2 ^ 80, c1 := s, codes := some c.codes }
+  | "cvts128" => some (cOnly (X87.toInt128? x))
+  | "cvtu128" => some (cOnly (X87.toUInt128? x))
   | _ => none
 
 /-! ## Encodings -/
@@ -366,7 +384,7 @@ def dedup (xs : List Nat) : List Nat := Id.run do
 the `fld`/`fstp m80fp` round trip runs on all of it). -/
 def corpus80 : List Nat :=
   dedup (classCorpus80 ++ storeCorpus80 8 24 ++ storeCorpus80 11 53 ++
-    intCorpus80 16 ++ intCorpus80 32 ++ intCorpus80 64)
+    intCorpus80 16 ++ intCorpus80 32 ++ intCorpus80 64 ++ intCorpus80 128)
 
 def corpusFor (k : Kind) : List Nat :=
   match k with
@@ -412,6 +430,7 @@ def windows (op : String) : List (Int × Int) :=
   else if op.startsWith "fist" then
     let w : Int := if op.endsWith "16" then 16 else if op.endsWith "32" then 32 else 64
     [(-3, 2), (w - 4, w + 1), (-70, -60)]
+  else if op.startsWith "cvt" then [(-3, 2), (60, 66), (124, 129)]
   else [(-16382, 16383)]
 
 /-- A random 80-bit operand for `op`: uniform bits, a special exponent (0 or

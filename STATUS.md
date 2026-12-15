@@ -205,15 +205,25 @@ Non-module files may import it as before.
     ⟨15, 64⟩`.
   - Conversions, exceptions masked, each returning its result with a
     `Status` (the six flags and `C1`): `fld32 fld64` (exact), `fst32 rm`
-    and `fst64 rm`, `fild w`, `fist rm w`, `fisttp w` (w = 16, 32, 64), and
-    the specification forms `toInt16? … toUInt64? toInt128? toUInt128?`,
-    `ofInt rm`, `ofInt64 ofUInt64 ofInt128 ofUInt128`.
-  - `fchs fabs fxam`, `rcMode`, `defaultCW` (`0x037F`), `indefinite`,
-    and the policies `x87Policy` and `x87StorePolicy`.
+    and `fst64 rm`, `fild w`, `fist rm w`, `fisttp w` (w = 16, 32, 64),
+    `fchs` and `fabs`, and `ofInt rm`, `ofInt128 rm`, `ofUInt128 rm`. The
+    specification forms `toInt16? … toUInt64? toInt128? toUInt128?`,
+    `ofInt64` and `ofUInt64` return the value only.
+  - `fxam` (the class, and `C1` = the sign), `rcMode`, `defaultCW`
+    (`0x037F`), `indefinite`, and the policies `x87Policy` and
+    `x87StorePolicy`.
 
   The public functions run a proved fast implementation through
   `@[csimp]` (`X86Float/X87/Csimp.lean`), at more than 10^6 operations per
-  second. The theorems of PLAN.md's *Theory* for these operations are in
+  second, the 128-bit `toInt128?` and `toUInt128?` included. Only the
+  format-generic `fldFrom`, `fstTo`, `toInt?` and `toIntRound?` run their
+  definitions. Tests: the x87 hardware driver (`tests/hw/x87`, every
+  instruction above under the four rounding controls, the flags of the
+  result store included), with the C compiler's `long double` to
+  `__int128` conversions as the oracle for `toInt128?` and `toUInt128?`
+  where C defines them; exhaustive `fld m32fp` and `fild m32int` sweeps
+  (nightly); TestFloat `extF80` vectors; exhaustive tiny explicit-bit
+  formats; fault injection. The theorems of PLAN.md's *Theory* for these operations are in
   `X86Float/X87/Theory.lean` and `IEEEFloat/Theory/Explicit.lean`. Proofs
   about `fstTo`, `fist`, `toInt?` and `toIntRound?` should rewrite with
   `fstTo_eq_fstOp` and its siblings: the kernel can't unfold their `match`
