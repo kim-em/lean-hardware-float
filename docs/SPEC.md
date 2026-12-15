@@ -2603,6 +2603,15 @@ gives the masked cases of the SDM's priority (Vol. 1 §4.9.2):
 - otherwise the denormal flag comes before overflow, underflow and
   precision, which are added to it as the rounding gives them.
 
+**The denormal flag of `fcomi` and `fucomi`.** The SDM's two sources
+disagree here. Vol. 1 Table C-2 lists the denormal-operand exception for
+`FCOMI`, `FCOMIP`, `FUCOMI` and `FUCOMIP`, while their Vol. 2 instruction
+page omits `#D` from the floating-point exceptions. On the AMD test
+machine they raise `DE` for a denormal or pseudo-denormal operand compared
+with a number, as `fcom` does. The specification follows Table C-2 and the
+hardware: `fcomi` and `fucomi` use `compare`, with the same denormal rule as
+`fcom` and `fucom`.
+
 **NaN results.** One NaN operand: that NaN, quieted. Two NaNs: a quiet NaN
 beats a signalling one, then the larger fraction wins, then the positive
 sign. The rule is symmetric, so the result does not depend on the operand
