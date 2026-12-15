@@ -4,6 +4,13 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      slice:
+        description: >-
+          Positive number used instead of the run number to choose the sweep
+          slices (A64: slice mod 4; half: slice mod 8). Empty means the run number.
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -125,7 +132,7 @@ jobs:
       - name: Build
         run: make -C tests/hw/a64 && lake build a64sweep
       - name: Sweep (the compiled public API; `ref` and `spec` are also available)
-        run: ./scripts/a64-sweep-tests.sh nightly ${{ matrix.shard }} 16 $(( ${{ github.run_number }} % 4 )) 4 api
+        run: ./scripts/a64-sweep-tests.sh nightly ${{ matrix.shard }} 16 $(( ${{ inputs.slice || github.run_number }} % 4 )) 4 api
 
   testfloat-long:
     name: long Berkeley TestFloat run
@@ -267,7 +274,7 @@ jobs:
         run: lake build halftest && make -C tests/half
       - name: Sweep
         # One eighth of the 76 sweeps each night; full coverage every 8 nights.
-        run: SEED=${{ github.run_number }} ./scripts/half-tests.sh nightly ${{ matrix.shard }} 24 $(( ${{ github.run_number }} % 8 )) 8
+        run: SEED=${{ github.run_number }} ./scripts/half-tests.sh nightly ${{ matrix.shard }} 24 $(( ${{ inputs.slice || github.run_number }} % 8 )) 8
 
   a64-bfcvt-sweeps:
     # A64 bfcvt (single to bfloat16) against the independent FPConvertBF
