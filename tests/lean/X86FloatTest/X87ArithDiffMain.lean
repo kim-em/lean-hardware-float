@@ -7,7 +7,8 @@ import X86FloatTest.X87ArithDiff
 open X86FloatTest.X87Arith
 
 /-- `x87arithdiff [--n N] [--seed S] [--ops a,b] [--family arith,sqrt,cmp,vendor,seq,lib]
-[--cws nearest,down,up,zero] [--fault f] [--no-corpus] [--quiet] [--driver path]`.
+[--cws nearest,down,up,zero] [--fault f] [--no-corpus] [--quiet] [--driver path]
+[--vendor AuthenticAMD|GenuineIntel|...]`.
 See `X86FloatTest.X87ArithDiff` for the exit statuses; any uncaught I/O
 error is an infrastructure error (status 3). -/
 def main (args : List String) : IO UInt32 := do

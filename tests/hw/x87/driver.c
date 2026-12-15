@@ -30,12 +30,16 @@
  *       call lib_fmal / lib_sqrtl, see below) on the operands a, b, c (as
  *       many as the op takes, each in its memory format; for the register
  *       forms a = ST(0) and b = ST(1)).
- *       Output:  "R <r0> <r1> <sw> <rflags>"
+ *       Output:  "R <r0> <r1> <sw> <rflags> <tag> <sw'>"
  *       where <r0> and <r1> are what the stub left at out+0 and out+16 (the
  *       registers left on the stack, ST(0) first, stored with fstp m80fp,
  *       or a sequence's integer result), <sw> the status word as for <op>,
- *       and <rflags> RFLAGS read at once after fcomi/fucomi.  A field the
- *       op does not produce is "-".  Prefilled with 0x5a bytes.
+ *       <rflags> RFLAGS read at once after fcomi/fucomi, and <tag> and
+ *       <sw'> the tag word and status word after the stub's stores (fnstenv;
+ *       not for the libm calls).  A field the op does not produce is "-".
+ *       Prefilled with 0x5a bytes.  <op2> may carry the suffix `_late`, as
+ *       <op>, or `_pop`: the fault-injection stubs that pop once fewer
+ *       (arith.S; the op itself where it does not pop).
  *   cpu
  *       Output: "C <vendor> ldbl=<LDBL_MANT_DIG>/<sizeof(long double)> <model name>"
  *   ops
@@ -211,6 +215,31 @@ struct entry2 { const char *name; stub_t fn, late; int in[3], r0, r1, rflags; ui
 static const struct entry2 table2[] = { STUBS2(ENT2) };
 #define NTABLE2 (sizeof table2 / sizeof table2[0])
 
+/* The `_pop` stubs of arith.S (fault injection): each popping form with one
+ * pop fewer.  `<op2>_pop` of an op without one is the op itself. */
+#define POPS(X)                                                               \
+  X(faddp) X(fmulp) X(fsubp) X(fsubrp) X(fdivp) X(fdivrp)                     \
+  X(fcomp_st1) X(fucomp_st1) X(fcompp) X(fucompp) X(fcomp_m32) X(fcomp_m64)   \
+  X(fcomip) X(fucomip) X(fcomip_c1) X(fucomip_c1)
+#define DECLP(n) extern void x87_##n##_pop(const void *, void *, uint32_t, uint16_t *);
+POPS(DECLP)
+struct entryp { const char *name; stub_t fn; };
+#define ENTP(n) { #n, x87_##n##_pop },
+static const struct entryp tablep[] = { POPS(ENTP) };
+
+/* The stub of variant v (0: the op, 1: `_late`, 2: `_pop`). */
+static stub_t stub2(const struct entry2 *e, int v) {
+  if (v == 1) return e->late;
+  if (v == 2)
+    for (size_t i = 0; i < sizeof tablep / sizeof tablep[0]; i++)
+      if (strcmp(tablep[i].name, e->name) == 0) return tablep[i].fn;
+  return e->fn;
+}
+
+/* The arith.S stubs report the stack after their stores (out+40, out+42);
+ * the libm calls do not. */
+static int has_stack(const struct entry2 *e) { return strncmp(e->name, "lib_", 4) != 0; }
+
 struct entry { const char *name; stub_t fn, late; int in, out; };
 #define ENT(n, i, o) { #n, x87_##n, x87_##n##_late, i, o },
 static const struct entry table[] = { STUBS(ENT) };
@@ -273,8 +302,9 @@ static const struct entry *find(const char *name, int *late) {
 
 static const struct entry2 *find2(const char *name, int *late) {
   size_t n = strlen(name);
-  *late = n > 5 && strcmp(name + n - 5, "_late") == 0;
-  size_t base = *late ? n - 5 : n;
+  *late = n > 5 && strcmp(name + n - 5, "_late") == 0 ? 1
+        : n > 4 && strcmp(name + n - 4, "_pop") == 0 ? 2 : 0;
+  size_t base = *late == 1 ? n - 5 : *late == 2 ? n - 4 : n;
   for (size_t i = 0; i < NTABLE2; i++)
     if (strlen(table2[i].name) == base && strncmp(name, table2[i].name, base) == 0)
       return &table2[i];
@@ -300,14 +330,19 @@ static void run2(const struct entry2 *e, int late, const char *op, const char *c
   if ((cw & 0x3f) != 0x3f) { printf("E unmasked %s\n", op); return; }
   memset(out, 0x5a, sizeof out);
   uint16_t sw = 0;
-  (late ? e->late : e->fn)(in, out, cw, &sw);
+  stub2(e, late)(in, out, cw, &sw);
   printf("R ");
   if (e->r0) print_hex(out, e->r0); else printf("-");
   printf(" ");
   if (e->r1) print_hex(out + 16, e->r1); else printf("-");
   printf(" %x ", sw);
-  if (e->rflags) { uint64_t f; memcpy(&f, out + 32, 8); printf("%llx\n", (unsigned long long)(f & 0xfff)); }
-  else printf("-\n");
+  if (e->rflags) { uint64_t f; memcpy(&f, out + 32, 8); printf("%llx", (unsigned long long)(f & 0xfff)); }
+  else printf("-");
+  if (has_stack(e)) {
+    uint16_t tag, fsw;
+    memcpy(&tag, out + 40, 2); memcpy(&fsw, out + 42, 2);
+    printf(" %x %x\n", tag, fsw);
+  } else printf(" - -\n");
 }
 
 /* bin2 <op2> <cw> <count>: then count 48-byte records on stdin (a, b, c at
@@ -315,12 +350,15 @@ static void run2(const struct entry2 *e, int late, const char *op, const char *c
  * the operand width); writes count 48-byte records to stdout: r0 at 0 and
  * r1 at 16 (the stub's out+0 and out+16, bytes beyond the result width
  * zero), the status word (uint16) at 32, a presence byte at 34 (bit 0: r0,
- * bit 1: r1, bit 2: rflags; bit 7: the record's operands did not fit their
- * widths, nothing was run), zeros at 35-39, and RFLAGS & 0xfff (uint64) at
- * 40.  The binary form of <op2>, for the harness's throughput. */
+ * bit 1: r1, bit 2: rflags, bit 3: the stack after the stores; bit 7: the
+ * record's operands did not fit their widths, nothing was run), a zero at
+ * 35, the tag word and the status word after the stub's stores (uint16) at
+ * 36 and 38, and RFLAGS & 0xfff (uint64) at 40.  The binary form of <op2>,
+ * for the harness's throughput. */
 static int bin2(const struct entry2 *e, int late, uint32_t cw, uint64_t count) {
   static uint8_t ibuf[48 * 1024], obuf[48 * 1024];
-  stub_t fn = late ? e->late : e->fn;
+  stub_t fn = stub2(e, late);
+  int st = has_stack(e);
   while (count > 0) {
     size_t n = count < 1024 ? (size_t)count : 1024;
     if (fread(ibuf, 48, n, stdin) != n) return 0;
@@ -340,7 +378,8 @@ static int bin2(const struct entry2 *e, int late, uint32_t cw, uint64_t count) {
       memcpy(o, out, (size_t)e->r0);
       memcpy(o + 16, out + 16, (size_t)e->r1);
       memcpy(o + 32, &sw, 2);
-      o[34] = (uint8_t)((e->r0 ? 1 : 0) | (e->r1 ? 2 : 0) | (e->rflags ? 4 : 0));
+      o[34] = (uint8_t)((e->r0 ? 1 : 0) | (e->r1 ? 2 : 0) | (e->rflags ? 4 : 0) | (st ? 8 : 0));
+      if (st) memcpy(o + 36, out + 40, 4);
       if (e->rflags) { uint64_t f; memcpy(&f, out + 32, 8); f &= 0xfff; memcpy(o + 40, &f, 8); }
     }
     fwrite(obuf, 48, n, stdout);

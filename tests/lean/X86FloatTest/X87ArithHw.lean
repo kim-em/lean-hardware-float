@@ -14,11 +14,15 @@ x87 consumer sequences, and glibc's `fmal` and `sqrtl`; the model of each
 in `X86Float.X87` (`X86Float/X87/Arith.lean`); the edge corpus and random
 inputs; the fault variants (PLAN.md, Testing 11).
 
-A reply is `R <r0> <r1> <sw> <rflags>`: the registers left on the stack
-after the instruction (raw 80-bit patterns, `ST(0)` first), the status word
-read at once after it, and for `fcomi`/`fucomi` RFLAGS.  The stubs preset
+A reply is `R <r0> <r1> <sw> <rflags> <tag> <sw'>`: the registers left on
+the stack after the instruction (raw 80-bit patterns, `ST(0)` first), the
+status word read at once after it, for `fcomi`/`fucomi` RFLAGS, and the
+tag word and status word after the stub's stores.  The stubs preset
 `C3 C1 C0` to 1 before the instruction, so the model predicts every
-condition code the instruction must write.
+condition code the instruction must write.  `TOP` in the first status word
+shows how many registers the instruction left (one fewer for each pop);
+the tag word `0xFFFF` and `TOP = 0` after the stores show that the stub
+stored exactly those.
 -/
 namespace X86FloatTest.X87Arith
 open IEEEFloat X86Float X86FloatTest.X87Hw
@@ -46,6 +50,9 @@ structure Expect where
   /-- A note printed with a mismatch (the sequences' specification
   function, when it disagrees with the composed instructions). -/
   note : String := ""
+  /-- `TOP` in the status word read after the instruction, compared when
+  given (and then the stack must be empty after the stub's stores). -/
+  top : Option Nat := none
 deriving Repr, Inhabited, BEq
 
 def b01 (b : Bool) : String := if b then "1" else "0"
@@ -62,28 +69,37 @@ def Expect.render (e : Expect) : String :=
   let mask := if e.flagMask == 0x3F then "" else s!" (flags mask {toHex e.flagMask})"
   let c1 := if e.c1Check then s!" C1={b01 e.c1}" else ""
   let note := if e.note == "" then "" else s!" [{e.note}]"
-  s!"{optHex e.r0} {optHex e.r1} flags={toHex e.flags}{mask}{c1}{codes}{zpc}{note}"
+  let top := match e.top with
+    | some t => s!" TOP={t}, then tag=ffff TOP=0" | none => ""
+  s!"{optHex e.r0} {optHex e.r1} flags={toHex e.flags}{mask}{c1}{codes}{zpc}{top}{note}"
 
-/-- A hardware reply, or `err msg` (an infrastructure error). -/
+/-- A hardware reply, or `err msg` (an infrastructure error).  `stk`: the
+tag word and status word after the stub's stores. -/
 inductive HwOut where
-  | ok (r0 r1 : Option Nat) (sw : Nat) (rf : Option Nat)
+  | ok (r0 r1 : Option Nat) (sw : Nat) (rf : Option Nat) (stk : Option (Nat × Nat))
   | err (msg : String)
 deriving Repr, Inhabited, BEq
 
+/-- `TOP`, status-word bits 11–13. -/
+def topOf (sw : Nat) : Nat := (sw >>> 11) % 8
+
 def HwOut.render : HwOut → String
-  | .ok r0 r1 sw rf =>
+  | .ok r0 r1 sw rf stk =>
     let rfs := match rf with
       | some f => s!" rflags={toHex f} (ZPC={b01 (bit f 6)}{b01 (bit f 2)}{b01 (bit f 0)} \
           OF SF AF={b01 (bit f 11)}{b01 (bit f 7)}{b01 (bit f 4)})"
       | none => ""
+    let stks := match stk with
+      | some (tag, fsw) => s!" then tag={toHex tag 4} TOP={topOf fsw}"
+      | none => ""
     s!"{optHex r0} {optHex r1} sw={toHex sw 4} (flags={toHex (sw % 64)} C1={b01 (bit sw 9)} \
-      C3C2C0={b01 (bit sw 14)}{b01 (bit sw 10)}{b01 (bit sw 8)}){rfs}"
+      C3C2C0={b01 (bit sw 14)}{b01 (bit sw 10)}{b01 (bit sw 8)} TOP={topOf sw}){rfs}{stks}"
   | .err m => s!"error {m}"
 
 def isNaN80 (x : Nat) : Bool := exp80 x == 32767 && jbit80 x && frac80 x != 0
 
 def agrees (e : Expect) : HwOut → Bool
-  | .ok r0 r1 sw rf =>
+  | .ok r0 r1 sw rf stk =>
     let r0ok := match e.r0, r0 with
       | some x, some y => if e.nanAny && isNaN80 x then isNaN80 y else x == y
       | none, none => true
@@ -93,7 +109,11 @@ def agrees (e : Expect) : HwOut → Bool
         bit f 6 == z && bit f 2 == p && bit f 0 == c && !bit f 11 && !bit f 7 && !bit f 4
       | none, none => true
       | _, _ => false
-    r0ok && r1 == e.r1 && rfok &&
+    let stackok := match e.top, stk with
+      | some t, some (tag, fsw) => topOf sw == t && tag == 0xFFFF && topOf fsw == 0
+      | some _, none => false
+      | none, _ => true
+    r0ok && r1 == e.r1 && rfok && stackok &&
       (sw % 64) &&& e.flagMask == e.flags &&& e.flagMask && !bit sw 6 && !bit sw 7 &&
       (!e.c1Check || bit sw 9 == e.c1) &&
       match e.codes with
@@ -128,13 +148,19 @@ inductive Fault where
   /-- Not a model variant: the driver's `_late` stubs, which read the
   status word after the first result store. -/
   | late
+  /-- Not a model variant: the driver's `_pop` stubs, in which each popping
+  form pops once fewer (`faddp` as `fadd ST(0), ST(1)`, `fcompp` as
+  `fcomp`), with the same value in `ST(0)` and the same stores. -/
+  | pop
 deriving DecidableEq, Repr, Inhabited
 
-def Fault.all : List Fault := [.ulp, .nan, .flag, .zeroSign, .jbit, .c1, .firstNaN, .swap, .late]
+def Fault.all : List Fault :=
+  [.ulp, .nan, .flag, .zeroSign, .jbit, .c1, .firstNaN, .swap, .late, .pop]
 
 def Fault.name : Fault → String
   | .none => "none" | .ulp => "ulp" | .nan => "nan" | .flag => "flag" | .zeroSign => "zerosign"
   | .jbit => "jbit" | .c1 => "c1" | .firstNaN => "firstnan" | .swap => "swap" | .late => "late"
+  | .pop => "pop"
 
 def Fault.ofString? (s : String) : Option Fault := (Fault.none :: Fault.all).find? (·.name == s)
 
@@ -269,7 +295,11 @@ def kept (keep : Nat) (a b : Nat) : Option Nat × Option Nat :=
   | 1 => (some b, none)
   | _ => (none, none)
 
-def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) : Expect :=
+/-- The model of a comparison.  `amd`: the vendor-difference stubs
+(`CmpForm.comi _ true`) expect the AMD behaviour, `C1` left unchanged;
+otherwise the SDM's (and the specification's), `C1` cleared. -/
+def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) (amd : Bool := false) :
+    Expect :=
   let (x, y) := if k == .swap then (b, a) else (a, b)
   let cmpWith (f : X87.F80 → X87.F80 → X87.CmpOutcome) := faultCmp k (f (rd k x) (rd k y))
   let st (o : X87.CmpOutcome) : Expect :=
@@ -295,9 +325,10 @@ def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) : Expec
     -- C3 C2 C0 unchanged: the stub's preset 1 0 1
     let e := { st o with r0, r1, zpc := o.codes, codes := some (true, false, true) }
     -- the vendor difference (tests/ORACLES.md): the SDM and the
-    -- specification clear C1; the AMD test machine leaves it unchanged, so
-    -- the preset 1 is observed.  Everything else is the specification's.
-    if c1 then { e with c1 := !e.c1 } else e
+    -- specification clear C1; AMD processors (the EPYC 9R14 test machine)
+    -- leave it unchanged, so the preset 1 is observed.  Everything else is
+    -- the specification's.
+    if c1 && amd then { e with c1 := !e.c1 } else e
   | .tst =>
     let o := faultCmp k (X87.ftst (rd k a))
     { st o with r0 := some a, codes := o.codes }
@@ -466,17 +497,28 @@ structure Op where
   args : List Kind
   family : String
   model : Fault → RoundingMode → Array Nat → Expect
+  /-- The registers on the stack when the status word is read (`TOP` is
+  `8 - depth` mod 8); `none` for the libm calls. -/
+  depth : Option Nat := none
 
 def arithOps : List Op :=
   [X87.ArithOp.add, .sub, .subr, .mul, .div, .divr].flatMap fun op =>
     Form.all.map fun f =>
       { name := f.opName op, args := [.f80, f.src], family := "arith",
-        model := fun k rm v => arithModel op f k rm v[0]! v[1]! }
+        model := fun k rm v => arithModel op f k rm v[0]! v[1]!,
+        depth := some (if f == .st0i || f == .sti0 then 2 else 1) }
+
+/-- The registers a comparison form leaves. -/
+def CmpForm.depth : CmpForm → Nat
+  | .reg k | .m32 k | .m64 k | .comi k _ => k
+  | .tst => 1
+
+def mkCmp (n : String) (sig : Bool) (f : CmpForm) (src : Kind) (amd : Bool := false) : Op :=
+  { name := n, args := if f == .tst then [.f80] else [.f80, src], family := "cmp",
+    model := fun k _ v => cmpModel sig f k v[0]! (v[1]?.getD 0) amd, depth := some f.depth }
 
 def cmpOps : List Op :=
-  let mk (n : String) (sig : Bool) (f : CmpForm) (src : Kind) : Op :=
-    { name := n, args := if f == .tst then [.f80] else [.f80, src], family := "cmp",
-      model := fun k _ v => cmpModel sig f k v[0]! (v[1]?.getD 0) }
+  let mk := fun n sig f src => mkCmp n sig f src
   [ mk "ftst" true .tst .f80,
     mk "fcom_st1" true (.reg 2) .f80, mk "fcomp_st1" true (.reg 1) .f80,
     mk "fcompp" true (.reg 0) .f80,
@@ -485,20 +527,28 @@ def cmpOps : List Op :=
     mk "fucom_st1" false (.reg 2) .f80, mk "fucomp_st1" false (.reg 1) .f80,
     mk "fucompp" false (.reg 0) .f80,
     mk "fcomi" true (.comi 2) .f80, mk "fcomip" true (.comi 1) .f80,
-    mk "fucomi" false (.comi 2) .f80, mk "fucomip" false (.comi 1) .f80 ] ++
-  -- the named vendor-difference check: C1 preset to 1 and left unchanged
-  [ mk "fcomi_c1" true (.comi 2 true) .f80, mk "fcomip_c1" true (.comi 1 true) .f80,
-    mk "fucomi_c1" false (.comi 2 true) .f80, mk "fucomip_c1" false (.comi 1 true) .f80 ].map
-    fun o => { o with family := "vendor" }
+    mk "fucomi" false (.comi 2) .f80, mk "fucomip" false (.comi 1) .f80 ]
+
+/-- The named vendor-difference check: `C1` preset to 1 before the `fcomi`
+family; left unchanged on an AMD processor (`amd`), cleared as the SDM
+specifies otherwise. -/
+def vendorOps (amd : Bool) : List Op :=
+  let mk := fun n sig f => { mkCmp n sig f .f80 amd with family := "vendor" }
+  [ mk "fcomi_c1" true (.comi 2 true), mk "fcomip_c1" true (.comi 1 true),
+    mk "fucomi_c1" false (.comi 2 true), mk "fucomip_c1" false (.comi 1 true) ]
 
 def sqrtOp : Op :=
-  { name := "fsqrt", args := [.f80], family := "sqrt", model := fun k rm v => sqrtModel k rm v[0]! }
+  { name := "fsqrt", args := [.f80], family := "sqrt", model := fun k rm v => sqrtModel k rm v[0]!,
+    depth := some 1 }
 
 def seqOps : List Op :=
   ["seq_u64told", "seq_ldtou64", "seq_ldtou64c", "seq_trunc16", "seq_trunc32", "seq_trunc64"].map
     fun n =>
       { name := n, args := [if n == "seq_u64told" then .int 64 else .f80], family := "seq",
-        model := fun k rm v => seqModel n k rm v[0]! }
+        model := fun k rm v => seqModel n k rm v[0]!,
+        -- seq_u64told reads the status word before its store; the others
+        -- after the final fisttp or fistp
+        depth := some (if n == "seq_u64told" then 1 else 0) }
 
 def libOps : List Op :=
   [ { name := "lib_fmal", args := [.f80, .f80, .f80], family := "lib",
@@ -506,13 +556,19 @@ def libOps : List Op :=
     { name := "lib_sqrtl", args := [.f80], family := "lib",
       model := fun k rm v => libModel "lib_sqrtl" k rm v } ]
 
-def opTable : List Op := arithOps ++ [sqrtOp] ++ cmpOps ++ seqOps ++ libOps
+/-- Every op; the vendor-difference check expects the AMD behaviour when
+`amd`. -/
+def opTableFor (amd : Bool) : List Op :=
+  arithOps ++ [sqrtOp] ++ cmpOps ++ vendorOps amd ++ seqOps ++ libOps
+
+def opTable : List Op := opTableFor true
 
 def findOp? (name : String) : Option Op := opTable.find? (·.name == name)
 
-/-- The model under fault `k` for control word `cw`. -/
+/-- The model under fault `k` for control word `cw`, with the expected
+`TOP` after the instruction. -/
 def expect (k : Fault) (op : Op) (cw : Nat) (v : Array Nat) : Expect :=
-  op.model k (X87.rcMode (BitVec.ofNat 16 cw)) v
+  { op.model k (X87.rcMode (BitVec.ofNat 16 cw)) v with top := op.depth.map fun d => (8 - d) % 8 }
 
 /-! ## The edge corpus -/
 
@@ -567,7 +623,12 @@ def memReps (k : Kind) : List Nat :=
 def corpusFor (op : Op) : Array (Array Nat) :=
   match op.args with
   | [.f80] =>
-    (dedup (classReps ++ boundaryReps ++ corpus80)).toArray.map (#[·])
+    let reps := dedup (classReps ++ boundaryReps ++ corpus80)
+    -- glibc sqrtl: canonical encodings only (the non-canonical ones are
+    -- checked against fsqrt itself)
+    let reps := if op.family == "lib" then
+      reps.filter fun x => XBits.isCanonical (f := Format.x87) (f80 x) else reps
+    reps.toArray.map (#[·])
   | [.int 64] => (dedup (fildCorpus 64)).toArray.map (#[·])
   | [.f80, .f80] =>
     let reps := dedup (classReps ++ boundaryReps)
@@ -670,10 +731,12 @@ def parseField (s : String) : Option (Option Nat) :=
 
 def parseOut (line : String) : HwOut :=
   match line.trimAscii.toString.splitOn " " with
-  | ["R", r0, r1, sw, rf] =>
-    match parseField r0, parseField r1, parseHexN? sw, parseField rf with
-    | some r0, some r1, some sw, some rf => .ok r0 r1 sw rf
-    | _, _, _, _ => .err line
+  | ["R", r0, r1, sw, rf, tag, fsw] =>
+    match parseField r0, parseField r1, parseHexN? sw, parseField rf, parseField tag,
+      parseField fsw with
+    | some r0, some r1, some sw, some rf, some tag, some fsw =>
+      .ok r0 r1 sw rf (match tag, fsw with | some t, some f => some (t, f) | _, _ => none)
+    | _, _, _, _, _, _ => .err line
   | _ => .err line
 
 def runBatch (driver : System.FilePath) (cmds : Array String) : IO (Array HwOut) := do
@@ -716,10 +779,11 @@ def getN (b : ByteArray) (i : Nat) : Nat :=
 def parseRecord (b : ByteArray) (i : Nat) : HwOut :=
   let p := b.get! (i + 34)
   if p &&& 0x80 != 0 then .err "operand does not fit its width" else
-  let sw := (b.get! (i + 32)).toNat + (b.get! (i + 33)).toNat * 256
+  let u16 (j : Nat) := (b.get! (i + j)).toNat + (b.get! (i + j + 1)).toNat * 256
   .ok (if p &&& 1 != 0 then some (getN b i) else none)
-    (if p &&& 2 != 0 then some (getN b (i + 16)) else none) sw
+    (if p &&& 2 != 0 then some (getN b (i + 16)) else none) (u16 32)
     (if p &&& 4 != 0 then some (getU64 b (i + 40)).toNat else none)
+    (if p &&& 8 != 0 then some (u16 36, u16 38) else none)
 
 /-- Run a batch of operand tuples of `op` under `cw` through the driver's
 `bin2` command. -/

@@ -16,7 +16,8 @@
  * `out` receives the x87 registers left on the stack after the instruction,
  * stored with `fstp m80fp` in stack order: ST(0) at out+0, ST(1) at out+16
  * (or, for a sequence, its integer result at out+0), and, for fcomi and
- * fucomi, RFLAGS as read by pushfq at once after the instruction at out+32.
+ * fucomi, RFLAGS as read by pushfq at once after the instruction at out+32;
+ * the tag word and status word after the stores at out+40 and out+42.
  *
  * Each stub saves the caller's control word and MXCSR, runs `fninit`,
  * loads `cw` with `fldcw`, loads its operands, presets the condition codes
@@ -37,10 +38,19 @@
  * the `ST(i), ST(0)` forms.  The comment beside each gives the SDM's Intel
  * form.  ST(i) is ST(1) throughout.
  *
+ * The status word read at once after the instruction also gives TOP
+ * (bits 11-13): fninit leaves TOP = 0, each load decrements it and each pop
+ * increments it, so TOP shows how many registers the instruction left.
+ * Before returning, every stub stores its environment (STACKCHK): the tag
+ * word and the status word after its stores, at out+40 and out+42, which
+ * show that the stores emptied the stack.
+ *
  * The `_late` stubs are the deliberately broken variant for fault
  * injection: they read the status word after the first result store, which
  * clears C1.  Stubs that leave no register have no store, and their late
- * variant is the same sequence.
+ * variant is the same sequence.  The `_pop` stubs (end of file) are another:
+ * each popping form replaced by the instruction that leaves the same value
+ * in ST(0) with one pop fewer, and stores as if it had popped.
  */
         .text
 
@@ -71,7 +81,19 @@
         .type name,@function;     \
 name:   PRO
 
+/* The stack after the stub's stores: fnstenv, then the tag word (offset 8
+ * of the environment) to out+40 and the status word (offset 4, for TOP)
+ * to out+42.  Every stub stores what it leaves, so the tag word must be
+ * 0xFFFF (all empty) and TOP 0. */
+#define STACKCHK                  \
+        fnstenv 16(%rsp);         \
+        movw    24(%rsp), %ax;    \
+        movw    %ax, 40(%rsi);    \
+        movw    20(%rsp), %ax;    \
+        movw    %ax, 42(%rsi)
+
 #define TAIL(name)                \
+        STACKCHK;                 \
         EPI;                      \
         .size name, .-name
 
@@ -401,5 +423,47 @@ name:   PRO
         TRUNC(x87_seq_trunc32_late, fistpl)
         TRUNC(x87_seq_trunc64, fistpll)
         TRUNC(x87_seq_trunc64_late, fistpll)
+
+/* Fault injection (`--fault pop`): each popping form replaced by the
+ * instruction that leaves the same value in ST(0) and pops once fewer
+ * (faddp by fadd ST(0), ST(1); fsubp, ST(1) - ST(0), by fsubr ST(0), ST(1);
+ * fcompp by fcomp; fcomp by fcom; fcomip by fcomi), with the stores of the
+ * popping form.  One register is left on the stack, which only TOP and the
+ * tag word show. */
+#define POP1(name, insn, fl)      \
+        HEAD(x87_##name##_pop);   \
+        LOAD2; PRESET;            \
+        insn;                     \
+        fnstsw  (%rcx);           \
+        fl;                       \
+        fstpt   (%rsi);           \
+        STOREFLAGS;               \
+        TAIL(x87_##name##_pop)
+#define POP0(name, ld, insn)      \
+        HEAD(x87_##name##_pop);   \
+        ld; PRESET;               \
+        insn;                     \
+        fnstsw  (%rcx);           \
+        TAIL(x87_##name##_pop)
+        POP1(faddp, I_fadd_st0i, NOFL)
+        POP1(fmulp, I_fmul_st0i, NOFL)
+        POP1(fsubp, I_fsubr_st0i, NOFL)
+        POP1(fsubrp, I_fsub_st0i, NOFL)
+        POP1(fdivp, I_fdivr_st0i, NOFL)
+        POP1(fdivrp, I_fdiv_st0i, NOFL)
+        POP1(fcomp_st1, I_fcom_st1, NOFL)
+        POP1(fucomp_st1, I_fucom_st1, NOFL)
+        POP0(fcompp, LOAD2, I_fcomp_st1)
+        POP0(fucompp, LOAD2, I_fucomp_st1)
+        POP0(fcomp_m32, LOAD1, I_fcom_m32)
+        POP0(fcomp_m64, LOAD1, I_fcom_m64)
+#undef PRESETBITS
+#define PRESETBITS 0x4100
+        POP1(fcomip, I_fcomi, RFLAGS)
+        POP1(fucomip, I_fucomi, RFLAGS)
+#undef PRESETBITS
+#define PRESETBITS 0x4300
+        POP1(fcomip_c1, I_fcomi, RFLAGS)
+        POP1(fucomip_c1, I_fucomi, RFLAGS)
 
         .section .note.GNU-stack,"",@progbits
