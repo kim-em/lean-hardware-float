@@ -714,7 +714,10 @@ where `x` itself is on the grid.
 | `toShortestDec_m` | `m = 0` iff `b` is a zero; otherwise `m` has no trailing zero. |
 | `parseDecimalOutput_toShortestDecimal`, `readDecimalString_toShortestDecimal` | The string parses back to `⟨neg, m, e⟩` and the suffix flag, and reads back as `b`. |
 
-### Printers through the public parser — `X86Float/Literal/Bridge.lean`
+### Printers through the public parser — `IEEEFloat/Literal/Bridge.lean`, `X86Float/Literal/Bridge.lean`
+
+The format-generic statements are in `IEEEFloat.Literal.Bridge`; `X86Float.Literal` re-exports
+them under the names below, and states the `F64`/`F32` corollaries.
 
 The theorems above use the printers' own output parsers. These state the
 same facts for the public C parser. `Literal.signedLiteral f ty` is
@@ -2680,8 +2683,10 @@ NaN prints as `qnan:0x…` or `snan:0x…` with its payload, which
 `ofSignedLiteral?_toShortestDecimal`, `ofSignedLiteral?_toHexString` and
 `parseHexOutput_toHexString` (every encoding), minimality
 `sigDigits_toShortestDecimal_le` and closeness `toShortestDecimal_closest`.
-The generic `long double` literal section that these share with the x87
-printers is `X86Float/Literal/LongDouble.lean`.
+The format-generic bridge they rest on, shared with the x87 printers, is
+`IEEEFloat/Literal/Bridge.lean` and `IEEEFloat/Literal/LongDouble.lean`
+(namespace `IEEEFloat.Literal.Bridge`; `X86Float.Literal` re-exports every
+name), so `AArch64Float` imports nothing from `X86Float`.
 
 Oracles: glibc's `strtold`, `printf("%La")` and `printf("%.*Le")` where
 `long double` is binary128 (AArch64), and `strtof128` and `strfromf128` on

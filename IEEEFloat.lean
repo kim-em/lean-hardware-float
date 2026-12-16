@@ -47,9 +47,11 @@ public import IEEEFloat.CmpPred
 public import IEEEFloat.Literal.Convert
 public import IEEEFloat.Literal.ConvertCorrect
 public import IEEEFloat.Literal.Bounded
+public import IEEEFloat.Literal.Bridge
 public import IEEEFloat.Literal.Digits
 public import IEEEFloat.Literal.Grammar
 public import IEEEFloat.Literal.HexPrint
+public import IEEEFloat.Literal.LongDouble
 public import IEEEFloat.Literal.Parse
 public import IEEEFloat.Literal.ParseCorrect
 public import IEEEFloat.Literal.RoundNat
