@@ -296,6 +296,31 @@ Non-module files may import it as before.
   per 1000-character literal, 185 µs per shortest printing, 9 µs per hex
   printing. Tested against glibc `strtold`, `%La` and `%.*Le` in every
   rounding mode (`littest x87`, `printtest --x87`). `docs/SPEC.md` §24.
+- `AArch64Float.F128` (milestone 21, `AArch64Float/F128/`): binary128,
+  C's `long double` on AArch64, on `F128.T = BitVec 128`. The policy
+  `f128Policy` (`F128/Policy.lean`) is written from black-box observation
+  of the AArch64 runtime (libgcc's soft-float routines, glibc's `sqrtl` and
+  `fmal`) on a Graviton4: A64 NaN selection, except that `fmal` takes the
+  first quiet NaN of `x, y, z`; default NaN `0x7FFF_FFFF_…_FFFF`
+  (`sqrtl`: A64's `0x7FFF_8000_…`); tininess before rounding; `FPCR.FZ`
+  and `FPCR.DN` ignored; NaNs and out-of-range values convert to the
+  integer bound on their sign side. The API (`F128/Basic.lean`): `add sub
+  mul div sqrt fma neg abs`, the comparisons and classes, `toF16/32/64`,
+  `ofF16/32/64`, `ofInt32/64/128`, `ofUInt32/64/128`, C's truncating casts
+  `truncInt32 … truncUInt128` and `toInt32? … toUInt128?`, each with a
+  `…With env` form that returns the flags. Every function compiles to a
+  proved integer implementation through `@[csimp]` (`F128/Csimp.lean`, on
+  the `Nat` kernels `IEEEFloat/Fast/NatRound`, `NatSum`, `NatDiv`,
+  `NatSqrt`), at 0.26M (sub) to 1.4M (`truncInt64`) operations per second
+  on one core; PLAN.md's binary128 target is 10^5. `F128/Theory.lean`
+  relates it to A64 (`f128Policy_eq`, `addWith_eq_fadd` on non-NaN
+  results, `sqrtWith_eq_fsqrt`, …). The C view `AArch64Float.C.LongDouble`
+  (`C/LongDouble*.lean`) with its Annex F contract
+  (`C/LongDoublePermitted.lean`). Tests: the runtime oracle `tests/f128`
+  (`f128diff --target a64` on AArch64, `--target x86` against
+  `__float128`, non-NaN), the calibration recordings, known answers,
+  TestFloat `f128`, the fast path against `Ref`, the routing check
+  `F128CsimpCheck`, fault injection. `docs/SPEC.md` §25.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;
