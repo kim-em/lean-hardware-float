@@ -38,13 +38,16 @@ bits (24 or 53) on the extended exponent range (`Precision.fmt`):
 
 `rndXA_correct` states the result as `pcR`, the specification's rounded
 result with its `C1` (the body of `rebiasResult`).  `tinyA` is the
-tininess test of `pcTiny` on the same input: by the exponent alone away
-from `emin - 1`, and by the reference (`tinySlow`) at `emin - 1`, where
-the rounding may carry to `2^emin`.
+tininess test (of `pcTiny`, and of `storeTiny` at binary32 and binary64)
+on the same input at a format of at most 64 bits: by the exponent alone
+away from `emin - 1`, and by the reference (`tinySlow`) at `emin - 1`,
+where the rounding may carry to `2^emin`.
 -/
 
 namespace X86Float
 namespace X87
+
+namespace Fast
 
 /-- The result of rounding `q` under precision control `pc` in mode `rm`,
 written as the instructions return it: the canonical encoding, the flags
@@ -58,7 +61,6 @@ theorem rebiasResult_eq (pc : Precision) (rm : RoundingMode) (q : Rat) (ovf : Bo
     rebiasResult pc rm q ovf = pcR pc rm (q * (2 : Rat) ^ (if ovf then -(rebiasExp : Int) else (rebiasExp : Int))) :=
   rfl
 
-namespace Fast
 
 open IEEEFloat.Fast IEEEFloat.Ref
 
@@ -624,16 +626,16 @@ theorem tinyWith_far (f : Format) (hp : 1 ≤ f.p) (rm : RoundingMode) (neg : Bo
       exact Nat.pow_le_pow_right (by decide) (by lia)
     · rfl
 
-/-- The reference tininess test at `pc.fmt` of `(-1)^neg · c · 2^j`. -/
-@[noinline] def tinySlow (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Bool :=
-  tinyWith .afterRounding pc.fmt rm neg c.toNat 1 j
+/-- The reference tininess test at the format `f` of `(-1)^neg · c · 2^j`. -/
+@[noinline] def tinySlow (f : Format) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Bool :=
+  tinyWith .afterRounding f rm neg c.toNat 1 j
 
-/-- Is `(-1)^neg · c · 2^j` tiny at `pc.fmt` (tininess after rounding)?
-By its exponent, except at `emin - 1`. -/
-@[inline] def tinyA (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Bool :=
+/-- Is `(-1)^neg · c · 2^j` nonzero and tiny at the format `f` (tininess
+after rounding)?  By its exponent, except at `emin - 1`. -/
+@[inline] def tinyA (f : Format) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Bool :=
   if c.hi == 0 && c.lo == 0 then false else
   let E : Int := (U128.log2 c : Int) + j
-  if E < -16383 then true else if -16382 ≤ E then false else tinySlow pc rm neg c j
+  if E < f.emin - 1 then true else if f.emin ≤ E then false else tinySlow f rm neg c j
 
 theorem rtoAt_pos (n d : Nat) (s : Int) (hd : 0 < d) (hn : 0 < n) : 0 < rtoAt n d s := by
   unfold rtoAt
@@ -643,11 +645,12 @@ theorem rtoAt_pos (n d : Nat) (s : Int) (hd : 0 < d) (hn : 0 < n) : 0 < rtoAt n 
   exact Nat.pos_of_ne_zero fun h0 => this ((rto_eq_zero _ _ hD).1 h0)
 
 open RatPow in
-theorem tinyA_correct (pc : Precision) (rm : RoundingMode) (neg : Bool)
+/-- **Tininess of a rounding input** at a format of at most 64 bits. -/
+theorem tinyA_correct (f : Format) (hp1 : 1 ≤ f.p) (hp2 : f.p ≤ 64) (rm : RoundingMode) (neg : Bool)
     (c : U128) (j : Int) (n d : Nat) (k : Int) (hd : 0 < d) (hc : c.toNat = rtoAt n d (k - j))
     (hbig : 2 ^ 65 ≤ c.toNat ∨ (scale n d (k - j)).1 % (scale n d (k - j)).2 = 0) :
-    tinyA pc rm neg c j = pcTiny pc rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k) := by
-  unfold pcTiny
+    tinyA f rm neg c j = (decide (Value.signRat neg * ((n : Rat) / d) * 2 ^ k ≠ 0) &&
+      isTiny f rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k)) := by
   rcases Nat.eq_zero_or_pos n with hn | hn
   · subst hn
     have hc0 : c.toNat = 0 := by
@@ -667,11 +670,11 @@ theorem tinyA_correct (pc : Precision) (rm : RoundingMode) (neg : Bool)
       · exact h1 h
     · exact h2 h
   have hc0 : 0 < c.toNat := by rw [hc]; exact rtoAt_pos n d _ hd hn
-  have hT := tiny_of_rto .afterRounding pc.fmt rm neg n d c.toNat k j hd (by rw [pc_p]; cases pc <;> decide) hc
+  have hT := tiny_of_rto .afterRounding f rm neg n d c.toNat k j hd hp1 hc
     (by
       rcases hbig with hb | hb
-      · left; rw [pc_p]
-        exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by have := pc.bits_le; lia)) hb
+      · left
+        exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) hb
       · exact Or.inr hb)
   have hn' : (n != 0) = true := by simp; lia
   have hc' : (c.toNat != 0) = true := by simp; lia
@@ -680,8 +683,7 @@ theorem tinyA_correct (pc : Precision) (rm : RoundingMode) (neg : Bool)
   change _ = isTinyWith .afterRounding _ _ _
   rw [hT]
   have hz : (c.hi == 0 && c.lo == 0) = false := by rw [U128.isZero_eq]; simp; lia
-  have hf := tinyWith_far pc.fmt (by rw [pc_p]; cases pc <;> decide) rm neg c.toNat j hc0
-  rw [pc_emin] at hf
+  have hf := tinyWith_far f hp1 rm neg c.toNat j hc0
   unfold tinyA
   rw [ite_eq_right (by simp [hz]), U128.log2_eq]
   simp only
@@ -690,6 +692,12 @@ theorem tinyA_correct (pc : Precision) (rm : RoundingMode) (neg : Bool)
   · split
     · rw [hf.2 (by lia)]
     · rfl
+
+theorem pcTiny_eq (pc : Precision) (rm : RoundingMode) (q : Rat) :
+    pcTiny pc rm q = (decide (q ≠ 0) && isTiny pc.fmt rm q) := rfl
+
+theorem pc_p_le (pc : Precision) : 1 ≤ pc.fmt.p ∧ pc.fmt.p ≤ 64 := by
+  rw [pc_p]; cases pc <;> decide
 
 end Fast
 end X87
