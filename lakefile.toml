@@ -160,3 +160,10 @@ srcDir = "tests/lean"
 name = "x87arithdiff"
 root = "X86FloatTest.X87ArithDiffMain"
 srcDir = "tests/lean"
+
+# The milestone 20d observation reports (tests/hw/x87/observations) against
+# the specification of the full control word: every committed case.
+[[lean_exe]]
+name = "x87obs"
+root = "X86FloatTest.X87ObsMain"
+srcDir = "tests/lean"
