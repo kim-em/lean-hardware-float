@@ -475,6 +475,7 @@ theorem toUIntAnnexFFin_eq (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (b : Bits X8
   cases toIntMag .towardZero s lo q with
   | none =>
     intro hspec
+    simp only at hspec
     simp only
     rw [ite_eq_right]
     rw [hrg _ h1]
