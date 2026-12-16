@@ -466,7 +466,7 @@ theorem minMax_sel (hf : IEEEFloat.Fast.Good f) (a : Bits f)
       IEEEFloat.Ref.roundBitsP (aarch64Policy env) f env.mode (decode a).sign (decode a).sig 1 (decode a).qexp := by
   obtain ⟨hd, -, hz⟩ := IEEEFloat.Fast.finNZ_spec hf a h
   refine ⟨by rw [hd]; rfl, by rw [hd]; exact IEEEFloat.Fast.isZero_finite_nz hz, ?_, ?_⟩
-  · rw [hd]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> lia
+  · rw [hd]; simp only [Value.sig]; have := Nat.two_pow_pos f.fracBits; split <;> lia
   rw [out_eq]; simp only [toU]
   rw [IEEEFloat.Fast.signU_eq hf, ← IEEEFloat.Fast.sign_decode a]
   exact IEEEFloat.Fast.roundCoreWith_fin (a64P env) hf env.mode _ a hd hz

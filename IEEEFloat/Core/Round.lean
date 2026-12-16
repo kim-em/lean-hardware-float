@@ -91,7 +91,7 @@ theorem roundedMantissa_eq {em : ExtendedMantissa} {N D : Nat} (hD : 0 < D) (h :
   subst h1 h2 h3
   unfold ExtendedMantissa.roundedMantissa ExtendedMantissa.accuracy Ref.roundDiv
   by_cases hz : N % D = 0
-  · simp [hz, Accuracy.roundToNearestEven]; lia
+  · simp [hz, Accuracy.roundToNearestEven, Nat.pos_iff_ne_zero.mp hD]
   · rcases Nat.lt_trichotomy (2 * (N % D)) D with h | h | h
     · have a : decide (D ≤ 2 * (N % D)) = false := by simp; lia
       have b : decide (N % D ≠ 0 ∧ 2 * (N % D) ≠ D) = true := by simp; lia
@@ -127,7 +127,7 @@ theorem pack_finite_eq (neg : Bool) {m : Nat} {Q : Int} (hm0 : 0 < m) (hm : m < 
   have hQx : f.maxQuantumExp = (f.bias : Int) - f.fracBits := rfl
   have hemin : f.emin = 1 - (f.bias : Int) := rfl
   have hmaxB : f.maxBExp = 2 ^ f.e - 1 := rfl
-  unfold UnpackedFloat.pack
+  rw [UnpackedFloat.pack]
   have hbias : f.toCore.exponentBias = f.bias := rfl
   rw [hbias]
   have hB : (((Q + f.bias + f.fracBits).toNat : Nat) : Int) = Q + f.bias + f.fracBits := by

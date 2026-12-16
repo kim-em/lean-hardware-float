@@ -476,7 +476,7 @@ theorem magnitude_pos {f : Format} {b : Bits f} (h : (absValue b).sig ≠ 0) : 0
 
 theorem absValue_nz {f : Format} {b : Bits f} (h : (absValue b).sig ≠ 0) :
     b.bexp ≠ 0 ∨ b.frac ≠ 0 := by
-  unfold absValue Value.sig at h; split at h <;> lia
+  simp only [absValue, Value.sig] at h; split at h <;> lia
 
 theorem magnitude_in {f : Format} {b : Bits f} :
     inInterval (absValue b).roundLo (absValue b).roundHi (absValue b).roundClosed (magnitude b) = true :=
@@ -715,7 +715,7 @@ theorem readSigned_toShortestDec {f : Format} (hf : f.WF) (b : Bits f) (hfin : b
     readSigned f (toShortestDec b).neg (decimalValue (toShortestDec b).m (toShortestDec b).e) = b := by
   by_cases hnz : (absValue b).sig = 0
   · have hz : b.bexp = 0 ∧ b.frac = 0 := by
-      unfold absValue Value.sig at hnz; have := Nat.two_pow_pos f.fracBits; split at hnz <;> lia
+      simp only [absValue, Value.sig] at hnz; have := Nat.two_pow_pos f.fracBits; split at hnz <;> lia
     simp only [toShortestDec, shortestCore_zero hnz, decimalValue_zero]
     have h := readSigned_exact hf b hfin
     rw [decode_of_finite hfin] at h
@@ -780,7 +780,7 @@ theorem toShortestDec_m {f : Format} (hf : f.WF) (b : Bits f) :
       ((toShortestDec b).m ≠ 0 → (toShortestDec b).m % 10 ≠ 0) := by
   by_cases hnz : (absValue b).sig = 0
   · have hz : b.bexp = 0 ∧ b.frac = 0 := by
-      unfold absValue Value.sig at hnz; have := Nat.two_pow_pos f.fracBits; split at hnz <;> lia
+      simp only [absValue, Value.sig] at hnz; have := Nat.two_pow_pos f.fracBits; split at hnz <;> lia
     simp [toShortestDec, shortestCore_zero hnz, hz]
   · obtain ⟨c, _, _, _, _, _, hm0, hm10⟩ := out_facts hf hnz
     refine ⟨⟨fun h => absurd h hm0, fun h => absurd ?_ hnz⟩, fun _ => hm10⟩
@@ -803,7 +803,7 @@ theorem roundBits_toShortestDec {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.
     (hnz : b.bexp ≠ 0 ∨ b.frac ≠ 0) :
     (roundBits f .nearestEven (toShortestDec b).value).1 = b := by
   have hsig : (absValue b).sig ≠ 0 := by
-    unfold absValue Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> lia
+    simp only [absValue, Value.sig]; have := Nat.two_pow_pos f.fracBits; split <;> lia
   have h := readSigned_toShortestDec hf b hfin
   obtain ⟨_, _, _, _, _, _, hm0, _⟩ := out_facts hf hsig
   have hpos : decimalValue (toShortestDec b).m (toShortestDec b).e ≠ 0 := by

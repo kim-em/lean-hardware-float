@@ -53,7 +53,7 @@ variable {f : Format}
 
 theorem sig_pos {s : Bool} {be m : Nat} (h : be ≠ 0 ∨ m ≠ 0) : 0 < (Value.finite s be m : Value f).sig := by
   have := Nat.two_pow_pos f.fracBits
-  unfold Value.sig; split <;> lia
+  simp only [Value.sig]; split <;> lia
 
 /-- The fast product, for finite nonzero operands, as `Ref` computes it. -/
 theorem mulFin_spec (hf : Good f) (rm : RoundingMode) (a b : Bits f)

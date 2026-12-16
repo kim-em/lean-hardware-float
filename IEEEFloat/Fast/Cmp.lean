@@ -366,7 +366,7 @@ theorem roundCoreWith_fin (P : Policy) (hf : Good f) (rm : RoundingMode) (s : Bo
   have hq := qexpU_eq hf a a.sign
   rw [← hd] at hm hq
   have h0 : 0 < (decode a).sig := by
-    rw [hd]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> lia
+    rw [hd]; simp only [Value.sig]; have := Nat.two_pow_pos f.fracBits; split <;> lia
   have hp53 : 2 ^ f.p ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) hf.p53
   rw [← hm, ← hq]
   exact roundCoreWith_eqP P f hf rm s _ _ (by rw [hm]; exact h0)
