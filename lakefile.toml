@@ -166,6 +166,7 @@ srcDir = "tests/lean"
 [[lean_exe]]
 name = "x87obs"
 root = "X86FloatTest.X87ObsMain"
+srcDir = "tests/lean"
 
 # x87 differential testing under the full control word against
 # tests/hw/x87 (exec.S, milestone 20d): every precision control, rounding
