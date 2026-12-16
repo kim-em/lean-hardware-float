@@ -1096,6 +1096,16 @@ rounding mode runs in nearest only.  It reads the oracle's type from its
 match.  The model under test is the public `AArch64Float.F128` API
 (`--model api`) or the generic specification (`--model spec`).
 
+On an AArch64 machine without Lean, `tests/f128/replay.py` stands in for
+the oracle in three steps: `f128diff --oracle tests/f128/replay.py
+--target a64 …` with `F128_REPLAY_MODE=record` logs the questions of a
+run (seeded, so the same arguments ask the same questions); the AArch64
+machine runs `f128-oracle` on `info` and the questions and interleaves
+questions and replies; then the same `f128diff` run with
+`F128_REPLAY_MODE=replay` and `F128_REPLAY_DB` set to that file compares
+against the recorded AArch64 replies, and fails on any question that was
+not recorded.
+
 Excluded fields: on x86-64, NaN payloads and the underflow flag; binary16
 conversions where the compiler lacks `_Float16`.  In TestFloat, NaN payloads
 and the integer of an invalid conversion; TestFloat has no conversions
