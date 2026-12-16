@@ -158,7 +158,7 @@ theorem sqrtNoTie_value {be m : Nat} (hv : (Value.finite false be m : Value f).V
   have hsig : (Value.finite false be m : Value f).sig < 2 ^ (f.fracBits + 1) := by
     have := hv.2
     rw [Nat.pow_succ]
-    unfold Value.sig; split <;> lia
+    simp only [Value.sig]; split <;> lia
   have hq : f.emin - f.fracBits ≤ (Value.finite false be m : Value f).qexp := by
     unfold Value.qexp Format.emin; lia
   show x ≠ ((Nat.sqrt (x / (2 : Rat) ^ (2 * Q)).floor.toNat : Rat) * 2 ^ Q +
