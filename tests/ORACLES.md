@@ -38,6 +38,8 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) | not run on AArch64 yet | n/a |
 | glibc `strtold` (x87 `long double` literal parsing, `tests/literals/strtold_oracle.c`, `littest x87`; milestone 20b) | yes: the 80-bit pattern | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | n/a: `long double` is binary128 there (milestone 21); the oracle exits 5 and `littest x87` skips | n/a |
 | glibc `printf("%La")`, `printf("%.*Le")` + `strtold` (x87 printing, `shortest_oracle.c` type `l`, `printtest --x87`; milestone 20b) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; the exact value of `%La` against our hex string; `strtold` read-back of our decimal and hex strings | n/a (NaN and raw forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.*Le` neighbours in down, toward zero, up; `strtold` nearest | n/a: x87 only | n/a |
+| glibc binary128 parsing: `strtold` where `long double` is binary128 (AArch64), `strtof128` elsewhere (x86-64) (`tests/literals/strtof128_oracle.c`, `littest f128`; milestone 21) | yes: the 128-bit pattern | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact; with `strtof128`, UE may be clear where ours is set for a result of magnitude exactly 2^-16382 (glibc on x86-64 detects tininess after rounding, binary128 on AArch64 before): counted and reported, no other flag difference allowed; with `strtold` everything enforced | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | yes: `strtold` (to be run on the arm64 runner); on this host `strtof128` | n/a |
+| glibc binary128 printing: `printf("%La")`, `printf("%.*Le")` + `strtold` (AArch64), `strfromf128` (`%a`, `%.Ne`) + `strtof128` elsewhere (`shortest_oracle.c` type `q`, `printtest --f128`; milestone 21) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; `%La` string equal to our hex string and of the same exact value; glibc read-back of our decimal and hex strings | n/a (NaN forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.Ne` neighbours in down, toward zero, up; parse nearest | yes: `long double` there; on this host `_Float128` | n/a |
 | binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet | n/a |
 | … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet | n/a |
 | C compiler's `__int128` conversions (`tests/int128`, `lake exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake test` block `int128` | n/a |
@@ -941,6 +943,41 @@ Notes:
   Quick mode (CI): 70800 checks, 6 s; `full` (nightly): about 3.1 million,
   4 minutes.  Fault line `printtest-x87` (`ulp nan zerosign digits jbit`;
   `jbit` prints the pattern with `J` as the exponent implies).
+* **binary128 parsing** (milestone 21).  `tests/literals/strtof128_oracle.c`
+  (built by `make -C tests/literals` to `.lake/literals/strtof128-oracle`)
+  calls `strtold` where `long double` is binary128 (`LDBL_MANT_DIG == 113`,
+  `LDBL_MAX_EXP == 16384`, AArch64) and glibc's `strtof128` on `_Float128`
+  elsewhere; it never uses the x87 format, and where neither exists it
+  prints `SKIP …` and exits 5 (`littest f128` exits 77).  Its first line
+  names the entry point (`I strtold`, `I strtof128`); then the protocol of
+  `strtold_oracle.c` with 32 hex digits.  `lake exe littest f128` runs the
+  inputs of `littest x87` moved to binary128 (halfway points of the 113-bit
+  significand, the overflow threshold `(2 − 2^−113)·2^16383`, the subnormal
+  range down to `2^−16494`, the values just below `2^−16382`, enormous
+  exponents, every suffix, rejects, random strings) in the four modes, and
+  `roundBitsWith .beforeRounding Format.binary128` against
+  `F128.ofCLiteralWith?` in all six modes.  Flags: all five compared.  The
+  only allowed difference, and only with `strtof128`, is UE for a result of
+  magnitude exactly `2^−16382`: glibc 2.34 on x86-64 detects tininess after
+  rounding, our binary128 entry points before (`f128Policy`); these are
+  counted (`allowed: UE, …`; 174 of 121824 checks in quick mode).  With
+  `strtold` on AArch64 nothing is allowed.  Quick mode: 121824 checks,
+  about 40 s on this host under `nice -n 19` with 4 cores.  Fault line
+  `littest-f128` (`ulp flag zerosign`).
+* **binary128 printing** (milestone 21).  `printtest --f128` runs the
+  binary128 printers on random and boundary encodings (every class, both
+  signs, binade and subnormal edges, powers of two, NaN payloads) against
+  `shortest_oracle.c` queries of type `q`: `printf("%.*Le")`/`printf("%La")`
+  and `strtold` where `long double` is binary128, `strfromf128` with
+  `"%.Ne"` and `"%a"` and `strtof128` elsewhere.  The digit count of our
+  shortest decimal must equal glibc's, our nearest decimal its nearest when
+  that reads back, glibc's `%La` string must equal our hex string without
+  the suffix (glibc prints binary128 as `0x1.…p`) in all four modes, and
+  glibc must read our decimal and hex strings back to the pattern.
+  Infinities and NaNs print in the hex form from both printers and are
+  checked by our parser.  The oracle answers the probe `P q 0` with the
+  entry points it uses.  Quick mode: 55910 checks, about 25 s on this host.
+  Fault line `printtest-f128` (`ulp nan zerosign digits`).
 * **x87 hardware** (PLAN.md, Testing 11; milestone 20a).  The driver
   (`tests/hw/x87/driver.c`, `tests/hw/x87/ops.S`, built to
   `.lake/hw/x87-hw`) executes one x87 instruction per command,

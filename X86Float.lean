@@ -52,6 +52,7 @@ public import IEEEFloat.Literal.Value
 public import IEEEFloat.Literal.HexPrint
 public import IEEEFloat.Literal.Shortest
 public import X86Float.Literal.Bridge
+public import X86Float.Literal.LongDouble
 public import X86Float.Theory.Scaling
 public import X86Float.Theory.DoubleRounding
 public import X86Float.Consumer.Basic

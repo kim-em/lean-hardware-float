@@ -92,6 +92,12 @@ printtest | ulp nan zerosign digits | .lake/build/bin/printtest quick
 # prints the pattern with the integer bit the exponent implies (a
 # pseudo-denormal as a denormal, an unsupported encoding as a canonical one).
 printtest-x87 | ulp nan zerosign digits jbit | .lake/build/bin/printtest quick --x87
+# The binary128 long double entry points (milestone 21) against strtold where
+# long double is binary128 (AArch64) or glibc's strtof128 (x86-64), the fault
+# applied to every 128-bit result and its flags; and the binary128 printers
+# against printf("%La")/printf("%.*Le") or strfromf128 ("%a", "%.Ne").
+littest-f128 | ulp flag zerosign | .lake/build/bin/littest f128
+printtest-f128 | ulp nan zerosign digits | .lake/build/bin/printtest quick --f128
 # Consumer sequences against hardware (needs `make -C tests/hw`; the
 # hardware job), the fault applied to the prediction of the Lean sequence model;
 # `native` flips the lowest bit of the native path's prediction for the

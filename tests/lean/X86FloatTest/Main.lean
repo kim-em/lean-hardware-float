@@ -4,6 +4,8 @@ import X86FloatTest.BitExamples
 import X86FloatTest.X87Examples
 import X86FloatTest.X87LitExamples
 import X86FloatTest.X87PrintExamples
+import X86FloatTest.F128LitExamples
+import X86FloatTest.F128PrintExamples
 import X86FloatTest.X87Fast
 import X86FloatTest.F128Fast
 import X86FloatTest.ApiCheck
@@ -77,11 +79,14 @@ of each class (block `x87-print`, `X86FloatTest.X87PrintExamples`), the
 binary128 known answers (milestone 21; block `f128-kat`,
 `X86FloatTest.F128Kat`), the binary128 observation runs of
 `tests/f128/obs` against the specification (block `f128-obs`,
-`X86FloatTest.F128Obs`; run from the package root), and the compiled
+`X86FloatTest.F128Obs`; run from the package root), the compiled
 binary128 API and its generic kernels on tiny formats against the
-specification (block `f128-fast`, `X86FloatTest.F128Fast`), and the wide
+specification (block `f128-fast`, `X86FloatTest.F128Fast`), the wide
 division and square-root kernels against the reference (block
-`f128-divsqrt`, `X86FloatTest.F128DivSqrt`).  The
+`f128-divsqrt`, `X86FloatTest.F128DivSqrt`), and known answers of the
+binary128 `long double` literal entry points and printers (blocks
+`f128-literals`, `f128-print`, `X86FloatTest.F128LitExamples`,
+`X86FloatTest.F128PrintExamples`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -162,6 +167,8 @@ def main (args : List String) : IO UInt32 := do
       ("x87-examples", X87Examples.check cfg.quiet),
       ("x87-literals", X87LitExamples.check cfg.quiet),
       ("x87-print", X87PrintExamples.check cfg.quiet),
+      ("f128-literals", F128LitExamples.check cfg.quiet),
+      ("f128-print", F128PrintExamples.check cfg.quiet),
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
       ("x87-fast", X87Fast.check cfg.maxReport),
       ("f128-kat", F128.Kat.check f128Fault cfg.quiet),

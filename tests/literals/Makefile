@@ -2,7 +2,7 @@ CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra -frounding-math
 BUILD ?= ../../.lake/literals
 
-all: $(BUILD)/strtod-oracle $(BUILD)/strtold-oracle $(BUILD)/shortest-oracle
+all: $(BUILD)/strtod-oracle $(BUILD)/strtold-oracle $(BUILD)/strtof128-oracle $(BUILD)/shortest-oracle
 
 $(BUILD)/strtod-oracle: strtod_oracle.c
 	mkdir -p $(BUILD)
@@ -13,9 +13,15 @@ $(BUILD)/strtold-oracle: strtold_oracle.c
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ strtold_oracle.c -lm
 
+# binary128: strtold where long double is binary128 (AArch64), strtof128
+# elsewhere (exits 5 where neither exists).
+$(BUILD)/strtof128-oracle: strtof128_oracle.c
+	mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ strtof128_oracle.c -lm
+
 $(BUILD)/shortest-oracle: shortest_oracle.c
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ shortest_oracle.c -lm
 
 clean:
-	rm -f $(BUILD)/strtod-oracle $(BUILD)/strtold-oracle $(BUILD)/shortest-oracle
+	rm -f $(BUILD)/strtod-oracle $(BUILD)/strtold-oracle $(BUILD)/strtof128-oracle $(BUILD)/shortest-oracle

@@ -41,9 +41,23 @@
  * is answered `SKIP long double is not the x87 format (...)`, and the
  * binary64 and binary32 queries still work.
  *
+ * T = q is binary128, HEX its 128 bits as 32 hex digits.  Where `long
+ * double` is binary128 (LDBL_MANT_DIG == 113, LDBL_MAX_EXP == 16384, as on
+ * AArch64) the queries use printf("%.*Le"), printf("%La") and strtold;
+ * elsewhere glibc's _Float128 entry points strfromf128 (formats "%.Ne"
+ * and "%a") and strtof128.  Never the x87 format.
+ *
+ *   `K q HEX`  as for `l`, k up to 40.
+ *   `A q HEX`  as for `l`, BITS the 128 bits read back.
+ *   `C q STR`  as for `l`, the 128 bits of the parse.
+ *   `P q 0`    Answer: `P strtold` or `P strtof128`, the entry points used.
+ *
+ * Where neither exists every `q` query is answered `SKIP no binary128`.
+ *
  * Runs in the "C" locale.
  */
 #define _GNU_SOURCE
+#define __STDC_WANT_IEC_60559_TYPES_EXT__ 1
 #include <fenv.h>
 #include <float.h>
 #include <locale.h>
@@ -130,6 +144,105 @@ static void query_l(char q, const char *arg) {
   if (!found) printf("E\n");
 }
 
+/* The binary128 queries (T = q). */
+#if LDBL_MANT_DIG == 113 && LDBL_MAX_EXP == 16384
+typedef long double q_t;
+#define Q_NAME "strtold"
+#define Q_OK 1
+static q_t q_parse(const char *s, char **end) { return strtold(s, end); }
+static void q_fmt_e(char *buf, size_t n, int prec, q_t x) { snprintf(buf, n, "%.*Le", prec, x); }
+static void q_fmt_a(char *buf, size_t n, q_t x) { snprintf(buf, n, "%La", x); }
+#elif defined(__FLT128_MANT_DIG__)
+typedef _Float128 q_t;
+#define Q_NAME "strtof128"
+#define Q_OK 1
+static q_t q_parse(const char *s, char **end) { return strtof128(s, end); }
+static void q_fmt_e(char *buf, size_t n, int prec, q_t x) {
+  char f[16];
+  snprintf(f, sizeof f, "%%.%de", prec);
+  strfromf128(buf, n, f, x);
+}
+static void q_fmt_a(char *buf, size_t n, q_t x) { strfromf128(buf, n, "%a", x); }
+#else
+#define Q_OK 0
+#endif
+
+#if Q_OK
+static q_t q_of_hex(const char *h) {
+  size_t n = strlen(h);
+  char hi[20] = {0};
+  uint64_t lo = 0, up = 0;
+  if (n > 16) {
+    if (n > 32) n = 32;
+    memcpy(hi, h, n - 16);
+    up = strtoull(hi, NULL, 16);
+    lo = strtoull(h + n - 16, NULL, 16);
+  } else lo = strtoull(h, NULL, 16);
+  q_t x;
+  memcpy(&x, &lo, 8);
+  memcpy((unsigned char *)&x + 8, &up, 8);
+  return x;
+}
+
+static void print_q_bits(q_t x) {
+  uint64_t lo, up;
+  memcpy(&lo, &x, 8);
+  memcpy(&up, (unsigned char *)&x + 8, 8);
+  printf("%016llx%016llx", (unsigned long long)up, (unsigned long long)lo);
+}
+#endif
+
+static void query_q(char q, const char *arg) {
+#if !Q_OK
+  (void)q; (void)arg;
+  printf("SKIP no binary128\n");
+#else
+  char buf[512], near[512], s0[512];
+  if (q == 'P') { printf("P %s\n", Q_NAME); return; }
+  if (q == 'C') {
+    char tmp[4096];
+    size_t n = strlen(arg);
+    if (n >= sizeof tmp) { printf("E\n"); return; }
+    memcpy(tmp, arg, n + 1);
+    if (n > 0 && (tmp[n - 1] == 'L' || tmp[n - 1] == 'l')) tmp[n - 1] = 0;
+    char *end = NULL;
+    fesetround(FE_TONEAREST);
+    q_t r = q_parse(tmp, &end);
+    if (*end || end == tmp) { printf("E\n"); return; }
+    printf("B "); print_q_bits(r); printf("\n");
+    return;
+  }
+  q_t x = q_of_hex(arg);
+  if (q == 'A') {
+    int modes[4] = {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO};
+    int same = 1;
+    for (int i = 0; i < 4; i++) {
+      fesetround(modes[i]);
+      q_fmt_a(buf, sizeof buf, x);
+      if (i == 0) strcpy(s0, buf); else if (strcmp(buf, s0)) same = 0;
+    }
+    fesetround(FE_TONEAREST);
+    q_t r = q_parse(s0, NULL);
+    printf("A %s ", s0); print_q_bits(r); printf(" %d\n", same);
+    return;
+  }
+  q_t ax = x < 0 ? -x : x;
+  int found = 0;
+  for (int k = 1; k <= 40 && !found; k++) {
+    int modes[4] = {FE_DOWNWARD, FE_TOWARDZERO, FE_UPWARD, FE_TONEAREST};
+    for (int i = 0; i < 4; i++) {
+      fesetround(modes[i]);
+      q_fmt_e(buf, sizeof buf, k - 1, ax);
+      fesetround(FE_TONEAREST);
+      if (i == 3) strcpy(near, buf);
+      if (q_parse(buf, NULL) == ax) found = 1;
+    }
+    if (found) printf("K %d %s %d\n", k, near, q_parse(near, NULL) == ax);
+  }
+  if (!found) printf("E\n");
+#endif
+}
+
 static int reads_back(char ty, const char *s, double xd, float xf) {
   if (ty == 'd') { double r = strtod(s, NULL); return memcmp(&r, &xd, 8) == 0; }
   float r = strtof(s, NULL);
@@ -149,6 +262,7 @@ int main(void) {
     char q = line[0], ty = line[2];
     const char *arg = line + 4;
     if (ty == 'l') { query_l(q, arg); continue; }
+    if (ty == 'q') { query_q(q, arg); continue; }
     if (q == 'C') {
       char *end = NULL;
       fesetround(FE_TONEAREST);

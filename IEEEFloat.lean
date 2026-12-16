@@ -58,6 +58,7 @@ public import IEEEFloat.Literal.Shortest
 public import IEEEFloat.Literal.ShortestFast
 public import IEEEFloat.Literal.Spec
 public import IEEEFloat.Literal.Value
+public import IEEEFloat.Literal.Tiny
 public import IEEEFloat.Ref.Basic
 public import IEEEFloat.Ref.BasicCorrect
 public import IEEEFloat.Ref.Round
