@@ -128,12 +128,15 @@ The FPCR interactions of `bfcvt` (`AArch64Float/Theory/BFCvt.lean`) are
 in §20. `AArch64Float/LeanFloat*.lean` and `AArch64Float/Native.lean` are
 the A64 counterparts of the core `Float` bridge and the native path.
 
-C's `long double` is covered on both architectures. On x86-64 it is the
-x87 80-bit format (`X86Float.X87`): the encodings, including the
-unsupported ones, conversions, literals and printing, arithmetic and
-comparisons, the full control word (precision control and unmasked
-exceptions) and the C view `X86Float.C.LongDouble`, checked against AMD and
-Intel hardware (`docs/SPEC.md` §23–§27). On AArch64 Linux it is binary128
+C's `long double` is covered for both platform ABIs this library targets.
+Under the System V x86-64 ABI it is the x87 80-bit format
+(`X86Float.X87`): the encodings, including the unsupported ones,
+conversions, literals and printing, arithmetic and comparisons, the full
+control word (precision control and unmasked exceptions) and the C view
+`X86Float.C.LongDouble` (`docs/SPEC.md` §23–§27). The arithmetic and
+control-word behaviour is checked against AMD and Intel hardware; literals
+and printing against glibc. (MSVC's x86-64 `long double` is binary64,
+which is `C.Double`.) On AArch64 Linux it is binary128
 (`AArch64Float.F128`), specified from the AArch64 runtime routines used as
 black-box oracles, with its C view `AArch64Float.C.LongDouble` (§28).
 

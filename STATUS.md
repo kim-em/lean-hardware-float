@@ -46,10 +46,13 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 ## Definition of done
 
 PLAN.md's *Definition of done*, item by item, at 5fb2b78 (all twenty-one
-milestones merged). Per the owner's decision 46, recorded local runs count
-where CI has not yet run.
+milestones merged).
 
-- **Testing passes on `main`.** Met.
+- **Testing passes in CI on `main`.** Pending a green CI run on `main`
+  after this commit (5fb2b78 lacks the `f128diff` `srcDir` fix, which the
+  x86 and arm64 CI steps need). Every check passes locally, as recorded
+  below; by the owner's decision 46 those runs are the basis for merging,
+  not a substitute for this gate.
   - Local, at 5fb2b78, on the AWS build box (AMD EPYC 9R14): `lake build`
     (499 jobs); `lake test` (47,392,670 checks, 0 failures);
     `scripts/audit.sh` (exit 0; every x87 observation report on AMD and
@@ -85,7 +88,10 @@ where CI has not yet run.
 - **Every theorem in Theory and Consumer requirements is proved.** Met
   for this library's theorems: the theory groups of PLAN.md on both
   architectures, the x86 consumer sequences and the AArch64 consumer
-  facts, and the x87 and binary128 theory of milestones 20 and 21. The audit passes (`scripts/audit.sh`, locally at 5fb2b78). The
+  facts, and the x87 and binary128 theory of milestones 20 and 21 (for
+  `fcomi`, `fcomip`, `fucomi` and `fucomip` the theorems prove `C1`
+  unchanged, following PLAN.md's comparison rules and decision 48; PLAN.md's
+  *Theory* bullet saying the comparisons clear `C1` predates that decision). The audit passes (`scripts/audit.sh`, locally at 5fb2b78). The
   end-to-end proofs are lean-verified-asm commit 5f42cf0
   (lean-verified-asm#8, closed), in the default environment only (see
   *Available*).
