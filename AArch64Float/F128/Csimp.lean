@@ -53,6 +53,25 @@ theorem wf : fmt.WF := by decide
   funext a b
   exact congrArg Prod.fst (mul_spec wf Env.default.mode a b).symm
 
+@[csimp] theorem divWith_eq_fast : @divWith = @Fast.F128.divWith := by
+  funext env a b
+  exact (div_spec wf env.mode a b).symm
+
+@[csimp] theorem div_eq_fast : @div = @Fast.F128.div := by
+  funext a b
+  exact congrArg Prod.fst (div_spec wf Env.default.mode a b).symm
+
+/-- binary128's subnormals reach far enough for the guard-free square root. -/
+theorem sqrtRange : (fmt.fracBits : Int) ≤ -fmt.emin := by decide
+
+@[csimp] theorem sqrtWith_eq_fast : @sqrtWith = @Fast.F128.sqrtWith := by
+  funext env a
+  exact (sqrt_spec wf sqrtRange env.mode a).symm
+
+@[csimp] theorem sqrt_eq_fast : @sqrt = @Fast.F128.sqrt := by
+  funext a
+  exact congrArg Prod.fst (sqrt_spec wf sqrtRange Env.default.mode a).symm
+
 @[csimp] theorem fmaWith_eq_fast : @fmaWith = @Fast.F128.fmaWith := by
   funext env x y z
   exact (fma_spec wf env.mode x y z).symm

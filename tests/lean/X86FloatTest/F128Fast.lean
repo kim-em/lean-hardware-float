@@ -26,7 +26,8 @@ specification (`IEEEFloat.Spec` under `f128Policy`, which has no hook) on:
 in all four rounding modes, every pair of corpus values for the two-operand
 operations (so each special value meets every other in each position), and
 a subset of triples for `fma`.  It also checks the generic kernels
-(`addG`, `mulG`, `fmaG`, `convG`, `ofIntG`, `truncG`, `toIntQ`, `cmpG` and
+(`addG`, `mulG`, `divG`, `sqrtG` (on the formats where its range
+condition holds), `fmaG`, `convG`, `ofIntG`, `truncG`, `toIntQ`, `cmpG` and
 the class predicates) exhaustively on tiny formats against the
 specification.
 
@@ -340,9 +341,15 @@ def tiny (k : FaultKind) (mr : Nat) (f : Format) (withFma : Bool) : M Unit := do
         chk mr (fun _ => s!"tiny add {h}") (p (addG f rm false x y)) (Spec.add f128Policy f rm a b0)
         chk mr (fun _ => s!"tiny sub {h}") (p (addG f rm true x y)) (Spec.sub f128Policy f rm a b0)
         chk mr (fun _ => s!"tiny mul {h}") (p (mulG f rm x y)) (Spec.mul f128Policy f rm a b0)
+        chk mr (fun _ => s!"tiny div {h}") (p (divG f rm x y)) (Spec.div f128Policy f rm a b0)
         if withFma then
           for c in all do
             chk mr (fun _ => s!"tiny fma {h} {c.toNat}") (p (fmaG f rm x y c)) (Spec.fma f128Policy f rm a b0 c)
+    -- the guard-free square root is exact where the subnormals reach far enough
+    if (f.fracBits : Int) ≤ -f.emin then
+      for a in all do
+        chk mr (fun _ => s!"tiny sqrt {fs} {repr rm} {a.toNat}") (p (sqrtG f rm a))
+          (Spec.sqrt f128SqrtPolicy f rm a)
     for i in [0:161] do
       let n : Int := i - 80
       chk mr (fun _ => s!"tiny ofInt {fs} {repr rm} {n}") (p (ofIntG f rm n)) (Spec.ofInt f128Policy f rm n)
