@@ -1,0 +1,64 @@
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+
+Milestone 20d observations, question 3c: C1 under precision control and
+under unmasked OE/UE.  Data, not specification.  AMD (AuthenticAMD 0x19/0x11)
+and Intel (GenuineIntel 0x6/0x8f): c1.txt (12960 lines), pc.txt, pcb.txt and
+unmasked.txt are identical line for line on the two machines.  Every stub
+presets C1 = 1 before the instruction, so a C1 of 0 shows a write.
+
+1. Masked, under PC 00/10/11, for the seven instructions (pc.txt, every RC):
+   C1 = 1 exactly when the result is inexact and larger in magnitude than
+   the exact value.  The result is p-bit rounded as in note-3a, including
+   an overflow to infinity and a tiny result on the 2^(emin-p+1) grid.
+   This holds in all 11520 numeric cases at each of PC=00, 10 and 11
+   (analysis.txt, "pc: flags and C1"; pcb.txt adds 2880 per PC).
+   Otherwise C1 = 0.
+
+2. Masked stores (fst/fstp m32/m64, fist/fistp; c1.txt, every PC and RC):
+   the same rule against the stored value: 1488/1488 (fist lines with IE
+   excluded).  PC does not change the stores (note-3a, item 5).
+   fisttp m64: C1 = 0 always, PE or not (288/288 masked lines, and the
+   same with OE, UE or PE unmasked).
+
+3. Unmasked OE or UE, register destination: C1 = 1 exactly when the
+   rebiased, p-bit-rounded result is inexact and rounded up in magnitude.
+   This is the same rule, applied to the value written:
+     c1.txt: OE 160/160 and UE 168/168 at each PC;
+     unmasked.txt: 29/29/70 and 51/51/93.
+   An exact rebiased result therefore has C1 = 0 (with OE alone), where the
+   masked operation, overflowing to infinity, gives C1 = 1:
+     [big,big] fadd_st0i cw=0377 a=b=7ffe:c000000000000001: OE, C1=0
+     (masked: OE PE C1=1)
+
+4. Unmasked OE or UE, memory destination (fst/fstp m32/m64): C1 = 0 in
+   every line (c1.txt 1248/1248, unmasked.txt 360/360).  That includes the
+   cases where the masked store rounded up and had C1 = 1.  PE is not
+   set, nothing is stored and fstp does not pop.
+     [ovf32] fst32 cw=0f7f (masked, toward zero) mem=7f7fffff sw=7928  C1=0
+     [2^200] fstp32 cw=037f mem=7f800000 sw=4328 (C1=1); cw=0377 mem=7f8a5a5a sw=f988 (C1=0)
+   With PE unmasked as well (cw 0x0347 etc.) the result is the same: OE or
+   UE only, C1 = 0, not written.  With only PE unmasked, the store happens
+   with the masked OE/UE response, OE+PE or UE+PE are set, and C1 is as
+   when masked.
+
+5. Other C1 writes seen, for the record:
+   - IE, ZE or DE unmasked, on arithmetic: C1 = 0.
+   - fcom*, fucom*: C1 = 0.
+   - fcomi, fcomip, fucomi, fucomip: C1 is left as it was (the preset 1
+     stays), masked and unmasked, on BOTH vendors.  For example
+     [one,qnan] fcomi cw=037f sw=7301 on AMD and Intel alike.  The SDM
+     says these clear C1; this is decision 48, still open with the user.
+
+Against the SDM and PLAN.  PLAN says "with an unmasked overflow or
+underflow on a memory store (part 20d), the SDM's rule for that case
+applies".  What both machines do:
+- C1 is written 0;
+- PE is not raised;
+- the destination is not written.
+That is consistent with the SDM's general C1 description: C1 is set only
+when #P is generated and the result was rounded up, and here #P is not
+generated.  PLAN's masked rule ("1 exactly when inexact and rounded up",
+up meaning up in magnitude) holds under PC single and double unchanged,
+and it carries over to unmasked register destinations, applied to the
+rebiased result.

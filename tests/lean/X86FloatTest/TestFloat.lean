@@ -77,7 +77,17 @@ structure Func where
   /-- Cases not checked here but counted (`excluded=`): x87 operands that
   are not canonical encodings, which are checked against hardware. -/
   excluded : Array Nat → Bool := fun _ => false
+  /-- For `extF80`: the rounding precision (`-precision32`, `-precision64`;
+  `none` is testfloat_gen's default, 80). -/
+  rp : Option Nat := none
   eval : RoundingMode → Array Nat → Ours
+
+/-- The name a function is selected by (`--funcs`, `--exclude`): the
+testfloat_gen name, with `/rp32` or `/rp64` for a rounding precision. -/
+def Func.key (fn : Func) : String :=
+  match fn.rp with
+  | some p => s!"{fn.name}/rp{p}"
+  | none => fn.name
 
 def bits (f : Format) (x : Nat) : Bits f := BitVec.ofNat _ x
 
@@ -283,7 +293,8 @@ structure Job where
   rm : RoundingMode
   rmName : String
 
-def Job.label (j : Job) : String := s!"{j.fn.name} -r{j.rmName}"
+def Job.label (j : Job) : String :=
+  s!"{j.fn.name} -r{j.rmName}{match j.fn.rp with | some p => s!" -precision{p}" | none => ""}"
 
 structure JobResult where
   generated : Nat := 0
@@ -299,7 +310,8 @@ structure JobResult where
 
 def genArgs (cfg : Config) (j : Job) (n : Nat) : Array String :=
   #["-seed", toString cfg.seed, "-level", toString cfg.level, "-n", toString n,
-    (if cfg.arch == "x86" then "-tininessafter" else "-tininessbefore"), s!"-r{j.rmName}"] ++ (if j.fn.toInt then #["-exact"] else #[]) ++
+    (if cfg.arch == "a64" || cfg.arch == "f128" then "-tininessbefore" else "-tininessafter"), s!"-r{j.rmName}"] ++ (if j.fn.toInt then #["-exact"] else #[]) ++
+    (match j.fn.rp with | some p => #[s!"-precision{p}"] | none => #[]) ++
     #[j.fn.name]
 
 /-- Ask the generator for its minimum case count (it refuses fewer). -/
@@ -373,7 +385,7 @@ def a64Modes : List String := ["near_even", "minMag", "min", "max"]
 
 def selectJobs (cfg : Config) : List Job :=
   let fs := cfg.table.filter fun fn =>
-    cfg.funcs.all (·.contains fn.name) && !cfg.exclude.contains fn.name
+    cfg.funcs.all (·.contains fn.key) && !cfg.exclude.contains fn.key
   let a64 := cfg.arch == "a64"
   fs.flatMap fun fn =>
     -- x86: float to integer only truncating (`cvtt*`); A64: the five

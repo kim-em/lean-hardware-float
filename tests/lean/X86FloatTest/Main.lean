@@ -41,6 +41,8 @@ import X86FloatTest.X87TinyArith
 import X86FloatTest.X87ArithExamples
 import X86FloatTest.X87CView
 import X86FloatTest.X87PathCount
+import X86FloatTest.X87PathCountPC
+import X86FloatTest.X87PcUnmaskedExamples
 
 open IEEEFloat
 
@@ -84,7 +86,12 @@ of each class (block `x87-print`, `X86FloatTest.X87PrintExamples`), the
 x87 arithmetic and comparison bit examples of milestone 20c (block
 `x87-arith-examples`, `X86FloatTest.X87ArithExamples`), the x87
 arithmetic, `fma` and comparisons on tiny explicit-bit formats against an
-independent model (block `x87-tiny-arith`, `X86FloatTest.X87TinyArith`), the
+independent model (block `x87-tiny-arith`, `X86FloatTest.X87TinyArith`),
+spot cases of the milestone 20d hardware reports against the `exec…`
+operations under the full control word (block `x87-pc-unmasked`,
+`X86FloatTest.X87PcUnmaskedExamples`), which inputs reach the fallbacks
+of the precision-control and `exec…` fast paths (block `x87-pc-paths`,
+`X86FloatTest.X87PathCountPC`), the
 binary128 known answers (milestone 21; block `f128-kat`,
 `X86FloatTest.F128Kat`), `f128diff`'s rule for unavailable oracle replies
 (block `f128diff-unavailable`, `X86FloatTest.F128Diff`), the binary128 observation runs of
@@ -185,6 +192,8 @@ def main (args : List String) : IO UInt32 := do
       ("x87-fast", X87Fast.check cfg.maxReport),
       ("x87-cview", X87CView.check cfg.quiet),
       ("x87-paths", X87PathCount.check),
+      ("x87-pc-paths", X87PathCountPC.check),
+      ("x87-pc-unmasked", X87PcUnmaskedExamples.check cfg.quiet),
       ("f128-kat", F128.Kat.check f128Fault cfg.quiet),
       ("f128diff-unavailable", F128.unavailableSelfTest cfg.quiet),
       ("f128-obs", F128.Obs.check f128Fault cfg.quiet),

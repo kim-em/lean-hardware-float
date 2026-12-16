@@ -344,6 +344,33 @@ Non-module files may import it as before.
   `fma`, classification) is decision 43, decided by the owner: the
   instruction rule (the indefinite with invalid for `fminl`, `fmaxl` and
   `fmal`; the classification macros call them NaNs). `docs/SPEC.md` §26.
+- The full x87 control word (milestone 20d, in progress;
+  `X86Float/X87/PC.lean`, `Exec.lean`, `TheoryExec.lean`). Precision
+  control single and double round the seven affected operations by
+  `round` at `⟨15, p⟩` with the extended exponent range, then widen.
+  The `exec…` operations return a `Step` (the value written or none, the
+  status word with `ES` and `B`, whether a popping form pops) under every
+  control word. They return `none` for the reserved precision control
+  and with a fault already pending. Unmasked exceptions follow the
+  observed priority, and an unmasked OE or UE to a register rebiases by
+  2^∓24576. The masked case is §26's specification, with the `…Env`
+  relation proved. The theorems cover sticky flags, `ES` and `B` that
+  never clear, no write on an unmasked exception, the priority, `C1`,
+  the precision-control rounding (exact encoding, monotone, extended =
+  20c) and the rebias range. Decisions 48 (b) and 49 (a) are applied.
+  Every line of the AMD and Intel 20d reports (187,966 cases with
+  `other.txt` and `cwseq.txt`, 1,584 skipped for `frndint`, which
+  is out of scope) agrees with
+  `exec…` (exe `x87obs`, in the audit), and the block `x87-pc-unmasked`
+  of `lake test` holds 136 of them. `Env.fldcw` sets `ES` and `B` when
+  it unmasks a set sticky flag, as observed (note-3d-fldcw). Compiled
+  code runs proved integer kernels (`FastPC*.lean`, `FastExec.lean` and their hooks), at about
+  1.6 to 1.9·10^6 operations per second for the precision-control
+  arithmetic and 1.2·10^6 for `execArithReg` (`bench --floor`), with the
+  routing check and the path counter `x87-pc-paths` covering them.
+  Tested on hardware under 156 control words (`x87execdiff`, unmasked
+  exceptions through `SIGFPE`) and against TestFloat `extF80` at
+  rounding precision 32 and 64. `docs/SPEC.md` §27.
 - `AArch64Float.F128` (milestone 21, `AArch64Float/F128/`): binary128,
   C's `long double` on AArch64, on `F128.T = BitVec 128`. The policy
   `f128Policy` (`F128/Policy.lean`) is written from black-box observation

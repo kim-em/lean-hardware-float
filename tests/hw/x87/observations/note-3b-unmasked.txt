@@ -1,0 +1,131 @@
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+
+Milestone 20d observations, question 3b: outcomes with exceptions unmasked.
+Data, not specification.  AMD (AuthenticAMD 0x19/0x11) and Intel
+(GenuineIntel 0x6/0x8f): unmasked.txt is identical line for line on the two
+machines (24380 lines, 0 differ), so everything here holds for both.
+
+Method (tests/hw/x87/obs.c, obs.S).  Each stub:
+- fills all eight physical registers with the sentinel 7fff:a5a5a5a5a5a5a5a5,
+  a signalling NaN, which no instruction writes, and prefills the memory
+  destination with a sentinel (m32 7f8a5a5a, m64 7ff5a5a5a5a5a5a5, m16
+  5a5a);
+- presets C3 C1 C0 = 1 and runs the instruction;
+- takes fnstsw at once, then pushfq and fxsave, none of which wait;
+- then runs fwait, where any pending exception arrives as SIGFPE.
+The handler copies the x87 state of the signal context and leaves with
+siglongjmp.  The driver then runs fninit and fldcw 0x037F.
+Control words: PC 11 RC 00 with all masked, each one unmasked, and all
+unmasked; PC 00 and 10 with all masked, all unmasked, and OE+UE+PE (0x27)
+unmasked; RC 01..11 with all masked and all unmasked.
+Invariants, all with no exception:
+- a fault happens exactly when a flag is set whose mask is clear (24380/24380);
+- ES and B are set exactly then;
+- every fault is at the stub's fwait, opcode 9b (5213/5213);
+- the signal context's status word and registers equal the stub's fxsave
+  image (5213/5213);
+- with nothing pending, the outcome equals the all-masked one (19167/19167).
+Tallies by instruction class: analysis.txt, "outcome tallies".
+
+IE unmasked.  The destination is not written, in every class (1570/1570):
+- arithmetic register and memory forms, fsqrt, frndint;
+- fst/fstp m32/m64 of a signalling NaN (memory keeps the sentinel);
+- fist/fistp/fisttp of a NaN or an out-of-range value (sentinel kept);
+- fld m32/m64 of an sNaN: not pushed, TOP unchanged.
+Popping forms do not pop (faddp, fstp, fistp, fisttp, fcomp, fcompp,
+fcomip).  Only IE is set: PE and DE are not, even with a denormal second
+operand.  C1 = 0.
+  [snan32] fld32 cw=037e b=7fa00001 sw=c181 top=0 R7=7fff:a5a5a5a5a5a5a5a5
+  [2^40] fistp32 cw=037e a=4027:8000000000000000 sw=f981 top=7 mem=7f8a5a5a
+  Comparisons, the exception to "not written": with IE unmasked, the
+  condition codes ARE written, as for masked IE.
+    fcom, fcomp, fcompp, fucom* with an sNaN, and fcom m32/m64: C3 C2 C0 =
+    1 1 1, i.e. unordered.  The preset was 1 0 1, so C2 = 1 shows the
+    write (196 of 322 IE-unmasked comparison lines: every fcom/fucom
+    line).
+      [one,qnan] fcom_st1 cw=037f sw=7501;  cw=037e sw=f581 (C2 set; IE ES B)
+    fcomi, fcomip, fucomi, fucomip: RFLAGS ZF PF CF = 1 1 1 (rfl=045), the
+    same as masked (126/126).  The flags before were those of an `orw`
+    with a nonzero result, so ZF = 1 shows the write.  C3 C2 C0 are left
+    as preset, and C1 is left as preset (1) on both vendors (decision 48,
+    still open).
+      [one,qnan] fcomi cw=037e sw=f381 rfl=045
+    The popping comparisons do not pop: fcomp, fcompp and fcomip stay at
+    TOP = 6, against 7 or 0 when masked.
+  CONTRADICTS PLAN (and, as read, the SDM text for FCOM*/FCOMI*: "if
+  unmasked, the condition code flags / status flags are not set").  On
+  both machines the codes are set to unordered, and only the pop is
+  suppressed.
+
+ZE unmasked.  The destination is not written (70/70).  Only ZE is set.  A
+denormal dividend over 0 sets ZE without DE, both masked and unmasked.
+Popping forms do not pop.
+  [one,zero] fdiv_st0i cw=037b sw=f184 R6=3fff:8000000000000000 (a, unchanged)
+  [den,zero] fdiv_st0i cw=0340 sw=f184 R6=0000:4000000000000001
+
+DE unmasked.  The outcome depends on the instruction:
+- fld m32fp / fld m64fp of a denormal: the widened value IS pushed, with
+  DE and C1 = 0 (as PLAN expects):
+    [den32] fld32 cw=037d b=00000001 sw=f982 top=7 R7=3f6a:8000000000000000
+- arithmetic (register and memory forms, fsqrt, frndint): the destination
+  is NOT written.  Only DE is set; the UE and PE that the masked operation
+  raises are not.  C1 = 0.  Popping forms do not pop.
+    [den,one] fadd_st0i cw=037d sw=f182 R6=0000:4000000000000001 (unchanged; masked: 1, DE+PE)
+    [den,den] fmul_st0i cw=037f sw=7132 (DE+UE+PE); cw=0340 sw=f182 (DE only, unchanged)
+- comparisons with a denormal operand: the condition codes are written
+  (the comparison result), and the popping forms do not pop:
+    [den,one] fcompp cw=037d sw=b182: C3 C2 C0 = 0 0 1 ("less"), TOP 6
+  fcomi: rfl=001, as masked.
+- fst/fstp m32/m64 of an extended denormal raise no DE (UE+PE instead).
+- fld m80, fchs, fabs and fxam raise no DE.
+PLAN only says "the SDM gives the result per instruction", and this is
+consistent with it.
+
+OE/UE unmasked, register destination.  The result is written with the
+exponent adjusted by 24576: -24576 for overflow, +24576 for underflow.  The
+significand is rounded at PC's precision.  Against
+round_p(exact * 2^-+24576) with unbounded exponent:
+  unmasked.txt: OE PC=00 29, PC=10 29, PC=11 70; UE 51, 51, 93
+  c1.txt:       OE 160 per PC; UE 168 per PC
+All agree, in value, PE and C1.
+  [big,big] fmul_st0i cw=0377 a=b=7ffe:c000000000000001 -> R6=5ffe:9000000000000002, sw=f3a8 (OE PE C1)
+  [big,big] fmul_st0i cw=0040 (PC=00)                  -> R6=5ffe:9000000000000000, sw=f1a8 (24 bits)
+  [den,den] fmul_st0i cw=036f -> R6=2001:8000000000000004, sw=f1b2 (DE UE PE)
+Underflow unmasked is raised for a tiny result even when it is exact (the
+masked operation raises nothing then):
+  [den,zero] fadd_st0i cw=036f -> R6=6000:8000000000000002, sw=f192 (DE UE)
+PE is set exactly when the rebiased rounding is inexact.  So an exact
+rebiased result sets OE alone, with C1 = 0, while masked it gives OE PE
+C1 = 1.  PLAN agrees ("exponent adjusted by the SDM's bias constant"), and
+the rounding is at PC's precision.
+
+OE/UE unmasked, memory destination (fst/fstp m32/m64).  Nothing is written
+(360/360; the sentinel stays).  fstp does not pop.  Only OE (or UE) is set,
+PE is not, and C1 = 0.
+  [2^200] fstp32 cw=037f mem=7f800000 sw=4328 top=0;  cw=0377 mem=7f8a5a5a sw=f988 top=7
+  [2^-140] fst32 cw=036f (exact, masked: nothing) mem=7f8a5a5a sw=f990
+This agrees with PLAN.  fist/fistp/fisttp do not raise OE or UE: an
+out-of-range value is IE, and they are covered by IE above.
+
+PE unmasked (alone).  The result is written as when masked, pops happen,
+and the flags and C1 are as masked (1819/1819).
+  [one,eps] fadd_st0i cw=035f sw=f1a0 R6=3fff:8000000000000000
+  [1.5*2^-140] fst32 cw=035f mem=00000300 sw=f9b0 (UE PE, written, popped as masked)
+This agrees with PLAN.
+
+Priority with several conditions (all unmasked, cw 0x0340 etc.).  Only the
+highest condition is set, and the lower ones are suppressed:
+- IE over DE: [snan+den] fadd sw=f181 (IE).
+- An unsupported operand together with an sNaN ([unn+snan]) gives IE alone,
+  and the destination is unchanged.  The flags alone cannot show which of
+  the two raised it.
+- A quiet NaN operand suppresses DE: [qnan+den] fadd, nothing raised.
+- ZE over DE: [den,zero] fdiv sw=f184.
+- DE unmasked stops the operation, so the OE, UE and PE that follow are
+  not set: [den,den] fmul sw=f182.
+- OE or UE with PE: both are set for a register destination; only OE or
+  UE for a memory destination.
+- PE alone is lowest.
+With DE masked, DE and UE+PE are set together (masked [den,den] fmul:
+DE UE PE), and OE/UE unmasked then rebiases.
