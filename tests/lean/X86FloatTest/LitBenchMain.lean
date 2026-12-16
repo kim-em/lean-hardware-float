@@ -6,6 +6,8 @@ import X86FloatTest.LitTest
 import X86FloatTest.LitTestX87
 import X86FloatTest.PrintTest
 import X86FloatTest.PrintTestX87
+import X86FloatTest.LitTestF128
+import X86FloatTest.PrintTestF128
 
 open IEEEFloat
 
@@ -17,7 +19,9 @@ open IEEEFloat
 `F64.ofCLiteral?`, `F32.ofCLiteral?`, `X87.ofCLiteral?` (the x87 `long
 double` constants, milestone 20b), `Literal.toShortestDecimal` and
 `Literal.toHexString` (binary64 and binary32), and the x87 printers
-`X87.toShortestDecimal` and `X87.toHexString` (with the `L` suffix), per call, against PLAN.md's limit
+`X87.toShortestDecimal` and `X87.toHexString` (with the `L` suffix), and
+the binary128 entry points `F128.ofCLiteral?`, `F128.toShortestDecimal` and
+`F128.toHexString` (milestone 21), per call, against PLAN.md's limit
 (*Implementation*: literal conversion of any C constant under 1000
 characters, and shortest printing of any value, each under 1 ms).
 
@@ -29,7 +33,7 @@ the extreme values) and seeded random inputs (`--n` per random category).
 At the x87 format the exact expansions of the boundaries have up to 11 500
 significant digits, so its boundary category takes their first 990 digits
 (and the neighbours of that), and its midpoint category truncates in the
-same way.
+same way; binary128 likewise.
 The time of an input is the best of `--reps` calls; the category's result
 is its worst input.
 
@@ -247,6 +251,24 @@ def exactBoundary80 : Array String := Id.run do
       out := out.push (sci d' x' "L")
   return out
 
+/-- About-1000-character decimals within a relative 10^-30 of the smallest
+normal 2^-16382, on both sides: its first 990 significant digits moved by a
+random amount below `10^(990 - keep)` for `keep` from 31 to 90.  Every one
+rounds to 2^-16382 or a neighbour, inexactly, so the conversion runs the
+before-rounding tininess comparison at the normal boundary. -/
+def nearMinNormal128 (n : Nat) : Gen (Array String) := do
+  let f := LitTestF128.F128f
+  let (m, k) := f.val (2 ^ f.fb)
+  let (d, x) := toDec m k
+  let (D, X) := first990 d x 0
+  let mut out := #[]
+  for i in [0:n] do
+    let keep := 31 + (← rand 60)
+    let r := (← randDigits false (990 - keep)).toNat!
+    let D' := if i % 2 == 0 then D + r else D - r
+    out := out.push (sci D' X "L")
+  return out
+
 /-- Huge and tiny written exponents, and long mantissas around the overflow
 threshold (1e4932) and the subnormal range (1e-4951). -/
 def hugeExponents80 (n : Nat) : Gen (Array String) := do
@@ -286,6 +308,117 @@ def randomValid80 (n : Nat) : Gen (Array String) := do
     "1.7976931348623157e308L", "0xc.90fdaa22168c235p-2L"]
   return out ++ short
 
+/-! ### binary128 `long double` constants -/
+
+/-- A digest of a binary128 parse result. -/
+@[noinline] def digestParse128 (r : Except ParseError (AArch64Float.F128.T × Flags)) : UInt64 :=
+  match r with
+  | .ok (b, fl) => b.toNat.toUInt64 ^^^ (b.toNat >>> 64).toUInt64 ^^^
+      ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
+  | .error _ => 1
+
+/-- `F128.ofCLiteral?` on each input. -/
+def parseCat128 (name : String) (xs : Array String) : Cat where
+  name := name
+  size := xs.size
+  describe i := showInput xs[i]!
+  run i salt :=
+    let s := if salt == 0 then "" else xs[i]!
+    digestParse128 (AArch64Float.F128.ofCLiteral? s)
+
+def printCatF128 (name : String) (hex : Bool) (xs : Array Nat) : Cat where
+  name := name
+  size := xs.size
+  describe i := s!"0x{PrintTestF128.hex32 xs[i]!}"
+  run i salt :=
+    let x := PrintTestF128.q128 (if salt == 0 then 0 else xs[i]!)
+    let s := if hex then AArch64Float.F128.toHexString x true
+      else AArch64Float.F128.toShortestDecimal x true
+    s.utf8ByteSize.toUInt64
+
+/-- About-1000-character decimals at and beside binary128 midpoints: padded
+to 990 digits below that, truncated to 990 digits above. -/
+def nearMidpoints128 (n : Nat) : Gen (Array String) := do
+  let mut a := #[]
+  for _ in [0:n] do
+    let b ← LitTestF128.randPattern128
+    let (m, k) := midpoint LitTestF128.F128f b
+    let (d, x) := toDec m k
+    let L := LitTest.numDigits d
+    let pad := if L < 990 then 990 - L else 0
+    let (d, x) := first990 (d * 10 ^ pad) (x - pad) ((← rand 3 : Nat) - 1 : Int)
+    a := a.push (sci d x "L")
+  return a
+
+/-- The boundary values and midpoints of binary128 (the smallest
+subnormal and normal, the largest subnormal, the largest finite, the
+overflow threshold), each by its first 990 significant digits and their
+neighbours. -/
+def exactBoundary128 : Array String := Id.run do
+  let f := LitTestF128.F128f
+  let maxSub := 2 ^ f.fb - 1
+  let vals : List (Nat × Int) :=
+    [1, maxSub, maxSub + 1, f.maxFinite].map f.val ++
+    [0, 1, maxSub, f.maxFinite, f.maxFinite - 1].map (midpoint f)
+  let mut out := #[]
+  for (m, k) in vals do
+    let (d, x) := toDec m k
+    for delta in [-1, 0, 1] do
+      let (d', x') := first990 d x delta
+      out := out.push (sci d' x' "L")
+  return out
+
+/-- Huge and tiny written exponents, and long mantissas around the overflow
+threshold (1e4932), the smallest normal (3.4e-4932) and the subnormal range
+(6.5e-4966). -/
+def hugeExponents128 (n : Nat) : Gen (Array String) := do
+  let base ← hugeExponents n "L"
+  let mut out := base
+  for _ in [0:n] do
+    let ds ← randDigits false (1 + (← rand 980))
+    let ds := if ds.startsWith "0" then "1" ++ ds else ds
+    let ex ← LitTest.pick #[4932, 4931, -4932, -4933, -4966, -4965, -4967]
+    out := out.push s!"{ds.take 1}.{ds.drop 1}e{ex}L"
+  return out ++ #["1e4932L", "1.189731495357231765085759326628007e4932L",
+    "1.18973149535723176508575932662800708e4932L", "6.5e-4966L", "1e-4967L", "0x1p16384L",
+    "0x1p-16495L", "3.3621031431120935062626778173217526e-4932L", "1e99999999999999L",
+    "1e-99999999999999L"]
+
+/-- About-1000-character hex constants at the binary128 ranges. -/
+def longHex128 (n : Nat) : Gen (Array String) := do
+  let mut c := #[]
+  for _ in [0:n] do
+    let hs ← randDigits true 990
+    let ex ← LitTest.randInt (-16500) 16390
+    c := c.push s!"0x1.{hs}p{ex}L"
+  return c ++ #["0x0." ++ zeros 990 ++ "1p" ++ toString (-16494 + 3964) ++ "L",
+    "0x1." ++ String.ofList (List.replicate 990 'f') ++ "p16383L",
+    "0x1." ++ String.ofList (List.replicate 990 'f') ++ "p-16383L",
+    "0x1." ++ zeros 989 ++ "1p-16495L",
+    "0x" ++ String.ofList (List.replicate 988 'f') ++ ".p-20000L"]
+
+/-- Random grammar-valid `l`/`L` constants, and typical short ones. -/
+def randomValid128 (n : Nat) : Gen (Array String) := do
+  let mut out := #[]
+  let mut tries := 0
+  while out.size < n && tries < 20 * n do
+    tries := tries + 1
+    let (s, c) ← LitTestF128.genValid
+    if c == .long && s.length < 1000 then out := out.push s
+  let short := #["0.1L", "3.14159265358979323846264338327950288L", "1e10L",
+    "1.189731495357231765085759326628007e4932L", "6.475175119438025110924438958227646e-4966L",
+    "123.456e-7L", "0x1.8p3L", "6.02214076e23L", "1.0L", "1e-5L",
+    "2.71828182845904523536028747135266250L", "100.0L", "0x1p-3L",
+    "3.3621031431120935062626778173217526e-4932L", "1.7976931348623157e308L"]
+  return out ++ short
+
+/-- binary128 printing boundary values: powers of two and binade edges at
+every 13th and 61st exponent (and the ends), the class corpus, and
+structured edge values. -/
+def printBoundaryF128 (seed : UInt64) (n : Nat) : Array Nat :=
+  PrintTestF128.powersOfTwo 13 ++ PrintTestF128.binadeEdges 61 ++ PrintTestF128.classCorpus ++
+    PrintTestF128.structured (Rng.deriveSeed seed "bench-f128s") n
+
 /-- Values of the printing boundary categories: every power of two, the
 extremes of each binade's fraction around zero, the subnormal boundary,
 the top binade, the specials, and structured edge values. -/
@@ -318,6 +451,14 @@ def categories (seed : UInt64) (n : Nat) : Array Cat := Id.run do
   cs := cs.push (parseCat80 "parse x87 huge or tiny exponent" (gen "huge80" (hugeExponents80 n)))
   cs := cs.push (parseCat80 "parse x87 1000-digit hex" (gen "hex80" (longHex80 n)))
   cs := cs.push (parseCat80 "parse x87 random" (gen "rand80" (randomValid80 (4 * n))))
+  cs := cs.push (parseCat128 "parse f128 1000-digit decimal near midpoint"
+    (gen "mid128" (nearMidpoints128 n)))
+  cs := cs.push (parseCat128 "parse f128 boundary expansion (990 digits)" exactBoundary128)
+  cs := cs.push (parseCat128 "parse f128 1000-digit decimal near 2^-16382"
+    (gen "minnorm128" (nearMinNormal128 n)))
+  cs := cs.push (parseCat128 "parse f128 huge or tiny exponent" (gen "huge128" (hugeExponents128 n)))
+  cs := cs.push (parseCat128 "parse f128 1000-digit hex" (gen "hex128" (longHex128 n)))
+  cs := cs.push (parseCat128 "parse f128 random" (gen "rand128" (randomValid128 (4 * n))))
   for (F, nm) in [(PrintTest.F64f, "f64"), (PrintTest.F32f, "f32")] do
     let bnd := printBoundary F seed n
     let rnd := PrintTest.randomBits F (Rng.deriveSeed seed s!"bench-{nm}r") (4 * n)
@@ -334,6 +475,13 @@ def categories (seed : UInt64) (n : Nat) : Array Cat := Id.run do
   cs := cs.push (printCatX87 "print x87 shortest random" false (rndC.filter PrintTestX87.isFin))
   cs := cs.push (printCatX87 "print x87 hex boundary" true bnd)
   cs := cs.push (printCatX87 "print x87 hex random" true rnd)
+  let bnd := printBoundaryF128 seed n
+  let rnd := PrintTestF128.randomBits (Rng.deriveSeed seed "bench-f128r") (4 * n)
+  let isFin := fun x => PrintTestF128.cls128 x == .finite
+  cs := cs.push (printCatF128 "print f128 shortest boundary" false (bnd.filter isFin))
+  cs := cs.push (printCatF128 "print f128 shortest random" false (rnd.filter isFin))
+  cs := cs.push (printCatF128 "print f128 hex boundary" true bnd)
+  cs := cs.push (printCatF128 "print f128 hex random" true rnd)
   return cs
 
 /-- Time a category: per input the best of `reps` calls; returns the

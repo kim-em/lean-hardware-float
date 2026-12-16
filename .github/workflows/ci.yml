@@ -80,7 +80,7 @@ jobs:
         run: ./scripts/audit.sh
       - name: Fault injection (tiny-format oracle)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh tiny-spec core-float core-types x87-tiny native a64-kat a64-examples a64-tiny a64-ref a64-c toint a64-bfcvt a64bfcvt-hi a64bfcvt-edge
+        run: ./scripts/fault-injection.sh tiny-spec core-float core-types x87-tiny native a64-kat a64-examples a64-tiny a64-ref a64-c toint f128-fast f128-kat f128-obs f128-c a64-bfcvt a64bfcvt-hi a64bfcvt-edge
       - name: Build strtod/strtof, strtold and shortest-printing oracles
         run: make -C tests/literals
       - name: Build literal tests
@@ -93,9 +93,20 @@ jobs:
         run: lake exe printtest quick
       - name: x87 printing against glibc %La, %.*Le and strtold (quick)
         run: lake exe printtest quick --x87
+      - name: binary128 long double literals against strtof128 (quick)
+        run: lake exe littest f128
+      - name: binary128 printing against strfromf128 and strtof128 (quick)
+        run: lake exe printtest quick --f128
       - name: Fault injection (literal parsing and printing)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh littest littest-x87 printtest printtest-x87
+        run: ./scripts/fault-injection.sh littest littest-x87 printtest printtest-x87 littest-f128 printtest-f128
+      - name: Build the binary128 runtime oracle (__float128) and f128diff
+        run: make -C tests/f128 && lake build f128diff
+      - name: binary128 against the installed __float128 runtime (quick; non-NaN results)
+        run: ./scripts/f128-tests.sh quick x86
+      - name: Fault injection (binary128 runtime oracle)
+        if: matrix.toolchain == 'pinned'
+        run: ./scripts/fault-injection.sh f128diff-x86 f128diff-x86-spec
       - name: Build the __int128 conversion oracle and its test
         run: make -C tests/int128 && lake build int128oracle
       - name: 128-bit integer conversions against the C compiler's __int128 conversions
@@ -275,11 +286,21 @@ jobs:
       - name: Build driver
         run: make -C tests/hw/a64
       - name: Build harnesses
-        run: lake build a64hwdiff a64bfcvt a64sweep bench
+        run: lake build a64hwdiff a64bfcvt a64sweep bench f128diff littest printtest
       - name: Driver checks, CPU (MIDR_EL1, HWCAPs, traps), self-check; differential tests (10^7 random inputs per op for ref)
         run: ./scripts/a64-hw-tests.sh ci
       - name: A64 performance targets against the stored baseline (tests/bench-a64-baseline.txt)
         run: .lake/build/bin/bench --check tests/bench-a64-baseline.txt 1000000 a64
+      - name: Build the binary128 runtime oracle (long double) and the literal oracles
+        run: make -C tests/f128 && make -C tests/literals
+      - name: binary128 against the installed libgcc and glibc (long double; quick, with FPCR.FZ and DN)
+        run: ./scripts/f128-tests.sh quick a64
+      - name: binary128 long double literals against strtold (quick)
+        run: .lake/build/bin/littest f128
+      - name: binary128 printing against glibc %La, %.*Le and strtold (quick)
+        run: .lake/build/bin/printtest quick --f128
+      - name: Fault injection (binary128 runtime, literals and printing)
+        run: ./scripts/fault-injection.sh f128diff-a64 f128diff-a64-spec littest-f128 printtest-f128
       - name: Fault injection
         run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-ahp a64hw-kat a64hw-host a64hw-native a64bfcvt-hw-hi a64bfcvt-hw-edge a64sweep-sqrt-lo a64sweep-sqrt-hi a64sweep-cvtzs a64sweep-pairs a64sweep-ref a64sweep-cmp a64sweep-bfcvt a64sweep-bfcvt-zero
 
@@ -362,7 +383,7 @@ jobs:
       - name: Specification against TestFloat
         run: ./scripts/testfloat-tests.sh ci
       - name: Fault injection
-        run: ./scripts/fault-injection.sh testfloat testfloat-x87 testfloat-x87-arith testfloat-x87-pc testfloat-a64 testfloat-a64-ref
+        run: ./scripts/fault-injection.sh testfloat testfloat-x87 testfloat-x87-arith testfloat-x87-pc testfloat-a64 testfloat-a64-ref testfloat-f128
 
   reference-libraries:
     name: reference libraries (test oracles, never dependencies)

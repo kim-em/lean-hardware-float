@@ -1,0 +1,36 @@
+tiny mul rne
+tiny mul neg rne
+tiny fma rne
+tiny fma neg rne
+tiny mul halfsub rne
+tiny fma halfsub rne
+tiny div rne
+tiny tof64 rne
+tiny fromf64? no rne
+tiny mul rdn
+tiny mul neg rdn
+tiny fma rdn
+tiny fma neg rdn
+tiny mul halfsub rdn
+tiny fma halfsub rdn
+tiny div rdn
+tiny tof64 rdn
+tiny fromf64? no rdn
+tiny mul rup
+tiny mul neg rup
+tiny fma rup
+tiny fma neg rup
+tiny mul halfsub rup
+tiny fma halfsub rup
+tiny div rup
+tiny tof64 rup
+tiny fromf64? no rup
+tiny mul rtz
+tiny mul neg rtz
+tiny fma rtz
+tiny fma neg rtz
+tiny mul halfsub rtz
+tiny fma halfsub rtz
+tiny div rtz
+tiny tof64 rtz
+tiny fromf64? no rtz

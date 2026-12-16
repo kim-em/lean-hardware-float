@@ -3,6 +3,7 @@ Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
 import Lean
+import X86FloatTest.DegenGuard
 
 /-!
 # Literal conversion is compiled through the Clinger fast path
@@ -23,15 +24,50 @@ The x87 shortest printer `X87.toShortestDecimal` is compiled as
 `shortestCoreFast` and never the rational `shortestCore` (milestone 20b).
 The walk records that `shortestCoreFast` is reached and goes on into its
 callees, so a fallback to `shortestCore` (or the rational `searchK` and
-`candAt`) inside the fast search is caught as well.
+`candAt`) inside the fast search is caught as well.  The same for the
+binary128 printer `AArch64Float.F128.toShortestDecimal` (milestone 21), and
+the binary128 literal entry points are routed to their bounded forms
+(`…Impl?`, through `LitConv.DLit.toBitsBefore`), whose compiled code reaches
+no `Rat` function and no rational rounding.  The degenerate-format workers of
+the core conversions are left out only under the guard that
+`X86FloatTest/DegenGuard.lean` finds on the IR; the fixtures of
+`X86FloatTest/DegenGuardFixture.lean` (a rational call in the well-formed
+branch, the branches swapped) must be reported.
 -/
 
 open Lean
 
+/-- Walk the compiled call graph from `root` for `Rat` functions and the
+rational rounding; whether `root` has IR, and the rational functions reached.
+A degenerate-format worker is followed unless its caller's compiled body
+guards the call (`DegenGuard.followed`). -/
+def ratWalk (env : Environment) (root : Name) : Bool × Array Name := Id.run do
+  let isRat (n : Name) : Bool :=
+    (`Rat).isPrefixOf n || n == `IEEEFloat.round || n == `IEEEFloat.roundBits
+  let mut seen : NameSet := {}
+  let mut todo := [root]
+  let mut found := false
+  let mut rats : Array Name := #[]
+  while !todo.isEmpty do
+    let n := todo.head!
+    todo := todo.tail!
+    if seen.contains n then continue
+    seen := seen.insert n
+    if n == root then found := true
+    if isRat n then
+      rats := rats.push n; continue
+    match IR.findEnvDecl env n with
+    | some d =>
+      let used := (IR.collectUsedDecls env [d]).toList.filter (· != n)
+      todo := X86FloatTest.DegenGuard.followed env n used ++ todo
+    | none => if n == root then found := false
+  return (found, rats)
+
 unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  let env ← importModules #[{ module := `X86Float }] {} (loadExts := true) (level := .exported)
+  let env ← importModules #[{ module := `X86Float }, { module := `AArch64Float }] {} (loadExts := true)
+    (level := .exported)
   let cs := Compiler.CSimp.ext.getState env
   let mut csBad := 0
   for (src, dst) in [(`IEEEFloat.ofDecimal, `X86Float.LitConv.ofDecimalFast),
@@ -39,7 +75,10 @@ unsafe def main : IO UInt32 := do
       (`IEEEFloat.ofHex, `IEEEFloat.LitConv.ofHexImpl),
       (`IEEEFloat.LitConv.DLit.toBits, `X86Float.LitConv.DLit.toBitsFast),
       (`IEEEFloat.Literal.parseToBits, `X86Float.LitConv.parseToBitsFast),
-      (`X86Float.X87.toShortestDecimal, `X86Float.X87.toShortestDecimalImpl)] do
+      (`X86Float.X87.toShortestDecimal, `X86Float.X87.toShortestDecimalImpl),
+      (`AArch64Float.F128.toShortestDecimal, `AArch64Float.F128.toShortestDecimalImpl),
+      (`AArch64Float.F128.ofCLiteralWith?, `AArch64Float.F128.ofCLiteralWithImpl?),
+      (`AArch64Float.F128.ofSignedLiteral?, `AArch64Float.F128.ofSignedLiteralImpl?)] do
     let got := (cs.map.find? src).map (·.toDeclName)
     if got != some dst then
       csBad := csBad + 1
@@ -48,7 +87,9 @@ unsafe def main : IO UInt32 := do
   -- the IR call graph of the x86 string parsers, stopping at the fast path
   -- (function bodies are in the private part of the imported modules)
   enableInitializersExecution
-  let envIR ← importModules #[{ module := `X86Float }] {} (loadExts := true) (level := .private)
+  let envIR ← importModules #[{ module := `X86Float }, { module := `AArch64Float },
+    { module := `X86FloatTest.DegenGuardFixture }] {}
+    (loadExts := true) (level := .private)
   let fast := `X86Float.LitConv.ofDecimalFast
   let slow := `IEEEFloat.ofDecimalImpl
   let mut irBad := 0
@@ -75,30 +116,58 @@ unsafe def main : IO UInt32 := do
       irBad := irBad + 1
       IO.println s!"compiled {root}: IR found {!missing}, calls ofDecimalFast {reachesFast}, calls ofDecimalImpl directly {reachesSlow}"
   IO.println s!"x86 string parsers compiled through ofDecimalFast: {parsers.length - irBad} of {parsers.length}"
-  -- the x87 shortest printer: shortestCoreFast, never shortestCore, also
-  -- not below shortestCoreFast
-  let mut seen : NameSet := {}
-  let mut todo := [`X86Float.X87.toShortestDecimalImpl]
-  let mut fastX := false
-  let mut slowX := false
-  while !todo.isEmpty do
-    let n := todo.head!
-    todo := todo.tail!
-    if seen.contains n then continue
-    seen := seen.insert n
-    if (`IEEEFloat.Literal.shortestCoreFast).isPrefixOf n then fastX := true
-    -- the rational search and its auxiliaries; a closed term (a constant
-    -- the compiler shared, such as the `Int` zero `shortestCore._closed_0`
-    -- that `decExpChars` uses) is not a call, and its body is walked
-    let closed := match n with
-      | .str _ c => c.startsWith "_closed"
-      | _ => false
-    if !closed && [`IEEEFloat.Literal.shortestCore, `IEEEFloat.Literal.searchK,
-        `IEEEFloat.Literal.candAt].any (·.isPrefixOf n) then
-      slowX := true; continue
-    match IR.findEnvDecl envIR n with
-    | some d => todo := (IR.collectUsedDecls envIR [d]).toList.filter (· != n) ++ todo
-    | none => pure ()
-  let x87Bad := if fastX && !slowX then 0 else 1
-  IO.println s!"x87 shortest printer compiled through shortestCoreFast: {fastX}, calls shortestCore: {slowX}"
-  return if csBad == 0 && irBad == 0 && x87Bad == 0 then 0 else 1
+  -- the x87 and binary128 shortest printers: shortestCoreFast, never
+  -- shortestCore, also not below shortestCoreFast
+  let mut prBad := 0
+  for (nm, root) in [("x87", `X86Float.X87.toShortestDecimalImpl),
+      ("binary128", `AArch64Float.F128.toShortestDecimalImpl)] do
+    let mut seen : NameSet := {}
+    let mut todo := [root]
+    let mut fastX := false
+    let mut slowX := false
+    while !todo.isEmpty do
+      let n := todo.head!
+      todo := todo.tail!
+      if seen.contains n then continue
+      seen := seen.insert n
+      if (`IEEEFloat.Literal.shortestCoreFast).isPrefixOf n then fastX := true
+      -- the rational search and its auxiliaries; a closed term (a constant
+      -- the compiler shared, such as the `Int` zero `shortestCore._closed_0`
+      -- that `decExpChars` uses) is not a call, and its body is walked
+      let closed := match n with
+        | .str _ c => c.startsWith "_closed"
+        | _ => false
+      if !closed && [`IEEEFloat.Literal.shortestCore, `IEEEFloat.Literal.searchK,
+          `IEEEFloat.Literal.candAt].any (·.isPrefixOf n) then
+        slowX := true; continue
+      match IR.findEnvDecl envIR n with
+      | some d => todo := (IR.collectUsedDecls envIR [d]).toList.filter (· != n) ++ todo
+      | none => pure ()
+    if !(fastX && !slowX) then prBad := prBad + 1
+    IO.println s!"{nm} shortest printer compiled through shortestCoreFast: {fastX}, calls shortestCore: {slowX}"
+  -- the binary128 literal entry points: integer arithmetic only, no `Rat`
+  -- function and no rational rounding (`IEEEFloat.round`) reachable.  The
+  -- core conversions `ofDecimalImpl` and `ofHexImpl` round the exact
+  -- rational only in their degenerate-format workers (`¬ f.WF`, false for
+  -- binary128); a call of one is left out only where the compiled body
+  -- guards it with `wfB` (`DegenGuard.lean`)
+  let mut ratBad := 0
+  for root in [`AArch64Float.F128.ofCLiteralWithImpl?, `AArch64Float.F128.ofSignedLiteralImpl?] do
+    let (found, rats) := ratWalk envIR root
+    if !found || !rats.isEmpty then ratBad := ratBad + 1
+    IO.println s!"compiled {root}: IR found {found}, rational functions reached {rats.toList}"
+  -- the guard of the core conversions is found on their compiled code
+  for n in [`IEEEFloat.LitConv.ofDecimalImpl, `IEEEFloat.LitConv.ofHexImpl] do
+    unless X86FloatTest.DegenGuard.guardedBody envIR n do
+      ratBad := ratBad + 1
+      IO.println s!"compiled {n}: the degenerate-format call is not under the wfB guard"
+  -- bite tests: a rational call in the well-formed branch, and the
+  -- degenerate worker in the well-formed branch, must be reported
+  let mut bite := 0
+  for fx in [`X86FloatTest.DegenGuardFixture.ratInWF, `X86FloatTest.DegenGuardFixture.swapped] do
+    let (found, rats) := ratWalk envIR fx
+    if !found || rats.isEmpty then
+      bite := bite + 1
+      IO.println s!"bite: the fixture {fx} is not reported (IR found {found})"
+  IO.println s!"literal rational walk: 2 bite tests, {bite} failed"
+  return if csBad == 0 && irBad == 0 && prBad == 0 && ratBad == 0 && bite == 0 then 0 else 1

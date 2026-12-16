@@ -1,5 +1,6 @@
 import X86FloatTest.LitTest
 import X86FloatTest.LitTestX87
+import X86FloatTest.LitTestF128
 
 open IEEEFloat
 
@@ -14,10 +15,16 @@ implementation.  See tests/ORACLES.md.  Conversion timing is
 x87 `long double` entry points (`X87.ofCLiteralWith?`, `X87.ofCLiteral?`,
 `X87.ofSignedLiteral?`) against `strtold` (`X86FloatTest.LitTestX87`).
 
+`lake exe littest f128 [quick|full] [seed] [--fault ulp|flag|zerosign]`: the
+binary128 `long double` entry points (`F128.ofCLiteralWith?`,
+`F128.ofCLiteral?`, `F128.ofSignedLiteral?`) against `strtold` where `long
+double` is binary128 and `strtof128` elsewhere (`X86FloatTest.LitTestF128`).
+
 Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass),
 1 (mismatches), 2 (usage), 3 (infrastructure: missing or failing oracle),
 4 (nothing checked), and for `x87` 77 with a `SKIP` line where `long
-double` is not the x87 format.
+double` is not the x87 format (for `f128`, where no binary128 parser
+exists).
 -/
 
 open X86Float X86FloatTest X86FloatTest.LitTest
@@ -97,7 +104,7 @@ def run (full : Bool) (seed : UInt64) (fault : FaultKind) : IO UInt32 := do
   return 0
 
 def usage : String :=
-  "usage: littest [x87] [quick|full] [seed] [--fault ulp|flag|zerosign]"
+  "usage: littest [x87|f128] [quick|full] [seed] [--fault ulp|flag|zerosign]"
 
 def main (args : List String) : IO UInt32 := do
   match parseArgs args [] none with
@@ -113,6 +120,15 @@ def main (args : List String) : IO UInt32 := do
       return 2
     try LitTestX87.run full seed fault
     catch e => IO.eprintln s!"littest x87: infrastructure error: {e}"; return 3
+  | .ok ("f128" :: pos, fault) =>
+    let full := pos.head? == some "full"
+    let seed : UInt64 := ((pos.drop 1).head?.bind String.toNat?).getD 20260 |>.toUInt64
+    if pos.length > 2 || !(pos.head?.all (· ∈ ["quick", "full"])) ||
+        !((pos.drop 1).head?.all (·.toNat?.isSome)) then
+      IO.eprintln usage
+      return 2
+    try LitTestF128.run full seed fault
+    catch e => IO.eprintln s!"littest f128: infrastructure error: {e}"; return 3
   | .ok (pos, fault) =>
     let full := pos.head? == some "full"
     let seed : UInt64 := ((pos.drop 1).head?.bind String.toNat?).getD 20260 |>.toUInt64

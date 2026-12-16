@@ -92,6 +92,12 @@ printtest | ulp nan zerosign digits | .lake/build/bin/printtest quick
 # prints the pattern with the integer bit the exponent implies (a
 # pseudo-denormal as a denormal, an unsupported encoding as a canonical one).
 printtest-x87 | ulp nan zerosign digits jbit | .lake/build/bin/printtest quick --x87
+# The binary128 long double entry points (milestone 21) against strtold where
+# long double is binary128 (AArch64) or glibc's strtof128 (x86-64), the fault
+# applied to every 128-bit result and its flags; and the binary128 printers
+# against printf("%La")/printf("%.*Le") or strfromf128 ("%a", "%.Ne").
+littest-f128 | ulp flag zerosign | .lake/build/bin/littest f128
+printtest-f128 | ulp nan zerosign digits | .lake/build/bin/printtest quick --f128
 # Consumer sequences against hardware (needs `make -C tests/hw`; the
 # hardware job), the fault applied to the prediction of the Lean sequence model;
 # `native` flips the lowest bit of the native path's prediction for the
@@ -128,7 +134,13 @@ a64-ref | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-r
 # expected, so `nan` changes only the payload of a NaN result of `-x` and
 # `fabs`, which must keep it exactly.
 a64-c | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-c
+# The same for the `long double` view (binary128, lake test block `f128-c`).
+f128-c | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only f128-c
 toint | ulp | .lake/build/bin/unittests --quiet --max-report 3 --only toint
+# The compiled binary128 API (milestone 21) and its generic kernels on tiny
+# formats against the specification (lake test block `f128-fast`); the fault
+# acts on the compiled side only.
+f128-fast | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only f128-fast
 # A64 bfcvt against the independent FPConvertBF oracle (lake test block
 # a64-bfcvt: the compiled API, its trap form, Ref and Spec, each of which
 # must detect the fault on its own; and the exhaustive harness a64bfcvt
@@ -213,6 +225,27 @@ x87hw-late | late c1 | .lake/build/bin/x87hwdiff --ops fst32,fst64,fist16,fist32
 x87sweep-fld32-lo | ulp flag zerosign c1 | .lake/build/bin/x87hwdiff sweep --op fld32 --start 0 --count 0x4000 --shards 4
 x87sweep-fld32-hi | ulp nan flag c1 | .lake/build/bin/x87hwdiff sweep --op fld32 --start 0x7F7FF000 --count 0x2000 --shards 4
 x87sweep-fild32 | ulp flag zerosign c1 | .lake/build/bin/x87hwdiff sweep --op fild32 --start 0 --count 0x2000 --shards 4
+# binary128 (milestone 21).  f128diff against the oracle of tests/f128 (needs
+# `make -C tests/f128`), on the edge corpus, hard cases and random operands of
+# every op in the four rounding modes.  On x86-64 the oracle is `__float128`,
+# compared on non-NaN result bits and invalid, divide-by-zero, overflow and
+# inexact only, so `nan` does not apply there (it is in the a64 section
+# below); `dropflag` drops the lowest raised flag of each result.  The
+# known answers and the observation runs (lake test blocks `f128-kat`,
+# `f128-obs`) compare everything, so every variant applies.  TestFloat f128
+# excludes NaN payloads, and its harness has no `dropflag`.
+f128diff-x86 | swap ulp flag zerosign dropflag | .lake/build/bin/f128diff --target x86 --n 200 --hard 100 --seed 1 --quiet
+f128diff-x86-spec | swap ulp flag zerosign dropflag | .lake/build/bin/f128diff --target x86 --model spec --n 200 --hard 100 --seed 1 --quiet
+f128-kat | swap ulp nan flag zerosign dropflag | .lake/build/bin/unittests --quiet --max-report 3 --only f128-kat
+f128-obs | swap ulp nan flag zerosign dropflag | .lake/build/bin/unittests --quiet --max-report 3 --only f128-obs
+testfloat-f128 | swap ulp flag zerosign | .lake/build/bin/testfloat --arch f128 --model api --modes near_even,minMag --sample 2000 --jobs 3 --quiet
+# --- a64 section: binary128 against the AArch64 runtime (`long double`).  Run
+# on the AArch64 machine: `scripts/fault-injection.sh f128diff-a64
+# f128diff-a64-spec` (on x86-64 these lines print SKIP and exit 77).  The
+# whole outcome is compared, NaN payloads included, with FPCR FZ and DN set
+# on a copy of every case, so every variant applies, `nan` included.
+f128diff-a64 | swap ulp nan flag zerosign dropflag | .lake/build/bin/f128diff --target a64 --n 200 --hard 100 --seed 1 --quiet
+f128diff-a64-spec | swap ulp nan flag zerosign dropflag | .lake/build/bin/f128diff --target a64 --model spec --n 200 --hard 100 --seed 1 --quiet
 # The x87 arithmetic and comparison harness (x87arithdiff, tests/hw/x87/arith.S;
 # milestone 20c).  `jbit` reads each 80-bit operand with the integer bit its
 # exponent implies; `firstnan` takes the first of two same-kind NaNs in place

@@ -1,41 +1,53 @@
 import X86FloatTest.PrintTest
 import X86FloatTest.PrintTestX87
+import X86FloatTest.PrintTestF128
 
 open IEEEFloat
 
 /-!
-`lake exe printtest [quick|full] [seed] [--x87] [--fault ulp|nan|zerosign|digits|jbit]`:
+`lake exe printtest [quick|full] [seed] [--x87|--f128] [--fault ulp|nan|zerosign|digits|jbit]`:
 hex and shortest decimal printing against glibc (the oracle
 `tests/literals`, built with `make -C tests/literals`).  With `--x87`, the
 x87 `long double` printers instead of binary64 and binary32
-(`X86FloatTest.PrintTestX87`); the fault `jbit` is for that mode only.  See
+(`X86FloatTest.PrintTestX87`); the fault `jbit` is for that mode only.
+With `--f128`, the binary128 `long double` printers
+(`X86FloatTest.PrintTestF128`).  See
 tests/ORACLES.md.  Printing time is measured by `lake exe litbench`.
 
 Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass),
 1 (mismatches), 2 (usage), 3 (infrastructure: missing or failing oracle,
 malformed answers), 4 (nothing checked), 77 with a `SKIP` line for `--x87`
-where `long double` is not the x87 format.
+where `long double` is not the x87 format (for `--f128`, where glibc has no
+binary128 entry points).
 -/
 
 open X86Float IEEEFloat.Literal X86FloatTest X86FloatTest.PrintTest
 
 def usage : String :=
-  "usage: printtest [quick|full] [seed] [--x87] [--fault ulp|nan|zerosign|digits|jbit]"
+  "usage: printtest [quick|full] [seed] [--x87|--f128] [--fault ulp|nan|zerosign|digits|jbit]"
 
-/-- Positional `[quick|full] [seed]`, `--x87` and `--fault NAME`. -/
-def parseArgs : List String → List String → Option PrintFault → Bool →
-    Except String (List String × PrintFault × Bool)
+/-- The format printed: binary64 and binary32, x87, or binary128. -/
+inductive Mode where
+  | std | x87 | f128
+deriving DecidableEq
+
+/-- Positional `[quick|full] [seed]`, `--x87`, `--f128` and `--fault NAME`. -/
+def parseArgs : List String → List String → Option PrintFault → Mode →
+    Except String (List String × PrintFault × Mode)
   | [], pos, f, x => .ok (pos.reverse, f.getD {}, x)
   | "--fault" :: v :: r, pos, _, x => match PrintFault.ofString? v with
     | some k => parseArgs r pos (some k) x
     | none => .error s!"bad --fault {v}"
-  | "--x87" :: r, pos, f, _ => parseArgs r pos f true
+  | "--x87" :: r, pos, f, _ => parseArgs r pos f .x87
+  | "--f128" :: r, pos, f, _ => parseArgs r pos f .f128
   | a :: r, pos, f, x =>
     if a.startsWith "-" then .error s!"unknown argument {a}" else parseArgs r (a :: pos) f x
 
-def run (full : Bool) (seed : UInt64) (pf : PrintFault) (x87 : Bool) : IO UInt32 := do
+def run (full : Bool) (seed : UInt64) (pf : PrintFault) (mode : Mode) : IO UInt32 := do
+  let x87 := mode == .x87
+  let f128 := mode == .f128
   let nRand := if full then 500000 else 20000
-  IO.println s!"printtest {if full then "full" else "quick"}{if x87 then " x87" else ""} seed {seed} fault {pf.name}"
+  IO.println s!"printtest {if full then "full" else "quick"}{if x87 then " x87" else if f128 then " f128" else ""} seed {seed} fault {pf.name}"
   unless ← oraclePath.pathExists do
     IO.eprintln s!"oracle {oraclePath} not found: run `make -C tests/literals`"
     return 3
@@ -43,10 +55,15 @@ def run (full : Bool) (seed : UInt64) (pf : PrintFault) (x87 : Bool) : IO UInt32
     if let some why ← PrintTestX87.oracleSkip? then
       IO.println why
       return 77
+  if f128 then
+    match ← PrintTestF128.oracleProbe with
+    | .error why => IO.println why; return 77
+    | .ok n => IO.println s!"  oracle: glibc binary128 entry points via {n}"
   let t0 ← IO.monoMsNow
   let mut r : Report := {}
   if x87 then r ← PrintTestX87.run full seed pf
-  for F in (if x87 then [] else [F64f, F32f]) do
+  if f128 then r ← PrintTestF128.run full seed pf
+  for F in (if x87 || f128 then [] else [F64f, F32f]) do
     let corpus := (corpus (if F.width = 64 then .f64 else .f32)).toArray.map (·.toNat)
     r ← runBatch r F s!"{F.ty}-corpus" corpus pf
     r ← runBatch r F s!"{F.ty}-pow2" (powersOfTwo F) pf
@@ -62,7 +79,7 @@ def run (full : Bool) (seed : UInt64) (pf : PrintFault) (x87 : Bool) : IO UInt32
   for be in [0:255] do
     for fr in [0, 1, 2, 2 ^ 22, 2 ^ 23 - 2, 2 ^ 23 - 1] do
       b32 := b32.push (be * 2 ^ 23 + fr)
-  unless x87 do r ← runBatch r F32f "f-boundary" b32 pf
+  unless x87 || f128 do r ← runBatch r F32f "f-boundary" b32 pf
   let t1 ← IO.monoMsNow
   IO.println s!"  {r.checks} checks in {t1 - t0} ms"
   IO.println s!"  digit-count histogram (1..{r.digitHist.size - 1}): {(r.digitHist.toList.drop 1)}"
@@ -78,11 +95,11 @@ def run (full : Bool) (seed : UInt64) (pf : PrintFault) (x87 : Bool) : IO UInt32
   return 0
 
 def main (args : List String) : IO UInt32 := do
-  match parseArgs args [] none false with
+  match parseArgs args [] none .std with
   | .error e => IO.eprintln s!"{e}\n{usage}"; return 2
   | .ok (pos, pf, x87) =>
     if pos.length > 2 || !(pos.head?.all (· ∈ ["quick", "full"])) ||
-        !((pos.drop 1).head?.all (·.toNat?.isSome)) || (pf.jbit && !x87) then
+        !((pos.drop 1).head?.all (·.toNat?.isSome)) || (pf.jbit && x87 != .x87) then
       IO.eprintln usage; return 2
     let full := pos.head? == some "full"
     let seed : UInt64 := ((pos.drop 1).head?.bind String.toNat?).getD 20261 |>.toUInt64

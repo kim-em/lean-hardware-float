@@ -279,10 +279,11 @@ structure Config where
   jobs : Nat := 4
   maxReport : Nat := 5
   quiet : Bool := false
-  /-- `x86` (the default: `X86Float.Spec`, tininess after rounding) or
-  `a64` (`X86FloatTest.TestFloatA64`: tininess before rounding). -/
+  /-- `x86` (the default: `X86Float.Spec`, tininess after rounding),
+  `a64` (`X86FloatTest.TestFloatA64`: tininess before rounding) or `f128`
+  (`X86FloatTest.TestFloatF128`: binary128, tininess before rounding). -/
   arch : String := "x86"
-  /-- For `a64`: `spec` or `ref`. -/
+  /-- For `a64`: `spec` or `ref`; for `f128`: `spec` or `api`. -/
   model : String := "spec"
   /-- The function table (set from `arch` and `model` by the main program). -/
   table : List Func := X86FloatTest.TestFloat.funcs
@@ -309,7 +310,7 @@ structure JobResult where
 
 def genArgs (cfg : Config) (j : Job) (n : Nat) : Array String :=
   #["-seed", toString cfg.seed, "-level", toString cfg.level, "-n", toString n,
-    (if cfg.arch == "a64" then "-tininessbefore" else "-tininessafter"), s!"-r{j.rmName}"] ++ (if j.fn.toInt then #["-exact"] else #[]) ++
+    (if cfg.arch == "a64" || cfg.arch == "f128" then "-tininessbefore" else "-tininessafter"), s!"-r{j.rmName}"] ++ (if j.fn.toInt then #["-exact"] else #[]) ++
     (match j.fn.rp with | some p => #[s!"-precision{p}"] | none => #[]) ++
     #[j.fn.name]
 
@@ -468,10 +469,10 @@ partial def parseArgs (args : List String) (cfg : Config := {}) : Except String 
   | "--modes" :: v :: r => parseArgs r { cfg with modes := some (v.splitOn ",") }
   | "--quiet" :: r => parseArgs r { cfg with quiet := true }
   | "--arch" :: v :: r =>
-    if v == "x86" || v == "a64" then parseArgs r { cfg with arch := v }
+    if v == "x86" || v == "a64" || v == "f128" then parseArgs r { cfg with arch := v }
     else .error s!"unknown --arch {v}"
   | "--model" :: v :: r =>
-    if v == "spec" || v == "ref" then parseArgs r { cfg with model := v }
+    if v == "spec" || v == "ref" || v == "api" then parseArgs r { cfg with model := v }
     else .error s!"unknown --model {v}"
   | a :: _ => .error s!"unknown argument {a}"
 

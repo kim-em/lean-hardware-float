@@ -29,6 +29,8 @@ public import IEEEFloat.Fast.Div
 public import IEEEFloat.Fast.Fma
 public import IEEEFloat.Fast.Log2
 public import IEEEFloat.Fast.NaNMask
+public import IEEEFloat.Fast.NatDiv
+public import IEEEFloat.Fast.NatSqrt
 public import IEEEFloat.Fast.Mul
 public import IEEEFloat.Fast.Norm
 public import IEEEFloat.Fast.Round
@@ -45,9 +47,11 @@ public import IEEEFloat.CmpPred
 public import IEEEFloat.Literal.Convert
 public import IEEEFloat.Literal.ConvertCorrect
 public import IEEEFloat.Literal.Bounded
+public import IEEEFloat.Literal.Bridge
 public import IEEEFloat.Literal.Digits
 public import IEEEFloat.Literal.Grammar
 public import IEEEFloat.Literal.HexPrint
+public import IEEEFloat.Literal.LongDouble
 public import IEEEFloat.Literal.Parse
 public import IEEEFloat.Literal.ParseCorrect
 public import IEEEFloat.Literal.RoundNat
@@ -56,6 +60,7 @@ public import IEEEFloat.Literal.Shortest
 public import IEEEFloat.Literal.ShortestFast
 public import IEEEFloat.Literal.Spec
 public import IEEEFloat.Literal.Value
+public import IEEEFloat.Literal.Tiny
 public import IEEEFloat.Ref.Basic
 public import IEEEFloat.Ref.BasicCorrect
 public import IEEEFloat.Ref.Round

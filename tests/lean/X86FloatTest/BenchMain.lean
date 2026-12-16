@@ -1,6 +1,8 @@
 import X86FloatTest.Bench
 import X86FloatTest.X87ArithHw
 import AArch64Float
+import AArch64Float.F128
+import X86FloatTest.F128DivSqrt
 
 open IEEEFloat
 open X86FloatTest X86Float
@@ -300,6 +302,57 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 ref toInt128?" (n / 20) ints128 fun x => b128 (X87.Ref.toInt128? x)
   benchX "x87 ref fld64" (n / 20) b64 fun a => let r := X87.Ref.fld64 a; u80 r.1 ^^^ stN r.2
 
+/-- Random binary128 operand triples: sign and a 112-bit fraction random, the
+biased exponent mostly within `0x3FFF ± 0x60` (so sums and products overlap),
+with one operand in eight drawn from a special class (zero, subnormal,
+infinity, NaN, or a random exponent). -/
+def randF128 (n : Nat) (seed : UInt64) : Array (BitVec 128 × BitVec 128 × BitVec 128) := Id.run do
+  let mut g := Rng.ofSeed seed
+  let mut out := #[]
+  let one (g : Rng) : BitVec 128 × Rng :=
+    let (hi, g) := g.next
+    let (lo, g) := g.next
+    let (sel, g) := g.below 16
+    let (eb, g) := g.below 0xC0
+    let (e2, g) := g.below 0x7FFF
+    let s := hi.toNat >>> 63
+    let frac := (hi.toNat % 2 ^ 48) * 2 ^ 64 + lo.toNat
+    let be := match sel with
+      | 0 => 0 | 1 => 0x7FFF | 2 => e2 | _ => 0x3FFF - 0x60 + eb
+    let frac := if sel == 0 && hi &&& 0x100 == 0 then 0 else frac
+    let frac := if sel == 1 && hi &&& 0x100 == 0 then 0 else frac
+    (BitVec.ofNat 128 (s * 2 ^ 127 + be * 2 ^ 112 + frac), g)
+  for _ in [0:n] do
+    let (a, g1) := one g
+    let (b, g2) := one g1
+    let (c, g3) := one g2
+    g := g3
+    out := out.push (a, b, c)
+  return out
+
+/-- The binary128 API (`AArch64Float.F128`, compiled through its `@[csimp]`
+hooks) under the default environment. -/
+def benchF128 (n : Nat) : IO Unit := do
+  let xs := randF128 4096 128
+  let e := AArch64Float.Env.default
+  let u (x : BitVec 128) : UInt64 := (x.toNat % 2 ^ 64).toUInt64 ^^^ (x.toNat >>> 64).toUInt64
+  let fl (r : BitVec 128 × IEEEFloat.Flags) : UInt64 := u r.1
+  let ob' (r : Bool × IEEEFloat.Flags) : UInt64 := if r.1 then 1 else 0
+  let i64 : Array (BitVec 64 × BitVec 64 × BitVec 64) := (randInputs .f64 4096 7).map
+    fun (a, b, c) => (a.toBitVec, b.toBitVec, c.toBitVec)
+  benchX "f128 add" n xs fun (a, b, _) => fl (AArch64Float.F128.addWith e a b)
+  benchX "f128 sub" n xs fun (a, b, _) => fl (AArch64Float.F128.subWith e a b)
+  benchX "f128 mul" n xs fun (a, b, _) => fl (AArch64Float.F128.mulWith e a b)
+  benchX "f128 div" n xs fun (a, b, _) => fl (AArch64Float.F128.divWith e a b)
+  benchX "f128 sqrt" n xs fun (a, _, _) => fl (AArch64Float.F128.sqrtWith e a)
+  benchX "f128 fma" n xs fun (a, b, c) => fl (AArch64Float.F128.fmaWith e a b c)
+  benchX "f128 toF64" n xs fun (a, _, _) => (AArch64Float.F128.toF64With e a).1.toNat.toUInt64
+  benchX "f128 ofF64" n i64 fun (a, _, _) => fl (AArch64Float.F128.ofF64With e a)
+  benchX "f128 truncInt64" n xs fun (a, _, _) => (AArch64Float.F128.truncInt64 a).1.toNat.toUInt64
+  benchX "f128 ofInt64" n i64 fun (a, _, _) => fl (AArch64Float.F128.ofInt64With e a)
+  benchX "f128 lt" n xs fun (a, b, _) => ob' (AArch64Float.F128.ltWith a b)
+  benchX "f128 eq" n xs fun (a, b, _) => ob' (AArch64Float.F128.eqWith a b)
+
 /-- The x87 operations with a hard throughput target (PLAN.md): the fast
 path on normal registers, directly, through the environment wrappers,
 through the C view, and under precision control and the full control word
@@ -479,6 +532,12 @@ def main (args0 : List String) : IO UInt32 := do
     benchA64 n normalOnly
   if only.isEmpty || only.contains "x87" then
     benchX87 n i64 i32
+  if only.isEmpty || only.contains "f128" then
+    benchF128 n
+  if only.isEmpty || only.contains "f128-kernels" then
+    -- the wide division and square-root kernels (IEEEFloat/Fast/NatDiv.lean, NatSqrt.lean)
+    let rs ← F128DivSqrt.bench (n / 4)
+    results.modify (· ++ rs)
   if only.isEmpty || only.contains "native" then
     -- the native path (milestone 18): the default-environment API, compiled to
     -- core's Float/Float32 operations, against the integer implementation (the

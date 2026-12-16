@@ -371,6 +371,36 @@ Non-module files may import it as before.
   Tested on hardware under 156 control words (`x87execdiff`, unmasked
   exceptions through `SIGFPE`) and against TestFloat `extF80` at
   rounding precision 32 and 64. `docs/SPEC.md` §27.
+- `AArch64Float.F128` (milestone 21, `AArch64Float/F128/`): binary128,
+  C's `long double` on AArch64, on `F128.T = BitVec 128`. The policy
+  `f128Policy` (`F128/Policy.lean`) is written from black-box observation
+  of the AArch64 runtime (libgcc's soft-float routines, glibc's `sqrtl` and
+  `fmal`) on a Graviton4: A64 NaN selection, except that `fmal` takes the
+  first quiet NaN of `x, y, z`; default NaN `0x7FFF_FFFF_…_FFFF`
+  (`sqrtl`: A64's `0x7FFF_8000_…`); tininess before rounding; `FPCR.FZ`
+  and `FPCR.DN` ignored; NaNs and out-of-range values convert to the
+  integer bound on their sign side. The API (`F128/Basic.lean`): `add sub
+  mul div sqrt fma neg abs`, the comparisons and classes, `toF16/32/64`,
+  `ofF16/32/64`, `ofInt32/64/128`, `ofUInt32/64/128`, C's truncating casts
+  `truncInt32 … truncUInt128` and `toInt32? … toUInt128?`, each with a
+  `…With env` form that returns the flags. Every function compiles to a
+  proved integer implementation through `@[csimp]` (`F128/Csimp.lean`, on
+  the `Nat` kernels `IEEEFloat/Fast/NatRound`, `NatSum`, `NatDiv`,
+  `NatSqrt`), at 0.26M (sub) to 1.4M (`truncInt64`) operations per second
+  on one core; PLAN.md's binary128 target is 10^5. `F128/Theory.lean`
+  relates it to A64 (`f128Policy_eq`, `addWith_eq_fadd` on non-NaN
+  results, `sqrtWith_eq_fsqrt`, …). The C view `AArch64Float.C.LongDouble`
+  (`C/LongDouble*.lean`, integer hooks in `C/LongDoubleFast.lean`) with its
+  Annex F contract (`C/LongDoublePermitted.lean`). `L`-suffix literals
+  (`ofCLiteral?`, `ofCLiteralWith?`, `ofSignedLiteral?`) and printing
+  (`toHexString`, `toShortestDecimal`, `parseHexOutput`), with round-trip,
+  minimality and closeness theorems (`F128/Literal.lean`, `F128/Print.lean`).
+  Tests: the runtime oracle `tests/f128`
+  (`f128diff --target a64` on AArch64, `--target x86` against
+  `__float128`, non-NaN), the calibration recordings, known answers,
+  TestFloat `f128`, the fast path against `Ref`, glibc `strtold`/`printf`
+  on AArch64 and `strtof128`/`strfromf128` on x86-64, the routing check
+  `F128CsimpCheck`, fault injection. `docs/SPEC.md` §28.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;

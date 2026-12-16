@@ -31,6 +31,8 @@ public import AArch64Float.Theory.BFCvt
 public import AArch64Float.Theory.Env
 public import AArch64Float.Theory.EnvAPI
 public import AArch64Float.LeanFloat
+public import AArch64Float.F128
+public import AArch64Float.C.LongDoublePermitted
 
 @[expose] public section
 

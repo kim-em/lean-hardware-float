@@ -248,10 +248,10 @@ theorem tiny_nat_of_shift {f : Format} {m t : Nat}
 rounding mode, significand and exponent. -/
 theorem ofDecimalImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
     ofDecimalImpl f rm m e = ofDecimal f rm m e := by
-  unfold ofDecimalImpl
-  split
-  · rfl
-  rename_i hf; have hf : f.WF := Classical.not_not.mp hf
+  unfold ofDecimalImpl wfB ofDecimalWF ofDecimalDegen
+  by_cases hf : f.WF
+  case neg => simp only [hf, decide_false, Bool.false_eq_true, ↓reduceIte]; rfl
+  simp only [hf, decide_true, ↓reduceIte]
   have hp := WF.one_le_p hf
   split
   · rename_i hm; subst hm
@@ -260,7 +260,6 @@ theorem ofDecimalImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
   rename_i hm
   split
   · exact exactDec_eq f rm m e hp
-  dsimp only
   split
   · rename_i he
     obtain ⟨t, rfl⟩ := Int.eq_ofNat_of_zero_le he
@@ -305,10 +304,10 @@ theorem ofDecimalImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
 
 theorem ofHexImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
     ofHexImpl f rm m e = ofHex f rm m e := by
-  unfold ofHexImpl
-  split
-  · rfl
-  rename_i hf; have hf : f.WF := Classical.not_not.mp hf
+  unfold ofHexImpl wfB ofHexWF ofHexDegen
+  by_cases hf : f.WF
+  case neg => simp only [hf, decide_false, Bool.false_eq_true, ↓reduceIte]; rfl
+  simp only [hf, decide_true, ↓reduceIte]
   have hp := WF.one_le_p hf
   split
   · rename_i hm; subst hm
@@ -316,7 +315,6 @@ theorem ofHexImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
     simp
   rename_i hm
   have hb := natCast_bounds_log2 hm
-  dsimp only
   split
   · rename_i hov
     unfold ofHex roundBits
