@@ -35,6 +35,11 @@
 #     kernel, and its whole compiled call graph reaches rational code (Rat,
 #     the specification, the references) only through the fallbacks listed
 #     for it there; every module importing an entry point imports its hook;
+#     The x86 C-view check (tests/lean/X86FloatTest/CViewCsimpCheck.lean):
+#     downstream probe modules under `import X86Float`, `import X86Float.C`
+#     and `import X86Float.Fast.C` call every entry point of `C.Double` and
+#     `C.Single`, and the whole compiled call graph of each call reaches no
+#     rational code at all (there is no fallback);
 #  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
 #     every definition that X86Float.Legacy.Frozen shares with the live code,
 #     and every frozen copy of the encoding layer, has its pre-split type and
@@ -128,6 +133,10 @@ lake build X86FloatTest.X87ProbeFull X86FloatTest.X87ProbeSpec X86FloatTest.X87P
   X86FloatTest.X87ProbeConsumer X86FloatTest.X87ProbePolicy X86FloatTest.X87ProbeLiteral \
   X86FloatTest.X87ProbePrint X86FloatTest.X87ProbeTheory X86FloatTest.X87ProbeTheoryArith >/dev/null
 lake env lean --run tests/lean/X86FloatTest/X87ArithCsimpCheck.lean || status=1
+# compiled callers of the x86 C view (`C.Double`, `C.Single`) under the
+# supported imports reach no rational code
+lake build X86FloatTest.CViewProbeFull X86FloatTest.CViewProbeC X86FloatTest.CViewProbeFastC >/dev/null
+lake env lean --run tests/lean/X86FloatTest/CViewCsimpCheck.lean || status=1
 # the compiled A64 implementation runs the integer AHP hook, never the Rat one
 lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1
 # the encoding layer that X86Float.Legacy.Frozen shares with the live code

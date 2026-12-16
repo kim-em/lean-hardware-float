@@ -27,12 +27,15 @@ give the same bits (§22). A NaN operand never reaches the host FPU: it
 goes to the integer implementation. A NaN result from the host is thrown
 away and recomputed there too, so the architecture's own NaN is returned.
 
-## Toolchain
+## Lean toolchain
 
-`leanprover/lean4:v4.37.0-rc2` (see `lean-toolchain`). This is the common
-toolchain of `lean-c-frontend`, `lean-verified-asm`,
-`lean-verified-c-compiler` and Kraken (taken from the `bump/v4.37.0-rc2`
-branch of `kim-em/kraken` until upstream Kraken moves). Sharing the
+`leanprover/lean4:v4.37.0` (see `lean-toolchain`), tracking every Lean
+release candidate and stable release. This is the common toolchain of
+`lean-c-frontend`, `lean-verified-asm`, `lean-verified-c-compiler` and Kraken
+(the `integration` branch of `kim-em/kraken`), and the five are bumped
+together. PLAN.md, *Toolchains*, describes that lockstep policy; the
+toolchain and Kraken branch it names are the ones in force when it was
+written, and `lean-toolchain` is authoritative for the current pin. Sharing the
 toolchain does not make this revision a drop-in upgrade for them. Their
 current pins predate milestone 19, and code that uses the removed
 `X86Float` aliases of core names, such as `X86Float.Format` or
@@ -42,7 +45,7 @@ removed name. `decode` and `encode` are now defined through core's `unpack`
 and `pack`, so `unfold decode` no longer gives the field reading: use
 `decode_eq_decodeFields` and `decodeFields` (and `encode_eq_encodeFields` and
 `encodeFields`) for that. CI also builds the library on the latest stable Lean,
-currently v4.36.0. Dependencies: Lean core and `Std` only.
+currently v4.37.0, the pinned toolchain itself. Dependencies: Lean core and `Std` only.
 
 ## Using the library
 
@@ -109,7 +112,7 @@ The layers of `X86Float`:
 | Reference and fast implementations | `X86Float/Ref/`, `X86Float/Fast/` | proved equal to the specification; the API runs the fast code through proved `@[csimp]` lemmas |
 | Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
 | Literals and printing | `IEEEFloat/Literal/`, `X86Float/Literal/` | C11 floating constants (proved parser and exact conversion), hex and shortest decimal printing; the x86 layer adds the `F32`/`F64` entry points and the Clinger fast path |
-| C view | `X86Float/C.lean` | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |
+| C view | `X86Float/C/Basic.lean` (definitions), `X86Float/C.lean` (with the hooks) | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |
 | Theory and consumer facts | `IEEEFloat/Theory/`, `X86Float/Theory/`, `X86Float/Consumer/` | characterisation, exactness, scaling, double rounding, class tables, consumer instruction sequences |
 | Lean core `Float` | `IEEEFloat/Core/`, `X86Float/LeanFloat*.lean` | theorems relating core's `Float` and `Float32` to the specification and the API |
 | Native path | `X86Float/Native.lean` | the default-environment binary32 and binary64 arithmetic, and the conversions from integers, compiled to core's `Float32` and `Float` operations; NaN operands and NaN results take the integer implementation, and the conversions to integers (`cvtt32`, `cvtt64`) stay on it |

@@ -21,7 +21,12 @@ open IEEEFloat
 `addS`, `subS`, `mulS`, `divS`, `sqrtS` handle NaN operands (and, for the
 square root, negative operands) in `UInt64`, then infinite and zero
 operands (`addZI`, `mulZI`, `divZI`), and call the fast operation for
-finite nonzero operands: no case falls back to the reference.
+finite nonzero operands: no case falls back to the reference, except
+`sqrtS`'s call of `sqrtU` for a positive operand whose root would be tiny,
+which no binary16, binary32 or binary64 operand has.  `sqrtSN`, the square
+root of the `F32`/`F64` API, has no such call: it runs the kernel directly,
+proved correct where the fraction is at most `-emin` bits wide
+(`IEEEFloat.Fast.sqrtExpOk_of`, `sqrtSN_eq`).
 -/
 
 namespace X86Float
@@ -100,6 +105,17 @@ def sqrtS (f : Format) (C : Consts) (rm : RoundingMode) (ua : UInt64) : UInt64 �
     if signU C ua then (defNaNU C, { invalid := true }) else (infU C false, {})
   else if signU C ua then (defNaNU C, { invalid := true })
   else sqrtU f C rm ua
+
+/-- `sqrtS` for a format with no tiny square root (`sqrtExpOk_of`: binary32
+and binary64): the special cases in `UInt64`, then the kernel, with no
+reference fallback (`sqrtSN_eq`). -/
+def sqrtSN (C : Consts) (rm : RoundingMode) (ua : UInt64) : UInt64 × Flags :=
+  if isNaNU C ua then nan1U C ua
+  else if isZeroU C ua then (ua, {})
+  else if isInfU C ua then
+    if signU C ua then (defNaNU C, { invalid := true }) else (infU C false, {})
+  else if signU C ua then (defNaNU C, { invalid := true })
+  else IEEEFloat.Fast.sqrtFinW C true rm ua
 
 section
 variable {f : Format}
@@ -453,6 +469,30 @@ theorem sqrtS_eq (hf : Good f) (rm : RoundingMode) (a : Bits f) :
       unfold Ref.sqrt at this
       rw [propagate1_none hn] at this
       exact this
+
+/-- In a format with no tiny square root, `sqrtSN` is `sqrtS`. -/
+theorem sqrtSN_eq_sqrtS (hf : Good f) (hr : (f.fracBits : Int) ≤ -f.emin) (rm : RoundingMode)
+    (a : Bits f) :
+    sqrtSN (Consts.of f) rm a.toNat.toUInt64 = sqrtS f (Consts.of f) rm a.toNat.toUInt64 := by
+  unfold sqrtSN sqrtS
+  cases hn : isNaNU (Consts.of f) a.toNat.toUInt64 <;> simp only [Bool.false_eq_true, ite_false, ite_true]
+  cases hz : isZeroU (Consts.of f) a.toNat.toUInt64 <;> simp only [Bool.false_eq_true, ite_false, ite_true]
+  cases hi : isInfU (Consts.of f) a.toNat.toUInt64 <;> simp only [Bool.false_eq_true, ite_false, ite_true]
+  cases hs : signU (Consts.of f) a.toNat.toUInt64 <;> simp only [Bool.false_eq_true, ite_false, ite_true]
+  rw [isNaNU_eq hf] at hn
+  rw [isZeroU_eq hf] at hz
+  rw [isInfU_eq hf] at hi
+  obtain ⟨-, hfin⟩ := fin_of hf a hn hi
+  rw [hz] at hfin
+  unfold sqrtU
+  rw [ite_eq_left (by rw [hfin, hs, sqrtExpOk_of hf hr a]; rfl)]
+
+/-- **The square root without fallback** is the reference, in a format with
+no tiny square root. -/
+theorem sqrtSN_eq (hf : Good f) (hr : (f.fracBits : Int) ≤ -f.emin) (rm : RoundingMode) (a : Bits f) :
+    (BitVec.ofNat f.width (sqrtSN (Consts.of f) rm a.toNat.toUInt64).1.toNat,
+      (sqrtSN (Consts.of f) rm a.toNat.toUInt64).2) = Ref.sqrt f rm a := by
+  rw [sqrtSN_eq_sqrtS hf hr]; exact sqrtS_eq hf rm a
 
 end
 

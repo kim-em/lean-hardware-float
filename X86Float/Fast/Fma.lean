@@ -25,7 +25,8 @@ case split of `Ref.fma` (`fmaSpecU`): NaN propagation in the order `x`,
 `y`, `z` with quieting, invalid only for a signalling operand (so
 `0 × ∞ + qNaN` raises none, SDM Vol. 1 Table 14-17); `0 × ∞` and `∞ - ∞` give the
 default NaN; a zero addend with a finite nonzero product is the rounded
-product (`mulU`).
+product (the multiplication kernel `mulFin`, not `mulU`, whose fallback to
+`Ref.mul` such operands never take).
 
 With all three operands finite and nonzero, the kernel is the core's
 policy-generic one (`IEEEFloat/Fast/Fma.lean`, which explains the exact
@@ -43,9 +44,12 @@ open IEEEFloat.Fast
 
 open Ref
 
+-- `f` is unused since the zero-addend case calls `mulFin`; it keeps its name
+-- for callers that pass it by name (`fmaSpecU (f := …)`)
+set_option linter.unusedVariables false in
 /-- Fused multiply-add when some operand is a NaN, an infinity or a zero:
 the case split of `Ref.fma`, in `UInt64`.  A zero addend with a finite
-nonzero product is the rounded product (`mulU`); a zero product with a
+nonzero product is the rounded product (`mulFin`); a zero product with a
 finite nonzero addend is the addend, rounded (exactly) by `roundCore`. -/
 def fmaSpecU (f : Format) (C : Consts) (rm : RoundingMode) (ux uy uz : UInt64) : UInt64 × Flags :=
   let zeroInf := (isZeroU C ux && isInfU C uy) || (isInfU C ux && isZeroU C uy)
@@ -65,7 +69,7 @@ def fmaSpecU (f : Format) (C : Consts) (rm : RoundingMode) (ux uy uz : UInt64) :
         let bez := bexpU C uz
         let r := roundCore C rm (signU C uz) (sigU C bez (fracU C uz)) (qexpU C bez)
         (r.1, r.2 ||| dn)
-    else mulU f C rm ux uy
+    else mulFin C rm ux uy
 
 /-- The end of the main path: the core `fmaTailW` at the x86 rounding
 choices.  A separate function with scalar arguments, so that the sum is
@@ -228,7 +232,14 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
         · exact h
       have hzsub : z.isSubnormal = false := by rw [isSubnormal_of_finite dz]; simp [hz00.1, hz00.2]
       have hzsig : (decode z).sig = 0 := by rw [dz]; simp [Value.sig, hz00.1, hz00.2]
-      rw [mulU_eq hf]
+      have hmu : mulFin (Consts.of f) rm x.toNat.toUInt64 y.toNat.toUInt64 =
+          mulU f (Consts.of f) rm x.toNat.toUInt64 y.toNat.toUInt64 := by
+        unfold mulU
+        rw [ite_eq_left (by
+          rw [hfin x (bexp_ne_of x hx hi.1), hfin y (bexp_ne_of y hy hi.2)]
+          simp only [Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne]
+          exact ⟨hnzx, hnzy⟩)]
+      rw [hmu, mulU_eq hf]
       unfold Ref.mul
       rw [propagate2_none hx hy]
       simp only [dx, dy, hsint, hzsig, denormalFlag_two, hzsub, Bool.or_false]

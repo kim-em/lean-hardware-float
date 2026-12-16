@@ -2,12 +2,15 @@
 
 ## Toolchain
 
-`leanprover/lean4:v4.37.0-rc2`
+`leanprover/lean4:v4.37.0`
 
 Proofs use `lia`, not `omega` (PR #34).
 
-The build, `lake test`, the audit and the literal tests also pass on Lean
-v4.36.0, the current stable release (CI job `build (stable)` on 5369407).
+v4.37.0 is also the current stable release, so the pinned build is the
+stable build. Checked locally at the bump (PR #67): `lake build`, `lake
+test` (30,662,536 checks, 0 failures), `scripts/audit.sh` and
+`scripts/consumer-tests.sh`. Before the bump, the library also passed on
+the then-stable v4.36.0 (CI job `build (stable)` on 5369407).
 
 ## Milestones merged
 
@@ -141,8 +144,16 @@ Non-module files may import it as before.
   (ordinary-C `toInt32?`… and Annex F `toInt32AnnexF`…`toUInt64AnnexF`), and
   `NaNRel`, sound only for the operations that respect it
   (`X86Float/Theory/NaNRel.lean`; not `signbit`, `copysign` or the invalid
-  flag). Every function runs fast code (`X86Float/Fast/C.lean`), except the
-  Annex F unsigned conversions, which run the specification.
+  flag). Every function runs host or fast code (`X86Float/Fast/C.lean`,
+  `X86Float/Native.lean`); the Annex F unsigned conversions run the integer
+  kernel `IEEEFloat.Fast.toUIntAnnexFU`. `X86Float.C` re-exports the hooks
+  with the definitions (`X86Float/C/Basic.lean`), so a narrow import of it
+  compiles through them. `CViewCsimpCheck` (run by the audit) walks the
+  compiled code of probe callers of every entry point under `import
+  X86Float`, `X86Float.C` and `X86Float.Fast.C`, and allows no rational
+  code at all: the binary32/binary64 square root (`Fast.sqrtSN`) and the
+  conversions' zeros, infinities and NaNs (`Fast.convertZIN`) have integer
+  special cases and no reference fallback.
 - 128-bit integer to float (issue #46; branch `c128-int128`, not yet on
   `main`): `F32`/`F64` `ofInt128`/`ofUInt128` (and `…With rm`) on x86
   and AArch64, and `C.Double`/`C.Single` `ofInt128`/`ofUInt128` in both C
@@ -669,9 +680,8 @@ Non-module files may import it as before.
 
   CI re-checks these proofs on every push and PR: the `consumers` job of
   `ci.yml` runs `scripts/consumer-tests.sh`. It clones lean-verified-asm
-  at the commit in `tests/consumers/pins.txt` (110bf0d, its `main` after
-  5f42cf0, the first to pin this library as `hardwarefloat`), checks that
-  it pins Kraken at e250fa0 and uses our toolchain, points its
+  at the commit in `tests/consumers/pins.txt`, checks that it pins
+  Kraken at the commit listed there and uses our toolchain, points its
   `hardwarefloat` at the checkout under test as a path dependency, builds
   `X86Asm.Feasibility.Float`, and runs `tests/consumers/LvaFloat.lean`,
   which checks that the four theorems exist and depend only on `propext`,

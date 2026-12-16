@@ -410,7 +410,7 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api f32 toInt64?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toInt64? a.toUInt32.toBitVec)
     benchR "api f32 toUInt32?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toUInt32? a.toUInt32.toBitVec)
     benchR "api f32 toUInt64?" n i32 fun a _ _ => optN id (F32.toUInt64? a.toUInt32.toBitVec)
-    -- the C view (X86Float/C.lean)
+    -- the C view (X86Float/C/Basic.lean)
     benchR "api C double add" n i64 fun a b _ => (C.Double.add a.toBitVec b.toBitVec).toNat.toUInt64
     benchR "api C double lt" n i64 fun a b _ => ob (C.Double.lt a.toBitVec b.toBitVec)
     benchR "api C double fmin" n i64 fun a b _ => (C.Double.fmin a.toBitVec b.toBitVec).toNat.toUInt64
@@ -421,6 +421,21 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api C double isnan" n i64 fun a _ _ => ob (C.Double.isnan a.toBitVec)
     benchR "api C double fpclassify" n i64 fun a _ _ => catN (C.Double.fpclassify a.toBitVec)
     benchR "api C double toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (C.Double.toInt32? a.toBitVec)
+    -- the Annex F unsigned conversions (integer kernel `IEEEFloat.Fast.toUIntAnnexFU`)
+    benchR "api C double toUInt64AnnexF" n i64 fun a _ _ =>
+      let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+    benchR "api C float toUInt64AnnexF" n i32 fun a _ _ =>
+      let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+    -- in-range operands with fractional parts (truncation and the precision flag):
+    -- positive, unbiased exponent in [-1, 51] (binary64) or [-1, 22] (binary32)
+    let inU64 := i64.map fun (a, b, c) =>
+      (((1022 + a % 53) <<< 52) ||| (b &&& 0xFFFFFFFFFFFFF), b, c)
+    let inU32 := i32.map fun (a, b, c) =>
+      (((126 + a % 24) <<< 23) ||| (b &&& 0x7FFFFF), b, c)
+    benchR "api C double toUInt64AnnexF in range" n inU64 fun a _ _ =>
+      let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+    benchR "api C float toUInt64AnnexF in range" n inU32 fun a _ _ =>
+      let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
     benchR "api C float fmin" n i32 fun a b _ => (C.Single.fmin a.toUInt32.toBitVec b.toUInt32.toBitVec).toNat.toUInt64
     benchR "api C float fpclassify" n i32 fun a _ _ => catN (C.Single.fpclassify a.toUInt32.toBitVec)
     -- the MXCSR environment (X86Float/APIEnv.lean)
