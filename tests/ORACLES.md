@@ -1075,3 +1075,37 @@ to the shortest decimal that still read back to the same bits, which only
 the digit-count check detects.  In `seqdiff` it alters the prediction of
 the Lean sequence model, generically over the sequences (`swap` exchanges
 the operands of the two-operand sequences).
+
+## binary128 (milestone 21)
+
+Draft rows for the table above (same columns), and the contracts of the
+binary128 oracles.
+
+| Oracle | Result bits (non-NaN) | NaN payloads | Zero signs | Sticky flags | Integer indefinite | `comis*`/`ucomis*` ZF/PF/CF | Fault outcome | Environments | AArch64 | x87 status word (`C0 C1 C2 C3`) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| binary128 runtime, AArch64 (`tests/f128`, `long double`: libgcc's soft-float routines, glibc's `sqrtl`/`fmal`; `f128diff --target a64`) | yes | yes | yes | invalid, div-by-zero, overflow, underflow, inexact, and `IDC`, which must stay clear | yes: the saturated integer of C's truncating casts (`saturateSign`, NaNs by their sign) at 32, 64 and 128 bits | n/a (comparisons are C's `== != < <= > >=`, the C99 quiet macros and `isunordered`, as 0 or 1) | n/a (no traps) | the four FPCR rounding modes; each case also with `FPCR.FZ` and `FPCR.DN` set (`--fpcr`, default `0,3000000`), which must change nothing | yes: the oracle for the whole binary128 outcome (`AArch64Float.F128`) | n/a |
+| binary128 `__float128`, x86-64 (`tests/f128`, libgcc and glibc's `sqrtf128`/`fmaf128`; `f128diff --target x86`) | yes | no: a NaN must be a NaN (`__float128` chooses a NaN by significand; its default NaN is `0xFFFF_8000_…`) | yes | invalid, div-by-zero, overflow, inexact; not underflow (tininess after rounding) | yes: the saturated integer (agrees with the AArch64 runtime on every calibration vector) | n/a (as above) | n/a | the four rounding modes (`fesetround`); no FPCR; `tof16`/`fromf16` unavailable (`U no-f16`: no `_Float16`), counted as `unavailable=` and not covered | yes: an extra check of `AArch64Float.F128` | n/a |
+| Calibration recordings (`tests/f128/obs`, lake test block `f128-obs`) | yes: the specification reproduces the Graviton4 recording | yes | yes | all six as recorded (`IDC` clear) | yes | n/a | n/a | the four rounding modes; the `FZ`/`DN` vectors | yes: the observation runs from which the binary128 policy was written; the x86-64 recording may differ only in NaN results, underflow, `no-f16` and `bad-fpcr`, and each of these differences must occur | n/a |
+| binary128 known answers (lake test block `f128-kat`, hand-derived from IEEE 754-2019 and the stated policy) | yes | yes: NaN selection of 1, 2 and 3 operands, both default NaNs, NaN conversions | yes | all six | yes: `saturateSign` on NaNs, infinities and out-of-range values | n/a | n/a | the four rounding modes | yes: `AArch64Float.F128` (API and specification) | n/a |
+| Berkeley TestFloat `f128` (`testfloat --arch f128 [--model api\|spec]`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact; invalid of `0 × ∞ + qNaN` compared (the policy raises it, as SoftFloat does) | excluded (invalid must give invalid; the saturated integer is not compared) | n/a | n/a | `-tininessbefore`; the four FPCR rounding modes; `f128_to_i32 i64 ui32 ui64` in `minMag` only (C's casts) | yes: `AArch64Float.F128` | n/a |
+
+`f128diff` runs every op of the oracle (`add sub mul div sqrt fma`, the 12
+comparisons, `tof16/32/64`, `fromf16/32/64`, `toi32/64/128`, `tou32/64/128`,
+`fromi32/64/128`, `fromu32/64/128`) on the edge corpus, structured hard
+cases and seeded random operands; an op whose result cannot depend on the
+rounding mode runs in nearest only.  It reads the oracle's type from its
+`info` reply and refuses (`SKIP`, exit 77) a `--target` that does not
+match.  The model under test is the public `AArch64Float.F128` API
+(`--model api`) or the generic specification (`--model spec`).
+
+Excluded fields: on x86-64, NaN payloads and the underflow flag; binary16
+conversions where the compiler lacks `_Float16`.  In TestFloat, NaN payloads
+and the integer of an invalid conversion; TestFloat has no conversions
+to or from 128-bit integers, which `f128diff` and `f128-kat` cover.
+
+Fault injection (`tests/fault-matrix.txt`): `swap ulp flag zerosign
+dropflag` on `f128diff --target x86` (both models); all six, `nan`
+included, on `f128-kat`, `f128-obs` and `f128diff --target a64` (the a64
+section, run on the AArch64 machine); `swap ulp flag zerosign` on TestFloat
+`f128`.  `dropflag` drops the lowest raised flag of a result (PLAN.md,
+*Testing* 11).

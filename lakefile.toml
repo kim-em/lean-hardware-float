@@ -152,3 +152,10 @@ srcDir = "tests/lean"
 name = "int128oracle"
 root = "X86FloatTest.Int128OracleMain"
 srcDir = "tests/lean"
+
+# binary128 against the oracle of tests/f128 (built by `make -C tests/f128`):
+# the runtime's soft-float routines on AArch64, `__float128` on x86-64.
+[[lean_exe]]
+name = "f128diff"
+root = "X86FloatTest.F128DiffMain"
+srcDir = "tests/lean"

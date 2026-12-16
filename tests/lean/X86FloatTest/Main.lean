@@ -29,6 +29,8 @@ import X86FloatTest.NativeTest
 import X86FloatTest.CoreTypes
 import X86FloatTest.Int128Test
 import X86FloatTest.X87Tiny
+import X86FloatTest.F128Kat
+import X86FloatTest.F128Obs
 
 open IEEEFloat
 
@@ -67,7 +69,11 @@ on tiny formats against a field reading and a rational oracle (block
 `x87-tiny`, `X86FloatTest.X87Tiny`), known answers of the x87 `long
 double` literal entry points (milestone 20b; block `x87-literals`,
 `X86FloatTest.X87LitExamples`), and the x87 printers on one encoding
-of each class (block `x87-print`, `X86FloatTest.X87PrintExamples`).  The
+of each class (block `x87-print`, `X86FloatTest.X87PrintExamples`), the
+binary128 known answers (milestone 21; block `f128-kat`,
+`X86FloatTest.F128Kat`) and the binary128 observation runs of
+`tests/f128/obs` against the specification (block `f128-obs`,
+`X86FloatTest.F128Obs`; run from the package root).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -75,7 +81,9 @@ conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
 Options:
 * `--fault <name>`: apply a fault variant (`swap ulp nan flag zerosign`)
   to the specification's outputs, or (`native`, block `native`) to the
-  native path's; the run must then report failures;
+  native path's; the run must then report failures; `dropflag` (the
+  lowest raised flag dropped) applies to the binary128 blocks only, and
+  needs `--only` to select nothing else;
 * `--only <op,op,...>`: run only the named test blocks;
 * `--max-report <n>`: print at most `n` mismatches (default 20);
 * `--quiet`: print only failing blocks and the `TOTAL` line;
@@ -101,10 +109,26 @@ def parseArgs : List String → Tiny.Cfg → Except String Tiny.Cfg
   | "--no-a64-fused" :: rest, c => parseArgs rest { c with a64Fused := false }
   | a :: _, _ => .error s!"unknown argument {a}"
 
+/-- The binary128 blocks, which take their own fault kinds (`F128.Fault`,
+with `dropflag`). -/
+def f128Blocks : List String := ["f128-kat", "f128-obs"]
+
 def main (args : List String) : IO UInt32 := do
+  -- `--fault dropflag` exists for the binary128 blocks only
+  let (args, f128Fault) := match args.idxOf? "--fault" with
+    | some i => match args[i + 1]? with
+      | some n => match F128.Fault.ofString? n with
+        | some k => (if k == F128.Fault.dropflag then args.eraseIdx (i + 1) |>.eraseIdx i else args, k)
+        | none => (args, .none)
+      | none => (args, .none)
+    | none => (args, .none)
   match parseArgs args {} with
   | .error e => IO.eprintln s!"unittests: {e}"; return 2
   | .ok cfg =>
+    if f128Fault == F128.Fault.dropflag &&
+        !(cfg.only.isSome && cfg.only.all (fun l => l.all f128Blocks.contains)) then
+      IO.eprintln s!"unittests: --fault dropflag needs --only with blocks among {f128Blocks}"
+      return 2
     -- an inner A64 tiny selector (`--only a64-fcmp`) selects block `a64-tiny`,
     -- which then runs only the selected inner blocks
     let outer := match cfg.only with
@@ -130,5 +154,7 @@ def main (args : List String) : IO UInt32 := do
       ("x87-literals", X87LitExamples.check cfg.quiet),
       ("x87-print", X87PrintExamples.check cfg.quiet),
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
-      ("x87-fast", X87Fast.check cfg.maxReport)]
+      ("x87-fast", X87Fast.check cfg.maxReport),
+      ("f128-kat", F128.Kat.check f128Fault cfg.quiet),
+      ("f128-obs", F128.Obs.check f128Fault cfg.quiet)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3
