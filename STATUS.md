@@ -51,14 +51,27 @@ milestones merged).
 - **Testing passes on `main`.** Met, by one recorded local run of
   every job and step of `ci.yml` at 43fdbdb, which PLAN.md's *Definition
   of done* accepts in place of CI (the owner's decision, 2026-12-16).
-  Each job ran from a fresh checkout (new `.lake`,
-  `LAKE_ARTIFACT_CACHE=false`), every step as written, with 0 failures:
-  about 4.2·10^9 checked cases and every fault-injection run detected.
+  Every test step ran as written, with 0 failures: 3,219,509,862 checked
+  cases in the counts below, and every fault-injection run detected.
+  Setup differs from CI's: the GitHub checkout, elan installation and
+  cache steps were replaced by local setup (each AWS job in a fresh
+  checkout with a new `.lake` and `LAKE_ARTIFACT_CACHE=false`; the
+  development host reused its existing `.lake` for `reference-libraries`);
+  the stable leg's toolchain was resolved separately (to v4.37.0) and
+  written as the workflow's `Select toolchain` step writes it; TestFloat
+  and the tour page's Lake packages used sources pre-fetched at the pinned
+  revisions; the `Kraken pin` output step, which only feeds a CI cache
+  key, was not run.
   - Machines: x86-64 jobs on the AWS build box (c7a.16xlarge, AMD EPYC
     9R14, Zen 4); `hardware-a64` on an AWS Graviton4 (c8g.2xlarge,
-    Neoverse V2); `reference-libraries` and `consumers` on the
+    Neoverse V2, MIDR `410fd4f1`, FP16 and BF16 present, no FPCR trap
+    enable supported, so `a64hwdiff --envs traps` is skipped as PLAN.md
+    allows); `reference-libraries` and `consumers` on the
     development host (AMD EPYC, with network).
-  - `build` (pinned v4.37.0): 499 library jobs, 1,076 test-exe jobs;
+  - `build` (pinned v4.37.0): 499 library jobs; `gen-a64-ref-api.py
+    --check` (the generated AArch64 API and `@[csimp]` lemmas are
+    current); 1,076 test-exe jobs; `a64hwdiff-fixture-test.sh` and
+    `a64sweep-fixture-test.sh` pass;
     `lake test` 47,392,670 checks; the audit (including every x87
     observation report on AMD and Intel); tiny-format fault injection
     92 of 92; `littest`/`printtest` for x86, x87 and f128 (205,422,
@@ -67,7 +80,9 @@ milestones merged).
     cases the `__float128` oracle reports unavailable, as designed) and
     its fault lines 12 of 12; `int128oracle` 356,384.
   - `build` (stable): the stable toolchain resolves to v4.37.0, the
-    pinned one; all 21 steps pass with the pinned counts.
+    pinned one; its 21 test steps (the pinned leg's, without the three
+    fault-injection steps CI runs on the pinned leg only) pass with the
+    pinned counts, including the three standalone checks above.
   - `hardware`: `hw-tests.sh ci` 413,847,883; `bench --check`,
     the x87 floor and `litbench --check` pass; x87 harness 235,169,468;
     x87 arithmetic 660,136,195; the x87 C1 check 2,265,856; fault
@@ -82,7 +97,9 @@ milestones merged).
     23 + 85 of the same.
   - `reference-libraries`: cross-checks 7,797,392; fault injection
     25 of 25.
-  - `consumers`: lean-verified-asm's end-to-end theorems hold against
+  - `consumers`: `consumer-tests-selftest.sh` passes (6 of 6 rejection
+    cases, among them a stale override, a modified Kraken checkout and an
+    abbreviated pin); lean-verified-asm's end-to-end theorems hold against
     43fdbdb, with no axiom beyond `propext`, `Classical.choice` and
     `Quot.sound`.
   Earlier local runs:
