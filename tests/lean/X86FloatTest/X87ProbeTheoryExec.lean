@@ -260,6 +260,7 @@ def «p_X86Float_X87_toUInt128?» := @X86Float.X87.toUInt128?
 def «p_X86Float_X87_toUInt16?» := @X86Float.X87.toUInt16?
 def «p_X86Float_X87_toUInt32?» := @X86Float.X87.toUInt32?
 def «p_X86Float_X87_toUInt64?» := @X86Float.X87.toUInt64?
+def «p_X86Float_X87_unmaskedAny» := @X86Float.X87.unmaskedAny
 def «p_X86Float_X87_unmaskedOf» := @X86Float.X87.unmaskedOf
 def «p_X86Float_X87_unsupportedResult» := @X86Float.X87.unsupportedResult
 def «p_X86Float_X87_widenValue» := @X86Float.X87.widenValue
