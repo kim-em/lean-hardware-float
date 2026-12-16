@@ -1,0 +1,1562 @@
+nan2 add qA qA
+nan2 add qA qB-
+nan2 add qA sA
+nan2 add qA sB-
+nan2 add qA one
+nan2 add qA qC
+nan2 add qB- qA
+nan2 add qB- qB-
+nan2 add qB- sA
+nan2 add qB- sB-
+nan2 add qB- one
+nan2 add qB- qC
+nan2 add sA qA
+nan2 add sA qB-
+nan2 add sA sA
+nan2 add sA sB-
+nan2 add sA one
+nan2 add sA qC
+nan2 add sB- qA
+nan2 add sB- qB-
+nan2 add sB- sA
+nan2 add sB- sB-
+nan2 add sB- one
+nan2 add sB- qC
+nan2 add one qA
+nan2 add one qB-
+nan2 add one sA
+nan2 add one sB-
+nan2 add one qC
+nan2 add qC qA
+nan2 add qC qB-
+nan2 add qC sA
+nan2 add qC sB-
+nan2 add qC one
+nan2 add qC qC
+nan2 sub qA qA
+nan2 sub qA qB-
+nan2 sub qA sA
+nan2 sub qA sB-
+nan2 sub qA one
+nan2 sub qA qC
+nan2 sub qB- qA
+nan2 sub qB- qB-
+nan2 sub qB- sA
+nan2 sub qB- sB-
+nan2 sub qB- one
+nan2 sub qB- qC
+nan2 sub sA qA
+nan2 sub sA qB-
+nan2 sub sA sA
+nan2 sub sA sB-
+nan2 sub sA one
+nan2 sub sA qC
+nan2 sub sB- qA
+nan2 sub sB- qB-
+nan2 sub sB- sA
+nan2 sub sB- sB-
+nan2 sub sB- one
+nan2 sub sB- qC
+nan2 sub one qA
+nan2 sub one qB-
+nan2 sub one sA
+nan2 sub one sB-
+nan2 sub one qC
+nan2 sub qC qA
+nan2 sub qC qB-
+nan2 sub qC sA
+nan2 sub qC sB-
+nan2 sub qC one
+nan2 sub qC qC
+nan2 mul qA qA
+nan2 mul qA qB-
+nan2 mul qA sA
+nan2 mul qA sB-
+nan2 mul qA one
+nan2 mul qA qC
+nan2 mul qB- qA
+nan2 mul qB- qB-
+nan2 mul qB- sA
+nan2 mul qB- sB-
+nan2 mul qB- one
+nan2 mul qB- qC
+nan2 mul sA qA
+nan2 mul sA qB-
+nan2 mul sA sA
+nan2 mul sA sB-
+nan2 mul sA one
+nan2 mul sA qC
+nan2 mul sB- qA
+nan2 mul sB- qB-
+nan2 mul sB- sA
+nan2 mul sB- sB-
+nan2 mul sB- one
+nan2 mul sB- qC
+nan2 mul one qA
+nan2 mul one qB-
+nan2 mul one sA
+nan2 mul one sB-
+nan2 mul one qC
+nan2 mul qC qA
+nan2 mul qC qB-
+nan2 mul qC sA
+nan2 mul qC sB-
+nan2 mul qC one
+nan2 mul qC qC
+nan2 div qA qA
+nan2 div qA qB-
+nan2 div qA sA
+nan2 div qA sB-
+nan2 div qA one
+nan2 div qA qC
+nan2 div qB- qA
+nan2 div qB- qB-
+nan2 div qB- sA
+nan2 div qB- sB-
+nan2 div qB- one
+nan2 div qB- qC
+nan2 div sA qA
+nan2 div sA qB-
+nan2 div sA sA
+nan2 div sA sB-
+nan2 div sA one
+nan2 div sA qC
+nan2 div sB- qA
+nan2 div sB- qB-
+nan2 div sB- sA
+nan2 div sB- sB-
+nan2 div sB- one
+nan2 div sB- qC
+nan2 div one qA
+nan2 div one qB-
+nan2 div one sA
+nan2 div one sB-
+nan2 div one qC
+nan2 div qC qA
+nan2 div qC qB-
+nan2 div qC sA
+nan2 div qC sB-
+nan2 div qC one
+nan2 div qC qC
+nan1 sqrt qA
+nan1 sqrt sA
+nan1 sqrt sB-
+nan1 sqrt qB-
+nan3 fma qA qA qA
+nan3 fma qA qA qB
+nan3 fma qA qA qC
+nan3 fma qA qA sA
+nan3 fma qA qA sB
+nan3 fma qA qA sC
+nan3 fma qA qA one
+nan3 fma qA qB qA
+nan3 fma qA qB qB
+nan3 fma qA qB qC
+nan3 fma qA qB sA
+nan3 fma qA qB sB
+nan3 fma qA qB sC
+nan3 fma qA qB one
+nan3 fma qA qC qA
+nan3 fma qA qC qB
+nan3 fma qA qC qC
+nan3 fma qA qC sA
+nan3 fma qA qC sB
+nan3 fma qA qC sC
+nan3 fma qA qC one
+nan3 fma qA sA qA
+nan3 fma qA sA qB
+nan3 fma qA sA qC
+nan3 fma qA sA sA
+nan3 fma qA sA sB
+nan3 fma qA sA sC
+nan3 fma qA sA one
+nan3 fma qA sB qA
+nan3 fma qA sB qB
+nan3 fma qA sB qC
+nan3 fma qA sB sA
+nan3 fma qA sB sB
+nan3 fma qA sB sC
+nan3 fma qA sB one
+nan3 fma qA sC qA
+nan3 fma qA sC qB
+nan3 fma qA sC qC
+nan3 fma qA sC sA
+nan3 fma qA sC sB
+nan3 fma qA sC sC
+nan3 fma qA sC one
+nan3 fma qA one qA
+nan3 fma qA one qB
+nan3 fma qA one qC
+nan3 fma qA one sA
+nan3 fma qA one sB
+nan3 fma qA one sC
+nan3 fma qA one one
+nan3 fma qB qA qA
+nan3 fma qB qA qB
+nan3 fma qB qA qC
+nan3 fma qB qA sA
+nan3 fma qB qA sB
+nan3 fma qB qA sC
+nan3 fma qB qA one
+nan3 fma qB qB qA
+nan3 fma qB qB qB
+nan3 fma qB qB qC
+nan3 fma qB qB sA
+nan3 fma qB qB sB
+nan3 fma qB qB sC
+nan3 fma qB qB one
+nan3 fma qB qC qA
+nan3 fma qB qC qB
+nan3 fma qB qC qC
+nan3 fma qB qC sA
+nan3 fma qB qC sB
+nan3 fma qB qC sC
+nan3 fma qB qC one
+nan3 fma qB sA qA
+nan3 fma qB sA qB
+nan3 fma qB sA qC
+nan3 fma qB sA sA
+nan3 fma qB sA sB
+nan3 fma qB sA sC
+nan3 fma qB sA one
+nan3 fma qB sB qA
+nan3 fma qB sB qB
+nan3 fma qB sB qC
+nan3 fma qB sB sA
+nan3 fma qB sB sB
+nan3 fma qB sB sC
+nan3 fma qB sB one
+nan3 fma qB sC qA
+nan3 fma qB sC qB
+nan3 fma qB sC qC
+nan3 fma qB sC sA
+nan3 fma qB sC sB
+nan3 fma qB sC sC
+nan3 fma qB sC one
+nan3 fma qB one qA
+nan3 fma qB one qB
+nan3 fma qB one qC
+nan3 fma qB one sA
+nan3 fma qB one sB
+nan3 fma qB one sC
+nan3 fma qB one one
+nan3 fma qC qA qA
+nan3 fma qC qA qB
+nan3 fma qC qA qC
+nan3 fma qC qA sA
+nan3 fma qC qA sB
+nan3 fma qC qA sC
+nan3 fma qC qA one
+nan3 fma qC qB qA
+nan3 fma qC qB qB
+nan3 fma qC qB qC
+nan3 fma qC qB sA
+nan3 fma qC qB sB
+nan3 fma qC qB sC
+nan3 fma qC qB one
+nan3 fma qC qC qA
+nan3 fma qC qC qB
+nan3 fma qC qC qC
+nan3 fma qC qC sA
+nan3 fma qC qC sB
+nan3 fma qC qC sC
+nan3 fma qC qC one
+nan3 fma qC sA qA
+nan3 fma qC sA qB
+nan3 fma qC sA qC
+nan3 fma qC sA sA
+nan3 fma qC sA sB
+nan3 fma qC sA sC
+nan3 fma qC sA one
+nan3 fma qC sB qA
+nan3 fma qC sB qB
+nan3 fma qC sB qC
+nan3 fma qC sB sA
+nan3 fma qC sB sB
+nan3 fma qC sB sC
+nan3 fma qC sB one
+nan3 fma qC sC qA
+nan3 fma qC sC qB
+nan3 fma qC sC qC
+nan3 fma qC sC sA
+nan3 fma qC sC sB
+nan3 fma qC sC sC
+nan3 fma qC sC one
+nan3 fma qC one qA
+nan3 fma qC one qB
+nan3 fma qC one qC
+nan3 fma qC one sA
+nan3 fma qC one sB
+nan3 fma qC one sC
+nan3 fma qC one one
+nan3 fma sA qA qA
+nan3 fma sA qA qB
+nan3 fma sA qA qC
+nan3 fma sA qA sA
+nan3 fma sA qA sB
+nan3 fma sA qA sC
+nan3 fma sA qA one
+nan3 fma sA qB qA
+nan3 fma sA qB qB
+nan3 fma sA qB qC
+nan3 fma sA qB sA
+nan3 fma sA qB sB
+nan3 fma sA qB sC
+nan3 fma sA qB one
+nan3 fma sA qC qA
+nan3 fma sA qC qB
+nan3 fma sA qC qC
+nan3 fma sA qC sA
+nan3 fma sA qC sB
+nan3 fma sA qC sC
+nan3 fma sA qC one
+nan3 fma sA sA qA
+nan3 fma sA sA qB
+nan3 fma sA sA qC
+nan3 fma sA sA sA
+nan3 fma sA sA sB
+nan3 fma sA sA sC
+nan3 fma sA sA one
+nan3 fma sA sB qA
+nan3 fma sA sB qB
+nan3 fma sA sB qC
+nan3 fma sA sB sA
+nan3 fma sA sB sB
+nan3 fma sA sB sC
+nan3 fma sA sB one
+nan3 fma sA sC qA
+nan3 fma sA sC qB
+nan3 fma sA sC qC
+nan3 fma sA sC sA
+nan3 fma sA sC sB
+nan3 fma sA sC sC
+nan3 fma sA sC one
+nan3 fma sA one qA
+nan3 fma sA one qB
+nan3 fma sA one qC
+nan3 fma sA one sA
+nan3 fma sA one sB
+nan3 fma sA one sC
+nan3 fma sA one one
+nan3 fma sB qA qA
+nan3 fma sB qA qB
+nan3 fma sB qA qC
+nan3 fma sB qA sA
+nan3 fma sB qA sB
+nan3 fma sB qA sC
+nan3 fma sB qA one
+nan3 fma sB qB qA
+nan3 fma sB qB qB
+nan3 fma sB qB qC
+nan3 fma sB qB sA
+nan3 fma sB qB sB
+nan3 fma sB qB sC
+nan3 fma sB qB one
+nan3 fma sB qC qA
+nan3 fma sB qC qB
+nan3 fma sB qC qC
+nan3 fma sB qC sA
+nan3 fma sB qC sB
+nan3 fma sB qC sC
+nan3 fma sB qC one
+nan3 fma sB sA qA
+nan3 fma sB sA qB
+nan3 fma sB sA qC
+nan3 fma sB sA sA
+nan3 fma sB sA sB
+nan3 fma sB sA sC
+nan3 fma sB sA one
+nan3 fma sB sB qA
+nan3 fma sB sB qB
+nan3 fma sB sB qC
+nan3 fma sB sB sA
+nan3 fma sB sB sB
+nan3 fma sB sB sC
+nan3 fma sB sB one
+nan3 fma sB sC qA
+nan3 fma sB sC qB
+nan3 fma sB sC qC
+nan3 fma sB sC sA
+nan3 fma sB sC sB
+nan3 fma sB sC sC
+nan3 fma sB sC one
+nan3 fma sB one qA
+nan3 fma sB one qB
+nan3 fma sB one qC
+nan3 fma sB one sA
+nan3 fma sB one sB
+nan3 fma sB one sC
+nan3 fma sB one one
+nan3 fma sC qA qA
+nan3 fma sC qA qB
+nan3 fma sC qA qC
+nan3 fma sC qA sA
+nan3 fma sC qA sB
+nan3 fma sC qA sC
+nan3 fma sC qA one
+nan3 fma sC qB qA
+nan3 fma sC qB qB
+nan3 fma sC qB qC
+nan3 fma sC qB sA
+nan3 fma sC qB sB
+nan3 fma sC qB sC
+nan3 fma sC qB one
+nan3 fma sC qC qA
+nan3 fma sC qC qB
+nan3 fma sC qC qC
+nan3 fma sC qC sA
+nan3 fma sC qC sB
+nan3 fma sC qC sC
+nan3 fma sC qC one
+nan3 fma sC sA qA
+nan3 fma sC sA qB
+nan3 fma sC sA qC
+nan3 fma sC sA sA
+nan3 fma sC sA sB
+nan3 fma sC sA sC
+nan3 fma sC sA one
+nan3 fma sC sB qA
+nan3 fma sC sB qB
+nan3 fma sC sB qC
+nan3 fma sC sB sA
+nan3 fma sC sB sB
+nan3 fma sC sB sC
+nan3 fma sC sB one
+nan3 fma sC sC qA
+nan3 fma sC sC qB
+nan3 fma sC sC qC
+nan3 fma sC sC sA
+nan3 fma sC sC sB
+nan3 fma sC sC sC
+nan3 fma sC sC one
+nan3 fma sC one qA
+nan3 fma sC one qB
+nan3 fma sC one qC
+nan3 fma sC one sA
+nan3 fma sC one sB
+nan3 fma sC one sC
+nan3 fma sC one one
+nan3 fma one qA qA
+nan3 fma one qA qB
+nan3 fma one qA qC
+nan3 fma one qA sA
+nan3 fma one qA sB
+nan3 fma one qA sC
+nan3 fma one qA one
+nan3 fma one qB qA
+nan3 fma one qB qB
+nan3 fma one qB qC
+nan3 fma one qB sA
+nan3 fma one qB sB
+nan3 fma one qB sC
+nan3 fma one qB one
+nan3 fma one qC qA
+nan3 fma one qC qB
+nan3 fma one qC qC
+nan3 fma one qC sA
+nan3 fma one qC sB
+nan3 fma one qC sC
+nan3 fma one qC one
+nan3 fma one sA qA
+nan3 fma one sA qB
+nan3 fma one sA qC
+nan3 fma one sA sA
+nan3 fma one sA sB
+nan3 fma one sA sC
+nan3 fma one sA one
+nan3 fma one sB qA
+nan3 fma one sB qB
+nan3 fma one sB qC
+nan3 fma one sB sA
+nan3 fma one sB sB
+nan3 fma one sB sC
+nan3 fma one sB one
+nan3 fma one sC qA
+nan3 fma one sC qB
+nan3 fma one sC qC
+nan3 fma one sC sA
+nan3 fma one sC sB
+nan3 fma one sC sC
+nan3 fma one sC one
+nan3 fma one one qA
+nan3 fma one one qB
+nan3 fma one one qC
+nan3 fma one one sA
+nan3 fma one one sB
+nan3 fma one one sC
+inv inf-inf
+inv inf-inf sub
+inv -inf+inf
+inv 0*inf
+inv -0*inf
+inv 0/0
+inv inf/inf
+inv sqrt-1
+inv sqrt-inf
+sqrt -0
+inv sqrt-minsub
+inv fma 0*inf+1
+inv fma inf*0+1
+fma 0*inf+qNaN
+fma inf*0+qNaN
+fma 0*inf+sNaN
+inv fma inf*1-inf
+zero x-x rne
+zero -0+0 rne
+zero fma 1*1-1 rne
+zero fma 0*-1+0 rne
+zero x-x rdn
+zero -0+0 rdn
+zero fma 1*1-1 rdn
+zero fma 0*-1+0 rdn
+zero x-x rup
+zero -0+0 rup
+zero fma 1*1-1 rup
+zero fma 0*-1+0 rup
+zero x-x rtz
+zero -0+0 rtz
+zero fma 1*1-1 rtz
+zero fma 0*-1+0 rtz
+rnd add tie rne
+rnd add -tie rne
+rnd add tie+ rne
+rnd mul rne
+rnd mul- rne
+rnd div 1/3 rne
+rnd div -1/3 rne
+rnd sqrt2 rne
+rnd fma rne
+rnd fma tie rne
+rnd tof64 tie rne
+rnd tof64 -tie rne
+rnd tof32 rne
+rnd tof16 rne
+rnd fromi128 tie rne
+rnd fromu128 max rne
+rnd fromi128 -max rne
+rnd fromi128 -odd rne
+rnd fromi64 rne
+ovf add rne
+ovf add- rne
+ovf mul rne
+ovf tof64 rne
+ovf tof64- rne
+ovf tof32 rne
+ovf tof16 rne
+ovf tof16 65520 rne
+dz rne
+cvt toi32 2.5 rne
+cvt toi32 -2.5 rne
+cvt tou64 0.5 rne
+cvt tou32 -0.5 rne
+cvt toi128 2.5 rne
+rnd add tie rdn
+rnd add -tie rdn
+rnd add tie+ rdn
+rnd mul rdn
+rnd mul- rdn
+rnd div 1/3 rdn
+rnd div -1/3 rdn
+rnd sqrt2 rdn
+rnd fma rdn
+rnd fma tie rdn
+rnd tof64 tie rdn
+rnd tof64 -tie rdn
+rnd tof32 rdn
+rnd tof16 rdn
+rnd fromi128 tie rdn
+rnd fromu128 max rdn
+rnd fromi128 -max rdn
+rnd fromi128 -odd rdn
+rnd fromi64 rdn
+ovf add rdn
+ovf add- rdn
+ovf mul rdn
+ovf tof64 rdn
+ovf tof64- rdn
+ovf tof32 rdn
+ovf tof16 rdn
+ovf tof16 65520 rdn
+dz rdn
+cvt toi32 2.5 rdn
+cvt toi32 -2.5 rdn
+cvt tou64 0.5 rdn
+cvt tou32 -0.5 rdn
+cvt toi128 2.5 rdn
+rnd add tie rup
+rnd add -tie rup
+rnd add tie+ rup
+rnd mul rup
+rnd mul- rup
+rnd div 1/3 rup
+rnd div -1/3 rup
+rnd sqrt2 rup
+rnd fma rup
+rnd fma tie rup
+rnd tof64 tie rup
+rnd tof64 -tie rup
+rnd tof32 rup
+rnd tof16 rup
+rnd fromi128 tie rup
+rnd fromu128 max rup
+rnd fromi128 -max rup
+rnd fromi128 -odd rup
+rnd fromi64 rup
+ovf add rup
+ovf add- rup
+ovf mul rup
+ovf tof64 rup
+ovf tof64- rup
+ovf tof32 rup
+ovf tof16 rup
+ovf tof16 65520 rup
+dz rup
+cvt toi32 2.5 rup
+cvt toi32 -2.5 rup
+cvt tou64 0.5 rup
+cvt tou32 -0.5 rup
+cvt toi128 2.5 rup
+rnd add tie rtz
+rnd add -tie rtz
+rnd add tie+ rtz
+rnd mul rtz
+rnd mul- rtz
+rnd div 1/3 rtz
+rnd div -1/3 rtz
+rnd sqrt2 rtz
+rnd fma rtz
+rnd fma tie rtz
+rnd tof64 tie rtz
+rnd tof64 -tie rtz
+rnd tof32 rtz
+rnd tof16 rtz
+rnd fromi128 tie rtz
+rnd fromu128 max rtz
+rnd fromi128 -max rtz
+rnd fromi128 -odd rtz
+rnd fromi64 rtz
+ovf add rtz
+ovf add- rtz
+ovf mul rtz
+ovf tof64 rtz
+ovf tof64- rtz
+ovf tof32 rtz
+ovf tof16 rtz
+ovf tof16 65520 rtz
+dz rtz
+cvt toi32 2.5 rtz
+cvt toi32 -2.5 rtz
+cvt tou64 0.5 rtz
+cvt tou32 -0.5 rtz
+cvt toi128 2.5 rtz
+tiny mul before/after rne
+tiny mul neg rne
+tiny fma rne
+tiny fma2 rne
+exact tiny mul rne
+exact tiny div rne
+exact tiny add rne
+inexact tiny div rne
+inexact tiny mul 3/4 rne
+tiny tof64 rne
+tiny tof32 rne
+tiny tof16 rne
+exact tiny tof64 rne
+sub tof64 rne
+tiny tof64 underflow0 rne
+subnormal operand add rne
+subnormal operand mul rne
+tiny mul before/after rdn
+tiny mul neg rdn
+tiny fma rdn
+tiny fma2 rdn
+exact tiny mul rdn
+exact tiny div rdn
+exact tiny add rdn
+inexact tiny div rdn
+inexact tiny mul 3/4 rdn
+tiny tof64 rdn
+tiny tof32 rdn
+tiny tof16 rdn
+exact tiny tof64 rdn
+sub tof64 rdn
+tiny tof64 underflow0 rdn
+subnormal operand add rdn
+subnormal operand mul rdn
+tiny mul before/after rup
+tiny mul neg rup
+tiny fma rup
+tiny fma2 rup
+exact tiny mul rup
+exact tiny div rup
+exact tiny add rup
+inexact tiny div rup
+inexact tiny mul 3/4 rup
+tiny tof64 rup
+tiny tof32 rup
+tiny tof16 rup
+exact tiny tof64 rup
+sub tof64 rup
+tiny tof64 underflow0 rup
+subnormal operand add rup
+subnormal operand mul rup
+tiny mul before/after rtz
+tiny mul neg rtz
+tiny fma rtz
+tiny fma2 rtz
+exact tiny mul rtz
+exact tiny div rtz
+exact tiny add rtz
+inexact tiny div rtz
+inexact tiny mul 3/4 rtz
+tiny tof64 rtz
+tiny tof32 rtz
+tiny tof16 rtz
+exact tiny tof64 rtz
+sub tof64 rtz
+tiny tof64 underflow0 rtz
+subnormal operand add rtz
+subnormal operand mul rtz
+int toi32 nan
+int toi32 -nan
+int toi32 snan
+int toi32 inf
+int toi32 -inf
+int toi32 2^31
+int toi32 -2^31
+int toi32 -2^31-1
+int toi32 2^32
+int toi32 2^32-0.5
+int toi32 -1
+int toi32 -0.5
+int toi32 2^63
+int toi32 -2^63
+int toi32 -2^63-1
+int toi32 2^64
+int toi32 2^127
+int toi32 -2^127
+int toi32 -2^127-x
+int toi32 2^128
+int toi32 1e40
+int toi32 -1e40
+int toi32 subn
+int toi32 -subn
+int toi32 -0
+int toi64 nan
+int toi64 -nan
+int toi64 snan
+int toi64 inf
+int toi64 -inf
+int toi64 2^31
+int toi64 -2^31
+int toi64 -2^31-1
+int toi64 2^32
+int toi64 2^32-0.5
+int toi64 -1
+int toi64 -0.5
+int toi64 2^63
+int toi64 -2^63
+int toi64 -2^63-1
+int toi64 2^64
+int toi64 2^127
+int toi64 -2^127
+int toi64 -2^127-x
+int toi64 2^128
+int toi64 1e40
+int toi64 -1e40
+int toi64 subn
+int toi64 -subn
+int toi64 -0
+int toi128 nan
+int toi128 -nan
+int toi128 snan
+int toi128 inf
+int toi128 -inf
+int toi128 2^31
+int toi128 -2^31
+int toi128 -2^31-1
+int toi128 2^32
+int toi128 2^32-0.5
+int toi128 -1
+int toi128 -0.5
+int toi128 2^63
+int toi128 -2^63
+int toi128 -2^63-1
+int toi128 2^64
+int toi128 2^127
+int toi128 -2^127
+int toi128 -2^127-x
+int toi128 2^128
+int toi128 1e40
+int toi128 -1e40
+int toi128 subn
+int toi128 -subn
+int toi128 -0
+int tou32 nan
+int tou32 -nan
+int tou32 snan
+int tou32 inf
+int tou32 -inf
+int tou32 2^31
+int tou32 -2^31
+int tou32 -2^31-1
+int tou32 2^32
+int tou32 2^32-0.5
+int tou32 -1
+int tou32 -0.5
+int tou32 2^63
+int tou32 -2^63
+int tou32 -2^63-1
+int tou32 2^64
+int tou32 2^127
+int tou32 -2^127
+int tou32 -2^127-x
+int tou32 2^128
+int tou32 1e40
+int tou32 -1e40
+int tou32 subn
+int tou32 -subn
+int tou32 -0
+int tou64 nan
+int tou64 -nan
+int tou64 snan
+int tou64 inf
+int tou64 -inf
+int tou64 2^31
+int tou64 -2^31
+int tou64 -2^31-1
+int tou64 2^32
+int tou64 2^32-0.5
+int tou64 -1
+int tou64 -0.5
+int tou64 2^63
+int tou64 -2^63
+int tou64 -2^63-1
+int tou64 2^64
+int tou64 2^127
+int tou64 -2^127
+int tou64 -2^127-x
+int tou64 2^128
+int tou64 1e40
+int tou64 -1e40
+int tou64 subn
+int tou64 -subn
+int tou64 -0
+int tou128 nan
+int tou128 -nan
+int tou128 snan
+int tou128 inf
+int tou128 -inf
+int tou128 2^31
+int tou128 -2^31
+int tou128 -2^31-1
+int tou128 2^32
+int tou128 2^32-0.5
+int tou128 -1
+int tou128 -0.5
+int tou128 2^63
+int tou128 -2^63
+int tou128 -2^63-1
+int tou128 2^64
+int tou128 2^127
+int tou128 -2^127
+int tou128 -2^127-x
+int tou128 2^128
+int tou128 1e40
+int tou128 -1e40
+int tou128 subn
+int tou128 -subn
+int tou128 -0
+cvtnan tof64 qhi
+cvtnan tof32 qhi
+cvtnan tof16 qhi
+cvtnan tof64 qlo
+cvtnan tof32 qlo
+cvtnan tof16 qlo
+cvtnan tof64 shi
+cvtnan tof32 shi
+cvtnan tof16 shi
+cvtnan tof64 slo
+cvtnan tof32 slo
+cvtnan tof16 slo
+cvtnan tof64 qall
+cvtnan tof32 qall
+cvtnan tof16 qall
+cvtnan fromf64 q
+cvtnan fromf64 s-
+cvtnan fromf32 q
+cvtnan fromf32 s-
+cvtnan fromf16 q
+cvtnan fromf16 s-
+cvt from64 minsub
+cvt from32 minsub
+cvt from16 minsub
+cmp eq one one
+cmp eq one two
+cmp eq one qA
+cmp eq one sA
+cmp eq one 0
+cmp eq one -0
+cmp eq two one
+cmp eq two two
+cmp eq two qA
+cmp eq two sA
+cmp eq two 0
+cmp eq two -0
+cmp eq qA one
+cmp eq qA two
+cmp eq qA qA
+cmp eq qA sA
+cmp eq qA 0
+cmp eq qA -0
+cmp eq sA one
+cmp eq sA two
+cmp eq sA qA
+cmp eq sA sA
+cmp eq sA 0
+cmp eq sA -0
+cmp eq 0 one
+cmp eq 0 two
+cmp eq 0 qA
+cmp eq 0 sA
+cmp eq 0 0
+cmp eq 0 -0
+cmp eq -0 one
+cmp eq -0 two
+cmp eq -0 qA
+cmp eq -0 sA
+cmp eq -0 0
+cmp eq -0 -0
+cmp ne one one
+cmp ne one two
+cmp ne one qA
+cmp ne one sA
+cmp ne one 0
+cmp ne one -0
+cmp ne two one
+cmp ne two two
+cmp ne two qA
+cmp ne two sA
+cmp ne two 0
+cmp ne two -0
+cmp ne qA one
+cmp ne qA two
+cmp ne qA qA
+cmp ne qA sA
+cmp ne qA 0
+cmp ne qA -0
+cmp ne sA one
+cmp ne sA two
+cmp ne sA qA
+cmp ne sA sA
+cmp ne sA 0
+cmp ne sA -0
+cmp ne 0 one
+cmp ne 0 two
+cmp ne 0 qA
+cmp ne 0 sA
+cmp ne 0 0
+cmp ne 0 -0
+cmp ne -0 one
+cmp ne -0 two
+cmp ne -0 qA
+cmp ne -0 sA
+cmp ne -0 0
+cmp ne -0 -0
+cmp lt one one
+cmp lt one two
+cmp lt one qA
+cmp lt one sA
+cmp lt one 0
+cmp lt one -0
+cmp lt two one
+cmp lt two two
+cmp lt two qA
+cmp lt two sA
+cmp lt two 0
+cmp lt two -0
+cmp lt qA one
+cmp lt qA two
+cmp lt qA qA
+cmp lt qA sA
+cmp lt qA 0
+cmp lt qA -0
+cmp lt sA one
+cmp lt sA two
+cmp lt sA qA
+cmp lt sA sA
+cmp lt sA 0
+cmp lt sA -0
+cmp lt 0 one
+cmp lt 0 two
+cmp lt 0 qA
+cmp lt 0 sA
+cmp lt 0 0
+cmp lt 0 -0
+cmp lt -0 one
+cmp lt -0 two
+cmp lt -0 qA
+cmp lt -0 sA
+cmp lt -0 0
+cmp lt -0 -0
+cmp le one one
+cmp le one two
+cmp le one qA
+cmp le one sA
+cmp le one 0
+cmp le one -0
+cmp le two one
+cmp le two two
+cmp le two qA
+cmp le two sA
+cmp le two 0
+cmp le two -0
+cmp le qA one
+cmp le qA two
+cmp le qA qA
+cmp le qA sA
+cmp le qA 0
+cmp le qA -0
+cmp le sA one
+cmp le sA two
+cmp le sA qA
+cmp le sA sA
+cmp le sA 0
+cmp le sA -0
+cmp le 0 one
+cmp le 0 two
+cmp le 0 qA
+cmp le 0 sA
+cmp le 0 0
+cmp le 0 -0
+cmp le -0 one
+cmp le -0 two
+cmp le -0 qA
+cmp le -0 sA
+cmp le -0 0
+cmp le -0 -0
+cmp gt one one
+cmp gt one two
+cmp gt one qA
+cmp gt one sA
+cmp gt one 0
+cmp gt one -0
+cmp gt two one
+cmp gt two two
+cmp gt two qA
+cmp gt two sA
+cmp gt two 0
+cmp gt two -0
+cmp gt qA one
+cmp gt qA two
+cmp gt qA qA
+cmp gt qA sA
+cmp gt qA 0
+cmp gt qA -0
+cmp gt sA one
+cmp gt sA two
+cmp gt sA qA
+cmp gt sA sA
+cmp gt sA 0
+cmp gt sA -0
+cmp gt 0 one
+cmp gt 0 two
+cmp gt 0 qA
+cmp gt 0 sA
+cmp gt 0 0
+cmp gt 0 -0
+cmp gt -0 one
+cmp gt -0 two
+cmp gt -0 qA
+cmp gt -0 sA
+cmp gt -0 0
+cmp gt -0 -0
+cmp ge one one
+cmp ge one two
+cmp ge one qA
+cmp ge one sA
+cmp ge one 0
+cmp ge one -0
+cmp ge two one
+cmp ge two two
+cmp ge two qA
+cmp ge two sA
+cmp ge two 0
+cmp ge two -0
+cmp ge qA one
+cmp ge qA two
+cmp ge qA qA
+cmp ge qA sA
+cmp ge qA 0
+cmp ge qA -0
+cmp ge sA one
+cmp ge sA two
+cmp ge sA qA
+cmp ge sA sA
+cmp ge sA 0
+cmp ge sA -0
+cmp ge 0 one
+cmp ge 0 two
+cmp ge 0 qA
+cmp ge 0 sA
+cmp ge 0 0
+cmp ge 0 -0
+cmp ge -0 one
+cmp ge -0 two
+cmp ge -0 qA
+cmp ge -0 sA
+cmp ge -0 0
+cmp ge -0 -0
+cmp isless one one
+cmp isless one two
+cmp isless one qA
+cmp isless one sA
+cmp isless one 0
+cmp isless one -0
+cmp isless two one
+cmp isless two two
+cmp isless two qA
+cmp isless two sA
+cmp isless two 0
+cmp isless two -0
+cmp isless qA one
+cmp isless qA two
+cmp isless qA qA
+cmp isless qA sA
+cmp isless qA 0
+cmp isless qA -0
+cmp isless sA one
+cmp isless sA two
+cmp isless sA qA
+cmp isless sA sA
+cmp isless sA 0
+cmp isless sA -0
+cmp isless 0 one
+cmp isless 0 two
+cmp isless 0 qA
+cmp isless 0 sA
+cmp isless 0 0
+cmp isless 0 -0
+cmp isless -0 one
+cmp isless -0 two
+cmp isless -0 qA
+cmp isless -0 sA
+cmp isless -0 0
+cmp isless -0 -0
+cmp islessequal one one
+cmp islessequal one two
+cmp islessequal one qA
+cmp islessequal one sA
+cmp islessequal one 0
+cmp islessequal one -0
+cmp islessequal two one
+cmp islessequal two two
+cmp islessequal two qA
+cmp islessequal two sA
+cmp islessequal two 0
+cmp islessequal two -0
+cmp islessequal qA one
+cmp islessequal qA two
+cmp islessequal qA qA
+cmp islessequal qA sA
+cmp islessequal qA 0
+cmp islessequal qA -0
+cmp islessequal sA one
+cmp islessequal sA two
+cmp islessequal sA qA
+cmp islessequal sA sA
+cmp islessequal sA 0
+cmp islessequal sA -0
+cmp islessequal 0 one
+cmp islessequal 0 two
+cmp islessequal 0 qA
+cmp islessequal 0 sA
+cmp islessequal 0 0
+cmp islessequal 0 -0
+cmp islessequal -0 one
+cmp islessequal -0 two
+cmp islessequal -0 qA
+cmp islessequal -0 sA
+cmp islessequal -0 0
+cmp islessequal -0 -0
+cmp isgreater one one
+cmp isgreater one two
+cmp isgreater one qA
+cmp isgreater one sA
+cmp isgreater one 0
+cmp isgreater one -0
+cmp isgreater two one
+cmp isgreater two two
+cmp isgreater two qA
+cmp isgreater two sA
+cmp isgreater two 0
+cmp isgreater two -0
+cmp isgreater qA one
+cmp isgreater qA two
+cmp isgreater qA qA
+cmp isgreater qA sA
+cmp isgreater qA 0
+cmp isgreater qA -0
+cmp isgreater sA one
+cmp isgreater sA two
+cmp isgreater sA qA
+cmp isgreater sA sA
+cmp isgreater sA 0
+cmp isgreater sA -0
+cmp isgreater 0 one
+cmp isgreater 0 two
+cmp isgreater 0 qA
+cmp isgreater 0 sA
+cmp isgreater 0 0
+cmp isgreater 0 -0
+cmp isgreater -0 one
+cmp isgreater -0 two
+cmp isgreater -0 qA
+cmp isgreater -0 sA
+cmp isgreater -0 0
+cmp isgreater -0 -0
+cmp isgreaterequal one one
+cmp isgreaterequal one two
+cmp isgreaterequal one qA
+cmp isgreaterequal one sA
+cmp isgreaterequal one 0
+cmp isgreaterequal one -0
+cmp isgreaterequal two one
+cmp isgreaterequal two two
+cmp isgreaterequal two qA
+cmp isgreaterequal two sA
+cmp isgreaterequal two 0
+cmp isgreaterequal two -0
+cmp isgreaterequal qA one
+cmp isgreaterequal qA two
+cmp isgreaterequal qA qA
+cmp isgreaterequal qA sA
+cmp isgreaterequal qA 0
+cmp isgreaterequal qA -0
+cmp isgreaterequal sA one
+cmp isgreaterequal sA two
+cmp isgreaterequal sA qA
+cmp isgreaterequal sA sA
+cmp isgreaterequal sA 0
+cmp isgreaterequal sA -0
+cmp isgreaterequal 0 one
+cmp isgreaterequal 0 two
+cmp isgreaterequal 0 qA
+cmp isgreaterequal 0 sA
+cmp isgreaterequal 0 0
+cmp isgreaterequal 0 -0
+cmp isgreaterequal -0 one
+cmp isgreaterequal -0 two
+cmp isgreaterequal -0 qA
+cmp isgreaterequal -0 sA
+cmp isgreaterequal -0 0
+cmp isgreaterequal -0 -0
+cmp islessgreater one one
+cmp islessgreater one two
+cmp islessgreater one qA
+cmp islessgreater one sA
+cmp islessgreater one 0
+cmp islessgreater one -0
+cmp islessgreater two one
+cmp islessgreater two two
+cmp islessgreater two qA
+cmp islessgreater two sA
+cmp islessgreater two 0
+cmp islessgreater two -0
+cmp islessgreater qA one
+cmp islessgreater qA two
+cmp islessgreater qA qA
+cmp islessgreater qA sA
+cmp islessgreater qA 0
+cmp islessgreater qA -0
+cmp islessgreater sA one
+cmp islessgreater sA two
+cmp islessgreater sA qA
+cmp islessgreater sA sA
+cmp islessgreater sA 0
+cmp islessgreater sA -0
+cmp islessgreater 0 one
+cmp islessgreater 0 two
+cmp islessgreater 0 qA
+cmp islessgreater 0 sA
+cmp islessgreater 0 0
+cmp islessgreater 0 -0
+cmp islessgreater -0 one
+cmp islessgreater -0 two
+cmp islessgreater -0 qA
+cmp islessgreater -0 sA
+cmp islessgreater -0 0
+cmp islessgreater -0 -0
+cmp unord one one
+cmp unord one two
+cmp unord one qA
+cmp unord one sA
+cmp unord one 0
+cmp unord one -0
+cmp unord two one
+cmp unord two two
+cmp unord two qA
+cmp unord two sA
+cmp unord two 0
+cmp unord two -0
+cmp unord qA one
+cmp unord qA two
+cmp unord qA qA
+cmp unord qA sA
+cmp unord qA 0
+cmp unord qA -0
+cmp unord sA one
+cmp unord sA two
+cmp unord sA qA
+cmp unord sA sA
+cmp unord sA 0
+cmp unord sA -0
+cmp unord 0 one
+cmp unord 0 two
+cmp unord 0 qA
+cmp unord 0 sA
+cmp unord 0 0
+cmp unord 0 -0
+cmp unord -0 one
+cmp unord -0 two
+cmp unord -0 qA
+cmp unord -0 sA
+cmp unord -0 0
+cmp unord -0 -0
+FZDN nan2 add qA qA
+FZDN nan2 add qA qB-
+FZDN nan2 add qA sA
+FZDN nan2 add qA sB-
+FZDN nan2 add qA one
+FZDN nan2 add qA qC
+FZDN nan2 add qB- qA
+FZDN nan2 add qB- qB-
+FZDN nan2 add qB- sA
+FZDN nan2 add qB- sB-
+FZDN nan2 add qB- one
+FZDN nan2 add qB- qC
+FZDN nan2 add sA qA
+FZDN nan2 add sA qB-
+FZDN nan2 add sA sA
+FZDN nan2 add sA sB-
+FZDN nan2 add sA one
+FZDN nan2 add sA qC
+FZDN nan2 add sB- qA
+FZDN nan2 add sB- qB-
+FZDN nan2 add sB- sA
+FZDN nan2 add sB- sB-
+FZDN nan2 add sB- one
+FZDN nan2 add sB- qC
+FZDN nan2 add one qA
+FZDN nan2 add one qB-
+FZDN nan2 add one sA
+FZDN nan2 add one sB-
+FZDN nan2 add one qC
+FZDN nan2 add qC qA
+FZDN nan2 add qC qB-
+FZDN nan2 add qC sA
+FZDN nan2 add qC sB-
+FZDN nan2 add qC one
+FZDN nan2 add qC qC
+FZDN nan2 sub qA qA
+FZDN nan2 sub qA qB-
+FZDN nan2 sub qA sA
+FZDN nan2 sub qA sB-
+FZDN nan2 sub qA one
+FZDN nan2 sub qA qC
+FZDN nan2 sub qB- qA
+FZDN nan2 sub qB- qB-
+FZDN nan2 sub qB- sA
+FZDN nan2 sub qB- sB-
+FZDN nan2 sub qB- one
+FZDN nan2 sub qB- qC
+FZDN nan2 sub sA qA
+FZDN nan2 sub sA qB-
+FZDN nan2 sub sA sA
+FZDN nan2 sub sA sB-
+FZDN nan2 sub sA one
+FZDN nan2 sub sA qC
+FZDN nan2 sub sB- qA
+FZDN nan2 sub sB- qB-
+FZDN nan2 sub sB- sA
+FZDN nan2 sub sB- sB-
+FZDN nan2 sub sB- one
+FZDN nan2 sub sB- qC
+FZDN nan2 sub one qA
+FZDN nan2 sub one qB-
+FZDN nan2 sub one sA
+FZDN nan2 sub one sB-
+FZDN nan2 sub one qC
+FZDN nan2 sub qC qA
+FZDN nan2 sub qC qB-
+FZDN nan2 sub qC sA
+FZDN nan2 sub qC sB-
+FZDN nan2 sub qC one
+FZDN nan2 sub qC qC
+FZDN nan2 mul qA qA
+FZDN nan2 mul qA qB-
+FZDN nan2 mul qA sA
+FZDN nan2 mul qA sB-
+FZDN nan2 mul qA one
+FZDN nan2 mul qA qC
+FZDN nan2 mul qB- qA
+FZDN nan2 mul qB- qB-
+FZDN nan2 mul qB- sA
+FZDN nan2 mul qB- sB-
+FZDN nan2 mul qB- one
+FZDN nan2 mul qB- qC
+FZDN nan2 mul sA qA
+FZDN nan2 mul sA qB-
+FZDN nan2 mul sA sA
+FZDN nan2 mul sA sB-
+FZDN nan2 mul sA one
+FZDN nan2 mul sA qC
+FZDN nan2 mul sB- qA
+FZDN nan2 mul sB- qB-
+FZDN nan2 mul sB- sA
+FZDN nan2 mul sB- sB-
+FZDN nan2 mul sB- one
+FZDN nan2 mul sB- qC
+FZDN nan2 mul one qA
+FZDN nan2 mul one qB-
+FZDN nan2 mul one sA
+FZDN nan2 mul one sB-
+FZDN nan2 mul one qC
+FZDN nan2 mul qC qA
+FZDN nan2 mul qC qB-
+FZDN nan2 mul qC sA
+FZDN nan2 mul qC sB-
+FZDN nan2 mul qC one
+FZDN nan2 mul qC qC
+FZDN nan2 div qA qA
+FZDN nan2 div qA qB-
+FZDN nan2 div qA sA
+FZDN nan2 div qA sB-
+FZDN nan2 div qA one
+FZDN nan2 div qA qC
+FZDN nan2 div qB- qA
+FZDN nan2 div qB- qB-
+FZDN nan2 div qB- sA
+FZDN nan2 div qB- sB-
+FZDN nan2 div qB- one
+FZDN nan2 div qB- qC
+FZDN nan2 div sA qA
+FZDN nan2 div sA qB-
+FZDN nan2 div sA sA
+FZDN nan2 div sA sB-
+FZDN nan2 div sA one
+FZDN nan2 div sA qC
+FZDN nan2 div sB- qA
+FZDN nan2 div sB- qB-
+FZDN nan2 div sB- sA
+FZDN nan2 div sB- sB-
+FZDN nan2 div sB- one
+FZDN nan2 div sB- qC
+FZDN nan2 div one qA
+FZDN nan2 div one qB-
+FZDN nan2 div one sA
+FZDN nan2 div one sB-
+FZDN nan2 div one qC
+FZDN nan2 div qC qA
+FZDN nan2 div qC qB-
+FZDN nan2 div qC sA
+FZDN nan2 div qC sB-
+FZDN nan2 div qC one
+FZDN nan2 div qC qC
+FZDN nan1 sqrt qA
+FZDN nan1 sqrt sA
+FZDN nan1 sqrt sB-
+FZDN nan1 sqrt qB-
+FZDN inv inf-inf
+FZDN inv inf-inf sub
+FZDN inv -inf+inf
+FZDN inv 0*inf
+FZDN inv -0*inf
+FZDN inv 0/0
+FZDN inv inf/inf
+FZDN inv sqrt-1
+FZDN inv sqrt-inf
+FZDN inv sqrt-minsub
+FZDN inv fma 0*inf+1
+FZDN inv fma inf*0+1
+FZDN inv fma inf*1-inf
+FZDN tiny mul before/after rne
+FZDN tiny mul neg rne
+FZDN tiny fma rne
+FZDN tiny fma2 rne
+FZDN exact tiny mul rne
+FZDN exact tiny div rne
+FZDN exact tiny add rne
+FZDN tiny tof64 rne
+FZDN tiny tof32 rne
+FZDN tiny tof16 rne
+FZDN exact tiny tof64 rne
+FZDN tiny tof64 underflow0 rne
+FZDN subnormal operand add rne
+FZDN subnormal operand mul rne
+FZDN tiny mul before/after rdn
+FZDN tiny mul neg rdn
+FZDN tiny fma rdn
+FZDN tiny fma2 rdn
+FZDN exact tiny mul rdn
+FZDN exact tiny div rdn
+FZDN exact tiny add rdn
+FZDN tiny tof64 rdn
+FZDN tiny tof32 rdn
+FZDN tiny tof16 rdn
+FZDN exact tiny tof64 rdn
+FZDN tiny tof64 underflow0 rdn
+FZDN subnormal operand add rdn
+FZDN subnormal operand mul rdn
+FZDN tiny mul before/after rup
+FZDN tiny mul neg rup
+FZDN tiny fma rup
+FZDN tiny fma2 rup
+FZDN exact tiny mul rup
+FZDN exact tiny div rup
+FZDN exact tiny add rup
+FZDN tiny tof64 rup
+FZDN tiny tof32 rup
+FZDN tiny tof16 rup
+FZDN exact tiny tof64 rup
+FZDN tiny tof64 underflow0 rup
+FZDN subnormal operand add rup
+FZDN subnormal operand mul rup
+FZDN tiny mul before/after rtz
+FZDN tiny mul neg rtz
+FZDN tiny fma rtz
+FZDN tiny fma2 rtz
+FZDN exact tiny mul rtz
+FZDN exact tiny div rtz
+FZDN exact tiny add rtz
+FZDN tiny tof64 rtz
+FZDN tiny tof32 rtz
+FZDN tiny tof16 rtz
+FZDN exact tiny tof64 rtz
+FZDN tiny tof64 underflow0 rtz
+FZDN subnormal operand add rtz
+FZDN subnormal operand mul rtz
+FZDN cvtnan tof64 qhi
+FZDN cvtnan tof32 qhi
+FZDN cvtnan tof16 qhi
+FZDN cvtnan tof64 qlo
+FZDN cvtnan tof32 qlo
+FZDN cvtnan tof16 qlo
+FZDN cvtnan tof64 shi
+FZDN cvtnan tof32 shi
+FZDN cvtnan tof16 shi
+FZDN cvtnan tof64 slo
+FZDN cvtnan tof32 slo
+FZDN cvtnan tof16 slo
+FZDN cvtnan tof64 qall
+FZDN cvtnan tof32 qall
+FZDN cvtnan tof16 qall
+FZDN cvtnan fromf64 q
+FZDN cvtnan fromf64 s-
+FZDN cvtnan fromf32 q
+FZDN cvtnan fromf32 s-
+FZDN cvtnan fromf16 q
+FZDN cvtnan fromf16 s-
+FZDN cvt from64 minsub
+FZDN cvt from32 minsub
+FZDN cvt from16 minsub
