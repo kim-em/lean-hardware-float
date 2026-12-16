@@ -158,4 +158,47 @@ obs_##name:                                       \
         OBS(fisttp32, L1, MDST(0xDB, 1))          /* FISTTP m32int: DB /1 */
         OBS(fisttp64, L1, MDST(0xDD, 1))          /* FISTTP m64int: DD /1 */
 
+
+/* Control-word sequences (the `cwseq` program, Env.fldcw): a register
+ * operation under cws[0], then fldcw cws[1], then fldcw cws[2], with the
+ * status word stored (fnstsw, which does not wait) after each step.
+ *
+ *   void obs_cwseq_<op>(const void *in, void *out, const uint16_t *cws,
+ *                       uint16_t *sws);   rdi=in rsi=out rdx=cws rcx=sws
+ *
+ * in+0 = a = ST(0), in+16 = b = ST(1) (m80fp each).  sws[0] after the
+ * operation, sws[1] after fldcw cws[1], sws[2] after fldcw cws[2]; the
+ * fxsave image at out+32 before the final fwait.  The caller prefills sws
+ * with 0xEEEE, so a step that did not run (a fault delivered at an fldcw)
+ * is seen.  An fldcw that delivers a pending exception faults with the
+ * opcode byte D9 at RIP; the final fwait with 9B. */
+#define CWSEQ(name, ...)                          \
+        .globl obs_cwseq_##name;                  \
+        .type obs_cwseq_##name,@function;         \
+obs_cwseq_##name:                                 \
+        subq    $24, %rsp;                        \
+        fnstcw  0(%rsp);                          \
+        stmxcsr 4(%rsp);                          \
+        fninit;                                   \
+        fldcw   0(%rdx);                          \
+        fldt    16(%rdi);                         \
+        fldt    (%rdi);                           \
+        __VA_ARGS__;                              \
+        fnstsw  0(%rcx);                          \
+        fldcw   2(%rdx);                          \
+        fnstsw  2(%rcx);                          \
+        fldcw   4(%rdx);                          \
+        fnstsw  4(%rcx);                          \
+        fxsave  32(%rsi);                         \
+        fwait;                                    \
+        fninit;                                   \
+        fldcw   0(%rsp);                          \
+        ldmxcsr 4(%rsp);                          \
+        addq    $24, %rsp;                        \
+        ret;                                      \
+        .size obs_cwseq_##name, .-obs_cwseq_##name
+
+        CWSEQ(fdiv, .byte 0xD8, 0xF1)             /* FDIV ST(0),ST(1) */
+        CWSEQ(fmul, .byte 0xD8, 0xC9)             /* FMUL ST(0),ST(1) */
+
         .section .note.GNU-stack,"",@progbits

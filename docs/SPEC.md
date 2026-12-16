@@ -2816,7 +2816,7 @@ SDM, Vol. 1 §8.1.3 (status word), §8.1.5 (control word), §4.9 and §8.4–8.5
 
 | Lean | Rule |
 |---|---|
-| `Env.cw`, `fldcw`, `fnstcw` | The control word is kept as its 16 bits, so `fnstcw` then `fldcw` restores it exactly. |
+| `Env.cw`, `fldcw`, `fnstcw` | The control word is kept as its 16 bits, so `fnstcw` then `fldcw` restores it exactly. Under a word with every exception masked `fldcw` changes nothing else (`Env.fldcw_of_allMasked`); a word that unmasks a set sticky flag also sets `ES` and `B` (milestone 20d, §27). |
 | `rcMode`, `pcOf`, `masksOf` | The fields read off it: `RC` (bits 10–11), `PC` (bits 8–9: single, reserved, double, extended), and the masks `IM DM ZM OM UM PM` (bits 0–5, set = masked). |
 | `SW` | The six sticky flags, `C0 C1 C2 C3`, and `ES` and `B` (milestone 20d, §27; they stay 0 while every exception is masked). `TOP` and `SF` are not modelled, and `SW.toBits` writes them as 0. |
 | `Env.inScope` | `PC` is extended and every exception is masked. `0x037F` (`defaultCW`) is in scope. |
@@ -2973,10 +2973,12 @@ is a `Step α`, which has three fields:
 - `sw`, the new status word;
 - `pops`, whether a popping form pops.
 
-`SW` carries `ES` (bit 7) and `B` (bit 15). They are set exactly when a
-flag is raised whose mask is clear (note-3b: 24380 of 24380 lines). The
-fault itself arrives at the next waiting instruction. It is not modelled,
-and the model only records that it is pending.
+`SW` carries `ES` (bit 7) and `B` (bit 15). An instruction sets them
+exactly when it raises a flag whose mask is clear (note-3b: 24380 of 24380
+lines), and `Env.fldcw` sets them exactly when the new word unmasks a
+sticky flag that is already set (below). The fault itself arrives at the
+next waiting instruction. It is not modelled, and the model only records
+that it is pending.
 
 The `exec…` operations return `Option (Step α)`. They return `none` in
 two cases:
@@ -2986,17 +2988,31 @@ two cases:
 - **A pending fault** (`Env.pending`): `ES` is set, or a sticky flag is
   set whose mask is clear. On hardware the next waiting instruction
   delivers the exception before it runs, so the instruction does not run
-  in this environment. The second condition covers a `fldcw` that
-  unmasks a flag that is already set.
+  in this environment. After `Env.fldcw` the two conditions coincide
+  (`Env.fldcw_es_eq_pending`); the second also covers an environment
+  built directly with a set flag unmasked.
 
 Both cases are `Env.ready?`. `execFchs`, `execFabs` and `execFxam` also
 return `none` in them, so every `exec…` has the same domain.
 
 The resolution (`resolve`) follows the SDM priority, IE > ZE > DE >
-OE/UE > PE. With each exception unmasked, only the highest condition
-raised is set, and the ones below it are not (note-3b, "Priority").
+OE/UE > PE (Vol. 1 §4.9.2, §8.5). The highest condition whose exception
+is unmasked selects the response, and the response decides which flags
+are recorded; these are two different things (note-3b, "Priority"):
 
-| Highest condition, unmasked | Outcome |
+- IE, ZE or DE unmasked: that flag alone is recorded. Lower conditions
+  are not recorded, masked or not (a masked DE, UE or PE of the same
+  operation is dropped).
+- OE or UE unmasked, register destination: OE or UE, PE when the
+  rebiased rounding is inexact (whether PM is set or clear), and DE when
+  an operand was denormal with DM set (§8.5.6). PE and DE are recorded
+  with the response, they do not select it.
+- OE or UE unmasked, memory destination: OE or UE alone; PE is not
+  recorded (note-3c, item 4).
+- Otherwise (nothing unmasked raised, or only PE unmasked): every flag of
+  the masked operation is recorded, and the result is the masked one.
+
+| Highest condition, unmasked (selects the response) | Outcome (flags recorded) |
 |---|---|
 | IE | Not written, no pop, IE alone, `C1 = 0`. This holds for arithmetic, stores and `fld` of a signalling NaN alike (1570/1570). |
 | ZE | Not written, no pop, ZE alone, `C1 = 0` (70/70). |
@@ -3027,7 +3043,15 @@ unmasked, on both vendors. That is decision 48 (b), decided by the
 owner (note-3c, item 5).
 
 **The environment instructions.** `Env.fnstsw` is `sw.toBits`, with
-`ES` and `B` included. `Env.fnstcw` is the control word. `Env.fnclex`
+`ES` and `B` included. `Env.fnstcw` is the control word. `Env.fldcw`
+loads the word and sets `ES` and `B` when it unmasks a sticky flag that
+is set: after a masked divide-by-zero, `fldcw 0x037B` then `fnstsw`
+reads `0xB884` on the AMD EPYC 9R14 (`0x8084` without `TOP`). An `fldcw`
+that unmasks only clear flags changes nothing else. Re-masking never
+clears `ES`: with a fault pending the next `fldcw` is a waiting
+instruction and delivers the fault without loading its word, so the
+model keeps `ES` and `B` (`Env.fldcw_grows`). Evidence: `cwseq.txt`
+(147 lines, every flag; note-3d-fldcw.txt), checked by `x87obs`. `Env.fnclex`
 clears the six sticky flags, `ES` and `B`. The SDM leaves `C0`–`C3`
 undefined after `fnclex`, and the model keeps them.
 
@@ -3060,6 +3084,7 @@ out of scope (PLAN); and `fldcw`, which is `Env.fldcw` of §26.
 | `arithExact_rebias_overflow`, `arithExact_rebias_underflow`, `arithPC_overflow`, `arithExact_of_overflow`, `execArith_rebias_overflow` | **The rebias constant is enough.** For every exact result that overflows at the precision control, the value times 2^−24576 rounds with neither overflow nor underflow. The same holds for every tiny exact result (`pcTiny`, the test `execArith` uses) times 2^24576. |
 | `execFld80_eq`, `execFstp80_eq` | In the domain, the 80-bit load and store write their operand, raise nothing, clear `C1` and pop as the form says. |
 | `Env.ready?_of_inScope`, `Env.ready?_of_pending`, `Env.ready?_of_reserved`, `Env.fnclex_not_pending`, `Env.fnstsw_eq` | The domain, and `fnclex` clearing a pending fault. |
+| `Env.fldcw_es`, `Env.fldcw_es_of_not_pending`, `Env.fldcw_es_eq_pending`, `Env.fldcw_grows`, `Env.fldcw_of_allMasked`, `Env.fldcw_of_inScope` | `fldcw` sets `ES` and `B` exactly when it unmasks a set flag; afterwards `ES` is the pending fault; it never clears `ES`, `B` or a flag; under an all-masked word it only loads the word (so the 20c theorems are unchanged). |
 
 `arithPC_overflow` says that on the finite branch the overflow flag
 `execArith` tests is the overflow of `round` at `⟨15, p⟩`, at every
@@ -3072,16 +3097,21 @@ control in `c1.txt`, and 29/29/70 and 51/51/93 in `unmasked.txt`.
 
 ### Tests
 
-- The block `x87-pc-unmasked` of `lake test` holds 129 cases taken from
+- The block `x87-pc-unmasked` of `lake test` holds 136 cases taken from
   the AMD reports, labelled `file:line`: 30 from `pc.txt`, 30 from
-  `pcb.txt`, 40 from `unmasked.txt` and 30 from `c1.txt`.
+  `pcb.txt`, 40 from `unmasked.txt`, 30 from `c1.txt` and 6 from
+  `cwseq.txt`, and the `fldcw 0x037B` case (`0x8084` without `TOP`).
 - The exe `x87obs` (`tests/lean/X86FloatTest/X87ObsMain.lean`, run by
-  `scripts/audit.sh`) reads every line of the four reports for both
-  machines, 183,256 cases in all, and checks each against `exec…`. It
-  checks the destination register or memory with its sentinel, the
-  status word apart from `TOP`, the fault against `ES`, the pop, and
-  `RFLAGS` for `fcomi`. Only `frndint`, out of scope, is skipped
-  (1,320 lines).
+  `scripts/audit.sh`) reads every line of `pc.txt`, `pcb.txt`,
+  `other.txt`, `unmasked.txt` and `c1.txt` for both machines, and
+  `cwseq.txt` where a machine has one (AMD so far): 187,819 cases, each
+  checked against `exec…` and `Env.fldcw`. It checks the destination
+  register or memory with its sentinel, the status word apart from
+  `TOP`, the fault against `ES` (for `cwseq`, also where the fault
+  arrives), the pop, and `RFLAGS` for `fcomi`. Only `frndint`, out of
+  scope, is skipped (1,584 lines). A report fails on a mismatch, an
+  unparsed data row, any other skip, an unspecified (`none`) outcome, or
+  when it checks no case.
 - The exe `x87execdiff` (`X87ExecHw.lean`, `X87ExecDiff.lean`,
   `X87ExecDiffMain.lean`, with the stubs of `tests/hw/x87/exec.S`) runs
   every instruction form under 156 control words: precision control

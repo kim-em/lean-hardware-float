@@ -89,6 +89,13 @@ def masksOf (cw : BitVec 16) : Flags where
   underflow := cw.getLsbD 4
   precision := cw.getLsbD 5
 
+/-- Is a flag of `fl` set whose exception the control word `cw` leaves
+unmasked?  Then a fault is pending, and `ES` and `B` read 1. -/
+def unmaskedAny (cw : BitVec 16) (fl : Flags) : Bool :=
+  let m := masksOf cw
+  fl.invalid && !m.invalid || fl.denormal && !m.denormal || fl.divByZero && !m.divByZero ||
+    fl.overflow && !m.overflow || fl.underflow && !m.underflow || fl.precision && !m.precision
+
 /-- Are all six exceptions masked? -/
 def allMasked (m : Flags) : Bool :=
   m.invalid && m.denormal && m.divByZero && m.overflow && m.underflow && m.precision
@@ -159,8 +166,18 @@ def default : Env := {}
 /-- Is the control word in part 20c's scope (`inScope`)? -/
 @[inline] def inScope (env : Env) : Bool := X87.inScope env.cw
 
-/-- `fldcw`: load a control word. -/
-def fldcw (env : Env) (cw : BitVec 16) : Env := { env with cw := cw }
+/-- `fldcw`: load a control word.  A sticky flag that the new word
+unmasks makes the exception pending, and `ES` and `B` read 1 at once
+(`fnstsw` after the `fldcw`; the fault itself arrives at the next waiting
+instruction).  Observed on the AMD EPYC 9R14 for each of the six flags:
+`tests/hw/x87/observations/AuthenticAMD-0x19-0x11/cwseq.txt`,
+note-3d-fldcw.txt.  `ES` and `B` already set stay set: with a fault
+already pending, `fldcw` is itself a waiting instruction and delivers the
+fault without loading the word (the same report), so no re-masking
+`fldcw` ever runs with `ES` set. -/
+def fldcw (env : Env) (cw : BitVec 16) : Env :=
+  let p := unmaskedAny cw env.sw.flags
+  { env with cw := cw, sw := { env.sw with es := env.sw.es || p, b := env.sw.b || p } }
 
 /-- `fnstcw`: the control word. -/
 def fnstcw (env : Env) : BitVec 16 := env.cw
@@ -426,6 +443,35 @@ theorem runSeq_flags_le {ss : List (Env → Option Env)}
       rw [hse] at h
       exact Flags.le_trans (hs s (List.mem_cons_self) env e1 hse)
         (ih (fun s' hs' => hs s' (List.mem_cons_of_mem _ hs')) h)
+
+theorem unmaskedAny_of_allMasked {cw : BitVec 16} (h : allMasked (masksOf cw) = true) (fl : Flags) :
+    unmaskedAny cw fl = false := by
+  unfold allMasked at h
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+  simp [unmaskedAny, h1, h2, h3, h4, h5, h6]
+
+/-- **`fldcw` under an all-masked word** only loads it: nothing can be
+pending, and `ES` and `B` are unchanged (the 20c `fldcw`). -/
+theorem fldcw_of_allMasked {cw : BitVec 16} (h : allMasked (masksOf cw) = true) (env : Env) :
+    env.fldcw cw = { env with cw := cw } := by
+  unfold fldcw
+  simp only [unmaskedAny_of_allMasked h, Bool.or_false]
+
+theorem fldcw_of_inScope {cw : BitVec 16} (h : X87.inScope cw = true) (env : Env) :
+    env.fldcw cw = { env with cw := cw } := by
+  unfold X87.inScope at h; simp only [Bool.and_eq_true] at h
+  exact fldcw_of_allMasked h.2 env
+
+@[simp] theorem fldcw_cw (env : Env) (cw : BitVec 16) : (env.fldcw cw).cw = cw := rfl
+
+@[simp] theorem fldcw_flags (env : Env) (cw : BitVec 16) : (env.fldcw cw).sw.flags = env.sw.flags := rfl
+
+/-- **`ES` and `B` after `fldcw`**: set exactly when they were set or a
+sticky flag is set that the new word unmasks. -/
+theorem fldcw_es (env : Env) (cw : BitVec 16) :
+    (env.fldcw cw).sw.es = (env.sw.es || unmaskedAny cw env.sw.flags) ∧
+      (env.fldcw cw).sw.b = (env.sw.b || unmaskedAny cw env.sw.flags) := ⟨rfl, rfl⟩
 
 /-- The control word is changed only by `fldcw`. -/
 theorem run_cw {α : Type} {op : RoundingMode → α × Status} {env : Env} {r : α} {env' : Env}

@@ -544,10 +544,13 @@ theorem fistTruncEnv_eq (w : Nat) (env : X87.Env) (x : F80) :
   unfold fistTruncEnv fistEnv fisttpEnv
   dsimp only
   by_cases hs : env.inScope = true
-  · have hs1 : (env.fldcw (env.fnstcw ||| 0x0C00#16)).inScope = true := by
+  · have h0 : X87.inScope (env.fnstcw ||| 0x0C00#16) = true := by
       show X87.inScope (env.cw ||| 0x0C00#16) = true
       rw [inScope_or_0C00]; exact hs
-    have hm : (env.fldcw (env.fnstcw ||| 0x0C00#16)).mode = .towardZero := rcMode_or_0C00 _
+    rw [Env.fldcw_of_inScope h0]
+    have hs1 : ({ env with cw := env.fnstcw ||| 0x0C00#16 } : X87.Env).inScope = true := h0
+    have hm : ({ env with cw := env.fnstcw ||| 0x0C00#16 } : X87.Env).mode = .towardZero :=
+      rcMode_or_0C00 _
     rw [Env.run_of_inScope hs1, Env.run_of_inScope hs, hm]
     have hc1 := fist_towardZero_c1 w x
     unfold fisttp Env.ok
@@ -556,6 +559,7 @@ theorem fistTruncEnv_eq (w : Nat) (env : X87.Env) (x : F80) :
     obtain ⟨fl, c1⟩ := st
     simp only at hc1
     subst hc1
+    simp only [Env.fldcw_of_inScope (show X87.inScope env.fnstcw = true from hs)]
     rfl
   · have hs' : env.inScope = false := by simpa using hs
     have hs1 : (env.fldcw (env.fnstcw ||| 0x0C00#16)).inScope = false := by

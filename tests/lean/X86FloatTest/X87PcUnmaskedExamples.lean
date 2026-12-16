@@ -150,6 +150,24 @@ def cases : List (String × String) := [
   ("c1.txt:12800", "[ovf32] fst32 cw=0f47 a=c081:fc1adc28996baeb3 b=- sw=f988 fault=1 top=7 R7=c081:fc1adc28996baeb3 R6=7fff:a5a5a5a5a5a5a5a5 mem=7f8a5a5a rfl=004"),
   ("c1.txt:12824", "[ovf32] fstp32 cw=0f47 a=c081:fc1adc28996baeb3 b=- sw=f988 fault=1 top=7 R7=c081:fc1adc28996baeb3 R6=7fff:a5a5a5a5a5a5a5a5 mem=7f8a5a5a rfl=004")]
 
+/-- `fldcw` after a masked flag (`cwseq.txt`, AMD). -/
+def cwCases : List (String × String) := [
+  ("cwseq.txt:8", "[IE] cwseq masked,unmask-set cw0=037f cw1=037f cw2=037e a=0000:0000000000000000 b=0000:0000000000000000 sw0=3001 sw1=3001 sw2=b081 fault=1 at=9b fcw=037e fsw=b081"),
+  ("cwseq.txt:28", "[DE] cwseq unmask-clear,remask cw0=037f cw1=037e cw2=037f a=0000:4000000000000000 b=3fff:8000000000000000 sw0=3002 sw1=3002 sw2=3002 fault=0 at=- fcw=037f fsw=3002"),
+  ("cwseq.txt:55", "[ZE] cwseq unmask-set,remask cw0=037f cw1=037b cw2=037f a=3fff:8000000000000000 b=0000:0000000000000000 sw0=3004 sw1=b084 sw2=eeee fault=1 at=d9 fcw=037b fsw=b084"),
+  ("cwseq.txt:81", "[OE] cwseq unmask-set,again cw0=037f cw1=0377 cw2=0377 a=7ffe:8000000000000000 b=7ffe:8000000000000000 sw0=3228 sw1=b2a8 sw2=eeee fault=1 at=d9 fcw=0377 fsw=b2a8"),
+  ("cwseq.txt:130", "[PE] cwseq unmask-all,remask cw0=037f cw1=0340 cw2=037f a=3fff:8000000000000000 b=4000:c000000000000000 sw0=3220 sw1=b2a0 sw2=eeee fault=1 at=d9 fcw=0340 fsw=b2a0"),
+  ("cwseq.txt:151", "[none] cwseq unmask-all,remask cw0=037f cw1=0340 cw2=037f a=3fff:8000000000000000 b=3fff:8000000000000000 sw0=3000 sw1=3000 sw2=3000 fault=0 at=- fcw=037f fsw=3000")]
+
+/-- The case of the review: a masked divide-by-zero (`1/0`), then
+`fldcw 0x037B`, then `fnstsw`.  The AMD EPYC 9R14 reads `0xB884`, `0x8084`
+without `TOP`. -/
+def fldcwZE : Bool :=
+  let env : X86Float.X87.Env := {}
+  match X86Float.X87.execArithReg env .div (f80 0x3fff8000000000000000) (f80 0) with
+  | none => false
+  | some s => ((env.after s).fldcw 0x037b).fnstsw.toNat &&& (0xFFFF - 0x3800) == 0x8084
+
 /-- Check every case: `(checked, failures)`. -/
 def check (quiet : Bool) : IO (Nat × Nat) := do
   let mut fails := 0
@@ -160,8 +178,19 @@ def check (quiet : Bool) : IO (Nat × Nat) := do
       match X87Obs.check o with
       | .ok => pure ()
       | v => IO.println s!"FAIL x87-pc-unmasked {src}: {line}\n    {repr v}"; fails := fails + 1
+  for (src, line) in cwCases do
+    match parseCwseq? line with
+    | none => IO.println s!"FAIL x87-pc-unmasked {src}: unparsed"; fails := fails + 1
+    | some o =>
+      match checkCwseq o with
+      | .ok => pure ()
+      | v => IO.println s!"FAIL x87-pc-unmasked {src}: {line}\n    {repr v}"; fails := fails + 1
+  unless fldcwZE do
+    IO.println "FAIL x87-pc-unmasked fldcw 0x037B after a masked ZE: fnstsw without TOP is not 0x8084"
+    fails := fails + 1
+  let n := cases.length + cwCases.length + 1
   unless quiet do
-    IO.println s!"ok   x87-pc-unmasked {cases.length - fails}/{cases.length} observation cases"
-  return (cases.length, fails)
+    IO.println s!"ok   x87-pc-unmasked {n - fails}/{n} observation cases"
+  return (n, fails)
 
 end X86FloatTest.X87PcUnmaskedExamples
