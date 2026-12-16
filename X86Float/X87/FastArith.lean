@@ -420,7 +420,8 @@ theorem slowW_eq (op : ArithOp) (rm : RoundingMode) (x y : F80) :
     · exact Or.inr (reg_unsW y h)
   · exact arithRef_eq _ _ _ _
 
-/-- The instruction on a register and a memory operand outside the kernels. -/
+/-- The instruction on a register and a memory operand outside the kernels.
+The memory operand is a closure, read only for a supported register. -/
 @[noinline] def slowO (op : ArithOp) (rm : RoundingMode) (x : F80) (y : Unit → Operand) :
     F80 × Status :=
   if unsW x then unsupportedResult else arithRef op rm (reg x) (y ())

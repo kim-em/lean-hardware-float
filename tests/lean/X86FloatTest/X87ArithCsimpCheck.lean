@@ -49,7 +49,12 @@ A *probe module* (`tests/lean/X86FloatTest/X87Probe*.lean`, written by
 `def p_… := @e` for each entry point `e` in its import closure, compiled as
 a downstream caller would be, with the hooks that import brings.  The check
 walks the compiled code of each such definition, and fails when a probe
-misses an entry point it can see (stale probes).
+misses an entry point it can see (stale probes).  Each generated probe must
+be `@e` itself, and its compiled code must call `e` or the target of `e`'s
+hook (or its `_redArg`/`_boxed` form), or, where the compiler inlined it,
+reach every declaration that the compiled code of `e` or of the target
+calls, other than compiled constants (`_closed`, `_boxed_const`), which the
+probe has under its own names.
 
 ## Hooks and the module closure
 
@@ -74,6 +79,12 @@ are walked whatever their name.  The walk must reach the entry point's
 kernels (`@[noinline]`), and every listed fallback must be reached by some
 probe (a stale entry fails).  The kernels are walked on their own, with
 only `rndSlow` allowed.
+
+The memory forms `Fast.arithM32`, `Fast.arithM64` and `Fast.arithInt`
+(`lazyMem`) must not call their memory operand (`X87.mem32`, `mem64`,
+`memInt`) themselves: they pass it to `slowO` as a closure, which reads it
+only for a supported register, so an unsupported register runs no memory
+fallback.
 
 The integer declarations under the rational prefixes (`integerDecls`:
 `X86Float.Spec.intIndefinite`, `X86Float.X87.Ref.fxamOf`,
@@ -111,8 +122,8 @@ only in the classes marked (normal).
   register with an even biased exponent and a significand of all ones,
   whose root `⌊√N⌋` would be `2^64 - 1` (normal).  Pins `oneW_slow`,
   `oneW_in`, `fsqrtK_ref`, `sqrtK_ref`.
-* `Fast.fmaSlow`: `F1` an operand outside the kernel's (zero, infinite,
-  NaN, unsupported); `F2` the addend 65 quanta above the product with the
+* `Fast.fmaSlow`: `F1` a zero, infinite, NaN or unsupported operand
+  (from the encodings); `F2` the addend 65 quanta above the product with the
   opposite sign (normal); `F3` an exact zero result (normal).  Pin
   `fmaK_slow`.
 * `X87.compare`: `C1` an operand that is not a normal register (or is
@@ -138,8 +149,9 @@ fallback.  The C view's `toUInt32AnnexF`/`toUInt64AnnexF` (kernel
 
 ## Bite tests
 
-`--probe M` adds a probe module `M` (built first), for checking that the
-check fails: a hook that sends `X87.add` back to the specification (hook
+A probe that mentions its entry point only in an unused `let` and returns
+a constant fails both probe conditions.  `--probe M` adds a probe module
+`M` (built first), for checking that the check fails: a hook that sends `X87.add` back to the specification (hook
 target, module closure and walk all fail), a caller under
 `X86Float.X87.Arith.Basic` alone (the walk reaches `X87.add`), an `opaque`
 entry point implemented by the specification, a `noncomputable` entry

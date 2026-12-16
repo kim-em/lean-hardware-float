@@ -43,8 +43,8 @@ The documented classes, per fallback:
   `S2` (operand form) a marked or unsupported operand; `S3` a positive
   normal register with an even biased exponent and a significand of all
   ones, whose root `⌊√N⌋` is `2^64 - 1` (the kernel declines it).
-* `fmaSlow`: `F1` an operand outside `finW` (zero, infinity, NaN,
-  unsupported); `F2` the cancellation: addend 65 quanta above the product,
+* `fmaSlow`: `F1` a zero, infinite, NaN or unsupported operand (from the
+  encodings, not from `finW`); `F2` the cancellation: addend 65 quanta above the product,
   opposite signs; `F3` an exact zero result.
 * `compare`: `C1` a register (or operand) that is not normal (or is
   marked).
