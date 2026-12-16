@@ -321,8 +321,8 @@ Non-module files may import it as before.
   never clear, no write on an unmasked exception, the priority, `C1`,
   the precision-control rounding (exact encoding, monotone, extended =
   20c) and the rebias range. Decisions 48 (b) and 49 (a) are applied.
-  Every line of the AMD and Intel 20d reports (183,256 cases, 2,720
-  skipped for `frndint`, `fld m80fp`, `fstp m80fp`) agrees with
+  Every line of the AMD and Intel 20d reports (183,256 cases, 1,320
+  skipped for `frndint`, which is out of scope) agrees with
   `exec…` (exe `x87obs`, in the audit), and the block `x87-pc-unmasked`
   of `lake test` holds 129 of them. Still to come: fast paths, the
   hardware differential harness and benchmarks. `docs/SPEC.md` §27.

@@ -24,8 +24,7 @@ destination and RFLAGS.  The check compares:
 * `TOP`, from the popping rule of the specification;
 * for `fcomi`/`fucomi`, `ZF PF CF`.
 
-`frndint`, `fld m80fp` and `fstp m80fp` have no `exec…` and are counted
-as skipped.
+`frndint` is out of scope (PLAN) and is counted as skipped.
 -/
 
 namespace X86FloatTest.X87Obs
@@ -201,6 +200,9 @@ def check (o : Obs) : Verdict := Id.run do
   | "fild64" => return fin (execFild env 64 (BitVec.ofNat 64 b)) fun s => regCheck o s true 0x7fffa5a5a5a5a5a5a5a5 7 7
   | "fchs" => return fin (execFchs env a) fun s => regCheck o s true a.toNat 7 7
   | "fabs" => return fin (execFabs env a) fun s => regCheck o s true a.toNat 7 7
+  | "fld80" => return fin (execFld80 env (f80 b)) (fldCheck o)
+  | "fstp80" => return fin (execFstp80 env a) fun s => memCheck o s true
+  | "frndint" => return .skipped "frndint (out of scope: PLAN)"
   | "fxam" => return fin (execFxam env a) fun _ => []
   | "fst32" => return fin (execFst32 env a) fun s => memCheck o s false
   | "fstp32" => return fin (execFst32 env a) fun s => memCheck o s true
