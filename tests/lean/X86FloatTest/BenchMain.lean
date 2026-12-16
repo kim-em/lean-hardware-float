@@ -1,6 +1,7 @@
 import X86FloatTest.Bench
 import AArch64Float
 import AArch64Float.F128
+import X86FloatTest.F128DivSqrt
 
 open IEEEFloat
 open X86FloatTest X86Float
@@ -427,6 +428,10 @@ def main (args0 : List String) : IO UInt32 := do
     benchX87 n i64 i32
   if only.isEmpty || only.contains "f128" then
     benchF128 n
+  if only.isEmpty || only.contains "f128-kernels" then
+    -- the wide division and square-root kernels (IEEEFloat/Fast/NatDiv.lean, NatSqrt.lean)
+    let rs ← F128DivSqrt.bench (n / 4)
+    results.modify (· ++ rs)
   if only.isEmpty || only.contains "native" then
     -- the native path (milestone 18): the default-environment API, compiled to
     -- core's Float/Float32 operations, against the integer implementation (the

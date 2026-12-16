@@ -32,6 +32,7 @@ import X86FloatTest.Int128Test
 import X86FloatTest.X87Tiny
 import X86FloatTest.F128Kat
 import X86FloatTest.F128Obs
+import X86FloatTest.F128DivSqrt
 
 open IEEEFloat
 
@@ -76,7 +77,9 @@ binary128 known answers (milestone 21; block `f128-kat`,
 `tests/f128/obs` against the specification (block `f128-obs`,
 `X86FloatTest.F128Obs`; run from the package root), and the compiled
 binary128 API and its generic kernels on tiny formats against the
-specification (block `f128-fast`, `X86FloatTest.F128Fast`).  The
+specification (block `f128-fast`, `X86FloatTest.F128Fast`), and the wide
+division and square-root kernels against the reference (block
+`f128-divsqrt`, `X86FloatTest.F128DivSqrt`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -160,5 +163,6 @@ def main (args : List String) : IO UInt32 := do
       ("x87-fast", X87Fast.check cfg.maxReport),
       ("f128-kat", F128.Kat.check f128Fault cfg.quiet),
       ("f128-obs", F128.Obs.check f128Fault cfg.quiet),
-      ("f128-fast", F128Fast.check cfg.fault cfg.maxReport)]
+      ("f128-fast", F128Fast.check cfg.fault cfg.maxReport),
+      ("f128-divsqrt", F128DivSqrt.check cfg.maxReport)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3
