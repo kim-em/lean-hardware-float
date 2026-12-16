@@ -14,9 +14,10 @@ the then-stable v4.36.0 (CI job `build (stable)` on 5369407).
 
 ## Milestones merged
 
-The implementation of all nineteen milestones of PLAN.md is merged into
-`main`. Merged is not the same as complete: milestone 13 includes the
-exhaustive A64 sweeps, whose evidence is in *Sweep evidence* below.
+The implementation of all twenty-one milestones of PLAN.md is merged into
+`main`. The exhaustive sweeps of milestones 13 and 20 are not required for
+done (PLAN.md, *Testing* item 4); their recorded runs are in *Sweep
+evidence* below.
 
 | Milestones | PR | Commit |
 |---|---|---|
@@ -34,14 +35,39 @@ exhaustive A64 sweeps, whose evidence is in *Sweep evidence* below.
 | 17 | #43 | 80aa1db |
 | 18 | #48 | bf425c9 |
 | 19 | #49 | 5369407 |
+| 20a, x87 encoding and conversions | #63 | ccc6b7d |
+| 20b, x87 literals and printing | #64 | b48f1f2 |
+| 20c, x87 arithmetic, comparisons, environment, C view | #65 | 150d178 |
+| 20d, x87 precision control and unmasked exceptions | #70 | c36a848 |
+| 21, binary128 `long double` on AArch64 | #69 | 5fb2b78 |
 
 CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 
 ## Definition of done
 
-PLAN.md's *Definition of done*, item by item, at 5369407.
+PLAN.md's *Definition of done*, item by item, at 5fb2b78 (all twenty-one
+milestones merged).
 
-- **Testing passes in CI on `main`.** Partly met.
+- **Testing passes in CI on `main`.** Pending a green CI run on `main`
+  after this commit (5fb2b78 lacks the `f128diff` `srcDir` fix, which the
+  x86 and arm64 CI steps need). Every check passes locally, as recorded
+  below; by the owner's decision 46 those runs are the basis for merging,
+  not a substitute for this gate.
+  - Local, at 5fb2b78, on the AWS build box (AMD EPYC 9R14): `lake build`
+    (499 jobs); `lake test` (47,392,670 checks, 0 failures);
+    `scripts/audit.sh` (exit 0; every x87 observation report on AMD and
+    Intel with 0 disagreements). A build from a fresh checkout
+    (new `.lake`) of the library and all 21 `lean_exe` targets, then
+    `lake test` and the audit, passes at 7f5d6de, the `f128diff`
+    `srcDir` fix (box job 20261216T074441Z). `scripts/consumer-tests.sh`: lean-verified-asm's
+    end-to-end theorems hold against 5fb2b78, with no axiom beyond
+    `propext`, `Classical.choice` and `Quot.sound`.
+  - On the Graviton4 (Neoverse V2), at 5fb2b78: `littest f128` against
+    `strtold` (121,834 checks), `printtest quick --f128` (55,910) and
+    `f128-tests.sh quick a64` (186,320, with the `f128diff` `srcDir` fix
+    of this commit), all 0 failures.
+  - CI on `main`: runs queue for hours on the shared runners; the run on
+    this commit is recorded here once it completes.
   - Met (historical CI snapshot): every job of `ci.yml` passes on 5369407 (run 49294740385). That
     covers the oracle table, fault injection, hardware differential tests
     on x86-64 and AArch64 with at least 10^7 random inputs per operation,
@@ -62,7 +88,10 @@ PLAN.md's *Definition of done*, item by item, at 5369407.
 - **Every theorem in Theory and Consumer requirements is proved.** Met
   for this library's theorems: the theory groups of PLAN.md on both
   architectures, the x86 consumer sequences and the AArch64 consumer
-  facts. The audit passes (`scripts/audit.sh`, in CI on 5369407). The
+  facts, and the x87 and binary128 theory of milestones 20 and 21 (for
+  `fcomi`, `fcomip`, `fucomi` and `fucomip` the theorems prove `C1`
+  unchanged, following PLAN.md's comparison rules and decision 48; PLAN.md's
+  *Theory* bullet saying the comparisons clear `C1` predates that decision). The audit passes (`scripts/audit.sh`, locally at 5fb2b78). The
   end-to-end proofs are lean-verified-asm commit 5f42cf0
   (lean-verified-asm#8, closed), in the default environment only (see
   *Available*).
@@ -77,14 +106,15 @@ PLAN.md's *Definition of done*, item by item, at 5369407.
 - **`docs/SPEC.md` and `tests/ORACLES.md`.** Met. SPEC documents every
   operation, NaN rule and environment for both architectures (§1–§17 for
   x86-64 and the core, §18–§20 for AArch64, §21–§22 for core `Float` and
-  the native path). ORACLES states each oracle's contract, and the fault
+  the native path), and the `long double` formats (§23–§27 for x87, §28
+  for binary128). ORACLES states each oracle's contract, and the fault
   lines it names are those of `tests/fault-matrix.txt` and
   `tests/fault-matrix-reflibs.txt`.
 - **`README.md`.** Met: building, testing, use, the common toolchain, and
   the intended use as the floating-point layer of x86-64 and AArch64
   instruction semantics.
 - **No `sorry`, `axiom`, `@[extern]` or `@[implemented_by]`; the axiom
-  audit passes.** Met: `scripts/audit.sh` passes in CI on 5369407.
+  audit passes.** Met: `scripts/audit.sh` passes at 5fb2b78 (19,545 theorems, 0 problems).
 
 ### Sweep evidence
 
