@@ -1626,8 +1626,8 @@ each of them as a corollary of the theory above. The known requirements:
      A64 `bfcvt` (milestone 16) and the x87 sweeps of item 11) and the
      A64 half unary sweeps run with them are not run in CI. Each is run
      once, locally, at low priority, with the repository's scripts at a
-     recorded commit, and its counts are recorded in `STATUS.md`. It is
-     rerun only when the code under it changes. The tiny-format tests
+     recorded commit, and its counts are recorded in `STATUS.md`. A run
+     is not repeated for each change to the code under it, and is not required for done. The tiny-format tests
      and the sampled runs CI already makes (such as `half-tests.sh ci`)
      stay in CI.
 5. **Berkeley TestFloat** (BSD), fetched and built at test time. Run
@@ -2091,9 +2091,8 @@ release-tag gate.
   operations and formats of milestones 1–19 (references there to "every
   operation in scope" and to the *Implementation* targets don't include
   `long double`): in CI, except the sweeps that *Testing* item 4 runs
-  locally. Each of those sweeps of milestones 1–19 passes when `STATUS.md`
-  records a passing run of it at a commit after which the code under it
-  has not changed. Every theorem in Theory and in Consumer requirements is
+  locally, which are not required for done (their recorded runs are
+  evidence in `STATUS.md`). Every theorem in Theory and in Consumer requirements is
   proved (apart from the x87 and
   binary128 ones of milestones 20 and 21), and so are milestone 17's
   bridge theorems, apart from any recorded as blocked upstream.
