@@ -33,8 +33,8 @@ for the exceptions).
   the condition codes `C0 C1 C2 C3`.  `C1` and the codes are written by
   each instruction that defines them, the flags accumulate.  `TOP`, the
   stack-fault flag `SF` and the stack meaning of `C1` are out of scope
-  (PLAN.md, *Out of scope*).  With every exception masked, `ES` and `B` stay
-  0, and `SW.toBits` writes them as 0.
+  (PLAN.md, *Out of scope*).  `ES` and `B` (part 20d) record a pending
+  unmasked exception; with every exception masked they stay 0.
 * **Scope.** Part 20c specifies the operations at precision control
   extended with every exception masked (`inScope`), which includes the
   `FNINIT` and Linux default `0x037F` (`defaultCW`).  What the other
@@ -115,14 +115,20 @@ structure SW where
   c1 : Bool := false
   c2 : Bool := false
   c3 : Bool := false
+  /-- The exception summary status `ES` (bit 7): an unmasked exception is
+  pending (part 20d).  Always 0 with every exception masked. -/
+  es : Bool := false
+  /-- The FPU busy bit `B` (bit 15), which mirrors `ES`. -/
+  b : Bool := false
 deriving DecidableEq, Repr, Inhabited
 
 /-- The 16-bit status word of an `SW` (`fnstsw`): the flags in bits 0–5,
-`C0` bit 8, `C1` bit 9, `C2` bit 10, `C3` bit 14; `SF`, `ES`, `TOP` and `B`
-zero. -/
+`ES` bit 7, `C0` bit 8, `C1` bit 9, `C2` bit 10, `C3` bit 14, `B` bit 15;
+`SF` and `TOP` zero. -/
 def SW.toBits (s : SW) : BitVec 16 :=
-  BitVec.ofNat 16 (Flags.toNat s.flags + (if s.c0 then 2 ^ 8 else 0) + (if s.c1 then 2 ^ 9 else 0) +
-    (if s.c2 then 2 ^ 10 else 0) + (if s.c3 then 2 ^ 14 else 0))
+  BitVec.ofNat 16 (Flags.toNat s.flags + (if s.es then 2 ^ 7 else 0) + (if s.c0 then 2 ^ 8 else 0) +
+    (if s.c1 then 2 ^ 9 else 0) + (if s.c2 then 2 ^ 10 else 0) + (if s.c3 then 2 ^ 14 else 0) +
+    (if s.b then 2 ^ 15 else 0))
 
 /-- The `SW` fields of a 16-bit status word. -/
 def SW.ofBits (w : BitVec 16) : SW where
@@ -131,6 +137,8 @@ def SW.ofBits (w : BitVec 16) : SW where
   c1 := w.getLsbD 9
   c2 := w.getLsbD 10
   c3 := w.getLsbD 14
+  es := w.getLsbD 7
+  b := w.getLsbD 15
 
 /-! ## The environment -/
 
