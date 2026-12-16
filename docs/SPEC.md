@@ -2657,3 +2657,36 @@ Throughput on this project's x86-64 host (`bench 200000 f128`, one core,
 `tests/bench-f128-baseline.txt`), in operations per second: add 0.40M, sub
 0.26M, mul 0.52M, div 0.42M, sqrt 0.38M, fma 0.43M, `toF64` 0.86M, `lt`
 1.0M. PLAN.md's target for binary128 is 10^5.
+
+### Literals and printing — `AArch64Float/F128/Literal.lean`, `Print.lean`
+
+`F128.ofCLiteral? s` reads a C11 floating constant with an `l` or `L`
+suffix (C11 6.4.4.2), rounded once from its exact value to binary128 in
+round to nearest even; `ofCLiteralWith? rm` takes the rounding mode, and
+`ofSignedLiteral?` also accepts a leading sign. A constant with another
+suffix gives `ParseError.wrongType .longDouble`. The rounding is
+`roundBitsWith f128Policy.tininess Format.binary128 rm` of the exact value:
+underflow is raised for a tiny inexact result, tininess detected before
+rounding, as for the arithmetic. Compiled code runs
+`IEEEFloat.LitConv.DLit.toBitsBefore` (`IEEEFloat/Literal/Tiny.lean`), the
+bounded integer conversion with the before-rounding underflow test, which
+never builds a `Rat` (`DLit.toBitsBefore_eq`).
+
+`F128.toHexString x sfx` prints `%La`'s form (`0x1.…p±e`, a subnormal as
+`0x0.…p-16382`), and `F128.toShortestDecimal x sfx` the shortest decimal
+that reads back to `x`, closest to `x` among those; `sfx` appends `L`. A
+NaN prints as `qnan:0x…` or `snan:0x…` with its payload, which
+`F128.parseHexOutput` reads back. Theorems: the round trips
+`ofSignedLiteral?_toShortestDecimal`, `ofSignedLiteral?_toHexString` and
+`parseHexOutput_toHexString` (every encoding), minimality
+`sigDigits_toShortestDecimal_le` and closeness `toShortestDecimal_closest`.
+The generic `long double` literal section that these share with the x87
+printers is `X86Float/Literal/LongDouble.lean`.
+
+Oracles: glibc's `strtold`, `printf("%La")` and `printf("%.*Le")` where
+`long double` is binary128 (AArch64), and `strtof128` and `strfromf128` on
+x86-64. On x86-64 `strtof128` detects tininess after rounding, so the
+underflow flag of a result that rounds to exactly `±2^-16382` is allowed to
+differ there, and only there (`tests/ORACLES.md`). Worst cases measured
+with `litbench` on the shared host: parsing under 250 µs, shortest printing
+under 600 µs, hex printing about 12 µs.
