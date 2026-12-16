@@ -129,6 +129,10 @@ a64-ref | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-r
 # `fabs`, which must keep it exactly.
 a64-c | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-c
 toint | ulp | .lake/build/bin/unittests --quiet --max-report 3 --only toint
+# The compiled binary128 API (milestone 21) and its generic kernels on tiny
+# formats against the specification (lake test block `f128-fast`); the fault
+# acts on the compiled side only.
+f128-fast | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only f128-fast
 # A64 bfcvt against the independent FPConvertBF oracle (lake test block
 # a64-bfcvt: the compiled API, its trap form, Ref and Spec, each of which
 # must detect the fault on its own; and the exhaustive harness a64bfcvt

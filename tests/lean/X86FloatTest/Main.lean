@@ -5,6 +5,7 @@ import X86FloatTest.X87Examples
 import X86FloatTest.X87LitExamples
 import X86FloatTest.X87PrintExamples
 import X86FloatTest.X87Fast
+import X86FloatTest.F128Fast
 import X86FloatTest.ApiCheck
 import X86FloatTest.ParseUnit
 import X86FloatTest.ModuleUse
@@ -71,9 +72,11 @@ double` literal entry points (milestone 20b; block `x87-literals`,
 `X86FloatTest.X87LitExamples`), and the x87 printers on one encoding
 of each class (block `x87-print`, `X86FloatTest.X87PrintExamples`), the
 binary128 known answers (milestone 21; block `f128-kat`,
-`X86FloatTest.F128Kat`) and the binary128 observation runs of
+`X86FloatTest.F128Kat`), the binary128 observation runs of
 `tests/f128/obs` against the specification (block `f128-obs`,
-`X86FloatTest.F128Obs`; run from the package root).  The
+`X86FloatTest.F128Obs`; run from the package root), and the compiled
+binary128 API and its generic kernels on tiny formats against the
+specification (block `f128-fast`, `X86FloatTest.F128Fast`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -156,5 +159,6 @@ def main (args : List String) : IO UInt32 := do
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
       ("x87-fast", X87Fast.check cfg.maxReport),
       ("f128-kat", F128.Kat.check f128Fault cfg.quiet),
-      ("f128-obs", F128.Obs.check f128Fault cfg.quiet)]
+      ("f128-obs", F128.Obs.check f128Fault cfg.quiet),
+      ("f128-fast", F128Fast.check cfg.fault cfg.maxReport)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3
