@@ -421,11 +421,12 @@ theorem slowW_eq (op : ArithOp) (rm : RoundingMode) (x y : F80) :
   · exact arithRef_eq _ _ _ _
 
 /-- The instruction on a register and a memory operand outside the kernels. -/
-@[noinline] def slowO (op : ArithOp) (rm : RoundingMode) (x : F80) (y : Operand) : F80 × Status :=
-  if unsW x then unsupportedResult else arithRef op rm (reg x) y
+@[noinline] def slowO (op : ArithOp) (rm : RoundingMode) (x : F80) (y : Unit → Operand) :
+    F80 × Status :=
+  if unsW x then unsupportedResult else arithRef op rm (reg x) (y ())
 
-theorem slowO_eq (op : ArithOp) (rm : RoundingMode) (x : F80) (y : Operand) :
-    slowO op rm x y = X87.arith op rm (reg x) y := by
+theorem slowO_eq (op : ArithOp) (rm : RoundingMode) (x : F80) (y : Unit → Operand) :
+    slowO op rm x y = X87.arith op rm (reg x) (y ()) := by
   unfold slowO
   split
   · rename_i h
@@ -601,8 +602,8 @@ theorem bexp32W_ne (m : BitVec 32) (h : (bexp32W m != 0 && bexp32W m != 255) = t
 def arithM32 (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) : F80 × Status :=
   let be := bexp32W m
   if be != 0 && be != 255 then
-    twoW op rm st0 (Fast.fld32 m).1 (fun _ => slowO op rm st0 (mem32 m))
-  else slowO op rm st0 (mem32 m)
+    twoW op rm st0 (Fast.fld32 m).1 (fun _ => slowO op rm st0 (fun _ => mem32 m))
+  else slowO op rm st0 (fun _ => mem32 m)
 
 theorem arithM32_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) :
     arithM32 op rm st0 m = X87.arithM32 op rm st0 m := by
@@ -617,8 +618,8 @@ theorem arithM32_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 3
 def arithM64 (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) : F80 × Status :=
   let be := bexp64W m
   if be != 0 && be != 2047 then
-    twoW op rm st0 (Fast.fld64 m).1 (fun _ => slowO op rm st0 (mem64 m))
-  else slowO op rm st0 (mem64 m)
+    twoW op rm st0 (Fast.fld64 m).1 (fun _ => slowO op rm st0 (fun _ => mem64 m))
+  else slowO op rm st0 (fun _ => mem64 m)
 
 theorem arithM64_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) :
     arithM64 op rm st0 m = X87.arithM64 op rm st0 m := by
@@ -632,7 +633,7 @@ theorem arithM64_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 6
 
 def arithInt (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
     F80 × Status :=
-  twoW op rm st0 (Fast.fild w n).1 (fun _ => slowO op rm st0 (memInt w n))
+  twoW op rm st0 (Fast.fild w n).1 (fun _ => slowO op rm st0 (fun _ => memInt w n))
 
 theorem arithInt_eq (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
     arithInt op rm w st0 n = X87.arithInt op rm w st0 n := by

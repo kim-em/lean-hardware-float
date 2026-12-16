@@ -311,22 +311,24 @@ theorem arithRegK_rnd (fb : FB) (g : RoundingMode → Bool → U128 → Int → 
 
 /-! ## A register and a memory operand: `slowO`, `arithM32`, `arithM64` -/
 
-def slowOk (fb : FB) (op : ArithOp) (rm : RoundingMode) (x : F80) (y : Operand) : F80 × Status :=
-  if unsW x then unsupportedResult else fb.arithRef op rm (reg x) y
+/-- The memory operand `y` is a thunk, forced only for a supported register. -/
+def slowOk (fb : FB) (op : ArithOp) (rm : RoundingMode) (x : F80) (y : Unit → Operand) :
+    F80 × Status :=
+  if unsW x then unsupportedResult else fb.arithRef op rm (reg x) (y ())
 
 def arithM32K (fb : FB) (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) :
     F80 × Status :=
   let be := bexp32W m
   if be != 0 && be != 255 then
-    twoWk fb op rm st0 (Fast.fld32 m).1 (fun _ => slowOk fb op rm st0 (fb.mem32 m))
-  else slowOk fb op rm st0 (fb.mem32 m)
+    twoWk fb op rm st0 (Fast.fld32 m).1 (fun _ => slowOk fb op rm st0 (fun _ => fb.mem32 m))
+  else slowOk fb op rm st0 (fun _ => fb.mem32 m)
 
 def arithM64K (fb : FB) (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) :
     F80 × Status :=
   let be := bexp64W m
   if be != 0 && be != 2047 then
-    twoWk fb op rm st0 (Fast.fld64 m).1 (fun _ => slowOk fb op rm st0 (fb.mem64 m))
-  else slowOk fb op rm st0 (fb.mem64 m)
+    twoWk fb op rm st0 (Fast.fld64 m).1 (fun _ => slowOk fb op rm st0 (fun _ => fb.mem64 m))
+  else slowOk fb op rm st0 (fun _ => fb.mem64 m)
 
 theorem arithM32_k (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) :
     Fast.arithM32 op rm st0 m = arithM32K prod op rm st0 m := by
@@ -352,13 +354,14 @@ def m64RndCls (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) : B
   (bexp64W m != 0 && bexp64W m != 2047) && twoRndCls op rm st0 (Fast.fld64 m).1
 
 /-- `slowO` reads its operand and `arithRef` only for a supported register. -/
-theorem slowOk_uns (fb fb' : FB) (op : ArithOp) (rm : RoundingMode) (x : F80) (y y' : Operand)
+theorem slowOk_uns (fb fb' : FB) (op : ArithOp) (rm : RoundingMode) (x : F80)
+    (y y' : Unit → Operand)
     (h : unsW x = true) : slowOk fb op rm x y = slowOk fb' op rm x y' := by
   unfold slowOk; rw [ite_eq_left h, ite_eq_left h]
 
 /-- The pin of the memory forms, for any field that only the slow path reads. -/
 theorem memK_pin (fb fb' : FB) (op : ArithOp) (rm : RoundingMode) (st0 y : F80)
-    (guard : Bool) (o o' : Operand) (hr : fb'.rndSlow = fb.rndSlow)
+    (guard : Bool) (o o' : Unit → Operand) (hr : fb'.rndSlow = fb.rndSlow)
     (h : ((!guard || twoCls op rm st0 y) && !unsW st0) = false) :
     (if guard = true then twoWk fb' op rm st0 y (fun _ => slowOk fb' op rm st0 o')
       else slowOk fb' op rm st0 o') =
@@ -445,6 +448,11 @@ rounding takes it. -/
 def ofIntRndCls (rm : RoundingMode) (n : Int) : Bool :=
   !decide (n.natAbs < 2 ^ 64) && rndCls rm (decide (n < 0)) (u128Of n.natAbs) 0
 
+/-- `rndSlow` runs in `ofInt`: below `2^128` (the reference above), as in
+`ofIntW`. -/
+def ofIntKRndCls (rm : RoundingMode) (n : Int) : Bool :=
+  decide (n.natAbs < 2 ^ 128) && ofIntRndCls rm n
+
 /-- `Ref.ofInt` runs in `ofInt`: a magnitude of at least `2^128`. -/
 def ofIntRefCls (n : Int) : Bool := !decide (n.natAbs < 2 ^ 128)
 
@@ -460,10 +468,13 @@ theorem ofIntWk_rnd (fb : FB) (g : RoundingMode → Bool → U128 → Int → F8
     rw [rndXk_pin fb g rm _ _ _ h]
 
 theorem ofIntK_rnd (fb : FB) (g : RoundingMode → Bool → U128 → Int → F80 × Status)
-    (rm : RoundingMode) (n : Int) (h : ofIntRndCls rm n = false) :
+    (rm : RoundingMode) (n : Int) (h : ofIntKRndCls rm n = false) :
     ofIntK { fb with rndSlow := g } rm n = ofIntK fb rm n := by
   unfold ofIntK; split
-  · exact ofIntWk_rnd fb g rm n h
+  · rename_i h1
+    unfold ofIntKRndCls at h
+    rw [decide_eq_true h1, Bool.true_and] at h
+    exact ofIntWk_rnd fb g rm n h
   · rfl
 
 theorem ofIntK_ref (fb : FB) (g : RoundingMode → Int → F80 × Status) (rm : RoundingMode) (n : Int)
@@ -478,9 +489,11 @@ the exact conversion of at most 64 bits). -/
 def fildWide (w : Nat) (n : BitVec w) : Option Int :=
   if w ≤ 64 then none else some n.toInt
 
+/-- `rndSlow` runs in `fild`: through `ofIntW` up to 128 bits, and through
+`ofInt` above, whose magnitude guard comes first. -/
 def fildRndCls (w : Nat) (n : BitVec w) : Bool :=
   match fildWide w n with
-  | some i => ofIntRndCls .nearestEven i
+  | some i => if w ≤ 128 then ofIntRndCls .nearestEven i else ofIntKRndCls .nearestEven i
   | none => false
 
 def fildRefCls (w : Nat) (n : BitVec w) : Bool :=
@@ -497,8 +510,8 @@ theorem fildK_rnd (fb : FB) (g : RoundingMode → Bool → U128 → Int → F80 
     · rename_i h1 h2
       rw [ite_eq_right h2] at h
       split
-      · exact ofIntWk_rnd fb g _ _ h
-      · exact ofIntK_rnd fb g _ _ h
+      · rename_i h3; dsimp only at h; rw [ite_eq_left h3] at h; exact ofIntWk_rnd fb g _ _ h
+      · rename_i h3; dsimp only at h; rw [ite_eq_right h3] at h; exact ofIntK_rnd fb g _ _ h
 
 theorem fildK_ref (fb : FB) (g : RoundingMode → Int → F80 × Status) (w : Nat)
     (n : BitVec w) (h : fildRefCls w n = false) : fildK { fb with ofInt := g } w n = fildK fb w n := by
@@ -516,7 +529,7 @@ theorem fildK_ref (fb : FB) (g : RoundingMode → Int → F80 × Status) (w : Na
 
 def arithIntK (fb : FB) (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
     F80 × Status :=
-  twoWk fb op rm st0 (fildK fb w n).1 (fun _ => slowOk fb op rm st0 (fb.memInt w n))
+  twoWk fb op rm st0 (fildK fb w n).1 (fun _ => slowOk fb op rm st0 (fun _ => fb.memInt w n))
 
 theorem arithInt_k (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
     Fast.arithInt op rm w st0 n = arithIntK prod op rm w st0 n := by
@@ -873,14 +886,20 @@ theorem fcomM64K_cmp (fb : FB) (g : Bool → Operand → Operand → Spec.Cmp ×
 
 /-! ## Stores to integers: `fist` -/
 
+/-- `Fast.fist` spelled out: the supported widths run the indefinite or
+`fistFin`, so a reference call added there breaks `fist_k`. -/
 def fistK (fb : FB) (rm : RoundingMode) (w : Nat) (x : F80) : BitVec w × Status :=
-  if 1 ≤ w ∧ w ≤ 64 then Fast.fist rm w x else fb.fist rm w x
+  if 1 ≤ w ∧ w ≤ 64 then
+    let hi := hiOf x
+    let lo := loOf x
+    let be := beU hi
+    if (be != 0 && !jU lo) || be == 0x7FFF then
+      (Spec.intIndefinite w, { flags := { invalid := true } })
+    else fistFin rm w (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
+  else fb.fist rm w x
 
-theorem fist_k (rm : RoundingMode) (w : Nat) (x : F80) : Fast.fist rm w x = fistK prod rm w x := by
-  unfold fistK
-  split
-  · rfl
-  · rename_i h; unfold Fast.fist; rw [ite_eq_right h]; rfl
+theorem fist_k (rm : RoundingMode) (w : Nat) (x : F80) : Fast.fist rm w x = fistK prod rm w x :=
+  rfl
 
 /-- `Ref.fist` runs: a width outside `[1, 64]`. -/
 def fistCls (w : Nat) : Bool := !decide (1 ≤ w ∧ w ≤ 64)
@@ -888,8 +907,10 @@ def fistCls (w : Nat) : Bool := !decide (1 ≤ w ∧ w ≤ 64)
 theorem fistK_ref (fb : FB) (g : RoundingMode → (w : Nat) → F80 → BitVec w × Status)
     (rm : RoundingMode) (w : Nat) (x : F80) (h : fistCls w = false) :
     fistK { fb with fist := g } rm w x = fistK fb rm w x := by
-  unfold fistCls at h
+  have hw : 1 ≤ w ∧ w ≤ 64 := by unfold fistCls at h; simpa using h
   unfold fistK
-  rw [ite_eq_left (by simpa using h), ite_eq_left (by simpa using h)]
+  split
+  · rfl
+  · exact absurd hw ‹_›
 
 end X86FloatTest.X87Paths

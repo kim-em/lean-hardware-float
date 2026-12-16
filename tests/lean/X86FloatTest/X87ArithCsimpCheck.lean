@@ -236,6 +236,9 @@ def noCodeDecls (env : Environment) : Array Name := Id.run do
     es := es.push n
   return es.qsort (·.toString < ·.toString)
 
+/-- The name of the probe definition of entry point `e`. -/
+def probeDefName (e : Name) : String := s!"p_{"_".intercalate (e.components.map toString)}"
+
 /-- The probe modules and the one module each imports. -/
 def probes : List (Name × Name) :=
   [(`X87ProbeFull, `X86Float), (`X87ProbeSpec, `X86Float.X87.Spec),
@@ -340,6 +343,11 @@ def kernels : List (Name × List Name) :=
   [(k "addW", [k "rndSlow"]), (k "mulW", [k "rndSlow"]), (k "divW", [k "rndSlow"]),
    (k "sqrtW", []), (k "fmaW", [k "rndSlow"]), (k "cmpW", []), (k "ofIntBig", [k "rndSlow"])]
 
+/-- The memory forms and the memory operand that `slowO` forces only for a
+supported register. -/
+def lazyMem : List (Name × Name) :=
+  [(k "arithM32", x "mem32"), (k "arithM64", x "mem64"), (k "arithInt", x "memInt")]
+
 /-! ## Rational nodes -/
 
 /-- The specification functions of `X87/Spec/Basic.lean` and
@@ -412,6 +420,27 @@ def walk (env : Environment) (c : Name) (allowed : List Name) : Walk := Id.run d
       else todo := (callee, n :: path) :: todo
   return w
 
+/-- The walk reached `t` (or its compiled `_redArg`/`_boxed` forms), as a
+walked callee, a fallback or a rational node. -/
+def calls? (w : Walk) (t : Name) : Bool :=
+  [t, t ++ `_redArg, t ++ `_boxed].any fun t =>
+    w.seen.contains t || w.fallbacks.contains t || w.rational.any (·.1 == t)
+
+/-- A compiled constant: a closed term or a boxed constant, under any name. -/
+def isAuxConst (n : Name) : Bool :=
+  n.components.any fun c => match c with
+    | .str _ s => s.startsWith "_closed" || s.startsWith "_boxed_const"
+    | _ => false
+
+/-- The compiled code of `t` was inlined into the walked code: `t` has
+compiled code, and the walk reached every declaration it calls (other than
+its compiled constants, which the caller has under its own names). -/
+def inlinedIn (env : Environment) (w : Walk) (t : Name) : Bool :=
+  match IR.findEnvDecl env t with
+  | none => false
+  | some d =>
+    (IR.collectUsedDecls env [d]).toList.all fun c => isAuxConst c || c == t || calls? w c
+
 def reaches (w : Walk) (kern : Name) : Bool :=
   w.seen.contains kern || w.seen.contains (kern ++ `_redArg)
 
@@ -455,7 +484,7 @@ namespace X86FloatTest.{p}
   let cl := importClosure env imp
   for e in es do
     if cl.contains (moduleOf env e) then
-      s := s ++ s!"def «p_{"_".intercalate (e.components.map toString)}» := @{e}\n"
+      s := s ++ s!"def «{probeDefName e}» := @{e}\n"
   return s ++ s!"\nend X86FloatTest.{p}\n"
 
 /-! ## The check -/
@@ -517,6 +546,9 @@ unsafe def main (args : List String) : IO UInt32 := do
         bad := bad + 1
         IO.println s!"{m} imports {e} without its hook {h.thmName} (module {moduleOf env h.thmName})"
   -- the probes' compiled callers
+  -- each generated probe definition by its name
+  let probeOf : Std.HashMap String Name :=
+    es.foldl (fun m e => m.insert (probeDefName e) e) {}
   let mut integerSeen : NameSet := {}
   let mut reached : Std.HashMap Name NameSet := {}
   let mut calls := 0
@@ -528,13 +560,25 @@ unsafe def main (args : List String) : IO UInt32 := do
       unless moduleOf env n == pm do continue
       let .defnInfo d := ci | continue
       if n.isInternal then continue
-      let some e := (d.value.getUsedConstants.filter es.contains)[0]? | continue
+      -- the designated entry point of a generated probe, by its name; in a
+      -- hand-written probe module (`--probe`), the first entry point used
+      let some e := (probeOf.get? n.getString!).orElse fun _ =>
+          if probes.any (probeModule ·.1 == pm) then none
+          else (d.value.getUsedConstants.filter es.contains)[0]? | continue
       called := called.insert e
       if (IR.findEnvDecl env n).isNone then
         bad := bad + 1; IO.println s!"{n} has no compiled code"; continue
       calls := calls + 1
       let (kerns, allowed) := routeOf e
       let w := walk env n allowed
+      -- a generated probe is `@e` itself, and its compiled code calls `e`
+      -- or `e`'s hook target, or (inlined) everything the compiled target calls
+      if probeOf.contains n.getString! && !(d.value matches .const _ _ && d.value.constName! == e) then
+        bad := bad + 1; IO.println s!"{n}: the probe is not the entry point {e} itself"
+      let targets := e :: (match csimp.find? e with | some h => [h.toDeclName] | none => [])
+      unless targets.any (fun t => calls? w t || inlinedIn env w t) do
+        bad := bad + 1
+        IO.println s!"{n}: the compiled code does not call {e}{if targets.length > 1 then s!" or its hook target {targets[1]!}" else ""}"
       reached := reached.insert e (w.fallbacks.foldl (·.insert ·) (reached.getD e {}))
       integerSeen := integerDecls.foldl (fun a i => if w.seen.contains i then a.insert i else a) integerSeen
       bad := bad + (← report n w kerns)
@@ -558,6 +602,12 @@ unsafe def main (args : List String) : IO UInt32 := do
     for f in allowed do
       if !w.fallbacks.contains f then
         bad := bad + 1; IO.println s!"{kern}: listed fallback {f} is not reached (stale entry)"
+  -- the memory forms read the memory operand only for a supported register:
+  -- their compiled code passes it to `slowO` as a closure and never calls it
+  for (f, m) in lazyMem do
+    let some d := IR.findEnvDecl env f | bad := bad + 1; IO.println s!"{f} has no IR declaration"
+    if (IR.collectUsedDecls env [d]).contains m then
+      bad := bad + 1; IO.println s!"{f} calls {m} itself, before `slowO` checks the register"
   IO.println s!"x87: {es.size} entry points, {calls} compiled probe calls under \
     {allProbes.length} imports, {nc.size} declarations without code, {mods.size} modules with \
     their hooks and {kernels.length} kernels walked, rational code only through the listed \

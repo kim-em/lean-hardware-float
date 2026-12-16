@@ -275,7 +275,9 @@ def fmaSite (t : Tally) (rm : RoundingMode) (x y z : F80) : Tally := Id.run do
   let mut t := { t with evals := t.evals + 1 }
   if fmaRndCls rm x y z then t := t.hit "rndSlow" (rndOf (fmaInOf x y z)) normal what
   if fmaCls rm x y z then
-    let f1 := (finW x).isNone || (finW y).isNone || (finW z).isNone
+    -- from the encodings, not from the kernel's own test `finW`
+    let sp (a : F80) := isZero a || isInfNaN a || isUnsupported a
+    let f1 := sp x || sp y || sp z
     let f3 := fmaZero x y z
     t := t.hit "fmaSlow" (if f1 then some "F1" else if fmaCancel x y z then some "F2"
       else if f3 then some "F3" else none) normal what
@@ -320,7 +322,7 @@ def ofIntSite (t : Tally) (rm : RoundingMode) (n : Int) : Tally := Id.run do
   let what := s!"ofInt {repr rm} {n}"
   let mut t := { t with evals := t.evals + 1 }
   if ofIntRefCls n then t := t.hit "Ref.ofInt" (if 2 ^ 128 ≤ n.natAbs then some "I1" else none) false what
-  else if ofIntRndCls rm n then
+  if ofIntKRndCls rm n then
     t := t.hit "rndSlow" (if 2 ^ 64 ≤ n.natAbs then rndClass (u128Of n.natAbs) 0 else none) true what
   return t
 
@@ -366,6 +368,22 @@ def targeted (t : Tally) : Tally := Id.run do
     t := regArith t .add rm one mone
     t := fmaSite t rm one one (f (mk80 true 16385 true 0))
     t := fmaSite t rm one one mone
+    -- an unsupported register (biased exponent 1, integer bit clear) with a
+    -- memory operand: the memory operand is never read (`slowO` forces it
+    -- only for a supported register), so no memory fallback runs
+    let uns := f (mk80 false 1 false (2 ^ 62))
+    let only (t' : Tally) (what : String) : Tally :=
+      if t'.counts.isEmpty && t'.fails == 0 then t
+      else t.fail "a fallback runs on an unsupported register" what
+    t := only (memArith32 {} .add rm uns 0x3F800000#32) "binary32 1.0 + unsupported"
+    t := only (memArith64 {} .add rm uns 0x3FF0000000000000#64) "binary64 1.0 + unsupported"
+    t := only (intArith {} .add rm 16 uns 1#16) "m16int 1 + unsupported"
+    -- a 130-bit integer of magnitude at least 2^128 takes the reference
+    -- conversion only, never the rounding
+    let big : BitVec 130 := BitVec.ofInt 130 (2 ^ 128 + 2 ^ 66 - 1)
+    if fildRndCls 130 big || !fildRefCls 130 big then
+      t := t.fail "fild of 2^128 + 2^66 - 1 (130 bits) is not the reference alone" ""
+    t := intArith t .add rm 130 one big
   return t
 
 def run (n : Nat) (seed : UInt64) : Tally := Id.run do
