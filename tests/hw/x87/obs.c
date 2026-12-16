@@ -30,8 +30,9 @@
  *   cpu                      the CPU line
  *   run <op> <cw> <a> [<b>]  one stub (a: m80 as 20 hex digits or
  *                            SSSS:MMMMMMMMMMMMMMMM; b: hex in its width)
- *   pc | other | unmasked | c1
- *                            the observation programs (reports on stdout)
+ *   pc [scale] | pcb [scale] | other | unmasked | c1
+ *                            the observation programs (reports on stdout);
+ *                            pcb: the pc cases just below 2^-16382
  *
  * Report lines (the observation programs other than `pc`, and `run`):
  *   <op> cw=<cw> a=<a> b=<b> sw=<fnstsw at once> fault=<0|1> at=<opcode
@@ -336,6 +337,43 @@ static void gen(const struct stub *s, int kind, int cat, int t, x80 *a, uint8_t 
   if (bw == 10 && cat == 0) bx(b, mk(sb, eb, mb));
 }
 
+/* A result just below the smallest normal 2^-16382: 2^-16382 * (1 - d)
+ * with d between about 2^-64 and 2^-4, so that it rounds to 2^-16382 at
+ * some precisions and not at others. */
+static void boundary(const struct stub *s, int kind, x80 *a, uint8_t b[16]) {
+  int sg = rint_(0, 1), sh = rint_(4, 63);
+  uint64_t small = rnd() >> sh;           /* below 2^(64-sh) */
+  if (small == 0) small = 1;
+  int fwd = !(strstr(s->name, "_sti0") || (s->name[strlen(s->name) - 1] == 'p'));
+  int sub = !strncmp(s->name, "fsub", 4);
+  if (kind == 0) {
+    /* 2^-16382 - small * 2^-16445: a = smallest normal, b = -den */
+    *a = X((uint16_t)(sg << 15 | 1), 0x8000000000000000ull);
+    bx(b, X((uint16_t)((sg ^ !sub) << 15), small >> 1));
+    return;
+  }
+  if (s->bw == 8) {
+    /* m64 b = 1 - 2^-53 or 1 + 2^-52 times a near 2^-16382 */
+    uint64_t bv = rint_(0, 1) ? 0x3fefffffffffffffull : 0x3ff0000000000001ull;
+    bu(b, bv | (uint64_t)rint_(0, 1) << 63);
+    *a = X((uint16_t)(sg << 15 | 1), 0x8000000000000000ull | (rint_(0, 1) ? 0 : small));
+    if (rint_(0, 1)) *a = X((uint16_t)(sg << 15), ~0ull - small);
+    return;
+  }
+  if (kind == 1) {
+    /* (1 - small 2^-64) * 2^-16382 (1 + tiny) */
+    *a = X((uint16_t)(sg << 15 | 0x3ffe), ~0ull - small);
+    bx(b, X((uint16_t)(rint_(0, 1) << 15 | 1), 0x8000000000000000ull | (rint_(0, 1) ? rnd() >> 60 : 0)));
+    return;
+  }
+  /* division: 2^-16382 (1 + small 2^-71) / (1 + small 2^-63), either operand order */
+  x80 num = X((uint16_t)(sg << 15 | 1), 0x8000000000000000ull | (small >> 8));
+  x80 den = X((uint16_t)(rint_(0, 1) << 15 | 0x3fff), 0x8000000000000000ull | small);
+  int rev = !strncmp(s->name, "fdivr", 5);
+  /* forward fdiv st0i: a / b; fdiv sti0 / p: b / a; fdivr the reverse */
+  if (fwd != rev) { *a = num; bx(b, den); } else { *a = den; bx(b, num); }
+}
+
 static int kindof(const char *n) {
   if (!strncmp(n, "fsqrt", 5)) return 3;
   if (!strncmp(n, "fmul", 4)) return 1;
@@ -343,10 +381,10 @@ static int kindof(const char *n) {
   return 0;
 }
 
-static void prog_pc(int scale) {
+static void prog_pc(int scale, int bnd) {
   FILE *f = stdout;
   cpu_line(f);
-  fprintf(f, "# pc: op cw a b dest sw   (dest: the destination register, m80; sw: fnstsw at once)\n");
+  fprintf(f, "# %s: op cw a b dest sw   (dest: the destination register, m80; sw: fnstsw at once)\n", bnd ? "pcb" : "pc");
   for (size_t i = 0; i < NSTUBS; i++) {
     const struct stub *s = &stubs[i];
     int k = kindof(s->name);
@@ -360,11 +398,19 @@ static void prog_pc(int scale) {
     enum { MAXC = 4096 };
     static x80 as[MAXC]; static uint8_t bs[MAXC][16];
     int nc = 0;
+    if (bnd) {
+      /* pcb: only results just below 2^-16382, which tininess before and
+       * after rounding (at 64 bits or at PC's precision) tell apart */
+      rs = 0x20db000ull + i;
+      if (k != 3 && (s->bw == 10 || s->bw == 8) && !strstr(s->name, "_mi"))
+        for (int c = 0; c < (full ? 60 : 20) * scale; c++) { boundary(s, k, &as[nc], bs[nc]); nc++; }
+      goto run;
+    }
+    int intform = strstr(s->name, "_mi") != NULL;
     int nn = (full ? 30 : 10) * scale, no = (full ? 30 : 10) * scale, nt = (full ? 2 : 1) * scale;
     for (int c = 0; c < nn; c++) { gen(s, k, 0, 0, &as[nc], bs[nc]); nc++; }
     if (k != 3 && !(k == 0 && s->bw != 10 && 0)) for (int c = 0; c < no; c++) { gen(s, k, 1, 0, &as[nc], bs[nc]); nc++; }
     if (k == 3) for (int c = 0; c < 20 * scale; c++) { gen(s, k, 1, 0, &as[nc], bs[nc]); nc++; }
-    int intform = strstr(s->name, "_mi") != NULL;
     for (int t = -16381; t >= -16448; t--)
       for (int c = 0; c < nt; c++) {
         if (k == 3) { gen(s, k, 2, t, &as[nc], bs[nc]); nc++; continue; }
@@ -373,6 +419,7 @@ static void prog_pc(int scale) {
         gen(s, k, 2, t, &as[nc], bs[nc]); nc++;
       }
     if (k == 1 || k == 2) for (int t = -16381; t >= -16448; t -= 3) { gen(s, k, 3, t, &as[nc], bs[nc]); nc++; }
+  run:
     for (int pc = 0; pc <= 3; pc++) {
       if (pc == 1) continue;
       for (int rc = 0; rc < 4; rc++) {
@@ -662,9 +709,10 @@ static int parse_hex(const char *s, uint8_t out[16]) {
 
 int main(int argc, char **argv) {
   install();
-  if (argc < 2) { fprintf(stderr, "usage: x87-obs cpu|run|pc|other|unmasked|c1\n"); return 2; }
+  if (argc < 2) { fprintf(stderr, "usage: x87-obs cpu|run|pc|pcb|other|unmasked|c1\n"); return 2; }
   if (!strcmp(argv[1], "cpu")) { cpu_line(stdout); return 0; }
-  if (!strcmp(argv[1], "pc")) { prog_pc(argc > 2 ? atoi(argv[2]) : 1); return 0; }
+  if (!strcmp(argv[1], "pc")) { prog_pc(argc > 2 ? atoi(argv[2]) : 1, 0); return 0; }
+  if (!strcmp(argv[1], "pcb")) { prog_pc(argc > 2 ? atoi(argv[2]) : 1, 1); return 0; }
   if (!strcmp(argv[1], "other")) { prog_other(); return 0; }
   if (!strcmp(argv[1], "unmasked")) { prog_unmasked(); return 0; }
   if (!strcmp(argv[1], "c1")) { prog_c1(); return 0; }
@@ -681,6 +729,6 @@ int main(int argc, char **argv) {
     report(stdout, s, cw, a, bv, &r);
     return 0;
   }
-  fprintf(stderr, "usage: x87-obs cpu|run <op> <cw> <a> [<b>]|pc [scale]|other|unmasked|c1\n");
+  fprintf(stderr, "usage: x87-obs cpu|run <op> <cw> <a> [<b>]|pc [scale]|pcb [scale]|other|unmasked|c1\n");
   return 2;
 }
