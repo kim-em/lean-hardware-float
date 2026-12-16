@@ -34,6 +34,11 @@
 #     and `import X86Float.Fast.C` call every entry point of `C.Double` and
 #     `C.Single`, and the whole compiled call graph of each call reaches no
 #     rational code at all (there is no fallback);
+#     The binary128 check (tests/lean/X86FloatTest/F128CsimpCheck.lean):
+#     downstream probes under `import AArch64Float` and `import AArch64Float.F128`
+#     call every entry point of `AArch64Float.F128`, each reaches its exact
+#     `@[csimp]` target and no rational code, and the check reports its
+#     negative fixture (tests/lean/X86FloatTest/F128CsimpFixture.lean);
 #  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
 #     every definition that X86Float.Legacy.Frozen shares with the live code,
 #     and every frozen copy of the encoding layer, has its pre-split type and
@@ -123,6 +128,9 @@ lake env lean --run tests/lean/X86FloatTest/Int128CsimpCheck.lean || status=1
 # supported imports reach no rational code
 lake build X86FloatTest.CViewProbeFull X86FloatTest.CViewProbeC X86FloatTest.CViewProbeFastC >/dev/null
 lake env lean --run tests/lean/X86FloatTest/CViewCsimpCheck.lean || status=1
+# compiled callers of the binary128 API reach integer code only
+lake build X86FloatTest.F128ProbeFull X86FloatTest.F128ProbeNarrow X86FloatTest.F128CsimpFixture >/dev/null
+lake env lean --run tests/lean/X86FloatTest/F128CsimpCheck.lean || status=1
 # the compiled A64 implementation runs the integer AHP hook, never the Rat one
 lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1
 # the encoding layer that X86Float.Legacy.Frozen shares with the live code
