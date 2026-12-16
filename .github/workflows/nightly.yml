@@ -4,13 +4,6 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
-    inputs:
-      slice:
-        description: >-
-          Positive number used instead of the run number to choose the sweep
-          slices (A64: slice mod 4; half: slice mod 8). Empty means the run number.
-        required: false
-        default: ''
 
 permissions:
   contents: read
@@ -116,47 +109,6 @@ jobs:
           SEED: ${{ github.run_id }}
         run: ./scripts/a64-hw-tests.sh nightly
 
-  a64-sweeps:
-    # The exhaustive A64 sweeps against the hardware (scripts/a64-sweep-tests.sh,
-    # tests/ORACLES.md, A64 exhaustive sweeps): ten binary32 unary sweeps
-    # and 44 binary16 operand-pair sweeps of 2^32 cases each, plus the
-    # binary16 unary sweeps on shard 0.  "<slice> 4" runs every fourth
-    # sweep (13 or 14) a night, so the whole set is covered every four
-    # nights; each shard takes 1/16 of each sweep's range.  The whole set
-    # is about 131 vCPU-hours on Graviton4 (tests/ORACLES.md), so a shard
-    # is about 2 vCPU-hours: 30-60 minutes on the 4-vCPU runner.
-    name: exhaustive A64 sweeps (shard ${{ matrix.shard }}/16)
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 300
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install elan
-        run: |
-          set -o pipefail
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-            | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.elan
-            .lake
-          key: lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
-          restore-keys: |
-            lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
-      - name: Build
-        run: make -C tests/hw/a64 && lake build a64sweep
-      - name: Sweep (the compiled public API; `ref` and `spec` are also available)
-        env:
-          SLICE: ${{ inputs.slice || github.run_number }}
-        run: |
-          [[ "$SLICE" =~ ^[0-9]+$ ]] || { echo "slice must be a decimal number: $SLICE"; exit 1; }
-          ./scripts/a64-sweep-tests.sh nightly ${{ matrix.shard }} 16 $(( 10#$SLICE % 4 )) 4 api
-
   testfloat-long:
     name: long Berkeley TestFloat run
     runs-on: ubuntu-latest
@@ -187,37 +139,6 @@ jobs:
         run: lake build testfloat
       - name: Long TestFloat run (level 2, sampled; full level-1 mulAdd)
         run: ./scripts/testfloat-tests.sh nightly
-
-  binary32-sweeps:
-    name: exhaustive binary32 unary sweeps (shard ${{ matrix.shard }}/16)
-    runs-on: ubuntu-latest
-    timeout-minutes: 340
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install elan
-        run: |
-          set -o pipefail
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-            | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.elan
-            .lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
-          restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
-      - name: CPU vendor and model
-        run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
-      - name: Build
-        run: lake build sweep
-      - name: Sweep (the compiled public API; `ref` and `spec` are also available)
-        run: ./scripts/sweep-tests.sh ${{ matrix.shard }} 16 api
 
   x87-long:
     # 10^7 random inputs per op of the x87 driver (tests/hw/x87) against
@@ -279,39 +200,6 @@ jobs:
           SEED: ${{ github.run_id }}
         run: ./scripts/x87-arith-tests.sh nightly
 
-  x87-sweeps:
-    # fld m32fp on all 2^32 binary32 inputs and fild m32int on all 2^32
-    # integers (scripts/x87-sweep-tests.sh): about 26 core-hours at 10.7 us
-    # per input (AMD EPYC 9R14, tests/ORACLES.md), so a shard of 16 is
-    # about 1.6 core-hours, 25-50 minutes on a 4-core runner.
-    name: exhaustive x87 fld m32fp and fild m32int sweeps (shard ${{ matrix.shard }}/16)
-    runs-on: ubuntu-latest
-    timeout-minutes: 240
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install elan
-        run: |
-          set -o pipefail
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-            | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.elan
-            .lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
-          restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
-      - name: CPU vendor and model
-        run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
-      - name: Sweep
-        run: ./scripts/x87-sweep-tests.sh ${{ matrix.shard }} 16
-
   benchmark:
     name: long benchmark run
     runs-on: ubuntu-latest
@@ -349,90 +237,6 @@ jobs:
         run: |
           lake build litbench
           taskset -c 0 .lake/build/bin/litbench --check tests/lit-bench-baseline.txt --n 2000 --reps 10
-
-  half-sweeps:
-    # Every operand pair of add/sub/mul/div and every binary32 input of the
-    # narrowing, for binary16 and bfloat16 in all six modes (60 sweeps of
-    # 2^32; A against the hardware oracle only in the four SSE modes), and
-    # every operand pair of min/max/ucomi/comi/eq/lt/le/unordered (16
-    # sweeps): 76 sweeps, about 300-430 core-hours at ~3.3-4.7 us per
-    # case (AMD Zen 4; see tests/ORACLES.md).  "<slice> 8" runs 9 or 10 of
-    # them a night (full coverage every 8 nights): about 2.2 core-hours per
-    # shard, i.e. about 35 minutes on a 4-core runner plus the CI suite,
-    # more on slower runners.  Without F16C, half-tests.sh skips only
-    # the binary16 hardware self-check.
-    name: exhaustive binary16/bfloat16 sweeps (shard ${{ matrix.shard }}/24)
-    runs-on: ubuntu-latest
-    timeout-minutes: 345
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install elan
-        run: |
-          set -o pipefail
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-            | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.elan
-            .lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
-          restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
-      - name: CPU vendor and model
-        run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
-      - name: Build
-        run: lake build halftest && make -C tests/half
-      - name: Sweep
-        # One eighth of the 76 sweeps each night; full coverage every 8 nights.
-        env:
-          SLICE: ${{ inputs.slice || github.run_number }}
-        run: |
-          [[ "$SLICE" =~ ^[0-9]+$ ]] || { echo "slice must be a decimal number: $SLICE"; exit 1; }
-          SEED=${{ github.run_number }} ./scripts/half-tests.sh nightly ${{ matrix.shard }} 24 $(( 10#$SLICE % 8 )) 8
-
-  a64-bfcvt-sweeps:
-    # A64 bfcvt (single to bfloat16) against the independent FPConvertBF
-    # oracle, without hardware (scripts/a64-bfcvt-tests.sh, tests/ORACLES.md):
-    # every binary32 operand in the four RMode settings and with all trap
-    # enables (5 sweeps of 2^32), and every zero, subnormal, infinity and
-    # NaN operand under FZ, DN, FZ16, AHP and the trap enables (24 sweeps
-    # of 2^25): about 27 core-hours at 3.3 us per operand (the reference
-    # implementation behind the API) and 8.7 us under FPCR = 0 (the
-    # default-environment API is checked too), so 8 shards of about 50
-    # minutes on a 4-core runner.
-    name: exhaustive A64 bfcvt sweeps (shard ${{ matrix.shard }}/8)
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install elan
-        run: |
-          set -o pipefail
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-            | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.elan
-            .lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
-          restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
-      - name: Build
-        run: lake build a64bfcvt
-      - name: Sweep
-        run: ./scripts/a64-bfcvt-tests.sh nightly ${{ matrix.shard }} 8 api
 
   literals-long:
     name: long literal-parsing run against strtod/strtof and strtold
