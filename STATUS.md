@@ -2,12 +2,15 @@
 
 ## Toolchain
 
-`leanprover/lean4:v4.37.0-rc2`
+`leanprover/lean4:v4.37.0`
 
 Proofs use `lia`, not `omega` (PR #34).
 
-The build, `lake test`, the audit and the literal tests also pass on Lean
-v4.36.0, the current stable release (CI job `build (stable)` on 5369407).
+v4.37.0 is also the current stable release, so the pinned build is the
+stable build. Checked locally at the bump (PR #67): `lake build`, `lake
+test` (30,662,536 checks, 0 failures), `scripts/audit.sh` and
+`scripts/consumer-tests.sh`. Before the bump, the library also passed on
+the then-stable v4.36.0 (CI job `build (stable)` on 5369407).
 
 ## Milestones merged
 
@@ -630,9 +633,8 @@ Non-module files may import it as before.
 
   CI re-checks these proofs on every push and PR: the `consumers` job of
   `ci.yml` runs `scripts/consumer-tests.sh`. It clones lean-verified-asm
-  at the commit in `tests/consumers/pins.txt` (110bf0d, its `main` after
-  5f42cf0, the first to pin this library as `hardwarefloat`), checks that
-  it pins Kraken at e250fa0 and uses our toolchain, points its
+  at the commit in `tests/consumers/pins.txt`, checks that it pins
+  Kraken at the commit listed there and uses our toolchain, points its
   `hardwarefloat` at the checkout under test as a path dependency, builds
   `X86Asm.Feasibility.Float`, and runs `tests/consumers/LvaFloat.lean`,
   which checks that the four theorems exist and depend only on `propext`,
