@@ -33,8 +33,9 @@ away and recomputed there too, so the architecture's own NaN is returned.
 release candidate and stable release. This is the common toolchain of
 `lean-c-frontend`, `lean-verified-asm`, `lean-verified-c-compiler` and Kraken
 (the `integration` branch of `kim-em/kraken`), and the five are bumped
-together (PLAN.md, *Toolchains*). The bumps are kept current by an AI agent,
-see [kim-em/toolchain-bumps](https://github.com/kim-em/toolchain-bumps). Sharing the
+together. PLAN.md, *Toolchains*, describes that lockstep policy; the
+toolchain and Kraken branch it names are the ones in force when it was
+written, and `lean-toolchain` is authoritative for the current pin. Sharing the
 toolchain does not make this revision a drop-in upgrade for them. Their
 current pins predate milestone 19, and code that uses the removed
 `X86Float` aliases of core names, such as `X86Float.Format` or
