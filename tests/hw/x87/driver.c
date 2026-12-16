@@ -49,6 +49,20 @@
  *   bin2 <op2> <cw> <count>
  *       The binary form of <op2> (see bin2 below).  A malformed command
  *       or a short input stream ends the driver with status 1.
+ *   bin3 <op3> <count>
+ *       (milestone 20d) The stubs x87x_<op3> of exec.S under any control
+ *       word and a preset status word, unmasked exceptions included (see
+ *       bin3 below).  A malformed command or a short input stream ends the
+ *       driver with status 1.
+ *   exec <op3> <cw> <preset> <a> [<b>]
+ *       The text form of one bin3 record, for replaying a mismatch: a is
+ *       the m80fp ST(0) operand (0 for the loads), b the second operand in
+ *       its width.  Output:
+ *       "X <R6> <R7> <mem> <sw> <fsw> <ftw> <status> <rflags>"
+ *       (the fields of the bin3 output record, in hex; mem "-" when the op
+ *       has no memory destination).
+ *   ops3
+ *       Output: "O <op3> <op3> ..." listing every milestone 20d op.
  *   sweep <op> <cw> <start> <count>
  *       Run <op> (an op with an operand of at most 64 bits) on every
  *       operand a in [start, start + count) and write, for each, a 16-byte
@@ -59,6 +73,7 @@
  * Unknown ops produce "E unknown-op <op>", malformed lines "E bad-args <op>".
  * The caller's control word and MXCSR are restored by every stub.
  */
+#define _GNU_SOURCE
 #include <cpuid.h>
 #include <fenv.h>
 #include <math.h>
@@ -67,6 +82,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <signal.h>
+#include <ucontext.h>
+#include <unistd.h>
 
 typedef void (*stub_t)(const void *, void *, uint32_t, uint16_t *);
 
@@ -389,6 +407,182 @@ static int bin2(const struct entry2 *e, int late, uint32_t cw, uint64_t count) {
   return 1;
 }
 
+/* ---- Milestone 20d: exec.S under any control word (bin3, exec) ----------
+ *
+ * Unmasked exceptions.  An unmasked exception that an instruction raises is
+ * pending after it and is delivered as SIGFPE at the next waiting
+ * instruction: the stub's fwait, after it has stored the status word
+ * (fnstsw), RFLAGS and its fxsave image, none of which wait.  The SIGFPE
+ * handler (SA_SIGINFO) checks that the fault is at the stub's fwait (the
+ * opcode byte at RIP is 0x9B, and a stub is running), copies the x87 state
+ * of the signal context (uc_mcontext.fpregs, the fxsave layout), and
+ * returns to the instruction after the fwait: the stub's non-waiting
+ * fninit, which discards the pending exception.  A fault anywhere else
+ * ends the driver with status 3.  So a case without a fault costs no
+ * signal, and no sigsetjmp.
+ *
+ * The record's x87 state is the signal context's when a fault was
+ * delivered, else the stub's own fxsave image; with a fault the two must
+ * agree (status word, abridged tag word, the eight registers), else
+ * status bit 1 is set. */
+
+/* name, width of b at in+16 (10 for the register forms, 0 if none), width
+ * of the memory destination (0 if none). */
+#define ARITH3(X, n)                                                          \
+  X(f##n##_st0i, 10, 0) X(f##n##_sti0, 10, 0) X(f##n##p, 10, 0)               \
+  X(f##n##_m32, 4, 0) X(f##n##_m64, 8, 0) X(fi##n##_m16, 2, 0) X(fi##n##_m32, 4, 0)
+#define STUBS3(X)                                                             \
+  ARITH3(X, add) ARITH3(X, mul) ARITH3(X, sub) ARITH3(X, subr)                \
+  ARITH3(X, div) ARITH3(X, divr)                                              \
+  X(fsqrt, 0, 0) X(fchs, 0, 0) X(fabs, 0, 0) X(fxam, 0, 0) X(ftst, 0, 0)      \
+  X(fcom_st1, 10, 0) X(fcomp_st1, 10, 0) X(fcompp, 10, 0)                     \
+  X(fcom_m32, 4, 0) X(fcom_m64, 8, 0) X(fcomp_m32, 4, 0) X(fcomp_m64, 8, 0)   \
+  X(fucom_st1, 10, 0) X(fucomp_st1, 10, 0) X(fucompp, 10, 0)                  \
+  X(fcomi, 10, 0) X(fcomip, 10, 0) X(fucomi, 10, 0) X(fucomip, 10, 0)         \
+  X(fld32, 4, 0) X(fld64, 8, 0) X(fild16, 2, 0) X(fild32, 4, 0) X(fild64, 8, 0) \
+  X(fst32, 0, 4) X(fstp32, 0, 4) X(fst64, 0, 8) X(fstp64, 0, 8)               \
+  X(fist16, 0, 2) X(fist32, 0, 4) X(fistp16, 0, 2) X(fistp32, 0, 4)           \
+  X(fistp64, 0, 8) X(fisttp16, 0, 2) X(fisttp32, 0, 4) X(fisttp64, 0, 8)
+
+#define DECL3(n, b, d) extern void x87x_##n(const void *, void *, uint32_t, uint16_t *);
+STUBS3(DECL3)
+struct entry3 { const char *name; stub_t fn; int bw, dw; };
+#define ENT3(n, b, d) { #n, x87x_##n, b, d },
+static const struct entry3 table3[] = { STUBS3(ENT3) };
+#define NTABLE3 (sizeof table3 / sizeof table3[0])
+
+static const struct entry3 *find3(const char *name) {
+  for (size_t i = 0; i < NTABLE3; i++) if (strcmp(table3[i].name, name) == 0) return &table3[i];
+  return NULL;
+}
+
+static volatile sig_atomic_t in_stub3, fault3;
+static uint8_t ctx3[512];
+
+static void on_fpe3(int sig, siginfo_t *si, void *ucv) {
+  (void)sig; (void)si;
+  ucontext_t *uc = ucv;
+  const uint8_t *rip = (const uint8_t *)uc->uc_mcontext.gregs[REG_RIP];
+  if (!in_stub3 || *rip != 0x9b) {
+    static const char msg[] = "x87-hw: SIGFPE outside a stub's fwait\n";
+    if (write(2, msg, sizeof msg - 1) < 0) {}
+    _exit(3);
+  }
+  memcpy(ctx3, uc->uc_mcontext.fpregs, 512);
+  fault3 = 1;
+  uc->uc_mcontext.gregs[REG_RIP] += 1;   /* past the fwait, to fninit */
+}
+
+static void install3(void) {
+  static int done;
+  if (done) return;
+  struct sigaction sa;
+  memset(&sa, 0, sizeof sa);
+  sa.sa_sigaction = on_fpe3;
+  sa.sa_flags = SA_SIGINFO;
+  sigemptyset(&sa.sa_mask);
+  sigaction(SIGFPE, &sa, NULL);
+  done = 1;
+}
+
+/* The memory destination's sentinel: a signalling NaN of its width for
+ * m32/m64 (m32 0x7F8A5A5A, m64 0x7FF5A5A5A5A5A5A5, also for the integer
+ * stores of those widths), 0x5A5A for m16. */
+static void memsent3(uint8_t *m, int w) {
+  if (w == 2) { m[0] = 0x5a; m[1] = 0x5a; }
+  else if (w == 4) { uint32_t v = 0x7f8a5a5au; memcpy(m, &v, 4); }
+  else if (w == 8) { uint64_t v = 0x7ff5a5a5a5a5a5a5ull; memcpy(m, &v, 8); }
+}
+
+/* One case: in (64 bytes: a at 0, b at 16, preset at 32), cw; writes the
+ * 64-byte output record o: R6 at 0, R7 at 16 (10 bytes each), the memory
+ * destination at 32 (its width), the status word at once after the
+ * instruction (fnstsw) at 42, the status word of the x87 state at 44, the
+ * abridged tag word at 46, a status byte at 47 (bit 0: SIGFPE delivered at
+ * the fwait; bit 1: the signal context's state differs from the stub's
+ * fxsave image; bit 7: the operands did not fit, nothing was run), RFLAGS
+ * & 0xFFF at 48 (uint16). */
+static void run3(const struct entry3 *e, const uint8_t *rec, uint32_t cw, uint8_t *o) {
+  static uint8_t in[64] __attribute__((aligned(64)));
+  static uint8_t out[1024] __attribute__((aligned(64)));
+  memset(o, 0, 64);
+  memcpy(in, rec, 48);
+  uint16_t preset; memcpy(&preset, in + 32, 2);
+  if (!fits(in, 10) || !fits(in + 16, e->bw) || (preset & 0x3800)) { o[47] = 0x80; return; }
+  memset(out, 0, 32);
+  memsent3(out, e->dw);
+  static volatile uint16_t sw;
+  sw = 0xeeee;
+  fault3 = 0;
+  in_stub3 = 1;
+  e->fn(in, out, cw, (uint16_t *)&sw);
+  in_stub3 = 0;
+  const uint8_t *img = fault3 ? ctx3 : out + 32;
+  int differ = 0;
+  if (fault3) {
+    if (memcmp(out + 32 + 2, ctx3 + 2, 2) || out[32 + 4] != ctx3[4]) differ = 1;
+    for (int i = 0; i < 8; i++) if (memcmp(out + 32 + 32 + 16 * i, ctx3 + 32 + 16 * i, 10)) differ = 1;
+  }
+  uint16_t fsw; memcpy(&fsw, img + 2, 2);
+  int top = (fsw >> 11) & 7;
+  /* physical register k is ST((k - TOP) & 7), at 32 + 16 i in the image */
+  memcpy(o, img + 32 + 16 * ((6 - top) & 7), 10);
+  memcpy(o + 16, img + 32 + 16 * ((7 - top) & 7), 10);
+  memcpy(o + 32, out, (size_t)e->dw);
+  uint16_t s = sw; memcpy(o + 42, &s, 2);
+  memcpy(o + 44, &fsw, 2);
+  o[46] = img[4];
+  o[47] = (uint8_t)((fault3 ? 1 : 0) | (differ ? 2 : 0));
+  uint64_t f; memcpy(&f, out + 16, 8);
+  uint16_t f16 = (uint16_t)(f & 0xfff); memcpy(o + 48, &f16, 2);
+}
+
+/* bin3 <op3> <count>: then count 48-byte records on stdin (a at 0, b at 16,
+ * each little-endian in its memory format and zero beyond its width; the
+ * preset status word at 32 and the control word at 34, uint16; zero
+ * beyond); writes count 64-byte output records (run3). */
+static int bin3(const struct entry3 *e, uint64_t count) {
+  static uint8_t ibuf[48 * 1024], obuf[64 * 1024];
+  install3();
+  while (count > 0) {
+    size_t n = count < 1024 ? (size_t)count : 1024;
+    if (fread(ibuf, 48, n, stdin) != n) return 0;
+    for (size_t i = 0; i < n; i++) {
+      uint16_t cw; memcpy(&cw, ibuf + 48 * i + 34, 2);
+      uint8_t rec[48];
+      memcpy(rec, ibuf + 48 * i, 48);
+      memset(rec + 34, 0, 14);
+      run3(e, rec, cw, obuf + 64 * i);
+    }
+    fwrite(obuf, 64, n, stdout);
+    count -= n;
+  }
+  fflush(stdout);
+  return 1;
+}
+
+/* exec <op3> <cw> <preset> <a> [<b>] */
+static void exec3(const struct entry3 *e, char args[4][64], int nargs) {
+  uint8_t cwv[16], pv[16], av[16], bv[16];
+  memset(bv, 0, 16);
+  if (nargs < 3 || nargs > 4 || !parse_hex(args[0], cwv) || !fits(cwv, 2) || !parse_hex(args[1], pv) ||
+      !fits(pv, 2) || !parse_hex(args[2], av) || (nargs == 4 && !parse_hex(args[3], bv))) {
+    printf("E bad-args %s\n", e->name); return;
+  }
+  uint8_t rec[48], o[64];
+  memset(rec, 0, 48);
+  memcpy(rec, av, 16); memcpy(rec + 16, bv, 16); memcpy(rec + 32, pv, 2);
+  install3();
+  run3(e, rec, (uint32_t)cwv[0] | ((uint32_t)cwv[1] << 8), o);
+  if (o[47] & 0x80) { printf("E bad-args %s\n", e->name); return; }
+  uint16_t sw, fsw, rf;
+  memcpy(&sw, o + 42, 2); memcpy(&fsw, o + 44, 2); memcpy(&rf, o + 48, 2);
+  printf("X ");
+  print_hex(o, 10); printf(" "); print_hex(o + 16, 10); printf(" ");
+  if (e->dw) print_hex(o + 32, e->dw); else printf("-");
+  printf(" %x %x %x %x %x\n", sw, fsw, o[46], o[47], rf);
+}
+
 static void sweep(const struct entry *e, stub_t fn, uint32_t cw, uint64_t start, uint64_t count) {
   static unsigned char buf[16 * 4096];
   size_t k = 0;
@@ -436,6 +630,33 @@ int main(void) {
       memcpy(&count, ct, 8);
       if (!bin2(e, late, cw, count)) return 1;
       continue;
+    }
+    if (strcmp(op, "bin3") == 0) {
+      uint8_t ct[16];
+      const struct entry3 *e = n == 3 ? find3(cws) : NULL;
+      if (!e || !parse_hex(as, ct) || !fits(ct, 8)) { printf("E bad-args bin3\n"); fflush(stdout); return 1; }
+      uint64_t count;
+      memcpy(&count, ct, 8);
+      if (!bin3(e, count)) return 1;
+      continue;
+    }
+    if (strcmp(op, "exec") == 0) {
+      const struct entry3 *e = n >= 2 ? find3(cws) : NULL;
+      if (!e) { printf("E unknown-op %s\n", n >= 2 ? cws : ""); fflush(stdout); continue; }
+      char args[4][64];
+      int nargs = n - 2;
+      if (nargs > 0) strcpy(args[0], as);
+      if (nargs > 1) strcpy(args[1], ss);
+      if (nargs > 2) strcpy(args[2], cs);
+      if (nargs > 3) strcpy(args[3], xs);
+      exec3(e, args, nargs);
+      fflush(stdout);
+      continue;
+    }
+    if (strcmp(op, "ops3") == 0) {
+      printf("O");
+      for (size_t i = 0; i < NTABLE3; i++) printf(" %s", table3[i].name);
+      printf("\n"); fflush(stdout); continue;
     }
     if (strcmp(op, "ops2") == 0) {
       printf("O");
