@@ -3027,9 +3027,16 @@ owner (note-3c, item 5).
 clears the six sticky flags, `ES` and `B`. The SDM leaves `C0`–`C3`
 undefined after `fnclex`, and the model keeps them.
 
-Not covered: `fma`, which has no x87 instruction; `frndint`, `fld m80fp`
-and `fstp m80fp`, which have no `exec…`; and `fldcw`, which is
-`Env.fldcw` of §26.
+**`fld m80fp` and `fstp m80fp`** (`execFld80`, `execFstp80`) copy the 80
+bits unchanged, raise nothing and clear `C1`; `fstp` pops. They raise no
+exception, so every mask gives the masked outcome. On both machines all
+700 lines of `unmasked.txt` for these two instructions are copies with
+nothing raised, `C1 = 0` and no fault, under every control word, for
+signalling NaNs, denormals and pseudo-denormals alike (note-3b: "fld m80
+… raise no DE").
+
+Not covered: `fma`, which has no x87 instruction; `frndint`, which is
+out of scope (PLAN); and `fldcw`, which is `Env.fldcw` of §26.
 
 ### Theory — `X86Float/X87/TheoryExec.lean`
 
@@ -3046,16 +3053,17 @@ and `fstp m80fp`, which have no `exec…`; and `fldcw`, which is
 | `round_noOverflow`, `round_noUnderflow`, `isTiny_false_of_ge`, `rebias_flags` | If the rebiased value lies in `[2^−16382, 2^16383)` in magnitude, its rounding at any precision control raises neither overflow nor underflow. The value written is then normal, with an exponent in the extended range. |
 | `le_abs_of_overflow`, `abs_lt_of_tiny` | An overflow at precision control means `|q| ≥ 2^16383`, and a tiny result means `|q| < 2^−16382`. |
 | `arithExact_range` | A nonzero exact result of the six operations on finite x87 operands has magnitude in `[2^−32890, 2^32829)`. Every finite operand is an integer multiple of `2^−16445` below `2^16384` (`decode_int`). |
-| `arithExact_rebias_overflow`, `arithExact_rebias_underflow` | **The rebias constant is enough.** For every exact result that overflows at the precision control, the value times 2^−24576 rounds with neither overflow nor underflow. The same holds for every tiny exact result (`pcTiny`, the test `execArith` uses) times 2^24576. |
+| `arithExact_rebias_overflow`, `arithExact_rebias_underflow`, `arithPC_overflow`, `arithExact_of_overflow`, `execArith_rebias_overflow` | **The rebias constant is enough.** For every exact result that overflows at the precision control, the value times 2^−24576 rounds with neither overflow nor underflow. The same holds for every tiny exact result (`pcTiny`, the test `execArith` uses) times 2^24576. |
+| `execFld80_eq`, `execFstp80_eq` | In the domain, the 80-bit load and store write their operand, raise nothing, clear `C1` and pop as the form says. |
 | `Env.ready?_of_inScope`, `Env.ready?_of_pending`, `Env.ready?_of_reserved`, `Env.fnclex_not_pending`, `Env.fnstsw_eq` | The domain, and `fnclex` clearing a pending fault. |
 
-`arithExact_rebias_overflow` assumes that `round` at `⟨15, p⟩` overflows
-on the exact result. `execArith` instead tests the overflow flag of the
-operation (`arithPC`). On the finite branch the two flags are the same by
-definition: at single and double the branch rounds with `pcRoundBits`,
-and `pcRoundBits_flags` says these are `round`'s flags. At extended the
-branch is §25's operation. No theorem states this, for either case. The
-observations check the rebiased results: 160 + 168 per precision
+`arithPC_overflow` says that on the finite branch the overflow flag
+`execArith` tests is the overflow of `round` at `⟨15, p⟩`, at every
+precision control. `arithExact_of_overflow` says the flag is set only on
+that branch. Together they give `execArith_rebias_overflow`: whenever
+`execArith` takes the rebias path for an overflow, the exact result
+exists and the rebiased rounding raises neither overflow nor underflow.
+The observations check the rebiased results: 160 + 168 per precision
 control in `c1.txt`, and 29/29/70 and 51/51/93 in `unmasked.txt`.
 
 ### Tests
@@ -3068,5 +3076,5 @@ control in `c1.txt`, and 29/29/70 and 51/51/93 in `unmasked.txt`.
   machines, 183,256 cases in all, and checks each against `exec…`. It
   checks the destination register or memory with its sentinel, the
   status word apart from `TOP`, the fault against `ES`, the pop, and
-  `RFLAGS` for `fcomi`. `frndint`, `fld m80fp` and `fstp m80fp` are
-  skipped (2,720 lines).
+  `RFLAGS` for `fcomi`. Only `frndint`, out of scope, is skipped
+  (1,320 lines).

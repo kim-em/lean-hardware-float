@@ -41,7 +41,9 @@ open IEEEFloat
   normal range the rebiased rounding raises neither overflow nor
   underflow; `arithExact_rebias_overflow` and `arithExact_rebias_underflow`
   show that every exact result that overflows, or is tiny, lands in that
-  range after the scaling (through `arithExact_range`).
+  range after the scaling (through `arithExact_range`), and
+  `execArith_rebias_overflow` states it from the flag `execArith` tests
+  (`arithPC_overflow`, `arithExact_of_overflow`).
 -/
 
 namespace X86Float
@@ -820,6 +822,29 @@ theorem abs_lt_of_tiny (pc : Precision) (rm : RoundingMode) {q : Rat}
   rw [isTiny_false_of_ge rm h.1 (by rw [Precision.emin_eq]; exact Rat.not_lt.mp hn)] at h
   cases h.2
 
+/-! ## `fld m80fp` and `fstp m80fp` -/
+
+/-- `fld m80fp` copies its operand under every control word in the domain:
+written, nothing raised, `C1` cleared, `ES` and `B` unchanged. -/
+theorem execFld80_eq {env : Env} {pc : Precision} (h : env.ready? = some pc) (x : F80) :
+    execFld80 env x = some ⟨some x, { env.sw with c1 := false }, true⟩ := by
+  unfold execFld80 execSimple; rw [h]
+  simp only [Option.map_some, Option.some.injEq]
+  have hu : unmaskedOf env.cw {} = {} := by unfold unmaskedOf; simp
+  have hf : env.sw.flags ||| ({} : Flags) = env.sw.flags := by
+    rcases env.sw.flags with ⟨_, _, _, _, _, _⟩; simp [HOr.hOr, OrOp.or]
+  unfold resolve SW.raise; simp [hu, hf, anyFlag_empty]
+
+/-- `fstp m80fp` likewise stores its operand and pops. -/
+theorem execFstp80_eq {env : Env} {pc : Precision} (h : env.ready? = some pc) (x : F80) :
+    execFstp80 env x = some ⟨some x, { env.sw with c1 := false }, true⟩ := by
+  unfold execFstp80 execSimple; rw [h]
+  simp only [Option.map_some, Option.some.injEq]
+  have hu : unmaskedOf env.cw {} = {} := by unfold unmaskedOf; simp
+  have hf : env.sw.flags ||| ({} : Flags) = env.sw.flags := by
+    rcases env.sw.flags with ⟨_, _, _, _, _, _⟩; simp [HOr.hOr, OrOp.or]
+  unfold resolve SW.raise; simp [hu, hf, anyFlag_empty]
+
 section RebiasRange
 open Grid
 
@@ -1029,6 +1054,276 @@ theorem arithExact_rebias_underflow {op : ArithOp} {dst src : Operand} {q : Rat}
     have := Rat.mul_lt_mul_of_pos_right hhi hP
     rw [← Rat.zpow_add (by decide)] at this
     exact Std.lt_of_lt_of_le this (pow_le_pow_iff.mpr (by decide))
+
+
+/-! ### The overflow test of `execArith`
+
+On the finite branch the overflow flag of `arithPC` is that of `round` at
+`⟨15, p⟩`, at every precision control, and the flag is only ever set on the
+finite branch. -/
+
+theorem propagate2_none {a b : Bits fmt} (ha : a.isNaN = false) (hb : b.isNaN = false) :
+    X87.propagate [a, b] = none := by
+  simp [X87.propagate, List.filter, ha, hb]
+
+theorem denormalFlag_overflow (l : List (Bits fmt)) : (x87Policy.denormalFlag fmt l).overflow = false := by
+  unfold Policy.denormalFlag; cases x87Policy.denormalOperand <;> rfl
+
+theorem markDE_overflow (m : Bool) (ops : List (Bits fmt)) (fl : Flags) :
+    (markDE m ops fl).overflow = fl.overflow := by
+  unfold markDE; split <;> rfl
+
+theorem pcFinite_overflow (pc : Precision) (rm : RoundingMode) (q : Rat) (zs : Bool) :
+    (pcFinite pc rm q zs).2.overflow = (round pc.fmt rm q).2.overflow := by
+  unfold pcFinite; split
+  · rename_i h; subst h; rw [round_zero]
+  · rfl
+
+theorem addBitsPC_overflow (pc : Precision) (rm : RoundingMode) {a b : Bits fmt}
+    (ha : (decode a).isFinite = true) (hb : (decode b).isFinite = true) :
+    (addBitsPC pc rm a b).2.overflow = (round pc.fmt rm ((decode a).rat + (decode b).rat)).2.overflow := by
+  have hna : a.isNaN = false := Bits.isNaN_eq_false_of_isFinite ha
+  have hnb : b.isNaN = false := Bits.isNaN_eq_false_of_isFinite hb
+  generalize hA : decode a = A at ha
+  generalize hB : decode b = B at hb
+  cases A with
+  | inf _ => cases ha
+  | nan _ _ => cases ha
+  | finite s be m =>
+  cases B with
+  | inf _ => cases hb
+  | nan _ _ => cases hb
+  | finite t be' m' =>
+  have hfl : x87Policy.flushInput fmt = none := rfl
+  have hn2 : x87Policy.nan.nan2 a b = none := propagate2_none hna hnb
+  rw [← hA, ← hB]
+  cases pc
+  all_goals
+    simp only [addBitsPC, addBitsP, IEEEFloat.Spec.add, Policy.unpack2, hfl, hn2, hA, hB, Flags.or_overflow,
+      denormalFlag_overflow, Bool.or_false]
+  · exact pcFinite_overflow _ _ _ _
+  · exact pcFinite_overflow _ _ _ _
+  · rw [← pcFinite_extended]; exact pcFinite_overflow _ _ _ _
+
+theorem subBitsPC_overflow (pc : Precision) (rm : RoundingMode) {a b : Bits fmt}
+    (ha : (decode a).isFinite = true) (hb : (decode b).isFinite = true) :
+    (subBitsPC pc rm a b).2.overflow = (round pc.fmt rm ((decode a).rat - (decode b).rat)).2.overflow := by
+  have hna : a.isNaN = false := Bits.isNaN_eq_false_of_isFinite ha
+  have hnb : b.isNaN = false := Bits.isNaN_eq_false_of_isFinite hb
+  generalize hA : decode a = A at ha
+  generalize hB : decode b = B at hb
+  cases A with
+  | inf _ => cases ha
+  | nan _ _ => cases ha
+  | finite s be m =>
+  cases B with
+  | inf _ => cases hb
+  | nan _ _ => cases hb
+  | finite t be' m' =>
+  have hfl : x87Policy.flushInput fmt = none := rfl
+  have hn2 : x87Policy.nan.nan2 a b = none := propagate2_none hna hnb
+  rw [← hA, ← hB]
+  cases pc
+  all_goals
+    simp only [subBitsPC, subBitsP, IEEEFloat.Spec.sub, Policy.unpack2, hfl, hn2, hA, hB, Flags.or_overflow,
+      denormalFlag_overflow, Bool.or_false]
+  · exact pcFinite_overflow _ _ _ _
+  · exact pcFinite_overflow _ _ _ _
+  · rw [← pcFinite_extended]; exact pcFinite_overflow _ _ _ _
+
+theorem mulBitsPC_overflow (pc : Precision) (rm : RoundingMode) {a b : Bits fmt}
+    (ha : (decode a).isFinite = true) (hb : (decode b).isFinite = true) :
+    (mulBitsPC pc rm a b).2.overflow = (round pc.fmt rm ((decode a).rat * (decode b).rat)).2.overflow := by
+  have hna : a.isNaN = false := Bits.isNaN_eq_false_of_isFinite ha
+  have hnb : b.isNaN = false := Bits.isNaN_eq_false_of_isFinite hb
+  generalize hA : decode a = A at ha
+  generalize hB : decode b = B at hb
+  cases A with
+  | inf _ => cases ha
+  | nan _ _ => cases ha
+  | finite s be m =>
+  cases B with
+  | inf _ => cases hb
+  | nan _ _ => cases hb
+  | finite t be' m' =>
+  have hfl : x87Policy.flushInput fmt = none := rfl
+  have hn2 : x87Policy.nan.nan2 a b = none := propagate2_none hna hnb
+  rw [← hA, ← hB]
+  cases pc
+  all_goals
+    simp only [mulBitsPC, mulBitsP, IEEEFloat.Spec.mul, Policy.unpack2, hfl, hn2, hA, hB, Flags.or_overflow,
+      denormalFlag_overflow, Bool.or_false]
+  · exact pcFinite_overflow _ _ _ _
+  · exact pcFinite_overflow _ _ _ _
+  · rw [← pcFinite_extended]; exact pcFinite_overflow _ _ _ _
+
+theorem divBitsPC_overflow (pc : Precision) (rm : RoundingMode) {a b : Bits fmt}
+    (ha : (decode a).isFinite = true) (hb : (decode b).isFinite = true) (hb0 : (decode b).isZero = false) :
+    (divBitsPC pc rm a b).2.overflow = (round pc.fmt rm ((decode a).rat / (decode b).rat)).2.overflow := by
+  have hna : a.isNaN = false := Bits.isNaN_eq_false_of_isFinite ha
+  have hnb : b.isNaN = false := Bits.isNaN_eq_false_of_isFinite hb
+  generalize hA : decode a = A at ha
+  generalize hB : decode b = B at hb hb0
+  cases A with
+  | inf _ => cases ha
+  | nan _ _ => cases ha
+  | finite s be m =>
+  cases B with
+  | inf _ => cases hb
+  | nan _ _ => cases hb
+  | finite t be' m' =>
+  have hfl : x87Policy.flushInput fmt = none := rfl
+  have hn2 : x87Policy.nan.nan2 a b = none := propagate2_none hna hnb
+  rw [← hA, ← hB]
+  cases pc
+  all_goals
+    simp only [divBitsPC, divBitsP, IEEEFloat.Spec.div, Policy.unpack2, hfl, hn2, hA, hB, hb0, Flags.or_overflow,
+      denormalFlag_overflow, Bool.or_false, Bool.false_eq_true, ite_false]
+  · exact pcFinite_overflow _ _ _ _
+  · exact pcFinite_overflow _ _ _ _
+  · rw [← pcFinite_extended]; exact pcFinite_overflow _ _ _ _
+
+/-- **The overflow flag `execArith` tests is `round`'s**: on the finite
+branch (`arithExact = some q`) the overflow flag of `arithPC` is that of
+`round pc.fmt rm q`, at every precision control. -/
+theorem arithPC_overflow {op : ArithOp} {dst src : Operand} {q : Rat} (pc : Precision)
+    (rm : RoundingMode) (h : arithExact op dst src = some q) :
+    (arithPC op pc rm dst src).2.flags.overflow = (round pc.fmt rm q).2.overflow := by
+  unfold arithExact at h
+  rcases dst with _ | ⟨a, da⟩ <;> rcases src with _ | ⟨b, db⟩ <;> simp only [reduceCtorEq] at h
+  split at h
+  case isFalse => cases h
+  rename_i hfin
+  simp only [Bool.and_eq_true] at hfin
+  obtain ⟨ha, hb⟩ := hfin
+  cases op <;>
+    simp only [arithPC, addPC, subPC, mulPC, divPC, arith2, markDE_overflow] <;>
+    simp only [Option.some.injEq] at h
+  · rw [← h]; exact addBitsPC_overflow pc rm ha hb
+  · rw [← h]; exact subBitsPC_overflow pc rm ha hb
+  · rw [← h]; exact subBitsPC_overflow pc rm hb ha
+  · rw [← h]; exact mulBitsPC_overflow pc rm ha hb
+  all_goals
+    split at h
+    · cases h
+    rename_i hz
+    simp only [Option.some.injEq] at h
+  · rw [← h]; exact divBitsPC_overflow pc rm ha hb (by simpa using hz)
+  · rw [← h]; exact divBitsPC_overflow pc rm hb ha (by simpa using hz)
+
+theorem propagate_overflow (l : List (Bits fmt)) (r : Bits fmt × Flags) (h : X87.propagate l = some r) :
+    r.2.overflow = false := by
+  unfold X87.propagate at h
+  split at h
+  · cases h
+  · simp only [Option.some.injEq] at h; subst h; rfl
+
+theorem invalid_overflow : (x87Policy.invalid fmt).2.overflow = false := rfl
+
+theorem propagate2_eq_none {a b : Bits fmt} (h : X87.propagate [a, b] = none) :
+    (decode a).isNaN = false ∧ (decode b).isNaN = false := by
+  unfold X87.propagate at h
+  split at h
+  · rename_i hf
+    have ha : a ∉ [a, b].filter Bits.isNaN := by rw [hf]; simp
+    have hb : b ∉ [a, b].filter Bits.isNaN := by rw [hf]; simp
+    simp only [List.mem_filter, List.mem_cons, true_or, or_true, true_and, Bool.not_eq_true] at ha hb
+    exact ⟨ha, hb⟩
+  · cases h
+
+theorem addBitsPC_finite_of_overflow (pc : Precision) (rm : RoundingMode) {a b : Bits fmt}
+    (h : (addBitsPC pc rm a b).2.overflow = true) :
+    (decode a).isFinite = true ∧ (decode b).isFinite = true := by
+  have hfl : x87Policy.flushInput fmt = none := rfl
+  revert h
+  cases pc
+  all_goals
+    simp only [addBitsPC, addBitsP, IEEEFloat.Spec.add, Policy.unpack2, hfl]
+    cases hn : x87Policy.nan.nan2 a b with
+    | some r => intro h; simp only at h; rw [propagate_overflow _ r hn] at h; cases h
+    | none =>
+      obtain ⟨hna, hnb⟩ := propagate2_eq_none hn
+      simp only
+      revert hna hnb
+      cases decode a <;> cases decode b <;>
+        simp [Value.isFinite, Value.isNaN, Flags.or_overflow, denormalFlag_overflow] <;> split <;> rfl
+
+theorem subBitsPC_finite_of_overflow (pc : Precision) (rm : RoundingMode) {a b : Bits fmt}
+    (h : (subBitsPC pc rm a b).2.overflow = true) :
+    (decode a).isFinite = true ∧ (decode b).isFinite = true := by
+  have hfl : x87Policy.flushInput fmt = none := rfl
+  revert h
+  cases pc
+  all_goals
+    simp only [subBitsPC, subBitsP, IEEEFloat.Spec.sub, Policy.unpack2, hfl]
+    cases hn : x87Policy.nan.nan2 a b with
+    | some r => intro h; simp only at h; rw [propagate_overflow _ r hn] at h; cases h
+    | none =>
+      obtain ⟨hna, hnb⟩ := propagate2_eq_none hn
+      simp only
+      revert hna hnb
+      cases decode a <;> cases decode b <;>
+        simp [Value.isFinite, Value.isNaN, Flags.or_overflow, denormalFlag_overflow] <;> split <;> rfl
+
+theorem mulBitsPC_finite_of_overflow (pc : Precision) (rm : RoundingMode) {a b : Bits fmt}
+    (h : (mulBitsPC pc rm a b).2.overflow = true) :
+    (decode a).isFinite = true ∧ (decode b).isFinite = true := by
+  have hfl : x87Policy.flushInput fmt = none := rfl
+  revert h
+  cases pc
+  all_goals
+    simp only [mulBitsPC, mulBitsP, IEEEFloat.Spec.mul, Policy.unpack2, hfl]
+    cases hn : x87Policy.nan.nan2 a b with
+    | some r => intro h; simp only at h; rw [propagate_overflow _ r hn] at h; cases h
+    | none =>
+      obtain ⟨hna, hnb⟩ := propagate2_eq_none hn
+      simp only
+      revert hna hnb
+      cases decode a <;> cases decode b <;>
+        simp [Value.isFinite, Value.isNaN, Flags.or_overflow, denormalFlag_overflow] <;> split <;> rfl
+
+theorem divBitsPC_finite_of_overflow (pc : Precision) (rm : RoundingMode) {a b : Bits fmt}
+    (h : (divBitsPC pc rm a b).2.overflow = true) :
+    (decode a).isFinite = true ∧ (decode b).isFinite = true ∧ (decode b).isZero = false := by
+  have hfl : x87Policy.flushInput fmt = none := rfl
+  revert h
+  cases pc
+  all_goals
+    simp only [divBitsPC, divBitsP, IEEEFloat.Spec.div, Policy.unpack2, hfl]
+    cases hn : x87Policy.nan.nan2 a b with
+    | some r => intro h; simp only at h; rw [propagate_overflow _ r hn] at h; cases h
+    | none =>
+      obtain ⟨hna, hnb⟩ := propagate2_eq_none hn
+      simp only
+      revert hna hnb
+      cases decode a <;> cases decode b <;>
+        simp [Value.isFinite, Value.isNaN, denormalFlag_overflow] <;>
+        (repeat' split) <;> (try simp_all) <;> rfl
+
+/-- The overflow flag of `arithPC` is set only on the finite branch. -/
+theorem arithExact_of_overflow {op : ArithOp} {dst src : Operand} {pc : Precision} {rm : RoundingMode}
+    (h : (arithPC op pc rm dst src).2.flags.overflow = true) : ∃ q, arithExact op dst src = some q := by
+  rcases dst with _ | ⟨a, da⟩ <;> rcases src with _ | ⟨b, db⟩
+  all_goals try (cases op <;> cases h)
+  cases op <;> simp only [arithPC, addPC, subPC, mulPC, divPC, arith2, markDE_overflow] at h <;>
+    simp only [arithExact]
+  · obtain ⟨ha, hb⟩ := addBitsPC_finite_of_overflow pc rm h; simp [ha, hb]
+  · obtain ⟨ha, hb⟩ := subBitsPC_finite_of_overflow pc rm h; simp [ha, hb]
+  · obtain ⟨hb, ha⟩ := subBitsPC_finite_of_overflow pc rm h; simp [ha, hb]
+  · obtain ⟨ha, hb⟩ := mulBitsPC_finite_of_overflow pc rm h; simp [ha, hb]
+  · obtain ⟨ha, hb, hz⟩ := divBitsPC_finite_of_overflow pc rm h; simp [ha, hb, hz]
+  · obtain ⟨hb, ha, hz⟩ := divBitsPC_finite_of_overflow pc rm h; simp [ha, hb, hz]
+
+/-- **The rebias range, from what `execArith` tests**: whenever the
+overflow flag of `arithPC` is set, the exact result exists and its
+rebiased rounding raises neither overflow nor underflow. -/
+theorem execArith_rebias_overflow {op : ArithOp} {dst src : Operand} (pc : Precision)
+    (rm : RoundingMode) (ho : (arithPC op pc rm dst src).2.flags.overflow = true) :
+    ∃ q, arithExact op dst src = some q ∧
+      (rebiasResult pc rm q true).2.flags.overflow = false ∧
+      (rebiasResult pc rm q true).2.flags.underflow = false := by
+  obtain ⟨q, hq⟩ := arithExact_of_overflow ho
+  exact ⟨q, hq, arithExact_rebias_overflow pc rm hq (by rw [← arithPC_overflow pc rm hq]; exact ho)⟩
 
 end RebiasRange
 

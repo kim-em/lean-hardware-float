@@ -183,6 +183,13 @@ def execFild (w : Nat) (n : BitVec w) : Option (Step F80) := execSimple env (fil
 def execFchs (x : F80) : Option (Step F80) := execSimple env (fchs x) false
 /-- `fabs`. -/
 def execFabs (x : F80) : Option (Step F80) := execSimple env (fabs x) false
+/-- `fld m80fp`: the 80 bits are copied unchanged, nothing is raised and
+`C1` is cleared (milestone 20a's load, which does not round or classify).
+No exception can be unmasked into a different outcome. -/
+def execFld80 (x : F80) : Option (Step F80) := execSimple env (x, {}) false
+/-- `fstp m80fp`: the 80 bits are copied unchanged, nothing is raised,
+`C1` is cleared and the stack pops. -/
+def execFstp80 (x : F80) : Option (Step F80) := execSimple env (x, {}) false
 /-- `fist`/`fistp` (`w` = 16, 32, 64), rounding in `RC`. -/
 def execFist (w : Nat) (x : F80) : Option (Step (BitVec w)) :=
   (env.ready?).map fun _ => resolve env.cw env.sw (fist env.mode w x) false false none
