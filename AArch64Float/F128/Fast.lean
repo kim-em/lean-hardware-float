@@ -94,17 +94,17 @@ theorem selectNaN1_none (a : Bits f) (h : a.isNaN = false) : selectNaN false [a]
 
 theorem decode_nan {a : Bits f} (h : a.isNaN = true) : decode a = .nan a.sign a.frac := by
   rw [isNaN_eq] at h; simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at h
-  rw [decode_fields, if_pos h.1, if_neg h.2]
+  rw [decode_fields, ite_eq_left h.1, ite_eq_right h.2]
 
 theorem frac_zero_of_max {a : Bits f} (hn : a.isNaN = false) (h : a.bexp = f.maxBExp) : a.frac = 0 := by
   rw [isNaN_eq] at hn; simp [h] at hn; exact hn
 
 theorem decode_inf' {a : Bits f} (hn : a.isNaN = false) (h : a.bexp = f.maxBExp) :
     decode a = .inf a.sign := by
-  rw [decode_fields, if_pos h, if_pos (frac_zero_of_max hn h)]
+  rw [decode_fields, ite_eq_left h, ite_eq_left (frac_zero_of_max hn h)]
 
 theorem decode_fin {a : Bits f} (h : a.bexp ≠ f.maxBExp) : decode a = .finite a.sign a.bexp a.frac := by
-  rw [decode_fields, if_neg h]
+  rw [decode_fields, ite_eq_right h]
 
 theorem unpack2_f128 {α : Type} (a b : Bits f) (k : Bits f → Bits f → α × Flags) :
     f128Policy.unpack2 a b k = k a b := rfl
@@ -162,10 +162,10 @@ theorem addG_eq (hf : f.WF) (rm : RoundingMode) (negB : Bool) (a b : Bits f) :
   unfold addG
   simp only [bexpN_eq, fracN_eq, signN_eq, isNaNF_eq, isSNaNF_eq, maxBE_eq]
   by_cases hn : (a.isNaN || b.isNaN) = true
-  · rw [if_pos hn]
+  · rw [ite_eq_left hn]
     cases negB <;> simp only [Ref.add, Ref.sub, unpack2_f128, Bool.false_eq_true, ite_true, ite_false,
       nan2_f128, selectNaN2_some a b hn]
-  · rw [if_neg hn]
+  · rw [ite_eq_right hn]
     have hn' : (a.isNaN || b.isNaN) = false := by simpa using hn
     have hsel := selectNaN2_none a b hn'
     simp only [Bool.or_eq_false_iff] at hn'
@@ -199,10 +199,10 @@ theorem isZero_dec (hf : f.WF) (a : Bits f) : (decode a).isZero = (a.bexp == 0 &
   rw [decode_fields]
   by_cases h1 : a.bexp = f.maxBExp
   · have : (a.bexp == 0) = false := by simp; lia
-    rw [if_pos h1, this]; split
+    rw [ite_eq_left h1, this]; split
     · rfl
     · simp only [Value.isZero, Value.cls, Bool.false_and]; split <;> rfl
-  · rw [if_neg h1, isZero_finite]
+  · rw [ite_eq_right h1, isZero_finite]
 
 theorem isInf_dec (a : Bits f) : (decode a).isInf = (a.bexp == f.maxBExp && a.frac == 0) := by
   rw [decode_fields]
@@ -236,8 +236,8 @@ theorem mulG_eq (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
   unfold mulG Ref.mul
   simp only [bexpN_eq, fracN_eq, signN_eq, isNaNF_eq, isSNaNF_eq, maxBE_eq, unpack2_f128, nan2_f128]
   by_cases hn : (a.isNaN || b.isNaN) = true
-  · rw [if_pos hn, selectNaN2_some a b hn]
-  · rw [if_neg hn]
+  · rw [ite_eq_left hn, selectNaN2_some a b hn]
+  · rw [ite_eq_right hn]
     have hn' : (a.isNaN || b.isNaN) = false := by simpa using hn
     rw [selectNaN2_none a b hn']
     simp only [Bool.or_eq_false_iff] at hn'
@@ -292,8 +292,8 @@ theorem divG_eq (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
   unfold divG Ref.div
   simp only [bexpN_eq, fracN_eq, signN_eq, isNaNF_eq, isSNaNF_eq, maxBE_eq, unpack2_f128, nan2_f128]
   by_cases hn : (a.isNaN || b.isNaN) = true
-  · rw [if_pos hn, selectNaN2_some a b hn]
-  · rw [if_neg hn]
+  · rw [ite_eq_left hn, selectNaN2_some a b hn]
+  · rw [ite_eq_right hn]
     have hn' : (a.isNaN || b.isNaN) = false := by simpa using hn
     rw [selectNaN2_none a b hn']
     simp only [Bool.or_eq_false_iff] at hn'
@@ -327,7 +327,7 @@ theorem divG_eq (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
           have hc0 : (divCompress f.p (sigN (NC.of f) a.bexp a.frac) (sigN (NC.of f) b.bexp b.frac)
               (qexpN (NC.of f) a.bexp - qexpN (NC.of f) b.bexp)).1 ≠ 0 := by
             have := Nat.two_pow_pos (f.p + 1); lia
-          rw [if_neg hc0, if_neg (by lia), divCompress_spec f128Policy f rm _ f.p _ _ _ hy
+          rw [ite_eq_right hc0, ite_eq_right (by lia), divCompress_spec f128Policy f rm _ f.p _ _ _ hy
             (by have := hf.2; lia) (Nat.le_refl _)]
 
 /-- The default NaN of `sqrtl` (`AArch64Float.defaultNaN`). -/
@@ -362,9 +362,9 @@ theorem sqrtG_eq (hf : f.WF) (hr : (f.fracBits : Int) ≤ -f.emin) (rm : Roundin
   have hN : f128SqrtPolicy.nan.nan1 a = selectNaN false [a] := rfl
   rw [hU, hN]
   by_cases hn : a.isNaN = true
-  · rw [if_pos hn, selectNaN1_some a hn]
+  · rw [ite_eq_left hn, selectNaN1_some a hn]
   · have hn' : a.isNaN = false := by simpa using hn
-    rw [if_neg hn, selectNaN1_none a hn']
+    rw [ite_eq_right hn, selectNaN1_none a hn']
     simp only
     by_cases ha : a.bexp = f.maxBExp
     · rw [decode_inf' hn' ha]
@@ -460,12 +460,12 @@ theorem fmaG_eq (hf : f.WF) (rm : RoundingMode) (x y z : Bits f) :
     isZero_dec hf, isInf_dec, sign_dec, isQNaN_eq]
   have hI := invalid_f128 (f := f)
   by_cases hn : (x.isNaN || y.isNaN || z.isNaN) = true
-  · rw [if_pos hn, selectNaN3_some x y z hn]
+  · rw [ite_eq_left hn, selectNaN3_some x y z hn]
     simp only [hI]
     have : f128Policy.fmaZeroInfQNaN = true := rfl
     rw [this]
     split <;> rename_i h <;> simp only [Bool.true_and, cond] <;> split <;> simp_all
-  · rw [if_neg hn]
+  · rw [ite_eq_right hn]
     have hn' : (x.isNaN || y.isNaN || z.isNaN) = false := by simpa using hn
     rw [selectNaN3_none x y z hn']
     simp only [Bool.or_eq_false_iff] at hn'
@@ -514,16 +514,16 @@ theorem convG_eq (src dst : Format) (rm : RoundingMode) (a : Bits src) :
   rw [hh]
   simp only [bexpN_eq, fracN_eq, signN_eq, maxBE_eq, unpack1_f128]
   by_cases he : a.bexp = src.maxBExp
-  · rw [if_pos he]
+  · rw [ite_eq_left he]
     by_cases hm : a.frac = 0
-    · rw [if_pos hm, decode_fields, if_pos he, if_pos hm, infG_eq]; rfl
-    · rw [if_neg hm, decode_fields, if_pos he, if_neg hm]
+    · rw [ite_eq_left hm, decode_fields, ite_eq_left he, ite_eq_left hm, infG_eq]; rfl
+    · rw [ite_eq_right hm, decode_fields, ite_eq_left he, ite_eq_right hm]
       have hc : f128Policy.nan.convert src dst a = AArch64Float.convertNaN false src dst a := rfl
       rw [hc]
       unfold AArch64Float.convertNaN
       simp only [Bool.cond_false, encode_eq_encodeFields, encodeFields, ← fields_eq, NC.of_fb, NC.of_qbit,
         Value.quietBit, isSNaNF_eq, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
-  · rw [if_neg he, decode_fin he]
+  · rw [ite_eq_right he, decode_fin he]
     simp only [roundOr_eq f128Policy rounds_f128, ← sigN_eq, ← qexpN_eq, Value.sign]
     have hd : f128Policy.denormalValue (Value.finite a.sign a.bexp a.frac : Value src) = {} := rfl
     rw [hd, IEEEFloat.Fast.flags_or_empty]
@@ -605,7 +605,7 @@ theorem truncCore_fin (w : Nat) (a : Bits f) (ha : a.bexp ≠ f.maxBExp) :
       if sigN (NC.of f) a.bexp a.frac ≠ 0 ∧ (w : Int) < qexpN (NC.of f) a.bexp then none
       else some (Ref.roundIntI f .towardZero (decode a), Ref.isIntI f (decode a)) := by
   unfold truncCore
-  simp only [bexpN_eq, fracN_eq, signN_eq, maxBE_eq, if_neg ha, decode_fin ha, roundIntI_fin, isIntI_fin]
+  simp only [bexpN_eq, fracN_eq, signN_eq, maxBE_eq, ite_eq_right ha, decode_fin ha, roundIntI_fin, isIntI_fin]
   generalize sigN (NC.of f) a.bexp a.frac = sig
   generalize qexpN (NC.of f) a.bexp = q
   by_cases hq : 0 ≤ q
@@ -698,18 +698,18 @@ theorem truncG_eq (signed : Bool) (w : Nat) (a : Bits f) :
     | some t => (BitVec.ofInt w t, { precision := !Ref.isIntI f (decode a) })
   by_cases ha : a.bexp = f.maxBExp
   · have : truncCore f w a = none := by
-      unfold truncCore; simp only [bexpN_eq, maxBE_eq, if_pos ha]
-    rw [this, decode_fields, if_pos ha]
+      unfold truncCore; simp only [bexpN_eq, maxBE_eq, ite_eq_left ha]
+    rw [this, decode_fields, ite_eq_left ha]
     by_cases hm : a.frac = 0 <;> simp [hm]
   · rw [truncCore_fin w a ha]
     by_cases hb : sigN (NC.of f) a.bexp a.frac ≠ 0 ∧ (w : Int) < qexpN (NC.of f) a.bexp
-    · rw [if_pos hb]
+    · rw [ite_eq_left hb]
       have := trunc_big w a ha _ _ hlo hhi hb
       have hd := decode_fin ha
       simp only
       rw [hd]; simp only
-      rw [← hd, if_neg this]
-    · rw [if_neg hb]
+      rw [← hd, ite_eq_right this]
+    · rw [ite_eq_right hb]
       have hd := decode_fin ha
       simp only
       rw [hd]; simp only
@@ -728,16 +728,16 @@ theorem toIntQ_eq (w : Nat) (lo hi : Int) (hlo : -(2 ^ w : Int) ≤ lo) (hhi : h
   unfold toIntQ Ref.toIntRoundI?
   by_cases ha : a.bexp = f.maxBExp
   · have : truncCore f w a = none := by
-      unfold truncCore; simp only [bexpN_eq, maxBE_eq, if_pos ha]
-    rw [this, decode_fields, if_pos ha]
+      unfold truncCore; simp only [bexpN_eq, maxBE_eq, ite_eq_left ha]
+    rw [this, decode_fields, ite_eq_left ha]
     by_cases hm : a.frac = 0 <;> simp [hm]
   · rw [truncCore_fin w a ha]
     have hd := decode_fin ha
     by_cases hb : sigN (NC.of f) a.bexp a.frac ≠ 0 ∧ (w : Int) < qexpN (NC.of f) a.bexp
-    · rw [if_pos hb]
+    · rw [ite_eq_left hb]
       have := trunc_big w a ha _ _ hlo hhi hb
-      rw [hd]; simp only; rw [← hd, if_neg this]
-    · rw [if_neg hb]
+      rw [hd]; simp only; rw [← hd, ite_eq_right this]
+    · rw [ite_eq_right hb]
       rw [hd]
 
 /-! ## Comparisons -/
@@ -1021,10 +1021,10 @@ theorem signbitG_eq (a : Bits f) : signbitG f a = a.sign := signN_eq a
 
 theorem add_spec (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
     addG f rm false a b = Spec.add f128Policy f rm a b := by
-  rw [addG_eq hf, if_neg (by decide)]; exact Ref.add_eq _ _ _ _ _
+  rw [addG_eq hf, ite_eq_right (by decide)]; exact Ref.add_eq _ _ _ _ _
 theorem sub_spec (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
     addG f rm true a b = Spec.sub f128Policy f rm a b := by
-  rw [addG_eq hf, if_pos rfl]; exact Ref.sub_eq _ _ _ _ _
+  rw [addG_eq hf, ite_eq_left rfl]; exact Ref.sub_eq _ _ _ _ _
 theorem mul_spec (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
     mulG f rm a b = Spec.mul f128Policy f rm a b := by
   rw [mulG_eq hf]; exact Ref.mul_eq _ _ _ _ _
