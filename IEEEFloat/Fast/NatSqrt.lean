@@ -25,6 +25,8 @@ The rounded root `r ∈ [2^fracBits, 2^p]` at `2^Q` needs no further rounding;
 its encoding is `(E + bias - 1) · 2^fracBits + r`, the carry `r = 2^p`
 moving into the exponent field by itself (`roundBits_normal`).
 
+`sqrtPosCoreN_eq` proves the kernel `sqrtPosCoreN f rm sig qexp` equal to
+`Ref.sqrtPosP P f rm sig qexp` for every policy where `sqrtOk` holds;
 `sqrtPosN_eq` proves `sqrtPosN P f rm sig qexp = Ref.sqrtPosP P f rm sig qexp`
 for every policy, format, mode and operand (outside `sqrtOk` the kernel is
 the reference); `sqrtOk_of` shows the kernel path is taken for every finite
@@ -145,34 +147,40 @@ after rounding up). -/
   decide (0 < sig) && decide (1 ≤ f.p) && decide (L ≤ 2 * f.fracBits) && decide (f.emin ≤ E) &&
     decide (E < f.emax)
 
-/-- **The square root of a positive finite value `sig · 2^qexp`** under the
-policy `P`, as `Ref.sqrtPosP P f rm sig qexp` (`sqrtPosN_eq`).  When
-`sqrtOk` holds (always, for the finite nonzero values of binary16 … binary128:
-`sqrtOk_of`), with `E = ⌊(⌊log₂ sig⌋ + qexp) / 2⌋` and `Q = E - fracBits`:
-the radicand `N = sig · 2^(qexp - 2Q)` is an integer of `2 · fracBits + 1` or
-`2 · fracBits + 2` bits, `m = ⌊√N⌋` (`Nat.sqrt`) has `p` bits, the root is
-chosen by direction from `m` and the remainder `N - m²`, and the result
-`r · 2^Q` is encoded directly (`roundBits_normal`), inexact iff the remainder
-is nonzero.  Otherwise the reference. -/
+/-- **The square root of a positive finite value `sig · 2^qexp`**, where
+`sqrtOk` holds (always, for the finite nonzero values of binary16 …
+binary128: `sqrtOk_of`): with `E = ⌊(⌊log₂ sig⌋ + qexp) / 2⌋` and
+`Q = E - fracBits`, the radicand `N = sig · 2^(qexp - 2Q)` is an integer of
+`2 · fracBits + 1` or `2 · fracBits + 2` bits, `m = ⌊√N⌋` (`Nat.sqrt`) has
+`p` bits, the root is chosen by direction from `m` and the remainder
+`N - m²`, and the result `r · 2^Q` is encoded directly
+(`roundBits_normal`), inexact iff the remainder is nonzero.  It equals
+`Ref.sqrtPosP P f rm sig qexp` for every policy `P` where `sqrtOk` holds
+(`sqrtPosCoreN_eq`).  It has no fallback, so compiled code that calls it
+never reaches the reference. -/
+@[inline] def sqrtPosCoreN (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) :
+    Bits f × Flags :=
+  let E := ((Nat.log2 sig : Int) + qexp) / 2
+  let N := sig <<< (qexp - 2 * (E - f.fracBits)).toNat
+  let m := Nat.sqrt N
+  let rem := N - m * m
+  let r := sqrtPickN rm m rem
+  (BitVec.ofNat f.width ((E + f.bias - 1).toNat * 2 ^ f.fracBits + r), { precision := rem != 0 })
+
+/-- The square root of a positive finite value under the policy `P`:
+`sqrtPosCoreN` where `sqrtOk` holds, the reference `Ref.sqrtPosP P`
+otherwise (`sqrtPosN_eq`). -/
 @[inline] def sqrtPosN (P : Policy) (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) :
     Bits f × Flags :=
-  if sqrtOk f sig qexp then
-    let E := ((Nat.log2 sig : Int) + qexp) / 2
-    let N := sig <<< (qexp - 2 * (E - f.fracBits)).toNat
-    let m := Nat.sqrt N
-    let rem := N - m * m
-    let r := sqrtPickN rm m rem
-    (BitVec.ofNat f.width ((E + f.bias - 1).toNat * 2 ^ f.fracBits + r), { precision := rem != 0 })
-  else sqrtPosP P f rm sig qexp
+  if sqrtOk f sig qexp then sqrtPosCoreN f rm sig qexp else sqrtPosP P f rm sig qexp
 
-/-- **The square-root kernel is the reference**, for every policy, format,
-rounding mode and operand. -/
-theorem sqrtPosN_eq (P : Policy) (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) :
-    sqrtPosN P f rm sig qexp = sqrtPosP P f rm sig qexp := by
-  unfold sqrtPosN
-  split
-  · rename_i hok
-    simp only [sqrtOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+/-- **The square-root kernel is the reference** where `sqrtOk` holds, for
+every policy. -/
+theorem sqrtPosCoreN_eq (P : Policy) (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int)
+    (hok : sqrtOk f sig qexp = true) :
+    sqrtPosCoreN f rm sig qexp = sqrtPosP P f rm sig qexp := by
+  unfold sqrtPosCoreN
+  · simp only [sqrtOk, Bool.and_eq_true, decide_eq_true_eq] at hok
     obtain ⟨⟨⟨⟨hs, hp⟩, hL⟩, hE1⟩, hE2⟩ := hok
     have hfd : Int.fdiv (log2 sig 1 qexp) 2 = ((Nat.log2 sig : Int) + qexp) / 2 := by
       rw [log2_c _ _ hs, Int.fdiv_eq_ediv_of_nonneg _ (by decide)]
@@ -228,6 +236,14 @@ theorem sqrtPosN_eq (P : Policy) (f : Format) (rm : RoundingMode) (sig : Nat) (q
         (show (f.emin - (E - f.fracBits)).toNat ≤ f.fracBits by lia)) hr3
     simp only [htiny, Bool.and_false]
     congr 2
+
+/-- **The square-root operation is the reference**, for every policy, format,
+rounding mode and operand. -/
+theorem sqrtPosN_eq (P : Policy) (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) :
+    sqrtPosN P f rm sig qexp = sqrtPosP P f rm sig qexp := by
+  unfold sqrtPosN
+  split
+  · exact sqrtPosCoreN_eq P f rm sig qexp (by assumption)
   · rfl
 
 /-- **The fast path always applies** to the finite nonzero values of a
