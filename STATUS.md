@@ -315,11 +315,16 @@ Non-module files may import it as before.
   on one core; PLAN.md's binary128 target is 10^5. `F128/Theory.lean`
   relates it to A64 (`f128Policy_eq`, `addWith_eq_fadd` on non-NaN
   results, `sqrtWith_eq_fsqrt`, …). The C view `AArch64Float.C.LongDouble`
-  (`C/LongDouble*.lean`) with its Annex F contract
-  (`C/LongDoublePermitted.lean`). Tests: the runtime oracle `tests/f128`
+  (`C/LongDouble*.lean`, integer hooks in `C/LongDoubleFast.lean`) with its
+  Annex F contract (`C/LongDoublePermitted.lean`). `L`-suffix literals
+  (`ofCLiteral?`, `ofCLiteralWith?`, `ofSignedLiteral?`) and printing
+  (`toHexString`, `toShortestDecimal`, `parseHexOutput`), with round-trip,
+  minimality and closeness theorems (`F128/Literal.lean`, `F128/Print.lean`).
+  Tests: the runtime oracle `tests/f128`
   (`f128diff --target a64` on AArch64, `--target x86` against
   `__float128`, non-NaN), the calibration recordings, known answers,
-  TestFloat `f128`, the fast path against `Ref`, the routing check
+  TestFloat `f128`, the fast path against `Ref`, glibc `strtold`/`printf`
+  on AArch64 and `strtof128`/`strfromf128` on x86-64, the routing check
   `F128CsimpCheck`, fault injection. `docs/SPEC.md` §25.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
