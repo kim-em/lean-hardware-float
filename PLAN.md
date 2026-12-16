@@ -333,8 +333,8 @@ soft-float library routines. The specification is the generic one at
     - Each repository's agent tags its own repository, after its
       dependencies among the four repositories have a tag for that
       toolchain, and records the tag in STATUS.md. Kraken is outside this
-      policy: a Kraken commit that the repository's CI tests on that
-      toolchain is enough. The other three repositories follow the same policy.
+      policy: a Kraken commit that the repository's CI, or a local run
+      recorded in STATUS.md, tests on that toolchain is enough. The other three repositories follow the same policy.
 - **Proofs:** `sorry`, `axiom`, `@[extern]` and `@[implemented_by]` are
   forbidden in this library. Audit theorem dependencies to confirm that
   only Lean's standard axioms are used. The only host float operations
@@ -2106,7 +2106,11 @@ release-tag gate.
   operations and formats of milestones 1–19 (references there to "every
   operation in scope" and to the *Implementation* targets don't include
   `long double`). A passing run in CI or a local run recorded in
-  `STATUS.md` (commit, machine, counts) both count. The sweeps that
+  `STATUS.md` (commit, machine, counts) both count. Where an item or an
+  *Implementation* target says a check runs in CI (fault injection, the
+  consumer boundary, the performance baselines and the rest), CI keeps
+  running it; an equivalent recorded local run, with the same coverage
+  and thresholds, satisfies this item and the tag gate. The sweeps that
   *Testing* item 4 runs locally are not required for done (their
   recorded runs are evidence in `STATUS.md`). Every theorem in Theory and in Consumer requirements is
   proved (apart from the x87 and
