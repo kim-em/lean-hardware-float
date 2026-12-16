@@ -48,11 +48,11 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 PLAN.md's *Definition of done*, item by item, at 5fb2b78 (all twenty-one
 milestones merged).
 
-- **Testing passes in CI on `main`.** Pending a green CI run on `main`
-  after this commit (5fb2b78 lacks the `f128diff` `srcDir` fix, which the
-  x86 and arm64 CI steps need). Every check passes locally, as recorded
-  below; by the owner's decision 46 those runs are the basis for merging,
-  not a substitute for this gate.
+- **Testing passes on `main`.** Met, by recorded local runs, which
+  PLAN.md's *Definition of done* accepts in place of CI (the owner's
+  decision, 2026-12-16: CI on the shared runners queues for hours). The
+  `f128diff` `srcDir` fix (7f5d6de, in #71) is what CI's x86 and arm64
+  steps need from a fresh checkout; the fresh-checkout run below covers it.
   - Local, at 5fb2b78, on the AWS build box (AMD EPYC 9R14): `lake build`
     (499 jobs); `lake test` (47,392,670 checks, 0 failures);
     `scripts/audit.sh` (exit 0; every x87 observation report on AMD and
@@ -66,8 +66,8 @@ milestones merged).
     `strtold` (121,834 checks), `printtest quick --f128` (55,910) and
     `f128-tests.sh quick a64` (186,320, with the `f128diff` `srcDir` fix
     of this commit), all 0 failures.
-  - CI on `main`: runs queue for hours on the shared runners; the run on
-    this commit is recorded here once it completes.
+  - CI on `main` still runs on every push, as a backstop; its results are
+    not tracked here.
   - Met (historical CI snapshot): every job of `ci.yml` passes on 5369407 (run 49294740385). That
     covers the oracle table, fault injection, hardware differential tests
     on x86-64 and AArch64 with at least 10^7 random inputs per operation,

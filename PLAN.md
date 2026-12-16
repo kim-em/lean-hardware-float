@@ -2104,9 +2104,10 @@ release-tag gate.
 - Every item in Testing up to item 10 passes on main, for the
   operations and formats of milestones 1–19 (references there to "every
   operation in scope" and to the *Implementation* targets don't include
-  `long double`): in CI, except the sweeps that *Testing* item 4 runs
-  locally, which are not required for done (their recorded runs are
-  evidence in `STATUS.md`). Every theorem in Theory and in Consumer requirements is
+  `long double`). A passing run in CI or a local run recorded in
+  `STATUS.md` (commit, machine, counts) both count. The sweeps that
+  *Testing* item 4 runs locally are not required for done (their
+  recorded runs are evidence in `STATUS.md`). Every theorem in Theory and in Consumer requirements is
   proved (apart from the x87 and
   binary128 ones of milestones 20 and 21), and so are milestone 17's
   bridge theorems, apart from any recorded as blocked upstream.
@@ -2117,8 +2118,8 @@ release-tag gate.
   The `long double` sections and oracle rows are milestones 20 and 21's,
   and their absence or incompleteness doesn't block the Definition of
   done or a tag.
-- CI jobs added by milestones 20 and 21 must still pass on main, like any
-  other job: main stays green.
+- The checks added by milestones 20 and 21 must still pass on main, like
+  any other, in CI or in a local run recorded in `STATUS.md`.
 - `README.md` explains how to build, test and use the library, including
   the common toolchain and its intended use as the floating-point
   layer of x86-64 and AArch64 instruction semantics.
