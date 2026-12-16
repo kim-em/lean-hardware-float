@@ -307,6 +307,25 @@ Non-module files may import it as before.
   `fma`, classification) is decision 43, decided by the owner: the
   instruction rule (the indefinite with invalid for `fminl`, `fmaxl` and
   `fmal`; the classification macros call them NaNs). `docs/SPEC.md` §26.
+- The full x87 control word (milestone 20d, in progress;
+  `X86Float/X87/PC.lean`, `Exec.lean`, `TheoryExec.lean`). Precision
+  control single and double round the seven affected operations by
+  `round` at `⟨15, p⟩` with the extended exponent range, then widen.
+  The `exec…` operations return a `Step` (the value written or none, the
+  status word with `ES` and `B`, whether a popping form pops) under every
+  control word. They return `none` for the reserved precision control
+  and with a fault already pending. Unmasked exceptions follow the
+  observed priority, and an unmasked OE or UE to a register rebiases by
+  2^∓24576. The masked case is §26's specification, with the `…Env`
+  relation proved. The theorems cover sticky flags, `ES` and `B` that
+  never clear, no write on an unmasked exception, the priority, `C1`,
+  the precision-control rounding (exact encoding, monotone, extended =
+  20c) and the rebias range. Decisions 48 (b) and 49 (a) are applied.
+  Every line of the AMD and Intel 20d reports (183,256 cases, 1,320
+  skipped for `frndint`, which is out of scope) agrees with
+  `exec…` (exe `x87obs`, in the audit), and the block `x87-pc-unmasked`
+  of `lake test` holds 129 of them. Still to come: fast paths, the
+  hardware differential harness and benchmarks. `docs/SPEC.md` §27.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;

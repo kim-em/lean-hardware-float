@@ -244,6 +244,20 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 env fdiv" n pairs fun (x, y) => eN (X87.arithRegEnv env .div x y)
   benchX "x87 env fsqrt" n pos fun x => eN (X87.fsqrtEnv env x)
   benchX "x87 env fma" n triples fun ((x, y), z) => eN (X87.fmaEnv env x y z)
+  -- precision control (milestone 20d): single (24 bits) and double (53 bits)
+  benchX "x87 fadd pc53" n pairs fun (x, y) => let r := X87.arithRegPC .add .double rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fmul pc24" n pairs fun (x, y) => let r := X87.arithRegPC .mul .single rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fdiv pc53" n pairs fun (x, y) => let r := X87.arithRegPC .div .double rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fsqrt pc24" n pos fun x => let r := X87.fsqrtPC .single rm x; u80 r.1 ^^^ stN r.2
+  -- the instruction under the full control word at PC double: every exception
+  -- masked (`0x027F`), and the precision exception unmasked (`0x025F`)
+  let sN (r : Option (X87.Step X87.F80)) : UInt64 := match r with
+    | some s => (match s.dest with | some v => u80 v | none => 0) ^^^ (s.sw.toBits.toNat.toUInt64)
+    | none => 0
+  let envM : X87.Env := { cw := 0x027F }
+  let envP : X87.Env := { cw := 0x025F }
+  benchX "x87 exec fadd unmasked-none" n pairs fun (x, y) => sN (X87.execArithReg envM .add x y)
+  benchX "x87 exec fadd PE-unmasked" n pairs fun (x, y) => sN (X87.execArithReg envP .add x y)
   benchX "C long double add" n pairs fun (x, y) => u80 (C.LongDouble.add x y)
   benchX "C long double mul" n pairs fun (x, y) => u80 (C.LongDouble.mul x y)
   benchX "C long double div" n pairs fun (x, y) => u80 (C.LongDouble.div x y)
@@ -287,13 +301,16 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 ref fld64" (n / 20) b64 fun a => let r := X87.Ref.fld64 a; u80 r.1 ^^^ stN r.2
 
 /-- The x87 operations with a hard throughput target (PLAN.md): the fast
-path on normal registers, directly, through the environment wrappers and
-through the C view. -/
+path on normal registers, directly, through the environment wrappers,
+through the C view, and under precision control and the full control word
+(milestone 20d). -/
 def x87Floor : List String :=
   ["x87 fadd rn", "x87 fmul rn", "x87 fdiv rn", "x87 fsqrt rn", "x87 fma rn",
    "x87 env fadd", "x87 env fmul", "x87 env fdiv", "x87 env fsqrt", "x87 env fma",
    "C long double add", "C long double mul", "C long double div", "C long double sqrt",
-   "C long double fma", "C long double toUInt64AnnexF", "C long double fmin"]
+   "C long double fma", "C long double toUInt64AnnexF", "C long double fmin",
+   "x87 fadd pc53", "x87 fmul pc24", "x87 fdiv pc53", "x87 fsqrt pc24",
+   "x87 exec fadd unmasked-none", "x87 exec fadd PE-unmasked"]
 
 /-- `--floor <ops/s>`: each of `x87Floor` must reach `floor` ops/s. -/
 def checkFloor (floor : Nat) : IO UInt32 := do
