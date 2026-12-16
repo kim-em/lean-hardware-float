@@ -213,3 +213,29 @@ x87hw-late | late c1 | .lake/build/bin/x87hwdiff --ops fst32,fst64,fist16,fist32
 x87sweep-fld32-lo | ulp flag zerosign c1 | .lake/build/bin/x87hwdiff sweep --op fld32 --start 0 --count 0x4000 --shards 4
 x87sweep-fld32-hi | ulp nan flag c1 | .lake/build/bin/x87hwdiff sweep --op fld32 --start 0x7F7FF000 --count 0x2000 --shards 4
 x87sweep-fild32 | ulp flag zerosign c1 | .lake/build/bin/x87hwdiff sweep --op fild32 --start 0 --count 0x2000 --shards 4
+# The x87 arithmetic and comparison harness (x87arithdiff, tests/hw/x87/arith.S;
+# milestone 20c).  `jbit` reads each 80-bit operand with the integer bit its
+# exponent implies; `firstnan` takes the first of two same-kind NaNs in place
+# of the larger significand; `swap` exchanges the operands (fsub as fsubr, a
+# comparison's operands); `late` runs the `_late` stubs, which read the status
+# word after the first result store.  `late` applies where C1 can be 1: the
+# arithmetic, fsqrt, and the C1 check's stubs (C1 preset to 1); the
+# other comparisons and the sequences always give C1 = 0, so it is omitted
+# there, as are the result faults for the comparisons (no result).  The libm
+# lines compare non-NaN result bits and canonical operands only, so no `nan`,
+# `jbit`, `c1`.  `pop` runs the `_pop` stubs, in which each popping form
+# (faddp and the other p-forms, fcomp, fucomp, fcompp, fucompp, fcomip,
+# fucomip) pops once fewer, with the same value in ST(0) and the same stores:
+# only TOP after the instruction and the stack after the stores show it, so
+# it applies to the lines with popping forms.  The vendor line expects C1
+# unchanged by the fcomi family on every vendor (decision 48); its `c1`
+# variant plants the SDM's rule, C1 cleared, where C1 is left unchanged.
+x87arith | ulp nan flag zerosign jbit c1 firstnan swap late pop | .lake/build/bin/x87arithdiff --family arith --cws up --n 2000 --seed 1 --quiet
+x87arith-random | ulp nan flag zerosign jbit c1 firstnan swap late pop | .lake/build/bin/x87arithdiff --family arith --no-corpus --n 5000 --seed 1 --quiet
+x87arith-sqrt | ulp nan flag zerosign jbit c1 late | .lake/build/bin/x87arithdiff --family sqrt --cws up --n 5000 --seed 1 --quiet
+x87arith-cmp | flag jbit c1 swap pop | .lake/build/bin/x87arithdiff --family cmp --cws nearest --n 2000 --seed 1 --quiet
+x87arith-vendor | flag jbit c1 swap late pop | .lake/build/bin/x87arithdiff --family vendor --cws nearest --n 2000 --seed 1 --quiet
+x87arith-seq | ulp flag jbit c1 | .lake/build/bin/x87arithdiff --family seq --cws up --n 5000 --seed 1 --quiet
+x87arith-lib | ulp flag zerosign | .lake/build/bin/x87arithdiff --family lib --cws up --no-corpus --n 5000 --seed 1 --quiet
+# The x87 arithmetic and comparisons (extF80, milestone 20c) against TestFloat.
+testfloat-x87-arith | swap ulp flag zerosign | .lake/build/bin/testfloat --funcs extF80_add,extF80_sub,extF80_mul,extF80_div,extF80_sqrt,extF80_eq,extF80_le,extF80_lt,extF80_eq_signaling,extF80_le_quiet,extF80_lt_quiet --quiet

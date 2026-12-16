@@ -16,9 +16,10 @@ jobs:
     # cap for hosted jobs is 6 hours.
     timeout-minutes: 355
     # GitHub cannot pin a CPU vendor; several copies make it likely that both
-    # AMD and Intel runners are hit.  Each copy logs the vendor and model and
-    # uploads its vendor ID; the vendor-coverage job checks that both were
-    # seen.
+    # AMD and Intel runners are hit.  Each copy logs the vendor and model,
+    # runs the x87 C1-after-fcomi vendor check, and uploads its vendor ID
+    # and that check's outcome; the vendor-coverage job checks that both
+    # vendors were seen and reports the check by vendor.
     strategy:
       fail-fast: false
       matrix:
@@ -44,14 +45,31 @@ jobs:
           grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
           mkdir -p vendor
           grep -m1 'vendor_id' /proc/cpuinfo | sed 's/.*: *//' > vendor/vendor-${{ matrix.copy }}.txt
+      - name: Build
+        id: build
+        run: lake build hwdiff seqdiff x87arithdiff && make -C tests/hw && make -C tests/hw/x87
+      # The x87 C1-after-fcomi check on each copy's runner (C1 unchanged on
+      # every vendor, decision 48), its outcome uploaded with the vendor for
+      # vendor-coverage.
+      - name: x87 C1 check (fcomi family leaves C1 unchanged)
+        run: |
+          set -o pipefail
+          st=0
+          ./scripts/x87-arith-tests.sh vendor | tee vendor-check.log || st=$?
+          v=$(grep -m1 '^cpu:' vendor-check.log | awk '{print $3}')
+          if [[ $st -eq 0 ]]; then r=passed
+          else r="FAILED (exit $st)"; fi
+          echo "${v:-unknown}: x87 C1 check $r" > vendor/x87c1-${{ matrix.copy }}.txt
+          exit $st
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: vendor-${{ matrix.copy }}
-          path: vendor/vendor-${{ matrix.copy }}.txt
+          path: vendor/
           retention-days: 7
-      - name: Build
-        run: lake build hwdiff seqdiff && make -C tests/hw
       - name: Long hardware run
+        # also after a failed vendor check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ./scripts/hw-tests.sh nightly
 
   hardware-a64-long:
@@ -151,6 +169,36 @@ jobs:
           SEED: ${{ github.run_id }}
         run: ./scripts/x87-hw-tests.sh nightly
 
+  x87-arith-long:
+    # 3*10^7 random inputs per op of the x87 arithmetic and comparison stubs
+    # (tests/hw/x87/arith.S) against X86Float.X87, and 10^6 per function for
+    # glibc's fmal/sqrtl (scripts/x87-arith-tests.sh nightly; tests/ORACLES.md).
+    name: long x87 arithmetic differential run
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          set -o pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: CPU vendor and model
+        run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
+      - name: Long x87 arithmetic run (seed from the run id)
+        env:
+          SEED: ${{ github.run_id }}
+        run: ./scripts/x87-arith-tests.sh nightly
+
   benchmark:
     name: long benchmark run
     runs-on: ubuntu-latest
@@ -239,18 +287,26 @@ jobs:
         # Missing coverage is reported but does not fail the run: whether to
         # obtain guaranteed Intel hardware is an open decision.
         run: |
-          vendors=$(cat vendor/*.txt 2>/dev/null | sort | uniq -c || true)
+          vendors=$(cat vendor/vendor-*.txt 2>/dev/null | sort | uniq -c || true)
+          c1=$(cat vendor/x87c1-*.txt 2>/dev/null | sort | uniq -c || true)
           echo "Vendors seen:"; echo "$vendors"
+          echo "x87 C1-after-fcomi vendor check:"; echo "$c1"
           {
             echo "## CPU vendor coverage"
             echo
             echo '```'
             echo "${vendors:-none}"
             echo '```'
+            echo
+            echo "x87 C1-after-fcomi vendor check (scripts/x87-arith-tests.sh vendor), by the vendor cpuid gives:"
+            echo
+            echo '```'
+            echo "${c1:-none}"
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           missing=""
           for v in GenuineIntel AuthenticAMD; do
-            grep -qx "$v" vendor/*.txt 2>/dev/null || missing="$missing $v"
+            grep -qx "$v" vendor/vendor-*.txt 2>/dev/null || missing="$missing $v"
           done
           if [[ -n "$missing" ]]; then
             echo "::warning title=CPU vendor coverage missing::No nightly hardware job ran on:$missing. PLAN.md requires both AMD and Intel nightly."

@@ -274,20 +274,20 @@ Non-module files may import it as before.
   `X86Float/X87/Theory.lean` and `IEEEFloat/Theory/Explicit.lean`. Proofs
   about `fstTo`, `fist`, `toInt?` and `toIntRound?` should rewrite with
   `fstTo_eq_fstOp` and its siblings: the kernel can't unfold their `match`
-  on `x.operand` at the concrete format (`docs/SPEC.md` §23). The
-  arithmetic, comparisons and the C view `C.LongDouble` come in part 20c;
-  literals and printing are part 20b (below). `docs/SPEC.md` §23 documents the rules.
+  on `x.operand` at the concrete format (`docs/SPEC.md` §23). Literals
+  and printing are part 20b, and the arithmetic, comparisons and the C
+  view `C.LongDouble` part 20c (below). `docs/SPEC.md` §23 documents the rules.
 - `X86Float.X87` literals and printing (milestone 20b; `X86Float/X87/Literal.lean`,
   `X86Float/X87/Print.lean`): `X87.ofCLiteral?`, `ofCLiteralWith? rm` and
   `ofSignedLiteral?` round `l`/`L` constants directly to the x87 format
   (`strtold`'s semantics) and return the canonical encoding with the flags;
   other suffixes give `ParseError.wrongType .longDouble`. They use the
   new parsers `parseCFloatL`/`parseSignedL` and `CType.longDouble`
-  (decision 39, pending). `X87.toHexString` and `X87.toShortestDecimal`
+  (decision 39). `X87.toHexString` and `X87.toShortestDecimal`
   print through the generic printers, with a `suffix` flag that appends
   `L`; a pseudo-denormal prints as its value, and an unnormal,
   pseudo-infinity or pseudo-NaN as the raw `[-]x87:0x…` form (decision
-  40, pending), which `X87.parseHexOutput` reads back. The round trips
+  40), which `X87.parseHexOutput` reads back. The round trips
   through `X87.ofSignedLiteral?`, minimality and closeness are proved as
   instances of the generic theorems (bit equality on canonical encodings,
   numerical equality for pseudo-denormals). Compiled code runs the
@@ -296,6 +296,54 @@ Non-module files may import it as before.
   per 1000-character literal, 185 µs per shortest printing, 9 µs per hex
   printing. Tested against glibc `strtold`, `%La` and `%.*Le` in every
   rounding mode (`littest x87`, `printtest --x87`). `docs/SPEC.md` §24.
+- `X86Float.X87` arithmetic and comparisons (milestone 20c;
+  `X86Float/X87/Arith/Basic.lean`): `fadd`, `fsub`, `fsubr`, `fmul`, `fdiv`,
+  `fdivr` in their register, `m32fp`/`m64fp` and `m16int`/`m32int` forms
+  (`arithReg`, `arithM32`, `arithM64`, `arithInt`, with `ArithOp`), `fsqrt`,
+  the library's correctly rounded `fma`, and the comparisons `fcom`,
+  `fcomM32`/`fcomM64`, `fucom`, `ftst`, `fcomi`, `fucomi` (condition codes
+  returned as an update, `CmpOutcome`) and the IEEE predicates
+  `cmpPredWith`/`cmpPred`, at precision control extended with exceptions
+  masked, in the four rounding controls. An unsupported operand gives the
+  indefinite with invalid; a pseudo-denormal or a subnormal memory operand
+  raises DE under the SDM priority; a memory operand keeps a signalling NaN
+  signalling. The theory (canonical results, `C1`, the codes, the class
+  tables with the non-canonical operands, the masked precedence, policy
+  independence) is in `X86Float/X87/TheoryArith.lean`, with a generic
+  reference in `RefArith.lean`. Compiled code runs proved fast kernels
+  (`X86Float/X87/Fast*.lean`, `CsimpArith.lean`), at about 1.3 to 1.7·10^6
+  operations per second for add, mul, div, sqrt and fma on the AMD EPYC
+  9R14 (`bench --floor` in CI). `fcomi`, `fcomip`, `fucomi` and `fucomip`
+  leave `C1` unchanged, as the AMD EPYC 9R14 and the Intel Xeon 8488C do,
+  where the SDM's `FCOMI` page says cleared (decision 48, decided (b),
+  replacing decision 42 (a)). Tested on
+  hardware (every form, the four controls, the corpus and 10^7 random
+  inputs per op in CI), against TestFloat `extF80`, glibc `fmal`/`sqrtl`,
+  and exhaustively on tiny explicit-bit formats. `docs/SPEC.md` §25.
+- The x87 environment, consumer sequences and `C.LongDouble` (milestone
+  20c; `X86Float/X87/Env.lean`, `X86Float/Consumer/X87.lean`,
+  `X86Float/C/LongDouble*.lean`): the control word and status word as a
+  value-level API (operations outside precision control extended with
+  exceptions masked return `none` until part 20d), with the environment
+  theorems; the compilers' `uint64 ↔ long double` sequences and truncation
+  through the control word, proved and tested on hardware; and the C view
+  of `long double` on x86-64, with its permitted-result theorems and the
+  payload-agnostic NaN relation (unsupported encodings related only to each
+  other). Compiled code runs the fast x87 kernels for the environment
+  wrappers and for every `C.LongDouble` operation: the arithmetic, `sqrtl`,
+  `fmal`, the conversions, and the signed and unsigned Annex F integer
+  conversions. `fminl` and `fmaxl` compare two normal registers by their
+  fields and any other pair by the encodings' sign-magnitude keys. None of
+  these paths computes with rationals except through the named fallbacks
+  of the x87 routing check (262 entry points, each compiled under every
+  public module that provides it, in the audit), and the block
+  `x87-paths` of `lake test` checks which inputs reach each fallback. On the AMD EPYC
+  9R14 the environment and `C.LongDouble` rows of `bench --floor` run at
+  about 1.1 to 2.9·10^6 operations per second. What the C view returns
+  on unsupported encodings where no instruction decides (`fmin`, `fmax`,
+  `fma`, classification) is decision 43, decided by the owner: the
+  instruction rule (the indefinite with invalid for `fminl`, `fmaxl` and
+  `fmal`; the classification macros call them NaNs). `docs/SPEC.md` §26.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;
@@ -951,7 +999,7 @@ Non-module files may import it as before.
 - **Native path (milestone 18):** compiled default-environment binary32 and binary64 arithmetic now runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
 - **Core types (milestone 19), breaking:** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Their values are unchanged, and x86 and A64 API names and results are unchanged. The `X86Float` aliases of core names are gone: write `IEEEFloat.Format`, `IEEEFloat.Bits`, `IEEEFloat.round`, `IEEEFloat.C.fmin` and so on (or `open IEEEFloat`), and call x86 methods on core types by name (`X86Float.Spec.Cmp.rflags c` for `c.rflags`, `X86Float.Flags.toNat fl` for `fl.toNat`). The `X86Float` modules that only re-exported a core module are gone too (import `IEEEFloat.Format`, `IEEEFloat.Literal.Parse`, …). Proofs that unfolded `decode` or `encode` to fields should rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`; `decode_def` is removed. `IEEEFloat.Core.Unpack` is gone: its names are in `IEEEFloat.Format`, `IEEEFloat.Spec.Value` and `IEEEFloat.Core.Round`. `docs/migration/m19-removed-names.tsv` lists the consumer-facing changes: the removed `X86Float` aliases and re-export modules, and the renamed, removed or restated core names, each with its replacement. It is not a list of every declaration whose type changed (the signatures of `X86Float.Legacy.Frozen.*` now use the frozen `Format` and `Bits`, for example); `scripts/check-migration-table.sh` checks that each listed name exists at bf425c9, that each replacement resolves from milestone 19 on, and that the imports suggested for each removed module compile. Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
 - **C contract on signalling NaNs (issue #47, approved by the owner), breaking:** `-x`, `fabs`, `copysign` and a same-format conversion are now exact for every operand, signalling NaNs included: only the sign-bit result (or the operand itself) is permitted, where a signalling operand used to permit anything. Other operations keep "anything" for a signalling operand (C11 F.2.1). `UnOp.permitted_neg_iff`, `permitted_fabs_iff` and `convertPermitted_self_iff` lose their `¬ a.isSNaN` premise; the `hx`/`hself` premises of `UnOp.permitted_of_agree` and `convertPermitted_of_agree` lose theirs; the x86 `convertEval_permitted` takes `src ≠ dst`, and `convertEval_permitted_self` covers a same-format `convertEval` of a non-signalling operand (of a signalling NaN `convertEval` quiets it, which is not permitted; the identity is, `convertPermitted_self`); `convertPermitted_of_agree` needs its result to be non-signalling only for a cross-format conversion of a non-signalling operand; and the explicit forms (`permitted_iff_ref`, the x86 `permitted_iff`) test the exact case first.
-- **`CType.longDouble` (milestone 20b, decision 39, pending the owner), breaking for exhaustive matches:** `IEEEFloat.CType` has a third constructor, `longDouble`, which only the long double parsers `parseCFloatL` and `parseSignedL` return. `parseCFloat`, `parseSigned`, `ofCLiteral` and the `F64`/`F32` entry points still give `ParseError.longDouble` on an `l`/`L` suffix, so no result changes, but a `match` on a `CType` needs the new case. `parseCFloat_ok_iff`, `parseSigned_ok_iff` (and `Parse.chars_ok_iff`, `scanSuffix_ok`) gain the conjunct `l.type ≠ .longDouble` on the right.
+- **`CType.longDouble` (milestone 20b, decision 39), breaking for exhaustive matches:** `IEEEFloat.CType` has a third constructor, `longDouble`, which only the long double parsers `parseCFloatL` and `parseSignedL` return. `parseCFloat`, `parseSigned`, `ofCLiteral` and the `F64`/`F32` entry points still give `ParseError.longDouble` on an `l`/`L` suffix, so no result changes, but a `match` on a `CType` needs the new case. `parseCFloat_ok_iff`, `parseSigned_ok_iff` (and `Parse.chars_ok_iff`, `scanSuffix_ok`) gain the conjunct `l.type ≠ .longDouble` on the right.
 - **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). `v4.37.0-rc2` is tagged at 7090c28, after these local checks at that commit: `lake build`; `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh`. CI on `main` is green at 7090c28. The tags were made on these local checks; the sweep evidence is not complete (*Sweep evidence*: A64 slice 3 and half slices 3 and 7 never finished, and the earlier passes predate code changes), and the sweeps are not part of the release gate. `v4.37.0` is tagged at 1863eea (the toolchain bump, PR #67), after these local checks of the bump: `lake build` (393 jobs); `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh` against lean-verified-asm 334f169.
 - **A64 FPSR after a trap:** `Outcome.Permitted` deliberately allows trapped flags to remain set in FPSR (decision 23; see `docs/SPEC.md`). Don't rely on them being clear.
 - **Renamed:** (PLAN.md too) the repository is now `kim-em/lean-hardware-float` (GitHub redirects the old URL), and the Lake package is `hardwarefloat` (was `x86float`). The module names (`IEEEFloat`, `X86Float`, `AArch64Float`) are unchanged. When you bump to a commit after the rename, point the URL at `https://github.com/kim-em/lean-hardware-float`, but keep the requirement *named* `x86float` as long as anything else in your dependency graph (for example Kraken) still requires it as `x86float`. Lake accepts the old name. If two names are required, Lake installs two copies and fails on duplicate modules. Switch every path to `require hardwarefloat` together, then regenerate `lake-manifest.json`.

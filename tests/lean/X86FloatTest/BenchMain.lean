@@ -1,4 +1,5 @@
 import X86FloatTest.Bench
+import X86FloatTest.X87ArithHw
 import AArch64Float
 
 open IEEEFloat
@@ -159,7 +160,8 @@ def benchX {α : Type} [Inhabited α] (name : String) (n : Nat) (inputs : Array 
   let t1 ← IO.monoNanosNow
   let secs := (t1 - t0).toFloat / 1e9
   let rate := n.toFloat / secs
-  IO.println s!"{name}: {rate.round} ops/s (checksum {acc})"
+  let us := if (name.splitOn "mix").length > 1 then s!", {(1e6 / rate * 100).round / 100} us/op" else ""
+  IO.println s!"{name}: {rate.round} ops/s{us} (checksum {acc})"
   results.modify (·.push (name, rate))
 
 /-- Random x87 encodings: sign random, biased exponent `base + [0, span)`,
@@ -191,7 +193,9 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
     | none => 0xFFFF
   let b64 : Array (BitVec 64) := i64.map (·.1.toBitVec)
   let b32 : Array (BitVec 32) := i32.map (·.1.toUInt32.toBitVec)
-  let u80 (x : X87.F80) : UInt64 := x.toNat.toUInt64
+  -- the checksum reads the low word as the fast operations do (`Nat.toUInt64`
+  -- of a big number computes a remainder in a fresh number: 60 ns a call)
+  let u80 (x : X87.F80) : UInt64 := X87.Fast.loOf x
   let rm := RoundingMode.nearestEven
   benchX "x87 fld32" n b32 fun a => let r := X87.fld32 a; u80 r.1 ^^^ stN r.2
   benchX "x87 fld64" n b64 fun a => let r := X87.fld64 a; u80 r.1 ^^^ stN r.2
@@ -215,16 +219,101 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 fxam" n wide fun x => let r := X87.fxam x; fxN r.1 ^^^ (if r.2 then 8 else 0)
   benchX "x87 fchs" n wide fun x => let r := X87.fchs x; u80 r.1 ^^^ stN r.2
   benchX "x87 fabs" n wide fun x => let r := X87.fabs x; u80 r.1 ^^^ stN r.2
+  -- the arithmetic (milestone 20c) on normal registers
+  let w2 := randX87 4096 90 0x3F00 0x200
+  let w3 := randX87 4096 91 0x3F00 0x200
+  let pairs := (wide.zip w2)
+  let triples := (pairs.zip w3)
+  let pos := wide.map fun x => x &&& (0x7FFFFFFFFFFFFFFFFFFF : X87.F80)
+  benchX "x87 fadd rn" n pairs fun (x, y) => let r := X87.arithReg .add rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fsub rn" n pairs fun (x, y) => let r := X87.arithReg .sub rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fmul rn" n pairs fun (x, y) => let r := X87.arithReg .mul rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fdiv rn" n pairs fun (x, y) => let r := X87.arithReg .div rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fsqrt rn" n pos fun x => let r := X87.fsqrt rm x; u80 r.1 ^^^ stN r.2
+  -- normal binary64 operands: the stores of the second operands
+  let n64 : Array (BitVec 64) := w2.map fun x => (X87.fst64 rm x).1
+  benchX "x87 fadd m64 rn" n (wide.zip n64) fun (x, m) => let r := X87.arithM64 .add rm x m; u80 r.1 ^^^ stN r.2
+  benchX "x87 fma rn" n triples fun ((x, y), z) => let r := X87.fma rm x y z; u80 r.1 ^^^ stN r.2
+  -- the environment wrappers (default control word) and the C view
+  let env := X87.Env.default
+  let eN (r : Option (X87.F80 × X87.Env)) : UInt64 := match r with
+    | some (v, e) => u80 v ^^^ (X86Float.Flags.toNat e.sw.flags).toUInt64
+    | none => 0
+  benchX "x87 env fadd" n pairs fun (x, y) => eN (X87.arithRegEnv env .add x y)
+  benchX "x87 env fmul" n pairs fun (x, y) => eN (X87.arithRegEnv env .mul x y)
+  benchX "x87 env fdiv" n pairs fun (x, y) => eN (X87.arithRegEnv env .div x y)
+  benchX "x87 env fsqrt" n pos fun x => eN (X87.fsqrtEnv env x)
+  benchX "x87 env fma" n triples fun ((x, y), z) => eN (X87.fmaEnv env x y z)
+  benchX "C long double add" n pairs fun (x, y) => u80 (C.LongDouble.add x y)
+  benchX "C long double mul" n pairs fun (x, y) => u80 (C.LongDouble.mul x y)
+  benchX "C long double div" n pairs fun (x, y) => u80 (C.LongDouble.div x y)
+  benchX "C long double sqrt" n pos fun x => u80 (C.LongDouble.sqrt x)
+  benchX "C long double fma" n triples fun ((x, y), z) => u80 (C.LongDouble.fma x y z)
+  benchX "C long double toUInt64AnnexF" n ints fun x =>
+    let r := C.LongDouble.toUInt64AnnexF x; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+  benchX "C long double fmin" n pairs fun (x, y) => u80 (C.LongDouble.fmin x y)
+  -- the hardware diff's random operands (every class, exponents near each
+  -- other and near the ends of the range): add, sub, mul, div and sqrt in
+  -- turn, and glibc `fmal`'s triples
+  let mixGen : X87Hw.Gen (Array (Nat × X87.F80 × X87.F80)) := do
+    let mut out := #[]
+    for i in [0:4096] do
+      let k := i % 5
+      if k == 4 then out := out.push (k, X87Arith.f80 (← X87Arith.randSqrt), 0)
+      else let (a, b) ← X87Arith.randPair80; out := out.push (k, X87Arith.f80 a, X87Arith.f80 b)
+    return out
+  let mix := (mixGen.run (Rng.ofSeed 92)).1
+  let fmaGen : X87Hw.Gen (Array (X87.F80 × X87.F80 × X87.F80)) := do
+    let mut out := #[]
+    for _ in [0:4096] do
+      let v ← match X87Arith.libOps.head? with | some op => X87Arith.randArgs' op | none => pure #[]
+      out := out.push (X87Arith.f80 v[0]!, X87Arith.f80 v[1]!, X87Arith.f80 v[2]!)
+    return out
+  let fmaMix := (fmaGen.run (Rng.ofSeed 93)).1
+  benchX "x87 arith mix rn" (n / 4) mix fun (k, x, y) =>
+    let r := match k with
+      | 0 => X87.arithReg .add rm x y
+      | 1 => X87.arithReg .sub rm x y
+      | 2 => X87.arithReg .mul rm x y
+      | 3 => X87.arithReg .div rm x y
+      | _ => X87.fsqrt rm x
+    u80 r.1 ^^^ stN r.2
+  benchX "x87 fma mix rn" (n / 4) fmaMix fun (x, y, z) => let r := X87.fma rm x y z; u80 r.1 ^^^ stN r.2
+  benchX "x87 fcom" n pairs fun (x, y) => let r := X87.fcom x y; (if r.codes == some (false, false, true) then 1 else 0) ^^^ stN r.status
   -- the reference on the same inputs, for comparison
   benchX "x87 ref fst64 rn" (n / 20) wide fun x => let r := X87.Ref.fst64 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
   benchX "x87 ref fist 64 rn" (n / 20) ints fun x => let r := X87.Ref.fist rm 64 x; r.1.toNat.toUInt64 ^^^ stN r.2
   benchX "x87 ref toInt128?" (n / 20) ints128 fun x => b128 (X87.Ref.toInt128? x)
   benchX "x87 ref fld64" (n / 20) b64 fun a => let r := X87.Ref.fld64 a; u80 r.1 ^^^ stN r.2
 
+/-- The x87 operations with a hard throughput target (PLAN.md): the fast
+path on normal registers, directly, through the environment wrappers and
+through the C view. -/
+def x87Floor : List String :=
+  ["x87 fadd rn", "x87 fmul rn", "x87 fdiv rn", "x87 fsqrt rn", "x87 fma rn",
+   "x87 env fadd", "x87 env fmul", "x87 env fdiv", "x87 env fsqrt", "x87 env fma",
+   "C long double add", "C long double mul", "C long double div", "C long double sqrt",
+   "C long double fma", "C long double toUInt64AnnexF", "C long double fmin"]
+
+/-- `--floor <ops/s>`: each of `x87Floor` must reach `floor` ops/s. -/
+def checkFloor (floor : Nat) : IO UInt32 := do
+  let rs ← results.get
+  let mut bad := 0
+  for nm in x87Floor do
+    match rs.find? (·.1 == nm) with
+    | none => IO.println s!"MISSING {nm}: not measured"; bad := bad + 1
+    | some (_, r) =>
+      if r < floor.toFloat then
+        IO.println s!"BELOW FLOOR {nm}: {r.round} ops/s < {floor}"; bad := bad + 1
+      else IO.println s!"ok {nm}: {r.round} ops/s (floor {floor})"
+  IO.println s!"x87 floor check: {bad} failures"
+  return if bad == 0 then 0 else 1
+
 def main (args0 : List String) : IO UInt32 := do
-  let (check, args) := match args0 with
-    | "--check" :: p :: rest => (some p, rest)
-    | a => (none, a)
+  let (check, floor, args) := match args0 with
+    | "--check" :: p :: rest => (some p, none, rest)
+    | "--floor" :: f :: rest => (none, some f, rest)
+    | a => (none, none, a)
   let n := (args.head? >>= String.toNat?).getD 200000
   let finite (w : Nat) (x : UInt64) : Bool :=
     let e := if w == 64 then (x >>> 52) &&& 0x7FF else (x >>> 23) &&& 0xFF
@@ -465,6 +554,10 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "direct U f64 fma" n i64 fun a b c => (Fast.fmaU B64 Fast.C64 rm a b c).1
     benchR "direct BV f64 fma" n i64 fun a b c =>
       (Fast.F64.fmaWith rm a.toBitVec b.toBitVec c.toBitVec).1.toNat.toUInt64
-  match check with
-  | some p => checkBaseline p
-  | none => return 0
+  match check, floor with
+  | some p, _ => checkBaseline p
+  | none, some f =>
+    match f.toNat? with
+    | some f => checkFloor f
+    | none => IO.eprintln s!"bad floor {f}"; return 3
+  | none, none => return 0

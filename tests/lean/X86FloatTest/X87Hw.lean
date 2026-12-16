@@ -88,7 +88,7 @@ inductive HwOut where
   | err (msg : String)
 deriving Repr, Inhabited, BEq
 
-def bit (n k : Nat) : Bool := n / 2 ^ k % 2 == 1
+def bit (n k : Nat) : Bool := n.testBit k
 
 def HwOut.render : HwOut → String
   | .ok r sw =>
@@ -159,15 +159,19 @@ def specExpect (op : String) (cw : Nat) (a : Nat) : Option Expect :=
 /-- An 80-bit pattern from its fields: sign, biased exponent (15 bits),
 integer bit `J`, fraction (63 bits). -/
 def mk80 (s : Bool) (e : Nat) (j : Bool) (f : Nat) : Nat :=
-  (if s then 2 ^ 79 else 0) + (e % 2 ^ 15) * 2 ^ 64 + (if j then 2 ^ 63 else 0) + f % 2 ^ 63
+  -- disjoint fields: `|||` is `+`, `&&& (2^k - 1)` is `% 2^k` (shifts and
+  -- masks, not powers, for the harness's throughput)
+  (if s then 1 <<< 79 else 0) ||| ((e &&& 0x7FFF) <<< 64) ||| (if j then 1 <<< 63 else 0) |||
+    (f &&& 0x7FFFFFFFFFFFFFFF)
 
-def exp80 (x : Nat) : Nat := x / 2 ^ 64 % 2 ^ 15
+def exp80 (x : Nat) : Nat := (x >>> 64) &&& 0x7FFF
 def jbit80 (x : Nat) : Bool := bit x 63
-def frac80 (x : Nat) : Nat := x % 2 ^ 63
+def frac80 (x : Nat) : Nat := x &&& 0x7FFFFFFFFFFFFFFF
 
 /-- An IEEE binary pattern of `e` exponent bits and `p` significand bits. -/
 def mkBin (e p : Nat) (s : Bool) (be f : Nat) : Nat :=
-  (if s then 2 ^ (e + p - 1) else 0) + (be % 2 ^ e) * 2 ^ (p - 1) + f % 2 ^ (p - 1)
+  (if s then 1 <<< (e + p - 1) else 0) ||| ((be &&& ((1 <<< e) - 1)) <<< (p - 1)) |||
+    (f &&& ((1 <<< (p - 1)) - 1))
 
 /-- The finite x87 value `±m · 2^q` (with `m < 2^64` after removing
 trailing zeros), as a canonical normal; `none` if it is not representable
@@ -402,23 +406,33 @@ def randBelow (n : Nat) : Gen Nat := modifyGet fun g => g.below n
 def randBits (w : Nat) : Gen Nat := do
   let mut x := 0
   for _ in [0:(w + 63) / 64] do
-    x := x * 2 ^ 64 + (← rand64)
-  return x % 2 ^ w
+    x := (x <<< 64) ||| (← rand64)
+  return x &&& ((1 <<< w) - 1)
 def randBool : Gen Bool := return (← randBelow 2) == 1
 def pick {α} [Inhabited α] (xs : List α) : Gen α := do return xs[← randBelow xs.length]!
 
 /-- A 64-bit significand pattern: uniform, or with a structured tail below
 a random rounding position (halfway, just around it, all ones, sparse). -/
-def randSig : Gen Nat := do
-  let r ← rand64
+def rand64U : Gen UInt64 := modifyGet fun g => g.next
+
+/-- `randSig` on `UInt64` (the same values: the masks are the powers of two
+of its specification, below `2^64`). -/
+def randSigU : Gen UInt64 := do
+  let r ← rand64U
   match ← randBelow 4 with
   | 0 => return r
   | 1 =>
     let k ← randBelow 64
-    let tail ← pick [0, 1, 2 ^ k - 1, 2 ^ k, 2 ^ k + 1, 2 ^ (k + 1) - 1]
-    return (r / 2 ^ (k + 1)) * 2 ^ (k + 1) + tail % 2 ^ (k + 1)
-  | 2 => return (r % 2) * (2 ^ 64 - 1) ^^^ (1 <<< (← randBelow 64))
-  | _ => return r &&& (← rand64) &&& (← rand64)
+    -- 2^(k+1) - 1, all ones for k = 63
+    let mask : UInt64 := if k == 63 then 0xFFFFFFFFFFFFFFFF else (1 <<< (k + 1).toUInt64) - 1
+    let p : UInt64 := 1 <<< k.toUInt64
+    let tail ← pick [0, 1, p - 1, p, p + 1, mask]
+    return (r &&& ~~~mask) ||| (tail &&& mask)
+  | 2 => return (if r &&& 1 == 1 then 0xFFFFFFFFFFFFFFFF else 0) ^^^
+      ((1 : UInt64) <<< (← randBelow 64).toUInt64)
+  | _ => return r &&& (← rand64U) &&& (← rand64U)
+
+def randSig : Gen Nat := return (← randSigU).toNat
 
 /-- The exponent windows of an op with an 80-bit operand: around the
 rounding boundaries that matter to it (unbiased x87 exponents). -/

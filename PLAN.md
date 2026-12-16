@@ -852,9 +852,11 @@ the SDM until the owner decides otherwise.
   §4.9.1.5), which is after rounding as for SSE. Confirm it on hardware
   before the policy is fixed.
 - **Denormal operands.** `DE` is raised when an operand is a denormal or
-  a pseudo-denormal, for the instructions whose SDM page lists `#D`:
-  arithmetic, comparisons, and `fld` of a binary32 or binary64
-  subnormal. The `fst`/`fstp` page does not list `#D`, so a narrowing
+  a pseudo-denormal, for the instructions whose SDM page lists `#D`, or,
+  where the Vol. 2 page and Vol. 1 Table C-2 disagree, as Table C-2 and
+  the hardware give it: arithmetic, comparisons (`fcomi` and `fucomi`
+  included, whose Vol. 2 page omits `#D`), and `fld` of a binary32 or
+  binary64 subnormal. The `fst`/`fstp` page does not list `#D`, so a narrowing
   store of a denormal or pseudo-denormal raises underflow and precision
   as the rounding gives them, and not `DE` (the AMD test machine agrees).
   The stores therefore use the policy with the denormal-operand flag
@@ -898,7 +900,10 @@ the SDM until the owner decides otherwise.
   set `C3 C2 C0` to `000` for greater, `001` for less, `100` for equal and
   `111` for unordered, and clear `C1`. `fcomi`/`fcomip` and
   `fucomi`/`fucomip` have the same invalid rules, set `ZF PF CF` as
-  `ucomis*` does, clear `C1`, and leave `C3 C2 C0` unchanged. With
+  `ucomis*` does, and leave `C1` and `C3 C2 C0` unchanged. The SDM's
+  Vol. 2 `FCOMI` page says `C1` is set to 0; the AMD EPYC 9R14 and the
+  Intel Xeon 8488C both leave it as it was, and the specification follows
+  them (decision 48). With
   invalid unmasked (part 20d), an invalid comparison leaves its
   condition codes (`C3 C2 C0`, or `ZF PF CF`) unchanged rather than
   writing unordered. The specification therefore returns the codes as
@@ -951,8 +956,10 @@ the SDM until the owner decides otherwise.
     including an overflow to infinity and a tiny result rounded away
     from zero, in every rounding mode;
   - `fisttp` clears it, even when it raises precision;
-  - `fld`, `fild` and the comparisons clear it, and `fxam` sets it to the
-    sign;
+  - `fld`, `fild` and the `fcom`, `fucom` and `ftst` comparisons clear
+    it, `fcomi`, `fcomip`, `fucomi` and `fucomip` leave it unchanged (as
+    observed on AMD and Intel; the SDM's Vol. 2 page says they clear it),
+    and `fxam` sets it to the sign;
   - with an unmasked overflow or underflow on a memory store (part 20d),
     the SDM's rule for that case applies. `C0`, `C2` and `C3` are set
   by comparisons and `fxam` as above. The stack-fault flag `SF`, `TOP`

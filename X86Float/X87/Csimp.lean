@@ -5,6 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.X87.FastConv
+public import X86Float.X87.FastOfInt
 public import X86Float.X87.FastStore
 public import X86Float.X87.FastInt
 
@@ -16,7 +17,7 @@ open IEEEFloat
 # `@[csimp]` hooks: the x87 API runs the fast implementations
 
 Each theorem states that a public `X86Float.X87` function (defined by the
-specification, `X86Float/X87/Spec.lean`) equals its `X86Float.X87.Fast`
+specification, `X86Float/X87/Spec/Basic.lean`) equals its `X86Float.X87.Fast`
 counterpart, through the reference (`X86Float.X87.Ref`); the compiler then
 uses the fast version wherever these hooks are visible (`import X86Float`).
 The generic forms `fldFrom`, `fstTo`, `toInt?` and `toIntRound?` stay on
