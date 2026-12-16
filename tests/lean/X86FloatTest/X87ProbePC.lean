@@ -61,6 +61,7 @@ def «p_X86Float_X87_arithRegPC» := @X86Float.X87.arithRegPC
 def «p_X86Float_X87_cls» := @X86Float.X87.cls
 def «p_X86Float_X87_cmpCodes» := @X86Float.X87.cmpCodes
 def «p_X86Float_X87_cmpOutcome» := @X86Float.X87.cmpOutcome
+def «p_X86Float_X87_cmpOutcomeI» := @X86Float.X87.cmpOutcomeI
 def «p_X86Float_X87_cmpPred» := @X86Float.X87.cmpPred
 def «p_X86Float_X87_cmpPredWith» := @X86Float.X87.cmpPredWith
 def «p_X86Float_X87_cmpZPC» := @X86Float.X87.cmpZPC

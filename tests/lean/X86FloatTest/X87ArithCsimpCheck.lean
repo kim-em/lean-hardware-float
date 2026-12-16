@@ -182,16 +182,25 @@ PC entry points are the 20c dispatch (the fallbacks above).
   Pins `tinyAk_pin`, `tinyWk_tiny`, `stepK_tinySlow`, `storeTinyWk_tiny`,
   `stepFstK_tiny`.
 * `Fast.tinyRef`: `U1` a special memory operand, `U2` a register operand
-  that is not finite and nonzero (underflow unmasked).  Pins
-  `tinyWk_slow`, `stepK_tinyRef`.
-* `Fast.rebiasRef`: `V1` a special memory operand, `V2` a zero register
-  operand, with a tiny result and underflow unmasked.  Pins
-  `rebiasWk_slow`, `stepK_rebiasRef`.
+  (or an operand's canonical register, for `execArith`) that is not finite
+  and nonzero (underflow unmasked).  Pins `tinyWk_slow`, `stepK_tinyRef`,
+  `stepOK_tinyRef`.
+* `Fast.rebiasRef`: under the underflow branch (a tiny result, underflow
+  unmasked) `V1` a special memory operand, `V2` a register operand that is
+  not finite and nonzero; under the overflow branch (overflow unmasked)
+  `V3` a special memory operand, `V4` such a register operand.  Pins
+  `rebiasWk_slow`, `stepK_rebiasRef`, `stepOK_rebiasRef`.
 * `Fast.storeTinyRef`: `E1` a stored register that is not finite and
   nonzero (underflow unmasked).  Pins `storeTinyWk_ref`, `stepFstK_ref`.
 * `Fast.rndSlow` in the bias-adjusted result at extended: `R2`.  Pins
   `rndXAk_base`, `rebiasWk_base`, `stepK_base`, `stepReg_baseRnd`,
   `stepM32_baseRnd`, `stepM64_baseRnd`.
+
+The operand form `execArith` has its own skeleton (`stepOK`, `tinyOk`,
+`rebiasOk`, `execArith_k`) and pins (`stepOK_tinyRef`, `stepOK_tinySlow`,
+`stepOK_rebiasRef`, `stepOK_rnd`, `stepOK_base`, `stepOp_rnd`,
+`stepOp_baseRnd`), counted on marked and unmarked operands and on
+unsupported ones (which read no fallback).
 
 `resolveF_congr` states that the `exec…` resolution forces the tininess
 thunk only past the invalid, zero-divide, denormal and overflow exceptions
