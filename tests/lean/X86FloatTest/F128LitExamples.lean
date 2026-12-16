@@ -107,6 +107,18 @@ def examples : List Ex := [
   ex "decimal just below 2^-16382 rn: tiny before rounding"
     (F128.ofCLiteral? "3.3621031431120935062626778173217526e-4932L") minNormal "UE PE",
   ex "2^-16382 exactly" (F128.ofCLiteral? "0x1p-16382L") minNormal "",
+  ex "2^-16382 + 2^-16498 rn: above the boundary, rounds down to it, no UE"
+    (F128.ofCLiteral? "0x1.00000000000000000000000000001p-16382L") minNormal "PE",
+  ex "2^-16382 + 2^-16498 tz: no UE"
+    (F128.ofCLiteralWith? .towardZero "0x1.00000000000000000000000000001p-16382L") minNormal "PE",
+  ex "decimal just above 2^-16382 rn: no UE"
+    (F128.ofCLiteral? "3.3621031431120935062626778173217527e-4932L") minNormal "PE",
+  ex "long decimal just below 2^-16382 rn: tiny before rounding"
+    (F128.ofCLiteral? ("3.36210314311209350626267781732175260259807934484647124010882722980874269939071" ++
+      String.ofList (List.replicate 2000 '9') ++ "e-4932L")) minNormal "UE PE",
+  ex "long decimal just above 2^-16382 rn: no UE"
+    (F128.ofCLiteral? ("3.36210314311209350626267781732175260259807934484647124010882722980874269939073" ++
+      String.ofList (List.replicate 2000 '0') ++ "1e-4932L")) minNormal "PE",
   ex "largest finite, decimal" (F128.ofCLiteral? "1.189731495357231765085759326628007e4932L")
     maxFinite "PE",
   ex "largest finite, hex" (F128.ofCLiteral? "0x1.ffffffffffffffffffffffffffffp16383L") maxFinite "",

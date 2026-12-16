@@ -27,6 +27,7 @@ parse x87 random|1000000|59000
 # loaded AMD EPYC 9R14 host (nice 19, 4 cores) with `lake exe litbench`, 2026-12-16.
 parse f128 1000-digit decimal near midpoint|1000000|235200
 parse f128 boundary expansion (990 digits)|1000000|246600
+parse f128 1000-digit decimal near 2^-16382|1000000|288700
 parse f128 huge or tiny exponent|1000000|193800
 parse f128 1000-digit hex|1000000|118800
 parse f128 random|1000000|64200

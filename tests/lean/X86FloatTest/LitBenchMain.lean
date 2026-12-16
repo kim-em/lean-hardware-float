@@ -251,6 +251,24 @@ def exactBoundary80 : Array String := Id.run do
       out := out.push (sci d' x' "L")
   return out
 
+/-- About-1000-character decimals within a relative 10^-30 of the smallest
+normal 2^-16382, on both sides: its first 990 significant digits moved by a
+random amount below `10^(990 - keep)` for `keep` from 31 to 90.  Every one
+rounds to 2^-16382 or a neighbour, inexactly, so the conversion runs the
+before-rounding tininess comparison at the normal boundary. -/
+def nearMinNormal128 (n : Nat) : Gen (Array String) := do
+  let f := LitTestF128.F128f
+  let (m, k) := f.val (2 ^ f.fb)
+  let (d, x) := toDec m k
+  let (D, X) := first990 d x 0
+  let mut out := #[]
+  for i in [0:n] do
+    let keep := 31 + (← rand 60)
+    let r := (← randDigits false (990 - keep)).toNat!
+    let D' := if i % 2 == 0 then D + r else D - r
+    out := out.push (sci D' X "L")
+  return out
+
 /-- Huge and tiny written exponents, and long mantissas around the overflow
 threshold (1e4932) and the subnormal range (1e-4951). -/
 def hugeExponents80 (n : Nat) : Gen (Array String) := do
@@ -436,6 +454,8 @@ def categories (seed : UInt64) (n : Nat) : Array Cat := Id.run do
   cs := cs.push (parseCat128 "parse f128 1000-digit decimal near midpoint"
     (gen "mid128" (nearMidpoints128 n)))
   cs := cs.push (parseCat128 "parse f128 boundary expansion (990 digits)" exactBoundary128)
+  cs := cs.push (parseCat128 "parse f128 1000-digit decimal near 2^-16382"
+    (gen "minnorm128" (nearMinNormal128 n)))
   cs := cs.push (parseCat128 "parse f128 huge or tiny exponent" (gen "huge128" (hugeExponents128 n)))
   cs := cs.push (parseCat128 "parse f128 1000-digit hex" (gen "hex128" (longHex128 n)))
   cs := cs.push (parseCat128 "parse f128 random" (gen "rand128" (randomValid128 (4 * n))))

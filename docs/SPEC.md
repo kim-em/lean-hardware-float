@@ -2682,7 +2682,12 @@ underflow is raised for a tiny inexact result, tininess detected before
 rounding, as for the arithmetic. Compiled code runs
 `IEEEFloat.LitConv.DLit.toBitsBefore` (`IEEEFloat/Literal/Tiny.lean`), the
 bounded integer conversion with the before-rounding underflow test, which
-never builds a `Rat` (`DLit.toBitsBefore_eq`).  Its core conversions
+never builds a `Rat` (`DLit.toBitsBefore_eq`). The test runs only for an
+inexact result that is not tiny after rounding and has biased exponent 0
+or 1 (`bexp_roundBits_le_one`), and then compares the literal's leading
+digits with `2^-16382 = 5^16382 / 10^16382`, so the integers it builds stay
+below `2 · 5^16382` whatever the length of the literal.
+Its core conversions
 `LitConv.ofDecimalImpl` and `ofHexImpl` branch on `wfB f`: a well-formed
 format runs the workers `ofDecimalWF` / `ofHexWF`, which have no rational
 arithmetic, and only a degenerate format (not `Format.WF`) rounds the exact
@@ -2712,7 +2717,9 @@ name), so `AArch64Float` imports nothing from `X86Float`.
 Oracles: glibc's `strtold`, `printf("%La")` and `printf("%.*Le")` where
 `long double` is binary128 (AArch64), and `strtof128` and `strfromf128` on
 x86-64. On x86-64 `strtof128` detects tininess after rounding, so the
-underflow flag of a result that rounds to exactly `±2^-16382` is allowed to
-differ there, and only there (`tests/ORACLES.md`). Worst cases
+underflow flag of an inexact result that rounds to exactly `±2^-16382`
+from an exact value below `2^-16382` in magnitude (checked from the
+literal's rational value) is allowed to differ there, and only there
+(`tests/ORACLES.md`). Worst cases
 (`litbench`, AMD EPYC 9R14): about 230 µs for a 1000-digit literal, 260 µs
 for shortest printing and 13 µs for hex printing.

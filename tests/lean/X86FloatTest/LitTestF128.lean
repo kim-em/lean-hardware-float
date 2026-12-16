@@ -22,8 +22,10 @@ on `_Float128` elsewhere (x86-64); it names the entry point it uses.
   IE, ZE, OE, UE and PE must equal the oracle's on the text without the
   suffix.  One difference is allowed, and only with `strtof128`: glibc on
   x86-64 detects tininess after rounding, binary128 on AArch64 before
-  (`f128Policy`), so for a result of magnitude exactly 2^-16382 rounded
-  from a value below it our UE may be set where `strtof128`'s is not.  These
+  (`f128Policy`), so for an inexact result of magnitude exactly 2^-16382
+  rounded from a value below it our UE may be set where `strtof128`'s is
+  not.  The input's magnitude is checked from its exact rational value
+  (`tininessAfterOnly`, with known answers in `exemptionCases`).  These
   cases are counted and reported (`tininess-after`), and must be the only
   flag differences.  With `strtold` (AArch64) nothing is allowed.
 * A constant without the suffix must give `ParseError.wrongType
@@ -147,12 +149,55 @@ structure Pending where
 
 def strip (s : String) : String := String.ofList s.toList.dropLast
 
+/-- Whether the exact value of the signed or unsigned constant `s` is below
+the smallest normal 2^-16382 in magnitude, from its exact rational value
+(`false` if `s` does not parse).  Called only for a result of magnitude
+2^-16382, so the value is near the boundary and its rational is small. -/
+def exactTinyBefore (s : String) : Bool :=
+  match IEEEFloat.parseSignedL s with
+  | .ok (_, l) => IEEEFloat.isTinyBefore Format.binary128 l.value
+  | .error _ => false
+
 /-- The one allowed flag difference with an oracle that detects tininess
-after rounding (`after`): our UE set and the oracle's clear, everything else
-equal, for a result of magnitude exactly 2^-16382. -/
-def tininessAfterOnly (after : Bool) (bits ours theirs : Nat) : Bool :=
-  after && bits % 2 ^ 127 == 2 ^ 112 && ours &&& 0x10 != 0 && theirs &&& 0x10 == 0 &&
-    (ours ^^^ theirs) &&& comparedFlags == 0x10
+after rounding (`after`): our UE set and the oracle's clear, everything
+else equal, for an inexact result of magnitude exactly 2^-16382 whose exact
+input `s` is below 2^-16382 in magnitude (tiny before rounding, not after).
+An exact 2^-16382, or a value above it that rounds down to it, is not
+tiny before rounding either, so a UE there is never exempt. -/
+def tininessAfterOnly (after : Bool) (s : String) (bits ours theirs : Nat) : Bool :=
+  after && bits % 2 ^ 127 == 2 ^ 112 && ours &&& 0x20 != 0 && ours &&& 0x10 != 0 &&
+    theirs &&& 0x10 == 0 && (ours ^^^ theirs) &&& comparedFlags == 0x10 && exactTinyBefore s
+
+/-- Known answers for the exemption: `(input, our flags, oracle flags,
+exempt)`, each with result 2^-16382 (bits `2^112`) and the oracle detecting
+tininess after rounding.  Only a value below 2^-16382 rounded up to it is
+exempt; an exact 2^-16382 and values above it rounded down to it are not,
+even with a spurious UE and PE. -/
+def exemptionCases : Array (String × Nat × Nat × Bool) := #[
+  ("0x1.ffffffffffffffffffffffffffff8p-16383", 0x30, 0x20, true),
+  ("-0x1.ffffffffffffffffffffffffffff8p-16383", 0x30, 0x20, true),
+  ("0x1p-16382", 0x30, 0x20, false),
+  ("0x1p-16382", 0x10, 0x00, false),
+  ("0x1.00000000000000000000000000001p-16382", 0x30, 0x20, false),
+  ("-0x1.00000000000000000000000000001p-16382", 0x30, 0x20, false),
+  -- 2^-16382 = 3.362103143112093506262677817321752602598...e-4932
+  ("3.3621031431120935062626778173217526e-4932", 0x30, 0x20, true),
+  ("3.3621031431120935062626778173217527e-4932", 0x30, 0x20, false),
+  -- not inexact on our side, or another flag differing: never exempt
+  ("0x1.ffffffffffffffffffffffffffff8p-16383", 0x10, 0x00, false),
+  ("0x1.ffffffffffffffffffffffffffff8p-16383", 0x31, 0x20, false)]
+
+/-- Check `tininessAfterOnly` against `exemptionCases`. -/
+def checkExemption (r0 : Report) : IO Report := do
+  let mut r := r0
+  for (s, ours, theirs, want) in exemptionCases do
+    r := r.check "l-exemption"
+    let got := tininessAfterOnly true s (2 ^ 112) ours theirs
+    if got != want then
+      r ← r.fail s!"[l-exemption] {repr s} flags ours {toHex ours 2}, oracle {toHex theirs 2}: exempt {got}, expected {want}"
+    if tininessAfterOnly false s (2 ^ 112) ours theirs then
+      r ← r.fail s!"[l-exemption] {repr s}: exempt with an oracle that detects tininess before rounding"
+  return r
 
 /-- Compare pending results with the oracle (`after`: the oracle detects
 tininess after rounding, see `tininessAfterOnly`). -/
@@ -167,7 +212,7 @@ def flush (r0 : Report) (pend : Array Pending) (after : Bool) : IO Report := do
       r ← r.fail s!"[{p.tag}] {repr p.s}: accepted, but the oracle consumed {a.consumed} of {a.len} characters of {repr p.query}"
     else if a.bits != p.bits then
       r ← r.fail s!"[{p.tag}] {repr p.s} mode {p.mode}: ours {toHex p.bits 32}, oracle {toHex a.bits 32} (flags ours {toHex p.flags 2}, oracle {toHex a.flags 2})"
-    else if tininessAfterOnly after p.bits p.flags a.flags then
+    else if tininessAfterOnly after p.query p.bits p.flags a.flags then
       let k := "allowed: UE, tininess after rounding in the oracle"
       r := { r with perTag := r.perTag.insert k (r.perTag.getD k 0 + 1) }
     else
@@ -595,6 +640,7 @@ def run (full : Bool) (seed : UInt64) (fault : FaultKind) : IO UInt32 := do
   let t0 ← IO.monoMsNow
   let mut times : Array (String × Nat) := #[]
   let mut r := newReport
+  r ← checkExemption r
   r ← runCases r handCases after fault
   r ← runSigned r after fault
   let ta ← IO.monoMsNow
