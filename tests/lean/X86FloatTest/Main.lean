@@ -35,6 +35,7 @@ import X86FloatTest.F128CView
 import X86FloatTest.X87Tiny
 import X86FloatTest.F128Kat
 import X86FloatTest.F128Obs
+import X86FloatTest.F128Diff
 import X86FloatTest.F128DivSqrt
 
 open IEEEFloat
@@ -77,7 +78,8 @@ double` literal entry points (milestone 20b; block `x87-literals`,
 `X86FloatTest.X87LitExamples`), and the x87 printers on one encoding
 of each class (block `x87-print`, `X86FloatTest.X87PrintExamples`), the
 binary128 known answers (milestone 21; block `f128-kat`,
-`X86FloatTest.F128Kat`), the binary128 observation runs of
+`X86FloatTest.F128Kat`), `f128diff`'s rule for unavailable oracle replies
+(block `f128diff-unavailable`, `X86FloatTest.F128Diff`), the binary128 observation runs of
 `tests/f128/obs` against the specification (block `f128-obs`,
 `X86FloatTest.F128Obs`; run from the package root), the compiled
 binary128 API and its generic kernels on tiny formats against the
@@ -172,6 +174,7 @@ def main (args : List String) : IO UInt32 := do
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
       ("x87-fast", X87Fast.check cfg.maxReport),
       ("f128-kat", F128.Kat.check f128Fault cfg.quiet),
+      ("f128diff-unavailable", F128.unavailableSelfTest cfg.quiet),
       ("f128-obs", F128.Obs.check f128Fault cfg.quiet),
       ("f128-fast", F128Fast.check cfg.fault cfg.maxReport),
       ("f128-divsqrt", F128DivSqrt.check cfg.maxReport)]

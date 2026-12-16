@@ -113,15 +113,34 @@ def Tally.add (t u : Tally) (maxReport : Nat) : Tally :=
     errors := t.errors + u.errors, unavailable := t.unavailable + u.unavailable,
     reports := t.reports ++ u.reports.extract 0 (maxReport - t.reports.size) }
 
+/-- Whether the oracle advertises binary16 (`f16=1` in its `info` line). -/
+def infoHasF16 (info : String) : Bool := (info.splitOn " f16=1").length > 1
+
+/-- The one unavailable reply the harness accepts: `U no-f16 <op>` for a
+binary16 conversion, from an oracle whose `info` line says `f16=0`.  Any
+other `U` reply is an infrastructure error, so that an operation the oracle
+silently stops answering cannot pass unchecked. -/
+def unavailableOk (hasF16 : Bool) (op : String) (line : String) : Bool :=
+  !hasF16 && (op == "tof16" || op == "fromf16") && line == s!"U no-f16 {op}"
+
 /-- Compare one slice of replies with the model (a pure computation, run
-in parallel tasks). -/
-def checkSlice (cfg : Config) (t : Target) (cases : Array Case) (replies : Array String)
-    (lo hi : Nat) : Tally := Id.run do
+in parallel tasks).  `hasF16` is the oracle's `f16=` advertisement. -/
+def checkSlice (cfg : Config) (t : Target) (hasF16 : Bool) (cases : Array Case)
+    (replies : Array String) (lo hi : Nat) : Tally := Id.run do
   let mut r : Tally := {}
   for i in [lo:hi] do
     let k := cases[i]!
     let line := replies[i]!
-    if line.startsWith "U " then r := { r with unavailable := r.unavailable + 1 }; continue
+    if line.startsWith "U " then
+      if unavailableOk hasF16 k.op.name line then
+        r := { r with unavailable := r.unavailable + 1 }
+      else
+        r := { r with errors := r.errors + 1 }
+        if r.reports.size < cfg.maxReport then
+          let msg := s!"ERROR {k.describe}: unexpected unavailable reply {line} (only \
+            `U no-f16 <op>` for a binary16 conversion from an oracle with f16=0 is accepted)"
+          r := { r with reports := r.reports.push msg }
+      continue
     match Out.parse? line with
     | none =>
       r := { r with errors := r.errors + 1 }
@@ -144,7 +163,7 @@ def checkSlice (cfg : Config) (t : Target) (cases : Array Case) (replies : Array
   return r
 
 /-- Run a chunk of cases through the oracle and compare. -/
-def runChunk (cfg : Config) (t : Target) (cases : Array Case) : IO Tally := do
+def runChunk (cfg : Config) (t : Target) (hasF16 : Bool) (cases : Array Case) : IO Tally := do
   let input := String.join (cases.toList.map fun k => k.render ++ "\n")
   let out ← try outputWithInput cfg.oracle input
     catch e => return { errors := cases.size, reports := #[s!"ERROR cannot run {cfg.oracle}: {e}"] }
@@ -159,7 +178,7 @@ def runChunk (cfg : Config) (t : Target) (cases : Array Case) : IO Tally := do
   let step := (cases.size + parts - 1) / parts
   let tasks := (List.range parts).map fun p =>
     Task.spawn (prio := .dedicated) fun _ =>
-      checkSlice cfg t cases replies (p * step) (min cases.size ((p + 1) * step))
+      checkSlice cfg t hasF16 cases replies (p * step) (min cases.size ((p + 1) * step))
   return tasks.foldl (fun acc tk => acc.add tk.get cfg.maxReport) {}
 
 /-- The operand triples of one operation. -/
@@ -207,7 +226,7 @@ def run (cfg : Config) : IO UInt32 := do
     while i < cases.size do
       let part := cases.extract i (i + cfg.chunk)
       i := i + part.size
-      r := r.add (← runChunk cfg t part) cfg.maxReport
+      r := r.add (← runChunk cfg t (infoHasF16 info) part) cfg.maxReport
     if r.checked == 0 && r.unavailable > 0 then uncovered := uncovered ++ [op.name]
     if !cfg.quiet then
       IO.println s!"{op.name}: checked={r.checked} failures={r.failures} errors={r.errors}\
@@ -256,5 +275,36 @@ partial def parseArgs (args : List String) (cfg : Config := {}) : Except String 
     | some k => parseArgs r { cfg with fault := k }
     | none => .error s!"unknown fault {v}"
   | a :: _ => .error s!"unknown argument {a}"
+
+/-- Bite test of the unavailable-reply rule (lake test block
+`f128diff-unavailable`): `checkSlice` on canned replies must count the
+documented `U no-f16 <op>` as unavailable only from an oracle with `f16=0`,
+and must count every other `U` reply (for example `U unexpected sqrt`, an
+oracle that stops answering a supported operation) as an error. -/
+def unavailableSelfTest (quiet : Bool := false) : IO (Nat × Nat) := do
+  let cfg : Config := { quiet := true }
+  let some sqrtOp := Op.byName? "sqrt" | throw (IO.userError "no sqrt op")
+  let some toF16 := Op.byName? "tof16" | throw (IO.userError "no tof16 op")
+  let some fromF16 := Op.byName? "fromf16" | throw (IO.userError "no fromf16 op")
+  let one := 0x3FFF0000000000000000000000000000
+  -- (description, hasF16, case, reply, expected (unavailable, errors))
+  let cases : List (String × Bool × Case × String × Nat × Nat) :=
+    [("U unexpected sqrt is an error", false, ⟨sqrtOp, "rne", 0, one, 0, 0⟩, "U unexpected sqrt", 0, 1),
+     ("U no-f16 on sqrt is an error", false, ⟨sqrtOp, "rne", 0, one, 0, 0⟩, "U no-f16 sqrt", 0, 1),
+     ("U no-f16 tof16 with f16=0 is unavailable", false, ⟨toF16, "rne", 0, one, 0, 0⟩, "U no-f16 tof16", 1, 0),
+     ("U no-f16 fromf16 with f16=0 is unavailable", false, ⟨fromF16, "rne", 0, 0x3C00, 0, 0⟩, "U no-f16 fromf16", 1, 0),
+     ("U no-f16 tof16 with f16=1 is an error", true, ⟨toF16, "rne", 0, one, 0, 0⟩, "U no-f16 tof16", 0, 1),
+     ("U no-f16 with the wrong op is an error", false, ⟨toF16, "rne", 0, one, 0, 0⟩, "U no-f16 fromf16", 0, 1),
+     ("U with no reason is an error", false, ⟨toF16, "rne", 0, one, 0, 0⟩, "U ", 0, 1)]
+  let mut fails := 0
+  for (d, f16, k, reply, u, e) in cases do
+    let r := checkSlice cfg .x86 f16 #[k] #[reply] 0 1
+    let ok := r.unavailable == u && r.errors == e && r.checked == 0
+    if !ok then fails := fails + 1
+    if !ok || !quiet then
+      IO.println s!"{if ok then "ok  " else "FAIL"} f128diff unavailable rule: {d} \
+        (unavailable={r.unavailable} errors={r.errors})"
+  IO.println s!"  f128diff unavailable-reply rule: {cases.length} checked, {fails} failures"
+  return (cases.length, fails)
 
 end X86FloatTest.F128

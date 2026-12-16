@@ -2646,7 +2646,14 @@ lemma `F128.<name>_eq_fast : @F128.<name> = @Fast.F128.<name>`:
   remainder test, which needs no tininess or overflow case at binary128
   (`binary128_sqrtOk`);
 - each kernel is proved equal to the reference implementation `Ref.*
-  f128Policy` (`addG_eq`, …), and so to the specification.
+  f128Policy` (`addG_eq`, …), and so to the specification. Every kernel
+  needs only `f.WF`, except `sqrtG`: `sqrtG_eq` also needs `fracBits ≤
+  -emin`, so that the square root of every finite operand is normal and
+  needs no tininess or overflow case (`sqrtOk_of`). Binary128 satisfies it
+  (`112 ≤ 16382`). On a well-formed format that fails it, such as `⟨2, 5⟩`,
+  `sqrtG` is wrong: the smallest subnormal `0x01` gives `0x10`, where the
+  specification gives `0x04`. Reuse the kernel only on formats with that
+  condition.
 
 No compiled path reaches `Rat`, the specification, the reference
 implementation or the decoded-value layer: `F128CsimpCheck` (run by the
