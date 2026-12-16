@@ -358,8 +358,8 @@ Non-module files may import it as before.
   never clear, no write on an unmasked exception, the priority, `C1`,
   the precision-control rounding (exact encoding, monotone, extended =
   20c) and the rebias range. Decisions 48 (b) and 49 (a) are applied.
-  Every line of the AMD and Intel 20d reports (187,819 cases with
-  `other.txt` and the AMD `cwseq.txt`, 1,584 skipped for `frndint`, which
+  Every line of the AMD and Intel 20d reports (187,966 cases with
+  `other.txt` and `cwseq.txt`, 1,584 skipped for `frndint`, which
   is out of scope) agrees with
   `exec…` (exe `x87obs`, in the audit), and the block `x87-pc-unmasked`
   of `lake test` holds 136 of them. `Env.fldcw` sets `ES` and `B` when

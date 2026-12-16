@@ -3046,12 +3046,14 @@ owner (note-3c, item 5).
 `ES` and `B` included. `Env.fnstcw` is the control word. `Env.fldcw`
 loads the word and sets `ES` and `B` when it unmasks a sticky flag that
 is set: after a masked divide-by-zero, `fldcw 0x037B` then `fnstsw`
-reads `0xB884` on the AMD EPYC 9R14 (`0x8084` without `TOP`). An `fldcw`
-that unmasks only clear flags changes nothing else. Re-masking never
+reads `0xB884` on the AMD EPYC 9R14 and the Intel Xeon 8488C (`0x8084`
+without `TOP`). An `fldcw` that unmasks only clear flags changes nothing
+else. Re-masking never
 clears `ES`: with a fault pending the next `fldcw` is a waiting
 instruction and delivers the fault without loading its word, so the
 model keeps `ES` and `B` (`Env.fldcw_grows`). Evidence: `cwseq.txt`
-(147 lines, every flag; note-3d-fldcw.txt), checked by `x87obs`. `Env.fnclex`
+(147 lines per machine, every flag, AMD and Intel identical;
+note-3d-fldcw.txt), checked by `x87obs`. `Env.fnclex`
 clears the six sticky flags, `ES` and `B`. The SDM leaves `C0`–`C3`
 undefined after `fnclex`, and the model keeps them.
 
@@ -3103,9 +3105,8 @@ control in `c1.txt`, and 29/29/70 and 51/51/93 in `unmasked.txt`.
   `cwseq.txt`, and the `fldcw 0x037B` case (`0x8084` without `TOP`).
 - The exe `x87obs` (`tests/lean/X86FloatTest/X87ObsMain.lean`, run by
   `scripts/audit.sh`) reads every line of `pc.txt`, `pcb.txt`,
-  `other.txt`, `unmasked.txt` and `c1.txt` for both machines, and
-  `cwseq.txt` where a machine has one (AMD so far): 187,819 cases, each
-  checked against `exec…` and `Env.fldcw`. It checks the destination
+  `other.txt`, `unmasked.txt`, `c1.txt` and `cwseq.txt` for both
+  machines: 187,966 cases, each checked against `exec…` and `Env.fldcw`. It checks the destination
   register or memory with its sentinel, the status word apart from
   `TOP`, the fault against `ES` (for `cwseq`, also where the fault
   arrives), the pop, and `RFLAGS` for `fcomi`. Only `frndint`, out of

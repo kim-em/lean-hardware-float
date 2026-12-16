@@ -169,9 +169,10 @@ def default : Env := {}
 /-- `fldcw`: load a control word.  A sticky flag that the new word
 unmasks makes the exception pending, and `ES` and `B` read 1 at once
 (`fnstsw` after the `fldcw`; the fault itself arrives at the next waiting
-instruction).  Observed on the AMD EPYC 9R14 for each of the six flags:
-`tests/hw/x87/observations/AuthenticAMD-0x19-0x11/cwseq.txt`,
-note-3d-fldcw.txt.  `ES` and `B` already set stay set: with a fault
+instruction).  Observed on the AMD EPYC 9R14 and the Intel Xeon 8488C
+for each of the six flags: `cwseq.txt` under
+`tests/hw/x87/observations/AuthenticAMD-0x19-0x11/` and
+`.../GenuineIntel-0x6-0x8f/`, note-3d-fldcw.txt.  `ES` and `B` already set stay set: with a fault
 already pending, `fldcw` is itself a waiting instruction and delivers the
 fault without loading the word (the same report), so no re-masking
 `fldcw` ever runs with `ES` set. -/

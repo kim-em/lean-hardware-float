@@ -5,8 +5,8 @@ Milestone 20d observations, question 3d: fldcw after a masked flag (ES and B,
 Env.fldcw).  Data, not specification.  AMD (AuthenticAMD 0x19/0x11, AMD EPYC
 9R14), run on the build box at commit f9e0f72; the same report was produced
 on a second machine of the same model, identical apart from the kernel line.
-Intel: not yet run (`x87-obs cwseq`, or `scripts/x87-arith-tests.sh observe`,
-which now also writes cwseq.txt).
+Intel (GenuineIntel 0x6/0x8f, Xeon Platinum 8488C), run at commit 9746747:
+the 147 data lines are identical to AMD's.
 
 Method (tests/hw/x87/obs.S, CWSEQ; obs.c, prog_cwseq).  From fninit: fldcw
 cw0 = 0x037F (all masked), load b then a, one register operation (fdiv or
