@@ -121,7 +121,13 @@ completed:
   Ref-against-A checks, 0 failures) and was stopped in shard 1.
 - Half slice 7 (`SEED=7 ./scripts/half-tests.sh nightly <shard> 24 7 8`,
   shards 0–23): TODO(half slice 7 results).
-- A64 slice 3: A64RESULT
+- A64 slice 3 (`scripts/a64-sweep-tests.sh nightly <shard> 16 3 4 api`,
+  AWS Graviton4 c8g.2xlarge, 8 vCPUs, MIDR 410fd4f1 (Neoverse V2), with
+  `FEAT_FP16` and `FEAT_BF16`): incomplete. Shards 0–10 passed, each
+  summary `0 failed, 0 skipped`: 13 sweeps per shard (shard 0 also the 200
+  half unary sweeps), 38,399,377,408 cases, 0 mismatches, 8359 s in all
+  (682–1258 s per shard). The instance was stopped from outside during
+  shard 11, so shards 11–15 remain: TODO(A64 slice 3 shards 11–15).
 
 Between 7ebb9d4 and 7090c28 the code under the sweeps changed, among
 others `AArch64Float/Csimp.lean`, `AArch64Float/Fast/Basic.lean` and
