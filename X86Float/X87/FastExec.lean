@@ -235,6 +235,31 @@ bits): by `tinyA` on its exact value for a finite nonzero register. -/
   | some (s, e, m, _) => tinyA dst rm s ⟨0, m⟩ ((e : Int) - 16446)
   | none => storeTinyRef dst rm x
 
+/-- `storeTiny` on an operand. -/
+def storeTinyOp (dst : Format) (rm : RoundingMode) (o : Operand) : Bool :=
+  match o with
+  | some (b, _) => (decode b).isFinite && decide ((decode b).rat ≠ 0) && isTiny dst rm (decode b).rat
+  | none => false
+
+/-- `storeTiny` through its operand; the kernel does not unfold the match on
+`XBits.operand x` of a symbolic `x` (as `Ref.fstTo_fun`). -/
+theorem storeTiny_fun (dst : Format) (rm : RoundingMode) :
+    X87.storeTiny dst rm = fun x => storeTinyOp dst rm (XBits.operand x) := by
+  delta X87.storeTiny
+  funext x
+  generalize XBits.operand x = o
+  cases o with
+  | none => rfl
+  | some p => obtain ⟨b, d⟩ := p; rfl
+
+theorem storeTiny_of_reg {dst : Format} {rm : RoundingMode} {x : F80} {b : Bits fmt} {d : Bool}
+    (h : reg x = some (b, d)) :
+    X87.storeTiny dst rm x =
+      ((decode b).isFinite && decide ((decode b).rat ≠ 0) && isTiny dst rm (decode b).rat) := by
+  rw [congrFun (storeTiny_fun dst rm) x]
+  rw [show XBits.operand x = reg x from rfl, h]
+  rfl
+
 theorem storeTinyW_eq (dst : Format) (hp1 : 1 ≤ dst.p) (hp2 : dst.p ≤ 64) (rm : RoundingMode) (x : F80) :
     storeTinyW dst rm x = storeTiny dst rm x := by
   unfold storeTinyW
@@ -244,17 +269,9 @@ theorem storeTinyW_eq (dst : Format) (hp1 : 1 ≤ dst.p) (hp2 : dst.p ≤ 64) (r
     have hc : (⟨0, m⟩ : U128).toNat = m.toNat := by rw [U128.toNat_mk]; simp
     have hv : (decode a).rat = Value.signRat s * ((m.toNat : Rat) / ((1 : Nat) : Rat)) * 2 ^ ((e : Int) - 16446) := by
       rw [signRat_div_one, rat_eq, na.sig, na.qexp, decode_sign, na.sign]
-    unfold storeTiny
-    split
-    · rename_i b' d' heq
-      rw [show x.operand = reg x from rfl, ra, Option.some.injEq, Prod.mk.injEq] at heq
-      obtain ⟨rfl, -⟩ := heq
-      rw [na.isFinite, Bool.true_and, hv]
-      exact tinyA_correct dst hp1 hp2 rm s _ _ m.toNat 1 ((e : Int) - 16446) Nat.one_pos
-        (by rw [hc]; exact (rtoAt_one_zero _ _).symm) (Or.inr (exact_one_zero _ _))
-    · rename_i heq
-      rw [show x.operand = reg x from rfl, ra] at heq
-      cases heq
+    rw [storeTiny_of_reg ra, na.isFinite, Bool.true_and, hv]
+    exact tinyA_correct dst hp1 hp2 rm s _ _ m.toNat 1 ((e : Int) - 16446) Nat.one_pos
+      (by rw [hc]; exact (rtoAt_one_zero _ _).symm) (Or.inr (exact_one_zero _ _))
   · rfl
 
 /-! ## The instructions -/

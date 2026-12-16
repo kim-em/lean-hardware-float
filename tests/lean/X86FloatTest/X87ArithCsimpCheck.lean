@@ -166,6 +166,11 @@ def specOnly : List Name :=
   -- the operation semantics of `X87/Theory.lean` and `X87/TheoryArith.lean`
   (["fistOp", "fstOp", "toIntOp", "toIntRoundOp", "ArithOp.exact", "ArithOp.spec", "arithOut",
     "intBits", "nanResult"].map x) ++
+  -- the rounding at a precision control and the written-out operations of `X87/PC/Basic.lean`,
+  -- and the exact result and its tininess and bias adjustment of `X87/PC/Basic.lean`, under
+  -- the hooked operations and instructions
+  (["pcRoundBits", "pcFinite", "addBitsP", "subBitsP", "mulBitsP", "divBitsP", "sqrtBitsP",
+    "sqrtChooseTie", "pcSqrtPos", "arithExact", "pcTiny", "rebiasResult"].map x) ++
   -- the literal parser and the printer, routed and checked by `LiteralCsimpCheck.lean`
   (["ofCLiteral?", "ofCLiteralWith?", "ofCLiteralWithImpl?", "ofSignedLiteral?",
     "ofSignedLiteralImpl?", "decCharsOf", "decCharsOfFast", "toDecChars", "toShortestDecimal",
@@ -244,7 +249,9 @@ def probes : List (Name × Name) :=
    (`X87ProbePermitted, `X86Float.C.LongDouble.Permitted),
    (`X87ProbeConsumer, `X86Float.Consumer.X87), (`X87ProbePolicy, `X86Float.X87.Policy),
    (`X87ProbeLiteral, `X86Float.X87.Literal), (`X87ProbePrint, `X86Float.X87.Print),
-   (`X87ProbeTheory, `X86Float.X87.Theory), (`X87ProbeTheoryArith, `X86Float.X87.TheoryArith)]
+   (`X87ProbeTheory, `X86Float.X87.Theory), (`X87ProbeTheoryArith, `X86Float.X87.TheoryArith),
+   (`X87ProbePC, `X86Float.X87.PC), (`X87ProbeExec, `X86Float.X87.Exec),
+   (`X87ProbeTheoryExec, `X86Float.X87.TheoryExec)]
 
 def probeModule (p : Name) : Name := `X86FloatTest ++ p
 
@@ -257,7 +264,9 @@ def defsModules : List Name :=
    `X86Float.X87.FastBasic, `X86Float.X87.FastRound, `X86Float.X87.FastConv, `X86Float.X87.FastOfInt,
    `X86Float.X87.FastStore, `X86Float.X87.FastInt, `X86Float.X87.FastAdd, `X86Float.X87.FastMul,
    `X86Float.X87.FastDiv, `X86Float.X87.FastSqrt, `X86Float.X87.FastArith, `X86Float.X87.FastFma,
-   `X86Float.X87.FastCmp, `X86Float.X87.CsimpArith]
+   `X86Float.X87.FastCmp, `X86Float.X87.CsimpArith, `X86Float.X87.PC.Basic, `X86Float.X87.Exec.Basic,
+   `X86Float.X87.FastPCRound, `X86Float.X87.FastPC, `X86Float.X87.FastPCSqrt, `X86Float.X87.FastExec,
+   `X86Float.X87.CsimpPC, `X86Float.X87.CsimpExec]
 
 /-- The modules imported by `m`, transitively, with `m`. -/
 def importClosure (env : Environment) (m : Name) : NameSet := Id.run do
@@ -281,7 +290,10 @@ def hooked : List (Name × Name) :=
     "fucomi", "mul", "sqrt", "sub", "cls", "fabs", "fchs", "fild", "fist", "fisttp", "fld32",
     "fld64", "fst32", "fst64", "fxam", "fxamClass", "ofInt", "ofInt128", "ofInt64", "ofUInt128",
     "ofUInt64", "toInt128?", "toInt16?", "toInt32?", "toInt64?", "toUInt128?", "toUInt16?",
-    "toUInt32?", "toUInt64?"].map fun o => (x o, k o)) ++
+    "toUInt32?", "toUInt64?", "addBitsPC", "subBitsPC", "mulBitsPC", "divBitsPC", "sqrtBitsPC",
+    "addPC", "subPC", "mulPC", "divPC", "sqrtPC", "arithPC", "arithRegPC", "arithM32PC",
+    "arithM64PC", "arithIntPC", "fsqrtPC", "execArith", "execArithReg", "execArithM32",
+    "execArithM64", "execArithInt", "execFst32", "execFst64", "storeTiny"].map fun o => (x o, k o)) ++
   (["add", "sub", "mul", "div", "sqrt", "fma", "toFloat", "toDouble", "toInt32AnnexF",
     "toInt64AnnexF", "toUInt32AnnexF", "toUInt64AnnexF", "fmin", "fmax"].map fun o =>
     (ld o, ld (o ++ "Fast")))
@@ -294,6 +306,11 @@ def m32Fb : List Name := [x "mem32"]
 def m64Fb : List Name := [x "mem64"]
 def intFb : List Name := [x "memInt", x "Ref.ofInt"]
 def arithK : List Name := [k "addW", k "mulW", k "divW"]
+def pcFb : List Name := arithFb ++ [k "rndSlowP", k "arithRefP"]
+def pcK : List Name := arithK ++ [k "addWP", k "mulWP", k "divWP"]
+def pcSqrtFb : List Name := sqrtFb ++ [k "sqrtRefP"]
+def execFb : List Name := pcFb ++ [k "tinySlow", k "tinyRef", k "rebiasRef"]
+def storeFb : List Name := [k "tinySlow", k "storeTinyRef"]
 
 /-- Each entry point with a kernel or a fallback: the kernels its compiled
 code must reach and the fallbacks it may reach.  Any other entry point must
@@ -325,6 +342,25 @@ def routes : List (Name × List Name × List Name) :=
     ("ofUInt64", [k "addW"], arithFb ++ m32Fb)] ++
    (["eq", "ne", "lt", "le", "gt", "ge"].map fun o => (o, [k "cmpW"], cmpFb))).map
     (fun (o, ks, fb) => (ld o, ks, fb)) ++
+  -- precision control (`X87/PC/Basic.lean`) and the full control word (`X87/Exec/Basic.lean`)
+  ([("addPC", [k "addW", k "addWP"]), ("subPC", [k "addW", k "addWP"]),
+    ("mulPC", [k "mulW", k "mulWP"]), ("divPC", [k "divW", k "divWP"]),
+    ("addBitsPC", [k "addW", k "addWP"]), ("subBitsPC", [k "addW", k "addWP"]),
+    ("mulBitsPC", [k "mulW", k "mulWP"]), ("divBitsPC", [k "divW", k "divWP"]),
+    ("arithPC", pcK), ("arithRegPC", pcK)].map fun (o, ks) => (x o, ks, pcFb)) ++
+  ([("arithM32PC", m32Fb), ("arithM64PC", m64Fb), ("arithIntPC", intFb)].map fun (o, fb) =>
+    (x o, pcK, pcFb ++ fb)) ++
+  (["sqrtPC", "fsqrtPC", "sqrtBitsPC", "execFsqrt"].map fun o =>
+    (x o, [k "sqrtW", k "sqrtWP"], pcSqrtFb)) ++
+  (["execArith", "execArithReg"].map fun o => (x o, pcK, execFb)) ++
+  ([("execArithM32", m32Fb), ("execArithM64", m64Fb), ("execArithInt", intFb)].map fun (o, fb) =>
+    (x o, pcK, execFb ++ fb)) ++
+  (["execFst32", "execFst64", "storeTiny"].map fun o => (x o, [], storeFb)) ++
+  [(x "execFist", [], [x "Ref.fist"]), (x "execFisttp", [], [x "Ref.fist"]),
+   (x "execFild", [k "ofIntBig"], [k "rndSlow", x "Ref.ofInt"])] ++
+  (["execFcom", "execFucom", "execFcomi", "execFucomi"].map fun o => (x o, [k "cmpW"], cmpFb)) ++
+  ([("execFcomM32", "fcomM32", m32Fb), ("execFcomM64", "fcomM64", m64Fb)].map
+    fun (o, f, fb) => (x o, [k "cmpW"], cmpFb ++ [x f] ++ fb)) ++
   [(cn "u64ToF80With", [k "addW"], arithFb ++ m32Fb),
    (cn "f80ToU64Seq", [k "addW", k "cmpW"], arithFb ++ cmpFb),
    (cn "f80ToU64With", [k "addW", k "cmpW"], arithFb ++ cmpFb),
@@ -338,7 +374,9 @@ def routeOf (e : Name) : List Name × List Name :=
 /-- Each kernel and its allowed fallbacks, walked on its own. -/
 def kernels : List (Name × List Name) :=
   [(k "addW", [k "rndSlow"]), (k "mulW", [k "rndSlow"]), (k "divW", [k "rndSlow"]),
-   (k "sqrtW", []), (k "fmaW", [k "rndSlow"]), (k "cmpW", []), (k "ofIntBig", [k "rndSlow"])]
+   (k "sqrtW", []), (k "fmaW", [k "rndSlow"]), (k "cmpW", []), (k "ofIntBig", [k "rndSlow"]),
+   (k "addWP", [k "rndSlowP"]), (k "mulWP", [k "rndSlowP"]), (k "divWP", [k "rndSlowP"]),
+   (k "sqrtWP", [])]
 
 /-! ## Rational nodes -/
 
@@ -350,7 +388,10 @@ def specFns : List Name :=
   ["fld32", "fld64", "fst32", "fst64", "ofInt", "fild", "fist", "fisttp", "add", "sub", "mul",
    "div", "sqrt", "fma", "arith", "arithReg", "arithM32", "arithM64", "arithInt", "fsqrt",
    "compare", "fcom", "fcomM32", "fcomM64", "fucom", "ftst", "fcomi", "fucomi", "cmpPredWith",
-   "cmpPred"].map x ++ specOnly ++ [`X86Float.C.toUIntAnnexF, `IEEEFloat.C.fmin, `IEEEFloat.C.fmax]
+   "cmpPred", "addBitsPC", "subBitsPC", "mulBitsPC", "divBitsPC", "sqrtBitsPC", "addPC", "subPC",
+   "mulPC", "divPC", "sqrtPC", "arithPC", "arithRegPC", "arithM32PC", "arithM64PC", "arithIntPC",
+   "fsqrtPC", "execArith", "execArithReg", "execArithM32", "execArithM64", "execArithInt",
+   "execFst32", "execFst64", "storeTiny"].map x ++ specOnly ++ [`X86Float.C.toUIntAnnexF, `IEEEFloat.C.fmin, `IEEEFloat.C.fmax]
 
 /-- `n` is a specification function or one of its compiled auxiliaries. -/
 def specOf : Name → Bool
