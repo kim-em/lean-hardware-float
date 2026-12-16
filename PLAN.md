@@ -323,8 +323,9 @@ soft-float library routines. The specification is the generic one at
     for every Lean stable release and every
     release candidate from then on. Before that, don't tag. The tag is
     named after the toolchain (for example `v4.37.0-rc2`) and points at a
-    commit of `main` whose `lean-toolchain` is that toolchain and whose CI
-    is green, including the stable library build, so downstream projects
+    commit of `main` whose `lean-toolchain` is that toolchain and whose
+    checks pass, in CI or in a local run recorded in `STATUS.md`,
+    including the stable library build, so downstream projects
     can pin a tag that matches their toolchain.
     - Tags follow the lockstep bumps: a toolchain that `main` never adopts,
       such as a release candidate superseded before every repository was
@@ -391,7 +392,7 @@ soft-float library routines. The specification is the generic one at
       normal CI, Codex review and merge process.
   - Open a PR at each significant point: the end of a milestone, or a
     substantial coherent part of one. PR size is not a concern.
-  - **Second opinion from Codex.** Once CI is green, get an independent
+  - **Second opinion from Codex.** Once CI, or the recorded local checks, pass, get an independent
     review from Codex using the `gpt-6.2-sol` model, run from the
     repository root on the PR branch:
 
