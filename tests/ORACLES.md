@@ -68,15 +68,18 @@ Notes:
   in model `api-fma`, `F32/F64.fmadd*Env` in model `env`), and once more
   through the generic `Spec.fma` (model `generic-fma`).
 * **Exhaustive sweeps.** `sweep` (`tests/lean/X86FloatTest/Sweep.lean`,
-  run nightly by `scripts/sweep-tests.sh`) runs a unary instruction on every
+  run by `scripts/sweep-tests.sh`) runs a unary instruction on every
   operand of a range through the driver's binary `sweep` command and
   compares result bits and all six flags.  Models: `api` (the default and
-  the nightly choice: the compiled public API, `F32.sqrtWith` and
+  the model of the recorded runs: the compiled public API, `F32.sqrtWith` and
   `F32.sqrt`, ..., through the `@[csimp]` hooks), `fast` (the low-level
   `X86Float.Fast` functions), `ref` and `spec`; an unknown model is a usage
   error.  The range must be nonempty and lie inside the operation's source
   width (else exit 2), so a misconfigured shard cannot count towards
-  exhaustive coverage.
+  exhaustive coverage.  The sweeps are not run in CI: each is run once,
+  locally, at low priority, at a recorded commit, with its counts in
+  `STATUS.md` (PLAN.md, *Testing* item 4), and rerun when the code under
+  it changes.
 * **Compiled API against Ref.** `lake test` (block `api`,
   `tests/lean/X86FloatTest/ApiCheck.lean`) compares every hooked `F32` /
   `F64` function (the `*With` forms, the default-rounding projections,
@@ -491,13 +494,14 @@ Notes:
     boundaries); `Spec` against A on 2000 random cases per op and mode,
     and `Spec = Ref` on another 2000; and the A-against-B self-check on
     every unary input and 2^22 random cases per op and SSE mode.
-    Nightly (`half-sweeps`, 24 shards): every one of the 2^32 operand
+    `half-tests.sh nightly` (24 shards, run locally as PLAN.md's
+    *Testing* item 4 says, counts in `STATUS.md`): every one of the 2^32 operand
     pairs of `add sub mul div`, and every binary32 source of the narrowing
     to the format, for both formats in all six modes (60 sweeps of 2^32),
     and every operand pair of `min max ucomi comi eq lt le unordered` (16
     sweeps): Ref against A, and A against B in the SSE modes; plus the CI
-    suite with 2^20 pairs and a shard-dependent seed.  The 76 sweeps are
-    spread over 8 nights (`<slice> 8`), 9 or 10 per night.
+    suite with 2^20 pairs and a shard-dependent seed.  `<slice> 8` splits
+    the 76 sweeps into 8 slices of 9 or 10.
   - **Cost** (AMD EPYC 9R14, one core): `Ref` takes about 3.3–4.3 µs
     per binary operation and 1.4–2.3 µs per unary operation or
     conversion; `Spec` about twice that; A and B together about 47 ns per
@@ -506,8 +510,8 @@ Notes:
     self-check.  The comparisons and min/max cost about as much as the
     arithmetic (a 2^32 sweep of binary16 `min`, Ref against A, measured
     5.7 core-hours with the oracle stream on the same host), so the 76
-    nightly sweeps are about 300–430 core-hours, 9 or 10 sweeps (about
-    2.2 core-hours per shard of 24) a night.
+    sweeps are about 300–430 core-hours, and one slice of 8 about
+    2.2 core-hours per shard of 24.
 * **AArch64 hardware.** The driver (`tests/hw/a64/driver.c`,
   `tests/hw/a64/ops.S`, built to `.lake/hw/a64float-hw` by
   `scripts/a64-hw-tests.sh`; protocol in `tests/hw/a64/README.md`)
@@ -715,7 +719,7 @@ Notes:
   index, `b` = bits 16–31), one driver process per shard, and compares the
   whole destination and the FPSR cumulative flags of every record (16
   bytes: result, FPSR, status; FPSR starts at 0, no trap enabled).
-  Models: `api` (the default and the nightly choice: the compiled public
+  Models: `api` (the default and the model of the recorded runs: the compiled public
   API `F16`/`F32`/`F64` `…With`, through the `@[csimp]` hooks into
   `AArch64Float.Fast`, and under FPCR = 0 also the default projection,
   for the integer conversions too),
@@ -751,9 +755,12 @@ Notes:
     before rounding, `FZ16`, the A64 NaN rules, `bfcvt`) is covered by the
     hardware sweeps above through the API, which is proved equal to the
     specification.
-  - Runs: the exhaustive coverage is the nightly CI job (`a64-sweeps`,
-    `ubuntu-24.04-arm`): 16 shards of each sweep's range, a quarter of the
-    sweeps a night (`<slice> 4`), so the whole set every four nights.
+  - Runs: not in CI.  The whole set is run once, locally, at low
+    priority, at a recorded commit, as
+    `scripts/a64-sweep-tests.sh nightly <shard> 16 <slice> 4 api` for
+    every shard and slice (16 shards of each sweep's range, a quarter of
+    the sweeps per slice), with the counts in `STATUS.md` (PLAN.md,
+    *Testing* item 4).  It is rerun when the code under it changes.
     One-off evidence (milestone 13, Graviton4, 8 vCPUs, `--shards 8`,
     model `api`): 21 of the 54 sweeps in full (the ten binary32 unary
     sweeps and the eleven binary16 pair sweeps in round to nearest), 2^32
@@ -763,10 +770,8 @@ Notes:
     (more operands take the reference path) and `fcvtzs`/`fcvtzu` (out of
     range inputs saturate through the reference path); the 21 sweeps
     took 6.8 h, the whole set projects to 16.4 h, i.e. 131 vCPU-hours.
-    A nightly shard (1/16 of the range of 13 or 14 sweeps) is about
-    2 vCPU-hours: about 30 minutes on the 4-vCPU arm64 runner at the
-    Graviton4's per-core speed, about an hour at half of it, under the
-    300-minute timeout.
+    One shard of one slice (1/16 of the range of 13 or 14 sweeps) is
+    about 2 vCPU-hours.
 * **A64 `bfcvt`** (PLAN.md, milestone 16).  `bfcvt` is the only A64
   bfloat16 instruction in scope: its operand is binary32, so its whole
   input space is the 2^32 binary32 patterns, and there are no bfloat16
@@ -797,8 +802,8 @@ Notes:
     `FZ16`, all of them; `api` and `ref`) and 13 trap settings (`api`,
     `api-env`, `ref`); `spec` on a sample in 7 settings.  A fault variant
     is applied to the library models and must be detected by each.
-  - `a64bfcvt spec` (nightly job `a64-bfcvt-sweeps`, 8 shards,
-    `scripts/a64-bfcvt-tests.sh`): all 2^32 operands in FPCR 0, RP, RM, RZ
+  - `a64bfcvt spec` (`scripts/a64-bfcvt-tests.sh nightly`, 8 shards, run
+    locally as PLAN.md's *Testing* item 4 says, counts in `STATUS.md`): all 2^32 operands in FPCR 0, RP, RM, RZ
     and with all five trap enables (`9F00`), and the edge set in 24
     settings (`FZ`, `DN`, `FZ`+`DN` in each `RMode`; `FZ16`, `AHP`, all
     controls; `IOE`, `UFE`, `OFE`, `IXE`, `IDE`, `FZ`+`UFE`, `FZ`+`IDE`,
@@ -808,10 +813,9 @@ Notes:
     `api` under FPCR = 0 8.7 µs since it also checks the default
     projection), so
     one 2^32 sweep is about 4 core-hours (10.4 under FPCR = 0) and the
-    night's set about 27 core-hours, 8 shards of about 50 minutes on a
-    4-core runner.  Too slow
-    for every push, so it is nightly; with milestone 13's fast `bfcvt`
-    behind the API the same sweeps become much cheaper.
+    whole set about 27 core-hours, 8 shards of about 3.4 core-hours.  Too
+    slow for every push, so it is run locally; with milestone 13's fast
+    `bfcvt` behind the API the same sweeps become much cheaper.
   - `a64bfcvt hw` (the driver's binary `sweep bfcvt`, one driver process
     per shard): the hardware against the oracle on every record (whole
     64-bit destination, FPSR flags, trap status), and against the library
@@ -996,8 +1000,9 @@ Notes:
   stray byte or drop the last one.  About 10.7 µs per input on one core of the AMD
   EPYC 9R14 (shard 0 of 16, both sweeps: 5764 core-seconds, 69 s on 192
   cores, no mismatch), so both sweeps together are about 26 core-hours;
-  the nightly `x87-sweeps` job splits them into 16 shards
-  (`scripts/x87-sweep-tests.sh <shard> 16`), each about 1.6 core-hours.
+  `scripts/x87-sweep-tests.sh <shard> 16` splits them into 16 shards,
+  each about 1.6 core-hours, run locally (PLAN.md, *Testing* item 4,
+  counts in `STATUS.md`).
 * **Known answers.** A few dozen hardware cases, each worked out by hand
   from the Intel SDM, with full outcomes.  They exercise the comparator on
   NaN payloads, flags and trap outcomes independently of the library's

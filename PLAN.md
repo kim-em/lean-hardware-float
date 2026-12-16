@@ -365,7 +365,8 @@ soft-float library routines. The specification is the generic one at
     commits pinned in `lake-manifest.json`, never through local paths.
     Bumping a dependency is an ordinary commit that CI checks.
   - A scheduled nightly workflow runs the long jobs (large random test
-    ranges, sweeps and benchmarks).
+    ranges and benchmarks). The exhaustive 2³² sweeps are not run in CI
+    (*Testing*, item 4).
   - Third-party test inputs are fetched by the workflow at pinned versions
     with checksums, and cached.
   - Main is always green: a red CI run on main is fixed before any other
@@ -1614,13 +1615,21 @@ each of them as a corollary of the theory above. The known requirements:
      `sqrtss`, `cvtss2sd`, `cvttss2si` (32 and 64 bits) and `cvtsi2ss` (32
      bits) on x86-64, and of `fsqrt`, `fcvt` to double and to half,
      `fcvtzs`/`fcvtzu` (32 and 64 bits) and `scvtf`/`ucvtf` (32 bits) on
-     AArch64. These run nightly, sharded across jobs, after benchmarking
-     the time per shard.
+     AArch64.
    - **binary16 on AArch64, against hardware:** every unary input and
      every operand pair of the native half-precision instructions, in
      every rounding mode.
    - **binary16 and bfloat16:** every unary input and every operand pair,
      against the specification.
+   - **How the large sweeps are run.** The sweeps of 2³² cases (the
+     binary32 unary sweeps, every binary16 and bfloat16 operand pair,
+     A64 `bfcvt` (milestone 16) and the x87 sweeps of item 11) and the
+     A64 half unary sweeps run with them are not run in CI. Each is run
+     once, locally, at low priority, with the repository's scripts at a
+     recorded commit, and its counts are recorded in `STATUS.md`. It is
+     rerun only when the code under it changes. The tiny-format tests
+     and the sampled runs CI already makes (such as `half-tests.sh ci`)
+     stay in CI.
 5. **Berkeley TestFloat** (BSD), fetched and built at test time. Run
    `testfloat_gen` vectors for every operation and conversion in scope
    (for `long double`, see item 11), in
@@ -1703,7 +1712,8 @@ each of them as a corollary of the theory above. The known requirements:
      64 bits; the structured hard cases; at least 10⁷ random inputs per
      operation in CI, and more nightly.
    - **Exhaustive:** `fld m32fp` on all 2³² inputs, and `fild m32int` on
-     all 2³² integers, nightly, against the specification; every
+     all 2³² integers, against the specification, run locally as item 4
+     says; every
      operand pair of the explicit-integer-bit encoding of `⟨3, 3⟩` (128
      encodings) and of a few other tiny formats, in every rounding mode,
      against the specification, on every push.
@@ -2083,7 +2093,10 @@ release-tag gate.
   `long double`), every theorem in Theory and in Consumer requirements is
   proved (apart from the x87 and
   binary128 ones of milestones 20 and 21), and so are milestone 17's
-  bridge theorems, apart from any recorded as blocked upstream.
+  bridge theorems, apart from any recorded as blocked upstream. The
+  sweeps that *Testing* item 4 runs locally count when `STATUS.md` records a
+  passing run of each at a commit after which the code under it has not
+  changed.
   Milestones 18 and 19 are done.
 - `docs/SPEC.md` documents every operation's specification, every NaN rule
   and the environment semantics, for both architectures, and

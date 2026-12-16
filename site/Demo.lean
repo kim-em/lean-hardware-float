@@ -594,8 +594,9 @@ says exactly which parts of an outcome each oracle compares.
   $`2 \cdot 10^{4}`. It also runs a fixed corpus and constructed
   rounding-boundary cases. Nightly runs `Ref` on $`7 \cdot 10^{6}`, the fast model
   on $`1.75 \cdot 10^{7}` and `Spec` on $`7 \cdot 10^{5}`, in each of six
-  copies with different seeds. It also sweeps all $`2^{32}` inputs of `sqrtss`,
-  `cvtss2sd`, both widths of `cvttss2si`, and `cvtsi2ss`.
+  copies with different seeds. All $`2^{32}` inputs of `sqrtss`,
+  `cvtss2sd`, both widths of `cvttss2si`, and `cvtsi2ss` are swept too,
+  on a local machine rather than in CI.
 - *AArch64 hardware*: `tests/hw/a64`, on an AWS Graviton4. It covers every
   A64 scalar op in scope at H, S and D. It ran $`10^{7}` random inputs per op
   with FPCR = 0 and found no mismatches. CI also runs $`2 \cdot 10^{5}` per op in each directed
@@ -616,11 +617,12 @@ says exactly which parts of an outcome each oracle compares.
   the four rounding modes, plus the zeros, subnormals, infinities and NaNs
   under `FZ`, `DN`, `FZ16` and `AHP`. There were no mismatches against an
   independent oracle transcribed from the Arm ARM. The same oracle checks
-  every input in software each night.
+  every input in software, on a local machine.
 - *binary16 and bfloat16*: sweeps of all $`2^{32}` operand pairs of
   `add sub mul div`, and of every binary32 source of the narrowing. They run
-  in both formats and all six modes against the `tests/half` oracle. One
-  slice runs each night, and coverage is complete every eight nights.
+  in both formats and all six modes against the `tests/half` oracle.
+  They are too long for CI, so they are run once on a local machine at a
+  recorded commit, and again when the code under them changes.
 - *glibc*: `strtod` and `strtof` check literal parsing in four rounding
   modes. `printf` checks shortest decimal printing. Hex output is read back
   with `strtod` and `strtof`.

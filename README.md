@@ -151,7 +151,7 @@ make -C tests/half && lake build halftest && ./scripts/half-tests.sh ci
 ./scripts/half-tests.sh sweep f16 add rne   # one exhaustive 2^32 sweep
 lake exe testfloat --arch a64   # the A64 forms against TestFloat (tininess before rounding)
 lake exe a64bfcvt spec --fpcr c00000   # bfcvt on every binary32 operand in one FPCR, against its oracle
-./scripts/a64-bfcvt-tests.sh list       # the bfcvt sweeps run nightly (8 shards)
+./scripts/a64-bfcvt-tests.sh list       # the bfcvt sweeps (8 shards, run locally, not in CI)
 ./scripts/fetch-reflibs.sh && lake build refcheck && ./scripts/reflib-tests.sh ci
                                 # cross-check against the reference libraries (x86 and A64 forms)
 ```
