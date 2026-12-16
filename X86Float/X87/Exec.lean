@@ -231,9 +231,12 @@ root never overflows or underflows). -/
 def execFsqrt (x : F80) : Option (Step F80) :=
   (env.ready?).map fun pc => resolve env.cw env.sw (fsqrtPC pc env.mode x) false false none
 
+/-- The step of `fxam` with result `r`: the class written to `C3 C2 C0`, the
+sign to `C1`. -/
+def fxamStep (r : FxamClass × Bool) : Step FxamClass := ⟨some r.1, (env.writeFxam r).sw, true⟩
+
 /-- `fxam`: the class in `C3 C2 C0` and the sign in `C1`; raises nothing. -/
-def execFxam (x : F80) : Option (Step FxamClass) :=
-  (env.ready?).map fun _ => ⟨some (fxam x).1, (env.writeFxam (fxam x)).sw, true⟩
+def execFxam (x : F80) : Option (Step FxamClass) := (env.ready?).map fun _ => fxamStep env (fxam x)
 
 /-- A comparison (`cc`: the `fcom` family, writing `C3 C2 C0`). -/
 def execCmp (cc : Bool) (o : CmpOutcome) : Option (Step (Bool × Bool × Bool)) :=

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Forbidden-construct audit of the three libraries (IEEEFloat, X86Float,
-# AArch64Float).  Four parts:
+# AArch64Float).  Five parts:
 #  1. a textual scan of the library sources for `sorry`, `admit`, `axiom`,
 #     `@[extern`, `implemented_by`, `native_decide` (which would pull in
 #     the compiler as a trusted component), `scoped csimp` and `local csimp`
@@ -43,7 +43,10 @@
 #  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
 #     every definition that X86Float.Legacy.Frozen shares with the live code,
 #     and every frozen copy of the encoding layer, has its pre-split type and
-#     value (tests/frozen-foundation.txt).
+#     value (tests/frozen-foundation.txt);
+#  5. the milestone 20d observation check (lake exe x87obs): every case of the
+#     committed x87 observation reports (tests/hw/x87/observations) against
+#     the specification of the full control word (X86Float/X87/Exec.lean).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
@@ -142,4 +145,8 @@ lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1
 # the encoding layer that X86Float.Legacy.Frozen shares with the live code
 # is the pre-split one
 lake env lean --run tests/lean/X86FloatTest/FrozenCheck.lean check tests/frozen-foundation.txt || status=1
+# the milestone 20d observation reports (tests/hw/x87/observations): every
+# committed case agrees with the specification of the full control word
+lake build x87obs >/dev/null
+.lake/build/bin/x87obs || status=1
 exit $status
