@@ -1,0 +1,48 @@
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+
+Milestone 20d observations, question 3d: fldcw after a masked flag (ES and B,
+Env.fldcw).  Data, not specification.  AMD (AuthenticAMD 0x19/0x11, AMD EPYC
+9R14), run on the build box at commit f9e0f72; the same report was produced
+on a second machine of the same model, identical apart from the kernel line.
+Intel: not yet run (`x87-obs cwseq`, or `scripts/x87-arith-tests.sh observe`,
+which now also writes cwseq.txt).
+
+Method (tests/hw/x87/obs.S, CWSEQ; obs.c, prog_cwseq).  From fninit: fldcw
+cw0 = 0x037F (all masked), load b then a, one register operation (fdiv or
+fmul ST(0),ST(1)), fnstsw -> sw0; fldcw cw1, fnstsw -> sw1; fldcw cw2,
+fnstsw -> sw2; fxsave; fwait.  fnstsw does not wait.  A step that did not
+run leaves eeee.  A SIGFPE is recorded with the opcode byte at RIP (d9 an
+fldcw, 9b the final fwait) and the control and status words of the signal
+context.  Operations: 0/0 (IE), den*1 (DE alone, exact), 1/0 (ZE),
+big*big (OE PE), tiny*tiny (UE PE), 1/3 (PE), 1*1 (nothing).  Sequences per
+operation: for each of the six flags, unmask it then re-mask, keep masked
+then unmask, unmask twice; unmask all (0x0340) then re-mask; masked
+throughout; 0x037B then re-mask.  147 lines.  Checked line by line against Env.fldcw by x87obs.
+
+1. fldcw unmasking a set sticky flag sets ES and B at once (every flag, every
+   operation that sets it: 23/23 lines where cw1 unmasks a set flag have
+   sw1 = sw0 | 0x8080, and the next fldcw faults, item 3):
+     [ZE] cw1=037b: sw0=3004 sw1=b084        (the review's 0xb884 with TOP=7)
+     [IE] cw1=037e: sw0=3001 sw1=b081
+     [DE] cw1=037d: sw0=3002 sw1=b082
+     [OE] cw1=0377: sw0=3228 sw1=b2a8        (C1 kept)
+     [UE] cw1=036f: sw0=3030 sw1=b0b0
+     [PE] cw1=035f: sw0=3220 sw1=b2a0
+   The flags, C0-C3 and TOP are unchanged; only ES (bit 7) and B (bit 15).
+2. fldcw unmasking only flags that are not set changes nothing: sw1 = sw0
+   (124/124 lines where cw1 unmasks no set flag), and no fault from it.
+3. Re-masking does not run.  With a fault pending (ES set by the previous
+   fldcw), the next fldcw is itself a waiting instruction: it delivers the
+   pending exception (SIGFPE with d9 at RIP), sw2 stays eeee, and the
+   context's control word is still cw1 (fcw=037b in the ZE case).  So no
+   hardware state has ES cleared by a re-masking fldcw; only fnclex/fninit
+   (and fldenv/frstor, not observed) clear it.
+4. Unmasked only at the last fldcw (cw2): sw2 has ES and B, and the fault
+   arrives at the final fwait (9b).
+5. The fault context's status word equals the last fnstsw (ES and B set).
+
+As specification (X87/Env.lean, Env.fldcw): ES := ES || P and B := B || P,
+P = some set sticky flag is unmasked by the new word.  With ES clear before,
+that is ES = B = P (item 1 and 2).  With ES set before, the hardware never
+runs the fldcw (item 3); the model keeps ES and B set.

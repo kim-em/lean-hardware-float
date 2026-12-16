@@ -66,8 +66,10 @@ def parse? (line : String) : Option Obs := do
   | [] => none
   | w :: rest =>
     if w.startsWith "#" then none
-    else if w.startsWith "[" then
-      let op :: kvs := rest | none
+    else if w.startsWith "[" || rest.any (·.startsWith "cw=") then
+      let (op, kvs) ← if w.startsWith "[" then
+          match rest with | op :: kvs => some (op, kvs) | [] => none
+        else some (w, rest)
       let get (k : String) : Option String :=
         (kvs.find? (·.startsWith (k ++ "="))).map (·.drop (k.length + 1) |>.toString)
       let num (k : String) : Option Nat := (get k).bind hexNat?
@@ -231,6 +233,67 @@ def check (o : Obs) : Verdict := Id.run do
   | "fucomip" => return fin (execFucomi env a (f80 b)) fun s => cmpCheck s 1 true
   | _ => return .skipped op
 
+
+/-! ## `cwseq.txt`: `fldcw` after a masked flag -/
+
+/-- One `cwseq` line: the case tag (which operation), the three control
+words, the operands and the three status words read (`0xEEEE`: the step did
+not run), whether and where a fault arrived, and the fault context's or the
+final image's control and status words. -/
+structure CwObs where
+  tag : String
+  cws : List Nat
+  a : Nat
+  b : Nat
+  sws : List Nat
+  fault : Bool
+  at? : Option Nat
+  fcw : Nat
+  fsw : Nat
+deriving Repr, Inhabited
+
+def parseCwseq? (line : String) : Option CwObs := do
+  let ws := (line.splitOn " ").filter (· ≠ "")
+  let tag :: "cwseq" :: _ :: kvs := ws | none
+  let get (k : String) : Option String :=
+    (kvs.find? (·.startsWith (k ++ "="))).map (·.drop (k.length + 1) |>.toString)
+  let num (k : String) : Option Nat := (get k).bind hexNat?
+  some { tag := (tag.drop 1).dropEnd 1 |>.toString,
+         cws := [← num "cw0", ← num "cw1", ← num "cw2"], a := ← num "a", b := ← num "b",
+         sws := [← num "sw0", ← num "sw1", ← num "sw2"], fault := (← get "fault") == "1",
+         at? := num "at", fcw := ← num "fcw", fsw := ← num "fsw" }
+
+/-- Check a `cwseq` line: the operation (`fdiv` or `fmul` of `ST(0) = a` by
+`ST(1) = b`) under `cw0` from `fninit`, then `Env.fldcw` of `cw1` and `cw2`.
+An `fldcw` with a fault pending (`Env.pending`) delivers it instead of
+running (opcode `d9`), and the final `fwait` delivers a fault pending then
+(`9b`).  `TOP` is masked out of the status words. -/
+def checkCwseq (o : CwObs) : Verdict := Id.run do
+  let aop ← match o.tag with
+    | "IE" | "ZE" | "PE" => pure ArithOp.div
+    | "DE" | "OE" | "UE" | "none" => pure ArithOp.mul
+    | t => return .mismatch s!"unknown case {t}"
+  let env : X87.Env := { cw := BitVec.ofNat 16 (o.cws.getD 0 0x37f) }
+  let some s := execArithReg env aop (f80 o.a) (f80 o.b) | return .unspecified
+  let mask := 0xFFFF - 0x3800
+  let mut e := env.after s
+  let mut errs : List String := []
+  let mut expect : List Nat := [e.sw.toBits.toNat]
+  let mut faultAt : Option Nat := none
+  for cw in o.cws.drop 1 do
+    if faultAt.isSome then expect := expect ++ [0xeeee]
+    else if e.pending then faultAt := some 0xd9; expect := expect ++ [0xeeee]
+    else e := e.fldcw (BitVec.ofNat 16 cw); expect := expect ++ [e.sw.toBits.toNat]
+  if faultAt.isNone && e.pending then faultAt := some 0x9b
+  for (x, y, i) in expect.zip (o.sws.zip [0, 1, 2]) do
+    let ok := if x == 0xeeee then y == 0xeeee else x &&& mask == y &&& mask
+    if !ok then errs := errs ++ [s!"sw{i} spec={hx x} hw={hx y}"]
+  if faultAt.isSome != o.fault then errs := errs ++ [s!"fault spec={faultAt.isSome} hw={o.fault}"]
+  else if o.fault && faultAt != o.at? then errs := errs ++ [s!"fault at spec={faultAt.map hx} hw={o.at?.map hx}"]
+  if e.cw.toNat != o.fcw then errs := errs ++ [s!"fcw spec={hx e.cw.toNat} hw={hx o.fcw}"]
+  if e.sw.toBits.toNat &&& mask != o.fsw &&& mask then errs := errs ++ [s!"fsw spec={hx e.sw.toBits.toNat} hw={hx o.fsw}"]
+  return verdictOf errs
+
 /-- Tallies of a run. -/
 structure Tally where
   total : Nat := 0
@@ -238,23 +301,50 @@ structure Tally where
   skipped : Nat := 0
   unspecified : Nat := 0
   mismatch : Nat := 0
+  /-- Data rows (not blank, not `#`) that neither parser reads. -/
+  unparsed : Nat := 0
+  /-- Skips of anything but `frndint`, the one instruction out of scope. -/
+  badSkips : Nat := 0
   firsts : Array String := #[]
   skippedOps : List String := []
 deriving Inhabited
 
+/-- The one expected skip. -/
+def expectedSkip (why : String) : Bool := why.startsWith "frndint"
+
+def Tally.note (t : Tally) (maxReport : Nat) (msg : String) : Tally :=
+  if t.firsts.size < maxReport then { t with firsts := t.firsts.push msg } else t
+
 def Tally.add (t : Tally) (maxReport : Nat) (loc : String) (line : String) : Tally :=
-  match parse? line with
+  let trimmed := line.trimAscii.toString
+  let verdict? : Option Verdict :=
+    if trimmed.isEmpty || trimmed.startsWith "#" then none
+    else match parseCwseq? line with
+      | some c => some (checkCwseq c)
+      | none => match parse? line with
+        | some o => some (check o)
+        | none => some (.mismatch "unparsed")
+  match verdict? with
   | none => t
-  | some o =>
+  | some (.mismatch "unparsed") =>
+    ({ t with unparsed := t.unparsed + 1 }).note maxReport s!"{loc}: {line}\n    unparsed data row"
+  | some v =>
     let t := { t with total := t.total + 1 }
-    match check o with
+    match v with
     | .ok => { t with ok := t.ok + 1 }
     | .skipped op =>
       let ops := if t.skippedOps.contains op then t.skippedOps else op :: t.skippedOps
-      { t with skipped := t.skipped + 1, skippedOps := ops }
-    | .unspecified => { t with unspecified := t.unspecified + 1 }
+      let t := { t with skipped := t.skipped + 1, skippedOps := ops }
+      if expectedSkip op then t
+      else ({ t with badSkips := t.badSkips + 1 }).note maxReport s!"{loc}: {line}\n    unexpected skip ({op})"
+    | .unspecified =>
+      ({ t with unspecified := t.unspecified + 1 }).note maxReport s!"{loc}: {line}\n    unspecified (none)"
     | .mismatch why =>
-      let fs := if t.firsts.size < maxReport then t.firsts.push s!"{loc}: {line}\n    {why}" else t.firsts
-      { t with mismatch := t.mismatch + 1, firsts := fs }
+      ({ t with mismatch := t.mismatch + 1 }).note maxReport s!"{loc}: {line}\n    {why}"
+
+/-- Does the report fail?  A mismatch, an unparsed data row, a skip other
+than `frndint`, an unspecified outcome, or no case checked at all. -/
+def Tally.failed (t : Tally) : Bool :=
+  t.mismatch > 0 || t.unparsed > 0 || t.badSkips > 0 || t.unspecified > 0 || t.ok == 0
 
 end X86FloatTest.X87Obs

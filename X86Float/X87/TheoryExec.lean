@@ -308,6 +308,27 @@ theorem fnclex_not_pending (env : Env) : env.fnclex.pending = false := by
   unfold pending; rfl
 theorem fnstsw_eq (env : Env) : env.fnstsw = env.sw.toBits := rfl
 
+theorem unmaskedAny_eq (cw : BitVec 16) (fl : Flags) : unmaskedAny cw fl = anyFlag (unmaskedOf cw fl) := rfl
+
+/-- **After `fldcw`, `ES` is the pending fault**: `ES` reads 1 exactly when a fault is pending under the new control word.  Observed on
+the AMD EPYC 9R14 (`cwseq.txt`, note-3d-fldcw). -/
+theorem fldcw_es_eq_pending (env : Env) (cw : BitVec 16) :
+    (env.fldcw cw).sw.es = (env.fldcw cw).pending := by
+  unfold pending fldcw
+  simp only [unmaskedAny_eq]
+  cases env.sw.es <;> cases anyFlag (unmaskedOf cw env.sw.flags) <;> simp
+
+/-- With no fault pending before it, `fldcw` sets `ES` and `B` exactly when
+the new word unmasks a set sticky flag (`0x8084` without `TOP` after a
+masked divide-by-zero and `fldcw 0x037B`). -/
+theorem fldcw_es_of_not_pending {env : Env} (h : env.sw.es = false) (cw : BitVec 16) :
+    (env.fldcw cw).sw.es = anyFlag (unmaskedOf cw env.sw.flags) := by
+  unfold fldcw; simp [h, unmaskedAny_eq]
+
+/-- `fldcw` keeps the sticky flags and never clears `ES` or `B`. -/
+theorem fldcw_grows (env : Env) (cw : BitVec 16) : SW.Grows env.sw (env.fldcw cw).sw :=
+  ⟨Flags.le_refl _, fun h => by simp [fldcw, h], fun h => by simp [fldcw, h]⟩
+
 end Env
 
 /-! ## Masked projection: `exec…` is the 20c `…Env` -/
