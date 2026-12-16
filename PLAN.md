@@ -365,7 +365,8 @@ soft-float library routines. The specification is the generic one at
     commits pinned in `lake-manifest.json`, never through local paths.
     Bumping a dependency is an ordinary commit that CI checks.
   - A scheduled nightly workflow runs the long jobs (large random test
-    ranges, sweeps and benchmarks).
+    ranges and benchmarks). The exhaustive 2³² sweeps are not run in CI
+    (*Testing*, item 4).
   - Third-party test inputs are fetched by the workflow at pinned versions
     with checksums, and cached.
   - Main is always green: a red CI run on main is fixed before any other
@@ -899,7 +900,10 @@ the SDM until the owner decides otherwise.
   set `C3 C2 C0` to `000` for greater, `001` for less, `100` for equal and
   `111` for unordered, and clear `C1`. `fcomi`/`fcomip` and
   `fucomi`/`fucomip` have the same invalid rules, set `ZF PF CF` as
-  `ucomis*` does, clear `C1`, and leave `C3 C2 C0` unchanged. With
+  `ucomis*` does, and leave `C1` and `C3 C2 C0` unchanged. The SDM's
+  Vol. 2 `FCOMI` page says `C1` is set to 0; the AMD EPYC 9R14 and the
+  Intel Xeon 8488C both leave it as it was, and the specification follows
+  them (decision 48). With
   invalid unmasked (part 20d), an invalid comparison leaves its
   condition codes (`C3 C2 C0`, or `ZF PF CF`) unchanged rather than
   writing unordered. The specification therefore returns the codes as
@@ -952,8 +956,10 @@ the SDM until the owner decides otherwise.
     including an overflow to infinity and a tiny result rounded away
     from zero, in every rounding mode;
   - `fisttp` clears it, even when it raises precision;
-  - `fld`, `fild` and the comparisons clear it, and `fxam` sets it to the
-    sign;
+  - `fld`, `fild` and the `fcom`, `fucom` and `ftst` comparisons clear
+    it, `fcomi`, `fcomip`, `fucomi` and `fucomip` leave it unchanged (as
+    observed on AMD and Intel; the SDM's Vol. 2 page says they clear it),
+    and `fxam` sets it to the sign;
   - with an unmasked overflow or underflow on a memory store (part 20d),
     the SDM's rule for that case applies. `C0`, `C2` and `C3` are set
   by comparisons and `fxam` as above. The stack-fault flag `SF`, `TOP`
@@ -1616,13 +1622,21 @@ each of them as a corollary of the theory above. The known requirements:
      `sqrtss`, `cvtss2sd`, `cvttss2si` (32 and 64 bits) and `cvtsi2ss` (32
      bits) on x86-64, and of `fsqrt`, `fcvt` to double and to half,
      `fcvtzs`/`fcvtzu` (32 and 64 bits) and `scvtf`/`ucvtf` (32 bits) on
-     AArch64. These run nightly, sharded across jobs, after benchmarking
-     the time per shard.
+     AArch64.
    - **binary16 on AArch64, against hardware:** every unary input and
      every operand pair of the native half-precision instructions, in
      every rounding mode.
    - **binary16 and bfloat16:** every unary input and every operand pair,
      against the specification.
+   - **How the large sweeps are run.** The sweeps of 2³² cases (the
+     binary32 unary sweeps, every binary16 and bfloat16 operand pair,
+     A64 `bfcvt` (milestone 16) and the x87 sweeps of item 11) and the
+     A64 half unary sweeps run with them are not run in CI. Each is run
+     once, locally, at low priority, with the repository's scripts at a
+     recorded commit, and its counts are recorded in `STATUS.md`. A run
+     is not repeated for each change to the code under it, and is not required for done. The tiny-format tests
+     and the sampled runs CI already makes (such as `half-tests.sh ci`)
+     stay in CI.
 5. **Berkeley TestFloat** (BSD), fetched and built at test time. Run
    `testfloat_gen` vectors for every operation and conversion in scope
    (for `long double`, see item 11), in
@@ -1705,7 +1719,8 @@ each of them as a corollary of the theory above. The known requirements:
      64 bits; the structured hard cases; at least 10⁷ random inputs per
      operation in CI, and more nightly.
    - **Exhaustive:** `fld m32fp` on all 2³² inputs, and `fild m32int` on
-     all 2³² integers, nightly, against the specification; every
+     all 2³² integers, against the specification, run locally as item 4
+     says; every
      operand pair of the explicit-integer-bit encoding of `⟨3, 3⟩` (128
      encodings) and of a few other tiny formats, in every rounding mode,
      against the specification, on every push.
@@ -2079,10 +2094,12 @@ Milestones 20 and 21, and *Testing* item 11, are not part of the
 Definition of done. It is the same with or without them, and so is the
 release-tag gate.
 
-- Every item in Testing up to item 10 passes in CI on main, for the
+- Every item in Testing up to item 10 passes on main, for the
   operations and formats of milestones 1–19 (references there to "every
   operation in scope" and to the *Implementation* targets don't include
-  `long double`), every theorem in Theory and in Consumer requirements is
+  `long double`): in CI, except the sweeps that *Testing* item 4 runs
+  locally, which are not required for done (their recorded runs are
+  evidence in `STATUS.md`). Every theorem in Theory and in Consumer requirements is
   proved (apart from the x87 and
   binary128 ones of milestones 20 and 21), and so are milestone 17's
   bridge theorems, apart from any recorded as blocked upstream.

@@ -963,7 +963,8 @@ Zen 4:
   (a binary16 signalling NaN kept signalling), with `min`/`max` returning
   the operand the instruction returns: result and flags, with DE from the
   instruction for bfloat16 and by the rule of §3 for binary16. Checked on
-  2²² random pairs per op in CI and on every pair in the nightly sweeps.
+  2²² random pairs per op in CI and on every pair in the exhaustive
+  sweeps, which are run locally (PLAN.md, *Testing* item 4).
 
 ### Bit examples
 
@@ -1984,8 +1985,9 @@ Testing (tests/ORACLES.md, *A64 bfcvt*): an independent oracle
 (`tests/lean/X86FloatTest/A64BFOracle.lean`, the pseudocode transcribed
 on natural numbers, no library code), against which `lake test` block
 `a64-bfcvt` checks the API, `Ref` and `Spec` on structured, edge and random
-operands in 32 control settings and 13 trap settings; the nightly
-`a64-bfcvt-sweeps` job checks all 2^32 operands in every `RMode` and with
+operands in 32 control settings and 13 trap settings;
+`scripts/a64-bfcvt-tests.sh nightly`, run locally (PLAN.md, *Testing*
+item 4), checks all 2^32 operands in every `RMode` and with
 the trap enables, and every zero, subnormal, infinity and NaN under each
 control; and `scripts/a64-bfcvt-hw.sh` checks the hardware against the
 oracle in the same settings.
