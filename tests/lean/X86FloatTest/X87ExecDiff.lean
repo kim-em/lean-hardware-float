@@ -16,8 +16,12 @@ environment `{ cw, sw := preset }`, field by field: the destination
 written or not and its bits, the other register, the status word (every
 bit, with `TOP`), `SIGFPE` delivered exactly when the model's `ES` is
 set, the tag word, and `ZF PF CF` for `fcomi`/`fucomi`.  A case for which
-`exec…` gives `none` (a pending fault in the preset) is a skip, counted
-separately (`skipped=`) and not run.
+is outside the domain of `exec…` (`unspecified`: a pending fault in the
+preset, or the reserved `PC = 01`), decided from the control word and the
+preset without calling the model, is a skip, counted separately
+(`skipped=`) and not run; the model must give `none` there.  A case in the
+domain for which the model gives `none`, or an unspecified one for which
+it gives an outcome, is a failure (and is not run).
 
 The input families (`families`): `corpus` (the 20c edge corpus, 20a for
 the loads and stores: in `share` mode each tuple once, spread over the
@@ -142,12 +146,25 @@ def runOp (cfg : Config) (op : XOp) : IO OpResult := do
       let (preset, g') := (randPreset cw).run g
       g := g'
       let env := { env0 with sw := X87.SW.ofBits (BitVec.ofNat 16 preset) }
-      match model cfg.fault op env a b with
-      | none =>
+      let c : Case := ⟨cw, preset, a, b, fi⟩
+      -- the domain is decided from the control word and preset alone; the
+      -- model must agree with it: `none` exactly for the unspecified cases
+      let unspec := unspecified cw preset
+      match model cfg.fault op env a b, unspec with
+      | none, true =>
         let t := r.fams[fi]!
         r := { r with fams := r.fams.set! fi { t with skipped := t.skipped + 1 } }
-      | some e =>
-        pending := pending.push (⟨cw, preset, a, b, fi⟩, want op a b e)
+      | some _, true | none, false =>
+        let t := r.fams[fi]!
+        r := { r with fams := r.fams.set! fi { t with failures := t.failures + 1 } }
+        let nf := r.fams.foldl (fun n t => n + t.failures) 0
+        if nf ≤ cfg.maxReport then
+          r := { r with log := r.log.push s!"MISMATCH [{render op c}] family={families[fi]!} \
+            seed={cfg.seed}: the model {if unspec then "specifies" else "does not specify (none)"} \
+            a case that is {if unspec then "unspecified (reserved PC or a pending fault)" else "ready"} \
+            (not run on the hardware)" }
+      | some e, false =>
+        pending := pending.push (c, want op a b e)
         if pending.size ≥ cfg.batch then
           r ← runBatch cfg op pending r
           pending := #[]
@@ -236,9 +253,9 @@ def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :
     match names.find? (fun n => !families.contains n) with
     | some bad => .error s!"unknown family {bad} ({", ".intercalate families})"
     | none => parseArgs r { cfg with families := names }
-  | "--pcs" :: v :: r => match pickNamed pcTable v with
+  | "--pcs" :: v :: r => match pickNamed pcTableAll v with
     | some l => parseArgs r { cfg with pcs := l }
-    | none => .error s!"bad --pcs {v} (single, double, extended)"
+    | none => .error s!"bad --pcs {v} (single, double, extended, reserved)"
   | "--rcs" :: v :: r => match pickNamed rcTable v with
     | some l => parseArgs r { cfg with rcs := l }
     | none => .error s!"bad --rcs {v} (nearest, down, up, zero)"

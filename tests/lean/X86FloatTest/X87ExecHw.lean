@@ -150,7 +150,8 @@ def loadOps : List XOp :=
     l "fld64" .f64 fun env b => (X87.execFld64 env (BitVec.ofNat 64 b)).map (ofStep BitVec.toNat),
     l "fild16" (.int 16) fun env b => (X87.execFild env 16 (BitVec.ofNat 16 b)).map (ofStep BitVec.toNat),
     l "fild32" (.int 32) fun env b => (X87.execFild env 32 (BitVec.ofNat 32 b)).map (ofStep BitVec.toNat),
-    l "fild64" (.int 64) fun env b => (X87.execFild env 64 (BitVec.ofNat 64 b)).map (ofStep BitVec.toNat) ]
+    l "fild64" (.int 64) fun env b => (X87.execFild env 64 (BitVec.ofNat 64 b)).map (ofStep BitVec.toNat),
+    l "fld80" .f80 fun env b => (X87.execFld80 env (fx b)).map (ofStep BitVec.toNat) ]
 
 def storeOps : List XOp :=
   let s (name : String) (w : Nat) (pop : Bool) (m : X87.Env → X87.F80 → Option Exp) : XOp :=
@@ -162,6 +163,7 @@ def storeOps : List XOp :=
     s "fstp32" 4 true fun env a => (X87.execFst32 env a).map (ofStep BitVec.toNat),
     s "fst64" 8 false fun env a => (X87.execFst64 env a).map (ofStep BitVec.toNat),
     s "fstp64" 8 true fun env a => (X87.execFst64 env a).map (ofStep BitVec.toNat),
+    s "fstp80" 10 true fun env a => (X87.execFstp80 env a).map (ofStep BitVec.toNat),
     s "fist16" 2 false (fist 16), s "fist32" 4 false (fist 32),
     s "fistp16" 2 true (fist 16), s "fistp32" 4 true (fist 32), s "fistp64" 8 true (fist 64),
     s "fisttp16" 2 true (fisttp 16), s "fisttp32" 4 true (fisttp 32), s "fisttp64" 8 true (fisttp 64) ]
@@ -192,13 +194,17 @@ inductive Fault where
   | cmpCodes
   /-- `ES` (and `B`) not set by an unmasked exception. -/
   | noES
+  /-- Not specified (`none`) for every store (`fst`, `fist`, `fisttp`) with
+  `UM` clear, as a regression of the domain of `exec…` would be: the
+  harness must count `none` for a ready case as a failure, not a skip. -/
+  | noneUM
 deriving DecidableEq, Repr, Inhabited
 
-def Fault.all : List Fault := [.pcIgnored, .noRebias, .memStore, .priority, .cmpCodes, .noES]
+def Fault.all : List Fault := [.pcIgnored, .noRebias, .memStore, .priority, .cmpCodes, .noES, .noneUM]
 
 def Fault.name : Fault → String
   | .none => "none" | .pcIgnored => "pcignored" | .noRebias => "norebias" | .memStore => "memstore"
-  | .priority => "priority" | .cmpCodes => "cmpcodes" | .noES => "noes"
+  | .priority => "priority" | .cmpCodes => "cmpcodes" | .noES => "noes" | .noneUM => "noneum"
 
 def Fault.ofString? (s : String) : Option Fault := (Fault.none :: Fault.all).find? (·.name == s)
 
@@ -221,6 +227,7 @@ def model (k : Fault) (op : XOp) (env : X87.Env) (a b : Nat) : Option Exp := do
   | .none => return e
   | .pcIgnored => op.model { env with cw := env.cw ||| 0x0300 } a b
   | .noES => return { e with sw := { e.sw with es := false, b := false } }
+  | .noneUM => if op.family == "store" && !(X87.masksOf env.cw).underflow then none else return e
   | .noRebias =>
     if (op.family == "arith" || op.family == "sqrt") && (um.overflow || um.underflow) then
       let m ← masked env.sw
@@ -247,6 +254,13 @@ def model (k : Fault) (op : XOp) (env : X87.Env) (a b : Nat) : Option Exp := do
       else return { e with sw := { e.sw with c3 := env.sw.c3, c2 := env.sw.c2, c0 := env.sw.c0 } }
     else return e
 
+/-- Is the case outside the domain of `exec…`, decided from the control
+word and preset directly (not from the model under test): `PC = 01`
+(reserved), or a fault pending in the preset (`ES` set, or a sticky flag
+set whose exception the control word leaves unmasked). -/
+def unspecified (cw preset : Nat) : Bool :=
+  (cw >>> 8) % 4 == 1 || bit preset 7 || (preset &&& 0x3F &&& (0x3F ^^^ (cw &&& 0x3F))) != 0
+
 /-! ## The hardware record and the comparison -/
 
 /-- The register sentinel, `7FFF:A5A5A5A5A5A5A5A5` (a signalling NaN). -/
@@ -254,6 +268,7 @@ def regSent : Nat := 0x7FFFA5A5A5A5A5A5A5A5
 
 /-- The memory destination's sentinel of `w` bytes. -/
 def memSent (w : Nat) : Nat :=
+  if w == 10 then regSent else
   if w == 2 then 0x5A5A else if w == 4 then 0x7F8A5A5A else 0x7FF5A5A5A5A5A5A5
 
 structure HwRec where
@@ -349,7 +364,7 @@ def parseRec (o : ByteArray) (i : Nat) : Option HwRec :=
   if p &&& 0x80 != 0 then none else
   let u16 (j : Nat) := (o.get! (i + j)).toNat + (o.get! (i + j + 1)).toNat * 256
   let r80 (j : Nat) := getN o (i + j) % 2 ^ 80
-  some { r6 := r80 0, r7 := r80 16, mem := getU64 o (i + 32) |>.toNat, sw := u16 42, fsw := u16 44,
+  some { r6 := r80 0, r7 := r80 16, mem := r80 32, sw := u16 42, fsw := u16 44,
          ftw := (o.get! (i + 46)).toNat, st := p.toNat, rflags := u16 48 }
 
 /-- Run a batch of cases of `op` through the driver's `bin3` command. -/
@@ -399,6 +414,10 @@ def maskTable : List (String × Nat) :=
    ("um+pm", 0x0F), ("im+dm", 0x3C)]
 
 def pcTable : List (String × Nat) := [("single", 0), ("double", 2), ("extended", 3)]
+
+/-- With the reserved `PC = 01` (`--pcs reserved`, not in the default
+settings): every case is unspecified, a skip. -/
+def pcTableAll : List (String × Nat) := pcTable ++ [("reserved", 1)]
 def rcTable : List (String × Nat) := [("nearest", 0), ("down", 1), ("up", 2), ("zero", 3)]
 
 /-! ## Inputs -/
@@ -688,6 +707,7 @@ def randomArgs (op : XOp) : Gen (Nat × Nat) := do
     | some .f32 => return (0, ← randBin 8 24)
     | some .f64 => return (0, ← randBin 11 53)
     | some (.int w) => return (0, ← randInt w)
+    | some .f80 => return (0, ← rand80 "fadd")
     | _ => return (0, 0)
   | "store" => return (← rand80 op.name, 0)
   | _ =>

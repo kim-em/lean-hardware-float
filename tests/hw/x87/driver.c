@@ -439,8 +439,8 @@ static int bin2(const struct entry2 *e, int late, uint32_t cw, uint64_t count) {
   X(fcom_m32, 4, 0) X(fcom_m64, 8, 0) X(fcomp_m32, 4, 0) X(fcomp_m64, 8, 0)   \
   X(fucom_st1, 10, 0) X(fucomp_st1, 10, 0) X(fucompp, 10, 0)                  \
   X(fcomi, 10, 0) X(fcomip, 10, 0) X(fucomi, 10, 0) X(fucomip, 10, 0)         \
-  X(fld32, 4, 0) X(fld64, 8, 0) X(fild16, 2, 0) X(fild32, 4, 0) X(fild64, 8, 0) \
-  X(fst32, 0, 4) X(fstp32, 0, 4) X(fst64, 0, 8) X(fstp64, 0, 8)               \
+  X(fld32, 4, 0) X(fld64, 8, 0) X(fild16, 2, 0) X(fild32, 4, 0) X(fild64, 8, 0) X(fld80, 10, 0) \
+  X(fst32, 0, 4) X(fstp32, 0, 4) X(fst64, 0, 8) X(fstp64, 0, 8) X(fstp80, 0, 10) \
   X(fist16, 0, 2) X(fist32, 0, 4) X(fistp16, 0, 2) X(fistp32, 0, 4)           \
   X(fistp64, 0, 8) X(fisttp16, 0, 2) X(fisttp32, 0, 4) X(fisttp64, 0, 8)
 
@@ -487,11 +487,13 @@ static void install3(void) {
 
 /* The memory destination's sentinel: a signalling NaN of its width for
  * m32/m64 (m32 0x7F8A5A5A, m64 0x7FF5A5A5A5A5A5A5, also for the integer
- * stores of those widths), 0x5A5A for m16. */
+ * stores of those widths), 0x5A5A for m16, and for m80 the register
+ * sentinel 7FFF:A5A5A5A5A5A5A5A5. */
 static void memsent3(uint8_t *m, int w) {
   if (w == 2) { m[0] = 0x5a; m[1] = 0x5a; }
   else if (w == 4) { uint32_t v = 0x7f8a5a5au; memcpy(m, &v, 4); }
   else if (w == 8) { uint64_t v = 0x7ff5a5a5a5a5a5a5ull; memcpy(m, &v, 8); }
+  else if (w == 10) { static const uint8_t r[10] = { 0xa5, 0xa5, 0xa5, 0xa5, 0xa5, 0xa5, 0xa5, 0xa5, 0xff, 0x7f }; memcpy(m, r, 10); }
 }
 
 /* One case: in (64 bytes: a at 0, b at 16, preset at 32), cw; writes the

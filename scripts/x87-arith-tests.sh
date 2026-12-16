@@ -17,7 +17,7 @@
 #   directory, OUT (default tests/hw/x87/observations/<vendor>-<family>-<model>),
 #   then, if python3 is present, the analysis (scripts/x87-observe-analyze.py)
 #   to analysis.txt there.  Every report starts with the CPU line.
-# Milestone 20d (the exec part, x87execdiff, tests/hw/x87/exec.S): every op
+# Milestone 20d (the exec part, x87execdiff, tests/hw/x87/exec.S): every op (fld and fstp m80fp included)
 # with an exec function under each precision control (single, double,
 # extended), each rounding control and each mask setting (all masked, each
 # of the six unmasked, all unmasked, five pairs): 156 control words, a random

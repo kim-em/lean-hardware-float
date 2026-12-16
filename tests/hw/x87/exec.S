@@ -12,7 +12,7 @@
  *
  * `in`: a (m80fp) at in+0; b at in+16, m80fp for the register forms, or
  * the memory operand of the form under test (m16int, m32int, m64int,
- * m32fp, m64fp); the preset status word (uint16, TOP bits zero) at in+32.
+ * m32fp, m64fp, m80fp); the preset status word (uint16, TOP bits zero) at in+32.
  * `out` (64-byte aligned): the memory destination at out+0 (the caller
  * prefills it with a sentinel), RFLAGS at out+16, the fxsave image at
  * out+32 (512 bytes).
@@ -154,12 +154,14 @@ x87x_##name:                                      \
         EX(fild16, L0, MEM(0xDF, 0))              /* FILD m16int: DF /0 */
         EX(fild32, L0, MEM(0xDB, 0))              /* FILD m32int: DB /0 */
         EX(fild64, L0, MEM(0xDF, 5))              /* FILD m64int: DF /5 */
+        EX(fld80, L0, MEM(0xDB, 5))               /* FLD m80fp: DB /5 */
 
         /* Stores of ST(0) = a to [rsi] */
         EX(fst32, L1, MDST(0xD9, 2))              /* FST m32fp: D9 /2 */
         EX(fstp32, L1, MDST(0xD9, 3))             /* FSTP m32fp: D9 /3 */
         EX(fst64, L1, MDST(0xDD, 2))              /* FST m64fp: DD /2 */
         EX(fstp64, L1, MDST(0xDD, 3))             /* FSTP m64fp: DD /3 */
+        EX(fstp80, L1, MDST(0xDB, 7))             /* FSTP m80fp: DB /7 */
         EX(fist16, L1, MDST(0xDF, 2))             /* FIST m16int: DF /2 */
         EX(fist32, L1, MDST(0xDB, 2))             /* FIST m32int: DB /2 */
         EX(fistp16, L1, MDST(0xDF, 3))            /* FISTP m16int: DF /3 */
