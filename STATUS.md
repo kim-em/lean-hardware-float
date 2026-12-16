@@ -45,16 +45,47 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 
 ## Definition of done
 
-PLAN.md's *Definition of done*, item by item, at 5fb2b78 (all twenty-one
+PLAN.md's *Definition of done*, item by item, at 43fdbdb (all twenty-one
 milestones merged).
 
-- **Testing passes on `main`.** Pending: one local run of everything
-  `ci.yml` runs (fault injection, the hardware differentials on x86-64
-  and AArch64, TestFloat, the reference libraries, the performance
-  baselines and the rest), on the build box and the Graviton4 at one
-  commit of `main` after 7f5d6de. PLAN.md's *Definition of done* accepts
-  such a recorded run in place of CI (the owner's decision, 2026-12-16).
-  Recorded so far:
+- **Testing passes on `main`.** Met, by one recorded local run of
+  every job and step of `ci.yml` at 43fdbdb, which PLAN.md's *Definition
+  of done* accepts in place of CI (the owner's decision, 2026-12-16).
+  Each job ran from a fresh checkout (new `.lake`,
+  `LAKE_ARTIFACT_CACHE=false`), every step as written, with 0 failures:
+  about 4.2·10^9 checked cases and every fault-injection run detected.
+  - Machines: x86-64 jobs on the AWS build box (c7a.16xlarge, AMD EPYC
+    9R14, Zen 4); `hardware-a64` on an AWS Graviton4 (c8g.2xlarge,
+    Neoverse V2); `reference-libraries` and `consumers` on the
+    development host (AMD EPYC, with network).
+  - `build` (pinned v4.37.0): 499 library jobs, 1,076 test-exe jobs;
+    `lake test` 47,392,670 checks; the audit (including every x87
+    observation report on AMD and Intel); tiny-format fault injection
+    92 of 92; `littest`/`printtest` for x86, x87 and f128 (205,422,
+    118,940, 121,834 / 394,290, 75,118, 55,910); literal fault injection
+    28 of 28; `f128-tests.sh quick x86` 91,182 (plus 1,978 binary16
+    cases the `__float128` oracle reports unavailable, as designed) and
+    its fault lines 12 of 12; `int128oracle` 356,384.
+  - `build` (stable): the stable toolchain resolves to v4.37.0, the
+    pinned one; all 21 steps pass with the pinned counts.
+  - `hardware`: `hw-tests.sh ci` 413,847,883; `bench --check`,
+    the x87 floor and `litbench --check` pass; x87 harness 235,169,468;
+    x87 arithmetic 660,136,195; the x87 C1 check 2,265,856; fault
+    injection 67 + 7 + 36 + 70 of the same.
+  - `half`: `half-tests.sh ci` 284,419,908; fault injection 75 of 75.
+  - `testfloat`: 34,681,900 (sources pre-fetched at the pinned
+    revisions; the script's pin checks pass); fault injection 34 of 34.
+  - `site`: the tour page builds (1,490 jobs) and renders.
+  - `hardware-a64`: `a64-hw-tests.sh ci` 1,532,015,354; `bench --check`
+    on A64; `f128-tests.sh quick a64` 186,320; `littest f128` against
+    `strtold` 121,834; `printtest --f128` 55,910; fault injection
+    23 + 85 of the same.
+  - `reference-libraries`: cross-checks 7,797,392; fault injection
+    25 of 25.
+  - `consumers`: lean-verified-asm's end-to-end theorems hold against
+    43fdbdb, with no axiom beyond `propext`, `Classical.choice` and
+    `Quot.sound`.
+  Earlier local runs:
   - Local, at 5fb2b78, on the AWS build box (AMD EPYC 9R14): `lake build`
     (499 jobs); `lake test` (47,392,670 checks, 0 failures);
     `scripts/audit.sh` (exit 0; every x87 observation report on AMD and
