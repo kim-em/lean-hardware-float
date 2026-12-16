@@ -1133,6 +1133,14 @@ rounding mode runs in nearest only.  It reads the oracle's type from its
 match.  The model under test is the public `AArch64Float.F128` API
 (`--model api`) or the generic specification (`--model spec`).
 
+The oracle's conversions to integers (`toi32 … tou128`) call the runtime's
+routines `__fixtfsi __fixtfdi __fixtfti __fixunstfsi __fixunstfdi
+__fixunstfti` by name rather than through C casts, since a cast of a NaN,
+an infinity or an out-of-range value is undefined in C and need not reach
+the routine.  A reply `U …` is accepted only as `U no-f16 <op>` for
+`tof16`/`fromf16` from an oracle whose `info` says `f16=0`; any other is an
+error (lake test block `f128diff-unavailable`).
+
 On an AArch64 machine without Lean, `tests/f128/replay.py` stands in for
 the oracle in three steps: `f128diff --oracle tests/f128/replay.py
 --target a64 …` with `F128_REPLAY_MODE=record` logs the questions of a

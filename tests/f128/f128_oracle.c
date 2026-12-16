@@ -151,6 +151,15 @@ static struct res f(F128 x) { struct res r = { bits_of(x), 128 }; return r; }
 static struct res b(int x) { struct res r = { (u128)(x != 0), 1 }; return r; }
 static struct res w(u128 x, int width) { struct res r = { x, width }; return r; }
 
+/* The runtime's binary128-to-integer routines (the libgcc soft-float ABI
+   names; `TF` is binary128 on both targets), called by name. */
+extern int __fixtfsi(F128);
+extern long long __fixtfdi(F128);
+extern s128 __fixtfti(F128);
+extern unsigned int __fixunstfsi(F128);
+extern unsigned long long __fixunstfdi(F128);
+extern u128 __fixunstfti(F128);
+
 enum { OK = 0, UNKNOWN = 1, NOF16 = 2 };
 
 /* Out of line, with volatile operands. */
@@ -187,12 +196,17 @@ __attribute__((noinline)) static int run(const char *op, u128 ua, u128 ub, u128 
 #else
   if (strcmp(op, "tof16") == 0 || strcmp(op, "fromf16") == 0) return NOF16;
 #endif
-  if (strcmp(op, "toi32") == 0) { volatile int32_t t = (int32_t)a; *out = w((uint32_t)t, 32); return OK; }
-  if (strcmp(op, "toi64") == 0) { volatile int64_t t = (int64_t)a; *out = w((uint64_t)t, 64); return OK; }
-  if (strcmp(op, "toi128") == 0) { volatile s128 t = (s128)a; *out = w((u128)t, 128); return OK; }
-  if (strcmp(op, "tou32") == 0) { volatile uint32_t t = (uint32_t)a; *out = w(t, 32); return OK; }
-  if (strcmp(op, "tou64") == 0) { volatile uint64_t t = (uint64_t)a; *out = w(t, 64); return OK; }
-  if (strcmp(op, "tou128") == 0) { volatile u128 t = (u128)a; *out = w(t, 128); return OK; }
+  /* The conversions to integers call the runtime's entry points directly,
+     not C casts: a cast of a NaN, an infinity or an out-of-range value is
+     undefined in C (6.3.1.4), so the compiler need not lower it to the
+     routine (and may trap, e.g. with -fsanitize=float-cast-overflow).  The
+     routine is what C programs on this target call for an in-range cast. */
+  if (strcmp(op, "toi32") == 0) { volatile int32_t t = (int32_t)__fixtfsi(a); *out = w((uint32_t)t, 32); return OK; }
+  if (strcmp(op, "toi64") == 0) { volatile int64_t t = (int64_t)__fixtfdi(a); *out = w((uint64_t)t, 64); return OK; }
+  if (strcmp(op, "toi128") == 0) { volatile s128 t = __fixtfti(a); *out = w((u128)t, 128); return OK; }
+  if (strcmp(op, "tou32") == 0) { volatile uint32_t t = (uint32_t)__fixunstfsi(a); *out = w(t, 32); return OK; }
+  if (strcmp(op, "tou64") == 0) { volatile uint64_t t = (uint64_t)__fixunstfdi(a); *out = w(t, 64); return OK; }
+  if (strcmp(op, "tou128") == 0) { volatile u128 t = __fixunstfti(a); *out = w(t, 128); return OK; }
   if (strcmp(op, "fromi32") == 0) { volatile int32_t t = (int32_t)(uint32_t)ua; r = (F128)t; *out = f(r); return OK; }
   if (strcmp(op, "fromi64") == 0) { volatile int64_t t = (int64_t)(uint64_t)ua; r = (F128)t; *out = f(r); return OK; }
   if (strcmp(op, "fromi128") == 0) { volatile s128 t = (s128)ua; r = (F128)t; *out = f(r); return OK; }
