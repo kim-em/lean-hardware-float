@@ -128,6 +128,15 @@ The FPCR interactions of `bfcvt` (`AArch64Float/Theory/BFCvt.lean`) are
 in §20. `AArch64Float/LeanFloat*.lean` and `AArch64Float/Native.lean` are
 the A64 counterparts of the core `Float` bridge and the native path.
 
+C's `long double` is covered on both architectures. On x86-64 it is the
+x87 80-bit format (`X86Float.X87`): the encodings, including the
+unsupported ones, conversions, literals and printing, arithmetic and
+comparisons, the full control word (precision control and unmasked
+exceptions) and the C view `X86Float.C.LongDouble`, checked against AMD and
+Intel hardware (`docs/SPEC.md` §23–§27). On AArch64 Linux it is binary128
+(`AArch64Float.F128`), specified from the AArch64 runtime routines used as
+black-box oracles, with its C view `AArch64Float.C.LongDouble` (§28).
+
 The x86 specification follows the Intel SDM throughout. That includes FMA
 `0 × ∞ + qNaN`, which returns the quiet NaN `z` and raises no invalid
 (Vol. 1 Table 14-17). AMD Zen 4 hardware agrees.
