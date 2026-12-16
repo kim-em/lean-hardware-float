@@ -287,11 +287,15 @@ Non-module files may import it as before.
   conversions. `fminl` and `fmaxl` compare two normal registers by their
   fields and any other pair by the encodings' sign-magnitude keys. None of
   these paths computes with rationals except through the named fallbacks
-  of the x87 routing check (114 roots, in the audit). On the AMD EPYC
+  of the x87 routing check (262 entry points, each compiled under every
+  public module that provides it, in the audit), and the block
+  `x87-paths` of `lake test` checks which inputs reach each fallback. On the AMD EPYC
   9R14 the environment and `C.LongDouble` rows of `bench --floor` run at
   about 1.1 to 2.9·10^6 operations per second. What the C view returns
   on unsupported encodings where no instruction decides (`fmin`, `fmax`,
-  `fma`, classification) is decision 43, pending the owner. `docs/SPEC.md` §26.
+  `fma`, classification) is decision 43, decided by the owner: the
+  instruction rule (the indefinite with invalid for `fminl`, `fmaxl` and
+  `fmal`; the classification macros call them NaNs). `docs/SPEC.md` §26.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;

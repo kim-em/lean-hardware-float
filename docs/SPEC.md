@@ -2387,18 +2387,25 @@ Encodings are written sign-and-exponent, then the 64-bit significand.
 (`IEEEFloat.Ref`), proved equal to the specification on every input. The
 fast implementation (`X87.Fast.*`) reads an 80-bit pattern as a 16-bit
 sign-and-exponent word and a 64-bit significand word. It covers `fld32`,
-`fld64`, `fst32`, `fst64`, `ofInt` (to magnitude `2^64`), `fild`, `ofInt64`,
+`fld64`, `fst32`, `fst64`, `ofInt` (below magnitude `2^128`, through the
+rounding kernel `rndX` from `2^64`; `X86Float/X87/FastOfInt.lean`), `fild`, `ofInt64`,
 `ofUInt64`, `fist`, `fisttp`, `toInt16?` … `toUInt64?`, `toInt128?`,
 `toUInt128?`, `cls`, `fxamClass`, `fxam`, `fchs` and `fabs`. The 128-bit
 forms truncate by one shift of a natural number of at most 192 bits and
 build the 128-bit pattern from the magnitude (`Fast.toI128`; at an
-exponent of `2^128` or more every nonzero value is out of range). It falls back to the reference outside its guard, and it is
-proved equal to the reference on every input. The `@[csimp]` lemmas in
-`X86Float/X87/Csimp.lean` (`fst64_eq_fast` and the others) make the public
-functions compile to it; `ofInt128` and `ofUInt128` run the fast `ofInt`,
-which takes the reference from magnitude `2^64`. The format-generic
-helpers (`fldFrom`, `fstTo`, `toInt?`, `toIntRound?`) run their
-definitions.
+exponent of `2^128` or more every nonzero value is out of range). The
+infinite and NaN cases are integer code too: `fstMax` for the stores,
+`fldMax` for the loads, the indefinite for `fist`. It takes the reference
+only for `fist` and `fisttp` at a width outside `[1, 64]` and for `ofInt`
+from magnitude `2^128`, and it is proved equal to the reference on every
+input. The `@[csimp]` lemmas in `X86Float/X87/Csimp.lean` (`fst64_eq_fast`
+and the others) make the public functions compile to it; `ofInt128` and
+`ofUInt128` run the fast `ofInt` and never the reference. The
+format-generic helpers (`fldFrom`, `fstTo`, `toInt?`, `toIntRound?`) run
+their definitions. The definitions of the operations are in
+`X86Float/X87/Spec/Basic.lean`; `X86Float/X87/Spec.lean` re-exports them
+with `Csimp.lean`, so that every module importing an operation also
+imports its hook.
 
 The theorems of PLAN.md's *Theory* for these operations are in
 `IEEEFloat/Theory/Explicit.lean` (generic in the format) and
@@ -2739,9 +2746,8 @@ in about 40 seconds. `--fault ulp|nan|flag|zerosign` must produce failures.
 operation level `FastArith.lean`), each proved equal to its specification
 on every input (`Fast.add_eq` … `Fast.fma_eq`, `Fast.compare_eq` and the
 form and comparison instances) and routed with `@[csimp]`
-(`CsimpArith.lean`; the audit's `X87ArithCsimpCheck` checks the 38 routes
-and that the kernels reach no rational arithmetic outside the reference
-rounding `rndSlow`). The 80-bit encoding is read as a 16-bit and a 64-bit
+(`CsimpArith.lean`). The definitions are in `X86Float/X87/Arith/Basic.lean`,
+and `X86Float/X87/Arith.lean` re-exports them with `CsimpArith.lean`. The 80-bit encoding is read as a 16-bit and a 64-bit
 word and a result is built with one big-number allocation. Addition
 aligns the significands in 128 bits with a sticky bit; multiplication
 takes the full 128-bit product; division forms a 66-bit quotient whose
@@ -2753,7 +2759,29 @@ pseudo-denormal operands are normalised into the kernels; unsupported
 operands give the indefinite at once; the remaining special cases (NaN
 operands, denormal square roots, carries out of an all-ones significand)
 take the integer reference. `C1` is computed from integers, not from the
-exact rational. On the AMD EPYC 9R14 (`lake exe bench 200000 x87`, one
+exact rational. `ftst` of a register that is not normal compares it with
+zero by the integer `IEEEFloat.Ref.cmp` (`Fast.ftstOp`).
+
+The audit's routing check (`tests/lean/X86FloatTest/X87ArithCsimpCheck.lean`)
+compiles a caller of every x87 entry point (the operations of §23, this
+section and §26, 262 in all) under each public module, in the probe modules
+`tests/lean/X86FloatTest/X87Probe*.lean`, and walks the compiled call graph
+of each: it must reach the operation's kernel, and it may reach rational
+code (`Rat`, the specification, the references) only through the fallbacks
+listed for that operation. It also checks the first `@[csimp]` target of
+each hooked operation and that every library module importing an
+operation imports its hook. Which inputs reach each fallback is stated by
+path classifiers pinned to the compiled dispatch by theorems
+(`tests/lean/X86FloatTest/X87Paths.lean`): the dispatch is written with its
+fallbacks as parameters, shown equal to the code by `rfl`, and a false
+classifier makes the result independent of the fallback. The `lake test`
+block `x87-paths` evaluates the classifiers over the x87 corpus and the
+random hardware operands and fails if a fallback runs outside its
+documented input classes, if normal operands reach one outside the classes
+they can have (a result at the bottom of the normal range or a rounding
+carry, an exact zero, the `fma` cancellation, the all-ones square root),
+or if a class is never exercised. The classes and pin theorems are listed
+in the check's doc comment. On the AMD EPYC 9R14 (`lake exe bench 200000 x87`, one
 core, under load) add, sub, mul, div, sqrt and `fma` run at about 1.3 to
 1.7·10^6 operations per second, and the mix of the hardware diff's random
 operands (every class) at about 1.3 to 1.8 µs per operation. CI runs
@@ -2843,8 +2871,10 @@ indefinite for `fisttp`, unordered for the comparisons. Where there is no
 instruction it reads them the same way: `fminl`, `fmaxl` and `fmal` give
 the indefinite, the classification macros call them NaNs (they compare
 unordered with themselves), and the Annex F unsigned conversions give all
-ones with invalid. Whether a C implementation treats them as trap
-representations is not decided here.
+ones with invalid. This is the instruction rule of decision 43, decided
+by the owner; glibc's `fmal`, which reads non-canonical encodings as
+ordinary values, differs from it there. Whether a C implementation treats
+them as trap representations is not decided here.
 
 ### The contract — `X86Float/C/LongDouble/Permitted.lean`
 
