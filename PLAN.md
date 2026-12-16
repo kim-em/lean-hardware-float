@@ -323,8 +323,9 @@ soft-float library routines. The specification is the generic one at
     for every Lean stable release and every
     release candidate from then on. Before that, don't tag. The tag is
     named after the toolchain (for example `v4.37.0-rc2`) and points at a
-    commit of `main` whose `lean-toolchain` is that toolchain and whose CI
-    is green, including the stable library build, so downstream projects
+    commit of `main` whose `lean-toolchain` is that toolchain and whose
+    checks pass, in CI or in a local run recorded in `STATUS.md`,
+    including the stable library build, so downstream projects
     can pin a tag that matches their toolchain.
     - Tags follow the lockstep bumps: a toolchain that `main` never adopts,
       such as a release candidate superseded before every repository was
@@ -332,8 +333,8 @@ soft-float library routines. The specification is the generic one at
     - Each repository's agent tags its own repository, after its
       dependencies among the four repositories have a tag for that
       toolchain, and records the tag in STATUS.md. Kraken is outside this
-      policy: a Kraken commit that the repository's CI tests on that
-      toolchain is enough. The other three repositories follow the same policy.
+      policy: a Kraken commit that the repository's CI, or a local run
+      recorded in STATUS.md, tests on that toolchain is enough. The other three repositories follow the same policy.
 - **Proofs:** `sorry`, `axiom`, `@[extern]` and `@[implemented_by]` are
   forbidden in this library. Audit theorem dependencies to confirm that
   only Lean's standard axioms are used. The only host float operations
@@ -391,7 +392,7 @@ soft-float library routines. The specification is the generic one at
       normal CI, Codex review and merge process.
   - Open a PR at each significant point: the end of a milestone, or a
     substantial coherent part of one. PR size is not a concern.
-  - **Second opinion from Codex.** Once CI is green, get an independent
+  - **Second opinion from Codex.** Once CI, or the recorded local checks, pass, get an independent
     review from Codex using the `gpt-6.2-sol` model, run from the
     repository root on the PR branch:
 
@@ -1440,7 +1441,9 @@ architecture are proved for both.
   - for the rounding instructions with exceptions masked (*The status
     word*), `C1` is 1 exactly when the result is inexact and its
     magnitude is greater than the exact value's; `fisttp`, `fld`, `fild`
-    and the comparisons clear it, and `fxam` gives the sign;
+    and the `fcom`/`fucom`/`ftst` comparisons clear it, `fcomi`,
+    `fcomip`, `fucomi` and `fucomip` leave it unchanged (decision 48),
+    and `fxam` gives the sign;
   - the environment theorems for the x87 control word (projection to the
     default, sticky flags monotone);
   - if the binary128 policy is `a64Policy` at binary128 (*binary128*),
@@ -2102,9 +2105,14 @@ release-tag gate.
 - Every item in Testing up to item 10 passes on main, for the
   operations and formats of milestones 1–19 (references there to "every
   operation in scope" and to the *Implementation* targets don't include
-  `long double`): in CI, except the sweeps that *Testing* item 4 runs
-  locally, which are not required for done (their recorded runs are
-  evidence in `STATUS.md`). Every theorem in Theory and in Consumer requirements is
+  `long double`). A passing run in CI or a local run recorded in
+  `STATUS.md` (commit, machine, counts) both count. Where an item or an
+  *Implementation* target says a check runs in CI (fault injection, the
+  consumer boundary, the performance baselines and the rest), CI keeps
+  running it; an equivalent recorded local run, with the same coverage
+  and thresholds, satisfies this item and the tag gate. The sweeps that
+  *Testing* item 4 runs locally are not required for done (their
+  recorded runs are evidence in `STATUS.md`). Every theorem in Theory and in Consumer requirements is
   proved (apart from the x87 and
   binary128 ones of milestones 20 and 21), and so are milestone 17's
   bridge theorems, apart from any recorded as blocked upstream.
@@ -2115,8 +2123,8 @@ release-tag gate.
   The `long double` sections and oracle rows are milestones 20 and 21's,
   and their absence or incompleteness doesn't block the Definition of
   done or a tag.
-- CI jobs added by milestones 20 and 21 must still pass on main, like any
-  other job: main stays green.
+- The checks added by milestones 20 and 21 must still pass on main, like
+  any other, in CI or in a local run recorded in `STATUS.md`.
 - `README.md` explains how to build, test and use the library, including
   the common toolchain and its intended use as the floating-point
   layer of x86-64 and AArch64 instruction semantics.

@@ -48,11 +48,13 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 PLAN.md's *Definition of done*, item by item, at 5fb2b78 (all twenty-one
 milestones merged).
 
-- **Testing passes in CI on `main`.** Pending a green CI run on `main`
-  after this commit (5fb2b78 lacks the `f128diff` `srcDir` fix, which the
-  x86 and arm64 CI steps need). Every check passes locally, as recorded
-  below; by the owner's decision 46 those runs are the basis for merging,
-  not a substitute for this gate.
+- **Testing passes on `main`.** Pending: one local run of everything
+  `ci.yml` runs (fault injection, the hardware differentials on x86-64
+  and AArch64, TestFloat, the reference libraries, the performance
+  baselines and the rest), on the build box and the Graviton4 at one
+  commit of `main` after 7f5d6de. PLAN.md's *Definition of done* accepts
+  such a recorded run in place of CI (the owner's decision, 2026-12-16).
+  Recorded so far:
   - Local, at 5fb2b78, on the AWS build box (AMD EPYC 9R14): `lake build`
     (499 jobs); `lake test` (47,392,670 checks, 0 failures);
     `scripts/audit.sh` (exit 0; every x87 observation report on AMD and
@@ -62,12 +64,13 @@ milestones merged).
     `srcDir` fix (box job 20261216T074441Z). `scripts/consumer-tests.sh`: lean-verified-asm's
     end-to-end theorems hold against 5fb2b78, with no axiom beyond
     `propext`, `Classical.choice` and `Quot.sound`.
-  - On the Graviton4 (Neoverse V2), at 5fb2b78: `littest f128` against
-    `strtold` (121,834 checks), `printtest quick --f128` (55,910) and
-    `f128-tests.sh quick a64` (186,320, with the `f128diff` `srcDir` fix
-    of this commit), all 0 failures.
-  - CI on `main`: runs queue for hours on the shared runners; the run on
-    this commit is recorded here once it completes.
+  - On the Graviton4 (Neoverse V2), at unmodified 5fb2b78: `littest f128`
+    against `strtold` (121,834 checks) and `printtest quick --f128`
+    (55,910), 0 failures. `f128-tests.sh quick a64` (186,320 checks, 0
+    failures) ran on 5fb2b78 with only the one-line `srcDir` fix of
+    7f5d6de applied to `lakefile.toml`.
+  - CI on `main` still runs on every push, as a backstop; its results are
+    not tracked here.
   - Met (historical CI snapshot): every job of `ci.yml` passes on 5369407 (run 49294740385). That
     covers the oracle table, fault injection, hardware differential tests
     on x86-64 and AArch64 with at least 10^7 random inputs per operation,
@@ -90,8 +93,8 @@ milestones merged).
   architectures, the x86 consumer sequences and the AArch64 consumer
   facts, and the x87 and binary128 theory of milestones 20 and 21 (for
   `fcomi`, `fcomip`, `fucomi` and `fucomip` the theorems prove `C1`
-  unchanged, following PLAN.md's comparison rules and decision 48; PLAN.md's
-  *Theory* bullet saying the comparisons clear `C1` predates that decision). The audit passes (`scripts/audit.sh`, locally at 5fb2b78). The
+  unchanged, as PLAN.md's comparison rules and *Theory* list say after
+  decision 48). The audit passes (`scripts/audit.sh`, locally at 5fb2b78). The
   end-to-end proofs are lean-verified-asm commit 5f42cf0
   (lean-verified-asm#8, closed), in the default environment only (see
   *Available*).
