@@ -182,10 +182,10 @@ def ftstX (st0 : XBits f) : CmpOutcome :=
   cmpOutcome cmpCodes (compareX true st0.operand (some (Spec.zero f false, false)))
 
 def fcomiX (st0 sti : XBits f) : CmpOutcome :=
-  cmpOutcome cmpZPC (compareX true st0.operand sti.operand)
+  cmpOutcomeI cmpZPC (compareX true st0.operand sti.operand)
 
 def fucomiX (st0 sti : XBits f) : CmpOutcome :=
-  cmpOutcome cmpZPC (compareX false st0.operand sti.operand)
+  cmpOutcomeI cmpZPC (compareX false st0.operand sti.operand)
 
 def cmpPredWithX (signaling : Bool) (p : CmpPred) (x y : XBits f) : Bool × Flags :=
   let r := compareX (p.signals signaling) x.operand y.operand

@@ -287,10 +287,10 @@ name:   PRO
         KEEP1(fucomp_st1, LOAD2, I_fucomp_st1, NOFL)
         KEEP0(fucompp, LOAD2, I_fucompp)
 /* fcomi, fcomip, fucomi, fucomip: C3 and C0 preset (C3 C2 C0 must stay
- * 1 0 1), C1 clear as fninit leaves it.  The AMD test machine leaves C1
- * unchanged where the SDM says these instructions clear it (a vendor
- * difference; docs/SPEC.md), so the regular stubs do not preset it, and
- * the `_c1` stubs, which do, check the observed behaviour separately. */
+ * 1 0 1), C1 clear as fninit leaves it.  These instructions leave C1
+ * unchanged on the AMD and Intel machines observed, where the SDM says they
+ * clear it (decision 48; docs/SPEC.md), so the regular stubs do not preset
+ * it, and the `_c1` stubs, which do, check that it stays 1. */
 #undef PRESETBITS
 #define PRESETBITS 0x4100
         KEEP2(fcomi, I_fcomi, RFLAGS)

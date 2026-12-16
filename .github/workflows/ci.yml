@@ -239,17 +239,16 @@ jobs:
         run: lake build x87arithdiff x87execdiff
       - name: x87 arithmetic and comparison differential tests (every form, each rounding control; 10^7 random inputs per op, libm 10^5)
         run: ./scripts/x87-arith-tests.sh ci
-      # C1 after the fcomi family with C1 preset to 1, by the CPUID vendor:
-      # left unchanged on AuthenticAMD (decision 42, tests/ORACLES.md),
-      # cleared as the SDM specifies on GenuineIntel, skipped otherwise.  The
-      # step summary records the vendor it ran on; the nightly CPU vendor
-      # coverage job collects it from several runners.
-      - name: x87 vendor-difference check (fcomi family and C1, by CPU vendor)
+      # C1 after the fcomi family with C1 preset to 1: left unchanged on
+      # every vendor (decision 48, tests/ORACLES.md; the SDM's FCOMI page
+      # says cleared).  The step summary records the vendor it ran on; the
+      # nightly CPU vendor coverage job collects it from several runners.
+      - name: x87 C1 check (fcomi family leaves C1 unchanged)
         run: |
           set -o pipefail
           ./scripts/x87-arith-tests.sh vendor | tee vendor-check.log
-          { echo "## x87 vendor-difference check"; echo; echo '```'
-            grep -E '^(cpu:|vendor check:|SKIP|TOTAL)' vendor-check.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## x87 C1 check"; echo; echo '```'
+            grep -E '^(cpu:|C1 check:|TOTAL)' vendor-check.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Fault injection (x87 arithmetic harness)
         run: ./scripts/fault-injection.sh x87arith x87arith-random x87arith-sqrt x87arith-cmp x87arith-vendor x87arith-seq x87arith-lib x87exec x87exec-corpus x87exec-store
 

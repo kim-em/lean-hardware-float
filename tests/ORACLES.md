@@ -43,8 +43,8 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | C compiler's `__int128` conversions (`tests/int128`, `lake exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake test` block `int128` | n/a |
 | Hardware, x87 (`tests/hw/x87`, real x87 instructions, `x87hwdiff`; milestone 20a) | yes: the whole result at its memory width (80 bits for register results, raw: non-canonical encodings are compared as stored) | yes | yes | all six (`IE DE ZE OE UE PE`, status-word bits 0–5), and `SF` = `ES` = 0 | yes: `fist`, `fistp`, `fisttp` at 16, 32 and 64 bits; `toInt128?`/`toUInt128?` against the C compiler's conversions where C defines them | n/a (no `fcomi`/`fucomi` in 20a) | | the four rounding controls with every exception masked and precision control extended (`0x037F 0x077F 0x0B7F 0x0F7F`) | n/a (x86 instructions) | `C1` (bit 9) for every op; `C3 C2 C0` (bits 14, 10, 8) for `fxam`, not compared for the other ops (undefined there); `TOP` (bits 11–13) not compared |
 | … exhaustive sweeps (`x87hwdiff sweep`: `fld m32fp`, `fild m32int`) | yes, all 2^32 operands | yes | yes | all six, and `SF` = `ES` = 0 | n/a | n/a | | `0x037F` | n/a | `C1` (bit 9) |
-| Hardware, x87 arithmetic and comparisons (`tests/hw/x87/arith.S`, `x87arithdiff`; milestone 20c) | yes: every register left on the stack, raw 80 bits (the result and the untouched operand register), for every encoded form of `fadd fsub fsubr fmul fdiv fdivr` (`ST(0),ST(i)`, `ST(i),ST(0)`, popping, `m32fp`, `m64fp`, `m16int`, `m32int`) and `fsqrt`; the operands left by every comparison | yes | yes | all six, and `SF` = `ES` = 0 | n/a | yes: `ZF PF CF` of `fcomi`/`fcomip`/`fucomi`/`fucomip`, and `OF SF AF` = 0 | | the four rounding controls, masked, precision control extended | n/a (x86 instructions) | `C1` for every op, with `C1` preset to 1 before the instruction (except the `fcomi` family, preset 0; see the notes); `C3 C2 C0` for the comparisons (`fcomi` family: left as preset, `1 0 1`); not compared after arithmetic; `TOP` (bits 11–13) after the instruction, against the registers the form leaves (one fewer per pop), and after the stub's stores the tag word `0xFFFF` and `TOP` = 0 |
-| … vendor-difference check (`x87arithdiff --family vendor`: `fcomi_c1`, `fcomip_c1`, `fucomi_c1`, `fucomip_c1`) | yes, as above | yes | yes | all six | n/a | yes, as above | | as above | n/a | by the CPUID vendor (the driver's `cpuid`): `C1` preset to 1 must stay 1 on `AuthenticAMD` (the AMD test machine; decision 42) and be cleared on `GenuineIntel` (the SDM and the specification); skipped on other vendors; `C3 C2 C0` left as preset; `TOP` as above |
+| Hardware, x87 arithmetic and comparisons (`tests/hw/x87/arith.S`, `x87arithdiff`; milestone 20c) | yes: every register left on the stack, raw 80 bits (the result and the untouched operand register), for every encoded form of `fadd fsub fsubr fmul fdiv fdivr` (`ST(0),ST(i)`, `ST(i),ST(0)`, popping, `m32fp`, `m64fp`, `m16int`, `m32int`) and `fsqrt`; the operands left by every comparison | yes | yes | all six, and `SF` = `ES` = 0 | n/a | yes: `ZF PF CF` of `fcomi`/`fcomip`/`fucomi`/`fucomip`, and `OF SF AF` = 0 | | the four rounding controls, masked, precision control extended | n/a (x86 instructions) | `C1` for every op, with `C1` preset to 1 before the instruction (except the `fcomi` family, preset 0, which leaves it unchanged; see the notes); `C3 C2 C0` for the comparisons (`fcomi` family: left as preset, `1 0 1`); not compared after arithmetic; `TOP` (bits 11–13) after the instruction, against the registers the form leaves (one fewer per pop), and after the stub's stores the tag word `0xFFFF` and `TOP` = 0 |
+| … `C1` check (`x87arithdiff --family vendor`: `fcomi_c1`, `fcomip_c1`, `fucomi_c1`, `fucomip_c1`) | yes, as above | yes | yes | all six | n/a | yes, as above | | as above | n/a | `C1` preset to 1 must stay 1, on every vendor (decision 48; the vendor `cpuid` gives is printed); `C3 C2 C0` left as preset; `TOP` as above |
 | … consumer sequences (`x87arithdiff --family seq`: `uint64 → long double`, GCC's and Clang's `long double → uint64`, truncation by the rounding control and `fistp` at 16, 32, 64 bits) | yes: against the composed instruction models, which must equal `X87.ofUInt64`, `X87.toUInt64?` (where `some`) and `X87.fisttp` | yes | yes | all six, against the composed models (`fisttp`'s for the truncation) | yes (`fist`/`fisttp` indefinite inside the sequences) | n/a | | the four rounding controls, masked | n/a | `C1` (preset to 1) |
 | glibc `fmal`, `sqrtl` (x87 `long double`, `x87arithdiff --family lib`; black box) | yes, canonical operands only; against `X87.fma` and `X87.fsqrt` | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; `fmal`: invalid of `±0 × ±∞ + qNaN` not compared) | n/a | n/a | | nearest, down, up, toward zero (x87 control word and `fesetround`) | not run on AArch64 (there `long double` is binary128) | not compared |
 | Hardware, x87 under the full control word (`tests/hw/x87/exec.S`, `x87execdiff`; milestone 20d) | yes: against the `exec…` functions of `X86Float/X87/Exec.lean` in the environment `{ cw, sw := preset }`: the destination written or not (registers preloaded with a signalling-NaN sentinel, memory with a sentinel of its width) and its raw bits, and the other register, for every encoded form of `fadd fsub fsubr fmul fdiv fdivr`, `fsqrt`, `fchs fabs`, `fld m32fp/m64fp`, `fild`, `fst`/`fstp m32fp/m64fp`, `fist`/`fistp`/`fisttp`; the operands left by every comparison | yes | yes | all six, accumulated onto a preset of masked flags | yes (the stores at 16, 32, 64 bits) | yes: `ZF PF CF` of the `fcomi` family, preset `1 1 0` so an unwritten update is seen, and `OF SF AF` = 0 when written | yes: `SIGFPE` at the stub's `fwait` exactly when the model sets `ES`, the signal context's x87 state equal to the stub's `fxsave` image; destination unwritten and no pop on unmasked `IE`, `ZE`, `DE` (except `fld`), memory `OE`/`UE`; the rebiased register result on unmasked `OE`/`UE` | precision control single, double, extended × the four rounding controls × all masked, each of the six unmasked, all unmasked, `DE+ZE`, `OE+UE`, `OE+PE`, `UE+PE`, `IE+DE` (156 control words); a random preset status word per case (`C0`–`C3`, masked flags); a preset with a pending fault is not specified (`exec…` gives `none`) and counted as a skip, not run | n/a (x86 instructions) | every bit, `ES` and `B` included: `C1`, `C3 C2 C0` (written by the comparisons and `fxam`, otherwise left as preset); `TOP` against the registers the form leaves (pops when the model pops, the loads push when they write), and the abridged tag word |
@@ -73,15 +73,18 @@ Notes:
   in model `api-fma`, `F32/F64.fmadd*Env` in model `env`), and once more
   through the generic `Spec.fma` (model `generic-fma`).
 * **Exhaustive sweeps.** `sweep` (`tests/lean/X86FloatTest/Sweep.lean`,
-  run nightly by `scripts/sweep-tests.sh`) runs a unary instruction on every
+  run by `scripts/sweep-tests.sh`) runs a unary instruction on every
   operand of a range through the driver's binary `sweep` command and
   compares result bits and all six flags.  Models: `api` (the default and
-  the nightly choice: the compiled public API, `F32.sqrtWith` and
+  the model of the recorded runs: the compiled public API, `F32.sqrtWith` and
   `F32.sqrt`, ..., through the `@[csimp]` hooks), `fast` (the low-level
   `X86Float.Fast` functions), `ref` and `spec`; an unknown model is a usage
   error.  The range must be nonempty and lie inside the operation's source
   width (else exit 2), so a misconfigured shard cannot count towards
-  exhaustive coverage.
+  exhaustive coverage.  The sweeps are not run in CI: each is run once,
+  locally, at low priority, at a recorded commit, with its counts in
+  `STATUS.md` (PLAN.md, *Testing* item 4), and rerun when the code under
+  it changes.
 * **Compiled API against Ref.** `lake test` (block `api`,
   `tests/lean/X86FloatTest/ApiCheck.lean`) compares every hooked `F32` /
   `F64` function (the `*With` forms, the default-rounding projections,
@@ -496,13 +499,14 @@ Notes:
     boundaries); `Spec` against A on 2000 random cases per op and mode,
     and `Spec = Ref` on another 2000; and the A-against-B self-check on
     every unary input and 2^22 random cases per op and SSE mode.
-    Nightly (`half-sweeps`, 24 shards): every one of the 2^32 operand
+    `half-tests.sh nightly` (24 shards, run locally as PLAN.md's
+    *Testing* item 4 says, counts in `STATUS.md`): every one of the 2^32 operand
     pairs of `add sub mul div`, and every binary32 source of the narrowing
     to the format, for both formats in all six modes (60 sweeps of 2^32),
     and every operand pair of `min max ucomi comi eq lt le unordered` (16
     sweeps): Ref against A, and A against B in the SSE modes; plus the CI
-    suite with 2^20 pairs and a shard-dependent seed.  The 76 sweeps are
-    spread over 8 nights (`<slice> 8`), 9 or 10 per night.
+    suite with 2^20 pairs and a shard-dependent seed.  `<slice> 8` splits
+    the 76 sweeps into 8 slices of 9 or 10.
   - **Cost** (AMD EPYC 9R14, one core): `Ref` takes about 3.3–4.3 µs
     per binary operation and 1.4–2.3 µs per unary operation or
     conversion; `Spec` about twice that; A and B together about 47 ns per
@@ -511,8 +515,8 @@ Notes:
     self-check.  The comparisons and min/max cost about as much as the
     arithmetic (a 2^32 sweep of binary16 `min`, Ref against A, measured
     5.7 core-hours with the oracle stream on the same host), so the 76
-    nightly sweeps are about 300–430 core-hours, 9 or 10 sweeps (about
-    2.2 core-hours per shard of 24) a night.
+    sweeps are about 300–430 core-hours, and one slice of 8 about
+    2.2 core-hours per shard of 24.
 * **AArch64 hardware.** The driver (`tests/hw/a64/driver.c`,
   `tests/hw/a64/ops.S`, built to `.lake/hw/a64float-hw` by
   `scripts/a64-hw-tests.sh`; protocol in `tests/hw/a64/README.md`)
@@ -720,7 +724,7 @@ Notes:
   index, `b` = bits 16–31), one driver process per shard, and compares the
   whole destination and the FPSR cumulative flags of every record (16
   bytes: result, FPSR, status; FPSR starts at 0, no trap enabled).
-  Models: `api` (the default and the nightly choice: the compiled public
+  Models: `api` (the default and the model of the recorded runs: the compiled public
   API `F16`/`F32`/`F64` `…With`, through the `@[csimp]` hooks into
   `AArch64Float.Fast`, and under FPCR = 0 also the default projection,
   for the integer conversions too),
@@ -756,9 +760,12 @@ Notes:
     before rounding, `FZ16`, the A64 NaN rules, `bfcvt`) is covered by the
     hardware sweeps above through the API, which is proved equal to the
     specification.
-  - Runs: the exhaustive coverage is the nightly CI job (`a64-sweeps`,
-    `ubuntu-24.04-arm`): 16 shards of each sweep's range, a quarter of the
-    sweeps a night (`<slice> 4`), so the whole set every four nights.
+  - Runs: not in CI.  The whole set is run once, locally, at low
+    priority, at a recorded commit, as
+    `scripts/a64-sweep-tests.sh nightly <shard> 16 <slice> 4 api` for
+    every shard and slice (16 shards of each sweep's range, a quarter of
+    the sweeps per slice), with the counts in `STATUS.md` (PLAN.md,
+    *Testing* item 4).  It is rerun when the code under it changes.
     One-off evidence (milestone 13, Graviton4, 8 vCPUs, `--shards 8`,
     model `api`): 21 of the 54 sweeps in full (the ten binary32 unary
     sweeps and the eleven binary16 pair sweeps in round to nearest), 2^32
@@ -768,10 +775,8 @@ Notes:
     (more operands take the reference path) and `fcvtzs`/`fcvtzu` (out of
     range inputs saturate through the reference path); the 21 sweeps
     took 6.8 h, the whole set projects to 16.4 h, i.e. 131 vCPU-hours.
-    A nightly shard (1/16 of the range of 13 or 14 sweeps) is about
-    2 vCPU-hours: about 30 minutes on the 4-vCPU arm64 runner at the
-    Graviton4's per-core speed, about an hour at half of it, under the
-    300-minute timeout.
+    One shard of one slice (1/16 of the range of 13 or 14 sweeps) is
+    about 2 vCPU-hours.
 * **A64 `bfcvt`** (PLAN.md, milestone 16).  `bfcvt` is the only A64
   bfloat16 instruction in scope: its operand is binary32, so its whole
   input space is the 2^32 binary32 patterns, and there are no bfloat16
@@ -802,8 +807,8 @@ Notes:
     `FZ16`, all of them; `api` and `ref`) and 13 trap settings (`api`,
     `api-env`, `ref`); `spec` on a sample in 7 settings.  A fault variant
     is applied to the library models and must be detected by each.
-  - `a64bfcvt spec` (nightly job `a64-bfcvt-sweeps`, 8 shards,
-    `scripts/a64-bfcvt-tests.sh`): all 2^32 operands in FPCR 0, RP, RM, RZ
+  - `a64bfcvt spec` (`scripts/a64-bfcvt-tests.sh nightly`, 8 shards, run
+    locally as PLAN.md's *Testing* item 4 says, counts in `STATUS.md`): all 2^32 operands in FPCR 0, RP, RM, RZ
     and with all five trap enables (`9F00`), and the edge set in 24
     settings (`FZ`, `DN`, `FZ`+`DN` in each `RMode`; `FZ16`, `AHP`, all
     controls; `IOE`, `UFE`, `OFE`, `IXE`, `IDE`, `FZ`+`UFE`, `FZ`+`IDE`,
@@ -813,10 +818,9 @@ Notes:
     `api` under FPCR = 0 8.7 µs since it also checks the default
     projection), so
     one 2^32 sweep is about 4 core-hours (10.4 under FPCR = 0) and the
-    night's set about 27 core-hours, 8 shards of about 50 minutes on a
-    4-core runner.  Too slow
-    for every push, so it is nightly; with milestone 13's fast `bfcvt`
-    behind the API the same sweeps become much cheaper.
+    whole set about 27 core-hours, 8 shards of about 3.4 core-hours.  Too
+    slow for every push, so it is run locally; with milestone 13's fast
+    `bfcvt` behind the API the same sweeps become much cheaper.
   - `a64bfcvt hw` (the driver's binary `sweep bfcvt`, one driver process
     per shard): the hardware against the oracle on every record (whole
     64-bit destination, FPSR flags, trap status), and against the library
@@ -1001,8 +1005,9 @@ Notes:
   stray byte or drop the last one.  About 10.7 µs per input on one core of the AMD
   EPYC 9R14 (shard 0 of 16, both sweeps: 5764 core-seconds, 69 s on 192
   cores, no mismatch), so both sweeps together are about 26 core-hours;
-  the nightly `x87-sweeps` job splits them into 16 shards
-  (`scripts/x87-sweep-tests.sh <shard> 16`), each about 1.6 core-hours.
+  `scripts/x87-sweep-tests.sh <shard> 16` splits them into 16 shards,
+  each about 1.6 core-hours, run locally (PLAN.md, *Testing* item 4,
+  counts in `STATUS.md`).
 * **x87 arithmetic and comparisons** (PLAN.md, Testing 11; milestone 20c).
   `tests/hw/x87/arith.S` adds one stub per encoded form; the driver's
   `<op2> <cw> <a> [<b> [<c>]]` command loads `ST(1) = b` and `ST(0) = a`
@@ -1103,21 +1108,18 @@ Notes:
   the other ops 3 to 10.  `x87execdiff --fault` takes `pcignored`,
   `norebias`, `memstore`, `priority`, `cmpcodes` and `noes` (see
   `tests/fault-matrix.txt`).
-* **Vendor difference: `C1` after `fcomi`** (decision 42).  The SDM says
-  `fcomi`, `fcomip`, `fucomi` and `fucomip` set `C1` to 0; the AMD EPYC
-  9R14 leaves it unchanged (with `C1` = 1 before the instruction it is
-  still 1; flags, `ZF PF CF`, `C3 C2 C0` and the registers are as
-  specified).  The specification follows the SDM.  The regular stubs of
-  these four preset only `C3` and `C0` (`C1` = 0, as `fninit` leaves it),
-  where hardware and specification agree; the `_c1` stubs (family
-  `vendor`) preset `C1` = 1.  What they require depends on the CPU vendor,
-  which the driver reads with `cpuid` leaf 0: on `AuthenticAMD`, that `C1`
-  stays 1; on `GenuineIntel`, that it is cleared, as the SDM specifies (no
-  Intel machine has run it yet); on any other vendor the check prints
-  `SKIP` and exits 77 (`x87-arith-tests.sh vendor` then exits 0, and the
-  fault-injection line is skipped).  A failure on either vendor is a
-  finding to record, not a harness fault.  CI's hardware job writes the
-  vendor and the outcome to its step summary; each nightly
+* **`C1` after `fcomi`** (decision 48).  The SDM Vol. 2 `FCOMI` page
+  says `fcomi`, `fcomip`, `fucomi` and `fucomip` set `C1` to 0; the AMD
+  EPYC 9R14 and the Intel Xeon 8488C both leave it unchanged (with `C1` = 1
+  before the instruction it is still 1; flags, `ZF PF CF`, `C3 C2 C0` and
+  the registers are as specified).  The specification follows the
+  hardware.  The regular stubs of these four preset only `C3` and `C0`
+  (`C1` = 0, as `fninit` leaves it), where the two rules agree; the `_c1`
+  stubs (family `vendor`) preset `C1` = 1 and require it to stay 1, on
+  every vendor.  The vendor `cpuid` leaf 0 gives is printed with the
+  result.  The fault line `x87arith-vendor` plants the SDM's rule (`C1`
+  cleared) with the `c1` fault and must see it fail.  CI's hardware job
+  writes the vendor and the outcome to its step summary; each nightly
   `hardware-long` copy runs the check and uploads its outcome with its
   vendor ID, and the CPU vendor coverage job reports the outcomes by
   vendor.
@@ -1219,7 +1221,9 @@ runs in the `reference-libraries` job); a variant is omitted only when the harne
 contract above does not check the affected bits.
 
 `x87arithdiff` takes `--fault` with `ulp`, `nan`, `flag`, `zerosign`,
-`jbit`, `c1` and `late` as for `x87hwdiff`, and `firstnan` (when both
+`jbit`, `c1` and `late` as for `x87hwdiff` (`c1` flips `C1` where the
+instruction writes it, and clears it where the `fcomi` family leaves it
+unchanged), and `firstnan` (when both
 operands are NaNs of the same kind, the first, quieted, in place of the one
 with the larger significand) and `swap` (the operands exchanged: `fsub` as
 `fsubr`, `fdiv` as `fdivr`, a comparison's operands swapped), and `pop`

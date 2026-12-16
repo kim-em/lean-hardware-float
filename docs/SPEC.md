@@ -963,7 +963,8 @@ Zen 4:
   (a binary16 signalling NaN kept signalling), with `min`/`max` returning
   the operand the instruction returns: result and flags, with DE from the
   instruction for bfloat16 and by the rule of §3 for binary16. Checked on
-  2²² random pairs per op in CI and on every pair in the nightly sweeps.
+  2²² random pairs per op in CI and on every pair in the exhaustive
+  sweeps, which are run locally (PLAN.md, *Testing* item 4).
 
 ### Bit examples
 
@@ -1984,8 +1985,9 @@ Testing (tests/ORACLES.md, *A64 bfcvt*): an independent oracle
 (`tests/lean/X86FloatTest/A64BFOracle.lean`, the pseudocode transcribed
 on natural numbers, no library code), against which `lake test` block
 `a64-bfcvt` checks the API, `Ref` and `Spec` on structured, edge and random
-operands in 32 control settings and 13 trap settings; the nightly
-`a64-bfcvt-sweeps` job checks all 2^32 operands in every `RMode` and with
+operands in 32 control settings and 13 trap settings;
+`scripts/a64-bfcvt-tests.sh nightly`, run locally (PLAN.md, *Testing*
+item 4), checks all 2^32 operands in every `RMode` and with
 the trap enables, and every zero, subnormal, infinity and NaN under each
 control; and `scripts/a64-bfcvt-hw.sh` checks the hardware against the
 oracle in the same settings.
@@ -2596,16 +2598,18 @@ generic operation raises; or `none` for an unsupported register.
 `ZF PF CF` with the same pattern, as `ucomis*` sets them. A comparison
 returns its codes as an update (`CmpOutcome.codes = some …`). Part 20d
 returns `none` for an invalid comparison with invalid unmasked, which
-leaves the codes unchanged. Every comparison clears `C1`.
+leaves the codes unchanged. The `fcom` family and `ftst` clear `C1`;
+`fcomi`, `fcomip`, `fucomi` and `fucomip` leave it unchanged
+(`CmpOutcome.writesC1 = false`, and `Env.recordCmp` then keeps the
+status word's `C1`).
 
-**Vendor difference: `C1` after `fcomi`.** The specification follows the
-SDM: `fcomi`, `fcomip`, `fucomi` and `fucomip` clear `C1`. On the AMD test
-machine (EPYC 9R14) these four leave `C1` unchanged; everything else they
-produce matches the specification. A run that starts from `fninit` cannot
-see the difference, since `C1` is then already 0, so the hardware harness
-checks it separately with `C1` preset to 1 (`x87arithdiff --family
-vendor`), which fails if the behaviour changes. The owner kept the SDM
-rule (decisions ledger, decision 42).
+**`C1` after `fcomi`.** `C1` is left unchanged on all observed hardware
+(AMD EPYC 9R14, Intel Xeon 8488C). The SDM Vol. 2 `FCOMI` page says it is
+cleared; we follow the hardware (decision 48). A run that starts from
+`fninit` cannot tell the two apart, since `C1` is then already 0, so the
+hardware harness checks it separately with `C1` preset to 1
+(`x87arithdiff --family vendor`, `scripts/x87-arith-tests.sh vendor`), and
+that check fails if the processor clears it.
 
 **The denormal-operand flag and the priority.** The generic operation
 raises the denormal flag for a canonical subnormal operand unless the
@@ -2818,7 +2822,7 @@ SDM, Vol. 1 §8.1.3 (status word), §8.1.5 (control word), §4.9 and §8.4–8.5
 | `Env.inScope` | `PC` is extended and every exception is masked. `0x037F` (`defaultCW`) is in scope. |
 | `Env.run` | Runs a masked operation in the control word's rounding mode, ORs its flags into the sticky flags and writes its `C1`. |
 | `fld32Env` … `fsqrtEnv`, `fmaEnv`, `fistEnv`, `fisttpEnv`, `arithEnv`, `arithRegEnv`, … | The operations of §23 and of `Arith.lean` in an environment. |
-| `fcomEnv`, `fucomEnv`, `ftstEnv`, `fcomiEnv`, `fucomiEnv` | `fcom`, `fucom` and `ftst` write `C3 C2 C0`; `fcomi` and `fucomi` return the `ZF PF CF` update and leave `C3 C2 C0` alone. All clear `C1`. |
+| `fcomEnv`, `fucomEnv`, `ftstEnv`, `fcomiEnv`, `fucomiEnv` | `fcom`, `fucom` and `ftst` write `C3 C2 C0`; `fcomi` and `fucomi` return the `ZF PF CF` update and leave `C3 C2 C0` and `C1` alone. `fcom`, `fucom` and `ftst` clear `C1`. |
 | `fchsEnv`, `fabsEnv`, `fxamEnv` | Defined under every control word: they raise nothing and do not round. `fxam` writes `C3 C2 C0` and sets `C1` to the sign. |
 
 **Scope.** Outside `inScope` every operation except `fchs`, `fabs` and
