@@ -904,8 +904,9 @@ the SDM until the owner decides otherwise.
   Vol. 2 `FCOMI` page says `C1` is set to 0; the AMD EPYC 9R14 and the
   Intel Xeon 8488C both leave it as it was, and the specification follows
   them (decision 48). An invalid comparison writes unordered (`C3 C2 C0`
-  or `ZF PF CF` = `111`) whether invalid is masked or not; with invalid unmasked (part 20d) it
-  also sets `ES` and `B`, leaves the fault pending, and does not pop. The
+  or `ZF PF CF` = `111`) whether invalid is masked or not; with invalid
+  unmasked (part 20d) it also sets `ES` and `B`, leaves the fault
+  pending, and does not pop. The
   SDM's Vol. 2 `FCOM` and `FCOMI` pages say instead that the codes are
   not set when the exception is unmasked ("If the invalid-arithmetic-
   operand exception is unmasked, the condition code flags are not set";
