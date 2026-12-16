@@ -28,7 +28,7 @@ Operand order is C's: `fma x y z` is `fmal(x, y, z) = x * y + z`.  The
 conversions to integers are C's truncating casts as the runtime performs
 them (`truncInt32` … `truncUInt128`: saturating, NaNs by their sign, with
 invalid), and their specification forms `toInt32?` … `toUInt128?` (`none`
-where C11 6.3.1.4 leaves the conversion undefined).  `docs/SPEC.md` §25
+where C11 6.3.1.4 leaves the conversion undefined).  `docs/SPEC.md` §28
 states the rules.
 -/
 

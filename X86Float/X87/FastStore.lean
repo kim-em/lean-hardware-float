@@ -271,14 +271,39 @@ the format of `C` (with constants `C`). -/
     let r := roundStore C rm neg lo q
     (r.1, { flags := r.2, c1 := r.2.precision && c1Of C lo q r.1 })
 
+/-- The store of an infinity or a NaN register (all-ones biased exponent):
+the infinity of its sign, or the NaN conversion of `NaN.convert` (`C1`
+clear). -/
+def fstMax (dst : Format) (x : F80) : Bits dst × Status :=
+  if x.dropJ.frac = 0 then (encode (Value.inf x.dropJ.sign), {})
+  else
+    let r := NaN.convert fmt dst x.dropJ
+    (r.1, { flags := r.2 })
+
+theorem Ref.fstTo_max (dst : Format) (rm : RoundingMode) (x : F80) (hu : ¬ unsupported x)
+    (hmx : x.dropJ.bexp = 32767) : Ref.fstTo dst rm x = fstMax dst x := by
+  unfold Ref.fstTo
+  rw [Ref.fstToX_some dst rm x _ _ (operand_some x hu), opBits_max x hmx]
+  have hv := decode_dropJ x
+  rw [ite_eq_left hmx] at hv
+  unfold IEEEFloat.Ref.convert fstMax
+  rw [show x87StorePolicy.convertHook rm fmt dst x.dropJ = none from rfl]
+  simp only
+  rw [unpack1_keep x87StorePolicy _ _ (Or.inl rfl), hv]
+  by_cases h0 : x.dropJ.frac = 0
+  · simp only [h0, ite_true]
+    rfl
+  · simp only [h0, ite_false]
+    rfl
+
 /-- `fstTo` on the words: unsupported encodings give the default NaN with
-invalid, infinities and NaNs take the reference. -/
+invalid, infinities and NaNs `fstMax`. -/
 @[inline] def fstTo (dst : Format) (C : Consts) (rm : RoundingMode) (x : F80) : Bits dst × Status :=
   let hi := hiOf x
   let lo := loOf x
   let be := beU hi
   if be != 0 && !jU lo then (NaN.default dst, { flags := { invalid := true } })
-  else if be == 0x7FFF then Ref.fstTo dst rm x
+  else if be == 0x7FFF then fstMax dst x
   else
     let r := fstFin C rm (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
     (BitVec.ofNat dst.width r.1.toNat, r.2)
@@ -328,7 +353,9 @@ theorem fstTo_eq {dst : Format} (hd : Good dst) (rm : RoundingMode) (x : F80) :
     unfold Ref.fstTo; rw [Ref.fstToX_none dst rm x (operand_none x hu)]
   rw [ite_eq_right (fun h => hu ((unsupported_iff x).1 h))]
   split
-  · rfl
+  · rename_i hmx
+    rw [beU_beq] at hmx
+    rw [Ref.fstTo_max dst rm x hu (by simpa using hmx)]
   rename_i hmx
   have hmx' : x.dropJ.bexp ≠ 32767 := by
     rw [beU_beq] at hmx; simpa using hmx

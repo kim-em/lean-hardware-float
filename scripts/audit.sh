@@ -29,6 +29,12 @@
 #     the compiled `ofInt128`/`ofUInt128` of both APIs and C views (and callers
 #     under the narrow `C.Int128` imports) reach the
 #     fast implementation and never the specification or `Rat`;
+#     The x87 routing check (tests/lean/X86FloatTest/X87ArithCsimpCheck.lean):
+#     a caller of every x87 entry point under each public module (the probe
+#     modules tests/lean/X86FloatTest/X87Probe*.lean) reaches its integer
+#     kernel, and its whole compiled call graph reaches rational code (Rat,
+#     the specification, the references) only through the fallbacks listed
+#     for it there; every module importing an entry point imports its hook;
 #     The x86 C-view check (tests/lean/X86FloatTest/CViewCsimpCheck.lean):
 #     downstream probe modules under `import X86Float`, `import X86Float.C`
 #     and `import X86Float.Fast.C` call every entry point of `C.Double` and
@@ -128,6 +134,14 @@ lake env lean --run tests/lean/X86FloatTest/A64CsimpCheck.lean || status=1
 # run integer code only: no specification, no Rat, no reference fallback
 lake build X86FloatTest.Int128NarrowX86 X86FloatTest.Int128NarrowA64 >/dev/null
 lake env lean --run tests/lean/X86FloatTest/Int128CsimpCheck.lean || status=1
+# the compiled callers of every x87 entry point, under each public module
+# (the probe modules), reach the fast kernels and rational code only
+# through their listed fallbacks
+lake build X86FloatTest.X87ProbeFull X86FloatTest.X87ProbeSpec X86FloatTest.X87ProbeArith \
+  X86FloatTest.X87ProbeEnv X86FloatTest.X87ProbeLongDouble X86FloatTest.X87ProbePermitted \
+  X86FloatTest.X87ProbeConsumer X86FloatTest.X87ProbePolicy X86FloatTest.X87ProbeLiteral \
+  X86FloatTest.X87ProbePrint X86FloatTest.X87ProbeTheory X86FloatTest.X87ProbeTheoryArith >/dev/null
+lake env lean --run tests/lean/X86FloatTest/X87ArithCsimpCheck.lean || status=1
 # compiled callers of the x86 C view (`C.Double`, `C.Single`) under the
 # supported imports reach no rational code
 lake build X86FloatTest.CViewProbeFull X86FloatTest.CViewProbeC X86FloatTest.CViewProbeFastC >/dev/null

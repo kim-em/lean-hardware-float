@@ -158,4 +158,11 @@ srcDir = "tests/lean"
 [[lean_exe]]
 name = "f128diff"
 root = "X86FloatTest.F128DiffMain"
+
+# x87 arithmetic and comparison differential testing against tests/hw/x87
+# (arith.S, milestone 20c): every encoded form, the comparisons, the x87
+# consumer sequences, and glibc's fmal and sqrtl as black-box oracles.
+[[lean_exe]]
+name = "x87arithdiff"
+root = "X86FloatTest.X87ArithDiffMain"
 srcDir = "tests/lean"

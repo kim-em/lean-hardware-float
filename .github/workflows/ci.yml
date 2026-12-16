@@ -69,7 +69,7 @@ jobs:
       - name: Generated AArch64 FastAPI and @[csimp] hooks are current
         run: python3 scripts/gen-a64-ref-api.py --check
       - name: Build test executables
-        run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64sweep a64bfcvt x87hwdiff
+        run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64sweep a64bfcvt x87hwdiff x87arithdiff
       - name: a64hwdiff coverage rules against a stand-in driver
         run: ./scripts/a64hwdiff-fixture-test.sh
       - name: a64sweep and a64-sweep-tests.sh rules against a stand-in driver
@@ -221,6 +221,10 @@ jobs:
         run: |
           lake build bench
           .lake/build/bin/bench --check tests/bench-baseline.txt 1000000 api
+      # PLAN.md's 10^6 ops/s for the x87 fast arithmetic (add, mul, div, sqrt,
+      # fma on normal registers), its own group apart from the api baseline
+      - name: x87 arithmetic throughput floor
+        run: .lake/build/bin/bench --floor 1000000 1000000 x87
       # PLAN.md's 1 ms per call, with a 2x margin for runner noise here (the
       # nightly benchmark job enforces 1 ms); tests/lit-bench-baseline.txt.
       - name: Literal conversion and printing time against the stored baseline
@@ -240,6 +244,24 @@ jobs:
         run: ./scripts/x87-hw-tests.sh ci
       - name: Fault injection (x87 harness and sweep)
         run: ./scripts/fault-injection.sh x87hw x87hw-random x87hw-late x87sweep-fld32-lo x87sweep-fld32-hi x87sweep-fild32
+      # x87 (milestone 20c): arithmetic, comparisons, the consumer sequences
+      # and glibc's fmal/sqrtl (tests/hw/x87/arith.S) against X86Float.X87.
+      - name: Build x87 arithmetic harness
+        run: lake build x87arithdiff
+      - name: x87 arithmetic and comparison differential tests (every form, each rounding control; 10^7 random inputs per op, libm 10^5)
+        run: ./scripts/x87-arith-tests.sh ci
+      # C1 after the fcomi family with C1 preset to 1: left unchanged on
+      # every vendor (decision 48, tests/ORACLES.md; the SDM's FCOMI page
+      # says cleared).  The step summary records the vendor it ran on; the
+      # nightly CPU vendor coverage job collects it from several runners.
+      - name: x87 C1 check (fcomi family leaves C1 unchanged)
+        run: |
+          set -o pipefail
+          ./scripts/x87-arith-tests.sh vendor | tee vendor-check.log
+          { echo "## x87 C1 check"; echo; echo '```'
+            grep -E '^(cpu:|C1 check:|TOTAL)' vendor-check.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Fault injection (x87 arithmetic harness)
+        run: ./scripts/fault-injection.sh x87arith x87arith-random x87arith-sqrt x87arith-cmp x87arith-vendor x87arith-seq x87arith-lib
 
   hardware-a64:
     name: AArch64 hardware differential tests
@@ -361,7 +383,7 @@ jobs:
       - name: Specification against TestFloat
         run: ./scripts/testfloat-tests.sh ci
       - name: Fault injection
-        run: ./scripts/fault-injection.sh testfloat testfloat-x87 testfloat-a64 testfloat-a64-ref testfloat-f128
+        run: ./scripts/fault-injection.sh testfloat testfloat-x87 testfloat-x87-arith testfloat-a64 testfloat-a64-ref testfloat-f128
 
   reference-libraries:
     name: reference libraries (test oracles, never dependencies)
