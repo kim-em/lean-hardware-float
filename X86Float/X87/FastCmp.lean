@@ -249,10 +249,41 @@ theorem compare_zero (signaling : Bool) {a : Bits fmt} {s : Bool} {e : Nat} {m :
     Bool.or_false, Bool.and_false, Bool.not_false]
   cases signaling <;> rfl
 
+/-- The zero encoding, as a constant of the bits. -/
+def zeroBits : Bits fmt := 0#79
+
+theorem zeroBits_eq : Spec.zero fmt false = zeroBits := by decide +kernel
+
+/-- `ftst` of an operand outside the normal path: the integer comparison
+`Ref.cmp` with `+0`, and the flags of the signalling comparison of
+`Spec.compare` (no NaN or subnormal operand on the right). -/
+def ftstOp (o : Operand) : Spec.Cmp × Flags :=
+  match o with
+  | some (a, d) =>
+    (Ref.cmp fmt a zeroBits,
+      markDE d [a] { invalid := a.isNaN, denormal := !a.isNaN && a.isSubnormal })
+  | none => (.unordered, { invalid := true })
+
+theorem markDE_zero (d : Bool) (a : Bits fmt) (fl : Flags) :
+    markDE d [a, Spec.zero fmt false] fl = markDE d [a] fl := by
+  unfold markDE; simp only [List.any_cons, List.any_nil, zero_isNaN, Bool.or_false]
+
+theorem ftstOp_eq (o : Operand) :
+    ftstOp o = X87.compare true o (some (Spec.zero fmt false, false)) := by
+  unfold ftstOp X87.compare
+  rcases o with _ | ⟨a, d⟩
+  · rfl
+  · simp only [Bool.or_false]
+    unfold Spec.compare
+    rw [unpack2_keep _ _ a _ (Or.inl rfl) (Or.inl rfl), ← cmp_eq, markDE_zero]
+    unfold Spec.cmpFlags
+    simp only [zero_isNaN, zero_isSub, Bool.or_false, Bool.cond_true]
+    rw [← zeroBits_eq, show x87Policy.denormalOperand = true from rfl, Bool.true_and]
+
 def ftst (st0 : F80) : CmpOutcome :=
   match normW st0 with
   | some (s, _, _) => cmpOutcome cmpCodes (if s then .lt else .gt, {})
-  | none => X87.ftst st0
+  | none => cmpOutcome cmpCodes (ftstOp (reg st0))
 
 theorem ftst_eq (st0 : F80) : ftst st0 = X87.ftst st0 := by
   unfold ftst
@@ -261,7 +292,7 @@ theorem ftst_eq (st0 : F80) : ftst st0 = X87.ftst st0 := by
     obtain ⟨r, n⟩ := normW_spec st0 h
     unfold X87.ftst
     rw [r, compare_zero true n]
-  · rfl
+  · unfold X87.ftst; rw [ftstOp_eq]
 
 def cmpPredWith (signaling : Bool) (p : CmpPred) (x y : F80) : Bool × Flags :=
   let r := cmpRegW x y (fun _ => X87.compare (p.signals signaling) (reg x) (reg y))

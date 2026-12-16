@@ -141,7 +141,6 @@ def routes : List (Name × List Name × List Name) :=
     "fcomiEnv", "fucomiEnv"].map fun o => (x o, [k "cmpW"], cmpFb)) ++
   ([("fcomM32", m32Fb), ("fcomM64", m64Fb), ("fcomM32Env", m32Fb), ("fcomM64Env", m64Fb)].map
     fun (o, fb) => (x o, [k "cmpW"], cmpFb ++ [x (o.replace "Env" "")] ++ fb)) ++
-  (["ftst", "ftstEnv"].map fun o => (x o, [], [x "ftst"])) ++
   (["fild", "ofInt", "fildEnv"].map fun o => (x o, [k "ofIntBig"], [k "rndSlow", x "Ref.ofInt"])) ++
   (["ofInt128", "ofUInt128"].map fun o => (x o, [k "ofIntBig"], [k "rndSlow"])) ++
   ([("fist", [x "Ref.fist"]), ("fisttp", [x "Ref.fist"]), ("fistEnv", [x "Ref.fist"]),
@@ -187,16 +186,29 @@ def specFns : List Name :=
 /-- `n` is a specification function or one of its compiled auxiliaries. -/
 def specOf : Name → Bool
   | .anonymous => false
-  -- a compiled closed term is walked: its code is checked, not its name
-  | n@(.str p s) => !s.startsWith "_closed" && (specFns.contains n || specOf p)
+  | n@(.str p _) => specFns.contains n || specOf p
   | n@(.num p _) => specFns.contains n || specOf p
 
 /-- Integer code under the rational prefixes, walked like any other
-declaration. -/
-def integerDecls : List Name := [`X86Float.Spec.intIndefinite, x "Ref.fxamOf"]
+declaration (with its compiled auxiliaries). -/
+def integerDecls : List Name :=
+  [`X86Float.Spec.intIndefinite, x "Ref.fxamOf", `IEEEFloat.Ref.cmp, `IEEEFloat.Ref.sint]
+
+/-- `n` is one of `ns` or a compiled auxiliary of one. -/
+def under (ns : List Name) : Name → Bool
+  | .anonymous => false
+  | n@(.str p _) => ns.contains n || under ns p
+  | n@(.num p _) => ns.contains n || under ns p
+
+/-- A compiled closed term (`_closed_N`) is a value, not a function: it is
+walked, and its code is checked, whatever its name. -/
+def isClosed : Name → Bool
+  | .str _ s => s.startsWith "_closed"
+  | _ => false
 
 def isRational (n : Name) : Bool :=
-  !integerDecls.contains n && (specOf n || (`Rat).isPrefixOf n || (`IEEEFloat.Spec).isPrefixOf n ||
+  !isClosed n && !under integerDecls n &&
+    (specOf n || (`Rat).isPrefixOf n || (`IEEEFloat.Spec).isPrefixOf n ||
     (`X86Float.Spec).isPrefixOf n || (`IEEEFloat.Ref).isPrefixOf n || (`X86Float.Ref).isPrefixOf n ||
     (`X86Float.X87.Ref).isPrefixOf n)
 
