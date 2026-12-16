@@ -2687,6 +2687,6 @@ Oracles: glibc's `strtold`, `printf("%La")` and `printf("%.*Le")` where
 `long double` is binary128 (AArch64), and `strtof128` and `strfromf128` on
 x86-64. On x86-64 `strtof128` detects tininess after rounding, so the
 underflow flag of a result that rounds to exactly `±2^-16382` is allowed to
-differ there, and only there (`tests/ORACLES.md`). Worst cases measured
-with `litbench` on the shared host: parsing under 250 µs, shortest printing
-under 600 µs, hex printing about 12 µs.
+differ there, and only there (`tests/ORACLES.md`). Worst cases
+(`litbench`, AMD EPYC 9R14): about 230 µs for a 1000-digit literal, 260 µs
+for shortest printing and 13 µs for hex printing.
