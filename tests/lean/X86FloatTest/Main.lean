@@ -33,6 +33,8 @@ import X86FloatTest.X87TinyArith
 import X86FloatTest.X87ArithExamples
 import X86FloatTest.X87CView
 import X86FloatTest.X87PathCount
+import X86FloatTest.X87PathCountPC
+import X86FloatTest.X87PcUnmaskedExamples
 
 open IEEEFloat
 
@@ -75,7 +77,12 @@ of each class (block `x87-print`, `X86FloatTest.X87PrintExamples`), the
 x87 arithmetic and comparison bit examples of milestone 20c (block
 `x87-arith-examples`, `X86FloatTest.X87ArithExamples`), and the x87
 arithmetic, `fma` and comparisons on tiny explicit-bit formats against an
-independent model (block `x87-tiny-arith`, `X86FloatTest.X87TinyArith`).  The
+independent model (block `x87-tiny-arith`, `X86FloatTest.X87TinyArith`), and
+spot cases of the milestone 20d hardware reports against the `exec…`
+operations under the full control word (block `x87-pc-unmasked`,
+`X86FloatTest.X87PcUnmaskedExamples`), and which inputs reach the fallbacks
+of the precision-control and `exec…` fast paths (block `x87-pc-paths`,
+`X86FloatTest.X87PathCountPC`).  The
 inner blocks of
 `a64-tiny` can be selected one by one (`--only a64-fcmp,a64-fmadd`), the
 conversions to integer by mnemonic (`--only a64-fcvtzs,a64-scvtf`).
@@ -142,5 +149,7 @@ def main (args : List String) : IO UInt32 := do
       ("x87-tiny-arith", X87TinyArith.check cfg.fault cfg.maxReport),
       ("x87-fast", X87Fast.check cfg.maxReport),
       ("x87-cview", X87CView.check cfg.quiet),
-      ("x87-paths", X87PathCount.check)]
+      ("x87-paths", X87PathCount.check),
+      ("x87-pc-paths", X87PathCountPC.check),
+      ("x87-pc-unmasked", X87PcUnmaskedExamples.check cfg.quiet)]
     catch e => IO.eprintln s!"unittests: infrastructure error: {e}"; return 3

@@ -903,16 +903,21 @@ the SDM until the owner decides otherwise.
   `ucomis*` does, and leave `C1` and `C3 C2 C0` unchanged. The SDM's
   Vol. 2 `FCOMI` page says `C1` is set to 0; the AMD EPYC 9R14 and the
   Intel Xeon 8488C both leave it as it was, and the specification follows
-  them (decision 48). With
-  invalid unmasked (part 20d), an invalid comparison leaves its
-  condition codes (`C3 C2 C0`, or `ZF PF CF`) unchanged rather than
-  writing unordered. The specification therefore returns the codes as
-  an update, so that an unordered result and unchanged codes are
-  distinguished. The popping forms differ from the plain ones only in
-  the register stack, which is out of scope, so they share a
-  specification and are tested separately. `fxam` gives the class in
-  `C3 C2 C0` (`000` for an unsupported encoding) and the sign in `C1`, and
-  raises nothing.
+  them (decision 48). An invalid comparison writes unordered (`C3 C2 C0`
+  or `ZF PF CF` = `111`) whether invalid is masked or not; with invalid
+  unmasked (part 20d) it also sets `ES` and `B`, leaves the fault
+  pending, and does not pop. The
+  SDM's Vol. 2 `FCOM` and `FCOMI` pages say instead that the codes are
+  not set when the exception is unmasked ("If the invalid-arithmetic-
+  operand exception is unmasked, the condition code flags are not set";
+  the `FCOMI` operation writes `111` only `IF FPUControlWord.IM = 1`).
+  The AMD EPYC 9R14 and the Intel Xeon 8488C both write the codes, for
+  every comparison form (`tests/hw/x87/observations/note-3b-unmasked.txt`),
+  and the specification follows them (decision 49). The popping forms
+  differ from the plain ones only in the register stack, which is out of
+  scope, so they share a specification and are tested separately. `fxam`
+  gives the class in `C3 C2 C0` (`000` for an unsupported encoding) and
+  the sign in `C1`, and raises nothing.
 - **Conversions to and from binary32 and binary64.** `fld m32fp` and
   `fld m64fp` are exact widenings. `fst`/`fstp m32fp` and `m64fp` round
   under the control word's rounding control, not its precision control,

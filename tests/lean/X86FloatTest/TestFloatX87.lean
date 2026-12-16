@@ -8,7 +8,7 @@ import X86FloatTest.TestFloat
 open IEEEFloat
 
 /-!
-# Berkeley TestFloat: the x87 conversions (milestone 20a)
+# Berkeley TestFloat: the x87 conversions (milestone 20a), arithmetic (20c) and precision control (20d)
 
 The `extF80` conversions of `testfloat_gen` at rounding precision 80
 (`-precision80`, its default) with tininess after rounding, against
@@ -158,6 +158,27 @@ def funcsX87Arith : List Func :=
     cmp "eq" false .eq, cmp "le" true .le, cmp "lt" true .lt,
     cmp "eq_signaling" true .eq, cmp "le_quiet" false .le, cmp "lt_quiet" false .lt ]
 
+/-- The x87 arithmetic under precision control (milestone 20d):
+`extF80_add sub mul div sqrt` at testfloat_gen's rounding precision 32 and
+64 (`-precision32`, `-precision64`) against `X87.arithRegPC` and
+`X87.fsqrtPC` at precision control single and double, in the four x87
+modes (selected as `extF80_add/rp32` etc.).  `sub` and `div` must agree
+with the reversed forms, as at precision 80. -/
+def funcsX87PC : List Func :=
+  let xa := Arg.x80
+  [(32, X87.Precision.single), (64, X87.Precision.double)].flatMap fun (rp, pc) =>
+    let out (op : X87.ArithOp) (rm : RoundingMode) (a b : X87.F80) :=
+      outX BitVec.toNat (X87.arithRegPC op pc rm a b)
+    let ar (n : String) (op : X87.ArithOp) (rev : Option X87.ArithOp) :=
+      { x87Func s!"extF80_{n}" [xa, xa] xa (fun rm v =>
+          let a := f80 v[0]!
+          let b := f80 v[1]!
+          agree (out op rm a b) (match rev with | some r => [out r rm b a] | none => [])) with
+        rp := some rp }
+    [ ar "add" .add none, ar "sub" .sub (some .subr), ar "mul" .mul none, ar "div" .div (some .divr),
+      { x87Func "extF80_sqrt" [xa] xa (fun rm v => outX BitVec.toNat (X87.fsqrtPC pc rm (f80 v[0]!))) with
+        rp := some rp } ]
+
 /-- The x87 conversions of the TestFloat run. -/
 def funcsX87 : List Func :=
   let xa := Arg.x80
@@ -185,6 +206,6 @@ def funcsX87 : List Func :=
   [32, 64].flatMap (fun w =>
     [ x87Func s!"extF80_to_i{w}" [xa] (.int true w) fun rm v => toSigned w rm (f80 v[0]!),
       x87Func s!"extF80_to_ui{w}" [xa] (.int false w) fun rm v => toUnsigned w rm (f80 v[0]!) ]) ++
-  funcsX87Arith
+  funcsX87Arith ++ funcsX87PC
 
 end X86FloatTest.TestFloat

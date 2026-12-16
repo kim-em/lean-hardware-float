@@ -2816,9 +2816,9 @@ SDM, Vol. 1 §8.1.3 (status word), §8.1.5 (control word), §4.9 and §8.4–8.5
 
 | Lean | Rule |
 |---|---|
-| `Env.cw`, `fldcw`, `fnstcw` | The control word is kept as its 16 bits, so `fnstcw` then `fldcw` restores it exactly. |
+| `Env.cw`, `fldcw`, `fnstcw` | The control word is kept as its 16 bits, so `fnstcw` then `fldcw` restores it exactly. Under a word with every exception masked `fldcw` changes nothing else (`Env.fldcw_of_allMasked`); a word that unmasks a set sticky flag also sets `ES` and `B` (milestone 20d, §27). |
 | `rcMode`, `pcOf`, `masksOf` | The fields read off it: `RC` (bits 10–11), `PC` (bits 8–9: single, reserved, double, extended), and the masks `IM DM ZM OM UM PM` (bits 0–5, set = masked). |
-| `SW` | The six sticky flags and `C0 C1 C2 C3`. `TOP`, `SF`, `ES` and `B` are not modelled; with every exception masked `ES` and `B` are 0, and `SW.toBits` writes them so. |
+| `SW` | The six sticky flags, `C0 C1 C2 C3`, and `ES` and `B` (milestone 20d, §27; they stay 0 while every exception is masked). `TOP` and `SF` are not modelled, and `SW.toBits` writes them as 0. |
 | `Env.inScope` | `PC` is extended and every exception is masked. `0x037F` (`defaultCW`) is in scope. |
 | `Env.run` | Runs a masked operation in the control word's rounding mode, ORs its flags into the sticky flags and writes its `C1`. |
 | `fld32Env` … `fsqrtEnv`, `fmaEnv`, `fistEnv`, `fisttpEnv`, `arithEnv`, `arithRegEnv`, … | The operations of §23 and of `Arith.lean` in an environment. |
@@ -2911,3 +2911,253 @@ All are decidable. `x87_permitted` and `annexF_permitted` say that every
 it rounds as the reference does and its NaN rules are lawful, a NaN
 operand gives a NaN, and no result is a signalling NaN
 (`X86Float/C/LongDouble/Policy.lean`).
+
+## 27. x87 extended: the full control word — `X86Float/X87/PC.lean`, `Exec.lean`, `TheoryExec.lean`
+
+Milestone 20d. §26 specifies the operations only for precision control
+extended with every exception masked. This section covers every control
+word: precision control single and double, and each exception unmasked.
+The sources are the Intel SDM, Vol. 1 §8.1.3, §8.1.5.2 and §8.4–8.5, and
+Vol. 3A §4.9 (exception priority). Where the SDM leaves a case open, or
+reads otherwise, the rule is what both test machines do. The
+observations are `tests/hw/x87/observations/note-3a-pc.txt` (precision
+control), `note-3b-unmasked.txt` (unmasked exceptions) and
+`note-3c-c1.txt` (`C1`). On both machines (AMD EPYC 9R14 and Intel Xeon
+Platinum 8488C) the four reports are identical line for line.
+
+### Precision control — `X86Float/X87/PC.lean`
+
+`X87.Precision` is `single`, `double` or `extended`, with 24, 53 and 64
+bits. The reserved setting has no constructor. `precisionOf cw` reads
+bits 8–9 and gives `none` for the reserved value.
+
+Precision control changes seven operations: `fadd`, `fsub`, `fsubr`,
+`fmul`, `fdiv`, `fdivr` (every form) and `fsqrt`. The loads, stores,
+conversions, comparisons, `fchs`, `fabs` and `fxam` do not depend on it
+(note-3a, item 5).
+
+The exact result is rounded by the generic `round` at
+`Precision.fmt pc = ⟨15, p⟩`: precision `p`, and the extended exponent
+range with emin = −16382. The rounded value is then widened into the
+80-bit encoding (`widenValue`: the significand is shifted left by
+`64 − p`). A tiny result is therefore rounded at the fixed quantum
+2^(−16382−p+1), not on the extended subnormal grid. This was candidate A
+of note-3a, item 1, and 5828 of 5828 tiny cases agree with it at each of
+single and double. The masked overflow result is the largest `p`-bit
+value at the extended exponent, or infinity, as the rounding mode decides
+(note-3a, item 3). Tininess is after rounding at `p` bits. `C1` is 1
+exactly when the result is inexact and larger in magnitude than the
+exact value, which is the §25 rule at `p` bits (note-3c, item 1).
+
+| Lean | Rule |
+|---|---|
+| `pcRoundBits pc rm q` | `round pc.fmt rm q`, then widened and encoded; it returns the flags of `round`. |
+| `addPC` … `divPC`, `sqrtPC`, `arithPC`, `arithRegPC`, `arithM32PC`, `arithM64PC`, `arithIntPC`, `fsqrtPC` | The §25 operations with this rounding. At `extended` each one is defined as its §25 operation. |
+
+| Theorem | Statement |
+|---|---|
+| `pcFinite_extended`, `pcRoundBits_extended` | At `extended` the rounding is §25's `x87Policy` rounding. |
+| `arithPC_extended`, `arithRegPC_extended`, `arithM32PC_extended`, `arithM64PC_extended`, `arithIntPC_extended`, `fsqrtPC_extended`, `addPC_extended` … `sqrtPC_extended` | At `extended` each operation is the §25 one. |
+| `pcRoundBits_decode`, `widenValue_valid`, `widenValue_toRat?` | The encoding is exact: it decodes to the widened result of `round`, which is valid and has the same value. |
+| `pcRoundBits_toRat?`, `pcRoundBits_flags` | The value and the flags are those of `round` at `⟨15, p⟩`. |
+| `pcRoundBits_mono` | The rounding is monotone. |
+
+### Outcomes — `X86Float/X87/Exec.lean`
+
+An instruction under an arbitrary control word may write its
+destination, may not write it, or may leave a fault pending. The outcome
+is a `Step α`, which has three fields:
+
+- `dest : Option α`, the value written, or `none` when the destination
+  is not written;
+- `sw`, the new status word;
+- `pops`, whether a popping form pops.
+
+`SW` carries `ES` (bit 7) and `B` (bit 15). An instruction sets them
+exactly when it raises a flag whose mask is clear (note-3b: 24380 of 24380
+lines), and `Env.fldcw` sets them exactly when the new word unmasks a
+sticky flag that is already set (below). The fault itself arrives at the
+next waiting instruction. It is not modelled, and the model only records
+that it is pending.
+
+The `exec…` operations return `Option (Step α)`. They return `none` in
+two cases:
+
+- **Reserved precision control** (`precisionOf cw = none`). The SDM
+  calls the setting reserved and the observations did not run it.
+- **A pending fault** (`Env.pending`): `ES` is set, or a sticky flag is
+  set whose mask is clear. On hardware the next waiting instruction
+  delivers the exception before it runs, so the instruction does not run
+  in this environment. After `Env.fldcw` the two conditions coincide
+  (`Env.fldcw_es_eq_pending`); the second also covers an environment
+  built directly with a set flag unmasked.
+
+Both cases are `Env.ready?`. `execFchs`, `execFabs` and `execFxam` also
+return `none` in them, so every `exec…` has the same domain.
+
+The resolution (`resolve`) follows the SDM priority, IE > ZE > DE >
+OE/UE > PE (Vol. 1 §4.9.2, §8.5). The highest condition whose exception
+is unmasked selects the response, and the response decides which flags
+are recorded; these are two different things (note-3b, "Priority"):
+
+- IE, ZE or DE unmasked: that flag alone is recorded. Lower conditions
+  are not recorded, masked or not (a masked DE, UE or PE of the same
+  operation is dropped).
+- OE or UE unmasked, register destination: OE or UE, PE when the
+  rebiased rounding is inexact (whether PM is set or clear), and DE when
+  an operand was denormal with DM set (§8.5.6). PE and DE are recorded
+  with the response, they do not select it.
+- OE or UE unmasked, memory destination: OE or UE alone; PE is not
+  recorded (note-3c, item 4).
+- Otherwise (nothing unmasked raised, or only PE unmasked): every flag of
+  the masked operation is recorded, and the result is the masked one.
+
+| Highest condition, unmasked (selects the response) | Outcome (flags recorded) |
+|---|---|
+| IE | Not written, no pop, IE alone, `C1 = 0`. This holds for arithmetic, stores and `fld` of a signalling NaN alike (1570/1570). |
+| ZE | Not written, no pop, ZE alone, `C1 = 0` (70/70). |
+| DE | `fld m32fp`/`m64fp` writes the widened value with DE and `C1 = 0`. Arithmetic and `fsqrt` do not write, and set DE alone. |
+| OE or UE, register destination | The exact result times 2^−24576 (overflow) or 2^+24576 (underflow), rounded at the precision control (`rebiasResult`). OE or UE, plus PE when this rounding is inexact. `C1` is the rounded-up rule applied to the value written. |
+| OE or UE, memory destination (`fst`/`fstp m32fp`/`m64fp`) | Not written, no pop, OE or UE alone, `C1 = 0` (360/360; note-3c, item 4). |
+| PE alone | As masked, with `ES` and `B` set (1819/1819). |
+
+An unmasked UE is raised for a tiny result even when it is exact. The
+masked operation raises nothing in that case (note-3b). For arithmetic,
+tininess is judged on the exact result at `p` bits (`pcTiny`). For the
+stores, it is judged at the destination format (`storeTiny`). The rebias
+constant is `rebiasExp = 24576` (SDM Vol. 1 §8.4.1). `fist`, `fistp` and
+`fisttp` raise no OE or UE: an out-of-range value raises IE.
+
+**Comparisons.** These are decision 49, decided by the owner. An invalid
+comparison writes unordered, whether IE is masked or not. For `fcom`,
+`fucom` and `ftst` that is `C3 C2 C0 = 1 1 1`, and for `fcomi` and
+`fucomi` it is `ZF PF CF = 1 1 1`. With IE unmasked it also sets `ES` and
+`B`, leaves the fault pending, and the pop is suppressed: `fcomp`,
+`fcompp` and `fcomip` stay at the same `TOP` (note-3b, "IE unmasked",
+196 + 126 lines). This contradicts the SDM's text for `FCOM*` and
+`FCOMI*`, which says the codes are not set when IE is unmasked. A
+comparison with a denormal operand and DE unmasked likewise writes its
+result and does not pop. `fcom` and `fucom` write `C1 = 0`. `fcomi`,
+`fcomip`, `fucomi` and `fucomip` leave `C1` unchanged, masked and
+unmasked, on both vendors. That is decision 48 (b), decided by the
+owner (note-3c, item 5).
+
+**The environment instructions.** `Env.fnstsw` is `sw.toBits`, with
+`ES` and `B` included. `Env.fnstcw` is the control word. `Env.fldcw`
+loads the word and sets `ES` and `B` when it unmasks a sticky flag that
+is set: after a masked divide-by-zero, `fldcw 0x037B` then `fnstsw`
+reads `0xB884` on the AMD EPYC 9R14 and the Intel Xeon 8488C (`0x8084`
+without `TOP`). An `fldcw` that unmasks only clear flags changes nothing
+else. Re-masking never
+clears `ES`: with a fault pending the next `fldcw` is a waiting
+instruction and delivers the fault without loading its word, so the
+model keeps `ES` and `B` (`Env.fldcw_grows`). Evidence: `cwseq.txt`
+(147 lines per machine, every flag, AMD and Intel identical;
+note-3d-fldcw.txt), checked by `x87obs`. `Env.fnclex`
+clears the six sticky flags, `ES` and `B`. The SDM leaves `C0`–`C3`
+undefined after `fnclex`, and the model keeps them.
+
+**`fld m80fp` and `fstp m80fp`** (`execFld80`, `execFstp80`) copy the 80
+bits unchanged, raise nothing and clear `C1`; `fstp` pops. They raise no
+exception, so every mask gives the masked outcome. On both machines all
+700 lines of `unmasked.txt` for these two instructions are copies with
+nothing raised, `C1 = 0` and no fault, under every control word, for
+signalling NaNs, denormals and pseudo-denormals alike (note-3b: "fld m80
+… raise no DE").
+
+Not covered: `fma`, which has no x87 instruction; `frndint`, which is
+out of scope (PLAN); and `fldcw`, which is `Env.fldcw` of §26.
+
+### Theory — `X86Float/X87/TheoryExec.lean`
+
+| Theorem | Statement |
+|---|---|
+| `execArith_masked`, `execArithReg_masked`, `execArithM32_masked`, `execArithM64_masked`, `execArithInt_masked`, `execFsqrt_masked`, `execFld32_masked`, `execFld64_masked`, `execFild_masked`, `execFst32_masked`, `execFst64_masked`, `execFist_masked`, `execFisttp_masked`, `execCmp_masked_cc` | In scope (§26), each `exec…` writes its masked specification at extended in `rcMode cw`, and the status word that `Env.run` gives. |
+| `arithRegEnv_iff`, `arithM32Env_iff`, `arithM64Env_iff`, `arithIntEnv_iff`, `fsqrtEnv_iff`, `fld32Env_iff`, `fld64Env_iff`, `fildEnv_iff`, `fst32Env_iff`, `fst64Env_iff`, `fistEnv_iff`, `fisttpEnv_iff`, `fcomEnv_iff`, `fucomEnv_iff`, `ftstEnv_iff`, `fcomM32Env_iff`, `fcomM64Env_iff` | On the masked domain (in scope, `ES` clear) the §26 `…Env` operation returns `(r, env')` exactly when `exec…` writes `r`, and `env'` is the environment after the step. |
+| `execCmp_masked_zpc` | The same for `fcomi` and `fucomi` (`writesC1 = false`), whose `C1` both leave unchanged (decision 48). |
+| `execSimple_grows`, `execArith_grows`, `execFsqrt_grows`, `execFst32_grows`, `execFst64_grows`, `execFist_grows`, `execFisttp_grows`, `execCmp_grows`, `execFxam_grows`, `runSeq_grows`, `resolve_grows`, `resolveCmp_grows` | The sticky flags, `ES` and `B` never go from set to clear, in one step or along a sequence. |
+| `resolve_mem_noWrite`, `execFst32_noWrite`, `execFst64_noWrite`, `execFist_noWrite`, `execFisttp_noWrite`, `execArith_noWrite` | An unmasked IE, ZE, DE, OE or UE never writes a memory destination, and an unmasked IE, ZE or DE never writes an arithmetic result. |
+| `resolve_invalid`, `resolve_divByZero`, `resolve_denormal`, `resolve_overflow`, `resolve_underflow`, `resolve_noUnmasked`, `resolve_masked` | The priority: the highest unmasked condition decides the outcome, and the conditions below it are not raised. |
+| `resolve_pops`, `resolveCmp_pops`, `resolveCmp_dest`, `resolveCmp_es` | A popping form pops exactly when it writes. A comparison writes its codes always and pops exactly when nothing unmasked is raised (decision 49). |
+| `resolve_c1_of_none`, `resolveCmp_c1_fcomi`, `execFisttp_c1` | `C1 = 0` when nothing is written, `fcomi` and `fucomi` keep `C1`, and `fisttp` writes `C1 = 0`. |
+| `round_noOverflow`, `round_noUnderflow`, `isTiny_false_of_ge`, `rebias_flags` | If the rebiased value lies in `[2^−16382, 2^16383)` in magnitude, its rounding at any precision control raises neither overflow nor underflow. The value written is then normal, with an exponent in the extended range. |
+| `le_abs_of_overflow`, `abs_lt_of_tiny` | An overflow at precision control means `|q| ≥ 2^16383`, and a tiny result means `|q| < 2^−16382`. |
+| `arithExact_range` | A nonzero exact result of the six operations on finite x87 operands has magnitude in `[2^−32890, 2^32829)`. Every finite operand is an integer multiple of `2^−16445` below `2^16384` (`decode_int`). |
+| `arithExact_rebias_overflow`, `arithExact_rebias_underflow`, `arithPC_overflow`, `arithExact_of_overflow`, `execArith_rebias_overflow` | **The rebias constant is enough.** For every exact result that overflows at the precision control, the value times 2^−24576 rounds with neither overflow nor underflow. The same holds for every tiny exact result (`pcTiny`, the test `execArith` uses) times 2^24576. |
+| `execFld80_eq`, `execFstp80_eq` | In the domain, the 80-bit load and store write their operand, raise nothing, clear `C1` and pop as the form says. |
+| `Env.ready?_of_inScope`, `Env.ready?_of_pending`, `Env.ready?_of_reserved`, `Env.fnclex_not_pending`, `Env.fnstsw_eq` | The domain, and `fnclex` clearing a pending fault. |
+| `Env.fldcw_es`, `Env.fldcw_es_of_not_pending`, `Env.fldcw_es_eq_pending`, `Env.fldcw_grows`, `Env.fldcw_of_allMasked`, `Env.fldcw_of_inScope` | `fldcw` sets `ES` and `B` exactly when it unmasks a set flag; afterwards `ES` is the pending fault; it never clears `ES`, `B` or a flag; under an all-masked word it only loads the word (so the 20c theorems are unchanged). |
+
+`arithPC_overflow` says that on the finite branch the overflow flag
+`execArith` tests is the overflow of `round` at `⟨15, p⟩`, at every
+precision control. `arithExact_of_overflow` says the flag is set only on
+that branch. Together they give `execArith_rebias_overflow`: whenever
+`execArith` takes the rebias path for an overflow, the exact result
+exists and the rebiased rounding raises neither overflow nor underflow.
+The observations check the rebiased results: 160 + 168 per precision
+control in `c1.txt`, and 29/29/70 and 51/51/93 in `unmasked.txt`.
+
+### Tests
+
+- The block `x87-pc-unmasked` of `lake test` holds 136 cases taken from
+  the AMD reports, labelled `file:line`: 30 from `pc.txt`, 30 from
+  `pcb.txt`, 40 from `unmasked.txt`, 30 from `c1.txt` and 6 from
+  `cwseq.txt`, and the `fldcw 0x037B` case (`0x8084` without `TOP`).
+- The exe `x87obs` (`tests/lean/X86FloatTest/X87ObsMain.lean`, run by
+  `scripts/audit.sh`) reads every line of `pc.txt`, `pcb.txt`,
+  `other.txt`, `unmasked.txt`, `c1.txt` and `cwseq.txt` for both
+  machines: 187,966 cases, each checked against `exec…` and `Env.fldcw`. It checks the destination
+  register or memory with its sentinel, the status word apart from
+  `TOP`, the fault against `ES` (for `cwseq`, also where the fault
+  arrives), the pop, and `RFLAGS` for `fcomi`. Only `frndint`, out of
+  scope, is skipped (1,584 lines). A report fails on a mismatch, an
+  unparsed data row, any other skip, an unspecified (`none`) outcome, or
+  when it checks no case.
+- The exe `x87execdiff` (`X87ExecHw.lean`, `X87ExecDiff.lean`,
+  `X87ExecDiffMain.lean`, with the stubs of `tests/hw/x87/exec.S`) runs
+  every instruction form under 156 control words: precision control
+  single, double and extended, the four rounding controls, and 13 mask
+  settings (all masked, each exception unmasked alone, all unmasked, and
+  five pairs). Each stub fills the registers with a sentinel, loads the
+  case's control word and a preset status word, and sets `ZF PF CF` to
+  `110` before the instruction, so an unwritten destination or `RFLAGS`
+  is seen. A `SIGFPE` handler checks that the fault is at the stub's
+  `fwait` and reads the x87 state from the signal context. Each case
+  compares the destination, the other register, the status word with
+  `ES`, `B` and `TOP`, the tag word, `RFLAGS` for `fcomi`, and whether a
+  fault was delivered, against `exec…` from `{ cw, sw := preset }`. The
+  inputs are the 20c corpus, random operands, tiny and near-overflow
+  operands at precision single and double, denormal and pseudo-denormal
+  operands, and stores that overflow or underflow at binary32 and
+  binary64. `scripts/x87-arith-tests.sh ci` runs it (on the AMD EPYC
+  9R14, 10,669,077 checks, 2,997,502 of them faulting, none
+  disagreeing).
+- TestFloat `extF80` vectors at rounding precision 32 and 64
+  (`testfloat_gen -precision32`, `-precision64`) for add, sub, mul, div
+  and sqrt in the four x87 modes, against `arithRegPC` and `fsqrtPC` at
+  precision single and double: 1,494,144 checks, none disagreeing.
+- The fault-injection lines `x87exec`, `x87exec-corpus`, `x87exec-store`
+  and `testfloat-x87-pc` plant wrong models (precision control ignored,
+  no rebias, a memory store written on an unmasked overflow, `DE` ranked
+  above `ZE`, an invalid comparison that does not write its codes, `ES`
+  never set) and each must be detected.
+
+### Implementation and performance — `X86Float/X87/FastPC*.lean`, `FastExec.lean`, `CsimpPC.lean`, `CsimpExec.lean`
+
+`PC.lean` and `Exec.lean` re-export `PC/Basic.lean` and
+`Exec/Basic.lean`, where the definitions are, together with their
+`@[csimp]` hooks, so that every public module compiles them to the fast
+code. Rounding at precision single and double uses an integer kernel
+that rounds the exact significand to `p` bits on the extended exponent
+range; at extended it is the 20c kernel. The `exec…` operations decide
+the status word in Boolean code and compute tininess and the rebiased
+result only when the masks need them. No compiled path reaches rational
+code except through the named slow paths of the x87 routing check
+(`tests/lean/X86FloatTest/X87ArithCsimpCheck.lean`), each with the
+inputs that reach it, and the block `x87-pc-paths` of `lake test`
+counts which inputs reach each one, from classifiers proved equal to the
+dispatch. On the AMD EPYC 9R14, `bench --floor` runs `fadd` at precision
+double at about 1.9·10^6 operations per second, `fmul` at single and
+`fsqrt` at single at about 1.7 to 1.8·10^6, `fdiv` at double at about
+1.6·10^6, and `execArithReg` of `fadd` at about 1.2·10^6, with every
+exception masked or with only precision unmasked.

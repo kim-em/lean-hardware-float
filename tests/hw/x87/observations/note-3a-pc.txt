@@ -1,0 +1,115 @@
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+
+Milestone 20d observations, question 3a: precision control single (PC = 00)
+and double (PC = 10).  Data, not specification.
+
+Machines:
+  AMD:   AuthenticAMD family 0x19 model 0x11 (AMD EPYC 9R14), reports in
+         AuthenticAMD-0x19-0x11/
+  Intel: GenuineIntel family 0x6 model 0x8f (Xeon Platinum 8488C), reports in
+         GenuineIntel-0x6-0x8f/
+The Intel run was made from commit 952b6a2.  Its pc.txt, pcb.txt,
+other.txt, unmasked.txt and c1.txt are identical to AMD's line for line,
+apart from the two header lines (0 differing lines out of 93836; see
+GenuineIntel-0x6-0x8f/analysis.txt, "cross-vendor diff").  So every
+statement below holds for both vendors.
+
+Reproduce: scripts/x87-arith-tests.sh observe (raw reports and analysis.txt);
+the reference is scripts/x87-observe-analyze.py: exact rationals, with the
+rounding written out.
+
+Cases (pc.txt, 45648 lines; pcb.txt, 8640 lines).  The cases are fadd, fsub,
+fsubr, fmul, fdiv and fdivr in the ST(0),ST(i), ST(i),ST(0), popping, m32fp,
+m64fp and m32int forms, and fsqrt.  Each case is run under PC 00, 10 and 11
+and every RC, with all exceptions masked.  Normal results, results near
+overflow, and tiny results whose exponent covers every value from -16382
+down to -16448 (a few in each).  pcb adds results just below 2^-16382, to
+separate the tininess rules.
+
+1. Where a tiny result is rounded.
+   The rounding is at a fixed quantum of 2^(emin-p+1): 2^-16405 for PC
+   single and 2^-16434 for double.  The precision is p = 24 or 53, emin is
+   the extended -16382, and the exponent is otherwise unbounded.  That is
+   `round` at the format with 15 exponent bits, precision p and the
+   extended emin: candidate A.
+     candidate                                  PC=00 tiny        PC=10 tiny
+     A  p bits, emin -16382, q >= 2^(emin-p+1)  5828/5828 agree   5828/5828   (pcb: 2396/2396, 2396/2396)
+     B  p bits, q >= 2^-16445                   327 agree         520 agree   (disagree 5501, 5308)
+     C  p bits unbounded, then the 2^-16445 grid  as B
+     D  the 2^-16445 grid, then p bits            as B
+     E  the 2^-16445 grid only (PC ignored)       195 agree         363 agree
+   First counterexamples:
+     B, C, D at PC=00:  fadd_st0i cw=007f a=8001:e22642aca782ab84
+       b=0001:ae670be5de938471: hw=8000:33bf370000000000 (the low bit of the
+       significand field at 2^-16405), B=8000:33bf36c000000000.
+     B at PC=10:  fadd_st0i cw=027f a=8000:23463a3627706b3f
+       b=0000:1fe7c1a46e7735d1: hw=8000:035e7891b8f93800, B=8000:035e7891b8f93560.
+     E at PC=00:  the same first case as B: E=8000:33bf36c6c8ef2713.
+   So the answer to "on the extended subnormal grid, or at 24/53 bits below
+   it": neither.  The result is rounded to 24/53 bits down to 2^-16382.
+   Below that, the quantum stays fixed at 2^(-16382-p+1), as in an IEEE
+   format with that precision and the extended emin.  The agreeing
+   candidate is A, at p = 24 and p = 53.  A tiny result below half of
+   2^-16405 (or 2^-16434) rounds to zero or to the smallest quantum, as RC
+   decides; such cases are part of the 5828.
+
+2. The exponent range stays extended.  Normal results (3112 per PC) and
+   results near 2^16384 (673 at PC=00, 907 at PC=10) agree with p-bit
+   rounding at the extended exponent, and there is no overflow below
+   2^16384.  Example: fadd_st0i cw=007f a=7ffe:ffffff6f5adaccba
+   b=fffa:e67ca4d3d9aab04b gives 7ffe:f198350000000000 (24 bits at
+   exponent +16383).
+
+3. The masked overflow result.  It is the largest p-bit value at the
+   extended exponent, or infinity, by RC as in IEEE 754 7.4:
+   fffe:ffffff0000000000 (PC=00) or fffe:fffffffffffff800 (PC=10).  It is
+   not the extended maximum.  Agreement: PC=00 1907/1907, PC=10 1673/1673.
+     fmul_st0i 087f 6b0f:ffffff9400c6953e d4ee:ffffffffffffffff -> fffe:ffffff0000000000 sw 7128 (up, negative: max)
+     fmul_st0i 047f same operands                               -> ffff:8000000000000000 sw 7328 (down: -inf, C1=1)
+     fmul_st0i 0e7f same operands (PC=10, toward zero)          -> fffe:fffffffffffff800 sw 7128
+
+4. Flags and C1, masked (all agree, every region and PC):
+   - PE: exactly when the delivered result differs from the exact value.
+   - OE: exactly when the p-bit rounding with unbounded exponent is
+     >= 2^16384.
+   - C1: exactly when the result is inexact and larger in magnitude than
+     the exact value.  This holds for overflow to infinity and for tiny
+     results rounded away from zero, in every RC.  It is the 20c rule with
+     p bits.
+   - DE: exactly when an operand is denormal.
+   - UE: tiny and inexact, where tiny means after rounding at PC's
+     precision with unbounded exponent.  pcb separates the rules (the
+     counts are the same on both vendors):
+       PC=00: after rounding at p bits 2396/2396 agree; before rounding,
+              and after rounding at 64 bits, 1572/2396 (824 disagree)
+       PC=10: after at p bits 2396/2396; before / after at 64 bits 2161/2396
+     Example: fadd_st0i cw=007f a=0001:8000000000000000
+     b=8000:0000001e62804425.  The exact result is below 2^-16382 and
+     rounds to 0001:8000000000000000 at 24 bits.  sw=7322 (DE, PE, C1;
+     no UE).  At 64 bits it would still be tiny, so tininess is not judged
+     at 64 bits.  pc.txt alone does not separate the three rules: all
+     three agree with it.
+
+5. The instructions affected.  The 'other' program runs these under PC 00
+   and 10 against PC 11, every RC:
+     fld m32/m64/m80, fild m32/m64, fst m32/m64, fstp m80, fist m32,
+     fistp m64, fisttp m64, fchs, fabs, fxam, ftst, frndint, fcom ST(1),
+     fucom ST(1), fcomi, fucomi and fcom m64.
+   The operands have 64 significant bits, or are boundaries.  For the
+   comparisons, the two operands differ only in the last bit.  Of 1472
+   lines, only the 4 control lines for fiadd m32int differ; fiadd is a
+   memory form of fadd.  Its 0x01000001 + 0 is rounded to 24 bits.
+   Nothing else depends on PC:
+   - fild m64 of 0x7fffffffffffffff is exact under PC=00;
+   - fst m64 rounds to 53 bits, not 24;
+   - frndint, fxam and the comparisons see all 64 bits.
+   fma has no instruction (glibc's fmal is a library sequence) and is not
+   observed here.
+
+Against the SDM and PLAN.  These agree with the SDM's statement that PC
+affects only the seven listed instructions, which round to 24 or 53
+significant bits while the exponent range stays extended.  They also agree
+with PLAN ("x87 extended", the control word).  The tiny case, which PLAN
+left to hardware, is round at <15, 24 or 53, emin -16382>.  That is a
+format with a generic quantum, so PLAN needs no correction here.

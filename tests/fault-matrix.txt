@@ -239,3 +239,27 @@ x87arith-seq | ulp flag jbit c1 | .lake/build/bin/x87arithdiff --family seq --cw
 x87arith-lib | ulp flag zerosign | .lake/build/bin/x87arithdiff --family lib --cws up --no-corpus --n 5000 --seed 1 --quiet
 # The x87 arithmetic and comparisons (extF80, milestone 20c) against TestFloat.
 testfloat-x87-arith | swap ulp flag zerosign | .lake/build/bin/testfloat --funcs extF80_add,extF80_sub,extF80_mul,extF80_div,extF80_sqrt,extF80_eq,extF80_le,extF80_lt,extF80_eq_signaling,extF80_le_quiet,extF80_lt_quiet --quiet
+# The x87 instructions under the full control word (x87execdiff,
+# tests/hw/x87/exec.S; milestone 20d): every op with an exec function, under
+# precision control single/double/extended, each rounding control and each
+# mask setting, with a random preset status word.  `pcignored` rounds at
+# 64 bits whatever the precision control; `norebias` writes the masked
+# result for an unmasked overflow or underflow with a register destination;
+# `memstore` writes the masked result of fst/fstp m32fp/m64fp with an
+# unmasked overflow (and pops); `priority` lets a denormal operand stop a
+# division by zero (DE over ZE) when DM is clear; `cmpcodes` leaves the
+# condition codes (C3 C2 C0, or ZF PF CF) unwritten by a comparison with an
+# unmasked invalid operation; `noes` never sets ES and B; `noneum` returns
+# `none` (not specified) for every store with UM clear, which the harness
+# must count as failures: it decides the domain (a pending fault in the
+# preset, reserved PC) from the control word and preset, not from the
+# model's `none`.  The first line
+# uses the targeted and random families only; `x87exec-corpus` checks that
+# the 20c/20a corpus alone reaches the model faults (memstore is left to
+# `x87exec-store`, which checks that the store family alone reaches it).
+x87exec | pcignored norebias memstore priority cmpcodes noes noneum | .lake/build/bin/x87execdiff --corpus none --n 10 --seed 1 --quiet
+x87exec-corpus | pcignored norebias priority cmpcodes noes | .lake/build/bin/x87execdiff --family corpus --rcs nearest,up --seed 1 --quiet
+x87exec-store | memstore noes noneum | .lake/build/bin/x87execdiff --ops fst32,fstp32,fst64,fstp64 --family store --n 50 --seed 1 --quiet
+# The x87 arithmetic under precision control (extF80 at rounding precision
+# 32 and 64, milestone 20d) against TestFloat.
+testfloat-x87-pc | swap ulp flag zerosign | .lake/build/bin/testfloat --funcs extF80_add/rp32,extF80_sub/rp32,extF80_mul/rp32,extF80_div/rp32,extF80_sqrt/rp32,extF80_add/rp64,extF80_sub/rp64,extF80_mul/rp64,extF80_div/rp64,extF80_sqrt/rp64 --quiet
