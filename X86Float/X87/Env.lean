@@ -161,11 +161,12 @@ def fnstcw (env : Env) : BitVec 16 := env.cw
 @[inline] def record (env : Env) (st : Status) : Env :=
   { env with sw := { env.sw with flags := env.sw.flags ||| st.flags, c1 := st.c1 } }
 
-/-- Record a comparison's outcome: accumulate the flags, write `C1`, and
-write `C3 C2 C0` from the update when `cc` (the `fcom` family) and the
-update is `some`. -/
+/-- Record a comparison's outcome: accumulate the flags, write `C1` when
+the instruction writes it (not `fcomi`/`fucomi`), and write `C3 C2 C0` from
+the update when `cc` (the `fcom` family) and the update is `some`. -/
 def recordCmp (env : Env) (cc : Bool) (o : CmpOutcome) : Env :=
-  let env' := env.record o.status
+  let env' := if o.writesC1 then env.record o.status
+    else { env with sw := { env.sw with flags := env.sw.flags ||| o.status.flags } }
   match cc, o.codes with
   | true, some (c3, c2, c0) => { env' with sw := { env'.sw with c3 := c3, c2 := c2, c0 := c0 } }
   | _, _ => env'
@@ -353,11 +354,24 @@ theorem record_cw (env : Env) (st : Status) : (env.record st).cw = env.cw := rfl
 theorem recordCmp_flags (env : Env) (cc : Bool) (o : CmpOutcome) :
     (env.recordCmp cc o).sw.flags = env.sw.flags ||| o.status.flags := by
   unfold recordCmp
-  split <;> rfl
+  split <;> (split <;> rfl)
 
 theorem recordCmp_cw (env : Env) (cc : Bool) (o : CmpOutcome) : (env.recordCmp cc o).cw = env.cw := by
   unfold recordCmp
-  split <;> rfl
+  split <;> (split <;> rfl)
+
+/-- A comparison that writes `C1` (the `fcom` family, `ftst`) records its
+`C1`. -/
+theorem recordCmp_c1 (env : Env) (cc : Bool) (o : CmpOutcome) (h : o.writesC1 = true) :
+    (env.recordCmp cc o).sw.c1 = o.status.c1 := by
+  unfold recordCmp
+  simp only [h, ↓reduceIte]; split <;> rfl
+
+/-- `fcomi` and `fucomi` leave `C1` unchanged. -/
+theorem recordCmp_c1_keep (env : Env) (cc : Bool) (o : CmpOutcome) (h : o.writesC1 = false) :
+    (env.recordCmp cc o).sw.c1 = env.sw.c1 := by
+  unfold recordCmp
+  simp only [h, Bool.false_eq_true, ↓reduceIte]; split <;> rfl
 
 /-- An environment step whose sticky flags never decrease. -/
 def Sticky {α : Type} (g : Env → Option (α × Env)) : Prop :=

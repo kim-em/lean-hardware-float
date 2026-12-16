@@ -240,8 +240,8 @@ def checkArith (maxReport : Nat) : IO (Nat × Nat) := do
     checked := checked + 4
     if fcom x y != cmpOutcome cmpCodes ce then fail s!"fcom {h}" fails; fails := fails + 1
     if fucom x y != cmpOutcome cmpCodes cq then fail s!"fucom {h}" fails; fails := fails + 1
-    if fcomi x y != cmpOutcome cmpZPC ce then fail s!"fcomi {h}" fails; fails := fails + 1
-    if fucomi x y != cmpOutcome cmpZPC cq then fail s!"fucomi {h}" fails; fails := fails + 1
+    if fcomi x y != cmpOutcomeI cmpZPC ce then fail s!"fcomi {h}" fails; fails := fails + 1
+    if fucomi x y != cmpOutcomeI cmpZPC cq then fail s!"fucomi {h}" fails; fails := fails + 1
     for p in [CmpPred.eq, .lt, .le, .gt, .unordered, .ne] do
       for sig in [false, true] do
         checked := checked + 1

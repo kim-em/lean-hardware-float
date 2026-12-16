@@ -5,13 +5,11 @@
 # control (0x037F, 0x077F, 0x0B7F, 0x0F7F), on the edge corpus and on
 # seeded random operands; and glibc's fmal and sqrtl as black-box oracles
 # (family `lib`, tests/ORACLES.md).  Usage: x87-arith-tests.sh ci|nightly|vendor
-#   vendor: only the named vendor-difference check (family `vendor`: the
-#   fcomi family leaves C1 unchanged on the AMD test machine, where the SDM
-#   and the specification clear it; decision 42).  The CPU vendor is read
-#   with cpuid by the driver: on AuthenticAMD the check expects C1
-#   unchanged, on GenuineIntel cleared as the SDM specifies, and it fails if
-#   the hardware differs; on any other vendor it is skipped (a SKIP line,
-#   status 0).  The other modes run the ordinary checks on every vendor.
+#   vendor: only the named C1 check (family `vendor`): fcomi, fcomip, fucomi
+#   and fucomip with C1 preset to 1 must leave it unchanged, on every vendor
+#   (decision 48: the AMD EPYC 9R14 and the Intel Xeon 8488C leave it
+#   unchanged; the SDM's FCOMI page says cleared).  It fails if the hardware
+#   clears it.  The CPU vendor cpuid gives is printed with the result.
 # Sample budget, as scripts/x87-hw-tests.sh: 10^7 random inputs per
 # instruction op in CI (N per rounding control, four controls) and 3*10^7
 # nightly; override with N=... (per control word).  The libm oracles get a
@@ -36,8 +34,6 @@ echo cpu | .lake/hw/x87-hw
 if [ "$mode" = vendor ]; then
   st=0
   .lake/build/bin/x87arithdiff --family vendor --n "$n" --seed "$seed" --quiet || st=$?
-  # 77: neither AuthenticAMD nor GenuineIntel, the check was skipped
-  (( st == 77 )) && st=0
   exit $st
 fi
 st=0

@@ -55,17 +55,16 @@ jobs:
       - name: Build
         id: build
         run: lake build hwdiff seqdiff x87arithdiff && make -C tests/hw && make -C tests/hw/x87
-      # The x87 C1-after-fcomi vendor check on each copy's runner (AMD: C1
-      # unchanged; Intel: cleared, as the SDM specifies; other vendors:
-      # skipped), its outcome uploaded with the vendor for vendor-coverage.
-      - name: x87 vendor-difference check (fcomi family and C1, by CPU vendor)
+      # The x87 C1-after-fcomi check on each copy's runner (C1 unchanged on
+      # every vendor, decision 48), its outcome uploaded with the vendor for
+      # vendor-coverage.
+      - name: x87 C1 check (fcomi family leaves C1 unchanged)
         run: |
           set -o pipefail
           st=0
           ./scripts/x87-arith-tests.sh vendor | tee vendor-check.log || st=$?
           v=$(grep -m1 '^cpu:' vendor-check.log | awk '{print $3}')
-          if grep -q '^SKIP' vendor-check.log; then r=skipped
-          elif [[ $st -eq 0 ]]; then r=passed
+          if [[ $st -eq 0 ]]; then r=passed
           else r="FAILED (exit $st)"; fi
           echo "${v:-unknown}: x87 C1 check $r" > vendor/x87c1-${{ matrix.copy }}.txt
           exit $st

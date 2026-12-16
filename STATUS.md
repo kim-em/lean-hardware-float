@@ -277,9 +277,10 @@ Non-module files may import it as before.
   reference in `RefArith.lean`. Compiled code runs proved fast kernels
   (`X86Float/X87/Fast*.lean`, `CsimpArith.lean`), at about 1.3 to 1.7·10^6
   operations per second for add, mul, div, sqrt and fma on the AMD EPYC
-  9R14 (`bench --floor` in CI). On the AMD test machine `fcomi`, `fcomip`,
-  `fucomi` and `fucomip` leave `C1` unchanged where the SDM and the
-  specification clear it (decision 42; a vendor difference). Tested on
+  9R14 (`bench --floor` in CI). `fcomi`, `fcomip`, `fucomi` and `fucomip`
+  leave `C1` unchanged, as the AMD EPYC 9R14 and the Intel Xeon 8488C do,
+  where the SDM's `FCOMI` page says cleared (decision 48, decided (b),
+  replacing decision 42 (a)). Tested on
   hardware (every form, the four controls, the corpus and 10^7 random
   inputs per op in CI), against TestFloat `extF80`, glibc `fmal`/`sqrtl`,
   and exhaustively on tiny explicit-bit formats. `docs/SPEC.md` §25.

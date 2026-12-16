@@ -14,16 +14,14 @@ of the comparisons and `ZF PF CF` of `fcomi`/`fucomi`.  Each (op, control
 word) runs the edge corpus of its operand kinds, then `--n` seeded random
 operand tuples, as a parallel task.
 
-The vendor-difference check (family `vendor`) depends on the CPU vendor,
-which the driver reads with `cpuid` (leaf 0): on `AuthenticAMD` it expects
-`C1` left unchanged by the `fcomi` family, on `GenuineIntel` cleared as the
-SDM specifies; on any other vendor it is skipped (`SKIP`, exit status 77
-when it was the only thing selected).  `--vendor` overrides the reading.
+The named `C1` check (family `vendor`) runs the `fcomi` family with `C1`
+preset to 1 and expects it unchanged, on every vendor (decision 48: the
+AMD EPYC 9R14 and the Intel Xeon 8488C leave it unchanged, where the SDM's
+`FCOMI` page says cleared).  The vendor `cpuid` gives is printed with it.
 
 Exit status (as for `x87hwdiff`): `0` every check agreed; `1` mismatches
 found (the only status that counts as a detected fault); `2` bad command
-line; `3` infrastructure error; `4` nothing was checked; `77` only the
-vendor check was selected and this vendor has none.
+line; `3` infrastructure error; `4` nothing was checked.
 -/
 namespace X86FloatTest.X87Arith
 open X86FloatTest.X87Hw (cwTable defaultDriver query)
@@ -43,9 +41,6 @@ structure Config where
   /-- Print the time per check of each stage (generation, driver, model and
   comparison) per op. -/
   profile : Bool := false
-  /-- The CPU vendor for the vendor check, in place of the driver's
-  `cpuid` reading. -/
-  vendor : Option String := none
 
 structure Tally where
   checked : Nat := 0
@@ -121,25 +116,13 @@ def runAll (cfg : Config) : IO UInt32 := do
     IO.println s!"ERROR: long double is not the x87 format in 16 bytes here: {cpu}"
     return 3
   let avail := ((← query cfg.driver "ops2" "O").splitOn " ").drop 1
-  let detected := ((cpu.splitOn " ").drop 1).headD ""
-  let vendor := cfg.vendor.getD detected
-  let amd := vendor == "AuthenticAMD"
-  let known := amd || vendor == "GenuineIntel"
-  let selected := (opTableFor amd).filter fun op =>
+  let vendor := ((cpu.splitOn " ").drop 1).headD ""
+  let selected := opTable.filter fun op =>
     (cfg.ops.map (·.contains op.name)).getD true &&
       (cfg.families.map (·.contains op.family)).getD true
-  let mut selected := selected
   if selected.any (·.family == "vendor") then
-    let src := if cfg.vendor.isSome then s!"{vendor} (--vendor; cpuid gives {detected})"
-      else s!"{vendor} (cpuid)"
-    if known then
-      IO.println s!"vendor check: CPU vendor {src}: fcomi, fcomip, fucomi and fucomip with C1 \
-        preset to 1 must leave C1 \
-        {if amd then "unchanged (AMD)" else "cleared (the SDM and the specification)"}"
-    else
-      IO.println s!"SKIP vendor check: CPU vendor {src} is neither AuthenticAMD nor GenuineIntel"
-      selected := selected.filter (·.family != "vendor")
-      if selected.isEmpty then return 77
+    IO.println s!"C1 check: CPU vendor {vendor} (cpuid): fcomi, fcomip, fucomi and fucomip with \
+      C1 preset to 1 must leave C1 unchanged (decision 48)"
   IO.println s!"model=spec fault={cfg.fault.name} seed={cfg.seed} n={cfg.n}"
   let t0 ← IO.monoMsNow
   let mut jobs := #[]
@@ -211,7 +194,6 @@ def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :
   | "--no-corpus" :: r => parseArgs r { cfg with corpus := false }
   | "--quiet" :: r => parseArgs r { cfg with quiet := true }
   | "--profile" :: r => parseArgs r { cfg with profile := true }
-  | "--vendor" :: v :: r => parseArgs r { cfg with vendor := some v }
   | a :: _ => .error s!"unknown argument {a}"
 
 end X86FloatTest.X87Arith

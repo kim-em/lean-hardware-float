@@ -786,18 +786,18 @@ theorem cmpRegW_in (x y : F80) (slow : Unit → Spec.Cmp × Flags) (h : cmpCls x
     rw [hx, hy] at h <;> simp at h ⊢
 
 /-- `fcom`, `fucom`, `fcomi`, `fucomi`. -/
-def fcomK (fb : FB) (signaling : Bool) (codes : Spec.Cmp → Bool × Bool × Bool) (st0 sti : F80) :
+def fcomK (fb : FB) (signaling : Bool) (out : Spec.Cmp × Flags → CmpOutcome) (st0 sti : F80) :
     CmpOutcome :=
-  cmpOutcome codes (cmpRegW st0 sti (fun _ => fb.compare signaling (reg st0) (reg sti)))
+  out (cmpRegW st0 sti (fun _ => fb.compare signaling (reg st0) (reg sti)))
 
-theorem fcom_k (st0 sti : F80) : Fast.fcom st0 sti = fcomK prod true cmpCodes st0 sti := rfl
-theorem fucom_k (st0 sti : F80) : Fast.fucom st0 sti = fcomK prod false cmpCodes st0 sti := rfl
-theorem fcomi_k (st0 sti : F80) : Fast.fcomi st0 sti = fcomK prod true cmpZPC st0 sti := rfl
-theorem fucomi_k (st0 sti : F80) : Fast.fucomi st0 sti = fcomK prod false cmpZPC st0 sti := rfl
+theorem fcom_k (st0 sti : F80) : Fast.fcom st0 sti = fcomK prod true (cmpOutcome cmpCodes) st0 sti := rfl
+theorem fucom_k (st0 sti : F80) : Fast.fucom st0 sti = fcomK prod false (cmpOutcome cmpCodes) st0 sti := rfl
+theorem fcomi_k (st0 sti : F80) : Fast.fcomi st0 sti = fcomK prod true (cmpOutcomeI cmpZPC) st0 sti := rfl
+theorem fucomi_k (st0 sti : F80) : Fast.fucomi st0 sti = fcomK prod false (cmpOutcomeI cmpZPC) st0 sti := rfl
 
 theorem fcomK_cmp (fb : FB) (g : Bool → Operand → Operand → Spec.Cmp × Flags) (signaling : Bool)
-    (codes : Spec.Cmp → Bool × Bool × Bool) (st0 sti : F80) (h : cmpCls st0 sti = false) :
-    fcomK { fb with compare := g } signaling codes st0 sti = fcomK fb signaling codes st0 sti := by
+    (out : Spec.Cmp × Flags → CmpOutcome) (st0 sti : F80) (h : cmpCls st0 sti = false) :
+    fcomK { fb with compare := g } signaling out st0 sti = fcomK fb signaling out st0 sti := by
   unfold fcomK; rw [cmpRegW_slow st0 sti _ _ h]
 
 def compareK (fb : FB) (signaling : Bool) (x y : Operand) : Spec.Cmp × Flags :=

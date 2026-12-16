@@ -30,7 +30,8 @@ operations of `X86Float/X87/Arith.lean`.
 * **`C1`** is set exactly when the result is inexact and larger in magnitude
   than the exact result, an overflow to infinity included (`arith_c1`,
   `arithReg_c1`, `fma_c1`); for `fsqrt` when it is inexact and its square
-  exceeds the operand (`fsqrt_c1`).  The comparisons clear it.
+  exceeds the operand (`fsqrt_c1`).  The `fcom` family and `ftst` clear it;
+  `fcomi`, `fcomip`, `fucomi` and `fucomip` leave it unchanged (`fcomi_c1`).
 * **Comparisons.** `C3 C2 C0` and `ZF PF CF` are the codes of the comparison
   classification `Spec.cmp` (`cmpCodes_eq`, `fcom_of_operand`, …), invalid
   for any NaN (`fcom`, `fcomi`, `ftst`) or only a signalling one (`fucom`,
@@ -851,9 +852,9 @@ theorem fcom_eq_compare (x y : F80) :
 theorem fucom_eq_compare (x y : F80) :
     fucom x y = cmpOutcome cmpCodes (compare false x.operand y.operand) := rfl
 theorem fcomi_eq_compare (x y : F80) :
-    fcomi x y = cmpOutcome cmpZPC (compare true x.operand y.operand) := rfl
+    fcomi x y = cmpOutcomeI cmpZPC (compare true x.operand y.operand) := rfl
 theorem fucomi_eq_compare (x y : F80) :
-    fucomi x y = cmpOutcome cmpZPC (compare false x.operand y.operand) := rfl
+    fucomi x y = cmpOutcomeI cmpZPC (compare false x.operand y.operand) := rfl
 
 section Cmp
 variable {x y : F80} {a b : Bits fmt} {da db : Bool}
@@ -864,7 +865,7 @@ theorem fcom_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some (
     fcom x y =
       ⟨some (cmpCodes (IEEEFloat.Spec.cmp fmt a b)),
         { flags := { invalid := (a.isNaN || b.isNaN)
-                     denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }⟩ := by
+                     denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }, true⟩ := by
   rw [fcom_eq_compare, hx, hy, compare_some]; rfl
 
 /-- **`fucom`**: the same codes; invalid only for a signalling NaN. -/
@@ -872,7 +873,7 @@ theorem fucom_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some 
     fucom x y =
       ⟨some (cmpCodes (IEEEFloat.Spec.cmp fmt a b)),
         { flags := { invalid := (a.isSNaN || b.isSNaN)
-                     denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }⟩ := by
+                     denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }, true⟩ := by
   rw [fucom_eq_compare, hx, hy, compare_some]; rfl
 
 /-- **`fcomi`**: `ZF PF CF` as `comis*` sets them; invalid for any NaN. -/
@@ -880,7 +881,7 @@ theorem fcomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some 
     fcomi x y =
       ⟨some (cmpZPC (IEEEFloat.Spec.cmp fmt a b)),
         { flags := { invalid := (a.isNaN || b.isNaN)
-                     denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }⟩ := by
+                     denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }, false⟩ := by
   rw [fcomi_eq_compare, hx, hy, compare_some]; rfl
 
 /-- **`fucomi`**: `ZF PF CF` as `ucomis*` sets them; invalid only for a
@@ -889,21 +890,21 @@ theorem fucomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some
     fucomi x y =
       ⟨some (cmpZPC (IEEEFloat.Spec.cmp fmt a b)),
         { flags := { invalid := (a.isSNaN || b.isSNaN)
-                     denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }⟩ := by
+                     denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }, false⟩ := by
   rw [fucomi_eq_compare, hx, hy, compare_some]; rfl
 
 /-- On canonical operands `fucomi` is SSE's `ucomis*` at the x87 format,
 codes and flags. -/
 theorem fucomi_ofCanon (a b : Bits fmt) :
     fucomi (ofCanon a) (ofCanon b) =
-      ⟨some (cmpZPC (X86Float.Spec.ucomi fmt a b).1), { flags := (X86Float.Spec.ucomi fmt a b).2 }⟩ := by
+      ⟨some (cmpZPC (X86Float.Spec.ucomi fmt a b).1), { flags := (X86Float.Spec.ucomi fmt a b).2 }, false⟩ := by
   rw [fucomi_eq_compare, show (ofCanon a).operand = some (a, false) from XBits.operand_ofCanon a,
     show (ofCanon b).operand = some (b, false) from XBits.operand_ofCanon b]
   rfl
 
 theorem fcomi_ofCanon (a b : Bits fmt) :
     fcomi (ofCanon a) (ofCanon b) =
-      ⟨some (cmpZPC (X86Float.Spec.comi fmt a b).1), { flags := (X86Float.Spec.comi fmt a b).2 }⟩ := by
+      ⟨some (cmpZPC (X86Float.Spec.comi fmt a b).1), { flags := (X86Float.Spec.comi fmt a b).2 }, false⟩ := by
   rw [fcomi_eq_compare, show (ofCanon a).operand = some (a, false) from XBits.operand_ofCanon a,
     show (ofCanon b).operand = some (b, false) from XBits.operand_ofCanon b]
   rfl
@@ -927,7 +928,7 @@ any NaN, the denormal flag for a non-NaN subnormal or pseudo-denormal. -/
 theorem ftst_of_operand {x : F80} {a : Bits fmt} {da : Bool} (hx : x.operand = some (a, da)) :
     ftst x =
       ⟨some (cmpCodes (IEEEFloat.Spec.cmp fmt a (IEEEFloat.Spec.zero fmt false))),
-        { flags := { invalid := a.isNaN, denormal := !a.isNaN && (da || a.isSubnormal) } }⟩ := by
+        { flags := { invalid := a.isNaN, denormal := !a.isNaN && (da || a.isSubnormal) } }, true⟩ := by
   have hz : (IEEEFloat.Spec.zero fmt false).isNaN = false ∧
       (IEEEFloat.Spec.zero fmt false).isSubnormal = false := by
     constructor <;> decide +kernel
@@ -939,31 +940,31 @@ theorem ftst_of_operand {x : F80} {a : Bits fmt} {da : Bool} (hx : x.operand = s
 /-- An unsupported operand of a comparison, in either position: unordered
 (`111`) with invalid alone. -/
 theorem fcom_unsupported_left {x : F80} (h : (cls x).isUnsupported = true) (y : F80) :
-    fcom x y = ⟨some (true, true, true), { flags := { invalid := true } }⟩ := by
+    fcom x y = ⟨some (true, true, true), { flags := { invalid := true } }, true⟩ := by
   rw [fcom_eq_compare, (XBits.operand_eq_none_iff x).2 h, compare_none_left]; rfl
 theorem fcom_unsupported_right (x : F80) {y : F80} (h : (cls y).isUnsupported = true) :
-    fcom x y = ⟨some (true, true, true), { flags := { invalid := true } }⟩ := by
+    fcom x y = ⟨some (true, true, true), { flags := { invalid := true } }, true⟩ := by
   rw [fcom_eq_compare, (XBits.operand_eq_none_iff y).2 h, compare_none_right]; rfl
 theorem fucom_unsupported_left {x : F80} (h : (cls x).isUnsupported = true) (y : F80) :
-    fucom x y = ⟨some (true, true, true), { flags := { invalid := true } }⟩ := by
+    fucom x y = ⟨some (true, true, true), { flags := { invalid := true } }, true⟩ := by
   rw [fucom_eq_compare, (XBits.operand_eq_none_iff x).2 h, compare_none_left]; rfl
 theorem fucom_unsupported_right (x : F80) {y : F80} (h : (cls y).isUnsupported = true) :
-    fucom x y = ⟨some (true, true, true), { flags := { invalid := true } }⟩ := by
+    fucom x y = ⟨some (true, true, true), { flags := { invalid := true } }, true⟩ := by
   rw [fucom_eq_compare, (XBits.operand_eq_none_iff y).2 h, compare_none_right]; rfl
 theorem fcomi_unsupported_left {x : F80} (h : (cls x).isUnsupported = true) (y : F80) :
-    fcomi x y = ⟨some (true, true, true), { flags := { invalid := true } }⟩ := by
+    fcomi x y = ⟨some (true, true, true), { flags := { invalid := true } }, false⟩ := by
   rw [fcomi_eq_compare, (XBits.operand_eq_none_iff x).2 h, compare_none_left]; rfl
 theorem fcomi_unsupported_right (x : F80) {y : F80} (h : (cls y).isUnsupported = true) :
-    fcomi x y = ⟨some (true, true, true), { flags := { invalid := true } }⟩ := by
+    fcomi x y = ⟨some (true, true, true), { flags := { invalid := true } }, false⟩ := by
   rw [fcomi_eq_compare, (XBits.operand_eq_none_iff y).2 h, compare_none_right]; rfl
 theorem fucomi_unsupported_left {x : F80} (h : (cls x).isUnsupported = true) (y : F80) :
-    fucomi x y = ⟨some (true, true, true), { flags := { invalid := true } }⟩ := by
+    fucomi x y = ⟨some (true, true, true), { flags := { invalid := true } }, false⟩ := by
   rw [fucomi_eq_compare, (XBits.operand_eq_none_iff x).2 h, compare_none_left]; rfl
 theorem fucomi_unsupported_right (x : F80) {y : F80} (h : (cls y).isUnsupported = true) :
-    fucomi x y = ⟨some (true, true, true), { flags := { invalid := true } }⟩ := by
+    fucomi x y = ⟨some (true, true, true), { flags := { invalid := true } }, false⟩ := by
   rw [fucomi_eq_compare, (XBits.operand_eq_none_iff y).2 h, compare_none_right]; rfl
 theorem ftst_unsupported {x : F80} (h : (cls x).isUnsupported = true) :
-    ftst x = ⟨some (true, true, true), { flags := { invalid := true } }⟩ := by
+    ftst x = ⟨some (true, true, true), { flags := { invalid := true } }, true⟩ := by
   show cmpOutcome cmpCodes (compare true x.operand _) = _
   rw [(XBits.operand_eq_none_iff x).2 h, compare_none_left]; rfl
 
@@ -1124,8 +1125,13 @@ theorem fcomM32_subnormal {x : F80} {c : Bits fmt} {dc : Bool} (hx : x.operand =
 /-- The comparisons clear `C1`. -/
 theorem fcom_c1 (x y : F80) : (fcom x y).status.c1 = false := rfl
 theorem fucom_c1 (x y : F80) : (fucom x y).status.c1 = false := rfl
-theorem fcomi_c1 (x y : F80) : (fcomi x y).status.c1 = false := rfl
-theorem fucomi_c1 (x y : F80) : (fucomi x y).status.c1 = false := rfl
+/-- `fcomi` and `fucomi` do not write `C1` (it is left unchanged,
+`Env.recordCmp_c1_keep`; decision 48). -/
+theorem fcomi_c1 (x y : F80) : (fcomi x y).writesC1 = false := rfl
+theorem fucomi_c1 (x y : F80) : (fucomi x y).writesC1 = false := rfl
+theorem fcom_writesC1 (x y : F80) : (fcom x y).writesC1 = true := rfl
+theorem fucom_writesC1 (x y : F80) : (fucom x y).writesC1 = true := rfl
+theorem ftst_writesC1 (x : F80) : (ftst x).writesC1 = true := rfl
 theorem ftst_c1 (x : F80) : (ftst x).status.c1 = false := rfl
 theorem fcomM32_c1 (x : F80) (m : BitVec 32) : (fcomM32 x m).status.c1 = false := rfl
 theorem fcomM64_c1 (x : F80) (m : BitVec 64) : (fcomM64 x m).status.c1 = false := rfl

@@ -205,7 +205,10 @@ def faultCmp (k : Fault) (o : X87.CmpOutcome) : X87.CmpOutcome :=
   match k with
   | .flag => { o with status := { o.status with flags := { o.status.flags with
       precision := !o.status.flags.precision } } }
-  | .c1 => { o with status := { o.status with c1 := !o.status.c1 } }
+  -- `C1` flipped where the instruction writes it; where it leaves `C1`
+  -- unchanged (`fcomi`, `fucomi`), the SDM's rule instead: `C1` cleared
+  | .c1 => if o.writesC1 then { o with status := { o.status with c1 := !o.status.c1 } }
+      else { o with writesC1 := true, status := { o.status with c1 := false } }
   | _ => o
 
 /-- The encoded forms of a two-operand arithmetic instruction. -/
@@ -282,7 +285,7 @@ inductive CmpForm where
   | m32 (keep : Nat)
   | m64 (keep : Nat)
   /-- `fcomi`/`fucomi` (two left), `fcomip`/`fucomip` (one).  `c1`: the
-  vendor-difference stubs, run with `C1` preset to 1. -/
+  `C1` check's stubs, run with `C1` preset to 1 (the others preset 0). -/
   | comi (keep : Nat) (c1 : Bool := false)
   | tst
 deriving DecidableEq, Repr, Inhabited
@@ -295,11 +298,9 @@ def kept (keep : Nat) (a b : Nat) : Option Nat × Option Nat :=
   | 1 => (some b, none)
   | _ => (none, none)
 
-/-- The model of a comparison.  `amd`: the vendor-difference stubs
-(`CmpForm.comi _ true`) expect the AMD behaviour, `C1` left unchanged;
-otherwise the SDM's (and the specification's), `C1` cleared. -/
-def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) (amd : Bool := false) :
-    Expect :=
+/-- The model of a comparison: the specification's outcome, with `C1` as
+the stub preset it where the instruction leaves it unchanged. -/
+def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) : Expect :=
   let (x, y) := if k == .swap then (b, a) else (a, b)
   let cmpWith (f : X87.F80 → X87.F80 → X87.CmpOutcome) := faultCmp k (f (rd k x) (rd k y))
   let st (o : X87.CmpOutcome) : Expect :=
@@ -322,13 +323,10 @@ def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) (amd : 
   | .comi keep c1 =>
     let o := cmpWith (if signaling then X87.fcomi else X87.fucomi)
     let (r0, r1) := kept keep a b
-    -- C3 C2 C0 unchanged: the stub's preset 1 0 1
-    let e := { st o with r0, r1, zpc := o.codes, codes := some (true, false, true) }
-    -- the vendor difference (tests/ORACLES.md): the SDM and the
-    -- specification clear C1; AMD processors (the EPYC 9R14 test machine)
-    -- leave it unchanged, so the preset 1 is observed.  Everything else is
-    -- the specification's.
-    if c1 && amd then { e with c1 := !e.c1 } else e
+    -- C3 C2 C0 unchanged: the stub's preset 1 0 1; C1 unchanged
+    -- (decision 48): the stub's preset, 1 for the `C1` check's stubs
+    { st o with r0, r1, zpc := o.codes, codes := some (true, false, true),
+                c1 := if o.writesC1 then o.status.c1 else c1 }
   | .tst =>
     let o := faultCmp k (X87.ftst (rd k a))
     { st o with r0 := some a, codes := o.codes }
@@ -513,9 +511,9 @@ def CmpForm.depth : CmpForm → Nat
   | .reg k | .m32 k | .m64 k | .comi k _ => k
   | .tst => 1
 
-def mkCmp (n : String) (sig : Bool) (f : CmpForm) (src : Kind) (amd : Bool := false) : Op :=
+def mkCmp (n : String) (sig : Bool) (f : CmpForm) (src : Kind) : Op :=
   { name := n, args := if f == .tst then [.f80] else [.f80, src], family := "cmp",
-    model := fun k _ v => cmpModel sig f k v[0]! (v[1]?.getD 0) amd, depth := some f.depth }
+    model := fun k _ v => cmpModel sig f k v[0]! (v[1]?.getD 0), depth := some f.depth }
 
 def cmpOps : List Op :=
   let mk := fun n sig f src => mkCmp n sig f src
@@ -529,11 +527,11 @@ def cmpOps : List Op :=
     mk "fcomi" true (.comi 2) .f80, mk "fcomip" true (.comi 1) .f80,
     mk "fucomi" false (.comi 2) .f80, mk "fucomip" false (.comi 1) .f80 ]
 
-/-- The named vendor-difference check: `C1` preset to 1 before the `fcomi`
-family; left unchanged on an AMD processor (`amd`), cleared as the SDM
-specifies otherwise. -/
-def vendorOps (amd : Bool) : List Op :=
-  let mk := fun n sig f => { mkCmp n sig f .f80 amd with family := "vendor" }
+/-- The named `C1` check (family `vendor`): `C1` preset to 1 before the
+`fcomi` family must stay 1 on every vendor (decision 48; the SDM's `FCOMI`
+page says cleared). -/
+def vendorOps : List Op :=
+  let mk := fun n sig f => { mkCmp n sig f .f80 with family := "vendor" }
   [ mk "fcomi_c1" true (.comi 2 true), mk "fcomip_c1" true (.comi 1 true),
     mk "fucomi_c1" false (.comi 2 true), mk "fucomip_c1" false (.comi 1 true) ]
 
@@ -556,12 +554,9 @@ def libOps : List Op :=
     { name := "lib_sqrtl", args := [.f80], family := "lib",
       model := fun k rm v => libModel "lib_sqrtl" k rm v } ]
 
-/-- Every op; the vendor-difference check expects the AMD behaviour when
-`amd`. -/
-def opTableFor (amd : Bool) : List Op :=
-  arithOps ++ [sqrtOp] ++ cmpOps ++ vendorOps amd ++ seqOps ++ libOps
-
-def opTable : List Op := opTableFor true
+/-- Every op. -/
+def opTable : List Op :=
+  arithOps ++ [sqrtOp] ++ cmpOps ++ vendorOps ++ seqOps ++ libOps
 
 def findOp? (name : String) : Option Op := opTable.find? (·.name == name)
 

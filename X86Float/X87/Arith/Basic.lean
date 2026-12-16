@@ -54,7 +54,8 @@ page).
   and the popping are the instruction semantics' responsibility.
 * **Comparisons** return the condition codes as an update (`some`), so that
   part 20d can return `none` (codes unchanged) for an unmasked invalid
-  comparison, and clear `C1`.  The ordered ones (`fcom`, `fcomi`, `ftst`)
+  comparison.  The `fcom` family and `ftst` clear `C1`; the `fcomi` family
+  leaves it unchanged (`CmpOutcome.writesC1`).  The ordered ones (`fcom`, `fcomi`, `ftst`)
   raise invalid for any NaN operand, the unordered ones (`fucom`,
   `fucomi`) for a signalling NaN; both raise it for an unsupported operand,
   which compares unordered.  The popping forms share the specification of
@@ -231,16 +232,25 @@ def compare (signaling : Bool) (x y : Operand) : Spec.Cmp × Flags :=
 
 /-- The outcome of an x87 comparison: the update of its condition codes
 (`C3 C2 C0`, or `ZF PF CF` for `fcomi`/`fucomi`), `none` when they are left
-unchanged (only with invalid unmasked, part 20d), and the status (`C1`
-cleared). -/
+unchanged (only with invalid unmasked, part 20d), the status, and whether
+the instruction writes `C1` (`writesC1`).  The `fcom` family and `ftst`
+clear `C1` (`status.c1 = false`); `fcomi`, `fcomip`, `fucomi` and `fucomip`
+leave it unchanged, as the AMD EPYC 9R14 and the Intel Xeon 8488C do (the
+SDM's `FCOMI` page says cleared; decision 48). -/
 structure CmpOutcome where
   codes : Option (Bool × Bool × Bool)
   status : Status
+  writesC1 : Bool := true
 deriving DecidableEq, Repr, Inhabited
 
-/-- A comparison's outcome with exceptions masked. -/
+/-- A comparison's outcome with exceptions masked (`C1` cleared). -/
 def cmpOutcome (codes : Spec.Cmp → Bool × Bool × Bool) (r : Spec.Cmp × Flags) : CmpOutcome :=
-  ⟨some (codes r.1), { flags := r.2 }⟩
+  { codes := some (codes r.1), status := { flags := r.2 } }
+
+/-- The outcome of `fcomi`/`fucomi` with exceptions masked: `ZF PF CF`,
+and `C1` unchanged. -/
+def cmpOutcomeI (codes : Spec.Cmp → Bool × Bool × Bool) (r : Spec.Cmp × Flags) : CmpOutcome :=
+  { codes := some (codes r.1), status := { flags := r.2 }, writesC1 := false }
 
 /-- `fcom`/`fcomp`/`fcompp ST(i)`: `ST(0)` against `ST(i)`, invalid for any
 NaN. -/
@@ -263,12 +273,12 @@ def ftst (st0 : F80) : CmpOutcome :=
   cmpOutcome cmpCodes (compare true (reg st0) (some (Spec.zero fmt false, false)))
 
 /-- `fcomi`/`fcomip ST(0), ST(i)`: `ZF PF CF`, invalid for any NaN;
-`C3 C2 C0` are unchanged. -/
-def fcomi (st0 sti : F80) : CmpOutcome := cmpOutcome cmpZPC (compare true (reg st0) (reg sti))
+`C3 C2 C0` and `C1` are unchanged. -/
+def fcomi (st0 sti : F80) : CmpOutcome := cmpOutcomeI cmpZPC (compare true (reg st0) (reg sti))
 
 /-- `fucomi`/`fucomip ST(0), ST(i)`: `ZF PF CF`, invalid only for a
-signalling NaN (or an unsupported operand). -/
-def fucomi (st0 sti : F80) : CmpOutcome := cmpOutcome cmpZPC (compare false (reg st0) (reg sti))
+signalling NaN (or an unsupported operand); `C1` unchanged. -/
+def fucomi (st0 sti : F80) : CmpOutcome := cmpOutcomeI cmpZPC (compare false (reg st0) (reg sti))
 
 /-- The IEEE 754-2019 §5.11 predicate `p` on two registers, with the flags
 of its quiet (`signaling = false`) or signalling operation. -/
