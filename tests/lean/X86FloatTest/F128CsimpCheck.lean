@@ -30,14 +30,23 @@ their NaNs with `encode`), or one of the generic C definitions
 `IEEEFloat.C.fmin`, `fmax`, `copysign` and `AArch64Float.C.signbit` …
 `fpclassify` (which decode).  Reaching one fails the check.  There is no fallback allowlist:
 the only declarations under those prefixes that may be reached are the
-integer helpers named in `integerDecls` (none at present).  Each walk must
+integer helpers named in `integerDecls`: the binary128 parsers' and
+printers' fast implementations (named in the `F128` namespace),
+`IEEEFloat.Spec.neg`, `IEEEFloat.Ref.log2` and `Ref.scale`.  The literal and
+printing entries (`textEntries`) are walked under the policy of
+`LiteralCsimpCheck.lean`: `Value` and `encode` are integer code there, `Rat`
+and the rational rounding are not, and the degenerate-format branch of the
+core conversions is not followed.  Each walk must
 also reach the entry's fast implementation (`reach`): for the C view's
 direct `F128` calls, the `F128` hook target.
 
 The check also requires, in the environment of `import AArch64Float`, the
-exact first `@[csimp]` target of each hooked entry (`hooked`): every entry
-of `F128`, and the entries of `C.LongDouble` hooked in
-`AArch64Float/C/LongDoubleFast.lean` and `LongDoublePermitted.lean`.
+exact first `@[csimp]` target of each hooked entry (`hooked`): every
+operation of `F128` and its literal parsers and shortest decimal printer,
+and the entries of `C.LongDouble` hooked in
+`AArch64Float/C/LongDoubleFast.lean` and `LongDoublePermitted.lean`.  The
+entries that are integer code as defined (`unhooked`: `ofCLiteral?`, the
+hex printer and its parser) must have no hook.
 
 **Completeness.**  An *entry point* is a public, non-internal `def` or
 `opaque` of the namespace with compiled code or a `@[csimp]` hook.  Each
@@ -67,6 +76,10 @@ structure View where
   /-- The fast implementation each probe walk must reach, by base name
   (`.anonymous`: none required). -/
   reach : String → Name
+  /-- Entries that are integer code as defined, by base name: they must have
+  no `@[csimp]` hook (a new hook is noticed), and their compiled graph must
+  still reach no rational node. -/
+  unhooked : List String := []
   /-- Declarations of the namespace that are not entry points. -/
   excluded : List Name
 
@@ -87,10 +100,28 @@ def f128Ops : List String :=
    "truncInt128", "truncUInt32", "truncUInt64", "truncUInt128", "toInt32?", "toInt64?",
    "toInt128?", "toUInt32?", "toUInt64?", "toUInt128?"]
 
+/-- The literal and printing entries of `AArch64Float/F128/Literal.lean` and
+`Print.lean` with their exact hook target: the bounded parsers and the
+shortest decimal printer on natural numbers. -/
+def f128TextHooked : List (String × Name) :=
+  [("ofCLiteralWith?", f128 "ofCLiteralWithImpl?"), ("ofSignedLiteral?", f128 "ofSignedLiteralImpl?"),
+   ("toShortestDecimal", f128 "toShortestDecimalImpl")]
+
+/-- The literal and printing entries that are integer code as defined:
+`ofCLiteral?` is `ofCLiteralWith?` compiled after its hook, and the hex
+printer and its parser are bit and digit manipulations. -/
+def f128TextUnhooked : List String := ["ofCLiteral?", "toHexString", "parseHexOutput"]
+
 /-- The format and the policy of `AArch64Float.F128`, and the environment
-map `a64Env` of `AArch64Float/F128/Theory.lean`: data, not operations. -/
+map `a64Env` of `AArch64Float/F128/Theory.lean` (the environment for stating
+the A64 relations): data, not operations.  Also the helpers of the printers
+and parsers: the hook targets and their character-level parts, which are
+walked as integer code (`integerDecls`), and `toDecChars`, the
+specification's shortest decimal search, which compiled code never calls
+(`toShortestDecimal` is hooked to `toShortestDecimalImpl`). -/
 def policyDecls : List Name :=
-  ["fmt", "T", "a64Env", "f128Policy", "f128SqrtPolicy", "softDefaultNaN", "selectNaN3", "nanRulesWith",
+  ["fmt", "T", "a64Env", "toDecChars", "ofCLiteralWithImpl?", "ofSignedLiteralImpl?",
+   "toShortestDecimalImpl", "toDecCharsFast", "toHexChars", "lSuffixChars", "f128Policy", "f128SqrtPolicy", "softDefaultNaN", "selectNaN3", "nanRulesWith",
    "nanRules", "saturateSign"].map f128
 
 /-- The `C.LongDouble` entries with their own integer implementation. -/
@@ -129,8 +160,10 @@ def contractDecls : List Name :=
 def views : List View :=
   [{ ns := `AArch64Float.F128
      probes := [`X86FloatTest.F128ProbeFull, `X86FloatTest.F128ProbeNarrow]
-     hooked := f128Ops.map fun s => (s, fastF128 s)
-     reach := fastF128
+     hooked := f128Ops.map (fun s => (s, fastF128 s)) ++ f128TextHooked
+     reach := fun s => match (f128Ops.map (fun s => (s, fastF128 s)) ++ f128TextHooked).lookup s with
+       | some t => t | none => .anonymous
+     unhooked := f128TextUnhooked
      excluded := policyDecls },
    { ns := `AArch64Float.C.LongDouble
      probes := [`X86FloatTest.LongDoubleProbeFull, `X86FloatTest.LongDoubleProbeC,
@@ -143,8 +176,26 @@ def views : List View :=
      excluded := contractDecls }]
 
 /-- Integer code under the rational prefixes, walked like any other
-declaration (each must be reached). -/
-def integerDecls : List Name := []
+declaration (each must be reached): the binary128 parsers' and printers'
+fast implementations and their parts, `IEEEFloat.Spec.neg` (the sign flip
+of a negative literal, a bit operation), and `IEEEFloat.Ref.log2` and
+`Ref.scale` (`⌊log₂ (n/d)⌋` and the shift of a quotient, on naturals, used by
+the literal rounding). -/
+def integerDecls : List Name :=
+  ["ofCLiteralWithImpl?", "ofSignedLiteralImpl?", "toShortestDecimalImpl", "toDecCharsFast",
+   "toHexChars", "lSuffixChars"].map f128 ++ [`IEEEFloat.Spec.neg, `IEEEFloat.Ref.log2, `IEEEFloat.Ref.scale]
+
+/-- The entries that are integer code as defined, walked as integer code. -/
+def unhookedDecls : List Name := f128TextUnhooked.map f128
+
+/-- The literal and printing entries.  The literal layer builds its results
+with `encode` and reads its operands through `Value`, so their walks treat
+`IEEEFloat.Value` and `decode`/`encode` as integer code; `Rat` and the
+rational rounding stay forbidden.  The core conversions `ofDecimalImpl` and
+`ofHexImpl` round the exact rational only for a degenerate format (`¬ f.WF`,
+false for binary128): that guarded branch is not followed, as in
+`LiteralCsimpCheck.lean`. -/
+def textEntries : List String := f128TextHooked.map (·.1) ++ f128TextUnhooked
 
 def ratPrefixes : List Name :=
   [`Rat, `IEEEFloat.Spec, `IEEEFloat.Ref, `AArch64Float.Spec, `AArch64Float.Ref, `IEEEFloat.Value,
@@ -156,9 +207,26 @@ def ratNames : List Name :=
    `AArch64Float.C.isnan, `AArch64Float.C.isinf, `AArch64Float.C.isfinite,
    `AArch64Float.C.isnormal, `AArch64Float.C.fpclassify]
 
-def isRational (n : Name) : Bool :=
-  !integerDecls.contains n &&
-    (ratNames.contains n || ratPrefixes.any (·.isPrefixOf n))
+/-- `n` is integer code named under a rational prefix: a listed helper or
+unhooked entry, or a compiled auxiliary of one (`…._closed_0`). -/
+def isInteger : Name → Bool
+  | .anonymous => false
+  | n@(.str p _) => integerDecls.contains n || unhookedDecls.contains n || isInteger p
+  | n@(.num p _) => integerDecls.contains n || unhookedDecls.contains n || isInteger p
+
+/-- A rational node; under `text`, the policy of the literal and printing
+entries (`textEntries`). -/
+def isRational (text : Bool) (n : Name) : Bool :=
+  !isInteger n &&
+    if text then
+      (`Rat).isPrefixOf n || n == `IEEEFloat.round || n == `IEEEFloat.roundBits ||
+        ([`IEEEFloat.Spec, `IEEEFloat.Ref, `AArch64Float.Spec, `AArch64Float.Ref,
+          `AArch64Float.F128].any (·.isPrefixOf n))
+    else ratNames.contains n || ratPrefixes.any (·.isPrefixOf n)
+
+/-- The core literal conversions whose degenerate-format branch is not
+followed under `text`. -/
+def wfGuarded : List Name := [`IEEEFloat.LitConv.ofDecimalImpl, `IEEEFloat.LitConv.ofHexImpl]
 
 structure Walk where
   seen : NameSet := {}
@@ -166,7 +234,7 @@ structure Walk where
 
 /-- Walk the whole compiled call graph from `c`: a rational callee is
 recorded as a violation, and every other callee is walked. -/
-def walk (env : Environment) (c : Name) : Walk := Id.run do
+def walk (env : Environment) (c : Name) (text : Bool := false) : Walk := Id.run do
   let mut w : Walk := {}
   let mut todo : List (Name × List Name) := [(c, [])]
   while !todo.isEmpty do
@@ -175,9 +243,19 @@ def walk (env : Environment) (c : Name) : Walk := Id.run do
     if w.seen.contains n then continue
     w := { w with seen := w.seen.insert n }
     let some d := IR.findEnvDecl env n | continue
-    for callee in (IR.collectUsedDecls env [d]).toList do
+    let used := (IR.collectUsedDecls env [d]).toList
+    -- the degenerate-format branch of the core literal conversions: its `Rat`
+    -- calls, casts to `Rat` and the auxiliaries built only from those
+    let ratOnly (m : Name) : Bool := (`Rat).isPrefixOf m || (`Nat.cast).isPrefixOf m ||
+      m == `IEEEFloat.round || m == `IEEEFloat.roundBits
+    let guarded (m : Name) : Bool := ratOnly m ||
+      ((n.isPrefixOf m) && match IR.findEnvDecl env m with
+        | some dm => (IR.collectUsedDecls env [dm]).toList.all (fun k => k == m || ratOnly k)
+        | none => false)
+    let used := if text && wfGuarded.contains n then used.filter (!guarded ·) else used
+    for callee in used do
       if callee == n then continue
-      if isRational callee then
+      if isRational text callee then
         w := { w with rational := w.rational.push (callee, n :: path) }
       else todo := (callee, n :: path) :: todo
   return w
@@ -259,7 +337,8 @@ def checkProbe (quiet : Bool) (env : Environment) (v : View) (entries : Array Na
     if skip.contains e then continue
     called := called.insert e
     calls := calls + 1
-    bad := bad + (← report quiet n (walk env n) (v.reach (baseName e)))
+    bad := bad + (← report quiet n (walk env n (textEntries.contains (baseName e) &&
+      v.ns == `AArch64Float.F128)) (v.reach (baseName e)))
   let closure := importClosure env pm
   for e in entries do
     if closure.contains (moduleOf env e) && !called.contains e then
@@ -280,11 +359,18 @@ unsafe def main : IO UInt32 := do
     for n in v.excluded do
       if !env.contains n then
         vbad := vbad + 1; IO.println s!"excluded declaration {n} does not exist (stale entry)"
-    -- every binary128 operation is hooked
+    -- every binary128 entry is hooked or listed as integer code
     if v.ns == `AArch64Float.F128 then
       for e in entries do
-        if !(v.hooked.any (·.1 == baseName e)) then
-          vbad := vbad + 1; IO.println s!"{e}: not in the hooked list"
+        if !(v.hooked.any (·.1 == baseName e)) && !v.unhooked.contains (baseName e) then
+          vbad := vbad + 1; IO.println s!"{e}: neither hooked nor listed as unhooked"
+    let csimp := (Compiler.CSimp.ext.getState env).map
+    for u in v.unhooked do
+      let n := v.ns ++ u.toName
+      if !entries.contains n then
+        vbad := vbad + 1; IO.println s!"unhooked entry {n} is not an entry point (stale entry)"
+      if let some e := csimp.find? n then
+        vbad := vbad + 1; IO.println s!"{n}: listed as unhooked, but hooked to {e.toDeclName}"
     vbad := vbad + (← checkHooks false env v v.hooked)
     let mut calls := 0
     for pm in v.probes do
@@ -297,7 +383,7 @@ unsafe def main : IO UInt32 := do
   for n in integerDecls do
     -- every listed integer helper must still be reached by some probe
     let reached := views.any fun v => v.probes.any fun pm =>
-      env.constants.toList.any fun (p, _) => moduleOf env p == pm && (walk env p).seen.contains n
+      env.constants.toList.any fun (p, _) => moduleOf env p == pm && (walk env p true).seen.contains n
     if !reached then
       bad := bad + 1; IO.println s!"integer declaration {n} is not reached (stale entry)"
   -- bite tests: each must be reported
@@ -311,6 +397,11 @@ unsafe def main : IO UInt32 := do
       bite := bite + 1; IO.println s!"bite: fixture {fx} has no IR declaration"
     else if (← report true fx (walk env fx) tgt) == 0 then
       bite := bite + 1; IO.println s!"bite: the fixture {fx} is not reported"
+  -- the literal and printing policy still forbids `Rat`: the specification's
+  -- shortest decimal search `toDecChars` (never compiled into a caller) uses it
+  bites := bites + 1
+  if (walk env (f128 "toDecChars") true).rational.isEmpty then
+    bite := bite + 1; IO.println "bite: the rational search toDecChars is not reported under the text policy"
   for v in views do
     let entries := entriesOf env v
     bites := bites + 2

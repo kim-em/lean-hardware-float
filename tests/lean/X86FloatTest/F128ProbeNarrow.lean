@@ -19,8 +19,8 @@ public section
 
 namespace X86FloatTest.F128ProbeNarrow
 
-open IEEEFloat AArch64Float
-open AArch64Float.F128 (T)
+open IEEEFloat IEEEFloat.Literal AArch64Float
+open AArch64Float.F128 (T fmt)
 
 def p_addWith (env : Env) (a b : T) : T × Flags := F128.addWith env a b
 def p_add (a b : T) : T := F128.add a b
@@ -89,5 +89,11 @@ def p_toInt128? (a : T) : Option (BitVec 128) := F128.toInt128? a
 def p_toUInt32? (a : T) : Option UInt32 := F128.toUInt32? a
 def p_toUInt64? (a : T) : Option UInt64 := F128.toUInt64? a
 def p_toUInt128? (a : T) : Option (BitVec 128) := F128.toUInt128? a
+def p_ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (T × Flags) := F128.ofCLiteralWith? rm s
+def p_ofCLiteral? (s : String) : Except ParseError (T × Flags) := F128.ofCLiteral? s
+def p_ofSignedLiteral? (s : String) : Except ParseError (T × Flags) := F128.ofSignedLiteral? s
+def p_toHexString (x : Bits fmt) (suffix : Bool := false) : String := F128.toHexString x suffix
+def p_toShortestDecimal (x : Bits fmt) (suffix : Bool := false) : String := F128.toShortestDecimal x suffix
+def p_parseHexOutput (s : String) : Option (Bits fmt) := F128.parseHexOutput s
 
 end X86FloatTest.F128ProbeNarrow

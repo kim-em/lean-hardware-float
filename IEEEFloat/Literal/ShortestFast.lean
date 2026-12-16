@@ -259,11 +259,85 @@ theorem searchK_eq_searchKN {x lo hi : Rat} {X LO HI P' : Nat} {closed : Bool}
     | some c => rfl
     | none => exact ih (k + 1)
 
+/-! ## The decimal exponent of a quotient, on natural numbers -/
+
+/-- `10^k ≤ n / d`, on natural numbers. -/
+@[inline] def tenPowLe (k : Int) (n d : Nat) : Bool :=
+  if 0 ≤ k then decide (10 ^ k.toNat * d ≤ n) else decide (d ≤ n * 10 ^ (-k).toNat)
+
+theorem tenPowLe_iff (k : Int) {n d : Nat} (hd : 0 < d) :
+    tenPowLe k n d = true ↔ (10 : Rat) ^ k ≤ (n : Rat) / d := by
+  rw [show (10 : Rat) = ((10 : Nat) : Rat) from rfl, zpow_eq_natDiv,
+    natCast_div_le_iff (Nat.pow_pos (by decide)) hd]
+  unfold tenPowLe
+  split
+  · have : (-k).toNat = 0 := by lia
+    rw [this, Nat.pow_zero, Nat.mul_one]; simp
+  · have : k.toNat = 0 := by lia
+    rw [this, Nat.pow_zero, Nat.one_mul]; simp
+
+/-- `⌊log₁₀ (n / d)⌋` for `n, d > 0` (`decExp`), on natural numbers: no
+rational is formed. -/
+def decExpN (n d : Nat) : Int :=
+  let k : Int := ((numDigits10Fast n - 1 : Nat) : Int) - ((numDigits10Fast d - 1 : Nat) : Int)
+  if tenPowLe k n d then k else k - 1
+
+theorem decExpN_spec {n d : Nat} (hn : 0 < n) (hd : 0 < d) :
+    (10 : Rat) ^ decExpN n d ≤ (n : Rat) / d ∧ (n : Rat) / d < (10 : Rat) ^ (decExpN n d + 1) := by
+  have hn1 := numDigits_lower hn
+  have hn2 := lt_pow_numDigits (b := 10) (by decide) n
+  have hd1 := numDigits_lower hd
+  have hd2 := lt_pow_numDigits (b := 10) (by decide) d
+  have pn := numDigits_pos (b := 10) (by decide) n
+  have pd := numDigits_pos (b := 10) (by decide) d
+  unfold decExpN
+  simp only [numDigits10Fast_eq]
+  generalize ha : numDigits 10 n = a at hn1 hn2 pn ⊢
+  generalize hc : numDigits 10 d = c at hd1 hd2 pd ⊢
+  have hp : ∀ k, 0 < 10 ^ k := fun k => Nat.pow_pos (by decide)
+  have hup : (n : Rat) / d < (10 : Rat) ^ (((a - 1 : Nat) : Int) - ((c - 1 : Nat) : Int) + 1) := by
+    rw [show ((a - 1 : Nat) : Int) - ((c - 1 : Nat) : Int) + 1 = ((a : Nat) : Int) - ((c - 1 : Nat) : Int)
+      by lia, ten_zpow_sub_nat, natCast_div_lt_iff hd (hp _)]
+    exact Nat.mul_lt_mul_of_lt_of_le hn2 hd1 hd
+  have hlo : (10 : Rat) ^ (((a - 1 : Nat) : Int) - ((c - 1 : Nat) : Int) - 1) < (n : Rat) / d := by
+    rw [show ((a - 1 : Nat) : Int) - ((c - 1 : Nat) : Int) - 1 = ((a - 1 : Nat) : Int) - ((c : Nat) : Int)
+      by lia, ten_zpow_sub_nat, natCast_div_lt_iff (hp _) hd]
+    exact Nat.mul_lt_mul_of_le_of_lt hn1 hd2 hn
+  split
+  · rename_i h; exact ⟨(tenPowLe_iff _ hd).1 h, hup⟩
+  · rename_i h
+    refine ⟨Rat.le_of_lt hlo, ?_⟩
+    rw [Int.sub_add_cancel]
+    exact Rat.not_le.mp (fun h' => h ((tenPowLe_iff _ hd).2 h'))
+
+theorem decExp_unique {x : Rat} {a b : Int} (ha : (10 : Rat) ^ a ≤ x ∧ x < 10 ^ (a + 1))
+    (hb : (10 : Rat) ^ b ≤ x ∧ x < 10 ^ (b + 1)) : a = b := by
+  rcases Int.lt_trichotomy a b with h | h | h
+  · have := ten_zpow_le_iff.2 (show a + 1 ≤ b by lia)
+    exact absurd (Rat.le_trans this hb.1) (Rat.not_le.mpr ha.2)
+  · exact h
+  · have := ten_zpow_le_iff.2 (show b + 1 ≤ a by lia)
+    exact absurd (Rat.le_trans this ha.1) (Rat.not_le.mpr hb.2)
+
+theorem decExpN_eq {n d : Nat} (hn : 0 < n) (hd : 0 < d) : decExpN n d = decExp ((n : Rat) / d) := by
+  have hx : (0 : Rat) < (n : Rat) / d := by
+    rw [Rat.lt_div_iff (Rat.natCast_pos.mpr hd), Rat.zero_mul]; exact Rat.natCast_pos.mpr hn
+  exact decExp_unique (decExpN_spec hn hd) (decExp_spec hx)
+
+/-- The decimal exponent of `magnitude b`, on natural numbers. -/
+theorem decExpN_magnitude {f : Format} (b : Bits f) (h : ¬(absValue b).sig = 0) :
+    decExpN ((absValue b).sig * 2 ^ (absValue b).qexp.toNat) (2 ^ (-(absValue b).qexp).toNat) =
+      decExp (magnitude b) := by
+  rw [decExpN_eq (Nat.mul_pos (by lia) (Nat.pow_pos (by decide))) (Nat.pow_pos (by decide))]
+  congr 1
+  unfold magnitude
+  rw [two_zpow_eq, Rat.natCast_mul, Rat.div_def, Rat.div_def, Rat.mul_assoc]
+
 /-- `shortestCore` on natural numbers. -/
 def shortestCoreFast {f : Format} (b : Bits f) : Nat × Int :=
   let v := absValue b
   if v.sig = 0 then (0, 0) else
-  let j := decExpFast (magnitude b)
+  let j := decExpN (v.sig * 2 ^ v.qexp.toNat) (2 ^ (-v.qexp).toNat)
   let K := (j - min v.qexp 0 + 1).toNat
   let M := v.sig
   let L := if v.lowerGapHalf then 1 else 2
@@ -279,7 +353,7 @@ theorem shortestCoreFast_eq {f : Format} (b : Bits f) : shortestCoreFast b = sho
   split
   · rfl
   · rename_i hnz
-    rw [decExpFast_eq]
+    rw [decExpN_magnitude b hnz]
     have hlo : (absValue b).roundLo =
         (((absValue b).sig : Rat) - (((if (absValue b).lowerGapHalf then 1 else 2 : Nat)) : Rat) / 4) *
           2 ^ (absValue b).qexp := by

@@ -6,8 +6,9 @@
 Usage: scripts/gen-f128-probes.py [repo root]
 Writes, under tests/lean/X86FloatTest:
 * F128ProbeFull.lean, F128ProbeNarrow.lean: one probe definition per `def` of
-  AArch64Float/F128/Basic.lean, under `import AArch64Float` and
-  `import AArch64Float.F128`;
+  AArch64Float/F128/Basic.lean and per public literal and printing entry of
+  AArch64Float/F128/Literal.lean and Print.lean, under `import AArch64Float`
+  and `import AArch64Float.F128`;
 * LongDoubleProbeFull.lean, LongDoubleProbeC.lean, LongDoubleProbeNarrow.lean:
   one per `def` of AArch64Float/C/LongDoubleBasic.lean, under
   `import AArch64Float`, `import AArch64Float.C` and
@@ -26,8 +27,15 @@ out_dir = os.path.join(root, 'tests/lean/X86FloatTest')
 def entries_of(path):
     src = open(os.path.join(root, path)).read()
     out = []
-    for m in re.finditer(r'^(?:@\[[^\]]*\] )?def (\S+) (.*?)\s*:=', src, re.M):
-        name, sig = m.group(1), m.group(2)
+    for m in re.finditer(r'^(?:@\[[^\]]*\] )?def (\S+) ', src, re.M):
+        name = m.group(1)
+        # the signature runs to the first `:=` outside parentheses
+        depth = 0
+        i = m.end()
+        while not (depth == 0 and src.startswith(':=', i)):
+            depth += {'(': 1, ')': -1}.get(src[i], 0)
+            i += 1
+        sig = ' '.join(src[m.end():i].split())
         # the leading `(...)` groups are the binders, the rest the result type
         binders = []
         rest = sig
@@ -82,8 +90,15 @@ namespace X86FloatTest.{modname}
         fh.write('\n'.join(lines))
 
 
-f128 = entries_of('AArch64Float/F128/Basic.lean')
-f128_open = 'open IEEEFloat AArch64Float\nopen AArch64Float.F128 (T)'
+# the operations, and the public literal and printing entries (their helpers
+# `…Impl`, `…Chars` and `lSuffixChars` are not entry points)
+f128_text = ['ofCLiteralWith?', 'ofCLiteral?', 'ofSignedLiteral?', 'toHexString',
+             'toShortestDecimal', 'parseHexOutput']
+f128 = entries_of('AArch64Float/F128/Basic.lean') + [
+    e for e in entries_of('AArch64Float/F128/Literal.lean') + entries_of('AArch64Float/F128/Print.lean')
+    if e[0] in f128_text]
+assert len(f128) == 67 + len(f128_text), len(f128)
+f128_open = 'open IEEEFloat IEEEFloat.Literal AArch64Float\nopen AArch64Float.F128 (T fmt)'
 probe('F128ProbeFull', 'AArch64Float', 'AArch64Float.F128', 'F128', f128, f128_open)
 probe('F128ProbeNarrow', 'AArch64Float.F128', 'AArch64Float.F128', 'F128', f128, f128_open)
 
