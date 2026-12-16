@@ -39,7 +39,9 @@
 #     `import AArch64Float.C` and `import AArch64Float.C.LongDouble` call every
 #     entry point of `AArch64Float.F128` and `C.LongDouble`, each reaches its exact
 #     `@[csimp]` target and no rational code, and the check reports its
-#     negative fixture (tests/lean/X86FloatTest/F128CsimpFixture.lean);
+#     negative fixtures (tests/lean/X86FloatTest/F128CsimpFixture.lean, erased
+#     calls in F128CsimpErasedFixture.lean, and the degenerate-format guard of
+#     the literal core in DegenGuardFixture.lean, also for LiteralCsimpCheck);
 #  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
 #     every definition that X86Float.Legacy.Frozen shares with the live code,
 #     and every frozen copy of the encoding layer, has its pre-split type and
@@ -111,7 +113,8 @@ lake env lean --run tests/lean/X86FloatTest/AuditCsimpCheck.lean || status=1
 # a narrow import of the integer hooks run the fast implementation; and the
 # check reports the leaks of its negative fixtures
 lake build X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheckFixture \
-  X86FloatTest.NativeBoundaryFixture X86FloatTest.NativeNarrowX86 X86FloatTest.NativeNarrowA64 >/dev/null
+  X86FloatTest.NativeBoundaryFixture X86FloatTest.NativeNarrowX86 X86FloatTest.NativeNarrowA64 \
+  X86FloatTest.DegenGuard X86FloatTest.DegenGuardFixture >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean || status=1
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean fixture || status=1
 # literal conversion is compiled through the Clinger fast path
@@ -131,7 +134,8 @@ lake build X86FloatTest.CViewProbeFull X86FloatTest.CViewProbeC X86FloatTest.CVi
 lake env lean --run tests/lean/X86FloatTest/CViewCsimpCheck.lean || status=1
 # compiled callers of the binary128 API reach integer code only
 lake build X86FloatTest.F128ProbeFull X86FloatTest.F128ProbeNarrow X86FloatTest.LongDoubleProbeFull \
-  X86FloatTest.LongDoubleProbeC X86FloatTest.LongDoubleProbeNarrow X86FloatTest.F128CsimpFixture >/dev/null
+  X86FloatTest.LongDoubleProbeC X86FloatTest.LongDoubleProbeNarrow X86FloatTest.F128CsimpFixture \
+  X86FloatTest.F128CsimpErasedFixture X86FloatTest.DegenGuardFixture X86FloatTest.DegenGuard >/dev/null
 lake env lean --run tests/lean/X86FloatTest/F128CsimpCheck.lean || status=1
 # the compiled A64 implementation runs the integer AHP hook, never the Rat one
 lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1

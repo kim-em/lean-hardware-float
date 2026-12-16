@@ -2659,9 +2659,11 @@ No compiled path reaches `Rat`, the specification, the reference
 implementation or the decoded-value layer: `F128CsimpCheck` (run by the
 audit) walks the compiled call graph of probe callers of every `F128` and
 `C.LongDouble` entry point under each public import, with no fallback
-allowlist, and its bite tests show that it fails on a missing hook, a
-specification call behind a fast helper, a wrong hook target and an
-incomplete probe set.
+allowlist.  A probe covers an entry only if its compiled code reaches the
+entry or its fast implementation (a call the compiler erases does not
+count).  Its bite tests show that it fails on a missing hook, a
+specification call behind a fast helper, a wrong hook target, an
+incomplete probe set and an erased probe call.
 
 Throughput on this project's x86-64 host (`bench 200000 f128`, one core,
 `tests/bench-f128-baseline.txt`), in operations per second: add 0.40M, sub
@@ -2680,13 +2682,25 @@ underflow is raised for a tiny inexact result, tininess detected before
 rounding, as for the arithmetic. Compiled code runs
 `IEEEFloat.LitConv.DLit.toBitsBefore` (`IEEEFloat/Literal/Tiny.lean`), the
 bounded integer conversion with the before-rounding underflow test, which
-never builds a `Rat` (`DLit.toBitsBefore_eq`).
+never builds a `Rat` (`DLit.toBitsBefore_eq`).  Its core conversions
+`LitConv.ofDecimalImpl` and `ofHexImpl` branch on `wfB f`: a well-formed
+format runs the workers `ofDecimalWF` / `ofHexWF`, which have no rational
+arithmetic, and only a degenerate format (not `Format.WF`) rounds the exact
+rational, in `ofDecimalDegen` / `ofHexDegen`.  The routing checks leave a
+degenerate worker unexplored only where the compiled code calls it in the
+`wfB f = false` branch (`tests/lean/X86FloatTest/DegenGuard.lean`), not by
+name; a rational call in the well-formed branch, or the branches swapped,
+is reported (`DegenGuardFixture.lean`).
 
 `F128.toHexString x sfx` prints `%La`'s form (`0x1.…p±e`, a subnormal as
 `0x0.…p-16382`), and `F128.toShortestDecimal x sfx` the shortest decimal
 that reads back to `x`, closest to `x` among those; `sfx` appends `L`. A
 NaN prints as `qnan:0x…` or `snan:0x…` with its payload, which
-`F128.parseHexOutput` reads back. Theorems: the round trips
+`F128.parseHexOutput` reads back. Compiled code runs `toShortestDecimal`
+and the character printer `toDecChars` with the search on natural numbers
+(`toShortestDecimal_eq_impl`, `toDecChars_eq_fast`); the decimal exponent
+of that search is computed on natural numbers too (`decExpN`,
+`IEEEFloat/Literal/ShortestFast.lean`). Theorems: the round trips
 `ofSignedLiteral?_toShortestDecimal`, `ofSignedLiteral?_toHexString` and
 `parseHexOutput_toHexString` (every encoding), minimality
 `sigDigits_toShortestDecimal_le` and closeness `toShortestDecimal_closest`.

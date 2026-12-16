@@ -91,9 +91,9 @@ namespace X86FloatTest.{modname}
 
 
 # the operations, and the public literal and printing entries (their helpers
-# `…Impl`, `…Chars` and `lSuffixChars` are not entry points)
+# `…Impl`, `toDecCharsFast`, `toHexChars` and `lSuffixChars` are not entry points)
 f128_text = ['ofCLiteralWith?', 'ofCLiteral?', 'ofSignedLiteral?', 'toHexString',
-             'toShortestDecimal', 'parseHexOutput']
+             'toShortestDecimal', 'toDecChars', 'parseHexOutput']
 f128 = entries_of('AArch64Float/F128/Basic.lean') + [
     e for e in entries_of('AArch64Float/F128/Literal.lean') + entries_of('AArch64Float/F128/Print.lean')
     if e[0] in f128_text]

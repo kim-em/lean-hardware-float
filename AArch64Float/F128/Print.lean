@@ -102,6 +102,11 @@ theorem toDecCharsFast_eq (x : Bits fmt) (suffix : Bool) : toDecCharsFast x suff
   unfold toDecCharsFast toDecChars toShortestDec
   rw [shortestCoreFast_eq]
 
+/-- Compiled callers of the character printer run the search on natural
+numbers too. -/
+@[csimp] theorem toDecChars_eq_fast : @toDecChars = @toDecCharsFast := by
+  funext x suffix; exact (toDecCharsFast_eq x suffix).symm
+
 @[csimp] theorem toShortestDecimal_eq_impl : @toShortestDecimal = @toShortestDecimalImpl := by
   funext x suffix
   unfold toShortestDecimal toShortestDecimalImpl

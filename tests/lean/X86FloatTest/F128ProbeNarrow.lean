@@ -93,6 +93,7 @@ def p_ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (T ×
 def p_ofCLiteral? (s : String) : Except ParseError (T × Flags) := F128.ofCLiteral? s
 def p_ofSignedLiteral? (s : String) : Except ParseError (T × Flags) := F128.ofSignedLiteral? s
 def p_toHexString (x : Bits fmt) (suffix : Bool := false) : String := F128.toHexString x suffix
+def p_toDecChars (x : Bits fmt) (suffix : Bool) : List Char := F128.toDecChars x suffix
 def p_toShortestDecimal (x : Bits fmt) (suffix : Bool := false) : String := F128.toShortestDecimal x suffix
 def p_parseHexOutput (s : String) : Option (Bits fmt) := F128.parseHexOutput s
 

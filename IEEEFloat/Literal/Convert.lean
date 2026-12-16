@@ -49,6 +49,11 @@ bounded digit scanning that feeds both is in
 
 All three are covered by the proof `ofDecimalImpl_eq` (in
 `IEEEFloat/Literal/ConvertCorrect.lean`).
+
+The well-formed case is a separate worker (`ofDecimalWF`, `ofHexWF`) with no
+rational arithmetic; a degenerate format (not `Format.WF`) rounds the exact
+rational in `ofDecimalDegen` / `ofHexDegen`, which the compiled
+`ofDecimalImpl` / `ofHexImpl` call only in the `wfB f = false` branch.
 -/
 
 namespace IEEEFloat
@@ -77,11 +82,21 @@ def exactDec (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Fl
   if 0 ≤ e then roundQBits f rm false (m * 5 ^ e.toNat) 1 e
   else roundQBits f rm false m (5 ^ (-e).toNat) e
 
-/-- Correctly rounded `m · 10^e` with bounded resources (see the module
+/-- Is the format well formed (`Format.WF`)?  Not inlined, so that the
+branch on it stays visible in the compiled code of `ofDecimalImpl` and
+`ofHexImpl` (the routing checks verify it). -/
+@[noinline] def wfB (f : Format) : Bool := decide f.WF
+
+/-- A degenerate format (not `Format.WF`): no short cuts, round the exact
+rational.  Compiled code reaches it only through the `wfB f = false` branch
+of `ofDecimalImpl`. -/
+@[noinline] def ofDecimalDegen (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Flags :=
+  roundBits f rm ((m : Rat) * (10 : Rat) ^ e)
+
+/-- Correctly rounded `m · 10^e` for a well-formed format, with bounded
+resources and in natural-number arithmetic only (see the module
 documentation). -/
-def ofDecimalImpl (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Flags :=
-  -- degenerate formats (not `Format.WF`): no short cuts, round the exact rational
-  if ¬ f.WF then roundBits f rm ((m : Rat) * (10 : Rat) ^ e) else
+def ofDecimalWF (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Flags :=
   if m = 0 then (encode (Value.zero (f := f) false), {}) else
   -- small significand and exponent: the exact quotient directly
   if m < 2 ^ 64 ∧ e.natAbs ≤ 27 then exactDec f rm m e else
@@ -108,16 +123,30 @@ def ofDecimalImpl (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f 
     let hi := m / R
     if m % R = 0 then exactDec f rm hi s else exactDec f rm (10 * hi + 1) (s - 1)
 
-/-- Correctly rounded `m · 2^e`, short-cutting written exponents far outside
-the format's range. -/
-def ofHexImpl (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Flags :=
-  if ¬ f.WF then roundBits f rm ((m : Rat) * (2 : Rat) ^ e) else
+/-- Correctly rounded `m · 10^e` with bounded resources: `ofDecimalWF`, or
+`ofDecimalDegen` for a degenerate format. -/
+@[noinline] def ofDecimalImpl (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Flags :=
+  if wfB f then ofDecimalWF f rm m e else ofDecimalDegen f rm m e
+
+/-- A degenerate format: round the exact rational (as `ofDecimalDegen`). -/
+@[noinline] def ofHexDegen (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Flags :=
+  roundBits f rm ((m : Rat) * (2 : Rat) ^ e)
+
+/-- Correctly rounded `m · 2^e` for a well-formed format, short-cutting
+written exponents far outside the format's range; natural-number arithmetic
+only. -/
+def ofHexWF (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Flags :=
   if m = 0 then (encode (Value.zero (f := f) false), {}) else
   let lm := Nat.log2 m
   -- `2^(lm+e) ≤ m · 2^e < 2^(lm+1+e)`
   if f.emax + 1 ≤ (lm : Int) + e then overflowBits f rm
   else if (lm : Int) + 1 + e ≤ f.emin - f.p then tinyBits f rm
   else roundQBits f rm false m 1 e
+
+/-- Correctly rounded `m · 2^e`: `ofHexWF`, or `ofHexDegen` for a degenerate
+format. -/
+@[noinline] def ofHexImpl (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f × Flags :=
+  if wfB f then ofHexWF f rm m e else ofHexDegen f rm m e
 
 end LitConv
 
