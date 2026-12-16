@@ -6,6 +6,7 @@ module
 
 public import AArch64Float.F128.Policy
 public import AArch64Float.F128.Basic
+public import AArch64Float.F128.Csimp
 
 @[expose] public section
 

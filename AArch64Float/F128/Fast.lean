@@ -884,6 +884,32 @@ theorem isSubnormalG_eq (hf : f.WF) (a : Bits f) : isSubnormalG f a = a.isSubnor
     by_cases h2 : a.bexp = 0 <;> by_cases h3 : a.frac = 0 <;> simp [h2, h3, Bool.beq_eq_decide_eq]
 theorem signbitG_eq (a : Bits f) : signbitG f a = a.sign := signN_eq a
 
+/-! ## Equal to the specification -/
+
+theorem add_spec (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
+    addG f rm false a b = Spec.add f128Policy f rm a b := by
+  rw [addG_eq hf, if_neg (by decide)]; exact Ref.add_eq _ _ _ _ _
+theorem sub_spec (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
+    addG f rm true a b = Spec.sub f128Policy f rm a b := by
+  rw [addG_eq hf, if_pos rfl]; exact Ref.sub_eq _ _ _ _ _
+theorem mul_spec (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
+    mulG f rm a b = Spec.mul f128Policy f rm a b := by
+  rw [mulG_eq hf]; exact Ref.mul_eq _ _ _ _ _
+theorem fma_spec (hf : f.WF) (rm : RoundingMode) (x y z : Bits f) :
+    fmaG f rm x y z = Spec.fma f128Policy f rm x y z := by
+  rw [fmaG_eq hf]; exact Ref.fma_eq _ _ _ _ _ _
+theorem conv_spec (src dst : Format) (rm : RoundingMode) (a : Bits src) :
+    convG src dst rm a = Spec.convert f128Policy rm src dst a := by
+  rw [convG_eq, Ref.convert_eq]
+theorem ofInt_spec (rm : RoundingMode) (n : Int) : ofIntG f rm n = Spec.ofInt f128Policy f rm n := by
+  rw [ofIntG_eq, Ref.ofInt_eq]
+theorem trunc_spec (signed : Bool) (w : Nat) (a : Bits f) :
+    truncG f signed w a = Spec.toInt f128Policy f .towardZero signed w a := by
+  rw [truncG_eq]; exact Ref.toInt_eq _ _ _ _ _ _
+theorem toIntQ_spec (w : Nat) (lo hi : Int) (hlo : -(2 ^ w : Int) ≤ lo) (hhi : hi < 2 ^ w) (a : Bits f) :
+    toIntQ f w lo hi a = Spec.toInt? f lo hi a := by
+  rw [toIntQ_eq w lo hi hlo hhi, Ref.toIntRoundI?_eq]; rfl
+
 end F128
 end Fast
 end AArch64Float
