@@ -456,57 +456,57 @@ theorem fisttpEnv_iff (w : Nat) (x : F80) (r : BitVec w) (env' : Env) :
   run_iff_exec h (fun _ => fisttp w x) (fisttp w x) rfl _ (execFisttp_masked h hes w x) r env'
 
 /-- The masked comparisons: the `fcom` family is `recordCmp`. -/
-theorem execCmp_masked_cc (o : CmpOutcome) :
+theorem execCmp_masked_cc (o : CmpOutcome) (hw : o.writesC1 = true) :
     execCmp env true o = some ⟨o.codes, (env.recordCmp true o).sw, true⟩ := by
   unfold execCmp; rw [Env.ready?_of_inScope h hes]
   simp only [Option.map_some, Option.some.injEq]
   unfold resolveCmp Env.recordCmp; dsimp only
   rw [raise_masked (Env.allMasked_of_inScope h), unmaskedOf_allMasked (Env.allMasked_of_inScope h)]
-  rcases o with ⟨_ | ⟨_, _, _⟩, _⟩ <;> rfl
+  rcases o with ⟨_ | ⟨_, _, _⟩, _, w⟩ <;> (simp only at hw; subst hw; rfl)
 
 /-- The `fcom` family in scope: `…Env` and `exec…` agree. -/
-theorem cmpEnv_iff (o : CmpOutcome) (env' : Env) :
+theorem cmpEnv_iff (o : CmpOutcome) (hw : o.writesC1 = true) (env' : Env) :
     (env.runCmp true o).map Prod.snd = some env' ↔
       env' = env.after ⟨o.codes, env'.sw, true⟩ ∧ execCmp env true o = some ⟨o.codes, env'.sw, true⟩ := by
-  rw [execCmp_masked_cc h hes]; simp only [Env.runCmp, h, ite_true, Option.map_some, Option.some.injEq,
+  rw [execCmp_masked_cc h hes o hw]; simp only [Env.runCmp, h, ite_true, Option.map_some, Option.some.injEq,
     Step.mk.injEq, true_and, and_true]
   unfold Env.after
   constructor
-  · rintro rfl; refine ⟨?_, rfl⟩; unfold Env.recordCmp Env.record; rcases o with ⟨_ | ⟨_, _, _⟩, _⟩ <;> rfl
+  · rintro rfl; refine ⟨?_, rfl⟩; unfold Env.recordCmp Env.record
+    rcases o with ⟨_ | ⟨_, _, _⟩, _, w⟩ <;> (simp only at hw; subst hw; rfl)
   · rintro ⟨e1, e2⟩; rw [e1, ← e2]; unfold Env.recordCmp Env.record
-    rcases o with ⟨_ | ⟨_, _, _⟩, _⟩ <;> rfl
+    rcases o with ⟨_ | ⟨_, _, _⟩, _, w⟩ <;> (simp only at hw; subst hw; rfl)
 
 theorem fcomEnv_iff (st0 sti : F80) (env' : Env) :
     fcomEnv env st0 sti = some env' ↔ env' = env.after ⟨(fcom st0 sti).codes, env'.sw, true⟩ ∧
       execFcom env st0 sti = some ⟨(fcom st0 sti).codes, env'.sw, true⟩ :=
-  cmpEnv_iff h hes (fcom st0 sti) env'
+  cmpEnv_iff h hes (fcom st0 sti) rfl env'
 theorem fucomEnv_iff (st0 sti : F80) (env' : Env) :
     fucomEnv env st0 sti = some env' ↔ env' = env.after ⟨(fucom st0 sti).codes, env'.sw, true⟩ ∧
       execFucom env st0 sti = some ⟨(fucom st0 sti).codes, env'.sw, true⟩ :=
-  cmpEnv_iff h hes (fucom st0 sti) env'
+  cmpEnv_iff h hes (fucom st0 sti) rfl env'
 theorem ftstEnv_iff (st0 : F80) (env' : Env) :
     ftstEnv env st0 = some env' ↔ env' = env.after ⟨(ftst st0).codes, env'.sw, true⟩ ∧
       execFtst env st0 = some ⟨(ftst st0).codes, env'.sw, true⟩ :=
-  cmpEnv_iff h hes (ftst st0) env'
+  cmpEnv_iff h hes (ftst st0) rfl env'
 theorem fcomM32Env_iff (st0 : F80) (m : BitVec 32) (env' : Env) :
     fcomM32Env env st0 m = some env' ↔ env' = env.after ⟨(fcomM32 st0 m).codes, env'.sw, true⟩ ∧
       execFcomM32 env st0 m = some ⟨(fcomM32 st0 m).codes, env'.sw, true⟩ :=
-  cmpEnv_iff h hes (fcomM32 st0 m) env'
+  cmpEnv_iff h hes (fcomM32 st0 m) rfl env'
 theorem fcomM64Env_iff (st0 : F80) (m : BitVec 64) (env' : Env) :
     fcomM64Env env st0 m = some env' ↔ env' = env.after ⟨(fcomM64 st0 m).codes, env'.sw, true⟩ ∧
       execFcomM64 env st0 m = some ⟨(fcomM64 st0 m).codes, env'.sw, true⟩ :=
-  cmpEnv_iff h hes (fcomM64 st0 m) env'
+  cmpEnv_iff h hes (fcomM64 st0 m) rfl env'
 
-/-- The masked `fcomi`/`fucomi`: `recordCmp` with `C1` unchanged
-(decision 48; the 20c `fcomiEnv` clears it). -/
-theorem execCmp_masked_zpc (o : CmpOutcome) :
-    execCmp env false o =
-      some ⟨o.codes, { (env.recordCmp false o).sw with c1 := env.sw.c1 }, true⟩ := by
+/-- The masked `fcomi`/`fucomi`: `recordCmp`, which leaves `C1` unchanged
+for them (decision 48). -/
+theorem execCmp_masked_zpc (o : CmpOutcome) (hw : o.writesC1 = false) :
+    execCmp env false o = some ⟨o.codes, (env.recordCmp false o).sw, true⟩ := by
   unfold execCmp; rw [Env.ready?_of_inScope h hes]
   simp only [Option.map_some, Option.some.injEq]
   unfold resolveCmp Env.recordCmp; dsimp only
   rw [raise_masked (Env.allMasked_of_inScope h), unmaskedOf_allMasked (Env.allMasked_of_inScope h)]
-  rcases o with ⟨_ | ⟨_, _, _⟩, _⟩ <;> rfl
+  rcases o with ⟨_ | ⟨_, _, _⟩, _, w⟩ <;> (simp only at hw; subst hw; rfl)
 
 end Masked
 
