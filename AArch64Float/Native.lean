@@ -58,71 +58,71 @@ namespace F64
 
 /-- `F64.add` on the host: `Float` `+`, or the integer implementation for a NaN operand or result. -/
 @[noinline] def add (a b : BitVec 64) : BitVec 64 :=
-  if IEEEFloat.Fast.nan64 (.ofBitVec a) || IEEEFloat.Fast.nan64 (.ofBitVec b) then FastAPI.F64.add a b else
-  let r := (Float.ofBits (.ofBitVec a) + Float.ofBits (.ofBitVec b)).toBits
+  if IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 a) || IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 b) then FastAPI.F64.add a b else
+  let r := (Float.ofBits (IEEEFloat.Fast.toU64 a) + Float.ofBits (IEEEFloat.Fast.toU64 b)).toBits
   if IEEEFloat.Fast.nan64 r then FastAPI.F64.add a b else r.toBitVec
 
 /-- `F64.sub` on the host: `Float` `-`, or the integer implementation for a NaN operand or result. -/
 @[noinline] def sub (a b : BitVec 64) : BitVec 64 :=
-  if IEEEFloat.Fast.nan64 (.ofBitVec a) || IEEEFloat.Fast.nan64 (.ofBitVec b) then FastAPI.F64.sub a b else
-  let r := (Float.ofBits (.ofBitVec a) - Float.ofBits (.ofBitVec b)).toBits
+  if IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 a) || IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 b) then FastAPI.F64.sub a b else
+  let r := (Float.ofBits (IEEEFloat.Fast.toU64 a) - Float.ofBits (IEEEFloat.Fast.toU64 b)).toBits
   if IEEEFloat.Fast.nan64 r then FastAPI.F64.sub a b else r.toBitVec
 
 /-- `F64.mul` on the host: `Float` `*`, or the integer implementation for a NaN operand or result. -/
 @[noinline] def mul (a b : BitVec 64) : BitVec 64 :=
-  if IEEEFloat.Fast.nan64 (.ofBitVec a) || IEEEFloat.Fast.nan64 (.ofBitVec b) then FastAPI.F64.mul a b else
-  let r := (Float.ofBits (.ofBitVec a) * Float.ofBits (.ofBitVec b)).toBits
+  if IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 a) || IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 b) then FastAPI.F64.mul a b else
+  let r := (Float.ofBits (IEEEFloat.Fast.toU64 a) * Float.ofBits (IEEEFloat.Fast.toU64 b)).toBits
   if IEEEFloat.Fast.nan64 r then FastAPI.F64.mul a b else r.toBitVec
 
 /-- `F64.div` on the host: `Float` `/`, or the integer implementation for a NaN operand or result. -/
 @[noinline] def div (a b : BitVec 64) : BitVec 64 :=
-  if IEEEFloat.Fast.nan64 (.ofBitVec a) || IEEEFloat.Fast.nan64 (.ofBitVec b) then FastAPI.F64.div a b else
-  let r := (Float.ofBits (.ofBitVec a) / Float.ofBits (.ofBitVec b)).toBits
+  if IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 a) || IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 b) then FastAPI.F64.div a b else
+  let r := (Float.ofBits (IEEEFloat.Fast.toU64 a) / Float.ofBits (IEEEFloat.Fast.toU64 b)).toBits
   if IEEEFloat.Fast.nan64 r then FastAPI.F64.div a b else r.toBitVec
 
 /-- `F64.sqrt` on the host: `Float.sqrt`, or the integer implementation for a NaN operand or result. -/
 @[noinline] def sqrt (a : BitVec 64) : BitVec 64 :=
-  if IEEEFloat.Fast.nan64 (.ofBitVec a) then FastAPI.F64.sqrt a else
-  let r := (Float.sqrt (Float.ofBits (.ofBitVec a))).toBits
+  if IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 a) then FastAPI.F64.sqrt a else
+  let r := (Float.sqrt (Float.ofBits (IEEEFloat.Fast.toU64 a))).toBits
   if IEEEFloat.Fast.nan64 r then FastAPI.F64.sqrt a else r.toBitVec
 
 /-- `F64.madd` on the host: `Float.fma n m a`, or the integer implementation for a NaN operand or result. -/
 @[noinline] def madd (n m a : BitVec 64) : BitVec 64 :=
-  if IEEEFloat.Fast.nan64 (.ofBitVec n) || IEEEFloat.Fast.nan64 (.ofBitVec m) || IEEEFloat.Fast.nan64 (.ofBitVec a) then FastAPI.F64.madd n m a else
-  let r := (Float.fma (Float.ofBits (.ofBitVec n)) (Float.ofBits (.ofBitVec m)) (Float.ofBits (.ofBitVec a))).toBits
+  if IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 n) || IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 m) || IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 a) then FastAPI.F64.madd n m a else
+  let r := (Float.fma (Float.ofBits (IEEEFloat.Fast.toU64 n)) (Float.ofBits (IEEEFloat.Fast.toU64 m)) (Float.ofBits (IEEEFloat.Fast.toU64 a))).toBits
   if IEEEFloat.Fast.nan64 r then FastAPI.F64.madd n m a else r.toBitVec
 
 /-- `F64.ofUInt32` on the host: `UInt32.toFloat`.  Its result is never a NaN. -/
 @[noinline] def ofUInt32 (n : BitVec 32) : BitVec 64 := (UInt32.ofBitVec n).toFloat.toBits.toBitVec
 
 /-- `F64.ofUInt64` on the host: `UInt64.toFloat`.  Its result is never a NaN. -/
-@[noinline] def ofUInt64 (n : BitVec 64) : BitVec 64 := (UInt64.ofBitVec n).toFloat.toBits.toBitVec
+@[noinline] def ofUInt64 (n : BitVec 64) : BitVec 64 := (IEEEFloat.Fast.toU64 n).toFloat.toBits.toBitVec
 
 /-- `F64.ofInt32` on the host: `Int32.toFloat`.  Its result is never a NaN. -/
 @[noinline] def ofInt32 (n : BitVec 32) : BitVec 64 := (Int32.ofBitVec n).toFloat.toBits.toBitVec
 
 /-- `F64.ofInt64` on the host: `Int64.toFloat`.  Its result is never a NaN. -/
-@[noinline] def ofInt64 (n : BitVec 64) : BitVec 64 := (Int64.ofBitVec n).toFloat.toBits.toBitVec
+@[noinline] def ofInt64 (n : BitVec 64) : BitVec 64 := (IEEEFloat.Fast.toU64 n).toInt64.toFloat.toBits.toBitVec
 
 /-- `F64.cvtzs32` on the host: `Float.toInt32`, or the integer implementation for a NaN operand. -/
 @[noinline] def cvtzs32 (a : BitVec 64) : BitVec 32 :=
-  if IEEEFloat.Fast.nan64 (.ofBitVec a) then FastAPI.F64.cvtzs32 a
-  else (Float.ofBits (.ofBitVec a)).toInt32.toBitVec
+  if IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 a) then FastAPI.F64.cvtzs32 a
+  else (Float.ofBits (IEEEFloat.Fast.toU64 a)).toInt32.toBitVec
 
 /-- `F64.cvtzs64` on the host: `Float.toInt64`, or the integer implementation for a NaN operand. -/
 @[noinline] def cvtzs64 (a : BitVec 64) : BitVec 64 :=
-  if IEEEFloat.Fast.nan64 (.ofBitVec a) then FastAPI.F64.cvtzs64 a
-  else (Float.ofBits (.ofBitVec a)).toInt64.toBitVec
+  if IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 a) then FastAPI.F64.cvtzs64 a
+  else (Float.ofBits (IEEEFloat.Fast.toU64 a)).toInt64.toBitVec
 
 /-- `F64.cvtzu32` on the host: `Float.toUInt32`, or the integer implementation for a NaN operand. -/
 @[noinline] def cvtzu32 (a : BitVec 64) : BitVec 32 :=
-  if IEEEFloat.Fast.nan64 (.ofBitVec a) then FastAPI.F64.cvtzu32 a
-  else (Float.ofBits (.ofBitVec a)).toUInt32.toBitVec
+  if IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 a) then FastAPI.F64.cvtzu32 a
+  else (Float.ofBits (IEEEFloat.Fast.toU64 a)).toUInt32.toBitVec
 
 /-- `F64.cvtzu64` on the host: `Float.toUInt64`, or the integer implementation for a NaN operand. -/
 @[noinline] def cvtzu64 (a : BitVec 64) : BitVec 64 :=
-  if IEEEFloat.Fast.nan64 (.ofBitVec a) then FastAPI.F64.cvtzu64 a
-  else (Float.ofBits (.ofBitVec a)).toUInt64.toBitVec
+  if IEEEFloat.Fast.nan64 (IEEEFloat.Fast.toU64 a) then FastAPI.F64.cvtzu64 a
+  else (Float.ofBits (IEEEFloat.Fast.toU64 a)).toUInt64.toBitVec
 
 end F64
 
@@ -168,13 +168,13 @@ namespace F32
 @[noinline] def ofUInt32 (n : BitVec 32) : BitVec 32 := (UInt32.ofBitVec n).toFloat32.toBits.toBitVec
 
 /-- `F32.ofUInt64` on the host: `UInt64.toFloat32`.  Its result is never a NaN. -/
-@[noinline] def ofUInt64 (n : BitVec 64) : BitVec 32 := (UInt64.ofBitVec n).toFloat32.toBits.toBitVec
+@[noinline] def ofUInt64 (n : BitVec 64) : BitVec 32 := (IEEEFloat.Fast.toU64 n).toFloat32.toBits.toBitVec
 
 /-- `F32.ofInt32` on the host: `Int32.toFloat32`.  Its result is never a NaN. -/
 @[noinline] def ofInt32 (n : BitVec 32) : BitVec 32 := (Int32.ofBitVec n).toFloat32.toBits.toBitVec
 
 /-- `F32.ofInt64` on the host: `Int64.toFloat32`.  Its result is never a NaN. -/
-@[noinline] def ofInt64 (n : BitVec 64) : BitVec 32 := (Int64.ofBitVec n).toFloat32.toBits.toBitVec
+@[noinline] def ofInt64 (n : BitVec 64) : BitVec 32 := (IEEEFloat.Fast.toU64 n).toInt64.toFloat32.toBits.toBitVec
 
 /-- `F32.cvtzs32` on the host: `Float32.toInt32`, or the integer implementation for a NaN operand. -/
 @[noinline] def cvtzs32 (a : BitVec 32) : BitVec 32 :=
@@ -204,7 +204,7 @@ namespace F64
 
 @[csimp] theorem add_eq_native : @add = @Native.F64.add := by
   funext a b
-  simp only [Native.F64.add]
+  simp only [Native.F64.add, IEEEFloat.Fast.toU64_eq]
   split
   · rw [add_eq_fast]
   · split
@@ -214,7 +214,7 @@ namespace F64
 
 @[csimp] theorem sub_eq_native : @sub = @Native.F64.sub := by
   funext a b
-  simp only [Native.F64.sub]
+  simp only [Native.F64.sub, IEEEFloat.Fast.toU64_eq]
   split
   · rw [sub_eq_fast]
   · split
@@ -224,7 +224,7 @@ namespace F64
 
 @[csimp] theorem mul_eq_native : @mul = @Native.F64.mul := by
   funext a b
-  simp only [Native.F64.mul]
+  simp only [Native.F64.mul, IEEEFloat.Fast.toU64_eq]
   split
   · rw [mul_eq_fast]
   · split
@@ -234,7 +234,7 @@ namespace F64
 
 @[csimp] theorem div_eq_native : @div = @Native.F64.div := by
   funext a b
-  simp only [Native.F64.div]
+  simp only [Native.F64.div, IEEEFloat.Fast.toU64_eq]
   split
   · rw [div_eq_fast]
   · split
@@ -244,7 +244,7 @@ namespace F64
 
 @[csimp] theorem sqrt_eq_native : @sqrt = @Native.F64.sqrt := by
   funext a
-  simp only [Native.F64.sqrt]
+  simp only [Native.F64.sqrt, IEEEFloat.Fast.toU64_eq]
   split
   · rw [sqrt_eq_fast]
   · split
@@ -254,7 +254,7 @@ namespace F64
 
 @[csimp] theorem madd_eq_native : @madd = @Native.F64.madd := by
   funext n m a
-  simp only [Native.F64.madd]
+  simp only [Native.F64.madd, IEEEFloat.Fast.toU64_eq]
   split
   · rw [madd_eq_fast]
   · split
@@ -268,7 +268,7 @@ namespace F64
 
 @[csimp] theorem ofUInt64_eq_native : @ofUInt64 = @Native.F64.ofUInt64 := by
   funext n
-  simpa [Native.F64.ofUInt64] using (ofUInt64_toFloat (UInt64.ofBitVec n)).symm
+  simpa [Native.F64.ofUInt64, IEEEFloat.Fast.toU64_eq] using (ofUInt64_toFloat (UInt64.ofBitVec n)).symm
 
 @[csimp] theorem ofInt32_eq_native : @ofInt32 = @Native.F64.ofInt32 := by
   funext n
@@ -276,32 +276,33 @@ namespace F64
 
 @[csimp] theorem ofInt64_eq_native : @ofInt64 = @Native.F64.ofInt64 := by
   funext n
+  simp only [Native.F64.ofInt64, IEEEFloat.Fast.toU64_eq, UInt64.toInt64_ofBitVec]
   exact (model_ofInt64 (Int64.ofBitVec n)).symm
 
 @[csimp] theorem cvtzs32_eq_native : @cvtzs32 = @Native.F64.cvtzs32 := by
   funext a
-  simp only [Native.F64.cvtzs32]
+  simp only [Native.F64.cvtzs32, IEEEFloat.Fast.toU64_eq]
   split
   · rw [cvtzs32_eq_fast]
   · exact cvtzs32_eq_model a
 
 @[csimp] theorem cvtzs64_eq_native : @cvtzs64 = @Native.F64.cvtzs64 := by
   funext a
-  simp only [Native.F64.cvtzs64]
+  simp only [Native.F64.cvtzs64, IEEEFloat.Fast.toU64_eq]
   split
   · rw [cvtzs64_eq_fast]
   · exact cvtzs64_eq_model a
 
 @[csimp] theorem cvtzu32_eq_native : @cvtzu32 = @Native.F64.cvtzu32 := by
   funext a
-  simp only [Native.F64.cvtzu32]
+  simp only [Native.F64.cvtzu32, IEEEFloat.Fast.toU64_eq]
   split
   · rw [cvtzu32_eq_fast]
   · exact cvtzu32_eq_float a
 
 @[csimp] theorem cvtzu64_eq_native : @cvtzu64 = @Native.F64.cvtzu64 := by
   funext a
-  simp only [Native.F64.cvtzu64]
+  simp only [Native.F64.cvtzu64, IEEEFloat.Fast.toU64_eq]
   split
   · rw [cvtzu64_eq_fast]
   · exact cvtzu64_eq_float a
@@ -376,7 +377,7 @@ namespace F32
 
 @[csimp] theorem ofUInt64_eq_native : @ofUInt64 = @Native.F32.ofUInt64 := by
   funext n
-  simpa [Native.F32.ofUInt64] using (ofUInt64_toFloat32 (UInt64.ofBitVec n)).symm
+  simpa [Native.F32.ofUInt64, IEEEFloat.Fast.toU64_eq] using (ofUInt64_toFloat32 (UInt64.ofBitVec n)).symm
 
 @[csimp] theorem ofInt32_eq_native : @ofInt32 = @Native.F32.ofInt32 := by
   funext n
@@ -384,6 +385,7 @@ namespace F32
 
 @[csimp] theorem ofInt64_eq_native : @ofInt64 = @Native.F32.ofInt64 := by
   funext n
+  simp only [Native.F32.ofInt64, IEEEFloat.Fast.toU64_eq, UInt64.toInt64_ofBitVec]
   exact (model_ofInt64 (Int64.ofBitVec n)).symm
 
 @[csimp] theorem cvtzs32_eq_native : @cvtzs32 = @Native.F32.cvtzs32 := by
