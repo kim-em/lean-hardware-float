@@ -12,6 +12,12 @@
 #   unchanged, on GenuineIntel cleared as the SDM specifies, and it fails if
 #   the hardware differs; on any other vendor it is skipped (a SKIP line,
 #   status 0).  The other modes run the ordinary checks on every vendor.
+#   observe: the milestone 20d hardware observations (tests/hw/x87/obs.c):
+#   builds .lake/hw/x87-obs with make (a C compiler only, no Lean) and writes
+#   the raw reports pc.txt, other.txt, unmasked.txt and c1.txt to one
+#   directory, OUT (default tests/hw/x87/observations/<vendor>-<family>-<model>),
+#   then, if python3 is present, the analysis (scripts/x87-observe-analyze.py)
+#   to analysis.txt there.  Every report starts with the CPU line.
 # Sample budget, as scripts/x87-hw-tests.sh: 10^7 random inputs per
 # instruction op in CI (N per rounding control, four controls) and 3*10^7
 # nightly; override with N=... (per control word).  The libm oracles get a
@@ -25,7 +31,22 @@ case "$mode" in
   ci) n=${N:-2500000}; lib_n=${LIB_N:-25000} ;;
   nightly) n=${N:-7500000}; lib_n=${LIB_N:-250000} ;;
   vendor) n=${N:-100000}; lib_n=0 ;;
-  *) echo "usage: $0 ci|nightly|vendor"; exit 2 ;;
+  observe)
+    make -s -C tests/hw/x87 observe
+    obs=.lake/hw/x87-obs
+    tag=$($obs cpu | sed -n 's/^# cpu vendor=\([^ ]*\) family=\([^ ]*\) model=\([^ ]*\).*/\1-\2-\3/p')
+    out=${OUT:-tests/hw/x87/observations/$tag}
+    mkdir -p "$out"
+    for p in pc other unmasked c1; do
+      nice -n 19 $obs $p > "$out/$p.txt"
+      echo "wrote $out/$p.txt"
+    done
+    if command -v python3 >/dev/null && [ -f scripts/x87-observe-analyze.py ]; then
+      nice -n 19 python3 scripts/x87-observe-analyze.py "$out" > "$out/analysis.txt"
+      echo "wrote $out/analysis.txt"
+    fi
+    exit 0 ;;
+  *) echo "usage: $0 ci|nightly|vendor|observe"; exit 2 ;;
 esac
 seed=${SEED:-$(date +%s)}
 echo "seed=$seed n=$n lib_n=$lib_n (replay with SEED=$seed N=$n LIB_N=$lib_n $0 $mode)"
