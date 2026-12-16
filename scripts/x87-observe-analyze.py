@@ -481,12 +481,12 @@ def analyze_unmasked(rows, out, title):
     for d in recs:
         cw = int(d['cw'], 16)
         if cw & 0x3f == 0x3f:
-            masked[(d['case'], d['op'], cw & 0xf00)] = d
+            masked[(d['case'], d['op'], d['a'], d['b'], cw & 0xf00)] = d
     out.append('== %s: per case, the outcome under each control word ==' % title)
     out.append('cell: cw unmasked-set : flags(sw at once) [ES] [F=fault at fwait] C1 C3C2C0 TOP dest-class')
     groups = {}
     for d in recs:
-        groups.setdefault((d['case'], d['op']), []).append(d)
+        groups.setdefault((d['case'], d['op'], d['a'], d['b']), []).append(d)
     checks = {}
     tally = {}
 
@@ -497,12 +497,12 @@ def analyze_unmasked(rows, out, title):
             c[2].append('[%s] %s cw=%s a=%s b=%s sw=%s R7=%s R6=%s mem=%s %s' % (
                 d['case'], d['op'], d['cw'], d['a'], d['b'], d['sw'], d['R7'], d['R6'], d['mem'], extra))
 
-    for (case, op), ds in groups.items():
+    for (case, op, _a, _b), ds in groups.items():
         cells = []
         for d in ds:
             cw = int(d['cw'], 16)
             sw = int(d['sw'], 16)
-            m = masked.get((case, op, cw & 0xf00))
+            m = masked.get((case, op, d['a'], d['b'], cw & 0xf00))
             cl = classify(d, m)
             cc = '%d%d%d' % (sw >> 14 & 1, sw >> 10 & 1, sw >> 8 & 1)
             cells.append('%s %s: %s%s%s C1=%d cc=%s top=%d %s%s' % (
@@ -524,16 +524,16 @@ def analyze_unmasked(rows, out, title):
                 if dest_of(op):
                     chk('IE unmasked: destination unchanged', cl.startswith('unchanged') or cl == 'masked-result(=unchanged)', d)
                 else:
-                    chk('IE unmasked comparison: C3 C2 C0 unchanged (preset 1 0 1)', (sw & 0x4500) == 0x4100, d)
+                    chk('IE unmasked comparison: C3 C2 C0 unchanged (preset 1 0 1) [PLAN/SDM expectation]', (sw & 0x4500) == 0x4100, d)
                     if op.startswith(('fcomi', 'fucomi')):
-                        chk('IE unmasked fcomi/fucomi: RFLAGS ZF PF CF not written (masked: 1 1 1)', d['rfl'] != m['rfl'], d,
+                        chk('IE unmasked fcomi/fucomi: RFLAGS ZF PF CF not written [PLAN/SDM expectation]', d['rfl'] != m['rfl'], d,
                             'masked rfl=' + m['rfl'] + ' rfl=' + d['rfl'])
-                    chk('IE unmasked comparison: TOP as masked (pops happen)', (sw >> 11 & 7) == (msw >> 11 & 7), d)
+                    chk('IE unmasked comparison: TOP as masked (pops happen) [hypothesis]', (sw >> 11 & 7) == (msw >> 11 & 7), d)
             elif pend & 0x04:
                 chk('ZE unmasked: destination unchanged', cl.startswith('unchanged'), d)
             elif pend & 0x02 and not pend & 0x38:
                 if dest_of(op):
-                    chk('DE unmasked (alone): destination = masked result', cl.startswith('masked-result'), d)
+                    chk('DE unmasked (alone): destination = masked result [hypothesis; holds for fld m32/m64 only]', cl.startswith('masked-result'), d)
             elif pend & 0x18:
                 if dest_of(op) == 'mem':
                     chk('OE/UE unmasked, memory destination: not written', cl.startswith('unchanged'), d)
