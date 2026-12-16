@@ -6,6 +6,7 @@ module
 
 public import AArch64Float.C.LongDoubleBasic
 public import AArch64Float.F128
+public import AArch64Float.C.LongDoubleFast
 
 @[expose] public section
 
@@ -13,7 +14,8 @@ public import AArch64Float.F128
 # `long double` in the AArch64 C view
 
 The definitions of `AArch64Float.C.LongDouble` (`AArch64Float/C/LongDoubleBasic.lean`)
-with the binary128 operations' `@[csimp]` hooks (`AArch64Float.F128`), so that
+with the binary128 operations' `@[csimp]` hooks (`AArch64Float.F128`) and the
+integer hooks of the bit operations (`AArch64Float/C/LongDoubleFast.lean`), so that
 a downstream module importing only `AArch64Float.C.LongDouble` (or
 `AArch64Float.C`) compiles every `long double` call to the fast
 implementation.  The comparison with a predicate argument

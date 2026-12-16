@@ -13,7 +13,9 @@ import X86FloatTest.Fault
 The public `AArch64Float.F128` functions are compiled through their
 `@[csimp]` hooks (`AArch64Float/F128/Csimp.lean`) to the integer kernels of
 `AArch64Float/F128/Fast.lean`.  This block runs them against the
-specification (`IEEEFloat.Spec` under `f128Policy`, which has no hook) on:
+specification (`IEEEFloat.Spec` under `f128Policy`, which has no hook), and
+the operations of the C view `C.LongDouble` with their own implementations
+(`AArch64Float/C/LongDoubleFast.lean`) against the generic C definitions, on:
 
 * an edge corpus: signed zeros, the smallest and largest subnormals, the
   smallest normal, the largest finite, infinities, quiet and signalling NaNs
@@ -213,6 +215,14 @@ def unary (k : FaultKind) (mr : Nat) (a : T) : M Unit := do
   chk mr (fun _ => s!"isZero {h}") (fb (isZero a)) (Bits.isZero (f := fmt) a)
   chk mr (fun _ => s!"isSubnormal {h}") (fb (isSubnormal a)) (Bits.isSubnormal (f := fmt) a)
   chk mr (fun _ => s!"signbit {h}") (fb (signbit a)) (Bits.sign (f := fmt) a)
+  chk mr (fun _ => s!"C isnan {h}") (fb (C.LongDouble.isnan a)) (Bits.isNaN (f := fmt) a)
+  chk mr (fun _ => s!"C isinf {h}") (fb (C.LongDouble.isinf a)) (Bits.isInf (f := fmt) a)
+  chk mr (fun _ => s!"C isfinite {h}") (fb (C.LongDouble.isfinite a)) (Bits.isFinite (f := fmt) a)
+  chk mr (fun _ => s!"C isnormal {h}") (fb (C.LongDouble.isnormal a)) (Bits.cls (f := fmt) a == .normal)
+  chk mr (fun _ => s!"C signbit {h}") (fb (C.LongDouble.signbit a)) (Bits.sign (f := fmt) a)
+  let fc (c : C.FpCategory) : C.FpCategory := if k == .ulp then (if c == .nan then .zero else .nan) else c
+  chk mr (fun _ => s!"C fpclassify {h}") (fc (C.LongDouble.fpclassify a))
+    (C.FpCategory.ofClass (Bits.cls (f := fmt) a))
   let fx (x : T) : T := if k == .ulp then x + 1 else x
   chk mr (fun _ => s!"neg {h}") (fx (neg a)) (Spec.neg fmt a)
   chk mr (fun _ => s!"abs {h}") (fx (abs a)) (Spec.abs fmt a)
@@ -244,6 +254,17 @@ def binary (k : FaultKind) (mr : Nat) (a0 b0 : T) : M Unit := do
   chk mr (fun _ => s!"le {h}") (pb (leWith a b)) (Spec.le f128Policy fmt a0 b0)
   chk mr (fun _ => s!"unordered {h}") (pb (unorderedWith a b)) (Spec.unordered f128Policy fmt a0 b0)
   let bb (x : Bool) : Bool := if k == .ulp then !x else x
+  -- the C view's own implementations (`AArch64Float/C/LongDoubleFast.lean`)
+  let fy (x : T) : T := if k == .ulp then x + 1 else x
+  chk mr (fun _ => s!"C fmin {h}") (fy (C.LongDouble.fmin a b)) (IEEEFloat.C.fmin (f := fmt) a0 b0)
+  chk mr (fun _ => s!"C fmax {h}") (fy (C.LongDouble.fmax a b)) (IEEEFloat.C.fmax (f := fmt) a0 b0)
+  chk mr (fun _ => s!"C copysign {h}") (fy (C.LongDouble.copysign a b)) (IEEEFloat.C.copysign (f := fmt) a0 b0)
+  chk mr (fun _ => s!"C ne {h}") (bb (C.LongDouble.ne a b)) !(Spec.eq f128Policy fmt a0 b0).1
+  chk mr (fun _ => s!"C gt {h}") (bb (C.LongDouble.gt a b)) (Spec.lt f128Policy fmt b0 a0).1
+  chk mr (fun _ => s!"C ge {h}") (bb (C.LongDouble.ge a b)) (Spec.le f128Policy fmt b0 a0).1
+  for pr in [CmpPred.eq, .ne, .lt, .le, .gt, .ge, .ult, .ule, .ugt, .uge, .unordered, .ordered] do
+    chk mr (fun _ => s!"C cmpPred {repr pr} {h}") (bb (C.LongDouble.cmpPred pr a b))
+      (pr.holds (Spec.compare f128Policy fmt false a0 b0).1)
   chk mr (fun _ => s!"eq (proj) {h}") (bb (eq a b)) (Spec.eq f128Policy fmt a0 b0).1
   chk mr (fun _ => s!"lt (proj) {h}") (bb (lt a b)) (Spec.lt f128Policy fmt a0 b0).1
   chk mr (fun _ => s!"le (proj) {h}") (bb (le a b)) (Spec.le f128Policy fmt a0 b0).1
