@@ -115,13 +115,12 @@ f80ca65 or later.
 Local runs at 7090c28, for the three slices the nightlies never
 completed:
 
-- Half slices 3 and 7 (`CORES=16 SEED=<slice> nice -n 19
-  ./scripts/half-tests.sh nightly <shard> 24 <slice> 8`, AMD EPYC 9R14,
-  16 cores of a shared host): incomplete. Slice 3 shard 0 passed (10
-  sweeps: 1,789,569,710 Ref-against-A checks, 7 hardware self-checks of
-  178,956,971 each, and 175,986,816 checks of the CI suite, 0 failures,
-  673 s). The run was stopped during shard 1 because the host was
-  overloaded. Slice 3 shards 1–23 and all of slice 7 remain.
+- Half slice 3 (`SEED=3 ./scripts/half-tests.sh nightly <shard> 24 3 8`,
+  shards 0–23): TODO(half slice 3 results). An earlier local attempt on a
+  shared AMD EPYC 9R14 host passed shard 0 (10 sweeps, 1,789,569,710
+  Ref-against-A checks, 0 failures) and was stopped in shard 1.
+- Half slice 7 (`SEED=7 ./scripts/half-tests.sh nightly <shard> 24 7 8`,
+  shards 0–23): TODO(half slice 7 results).
 - A64 slice 3: A64RESULT
 
 Between 7ebb9d4 and 7090c28 the code under the sweeps changed, among
