@@ -7,7 +7,144 @@ import Lean
 /-!
 # Compiled callers of the x87 entry points run the fast kernels
 
-DOC
+Run by `scripts/audit.sh` (`lake env lean --run`), after the probe modules
+are built.
+
+## Entry points and probes
+
+An *entry point* is every public, non-internal `def` or `opaque` under
+`X86Float.X87` (less its implementation namespaces `Fast` and `Ref`) or
+`X86Float.C.LongDouble`, or defined in `X86Float/Consumer/X87.lean`, that
+has compiled code or a `@[csimp]` hook, less the exact names of `specOnly`.
+A `noncomputable` definition with a hook is an entry point, and so is an
+`opaque`.  Any other public definition in scope must be erased by the
+compiler (a type former, a recursor, a `noConfusion`, a matcher, a
+projection, a `ctorIdx`) or be listed by exact name in `noCode` (empty).
+
+`specOnly`, the definitions that run the specification by design:
+
+* the helpers of `X87/Spec/Basic.lean` and `X87/Arith/Basic.lean` without a
+  fast counterpart, under hooked operations: `roundedUp`, `roundedUpInt`,
+  `fldFrom`, `fstTo`, `toInt?`, `toIntRound?`, `widenMem`, `mem32`,
+  `mem64`, `memInt`, `arith2`;
+* the operation semantics of `X87/Theory.lean` and `X87/TheoryArith.lean`:
+  `fistOp`, `fstOp`, `toIntOp`, `toIntRoundOp`, `ArithOp.exact`,
+  `ArithOp.spec`, `arithOut`, `intBits`, `nanResult`;
+* the literal parser and the printer, routed and checked by
+  `LiteralCsimpCheck.lean`: `ofCLiteral?`, `ofCLiteralWith?`,
+  `ofCLiteralWithImpl?`, `ofSignedLiteral?`, `ofSignedLiteralImpl?`,
+  `decCharsOf`, `decCharsOfFast`, `toDecChars`, `toShortestDecimal`,
+  `toShortestDecimalImpl`;
+* the C contract of `C.LongDouble`: `BinOp.eval87`, `UnOp.eval87`,
+  `fmaOp`, `storeOp`, `toIntAnnexFOp`, `toUIntAnnexFOp`, and the
+  decidability instances `instDecidable{Bin,Un,Fma,ToFloat,ToDouble,
+  OfFloat,OfDouble,ToIntAnnexF}Permitted`.
+
+A *probe module* (`tests/lean/X86FloatTest/X87Probe*.lean`, written by
+`--gen`) imports one public module (`X86Float`, `X86Float.X87.Spec`,
+`X86Float.X87.Arith`, `X86Float.X87.Env`, `X86Float.C.LongDouble`,
+`X86Float.C.LongDouble.Permitted`, `X86Float.Consumer.X87`,
+`X86Float.X87.Policy`, `X86Float.X87.Literal`, `X86Float.X87.Print`,
+`X86Float.X87.Theory`, `X86Float.X87.TheoryArith`) and defines one
+`def p_… := @e` for each entry point `e` in its import closure, compiled as
+a downstream caller would be, with the hooks that import brings.  The check
+walks the compiled code of each such definition, and fails when a probe
+misses an entry point it can see (stale probes).
+
+## Hooks and the module closure
+
+`hooked` lists the exact first `@[csimp]` target of each hooked entry point
+under `import X86Float`; a hooked entry point missing from it fails.  Every
+module of the library whose import closure contains an entry point's module
+must also contain the module of its hook (the defs modules `defsModules`,
+`X87/Spec/Basic.lean`, `X87/Arith/Basic.lean`, the `Fast` modules, `Ref`
+and `CsimpArith`, are below the hooks and are not imported by any public
+module on their own).
+
+## The walk
+
+A *rational node* is a declaration under `Rat`, `IEEEFloat.Spec`,
+`X86Float.Spec`, `IEEEFloat.Ref`, `X86Float.Ref` or `X86Float.X87.Ref`, or
+a specification function (`specFns`, with its compiled auxiliaries).  The
+walk follows the whole IR call graph from the probe definition; reaching a
+rational node fails, unless it is reached through a fallback listed for
+the entry point (`routes`, exact names).  A fallback is recorded and not
+entered; every other callee is walked.  Compiled closed terms (`_closed_N`)
+are walked whatever their name.  The walk must reach the entry point's
+kernels (`@[noinline]`), and every listed fallback must be reached by some
+probe (a stale entry fails).  The kernels are walked on their own, with
+only `rndSlow` allowed.
+
+The integer declarations under the rational prefixes (`integerDecls`:
+`X86Float.Spec.intIndefinite`, `X86Float.X87.Ref.fxamOf`,
+`IEEEFloat.Ref.cmp`, `IEEEFloat.Ref.sint`, with their auxiliaries) are
+walked like any other, and each must be reached.
+
+## The fallbacks
+
+Each fallback is a field of `X87Paths.FB`; its path classifier and pin
+theorems (`tests/lean/X86FloatTest/X87Paths.lean`) say which inputs run
+it, and the block `x87-paths` of `lake test`
+(`tests/lean/X86FloatTest/X87PathCount.lean`) checks over the x87 corpus
+and the random hardware operands that it runs only on its documented
+classes, that each class is exercised, and that normal operands reach it
+only in the classes marked (normal).
+
+* `Fast.rndSlow`: `R1` result exponent -16384 or -16383 (normal);
+  `R2` a 64-bit truncation of all ones in the normal range (normal).
+  Pins `rndXk_pin`, `rndXk_in`, `roundIn_pin`, `twoWk_rnd`,
+  `arithRegK_rnd`, `arithM32K_rnd`, `arithM64K_rnd`, `arithIntK_rnd`,
+  `opBK_rnd`, `ofIntWk_rnd`, `ofIntK_rnd`, `fildK_rnd`, `fmaK_rnd`.
+* `Fast.arithRef`: `A1` a zero, infinite or NaN operand (or a marked or
+  unsupported operand of `opB`); `A2` an exact zero result (normal).
+  Pins `twoWk_slow`, `twoWk_in`, `arithRegK_ref`, `arithM32K_ref`,
+  `arithM64K_ref`, `arithIntK_ref`, `opBK_ref`.
+* `X87.mem32`, `X87.mem64`: `M1` a zero, subnormal, infinite or NaN memory
+  operand; `M2` a normal one with a pair for `arithRef` (normal); `M3`
+  (`fcom m32fp`/`m64fp`) a normal one against a register that is not
+  normal.  Pins `arithM32K_mem`, `arithM64K_mem`, `fcomM32K_cmp`,
+  `fcomM64K_cmp`.
+* `X87.memInt`: `M2` an integer operand with a pair for `arithRef`
+  (normal).  Pin `arithIntK_mem`.
+* `Fast.sqrtRef`: `S1` a zero, infinite, NaN or denormal register; `S2` a
+  marked or unsupported operand (the `sqrt` form); `S3` a positive normal
+  register with an even biased exponent and a significand of all ones,
+  whose root `⌊√N⌋` would be `2^64 - 1` (normal).  Pins `oneW_slow`,
+  `oneW_in`, `fsqrtK_ref`, `sqrtK_ref`.
+* `Fast.fmaSlow`: `F1` an operand outside the kernel's (zero, infinite,
+  NaN, unsupported); `F2` the addend 65 quanta above the product with the
+  opposite sign (normal); `F3` an exact zero result (normal).  Pin
+  `fmaK_slow`.
+* `X87.compare`: `C1` an operand that is not a normal register (or is
+  marked).  Pins `cmpRegW_slow`, `cmpRegW_in`, `fcomK_cmp`,
+  `compareK_cmp`, `fcomM32K_cmp`, `fcomM64K_cmp`.
+* `X87.fcomM32`, `X87.fcomM64`: `D1` a zero, subnormal, infinite or NaN
+  memory operand.  Pins `fcomM32K_fcom`, `fcomM64K_fcom`.
+* `X87.Ref.fist`: `W1` a width outside `[1, 64]` (`fist`, `fisttp` and
+  their environment forms for a width that is not a constant).  Pin
+  `fistK_ref`.
+* `X87.Ref.ofInt`: `I1` a magnitude of at least `2^128` (`ofInt`, `fild`
+  of a width above 128).  Pins `ofIntK_ref`, `fildK_ref`.
+
+The skeleton equations (`_k`, `rfl` or by cases) tie each pin to the
+compiled function.  The infinite and NaN cases of `fst32`/`fst64`
+(`fstMax`), `fist` (the indefinite), `fld32`/`fld64` (`fldMax`), `ftst` of
+a register that is not normal (`ftstOp`, the integer `IEEEFloat.Ref.cmp`
+against the zero), and `ofInt` below `2^128` (`ofIntW`, through `rndX`)
+run integer helpers, proved equal to the specification, and have no
+fallback.  The C view's `toUInt32AnnexF`/`toUInt64AnnexF` (kernel
+`toUIntAnnexFFin`) and `fmin`/`fmax` (`cmpW`, else
+`IEEEFloat.Fast.cmpKeyB`) have none either.
+
+## Bite tests
+
+`--probe M` adds a probe module `M` (built first), for checking that the
+check fails: a hook that sends `X87.add` back to the specification (hook
+target, module closure and walk all fail), a caller under
+`X86Float.X87.Arith.Basic` alone (the walk reaches `X87.add`), an `opaque`
+entry point implemented by the specification, a `noncomputable` entry
+point hooked to the specification, and a `noncomputable` definition in
+scope without a hook (`noCode`).
 -/
 
 open Lean
@@ -64,6 +201,38 @@ def entryPoints (env : Environment) (extra : List Name := []) : Array Name := Id
     unless ci matches .defnInfo _ || ci matches .opaqueInfo _ do continue
     if n.isInternal || isPrivateName n || specOnly.contains n then continue
     unless (IR.findEnvDecl env n).isSome || csimp.contains n do continue
+    es := es.push n
+  return es.qsort (·.toString < ·.toString)
+
+/-- A type former: its type, under the binders, is a sort (erased by the
+compiler, so no code to route). -/
+def isTypeFormer : Expr → Bool
+  | .forallE _ _ b _ => isTypeFormer b
+  | .sort _ => true
+  | _ => false
+
+/-- The `noncomputable` definitions in scope without a hook, by design (exact
+names): none. -/
+def noCode : List Name := []
+
+/-- `T.ctorIdx` of an inductive `T` (compiled inline). -/
+def isInductiveAux (env : Environment) : Name → Bool
+  | .str p "ctorIdx" => (env.find? p).any (· matches .inductInfo _)
+  | _ => false
+
+/-- The public definitions and opaques in scope that are neither entry
+points nor type formers: no compiled code and no `@[csimp]` hook (the
+`noncomputable` definitions without a hook). -/
+def noCodeDecls (env : Environment) : Array Name := Id.run do
+  let csimp := (Compiler.CSimp.ext.getState env).map
+  let mut es : Array Name := #[]
+  for (n, ci) in env.constants.toList do
+    unless inScope env n do continue
+    unless ci matches .defnInfo _ || ci matches .opaqueInfo _ do continue
+    if n.isInternal || isPrivateName n || specOnly.contains n then continue
+    if (IR.findEnvDecl env n).isSome || csimp.contains n || isTypeFormer ci.type then continue
+    if isAuxRecursor env n || isNoConfusion env n || Meta.isMatcherCore env n ||
+      env.isProjectionFn n || isInductiveAux env n then continue
     es := es.push n
   return es.qsort (·.toString < ·.toString)
 
@@ -294,6 +463,10 @@ namespace X86FloatTest.{p}
 unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
+  if args.head? == some "--nocode" then
+    let env ← importModules #[{ module := `X86Float }] {} (loadExts := true) (level := .private)
+    for n in noCodeDecls env do IO.println s!"{n} {moduleOf env n}"
+    return 0
   if args.head? == some "--gen" then
     let env ← importModules (probes.toArray.map ({ module := ·.2 })) {} (loadExts := true)
       (level := .private)
@@ -311,6 +484,15 @@ unsafe def main (args : List String) : IO UInt32 := do
   let csimp := (Compiler.CSimp.ext.getState env).map
   let mut bad := 0
   let es := entryPoints env
+  -- every other public definition or opaque in scope is erased (a type
+  -- former, a recursor, a matcher, a projection) or listed in `noCode`
+  let nc := noCodeDecls env
+  for n in nc do
+    if !noCode.contains n then
+      bad := bad + 1
+      IO.println s!"{n} has no compiled code and no @[csimp] hook (hook it, or list it in `noCode`)"
+  for n in noCode do
+    if !nc.contains n then bad := bad + 1; IO.println s!"{n}: listed in `noCode` but not such a declaration (stale entry)"
   -- the exact first hook target of each hooked entry under `import X86Float`
   for (c, t) in hooked do
     match csimp.find? c with
@@ -377,6 +559,7 @@ unsafe def main (args : List String) : IO UInt32 := do
       if !w.fallbacks.contains f then
         bad := bad + 1; IO.println s!"{kern}: listed fallback {f} is not reached (stale entry)"
   IO.println s!"x87: {es.size} entry points, {calls} compiled probe calls under \
-    {allProbes.length} imports, {mods.size} modules with their hooks and {kernels.length} kernels \
-    walked, rational code only through the listed fallbacks: {bad} problems"
+    {allProbes.length} imports, {nc.size} declarations without code, {mods.size} modules with \
+    their hooks and {kernels.length} kernels walked, rational code only through the listed \
+    fallbacks: {bad} problems"
   return if bad == 0 then 0 else 1

@@ -145,13 +145,18 @@ structure Tally where
   counts : Std.HashMap (String × String) Nat := {}
   fails : Nat := 0
   log : Array String := #[]
+  /-- The failures by kind (a fallback and how it failed). -/
+  kinds : Std.HashMap String Nat := {}
   evals : Nat := 0
 
 def Tally.note (t : Tally) (fb klass : String) : Tally :=
   { t with counts := t.counts.insert (fb, klass) (t.counts.getD (fb, klass) 0 + 1) }
 
-def Tally.fail (t : Tally) (msg : String) : Tally :=
-  { t with fails := t.fails + 1, log := if t.log.size < 20 then t.log.push msg else t.log }
+/-- A failure of kind `kind`; the first five of each kind are logged. -/
+def Tally.fail (t : Tally) (kind msg : String) : Tally :=
+  let n := t.kinds.getD kind 0
+  { t with fails := t.fails + 1, kinds := t.kinds.insert kind (n + 1),
+           log := if n < 5 then t.log.push s!"{kind}: {msg}" else t.log }
 
 /-- Record that fallback `fb` ran on an input of class `klass?` (`none`:
 outside every documented class); `normal`: all operands normal, where only
@@ -159,11 +164,13 @@ outside every documented class); `normal`: all operands normal, where only
 def Tally.hit (t : Tally) (fb : String) (klass? : Option String) (normal : Bool) (what : String) :
     Tally :=
   match klass? with
-  | none => t.fail s!"{fb} runs outside its documented classes: {what}"
+  | none =>
+    t.fail s!"{fb} runs outside its documented classes{if normal then " on normal operands" else ""}"
+      what
   | some klass =>
     let t := t.note fb klass
     if normal && !["R1", "R2", "A2", "M2", "S3", "F2", "F3"].contains klass then
-      t.fail s!"{fb} ({klass}) runs on normal operands: {what}"
+      t.fail s!"{fb} ({klass}) runs on normal operands" what
     else t
 
 /-- The documented classes, per fallback; each must be exercised. -/
@@ -386,6 +393,7 @@ def check (n : Nat := 2000) : IO (Nat × Nat) := do
   let t := run n 0x87
   let mut fails := t.fails
   for l in t.log do IO.println s!"FAIL x87-paths {l}"
+  for (kind, n) in t.kinds.toList do IO.println s!"FAIL x87-paths {n} inputs: {kind}"
   for (fb, klass) in documented do
     if t.counts.getD (fb, klass) 0 == 0 then
       fails := fails + 1
