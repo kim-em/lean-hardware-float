@@ -42,7 +42,7 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 PLAN.md's *Definition of done*, item by item, at 5369407.
 
 - **Testing passes in CI on `main`.** Partly met.
-  - Met: every job of `ci.yml` passes on 5369407 (run 49294740385). That
+  - Met (historical CI snapshot): every job of `ci.yml` passes on 5369407 (run 49294740385). That
     covers the oracle table, fault injection, hardware differential tests
     on x86-64 and AArch64 with at least 10^7 random inputs per operation,
     the tiny-format exhaustive tests, TestFloat, the reference libraries,
@@ -53,12 +53,12 @@ PLAN.md's *Definition of done*, item by item, at 5369407.
     has each run once, locally, at low priority, at a recorded commit,
     and rerun only when the code under it changes. The runs so far are
     in *Sweep evidence* below.
-  - Implemented, pending its first green run on `main`: Testing 8, the
+  - Met: Testing 8, the
     consumer boundary. The `ci.yml` job `consumers`
     (`scripts/consumer-tests.sh`) builds lean-verified-asm's end-to-end
     proofs against the commit under test, at the consumer revision pinned
-    in `tests/consumers/pins.txt` (see *Available*). It has passed
-    locally and on the PR branch only.
+    in `tests/consumers/pins.txt` (see *Available*). It passes in the
+    CI run on `main` at 7090c28 (run 49677247742).
 - **Every theorem in Theory and Consumer requirements is proved.** Met
   for this library's theorems: the theory groups of PLAN.md on both
   architectures, the x86 consumer sequences and the AArch64 consumer
@@ -103,36 +103,39 @@ sweep job only exists from ccc6b7d on, so #10 at 7ebb9d4 did not have it.
 | Run | Commit | Slices covered |
 |---|---|---|
 | nightly #10 | 7ebb9d4 | A64 slice 2, half slice 2 |
-| nightly #19 | TODO(commit) | A64 0, half 0 |
-| nightly #20 | TODO(commit) | A64 1, half 1 |
-| nightly #21 | TODO(commit) | A64 0, half 4 |
-| nightly #22 | TODO(commit) | A64 1, half 5 |
-| nightly #23 | TODO(commit) | A64 2, half 6 |
+| nightly #19 | ccc6b7d | A64 0, half 0 |
+| nightly #20 | ccc6b7d | A64 1, half 1 |
+| nightly #21 | b48f1f2 | A64 0, half 4 |
+| nightly #22 | b48f1f2 | A64 1, half 5 |
+| nightly #23 | b48f1f2 | A64 2, half 6 |
 
-The slice input that #19 to #23 used came in with f80ca65, so they are at
-f80ca65 or later.
 
 Local runs at 7090c28, for the three slices the nightlies never
 completed:
 
 - Half slice 3 (`SEED=3 ./scripts/half-tests.sh nightly <shard> 24 3 8`,
-  shards 0–23): TODO(half slice 3 results). An earlier local attempt on a
+  shards 0–23): not finished, superseded by the rerun below. An earlier local attempt on a
   shared AMD EPYC 9R14 host passed shard 0 (10 sweeps, 1,789,569,710
   Ref-against-A checks, 0 failures) and was stopped in shard 1.
 - Half slice 7 (`SEED=7 ./scripts/half-tests.sh nightly <shard> 24 7 8`,
-  shards 0–23): TODO(half slice 7 results).
+  shards 0–23): not run, superseded by the rerun below.
 - A64 slice 3 (`scripts/a64-sweep-tests.sh nightly <shard> 16 3 4 api`,
   AWS Graviton4 c8g.2xlarge, 8 vCPUs, MIDR 410fd4f1 (Neoverse V2), with
   `FEAT_FP16` and `FEAT_BF16`): incomplete. Shards 0–10 passed, each
   summary `0 failed, 0 skipped`: 13 sweeps per shard (shard 0 also the 200
   half unary sweeps), 38,399,377,408 cases, 0 mismatches, 8359 s in all
   (682–1258 s per shard). The instance was stopped from outside during
-  shard 11, so shards 11–15 remain: TODO(A64 slice 3 shards 11–15).
+  shard 11, so shards 11–15 did not run; superseded by the rerun below.
 
-Between 7ebb9d4 and 7090c28 the code under the sweeps changed, among
-others `AArch64Float/Csimp.lean`, `AArch64Float/Fast/Basic.lean` and
-`IEEEFloat/Fast/Conv.lean`. Once the commits above are filled in, whether
-the earlier runs still count under PLAN.md's rule needs checking.
+None of these runs counts yet under PLAN.md's rule (*Definition of done*:
+a run counts at a commit after which the code under it has not changed).
+The code under the sweeps changed after each of them: among others
+`AArch64Float/Csimp.lean`, `AArch64Float/Fast/Basic.lean` and
+`IEEEFloat/Fast/Conv.lean` after 7ebb9d4, and the compiled `F32.sqrtWith`
+path of the binary32 `sweep` in 7090c28. A64 slice 3 and half slices 3
+and 7 never finished. Every sweep is to be rerun once, at the main commit
+after milestones 20 and 21 merge, and recorded here; the table above is
+the history.
 
 ## Available
 
@@ -951,7 +954,7 @@ Non-module files may import it as before.
 - **Core types (milestone 19), breaking:** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Their values are unchanged, and x86 and A64 API names and results are unchanged. The `X86Float` aliases of core names are gone: write `IEEEFloat.Format`, `IEEEFloat.Bits`, `IEEEFloat.round`, `IEEEFloat.C.fmin` and so on (or `open IEEEFloat`), and call x86 methods on core types by name (`X86Float.Spec.Cmp.rflags c` for `c.rflags`, `X86Float.Flags.toNat fl` for `fl.toNat`). The `X86Float` modules that only re-exported a core module are gone too (import `IEEEFloat.Format`, `IEEEFloat.Literal.Parse`, …). Proofs that unfolded `decode` or `encode` to fields should rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`; `decode_def` is removed. `IEEEFloat.Core.Unpack` is gone: its names are in `IEEEFloat.Format`, `IEEEFloat.Spec.Value` and `IEEEFloat.Core.Round`. `docs/migration/m19-removed-names.tsv` lists the consumer-facing changes: the removed `X86Float` aliases and re-export modules, and the renamed, removed or restated core names, each with its replacement. It is not a list of every declaration whose type changed (the signatures of `X86Float.Legacy.Frozen.*` now use the frozen `Format` and `Bits`, for example); `scripts/check-migration-table.sh` checks that each listed name exists at bf425c9, that each replacement resolves from milestone 19 on, and that the imports suggested for each removed module compile. Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
 - **C contract on signalling NaNs (issue #47, approved by the owner), breaking:** `-x`, `fabs`, `copysign` and a same-format conversion are now exact for every operand, signalling NaNs included: only the sign-bit result (or the operand itself) is permitted, where a signalling operand used to permit anything. Other operations keep "anything" for a signalling operand (C11 F.2.1). `UnOp.permitted_neg_iff`, `permitted_fabs_iff` and `convertPermitted_self_iff` lose their `¬ a.isSNaN` premise; the `hx`/`hself` premises of `UnOp.permitted_of_agree` and `convertPermitted_of_agree` lose theirs; the x86 `convertEval_permitted` takes `src ≠ dst`, and `convertEval_permitted_self` covers a same-format `convertEval` of a non-signalling operand (of a signalling NaN `convertEval` quiets it, which is not permitted; the identity is, `convertPermitted_self`); `convertPermitted_of_agree` needs its result to be non-signalling only for a cross-format conversion of a non-signalling operand; and the explicit forms (`permitted_iff_ref`, the x86 `permitted_iff`) test the exact case first.
 - **`CType.longDouble` (milestone 20b, decision 39, pending the owner), breaking for exhaustive matches:** `IEEEFloat.CType` has a third constructor, `longDouble`, which only the long double parsers `parseCFloatL` and `parseSignedL` return. `parseCFloat`, `parseSigned`, `ofCLiteral` and the `F64`/`F32` entry points still give `ParseError.longDouble` on an `l`/`L` suffix, so no result changes, but a `match` on a `CType` needs the new case. `parseCFloat_ok_iff`, `parseSigned_ok_iff` (and `Parse.chars_ok_iff`, `scanSuffix_ok`) gain the conjunct `l.type ≠ .longDouble` on the right.
-- **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). `v4.37.0-rc2` is tagged at 7090c28, after these local checks at that commit: `lake build`; `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh`. CI on `main` is green at 7090c28. A64 sweep slice 3 and half sweep slices 3 and 7 were run after the tag, at the same commit (*Sweep evidence*). `v4.37.0` is tagged at 1863eea (the toolchain bump, PR #67), after these local checks of the bump: `lake build` (393 jobs); `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh` against lean-verified-asm 334f169. The bump changed no library code, so the sweep evidence at 7090c28 still applies at 1863eea.
+- **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). `v4.37.0-rc2` is tagged at 7090c28, after these local checks at that commit: `lake build`; `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh`. CI on `main` is green at 7090c28. The tags were made on these local checks; the sweep evidence is not complete (*Sweep evidence*: A64 slice 3 and half slices 3 and 7 never finished, and the earlier passes predate code changes), and every sweep is rerun at a later commit. `v4.37.0` is tagged at 1863eea (the toolchain bump, PR #67), after these local checks of the bump: `lake build` (393 jobs); `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh` against lean-verified-asm 334f169.
 - **A64 FPSR after a trap:** `Outcome.Permitted` deliberately allows trapped flags to remain set in FPSR (decision 23; see `docs/SPEC.md`). Don't rely on them being clear.
 - **Renamed:** (PLAN.md too) the repository is now `kim-em/lean-hardware-float` (GitHub redirects the old URL), and the Lake package is `hardwarefloat` (was `x86float`). The module names (`IEEEFloat`, `X86Float`, `AArch64Float`) are unchanged. When you bump to a commit after the rename, point the URL at `https://github.com/kim-em/lean-hardware-float`, but keep the requirement *named* `x86float` as long as anything else in your dependency graph (for example Kraken) still requires it as `x86float`. Lake accepts the old name. If two names are required, Lake installs two copies and fails on duplicate modules. Switch every path to `require hardwarefloat` together, then regenerate `lake-manifest.json`.
 

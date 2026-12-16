@@ -2087,16 +2087,16 @@ Milestones 20 and 21, and *Testing* item 11, are not part of the
 Definition of done. It is the same with or without them, and so is the
 release-tag gate.
 
-- Every item in Testing up to item 10 passes in CI on main, for the
+- Every item in Testing up to item 10 passes on main, for the
   operations and formats of milestones 1–19 (references there to "every
   operation in scope" and to the *Implementation* targets don't include
-  `long double`), every theorem in Theory and in Consumer requirements is
+  `long double`): in CI, except the sweeps that *Testing* item 4 runs
+  locally. Each of those sweeps of milestones 1–19 passes when `STATUS.md`
+  records a passing run of it at a commit after which the code under it
+  has not changed. Every theorem in Theory and in Consumer requirements is
   proved (apart from the x87 and
   binary128 ones of milestones 20 and 21), and so are milestone 17's
-  bridge theorems, apart from any recorded as blocked upstream. The
-  sweeps that *Testing* item 4 runs locally count when `STATUS.md` records a
-  passing run of each at a commit after which the code under it has not
-  changed.
+  bridge theorems, apart from any recorded as blocked upstream.
   Milestones 18 and 19 are done.
 - `docs/SPEC.md` documents every operation's specification, every NaN rule
   and the environment semantics, for both architectures, and
