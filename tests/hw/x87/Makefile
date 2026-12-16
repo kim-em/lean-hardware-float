@@ -2,9 +2,9 @@ CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra
 BUILD ?= ../../../.lake/hw
 
-$(BUILD)/x87-hw: driver.c ops.S arith.S
+$(BUILD)/x87-hw: driver.c ops.S arith.S exec.S
 	mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) -o $@ driver.c ops.S arith.S -lm
+	$(CC) $(CFLAGS) -o $@ driver.c ops.S arith.S exec.S -lm
 
 # The milestone 20d observation driver (obs.c, obs.S): `make observe`.
 observe: $(BUILD)/x87-obs

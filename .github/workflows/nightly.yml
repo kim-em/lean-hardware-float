@@ -54,7 +54,7 @@ jobs:
           grep -m1 'vendor_id' /proc/cpuinfo | sed 's/.*: *//' > vendor/vendor-${{ matrix.copy }}.txt
       - name: Build
         id: build
-        run: lake build hwdiff seqdiff x87arithdiff && make -C tests/hw && make -C tests/hw/x87
+        run: lake build hwdiff seqdiff x87arithdiff x87execdiff && make -C tests/hw && make -C tests/hw/x87
       # The x87 C1-after-fcomi vendor check on each copy's runner (AMD: C1
       # unchanged; Intel: cleared, as the SDM specifies; other vendors:
       # skipped), its outcome uploaded with the vendor for vendor-coverage.
