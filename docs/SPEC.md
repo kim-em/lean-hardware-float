@@ -3078,3 +3078,51 @@ control in `c1.txt`, and 29/29/70 and 51/51/93 in `unmasked.txt`.
   status word apart from `TOP`, the fault against `ES`, the pop, and
   `RFLAGS` for `fcomi`. Only `frndint`, out of scope, is skipped
   (1,320 lines).
+- The exe `x87execdiff` (`X87ExecHw.lean`, `X87ExecDiff.lean`,
+  `X87ExecDiffMain.lean`, with the stubs of `tests/hw/x87/exec.S`) runs
+  every instruction form under 156 control words: precision control
+  single, double and extended, the four rounding controls, and 13 mask
+  settings (all masked, each exception unmasked alone, all unmasked, and
+  five pairs). Each stub fills the registers with a sentinel, loads the
+  case's control word and a preset status word, and sets `ZF PF CF` to
+  `110` before the instruction, so an unwritten destination or `RFLAGS`
+  is seen. A `SIGFPE` handler checks that the fault is at the stub's
+  `fwait` and reads the x87 state from the signal context. Each case
+  compares the destination, the other register, the status word with
+  `ES`, `B` and `TOP`, the tag word, `RFLAGS` for `fcomi`, and whether a
+  fault was delivered, against `exec…` from `{ cw, sw := preset }`. The
+  inputs are the 20c corpus, random operands, tiny and near-overflow
+  operands at precision single and double, denormal and pseudo-denormal
+  operands, and stores that overflow or underflow at binary32 and
+  binary64. `scripts/x87-arith-tests.sh ci` runs it (on the AMD EPYC
+  9R14, 10,669,077 checks, 2,997,502 of them faulting, none
+  disagreeing).
+- TestFloat `extF80` vectors at rounding precision 32 and 64
+  (`testfloat_gen -precision32`, `-precision64`) for add, sub, mul, div
+  and sqrt in the four x87 modes, against `arithRegPC` and `fsqrtPC` at
+  precision single and double: 1,494,144 checks, none disagreeing.
+- The fault-injection lines `x87exec`, `x87exec-corpus`, `x87exec-store`
+  and `testfloat-x87-pc` plant wrong models (precision control ignored,
+  no rebias, a memory store written on an unmasked overflow, `DE` ranked
+  above `ZE`, an invalid comparison that does not write its codes, `ES`
+  never set) and each must be detected.
+
+### Implementation and performance — `X86Float/X87/FastPC*.lean`, `FastExec.lean`, `CsimpPC.lean`, `CsimpExec.lean`
+
+`PC.lean` and `Exec.lean` re-export `PC/Basic.lean` and
+`Exec/Basic.lean`, where the definitions are, together with their
+`@[csimp]` hooks, so that every public module compiles them to the fast
+code. Rounding at precision single and double uses an integer kernel
+that rounds the exact significand to `p` bits on the extended exponent
+range; at extended it is the 20c kernel. The `exec…` operations decide
+the status word in Boolean code and compute tininess and the rebiased
+result only when the masks need them. No compiled path reaches rational
+code except through the named slow paths of the x87 routing check
+(`tests/lean/X86FloatTest/X87ArithCsimpCheck.lean`), each with the
+inputs that reach it, and the block `x87-pc-paths` of `lake test`
+counts which inputs reach each one, from classifiers proved equal to the
+dispatch. On the AMD EPYC 9R14, `bench --floor` runs `fadd` at precision
+double at about 1.9·10^6 operations per second, `fmul` at single and
+`fsqrt` at single at about 1.7 to 1.8·10^6, `fdiv` at double at about
+1.6·10^6, and `execArithReg` of `fadd` at about 1.2·10^6, with every
+exception masked or with only precision unmasked.

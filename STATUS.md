@@ -324,8 +324,14 @@ Non-module files may import it as before.
   Every line of the AMD and Intel 20d reports (183,256 cases, 1,320
   skipped for `frndint`, which is out of scope) agrees with
   `exec…` (exe `x87obs`, in the audit), and the block `x87-pc-unmasked`
-  of `lake test` holds 129 of them. Still to come: fast paths, the
-  hardware differential harness and benchmarks. `docs/SPEC.md` §27.
+  of `lake test` holds 129 of them. Compiled code runs proved integer
+  kernels (`FastPC*.lean`, `FastExec.lean` and their hooks), at about
+  1.6 to 1.9·10^6 operations per second for the precision-control
+  arithmetic and 1.2·10^6 for `execArithReg` (`bench --floor`), with the
+  routing check and the path counter `x87-pc-paths` covering them.
+  Tested on hardware under 156 control words (`x87execdiff`, unmasked
+  exceptions through `SIGFPE`) and against TestFloat `extF80` at
+  rounding precision 32 and 64. `docs/SPEC.md` §27.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;
