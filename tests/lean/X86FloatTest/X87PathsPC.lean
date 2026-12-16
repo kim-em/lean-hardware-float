@@ -1348,6 +1348,233 @@ theorem stepInt_mem (fb : FBP) (f : (w : Nat) → BitVec w → Operand)
   rw [arithIntPCk_mem fb f op pc env.mode w st0 n h1]
   exact stepK_op fb env op pc _ _ st0 _ _ _ h2
 
+/-! ## The operand form: `execArith`
+
+`Fast.execArith` resolves on the operands themselves: `tinyO` and `rebiasO`
+run `tinyW`/`rebiasW` on the canonical registers of two operands (marked or
+not, with the specification's `tinyRef`/`rebiasRef` on the operands as the
+slow path), and read nothing for an unsupported operand. -/
+
+def tinyOk (fb : FBP) (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) : Bool :=
+  match dst, src with
+  | some (a, _), some (b, _) => tinyWk fb op pc rm (ofCanon a) (ofCanon b) (fun _ => fb.tinyRef op pc rm dst src)
+  | _, _ => false
+
+def rebiasOk (fb : FBP) (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) :
+    Option (Bool → F80 × Status) :=
+  match dst, src with
+  | some (a, _), some (b, _) =>
+    rebiasWk fb op pc rm (ofCanon a) (ofCanon b) (fun _ => fb.rebiasRef op pc rm dst src)
+  | _, _ => none
+
+/-- The step of the operand form given its result `r`. -/
+def stepOK (fb : FBP) (env : X87.Env) (op : ArithOp) (pc : Precision) (r : F80 × Status) (dst src : Operand) :
+    Step F80 :=
+  resolveF env.cw env.sw r false (fun _ => tinyOk fb op pc env.mode dst src)
+    (fun _ => rebiasOk fb op pc env.mode dst src)
+
+theorem execArith_k (env : X87.Env) (op : ArithOp) (dst src : Operand) :
+    Fast.execArith env op dst src = (env.ready?).map fun pc =>
+      stepOK prodP env op pc (arithPCk prodP op pc env.mode dst src) dst src := by
+  unfold Fast.execArith stepOK
+  congr 1; funext pc
+  have ht : Fast.tinyO op pc env.mode dst src = tinyOk prodP op pc env.mode dst src := by
+    unfold Fast.tinyO tinyOk; rfl
+  have hr : Fast.rebiasO op pc env.mode dst src = rebiasOk prodP op pc env.mode dst src := by
+    unfold Fast.rebiasO rebiasOk
+    rcases dst with _ | ⟨a, _⟩ <;> rcases src with _ | ⟨b, _⟩ <;> simp only [rebiasW_k] <;> rfl
+  simp only [ht, hr, arithPC_k]
+
+/-- The canonical registers of two operands (`none`: an unsupported one). -/
+def canon2 (dst src : Operand) : Option (F80 × F80) :=
+  match dst, src with
+  | some (a, _), some (b, _) => some (ofCanon a, ofCanon b)
+  | _, _ => none
+
+theorem tinyOk_eq (fb : FBP) (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) :
+    tinyOk fb op pc rm dst src = match canon2 dst src with
+      | some (x, y) => tinyWk fb op pc rm x y (fun _ => fb.tinyRef op pc rm dst src)
+      | none => false := by
+  rcases dst with _ | ⟨a, _⟩ <;> rcases src with _ | ⟨b, _⟩ <;> rfl
+
+theorem rebiasOk_eq (fb : FBP) (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) :
+    rebiasOk fb op pc rm dst src = match canon2 dst src with
+      | some (x, y) => rebiasWk fb op pc rm x y (fun _ => fb.rebiasRef op pc rm dst src)
+      | none => none := by
+  rcases dst with _ | ⟨a, _⟩ <;> rcases src with _ | ⟨b, _⟩ <;> rfl
+
+/-- The classes of the operand form, on the canonical registers. -/
+def onCanon (dst src : Operand) (k : F80 → F80 → Bool) : Bool :=
+  match canon2 dst src with
+  | some (x, y) => k x y
+  | none => false
+
+/-- `tinyRef` runs in the operand form. -/
+def opTinyRefCls (env : X87.Env) (op : ArithOp) (r : F80 × Status) (dst src : Operand) : Bool :=
+  tinyForced env.cw r.2.flags && onCanon dst src (exNone op)
+
+def opTinySlowCls (env : X87.Env) (op : ArithOp) (pc : Precision) (r : F80 × Status) (dst src : Operand) :
+    Bool :=
+  tinyForced env.cw r.2.flags && onCanon dst src (tinyWCls op pc)
+
+def opRebiasRefCls (env : X87.Env) (op : ArithOp) (r : F80 × Status) (t : Bool) (dst src : Operand) : Bool :=
+  rebiasF env r t && onCanon dst src (rebiasSlowCls op)
+
+def opRebiasRndCls (env : X87.Env) (op : ArithOp) (pc : Precision) (r : F80 × Status) (t : Bool)
+    (dst src : Operand) : Bool :=
+  (rebiasAt env.cw r.2.flags t true && onCanon dst src fun x y => rebiasRndCls op pc env.mode x y true) ||
+    (rebiasAt env.cw r.2.flags t false && onCanon dst src fun x y => rebiasRndCls op pc env.mode x y false)
+
+theorem stepOK_tinyRef (fb : FBP) (f : ArithOp → Precision → RoundingMode → Operand → Operand → Bool)
+    (env : X87.Env) (op : ArithOp) (pc : Precision) (r : F80 × Status) (dst src : Operand)
+    (h : opTinyRefCls env op r dst src = false) :
+    stepOK { fb with tinyRef := f } env op pc r dst src = stepOK fb env op pc r dst src := by
+  unfold opTinyRefCls onCanon at h
+  unfold stepOK
+  apply resolveF_congr
+  · intro hf
+    rw [hf, Bool.true_and] at h
+    rw [tinyOk_eq, tinyOk_eq]
+    split
+    · rename_i x y hc; rw [hc] at h
+      rw [tinyWk_slow _ op pc env.mode x y _ (fun _ => fb.tinyRef op pc env.mode dst src) h]
+      rfl
+    · rfl
+  · intro _ _; rfl
+
+theorem stepOK_tinySlow (fb : FBP) (f : Format → RoundingMode → Bool → U128 → Int → Bool)
+    (env : X87.Env) (op : ArithOp) (pc : Precision) (r : F80 × Status) (dst src : Operand)
+    (h : opTinySlowCls env op pc r dst src = false) :
+    stepOK { fb with tinySlow := f } env op pc r dst src = stepOK fb env op pc r dst src := by
+  unfold opTinySlowCls onCanon at h
+  unfold stepOK
+  apply resolveF_congr
+  · intro hf
+    rw [hf, Bool.true_and] at h
+    rw [tinyOk_eq, tinyOk_eq]
+    split
+    · rename_i x y hc; rw [hc] at h
+      exact tinyWk_tiny fb f op pc env.mode x y _ h
+    · rfl
+  · intro _ _; rfl
+
+/-- The tininess value of the operand form. -/
+def tinyOV (fb : FBP) (env : X87.Env) (op : ArithOp) (pc : Precision) (dst src : Operand) : Bool :=
+  tinyOk fb op pc env.mode dst src
+
+theorem stepOK_rebiasRef (fb : FBP)
+    (f : ArithOp → Precision → RoundingMode → Operand → Operand → Option (Bool → F80 × Status))
+    (env : X87.Env) (op : ArithOp) (pc : Precision) (r : F80 × Status) (dst src : Operand)
+    (h : opRebiasRefCls env op r (tinyOV fb env op pc dst src) dst src = false) :
+    stepOK { fb with rebiasRef := f } env op pc r dst src = stepOK fb env op pc r dst src := by
+  unfold opRebiasRefCls rebiasF onCanon at h
+  unfold stepOK
+  apply resolveF_congr
+  · intro _; rfl
+  · intro ovf hf
+    change rebiasAt env.cw r.2.flags (tinyOV fb env op pc dst src) ovf = true at hf
+    have hf' : (rebiasAt env.cw r.2.flags (tinyOV fb env op pc dst src) true ||
+        rebiasAt env.cw r.2.flags (tinyOV fb env op pc dst src) false) = true := by
+      cases ovf
+      · exact Bool.or_eq_true_iff.2 (Or.inr hf)
+      · exact Bool.or_eq_true_iff.2 (Or.inl hf)
+    rw [hf', Bool.true_and] at h
+    rw [rebiasOk_eq, rebiasOk_eq]
+    split
+    · rename_i x y hc; rw [hc] at h
+      rw [rebiasWk_slow _ op pc env.mode x y _ (fun _ => fb.rebiasRef op pc env.mode dst src) h]
+      rfl
+    · rfl
+
+theorem stepOK_rnd (fb : FBP) (f : Precision → RoundingMode → Bool → U128 → Int → F80 × Status)
+    (env : X87.Env) (op : ArithOp) (pc : Precision) (r : F80 × Status) (dst src : Operand)
+    (h : (!isExt pc && opRebiasRndCls env op pc r (tinyOV fb env op pc dst src) dst src) = false) :
+    stepOK { fb with rndSlowP := f } env op pc r dst src = stepOK fb env op pc r dst src := by
+  unfold opRebiasRndCls onCanon at h
+  unfold stepOK
+  apply resolveF_congr
+  · intro _; rfl
+  · intro ovf hf
+    change rebiasAt env.cw r.2.flags (tinyOV fb env op pc dst src) ovf = true at hf
+    rw [rebiasOk_eq, rebiasOk_eq]
+    split
+    · rename_i x y hc
+      rw [hc] at h
+      apply rebiasWk_rnd
+      cases hx : isExt pc
+      · rw [hx, Bool.not_false, Bool.true_and, Bool.or_eq_false_iff] at h
+        rw [Bool.not_false, Bool.true_and]
+        cases ovf
+        · have := h.2; rw [hf, Bool.true_and] at this; exact this
+        · have := h.1; rw [hf, Bool.true_and] at this; exact this
+      · rfl
+    · rfl
+
+theorem stepOK_base (fb : FBP) (f : RoundingMode → Bool → U128 → Int → F80 × Status)
+    (env : X87.Env) (op : ArithOp) (pc : Precision) (r : F80 × Status) (dst src : Operand)
+    (h : (isExt pc && opRebiasRndCls env op pc r (tinyOV fb env op pc dst src) dst src) = false) :
+    stepOK { fb with base := { fb.base with rndSlow := f } } env op pc r dst src = stepOK fb env op pc r dst src := by
+  unfold opRebiasRndCls onCanon at h
+  unfold stepOK
+  apply resolveF_congr
+  · intro _; rfl
+  · intro ovf hf
+    change rebiasAt env.cw r.2.flags (tinyOV fb env op pc dst src) ovf = true at hf
+    rw [rebiasOk_eq, rebiasOk_eq]
+    split
+    · rename_i x y hc
+      rw [hc] at h
+      apply rebiasWk_base
+      cases hx : isExt pc
+      · rfl
+      · rw [hx, Bool.true_and, Bool.or_eq_false_iff] at h
+        rw [Bool.true_and]
+        cases ovf
+        · have := h.2; rw [hf, Bool.true_and] at this; exact this
+        · have := h.1; rw [hf, Bool.true_and] at this; exact this
+    · rfl
+
+theorem arithPCk_baseRnd (fb : FBP) (g : RoundingMode → Bool → U128 → Int → F80 × Status)
+    (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Operand)
+    (h : (isExt pc && opBRndCls op rm x y) = false) :
+    arithPCk { fb with base := { fb.base with rndSlow := g } } op pc rm x y = arithPCk fb op pc rm x y := by
+  cases pc <;> simp only [isExt, Bool.true_and] at h <;> simp only [arithPCk]
+  · rfl
+  · rfl
+  · exact opBK_rnd fb.base g op rm x y h
+
+theorem arithPCk_baseRef (fb : FBP) (g : ArithOp → RoundingMode → Operand → Operand → F80 × Status)
+    (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Operand)
+    (h : (isExt pc && opBCls op rm x y) = false) :
+    arithPCk { fb with base := { fb.base with arithRef := g } } op pc rm x y = arithPCk fb op pc rm x y := by
+  cases pc <;> simp only [isExt, Bool.true_and] at h <;> simp only [arithPCk]
+  · rfl
+  · rfl
+  · exact opBK_ref fb.base g op rm x y h
+
+/-- The composite pins of the operand form for the fields read by both its
+result and its thunks. -/
+theorem stepOp_rnd (fb : FBP) (f : Precision → RoundingMode → Bool → U128 → Int → F80 × Status)
+    (env : X87.Env) (op : ArithOp) (pc : Precision) (dst src : Operand)
+    (h1 : (!isExt pc && opBPRndCls op pc env.mode dst src) = false)
+    (h2 : (!isExt pc && opRebiasRndCls env op pc (arithPCk fb op pc env.mode dst src)
+      (tinyOV fb env op pc dst src) dst src) = false) :
+    stepOK { fb with rndSlowP := f } env op pc (arithPCk { fb with rndSlowP := f } op pc env.mode dst src) dst src =
+      stepOK fb env op pc (arithPCk fb op pc env.mode dst src) dst src := by
+  rw [arithPCk_rnd fb f op pc env.mode dst src h1]
+  exact stepOK_rnd fb f env op pc _ dst src h2
+
+theorem stepOp_baseRnd (fb : FBP) (f : RoundingMode → Bool → U128 → Int → F80 × Status)
+    (env : X87.Env) (op : ArithOp) (pc : Precision) (dst src : Operand)
+    (h1 : (isExt pc && opBRndCls op env.mode dst src) = false)
+    (h2 : (isExt pc && opRebiasRndCls env op pc (arithPCk fb op pc env.mode dst src)
+      (tinyOV fb env op pc dst src) dst src) = false) :
+    stepOK { fb with base := { fb.base with rndSlow := f } } env op pc
+      (arithPCk { fb with base := { fb.base with rndSlow := f } } op pc env.mode dst src) dst src =
+      stepOK fb env op pc (arithPCk fb op pc env.mode dst src) dst src := by
+  rw [arithPCk_baseRnd fb f op pc env.mode dst src h1]
+  exact stepOK_base fb f env op pc _ dst src h2
+
 /-! ## Stores: `execFst32`, `execFst64` -/
 
 def stepFstK (fb : FBP) (env : X87.Env) (dst : Format) {w : Nat} (r : BitVec w × Status) (x : F80) : Step (BitVec w) :=
