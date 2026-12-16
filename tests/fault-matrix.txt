@@ -128,6 +128,8 @@ a64-ref | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-r
 # expected, so `nan` changes only the payload of a NaN result of `-x` and
 # `fabs`, which must keep it exactly.
 a64-c | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-c
+# The same for the `long double` view (binary128, lake test block `f128-c`).
+f128-c | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only f128-c
 toint | ulp | .lake/build/bin/unittests --quiet --max-report 3 --only toint
 # The compiled binary128 API (milestone 21) and its generic kernels on tiny
 # formats against the specification (lake test block `f128-fast`); the fault

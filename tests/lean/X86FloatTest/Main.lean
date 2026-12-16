@@ -29,6 +29,7 @@ import X86FloatTest.CoreFloat
 import X86FloatTest.NativeTest
 import X86FloatTest.CoreTypes
 import X86FloatTest.Int128Test
+import X86FloatTest.F128CView
 import X86FloatTest.X87Tiny
 import X86FloatTest.F128Kat
 import X86FloatTest.F128Obs
@@ -54,7 +55,8 @@ reference implementation and the compiled A64 API (which runs it through
 `@[csimp]`) against the A64 specification (block `a64-ref`,
 `X86FloatTest.A64RefCheck`), and the AArch64 C view's compiled results
 against the core C contract (block `a64-c`, `X86FloatTest.A64CView`), and
-`bfcvt` against an independent oracle of `FPConvertBF` (block `a64-bfcvt`,
+the same for the `long double` (binary128) view (block `f128-c`,
+`X86FloatTest.F128CView`), and `bfcvt` against an independent oracle of `FPConvertBF` (block `a64-bfcvt`,
 `X86FloatTest.A64BFCvt`), and the compiled ordinary-C float-to-integer
 conversions at the integer boundaries against the specification (block
 `toint`, `X86FloatTest.ToIntEdge`), and the compiled A64 C-view
@@ -148,6 +150,7 @@ def main (args : List String) : IO UInt32 := do
       ("a64-traps", A64.checkTraps cfg.quiet),
       ("a64-ref", A64.checkRef cfg.fault cfg.quiet cfg.maxReport),
       ("a64-c", A64C.checkC cfg.fault cfg.quiet cfg.maxReport),
+      ("f128-c", F128C.check cfg.fault cfg.quiet cfg.maxReport),
       ("a64-bfcvt", A64.BFCvt.checkBlock cfg.fault cfg.quiet cfg.maxReport),
       ("toint", ToIntEdge.check cfg.fault),
       ("a64-classify", A64CClassify.check),
