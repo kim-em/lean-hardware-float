@@ -5,6 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.X87.FastConv
+public import X86Float.X87.FastOfInt
 public import X86Float.X87.FastStore
 public import X86Float.X87.FastInt
 

@@ -6,6 +6,7 @@ module
 
 public import X86Float.X87.FastSqrt
 public import X86Float.X87.FastConv
+public import X86Float.X87.FastOfInt
 public import X86Float.X87.FastInt
 import IEEEFloat.Theory.Explicit
 

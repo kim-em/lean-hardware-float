@@ -5,91 +5,9 @@ Released under the Apache License 2.0; see LICENSE.
 import Lean
 
 /-!
-# The compiled x87 arithmetic and comparisons run the fast kernels
+# Compiled callers of the x87 entry points run the fast kernels
 
-Run by `scripts/audit.sh` (`lake env lean --run`).  For each public
-operation of `X86Float/X87/Arith.lean`, requires a `@[csimp]` hook whose
-target is its `X86Float.X87.Fast` counterpart, and walks the whole compiled
-IR call graph of `import X86Float` from that target.  The walk must reach
-the operation's kernel (`addW`, `mulW`, `divW`, `sqrtW`, `fmaW`, `cmpW`,
-all `@[noinline]` so that they stay visible; `ftst` of a normal reads only
-the sign and has none).
-
-A *rational node* is a declaration under `Rat`, `IEEEFloat.Spec`,
-`X86Float.Spec`, `IEEEFloat.Ref` or `X86Float.X87.Ref`, or one of the
-specification functions of `X86Float/X87/Arith.lean` and
-`X86Float/X87/Spec.lean` (`specFns`, with their compiled auxiliaries).
-Reaching one fails the check, unless it is reached through a fallback on
-the operation's allowlist.  The allowlist holds exact names.  The walk
-records that a fallback was reached and does not descend into it, but it
-walks every other callee of the caller, including the code after the call.
-Every listed fallback must actually be reached, so a stale entry is
-reported.  Each kernel is walked the same way; its only allowed fallback is
-`rndSlow`.
-
-The fallbacks and the inputs that reach them:
-
-* `Fast.rndSlow` (the reference rounding `Ref.roundBits`, from `rndX`): a
-  result exponent of -16384 or -16383 (subnormal, just below the normal
-  range), and a truncation of all ones whose rounding carries into the
-  next binade.  Overflow and smaller results are rounded without it.
-* `Fast.arithRef` (`Ref.add`, `Ref.sub`, `Ref.mul`, `Ref.div`): two
-  supported operands of which one is a zero, an infinity or a NaN; an
-  exact zero sum (`x + (-x)`); a binary32, binary64 or integer memory
-  operand outside the fast loads.  An unsupported register gives the
-  indefinite without it.
-* `Fast.sqrtRef` (`Ref.sqrt`): a zero, infinity, NaN or denormal register,
-  and any square root of an operand (the `sqrt` form) that is marked or
-  not normal.  A negative normal or pseudo-denormal gives the indefinite
-  without it.
-* `Fast.fmaSlow` (`Ref.fma`, `C1` from its integer sum): an operand that is
-  a zero, an infinity or a NaN, and a sum whose addend is 65 quanta above
-  the product with the opposite sign (cancellation of a term at `2^128`).
-* `X87.compare`: any pair of comparison operands that are not both
-  normal registers (zeros, infinities, NaNs, denormals, pseudo-denormals,
-  unsupported encodings), and a memory operand of the `fcom m32/m64`
-  forms when the register is not normal.
-* `X87.fcomM32`, `X87.fcomM64`: a zero, subnormal, infinite or NaN memory
-  operand of `fcom m32fp`/`fcom m64fp`.
-* `X87.mem32`, `X87.mem64` (`widenMem`, `Spec.convert`): the binary32 or
-  binary64 memory operand of `arithM32`/`arithM64` when it is a zero,
-  subnormal, infinity or NaN, or when the register operand sends the pair
-  to `arithRef`; the same for `fcomM32`/`fcomM64` through `X87.compare`.
-* `X87.memInt` (`Spec.ofInt`): the integer operand of `arithInt` when the
-  register operand is not handled by the kernels.
-* `X87.Ref.fld32`, `X87.Ref.fld64`: inside `Fast.fld32`/`Fast.fld64` for
-  an infinite or NaN source; the memory forms call the fast loads only for
-  a normal source, so these never run from them.
-* `X87.Ref.ofInt`: inside `Fast.fild`'s `ofInt` for a magnitude of at
-  least `2^64`, which an `m16int`, `m32int` or `m64int` operand never has.
-* `X87.ftst`: an `ST(0)` that is not a normal register.  Its compiled
-  constant `ftst._closed_0` (`IEEEFloat.Spec.zero`) lies inside it.
-
-* `X87.Ref.fstTo` (`Fast.fst32`/`Fast.fst64`, and the C view's
-  `toFloat`/`toDouble`): an infinite or NaN register.
-* `X87.Ref.fist` (`Fast.fist`, `Fast.fisttp`, and the C view's Annex F
-  `toInt32AnnexF`/`toInt64AnnexF`): an infinite or NaN register (all-ones
-  biased exponent), or a width outside `[1, 64]`.
-
-The C view's unsigned Annex F conversions (`toUInt32AnnexF`,
-`toUInt64AnnexF`, kernel `toUIntAnnexFFin`) and `fmin`/`fmax` (two normal
-registers by `cmpW` on their fields, any other pair by
-`IEEEFloat.Fast.cmpKeyB`, the comparison on the sign-magnitude keys) have
-no fallback: every input runs integer code.
-
-The roots are the operations of `X86Float/X87/Arith.lean` (through their
-hooks), the environment wrappers of `X86Float/X87/Env.lean` (`arithRegEnv`
-and the others, compiled with the hooks in scope), and the entry points of
-`X86Float.C.LongDouble` (through their own hooks where they are written
-over the specification, directly otherwise).
-
-Two declarations under the rational prefixes are integer code and are
-walked like any other (`integerDecls`): `X86Float.Spec.intIndefinite`
-(`2^(w-1)`, the integer indefinite of the stores to integers) and
-`X86Float.X87.Ref.fxamOf` (the `fxam` class of an encoding class, the
-table under `Fast.fxamClass`).  Each must be reached, and the walk checks
-that neither reaches rational code.  The policy closure
-`x86Policy._lam_5 -> X86Float.Spec.intIndefinite` is one such reach.
+DOC
 -/
 
 open Lean
@@ -97,21 +15,180 @@ open Lean
 def k (s : String) : Name := `X86Float.X87.Fast ++ s.toName
 def x (s : String) : Name := `X86Float.X87 ++ s.toName
 def ld (s : String) : Name := `X86Float.C.LongDouble ++ s.toName
+def cn (s : String) : Name := `X86Float.Consumer ++ s.toName
 
-/-- The specification functions of `X86Float/X87/Arith.lean` and
-`X86Float/X87/Spec.lean` that compute values (not the bit-level helpers
-`ofCanon`, `reg`, `markDE`, `unsupportedResult`, `cmpOutcome`). -/
+/-! ## Entry points -/
+
+/-- The definitions under the entry namespaces that run the specification by
+design and are not entry points (exact names). -/
+def specOnly : List Name :=
+  -- the specification helpers of `X87/Spec/Basic.lean` and `X87/Arith/Basic.lean`
+  -- that have no fast counterpart: the operations built on them are hooked
+  (["roundedUp", "roundedUpInt", "fldFrom", "fstTo", "toInt?", "toIntRound?", "widenMem", "mem32",
+    "mem64", "memInt", "arith2"].map x) ++
+  -- the operation semantics of `X87/Theory.lean` and `X87/TheoryArith.lean`
+  (["fistOp", "fstOp", "toIntOp", "toIntRoundOp", "ArithOp.exact", "ArithOp.spec", "arithOut",
+    "intBits", "nanResult"].map x) ++
+  -- the literal parser and the printer, routed and checked by `LiteralCsimpCheck.lean`
+  (["ofCLiteral?", "ofCLiteralWith?", "ofCLiteralWithImpl?", "ofSignedLiteral?",
+    "ofSignedLiteralImpl?", "decCharsOf", "decCharsOfFast", "toDecChars", "toShortestDecimal",
+    "toShortestDecimalImpl"].map x) ++
+  -- the C contract of `C.LongDouble`: the operator semantics the contract is stated over,
+  -- and the decidability instances, which compare with the target-independent reference
+  (["BinOp.eval87", "UnOp.eval87", "fmaOp", "storeOp", "toIntAnnexFOp", "toUIntAnnexFOp",
+    "instDecidableBinPermitted", "instDecidableUnPermitted", "instDecidableFmaPermitted",
+    "instDecidableToFloatPermitted", "instDecidableToDoublePermitted",
+    "instDecidableOfFloatPermitted", "instDecidableOfDoublePermitted",
+    "instDecidableToIntAnnexFPermitted"].map ld)
+
+def moduleOf (env : Environment) (n : Name) : Name :=
+  match env.getModuleIdxFor? n with
+  | some i => env.header.moduleNames[i.toNat]!
+  | none => .anonymous
+
+/-- `n` is under an entry namespace: `X86Float.X87` without its `Fast` and
+`Ref` implementation namespaces, `X86Float.C.LongDouble`, or defined in
+`X86Float/Consumer/X87.lean`. -/
+def inScope (env : Environment) (n : Name) : Bool :=
+  ((`X86Float.X87).isPrefixOf n && !(`X86Float.X87.Fast).isPrefixOf n &&
+    !(`X86Float.X87.Ref).isPrefixOf n) ||
+  (`X86Float.C.LongDouble).isPrefixOf n || moduleOf env n == `X86Float.Consumer.X87
+
+/-- The entry points: every public, non-internal `def` or `opaque` in scope
+with compiled code or a `@[csimp]` hook, less `specOnly`. -/
+def entryPoints (env : Environment) (extra : List Name := []) : Array Name := Id.run do
+  let csimp := (Compiler.CSimp.ext.getState env).map
+  let mut es : Array Name := #[]
+  for (n, ci) in env.constants.toList do
+    unless inScope env n || extra.contains n do continue
+    unless ci matches .defnInfo _ || ci matches .opaqueInfo _ do continue
+    if n.isInternal || isPrivateName n || specOnly.contains n then continue
+    unless (IR.findEnvDecl env n).isSome || csimp.contains n do continue
+    es := es.push n
+  return es.qsort (·.toString < ·.toString)
+
+/-- The probe modules and the one module each imports. -/
+def probes : List (Name × Name) :=
+  [(`X87ProbeFull, `X86Float), (`X87ProbeSpec, `X86Float.X87.Spec),
+   (`X87ProbeArith, `X86Float.X87.Arith), (`X87ProbeEnv, `X86Float.X87.Env),
+   (`X87ProbeLongDouble, `X86Float.C.LongDouble),
+   (`X87ProbePermitted, `X86Float.C.LongDouble.Permitted),
+   (`X87ProbeConsumer, `X86Float.Consumer.X87), (`X87ProbePolicy, `X86Float.X87.Policy),
+   (`X87ProbeLiteral, `X86Float.X87.Literal), (`X87ProbePrint, `X86Float.X87.Print),
+   (`X87ProbeTheory, `X86Float.X87.Theory), (`X87ProbeTheoryArith, `X86Float.X87.TheoryArith)]
+
+def probeModule (p : Name) : Name := `X86FloatTest ++ p
+
+/-- The modules that hold definitions without their hooks: the definitions
+of `X87/Spec/Basic.lean` and `X87/Arith/Basic.lean`, and the reference and
+fast implementation modules below the hook modules.  Every other module of
+the library that imports an entry point's module also imports its hook. -/
+def defsModules : List Name :=
+  [`X86Float.X87.Spec.Basic, `X86Float.X87.Arith.Basic, `X86Float.X87.Ref,
+   `X86Float.X87.FastBasic, `X86Float.X87.FastRound, `X86Float.X87.FastConv, `X86Float.X87.FastOfInt,
+   `X86Float.X87.FastStore, `X86Float.X87.FastInt, `X86Float.X87.FastAdd, `X86Float.X87.FastMul,
+   `X86Float.X87.FastDiv, `X86Float.X87.FastSqrt, `X86Float.X87.FastArith, `X86Float.X87.FastFma,
+   `X86Float.X87.FastCmp, `X86Float.X87.CsimpArith]
+
+/-- The modules imported by `m`, transitively, with `m`. -/
+def importClosure (env : Environment) (m : Name) : NameSet := Id.run do
+  let mut seen : NameSet := {}
+  let mut todo := [m]
+  while !todo.isEmpty do
+    let n := todo.head!
+    todo := todo.tail!
+    if seen.contains n then continue
+    seen := seen.insert n
+    let some i := env.getModuleIdx? n | continue
+    for imp in env.header.moduleData[i.toNat]!.imports do todo := imp.module :: todo
+  return seen
+
+/-! ## Routes -/
+
+/-- The exact first `@[csimp]` target of each hooked entry point. -/
+def hooked : List (Name × Name) :=
+  (["add", "arith", "arithInt", "arithM32", "arithM64", "arithReg", "cmpPred", "cmpPredWith",
+    "compare", "div", "fcom", "fcomM32", "fcomM64", "fcomi", "fma", "fsqrt", "ftst", "fucom",
+    "fucomi", "mul", "sqrt", "sub", "cls", "fabs", "fchs", "fild", "fist", "fisttp", "fld32",
+    "fld64", "fst32", "fst64", "fxam", "fxamClass", "ofInt", "ofInt128", "ofInt64", "ofUInt128",
+    "ofUInt64", "toInt128?", "toInt16?", "toInt32?", "toInt64?", "toUInt128?", "toUInt16?",
+    "toUInt32?", "toUInt64?"].map fun o => (x o, k o)) ++
+  (["add", "sub", "mul", "div", "sqrt", "fma", "toFloat", "toDouble", "toInt32AnnexF",
+    "toInt64AnnexF", "toUInt32AnnexF", "toUInt64AnnexF", "fmin", "fmax"].map fun o =>
+    (ld o, ld (o ++ "Fast")))
+
+def arithFb : List Name := [k "rndSlow", k "arithRef"]
+def sqrtFb : List Name := [k "sqrtRef"]
+def fmaFb : List Name := [k "rndSlow", k "fmaSlow"]
+def cmpFb : List Name := [x "compare"]
+def m32Fb : List Name := [x "mem32"]
+def m64Fb : List Name := [x "mem64"]
+def intFb : List Name := [x "memInt", x "Ref.ofInt"]
+def arithK : List Name := [k "addW", k "mulW", k "divW"]
+
+/-- Each entry point with a kernel or a fallback: the kernels its compiled
+code must reach and the fallbacks it may reach.  Any other entry point must
+reach no rational node at all. -/
+def routes : List (Name × List Name × List Name) :=
+  ([("add", [k "addW"]), ("sub", [k "addW"]), ("mul", [k "mulW"]), ("div", [k "divW"]),
+    ("arith", arithK), ("arithReg", arithK), ("arithEnv", arithK), ("arithRegEnv", arithK)].map
+    fun (o, ks) => (x o, ks, arithFb)) ++
+  ([("arithM32", m32Fb), ("arithM64", m64Fb), ("arithInt", intFb), ("arithM32Env", m32Fb),
+    ("arithM64Env", m64Fb), ("arithIntEnv", intFb)].map fun (o, fb) => (x o, arithK, arithFb ++ fb)) ++
+  (["sqrt", "fsqrt", "fsqrtEnv"].map fun o => (x o, [k "sqrtW"], sqrtFb)) ++
+  (["fma", "fmaEnv"].map fun o => (x o, [k "fmaW"], fmaFb)) ++
+  (["compare", "fcom", "fucom", "fcomi", "fucomi", "cmpPredWith", "cmpPred", "fcomEnv", "fucomEnv",
+    "fcomiEnv", "fucomiEnv"].map fun o => (x o, [k "cmpW"], cmpFb)) ++
+  ([("fcomM32", m32Fb), ("fcomM64", m64Fb), ("fcomM32Env", m32Fb), ("fcomM64Env", m64Fb)].map
+    fun (o, fb) => (x o, [k "cmpW"], cmpFb ++ [x (o.replace "Env" "")] ++ fb)) ++
+  (["ftst", "ftstEnv"].map fun o => (x o, [], [x "ftst"])) ++
+  (["fild", "ofInt", "fildEnv"].map fun o => (x o, [k "ofIntBig"], [k "rndSlow", x "Ref.ofInt"])) ++
+  (["ofInt128", "ofUInt128"].map fun o => (x o, [k "ofIntBig"], [k "rndSlow"])) ++
+  ([("fist", [x "Ref.fist"]), ("fisttp", [x "Ref.fist"]), ("fistEnv", [x "Ref.fist"]),
+    ("fisttpEnv", [x "Ref.fist"])].map fun (o, fb) => (x o, [], fb)) ++
+  ([("add", [k "addW"], arithFb), ("sub", [k "addW"], arithFb), ("mul", [k "mulW"], arithFb),
+    ("div", [k "divW"], arithFb), ("sqrt", [k "sqrtW"], sqrtFb), ("fma", [k "fmaW"], fmaFb),
+    ("addFast", [k "addW"], arithFb), ("subFast", [k "addW"], arithFb),
+    ("mulFast", [k "mulW"], arithFb), ("divFast", [k "divW"], arithFb),
+    ("sqrtFast", [k "sqrtW"], sqrtFb), ("fmaFast", [k "fmaW"], fmaFb),
+    ("ofInt128", [k "ofIntBig"], [k "rndSlow"]), ("ofUInt128", [k "ofIntBig"], [k "rndSlow"]),
+    ("toUInt32AnnexF", [ld "toUIntAnnexFFin"], []), ("toUInt64AnnexF", [ld "toUIntAnnexFFin"], []),
+    ("fmin", [`IEEEFloat.Fast.cmpKeyB], []), ("fmax", [`IEEEFloat.Fast.cmpKeyB], []),
+    ("ofUInt64", [k "addW"], arithFb ++ m32Fb)] ++
+   (["eq", "ne", "lt", "le", "gt", "ge"].map fun o => (o, [k "cmpW"], cmpFb))).map
+    (fun (o, ks, fb) => (ld o, ks, fb)) ++
+  [(cn "u64ToF80With", [k "addW"], arithFb ++ m32Fb),
+   (cn "f80ToU64Seq", [k "addW", k "cmpW"], arithFb ++ cmpFb),
+   (cn "f80ToU64With", [k "addW", k "cmpW"], arithFb ++ cmpFb),
+   (cn "fistTruncEnv", [], [x "Ref.fist"])]
+
+def routeOf (e : Name) : List Name × List Name :=
+  match routes.find? (·.1 == e) with
+  | some (_, ks, fb) => (ks, fb)
+  | none => ([], [])
+
+/-- Each kernel and its allowed fallbacks, walked on its own. -/
+def kernels : List (Name × List Name) :=
+  [(k "addW", [k "rndSlow"]), (k "mulW", [k "rndSlow"]), (k "divW", [k "rndSlow"]),
+   (k "sqrtW", []), (k "fmaW", [k "rndSlow"]), (k "cmpW", []), (k "ofIntBig", [k "rndSlow"])]
+
+/-! ## Rational nodes -/
+
+/-- The specification functions of `X87/Spec/Basic.lean` and
+`X87/Arith/Basic.lean` that compute values (not the bit-level helpers
+`ofCanon`, `reg`, `markDE`, `unsupportedResult`, `cmpOutcome`), and the
+spec-only definitions. -/
 def specFns : List Name :=
-  ["roundedUp", "roundedUpInt", "fldFrom", "fld32", "fld64", "fstTo", "fst32", "fst64", "ofInt",
-   "fild", "fist", "fisttp", "widenMem", "mem32", "mem64", "memInt", "arith2", "add", "sub", "mul",
+  ["fld32", "fld64", "fst32", "fst64", "ofInt", "fild", "fist", "fisttp", "add", "sub", "mul",
    "div", "sqrt", "fma", "arith", "arithReg", "arithM32", "arithM64", "arithInt", "fsqrt",
    "compare", "fcom", "fcomM32", "fcomM64", "fucom", "ftst", "fcomi", "fucomi", "cmpPredWith",
-   "cmpPred"].map x
+   "cmpPred"].map x ++ specOnly ++ [`X86Float.C.toUIntAnnexF, `IEEEFloat.C.fmin, `IEEEFloat.C.fmax]
 
 /-- `n` is a specification function or one of its compiled auxiliaries. -/
 def specOf : Name → Bool
   | .anonymous => false
-  | n@(.str p _) => specFns.contains n || specOf p
+  -- a compiled closed term is walked: its code is checked, not its name
+  | n@(.str p s) => !s.startsWith "_closed" && (specFns.contains n || specOf p)
   | n@(.num p _) => specFns.contains n || specOf p
 
 /-- Integer code under the rational prefixes, walked like any other
@@ -120,80 +197,10 @@ def integerDecls : List Name := [`X86Float.Spec.intIndefinite, x "Ref.fxamOf"]
 
 def isRational (n : Name) : Bool :=
   !integerDecls.contains n && (specOf n || (`Rat).isPrefixOf n || (`IEEEFloat.Spec).isPrefixOf n ||
-    (`X86Float.Spec).isPrefixOf n || (`IEEEFloat.Ref).isPrefixOf n || (`X86Float.X87.Ref).isPrefixOf n)
+    (`X86Float.Spec).isPrefixOf n || (`IEEEFloat.Ref).isPrefixOf n || (`X86Float.Ref).isPrefixOf n ||
+    (`X86Float.X87.Ref).isPrefixOf n)
 
-def arithFb : List Name := [k "rndSlow", k "arithRef"]
-
-/-- Each operation, the kernel it must reach, and its allowed fallbacks. -/
-def roots : List (String × Name × List Name) :=
-  [("add", k "addW", arithFb), ("sub", k "addW", arithFb), ("mul", k "mulW", arithFb),
-   ("div", k "divW", arithFb), ("sqrt", k "sqrtW", [k "sqrtRef"]),
-   ("fma", k "fmaW", [k "rndSlow", k "fmaSlow"]), ("fsqrt", k "sqrtW", [k "sqrtRef"])] ++
-  (["arith", "arithReg"].flatMap fun o =>
-    [(o, k "addW", arithFb), (o, k "mulW", arithFb), (o, k "divW", arithFb)]) ++
-  ([("arithM32", [x "mem32", x "Ref.fld32"]), ("arithM64", [x "mem64", x "Ref.fld64"]),
-    ("arithInt", [x "memInt", x "Ref.ofInt"])].flatMap fun (o, fb) =>
-    [(o, k "addW", arithFb ++ fb), (o, k "mulW", arithFb ++ fb), (o, k "divW", arithFb ++ fb)]) ++
-  (["compare", "fcom", "fucom", "fcomi", "fucomi", "cmpPredWith", "cmpPred"].map fun o =>
-    (o, k "cmpW", [x "compare"])) ++
-  [("fcomM32", k "cmpW", [x "compare", x "fcomM32", x "mem32", x "Ref.fld32"]),
-   ("fcomM64", k "cmpW", [x "compare", x "fcomM64", x "mem64", x "Ref.fld64"]),
-   -- `ftst` of a normal is decided by its sign alone: no kernel, the hook only
-   ("ftst", .anonymous, [x "ftst"])]
-
-def m32Fb : List Name := [x "mem32", x "Ref.fld32"]
-def m64Fb : List Name := [x "mem64", x "Ref.fld64"]
-def intFb : List Name := [x "memInt", x "Ref.ofInt"]
-
-/-- Entry points without a hook, walked from their own compiled code: the
-environment wrappers (`X86Float.X87.…Env`) and the `C.LongDouble` entries
-written over the instructions; each with the kernel it must reach (none
-for the conversions and bit operations) and its allowed fallbacks. -/
-def direct : List (Name × Name × List Name) :=
-  [(x "fld32Env", .anonymous, [x "Ref.fld32"]), (x "fld64Env", .anonymous, [x "Ref.fld64"]),
-   (x "fst32Env", .anonymous, [x "Ref.fstTo"]), (x "fst64Env", .anonymous, [x "Ref.fstTo"]),
-   (x "fildEnv", .anonymous, [x "Ref.ofInt"]), (x "fistEnv", .anonymous, [x "Ref.fist"]),
-   (x "fisttpEnv", .anonymous, [x "Ref.fist"]),
-   (x "fchsEnv", .anonymous, []), (x "fabsEnv", .anonymous, []), (x "fxamEnv", .anonymous, []),
-   (x "fsqrtEnv", k "sqrtW", [k "sqrtRef"]), (x "fmaEnv", k "fmaW", [k "rndSlow", k "fmaSlow"]),
-   (x "fcomEnv", k "cmpW", [x "compare"]), (x "fucomEnv", k "cmpW", [x "compare"]),
-   (x "fcomiEnv", k "cmpW", [x "compare"]), (x "fucomiEnv", k "cmpW", [x "compare"]),
-   (x "fcomM32Env", k "cmpW", [x "compare", x "fcomM32"] ++ m32Fb),
-   (x "fcomM64Env", k "cmpW", [x "compare", x "fcomM64"] ++ m64Fb),
-   (x "ftstEnv", .anonymous, [x "ftst"])] ++
-  ([("arithEnv", []), ("arithRegEnv", []), ("arithM32Env", m32Fb), ("arithM64Env", m64Fb),
-    ("arithIntEnv", intFb)].flatMap fun (o, fb) =>
-    [k "addW", k "mulW", k "divW"].map fun kern => (x o, kern, arithFb ++ fb)) ++
-  (["eq", "ne", "lt", "le", "gt", "ge"].map fun o => (ld o, k "cmpW", [x "compare"])) ++
-  [(ld "ofFloat", .anonymous, [x "Ref.fld32"]), (ld "ofDouble", .anonymous, [x "Ref.fld64"]),
-   (ld "ofInt32", .anonymous, [x "Ref.ofInt"]), (ld "ofInt64", .anonymous, [x "Ref.ofInt"]),
-   (ld "ofUInt32", .anonymous, [x "Ref.ofInt"]),
-   (ld "ofUInt64", k "addW", [x "Ref.ofInt"] ++ arithFb ++ m32Fb),
-   (ld "ofInt128", .anonymous, [x "Ref.ofInt"]), (ld "ofUInt128", .anonymous, [x "Ref.ofInt"])] ++
-  (["toInt32?", "toInt64?", "toUInt32?", "toUInt64?", "toInt128?", "toUInt128?", "neg", "fabs",
-    "copysign", "signbit", "fpclassify", "isnan", "isinf", "isfinite"].map fun o =>
-    (ld o, .anonymous, []))
-
-/-- The `C.LongDouble` entries written over the specification: each must be
-hooked to the named target, which is walked as the operations are. -/
-def ldHooked : List (String × String × Name × List Name) :=
-  [("add", "addFast", k "addW", arithFb), ("sub", "subFast", k "addW", arithFb),
-   ("mul", "mulFast", k "mulW", arithFb), ("div", "divFast", k "divW", arithFb),
-   ("sqrt", "sqrtFast", k "sqrtW", [k "sqrtRef"]),
-   ("fma", "fmaFast", k "fmaW", [k "rndSlow", k "fmaSlow"]),
-   ("toFloat", "toFloatFast", .anonymous, [x "Ref.fstTo"]),
-   ("toDouble", "toDoubleFast", .anonymous, [x "Ref.fstTo"]),
-   ("toInt32AnnexF", "toInt32AnnexFFast", .anonymous, [x "Ref.fist"]),
-   ("toInt64AnnexF", "toInt64AnnexFFast", .anonymous, [x "Ref.fist"]),
-   ("toUInt32AnnexF", "toUInt32AnnexFFast", ld "toUIntAnnexFFin", []),
-   ("toUInt64AnnexF", "toUInt64AnnexFFast", ld "toUIntAnnexFFin", []),
-   ("fmin", "fminFast", `IEEEFloat.Fast.cmpKeyB, []),
-   ("fmax", "fmaxFast", `IEEEFloat.Fast.cmpKeyB, [])]
-
-/-- Each kernel and its allowed fallbacks. -/
-def kernels : List (Name × List Name) :=
-  [(k "addW", [k "rndSlow"]), (k "mulW", [k "rndSlow"]), (k "divW", [k "rndSlow"]),
-   (k "sqrtW", []), (k "fmaW", [k "rndSlow"]), (k "cmpW", [])]
+/-! ## The walk -/
 
 structure Walk where
   /-- Every declaration reached. -/
@@ -224,56 +231,140 @@ def walk (env : Environment) (c : Name) (allowed : List Name) : Walk := Id.run d
       else todo := (callee, n :: path) :: todo
   return w
 
-/-- Report a walk's violations and stale fallbacks; the number of problems. -/
-def report (what : Name) (w : Walk) (allowed : List Name) : IO Nat := do
+def reaches (w : Walk) (kern : Name) : Bool :=
+  w.seen.contains kern || w.seen.contains (kern ++ `_redArg)
+
+/-- Report a walk's violations and missing kernels; the number of problems. -/
+def report (what : Name) (w : Walk) (kerns : List Name) : IO Nat := do
   let mut bad := 0
   for (r, path) in w.rational do
     bad := bad + 1
     IO.println s!"{what} reaches {r} outside its fallbacks: {(r :: path).reverse}"
-  for f in allowed do
-    if !w.fallbacks.contains f then
-      bad := bad + 1; IO.println s!"{what}: listed fallback {f} is not reached (stale entry)"
+  for kern in kerns do
+    if !reaches w kern then
+      bad := bad + 1; IO.println s!"compiled {what} does not reach the kernel {kern}"
   return bad
 
-unsafe def main : IO UInt32 := do
+/-! ## Probe generation -/
+
+def probeSource (env : Environment) (p imp : Name) (es : Array Name) : String := Id.run do
+  let mut s := s!"/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+module
+
+public import {imp}
+
+/-!
+# Compiled callers of the x87 entry points under `import {imp}`
+
+A downstream `module` that imports only `{imp}` and calls every x87 entry
+point it provides, one definition per entry point.  Written by
+`lake env lean --run tests/lean/X86FloatTest/X87ArithCsimpCheck.lean --gen`;
+`X87ArithCsimpCheck.lean` walks the compiled code of each definition.  Test
+code only.
+-/
+
+public section
+
+namespace X86FloatTest.{p}
+
+"
+  let cl := importClosure env imp
+  for e in es do
+    if cl.contains (moduleOf env e) then
+      s := s ++ s!"def «p_{"_".intercalate (e.components.map toString)}» := @{e}\n"
+  return s ++ s!"\nend X86FloatTest.{p}\n"
+
+/-! ## The check -/
+
+unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  let env ← importModules #[{ module := `X86Float }] {} (loadExts := true) (level := .private)
+  if args.head? == some "--gen" then
+    let env ← importModules (probes.toArray.map ({ module := ·.2 })) {} (loadExts := true)
+      (level := .private)
+    let es := entryPoints env
+    for (p, imp) in probes do
+      IO.FS.writeFile s!"tests/lean/X86FloatTest/{p}.lean" (probeSource env p imp es)
+    IO.println s!"wrote {probes.length} probe modules for {es.size} entry points"
+    return 0
+  -- `--probe M` adds a probe module (the bite tests)
+  let extraProbes := match args with
+    | ["--probe", m] => [m.toName]
+    | _ => []
+  let env ← importModules ((`X86Float :: (probes.map (probeModule ·.1)) ++ extraProbes).toArray.map
+    ({ module := · })) {} (loadExts := true) (level := .private)
   let csimp := (Compiler.CSimp.ext.getState env).map
   let mut bad := 0
-  let mut integerSeen : NameSet := {}
-  let hooked := (roots.map fun (o, kern, allowed) =>
-      (`X86Float.X87 ++ o.toName, `X86Float.X87.Fast ++ o.toName, kern, allowed)) ++
-    ldHooked.map fun (o, t, kern, allowed) => (ld o, ld t, kern, allowed)
-  for (c, t, kern, allowed) in hooked do
+  let es := entryPoints env
+  -- the exact first hook target of each hooked entry under `import X86Float`
+  for (c, t) in hooked do
     match csimp.find? c with
     | some e =>
       if e.toDeclName != t then
-        bad := bad + 1; IO.println s!"{c}: hook target {e.toDeclName}, expected {t}"; continue
-    | none => bad := bad + 1; IO.println s!"{c}: no @[csimp] hook"; continue
-    if (IR.findEnvDecl env t).isNone then
-      bad := bad + 1; IO.println s!"{c}: hook target {t} has no IR declaration"; continue
-    let w := walk env t allowed
-    integerSeen := integerDecls.foldl (fun a n => if w.seen.contains n then a.insert n else a) integerSeen
-    if !kern.isAnonymous && !w.seen.contains kern then
-      bad := bad + 1; IO.println s!"compiled {c} does not reach the kernel {kern}"
-    bad := bad + (← report t w allowed)
-  for (c, kern, allowed) in direct do
-    if (IR.findEnvDecl env c).isNone then
-      bad := bad + 1; IO.println s!"{c} has no IR declaration"; continue
-    let w := walk env c allowed
-    integerSeen := integerDecls.foldl (fun a n => if w.seen.contains n then a.insert n else a) integerSeen
-    if !kern.isAnonymous && !w.seen.contains kern then
-      bad := bad + 1; IO.println s!"compiled {c} does not reach the kernel {kern}"
-    bad := bad + (← report c w allowed)
+        bad := bad + 1; IO.println s!"{c}: hook target {e.toDeclName}, expected {t}"
+    | none => bad := bad + 1; IO.println s!"{c}: no @[csimp] hook"
+  for e in es do
+    if csimp.contains e && !hooked.any (·.1 == e) then
+      bad := bad + 1; IO.println s!"{e}: hooked entry point missing from `hooked`"
+  for (e, _) in routes do
+    if !es.contains e then
+      bad := bad + 1; IO.println s!"{e}: routed name is not an entry point (stale entry)"
+  -- every library module that imports an entry point's module imports its hook
+  let mods := env.header.moduleNames.filter fun m =>
+    (`X86Float).isPrefixOf m && !defsModules.contains m
+  for m in mods do
+    let cl := importClosure env m
+    for e in es do
+      let some h := csimp.find? e | continue
+      if cl.contains (moduleOf env e) && !cl.contains (moduleOf env h.thmName) then
+        bad := bad + 1
+        IO.println s!"{m} imports {e} without its hook {h.thmName} (module {moduleOf env h.thmName})"
+  -- the probes' compiled callers
+  let mut integerSeen : NameSet := {}
+  let mut reached : Std.HashMap Name NameSet := {}
+  let mut calls := 0
+  let allProbes := probes.map (probeModule ·.1) ++ extraProbes
+  for pm in allProbes do
+    let closure := importClosure env pm
+    let mut called : NameSet := {}
+    for (n, ci) in env.constants.toList do
+      unless moduleOf env n == pm do continue
+      let .defnInfo d := ci | continue
+      if n.isInternal then continue
+      let some e := (d.value.getUsedConstants.filter es.contains)[0]? | continue
+      called := called.insert e
+      if (IR.findEnvDecl env n).isNone then
+        bad := bad + 1; IO.println s!"{n} has no compiled code"; continue
+      calls := calls + 1
+      let (kerns, allowed) := routeOf e
+      let w := walk env n allowed
+      reached := reached.insert e (w.fallbacks.foldl (·.insert ·) (reached.getD e {}))
+      integerSeen := integerDecls.foldl (fun a i => if w.seen.contains i then a.insert i else a) integerSeen
+      bad := bad + (← report n w kerns)
+    for e in es do
+      if closure.contains (moduleOf env e) && !called.contains e then
+        bad := bad + 1
+        IO.println s!"{pm} does not call the entry point {e} (regenerate the probes with --gen)"
+  -- every listed fallback is reached
+  for (e, _, fb) in routes do
+    for f in fb do
+      if !(reached.getD e {}).contains f then
+        bad := bad + 1; IO.println s!"{e}: listed fallback {f} is not reached (stale entry)"
   for n in integerDecls do
     if !integerSeen.contains n then
       bad := bad + 1; IO.println s!"integer declaration {n} is not reached (stale entry)"
   for (kern, allowed) in kernels do
     if (IR.findEnvDecl env kern).isNone then
       bad := bad + 1; IO.println s!"kernel {kern} has no IR declaration"; continue
-    bad := bad + (← report kern (walk env kern allowed) allowed)
-  let total := hooked.length + direct.length + kernels.length
-  IO.println s!"x87 arithmetic and comparisons compiled through the fast kernels, \
-    rational code only through the listed fallbacks: {bad} problems in {total} roots"
+    let w := walk env kern allowed
+    bad := bad + (← report kern w [])
+    for f in allowed do
+      if !w.fallbacks.contains f then
+        bad := bad + 1; IO.println s!"{kern}: listed fallback {f} is not reached (stale entry)"
+  IO.println s!"x87: {es.size} entry points, {calls} compiled probe calls under \
+    {allProbes.length} imports, {mods.size} modules with their hooks and {kernels.length} kernels \
+    walked, rational code only through the listed fallbacks: {bad} problems"
   return if bad == 0 then 0 else 1

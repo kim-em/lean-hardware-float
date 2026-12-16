@@ -12,17 +12,16 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# Fast x87 loads: `fld m32fp`, `fld m64fp`, `fild` and the integer conversions
+# Fast x87 loads: `fld m32fp` and `fld m64fp`
 
-Every finite binary32 and binary64 value and every integer of magnitude
-below `2^64` is a normal x87 value, so these conversions are exact: the
-significand is shifted to put its leading one at bit 63 (one leading-zero
-count, `log2U`), and the biased exponent is `⌊log₂ |x|⌋ + 16383`
-(`roundBitsP_exact`).  The loads take the fast path for finite sources
-(the denormal-operand flag for a subnormal one) and the reference for
-infinities and NaNs; the integer conversions take it for magnitudes below
-`2^64` and the reference otherwise.  Each is proved equal to its reference
-on every input.
+Every finite binary32 and binary64 value is a normal x87 value, so these
+loads are exact: the significand is shifted to put its leading one at bit
+63 (one leading-zero count, `log2U`), and the biased exponent is
+`⌊log₂ |x|⌋ + 16383` (`roundBitsP_exact`).  The loads take the fast path
+for finite sources (the denormal-operand flag for a subnormal one) and
+`fldMax` for infinities and NaNs (the infinity, or `NaN.convert`).  Each is
+proved equal to its reference on every input.  The integer conversions are
+in `X87/FastOfInt.lean`.
 -/
 
 namespace X86Float
@@ -245,19 +244,40 @@ theorem fldFin_eq {src : Format} (hs : Good src) (a : Bits src)
         rw [← hS, hsig] at h0; unfold Value.sig at h0; split at h0 <;> lia
       exact this), beq_zero, bexpU_toNat hs]
 
-/-- `fld m32fp`: the fast path for finite sources, the reference otherwise. -/
+/-- The load of an infinity or a NaN source (all-ones biased exponent): the
+x87 infinity of its sign, or the NaN conversion of `NaN.convert`. -/
+def fldMax (src : Format) (a : Bits src) : F80 × Status :=
+  if a.frac = 0 then (ofCanon (encode (Value.inf a.sign)), {})
+  else
+    let r := NaN.convert src fmt a
+    (ofCanon r.1, { flags := r.2 })
+
+theorem Ref.fldFrom_max (src : Format) (a : Bits src) (h : a.bexp = src.maxBExp) :
+    Ref.fldFrom src a = fldMax src a := by
+  unfold Ref.fldFrom IEEEFloat.Ref.convert fldMax
+  rw [show x87Policy.convertHook .nearestEven src fmt a = none from rfl]
+  simp only
+  rw [unpack1_keep x87Policy _ a (Or.inl rfl), decode_eq_decodeFields]
+  unfold decodeFields
+  rw [ite_eq_left h]
+  by_cases h0 : a.frac = 0
+  · simp only [h0, ite_true]
+  · simp only [h0, ite_false]
+    rfl
+
+/-- `fld m32fp`: the fast path for finite sources, `fldMax` otherwise. -/
 @[inline] def fld32 (a : BitVec 32) : F80 × Status :=
   let ua := u64Of a.toNat
   if bexpU (Consts.of Format.binary32) ua != (Consts.of Format.binary32).maxBE then
     fldFin (Consts.of Format.binary32) ua
-  else Ref.fld32 a
+  else fldMax Format.binary32 a
 
-/-- `fld m64fp`: the fast path for finite sources, the reference otherwise. -/
+/-- `fld m64fp`: the fast path for finite sources, `fldMax` otherwise. -/
 @[inline] def fld64 (a : BitVec 64) : F80 × Status :=
   let ua := u64Of a.toNat
   if bexpU (Consts.of Format.binary64) ua != (Consts.of Format.binary64).maxBE then
     fldFin (Consts.of Format.binary64) ua
-  else Ref.fld64 a
+  else fldMax Format.binary64 a
 
 theorem fld32_eq (a : BitVec 32) : fld32 a = Ref.fld32 a := by
   unfold fld32
@@ -265,7 +285,11 @@ theorem fld32_eq (a : BitVec 32) : fld32 a = Ref.fld32 a := by
   dsimp only
   split
   · exact fldFin_eq (src := Format.binary32) good_binary32 a (by assumption)
-  · rfl
+  · rename_i h
+    have h' : (Bits.bexp (f := Format.binary32) a != Format.binary32.maxBExp) = false :=
+      (maxBE_eq (f := Format.binary32) good_binary32 a).symm.trans (Bool.eq_false_of_ne_true h)
+    exact (Ref.fldFrom_max Format.binary32 (show Bits Format.binary32 from a)
+      (by simpa using h')).symm
 
 theorem fld64_eq (a : BitVec 64) : fld64 a = Ref.fld64 a := by
   unfold fld64
@@ -273,77 +297,11 @@ theorem fld64_eq (a : BitVec 64) : fld64 a = Ref.fld64 a := by
   dsimp only
   split
   · exact fldFin_eq (src := Format.binary64) good_binary64 a (by assumption)
-  · rfl
-
-/-! ## From integers -/
-
-/-- The x87 encoding of `(-1)^neg · mag`, exact. -/
-@[inline] def ofMag (neg : Bool) (mag : UInt64) : F80 :=
-  if mag == 0 then mk 0 0 else ofSigExp neg mag 0
-
-/-- Integer to x87 in mode `rm`: exact, raising nothing, for magnitudes below
-`2^64`; the reference otherwise. -/
-@[inline] def ofInt (rm : RoundingMode) (n : Int) : F80 × Status :=
-  if n.natAbs < 2 ^ 64 then (ofMag (decide (n < 0)) n.natAbs.toUInt64, {}) else Ref.ofInt rm n
-
-theorem ofInt_eq (rm : RoundingMode) (n : Int) : ofInt rm n = Ref.ofInt rm n := by
-  unfold ofInt
-  split
   · rename_i h
-    unfold Ref.ofInt IEEEFloat.Ref.ofInt finiteIntP
-    by_cases h0 : n = 0
-    · subst h0
-      simp only [ite_true]
-      have : ofMag (decide ((0 : Int) < 0)) (Int.natAbs 0).toUInt64 = mk 0 0 := rfl
-      rw [this, show (mk 0 0 : F80) = mk (if false then 0x8000 else 0) 0 from rfl, zero_eq]
-      rfl
-    · rw [ite_eq_right h0]
-      have hm := toNat_toUInt64_of_lt h
-      have hpos : 0 < n.natAbs.toUInt64.toNat := by rw [hm]; lia
-      have hL : Nat.log2 n.natAbs.toUInt64.toNat < 64 :=
-        (Nat.log2_lt (by lia)).2 n.natAbs.toUInt64.toNat_lt
-      have hr := roundBitsP_exact x87Policy rfl rfl rfl rm (decide (n < 0)) _ 0 hpos
-        (by lia) (by lia) (by lia)
-      rw [hm] at hr
-      rw [hr]
-      unfold ofMag
-      rw [ite_eq_right (by rw [beq_zero]; simp; lia), ofSigExp_eq _ _ _ hpos (by lia) (by lia), hm]
-      rfl
-  · rfl
-
-/-- `fild` (any width; exact).  At 64 bits the operand is read as an
-`Int64`, which avoids the `2^64` of `BitVec.toInt`. -/
-@[inline] def fild (w : Nat) (n : BitVec w) : F80 × Status :=
-  if h : w = 64 then ofInt .nearestEven (Int64.ofBitVec (h ▸ n)).toInt
-  else ofInt .nearestEven n.toInt
-
-theorem fild_eq (w : Nat) (n : BitVec w) : fild w n = Ref.fild w n := by
-  unfold fild Ref.fild
-  split
-  · rename_i h
-    subst h
-    rw [Int64.toInt_ofBitVec, ofInt_eq]
-  · rw [ofInt_eq]
-
-@[inline] def ofInt64 (n : Int64) : F80 := (ofInt .nearestEven n.toInt).1
-@[inline] def ofUInt64 (n : UInt64) : F80 := ofMag false n
-@[inline] def ofInt128 (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofInt rm n.toInt
-@[inline] def ofUInt128 (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofInt rm n.toNat
-
-theorem ofInt64_eq (n : Int64) : ofInt64 n = Ref.ofInt64 n := by
-  unfold ofInt64 Ref.ofInt64; rw [ofInt_eq]
-theorem ofUInt64_eq (n : UInt64) : ofUInt64 n = Ref.ofUInt64 n := by
-  unfold Ref.ofUInt64
-  rw [← ofInt_eq]
-  unfold ofInt ofUInt64
-  rw [ite_eq_left (by simpa using n.toNat_lt)]
-  simp only [Int.natAbs_natCast, show decide ((n.toNat : Int) < 0) = false by simp]
-  congr
-  simp [Nat.toUInt64]
-theorem ofInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofInt128 rm n = Ref.ofInt128 rm n :=
-  ofInt_eq rm _
-theorem ofUInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofUInt128 rm n = Ref.ofUInt128 rm n :=
-  ofInt_eq rm _
+    have h' : (Bits.bexp (f := Format.binary64) a != Format.binary64.maxBExp) = false :=
+      (maxBE_eq (f := Format.binary64) good_binary64 a).symm.trans (Bool.eq_false_of_ne_true h)
+    exact (Ref.fldFrom_max Format.binary64 (show Bits Format.binary64 from a)
+      (by simpa using h')).symm
 
 end Fast
 end X87

@@ -325,15 +325,48 @@ theorem fistFin_eq (rm : RoundingMode) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) 
     · rw [ite_eq_right hin, ite_eq_right (fun h => hin ((hrg _ h1).1 h))]
       rfl
 
-/-- `fist`/`fistp` on the words, for `1 ≤ w ≤ 64`; the reference otherwise
-and for the all-ones biased exponent. -/
+/-- The reference conversion of an infinity or a NaN is `none` (stated for
+every format, where the kernel need not evaluate the decoding). -/
+theorem toIntRoundI?_of_decode {f : Format} (rm : RoundingMode) (lo hi : Int) (b : Bits f)
+    (v : Value f) (hv : decode b = v) (hnf : v.isFinite = false) :
+    toIntRoundI? f rm lo hi b = none := by
+  unfold toIntRoundI?
+  rw [hv]
+  cases v with
+  | finite => simp [Value.isFinite] at hnf
+  | inf => rfl
+  | nan => rfl
+
+/-- The reference `fist` of an infinity or a NaN register is the integer
+indefinite with only the invalid flag. -/
+theorem Ref.fist_max (rm : RoundingMode) (w : Nat) (x : F80) (hu : ¬ unsupported x)
+    (hmx : x.dropJ.bexp = 32767) :
+    Ref.fist rm w x = (Spec.intIndefinite w, { flags := { invalid := true } }) := by
+  unfold Ref.fist
+  rw [Ref.fistX_some rm w x _ _ (operand_some x hu), opBits_max x hmx]
+  have hv := decode_dropJ x
+  rw [ite_eq_left hmx] at hv
+  have ht : IEEEFloat.Ref.toInt x87Policy fmt rm true w x.dropJ =
+      (Spec.intIndefinite w, { invalid := true }) := by
+    unfold IEEEFloat.Ref.toInt
+    rw [unpack1_keep x87Policy _ _ (Or.inl rfl)]
+    have := toIntRoundI?_of_decode (f := fmt) rm (bif true then -(2 ^ (w - 1) : Int) else 0)
+      (bif true then 2 ^ (w - 1) - 1 else 2 ^ w - 1) _ _ hv (by split <;> rfl)
+    simp only [this]
+    rfl
+  rw [ht]
+  rfl
+
+/-- `fist`/`fistp` on the words, for `1 ≤ w ≤ 64` (an unsupported encoding,
+an infinity or a NaN gives the integer indefinite); the reference for any
+other width. -/
 @[inline] def fist (rm : RoundingMode) (w : Nat) (x : F80) : BitVec w × Status :=
   if 1 ≤ w ∧ w ≤ 64 then
     let hi := hiOf x
     let lo := loOf x
     let be := beU hi
-    if be != 0 && !jU lo then (Spec.intIndefinite w, { flags := { invalid := true } })
-    else if be == 0x7FFF then Ref.fist rm w x
+    if (be != 0 && !jU lo) || be == 0x7FFF then
+      (Spec.intIndefinite w, { flags := { invalid := true } })
     else fistFin rm w (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
   else Ref.fist rm w x
 
@@ -343,14 +376,15 @@ theorem fist_eq (rm : RoundingMode) (w : Nat) (x : F80) : fist rm w x = Ref.fist
   · rename_i hw
     simp only
     by_cases hu : unsupported x
-    · rw [ite_eq_left ((unsupported_iff x).2 hu)]
+    · rw [ite_eq_left (by rw [(unsupported_iff x).2 hu]; rfl)]
       unfold Ref.fist; rw [Ref.fistX_none rm w x (operand_none x hu)]
-    rw [ite_eq_right (fun h => hu ((unsupported_iff x).1 h))]
-    split
-    · rfl
-    rename_i hmx
-    have hmx' : x.dropJ.bexp ≠ 32767 := by
-      rw [beU_beq] at hmx; simpa using hmx
+    have hu' : (beU (hiOf x) != 0 && !jU (loOf x)) = false := by
+      cases h : (beU (hiOf x) != 0 && !jU (loOf x))
+      · rfl
+      · exact absurd ((unsupported_iff x).1 h) hu
+    by_cases hmx' : x.dropJ.bexp = 32767
+    · rw [ite_eq_left (by rw [hu', beU_beq, hmx']; rfl), Ref.fist_max rm w x hu hmx']
+    rw [ite_eq_right (by rw [hu', beU_beq]; simpa using hmx')]
     unfold Ref.fist
     rw [Ref.fistX_some rm w x _ _ (operand_some x hu)]
     have hdec := decode_opBits_finite x hu hmx'
@@ -389,18 +423,6 @@ infinity, a NaN or out of range. -/
   if be != 0 && !jU lo then none
   else if be == 0x7FFF then none
   else toIntOptFin signed w (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
-
-/-- The reference conversion of an infinity or a NaN is `none` (stated for
-every format, where the kernel need not evaluate the decoding). -/
-theorem toIntRoundI?_of_decode {f : Format} (rm : RoundingMode) (lo hi : Int) (b : Bits f)
-    (v : Value f) (hv : decode b = v) (hnf : v.isFinite = false) :
-    toIntRoundI? f rm lo hi b = none := by
-  unfold toIntRoundI?
-  rw [hv]
-  cases v with
-  | finite => simp [Value.isFinite] at hnf
-  | inf => rfl
-  | nan => rfl
 
 theorem toIntOptFin_eq (signed : Bool) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (b : Bits fmt)
     (s : Bool) (be fr : Nat) (lo : UInt64) (q : Int) (hd : decode b = .finite s be fr)

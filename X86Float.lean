@@ -77,6 +77,7 @@ public import X86Float.X87.TheoryArith
 public import X86Float.X87.Ref
 public import X86Float.X87.FastBasic
 public import X86Float.X87.FastConv
+public import X86Float.X87.FastOfInt
 public import X86Float.X87.FastStore
 public import X86Float.X87.FastInt
 public import X86Float.X87.FastRound
