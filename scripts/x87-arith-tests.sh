@@ -13,7 +13,7 @@
 #   clears it.  The CPU vendor cpuid gives is printed with the result.
 #   observe: the milestone 20d hardware observations (tests/hw/x87/obs.c):
 #   builds .lake/hw/x87-obs with make (a C compiler only, no Lean) and writes
-#   the raw reports pc.txt, pcb.txt, other.txt, unmasked.txt and c1.txt to one
+#   the raw reports pc.txt, pcb.txt, other.txt, unmasked.txt, c1.txt and cwseq.txt to one
 #   directory, OUT (default tests/hw/x87/observations/<vendor>-<family>-<model>),
 #   then, if python3 is present, the analysis (scripts/x87-observe-analyze.py)
 #   to analysis.txt there.  Every report starts with the CPU line.
@@ -51,7 +51,7 @@ case "$mode" in
     tag=$($obs cpu | sed -n 's/^# cpu vendor=\([^ ]*\) family=\([^ ]*\) model=\([^ ]*\).*/\1-\2-\3/p')
     out=${OUT:-tests/hw/x87/observations/$tag}
     mkdir -p "$out"
-    for p in pc pcb other unmasked c1; do
+    for p in pc pcb other unmasked c1 cwseq; do
       nice -n 19 $obs $p > "$out/$p.txt"
       echo "wrote $out/$p.txt"
     done

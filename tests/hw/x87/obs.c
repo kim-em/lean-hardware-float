@@ -30,7 +30,7 @@
  *   cpu                      the CPU line
  *   run <op> <cw> <a> [<b>]  one stub (a: m80 as 20 hex digits or
  *                            SSSS:MMMMMMMMMMMMMMMM; b: hex in its width)
- *   pc [scale] | pcb [scale] | other | unmasked | c1
+ *   pc [scale] | pcb [scale] | other | unmasked | c1 | cwseq
  *                            the observation programs (reports on stdout);
  *                            pcb: the pc cases just below 2^-16382
  *
@@ -707,15 +707,97 @@ static int parse_hex(const char *s, uint8_t out[16]) {
   return 1;
 }
 
+
+/* ---- cwseq: fldcw after a masked flag (Env.fldcw) ----------------------- */
+
+extern void obs_cwseq_fdiv(const void *, void *, const uint16_t *, uint16_t *);
+extern void obs_cwseq_fmul(const void *, void *, const uint16_t *, uint16_t *);
+
+struct cwres { uint16_t sw[3]; int fault, at; uint16_t fcw, fsw; };
+
+static void run_cwseq(void (*fn)(const void *, void *, const uint16_t *, uint16_t *),
+                      x80 a, x80 b, const uint16_t cws[3], struct cwres *r) {
+  static uint8_t in[64] __attribute__((aligned(64)));
+  static uint8_t out[1024] __attribute__((aligned(64)));
+  static volatile uint16_t sws[4];
+  static uint16_t cwv[4];
+  memset(in, 0, sizeof in);
+  memcpy(in, &a.m, 8); memcpy(in + 8, &a.se, 2);
+  memcpy(in + 16, &b.m, 8); memcpy(in + 24, &b.se, 2);
+  memset(out, 0xee, sizeof out);
+  memcpy(cwv, cws, 6);
+  for (int i = 0; i < 4; i++) sws[i] = 0xeeee;
+  memset(r, 0, sizeof *r);
+  r->at = -1;
+  const uint8_t *img;
+  if (sigsetjmp(jb, 1) == 0) {
+    in_stub = 1;
+    fn(in, out, cwv, (uint16_t *)sws);
+    in_stub = 0;
+    img = out + 32;
+  } else {
+    static const uint16_t dflt = 0x037f;
+    __asm__ volatile("fninit; fldcw %0" : : "m"(dflt));
+    r->fault = 1; r->at = ctx_at;
+    img = ctx_img;
+  }
+  for (int i = 0; i < 3; i++) r->sw[i] = sws[i];
+  memcpy(&r->fcw, img, 2); memcpy(&r->fsw, img + 2, 2);
+}
+
+static void prog_cwseq(void) {
+  FILE *f = stdout;
+  cpu_line(f);
+  fprintf(f, "# cwseq: an operation under cw0 (all masked), then fldcw cw1, then fldcw cw2;\n"
+             "# sw0/sw1/sw2: fnstsw after each step (eeee: the step did not run); fault: SIGFPE,\n"
+             "# at: the opcode byte at the fault (d9 an fldcw, 9b the final fwait); fcw/fsw:\n"
+             "# the control and status words of the fault context, or of the image before fwait\n");
+  struct { const char *name; void (*fn)(const void *, void *, const uint16_t *, uint16_t *);
+           x80 a, b; unsigned raised; } ops[] = {
+    { "IE", obs_cwseq_fdiv, X(0, 0), X(0, 0), 0x01 },                              /* 0/0 */
+    { "DE", obs_cwseq_fmul, X(0, 0x4000000000000000ull), X(0x3fff, 0x8000000000000000ull), 0x02 },
+    { "ZE", obs_cwseq_fdiv, X(0x3fff, 0x8000000000000000ull), X(0, 0), 0x04 },     /* 1/0 */
+    { "OE", obs_cwseq_fmul, X(0x7ffe, 0x8000000000000000ull), X(0x7ffe, 0x8000000000000000ull), 0x28 },
+    { "UE", obs_cwseq_fmul, X(0x0001, 0x8000000000000000ull), X(0x0001, 0x8000000000000000ull), 0x30 },
+    { "PE", obs_cwseq_fdiv, X(0x3fff, 0x8000000000000000ull), X(0x4000, 0xc000000000000000ull), 0x20 },
+    { "none", obs_cwseq_fmul, X(0x3fff, 0x8000000000000000ull), X(0x3fff, 0x8000000000000000ull), 0x00 },
+  };
+  for (size_t k = 0; k < sizeof ops / sizeof ops[0]; k++) {
+    /* the sequences: (cw1, cw2, label) */
+    uint16_t seq[64][2]; const char *lab[64]; int n = 0;
+    for (int fl = 0; fl < 6; fl++) {
+      uint16_t u = (uint16_t)(0x037f & ~(1u << fl));
+      int set = (ops[k].raised >> fl) & 1;
+      seq[n][0] = u; seq[n][1] = 0x037f; lab[n++] = set ? "unmask-set,remask" : "unmask-clear,remask";
+      seq[n][0] = 0x037f; seq[n][1] = u; lab[n++] = set ? "masked,unmask-set" : "masked,unmask-clear";
+      seq[n][0] = u; seq[n][1] = u; lab[n++] = set ? "unmask-set,again" : "unmask-clear,again";
+    }
+    seq[n][0] = 0x0340; seq[n][1] = 0x037f; lab[n++] = "unmask-all,remask";
+    seq[n][0] = 0x037f; seq[n][1] = 0x037f; lab[n++] = "masked,masked";
+    seq[n][0] = 0x037b; seq[n][1] = 0x037f; lab[n++] = "cw037b,remask";
+    for (int i = 0; i < n; i++) {
+      uint16_t cws[3] = { 0x037f, seq[i][0], seq[i][1] };
+      struct cwres r;
+      run_cwseq(ops[k].fn, ops[k].a, ops[k].b, cws, &r);
+      fprintf(f, "[%s] cwseq %s cw0=%04x cw1=%04x cw2=%04x a=", ops[k].name, lab[i], cws[0], cws[1], cws[2]);
+      px(f, ops[k].a); fprintf(f, " b="); px(f, ops[k].b);
+      fprintf(f, " sw0=%04x sw1=%04x sw2=%04x fault=%d at=", r.sw[0], r.sw[1], r.sw[2], r.fault);
+      if (r.fault) fprintf(f, "%02x", r.at); else fprintf(f, "-");
+      fprintf(f, " fcw=%04x fsw=%04x\n", r.fcw, r.fsw);
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   install();
-  if (argc < 2) { fprintf(stderr, "usage: x87-obs cpu|run|pc|pcb|other|unmasked|c1\n"); return 2; }
+  if (argc < 2) { fprintf(stderr, "usage: x87-obs cpu|run|pc|pcb|other|unmasked|c1|cwseq\n"); return 2; }
   if (!strcmp(argv[1], "cpu")) { cpu_line(stdout); return 0; }
   if (!strcmp(argv[1], "pc")) { prog_pc(argc > 2 ? atoi(argv[2]) : 1, 0); return 0; }
   if (!strcmp(argv[1], "pcb")) { prog_pc(argc > 2 ? atoi(argv[2]) : 1, 1); return 0; }
   if (!strcmp(argv[1], "other")) { prog_other(); return 0; }
   if (!strcmp(argv[1], "unmasked")) { prog_unmasked(); return 0; }
   if (!strcmp(argv[1], "c1")) { prog_c1(); return 0; }
+  if (!strcmp(argv[1], "cwseq")) { prog_cwseq(); return 0; }
   if (!strcmp(argv[1], "run") && argc >= 5) {
     const struct stub *s = find(argv[2]);
     uint8_t cwv[16], av[16], bv[16] = {0};
@@ -729,6 +811,6 @@ int main(int argc, char **argv) {
     report(stdout, s, cw, a, bv, &r);
     return 0;
   }
-  fprintf(stderr, "usage: x87-obs cpu|run <op> <cw> <a> [<b>]|pc [scale]|pcb [scale]|other|unmasked|c1\n");
+  fprintf(stderr, "usage: x87-obs cpu|run <op> <cw> <a> [<b>]|pc [scale]|pcb [scale]|other|unmasked|c1|cwseq\n");
   return 2;
 }
