@@ -1440,7 +1440,9 @@ architecture are proved for both.
   - for the rounding instructions with exceptions masked (*The status
     word*), `C1` is 1 exactly when the result is inexact and its
     magnitude is greater than the exact value's; `fisttp`, `fld`, `fild`
-    and the comparisons clear it, and `fxam` gives the sign;
+    and the `fcom`/`fucom`/`ftst` comparisons clear it, `fcomi`,
+    `fcomip`, `fucomi` and `fucomip` leave it unchanged (decision 48),
+    and `fxam` gives the sign;
   - the environment theorems for the x87 control word (projection to the
     default, sticky flags monotone);
   - if the binary128 policy is `a64Policy` at binary128 (*binary128*),

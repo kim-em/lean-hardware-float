@@ -90,8 +90,8 @@ milestones merged).
   architectures, the x86 consumer sequences and the AArch64 consumer
   facts, and the x87 and binary128 theory of milestones 20 and 21 (for
   `fcomi`, `fcomip`, `fucomi` and `fucomip` the theorems prove `C1`
-  unchanged, following PLAN.md's comparison rules and decision 48; PLAN.md's
-  *Theory* bullet saying the comparisons clear `C1` predates that decision). The audit passes (`scripts/audit.sh`, locally at 5fb2b78). The
+  unchanged, as PLAN.md's comparison rules and *Theory* list say after
+  decision 48). The audit passes (`scripts/audit.sh`, locally at 5fb2b78). The
   end-to-end proofs are lean-verified-asm commit 5f42cf0
   (lean-verified-asm#8, closed), in the default environment only (see
   *Available*).
