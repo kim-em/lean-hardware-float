@@ -269,6 +269,13 @@ def check : IO (Nat × Nat) := do
             if IEEEFloat.Ref.toInt P fmt rm signed w a != IEEEFloat.Spec.toInt P fmt rm signed w a then
               failures := failures + 1
               IO.println s!"  FAIL Ref.toInt {pn} {repr rm} {signed} {w} {a.toNat}"
+  -- the x86 truncation reference against the generic one at x86Policy
+  for w in [3, 4, 8] do
+    for a in bits do
+      checked := checked + 1
+      if X86Float.Fast.cvttRef (f := fmt) w a != IEEEFloat.Ref.toInt x86Policy fmt .towardZero true w a then
+        failures := failures + 1
+        IO.println s!"  FAIL cvttRef as Ref.toInt {w} {a.toNat}"
   -- Ref.roundWith against roundWith
   for t in [Tininess.beforeRounding, .afterRounding] do
     for rm in modes do
