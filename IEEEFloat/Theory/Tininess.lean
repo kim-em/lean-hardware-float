@@ -31,7 +31,7 @@ theorem roundWith_eq (t : Tininess) (f : Format) (rm : RoundingMode) (q : Rat) :
       ((round f rm q).1, { (round f rm q).2 with
         underflow := (round f rm q).2.precision && !(round f rm q).2.overflow &&
           isTinyWith t f rm q }) := by
-  unfold roundWith round
+  unfold round roundWith
   split
   · rfl
   · simp only []
@@ -71,7 +71,7 @@ theorem roundBitsWith_eq (t : Tininess) (f : Format) (rm : RoundingMode) (q : Ra
       ((roundBits f rm q).1, { (roundBits f rm q).2 with
         underflow := (roundBits f rm q).2.precision && !(roundBits f rm q).2.overflow &&
           isTinyWith t f rm q }) := by
-  simp only [roundBitsWith, roundBits, roundWith_eq]
+  simp only [roundBitsWith, roundBits_def, roundWith_eq]
 
 namespace Ref
 
@@ -120,15 +120,15 @@ theorem isTinyBefore_eq (f : Format) (neg : Bool) (n d : Nat) (k : Int) (hd : 0 
       have e : -(-1 * a) = a := by grind
       simp only [Value.signRat, ite_true, this, e]
   rw [habs, log2_eq n d k hn hd]
-  have hs := Rat'.log2_spec hapos
+  have hs := floorLog2_spec hapos
   simp only [decide_eq_decide]
   constructor
   · intro h
     false_or_by_contra; rename_i hc
-    have := two_zpow_le (show f.emin ≤ Rat'.log2 ((n : Rat) / d * 2 ^ k) by lia)
+    have := two_zpow_le (show f.emin ≤ floorLog2 ((n : Rat) / d * 2 ^ k) by lia)
     grind
   · intro h
-    have := two_zpow_le (show Rat'.log2 ((n : Rat) / d * 2 ^ k) + 1 ≤ f.emin by lia)
+    have := two_zpow_le (show floorLog2 ((n : Rat) / d * 2 ^ k) + 1 ≤ f.emin by lia)
     grind
 
 theorem roundWith_eq (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat)

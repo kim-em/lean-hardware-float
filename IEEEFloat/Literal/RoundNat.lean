@@ -74,9 +74,5 @@ def roundQBits (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k : In
   let (v, fl) := roundQ f rm neg n d k
   (encode v, fl)
 
-/-- The rational `(-1)^neg · n/d · 2^k`. -/
-def ratOf (neg : Bool) (n d : Nat) (k : Int) : Rat :=
-  (if neg then -1 else 1) * ((n : Rat) / (d : Rat) * (2 : Rat) ^ k)
-
 end LitConv
 end IEEEFloat

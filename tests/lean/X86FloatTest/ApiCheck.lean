@@ -48,8 +48,8 @@ structure Case where
   api : RoundingMode → Nat → Nat → Nat → String
   ref : RoundingMode → Nat → Nat → Nat → String
 
-def showBF {w : Nat} (r : BitVec w × Flags) : String := s!"{r.1.toNat} {(X86Float.Flags.toNat r.2)}"
-def showCF (r : Spec.Cmp × Flags) : String := s!"{reprStr r.1} {(X86Float.Flags.toNat r.2)}"
+def showBF {w : Nat} (r : BitVec w × Flags) : String := s!"{r.1.toNat} {(IEEEFloat.Flags.toNat r.2)}"
+def showCF (r : Spec.Cmp × Flags) : String := s!"{reprStr r.1} {(IEEEFloat.Flags.toNat r.2)}"
 
 section
 variable {w : Nat}

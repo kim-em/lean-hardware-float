@@ -44,7 +44,7 @@ def policies : List (String × Policy) :=
    ("before+exactTiny", { X86Float.x86Policy with tininess := .beforeRounding, exactTinyUnderflow := true }),
    ("flushOutput", { X86Float.x86Policy with flushOutput := fun _ => some { underflow := true, precision := true } })]
 
-def showR {f : Format} (r : Bits f × Flags) : String := s!"{r.1.toHex} {X86Float.Flags.toNat r.2}"
+def showR {f : Format} (r : Bits f × Flags) : String := s!"{r.1.toHex} {IEEEFloat.Flags.toNat r.2}"
 
 /-- A random number of `len` bits at most. -/
 def randBits (g : Rng) (len : Nat) : Nat × Rng :=
@@ -175,7 +175,7 @@ def bench (n : Nat) : IO (Array (String × Float)) := do
     let rate := n.toFloat / ((t1 - t0).toFloat / 1e9)
     IO.println s!"{name}: {rate.round} ops/s (checksum {acc})"
     return (name, rate)
-  let h (r : Bits f × Flags) : UInt64 := r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+  let h (r : Bits f × Flags) : UInt64 := r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
   let rm := RoundingMode.nearestEven
   let r1 ← time "f128 divCompress" fun (a, b, k) => (divCompress f.p a b k).1.toUInt64
   let r2 ← time "f128 divCompress + Ref.roundBitsP" fun (a, b, k) =>

@@ -14,7 +14,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# `bfcvt` and the FPCR (milestone 16)
+# `bfcvt` and the FPCR
 
 `bfcvt Hd, Sn` (`FEAT_BF16`) is `FPConvertBF(op, FPCR)` of the Arm ARM (DDI
 0487): `FPUnpack` of the single-precision operand under `FPCR.FZ` (a
@@ -103,9 +103,6 @@ theorem tiny32 (s : Bool) (be m : Nat) (hm : m < 2 ^ 23) :
     rw [← two_zpow_natCast, ← two_zpow_add] at h4
     exact Rat.le_trans h4 h3
 
-theorem flags_or_empty (x : Flags) : (x ||| {}) = x := by
-  cases x; simp only [HOr.hOr, OrOp.or, Bool.or_false]
-
 theorem flushInput_b32 (env : Env) :
     (aarch64Policy env).flushInput Format.binary32 = bif env.fz then some { denormal := true } else none := by
   simp [aarch64Policy, basePolicy, flushInput, binary32_ne_binary16]
@@ -139,16 +136,16 @@ theorem rat_ne_zero_of_sig {f : Format} {s : Bool} {be m : Nat}
 /-- A value below `2^emin` in magnitude does not overflow when rounded to bfloat16. -/
 theorem round_bf16_no_overflow (rm : RoundingMode) {q : Rat} (hq : q.abs < (2 : Rat) ^ (-126 : Int)) :
     (round Format.bfloat16 rm q).2.overflow = false := by
-  unfold round
+  unfold round roundWith
   split
   · rfl
   · rename_i h0
     simp only []
     have habs : (if decide (q < 0) = true then -q else q) = q.abs := Grid.abs_eq_ite q
     rw [habs]
-    obtain ⟨l1, _⟩ := Rat'.log2_spec (Grid.abs_pos_of_ne h0)
-    have hL : Rat'.log2 q.abs < -126 := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt l1 hq)
-    have hQ : Format.bfloat16.quantumExp (Rat'.log2 q.abs) = -133 := by
+    obtain ⟨l1, _⟩ := floorLog2_spec (Grid.abs_pos_of_ne h0)
+    have hL : floorLog2 q.abs < -126 := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt l1 hq)
+    have hQ : Format.bfloat16.quantumExp (floorLog2 q.abs) = -133 := by
       unfold Format.quantumExp; simp [Format.emin, Format.bias, Format.fracBits, Format.bfloat16]; lia
     rw [hQ]
     have hmq : Format.bfloat16.maxQuantumExp = 120 := by decide
@@ -164,7 +161,7 @@ theorem decode_zero32 (s : Bool) : decode (encode (Value.zero s) : Bits Format.b
 theorem round_flags (f : Format) (rm : RoundingMode) (q : Rat) :
     (round f rm q).2.invalid = false ∧ (round f rm q).2.denormal = false ∧
       (round f rm q).2.divByZero = false := by
-  unfold round
+  unfold round roundWith
   split
   · exact ⟨rfl, rfl, rfl⟩
   · simp only []
@@ -259,10 +256,10 @@ theorem bfcvt_noflush (env : Env) (a : Bits Format.binary32)
   simp only [Policy.unpack1, flushInput_b32]
   cases hz : env.fz
   · simp only [Bool.cond_false]
-    cases decode a <;> simp [Policy.denormalValue, aarch64Policy, basePolicy, nanRules, flags_or_empty]
+    cases decode a <;> simp [Policy.denormalValue, aarch64Policy, basePolicy, nanRules, Flags.or_empty]
   · have hs : a.isSubnormal = false := by simpa [hz] using h
     simp only [Bool.cond_true, flushIn, hs, Bool.false_eq_true, ↓reduceIte]
-    cases decode a <;> simp [Policy.denormalValue, aarch64Policy, basePolicy, nanRules, flags_or_empty]
+    cases decode a <;> simp [Policy.denormalValue, aarch64Policy, basePolicy, nanRules, Flags.or_empty]
 
 /-- **Rounding**: a finite nonzero operand that is not flushed is rounded to
 bfloat16 in the `RMode` direction (`IEEEFloat.round`), with that rounding's

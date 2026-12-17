@@ -334,7 +334,7 @@ theorem roundBits_toHexNum_value {f : Format} (hf : f.WF) (b : Bits f) (hfin : b
       split at this
       · lia
       · lia
-    · exact Rat.ne_of_gt (two_zpow_pos _) h
+    · exact Rat.ne_of_gt (RatPow.two_zpow_pos _) h
   have := readSigned_toHexNum hf b hfin
   unfold readSigned at this
   unfold HexNum.value

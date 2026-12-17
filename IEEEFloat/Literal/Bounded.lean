@@ -526,7 +526,7 @@ theorem ofHex_fold (f : Format) (rm : RoundingMode) (hf : f.WF) {m c : Nat} (e :
     (hm : 2 ^ (c + f.p) ≤ m) (h : m % 2 ^ c ≠ 0) :
     ofHex f rm m e = ofHex f rm (2 * (m / 2 ^ c) + 1) (e + c - 1) := by
   have hp := WF.one_le_p hf
-  unfold ofHex roundBits
+  unfold ofHex; simp only [roundBits_def]
   have hm0 : m ≠ 0 := by have := Nat.two_pow_pos (c + f.p); lia
   -- both values in units of `2^(e-1)`
   have r1 : (m : Rat) * (2 : Rat) ^ e = ((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by
@@ -540,8 +540,8 @@ theorem ofHex_fold (f : Format) (rm : RoundingMode) (hf : f.WF) {m c : Nat} (e :
   rw [r1, r2]
   have ha : 0 < ((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by
     rw [← r1]; exact Rat.mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hm0) (two_zpow_pos e)
-  obtain ⟨l1, l2⟩ := Rat'.log2_spec ha
-  generalize Rat'.log2 (((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1)) = E at l1 l2
+  obtain ⟨l1, l2⟩ := floorLog2_spec ha
+  generalize floorLog2 (((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1)) = E at l1 l2
   have hcE : (c : Int) + f.p + e ≤ E := by
     have : (2 : Rat) ^ ((c : Int) + f.p + e) ≤ ((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by
       rw [← r1, show (c : Int) + f.p + e = ((c + f.p : Nat) : Int) + e by lia, two_zpow_add,

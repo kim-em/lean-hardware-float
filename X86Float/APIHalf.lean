@@ -144,7 +144,7 @@ def isSubnormal (a : BitVec 16) : Bool := Bits.isSubnormal (f := fmt) a
 def toRat? (a : BitVec 16) : Option Rat := Bits.toRat? (f := fmt) a
 
 /-- The default NaN (sign 1, quiet bit set, payload 0). -/
-def defaultNaN : BitVec 16 := Bits.defaultNaN fmt
+def defaultNaN : BitVec 16 := NaN.default fmt
 
 /-- Exact widening to binary32; NaNs are quieted with the payload widened. -/
 def toF32With (a : BitVec 16) : BitVec 32 × Flags := Spec.convert fmt Format.binary32 .nearestEven a
@@ -264,7 +264,7 @@ def isSubnormal (a : BitVec 16) : Bool := Bits.isSubnormal (f := fmt) a
 def toRat? (a : BitVec 16) : Option Rat := Bits.toRat? (f := fmt) a
 
 /-- The default NaN (sign 1, quiet bit set, payload 0). -/
-def defaultNaN : BitVec 16 := Bits.defaultNaN fmt
+def defaultNaN : BitVec 16 := NaN.default fmt
 
 /-- Exact widening to binary32; NaNs are quieted with the payload widened. -/
 def toF32With (a : BitVec 16) : BitVec 32 × Flags := Spec.convert fmt Format.binary32 .nearestEven a

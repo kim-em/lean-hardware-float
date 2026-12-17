@@ -337,7 +337,7 @@ theorem fstFin_eq {dst : Format} (hd : Good dst) (rm : RoundingMode) (b : Bits f
     cases s <;> simp [encodeFields, Value.zero, ofFields_eq, signBit_toNat hd]
   · rw [ite_eq_right (by rw [beq_zero]; simpa using h0), ite_eq_right h0]
     rw [← roundStore_eq x87StorePolicy rfl rfl rfl hd rm _ _ _ (Nat.pos_of_ne_zero h0)]
-    simp only [flags_or_empty]
+    simp only [Flags.or_empty]
     congr 2
     have hv : (Value.finite s be fr : Value fmt).rat =
         Value.signRat s * (lo.toNat : Rat) * 2 ^ (Value.finite s be fr : Value fmt).qexp := by

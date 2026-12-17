@@ -436,7 +436,7 @@ theorem isZero_of_rat_eq_zero {a : Bits f} (hfin : a.isFinite = true) (h : (deco
   | finite s be m =>
     rw [hd] at h
     have hs := Value.signRat_ne_zero s
-    have hp := pow_pos (Value.finite s be m : Value f).qexp
+    have hp := RatPow.two_zpow_pos (Value.finite s be m : Value f).qexp
     have hsig : (Value.finite s be m : Value f).sig = 0 := by
       false_or_by_contra
       have : (0 : Rat) < ((Value.finite s be m : Value f).sig : Rat) := by
@@ -496,9 +496,6 @@ theorem ext' {a b : Flags} (h1 : a.invalid = b.invalid) (h2 : a.denormal = b.den
 @[simp] theorem or_overflow (a b : Flags) : (a ||| b).overflow = (a.overflow || b.overflow) := rfl
 @[simp] theorem or_underflow (a b : Flags) : (a ||| b).underflow = (a.underflow || b.underflow) := rfl
 @[simp] theorem or_precision (a b : Flags) : (a ||| b).precision = (a.precision || b.precision) := rfl
-
-theorem or_empty (a : Flags) : (a ||| {}) = a := by
-  apply ext' <;> simp
 
 theorem empty_or' (a : Flags) : (({} : Flags) ||| a) = a := by
   apply ext' <;> simp

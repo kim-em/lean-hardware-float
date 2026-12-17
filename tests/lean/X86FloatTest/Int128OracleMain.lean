@@ -31,7 +31,7 @@ def hex64 (n : Nat) : String := (BitVec.ofNat 64 n).toHex
 without the denormal flag, which C does not have). -/
 def expected (op : String) (rm : RoundingMode) (x : BitVec 128) : String :=
   let show' {w : Nat} (r : BitVec w × Flags) : String :=
-    s!"R {Nat.toDigits 16 r.1.toNat |> String.mk} {Nat.toDigits 16 (X86Float.Flags.toNat r.2 % 2 + X86Float.Flags.toNat r.2 / 4 * 4) |> String.mk}"
+    s!"R {Nat.toDigits 16 r.1.toNat |> String.mk} {Nat.toDigits 16 (IEEEFloat.Flags.toNat r.2 % 2 + IEEEFloat.Flags.toNat r.2 / 4 * 4) |> String.mk}"
   match op with
   | "u2s" => show' (X86Float.F32.ofUInt128With rm x)
   | "s2s" => show' (X86Float.F32.ofInt128With rm x)

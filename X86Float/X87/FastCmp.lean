@@ -163,9 +163,9 @@ def fcom (st0 sti : F80) : CmpOutcome :=
 def fucom (st0 sti : F80) : CmpOutcome :=
   cmpOutcome cmpCodes (cmpRegW st0 sti (fun _ => X87.compare false (reg st0) (reg sti)))
 def fcomi (st0 sti : F80) : CmpOutcome :=
-  cmpOutcomeI cmpZPC (cmpRegW st0 sti (fun _ => X87.compare true (reg st0) (reg sti)))
+  cmpOutcomeI cmpCodes (cmpRegW st0 sti (fun _ => X87.compare true (reg st0) (reg sti)))
 def fucomi (st0 sti : F80) : CmpOutcome :=
-  cmpOutcomeI cmpZPC (cmpRegW st0 sti (fun _ => X87.compare false (reg st0) (reg sti)))
+  cmpOutcomeI cmpCodes (cmpRegW st0 sti (fun _ => X87.compare false (reg st0) (reg sti)))
 
 theorem fcom_eq (st0 sti : F80) : fcom st0 sti = X87.fcom st0 sti := by
   unfold fcom X87.fcom; rw [cmpRegW_eq true _ _ _ (compare_regs true st0 sti)]

@@ -102,7 +102,7 @@ def ints : Array Int := Id.run do
     out := out.push (if b &&& 1 == 1 then -n else n)
   return out
 
-/-! ### The arithmetic (milestone 20c) against the specification
+/-! ### The arithmetic against the specification
 
 The specification of each operation is spelled out here from its parts
 (`arith2`, `Spec.sqrt`, `Spec.fma`, `Spec.compare`), which carry no hooks,
@@ -240,8 +240,8 @@ def checkArith (maxReport : Nat) : IO (Nat × Nat) := do
     checked := checked + 4
     if fcom x y != cmpOutcome cmpCodes ce then fail s!"fcom {h}" fails; fails := fails + 1
     if fucom x y != cmpOutcome cmpCodes cq then fail s!"fucom {h}" fails; fails := fails + 1
-    if fcomi x y != cmpOutcomeI cmpZPC ce then fail s!"fcomi {h}" fails; fails := fails + 1
-    if fucomi x y != cmpOutcomeI cmpZPC cq then fail s!"fucomi {h}" fails; fails := fails + 1
+    if fcomi x y != cmpOutcomeI cmpCodes ce then fail s!"fcomi {h}" fails; fails := fails + 1
+    if fucomi x y != cmpOutcomeI cmpCodes cq then fail s!"fucomi {h}" fails; fails := fails + 1
     for p in [CmpPred.eq, .lt, .le, .gt, .unordered, .ne] do
       for sig in [false, true] do
         checked := checked + 1

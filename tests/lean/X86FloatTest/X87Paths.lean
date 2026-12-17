@@ -792,8 +792,8 @@ def fcomK (fb : FB) (signaling : Bool) (out : Spec.Cmp × Flags → CmpOutcome) 
 
 theorem fcom_k (st0 sti : F80) : Fast.fcom st0 sti = fcomK prod true (cmpOutcome cmpCodes) st0 sti := rfl
 theorem fucom_k (st0 sti : F80) : Fast.fucom st0 sti = fcomK prod false (cmpOutcome cmpCodes) st0 sti := rfl
-theorem fcomi_k (st0 sti : F80) : Fast.fcomi st0 sti = fcomK prod true (cmpOutcomeI cmpZPC) st0 sti := rfl
-theorem fucomi_k (st0 sti : F80) : Fast.fucomi st0 sti = fcomK prod false (cmpOutcomeI cmpZPC) st0 sti := rfl
+theorem fcomi_k (st0 sti : F80) : Fast.fcomi st0 sti = fcomK prod true (cmpOutcomeI cmpCodes) st0 sti := rfl
+theorem fucomi_k (st0 sti : F80) : Fast.fucomi st0 sti = fcomK prod false (cmpOutcomeI cmpCodes) st0 sti := rfl
 
 theorem fcomK_cmp (fb : FB) (g : Bool → Operand → Operand → Spec.Cmp × Flags) (signaling : Bool)
     (out : Spec.Cmp × Flags → CmpOutcome) (st0 sti : F80) (h : cmpCls st0 sti = false) :

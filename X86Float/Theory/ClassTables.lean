@@ -6,7 +6,7 @@ module
 
 public import X86Float.Ref.Correct
 public import IEEEFloat.Spec.Bijection
-public import X86Float.Spec.Value
+public import IEEEFloat.Spec.Value
 public import IEEEFloat.Theory.BitFields
 
 open IEEEFloat
@@ -39,36 +39,36 @@ variable {f : Format}
 
 /-! ## The default NaN -/
 
-namespace Bits
+namespace NaN
 open IEEEFloat.Bits
 
-theorem decode_defaultNaN (hf : f.WF) : decode (defaultNaN f) = .nan true (Value.quietBit f) :=
+theorem decode_default (hf : f.WF) : decode (default f) = .nan true (Value.quietBit f) :=
   decode_encode ⟨quietBit_pos f, quietBit_lt hf⟩
 
 /-- The default NaN (QNaN floating-point indefinite) is a quiet NaN with sign
 1, the quiet bit set and payload 0. -/
-theorem defaultNaN_spec (hf : f.WF) :
-    (defaultNaN f).isQNaN = true ∧ (defaultNaN f).sign = true ∧
-      (defaultNaN f).frac = Value.quietBit f ∧ (defaultNaN f).frac % Value.quietBit f = 0 := by
-  have hd := decode_defaultNaN hf
-  have hs : (defaultNaN f).sign = true := by rw [← decode_sign, hd]; rfl
-  have hfr : (defaultNaN f).frac = Value.quietBit f := by
-    unfold defaultNaN Value.defaultNaN; rw [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields]; exact frac_ofFields (Bijection.maxBExp_lt f) (quietBit_lt hf)
+theorem default_spec (hf : f.WF) :
+    (default f).isQNaN = true ∧ (default f).sign = true ∧
+      (default f).frac = Value.quietBit f ∧ (default f).frac % Value.quietBit f = 0 := by
+  have hd := decode_default hf
+  have hs : (default f).sign = true := by rw [← decode_sign, hd]; rfl
+  have hfr : (default f).frac = Value.quietBit f := by
+    unfold default; rw [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields]; exact frac_ofFields (Bijection.maxBExp_lt f) (quietBit_lt hf)
   refine ⟨?_, hs, hfr, by rw [hfr, Nat.mod_self]⟩
   unfold isQNaN; rw [hd]
   simp [Value.isQNaN, Value.cls, Nat.div_self (quietBit_pos f)]
 
-theorem defaultNaN_isNaN (hf : f.WF) : (defaultNaN f).isNaN = true := by
-  unfold isNaN; rw [decode_defaultNaN hf]; rfl
+theorem default_isNaN (hf : f.WF) : (default f).isNaN = true := by
+  unfold isNaN; rw [decode_default hf]; rfl
 
 /-- The x86 default NaN of binary64: `0xFFF8000000000000`. -/
-theorem defaultNaN_binary64 : defaultNaN Format.binary64 = 0xFFF8000000000000#64 := rfl
+theorem default_binary64 : default Format.binary64 = 0xFFF8000000000000#64 := rfl
 /-- The x86 default NaN of binary32: `0xFFC00000`. -/
-theorem defaultNaN_binary32 : defaultNaN Format.binary32 = 0xFFC00000#32 := rfl
+theorem default_binary32 : default Format.binary32 = 0xFFC00000#32 := rfl
 /-- The x86 default NaN of binary16: `0xFE00`. -/
-theorem defaultNaN_binary16 : defaultNaN Format.binary16 = 0xFE00#16 := rfl
+theorem default_binary16 : default Format.binary16 = 0xFE00#16 := rfl
 
-end Bits
+end NaN
 
 /-! ## NaN propagation -/
 
@@ -130,7 +130,7 @@ theorem add_table (a b : Bits f) :
         let (r, fl) := finite f rm ((decode a).rat + (decode b).rat)
           (sumZeroSign f rm (decode a) (decode b))
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.add_eq_legacy]; unfold Legacy.add
+  simp only [Spec.add_eq_cases]
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -202,7 +202,7 @@ theorem sub_table (a b : Bits f) :
         let (r, fl) := finite f rm ((decode a).rat - (decode b).rat)
           (sumZeroSign f rm (decode a) (decode (neg f b)))
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.sub_eq_legacy]; unfold Legacy.sub
+  simp only [Spec.sub_eq_cases]
   rw [NaN.propagate_two, decode_neg]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -234,7 +234,7 @@ theorem mul_table (a b : Bits f) :
       else
         let (r, fl) := finite f rm ((decode a).rat * (decode b).rat) (a.sign != b.sign)
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.mul_eq_legacy]; unfold Legacy.mul
+  simp only [Spec.mul_eq_cases]
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -266,7 +266,7 @@ theorem div_table (a b : Bits f) :
       else
         let (r, fl) := finite f rm ((decode a).rat / (decode b).rat) (a.sign != b.sign)
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.div_eq_legacy]; unfold Legacy.div
+  simp only [Spec.div_eq_cases]
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -292,7 +292,7 @@ theorem sqrt_table (a : Bits f) :
       else if a.isZero then (a, {})
       else if a.sign then NaN.invalid f
       else let (r, fl) := sqrtPos f rm (decode a).rat; (r, fl ||| denormalFlag f [a]) := by
-  simp only [Spec.sqrt_eq_legacy]; unfold Legacy.sqrt
+  simp only [Spec.sqrt_eq_cases]
   rw [NaN.propagate_one]
   cases ha : a.isNaN
   · simp only [Bool.false_eq_true, ite_false]
@@ -332,7 +332,7 @@ theorem fma_table (x y z : Bits f) :
           else rm == .down
         let (r, fl) := finite f rm (p + (decode z).rat) zs
         (r, fl ||| denormalFlag f [x, y, z]) := by
-  simp only [Spec.fma_eq_legacy]; unfold Legacy.fma
+  simp only [Spec.fma_eq_cases]
   rw [NaN.propagate_three, ← decode_sign x, ← decode_sign y, ← decode_sign z]
   have e1 : ∀ c : Bits f, (decode c).isZero = c.isZero := fun _ => rfl
   have e2 : ∀ c : Bits f, (decode c).isInf = c.isInf := fun _ => rfl
@@ -357,7 +357,7 @@ theorem convert_table (src dst : Format) (rm : RoundingMode) (a : Bits src) :
       else
         let (r, fl) := finite dst rm (decode a).rat a.sign
         (r, fl ||| { denormal := a.isSubnormal }) := by
-  simp only [Spec.convert_eq_legacy]; unfold Legacy.convert Bits.isNaN Bits.isInf Bits.isSubnormal
+  simp only [Spec.convert_eq_cases]; unfold Bits.isNaN Bits.isInf Bits.isSubnormal
   rw [← decode_sign a]
   cases decode a <;> simp [Value.isNaN, Value.isInf, Value.sign, inf]
 
@@ -513,9 +513,6 @@ theorem convert_fst_of_isFinite (src dst : Format) (rm : RoundingMode) {a : Bits
     (ha : a.isFinite = true) :
     (convert src dst rm a).1 = (finite dst rm (decode a).rat (decode a).sign).1 := by
   rw [convert_finite src dst rm ha, Ref.decode_sign]
-
-/-- Integer to float is `finite` of the integer, `+0` for zero. -/
-theorem ofInt_eq_finite (n : Int) : ofInt f rm n = finite f rm n false := rfl
 
 end Rows
 

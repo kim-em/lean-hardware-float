@@ -118,8 +118,8 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
       Ref.fma f rm x y z := by
   unfold fmaSpecU
   simp only [isNaNU_eq hf, isZeroU_eq hf, isInfU_eq hf, signU_eq hf, isSubU_eq hf]
-  unfold Ref.fma
-  simp only [sign_decode]
+  rw [Ref.fma_eq_cases]
+  simp only [IEEEFloat.Ref.decode_sign]
   by_cases hn : (x.isNaN || y.isNaN || z.isNaN) = true
   · rw [ite_eq_left hn, propagate3_some hf x y z hn]
   · have hx : x.isNaN = false := by simp_all
@@ -240,7 +240,7 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
           simp only [Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne]
           exact ⟨hnzx, hnzy⟩)]
       rw [hmu, mulU_eq hf]
-      unfold Ref.mul
+      rw [Ref.mul_eq_cases]
       rw [propagate2_none hx hy]
       simp only [dx, dy, hsint, hzsig, denormalFlag_two, hzsub, Bool.or_false]
       have hx0 := sig_pos (f := f) (s := x.sign) hnzx
@@ -297,7 +297,7 @@ theorem fmaU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f) :
     obtain ⟨hdy, -, hnzy⟩ := finNZ_spec hf y h.1.2
     obtain ⟨hdz, -, hnzz⟩ := finNZ_spec hf z h.2
     rw [fmaFin_spec hf rm x y z hnzx hnzy hnzz]
-    unfold Ref.fma
+    rw [Ref.fma_eq_cases]
     rw [propagate3_none (isNaN_of_finite hdx) (isNaN_of_finite hdy) (isNaN_of_finite hdz),
       denormalFlag_three, isSubnormal_of_finite hdx, isSubnormal_of_finite hdy,
       isSubnormal_of_finite hdz, hdx, hdy, hdz]

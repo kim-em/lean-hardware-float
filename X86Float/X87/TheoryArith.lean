@@ -15,7 +15,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# x87 extended: theory of the arithmetic and comparisons (milestone 20c)
+# x87 extended: theory of the arithmetic and comparisons
 
 The theorems of PLAN.md's *Theory*, group *x87 and binary128*, for the
 operations of `X86Float/X87/Arith.lean`.
@@ -492,10 +492,10 @@ theorem arith_nan (op : ArithOp) (rm : RoundingMode) {a b : Bits fmt} (da db : B
   rfl
 
 theorem isNaN_of_isQNaN {f : Format} {a : Bits f} (h : a.isQNaN = true) : a.isNaN = true := by
-  rw [X86Float.Bits.isQNaN_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1
+  rw [Bits.isQNaN_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1
 
 theorem isQNaN_of_isSNaN' {f : Format} {a : Bits f} (h : a.isSNaN = true) : a.isQNaN = false := by
-  rw [X86Float.Bits.isQNaN_eq, h]; simp
+  rw [Bits.isQNaN_eq, h]; simp
 
 /-- **A quiet NaN beats a signalling one**, as destination or source: the
 result is the quiet NaN, with invalid. -/
@@ -561,7 +561,7 @@ theorem x87Policy_nan_lawful : x87Policy.nan.Lawful where
   nan3_none x y z hx hy hz := by
     show X87.propagate [x, y, z] = none
     unfold X87.propagate; simp [List.filter, hx, hy, hz]
-  defaultNaN_isNaN _ hf := Bits.defaultNaN_isNaN hf
+  defaultNaN_isNaN _ hf := NaN.default_isNaN hf
 
 theorem x86Policy_eqExceptNaN_x87 : x86Policy.EqExceptNaN x87Policy := rfl
 
@@ -800,7 +800,7 @@ theorem fma_zero_inf_qnan (rm : RoundingMode) {a b c : Bits fmt}
   have hp : X87.propagate [a, b, c] = some (c, {}) := by
     unfold X87.propagate
     simp [List.filter, hna, hnb, hnc, Bits.isSNaN_of_not_isNaN hna, Bits.isSNaN_of_not_isNaN hnb,
-      X86Float.Bits.isSNaN_of_isQNaN hc]
+      Bits.isSNaN_of_isQNaN hc]
     exact Bits.quiet_of_isQNaN Format.x87_wf hc
   have h1 : (ofCanon a).operand = some (a, false) := XBits.operand_ofCanon a
   have h2 : (ofCanon b).operand = some (b, false) := XBits.operand_ofCanon b
@@ -816,8 +816,6 @@ unordered. -/
 theorem cmpCodes_eq (c : Spec.Cmp) :
     cmpCodes c = ((c == .eq || c == .unordered), c == .unordered, (c == .lt || c == .unordered)) := by
   cases c <;> rfl
-
-theorem cmpZPC_eq : cmpZPC = cmpCodes := rfl
 
 theorem cmpCodes_injective {c d : Spec.Cmp} (h : cmpCodes c = cmpCodes d) : c = d := by
   cases c <;> cases d <;> first | rfl | (simp [cmpCodes] at h)
@@ -852,9 +850,9 @@ theorem fcom_eq_compare (x y : F80) :
 theorem fucom_eq_compare (x y : F80) :
     fucom x y = cmpOutcome cmpCodes (compare false x.operand y.operand) := rfl
 theorem fcomi_eq_compare (x y : F80) :
-    fcomi x y = cmpOutcomeI cmpZPC (compare true x.operand y.operand) := rfl
+    fcomi x y = cmpOutcomeI cmpCodes (compare true x.operand y.operand) := rfl
 theorem fucomi_eq_compare (x y : F80) :
-    fucomi x y = cmpOutcomeI cmpZPC (compare false x.operand y.operand) := rfl
+    fucomi x y = cmpOutcomeI cmpCodes (compare false x.operand y.operand) := rfl
 
 section Cmp
 variable {x y : F80} {a b : Bits fmt} {da db : Bool}
@@ -879,7 +877,7 @@ theorem fucom_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some 
 /-- **`fcomi`**: `ZF PF CF` as `comis*` sets them; invalid for any NaN. -/
 theorem fcomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some (b, db)) :
     fcomi x y =
-      ⟨some (cmpZPC (IEEEFloat.Spec.cmp fmt a b)),
+      ⟨some (cmpCodes (IEEEFloat.Spec.cmp fmt a b)),
         { flags := { invalid := (a.isNaN || b.isNaN)
                      denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }, false⟩ := by
   rw [fcomi_eq_compare, hx, hy, compare_some]; rfl
@@ -888,7 +886,7 @@ theorem fcomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some 
 signalling NaN. -/
 theorem fucomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some (b, db)) :
     fucomi x y =
-      ⟨some (cmpZPC (IEEEFloat.Spec.cmp fmt a b)),
+      ⟨some (cmpCodes (IEEEFloat.Spec.cmp fmt a b)),
         { flags := { invalid := (a.isSNaN || b.isSNaN)
                      denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }, false⟩ := by
   rw [fucomi_eq_compare, hx, hy, compare_some]; rfl
@@ -897,14 +895,14 @@ theorem fucomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some
 codes and flags. -/
 theorem fucomi_ofCanon (a b : Bits fmt) :
     fucomi (ofCanon a) (ofCanon b) =
-      ⟨some (cmpZPC (X86Float.Spec.ucomi fmt a b).1), { flags := (X86Float.Spec.ucomi fmt a b).2 }, false⟩ := by
+      ⟨some (cmpCodes (X86Float.Spec.ucomi fmt a b).1), { flags := (X86Float.Spec.ucomi fmt a b).2 }, false⟩ := by
   rw [fucomi_eq_compare, show (ofCanon a).operand = some (a, false) from XBits.operand_ofCanon a,
     show (ofCanon b).operand = some (b, false) from XBits.operand_ofCanon b]
   rfl
 
 theorem fcomi_ofCanon (a b : Bits fmt) :
     fcomi (ofCanon a) (ofCanon b) =
-      ⟨some (cmpZPC (X86Float.Spec.comi fmt a b).1), { flags := (X86Float.Spec.comi fmt a b).2 }, false⟩ := by
+      ⟨some (cmpCodes (X86Float.Spec.comi fmt a b).1), { flags := (X86Float.Spec.comi fmt a b).2 }, false⟩ := by
   rw [fcomi_eq_compare, show (ofCanon a).operand = some (a, false) from XBits.operand_ofCanon a,
     show (ofCanon b).operand = some (b, false) from XBits.operand_ofCanon b]
   rfl
@@ -1126,7 +1124,7 @@ theorem fcomM32_subnormal {x : F80} {c : Bits fmt} {dc : Bool} (hx : x.operand =
 theorem fcom_c1 (x y : F80) : (fcom x y).status.c1 = false := rfl
 theorem fucom_c1 (x y : F80) : (fucom x y).status.c1 = false := rfl
 /-- `fcomi` and `fucomi` do not write `C1` (it is left unchanged,
-`Env.recordCmp_c1_keep`; decision 48). -/
+`Env.recordCmp_c1_keep`). -/
 theorem fcomi_c1 (x y : F80) : (fcomi x y).writesC1 = false := rfl
 theorem fucomi_c1 (x y : F80) : (fucomi x y).writesC1 = false := rfl
 theorem fcom_writesC1 (x y : F80) : (fcom x y).writesC1 = true := rfl

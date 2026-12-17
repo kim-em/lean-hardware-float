@@ -87,7 +87,7 @@ unbounded quantum `E − (p − 1)`, and the result is tiny when that is below
 `2^emin`; underflow is raised when tiny and inexact.  (For binary16,
 bfloat16, binary32 and binary64 the root is always normal.) -/
 def sqrtPos (x : Rat) : Bits f × Flags :=
-  let E := Int.fdiv (Rat'.log2 x) 2
+  let E := Int.fdiv (floorLog2 x) 2
   let (r, exact) := sqrtChoose rm x (f.quantumExp E)
   let tiny := decide ((sqrtChoose rm x (E - f.fracBits)).1 < (2 : Rat) ^ f.emin)
   ((roundBits f rm r).1, { precision := !exact, underflow := !exact && tiny })

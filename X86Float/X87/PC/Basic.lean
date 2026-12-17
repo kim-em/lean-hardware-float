@@ -11,7 +11,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# x87 precision control (milestone 20d)
+# x87 precision control
 
 The seven instructions that precision control affects (`fadd`, `fsub`,
 `fsubr`, `fmul`, `fdiv`, `fdivr`, `fsqrt`, with their memory forms; Intel
@@ -32,7 +32,7 @@ SDM Vol. 1 §8.1.5.2) at precision control single, double or extended.
 * **Everything else is the extended operation's**: NaN results (`x87Policy`),
   infinities, invalid operations, divide-by-zero, exact zeros and the
   denormal-operand flag do not depend on `PC`.
-* At `.extended` every operation is the milestone 20c operation
+* At `.extended` every operation is the extended-precision operation
   (`addPC_extended` …), so its theorems and fast paths apply unchanged.
 
 The square root at single and double cannot reuse `Spec.sqrtPos`, whose
@@ -191,7 +191,7 @@ handled (`sqrtChooseTie`), tininess after rounding. -/
 def pcSqrtPos : Precision → RoundingMode → Rat → Bits fmt × Flags
   | .extended, rm, x => Spec.sqrtPosP x87Policy fmt rm x
   | pc, rm, x =>
-    let E := Int.fdiv (Rat'.log2 x) 2
+    let E := Int.fdiv (floorLog2 x) 2
     let (r, exact) := sqrtChooseTie rm x (pc.fmt.quantumExp E)
     let tiny := decide ((sqrtChooseTie rm x (E - pc.fmt.fracBits)).1 < (2 : Rat) ^ pc.fmt.emin)
     ((pcRoundBits pc rm r).1, { precision := !exact, underflow := !exact && tiny })
@@ -211,7 +211,7 @@ def sqrtBitsP (pc : Precision) (rm : RoundingMode) (a : Bits fmt) : Bits fmt × 
       else let (r, fl) := pcSqrtPos pc rm x.rat; (r, fl ||| x87Policy.denormalFlag fmt [a])
 
 /-! The operations under precision control: at `.extended` the generic
-operation itself (so that milestone 20c's theorems and fast paths apply by
+operation itself (so that the extended-precision theorems and fast paths apply by
 definition), at single and double the written-out form. -/
 
 /-- `a + b` under precision control `pc`. -/
@@ -326,7 +326,7 @@ theorem divPC_extended : divPC .extended = div := by
 theorem sqrtPC_extended : sqrtPC .extended = sqrt := by
   funext rm x; rcases x with _ | ⟨a, d⟩ <;> rfl
 
-/-- **At precision control extended, the arithmetic is milestone 20c's.** -/
+/-- **At precision control extended, the arithmetic is the extended-precision one.** -/
 theorem arithPC_extended (op : ArithOp) : arithPC op .extended = arith op := by
   funext rm x y
   cases op <;> simp only [arithPC, arith, addPC_extended, subPC_extended, mulPC_extended, divPC_extended]

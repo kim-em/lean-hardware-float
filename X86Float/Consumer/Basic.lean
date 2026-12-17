@@ -101,7 +101,7 @@ theorem finite_of_representable (hf : f.WF) (rm : RoundingMode) {q : Rat} (zs : 
   · simp only [h0, ↓reduceIte]
     rw [show encode (Value.zero zs : Value f) = Spec.zero f zs from rfl, Spec.decode_zero hf]
     simp [Value.toRat?, Value.sig, Value.isFinite]
-  · simp only [h0, ↓reduceIte, roundBits]
+  · simp only [h0, ↓reduceIte, roundBits_def]
     obtain ⟨be, m, h1, h2, h3, h4⟩ := round_of_representable hf rm hq h0
     rw [h1, decode_encode h2, h4, ← h3, h1]
     exact ⟨rfl, rfl, rfl⟩

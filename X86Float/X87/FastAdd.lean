@@ -168,7 +168,7 @@ theorem orDE_spec (u : Bool) (F : Bits fmt) (fl : Flags) (q : Rat) :
       (ofCanon F, { flags := fl ||| { denormal := u }, c1 := roundedUp q (decode F) (fl ||| { denormal := u }) }) := by
   cases u
   · simp only [orDE, Bool.false_eq_true, ite_false]
-    rw [show ({ denormal := false } : Flags) = {} from rfl, flags_or_empty]
+    rw [show ({ denormal := false } : Flags) = {} from rfl, Flags.or_empty]
   · simp only [orDE, ite_true]
     congr 2
     unfold roundedUp

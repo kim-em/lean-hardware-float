@@ -7,7 +7,7 @@ import X86FloatTest.LitTest
 open IEEEFloat
 
 /-!
-# x87 `long double` literals against `strtold` (milestone 20b)
+# x87 `long double` literals against `strtold`
 
 Support code for `lake exe littest x87` (`X86FloatTest.LitTestMain`): the
 entry points `X87.ofCLiteralWith?`, `X87.ofCLiteral?` and
@@ -171,7 +171,7 @@ def flush (r0 : Report) (pend : Array Pending) : IO Report := do
 /-- Show a result for a message. -/
 def showRes (x : Except ParseError (X87.F80 × Flags)) : String :=
   match x with
-  | .ok (b, fl) => s!"ok {toHex b.toNat 20} flags {toHex (X86Float.Flags.toNat fl) 2}"
+  | .ok (b, fl) => s!"ok {toHex b.toNat 20} flags {toHex (IEEEFloat.Flags.toNat fl) 2}"
   | .error e => reprStr e
 
 /-- Run a batch of cases: the class of every input, the error of every
@@ -193,7 +193,7 @@ def runCases (r0 : Report) (cases : Array Case) (fault : FaultKind := .none)
       let res := X87.ofCLiteralWith? (modeOf m) c.s
       match ic, res with
       | .long, .ok (b, fl) =>
-        let fn := X86Float.Flags.toNat fl
+        let fn := IEEEFloat.Flags.toNat fl
         if fn &&& 0x02 != 0 then r ← r.fail s!"[{c.tag}] {repr c.s} mode {m}: DE raised"
         let (fb, ff) := fault80 fault b.toNat fn
         pend := pend.push ⟨c.tag, c.s, m, strip c.s, fb, ff⟩
@@ -217,7 +217,7 @@ def runCases (r0 : Report) (cases : Array Case) (fault : FaultKind := .none)
         let s := sg ++ c.s
         match X87.ofSignedLiteral? s with
         | .ok (b, fl) =>
-          let (fb, ff) := fault80 fault b.toNat (X86Float.Flags.toNat fl)
+          let (fb, ff) := fault80 fault b.toNat (IEEEFloat.Flags.toNat fl)
           pend := pend.push ⟨s!"{c.tag}-signed", s, 'n', strip s, fb, ff⟩
         | .error e => r ← r.fail s!"[{c.tag}-signed] X87.ofSignedLiteral? {repr s}: {repr e}"
   flush r pend
@@ -447,7 +447,7 @@ def runSigned (r0 : Report) (fault : FaultKind := .none) : IO Report := do
     r := r.check "l-signed"
     match X87.ofSignedLiteral? s with
     | .ok (b, fl) =>
-      let (fb, ff) := fault80 fault b.toNat (X86Float.Flags.toNat fl)
+      let (fb, ff) := fault80 fault b.toNat (IEEEFloat.Flags.toNat fl)
       pend := pend.push ⟨"l-signed", s, 'n', strip s, fb, ff⟩
     | .error e => r ← r.fail s!"[l-signed] X87.ofSignedLiteral? {repr s}: {repr e}"
     -- the `double` and `float` signed entry points are unchanged
@@ -520,10 +520,10 @@ def runSpec (r0 : Report) (count : Nat) (seed : UInt64) (fault : FaultKind := .n
           (hs, (hm : Rat) * (2 : Rat) ^ he, "l-spec-hex")] do
         r := r.check tag
         let spec := roundBits Format.x87 rm q
-        let want := ((X87.ofCanon spec.1).toNat, X86Float.Flags.toNat spec.2)
+        let want := ((X87.ofCanon spec.1).toNat, IEEEFloat.Flags.toNat spec.2)
         match X87.ofCLiteralWith? rm s with
         | .ok (b, fl) =>
-          let got := fault80 fault b.toNat (X86Float.Flags.toNat fl)
+          let got := fault80 fault b.toNat (IEEEFloat.Flags.toNat fl)
           if got != want then
             r ← r.fail s!"[{tag}] {repr s} {repr rm}: spec {toHex want.1 20} {toHex want.2 2}, X87.ofCLiteralWith? {toHex got.1 20} {toHex got.2 2}"
         | .error err => r ← r.fail s!"[{tag}] {repr s}: {repr err}"

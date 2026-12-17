@@ -62,13 +62,13 @@ theorem isTiny_neg (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) :
 theorem round_neg (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) :
     round f rm (-q) = ((round f rm.swapDir q).1.flipSign, (round f rm.swapDir q).2) := by
   have hq' : -q ≠ 0 := by grind
-  unfold IEEEFloat.round
-  rw [isTiny_neg rm hq]
+  unfold IEEEFloat.round IEEEFloat.roundWith
+  rw [isTinyWith_afterRounding, isTiny_neg rm hq]
   simp only [hq, hq', ite_false]
   rw [abs_neg' q hq, decide_neg_lt hq, roundToInt_not, overflowValue_not]
   generalize decide (q < 0) = n
   generalize (if n = true then -q else q) = a
-  generalize roundToInt rm.swapDir n (a / 2 ^ f.quantumExp (Rat'.log2 a)) = m
+  generalize roundToInt rm.swapDir n (a / 2 ^ f.quantumExp (floorLog2 a)) = m
   split <;> (split <;> (try split) <;> rfl)
 
 /-! ## Negation of encodings -/
@@ -109,7 +109,7 @@ theorem finite_neg (rm : RoundingMode) (q : Rat) (zs : Bool) :
     simp only [hq, ite_true]
     rw [neg_encode]; rfl
   · have : -q ≠ 0 := by grind
-    simp only [this, hq, ite_false, IEEEFloat.roundBits]
+    simp only [this, hq, ite_false, roundBits_def]
     rw [round_neg rm hq, neg_encode]
 
 variable {rm : RoundingMode}
@@ -168,8 +168,8 @@ theorem mul_neg_left_nanRel (hf : f.WF) (a b : Bits f) :
           cases hai : a.isInf <;> cases hbi : b.isInf <;> cases haz : a.isZero <;>
             cases hbz : b.isZero <;> simp_all [isZero_of_isInf]
         rw [(hi rm).2, (hi rm.swapDir).1]
-        refine .of_isNaN (Bits.defaultNaN_isNaN hf) ?_
-        rw [isNaN_neg]; exact Bits.defaultNaN_isNaN hf
+        refine .of_isNaN (NaN.default_isNaN hf) ?_
+        rw [isNaN_neg]; exact NaN.default_isNaN hf
     · refine .of_isNaN (C.mul_isNaN_right hf rm _ b hb) ?_
       rw [isNaN_neg]; exact C.mul_isNaN_right hf _ a b hb
   · refine .of_isNaN (C.mul_isNaN_left hf rm _ b (by rw [isNaN_neg]; exact ha)) ?_

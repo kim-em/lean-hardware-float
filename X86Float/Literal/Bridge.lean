@@ -15,10 +15,9 @@ public import IEEEFloat.Literal.Digits
 public import IEEEFloat.Literal.Value
 public import X86Float.Spec.Ops
 public import IEEEFloat.Literal.Spec
-public import X86Float.Spec.Round
+public import IEEEFloat.Spec.Round
 public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Spec.Bijection
-public import X86Float.Spec.Value
 
 open IEEEFloat
 
@@ -55,7 +54,7 @@ namespace Literal
 
 /-! The format-generic bridge (`IEEEFloat/Literal/Bridge.lean`), under its
 names here. -/
-export IEEEFloat.Literal.Bridge (digitChar_facts numeral_map_digitChar digitSeqOpt_map digitsW_lt' natChars_digitSeq numeral_natChars digitSeq_single signedLiteral toBits_eq signedLiteral_ok_iff round_sign_of_nonneg sign_decode readSigned_sign sfxType suffixOpt_sfx signOpt_ite expPart_decExpChars render_floatingConstant expPart_expChars two_zpow_sub_four_mul hexRender_floatingConstant isFinite_iff parseSigned_toShortestDecimal signedLiteral_toShortestDecimal parseSigned_toHexString signedLiteral_toHexString sigDigitsNat decimalLiteral? sigDigits decimalMagnitude strip10_fst sigDigitsNat_of_mod decimalLiteral?_strip signedLiteral_decimal decimalLiteral?_toShortestDecimal sigDigits_toShortestDecimal decimalMagnitude_toShortestDecimal sigDigits_toShortestDecimal_le toShortestDecimal_closest)
+export IEEEFloat.Literal.Bridge (digitChar_facts numeral_map_digitChar digitSeqOpt_map digitsW_lt' natChars_digitSeq numeral_natChars digitSeq_single signedLiteral toBits_eq signedLiteral_ok_iff round_sign_of_nonneg readSigned_sign sfxType suffixOpt_sfx signOpt_ite expPart_decExpChars render_floatingConstant expPart_expChars two_zpow_sub_four_mul hexRender_floatingConstant isFinite_iff parseSigned_toShortestDecimal signedLiteral_toShortestDecimal parseSigned_toHexString signedLiteral_toHexString sigDigitsNat decimalLiteral? sigDigits decimalMagnitude strip10_fst sigDigitsNat_of_mod decimalLiteral?_strip signedLiteral_decimal decimalLiteral?_toShortestDecimal sigDigits_toShortestDecimal decimalMagnitude_toShortestDecimal sigDigits_toShortestDecimal_le toShortestDecimal_closest)
 
 theorem _root_.X86Float.F64.ofSignedLiteral?_eq (s : String) :
     F64.ofSignedLiteral? s = signedLiteral F64.fmt .double s := rfl

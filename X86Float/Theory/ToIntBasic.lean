@@ -95,12 +95,12 @@ truncation is inexact, and nothing else. -/
 theorem cvtt_of_toInt?_some (w : Nat) {a : Bits f} {t : Int}
     (h : toInt? f (cvttLo w) (cvttHi w) a = some t) :
     cvtt f w a = (BitVec.ofInt w t, { precision := ((t : Rat) != (decode a).rat) }) := by
-  simp only [Spec.cvtt_eq_legacy]; unfold Legacy.cvtt; rw [h]
+  simp only [Spec.cvtt_eq_toInt?]; rw [h]
 
 /-- Otherwise `cvtt` returns the integer indefinite value and raises invalid. -/
 theorem cvtt_of_toInt?_none (w : Nat) {a : Bits f} (h : toInt? f (cvttLo w) (cvttHi w) a = none) :
     cvtt f w a = (intIndefinite w, { invalid := true }) := by
-  simp only [Spec.cvtt_eq_legacy]; unfold Legacy.cvtt; rw [h]
+  simp only [Spec.cvtt_eq_toInt?]; rw [h]
 
 /-- `cvtt` raises invalid exactly when the specification form is `none`. -/
 theorem cvtt_invalid_iff (w : Nat) (a : Bits f) :

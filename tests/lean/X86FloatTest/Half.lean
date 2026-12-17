@@ -125,11 +125,11 @@ def clsIndex : FpClass → UInt64
   | .zero => 0 | .subnormal => 1 | .normal => 2 | .infinite => 3 | .qnan => 4 | .snan => 5
 
 @[inline] def outR {g : Format} (r : Bits g × Flags) : UInt64 × UInt8 :=
-  (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
+  (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
 @[inline] def outC (r : Spec.Cmp × Flags) : UInt64 × UInt8 :=
-  ((X86Float.Spec.Cmp.rflags r.1).toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
+  ((X86Float.Spec.Cmp.rflags r.1).toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
 @[inline] def outB (r : Bool × Flags) : UInt64 × UInt8 :=
-  (if r.1 then 1 else 0, (X86Float.Flags.toNat r.2).toUInt8)
+  (if r.1 then 1 else 0, (IEEEFloat.Flags.toNat r.2).toUInt8)
 
 /-- The operands of an index: `a = x >>> 16`, `b = x &&& 0xFFFF` for binary
 ops, otherwise `x` is the source bits. -/

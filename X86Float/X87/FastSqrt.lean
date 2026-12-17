@@ -223,7 +223,7 @@ theorem sqrtW_spec (rm : RoundingMode) (ha : NormOp a false e m) (r : F80 × Sta
   rw [sqrtPosP_of_normal _ _ _ _ _ (by lia) (by rw [hlog, hE, emin_eq]; lia)]
   have hden : x87Policy.denormalFlag fmt [a] = {} := by
     simp [Policy.denormalFlag, Spec.denormalFlag, ha.isSubnormal]
-  rw [hden, flags_or_empty]
+  rw [hden, Flags.or_empty]
   unfold Ref.sqrtPos
   simp only [hlog, hE]
   have hQ : fmt.quantumExp E = E - 63 := by

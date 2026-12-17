@@ -74,7 +74,7 @@ structure Cat where
 /-- A digest of a parse result. -/
 @[noinline] def digestParse {w : Nat} (r : Except ParseError (BitVec w × Flags)) : UInt64 :=
   match r with
-  | .ok (b, fl) => b.toNat.toUInt64 ^^^ ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
+  | .ok (b, fl) => b.toNat.toUInt64 ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
   | .error _ => 1
 
 /-- Show an input, shortened. -/
@@ -86,7 +86,7 @@ def showInput (s : String) : String :=
 @[noinline] def digestParse80 (r : Except ParseError (X87.F80 × Flags)) : UInt64 :=
   match r with
   | .ok (b, fl) => b.toNat.toUInt64 ^^^ (b.toNat >>> 64).toUInt64 ^^^
-      ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
+      ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
   | .error _ => 1
 
 /-- `X87.ofCLiteral?` on each input. -/
@@ -314,7 +314,7 @@ def randomValid80 (n : Nat) : Gen (Array String) := do
 @[noinline] def digestParse128 (r : Except ParseError (AArch64Float.F128.T × Flags)) : UInt64 :=
   match r with
   | .ok (b, fl) => b.toNat.toUInt64 ^^^ (b.toNat >>> 64).toUInt64 ^^^
-      ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
+      ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
   | .error _ => 1
 
 /-- `F128.ofCLiteral?` on each input. -/

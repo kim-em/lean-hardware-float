@@ -29,13 +29,13 @@ def b32 (x : UInt64) : Bits B32 := BitVec.ofNat _ x.toNat
 def b64 (x : UInt64) : Bits B64 := BitVec.ofNat _ x.toNat
 
 def outB {f : Format} (r : Bits f × Flags) : Expect :=
-  { result := some r.1.toNat.toUInt64, flags := some (X86Float.Flags.toNat r.2).toUInt8 }
+  { result := some r.1.toNat.toUInt64, flags := some (IEEEFloat.Flags.toNat r.2).toUInt8 }
 
 def outBV {w : Nat} (r : BitVec w × Flags) : Expect :=
-  { result := some r.1.toNat.toUInt64, flags := some (X86Float.Flags.toNat r.2).toUInt8 }
+  { result := some r.1.toNat.toUInt64, flags := some (IEEEFloat.Flags.toNat r.2).toUInt8 }
 
 def outCmp (r : Spec.Cmp × Flags) : Expect :=
-  { result := some (X86Float.Spec.Cmp.rflags r.1).toUInt64, flags := some (X86Float.Flags.toNat r.2).toUInt8 }
+  { result := some (X86Float.Spec.Cmp.rflags r.1).toUInt64, flags := some (IEEEFloat.Flags.toNat r.2).toUInt8 }
 
 def int32Of (x : UInt64) : Int := (BitVec.ofNat 32 x.toNat).toInt
 def int64Of (x : UInt64) : Int := (BitVec.ofNat 64 x.toNat).toInt
@@ -241,8 +241,8 @@ open X86Float
 /-- Translate an environment outcome into an expectation; on a fault the
 destination must hold its prior contents `prior`. -/
 def outEnv {α : Type} (toBits : α → UInt64) (prior : Option UInt64) : Outcome α → Expect
-  | .ok r fl => { result := some (toBits r), flags := some (X86Float.Flags.toNat fl).toUInt8 }
-  | .fault fl => { result := prior, flags := some (X86Float.Flags.toNat fl).toUInt8, fault := true }
+  | .ok r fl => { result := some (toBits r), flags := some (IEEEFloat.Flags.toNat fl).toUInt8 }
+  | .fault fl => { result := prior, flags := some (IEEEFloat.Flags.toNat fl).toUInt8, fault := true }
 
 def bitsU {f : Format} (r : Bits f) : UInt64 := r.toNat.toUInt64
 

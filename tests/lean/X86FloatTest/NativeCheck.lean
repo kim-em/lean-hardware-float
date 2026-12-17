@@ -113,7 +113,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution
   if args == ["fixture"] then return ← fixture
   let env ← importModules #[{ module := `IEEEFloat }, { module := `X86Float },
-    { module := `X86Float.Legacy }, { module := `AArch64Float },
+    { module := `AArch64Float },
     { module := `IEEEFloat.Core.LeanFloatSInt }, { module := `X86Float.LeanFloatSInt },
     { module := `AArch64Float.LeanFloatSInt }, { module := `X86FloatTest.NativeUse },
     { module := `X86FloatTest.NativeNarrowX86 }, { module := `X86FloatTest.NativeNarrowA64 }]

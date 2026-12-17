@@ -24,36 +24,6 @@ open IEEEFloat
 
 namespace X86Float
 
-namespace Flags
-open IEEEFloat.Flags
-
-/-- Flag inclusion. -/
-def le (a b : Flags) : Prop :=
-  (a.invalid → b.invalid) ∧ (a.denormal → b.denormal) ∧ (a.divByZero → b.divByZero) ∧
-  (a.overflow → b.overflow) ∧ (a.underflow → b.underflow) ∧ (a.precision → b.precision)
-
-instance instLE : LE Flags := ⟨le⟩
-
-theorem le_refl (a : Flags) : a ≤ a := ⟨id, id, id, id, id, id⟩
-
-theorem le_trans {a b c : Flags} (h₁ : a ≤ b) (h₂ : b ≤ c) : a ≤ c :=
-  ⟨fun h => h₂.1 (h₁.1 h), fun h => h₂.2.1 (h₁.2.1 h), fun h => h₂.2.2.1 (h₁.2.2.1 h),
-   fun h => h₂.2.2.2.1 (h₁.2.2.2.1 h), fun h => h₂.2.2.2.2.1 (h₁.2.2.2.2.1 h),
-   fun h => h₂.2.2.2.2.2 (h₁.2.2.2.2.2 h)⟩
-
-theorem le_or_left (a b : Flags) : a ≤ (a ||| b) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro h <;>
-    simp [HOr.hOr, OrOp.or, h]
-
-theorem le_or_right (a b : Flags) : b ≤ (a ||| b) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro h <;>
-    simp [HOr.hOr, OrOp.or, h]
-
-theorem or_none (a : Flags) : (a ||| {}) = a := by
-  cases a; simp [HOr.hOr, OrOp.or]
-
-end Flags
-
 /-! ## Sticky flags -/
 
 theorem Env.update_flags_le {α : Type} (env : Env) (o : Outcome α) :

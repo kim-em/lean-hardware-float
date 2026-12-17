@@ -8,7 +8,7 @@ public import IEEEFloat.Theory.Representable
 public import IEEEFloat.Theory.Grid
 public import X86Float.Ref.Correct
 public import IEEEFloat.Spec.Bijection
-public import X86Float.Spec.Value
+public import IEEEFloat.Spec.Value
 public import X86Float.Theory.ClassTables
 
 open IEEEFloat
@@ -25,9 +25,6 @@ variable {f : Format}
 
 /-! ## Conversion between formats -/
 
-theorem Flags.empty_or (d : Bool) : (({} : Flags) ||| { denormal := d }) = { denormal := d } := by
-  simp [HOr.hOr, OrOp.or]
-
 /-- **Widening conversion is exact** on finite values: `Spec.convert f g` returns a valid finite
 value of `g` with the same sign and the same rational value, raising at most the
 denormal-operand flag. -/
@@ -42,12 +39,12 @@ theorem convert_finite {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (
   | nan _ _ => simp [Value.isFinite] at hfin
   | finite s be m =>
     have hq : (Value.finite s be m : Value f).toRat? = some (Value.finite s be m : Value f).rat := rfl
-    simp only [Spec.convert_eq_legacy]; unfold Legacy.convert
+    simp only [Spec.convert_eq_cases]
     rw [hd]
     simp only [Spec.finite]
     by_cases h0 : (Value.finite s be m : Value f).rat = 0
     · refine ⟨Value.zero s, ?_, ⟨?_, Nat.two_pow_pos _⟩, rfl, rfl, ?_⟩
-      · simp only [h0, ↓reduceIte, Value.sign, Flags.empty_or]
+      · simp only [h0, ↓reduceIte, Value.sign, Flags.empty_or']
       · have := bias_eq hg; unfold Format.maxBExp; lia
       · rw [hq, h0]; simp [Value.zero, Value.toRat?, Value.sig]
     · have hrep : Representable g (Value.finite s be m : Value f).rat :=
@@ -55,11 +52,11 @@ theorem convert_finite {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (
       obtain ⟨be', m', h1, h2, h3, hfl⟩ := round_of_representable hg rm hrep h0
       have hs := Value.sign_eq_of_toRat? hq h0
       refine ⟨_, ?_, h2, rfl, hs, by rw [hq, ← h1, h3]⟩
-      simp only [h0, ↓reduceIte, roundBits]
+      simp only [h0, ↓reduceIte, roundBits_def]
       generalize hR : round g rm (Value.finite s be m : Value f).rat = R at h1 hfl
       obtain ⟨R1, R2⟩ := R
       simp only at h1 hfl ⊢
-      rw [h1, hfl, Flags.empty_or]
+      rw [h1, hfl, Flags.empty_or']
 
 /-- Narrowing back a widened finite value or infinity is the identity on bits (in any modes). -/
 theorem convert_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.e)
@@ -69,7 +66,7 @@ theorem convert_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) 
   · obtain ⟨v, h1, h2, h3, h4, h5⟩ := convert_finite hf hg hp he rm a hfin
     rw [h1]
     simp only
-    simp only [Spec.convert_eq_legacy]; unfold Legacy.convert
+    simp only [Spec.convert_eq_cases]
     rw [decode_encode h2]
     have hva := decode_valid a
     generalize hd : decode a = x at hfin h4 h5 hva
@@ -106,7 +103,7 @@ theorem convert_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) 
     | finite _ _ _ => simp [Value.isInf] at hinf
     | nan _ _ => simp [Value.isInf] at hinf
     | inf s =>
-      simp only [Spec.convert_eq_legacy]; unfold Legacy.convert
+      simp only [Spec.convert_eq_cases]
       rw [hd]; simp only
       rw [decode_encode (v := (Value.inf s : Value g)) trivial]
       simp only
@@ -120,7 +117,7 @@ open Grid
 
 variable {f : Format}
 
-theorem Grid.or_shift_div (x k d : Nat) : (x * 2 ^ d ||| 2 ^ (k + d)) / 2 ^ d = x ||| 2 ^ k := by
+theorem _root_.IEEEFloat.Grid.or_shift_div (x k d : Nat) : (x * 2 ^ d ||| 2 ^ (k + d)) / 2 ^ d = x ||| 2 ^ k := by
   rw [← Nat.shiftLeft_eq, Nat.pow_add, ← Nat.shiftLeft_eq (2 ^ k), ← Nat.shiftLeft_or_distrib,
     ← Nat.shiftRight_eq_div_pow, Nat.shiftLeft_shiftRight]
 
@@ -150,7 +147,7 @@ theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
     simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields] at ha ⊢
     by_cases h1 : a.bexp = f.maxBExp <;> by_cases h2 : a.frac = 0 <;> simp_all [Value.isNaN]
   have hmB : g.maxBExp < 2 ^ g.e := Bijection.maxBExp_lt g
-  simp only [Spec.convert_eq_legacy]; unfold Legacy.convert
+  simp only [Spec.convert_eq_cases]
   rw [hdec]
   simp only [NaN.convert, hfb, ↓reduceIte]
   rw [decode_encode (v := (Value.nan a.sign _ : Value g)) ⟨hMpos, hMlt⟩]
@@ -197,7 +194,7 @@ theorem convert_ofInt_of_representable {g : Format} (hg : g.WF) (rm rm' : Roundi
   · have hq : ((n : Rat)) ≠ 0 := by exact_mod_cast h0
     obtain ⟨be, m, h1, h2, h3, -⟩ := round_of_representable hg rm' hn hq
     have hfin : (finite g rm' n false).1 = encode (Value.finite (decide ((n : Rat) < 0)) be m) := by
-      unfold finite roundBits; rw [ite_eq_right hq]; dsimp only; rw [h1]
+      unfold finite; rw [roundBits_def]; rw [ite_eq_right hq]; dsimp only; rw [h1]
     rw [hfin, convert_fst_of_isFinite]
     · rw [decode_encode h2]
       have : (Value.finite (decide ((n : Rat) < 0)) be m : Value g).rat = n := by

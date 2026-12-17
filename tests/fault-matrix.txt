@@ -108,7 +108,7 @@ seqdiff | swap ulp nan flag zerosign native | .lake/build/bin/seqdiff --n 200 --
 # the model results.  Core canonicalises NaNs and has no flags, so `nan` and
 # `flag` do not apply.
 core-float | swap ulp zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only core-float
-# Decoding on core's `unpack` (milestone 19) against the frozen field reading,
+# Decoding on core's `unpack` against an independent field reading,
 # `encode` and core's `pack`/`unpack` (lake test block `core-types`).
 core-types | nan ulp zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only core-types
 # The explicit-integer-bit encodings (milestone 20a) and the x87-style

@@ -86,7 +86,7 @@ omit hf in
 /-- Without output flushing, a policy's finite result has the bits of `Spec.finite`. -/
 theorem policy_finite_fst {P : Policy} (h : P.flushOutput f = none) (rm : RoundingMode) (q : Rat)
     (zs : Bool) : (P.finite f rm q zs).1 = (Spec.finite f rm q zs).1 := by
-  unfold Policy.finite Spec.finite Policy.roundBits Policy.round roundBits
+  unfold Policy.finite Spec.finite Policy.roundBits Policy.round; rw [roundBits_def]
   split
   · rfl
   · rw [h]
@@ -252,7 +252,7 @@ theorem ref_round_eq_finite (neg : Bool) {n d : Nat} (hn : 0 < n) (hd : 0 < d) (
       · exact h3 h0
       · grind
     · grind
-  unfold Spec.finite roundBits
+  unfold Spec.finite; rw [roundBits_def]
   rw [ite_eq_right hq0, Ref.round_eq _ _ _ _ _ _ hd, ← hq]
 
 /-- The significand and quantum exponent of a valid finite value are canonical. -/
@@ -586,7 +586,7 @@ theorem pack_div_finite {s t : Bool} {m₁ m₂ : Nat} {e₁ e₂ : Int} (h₁ :
     have : (2 : Rat) ^ ((Nat.log2 m₁ : Int) - Nat.log2 m₂ - 1 + (e₁ - e₂)) ≤ (m₁ : Rat) / m₂ * 2 ^ (e₁ - e₂) := by
       rw [two_zpow_add]
       exact Rat.mul_le_mul_of_nonneg_right (Rat.le_of_lt hb) (Rat.le_of_lt (two_zpow_pos _))
-    have := Grid.le_log2_of_pow_le hq this
+    have := Grid.le_floorLog2_of_pow_le hq this
     unfold totalExponent; lia
   have h := pack_roundWithAccuracy (f := f) (s != t) hn h₂ hk
   rw [← sgn_div] at h

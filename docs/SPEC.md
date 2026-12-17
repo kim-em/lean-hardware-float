@@ -57,7 +57,7 @@ Three relations are kept distinct throughout:
 - **Modes** (`RoundingMode`): `nearestEven` (SSE `RC=00`), `down` (`RC=01`),
   `up` (`RC=10`), `towardZero` (`RC=11`), `nearestAway`, and `odd`
   (round to odd, used internally by the theory).
-- **Binade and quantum.** For `q ≠ 0`, let `E = ⌊log₂ |q|⌋` (`Rat'.log2`) and
+- **Binade and quantum.** For `q ≠ 0`, let `E = ⌊log₂ |q|⌋` (`floorLog2`) and
   `Q = max(E, emin) − (p − 1)` (`Format.quantumExp`). The result is
   `|q| / 2^Q` rounded to an integer `m` in the chosen direction
   (`roundToInt`), times `2^Q`, with the sign of `q`. Because `Q` is fixed
@@ -99,7 +99,7 @@ each mode, without reference to the definition) are in the theory layer.
 
 There are six flags, in MXCSR bit order: invalid (IE, bit 0), denormal
 operand (DE, 1), divide-by-zero (ZE, 2), overflow (OE, 3), underflow (UE, 4)
-and precision (PE, 5). `Flags.toNat` gives the MXCSR bits.
+and precision (PE, 5). `Flags.toNat` gives the MXCSR bits (`IEEEFloat.Flags.toNat`, in field order).
 
 **Exception priority** (SDM Vol. 1 §4.9.2), highest first:
 1. invalid caused by a signalling NaN operand;
@@ -144,10 +144,9 @@ neither DAZ nor FTZ. The environment layer adds DAZ, FTZ, unmasked
 exceptions and sticky accumulation.
 
 Each is the generic operation of §16 at `x86Policy`
-(`Spec.add f rm a b = IEEEFloat.Spec.add x86Policy f rm a b`, and so on),
-and is proved equal, by `rfl`, to its frozen pre-generic definition in
-`X86Float/Legacy.lean` (`Spec.add_eq_legacy`, …). The rules below are the
-x86 instance; `Legacy` shows them as one case split per operation.
+(`Spec.add f rm a b = IEEEFloat.Spec.add x86Policy f rm a b`, and so on).
+The rules below are the x86 instance; `Spec.add_eq_cases` and the rest
+state each as one case split, by `rfl`.
 
 Every operation first applies the NaN rules (§4). After that:
 
@@ -767,7 +766,7 @@ rationals that round (nearest-even) to `v`:
 
 `round_ne_eq_iff` / `roundBits_ne_eq_iff` prove that `q` rounds to `v`
 iff `q` is in this interval. Supporting results: the specification of
-`Rat'.log2` (`log2_spec`, `log2_eq`) and of `roundToInt .nearestEven`
+`floorLog2` (`floorLog2_spec`, `floorLog2_eq_of_bounds`) and of `roundToInt .nearestEven`
 (`roundToInt_ne_eq_iff`); the binade condition `qOf_eq_iff`;
 `round_ne_valid` (nearest-even rounding always produces a valid value);
 `round_ne_neg`/`roundBits_ne_neg` (rounding commutes with negation for
@@ -1232,8 +1231,10 @@ generic specification for every policy (`Ref.add_eq` and the rest;
 `div_eq` and `sqrt_eq` assume that the NaN rules return a result whenever
 an operand is a NaN, `P.nan.nan2 a b = none → b.isNaN = false` and
 `P.nan.nan1 a = none → a.isNaN = false`). The x86 reference operations are
-their `x86Policy` instances by `rfl` (`X86Float.Ref.add_eq_generic` and the
-rest).
+their `x86Policy` instances by definition (`X86Float.Ref.add` is
+`IEEEFloat.Ref.add x86Policy`; `X86Float.Ref.add_eq_generic` and the rest).
+Both namespaces define `add`, …, `ofInt`, so with both `IEEEFloat.Ref` and
+`X86Float.Ref` open a bare `add` is ambiguous: qualify it.
 
 **Result bits** (`IEEEFloat/Theory/PolicyBits.lean`). The denormal-operand
 flag, exact-tiny underflow and `intInvalid` affect only flags or integer
@@ -1246,26 +1247,13 @@ whose result under `P` is not a NaN, `add`, …, `fma` give the same result
 bits under `Q` (`Spec.add_bits`, …, `fma_bits`), and `convert` does on
 every non-NaN operand (`convert_bits`).
 
-**Pinning the x86 instance.** Each x86 operation is equal to two
-copies of its pre-split definition in `X86Float/Legacy.lean`:
-`Legacy.add` and the rest call the live helpers (`NaN.propagate`,
-`Spec.finite`, …), for proofs that reason by the old case split
-(`Spec.add_eq_legacy`); `Legacy.Frozen.add` and the rest call frozen copies
-of every behaviour-sensitive helper (the x86 NaN rules, the integer
-indefinite value, `finite`, `sqrtPos`, `toInt?`, and the rounding itself:
-`log2`, `roundToInt`, `quantumExp`, `maxQuantumExp`, `maxFinite`,
-`overflowValue`, `isTiny`, `round`, `roundBits`), so `Spec.add_eq_frozen`
-and the rest pin the pre-split result bits and flags even if a live helper
-changes. `Spec.add_eq_legacy` is `rfl`. Since milestone 19 the encoding layer
-(the format parameters, the `Bits` accessors, the `Value` functions,
-`decode` and `encode`) is copied into `Legacy.Frozen` as well, and the
-`_eq_frozen` theorems rewrite the frozen `decode` and the helpers that call
-it to the live ones (`Legacy.frozen_decode_eq`, …) and close by `rfl`. What remains shared is the
-types (`Format`, `Value`, `Flags`, …), `Rat'.log2` and the like.
-`FrozenCheck` (`tests/lean/X86FloatTest/FrozenCheck.lean`, run by
-`scripts/audit.sh`) compares every core or x86 constant that `Legacy.Frozen`
-reaches, and every frozen copy of the encoding layer, with its pre-split
-type and value, recorded in `tests/frozen-foundation.txt`.
+**The x86 instance.** Each x86 operation is the generic one at
+`x86Policy` by definition. `Spec.add_eq_cases` and the rest
+(`X86Float/Spec/Ops.lean`) unfold it, by `rfl`, to one case split with the
+x86 NaN rules, `Spec.finite`, `Spec.sqrtPos` and `Spec.toInt?`; the x86
+reference implementation is the generic one at `x86Policy` too
+(`Ref.add_eq_cases`, …). The hardware differential tests and the oracle
+tests pin the result bits and flags.
 
 ## 17. The C contract in the core — `IEEEFloat/C/Permitted.lean`
 
@@ -1321,8 +1309,9 @@ that the raw `minsd 1.0, qNaN` result (the NaN) is not a permitted
 `fmin(1.0, qNaN)`, that an evaluation of `-x` that does not flip the sign
 is rejected, and that a NaN conversion to an integer without invalid is
 rejected.
-The register encodings of the x86 results (`Spec.Cmp.rflags`, the MXCSR
-encoding `Flags.toNat`/`ofNat`) are x86-specific and live in `X86Float`.
+The RFLAGS encoding of the x86 comparisons (`Spec.Cmp.rflags`) is
+x86-specific and lives in `X86Float`; `Flags.toNat`/`ofNat` pack the flags
+as bits 0–5 in field order, the MXCSR and x87 status word layout.
 
 ## 18. AArch64 — `AArch64Float/`
 
@@ -2639,12 +2628,12 @@ generic operation raises; or `none` for an unsupported register.
 | `fcom`, `fcomM32`, `fcomM64` | `fcom`/`fcomp`/`fcompp`, memory forms | `C3 C2 C0`; invalid for any NaN. |
 | `fucom` | `fucom`/`fucomp`/`fucompp` | `C3 C2 C0`; invalid only for a signalling NaN. |
 | `ftst` | `ftst` | `ST(0)` against `+0`, invalid for any NaN. |
-| `fcomi`, `fucomi` | `fcomi`/`fcomip`, `fucomi`/`fucomip` | `ZF PF CF` (`cmpZPC`), with the invalid rule of `fcom` and `fucom`. `C3 C2 C0` are unchanged. |
+| `fcomi`, `fucomi` | `fcomi`/`fcomip`, `fucomi`/`fucomip` | `ZF PF CF` (`cmpCodes`), with the invalid rule of `fcom` and `fucom`. `C3 C2 C0` are unchanged. |
 | `cmpPredWith`, `cmpPred` | (none) | The IEEE 754-2019 §5.11 predicates on two registers. |
 
 **Condition codes.** `cmpCodes` gives `C3 C2 C0` = `000` for greater,
-`001` for less, `100` for equal and `111` for unordered. `cmpZPC` gives
-`ZF PF CF` with the same pattern, as `ucomis*` sets them. A comparison
+`001` for less, `100` for equal and `111` for unordered; `fcomi` and
+`fucomi` set `ZF PF CF` to the same pattern, as `ucomis*` sets them. A comparison
 returns its codes as an update (`CmpOutcome.codes = some …`). Part 20d
 returns `none` for an invalid comparison with invalid unmasked, which
 leaves the codes unchanged. The `fcom` family and `ftst` clear `C1`;
@@ -2768,8 +2757,8 @@ The theorems of PLAN.md's *Theory* for these operations are in
 | `arith_qnan_snan`, `arith_nan_larger`, `arith_nan_positive` | Quiet beats signalling, the larger fraction wins, and on equal fractions the positive NaN wins, each in both positions. |
 | `div_by_zero`, `arith_div_by_zero` | A finite nonzero dividend, marked or not, over a zero gives the infinity of the xor sign with divide-by-zero alone. |
 | `x87Policy_nan_lawful`, `add_x87_x86` … `fma_x87_x86`, `add_x87_default` | `x87Policy` is lawful and differs from `x86Policy` only in its NaN rules (`x86Policy_eqExceptNaN_x87`). By `IEEEFloat.Spec.add_indep` and the others, on non-NaN operands with a non-NaN SSE result the x87 operation is the SSE one, bits and flags, so the x86 class tables (§16) apply. An invalid operation without NaN operands gives the default NaN. |
-| `compare_some`, `fcom_of_operand`, `fucom_of_operand`, `fcomi_of_operand`, `fucomi_of_operand`, `ftst_of_operand` | The codes are `cmpCodes (Spec.cmp a b)` (or `cmpZPC`); invalid is `a.isNaN ∨ b.isNaN` for `fcom`, `fcomi` and `ftst` and `a.isSNaN ∨ b.isSNaN` for `fucom` and `fucomi`; the denormal flag is raised when no operand is a NaN and one is subnormal or marked. |
-| `cmpCodes_eq`, `cmpCodes_injective`, `cmpZPC_eq` | `C3` is equal-or-unordered, `C2` unordered, `C0` less-or-unordered. |
+| `compare_some`, `fcom_of_operand`, `fucom_of_operand`, `fcomi_of_operand`, `fucomi_of_operand`, `ftst_of_operand` | The codes are `cmpCodes (Spec.cmp a b)`; invalid is `a.isNaN ∨ b.isNaN` for `fcom`, `fcomi` and `ftst` and `a.isSNaN ∨ b.isSNaN` for `fucom` and `fucomi`; the denormal flag is raised when no operand is a NaN and one is subnormal or marked. |
+| `cmpCodes_eq`, `cmpCodes_injective` | `C3` is equal-or-unordered, `C2` unordered, `C0` less-or-unordered. |
 | `fcomi_ofCanon`, `fucomi_ofCanon` | On canonical operands `fcomi` and `fucomi` are SSE's `comis*` and `ucomis*`. |
 | `fcom_unsupported_left` … `ftst_unsupported` | An unsupported operand compares unordered (`111`) with invalid alone. |
 | `fcom_c1` … `fcomM64_c1`, `fcom_codes_isSome` … | The comparisons clear `C1` and, masked, always write their codes. |

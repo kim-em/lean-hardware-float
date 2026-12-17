@@ -23,9 +23,6 @@ lawful NaN rules select nothing.
 namespace IEEEFloat
 namespace Fast
 
-theorem flags_or_empty (a : Flags) : a ||| ({} : Flags) = a := by
-  cases a; simp only [HOr.hOr, OrOp.or, Bool.or_false]
-
 /-- Input flushing leaves a finite operand with biased exponent `be` alone:
 the policy does not flush the format, or the operand is normal. -/
 @[inline] def unflushedU (P : Policy) (f : Format) (be : UInt64) : Bool :=
@@ -81,7 +78,7 @@ theorem unpack1_keep (P : Policy) {α : Type} (k : Bits f → α × Flags) (a : 
   rcases hfl : P.flushInput f with _ | fl
   · rfl
   · have ha := h.resolve_left (by simp [hfl])
-    simp only [flushIn_keep ha, flags_or_empty]
+    simp only [flushIn_keep ha, Flags.or_empty]
 
 theorem unpack2_keep (P : Policy) {α : Type} (k : Bits f → Bits f → α × Flags) (a b : Bits f)
     (ha : P.flushInput f = none ∨ a.isSubnormal = false)
@@ -91,7 +88,7 @@ theorem unpack2_keep (P : Policy) {α : Type} (k : Bits f → Bits f → α × F
   · rfl
   · have ha := ha.resolve_left (by simp [hfl])
     have hb := hb.resolve_left (by simp [hfl])
-    simp only [flushIn_keep ha, flushIn_keep hb, flags_or_empty]
+    simp only [flushIn_keep ha, flushIn_keep hb, Flags.or_empty]
 
 theorem unpack3_keep (P : Policy) {α : Type} (k : Bits f → Bits f → Bits f → α × Flags)
     (x y z : Bits f) (hx : P.flushInput f = none ∨ x.isSubnormal = false)
@@ -103,7 +100,7 @@ theorem unpack3_keep (P : Policy) {α : Type} (k : Bits f → Bits f → Bits f 
   · have hx := hx.resolve_left (by simp [hfl])
     have hy := hy.resolve_left (by simp [hfl])
     have hz := hz.resolve_left (by simp [hfl])
-    simp only [flushIn_keep hx, flushIn_keep hy, flushIn_keep hz, flags_or_empty]
+    simp only [flushIn_keep hx, flushIn_keep hy, flushIn_keep hz, Flags.or_empty]
 
 /-- The policy's denormal flag of finite operands, from the fields. -/
 theorem denormalFlag_finite (P : Policy) {a b : Bits f} {sa sb : Bool}

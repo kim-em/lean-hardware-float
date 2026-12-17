@@ -8,7 +8,7 @@ import X86FloatTest.TestFloat
 open IEEEFloat
 
 /-!
-# Berkeley TestFloat: the x87 conversions (milestone 20a), arithmetic (20c) and precision control (20d)
+# Berkeley TestFloat: the x87 conversions, arithmetic and precision control
 
 The `extF80` conversions of `testfloat_gen` at rounding precision 80
 (`-precision80`, its default) with tininess after rounding, against
@@ -61,7 +61,7 @@ def nonCanonical (x : Nat) : Bool := !XBits.isCanonical (f := Format.x87) (f80 x
 
 /-- A float result with x87 status (`C1` dropped). -/
 def outX {α : Type} (toNat : α → Nat) (r : α × X87.Status) : Ours :=
-  ⟨some (toNat r.1), X86Float.Flags.toNat r.2.flags⟩
+  ⟨some (toNat r.1), IEEEFloat.Flags.toNat r.2.flags⟩
 
 /-- `o` if every alternative form agrees with it, otherwise an outcome
 that matches nothing (`none` with all flags). -/
@@ -70,15 +70,15 @@ def agree (o : Ours) (alts : List Ours) : Ours :=
 
 /-- An integer store as an `Ours`: no value when invalid. -/
 def outIntStore {w : Nat} (r : BitVec w × X87.Status) : Ours :=
-  ⟨if r.2.flags.invalid then none else some r.1.toNat, X86Float.Flags.toNat r.2.flags⟩
+  ⟨if r.2.flags.invalid then none else some r.1.toNat, IEEEFloat.Flags.toNat r.2.flags⟩
 
 /-- A specification-form integer result (`none` is invalid) of rounding the
 operand `x`, at width `w`: inexact iff the integer differs from the value. -/
 def outIntSpec (w : Nat) (x : X87.F80) (o : Option Int) : Ours :=
   match o with
-  | none => ⟨none, X86Float.Flags.toNat { invalid := true }⟩
+  | none => ⟨none, IEEEFloat.Flags.toNat { invalid := true }⟩
   | some t => ⟨some (BitVec.ofInt w t).toNat,
-      X86Float.Flags.toNat
+      IEEEFloat.Flags.toNat
         { precision := decide (some (t : Rat) ≠ XBits.toRat? (f := Format.x87) x) }⟩
 
 /-- An x87 function: the four x87 rounding modes; an `extF80` operand that
@@ -129,9 +129,9 @@ the instruction of the same kind: `fcom`/`fucom` (`C3 C2 C0`) for `eq`,
 `fcomi`/`fucomi` (`ZF PF CF`) for `lt` and `le`. -/
 def cmpX (signaling : Bool) (p : CmpPred) (a b : X87.F80) : Ours :=
   let r := X87.cmpPredWith signaling p a b
-  let o : Ours := ⟨some (if r.1 then 1 else 0), X86Float.Flags.toNat r.2⟩
+  let o : Ours := ⟨some (if r.1 then 1 else 0), IEEEFloat.Flags.toNat r.2⟩
   let viaCodes (out : X87.CmpOutcome) (holds : Bool × Bool × Bool → Bool) : Ours :=
-    ⟨out.codes.map fun c => if holds c then 1 else 0, X86Float.Flags.toNat out.status.flags⟩
+    ⟨out.codes.map fun c => if holds c then 1 else 0, IEEEFloat.Flags.toNat out.status.flags⟩
   let alt := match p with
     | .eq => viaCodes (if signaling then X87.fcom a b else X87.fucom a b)
         fun (c3, c2, _) => c3 && !c2
@@ -158,7 +158,7 @@ def funcsX87Arith : List Func :=
     cmp "eq" false .eq, cmp "le" true .le, cmp "lt" true .lt,
     cmp "eq_signaling" true .eq, cmp "le_quiet" false .le, cmp "lt_quiet" false .lt ]
 
-/-- The x87 arithmetic under precision control (milestone 20d):
+/-- The x87 arithmetic under precision control:
 `extF80_add sub mul div sqrt` at testfloat_gen's rounding precision 32 and
 64 (`-precision32`, `-precision64`) against `X87.arithRegPC` and
 `X87.fsqrtPC` at precision control single and double, in the four x87

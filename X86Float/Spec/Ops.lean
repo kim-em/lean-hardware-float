@@ -6,7 +6,7 @@ module
 
 public import IEEEFloat.Spec.Basic
 public import X86Float.Spec.NaN
-public import X86Float.Legacy
+public import X86Float.Policy
 
 open IEEEFloat
 
@@ -146,10 +146,6 @@ def convert (src dst : Format) (rm : RoundingMode) (a : Bits src) : Bits dst × 
 round the integer; zero gives `+0`. -/
 def ofInt (n : Int) : Bits f × Flags := IEEEFloat.Spec.ofInt x86Policy f rm n
 
--- The pre-split equation lemma of `ofInt`.
-private theorem realizeOfIntEqn : True := by
-  have := @ofInt.eq_1
-  trivial
 /-- `cvttss2si`/`cvttsd2si` at width `w`: truncate; a NaN, an infinity or an
 out-of-range input gives the integer indefinite value and raises invalid.
 Inexact truncation raises precision.  (No denormal flag.) -/
@@ -174,125 +170,120 @@ theorem unordered_eq_generic (a b : Bits f) :
     unordered f a b = IEEEFloat.Spec.unordered x86Policy f a b := rfl
 end
 
-/-! ## The x86 instance is the pre-split specification
+/-! ## The operations unfolded at `x86Policy`
 
-Each operation above is the generic operation at `x86Policy`; each is equal,
-by definitional unfolding, to its pre-split definition in
-`X86Float.Legacy`, for every format, rounding mode and operand, bits and
-flags. -/
+Each operation is the generic one at `x86Policy`, which has no input or
+output flushing, raises the denormal flag and rounds with tininess after
+rounding.  These equations state it as the case split with the x86 NaN
+rules (`NaN.propagate`, `NaN.invalid`, `NaN.convert`), `Spec.finite`,
+`Spec.sqrtPos` and `Spec.toInt?`, all by definitional unfolding. -/
 
-theorem add_eq_legacy (a b : Bits f) : add f rm a b = Legacy.add f rm a b := rfl
-theorem sub_eq_legacy (a b : Bits f) : sub f rm a b = Legacy.sub f rm a b := rfl
-theorem mul_eq_legacy (a b : Bits f) : mul f rm a b = Legacy.mul f rm a b := rfl
-theorem div_eq_legacy (a b : Bits f) : div f rm a b = Legacy.div f rm a b := rfl
-theorem sqrt_eq_legacy (a : Bits f) : sqrt f rm a = Legacy.sqrt f rm a := rfl
-theorem fma_eq_legacy (x y z : Bits f) : fma f rm x y z = Legacy.fma f rm x y z := rfl
-theorem fmadd132_eq_legacy (a b c : Bits f) : fmadd132 f rm a b c = Legacy.fmadd132 f rm a b c := rfl
-theorem fmadd213_eq_legacy (a b c : Bits f) : fmadd213 f rm a b c = Legacy.fmadd213 f rm a b c := rfl
-theorem fmadd231_eq_legacy (a b c : Bits f) : fmadd231 f rm a b c = Legacy.fmadd231 f rm a b c := rfl
-theorem convert_eq_legacy (src dst : Format) (a : Bits src) :
-    convert src dst rm a = Legacy.convert src dst rm a := rfl
-theorem ofInt_eq_legacy (n : Int) : ofInt f rm n = Legacy.ofInt f rm n := rfl
-theorem cvtt_eq_legacy (w : Nat) (a : Bits f) : cvtt f w a = Legacy.cvtt f w a := rfl
+section
+open IEEEFloat.Spec (finite denormalFlag inf zero sumZeroSign sqrtPos toInt?)
 
-/-! The same, against the copies in `X86Float.Legacy.Frozen`, which share no
-helper (NaN rules, integer indefinite, `finite`, `sqrtPos`, `toInt?`, …)
-with the live specification: these pin the pre-split result bits and flags
-even if a live helper changes. -/
+theorem add_eq_cases (a b : Bits f) : add f rm a b =
+    match NaN.propagate [a, b] with
+    | some r => r
+    | none =>
+      match decode a, decode b with
+      | .inf s, .inf t => if s == t then (inf f s, {}) else NaN.invalid f
+      | .inf s, _ => (inf f s, denormalFlag f [b])
+      | _, .inf t => (inf f t, denormalFlag f [a])
+      | x, y =>
+        let (r, fl) := finite f rm (x.rat + y.rat) (sumZeroSign f rm x y)
+        (r, fl ||| denormalFlag f [a, b]) := rfl
 
-end Spec
+theorem sub_eq_cases (a b : Bits f) : sub f rm a b =
+    match NaN.propagate [a, b] with
+    | some r => r
+    | none =>
+      match decode a, decode b with
+      | .inf s, .inf t => if s != t then (inf f s, {}) else NaN.invalid f
+      | .inf s, _ => (inf f s, denormalFlag f [b])
+      | _, .inf t => (inf f (!t), denormalFlag f [a])
+      | x, y =>
+        let y' : Value f := match y with | .finite s be m => .finite (!s) be m | v => v
+        let (r, fl) := finite f rm (x.rat - y.rat) (sumZeroSign f rm x y')
+        (r, fl ||| denormalFlag f [a, b]) := rfl
 
-/-! Milestone 19 rebuilt `decode` on core's `UnpackedFloat`; the frozen
-`decode` is the field reading, which is `IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields`.  The frozen helpers that
-decode are rewritten to the live ones, and the rest is definitional. -/
+theorem mul_eq_cases (a b : Bits f) : mul f rm a b =
+    match NaN.propagate [a, b] with
+    | some r => r
+    | none =>
+      let s := a.sign != b.sign
+      match decode a, decode b with
+      | .inf _, y => if y.isZero then NaN.invalid f else (inf f s, denormalFlag f [b])
+      | x, .inf _ => if x.isZero then NaN.invalid f else (inf f s, denormalFlag f [a])
+      | x, y =>
+        let (r, fl) := finite f rm (x.rat * y.rat) s
+        (r, fl ||| denormalFlag f [a, b]) := rfl
 
-namespace Legacy
+theorem div_eq_cases (a b : Bits f) : div f rm a b =
+    match NaN.propagate [a, b] with
+    | some r => r
+    | none =>
+      let s := a.sign != b.sign
+      match decode a, decode b with
+      | .inf _, .inf _ => NaN.invalid f
+      | .inf _, _ => (inf f s, denormalFlag f [b])
+      | _, .inf _ => (zero f s, denormalFlag f [a])
+      | x, y =>
+        if y.isZero then
+          if x.isZero then NaN.invalid f else (inf f s, { divByZero := true })
+        else
+          let (r, fl) := finite f rm (x.rat / y.rat) s
+          (r, fl ||| denormalFlag f [a, b]) := rfl
 
-theorem frozen_decode_eq : @Frozen.decode = @IEEEFloat.decode := by
-  funext f b; rw [IEEEFloat.decode_eq_decodeFields]; rfl
+theorem sqrt_eq_cases (a : Bits f) : sqrt f rm a =
+    match NaN.propagate [a] with
+    | some r => r
+    | none =>
+      match decode a with
+      | .inf false => (inf f false, {})
+      | .inf true => NaN.invalid f
+      | x =>
+        if x.isZero then (a, {})
+        else if x.sign then NaN.invalid f
+        else let (r, fl) := sqrtPos f rm x.rat; (r, fl ||| denormalFlag f [a]) := rfl
 
-theorem frozen_isNaN_eq : @Frozen.Bits.isNaN = @IEEEFloat.Bits.isNaN := by
-  funext f b; show Frozen.Value.isNaN (Frozen.decode b) = _; rw [frozen_decode_eq]; rfl
-theorem frozen_isSNaN_eq : @Frozen.Bits.isSNaN = @IEEEFloat.Bits.isSNaN := by
-  funext f b; show Frozen.Value.isSNaN (Frozen.decode b) = _; rw [frozen_decode_eq]; rfl
-theorem frozen_isSubnormal_eq : @Frozen.Bits.isSubnormal = @IEEEFloat.Bits.isSubnormal := by
-  funext f b; show Frozen.Value.isSubnormal (Frozen.decode b) = _; rw [frozen_decode_eq]; rfl
+theorem fma_eq_cases (x y z : Bits f) : fma f rm x y z =
+    let vx := decode x
+    let vy := decode y
+    let vz := decode z
+    let zeroInf := (vx.isZero && vy.isInf) || (vx.isInf && vy.isZero)
+    match NaN.propagate [x, y, z] with
+    | some r => r
+    | none =>
+      if zeroInf then NaN.invalid f else
+      let ps := vx.sign != vy.sign
+      if vx.isInf || vy.isInf then
+        if vz.isInf && vz.sign != ps then NaN.invalid f
+        else (inf f ps, denormalFlag f [x, y, z])
+      else if vz.isInf then (inf f vz.sign, denormalFlag f [x, y, z])
+      else
+        let p := vx.rat * vy.rat
+        let zs := if p = 0 && vz.isZero && ps == vz.sign then ps else rm == .down
+        let (r, fl) := finite f rm (p + vz.rat) zs
+        (r, fl ||| denormalFlag f [x, y, z]) := rfl
 
-theorem frozen_encode_eq : @Frozen.encode = @IEEEFloat.encode := by
-  funext f v; rw [IEEEFloat.encode_eq_encodeFields]; cases v <;> rfl
-theorem frozen_defaultNaN_eq : @Frozen.defaultNaN = @NaN.default := by
-  funext f; unfold Frozen.defaultNaN; rw [frozen_encode_eq]; rfl
-theorem frozen_invalid_eq : @Frozen.invalid = @NaN.invalid := by
-  funext f; unfold Frozen.invalid; rw [frozen_defaultNaN_eq]; rfl
-theorem frozen_roundBits_eq : @Frozen.roundBits = @IEEEFloat.roundBits := by
-  funext f rm q; unfold Frozen.roundBits; rw [frozen_encode_eq]; rfl
-theorem frozen_sqrtPos_eq : @Frozen.sqrtPos = @IEEEFloat.Spec.sqrtPos := by
-  funext f rm x; unfold Frozen.sqrtPos; rw [frozen_roundBits_eq]; rfl
-theorem frozen_finite_eq : @Frozen.finite = @IEEEFloat.Spec.finite := by
-  funext f rm q zs; unfold Frozen.finite; rw [frozen_encode_eq, frozen_roundBits_eq]; rfl
-theorem frozen_inf_eq : @Frozen.inf = @IEEEFloat.Spec.inf := by
-  funext f s; unfold Frozen.inf; rw [frozen_encode_eq]; rfl
-theorem frozen_zero_eq : @Frozen.zero = @IEEEFloat.Spec.zero := by
-  funext f s; unfold Frozen.zero; rw [frozen_encode_eq]; rfl
+theorem convert_eq_cases (src dst : Format) (a : Bits src) : convert src dst rm a =
+    match decode a with
+    | .nan _ _ => NaN.convert src dst a
+    | .inf s => (encode (Value.inf s), {})
+    | x =>
+      let (r, fl) := finite dst rm x.rat x.sign
+      (r, fl ||| { denormal := x.isSubnormal }) := rfl
 
-theorem frozen_propagate_eq : @Frozen.propagate = @NaN.propagate := by
-  funext f ops; unfold Frozen.propagate; rw [frozen_isNaN_eq, frozen_isSNaN_eq]; rfl
-theorem frozen_denormalFlag_eq : @Frozen.denormalFlag = @IEEEFloat.Spec.denormalFlag := by
-  funext f ops; unfold Frozen.denormalFlag; rw [frozen_isSubnormal_eq]; rfl
-theorem frozen_convertNaN_eq : @Frozen.convertNaN = @NaN.convert := by
-  funext src dst a; unfold Frozen.convertNaN; rw [frozen_isSNaN_eq, frozen_encode_eq]; rfl
-theorem frozen_toInt?_eq : @Frozen.toInt? = @IEEEFloat.Spec.toInt? := by
-  funext f lo hi a; unfold Frozen.toInt?; rw [frozen_decode_eq]; rfl
+/-- Integer to float is `finite` of the integer, `+0` for zero. -/
+theorem ofInt_eq_finite (n : Int) : ofInt f rm n = finite f rm n false := rfl
 
-end Legacy
+theorem cvtt_eq_toInt? (w : Nat) (a : Bits f) : cvtt f w a =
+    match toInt? f (-(2 ^ (w - 1) : Int)) (2 ^ (w - 1) - 1) a with
+    | none => (intIndefinite w, { invalid := true })
+    | some t => (BitVec.ofInt w t, { precision := ((t : Rat) != (decode a).rat) }) := rfl
 
-namespace Spec
-open IEEEFloat.Spec
-
-variable (f : Format) (rm : RoundingMode)
-
-/-- Unfold a frozen operation, rewrite its decoding helpers to the live ones,
-and close by definitional unfolding. -/
-local macro "frozen_eq" op:ident : tactic =>
-  `(tactic| (unfold $op
-             (try rw [Legacy.frozen_propagate_eq]); (try rw [Legacy.frozen_decode_eq])
-             (try rw [Legacy.frozen_denormalFlag_eq]); (try rw [Legacy.frozen_convertNaN_eq])
-             (try rw [Legacy.frozen_toInt?_eq]); (try rw [Legacy.frozen_finite_eq])
-             (try rw [Legacy.frozen_roundBits_eq]); (try rw [Legacy.frozen_inf_eq])
-             (try rw [Legacy.frozen_zero_eq]); (try rw [Legacy.frozen_invalid_eq])
-             (try rw [Legacy.frozen_sqrtPos_eq])
-             (try rw [Legacy.frozen_encode_eq]); rfl))
-
-theorem add_eq_frozen (a b : Bits f) : add f rm a b = Legacy.Frozen.add f rm a b := by
-  frozen_eq Legacy.Frozen.add
-theorem sub_eq_frozen (a b : Bits f) : sub f rm a b = Legacy.Frozen.sub f rm a b := by
-  frozen_eq Legacy.Frozen.sub
-theorem mul_eq_frozen (a b : Bits f) : mul f rm a b = Legacy.Frozen.mul f rm a b := by
-  frozen_eq Legacy.Frozen.mul
-theorem div_eq_frozen (a b : Bits f) : div f rm a b = Legacy.Frozen.div f rm a b := by
-  frozen_eq Legacy.Frozen.div
-theorem sqrt_eq_frozen (a : Bits f) : sqrt f rm a = Legacy.Frozen.sqrt f rm a := by
-  frozen_eq Legacy.Frozen.sqrt
-theorem fma_eq_frozen (x y z : Bits f) : fma f rm x y z = Legacy.Frozen.fma f rm x y z := by
-  frozen_eq Legacy.Frozen.fma
-theorem fmadd132_eq_frozen (a b c : Bits f) :
-    fmadd132 f rm a b c = Legacy.Frozen.fmadd132 f rm a b c :=
-  fma_eq_frozen f rm a c b
-theorem fmadd213_eq_frozen (a b c : Bits f) :
-    fmadd213 f rm a b c = Legacy.Frozen.fmadd213 f rm a b c :=
-  fma_eq_frozen f rm b a c
-theorem fmadd231_eq_frozen (a b c : Bits f) :
-    fmadd231 f rm a b c = Legacy.Frozen.fmadd231 f rm a b c :=
-  fma_eq_frozen f rm b c a
-theorem convert_eq_frozen (src dst : Format) (a : Bits src) :
-    convert src dst rm a = Legacy.Frozen.convert src dst rm a := by
-  frozen_eq Legacy.Frozen.convert
-theorem ofInt_eq_frozen (n : Int) : ofInt f rm n = Legacy.Frozen.ofInt f rm n := by
-  frozen_eq Legacy.Frozen.ofInt
-theorem cvtt_eq_frozen (w : Nat) (a : Bits f) : cvtt f w a = Legacy.Frozen.cvtt f w a := by
-  frozen_eq Legacy.Frozen.cvtt
+end
 
 end Spec
 
 end X86Float
-

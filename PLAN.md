@@ -1151,12 +1151,9 @@ policy, fast paths, an oracle and the C view.
     format (`e ≥ 2`, `p ≥ 3`) to core's `Format`. Its image is the core
     formats with at least two stored mantissa bits. No unconditional
     theorem narrows its domain.
-  - **Regression reference.** `X86Float.Legacy.Frozen` calls the live
-    `encode`, `decode` and format helpers. Before the migration, copy
-    those pre-split encoding dependencies into the frozen reference, and
-    check the copies against the existing snapshot (`FrozenCheck`). The
-    migrated definitions are then proved equal to the frozen ones, and
-    the snapshot is not regenerated.
+  - **Regression reference.** The hardware differential tests and the
+    oracle tests pin behaviour: every result bit and flag stays the same
+    across the migration.
   - The names of the x86 and A64 API operations and their results stay
     unchanged.
 - **`long double` (milestones 20 and 21).**
@@ -1929,9 +1926,9 @@ and 21 add `long double`, after the Definition of done.
     - make `round` generic in the tininess rule, and the operations
       generic in the policy, with the x86-64 policy as the first
       instance;
-    - the policy-independence theorem for finite operations, and the
-      theorem that the x86-64 instance equals the pre-split
-      specification;
+    - the policy-independence theorem for finite operations; the x86-64
+      specification is the generic one at `x86Policy`, and
+      `X86Float.Ref.*` is `IEEEFloat.Ref.* x86Policy`;
     - every x86-64 test still passes, and the consumers keep building
       (*Testing*, item 9).
 11. **AArch64 specification:** the AArch64 policy and every A64

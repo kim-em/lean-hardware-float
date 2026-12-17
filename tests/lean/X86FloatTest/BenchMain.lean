@@ -50,8 +50,8 @@ def clsN : FpClass → UInt64
 def catN : C.FpCategory → UInt64
   | .nan => 0 | .infinite => 1 | .zero => 2 | .subnormal => 3 | .normal => 4
 def outN {w : Nat} : Outcome (BitVec w) → UInt64
-  | .ok r fl => r.toNat.toUInt64 ^^^ ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
-  | .fault fl => (X86Float.Flags.toNat fl).toUInt64 ||| 0x8000
+  | .ok r fl => r.toNat.toUInt64 ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
+  | .fault fl => (IEEEFloat.Flags.toNat fl).toUInt64 ||| 0x8000
 def optN {α : Type} (g : α → UInt64) : Option α → UInt64
   | some x => g x
   | none => 0x55
@@ -111,8 +111,8 @@ def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
   benchR "a64 f16 fma fz16" n i16 fun a b c => o (AArch64Float.F16.maddWith ez (v16 a) (v16 b) (v16 c))
   benchR "a64 f64 add (proj)" n i64 fun a b _ => (AArch64Float.F64.add (v64 a) (v64 b)).toNat.toUInt64
   let oN {w : Nat} : AArch64Float.Outcome (BitVec w) → UInt64
-    | .ok r fl => r.toNat.toUInt64 ^^^ ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
-    | .trap fl g => (X86Float.Flags.toNat fl).toUInt64 ||| ((X86Float.Flags.toNat g).toUInt64 <<< 8) ||| 0x8000
+    | .ok r fl => r.toNat.toUInt64 ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
+    | .trap fl g => (IEEEFloat.Flags.toNat fl).toUInt64 ||| ((IEEEFloat.Flags.toNat g).toUInt64 <<< 8) ||| 0x8000
   benchR "a64 f64 addEnv default" n i64 fun a b _ => oN (AArch64Float.F64.addEnv e (v64 a) (v64 b))
   -- comparisons, min/max and conversions
   benchR "a64 f64 cmp" n i64 fun a b _ => o (AArch64Float.F64.cmpWith e (v64 a) (v64 b))
@@ -179,7 +179,7 @@ def randX87 (n : Nat) (seed : UInt64) (base span : Nat) : Array X87.F80 := Id.ru
     out := out.push (BitVec.ofNat 80 (se * 2 ^ 64 + (a.toNat ||| 2 ^ 63)))
   return out
 
-def stN (s : X87.Status) : UInt64 := (X86Float.Flags.toNat s.flags).toUInt64 ^^^ (if s.c1 then 0x100 else 0)
+def stN (s : X87.Status) : UInt64 := (IEEEFloat.Flags.toNat s.flags).toUInt64 ^^^ (if s.c1 then 0x100 else 0)
 def fxN : X87.FxamClass → UInt64
   | .unsupported => 0 | .nan => 1 | .normal => 2 | .infinity => 3 | .zero => 4 | .empty => 5
   | .denormal => 6
@@ -239,7 +239,7 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   -- the environment wrappers (default control word) and the C view
   let env := X87.Env.default
   let eN (r : Option (X87.F80 × X87.Env)) : UInt64 := match r with
-    | some (v, e) => u80 v ^^^ (X86Float.Flags.toNat e.sw.flags).toUInt64
+    | some (v, e) => u80 v ^^^ (IEEEFloat.Flags.toNat e.sw.flags).toUInt64
     | none => 0
   benchX "x87 env fadd" n pairs fun (x, y) => eN (X87.arithRegEnv env .add x y)
   benchX "x87 env fmul" n pairs fun (x, y) => eN (X87.arithRegEnv env .mul x y)
@@ -266,7 +266,7 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "C long double sqrt" n pos fun x => u80 (C.LongDouble.sqrt x)
   benchX "C long double fma" n triples fun ((x, y), z) => u80 (C.LongDouble.fma x y z)
   benchX "C long double toUInt64AnnexF" n ints fun x =>
-    let r := C.LongDouble.toUInt64AnnexF x; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+    let r := C.LongDouble.toUInt64AnnexF x; r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
   benchX "C long double fmin" n pairs fun (x, y) => u80 (C.LongDouble.fmin x y)
   -- the hardware diff's random operands (every class, exponents near each
   -- other and near the ends of the range): add, sub, mul, div and sqrt in
@@ -584,9 +584,9 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api C double toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (C.Double.toInt32? a.toBitVec)
     -- the Annex F unsigned conversions (integer kernel `IEEEFloat.Fast.toUIntAnnexFU`)
     benchR "api C double toUInt64AnnexF" n i64 fun a _ _ =>
-      let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+      let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
     benchR "api C float toUInt64AnnexF" n i32 fun a _ _ =>
-      let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+      let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
     -- in-range operands with fractional parts (truncation and the precision flag):
     -- positive, unbiased exponent in [-1, 51] (binary64) or [-1, 22] (binary32)
     let inU64 := i64.map fun (a, b, c) =>
@@ -594,9 +594,9 @@ def main (args0 : List String) : IO UInt32 := do
     let inU32 := i32.map fun (a, b, c) =>
       (((126 + a % 24) <<< 23) ||| (b &&& 0x7FFFFF), b, c)
     benchR "api C double toUInt64AnnexF in range" n inU64 fun a _ _ =>
-      let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+      let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
     benchR "api C float toUInt64AnnexF in range" n inU32 fun a _ _ =>
-      let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (X86Float.Flags.toNat r.2).toUInt64
+      let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
     benchR "api C float fmin" n i32 fun a b _ => (C.Single.fmin a.toUInt32.toBitVec b.toUInt32.toBitVec).toNat.toUInt64
     benchR "api C float fpclassify" n i32 fun a _ _ => catN (C.Single.fpclassify a.toUInt32.toBitVec)
     -- the MXCSR environment (X86Float/APIEnv.lean)

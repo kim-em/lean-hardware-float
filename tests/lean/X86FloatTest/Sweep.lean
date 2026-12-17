@@ -19,16 +19,16 @@ open X86Float
 abbrev UnaryModel := UInt64 → UInt64 × UInt8
 
 def unaryModel (I : Impl) (rm : RoundingMode) : String → Option UnaryModel
-  | "sqrtss" => some fun a => let r := I.sqrt B32 rm (b32 a); (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
-  | "sqrtsd" => some fun a => let r := I.sqrt B64 rm (b64 a); (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
-  | "cvtss2sd" => some fun a => let r := I.convert B32 B64 rm (b32 a); (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
-  | "cvtsd2ss" => some fun a => let r := I.convert B64 B32 rm (b64 a); (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
-  | "cvttss2si32" => some fun a => let r := I.cvtt B32 32 (b32 a); (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
-  | "cvttss2si64" => some fun a => let r := I.cvtt B32 64 (b32 a); (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
-  | "cvttsd2si32" => some fun a => let r := I.cvtt B64 32 (b64 a); (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
-  | "cvttsd2si64" => some fun a => let r := I.cvtt B64 64 (b64 a); (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
-  | "cvtsi2ss32" => some fun a => let r := I.ofInt B32 rm (int32Of a); (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
-  | "cvtsi2sd32" => some fun a => let r := I.ofInt B64 rm (int32Of a); (r.1.toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
+  | "sqrtss" => some fun a => let r := I.sqrt B32 rm (b32 a); (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+  | "sqrtsd" => some fun a => let r := I.sqrt B64 rm (b64 a); (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+  | "cvtss2sd" => some fun a => let r := I.convert B32 B64 rm (b32 a); (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+  | "cvtsd2ss" => some fun a => let r := I.convert B64 B32 rm (b64 a); (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+  | "cvttss2si32" => some fun a => let r := I.cvtt B32 32 (b32 a); (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+  | "cvttss2si64" => some fun a => let r := I.cvtt B32 64 (b32 a); (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+  | "cvttsd2si32" => some fun a => let r := I.cvtt B64 32 (b64 a); (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+  | "cvttsd2si64" => some fun a => let r := I.cvtt B64 64 (b64 a); (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+  | "cvtsi2ss32" => some fun a => let r := I.ofInt B32 rm (int32Of a); (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+  | "cvtsi2sd32" => some fun a => let r := I.ofInt B64 rm (int32Of a); (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | _ => none
 
 /-- A unary model through the compiled public API (`F32.sqrtWith`,
@@ -41,40 +41,40 @@ def apiUnaryModel (rm : RoundingMode) : String → Option UnaryModel
   | "sqrtss" => some fun a =>
     let r := F32.sqrtWith rm (.ofNat _ a.toNat)
     (if rm == .nearestEven then (F32.sqrt (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
-      (X86Float.Flags.toNat r.2).toUInt8)
+      (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "sqrtsd" => some fun a =>
     let r := F64.sqrtWith rm (.ofNat _ a.toNat)
     (if rm == .nearestEven then (F64.sqrt (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
-      (X86Float.Flags.toNat r.2).toUInt8)
+      (IEEEFloat.Flags.toNat r.2).toUInt8)
   -- exact: no rounding mode
   | "cvtss2sd" => some fun a =>
     let r := F32.toF64With (.ofNat _ a.toNat)
-    ((F32.toF64 (.ofNat _ a.toNat)).toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
+    ((F32.toF64 (.ofNat _ a.toNat)).toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvtsd2ss" => some fun a =>
     let r := F64.toF32With rm (.ofNat _ a.toNat)
     (if rm == .nearestEven then (F64.toF32 (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
-      (X86Float.Flags.toNat r.2).toUInt8)
+      (IEEEFloat.Flags.toNat r.2).toUInt8)
   -- truncating: no rounding mode
   | "cvttss2si32" => some fun a =>
     let r := F32.cvtt32With (.ofNat _ a.toNat)
-    ((F32.cvtt32 (.ofNat _ a.toNat)).toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
+    ((F32.cvtt32 (.ofNat _ a.toNat)).toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvttss2si64" => some fun a =>
     let r := F32.cvtt64With (.ofNat _ a.toNat)
-    ((F32.cvtt64 (.ofNat _ a.toNat)).toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
+    ((F32.cvtt64 (.ofNat _ a.toNat)).toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvttsd2si32" => some fun a =>
     let r := F64.cvtt32With (.ofNat _ a.toNat)
-    ((F64.cvtt32 (.ofNat _ a.toNat)).toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
+    ((F64.cvtt32 (.ofNat _ a.toNat)).toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvttsd2si64" => some fun a =>
     let r := F64.cvtt64With (.ofNat _ a.toNat)
-    ((F64.cvtt64 (.ofNat _ a.toNat)).toNat.toUInt64, (X86Float.Flags.toNat r.2).toUInt8)
+    ((F64.cvtt64 (.ofNat _ a.toNat)).toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvtsi2ss32" => some fun a =>
     let r := F32.ofInt32With rm (.ofNat _ a.toNat)
     (if rm == .nearestEven then (F32.ofInt32 (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
-      (X86Float.Flags.toNat r.2).toUInt8)
+      (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvtsi2sd32" => some fun a =>
     let r := F64.ofInt32With rm (.ofNat _ a.toNat)
     (if rm == .nearestEven then (F64.ofInt32 (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
-      (X86Float.Flags.toNat r.2).toUInt8)
+      (IEEEFloat.Flags.toNat r.2).toUInt8)
   | _ => none
 
 /-- The sweep models: `api` (the compiled public API, `apiUnaryModel`),

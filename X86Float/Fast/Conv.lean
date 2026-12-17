@@ -75,7 +75,7 @@ theorem convertU_eq {src dst : Format} (hs : Good src) (hd : Good dst) (rm : Rou
   · rename_i h
     exact IEEEFloat.Fast.convertFinW_eq x86Policy hs hd rm a h rfl rfl
   · rename_i h
-    unfold convertZIN Ref.convert
+    unfold convertZIN; rw [Ref.convert_eq_cases]
     rw [isNaNU_eq hs, isInfU_eq hs, signU_eq hs]
     by_cases hn : a.isNaN = true
     · rw [ite_eq_left hn]
@@ -115,7 +115,7 @@ theorem ofIntU_eq (hf : Good f) (rm : RoundingMode) (n : Int) :
   split
   · rename_i h
     rw [ofMagU_eq hf]
-    unfold Ref.ofInt
+    rw [Ref.ofInt_eq_finiteInt]
     congr 1
     rw [toNat_toUInt64_of_lt h]
     by_cases hn : n < 0

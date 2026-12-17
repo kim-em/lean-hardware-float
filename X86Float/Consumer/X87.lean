@@ -14,7 +14,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# The x87 consumer sequences (milestone 20c)
+# The x87 consumer sequences
 
 x86-64 has no x87 instruction for the unsigned 64-bit conversions, and
 code for processors without SSE3 has no `fisttp`, so compilers emit
@@ -300,7 +300,7 @@ private theorem toInt?_ofCanon (lo hi : Int) (b : Bits X87.fmt) :
 
 /-- The comparison of `fcomi` against `2^63` on an operand. -/
 private theorem fcomi_of_operand {x : F80} {b : Bits X87.fmt} {d : Bool} (h : x.operand = some (b, d)) :
-    (fcomi x (ofCanon x87two63)).codes = some (cmpZPC (IEEEFloat.Spec.cmp X87.fmt b x87two63)) ∧
+    (fcomi x (ofCanon x87two63)).codes = some (cmpCodes (IEEEFloat.Spec.cmp X87.fmt b x87two63)) ∧
       (fcomi x (ofCanon x87two63)).status.flags.invalid = (b.isNaN || x87two63.isNaN) := by
   unfold fcomi
   rw [show reg x = some (b, d) from h,
@@ -379,7 +379,7 @@ theorem f80ToU64With_of_toUInt64?' (rm : RoundingMode) {x : F80} {u : UInt64}
   · have hcmp : IEEEFloat.Spec.cmp X87.fmt b x87two63 = .lt := by
       rw [Spec.cmp_lt_iff_of_finite hxfin cfin, crat, hX]; exact hlt
     rw [hcmp]
-    simp only [cmpZPC, cmpCodes, ↓reduceIte]
+    simp only [cmpCodes, ↓reduceIte]
     have ht63 : t < 2 ^ 63 := by
       rcases Grid.rat_lt_or_le X 0 with hn | hn
       · rcases htr' with ⟨h, -, -, -⟩ | ⟨-, h, -, -⟩
@@ -410,13 +410,13 @@ theorem f80ToU64With_of_toUInt64?' (rm : RoundingMode) {x : F80} {u : UInt64}
         IEEEFloat.Spec.cmp X87.fmt b x87two63 = .eq := by
       revert hcmp hcmp'
       cases IEEEFloat.Spec.cmp X87.fmt b x87two63 <;> simp
-    have hcf' : (match some (cmpZPC (IEEEFloat.Spec.cmp X87.fmt b x87two63)) with
+    have hcf' : (match some (cmpCodes (IEEEFloat.Spec.cmp X87.fmt b x87two63)) with
         | some (_, _, cf) => cf
         | none => false) = false := by
       rcases hgeq with hc | hc <;> rw [hc] <;> rfl
     rw [hcf']
     simp only [Bool.false_eq_true, ↓reduceIte]
-    have hX0 : 0 ≤ X := Rat.le_trans (Rat.le_of_lt (pow_pos _)) hge
+    have hX0 : 0 ≤ X := Rat.le_trans (Rat.le_of_lt (RatPow.two_zpow_pos _)) hge
     have ht63 : 2 ^ 63 ≤ t := by
       have : ((2 ^ 63 : Int) : Rat) < ((t + 1 : Int) : Rat) := by
         rw [← e63, Rat.intCast_add]; exact Std.lt_of_le_of_lt hge hXlt

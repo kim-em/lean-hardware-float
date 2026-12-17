@@ -67,18 +67,51 @@ instance : OrOp Flags where
   or a b := ⟨a.invalid || b.invalid, a.denormal || b.denormal, a.divByZero || b.divByZero,
     a.overflow || b.overflow, a.underflow || b.underflow, a.precision || b.precision⟩
 
-end Flags
+theorem or_empty (a : Flags) : (a ||| {}) = a := by
+  cases a; simp only [HOr.hOr, OrOp.or, Bool.or_false]
 
-namespace Rat'
+/-- Flag inclusion. -/
+def le (a b : Flags) : Prop :=
+  (a.invalid → b.invalid) ∧ (a.denormal → b.denormal) ∧ (a.divByZero → b.divByZero) ∧
+  (a.overflow → b.overflow) ∧ (a.underflow → b.underflow) ∧ (a.precision → b.precision)
+
+instance instLE : LE Flags := ⟨le⟩
+
+theorem le_refl (a : Flags) : a ≤ a := ⟨id, id, id, id, id, id⟩
+
+theorem le_trans {a b c : Flags} (h₁ : a ≤ b) (h₂ : b ≤ c) : a ≤ c :=
+  ⟨fun h => h₂.1 (h₁.1 h), fun h => h₂.2.1 (h₁.2.1 h), fun h => h₂.2.2.1 (h₁.2.2.1 h),
+   fun h => h₂.2.2.2.1 (h₁.2.2.2.1 h), fun h => h₂.2.2.2.2.1 (h₁.2.2.2.2.1 h),
+   fun h => h₂.2.2.2.2.2 (h₁.2.2.2.2.2 h)⟩
+
+theorem le_or_left (a b : Flags) : a ≤ (a ||| b) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro h <;>
+    simp [HOr.hOr, OrOp.or, h]
+
+theorem le_or_right (a b : Flags) : b ≤ (a ||| b) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro h <;>
+    simp [HOr.hOr, OrOp.or, h]
+
+/-- The flags as bits 0–5, in field order (the layout of the x86 MXCSR and
+x87 status word). -/
+def toNat (fl : Flags) : Nat :=
+  (if fl.invalid then 1 else 0) + (if fl.denormal then 2 else 0) +
+  (if fl.divByZero then 4 else 0) + (if fl.overflow then 8 else 0) +
+  (if fl.underflow then 16 else 0) + (if fl.precision then 32 else 0)
+
+/-- The flags of bits 0–5 of `n`, in field order (the inverse of `toNat` on
+`n < 64`). -/
+def ofNat (n : Nat) : Flags :=
+  ⟨n % 2 = 1, n / 2 % 2 = 1, n / 4 % 2 = 1, n / 8 % 2 = 1, n / 16 % 2 = 1, n / 32 % 2 = 1⟩
+
+end Flags
 
 /-- `⌊log₂ a⌋` for `a > 0`: the integer `E` with `2^E ≤ a < 2^(E+1)`.
 Computed from the numerator and denominator; for `a ≤ 0` the result is
 meaningless. -/
-def log2 (a : Rat) : Int :=
+def floorLog2 (a : Rat) : Int :=
   let k : Int := (Nat.log2 a.num.toNat : Int) - (Nat.log2 a.den : Int)
   if (2 : Rat) ^ k ≤ a then k else k - 1
-
-end Rat'
 
 /-- Round a nonnegative rational `x` to an integer in direction `rm`.  `neg`
 says whether the value being rounded is really `-x` (it matters for the
@@ -119,35 +152,9 @@ bits with an unbounded exponent range, is its magnitude below `2^emin`? -/
 def isTiny (f : Format) (rm : RoundingMode) (q : Rat) : Bool :=
   let neg := decide (q < 0)
   let a := if neg then -q else q
-  let Qu := Rat'.log2 a - f.fracBits
+  let Qu := floorLog2 a - f.fracBits
   let mu := roundToInt rm neg (a / (2 : Rat) ^ Qu)
   decide ((mu : Rat) * (2 : Rat) ^ Qu < (2 : Rat) ^ f.emin)
-
-/-- Round a rational to format `f`.  See the module documentation. -/
-def round (f : Format) (rm : RoundingMode) (q : Rat) : Value f × Flags :=
-  if q = 0 then (Value.zero false, {}) else
-  let neg := decide (q < 0)
-  let a := if neg then -q else q
-  let Q := f.quantumExp (Rat'.log2 a)
-  let m := roundToInt rm neg (a / (2 : Rat) ^ Q)
-  let inexact := decide ((m : Rat) * (2 : Rat) ^ Q ≠ a)
-  -- a carry out of the top bit moves to the next binade
-  let (m, Q) := if m = 2 ^ f.p then (2 ^ f.fracBits, Q + 1) else (m, Q)
-  if f.maxQuantumExp < Q then
-    (overflowValue f rm neg, { overflow := true, precision := true })
-  else
-    let fl : Flags := { precision := inexact, underflow := inexact && isTiny f rm q }
-    if m < 2 ^ f.fracBits then
-      -- zero or subnormal: the quantum is the subnormal quantum
-      (.finite neg 0 m, fl)
-    else
-      (.finite neg (Q - (f.emin - f.fracBits) + 1).toNat (m - 2 ^ f.fracBits), fl)
-
-/-- Round, then encode. -/
-def roundBits (f : Format) (rm : RoundingMode) (q : Rat) : Bits f × Flags :=
-  let (v, fl) := round f rm q
-  (encode v, fl)
-
 
 /-! ## Tininess detection (IEEE 754-2019 §7.5)
 
@@ -155,11 +162,10 @@ IEEE 754 lets an implementation detect tininess *after rounding* (the
 result, rounded to `p` bits with an unbounded exponent range, is nonzero and
 below `2^emin` in magnitude) or *before rounding* (the exact result is
 nonzero and below `2^emin` in magnitude).  x86 SSE detects it after
-rounding; AArch64 (with `FPCR.AH = 0`) before.  `round` is the
-after-rounding instance; `roundWith t` takes the rule as a parameter and
-`roundWith .afterRounding` is `round` (`roundWith_afterRounding`, by `rfl`).
-The rule affects only the underflow flag: the value and the other flags
-are those of `round` (`IEEEFloat.Theory.Tininess`). -/
+rounding; AArch64 (with `FPCR.AH = 0`) before.  `roundWith t` takes the rule as a parameter;
+`round` is its after-rounding instance.  The rule affects only the
+underflow flag: the value and the other flags are those of `round`
+(`IEEEFloat.Theory.Tininess`). -/
 
 /-- The two tininess-detection rules of IEEE 754-2019 §7.5. -/
 inductive Tininess where
@@ -179,22 +185,24 @@ def isTinyWith : Tininess → Format → RoundingMode → Rat → Bool
   | .afterRounding, f, rm, q => isTiny f rm q
   | .beforeRounding, f, _, q => isTinyBefore f q
 
-/-- `round` with the tininess rule `t`: the same value and flags as `round`,
-except that underflow (raised for an inexact tiny result, exceptions
-masked) uses `t`. -/
+/-- Round a rational to format `f` with the tininess rule `t` (see the
+module documentation); underflow is raised for an inexact tiny result
+(exceptions masked). -/
 def roundWith (t : Tininess) (f : Format) (rm : RoundingMode) (q : Rat) : Value f × Flags :=
   if q = 0 then (Value.zero false, {}) else
   let neg := decide (q < 0)
   let a := if neg then -q else q
-  let Q := f.quantumExp (Rat'.log2 a)
+  let Q := f.quantumExp (floorLog2 a)
   let m := roundToInt rm neg (a / (2 : Rat) ^ Q)
   let inexact := decide ((m : Rat) * (2 : Rat) ^ Q ≠ a)
+  -- a carry out of the top bit moves to the next binade
   let (m, Q) := if m = 2 ^ f.p then (2 ^ f.fracBits, Q + 1) else (m, Q)
   if f.maxQuantumExp < Q then
     (overflowValue f rm neg, { overflow := true, precision := true })
   else
     let fl : Flags := { precision := inexact, underflow := inexact && isTinyWith t f rm q }
     if m < 2 ^ f.fracBits then
+      -- zero or subnormal: the quantum is the subnormal quantum
       (.finite neg 0 m, fl)
     else
       (.finite neg (Q - (f.emin - f.fracBits) + 1).toNat (m - 2 ^ f.fracBits), fl)
@@ -203,6 +211,21 @@ def roundWith (t : Tininess) (f : Format) (rm : RoundingMode) (q : Rat) : Value 
 def roundBitsWith (t : Tininess) (f : Format) (rm : RoundingMode) (q : Rat) : Bits f × Flags :=
   let (v, fl) := roundWith t f rm q
   (encode v, fl)
+
+/-- Round a rational to format `f`, tininess after rounding (see the module
+documentation). -/
+def round (f : Format) (rm : RoundingMode) (q : Rat) : Value f × Flags :=
+  roundWith .afterRounding f rm q
+
+/-- Round, then encode. -/
+def roundBits (f : Format) (rm : RoundingMode) (q : Rat) : Bits f × Flags :=
+  roundBitsWith .afterRounding f rm q
+
+theorem isTinyWith_afterRounding : isTinyWith .afterRounding = isTiny := rfl
+
+/-- `roundBits` encodes the value of `round`. -/
+theorem roundBits_def (f : Format) (rm : RoundingMode) (q : Rat) :
+    roundBits f rm q = let (v, fl) := round f rm q; (encode v, fl) := rfl
 
 /-- `round` is the after-rounding instance of `roundWith`. -/
 theorem roundWith_afterRounding : roundWith .afterRounding = round := rfl

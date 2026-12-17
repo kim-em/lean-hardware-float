@@ -105,7 +105,7 @@ def ofMXCSR (m : Nat) : Env where
 
 /-- Encode MXCSR (reserved bits zero). -/
 def toMXCSR (env : Env) : Nat :=
-  (X86Float.Flags.toNat env.flags) + (if env.daz then 2 ^ 6 else 0) + (X86Float.Flags.toNat env.masks) * 2 ^ 7 +
+  (IEEEFloat.Flags.toNat env.flags) + (if env.daz then 2 ^ 6 else 0) + (IEEEFloat.Flags.toNat env.masks) * 2 ^ 7 +
   env.rc.toNat * 2 ^ 13 + (if env.ftz then 2 ^ 15 else 0)
 
 def mode (env : Env) : RoundingMode := env.rc.toMode

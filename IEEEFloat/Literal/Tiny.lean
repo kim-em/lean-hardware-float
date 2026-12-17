@@ -59,9 +59,9 @@ theorem isTinyBefore_of_isTiny (f : Format) (rm : RoundingMode) {q : Rat} (hq : 
   apply Classical.byContradiction
   intro hlt
   have hge : (2 : Rat) ^ f.emin ≤ a := Rat.not_lt.mp hlt
-  have hE : f.emin ≤ Rat'.log2 a := Grid.le_log2_of_pow_le hapos hge
-  have hsp := (Rat'.log2_spec hapos).1
-  generalize hEq : Rat'.log2 a = E at h hE hsp
+  have hE : f.emin ≤ floorLog2 a := Grid.le_floorLog2_of_pow_le hapos hge
+  have hsp := (floorLog2_spec hapos).1
+  generalize hEq : floorLog2 a = E at h hE hsp
   -- a / 2^(E - fracBits) ≥ 2^fracBits
   have hx : ((2 ^ f.fracBits : Nat) : Rat) ≤ a / (2 : Rat) ^ (E - (f.fracBits : Int)) := by
     apply Rat.not_lt.mp
@@ -369,10 +369,10 @@ theorem DLit.toBitsBefore_eq (f : Format) (rm : RoundingMode) (l : DLit) :
   generalize hq : l.toLiteral.value = q at htb
   by_cases h0 : q = 0
   · subst h0
-    simp [roundBits, round]
+    simp [roundBits_def, round, roundWith]
   · have hu : (roundBits f rm q).2.underflow =
         ((roundBits f rm q).2.precision && !(roundBits f rm q).2.overflow && isTiny f rm q) := by
-      simp only [roundBits]; exact round_underflow f rm q
+      simp only [roundBits_def]; exact round_underflow f rm q
     rw [hu, htb h0]
     simp only [isTinyWith]
     congr 2

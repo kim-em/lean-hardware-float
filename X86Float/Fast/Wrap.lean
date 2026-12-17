@@ -150,7 +150,7 @@ theorem addZI_add (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNa
       finNZ (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) (fracU (Consts.of f) b.toNat.toUInt64)) = true) :
     (BitVec.ofNat f.width (addZI (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64 false).1.toNat,
       (addZI (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64 false).2) = Ref.add f rm a b := by
-  unfold addZI Ref.add
+  unfold addZI; rw [Ref.add_eq_cases]
   rw [propagate2_none hna hnb]
   simp only [isInfU_eq hf, isZeroU_eq hf, signU_eq hf, isSubU_eq hf, Bool.bne_false]
   by_cases ia : (decode a).isInf = true
@@ -216,7 +216,7 @@ theorem addZI_sub (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNa
       finNZ (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) (fracU (Consts.of f) b.toNat.toUInt64)) = true) :
     (BitVec.ofNat f.width (addZI (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64 true).1.toNat,
       (addZI (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64 true).2) = Ref.sub f rm a b := by
-  unfold addZI Ref.sub
+  unfold addZI; rw [Ref.sub_eq_cases]
   rw [propagate2_none hna hnb]
   simp only [isInfU_eq hf, isZeroU_eq hf, signU_eq hf, isSubU_eq hf, Bool.bne_true]
   by_cases ia : (decode a).isInf = true
@@ -290,7 +290,7 @@ theorem addS_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
       (addS f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.add f rm a b := by
   unfold addS; rw [isNaNU_eq hf, isNaNU_eq hf]
   split
-  · rename_i h; unfold Ref.add; rw [propagate2_some hf a b h]
+  · rename_i h; rw [Ref.add_eq_cases]; rw [propagate2_some hf a b h]
   · rename_i hn
     simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hn
     split
@@ -303,7 +303,7 @@ theorem subS_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
       (subS f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.sub f rm a b := by
   unfold subS; rw [isNaNU_eq hf, isNaNU_eq hf]
   split
-  · rename_i h; unfold Ref.sub; rw [propagate2_some hf a b h]
+  · rename_i h; rw [Ref.sub_eq_cases]; rw [propagate2_some hf a b h]
   · rename_i hn
     simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hn
     split
@@ -327,7 +327,7 @@ theorem mulZI_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN
       finNZ (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) (fracU (Consts.of f) b.toNat.toUInt64)) = true) :
     (BitVec.ofNat f.width (mulZI (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64).1.toNat,
       (mulZI (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.mul f rm a b := by
-  unfold mulZI Ref.mul
+  unfold mulZI; rw [Ref.mul_eq_cases]
   rw [propagate2_none hna hnb]
   simp only [isInfU_eq hf, isZeroU_eq hf, signU_eq hf, isSubU_eq hf]
   by_cases ia : (decode a).isInf = true
@@ -363,7 +363,7 @@ theorem divZI_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN
       finNZ (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) (fracU (Consts.of f) b.toNat.toUInt64)) = true) :
     (BitVec.ofNat f.width (divZI (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64).1.toNat,
       (divZI (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.div f rm a b := by
-  unfold divZI Ref.div
+  unfold divZI; rw [Ref.div_eq_cases]
   rw [propagate2_none hna hnb]
   simp only [isInfU_eq hf, isZeroU_eq hf, signU_eq hf, isSubU_eq hf]
   by_cases ia : (decode a).isInf = true
@@ -407,7 +407,7 @@ theorem mulS_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
       (mulS f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.mul f rm a b := by
   unfold mulS; rw [isNaNU_eq hf, isNaNU_eq hf]
   split
-  · rename_i h; unfold Ref.mul; rw [propagate2_some hf a b h]
+  · rename_i h; rw [Ref.mul_eq_cases]; rw [propagate2_some hf a b h]
   · rename_i hn
     simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hn
     split
@@ -420,7 +420,7 @@ theorem divS_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
       (divS f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.div f rm a b := by
   unfold divS; rw [isNaNU_eq hf, isNaNU_eq hf]
   split
-  · rename_i h; unfold Ref.div; rw [propagate2_some hf a b h]
+  · rename_i h; rw [Ref.div_eq_cases]; rw [propagate2_some hf a b h]
   · rename_i hn
     simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hn
     split
@@ -433,11 +433,11 @@ theorem sqrtS_eq (hf : Good f) (rm : RoundingMode) (a : Bits f) :
       (sqrtS f (Consts.of f) rm a.toNat.toUInt64).2) = Ref.sqrt f rm a := by
   unfold sqrtS; rw [isNaNU_eq hf]
   split
-  · rename_i h; unfold Ref.sqrt; rw [propagate1_some hf a h]
+  · rename_i h; rw [Ref.sqrt_eq_cases]; rw [propagate1_some hf a h]
   · rename_i hn
     simp only [Bool.not_eq_true] at hn
     simp only [isZeroU_eq hf, isInfU_eq hf, signU_eq hf]
-    unfold Ref.sqrt
+    rw [Ref.sqrt_eq_cases]
     rw [propagate1_none hn]
     simp only
     by_cases za : (decode a).isZero = true
@@ -466,7 +466,7 @@ theorem sqrtS_eq (hf : Good f) (rm : RoundingMode) (a : Bits f) :
       exact invalid_eq hf
     · rename_i hs
       have := sqrtU_eq hf rm a
-      unfold Ref.sqrt at this
+      rw [Ref.sqrt_eq_cases] at this
       rw [propagate1_none hn] at this
       exact this
 

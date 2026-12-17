@@ -13,7 +13,7 @@ import X86FloatTest.Process
 
 The ops of the x87 driver `tests/hw/x87` (built to `.lake/hw/x87-hw`), the
 model of each one in `X86Float.X87`, the edge corpus and the random inputs,
-and the fault variants (PLAN.md, Testing 11; milestone 20a).  Numbers are
+and the fault variants.  Numbers are
 `Nat`s holding the memory format of an operand or result: 32, 64 or 80
 bits, or a 16, 32 or 64-bit integer.
 -/
@@ -113,7 +113,7 @@ def agrees (e : Expect) : HwOut → Bool
 /-! ## The model: `X86Float.X87` -/
 
 def ofStatus (r : Nat) (s : X87.Status) : Expect :=
-  { result := r, flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
+  { result := r, flags := IEEEFloat.Flags.toNat s.flags, c1 := s.c1 }
 
 /-- The expectation of a C conversion to a 128-bit integer. -/
 def cOnly : Option (BitVec 128) → Expect

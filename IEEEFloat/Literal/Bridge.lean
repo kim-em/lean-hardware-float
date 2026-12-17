@@ -19,6 +19,7 @@ public import IEEEFloat.Literal.Value
 public import IEEEFloat.Literal.Spec
 public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Spec.Bijection
+public import IEEEFloat.Ref.BasicCorrect
 
 open IEEEFloat
 
@@ -133,24 +134,20 @@ theorem signedLiteral_ok_iff (f : Format) (ty : CType) (s : String) (b : Bits f)
 theorem round_sign_of_nonneg (f : Format) {q : Rat} (hq : 0 ≤ q) :
     (round f .nearestEven q).1.sign = false := by
   by_cases h0 : q = 0
-  · subst h0; simp [round, Value.zero, Value.sign]
+  · subst h0; simp [round, roundWith, Value.zero, Value.sign]
   have h2 : decide (q < 0) = false := by simp; exact Rat.not_lt.mpr hq
-  unfold round
+  unfold round roundWith
   simp only [h0, ite_false, h2, Bool.false_eq_true, ite_false]
   repeat' split
   all_goals first
     | rfl
     | (unfold overflowValue; rfl)
 
-theorem sign_decode {f : Format} (b : Bits f) : (decode b).sign = b.sign := by
-  simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields]; repeat' split
-  all_goals rfl
-
 /-- A signed reading carries the sign it was given (also for zeros). -/
 theorem readSigned_sign {f : Format} (hf : f.WF) (neg : Bool) {q : Rat} (hq : 0 ≤ q) :
     (readSigned f neg q).sign = neg := by
   have hr : (roundBits f .nearestEven q).1.sign = false := by
-    rw [roundBits_fst, ← sign_decode, decode_encode (round_ne_valid hf q)]
+    rw [roundBits_fst, ← Ref.decode_sign, decode_encode (round_ne_valid hf q)]
     exact round_sign_of_nonneg f hq
   unfold readSigned
   cases neg

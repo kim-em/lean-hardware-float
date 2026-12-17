@@ -8,7 +8,7 @@ public import IEEEFloat.Theory.Characterisation
 public import X86Float.Theory.Representable
 public import X86Float.Theory.ClassTables
 public import IEEEFloat.Theory.RoundBasic
-public import X86Float.Spec.Round
+public import IEEEFloat.Spec.Round
 public import X86Float.Ref.Correct
 
 open IEEEFloat
@@ -143,7 +143,7 @@ theorem pow2_facts {p : Bits f} {k : Int} (hp : (decode p).toRat? = some (2 ^ k)
       rw [h] at hp
       have := Value.sign_eq_of_toRat? hp (RatPow.two_zpow_ne_zero k)
       rw [← this]; simp only [Value.sign, decide_eq_false_iff_not]
-      exact Rat.not_lt.mpr (Rat.le_of_lt (pow_pos k))
+      exact Rat.not_lt.mpr (Rat.le_of_lt (RatPow.two_zpow_pos k))
     | inf _ => rw [h] at hp; simp [Value.toRat?] at hp
     | nan _ _ => rw [h] at hp; simp [Value.toRat?] at hp
   exact ⟨Bits.isNaN_eq_false_of_isFinite hfin, Bits.isInf_eq_false_of_isFinite hfin, hfin, hz,
@@ -208,7 +208,7 @@ theorem denormalFlag_pow2_of_normal {p : Bits f} {k : Int}
       exfalso
       have hs := Value.sign_eq_of_toRat? hp (RatPow.two_zpow_ne_zero k)
       have hpos : decide ((2 : Rat) ^ k < 0) = false := by
-        simp only [decide_eq_false_iff_not]; exact Rat.not_lt.mpr (Rat.le_of_lt (pow_pos k))
+        simp only [decide_eq_false_iff_not]; exact Rat.not_lt.mpr (Rat.le_of_lt (RatPow.two_zpow_pos k))
       rw [hpos] at hs; subst hs
       rw [Value.toRat?_finite, Option.some.injEq, Value.qexp_finite_zero,
         Value.sig_finite_zero, signRat_false_mul] at hp
@@ -217,7 +217,7 @@ theorem denormalFlag_pow2_of_normal {p : Bits f} {k : Int}
         (natMul_lt_pow _).mpr hv.2
       rw [hp, show f.minQuantumExp + ((f.fracBits : Nat) : Int) = f.emin by
         unfold Format.minQuantumExp; lia] at h1
-      have := pow_le_pow_iff.mpr hk
+      have := RatPow.two_zpow_le_iff.mpr hk
       exact absurd h1 (Rat.not_lt.mpr this)
     · simp [hb]
   | inf _ => rw [h] at hp; simp [Value.toRat?] at hp
@@ -324,17 +324,17 @@ end Spec
 
 /-! ## Exactness -/
 
-theorem Grid.decide_mul_pow_neg (q : Rat) (k : Int) : decide (q * 2 ^ k < 0) = decide (q < 0) := by
+theorem _root_.IEEEFloat.Grid.decide_mul_pow_neg (q : Rat) (k : Int) : decide (q * 2 ^ k < 0) = decide (q < 0) := by
   have := mul_pow_lt_iff (x := q) (y := 0) k
   rw [Rat.zero_mul] at this
   simp only [this]
 
-theorem Grid.abs_mul_pow (q : Rat) (k : Int) : (q * 2 ^ k).abs = q.abs * 2 ^ k := by
+theorem _root_.IEEEFloat.Grid.abs_mul_pow (q : Rat) (k : Int) : (q * 2 ^ k).abs = q.abs * 2 ^ k := by
   rcases rat_lt_or_le q 0 with h | h
   · have h' : q * 2 ^ k < 0 := by
       have := (mul_pow_lt_iff (x := q) (y := 0) k).mpr h; rwa [Rat.zero_mul] at this
     rw [Rat.abs_of_nonpos (Rat.le_of_lt h'), Rat.abs_of_nonpos (Rat.le_of_lt h)]; grind
-  · rw [Rat.abs_of_nonneg (Rat.mul_nonneg h (pow_nonneg k)), Rat.abs_of_nonneg h]
+  · rw [Rat.abs_of_nonneg (Rat.mul_nonneg h (RatPow.two_zpow_nonneg k)), Rat.abs_of_nonneg h]
 
 namespace Spec
 open IEEEFloat.Spec
@@ -367,7 +367,7 @@ theorem scaleB_exact (hf : f.WF) {a : Bits f} (k : Int) (ha : a.isFinite = true)
     · trivial
     rw [show encode (Value.zero a.sign : Value f) = zero f a.sign from rfl, decode_zero hf]
     simp [Value.toRat?, Value.sig]
-  · simp only [h0, ↓reduceIte, roundBits]
+  · simp only [h0, ↓reduceIte, roundBits_def]
     obtain ⟨be, m, h1, h2, h3, h4⟩ := round_of_representable hf rm hr h0
     rw [h4, Flags.empty_or', h1, decode_encode h2]
     refine ⟨rfl, by rw [← h3, h1], ?_⟩
@@ -385,7 +385,7 @@ theorem representable_scale_of_normal (hf : f.WF) {a : Bits f} (k : Int) (ha : a
   rw [representable_iff hf]
   refine ⟨?_, h2⟩
   unfold Bits.isFinite at ha
-  have hpos : 0 < ((decode a).rat * 2 ^ k).abs := Std.lt_of_lt_of_le (pow_pos _) h1
+  have hpos : 0 < ((decode a).rat * 2 ^ k).abs := Std.lt_of_lt_of_le (RatPow.two_zpow_pos _) h1
   rw [← onGrid_abs]
   rw [onGrid_iff_natMul hf hpos]
   cases h : decode a with
@@ -398,7 +398,7 @@ theorem representable_scale_of_normal (hf : f.WF) {a : Bits f} (k : Int) (ha : a
     have e : ((Value.finite s be m : Value f).rat * 2 ^ k).abs =
         ((Value.finite s be m : Value f).sig : Rat) * 2 ^ ((Value.finite s be m : Value f).qexp + k) := by
       rw [Ref.rat_eq, Rat.mul_assoc, Rat.mul_assoc, abs_signRat_mul _ (by
-        exact Rat.mul_nonneg (Rat.natCast_nonneg) (Rat.mul_nonneg (pow_nonneg _) (pow_nonneg _))),
+        exact Rat.mul_nonneg (Rat.natCast_nonneg) (Rat.mul_nonneg (RatPow.two_zpow_nonneg _) (RatPow.two_zpow_nonneg _))),
         RatPow.two_zpow_add]
     have h1 : (2 : Rat) ^ f.emin ≤ ((Value.finite s be m : Value f).sig : Rat) *
         2 ^ ((Value.finite s be m : Value f).qexp + k) := e ▸ h1
@@ -406,7 +406,7 @@ theorem representable_scale_of_normal (hf : f.WF) {a : Bits f} (k : Int) (ha : a
     -- `2^emin ≤ sig · 2^Q < 2^(Q + p)` gives `Q ≥ emin - (p - 1)`
     have h3 : ((Value.finite s be m : Value f).sig : Rat) * 2 ^ ((Value.finite s be m : Value f).qexp + k)
         < 2 ^ ((Value.finite s be m : Value f).qexp + k + (f.p : Nat)) := (natMul_lt_pow _).mpr F.1
-    have h4 := pow_lt_pow_iff.mp (Std.lt_of_le_of_lt h1 h3)
+    have h4 := RatPow.two_zpow_lt_iff.mp (Std.lt_of_le_of_lt h1 h3)
     have := fracBits_add_one hf
     unfold Format.minQuantumExp; lia
 
@@ -425,23 +425,23 @@ end Spec
 
 /-! ## Scaling commutes with rounding in the normal range -/
 
-theorem Grid.log2_mul_pow {a : Rat} (ha : 0 < a) (k : Int) : Rat'.log2 (a * 2 ^ k) = Rat'.log2 a + k := by
-  have hak : 0 < a * 2 ^ k := Rat.mul_pos ha (pow_pos k)
-  obtain ⟨l1, l2⟩ := Rat'.log2_spec ha
-  rw [Rat'.log2_eq_iff hak]
+theorem _root_.IEEEFloat.Grid.floorLog2_mul_pow {a : Rat} (ha : 0 < a) (k : Int) : floorLog2 (a * 2 ^ k) = floorLog2 a + k := by
+  have hak : 0 < a * 2 ^ k := Rat.mul_pos ha (RatPow.two_zpow_pos k)
+  obtain ⟨l1, l2⟩ := floorLog2_spec ha
+  rw [floorLog2_eq_iff hak]
   constructor
-  · rw [RatPow.two_zpow_add]; exact Rat.mul_le_mul_of_nonneg_right l1 (pow_nonneg k)
-  · rw [show Rat'.log2 a + k + 1 = (Rat'.log2 a + 1) + k by lia, RatPow.two_zpow_add]
+  · rw [RatPow.two_zpow_add]; exact Rat.mul_le_mul_of_nonneg_right l1 (RatPow.two_zpow_nonneg k)
+  · rw [show floorLog2 a + k + 1 = (floorLog2 a + 1) + k by lia, RatPow.two_zpow_add]
     exact (mul_pow_lt_iff k).mpr l2
 
-theorem Grid.cellQ_mul_pow {a : Rat} (ha : 0 < a) (k : Int) (h1 : f.emin ≤ Rat'.log2 a)
-    (h2 : f.emin ≤ Rat'.log2 a + k) : cellQ f (a * 2 ^ k) = cellQ f a + k := by
+theorem _root_.IEEEFloat.Grid.cellQ_mul_pow {a : Rat} (ha : 0 < a) (k : Int) (h1 : f.emin ≤ floorLog2 a)
+    (h2 : f.emin ≤ floorLog2 a + k) : cellQ f (a * 2 ^ k) = cellQ f a + k := by
   unfold cellQ
-  rw [log2_mul_pow ha, quantumExp_of_le h1, quantumExp_of_le h2]; lia
+  rw [floorLog2_mul_pow ha, quantumExp_of_le h1, quantumExp_of_le h2]; lia
 
 /-- In the normal range the rounded magnitude scales with the input. -/
-theorem Grid.rmag_mul_pow (rm : RoundingMode) (neg : Bool) {a : Rat} (ha : 0 < a) (k : Int)
-    (h1 : f.emin ≤ Rat'.log2 a) (h2 : f.emin ≤ Rat'.log2 a + k) :
+theorem _root_.IEEEFloat.Grid.rmag_mul_pow (rm : RoundingMode) (neg : Bool) {a : Rat} (ha : 0 < a) (k : Int)
+    (h1 : f.emin ≤ floorLog2 a) (h2 : f.emin ≤ floorLog2 a + k) :
     rmag f rm neg (a * 2 ^ k) = rmag f rm neg a * 2 ^ k := by
   unfold rmag
   rw [cellQ_mul_pow ha k h1 h2, RatPow.two_zpow_add]
@@ -456,12 +456,12 @@ theorem Grid.rmag_mul_pow (rm : RoundingMode) (neg : Bool) {a : Rat} (ha : 0 < a
 
 /-- A normal value is never tiny. -/
 theorem isTiny_of_normal (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
-    (h : f.emin ≤ Rat'.log2 q.abs) : isTiny f rm q = false := by
+    (h : f.emin ≤ floorLog2 q.abs) : isTiny f rm q = false := by
   have ha := abs_pos_of_ne hq
   unfold isTiny
   simp only [abs_eq_ite, decide_eq_false_iff_not, Rat.not_lt]
-  obtain ⟨l1, -⟩ := Rat'.log2_spec ha
-  generalize hE : Rat'.log2 q.abs = E at l1 h
+  obtain ⟨l1, -⟩ := floorLog2_spec ha
+  generalize hE : floorLog2 q.abs = E at l1 h
   -- `⌊|q| / 2^(E - fracBits)⌋ ≥ 2^fracBits`
   have hy : ((2 ^ f.fracBits : Nat) : Rat) ≤ q.abs / 2 ^ (E - f.fracBits) := by
     rw [← RatPow.two_zpow_natCast]
@@ -475,10 +475,10 @@ theorem isTiny_of_normal (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
   have : ((2 ^ f.fracBits : Nat) : Rat) ≤
       (roundToInt rm (decide (q < 0)) (q.abs / 2 ^ (E - f.fracBits)) : Rat) := by
     exact_mod_cast (Nat.le_trans hfl hmu)
-  have h3 := Rat.mul_le_mul_of_nonneg_right this (pow_nonneg (E - f.fracBits))
+  have h3 := Rat.mul_le_mul_of_nonneg_right this (RatPow.two_zpow_nonneg (E - f.fracBits))
   rw [← RatPow.two_zpow_natCast, ← RatPow.two_zpow_add, show ((f.fracBits : Nat) : Int) + (E - f.fracBits) = E by
     lia] at h3
-  exact Rat.le_trans (pow_le_pow_iff.mpr h) h3
+  exact Rat.le_trans (RatPow.two_zpow_le_iff.mpr h) h3
 
 /-- **Scaling commutes with rounding** in the normal range: if `|q|` and `|q| · 2^k` are both
 at least `2^emin`, and neither `q` nor `q · 2^k` overflows (the rounded magnitude of `|q|`,
@@ -496,10 +496,10 @@ theorem round_mul_two_pow (hf : f.WF) (rm : RoundingMode) {q : Rat} (k : Int) (h
     rcases Rat.mul_eq_zero.mp h with h | h
     · exact hq h
     · exact RatPow.two_zpow_ne_zero k h
-  have hE1 := le_log2_of_pow_le ha h1
-  have hE2 : f.emin ≤ Rat'.log2 q.abs + k := by
-    have := le_log2_of_pow_le (Rat.mul_pos ha (pow_pos k)) h2
-    rwa [log2_mul_pow ha] at this
+  have hE1 := le_floorLog2_of_pow_le ha h1
+  have hE2 : f.emin ≤ floorLog2 q.abs + k := by
+    have := le_floorLog2_of_pow_le (Rat.mul_pos ha (RatPow.two_zpow_pos k)) h2
+    rwa [floorLog2_mul_pow ha] at this
   have hs := Grid.decide_mul_pow_neg q k
   have habs := Grid.abs_mul_pow q k
   have hr := rmag_mul_pow (f := f) rm (decide (q < 0)) ha k hE1 hE2
@@ -509,7 +509,7 @@ theorem round_mul_two_pow (hf : f.WF) (rm : RoundingMode) {q : Rat} (k : Int) (h
   rw [hs, habs, hr] at b3 b4 b6
   rw [hs] at b1
   have hT1 := isTiny_of_normal (f := f) rm hq (h := hE1)
-  have hT2 := isTiny_of_normal (f := f) rm hqk (h := by rw [habs, log2_mul_pow ha]; exact hE2)
+  have hT2 := isTiny_of_normal (f := f) rm hqk (h := by rw [habs, floorLog2_mul_pow ha]; exact hE2)
   rw [hT1, Bool.and_false] at a6
   rw [hT2, Bool.and_false] at b6
   refine ⟨Flags.ext' (by rw [a7, b7]) (by rw [a8, b8]) (by rw [a9, b9]) (by rw [a5, b5])

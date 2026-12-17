@@ -116,16 +116,16 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
   have hconv : ∀ m : Nat, (m : Rat) ≠ 0 →
       Spec.ofInt f rm (m : Int) = (encode (round f rm m).1, (round f rm m).2) := by
     intro m hm
-    simp only [Spec.ofInt_eq_legacy]; unfold Legacy.ofInt Spec.finite roundBits
+    simp only [Spec.ofInt_eq_finite]; unfold Spec.finite; rw [roundBits_def]
     rw [Rat.intCast_natCast]; simp [hm]
   rw [hconv H hH0, hconv n hn0, ← hdr]
   -- the rounding of `h`
-  have hpow62 : (2 : Rat) ^ f.emin ≤ 2 ^ (62 : Int) := pow_le_pow_iff.mpr hemin
+  have hpow62 : (2 : Rat) ^ f.emin ≤ 2 ^ (62 : Int) := RatPow.two_zpow_le_iff.mpr hemin
   have h62 : (2 : Rat) ^ (62 : Int) ≤ H := by
     rw [show (2 : Rat) ^ (62 : Int) = ((2 ^ 62 : Nat) : Rat) from two_zpow_natCast 62]
     exact_mod_cast hH1
   have hmax64 : (2 : Rat) ^ (64 : Int) ≤ f.maxFiniteRat :=
-    Rat.le_trans (pow_le_pow_iff.mpr hemax) (pow_emax_le_maxFiniteRat hf)
+    Rat.le_trans (RatPow.two_zpow_le_iff.mpr hemax) (pow_emax_le_maxFiniteRat hf)
   have hhiH : hi f (H : Rat) ≤ 2 ^ (63 : Int) :=
     hi_le hf hHpos (pow_onGrid hf (by lia)) (by
       rw [show (2 : Rat) ^ (63 : Int) = ((2 ^ 63 : Nat) : Rat) from two_zpow_natCast 63]
@@ -136,7 +136,7 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
     exact le_lo hf hHpos (pow_onGrid hf (by lia)) h62
   have e64 : (2 : Rat) ^ (63 : Int) * 2 ^ (1 : Int) = 2 ^ (64 : Int) := by rw [← two_zpow_add]; rfl
   have ho1 : rmag f rm false (H : Rat) ≤ f.maxFiniteRat :=
-    Rat.le_trans hr1 (Rat.le_trans (pow_le_pow_iff.mpr (by lia)) hmax64)
+    Rat.le_trans hr1 (Rat.le_trans (RatPow.two_zpow_le_iff.mpr (by lia)) hmax64)
   have ho2 : rmag f rm false (H : Rat) * 2 ^ (1 : Int) ≤ f.maxFiniteRat := by
     refine Rat.le_trans ?_ hmax64
     rw [← e64]; exact (mul_pow_le_iff 1).mpr hr1
@@ -166,14 +166,14 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
     rw [Spec.denormalFlag_one]
     unfold Bits.isSubnormal
     rw [hdx, isSubnormal_false_of_le (round_valid hf rm _) a3 (by
-      rw [Rat.abs_of_nonneg (Rat.le_trans (Rat.le_of_lt (pow_pos _)) hr0)]
+      rw [Rat.abs_of_nonneg (Rat.le_trans (Rat.le_of_lt (RatPow.two_zpow_pos _)) hr0)]
       exact Rat.le_trans hpow62 hr0)]
   rw [hsub, Flags.or_empty]
   have hnz : rmag f rm false (H : Rat) * 2 ^ (1 : Int) ≠ 0 := by
-    have := Rat.mul_pos (Std.lt_of_lt_of_le (pow_pos _) hr0) (pow_pos (1 : Int))
+    have := Rat.mul_pos (Std.lt_of_lt_of_le (RatPow.two_zpow_pos _) hr0) (RatPow.two_zpow_pos (1 : Int))
     exact Rat.ne_of_gt this
   unfold Spec.finite
-  simp only [hnz, ↓reduceIte, roundBits]
+  simp only [hnz, ↓reduceIte, roundBits_def]
   obtain ⟨be', m', b1, b2, b3, b4⟩ := round_of_representable hf rm hrep hnz
   rw [b4, Flags.or_empty, hW.1]
   congr 2
@@ -181,7 +181,7 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
   · rw [hW.2.1]; unfold Value.rat; rw [a3]; rfl
   · rw [b1, hW.2.2, a1]
     simp only [Value.sign, decide_eq_false_iff_not]
-    exact Rat.not_lt.mpr (Rat.le_of_lt (Rat.mul_pos (Std.lt_of_lt_of_le (pow_pos _) hr0) (pow_pos _)))
+    exact Rat.not_lt.mpr (Rat.le_of_lt (Rat.mul_pos (Std.lt_of_lt_of_le (RatPow.two_zpow_pos _) hr0) (RatPow.two_zpow_pos _)))
 
 /-! ## `uint64 → double/float` -/
 

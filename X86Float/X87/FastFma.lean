@@ -516,7 +516,7 @@ theorem fmaW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2
   have hden : x87Policy.denormalFlag fmt [a, b, c] = {} := by
     simp [Policy.denormalFlag, Spec.denormalFlag, ha.isSubnormal, hb.isSubnormal, hc.isSubnormal]
   simp only [ha.dec, hb.dec, hc.dec, ha.isZero', hb.isZero', hc.isZero', isInf_finite, Bool.false_and,
-    Bool.and_false, Bool.or_false, Bool.false_eq_true, ite_false, hden, flags_or_empty, ha.sig', hb.sig',
+    Bool.and_false, Bool.or_false, Bool.false_eq_true, ite_false, hden, Flags.or_empty, ha.sig', hb.sig',
     hc.sig', ha.qexp', hb.qexp', hc.qexp', Value.sign, sint]
   have e : (e1 : Int) - 16446 + ((e2 : Int) - 16446) = (e1 : Int) + e2 - 32892 := by lia
   simp only [e]

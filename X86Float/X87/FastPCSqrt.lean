@@ -13,7 +13,7 @@ open IEEEFloat
 /-!
 # Fast x87 square root under precision control
 
-At single and double the kernel `sqrtWP` starts as milestone 20c's
+At single and double the kernel `sqrtWP` starts as the extended-precision
 `sqrtW`: the radicand `N = m · 2^63` or `m · 2^64` (by the parity of the
 exponent), `t = ⌊√N⌋` with 64 bits and `R = N - t²` by `isqrt128`.  The
 root at `p` bits is `tt = ⌊t / 2^s⌋` (`s = 64 - p`), and the
@@ -406,10 +406,10 @@ theorem pcRound_exact (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMo
 
 theorem pcSqrtPos_ne (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x : Rat) :
     pcSqrtPos pc rm x =
-      ((pcRoundBits pc rm (sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (Rat'.log2 x) 2))).1).1,
-        { precision := !(sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (Rat'.log2 x) 2))).2,
-          underflow := !(sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (Rat'.log2 x) 2))).2 &&
-            decide ((sqrtChooseTie rm x (Int.fdiv (Rat'.log2 x) 2 - pc.fmt.fracBits)).1 <
+      ((pcRoundBits pc rm (sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (floorLog2 x) 2))).1).1,
+        { precision := !(sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (floorLog2 x) 2))).2,
+          underflow := !(sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (floorLog2 x) 2))).2 &&
+            decide ((sqrtChooseTie rm x (Int.fdiv (floorLog2 x) 2 - pc.fmt.fracBits)).1 <
               (2 : Rat) ^ pc.fmt.emin) }) := by
   cases pc <;> first | rfl | exact absurd rfl hpc
 
@@ -433,7 +433,7 @@ theorem sqrtWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode
   -- the operand's value
   have hx : (decode a).rat = (m.toNat : Rat) * 2 ^ ((e : Int) - 16446) := by
     rw [rat_eq, ha.sig, ha.qexp, ha.dec]; simp [Value.sign, Value.signRat]
-  have hlog : Rat'.log2 (decode a).rat = (e : Int) - 16383 := by
+  have hlog : floorLog2 (decode a).rat = (e : Int) - 16383 := by
     have := log2_eq m.toNat 1 ((e : Int) - 16446) (by lia) Nat.one_pos
     rw [hx, ← show ((m.toNat : Rat) / ((1 : Nat) : Rat)) = (m.toNat : Rat) by
       rw [Rat.div_def, show ((1 : Nat) : Rat)⁻¹ = 1 by decide +kernel, Rat.mul_one], ← this]
@@ -455,7 +455,7 @@ theorem sqrtWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode
     have hz := ha.isZero
     rw [ha.dec] at hz
     simp only [ha.dec, hz, Bool.false_eq_true, ite_false]
-    rw [← ha.dec, hden, flags_or_empty]
+    rw [← ha.dec, hden, Flags.or_empty]
     have hs : (decode a).sign = false := by rw [ha.dec]; rfl
     simp only [hs, Bool.false_eq_true, ite_false]
   rw [hB, pcSqrtPos_ne pc hpc, hlog, hE]
@@ -607,7 +607,7 @@ theorem sqrtBP_eq (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) 
   · rfl
 
 /-- `fsqrt` of an operand under precision control: at extended the
-milestone 20c fast path. -/
+extended-precision fast path. -/
 def sqrtPC (pc : Precision) (rm : RoundingMode) (x : Operand) : F80 × Status :=
   match pc with
   | .extended => Fast.sqrt rm x

@@ -51,7 +51,7 @@ theorem quietU_eq (hf : Good f) (a : Bits f) :
 
 theorem defNaNU_eq (hf : Good f) :
     BitVec.ofNat f.width (defNaNU (Consts.of f)).toNat = NaN.default f := by
-  unfold defNaNU NaN.default Bits.defaultNaN Value.defaultNaN
+  unfold defNaNU NaN.default
   simp only [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields, ofFields_eq]
   have hq := qbitU_toNat hf (f := f)
   have hi := infBits_lt hf
