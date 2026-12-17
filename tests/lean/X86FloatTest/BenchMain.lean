@@ -379,6 +379,97 @@ def checkFloor (floor : Nat) : IO UInt32 := do
   IO.println s!"x87 floor check: {bad} failures"
   return if bad == 0 then 0 else 1
 
+/-- Operand triples of finite binary64 (`w = 64`) or binary32 (`w = 32`)
+values with exponents near the bias and the sign bit `neg`, as `BitVec`
+values built before timing (issue #54: a `BitVec 64` at or above `2 ^ 63`,
+such as a negative double, is a big `Nat`). -/
+def nsInputs (w : Nat) (neg : Bool) (n : Nat) : Array (BitVec w × BitVec w × BitVec w) := Id.run do
+  let mut s : UInt64 := 0x9E3779B97F4A7C15
+  let mut out := #[]
+  for _ in [0:3 * n] do
+    s := s * 6364136223846793005 + 1442695040888963407
+    -- exponent within 24 of the bias, random fraction
+    let x : Nat :=
+      if w == 64 then
+        ((if neg then 1 else 0) <<< 63) ||| ((1011 + ((s >>> 58) % 24).toNat) <<< 52) |||
+          ((s >>> 6) &&& 0xFFFFFFFFFFFFF).toNat
+      else
+        ((if neg then 1 else 0) <<< 31) ||| ((115 + ((s >>> 58) % 24).toNat) <<< 23) |||
+          ((s >>> 6) &&& 0x7FFFFF).toNat
+    out := out.push (BitVec.ofNat w x)
+  return (Array.range n).map fun i => (out[3 * i]!, out[3 * i + 1]!, out[3 * i + 2]!)
+
+/-- Nanoseconds per call of `op` over `inputs` (`reps` passes). -/
+@[specialize] def nsLoop {w : Nat} (reps : Nat) (inputs : Array (BitVec w × BitVec w × BitVec w))
+    (op : BitVec w → BitVec w → BitVec w → UInt64) : IO (Float × UInt64) := do
+  let t0 ← IO.monoNanosNow
+  let mut acc : UInt64 := 0
+  for _ in [0:reps] do
+    for (a, b, c) in inputs do
+      acc := acc ^^^ op a b c
+  let t1 ← IO.monoNanosNow
+  return ((t1 - t0).toFloat / (reps * inputs.size).toFloat, acc)
+
+/-- A result read in test code, all 64 bits of it.  On a 64-bit host this
+is one load: `USize.ofNat` reads the low word of a big `Nat` without the
+temporaries of `UInt64.ofNat`. -/
+@[inline] def nsRead {w : Nat} (r : BitVec w) : UInt64 :=
+  if System.Platform.numBits = 64 then (USize.ofNat r.toNat).toUInt64 else r.toNat.toUInt64
+
+/-- The loop and the result read alone: an entry point returning its first operand. -/
+@[noinline] def nsFloor {w : Nat} (a _b _c : BitVec w) : BitVec w := a
+
+/-- One `nativens` line. -/
+@[specialize] def nsRow {w : Nat} (reps : Nat) (sg name : String)
+    (inputs : Array (BitVec w × BitVec w × BitVec w))
+    (op : BitVec w → BitVec w → BitVec w → UInt64) : IO Unit := do
+  let (t, ck) ← nsLoop reps inputs op
+  results.modify (·.push (s!"ns {name} {sg}", 1e9 / t))
+  IO.println s!"ns {name} {sg}: {t} ns/call (checksum {ck})"
+
+/-- `nativens`: nanoseconds per call of the native entry points of both
+APIs, on positive and on negative operands (issue #54).  Negative operands
+of `mul` and `div` give positive results; `sqrt` of a negative operand is
+invalid and takes the integer fallback. -/
+def benchNativeNs (n : Nat) : IO Unit := do
+  -- an odd number of passes, so that the checksum does not cancel
+  let reps := (n / 4096) ||| 1
+  for neg in [false, true] do
+    let sg := if neg then "neg" else "pos"
+    let i64 := nsInputs 64 neg 4096
+    let i32 := nsInputs 32 neg 4096
+    let row {w : Nat} := nsRow (w := w) reps sg
+    row "floor f64" i64 fun a b c => nsRead (nsFloor a b c)
+    row "x86 f64 add" i64 fun a b _ => nsRead (F64.add a b)
+    row "x86 f64 sub" i64 fun a b _ => nsRead (F64.sub a b)
+    row "x86 f64 mul" i64 fun a b _ => nsRead (F64.mul a b)
+    row "x86 f64 div" i64 fun a b _ => nsRead (F64.div a b)
+    row "x86 f64 sqrt" i64 fun a _ _ => nsRead (F64.sqrt a)
+    row "x86 f64 fma" i64 fun a b c => nsRead (F64.fma a b c)
+    row "a64 f64 add" i64 fun a b _ => nsRead (AArch64Float.F64.add a b)
+    row "a64 f64 sub" i64 fun a b _ => nsRead (AArch64Float.F64.sub a b)
+    row "a64 f64 mul" i64 fun a b _ => nsRead (AArch64Float.F64.mul a b)
+    row "a64 f64 div" i64 fun a b _ => nsRead (AArch64Float.F64.div a b)
+    row "a64 f64 sqrt" i64 fun a _ _ => nsRead (AArch64Float.F64.sqrt a)
+    row "a64 f64 fma" i64 fun a b c => nsRead (AArch64Float.F64.madd a b c)
+    row "floor f32" i32 fun a b c => nsRead (nsFloor a b c)
+    row "x86 f32 add" i32 fun a b _ => nsRead (F32.add a b)
+    row "x86 f32 sub" i32 fun a b _ => nsRead (F32.sub a b)
+    row "x86 f32 mul" i32 fun a b _ => nsRead (F32.mul a b)
+    row "x86 f32 div" i32 fun a b _ => nsRead (F32.div a b)
+    row "x86 f32 sqrt" i32 fun a _ _ => nsRead (F32.sqrt a)
+    row "x86 f32 fma" i32 fun a b c => nsRead (F32.fma a b c)
+    row "a64 f32 add" i32 fun a b _ => nsRead (AArch64Float.F32.add a b)
+    row "a64 f32 sub" i32 fun a b _ => nsRead (AArch64Float.F32.sub a b)
+    row "a64 f32 mul" i32 fun a b _ => nsRead (AArch64Float.F32.mul a b)
+    row "a64 f32 div" i32 fun a b _ => nsRead (AArch64Float.F32.div a b)
+    row "a64 f32 sqrt" i32 fun a _ _ => nsRead (AArch64Float.F32.sqrt a)
+    row "a64 f32 fma" i32 fun a b c => nsRead (AArch64Float.F32.madd a b c)
+    row "x86 f64 ofUInt64" i64 fun a _ _ => nsRead (F64.ofUInt64 a)
+    row "x86 f64 ofInt64" i64 fun a _ _ => nsRead (F64.ofInt64 a)
+    row "a64 f64 cvtzs64" i64 fun a _ _ => nsRead (AArch64Float.F64.cvtzs64 a)
+    row "a64 f64 cvtzu64" i64 fun a _ _ => nsRead (AArch64Float.F64.cvtzu64 a)
+
 def main (args0 : List String) : IO UInt32 := do
   let (check, floor, args) := match args0 with
     | "--check" :: p :: rest => (some p, none, rest)
@@ -607,6 +698,8 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "integer x86 f64 ofInt64" n i64 fun a _ _ => u (Fast.F64.ofInt64 (v64 a))
     benchR "native x86 f32 ofInt32" n i32 fun a _ _ => u (F32.ofInt32 (v32 a))
     benchR "integer x86 f32 ofInt32" n i32 fun a _ _ => u (Fast.F32.ofInt32 (v32 a))
+  if only.isEmpty || only.contains "nativens" then
+    benchNativeNs n
   if only.isEmpty || only.contains "direct" then
     benchR "direct U f64 add" n i64 fun a b _ => (Fast.addS B64 Fast.C64 rm a b).1
     benchR "direct BV f64 add" n i64 fun a b _ => (Fast.F64.addWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64

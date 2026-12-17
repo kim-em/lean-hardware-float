@@ -566,9 +566,14 @@ from the theorems about core's `Float` in the previous section. On the EPYC, x86
 {name X86Float.F32.add}`F32.add` went from about $`8.0 \cdot 10^{6}` to
 $`21.7 \cdot 10^{6}` calls per second. On the Graviton4, A64
 {name AArch64Float.F32.add}`F32.add` went from about $`7.1 \cdot 10^{6}` to
-$`23.9 \cdot 10^{6}`. A `BitVec 64` value is boxed, so binary64 gains less:
-{name X86Float.F64.add}`F64.add` runs at about $`3.5 \cdot 10^{6}` calls per
-second on both machines. The conversions gain the most. A64
+$`23.9 \cdot 10^{6}`. Binary64 depends on the sign. A
+{name}`BitVec` is a {name}`Nat`, and a pattern at or above $`2^{63}`, such
+as a negative double, is a big number on the heap. The native code reads
+those operands without allocating. A negative result still has to be
+allocated as a big number. On the EPYC, x86
+{name X86Float.F64.add}`F64.add` takes about 8 ns on positive operands and
+86 ns on negative ones, and {name X86Float.F64.mul}`F64.mul` 8 and 10 ns,
+since the product of two negative numbers is positive. The conversions gain the most. A64
 {name AArch64Float.F64.cvtzs32}`F64.cvtzs32` went from about
 $`0.6 \cdot 10^{6}` to $`6.6 \cdot 10^{6}` calls per second on the Graviton4.
 The flag-returning `…With` and `…Env` operations never use the host FPU.
