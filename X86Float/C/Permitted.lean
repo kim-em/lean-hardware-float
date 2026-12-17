@@ -61,11 +61,11 @@ For each predicate:
   instruction), permitted by `convertPermitted_self`, while
   `Spec.convert f f` quiets it.
 * `permitted_iff` makes the predicate explicit in terms of the x86 result.
-  It and `convertEval_permitted`, `ConvertPermitted.congr` keep their
-  pre-split explicit arguments; the well-formedness of the format, which
-  the comparison with the reference needs, is a trailing instance argument
-  `[f.IsWF]`, found for every named format (`Format.binary64`, …), so the
-  lemmas apply directly and as `simp` rules there as before; for a variable
+  In it and in `convertEval_permitted`, `ConvertPermitted.congr` the
+  well-formedness of the format, which the comparison with the reference
+  needs, is a trailing instance argument `[f.IsWF]`, found for every named
+  format (`Format.binary64`, …), so the lemmas apply directly and as `simp`
+  rules there; for a variable
   format with `hf : f.WF`, `haveI : f.IsWF := ⟨hf⟩`.  The core `…permitted_iff_ref` forms need no
   well-formedness.
 * `Permitted.congr` makes it compositional. A result permitted on operands
@@ -151,13 +151,6 @@ def UnOp.eval (f : Format) : UnOp → Bits f → Bits f
   | .sqrt, a => (Spec.sqrt f .nearestEven a).1
   | .neg, a => Spec.neg f a
   | .fabs, a => Spec.abs f a
-
--- The pre-split equation lemmas of `UnOp.eval` (realized there by `simp`).
-private theorem realizeEvalEqns : True := by
-  have := @UnOp.eval.eq_1
-  have := @UnOp.eval.eq_2
-  have := @UnOp.eval.eq_3
-  trivial
 
 /-- The x86 result of `fma`, in the default environment. -/
 def fmaEval (f : Format) (x y z : Bits f) : Bits f := (Spec.fma f .nearestEven x y z).1

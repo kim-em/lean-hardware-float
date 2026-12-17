@@ -1,4 +1,0 @@
-# Negative fixture for scripts/check-migration-table.sh: every row is wrong on one side.
-IEEEFloat.decode_def	removed	IEEEFloat.decode_eq_decodeFields	branch-only name, absent on origin/main
-X86Float.encode.eq_2	alias	IEEEFloat.encode.eq_2	stale replacement, removed on the branch
-X86Float.F64.add	alias	X86Float.F64.add	still resolves on the branch

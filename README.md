@@ -36,13 +36,9 @@ release candidate and stable release. This is the common toolchain of
 together. PLAN.md, *Toolchains*, describes that lockstep policy; the
 toolchain and Kraken branch it names are the ones in force when it was
 written, and `lean-toolchain` is authoritative for the current pin. Sharing the
-toolchain does not make this revision a drop-in upgrade for them. Their
-current pins predate milestone 19, and code that uses the removed
-`X86Float` aliases of core names, such as `X86Float.Format` or
-`X86Float.C.fmin`, must migrate before upgrading.
-`docs/migration/m19-removed-names.tsv` gives the replacement for each
-removed name. `decode` and `encode` are now defined through core's `unpack`
-and `pack`, so `unfold decode` no longer gives the field reading: use
+toolchain does not make this revision a drop-in upgrade for them.
+`decode` and `encode` are defined through core's `unpack` and `pack`, so
+`unfold decode` does not give the field reading: use
 `decode_eq_decodeFields` and `decodeFields` (and `encode_eq_encodeFields` and
 `encodeFields`) for that. CI also builds the library on the latest stable Lean,
 currently v4.37.0, the pinned toolchain itself. Dependencies: Lean core and `Std` only.
