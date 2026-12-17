@@ -42,7 +42,7 @@ theorem convert_finite {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (
   | nan _ _ => simp [Value.isFinite] at hfin
   | finite s be m =>
     have hq : (Value.finite s be m : Value f).toRat? = some (Value.finite s be m : Value f).rat := rfl
-    simp only [Spec.convert_eq_legacy]; unfold Legacy.convert
+    simp only [Spec.convert_eq_cases]
     rw [hd]
     simp only [Spec.finite]
     by_cases h0 : (Value.finite s be m : Value f).rat = 0
@@ -69,7 +69,7 @@ theorem convert_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) 
   · obtain ⟨v, h1, h2, h3, h4, h5⟩ := convert_finite hf hg hp he rm a hfin
     rw [h1]
     simp only
-    simp only [Spec.convert_eq_legacy]; unfold Legacy.convert
+    simp only [Spec.convert_eq_cases]
     rw [decode_encode h2]
     have hva := decode_valid a
     generalize hd : decode a = x at hfin h4 h5 hva
@@ -106,7 +106,7 @@ theorem convert_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) 
     | finite _ _ _ => simp [Value.isInf] at hinf
     | nan _ _ => simp [Value.isInf] at hinf
     | inf s =>
-      simp only [Spec.convert_eq_legacy]; unfold Legacy.convert
+      simp only [Spec.convert_eq_cases]
       rw [hd]; simp only
       rw [decode_encode (v := (Value.inf s : Value g)) trivial]
       simp only
@@ -150,7 +150,7 @@ theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
     simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields] at ha ⊢
     by_cases h1 : a.bexp = f.maxBExp <;> by_cases h2 : a.frac = 0 <;> simp_all [Value.isNaN]
   have hmB : g.maxBExp < 2 ^ g.e := Bijection.maxBExp_lt g
-  simp only [Spec.convert_eq_legacy]; unfold Legacy.convert
+  simp only [Spec.convert_eq_cases]
   rw [hdec]
   simp only [NaN.convert, hfb, ↓reduceIte]
   rw [decode_encode (v := (Value.nan a.sign _ : Value g)) ⟨hMpos, hMlt⟩]

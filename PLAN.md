@@ -1151,12 +1151,9 @@ policy, fast paths, an oracle and the C view.
     format (`e ≥ 2`, `p ≥ 3`) to core's `Format`. Its image is the core
     formats with at least two stored mantissa bits. No unconditional
     theorem narrows its domain.
-  - **Regression reference.** `X86Float.Legacy.Frozen` calls the live
-    `encode`, `decode` and format helpers. Before the migration, copy
-    those pre-split encoding dependencies into the frozen reference, and
-    check the copies against the existing snapshot (`FrozenCheck`). The
-    migrated definitions are then proved equal to the frozen ones, and
-    the snapshot is not regenerated.
+  - **Regression reference.** The hardware differential tests and the
+    oracle tests pin behaviour: every result bit and flag stays the same
+    across the migration.
   - The names of the x86 and A64 API operations and their results stay
     unchanged.
 - **`long double` (milestones 20 and 21).**

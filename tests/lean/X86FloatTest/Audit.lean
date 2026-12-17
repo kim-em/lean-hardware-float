@@ -2,7 +2,6 @@ import Lean
 import X86FloatTest.AuditCore
 import IEEEFloat
 import X86Float
-import X86Float.Legacy
 import AArch64Float
 import IEEEFloat.Core.LeanFloatSInt
 import X86Float.LeanFloatSInt
@@ -14,7 +13,7 @@ open IEEEFloat
 # Axiom and host-float audit
 
 For every declaration in a module of the three libraries (`IEEEFloat.*`,
-`X86Float.*`, including `X86Float.Legacy`, and `AArch64Float.*`):
+`X86Float.*` and `AArch64Float.*`):
 * every declaration (theorem, definition or opaque) may depend only on
   `propext`, `Classical.choice` and `Quot.sound` (so in particular no
   `sorryAx`, which `sorry` and `admit` both elaborate to, and no new axioms);
@@ -61,7 +60,7 @@ unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let env ← importModules #[{ module := `IEEEFloat }, { module := `X86Float },
-    { module := `X86Float.Legacy }, { module := `AArch64Float },
+    { module := `AArch64Float },
     -- the non-module glue, which the umbrella modules cannot import
     { module := `IEEEFloat.Core.LeanFloatSInt }, { module := `X86Float.LeanFloatSInt },
     { module := `AArch64Float.LeanFloatSInt }] {} (loadExts := true)

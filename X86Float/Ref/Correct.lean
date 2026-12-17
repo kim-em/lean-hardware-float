@@ -28,41 +28,6 @@ open RatPow
 
 variable {f : Format}
 
-theorem add_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
-    Ref.add f rm a b = Spec.add f rm a b := by
-  simp only [Spec.add_eq_legacy]; unfold Ref.add Legacy.add
-  cases NaN.propagate [a, b] with
-  | some r => rfl
-  | none =>
-    simp only
-    generalize decode a = x
-    generalize decode b = y
-    cases x <;> cases y <;> simp only [finiteInt_eq, sumExact_val]
-
-theorem sub_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
-    Ref.sub f rm a b = Spec.sub f rm a b := by
-  simp only [Spec.sub_eq_legacy]; unfold Ref.sub Legacy.sub
-  cases NaN.propagate [a, b] with
-  | some r => rfl
-  | none =>
-    simp only
-    generalize decode a = x
-    generalize decode b = y
-    cases x <;> cases y <;> simp only [finiteInt_eq, sumExact_val, rat_finite_not, Rat.sub_eq_add_neg] <;>
-      simp [Value.rat, Value.toRat?]
-
-theorem mul_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
-    Ref.mul f rm a b = Spec.mul f rm a b := by
-  simp only [Spec.mul_eq_legacy]; unfold Ref.mul Legacy.mul
-  cases NaN.propagate [a, b] with
-  | some r => rfl
-  | none =>
-    simp only
-    rw [← decode_sign a, ← decode_sign b]
-    generalize decode a = x
-    generalize decode b = y
-    cases x <;> cases y <;> simp only [roundBits_or_zero_eq, rat_mul_rat]
-
 theorem propagate_none {ops : List (Bits f)} (h : NaN.propagate ops = none) :
     ∀ x ∈ ops, x.isNaN = false := by
   unfold NaN.propagate at h
@@ -73,27 +38,37 @@ theorem propagate_none {ops : List (Bits f)} (h : NaN.propagate ops = none) :
     simpa using this
   · cases h
 
+theorem add_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
+    Ref.add f rm a b = Spec.add f rm a b :=
+  IEEEFloat.Ref.add_eq x86Policy f rm a b
+
+theorem sub_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
+    Ref.sub f rm a b = Spec.sub f rm a b :=
+  IEEEFloat.Ref.sub_eq x86Policy f rm a b
+
+theorem mul_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
+    Ref.mul f rm a b = Spec.mul f rm a b :=
+  IEEEFloat.Ref.mul_eq x86Policy f rm a b
+
 theorem div_eq (f : Format) (rm : RoundingMode) (a b : Bits f) :
-    Ref.div f rm a b = Spec.div f rm a b := by
-  simp only [Spec.div_eq_legacy]; unfold Ref.div Legacy.div
-  cases hp : NaN.propagate [a, b] with
-  | some r => rfl
-  | none =>
-    have hb : (decode b).isNaN = false := propagate_none hp b (by simp)
-    simp only
-    rw [← decode_sign a, ← decode_sign b]
-    generalize decode a = x at *
-    generalize decode b = y at *
-    cases y with
-    | nan => simp [Value.isNaN] at hb
-    | inf => cases x <;> rfl
-    | finite s be m =>
-      cases x <;> simp only
-      all_goals
-        split
-        · rfl
-        · rename_i hz
-          rw [div_core f rm _ _ (sig_ne_zero_of_not_isZero (by simpa using hz))]
+    Ref.div f rm a b = Spec.div f rm a b :=
+  IEEEFloat.Ref.div_eq x86Policy f rm (fun a b h => propagate_none h b (by simp)) a b
+
+theorem sqrt_eq (f : Format) (rm : RoundingMode) (a : Bits f) :
+    Ref.sqrt f rm a = Spec.sqrt f rm a :=
+  IEEEFloat.Ref.sqrt_eq x86Policy f rm (fun a h => propagate_none h a (by simp)) a
+
+theorem fma_eq (f : Format) (rm : RoundingMode) (x y z : Bits f) :
+    Ref.fma f rm x y z = Spec.fma f rm x y z :=
+  IEEEFloat.Ref.fma_eq x86Policy f rm x y z
+
+theorem convert_eq (src dst : Format) (rm : RoundingMode) (a : Bits src) :
+    Ref.convert src dst rm a = Spec.convert src dst rm a :=
+  IEEEFloat.Ref.convert_eq x86Policy rm src dst a
+
+theorem ofInt_eq (f : Format) (rm : RoundingMode) (n : Int) :
+    Ref.ofInt f rm n = Spec.ofInt f rm n :=
+  IEEEFloat.Ref.ofInt_eq x86Policy f rm n
 end Ref
 end X86Float
 
@@ -104,33 +79,8 @@ open RatPow
 
 variable {f : Format}
 
-theorem convert_eq (src dst : Format) (rm : RoundingMode) (a : Bits src) :
-    Ref.convert src dst rm a = Spec.convert src dst rm a := by
-  simp only [Spec.convert_eq_legacy]; unfold Ref.convert Legacy.convert
-  generalize decode a = x
-  cases x with
-  | nan => rfl
-  | inf => rfl
-  | finite s be m => simp only [roundBits_or_zero_eq, ← rat_eq]
-
-theorem ofInt_eq (f : Format) (rm : RoundingMode) (n : Int) :
-    Ref.ofInt f rm n = Spec.ofInt f rm n := by
-  simp only [Spec.ofInt_eq_legacy]; unfold Ref.ofInt Legacy.ofInt
-  rw [finiteInt_eq, Rat.zpow_zero, Rat.mul_one]
-
-theorem fma_eq (f : Format) (rm : RoundingMode) (x y z : Bits f) :
-    Ref.fma f rm x y z = Spec.fma f rm x y z := by
-  simp only [Spec.fma_eq_legacy]; unfold Ref.fma Legacy.fma
-  generalize decode x = vx
-  generalize decode y = vy
-  generalize decode z = vz
-  cases NaN.propagate [x, y, z] with
-  | some r => rfl
-  | none =>
-    simp only [finiteInt_eq, fma_sum_val, fma_p_zero]
-
 theorem cvtt_eq (f : Format) (w : Nat) (a : Bits f) : Ref.cvtt f w a = Spec.cvtt f w a := by
-  simp only [Spec.cvtt_eq_legacy]; unfold Ref.cvtt Legacy.cvtt
+  simp only [Spec.cvtt_eq_toInt?]; unfold Ref.cvtt
   rw [toInt?_eq]
   cases h : Spec.toInt? f (-(2 ^ (w - 1) : Int)) (2 ^ (w - 1) - 1) a with
   | none => rfl
@@ -180,31 +130,6 @@ open IEEEFloat.Ref
 open RatPow
 
 variable {f : Format}
-
-theorem sqrt_eq (f : Format) (rm : RoundingMode) (a : Bits f) :
-    Ref.sqrt f rm a = Spec.sqrt f rm a := by
-  simp only [Spec.sqrt_eq_legacy]; unfold Ref.sqrt Legacy.sqrt
-  cases hp : NaN.propagate [a] with
-  | some r => rfl
-  | none =>
-    have ha : (decode a).isNaN = false := propagate_none hp a (by simp)
-    simp only
-    generalize decode a = x at *
-    rcases x with ⟨s, be, m⟩ | (_ | _) | ⟨s, m⟩
-    · simp only
-      split
-      · rfl
-      · rename_i hz
-        cases s
-        · have hsig := sig_ne_zero_of_not_isZero (f := f) (s := false) (be := be) (m := m)
-            (by simpa using hz)
-          simp only [Value.sign, Bool.false_eq_true, ite_false]
-          rw [sqrtPos_eq f rm _ _ (Nat.pos_of_ne_zero hsig), rat_eq]
-          simp [Value.sign, Value.signRat]
-        · rfl
-    · rfl
-    · rfl
-    · simp [Value.isNaN] at ha
 
 end Ref
 end X86Float

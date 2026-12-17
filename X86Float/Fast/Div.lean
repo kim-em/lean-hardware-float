@@ -74,7 +74,7 @@ theorem divU_eq (f : Format) (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     obtain ⟨hdb, -, hnzb⟩ := finNZ_spec hf b h.2
     have hxs := sig_pos (f := f) (s := a.sign) hnza
     rw [divFin_spec hf rm a b hnza hnzb]
-    unfold Ref.div
+    rw [Ref.div_eq_cases]
     rw [propagate2_none (isNaN_of_finite hda) (isNaN_of_finite hdb)]
     simp only [hda, hdb, isZero_finite_false hnzb, Nat.ne_of_gt hxs, ite_false, Bool.false_eq_true,
       Spec.denormalFlag, List.any, isSubnormal_of_finite hda, isSubnormal_of_finite hdb, Bool.or_false]

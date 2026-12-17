@@ -103,7 +103,7 @@ theorem addU_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     simp only [Bool.and_eq_true] at h
     obtain ⟨hda, -, hza⟩ := finNZ_spec hf a h.1
     obtain ⟨hdb, -, hzb⟩ := finNZ_spec hf b h.2
-    unfold Ref.add
+    rw [Ref.add_eq_cases]
     rw [propagate2_none (isNaN_of_finite hda) (isNaN_of_finite hdb)]
     simp only [hda, hdb, Spec.sumZeroSign, isZero_finite_nz hza, Bool.false_and, ite_false,
       Bool.false_eq_true, denormalFlag2 hda hdb]
@@ -121,7 +121,7 @@ theorem subU_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     simp only [Bool.and_eq_true] at h
     obtain ⟨hda, -, hza⟩ := finNZ_spec hf a h.1
     obtain ⟨hdb, -, hzb⟩ := finNZ_spec hf b h.2
-    unfold Ref.sub
+    rw [Ref.sub_eq_cases]
     rw [propagate2_none (isNaN_of_finite hda) (isNaN_of_finite hdb)]
     simp only [hda, hdb, Spec.sumZeroSign, isZero_finite_nz hza, Bool.false_and, ite_false,
       Bool.false_eq_true, denormalFlag2 hda hdb]

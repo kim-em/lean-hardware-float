@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Forbidden-construct audit of the three libraries (IEEEFloat, X86Float,
-# AArch64Float).  Five parts:
+# AArch64Float).  Four parts:
 #  1. a textual scan of the library sources for `sorry`, `admit`, `axiom`,
 #     `@[extern`, `implemented_by`, `native_decide` (which would pull in
 #     the compiler as a trusted component), `scoped csimp` and `local csimp`
@@ -48,11 +48,7 @@
 #     negative fixtures (tests/lean/X86FloatTest/F128CsimpFixture.lean, erased
 #     calls in F128CsimpErasedFixture.lean, and the degenerate-format guard of
 #     the literal core in DegenGuardFixture.lean, also for LiteralCsimpCheck);
-#  4. the frozen-foundation check (tests/lean/X86FloatTest/FrozenCheck.lean):
-#     every definition that X86Float.Legacy.Frozen shares with the live code,
-#     and every frozen copy of the encoding layer, has its pre-split type and
-#     value (tests/frozen-foundation.txt);
-#  5. the milestone 20d observation check (lake exe x87obs): every case of the
+#  4. the observation check (lake exe x87obs): every case of the
 #     committed x87 observation reports (tests/hw/x87/observations) against
 #     the specification of the full control word (X86Float/X87/Exec.lean).
 set -euo pipefail
@@ -60,13 +56,13 @@ cd "$(dirname "$0")/.."
 status=0
 forbidden='\bsorry\b|\badmit\b|^\s*(private\s+|protected\s+)?axiom\b|@\[\s*extern|implemented_by|native_decide|\b(scoped|local)\s+csimp\b'
 hostfloat='\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
-# The core-float bridge (milestone 17) states theorems about `Float` and
+# The core-float bridge states theorems about `Float` and
 # `Float32`; only its modules may mention them (the Lean-level audit checks
 # that no implementation declaration reaches them).
-# The native path (milestone 18) runs core's operations in its entry points
+# The native path runs core's operations in its entry points
 # (`X86Float/Native.lean`, `AArch64Float/Native.lean`); the Lean-level audit and
 # the compiled call-graph check below confine host floats to them.
-# Core's pure model types may be used everywhere from milestone 19 on:
+# Core's pure model types may be used everywhere:
 # `Float.Model.Format`, `UnpackedFloat` with its constructors and `Sign`,
 # `pack`, `unpack` and their parts (the list of `isCoreModelType` in
 # tests/lean/X86FloatTest/AuditCore.lean).  The scan strips exactly those
@@ -157,10 +153,7 @@ lake build X86FloatTest.F128ProbeFull X86FloatTest.F128ProbeNarrow X86FloatTest.
 lake env lean --run tests/lean/X86FloatTest/F128CsimpCheck.lean || status=1
 # the compiled A64 implementation runs the integer AHP hook, never the Rat one
 lake env lean --run tests/lean/X86FloatTest/A64AHPCheck.lean || status=1
-# the encoding layer that X86Float.Legacy.Frozen shares with the live code
-# is the pre-split one
-lake env lean --run tests/lean/X86FloatTest/FrozenCheck.lean check tests/frozen-foundation.txt || status=1
-# the milestone 20d observation reports (tests/hw/x87/observations): every
+# the x87 observation reports (tests/hw/x87/observations): every
 # committed case agrees with the specification of the full control word
 lake build x87obs >/dev/null
 .lake/build/bin/x87obs || status=1

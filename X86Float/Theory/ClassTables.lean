@@ -130,7 +130,7 @@ theorem add_table (a b : Bits f) :
         let (r, fl) := finite f rm ((decode a).rat + (decode b).rat)
           (sumZeroSign f rm (decode a) (decode b))
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.add_eq_legacy]; unfold Legacy.add
+  simp only [Spec.add_eq_cases]
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -202,7 +202,7 @@ theorem sub_table (a b : Bits f) :
         let (r, fl) := finite f rm ((decode a).rat - (decode b).rat)
           (sumZeroSign f rm (decode a) (decode (neg f b)))
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.sub_eq_legacy]; unfold Legacy.sub
+  simp only [Spec.sub_eq_cases]
   rw [NaN.propagate_two, decode_neg]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -234,7 +234,7 @@ theorem mul_table (a b : Bits f) :
       else
         let (r, fl) := finite f rm ((decode a).rat * (decode b).rat) (a.sign != b.sign)
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.mul_eq_legacy]; unfold Legacy.mul
+  simp only [Spec.mul_eq_cases]
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -266,7 +266,7 @@ theorem div_table (a b : Bits f) :
       else
         let (r, fl) := finite f rm ((decode a).rat / (decode b).rat) (a.sign != b.sign)
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.div_eq_legacy]; unfold Legacy.div
+  simp only [Spec.div_eq_cases]
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -292,7 +292,7 @@ theorem sqrt_table (a : Bits f) :
       else if a.isZero then (a, {})
       else if a.sign then NaN.invalid f
       else let (r, fl) := sqrtPos f rm (decode a).rat; (r, fl ||| denormalFlag f [a]) := by
-  simp only [Spec.sqrt_eq_legacy]; unfold Legacy.sqrt
+  simp only [Spec.sqrt_eq_cases]
   rw [NaN.propagate_one]
   cases ha : a.isNaN
   · simp only [Bool.false_eq_true, ite_false]
@@ -332,7 +332,7 @@ theorem fma_table (x y z : Bits f) :
           else rm == .down
         let (r, fl) := finite f rm (p + (decode z).rat) zs
         (r, fl ||| denormalFlag f [x, y, z]) := by
-  simp only [Spec.fma_eq_legacy]; unfold Legacy.fma
+  simp only [Spec.fma_eq_cases]
   rw [NaN.propagate_three, ← decode_sign x, ← decode_sign y, ← decode_sign z]
   have e1 : ∀ c : Bits f, (decode c).isZero = c.isZero := fun _ => rfl
   have e2 : ∀ c : Bits f, (decode c).isInf = c.isInf := fun _ => rfl
@@ -357,7 +357,7 @@ theorem convert_table (src dst : Format) (rm : RoundingMode) (a : Bits src) :
       else
         let (r, fl) := finite dst rm (decode a).rat a.sign
         (r, fl ||| { denormal := a.isSubnormal }) := by
-  simp only [Spec.convert_eq_legacy]; unfold Legacy.convert Bits.isNaN Bits.isInf Bits.isSubnormal
+  simp only [Spec.convert_eq_cases]; unfold Bits.isNaN Bits.isInf Bits.isSubnormal
   rw [← decode_sign a]
   cases decode a <;> simp [Value.isNaN, Value.isInf, Value.sign, inf]
 
@@ -513,9 +513,6 @@ theorem convert_fst_of_isFinite (src dst : Format) (rm : RoundingMode) {a : Bits
     (ha : a.isFinite = true) :
     (convert src dst rm a).1 = (finite dst rm (decode a).rat (decode a).sign).1 := by
   rw [convert_finite src dst rm ha, Ref.decode_sign]
-
-/-- Integer to float is `finite` of the integer, `+0` for zero. -/
-theorem ofInt_eq_finite (n : Int) : ofInt f rm n = finite f rm n false := rfl
 
 end Rows
 

@@ -3,12 +3,11 @@ Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
 import X86Float
-import X86Float.Legacy
 import X86FloatTest.Rng
 import X86FloatTest.Fault
 
 /-!
-# Decoding on Lean core's model (block `core-types`, milestone 19)
+# Decoding on Lean core's model (block `core-types`)
 
 `decode` reads a NaN from the raw bits and every other encoding of a
 well-formed format through core's `UnpackedFloat.unpack`
@@ -17,9 +16,9 @@ every encoding of every format with `e ≤ 4` and `p ≤ 6` (well-formed or not)
 on every binary16 and bfloat16 encoding, and on edge and random binary32 and
 binary64 encodings:
 
-* `decode b` is the pre-split field reading `X86Float.Legacy.Frozen.decode b`
-  (`decode_eq_decodeFields`; compiled `decode` runs the field reading `decodeFields`,
-  through `decode_eq_decodeFields`), and so is `decode`'s definition on a
+* `decode b` is `fieldRead b`, an independent field reading by `Nat`
+  arithmetic on `b.toNat` (compiled `decode` runs the library's field
+  reading `decodeFields`, through `decode_eq_decodeFields`), and so is `decode`'s definition on a
   non-NaN encoding of a well-formed format, core's `unpack` read as fields
   (`Value.ofUnpacked`);
 * `encode (decode b) = b` (`encode_decode`);
@@ -46,6 +45,15 @@ example : ∀ b : Bits Format.tiny33, b.isNaN = false →
     (Float.Model.UnpackedFloat.pack Format.tiny33.toCore (Core.ofValue (decode b))).toNat = b.toNat := by
   decide +kernel
 
+/-- The fields of an encoding, read by `Nat` arithmetic on `b.toNat`
+(sign, biased exponent, trailing significand), as a `Value`. -/
+def fieldRead {f : Format} (b : Bits f) : Value f :=
+  let t := f.p - 1
+  let s := b.toNat / 2 ^ (f.e + t) % 2 == 1
+  let be := b.toNat / 2 ^ t % 2 ^ f.e
+  let m := b.toNat % 2 ^ t
+  if be = 2 ^ f.e - 1 then (if m = 0 then .inf s else .nan s m) else .finite s be m
+
 /-- The fault on a decoded value. -/
 def perturb {f : Format} (fault : FaultKind) : Value f → Value f
   | .nan s m => if fault == .nanPayload then .nan s (if m == 1 then 3 else m ^^^ 1) else .nan s m
@@ -59,7 +67,7 @@ def perturb {f : Format} (fault : FaultKind) : Value f → Value f
 def checkOne (fault : FaultKind) (f : Format) (n : Nat) : Nat :=
   let b : Bits f := BitVec.ofNat f.width n
   let v := perturb fault (decode b)
-  let ok1 := v == X86Float.Legacy.Frozen.decode b
+  let ok1 := v == fieldRead b
   let ok2 := encode v == b
   let ok3 := if h : f.WF then
       haveI : f.IsWF := ⟨h⟩
@@ -67,7 +75,7 @@ def checkOne (fault : FaultKind) (f : Format) (n : Nat) : Nat :=
       (Core.ofValue v == u) &&
         -- `decode`'s definition on a non-NaN encoding: core's `unpack`, read as fields
         -- (compiled `decode` runs the field reading, `decode_eq_decodeFields`)
-        (b.isNaN || perturb fault (Value.ofUnpacked f u) == X86Float.Legacy.Frozen.decode b) &&
+        (b.isNaN || perturb fault (Value.ofUnpacked f u) == fieldRead b) &&
         (b.isNaN || (Float.Model.UnpackedFloat.pack f.toCore (Core.ofValue v) == b))
     else true
   if ok1 && ok2 && ok3 then 0 else 1

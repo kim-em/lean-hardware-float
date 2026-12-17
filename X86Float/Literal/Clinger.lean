@@ -191,7 +191,7 @@ def clinger32 (rm : RoundingMode) (m : Nat) (e : Int) : Option (BitVec 32 × Fla
 theorem ofInt_exactBits (f : Format) {m : Nat} (hm : 0 < m) :
     (Spec.ofInt f .nearestEven (m : Int)).1 = exactBits f (m : Rat) := by
   have : (m : Rat) ≠ 0 := Rat.ne_of_gt (by exact_mod_cast hm)
-  simp only [Spec.ofInt_eq_legacy, Legacy.ofInt, Spec.finite, exactBits, Rat.intCast_natCast, this, ↓reduceIte]
+  simp only [Spec.ofInt_eq_finite, Spec.finite, exactBits, Rat.intCast_natCast, this, ↓reduceIte]
 
 theorem one_le_natCast {n : Nat} (h : 0 < n) : (1 : Rat) ≤ (n : Rat) := by
   exact_mod_cast h

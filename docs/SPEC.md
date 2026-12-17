@@ -144,10 +144,9 @@ neither DAZ nor FTZ. The environment layer adds DAZ, FTZ, unmasked
 exceptions and sticky accumulation.
 
 Each is the generic operation of §16 at `x86Policy`
-(`Spec.add f rm a b = IEEEFloat.Spec.add x86Policy f rm a b`, and so on),
-and is proved equal, by `rfl`, to its frozen pre-generic definition in
-`X86Float/Legacy.lean` (`Spec.add_eq_legacy`, …). The rules below are the
-x86 instance; `Legacy` shows them as one case split per operation.
+(`Spec.add f rm a b = IEEEFloat.Spec.add x86Policy f rm a b`, and so on).
+The rules below are the x86 instance; `Spec.add_eq_cases` and the rest
+state each as one case split, by `rfl`.
 
 Every operation first applies the NaN rules (§4). After that:
 
@@ -1246,26 +1245,13 @@ whose result under `P` is not a NaN, `add`, …, `fma` give the same result
 bits under `Q` (`Spec.add_bits`, …, `fma_bits`), and `convert` does on
 every non-NaN operand (`convert_bits`).
 
-**Pinning the x86 instance.** Each x86 operation is equal to two
-copies of its pre-split definition in `X86Float/Legacy.lean`:
-`Legacy.add` and the rest call the live helpers (`NaN.propagate`,
-`Spec.finite`, …), for proofs that reason by the old case split
-(`Spec.add_eq_legacy`); `Legacy.Frozen.add` and the rest call frozen copies
-of every behaviour-sensitive helper (the x86 NaN rules, the integer
-indefinite value, `finite`, `sqrtPos`, `toInt?`, and the rounding itself:
-`log2`, `roundToInt`, `quantumExp`, `maxQuantumExp`, `maxFinite`,
-`overflowValue`, `isTiny`, `round`, `roundBits`), so `Spec.add_eq_frozen`
-and the rest pin the pre-split result bits and flags even if a live helper
-changes. `Spec.add_eq_legacy` is `rfl`. Since milestone 19 the encoding layer
-(the format parameters, the `Bits` accessors, the `Value` functions,
-`decode` and `encode`) is copied into `Legacy.Frozen` as well, and the
-`_eq_frozen` theorems rewrite the frozen `decode` and the helpers that call
-it to the live ones (`Legacy.frozen_decode_eq`, …) and close by `rfl`. What remains shared is the
-types (`Format`, `Value`, `Flags`, …), `Rat'.log2` and the like.
-`FrozenCheck` (`tests/lean/X86FloatTest/FrozenCheck.lean`, run by
-`scripts/audit.sh`) compares every core or x86 constant that `Legacy.Frozen`
-reaches, and every frozen copy of the encoding layer, with its pre-split
-type and value, recorded in `tests/frozen-foundation.txt`.
+**The x86 instance.** Each x86 operation is the generic one at
+`x86Policy` by definition. `Spec.add_eq_cases` and the rest
+(`X86Float/Spec/Ops.lean`) unfold it, by `rfl`, to one case split with the
+x86 NaN rules, `Spec.finite`, `Spec.sqrtPos` and `Spec.toInt?`; the x86
+reference implementation is the generic one at `x86Policy` too
+(`Ref.add_eq_cases`, …). The hardware differential tests and the oracle
+tests pin the result bits and flags.
 
 ## 17. The C contract in the core — `IEEEFloat/C/Permitted.lean`
 

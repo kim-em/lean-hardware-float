@@ -27,7 +27,7 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | Native path against hardware (`nativeModel`, `hwdiff --model native`, and `seqdiff` for the unsigned conversions: the default-rounding API compiled to core `Float`/`Float32`, with the integer fallback) | yes | yes | yes | | | | | MXCSR control bits `0x1F80`, any sticky bits | yes, on AArch64 hardware (`a64hwdiff --model native`): `fadd fsub fmul fdiv fsqrt fmadd ucvtf scvtf fcvtzs fcvtzu` at S and D; FPCR = 0, any FPSR, the whole result | n/a |
 | Native path against the integer implementation (`lake test` block `native`) | yes | yes | yes | | n/a | n/a | | default only (round to nearest even) | yes: the A64 `F32`/`F64` arithmetic, integer conversions and C view, against the `…With Env.default` forms, on whichever host runs `lake test` | n/a |
 | Core `Float` statements (`lake test` block `core-float`: the bridge theorems run on compiled `Float`/`Float32`) | yes, after mapping every NaN to the canonical one | no (core has one NaN) | yes | core has none; on the library side, the denormal and invalid flags of the neutral `minimum`, `maximum` and `…Number` operations at both widths | the saturated or in-range value each statement fixes | n/a | | default only | yes: the A64 statements (arithmetic, `madd`, comparisons, sign operations, the `fmin` family and the integer conversions), on whichever host runs `lake test` | n/a |
-| Frozen field reading (`X86Float.Legacy.Frozen.decode`; `lake test` block `core-types`) | yes: compiled `decode` against it; `encode` only as the round trip `encode (decode b) = b`; core's `unpack`/`pack` on non-NaN encodings | yes | yes | n/a (no flags) | n/a | n/a | | n/a (no environment) | n/a: the encoding layer is architecture-neutral | n/a |
+| Field reading (`CoreTypes.fieldRead`; `lake test` block `core-types`) | yes: compiled `decode` against it; `encode` only as the round trip `encode (decode b) = b`; core's `unpack`/`pack` on non-NaN encodings | yes | yes | n/a (no flags) | n/a | n/a | | n/a (no environment) | n/a: the encoding layer is architecture-neutral | n/a |
 | Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes | yes: `lake test` block `a64-tiny`, under the AArch64 policy (tininess before rounding, flushing, `DN`) | n/a |
 | Explicit-integer-bit encodings, tiny formats (exhaustive; `lake test` block `x87-tiny`: a field reading and a rational rounding oracle) | yes: `xdecode`/`xencode`, the class, the fields, `operand` and `toRat?` of every pattern, and x87-style loads and stores between tiny explicit and tiny IEEE formats | yes (SDM quieting and truncation; the default NaN) | yes | all six | n/a | n/a | | the four x87 rounding modes | n/a: x87 only | n/a |
 | A64 `bfcvt` oracle (`A64BFOracle.lean`, the Arm ARM `FPConvertBF` on natural numbers; `lake test` block `a64-bfcvt`, `a64bfcvt spec`, `a64bfcvt hw`) | yes | yes (`FPConvertNaN`, default NaN) | yes | all six cumulative flags in the A64 FPSR layout (`IOC OFC UFC IXC IDC`; `DZC` never raised) | n/a | n/a | yes (spec mode): the trap reported (first enabled exception in pseudocode order) and the FPSR written, for the default `TrapImpl` | every FPCR value of `RMode FZ FZ16 DN AHP` and the trap enables | yes: the A64-only bfloat16 operation | n/a |
@@ -163,16 +163,16 @@ Notes:
   of A64 `fcvtzs`/`fcvtzu` for an operand that is not a NaN (block `native`
   checks this on `A64.applyFault`); matrix lines `native`, `hw-native`,
   `a64hw-native` and `seqdiff`.
-* **Core types** (milestone 19, docs/SPEC.md §1). `decode` reads every
+* **Core types** (docs/SPEC.md §1). `decode` reads every
   non-NaN encoding of a well-formed format through core's
   `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value
-  through core's `pack`. The oracle is the pre-split field reading, kept
-  verbatim as `X86Float.Legacy.Frozen.decode` and pinned to the
-  pre-split snapshot by `FrozenCheck`. `lake test` block `core-types` runs
+  through core's `pack`. The oracle is a field reading by `Nat` arithmetic
+  on the encoding (`fieldRead` in tests/lean/X86FloatTest/CoreTypes.lean),
+  which shares no function with the library. `lake test` block `core-types` runs
   the compiled `decode` on every encoding of every format with `e ≤ 4` and
   `p ≤ 6`, well-formed or not, on every binary16 and bfloat16 encoding, and
   on binary32 and binary64 edges and random encodings. It checks that the
-  result is the frozen field reading (compiled `decode` and `encode` run the
+  result is that field reading (compiled `decode` and `encode` run the
   field reading and assembly `decodeFields` and `encodeFields`, through
   proved `@[csimp]` lemmas), that `decode`'s
   definition, core's `unpack` read as fields, is the same on every non-NaN

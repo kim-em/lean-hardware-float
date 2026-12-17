@@ -636,7 +636,7 @@ says exactly which parts of an outcome each oracle compares.
   the compiled API against `Ref` in all six modes. It checks the bit
   examples of `docs/SPEC.md`, the C view against the C contract, `bfcvt`
   against its oracle, Lean's `Float` and `Float32` against both
-  models, and the decoding against a frozen copy of the old one. That is
+  models, and the decoding against an independent field reading. That is
   30184357 checks in all.
 
 To check that the harnesses aren't vacuous, fault injection breaks the

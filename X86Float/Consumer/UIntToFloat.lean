@@ -116,7 +116,7 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
   have hconv : ∀ m : Nat, (m : Rat) ≠ 0 →
       Spec.ofInt f rm (m : Int) = (encode (round f rm m).1, (round f rm m).2) := by
     intro m hm
-    simp only [Spec.ofInt_eq_legacy]; unfold Legacy.ofInt Spec.finite roundBits
+    simp only [Spec.ofInt_eq_finite]; unfold Spec.finite roundBits
     rw [Rat.intCast_natCast]; simp [hm]
   rw [hconv H hH0, hconv n hn0, ← hdr]
   -- the rounding of `h`

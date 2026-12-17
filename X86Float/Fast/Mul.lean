@@ -81,7 +81,7 @@ theorem mulU_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     have hx0 := sig_pos (f := f) (s := a.sign) hnza
     have hy0 := sig_pos (f := f) (s := b.sign) hnzb
     rw [mulFin_spec hf rm a b hnza hnzb]
-    unfold Ref.mul
+    rw [Ref.mul_eq_cases]
     rw [propagate2_none (isNaN_of_finite hda) (isNaN_of_finite hdb)]
     simp only [hda, hdb, Nat.mul_ne_zero (Nat.ne_of_gt hx0) (Nat.ne_of_gt hy0), ite_false,
       denormalFlag_two, isSubnormal_of_finite hda, isSubnormal_of_finite hdb]
