@@ -1058,10 +1058,11 @@ Non-module files may import it as before.
   result bit are unchanged. Nanoseconds per call on negative operands,
   before and after, from `bench 4096000 nativens` (medians of five runs
   on one core; "before" is 5949e30, the benchmark alone):
-  EPYC 9R14 x86 `F64.add` 194 to 87, `F64.mul` 118 to 12, `F64.fma` 218
-  to 59, `F64.ofUInt64` 58 to 4.5; Graviton4 A64 `F64.add` 236 to 117,
-  `F64.mul` 121 to 8.7, `F64.madd` 248 to 75, `F64.cvtzu64` 62 to 4.2.
-  Positive operands cost up to 2 ns more, for the word-size test. A
+  EPYC 9R14 x86 `F64.add` 196 to 86, `F64.mul` 119 to 10, `F64.fma` 222
+  to 58, `F64.ofUInt64` 58 to 4.3; Graviton4 A64 `F64.add` 237 to 116,
+  `F64.mul` 122 to 7.8, `F64.madd` 248 to 73, `F64.cvtzu64` 62 to 4.6.
+  Each operand is read once. Positive operands cost under 1 ns more on the
+  Graviton4, for the word-size test. A
   negative result still pays for its big `Nat`. Binary32 on a 64-bit host
   was already about 4 to 7 ns per call.
 

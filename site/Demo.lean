@@ -572,7 +572,7 @@ as a negative double, is a big number on the heap. The native code reads
 those operands without allocating. A negative result still has to be
 allocated as a big number. On the EPYC, x86
 {name X86Float.F64.add}`F64.add` takes about 8 ns on positive operands and
-87 ns on negative ones, and {name X86Float.F64.mul}`F64.mul` 8 and 12 ns,
+86 ns on negative ones, and {name X86Float.F64.mul}`F64.mul` 8 and 10 ns,
 since the product of two negative numbers is positive. The conversions gain the most. A64
 {name AArch64Float.F64.cvtzs32}`F64.cvtzs32` went from about
 $`0.6 \cdot 10^{6}` to $`6.6 \cdot 10^{6}` calls per second on the Graviton4.

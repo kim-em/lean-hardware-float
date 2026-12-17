@@ -2243,8 +2243,9 @@ three GMP temporaries, about 55 ns on the EPYC. An entry point reads each
 `BitVec 64` operand with `IEEEFloat.Fast.toU64` instead. On a 64-bit host
 it calls `USize.ofNat`, whose runtime reads the low word of the big `Nat`
 and allocates nothing. `toU64_eq : toU64 a = UInt64.ofBitVec a` turns it
-back for the `@[csimp]` proofs. Testing the word size costs up to 2 ns per
-call on positive operands.
+back for the `@[csimp]` proofs. Each operand is read once. On positive
+operands the word-size test costs under 1 ns per call on the Graviton4.
+The EPYC figures vary by about 1.5 ns from run to run under load.
 
 A negative result still has to become a big `Nat`. No Lean-level route
 builds one more cheaply than core's `UInt64.toNat`, which costs about 75 ns
@@ -2264,16 +2265,16 @@ top of the old entry points:
 
 | Host | Call | positive operands | negative operands |
 |---|---|---|---|
-| EPYC 9R14 | x86 `F64.add` | 6.2, 7.6 | 194, 87 |
-| EPYC 9R14 | x86 `F64.mul` | 7.9, 7.6 | 118, 12 |
-| EPYC 9R14 | x86 `F64.fma` | 11.0, 11.4 | 218, 59 |
-| EPYC 9R14 | x86 `F64.ofUInt64` | 3.0, 3.0 | 58, 4.5 |
-| EPYC 9R14 | x86 `F32.add` | 6.8, 5.7 | 6.8, 5.7 |
-| Graviton4 | A64 `F64.add` | 4.3, 5.1 | 236, 117 |
-| Graviton4 | A64 `F64.mul` | 4.3, 5.1 | 121, 8.7 |
-| Graviton4 | A64 `F64.madd` | 5.8, 7.5 | 248, 75 |
-| Graviton4 | A64 `F64.cvtzu64` | 2.6, 3.2 | 62, 4.2 |
-| Graviton4 | A64 `F32.add` | 4.3, 4.3 | 4.3, 4.3 |
+| EPYC 9R14 | x86 `F64.add` | 6.3, 7.9 | 196, 86 |
+| EPYC 9R14 | x86 `F64.mul` | 7.9, 7.6 | 119, 10 |
+| EPYC 9R14 | x86 `F64.fma` | 11.1, 11.7 | 222, 58 |
+| EPYC 9R14 | x86 `F64.ofUInt64` | 3.0, 3.0 | 58, 4.3 |
+| EPYC 9R14 | x86 `F32.add` | 6.8, 6.2 | 6.8, 6.2 |
+| Graviton4 | A64 `F64.add` | 4.3, 4.7 | 237, 116 |
+| Graviton4 | A64 `F64.mul` | 4.3, 5.0 | 122, 7.8 |
+| Graviton4 | A64 `F64.madd` | 5.8, 6.5 | 248, 73 |
+| Graviton4 | A64 `F64.cvtzu64` | 2.6, 3.2 | 62, 4.6 |
+| Graviton4 | A64 `F32.add` | 4.3, 4.0 | 4.3, 4.0 |
 
 The product and quotient of two negative operands are positive, so `mul`
 and `div` paid only for the operand reads, and that cost is gone. The sum of
