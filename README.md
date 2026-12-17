@@ -186,16 +186,11 @@ The tour is a [Verso](https://github.com/leanprover/verso) document,
 `site/Demo.lean`, in its own Lake package (`site/`), so Verso is never a
 dependency of the libraries. Its Lean blocks are elaborated, and their
 `#guard`s checked, and their printed outputs compared with the page's
-text, when it builds. The site has its own toolchain, `site/lean-toolchain`
-(the one its Verso pin supports), which can differ from the library's. Build
-and render it from the repository root, selecting that toolchain, with
+text, when it builds. Build and render it from the repository root with
 
 ```bash
-lake "+$(cat site/lean-toolchain)" -d site exe demo-site --output _out    # _out/html-single/index.html
+lake -d site exe demo-site --output _out    # _out/html-single/index.html
 ```
-
-This builds the library into `.lake` with the site's toolchain, so the next
-`lake build` of the library on its own toolchain rebuilds it.
 
 The first build fetches and compiles Verso (a few minutes). The Pages
 workflow (`.github/workflows/pages.yml`) publishes it from `main`.
