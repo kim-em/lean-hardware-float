@@ -67,6 +67,9 @@ instance : OrOp Flags where
   or a b := ⟨a.invalid || b.invalid, a.denormal || b.denormal, a.divByZero || b.divByZero,
     a.overflow || b.overflow, a.underflow || b.underflow, a.precision || b.precision⟩
 
+theorem or_empty (a : Flags) : (a ||| {}) = a := by
+  cases a; simp only [HOr.hOr, OrOp.or, Bool.or_false]
+
 /-- The flags as bits 0–5, in field order (the layout of the x86 MXCSR and
 x87 status word). -/
 def toNat (fl : Flags) : Nat :=

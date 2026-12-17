@@ -468,7 +468,7 @@ theorem minMax_sel (hf : IEEEFloat.Fast.Good f) (a : Bits f)
   refine ⟨by rw [hd]; rfl, by rw [hd]; exact IEEEFloat.Fast.isZero_finite_nz hz, ?_, ?_⟩
   · rw [hd]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> lia
   rw [out_eq]; simp only [toU]
-  rw [IEEEFloat.Fast.signU_eq hf, ← IEEEFloat.Fast.sign_decode a]
+  rw [IEEEFloat.Fast.signU_eq hf, ← IEEEFloat.Ref.decode_sign a]
   exact IEEEFloat.Fast.roundCoreWith_fin (a64P env) hf env.mode _ a hd hz
 
 theorem minMax_eq_ref (max : Bool) (a b : Bits f) : minMax f env max a b = Ref.minMax f env max a b := by

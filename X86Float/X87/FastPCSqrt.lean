@@ -455,7 +455,7 @@ theorem sqrtWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode
     have hz := ha.isZero
     rw [ha.dec] at hz
     simp only [ha.dec, hz, Bool.false_eq_true, ite_false]
-    rw [← ha.dec, hden, flags_or_empty]
+    rw [← ha.dec, hden, Flags.or_empty]
     have hs : (decode a).sign = false := by rw [ha.dec]; rfl
     simp only [hs, Bool.false_eq_true, ite_false]
   rw [hB, pcSqrtPos_ne pc hpc, hlog, hE]

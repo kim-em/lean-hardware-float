@@ -183,7 +183,7 @@ theorem addG_eq (hf : f.WF) (rm : RoundingMode) (negB : Bool) (a b : Bits f) :
       · rw [decode_fin ha, decode_inf' hnb hb]
         simp [ha, hb, denormalFlag_f128, infG_eq]
       · rw [decode_fin ha, decode_fin hb]
-        simp only [ha, hb, ite_false, denormalFlag_f128, IEEEFloat.Fast.flags_or_empty, sumExact_fields,
+        simp only [ha, hb, ite_false, denormalFlag_f128, Flags.or_empty, sumExact_fields,
           finish_eq f128Policy rounds_f128 hp, Spec.sumZeroSign, isZero_finite, Value.sign,
           Bool.bne_false, Bool.bne_true]
         have e : ∀ s : Bool, (if a.bexp = 0 ∧ a.frac = 0 ∧ b.bexp = 0 ∧ b.frac = 0 ∧ a.sign = s then a.sign
@@ -207,11 +207,6 @@ theorem isZero_dec (hf : f.WF) (a : Bits f) : (decode a).isZero = (a.bexp == 0 &
 theorem isInf_dec (a : Bits f) : (decode a).isInf = (a.bexp == f.maxBExp && a.frac == 0) := by
   rw [decode_fields]
   by_cases h1 : a.bexp = f.maxBExp <;> by_cases h2 : a.frac = 0 <;> simp [h1, h2, Value.isInf]
-
-theorem sign_dec (a : Bits f) : (decode a).sign = a.sign := by
-  rw [decode_fields]; split
-  · split <;> rfl
-  · rfl
 
 /-- `a * b` under `f128Policy`. -/
 @[inline] def mulG (f : Format) (rm : RoundingMode) (a b : Bits f) : Bits f × Flags :=
@@ -255,7 +250,7 @@ theorem mulG_eq (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
       simp only [ha, hb, ite_true, ite_false, isZero_finite, hI, denormalFlag_f128, infG_eq]
       by_cases h : a.bexp = 0 ∧ a.frac = 0 <;> simp [h]
     · rw [decode_fin ha, decode_fin hb]
-      simp only [ha, hb, ite_false, denormalFlag_f128, IEEEFloat.Fast.flags_or_empty,
+      simp only [ha, hb, ite_false, denormalFlag_f128, Flags.or_empty,
         roundOr_eq f128Policy rounds_f128, ← sigN_eq, ← qexpN_eq]
 
 /-! ## Division and square root -/
@@ -312,7 +307,7 @@ theorem divG_eq (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
       by_cases hz : b.bexp = 0 ∧ b.frac = 0
       · simp only [hz, ite_true]
         by_cases hz' : a.bexp = 0 ∧ a.frac = 0 <;> simp [hz', hz]
-      · simp only [hz, ite_false, denormalFlag_f128, IEEEFloat.Fast.flags_or_empty]
+      · simp only [hz, ite_false, denormalFlag_f128, Flags.or_empty]
         have hy := sigN_pos (f := f) hz
         rw [roundOr_eq f128Policy rounds_f128, ← sigN_eq, ← sigN_eq, ← qexpN_eq, ← qexpN_eq]
         by_cases hx : a.bexp = 0 ∧ a.frac = 0
@@ -373,7 +368,7 @@ theorem sqrtG_eq (hf : f.WF) (hr : (f.fracBits : Int) ≤ -f.emin) (rm : Roundin
       simp only [ha, ite_false, isZero_finite, Bool.and_eq_true, beq_iff_eq]
       by_cases hz : a.bexp = 0 ∧ a.frac = 0
       · simp [hz]
-      · simp only [hz, ite_false, Value.sign, hI, hD, IEEEFloat.Fast.flags_or_empty]
+      · simp only [hz, ite_false, Value.sign, hI, hD, Flags.or_empty]
         cases hs : a.sign
         · simp only [Bool.false_eq_true, ite_false]
           have hbe : a.bexp < f.maxBExp := by
@@ -457,7 +452,7 @@ theorem fmaG_eq (hf : f.WF) (rm : RoundingMode) (x y z : Bits f) :
   have h0 : (0 : Nat) ≠ f.maxBExp := Bits.zero_ne_maxBExp (by have := hf.1; lia)
   unfold fmaG Ref.fma
   simp only [bexpN_eq, fracN_eq, signN_eq, isNaNF_eq, isSNaNF_eq, maxBE_eq, unpack3_f128, nan3_f128,
-    isZero_dec hf, isInf_dec, sign_dec, isQNaN_eq]
+    isZero_dec hf, isInf_dec, IEEEFloat.Ref.decode_sign, isQNaN_eq]
   have hI := invalid_f128 (f := f)
   by_cases hn : (x.isNaN || y.isNaN || z.isNaN) = true
   · rw [ite_eq_left hn, selectNaN3_some x y z hn]
@@ -485,7 +480,7 @@ theorem fmaG_eq (hf : f.WF) (rm : RoundingMode) (x y z : Bits f) :
           rw [ha, frac_zero_of_max hna ha] at h; simp at h
         simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hxy hz
         rw [decode_fin (fin x hnx hxy.1), decode_fin (fin y hny hxy.2), decode_fin (fin z hnz (by simpa using hz))]
-        simp only [← sigN_eq, ← qexpN_eq, sgn_eq', sint_fin, denormalFlag_f128, IEEEFloat.Fast.flags_or_empty]
+        simp only [← sigN_eq, ← qexpN_eq, sgn_eq', sint_fin, denormalFlag_f128, Flags.or_empty]
         rw [← sumI, finish_eq f128Policy rounds_f128 hp]
         congr 1
         simp [sgn_eq_zero, and_assoc]
@@ -526,7 +521,7 @@ theorem convG_eq (src dst : Format) (rm : RoundingMode) (a : Bits src) :
   · rw [ite_eq_right he, decode_fin he]
     simp only [roundOr_eq f128Policy rounds_f128, ← sigN_eq, ← qexpN_eq, Value.sign]
     have hd : f128Policy.denormalValue (Value.finite a.sign a.bexp a.frac : Value src) = {} := rfl
-    rw [hd, IEEEFloat.Fast.flags_or_empty]
+    rw [hd, Flags.or_empty]
 
 /-! ## Integers to floating point -/
 

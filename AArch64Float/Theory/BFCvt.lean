@@ -103,9 +103,6 @@ theorem tiny32 (s : Bool) (be m : Nat) (hm : m < 2 ^ 23) :
     rw [← two_zpow_natCast, ← two_zpow_add] at h4
     exact Rat.le_trans h4 h3
 
-theorem flags_or_empty (x : Flags) : (x ||| {}) = x := by
-  cases x; simp only [HOr.hOr, OrOp.or, Bool.or_false]
-
 theorem flushInput_b32 (env : Env) :
     (aarch64Policy env).flushInput Format.binary32 = bif env.fz then some { denormal := true } else none := by
   simp [aarch64Policy, basePolicy, flushInput, binary32_ne_binary16]
@@ -259,10 +256,10 @@ theorem bfcvt_noflush (env : Env) (a : Bits Format.binary32)
   simp only [Policy.unpack1, flushInput_b32]
   cases hz : env.fz
   · simp only [Bool.cond_false]
-    cases decode a <;> simp [Policy.denormalValue, aarch64Policy, basePolicy, nanRules, flags_or_empty]
+    cases decode a <;> simp [Policy.denormalValue, aarch64Policy, basePolicy, nanRules, Flags.or_empty]
   · have hs : a.isSubnormal = false := by simpa [hz] using h
     simp only [Bool.cond_true, flushIn, hs, Bool.false_eq_true, ↓reduceIte]
-    cases decode a <;> simp [Policy.denormalValue, aarch64Policy, basePolicy, nanRules, flags_or_empty]
+    cases decode a <;> simp [Policy.denormalValue, aarch64Policy, basePolicy, nanRules, Flags.or_empty]
 
 /-- **Rounding**: a finite nonzero operand that is not flushed is rounded to
 bfloat16 in the `RMode` direction (`IEEEFloat.round`), with that rounding's

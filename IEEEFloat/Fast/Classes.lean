@@ -100,11 +100,6 @@ theorem zero_bits (hf : Good f) (s : Bool) :
     BitVec.ofNat f.width (if s then (Consts.of f).signBit else 0).toNat = encode (Value.zero s : Value f) := by
   rw [sgn_toNat hf, Value.zero, encode_eq_encodeFields, encodeFields]; rw [ofFields_eq]; simp
 
-theorem sign_decode (a : Bits f) : (decode a).sign = a.sign := by
-  simp only [decode_eq_decodeFields, decodeFields]; split
-  · split <;> rfl
-  · rfl
-
 theorem isZeroU_eq (hf : Good f) (a : Bits f) :
     isZeroU (Consts.of f) a.toNat.toUInt64 = (decode a).isZero := by
   unfold isZeroU

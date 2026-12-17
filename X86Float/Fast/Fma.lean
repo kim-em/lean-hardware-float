@@ -119,7 +119,7 @@ theorem fmaSpecU_eq (hf : Good f) (rm : RoundingMode) (x y z : Bits f)
   unfold fmaSpecU
   simp only [isNaNU_eq hf, isZeroU_eq hf, isInfU_eq hf, signU_eq hf, isSubU_eq hf]
   rw [Ref.fma_eq_cases]
-  simp only [sign_decode]
+  simp only [IEEEFloat.Ref.decode_sign]
   by_cases hn : (x.isNaN || y.isNaN || z.isNaN) = true
   · rw [ite_eq_left hn, propagate3_some hf x y z hn]
   · have hx : x.isNaN = false := by simp_all
