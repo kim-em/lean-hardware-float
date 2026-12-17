@@ -30,13 +30,13 @@ namespace X86Float
 namespace Consumer
 
 /-- `andpd xmm0, [0x7FFF…F]`. -/
-def fabsF64 (x : F64) : F64 := .ofBits (andpd x.toBits 0x7FFFFFFFFFFFFFFF#64)
+def fabsF64 (x : F64) : F64 := ⟨andpd x.bits 0x7FFFFFFFFFFFFFFF⟩
 /-- `xorpd xmm0, [0x8000…0]`. -/
-def fnegF64 (x : F64) : F64 := .ofBits (xorpd x.toBits 0x8000000000000000#64)
+def fnegF64 (x : F64) : F64 := ⟨xorpd x.bits 0x8000000000000000⟩
 /-- `andps xmm0, [0x7FFFFFFF]`. -/
-def fabsF32 (x : F32) : F32 := .ofBits (andps x.toBits 0x7FFFFFFF#32)
+def fabsF32 (x : F32) : F32 := ⟨andps x.bits 0x7FFFFFFF⟩
 /-- `xorps xmm0, [0x80000000]`. -/
-def fnegF32 (x : F32) : F32 := .ofBits (xorps x.toBits 0x80000000#32)
+def fnegF32 (x : F32) : F32 := ⟨xorps x.bits 0x80000000⟩
 
 theorem fabsF64_eq (x : F64) : fabsF64 x = x.abs := by
   have hm : (~~~(Bits.signMask Format.binary64) : BitVec 64) = 0x7FFFFFFFFFFFFFFF#64 := by decide

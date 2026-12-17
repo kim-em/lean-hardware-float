@@ -51,7 +51,7 @@ def copysign (x y : T) : T := ⟨(x.bits &&& 0x7FFFFFFFFFFFFFFF) ||| (y.bits &&&
 
 /-- `C.fmin` with the fast classification and comparison. -/
 def fmin (a b : T) : T :=
-  if F64.Fast.isNaN a && F64.Fast.isNaN b then F64.ofBits (Bits.quiet (f := Format.binary64) a.toBits)
+  if F64.Fast.isNaN a && F64.Fast.isNaN b then ⟨a.bits ||| 0x0008000000000000⟩
   else if F64.Fast.isNaN a then b
   else if F64.Fast.isNaN b then a
   else if F64.Fast.isZero a && F64.Fast.isZero b then ⟨a.bits ||| b.bits⟩
@@ -59,7 +59,7 @@ def fmin (a b : T) : T :=
 
 /-- `C.fmax` with the fast classification and comparison. -/
 def fmax (a b : T) : T :=
-  if F64.Fast.isNaN a && F64.Fast.isNaN b then F64.ofBits (Bits.quiet (f := Format.binary64) a.toBits)
+  if F64.Fast.isNaN a && F64.Fast.isNaN b then ⟨a.bits ||| 0x0008000000000000⟩
   else if F64.Fast.isNaN a then b
   else if F64.Fast.isNaN b then a
   else if F64.Fast.isZero a && F64.Fast.isZero b then ⟨a.bits &&& b.bits⟩
@@ -116,7 +116,7 @@ def copysign (x y : T) : T := ⟨(x.bits &&& 0x7FFFFFFF) ||| (y.bits &&& 0x80000
 
 /-- `C.fmin` with the fast classification and comparison. -/
 def fmin (a b : T) : T :=
-  if F32.Fast.isNaN a && F32.Fast.isNaN b then F32.ofBits (Bits.quiet (f := Format.binary32) a.toBits)
+  if F32.Fast.isNaN a && F32.Fast.isNaN b then ⟨a.bits ||| 0x00400000⟩
   else if F32.Fast.isNaN a then b
   else if F32.Fast.isNaN b then a
   else if F32.Fast.isZero a && F32.Fast.isZero b then ⟨a.bits ||| b.bits⟩
@@ -124,7 +124,7 @@ def fmin (a b : T) : T :=
 
 /-- `C.fmax` with the fast classification and comparison. -/
 def fmax (a b : T) : T :=
-  if F32.Fast.isNaN a && F32.Fast.isNaN b then F32.ofBits (Bits.quiet (f := Format.binary32) a.toBits)
+  if F32.Fast.isNaN a && F32.Fast.isNaN b then ⟨a.bits ||| 0x00400000⟩
   else if F32.Fast.isNaN a then b
   else if F32.Fast.isNaN b then a
   else if F32.Fast.isZero a && F32.Fast.isZero b then ⟨a.bits &&& b.bits⟩

@@ -96,7 +96,6 @@ public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Theory.SqrtNoTie
 public import IEEEFloat.Theory.Tininess
 public import IEEEFloat.Theory.ToInt
-public import IEEEFloat.Types
 
 /-!
 # IEEEFloat: the architecture-neutral core
@@ -108,7 +107,9 @@ literal conversion and printing; the reference and fixed-width rounding
 machinery; and the general theory.  The architecture layers are the
 `X86Float` and `AArch64Float` libraries.
 
-The value types `F16`, `BF16`, `F32` and `F64` (`IEEEFloat.Types`) hold a
-bit pattern and carry the architecture-neutral functions (`isNaN`, `cls`,
-`neg`, `abs`, …); the architecture APIs take and return them.
+The value types `F16`, `BF16`, `F32` and `F64` (`IEEEFloat.Types`) are
+not imported here: `X86Float`, whose binary32 and binary64 API takes them,
+imports them.  `AArch64Float` is on `BitVec`, and under
+`open IEEEFloat AArch64Float` the name `F64.neg` would name both the A64
+function and the value-type one.
 -/

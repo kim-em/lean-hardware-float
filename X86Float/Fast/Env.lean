@@ -130,10 +130,15 @@ namespace F64
 
 /-- DAZ with the fast classification. -/
 @[inline] def daz (env : Env) (a : F64) : F64 :=
-  if env.daz && a.isSubnormal then F64.ofBits (encode (f := Format.binary64) (Value.zero a.sign)) else a
+  if env.daz && a.isSubnormal then (if a.sign then ⟨0x8000000000000000⟩ else ⟨0⟩) else a
 
 theorem toBits_daz (env : Env) (a : F64) : (daz env a).toBits = EnvOps.daz (f := Format.binary64) env a.toBits := by
-  exact apply_ite F64.toBits _ _ _
+  have hz : (if a.sign then (⟨0x8000000000000000⟩ : F64) else ⟨0⟩).toBits =
+      encode (f := Format.binary64) (Value.zero a.sign) := by
+    cases a.sign
+    · exact (by decide : (0#64 : BitVec 64) = (show BitVec 64 from encode (f := Format.binary64) (Value.zero false)))
+    · exact (by decide : (0x8000000000000000#64 : BitVec 64) = (show BitVec 64 from encode (f := Format.binary64) (Value.zero true)))
+  exact (apply_ite F64.toBits _ _ _).trans (by rw [hz]; rfl)
 
 
 def addEnv (env : Env) (a b : F64) : Outcome F64 :=
@@ -200,10 +205,15 @@ namespace F32
 
 /-- DAZ with the fast classification. -/
 @[inline] def daz (env : Env) (a : F32) : F32 :=
-  if env.daz && a.isSubnormal then F32.ofBits (encode (f := Format.binary32) (Value.zero a.sign)) else a
+  if env.daz && a.isSubnormal then (if a.sign then ⟨0x80000000⟩ else ⟨0⟩) else a
 
 theorem toBits_daz (env : Env) (a : F32) : (daz env a).toBits = EnvOps.daz (f := Format.binary32) env a.toBits := by
-  exact apply_ite F32.toBits _ _ _
+  have hz : (if a.sign then (⟨0x80000000⟩ : F32) else ⟨0⟩).toBits =
+      encode (f := Format.binary32) (Value.zero a.sign) := by
+    cases a.sign
+    · exact (by decide : (0#32 : BitVec 32) = (show BitVec 32 from encode (f := Format.binary32) (Value.zero false)))
+    · exact (by decide : (0x80000000#32 : BitVec 32) = (show BitVec 32 from encode (f := Format.binary32) (Value.zero true)))
+  exact (apply_ite F32.toBits _ _ _).trans (by rw [hz]; rfl)
 
 
 def addEnv (env : Env) (a b : F32) : Outcome F32 :=

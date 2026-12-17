@@ -524,6 +524,16 @@ def benchNativeNs (n : Nat) : IO Unit := do
     nsRowV reps sg "x86 f32 ucomi" f32 fun a b _ => let r := F32.ucomi a b; cm r.1 ^^^ fl r.2
     nsRowV reps sg "x86 f32 cvtt32" f32 fun a _ _ => (F32.cvtt32 a).toUInt32.toUInt64
     nsRowV reps sg "x86 f32 cvtt64" f32 fun a _ _ => (F32.cvtt64 a).toUInt64
+    nsRowV reps sg "x86 consumer fminF64" f64 fun a b _ => (Consumer.fminF64 a b).bits
+    nsRowV reps sg "x86 consumer fmaxF64" f64 fun a b _ => (Consumer.fmaxF64 a b).bits
+    nsRowV reps sg "x86 consumer fabsF64" f64 fun a _ _ => (Consumer.fabsF64 a).bits
+    nsRowV reps sg "x86 consumer fnegF64" f64 fun a _ _ => (Consumer.fnegF64 a).bits
+    nsRowV reps sg "x86 consumer fminF32" f32 fun a b _ => (Consumer.fminF32 a b).bits.toUInt64
+    nsRowV reps sg "x86 consumer u64ToF64With" f64 fun a _ _ =>
+      let r := Consumer.u64ToF64With rm a.bits; r.1.bits ^^^ fl r.2
+    nsRowV reps sg "x86 consumer u64ToF32With" f64 fun a _ _ =>
+      let r := Consumer.u64ToF32With rm a.bits; r.1.bits.toUInt64 ^^^ fl r.2
+    nsRowV reps sg "x86 C double fmin" f64 fun a b _ => (C.Double.fmin a b).bits
 
 /-- `valuens`: nanoseconds per call of the architecture-neutral functions of
 the value types (`IEEEFloat.F64`/`F32`, compiled through their word-level
@@ -787,7 +797,7 @@ def main (args0 : List String) : IO UInt32 := do
     benchValueNs n
   if only.isEmpty || only.contains "direct" then
     benchR "direct U f64 add" n i64 fun a b _ => (Fast.addS B64 Fast.C64 rm a b).1
-    benchR "direct BV f64 add" n i64 fun a b _ => (Fast.F64.addWith rm (fv64 a) (fv64 b)).1.bits
+    benchR "direct F64 f64 add" n i64 fun a b _ => (Fast.F64.addWith rm (fv64 a) (fv64 b)).1.bits
     benchR "direct U f64 div" n i64 fun a b _ => (Fast.divS B64 Fast.C64 rm a b).1
     benchR "direct U f64 sqrt" n i64 fun a _ _ => (Fast.sqrtS B64 Fast.C64 rm a).1
     benchR "direct U f32 add" n i32 fun a b _ => (Fast.addS B32 Fast.C32 rm a b).1
@@ -802,11 +812,11 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "direct U f64 fma a*b+0" n i64 fun a b _ => (Fast.fmaU B64 Fast.C64 rm a b 0).1
     benchR "direct U f64 sqrt 0" n i64 fun _ _ _ => (Fast.sqrtS B64 Fast.C64 rm 0).1
     benchR "direct U f64 cmp" n i64 fun a b _ => (X86Float.SSE.rflags (Fast.cmpU Fast.C64 a b)).toUInt64
-    benchR "direct BV f64 min" n i64 fun a b _ =>
+    benchR "direct F64 f64 min" n i64 fun a b _ =>
       (Fast.F64.minWith (fv64 a) (fv64 b)).1.bits
     benchR "direct U f64 mul" n i64 fun a b _ => (Fast.mulS B64 Fast.C64 rm a b).1
     benchR "direct U f64 fma" n i64 fun a b c => (Fast.fmaU B64 Fast.C64 rm a b c).1
-    benchR "direct BV f64 fma" n i64 fun a b c =>
+    benchR "direct F64 f64 fma" n i64 fun a b c =>
       (Fast.F64.fmaWith rm (fv64 a) (fv64 b) (fv64 c)).1.bits
   match check, floor with
   | some p, _ => checkBaseline p

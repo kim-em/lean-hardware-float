@@ -68,6 +68,8 @@ structures around the bit pattern as a `UInt32` or `UInt64` (`⟨0x3FF0000000000
 or `F64.ofBits` of a `BitVec 64`). An operation `op` runs in the default
 environment, `opWith rm` returns the flags too, and `opEnv env` takes the whole MXCSR.
 binary16 and bfloat16 (`X86Float.F16`, `BF16`) and the AArch64 API are on `BitVec`.
+`import X86Float` brings in the value types, so under `open IEEEFloat X86Float`
+write `X86Float.F16.add`: `F16` and `BF16` also name `IEEEFloat.F16` and `IEEEFloat.BF16`.
 
 ```lean
 import X86Float

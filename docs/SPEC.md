@@ -48,7 +48,7 @@ Three relations are kept distinct throughout:
 
 ### Value types — `IEEEFloat/Types.lean`
 
-`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. The `IEEEFloat` umbrella imports them, and the x86 binary32 and binary64 API takes and returns them (below).
+`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. The x86 binary32 and binary64 API takes and returns them (below), and `X86Float` imports them; the `IEEEFloat` umbrella does not, since the AArch64 API is on `BitVec` and `F64.neg` would there name both the A64 function and the value-type one.
 
 | Lean | Rule |
 |---|---|
@@ -888,7 +888,7 @@ Lean as a composition of the specification's instructions, which keeps it
 close to the assembly. Each is proved equal to the specification of the
 operation it implements. The missing instructions (`andpd`, `orpd`,
 `xorpd`, `andnpd`, `cmpunordsd` and the `ps`/`ss` forms) are small
-definitions in `X86Float.Consumer` (`Consumer/Basic.lean`). The assembly is
+definitions in `X86Float.Consumer` (`Consumer/Basic.lean`), on the `UInt64` and `UInt32` words, so the compiled sequences never build a `BitVec`. The assembly is
 in `tests/hw/seq.S`, and `seqdiff` (§13) checks it against hardware.
 
 | Sequence (Lean) | Instructions | Proved |
@@ -933,6 +933,9 @@ the flags, and `add a b` is the nearest-even result. Every function is
 definitionally the `Spec` operation at that format. The conversions with
 binary32 and binary64 (`toF32With`, `ofF64With`, …) take and return the
 `BitVec 32` and `BitVec 64` bit patterns, not `IEEEFloat.F32`/`F64`.
+Under `open IEEEFloat X86Float` the names `F16` and `BF16` are ambiguous
+between these namespaces and the value types `IEEEFloat.F16`/`BF16`, so
+callers write `X86Float.F16.add`.
 
 | | binary16 (`F16`) | bfloat16 (`BF16`) |
 |---|---|---|
