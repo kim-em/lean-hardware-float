@@ -105,7 +105,7 @@ variable {f : Format}
 representable. -/
 theorem representable_sub_two_pow (hf : f.WF) {x : Rat} {K : Int} (hx : Representable f x)
     (hK : f.emin ≤ K) (h1 : 2 ^ K ≤ x) (h2 : x < 2 ^ (K + 1)) : Representable f (x - 2 ^ K) := by
-  have hpos : 0 < x := Std.lt_of_lt_of_le (pow_pos K) h1
+  have hpos : 0 < x := Std.lt_of_lt_of_le (RatPow.two_zpow_pos K) h1
   obtain ⟨hg, hb⟩ := hx.onGrid hf
   obtain ⟨m, hm, -, hm2⟩ := OnGrid.canonical hf hg hpos
   have hL : floorLog2 x = K := (floorLog2_eq_iff hpos K).mpr ⟨h1, h2⟩
@@ -124,7 +124,7 @@ theorem representable_sub_two_pow (hf : f.WF) {x : Rat} {K : Int} (hx : Represen
   rw [← e]
   have := maxFiniteRat_lt hf
   have : x ≤ f.maxFiniteRat := by rwa [Rat.abs_of_nonneg (Rat.le_of_lt hpos)] at hb
-  have : x - 2 ^ K ≤ x := by have := pow_pos K; grind
+  have : x - 2 ^ K ≤ x := by have := RatPow.two_zpow_pos K; grind
   grind
 
 /-! ## Correctness on the defined inputs -/
@@ -200,7 +200,7 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
       simp [hcmp, hcmp']
     simp only [Spec.comi, hb, Bool.false_eq_true, ↓reduceIte]
     -- `2^63 ≤ t ≤ 2^64 - 1`
-    have hX0 : 0 ≤ X := Rat.le_trans (Rat.le_of_lt (pow_pos _)) hge
+    have hX0 : 0 ≤ X := Rat.le_trans (Rat.le_of_lt (RatPow.two_zpow_pos _)) hge
     have e63 : (2 : Rat) ^ (63 : Int) = ((2 ^ 63 : Int) : Rat) := by
       rw [show (2 ^ 63 : Int) = ((2 ^ 63 : Nat) : Int) from rfl, Rat.intCast_natCast]
       exact two_zpow_natCast 63

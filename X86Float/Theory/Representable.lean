@@ -25,9 +25,6 @@ variable {f : Format}
 
 /-! ## Conversion between formats -/
 
-theorem Flags.empty_or (d : Bool) : (({} : Flags) ||| { denormal := d }) = { denormal := d } := by
-  simp [HOr.hOr, OrOp.or]
-
 /-- **Widening conversion is exact** on finite values: `Spec.convert f g` returns a valid finite
 value of `g` with the same sign and the same rational value, raising at most the
 denormal-operand flag. -/
@@ -47,7 +44,7 @@ theorem convert_finite {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (
     simp only [Spec.finite]
     by_cases h0 : (Value.finite s be m : Value f).rat = 0
     · refine ⟨Value.zero s, ?_, ⟨?_, Nat.two_pow_pos _⟩, rfl, rfl, ?_⟩
-      · simp only [h0, ↓reduceIte, Value.sign, Flags.empty_or]
+      · simp only [h0, ↓reduceIte, Value.sign, Flags.empty_or']
       · have := bias_eq hg; unfold Format.maxBExp; lia
       · rw [hq, h0]; simp [Value.zero, Value.toRat?, Value.sig]
     · have hrep : Representable g (Value.finite s be m : Value f).rat :=
@@ -59,7 +56,7 @@ theorem convert_finite {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (
       generalize hR : round g rm (Value.finite s be m : Value f).rat = R at h1 hfl
       obtain ⟨R1, R2⟩ := R
       simp only at h1 hfl ⊢
-      rw [h1, hfl, Flags.empty_or]
+      rw [h1, hfl, Flags.empty_or']
 
 /-- Narrowing back a widened finite value or infinity is the identity on bits (in any modes). -/
 theorem convert_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.e)
@@ -120,7 +117,7 @@ open Grid
 
 variable {f : Format}
 
-theorem Grid.or_shift_div (x k d : Nat) : (x * 2 ^ d ||| 2 ^ (k + d)) / 2 ^ d = x ||| 2 ^ k := by
+theorem _root_.IEEEFloat.Grid.or_shift_div (x k d : Nat) : (x * 2 ^ d ||| 2 ^ (k + d)) / 2 ^ d = x ||| 2 ^ k := by
   rw [← Nat.shiftLeft_eq, Nat.pow_add, ← Nat.shiftLeft_eq (2 ^ k), ← Nat.shiftLeft_or_distrib,
     ← Nat.shiftRight_eq_div_pow, Nat.shiftLeft_shiftRight]
 

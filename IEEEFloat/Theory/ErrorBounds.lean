@@ -112,7 +112,7 @@ theorem round_error_le_half_ulp (hf : f.WF) {rm : RoundingMode}
 theorem pow_sub_le_mul {x : Rat} (hx : 0 < x) (k : Int) :
     (2 : Rat) ^ (floorLog2 x - k) ≤ x * 2 ^ (-k) := by
   rw [Int.sub_eq_add_neg, two_zpow_add]
-  exact Rat.mul_le_mul_of_nonneg_right (floorLog2_spec hx).1 (Rat.le_of_lt (pow_pos _))
+  exact Rat.mul_le_mul_of_nonneg_right (floorLog2_spec hx).1 (Rat.le_of_lt (RatPow.two_zpow_pos _))
 
 /-- **Nearest, normal range**: `|round q - q| ≤ 2^(E - p) ≤ |q| · 2^(-p)`, `E = log₂ |q|`. -/
 theorem round_error_normal_nearest (hf : f.WF) {rm : RoundingMode}
@@ -148,8 +148,8 @@ theorem round_error_subnormal_nearest (hf : f.WF) {rm : RoundingMode}
     ∃ r, (round f rm q).1.toRat? = some r ∧ (r - q).abs ≤ 2 ^ (f.emin - f.p) := by
   have ho : (round f rm q).2.overflow = false := by
     have ha := abs_pos_of_ne hq
-    have := lt_pow_of_log2_lt ha hs
-    have h1 := pow_le_pow_iff.mpr (show f.emin ≤ f.emax by exact emin_le_emax hf)
+    have := lt_pow_of_floorLog2_lt ha hs
+    have h1 := RatPow.two_zpow_le_iff.mpr (show f.emin ≤ f.emax by exact emin_le_emax hf)
     have h2 := pow_emax_le_maxFiniteRat hf
     obtain ⟨be, m, -, -, -, -, ho, -⟩ := (round_cases hf rm hq).2 (by
       -- in the subnormal range the rounded magnitude is at most `2^emin`

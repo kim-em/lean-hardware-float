@@ -24,6 +24,10 @@ implementation (`IEEEFloat.Ref`) at `x86Policy`: the specification's case
 split on operand classes, with every finite computation done in exact
 `Int`/`Nat` arithmetic.  Generic in the format and the rounding mode, and
 slow.  Proved equal to the specification in `X86Float/Ref/Correct.lean`.
+
+`IEEEFloat.Ref` has operations of the same names (`add`, …, `ofInt`), which
+take a policy: with both `IEEEFloat.Ref` and `X86Float.Ref` open, a bare
+`add` is ambiguous, so qualify these names.
 -/
 
 namespace X86Float

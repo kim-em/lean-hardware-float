@@ -98,11 +98,8 @@ theorem or_assoc (a b c : Flags) : ((a ||| b) ||| c) = (a ||| (b ||| c)) := by
   obtain ⟨c1, c2, c3, c4, c5, c6⟩ := c
   simp only [HOr.hOr, OrOp.or, Bool.or_assoc]
 
-theorem or_empty (a : Flags) : (a ||| {}) = a := by
-  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := a; simp [HOr.hOr, OrOp.or]
-
 theorem empty_or (a : Flags) : (({} : Flags) ||| a) = a := by
-  rw [or_comm]; exact or_empty a
+  rw [or_comm]; exact IEEEFloat.Flags.or_empty a
 
 theorem or_self (a : Flags) : (a ||| a) = a := by
   obtain ⟨a1, a2, a3, a4, a5, a6⟩ := a; simp [HOr.hOr, OrOp.or]
@@ -156,7 +153,7 @@ def writtenAll {α : Type} (os : List (Outcome α)) : Flags :=
 theorem fpsrRun_eq {α : Type} (fpsrIn : Flags) (os : List (Outcome α)) :
     fpsrRun fpsrIn os = (fpsrIn ||| writtenAll os) := by
   induction os generalizing fpsrIn with
-  | nil => exact (FlagSet.or_empty _).symm
+  | nil => exact (IEEEFloat.Flags.or_empty _).symm
   | cons o os ih =>
     simp only [fpsrRun, List.foldl_cons, writtenAll, List.foldr_cons] at *
     rw [ih, Outcome.fpsr_eq, FlagSet.or_assoc]
@@ -973,7 +970,7 @@ theorem unpack1_flush (P : Policy) {α : Type} (a : Bits f) (k : Bits f → α �
       (k (flushOp (P.flushInput f) a)).2 ||| flushFlags (P.flushInput f) a) := by
   unfold Policy.unpack1 flushOp flushFlags flushIn
   cases h : P.flushInput f
-  · simp only [FlagSet.or_empty]
+  · simp only [IEEEFloat.Flags.or_empty]
   · cases ha : a.isSubnormal <;> simp only [Bool.false_eq_true, ite_false, ite_true] <;> rfl
 
 theorem unpack2_flush (P : Policy) {α : Type} (a b : Bits f) (k : Bits f → Bits f → α × Flags) :
@@ -983,7 +980,7 @@ theorem unpack2_flush (P : Policy) {α : Type} (a b : Bits f) (k : Bits f → Bi
       ((k a' b').1, (k a' b').2 ||| flushFlags (P.flushInput f) a ||| flushFlags (P.flushInput f) b) := by
   unfold Policy.unpack2 flushOp flushFlags flushIn
   cases h : P.flushInput f
-  · simp only [FlagSet.or_empty]
+  · simp only [IEEEFloat.Flags.or_empty]
   · cases ha : a.isSubnormal <;> cases hb : b.isSubnormal <;>
       simp only [Bool.false_eq_true, ite_false, ite_true] <;> rfl
 
@@ -997,7 +994,7 @@ theorem unpack3_flush (P : Policy) {α : Type} (x y z : Bits f)
         flushFlags (P.flushInput f) y ||| flushFlags (P.flushInput f) z) := by
   unfold Policy.unpack3 flushOp flushFlags flushIn
   cases h : P.flushInput f
-  · simp only [FlagSet.or_empty]
+  · simp only [IEEEFloat.Flags.or_empty]
   · cases hx : x.isSubnormal <;> cases hy : y.isSubnormal <;> cases hz : z.isSubnormal <;>
       simp only [Bool.false_eq_true, ite_false, ite_true] <;> rfl
 
@@ -1237,7 +1234,7 @@ theorem fcvt_ahp_nan {src : Format} (hs : src ≠ Format.binary16) (a : Bits src
   unfold toAHP
   rw [unpack1_flush, flushOp_not_subnormal _ (isSubnormal_of_decode_nan hn),
     flushFlags_not_subnormal _ (isSubnormal_of_decode_nan hn)]
-  simp only [hn, FlagSet.or_empty]
+  simp only [hn, IEEEFloat.Flags.or_empty]
 
 /-- **AHP, infinity to half**: `sign : Ones(15)`, with `IOC`. -/
 theorem fcvt_ahp_inf {src : Format} (hs : src ≠ Format.binary16) (a : Bits src) {s : Bool}
@@ -1248,7 +1245,7 @@ theorem fcvt_ahp_inf {src : Format} (hs : src ≠ Format.binary16) (a : Bits src
   unfold toAHP
   rw [unpack1_flush, flushOp_not_subnormal _ (isSubnormal_of_decode_inf hn),
     flushFlags_not_subnormal _ (isSubnormal_of_decode_inf hn)]
-  simp only [hn, FlagSet.or_empty]
+  simp only [hn, IEEEFloat.Flags.or_empty]
 
 /-- **AHP, zero to half**: the zero of its sign, no flags. -/
 theorem fcvt_ahp_zero {src : Format} (hs : src ≠ Format.binary16) (a : Bits src) {s : Bool}
@@ -1259,7 +1256,7 @@ theorem fcvt_ahp_zero {src : Format} (hs : src ≠ Format.binary16) (a : Bits sr
   rw [fcvt_ahp_to env hahp hs]
   unfold toAHP
   rw [unpack1_flush, flushOp_not_subnormal _ hsub, flushFlags_not_subnormal _ hsub]
-  simp only [hz, FlagSet.or_empty]
+  simp only [hz, IEEEFloat.Flags.or_empty]
   rfl
 
 /-- **AHP, finite overflow to half**: a finite nonzero source that is not
@@ -1281,7 +1278,7 @@ theorem fcvt_ahp_overflow {src : Format} (hs : src ≠ Format.binary16) (a : Bit
        { invalid := true }) := by
   rw [fcvt_ahp_to env hahp hs]
   unfold toAHP
-  rw [unpack1_flush, flushOp_not_subnormal _ ha, flushFlags_not_subnormal _ ha, FlagSet.or_empty]
+  rw [unpack1_flush, flushOp_not_subnormal _ ha, flushFlags_not_subnormal _ ha, IEEEFloat.Flags.or_empty]
   obtain ⟨s, e, m, hd⟩ : ∃ s e m, decode a = .finite s e m := by
     revert hnan hinf; cases decode a with
     | finite s e m => intros; exact ⟨s, e, m, rfl⟩

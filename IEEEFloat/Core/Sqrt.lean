@@ -197,10 +197,6 @@ theorem sqrtDelta_acc (N : Nat) :
     · rw [show (4 * Nat.sqrt N + 1) % 4 = 1 by lia]; rfl
     · rw [show (4 * Nat.sqrt N + 3) % 4 = 3 by lia]; rfl
 
-theorem log2_of_bounds {a : Rat} {E : Int} (h1 : (2 : Rat) ^ E ≤ a) (h2 : a < (2 : Rat) ^ (E + 1)) :
-    floorLog2 a = E :=
-  (floorLog2_eq_iff (Std.lt_of_lt_of_le (two_zpow_pos E) h1) E).2 ⟨h1, h2⟩
-
 variable {f : Format} [hf : f.IsWF]
 
 theorem pack_sqrtCore {M : Nat} {e : Int} (hM : 0 < M) (hMp : M < 2 ^ f.p)
@@ -221,7 +217,7 @@ theorem pack_sqrtCore {M : Nat} {e : Int} (hM : 0 < M) (hMp : M < 2 ^ f.p)
   have hL2 := Nat.lt_log2_self (n := M)
   generalize hl : Nat.log2 M = l at hL1 hL2
   have hlogx : floorLog2 ((M : Rat) * 2 ^ e) = (l : Int) + e := by
-    apply log2_of_bounds
+    apply floorLog2_eq_of_bounds
     · rw [two_zpow_add]
       apply Rat.mul_le_mul_of_nonneg_right _ (Rat.le_of_lt (two_zpow_pos _))
       rw [two_zpow_natCast]; exact_mod_cast hL1
@@ -284,7 +280,7 @@ theorem pack_sqrtCore {M : Nat} {e : Int} (hM : 0 < M) (hMp : M < 2 ^ f.p)
   have hkE : (k : Int) + T = E := by lia
   have hlogy : Ref.log2 (4 * Nat.sqrt Nc + sqrtDelta Nc) 4 T = E := by
     rw [Ref.log2_eq _ _ _ hn (by decide)]
-    apply log2_of_bounds
+    apply floorLog2_eq_of_bounds
     · rw [← hkE, two_zpow_add]
       apply Rat.mul_le_mul_of_nonneg_right _ (Rat.le_of_lt (two_zpow_pos _))
       rw [two_zpow_natCast]

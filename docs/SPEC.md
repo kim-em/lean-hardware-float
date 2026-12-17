@@ -766,7 +766,7 @@ rationals that round (nearest-even) to `v`:
 
 `round_ne_eq_iff` / `roundBits_ne_eq_iff` prove that `q` rounds to `v`
 iff `q` is in this interval. Supporting results: the specification of
-`floorLog2` (`log2_spec`, `log2_eq`) and of `roundToInt .nearestEven`
+`floorLog2` (`floorLog2_spec`, `floorLog2_eq_of_bounds`) and of `roundToInt .nearestEven`
 (`roundToInt_ne_eq_iff`); the binade condition `qOf_eq_iff`;
 `round_ne_valid` (nearest-even rounding always produces a valid value);
 `round_ne_neg`/`roundBits_ne_neg` (rounding commutes with negation for
@@ -1231,8 +1231,10 @@ generic specification for every policy (`Ref.add_eq` and the rest;
 `div_eq` and `sqrt_eq` assume that the NaN rules return a result whenever
 an operand is a NaN, `P.nan.nan2 a b = none → b.isNaN = false` and
 `P.nan.nan1 a = none → a.isNaN = false`). The x86 reference operations are
-their `x86Policy` instances by `rfl` (`X86Float.Ref.add_eq_generic` and the
-rest).
+their `x86Policy` instances by definition (`X86Float.Ref.add` is
+`IEEEFloat.Ref.add x86Policy`; `X86Float.Ref.add_eq_generic` and the rest).
+Both namespaces define `add`, …, `ofInt`, so with both `IEEEFloat.Ref` and
+`X86Float.Ref` open a bare `add` is ambiguous: qualify it.
 
 **Result bits** (`IEEEFloat/Theory/PolicyBits.lean`). The denormal-operand
 flag, exact-tiny underflow and `intInvalid` affect only flags or integer

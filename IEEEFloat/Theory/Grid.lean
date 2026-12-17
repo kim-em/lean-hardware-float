@@ -57,17 +57,13 @@ theorem rat_lt_or_le (a b : Rat) : a < b ∨ b ≤ a := by
     · subst h'; exact Or.inr h
     · left; grind
 
-theorem pow_pos (k : Int) : (0 : Rat) < 2 ^ k := two_zpow_pos k
-
-theorem pow_nonneg (k : Int) : (0 : Rat) ≤ 2 ^ k := Rat.le_of_lt (two_zpow_pos k)
-
 theorem mul_pow_lt_iff {x y : Rat} (Q : Int) : x * 2 ^ Q < y * 2 ^ Q ↔ x < y :=
   Rat.mul_lt_mul_right (two_zpow_pos Q)
 
 theorem mul_pow_le_iff {x y : Rat} (Q : Int) : x * 2 ^ Q ≤ y * 2 ^ Q ↔ x ≤ y := by
   constructor
   · intro h; exact Rat.le_of_mul_le_mul_right h (two_zpow_pos Q)
-  · intro h; exact Rat.mul_le_mul_of_nonneg_right h (pow_nonneg Q)
+  · intro h; exact Rat.mul_le_mul_of_nonneg_right h (RatPow.two_zpow_nonneg Q)
 
 theorem mul_pow_inj {x y : Rat} (Q : Int) : x * 2 ^ Q = y * 2 ^ Q ↔ x = y := by
   constructor
@@ -97,43 +93,39 @@ theorem pow_le_natMul {m n : Nat} (Q : Int) : (2 : Rat) ^ (Q + n) ≤ m * 2 ^ Q 
 theorem pow_lt_natMul {m n : Nat} (Q : Int) : (2 : Rat) ^ (Q + n) < m * 2 ^ Q ↔ 2 ^ n < m := by
   rw [pow_add_nat, mul_pow_lt_iff]; exact Rat.natCast_lt_natCast
 
-theorem pow_le_pow_iff {a b : Int} : (2 : Rat) ^ a ≤ 2 ^ b ↔ a ≤ b := two_zpow_le_iff
-
-theorem pow_lt_pow_iff {a b : Int} : (2 : Rat) ^ a < 2 ^ b ↔ a < b := two_zpow_lt_iff
-
 theorem natMul_pow_nonneg (m : Nat) (Q : Int) : (0 : Rat) ≤ (m : Rat) * 2 ^ Q :=
-  Rat.mul_nonneg (Rat.natCast_nonneg) (pow_nonneg Q)
+  Rat.mul_nonneg (Rat.natCast_nonneg) (RatPow.two_zpow_nonneg Q)
 
 theorem natMul_pow_pos {m : Nat} (hm : 0 < m) (Q : Int) : (0 : Rat) < (m : Rat) * 2 ^ Q :=
-  Rat.mul_pos (by exact_mod_cast hm) (pow_pos Q)
+  Rat.mul_pos (by exact_mod_cast hm) (RatPow.two_zpow_pos Q)
 
 /-! ## Binary logarithm -/
 
-theorem log2_le_of_lt_pow {a : Rat} (ha : 0 < a) {E : Int} (h : a < 2 ^ (E + 1)) :
+theorem floorLog2_le_of_lt_pow {a : Rat} (ha : 0 < a) {E : Int} (h : a < 2 ^ (E + 1)) :
     floorLog2 a ≤ E := by
   have := (floorLog2_spec ha).1
-  have : floorLog2 a < E + 1 := pow_lt_pow_iff.mp (by grind)
+  have : floorLog2 a < E + 1 := RatPow.two_zpow_lt_iff.mp (by grind)
   lia
 
-theorem le_log2_of_pow_le {a : Rat} (ha : 0 < a) {E : Int} (h : 2 ^ E ≤ a) :
+theorem le_floorLog2_of_pow_le {a : Rat} (ha : 0 < a) {E : Int} (h : 2 ^ E ≤ a) :
     E ≤ floorLog2 a := by
   have := (floorLog2_spec ha).2
-  have : E < floorLog2 a + 1 := pow_lt_pow_iff.mp (by grind)
+  have : E < floorLog2 a + 1 := RatPow.two_zpow_lt_iff.mp (by grind)
   lia
 
-theorem log2_mono {a b : Rat} (ha : 0 < a) (h : a ≤ b) : floorLog2 a ≤ floorLog2 b :=
-  le_log2_of_pow_le (by grind) (Rat.le_trans (floorLog2_spec ha).1 h)
+theorem floorLog2_mono {a b : Rat} (ha : 0 < a) (h : a ≤ b) : floorLog2 a ≤ floorLog2 b :=
+  le_floorLog2_of_pow_le (by grind) (Rat.le_trans (floorLog2_spec ha).1 h)
 
-theorem log2_pow (E : Int) : floorLog2 (2 ^ E) = E :=
-  (floorLog2_eq_iff (pow_pos E) E).mpr ⟨Rat.le_refl, pow_lt_pow_iff.mpr (by lia)⟩
+theorem floorLog2_pow (E : Int) : floorLog2 (2 ^ E) = E :=
+  (floorLog2_eq_iff (RatPow.two_zpow_pos E) E).mpr ⟨Rat.le_refl, RatPow.two_zpow_lt_iff.mpr (by lia)⟩
 
-theorem lt_pow_of_log2_lt {a : Rat} (ha : 0 < a) {E : Int} (h : floorLog2 a < E) : a < 2 ^ E :=
+theorem lt_pow_of_floorLog2_lt {a : Rat} (ha : 0 < a) {E : Int} (h : floorLog2 a < E) : a < 2 ^ E :=
   by
-  have := (floorLog2_spec ha).2; have : (2:Rat) ^ (floorLog2 a + 1) ≤ 2 ^ E := pow_le_pow_iff.mpr (by lia)
+  have := (floorLog2_spec ha).2; have : (2:Rat) ^ (floorLog2 a + 1) ≤ 2 ^ E := RatPow.two_zpow_le_iff.mpr (by lia)
   grind
 
-theorem pow_le_of_le_log2 {a : Rat} (ha : 0 < a) {E : Int} (h : E ≤ floorLog2 a) : 2 ^ E ≤ a :=
-  Rat.le_trans (pow_le_pow_iff.mpr h) (floorLog2_spec ha).1
+theorem pow_le_of_le_floorLog2 {a : Rat} (ha : 0 < a) {E : Int} (h : E ≤ floorLog2 a) : 2 ^ E ≤ a :=
+  Rat.le_trans (RatPow.two_zpow_le_iff.mpr h) (floorLog2_spec ha).1
 
 /-! ## Format constants -/
 
@@ -227,7 +219,7 @@ theorem onGrid_natMul_lt (hf : f.WF) {m : Nat} {Q : Int} (hm : m < 2 ^ f.p)
   · subst h0; simpa using (onGrid_zero (f := f))
   have hx := natMul_pow_pos hpos Q
   have hlt : (m : Rat) * 2 ^ Q < 2 ^ (Q + (f.p : Nat)) := (natMul_lt_pow Q).mpr hm
-  have hE := log2_le_of_lt_pow hx (E := Q + f.fracBits) (by
+  have hE := floorLog2_le_of_lt_pow hx (E := Q + f.fracBits) (by
     rw [show Q + (f.fracBits : Int) + 1 = Q + (f.p : Nat) by have := fracBits_add_one hf; lia]
     exact hlt)
   unfold OnGrid
@@ -259,7 +251,7 @@ theorem OnGrid.canonical (hf : f.WF) {x : Rat} (h : OnGrid f x) (hx : 0 < x) :
   have hk0 : 0 < k := by
     false_or_by_contra
     have : (k : Rat) ≤ 0 := by exact_mod_cast (show k ≤ 0 by lia)
-    have := Rat.mul_le_mul_of_nonneg_right this (pow_nonneg Q)
+    have := Rat.mul_le_mul_of_nonneg_right this (RatPow.two_zpow_nonneg Q)
     grind
   refine ⟨k.toNat, ?_, by lia, ?_⟩
   · rw [hk, ← Rat.intCast_natCast, Int.toNat_of_nonneg (by lia)]
@@ -267,7 +259,7 @@ theorem OnGrid.canonical (hf : f.WF) {x : Rat} (h : OnGrid f x) (hx : 0 < x) :
     have hQE : floorLog2 x + 1 ≤ Q + (f.p : Nat) := by
       rw [← hQ]; unfold Format.quantumExp; have := fracBits_add_one hf; lia
     have h3 : x < 2 ^ (Q + (f.p : Nat)) := by
-      have := pow_le_pow_iff.mpr hQE; grind
+      have := RatPow.two_zpow_le_iff.mpr hQE; grind
     have e : x = ((k.toNat : Nat) : Rat) * 2 ^ Q := by
       rw [hk, ← Rat.intCast_natCast, Int.toNat_of_nonneg (by lia)]
     rw [e] at h3
@@ -288,7 +280,7 @@ theorem onGrid_iff_natMul (hf : f.WF) {x : Rat} (hx : 0 < x) :
 theorem le_maxFiniteRat_of_onGrid (hf : f.WF) {x : Rat} (h : OnGrid f x) (hx : 0 < x)
     (hlt : x < 2 ^ (f.emax + 1)) : x ≤ f.maxFiniteRat := by
   obtain ⟨m, hm, _, hm2⟩ := OnGrid.canonical hf h hx
-  have hE := log2_le_of_lt_pow hx hlt
+  have hE := floorLog2_le_of_lt_pow hx hlt
   have hQ : f.quantumExp (floorLog2 x) ≤ f.maxQuantumExp := by
     have := emin_le_emax hf
     unfold Format.quantumExp Format.maxQuantumExp; lia
@@ -322,19 +314,19 @@ theorem div_mul_pow (x : Rat) (Q : Int) : x / 2 ^ Q * 2 ^ Q = x :=
 theorem cellT_cast (hx : 0 < x) : ((cellT f x : Nat) : Rat) = (x / 2 ^ cellQ f x).floor := by
   unfold cellT
   have : 0 ≤ (x / 2 ^ cellQ f x).floor :=
-    Rat.le_floor_iff.mpr (by simpa using div_nonneg' (Rat.le_of_lt hx) (pow_pos _))
+    Rat.le_floor_iff.mpr (by simpa using div_nonneg' (Rat.le_of_lt hx) (RatPow.two_zpow_pos _))
   rw [← Rat.intCast_natCast, Int.toNat_of_nonneg this]
 
 theorem lo_le (hx : 0 < x) : lo f x ≤ x := by
   unfold lo
   rw [cellT_cast hx]
-  have := Rat.mul_le_mul_of_nonneg_right (Rat.floor_le (x / 2 ^ cellQ f x)) (pow_nonneg (cellQ f x))
+  have := Rat.mul_le_mul_of_nonneg_right (Rat.floor_le (x / 2 ^ cellQ f x)) (RatPow.two_zpow_nonneg (cellQ f x))
   rw [div_mul_pow] at this; exact this
 
 theorem lt_hi (hx : 0 < x) : x < hi f x := by
   unfold hi
   rw [Rat.natCast_add, cellT_cast hx]
-  have := Rat.mul_lt_mul_of_pos_right (Rat.lt_floor_add_one (x / 2 ^ cellQ f x)) (pow_pos (cellQ f x))
+  have := Rat.mul_lt_mul_of_pos_right (Rat.lt_floor_add_one (x / 2 ^ cellQ f x)) (RatPow.two_zpow_pos (cellQ f x))
   rw [div_mul_pow, Rat.intCast_add] at this; simpa using this
 
 theorem lo_nonneg : 0 ≤ lo f x := natMul_pow_nonneg _ _
@@ -352,7 +344,7 @@ theorem cellT_lt (hf : f.WF) (hx : 0 < x) : cellT f x < 2 ^ f.p := by
   have h2 := (floorLog2_spec hx).2
   have hQE : floorLog2 x + 1 ≤ cellQ f x + (f.p : Nat) := by
     unfold cellQ Format.quantumExp; have := fracBits_add_one hf; lia
-  have h3 := pow_le_pow_iff.mpr hQE
+  have h3 := RatPow.two_zpow_le_iff.mpr hQE
   have : lo f x < 2 ^ (cellQ f x + (f.p : Nat)) := by grind
   exact (natMul_lt_pow _).mp this
 
@@ -369,7 +361,7 @@ theorem cellT_ge (hx : 0 < x) (h : f.emin ≤ floorLog2 x) : 2 ^ f.fracBits ≤ 
 
 theorem cellT_lt_sub (hx : 0 < x) (h : floorLog2 x < f.emin) : cellT f x < 2 ^ f.fracBits := by
   have h1 := lo_le (f := f) hx
-  have h2 := lt_pow_of_log2_lt hx h
+  have h2 := lt_pow_of_floorLog2_lt hx h
   have e : f.emin = cellQ f x + (f.fracBits : Nat) := by
     unfold cellQ; rw [quantumExp_of_lt h]; unfold Format.minQuantumExp; lia
   rw [e] at h2
@@ -384,7 +376,7 @@ theorem onGrid_lo (hf : f.WF) : OnGrid f (lo f x) := by
         have : (x / 2 ^ cellQ f x).floor ≤ 0 := by
           rw [show (0 : Int) = (0 : Int) by rfl]
           have : x / 2 ^ cellQ f x ≤ 0 := by
-            have := Rat.mul_le_mul_of_nonneg_right hx (Rat.le_of_lt (Rat.inv_pos.mpr (pow_pos (cellQ f x))))
+            have := Rat.mul_le_mul_of_nonneg_right hx (Rat.le_of_lt (Rat.inv_pos.mpr (RatPow.two_zpow_pos (cellQ f x))))
             simpa [Rat.div_def] using this
           have := Rat.floor_le (x / 2 ^ cellQ f x)
           have : ((x / 2 ^ cellQ f x).floor : Rat) ≤ 0 := by grind
@@ -412,7 +404,7 @@ theorem le_lo_or_hi_le (hf : f.WF) (hx : 0 < x) {z : Rat} (hz : OnGrid f z) (hz0
       have := minQuantumExp_le (f := f) (floorLog2 z)
       have := quantumExp_of_lt (f := f) (E := floorLog2 x) (by lia)
       unfold cellQ at h; lia
-    have h3 := lt_pow_of_log2_lt hz0 (E := floorLog2 x) h1
+    have h3 := lt_pow_of_floorLog2_lt hz0 (E := floorLog2 x) h1
     have h4 := cellT_ge (f := f) hx h2
     have e : floorLog2 x = cellQ f x + (f.fracBits : Nat) := by
       unfold cellQ; rw [quantumExp_of_le h2]; lia
@@ -426,7 +418,7 @@ theorem le_lo_or_hi_le (hf : f.WF) (hx : 0 < x) {z : Rat} (hz : OnGrid f z) (hz0
   · right
     have h1 : cellQ f x + (f.p : Nat) ≤ floorLog2 z := by
       unfold cellQ Format.quantumExp at *; have := fracBits_add_one hf; lia
-    have h2 := pow_le_of_le_log2 hz0 h1
+    have h2 := pow_le_of_le_floorLog2 hz0 h1
     have : hi f x ≤ 2 ^ (cellQ f x + (f.p : Nat)) := (natMul_le_pow _).mpr hT
     grind
 

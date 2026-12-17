@@ -436,7 +436,7 @@ theorem isZero_of_rat_eq_zero {a : Bits f} (hfin : a.isFinite = true) (h : (deco
   | finite s be m =>
     rw [hd] at h
     have hs := Value.signRat_ne_zero s
-    have hp := pow_pos (Value.finite s be m : Value f).qexp
+    have hp := RatPow.two_zpow_pos (Value.finite s be m : Value f).qexp
     have hsig : (Value.finite s be m : Value f).sig = 0 := by
       false_or_by_contra
       have : (0 : Rat) < ((Value.finite s be m : Value f).sig : Rat) := by

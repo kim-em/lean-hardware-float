@@ -492,10 +492,10 @@ theorem arith_nan (op : ArithOp) (rm : RoundingMode) {a b : Bits fmt} (da db : B
   rfl
 
 theorem isNaN_of_isQNaN {f : Format} {a : Bits f} (h : a.isQNaN = true) : a.isNaN = true := by
-  rw [X86Float.Bits.isQNaN_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1
+  rw [Bits.isQNaN_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1
 
 theorem isQNaN_of_isSNaN' {f : Format} {a : Bits f} (h : a.isSNaN = true) : a.isQNaN = false := by
-  rw [X86Float.Bits.isQNaN_eq, h]; simp
+  rw [Bits.isQNaN_eq, h]; simp
 
 /-- **A quiet NaN beats a signalling one**, as destination or source: the
 result is the quiet NaN, with invalid. -/
@@ -800,7 +800,7 @@ theorem fma_zero_inf_qnan (rm : RoundingMode) {a b c : Bits fmt}
   have hp : X87.propagate [a, b, c] = some (c, {}) := by
     unfold X87.propagate
     simp [List.filter, hna, hnb, hnc, Bits.isSNaN_of_not_isNaN hna, Bits.isSNaN_of_not_isNaN hnb,
-      X86Float.Bits.isSNaN_of_isQNaN hc]
+      Bits.isSNaN_of_isQNaN hc]
     exact Bits.quiet_of_isQNaN Format.x87_wf hc
   have h1 : (ofCanon a).operand = some (a, false) := XBits.operand_ofCanon a
   have h2 : (ofCanon b).operand = some (b, false) := XBits.operand_ofCanon b

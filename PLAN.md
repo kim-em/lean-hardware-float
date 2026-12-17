@@ -1926,9 +1926,9 @@ and 21 add `long double`, after the Definition of done.
     - make `round` generic in the tininess rule, and the operations
       generic in the policy, with the x86-64 policy as the first
       instance;
-    - the policy-independence theorem for finite operations, and the
-      theorem that the x86-64 instance equals the pre-split
-      specification;
+    - the policy-independence theorem for finite operations; the x86-64
+      specification is the generic one at `x86Policy`, and
+      `X86Float.Ref.*` is `IEEEFloat.Ref.* x86Policy`;
     - every x86-64 test still passes, and the consumers keep building
       (*Testing*, item 9).
 11. **AArch64 specification:** the AArch64 policy and every A64

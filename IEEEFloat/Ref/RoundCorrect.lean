@@ -23,6 +23,8 @@ namespace RatPow
 
 theorem two_zpow_pos (k : Int) : 0 < (2 : Rat) ^ k := Rat.zpow_pos (by decide)
 
+theorem two_zpow_nonneg (k : Int) : 0 ≤ (2 : Rat) ^ k := Rat.le_of_lt (two_zpow_pos k)
+
 theorem two_zpow_ne_zero (k : Int) : (2 : Rat) ^ k ≠ 0 := by
   have := two_zpow_pos k; intro h; rw [h] at this; exact Rat.lt_irrefl this
 

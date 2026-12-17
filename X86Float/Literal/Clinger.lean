@@ -124,9 +124,6 @@ theorem exactBits_facts (hf : f.WF) {q : Rat} (hrep : Representable f q) (hq : 1
   · simp [Bits.isSubnormal, hd, Value.isSubnormal, Value.cls, hsub]
   · simp [Bits.isZero, hd, Value.isZero, Value.cls, hsub]
 
-theorem or_empty' (a : Flags) : (a ||| {}) = a := by
-  cases a; simp only [HOr.hOr, OrOp.or, Bool.or_false]
-
 theorem denormalFlag_exact (hf : f.WF) {x y : Rat} (hx : Representable f x) (hx1 : 1 ≤ x)
     (hy : Representable f y) (hy1 : 1 ≤ y) :
     Spec.denormalFlag f [exactBits f x, exactBits f y] = {} := by
@@ -141,7 +138,7 @@ theorem mul_exactBits (hf : f.WF) (rm : RoundingMode) {x y : Rat} (hx : Represen
     Spec.mul f rm (exactBits f x) (exactBits f y) = roundBits f rm (x * y) := by
   obtain ⟨ax, rx, sx, -, -⟩ := exactBits_facts hf hx hx1
   obtain ⟨ay, ry, sy, -, -⟩ := exactBits_facts hf hy hy1
-  rw [Spec.mul_finite ax ay, denormalFlag_exact hf hx hx1 hy hy1, or_empty', rx, ry]
+  rw [Spec.mul_finite ax ay, denormalFlag_exact hf hx hx1 hy hy1, Flags.or_empty, rx, ry]
   have : x * y ≠ 0 := Rat.ne_of_gt (Rat.mul_pos (rat_pos_of_one_le hx1) (rat_pos_of_one_le hy1))
   simp [Spec.finite, this]
 
@@ -151,7 +148,7 @@ theorem div_exactBits (hf : f.WF) (rm : RoundingMode) {x y : Rat} (hx : Represen
     Spec.div f rm (exactBits f x) (exactBits f y) = roundBits f rm (x / y) := by
   obtain ⟨ax, rx, sx, -, -⟩ := exactBits_facts hf hx hx1
   obtain ⟨ay, ry, sy, -, zy⟩ := exactBits_facts hf hy hy1
-  rw [Spec.div_finite ax ay zy, denormalFlag_exact hf hx hx1 hy hy1, or_empty', rx, ry]
+  rw [Spec.div_finite ax ay zy, denormalFlag_exact hf hx hx1 hy hy1, Flags.or_empty, rx, ry]
   have : x / y ≠ 0 := by
     rw [Rat.div_def]
     exact Rat.ne_of_gt (Rat.mul_pos (rat_pos_of_one_le hx1) (Rat.inv_pos.mpr (rat_pos_of_one_le hy1)))

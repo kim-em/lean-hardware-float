@@ -59,7 +59,7 @@ theorem isTinyBefore_of_isTiny (f : Format) (rm : RoundingMode) {q : Rat} (hq : 
   apply Classical.byContradiction
   intro hlt
   have hge : (2 : Rat) ^ f.emin ≤ a := Rat.not_lt.mp hlt
-  have hE : f.emin ≤ floorLog2 a := Grid.le_log2_of_pow_le hapos hge
+  have hE : f.emin ≤ floorLog2 a := Grid.le_floorLog2_of_pow_le hapos hge
   have hsp := (floorLog2_spec hapos).1
   generalize hEq : floorLog2 a = E at h hE hsp
   -- a / 2^(E - fracBits) ≥ 2^fracBits

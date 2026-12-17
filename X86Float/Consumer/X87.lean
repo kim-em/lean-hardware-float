@@ -416,7 +416,7 @@ theorem f80ToU64With_of_toUInt64?' (rm : RoundingMode) {x : F80} {u : UInt64}
       rcases hgeq with hc | hc <;> rw [hc] <;> rfl
     rw [hcf']
     simp only [Bool.false_eq_true, ↓reduceIte]
-    have hX0 : 0 ≤ X := Rat.le_trans (Rat.le_of_lt (pow_pos _)) hge
+    have hX0 : 0 ≤ X := Rat.le_trans (Rat.le_of_lt (RatPow.two_zpow_pos _)) hge
     have ht63 : 2 ^ 63 ≤ t := by
       have : ((2 ^ 63 : Int) : Rat) < ((t + 1 : Int) : Rat) := by
         rw [← e63, Rat.intCast_add]; exact Std.lt_of_le_of_lt hge hXlt

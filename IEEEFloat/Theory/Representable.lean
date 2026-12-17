@@ -206,7 +206,7 @@ theorem pack_cases (hf : f.WF) (rm : RoundingMode) (neg : Bool) (M : Nat) (Q : I
     · intro h
       have : f.maxQuantumExp < Q + 1 := by
         false_or_by_contra
-        have h1 := pow_le_pow_iff.mpr (show Q + 1 + (f.fracBits : Nat) ≤ f.emax by lia)
+        have h1 := RatPow.two_zpow_le_iff.mpr (show Q + 1 + (f.fracBits : Nat) ≤ f.emax by lia)
         have h2 := pow_emax_le_maxFiniteRat hf
         rw [e] at h; grind
       simp [this]
@@ -218,7 +218,7 @@ theorem pack_cases (hf : f.WF) (rm : RoundingMode) (neg : Bool) (M : Nat) (Q : I
         have h2 := (mul_pow_le_iff (x := ((2 ^ f.p : Nat) : Rat)) (y := ((2 ^ f.p : Nat) : Rat))
           f.maxQuantumExp).mpr Rat.le_refl
         have h3 : ((2 ^ f.p : Nat) : Rat) * 2 ^ f.maxQuantumExp ≤ ((2 ^ f.p : Nat) : Rat) * 2 ^ Q := by
-          have := pow_le_pow_iff.mpr (show f.maxQuantumExp ≤ Q by lia)
+          have := RatPow.two_zpow_le_iff.mpr (show f.maxQuantumExp ≤ Q by lia)
           exact Rat.mul_le_mul_of_nonneg_left this (Rat.natCast_nonneg)
         grind
       simp only [this, ↓reduceIte, hlt]
@@ -239,7 +239,7 @@ theorem pack_cases (hf : f.WF) (rm : RoundingMode) (neg : Bool) (M : Nat) (Q : I
         false_or_by_contra
         have h1 : (M : Rat) * 2 ^ Q ≤ ((2 ^ f.p - 1 : Nat) : Rat) * 2 ^ Q := by
           rw [mul_pow_le_iff, Rat.natCast_le_natCast]; lia
-        have h2 := Rat.mul_le_mul_of_nonneg_left (pow_le_pow_iff.mpr (show Q ≤ f.maxQuantumExp by lia))
+        have h2 := Rat.mul_le_mul_of_nonneg_left (RatPow.two_zpow_le_iff.mpr (show Q ≤ f.maxQuantumExp by lia))
           (Rat.natCast_nonneg (a := 2 ^ f.p - 1))
         rw [← hmaxF] at h2; grind
       simp [this]
@@ -248,7 +248,7 @@ theorem pack_cases (hf : f.WF) (rm : RoundingMode) (neg : Bool) (M : Nat) (Q : I
         intro h'
         have hM2 := hQn (by have := minQuantumExp_le_maxQuantumExp hf; lia)
         have h1 := (pow_le_natMul (m := M) Q).mpr hM2
-        have h2 := pow_le_pow_iff.mpr (show f.emax + 1 ≤ Q + (f.fracBits : Nat) by lia)
+        have h2 := RatPow.two_zpow_le_iff.mpr (show f.emax + 1 ≤ Q + (f.fracBits : Nat) by lia)
         have h3 := maxFiniteRat_lt hf
         grind
       simp only [this, ↓reduceIte]
@@ -387,7 +387,7 @@ theorem Representable.onGrid (hf : f.WF) {q : Rat} (h : Representable f q) :
   have h1 : ((Value.finite s be m : Value f).sig : Rat) * 2 ^ (Value.finite s be m : Value f).qexp ≤
       ((2 ^ f.p - 1 : Nat) : Rat) * 2 ^ (Value.finite s be m : Value f).qexp := by
     rw [mul_pow_le_iff, Rat.natCast_le_natCast]; lia
-  have h2 := Rat.mul_le_mul_of_nonneg_left (pow_le_pow_iff.mpr F.2.2.1)
+  have h2 := Rat.mul_le_mul_of_nonneg_left (RatPow.two_zpow_le_iff.mpr F.2.2.1)
     (Rat.natCast_nonneg (a := 2 ^ f.p - 1))
   grind
 
@@ -596,7 +596,7 @@ theorem representable_int_of_natAbs_le_two_pow (hf : f.WF) (hpe : (f.p : Int) �
   apply representable_int_of_natAbs_le hf h
   have h1 : (n.natAbs : Rat) ≤ ((2 ^ f.p : Nat) : Rat) := Rat.natCast_le_natCast.mpr h
   rw [natCast_two_pow] at h1
-  have h2 := pow_le_pow_iff.mpr hpe
+  have h2 := RatPow.two_zpow_le_iff.mpr hpe
   have h3 := pow_emax_le_maxFiniteRat hf
   grind
 
@@ -616,7 +616,7 @@ theorem Representable.widen {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
   rw [representable_iff_lt hg]
   obtain ⟨h1, h2⟩ := h
   have h3 : (2 : Rat) ^ (f.emax + 1) ≤ 2 ^ (g.emax + 1) :=
-    pow_le_pow_iff.mpr (by unfold Format.emax; lia)
+    RatPow.two_zpow_le_iff.mpr (by unfold Format.emax; lia)
   refine ⟨?_, by grind⟩
   by_cases hq : q = 0
   · subst hq; exact onGrid_zero

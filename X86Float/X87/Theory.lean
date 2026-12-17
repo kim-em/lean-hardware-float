@@ -439,7 +439,7 @@ theorem fst64_fld64_snan (rm : RoundingMode) {a : BitVec 64}
 
 /-! ## Integers -/
 
-theorem Bits.toRat?_of_isFinite {f : Format} {a : Bits f} (h : a.isFinite = true) :
+theorem _root_.IEEEFloat.Bits.toRat?_of_isFinite {f : Format} {a : Bits f} (h : a.isFinite = true) :
     a.toRat? = some (decode a).rat := by
   unfold Bits.toRat? Value.rat
   unfold Bits.isFinite at h

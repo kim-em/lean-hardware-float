@@ -586,7 +586,7 @@ theorem pack_div_finite {s t : Bool} {m₁ m₂ : Nat} {e₁ e₂ : Int} (h₁ :
     have : (2 : Rat) ^ ((Nat.log2 m₁ : Int) - Nat.log2 m₂ - 1 + (e₁ - e₂)) ≤ (m₁ : Rat) / m₂ * 2 ^ (e₁ - e₂) := by
       rw [two_zpow_add]
       exact Rat.mul_le_mul_of_nonneg_right (Rat.le_of_lt hb) (Rat.le_of_lt (two_zpow_pos _))
-    have := Grid.le_log2_of_pow_le hq this
+    have := Grid.le_floorLog2_of_pow_le hq this
     unfold totalExponent; lia
   have h := pack_roundWithAccuracy (f := f) (s != t) hn h₂ hk
   rw [← sgn_div] at h

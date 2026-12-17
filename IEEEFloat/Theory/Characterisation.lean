@@ -682,8 +682,8 @@ theorem top_cell (hf : f.WF) {x : Rat} (h1 : f.maxFiniteRat < x) (h2 : x < 2 ^ (
   have hQ : cellQ f x = f.maxQuantumExp := by
     have := hi_sub_lo (f := f) (x := x)
     rw [hlo, hhi, pow_emax_succ_sub hf] at this
-    have a := pow_le_pow_iff.mp (show (2 : Rat) ^ cellQ f x ≤ 2 ^ f.maxQuantumExp by rw [this]; exact Rat.le_refl)
-    have b := pow_le_pow_iff.mp (show (2 : Rat) ^ f.maxQuantumExp ≤ 2 ^ cellQ f x by rw [this]; exact Rat.le_refl)
+    have a := RatPow.two_zpow_le_iff.mp (show (2 : Rat) ^ cellQ f x ≤ 2 ^ f.maxQuantumExp by rw [this]; exact Rat.le_refl)
+    have b := RatPow.two_zpow_le_iff.mp (show (2 : Rat) ^ f.maxQuantumExp ≤ 2 ^ cellQ f x by rw [this]; exact Rat.le_refl)
     lia
   have := hlo
   unfold lo Format.maxFiniteRat at this
@@ -697,9 +697,9 @@ theorem nearest_overflow_iff (hf : f.WF) {x r : Rat} (hx : 0 < x) (h : NearestPi
     f.maxFiniteRat < r ↔ f.overflowThreshold ≤ x := by
   have hM := maxFiniteRat_pos hf
   have hT : f.maxFiniteRat < f.overflowThreshold := by
-    unfold Format.overflowThreshold; have := pow_pos (f.maxQuantumExp - 1); grind
+    unfold Format.overflowThreshold; have := RatPow.two_zpow_pos (f.maxQuantumExp - 1); grind
   have hT2 : f.overflowThreshold < 2 ^ (f.emax + 1) := by
-    rw [overflowThreshold_eq hf]; have := pow_pos (f.emax - f.p); grind
+    rw [overflowThreshold_eq hf]; have := RatPow.two_zpow_pos (f.emax - f.p); grind
   have h1 := lo_le (f := f) hx
   have h2 := lt_hi (f := f) hx
   rcases rat_lt_or_le f.maxFiniteRat x with hx1 | hx1
@@ -852,7 +852,7 @@ theorem round_nearestEven_spec (hf : f.WF) :
   · intro q hq
     have hq0 : q ≠ 0 := by
       intro h; subst h; simp [Rat.abs] at hq; have := maxFiniteRat_pos hf
-      unfold Format.overflowThreshold at hq; have := pow_pos (f.maxQuantumExp - 1); grind
+      unfold Format.overflowThreshold at hq; have := RatPow.two_zpow_pos (f.maxQuantumExp - 1); grind
     exact (round_nearest_core hf hq0 (nearestPick_rmag_even _) (tie_rmag_even _) rfl).1 hq
   · intro q hq
     by_cases hq0 : q = 0
@@ -948,7 +948,7 @@ theorem round_nearestAway_spec (hf : f.WF) :
   · intro q hq
     have hq0 : q ≠ 0 := by
       intro h; subst h; simp [Rat.abs] at hq; have := maxFiniteRat_pos hf
-      unfold Format.overflowThreshold at hq; have := pow_pos (f.maxQuantumExp - 1); grind
+      unfold Format.overflowThreshold at hq; have := RatPow.two_zpow_pos (f.maxQuantumExp - 1); grind
     exact (round_nearest_core hf hq0 (nearestPick_rmag_away _) (fun h _ => tie_rmag_away _ h) rfl).1 hq
   · intro q hq
     by_cases hq0 : q = 0
@@ -968,7 +968,7 @@ theorem round_nearestAway_spec (hf : f.WF) :
       rw [signRat_mul_signRat_mul]; exact nearestPick_rmag_away _
     rw [abs_of_signRat_pick hp, abs_of_signRat_pick hr0, signRat_mul_signRat_mul]
     have hlh := hi_eq (f := f) (x := q.abs)
-    have := pow_pos (cellQ f q.abs)
+    have := RatPow.two_zpow_pos (cellQ f q.abs)
     have hlo := lo_nonneg (f := f) (x := q.abs)
     rw [rmag_nearestAway]
     split
@@ -1170,7 +1170,7 @@ theorem isTiny_false_of_overflow (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq :
     (h : f.maxFiniteRat < rmag f rm (decide (q < 0)) q.abs) : isTiny f rm q = false := by
   have ha := abs_pos_of_ne hq
   have hemin : (2 : Rat) ^ f.emin ≤ f.maxFiniteRat :=
-    Rat.le_trans (pow_le_pow_iff.mpr (emin_le_emax hf)) (pow_emax_le_maxFiniteRat hf)
+    Rat.le_trans (RatPow.two_zpow_le_iff.mpr (emin_le_emax hf)) (pow_emax_le_maxFiniteRat hf)
   by_cases hE : f.emin ≤ floorLog2 q.abs
   · unfold isTiny
     simp only [abs_eq_ite]
@@ -1181,7 +1181,7 @@ theorem isTiny_false_of_overflow (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq :
     simp only [decide_eq_false_iff_not]
     intro h'; grind
   · exfalso
-    have hlt : q.abs < 2 ^ f.emin := lt_pow_of_log2_lt ha (by lia)
+    have hlt : q.abs < 2 ^ f.emin := lt_pow_of_floorLog2_lt ha (by lia)
     have hg : OnGrid f (2 ^ f.emin) := pow_onGrid hf (Int.le_refl _)
     have hle : rmag f rm (decide (q < 0)) q.abs ≤ 2 ^ f.emin := by
       rcases rmag_eq_lo_or_hi (f := f) (x := q.abs) rm (decide (q < 0)) with e | e <;> rw [e]

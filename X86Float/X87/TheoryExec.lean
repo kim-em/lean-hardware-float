@@ -782,7 +782,7 @@ open Grid in
 theorem isTiny_false_of_ge {f : Format} (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
     (h : 2 ^ f.emin ≤ q.abs) : isTiny f rm q = false := by
   have ha := abs_pos_of_ne hq
-  have hE : f.emin ≤ floorLog2 q.abs := le_log2_of_pow_le ha h
+  have hE : f.emin ≤ floorLog2 q.abs := le_floorLog2_of_pow_le ha h
   unfold isTiny
   simp only [abs_eq_ite]
   have hQ : floorLog2 q.abs - (f.fracBits : Int) = cellQ f q.abs := by
@@ -795,7 +795,7 @@ theorem isTiny_false_of_ge {f : Format} (rm : RoundingMode) {q : Rat} (hq : q �
   have h3 : (2 : Rat) ^ (cellQ f q.abs + f.fracBits) ≤ lo f q.abs := by
     unfold lo; exact (pow_le_natMul _).mpr (by exact_mod_cast h2)
   have h4 : (2 : Rat) ^ f.emin ≤ 2 ^ (cellQ f q.abs + f.fracBits) :=
-    pow_le_pow_iff.mpr (by rw [← hQ]; lia)
+    RatPow.two_zpow_le_iff.mpr (by rw [← hQ]; lia)
   intro h5
   exact Rat.lt_irrefl (Std.lt_of_lt_of_le h5 (Rat.le_trans h4 (Rat.le_trans h3 h1)))
 
@@ -930,7 +930,7 @@ theorem abs_mul_rat (x y : Rat) : (x*y).abs = x.abs * y.abs := by
     | (have := Rat.mul_pos hx hy; grind)
 
 theorem abs_two_zpow (E : Int) : ((2 : Rat) ^ E).abs = 2 ^ E := by
-  unfold Rat.abs; simp [Rat.le_of_lt (pow_pos E)]
+  unfold Rat.abs; simp [Rat.le_of_lt (RatPow.two_zpow_pos E)]
 
 /-- `N · 2^E` with `0 < |N| < 2^K` lies in `[2^E, 2^(E+K))`. -/
 theorem int_mul_pow_range {N : Int} {E : Int} {K : Nat} (h0 : N ≠ 0) (hK : N.natAbs < 2 ^ K) :
@@ -962,12 +962,12 @@ theorem div_range {A B : Int} (hA : A ≠ 0) (hB : B ≠ 0) (hAb : A.natAbs < 2 
   refine ⟨?_, ?_⟩
   · have hM : (2 : Rat) ^ (-32829 : Int) * 2 ^ (32829 : Int) = 1 := by
       rw [← Rat.zpow_add (by decide)]; rfl
-    have hle : (2 : Rat) ^ (-32890 : Int) ≤ 2 ^ (-32829 : Int) := pow_le_pow_iff.mpr (by decide)
+    have hle : (2 : Rat) ^ (-32890 : Int) ≤ 2 ^ (-32829 : Int) := RatPow.two_zpow_le_iff.mpr (by decide)
     refine Rat.le_trans hle ?_
     false_or_by_contra
     rename_i hn
     have hlt : q.abs < 2 ^ (-32829 : Int) := Rat.not_le.mp hn
-    have h2 := Rat.mul_lt_mul_of_pos_right hlt (pow_pos (32829 : Int))
+    have h2 := Rat.mul_lt_mul_of_pos_right hlt (RatPow.two_zpow_pos (32829 : Int))
     have h3 := Rat.mul_le_mul_of_nonneg_left (Rat.le_of_lt hbM) hq0
     rw [hM] at h2
     grind
@@ -994,8 +994,8 @@ theorem arithExact_range {op : ArithOp} {dst src : Operand} {q : Rat}
         ((N : Rat) * 2 ^ E).abs < 2 ^ (32829 : Int) := by
     intro E K h1 h2 N h0 hN
     have := int_mul_pow_range (E := E) h0 hN
-    exact ⟨Rat.le_trans (pow_le_pow_iff.mpr h1) this.1,
-      Std.lt_of_lt_of_le this.2 (pow_le_pow_iff.mpr h2)⟩
+    exact ⟨Rat.le_trans (RatPow.two_zpow_le_iff.mpr h1) this.1,
+      Std.lt_of_lt_of_le this.2 (RatPow.two_zpow_le_iff.mpr h2)⟩
   have hadd : ∀ N : Int, N.natAbs < 2 ^ 32830 → q = (N : Rat) * 2 ^ (-16445 : Int) →
       (2 : Rat) ^ (-32890 : Int) ≤ q.abs ∧ q.abs < 2 ^ (32829 : Int) := by
     intro N hN e; subst e
@@ -1021,13 +1021,13 @@ theorem arithExact_range {op : ArithOp} {dst src : Operand} {q : Rat}
     rename_i hz
     simp only [Option.some.injEq] at h
   · have hB' := hB0 (by simpa using hz)
-    have hc : (2 : Rat) ^ (-16445 : Int) ≠ 0 := Rat.ne_of_gt (pow_pos _)
+    have hc : (2 : Rat) ^ (-16445 : Int) ≠ 0 := Rat.ne_of_gt (RatPow.two_zpow_pos _)
     have hBr : (B : Rat) ≠ 0 := by exact_mod_cast hB'
     have hA' : A ≠ 0 := by intro h0; subst h0; apply hq; rw [← h]; simp [Rat.div_def]
     refine div_range hA' hB' hAb hBb ?_
     rw [← h]; grind
   · have hA' := hA0 (by simpa using hz)
-    have hc : (2 : Rat) ^ (-16445 : Int) ≠ 0 := Rat.ne_of_gt (pow_pos _)
+    have hc : (2 : Rat) ^ (-16445 : Int) ≠ 0 := Rat.ne_of_gt (RatPow.two_zpow_pos _)
     have hAr : (A : Rat) ≠ 0 := by exact_mod_cast hA'
     have hB' : B ≠ 0 := by intro h0; subst h0; apply hq; rw [← h]; simp [Rat.div_def]
     refine div_range hB' hA' hBb hAb ?_
@@ -1044,16 +1044,16 @@ theorem arithExact_rebias_overflow {op : ArithOp} {dst src : Operand} {q : Rat} 
   have hlo := le_abs_of_overflow pc rm ho
   have hq : q ≠ 0 := by intro h0; subst h0; rw [round_zero] at ho; cases ho
   have R := arithExact_range h hq
-  have hP := pow_pos (-(rebiasExp : Int))
+  have hP := RatPow.two_zpow_pos (-(rebiasExp : Int))
   apply rebias_flags
   · simp only [ite_true]; rw [abs_mul_rat, abs_two_zpow]
     have := Rat.mul_le_mul_of_nonneg_right hlo (Rat.le_of_lt hP)
     rw [← Rat.zpow_add (by decide)] at this
-    exact Rat.le_trans (pow_le_pow_iff.mpr (by decide)) this
+    exact Rat.le_trans (RatPow.two_zpow_le_iff.mpr (by decide)) this
   · simp only [ite_true]; rw [abs_mul_rat, abs_two_zpow]
     have := Rat.mul_lt_mul_of_pos_right R.2 hP
     rw [← Rat.zpow_add (by decide)] at this
-    exact Std.lt_of_lt_of_le this (pow_le_pow_iff.mpr (by decide))
+    exact Std.lt_of_lt_of_le this (RatPow.two_zpow_le_iff.mpr (by decide))
 
 /-- **The rebiased underflow result is in range**: likewise for every tiny
 exact result (`pcTiny`, the condition `execArith` uses) scaled by
@@ -1065,16 +1065,16 @@ theorem arithExact_rebias_underflow {op : ArithOp} {dst src : Operand} {q : Rat}
   have hhi := abs_lt_of_tiny pc rm ht
   have hq : q ≠ 0 := by intro h0; subst h0; simp [pcTiny] at ht
   have R := arithExact_range h hq
-  have hP := pow_pos (rebiasExp : Int)
+  have hP := RatPow.two_zpow_pos (rebiasExp : Int)
   apply rebias_flags
   · simp only [Bool.false_eq_true, ite_false]; rw [abs_mul_rat, abs_two_zpow]
     have := Rat.mul_le_mul_of_nonneg_right R.1 (Rat.le_of_lt hP)
     rw [← Rat.zpow_add (by decide)] at this
-    exact Rat.le_trans (pow_le_pow_iff.mpr (by decide)) this
+    exact Rat.le_trans (RatPow.two_zpow_le_iff.mpr (by decide)) this
   · simp only [Bool.false_eq_true, ite_false]; rw [abs_mul_rat, abs_two_zpow]
     have := Rat.mul_lt_mul_of_pos_right hhi hP
     rw [← Rat.zpow_add (by decide)] at this
-    exact Std.lt_of_lt_of_le this (pow_le_pow_iff.mpr (by decide))
+    exact Std.lt_of_lt_of_le this (RatPow.two_zpow_le_iff.mpr (by decide))
 
 
 /-! ### The overflow test of `execArith`

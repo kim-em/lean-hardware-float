@@ -39,14 +39,9 @@ Also here: two zeros are bit-equal when their signs agree, and `C.fmin`/`C.fmax`
 of two zeros is one of them (`C.fmin_zeros`, `C.fmax_zeros`).
 -/
 
-namespace X86Float
-
-open Ref
+namespace IEEEFloat.Bits
 
 variable {f : Format}
-
-namespace Bits
-open IEEEFloat.Bits
 
 /-- A quiet NaN is a NaN that is not signalling. -/
 theorem isQNaN_eq (a : Bits f) : a.isQNaN = (a.isNaN && !a.isSNaN) := by
@@ -65,9 +60,6 @@ theorem isQNaN_of_isSNaN {a : Bits f} (hn : a.isNaN = true) (hs : a.isSNaN = fal
 
 theorem isSNaN_of_isQNaN {a : Bits f} (h : a.isQNaN = true) : a.isSNaN = false := by
   rw [isQNaN_eq] at h; cases hs : a.isSNaN <;> simp_all
-
-theorem _root_.X86Float.NaN.isSNaN_default (hf : f.WF) : (NaN.default f).isSNaN = false :=
-  isSNaN_of_isQNaN (NaN.default_spec hf).1
 
 /-- Encoding a valid value that is not a NaN gives no signalling NaN. -/
 theorem isSNaN_encode {v : Value f} (hv : v.Valid) (hn : v.isNaN = false) :
@@ -94,7 +86,16 @@ theorem eq_zero_of_isZero (hf : f.WF) {a : Bits f} (ha : a.isZero = true) (hs : 
     exact (isZero_iff (f := f) _ he).2 ⟨by simp [bexp], by simp [frac]⟩
   exact eq_of_isZero hf ha h0 (by rw [hs]; simp [sign])
 
-end Bits
+end IEEEFloat.Bits
+
+namespace X86Float
+
+open Ref
+
+variable {f : Format}
+
+theorem NaN.isSNaN_default (hf : f.WF) : (NaN.default f).isSNaN = false :=
+  Bits.isSNaN_of_isQNaN (NaN.default_spec hf).1
 
 namespace Spec
 open IEEEFloat.Spec

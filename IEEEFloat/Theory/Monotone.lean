@@ -77,11 +77,11 @@ namespace Grid
 theorem lo_le_rmag (rm : RoundingMode) (neg : Bool) {x : Rat} : lo f x ≤ rmag f rm neg x := by
   rcases rmag_eq_lo_or_hi (f := f) (x := x) rm neg with h | h <;> rw [h]
   · exact Rat.le_refl
-  · have := hi_eq (f := f) (x := x); have := pow_pos (cellQ f x); grind
+  · have := hi_eq (f := f) (x := x); have := RatPow.two_zpow_pos (cellQ f x); grind
 
 theorem rmag_le_hi (rm : RoundingMode) (neg : Bool) {x : Rat} : rmag f rm neg x ≤ hi f x := by
   rcases rmag_eq_lo_or_hi (f := f) (x := x) rm neg with h | h <;> rw [h]
-  · have := hi_eq (f := f) (x := x); have := pow_pos (cellQ f x); grind
+  · have := hi_eq (f := f) (x := x); have := RatPow.two_zpow_pos (cellQ f x); grind
   · exact Rat.le_refl
 
 /-- Two points of the same cell have the same cell data. -/
@@ -103,8 +103,8 @@ theorem same_cell (hf : f.WF) {x₁ x₂ : Rat} (h1 : 0 < x₁) (h : x₁ ≤ x�
     have e1 := hi_sub_lo (f := f) (x := x₁)
     have e2 := hi_sub_lo (f := f) (x := x₂)
     rw [hlo, hhi, e1] at e2
-    have a := pow_le_pow_iff.mp (show (2 : Rat) ^ cellQ f x₂ ≤ 2 ^ cellQ f x₁ by rw [e2]; exact Rat.le_refl)
-    have b := pow_le_pow_iff.mp (show (2 : Rat) ^ cellQ f x₁ ≤ 2 ^ cellQ f x₂ by rw [e2]; exact Rat.le_refl)
+    have a := RatPow.two_zpow_le_iff.mp (show (2 : Rat) ^ cellQ f x₂ ≤ 2 ^ cellQ f x₁ by rw [e2]; exact Rat.le_refl)
+    have b := RatPow.two_zpow_le_iff.mp (show (2 : Rat) ^ cellQ f x₁ ≤ 2 ^ cellQ f x₂ by rw [e2]; exact Rat.le_refl)
     lia
   refine ⟨hlo, hhi, hQ, ?_⟩
   have := hlo
@@ -121,7 +121,7 @@ theorem rmag_mono (hf : f.WF) (rm : RoundingMode) (neg : Bool) {x₁ x₂ : Rat}
     have hl1 := lo_le (f := f) h1
     have hh1 := lt_hi (f := f) h1
     have hlh := hi_eq (f := f) (x := x₁)
-    have hp := pow_pos (cellQ f x₁)
+    have hp := RatPow.two_zpow_pos (cellQ f x₁)
     cases rm
     · rw [rmag_nearestEven, rmag_nearestEven, hlo, hhi, ht]
       repeat' split

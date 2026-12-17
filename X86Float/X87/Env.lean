@@ -599,9 +599,9 @@ theorem fcomM64Env_flags_le {env env' : Env} {st0 : F80} {m : BitVec 64}
   map_snd_flags_le (Env.runCmp_sticky _ _) h
 
 theorem fchsEnv_flags (env : Env) (x : F80) : (fchsEnv env x).2.sw.flags = env.sw.flags := by
-  show env.sw.flags ||| {} = env.sw.flags; exact Flags.or_none _
+  show env.sw.flags ||| {} = env.sw.flags; exact Flags.or_empty _
 theorem fabsEnv_flags (env : Env) (x : F80) : (fabsEnv env x).2.sw.flags = env.sw.flags := by
-  show env.sw.flags ||| {} = env.sw.flags; exact Flags.or_none _
+  show env.sw.flags ||| {} = env.sw.flags; exact Flags.or_empty _
 theorem Env.writeFxam_flags (env : Env) (r : FxamClass × Bool) :
     (env.writeFxam r).sw.flags = env.sw.flags := rfl
 

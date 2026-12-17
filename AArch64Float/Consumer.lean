@@ -73,10 +73,10 @@ theorem isTiny_of_normal (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
   have : ((2 ^ f.fracBits : Nat) : Rat) ≤
       (roundToInt rm (decide (q < 0)) (q.abs / 2 ^ (E - f.fracBits)) : Rat) := by
     exact_mod_cast (Nat.le_trans hfl hmu)
-  have h3 := Rat.mul_le_mul_of_nonneg_right this (pow_nonneg (E - f.fracBits))
+  have h3 := Rat.mul_le_mul_of_nonneg_right this (RatPow.two_zpow_nonneg (E - f.fracBits))
   rw [← RatPow.two_zpow_natCast, ← RatPow.two_zpow_add,
     show ((f.fracBits : Nat) : Int) + (E - f.fracBits) = E by lia] at h3
-  exact Rat.le_trans (pow_le_pow_iff.mpr h) h3
+  exact Rat.le_trans (RatPow.two_zpow_le_iff.mpr h) h3
 
 theorem emin_nonpos (hf : f.WF) : f.emin ≤ 0 := by
   have h := bias_eq hf
@@ -96,7 +96,7 @@ theorem int_isTiny (hf : f.WF) (rm : RoundingMode) {n : Int} (hn : n ≠ 0) :
   have hq : (n : Rat) ≠ 0 := by exact_mod_cast hn
   refine isTiny_of_normal rm hq ?_
   have h1 := one_le_abs_int hn
-  have := le_log2_of_pow_le (abs_pos_of_ne hq) (E := 0) (by simpa using h1)
+  have := le_floorLog2_of_pow_le (abs_pos_of_ne hq) (E := 0) (by simpa using h1)
   have := emin_nonpos hf
   lia
 
@@ -105,7 +105,7 @@ theorem int_isTinyBefore (hf : f.WF) {n : Int} (hn : n ≠ 0) :
     isTinyBefore f (n : Rat) = false := by
   unfold isTinyBefore
   simp only [decide_eq_false_iff_not, Rat.not_lt]
-  have h0 : (2 : Rat) ^ f.emin ≤ 1 := pow_le_pow_iff.mpr (emin_nonpos hf)
+  have h0 : (2 : Rat) ^ f.emin ≤ 1 := RatPow.two_zpow_le_iff.mpr (emin_nonpos hf)
   refine Rat.le_trans h0 ?_
   split
   · rename_i h
