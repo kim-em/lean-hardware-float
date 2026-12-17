@@ -7,7 +7,7 @@ import X86FloatTest.LitTest
 open IEEEFloat
 
 /-!
-# x87 `long double` literals against `strtold` (milestone 20b)
+# x87 `long double` literals against `strtold`
 
 Support code for `lake exe littest x87` (`X86FloatTest.LitTestMain`): the
 entry points `X87.ofCLiteralWith?`, `X87.ofCLiteral?` and

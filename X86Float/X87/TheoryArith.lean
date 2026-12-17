@@ -15,7 +15,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# x87 extended: theory of the arithmetic and comparisons (milestone 20c)
+# x87 extended: theory of the arithmetic and comparisons
 
 The theorems of PLAN.md's *Theory*, group *x87 and binary128*, for the
 operations of `X86Float/X87/Arith.lean`.
@@ -1124,7 +1124,7 @@ theorem fcomM32_subnormal {x : F80} {c : Bits fmt} {dc : Bool} (hx : x.operand =
 theorem fcom_c1 (x y : F80) : (fcom x y).status.c1 = false := rfl
 theorem fucom_c1 (x y : F80) : (fucom x y).status.c1 = false := rfl
 /-- `fcomi` and `fucomi` do not write `C1` (it is left unchanged,
-`Env.recordCmp_c1_keep`; decision 48). -/
+`Env.recordCmp_c1_keep`). -/
 theorem fcomi_c1 (x y : F80) : (fcomi x y).writesC1 = false := rfl
 theorem fucomi_c1 (x y : F80) : (fucomi x y).writesC1 = false := rfl
 theorem fcom_writesC1 (x y : F80) : (fcom x y).writesC1 = true := rfl

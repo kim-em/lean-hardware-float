@@ -16,11 +16,11 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# Theory of the full control word (milestone 20d)
+# Theory of the full control word
 
 * **Masked projection** (`exec…_masked`, `…Env_iff_exec…`): with every
   exception masked, precision control extended and no fault pending,
-  each `exec…` is the milestone 20c `…Env` operation.
+  each `exec…` is the `…Env` operation.
 * **Sticky status** (`exec…_sticky`): the flags, `ES` and `B` never
   decrease, and the control word is never changed.
 * **No write** (`resolve_…`, `execFst32_noWrite` …): an unmasked
@@ -520,7 +520,7 @@ theorem fcomM64Env_iff (st0 : F80) (m : BitVec 64) (env' : Env) :
   cmpEnv_iff h hes (fcomM64 st0 m) rfl env'
 
 /-- The masked `fcomi`/`fucomi`: `recordCmp`, which leaves `C1` unchanged
-for them (decision 48). -/
+for them. -/
 theorem execCmp_masked_zpc (o : CmpOutcome) (hw : o.writesC1 = false) :
     execCmp env false o = some ⟨o.codes, (env.recordCmp false o).sw, true⟩ := by
   unfold execCmp; rw [Env.ready?_of_inScope h hes]

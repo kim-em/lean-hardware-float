@@ -13,7 +13,7 @@ open IEEEFloat
 /-!
 # Fast x87 square root under precision control
 
-At single and double the kernel `sqrtWP` starts as milestone 20c's
+At single and double the kernel `sqrtWP` starts as the extended-precision
 `sqrtW`: the radicand `N = m · 2^63` or `m · 2^64` (by the parity of the
 exponent), `t = ⌊√N⌋` with 64 bits and `R = N - t²` by `isqrt128`.  The
 root at `p` bits is `tt = ⌊t / 2^s⌋` (`s = 64 - p`), and the
@@ -607,7 +607,7 @@ theorem sqrtBP_eq (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) 
   · rfl
 
 /-- `fsqrt` of an operand under precision control: at extended the
-milestone 20c fast path. -/
+extended-precision fast path. -/
 def sqrtPC (pc : Precision) (rm : RoundingMode) (x : Operand) : F80 × Status :=
   match pc with
   | .extended => Fast.sqrt rm x

@@ -12,7 +12,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# x87 extended: arithmetic and comparisons (milestone 20c)
+# x87 extended: arithmetic and comparisons
 
 The definitions, written over the specification, without their `@[csimp]`
 hooks: code compiled against this module alone runs the specification.
@@ -233,7 +233,7 @@ unchanged (only with invalid unmasked, part 20d), the status, and whether
 the instruction writes `C1` (`writesC1`).  The `fcom` family and `ftst`
 clear `C1` (`status.c1 = false`); `fcomi`, `fcomip`, `fucomi` and `fucomip`
 leave it unchanged, as the AMD EPYC 9R14 and the Intel Xeon 8488C do (the
-SDM's `FCOMI` page says cleared; decision 48). -/
+SDM's `FCOMI` page says cleared). -/
 structure CmpOutcome where
   codes : Option (Bool × Bool × Bool)
   status : Status

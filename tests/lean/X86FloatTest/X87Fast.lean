@@ -102,7 +102,7 @@ def ints : Array Int := Id.run do
     out := out.push (if b &&& 1 == 1 then -n else n)
   return out
 
-/-! ### The arithmetic (milestone 20c) against the specification
+/-! ### The arithmetic against the specification
 
 The specification of each operation is spelled out here from its parts
 (`arith2`, `Spec.sqrt`, `Spec.fma`, `Spec.compare`), which carry no hooks,

@@ -157,7 +157,7 @@ def Value.ofUnpacked (f : Format) : UnpackedFloat → Value f
     if m < 2 ^ f.fracBits then .finite (Core.sgnBit s) 0 m
     else .finite (Core.sgnBit s) (e + f.bias + f.fracBits).toNat (m - 2 ^ f.fracBits)
 
-/-- Decode an encoding (milestone 19: on Lean core's model).  A NaN keeps
+/-- Decode an encoding, on Lean core's model.  A NaN keeps
 its sign and its trailing significand field (quiet bit and payload), read
 from the raw bits, since core's `UnpackedFloat` has a single payload-free NaN.
 Every other encoding of a well-formed format is core's

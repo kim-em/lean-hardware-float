@@ -43,6 +43,17 @@ evidence* below.
 
 CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 
+## Release cleanup
+
+- `X86Float.Legacy` (`Legacy.*`, `Legacy.Frozen.*`, `Spec.*_eq_legacy`, `Spec.*_eq_frozen`), `FrozenCheck` and `tests/frozen-foundation.txt` are removed; `Spec.add_eq_cases`, …, `Spec.convert_eq_cases`, `Spec.cvtt_eq_toInt?` state the x86 case split by `rfl`.
+- The migration table (`docs/migration/`), `scripts/check-migration-table.sh`, `MigrationCheck.lean`, `tests/migration-bad.tsv` and the two equation-name proofs are removed.
+- `X86Float/Spec/Value.lean` and `X86Float/Spec/Round.lean` are removed: the x86 default NaN is `NaN.default` (lemmas `NaN.decode_default`, `NaN.default_spec`, `NaN.default_isNaN`, `NaN.isSNaN_default`, `NaN.default_binary64/32/16`), and `Flags.toNat`/`ofNat` are `IEEEFloat.Flags.toNat`/`ofNat`.
+- `round`/`roundBits` are `roundWith`/`roundBitsWith .afterRounding` (`roundBits_def`, `isTinyWith_afterRounding`).
+- `X86Float.Ref.add`, `sub`, `mul`, `div`, `sqrt`, `fma`, `convert`, `ofInt` are `IEEEFloat.Ref` at `x86Policy`, proved by the generic `Ref.*_eq`; `Ref.add_eq_cases`, … state the x86 case split.
+- `Rat'.log2` is `floorLog2` (`floorLog2_spec`, `floorLog2_eq_iff`, `floorLog2_eq_of_bounds`).
+- Duplicates removed: the `RoundInterval` copies of `RatPow`, `Rat'.log2_spec` and `Grid.p_eq` (`RoundInterval.Fmt.*`), `Core.numBits_toCore`/`toCore_fracBits`/`toCore_e`, `Fast.sign_decode` and the F128 `sign_dec` (use `Ref.decode_sign`), `Fast.flags_or_empty` and the `BFCvt` copy (use `Flags.or_empty`).
+- Dead code removed: `X87.arithIntX`, `RMode.ofBits_toNat`, `X87.cmpZPC` (use `cmpCodes`), `LitConv.ratOf`.
+
 ## Definition of done
 
 PLAN.md's *Definition of done*, item by item, at 43fdbdb (all twenty-one
@@ -517,9 +528,9 @@ Non-module files may import it as before.
     `denormalOperand`, per-format input and output flushing, `intInvalid`)
     and the generic operations `IEEEFloat.Spec.add sub mul div sqrt fma
     convert ofInt toInt` (the fields are listed in `docs/SPEC.md` §16). `X86Float.x86Policy` is the first instance; the
-    x86 `Spec` operations are the generic ones at `x86Policy`, each equal by
-    `rfl` to its pre-generic definition in `X86Float.Legacy`
-    (`Spec.add_eq_legacy`, …, `Spec.cvtt_eq_legacy`).
+    x86 `Spec` operations are the generic ones at `x86Policy`, unfolded to
+    the x86 case split by `rfl` (`Spec.add_eq_cases`, …,
+    `Spec.cvtt_eq_toInt?`).
   - Further policy choices for AArch64: `exactTinyUnderflow` (an exact
     tiny result raises underflow, for trapped underflow; independent of
     output flushing; `Policy.isTiny`) and `convertHook` (a per-operand
@@ -549,13 +560,9 @@ Non-module files may import it as before.
     rounding as the reference does (`Policy.SameRounding`,
     `IEEEFloat/Theory/PolicyBits.lean`); x86: `eval_agree`,
     `eval_permitted`, `x86_permitted`, `annexF_permitted`, with negative
-    tests (raw `minsd 1.0, qNaN` is not a permitted `fmin`). The x86
-    register encodings (`Spec.Cmp.rflags`, MXCSR `Flags.toNat`/`ofNat`)
-    stay in `X86Float`.
-  - `Spec.add_eq_frozen`, …: the x86 operations equal copies over frozen
-    helpers (`X86Float.Legacy.Frozen`, rounding included), pinning the
-    pre-split bits; `FrozenCheck` (run by `scripts/audit.sh`) pins the
-    shared encoding layer it still uses against the pre-split declarations.
+    tests (raw `minsd 1.0, qNaN` is not a permitted `fmin`). The RFLAGS
+    encoding `Spec.Cmp.rflags` stays in `X86Float`; `Flags.toNat`/`ofNat`
+    (the MXCSR layout) are `IEEEFloat.Flags`.
   - Policy independence (`IEEEFloat.Theory.PolicyIndependence`): two
     policies that differ only in lawful NaN rules agree on non-NaN operands
     whenever the result is not a NaN (`Spec.add_indep`, `sub_indep`,
@@ -899,7 +906,7 @@ Non-module files may import it as before.
     `IEEEFloat/Theory/DefaultNaN.lean`), `NaN.default f` on x86
     (`X86Float.Spec.add_eq_default` …) and `defaultNaN f` on A64
     (`AArch64Float.fadd_eq_defaultNaN` …). The constants are
-    `X86Float.Bits.defaultNaN_binary64` (`0xFFF8000000000000`),
+    `X86Float.NaN.default_binary64` (`0xFFF8000000000000`),
     `…_binary32` (`0xFFC00000`), `…_binary16`, and
     `AArch64Float.defaultNaN_binary64` (`0x7FF8000000000000`) and the rest;
   - rounding never gives a NaN in a well-formed format (`f.WF`; without it,
@@ -1103,7 +1110,7 @@ Non-module files may import it as before.
   (`X86Float.Format`, `X86Float.Literal.Parse`, …; import the `IEEEFloat`
   module). Code uses `IEEEFloat.*` names (or `open IEEEFloat`), and x86
   methods on core types by their `X86Float` names
-  (`X86Float.Spec.Cmp.rflags c`, `IEEEFloat.Flags.toNat fl`). The duplicate
+  (`X86Float.Spec.Cmp.rflags c`, `X86Float.Flags.toNat fl`). The duplicate
   `IEEEFloat.two_zpow_*` lemmas of `IEEEFloat/Theory/RoundBasic.lean` are
   removed in favour of `RatPow.two_zpow_*`. `scripts/gen-aliases.sh`, the
   name check and its baselines (`tests/x86-names-*.txt`) are gone; the
@@ -1156,7 +1163,7 @@ Non-module files may import it as before.
 ## Notes for consumers
 
 - **Native path (milestone 18):** compiled default-environment binary32 and binary64 arithmetic now runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
-- **Core types (milestone 19), breaking:** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Their values are unchanged, and x86 and A64 API names and results are unchanged. The `X86Float` aliases of core names are gone: write `IEEEFloat.Format`, `IEEEFloat.Bits`, `IEEEFloat.round`, `IEEEFloat.C.fmin` and so on (or `open IEEEFloat`), and call x86 methods on core types by name (`X86Float.Spec.Cmp.rflags c` for `c.rflags`, `IEEEFloat.Flags.toNat fl` for `fl.toNat`). The `X86Float` modules that only re-exported a core module are gone too (import `IEEEFloat.Format`, `IEEEFloat.Literal.Parse`, …). Proofs that unfolded `decode` or `encode` to fields should rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`; `decode_def` is removed. `IEEEFloat.Core.Unpack` is gone: its names are in `IEEEFloat.Format`, `IEEEFloat.Spec.Value` and `IEEEFloat.Core.Round`. `docs/migration/m19-removed-names.tsv` lists the consumer-facing changes: the removed `X86Float` aliases and re-export modules, and the renamed, removed or restated core names, each with its replacement. It is not a list of every declaration whose type changed (the signatures of `X86Float.Legacy.Frozen.*` now use the frozen `Format` and `Bits`, for example); `scripts/check-migration-table.sh` checks that each listed name exists at bf425c9, that each replacement resolves from milestone 19 on, and that the imports suggested for each removed module compile. Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
+- **Core types (milestone 19), breaking:** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Their values are unchanged, and x86 and A64 API names and results are unchanged. The `X86Float` aliases of core names are gone: write `IEEEFloat.Format`, `IEEEFloat.Bits`, `IEEEFloat.round`, `IEEEFloat.C.fmin` and so on (or `open IEEEFloat`), and call x86 methods on core types by name (`X86Float.Spec.Cmp.rflags c` for `c.rflags`, `X86Float.Flags.toNat fl` for `fl.toNat`). The `X86Float` modules that only re-exported a core module are gone too (import `IEEEFloat.Format`, `IEEEFloat.Literal.Parse`, …). Proofs that unfolded `decode` or `encode` to fields should rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`; `decode_def` is removed. `IEEEFloat.Core.Unpack` is gone: its names are in `IEEEFloat.Format`, `IEEEFloat.Spec.Value` and `IEEEFloat.Core.Round`. Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
 - **C contract on signalling NaNs (issue #47, approved by the owner), breaking:** `-x`, `fabs`, `copysign` and a same-format conversion are now exact for every operand, signalling NaNs included: only the sign-bit result (or the operand itself) is permitted, where a signalling operand used to permit anything. Other operations keep "anything" for a signalling operand (C11 F.2.1). `UnOp.permitted_neg_iff`, `permitted_fabs_iff` and `convertPermitted_self_iff` lose their `¬ a.isSNaN` premise; the `hx`/`hself` premises of `UnOp.permitted_of_agree` and `convertPermitted_of_agree` lose theirs; the x86 `convertEval_permitted` takes `src ≠ dst`, and `convertEval_permitted_self` covers a same-format `convertEval` of a non-signalling operand (of a signalling NaN `convertEval` quiets it, which is not permitted; the identity is, `convertPermitted_self`); `convertPermitted_of_agree` needs its result to be non-signalling only for a cross-format conversion of a non-signalling operand; and the explicit forms (`permitted_iff_ref`, the x86 `permitted_iff`) test the exact case first.
 - **`CType.longDouble` (milestone 20b, decision 39), breaking for exhaustive matches:** `IEEEFloat.CType` has a third constructor, `longDouble`, which only the long double parsers `parseCFloatL` and `parseSignedL` return. `parseCFloat`, `parseSigned`, `ofCLiteral` and the `F64`/`F32` entry points still give `ParseError.longDouble` on an `l`/`L` suffix, so no result changes, but a `match` on a `CType` needs the new case. `parseCFloat_ok_iff`, `parseSigned_ok_iff` (and `Parse.chars_ok_iff`, `scanSuffix_ok`) gain the conjunct `l.type ≠ .longDouble` on the right.
 - **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). `v4.37.0-rc2` is tagged at 7090c28, after these local checks at that commit: `lake build`; `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh`. CI on `main` is green at 7090c28. The tags were made on these local checks; the sweep evidence is not complete (*Sweep evidence*: A64 slice 3 and half slices 3 and 7 never finished, and the earlier passes predate code changes), and the sweeps are not part of the release gate. `v4.37.0` is tagged at 1863eea (the toolchain bump, PR #67), after these local checks of the bump: `lake build` (393 jobs); `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh` against lean-verified-asm 334f169.
@@ -1191,9 +1198,8 @@ Non-module files may import it as before.
   the same names.
 - The x86 `Spec` operations (`Spec.add`, …, `Spec.convert`, `Spec.ofInt`,
   `Spec.cvtt`) are now the generic `IEEEFloat.Spec` operations at
-  `x86Policy`. Proofs that unfolded them to the x86 case split should first
-  rewrite with `Spec.add_eq_legacy` (etc.) and unfold `Legacy.add`; the
-  values and the API are unchanged.
+  `x86Policy`. Proofs that unfolded them to the x86 case split rewrite with
+  `Spec.add_eq_cases` (etc.); the values and the API are unchanged.
 - The x86 C lemmas `convertEval_permitted`, `BinOp.permitted_iff`,
   `UnOp.permitted_iff`, `fmaPermitted_iff`, `convertPermitted_iff` and
   `ConvertPermitted.congr` keep their pre-split explicit arguments; the

@@ -14,7 +14,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# The x87 consumer sequences (milestone 20c)
+# The x87 consumer sequences
 
 x86-64 has no x87 instruction for the unsigned 64-bit conversions, and
 code for processors without SSE3 has no `fisttp`, so compilers emit

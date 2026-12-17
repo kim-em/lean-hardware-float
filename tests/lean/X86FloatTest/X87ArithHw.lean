@@ -7,7 +7,7 @@ import X86FloatTest.X87Hw
 /-!
 # x87 arithmetic and comparison harness: ops, model, inputs
 
-The milestone 20c ops of the x87 driver (`tests/hw/x87/arith.S`, the
+The arithmetic and comparison ops of the x87 driver (`tests/hw/x87/arith.S`, the
 `<op2>` commands of `tests/hw/x87/driver.c`): every encoded form of `fadd`,
 `fsub`, `fsubr`, `fmul`, `fdiv` and `fdivr`, `fsqrt`, every comparison, the
 x87 consumer sequences, and glibc's `fmal` and `sqrtl`; the model of each
@@ -323,8 +323,8 @@ def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) : Expec
   | .comi keep c1 =>
     let o := cmpWith (if signaling then X87.fcomi else X87.fucomi)
     let (r0, r1) := kept keep a b
-    -- C3 C2 C0 unchanged: the stub's preset 1 0 1; C1 unchanged
-    -- (decision 48): the stub's preset, 1 for the `C1` check's stubs
+    -- C3 C2 C0 unchanged: the stub's preset 1 0 1; C1 unchanged:
+    -- the stub's preset, 1 for the `C1` check's stubs
     { st o with r0, r1, zpc := o.codes, codes := some (true, false, true),
                 c1 := if o.writesC1 then o.status.c1 else c1 }
   | .tst =>
@@ -528,7 +528,7 @@ def cmpOps : List Op :=
     mk "fucomi" false (.comi 2) .f80, mk "fucomip" false (.comi 1) .f80 ]
 
 /-- The named `C1` check (family `vendor`): `C1` preset to 1 before the
-`fcomi` family must stay 1 on every vendor (decision 48; the SDM's `FCOMI`
+`fcomi` family must stay 1 on every vendor (the SDM's `FCOMI`
 page says cleared). -/
 def vendorOps : List Op :=
   let mk := fun n sig f => { mkCmp n sig f .f80 with family := "vendor" }

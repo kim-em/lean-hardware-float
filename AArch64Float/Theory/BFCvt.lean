@@ -14,7 +14,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# `bfcvt` and the FPCR (milestone 16)
+# `bfcvt` and the FPCR
 
 `bfcvt Hd, Sn` (`FEAT_BF16`) is `FPConvertBF(op, FPCR)` of the Arm ARM (DDI
 0487): `FPUnpack` of the single-precision operand under `FPCR.FZ` (a

@@ -15,7 +15,7 @@ open IEEEFloat
 /-!
 # Fast x87 arithmetic: rounding under precision control
 
-The fast operations of milestone 20c compute a rounding input: a 128-bit
+The fast extended-precision operations compute a rounding input: a 128-bit
 `c` and an exponent `j` such that `(-1)^neg · c · 2^j` is the exact result
 or its round-to-odd compression with at least 66 bits (`rndX_correct`).
 At precision control single or double the same input is rounded to `p`
@@ -34,7 +34,7 @@ bits (24 or 53) on the extended exponent range (`Precision.fmt`):
   binade) to `rndSlowP`, the integer reference rounding `Ref.round` at
   `pc.fmt` of `c · 2^j`, widened to the 80-bit encoding.
 * `rndXA` is the rounding at any precision control: at extended it is the
-  milestone 20c `rndX` itself.
+  extended-precision `rndX` itself.
 
 `rndXA_correct` states the result as `pcR`, the specification's rounded
 result with its `C1` (the body of `rebiasResult`).  `tinyA` is the
@@ -508,7 +508,7 @@ result; `none` for a zero `c`. -/
   | none => if c.hi == 0 && c.lo == 0 then none else some (rndSlowP pc rm neg c j)
 
 /-- Round `(-1)^neg · c · 2^j` under precision control `pc`: at extended
-the milestone 20c rounding `rndX`. -/
+the extended-precision rounding `rndX`. -/
 @[inline] def rndXA (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) :
     Option (F80 × Status) :=
   match pc with
@@ -558,8 +558,8 @@ theorem rndXP_correct (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMo
       rw [← h]
       exact rndSlowP_correct pc rm neg c j n d k hd hc hbig
 
-/-- At extended, the specification's rounding is the reference rounding of
-milestone 20c. -/
+/-- At extended, the specification's rounding is the extended-precision
+reference rounding. -/
 theorem pcR_extended (rm : RoundingMode) (neg : Bool) (n d : Nat) (k : Int) (hd : 0 < d) :
     pcR .extended rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k) =
       (ofCanon (roundBitsP x87Policy fmt rm neg n d k).1,

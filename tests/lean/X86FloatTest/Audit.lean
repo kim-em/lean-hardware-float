@@ -28,9 +28,9 @@ For every declaration in a module of the three libraries (`IEEEFloat.*`,
   models `Float.Model`, `Float32.Model`), or to a definition of a bridge
   module.  Core's pure model types (`Float.Model.Format`, `UnpackedFloat`,
   `pack`, `unpack` and their parts: `isCoreModelType`) are not host floating
-  point: every declaration may use them from milestone 19 on.  The walk includes the bodies of opaque constants and theorems,
+  point: every declaration may use them.  The walk includes the bodies of opaque constants and theorems,
   not only of definitions;
-* the native path (milestone 18): each native entry point
+* the native path: each native entry point
   (`nativeEntryPoints`, in `X86Float.Native` and `AArch64Float.Native`)
   reaches host floating point only through the allowed core operations
   (`nativePrimitives`); every other declaration may call an entry point, and

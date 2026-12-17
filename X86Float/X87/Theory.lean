@@ -18,7 +18,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# x87 extended: theory of the encodings and conversions (milestone 20a)
+# x87 extended: theory of the encodings and conversions
 
 The theorems of PLAN.md's *Theory*, group *x87 and binary128*, for the
 operations of `X86Float.X87.Spec`.  The encoding facts that hold for every

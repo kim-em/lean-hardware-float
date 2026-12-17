@@ -12,7 +12,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# The x87 reference implementation: arithmetic and comparisons (milestone 20c)
+# The x87 reference implementation: arithmetic and comparisons
 
 Each operation of `X86Float/X87/Arith.lean`, defined for the explicit
 integer-bit encoding of every format (`XBits f`, operands

@@ -8,7 +8,7 @@ import X86FloatTest.TestFloat
 open IEEEFloat
 
 /-!
-# Berkeley TestFloat: the x87 conversions (milestone 20a), arithmetic (20c) and precision control (20d)
+# Berkeley TestFloat: the x87 conversions, arithmetic and precision control
 
 The `extF80` conversions of `testfloat_gen` at rounding precision 80
 (`-precision80`, its default) with tininess after rounding, against
@@ -158,7 +158,7 @@ def funcsX87Arith : List Func :=
     cmp "eq" false .eq, cmp "le" true .le, cmp "lt" true .lt,
     cmp "eq_signaling" true .eq, cmp "le_quiet" false .le, cmp "lt_quiet" false .lt ]
 
-/-- The x87 arithmetic under precision control (milestone 20d):
+/-- The x87 arithmetic under precision control:
 `extF80_add sub mul div sqrt` at testfloat_gen's rounding precision 32 and
 64 (`-precision32`, `-precision64`) against `X87.arithRegPC` and
 `X87.fsqrtPC` at precision control single and double, in the four x87

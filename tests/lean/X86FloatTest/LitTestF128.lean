@@ -8,7 +8,7 @@ import AArch64Float.F128
 open IEEEFloat
 
 /-!
-# binary128 `long double` literals against `strtold` / `strtof128` (milestone 21)
+# binary128 `long double` literals against `strtold` / `strtof128`
 
 Support code for `lake exe littest f128` (`X86FloatTest.LitTestMain`): the
 entry points `F128.ofCLiteralWith?`, `F128.ofCLiteral?` and
