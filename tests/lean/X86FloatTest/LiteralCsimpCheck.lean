@@ -71,11 +71,11 @@ unsafe def main : IO UInt32 := do
     (level := .exported)
   let cs := Compiler.CSimp.ext.getState env
   let mut csBad := 0
-  for (src, dst) in [(`IEEEFloat.ofDecimal, `X86Float.LitConv.ofDecimalFast),
-      (`IEEEFloat.CLiteral.toBits, `X86Float.LitConv.toBitsFast),
+  for (src, dst) in [(`IEEEFloat.ofDecimal, `IEEEFloat.LitConv.ofDecimalFast),
+      (`IEEEFloat.CLiteral.toBits, `IEEEFloat.LitConv.toBitsFast),
       (`IEEEFloat.ofHex, `IEEEFloat.LitConv.ofHexImpl),
-      (`IEEEFloat.LitConv.DLit.toBits, `X86Float.LitConv.DLit.toBitsFast),
-      (`IEEEFloat.Literal.parseToBits, `X86Float.LitConv.parseToBitsFast),
+      (`IEEEFloat.LitConv.DLit.toBits, `IEEEFloat.LitConv.DLit.toBitsFast),
+      (`IEEEFloat.Literal.parseToBits, `IEEEFloat.LitConv.parseToBitsFast),
       (`X86Float.X87.toShortestDecimal, `X86Float.X87.toShortestDecimalImpl),
       (`AArch64Float.F128.toShortestDecimal, `AArch64Float.F128.toShortestDecimalImpl),
       (`AArch64Float.F128.ofCLiteralWith?, `AArch64Float.F128.ofCLiteralWithImpl?),
@@ -95,12 +95,12 @@ unsafe def main : IO UInt32 := do
   let envIR ← importModules #[{ module := `X86Float }, { module := `AArch64Float },
     { module := `X86FloatTest.DegenGuardFixture }] {}
     (loadExts := true) (level := .private)
-  let fast := `X86Float.LitConv.ofDecimalFast
+  let fast := `IEEEFloat.LitConv.ofDecimalFast
   let slow := `IEEEFloat.ofDecimalImpl
   let mut irBad := 0
   let parsers := [`X86Float.ofCLiteralWithImpl, `X86Float.F64.ofCLiteralWithImpl?,
     `X86Float.F64.ofSignedLiteralImpl?, `X86Float.F32.ofCLiteralWithImpl?,
-    `X86Float.F32.ofSignedLiteralImpl?, `X86Float.LitConv.parseToBitsFast]
+    `X86Float.F32.ofSignedLiteralImpl?, `IEEEFloat.LitConv.parseToBitsFast]
   for root in parsers do
     let mut seen : NameSet := {}
     let mut todo := [root]

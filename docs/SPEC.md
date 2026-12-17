@@ -566,12 +566,12 @@ exponent; no step uses host floating point.
 
 **Bounded scan** (`IEEEFloat/Literal/Bounded.lean`). The core string-to-bits entry `IEEEFloat.Literal.parseToBits f
 rm s` (the exact `parseCFloat` then `CLiteral.toBits`) runs this path
-(`parseToBits_eq_impl`) in a program that imports only `IEEEFloat`. The
+(`parseToBits_eq_impl`) in code compiled before `IEEEFloat/Literal/Clinger.lean`. The
 decimal conversion is `LitConv.decDigitsWith conv` with the final rounding
 `conv` a parameter (`decDigits` is it at `ofDecimal`, `decDigitsWith_eq`);
-the x86 layer instantiates it with the Clinger `ofDecimalFast` in code
-compiled after its `@[csimp]` (`X86Float.LitConv.DLit.toBitsFast`,
-`parseToBitsFast`, with `@[csimp]` from the core names), and the x86 string
+`IEEEFloat/Literal/Clinger.lean` instantiates it with the Clinger
+`ofDecimalFast` (`LitConv.DLit.toBitsFast`, `parseToBitsFast`, with
+`@[csimp]` from `DLit.toBits` and `parseToBits`), and the x86 string
 parsers call it; `scripts/audit.sh` checks their compiled call graph. The public converters
 (`ofCLiteralWith`, `F64/F32.ofCLiteralWith?`, `F64/F32.ofSignedLiteral?`)
 run `…Impl` versions (`ofCLiteralWith_eq_impl`, …). These parse with
@@ -592,15 +592,16 @@ that can affect the rounding are read into an integer:
   for binary64 (at `D = −323`) and 132 for binary32. Significands of at most
   19 digits skip all of this.
 
-**Clinger fast path** (`X86Float/Literal/Clinger.lean`). `ofDecimal` runs
+**Clinger fast path** (`IEEEFloat/Literal/Clinger.lean`). `ofDecimal` runs
 as `ofDecimalFast`. For binary64, `0 < m < 2^53` and `|e| ≤ 22`, both `m`
 and `10^|e|` are exact binary64 values. The result is then a single
-`F64.mulWith` / `F64.divWith`, compiled as the 64/128-bit `Fast`
-implementation, of `F64.ofUInt64With m` and a table entry for `10^|e|`.
-binary32 works the same way, with `m < 2^24` and `|e| ≤ 10`. One rounding of
-an exact product or quotient is one rounding of `m · 10^e`, flags included
-(`mul_exactBits`, `div_exactBits`, from `Spec.mul_finite` /
-`Spec.div_finite`). Hence `clinger_eq` holds, and
+multiplication or division at the reference policy `C.refPolicy`, run by the
+64/128-bit kernels `Fast.mulUP` / `Fast.divUP` (`mulBits_eq`, `divBits_eq`),
+of `Fast.ofIntUP m` and a table entry for `10^|e|`. binary32 works the same
+way, with `m < 2^24` and `|e| ≤ 10`. The operands and the result are normal,
+so the policy does not matter. One rounding of an exact product or quotient
+is one rounding of `m · 10^e`, flags included (`mul_exactBits`,
+`div_exactBits`). Hence `clinger_eq` holds, and
 `clinger_eq_ofDecimalImpl`: the fast path equals the exact fallback.
 
 **Exact fallback** (`LitConv.ofDecimalImpl`, `LitConv.ofHexImpl`;
@@ -631,8 +632,9 @@ in `IEEEFloat`, and `IEEEFloat.CLiteral.toBits` is defined after it, so a
 program that imports only the core converts `1e10000000` or
 `0x1p-100000000` without building the exact rational
 (`tests/lean/X86FloatTest/ModuleRuntimeCore.lean`; `lake exe unittests`
-times such literals). Importing `X86Float` adds the Clinger fast path on
-top (`toBits_eq_toBitsFast`, a later `@[csimp]` that takes precedence).
+times such literals). `IEEEFloat/Literal/Clinger.lean`, also in `import
+IEEEFloat`, adds the Clinger fast path on top (`toBits_eq_toBitsFast`, a
+later `@[csimp]` that takes precedence).
 
 ## 10. Printing — `IEEEFloat/Literal/HexPrint.lean`, `IEEEFloat/Literal/Shortest.lean`
 

@@ -55,6 +55,15 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - The flag order `Flags.le` (`le_refl`, `le_trans`, `le_or_left`, `le_or_right`) and `Bits.isQNaN_eq`, `isQNaN_of_isSNaN`, `isSNaN_of_isQNaN`, `isSNaN_encode`, `eq_of_isZero`, `eq_zero_of_isZero`, `toRat?_of_isFinite` are in `IEEEFloat.Flags`/`IEEEFloat.Bits`, and `Grid.or_shift_div`, `decide_mul_pow_neg`, `abs_mul_pow`, `floorLog2_mul_pow` (was `log2_mul_pow`), `cellQ_mul_pow` in `IEEEFloat.Grid`; `Grid.pow_pos`, `pow_nonneg`, `pow_le_pow_iff`, `pow_lt_pow_iff` are `RatPow.two_zpow_pos`, `two_zpow_nonneg`, `two_zpow_le_iff`, `two_zpow_lt_iff`.
 - Also removed: `X86Float.Flags.or_none`, `X86Float.Flags.empty_or`, `AArch64Float.FlagSet.or_empty`, Clinger's `or_empty'` (use `Flags.or_empty`, `Flags.empty_or'`), `Literal.Bridge.sign_decode` (use `Ref.decode_sign`), `Core.log2_of_bounds` (use `floorLog2_eq_of_bounds`).
 - Dead code removed: `X87.arithIntX`, `RMode.ofBits_toNat`, `X87.cmpZPC` (use `cmpCodes`), `LitConv.ratOf`.
+- **C literal parser:** `parseCFloat` and `parseSigned` accept every C11 suffix (`l`/`L` gives `CType.longDouble`); the typed entry points report another type with `ParseError.wrongType`.
+- **`IEEEFloat.CLiteral`** is the parsed-constant structure (the namespace `IEEEFloat.Literal` holds the printers).
+- **AArch64 literals:** `AArch64Float.F64/F32.ofCLiteral?`, `…With?` and `ofSignedLiteral?`, with tininess before rounding, and the printer round-trip, minimality and closeness theorems through them (`AArch64Float/Literal.lean`); `littest` checks them against the x86 parsers.
+- **Literal bridge:** the format-generic lemmas are used as `IEEEFloat.Literal.Bridge.*`; `X86Float/Literal/Bridge.lean` keeps only the `F64`/`F32` theorems.
+- **`LitConv.roundQ`** runs `Ref.log2`, `Ref.scale` and `Ref.roundDiv`.
+- **Signed `Float` conversions:** `IEEEFloat.Core.LeanFloatSInt`, `X86Float.LeanFloatSInt` and `AArch64Float.LeanFloatSInt` are modules, imported by their library roots.
+- **Imports:** `import X86Float.C` includes `CmpPred` and `C.LongDouble`, as `import AArch64Float.C` does; `IEEEFloat` imports `Fast.NatRound`, `Fast.NatSum` and `Fast.NatBits`.
+- **Clinger fast path:** `IEEEFloat/Literal/Clinger.lean`, in `IEEEFloat.LitConv` (was `X86Float.LitConv`), on the `Fast.mulUP`/`divUP`/`ofIntUP` kernels at `C.refPolicy`, with the bounded-scan copies `DLit.toBitsFast` and `parseToBitsFast`.
+- Literal names removed or renamed: `parseCFloatL`, `parseSignedL`, `parseCFloatDsL`, `parseSignedDsL`, `scanSuffixL`, `charsL` (use the unsuffixed names); `Literal` → `CLiteral`, `DLit.toLiteral` → `DLit.toCLiteral`; the `X87`/`F128` printer theorems `parseSignedL_render`, `parseSignedL_toShortestDecimal`, `parseSignedL_toHexString`, `signedLiteralL_of_ofSignedLiteral?`, `decimalLiteralL?_render`, `sigDigitsL_render`, `decimalMagnitudeL_render`, `decimalLiteralL?_toShortestDecimal`, `sigDigitsL_toShortestDecimal`, `decimalMagnitudeL_toShortestDecimal` lose the `L`; `LitConv.divRound`, `scale`, `log2Q` are `Ref.roundDiv`, `Ref.scale`, `Ref.log2`; the modules `IEEEFloat.Literal.LongDouble`, `X86Float.Literal.LongDouble`, `X86Float.Literal.Clinger` and `X86Float.Literal.Bounded` are removed (import `IEEEFloat.Literal.Bridge`, `IEEEFloat.Literal.Clinger`).
 
 ## Definition of done
 
@@ -231,15 +240,6 @@ the record.
 ## Available
 
 - **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, Lean's own `Float`, performance, and the test story, with live, `#guard`-checked Lean blocks. Since milestone 14, A64 AHP conversion compiles to integer code too.
-
-- **C literal parser:** `parseCFloat` and `parseSigned` accept every C11 suffix (`l`/`L` gives `CType.longDouble`); the typed entry points report another type with `ParseError.wrongType`.
-- **`IEEEFloat.CLiteral`** is the parsed-constant structure (the namespace `IEEEFloat.Literal` holds the printers).
-- **AArch64 literals:** `AArch64Float.F64/F32.ofCLiteral?`, `…With?` and `ofSignedLiteral?`, with tininess before rounding, and the printer round-trip, minimality and closeness theorems through them (`AArch64Float/Literal.lean`); `littest` checks them against the x86 parsers.
-- **Literal bridge:** the format-generic lemmas are used as `IEEEFloat.Literal.Bridge.*`; `X86Float/Literal/Bridge.lean` keeps only the `F64`/`F32` theorems.
-- **`LitConv.roundQ`** runs `Ref.log2`, `Ref.scale` and `Ref.roundDiv`.
-- **Signed `Float` conversions:** `IEEEFloat.Core.LeanFloatSInt`, `X86Float.LeanFloatSInt` and `AArch64Float.LeanFloatSInt` are modules, imported by their library roots.
-- **Imports:** `import X86Float.C` includes `CmpPred` and `C.LongDouble`, as `import AArch64Float.C` does; `IEEEFloat` imports `Fast.NatRound`, `Fast.NatSum` and `Fast.NatBits`.
-- **Waiting:** the Clinger fast path (`X86Float/Literal/Clinger.lean`, `Bounded.lean`) moves to `IEEEFloat/Literal/` after `cleanup-legacy` merges.
 
 The x86 items are in `import X86Float` and the AArch64 items in
 `import AArch64Float`; both import the `IEEEFloat` core they use. Values
@@ -585,8 +585,9 @@ Non-module files may import it as before.
     the core too (`IEEEFloat/Literal/Bounded.lean`), with the string-to-bits
     entry `IEEEFloat.Literal.parseToBits f rm s`; a core-only test converts
     a 300000-digit significand. The final decimal rounding is a parameter
-    (`LitConv.decDigitsWith`, `DLit.toBitsWith`), which the x86 layer
-    instantiates with its Clinger fast path (`DLit.toBitsFast`), so the x86
+    (`LitConv.decDigitsWith`, `DLit.toBitsWith`), which
+    `IEEEFloat/Literal/Clinger.lean` instantiates with the Clinger fast path
+    (`DLit.toBitsFast`), so the x86
     string parsers keep it (`F64.ofCLiteral? "1.234567e-3"` about 1.2 µs);
     the audit walks their compiled call graph.
   - `IEEEFloat.Ref.toInt P f rm signed w a`, the policy-generic

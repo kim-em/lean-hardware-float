@@ -27,8 +27,6 @@ public import X86Float.Fast.Env
 public import X86Float.Native
 
 -- Literals and printing
-public import X86Float.Literal.Clinger
-public import X86Float.Literal.Bounded
 public import X86Float.Literal.API
 public import X86Float.Literal.Bridge
 

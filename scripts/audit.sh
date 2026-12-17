@@ -53,6 +53,11 @@
 #     the specification of the full control word (X86Float/X87/Exec.lean).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# The checks below load .olean files from .lake/build (`lake env lean --run`,
+# `importModules`).  With Lake's artifact cache on (LAKE_ARTIFACT_CACHE), a
+# cached module's .olean stays in the cache and is not copied into
+# .lake/build, so ask Lake to restore every artifact there.
+export LAKE_RESTORE_ARTIFACTS=true
 status=0
 forbidden='\bsorry\b|\badmit\b|^\s*(private\s+|protected\s+)?axiom\b|@\[\s*extern|implemented_by|native_decide|\b(scoped|local)\s+csimp\b'
 hostfloat='\bFloat(32)?\.[A-Za-z]|[:(→] *Float(32)?\b'
