@@ -13,6 +13,7 @@ import X86FloatTest.ParseUnit
 import X86FloatTest.ModuleUse
 import X86FloatTest.NarrowImport
 import X86FloatTest.ValueTypes
+import X86FloatTest.ValueTypesRepr
 import X86FloatTest.RuntimeCheck
 import X86FloatTest.PolicyTest
 import X86FloatTest.A64TinyTest

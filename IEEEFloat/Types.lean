@@ -5,6 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat.Spec.Basic
+public import IEEEFloat.Fast.Bits
 public import IEEEFloat.Literal.ShortestFast
 
 @[expose] public section
@@ -35,7 +36,8 @@ There is no `OfNat` instance: a constant is written `F64.ofBits 0x…#64` or
 equality: `+0` and `−0` are different values, a NaN is equal to itself, and
 two NaNs are equal exactly when their sign and payload agree.  `Hashable`
 hashes the bits, `Inhabited` is `+0`, and `Repr` prints an expression that
-reads back as the value, `F64.ofBits 0x3ff0000000000000#64`.  `ToString`
+reads back as the value with no namespace open,
+`IEEEFloat.F64.ofBits 0x3ff0000000000000#64`.  `ToString`
 prints the shortest decimal that reads back as a finite value
 (`Literal.toShortestDec`, as `toShortestDecimal` renders it, with no C
 suffix), and `[-]inf`, `[-]qnan:0xP` or `[-]snan:0xP` for an infinity or
@@ -47,7 +49,15 @@ NaN (as `toHexString` does).  There are no arithmetic or order instances
 `isNormal`), the sign bit (`sign`), the rational value (`toRat?`) and the
 sign-bit operations `neg` and `abs` are defined in each type's namespace,
 so dot notation reaches them, through `toBits` and the generic definitions
-on `Bits`; each has its equation `…_def`, by `rfl`.
+on `Bits`; each has its equation `…_def`, by `rfl`.  Compiled code runs
+`F64.Fast.*` instead (`@[csimp]`, `…_eq_fast`): the `UInt64` kernels of
+`IEEEFloat.Fast` (`isNaNU`, `clsU`, …) on the field, and `neg`/`abs` as an
+`xor`/`and` of the sign bit, so no call allocates.
+
+**Imports.**  The architecture APIs still take `BitVec` operands under the
+same names (`X86Float.F64.isNaN`, …), so this module is not imported by
+the `IEEEFloat` umbrella or the architecture libraries yet; import
+`IEEEFloat.Types` directly.
 -/
 
 namespace IEEEFloat
@@ -116,8 +126,8 @@ theorem ofBits_inj {a b : BitVec 16} : ofBits a = ofBits b ↔ a = b :=
 instance : Hashable F16 := ⟨fun x => hash x.bits⟩
 /-- `+0`. -/
 instance : Inhabited F16 := ⟨⟨0⟩⟩
-/-- `F16.ofBits 0x…#16`, the hex digits padded to the width. -/
-instance : Repr F16 := ⟨fun x prec => Repr.addAppParen ("F16.ofBits " ++ repr x.toBits) prec⟩
+/-- `IEEEFloat.F16.ofBits 0x…#16`, the hex digits padded to the width. -/
+instance : Repr F16 := ⟨fun x prec => Repr.addAppParen ("IEEEFloat.F16.ofBits " ++ repr x.toBits) prec⟩
 instance : ToString F16 :=
   ⟨fun x => String.ofList (Literal.toValueChars (f := Format.binary16) x.toBits)⟩
 
@@ -163,6 +173,99 @@ theorem toRat?_def (x : F16) : x.toRat? = Bits.toRat? (f := Format.binary16) x.t
 @[simp] theorem toBits_neg (x : F16) : x.neg.toBits = Spec.neg Format.binary16 x.toBits := rfl
 @[simp] theorem toBits_abs (x : F16) : x.abs.toBits = Spec.abs Format.binary16 x.toBits := rfl
 
+/-! ### Compiled code on the field
+
+The functions above run the generic decoder on a `Nat`; compiled code runs
+these instead: the `UInt64` kernels of `IEEEFloat.Fast` on the field, and
+the sign-bit operations as one `xor`/`and` of it. -/
+
+namespace Fast
+open IEEEFloat.Fast
+
+/-- The binary16 constants of the kernels. -/
+def consts : Consts := Consts.of Format.binary16
+/-- The field, as the `UInt64` the kernels read. -/
+@[inline] def word (x : F16) : UInt64 := x.bits.toUInt64
+
+theorem word_eq (x : F16) : (x.toBits : Bits Format.binary16).toNat.toUInt64 = word x := by cases x; simp [word]
+
+@[inline] def cls (x : F16) : FpClass := clsU consts (word x)
+@[inline] def isNaN (x : F16) : Bool := isNaNU consts (word x)
+@[inline] def isSNaN (x : F16) : Bool := isSNaNU consts (word x)
+@[inline] def isQNaN (x : F16) : Bool := isQNaNU consts (word x)
+@[inline] def isInf (x : F16) : Bool := isInfU consts (word x)
+@[inline] def isZero (x : F16) : Bool := isZeroU consts (word x)
+@[inline] def isFinite (x : F16) : Bool := isFiniteU consts (word x)
+@[inline] def isSubnormal (x : F16) : Bool := isSubU consts (word x)
+@[inline] def isNormal (x : F16) : Bool := clsU consts (word x) == .normal
+@[inline] def sign (x : F16) : Bool := signU consts (word x)
+def toRat? (x : F16) : Option Rat := toRatU consts (word x)
+@[inline] def neg (x : F16) : F16 := ⟨x.bits ^^^ 0x8000⟩
+@[inline] def abs (x : F16) : F16 := ⟨x.bits &&& 0x7FFF⟩
+
+end Fast
+
+open IEEEFloat.Fast in
+@[csimp] theorem cls_eq_fast : @cls = @Fast.cls := by
+  funext x
+  have h := clsU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact h.symm.trans (congrArg (clsU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isNaN_eq_fast : @isNaN = @Fast.isNaN := by
+  funext x
+  have h := isNaNU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact h.symm.trans (congrArg (isNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isSNaN_eq_fast : @isSNaN = @Fast.isSNaN := by
+  funext x
+  have h := isSNaNU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact h.symm.trans (congrArg (isSNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isQNaN_eq_fast : @isQNaN = @Fast.isQNaN := by
+  funext x
+  have h := isQNaNU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact h.symm.trans (congrArg (isQNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isInf_eq_fast : @isInf = @Fast.isInf := by
+  funext x
+  have h := isInfU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact h.symm.trans (congrArg (isInfU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isZero_eq_fast : @isZero = @Fast.isZero := by
+  funext x
+  have h := isZeroU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact h.symm.trans (congrArg (isZeroU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isFinite_eq_fast : @isFinite = @Fast.isFinite := by
+  funext x
+  have h := isFiniteU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact h.symm.trans (congrArg (isFiniteU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isSubnormal_eq_fast : @isSubnormal = @Fast.isSubnormal := by
+  funext x
+  have h := isSubU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact h.symm.trans (congrArg (isSubU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isNormal_eq_fast : @isNormal = @Fast.isNormal := by
+  funext x
+  have h := clsU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact (congrArg (· == FpClass.normal) h.symm).trans
+    (congrArg (fun u => clsU Fast.consts u == FpClass.normal) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem sign_eq_fast : @sign = @Fast.sign := by
+  funext x
+  have h := signU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact h.symm.trans (congrArg (signU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem toRat?_eq_fast : @toRat? = @Fast.toRat? := by
+  funext x
+  have h := toRatU_eq good_binary16 (f := Format.binary16) x.toBits
+  exact h.symm.trans (congrArg (toRatU Fast.consts) (Fast.word_eq x))
+@[csimp] theorem neg_eq_fast : @neg = @Fast.neg := by
+  funext x; ext1; rw [toBits_neg]; show _ = x.toBits ^^^ _; rfl
+@[csimp] theorem abs_eq_fast : @abs = @Fast.abs := by
+  funext x; ext1; rw [toBits_abs]; show _ = x.toBits &&& _; rfl
+
 end F16
 
 /-! ## `BF16`: bfloat16 -/
@@ -201,8 +304,8 @@ theorem ofBits_inj {a b : BitVec 16} : ofBits a = ofBits b ↔ a = b :=
 instance : Hashable BF16 := ⟨fun x => hash x.bits⟩
 /-- `+0`. -/
 instance : Inhabited BF16 := ⟨⟨0⟩⟩
-/-- `BF16.ofBits 0x…#16`, the hex digits padded to the width. -/
-instance : Repr BF16 := ⟨fun x prec => Repr.addAppParen ("BF16.ofBits " ++ repr x.toBits) prec⟩
+/-- `IEEEFloat.BF16.ofBits 0x…#16`, the hex digits padded to the width. -/
+instance : Repr BF16 := ⟨fun x prec => Repr.addAppParen ("IEEEFloat.BF16.ofBits " ++ repr x.toBits) prec⟩
 instance : ToString BF16 :=
   ⟨fun x => String.ofList (Literal.toValueChars (f := Format.bfloat16) x.toBits)⟩
 
@@ -248,6 +351,99 @@ theorem toRat?_def (x : BF16) : x.toRat? = Bits.toRat? (f := Format.bfloat16) x.
 @[simp] theorem toBits_neg (x : BF16) : x.neg.toBits = Spec.neg Format.bfloat16 x.toBits := rfl
 @[simp] theorem toBits_abs (x : BF16) : x.abs.toBits = Spec.abs Format.bfloat16 x.toBits := rfl
 
+/-! ### Compiled code on the field
+
+The functions above run the generic decoder on a `Nat`; compiled code runs
+these instead: the `UInt64` kernels of `IEEEFloat.Fast` on the field, and
+the sign-bit operations as one `xor`/`and` of it. -/
+
+namespace Fast
+open IEEEFloat.Fast
+
+/-- The bfloat16 constants of the kernels. -/
+def consts : Consts := Consts.of Format.bfloat16
+/-- The field, as the `UInt64` the kernels read. -/
+@[inline] def word (x : BF16) : UInt64 := x.bits.toUInt64
+
+theorem word_eq (x : BF16) : (x.toBits : Bits Format.bfloat16).toNat.toUInt64 = word x := by cases x; simp [word]
+
+@[inline] def cls (x : BF16) : FpClass := clsU consts (word x)
+@[inline] def isNaN (x : BF16) : Bool := isNaNU consts (word x)
+@[inline] def isSNaN (x : BF16) : Bool := isSNaNU consts (word x)
+@[inline] def isQNaN (x : BF16) : Bool := isQNaNU consts (word x)
+@[inline] def isInf (x : BF16) : Bool := isInfU consts (word x)
+@[inline] def isZero (x : BF16) : Bool := isZeroU consts (word x)
+@[inline] def isFinite (x : BF16) : Bool := isFiniteU consts (word x)
+@[inline] def isSubnormal (x : BF16) : Bool := isSubU consts (word x)
+@[inline] def isNormal (x : BF16) : Bool := clsU consts (word x) == .normal
+@[inline] def sign (x : BF16) : Bool := signU consts (word x)
+def toRat? (x : BF16) : Option Rat := toRatU consts (word x)
+@[inline] def neg (x : BF16) : BF16 := ⟨x.bits ^^^ 0x8000⟩
+@[inline] def abs (x : BF16) : BF16 := ⟨x.bits &&& 0x7FFF⟩
+
+end Fast
+
+open IEEEFloat.Fast in
+@[csimp] theorem cls_eq_fast : @cls = @Fast.cls := by
+  funext x
+  have h := clsU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact h.symm.trans (congrArg (clsU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isNaN_eq_fast : @isNaN = @Fast.isNaN := by
+  funext x
+  have h := isNaNU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact h.symm.trans (congrArg (isNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isSNaN_eq_fast : @isSNaN = @Fast.isSNaN := by
+  funext x
+  have h := isSNaNU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact h.symm.trans (congrArg (isSNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isQNaN_eq_fast : @isQNaN = @Fast.isQNaN := by
+  funext x
+  have h := isQNaNU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact h.symm.trans (congrArg (isQNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isInf_eq_fast : @isInf = @Fast.isInf := by
+  funext x
+  have h := isInfU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact h.symm.trans (congrArg (isInfU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isZero_eq_fast : @isZero = @Fast.isZero := by
+  funext x
+  have h := isZeroU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact h.symm.trans (congrArg (isZeroU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isFinite_eq_fast : @isFinite = @Fast.isFinite := by
+  funext x
+  have h := isFiniteU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact h.symm.trans (congrArg (isFiniteU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isSubnormal_eq_fast : @isSubnormal = @Fast.isSubnormal := by
+  funext x
+  have h := isSubU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact h.symm.trans (congrArg (isSubU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isNormal_eq_fast : @isNormal = @Fast.isNormal := by
+  funext x
+  have h := clsU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact (congrArg (· == FpClass.normal) h.symm).trans
+    (congrArg (fun u => clsU Fast.consts u == FpClass.normal) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem sign_eq_fast : @sign = @Fast.sign := by
+  funext x
+  have h := signU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact h.symm.trans (congrArg (signU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem toRat?_eq_fast : @toRat? = @Fast.toRat? := by
+  funext x
+  have h := toRatU_eq good_bfloat16 (f := Format.bfloat16) x.toBits
+  exact h.symm.trans (congrArg (toRatU Fast.consts) (Fast.word_eq x))
+@[csimp] theorem neg_eq_fast : @neg = @Fast.neg := by
+  funext x; ext1; rw [toBits_neg]; show _ = x.toBits ^^^ _; rfl
+@[csimp] theorem abs_eq_fast : @abs = @Fast.abs := by
+  funext x; ext1; rw [toBits_abs]; show _ = x.toBits &&& _; rfl
+
 end BF16
 
 /-! ## `F32`: binary32 -/
@@ -286,8 +482,8 @@ theorem ofBits_inj {a b : BitVec 32} : ofBits a = ofBits b ↔ a = b :=
 instance : Hashable F32 := ⟨fun x => hash x.bits⟩
 /-- `+0`. -/
 instance : Inhabited F32 := ⟨⟨0⟩⟩
-/-- `F32.ofBits 0x…#32`, the hex digits padded to the width. -/
-instance : Repr F32 := ⟨fun x prec => Repr.addAppParen ("F32.ofBits " ++ repr x.toBits) prec⟩
+/-- `IEEEFloat.F32.ofBits 0x…#32`, the hex digits padded to the width. -/
+instance : Repr F32 := ⟨fun x prec => Repr.addAppParen ("IEEEFloat.F32.ofBits " ++ repr x.toBits) prec⟩
 instance : ToString F32 :=
   ⟨fun x => String.ofList (Literal.toValueChars (f := Format.binary32) x.toBits)⟩
 
@@ -333,6 +529,99 @@ theorem toRat?_def (x : F32) : x.toRat? = Bits.toRat? (f := Format.binary32) x.t
 @[simp] theorem toBits_neg (x : F32) : x.neg.toBits = Spec.neg Format.binary32 x.toBits := rfl
 @[simp] theorem toBits_abs (x : F32) : x.abs.toBits = Spec.abs Format.binary32 x.toBits := rfl
 
+/-! ### Compiled code on the field
+
+The functions above run the generic decoder on a `Nat`; compiled code runs
+these instead: the `UInt64` kernels of `IEEEFloat.Fast` on the field, and
+the sign-bit operations as one `xor`/`and` of it. -/
+
+namespace Fast
+open IEEEFloat.Fast
+
+/-- The binary32 constants of the kernels. -/
+def consts : Consts := Consts.of Format.binary32
+/-- The field, as the `UInt64` the kernels read. -/
+@[inline] def word (x : F32) : UInt64 := x.bits.toUInt64
+
+theorem word_eq (x : F32) : (x.toBits : Bits Format.binary32).toNat.toUInt64 = word x := by cases x; simp [word]
+
+@[inline] def cls (x : F32) : FpClass := clsU consts (word x)
+@[inline] def isNaN (x : F32) : Bool := isNaNU consts (word x)
+@[inline] def isSNaN (x : F32) : Bool := isSNaNU consts (word x)
+@[inline] def isQNaN (x : F32) : Bool := isQNaNU consts (word x)
+@[inline] def isInf (x : F32) : Bool := isInfU consts (word x)
+@[inline] def isZero (x : F32) : Bool := isZeroU consts (word x)
+@[inline] def isFinite (x : F32) : Bool := isFiniteU consts (word x)
+@[inline] def isSubnormal (x : F32) : Bool := isSubU consts (word x)
+@[inline] def isNormal (x : F32) : Bool := clsU consts (word x) == .normal
+@[inline] def sign (x : F32) : Bool := signU consts (word x)
+def toRat? (x : F32) : Option Rat := toRatU consts (word x)
+@[inline] def neg (x : F32) : F32 := ⟨x.bits ^^^ 0x80000000⟩
+@[inline] def abs (x : F32) : F32 := ⟨x.bits &&& 0x7FFFFFFF⟩
+
+end Fast
+
+open IEEEFloat.Fast in
+@[csimp] theorem cls_eq_fast : @cls = @Fast.cls := by
+  funext x
+  have h := clsU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact h.symm.trans (congrArg (clsU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isNaN_eq_fast : @isNaN = @Fast.isNaN := by
+  funext x
+  have h := isNaNU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact h.symm.trans (congrArg (isNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isSNaN_eq_fast : @isSNaN = @Fast.isSNaN := by
+  funext x
+  have h := isSNaNU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact h.symm.trans (congrArg (isSNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isQNaN_eq_fast : @isQNaN = @Fast.isQNaN := by
+  funext x
+  have h := isQNaNU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact h.symm.trans (congrArg (isQNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isInf_eq_fast : @isInf = @Fast.isInf := by
+  funext x
+  have h := isInfU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact h.symm.trans (congrArg (isInfU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isZero_eq_fast : @isZero = @Fast.isZero := by
+  funext x
+  have h := isZeroU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact h.symm.trans (congrArg (isZeroU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isFinite_eq_fast : @isFinite = @Fast.isFinite := by
+  funext x
+  have h := isFiniteU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact h.symm.trans (congrArg (isFiniteU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isSubnormal_eq_fast : @isSubnormal = @Fast.isSubnormal := by
+  funext x
+  have h := isSubU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact h.symm.trans (congrArg (isSubU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isNormal_eq_fast : @isNormal = @Fast.isNormal := by
+  funext x
+  have h := clsU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact (congrArg (· == FpClass.normal) h.symm).trans
+    (congrArg (fun u => clsU Fast.consts u == FpClass.normal) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem sign_eq_fast : @sign = @Fast.sign := by
+  funext x
+  have h := signU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact h.symm.trans (congrArg (signU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem toRat?_eq_fast : @toRat? = @Fast.toRat? := by
+  funext x
+  have h := toRatU_eq good_binary32 (f := Format.binary32) x.toBits
+  exact h.symm.trans (congrArg (toRatU Fast.consts) (Fast.word_eq x))
+@[csimp] theorem neg_eq_fast : @neg = @Fast.neg := by
+  funext x; ext1; rw [toBits_neg]; show _ = x.toBits ^^^ _; rfl
+@[csimp] theorem abs_eq_fast : @abs = @Fast.abs := by
+  funext x; ext1; rw [toBits_abs]; show _ = x.toBits &&& _; rfl
+
 end F32
 
 /-! ## `F64`: binary64 -/
@@ -371,8 +660,8 @@ theorem ofBits_inj {a b : BitVec 64} : ofBits a = ofBits b ↔ a = b :=
 instance : Hashable F64 := ⟨fun x => hash x.bits⟩
 /-- `+0`. -/
 instance : Inhabited F64 := ⟨⟨0⟩⟩
-/-- `F64.ofBits 0x…#64`, the hex digits padded to the width. -/
-instance : Repr F64 := ⟨fun x prec => Repr.addAppParen ("F64.ofBits " ++ repr x.toBits) prec⟩
+/-- `IEEEFloat.F64.ofBits 0x…#64`, the hex digits padded to the width. -/
+instance : Repr F64 := ⟨fun x prec => Repr.addAppParen ("IEEEFloat.F64.ofBits " ++ repr x.toBits) prec⟩
 instance : ToString F64 :=
   ⟨fun x => String.ofList (Literal.toValueChars (f := Format.binary64) x.toBits)⟩
 
@@ -417,6 +706,99 @@ theorem sign_def (x : F64) : x.sign = Bits.sign (f := Format.binary64) x.toBits 
 theorem toRat?_def (x : F64) : x.toRat? = Bits.toRat? (f := Format.binary64) x.toBits := rfl
 @[simp] theorem toBits_neg (x : F64) : x.neg.toBits = Spec.neg Format.binary64 x.toBits := rfl
 @[simp] theorem toBits_abs (x : F64) : x.abs.toBits = Spec.abs Format.binary64 x.toBits := rfl
+
+/-! ### Compiled code on the field
+
+The functions above run the generic decoder on a `Nat`; compiled code runs
+these instead: the `UInt64` kernels of `IEEEFloat.Fast` on the field, and
+the sign-bit operations as one `xor`/`and` of it. -/
+
+namespace Fast
+open IEEEFloat.Fast
+
+/-- The binary64 constants of the kernels. -/
+def consts : Consts := Consts.of Format.binary64
+/-- The field, as the `UInt64` the kernels read. -/
+@[inline] def word (x : F64) : UInt64 := x.bits
+
+theorem word_eq (x : F64) : (x.toBits : Bits Format.binary64).toNat.toUInt64 = word x := toNat_toUInt64 x
+
+@[inline] def cls (x : F64) : FpClass := clsU consts (word x)
+@[inline] def isNaN (x : F64) : Bool := isNaNU consts (word x)
+@[inline] def isSNaN (x : F64) : Bool := isSNaNU consts (word x)
+@[inline] def isQNaN (x : F64) : Bool := isQNaNU consts (word x)
+@[inline] def isInf (x : F64) : Bool := isInfU consts (word x)
+@[inline] def isZero (x : F64) : Bool := isZeroU consts (word x)
+@[inline] def isFinite (x : F64) : Bool := isFiniteU consts (word x)
+@[inline] def isSubnormal (x : F64) : Bool := isSubU consts (word x)
+@[inline] def isNormal (x : F64) : Bool := clsU consts (word x) == .normal
+@[inline] def sign (x : F64) : Bool := signU consts (word x)
+def toRat? (x : F64) : Option Rat := toRatU consts (word x)
+@[inline] def neg (x : F64) : F64 := ⟨x.bits ^^^ 0x8000000000000000⟩
+@[inline] def abs (x : F64) : F64 := ⟨x.bits &&& 0x7FFFFFFFFFFFFFFF⟩
+
+end Fast
+
+open IEEEFloat.Fast in
+@[csimp] theorem cls_eq_fast : @cls = @Fast.cls := by
+  funext x
+  have h := clsU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact h.symm.trans (congrArg (clsU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isNaN_eq_fast : @isNaN = @Fast.isNaN := by
+  funext x
+  have h := isNaNU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact h.symm.trans (congrArg (isNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isSNaN_eq_fast : @isSNaN = @Fast.isSNaN := by
+  funext x
+  have h := isSNaNU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact h.symm.trans (congrArg (isSNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isQNaN_eq_fast : @isQNaN = @Fast.isQNaN := by
+  funext x
+  have h := isQNaNU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact h.symm.trans (congrArg (isQNaNU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isInf_eq_fast : @isInf = @Fast.isInf := by
+  funext x
+  have h := isInfU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact h.symm.trans (congrArg (isInfU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isZero_eq_fast : @isZero = @Fast.isZero := by
+  funext x
+  have h := isZeroU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact h.symm.trans (congrArg (isZeroU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isFinite_eq_fast : @isFinite = @Fast.isFinite := by
+  funext x
+  have h := isFiniteU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact h.symm.trans (congrArg (isFiniteU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isSubnormal_eq_fast : @isSubnormal = @Fast.isSubnormal := by
+  funext x
+  have h := isSubU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact h.symm.trans (congrArg (isSubU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem isNormal_eq_fast : @isNormal = @Fast.isNormal := by
+  funext x
+  have h := clsU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact (congrArg (· == FpClass.normal) h.symm).trans
+    (congrArg (fun u => clsU Fast.consts u == FpClass.normal) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem sign_eq_fast : @sign = @Fast.sign := by
+  funext x
+  have h := signU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact h.symm.trans (congrArg (signU Fast.consts) (Fast.word_eq x))
+open IEEEFloat.Fast in
+@[csimp] theorem toRat?_eq_fast : @toRat? = @Fast.toRat? := by
+  funext x
+  have h := toRatU_eq good_binary64 (f := Format.binary64) x.toBits
+  exact h.symm.trans (congrArg (toRatU Fast.consts) (Fast.word_eq x))
+@[csimp] theorem neg_eq_fast : @neg = @Fast.neg := by
+  funext x; ext1; rw [toBits_neg]; show _ = x.toBits ^^^ _; rfl
+@[csimp] theorem abs_eq_fast : @abs = @Fast.abs := by
+  funext x; ext1; rw [toBits_abs]; show _ = x.toBits &&& _; rfl
 
 end F64
 

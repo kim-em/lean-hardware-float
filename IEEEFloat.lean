@@ -23,6 +23,7 @@ public import IEEEFloat.Core.ToInt
 public import IEEEFloat.Explicit
 public import IEEEFloat.Fast.Add
 public import IEEEFloat.Fast.Basic
+public import IEEEFloat.Fast.Bits
 public import IEEEFloat.Fast.Classes
 public import IEEEFloat.Fast.Cmp
 public import IEEEFloat.Fast.Conv
@@ -95,7 +96,6 @@ public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Theory.SqrtNoTie
 public import IEEEFloat.Theory.Tininess
 public import IEEEFloat.Theory.ToInt
-public import IEEEFloat.Types
 
 /-!
 # IEEEFloat: the architecture-neutral core
@@ -106,4 +106,10 @@ operations, specified once, generically, in an architecture `Policy`;
 literal conversion and printing; the reference and fixed-width rounding
 machinery; and the general theory.  The architecture layers are the
 `X86Float` and `AArch64Float` libraries.
+
+The value types `F16`, `BF16`, `F32` and `F64` (`IEEEFloat.Types`) are
+not imported here yet: they join this module when the architecture APIs
+move from `BitVec` operands to them.  Until then `F64.isNaN` and the like,
+under `open IEEEFloat X86Float`, would name both the architecture function
+and the value-type one.
 -/

@@ -46,22 +46,8 @@ example : (default : F64) = F64.ofBits 0#64 := by decide +kernel
 example : (default : BF16) = ⟨0⟩ := by decide +kernel
 example : hash (F64.ofBits 0x3ff0000000000000#64) = hash (0x3ff0000000000000 : UInt64) := rfl
 
-/-! ## `Repr` reads back
-
-`Std.Format.pretty` does not reduce in the kernel, so the printed strings
-are checked on compiled code; the printed expressions are checked to be the
-values in the kernel. -/
-
-#guard reprStr (F64.ofBits 0x3ff0000000000000#64) = "F64.ofBits 0x3ff0000000000000#64"
-#guard reprStr (F32.ofBits 0x3f800000#32) = "F32.ofBits 0x3f800000#32"
-#guard reprStr (F16.ofBits 0x0001#16) = "F16.ofBits 0x0001#16"
-#guard reprStr (BF16.ofBits 0x3f80#16) = "BF16.ofBits 0x3f80#16"
-#guard (reprArg (F64.ofBits 0#64)).pretty = "(F64.ofBits 0x0000000000000000#64)"
-#guard reprStr (some (F64.ofBits 0#64)) = "some (F64.ofBits 0x0000000000000000#64)"
-example : F64.ofBits 0x3ff0000000000000#64 = ⟨0x3ff0000000000000⟩ := by decide +kernel
-example : F32.ofBits 0x3f800000#32 = ⟨0x3f800000⟩ := by decide +kernel
-example : F16.ofBits 0x0001#16 = ⟨1⟩ := by decide +kernel
-example : BF16.ofBits 0x3f80#16 = ⟨0x3f80⟩ := by decide +kernel
+/-! `Repr` and its read-back are checked in `X86FloatTest.ValueTypesRepr`,
+which opens no namespace. -/
 
 /-! ## `ToString` -/
 
@@ -111,6 +97,69 @@ example : (BF16.ofBits 0x3f80#16).neg = BF16.ofBits 0xbf80#16 := by decide +kern
 #guard (F64.ofBits 0xbff0000000000000#64).abs = F64.ofBits 0x3ff0000000000000#64
 #guard (F64.ofBits 0x0010000000000000#64).isNormal
 #guard (F32.ofBits 0x40490fdb#32).toRat? = some (13176795 / 4194304)
+
+/-! ## Compiled code against the decoder
+
+Every binary16 and bfloat16 encoding, and binary32 and binary64 encodings
+of both signs in every class: the compiled functions (the word-level
+`@[csimp]` targets) against the `Bits` definitions on the decoded value. -/
+
+/-- The compiled neutral functions of `x` agree with the `Bits` definitions. -/
+def agree16 (x : F16) (y : BF16) : Bool :=
+  x.cls == Bits.cls (f := Format.binary16) x.toBits &&
+  x.isNaN == Bits.isNaN (f := Format.binary16) x.toBits &&
+  x.isSNaN == Bits.isSNaN (f := Format.binary16) x.toBits &&
+  x.isQNaN == Bits.isQNaN (f := Format.binary16) x.toBits &&
+  x.isInf == Bits.isInf (f := Format.binary16) x.toBits &&
+  x.isZero == Bits.isZero (f := Format.binary16) x.toBits &&
+  x.isFinite == Bits.isFinite (f := Format.binary16) x.toBits &&
+  x.isSubnormal == Bits.isSubnormal (f := Format.binary16) x.toBits &&
+  x.isNormal == (Bits.cls (f := Format.binary16) x.toBits == .normal) &&
+  x.sign == Bits.sign (f := Format.binary16) x.toBits &&
+  x.toRat? == Bits.toRat? (f := Format.binary16) x.toBits &&
+  x.neg.toBits == Spec.neg Format.binary16 x.toBits &&
+  x.abs.toBits == Spec.abs Format.binary16 x.toBits &&
+  y.cls == Bits.cls (f := Format.bfloat16) y.toBits &&
+  y.isNaN == Bits.isNaN (f := Format.bfloat16) y.toBits &&
+  y.isSNaN == Bits.isSNaN (f := Format.bfloat16) y.toBits &&
+  y.isQNaN == Bits.isQNaN (f := Format.bfloat16) y.toBits &&
+  y.isInf == Bits.isInf (f := Format.bfloat16) y.toBits &&
+  y.isZero == Bits.isZero (f := Format.bfloat16) y.toBits &&
+  y.isFinite == Bits.isFinite (f := Format.bfloat16) y.toBits &&
+  y.isSubnormal == Bits.isSubnormal (f := Format.bfloat16) y.toBits &&
+  y.isNormal == (Bits.cls (f := Format.bfloat16) y.toBits == .normal) &&
+  y.sign == Bits.sign (f := Format.bfloat16) y.toBits &&
+  y.toRat? == Bits.toRat? (f := Format.bfloat16) y.toBits &&
+  y.neg.toBits == Spec.neg Format.bfloat16 y.toBits &&
+  y.abs.toBits == Spec.abs Format.bfloat16 y.toBits
+
+def agree32 (x : F32) : Bool :=
+  x.cls == Bits.cls (f := Format.binary32) x.toBits &&
+  x.isQNaN == Bits.isQNaN (f := Format.binary32) x.toBits &&
+  x.isFinite == Bits.isFinite (f := Format.binary32) x.toBits &&
+  x.isNormal == (Bits.cls (f := Format.binary32) x.toBits == .normal) &&
+  x.sign == Bits.sign (f := Format.binary32) x.toBits &&
+  x.toRat? == Bits.toRat? (f := Format.binary32) x.toBits &&
+  x.neg.toBits == Spec.neg Format.binary32 x.toBits &&
+  x.abs.toBits == Spec.abs Format.binary32 x.toBits
+
+def agree64 (x : F64) : Bool :=
+  x.cls == Bits.cls (f := Format.binary64) x.toBits &&
+  x.isQNaN == Bits.isQNaN (f := Format.binary64) x.toBits &&
+  x.isFinite == Bits.isFinite (f := Format.binary64) x.toBits &&
+  x.isNormal == (Bits.cls (f := Format.binary64) x.toBits == .normal) &&
+  x.sign == Bits.sign (f := Format.binary64) x.toBits &&
+  x.toRat? == Bits.toRat? (f := Format.binary64) x.toBits &&
+  x.neg.toBits == Spec.neg Format.binary64 x.toBits &&
+  x.abs.toBits == Spec.abs Format.binary64 x.toBits
+
+#guard (List.range 65536).all fun i => agree16 ⟨i.toUInt16⟩ ⟨i.toUInt16⟩
+-- sign, every exponent, and fractions 0, 1, the quiet bit, the quiet bit + 1, all ones
+#guard (List.range 512).all fun e => [0, 1, 0x400000, 0x400001, 0x7fffff].all fun m =>
+  agree32 ⟨(e <<< 23 ||| m).toUInt32⟩
+#guard (List.range 4096).all fun e =>
+  [0, 1, 0x8000000000000, 0x8000000000001, 0xfffffffffffff].all fun m =>
+    agree64 ⟨(e <<< 52 ||| m).toUInt64⟩
 
 -- the equations
 example (x : F64) : x.isNaN = Bits.isNaN (f := Format.binary64) x.toBits := F64.isNaN_def x

@@ -3,6 +3,7 @@ import X86FloatTest.X87ArithHw
 import AArch64Float
 import AArch64Float.F128
 import X86FloatTest.F128DivSqrt
+import IEEEFloat.Types
 
 open IEEEFloat
 open X86FloatTest X86Float
@@ -469,6 +470,55 @@ def benchNativeNs (n : Nat) : IO Unit := do
     row "a64 f64 cvtzs64" i64 fun a _ _ => nsRead (AArch64Float.F64.cvtzs64 a)
     row "a64 f64 cvtzu64" i64 fun a _ _ => nsRead (AArch64Float.F64.cvtzu64 a)
 
+/-- Nanoseconds per call of `op` over `inputs` (`reps` passes), any operand type. -/
+@[specialize] def nsLoopV {α : Type} (reps : Nat) (inputs : Array α) (op : α → UInt64) :
+    IO (Float × UInt64) := do
+  let t0 ← IO.monoNanosNow
+  let mut acc : UInt64 := 0
+  for _ in [0:reps] do
+    for a in inputs do
+      acc := acc ^^^ op a
+  let t1 ← IO.monoNanosNow
+  return ((t1 - t0).toFloat / (reps * inputs.size).toFloat, acc)
+
+/-- `valuens`: nanoseconds per call of the architecture-neutral functions of
+the value types (`IEEEFloat.F64`/`F32`, compiled through their word-level
+`@[csimp]` hooks) against the x86 `BitVec` API's fast versions, on the
+same positive and negative finite operands, and the generic decoder
+(`Bits.isNaN`) for scale. -/
+def benchValueNs (n : Nat) : IO Unit := do
+  let reps := (n / 4096) ||| 1
+  let ob (b : Bool) : UInt64 := if b then 1 else 0
+  let optN (r : Option Rat) : UInt64 := match r with | some q => q.den.toUInt64 | none => 0x55
+  for neg in [false, true] do
+    let sg := if neg then "neg" else "pos"
+    let b64 := (nsInputs 64 neg 4096).map (·.1)
+    let b32 := (nsInputs 32 neg 4096).map (·.1)
+    let v64 := b64.map IEEEFloat.F64.ofBits
+    let v32 := b32.map IEEEFloat.F32.ofBits
+    let row {α : Type} (name : String) (xs : Array α) (op : α → UInt64) : IO Unit := do
+      let (t, ck) ← nsLoopV reps xs op
+      results.modify (·.push (s!"ns {name} {sg}", 1e9 / t))
+      IO.println s!"ns {name} {sg}: {t} ns/call (checksum {ck})"
+    -- the generic decoder, which the value types ran before their hooks
+    row "decoder f64 isNaN" b64 fun a => ob (IEEEFloat.Bits.isNaN (f := Format.binary64) a)
+    row "bv f64 isNaN" b64 fun a => ob (X86Float.F64.isNaN a)
+    row "value f64 isNaN" v64 fun a => ob a.isNaN
+    row "bv f64 cls" b64 fun a => clsN (X86Float.F64.cls a)
+    row "value f64 cls" v64 fun a => clsN a.cls
+    row "bv f64 isFinite" b64 fun a => ob (X86Float.F64.isFinite a)
+    row "value f64 isFinite" v64 fun a => ob a.isFinite
+    row "bv f64 neg" b64 fun a => nsRead (X86Float.F64.neg a)
+    row "value f64 neg" v64 fun a => a.neg.bits
+    row "bv f64 abs" b64 fun a => nsRead (X86Float.F64.abs a)
+    row "value f64 abs" v64 fun a => a.abs.bits
+    row "bv f64 toRat?" b64 fun a => optN (X86Float.F64.toRat? a)
+    row "value f64 toRat?" v64 fun a => optN a.toRat?
+    row "bv f32 isNaN" b32 fun a => ob (X86Float.F32.isNaN a)
+    row "value f32 isNaN" v32 fun a => ob a.isNaN
+    row "bv f32 neg" b32 fun a => nsRead (X86Float.F32.neg a)
+    row "value f32 neg" v32 fun a => a.neg.bits.toUInt64
+
 def main (args0 : List String) : IO UInt32 := do
   let (check, floor, args) := match args0 with
     | "--check" :: p :: rest => (some p, none, rest)
@@ -698,6 +748,8 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "integer x86 f32 ofInt32" n i32 fun a _ _ => u (Fast.F32.ofInt32 (v32 a))
   if only.isEmpty || only.contains "nativens" then
     benchNativeNs n
+  if only.isEmpty || only.contains "valuens" then
+    benchValueNs n
   if only.isEmpty || only.contains "direct" then
     benchR "direct U f64 add" n i64 fun a b _ => (Fast.addS B64 Fast.C64 rm a b).1
     benchR "direct BV f64 add" n i64 fun a b _ => (Fast.F64.addWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64

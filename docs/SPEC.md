@@ -48,7 +48,7 @@ Three relations are kept distinct throughout:
 
 ### Value types — `IEEEFloat/Types.lean`
 
-`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. No public operation takes them yet.
+`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. No public operation takes them yet. The module is imported directly (`import IEEEFloat.Types`), not by the `IEEEFloat` umbrella or the architecture libraries, whose `BitVec` functions (`X86Float.F64.isNaN`, …) have the same names.
 
 | Lean | Rule |
 |---|---|
@@ -56,9 +56,9 @@ Three relations are kept distinct throughout:
 | constants | There is no `OfNat`: a constant is `F64.ofBits 0x…#64` or `⟨0x…⟩`. |
 | `DecidableEq` | Bit equality, not IEEE equality: `+0 ≠ −0`, a NaN equals itself, and two NaNs are equal iff their sign and payload agree. |
 | `Hashable`, `Inhabited` | The hash of `bits`; the default is `+0`. |
-| `Repr` | Reads back: `F64.ofBits 0x3ff0000000000000#64`, the hex digits padded to the width. |
+| `Repr` | Reads back with no namespace open: `IEEEFloat.F64.ofBits 0x3ff0000000000000#64`, the hex digits padded to the width. |
 | `ToString` | The shortest round-trip decimal of a finite value (`toShortestDecimal`, §10, with no suffix), and `[-]inf`, `[-]qnan:0xP`, `[-]snan:0xP` for the others, as `toHexString` prints them. |
-| `cls`, `isNaN`, `isSNaN`, `isQNaN`, `isInf`, `isZero`, `isFinite`, `isSubnormal`, `isNormal`, `sign`, `toRat?`, `neg`, `abs` | The architecture-neutral functions, in each type's namespace so that dot notation finds them: the `Bits` definitions (and `Spec.neg`, `Spec.abs`) on `toBits`, each with its equation `…_def` or `toBits_neg`/`toBits_abs`, by `rfl`. `isNormal x` is `x.cls == .normal`. |
+| `cls`, `isNaN`, `isSNaN`, `isQNaN`, `isInf`, `isZero`, `isFinite`, `isSubnormal`, `isNormal`, `sign`, `toRat?`, `neg`, `abs` | The architecture-neutral functions, in each type's namespace so that dot notation finds them: the `Bits` definitions (and `Spec.neg`, `Spec.abs`) on `toBits`, each with its equation `…_def` or `toBits_neg`/`toBits_abs`, by `rfl`. `isNormal x` is `x.cls == .normal`. Compiled code runs `F64.Fast.*` (`@[csimp]`, `…_eq_fast`): the `UInt64` kernels of `IEEEFloat.Fast` (`isNaNU`, `clsU`, `toRatU`, …) on the field, and `neg`/`abs` as an `xor`/`and` of the sign bit. `scripts/audit.sh` checks that a downstream caller reaches no generic decoder (`ValueTypesCsimpCheck.lean`). |
 
 There are no arithmetic or order instances (`Add`, `Mul`, `LT`, `LE`, `Ord`), since those are operations of an architecture.
 

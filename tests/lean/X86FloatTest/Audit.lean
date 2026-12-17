@@ -1,6 +1,7 @@
 import Lean
 import X86FloatTest.AuditCore
 import IEEEFloat
+import IEEEFloat.Types
 import X86Float
 import AArch64Float
 
@@ -56,8 +57,8 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  let env ← importModules #[{ module := `IEEEFloat }, { module := `X86Float },
-    { module := `AArch64Float }] {} (loadExts := true)
+  let env ← importModules #[{ module := `IEEEFloat }, { module := `IEEEFloat.Types },
+    { module := `X86Float }, { module := `AArch64Float }] {} (loadExts := true)
   let mut bad := 0
   let mut nThms := 0
   let mut nDefs := 0
@@ -118,7 +119,8 @@ unsafe def main : IO UInt32 := do
       else if !(ci matches .thmInfo _) then
         if let some f := reaches env (fun c => isHostFloat c && !isCoreModel c) isCoreModel n then
           IO.println s!"FORBIDDEN host float {f} reachable from bridge definition {n}"; bad := bad + 1
-  for m in [`IEEEFloat.Core.LeanFloatSInt, `X86Float.LeanFloatSInt, `AArch64Float.LeanFloatSInt] do
+  for m in [`IEEEFloat.Core.LeanFloatSInt, `X86Float.LeanFloatSInt, `AArch64Float.LeanFloatSInt,
+      `IEEEFloat.Types] do
     if !seenMods.contains m then
       IO.println s!"audit did not load the declarations of {m}"; bad := bad + 1
   -- compiler substitutions (`X86FloatTest.AuditCore.csimpProblems`)
