@@ -6,6 +6,7 @@ module
 
 public import IEEEFloat.Literal.ConvertCorrect
 public import IEEEFloat.Literal.Bounded
+public import IEEEFloat.Literal.Tiny
 public import IEEEFloat.Theory.Representable
 public import IEEEFloat.Fast.Mul
 public import IEEEFloat.Fast.Div
@@ -14,7 +15,7 @@ public import IEEEFloat.C.Permitted
 
 open IEEEFloat
 
-@[expose] public section
+public section
 
 /-!
 # Literal conversion: the Clinger fast path
@@ -45,7 +46,9 @@ the `@[csimp]` to `ofDecimalImpl`), and `toBitsFast` is what it runs for
 (`IEEEFloat/Literal/Bounded.lean`) was compiled before this file, so
 `DLit.toBitsFast` and `parseToBitsFast` are its copies that finish a
 decimal with `ofDecimalFast`, and the `@[csimp]` lemmas at the end route
-code compiled after this file to them.
+code compiled after this file to them.  `DLit.toBitsBeforeFast` is the same
+for `DLit.toBitsBefore` (tininess before rounding), which the AArch64
+binary64 and binary32 parsers call.
 -/
 
 namespace IEEEFloat
@@ -163,35 +166,35 @@ theorem div_exactBits (hf : f.WF) (rm : RoundingMode) {x y : Rat} (hx : Represen
 /-! ## The fixed-width operations -/
 
 /-- `Fast.mulUP` at the reference policy, on encodings. -/
-@[inline] def mulBits (f : Format) (K : Fast.Consts) (rm : RoundingMode) (a b : Bits f) :
+@[inline] private def mulBits (f : Format) (K : Fast.Consts) (rm : RoundingMode) (a b : Bits f) :
     Bits f × Flags :=
   let r := Fast.mulUP C.refPolicy f K rm a.toNat.toUInt64 b.toNat.toUInt64
   (BitVec.ofNat f.width r.1.toNat, r.2)
 
 /-- `Fast.divUP` at the reference policy, on encodings. -/
-@[inline] def divBits (f : Format) (K : Fast.Consts) (rm : RoundingMode) (a b : Bits f) :
+@[inline] private def divBits (f : Format) (K : Fast.Consts) (rm : RoundingMode) (a b : Bits f) :
     Bits f × Flags :=
   let r := Fast.divUP C.refPolicy f K rm a.toNat.toUInt64 b.toNat.toUInt64
   (BitVec.ofNat f.width r.1.toNat, r.2)
 
 /-- `Fast.ofIntUP` at the reference policy, on encodings. -/
-@[inline] def ofIntBits (f : Format) (K : Fast.Consts) (rm : RoundingMode) (n : Int) :
+@[inline] private def ofIntBits (f : Format) (K : Fast.Consts) (rm : RoundingMode) (n : Int) :
     Bits f × Flags :=
   let r := Fast.ofIntUP C.refPolicy f K rm n
   (BitVec.ofNat f.width r.1.toNat, r.2)
 
-theorem mulBits_eq (hf : Fast.Good f) (rm : RoundingMode) (a b : Bits f) :
+private theorem mulBits_eq (hf : Fast.Good f) (rm : RoundingMode) (a b : Bits f) :
     mulBits f (Fast.Consts.of f) rm a b = Spec.mul C.refPolicy f rm a b :=
   (Fast.mulUP_eq C.refPolicy C.refNaN_lawful hf rm a b).trans (Ref.mul_eq _ _ _ a b)
 
-theorem divBits_eq (hf : Fast.Good f) (rm : RoundingMode) (a b : Bits f) :
+private theorem divBits_eq (hf : Fast.Good f) (rm : RoundingMode) (a b : Bits f) :
     divBits f (Fast.Consts.of f) rm a b = Spec.div C.refPolicy f rm a b := by
   refine (Fast.divUP_eq C.refPolicy C.refNaN_lawful hf rm a b).trans (Ref.div_eq _ _ _ ?_ a b)
   intro a b h
   simp only [C.refPolicy, C.refNaN] at h
   cases ha : a.isNaN <;> cases hb : b.isNaN <;> simp_all
 
-theorem ofIntBits_eq (hf : Fast.Good f) (rm : RoundingMode) (n : Int) :
+private theorem ofIntBits_eq (hf : Fast.Good f) (rm : RoundingMode) (n : Int) :
     ofIntBits f (Fast.Consts.of f) rm n = Spec.ofInt C.refPolicy f rm n :=
   (Fast.ofIntUP_eq C.refPolicy hf rm n).trans (Ref.ofInt_eq _ _ _ n)
 
@@ -203,13 +206,17 @@ def consts64 : Fast.Consts := Fast.Consts.of Format.binary64
 /-- The kernel constants of binary32 (computed once). -/
 def consts32 : Fast.Consts := Fast.Consts.of Format.binary32
 
-/-- Encodings of `10^k`, `k ≤ 22`, in binary64 (computed once). -/
+/-- Encodings of `10^k`, `k ≤ 22`, in binary64 (computed once, in integer
+arithmetic: `10^k` is exact). -/
 def pow10Tab64 : Array (Bits Format.binary64) :=
-  Array.ofFn (n := 23) fun k => exactBits Format.binary64 ((10 ^ k.val : Nat) : Rat)
+  Array.ofFn (n := 23) fun k =>
+    (ofIntBits Format.binary64 consts64 .nearestEven ((10 ^ k.val : Nat) : Int)).1
 
-/-- Encodings of `10^k`, `k ≤ 10`, in binary32 (computed once). -/
+/-- Encodings of `10^k`, `k ≤ 10`, in binary32 (computed once, in integer
+arithmetic). -/
 def pow10Tab32 : Array (Bits Format.binary32) :=
-  Array.ofFn (n := 11) fun k => exactBits Format.binary32 ((10 ^ k.val : Nat) : Rat)
+  Array.ofFn (n := 11) fun k =>
+    (ofIntBits Format.binary32 consts32 .nearestEven ((10 ^ k.val : Nat) : Int)).1
 
 theorem size_pow10Tab64 : pow10Tab64.size = 23 := Array.size_ofFn
 theorem size_pow10Tab32 : pow10Tab32.size = 11 := Array.size_ofFn
@@ -275,6 +282,8 @@ theorem clinger64_eq (rm : RoundingMode) {m : Nat} {e : Int} {r : BitVec 64 × F
     have hb : pow10Tab64[e.natAbs]'(by rw [size_pow10Tab64]; exact he) =
         exactBits Format.binary64 ((10 ^ e.natAbs : Nat) : Rat) := by
       simp only [pow10Tab64, Array.getElem_ofFn]
+      rw [show consts64 = Fast.Consts.of Format.binary64 from rfl, ofIntBits_eq Fast.good_binary64]
+      exact ofInt_exactBits _ (Nat.pow_pos (by decide))
     rw [ha, hb, show consts64 = Fast.Consts.of Format.binary64 from rfl, mulBits_eq Fast.good_binary64,
       divBits_eq Fast.good_binary64]
     have h5 : 5 ^ e.natAbs ≤ 2 ^ 53 :=
@@ -297,6 +306,8 @@ theorem clinger32_eq (rm : RoundingMode) {m : Nat} {e : Int} {r : BitVec 32 × F
     have hb : pow10Tab32[e.natAbs]'(by rw [size_pow10Tab32]; exact he) =
         exactBits Format.binary32 ((10 ^ e.natAbs : Nat) : Rat) := by
       simp only [pow10Tab32, Array.getElem_ofFn]
+      rw [show consts32 = Fast.Consts.of Format.binary32 from rfl, ofIntBits_eq Fast.good_binary32]
+      exact ofInt_exactBits _ (Nat.pow_pos (by decide))
     rw [ha, hb, show consts32 = Fast.Consts.of Format.binary32 from rfl, mulBits_eq Fast.good_binary32,
       divBits_eq Fast.good_binary32]
     have h5 : 5 ^ e.natAbs ≤ 2 ^ 24 :=
@@ -374,6 +385,20 @@ theorem DLit.toBitsFast_eq (f : Format) (rm : RoundingMode) (l : DLit) :
 
 @[csimp] theorem DLit.toBits_eq_toBitsFast : @DLit.toBits = @DLit.toBitsFast := by
   funext f rm l; exact (DLit.toBitsFast_eq f rm l).symm
+
+/-- `DLit.toBitsBefore` (tininess before rounding) finishing a decimal with
+the Clinger fast path.  Not a `@[csimp]` target: the binary128 callers of
+`DLit.toBitsBefore` keep the integer-only path that has no fast path at that
+format. -/
+def DLit.toBitsBeforeFast (f : Format) (rm : RoundingMode) (l : DLit) : Bits f × Flags :=
+  let r := DLit.toBitsFast f rm l
+  (r.1, { r.2 with underflow :=
+    r.2.precision && !r.2.overflow &&
+      (r.2.underflow || ((decide (Bits.bexp r.1 ≤ 1) || !decide f.WF) && DLit.tinyBefore f l)) })
+
+theorem DLit.toBitsBeforeFast_eq (f : Format) (rm : RoundingMode) (l : DLit) :
+    DLit.toBitsBeforeFast f rm l = DLit.toBitsBefore f rm l := by
+  unfold DLit.toBitsBeforeFast DLit.toBitsBefore; rw [DLit.toBitsFast_eq]
 
 /-- `Literal.parseToBits` with bounded work and the Clinger fast path. -/
 def parseToBitsFast (f : Format) (rm : RoundingMode) (s : String) :

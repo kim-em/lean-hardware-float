@@ -1498,12 +1498,19 @@ through proved `@[csimp]` lemmas.
 `ofSignedLiteral?`) are the x86 entry points of §9 with tininess detected
 before rounding, as for the A64 arithmetic:
 `roundBitsWith (aarch64Policy .default).tininess f rm` of the exact value
-of a constant of their own type, `ParseError.wrongType` for any other.
-Conversion is exact, so the result bits and every flag but underflow equal
-the x86 ones; underflow can also be raised for an inexact result of
-magnitude `2^emin` whose exact value is below it (`roundBitsWith_eq`).
-Translation-time conversion reads no FPCR. Compiled code runs
-`LitConv.DLit.toBitsBefore` (`IEEEFloat/Literal/Tiny.lean`). The printers'
+of a constant of their own type, `ParseError.wrongType` for any other. The
+result is rounded, not exact (`1.1f` raises inexact). Its bits and every
+flag but underflow equal those of the x86 parser at the same width
+(`X86Float.F64.ofCLiteral?` for binary64, `X86Float.F32.ofCLiteral?` for
+binary32); underflow can also be raised for an inexact result of magnitude
+`2^emin` whose exact value is below it (`roundBitsWith_eq`).
+Translation-time conversion reads no FPCR. Both widths are one parser at
+the width's format and C type. Compiled code runs
+`LitConv.DLit.toBitsBeforeFast` (`IEEEFloat/Literal/Clinger.lean`): the
+Clinger fast path of §9 where it applies, the bounded exact conversion
+otherwise, then the underflow flag recomputed before rounding
+(`DLit.toBitsBeforeFast_eq`, `DLit.toBitsBefore_eq`); `scripts/audit.sh`
+checks that the compiled parsers reach `ofDecimalFast`. The printers'
 round trips, minimality and closeness through these parsers are stated as
 for x86 (`F64.ofSignedLiteral?_toShortestDecimal`,
 `F64.sigDigits_toShortestDecimal_le`, …), through

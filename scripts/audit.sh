@@ -14,7 +14,8 @@
 #     no bridge definition reaches a host float operation;
 #  3. the literal routing check (tests/lean/X86FloatTest/LiteralCsimpCheck.lean):
 #     literal conversion is compiled through the Clinger fast path, and the
-#     compiled x86 string parsers call it.
+#     compiled x86 and A64 string parsers call it (a parser that bypasses it,
+#     tests/lean/X86FloatTest/LiteralRouteFixture.lean, must be reported).
 #     The compiled AArch64 C-view check (tests/lean/X86FloatTest/A64CsimpCheck.lean):
 #     every C-view wrapper over the A64 API is compiled through the
 #     reference implementation's `@[csimp]` hooks, the C view's own hooks
@@ -124,7 +125,7 @@ lake env lean --run tests/lean/X86FloatTest/AuditCsimpCheck.lean || status=1
 # check reports the leaks of its negative fixtures
 lake build X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheckFixture \
   X86FloatTest.NativeBoundaryFixture X86FloatTest.NativeNarrowX86 X86FloatTest.NativeNarrowA64 \
-  X86FloatTest.DegenGuard X86FloatTest.DegenGuardFixture >/dev/null
+  X86FloatTest.DegenGuard X86FloatTest.DegenGuardFixture X86FloatTest.LiteralRouteFixture >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean || status=1
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean fixture || status=1
 # literal conversion is compiled through the Clinger fast path

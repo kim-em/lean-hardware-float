@@ -13,11 +13,13 @@ Run by `scripts/audit.sh`.  Compiled code after `import X86Float` runs
 targets `ofDecimalFast`, `toBitsFast`) and `ofHex` as `ofHexImpl`; the core
 digit-form conversion and string-to-bits entry (`LitConv.DLit.toBits`,
 `Literal.parseToBits`) through the copies compiled after that hook.  And the
-compiled code of the x86 string parsers actually calls `ofDecimalFast` and
-never the core `ofDecimalImpl` except through it: a `@[csimp]` lemma does not
+compiled code of the x86 and A64 string parsers actually calls
+`ofDecimalFast` and never the core `ofDecimalImpl` except through it: a `@[csimp]` lemma does not
 change code compiled before it, so a parser that called a core function
 compiled with `ofDecimalImpl` would pass the routing check and still be slow
-(found by walking the IR call graph).
+(found by walking the IR call graph).  The fixture
+`X86FloatTest/LiteralRouteFixture.lean`, which converts with
+`DLit.toBitsBefore`, must be reported.
 
 The x87 shortest printer `X87.toShortestDecimal` is compiled as
 `X87.toShortestDecimalImpl`, whose code calls the natural-number search
@@ -28,7 +30,8 @@ callees, so a fallback to `shortestCore` (or the rational `searchK` and
 binary128 printer `AArch64Float.F128.toShortestDecimal`, and
 the binary128 literal entry points and the A64 binary64 and binary32 ones
 (`AArch64Float.F64`/`F32.ofCLiteralWith?`, `ofSignedLiteral?`) are routed to their bounded forms
-(`…Impl?`, through `LitConv.DLit.toBitsBefore`), whose compiled code reaches
+(`…Impl?`, through `LitConv.DLit.toBitsBefore` for binary128 and
+`DLit.toBitsBeforeFast` for the A64 binary64 and binary32 ones), whose compiled code reaches
 no `Rat` function and no rational rounding.  The degenerate-format workers of
 the core conversions are left out only under the guard that
 `X86FloatTest/DegenGuard.lean` finds on the IR; the fixtures of
@@ -64,6 +67,29 @@ def ratWalk (env : Environment) (root : Name) : Bool × Array Name := Id.run do
     | none => if n == root then found := false
   return (found, rats)
 
+/-- Walk the compiled call graph from `root`, stopping at `ofDecimalFast`:
+whether `root` has IR, whether `ofDecimalFast` is reached, and whether the
+exact `ofDecimalImpl` is reached other than through it. -/
+def clingerWalk (env : Environment) (root : Name) : Bool × Bool × Bool := Id.run do
+  let fast := `IEEEFloat.LitConv.ofDecimalFast
+  let slow := `IEEEFloat.LitConv.ofDecimalImpl
+  let mut seen : NameSet := {}
+  let mut todo := [root]
+  let mut reachesFast := false
+  let mut reachesSlow := false
+  let mut found := true
+  while !todo.isEmpty do
+    let n := todo.head!
+    todo := todo.tail!
+    if seen.contains n then continue
+    seen := seen.insert n
+    if fast.isPrefixOf n then reachesFast := true; continue
+    if slow.isPrefixOf n then reachesSlow := true; continue
+    match IR.findEnvDecl env n with
+    | some d => todo := (IR.collectUsedDecls env [d]).toList.filter (· != n) ++ todo
+    | none => if n == root then found := false
+  return (found, reachesFast, reachesSlow)
+
 unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
@@ -93,34 +119,26 @@ unsafe def main : IO UInt32 := do
   -- (function bodies are in the private part of the imported modules)
   enableInitializersExecution
   let envIR ← importModules #[{ module := `X86Float }, { module := `AArch64Float },
-    { module := `X86FloatTest.DegenGuardFixture }] {}
+    { module := `X86FloatTest.DegenGuardFixture }, { module := `X86FloatTest.LiteralRouteFixture }] {}
     (loadExts := true) (level := .private)
-  let fast := `IEEEFloat.LitConv.ofDecimalFast
-  let slow := `IEEEFloat.ofDecimalImpl
   let mut irBad := 0
   let parsers := [`X86Float.ofCLiteralWithImpl, `X86Float.F64.ofCLiteralWithImpl?,
     `X86Float.F64.ofSignedLiteralImpl?, `X86Float.F32.ofCLiteralWithImpl?,
-    `X86Float.F32.ofSignedLiteralImpl?, `IEEEFloat.LitConv.parseToBitsFast]
+    `X86Float.F32.ofSignedLiteralImpl?, `IEEEFloat.LitConv.parseToBitsFast,
+    `AArch64Float.F64.ofCLiteralWithImpl?, `AArch64Float.F64.ofSignedLiteralImpl?,
+    `AArch64Float.F32.ofCLiteralWithImpl?, `AArch64Float.F32.ofSignedLiteralImpl?]
   for root in parsers do
-    let mut seen : NameSet := {}
-    let mut todo := [root]
-    let mut reachesFast := false
-    let mut reachesSlow := false
-    let mut missing := false
-    while !todo.isEmpty do
-      let n := todo.head!
-      todo := todo.tail!
-      if seen.contains n then continue
-      seen := seen.insert n
-      if fast.isPrefixOf n then reachesFast := true; continue
-      if slow.isPrefixOf n then reachesSlow := true; continue
-      match IR.findEnvDecl envIR n with
-      | some d => todo := (IR.collectUsedDecls envIR [d]).toList.filter (· != n) ++ todo
-      | none => if n == root then missing := true
-    if missing || !reachesFast || reachesSlow then
+    let (found, reachesFast, reachesSlow) := clingerWalk envIR root
+    if !found || !reachesFast || reachesSlow then
       irBad := irBad + 1
-      IO.println s!"compiled {root}: IR found {!missing}, calls ofDecimalFast {reachesFast}, calls ofDecimalImpl directly {reachesSlow}"
-  IO.println s!"x86 string parsers compiled through ofDecimalFast: {parsers.length - irBad} of {parsers.length}"
+      IO.println s!"compiled {root}: IR found {found}, calls ofDecimalFast {reachesFast}, calls ofDecimalImpl directly {reachesSlow}"
+  -- bite test: a parser converting with `DLit.toBitsBefore` (compiled before
+  -- the Clinger hook) must be reported
+  let (bf, bFast, bSlow) := clingerWalk envIR `X86FloatTest.LiteralRouteFixture.slowBefore
+  let routeBite := !bf || bFast || !bSlow
+  if routeBite then
+    IO.println s!"bite: the fixture slowBefore is not reported (IR found {bf}, calls ofDecimalFast {bFast}, calls ofDecimalImpl directly {bSlow})"
+  IO.println s!"x86 and A64 string parsers compiled through ofDecimalFast: {parsers.length - irBad} of {parsers.length}, 1 bite test, {if routeBite then 1 else 0} failed"
   -- the x87 and binary128 shortest printers: shortestCoreFast, never
   -- shortestCore, also not below shortestCoreFast
   let mut prBad := 0
@@ -177,4 +195,4 @@ unsafe def main : IO UInt32 := do
       bite := bite + 1
       IO.println s!"bite: the fixture {fx} is not reported (IR found {found})"
   IO.println s!"literal rational walk: 2 bite tests, {bite} failed"
-  return if csBad == 0 && irBad == 0 && prBad == 0 && ratBad == 0 && bite == 0 then 0 else 1
+  return if csBad == 0 && irBad == 0 && !routeBite && prBad == 0 && ratBad == 0 && bite == 0 then 0 else 1

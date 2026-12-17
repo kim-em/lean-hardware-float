@@ -5,12 +5,12 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import AArch64Float.API
-public import IEEEFloat.Literal.Tiny
+public import IEEEFloat.Literal.Clinger
 public import IEEEFloat.Literal.Bridge
 
 open IEEEFloat
 
-@[expose] public section
+public section
 
 /-!
 # C floating constants on AArch64: `double` and `float`
@@ -26,16 +26,21 @@ open IEEEFloat
   sign, and negate the rounded result (C's unary minus).
 
 The rounding is `roundBitsWith (aarch64Policy .default).tininess`: tininess
-is detected before rounding, as by the A64 arithmetic.  Conversion of a
-constant is exact, so the value and every other flag are those of
-`X86Float.F64.ofCLiteral?` (`roundBitsWith_eq`); only the underflow flag of
-an inexact result that rounds up to the smallest normal magnitude from just
-below can differ.  Translation-time conversion reads no FPCR: there is no
-flushing and no default NaN.
+is detected before rounding, as by the A64 arithmetic.  The result is rounded
+(an inexact constant such as `1.1f` raises the inexact flag), and its bits
+and every flag but underflow are those of the x86 parser at the same width,
+`X86Float.F64.ofCLiteral?` or `X86Float.F32.ofCLiteral?` (`roundBitsWith_eq`).
+Underflow can differ only for an inexact result that rounds up to the
+smallest normal magnitude from just below.  Translation-time conversion
+reads no FPCR: there is no flushing and no default NaN.
 
-Compiled code parses with `parseCFloatDs` (the significand kept as digits)
-and converts with the bounded `IEEEFloat.LitConv.DLit.toBitsBefore` of
-`IEEEFloat/Literal/Tiny.lean` (through the `@[csimp]` lemmas below).
+Both widths share one parser and one bounded implementation, at the format
+and the C type of the width.  Compiled code parses with `parseCFloatDs` (the
+significand kept as digits) and converts with
+`IEEEFloat.LitConv.DLit.toBitsBeforeFast` (`IEEEFloat/Literal/Clinger.lean`):
+the Clinger fast path where it applies, the bounded exact conversion
+otherwise, with the underflow flag recomputed before rounding (through the
+`@[csimp]` lemmas below).
 
 The round-trip, minimality and closeness theorems of the printers through
 these parsers are those of `X86Float/Literal/Bridge.lean`, from the generic
@@ -44,59 +49,87 @@ ones of `IEEEFloat/Literal/Bridge.lean`.
 
 namespace AArch64Float
 
-namespace F64
+/-! ## The parsers at any format -/
 
-/-- Parse a `double` constant (no suffix) and round it in mode `rm`. -/
-def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 64 × Flags) := do
+/-- Parse a constant of C type `ty` and round it to `f` in mode `rm`, with
+tininess before rounding. -/
+private def litSpec (f : Format) (ty : CType) (rm : RoundingMode) (s : String) :
+    Except ParseError (Bits f × Flags) := do
   let l ← parseCFloat s
-  if l.type = .double then pure (roundBitsWith (aarch64Policy .default).tininess fmt rm l.value)
-  else throw (.wrongType .double l.type)
+  if l.type = ty then pure (roundBitsWith (aarch64Policy .default).tininess f rm l.value)
+  else throw (.wrongType ty l.type)
 
-/-- `ofCLiteralWith?` with bounded work. -/
-def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 64 × Flags) := do
+/-- `litSpec` with bounded work and the Clinger fast path. -/
+private def litImpl (f : Format) (ty : CType) (rm : RoundingMode) (s : String) :
+    Except ParseError (Bits f × Flags) := do
   let l ← parseCFloatDs s
-  if l.type = .double then pure (IEEEFloat.LitConv.DLit.toBitsBefore fmt rm l)
-  else throw (.wrongType .double l.type)
+  if l.type = ty then pure (IEEEFloat.LitConv.DLit.toBitsBeforeFast f rm l)
+  else throw (.wrongType ty l.type)
 
-@[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
-  funext rm s
-  unfold ofCLiteralWith? ofCLiteralWithImpl?
+private theorem litSpec_eq_impl (f : Format) (ty : CType) (rm : RoundingMode) (s : String) :
+    litSpec f ty rm s = litImpl f ty rm s := by
+  unfold litSpec litImpl
   rw [parseCFloat_eq_ds]
   cases parseCFloatDs s with
   | error e => rfl
   | ok l =>
-    simp only [IEEEFloat.LitConv.DLit.toBitsBefore_eq]
+    simp only [IEEEFloat.LitConv.DLit.toBitsBeforeFast_eq, IEEEFloat.LitConv.DLit.toBitsBefore_eq]
     rfl
 
-@[inherit_doc ofCLiteralWith?]
-def ofCLiteral? (s : String) : Except ParseError (BitVec 64 × Flags) := ofCLiteralWith? .nearestEven s
-
-/-- An optionally signed `double` constant; a `-` negates the rounded result. -/
-def ofSignedLiteral? (s : String) : Except ParseError (BitVec 64 × Flags) := do
+/-- An optionally signed constant of C type `ty`, rounded to `f` to nearest
+even; a `-` negates the rounded result. -/
+private def signedSpec (f : Format) (ty : CType) (s : String) : Except ParseError (Bits f × Flags) := do
   let (neg, l) ← parseSigned s
-  if l.type = .double then
-    let r := roundBitsWith (aarch64Policy .default).tininess fmt .nearestEven l.value
-    pure (if neg then IEEEFloat.Spec.neg fmt r.1 else r.1, r.2)
-  else throw (.wrongType .double l.type)
+  if l.type = ty then
+    let r := roundBitsWith (aarch64Policy .default).tininess f .nearestEven l.value
+    pure (if neg then IEEEFloat.Spec.neg f r.1 else r.1, r.2)
+  else throw (.wrongType ty l.type)
 
-/-- `ofSignedLiteral?` with bounded work. -/
-def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 64 × Flags) := do
+/-- `signedSpec` with bounded work and the Clinger fast path. -/
+private def signedImpl (f : Format) (ty : CType) (s : String) : Except ParseError (Bits f × Flags) := do
   let (neg, l) ← parseSignedDs s
-  if l.type = .double then
-    let r := IEEEFloat.LitConv.DLit.toBitsBefore fmt .nearestEven l
-    pure (if neg then IEEEFloat.Spec.neg fmt r.1 else r.1, r.2)
-  else throw (.wrongType .double l.type)
+  if l.type = ty then
+    let r := IEEEFloat.LitConv.DLit.toBitsBeforeFast f .nearestEven l
+    pure (if neg then IEEEFloat.Spec.neg f r.1 else r.1, r.2)
+  else throw (.wrongType ty l.type)
 
-@[csimp] theorem ofSignedLiteral?_eq_impl : @ofSignedLiteral? = @ofSignedLiteralImpl? := by
-  funext s
-  unfold ofSignedLiteral? ofSignedLiteralImpl?
+private theorem signedSpec_eq_impl (f : Format) (ty : CType) (s : String) :
+    signedSpec f ty s = signedImpl f ty s := by
+  unfold signedSpec signedImpl
   rw [parseSigned_eq_ds]
   cases parseSignedDs s with
   | error e => rfl
   | ok x =>
     obtain ⟨neg, l⟩ := x
-    simp only [IEEEFloat.LitConv.DLit.toBitsBefore_eq]
+    simp only [IEEEFloat.LitConv.DLit.toBitsBeforeFast_eq, IEEEFloat.LitConv.DLit.toBitsBefore_eq]
     rfl
+
+namespace F64
+
+/-- Parse a `double` constant (no suffix) and round it in mode `rm`. -/
+def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 64 × Flags) :=
+  litSpec fmt .double rm s
+
+/-- `ofCLiteralWith?` with bounded work and the Clinger fast path. -/
+def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 64 × Flags) :=
+  litImpl fmt .double rm s
+
+@[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
+  funext rm s; exact litSpec_eq_impl fmt .double rm s
+
+@[inherit_doc ofCLiteralWith?]
+def ofCLiteral? (s : String) : Except ParseError (BitVec 64 × Flags) := ofCLiteralWith? .nearestEven s
+
+/-- An optionally signed `double` constant; a `-` negates the rounded result. -/
+def ofSignedLiteral? (s : String) : Except ParseError (BitVec 64 × Flags) :=
+  signedSpec fmt .double s
+
+/-- `ofSignedLiteral?` with bounded work and the Clinger fast path. -/
+def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 64 × Flags) :=
+  signedImpl fmt .double s
+
+@[csimp] theorem ofSignedLiteral?_eq_impl : @ofSignedLiteral? = @ofSignedLiteralImpl? := by
+  funext s; exact signedSpec_eq_impl fmt .double s
 
 end F64
 
@@ -104,56 +137,29 @@ namespace F32
 
 /-- Parse a `float` constant (`f`/`F` suffix) and round its exact value
 directly to binary32 in mode `rm`. -/
-def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 32 × Flags) := do
-  let l ← parseCFloat s
-  if l.type = .float then pure (roundBitsWith (aarch64Policy .default).tininess fmt rm l.value)
-  else throw (.wrongType .float l.type)
+def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 32 × Flags) :=
+  litSpec fmt .float rm s
 
-/-- `ofCLiteralWith?` with bounded work. -/
-def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 32 × Flags) := do
-  let l ← parseCFloatDs s
-  if l.type = .float then pure (IEEEFloat.LitConv.DLit.toBitsBefore fmt rm l)
-  else throw (.wrongType .float l.type)
+/-- `ofCLiteralWith?` with bounded work and the Clinger fast path. -/
+def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 32 × Flags) :=
+  litImpl fmt .float rm s
 
 @[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
-  funext rm s
-  unfold ofCLiteralWith? ofCLiteralWithImpl?
-  rw [parseCFloat_eq_ds]
-  cases parseCFloatDs s with
-  | error e => rfl
-  | ok l =>
-    simp only [IEEEFloat.LitConv.DLit.toBitsBefore_eq]
-    rfl
+  funext rm s; exact litSpec_eq_impl fmt .float rm s
 
 @[inherit_doc ofCLiteralWith?]
 def ofCLiteral? (s : String) : Except ParseError (BitVec 32 × Flags) := ofCLiteralWith? .nearestEven s
 
 /-- An optionally signed `float` constant; a `-` negates the rounded result. -/
-def ofSignedLiteral? (s : String) : Except ParseError (BitVec 32 × Flags) := do
-  let (neg, l) ← parseSigned s
-  if l.type = .float then
-    let r := roundBitsWith (aarch64Policy .default).tininess fmt .nearestEven l.value
-    pure (if neg then IEEEFloat.Spec.neg fmt r.1 else r.1, r.2)
-  else throw (.wrongType .float l.type)
+def ofSignedLiteral? (s : String) : Except ParseError (BitVec 32 × Flags) :=
+  signedSpec fmt .float s
 
-/-- `ofSignedLiteral?` with bounded work. -/
-def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 32 × Flags) := do
-  let (neg, l) ← parseSignedDs s
-  if l.type = .float then
-    let r := IEEEFloat.LitConv.DLit.toBitsBefore fmt .nearestEven l
-    pure (if neg then IEEEFloat.Spec.neg fmt r.1 else r.1, r.2)
-  else throw (.wrongType .float l.type)
+/-- `ofSignedLiteral?` with bounded work and the Clinger fast path. -/
+def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 32 × Flags) :=
+  signedImpl fmt .float s
 
 @[csimp] theorem ofSignedLiteral?_eq_impl : @ofSignedLiteral? = @ofSignedLiteralImpl? := by
-  funext s
-  unfold ofSignedLiteral? ofSignedLiteralImpl?
-  rw [parseSigned_eq_ds]
-  cases parseSignedDs s with
-  | error e => rfl
-  | ok x =>
-    obtain ⟨neg, l⟩ := x
-    simp only [IEEEFloat.LitConv.DLit.toBitsBefore_eq]
-    rfl
+  funext s; exact signedSpec_eq_impl fmt .float s
 
 end F32
 
@@ -165,14 +171,8 @@ open IEEEFloat.Literal
 `signedLiteral` (it differs only in the underflow flag, detected before
 rounding). -/
 private theorem ok_iff_signedLiteral (f : Format) (ty : CType) (s : String) (b : Bits f) :
-    (∃ fl, (do
-        let (neg, l) ← parseSigned s
-        if l.type = ty then
-          let r := roundBitsWith (aarch64Policy .default).tininess f .nearestEven l.value
-          pure (if neg then IEEEFloat.Spec.neg f r.1 else r.1, r.2)
-        else throw (.wrongType ty l.type) : Except ParseError (Bits f × Flags)) = .ok (b, fl)) ↔
-      ∃ fl, Bridge.signedLiteral f ty s = .ok (b, fl) := by
-  unfold Bridge.signedLiteral
+    (∃ fl, signedSpec f ty s = .ok (b, fl)) ↔ ∃ fl, Bridge.signedLiteral f ty s = .ok (b, fl) := by
+  unfold signedSpec Bridge.signedLiteral
   cases parseSigned s with
   | error e => simp [bind, Except.bind]
   | ok p =>
