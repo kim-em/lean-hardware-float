@@ -142,7 +142,7 @@ jobs:
           restore-keys: |
             site-${{ hashFiles('site/lean-toolchain', 'site/lake-manifest.json') }}-
       - name: Build the page (elaborates its Lean blocks and #guards) and render it
-        run: lake "+$(cat site/lean-toolchain)" -d site exe demo-site --output _out && test -s _out/html-single/index.html
+        run: lake -d site exe demo-site --output _out && test -s _out/html-single/index.html
 
   # PLAN.md, Testing 8: lean-verified-asm's end-to-end theorems, at the
   # commit in tests/consumers/pins.txt, re-checked against this commit of
