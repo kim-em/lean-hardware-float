@@ -7,7 +7,7 @@ module
 public import IEEEFloat.Ref.Basic
 public import IEEEFloat.Ref.Round
 public import IEEEFloat.Ref.Generic
-public import X86Float.Spec.Round
+public import IEEEFloat.Spec.Round
 public import X86Float.Spec.Ops
 
 open IEEEFloat

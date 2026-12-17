@@ -109,7 +109,7 @@ theorem x87Policy_nan_lawful : x87Policy.nan.Lawful where
   nan1_none a ha := propagate_none_of (by simpa using ha)
   nan2_none a b ha hb := propagate_none_of (by simp [ha, hb])
   nan3_none x y z hx hy hz := propagate_none_of (by simp [hx, hy, hz])
-  defaultNaN_isNaN _ hf := Bits.defaultNaN_isNaN hf
+  defaultNaN_isNaN _ hf := NaN.default_isNaN hf
 
 /-- `x87Policy` rounds and flushes as the reference does. -/
 theorem x87Policy_sameRounding : x87Policy.SameRounding IEEEFloat.C.refPolicy :=

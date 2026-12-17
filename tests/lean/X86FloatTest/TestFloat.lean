@@ -91,9 +91,9 @@ def Func.key (fn : Func) : String :=
 
 def bits (f : Format) (x : Nat) : Bits f := BitVec.ofNat _ x
 
-def outF {f : Format} (r : Bits f × Flags) : Ours := ⟨some r.1.toNat, (X86Float.Flags.toNat r.2)⟩
+def outF {f : Format} (r : Bits f × Flags) : Ours := ⟨some r.1.toNat, (IEEEFloat.Flags.toNat r.2)⟩
 
-def outB (r : Bool × Flags) : Ours := ⟨some (if r.1 then 1 else 0), (X86Float.Flags.toNat r.2)⟩
+def outB (r : Bool × Flags) : Ours := ⟨some (if r.1 then 1 else 0), (IEEEFloat.Flags.toNat r.2)⟩
 
 def signedOf (w x : Nat) : Int := if x < 2 ^ (w - 1) then x else (x : Int) - 2 ^ w
 

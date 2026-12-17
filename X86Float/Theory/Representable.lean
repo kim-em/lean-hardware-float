@@ -8,7 +8,7 @@ public import IEEEFloat.Theory.Representable
 public import IEEEFloat.Theory.Grid
 public import X86Float.Ref.Correct
 public import IEEEFloat.Spec.Bijection
-public import X86Float.Spec.Value
+public import IEEEFloat.Spec.Value
 public import X86Float.Theory.ClassTables
 
 open IEEEFloat

@@ -1,8 +1,7 @@
 module
 
 public import IEEEFloat.Format
-public import X86Float.Spec.Value
-public import X86Float.Spec.Round
+public import IEEEFloat.Spec.Round
 public import X86Float.Spec.NaN
 public import X86Float.Spec.Ops
 public import IEEEFloat.Spec.Bijection

@@ -10,7 +10,7 @@ public import IEEEFloat.Fast.Round
 public import X86Float.Ref.Correct
 public import IEEEFloat.Fast.Log2
 public import IEEEFloat.Spec.Bijection
-public import X86Float.Spec.Value
+public import IEEEFloat.Spec.Value
 public import X86Float.Spec.NaN
 
 open IEEEFloat

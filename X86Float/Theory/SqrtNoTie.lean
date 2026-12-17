@@ -7,7 +7,7 @@ module
 public import IEEEFloat.Theory.SqrtNoTie
 public import X86Float.Ref.Correct
 public import IEEEFloat.Spec.Bijection
-public import X86Float.Spec.Value
+public import IEEEFloat.Spec.Value
 
 open IEEEFloat
 

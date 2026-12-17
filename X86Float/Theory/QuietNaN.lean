@@ -66,8 +66,8 @@ theorem isQNaN_of_isSNaN {a : Bits f} (hn : a.isNaN = true) (hs : a.isSNaN = fal
 theorem isSNaN_of_isQNaN {a : Bits f} (h : a.isQNaN = true) : a.isSNaN = false := by
   rw [isQNaN_eq] at h; cases hs : a.isSNaN <;> simp_all
 
-theorem isSNaN_defaultNaN (hf : f.WF) : (defaultNaN f).isSNaN = false :=
-  isSNaN_of_isQNaN (defaultNaN_spec hf).1
+theorem _root_.X86Float.NaN.isSNaN_default (hf : f.WF) : (NaN.default f).isSNaN = false :=
+  isSNaN_of_isQNaN (NaN.default_spec hf).1
 
 /-- Encoding a valid value that is not a NaN gives no signalling NaN. -/
 theorem isSNaN_encode {v : Value f} (hv : v.Valid) (hn : v.isNaN = false) :
@@ -124,7 +124,7 @@ theorem sqrtPos_isSNaN (hf : f.WF) (rm : RoundingMode) (q : Rat) :
   roundBits_isSNaN hf rm _
 
 theorem invalid_isSNaN (hf : f.WF) : (NaN.invalid f).1.isSNaN = false :=
-  Bits.isSNaN_defaultNaN hf
+  NaN.isSNaN_default hf
 
 theorem _root_.X86Float.NaN.quiet_isSNaN (hf : f.WF) {a : Bits f} (ha : a.isNaN = true) :
     (NaN.quiet a).isSNaN = false :=

@@ -8,11 +8,11 @@ public import IEEEFloat.Theory.DoubleRounding
 public import IEEEFloat.Theory.Characterisation
 public import X86Float.Theory.Representable
 public import IEEEFloat.Theory.RoundBasic
-public import X86Float.Spec.Round
+public import IEEEFloat.Spec.Round
 public import X86Float.Ref.Correct
 public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Spec.Bijection
-public import X86Float.Spec.Value
+public import IEEEFloat.Spec.Value
 public import X86Float.Spec.Ops
 public import X86Float.API
 

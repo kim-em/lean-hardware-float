@@ -67,7 +67,7 @@ def randoms (seed : UInt64) (n : Nat) : List Nat := Id.run do
 
 def bv (n : Nat) : BitVec 128 := BitVec.ofNat 128 n
 
-def showR {w : Nat} (r : BitVec w × Flags) : String := s!"{r.1.toHex} {X86Float.Flags.toNat r.2}"
+def showR {w : Nat} (r : BitVec w × Flags) : String := s!"{r.1.toHex} {IEEEFloat.Flags.toNat r.2}"
 
 def x86Modes : List RoundingMode := [.nearestEven, .nearestAway, .up, .down, .towardZero, .odd]
 def a64Modes : List AArch64Float.RMode := [.rn, .rp, .rm, .rz]
@@ -163,7 +163,7 @@ def check : IO (Nat × Nat) := do
     let x := bv n
     let r := X86Float.F32.ofUInt128With .nearestEven x
     let ra := AArch64Float.F32.ofUInt128With {} x
-    let got := (r.1.toNat, X86Float.Flags.toNat r.2, ra.1.toNat, X86Float.Flags.toNat ra.2,
+    let got := (r.1.toNat, IEEEFloat.Flags.toNat r.2, ra.1.toNat, IEEEFloat.Flags.toNat ra.2,
       X86Float.C.Single.ofUInt128InRange x, X86Float.C.Single.ofUInt128RoundsFinite x,
       AArch64Float.C.Single.ofUInt128InRange x, AArch64Float.C.Single.ofUInt128RoundsFinite x,
       X86Float.C.Single.isfinite (X86Float.C.Single.ofUInt128 x))

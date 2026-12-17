@@ -270,7 +270,7 @@ def arithModel (op : X87.ArithOp) (form : Form) (k : Fault) (rm : RoundingMode) 
         | _ => (dst, src)
       (firstNaNOf x y).getD v
     else v
-  let base : Expect := { flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
+  let base : Expect := { flags := IEEEFloat.Flags.toNat s.flags, c1 := s.c1 }
   match form with
   | .st0i => { base with r0 := some v, r1 := some b }
   | .sti0 => { base with r0 := some a, r1 := some v }
@@ -304,7 +304,7 @@ def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) : Expec
   let (x, y) := if k == .swap then (b, a) else (a, b)
   let cmpWith (f : X87.F80 → X87.F80 → X87.CmpOutcome) := faultCmp k (f (rd k x) (rd k y))
   let st (o : X87.CmpOutcome) : Expect :=
-    { flags := X86Float.Flags.toNat o.status.flags, c1 := o.status.c1 }
+    { flags := IEEEFloat.Flags.toNat o.status.flags, c1 := o.status.c1 }
   match form with
   | .reg keep =>
     let o := cmpWith (if signaling then X87.fcom else X87.fucom)
@@ -333,7 +333,7 @@ def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) : Expec
 
 def sqrtModel (k : Fault) (rm : RoundingMode) (a : Nat) : Expect :=
   let (v, s) := faultResult k (X87.fsqrt rm (rd k a))
-  { r0 := some v, flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
+  { r0 := some v, flags := IEEEFloat.Flags.toNat s.flags, c1 := s.c1 }
 
 /-! ### Consumer sequences
 
@@ -411,7 +411,7 @@ def seqEnv (rm : RoundingMode) : X87.Env :=
   { cw := cwOfMode rm, sw := { c0 := true, c1 := true, c3 := true } }
 
 def seqModel (name : String) (k : Fault) (rm : RoundingMode) (a : Nat) : Expect :=
-  let st (s : X87.Status) : Expect := { flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
+  let st (s : X87.Status) : Expect := { flags := IEEEFloat.Flags.toNat s.flags, c1 := s.c1 }
   let e : Expect := match name with
     | "seq_u64told" =>
       let n := BitVec.ofNat 64 a
@@ -454,7 +454,7 @@ def seqModel (name : String) (k : Fault) (rm : RoundingMode) (a : Nat) : Expect 
           else if comp != (v, ({ flags := env'.sw.flags, c1 := env'.sw.c1 } : X87.Status)) then
             s!"the test's composition gives {repr comp}"
           else ""
-        { r0 := some v.toNat, flags := X86Float.Flags.toNat env'.sw.flags, c1 := env'.sw.c1, note }
+        { r0 := some v.toNat, flags := IEEEFloat.Flags.toNat env'.sw.flags, c1 := env'.sw.c1, note }
       | none => { r0 := some 0, note := "fistTruncEnv gives none" }
   -- a sequence that disagrees with its specification function never passes
   let e := if e.note == "" then e else { e with r0 := some (2 ^ 81) }
@@ -484,7 +484,7 @@ def libModel (name : String) (k : Fault) (rm : RoundingMode) (args : Array Nat) 
   let (v, s) := faultResult k r
   let mask := if name == "lib_fmal" && zeroInfQNaN args[0]! args[1]! args[2]! then
     libFlagMask &&& 0x3E else libFlagMask
-  { r0 := some v, flags := X86Float.Flags.toNat s.flags, flagMask := mask,
+  { r0 := some v, flags := IEEEFloat.Flags.toNat s.flags, flagMask := mask,
     c1Check := false, nanAny := true }
 
 /-! ## Ops -/

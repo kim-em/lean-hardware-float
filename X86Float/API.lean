@@ -153,7 +153,7 @@ def isSubnormal (a : BitVec 32) : Bool := Bits.isSubnormal (f := fmt) a
 def toRat? (a : BitVec 32) : Option Rat := Bits.toRat? (f := fmt) a
 
 /-- The default NaN (QNaN floating-point indefinite). -/
-def defaultNaN : BitVec 32 := Bits.defaultNaN fmt
+def defaultNaN : BitVec 32 := NaN.default fmt
 
 /-- `cvtss2sd`: exact widening; NaNs are quieted with the payload widened. -/
 def toF64With (a : BitVec 32) : BitVec 64 × Flags :=
@@ -288,7 +288,7 @@ def isSubnormal (a : BitVec 64) : Bool := Bits.isSubnormal (f := fmt) a
 def toRat? (a : BitVec 64) : Option Rat := Bits.toRat? (f := fmt) a
 
 /-- The default NaN (QNaN floating-point indefinite). -/
-def defaultNaN : BitVec 64 := Bits.defaultNaN fmt
+def defaultNaN : BitVec 64 := NaN.default fmt
 
 /-- `cvtsd2ss`: rounding narrowing; NaNs are quieted with the payload's low
 bits dropped. -/

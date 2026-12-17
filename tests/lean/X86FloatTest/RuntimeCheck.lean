@@ -77,8 +77,8 @@ def u64 (r : BitVec 64) : UInt64 := UInt64.ofBitVec r
 def u32 (r : BitVec 32) : UInt64 := (UInt32.ofBitVec r).toUInt64
 
 def outcomeBits : Outcome (BitVec 64) → UInt64
-  | .ok r fl => u64 r ^^^ ((X86Float.Flags.toNat fl).toUInt64 <<< 1)
-  | .fault fl => (X86Float.Flags.toNat fl).toUInt64
+  | .ok r fl => u64 r ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
+  | .fault fl => (IEEEFloat.Flags.toNat fl).toUInt64
 
 def cases : List Case := [
   ⟨"F64.add", fun a b _ => u64 (add64 (b64 a) (b64 b)),

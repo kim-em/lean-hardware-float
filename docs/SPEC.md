@@ -99,7 +99,7 @@ each mode, without reference to the definition) are in the theory layer.
 
 There are six flags, in MXCSR bit order: invalid (IE, bit 0), denormal
 operand (DE, 1), divide-by-zero (ZE, 2), overflow (OE, 3), underflow (UE, 4)
-and precision (PE, 5). `Flags.toNat` gives the MXCSR bits.
+and precision (PE, 5). `Flags.toNat` gives the MXCSR bits (`IEEEFloat.Flags.toNat`, in field order).
 
 **Exception priority** (SDM Vol. 1 §4.9.2), highest first:
 1. invalid caused by a signalling NaN operand;
@@ -1307,8 +1307,9 @@ that the raw `minsd 1.0, qNaN` result (the NaN) is not a permitted
 `fmin(1.0, qNaN)`, that an evaluation of `-x` that does not flip the sign
 is rejected, and that a NaN conversion to an integer without invalid is
 rejected.
-The register encodings of the x86 results (`Spec.Cmp.rflags`, the MXCSR
-encoding `Flags.toNat`/`ofNat`) are x86-specific and live in `X86Float`.
+The RFLAGS encoding of the x86 comparisons (`Spec.Cmp.rflags`) is
+x86-specific and lives in `X86Float`; `Flags.toNat`/`ofNat` pack the flags
+as bits 0–5 in field order, the MXCSR and x87 status word layout.
 
 ## 18. AArch64 — `AArch64Float/`
 

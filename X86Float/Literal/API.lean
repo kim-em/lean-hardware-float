@@ -9,7 +9,7 @@ public import IEEEFloat.Literal.Grammar
 public import IEEEFloat.Literal.ConvertCorrect
 public import IEEEFloat.Literal.Convert
 public import IEEEFloat.Literal.Spec
-public import X86Float.Spec.Round
+public import IEEEFloat.Spec.Round
 public import IEEEFloat.Literal.RoundNat
 public import IEEEFloat.Theory.RoundBasic
 public import X86Float.Ref.Correct

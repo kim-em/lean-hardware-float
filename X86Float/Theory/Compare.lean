@@ -6,7 +6,7 @@ module
 
 public import X86Float.Ref.Correct
 public import IEEEFloat.Spec.Bijection
-public import X86Float.Spec.Value
+public import IEEEFloat.Spec.Value
 public import IEEEFloat.Theory.Compare
 
 open IEEEFloat

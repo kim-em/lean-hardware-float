@@ -6,7 +6,7 @@ module
 
 public import X86Float.Ref.Correct
 public import IEEEFloat.Spec.Bijection
-public import X86Float.Spec.Value
+public import IEEEFloat.Spec.Value
 public import IEEEFloat.Theory.BitFields
 
 open IEEEFloat
@@ -39,36 +39,36 @@ variable {f : Format}
 
 /-! ## The default NaN -/
 
-namespace Bits
+namespace NaN
 open IEEEFloat.Bits
 
-theorem decode_defaultNaN (hf : f.WF) : decode (defaultNaN f) = .nan true (Value.quietBit f) :=
+theorem decode_default (hf : f.WF) : decode (default f) = .nan true (Value.quietBit f) :=
   decode_encode ⟨quietBit_pos f, quietBit_lt hf⟩
 
 /-- The default NaN (QNaN floating-point indefinite) is a quiet NaN with sign
 1, the quiet bit set and payload 0. -/
-theorem defaultNaN_spec (hf : f.WF) :
-    (defaultNaN f).isQNaN = true ∧ (defaultNaN f).sign = true ∧
-      (defaultNaN f).frac = Value.quietBit f ∧ (defaultNaN f).frac % Value.quietBit f = 0 := by
-  have hd := decode_defaultNaN hf
-  have hs : (defaultNaN f).sign = true := by rw [← decode_sign, hd]; rfl
-  have hfr : (defaultNaN f).frac = Value.quietBit f := by
-    unfold defaultNaN Value.defaultNaN; rw [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields]; exact frac_ofFields (Bijection.maxBExp_lt f) (quietBit_lt hf)
+theorem default_spec (hf : f.WF) :
+    (default f).isQNaN = true ∧ (default f).sign = true ∧
+      (default f).frac = Value.quietBit f ∧ (default f).frac % Value.quietBit f = 0 := by
+  have hd := decode_default hf
+  have hs : (default f).sign = true := by rw [← decode_sign, hd]; rfl
+  have hfr : (default f).frac = Value.quietBit f := by
+    unfold default; rw [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields]; exact frac_ofFields (Bijection.maxBExp_lt f) (quietBit_lt hf)
   refine ⟨?_, hs, hfr, by rw [hfr, Nat.mod_self]⟩
   unfold isQNaN; rw [hd]
   simp [Value.isQNaN, Value.cls, Nat.div_self (quietBit_pos f)]
 
-theorem defaultNaN_isNaN (hf : f.WF) : (defaultNaN f).isNaN = true := by
-  unfold isNaN; rw [decode_defaultNaN hf]; rfl
+theorem default_isNaN (hf : f.WF) : (default f).isNaN = true := by
+  unfold isNaN; rw [decode_default hf]; rfl
 
 /-- The x86 default NaN of binary64: `0xFFF8000000000000`. -/
-theorem defaultNaN_binary64 : defaultNaN Format.binary64 = 0xFFF8000000000000#64 := rfl
+theorem default_binary64 : default Format.binary64 = 0xFFF8000000000000#64 := rfl
 /-- The x86 default NaN of binary32: `0xFFC00000`. -/
-theorem defaultNaN_binary32 : defaultNaN Format.binary32 = 0xFFC00000#32 := rfl
+theorem default_binary32 : default Format.binary32 = 0xFFC00000#32 := rfl
 /-- The x86 default NaN of binary16: `0xFE00`. -/
-theorem defaultNaN_binary16 : defaultNaN Format.binary16 = 0xFE00#16 := rfl
+theorem default_binary16 : default Format.binary16 = 0xFE00#16 := rfl
 
-end Bits
+end NaN
 
 /-! ## NaN propagation -/
 

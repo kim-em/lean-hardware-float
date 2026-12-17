@@ -561,7 +561,7 @@ theorem x87Policy_nan_lawful : x87Policy.nan.Lawful where
   nan3_none x y z hx hy hz := by
     show X87.propagate [x, y, z] = none
     unfold X87.propagate; simp [List.filter, hx, hy, hz]
-  defaultNaN_isNaN _ hf := Bits.defaultNaN_isNaN hf
+  defaultNaN_isNaN _ hf := NaN.default_isNaN hf
 
 theorem x86Policy_eqExceptNaN_x87 : x86Policy.EqExceptNaN x87Policy := rfl
 

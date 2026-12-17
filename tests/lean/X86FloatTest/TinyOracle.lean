@@ -1,4 +1,4 @@
-import X86Float.Spec.Round
+import IEEEFloat.Spec.Round
 
 open IEEEFloat
 

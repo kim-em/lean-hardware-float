@@ -15,10 +15,9 @@ public import IEEEFloat.Literal.Digits
 public import IEEEFloat.Literal.Value
 public import X86Float.Spec.Ops
 public import IEEEFloat.Literal.Spec
-public import X86Float.Spec.Round
+public import IEEEFloat.Spec.Round
 public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Spec.Bijection
-public import X86Float.Spec.Value
 
 open IEEEFloat
 

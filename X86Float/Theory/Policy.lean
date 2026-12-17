@@ -30,7 +30,7 @@ result is not a NaN; likewise `sub`, `mul`, `div`, `sqrt`, `fma`
 `add_eq_default` and the rest: an x86 operation with no NaN operand whose
 result is a NaN (an invalid operation) returns the default NaN `NaN.default f`,
 *QNaN floating-point indefinite*: `0xFFF8000000000000` in binary64 and
-`0xFFC00000` in binary32 (`Bits.defaultNaN_binary64`, `Bits.defaultNaN_binary32`).
+`0xFFC00000` in binary32 (`NaN.default_binary64`, `NaN.default_binary32`).
 Instances of `IEEEFloat.Spec.add_eq_defaultNaN` and the rest.
 
 `roundCoreWith_x86Policy`: the policy-generic fast rounding core
@@ -49,7 +49,7 @@ theorem x86Policy_nan_lawful : x86Policy.nan.Lawful where
   nan1_none _ ha := Fast.propagate1_none ha
   nan2_none _ _ ha hb := Fast.propagate2_none ha hb
   nan3_none _ _ _ hx hy hz := Fast.propagate3_none hx hy hz
-  defaultNaN_isNaN _ hf := Bits.defaultNaN_isNaN hf
+  defaultNaN_isNaN _ hf := NaN.default_isNaN hf
 
 /-- x86 addition does not depend on the NaN rules for non-NaN operands and a
 non-NaN result (an instance of `IEEEFloat.Spec.add_indep`). -/

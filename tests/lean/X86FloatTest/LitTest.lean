@@ -307,7 +307,7 @@ def oursCls (s : String) : Except String Cls :=
   | .error e => .error s!"unexpected error {repr e}"
 
 /-- Flag bits as reported by the oracle: OE = 8, UE = 0x10, PE = 0x20. -/
-def flagNat (fl : Flags) : Nat := (X86Float.Flags.toNat fl)
+def flagNat (fl : Flags) : Nat := (IEEEFloat.Flags.toNat fl)
 
 structure Report where
   checks : Nat := 0
@@ -597,12 +597,12 @@ def runSigned (r0 : Report) (fault : FaultKind := .none) : IO Report := do
   for s in signedCases do
     match F64.ofSignedLiteral? s with
     | .ok (b, fl) =>
-      qs := qs.push ⟨'d', 'n', s⟩; ours := ours.push (s, 'd', (faultLit fault 'd' b.toNat (X86Float.Flags.toNat fl)).1)
+      qs := qs.push ⟨'d', 'n', s⟩; ours := ours.push (s, 'd', (faultLit fault 'd' b.toNat (IEEEFloat.Flags.toNat fl)).1)
     | .error e => r ← r.fail s!"[signed] F64.ofSignedLiteral? {repr s}: {repr e}"
     let sf := s ++ "f"
     match F32.ofSignedLiteral? sf with
     | .ok (b, fl) =>
-      qs := qs.push ⟨'f', 'n', s⟩; ours := ours.push (sf, 'f', (faultLit fault 'f' b.toNat (X86Float.Flags.toNat fl)).1)
+      qs := qs.push ⟨'f', 'n', s⟩; ours := ours.push (sf, 'f', (faultLit fault 'f' b.toNat (IEEEFloat.Flags.toNat fl)).1)
     | .error e => r ← r.fail s!"[signed] F32.ofSignedLiteral? {repr sf}: {repr e}"
   let ans ← runOracle qs
   for h : i in [0:ours.size] do
@@ -676,7 +676,7 @@ def genSpecHexInput (f : Fmt) : Gen (Nat × Int) := do
 /-- `faultLit` on a `Bits f × Flags` result of `LitConv`. -/
 def faultImpl (k : FaultKind) (fmt : Format) (r : Bits fmt × Flags) : Bits fmt × Flags :=
   if k == .none then r else
-  let (b, fl) := faultLit k (if fmt.width == 64 then 'd' else 'f') r.1.toNat (X86Float.Flags.toNat r.2)
+  let (b, fl) := faultLit k (if fmt.width == 64 then 'd' else 'f') r.1.toNat (IEEEFloat.Flags.toNat r.2)
   (BitVec.ofNat _ b, Flags.ofNat fl)
 
 /-- Inputs in (and just around) the Clinger fast path's range. -/

@@ -168,8 +168,8 @@ theorem mul_neg_left_nanRel (hf : f.WF) (a b : Bits f) :
           cases hai : a.isInf <;> cases hbi : b.isInf <;> cases haz : a.isZero <;>
             cases hbz : b.isZero <;> simp_all [isZero_of_isInf]
         rw [(hi rm).2, (hi rm.swapDir).1]
-        refine .of_isNaN (Bits.defaultNaN_isNaN hf) ?_
-        rw [isNaN_neg]; exact Bits.defaultNaN_isNaN hf
+        refine .of_isNaN (NaN.default_isNaN hf) ?_
+        rw [isNaN_neg]; exact NaN.default_isNaN hf
     · refine .of_isNaN (C.mul_isNaN_right hf rm _ b hb) ?_
       rw [isNaN_neg]; exact C.mul_isNaN_right hf _ a b hb
   · refine .of_isNaN (C.mul_isNaN_left hf rm _ b (by rw [isNaN_neg]; exact ha)) ?_

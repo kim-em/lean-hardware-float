@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.Spec.Round
+public import IEEEFloat.Spec.Round
 
 open IEEEFloat
 
@@ -48,8 +48,9 @@ variable {f : Format}
 /-- The quieted version of a NaN encoding. -/
 def quiet (a : Bits f) : Bits f := Bits.quiet a
 
-/-- The default NaN of format `f`. -/
-def default (f : Format) : Bits f := Bits.defaultNaN f
+/-- The default NaN of format `f`, *QNaN floating-point indefinite*: sign 1,
+quiet bit set, payload 0. -/
+def default (f : Format) : Bits f := encode (.nan true (Value.quietBit f))
 
 /-- Arithmetic NaN propagation over an ordered list of operands: `none` if
 no operand is a NaN; otherwise the first NaN operand quieted, with invalid

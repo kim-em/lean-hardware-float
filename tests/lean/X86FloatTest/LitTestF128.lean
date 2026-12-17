@@ -231,7 +231,7 @@ def flush (r0 : Report) (pend : Array Pending) (after : Bool) : IO Report := do
 /-- Show a result for a message. -/
 def showRes (x : Except ParseError (AArch64Float.F128.T × Flags)) : String :=
   match x with
-  | .ok (b, fl) => s!"ok {toHex b.toNat 32} flags {toHex (X86Float.Flags.toNat fl) 2}"
+  | .ok (b, fl) => s!"ok {toHex b.toNat 32} flags {toHex (IEEEFloat.Flags.toNat fl) 2}"
   | .error e => reprStr e
 
 /-- Run a batch of cases: the class of every input, the error of every
@@ -253,7 +253,7 @@ def runCases (r0 : Report) (cases : Array Case) (after : Bool) (fault : FaultKin
       let res := AArch64Float.F128.ofCLiteralWith? (modeOf m) c.s
       match ic, res with
       | .long, .ok (b, fl) =>
-        let fn := X86Float.Flags.toNat fl
+        let fn := IEEEFloat.Flags.toNat fl
         if fn &&& 0x02 != 0 then r ← r.fail s!"[{c.tag}] {repr c.s} mode {m}: DE raised"
         let (fb, ff) := fault128 fault b.toNat fn
         pend := pend.push ⟨c.tag, c.s, m, strip c.s, fb, ff⟩
@@ -277,7 +277,7 @@ def runCases (r0 : Report) (cases : Array Case) (after : Bool) (fault : FaultKin
         let s := sg ++ c.s
         match AArch64Float.F128.ofSignedLiteral? s with
         | .ok (b, fl) =>
-          let (fb, ff) := fault128 fault b.toNat (X86Float.Flags.toNat fl)
+          let (fb, ff) := fault128 fault b.toNat (IEEEFloat.Flags.toNat fl)
           pend := pend.push ⟨s!"{c.tag}-signed", s, 'n', strip s, fb, ff⟩
         | .error e => r ← r.fail s!"[{c.tag}-signed] AArch64Float.F128.ofSignedLiteral? {repr s}: {repr e}"
   flush r pend after
@@ -522,7 +522,7 @@ def runSigned (r0 : Report) (after : Bool) (fault : FaultKind := .none) : IO Rep
     r := r.check "l-signed"
     match AArch64Float.F128.ofSignedLiteral? s with
     | .ok (b, fl) =>
-      let (fb, ff) := fault128 fault b.toNat (X86Float.Flags.toNat fl)
+      let (fb, ff) := fault128 fault b.toNat (IEEEFloat.Flags.toNat fl)
       pend := pend.push ⟨"l-signed", s, 'n', strip s, fb, ff⟩
     | .error e => r ← r.fail s!"[l-signed] AArch64Float.F128.ofSignedLiteral? {repr s}: {repr e}"
     -- the `double` and `float` signed entry points are unchanged
@@ -596,10 +596,10 @@ def runSpec (r0 : Report) (count : Nat) (seed : UInt64) (fault : FaultKind := .n
           (hs, (hm : Rat) * (2 : Rat) ^ he, "l-spec-hex")] do
         r := r.check tag
         let spec := roundBitsWith .beforeRounding Format.binary128 rm q
-        let want := (spec.1.toNat, X86Float.Flags.toNat spec.2)
+        let want := (spec.1.toNat, IEEEFloat.Flags.toNat spec.2)
         match AArch64Float.F128.ofCLiteralWith? rm s with
         | .ok (b, fl) =>
-          let got := fault128 fault b.toNat (X86Float.Flags.toNat fl)
+          let got := fault128 fault b.toNat (IEEEFloat.Flags.toNat fl)
           if got != want then
             r ← r.fail s!"[{tag}] {repr s} {repr rm}: spec {toHex want.1 32} {toHex want.2 2}, AArch64Float.F128.ofCLiteralWith? {toHex got.1 32} {toHex got.2 2}"
         | .error err => r ← r.fail s!"[{tag}] {repr s}: {repr err}"

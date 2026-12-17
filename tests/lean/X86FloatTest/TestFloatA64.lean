@@ -113,7 +113,7 @@ saturated integer is compared against hardware only). -/
 def toFixedOurs (impl : A64Impl) (f : IEEEFloat.Format) (rm : IEEEFloat.RoundingMode)
     (signed : Bool) (w : Nat) (a : IEEEFloat.Bits f) : Ours :=
   let (r, fl) := impl.toFixed f Env.default rm signed w a
-  ⟨if fl.invalid then none else some r.toNat, (X86Float.Flags.toNat fl)⟩
+  ⟨if fl.invalid then none else some r.toNat, (IEEEFloat.Flags.toNat fl)⟩
 
 def funcsForA64 (impl : A64Impl) (f : IEEEFloat.Format) (n : String) : List Func :=
   let F := Arg.float f n

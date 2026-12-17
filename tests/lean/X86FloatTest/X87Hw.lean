@@ -113,7 +113,7 @@ def agrees (e : Expect) : HwOut → Bool
 /-! ## The model: `X86Float.X87` -/
 
 def ofStatus (r : Nat) (s : X87.Status) : Expect :=
-  { result := r, flags := X86Float.Flags.toNat s.flags, c1 := s.c1 }
+  { result := r, flags := IEEEFloat.Flags.toNat s.flags, c1 := s.c1 }
 
 /-- The expectation of a C conversion to a 128-bit integer. -/
 def cOnly : Option (BitVec 128) → Expect

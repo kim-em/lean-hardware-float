@@ -8,7 +8,7 @@ public import IEEEFloat.Theory.Characterisation
 public import X86Float.Theory.Representable
 public import X86Float.Theory.ClassTables
 public import IEEEFloat.Theory.RoundBasic
-public import X86Float.Spec.Round
+public import IEEEFloat.Spec.Round
 public import X86Float.Ref.Correct
 
 open IEEEFloat
