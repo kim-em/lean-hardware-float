@@ -2626,12 +2626,12 @@ generic operation raises; or `none` for an unsupported register.
 | `fcom`, `fcomM32`, `fcomM64` | `fcom`/`fcomp`/`fcompp`, memory forms | `C3 C2 C0`; invalid for any NaN. |
 | `fucom` | `fucom`/`fucomp`/`fucompp` | `C3 C2 C0`; invalid only for a signalling NaN. |
 | `ftst` | `ftst` | `ST(0)` against `+0`, invalid for any NaN. |
-| `fcomi`, `fucomi` | `fcomi`/`fcomip`, `fucomi`/`fucomip` | `ZF PF CF` (`cmpZPC`), with the invalid rule of `fcom` and `fucom`. `C3 C2 C0` are unchanged. |
+| `fcomi`, `fucomi` | `fcomi`/`fcomip`, `fucomi`/`fucomip` | `ZF PF CF` (`cmpCodes`), with the invalid rule of `fcom` and `fucom`. `C3 C2 C0` are unchanged. |
 | `cmpPredWith`, `cmpPred` | (none) | The IEEE 754-2019 §5.11 predicates on two registers. |
 
 **Condition codes.** `cmpCodes` gives `C3 C2 C0` = `000` for greater,
-`001` for less, `100` for equal and `111` for unordered. `cmpZPC` gives
-`ZF PF CF` with the same pattern, as `ucomis*` sets them. A comparison
+`001` for less, `100` for equal and `111` for unordered; `fcomi` and
+`fucomi` set `ZF PF CF` to the same pattern, as `ucomis*` sets them. A comparison
 returns its codes as an update (`CmpOutcome.codes = some …`). Part 20d
 returns `none` for an invalid comparison with invalid unmasked, which
 leaves the codes unchanged. The `fcom` family and `ftst` clear `C1`;
@@ -2755,8 +2755,8 @@ The theorems of PLAN.md's *Theory* for these operations are in
 | `arith_qnan_snan`, `arith_nan_larger`, `arith_nan_positive` | Quiet beats signalling, the larger fraction wins, and on equal fractions the positive NaN wins, each in both positions. |
 | `div_by_zero`, `arith_div_by_zero` | A finite nonzero dividend, marked or not, over a zero gives the infinity of the xor sign with divide-by-zero alone. |
 | `x87Policy_nan_lawful`, `add_x87_x86` … `fma_x87_x86`, `add_x87_default` | `x87Policy` is lawful and differs from `x86Policy` only in its NaN rules (`x86Policy_eqExceptNaN_x87`). By `IEEEFloat.Spec.add_indep` and the others, on non-NaN operands with a non-NaN SSE result the x87 operation is the SSE one, bits and flags, so the x86 class tables (§16) apply. An invalid operation without NaN operands gives the default NaN. |
-| `compare_some`, `fcom_of_operand`, `fucom_of_operand`, `fcomi_of_operand`, `fucomi_of_operand`, `ftst_of_operand` | The codes are `cmpCodes (Spec.cmp a b)` (or `cmpZPC`); invalid is `a.isNaN ∨ b.isNaN` for `fcom`, `fcomi` and `ftst` and `a.isSNaN ∨ b.isSNaN` for `fucom` and `fucomi`; the denormal flag is raised when no operand is a NaN and one is subnormal or marked. |
-| `cmpCodes_eq`, `cmpCodes_injective`, `cmpZPC_eq` | `C3` is equal-or-unordered, `C2` unordered, `C0` less-or-unordered. |
+| `compare_some`, `fcom_of_operand`, `fucom_of_operand`, `fcomi_of_operand`, `fucomi_of_operand`, `ftst_of_operand` | The codes are `cmpCodes (Spec.cmp a b)`; invalid is `a.isNaN ∨ b.isNaN` for `fcom`, `fcomi` and `ftst` and `a.isSNaN ∨ b.isSNaN` for `fucom` and `fucomi`; the denormal flag is raised when no operand is a NaN and one is subnormal or marked. |
+| `cmpCodes_eq`, `cmpCodes_injective` | `C3` is equal-or-unordered, `C2` unordered, `C0` less-or-unordered. |
 | `fcomi_ofCanon`, `fucomi_ofCanon` | On canonical operands `fcomi` and `fucomi` are SSE's `comis*` and `ucomis*`. |
 | `fcom_unsupported_left` … `ftst_unsupported` | An unsupported operand compares unordered (`111`) with invalid alone. |
 | `fcom_c1` … `fcomM64_c1`, `fcom_codes_isSome` … | The comparisons clear `C1` and, masked, always write their codes. |

@@ -75,8 +75,6 @@ def ofBits (n : Nat) : RMode :=
   | 2 => rm
   | _ => rz
 
-theorem ofBits_toNat (r : RMode) : ofBits r.toNat = r := by cases r <;> rfl
-
 end RMode
 
 /-- The modelled FPCR: the A64 floating-point environment (`AH = FIZ = NEP =

@@ -300,7 +300,7 @@ private theorem toInt?_ofCanon (lo hi : Int) (b : Bits X87.fmt) :
 
 /-- The comparison of `fcomi` against `2^63` on an operand. -/
 private theorem fcomi_of_operand {x : F80} {b : Bits X87.fmt} {d : Bool} (h : x.operand = some (b, d)) :
-    (fcomi x (ofCanon x87two63)).codes = some (cmpZPC (IEEEFloat.Spec.cmp X87.fmt b x87two63)) ∧
+    (fcomi x (ofCanon x87two63)).codes = some (cmpCodes (IEEEFloat.Spec.cmp X87.fmt b x87two63)) ∧
       (fcomi x (ofCanon x87two63)).status.flags.invalid = (b.isNaN || x87two63.isNaN) := by
   unfold fcomi
   rw [show reg x = some (b, d) from h,
@@ -379,7 +379,7 @@ theorem f80ToU64With_of_toUInt64?' (rm : RoundingMode) {x : F80} {u : UInt64}
   · have hcmp : IEEEFloat.Spec.cmp X87.fmt b x87two63 = .lt := by
       rw [Spec.cmp_lt_iff_of_finite hxfin cfin, crat, hX]; exact hlt
     rw [hcmp]
-    simp only [cmpZPC, cmpCodes, ↓reduceIte]
+    simp only [cmpCodes, ↓reduceIte]
     have ht63 : t < 2 ^ 63 := by
       rcases Grid.rat_lt_or_le X 0 with hn | hn
       · rcases htr' with ⟨h, -, -, -⟩ | ⟨-, h, -, -⟩
@@ -410,7 +410,7 @@ theorem f80ToU64With_of_toUInt64?' (rm : RoundingMode) {x : F80} {u : UInt64}
         IEEEFloat.Spec.cmp X87.fmt b x87two63 = .eq := by
       revert hcmp hcmp'
       cases IEEEFloat.Spec.cmp X87.fmt b x87two63 <;> simp
-    have hcf' : (match some (cmpZPC (IEEEFloat.Spec.cmp X87.fmt b x87two63)) with
+    have hcf' : (match some (cmpCodes (IEEEFloat.Spec.cmp X87.fmt b x87two63)) with
         | some (_, _, cf) => cf
         | none => false) = false := by
       rcases hgeq with hc | hc <;> rw [hc] <;> rfl

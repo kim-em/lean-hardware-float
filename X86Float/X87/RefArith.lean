@@ -151,11 +151,6 @@ def arithMemX (op : ArithOp) (rm : RoundingMode) (src : Format) (st0 : XBits f) 
 def memIntX (f : Format) (w : Nat) (n : BitVec w) : Option (Bits f × Bool) :=
   some ((IEEEFloat.Ref.ofInt x87Policy f .nearestEven n.toInt).1, false)
 
-/-- An integer memory form, for every format. -/
-def arithIntX (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : XBits f) (n : BitVec w) :
-    XBits f × Status :=
-  arithX op rm st0.operand (memIntX f w n)
-
 /-- `fsqrt`, for every format. -/
 def fsqrtX (rm : RoundingMode) (x : XBits f) : XBits f × Status := sqrtX rm x.operand
 
@@ -182,10 +177,10 @@ def ftstX (st0 : XBits f) : CmpOutcome :=
   cmpOutcome cmpCodes (compareX true st0.operand (some (Spec.zero f false, false)))
 
 def fcomiX (st0 sti : XBits f) : CmpOutcome :=
-  cmpOutcomeI cmpZPC (compareX true st0.operand sti.operand)
+  cmpOutcomeI cmpCodes (compareX true st0.operand sti.operand)
 
 def fucomiX (st0 sti : XBits f) : CmpOutcome :=
-  cmpOutcomeI cmpZPC (compareX false st0.operand sti.operand)
+  cmpOutcomeI cmpCodes (compareX false st0.operand sti.operand)
 
 def cmpPredWithX (signaling : Bool) (p : CmpPred) (x y : XBits f) : Bool × Flags :=
   let r := compareX (p.signals signaling) x.operand y.operand

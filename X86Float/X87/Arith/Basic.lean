@@ -208,16 +208,13 @@ def fsqrt (rm : RoundingMode) (x : F80) : F80 × Status := sqrt rm (reg x)
 /-! ## Comparisons -/
 
 /-- The condition codes `C3 C2 C0` of a comparison: greater `000`, less
-`001`, equal `100`, unordered `111`. -/
+`001`, equal `100`, unordered `111`.  `fcomi`/`fucomi` set `ZF PF CF` to
+the same pattern, as `ucomis*` does. -/
 def cmpCodes : Spec.Cmp → Bool × Bool × Bool
   | .gt => (false, false, false)
   | .lt => (false, false, true)
   | .eq => (true, false, false)
   | .unordered => (true, true, true)
-
-/-- The flags `ZF PF CF` of `fcomi`/`fucomi`, as `ucomis*` sets them:
-greater `000`, less `001`, equal `100`, unordered `111`. -/
-def cmpZPC : Spec.Cmp → Bool × Bool × Bool := cmpCodes
 
 /-- Compare two operands (`signaling`: invalid for any NaN, else only for
 a signalling NaN): the generic comparison at `x87Policy`, with the marked
@@ -274,11 +271,11 @@ def ftst (st0 : F80) : CmpOutcome :=
 
 /-- `fcomi`/`fcomip ST(0), ST(i)`: `ZF PF CF`, invalid for any NaN;
 `C3 C2 C0` and `C1` are unchanged. -/
-def fcomi (st0 sti : F80) : CmpOutcome := cmpOutcomeI cmpZPC (compare true (reg st0) (reg sti))
+def fcomi (st0 sti : F80) : CmpOutcome := cmpOutcomeI cmpCodes (compare true (reg st0) (reg sti))
 
 /-- `fucomi`/`fucomip ST(0), ST(i)`: `ZF PF CF`, invalid only for a
 signalling NaN (or an unsupported operand); `C1` unchanged. -/
-def fucomi (st0 sti : F80) : CmpOutcome := cmpOutcomeI cmpZPC (compare false (reg st0) (reg sti))
+def fucomi (st0 sti : F80) : CmpOutcome := cmpOutcomeI cmpCodes (compare false (reg st0) (reg sti))
 
 /-- The IEEE 754-2019 §5.11 predicate `p` on two registers, with the flags
 of its quiet (`signaling = false`) or signalling operation. -/

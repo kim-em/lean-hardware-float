@@ -817,8 +817,6 @@ theorem cmpCodes_eq (c : Spec.Cmp) :
     cmpCodes c = ((c == .eq || c == .unordered), c == .unordered, (c == .lt || c == .unordered)) := by
   cases c <;> rfl
 
-theorem cmpZPC_eq : cmpZPC = cmpCodes := rfl
-
 theorem cmpCodes_injective {c d : Spec.Cmp} (h : cmpCodes c = cmpCodes d) : c = d := by
   cases c <;> cases d <;> first | rfl | (simp [cmpCodes] at h)
 
@@ -852,9 +850,9 @@ theorem fcom_eq_compare (x y : F80) :
 theorem fucom_eq_compare (x y : F80) :
     fucom x y = cmpOutcome cmpCodes (compare false x.operand y.operand) := rfl
 theorem fcomi_eq_compare (x y : F80) :
-    fcomi x y = cmpOutcomeI cmpZPC (compare true x.operand y.operand) := rfl
+    fcomi x y = cmpOutcomeI cmpCodes (compare true x.operand y.operand) := rfl
 theorem fucomi_eq_compare (x y : F80) :
-    fucomi x y = cmpOutcomeI cmpZPC (compare false x.operand y.operand) := rfl
+    fucomi x y = cmpOutcomeI cmpCodes (compare false x.operand y.operand) := rfl
 
 section Cmp
 variable {x y : F80} {a b : Bits fmt} {da db : Bool}
@@ -879,7 +877,7 @@ theorem fucom_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some 
 /-- **`fcomi`**: `ZF PF CF` as `comis*` sets them; invalid for any NaN. -/
 theorem fcomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some (b, db)) :
     fcomi x y =
-      ⟨some (cmpZPC (IEEEFloat.Spec.cmp fmt a b)),
+      ⟨some (cmpCodes (IEEEFloat.Spec.cmp fmt a b)),
         { flags := { invalid := (a.isNaN || b.isNaN)
                      denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }, false⟩ := by
   rw [fcomi_eq_compare, hx, hy, compare_some]; rfl
@@ -888,7 +886,7 @@ theorem fcomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some 
 signalling NaN. -/
 theorem fucomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some (b, db)) :
     fucomi x y =
-      ⟨some (cmpZPC (IEEEFloat.Spec.cmp fmt a b)),
+      ⟨some (cmpCodes (IEEEFloat.Spec.cmp fmt a b)),
         { flags := { invalid := (a.isSNaN || b.isSNaN)
                      denormal := !(a.isNaN || b.isNaN) && (da || db || a.isSubnormal || b.isSubnormal) } }, false⟩ := by
   rw [fucomi_eq_compare, hx, hy, compare_some]; rfl
@@ -897,14 +895,14 @@ theorem fucomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some
 codes and flags. -/
 theorem fucomi_ofCanon (a b : Bits fmt) :
     fucomi (ofCanon a) (ofCanon b) =
-      ⟨some (cmpZPC (X86Float.Spec.ucomi fmt a b).1), { flags := (X86Float.Spec.ucomi fmt a b).2 }, false⟩ := by
+      ⟨some (cmpCodes (X86Float.Spec.ucomi fmt a b).1), { flags := (X86Float.Spec.ucomi fmt a b).2 }, false⟩ := by
   rw [fucomi_eq_compare, show (ofCanon a).operand = some (a, false) from XBits.operand_ofCanon a,
     show (ofCanon b).operand = some (b, false) from XBits.operand_ofCanon b]
   rfl
 
 theorem fcomi_ofCanon (a b : Bits fmt) :
     fcomi (ofCanon a) (ofCanon b) =
-      ⟨some (cmpZPC (X86Float.Spec.comi fmt a b).1), { flags := (X86Float.Spec.comi fmt a b).2 }, false⟩ := by
+      ⟨some (cmpCodes (X86Float.Spec.comi fmt a b).1), { flags := (X86Float.Spec.comi fmt a b).2 }, false⟩ := by
   rw [fcomi_eq_compare, show (ofCanon a).operand = some (a, false) from XBits.operand_ofCanon a,
     show (ofCanon b).operand = some (b, false) from XBits.operand_ofCanon b]
   rfl
