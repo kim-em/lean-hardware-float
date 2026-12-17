@@ -15,12 +15,18 @@
 #     build (`.lake`, the CI cache), but must be at its pin with no other
 #     change, tracked, untracked or ignored.
 #  2. Check that lean-verified-asm's manifest pins Kraken at the same
-#     commit and URL, and that its toolchain is ours.
+#     commit and URL.
 #  3. Rewrite its manifest so that Kraken is the clone of step 1 and
 #     `hardwarefloat` (the entry Kraken's requirement inherits) is this
 #     checkout, both as path dependencies, so Lake fetches nothing.  Lake
 #     warns that Kraken's source kind changed from git to path, and uses
-#     the manifest as written.
+#     the manifest as written.  The build uses lean-verified-asm's own
+#     toolchain (its lean-toolchain).  When that is not this checkout's
+#     toolchain, `hardwarefloat` is a copy of this checkout's sources
+#     (tracked and untracked files, not ignored ones) in
+#     $CONSUMER_DIR/hardwarefloat, so that the other toolchain never
+#     builds into this checkout's .lake.  The script prints which
+#     toolchain it uses and why.
 #  4. Build X86Asm.Feasibility.Float, which elaborates the theorems against
 #     this checkout, then run tests/consumers/LvaFloat.lean: each theorem
 #     exists and depends on no axiom beyond propext, Classical.choice and
@@ -78,11 +84,24 @@ dirty=$(git -C "$kraken" status --porcelain --ignored | grep -vx '!! \.lake/' ||
 [ "$(git -C "$kraken" rev-parse HEAD)" = "$kraken_rev" ] || fail "$kraken is not at $kraken_rev"
 echo "lean-verified-asm at $(git -C "$lva" rev-parse HEAD), Kraken at $(git -C "$kraken" rev-parse HEAD)"
 
-if ! cmp -s "$lva/lean-toolchain" "$root/lean-toolchain"; then
-  fail "lean-verified-asm uses $(cat "$lva/lean-toolchain"), this checkout $(cat "$root/lean-toolchain")"
+lva_tc=$(tr -d '[:space:]' < "$lva/lean-toolchain")
+our_tc=$(tr -d '[:space:]' < "$root/lean-toolchain")
+if [ "$lva_tc" = "$our_tc" ]; then
+  hwf=$root
+  echo "consumer-tests: toolchain $lva_tc (lean-verified-asm and this checkout pin the same one)"
+else
+  # A copy, so that $lva_tc never builds into this checkout's .lake.  Its
+  # own .lake is kept, so reruns rebuild only what changed.
+  hwf=$base/hardwarefloat
+  echo "consumer-tests: toolchain $lva_tc, lean-verified-asm's own; this checkout pins $our_tc, so its sources are copied to $hwf and built with $lva_tc"
+  mkdir -p "$hwf"
+  find "$hwf" -mindepth 1 -maxdepth 1 ! -name .lake -exec rm -rf {} +
+  git -C "$root" ls-files -z -c -o --exclude-standard \
+    | tar -C "$root" --null --ignore-failed-read -T - -cf - \
+    | tar -C "$hwf" -xf -
 fi
 
-python3 -I - "$lva/lake-manifest.json" "$kraken_url" "$kraken_rev" "$kraken" "$root" <<'PY'
+python3 -I - "$lva/lake-manifest.json" "$kraken_url" "$kraken_rev" "$kraken" "$hwf" <<'PY'
 import json, sys
 path, kraken_url, kraken_rev, kraken_dir, root = sys.argv[1:]
 with open(path) as f:

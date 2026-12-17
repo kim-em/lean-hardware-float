@@ -29,14 +29,15 @@ away and recomputed there too, so the architecture's own NaN is returned.
 
 ## Lean toolchain
 
-`leanprover/lean4:v4.38.0-rc1` (see `lean-toolchain`), tracking every Lean
-release candidate and stable release. This is the common toolchain of
-`lean-c-frontend`, `lean-verified-asm`, `lean-verified-c-compiler` and Kraken
-(the `integration` branch of `kim-em/kraken`), and the five are bumped
-together. PLAN.md, *Toolchains*, describes that lockstep policy; the
-toolchain and Kraken branch it names are the ones in force when it was
-written, and `lean-toolchain` is authoritative for the current pin. Sharing the
-toolchain does not make this revision a drop-in upgrade for them.
+This repository pins `leanprover/lean4:v4.38.0-rc1` (see `lean-toolchain`)
+and tracks every Lean release candidate and stable release. The policy
+(PLAN.md, *Toolchains*) is that `lean-c-frontend`, `lean-verified-asm`,
+`lean-verified-c-compiler`, Kraken and this library share one toolchain
+and adopt each new one together; each repository's own `lean-toolchain` says
+which toolchain it is on now, and during a bump they can differ for a while.
+`scripts/consumer-tests.sh` builds lean-verified-asm with its own toolchain
+against this checkout. Sharing the toolchain does not make this revision a
+drop-in upgrade for them.
 `decode` and `encode` are defined through core's `unpack` and `pack`, so
 `unfold decode` does not give the field reading: use
 `decode_eq_decodeFields` and `decodeFields` (and `encode_eq_encodeFields` and
@@ -185,12 +186,16 @@ The tour is a [Verso](https://github.com/leanprover/verso) document,
 `site/Demo.lean`, in its own Lake package (`site/`), so Verso is never a
 dependency of the libraries. Its Lean blocks are elaborated, and their
 `#guard`s checked, and their printed outputs compared with the page's
-text, when it builds. Build and render it, from the repository root (so
-that elan picks the pinned toolchain), with
+text, when it builds. The site has its own toolchain, `site/lean-toolchain`
+(the one its Verso pin supports), which can differ from the library's. Build
+and render it from the repository root, selecting that toolchain, with
 
 ```bash
-lake -d site exe demo-site --output _out    # the page: _out/html-single/index.html
+lake "+$(cat site/lean-toolchain)" -d site exe demo-site --output _out    # _out/html-single/index.html
 ```
+
+This builds the library into `.lake` with the site's toolchain, so the next
+`lake build` of the library on its own toolchain rebuilds it.
 
 The first build fetches and compiles Verso (a few minutes). The Pages
 workflow (`.github/workflows/pages.yml`) publishes it from `main`.

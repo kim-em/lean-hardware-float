@@ -2,10 +2,10 @@
 #
 # A separate Lake package, so that Verso is never a dependency of the
 # libraries: the root package (IEEEFloat, X86Float, AArch64Float) stays
-# Lean core and `Std` only.  Build and render from the repository root with
-#   lake -d site exe demo-site --output _out
-# (the page lands in _out/html-single/index.html; run it from the
-# repository root, so that elan picks the pinned toolchain).
+# Lean core and `Std` only.  Build and render from the repository root,
+# selecting this package's toolchain (site/lean-toolchain), with
+#   lake "+$(cat site/lean-toolchain)" -d site exe demo-site --output _out
+# (the page lands in _out/html-single/index.html).
 name = "hardwarefloat-site"
 version = "0.1.0"
 defaultTargets = ["demo-site"]

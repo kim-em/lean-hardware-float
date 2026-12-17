@@ -54,7 +54,7 @@ jobs:
           restore-keys: |
             site-${{ hashFiles('site/lean-toolchain', 'site/lake-manifest.json') }}-
       - name: Build and render the page
-        run: lake -d site exe demo-site --output _out
+        run: lake "+$(cat site/lean-toolchain)" -d site exe demo-site --output _out
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
