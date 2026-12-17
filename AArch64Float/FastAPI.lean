@@ -18,6 +18,10 @@ public import AArch64Float.Fast
 specification replaced by the fast implementation
 (`AArch64Float.Fast`, `Fast.EnvOps`).  `AArch64Float/Csimp.lean` proves each
 equal to its API function and registers it as the API's compiled code.
+
+The names are those of the API, so with both `AArch64Float` and
+`AArch64Float.Fast` open, `F64.add` and the rest are ambiguous; write
+`AArch64Float.F64.add` or `Fast.F64.add`.
 -/
 
 namespace AArch64Float.Fast

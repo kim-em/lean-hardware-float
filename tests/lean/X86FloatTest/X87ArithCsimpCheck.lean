@@ -77,8 +77,9 @@ module on their own).
 ## The walk
 
 A *rational node* is a declaration under `Rat`, `IEEEFloat.Spec`,
-`X86Float.Spec`, `IEEEFloat.Ref`, `X86Float.Ref` or `X86Float.X87.Ref`, or
-a specification function (`specFns`, with its compiled auxiliaries).  The
+`IEEEFloat.Ref` or `X86Float.X87.Ref`, one of the x86 specification
+definitions in `X86Float.SSE` (`sseSpecFns`), or a specification function
+(`specFns`), with their compiled auxiliaries.  The
 walk follows the whole IR call graph from the probe definition; reaching a
 rational node fails, unless it is reached through a fallback listed for
 the entry point (`routes`, exact names).  A fallback is recorded and not
@@ -96,8 +97,7 @@ only for a supported register, so an unsupported register runs no memory
 fallback.
 
 The integer declarations under the rational prefixes (`integerDecls`:
-`X86Float.intIndefinite`, `X86Float.X87.Ref.fxamOf`,
-`IEEEFloat.Ref.cmp`, `IEEEFloat.Ref.sint`, with their auxiliaries) are
+`X86Float.X87.Ref.fxamOf`, `IEEEFloat.Ref.cmp`, `IEEEFloat.Ref.sint`, with their auxiliaries) are
 walked like any other, and each must be reached.
 
 ## The fallbacks
@@ -495,7 +495,7 @@ def specOf : Name → Bool
 /-- Integer code under the rational prefixes, walked like any other
 declaration (with its compiled auxiliaries). -/
 def integerDecls : List Name :=
-  [`X86Float.intIndefinite, x "Ref.fxamOf", `IEEEFloat.Ref.cmp, `IEEEFloat.Ref.sint]
+  [x "Ref.fxamOf", `IEEEFloat.Ref.cmp, `IEEEFloat.Ref.sint]
 
 /-- `n` is one of `ns` or a compiled auxiliary of one. -/
 def under (ns : List Name) : Name → Bool
@@ -509,11 +509,17 @@ def isClosed : Name → Bool
   | .str _ s => s.startsWith "_closed"
   | _ => false
 
+/-- The x86 specification definitions in `X86Float.SSE`, rational like the
+rest of the specification.  The other `SSE` definitions (`rflags`,
+`cmpDenormal`, `cvttLo`/`cvttHi`) are integer helpers and are walked. -/
+def sseSpecFns : List Name :=
+  [`X86Float.SSE.min, `X86Float.SSE.max, `X86Float.SSE.fmadd132, `X86Float.SSE.fmadd213,
+   `X86Float.SSE.fmadd231, `X86Float.SSE.scaleB]
+
 def isRational (n : Name) : Bool :=
   !isClosed n && !under integerDecls n &&
-    (specOf n || (`Rat).isPrefixOf n || (`IEEEFloat.Spec).isPrefixOf n ||
-    (`X86Float.Spec).isPrefixOf n || (`IEEEFloat.Ref).isPrefixOf n || (`X86Float.Ref).isPrefixOf n ||
-    (`X86Float.X87.Ref).isPrefixOf n)
+    (specOf n || under sseSpecFns n || (`Rat).isPrefixOf n || (`IEEEFloat.Spec).isPrefixOf n ||
+    (`IEEEFloat.Ref).isPrefixOf n || (`X86Float.X87.Ref).isPrefixOf n)
 
 /-! ## The walk -/
 
@@ -638,6 +644,12 @@ unsafe def main (args : List String) : IO UInt32 := do
     ({ module := · })) {} (loadExts := true) (level := .private)
   let csimp := (Compiler.CSimp.ext.getState env).map
   let mut bad := 0
+  -- the classifier itself: the SSE specification is rational, its integer helpers are not
+  for (n, r) in [(`X86Float.SSE.min, true), (`X86Float.SSE.fmadd231._redArg, true),
+      (`X86Float.SSE.scaleB, true), (`IEEEFloat.Spec.add, true), (`X86Float.SSE.rflags, false),
+      (`X86Float.SSE.cmpDenormal, false), (`X86Float.intIndefinite, false)] do
+    if isRational n != r then
+      bad := bad + 1; IO.println s!"classifier: {n} rational = {!r}"
   let es := entryPoints env
   -- every other public definition or opaque in scope is erased (a type
   -- former, a recursor, a matcher, a projection) or listed in `noCode`

@@ -5,7 +5,7 @@ open IEEEFloat
 /-!
 # Brute-force oracle for tiny formats
 
-An oracle for every operation of `X86Float.Spec`, written independently of
+An oracle for every x86 operation (`IEEEFloat.Spec` at `x86Policy`), written independently of
 it, directly from IEEE 754-2019 and the rules stated in prose in the
 module documentation of `X86Float/Spec/NaN.lean` and `X86Float/Spec/Ops.lean`
 (Intel SDM Vol. 1 §4.8.3.5, Table 4-7, §4.9.2).  It is meant only for

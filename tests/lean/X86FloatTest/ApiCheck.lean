@@ -4,6 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 import X86Float
 import X86FloatTest.Gen
+import X86FloatTest.SpecModel
 
 open IEEEFloat
 
@@ -15,7 +16,8 @@ Every `F32` / `F64` function with a `@[csimp]` hook
 projections (`F64.add`, ...), comparisons, conversions, classification and
 float-to-integer.  This module is compiled with the hooks visible, so each
 API call below runs its fast implementation; it is compared, result bits
-and flags, with `X86Float.Ref` (or, for operations `Ref` does not define,
+and flags, with `IEEEFloat.Ref` at `x86Policy` (for `min`, `max` and the
+comparisons, `X86FloatTest.refImpl`, built on `Ref.cmp`; for `neg` and `abs`,
 the specification's definition, which has no hook).
 
 Unlike the hardware tests, the rounding mode here can be any of the six
@@ -118,20 +120,20 @@ def cases32 : List Case :=
       ref := fun _ x _ _ => let r := Ref.convert x86Policy .nearestEven B32 B64 (b x); showBF r ++ " " ++ showBF r },
     { name := "F32.min", arity := 2, src := .f32, rounds := false
       api := fun _ x y _ => let r := F32.minWith (b x) (b y); showBF (F32.min (b x) (b y), r.2) ++ " " ++ showBF r
-      ref := fun _ x y _ => let r := SSE.min B32 (b x) (b y); showBF r ++ " " ++ showBF r },
+      ref := fun _ x y _ => let r := refImpl.min B32 (b x) (b y); showBF r ++ " " ++ showBF r },
     { name := "F32.max", arity := 2, src := .f32, rounds := false
       api := fun _ x y _ => let r := F32.maxWith (b x) (b y); showBF (F32.max (b x) (b y), r.2) ++ " " ++ showBF r
-      ref := fun _ x y _ => let r := SSE.max B32 (b x) (b y); showBF r ++ " " ++ showBF r },
+      ref := fun _ x y _ => let r := refImpl.max B32 (b x) (b y); showBF r ++ " " ++ showBF r },
     { name := "F32.cmp", arity := 2, src := .f32, rounds := false
       api := fun _ x y _ =>
         s!"{reprStr (F32.cmp (b x) (b y))} {showCF (F32.ucomi (b x) (b y))} {showCF (F32.comi (b x) (b y))} \
           {(F32.cmpRflags (b x) (b y)).toNat} {F32.eq (b x) (b y)} {F32.lt (b x) (b y)} \
           {F32.le (b x) (b y)} {F32.unordered (b x) (b y)}"
       ref := fun _ x y _ =>
-        s!"{reprStr (Ref.cmp B32 (b x) (b y))} {showCF (Spec.compare x86Policy B32 false (b x) (b y))} \
-          {showCF (Spec.compare x86Policy B32 true (b x) (b y))} {(X86Float.SSE.rflags (Ref.cmp B32 (b x) (b y)))} \
-          {(Spec.eq x86Policy B32 (b x) (b y)).1} {(Spec.lt x86Policy B32 (b x) (b y)).1} \
-          {(Spec.le x86Policy B32 (b x) (b y)).1} {(Spec.unordered x86Policy B32 (b x) (b y)).1}" },
+        let c := Ref.cmp B32 (b x) (b y)
+        s!"{reprStr c} {showCF (refImpl.ucomi B32 (b x) (b y))} \
+          {showCF (refImpl.comi B32 (b x) (b y))} {(X86Float.SSE.rflags c)} \
+          {c == .eq} {c == .lt} {c == .lt || c == .eq} {c == .unordered}" },
     { name := "F32.cvtt", arity := 1, src := .f32, rounds := false
       api := fun _ x _ _ =>
         s!"{showBF (F32.cvtt32 (b x), (F32.cvtt32With (b x)).2)} {showBF (F32.cvtt32With (b x))} \
@@ -214,20 +216,20 @@ def cases64 : List Case :=
       ref := fun rm x _ _ => showBF (Ref.convert x86Policy rm B64 B32 (b x)) },
     { name := "F64.min", arity := 2, src := .f64, rounds := false
       api := fun _ x y _ => let r := F64.minWith (b x) (b y); showBF (F64.min (b x) (b y), r.2) ++ " " ++ showBF r
-      ref := fun _ x y _ => let r := SSE.min B64 (b x) (b y); showBF r ++ " " ++ showBF r },
+      ref := fun _ x y _ => let r := refImpl.min B64 (b x) (b y); showBF r ++ " " ++ showBF r },
     { name := "F64.max", arity := 2, src := .f64, rounds := false
       api := fun _ x y _ => let r := F64.maxWith (b x) (b y); showBF (F64.max (b x) (b y), r.2) ++ " " ++ showBF r
-      ref := fun _ x y _ => let r := SSE.max B64 (b x) (b y); showBF r ++ " " ++ showBF r },
+      ref := fun _ x y _ => let r := refImpl.max B64 (b x) (b y); showBF r ++ " " ++ showBF r },
     { name := "F64.cmp", arity := 2, src := .f64, rounds := false
       api := fun _ x y _ =>
         s!"{reprStr (F64.cmp (b x) (b y))} {showCF (F64.ucomi (b x) (b y))} {showCF (F64.comi (b x) (b y))} \
           {(F64.cmpRflags (b x) (b y)).toNat} {F64.eq (b x) (b y)} {F64.lt (b x) (b y)} \
           {F64.le (b x) (b y)} {F64.unordered (b x) (b y)}"
       ref := fun _ x y _ =>
-        s!"{reprStr (Ref.cmp B64 (b x) (b y))} {showCF (Spec.compare x86Policy B64 false (b x) (b y))} \
-          {showCF (Spec.compare x86Policy B64 true (b x) (b y))} {(X86Float.SSE.rflags (Ref.cmp B64 (b x) (b y)))} \
-          {(Spec.eq x86Policy B64 (b x) (b y)).1} {(Spec.lt x86Policy B64 (b x) (b y)).1} \
-          {(Spec.le x86Policy B64 (b x) (b y)).1} {(Spec.unordered x86Policy B64 (b x) (b y)).1}" },
+        let c := Ref.cmp B64 (b x) (b y)
+        s!"{reprStr c} {showCF (refImpl.ucomi B64 (b x) (b y))} \
+          {showCF (refImpl.comi B64 (b x) (b y))} {(X86Float.SSE.rflags c)} \
+          {c == .eq} {c == .lt} {c == .lt || c == .eq} {c == .unordered}" },
     { name := "F64.cvtt", arity := 1, src := .f64, rounds := false
       api := fun _ x _ _ =>
         s!"{showBF (F64.cvtt32 (b x), (F64.cvtt32With (b x)).2)} {showBF (F64.cvtt32With (b x))} \

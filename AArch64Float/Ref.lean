@@ -367,10 +367,10 @@ theorem fcvt_eq_spec (src dst : Format) (a : Bits src) :
 theorem bfcvt_eq_spec (a : Bits Format.binary32) :
     bfcvt impl env a = AArch64Float.EnvOps.bfcvt impl env a := by
   simp only [bfcvt, AArch64Float.EnvOps.bfcvt, Ref.bfcvt_eq_spec]
-theorem scvtf_eq {w : Nat} (x : BitVec w) :
+theorem scvtf_eq_spec {w : Nat} (x : BitVec w) :
     scvtf impl f env x = AArch64Float.EnvOps.scvtf impl f env x := by
   simp only [scvtf, AArch64Float.EnvOps.scvtf, Ref.scvtf_eq_spec]
-theorem ucvtf_eq {w : Nat} (x : BitVec w) :
+theorem ucvtf_eq_spec {w : Nat} (x : BitVec w) :
     ucvtf impl f env x = AArch64Float.EnvOps.ucvtf impl f env x := by
   simp only [ucvtf, AArch64Float.EnvOps.ucvtf, Ref.ucvtf_eq_spec]
 theorem toFixed_eq_spec (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f) :

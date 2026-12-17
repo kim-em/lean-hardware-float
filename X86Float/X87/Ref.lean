@@ -246,9 +246,9 @@ theorem ofInt64_eq (n : Int64) : ofInt64 n = X87.ofInt64 n := by
   unfold ofInt64 X87.ofInt64; rw [ofInt_eq]
 theorem ofUInt64_eq (n : UInt64) : ofUInt64 n = X87.ofUInt64 n := by
   unfold ofUInt64 X87.ofUInt64; rw [ofInt_eq]
-theorem ofInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofInt128With rm n = X87.ofInt128With rm n :=
+theorem ofInt128With_eq (rm : RoundingMode) (n : BitVec 128) : ofInt128With rm n = X87.ofInt128With rm n :=
   ofInt_eq rm _
-theorem ofUInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofUInt128With rm n = X87.ofUInt128With rm n :=
+theorem ofUInt128With_eq (rm : RoundingMode) (n : BitVec 128) : ofUInt128With rm n = X87.ofUInt128With rm n :=
   ofInt_eq rm _
 
 theorem cls_eq (x : F80) : cls x = X87.cls x := rfl

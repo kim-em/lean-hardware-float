@@ -103,8 +103,9 @@ Scalar SSE/SSE2 and FMA3 floating point under the MXCSR, and the x87
 80-bit extended format, following the Intel SDM:
 
 * `X86Float.x86Policy`: the `IEEEFloat.Policy` of SSE with exceptions
-  masked (`X86Float/Policy.lean`); `X86Float.Spec`: the operations at that
-  policy;
+  masked (`X86Float/Policy.lean`); the operations are `IEEEFloat.Spec.*`
+  at that policy, and the x86-only ones (`min`, `max`, the FMA3 forms,
+  `rflags`, `cvttLo`/`cvttHi`) are in `X86Float.SSE`;
 * `X86Float.F16`/`BF16`/`F32`/`F64`: the API on `BitVec 16/32/64`
   (`F64.add`, `F64.addWith rm`, conversions, comparisons, classification);
 * `X86Float.Env`, `F64.addEnv` and so on: the MXCSR (rounding control,
@@ -112,8 +113,8 @@ Scalar SSE/SSE2 and FMA3 floating point under the MXCSR, and the x87
   (`X86Float/APIEnv.lean`, `X86Float/Theory/Env.lean`);
 * `F32.cmpPred`/`F64.cmpPred`: the IEEE comparison predicates
   (`X86Float/CmpPred.lean`);
-* `X86Float.Ref`: the reference implementation in integer arithmetic,
-  proved equal to the specification; `X86Float.Fast`: the fixed-width
+* `IEEEFloat.Ref.*` at `x86Policy`: the reference implementation in integer
+  arithmetic, proved equal to the specification; `X86Float.Fast`: the fixed-width
   implementation that compiled code runs, through `@[csimp]` hooks
   (`X86Float/Fast/Csimp.lean`); `X86Float.Native`: the default-environment
   arithmetic and integer conversions on Lean core's `Float`/`Float32`;

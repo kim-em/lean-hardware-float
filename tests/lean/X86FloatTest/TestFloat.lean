@@ -10,7 +10,7 @@ open IEEEFloat
 
 Runs `testfloat_gen` (Berkeley TestFloat 3, BSD; built by
 `scripts/fetch-testfloat.sh`) as an external oracle, parses each generated
-test case and compares it with `X86Float.Spec`.  No TestFloat or SoftFloat
+test case and compares it with the specification at `x86Policy`.  No TestFloat or SoftFloat
 code is used; only the generator's output is read.
 
 Contract (see `tests/ORACLES.md`):
@@ -279,7 +279,7 @@ structure Config where
   jobs : Nat := 4
   maxReport : Nat := 5
   quiet : Bool := false
-  /-- `x86` (the default: `X86Float.Spec`, tininess after rounding),
+  /-- `x86` (the default: the specification at `x86Policy`, tininess after rounding),
   `a64` (`X86FloatTest.TestFloatA64`: tininess before rounding) or `f128`
   (`X86FloatTest.TestFloatF128`: binary128, tininess before rounding). -/
   arch : String := "x86"

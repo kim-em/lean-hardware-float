@@ -308,13 +308,13 @@ Every operation first applies the NaN rules (§4). After that:
 - `max` is the same with `gt`.
 - Invalid is raised for any NaN operand. DE as for comparisons.
 
-### Conversions between formats (`convert src dst rm`)
+### Conversions between formats (`Spec.convert x86Policy rm src dst a`)
 - NaNs follow `NaN.convert`.
 - Infinities and zeros keep their sign.
 - Finite values are rounded. Widening is always exact.
 - DE is raised for a subnormal source.
 
-### Integer to float (`ofInt f rm n`)
+### Integer to float (`Spec.ofInt x86Policy f rm n`)
 - `round(n)`; `0` gives `+0`. Only precision (and, for tiny formats,
   overflow) can be raised.
 - `cvtsi2ss`/`cvtsi2sd` from 32-bit and 64-bit sources are
@@ -1597,7 +1597,11 @@ proves each API function equal to its mirror (`@[csimp] theorem
 F32.add_eq_fast` …, 411 hooks), so compiled code runs `Fast` while the
 definitions (and `decide +kernel`) stay the specification. Both files are
 generated from `API.lean` by `scripts/gen-a64-fast-api.py` (`--check` in
-CI).
+CI). The mirrors reuse the API's names, on both architectures: with both
+`AArch64Float` and `AArch64Float.Fast` open (or `X86Float` and
+`X86Float.Fast`), `F64.add` and `C.Double.fpclassify` are ambiguous
+between `F64.add` and `Fast.F64.add`, or `C.Double.fpclassify` and
+`Fast.C.Double.fpclassify`, and must be qualified.
 
 Throughput (`bench a64`, compiled API, FPCR = 0, random operands with
 special values; targets in `tests/bench-a64-baseline.txt`, checked by the

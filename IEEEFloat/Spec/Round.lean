@@ -50,8 +50,11 @@ inductive RoundingMode where
 deriving DecidableEq, Repr, Inhabited
 
 /-- Exception flags: the five IEEE 754-2019 §7 exceptions (`precision` is
-inexact) and the denormal-operand flag, raised when an operation reads a
-subnormal operand. -/
+inexact) and the denormal-operand flag.  The denormal flag is raised only by
+the operations and policies that report it: x86 raises it for a subnormal
+operand of arithmetic, comparisons and conversions, but signed truncation of
+a subnormal to an integer leaves it clear; A64 raises it (`IDC`) only when
+`FZ` flushes a subnormal input. -/
 structure Flags where
   invalid : Bool := false
   denormal : Bool := false

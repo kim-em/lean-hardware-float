@@ -32,7 +32,8 @@ mode), for `add sub mul div` and `sqrt`:
   (`IEEEFloat.Ref.add P`, …) equal the generic specification under every
   policy above and one combining them (`IEEEFloat.Ref.add_eq_spec`, checked at
   run time);
-* **comparisons:** `eq`, `lt`, `le`, `unordered` at `x86Policy` are x86's;
+* **comparisons:** `eq`, `lt`, `le`, `unordered` at `x86Policy` agree with
+  the integer comparison `Ref.cmp` and the x86 flags written out;
   with input flushing a subnormal compares as the zero of its sign (the
   smallest subnormal equals `+0`), adding the flushing flags;
 * **flushing:** with input flushing, a subnormal operand behaves as the
@@ -198,15 +199,23 @@ def check : IO (Nat × Nat) := do
             if ref P rm a b != op P rm a b then
               failures := failures + 1
               IO.println s!"  FAIL Ref {pn} {name} {repr rm} {a.toNat} {b.toNat}"
-  -- comparisons: x86's are the generic ones at x86Policy; with input
+  -- comparisons: at x86Policy, against the integer comparison; with input
   -- flushing a subnormal compares as the zero of its sign, adding the flag
   for (name, c) in cmps do
     for a in bits do
       for b in bits do
         let x := c x86Policy a b
-        let xs := match name with
-          | "eq" => Spec.eq x86Policy fmt a b | "lt" => Spec.lt x86Policy fmt a b | "le" => Spec.le x86Policy fmt a b
-          | _ => Spec.unordered x86Policy fmt a b
+        -- independent oracle: the integer comparison, with the x86 flags written
+        -- out (quiet `eq`/`unordered`, signalling `lt`/`le`; denormal for an
+        -- ordered pair with a subnormal operand)
+        let r := IEEEFloat.Ref.cmp fmt a b
+        let den := !(a.isNaN || b.isNaN) && (a.isSubnormal || b.isSubnormal)
+        let quiet : Flags := { invalid := a.isSNaN || b.isSNaN, denormal := den }
+        let signaling : Flags := { invalid := a.isNaN || b.isNaN, denormal := den }
+        let xs : Bool × Flags := match name with
+          | "eq" => (r == .eq, quiet) | "lt" => (r == .lt, signaling)
+          | "le" => (r == .lt || r == .eq, signaling)
+          | _ => (r == .unordered, quiet)
         checked := checked + 1
         if x != xs then
           failures := failures + 1

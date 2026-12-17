@@ -205,9 +205,9 @@ theorem ofUInt64_eq (n : UInt64) : ofUInt64 n = Ref.ofUInt64 n := by
   simp only [Int.natAbs_natCast, show decide ((n.toNat : Int) < 0) = false by simp]
   congr
   simp [Nat.toUInt64]
-theorem ofInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofInt128With rm n = Ref.ofInt128With rm n :=
+theorem ofInt128With_eq (rm : RoundingMode) (n : BitVec 128) : ofInt128With rm n = Ref.ofInt128With rm n :=
   ofIntW_eq rm _ (natAbs_toInt_lt (Nat.le_refl _) n)
-theorem ofUInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofUInt128With rm n = Ref.ofUInt128With rm n :=
+theorem ofUInt128With_eq (rm : RoundingMode) (n : BitVec 128) : ofUInt128With rm n = Ref.ofUInt128With rm n :=
   ofIntW_eq rm _ (by simpa using n.isLt)
 
 end Fast

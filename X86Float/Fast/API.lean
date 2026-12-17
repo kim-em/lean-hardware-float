@@ -25,6 +25,10 @@ The same signatures as `X86Float.F32` / `X86Float.F64` (`X86Float/API.lean`),
 computed by the `UInt64` implementations of `X86Float.Fast`, and proved
 equal to the reference implementation (`*_eq_ref`).  The `@[csimp]` hooks
 replacing the public API by these are in `X86Float/Fast/Csimp.lean`.
+
+The names are those of the API, so with both `X86Float` and
+`X86Float.Fast` open, `F64.add` and the rest are ambiguous; write
+`X86Float.F64.add` or `Fast.F64.add`.
 -/
 
 namespace X86Float

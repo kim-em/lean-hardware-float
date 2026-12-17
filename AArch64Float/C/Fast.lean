@@ -23,6 +23,11 @@ decoded value) are not API calls, so they get their own hooks here: the
 same operations on the `UInt64` image of the encoding
 (`IEEEFloat.Fast.toInt32OptU`, `isNaNU`, …), each proved equal to the
 C view's definition.
+
+`Fast.C.Double` and `Fast.C.Single` use the names of `C.Double` and
+`C.Single`, so with both `AArch64Float` and `AArch64Float.Fast` open,
+`C.Double.toInt32?` and the rest are ambiguous; write
+`AArch64Float.C.Double.toInt32?` or `Fast.C.Double.toInt32?`.
 -/
 
 namespace AArch64Float

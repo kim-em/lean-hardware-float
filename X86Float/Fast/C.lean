@@ -21,6 +21,11 @@ functions gets its own hook here: to the `Fast` API function it forwards to,
 or to a `UInt64` version (`Fast.C`) proved equal.  The Annex F unsigned
 conversions `toUInt32AnnexF`/`toUInt64AnnexF`, which have no x86 instruction,
 run the integer kernel `IEEEFloat.Fast.toUIntAnnexFU` on the word.
+
+`Fast.C.Double` and `Fast.C.Single` use the names of `C.Double` and
+`C.Single`, so with both `X86Float` and `X86Float.Fast` open, `C.Double.fmin`
+and the rest are ambiguous; write `X86Float.C.Double.fmin` or
+`Fast.C.Double.fmin`.
 -/
 
 namespace X86Float
