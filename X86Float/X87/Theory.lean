@@ -68,7 +68,7 @@ theorem convert_store (rm : RoundingMode) (src dst : Format) (a : Bits src) :
   rw [← decode_sign a]
   cases decode a <;>
     simp [Value.isNaN, Value.isInf, Policy.finite, Policy.roundBits, Policy.round,
-      IEEEFloat.Spec.finite, IEEEFloat.roundBits, Policy.denormalValue, IEEEFloat.Spec.inf,
+      IEEEFloat.Spec.finite, IEEEFloat.roundBits_def, Policy.denormalValue, IEEEFloat.Spec.inf,
       roundWith_afterRounding, Flags.or_empty, Value.sign]
 
 /-- The result bits of a store are those of the SSE conversion. -/
@@ -468,7 +468,7 @@ private theorem finite_int_exact (rm : RoundingMode) {n : Int} (hn : n.natAbs �
     simp [Value.zero, Value.toRat?, Value.sig]
   · rename_i h0
     obtain ⟨be, m, h1, h2, h3, hfl⟩ := round_of_representable Format.x87_wf rm hrep h0
-    unfold IEEEFloat.roundBits
+    rw [roundBits_def]
     generalize hR : round fmt rm (n : Rat) = R at h1 h3 hfl
     obtain ⟨R1, R2⟩ := R
     simp only at h1 h3 hfl ⊢

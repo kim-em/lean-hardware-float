@@ -367,7 +367,7 @@ theorem scaleB_exact (hf : f.WF) {a : Bits f} (k : Int) (ha : a.isFinite = true)
     · trivial
     rw [show encode (Value.zero a.sign : Value f) = zero f a.sign from rfl, decode_zero hf]
     simp [Value.toRat?, Value.sig]
-  · simp only [h0, ↓reduceIte, roundBits]
+  · simp only [h0, ↓reduceIte, roundBits_def]
     obtain ⟨be, m, h1, h2, h3, h4⟩ := round_of_representable hf rm hr h0
     rw [h4, Flags.empty_or', h1, decode_encode h2]
     refine ⟨rfl, by rw [← h3, h1], ?_⟩

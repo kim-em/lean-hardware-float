@@ -31,7 +31,7 @@ theorem roundWith_eq (t : Tininess) (f : Format) (rm : RoundingMode) (q : Rat) :
       ((round f rm q).1, { (round f rm q).2 with
         underflow := (round f rm q).2.precision && !(round f rm q).2.overflow &&
           isTinyWith t f rm q }) := by
-  unfold roundWith round
+  unfold round roundWith
   split
   · rfl
   · simp only []
@@ -71,7 +71,7 @@ theorem roundBitsWith_eq (t : Tininess) (f : Format) (rm : RoundingMode) (q : Ra
       ((roundBits f rm q).1, { (roundBits f rm q).2 with
         underflow := (roundBits f rm q).2.precision && !(roundBits f rm q).2.overflow &&
           isTinyWith t f rm q }) := by
-  simp only [roundBitsWith, roundBits, roundWith_eq]
+  simp only [roundBitsWith, roundBits_def, roundWith_eq]
 
 namespace Ref
 

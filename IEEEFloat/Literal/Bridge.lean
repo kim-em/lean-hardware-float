@@ -133,9 +133,9 @@ theorem signedLiteral_ok_iff (f : Format) (ty : CType) (s : String) (b : Bits f)
 theorem round_sign_of_nonneg (f : Format) {q : Rat} (hq : 0 ≤ q) :
     (round f .nearestEven q).1.sign = false := by
   by_cases h0 : q = 0
-  · subst h0; simp [round, Value.zero, Value.sign]
+  · subst h0; simp [round, roundWith, Value.zero, Value.sign]
   have h2 : decide (q < 0) = false := by simp; exact Rat.not_lt.mpr hq
-  unfold round
+  unfold round roundWith
   simp only [h0, ite_false, h2, Bool.false_eq_true, ite_false]
   repeat' split
   all_goals first

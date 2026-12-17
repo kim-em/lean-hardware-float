@@ -139,7 +139,7 @@ theorem rat_ne_zero_of_sig {f : Format} {s : Bool} {be m : Nat}
 /-- A value below `2^emin` in magnitude does not overflow when rounded to bfloat16. -/
 theorem round_bf16_no_overflow (rm : RoundingMode) {q : Rat} (hq : q.abs < (2 : Rat) ^ (-126 : Int)) :
     (round Format.bfloat16 rm q).2.overflow = false := by
-  unfold round
+  unfold round roundWith
   split
   · rfl
   · rename_i h0
@@ -164,7 +164,7 @@ theorem decode_zero32 (s : Bool) : decode (encode (Value.zero s) : Bits Format.b
 theorem round_flags (f : Format) (rm : RoundingMode) (q : Rat) :
     (round f rm q).2.invalid = false ∧ (round f rm q).2.denormal = false ∧
       (round f rm q).2.divByZero = false := by
-  unfold round
+  unfold round roundWith
   split
   · exact ⟨rfl, rfl, rfl⟩
   · simp only []

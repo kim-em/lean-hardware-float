@@ -213,7 +213,7 @@ theorem sqrt_nearest_round (f : Format) {q : Rat} (hq : 0 < q)
     (round f .nearestEven q).1 = (round f .nearestAway q).1 := by
   have hq0 : q ≠ 0 := by grind
   have hn : decide (q < 0) = false := by simp; grind
-  unfold round
+  unfold round roundWith
   simp only [hq0, hn, ite_false, Bool.false_eq_true]
   rw [sqrt_nearest_roundToInt false _ h]
   generalize roundToInt _ _ _ = k
@@ -331,10 +331,9 @@ theorem sqrt_nearest_roundBits (f : Format) {E Q : Int} (k : Nat)
     (hQ : Q = f.quantumExp E) (hlt : (k : Rat) * 2 ^ Q < 2 ^ (E + 1) + 2 ^ Q) :
     (roundBits f .nearestEven ((k : Rat) * 2 ^ Q)).1 =
       (roundBits f .nearestAway ((k : Rat) * 2 ^ Q)).1 := by
-  unfold roundBits
-  simp only
+  simp only [roundBits_def]
   by_cases hk : k = 0
-  · subst hk; simp [round]
+  · subst hk; simp [round, roundWith]
   · have hr0 : 0 < (k : Rat) * 2 ^ Q :=
       Rat.mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hk) (two_zpow_pos _)
     rw [sqrt_nearest_round f hr0 (sqrt_nearest_noHalf f k hQ hlt hr0)]

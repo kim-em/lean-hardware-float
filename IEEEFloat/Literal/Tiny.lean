@@ -369,10 +369,10 @@ theorem DLit.toBitsBefore_eq (f : Format) (rm : RoundingMode) (l : DLit) :
   generalize hq : l.toLiteral.value = q at htb
   by_cases h0 : q = 0
   · subst h0
-    simp [roundBits, round]
+    simp [roundBits_def, round, roundWith]
   · have hu : (roundBits f rm q).2.underflow =
         ((roundBits f rm q).2.precision && !(roundBits f rm q).2.overflow && isTiny f rm q) := by
-      simp only [roundBits]; exact round_underflow f rm q
+      simp only [roundBits_def]; exact round_underflow f rm q
     rw [hu, htb h0]
     simp only [isTinyWith]
     congr 2

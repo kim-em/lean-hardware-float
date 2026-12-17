@@ -567,7 +567,7 @@ theorem pcR_extended (rm : RoundingMode) (neg : Bool) (n d : Nat) (k : Int) (hd 
           c1 := roundedUp (Value.signRat neg * ((n : Rat) / d) * 2 ^ k)
             (decode (roundBitsP x87Policy fmt rm neg n d k).1) (roundBitsP x87Policy fmt rm neg n d k).2 }) := by
   rw [roundBitsP_x87, Ref.roundBits_eq _ _ _ _ _ _ hd]
-  unfold pcR pcRoundBits IEEEFloat.roundBits
+  unfold pcR pcRoundBits; rw [roundBits_def]
   simp only [widenValue_extended]
   rfl
 

@@ -526,7 +526,7 @@ theorem ofHex_fold (f : Format) (rm : RoundingMode) (hf : f.WF) {m c : Nat} (e :
     (hm : 2 ^ (c + f.p) ≤ m) (h : m % 2 ^ c ≠ 0) :
     ofHex f rm m e = ofHex f rm (2 * (m / 2 ^ c) + 1) (e + c - 1) := by
   have hp := WF.one_le_p hf
-  unfold ofHex roundBits
+  unfold ofHex; simp only [roundBits_def]
   have hm0 : m ≠ 0 := by have := Nat.two_pow_pos (c + f.p); lia
   -- both values in units of `2^(e-1)`
   have r1 : (m : Rat) * (2 : Rat) ^ e = ((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by

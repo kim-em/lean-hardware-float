@@ -116,7 +116,7 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
   have hconv : ∀ m : Nat, (m : Rat) ≠ 0 →
       Spec.ofInt f rm (m : Int) = (encode (round f rm m).1, (round f rm m).2) := by
     intro m hm
-    simp only [Spec.ofInt_eq_finite]; unfold Spec.finite roundBits
+    simp only [Spec.ofInt_eq_finite]; unfold Spec.finite; rw [roundBits_def]
     rw [Rat.intCast_natCast]; simp [hm]
   rw [hconv H hH0, hconv n hn0, ← hdr]
   -- the rounding of `h`
@@ -173,7 +173,7 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
     have := Rat.mul_pos (Std.lt_of_lt_of_le (pow_pos _) hr0) (pow_pos (1 : Int))
     exact Rat.ne_of_gt this
   unfold Spec.finite
-  simp only [hnz, ↓reduceIte, roundBits]
+  simp only [hnz, ↓reduceIte, roundBits_def]
   obtain ⟨be', m', b1, b2, b3, b4⟩ := round_of_representable hf rm hrep hnz
   rw [b4, Flags.or_empty, hW.1]
   congr 2

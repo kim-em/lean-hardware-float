@@ -234,7 +234,7 @@ theorem round_signed (f : Format) (rm : RoundingMode) (neg : Bool) {a : Rat} (ha
         (decide (((roundToInt rm neg (a / (2 : Rat) ^ f.quantumExp (Rat'.log2 a)) : Nat) : Rat) *
           (2 : Rat) ^ f.quantumExp (Rat'.log2 a) ≠ a) && tinyOf f rm neg a) := by
   rw [← isTiny_signed f rm ha]
-  unfold round
+  unfold round roundWith
   simp only [signed_ne_zero ha, ite_false]
   simp only [signed_neg_iff ha, signed_abs]
   rfl

@@ -310,8 +310,8 @@ theorem round_cases (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) :
           2 ^ cellQ f q.abs ≠ q.abs),
       underflow := decide ((roundToInt rm (decide (q < 0)) (q.abs / 2 ^ cellQ f q.abs) : Rat) *
           2 ^ cellQ f q.abs ≠ q.abs) && isTiny f rm q }
-  unfold round
-  simp only [hq, ↓reduceIte, abs_eq_ite]
+  unfold round roundWith
+  simp only [hq, ↓reduceIte, abs_eq_ite, isTinyWith_afterRounding]
   unfold rmag
   unfold cellQ at P
   simp only at P
@@ -345,7 +345,7 @@ theorem Grid.onGrid_abs {x : Rat} : OnGrid f x.abs ↔ OnGrid f x := by
 theorem Grid.abs_abs (x : Rat) : x.abs.abs = x.abs := Rat.abs_of_nonneg Rat.abs_nonneg
 
 theorem round_zero (rm : RoundingMode) : round f rm 0 = (Value.zero false, {}) := by
-  simp [round]
+  simp [round, roundWith]
 
 theorem representable_zero (hf : f.WF) : Representable f 0 := by
   refine ⟨Value.zero false, ⟨?_, Nat.two_pow_pos _⟩, ?_⟩
@@ -515,14 +515,14 @@ theorem roundBits_rat (hf : f.WF) (rm : RoundingMode) (b : Bits f) (hfin : (deco
     rw [hs] at h1 h2
     have he : (Value.finite s be' m' : Value f) = .finite s be m :=
       Value.finite_eq_of_toRat? hf h2 hv rfl (by rw [← h1, h3, hq])
-    unfold roundBits
+    rw [roundBits_def]
     generalize hR : round f rm (Value.finite s be m : Value f).rat = R at h1 hfl
     obtain ⟨R1, R2⟩ := R
     simp only at h1 hfl ⊢
     rw [h1, he, ← hd, encode_decode, hfl]
 
 theorem roundBits_zero (rm : RoundingMode) : roundBits f rm 0 = (encode (Value.zero false), {}) := by
-  simp [roundBits, round_zero]
+  simp [roundBits_def, round_zero]
 
 end IEEEFloat
 

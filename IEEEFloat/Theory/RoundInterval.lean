@@ -271,7 +271,7 @@ theorem round_pos_eq (f : Format) {q : Rat} (hq : 0 < q) :
   have h0 : q ≠ 0 := Rat.ne_of_gt hq
   have h1 : ¬ q < 0 := Rat.not_lt.mpr (Rat.le_of_lt hq)
   have h2 : decide (q < 0) = false := by simp [h1]
-  unfold round
+  unfold round roundWith
   rw [ite_eq_right_iff.mpr (fun h => absurd h h0)]
   simp only [h2, Bool.false_eq_true, ite_false, qOf, overflowValue]
   have hF := Nat.two_pow_pos f.fracBits
@@ -462,7 +462,7 @@ theorem round_sign_of_neg (f : Format) (rm : RoundingMode) {q : Rat} (hq : q < 0
     (round f rm q).1.sign = true := by
   have h0 : q ≠ 0 := Rat.ne_of_lt hq
   have h2 : decide (q < 0) = true := by simp [hq]
-  unfold round
+  unfold round roundWith
   rw [ite_eq_right_iff.mpr (fun h => absurd h h0)]
   simp only [h2, ite_true]
   repeat' split
@@ -617,7 +617,7 @@ theorem round_ne_eq_iff {f : Format} (hf : f.WF) {be m : Nat} (hbe : be < f.maxB
       intro h
       by_cases h0 : q = 0
       · subst h0
-        simp [round, Value.zero] at h
+        simp [round, roundWith, Value.zero] at h
         lia
       · have := round_sign_of_neg f .nearestEven (Rat.lt_of_le_of_ne hq' h0)
         rw [h] at this
@@ -723,7 +723,7 @@ theorem round_neg_eq (f : Format) {q : Rat} (hq : 0 < q) :
   have h1 : -q < 0 := by grind
   have h2 : decide (-q < 0) = true := by simp [h1]
   have h3 : -(-q) = q := Rat.neg_neg q
-  unfold round
+  unfold round roundWith
   rw [ite_eq_right_iff.mpr (fun h => absurd h h0)]
   simp only [h2, ite_true, h3, qOf, overflowValue]
   have hF := Nat.two_pow_pos f.fracBits
@@ -801,7 +801,7 @@ theorem round_ne_valid {f : Format} (hf : f.WF) (q : Rat) : (round f .nearestEve
       | (simp only [Value.Valid]; lia)
   by_cases h0 : q = 0
   · subst h0
-    simp only [round, ite_true, Value.zero, Value.Valid]
+    simp only [round, roundWith, ite_true, Value.zero, Value.Valid]
     lia
   by_cases hn : q < 0
   · have hr : 0 < -q := by grind
@@ -813,7 +813,7 @@ theorem round_ne_valid {f : Format} (hf : f.WF) (q : Rat) : (round f .nearestEve
 
 theorem roundBits_fst (f : Format) (rm : RoundingMode) (q : Rat) :
     (roundBits f rm q).1 = encode (round f rm q).1 := by
-  unfold roundBits; cases round f rm q; rfl
+  rw [roundBits_def]
 
 theorem roundBits_eq_iff_round_eq {f : Format} (hf : f.WF) (q : Rat) (b : Bits f) :
     (roundBits f .nearestEven q).1 = b ↔ (round f .nearestEven q).1 = decode b := by
@@ -841,7 +841,7 @@ theorem roundBits_ne_neg {f : Format} (hf : f.WF) {q : Rat} (hq : q ≠ 0) :
 
 theorem roundBits_zero (f : Format) (rm : RoundingMode) :
     (roundBits f rm 0).1 = encode (Value.zero false : Value f) := by
-  rw [roundBits_fst]; simp [round]
+  rw [roundBits_fst]; simp [round, roundWith]
 
 theorem inInterval_self {f : Format} {be m : Nat} :
     inInterval (Value.finite false be m : Value f).roundLo (Value.finite false be m : Value f).roundHi

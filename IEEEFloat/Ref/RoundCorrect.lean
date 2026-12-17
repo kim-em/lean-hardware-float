@@ -469,7 +469,7 @@ theorem round_eq (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k : 
   rcases Nat.eq_zero_or_pos n with hn | hn
   · subst hn
     have h0 : Value.signRat neg * (((0 : Nat) : Rat) / d) * 2 ^ k = 0 := by simp [Rat.div_def]
-    rw [h0]; simp [Ref.round, IEEEFloat.round]
+    rw [h0]; simp [Ref.round, IEEEFloat.round, IEEEFloat.roundWith]
   have hpos := natDiv_pos hn hd
   have hk := two_zpow_pos k
   have hapos : 0 < (n : Rat) / d * 2 ^ k := by
@@ -478,7 +478,8 @@ theorem round_eq (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k : 
   rw [Rat.mul_assoc] at htiny ⊢
   obtain ⟨hq0, hneg, ha⟩ := signed_facts neg hapos
   have hn0 : n ≠ 0 := by lia
-  simp only [Ref.round, IEEEFloat.round, hq0, hn0, hneg, ha, ite_false, htiny]
+  simp only [Ref.round, IEEEFloat.round, IEEEFloat.roundWith, isTinyWith_afterRounding, hq0, hn0, hneg, ha,
+    ite_false, htiny]
   rw [← log2_eq n d k hn hd]
   generalize log2 n d k = E
   have hD := scale_den_pos n d (k - f.quantumExp E) hd
@@ -500,7 +501,8 @@ theorem roundBits_eq (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (
     (hd : 0 < d) :
     Ref.roundBits f rm neg n d k =
       IEEEFloat.roundBits f rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k) := by
-  simp only [Ref.roundBits, IEEEFloat.roundBits, round_eq f rm neg n d k hd]
+  simp only [Ref.roundBits, IEEEFloat.roundBits, IEEEFloat.roundBitsWith, roundWith_afterRounding,
+    round_eq f rm neg n d k hd]
 
 end Ref
 end IEEEFloat

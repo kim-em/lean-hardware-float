@@ -303,7 +303,7 @@ theorem pack_sqrtCore {M : Nat} {e : Int} (hM : 0 < M) (hMp : M < 2 ^ f.p)
   unfold Spec.sqrtPos
   simp only
   rw [hlogx, hE, hQ, Ref.sqrtChoose_eq]
-  unfold roundBits
+  rw [roundBits_def]
   simp only
   rw [Ref.round_eq _ _ _ _ _ _ (by decide)]
   rw [sqrtChoose_rescale M e Q T hT2 hTQ hcase, hNc]

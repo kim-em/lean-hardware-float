@@ -95,7 +95,7 @@ theorem exactBits_facts (hf : f.WF) {q : Rat} (hrep : Representable f q) (hq : 1
   obtain ⟨be, m, h1, hv, h3, -⟩ := round_of_representable hf .nearestEven hrep hq0
   simp only [hqpos, decide_false] at h1 hv
   have hd : decode (exactBits f q) = .finite false be m := by
-    unfold exactBits roundBits
+    unfold exactBits; rw [roundBits_def]
     generalize round f .nearestEven q = R at h1
     obtain ⟨v, fl⟩ := R
     simp only at h1 ⊢

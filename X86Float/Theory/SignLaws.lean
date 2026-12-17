@@ -62,8 +62,8 @@ theorem isTiny_neg (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) :
 theorem round_neg (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) :
     round f rm (-q) = ((round f rm.swapDir q).1.flipSign, (round f rm.swapDir q).2) := by
   have hq' : -q ≠ 0 := by grind
-  unfold IEEEFloat.round
-  rw [isTiny_neg rm hq]
+  unfold IEEEFloat.round IEEEFloat.roundWith
+  rw [isTinyWith_afterRounding, isTiny_neg rm hq]
   simp only [hq, hq', ite_false]
   rw [abs_neg' q hq, decide_neg_lt hq, roundToInt_not, overflowValue_not]
   generalize decide (q < 0) = n
@@ -109,7 +109,7 @@ theorem finite_neg (rm : RoundingMode) (q : Rat) (zs : Bool) :
     simp only [hq, ite_true]
     rw [neg_encode]; rfl
   · have : -q ≠ 0 := by grind
-    simp only [this, hq, ite_false, IEEEFloat.roundBits]
+    simp only [this, hq, ite_false, roundBits_def]
     rw [round_neg rm hq, neg_encode]
 
 variable {rm : RoundingMode}

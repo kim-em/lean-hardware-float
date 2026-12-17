@@ -272,7 +272,7 @@ theorem roundQ_eq_round (f : Format) (rm : RoundingMode) (neg : Bool) (n : Nat) 
   · subst hn
     have : signed neg (((0 : Nat) : Rat) / (d : Rat) * (2 : Rat) ^ k) = 0 := by
       cases neg <;> simp [signed, Rat.div_def]
-    rw [this]; unfold roundQ round; simp
+    rw [this]; unfold roundQ round roundWith; simp
   have ha : 0 < (n : Rat) / (d : Rat) * (2 : Rat) ^ k := by
     apply Rat.mul_pos _ (two_zpow_pos k)
     rw [Rat.lt_div_iff (by exact_mod_cast hd), Rat.zero_mul]; exact_mod_cast (show 0 < n by lia)
@@ -296,7 +296,7 @@ theorem roundQ_eq_round (f : Format) (rm : RoundingMode) (neg : Bool) (n : Nat) 
 theorem roundQBits_eq_roundBits (f : Format) (rm : RoundingMode) (neg : Bool) (n : Nat) {d : Nat}
     (hd : 0 < d) (k : Int) (hp : 1 ≤ f.p) :
     roundQBits f rm neg n d k = roundBits f rm (signed neg ((n : Rat) / (d : Rat) * (2 : Rat) ^ k)) := by
-  unfold roundQBits roundBits; rw [roundQ_eq_round f rm neg n hd k hp]
+  unfold roundQBits; rw [roundBits_def]; rw [roundQ_eq_round f rm neg n hd k hp]
 
 end LitConv
 end IEEEFloat

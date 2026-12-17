@@ -247,7 +247,7 @@ theorem finite_pass (hf : f.WF) (P : Policy) (hno : P.flushOutput f = none) (rm 
   have hq : (decode r).rat ≠ 0 := by rw [hd]; exact rat_ne_zero hf hv hz
   have hfin : (decode r).isFinite = true := by rw [hd]; rfl
   have hR := roundBits_rat hf rm r hfin hq
-  unfold roundBits at hR
+  rw [roundBits_def] at hR
   have h1 : encode (round f rm (decode r).rat).1 = r := congrArg Prod.fst hR
   have h2 : (round f rm (decode r).rat).2 = {} := congrArg Prod.snd hR
   unfold Policy.finite Policy.roundBits Policy.round

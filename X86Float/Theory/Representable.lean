@@ -55,7 +55,7 @@ theorem convert_finite {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (
       obtain ⟨be', m', h1, h2, h3, hfl⟩ := round_of_representable hg rm hrep h0
       have hs := Value.sign_eq_of_toRat? hq h0
       refine ⟨_, ?_, h2, rfl, hs, by rw [hq, ← h1, h3]⟩
-      simp only [h0, ↓reduceIte, roundBits]
+      simp only [h0, ↓reduceIte, roundBits_def]
       generalize hR : round g rm (Value.finite s be m : Value f).rat = R at h1 hfl
       obtain ⟨R1, R2⟩ := R
       simp only at h1 hfl ⊢
@@ -197,7 +197,7 @@ theorem convert_ofInt_of_representable {g : Format} (hg : g.WF) (rm rm' : Roundi
   · have hq : ((n : Rat)) ≠ 0 := by exact_mod_cast h0
     obtain ⟨be, m, h1, h2, h3, -⟩ := round_of_representable hg rm' hn hq
     have hfin : (finite g rm' n false).1 = encode (Value.finite (decide ((n : Rat) < 0)) be m) := by
-      unfold finite roundBits; rw [ite_eq_right hq]; dsimp only; rw [h1]
+      unfold finite; rw [roundBits_def]; rw [ite_eq_right hq]; dsimp only; rw [h1]
     rw [hfin, convert_fst_of_isFinite]
     · rw [decode_encode h2]
       have : (Value.finite (decide ((n : Rat) < 0)) be m : Value g).rat = n := by

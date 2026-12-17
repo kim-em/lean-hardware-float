@@ -92,7 +92,7 @@ theorem exactDec_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) (hp : 1
 theorem ofDecimal_of_huge (f : Format) (rm : RoundingMode) {m : Nat} {e : Int}
     (h : (2 : Rat) ^ (f.emax + 1) ≤ (m : Rat) * (10 : Rat) ^ e) :
     ofDecimal f rm m e = overflowBits f rm := by
-  unfold ofDecimal roundBits
+  unfold ofDecimal; rw [roundBits_def]
   rw [round_pos, round_of_huge f rm false h]; rfl
 
 theorem cellRound_zero_eq_tinyMant (rm : RoundingMode) : cellRound rm false 0 = tinyMant rm := by
@@ -104,7 +104,7 @@ theorem ofDecimal_of_tiny (f : Format) (rm : RoundingMode) (hf : f.WF) {m : Nat}
   have ha : 0 < (m : Rat) * (10 : Rat) ^ e :=
     Rat.mul_pos (by exact_mod_cast (show 0 < m by lia)) (ten_zpow_pos e)
   have hp : 2 ≤ f.p := by unfold Format.WF at hf; lia
-  unfold ofDecimal roundBits
+  unfold ofDecimal; rw [roundBits_def]
   rw [round_pos, round_of_tiny f rm false hp (WF.emin_le_emax hf) ha h, cellRound_zero_eq_tinyMant]; rfl
 
 /-- `m · 10^t ≥ 2^lm · 8^t`. -/
@@ -220,7 +220,7 @@ theorem ofDecimal_fold (f : Format) (rm : RoundingMode) (hf : f.WF) {m t r : Nat
     · exact (Rat.mul_lt_mul_right hS).mp (Std.lt_of_lt_of_le hu' r2)
   obtain ⟨c1l, c1u⟩ := cell a₁ b1l b1u
   obtain ⟨c2l, c2u⟩ := cell a₂ b2l b2u
-  unfold ofDecimal roundBits
+  unfold ofDecimal; simp only [roundBits_def]
   rw [ha1, ha2, round_pos f rm a₁, round_pos f rm a₂, round_eq_of_cell f rm false hp l1 l2 c1l c1u c2l c2u]
 
 /-! ## Main theorems -/
@@ -255,7 +255,7 @@ theorem ofDecimalImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
   have hp := WF.one_le_p hf
   split
   · rename_i hm; subst hm
-    unfold ofDecimal roundBits round
+    unfold ofDecimal; rw [roundBits_def]; unfold round roundWith
     simp
   rename_i hm
   split
@@ -311,13 +311,13 @@ theorem ofHexImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
   have hp := WF.one_le_p hf
   split
   · rename_i hm; subst hm
-    unfold ofHex roundBits round
+    unfold ofHex; rw [roundBits_def]; unfold round roundWith
     simp
   rename_i hm
   have hb := natCast_bounds_log2 hm
   split
   · rename_i hov
-    unfold ofHex roundBits
+    unfold ofHex; rw [roundBits_def]
     rw [round_pos, round_of_huge f rm false]
     · rfl
     · exact Rat.le_trans (two_zpow_le_two_zpow hov)
@@ -327,7 +327,7 @@ theorem ofHexImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
     have ha : 0 < (m : Rat) * (2 : Rat) ^ e :=
       Rat.mul_pos (by exact_mod_cast (show 0 < m by lia)) (two_zpow_pos e)
     have hp2 : 2 ≤ f.p := by unfold Format.WF at hf; lia
-    unfold ofHex roundBits
+    unfold ofHex; rw [roundBits_def]
     rw [round_pos, round_of_tiny f rm false hp2 (WF.emin_le_emax hf) ha, cellRound_zero_eq_tinyMant]
     · rfl
     · apply Std.lt_of_lt_of_le _ (two_zpow_le_two_zpow hti)
