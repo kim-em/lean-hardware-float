@@ -2250,12 +2250,17 @@ A negative result still has to become a big `Nat`. No Lean-level route
 builds one more cheaply than core's `UInt64.toNat`, which costs about 75 ns
 to allocate and free on the EPYC. So a binary64 call with a negative result
 costs about ten times as much as one with a positive result. Only an API
-on `UInt64` or `Float` values would avoid that. Binary32 values are always
-small `Nat`s and have no such cost.
+on `UInt64` or `Float` values would avoid that. On a 64-bit host, binary32
+values are always small `Nat`s and have no such cost. On a 32-bit runtime
+the small-`Nat` limit is `2 ^ 31`, so a binary32 encoding with its sign bit
+set is boxed there too.
 
-Nanoseconds per call, before and after issue #54, from `bench nativens`.
-The operands are built before timing, and each figure is the median of five
-runs on one core:
+The table gives nanoseconds per call, before and after issue #54. Each
+figure is the median of five runs of `.lake/build/bin/bench 4096000
+nativens` pinned to one core. The first argument is the number of calls per
+line. The `nativens` group times calls on operands built before timing. The
+"before" figures come from commit 5949e30, which adds the benchmark alone on
+top of the old entry points:
 
 | Host | Call | positive operands | negative operands |
 |---|---|---|---|

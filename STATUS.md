@@ -1056,13 +1056,14 @@ Non-module files may import it as before.
   `IEEEFloat.Fast.toU64` (`USize.ofNat` on a 64-bit host, about 1 ns;
   `toU64_eq` proves it is `UInt64.ofBitVec`). The public API and every
   result bit are unchanged. Nanoseconds per call on negative operands,
-  before and after (`bench nativens`, medians of five runs on one core):
+  before and after, from `bench 4096000 nativens` (medians of five runs
+  on one core; "before" is 5949e30, the benchmark alone):
   EPYC 9R14 x86 `F64.add` 194 to 87, `F64.mul` 118 to 12, `F64.fma` 218
   to 59, `F64.ofUInt64` 58 to 4.5; Graviton4 A64 `F64.add` 236 to 117,
   `F64.mul` 121 to 8.7, `F64.madd` 248 to 75, `F64.cvtzu64` 62 to 4.2.
   Positive operands cost up to 2 ns more, for the word-size test. A
-  negative result still pays for its big `Nat`. Binary32 was already about
-  4 to 7 ns per call.
+  negative result still pays for its big `Nat`. Binary32 on a 64-bit host
+  was already about 4 to 7 ns per call.
 
 - Core types (milestone 19, docs/SPEC.md §1, §21). Formats and decoding
   use Lean core's model types. `IEEEFloat.Format` keeps its domain and constructor.

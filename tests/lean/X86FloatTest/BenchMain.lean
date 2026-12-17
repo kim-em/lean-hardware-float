@@ -410,9 +410,11 @@ def nsInputs (w : Nat) (neg : Bool) (n : Nat) : Array (BitVec w × BitVec w × B
   let t1 ← IO.monoNanosNow
   return ((t1 - t0).toFloat / (reps * inputs.size).toFloat, acc)
 
-/-- A result read in test code with one load (`USize.ofNat` reads the low
-word of a big `Nat` without the temporaries of `UInt64.ofNat`). -/
-@[inline] def nsRead {w : Nat} (r : BitVec w) : UInt64 := (USize.ofNat r.toNat).toUInt64
+/-- A result read in test code, all 64 bits of it.  On a 64-bit host this
+is one load: `USize.ofNat` reads the low word of a big `Nat` without the
+temporaries of `UInt64.ofNat`. -/
+@[inline] def nsRead {w : Nat} (r : BitVec w) : UInt64 :=
+  if System.Platform.numBits = 64 then (USize.ofNat r.toNat).toUInt64 else r.toNat.toUInt64
 
 /-- The loop and the result read alone: an entry point returning its first operand. -/
 @[noinline] def nsFloor {w : Nat} (a _b _c : BitVec w) : BitVec w := a
