@@ -28,8 +28,8 @@ bit operation:
 * `fmin`/`fmax` are **`fminnm`/`fmaxnm`** (IEEE 754-2008 `minNum`/`maxNum`,
   DDI 0487 `FPMinNum`/`FPMaxNum`): a single quiet NaN argument loses; for two
   quiet NaNs the result is the first, quieted; `fmin(−0, +0) = −0` and
-  `fmax(−0, +0) = +0` in either order.  Unlike the x86 view (`IEEEFloat.C.fmin`,
-  the target-neutral `IEEEFloat.C.fmin`), a *signalling* NaN argument is not
+  `fmax(−0, +0) = +0` in either order.  Unlike the target-neutral
+  `IEEEFloat.C.fmin`, which the x86 view uses, a *signalling* NaN argument is not
   treated as quiet: the result is that NaN quieted, with invalid (signalling
   NaNs are outside C11 Annex F, F.2.1).  On non-signalling arguments the two
   agree bit for bit (`AArch64Float.Consumer.fminnm_eq_fmin`);

@@ -107,7 +107,7 @@ The layers of `X86Float`:
 | API | `X86Float/API.lean`, `APIEnv.lean`, `APIHalf.lean` | `F32`/`F64` (and `F16`/`BF16`) on `BitVec`, defined as the specification |
 | Reference and fast implementations | `X86Float/Ref/`, `X86Float/Fast/` | proved equal to the specification; the API runs the fast code through proved `@[csimp]` lemmas |
 | Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
-| Literals and printing | `IEEEFloat/Literal/`, `X86Float/Literal/` | C11 floating constants (proved parser and exact conversion), hex and shortest decimal printing; the x86 layer adds the `F32`/`F64` entry points and the Clinger fast path |
+| Literals and printing | `IEEEFloat/Literal/`, `X86Float/Literal/` | C11 floating constants (proved parser and exact conversion), hex and shortest decimal printing; the x86 and AArch64 layers add the `F32`/`F64` entry points, and the x86 layer the Clinger fast path |
 | C view | `X86Float/C/Basic.lean` (definitions), `X86Float/C.lean` (with the hooks) | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |
 | Theory and consumer facts | `IEEEFloat/Theory/`, `X86Float/Theory/`, `X86Float/Consumer/` | characterisation, exactness, scaling, double rounding, class tables, consumer instruction sequences |
 | Lean core `Float` | `IEEEFloat/Core/`, `X86Float/LeanFloat*.lean` | theorems relating core's `Float` and `Float32` to the specification and the API |

@@ -163,8 +163,7 @@ milestones merged).
   through its model is related at both widths, and no core result
   disagrees with IEEE 754 on a non-NaN input, so nothing is blocked on a
   core fix. The signed-conversion statements for `Float` and `Float32`
-  live in non-module files until a Lean release has
-  leanprover/lean4#17183 (*Waiting on*).
+  are in the `…/LeanFloatSInt.lean` modules.
 - **Milestones 18 and 19 are done.** Met: PR #48 (bf425c9) and PR #49
   (5369407).
 - **`docs/SPEC.md` and `tests/ORACLES.md`.** Met. SPEC documents every
@@ -232,6 +231,15 @@ the record.
 ## Available
 
 - **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, Lean's own `Float`, performance, and the test story, with live, `#guard`-checked Lean blocks. Since milestone 14, A64 AHP conversion compiles to integer code too.
+
+- **C literal parser:** `parseCFloat` and `parseSigned` accept every C11 suffix (`l`/`L` gives `CType.longDouble`); the typed entry points report another type with `ParseError.wrongType`.
+- **`IEEEFloat.CLiteral`** is the parsed-constant structure (the namespace `IEEEFloat.Literal` holds the printers).
+- **AArch64 literals:** `AArch64Float.F64/F32.ofCLiteral?`, `…With?` and `ofSignedLiteral?`, with tininess before rounding, and the printer round-trip, minimality and closeness theorems through them (`AArch64Float/Literal.lean`); `littest` checks them against the x86 parsers.
+- **Literal bridge:** the format-generic lemmas are used as `IEEEFloat.Literal.Bridge.*`; `X86Float/Literal/Bridge.lean` keeps only the `F64`/`F32` theorems.
+- **`LitConv.roundQ`** runs `Ref.log2`, `Ref.scale` and `Ref.roundDiv`.
+- **Signed `Float` conversions:** `IEEEFloat.Core.LeanFloatSInt`, `X86Float.LeanFloatSInt` and `AArch64Float.LeanFloatSInt` are modules, imported by their library roots.
+- **Imports:** `import X86Float.C` includes `CmpPred` and `C.LongDouble`, as `import AArch64Float.C` does; `IEEEFloat` imports `Fast.NatRound`, `Fast.NatSum` and `Fast.NatBits`.
+- **Waiting:** the Clinger fast path (`X86Float/Literal/Clinger.lean`, `Bounded.lean`) moves to `IEEEFloat/Literal/` after `cleanup-legacy` merges.
 
 The x86 items are in `import X86Float` and the AArch64 items in
 `import AArch64Float`; both import the `IEEEFloat` core they use. Values
@@ -375,9 +383,8 @@ Non-module files may import it as before.
   `X86Float/X87/Print.lean`): `X87.ofCLiteral?`, `ofCLiteralWith? rm` and
   `ofSignedLiteral?` round `l`/`L` constants directly to the x87 format
   (`strtold`'s semantics) and return the canonical encoding with the flags;
-  other suffixes give `ParseError.wrongType .longDouble`. They use the
-  new parsers `parseCFloatL`/`parseSignedL` and `CType.longDouble`
-  (decision 39). `X87.toHexString` and `X87.toShortestDecimal`
+  other suffixes give `ParseError.wrongType .longDouble`. They use
+  `parseCFloat`/`parseSigned`, which give `CType.longDouble` for `l`/`L`. `X87.toHexString` and `X87.toShortestDecimal`
   print through the generic printers, with a `suffix` flag that appends
   `L`; a pseudo-denormal prints as its value, and an unnormal,
   pseudo-infinity or pseudo-NaN as the raw `[-]x87:0x…` form (decision
@@ -981,15 +988,15 @@ Non-module files may import it as before.
   `fminnm`/`fmaxnm` without signalling NaNs, `fcvtzs`/`fcvtzu` everywhere,
   `scvtf`/`ucvtf`; x86 `minsd`/`maxsd` on numbers not both zeros,
   `cvttsd2si` in range, `cvtsi2sd`. The signed conversions of `Float` are
-  not exposed to modules by core, so they are stated for the model and
-  restated in three non-module files (`…/LeanFloatSInt.lean`). The audit
+  not exposed by core, so they are stated for the model and
+  restated in the three `…/LeanFloatSInt.lean` modules, which `import all` core's. The audit
   allows only the bridge files, and since milestone 18 the two native
   modules, to mention `Float`, `Float32` and their models (since milestone
   19 every declaration may use core's pure model types), and no other
   declaration may reach them except through a native entry point. `lake test` block
   `core-float` runs every statement on compiled code, and fault injection
   (`swap`, `ulp`, `zerosign` on the model results) checks that it can fail.
-  The audit also loads the non-module files and rejects any `@[csimp]` lemma, scoped or
+  The audit also loads the `LeanFloatSInt` modules and rejects any `@[csimp]` lemma, scoped or
   not, that would route compiled code into the bridge. Exhaustive
   tiny-format comparison of core's `UnpackedFloat` operations with the
   specification found no disagreement, and no core result disagrees with
@@ -1134,8 +1141,6 @@ Non-module files may import it as before.
   encoding, and binary32/binary64 edges plus random encodings, and `encode`
   against known answers on values it assembles from their fields. Fault line
   `core-types` (`nan`, `ulp`, `zerosign`). Upstream
-  leanprover/lean4#17183 (`@[expose]` on `Init/Data/SInt/Float*`) is in
-  neither v4.37.0-rc2 nor v4.36.0, so the three `LeanFloatSInt` files stay.
   Benchmark: the machine was too loaded for wall-clock times, so the
   comparison with milestone 18 is by instruction count (`perf stat`).
   `bench 20000` runs 98977753141 instructions against 98977754685 before,
@@ -1146,20 +1151,14 @@ Non-module files may import it as before.
 
 ## Waiting on
 
-- A Lean release with leanprover/lean4#17183, which exposes core's signed
-  `Float` conversions to the module system. It was merged on 2026-12-14
-  and is in neither v4.37.0-rc2 nor v4.36.0. Until the toolchain has it,
-  the signed-conversion bridge theorems for `Float` and `Float32` stay in
-  the three non-module files `IEEEFloat/Core/LeanFloatSInt.lean`,
-  `X86Float/LeanFloatSInt.lean` and `AArch64Float/LeanFloatSInt.lean`.
-  Every statement is proved; only their placement waits.
+Nothing.
 
 ## Notes for consumers
 
 - **Native path (milestone 18):** compiled default-environment binary32 and binary64 arithmetic now runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
 - **Core types (milestone 19), breaking:** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Their values are unchanged, and x86 and A64 API names and results are unchanged. The `X86Float` aliases of core names are gone: write `IEEEFloat.Format`, `IEEEFloat.Bits`, `IEEEFloat.round`, `IEEEFloat.C.fmin` and so on (or `open IEEEFloat`), and call x86 methods on core types by name (`X86Float.Spec.Cmp.rflags c` for `c.rflags`); the flags as MXCSR bits are `fl.toNat` (`IEEEFloat.Flags.toNat`). The `X86Float` modules that only re-exported a core module are gone too (import `IEEEFloat.Format`, `IEEEFloat.Literal.Parse`, …). Proofs that unfolded `decode` or `encode` to fields should rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`; `decode_def` is removed. `IEEEFloat.Core.Unpack` is gone: its names are in `IEEEFloat.Format`, `IEEEFloat.Spec.Value` and `IEEEFloat.Core.Round`. Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
 - **C contract on signalling NaNs (issue #47, approved by the owner), breaking:** `-x`, `fabs`, `copysign` and a same-format conversion are now exact for every operand, signalling NaNs included: only the sign-bit result (or the operand itself) is permitted, where a signalling operand used to permit anything. Other operations keep "anything" for a signalling operand (C11 F.2.1). `UnOp.permitted_neg_iff`, `permitted_fabs_iff` and `convertPermitted_self_iff` lose their `¬ a.isSNaN` premise; the `hx`/`hself` premises of `UnOp.permitted_of_agree` and `convertPermitted_of_agree` lose theirs; the x86 `convertEval_permitted` takes `src ≠ dst`, and `convertEval_permitted_self` covers a same-format `convertEval` of a non-signalling operand (of a signalling NaN `convertEval` quiets it, which is not permitted; the identity is, `convertPermitted_self`); `convertPermitted_of_agree` needs its result to be non-signalling only for a cross-format conversion of a non-signalling operand; and the explicit forms (`permitted_iff_ref`, the x86 `permitted_iff`) test the exact case first.
-- **`CType.longDouble` (milestone 20b, decision 39), breaking for exhaustive matches:** `IEEEFloat.CType` has a third constructor, `longDouble`, which only the long double parsers `parseCFloatL` and `parseSignedL` return. `parseCFloat`, `parseSigned`, `ofCLiteral` and the `F64`/`F32` entry points still give `ParseError.longDouble` on an `l`/`L` suffix, so no result changes, but a `match` on a `CType` needs the new case. `parseCFloat_ok_iff`, `parseSigned_ok_iff` (and `Parse.chars_ok_iff`, `scanSuffix_ok`) gain the conjunct `l.type ≠ .longDouble` on the right.
+- **`CType.longDouble`, breaking for exhaustive matches:** `IEEEFloat.CType` has a third constructor, `longDouble`, which `parseCFloat` and `parseSigned` return for an `l`/`L` suffix. The `F64`/`F32` entry points give `ParseError.wrongType` on it, and `X86Float.ofCLiteral` gives `ParseError.longDouble`.
 - **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). `v4.37.0-rc2` is tagged at 7090c28, after these local checks at that commit: `lake build`; `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh`. CI on `main` is green at 7090c28. The tags were made on these local checks; the sweep evidence is not complete (*Sweep evidence*: A64 slice 3 and half slices 3 and 7 never finished, and the earlier passes predate code changes), and the sweeps are not part of the release gate. `v4.37.0` is tagged at 1863eea (the toolchain bump, PR #67), after these local checks of the bump: `lake build` (393 jobs); `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh` against lean-verified-asm 334f169.
 - **A64 FPSR after a trap:** `Outcome.Permitted` deliberately allows trapped flags to remain set in FPSR (decision 23; see `docs/SPEC.md`). Don't rely on them being clear.
 - **Renamed:** (PLAN.md too) the repository is now `kim-em/lean-hardware-float` (GitHub redirects the old URL), and the Lake package is `hardwarefloat` (was `x86float`). The module names (`IEEEFloat`, `X86Float`, `AArch64Float`) are unchanged. When you bump to a commit after the rename, point the URL at `https://github.com/kim-em/lean-hardware-float`, but keep the requirement *named* `x86float` as long as anything else in your dependency graph (for example Kraken) still requires it as `x86float`. Lake accepts the old name. If two names are required, Lake installs two copies and fails on duplicate modules. Switch every path to `require hardwarefloat` together, then regenerate `lake-manifest.json`.

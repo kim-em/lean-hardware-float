@@ -14,7 +14,7 @@ public import IEEEFloat.Spec.Round
 `Ref.round f rm neg n d k` rounds the exact value `(-1)^neg · n/d · 2^k`
 (with `n, d` natural numbers, `d > 0`) using only natural-number division
 and remainders.  It is proved equal to `IEEEFloat.round` of that rational
-(`IEEEFloat/Ref/Correct.lean`).
+(`Ref.round_eq`, `IEEEFloat/Ref/RoundCorrect.lean`).
 -/
 
 namespace IEEEFloat

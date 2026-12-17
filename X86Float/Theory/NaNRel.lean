@@ -5,7 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Theory.ClassTables
-public import X86Float.C
+public import X86Float.C.Basic
+public import X86Float.Fast.C
 
 open IEEEFloat
 

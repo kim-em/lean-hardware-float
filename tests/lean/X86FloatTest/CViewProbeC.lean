@@ -64,6 +64,7 @@ def p_toInt64AnnexF (a : T) : BitVec 64 × Flags := C.Double.toInt64AnnexF a
 def p_toUInt32AnnexF (a : T) : BitVec 32 × Flags := C.Double.toUInt32AnnexF a
 def p_toUInt64AnnexF (a : T) : BitVec 64 × Flags := C.Double.toUInt64AnnexF a
 def p_toFloat (a : T) : BitVec 32 := C.Double.toFloat a
+def p_cmpPred (p : IEEEFloat.CmpPred) (a b : T) : Bool := C.Double.cmpPred p a b
 
 end Double
 
@@ -110,6 +111,7 @@ def p_toUInt64AnnexF (a : T) : BitVec 64 × Flags := C.Single.toUInt64AnnexF a
 def p_toDouble (a : T) : BitVec 64 := C.Single.toDouble a
 def p_ofUInt128InRange (n : BitVec 128) : Bool := C.Single.ofUInt128InRange n
 def p_ofUInt128RoundsFinite (n : BitVec 128) : Bool := C.Single.ofUInt128RoundsFinite n
+def p_cmpPred (p : IEEEFloat.CmpPred) (a b : T) : Bool := C.Single.cmpPred p a b
 
 end Single
 

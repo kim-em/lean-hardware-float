@@ -1,79 +1,77 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
 module
 
-public import IEEEFloat.Format
-public import IEEEFloat.Spec.Round
+public import IEEEFloat
+
+-- The SSE/SSE2/FMA3 specification and its policy
+public import X86Float.Policy
 public import X86Float.Spec.NaN
 public import X86Float.Spec.Ops
-public import IEEEFloat.Spec.Bijection
+
+-- The API, the MXCSR environment and the comparison predicates
 public import X86Float.API
 public import X86Float.APIHalf
-public import IEEEFloat.Ref.Round
+public import X86Float.Env
+public import X86Float.APIEnv
+public import X86Float.CmpPred
+
+-- The reference and fast implementations, and the native path
 public import X86Float.Ref.Ops
 public import X86Float.Ref.Correct
-public import X86Float.C
-public import X86Float.C.Int128
-public import X86Float.CmpPred
-public import X86Float.Env
-public import X86Float.Theory.Env
-public import X86Float.APIEnv
-public import X86Float.Theory.APIEnv
-public import IEEEFloat.Literal.Spec
-public import IEEEFloat.Literal.Grammar
-public import IEEEFloat.Theory.RoundBasic
-public import IEEEFloat.Literal.RoundNat
-public import IEEEFloat.Literal.RoundNatCorrect
-public import IEEEFloat.Literal.Convert
-public import IEEEFloat.Literal.ConvertCorrect
+public import X86Float.Fast.Csimp
+public import X86Float.Fast.C
+public import X86Float.Fast.Env
+public import X86Float.Native
+
+-- Literals and printing
 public import X86Float.Literal.Clinger
 public import X86Float.Literal.Bounded
-public import IEEEFloat.Literal.Parse
-public import IEEEFloat.Literal.ParseCorrect
 public import X86Float.Literal.API
-public import IEEEFloat.Theory.Grid
+public import X86Float.Literal.Bridge
+
+-- Theory
+public import X86Float.Theory.Policy
+public import X86Float.Theory.Env
+public import X86Float.Theory.APIEnv
 public import X86Float.Theory.Representable
-public import IEEEFloat.Theory.Characterisation
-public import IEEEFloat.Theory.Monotone
-public import IEEEFloat.Theory.ErrorBounds
-public import IEEEFloat.Theory.Cells
 public import X86Float.Theory.ClassTables
 public import X86Float.Theory.NaNRel
 public import X86Float.Theory.QuietNaN
-public import X86Float.C.Permitted
 public import X86Float.Theory.Compare
 public import X86Float.Theory.ToIntBasic
 public import X86Float.Theory.ToInt
 public import X86Float.Theory.SqrtNoTie
 public import X86Float.Theory.Identities
 public import X86Float.Theory.SignLaws
-public import IEEEFloat.Theory.RoundInterval
-public import IEEEFloat.Literal.Digits
-public import IEEEFloat.Literal.Value
-public import IEEEFloat.Literal.HexPrint
-public import IEEEFloat.Literal.Shortest
-public import X86Float.Literal.Bridge
-public import X86Float.Literal.LongDouble
 public import X86Float.Theory.Scaling
 public import X86Float.Theory.DoubleRounding
+
+-- The C view and the instruction-sequence consumer facts
+public import X86Float.C
+public import X86Float.C.Int128
+public import X86Float.C.Permitted
 public import X86Float.Consumer.Basic
 public import X86Float.Consumer.UIntToFloat
 public import X86Float.Consumer.FloatToUInt
 public import X86Float.Consumer.ViaF64
 public import X86Float.Consumer.Masks
 public import X86Float.Consumer.MinMax
-public import X86Float.Fast.Csimp
-public import X86Float.Native
-public import X86Float.Fast.C
-public import X86Float.Fast.Env
-public import X86Float.Policy
-public import X86Float.Theory.Policy
+
+-- Lean core's `Float` and `Float32`
 public import X86Float.LeanFloat
+public import X86Float.LeanFloatSInt
+
+-- x87 extended precision and `long double`
 public import X86Float.X87.Policy
 public import X86Float.X87.Spec
 public import X86Float.X87.Arith
 public import X86Float.X87.RefArith
+public import X86Float.X87.Ref
 public import X86Float.X87.Theory
 public import X86Float.X87.TheoryArith
-public import X86Float.X87.Ref
 public import X86Float.X87.FastBasic
 public import X86Float.X87.FastConv
 public import X86Float.X87.FastOfInt
@@ -100,4 +98,39 @@ public import X86Float.C.LongDouble.Policy
 public import X86Float.C.LongDouble
 public import X86Float.C.LongDouble.Permitted
 
-@[expose] public section
+/-!
+# X86Float: the x86-64 layer
+
+Scalar SSE/SSE2 and FMA3 floating point under the MXCSR, and the x87
+80-bit extended format, following the Intel SDM:
+
+* `X86Float.x86Policy`: the `IEEEFloat.Policy` of SSE with exceptions
+  masked (`X86Float/Policy.lean`); `X86Float.Spec`: the operations at that
+  policy;
+* `X86Float.F16`/`BF16`/`F32`/`F64`: the API on `BitVec 16/32/64`
+  (`F64.add`, `F64.addWith rm`, conversions, comparisons, classification);
+* `X86Float.Env`, `F64.addEnv` and so on: the MXCSR (rounding control,
+  FTZ, DAZ, masks, sticky flags) and faults for unmasked exceptions
+  (`X86Float/APIEnv.lean`, `X86Float/Theory/Env.lean`);
+* `F32.cmpPred`/`F64.cmpPred`: the IEEE comparison predicates
+  (`X86Float/CmpPred.lean`);
+* `X86Float.Ref`: the reference implementation in integer arithmetic,
+  proved equal to the specification; `X86Float.Fast`: the fixed-width
+  implementation that compiled code runs, through `@[csimp]` hooks
+  (`X86Float/Fast/Csimp.lean`); `X86Float.Native`: the default-environment
+  arithmetic and integer conversions on Lean core's `Float`/`Float32`;
+* `X86Float.ofCLiteral`, `F64.ofCLiteral?`, `F32.ofCLiteral?`: C floating
+  constants (`X86Float/Literal/API.lean`), and the printers through them
+  (`X86Float/Literal/Bridge.lean`);
+* `X86Float.Theory.*`: the x86 corollaries of the theory (class tables,
+  comparisons, conversions to integer, identities, NaN rules);
+* `X86Float.C`: the C view (`C.Double`, `C.Single`, `C.Int128`, the
+  comparison predicates and `C.LongDouble`), its proofs against the core C
+  contract (`X86Float/C/Permitted.lean`) and the instruction-sequence
+  consumer facts (`X86Float.Consumer`);
+* `X86Float/LeanFloat.lean`, `LeanFloatSInt.lean`: Lean core's `Float` and
+  `Float32` against this model;
+* `X86Float.X87`: the x87 format, its arithmetic, conversions, literals,
+  printing, control word and execution (`X86Float/X87/`), and
+  `C.LongDouble` on it.
+-/

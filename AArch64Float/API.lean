@@ -22,8 +22,11 @@ each instruction there are three functions:
   for the implementation choices `impl` (default `{}`); the specification
   is `Outcome.Permitted`.
 
-All are definitionally the specification (`AArch64Float.Spec`), which they
-run (there is no fast implementation yet).  Operand order is the
+All are definitionally the specification (`AArch64Float.Spec`).  Compiled
+code runs the fast implementation (`AArch64Float.Fast`, with the reference
+implementation `AArch64Float.Ref` as its fallback) through the `@[csimp]`
+hooks of `AArch64Float/Csimp.lean`, and in the default environment the
+native path of `AArch64Float/Native.lean`.  Operand order is the
 instruction's: `add a b` is `fadd d0, a, b`; `madd n m a` is
 `fmadd d0, n, m, a`, that is `a + n · m`.  The integer conversions take or
 give the `W` (32-bit) or `X` (64-bit) register: `ofInt32 x` is
@@ -819,13 +822,13 @@ def ofUInt64With (env : Env) (x : BitVec 64) : BitVec 64 × Flags := Spec.ucvtf 
 @[inherit_doc ofUInt64With] def ofUInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
     Outcome (BitVec 64) := EnvOps.ucvtf impl fmt env x
 
-/-- A signed 128-bit integer (C `__int128`) to float, rounded in the FPCR's
+/-- A signed 128-bit integer (C `__int128`) to double, rounded in the FPCR's
 mode.  No A64 instruction converts a 128-bit integer; this is `scvtf`'s
 `FixedToFP` rounding (Arm ARM `FPRound`) applied to the 128-bit value. -/
 def ofInt128With (env : Env) (x : BitVec 128) : BitVec 64 × Flags := Spec.scvtf fmt env x
 @[inherit_doc ofInt128With] def ofInt128 (x : BitVec 128) : BitVec 64 := (ofInt128With Env.default x).1
 
-/-- An unsigned 128-bit integer (C `unsigned __int128`) to float, as `ucvtf`
+/-- An unsigned 128-bit integer (C `unsigned __int128`) to double, as `ucvtf`
 on a 128-bit value (see `ofInt128With`). -/
 def ofUInt128With (env : Env) (x : BitVec 128) : BitVec 64 × Flags := Spec.ucvtf fmt env x
 @[inherit_doc ofUInt128With] def ofUInt128 (x : BitVec 128) : BitVec 64 := (ofUInt128With Env.default x).1

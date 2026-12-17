@@ -4,7 +4,8 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.C
+public import X86Float.C.Basic
+public import X86Float.Fast.C
 public import X86Float.Consumer.X87
 public import IEEEFloat.Fast.Cmp
 
@@ -13,7 +14,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# The C view of `long double` on x86-64 (milestone 20c)
+# The C view of `long double` on x86-64
 
 C's `long double` on x86-64 is the x87 80-bit format (`X87.F80`, a
 `BitVec 80`; in memory it takes 16 bytes, of which bytes 10 to 15 are
@@ -69,7 +70,8 @@ implementation treats these encodings as trap representations (C11
 
 **Precision.** The default control word sets precision control to
 extended, so the arithmetic rounds to the 64-bit significand of the
-format.  Other control words are milestone 20d.
+format.  Other control words are modelled by the `X87.exec…` functions
+(`X86Float/X87/Exec.lean`).
 -/
 
 namespace X86Float

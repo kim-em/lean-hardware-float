@@ -18,10 +18,10 @@ public import IEEEFloat.Literal.RoundNatCorrect
   sticky digit folding (`round_eq_of_cell`);
 * `LitConv.ofHexImpl_eq`: `ofHexImpl = ofHex`;
 * `@[csimp]` for `ofDecimal` and `ofHex`, so compiled code runs the bounded
-  `ofDecimalImpl` and `ofHexImpl`, and `Literal.toBits`, defined after them.
+  `ofDecimalImpl` and `ofHexImpl`, and `CLiteral.toBits`, defined after them.
   Code compiled after `X86Float/Literal/Clinger.lean` runs `ofDecimal` as
   `ofDecimalFast` (the Clinger fast path, then `ofDecimalImpl`) and
-  `Literal.toBits` as `X86Float.LitConv.toBitsFast`.
+  `CLiteral.toBits` as `X86Float.LitConv.toBitsFast`.
 -/
 
 namespace IEEEFloat
@@ -354,7 +354,7 @@ end LitConv
 `@[csimp]` lemmas above, so its compiled code runs `ofDecimalImpl` and
 `ofHexImpl`; `X86Float/Literal/Clinger.lean` routes it through the Clinger
 fast path for code compiled after it (`Literal.toBits_eq_toBitsFast`). -/
-def Literal.toBits (f : Format) (rm : RoundingMode) (l : Literal) : Bits f × Flags :=
+def CLiteral.toBits (f : Format) (rm : RoundingMode) (l : CLiteral) : Bits f × Flags :=
   match l.kind with
   | .decimal => ofDecimal f rm l.mant l.exp
   | .hex => ofHex f rm l.mant l.exp

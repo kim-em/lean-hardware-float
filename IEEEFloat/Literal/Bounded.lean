@@ -84,7 +84,7 @@ structure DLit where
 deriving Repr, Inhabited
 
 /-- Read the digits as one numeral. -/
-def DLit.toLiteral (l : DLit) : Literal := ⟨l.kind, numeral l.kind.base l.digits, l.exp, l.type⟩
+def DLit.toCLiteral (l : DLit) : CLiteral := ⟨l.kind, numeral l.kind.base l.digits, l.exp, l.type⟩
 
 namespace Parse
 
@@ -173,7 +173,7 @@ def charsDs (cs : List Char) : Except ParseError DLit :=
   | .error msg => .error (.syntax msg)
   | .ok (k, ds, e, r) => (scanSuffix r).map fun ty => ⟨k, ds, e, ty⟩
 
-theorem chars_eq_ds (cs : List Char) : chars cs = (charsDs cs).map DLit.toLiteral := by
+theorem chars_eq_ds (cs : List Char) : chars cs = (charsDs cs).map DLit.toCLiteral := by
   unfold chars charsDs
   rw [core_eq_ds]
   cases coreDs cs with
@@ -183,43 +183,7 @@ theorem chars_eq_ds (cs : List Char) : chars cs = (charsDs cs).map DLit.toLitera
     simp only [Except.map, readCore]
     cases scanSuffix r <;> rfl
 
-/-- `charsL`, returning the digits. -/
-def charsDsL (cs : List Char) : Except ParseError DLit :=
-  match coreDs cs with
-  | .error msg => .error (.syntax msg)
-  | .ok (k, ds, e, r) => (scanSuffixL r).map fun ty => ⟨k, ds, e, ty⟩
-
-theorem charsL_eq_ds (cs : List Char) : charsL cs = (charsDsL cs).map DLit.toLiteral := by
-  unfold charsL charsDsL
-  rw [core_eq_ds]
-  cases coreDs cs with
-  | error msg => rfl
-  | ok x =>
-    obtain ⟨k, ds, e, r⟩ := x
-    simp only [Except.map, readCore]
-    cases scanSuffixL r <;> rfl
-
 end Parse
-
-/-- `parseCFloatL`, with the significand as digits. -/
-def parseCFloatDsL (s : String) : Except ParseError DLit := Parse.charsDsL s.toList
-
-/-- `parseSignedL`, with the significand as digits. -/
-def parseSignedDsL (s : String) : Except ParseError (Bool × DLit) :=
-  match Parse.scanSign s.toList with
-  | (neg, r) => (Parse.charsDsL r).map (neg, ·)
-
-theorem parseCFloatL_eq_ds (s : String) : parseCFloatL s = (parseCFloatDsL s).map DLit.toLiteral :=
-  Parse.charsL_eq_ds _
-
-theorem parseSignedL_eq_ds (s : String) :
-    parseSignedL s = (parseSignedDsL s).map fun x => (x.1, x.2.toLiteral) := by
-  unfold parseSignedL parseSignedDsL
-  generalize Parse.scanSign s.toList = S
-  obtain ⟨neg, r⟩ := S
-  simp only
-  rw [Parse.charsL_eq_ds]
-  cases Parse.charsDsL r <;> rfl
 
 /-- `parseCFloat`, with the significand as digits. -/
 def parseCFloatDs (s : String) : Except ParseError DLit := Parse.charsDs s.toList
@@ -229,11 +193,11 @@ def parseSignedDs (s : String) : Except ParseError (Bool × DLit) :=
   match Parse.scanSign s.toList with
   | (neg, r) => (Parse.charsDs r).map (neg, ·)
 
-theorem parseCFloat_eq_ds (s : String) : parseCFloat s = (parseCFloatDs s).map DLit.toLiteral :=
+theorem parseCFloat_eq_ds (s : String) : parseCFloat s = (parseCFloatDs s).map DLit.toCLiteral :=
   Parse.chars_eq_ds _
 
 theorem parseSigned_eq_ds (s : String) :
-    parseSigned s = (parseSignedDs s).map fun x => (x.1, x.2.toLiteral) := by
+    parseSigned s = (parseSignedDs s).map fun x => (x.1, x.2.toCLiteral) := by
   unfold parseSigned parseSignedDs
   generalize Parse.scanSign s.toList = S
   obtain ⟨neg, r⟩ := S
@@ -615,7 +579,7 @@ theorem hexDigits_eq (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int)
 
 /-! ## Literals -/
 
-/-- Round a digit-form literal: `Literal.toBits` with bounded work. -/
+/-- Round a digit-form literal: `CLiteral.toBits` with bounded work. -/
 def DLit.toBits (f : Format) (rm : RoundingMode) (l : DLit) : Bits f × Flags :=
   match l.kind with
   | .decimal => decDigits f rm l.digits l.exp
@@ -636,7 +600,7 @@ theorem DLit.toBitsWith_eq {conv : (f : Format) → RoundingMode → Nat → Int
 end LitConv
 
 theorem DLit.toBits_eq (f : Format) (rm : RoundingMode) (l : DLit) :
-    LitConv.DLit.toBits f rm l = l.toLiteral.toBits f rm := by
+    LitConv.DLit.toBits f rm l = l.toCLiteral.toBits f rm := by
   obtain ⟨k, ds, e, ty⟩ := l
   cases k
   · exact LitConv.decDigits_eq f rm ds e
@@ -648,7 +612,7 @@ namespace Literal
 
 /-- Parse a C11 floating constant and round it to the format `f` in mode
 `rm` (the suffix is parsed but not checked: the caller chooses the format).
-Defined from the exact parser and `Literal.toBits`; compiled code runs the
+Defined from the exact parser and `CLiteral.toBits`; compiled code runs the
 bounded scan-and-convert `parseToBitsImpl` (`parseToBits_eq_impl`), so a long
 significand is never read into one big integer and a huge exponent is
 cheap. -/

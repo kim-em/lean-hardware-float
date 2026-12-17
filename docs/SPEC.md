@@ -514,8 +514,8 @@ mismatches on AMD Zen 4.
 
 ### Accepted language (`Grammar.FloatingConstant`, `parseCFloat`)
 
-`parseCFloat s` accepts exactly the C11 floating constants (6.4.4.2) whose
-suffix is empty or `f`/`F`. `IEEEFloat/Literal/Grammar.lean` states the
+`parseCFloat s` accepts exactly the C11 floating constants (6.4.4.2), with
+every suffix. `IEEEFloat/Literal/Grammar.lean` states the
 grammar as an attribute grammar over `List Char`, and
 `parseCFloat_ok_iff` proves the parser accepts exactly those strings and
 returns their attributes.
@@ -525,7 +525,7 @@ returns their attributes.
 | decimal, with a fraction | `digits? . digits` or `digits .`, then optionally `e`/`E`, optional `+`/`-`, decimal digits |
 | decimal, without a fraction | `digits`, then a **required** exponent `e`/`E` `[+-]` digits (`1e5` is valid, `1` is not) |
 | hexadecimal | `0x`/`0X`, then hex digits with an optional `.` fraction (at least one digit), then a **required** binary exponent `p`/`P` `[+-]` *decimal* digits |
-| suffix | none (`double`) or `f`/`F` (`float`). `l`/`L` on an otherwise valid constant gives the distinct error `ParseError.longDouble` (`parseCFloat_longDouble_iff`). `parseCFloatL` and `parseSignedL` accept it, with type `CType.longDouble` (`parseCFloatL_ok_iff`, `parseSignedL_ok_iff`) |
+| suffix | none (`CType.double`), `f`/`F` (`CType.float`) or `l`/`L` (`CType.longDouble`). The typed entry points (`F64.ofCLiteral?`, `X87.ofCLiteral?`, `F128.ofCLiteral?` and their siblings) check the type and report any other with `ParseError.wrongType expected got`; `X86Float.ofCLiteral`, whose result is a `double` or a `float`, reports an `l`/`L` constant with `ParseError.longDouble` |
 
 Other rules:
 - There is no leading sign: C applies unary minus separately.
@@ -535,7 +535,7 @@ Other rules:
   `inf` and `nan` are not constants.
 - Only the ASCII characters above are recognised, so the parser does not
   depend on a locale.
-- The result is `Literal ⟨kind, mant, exp, type⟩`, holding the exact value
+- The result is `CLiteral ⟨kind, mant, exp, type⟩`, holding the exact value
   `mant · 10^exp` (decimal) or `mant · 2^exp` (hex). `mant` is all the
   significand digits read as one numeral. `exp` is the written exponent
   minus the number of fraction digits, times 4 for hex
@@ -547,9 +547,9 @@ Other rules:
 |---|---|
 | `ofDecimal f rm m e` | `roundBits f rm (m · 10^e)`: one correct rounding of the exact rational, with the flags of §2–3. `m = 0` gives `+0` with no flags. |
 | `ofHex f rm m e` | `roundBits f rm (m · 2^e)`. |
-| `Literal.toBits f rm l` | `ofDecimal` or `ofHex`, by the literal's kind. |
+| `CLiteral.toBits f rm l` | `ofDecimal` or `ofHex`, by the literal's kind. |
 | `ofCLiteral s` / `ofCLiteralWith rm s` | Parse, then round to the type the suffix selects: `CValue.double` (binary64) or `CValue.float` (binary32). An `f`-suffixed constant is rounded **directly** from its exact value to binary32, never through binary64. The default mode is nearest-even. |
-| `F64.ofCLiteral?`, `F32.ofCLiteral?` (and `…With?`) | Accept only constants of their own type. A constant of the other type gives `ParseError.wrongType`. |
+| `F64.ofCLiteral?`, `F32.ofCLiteral?` (and `…With?`) | Accept only constants of their own type. A constant of another type gives `ParseError.wrongType`. |
 | `F64.ofSignedLiteral?`, `F32.ofSignedLiteral?` | `parseSigned`, then nearest-even rounding of the magnitude. A leading `-` then flips the sign bit, which is C's unary minus. |
 
 Overflow (`OE`+`PE`, ±∞ or ±max finite by direction) and underflow
@@ -627,7 +627,7 @@ an exact product or quotient is one rounding of `m · 10^e`, flags included
 
 **In the core.** The exact fallback and its `@[csimp]` lemma
 (`ofDecimal_eq_ofDecimalImpl`, `IEEEFloat/Literal/ConvertCorrect.lean`) are
-in `IEEEFloat`, and `IEEEFloat.Literal.toBits` is defined after it, so a
+in `IEEEFloat`, and `IEEEFloat.CLiteral.toBits` is defined after it, so a
 program that imports only the core converts `1e10000000` or
 `0x1p-100000000` without building the exact rational
 (`tests/lean/X86FloatTest/ModuleRuntimeCore.lean`; `lake exe unittests`
@@ -715,24 +715,24 @@ where `x` itself is on the grid.
 
 ### Printers through the public parser — `IEEEFloat/Literal/Bridge.lean`, `X86Float/Literal/Bridge.lean`
 
-The format-generic statements are in `IEEEFloat.Literal.Bridge`; `X86Float.Literal` re-exports
-them under the names below, and states the `F64`/`F32` corollaries.
+The format-generic statements are in `IEEEFloat.Literal.Bridge`;
+`X86Float/Literal/Bridge.lean` states the `F64`/`F32` corollaries.
 
 The theorems above use the printers' own output parsers. These state the
-same facts for the public C parser. `Literal.signedLiteral f ty` is
+same facts for the public C parser. `Literal.Bridge.signedLiteral f ty` is
 `F64/F32.ofSignedLiteral?` for any format and C type (`F64.ofSignedLiteral?_eq`,
 `F32.ofSignedLiteral?_eq`). `signedLiteral_ok_iff` says what it returns:
 `parseSigned` accepts the string with the right type, and the result is
 `readSigned f neg l.value`.
 
-*Significant digits of a string.* `Literal.decimalLiteral? s` is the sign
+*Significant digits of a string.* `Literal.Bridge.decimalLiteral? s` is the sign
 and literal `parseSigned` reads from `s` if it is an optionally signed
 **decimal** constant (any suffix the parser accepts), else `none`.
-`Literal.sigDigits s` is the number of digits of that literal's significand
+`Literal.Bridge.sigDigits s` is the number of digits of that literal's significand
 — integer and fraction digits together, not the exponent — with leading and
 trailing zeros removed, and at least 1. Examples: `0.0120e5` and `-12.`
 have 2, `100e-3` has 1, `0.0` has 1. Other strings have 0.
-`Literal.decimalMagnitude s` is the exact value of the literal without its
+`Literal.Bridge.decimalMagnitude s` is the exact value of the literal without its
 sign. For the printer's own string these are `numDigits 10 m` and
 `m · 10^e` (`sigDigits_toShortestDecimal`,
 `decimalMagnitude_toShortestDecimal`).
@@ -748,8 +748,8 @@ sign. For the printer's own string these are `numDigits 10 m` and
 
 The format-generic forms are `signedLiteral_toShortestDecimal`,
 `signedLiteral_toHexString`, `sigDigits_toShortestDecimal_le` and
-`toShortestDecimal_closest` in `Literal`. A string accepted by the public
-parser has the sign of its result, also for zeros (`readSigned_sign`).
+`toShortestDecimal_closest` in `Literal.Bridge`. A string accepted by the
+public parser has the sign of its result, also for zeros.
 
 ### Rounding intervals — `IEEEFloat/Theory/RoundInterval.lean`
 
@@ -1490,6 +1490,25 @@ the `Outcome`; `opEnv_default` (`AArch64Float/APIEnv.lean`) states that under
 is defined as the specification and runs the fast implementation below
 through proved `@[csimp]` lemmas.
 
+### Literals — `AArch64Float/Literal.lean`
+
+`AArch64Float.F64.ofCLiteral? s` and `F32.ofCLiteral? s` (and `…With? rm`,
+`ofSignedLiteral?`) are the x86 entry points of §9 with tininess detected
+before rounding, as for the A64 arithmetic:
+`roundBitsWith (aarch64Policy .default).tininess f rm` of the exact value
+of a constant of their own type, `ParseError.wrongType` for any other.
+Conversion is exact, so the result bits and every flag but underflow equal
+the x86 ones; underflow can also be raised for an inexact result of
+magnitude `2^emin` whose exact value is below it (`roundBitsWith_eq`).
+Translation-time conversion reads no FPCR. Compiled code runs
+`LitConv.DLit.toBitsBefore` (`IEEEFloat/Literal/Tiny.lean`). The printers'
+round trips, minimality and closeness through these parsers are stated as
+for x86 (`F64.ofSignedLiteral?_toShortestDecimal`,
+`F64.sigDigits_toShortestDecimal_le`, …), through
+`F64.ofSignedLiteral?_ok_iff`: the A64 parser returns the bits of the
+generic `Literal.Bridge.signedLiteral`. `lake exe littest` checks them
+against the x86 parsers on its corpus.
+
 ### The reference implementation — `AArch64Float/Ref.lean`
 
 `AArch64Float.Ref.fadd` … `fcvtpu` compute every instruction in integer
@@ -1997,8 +2016,8 @@ library's operations up to NaN canonicalisation.
 payload 0: `0x7FF8000000000000`, `0x7FC00000`) and leaves every other encoding
 alone. The layers:
 
-* **Formats and encodings** (§1, `Spec/Value.lean`). Since milestone 19
-  these are part of the specification layer. `Format.toCore` sends a
+* **Formats and encodings** (§1, `Spec/Value.lean`). These are part of
+  the specification layer. `Format.toCore` sends a
   well-formed format to core's `Float.Model.Format` with the same widths
   (`binary64.toCore` is `Float.Model.Format.binary64` by `rfl`, and the same for
   `binary32`). `decode` reads every non-NaN encoding through core's
@@ -2097,13 +2116,12 @@ alone. The layers:
   `toInt` (`ofUSize_toFloat`, `ofISize_toFloat`).
 
   Core defines the signed conversions (`Float.toInt8` …, `Int8.toFloat` …)
-  in `Init.Data.SInt.Float` and `Init.Data.SInt.Float32`, which do not
-  expose their definitions to the module system, so a module cannot unfold
-  them. The bridge modules state them for the model (`model64_toInt32` on
-  `a.toModel.toInt32`, `model64_ofInt32` on `Float.Model.ofInt32`), and three
-  small files that are not modules (`IEEEFloat/Core/LeanFloatSInt.lean`,
-  `X86Float/LeanFloatSInt.lean`, `AArch64Float/LeanFloatSInt.lean`, built as
-  extra roots of their libraries) restate them for `Float` and `Float32`.
+  in `Init.Data.SInt.Float` and `Init.Data.SInt.Float32`. The bridge
+  modules state them for the model (`model64_toInt32` on
+  `a.toModel.toInt32`, `model64_ofInt32` on `Float.Model.ofInt32`), and
+  `IEEEFloat/Core/LeanFloatSInt.lean`, `X86Float/LeanFloatSInt.lean` and
+  `AArch64Float/LeanFloatSInt.lean`, which `import all` those two modules,
+  restate them for `Float` and `Float32`.
 
 * **Decimal literals, `ofNat` and `ofInt`** (`Core/OfScientific.lean`).
   `Float.ofScientific m s e` is `ofDecimal binary64 .nearestEven m (±e)`, the
@@ -2138,7 +2156,7 @@ on bits (`ofBits64_toBits`).
 The audit (`lake exe audit`, run by `scripts/audit.sh`) keeps the bridge out
 of the implementation. Only the bridge files and the native path's two
 modules (§22) may mention `Float`, `Float32` and their models, except core's
-pure model types: from milestone 19 every declaration may use
+pure model types: every declaration may use
 `Float.Model.Format`, `UnpackedFloat` with its constructors and `Sign`, and
 `pack`, `unpack` and their field parts (`isCoreModelType` in
 `X86FloatTest/AuditCore.lean`). They are ordinary definitions over `Nat`,
@@ -2149,8 +2167,7 @@ except through a native entry point. The walk reads kernel terms, which do
 not show compiler substitutions, so the audit also rejects any `@[csimp]`
 lemma in a bridge file, and any `@[csimp]` replacement that is, or reaches,
 a bridge definition or a host float, unless it is one of the approved
-native substitutions (§22). The three non-module files are loaded into the audited
-environment as well.
+native substitutions (§22).
 
 Core's NaN result is always the canonical NaN, where x86 and A64 propagate an
 operand's payload or return their own default NaN; that is why the theorems
@@ -2496,17 +2513,16 @@ value, and each holds by `rfl`. Then generalise `x.operand`.
 ### Literals
 
 C's `long double` constants on x86-64 are the constants with an `l`/`L`
-suffix, at the x87 format. `parseCFloatL` and `parseSignedL` accept every
-C11 suffix and return `CType.longDouble` for `l`/`L`
-(`parseCFloatL_ok_iff`, `parseSignedL_ok_iff`). The `double`/`float`
-parsers and entry points are unchanged and still give
-`ParseError.longDouble` on an `l`/`L` suffix.
+suffix, at the x87 format: `parseCFloat` and `parseSigned` return
+`CType.longDouble` for them (§9). The `double` and `float` entry points
+reject them with `ParseError.wrongType`, and `ofCLiteral` with
+`ParseError.longDouble`.
 
 | Lean | Rule |
 |---|---|
-| `X87.ofCLiteralWith? rm s` | `parseCFloatL`, then, for an `l`/`L` constant, `Literal.toBits Format.x87 rm`: one correct rounding of the exact value to the x87 format, never through binary64, with the five IEEE flags of §2–3 (tininess after rounding). The result is the canonical 80-bit encoding (`ofCanon`), which sets `J` whenever the biased exponent is nonzero: for a normal result and also for infinity on overflow (`0x1p16384L` gives `7FFF 8000000000000000`). `J` is 0 for zeros and subnormals. A constant with another suffix gives `ParseError.wrongType .longDouble ty`. |
+| `X87.ofCLiteralWith? rm s` | `parseCFloat`, then, for an `l`/`L` constant, `CLiteral.toBits Format.x87 rm`: one correct rounding of the exact value to the x87 format, never through binary64, with the five IEEE flags of §2–3 (tininess after rounding). The result is the canonical 80-bit encoding (`ofCanon`), which sets `J` whenever the biased exponent is nonzero: for a normal result and also for infinity on overflow (`0x1p16384L` gives `7FFF 8000000000000000`). `J` is 0 for zeros and subnormals. A constant with another suffix gives `ParseError.wrongType .longDouble ty`. |
 | `X87.ofCLiteral? s` | `ofCLiteralWith? .nearestEven s`. |
-| `X87.ofSignedLiteral? s` | `parseSignedL`, then nearest-even rounding of the magnitude, then a leading `-` flips the sign bit (C's unary minus). |
+| `X87.ofSignedLiteral? s` | `parseSigned`, then nearest-even rounding of the magnitude, then a leading `-` flips the sign bit (C's unary minus). |
 
 This is `strtold`'s rounding of the constant without its suffix, in every
 rounding mode.
@@ -2533,8 +2549,8 @@ translation-time constant.
 
 **Implementation.** Compiled code runs `ofCLiteralWithImpl?` and
 `ofSignedLiteralImpl?` (`ofCLiteralWith?_eq_impl`,
-`ofSignedLiteral?_eq_impl`): the digit-list parsers `parseCFloatDsL` and
-`parseSignedDsL` (`parseCFloatL_eq_ds`, `parseSignedL_eq_ds`) and the
+`ofSignedLiteral?_eq_impl`): the digit-list parsers `parseCFloatDs` and
+`parseSignedDs` (`parseCFloat_eq_ds`, `parseSigned_eq_ds`) and the
 bounded conversion `LitConv.DLit.toBits` of §9, at `Format.x87`. Only the
 digits that can affect the rounding are read into an integer, and a
 written exponent far outside the range gives the overflow or tiny result
@@ -2568,10 +2584,10 @@ unsupported encoding.
 | `parseHexOutput_toShortestDecimal_unsupported` | For an unsupported encoding, `parseHexOutput (toShortestDecimal x s) = some x`, for either `s`. |
 | `ofSignedLiteral?_toShortestDecimal`, `ofSignedLiteral?_toHexString` | For canonical finite `x`, `∃ fl, X87.ofSignedLiteral? (toShortestDecimal x true) = .ok (x, fl)`, and the same for `toHexString x true`, both zeros included. |
 | `…_pseudoDenormal` versions | The same strings read back as `x.pseudoNormal`, whose value equals `x`'s: numerical equality, not bit equality. |
-| `sigDigits_toShortestDecimal_le[_canonical]`, `toShortestDecimal_closest[_canonical]` | Minimality and closeness as for `F64` (§10), with `sigDigitsL` and `decimalMagnitudeL`, the forms of `sigDigits` and `decimalMagnitude` on `parseSignedL`. |
+| `sigDigits_toShortestDecimal_le[_canonical]`, `toShortestDecimal_closest[_canonical]` | Minimality and closeness as for `F64` (§10), with the same `sigDigits` and `decimalMagnitude`. |
 
-The round trips are instances of the generic ones through `signedLiteralL`
-(`signedLiteralL_ok_iff`), the `parseSignedL` form of `signedLiteral`.
+The round trips are instances of the generic ones through `signedLiteral`
+(`signedLiteral_ok_iff`).
 Proofs avoid unfolding a `match` on `x.operand` at `Format.x87` (§23):
 the character functions `toHexChars` and `toDecChars` are irreducible and
 stated through `hexCharsOf` and `decCharsOf`.
@@ -3365,9 +3381,8 @@ of that search is computed on natural numbers too (`decExpN`,
 `parseHexOutput_toHexString` (every encoding), minimality
 `sigDigits_toShortestDecimal_le` and closeness `toShortestDecimal_closest`.
 The format-generic bridge they rest on, shared with the x87 printers, is
-`IEEEFloat/Literal/Bridge.lean` and `IEEEFloat/Literal/LongDouble.lean`
-(namespace `IEEEFloat.Literal.Bridge`; `X86Float.Literal` re-exports every
-name), so `AArch64Float` imports nothing from `X86Float`.
+`IEEEFloat/Literal/Bridge.lean` (namespace `IEEEFloat.Literal.Bridge`), so
+`AArch64Float` imports nothing from `X86Float`.
 
 Oracles: glibc's `strtold`, `printf("%La")` and `printf("%.*Le")` where
 `long double` is binary128 (AArch64), and `strtof128` and `strfromf128` on

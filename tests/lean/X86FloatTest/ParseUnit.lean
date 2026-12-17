@@ -7,12 +7,12 @@ open IEEEFloat
 namespace X86FloatTest.ParseUnit
 
 
-def isSyntax : Except ParseError Literal → Bool
+def isSyntax : Except ParseError CLiteral → Bool
   | .error (.syntax _) => true
   | _ => false
 
-def isLong : Except ParseError Literal → Bool
-  | .error .longDouble => true
+def isLong : Except ParseError CLiteral → Bool
+  | .ok l => l.type == .longDouble
   | _ => false
 
 def ok (s : String) (k : Grammar.Kind) (m : Nat) (e : Int) (t : CType) : Bool :=
@@ -20,7 +20,7 @@ def ok (s : String) (k : Grammar.Kind) (m : Nat) (e : Int) (t : CType) : Bool :=
   | .ok l => l == ⟨k, m, e, t⟩
   | .error _ => false
 
-def okSigned (s : String) (neg : Bool) (l : Literal) : Bool :=
+def okSigned (s : String) (neg : Bool) (l : CLiteral) : Bool :=
   match parseSigned s with
   | .ok r => r == (neg, l)
   | .error _ => false
@@ -46,6 +46,8 @@ def okSigned (s : String) (neg : Bool) (l : Literal) : Bool :=
 
 -- `long double`.
 #guard ["1.0l", "1.0L", "1e5l", "0x1p0L", ".5L"].all (isLong ∘ parseCFloat)
+#guard ok "1.0L" .decimal 10 (-1) .longDouble
+#guard okSigned "-0x1p0l" true ⟨.hex, 1, 0, .longDouble⟩
 
 -- Signs.
 #guard okSigned "-1.5" true ⟨.decimal, 15, -1, .double⟩

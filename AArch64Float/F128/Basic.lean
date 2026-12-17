@@ -21,7 +21,7 @@ raises as FPSR cumulative flags would record them:
 
 * `F128.addWith env a b`: the result and flags under the FPCR `env`, of
   which only the rounding mode `env.rmode` is read (the routines ignore
-  `FZ`, `DN`, `AHP` and the trap enables; `PLAN.md`, *binary128*);
+  `FZ`, `DN`, `AHP` and the trap enables; `AArch64Float/F128/Policy.lean`);
 * `F128.add a b`: round to nearest even, flags discarded.
 
 Operand order is C's: `fma x y z` is `fmal(x, y, z) = x * y + z`.  The
@@ -107,7 +107,7 @@ def signbit (a : T) : Bool := Bits.sign (f := fmt) a
 
 /-! ## Conversions between formats -/
 
-/-- To binary16 (`(_Float16) x`, `(float) x`, `(double) x`), rounded. -/
+/-- To binary16 (`(_Float16) x`), rounded. -/
 def toF16With (env : Env) (a : T) : BitVec 16 × Flags :=
   IEEEFloat.Spec.convert f128Policy env.mode fmt Format.binary16 a
 @[inherit_doc toF16With] def toF16 (a : T) : BitVec 16 := (toF16With Env.default a).1
@@ -116,7 +116,7 @@ def ofF16With (env : Env) (a : BitVec 16) : T × Flags :=
   IEEEFloat.Spec.convert f128Policy env.mode Format.binary16 fmt a
 @[inherit_doc ofF16With] def ofF16 (a : BitVec 16) : T := (ofF16With Env.default a).1
 
-/-- To binary32 (`(_Float16) x`, `(float) x`, `(double) x`), rounded. -/
+/-- To binary32 (`(float) x`), rounded. -/
 def toF32With (env : Env) (a : T) : BitVec 32 × Flags :=
   IEEEFloat.Spec.convert f128Policy env.mode fmt Format.binary32 a
 @[inherit_doc toF32With] def toF32 (a : T) : BitVec 32 := (toF32With Env.default a).1
@@ -125,7 +125,7 @@ def ofF32With (env : Env) (a : BitVec 32) : T × Flags :=
   IEEEFloat.Spec.convert f128Policy env.mode Format.binary32 fmt a
 @[inherit_doc ofF32With] def ofF32 (a : BitVec 32) : T := (ofF32With Env.default a).1
 
-/-- To binary64 (`(_Float16) x`, `(float) x`, `(double) x`), rounded. -/
+/-- To binary64 (`(double) x`), rounded. -/
 def toF64With (env : Env) (a : T) : BitVec 64 × Flags :=
   IEEEFloat.Spec.convert f128Policy env.mode fmt Format.binary64 a
 @[inherit_doc toF64With] def toF64 (a : T) : BitVec 64 := (toF64With Env.default a).1

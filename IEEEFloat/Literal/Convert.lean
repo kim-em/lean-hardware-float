@@ -16,7 +16,7 @@ public import IEEEFloat.Literal.Parse
 `ofDecimalImpl` and `ofHexImpl` compute `ofDecimal` / `ofHex` in exact
 natural-number arithmetic with bounded resources.  `ofDecimalImpl` is the
 exact big-integer fallback; the Clinger fast path in front of it (for
-binary64 and binary32) is in `IEEEFloat/Literal/Clinger.lean`, and the
+binary64 and binary32) is in `X86Float/Literal/Clinger.lean`, and the
 bounded digit scanning that feeds both is in
 `IEEEFloat/Literal/Bounded.lean`.
 

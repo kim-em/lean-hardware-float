@@ -15,7 +15,7 @@ and `X86Float.C.Single` it provides, one definition per entry point:
 * `X86FloatTest/CViewProbeFull.lean`: `import X86Float`;
 * `X86FloatTest/CViewProbeC.lean`: the narrow import `X86Float.C`, which
   re-exports the hooks of `X86Float/Fast/C.lean` with the definitions of
-  `X86Float/C/Basic.lean`;
+  `X86Float/C/Basic.lean` and `X86Float/CmpPred.lean`;
 * `X86FloatTest/CViewProbeFastC.lean`: the narrow import `X86Float.Fast.C`
   (the integer hooks without the native path).
 

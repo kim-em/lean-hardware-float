@@ -5,7 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import AArch64Float.F128.Literal
-public import IEEEFloat.Literal.LongDouble
+public import IEEEFloat.Literal.Bridge
 public import IEEEFloat.Literal.ShortestFast
 
 open IEEEFloat
@@ -13,7 +13,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# binary128 `long double` printing (milestone 21)
+# binary128 `long double` printing
 
 Hex and shortest decimal printing of binary128 encodings, as instances of
 the generic printers at `Format.binary128` (`IEEEFloat/Literal/HexPrint.lean`,
@@ -42,7 +42,7 @@ Theorems:
   apply to them.
 * Minimality and closeness among decimal strings accepted by
   `F128.ofSignedLiteral?` (`sigDigits_toShortestDecimal_le`,
-  `toShortestDecimal_closest`), counted by `Literal.sigDigitsL`.
+  `toShortestDecimal_closest`), counted by `Literal.Bridge.sigDigits`.
 
 The compiled shortest printer runs the search on natural numbers
 (`shortestCoreFast`, `toShortestDecimal_eq_impl`).
@@ -155,13 +155,13 @@ theorem parseHexOutput_toShortestDecimal_of_not_finite {x : Bits fmt}
 /-! ## Round trips through the public parser -/
 
 /-- `F128.ofSignedLiteral?` returns the bits of the generic signed parser
-`signedLiteralL` (it differs only in the underflow flag, detected before
+`signedLiteral` (it differs only in the underflow flag, detected before
 rounding). -/
 theorem ofSignedLiteral?_ok_iff (s : String) (b : Bits fmt) :
     (∃ fl, ofSignedLiteral? s = .ok (b, fl)) ↔
-      ∃ fl, IEEEFloat.Literal.Bridge.signedLiteralL fmt .longDouble s = .ok (b, fl) := by
-  unfold ofSignedLiteral? IEEEFloat.Literal.Bridge.signedLiteralL
-  cases parseSignedL s with
+      ∃ fl, IEEEFloat.Literal.Bridge.signedLiteral fmt .longDouble s = .ok (b, fl) := by
+  unfold ofSignedLiteral? IEEEFloat.Literal.Bridge.signedLiteral
+  cases parseSigned s with
   | error e => simp [bind, Except.bind]
   | ok p =>
     obtain ⟨neg, l⟩ := p
@@ -173,12 +173,12 @@ theorem ofSignedLiteral?_ok_iff (s : String) (b : Bits fmt) :
       · rintro ⟨_, h, _⟩; subst h; exact ⟨_, rfl⟩
     · simp [bind, Except.bind, ht, throw, throwThe, MonadExceptOf.throw]
 
-theorem parseSignedL_render (b : Bits fmt) :
-    parseSignedL (String.ofList ((toShortestDec (f := fmt) b).render false ++ ['L'])) =
+theorem parseSigned_render (b : Bits fmt) :
+    parseSigned (String.ofList ((toShortestDec (f := fmt) b).render false ++ ['L'])) =
       .ok ((toShortestDec (f := fmt) b).neg,
         ⟨.decimal, (toShortestDec (f := fmt) b).m, (toShortestDec (f := fmt) b).e, .longDouble⟩) := by
   obtain ⟨r, hr, hc⟩ := IEEEFloat.Literal.Bridge.render_floatingConstant (toShortestDec (f := fmt) b) false
-  refine (parseSignedL_ok_iff _ _ _).2 ⟨_, r ++ ['L'], ?_, IEEEFloat.Literal.Bridge.signOpt_ite _ _ rfl,
+  refine (parseSigned_ok_iff _ _ _).2 ⟨_, r ++ ['L'], ?_, IEEEFloat.Literal.Bridge.signOpt_ite _ _ rfl,
     IEEEFloat.Literal.Bridge.floatingConstant_retype hc IEEEFloat.Literal.Bridge.suffixOpt_L⟩
   rw [String.toList_ofList, hr]; simp
 
@@ -192,8 +192,8 @@ zeros included) as exactly that encoding. -/
 theorem ofSignedLiteral?_toShortestDecimal {x : Bits fmt} (hfin : Bits.bexp (f := fmt) x ≠ fmt.maxBExp) :
     ∃ fl, ofSignedLiteral? (toShortestDecimal x true) = .ok (x, fl) := by
   rw [toShortestDecimal_true hfin, ofSignedLiteral?_ok_iff]
-  exact ⟨_, (IEEEFloat.Literal.Bridge.signedLiteralL_ok_iff _ _ _ _ _).2
-    ⟨_, _, parseSignedL_render x, rfl, (readSigned_toShortestDec Format.binary128_wf x hfin).symm, rfl⟩⟩
+  exact ⟨_, (IEEEFloat.Literal.Bridge.signedLiteral_ok_iff _ _ _ _ _).2
+    ⟨_, _, parseSigned_render x, rfl, (readSigned_toShortestDec Format.binary128_wf x hfin).symm, rfl⟩⟩
 
 /-- **Hex, public round trip.**  `F128.ofSignedLiteral?` reads the
 `L`-suffixed hex string of every finite encoding (both zeros included) as
@@ -203,9 +203,9 @@ theorem ofSignedLiteral?_toHexString {x : Bits fmt} (hfin : Bits.bexp (f := fmt)
   obtain ⟨r, m, e, hr, hc, hv⟩ :=
     IEEEFloat.Literal.Bridge.hexRender_floatingConstant (toHexNum (f := fmt) x) (toHexNum_lead_lt x)
       (toHexNum_frac_lt x) false
-  have hp : parseSignedL (toHexString x true) =
+  have hp : parseSigned (toHexString x true) =
       .ok (Bits.sign (f := fmt) x, ⟨.hex, m, e, .longDouble⟩) := by
-    refine (parseSignedL_ok_iff _ _ _).2 ⟨_, r ++ ['L'], ?_, IEEEFloat.Literal.Bridge.signOpt_ite _ _ rfl,
+    refine (parseSigned_ok_iff _ _ _).2 ⟨_, r ++ ['L'], ?_, IEEEFloat.Literal.Bridge.signOpt_ite _ _ rfl,
       IEEEFloat.Literal.Bridge.floatingConstant_retype hc IEEEFloat.Literal.Bridge.suffixOpt_L⟩
     unfold toHexString toHexChars
     rw [String.toList_ofList]
@@ -216,48 +216,48 @@ theorem ofSignedLiteral?_toHexString {x : Bits fmt} (hfin : Bits.bexp (f := fmt)
       rw [← hn]; simpa using hr
     rw [hr', List.append_assoc]
   rw [ofSignedLiteral?_ok_iff]
-  refine ⟨_, (IEEEFloat.Literal.Bridge.signedLiteralL_ok_iff _ _ _ _ _).2 ⟨_, _, hp, rfl, ?_, rfl⟩⟩
-  rw [show (⟨.hex, m, e, .longDouble⟩ : IEEEFloat.Literal).value = (toHexNum (f := fmt) x).magnitude
+  refine ⟨_, (IEEEFloat.Literal.Bridge.signedLiteral_ok_iff _ _ _ _ _).2 ⟨_, _, hp, rfl, ?_, rfl⟩⟩
+  rw [show (⟨.hex, m, e, .longDouble⟩ : IEEEFloat.CLiteral).value = (toHexNum (f := fmt) x).magnitude
     from hv]
   exact (readSigned_toHexNum Format.binary128_wf x hfin).symm
 
 /-! ## Minimality and closeness -/
 
-theorem decimalLiteralL?_toShortestDecimal {x : Bits fmt} (hfin : Bits.bexp (f := fmt) x ≠ fmt.maxBExp) :
-    IEEEFloat.Literal.Bridge.decimalLiteralL? (toShortestDecimal x true) =
+theorem decimalLiteral?_toShortestDecimal {x : Bits fmt} (hfin : Bits.bexp (f := fmt) x ≠ fmt.maxBExp) :
+    IEEEFloat.Literal.Bridge.decimalLiteral? (toShortestDecimal x true) =
       some ((toShortestDec (f := fmt) x).neg,
         ⟨.decimal, (toShortestDec (f := fmt) x).m, (toShortestDec (f := fmt) x).e, .longDouble⟩) := by
-  unfold IEEEFloat.Literal.Bridge.decimalLiteralL?
-  rw [toShortestDecimal_true hfin, parseSignedL_render]; rfl
+  unfold IEEEFloat.Literal.Bridge.decimalLiteral?
+  rw [toShortestDecimal_true hfin, parseSigned_render]; rfl
 
 /-- The shortest decimal string has the significant digits of its
 significand. -/
-theorem sigDigitsL_toShortestDecimal {x : Bits fmt} (hfin : Bits.bexp (f := fmt) x ≠ fmt.maxBExp) :
-    IEEEFloat.Literal.Bridge.sigDigitsL (toShortestDecimal x true) =
+theorem sigDigits_toShortestDecimal {x : Bits fmt} (hfin : Bits.bexp (f := fmt) x ≠ fmt.maxBExp) :
+    IEEEFloat.Literal.Bridge.sigDigits (toShortestDecimal x true) =
       numDigits 10 (toShortestDec (f := fmt) x).m := by
-  unfold IEEEFloat.Literal.Bridge.sigDigitsL; rw [decimalLiteralL?_toShortestDecimal hfin]
+  unfold IEEEFloat.Literal.Bridge.sigDigits; rw [decimalLiteral?_toShortestDecimal hfin]
   simp only
   apply IEEEFloat.Literal.Bridge.sigDigitsNat_of_mod
   by_cases h : (toShortestDec (f := fmt) x).m = 0
   · exact .inl h
   · exact .inr ((toShortestDec_m Format.binary128_wf _).2 h)
 
-theorem decimalMagnitudeL_toShortestDecimal {x : Bits fmt} (hfin : Bits.bexp (f := fmt) x ≠ fmt.maxBExp) :
-    IEEEFloat.Literal.Bridge.decimalMagnitudeL (toShortestDecimal x true) =
+theorem decimalMagnitude_toShortestDecimal {x : Bits fmt} (hfin : Bits.bexp (f := fmt) x ≠ fmt.maxBExp) :
+    IEEEFloat.Literal.Bridge.decimalMagnitude (toShortestDecimal x true) =
       (toShortestDec (f := fmt) x).magnitude := by
-  unfold IEEEFloat.Literal.Bridge.decimalMagnitudeL; rw [decimalLiteralL?_toShortestDecimal hfin]; rfl
+  unfold IEEEFloat.Literal.Bridge.decimalMagnitude; rw [decimalLiteral?_toShortestDecimal hfin]; rfl
 
 /-- **Minimality, public parser.**  For every finite encoding `x`, every
 optionally signed decimal string that `F128.ofSignedLiteral?` reads as `x`
-has at least as many significant digits (`Literal.sigDigitsL`) as the
+has at least as many significant digits (`Literal.Bridge.sigDigits`) as the
 shortest decimal string. -/
 theorem sigDigits_toShortestDecimal_le {x : Bits fmt} (hfin : Bits.bexp (f := fmt) x ≠ fmt.maxBExp)
     {s : String} {fl : Flags} (hs : ofSignedLiteral? s = .ok (x, fl))
-    (hd : (IEEEFloat.Literal.Bridge.decimalLiteralL? s).isSome) :
-    IEEEFloat.Literal.Bridge.sigDigitsL (toShortestDecimal x true) ≤ IEEEFloat.Literal.Bridge.sigDigitsL s := by
+    (hd : (IEEEFloat.Literal.Bridge.decimalLiteral? s).isSome) :
+    IEEEFloat.Literal.Bridge.sigDigits (toShortestDecimal x true) ≤ IEEEFloat.Literal.Bridge.sigDigits s := by
   obtain ⟨fl', hs'⟩ := (ofSignedLiteral?_ok_iff s x).1 ⟨fl, hs⟩
-  obtain ⟨m, e, h1, -, h3⟩ := IEEEFloat.Literal.Bridge.signedLiteralL_decimal Format.binary128_wf hs' hd
-  rw [sigDigitsL_toShortestDecimal hfin, h1]
+  obtain ⟨m, e, h1, -, h3⟩ := IEEEFloat.Literal.Bridge.signedLiteral_decimal Format.binary128_wf hs' hd
+  rw [sigDigits_toShortestDecimal hfin, h1]
   exact toShortestDec_minimal Format.binary128_wf x hfin m e h3
 
 /-- **Closeness, public parser, with the tie rule.**  Among optionally
@@ -269,20 +269,20 @@ multiple of `10^(decExp |x| - k + 1)`, `k` its number of significant
 digits. -/
 theorem toShortestDecimal_closest {x : Bits fmt} (hfin : Bits.bexp (f := fmt) x ≠ fmt.maxBExp)
     {s : String} {fl : Flags} (hs : ofSignedLiteral? s = .ok (x, fl))
-    (hd : (IEEEFloat.Literal.Bridge.decimalLiteralL? s).isSome)
-    (hk : IEEEFloat.Literal.Bridge.sigDigitsL s ≤ IEEEFloat.Literal.Bridge.sigDigitsL (toShortestDecimal x true)) :
-    absDiff (IEEEFloat.Literal.Bridge.decimalMagnitudeL (toShortestDecimal x true)) (magnitude (f := fmt) x) ≤
-        absDiff (IEEEFloat.Literal.Bridge.decimalMagnitudeL s) (magnitude (f := fmt) x) ∧
-      (absDiff (IEEEFloat.Literal.Bridge.decimalMagnitudeL s) (magnitude (f := fmt) x) =
-          absDiff (IEEEFloat.Literal.Bridge.decimalMagnitudeL (toShortestDecimal x true)) (magnitude (f := fmt) x) →
-        IEEEFloat.Literal.Bridge.decimalMagnitudeL s ≠ IEEEFloat.Literal.Bridge.decimalMagnitudeL (toShortestDecimal x true) →
-        ∃ c : Nat, c % 2 = 0 ∧ IEEEFloat.Literal.Bridge.decimalMagnitudeL (toShortestDecimal x true) =
+    (hd : (IEEEFloat.Literal.Bridge.decimalLiteral? s).isSome)
+    (hk : IEEEFloat.Literal.Bridge.sigDigits s ≤ IEEEFloat.Literal.Bridge.sigDigits (toShortestDecimal x true)) :
+    absDiff (IEEEFloat.Literal.Bridge.decimalMagnitude (toShortestDecimal x true)) (magnitude (f := fmt) x) ≤
+        absDiff (IEEEFloat.Literal.Bridge.decimalMagnitude s) (magnitude (f := fmt) x) ∧
+      (absDiff (IEEEFloat.Literal.Bridge.decimalMagnitude s) (magnitude (f := fmt) x) =
+          absDiff (IEEEFloat.Literal.Bridge.decimalMagnitude (toShortestDecimal x true)) (magnitude (f := fmt) x) →
+        IEEEFloat.Literal.Bridge.decimalMagnitude s ≠ IEEEFloat.Literal.Bridge.decimalMagnitude (toShortestDecimal x true) →
+        ∃ c : Nat, c % 2 = 0 ∧ IEEEFloat.Literal.Bridge.decimalMagnitude (toShortestDecimal x true) =
           (c : Rat) * 10 ^ (decExp (magnitude (f := fmt) x) -
-            IEEEFloat.Literal.Bridge.sigDigitsL (toShortestDecimal x true) + 1)) := by
+            IEEEFloat.Literal.Bridge.sigDigits (toShortestDecimal x true) + 1)) := by
   obtain ⟨fl', hs'⟩ := (ofSignedLiteral?_ok_iff s x).1 ⟨fl, hs⟩
-  obtain ⟨m, e, h1, h2, h3⟩ := IEEEFloat.Literal.Bridge.signedLiteralL_decimal Format.binary128_wf hs' hd
-  rw [sigDigitsL_toShortestDecimal hfin, h1] at hk
-  rw [sigDigitsL_toShortestDecimal hfin, decimalMagnitudeL_toShortestDecimal hfin, h2]
+  obtain ⟨m, e, h1, h2, h3⟩ := IEEEFloat.Literal.Bridge.signedLiteral_decimal Format.binary128_wf hs' hd
+  rw [sigDigits_toShortestDecimal hfin, h1] at hk
+  rw [sigDigits_toShortestDecimal hfin, decimalMagnitude_toShortestDecimal hfin, h2]
   exact toShortestDec_closest Format.binary128_wf x hfin m e hk h3
 
 end F128

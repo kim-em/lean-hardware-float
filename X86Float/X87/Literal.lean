@@ -12,7 +12,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# x87 `long double` literals (milestone 20b)
+# x87 `long double` literals
 
 C floating constants with an `l`/`L` suffix, rounded directly from their
 exact value to the x87 format (`Format.x87`), never through binary64, and
@@ -20,8 +20,8 @@ returned as the canonical 80-bit encoding (`ofCanon`).  These are
 `strtold`'s semantics for the text without its suffix.  A constant without
 the `l`/`L` suffix gets `ParseError.wrongType .longDouble`.
 
-The rounding is `Literal.toBits Format.x87 rm`.  Compiled code parses with
-`parseCFloatDsL` (the significand kept as digits) and converts with the
+The rounding is `CLiteral.toBits Format.x87 rm`.  Compiled code parses with
+`parseCFloatDs` (the significand kept as digits) and converts with the
 bounded `IEEEFloat.LitConv.DLit.toBits` of `IEEEFloat/Literal/Bounded.lean` (through
 the `@[csimp]` lemmas below): only the digits that can affect the rounding
 are read into an integer, and extreme written exponents give the overflow
@@ -35,7 +35,7 @@ namespace X87
 /-- Parse a `long double` constant (`l`/`L` suffix) and round its exact
 value directly to the x87 format in mode `rm`. -/
 def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (F80 × Flags) := do
-  let l ← parseCFloatL s
+  let l ← parseCFloat s
   if l.type = .longDouble then
     let r := l.toBits fmt rm
     pure (ofCanon r.1, r.2)
@@ -43,7 +43,7 @@ def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (F80 ×
 
 /-- `ofCLiteralWith?` with bounded work. -/
 def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (F80 × Flags) := do
-  let l ← parseCFloatDsL s
+  let l ← parseCFloatDs s
   if l.type = .longDouble then
     let r := IEEEFloat.LitConv.DLit.toBits fmt rm l
     pure (ofCanon r.1, r.2)
@@ -52,8 +52,8 @@ def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (F8
 @[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
   funext rm s
   unfold ofCLiteralWith? ofCLiteralWithImpl?
-  rw [parseCFloatL_eq_ds]
-  cases parseCFloatDsL s with
+  rw [parseCFloat_eq_ds]
+  cases parseCFloatDs s with
   | error e => rfl
   | ok l =>
     simp only [IEEEFloat.DLit.toBits_eq]
@@ -65,7 +65,7 @@ def ofCLiteral? (s : String) : Except ParseError (F80 × Flags) := ofCLiteralWit
 /-- An optionally signed `long double` constant; a `-` negates the rounded
 result (C's unary minus). -/
 def ofSignedLiteral? (s : String) : Except ParseError (F80 × Flags) := do
-  let (neg, l) ← parseSignedL s
+  let (neg, l) ← parseSigned s
   if l.type = .longDouble then
     let r := l.toBits fmt .nearestEven
     pure (ofCanon (if neg then Spec.neg fmt r.1 else r.1), r.2)
@@ -73,7 +73,7 @@ def ofSignedLiteral? (s : String) : Except ParseError (F80 × Flags) := do
 
 /-- `ofSignedLiteral?` with bounded work. -/
 def ofSignedLiteralImpl? (s : String) : Except ParseError (F80 × Flags) := do
-  let (neg, l) ← parseSignedDsL s
+  let (neg, l) ← parseSignedDs s
   if l.type = .longDouble then
     let r := IEEEFloat.LitConv.DLit.toBits fmt .nearestEven l
     pure (ofCanon (if neg then Spec.neg fmt r.1 else r.1), r.2)
@@ -82,8 +82,8 @@ def ofSignedLiteralImpl? (s : String) : Except ParseError (F80 × Flags) := do
 @[csimp] theorem ofSignedLiteral?_eq_impl : @ofSignedLiteral? = @ofSignedLiteralImpl? := by
   funext s
   unfold ofSignedLiteral? ofSignedLiteralImpl?
-  rw [parseSignedL_eq_ds]
-  cases parseSignedDsL s with
+  rw [parseSigned_eq_ds]
+  cases parseSignedDs s with
   | error e => rfl
   | ok x =>
     obtain ⟨neg, l⟩ := x

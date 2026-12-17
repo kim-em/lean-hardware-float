@@ -9,7 +9,7 @@ import X86FloatTest.DegenGuard
 # Literal conversion is compiled through the Clinger fast path
 
 Run by `scripts/audit.sh`.  Compiled code after `import X86Float` runs
-`ofDecimal` and `Literal.toBits` through the Clinger fast path (`@[csimp]`
+`ofDecimal` and `CLiteral.toBits` through the Clinger fast path (`@[csimp]`
 targets `ofDecimalFast`, `toBitsFast`) and `ofHex` as `ofHexImpl`; the core
 digit-form conversion and string-to-bits entry (`LitConv.DLit.toBits`,
 `Literal.parseToBits`) through the copies compiled after that hook.  And the
@@ -21,12 +21,13 @@ compiled with `ofDecimalImpl` would pass the routing check and still be slow
 
 The x87 shortest printer `X87.toShortestDecimal` is compiled as
 `X87.toShortestDecimalImpl`, whose code calls the natural-number search
-`shortestCoreFast` and never the rational `shortestCore` (milestone 20b).
+`shortestCoreFast` and never the rational `shortestCore`.
 The walk records that `shortestCoreFast` is reached and goes on into its
 callees, so a fallback to `shortestCore` (or the rational `searchK` and
 `candAt`) inside the fast search is caught as well.  The same for the
-binary128 printer `AArch64Float.F128.toShortestDecimal` (milestone 21), and
-the binary128 literal entry points are routed to their bounded forms
+binary128 printer `AArch64Float.F128.toShortestDecimal`, and
+the binary128 literal entry points and the A64 binary64 and binary32 ones
+(`AArch64Float.F64`/`F32.ofCLiteralWith?`, `ofSignedLiteral?`) are routed to their bounded forms
 (`…Impl?`, through `LitConv.DLit.toBitsBefore`), whose compiled code reaches
 no `Rat` function and no rational rounding.  The degenerate-format workers of
 the core conversions are left out only under the guard that
@@ -71,14 +72,18 @@ unsafe def main : IO UInt32 := do
   let cs := Compiler.CSimp.ext.getState env
   let mut csBad := 0
   for (src, dst) in [(`IEEEFloat.ofDecimal, `X86Float.LitConv.ofDecimalFast),
-      (`IEEEFloat.Literal.toBits, `X86Float.LitConv.toBitsFast),
+      (`IEEEFloat.CLiteral.toBits, `X86Float.LitConv.toBitsFast),
       (`IEEEFloat.ofHex, `IEEEFloat.LitConv.ofHexImpl),
       (`IEEEFloat.LitConv.DLit.toBits, `X86Float.LitConv.DLit.toBitsFast),
       (`IEEEFloat.Literal.parseToBits, `X86Float.LitConv.parseToBitsFast),
       (`X86Float.X87.toShortestDecimal, `X86Float.X87.toShortestDecimalImpl),
       (`AArch64Float.F128.toShortestDecimal, `AArch64Float.F128.toShortestDecimalImpl),
       (`AArch64Float.F128.ofCLiteralWith?, `AArch64Float.F128.ofCLiteralWithImpl?),
-      (`AArch64Float.F128.ofSignedLiteral?, `AArch64Float.F128.ofSignedLiteralImpl?)] do
+      (`AArch64Float.F128.ofSignedLiteral?, `AArch64Float.F128.ofSignedLiteralImpl?),
+      (`AArch64Float.F64.ofCLiteralWith?, `AArch64Float.F64.ofCLiteralWithImpl?),
+      (`AArch64Float.F64.ofSignedLiteral?, `AArch64Float.F64.ofSignedLiteralImpl?),
+      (`AArch64Float.F32.ofCLiteralWith?, `AArch64Float.F32.ofCLiteralWithImpl?),
+      (`AArch64Float.F32.ofSignedLiteral?, `AArch64Float.F32.ofSignedLiteralImpl?)] do
     let got := (cs.map.find? src).map (·.toDeclName)
     if got != some dst then
       csBad := csBad + 1
@@ -145,14 +150,16 @@ unsafe def main : IO UInt32 := do
       | none => pure ()
     if !(fastX && !slowX) then prBad := prBad + 1
     IO.println s!"{nm} shortest printer compiled through shortestCoreFast: {fastX}, calls shortestCore: {slowX}"
-  -- the binary128 literal entry points: integer arithmetic only, no `Rat`
+  -- the binary128 and A64 binary64/binary32 literal entry points: integer arithmetic only, no `Rat`
   -- function and no rational rounding (`IEEEFloat.round`) reachable.  The
   -- core conversions `ofDecimalImpl` and `ofHexImpl` round the exact
   -- rational only in their degenerate-format workers (`¬ f.WF`, false for
   -- binary128); a call of one is left out only where the compiled body
   -- guards it with `wfB` (`DegenGuard.lean`)
   let mut ratBad := 0
-  for root in [`AArch64Float.F128.ofCLiteralWithImpl?, `AArch64Float.F128.ofSignedLiteralImpl?] do
+  for root in [`AArch64Float.F128.ofCLiteralWithImpl?, `AArch64Float.F128.ofSignedLiteralImpl?,
+      `AArch64Float.F64.ofCLiteralWithImpl?, `AArch64Float.F64.ofSignedLiteralImpl?,
+      `AArch64Float.F32.ofCLiteralWithImpl?, `AArch64Float.F32.ofSignedLiteralImpl?] do
     let (found, rats) := ratWalk envIR root
     if !found || !rats.isEmpty then ratBad := ratBad + 1
     IO.println s!"compiled {root}: IR found {found}, rational functions reached {rats.toList}"

@@ -11,7 +11,7 @@ public import IEEEFloat
 
 Ordinary definitions in a `module` that imports only `IEEEFloat`.  When this
 file is compiled, the core's `@[csimp]` lemmas replace `ofDecimal` and
-`ofHex` by their bounded implementations; `Literal.toBits` is compiled in
+`ofHex` by their bounded implementations; `CLiteral.toBits` is compiled in
 the core after them, and `Literal.parseToBits` runs the bounded
 scan-and-convert, which never reads a long significand into one integer.  `X86FloatTest.RuntimeCheck` times these on written
 exponents far outside every format's range.
@@ -23,7 +23,7 @@ namespace X86FloatTest.ModuleRuntimeCore
 
 open IEEEFloat
 
-def toBits64 (l : Literal) : Bits Format.binary64 × Flags := l.toBits Format.binary64 .nearestEven
+def toBits64 (l : CLiteral) : Bits Format.binary64 × Flags := l.toBits Format.binary64 .nearestEven
 def ofDecimal64 (m : Nat) (e : Int) : Bits Format.binary64 × Flags :=
   ofDecimal Format.binary64 .nearestEven m e
 def ofHex64 (m : Nat) (e : Int) : Bits Format.binary64 × Flags :=

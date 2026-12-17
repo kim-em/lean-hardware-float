@@ -32,9 +32,9 @@ on `_Float128` elsewhere (x86-64); it names the entry point it uses.
   .longDouble .double`, an `f`/`F` constant `wrongType .longDouble .float`,
   and anything else a syntax error.  The class comes from the independent
   recogniser `LitTest.indep`.
-* On every `l`/`L` constant the `double` and `float` entry points
-  (`ofCLiteral`, `F64.ofCLiteral?`, `F32.ofCLiteral?`) still give
-  `ParseError.longDouble`.
+* On every `l`/`L` constant the `double` and `float` entry points give
+  `ParseError.longDouble` (`ofCLiteral`) or `wrongType` (`F64.ofCLiteral?`,
+  `F32.ofCLiteral?`).
 * `F128.ofSignedLiteral?` with a leading sign, against the oracle on the
   signed text in nearest-even.
 * The specification against the public entry point: `roundBitsWith
@@ -154,7 +154,7 @@ the smallest normal 2^-16382 in magnitude, from its exact rational value
 (`false` if `s` does not parse).  Called only for a result of magnitude
 2^-16382, so the value is near the boundary and its rational is small. -/
 def exactTinyBefore (s : String) : Bool :=
-  match IEEEFloat.parseSignedL s with
+  match IEEEFloat.parseSigned s with
   | .ok (_, l) => IEEEFloat.isTinyBefore Format.binary128 l.value
   | .error _ => false
 
@@ -265,9 +265,9 @@ def runCases (r0 : Report) (cases : Array Case) (after : Bool) (fault : FaultKin
     if ic == .long then
       -- the `double` and `float` entry points are unchanged on `l`/`L` constants
       if !exEq (ofCLiteral c.s) (.error .longDouble) ||
-          !exEq (F64.ofCLiteral? c.s) (.error .longDouble) ||
-          !exEq (F32.ofCLiteral? c.s) (.error .longDouble) then
-        r ← r.fail s!"[{c.tag}] {repr c.s}: a double or float entry point does not give ParseError.longDouble"
+          !exEq (F64.ofCLiteral? c.s) (.error (.wrongType .double .longDouble)) ||
+          !exEq (F32.ofCLiteral? c.s) (.error (.wrongType .float .longDouble)) then
+        r ← r.fail s!"[{c.tag}] {repr c.s}: a double or float entry point does not reject the long double constant"
       let near := AArch64Float.F128.ofCLiteralWith? .nearestEven c.s
       if !exEq (AArch64Float.F128.ofCLiteral? c.s) near || !exEq (AArch64Float.F128.ofSignedLiteral? c.s) near then
         r ← r.fail s!"[{c.tag}] {repr c.s}: AArch64Float.F128.ofCLiteral? or AArch64Float.F128.ofSignedLiteral? differs from ofCLiteralWith? .nearestEven"
@@ -526,9 +526,9 @@ def runSigned (r0 : Report) (after : Bool) (fault : FaultKind := .none) : IO Rep
       pend := pend.push ⟨"l-signed", s, 'n', strip s, fb, ff⟩
     | .error e => r ← r.fail s!"[l-signed] AArch64Float.F128.ofSignedLiteral? {repr s}: {repr e}"
     -- the `double` and `float` signed entry points are unchanged
-    if !exEq (F64.ofSignedLiteral? s) (.error .longDouble) ||
-        !exEq (F32.ofSignedLiteral? s) (.error .longDouble) then
-      r ← r.fail s!"[l-signed] F64/F32.ofSignedLiteral? {repr s} is not ParseError.longDouble"
+    if !exEq (F64.ofSignedLiteral? s) (.error (.wrongType .double .longDouble)) ||
+        !exEq (F32.ofSignedLiteral? s) (.error (.wrongType .float .longDouble)) then
+      r ← r.fail s!"[l-signed] F64/F32.ofSignedLiteral? {repr s} is not wrongType"
   for (s, c) in signedRejects do
     r := r.check "l-signed-reject"
     let res := AArch64Float.F128.ofSignedLiteral? s
@@ -544,8 +544,9 @@ def runSigned (r0 : Report) (after : Bool) (fault : FaultKind := .none) : IO Rep
     if !exEq (AArch64Float.F128.ofCLiteral? s) (.error want) then
       r ← r.fail s!"[l-typed] AArch64Float.F128.ofCLiteral? {repr s}: {showRes (AArch64Float.F128.ofCLiteral? s)}, expected {repr want}"
   for s in ["1.0l", "1.0L"] do
-    if !exEq (F64.ofCLiteral? s) (.error .longDouble) || !exEq (F32.ofCLiteral? s) (.error .longDouble) then
-      r ← r.fail s!"[l-typed] F64/F32.ofCLiteral? {repr s} is not ParseError.longDouble"
+    if !exEq (F64.ofCLiteral? s) (.error (.wrongType .double .longDouble)) ||
+        !exEq (F32.ofCLiteral? s) (.error (.wrongType .float .longDouble)) then
+      r ← r.fail s!"[l-typed] F64/F32.ofCLiteral? {repr s} is not wrongType"
   flush r pend after
 
 /-! ## Specification against the public entry point -/

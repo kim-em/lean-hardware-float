@@ -5,7 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.X87.Literal
-public import X86Float.Literal.LongDouble
+public import IEEEFloat.Literal.Bridge
 public import IEEEFloat.Literal.ShortestFast
 public import IEEEFloat.Theory.Explicit
 
@@ -14,7 +14,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# x87 `long double` printing (milestone 20b)
+# x87 `long double` printing
 
 Hex and shortest decimal printing of 80-bit encodings, as instances of the
 generic printers at `Format.x87` (`IEEEFloat/Literal/HexPrint.lean`,
@@ -47,7 +47,7 @@ Theorems:
   (`…_pseudoDenormal`).
 * Minimality and closeness among decimal strings accepted by
   `X87.ofSignedLiteral?` (`sigDigits_toShortestDecimal_le`,
-  `toShortestDecimal_closest`), counted by `Literal.sigDigitsL`.
+  `toShortestDecimal_closest`), counted by `Literal.Bridge.sigDigits`.
 
 The compiled shortest printer runs the search on natural numbers
 (`shortestCoreFast`, `toShortestDecimal_eq_impl`).
@@ -325,9 +325,9 @@ theorem parseHexOutput_toHexString_pseudoDenormal {x : F80} (h : x.cls = .pseudo
 /-! ## Round trips through the public parser -/
 
 theorem ofSignedLiteral?_eq (s : String) :
-    ofSignedLiteral? s = (Literal.signedLiteralL fmt .longDouble s).map fun p => (ofCanon p.1, p.2) := by
-  unfold ofSignedLiteral? Literal.signedLiteralL
-  cases parseSignedL s with
+    ofSignedLiteral? s = (Bridge.signedLiteral fmt .longDouble s).map fun p => (ofCanon p.1, p.2) := by
+  unfold ofSignedLiteral? Bridge.signedLiteral
+  cases parseSigned s with
   | error e => rfl
   | ok p =>
     obtain ⟨neg, l⟩ := p
@@ -335,15 +335,15 @@ theorem ofSignedLiteral?_eq (s : String) :
       throwThe, MonadExceptOf.throw, Except.map]
 
 theorem ofSignedLiteral?_ok {s : String} {b : Bits fmt} {fl : Flags}
-    (h : Literal.signedLiteralL fmt .longDouble s = .ok (b, fl)) :
+    (h : Bridge.signedLiteral fmt .longDouble s = .ok (b, fl)) :
     ofSignedLiteral? s = .ok (ofCanon b, fl) := by
   rw [ofSignedLiteral?_eq, h]; rfl
 
-theorem signedLiteralL_of_ofSignedLiteral? {s : String} {b : Bits fmt} {fl : Flags}
+theorem signedLiteral_of_ofSignedLiteral? {s : String} {b : Bits fmt} {fl : Flags}
     (h : ofSignedLiteral? s = .ok (ofCanon b, fl)) :
-    Literal.signedLiteralL fmt .longDouble s = .ok (b, fl) := by
+    Bridge.signedLiteral fmt .longDouble s = .ok (b, fl) := by
   rw [ofSignedLiteral?_eq] at h
-  cases h' : Literal.signedLiteralL fmt .longDouble s with
+  cases h' : Bridge.signedLiteral fmt .longDouble s with
   | error e => rw [h'] at h; cases h
   | ok p =>
     obtain ⟨p1, p2⟩ := p
@@ -352,26 +352,26 @@ theorem signedLiteralL_of_ofSignedLiteral? {s : String} {b : Bits fmt} {fl : Fla
     obtain ⟨h1, h2⟩ := h
     rw [XBits.ofCanon_injective h1, h2]
 
-theorem parseSignedL_render (b : Bits fmt) :
-    parseSignedL (String.ofList ((toShortestDec b).render false ++ ['L'])) =
+theorem parseSigned_render (b : Bits fmt) :
+    parseSigned (String.ofList ((toShortestDec b).render false ++ ['L'])) =
       .ok ((toShortestDec b).neg, ⟨.decimal, (toShortestDec b).m, (toShortestDec b).e, .longDouble⟩) := by
-  obtain ⟨r, hr, hc⟩ := Literal.render_floatingConstant (toShortestDec b) false
-  refine (parseSignedL_ok_iff _ _ _).2 ⟨_, r ++ ['L'], ?_, Literal.signOpt_ite _ _ rfl,
-    Literal.floatingConstant_retype hc Literal.suffixOpt_L⟩
+  obtain ⟨r, hr, hc⟩ := Bridge.render_floatingConstant (toShortestDec b) false
+  refine (parseSigned_ok_iff _ _ _).2 ⟨_, r ++ ['L'], ?_, Bridge.signOpt_ite _ _ rfl,
+    Bridge.floatingConstant_retype hc Bridge.suffixOpt_L⟩
   rw [String.toList_ofList, hr]; simp
 
 theorem toShortestDecimal_true {x : F80} {b : Bits fmt} {d : Bool} (h : x.operand = some (b, d)) :
     toShortestDecimal x true = String.ofList ((toShortestDec b).render false ++ ['L']) := by
   unfold toShortestDecimal; rw [toDecChars_of_operand h]; rfl
 
-/-- The constant `parseSignedL` reads from the `L`-suffixed shortest
+/-- The constant `parseSigned` reads from the `L`-suffixed shortest
 decimal string of an encoding with operand `b`. -/
-theorem parseSignedL_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
+theorem parseSigned_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
     (h : x.operand = some (b, d)) :
-    parseSignedL (toShortestDecimal x true) =
+    parseSigned (toShortestDecimal x true) =
       .ok ((toShortestDec b).neg,
         ⟨.decimal, (toShortestDec b).m, (toShortestDec b).e, .longDouble⟩) := by
-  rw [toShortestDecimal_true h]; exact parseSignedL_render _
+  rw [toShortestDecimal_true h]; exact parseSigned_render _
 
 /-- **Shortest decimal, public round trip**, for an encoding whose operand
 `b` is finite: `X87.ofSignedLiteral?` reads the `L`-suffixed string as the
@@ -379,8 +379,8 @@ canonical encoding of `b`. -/
 theorem ofSignedLiteral?_toShortestDecimal_operand {x : F80} {b : Bits fmt} {d : Bool}
     (h : x.operand = some (b, d)) (hfin : b.bexp ≠ fmt.maxBExp) :
     ∃ fl, ofSignedLiteral? (toShortestDecimal x true) = .ok (ofCanon b, fl) := by
-  have hp := parseSignedL_toShortestDecimal h
-  refine ⟨_, ofSignedLiteral?_ok ((Literal.signedLiteralL_ok_iff _ _ _ _ _).2
+  have hp := parseSigned_toShortestDecimal h
+  refine ⟨_, ofSignedLiteral?_ok ((Bridge.signedLiteral_ok_iff _ _ _ _ _).2
     ⟨_, _, hp, rfl, (readSigned_toShortestDec Format.x87_wf b hfin).symm, rfl⟩)⟩
 
 /-- **Shortest decimal, public round trip, canonical encodings.**
@@ -402,16 +402,16 @@ theorem ofSignedLiteral?_toShortestDecimal_pseudoDenormal {x : F80} (h : x.cls =
       (by rw [bexp_pseudo]; decide),
     (XBits.toRat?_pseudoDenormal h).symm⟩
 
-/-- The constant `parseSignedL` reads from the `L`-suffixed hex string of
+/-- The constant `parseSigned` reads from the `L`-suffixed hex string of
 an encoding whose operand `b` is finite. -/
-theorem parseSignedL_toHexString {x : F80} {b : Bits fmt} {d : Bool} (h : x.operand = some (b, d))
+theorem parseSigned_toHexString {x : F80} {b : Bits fmt} {d : Bool} (h : x.operand = some (b, d))
     (hfin : b.bexp ≠ fmt.maxBExp) :
-    ∃ l, parseSignedL (toHexString x true) = .ok (b.sign, l) ∧ l.kind = .hex ∧
+    ∃ l, parseSigned (toHexString x true) = .ok (b.sign, l) ∧ l.kind = .hex ∧
       l.type = .longDouble ∧ l.value = (toHexNum b).magnitude := by
   obtain ⟨r, m, e, hr, hc, hv⟩ :=
-    Literal.hexRender_floatingConstant (toHexNum b) (toHexNum_lead_lt b) (toHexNum_frac_lt b) false
-  refine ⟨⟨.hex, m, e, .longDouble⟩, (parseSignedL_ok_iff _ _ _).2 ⟨_, r ++ ['L'], ?_,
-    Literal.signOpt_ite _ _ rfl, Literal.floatingConstant_retype hc Literal.suffixOpt_L⟩, rfl, rfl, hv⟩
+    Bridge.hexRender_floatingConstant (toHexNum b) (toHexNum_lead_lt b) (toHexNum_frac_lt b) false
+  refine ⟨⟨.hex, m, e, .longDouble⟩, (parseSigned_ok_iff _ _ _).2 ⟨_, r ++ ['L'], ?_,
+    Bridge.signOpt_ite _ _ rfl, Bridge.floatingConstant_retype hc Bridge.suffixOpt_L⟩, rfl, rfl, hv⟩
   unfold toHexString
   rw [toHexChars_of_operand h, String.toList_ofList]
   unfold Literal.toHexChars lSuffixChars
@@ -426,8 +426,8 @@ finite. -/
 theorem ofSignedLiteral?_toHexString_operand {x : F80} {b : Bits fmt} {d : Bool}
     (h : x.operand = some (b, d)) (hfin : b.bexp ≠ fmt.maxBExp) :
     ∃ fl, ofSignedLiteral? (toHexString x true) = .ok (ofCanon b, fl) := by
-  obtain ⟨l, hp, _, ht, hv⟩ := parseSignedL_toHexString h hfin
-  refine ⟨_, ofSignedLiteral?_ok ((Literal.signedLiteralL_ok_iff _ _ _ _ _).2
+  obtain ⟨l, hp, _, ht, hv⟩ := parseSigned_toHexString h hfin
+  refine ⟨_, ofSignedLiteral?_ok ((Bridge.signedLiteral_ok_iff _ _ _ _ _).2
     ⟨_, l, hp, ht, ?_, rfl⟩)⟩
   rw [hv]; exact (readSigned_toHexNum Format.x87_wf b hfin).symm
 
@@ -451,58 +451,58 @@ theorem ofSignedLiteral?_toHexString_pseudoDenormal {x : F80} (h : x.cls = .pseu
 
 /-! ## Minimality and closeness -/
 
-theorem decimalLiteralL?_render (b : Bits fmt) :
-    Literal.decimalLiteralL? (String.ofList ((toShortestDec b).render false ++ ['L'])) =
+theorem decimalLiteral?_render (b : Bits fmt) :
+    Bridge.decimalLiteral? (String.ofList ((toShortestDec b).render false ++ ['L'])) =
       some ((toShortestDec b).neg, ⟨.decimal, (toShortestDec b).m, (toShortestDec b).e, .longDouble⟩) := by
-  unfold Literal.decimalLiteralL?; rw [parseSignedL_render]; rfl
+  unfold Bridge.decimalLiteral?; rw [parseSigned_render]; rfl
 
-theorem sigDigitsL_render (b : Bits fmt) :
-    Literal.sigDigitsL (String.ofList ((toShortestDec b).render false ++ ['L'])) =
+theorem sigDigits_render (b : Bits fmt) :
+    Bridge.sigDigits (String.ofList ((toShortestDec b).render false ++ ['L'])) =
       numDigits 10 (toShortestDec b).m := by
-  unfold Literal.sigDigitsL; rw [decimalLiteralL?_render]
+  unfold Bridge.sigDigits; rw [decimalLiteral?_render]
   simp only
-  apply Literal.sigDigitsNat_of_mod
+  apply Bridge.sigDigitsNat_of_mod
   by_cases h : (toShortestDec b).m = 0
   · exact .inl h
   · exact .inr ((toShortestDec_m Format.x87_wf _).2 h)
 
-theorem decimalMagnitudeL_render (b : Bits fmt) :
-    Literal.decimalMagnitudeL (String.ofList ((toShortestDec b).render false ++ ['L'])) =
+theorem decimalMagnitude_render (b : Bits fmt) :
+    Bridge.decimalMagnitude (String.ofList ((toShortestDec b).render false ++ ['L'])) =
       (toShortestDec b).magnitude := by
-  unfold Literal.decimalMagnitudeL; rw [decimalLiteralL?_render]; rfl
+  unfold Bridge.decimalMagnitude; rw [decimalLiteral?_render]; rfl
 
-theorem decimalLiteralL?_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
+theorem decimalLiteral?_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
     (h : x.operand = some (b, d)) :
-    Literal.decimalLiteralL? (toShortestDecimal x true) =
+    Bridge.decimalLiteral? (toShortestDecimal x true) =
       some ((toShortestDec b).neg,
         ⟨.decimal, (toShortestDec b).m, (toShortestDec b).e, .longDouble⟩) := by
-  rw [toShortestDecimal_true h]; exact decimalLiteralL?_render _
+  rw [toShortestDecimal_true h]; exact decimalLiteral?_render _
 
 /-- The shortest decimal string has the significant digits of its
 significand. -/
-theorem sigDigitsL_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
+theorem sigDigits_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
     (h : x.operand = some (b, d)) :
-    Literal.sigDigitsL (toShortestDecimal x true) = numDigits 10 (toShortestDec b).m := by
-  rw [toShortestDecimal_true h]; exact sigDigitsL_render _
+    Bridge.sigDigits (toShortestDecimal x true) = numDigits 10 (toShortestDec b).m := by
+  rw [toShortestDecimal_true h]; exact sigDigits_render _
 
-theorem decimalMagnitudeL_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
+theorem decimalMagnitude_toShortestDecimal {x : F80} {b : Bits fmt} {d : Bool}
     (h : x.operand = some (b, d)) :
-    Literal.decimalMagnitudeL (toShortestDecimal x true) = (toShortestDec b).magnitude := by
-  rw [toShortestDecimal_true h]; exact decimalMagnitudeL_render _
+    Bridge.decimalMagnitude (toShortestDecimal x true) = (toShortestDec b).magnitude := by
+  rw [toShortestDecimal_true h]; exact decimalMagnitude_render _
 
 /-- **Minimality, public parser.**  For an encoding whose operand `b` is
 finite (a canonical finite encoding, `b` its `J`-dropped bits, or a
 pseudo-denormal, `b` its normal), every optionally signed decimal string
 that `X87.ofSignedLiteral?` reads as `ofCanon b` has at least as many
-significant digits (`Literal.sigDigitsL`) as the shortest decimal
+significant digits (`Literal.Bridge.sigDigits`) as the shortest decimal
 string. -/
 theorem sigDigits_toShortestDecimal_le {x : F80} {b : Bits fmt} {d : Bool}
     (h : x.operand = some (b, d)) (hfin : b.bexp ≠ fmt.maxBExp) {s : String} {fl : Flags}
-    (hs : ofSignedLiteral? s = .ok (ofCanon b, fl)) (hd : (Literal.decimalLiteralL? s).isSome) :
-    Literal.sigDigitsL (toShortestDecimal x true) ≤ Literal.sigDigitsL s := by
+    (hs : ofSignedLiteral? s = .ok (ofCanon b, fl)) (hd : (Bridge.decimalLiteral? s).isSome) :
+    Bridge.sigDigits (toShortestDecimal x true) ≤ Bridge.sigDigits s := by
   obtain ⟨m, e, h1, -, h3⟩ :=
-    Literal.signedLiteralL_decimal Format.x87_wf (signedLiteralL_of_ofSignedLiteral? hs) hd
-  rw [sigDigitsL_toShortestDecimal h, h1]
+    Bridge.signedLiteral_decimal Format.x87_wf (signedLiteral_of_ofSignedLiteral? hs) hd
+  rw [sigDigits_toShortestDecimal h, h1]
   exact toShortestDec_minimal Format.x87_wf b hfin m e h3
 
 /-- **Closeness, public parser, with the tie rule.**  Among optionally
@@ -514,26 +514,26 @@ multiple of `10^(decExp |b| - k + 1)`, `k` its number of significant
 digits. -/
 theorem toShortestDecimal_closest {x : F80} {b : Bits fmt} {d : Bool}
     (h : x.operand = some (b, d)) (hfin : b.bexp ≠ fmt.maxBExp) {s : String} {fl : Flags}
-    (hs : ofSignedLiteral? s = .ok (ofCanon b, fl)) (hd : (Literal.decimalLiteralL? s).isSome)
-    (hk : Literal.sigDigitsL s ≤ Literal.sigDigitsL (toShortestDecimal x true)) :
-    absDiff (Literal.decimalMagnitudeL (toShortestDecimal x true)) (magnitude b) ≤
-        absDiff (Literal.decimalMagnitudeL s) (magnitude b) ∧
-      (absDiff (Literal.decimalMagnitudeL s) (magnitude b) =
-          absDiff (Literal.decimalMagnitudeL (toShortestDecimal x true)) (magnitude b) →
-        Literal.decimalMagnitudeL s ≠ Literal.decimalMagnitudeL (toShortestDecimal x true) →
-        ∃ c : Nat, c % 2 = 0 ∧ Literal.decimalMagnitudeL (toShortestDecimal x true) =
-          (c : Rat) * 10 ^ (decExp (magnitude b) - Literal.sigDigitsL (toShortestDecimal x true) + 1)) := by
+    (hs : ofSignedLiteral? s = .ok (ofCanon b, fl)) (hd : (Bridge.decimalLiteral? s).isSome)
+    (hk : Bridge.sigDigits s ≤ Bridge.sigDigits (toShortestDecimal x true)) :
+    absDiff (Bridge.decimalMagnitude (toShortestDecimal x true)) (magnitude b) ≤
+        absDiff (Bridge.decimalMagnitude s) (magnitude b) ∧
+      (absDiff (Bridge.decimalMagnitude s) (magnitude b) =
+          absDiff (Bridge.decimalMagnitude (toShortestDecimal x true)) (magnitude b) →
+        Bridge.decimalMagnitude s ≠ Bridge.decimalMagnitude (toShortestDecimal x true) →
+        ∃ c : Nat, c % 2 = 0 ∧ Bridge.decimalMagnitude (toShortestDecimal x true) =
+          (c : Rat) * 10 ^ (decExp (magnitude b) - Bridge.sigDigits (toShortestDecimal x true) + 1)) := by
   obtain ⟨m, e, h1, h2, h3⟩ :=
-    Literal.signedLiteralL_decimal Format.x87_wf (signedLiteralL_of_ofSignedLiteral? hs) hd
-  rw [sigDigitsL_toShortestDecimal h, h1] at hk
-  rw [sigDigitsL_toShortestDecimal h, decimalMagnitudeL_toShortestDecimal h, h2]
+    Bridge.signedLiteral_decimal Format.x87_wf (signedLiteral_of_ofSignedLiteral? hs) hd
+  rw [sigDigits_toShortestDecimal h, h1] at hk
+  rw [sigDigits_toShortestDecimal h, decimalMagnitude_toShortestDecimal h, h2]
   exact toShortestDec_closest Format.x87_wf b hfin m e hk h3
 
 /-- **Minimality, canonical encodings.** -/
 theorem sigDigits_toShortestDecimal_le_canonical {x : F80} (hc : x.isCanonical = true)
     (hfin : x.bexp ≠ fmt.maxBExp) {s : String} {fl : Flags} (hs : ofSignedLiteral? s = .ok (x, fl))
-    (hd : (Literal.decimalLiteralL? s).isSome) :
-    Literal.sigDigitsL (toShortestDecimal x true) ≤ Literal.sigDigitsL s := by
+    (hd : (Bridge.decimalLiteral? s).isSome) :
+    Bridge.sigDigits (toShortestDecimal x true) ≤ Bridge.sigDigits s := by
   rw [← ofCanon_dropJ_of_isCanonical hc] at hs
   exact sigDigits_toShortestDecimal_le (operand_of_isCanonical hc) hfin hs hd
 
@@ -541,16 +541,16 @@ theorem sigDigits_toShortestDecimal_le_canonical {x : F80} (hc : x.isCanonical =
 `J`-dropped encoding. -/
 theorem toShortestDecimal_closest_canonical {x : F80} (hc : x.isCanonical = true)
     (hfin : x.bexp ≠ fmt.maxBExp) {s : String} {fl : Flags} (hs : ofSignedLiteral? s = .ok (x, fl))
-    (hd : (Literal.decimalLiteralL? s).isSome)
-    (hk : Literal.sigDigitsL s ≤ Literal.sigDigitsL (toShortestDecimal x true)) :
-    absDiff (Literal.decimalMagnitudeL (toShortestDecimal x true)) (magnitude x.dropJ) ≤
-        absDiff (Literal.decimalMagnitudeL s) (magnitude x.dropJ) ∧
-      (absDiff (Literal.decimalMagnitudeL s) (magnitude x.dropJ) =
-          absDiff (Literal.decimalMagnitudeL (toShortestDecimal x true)) (magnitude x.dropJ) →
-        Literal.decimalMagnitudeL s ≠ Literal.decimalMagnitudeL (toShortestDecimal x true) →
-        ∃ c : Nat, c % 2 = 0 ∧ Literal.decimalMagnitudeL (toShortestDecimal x true) =
+    (hd : (Bridge.decimalLiteral? s).isSome)
+    (hk : Bridge.sigDigits s ≤ Bridge.sigDigits (toShortestDecimal x true)) :
+    absDiff (Bridge.decimalMagnitude (toShortestDecimal x true)) (magnitude x.dropJ) ≤
+        absDiff (Bridge.decimalMagnitude s) (magnitude x.dropJ) ∧
+      (absDiff (Bridge.decimalMagnitude s) (magnitude x.dropJ) =
+          absDiff (Bridge.decimalMagnitude (toShortestDecimal x true)) (magnitude x.dropJ) →
+        Bridge.decimalMagnitude s ≠ Bridge.decimalMagnitude (toShortestDecimal x true) →
+        ∃ c : Nat, c % 2 = 0 ∧ Bridge.decimalMagnitude (toShortestDecimal x true) =
           (c : Rat) * 10 ^ (decExp (magnitude x.dropJ) -
-            Literal.sigDigitsL (toShortestDecimal x true) + 1)) := by
+            Bridge.sigDigits (toShortestDecimal x true) + 1)) := by
   rw [← ofCanon_dropJ_of_isCanonical hc] at hs
   exact toShortestDecimal_closest (operand_of_isCanonical hc) hfin hs hd hk
 

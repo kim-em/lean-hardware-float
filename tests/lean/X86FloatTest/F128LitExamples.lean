@@ -8,7 +8,7 @@ import AArch64Float.F128
 /-!
 # binary128 `long double` literal examples
 
-Known answers for the binary128 literal entry points (milestone 21),
+Known answers for the binary128 literal entry points,
 checked on the compiled code (`lake test` block `f128-literals`).  Each
 expected value is derived from IEEE 754-2019 and binary128 (15-bit exponent
 with bias 16383, 112 fraction bits, smallest normal 2^-16382, smallest
@@ -43,8 +43,8 @@ hex digits.
 * `1e99999999999999L`, `1e-99999999999999L`: +∞ with OE PE, +0 with UE PE.
 * `-0.0L` through `F128.ofSignedLiteral?`: the sign bit alone, no flags.
 * `1.0` and `1.0f` through `F128.ofCLiteral?`: `wrongType .longDouble
-  .double` and `.float`; `1.0L` through `parseCFloat` (the `double`/`float`
-  parser): `ParseError.longDouble`.
+  .double` and `.float`; `1.0L` through `parseCFloat`: a decimal
+  `long double` constant `10 · 10^-1`.
 -/
 namespace X86FloatTest
 namespace F128LitExamples
@@ -138,8 +138,8 @@ def examples : List Ex := [
   exErr "1.0f to F128.ofCLiteral?" (F128.ofCLiteral? "1.0f") (.wrongType .longDouble .float),
   exErr "-1.0 to F128.ofSignedLiteral?" (F128.ofSignedLiteral? "-1.0") (.wrongType .longDouble .double),
   exErr "1.0LL to F128.ofCLiteral?" (F128.ofCLiteral? "1.0LL") (.syntax ""),
-  ⟨"1.0L to parseCFloat", reprStr (match parseCFloat "1.0L" with | .error e => some e | .ok _ => none),
-    reprStr (some ParseError.longDouble)⟩]
+  ⟨"1.0L to parseCFloat", reprStr (parseCFloat "1.0L" |>.toOption),
+    reprStr (some (⟨.decimal, 10, -1, .longDouble⟩ : CLiteral))⟩]
 
 /-- Syntax errors are compared by class only (the message is free). -/
 def agrees (e : Ex) : Bool :=

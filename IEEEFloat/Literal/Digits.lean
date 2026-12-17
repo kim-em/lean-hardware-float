@@ -33,7 +33,7 @@ def charVal (base : Nat) (c : Char) : Option Nat :=
   | some d => if d < base then some d else none
   | none => none
 
-theorem charVal_digitChar_aux : ∀ d < 16, digitChars.idxOf? (digitChar d) = some d := by decide
+private theorem charVal_digitChar_aux : ∀ d < 16, digitChars.idxOf? (digitChar d) = some d := by decide
 
 theorem charVal_digitChar {base d : Nat} (hb : base ≤ 16) (hd : d < base) :
     charVal base (digitChar d) = some d := by
