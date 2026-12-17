@@ -2235,6 +2235,46 @@ million. `F64.isNaN` runs at 10.9 million and `Float.isNaN` at 9.1 million.
 The Graviton4 shows the same order. Core's conversions to integers saturate
 and give 0 for a NaN, where x86 returns the integer indefinite value.
 
+**The `BitVec 64` boundary (issue #54).** A `BitVec 64` is a `Nat` at run
+time. A pattern at or above `2 ^ 63`, which includes every negative double,
+is a big (GMP) `Nat` on the heap. Core compiles `UInt64.ofBitVec` to
+`lean_uint64_of_nat`, which reduces a big `Nat` modulo `2 ^ 64` through
+three GMP temporaries, about 55 ns on the EPYC. An entry point reads each
+`BitVec 64` operand with `IEEEFloat.Fast.toU64` instead. On a 64-bit host
+it calls `USize.ofNat`, whose runtime reads the low word of the big `Nat`
+and allocates nothing. `toU64_eq : toU64 a = UInt64.ofBitVec a` turns it
+back for the `@[csimp]` proofs. Testing the word size costs up to 2 ns per
+call on positive operands.
+
+A negative result still has to become a big `Nat`. No Lean-level route
+builds one more cheaply than core's `UInt64.toNat`, which costs about 75 ns
+to allocate and free on the EPYC. So a binary64 call with a negative result
+costs about ten times as much as one with a positive result. Only an API
+on `UInt64` or `Float` values would avoid that. Binary32 values are always
+small `Nat`s and have no such cost.
+
+Nanoseconds per call, before and after issue #54, from `bench nativens`.
+The operands are built before timing, and each figure is the median of five
+runs on one core:
+
+| Host | Call | positive operands | negative operands |
+|---|---|---|---|
+| EPYC 9R14 | x86 `F64.add` | 6.2, 7.6 | 194, 87 |
+| EPYC 9R14 | x86 `F64.mul` | 7.9, 7.6 | 118, 12 |
+| EPYC 9R14 | x86 `F64.fma` | 11.0, 11.4 | 218, 59 |
+| EPYC 9R14 | x86 `F64.ofUInt64` | 3.0, 3.0 | 58, 4.5 |
+| EPYC 9R14 | x86 `F32.add` | 6.8, 5.7 | 6.8, 5.7 |
+| Graviton4 | A64 `F64.add` | 4.3, 5.1 | 236, 117 |
+| Graviton4 | A64 `F64.mul` | 4.3, 5.1 | 121, 8.7 |
+| Graviton4 | A64 `F64.madd` | 5.8, 7.5 | 248, 75 |
+| Graviton4 | A64 `F64.cvtzu64` | 2.6, 3.2 | 62, 4.2 |
+| Graviton4 | A64 `F32.add` | 4.3, 4.3 | 4.3, 4.3 |
+
+The product and quotient of two negative operands are positive, so `mul`
+and `div` paid only for the operand reads, and that cost is gone. The sum of
+two negative operands is negative and still pays for its result. `sqrt` of a
+negative operand is invalid and takes the integer fallback.
+
 **Host contract.** The native path assumes that the calling thread's FPU is
 in its default state. On x86-64 that is MXCSR control bits as in `0x1F80`:
 round to nearest even, FTZ and DAZ clear, all exceptions masked. Any sticky

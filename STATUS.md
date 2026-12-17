@@ -1023,8 +1023,9 @@ Non-module files may import it as before.
   `F64.ofUInt64` 4.4M to 10.5M, `F64.ofInt64` 1.9M to 5.8M, `F32.ofInt32`
   3.7M to 33.6M. Graviton4: A64 `F32.add` 7.1M to 23.9M, `F32.madd` 5.2M to
   18.7M, `F64.add` 2.6M to 3.4M, `F64.sqrt` 3.4M to 6.2M, `F64.cvtzs32` 0.6M
-  to 6.6M, `F32.cvtzu32` 1.0M to 17.2M. binary64 gains less because a
-  `BitVec 64` value is boxed.
+  to 6.6M, `F32.cvtzu32` 1.0M to 17.2M. binary64 gained less because a
+  negative double is a big `Nat` in a `BitVec 64`. Issue #54 below reduces
+  that cost.
   Tests: `lake test` block `native` compares the public functions, the C
   view and the entry points with the integer `…With` forms, NaN payloads
   included, and requires both branches to be taken. `hwdiff --model native`
@@ -1044,6 +1045,24 @@ Non-module files may import it as before.
   float value. Narrow-import probes check that consumers of the integer
   hooks alone run the fast implementation. Negative fixtures cover each
   check. `scoped` and `local` `@[csimp]` stay forbidden.
+
+- The `BitVec 64` boundary of the native path (issue #54, docs/SPEC.md
+  §22). Profiling one `F64.add` showed where the time goes. A negative
+  double in a `BitVec 64` is a big `Nat`, and core's `UInt64.ofBitVec`
+  reads it through three GMP temporaries, about 55 ns per operand on the
+  EPYC. Making it a big `Nat` again for the result costs about 75 ns. The
+  bit casts, the NaN tests and the host operation take about 7 ns together.
+  The entry points now read their `BitVec 64` operands with
+  `IEEEFloat.Fast.toU64` (`USize.ofNat` on a 64-bit host, about 1 ns;
+  `toU64_eq` proves it is `UInt64.ofBitVec`). The public API and every
+  result bit are unchanged. Nanoseconds per call on negative operands,
+  before and after (`bench nativens`, medians of five runs on one core):
+  EPYC 9R14 x86 `F64.add` 194 to 87, `F64.mul` 118 to 12, `F64.fma` 218
+  to 59, `F64.ofUInt64` 58 to 4.5; Graviton4 A64 `F64.add` 236 to 117,
+  `F64.mul` 121 to 8.7, `F64.madd` 248 to 75, `F64.cvtzu64` 62 to 4.2.
+  Positive operands cost up to 2 ns more, for the word-size test. A
+  negative result still pays for its big `Nat`. Binary32 was already about
+  4 to 7 ns per call.
 
 - Core types (milestone 19, docs/SPEC.md §1, §21). Formats and decoding
   use Lean core's model types. `IEEEFloat.Format` keeps its domain and constructor.
