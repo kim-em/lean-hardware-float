@@ -183,3 +183,9 @@ srcDir = "tests/lean"
 name = "x87execdiff"
 root = "X86FloatTest.X87ExecDiffMain"
 srcDir = "tests/lean"
+
+# Spike (decision 58): BitVec 64 against a UInt64 structure.
+[[lean_exe]]
+name = "spike58bench"
+root = "X86FloatTest.Spike58Bench"
+srcDir = "tests/lean"
