@@ -71,7 +71,7 @@ theorem pack_ofScientific (hpe : f.p ≤ 2 ^ f.e) (m : Nat) (e : Int) :
     rw [show (Sign.positive) = sgn false from rfl, pack_infinity_eq,
       ofDecimal_of_huge f .nearestEven (huge_of_estimate hm ?_)]
     · rfl
-    · rw [toCore_e] at he
+    · rw [Format.toCore_exponentBits] at he
       unfold Format.emax Format.bias
       have : ((2 ^ f.e : Nat) : Int) = (2 : Int) ^ f.e := by push_cast; rfl
       lia
@@ -81,7 +81,7 @@ theorem pack_ofScientific (hpe : f.p ≤ 2 ^ f.e) (m : Nat) (e : Int) :
     rw [show e = -(t : Int) by lia, show (Sign.positive) = sgn false from rfl, pack_zero_eq,
       ofDecimal_of_tiny f .nearestEven hwf hm (tiny_of_nat hwf ?_)]
     · rfl
-    · rw [toCore_e] at he
+    · rw [Format.toCore_exponentBits] at he
       have hts : (tinyShift f : Int) = f.p - f.emin := tinyShift_eq hwf
       have hemin : f.emin = 1 - ((2 ^ (f.e - 1) - 1 : Nat) : Int) := rfl
       have h2 : ((2 ^ f.e : Nat) : Int) = (2 : Int) ^ f.e := by push_cast; rfl

@@ -242,9 +242,6 @@ private theorem frac_lt' (b : Bits f) : b.frac < 2 ^ f.fracBits := Nat.mod_lt _ 
 
 variable [hf : f.IsWF]
 
-theorem numBits_toCore : f.toCore.numBits = f.width := rfl
-theorem toCore_fracBits : f.toCore.mantissaBitsWithoutImplicit = f.fracBits := rfl
-theorem toCore_e : f.toCore.exponentBits = f.e := rfl
 
 theorem toNat_unpackExponent (b : Bits f) :
     (unpackExponent (spec := f.toCore) b).toNat = b.bexp := by
@@ -304,11 +301,11 @@ theorem ofUnpacked_unpack (b : Bits f) (hn : ¬ (b.bexp = f.maxBExp ∧ b.frac �
         simp only [Value.ofUnpacked, sgnBit_sgn, hM, h3, hfl, ite_true]
     · rw [ite_eq_right (fun h => h3 (eZ.1 h))]
       have hA : (1#1 ++ unpackMantissa (spec := f.toCore) b).toNat = 2 ^ f.fracBits + b.frac := by
-        rw [BitVec.toNat_append_eq_mul_add, hM]; simp [toCore_fracBits]
+        rw [BitVec.toNat_append_eq_mul_add, hM]; simp [Format.toCore_mantissaBitsWithoutImplicit]
       simp only [Value.ofUnpacked, sgnBit_sgn, hA]
       rw [ite_eq_right (by lia)]
       congr 1
-      · simp only [Format.exponentBias, toCore_e, toCore_fracBits]
+      · simp only [Format.exponentBias, Format.toCore_exponentBits, Format.toCore_mantissaBitsWithoutImplicit]
         erw [hE]; unfold Format.bias; lia
       · lia
 
@@ -323,7 +320,7 @@ theorem toNat_packComponents (s : Bool) {be m : Nat} (hbe : be < 2 ^ f.e) (hm : 
   unfold packComponents
   rw [BitVec.toNat_append_eq_mul_add, BitVec.toNat_append_eq_mul_add, toNat_toBitVec_sgn,
     BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-  simp only [toCore_e, toCore_fracBits]
+  simp only [Format.toCore_exponentBits, Format.toCore_mantissaBitsWithoutImplicit]
   rw [Nat.mod_eq_of_lt hbe, Nat.mod_eq_of_lt hm]
   cases s
   · simp
@@ -336,7 +333,7 @@ theorem packComponents_eq (s : Bool) {be m : Nat} (hbe : be < 2 ^ f.e) (hm : m <
 
 theorem neg_one_eq_ofNat : (-1#f.toCore.exponentBits) = BitVec.ofNat _ f.maxBExp := by
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes, BitVec.toNat_ofNat, toCore_e,
+  rw [BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes, BitVec.toNat_ofNat, Format.toCore_exponentBits,
     Nat.mod_eq_of_lt (Bijection.maxBExp_lt f)]; rfl
 
 /-- Core's `pack` of the unpacked view of a value, as an encoding. -/
@@ -372,7 +369,7 @@ private theorem pack_ofValue_fields {v : Value f} (hv : v.Valid) (hn : v.isNaN =
       rw [UnpackedFloat.pack.eq_4]
       have hbias : f.toCore.exponentBias = f.bias := rfl
       have hmB : f.toCore.mantissaBits = 1 + f.fracBits := rfl
-      simp only [hbias, toCore_e, toCore_fracBits, hmB]
+      simp only [hbias, Format.toCore_exponentBits, Format.toCore_mantissaBitsWithoutImplicit, hmB]
       have hB : ((Value.finite s be m : Value f).qexp + f.bias + f.fracBits).toNat = max be 1 := by
         simp only [Value.qexp]
         rw [show ((max be 1 : Nat) : Int) - f.bias - f.fracBits + f.bias + f.fracBits =
@@ -498,14 +495,14 @@ theorem unpack_eq (b : Bits f) : UnpackedFloat.unpack f.toCore b = ofValue (deco
         rw [dite_eq_right (by simp [Value.sig, h3, h4])]
         apply finite_congr rfl
         · simp [hM, Value.sig, h3]
-        · simp only [Value.qexp, Format.exponentBias, toCore_e, toCore_fracBits, h3, Format.bias]
+        · simp only [Value.qexp, Format.exponentBias, Format.toCore_exponentBits, Format.toCore_mantissaBitsWithoutImplicit, h3, Format.bias]
           erw [hE]; lia
     · rw [ite_eq_right (fun h => h3 (eZ.1 h))]
       dsimp only [ofValue]
       rw [dite_eq_right (by simp [Value.sig, h3])]
       apply finite_congr rfl
-      · rw [BitVec.toNat_append_eq_mul_add, hM]; simp [Value.sig, h3, toCore_fracBits]
-      · simp only [Value.qexp, Format.exponentBias, toCore_e, Format.bias, toCore_fracBits]
+      · rw [BitVec.toNat_append_eq_mul_add, hM]; simp [Value.sig, h3, Format.toCore_mantissaBitsWithoutImplicit]
+      · simp only [Value.qexp, Format.exponentBias, Format.toCore_exponentBits, Format.bias, Format.toCore_mantissaBitsWithoutImplicit]
         have : max b.bexp 1 = b.bexp := by lia
         rw [this]; erw [hE]; lia
 
@@ -534,7 +531,7 @@ theorem pack_notANumber_eq :
       BitVec.ofNat _ (Value.quietBit f) := by
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-    simp only [toCore_fracBits, Value.quietBit, Nat.shiftLeft_eq]
+    simp only [Format.toCore_mantissaBitsWithoutImplicit, Value.quietBit, Nat.shiftLeft_eq]
     have : 1 % 2 ^ f.fracBits = 1 := Nat.mod_eq_of_lt (Nat.one_lt_two_pow
       (by have := hf.wf.2; unfold Format.fracBits; lia))
     rw [this, Nat.one_mul]

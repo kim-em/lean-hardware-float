@@ -134,9 +134,9 @@ theorem pack_finite_eq (neg : Bool) {m : Nat} {Q : Int} (hm0 : 0 < m) (hm : m < 
     rw [Int.toNat_of_nonneg]; lia
   have hmB : f.toCore.mantissaBits = 1 + f.fracBits := rfl
   by_cases ho : f.maxQuantumExp < Q
-  · rw [ite_eq_left ho, ite_eq_left (by simp only [toCore_e, toCore_fracBits]; lia)]
+  · rw [ite_eq_left ho, ite_eq_left (by simp only [Format.toCore_exponentBits, Format.toCore_mantissaBitsWithoutImplicit]; lia)]
     exact pack_infinity_eq neg
-  · rw [ite_eq_right ho, ite_eq_right (by simp only [toCore_e, toCore_fracBits]; lia)]
+  · rw [ite_eq_right ho, ite_eq_right (by simp only [Format.toCore_exponentBits, Format.toCore_mantissaBitsWithoutImplicit]; lia)]
     have hBlt : (Q + f.bias + f.fracBits).toNat < 2 ^ f.e := by lia
     by_cases hs : m < 2 ^ f.fracBits
     · rw [ite_eq_right (by
@@ -149,7 +149,7 @@ theorem pack_finite_eq (neg : Bool) {m : Nat} {Q : Int} (hm0 : 0 < m) (hm : m < 
       have e1 : (BitVec.ofNat f.toCore.mantissaBitsWithoutImplicit m) =
           BitVec.ofNat _ (m - 2 ^ f.fracBits) := by
         apply BitVec.eq_of_toNat_eq
-        rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, toCore_fracBits, Nat.mod_eq_of_lt hm']
+        rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Format.toCore_mantissaBitsWithoutImplicit, Nat.mod_eq_of_lt hm']
         rw [show m = (m - 2 ^ f.fracBits) + 2 ^ f.fracBits * 1 by lia, Nat.add_mul_mod_self_left,
           Nat.mod_eq_of_lt hm']
         lia
