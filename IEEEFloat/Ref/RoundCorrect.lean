@@ -306,6 +306,11 @@ theorem log2_eq_iff {a : Rat} (ha : 0 < a) (E : Int) :
   · intro h; subst h; exact hs
   · intro h; exact zpow_binade_unique hs.1 hs.2 h.1 h.2
 
+/-- `Rat'.log2` is the unique `E` with `2^E ≤ a < 2^(E+1)`. -/
+theorem log2_eq {a : Rat} {E : Int} (h1 : (2 : Rat) ^ E ≤ a) (h2 : a < (2 : Rat) ^ (E + 1)) :
+    log2 a = E :=
+  (log2_eq_iff (Std.lt_of_lt_of_le (two_zpow_pos E) h1) E).mpr ⟨h1, h2⟩
+
 end Rat'
 
 namespace Ref

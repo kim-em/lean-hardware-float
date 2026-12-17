@@ -7,8 +7,11 @@ module
 public import IEEEFloat.Spec.Round
 public import IEEEFloat.Spec.Bijection
 public import IEEEFloat.Spec.Basic
+public import IEEEFloat.Theory.Grid
 
 @[expose] public section
+
+open IEEEFloat.RatPow
 
 /-!
 # The rounding interval of a finite value
@@ -26,7 +29,7 @@ form an interval:
 * both ends belong to the interval iff `M` is even.
 
 The main result is `roundBits_ne_eq_iff`.  Along the way we prove the
-specification of `Rat'.log2`, of `roundToInt .nearestEven`, that `round`
+specification of `roundToInt .nearestEven`, that `round`
 always produces a valid value, and that nearest-even rounding commutes with
 negation.
 -/
@@ -151,49 +154,6 @@ theorem two_zpow_sub_nat (u v : Nat) :
   rw [zpow_sub' (by decide), show (2 : Rat) = ((2 : Nat) : Rat) from rfl, zpow_natCast',
     zpow_natCast']
 
-/-- Specification of `⌊log₂ a⌋`. -/
-theorem log2_spec {a : Rat} (ha : 0 < a) :
-    (2 : Rat) ^ Rat'.log2 a ≤ a ∧ a < (2 : Rat) ^ (Rat'.log2 a + 1) := by
-  have hn := num_toNat_pos ha
-  have hd := a.den_pos
-  have ea := eq_natNum_div_den (Rat.le_of_lt ha)
-  have hn1 := Nat.log2_self_le (Nat.ne_of_gt hn)
-  have hn2 := @Nat.lt_log2_self a.num.toNat
-  have hd1 := Nat.log2_self_le (Nat.ne_of_gt hd)
-  have hd2 := @Nat.lt_log2_self a.den
-  have hp : ∀ k, 0 < 2 ^ k := Nat.two_pow_pos
-  have hup : a < (2 : Rat) ^ ((Nat.log2 a.num.toNat : Int) - Nat.log2 a.den + 1) := by
-    rw [show (Nat.log2 a.num.toNat : Int) - Nat.log2 a.den + 1 =
-      ((Nat.log2 a.num.toNat + 1 : Nat) : Int) - (Nat.log2 a.den : Nat) by lia,
-      two_zpow_sub_nat]
-    conv => lhs; rw [ea]
-    rw [natCast_div_lt_iff hd (hp _)]
-    exact Nat.mul_lt_mul_of_lt_of_le hn2 hd1 hd
-  have hlo : (2 : Rat) ^ ((Nat.log2 a.num.toNat : Int) - Nat.log2 a.den - 1) < a := by
-    rw [show (Nat.log2 a.num.toNat : Int) - Nat.log2 a.den - 1 =
-      ((Nat.log2 a.num.toNat : Nat) : Int) - (Nat.log2 a.den + 1 : Nat) by lia,
-      two_zpow_sub_nat]
-    conv => rhs; rw [ea]
-    rw [natCast_div_lt_iff (hp _) hd]
-    exact Nat.mul_lt_mul_of_le_of_lt hn1 hd2 hn
-  unfold Rat'.log2
-  simp only
-  split
-  · exact ⟨by assumption, hup⟩
-  · rename_i h
-    refine ⟨Rat.le_of_lt hlo, ?_⟩
-    rw [Int.sub_add_cancel]
-    exact Rat.not_le.mp h
-
-/-- `Rat'.log2` is the unique `E` with `2^E ≤ a < 2^(E+1)`. -/
-theorem log2_eq {a : Rat} {E : Int} (h1 : (2 : Rat) ^ E ≤ a) (h2 : a < (2 : Rat) ^ (E + 1)) :
-    Rat'.log2 a = E := by
-  have ha : 0 < a := by have := zpow_pos' (c := 2) (by decide) E; grind
-  obtain ⟨l1, l2⟩ := log2_spec ha
-  have a1 := (zpow_lt_zpow_iff (c := 2) (by decide)).mp (Std.lt_of_le_of_lt l1 h2)
-  have a2 := (zpow_lt_zpow_iff (c := 2) (by decide)).mp (Std.lt_of_le_of_lt h1 l2)
-  lia
-
 theorem natCast_le_of_lt_add_one {a b : Nat} (h : (a : Rat) < (b : Rat) + 1) : a ≤ b := by
   have : (a : Rat) < ((b + 1 : Nat) : Rat) := by rw [Rat.natCast_add]; exact h
   have := Rat.natCast_lt_natCast.mp this
@@ -288,34 +248,10 @@ theorem round_pos_eq (f : Format) {q : Rat} (hq : 0 < q) :
       · simp_all
       · rename_i h; simp only [h, ite_false]
 
-theorem two_zpow_pos (z : Int) : 0 < (2 : Rat) ^ z := zpow_pos' (by decide) z
-
-theorem mul_two_zpow_lt_iff {a b : Rat} (z : Int) : a * 2 ^ z < b * 2 ^ z ↔ a < b :=
-  Rat.mul_lt_mul_right (two_zpow_pos z)
-
-theorem mul_two_zpow_le_iff {a b : Rat} (z : Int) : a * 2 ^ z ≤ b * 2 ^ z ↔ a ≤ b := by
-  rw [← Rat.not_lt, ← Rat.not_lt, mul_two_zpow_lt_iff]
-
 theorem two_zpow_add_nat (z : Int) (n : Nat) :
     (2 : Rat) ^ (z + n) = ((2 ^ n : Nat) : Rat) * 2 ^ z := by
   rw [zpow_add' (by decide), show (2 : Rat) = ((2 : Nat) : Rat) from rfl, zpow_natCast',
     Rat.mul_comm]
-
-theorem two_zpow_lt_iff {a b : Int} : (2 : Rat) ^ a < 2 ^ b ↔ a < b := zpow_lt_zpow_iff (by decide)
-theorem two_zpow_le_iff {a b : Int} : (2 : Rat) ^ a ≤ 2 ^ b ↔ a ≤ b := zpow_le_zpow_iff (by decide)
-
-namespace Fmt
-variable {f : Format} (hf : f.WF)
-include hf
-theorem p_eq : f.p = f.fracBits + 1 := by unfold Format.fracBits; have := hf.2; lia
-theorem pow_p : 2 ^ f.p = 2 * 2 ^ f.fracBits := by rw [p_eq hf, Nat.pow_succ, Nat.mul_comm]
-theorem maxBExp_eq : f.maxBExp = 2 * f.bias + 1 := by
-  unfold Format.maxBExp Format.bias
-  have h1 : 2 ^ f.e = 2 * 2 ^ (f.e - 1) := by
-    rw [← Nat.pow_succ']; congr 1; have := hf.1; lia
-  have := Nat.two_pow_pos (f.e - 1)
-  lia
-end Fmt
 
 /-- The binade condition, in units of `2^Z`: `round` uses quantum exponent
 `Z` for `t · 2^Z` iff `t < 2^p`, and either `Z` is the subnormal quantum
@@ -325,8 +261,8 @@ theorem qOf_eq_iff {f : Format} (hf : f.WF) {t : Rat} (ht : 0 < t) (Z : Int) :
       t < ((2 ^ f.p : Nat) : Rat) ∧
         (Z = f.emin - f.fracBits ∨ (f.emin - f.fracBits < Z ∧ ((2 ^ f.fracBits : Nat) : Rat) ≤ t)) := by
   have hq : 0 < t * 2 ^ Z := Rat.mul_pos ht (two_zpow_pos Z)
-  obtain ⟨l1, l2⟩ := log2_spec hq
-  have hp := Fmt.p_eq hf
+  obtain ⟨l1, l2⟩ := Rat'.log2_spec hq
+  have hp := Grid.p_eq hf
   unfold qOf Format.quantumExp
   generalize Rat'.log2 (t * 2 ^ Z) = E at l1 l2 ⊢
   -- 2^(Z + p) = 2^p * 2^Z, etc.
@@ -339,30 +275,30 @@ theorem qOf_eq_iff {f : Format} (hf : f.WF) {t : Rat} (ht : 0 < t) (Z : Int) :
       refine ⟨?_, Or.inl hZ⟩
       have : (2 : Rat) ^ (E + 1) ≤ 2 ^ (Z + (f.p : Nat)) := two_zpow_le_iff.mpr (by lia)
       rw [eP] at this
-      exact (mul_two_zpow_lt_iff Z).mp (Std.lt_of_lt_of_le l2 this)
+      exact (Grid.mul_pow_lt_iff Z).mp (Std.lt_of_lt_of_le l2 this)
     · have hZ : Z = E - f.fracBits := by lia
       by_cases hE' : E = f.emin
       · refine ⟨?_, Or.inl (by lia)⟩
         have : (2 : Rat) ^ (E + 1) ≤ 2 ^ (Z + (f.p : Nat)) := two_zpow_le_iff.mpr (by lia)
         rw [eP] at this
-        exact (mul_two_zpow_lt_iff Z).mp (Std.lt_of_lt_of_le l2 this)
+        exact (Grid.mul_pow_lt_iff Z).mp (Std.lt_of_lt_of_le l2 this)
       · refine ⟨?_, Or.inr ⟨by lia, ?_⟩⟩
         · have : (2 : Rat) ^ (E + 1) = 2 ^ (Z + (f.p : Nat)) := by congr 1; lia
           rw [this, eP] at l2
-          exact (mul_two_zpow_lt_iff Z).mp l2
+          exact (Grid.mul_pow_lt_iff Z).mp l2
         · have : (2 : Rat) ^ E = 2 ^ (Z + (f.fracBits : Nat)) := by congr 1; lia
           rw [this, eF] at l1
-          exact (mul_two_zpow_le_iff Z).mp l1
+          exact (Grid.mul_pow_le_iff Z).mp l1
   · rintro ⟨h1, h2 | ⟨h2, h3⟩⟩
     · have : t * 2 ^ Z < 2 ^ (Z + (f.p : Nat)) := by
-        rw [eP]; exact (mul_two_zpow_lt_iff Z).mpr h1
+        rw [eP]; exact (Grid.mul_pow_lt_iff Z).mpr h1
       have := two_zpow_lt_iff.mp (Std.lt_of_le_of_lt l1 this)
       lia
     · have a1 : (2 : Rat) ^ (Z + (f.fracBits : Nat)) ≤ t * 2 ^ Z := by
-        rw [eF]; exact (mul_two_zpow_le_iff Z).mpr h3
+        rw [eF]; exact (Grid.mul_pow_le_iff Z).mpr h3
       have a2 : t * 2 ^ Z < 2 ^ (Z + (f.fracBits : Nat) + 1) := by
         rw [show Z + (f.fracBits : Nat) + 1 = Z + (f.p : Nat) by lia, eP]
-        exact (mul_two_zpow_lt_iff Z).mpr h1
+        exact (Grid.mul_pow_lt_iff Z).mpr h1
       have b1 := two_zpow_lt_iff.mp (Std.lt_of_le_of_lt l1 a2)
       have b2 := two_zpow_lt_iff.mp (Std.lt_of_le_of_lt a1 l2)
       lia
@@ -428,8 +364,8 @@ theorem round_pos_eq_finite_iff {f : Format} (hf : f.WF) {q : Rat} (hq : 0 < q) 
   rw [rhs]
   clear rhs key hqt hne hn hbin
   simp only [Value.qexp, Value.sig] at hQv hS
-  have hpP := Fmt.pow_p hf
-  have hmax := Fmt.maxBExp_eq hf
+  have hpP := Grid.two_pow_p hf
+  have hmax := Grid.maxBExp_eq hf
   have hP := Nat.two_pow_pos f.fracBits
   rw [hpP] at hnp ⊢
   generalize hP' : 2 ^ f.fracBits = P at *
@@ -506,7 +442,7 @@ namespace RoundInterval
 theorem inInterval_scale (lo hi t : Rat) (c : Bool) (z : Int) :
     inInterval (lo * 2 ^ z) (hi * 2 ^ z) c (t * 2 ^ z) = inInterval lo hi c t := by
   unfold inInterval
-  simp only [mul_two_zpow_le_iff, mul_two_zpow_lt_iff]
+  simp only [Grid.mul_pow_le_iff, Grid.mul_pow_lt_iff]
 
 theorem two_zpow_sub_one (z : Int) : (2 : Rat) ^ (z - 1) = 2 ^ z / 2 := by
   rw [zpow_sub' (by decide), Rat.zpow_one]
@@ -521,8 +457,8 @@ theorem round_ne_eq_iff {f : Format} (hf : f.WF) {be m : Nat} (hbe : be < f.maxB
         (Value.finite false be m : Value f).roundHi
         (Value.finite false be m : Value f).roundClosed q = true := by
   have hP := Nat.two_pow_pos f.fracBits
-  have hmax := Fmt.maxBExp_eq hf
-  have hpP := Fmt.pow_p hf
+  have hmax := Grid.maxBExp_eq hf
+  have hpP := Grid.two_pow_p hf
   have hF2 : 2 ^ f.fracBits % 2 = 0 := by
     have : f.fracBits = (f.fracBits - 1) + 1 := by have := hf.2; unfold Format.fracBits; lia
     rw [this, Nat.pow_succ]; lia
@@ -783,8 +719,8 @@ theorem round_pos_facts {f : Format} (hf : f.WF) {q : Rat} (hq : 0 < q) :
 
 /-- Nearest-even rounding always produces a valid value. -/
 theorem round_ne_valid {f : Format} (hf : f.WF) (q : Rat) : (round f .nearestEven q).1.Valid := by
-  have hmax := Fmt.maxBExp_eq hf
-  have hpP := Fmt.pow_p hf
+  have hmax := Grid.maxBExp_eq hf
+  have hpP := Grid.two_pow_p hf
   have hP := Nat.two_pow_pos f.fracBits
   have e1 : f.maxQuantumExp = (f.bias : Int) - f.fracBits := rfl
   have e2 : f.emin = 1 - (f.bias : Int) := rfl
@@ -848,11 +784,11 @@ theorem inInterval_self {f : Format} {be m : Nat} :
       (Value.finite false be m : Value f).roundClosed
       ((Value.finite false be m : Value f).sig * 2 ^ (Value.finite false be m : Value f).qexp) = true := by
   unfold inInterval Value.roundLo Value.roundHi
-  have h1 := mul_two_zpow_lt_iff (a := ((Value.finite false be m : Value f).sig : Rat) -
+  have h1 := Grid.mul_pow_lt_iff (x := ((Value.finite false be m : Value f).sig : Rat) -
     (if (Value.finite false be m : Value f).lowerGapHalf then 1/4 else 1/2))
-    (b := (Value.finite false be m : Value f).sig) (Value.finite false be m : Value f).qexp
-  have h2 := mul_two_zpow_lt_iff (a := ((Value.finite false be m : Value f).sig : Rat))
-    (b := (Value.finite false be m : Value f).sig + 1/2) (Value.finite false be m : Value f).qexp
+    (y := (Value.finite false be m : Value f).sig) (Value.finite false be m : Value f).qexp
+  have h2 := Grid.mul_pow_lt_iff (x := ((Value.finite false be m : Value f).sig : Rat))
+    (y := (Value.finite false be m : Value f).sig + 1/2) (Value.finite false be m : Value f).qexp
   have h3 : ((Value.finite false be m : Value f).sig : Rat) -
       (if (Value.finite false be m : Value f).lowerGapHalf then 1/4 else 1/2) <
       (Value.finite false be m : Value f).sig := by split <;> grind

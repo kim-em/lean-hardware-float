@@ -160,6 +160,9 @@ theorem bias_eq (hf : f.WF) : 2 * f.bias + 2 = 2 ^ f.e := by
   have : 1 ≤ 2 ^ (f.e - 1) := Nat.one_le_two_pow
   lia
 
+theorem maxBExp_eq (hf : f.WF) : f.maxBExp = 2 * f.bias + 1 := by
+  have := bias_eq hf; unfold Format.maxBExp; lia
+
 theorem emin_le_emax (hf : f.WF) : f.emin ≤ f.emax := by
   have := bias_eq hf
   have : 4 ≤ 2 ^ f.e := by

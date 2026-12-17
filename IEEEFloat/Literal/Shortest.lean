@@ -472,7 +472,7 @@ def shortestCore {f : Format} (b : Bits f) : Nat × Int :=
   | none => (0, 0)
 
 theorem magnitude_pos {f : Format} {b : Bits f} (h : (absValue b).sig ≠ 0) : 0 < magnitude b :=
-  Rat.mul_pos (Rat.natCast_pos.mpr (Nat.pos_of_ne_zero h)) (two_zpow_pos _)
+  Rat.mul_pos (Rat.natCast_pos.mpr (Nat.pos_of_ne_zero h)) (RatPow.two_zpow_pos _)
 
 theorem absValue_nz {f : Format} {b : Bits f} (h : (absValue b).sig ≠ 0) :
     b.bexp ≠ 0 ∨ b.frac ≠ 0 := by
@@ -499,12 +499,12 @@ theorem shortestCore_spec {f : Format} (b : Bits f) (hnz : (absValue b).sig ≠ 
     have h1 : (10 : Rat) ^ (min (absValue b).qexp 0) ≤ 2 ^ (min (absValue b).qexp 0) :=
       ten_zpow_le_two_zpow (by lia)
     have h2 : (2 : Rat) ^ (min (absValue b).qexp 0) ≤ 2 ^ (absValue b).qexp :=
-      two_zpow_le_iff.mpr (by lia)
+      RatPow.two_zpow_le_iff.mpr (by lia)
     have h3 : (2 : Rat) ^ (absValue b).qexp ≤ magnitude b := by
       unfold magnitude
       have : (1 : Rat) ≤ ((absValue b).sig : Rat) := by
         have := Rat.natCast_le_natCast.mpr (show 1 ≤ (absValue b).sig by lia); simpa using this
-      have := Rat.mul_le_mul_of_nonneg_right this (Rat.le_of_lt (two_zpow_pos (absValue b).qexp))
+      have := Rat.mul_le_mul_of_nonneg_right this (Rat.le_of_lt (RatPow.two_zpow_pos (absValue b).qexp))
       simpa using this
     exact Rat.le_trans h1 (Rat.le_trans h2 h3)
   have hnj : min (absValue b).qexp 0 ≤ j :=
@@ -585,7 +585,7 @@ theorem readSigned_iff {f : Format} (hf : f.WF) {b : Bits f} (hfin : b.bexp ≠ 
 theorem roundLo_pos {f : Format} {b : Bits f} (hnz : (absValue b).sig ≠ 0) :
     0 < (absValue b).roundLo := by
   unfold Value.roundLo
-  apply Rat.mul_pos _ (two_zpow_pos _)
+  apply Rat.mul_pos _ (RatPow.two_zpow_pos _)
   have : (1 : Rat) ≤ ((absValue b).sig : Rat) := by
     have := Rat.natCast_le_natCast.mpr (show 1 ≤ (absValue b).sig by lia); simpa using this
   split <;> grind
