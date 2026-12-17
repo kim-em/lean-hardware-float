@@ -46,6 +46,22 @@ Three relations are kept distinct throughout:
 - **numerical equality**: `Spec.cmp a b = .eq`, where `−0 = +0` and a NaN equals nothing;
 - **the ordered comparisons**: `Spec.cmp`, with results `lt`, `eq`, `gt` and `unordered`.
 
+### Value types — `IEEEFloat/Types.lean`
+
+`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. No public operation takes them yet.
+
+| Lean | Rule |
+|---|---|
+| `F64.toBits`, `F64.ofBits` | The boundary with the specification: `toBits x = x.bits.toBitVec : BitVec 64` and `ofBits : BitVec 64 → F64`, inverse by `rfl` (`toBits_ofBits`, `ofBits_toBits`, both `simp`). The `UInt64` side is `x.bits` and the constructor `⟨u⟩`; `toNat_toUInt64` reads the field back from `toBits`. `@[ext]` goes through `toBits`. The same holds for the other three types at their widths. |
+| constants | There is no `OfNat`: a constant is `F64.ofBits 0x…#64` or `⟨0x…⟩`. |
+| `DecidableEq` | Bit equality, not IEEE equality: `+0 ≠ −0`, a NaN equals itself, and two NaNs are equal iff their sign and payload agree. |
+| `Hashable`, `Inhabited` | The hash of `bits`; the default is `+0`. |
+| `Repr` | Reads back: `F64.ofBits 0x3ff0000000000000#64`, the hex digits padded to the width. |
+| `ToString` | The shortest round-trip decimal of a finite value (`toShortestDecimal`, §10, with no suffix), and `[-]inf`, `[-]qnan:0xP`, `[-]snan:0xP` for the others, as `toHexString` prints them. |
+| `cls`, `isNaN`, `isSNaN`, `isQNaN`, `isInf`, `isZero`, `isFinite`, `isSubnormal`, `isNormal`, `sign`, `toRat?`, `neg`, `abs` | The architecture-neutral functions, in each type's namespace so that dot notation finds them: the `Bits` definitions (and `Spec.neg`, `Spec.abs`) on `toBits`, each with its equation `…_def` or `toBits_neg`/`toBits_abs`, by `rfl`. `isNormal x` is `x.cls == .normal`. |
+
+There are no arithmetic or order instances (`Add`, `Mul`, `LT`, `LE`, `Ord`), since those are operations of an architecture.
+
 ## 2. Rounding — `IEEEFloat/Spec/Round.lean`
 
 `round f rm q : Value f × Flags` rounds a rational.

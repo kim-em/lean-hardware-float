@@ -95,6 +95,7 @@ public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Theory.SqrtNoTie
 public import IEEEFloat.Theory.Tininess
 public import IEEEFloat.Theory.ToInt
+public import IEEEFloat.Types
 
 /-!
 # IEEEFloat: the architecture-neutral core
