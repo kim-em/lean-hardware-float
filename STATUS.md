@@ -2,15 +2,14 @@
 
 ## Toolchain
 
-`leanprover/lean4:v4.37.0`
+`leanprover/lean4:v4.38.0-rc1`
 
 Proofs use `lia`, not `omega` (PR #34).
 
-v4.37.0 is also the current stable release, so the pinned build is the
-stable build. Checked locally at the bump (PR #67): `lake build`, `lake
-test` (30,662,536 checks, 0 failures), `scripts/audit.sh` and
-`scripts/consumer-tests.sh`. Before the bump, the library also passed on
-the then-stable v4.36.0 (CI job `build (stable)` on 5369407).
+- Checked on v4.38.0-rc1 at the bump: fresh `.lake` build of the three libraries and all 21 `lean_exe` targets (1136 jobs); `lake test` (47,392,682 checks, 0 failures); `scripts/audit.sh` (20,028 theorems, 0 problems); `scripts/hw-tests.sh ci` on AMD EPYC 9R14 (413,847,811 checks, 0 failures); `scripts/a64-hw-tests.sh ci` on Graviton4 (1,532,015,136 checks, 0 failures, traps grid skipped: no FPCR trap enable sticks).
+- The libraries also build on the latest stable, v4.37.0 (`lake build`, 493 jobs, checked locally at the bump).
+- `scripts/consumer-tests.sh` does not run on rc1: lean-verified-asm 334f169 and Kraken f458ac4 (tests/consumers/pins.txt) are on v4.37.0, and Kraken f458ac4 does not build on rc1 (`meta import Lean.Elab.Deriving.ToExpr`; the module is `Lean.Elab.Deriving.Meta.ToExpr` in rc1).
+- `site/` stays on v4.37.0 with Verso `v4.37.0`; Verso has no v4.38.0-rc1 tag.
 
 ## Milestones merged
 

@@ -29,7 +29,7 @@ away and recomputed there too, so the architecture's own NaN is returned.
 
 ## Lean toolchain
 
-`leanprover/lean4:v4.37.0` (see `lean-toolchain`), tracking every Lean
+`leanprover/lean4:v4.38.0-rc1` (see `lean-toolchain`), tracking every Lean
 release candidate and stable release. This is the common toolchain of
 `lean-c-frontend`, `lean-verified-asm`, `lean-verified-c-compiler` and Kraken
 (the `integration` branch of `kim-em/kraken`), and the five are bumped
@@ -41,7 +41,7 @@ toolchain does not make this revision a drop-in upgrade for them.
 `unfold decode` does not give the field reading: use
 `decode_eq_decodeFields` and `decodeFields` (and `encode_eq_encodeFields` and
 `encodeFields`) for that. CI also builds the library on the latest stable Lean,
-currently v4.37.0, the pinned toolchain itself. Dependencies: Lean core and `Std` only.
+currently v4.37.0. Dependencies: Lean core and `Std` only.
 
 ## Using the library
 
