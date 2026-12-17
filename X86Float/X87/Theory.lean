@@ -48,7 +48,7 @@ x87 instances and the conversions.
 namespace X86Float
 namespace X87
 
-open Ref
+open _root_.X86Float.X87.Ref _root_.IEEEFloat.Ref
 
 /-! ## The policies on conversions -/
 

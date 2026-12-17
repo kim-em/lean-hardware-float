@@ -679,7 +679,7 @@ theorem ofInt_eq_ref (n : Int) : ofInt f env n = IEEEFloat.Ref.ofInt (aarch64Pol
     · rw [out_eq]; exact IEEEFloat.Fast.ofIntWP_eq (a64P env) hg env.mode n
   · rfl
 theorem ofInt_eq_good (hg : IEEEFloat.Fast.Good f) (n : Int) : ofInt f env n = ofIntGood f env n := by
-  unfold ofInt ofIntGood; rw [ite_cond_eq_true _ _ (eq_true hg)]
+  unfold ofInt ofIntGood; rw [ite_eq_left_of_eq_true _ _ (eq_true hg)]
 theorem scvtf_eq_ref {w : Nat} (x : BitVec w) : scvtf f env x = Ref.scvtf f env x := ofInt_eq_ref ..
 theorem ucvtf_eq_ref {w : Nat} (x : BitVec w) : ucvtf f env x = Ref.ucvtf f env x := ofInt_eq_ref ..
 theorem toFixed_eq_ref (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f) :

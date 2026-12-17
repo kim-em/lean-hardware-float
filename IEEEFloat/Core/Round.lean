@@ -61,7 +61,7 @@ theorem describes_shiftRight {em : ExtendedMantissa} {N D : Nat} (hD : 0 < D)
     show Describes em N (D * 2 ^ 0)
     simpa using h
   | succ k ih =>
-    show Describes (Nat.repeat ExtendedMantissa.shiftRightOne (k + 1) em) N (D * 2 ^ (k + 1))
+    show Describes (ExtendedMantissa.shiftRightOne (em >>> k)) N (D * 2 ^ (k + 1))
     rw [Nat.pow_succ, ← Nat.mul_assoc]
     exact describes_shiftRightOne (Nat.mul_pos hD (Nat.two_pow_pos k)) ih
 

@@ -198,14 +198,14 @@ def checkArith (fault : FaultKind) : IO (Nat × Nat) := do
           if h != canon W (m op hin) then
             bad := bad + 1
             if bad ≤ 5 then
-              IO.println s!"  FAIL float_{op} {W.name} {arch} {l.map (·.toDigits 16 |> String.mk)}"
+              IO.println s!"  FAIL float_{op} {W.name} {arch} {l.map (·.toDigits 16 |> String.ofList)}"
           -- `isNaN_op`, `op_eq_float`: on raw encodings
           checked := checked + 1
           let r := m op l
           if isNaN W r != isNaN W h || (!isNaN W h && r != h) then
             bad := bad + 1
             if bad ≤ 5 then
-              IO.println s!"  FAIL raw {op} {W.name} {arch} {l.map (·.toDigits 16 |> String.mk)}"
+              IO.println s!"  FAIL raw {op} {W.name} {arch} {l.map (·.toDigits 16 |> String.ofList)}"
       failures := failures + bad
   IO.println s!"  checked {checked}, failures {failures}"
   return (checked, failures)
@@ -216,7 +216,7 @@ def checkArith (fault : FaultKind) : IO (Nat × Nat) := do
 /-- Record one check. -/
 def tally (name : String) (ok : Bool) (bad : Nat) (args : List Nat) : IO Nat := do
   if ok then return bad
-  if bad < 5 then IO.println s!"  FAIL {name} {args.map (·.toDigits 16 |> String.mk)}"
+  if bad < 5 then IO.println s!"  FAIL {name} {args.map (·.toDigits 16 |> String.ofList)}"
   return bad + 1
 
 /-- Random integers: small, near powers of two, and raw. -/

@@ -501,7 +501,7 @@ theorem roundCore_eq (f : Format) (hf : Good f) (rm : RoundingMode) (neg : Bool)
     clear hsnd
     by_cases hcar : r.1.toNat = 2 ^ f.p
     · have h' : r.1 = (Consts.of f).twoP := htw.2 hcar
-      simp only [if_pos h', hcar, ite_true]
+      simp only [ite_eq_left h', hcar, ite_true]
       by_cases hov : f.maxQuantumExp < ↑L + j - ↑f.fracBits + 1
       · simp only [hov, ite_true]; rw [overflowBits_eq hf]
       · simp only [hov, ite_false, hd (2 ^ f.p) ((L : Int) + j - f.fracBits) hpp (by lia), ite_self, Bool.and_false, Nat.lt_irrefl,
@@ -509,7 +509,7 @@ theorem roundCore_eq (f : Format) (hf : Good f) (rm : RoundingMode) (neg : Bool)
         rw [pack_toNat hf neg _ 0 (hbe _ (by lia)) (by simp; exact Nat.two_pow_pos _)]
         simp
     · have h' : ¬ r.1 = (Consts.of f).twoP := fun h => hcar (htw.1 h)
-      simp only [if_neg h', hcar, ite_false]
+      simp only [ite_eq_right h', hcar, ite_false]
       by_cases hov : f.maxQuantumExp < ↑L + j - ↑f.fracBits
       · simp only [hov, ite_true]; rw [overflowBits_eq hf]
       · have hlt : ¬ r.1.toNat < 2 ^ f.fracBits := by lia

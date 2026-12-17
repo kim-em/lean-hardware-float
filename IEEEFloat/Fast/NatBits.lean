@@ -139,8 +139,8 @@ theorem finish_eq (P : Policy) (hP : Rounds P f) (hp : 1 ≤ f.p) (rm : Rounding
   obtain ⟨h0, h1⟩ := h
   unfold finish finiteIntP
   by_cases hs : s = 0
-  · rw [if_pos (h0.2 hs), if_pos hs, zero_eq]
-  · rw [if_neg (fun h => hs (h0.1 h)), if_neg hs]
+  · rw [ite_eq_left (h0.2 hs), ite_eq_left hs, zero_eq]
+  · rw [ite_eq_right (fun h => hs (h0.1 h)), ite_eq_right hs]
     obtain ⟨hn, hc, hb⟩ := h1 hs
     rw [roundB_eq P hP rm _ _ _ (by lia), hn]
     exact (roundBitsP_of_rto P f rm _ s.natAbs 1 r.1 _ r.2.2 Nat.one_pos hp hc hb).symm
