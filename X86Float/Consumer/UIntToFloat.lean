@@ -53,30 +53,30 @@ namespace Consumer
 /-! ## The sequences -/
 
 /-- `uint64 → double`, instruction by instruction (see the module doc). -/
-def u64ToF64With (rm : RoundingMode) (n : BitVec 64) : BitVec 64 × Flags :=
-  if n.msb then
-    let h := (n >>> 1) ||| (n &&& 1#64)
-    let r1 := F64.ofInt64With rm h     -- cvtsi2s* xmm0, rax
-    let r2 := F64.addWith rm r1.1 r1.1  -- adds* xmm0, xmm0
+def u64ToF64With (rm : RoundingMode) (n : UInt64) : F64 × Flags :=
+  if n.toBitVec.msb then
+    let h := (n >>> 1) ||| (n &&& 1)
+    let r1 := F64.ofInt64With rm h.toInt64  -- cvtsi2s* xmm0, rax
+    let r2 := F64.addWith rm r1.1 r1.1      -- adds* xmm0, xmm0
     (r2.1, r1.2 ||| r2.2)
-  else F64.ofInt64With rm n
+  else F64.ofInt64With rm n.toInt64
 
 /-- `uint64 → float`. -/
-def u64ToF32With (rm : RoundingMode) (n : BitVec 64) : BitVec 32 × Flags :=
-  if n.msb then
-    let h := (n >>> 1) ||| (n &&& 1#64)
-    let r1 := F32.ofInt64With rm h     -- cvtsi2s* xmm0, rax
-    let r2 := F32.addWith rm r1.1 r1.1  -- adds* xmm0, xmm0
+def u64ToF32With (rm : RoundingMode) (n : UInt64) : F32 × Flags :=
+  if n.toBitVec.msb then
+    let h := (n >>> 1) ||| (n &&& 1)
+    let r1 := F32.ofInt64With rm h.toInt64  -- cvtsi2s* xmm0, rax
+    let r2 := F32.addWith rm r1.1 r1.1      -- adds* xmm0, xmm0
     (r2.1, r1.2 ||| r2.2)
-  else F32.ofInt64With rm n
+  else F32.ofInt64With rm n.toInt64
 
 /-- `uint32 → double`: zero-extend, convert from int64. -/
-def u32ToF64With (rm : RoundingMode) (n : BitVec 32) : BitVec 64 × Flags :=
-  F64.ofInt64With rm (n.zeroExtend 64)
+def u32ToF64With (rm : RoundingMode) (n : UInt32) : F64 × Flags :=
+  F64.ofInt64With rm n.toUInt64.toInt64
 
 /-- `uint32 → float`: zero-extend, convert from int64. -/
-def u32ToF32With (rm : RoundingMode) (n : BitVec 32) : BitVec 32 × Flags :=
-  F32.ofInt64With rm (n.zeroExtend 64)
+def u32ToF32With (rm : RoundingMode) (n : UInt32) : F32 × Flags :=
+  F32.ofInt64With rm n.toUInt64.toInt64
 
 /-! ## The halving step, generically -/
 
@@ -185,17 +185,18 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
 
 /-! ## `uint64 → double/float` -/
 
-theorem halve_toNat (n : BitVec 64) :
-    ((n >>> 1) ||| (n &&& 1#64)).toNat = n.toNat / 2 ||| n.toNat % 2 := by
-  rw [BitVec.toNat_or, BitVec.toNat_ushiftRight, BitVec.toNat_and, Nat.shiftRight_eq_div_pow,
-    Nat.pow_one]
-  rw [show (1#64).toNat = 1 from rfl, Nat.and_one_is_mod]
+theorem halve_toNat (n : UInt64) :
+    ((n >>> 1) ||| (n &&& 1)).toNat = n.toNat / 2 ||| n.toNat % 2 := by
+  rw [UInt64.toNat_or, UInt64.toNat_shiftRight, UInt64.toNat_and, Nat.shiftRight_eq_div_pow]
+  show n.toNat / 2 ^ (1 % 64) ||| n.toNat &&& 1 = _
+  rw [Nat.and_one_is_mod]
 
-theorem halve_toInt (n : BitVec 64) :
-    ((n >>> 1) ||| (n &&& 1#64)).toInt = ((n.toNat / 2 ||| n.toNat % 2 : Nat) : Int) := by
-  rw [BitVec.toInt_eq_toNat_of_lt, halve_toNat]
-  rw [halve_toNat]
-  have := n.isLt
+theorem halve_toInt (n : UInt64) :
+    ((n >>> 1) ||| (n &&& 1)).toInt64.toInt = ((n.toNat / 2 ||| n.toNat % 2 : Nat) : Int) := by
+  change ((n >>> 1) ||| (n &&& 1)).toBitVec.toInt = _
+  rw [BitVec.toInt_eq_toNat_of_lt, UInt64.toNat_toBitVec, halve_toNat]
+  rw [UInt64.toNat_toBitVec, halve_toNat]
+  have := n.toNat_lt
   have : n.toNat / 2 ||| n.toNat % 2 < 2 ^ 63 :=
     Nat.or_lt_two_pow (by lia) (by have := Nat.mod_lt n.toNat (show 2 > 0 by lia); lia)
   lia
@@ -212,68 +213,69 @@ theorem msb_true_bounds {n : BitVec 64} (h : n.msb = true) : 2 ^ 63 ≤ n.toNat 
 
 /-- **`uint64 → double`**: the sequence is `F64.ofUInt64With`, bits and flags, in every
 rounding mode. -/
-theorem u64ToF64With_eq (rm : RoundingMode) (n : BitVec 64) :
+theorem u64ToF64With_eq (rm : RoundingMode) (n : UInt64) :
     u64ToF64With rm n = F64.ofUInt64With rm n := by
-  by_cases hm : n.msb = true
+  by_cases hm : n.toBitVec.msb = true
   · simp only [u64ToF64With, hm, ↓reduceIte]
     obtain ⟨h1, h2⟩ := msb_true_bounds hm
     have := halving_seq (f := Format.binary64) Format.binary64_wf (by decide) (by decide) (by decide)
-      (by decide) (by decide) rm h1 h2
+      (by decide) (by decide) rm (n := n.toNat) h1 h2
     rw [← halve_toInt] at this
-    exact this
+    exact congrArg F64.lift this
   · simp only [u64ToF64With, hm, Bool.false_eq_true, ↓reduceIte]
-    show Spec.ofInt x86Policy _ rm n.toInt = Spec.ofInt x86Policy _ rm n.toNat
-    rw [toInt_of_msb_false (by simpa using hm)]
+    show F64.lift (Spec.ofInt x86Policy Format.binary64 rm n.toBitVec.toInt) = F64.lift (Spec.ofInt x86Policy Format.binary64 rm n.toNat)
+    rw [toInt_of_msb_false (by simpa using hm)]; rfl
 
 /-- **`uint64 → float`**: the sequence is `F32.ofUInt64With`, bits and flags, in every
 rounding mode. -/
-theorem u64ToF32With_eq (rm : RoundingMode) (n : BitVec 64) :
+theorem u64ToF32With_eq (rm : RoundingMode) (n : UInt64) :
     u64ToF32With rm n = F32.ofUInt64With rm n := by
-  by_cases hm : n.msb = true
+  by_cases hm : n.toBitVec.msb = true
   · simp only [u64ToF32With, hm, ↓reduceIte]
     obtain ⟨h1, h2⟩ := msb_true_bounds hm
     have := halving_seq (f := Format.binary32) Format.binary32_wf (by decide) (by decide) (by decide)
-      (by decide) (by decide) rm h1 h2
+      (by decide) (by decide) rm (n := n.toNat) h1 h2
     rw [← halve_toInt] at this
-    exact this
+    exact congrArg F32.lift this
   · simp only [u64ToF32With, hm, Bool.false_eq_true, ↓reduceIte]
-    show Spec.ofInt x86Policy _ rm n.toInt = Spec.ofInt x86Policy _ rm n.toNat
-    rw [toInt_of_msb_false (by simpa using hm)]
+    show F32.lift (Spec.ofInt x86Policy Format.binary32 rm n.toBitVec.toInt) = F32.lift (Spec.ofInt x86Policy Format.binary32 rm n.toNat)
+    rw [toInt_of_msb_false (by simpa using hm)]; rfl
 
 /-- The default-environment forms. -/
-theorem u64ToF64_eq (n : BitVec 64) : (u64ToF64With .nearestEven n).1 = F64.ofUInt64 n := by
+theorem u64ToF64_eq (n : UInt64) : (u64ToF64With .nearestEven n).1 = F64.ofUInt64 n := by
   rw [u64ToF64With_eq]; rfl
 
-theorem u64ToF32_eq (n : BitVec 64) : (u64ToF32With .nearestEven n).1 = F32.ofUInt64 n := by
+theorem u64ToF32_eq (n : UInt64) : (u64ToF32With .nearestEven n).1 = F32.ofUInt64 n := by
   rw [u64ToF32With_eq]; rfl
 
 /-! ## `uint32 → double/float` -/
 
-theorem zeroExtend_toInt (n : BitVec 32) : (n.zeroExtend 64).toInt = (n.toNat : Int) := by
-  have : (n.zeroExtend 64).toNat = n.toNat := by
-    rw [BitVec.toNat_setWidth]; exact Nat.mod_eq_of_lt (by have := n.isLt; lia)
-  rw [BitVec.toInt_eq_toNat_of_lt (by rw [this]; have := n.isLt; lia), this]
+theorem toUInt64_toInt (n : UInt32) : n.toUInt64.toInt64.toInt = (n.toNat : Int) := by
+  change n.toUInt64.toBitVec.toInt = _
+  have := n.toNat_lt
+  rw [BitVec.toInt_eq_toNat_of_lt] <;> simp only [UInt64.toNat_toBitVec, UInt32.toNat_toUInt64]
+  lia
 
 /-- **`uint32 → double`** is `F64.ofUInt32With`, in every rounding mode. -/
-theorem u32ToF64With_eq (rm : RoundingMode) (n : BitVec 32) :
+theorem u32ToF64With_eq (rm : RoundingMode) (n : UInt32) :
     u32ToF64With rm n = F64.ofUInt32With rm n := by
   unfold u32ToF64With F64.ofInt64With F64.ofUInt32With
-  rw [zeroExtend_toInt]
+  rw [toUInt64_toInt]
 
 /-- **`uint32 → float`** is `F32.ofUInt32With` (a single rounding), in every rounding mode. -/
-theorem u32ToF32With_eq (rm : RoundingMode) (n : BitVec 32) :
+theorem u32ToF32With_eq (rm : RoundingMode) (n : UInt32) :
     u32ToF32With rm n = F32.ofUInt32With rm n := by
   unfold u32ToF32With F32.ofInt64With F32.ofUInt32With
-  rw [zeroExtend_toInt]
+  rw [toUInt64_toInt]
 
 /-- **`uint32 → double` is exact**: no flags, and the result has the value `n`. -/
-theorem u32ToF64With_exact (rm : RoundingMode) (n : BitVec 32) :
-    (u32ToF64With rm n).2 = {} ∧ F64.toRat? (u32ToF64With rm n).1 = some (n.toNat : Rat) := by
+theorem u32ToF64With_exact (rm : RoundingMode) (n : UInt32) :
+    (u32ToF64With rm n).2 = {} ∧ (u32ToF64With rm n).1.toRat? = some (n.toNat : Rat) := by
   rw [u32ToF64With_eq]
   have hrep : Representable Format.binary64 (((n.toNat : Int) : Rat)) := by
     apply representable_int_of_natAbs_le_two_pow Format.binary64_wf (by decide)
     rw [Int.natAbs_natCast]
-    have := n.isLt
+    have := n.toNat_lt
     have : 2 ^ 32 ≤ 2 ^ Format.binary64.p := Nat.pow_le_pow_right (by lia) (by decide)
     lia
   obtain ⟨h1, h2, -⟩ := finite_of_representable Format.binary64_wf rm false hrep

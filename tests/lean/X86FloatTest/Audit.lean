@@ -1,7 +1,6 @@
 import Lean
 import X86FloatTest.AuditCore
 import IEEEFloat
-import IEEEFloat.Types
 import X86Float
 import AArch64Float
 
@@ -57,7 +56,7 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  let env ← importModules #[{ module := `IEEEFloat }, { module := `IEEEFloat.Types },
+  let env ← importModules #[{ module := `IEEEFloat },
     { module := `X86Float }, { module := `AArch64Float }] {} (loadExts := true)
   let mut bad := 0
   let mut nThms := 0

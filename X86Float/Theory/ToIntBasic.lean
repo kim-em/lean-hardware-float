@@ -27,7 +27,7 @@ import:
   indefinite value `0x80…0` and raises invalid (`cvtt_of_toInt?_some`,
   `cvtt_of_toInt?_none`, `cvtt_invalid_iff`);
 * the same per format and width for the API and the C view: whenever
-  `toInt32? a = some n`, `cvtt32 a = n.toBitVec` (`F64.cvtt32_of_toInt32?`,
+  `toInt32? a = some n`, `cvtt32 a = n` (`F64.cvtt32_of_toInt32?`,
   `F32.cvtt64_of_toInt64?`, `C.Double.cvtt32_of_toInt32?`, …).
 -/
 
@@ -137,76 +137,76 @@ end SSE
 /-! ## Per format and width -/
 
 /-- `cvttsd2si r32` agrees with `toInt32?` whenever that is `some n`. -/
-theorem F64.cvtt32_of_toInt32? {a : BitVec 64} {n : Int32} (h : F64.toInt32? a = some n) :
-    F64.cvtt32 a = n.toBitVec := by
+theorem F64.cvtt32_of_toInt32? {a : F64} {n : Int32} (h : F64.toInt32? a = some n) :
+    F64.cvtt32 a = n := by
   unfold F64.toInt32? at h
-  cases ht : Spec.toInt? Format.binary64 (-(2 ^ 31)) (2 ^ 31 - 1) a with
+  cases ht : Spec.toInt? Format.binary64 (-(2 ^ 31)) (2 ^ 31 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; cases h
-    rw [F64.cvtt32, F64.cvtt32With, SSE.cvtt_of_toInt?_some 32 ht, Int32.toBitVec_ofInt]
+    show Int32.ofBitVec _ = _; rw [ SSE.cvtt_of_toInt?_some 32 ht]; rfl
 
 /-- `cvttsd2si r64` agrees with `toInt64?` whenever that is `some n`. -/
-theorem F64.cvtt64_of_toInt64? {a : BitVec 64} {n : Int64} (h : F64.toInt64? a = some n) :
-    F64.cvtt64 a = n.toBitVec := by
+theorem F64.cvtt64_of_toInt64? {a : F64} {n : Int64} (h : F64.toInt64? a = some n) :
+    F64.cvtt64 a = n := by
   unfold F64.toInt64? at h
-  cases ht : Spec.toInt? Format.binary64 (-(2 ^ 63)) (2 ^ 63 - 1) a with
+  cases ht : Spec.toInt? Format.binary64 (-(2 ^ 63)) (2 ^ 63 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; cases h
-    rw [F64.cvtt64, F64.cvtt64With, SSE.cvtt_of_toInt?_some 64 ht, Int64.toBitVec_ofInt]
+    show Int64.ofBitVec _ = _; rw [ SSE.cvtt_of_toInt?_some 64 ht]; rfl
 
 /-- `cvttss2si r32` agrees with `toInt32?` whenever that is `some n`. -/
-theorem F32.cvtt32_of_toInt32? {a : BitVec 32} {n : Int32} (h : F32.toInt32? a = some n) :
-    F32.cvtt32 a = n.toBitVec := by
+theorem F32.cvtt32_of_toInt32? {a : F32} {n : Int32} (h : F32.toInt32? a = some n) :
+    F32.cvtt32 a = n := by
   unfold F32.toInt32? at h
-  cases ht : Spec.toInt? Format.binary32 (-(2 ^ 31)) (2 ^ 31 - 1) a with
+  cases ht : Spec.toInt? Format.binary32 (-(2 ^ 31)) (2 ^ 31 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; cases h
-    rw [F32.cvtt32, F32.cvtt32With, SSE.cvtt_of_toInt?_some 32 ht, Int32.toBitVec_ofInt]
+    show Int32.ofBitVec _ = _; rw [ SSE.cvtt_of_toInt?_some 32 ht]; rfl
 
 /-- `cvttss2si r64` agrees with `toInt64?` whenever that is `some n`. -/
-theorem F32.cvtt64_of_toInt64? {a : BitVec 32} {n : Int64} (h : F32.toInt64? a = some n) :
-    F32.cvtt64 a = n.toBitVec := by
+theorem F32.cvtt64_of_toInt64? {a : F32} {n : Int64} (h : F32.toInt64? a = some n) :
+    F32.cvtt64 a = n := by
   unfold F32.toInt64? at h
-  cases ht : Spec.toInt? Format.binary32 (-(2 ^ 63)) (2 ^ 63 - 1) a with
+  cases ht : Spec.toInt? Format.binary32 (-(2 ^ 63)) (2 ^ 63 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; cases h
-    rw [F32.cvtt64, F32.cvtt64With, SSE.cvtt_of_toInt?_some 64 ht, Int64.toBitVec_ofInt]
+    show Int64.ofBitVec _ = _; rw [ SSE.cvtt_of_toInt?_some 64 ht]; rfl
 
 /-- `(int32_t) d`, when defined, is what `cvttsd2si r32` computes. -/
-theorem C.Double.cvtt32_of_toInt32? {a : BitVec 64} {n : Int32} (h : C.Double.toInt32? a = some n) :
-    F64.cvtt32 a = n.toBitVec := F64.cvtt32_of_toInt32? h
+theorem C.Double.cvtt32_of_toInt32? {a : F64} {n : Int32} (h : C.Double.toInt32? a = some n) :
+    F64.cvtt32 a = n := F64.cvtt32_of_toInt32? h
 
 /-- `(int64_t) d`, when defined, is what `cvttsd2si r64` computes. -/
-theorem C.Double.cvtt64_of_toInt64? {a : BitVec 64} {n : Int64} (h : C.Double.toInt64? a = some n) :
-    F64.cvtt64 a = n.toBitVec := F64.cvtt64_of_toInt64? h
+theorem C.Double.cvtt64_of_toInt64? {a : F64} {n : Int64} (h : C.Double.toInt64? a = some n) :
+    F64.cvtt64 a = n := F64.cvtt64_of_toInt64? h
 
 /-- `(int32_t) f`, when defined, is what `cvttss2si r32` computes. -/
-theorem C.Single.cvtt32_of_toInt32? {a : BitVec 32} {n : Int32} (h : C.Single.toInt32? a = some n) :
-    F32.cvtt32 a = n.toBitVec := F32.cvtt32_of_toInt32? h
+theorem C.Single.cvtt32_of_toInt32? {a : F32} {n : Int32} (h : C.Single.toInt32? a = some n) :
+    F32.cvtt32 a = n := F32.cvtt32_of_toInt32? h
 
 /-- `(int64_t) f`, when defined, is what `cvttss2si r64` computes. -/
-theorem C.Single.cvtt64_of_toInt64? {a : BitVec 32} {n : Int64} (h : C.Single.toInt64? a = some n) :
-    F32.cvtt64 a = n.toBitVec := F32.cvtt64_of_toInt64? h
+theorem C.Single.cvtt64_of_toInt64? {a : F32} {n : Int64} (h : C.Single.toInt64? a = some n) :
+    F32.cvtt64 a = n := F32.cvtt64_of_toInt64? h
 
 /-- The Annex F form agrees with ordinary C whenever that is defined. -/
-theorem C.Double.toInt32AnnexF_of_toInt32? {a : BitVec 64} {n : Int32}
-    (h : C.Double.toInt32? a = some n) : (C.Double.toInt32AnnexF a).1 = n.toBitVec :=
+theorem C.Double.toInt32AnnexF_of_toInt32? {a : F64} {n : Int32}
+    (h : C.Double.toInt32? a = some n) : (C.Double.toInt32AnnexF a).1 = n :=
   F64.cvtt32_of_toInt32? h
 
-theorem C.Double.toInt64AnnexF_of_toInt64? {a : BitVec 64} {n : Int64}
-    (h : C.Double.toInt64? a = some n) : (C.Double.toInt64AnnexF a).1 = n.toBitVec :=
+theorem C.Double.toInt64AnnexF_of_toInt64? {a : F64} {n : Int64}
+    (h : C.Double.toInt64? a = some n) : (C.Double.toInt64AnnexF a).1 = n :=
   F64.cvtt64_of_toInt64? h
 
-theorem C.Single.toInt32AnnexF_of_toInt32? {a : BitVec 32} {n : Int32}
-    (h : C.Single.toInt32? a = some n) : (C.Single.toInt32AnnexF a).1 = n.toBitVec :=
+theorem C.Single.toInt32AnnexF_of_toInt32? {a : F32} {n : Int32}
+    (h : C.Single.toInt32? a = some n) : (C.Single.toInt32AnnexF a).1 = n :=
   F32.cvtt32_of_toInt32? h
 
-theorem C.Single.toInt64AnnexF_of_toInt64? {a : BitVec 32} {n : Int64}
-    (h : C.Single.toInt64? a = some n) : (C.Single.toInt64AnnexF a).1 = n.toBitVec :=
+theorem C.Single.toInt64AnnexF_of_toInt64? {a : F32} {n : Int64}
+    (h : C.Single.toInt64? a = some n) : (C.Single.toInt64AnnexF a).1 = n :=
   F32.cvtt64_of_toInt64? h
 
 end X86Float

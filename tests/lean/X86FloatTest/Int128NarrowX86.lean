@@ -24,10 +24,10 @@ namespace X86FloatTest.Int128NarrowX86
 
 open X86Float
 
-def cSofUInt128 (n : BitVec 128) : BitVec 32 := C.Single.ofUInt128 n
-def cSofInt128 (n : BitVec 128) : BitVec 32 := C.Single.ofInt128 n
-def cDofUInt128 (n : BitVec 128) : BitVec 64 := C.Double.ofUInt128 n
-def cDofInt128 (n : BitVec 128) : BitVec 64 := C.Double.ofInt128 n
+def cSofUInt128 (n : BitVec 128) : F32 := C.Single.ofUInt128 n
+def cSofInt128 (n : BitVec 128) : F32 := C.Single.ofInt128 n
+def cDofUInt128 (n : BitVec 128) : F64 := C.Double.ofUInt128 n
+def cDofInt128 (n : BitVec 128) : F64 := C.Double.ofInt128 n
 
 end X86FloatTest.Int128NarrowX86
 

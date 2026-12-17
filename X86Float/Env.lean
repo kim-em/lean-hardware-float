@@ -135,6 +135,18 @@ def result? : Outcome α → Option α
   | ok r _ => some r
   | fault _ => none
 
+/-- The result mapped by `g`; the flags and faults are unchanged. -/
+def map {β : Type} (g : α → β) : Outcome α → Outcome β
+  | ok r fl => ok (g r) fl
+  | fault fl => fault fl
+
+@[simp] theorem map_ok {β : Type} (g : α → β) (r : α) (fl : Flags) : (ok r fl).map g = ok (g r) fl := rfl
+@[simp] theorem map_fault {β : Type} (g : α → β) (fl : Flags) : (fault fl : Outcome α).map g = fault fl := rfl
+@[simp] theorem raised_map {β : Type} (g : α → β) (o : Outcome α) : (o.map g).raised = o.raised := by
+  cases o <;> rfl
+@[simp] theorem result?_map {β : Type} (g : α → β) (o : Outcome α) : (o.map g).result? = o.result?.map g := by
+  cases o <;> rfl
+
 end Outcome
 
 /-- Accumulate an outcome's flags into the sticky flags. -/

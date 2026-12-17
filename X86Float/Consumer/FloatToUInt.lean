@@ -70,32 +70,42 @@ def toU64Seq (f : Format) (rm : RoundingMode) (c : Bits f) (x : Bits f) : BitVec
     (r2.1 ^^^ signBit64, r0.2 ||| r1.2 ||| r2.2)
 
 /-- `double → uint64`, instruction by instruction (see the module doc). -/
-def f64ToU64With (rm : RoundingMode) (x : BitVec 64) : BitVec 64 × Flags :=
-  let r0 := F64.comi x F64two63                -- comisd xmm0, [2^63]
+def f64ToU64With (rm : RoundingMode) (x : F64) : UInt64 × Flags :=
+  let c := F64.ofBits F64two63
+  let r0 := F64.comi x c                       -- comisd xmm0, [2^63]
   if r0.1 == .lt || r0.1 == .unordered then    -- jb: CF = 1
     let r1 := F64.cvtt64With x                 -- cvttsd2si rax, xmm0
-    (r1.1, r0.2 ||| r1.2)
+    (r1.1.toUInt64, r0.2 ||| r1.2)
   else
-    let r1 := F64.subWith rm x F64two63        -- subsd xmm0, [2^63]
+    let r1 := F64.subWith rm x c               -- subsd xmm0, [2^63]
     let r2 := F64.cvtt64With r1.1              -- cvttsd2si rax, xmm0
-    (r2.1 ^^^ signBit64, r0.2 ||| r1.2 ||| r2.2)  -- btc rax, 63
+    (r2.1.toUInt64 ^^^ 0x8000000000000000, r0.2 ||| r1.2 ||| r2.2)  -- btc rax, 63
 
 /-- `float → uint64`. -/
-def f32ToU64With (rm : RoundingMode) (x : BitVec 32) : BitVec 64 × Flags :=
-  let r0 := F32.comi x F32two63                -- comiss xmm0, [2^63]
-  if r0.1 == .lt || r0.1 == .unordered then
+def f32ToU64With (rm : RoundingMode) (x : F32) : UInt64 × Flags :=
+  let c := F32.ofBits F32two63
+  let r0 := F32.comi x c                       -- comiss xmm0, [2^63]
+  if r0.1 == .lt || r0.1 == .unordered then    -- jb: CF = 1
     let r1 := F32.cvtt64With x                 -- cvttss2si rax, xmm0
-    (r1.1, r0.2 ||| r1.2)
+    (r1.1.toUInt64, r0.2 ||| r1.2)
   else
-    let r1 := F32.subWith rm x F32two63        -- subss xmm0, [2^63]
-    let r2 := F32.cvtt64With r1.1
-    (r2.1 ^^^ signBit64, r0.2 ||| r1.2 ||| r2.2)
+    let r1 := F32.subWith rm x c               -- subss xmm0, [2^63]
+    let r2 := F32.cvtt64With r1.1              -- cvttss2si rax, xmm0
+    (r2.1.toUInt64 ^^^ 0x8000000000000000, r0.2 ||| r1.2 ||| r2.2)  -- btc rax, 63
 
-theorem f64ToU64With_eq (rm : RoundingMode) (x : BitVec 64) :
-    f64ToU64With rm x = toU64Seq Format.binary64 rm F64two63 x := rfl
+theorem f64ToU64With_eq (rm : RoundingMode) (x : F64) :
+    f64ToU64With rm x = (UInt64.ofBitVec (toU64Seq Format.binary64 rm F64two63 x.toBits).1,
+      (toU64Seq Format.binary64 rm F64two63 x.toBits).2) := by
+  unfold f64ToU64With toU64Seq
+  dsimp only
+  split <;> split <;> rename_i h1 h2 <;> first | rfl | exact absurd h1 h2 | exact absurd h2 h1
 
-theorem f32ToU64With_eq (rm : RoundingMode) (x : BitVec 32) :
-    f32ToU64With rm x = toU64Seq Format.binary32 rm F32two63 x := rfl
+theorem f32ToU64With_eq (rm : RoundingMode) (x : F32) :
+    f32ToU64With rm x = (UInt64.ofBitVec (toU64Seq Format.binary32 rm F32two63 x.toBits).1,
+      (toU64Seq Format.binary32 rm F32two63 x.toBits).2) := by
+  unfold f32ToU64With toU64Seq
+  dsimp only
+  split <;> split <;> rename_i h1 h2 <;> first | rfl | exact absurd h1 h2 | exact absurd h2 h1
 
 /-! ## Exact subtraction of `2^K` in the binade `[2^K, 2^(K+1))` -/
 
@@ -248,33 +258,35 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
 
 /-- **`double → uint64`**: whenever `toUInt64?` is `some u`, the sequence returns `u`
 without raising invalid, in every rounding mode. -/
-theorem f64ToU64With_of_toUInt64? (rm : RoundingMode) {x : BitVec 64} {u : UInt64}
+theorem f64ToU64With_of_toUInt64? (rm : RoundingMode) {x : F64} {u : UInt64}
     (h : F64.toUInt64? x = some u) :
-    (f64ToU64With rm x).1 = u.toBitVec ∧ (f64ToU64With rm x).2.invalid = false := by
+    (f64ToU64With rm x).1 = u ∧ (f64ToU64With rm x).2.invalid = false := by
   unfold F64.toUInt64? at h
-  cases ht : Spec.toInt? Format.binary64 0 (2 ^ 64 - 1) x with
+  cases ht : Spec.toInt? Format.binary64 0 (2 ^ 64 - 1) x.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h
     simp only [Option.map_some, Option.some.injEq] at h
     subst h
     rw [f64ToU64With_eq]
-    exact toU64Seq_of_toInt? Format.binary64_wf (by decide) F64two63_toRat rm ht
+    have := toU64Seq_of_toInt? Format.binary64_wf (by decide) F64two63_toRat rm ht
+    exact ⟨congrArg UInt64.ofBitVec this.1, this.2⟩
 
 /-- **`float → uint64`**: whenever `toUInt64?` is `some u`, the sequence returns `u`
 without raising invalid, in every rounding mode. -/
-theorem f32ToU64With_of_toUInt64? (rm : RoundingMode) {x : BitVec 32} {u : UInt64}
+theorem f32ToU64With_of_toUInt64? (rm : RoundingMode) {x : F32} {u : UInt64}
     (h : F32.toUInt64? x = some u) :
-    (f32ToU64With rm x).1 = u.toBitVec ∧ (f32ToU64With rm x).2.invalid = false := by
+    (f32ToU64With rm x).1 = u ∧ (f32ToU64With rm x).2.invalid = false := by
   unfold F32.toUInt64? at h
-  cases ht : Spec.toInt? Format.binary32 0 (2 ^ 64 - 1) x with
+  cases ht : Spec.toInt? Format.binary32 0 (2 ^ 64 - 1) x.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h
     simp only [Option.map_some, Option.some.injEq] at h
     subst h
     rw [f32ToU64With_eq]
-    exact toU64Seq_of_toInt? Format.binary32_wf (by decide) F32two63_toRat rm ht
+    have := toU64Seq_of_toInt? Format.binary32_wf (by decide) F32two63_toRat rm ht
+    exact ⟨congrArg UInt64.ofBitVec this.1, this.2⟩
 
 /-! ## Outside the defined range -/
 
@@ -287,67 +299,71 @@ theorem toU64Seq_nan (c : Bits f) (rm : RoundingMode) {x : Bits f} (hx : x.isNaN
   rw [SSE.cvtt_of_toInt?_none 64 (SSE.toInt?_of_isNaN _ _ hx)]
   exact ⟨rfl, by simp [hx]⟩
 
-theorem f64ToU64With_nan (rm : RoundingMode) {x : BitVec 64} (hx : F64.isNaN x = true) :
-    (f64ToU64With rm x).1 = signBit64 ∧ (f64ToU64With rm x).2.invalid = true :=
-  toU64Seq_nan _ rm hx
+theorem f64ToU64With_nan (rm : RoundingMode) {x : F64} (hx : x.isNaN = true) :
+    (f64ToU64With rm x).1 = 0x8000000000000000 ∧ (f64ToU64With rm x).2.invalid = true := by
+  rw [f64ToU64With_eq]
+  have := toU64Seq_nan (f := Format.binary64) F64two63 rm (x := x.toBits) hx
+  exact ⟨congrArg UInt64.ofBitVec this.1, this.2⟩
 
-theorem f32ToU64With_nan (rm : RoundingMode) {x : BitVec 32} (hx : F32.isNaN x = true) :
-    (f32ToU64With rm x).1 = signBit64 ∧ (f32ToU64With rm x).2.invalid = true :=
-  toU64Seq_nan _ rm hx
+theorem f32ToU64With_nan (rm : RoundingMode) {x : F32} (hx : x.isNaN = true) :
+    (f32ToU64With rm x).1 = 0x8000000000000000 ∧ (f32ToU64With rm x).2.invalid = true := by
+  rw [f32ToU64With_eq]
+  have := toU64Seq_nan (f := Format.binary32) F32two63 rm (x := x.toBits) hx
+  exact ⟨congrArg UInt64.ofBitVec this.1, this.2⟩
 
 /-- `-1.0 ↦ 0xFFFFFFFFFFFFFFFF` with no flags: negative inputs wrap, without invalid. -/
-theorem f64ToU64_neg_one : f64ToU64With .nearestEven 0xBFF0000000000000#64 =
-    (0xFFFFFFFFFFFFFFFF#64, {}) := by decide +kernel
+theorem f64ToU64_neg_one : f64ToU64With .nearestEven (.ofBits 0xBFF0000000000000#64) =
+    (0xFFFFFFFFFFFFFFFF, {}) := by decide +kernel
 
 /-- `-0.5 ↦ 0` with precision (a valid conversion: `toUInt64? (-0.5) = some 0`). -/
-theorem f64ToU64_neg_half : f64ToU64With .nearestEven 0xBFE0000000000000#64 =
-    (0#64, { precision := true }) := by decide +kernel
+theorem f64ToU64_neg_half : f64ToU64With .nearestEven (.ofBits 0xBFE0000000000000#64) =
+    (0, { precision := true }) := by decide +kernel
 
 /-- `2^64 ↦ 0` with invalid. -/
-theorem f64ToU64_two_pow_64 : f64ToU64With .nearestEven 0x43F0000000000000#64 =
-    (0#64, { invalid := true }) := by decide +kernel
+theorem f64ToU64_two_pow_64 : f64ToU64With .nearestEven (.ofBits 0x43F0000000000000#64) =
+    (0, { invalid := true }) := by decide +kernel
 
 /-- `+∞ ↦ 0` with invalid. -/
-theorem f64ToU64_inf : f64ToU64With .nearestEven 0x7FF0000000000000#64 =
-    (0#64, { invalid := true }) := by decide +kernel
+theorem f64ToU64_inf : f64ToU64With .nearestEven (.ofBits 0x7FF0000000000000#64) =
+    (0, { invalid := true }) := by decide +kernel
 
 /-- `2^63 ↦ 0x8000000000000000`, no flags (the valid input on the boundary). -/
-theorem f64ToU64_two_pow_63 : f64ToU64With .nearestEven 0x43E0000000000000#64 =
-    (0x8000000000000000#64, {}) := by decide +kernel
+theorem f64ToU64_two_pow_63 : f64ToU64With .nearestEven (.ofBits 0x43E0000000000000#64) =
+    (0x8000000000000000, {}) := by decide +kernel
 
 /-- The largest `double` below `2^64` converts exactly. -/
-theorem f64ToU64_max : f64ToU64With .nearestEven 0x43EFFFFFFFFFFFFF#64 =
-    (0xFFFFFFFFFFFFF800#64, {}) := by decide +kernel
+theorem f64ToU64_max : f64ToU64With .nearestEven (.ofBits 0x43EFFFFFFFFFFFFF#64) =
+    (0xFFFFFFFFFFFFF800, {}) := by decide +kernel
 
 /-- `float`: `-1.0f ↦ 0xFFFFFFFFFFFFFFFF`, `2^64 ↦ 0` with invalid. -/
-theorem f32ToU64_neg_one : f32ToU64With .nearestEven 0xBF800000#32 =
-    (0xFFFFFFFFFFFFFFFF#64, {}) := by decide +kernel
+theorem f32ToU64_neg_one : f32ToU64With .nearestEven (.ofBits 0xBF800000#32) =
+    (0xFFFFFFFFFFFFFFFF, {}) := by decide +kernel
 
-theorem f32ToU64_two_pow_64 : f32ToU64With .nearestEven 0x5F800000#32 =
-    (0#64, { invalid := true }) := by decide +kernel
+theorem f32ToU64_two_pow_64 : f32ToU64With .nearestEven (.ofBits 0x5F800000#32) =
+    (0, { invalid := true }) := by decide +kernel
 
 /-- The sequence is not an Annex F conversion: on `-1.0` it raises no invalid flag, while the
 Annex F conversion `C.Double.toUInt64AnnexF` must (and does). -/
 theorem f64ToU64_not_annexF :
-    (f64ToU64With .nearestEven 0xBFF0000000000000#64).2.invalid = false ∧
-      (C.Double.toUInt64AnnexF 0xBFF0000000000000#64).2.invalid = true := by
+    (f64ToU64With .nearestEven (.ofBits 0xBFF0000000000000#64)).2.invalid = false ∧
+      (C.Double.toUInt64AnnexF (.ofBits 0xBFF0000000000000#64)).2.invalid = true := by
   constructor <;> decide +kernel
 
 /-- The same for `float`. -/
 theorem f32ToU64_not_annexF :
-    (f32ToU64With .nearestEven 0xBF800000#32).2.invalid = false ∧
-      (C.Single.toUInt64AnnexF 0xBF800000#32).2.invalid = true := by
+    (f32ToU64With .nearestEven (.ofBits 0xBF800000#32)).2.invalid = false ∧
+      (C.Single.toUInt64AnnexF (.ofBits 0xBF800000#32)).2.invalid = true := by
   constructor <;> decide +kernel
 
 /-- Annex F examples: `-1.0` and `2^64` raise invalid with the unspecified value all ones;
 `-0.5` truncates to `0` with inexact (it is in range: its integral part is `0`). -/
 theorem annexF_u64_examples :
-    C.Double.toUInt64AnnexF 0xBFF0000000000000#64 = (0xFFFFFFFFFFFFFFFF#64, { invalid := true }) ∧
-    C.Double.toUInt64AnnexF 0x43F0000000000000#64 = (0xFFFFFFFFFFFFFFFF#64, { invalid := true }) ∧
-    C.Double.toUInt64AnnexF 0xBFE0000000000000#64 = (0#64, { precision := true }) ∧
-    C.Double.toUInt64AnnexF 0x43EFFFFFFFFFFFFF#64 = (0xFFFFFFFFFFFFF800#64, {}) ∧
-    C.Single.toUInt32AnnexF 0x7FC00000#32 = (0xFFFFFFFF#32, { invalid := true }) ∧
-    C.Single.toUInt32AnnexF 0x4F800000#32 = (0xFFFFFFFF#32, { invalid := true }) := by
+    C.Double.toUInt64AnnexF (.ofBits 0xBFF0000000000000#64) = (0xFFFFFFFFFFFFFFFF, { invalid := true }) ∧
+    C.Double.toUInt64AnnexF (.ofBits 0x43F0000000000000#64) = (0xFFFFFFFFFFFFFFFF, { invalid := true }) ∧
+    C.Double.toUInt64AnnexF (.ofBits 0xBFE0000000000000#64) = (0, { precision := true }) ∧
+    C.Double.toUInt64AnnexF (.ofBits 0x43EFFFFFFFFFFFFF#64) = (0xFFFFFFFFFFFFF800, {}) ∧
+    C.Single.toUInt32AnnexF (.ofBits 0x7FC00000#32) = (0xFFFFFFFF, { invalid := true }) ∧
+    C.Single.toUInt32AnnexF (.ofBits 0x4F800000#32) = (0xFFFFFFFF, { invalid := true }) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 end Consumer

@@ -34,9 +34,9 @@ the entry has a kernel (`kernelOf`), the walk must reach it (or its
 `_redArg` form, the compiled kernel without its erased arguments), and each
 kernel is walked the same way on its own.
 
-The special values that used to fall back to the reference are integer
-helpers: the square root (`Fast.sqrtSN`, binary32 and binary64 have no tiny
-square root, `sqrtExpOk_of`) handles NaNs, zeros, infinities and negative
+The special values are handled by integer helpers: the square root
+(`Fast.sqrtSN`, binary32 and binary64 have no tiny square root,
+`sqrtExpOk_of`) handles NaNs, zeros, infinities and negative
 operands in `UInt64` and runs the kernel for every other operand, and a
 format conversion (`Fast.convertU`) sends `±0`, `±∞` and NaNs to
 `Fast.convertZIN`, which has no rounding path.  `fma` takes a zero addend
@@ -91,12 +91,13 @@ def isRational (n : Name) : Bool :=
   specOf n || sseSpec n || (`Rat).isPrefixOf n || (`IEEEFloat.Spec).isPrefixOf n ||
     (`IEEEFloat.Ref).isPrefixOf n
 
-/-- The kernel each entry point must reach, by its base name. -/
+/-- The kernel each entry point must reach, by its base name.  The signed
+Annex F conversions inline their kernel `Fast.cvttW` (`@[inline]`), so they
+have none to reach; `cvttW` is walked on its own in `kernels`. -/
 def kernelOf : String → Name
   | "sqrt" => `X86Float.Fast.sqrtSN
   | "fma" => `X86Float.Fast.fmaU
   | "toFloat" | "toDouble" => `X86Float.Fast.convertU
-  | "toInt32AnnexF" | "toInt64AnnexF" => `X86Float.Fast.cvttU
   | "toUInt32AnnexF" | "toUInt64AnnexF" => `IEEEFloat.Fast.toUIntAnnexFU
   | _ => .anonymous
 
@@ -108,11 +109,12 @@ def hookedOf (view api : Name) (conv : String × String) : List (Name × Name) :
   let nat (s : String) : Name := `X86Float.Native ++ api ++ s.toName
   let fast (s : String) : Name := `X86Float.Fast ++ api ++ s.toName
   let cview (s : String) : Name := `X86Float.Fast.C ++ view ++ s.toName
+  let vt (s : String) : Name := `IEEEFloat ++ api ++ `Fast ++ s.toName
   (["add", "sub", "mul", "div", "sqrt", "fma", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64"].map
     fun o => (ns o, nat o)) ++
-  ([("eq", "eq"), ("lt", "lt"), ("le", "le"), ("neg", "neg"), ("fabs", "abs"),
-    ("signbit", "signbit"), ("isnan", "isNaN"), ("isinf", "isInf"), ("isfinite", "isFinite"),
-    ("ofInt128", "ofInt128"), ("ofUInt128", "ofUInt128"), ("toInt32?", "toInt32?"),
+  ([("neg", "neg"), ("fabs", "abs"), ("signbit", "sign"), ("isnan", "isNaN"),
+    ("isinf", "isInf"), ("isfinite", "isFinite")].map fun (o, t) => (ns o, vt t)) ++
+  ([("eq", "eq"), ("lt", "lt"), ("le", "le"), ("ofInt128", "ofInt128"), ("ofUInt128", "ofUInt128"), ("toInt32?", "toInt32?"),
     ("toInt64?", "toInt64?"), ("toUInt32?", "toUInt32?"), ("toUInt64?", "toUInt64?"), conv,
     ("toInt32AnnexF", "cvtt32With"), ("toInt64AnnexF", "cvtt64With")].map fun (o, t) =>
     (ns o, fast t)) ++
@@ -134,7 +136,7 @@ def probes : List Name :=
 
 /-- The kernels, each walked on its own. -/
 def kernels : List Name :=
-  [`X86Float.Fast.sqrtSN, `X86Float.Fast.convertU, `X86Float.Fast.fmaU, `X86Float.Fast.cvttU,
+  [`X86Float.Fast.sqrtSN, `X86Float.Fast.convertU, `X86Float.Fast.fmaU, `X86Float.Fast.cvttW,
    `IEEEFloat.Fast.toUIntAnnexFU]
 
 def inView (n : Name) : Bool := (`X86Float.C.Double).isPrefixOf n || (`X86Float.C.Single).isPrefixOf n

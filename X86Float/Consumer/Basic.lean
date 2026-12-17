@@ -56,9 +56,9 @@ def andnps (a b : BitVec 32) : BitVec 32 := ~~~a &&& b
 /-- `cmpunordsd a, b` (`cmpsd` predicate 3): all ones if `a` or `b` is a NaN, else zero.
 Only the result is modelled (the instruction raises invalid for a signalling NaN and the
 denormal flag for a subnormal operand, but no sequence here reads flags it produces). -/
-def cmpunordsd (a b : BitVec 64) : BitVec 64 := if F64.unordered a b then BitVec.allOnes 64 else 0
+def cmpunordsd (a b : BitVec 64) : BitVec 64 := if F64.unordered (.ofBits a) (.ofBits b) then BitVec.allOnes 64 else 0
 /-- `cmpunordss a, b`. -/
-def cmpunordss (a b : BitVec 32) : BitVec 32 := if F32.unordered a b then BitVec.allOnes 32 else 0
+def cmpunordss (a b : BitVec 32) : BitVec 32 := if F32.unordered (.ofBits a) (.ofBits b) then BitVec.allOnes 32 else 0
 
 /-! ## Constants -/
 

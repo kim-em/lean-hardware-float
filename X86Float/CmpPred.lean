@@ -44,7 +44,7 @@ namespace F64
 (`cmp`), then the predicate's truth table.  NaN operands make every ordered
 predicate false and the others (`ne`, `unordered` and the unordered-or
 predicates) true. -/
-def cmpPred (p : CmpPred) (a b : BitVec 64) : Bool := p.holds (cmp a b)
+def cmpPred (p : CmpPred) (a b : F64) : Bool := p.holds (cmp a b)
 
 /-- `cmpPred` with flags: the IEEE 754-2019 §5.11 operation
 `p.ieeeName signaling`.  `signaling = false` is the quiet operation
@@ -53,68 +53,68 @@ def cmpPred (p : CmpPred) (a b : BitVec 64) : Bool := p.holds (cmp a b)
 `comisd`, invalid for any NaN).  `unordered` and `ordered` have only the
 quiet operations `compareQuietUnordered` and `compareQuietOrdered`, so for
 them `signaling` has no effect (`CmpPred.signals`). -/
-def cmpPredWith (signaling : Bool) (p : CmpPred) (a b : BitVec 64) : Bool × Flags :=
+def cmpPredWith (signaling : Bool) (p : CmpPred) (a b : F64) : Bool × Flags :=
   let r := if p.signals signaling then comi a b else ucomi a b
   (p.holds r.1, r.2)
 
 /-- **Against the specification**: `cmpPred` is the predicate defined from
 `Spec.eq`, `Spec.lt`, `Spec.le` and `Spec.unordered` (`CmpPred.spec`). -/
-theorem cmpPred_eq_spec (p : CmpPred) (a b : BitVec 64) :
-    cmpPred p a b = CmpPred.spec x86Policy fmt p a b := by
-  exact ((CmpPred.spec_eq_holds x86Policy fmt p a b).trans
-    (congrArg p.holds (CmpPred.rel_of_noFlush x86Policy fmt rfl a b))).symm
+theorem cmpPred_eq_spec (p : CmpPred) (a b : F64) :
+    cmpPred p a b = CmpPred.spec x86Policy fmt p a.toBits b.toBits := by
+  exact ((CmpPred.spec_eq_holds x86Policy fmt p a.toBits b.toBits).trans
+    (congrArg p.holds (CmpPred.rel_of_noFlush x86Policy fmt rfl a.toBits b.toBits))).symm
 
-@[simp] theorem cmpPred_eq (a b : BitVec 64) : cmpPred .eq a b = eq a b := by
+@[simp] theorem cmpPred_eq (a b : F64) : cmpPred .eq a b = eq a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ne (a b : BitVec 64) : cmpPred .ne a b = !eq a b := by
+@[simp] theorem cmpPred_ne (a b : F64) : cmpPred .ne a b = !eq a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_lt (a b : BitVec 64) : cmpPred .lt a b = lt a b := by
+@[simp] theorem cmpPred_lt (a b : F64) : cmpPred .lt a b = lt a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_le (a b : BitVec 64) : cmpPred .le a b = le a b := by
+@[simp] theorem cmpPred_le (a b : F64) : cmpPred .le a b = le a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_gt (a b : BitVec 64) : cmpPred .gt a b = lt b a := by
+@[simp] theorem cmpPred_gt (a b : F64) : cmpPred .gt a b = lt b a := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ge (a b : BitVec 64) : cmpPred .ge a b = le b a := by
+@[simp] theorem cmpPred_ge (a b : F64) : cmpPred .ge a b = le b a := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_unordered (a b : BitVec 64) : cmpPred .unordered a b = unordered a b := by
+@[simp] theorem cmpPred_unordered (a b : F64) : cmpPred .unordered a b = unordered a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ordered (a b : BitVec 64) : cmpPred .ordered a b = !unordered a b := by
+@[simp] theorem cmpPred_ordered (a b : F64) : cmpPred .ordered a b = !unordered a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ult (a b : BitVec 64) : cmpPred .ult a b = (unordered a b || lt a b) := by
+@[simp] theorem cmpPred_ult (a b : F64) : cmpPred .ult a b = (unordered a b || lt a b) := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ule (a b : BitVec 64) : cmpPred .ule a b = (unordered a b || le a b) := by
+@[simp] theorem cmpPred_ule (a b : F64) : cmpPred .ule a b = (unordered a b || le a b) := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ugt (a b : BitVec 64) : cmpPred .ugt a b = (unordered a b || lt b a) := by
+@[simp] theorem cmpPred_ugt (a b : F64) : cmpPred .ugt a b = (unordered a b || lt b a) := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_uge (a b : BitVec 64) : cmpPred .uge a b = (unordered a b || le b a) := by
+@[simp] theorem cmpPred_uge (a b : F64) : cmpPred .uge a b = (unordered a b || le b a) := by
   rw [cmpPred_eq_spec]; rfl
 
 /-- A NaN operand: the ordered predicates are false, the others true. -/
-theorem cmpPred_of_isNaN (p : CmpPred) {a b : BitVec 64} (h : isNaN a = true ∨ isNaN b = true) :
+theorem cmpPred_of_isNaN (p : CmpPred) {a b : F64} (h : a.isNaN = true ∨ b.isNaN = true) :
     cmpPred p a b = !p.isOrdered := by
   rw [cmpPred_eq_spec]; exact CmpPred.spec_of_isNaN _ fmt rfl p h
 
-theorem cmpPred_not (p : CmpPred) (a b : BitVec 64) : cmpPred p.not a b = !cmpPred p a b := by
-  rw [cmpPred_eq_spec, cmpPred_eq_spec]; exact CmpPred.spec_not _ fmt p a b
+theorem cmpPred_not (p : CmpPred) (a b : F64) : cmpPred p.not a b = !cmpPred p a b := by
+  rw [cmpPred_eq_spec, cmpPred_eq_spec]; exact CmpPred.spec_not _ fmt p a.toBits b.toBits
 
-theorem cmpPred_swap (p : CmpPred) (a b : BitVec 64) : cmpPred p.swap b a = cmpPred p a b := by
-  rw [cmpPred_eq_spec, cmpPred_eq_spec]; exact CmpPred.spec_swap _ fmt p a b
+theorem cmpPred_swap (p : CmpPred) (a b : F64) : cmpPred p.swap b a = cmpPred p a b := by
+  rw [cmpPred_eq_spec, cmpPred_eq_spec]; exact CmpPred.spec_swap _ fmt p a.toBits b.toBits
 
-theorem cmpPred_ge_iff (a b : BitVec 64) :
+theorem cmpPred_ge_iff (a b : F64) :
     cmpPred .ge a b = true ↔ unordered a b = false ∧ le b a = true := by
-  rw [cmpPred_eq_spec]; exact CmpPred.spec_ge_iff _ fmt a b
+  rw [cmpPred_eq_spec]; exact CmpPred.spec_ge_iff _ fmt a.toBits b.toBits
 
 /-- The flag-returning form: the result of `cmpPred`, the flags of the quiet
 or signalling comparison (the quiet one for `unordered` and `ordered`). -/
-theorem cmpPredWith_eq_spec (signaling : Bool) (p : CmpPred) (a b : BitVec 64) :
+theorem cmpPredWith_eq_spec (signaling : Bool) (p : CmpPred) (a b : F64) :
     cmpPredWith signaling p a b =
-      (CmpPred.spec x86Policy fmt p a b,
-        (IEEEFloat.Spec.compare x86Policy fmt (p.signals signaling) a b).2) := by
+      (CmpPred.spec x86Policy fmt p a.toBits b.toBits,
+        (IEEEFloat.Spec.compare x86Policy fmt (p.signals signaling) a.toBits b.toBits).2) := by
   rw [← cmpPred_eq_spec]
   unfold cmpPredWith
   cases p.signals signaling <;> rfl
 
-theorem cmpPredWith_fst (signaling : Bool) (p : CmpPred) (a b : BitVec 64) :
+theorem cmpPredWith_fst (signaling : Bool) (p : CmpPred) (a b : F64) :
     (cmpPredWith signaling p a b).1 = cmpPred p a b := by
   rw [cmpPredWith_eq_spec, cmpPred_eq_spec]
 
@@ -126,7 +126,7 @@ namespace F32
 (`cmp`), then the predicate's truth table.  NaN operands make every ordered
 predicate false and the others (`ne`, `unordered` and the unordered-or
 predicates) true. -/
-def cmpPred (p : CmpPred) (a b : BitVec 32) : Bool := p.holds (cmp a b)
+def cmpPred (p : CmpPred) (a b : F32) : Bool := p.holds (cmp a b)
 
 /-- `cmpPred` with flags: the IEEE 754-2019 §5.11 operation
 `p.ieeeName signaling`.  `signaling = false` is the quiet operation
@@ -135,68 +135,68 @@ def cmpPred (p : CmpPred) (a b : BitVec 32) : Bool := p.holds (cmp a b)
 `comiss`, invalid for any NaN).  `unordered` and `ordered` have only the
 quiet operations `compareQuietUnordered` and `compareQuietOrdered`, so for
 them `signaling` has no effect (`CmpPred.signals`). -/
-def cmpPredWith (signaling : Bool) (p : CmpPred) (a b : BitVec 32) : Bool × Flags :=
+def cmpPredWith (signaling : Bool) (p : CmpPred) (a b : F32) : Bool × Flags :=
   let r := if p.signals signaling then comi a b else ucomi a b
   (p.holds r.1, r.2)
 
 /-- **Against the specification**: `cmpPred` is the predicate defined from
 `Spec.eq`, `Spec.lt`, `Spec.le` and `Spec.unordered` (`CmpPred.spec`). -/
-theorem cmpPred_eq_spec (p : CmpPred) (a b : BitVec 32) :
-    cmpPred p a b = CmpPred.spec x86Policy fmt p a b := by
-  exact ((CmpPred.spec_eq_holds x86Policy fmt p a b).trans
-    (congrArg p.holds (CmpPred.rel_of_noFlush x86Policy fmt rfl a b))).symm
+theorem cmpPred_eq_spec (p : CmpPred) (a b : F32) :
+    cmpPred p a b = CmpPred.spec x86Policy fmt p a.toBits b.toBits := by
+  exact ((CmpPred.spec_eq_holds x86Policy fmt p a.toBits b.toBits).trans
+    (congrArg p.holds (CmpPred.rel_of_noFlush x86Policy fmt rfl a.toBits b.toBits))).symm
 
-@[simp] theorem cmpPred_eq (a b : BitVec 32) : cmpPred .eq a b = eq a b := by
+@[simp] theorem cmpPred_eq (a b : F32) : cmpPred .eq a b = eq a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ne (a b : BitVec 32) : cmpPred .ne a b = !eq a b := by
+@[simp] theorem cmpPred_ne (a b : F32) : cmpPred .ne a b = !eq a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_lt (a b : BitVec 32) : cmpPred .lt a b = lt a b := by
+@[simp] theorem cmpPred_lt (a b : F32) : cmpPred .lt a b = lt a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_le (a b : BitVec 32) : cmpPred .le a b = le a b := by
+@[simp] theorem cmpPred_le (a b : F32) : cmpPred .le a b = le a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_gt (a b : BitVec 32) : cmpPred .gt a b = lt b a := by
+@[simp] theorem cmpPred_gt (a b : F32) : cmpPred .gt a b = lt b a := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ge (a b : BitVec 32) : cmpPred .ge a b = le b a := by
+@[simp] theorem cmpPred_ge (a b : F32) : cmpPred .ge a b = le b a := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_unordered (a b : BitVec 32) : cmpPred .unordered a b = unordered a b := by
+@[simp] theorem cmpPred_unordered (a b : F32) : cmpPred .unordered a b = unordered a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ordered (a b : BitVec 32) : cmpPred .ordered a b = !unordered a b := by
+@[simp] theorem cmpPred_ordered (a b : F32) : cmpPred .ordered a b = !unordered a b := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ult (a b : BitVec 32) : cmpPred .ult a b = (unordered a b || lt a b) := by
+@[simp] theorem cmpPred_ult (a b : F32) : cmpPred .ult a b = (unordered a b || lt a b) := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ule (a b : BitVec 32) : cmpPred .ule a b = (unordered a b || le a b) := by
+@[simp] theorem cmpPred_ule (a b : F32) : cmpPred .ule a b = (unordered a b || le a b) := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_ugt (a b : BitVec 32) : cmpPred .ugt a b = (unordered a b || lt b a) := by
+@[simp] theorem cmpPred_ugt (a b : F32) : cmpPred .ugt a b = (unordered a b || lt b a) := by
   rw [cmpPred_eq_spec]; rfl
-@[simp] theorem cmpPred_uge (a b : BitVec 32) : cmpPred .uge a b = (unordered a b || le b a) := by
+@[simp] theorem cmpPred_uge (a b : F32) : cmpPred .uge a b = (unordered a b || le b a) := by
   rw [cmpPred_eq_spec]; rfl
 
 /-- A NaN operand: the ordered predicates are false, the others true. -/
-theorem cmpPred_of_isNaN (p : CmpPred) {a b : BitVec 32} (h : isNaN a = true ∨ isNaN b = true) :
+theorem cmpPred_of_isNaN (p : CmpPred) {a b : F32} (h : a.isNaN = true ∨ b.isNaN = true) :
     cmpPred p a b = !p.isOrdered := by
   rw [cmpPred_eq_spec]; exact CmpPred.spec_of_isNaN _ fmt rfl p h
 
-theorem cmpPred_not (p : CmpPred) (a b : BitVec 32) : cmpPred p.not a b = !cmpPred p a b := by
-  rw [cmpPred_eq_spec, cmpPred_eq_spec]; exact CmpPred.spec_not _ fmt p a b
+theorem cmpPred_not (p : CmpPred) (a b : F32) : cmpPred p.not a b = !cmpPred p a b := by
+  rw [cmpPred_eq_spec, cmpPred_eq_spec]; exact CmpPred.spec_not _ fmt p a.toBits b.toBits
 
-theorem cmpPred_swap (p : CmpPred) (a b : BitVec 32) : cmpPred p.swap b a = cmpPred p a b := by
-  rw [cmpPred_eq_spec, cmpPred_eq_spec]; exact CmpPred.spec_swap _ fmt p a b
+theorem cmpPred_swap (p : CmpPred) (a b : F32) : cmpPred p.swap b a = cmpPred p a b := by
+  rw [cmpPred_eq_spec, cmpPred_eq_spec]; exact CmpPred.spec_swap _ fmt p a.toBits b.toBits
 
-theorem cmpPred_ge_iff (a b : BitVec 32) :
+theorem cmpPred_ge_iff (a b : F32) :
     cmpPred .ge a b = true ↔ unordered a b = false ∧ le b a = true := by
-  rw [cmpPred_eq_spec]; exact CmpPred.spec_ge_iff _ fmt a b
+  rw [cmpPred_eq_spec]; exact CmpPred.spec_ge_iff _ fmt a.toBits b.toBits
 
 /-- The flag-returning form: the result of `cmpPred`, the flags of the quiet
 or signalling comparison (the quiet one for `unordered` and `ordered`). -/
-theorem cmpPredWith_eq_spec (signaling : Bool) (p : CmpPred) (a b : BitVec 32) :
+theorem cmpPredWith_eq_spec (signaling : Bool) (p : CmpPred) (a b : F32) :
     cmpPredWith signaling p a b =
-      (CmpPred.spec x86Policy fmt p a b,
-        (IEEEFloat.Spec.compare x86Policy fmt (p.signals signaling) a b).2) := by
+      (CmpPred.spec x86Policy fmt p a.toBits b.toBits,
+        (IEEEFloat.Spec.compare x86Policy fmt (p.signals signaling) a.toBits b.toBits).2) := by
   rw [← cmpPred_eq_spec]
   unfold cmpPredWith
   cases p.signals signaling <;> rfl
 
-theorem cmpPredWith_fst (signaling : Bool) (p : CmpPred) (a b : BitVec 32) :
+theorem cmpPredWith_fst (signaling : Bool) (p : CmpPred) (a b : F32) :
     (cmpPredWith signaling p a b).1 = cmpPred p a b := by
   rw [cmpPredWith_eq_spec, cmpPred_eq_spec]
 

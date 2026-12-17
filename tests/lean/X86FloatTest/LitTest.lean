@@ -385,11 +385,11 @@ def runCases (r0 : Report) (cases : Array Case) (fault : FaultKind := .none) : I
             if !exEq (F32.ofCLiteralWith? rm c.s) (.error (.wrongType .float .double)) then
               r ← r.fail s!"[{c.tag}] F32.ofCLiteralWith? on double {repr c.s} is not wrongType"
             r := r.check "a64"
-            if !exEq (AArch64Float.F64.ofCLiteralWith? rm c.s) (.ok (a64Expected F64.fmt c.s b fl)) then
+            if !exEq (AArch64Float.F64.ofCLiteralWith? rm c.s) (.ok (a64Expected F64.fmt c.s b.toBits fl)) then
               r ← r.fail s!"[{c.tag}] AArch64Float.F64.ofCLiteralWith? {repr c.s} mode {m}: {repr (AArch64Float.F64.ofCLiteralWith? rm c.s |>.toOption)}, x86 {repr (b, fl)}"
             if !exEq (AArch64Float.F32.ofCLiteralWith? rm c.s) (.error (.wrongType .float .double)) then
               r ← r.fail s!"[{c.tag}] AArch64Float.F32.ofCLiteralWith? on double {repr c.s} is not wrongType"
-            let (fb, ff) := faultLit fault 'd' b.toNat (flagNat fl)
+            let (fb, ff) := faultLit fault 'd' b.toBits.toNat (flagNat fl)
             pend := pend.push ⟨c, m, 'd', fb, ff⟩
           | .ok (.float b fl) =>
             if !exEq (F32.ofCLiteralWith? rm c.s) (.ok (b, fl)) then
@@ -397,11 +397,11 @@ def runCases (r0 : Report) (cases : Array Case) (fault : FaultKind := .none) : I
             if !exEq (F64.ofCLiteralWith? rm c.s) (.error (.wrongType .double .float)) then
               r ← r.fail s!"[{c.tag}] F64.ofCLiteralWith? on float {repr c.s} is not wrongType"
             r := r.check "a64"
-            if !exEq (AArch64Float.F32.ofCLiteralWith? rm c.s) (.ok (a64Expected F32.fmt c.s b fl)) then
+            if !exEq (AArch64Float.F32.ofCLiteralWith? rm c.s) (.ok (a64Expected F32.fmt c.s b.toBits fl)) then
               r ← r.fail s!"[{c.tag}] AArch64Float.F32.ofCLiteralWith? {repr c.s} mode {m}: {repr (AArch64Float.F32.ofCLiteralWith? rm c.s |>.toOption)}, x86 {repr (b, fl)}"
             if !exEq (AArch64Float.F64.ofCLiteralWith? rm c.s) (.error (.wrongType .double .float)) then
               r ← r.fail s!"[{c.tag}] AArch64Float.F64.ofCLiteralWith? on float {repr c.s} is not wrongType"
-            let (fb, ff) := faultLit fault 'f' b.toNat (flagNat fl)
+            let (fb, ff) := faultLit fault 'f' b.toBits.toNat (flagNat fl)
             pend := pend.push ⟨c, m, 'f', fb, ff⟩
           | .error e => r ← r.fail s!"[{c.tag}] {repr c.s} mode {m}: {repr e} (accepted in nearest)"
   let qs := pend.map fun p =>
@@ -626,23 +626,23 @@ def runSigned (r0 : Report) (fault : FaultKind := .none) : IO Report := do
   for s in signedCases do
     r := r.check "a64-signed"
     match F64.ofSignedLiteral? s, AArch64Float.F64.ofSignedLiteral? s with
-    | .ok (b, fl), a => if !exEq a (.ok (a64Expected F64.fmt s b fl)) then
+    | .ok (b, fl), a => if !exEq a (.ok (a64Expected F64.fmt s b.toBits fl)) then
         r ← r.fail s!"[a64-signed] AArch64Float.F64.ofSignedLiteral? {repr s}: {repr a.toOption}, x86 {repr (b, fl)}"
     | .error e, a => if !exEq a (.error e) then
         r ← r.fail s!"[a64-signed] AArch64Float.F64.ofSignedLiteral? {repr s} accepted"
     match AArch64Float.F32.ofSignedLiteral? (s ++ "f"), F32.ofSignedLiteral? (s ++ "f") with
-    | a, .ok (b, fl) => if !exEq a (.ok (a64Expected F32.fmt (s ++ "f") b fl)) then
+    | a, .ok (b, fl) => if !exEq a (.ok (a64Expected F32.fmt (s ++ "f") b.toBits fl)) then
         r ← r.fail s!"[a64-signed] AArch64Float.F32.ofSignedLiteral? {repr (s ++ "f")}: {repr a.toOption}, x86 {repr (b, fl)}"
     | a, .error e => if !exEq a (.error e) then
         r ← r.fail s!"[a64-signed] AArch64Float.F32.ofSignedLiteral? {repr (s ++ "f")} accepted"
     match F64.ofSignedLiteral? s with
     | .ok (b, fl) =>
-      qs := qs.push ⟨'d', 'n', s⟩; ours := ours.push (s, 'd', (faultLit fault 'd' b.toNat (IEEEFloat.Flags.toNat fl)).1)
+      qs := qs.push ⟨'d', 'n', s⟩; ours := ours.push (s, 'd', (faultLit fault 'd' b.toBits.toNat (IEEEFloat.Flags.toNat fl)).1)
     | .error e => r ← r.fail s!"[signed] F64.ofSignedLiteral? {repr s}: {repr e}"
     let sf := s ++ "f"
     match F32.ofSignedLiteral? sf with
     | .ok (b, fl) =>
-      qs := qs.push ⟨'f', 'n', s⟩; ours := ours.push (sf, 'f', (faultLit fault 'f' b.toNat (IEEEFloat.Flags.toNat fl)).1)
+      qs := qs.push ⟨'f', 'n', s⟩; ours := ours.push (sf, 'f', (faultLit fault 'f' b.toBits.toNat (IEEEFloat.Flags.toNat fl)).1)
     | .error e => r ← r.fail s!"[signed] F32.ofSignedLiteral? {repr sf}: {repr e}"
   let ans ← runOracle qs
   for h : i in [0:ours.size] do
@@ -674,7 +674,7 @@ def runSigned (r0 : Report) (fault : FaultKind := .none) : IO Report := do
   -- tininess: just below 2^-1022, rounding up to it; tiny before rounding only
   r := r.check "a64-tiny"
   let s := "0x1.fffffffffffff8p-1023"
-  if !exEq (F64.ofCLiteral? s) (.ok (0x0010000000000000#64, { precision := true })) ||
+  if !exEq (F64.ofCLiteral? s) (.ok (.ofBits 0x0010000000000000#64, { precision := true })) ||
       !exEq (AArch64Float.F64.ofCLiteral? s)
         (.ok (0x0010000000000000#64, { precision := true, underflow := true })) then
     r ← r.fail s!"[a64-tiny] {repr s}: x86 {repr (F64.ofCLiteral? s).toOption}, A64 {repr (AArch64Float.F64.ofCLiteral? s).toOption}"

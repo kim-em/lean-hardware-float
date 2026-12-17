@@ -39,41 +39,51 @@ default-rounding projections (`F32.sqrt`, ...), whose hooks are separate,
 and the flags from the `With` form, so both are checked. -/
 def apiUnaryModel (rm : RoundingMode) : String → Option UnaryModel
   | "sqrtss" => some fun a =>
-    let r := F32.sqrtWith rm (.ofNat _ a.toNat)
-    (if rm == .nearestEven then (F32.sqrt (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
+    let x : F32 := ⟨a.toUInt32⟩
+    let r := F32.sqrtWith rm x
+    (if rm == .nearestEven then (F32.sqrt x).bits.toUInt64 else r.1.bits.toUInt64,
       (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "sqrtsd" => some fun a =>
-    let r := F64.sqrtWith rm (.ofNat _ a.toNat)
-    (if rm == .nearestEven then (F64.sqrt (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
+    let x : F64 := ⟨a⟩
+    let r := F64.sqrtWith rm x
+    (if rm == .nearestEven then (F64.sqrt x).bits else r.1.bits,
       (IEEEFloat.Flags.toNat r.2).toUInt8)
   -- exact: no rounding mode
   | "cvtss2sd" => some fun a =>
-    let r := F32.toF64With (.ofNat _ a.toNat)
-    ((F32.toF64 (.ofNat _ a.toNat)).toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+    let x : F32 := ⟨a.toUInt32⟩
+    let r := F32.toF64With x
+    ((F32.toF64 x).bits, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvtsd2ss" => some fun a =>
-    let r := F64.toF32With rm (.ofNat _ a.toNat)
-    (if rm == .nearestEven then (F64.toF32 (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
+    let x : F64 := ⟨a⟩
+    let r := F64.toF32With rm x
+    (if rm == .nearestEven then (F64.toF32 x).bits.toUInt64 else r.1.bits.toUInt64,
       (IEEEFloat.Flags.toNat r.2).toUInt8)
   -- truncating: no rounding mode
   | "cvttss2si32" => some fun a =>
-    let r := F32.cvtt32With (.ofNat _ a.toNat)
-    ((F32.cvtt32 (.ofNat _ a.toNat)).toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+    let x : F32 := ⟨a.toUInt32⟩
+    let r := F32.cvtt32With x
+    ((F32.cvtt32 x).toUInt32.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvttss2si64" => some fun a =>
-    let r := F32.cvtt64With (.ofNat _ a.toNat)
-    ((F32.cvtt64 (.ofNat _ a.toNat)).toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+    let x : F32 := ⟨a.toUInt32⟩
+    let r := F32.cvtt64With x
+    ((F32.cvtt64 x).toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvttsd2si32" => some fun a =>
-    let r := F64.cvtt32With (.ofNat _ a.toNat)
-    ((F64.cvtt32 (.ofNat _ a.toNat)).toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+    let x : F64 := ⟨a⟩
+    let r := F64.cvtt32With x
+    ((F64.cvtt32 x).toUInt32.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvttsd2si64" => some fun a =>
-    let r := F64.cvtt64With (.ofNat _ a.toNat)
-    ((F64.cvtt64 (.ofNat _ a.toNat)).toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+    let x : F64 := ⟨a⟩
+    let r := F64.cvtt64With x
+    ((F64.cvtt64 x).toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvtsi2ss32" => some fun a =>
-    let r := F32.ofInt32With rm (.ofNat _ a.toNat)
-    (if rm == .nearestEven then (F32.ofInt32 (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
+    let n := a.toUInt32.toInt32
+    let r := F32.ofInt32With rm n
+    (if rm == .nearestEven then (F32.ofInt32 n).bits.toUInt64 else r.1.bits.toUInt64,
       (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvtsi2sd32" => some fun a =>
-    let r := F64.ofInt32With rm (.ofNat _ a.toNat)
-    (if rm == .nearestEven then (F64.ofInt32 (.ofNat _ a.toNat)).toNat.toUInt64 else r.1.toNat.toUInt64,
+    let n := a.toUInt32.toInt32
+    let r := F64.ofInt32With rm n
+    (if rm == .nearestEven then (F64.ofInt32 n).bits else r.1.bits,
       (IEEEFloat.Flags.toNat r.2).toUInt8)
   | _ => none
 

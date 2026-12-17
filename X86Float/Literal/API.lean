@@ -50,8 +50,8 @@ namespace X86Float
 
 /-- A converted C constant, with the type its suffix selected. -/
 inductive CValue where
-  | double (bits : BitVec 64) (flags : Flags)
-  | float (bits : BitVec 32) (flags : Flags)
+  | double (value : F64) (flags : Flags)
+  | float (value : F32) (flags : Flags)
 deriving DecidableEq, Repr
 
 /-- Parse a C floating constant and round it, in mode `rm`, to the type its
@@ -59,16 +59,16 @@ suffix selects. -/
 def ofCLiteralWith (rm : RoundingMode) (s : String) : Except ParseError CValue := do
   let l ← parseCFloat s
   match l.type with
-  | .double => let r := l.toBits Format.binary64 rm; pure (.double r.1 r.2)
-  | .float => let r := l.toBits Format.binary32 rm; pure (.float r.1 r.2)
+  | .double => let r := l.toBits Format.binary64 rm; pure (.double (F64.ofBits r.1) r.2)
+  | .float => let r := l.toBits Format.binary32 rm; pure (.float (F32.ofBits r.1) r.2)
   | .longDouble => throw .longDouble
 
 /-- `ofCLiteralWith` with bounded work. -/
 def ofCLiteralWithImpl (rm : RoundingMode) (s : String) : Except ParseError CValue := do
   let l ← parseCFloatDs s
   match l.type with
-  | .double => let r := LitConv.DLit.toBitsFast Format.binary64 rm l; pure (.double r.1 r.2)
-  | .float => let r := LitConv.DLit.toBitsFast Format.binary32 rm l; pure (.float r.1 r.2)
+  | .double => let r := LitConv.DLit.toBitsFast Format.binary64 rm l; pure (.double (F64.ofBits r.1) r.2)
+  | .float => let r := LitConv.DLit.toBitsFast Format.binary32 rm l; pure (.float (F32.ofBits r.1) r.2)
   | .longDouble => throw .longDouble
 
 @[csimp] theorem ofCLiteralWith_eq_impl : @ofCLiteralWith = @ofCLiteralWithImpl := by
@@ -87,14 +87,14 @@ def ofCLiteral (s : String) : Except ParseError CValue := ofCLiteralWith .neares
 namespace F64
 
 /-- Parse a `double` constant (no suffix) and round it in mode `rm`. -/
-def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 64 × Flags) := do
+def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (F64 × Flags) := do
   let l ← parseCFloat s
-  if l.type = .double then pure (l.toBits fmt rm) else throw (.wrongType .double l.type)
+  if l.type = .double then pure (lift (l.toBits fmt rm)) else throw (.wrongType .double l.type)
 
 /-- `ofCLiteralWith?` with bounded work. -/
-def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 64 × Flags) := do
+def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (F64 × Flags) := do
   let l ← parseCFloatDs s
-  if l.type = .double then pure (LitConv.DLit.toBitsFast fmt rm l) else throw (.wrongType .double l.type)
+  if l.type = .double then pure (lift (LitConv.DLit.toBitsFast fmt rm l)) else throw (.wrongType .double l.type)
 
 @[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
   funext rm s
@@ -107,22 +107,22 @@ def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (Bi
     rfl
 
 @[inherit_doc ofCLiteralWith?]
-def ofCLiteral? (s : String) : Except ParseError (BitVec 64 × Flags) := ofCLiteralWith? .nearestEven s
+def ofCLiteral? (s : String) : Except ParseError (F64 × Flags) := ofCLiteralWith? .nearestEven s
 
 /-- An optionally signed `double` constant; a `-` negates the rounded result. -/
-def ofSignedLiteral? (s : String) : Except ParseError (BitVec 64 × Flags) := do
+def ofSignedLiteral? (s : String) : Except ParseError (F64 × Flags) := do
   let (neg, l) ← parseSigned s
   if l.type = .double then
-    let r := l.toBits fmt .nearestEven
-    pure (if neg then F64.neg r.1 else r.1, r.2)
+    let r := lift (l.toBits fmt .nearestEven)
+    pure (if neg then r.1.neg else r.1, r.2)
   else throw (.wrongType .double l.type)
 
 /-- `ofSignedLiteral?` with bounded work. -/
-def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 64 × Flags) := do
+def ofSignedLiteralImpl? (s : String) : Except ParseError (F64 × Flags) := do
   let (neg, l) ← parseSignedDs s
   if l.type = .double then
-    let r := LitConv.DLit.toBitsFast fmt .nearestEven l
-    pure (if neg then F64.neg r.1 else r.1, r.2)
+    let r := lift (LitConv.DLit.toBitsFast fmt .nearestEven l)
+    pure (if neg then r.1.neg else r.1, r.2)
   else throw (.wrongType .double l.type)
 
 @[csimp] theorem ofSignedLiteral?_eq_impl : @ofSignedLiteral? = @ofSignedLiteralImpl? := by
@@ -142,14 +142,14 @@ namespace F32
 
 /-- Parse a `float` constant (`f`/`F` suffix) and round its exact value
 directly to binary32 in mode `rm`. -/
-def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 32 × Flags) := do
+def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (F32 × Flags) := do
   let l ← parseCFloat s
-  if l.type = .float then pure (l.toBits fmt rm) else throw (.wrongType .float l.type)
+  if l.type = .float then pure (lift (l.toBits fmt rm)) else throw (.wrongType .float l.type)
 
 /-- `ofCLiteralWith?` with bounded work. -/
-def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 32 × Flags) := do
+def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (F32 × Flags) := do
   let l ← parseCFloatDs s
-  if l.type = .float then pure (LitConv.DLit.toBitsFast fmt rm l) else throw (.wrongType .float l.type)
+  if l.type = .float then pure (lift (LitConv.DLit.toBitsFast fmt rm l)) else throw (.wrongType .float l.type)
 
 @[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
   funext rm s
@@ -162,22 +162,22 @@ def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (Bi
     rfl
 
 @[inherit_doc ofCLiteralWith?]
-def ofCLiteral? (s : String) : Except ParseError (BitVec 32 × Flags) := ofCLiteralWith? .nearestEven s
+def ofCLiteral? (s : String) : Except ParseError (F32 × Flags) := ofCLiteralWith? .nearestEven s
 
 /-- An optionally signed `float` constant; a `-` negates the rounded result. -/
-def ofSignedLiteral? (s : String) : Except ParseError (BitVec 32 × Flags) := do
+def ofSignedLiteral? (s : String) : Except ParseError (F32 × Flags) := do
   let (neg, l) ← parseSigned s
   if l.type = .float then
-    let r := l.toBits fmt .nearestEven
-    pure (if neg then F32.neg r.1 else r.1, r.2)
+    let r := lift (l.toBits fmt .nearestEven)
+    pure (if neg then r.1.neg else r.1, r.2)
   else throw (.wrongType .float l.type)
 
 /-- `ofSignedLiteral?` with bounded work. -/
-def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 32 × Flags) := do
+def ofSignedLiteralImpl? (s : String) : Except ParseError (F32 × Flags) := do
   let (neg, l) ← parseSignedDs s
   if l.type = .float then
-    let r := LitConv.DLit.toBitsFast fmt .nearestEven l
-    pure (if neg then F32.neg r.1 else r.1, r.2)
+    let r := lift (LitConv.DLit.toBitsFast fmt .nearestEven l)
+    pure (if neg then r.1.neg else r.1, r.2)
   else throw (.wrongType .float l.type)
 
 @[csimp] theorem ofSignedLiteral?_eq_impl : @ofSignedLiteral? = @ofSignedLiteralImpl? := by

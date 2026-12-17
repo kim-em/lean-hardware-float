@@ -104,7 +104,8 @@ def parseCat (name : String) (f32 : Bool) (xs : Array String) : Cat where
   describe i := showInput xs[i]!
   run i salt :=
     let s := if salt == 0 then "" else xs[i]!
-    if f32 then digestParse (F32.ofCLiteral? s) else digestParse (F64.ofCLiteral? s)
+    if f32 then digestParse ((F32.ofCLiteral? s).map fun r => (r.1.toBits, r.2))
+    else digestParse ((F64.ofCLiteral? s).map fun r => (r.1.toBits, r.2))
 
 def printCat (name : String) (F : PrintTest.Fmt) (hex : Bool) (xs : Array Nat) : Cat where
   name := name

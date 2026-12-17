@@ -161,33 +161,34 @@ example : (BinOp.Permitted .fmin) (0xFFF8000000000001 : Bits Format.binary64) 0x
 
 -- `0.0 / 0.0`: positive default NaN on A64, negative on x86
 example : C.Double.div 0#64 0#64 = 0x7FF8000000000000#64 ∧
-    X86Float.C.Double.div 0#64 0#64 = 0xFFF8000000000000#64 := by decide +kernel
+    (X86Float.C.Double.div ⟨0⟩ ⟨0⟩).toBits = 0xFFF8000000000000#64 := by decide +kernel
 -- `(int)NaN` and `(int)1e10`: saturation on A64, the signed integer indefinite
 -- `0x80…0` (`INT_MIN`) on x86
 example : (C.Double.toInt32AnnexF 0x7FF8000000000000#64).1 = 0#32 ∧
-    (X86Float.C.Double.toInt32AnnexF 0x7FF8000000000000#64).1 = 0x80000000#32 := by decide +kernel
+    (X86Float.C.Double.toInt32AnnexF ⟨0x7FF8000000000000⟩).1.toBitVec = 0x80000000#32 := by decide +kernel
 example : (C.Double.toInt32AnnexF 0x4202A05F20000000#64).1 = 0x7FFFFFFF#32 ∧
-    (X86Float.C.Double.toInt32AnnexF 0x4202A05F20000000#64).1 = 0x80000000#32 := by decide +kernel
+    (X86Float.C.Double.toInt32AnnexF ⟨0x4202A05F20000000⟩).1.toBitVec = 0x80000000#32 := by decide +kernel
 -- `(uint64_t)-1.0`, `(unsigned)NaN` and `(unsigned)1e20`: saturation on A64,
 -- all ones (`UINT_MAX`) on x86, not the signed indefinite
 example : C.Double.toUInt64AnnexF 0xBFF0000000000000#64 = (0#64, { invalid := true }) ∧
-    X86Float.C.Double.toUInt64AnnexF 0xBFF0000000000000#64 =
-      (0xFFFFFFFFFFFFFFFF#64, { invalid := true }) := by decide +kernel
+    X86Float.C.Double.toUInt64AnnexF ⟨0xBFF0000000000000⟩ =
+      (0xFFFFFFFFFFFFFFFF, { invalid := true }) := by decide +kernel
 example : (C.Double.toUInt32AnnexF 0x7FF8000000000000#64).1 = 0#32 ∧
-    (X86Float.C.Double.toUInt32AnnexF 0x7FF8000000000000#64).1 = 0xFFFFFFFF#32 := by decide +kernel
+    (X86Float.C.Double.toUInt32AnnexF ⟨0x7FF8000000000000⟩).1.toBitVec = 0xFFFFFFFF#32 := by decide +kernel
 example : (C.Double.toUInt32AnnexF 0x4415AF1D78B58C40#64).1 = 0xFFFFFFFF#32 ∧
-    (X86Float.C.Double.toUInt32AnnexF 0x4415AF1D78B58C40#64).1 = 0xFFFFFFFF#32 := by decide +kernel
+    (X86Float.C.Double.toUInt32AnnexF ⟨0x4415AF1D78B58C40⟩).1.toBitVec = 0xFFFFFFFF#32 := by decide +kernel
 example : (C.Single.toUInt32AnnexF 0x7FC00000#32).1 = 0#32 ∧
-    (X86Float.C.Single.toUInt32AnnexF 0x7FC00000#32).1 = 0xFFFFFFFF#32 := by decide +kernel
+    (X86Float.C.Single.toUInt32AnnexF ⟨0x7FC00000⟩).1.toBitVec = 0xFFFFFFFF#32 := by decide +kernel
 -- `fmin` is one instruction on A64 (`fminnm`); x86 `minsd` alone returns its
 -- second operand for a NaN, which C does not permit; both C views agree on
 -- non-signalling operands
-example : (X86Float.F64.minWith 0x3FF0000000000000#64 0x7FF8000000000000#64).1 = 0x7FF8000000000000#64 ∧
+example : (X86Float.F64.minWith ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩).1.toBits =
+      0x7FF8000000000000#64 ∧
     C.Double.fmin 0x3FF0000000000000#64 0x7FF8000000000000#64 =
-      X86Float.C.Double.fmin 0x3FF0000000000000#64 0x7FF8000000000000#64 := by decide +kernel
+      (X86Float.C.Double.fmin ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩).toBits := by decide +kernel
 -- on a signalling NaN they differ, and both are permitted
 example : C.Double.fmin 0x7FF0000000000001#64 0x3FF0000000000000#64 = 0x7FF8000000000001#64 ∧
-    X86Float.C.Double.fmin 0x7FF0000000000001#64 0x3FF0000000000000#64 = 0x3FF0000000000000#64 := by
+    (X86Float.C.Double.fmin ⟨0x7FF0000000000001⟩ ⟨0x3FF0000000000000⟩).toBits = 0x3FF0000000000000#64 := by
   decide +kernel
 
 /-! ## The compiled contract check -/

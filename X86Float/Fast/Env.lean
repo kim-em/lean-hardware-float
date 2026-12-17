@@ -18,11 +18,12 @@ open IEEEFloat
 (the operation in `f.wide`, `Format.convWide` or `Format.intWide`, wider
 than 64 bits) only when FTZ is set or overflow or underflow is unmasked
 (`plain`).  Otherwise it is
-`roundedNarrow env narrow`.  The fast environment operations
+`roundedNarrow env narrow`, which passes the value through and so works on
+the value types directly (`roundedV`).  The fast environment operations
 (`Fast.F64.addEnv`, ...) compute the masked result with the `UInt64`
-implementation, and the wide result, when needed, with the reference
-implementation in that format (`IEEEFloat.Ref.* x86Policy`, proved equal to
-`Spec.*` for every format).  DAZ uses the `UInt64` classification.  The `@[csimp]` hooks
+implementation on the field, and the wide result, when needed, with the
+reference implementation in that format (`IEEEFloat.Ref.* x86Policy`, proved
+equal to `Spec.*` for every format).  DAZ uses the `UInt64` classification.  The `@[csimp]` hooks
 replacing `F64.addEnv` etc. are at the end.
 -/
 
@@ -37,7 +38,7 @@ and underflow masked. -/
 @[inline] def plain (env : Env) : Bool := !env.ftz && env.masks.overflow && env.masks.underflow
 
 /-- `EnvOps.rounded` without the wide result, for `plain` environments. -/
-@[inline] def roundedNarrow (env : Env) (narrow : Bits f × Flags) : Outcome (Bits f) :=
+@[inline] def roundedNarrow {α : Type} (env : Env) (narrow : α × Flags) : Outcome α :=
   let (r, fl) := narrow
   if EnvOps.preFault env fl then .fault (EnvOps.preFlags fl)
   else if fl.precision && !env.masks.precision then .fault fl else .ok r fl
@@ -65,154 +66,210 @@ theorem roundedF_eq :
 theorem widenR_eq : @widenR = @EnvOps.widen := by
   funext f a; simp only [widenR, EnvOps.widen, Ref.convert_eq_spec]
 
+/-- `roundedF` on a value type with the bit-pattern boundary `toB`/`ofB`:
+the narrow result stays a value unless the wide result is needed. -/
+@[inline] def roundedV {α : Type} {w : Format} (toB : α → Bits f) (ofB : Bits f → α) (env : Env)
+    (narrow : α × Flags) (wide : Unit → Bits w × Flags) : Outcome α :=
+  if plain env then roundedNarrow env narrow
+  else (EnvOps.rounded env (toB narrow.1, narrow.2) (wide ())).map ofB
+
+theorem roundedV_eq {α : Type} {w : Format} (toB : α → Bits f) (ofB : Bits f → α)
+    (h : ∀ x, ofB (toB x) = x) (env : Env) (narrow : α × Flags) (wide : Unit → Bits w × Flags) :
+    roundedV toB ofB env narrow wide = (EnvOps.rounded env (toB narrow.1, narrow.2) (wide ())).map ofB := by
+  unfold roundedV
+  split
+  · rename_i hp
+    simp only [plain, Bool.and_eq_true, Bool.not_eq_true'] at hp
+    obtain ⟨⟨h1, h2⟩, h3⟩ := hp
+    obtain ⟨r, fl⟩ := narrow
+    unfold roundedNarrow EnvOps.rounded
+    by_cases hp : EnvOps.preFault env fl = true
+    · simp [hp]
+    · by_cases hq : (fl.precision && !env.masks.precision) = true
+      · simp [hp, hq, h1, h2, h3]
+      · simp [hp, hq, h1, h2, h3, h]
+  · rfl
+
+/-- `EnvOps.unrounded` commutes with mapping the result. -/
+theorem unrounded_map {α β : Type} (g : α → β) (env : Env) (r : α × Flags) :
+    EnvOps.unrounded env (g r.1, r.2) = (EnvOps.unrounded env r).map g := by
+  obtain ⟨x, fl⟩ := r
+  unfold EnvOps.unrounded
+  by_cases hp : EnvOps.preFault env fl = true
+  · simp [hp]
+  · by_cases hq : (fl.precision && !env.masks.precision) = true
+    · simp [hp, hq]
+    · simp [hp, hq]
+
 theorem roundedF_congr {w : Format} {env : Env} {narrow narrow' : Bits f × Flags}
     {wide : Unit → Bits w × Flags} {wide' : Bits w × Flags} (hn : narrow = narrow') (hw : wide () = wide') :
     roundedF env narrow wide = EnvOps.rounded env narrow' wide' := by
   simp only [roundedF_eq, hn, hw]
 
+/-- `roundedV` for binary64 values. -/
+@[inline] def F64.rounded (env : Env) (narrow : F64 × Flags) {w : Format} (wide : Unit → Bits w × Flags) :
+    Outcome F64 :=
+  roundedV (f := Format.binary64) F64.toBits F64.ofBits env narrow wide
+
+theorem F64.rounded_eq (env : Env) (narrow : F64 × Flags) {w : Format} (wide : Unit → Bits w × Flags) :
+    F64.rounded env narrow wide =
+      (EnvOps.rounded (f := Format.binary64) env (narrow.1.toBits, narrow.2) (wide ())).map F64.ofBits :=
+  roundedV_eq _ _ F64.ofBits_toBits env narrow wide
+
+/-- `roundedV` for binary32 values. -/
+@[inline] def F32.rounded (env : Env) (narrow : F32 × Flags) {w : Format} (wide : Unit → Bits w × Flags) :
+    Outcome F32 :=
+  roundedV (f := Format.binary32) F32.toBits F32.ofBits env narrow wide
+
+theorem F32.rounded_eq (env : Env) (narrow : F32 × Flags) {w : Format} (wide : Unit → Bits w × Flags) :
+    F32.rounded env narrow wide =
+      (EnvOps.rounded (f := Format.binary32) env (narrow.1.toBits, narrow.2) (wide ())).map F32.ofBits :=
+  roundedV_eq _ _ F32.ofBits_toBits env narrow wide
+
 namespace F64
 
 /-- DAZ with the fast classification. -/
-@[inline] def daz (env : Env) (a : BitVec 64) : BitVec 64 :=
-  if env.daz && isSubnormal a then encode (f := Format.binary64) (Value.zero (signbit a)) else a
+@[inline] def daz (env : Env) (a : F64) : F64 :=
+  if env.daz && a.isSubnormal then F64.ofBits (encode (f := Format.binary64) (Value.zero a.sign)) else a
 
-theorem daz_eq : @daz = @EnvOps.daz Format.binary64 := by
-  funext env a; simp only [daz, EnvOps.daz, isSubnormal_eq, signbit_eq]; rfl
+theorem toBits_daz (env : Env) (a : F64) : (daz env a).toBits = EnvOps.daz (f := Format.binary64) env a.toBits := by
+  exact apply_ite F64.toBits _ _ _
 
-def addEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) :=
+
+def addEnv (env : Env) (a b : F64) : Outcome F64 :=
   let a := daz env a
   let b := daz env b
-  roundedF (f := Format.binary64) env (addWith env.mode a b)
-    (fun _ => Ref.add x86Policy Format.binary64.wide env.mode (widenR a) (widenR b))
-def subEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) :=
+  Fast.F64.rounded env (addWith env.mode a b)
+    (fun _ => Ref.add x86Policy Format.binary64.wide env.mode (widenR a.toBits) (widenR b.toBits))
+def subEnv (env : Env) (a b : F64) : Outcome F64 :=
   let a := daz env a
   let b := daz env b
-  roundedF (f := Format.binary64) env (subWith env.mode a b)
-    (fun _ => Ref.sub x86Policy Format.binary64.wide env.mode (widenR a) (widenR b))
-def mulEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) :=
+  Fast.F64.rounded env (subWith env.mode a b)
+    (fun _ => Ref.sub x86Policy Format.binary64.wide env.mode (widenR a.toBits) (widenR b.toBits))
+def mulEnv (env : Env) (a b : F64) : Outcome F64 :=
   let a := daz env a
   let b := daz env b
-  roundedF (f := Format.binary64) env (mulWith env.mode a b)
-    (fun _ => Ref.mul x86Policy Format.binary64.wide env.mode (widenR a) (widenR b))
-def divEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) :=
+  Fast.F64.rounded env (mulWith env.mode a b)
+    (fun _ => Ref.mul x86Policy Format.binary64.wide env.mode (widenR a.toBits) (widenR b.toBits))
+def divEnv (env : Env) (a b : F64) : Outcome F64 :=
   let a := daz env a
   let b := daz env b
-  roundedF (f := Format.binary64) env (divWith env.mode a b)
-    (fun _ => Ref.div x86Policy Format.binary64.wide env.mode (widenR a) (widenR b))
-def sqrtEnv (env : Env) (a : BitVec 64) : Outcome (BitVec 64) :=
+  Fast.F64.rounded env (divWith env.mode a b)
+    (fun _ => Ref.div x86Policy Format.binary64.wide env.mode (widenR a.toBits) (widenR b.toBits))
+def sqrtEnv (env : Env) (a : F64) : Outcome F64 :=
   let a := daz env a
-  roundedF (f := Format.binary64) env (sqrtWith env.mode a)
-    (fun _ => Ref.sqrt x86Policy Format.binary64.wide env.mode (widenR a))
-def fmaEnv (env : Env) (x y z : BitVec 64) : Outcome (BitVec 64) :=
+  Fast.F64.rounded env (sqrtWith env.mode a)
+    (fun _ => Ref.sqrt x86Policy Format.binary64.wide env.mode (widenR a.toBits))
+def fmaEnv (env : Env) (x y z : F64) : Outcome F64 :=
   let x := daz env x
   let y := daz env y
   let z := daz env z
-  roundedF (f := Format.binary64) env (fmaWith env.mode x y z)
-    (fun _ => Ref.fma x86Policy Format.binary64.wide env.mode (widenR x) (widenR y) (widenR z))
-def fmadd132Env (env : Env) (a b c : BitVec 64) : Outcome (BitVec 64) := fmaEnv env a c b
-def fmadd213Env (env : Env) (a b c : BitVec 64) : Outcome (BitVec 64) := fmaEnv env b a c
-def fmadd231Env (env : Env) (a b c : BitVec 64) : Outcome (BitVec 64) := fmaEnv env b c a
-def minEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) :=
+  Fast.F64.rounded env (fmaWith env.mode x y z)
+    (fun _ => Ref.fma x86Policy Format.binary64.wide env.mode (widenR x.toBits) (widenR y.toBits) (widenR z.toBits))
+def fmadd132Env (env : Env) (a b c : F64) : Outcome F64 := fmaEnv env a c b
+def fmadd213Env (env : Env) (a b c : F64) : Outcome F64 := fmaEnv env b a c
+def fmadd231Env (env : Env) (a b c : F64) : Outcome F64 := fmaEnv env b c a
+def minEnv (env : Env) (a b : F64) : Outcome F64 :=
   EnvOps.unrounded env (minWith (daz env a) (daz env b))
-def maxEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) :=
+def maxEnv (env : Env) (a b : F64) : Outcome F64 :=
   EnvOps.unrounded env (maxWith (daz env a) (daz env b))
-def ucomiEnv (env : Env) (a b : BitVec 64) : Outcome Spec.Cmp :=
+def ucomiEnv (env : Env) (a b : F64) : Outcome Spec.Cmp :=
   EnvOps.unrounded env (ucomi (daz env a) (daz env b))
-def comiEnv (env : Env) (a b : BitVec 64) : Outcome Spec.Cmp :=
+def comiEnv (env : Env) (a b : F64) : Outcome Spec.Cmp :=
   EnvOps.unrounded env (comi (daz env a) (daz env b))
 
-def ofIntEnv (env : Env) (n : Int) : Outcome (BitVec 64) :=
-  roundedF (f := Format.binary64) env (ofIntWith env.mode n)
+def ofIntEnv (env : Env) (n : Int) : Outcome F64 :=
+  Fast.F64.rounded env (ofIntWith env.mode n)
     (fun _ => Ref.ofInt x86Policy (Format.binary64.intWide n) env.mode n)
-def ofInt32Env (env : Env) (n : BitVec 32) : Outcome (BitVec 64) := ofIntEnv env n.toInt
-def ofInt64Env (env : Env) (n : BitVec 64) : Outcome (BitVec 64) := ofIntEnv env n.toInt
-def ofUInt32Env (env : Env) (n : BitVec 32) : Outcome (BitVec 64) := ofIntEnv env n.toNat
-def ofUInt64Env (env : Env) (n : BitVec 64) : Outcome (BitVec 64) := ofIntEnv env n.toNat
-def cvtt32Env (env : Env) (a : BitVec 64) : Outcome (BitVec 32) :=
+def ofInt32Env (env : Env) (n : Int32) : Outcome F64 := ofIntEnv env n.toInt
+def ofInt64Env (env : Env) (n : Int64) : Outcome F64 := ofIntEnv env n.toInt
+def ofUInt32Env (env : Env) (n : UInt32) : Outcome F64 := ofIntEnv env n.toNat
+def ofUInt64Env (env : Env) (n : UInt64) : Outcome F64 := ofIntEnv env n.toNat
+def cvtt32Env (env : Env) (a : F64) : Outcome Int32 :=
   EnvOps.unrounded env (cvtt32With (daz env a))
-def cvtt64Env (env : Env) (a : BitVec 64) : Outcome (BitVec 64) :=
+def cvtt64Env (env : Env) (a : F64) : Outcome Int64 :=
   EnvOps.unrounded env (cvtt64With (daz env a))
-def toF32Env (env : Env) (a : BitVec 64) : Outcome (BitVec 32) :=
+def toF32Env (env : Env) (a : F64) : Outcome F32 :=
   let a := daz env a
-  roundedF (f := Format.binary32) env (toF32With env.mode a)
-    (fun _ => Ref.convert x86Policy env.mode Format.binary64 (Format.convWide .binary64 .binary32) a)
+  Fast.F32.rounded env (toF32With env.mode a)
+    (fun _ => Ref.convert x86Policy env.mode Format.binary64 (Format.convWide .binary64 .binary32) a.toBits)
 
 end F64
 
 namespace F32
 
 /-- DAZ with the fast classification. -/
-@[inline] def daz (env : Env) (a : BitVec 32) : BitVec 32 :=
-  if env.daz && isSubnormal a then encode (f := Format.binary32) (Value.zero (signbit a)) else a
+@[inline] def daz (env : Env) (a : F32) : F32 :=
+  if env.daz && a.isSubnormal then F32.ofBits (encode (f := Format.binary32) (Value.zero a.sign)) else a
 
-theorem daz_eq : @daz = @EnvOps.daz Format.binary32 := by
-  funext env a; simp only [daz, EnvOps.daz, isSubnormal_eq, signbit_eq]; rfl
+theorem toBits_daz (env : Env) (a : F32) : (daz env a).toBits = EnvOps.daz (f := Format.binary32) env a.toBits := by
+  exact apply_ite F32.toBits _ _ _
 
-/-- `cvtss2sd` in any rounding mode (it is exact). -/
-def toF64WithRm (rm : RoundingMode) (a : BitVec 32) : BitVec 64 × Flags :=
-  out64 (convertU Format.binary32 Format.binary64 C32 C64 rm a.toNat.toUInt64)
-theorem toF64WithRm_eq_ref (rm : RoundingMode) (a : BitVec 32) :
-    toF64WithRm rm a = Ref.convert x86Policy rm Format.binary32 Format.binary64 a := by
-  rw [← convertU_eq good_binary32 good_binary64 rm a]
-  simp only [toF64WithRm, out64, C64, C32, toBitVec_eq64]; rfl
 
-def addEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) :=
+def addEnv (env : Env) (a b : F32) : Outcome F32 :=
   let a := daz env a
   let b := daz env b
-  roundedF (f := Format.binary32) env (addWith env.mode a b)
-    (fun _ => Ref.add x86Policy Format.binary32.wide env.mode (widenR a) (widenR b))
-def subEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) :=
+  Fast.F32.rounded env (addWith env.mode a b)
+    (fun _ => Ref.add x86Policy Format.binary32.wide env.mode (widenR a.toBits) (widenR b.toBits))
+def subEnv (env : Env) (a b : F32) : Outcome F32 :=
   let a := daz env a
   let b := daz env b
-  roundedF (f := Format.binary32) env (subWith env.mode a b)
-    (fun _ => Ref.sub x86Policy Format.binary32.wide env.mode (widenR a) (widenR b))
-def mulEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) :=
+  Fast.F32.rounded env (subWith env.mode a b)
+    (fun _ => Ref.sub x86Policy Format.binary32.wide env.mode (widenR a.toBits) (widenR b.toBits))
+def mulEnv (env : Env) (a b : F32) : Outcome F32 :=
   let a := daz env a
   let b := daz env b
-  roundedF (f := Format.binary32) env (mulWith env.mode a b)
-    (fun _ => Ref.mul x86Policy Format.binary32.wide env.mode (widenR a) (widenR b))
-def divEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) :=
+  Fast.F32.rounded env (mulWith env.mode a b)
+    (fun _ => Ref.mul x86Policy Format.binary32.wide env.mode (widenR a.toBits) (widenR b.toBits))
+def divEnv (env : Env) (a b : F32) : Outcome F32 :=
   let a := daz env a
   let b := daz env b
-  roundedF (f := Format.binary32) env (divWith env.mode a b)
-    (fun _ => Ref.div x86Policy Format.binary32.wide env.mode (widenR a) (widenR b))
-def sqrtEnv (env : Env) (a : BitVec 32) : Outcome (BitVec 32) :=
+  Fast.F32.rounded env (divWith env.mode a b)
+    (fun _ => Ref.div x86Policy Format.binary32.wide env.mode (widenR a.toBits) (widenR b.toBits))
+def sqrtEnv (env : Env) (a : F32) : Outcome F32 :=
   let a := daz env a
-  roundedF (f := Format.binary32) env (sqrtWith env.mode a)
-    (fun _ => Ref.sqrt x86Policy Format.binary32.wide env.mode (widenR a))
-def fmaEnv (env : Env) (x y z : BitVec 32) : Outcome (BitVec 32) :=
+  Fast.F32.rounded env (sqrtWith env.mode a)
+    (fun _ => Ref.sqrt x86Policy Format.binary32.wide env.mode (widenR a.toBits))
+def fmaEnv (env : Env) (x y z : F32) : Outcome F32 :=
   let x := daz env x
   let y := daz env y
   let z := daz env z
-  roundedF (f := Format.binary32) env (fmaWith env.mode x y z)
-    (fun _ => Ref.fma x86Policy Format.binary32.wide env.mode (widenR x) (widenR y) (widenR z))
-def fmadd132Env (env : Env) (a b c : BitVec 32) : Outcome (BitVec 32) := fmaEnv env a c b
-def fmadd213Env (env : Env) (a b c : BitVec 32) : Outcome (BitVec 32) := fmaEnv env b a c
-def fmadd231Env (env : Env) (a b c : BitVec 32) : Outcome (BitVec 32) := fmaEnv env b c a
-def minEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) :=
+  Fast.F32.rounded env (fmaWith env.mode x y z)
+    (fun _ => Ref.fma x86Policy Format.binary32.wide env.mode (widenR x.toBits) (widenR y.toBits) (widenR z.toBits))
+def fmadd132Env (env : Env) (a b c : F32) : Outcome F32 := fmaEnv env a c b
+def fmadd213Env (env : Env) (a b c : F32) : Outcome F32 := fmaEnv env b a c
+def fmadd231Env (env : Env) (a b c : F32) : Outcome F32 := fmaEnv env b c a
+def minEnv (env : Env) (a b : F32) : Outcome F32 :=
   EnvOps.unrounded env (minWith (daz env a) (daz env b))
-def maxEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) :=
+def maxEnv (env : Env) (a b : F32) : Outcome F32 :=
   EnvOps.unrounded env (maxWith (daz env a) (daz env b))
-def ucomiEnv (env : Env) (a b : BitVec 32) : Outcome Spec.Cmp :=
+def ucomiEnv (env : Env) (a b : F32) : Outcome Spec.Cmp :=
   EnvOps.unrounded env (ucomi (daz env a) (daz env b))
-def comiEnv (env : Env) (a b : BitVec 32) : Outcome Spec.Cmp :=
+def comiEnv (env : Env) (a b : F32) : Outcome Spec.Cmp :=
   EnvOps.unrounded env (comi (daz env a) (daz env b))
 
-def ofIntEnv (env : Env) (n : Int) : Outcome (BitVec 32) :=
-  roundedF (f := Format.binary32) env (ofIntWith env.mode n)
+def ofIntEnv (env : Env) (n : Int) : Outcome F32 :=
+  Fast.F32.rounded env (ofIntWith env.mode n)
     (fun _ => Ref.ofInt x86Policy (Format.binary32.intWide n) env.mode n)
-def ofInt32Env (env : Env) (n : BitVec 32) : Outcome (BitVec 32) := ofIntEnv env n.toInt
-def ofInt64Env (env : Env) (n : BitVec 64) : Outcome (BitVec 32) := ofIntEnv env n.toInt
-def ofUInt32Env (env : Env) (n : BitVec 32) : Outcome (BitVec 32) := ofIntEnv env n.toNat
-def ofUInt64Env (env : Env) (n : BitVec 64) : Outcome (BitVec 32) := ofIntEnv env n.toNat
-def cvtt32Env (env : Env) (a : BitVec 32) : Outcome (BitVec 32) :=
+def ofInt32Env (env : Env) (n : Int32) : Outcome F32 := ofIntEnv env n.toInt
+def ofInt64Env (env : Env) (n : Int64) : Outcome F32 := ofIntEnv env n.toInt
+def ofUInt32Env (env : Env) (n : UInt32) : Outcome F32 := ofIntEnv env n.toNat
+def ofUInt64Env (env : Env) (n : UInt64) : Outcome F32 := ofIntEnv env n.toNat
+def cvtt32Env (env : Env) (a : F32) : Outcome Int32 :=
   EnvOps.unrounded env (cvtt32With (daz env a))
-def cvtt64Env (env : Env) (a : BitVec 32) : Outcome (BitVec 64) :=
+def cvtt64Env (env : Env) (a : F32) : Outcome Int64 :=
   EnvOps.unrounded env (cvtt64With (daz env a))
-def toF64Env (env : Env) (a : BitVec 32) : Outcome (BitVec 64) :=
+/-- `cvtss2sd` in any rounding mode (it is exact). -/
+def toF64WithRm (rm : RoundingMode) (a : F32) : F64 × Flags :=
+  out64 (convertU Format.binary32 Format.binary64 C32 C64 rm (w32 a))
+theorem toF64WithRm_eq_ref (rm : RoundingMode) (a : F32) :
+    toF64WithRm rm a = F64.lift (Ref.convert x86Policy rm Format.binary32 Format.binary64 a.toBits) := by
+  rw [← convertU_eq good_binary32 good_binary64 rm a.toBits, toNat_w32', toF64WithRm, out64_eq]; rfl
+
+def toF64Env (env : Env) (a : F32) : Outcome F64 :=
   let a := daz env a
-  roundedF (f := Format.binary64) env (toF64WithRm env.mode a)
-    (fun _ => Ref.convert x86Policy env.mode Format.binary32 (Format.convWide .binary32 .binary64) a)
+  Fast.F64.rounded env (toF64WithRm env.mode a)
+    (fun _ => Ref.convert x86Policy env.mode Format.binary32 (Format.convWide .binary32 .binary64) a.toBits)
 
 end F32
 
@@ -222,28 +279,28 @@ namespace F64
 
 @[csimp] theorem addEnv_eq_fast : @addEnv = @Fast.F64.addEnv := by
   funext env a b
-  simp only [Fast.F64.addEnv, Fast.roundedF_eq, Fast.F64.daz_eq, Fast.widenR_eq, Ref.add_eq_spec]
-  rw [← addWith_eq_fast]; rfl
+  rw [Fast.F64.addEnv, Fast.F64.rounded_eq, Fast.F64.addWith_eq_ref, Fast.F64.toBits_daz, Fast.F64.toBits_daz,
+    Ref.add_eq_spec, Ref.add_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem subEnv_eq_fast : @subEnv = @Fast.F64.subEnv := by
   funext env a b
-  simp only [Fast.F64.subEnv, Fast.roundedF_eq, Fast.F64.daz_eq, Fast.widenR_eq, Ref.sub_eq_spec]
-  rw [← subWith_eq_fast]; rfl
+  rw [Fast.F64.subEnv, Fast.F64.rounded_eq, Fast.F64.subWith_eq_ref, Fast.F64.toBits_daz, Fast.F64.toBits_daz,
+    Ref.sub_eq_spec, Ref.sub_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem mulEnv_eq_fast : @mulEnv = @Fast.F64.mulEnv := by
   funext env a b
-  simp only [Fast.F64.mulEnv, Fast.roundedF_eq, Fast.F64.daz_eq, Fast.widenR_eq, Ref.mul_eq_spec]
-  rw [← mulWith_eq_fast]; rfl
+  rw [Fast.F64.mulEnv, Fast.F64.rounded_eq, Fast.F64.mulWith_eq_ref, Fast.F64.toBits_daz, Fast.F64.toBits_daz,
+    Ref.mul_eq_spec, Ref.mul_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem divEnv_eq_fast : @divEnv = @Fast.F64.divEnv := by
   funext env a b
-  simp only [Fast.F64.divEnv, Fast.roundedF_eq, Fast.F64.daz_eq, Fast.widenR_eq, SSE.ref_div_eq_spec]
-  rw [← divWith_eq_fast]; rfl
+  rw [Fast.F64.divEnv, Fast.F64.rounded_eq, Fast.F64.divWith_eq_ref, Fast.F64.toBits_daz, Fast.F64.toBits_daz,
+    SSE.ref_div_eq_spec, SSE.ref_div_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem sqrtEnv_eq_fast : @sqrtEnv = @Fast.F64.sqrtEnv := by
   funext env a
-  simp only [Fast.F64.sqrtEnv, Fast.roundedF_eq, Fast.F64.daz_eq, Fast.widenR_eq, SSE.ref_sqrt_eq_spec]
-  rw [← sqrtWith_eq_fast]; rfl
+  rw [Fast.F64.sqrtEnv, Fast.F64.rounded_eq, Fast.F64.sqrtWith_eq_ref, Fast.F64.toBits_daz,
+    SSE.ref_sqrt_eq_spec, SSE.ref_sqrt_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem fmaEnv_eq_fast : @fmaEnv = @Fast.F64.fmaEnv := by
   funext env x y z
-  simp only [Fast.F64.fmaEnv, Fast.roundedF_eq, Fast.F64.daz_eq, Fast.widenR_eq, Ref.fma_eq_spec]
-  rw [← fmaWith_eq_fast]; rfl
+  rw [Fast.F64.fmaEnv, Fast.F64.rounded_eq, Fast.F64.fmaWith_eq_ref, Fast.F64.toBits_daz, Fast.F64.toBits_daz, Fast.F64.toBits_daz,
+    Ref.fma_eq_spec, Ref.fma_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem fmadd132Env_eq_fast : @fmadd132Env = @Fast.F64.fmadd132Env := by
   funext env a b c; rw [Fast.F64.fmadd132Env, ← fmaEnv_eq_fast]; rfl
 @[csimp] theorem fmadd213Env_eq_fast : @fmadd213Env = @Fast.F64.fmadd213Env := by
@@ -251,33 +308,45 @@ namespace F64
 @[csimp] theorem fmadd231Env_eq_fast : @fmadd231Env = @Fast.F64.fmadd231Env := by
   funext env a b c; rw [Fast.F64.fmadd231Env, ← fmaEnv_eq_fast]; rfl
 @[csimp] theorem minEnv_eq_fast : @minEnv = @Fast.F64.minEnv := by
-  funext env a b; rw [Fast.F64.minEnv, Fast.F64.daz_eq, ← minWith_eq_fast]; rfl
+  funext env a b
+  rw [Fast.F64.minEnv, Fast.F64.minWith_eq_spec, Fast.F64.toBits_daz, Fast.F64.toBits_daz]
+  exact (Fast.unrounded_map _ env _).symm
 @[csimp] theorem maxEnv_eq_fast : @maxEnv = @Fast.F64.maxEnv := by
-  funext env a b; rw [Fast.F64.maxEnv, Fast.F64.daz_eq, ← maxWith_eq_fast]; rfl
+  funext env a b
+  rw [Fast.F64.maxEnv, Fast.F64.maxWith_eq_spec, Fast.F64.toBits_daz, Fast.F64.toBits_daz]
+  exact (Fast.unrounded_map _ env _).symm
 @[csimp] theorem ucomiEnv_eq_fast : @ucomiEnv = @Fast.F64.ucomiEnv := by
-  funext env a b; rw [Fast.F64.ucomiEnv, Fast.F64.daz_eq, ← ucomi_eq_fast]; rfl
+  funext env a b; rw [Fast.F64.ucomiEnv, Fast.F64.ucomi_eq_spec, Fast.F64.toBits_daz, Fast.F64.toBits_daz]; rfl
 @[csimp] theorem comiEnv_eq_fast : @comiEnv = @Fast.F64.comiEnv := by
-  funext env a b; rw [Fast.F64.comiEnv, Fast.F64.daz_eq, ← comi_eq_fast]; rfl
+  funext env a b; rw [Fast.F64.comiEnv, Fast.F64.comi_eq_spec, Fast.F64.toBits_daz, Fast.F64.toBits_daz]; rfl
 @[csimp] theorem ofInt32Env_eq_fast : @ofInt32Env = @Fast.F64.ofInt32Env := by
   funext env n
-  simp only [Fast.F64.ofInt32Env, Fast.F64.ofIntEnv, Fast.roundedF_eq, Fast.F64.ofIntWith_eq_ref, Ref.ofInt_eq_spec]; rfl
+  rw [Fast.F64.ofInt32Env, Fast.F64.ofIntEnv, Fast.F64.rounded_eq, Fast.F64.ofIntWith_eq_ref, Ref.ofInt_eq_spec, Ref.ofInt_eq_spec]
+  rfl
 @[csimp] theorem ofInt64Env_eq_fast : @ofInt64Env = @Fast.F64.ofInt64Env := by
   funext env n
-  simp only [Fast.F64.ofInt64Env, Fast.F64.ofIntEnv, Fast.roundedF_eq, Fast.F64.ofIntWith_eq_ref, Ref.ofInt_eq_spec]; rfl
+  rw [Fast.F64.ofInt64Env, Fast.F64.ofIntEnv, Fast.F64.rounded_eq, Fast.F64.ofIntWith_eq_ref, Ref.ofInt_eq_spec, Ref.ofInt_eq_spec]
+  rfl
 @[csimp] theorem ofUInt32Env_eq_fast : @ofUInt32Env = @Fast.F64.ofUInt32Env := by
   funext env n
-  simp only [Fast.F64.ofUInt32Env, Fast.F64.ofIntEnv, Fast.roundedF_eq, Fast.F64.ofIntWith_eq_ref, Ref.ofInt_eq_spec]; rfl
+  rw [Fast.F64.ofUInt32Env, Fast.F64.ofIntEnv, Fast.F64.rounded_eq, Fast.F64.ofIntWith_eq_ref, Ref.ofInt_eq_spec, Ref.ofInt_eq_spec]
+  rfl
 @[csimp] theorem ofUInt64Env_eq_fast : @ofUInt64Env = @Fast.F64.ofUInt64Env := by
   funext env n
-  simp only [Fast.F64.ofUInt64Env, Fast.F64.ofIntEnv, Fast.roundedF_eq, Fast.F64.ofIntWith_eq_ref, Ref.ofInt_eq_spec]; rfl
+  rw [Fast.F64.ofUInt64Env, Fast.F64.ofIntEnv, Fast.F64.rounded_eq, Fast.F64.ofIntWith_eq_ref, Ref.ofInt_eq_spec, Ref.ofInt_eq_spec]
+  rfl
 @[csimp] theorem cvtt32Env_eq_fast : @cvtt32Env = @Fast.F64.cvtt32Env := by
-  funext env a; rw [Fast.F64.cvtt32Env, Fast.F64.daz_eq, ← cvtt32With_eq_fast]; rfl
+  funext env a
+  rw [Fast.F64.cvtt32Env, Fast.F64.cvtt32With_eq_spec, X86Float.F64.cvtt32With, Fast.F64.toBits_daz]
+  exact (Fast.unrounded_map _ env _).symm
 @[csimp] theorem cvtt64Env_eq_fast : @cvtt64Env = @Fast.F64.cvtt64Env := by
-  funext env a; rw [Fast.F64.cvtt64Env, Fast.F64.daz_eq, ← cvtt64With_eq_fast]; rfl
+  funext env a
+  rw [Fast.F64.cvtt64Env, Fast.F64.cvtt64With_eq_spec, X86Float.F64.cvtt64With, Fast.F64.toBits_daz]
+  exact (Fast.unrounded_map _ env _).symm
 @[csimp] theorem toF32Env_eq_fast : @toF32Env = @Fast.F64.toF32Env := by
   funext env a
-  simp only [Fast.F64.toF32Env, Fast.roundedF_eq, Fast.F64.daz_eq, Ref.convert_eq_spec]
-  rw [← toF32With_eq_fast]; rfl
+  rw [Fast.F64.toF32Env, Fast.F32.rounded_eq, Fast.F64.toF32With_eq_ref, Fast.F64.toBits_daz,
+    Ref.convert_eq_spec, Ref.convert_eq_spec]; rfl
 
 end F64
 
@@ -285,28 +354,28 @@ namespace F32
 
 @[csimp] theorem addEnv_eq_fast : @addEnv = @Fast.F32.addEnv := by
   funext env a b
-  simp only [Fast.F32.addEnv, Fast.roundedF_eq, Fast.F32.daz_eq, Fast.widenR_eq, Ref.add_eq_spec]
-  rw [← addWith_eq_fast]; rfl
+  rw [Fast.F32.addEnv, Fast.F32.rounded_eq, Fast.F32.addWith_eq_ref, Fast.F32.toBits_daz, Fast.F32.toBits_daz,
+    Ref.add_eq_spec, Ref.add_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem subEnv_eq_fast : @subEnv = @Fast.F32.subEnv := by
   funext env a b
-  simp only [Fast.F32.subEnv, Fast.roundedF_eq, Fast.F32.daz_eq, Fast.widenR_eq, Ref.sub_eq_spec]
-  rw [← subWith_eq_fast]; rfl
+  rw [Fast.F32.subEnv, Fast.F32.rounded_eq, Fast.F32.subWith_eq_ref, Fast.F32.toBits_daz, Fast.F32.toBits_daz,
+    Ref.sub_eq_spec, Ref.sub_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem mulEnv_eq_fast : @mulEnv = @Fast.F32.mulEnv := by
   funext env a b
-  simp only [Fast.F32.mulEnv, Fast.roundedF_eq, Fast.F32.daz_eq, Fast.widenR_eq, Ref.mul_eq_spec]
-  rw [← mulWith_eq_fast]; rfl
+  rw [Fast.F32.mulEnv, Fast.F32.rounded_eq, Fast.F32.mulWith_eq_ref, Fast.F32.toBits_daz, Fast.F32.toBits_daz,
+    Ref.mul_eq_spec, Ref.mul_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem divEnv_eq_fast : @divEnv = @Fast.F32.divEnv := by
   funext env a b
-  simp only [Fast.F32.divEnv, Fast.roundedF_eq, Fast.F32.daz_eq, Fast.widenR_eq, SSE.ref_div_eq_spec]
-  rw [← divWith_eq_fast]; rfl
+  rw [Fast.F32.divEnv, Fast.F32.rounded_eq, Fast.F32.divWith_eq_ref, Fast.F32.toBits_daz, Fast.F32.toBits_daz,
+    SSE.ref_div_eq_spec, SSE.ref_div_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem sqrtEnv_eq_fast : @sqrtEnv = @Fast.F32.sqrtEnv := by
   funext env a
-  simp only [Fast.F32.sqrtEnv, Fast.roundedF_eq, Fast.F32.daz_eq, Fast.widenR_eq, SSE.ref_sqrt_eq_spec]
-  rw [← sqrtWith_eq_fast]; rfl
+  rw [Fast.F32.sqrtEnv, Fast.F32.rounded_eq, Fast.F32.sqrtWith_eq_ref, Fast.F32.toBits_daz,
+    SSE.ref_sqrt_eq_spec, SSE.ref_sqrt_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem fmaEnv_eq_fast : @fmaEnv = @Fast.F32.fmaEnv := by
   funext env x y z
-  simp only [Fast.F32.fmaEnv, Fast.roundedF_eq, Fast.F32.daz_eq, Fast.widenR_eq, Ref.fma_eq_spec]
-  rw [← fmaWith_eq_fast]; rfl
+  rw [Fast.F32.fmaEnv, Fast.F32.rounded_eq, Fast.F32.fmaWith_eq_ref, Fast.F32.toBits_daz, Fast.F32.toBits_daz, Fast.F32.toBits_daz,
+    Ref.fma_eq_spec, Ref.fma_eq_spec, Fast.widenR_eq]; rfl
 @[csimp] theorem fmadd132Env_eq_fast : @fmadd132Env = @Fast.F32.fmadd132Env := by
   funext env a b c; rw [Fast.F32.fmadd132Env, ← fmaEnv_eq_fast]; rfl
 @[csimp] theorem fmadd213Env_eq_fast : @fmadd213Env = @Fast.F32.fmadd213Env := by
@@ -314,35 +383,45 @@ namespace F32
 @[csimp] theorem fmadd231Env_eq_fast : @fmadd231Env = @Fast.F32.fmadd231Env := by
   funext env a b c; rw [Fast.F32.fmadd231Env, ← fmaEnv_eq_fast]; rfl
 @[csimp] theorem minEnv_eq_fast : @minEnv = @Fast.F32.minEnv := by
-  funext env a b; rw [Fast.F32.minEnv, Fast.F32.daz_eq, ← minWith_eq_fast]; rfl
+  funext env a b
+  rw [Fast.F32.minEnv, Fast.F32.minWith_eq_spec, Fast.F32.toBits_daz, Fast.F32.toBits_daz]
+  exact (Fast.unrounded_map _ env _).symm
 @[csimp] theorem maxEnv_eq_fast : @maxEnv = @Fast.F32.maxEnv := by
-  funext env a b; rw [Fast.F32.maxEnv, Fast.F32.daz_eq, ← maxWith_eq_fast]; rfl
+  funext env a b
+  rw [Fast.F32.maxEnv, Fast.F32.maxWith_eq_spec, Fast.F32.toBits_daz, Fast.F32.toBits_daz]
+  exact (Fast.unrounded_map _ env _).symm
 @[csimp] theorem ucomiEnv_eq_fast : @ucomiEnv = @Fast.F32.ucomiEnv := by
-  funext env a b; rw [Fast.F32.ucomiEnv, Fast.F32.daz_eq, ← ucomi_eq_fast]; rfl
+  funext env a b; rw [Fast.F32.ucomiEnv, Fast.F32.ucomi_eq_spec, Fast.F32.toBits_daz, Fast.F32.toBits_daz]; rfl
 @[csimp] theorem comiEnv_eq_fast : @comiEnv = @Fast.F32.comiEnv := by
-  funext env a b; rw [Fast.F32.comiEnv, Fast.F32.daz_eq, ← comi_eq_fast]; rfl
+  funext env a b; rw [Fast.F32.comiEnv, Fast.F32.comi_eq_spec, Fast.F32.toBits_daz, Fast.F32.toBits_daz]; rfl
 @[csimp] theorem ofInt32Env_eq_fast : @ofInt32Env = @Fast.F32.ofInt32Env := by
   funext env n
-  simp only [Fast.F32.ofInt32Env, Fast.F32.ofIntEnv, Fast.roundedF_eq, Fast.F32.ofIntWith_eq_ref, Ref.ofInt_eq_spec]; rfl
+  rw [Fast.F32.ofInt32Env, Fast.F32.ofIntEnv, Fast.F32.rounded_eq, Fast.F32.ofIntWith_eq_ref, Ref.ofInt_eq_spec, Ref.ofInt_eq_spec]
+  rfl
 @[csimp] theorem ofInt64Env_eq_fast : @ofInt64Env = @Fast.F32.ofInt64Env := by
   funext env n
-  simp only [Fast.F32.ofInt64Env, Fast.F32.ofIntEnv, Fast.roundedF_eq, Fast.F32.ofIntWith_eq_ref, Ref.ofInt_eq_spec]; rfl
+  rw [Fast.F32.ofInt64Env, Fast.F32.ofIntEnv, Fast.F32.rounded_eq, Fast.F32.ofIntWith_eq_ref, Ref.ofInt_eq_spec, Ref.ofInt_eq_spec]
+  rfl
 @[csimp] theorem ofUInt32Env_eq_fast : @ofUInt32Env = @Fast.F32.ofUInt32Env := by
   funext env n
-  simp only [Fast.F32.ofUInt32Env, Fast.F32.ofIntEnv, Fast.roundedF_eq, Fast.F32.ofIntWith_eq_ref, Ref.ofInt_eq_spec]; rfl
+  rw [Fast.F32.ofUInt32Env, Fast.F32.ofIntEnv, Fast.F32.rounded_eq, Fast.F32.ofIntWith_eq_ref, Ref.ofInt_eq_spec, Ref.ofInt_eq_spec]
+  rfl
 @[csimp] theorem ofUInt64Env_eq_fast : @ofUInt64Env = @Fast.F32.ofUInt64Env := by
   funext env n
-  simp only [Fast.F32.ofUInt64Env, Fast.F32.ofIntEnv, Fast.roundedF_eq, Fast.F32.ofIntWith_eq_ref, Ref.ofInt_eq_spec]; rfl
+  rw [Fast.F32.ofUInt64Env, Fast.F32.ofIntEnv, Fast.F32.rounded_eq, Fast.F32.ofIntWith_eq_ref, Ref.ofInt_eq_spec, Ref.ofInt_eq_spec]
+  rfl
 @[csimp] theorem cvtt32Env_eq_fast : @cvtt32Env = @Fast.F32.cvtt32Env := by
-  funext env a; rw [Fast.F32.cvtt32Env, Fast.F32.daz_eq, ← cvtt32With_eq_fast]; rfl
+  funext env a
+  rw [Fast.F32.cvtt32Env, Fast.F32.cvtt32With_eq_spec, X86Float.F32.cvtt32With, Fast.F32.toBits_daz]
+  exact (Fast.unrounded_map _ env _).symm
 @[csimp] theorem cvtt64Env_eq_fast : @cvtt64Env = @Fast.F32.cvtt64Env := by
-  funext env a; rw [Fast.F32.cvtt64Env, Fast.F32.daz_eq, ← cvtt64With_eq_fast]; rfl
+  funext env a
+  rw [Fast.F32.cvtt64Env, Fast.F32.cvtt64With_eq_spec, X86Float.F32.cvtt64With, Fast.F32.toBits_daz]
+  exact (Fast.unrounded_map _ env _).symm
 @[csimp] theorem toF64Env_eq_fast : @toF64Env = @Fast.F32.toF64Env := by
   funext env a
-  simp only [Fast.F32.toF64Env, Fast.roundedF_eq, Fast.F32.daz_eq]
-  exact (congr (congrArg (EnvOps.rounded env)
-    ((Fast.F32.toF64WithRm_eq_ref _ _).trans (IEEEFloat.Ref.convert_eq_spec ..)))
-    (IEEEFloat.Ref.convert_eq_spec ..)).symm
+  rw [Fast.F32.toF64Env, Fast.F64.rounded_eq, Fast.F32.toF64WithRm_eq_ref, Fast.F32.toBits_daz,
+    Ref.convert_eq_spec, Ref.convert_eq_spec]; rfl
 
 end F32
 

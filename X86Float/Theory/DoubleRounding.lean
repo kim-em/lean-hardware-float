@@ -32,12 +32,12 @@ midpoint between the neighbouring floats `2^60` and `2^60 + 2^37`; converting th
 (`cvtsd2ss`) breaks the tie to the even `2^60` (`0x5D800000`).  Converting `n` directly
 (`cvtsi2ss`) gives `2^60 + 2^37` (`0x5D800001`), since `n` is above the midpoint. -/
 theorem double_rounding_nearest_counterexample :
-    F64.toF32 (F64.ofInt64 0x1000001000000001#64) = 0x5D800000#32 ∧
-      F32.ofInt64 0x1000001000000001#64 = 0x5D800001#32 := by
+    F64.toF32 (F64.ofInt64 (0x1000001000000001 : Int64)) = F32.ofBits 0x5D800000#32 ∧
+      F32.ofInt64 (0x1000001000000001 : Int64) = F32.ofBits 0x5D800001#32 := by
   constructor <;> decide +kernel
 
 theorem double_rounding_nearest_ne :
-    F64.toF32 (F64.ofInt64 0x1000001000000001#64) ≠ F32.ofInt64 0x1000001000000001#64 := by
+    F64.toF32 (F64.ofInt64 (0x1000001000000001 : Int64)) ≠ F32.ofInt64 (0x1000001000000001 : Int64) := by
   rw [double_rounding_nearest_counterexample.1, double_rounding_nearest_counterexample.2]
   decide
 

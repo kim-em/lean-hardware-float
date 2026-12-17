@@ -137,7 +137,9 @@ def qnanBit64 : BitVec 64 := 0x0008000000000000#64
 def qnanBit32 : BitVec 32 := 0x00400000#32
 
 /-- `fmin` for `double` (see the module doc). -/
-def fminF64 (a b : BitVec 64) : BitVec 64 :=
+def fminF64 (a b : F64) : F64 :=
+  let a := a.toBits
+  let b := b.toBits
   let ma := cmpunordsd a a
   let mb := cmpunordsd b b
   let m := orpd ma mb
@@ -145,11 +147,13 @@ def fminF64 (a b : BitVec 64) : BitVec 64 :=
   let x := orpd (andnpd mb b) (andpd a' mb)
   let a0 := andnpd m a
   let b0 := andnpd m b
-  let r := orpd (F64.min a0 b0) (F64.min b0 a0)
-  orpd (andnpd m r) (andpd x m)
+  let r := orpd (F64.min (.ofBits a0) (.ofBits b0)).toBits (F64.min (.ofBits b0) (.ofBits a0)).toBits
+  .ofBits (orpd (andnpd m r) (andpd x m))
 
 /-- `fmax` for `double`. -/
-def fmaxF64 (a b : BitVec 64) : BitVec 64 :=
+def fmaxF64 (a b : F64) : F64 :=
+  let a := a.toBits
+  let b := b.toBits
   let ma := cmpunordsd a a
   let mb := cmpunordsd b b
   let m := orpd ma mb
@@ -157,11 +161,13 @@ def fmaxF64 (a b : BitVec 64) : BitVec 64 :=
   let x := orpd (andnpd mb b) (andpd a' mb)
   let a0 := andnpd m a
   let b0 := andnpd m b
-  let r := andpd (F64.max a0 b0) (F64.max b0 a0)
-  orpd (andnpd m r) (andpd x m)
+  let r := andpd (F64.max (.ofBits a0) (.ofBits b0)).toBits (F64.max (.ofBits b0) (.ofBits a0)).toBits
+  .ofBits (orpd (andnpd m r) (andpd x m))
 
 /-- `fmin` for `float`. -/
-def fminF32 (a b : BitVec 32) : BitVec 32 :=
+def fminF32 (a b : F32) : F32 :=
+  let a := a.toBits
+  let b := b.toBits
   let ma := cmpunordss a a
   let mb := cmpunordss b b
   let m := orps ma mb
@@ -169,11 +175,13 @@ def fminF32 (a b : BitVec 32) : BitVec 32 :=
   let x := orps (andnps mb b) (andps a' mb)
   let a0 := andnps m a
   let b0 := andnps m b
-  let r := orps (F32.min a0 b0) (F32.min b0 a0)
-  orps (andnps m r) (andps x m)
+  let r := orps (F32.min (.ofBits a0) (.ofBits b0)).toBits (F32.min (.ofBits b0) (.ofBits a0)).toBits
+  .ofBits (orps (andnps m r) (andps x m))
 
 /-- `fmax` for `float`. -/
-def fmaxF32 (a b : BitVec 32) : BitVec 32 :=
+def fmaxF32 (a b : F32) : F32 :=
+  let a := a.toBits
+  let b := b.toBits
   let ma := cmpunordss a a
   let mb := cmpunordss b b
   let m := orps ma mb
@@ -181,8 +189,8 @@ def fmaxF32 (a b : BitVec 32) : BitVec 32 :=
   let x := orps (andnps mb b) (andps a' mb)
   let a0 := andnps m a
   let b0 := andnps m b
-  let r := andps (F32.max a0 b0) (F32.max b0 a0)
-  orps (andnps m r) (andps x m)
+  let r := andps (F32.max (.ofBits a0) (.ofBits b0)).toBits (F32.max (.ofBits b0) (.ofBits a0)).toBits
+  .ofBits (orps (andnps m r) (andps x m))
 
 /-! ## Lemmas -/
 
@@ -406,27 +414,31 @@ theorem qnanBit64_eq : qnanBit64 = Bits.quietMask Format.binary64 :=
 theorem qnanBit32_eq : qnanBit32 = Bits.quietMask Format.binary32 :=
   (by decide : qnanBit32 = (show BitVec 32 from Bits.quietMask Format.binary32))
 
-theorem fminF64_eq_seq (a b : BitVec 64) : fminF64 a b = fminSeq Format.binary64 a b := by
+theorem fminF64_eq_seq (a b : F64) :
+    fminF64 a b = .ofBits (fminSeq Format.binary64 a.toBits b.toBits) := by
   unfold fminF64; rw [qnanBit64_eq]; rfl
-theorem fmaxF64_eq_seq (a b : BitVec 64) : fmaxF64 a b = fmaxSeq Format.binary64 a b := by
+theorem fmaxF64_eq_seq (a b : F64) :
+    fmaxF64 a b = .ofBits (fmaxSeq Format.binary64 a.toBits b.toBits) := by
   unfold fmaxF64; rw [qnanBit64_eq]; rfl
-theorem fminF32_eq_seq (a b : BitVec 32) : fminF32 a b = fminSeq Format.binary32 a b := by
+theorem fminF32_eq_seq (a b : F32) :
+    fminF32 a b = .ofBits (fminSeq Format.binary32 a.toBits b.toBits) := by
   unfold fminF32; rw [qnanBit32_eq]; rfl
-theorem fmaxF32_eq_seq (a b : BitVec 32) : fmaxF32 a b = fmaxSeq Format.binary32 a b := by
+theorem fmaxF32_eq_seq (a b : F32) :
+    fmaxF32 a b = .ofBits (fmaxSeq Format.binary32 a.toBits b.toBits) := by
   unfold fmaxF32; rw [qnanBit32_eq]; rfl
 
-/-- The `double` `fmin` sequence equals `C.Double.fmin` on every pair of bit patterns. -/
-theorem fminF64_eq (a b : BitVec 64) : fminF64 a b = C.Double.fmin a b := by
-  exact (fminF64_eq_seq a b).trans (fminSeq_eq Format.binary64_wf a b)
+/-- The `double` `fmin` sequence equals `C.Double.fmin` on every pair of values. -/
+theorem fminF64_eq (a b : F64) : fminF64 a b = C.Double.fmin a b := by
+  exact (fminF64_eq_seq a b).trans (congrArg F64.ofBits (fminSeq_eq Format.binary64_wf a.toBits b.toBits))
 /-- The `double` `fmax` sequence equals `C.Double.fmax`. -/
-theorem fmaxF64_eq (a b : BitVec 64) : fmaxF64 a b = C.Double.fmax a b := by
-  exact (fmaxF64_eq_seq a b).trans (fmaxSeq_eq Format.binary64_wf a b)
+theorem fmaxF64_eq (a b : F64) : fmaxF64 a b = C.Double.fmax a b := by
+  exact (fmaxF64_eq_seq a b).trans (congrArg F64.ofBits (fmaxSeq_eq Format.binary64_wf a.toBits b.toBits))
 /-- The `float` `fmin` sequence equals `C.Single.fmin`. -/
-theorem fminF32_eq (a b : BitVec 32) : fminF32 a b = C.Single.fmin a b := by
-  exact (fminF32_eq_seq a b).trans (fminSeq_eq Format.binary32_wf a b)
+theorem fminF32_eq (a b : F32) : fminF32 a b = C.Single.fmin a b := by
+  exact (fminF32_eq_seq a b).trans (congrArg F32.ofBits (fminSeq_eq Format.binary32_wf a.toBits b.toBits))
 /-- The `float` `fmax` sequence equals `C.Single.fmax`. -/
-theorem fmaxF32_eq (a b : BitVec 32) : fmaxF32 a b = C.Single.fmax a b := by
-  exact (fmaxF32_eq_seq a b).trans (fmaxSeq_eq Format.binary32_wf a b)
+theorem fmaxF32_eq (a b : F32) : fmaxF32 a b = C.Single.fmax a b := by
+  exact (fmaxF32_eq_seq a b).trans (congrArg F32.ofBits (fmaxSeq_eq Format.binary32_wf a.toBits b.toBits))
 
 end Consumer
 

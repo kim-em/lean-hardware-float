@@ -75,24 +75,30 @@ def b64 (x : UInt64) : BitVec 64 := x.toBitVec
 def b32 (x : UInt64) : BitVec 32 := x.toUInt32.toBitVec
 def u64 (r : BitVec 64) : UInt64 := UInt64.ofBitVec r
 def u32 (r : BitVec 32) : UInt64 := (UInt32.ofBitVec r).toUInt64
+def v64 (x : UInt64) : F64 := ⟨x⟩
+def v32 (x : UInt64) : F32 := ⟨x.toUInt32⟩
 
 def outcomeBits : Outcome (BitVec 64) → UInt64
   | .ok r fl => u64 r ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
   | .fault fl => (IEEEFloat.Flags.toNat fl).toUInt64
 
+def outcomeBitsF : Outcome F64 → UInt64
+  | .ok r fl => r.bits ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
+  | .fault fl => (IEEEFloat.Flags.toNat fl).toUInt64
+
 def cases : List Case := [
-  ⟨"F64.add", fun a b _ => u64 (add64 (b64 a) (b64 b)),
+  ⟨"F64.add", fun a b _ => (add64 (v64 a) (v64 b)).bits,
     fun a b _ => u64 (Ref.add x86Policy Format.binary64 .nearestEven (b64 a) (b64 b)).1⟩,
-  ⟨"F64.addEnv Env.default", fun a b _ => outcomeBits (addEnv64 (b64 a) (b64 b)),
+  ⟨"F64.addEnv Env.default", fun a b _ => outcomeBitsF (addEnv64 (v64 a) (v64 b)),
     fun a b _ => let r := Ref.add x86Policy Format.binary64 .nearestEven (b64 a) (b64 b)
                  outcomeBits (.ok r.1 r.2)⟩,
-  ⟨"F64.fma", fun a b c => u64 (fma64 (b64 a) (b64 b) (b64 c)),
+  ⟨"F64.fma", fun a b c => (fma64 (v64 a) (v64 b) (v64 c)).bits,
     fun a b c => u64 (Ref.fma x86Policy Format.binary64 .nearestEven (b64 a) (b64 b) (b64 c)).1⟩,
-  ⟨"F32.sqrt", fun a _ _ => u32 (sqrt32 (b32 a)),
+  ⟨"F32.sqrt", fun a _ _ => (sqrt32 (v32 a)).bits.toUInt64,
     fun a _ _ => u32 (Ref.sqrt x86Policy Format.binary32 .nearestEven (b32 a)).1⟩,
-  ⟨"C.Double.add", fun a b _ => u64 (cAdd64 (b64 a) (b64 b)),
+  ⟨"C.Double.add", fun a b _ => (cAdd64 (v64 a) (v64 b)).bits,
     fun a b _ => u64 (Ref.add x86Policy Format.binary64 .nearestEven (b64 a) (b64 b)).1⟩,
-  ⟨"C.Double.fmin", fun a b _ => u64 (cFmin64 (b64 a) (b64 b)),
+  ⟨"C.Double.fmin", fun a b _ => (cFmin64 (v64 a) (v64 b)).bits,
     -- `fmin` of two non-NaN operands is `min` (the result check skips NaNs)
     fun a b _ => u64 (SSE.min Format.binary64 (b64 a) (b64 b)).1⟩
 ]
@@ -168,7 +174,7 @@ def check : IO (Nat × Nat) := do
     -- results agree with Ref (for `fmin`, on non-NaN operands only)
     let mut bad := 0
     for (a, b, d) in xs do
-      let nan := F64.isNaN (b64 a) || F64.isNaN (b64 b)
+      let nan := (v64 a).isNaN || (v64 b).isNaN
       if c.name == "C.Double.fmin" && nan then continue
       if c.wrapper a b d != c.ref a b d then bad := bad + 1
     checked := checked + 1

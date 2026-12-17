@@ -25,7 +25,8 @@ example {f : Format} (a : Bits f) (h : a.isNaN = false) : IEEEFloat.C.fmin a a =
   rw [IEEEFloat.C.fmin.eq_1]
   simp [h]
 
-example (a b : C.Double.T) : C.Double.fmin a b = IEEEFloat.C.fmin (f := Format.binary64) a b := rfl
+example (a b : C.Double.T) :
+    C.Double.fmin a b = .ofBits (IEEEFloat.C.fmin (f := Format.binary64) a.toBits b.toBits) := rfl
 
 example (p : CmpPred) (a b : C.Double.T) : C.Double.cmpPred p a b = F64.cmpPred p a b := rfl
 example (p : CmpPred) (a b : C.Single.T) : Bool := C.Single.cmpPred p a b

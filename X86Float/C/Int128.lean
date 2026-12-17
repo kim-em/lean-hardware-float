@@ -56,9 +56,10 @@ theorem ofUInt128_finite_iff (n : BitVec 128) :
 
 /-- From `2^128 - 2^103` on, `(float) n` is `+∞`. -/
 theorem ofUInt128_eq_inf {n : BitVec 128} (h : 2 ^ 128 - 2 ^ 103 ≤ n.toNat) :
-    ofUInt128 n = 0x7F800000#32 := by
+    ofUInt128 n = F32.ofBits 0x7F800000#32 := by
   have := ofInt_nearestEven_eq_inf x86Policy rfl Format.binary32_wf (n := (n.toNat : Int))
     (by rw [binary32_overflowThreshold, Int.natAbs_natCast]; exact_mod_cast h)
+  apply F32.ext
   refine this.trans ?_
   simp only [show decide ((n.toNat : Int) < 0) = false from decide_eq_false (by lia)]
   rfl
@@ -67,11 +68,11 @@ theorem ofUInt128_eq_inf {n : BitVec 128} (h : 2 ^ 128 - 2 ^ 103 ≤ n.toNat) :
 is `FLT_MAX`: these integers are outside `[-FLT_MAX, FLT_MAX]` but round to a
 finite value. -/
 theorem ofUInt128_eq_fltMax {n : BitVec 128} (h1 : 2 ^ 128 - 2 ^ 104 < n.toNat)
-    (h2 : n.toNat < 2 ^ 128 - 2 ^ 103) : ofUInt128 n = 0x7F7FFFFF#32 := by
+    (h2 : n.toNat < 2 ^ 128 - 2 ^ 103) : ofUInt128 n = F32.ofBits 0x7F7FFFFF#32 := by
   have hM : Format.binary32.maxFiniteRat = ((2 ^ 128 - 2 ^ 104 : Nat) : Rat) := by decide +kernel
   have := ofInt_nearestEven_eq_maxFinite x86Policy rfl Format.binary32_wf (n := n.toNat)
     (by rw [hM]; exact_mod_cast h1) (by rw [binary32_overflowThreshold]; exact_mod_cast h2)
-  exact this.trans rfl
+  exact F32.ext (this.trans rfl)
 
 /-- `(float) n` of `__int128` is always finite: `|n| ≤ 2^127 < FLT_MAX`. -/
 theorem ofInt128_finite (n : BitVec 128) : isfinite (ofInt128 n) = true := by

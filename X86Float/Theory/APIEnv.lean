@@ -25,169 +25,169 @@ namespace X86Float
 
 namespace F32
 
-@[simp] theorem addEnv_default (a b : BitVec 32) :
+@[simp] theorem addEnv_default (a b : F32) :
     addEnv Env.default a b = .ok (add a b) (addWith .nearestEven a b).2 :=
-  EnvOps.add_default ..
+  by unfold addEnv; exact (congrArg (Outcome.map _) (EnvOps.add_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem subEnv_default (a b : BitVec 32) :
+@[simp] theorem subEnv_default (a b : F32) :
     subEnv Env.default a b = .ok (sub a b) (subWith .nearestEven a b).2 :=
-  EnvOps.sub_default ..
+  by unfold subEnv; exact (congrArg (Outcome.map _) (EnvOps.sub_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem mulEnv_default (a b : BitVec 32) :
+@[simp] theorem mulEnv_default (a b : F32) :
     mulEnv Env.default a b = .ok (mul a b) (mulWith .nearestEven a b).2 :=
-  EnvOps.mul_default ..
+  by unfold mulEnv; exact (congrArg (Outcome.map _) (EnvOps.mul_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem divEnv_default (a b : BitVec 32) :
+@[simp] theorem divEnv_default (a b : F32) :
     divEnv Env.default a b = .ok (div a b) (divWith .nearestEven a b).2 :=
-  EnvOps.div_default ..
+  by unfold divEnv; exact (congrArg (Outcome.map _) (EnvOps.div_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem sqrtEnv_default (a : BitVec 32) :
+@[simp] theorem sqrtEnv_default (a : F32) :
     sqrtEnv Env.default a = .ok (sqrt a) (sqrtWith .nearestEven a).2 :=
-  EnvOps.sqrt_default ..
+  by unfold sqrtEnv; exact (congrArg (Outcome.map _) (EnvOps.sqrt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem fmaEnv_default (x y z : BitVec 32) :
+@[simp] theorem fmaEnv_default (x y z : F32) :
     fmaEnv Env.default x y z = .ok (fma x y z) (fmaWith .nearestEven x y z).2 :=
-  EnvOps.fma_default ..
+  by unfold fmaEnv; exact (congrArg (Outcome.map _) (EnvOps.fma_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem fmadd132Env_default (a b c : BitVec 32) :
+@[simp] theorem fmadd132Env_default (a b c : F32) :
     fmadd132Env Env.default a b c = .ok (fmadd132 a b c) (fmadd132With .nearestEven a b c).2 :=
-  EnvOps.fma_default ..
+  by unfold fmadd132Env; exact (congrArg (Outcome.map _) (EnvOps.fma_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem fmadd213Env_default (a b c : BitVec 32) :
+@[simp] theorem fmadd213Env_default (a b c : F32) :
     fmadd213Env Env.default a b c = .ok (fmadd213 a b c) (fmadd213With .nearestEven a b c).2 :=
-  EnvOps.fma_default ..
+  by unfold fmadd213Env; exact (congrArg (Outcome.map _) (EnvOps.fma_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem fmadd231Env_default (a b c : BitVec 32) :
+@[simp] theorem fmadd231Env_default (a b c : F32) :
     fmadd231Env Env.default a b c = .ok (fmadd231 a b c) (fmadd231With .nearestEven a b c).2 :=
-  EnvOps.fma_default ..
+  by unfold fmadd231Env; exact (congrArg (Outcome.map _) (EnvOps.fma_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem minEnv_default (a b : BitVec 32) :
+@[simp] theorem minEnv_default (a b : F32) :
     minEnv Env.default a b = .ok (min a b) (minWith a b).2 :=
-  EnvOps.min_default ..
+  by unfold minEnv; exact (congrArg (Outcome.map _) (EnvOps.min_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem maxEnv_default (a b : BitVec 32) :
+@[simp] theorem maxEnv_default (a b : F32) :
     maxEnv Env.default a b = .ok (max a b) (maxWith a b).2 :=
-  EnvOps.max_default ..
+  by unfold maxEnv; exact (congrArg (Outcome.map _) (EnvOps.max_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem ucomiEnv_default (a b : BitVec 32) :
+@[simp] theorem ucomiEnv_default (a b : F32) :
     ucomiEnv Env.default a b = .ok ((ucomi a b).1) (ucomi a b).2 :=
-  EnvOps.ucomi_default ..
+  by unfold ucomiEnv; exact EnvOps.ucomi_default (f := fmt) ..
 
-@[simp] theorem comiEnv_default (a b : BitVec 32) :
+@[simp] theorem comiEnv_default (a b : F32) :
     comiEnv Env.default a b = .ok ((comi a b).1) (comi a b).2 :=
-  EnvOps.comi_default ..
+  by unfold comiEnv; exact EnvOps.comi_default (f := fmt) ..
 
-@[simp] theorem ofInt32Env_default (n : BitVec 32) :
+@[simp] theorem ofInt32Env_default (n : Int32) :
     ofInt32Env Env.default n = .ok (ofInt32 n) (ofInt32With .nearestEven n).2 :=
-  EnvOps.ofInt_default ..
+  by unfold ofInt32Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem ofInt64Env_default (n : BitVec 64) :
+@[simp] theorem ofInt64Env_default (n : Int64) :
     ofInt64Env Env.default n = .ok (ofInt64 n) (ofInt64With .nearestEven n).2 :=
-  EnvOps.ofInt_default ..
+  by unfold ofInt64Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem ofUInt32Env_default (n : BitVec 32) :
+@[simp] theorem ofUInt32Env_default (n : UInt32) :
     ofUInt32Env Env.default n = .ok (ofUInt32 n) (ofUInt32With .nearestEven n).2 :=
-  EnvOps.ofInt_default ..
+  by unfold ofUInt32Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem ofUInt64Env_default (n : BitVec 64) :
+@[simp] theorem ofUInt64Env_default (n : UInt64) :
     ofUInt64Env Env.default n = .ok (ofUInt64 n) (ofUInt64With .nearestEven n).2 :=
-  EnvOps.ofInt_default ..
+  by unfold ofUInt64Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem cvtt32Env_default (a : BitVec 32) :
+@[simp] theorem cvtt32Env_default (a : F32) :
     cvtt32Env Env.default a = .ok (cvtt32 a) (cvtt32With a).2 :=
-  EnvOps.cvtt_default ..
+  by unfold cvtt32Env; exact (congrArg (Outcome.map _) (EnvOps.cvtt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem cvtt64Env_default (a : BitVec 32) :
+@[simp] theorem cvtt64Env_default (a : F32) :
     cvtt64Env Env.default a = .ok (cvtt64 a) (cvtt64With a).2 :=
-  EnvOps.cvtt_default ..
+  by unfold cvtt64Env; exact (congrArg (Outcome.map _) (EnvOps.cvtt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem toF64Env_default (a : BitVec 32) :
+@[simp] theorem toF64Env_default (a : F32) :
     toF64Env Env.default a = .ok (toF64 a) (toF64With a).2 :=
-  EnvOps.convert_default ..
+  by unfold toF64Env; exact (congrArg (Outcome.map _) (EnvOps.convert_default Format.binary32 Format.binary64 ..)).trans rfl
 
 end F32
 
 namespace F64
 
-@[simp] theorem addEnv_default (a b : BitVec 64) :
+@[simp] theorem addEnv_default (a b : F64) :
     addEnv Env.default a b = .ok (add a b) (addWith .nearestEven a b).2 :=
-  EnvOps.add_default ..
+  by unfold addEnv; exact (congrArg (Outcome.map _) (EnvOps.add_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem subEnv_default (a b : BitVec 64) :
+@[simp] theorem subEnv_default (a b : F64) :
     subEnv Env.default a b = .ok (sub a b) (subWith .nearestEven a b).2 :=
-  EnvOps.sub_default ..
+  by unfold subEnv; exact (congrArg (Outcome.map _) (EnvOps.sub_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem mulEnv_default (a b : BitVec 64) :
+@[simp] theorem mulEnv_default (a b : F64) :
     mulEnv Env.default a b = .ok (mul a b) (mulWith .nearestEven a b).2 :=
-  EnvOps.mul_default ..
+  by unfold mulEnv; exact (congrArg (Outcome.map _) (EnvOps.mul_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem divEnv_default (a b : BitVec 64) :
+@[simp] theorem divEnv_default (a b : F64) :
     divEnv Env.default a b = .ok (div a b) (divWith .nearestEven a b).2 :=
-  EnvOps.div_default ..
+  by unfold divEnv; exact (congrArg (Outcome.map _) (EnvOps.div_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem sqrtEnv_default (a : BitVec 64) :
+@[simp] theorem sqrtEnv_default (a : F64) :
     sqrtEnv Env.default a = .ok (sqrt a) (sqrtWith .nearestEven a).2 :=
-  EnvOps.sqrt_default ..
+  by unfold sqrtEnv; exact (congrArg (Outcome.map _) (EnvOps.sqrt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem fmaEnv_default (x y z : BitVec 64) :
+@[simp] theorem fmaEnv_default (x y z : F64) :
     fmaEnv Env.default x y z = .ok (fma x y z) (fmaWith .nearestEven x y z).2 :=
-  EnvOps.fma_default ..
+  by unfold fmaEnv; exact (congrArg (Outcome.map _) (EnvOps.fma_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem fmadd132Env_default (a b c : BitVec 64) :
+@[simp] theorem fmadd132Env_default (a b c : F64) :
     fmadd132Env Env.default a b c = .ok (fmadd132 a b c) (fmadd132With .nearestEven a b c).2 :=
-  EnvOps.fma_default ..
+  by unfold fmadd132Env; exact (congrArg (Outcome.map _) (EnvOps.fma_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem fmadd213Env_default (a b c : BitVec 64) :
+@[simp] theorem fmadd213Env_default (a b c : F64) :
     fmadd213Env Env.default a b c = .ok (fmadd213 a b c) (fmadd213With .nearestEven a b c).2 :=
-  EnvOps.fma_default ..
+  by unfold fmadd213Env; exact (congrArg (Outcome.map _) (EnvOps.fma_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem fmadd231Env_default (a b c : BitVec 64) :
+@[simp] theorem fmadd231Env_default (a b c : F64) :
     fmadd231Env Env.default a b c = .ok (fmadd231 a b c) (fmadd231With .nearestEven a b c).2 :=
-  EnvOps.fma_default ..
+  by unfold fmadd231Env; exact (congrArg (Outcome.map _) (EnvOps.fma_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem minEnv_default (a b : BitVec 64) :
+@[simp] theorem minEnv_default (a b : F64) :
     minEnv Env.default a b = .ok (min a b) (minWith a b).2 :=
-  EnvOps.min_default ..
+  by unfold minEnv; exact (congrArg (Outcome.map _) (EnvOps.min_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem maxEnv_default (a b : BitVec 64) :
+@[simp] theorem maxEnv_default (a b : F64) :
     maxEnv Env.default a b = .ok (max a b) (maxWith a b).2 :=
-  EnvOps.max_default ..
+  by unfold maxEnv; exact (congrArg (Outcome.map _) (EnvOps.max_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem ucomiEnv_default (a b : BitVec 64) :
+@[simp] theorem ucomiEnv_default (a b : F64) :
     ucomiEnv Env.default a b = .ok ((ucomi a b).1) (ucomi a b).2 :=
-  EnvOps.ucomi_default ..
+  by unfold ucomiEnv; exact EnvOps.ucomi_default (f := fmt) ..
 
-@[simp] theorem comiEnv_default (a b : BitVec 64) :
+@[simp] theorem comiEnv_default (a b : F64) :
     comiEnv Env.default a b = .ok ((comi a b).1) (comi a b).2 :=
-  EnvOps.comi_default ..
+  by unfold comiEnv; exact EnvOps.comi_default (f := fmt) ..
 
-@[simp] theorem ofInt32Env_default (n : BitVec 32) :
+@[simp] theorem ofInt32Env_default (n : Int32) :
     ofInt32Env Env.default n = .ok (ofInt32 n) (ofInt32With .nearestEven n).2 :=
-  EnvOps.ofInt_default ..
+  by unfold ofInt32Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem ofInt64Env_default (n : BitVec 64) :
+@[simp] theorem ofInt64Env_default (n : Int64) :
     ofInt64Env Env.default n = .ok (ofInt64 n) (ofInt64With .nearestEven n).2 :=
-  EnvOps.ofInt_default ..
+  by unfold ofInt64Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem ofUInt32Env_default (n : BitVec 32) :
+@[simp] theorem ofUInt32Env_default (n : UInt32) :
     ofUInt32Env Env.default n = .ok (ofUInt32 n) (ofUInt32With .nearestEven n).2 :=
-  EnvOps.ofInt_default ..
+  by unfold ofUInt32Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem ofUInt64Env_default (n : BitVec 64) :
+@[simp] theorem ofUInt64Env_default (n : UInt64) :
     ofUInt64Env Env.default n = .ok (ofUInt64 n) (ofUInt64With .nearestEven n).2 :=
-  EnvOps.ofInt_default ..
+  by unfold ofUInt64Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem cvtt32Env_default (a : BitVec 64) :
+@[simp] theorem cvtt32Env_default (a : F64) :
     cvtt32Env Env.default a = .ok (cvtt32 a) (cvtt32With a).2 :=
-  EnvOps.cvtt_default ..
+  by unfold cvtt32Env; exact (congrArg (Outcome.map _) (EnvOps.cvtt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem cvtt64Env_default (a : BitVec 64) :
+@[simp] theorem cvtt64Env_default (a : F64) :
     cvtt64Env Env.default a = .ok (cvtt64 a) (cvtt64With a).2 :=
-  EnvOps.cvtt_default ..
+  by unfold cvtt64Env; exact (congrArg (Outcome.map _) (EnvOps.cvtt_default (f := fmt) ..)).trans rfl
 
-@[simp] theorem toF32Env_default (a : BitVec 64) :
+@[simp] theorem toF32Env_default (a : F64) :
     toF32Env Env.default a = .ok (toF32 a) (toF32With .nearestEven a).2 :=
-  EnvOps.convert_default ..
+  by unfold toF32Env; exact (congrArg (Outcome.map _) (EnvOps.convert_default Format.binary64 Format.binary32 ..)).trans rfl
 
 end F64
 

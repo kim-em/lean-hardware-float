@@ -47,13 +47,13 @@ open RatPow Grid
 namespace Consumer
 
 /-- `cvtss2sd` then `cvttsd2si r32`. -/
-def f32ToI32ViaF64 (x : BitVec 32) : BitVec 32 × Flags :=
+def f32ToI32ViaF64 (x : F32) : Int32 × Flags :=
   let r1 := F32.toF64With x       -- cvtss2sd xmm0, xmm0
   let r2 := F64.cvtt32With r1.1   -- cvttsd2si eax, xmm0
   (r2.1, r1.2 ||| r2.2)
 
 /-- `cvtss2sd` then `cvttsd2si r64`. -/
-def f32ToI64ViaF64 (x : BitVec 32) : BitVec 64 × Flags :=
+def f32ToI64ViaF64 (x : F32) : Int64 × Flags :=
   let r1 := F32.toF64With x       -- cvtss2sd xmm0, xmm0
   let r2 := F64.cvtt64With r1.1   -- cvttsd2si rax, xmm0
   (r2.1, r1.2 ||| r2.2)
@@ -121,42 +121,44 @@ theorem cvtt_via (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.e)
 
 /-- **`float → int32` via `double`**: the sequence is `cvttss2si r32` with the denormal flag
 of the input added. -/
-theorem f32ToI32ViaF64_eq (x : BitVec 32) :
+theorem f32ToI32ViaF64_eq (x : F32) :
     f32ToI32ViaF64 x =
-      ((F32.cvtt32With x).1, (F32.cvtt32With x).2 ||| { denormal := F32.isSubnormal x }) :=
-  cvtt_via (f := Format.binary32) (g := Format.binary64) Format.binary32_wf Format.binary64_wf
-    (by decide) (by decide) .nearestEven 32 x
+      ((F32.cvtt32With x).1, (F32.cvtt32With x).2 ||| { denormal := x.isSubnormal }) :=
+  congrArg (fun p => (Int32.ofBitVec p.1, p.2))
+    (cvtt_via (f := Format.binary32) (g := Format.binary64) Format.binary32_wf Format.binary64_wf
+      (by decide) (by decide) .nearestEven 32 x.toBits)
 
 /-- **`float → int64` via `double`**: the sequence is `cvttss2si r64` with the denormal flag
 of the input added. -/
-theorem f32ToI64ViaF64_eq (x : BitVec 32) :
+theorem f32ToI64ViaF64_eq (x : F32) :
     f32ToI64ViaF64 x =
-      ((F32.cvtt64With x).1, (F32.cvtt64With x).2 ||| { denormal := F32.isSubnormal x }) :=
-  cvtt_via (f := Format.binary32) (g := Format.binary64) Format.binary32_wf Format.binary64_wf
-    (by decide) (by decide) .nearestEven 64 x
+      ((F32.cvtt64With x).1, (F32.cvtt64With x).2 ||| { denormal := x.isSubnormal }) :=
+  congrArg (fun p => (Int64.ofBitVec p.1, p.2))
+    (cvtt_via (f := Format.binary32) (g := Format.binary64) Format.binary32_wf Format.binary64_wf
+      (by decide) (by decide) .nearestEven 64 x.toBits)
 
-theorem f32ToI32ViaF64_fst (x : BitVec 32) : (f32ToI32ViaF64 x).1 = F32.cvtt32 x := by
+theorem f32ToI32ViaF64_fst (x : F32) : (f32ToI32ViaF64 x).1 = F32.cvtt32 x := by
   rw [f32ToI32ViaF64_eq]; rfl
 
-theorem f32ToI64ViaF64_fst (x : BitVec 32) : (f32ToI64ViaF64 x).1 = F32.cvtt64 x := by
+theorem f32ToI64ViaF64_fst (x : F32) : (f32ToI64ViaF64 x).1 = F32.cvtt64 x := by
   rw [f32ToI64ViaF64_eq]; rfl
 
 /-- The flags agree exactly when the input is not subnormal. -/
-theorem f32ToI32ViaF64_snd_of_not_subnormal {x : BitVec 32} (h : F32.isSubnormal x = false) :
+theorem f32ToI32ViaF64_snd_of_not_subnormal {x : F32} (h : x.isSubnormal = false) :
     (f32ToI32ViaF64 x).2 = (F32.cvtt32With x).2 := by
   rw [f32ToI32ViaF64_eq, h, Flags.denormal_false, Flags.or_empty]
 
-theorem f32ToI64ViaF64_snd_of_not_subnormal {x : BitVec 32} (h : F32.isSubnormal x = false) :
+theorem f32ToI64ViaF64_snd_of_not_subnormal {x : F32} (h : x.isSubnormal = false) :
     (f32ToI64ViaF64 x).2 = (F32.cvtt64With x).2 := by
   rw [f32ToI64ViaF64_eq, h, Flags.denormal_false, Flags.or_empty]
 
 /-- **Result-only equality**: the integer the sequence produces is that of `cvttss2si`, for
 every input.  The flags are not equal in general (`f32ToI32ViaF64_flags_ne`). -/
-theorem f32ToI32ViaF64_result_only (x : BitVec 32) : (f32ToI32ViaF64 x).1 = F32.cvtt32 x :=
+theorem f32ToI32ViaF64_result_only (x : F32) : (f32ToI32ViaF64 x).1 = F32.cvtt32 x :=
   f32ToI32ViaF64_fst x
 
 /-- **Result-only equality** for the 64-bit destination. -/
-theorem f32ToI64ViaF64_result_only (x : BitVec 32) : (f32ToI64ViaF64 x).1 = F32.cvtt64 x :=
+theorem f32ToI64ViaF64_result_only (x : F32) : (f32ToI64ViaF64 x).1 = F32.cvtt64 x :=
   f32ToI64ViaF64_fst x
 
 theorem cvtt_denormal_false {f : Format} (w : Nat) (x : Bits f) :
@@ -164,32 +166,32 @@ theorem cvtt_denormal_false {f : Format} (w : Nat) (x : Bits f) :
   simp only [SSE.toInt_eq_toInt?]; split <;> rfl
 
 /-- The flags differ for every subnormal input: the sequence raises DE, `cvttss2si` never does. -/
-theorem f32ToI32ViaF64_flags_ne {x : BitVec 32} (h : F32.isSubnormal x = true) :
+theorem f32ToI32ViaF64_flags_ne {x : F32} (h : x.isSubnormal = true) :
     (f32ToI32ViaF64 x).2 ≠ (F32.cvtt32With x).2 := by
   rw [f32ToI32ViaF64_eq, h]
   intro he
   have := congrArg Flags.denormal he
-  have h2 := cvtt_denormal_false (f := F32.fmt) 32 x
+  have h2 := cvtt_denormal_false (f := F32.fmt) 32 x.toBits
   simp only [F32.cvtt32With] at this
-  change ((Spec.toInt x86Policy F32.fmt .towardZero true 32 x).2.denormal || true) = _ at this
+  change ((Spec.toInt x86Policy F32.fmt .towardZero true 32 x.toBits).2.denormal || true) = _ at this
   rw [h2] at this; simp at this
 
 /-- The flags differ for every subnormal input (64-bit destination). -/
-theorem f32ToI64ViaF64_flags_ne {x : BitVec 32} (h : F32.isSubnormal x = true) :
+theorem f32ToI64ViaF64_flags_ne {x : F32} (h : x.isSubnormal = true) :
     (f32ToI64ViaF64 x).2 ≠ (F32.cvtt64With x).2 := by
   rw [f32ToI64ViaF64_eq, h]
   intro he
   have := congrArg Flags.denormal he
-  have h2 := cvtt_denormal_false (f := F32.fmt) 64 x
+  have h2 := cvtt_denormal_false (f := F32.fmt) 64 x.toBits
   simp only [F32.cvtt64With] at this
-  change ((Spec.toInt x86Policy F32.fmt .towardZero true 64 x).2.denormal || true) = _ at this
+  change ((Spec.toInt x86Policy F32.fmt .towardZero true 64 x.toBits).2.denormal || true) = _ at this
   rw [h2] at this; simp at this
 
 /-- The difference is real: the smallest positive subnormal `float` converts to `0` either
 way, but only the sequence raises DE. -/
 theorem f32ToI32ViaF64_denormal_example :
-    f32ToI32ViaF64 0x00000001#32 = (0#32, { denormal := true, precision := true }) ∧
-      F32.cvtt32With 0x00000001#32 = (0#32, { precision := true }) := by
+    f32ToI32ViaF64 (.ofBits 0x00000001#32) = (0, { denormal := true, precision := true }) ∧
+      F32.cvtt32With (.ofBits 0x00000001#32) = (0, { precision := true }) := by
   constructor <;> decide +kernel
 
 end Consumer

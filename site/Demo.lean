@@ -71,8 +71,10 @@ results.
     = C operations                     = C operations
 ```
 
-Values are raw bit patterns. A double is a `BitVec 64` and a float is a
-`BitVec 32`. The flags are IEEE 754's five plus a sixth, {name IEEEFloat.Flags.denormal}`denormal`. x86
+Values are bit patterns. On x86 a double is an {name}`IEEEFloat.F64` and a
+float an {name}`IEEEFloat.F32`, structures around the bits as a `UInt64` or
+`UInt32`, written `⟨0x3FF0000000000000⟩`. On A64 a double is a `BitVec 64`
+and a float a `BitVec 32`. The flags are IEEE 754's five plus a sixth, {name IEEEFloat.Flags.denormal}`denormal`. x86
 calls inexact {name IEEEFloat.Flags.precision}`precision`. On A64 the five are `IOC DZC OFC UFC IXC`. The
 sixth flag is x86 `DE` or A64 `IDC`, and the two are raised by different
 rules. The A64 model fixes `FPCR.AH = FIZ = NEP = 0`. It describes a
@@ -90,11 +92,11 @@ with both specifications. The last is an A64 conversion.
 default NaN is negative on x86 and positive on A64.
 
 ```lean (name := out1)
-#eval X86Float.F64.divWith .nearestEven 0#64 0#64
+#eval X86Float.F64.divWith .nearestEven ⟨0⟩ ⟨0⟩
 #eval AArch64Float.F64.divWith .default 0#64 0#64
 ```
 ```leanOutput out1
-(0xfff8000000000000#64,
+(IEEEFloat.F64.ofBits 0xfff8000000000000#64,
  { invalid := true, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
 ```
 ```leanOutput out1
@@ -102,24 +104,24 @@ default NaN is negative on x86 and positive on A64.
  { invalid := true, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
 ```
 ```lean -show
-#guard X86Float.F64.div 0#64 0#64 == 0xFFF8000000000000#64
+#guard X86Float.F64.div ⟨0⟩ ⟨0⟩ == ⟨0xFFF8000000000000⟩
 #guard AArch64Float.F64.div 0#64 0#64 == 0x7FF8000000000000#64
-#guard X86Float.F64.divWith .nearestEven 0#64 0#64 ==
-  (0xFFF8000000000000#64, { invalid := true })
+#guard X86Float.F64.divWith .nearestEven ⟨0⟩ ⟨0⟩ ==
+  (⟨0xFFF8000000000000⟩, { invalid := true })
 #guard AArch64Float.F64.divWith .default 0#64 0#64 ==
   (0x7FF8000000000000#64, { invalid := true })
 ```
 
 *Casting a NaN to `int`.* Under Annex F, x86 `cvttsd2si` returns the
-"integer indefinite" value `INT_MIN`. A64 `fcvtzs` saturates a NaN to 0.
-Both raise invalid.
+"integer indefinite" value `INT_MIN`, here an {name}`Int32`. A64 `fcvtzs`
+saturates a NaN to 0, here a `BitVec 32`. Both raise invalid.
 
 ```lean (name := out2)
-#eval X86Float.C.Double.toInt32AnnexF 0x7FF8000000000000#64
+#eval X86Float.C.Double.toInt32AnnexF ⟨0x7FF8000000000000⟩
 #eval AArch64Float.C.Double.toInt32AnnexF 0x7FF8000000000000#64
 ```
 ```leanOutput out2
-(0x80000000#32,
+(-2147483648,
  { invalid := true, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
 ```
 ```leanOutput out2
@@ -127,8 +129,8 @@ Both raise invalid.
  { invalid := true, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
 ```
 ```lean -show
-#guard X86Float.C.Double.toInt32AnnexF 0x7FF8000000000000#64 ==
-  (0x80000000#32, { invalid := true })
+#guard X86Float.C.Double.toInt32AnnexF ⟨0x7FF8000000000000⟩ ==
+  (Int32.minValue, { invalid := true })
 #guard AArch64Float.C.Double.toInt32AnnexF 0x7FF8000000000000#64 ==
   (0#32, { invalid := true })
 ```
@@ -143,12 +145,12 @@ result bits would coincide, and only the flags would differ. On x86,
 
 ```lean (name := out3)
 #eval X86Float.F64.fmaWith .nearestEven
-  0#64 0x7FF0000000000000#64 0x7FF8000000000001#64
+  ⟨0⟩ ⟨0x7FF0000000000000⟩ ⟨0x7FF8000000000001⟩
 #eval AArch64Float.F64.maddWith .default
   0#64 0x7FF0000000000000#64 0x7FF8000000000001#64
 ```
 ```leanOutput out3
-(0x7ff8000000000001#64,
+(IEEEFloat.F64.ofBits 0x7ff8000000000001#64,
  { invalid := false, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
 ```
 ```leanOutput out3
@@ -157,8 +159,8 @@ result bits would coincide, and only the flags would differ. On x86,
 ```
 ```lean -show
 #guard X86Float.F64.fmaWith .nearestEven
-  0#64 0x7FF0000000000000#64 0x7FF8000000000001#64 ==
-    (0x7FF8000000000001#64, {})
+  ⟨0⟩ ⟨0x7FF0000000000000⟩ ⟨0x7FF8000000000001⟩ ==
+    (⟨0x7FF8000000000001⟩, {})
 #guard AArch64Float.F64.maddWith .default
   0#64 0x7FF0000000000000#64 0x7FF8000000000001#64 ==
     (0x7FF8000000000000#64, { invalid := true })
@@ -172,11 +174,11 @@ rounding, so it raises underflow as well. This is the hardware check quoted
 in §2 and §18 of `docs/SPEC.md`.
 
 ```lean (name := out4)
-#eval X86Float.F64.toF32With .nearestEven 0x380FFFFFF8000000#64
+#eval X86Float.F64.toF32With .nearestEven ⟨0x380FFFFFF8000000⟩
 #eval AArch64Float.F64.toF32With .default 0x380FFFFFF8000000#64
 ```
 ```leanOutput out4
-(0x00800000#32,
+(IEEEFloat.F32.ofBits 0x00800000#32,
  { invalid := false, denormal := false, divByZero := false, overflow := false, underflow := false, precision := true })
 ```
 ```leanOutput out4
@@ -184,8 +186,8 @@ in §2 and §18 of `docs/SPEC.md`.
  { invalid := false, denormal := false, divByZero := false, overflow := false, underflow := true, precision := true })
 ```
 ```lean -show
-#guard X86Float.F64.toF32With .nearestEven 0x380FFFFFF8000000#64 ==
-  (0x00800000#32, { precision := true })
+#guard X86Float.F64.toF32With .nearestEven ⟨0x380FFFFFF8000000⟩ ==
+  (⟨0x00800000⟩, { precision := true })
 #guard AArch64Float.F64.toF32With .default 0x380FFFFFF8000000#64 ==
   (0x00800000#32, { underflow := true, precision := true })
 ```
@@ -257,12 +259,12 @@ Lean functions, so `decide +kernel` can evaluate them. Here is
 same bits:
 
 ```lean
-example : X86Float.F64.add 0x3FB999999999999A#64 0x3FC999999999999A#64 =
-    0x3FD3333333333334#64 := by
+example : X86Float.F64.add ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩ =
+    ⟨0x3FD3333333333334⟩ := by
   decide +kernel
 
 example : AArch64Float.F64.add 0x3FB999999999999A#64 0x3FC999999999999A#64 =
-    X86Float.F64.add 0x3FB999999999999A#64 0x3FC999999999999A#64 := by
+    (X86Float.F64.add ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩).toBits := by
   decide +kernel
 ```
 
@@ -288,8 +290,8 @@ X86Float.C.Double.x86_permitted (a b c : T) :
         BinPermitted BinOp.div a b (F64.div a b) ∧
           UnPermitted UnOp.sqrt a (F64.sqrt a) ∧
             C.Double.FmaPermitted a b c (F64.fma a b c) ∧
-              UnPermitted UnOp.neg a (F64.neg a) ∧
-                UnPermitted UnOp.fabs a (F64.abs a) ∧ ToFloatPermitted a (F64.toF32 a)
+              UnPermitted UnOp.neg a (IEEEFloat.F64.neg a) ∧
+                UnPermitted UnOp.fabs a (IEEEFloat.F64.abs a) ∧ ToFloatPermitted a (F64.toF32 a)
 ```
 
 {name}`AArch64Float.C.Double.a64_permitted` is the same theorem for A64,
@@ -361,8 +363,8 @@ defined. There, `fcvtzs` also doesn't raise invalid:
 #check @AArch64Float.Consumer.Double.toInt32AnnexF_of_toInt32?
 ```
 ```leanOutput out7
-@X86Float.F64.cvtt32_of_toInt32? : ∀ {a : BitVec 64} {n : Int32},
-  X86Float.F64.toInt32? a = some n → X86Float.F64.cvtt32 a = n.toBitVec
+@X86Float.F64.cvtt32_of_toInt32? : ∀ {a : IEEEFloat.F64} {n : Int32},
+  X86Float.F64.toInt32? a = some n → X86Float.F64.cvtt32 a = n
 ```
 ```leanOutput out7
 @AArch64Float.Consumer.Double.toInt32AnnexF_of_toInt32? : ∀ {a : AArch64Float.C.Double.T} {i : Int32},
@@ -379,8 +381,8 @@ the specification, and {name}`AArch64Float.F64.cmpPred_eq_spec` does the
 same for A64.
 
 ```lean (name := outCmp)
-#eval X86Float.F64.cmpPred .lt 0x7FF8000000000000#64 0#64
-#eval X86Float.F64.cmpPred .ult 0x7FF8000000000000#64 0#64
+#eval X86Float.F64.cmpPred .lt ⟨0x7FF8000000000000⟩ ⟨0⟩
+#eval X86Float.F64.cmpPred .ult ⟨0x7FF8000000000000⟩ ⟨0⟩
 ```
 ```leanOutput outCmp
 false
@@ -389,8 +391,8 @@ false
 true
 ```
 ```lean -show
-#guard X86Float.F64.cmpPred .lt 0x7FF8000000000000#64 0#64 == false
-#guard X86Float.F64.cmpPred .ult 0x7FF8000000000000#64 0#64 == true
+#guard X86Float.F64.cmpPred .lt ⟨0x7FF8000000000000⟩ ⟨0⟩ == false
+#guard X86Float.F64.cmpPred .ult ⟨0x7FF8000000000000⟩ ⟨0⟩ == true
 #guard AArch64Float.F64.cmpPred .ult 0x7FF8000000000000#64 0#64 == true
 ```
 
@@ -428,23 +430,23 @@ conversion. It prints shortest round-tripping decimal and exact hex.
 #eval X86Float.F64.ofCLiteral? "0x1.999999999999ap-4"
 #eval X86Float.F32.ofCLiteral? "0.1f"
 #eval X86Float.F64.ofCLiteral? "1e400"
-#eval IEEEFloat.Literal.toShortestDecimal .binary64 0x3FD3333333333334#64
+#eval toString (IEEEFloat.F64.ofBits 0x3FD3333333333334#64)
 #eval IEEEFloat.Literal.toHexString .binary64 0x3FD3333333333334#64
 ```
 ```leanOutput out8
-Except.ok (0x3fb999999999999a#64,
+Except.ok (IEEEFloat.F64.ofBits 0x3fb999999999999a#64,
  { invalid := false, denormal := false, divByZero := false, overflow := false, underflow := false, precision := true })
 ```
 ```leanOutput out8
-Except.ok (0x3fb999999999999a#64,
+Except.ok (IEEEFloat.F64.ofBits 0x3fb999999999999a#64,
  { invalid := false, denormal := false, divByZero := false, overflow := false, underflow := false, precision := false })
 ```
 ```leanOutput out8
-Except.ok (0x3dcccccd#32,
+Except.ok (IEEEFloat.F32.ofBits 0x3dcccccd#32,
  { invalid := false, denormal := false, divByZero := false, overflow := false, underflow := false, precision := true })
 ```
 ```leanOutput out8
-Except.ok (0x7ff0000000000000#64,
+Except.ok (IEEEFloat.F64.ofBits 0x7ff0000000000000#64,
  { invalid := false, denormal := false, divByZero := false, overflow := true, underflow := false, precision := true })
 ```
 ```leanOutput out8
@@ -455,15 +457,14 @@ Except.ok (0x7ff0000000000000#64,
 ```
 ```lean -show
 #guard (X86Float.F64.ofCLiteral? "0.1").toOption ==
-  some (0x3FB999999999999A#64, { precision := true })
+  some (⟨0x3FB999999999999A⟩, { precision := true })
 #guard (X86Float.F64.ofCLiteral? "0x1.999999999999ap-4").toOption ==
-  some (0x3FB999999999999A#64, {})
+  some (⟨0x3FB999999999999A⟩, {})
 #guard (X86Float.F32.ofCLiteral? "0.1f").toOption ==
-  some (0x3DCCCCCD#32, { precision := true })
+  some (⟨0x3DCCCCCD⟩, { precision := true })
 #guard (X86Float.F64.ofCLiteral? "1e400").toOption ==
-  some (0x7FF0000000000000#64, { overflow := true, precision := true })
-#guard IEEEFloat.Literal.toShortestDecimal .binary64
-  0x3FD3333333333334#64 == "3.0000000000000004e-1"
+  some (⟨0x7FF0000000000000⟩, { overflow := true, precision := true })
+#guard toString (IEEEFloat.F64.ofBits 0x3FD3333333333334#64) == "3.0000000000000004e-1"
 #guard IEEEFloat.Literal.toHexString .binary64
   0x3FD3333333333334#64 == "0x1.3333333333334p-2"
 ```
@@ -506,7 +507,7 @@ open IEEEFloat X86Float.F64 in
 example (a b : Float) :
     (a + b).toBits.toBitVec =
       Core.canon (f := .binary64)
-        (add a.toBits.toBitVec b.toBits.toBitVec) :=
+        (add ⟨a.toBits⟩ ⟨b.toBits⟩).toBits :=
   float_add a b
 ```
 
@@ -516,9 +517,9 @@ canonicalisation.
 
 ```lean (name := outCore2)
 #eval (0.0 / 0.0 : Float).toBits.toBitVec.toHex
-#eval (X86Float.F64.div 0#64 0#64).toHex
+#eval (X86Float.F64.div ⟨0⟩ ⟨0⟩).toBits.toHex
 open IEEEFloat in
-#eval (Core.canon (f := .binary64) (X86Float.F64.div 0#64 0#64)).toHex
+#eval (Core.canon (f := .binary64) (X86Float.F64.div ⟨0⟩ ⟨0⟩).toBits).toHex
 ```
 ```leanOutput outCore2
 "7ff8000000000000"
@@ -531,8 +532,8 @@ open IEEEFloat in
 ```
 ```lean -show
 #guard (0.0 / 0.0 : Float).toBits.toBitVec == 0x7FF8000000000000#64
-#guard X86Float.F64.div 0#64 0#64 == 0xFFF8000000000000#64
-#guard IEEEFloat.Core.canon (f := .binary64) (X86Float.F64.div 0#64 0#64) ==
+#guard X86Float.F64.div ⟨0⟩ ⟨0⟩ == ⟨0xFFF8000000000000⟩
+#guard IEEEFloat.Core.canon (f := .binary64) (X86Float.F64.div ⟨0⟩ ⟨0⟩).toBits ==
   0x7FF8000000000000#64
 ```
 
@@ -568,14 +569,16 @@ from the theorems about core's `Float` in the previous section. On the EPYC, x86
 {name X86Float.F32.add}`F32.add` went from about $`8.0 \cdot 10^{6}` to
 $`21.7 \cdot 10^{6}` calls per second. On the Graviton4, A64
 {name AArch64Float.F32.add}`F32.add` went from about $`7.1 \cdot 10^{6}` to
-$`23.9 \cdot 10^{6}`. Binary64 depends on the sign. A
-{name}`BitVec` is a {name}`Nat`, and a pattern at or above $`2^{63}`, such
-as a negative double, is a big number on the heap. The native code reads
-those operands without allocating. A negative result still has to be
-allocated as a big number. On the EPYC, x86
-{name X86Float.F64.add}`F64.add` takes about 8 ns on positive operands and
-86 ns on negative ones, and {name X86Float.F64.mul}`F64.mul` 8 and 10 ns,
-since the product of two negative numbers is positive. The conversions gain the most. A64
+$`23.9 \cdot 10^{6}`. On x86 the operands are {name}`IEEEFloat.F64` values,
+whose `UInt64` field the native code reads directly, so the sign doesn't
+matter: on the EPYC, x86 {name X86Float.F64.add}`F64.add` takes about 5 ns
+on positive and on negative operands. On A64 a double is a {name}`BitVec`,
+which is a {name}`Nat`, and a pattern at or above $`2^{63}`, such as a
+negative double, is a big number on the heap. The native code reads those
+operands without allocating, but a negative result still has to be
+allocated as a big number, so on the Graviton4 A64
+{name AArch64Float.F64.add}`F64.add` takes about 5 ns on positive operands
+and 116 ns on negative ones. The conversions gain the most. A64
 {name AArch64Float.F64.cvtzs32}`F64.cvtzs32` went from about
 $`0.6 \cdot 10^{6}` to $`6.6 \cdot 10^{6}` calls per second on the Graviton4.
 The flag-returning `…With` and `…Env` operations never use the host FPU.

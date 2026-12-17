@@ -43,6 +43,9 @@ structure SeqOp where
 def bv64 (x : UInt64) : BitVec 64 := BitVec.ofNat 64 x.toNat
 def bv32 (x : UInt64) : BitVec 32 := BitVec.ofNat 32 x.toNat
 
+def o64 (r : F64 × Flags) : Expect := outBV (r.1.toBits, r.2)
+def o32 (r : F32 × Flags) : Expect := outBV (r.1.toBits, r.2)
+
 def resOnly (r : Nat) : Expect := { result := some r.toUInt64, flags := none }
 
 /-- Hardware MXCSR flag bits as `Flags`. -/
@@ -57,60 +60,60 @@ def mmContract32 (a b : UInt64) (mx : UInt32) : Bool :=
 
 def seqOps : List SeqOp := [
   { name := "seq_u64tosd", src := .i64, dst := .f64
-    seq := fun rm a _ => outBV (u64ToF64With rm (bv64 a))
-    spec := fun rm a _ => some (outBV (F64.ofUInt64With rm (bv64 a))) },
+    seq := fun rm a _ => o64 (u64ToF64With rm a)
+    spec := fun rm a _ => some (o64 (F64.ofUInt64With rm a)) },
   { name := "seq_u64toss", src := .i64, dst := .f32
-    seq := fun rm a _ => outBV (u64ToF32With rm (bv64 a))
-    spec := fun rm a _ => some (outBV (F32.ofUInt64With rm (bv64 a))) },
+    seq := fun rm a _ => o32 (u64ToF32With rm a)
+    spec := fun rm a _ => some (o32 (F32.ofUInt64With rm a)) },
   { name := "seq_u32tosd", src := .i32, dst := .f64
-    seq := fun rm a _ => outBV (u32ToF64With rm (bv32 a))
-    spec := fun rm a _ => some (outBV (F64.ofUInt32With rm (bv32 a))) },
+    seq := fun rm a _ => o64 (u32ToF64With rm a.toUInt32)
+    spec := fun rm a _ => some (o64 (F64.ofUInt32With rm a.toUInt32)) },
   { name := "seq_u32toss", src := .i32, dst := .f32
-    seq := fun rm a _ => outBV (u32ToF32With rm (bv32 a))
-    spec := fun rm a _ => some (outBV (F32.ofUInt32With rm (bv32 a))) },
+    seq := fun rm a _ => o32 (u32ToF32With rm a.toUInt32)
+    spec := fun rm a _ => some (o32 (F32.ofUInt32With rm a.toUInt32)) },
   { name := "seq_sd2u64", src := .f64, dst := .i64
-    seq := fun rm a _ => outBV (f64ToU64With rm (bv64 a))
-    spec := fun _ a _ => (F64.toUInt64? (bv64 a)).map (resOnly ·.toNat) },
+    seq := fun rm a _ => (let r := f64ToU64With rm (v64 a); outBV (r.1.toBitVec, r.2))
+    spec := fun _ a _ => (F64.toUInt64? (v64 a)).map (resOnly ·.toNat) },
   { name := "seq_ss2u64", src := .f32, dst := .i64
-    seq := fun rm a _ => outBV (f32ToU64With rm (bv32 a))
-    spec := fun _ a _ => (F32.toUInt64? (bv32 a)).map (resOnly ·.toNat) },
+    seq := fun rm a _ => (let r := f32ToU64With rm (v32 a); outBV (r.1.toBitVec, r.2))
+    spec := fun _ a _ => (F32.toUInt64? (v32 a)).map (resOnly ·.toNat) },
   { name := "seq_ss2si32viasd", src := .f32, dst := .i32
-    seq := fun _ a _ => outBV (f32ToI32ViaF64 (bv32 a))
+    seq := fun _ a _ => (let r := f32ToI32ViaF64 (v32 a); outBV (r.1.toBitVec, r.2))
     spec := fun _ a _ =>
-      let r := F32.cvtt32With (bv32 a)
-      some (outBV (r.1, r.2 ||| { denormal := F32.isSubnormal (bv32 a) })) },
+      let r := F32.cvtt32With (v32 a)
+      some (outBV (r.1.toBitVec, r.2 ||| { denormal := (v32 a).isSubnormal })) },
   { name := "seq_ss2si64viasd", src := .f32, dst := .i64
-    seq := fun _ a _ => outBV (f32ToI64ViaF64 (bv32 a))
+    seq := fun _ a _ => (let r := f32ToI64ViaF64 (v32 a); outBV (r.1.toBitVec, r.2))
     spec := fun _ a _ =>
-      let r := F32.cvtt64With (bv32 a)
-      some (outBV (r.1, r.2 ||| { denormal := F32.isSubnormal (bv32 a) })) },
+      let r := F32.cvtt64With (v32 a)
+      some (outBV (r.1.toBitVec, r.2 ||| { denormal := (v32 a).isSubnormal })) },
   { name := "seq_fabssd", src := .f64, dst := .f64
-    seq := fun _ a _ => outBV (fabsF64 (bv64 a), {})
-    spec := fun _ a _ => some (resOnly (F64.abs (bv64 a)).toNat) },
+    seq := fun _ a _ => outBV ((fabsF64 (v64 a)).toBits, {})
+    spec := fun _ a _ => some (resOnly (v64 a).abs.bits.toNat) },
   { name := "seq_fnegsd", src := .f64, dst := .f64
-    seq := fun _ a _ => outBV (fnegF64 (bv64 a), {})
-    spec := fun _ a _ => some (resOnly (F64.neg (bv64 a)).toNat) },
+    seq := fun _ a _ => outBV ((fnegF64 (v64 a)).toBits, {})
+    spec := fun _ a _ => some (resOnly (v64 a).neg.bits.toNat) },
   { name := "seq_fabsss", src := .f32, dst := .f32
-    seq := fun _ a _ => outBV (fabsF32 (bv32 a), {})
-    spec := fun _ a _ => some (resOnly (F32.abs (bv32 a)).toNat) },
+    seq := fun _ a _ => outBV ((fabsF32 (v32 a)).toBits, {})
+    spec := fun _ a _ => some (resOnly (v32 a).abs.bits.toNat) },
   { name := "seq_fnegss", src := .f32, dst := .f32
-    seq := fun _ a _ => outBV (fnegF32 (bv32 a), {})
-    spec := fun _ a _ => some (resOnly (F32.neg (bv32 a)).toNat) },
+    seq := fun _ a _ => outBV ((fnegF32 (v32 a)).toBits, {})
+    spec := fun _ a _ => some (resOnly (v32 a).neg.bits.toNat) },
   { name := "seq_fminsd", src := .f64, dst := .f64, binary := true
-    seq := fun _ a b => outBV (fminF64 (bv64 a) (bv64 b), fminSeqFlags B64 (bv64 a) (bv64 b))
-    spec := fun _ a b => some (resOnly (C.Double.fmin (bv64 a) (bv64 b)).toNat)
+    seq := fun _ a b => outBV ((fminF64 (v64 a) (v64 b)).toBits, fminSeqFlags B64 (bv64 a) (bv64 b))
+    spec := fun _ a b => some (resOnly (C.Double.fmin (v64 a) (v64 b)).bits.toNat)
     contract := mmContract64 },
   { name := "seq_fmaxsd", src := .f64, dst := .f64, binary := true
-    seq := fun _ a b => outBV (fmaxF64 (bv64 a) (bv64 b), fmaxSeqFlags B64 (bv64 a) (bv64 b))
-    spec := fun _ a b => some (resOnly (C.Double.fmax (bv64 a) (bv64 b)).toNat)
+    seq := fun _ a b => outBV ((fmaxF64 (v64 a) (v64 b)).toBits, fmaxSeqFlags B64 (bv64 a) (bv64 b))
+    spec := fun _ a b => some (resOnly (C.Double.fmax (v64 a) (v64 b)).bits.toNat)
     contract := mmContract64 },
   { name := "seq_fminss", src := .f32, dst := .f32, binary := true
-    seq := fun _ a b => outBV (fminF32 (bv32 a) (bv32 b), fminSeqFlags B32 (bv32 a) (bv32 b))
-    spec := fun _ a b => some (resOnly (C.Single.fmin (bv32 a) (bv32 b)).toNat)
+    seq := fun _ a b => outBV ((fminF32 (v32 a) (v32 b)).toBits, fminSeqFlags B32 (bv32 a) (bv32 b))
+    spec := fun _ a b => some (resOnly (C.Single.fmin (v32 a) (v32 b)).bits.toNat)
     contract := mmContract32 },
   { name := "seq_fmaxss", src := .f32, dst := .f32, binary := true
-    seq := fun _ a b => outBV (fmaxF32 (bv32 a) (bv32 b), fmaxSeqFlags B32 (bv32 a) (bv32 b))
-    spec := fun _ a b => some (resOnly (C.Single.fmax (bv32 a) (bv32 b)).toNat)
+    seq := fun _ a b => outBV ((fmaxF32 (v32 a) (v32 b)).toBits, fmaxSeqFlags B32 (bv32 a) (bv32 b))
+    spec := fun _ a b => some (resOnly (C.Single.fmax (v32 a) (v32 b)).bits.toNat)
     contract := mmContract32 }]
 
 /-- Does an outcome (`ok` only: every environment here is masked) match? -/
@@ -168,10 +171,10 @@ the top bit set included, which `hwdiff` cannot reach with the signed
 `cvtsi2sd`. -/
 def nativeSeq (name : String) (a : UInt64) : Option Nat :=
   match name with
-  | "seq_u64tosd" => some (F64.ofUInt64 (bv64 a)).toNat
-  | "seq_u64toss" => some (F32.ofUInt64 (bv64 a)).toNat
-  | "seq_u32tosd" => some (F64.ofUInt32 (bv32 a)).toNat
-  | "seq_u32toss" => some (F32.ofUInt32 (bv32 a)).toNat
+  | "seq_u64tosd" => some (F64.ofUInt64 a).bits.toNat
+  | "seq_u64toss" => some (F32.ofUInt64 a).bits.toNat
+  | "seq_u32tosd" => some (F64.ofUInt32 a.toUInt32).bits.toNat
+  | "seq_u32toss" => some (F32.ofUInt32 a.toUInt32).bits.toNat
   | _ => none
 
 def runSeqDiff (driver : System.FilePath) (n : Nat) (seed : UInt64) (maxReport : Nat := 10)

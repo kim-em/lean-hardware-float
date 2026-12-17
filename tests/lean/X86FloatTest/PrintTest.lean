@@ -173,9 +173,9 @@ structure Fmt where
   readC : String → Option Nat
 
 def F64f : Fmt := ⟨Format.binary64, 'd', 64, false,
-  fun s => match F64.ofSignedLiteral? s with | .ok (b, _) => some b.toNat | .error _ => none⟩
+  fun s => match F64.ofSignedLiteral? s with | .ok (b, _) => some b.toBits.toNat | .error _ => none⟩
 def F32f : Fmt := ⟨Format.binary32, 'f', 32, true,
-  fun s => match F32.ofSignedLiteral? s with | .ok (b, _) => some b.toNat | .error _ => none⟩
+  fun s => match F32.ofSignedLiteral? s with | .ok (b, _) => some b.toBits.toNat | .error _ => none⟩
 
 def Fmt.bits (F : Fmt) (n : Nat) : Bits F.f := BitVec.ofNat F.f.width n
 
