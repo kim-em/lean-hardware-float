@@ -14,23 +14,15 @@ relaxedAutoImplicit = false
 # operations over an architecture `Policy`, literals, theory.
 [[lean_lib]]
 name = "IEEEFloat"
-# `IEEEFloat.Core.LeanFloatSInt` is not a module (core's signed integer
-# conversions of `Float` are not exposed to modules), so the root cannot
-# import it; it is built as a second root.
-globs = ["IEEEFloat", "IEEEFloat.Core.LeanFloatSInt"]
 
 # The x86-64 layer (SSE/SSE2, FMA3, MXCSR).  `import X86Float` also imports
 # the `IEEEFloat` modules it is built on; their names stay `IEEEFloat.*`.
 [[lean_lib]]
 name = "X86Float"
-# `X86Float.LeanFloatSInt` is not a module either (see `IEEEFloat` above).
-globs = ["X86Float", "X86Float.LeanFloatSInt"]
 
 # The AArch64 layer (A64 scalar floating point, FPCR and FPSR).
 [[lean_lib]]
 name = "AArch64Float"
-# `AArch64Float.LeanFloatSInt` is not a module either (see `IEEEFloat` above).
-globs = ["AArch64Float", "AArch64Float.LeanFloatSInt"]
 
 # Test support code (harnesses, oracles, fault injection).  Never imported
 # by the library.
@@ -103,7 +95,7 @@ name = "printtest"
 root = "X86FloatTest.PrintTestMain"
 srcDir = "tests/lean"
 
-# Per-call time of literal conversion and printing against PLAN.md's 1 ms
+# Per-call time of literal conversion and printing against the 1 ms
 # limit and the stored baseline tests/lit-bench-baseline.txt.
 [[lean_exe]]
 name = "litbench"
@@ -124,7 +116,7 @@ root = "X86FloatTest.HalfMain"
 srcDir = "tests/lean"
 
 # x87 hardware differential testing against tests/hw/x87 (the x87 driver):
-# the milestone 20a loads, stores and integer conversions, and the
+# the loads, stores and integer conversions, and the
 # exhaustive fld m32fp and fild m32int sweeps (`x87hwdiff sweep`).
 [[lean_exe]]
 name = "x87hwdiff"
@@ -161,14 +153,14 @@ root = "X86FloatTest.F128DiffMain"
 srcDir = "tests/lean"
 
 # x87 arithmetic and comparison differential testing against tests/hw/x87
-# (arith.S, milestone 20c): every encoded form, the comparisons, the x87
+# (arith.S): every encoded form, the comparisons, the x87
 # consumer sequences, and glibc's fmal and sqrtl as black-box oracles.
 [[lean_exe]]
 name = "x87arithdiff"
 root = "X86FloatTest.X87ArithDiffMain"
 srcDir = "tests/lean"
 
-# The milestone 20d observation reports (tests/hw/x87/observations) against
+# The observation reports (tests/hw/x87/observations) against
 # the specification of the full control word: every committed case.
 [[lean_exe]]
 name = "x87obs"
@@ -176,7 +168,7 @@ root = "X86FloatTest.X87ObsMain"
 srcDir = "tests/lean"
 
 # x87 differential testing under the full control word against
-# tests/hw/x87 (exec.S, milestone 20d): every precision control, rounding
+# tests/hw/x87 (exec.S): every precision control, rounding
 # control and exception-mask setting, unmasked exceptions observed through
 # SIGFPE, against the `exec…` functions of X86Float/X87/Exec.lean.
 [[lean_exe]]

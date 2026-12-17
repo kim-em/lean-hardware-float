@@ -12,20 +12,15 @@ public import IEEEFloat.Literal.Parse
 # Correctness of the C11 floating-constant parser
 
 `parseCFloat` accepts exactly the strings described by the declarative
-grammar `IEEEFloat.Grammar.FloatingConstant` (with suffix none/`f`/`F`), and
-returns exactly the attributes the grammar assigns; an `l`/`L` suffix on a
-valid constant, and nothing else, gives `ParseError.longDouble`.
-`parseCFloatL` and `parseSignedL`, for the long double entry points, accept
-every suffix.
+grammar `IEEEFloat.Grammar.FloatingConstant`, with every suffix, and returns
+exactly the attributes the grammar assigns (`parseCFloat_ok_iff`); it fails
+only with a syntax error (`parseCFloat_error`).  `parseSigned` adds an
+optional sign (`parseSigned_ok_iff`).
 -/
 
 namespace IEEEFloat
 
 open Grammar
-
-namespace Grammar
-
-end Grammar
 
 namespace Parse
 
@@ -214,29 +209,13 @@ theorem suffixOpt_cases {sf : List Char} {sfx : Suffix} (h : SuffixOpt sf sfx) :
   | _ :: _ :: _, sfx, h => cases sfx <;> simp [SuffixOpt] at h
 
 theorem scanSuffix_ok (r : List Char) (ty : CType) :
-    scanSuffix r = .ok ty ↔ SuffixOpt r ty.toSuffix ∧ ty ≠ .longDouble := by
+    scanSuffix r = .ok ty ↔ SuffixOpt r ty.toSuffix := by
   match r with
   | [] => cases ty <;> simp [scanSuffix, SuffixOpt, CType.toSuffix]
   | [c] =>
     cases ty <;> simp only [scanSuffix, SuffixOpt, CType.toSuffix] <;> split <;> (try split) <;>
-      simp_all
-  | _ :: _ :: _ => cases ty <;> simp [scanSuffix, SuffixOpt]
-
-theorem scanSuffixL_ok (r : List Char) (ty : CType) :
-    scanSuffixL r = .ok ty ↔ SuffixOpt r ty.toSuffix := by
-  match r with
-  | [] => cases ty <;> simp [scanSuffixL, SuffixOpt, CType.toSuffix]
-  | [c] =>
-    cases ty <;> simp only [scanSuffixL, SuffixOpt, CType.toSuffix] <;> split <;> (try split) <;>
       simp_all <;> grind
-  | _ :: _ :: _ => cases ty <;> simp [scanSuffixL, SuffixOpt]
-
-theorem scanSuffix_long (r : List Char) :
-    scanSuffix r = .error .longDouble ↔ SuffixOpt r .long := by
-  match r with
-  | [] => simp [scanSuffix, SuffixOpt]
-  | [c] => simp only [scanSuffix, SuffixOpt]; split <;> (try split) <;> grind
-  | _ :: _ :: _ => simp [scanSuffix, SuffixOpt]
+  | _ :: _ :: _ => cases ty <;> simp [scanSuffix, SuffixOpt]
 
 /-! ### Soundness -/
 
@@ -488,9 +467,8 @@ theorem noSignHead_of_floatingConstant {s : List Char} {k : Kind} {m : Nat} {e :
   | hexFrac hpre _ _ _ => rcases hpre with rfl | rfl <;> simp [NoSignHead]
   | hexInt hpre _ _ _ => rcases hpre with rfl | rfl <;> simp [NoSignHead]
 
-theorem chars_ok_iff (cs : List Char) (l : Literal) :
-    chars cs = .ok l ↔
-      FloatingConstant cs l.kind l.mant l.exp l.type.toSuffix ∧ l.type ≠ .longDouble := by
+theorem chars_ok_iff (cs : List Char) (l : CLiteral) :
+    chars cs = .ok l ↔ FloatingConstant cs l.kind l.mant l.exp l.type.toSuffix := by
   constructor
   · intro h
     unfold chars at h
@@ -501,56 +479,17 @@ theorem chars_ok_iff (cs : List Char) (l : Literal) :
       | error err => simp [hs, Except.map] at h
       | ok ty =>
         simp [hs, Except.map] at h; subst h
-        obtain ⟨hsf, hty⟩ := (scanSuffix_ok r ty).1 hs
-        exact ⟨core_sound hc hsf, hty⟩
-  · rintro ⟨h, hty⟩
+        exact core_sound hc ((scanSuffix_ok r ty).1 hs)
+  · intro h
     obtain ⟨r, hc, hsf⟩ := core_complete h
     unfold chars
     rw [hc]
-    simp [(scanSuffix_ok r l.type).2 ⟨hsf, hty⟩, Except.map]
-
-theorem charsL_ok_iff (cs : List Char) (l : Literal) :
-    charsL cs = .ok l ↔ FloatingConstant cs l.kind l.mant l.exp l.type.toSuffix := by
-  constructor
-  · intro h
-    unfold charsL at h
-    split at h
-    · simp at h
-    · rename_i k m e r hc
-      cases hs : scanSuffixL r with
-      | error err => simp [hs, Except.map] at h
-      | ok ty =>
-        simp [hs, Except.map] at h; subst h
-        exact core_sound hc ((scanSuffixL_ok r ty).1 hs)
-  · intro h
-    obtain ⟨r, hc, hsf⟩ := core_complete h
-    unfold charsL
-    rw [hc]
-    simp [(scanSuffixL_ok r l.type).2 hsf, Except.map]
-
-theorem chars_longDouble_iff (cs : List Char) :
-    chars cs = .error .longDouble ↔ ∃ k m e, FloatingConstant cs k m e .long := by
-  constructor
-  · intro h
-    unfold chars at h
-    split at h
-    · simp at h
-    · rename_i k m e r hc
-      cases hs : scanSuffix r with
-      | error err =>
-        simp [hs, Except.map] at h; subst h
-        exact ⟨k, m, e, core_sound hc ((scanSuffix_long r).1 hs)⟩
-      | ok ty => simp [hs, Except.map] at h
-  · rintro ⟨k, m, e, h⟩
-    obtain ⟨r, hc, hsf⟩ := core_complete h
-    unfold chars
-    rw [hc]
-    simp [(scanSuffix_long r).2 hsf, Except.map]
+    simp [(scanSuffix_ok r l.type).2 hsf, Except.map]
 
 end Parse
 
-/-- `parseCFloat` accepts exactly the C11 floating constants with suffix
-none/`f`/`F`, and returns exactly the attributes of the grammar.
+/-- `parseCFloat` accepts exactly the C11 floating constants, with any
+suffix, and returns exactly the attributes of the grammar.
 
 Since the grammar carries the attributes, this also pins down the value:
 for a fractional constant `ip . fp` with exponent `x`, `l.mant` is
@@ -558,34 +497,17 @@ for a fractional constant `ip . fp` with exponent `x`, `l.mant` is
 see `Grammar.numeral_append`) and `l.exp` is `x - |fp|` (decimal) or
 `x - 4·|fp|` (hex), so `l.value` is the exact rational value of the
 constant. -/
-theorem parseCFloat_ok_iff (s : String) (l : Literal) :
+theorem parseCFloat_ok_iff (s : String) (l : CLiteral) :
     parseCFloat s = .ok l ↔
-      Grammar.FloatingConstant s.toList l.kind l.mant l.exp l.type.toSuffix ∧
-        l.type ≠ .longDouble :=
+      Grammar.FloatingConstant s.toList l.kind l.mant l.exp l.type.toSuffix :=
   Parse.chars_ok_iff s.toList l
 
-/-- `parseCFloatL` accepts exactly the C11 floating constants, with any
-suffix (`l`/`L` included), and returns exactly the attributes of the
-grammar. -/
-theorem parseCFloatL_ok_iff (s : String) (l : Literal) :
-    parseCFloatL s = .ok l ↔
-      Grammar.FloatingConstant s.toList l.kind l.mant l.exp l.type.toSuffix :=
-  Parse.charsL_ok_iff s.toList l
-
-/-- `parseCFloat` reports `longDouble` exactly for valid floating constants
-with an `l`/`L` suffix. -/
-theorem parseCFloat_longDouble_iff (s : String) :
-    parseCFloat s = .error .longDouble ↔
-      ∃ k m e, Grammar.FloatingConstant s.toList k m e .long :=
-  Parse.chars_longDouble_iff s.toList
-
-/-- `parseCFloat` fails only with `longDouble` or a syntax error (never
-`wrongType`). -/
+/-- `parseCFloat` fails only with a syntax error. -/
 theorem parseCFloat_error (s : String) (err : ParseError) (h : parseCFloat s = .error err) :
-    err = .longDouble ∨ ∃ msg, err = .syntax msg := by
+    ∃ msg, err = .syntax msg := by
   unfold parseCFloat Parse.chars at h
   split at h
-  · simp at h; exact Or.inr ⟨_, h.symm⟩
+  · simp at h; exact ⟨_, h.symm⟩
   · rename_i r _
     cases hs : Parse.scanSuffix r with
     | ok _ => simp [hs, Except.map] at h
@@ -597,18 +519,16 @@ theorem parseCFloat_error (s : String) (err : ParseError) (h : parseCFloat s = .
       · split at hs
         · simp at hs
         · split at hs
-          · simp at hs; exact Or.inl hs.symm
-          · simp at hs; exact Or.inr ⟨_, hs.symm⟩
-      · simp at hs; exact Or.inr ⟨_, hs.symm⟩
+          · simp at hs
+          · simp at hs; exact ⟨_, hs.symm⟩
+      · simp at hs; exact ⟨_, hs.symm⟩
 
 /-- `parseSigned` accepts exactly an optional sign `+`/`-` followed by a C11
-floating constant (suffix none/`f`/`F`); `neg` records whether the sign was
-`-`. -/
-theorem parseSigned_ok_iff (s : String) (neg : Bool) (l : Literal) :
+floating constant (any suffix); `neg` records whether the sign was `-`. -/
+theorem parseSigned_ok_iff (s : String) (neg : Bool) (l : CLiteral) :
     parseSigned s = .ok (neg, l) ↔
       ∃ sg r, s.toList = sg ++ r ∧ Grammar.SignOpt sg neg ∧
-        Grammar.FloatingConstant r l.kind l.mant l.exp l.type.toSuffix ∧
-          l.type ≠ .longDouble := by
+        Grammar.FloatingConstant r l.kind l.mant l.exp l.type.toSuffix := by
   unfold parseSigned
   constructor
   · intro h
@@ -620,29 +540,8 @@ theorem parseSigned_ok_iff (s : String) (neg : Bool) (l : Literal) :
     | ok l' =>
       simp [hc, Except.map] at h; obtain ⟨rfl, rfl⟩ := h
       exact ⟨sg, r, hsr, hsg, (Parse.chars_ok_iff r _).1 hc⟩
-  · rintro ⟨sg, r, hsr, hsg, h, hty⟩
-    rw [hsr, Parse.scanSign_complete hsg (Parse.noSignHead_of_floatingConstant h)]
-    simp [(Parse.chars_ok_iff r l).2 ⟨h, hty⟩, Except.map]
-
-/-- `parseSignedL` accepts exactly an optional sign `+`/`-` followed by a
-C11 floating constant with any suffix (`l`/`L` included). -/
-theorem parseSignedL_ok_iff (s : String) (neg : Bool) (l : Literal) :
-    parseSignedL s = .ok (neg, l) ↔
-      ∃ sg r, s.toList = sg ++ r ∧ Grammar.SignOpt sg neg ∧
-        Grammar.FloatingConstant r l.kind l.mant l.exp l.type.toSuffix := by
-  unfold parseSignedL
-  constructor
-  · intro h
-    rcases hs : Parse.scanSign s.toList with ⟨neg', r⟩
-    rw [hs] at h
-    obtain ⟨sg, hsr, hsg⟩ := Parse.scanSign_sound hs
-    cases hc : Parse.charsL r with
-    | error _ => simp [hc, Except.map] at h
-    | ok l' =>
-      simp [hc, Except.map] at h; obtain ⟨rfl, rfl⟩ := h
-      exact ⟨sg, r, hsr, hsg, (Parse.charsL_ok_iff r _).1 hc⟩
   · rintro ⟨sg, r, hsr, hsg, h⟩
     rw [hsr, Parse.scanSign_complete hsg (Parse.noSignHead_of_floatingConstant h)]
-    simp [(Parse.charsL_ok_iff r l).2 h, Except.map]
+    simp [(Parse.chars_ok_iff r l).2 h, Except.map]
 
 end IEEEFloat

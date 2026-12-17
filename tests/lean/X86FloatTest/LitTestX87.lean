@@ -22,9 +22,9 @@ oracle `tests/literals/strtold_oracle.c`, built to
   .longDouble .double`, an `f`/`F` constant `wrongType .longDouble .float`,
   and anything else a syntax error.  The class comes from the independent
   recogniser `LitTest.indep`.
-* On every `l`/`L` constant the `double` and `float` entry points
-  (`ofCLiteral`, `F64.ofCLiteral?`, `F32.ofCLiteral?`) still give
-  `ParseError.longDouble`.
+* On every `l`/`L` constant the `double` and `float` entry points give
+  `ParseError.longDouble` (`ofCLiteral`) or `wrongType` (`F64.ofCLiteral?`,
+  `F32.ofCLiteral?`).
 * `X87.ofSignedLiteral?` with a leading sign, against `strtold` on the
   signed text in nearest-even.
 * The specification against the public entry point: `roundBits Format.x87`
@@ -205,9 +205,9 @@ def runCases (r0 : Report) (cases : Array Case) (fault : FaultKind := .none)
     if ic == .long then
       -- the `double` and `float` entry points are unchanged on `l`/`L` constants
       if !exEq (ofCLiteral c.s) (.error .longDouble) ||
-          !exEq (F64.ofCLiteral? c.s) (.error .longDouble) ||
-          !exEq (F32.ofCLiteral? c.s) (.error .longDouble) then
-        r ← r.fail s!"[{c.tag}] {repr c.s}: a double or float entry point does not give ParseError.longDouble"
+          !exEq (F64.ofCLiteral? c.s) (.error (.wrongType .double .longDouble)) ||
+          !exEq (F32.ofCLiteral? c.s) (.error (.wrongType .float .longDouble)) then
+        r ← r.fail s!"[{c.tag}] {repr c.s}: a double or float entry point does not reject the long double constant"
       let near := X87.ofCLiteralWith? .nearestEven c.s
       if !exEq (X87.ofCLiteral? c.s) near || !exEq (X87.ofSignedLiteral? c.s) near then
         r ← r.fail s!"[{c.tag}] {repr c.s}: X87.ofCLiteral? or X87.ofSignedLiteral? differs from ofCLiteralWith? .nearestEven"
@@ -451,9 +451,9 @@ def runSigned (r0 : Report) (fault : FaultKind := .none) : IO Report := do
       pend := pend.push ⟨"l-signed", s, 'n', strip s, fb, ff⟩
     | .error e => r ← r.fail s!"[l-signed] X87.ofSignedLiteral? {repr s}: {repr e}"
     -- the `double` and `float` signed entry points are unchanged
-    if !exEq (F64.ofSignedLiteral? s) (.error .longDouble) ||
-        !exEq (F32.ofSignedLiteral? s) (.error .longDouble) then
-      r ← r.fail s!"[l-signed] F64/F32.ofSignedLiteral? {repr s} is not ParseError.longDouble"
+    if !exEq (F64.ofSignedLiteral? s) (.error (.wrongType .double .longDouble)) ||
+        !exEq (F32.ofSignedLiteral? s) (.error (.wrongType .float .longDouble)) then
+      r ← r.fail s!"[l-signed] F64/F32.ofSignedLiteral? {repr s} is not wrongType"
   for (s, c) in signedRejects do
     r := r.check "l-signed-reject"
     let res := X87.ofSignedLiteral? s
@@ -469,8 +469,9 @@ def runSigned (r0 : Report) (fault : FaultKind := .none) : IO Report := do
     if !exEq (X87.ofCLiteral? s) (.error want) then
       r ← r.fail s!"[l-typed] X87.ofCLiteral? {repr s}: {showRes (X87.ofCLiteral? s)}, expected {repr want}"
   for s in ["1.0l", "1.0L"] do
-    if !exEq (F64.ofCLiteral? s) (.error .longDouble) || !exEq (F32.ofCLiteral? s) (.error .longDouble) then
-      r ← r.fail s!"[l-typed] F64/F32.ofCLiteral? {repr s} is not ParseError.longDouble"
+    if !exEq (F64.ofCLiteral? s) (.error (.wrongType .double .longDouble)) ||
+        !exEq (F32.ofCLiteral? s) (.error (.wrongType .float .longDouble)) then
+      r ← r.fail s!"[l-typed] F64/F32.ofCLiteral? {repr s} is not wrongType"
   flush r pend
 
 /-! ## Specification against the public entry point -/

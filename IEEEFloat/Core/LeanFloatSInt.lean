@@ -2,20 +2,26 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import IEEEFloat.Core.LeanFloatInt
-import IEEEFloat.Core.LeanFloatSize
+module
+
+public import IEEEFloat.Core.LeanFloatInt
+public import IEEEFloat.Core.LeanFloatSize
+import all Init.Data.SInt.Float
+import all Init.Data.SInt.Float32
+
+public section
 
 /-!
 # Core's signed integer conversions of `Float` and `Float32`
 
 Core defines `Float.toInt8`, …, `Float.toInt64`, `Int8.toFloat`, … and their
-`Float32` forms through its model, but in `Init.Data.SInt.Float` and
-`Init.Data.SInt.Float32`, whose definitions are not exposed to the module
-system.  A module cannot unfold them, so the bridge states them for the model
-(`IEEEFloat.Core.model64_toInt32` and so on, on `a.toModel.toInt32`) and this
-file, which is not a module and so sees the definitions, restates them for
-`Float` and `Float32` themselves, `ISize` (at `System.Platform.numBits`)
-included.  Every proof is the model theorem.
+`Float32` forms through its model, in `Init.Data.SInt.Float` and
+`Init.Data.SInt.Float32`, which do not expose their definitions.  The bridge
+states them for the model (`IEEEFloat.Core.model64_toInt32` and so on, on
+`a.toModel.toInt32`); this module, which imports those definitions
+(`import all`), restates them for `Float` and `Float32` themselves, `ISize`
+(at `System.Platform.numBits`) included.  Every proof is the model
+theorem.
 -/
 
 namespace IEEEFloat

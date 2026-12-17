@@ -12,8 +12,8 @@ open IEEEFloat
 # The C view under a narrow import
 
 A downstream `module` that imports only `X86Float.C` (not `X86Float`) can
-use the C view and the equation lemmas of the core C functions it is built
-on.
+use the C view, the comparison predicates and `long double` (`C.LongDouble`),
+and the equation lemmas of the core C functions they are built on.
 -/
 
 open IEEEFloat X86Float
@@ -26,3 +26,7 @@ example {f : Format} (a : Bits f) (h : a.isNaN = false) : IEEEFloat.C.fmin a a =
   simp [h]
 
 example (a b : C.Double.T) : C.Double.fmin a b = IEEEFloat.C.fmin (f := Format.binary64) a b := rfl
+
+example (p : CmpPred) (a b : C.Double.T) : C.Double.cmpPred p a b = F64.cmpPred p a b := rfl
+example (p : CmpPred) (a b : C.Single.T) : Bool := C.Single.cmpPred p a b
+example (a b : C.LongDouble.T) : C.LongDouble.T := C.LongDouble.add a b

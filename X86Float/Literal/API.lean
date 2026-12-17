@@ -14,7 +14,7 @@ public import IEEEFloat.Literal.RoundNat
 public import IEEEFloat.Theory.RoundBasic
 public import X86Float.Ref.Correct
 public import IEEEFloat.Literal.RoundNatCorrect
-public import X86Float.Literal.Bounded
+public import IEEEFloat.Literal.Clinger
 public import X86Float.API
 
 open IEEEFloat
@@ -43,7 +43,7 @@ the rounding, plus a sticky digit, are ever read into a big integer
 (`LitConv.decDigits`, `LitConv.hexDigits`; see
 `IEEEFloat/Literal/Bounded.lean`).  The final rounding is the Clinger fast
 path where it applies, otherwise the exact quotient
-(`X86Float/Literal/Clinger.lean`).
+(`IEEEFloat/Literal/Clinger.lean`).
 -/
 
 namespace X86Float

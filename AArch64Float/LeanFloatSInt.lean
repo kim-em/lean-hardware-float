@@ -2,16 +2,22 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
-import AArch64Float.LeanFloat
-import IEEEFloat.Core.LeanFloatSInt
+module
+
+public import AArch64Float.LeanFloat
+public import IEEEFloat.Core.LeanFloatSInt
+import all Init.Data.SInt.Float
+import all Init.Data.SInt.Float32
 
 open IEEEFloat
+
+public section
 
 /-!
 # Core's signed integer conversions of `Float` and `Float32` against A64
 
-Not a module, for the reason given in `IEEEFloat.Core.LeanFloatSInt`: core's
-`Float.toInt32`, `Int32.toFloat` and the like are not exposed to modules.
+Core's `Float.toInt32`, `Int32.toFloat` and the like do not expose their
+definitions (see `IEEEFloat.Core.LeanFloatSInt`); this module imports them.
 Core's saturating `Float.toInt32` and `Float.toInt64` are `fcvtzs` on every
 input, and `Int32.toFloat` and `Int64.toFloat` are `scvtf`, in the default
 environment.

@@ -27,7 +27,7 @@ outside every format's range, through `X86FloatTest.ModuleRuntimeCore` (a
 call must return infinity or zero with the right flags in under
 `litLimitNs`.  The unbounded specification builds `10^|e|` (about 9 ms for
 `1e1000000`, and it grows faster than linearly), the bounded path a few
-microseconds.  The `@[csimp]` routing of `ofDecimal` and `Literal.toBits`
+microseconds.  The `@[csimp]` routing of `ofDecimal` and `CLiteral.toBits`
 through the Clinger fast path is checked by `X86FloatTest/LiteralCsimpCheck.lean`.
 -/
 
@@ -121,19 +121,19 @@ def checkLiterals : IO (Nat × Nat) := do
     (0x7FF0000000000000#64, { overflow := true, precision := true })
   let zero : Bits Format.binary64 × Flags :=
     (0#64, { underflow := true, precision := true })
-  let dec (e : Int) : IEEEFloat.Literal := ⟨.decimal, 1, e, .double⟩
-  let hex (e : Int) : IEEEFloat.Literal := ⟨.hex, 1, e, .double⟩
+  let dec (e : Int) : IEEEFloat.CLiteral := ⟨.decimal, 1, e, .double⟩
+  let hex (e : Int) : IEEEFloat.CLiteral := ⟨.hex, 1, e, .double⟩
   let cases : List (String × (Nat → Bits Format.binary64 × Flags) × (Bits Format.binary64 × Flags)) := [
-    ("core Literal.toBits 1e10000000", fun salt => ModuleRuntimeCore.toBits64 (dec (10000000 * salt)), inf),
-    ("core Literal.toBits 1e-10000000", fun salt => ModuleRuntimeCore.toBits64 (dec (-10000000 * salt)), zero),
-    ("core Literal.toBits 0x1p100000000", fun salt => ModuleRuntimeCore.toBits64 (hex (100000000 * salt)), inf),
-    ("core Literal.toBits 0x1p-100000000", fun salt => ModuleRuntimeCore.toBits64 (hex (-100000000 * salt)), zero),
+    ("core CLiteral.toBits 1e10000000", fun salt => ModuleRuntimeCore.toBits64 (dec (10000000 * salt)), inf),
+    ("core CLiteral.toBits 1e-10000000", fun salt => ModuleRuntimeCore.toBits64 (dec (-10000000 * salt)), zero),
+    ("core CLiteral.toBits 0x1p100000000", fun salt => ModuleRuntimeCore.toBits64 (hex (100000000 * salt)), inf),
+    ("core CLiteral.toBits 0x1p-100000000", fun salt => ModuleRuntimeCore.toBits64 (hex (-100000000 * salt)), zero),
     ("core ofDecimal 1e10000000", fun salt => ModuleRuntimeCore.ofDecimal64 1 (10000000 * salt), inf),
     ("core ofDecimal 1e-10000000", fun salt => ModuleRuntimeCore.ofDecimal64 1 (-10000000 * salt), zero),
     ("core ofHex 0x1p100000000", fun salt => ModuleRuntimeCore.ofHex64 1 (100000000 * salt), inf),
-    ("X86Float Literal.toBits 1e10000000", fun salt => ModuleRuntime.toBits64 (dec (10000000 * salt)), inf),
-    ("X86Float Literal.toBits 1e-10000000", fun salt => ModuleRuntime.toBits64 (dec (-10000000 * salt)), zero),
-    ("X86Float Literal.toBits 0x1p100000000", fun salt => ModuleRuntime.toBits64 (hex (100000000 * salt)), inf),
+    ("X86Float CLiteral.toBits 1e10000000", fun salt => ModuleRuntime.toBits64 (dec (10000000 * salt)), inf),
+    ("X86Float CLiteral.toBits 1e-10000000", fun salt => ModuleRuntime.toBits64 (dec (-10000000 * salt)), zero),
+    ("X86Float CLiteral.toBits 0x1p100000000", fun salt => ModuleRuntime.toBits64 (hex (100000000 * salt)), inf),
     ("X86Float ofDecimal 1e10000000", fun salt => ModuleRuntime.ofDecimal64 1 (10000000 * salt), inf),
     ("X86Float ofDecimal 1e-10000000", fun salt => ModuleRuntime.ofDecimal64 1 (-10000000 * salt), zero)]
   let mut checked := 0

@@ -411,8 +411,13 @@ Notes:
   independent recogniser in the test code, plus a hand-written list of
   rejected inputs and the known class of every generated grammar-valid
   string.  Signed constants (`ofSignedLiteral?`) are compared against
-  `strtod`/`strtof` on the signed string.  A missing or failing oracle is
-  an infrastructure error (exit 3).
+  `strtod`/`strtof` on the signed string.  The AArch64 parsers
+  (`AArch64Float.F64/F32.ofCLiteralWith?`, `ofSignedLiteral?`) are checked
+  against ours on every accepted string and mode (`a64Expected`): the same
+  bits and flags, except that underflow is also raised for an inexact
+  result of magnitude `2^emin` whose exact value is below it (tininess
+  before rounding).  A missing or failing oracle is an infrastructure
+  error (exit 3).
   *Flags:* glibc (2.34 and later, checked on 2.34) computes the correctly
   rounded result in the current rounding mode and raises overflow,
   underflow and inexact as IEEE 754 specifies for x86, with tininess
@@ -917,7 +922,7 @@ Notes:
   inputs, then random strings, in the four modes.  Acceptance and the
   `wrongType`/`syntax` class come from the independent recogniser, as for
   `strtod`; on every `l`/`L` constant the `double`/`float` entry points must
-  still give `ParseError.longDouble`.  Signed constants
+  give `ParseError.wrongType` (`ofCLiteral`: `ParseError.longDouble`).  Signed constants
   (`X87.ofSignedLiteral?`) are compared on the signed text in nearest-even.
   Flags: glibc 2.34 `strtold` raises overflow, underflow (tininess after
   rounding) and inexact as IEEE 754 specifies; no disagreement on any of

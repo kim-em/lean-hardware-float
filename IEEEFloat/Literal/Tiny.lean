@@ -15,7 +15,7 @@ public import IEEEFloat.Theory.Representable
 /-!
 # Literals with tininess detected before rounding
 
-`Literal.toBits` rounds with `roundBits`, which detects tininess after
+`CLiteral.toBits` rounds with `roundBits`, which detects tininess after
 rounding.  A format whose library detects tininess before rounding (binary128
 on AArch64, `AArch64Float.F128`) needs `roundBitsWith .beforeRounding`
 instead.  The two differ only in the underflow flag (`roundBitsWith_eq`), and
@@ -105,12 +105,12 @@ theorem ten_zpow_toNat {s : Int} (h : 0 ≤ s) : ((10 ^ s.toNat : Nat) : Rat) = 
   conv => rhs; rw [this]
   rw [Rat.zpow_natCast]; push_cast; rfl
 
-theorem DLit.tinyBeforeExact_eq (f : Format) (l : DLit) (hv : l.toLiteral.value ≠ 0) :
-    DLit.tinyBeforeExact f l = isTinyBefore f l.toLiteral.value := by
+theorem DLit.tinyBeforeExact_eq (f : Format) (l : DLit) (hv : l.toCLiteral.value ≠ 0) :
+    DLit.tinyBeforeExact f l = isTinyBefore f l.toCLiteral.value := by
   obtain ⟨k, ds, e, ty⟩ := l
   unfold DLit.tinyBeforeExact
   rw [Parse.numeralFast_eq]
-  simp only [DLit.toLiteral, Literal.value] at hv ⊢
+  simp only [DLit.toCLiteral, CLiteral.value] at hv ⊢
   have hm : numeral k.base ds ≠ 0 := by
     intro h0; apply hv; cases k <;> simp [h0]
   simp only [hm, ite_false]
@@ -204,8 +204,8 @@ theorem numeral_ne_zero_iff (b : Nat) (hb : 0 < b) (l : List Char) :
   rw [Ne, numeral_eq_zero_iff b hb l]
   simp
 
-theorem DLit.tinyBefore_eq (f : Format) (l : DLit) (hv : l.toLiteral.value ≠ 0) :
-    DLit.tinyBefore f l = isTinyBefore f l.toLiteral.value := by
+theorem DLit.tinyBefore_eq (f : Format) (l : DLit) (hv : l.toCLiteral.value ≠ 0) :
+    DLit.tinyBefore f l = isTinyBefore f l.toCLiteral.value := by
   unfold DLit.tinyBefore
   dsimp only
   split
@@ -216,7 +216,7 @@ theorem DLit.tinyBefore_eq (f : Format) (l : DLit) (hv : l.toLiteral.value ≠ 0
   have hdig : ∀ c ∈ l.digits, digitValue c < l.kind.base := fun c hc => by
     simpa using List.all_eq_true.mp hall c hc
   obtain ⟨k, ds, e, ty⟩ := l
-  simp only [DLit.toLiteral, Literal.value] at hv hdig ⊢
+  simp only [DLit.toCLiteral, CLiteral.value] at hv hdig ⊢
   simp only [Parse.numeralFast_eq]
   generalize hm : numeral k.base ds = m at hv
   have hm0 : m ≠ 0 := by intro h0; apply hv; cases k <;> simp [h0]
@@ -358,15 +358,15 @@ def DLit.toBitsBefore (f : Format) (rm : RoundingMode) (l : DLit) : Bits f × Fl
 /-- **The bounded conversion with tininess before rounding** is
 `roundBitsWith .beforeRounding` of the exact value. -/
 theorem DLit.toBitsBefore_eq (f : Format) (rm : RoundingMode) (l : DLit) :
-    DLit.toBitsBefore f rm l = roundBitsWith .beforeRounding f rm l.toLiteral.value := by
+    DLit.toBitsBefore f rm l = roundBitsWith .beforeRounding f rm l.toCLiteral.value := by
   unfold DLit.toBitsBefore
   dsimp only
   rw [IEEEFloat.DLit.toBits_eq, roundBitsWith_eq]
-  have hb : l.toLiteral.toBits f rm = roundBits f rm l.toLiteral.value := by
-    unfold Literal.toBits Literal.value; cases l.toLiteral.kind <;> rfl
+  have hb : l.toCLiteral.toBits f rm = roundBits f rm l.toCLiteral.value := by
+    unfold CLiteral.toBits CLiteral.value; cases l.toCLiteral.kind <;> rfl
   rw [hb]
   have htb := DLit.tinyBefore_eq f l
-  generalize hq : l.toLiteral.value = q at htb
+  generalize hq : l.toCLiteral.value = q at htb
   by_cases h0 : q = 0
   · subst h0
     simp [roundBits_def, round, roundWith]

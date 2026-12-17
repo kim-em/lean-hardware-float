@@ -3,9 +3,6 @@ import X86FloatTest.AuditCore
 import IEEEFloat
 import X86Float
 import AArch64Float
-import IEEEFloat.Core.LeanFloatSInt
-import X86Float.LeanFloatSInt
-import AArch64Float.LeanFloatSInt
 
 open IEEEFloat
 
@@ -21,8 +18,8 @@ For every declaration in a module of the three libraries (`IEEEFloat.*`,
   `@[implemented_by]` (except the compiler-generated `T.ctorIdx._impl`
   that Lean core attaches to every inductive's `T.ctorIdx`);
 * no declaration outside the core-float bridge modules (`IEEEFloat.Core.*`,
-  `X86Float.LeanFloat`, `AArch64Float.LeanFloat` and the non-module
-  `X86Float.LeanFloatSInt`, `AArch64Float.LeanFloatSInt`) transitively refers,
+  `X86Float.LeanFloat`, `AArch64Float.LeanFloat`, `X86Float.LeanFloatSInt`
+  and `AArch64Float.LeanFloatSInt`) transitively refers,
   other than through a native entry point (below), to
   host floating point (`Float`, `Float32`, their operations or their
   models `Float.Model`, `Float32.Model`), or to a definition of a bridge
@@ -60,10 +57,7 @@ unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let env ← importModules #[{ module := `IEEEFloat }, { module := `X86Float },
-    { module := `AArch64Float },
-    -- the non-module glue, which the umbrella modules cannot import
-    { module := `IEEEFloat.Core.LeanFloatSInt }, { module := `X86Float.LeanFloatSInt },
-    { module := `AArch64Float.LeanFloatSInt }] {} (loadExts := true)
+    { module := `AArch64Float }] {} (loadExts := true)
   let mut bad := 0
   let mut nThms := 0
   let mut nDefs := 0

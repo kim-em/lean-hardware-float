@@ -4,7 +4,8 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.C
+public import X86Float.C.Basic
+public import X86Float.Fast.C
 -- the C view's `@[csimp]` hooks, so that a module importing only this one
 -- compiles `ofInt128`/`ofUInt128` to integer code
 public import X86Float.Fast.C

@@ -12,12 +12,14 @@ public import IEEEFloat.Literal.Grammar
 # Parser for C11 floating constants
 
 `parseCFloat s` accepts exactly the C11 floating constants
-(`IEEEFloat.Grammar.FloatingConstant`) with no suffix or an `f`/`F` suffix,
-and returns the exact significand digits and exponent.  It never rounds.
-An `l`/`L` suffix on an otherwise valid constant gives the distinct error
-`ParseError.longDouble`.  There is no leading sign (C applies unary minus
-separately; see `parseSigned`), the whole input must be consumed, and only
-ASCII characters are recognised (no locale).
+(`IEEEFloat.Grammar.FloatingConstant`), with any suffix (none, `f`/`F` or
+`l`/`L`), and returns the exact significand digits, the exponent and the C
+type the suffix selects.  It never rounds.  There is no leading sign (C
+applies unary minus separately; see `parseSigned`), the whole input must be
+consumed, and only ASCII characters are recognised (no locale).  The typed
+entry points (`X86Float.F64.ofCLiteral?`, `X86Float.X87.ofCLiteral?`,
+`AArch64Float.F128.ofCLiteral?` and their siblings) check the type and
+report any other with `ParseError.wrongType`.
 -/
 
 namespace IEEEFloat
@@ -30,8 +32,7 @@ inductive CType where
   | double
   /-- `f`/`F` suffix. -/
   | float
-  /-- `l`/`L` suffix: only the long double parsers (`parseCFloatL`,
-  `parseSignedL`) return it; `parseCFloat` reports `ParseError.longDouble`. -/
+  /-- `l`/`L` suffix. -/
   | longDouble
 deriving DecidableEq, Repr, Inhabited
 
@@ -43,7 +44,7 @@ def CType.toSuffix : CType → Suffix
 
 /-- A parsed floating constant: the value is `mant · 10^exp` (decimal) or
 `mant · 2^exp` (hex), exactly. -/
-structure Literal where
+structure CLiteral where
   kind : Kind
   mant : Nat
   exp : Int
@@ -51,7 +52,7 @@ structure Literal where
 deriving DecidableEq, Repr, Inhabited
 
 /-- The exact value of a literal. -/
-def Literal.value (l : Literal) : Rat :=
+def CLiteral.value (l : CLiteral) : Rat :=
   match l.kind with
   | .decimal => (l.mant : Rat) * (10 : Rat) ^ l.exp
   | .hex => (l.mant : Rat) * (2 : Rat) ^ l.exp
@@ -60,12 +61,11 @@ def Literal.value (l : Literal) : Rat :=
 inductive ParseError where
   /-- Not a C11 floating constant. -/
   | syntax (msg : String)
-  /-- A valid floating constant with an `l`/`L` suffix, given to a parser for
-  `double` and `float` (the long double entry points are
-  `X86Float.X87.ofCLiteral?` and its siblings, on `parseCFloatL`). -/
+  /-- A valid `long double` constant (`l`/`L` suffix) given to
+  `X86Float.ofCLiteral`, whose result `CValue` is a `double` or a `float`. -/
   | longDouble
-  /-- A typed entry point (`F64.ofCLiteral?`, `F32.ofCLiteral?`) was given a
-  constant of the other type. -/
+  /-- A typed entry point (`F64.ofCLiteral?`, `X87.ofCLiteral?`, …) was given
+  a constant of another type. -/
   | wrongType (expected got : CType)
 deriving DecidableEq, Repr, Inhabited
 
@@ -178,17 +178,9 @@ def scanExp (letters : List Char) : List Char → Option (Int × List Char)
     else none
   | [] => none
 
-/-- The suffix, which must be the whole rest of the input. -/
+/-- The suffix, which must be the whole rest of the input: none, `f`/`F` or
+`l`/`L`. -/
 def scanSuffix : List Char → Except ParseError CType
-  | [] => .ok .double
-  | [c] =>
-    if c = 'f' ∨ c = 'F' then .ok .float
-    else if c = 'l' ∨ c = 'L' then .error .longDouble
-    else .error (.syntax "unexpected characters after the constant")
-  | _ :: _ :: _ => .error (.syntax "unexpected characters after the constant")
-
-/-- The suffix for the long double parsers: none, `f`/`F` or `l`/`L`. -/
-def scanSuffixL : List Char → Except ParseError CType
   | [] => .ok .double
   | [c] =>
     if c = 'f' ∨ c = 'F' then .ok .float
@@ -228,35 +220,20 @@ def core (cs : List Char) : Except String (Kind × Nat × Int × List Char) :=
   if isHexPrefix cs then hex (cs.drop 2) else decimal cs
 
 /-- A floating constant, as a list of characters. -/
-def chars (cs : List Char) : Except ParseError Literal :=
+def chars (cs : List Char) : Except ParseError CLiteral :=
   match core cs with
   | .error msg => .error (.syntax msg)
   | .ok (k, m, e, r) => (scanSuffix r).map fun ty => ⟨k, m, e, ty⟩
 
-/-- A floating constant with any suffix (none, `f`/`F`, `l`/`L`). -/
-def charsL (cs : List Char) : Except ParseError Literal :=
-  match core cs with
-  | .error msg => .error (.syntax msg)
-  | .ok (k, m, e, r) => (scanSuffixL r).map fun ty => ⟨k, m, e, ty⟩
-
 end Parse
 
 /-- Parse a C11 floating constant (no sign; whole input). -/
-def parseCFloat (s : String) : Except ParseError Literal := Parse.chars s.toList
+def parseCFloat (s : String) : Except ParseError CLiteral := Parse.chars s.toList
 
 /-- Parse an optionally signed floating constant: an optional `+` or `-`
 followed by a C11 floating constant.  Returns whether it was negated. -/
-def parseSigned (s : String) : Except ParseError (Bool × Literal) :=
+def parseSigned (s : String) : Except ParseError (Bool × CLiteral) :=
   match Parse.scanSign s.toList with
   | (neg, r) => (Parse.chars r).map (neg, ·)
-
-/-- Parse a C11 floating constant with any suffix, `l`/`L` included (no
-sign; whole input).  For the long double entry points. -/
-def parseCFloatL (s : String) : Except ParseError Literal := Parse.charsL s.toList
-
-/-- `parseSigned` with any suffix, `l`/`L` included. -/
-def parseSignedL (s : String) : Except ParseError (Bool × Literal) :=
-  match Parse.scanSign s.toList with
-  | (neg, r) => (Parse.charsL r).map (neg, ·)
 
 end IEEEFloat

@@ -33,7 +33,7 @@ their NaNs with `encode`), or one of the generic C definitions
 the only declarations under those prefixes that may be reached are the
 integer helpers named in `integerDecls`: the binary128 parsers' and
 printers' fast implementations (named in the `F128` namespace),
-`IEEEFloat.Spec.neg`, `IEEEFloat.Ref.log2` and `Ref.scale`.  The literal and
+`IEEEFloat.Spec.neg`, `IEEEFloat.Ref.log2`, `Ref.scale` and `Ref.roundDiv`.  The literal and
 printing entries (`textEntries`) are walked under the policy of
 `LiteralCsimpCheck.lean`: `Value` and `encode` are integer code there, `Rat`
 and the rational rounding are not.  A call of the degenerate-format workers
@@ -187,12 +187,13 @@ def views : List View :=
 /-- Integer code under the rational prefixes, walked like any other
 declaration (each must be reached): the binary128 parsers' and printers'
 fast implementations and their parts, `IEEEFloat.Spec.neg` (the sign flip
-of a negative literal, a bit operation), and `IEEEFloat.Ref.log2` and
-`Ref.scale` (`⌊log₂ (n/d)⌋` and the shift of a quotient, on naturals, used by
-the literal rounding). -/
+of a negative literal, a bit operation), and `IEEEFloat.Ref.log2`,
+`Ref.scale` and `Ref.roundDiv` (`⌊log₂ (n/d)⌋`, the shift of a quotient and
+the rounded quotient, on naturals, used by the literal rounding). -/
 def integerDecls : List Name :=
   ["ofCLiteralWithImpl?", "ofSignedLiteralImpl?", "toShortestDecimalImpl", "toDecCharsFast",
-   "toHexChars", "lSuffixChars"].map f128 ++ [`IEEEFloat.Spec.neg, `IEEEFloat.Ref.log2, `IEEEFloat.Ref.scale]
+   "toHexChars", "lSuffixChars"].map f128 ++ [`IEEEFloat.Spec.neg, `IEEEFloat.Ref.log2, `IEEEFloat.Ref.scale,
+     `IEEEFloat.Ref.roundDiv]
 
 /-- The entries that are integer code as defined, walked as integer code. -/
 def unhookedDecls : List Name := f128TextUnhooked.map f128

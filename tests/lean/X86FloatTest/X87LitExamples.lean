@@ -7,7 +7,7 @@ import X86Float
 /-!
 # x87 `long double` literal examples
 
-Known answers for the x87 literal entry points (milestone 20b), checked on
+Known answers for the x87 literal entry points, checked on
 the compiled code (`lake test` block `x87-literals`).  Each expected value
 is derived from IEEE 754-2019 and the x87 format (15-bit exponent with bias
 16383, 64-bit significand with an explicit integer bit, smallest normal
@@ -39,7 +39,8 @@ significand.
 * `-0.0L` through `X87.ofSignedLiteral?`: the sign bit alone, no flags.
 * `1.0` and `1.0f` through `X87.ofCLiteral?`: `wrongType .longDouble
   .double` and `.float`; `1.0L` through `F64.ofCLiteral?` and
-  `F32.ofCLiteral?`: `ParseError.longDouble`.
+  `F32.ofCLiteral?`: `wrongType .double .longDouble` and `.float`; through
+  `ofCLiteral`: `ParseError.longDouble`.
 -/
 namespace X86FloatTest
 namespace X87LitExamples
@@ -105,8 +106,8 @@ def examples : List Ex := [
   exErr "1.0 to X87.ofCLiteral?" (X87.ofCLiteral? "1.0") (.wrongType .longDouble .double),
   exErr "1.0f to X87.ofCLiteral?" (X87.ofCLiteral? "1.0f") (.wrongType .longDouble .float),
   exErr "-1.0 to X87.ofSignedLiteral?" (X87.ofSignedLiteral? "-1.0") (.wrongType .longDouble .double),
-  exErr "1.0L to F64.ofCLiteral?" (F64.ofCLiteral? "1.0L") .longDouble,
-  exErr "1.0L to F32.ofCLiteral?" (F32.ofCLiteral? "1.0L") .longDouble,
+  exErr "1.0L to F64.ofCLiteral?" (F64.ofCLiteral? "1.0L") (.wrongType .double .longDouble),
+  exErr "1.0L to F32.ofCLiteral?" (F32.ofCLiteral? "1.0L") (.wrongType .float .longDouble),
   exErr "1.0LL to X87.ofCLiteral?" (X87.ofCLiteral? "1.0LL") (.syntax ""),
   ⟨"1.0L to ofCLiteral", reprStr (match ofCLiteral "1.0L" with | .error e => some e | .ok _ => none),
     reprStr (some ParseError.longDouble)⟩]

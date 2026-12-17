@@ -30,30 +30,24 @@ open IEEEFloat
 
 The format-generic part of the bridge between the printers and the public
 C parsers (`X86Float/Literal/Bridge.lean` states it for `F64` and `F32`,
+`X86Float/X87/Print.lean` for the x87 format and
 `AArch64Float/F128/Print.lean` for binary128): the signed parser
 `signedLiteral f ty` for any format and C type, its grammar characterisation,
-the round trips of the shortest decimal and hex strings, and the minimality
-and closeness of the shortest decimal string over accepted strings.  Moved
-here from `X86Float/Literal/Bridge.lean` in milestone 21; `X86Float.Literal`
-re-exports every name.
+the round trips of the shortest decimal and hex strings, the retyping of a
+printed constant by a suffix, and the minimality and closeness of the
+shortest decimal string over accepted strings.
 -/
 
 namespace IEEEFloat.Literal.Bridge
-open IEEEFloat.Literal
-
-open Grammar RoundInterval
-
-open IEEEFloat.Literal
-
-open Grammar RoundInterval
+open IEEEFloat.Literal Grammar RoundInterval
 
 /-! ## Digit characters -/
 
-theorem digitChar_facts : ∀ d < 16,
+private theorem digitChar_facts : ∀ d < 16,
     isDigit 16 (digitChar d) = true ∧ digitValue (digitChar d) = d ∧
       (d < 10 → isDigit 10 (digitChar d) = true) := by decide
 
-theorem numeral_map_digitChar (b : Nat) (ds : List Nat) (hds : ∀ d ∈ ds, d < 16) :
+private theorem numeral_map_digitChar (b : Nat) (ds : List Nat) (hds : ∀ d ∈ ds, d < 16) :
     numeral b (ds.map digitChar) = ofDigits b ds := by
   unfold numeral ofDigits
   rw [List.foldl_map]
@@ -65,7 +59,7 @@ theorem numeral_map_digitChar (b : Nat) (ds : List Nat) (hds : ∀ d ∈ ds, d <
     rw [(digitChar_facts d (hds d (by simp))).2.1]
     exact ih (fun x hx => hds x (by simp [hx])) _
 
-theorem digitSeqOpt_map (b : Nat) (hb : b = 10 ∨ b = 16) (ds : List Nat) (hds : ∀ d ∈ ds, d < b) :
+private theorem digitSeqOpt_map (b : Nat) (hb : b = 10 ∨ b = 16) (ds : List Nat) (hds : ∀ d ∈ ds, d < b) :
     DigitSeqOpt b (ds.map digitChar) := by
   intro c hc
   obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
@@ -74,26 +68,28 @@ theorem digitSeqOpt_map (b : Nat) (hb : b = 10 ∨ b = 16) (ds : List Nat) (hds 
   · exact (digitChar_facts d (by lia)).2.2 this
   · exact (digitChar_facts d this).1
 
-theorem digitsW_lt' {b : Nat} (hb : b = 10 ∨ b = 16) (w n : Nat) : ∀ d ∈ digitsW b w n, d < b :=
+private theorem digitsW_lt' {b : Nat} (hb : b = 10 ∨ b = 16) (w n : Nat) : ∀ d ∈ digitsW b w n, d < b :=
   digitsW_lt (by lia) w n
 
-theorem natChars_digitSeq (n : Nat) : DigitSeq 10 (natChars 10 n) := by
+private theorem natChars_digitSeq (n : Nat) : DigitSeq 10 (natChars 10 n) := by
   refine ⟨?_, digitSeqOpt_map 10 (.inl rfl) _ (digitsW_lt' (.inl rfl) _ _)⟩
   unfold natChars; simpa using digitsW_ne_nil n
 
-theorem numeral_natChars (n : Nat) : numeral 10 (natChars 10 n) = n := by
+private theorem numeral_natChars (n : Nat) : numeral 10 (natChars 10 n) = n := by
   unfold natChars
   rw [numeral_map_digitChar _ _ (fun d hd => by have := digitsW_lt' (.inl rfl) _ _ d hd; lia)]
   exact ofDigits_natChars_aux (by decide) n
 
-theorem digitSeq_single {d0 : Nat} {rest : List Nat} (h : ∀ x ∈ d0 :: rest, x < 10) :
+private theorem digitSeq_single {d0 : Nat} {rest : List Nat} (h : ∀ x ∈ d0 :: rest, x < 10) :
     DigitSeq 10 [digitChar d0] :=
   ⟨by simp, digitSeqOpt_map 10 (.inl rfl) [d0] (fun x hx => h x (by simp at hx; simp [hx]))⟩
 
 /-! ## The public signed parsers, for any format -/
 
-/-- The public signed parsers `F64.ofSignedLiteral?` / `F32.ofSignedLiteral?`,
-for any format `f` and C type `ty`. -/
+/-- The public signed parsers (`X86Float.F64.ofSignedLiteral?`,
+`X86Float.X87.ofSignedLiteral?`, …) for any format `f` and C type `ty`: an
+optionally signed constant of type `ty`, rounded to nearest-even, with the
+sign applied afterwards. -/
 def signedLiteral (f : Format) (ty : CType) (s : String) : Except ParseError (Bits f × Flags) := do
   let (neg, l) ← parseSigned s
   if l.type = ty then
@@ -101,9 +97,9 @@ def signedLiteral (f : Format) (ty : CType) (s : String) : Except ParseError (Bi
     pure (if neg then Spec.neg f r.1 else r.1, r.2)
   else throw (.wrongType ty l.type)
 
-theorem toBits_eq (f : Format) (rm : RoundingMode) (l : IEEEFloat.Literal) :
+theorem toBits_eq (f : Format) (rm : RoundingMode) (l : IEEEFloat.CLiteral) :
     l.toBits f rm = roundBits f rm l.value := by
-  unfold IEEEFloat.Literal.toBits IEEEFloat.Literal.value
+  unfold IEEEFloat.CLiteral.toBits IEEEFloat.CLiteral.value
   cases l.kind <;> rfl
 
 /-- What the public signed parsers accept and return: an optionally signed
@@ -131,7 +127,7 @@ theorem signedLiteral_ok_iff (f : Format) (ty : CType) (s : String) (b : Bits f)
 
 /-! ## Signs -/
 
-theorem round_sign_of_nonneg (f : Format) {q : Rat} (hq : 0 ≤ q) :
+private theorem round_sign_of_nonneg (f : Format) {q : Rat} (hq : 0 ≤ q) :
     (round f .nearestEven q).1.sign = false := by
   by_cases h0 : q = 0
   · subst h0; simp [round, roundWith, Value.zero, Value.sign]
@@ -144,7 +140,7 @@ theorem round_sign_of_nonneg (f : Format) {q : Rat} (hq : 0 ≤ q) :
     | (unfold overflowValue; rfl)
 
 /-- A signed reading carries the sign it was given (also for zeros). -/
-theorem readSigned_sign {f : Format} (hf : f.WF) (neg : Bool) {q : Rat} (hq : 0 ≤ q) :
+private theorem readSigned_sign {f : Format} (hf : f.WF) (neg : Bool) {q : Rat} (hq : 0 ≤ q) :
     (readSigned f neg q).sign = neg := by
   have hr : (roundBits f .nearestEven q).1.sign = false := by
     rw [roundBits_fst, ← Ref.decode_sign, decode_encode (round_ne_valid hf q)]
@@ -159,14 +155,14 @@ theorem readSigned_sign {f : Format} (hf : f.WF) (neg : Bool) {q : Rat} (hq : 0 
 /-- The C type the `f` suffix flag selects. -/
 def sfxType (sfx : Bool) : CType := if sfx then .float else .double
 
-theorem suffixOpt_sfx (sfx : Bool) : SuffixOpt (if sfx then ['f'] else []) (sfxType sfx).toSuffix := by
+private theorem suffixOpt_sfx (sfx : Bool) : SuffixOpt (if sfx then ['f'] else []) (sfxType sfx).toSuffix := by
   cases sfx <;> simp [SuffixOpt, sfxType, CType.toSuffix]
 
 theorem signOpt_ite (neg : Bool) (c : Char) (hc : c = '-') :
     SignOpt (if neg then [c] else []) neg := by
   subst hc; cases neg <;> simp [SignOpt]
 
-theorem expPart_decExpChars (E : Int) : ExpPart ['e', 'E'] ('e' :: decExpChars E) E := by
+private theorem expPart_decExpChars (E : Int) : ExpPart ['e', 'E'] ('e' :: decExpChars E) E := by
   refine ⟨'e', if decide (E < 0) then ['-'] else [], natChars 10 E.natAbs, decide (E < 0), ?_, by simp,
     signOpt_ite _ _ rfl, natChars_digitSeq _, ?_⟩
   · simp [decExpChars]
@@ -208,14 +204,14 @@ theorem render_floatingConstant (d : Decimal) (sfx : Bool) :
       simp only [List.length_cons, List.length_map, Nat.add_sub_cancel] at h
       simpa [hrest, Int.add_sub_cancel] using h
 
-theorem expPart_expChars (e : Int) : ExpPart ['p', 'P'] ('p' :: expChars e) e := by
+private theorem expPart_expChars (e : Int) : ExpPart ['p', 'P'] ('p' :: expChars e) e := by
   refine ⟨'p', [if e < 0 then '-' else '+'], natChars 10 e.natAbs, decide (e < 0), ?_, by simp, ?_,
     natChars_digitSeq _, ?_⟩
   · simp [expChars]
   · by_cases h : e < 0 <;> simp [h, SignOpt]
   · rw [numeral_natChars]; by_cases h : e < 0 <;> simp [h] <;> lia
 
-theorem two_zpow_sub_four_mul (e : Int) (n : Nat) :
+private theorem two_zpow_sub_four_mul (e : Int) (n : Nat) :
     (2 : Rat) ^ (e - 4 * (n : Int)) = (2 : Rat) ^ e / ((16 ^ n : Nat) : Rat) := by
   rw [zpow_sub' (by decide), show 4 * (n : Int) = ((4 * n : Nat) : Int) by lia,
     show (2 : Rat) = ((2 : Nat) : Rat) from rfl, zpow_natCast', Nat.pow_mul]
@@ -272,8 +268,7 @@ theorem parseSigned_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool) :
     parseSigned (toShortestDecimal f b sfx) =
       .ok ((toShortestDec b).neg, ⟨.decimal, (toShortestDec b).m, (toShortestDec b).e, sfxType sfx⟩) := by
   obtain ⟨r, hr, hc⟩ := render_floatingConstant (toShortestDec b) sfx
-  refine (parseSigned_ok_iff _ _ _).2 ⟨_, r, ?_, signOpt_ite _ _ rfl, hc,
-    by unfold sfxType; split <;> simp⟩
+  refine (parseSigned_ok_iff _ _ _).2 ⟨_, r, ?_, signOpt_ite _ _ rfl, hc⟩
   unfold toShortestDecimal; rw [String.toList_ofList, hr]
 
 /-- **Round trip of the shortest decimal through the public parser**, for any
@@ -292,8 +287,8 @@ theorem parseSigned_toHexString {f : Format} (b : Bits f) (hfin : b.bexp ≠ f.m
       l.type = sfxType sfx ∧ l.value = (toHexNum b).magnitude := by
   obtain ⟨r, m, e, hr, hc, hv⟩ :=
     hexRender_floatingConstant (toHexNum b) (toHexNum_lead_lt b) (toHexNum_frac_lt b) sfx
-  refine ⟨⟨.hex, m, e, sfxType sfx⟩, (parseSigned_ok_iff _ _ _).2 ⟨_, r, ?_, signOpt_ite _ _ rfl, hc,
-    by unfold sfxType; split <;> simp⟩, rfl, rfl, hv⟩
+  refine ⟨⟨.hex, m, e, sfxType sfx⟩, (parseSigned_ok_iff _ _ _).2 ⟨_, r, ?_, signOpt_ite _ _ rfl, hc⟩,
+    rfl, rfl, hv⟩
   have hs : hexSuffixChars b sfx = if sfx then ['f'] else [] := by
     unfold hexSuffixChars; cases sfx <;> simp [hfin]
   unfold toHexString toHexChars
@@ -311,8 +306,31 @@ theorem signedLiteral_toHexString {f : Format} (hf : f.WF) (b : Bits f)
   rw [hv]; exact (readSigned_toHexNum hf b hfin).symm
 
 
-/-! ## Significant digits of strings, for any format -/
+/-! ## Retyping by a suffix -/
 
+/-- A constant with no suffix, given the suffix `c`, is a constant of the
+type `c` names, with the same kind and value. -/
+theorem floatingConstant_retype {r : List Char} {k : Kind} {m : Nat} {e : Int}
+    (h : FloatingConstant r k m e .none) {c : Char} {sfx : Suffix} (hc : SuffixOpt [c] sfx) :
+    FloatingConstant (r ++ [c]) k m e sfx := by
+  have nil : ∀ {sf : List Char}, SuffixOpt sf .none → sf = [] := by
+    intro sf hs
+    match sf with
+    | [] => rfl
+    | [_] => simp [SuffixOpt] at hs
+    | _ :: _ :: _ => simp [SuffixOpt] at hs
+  cases h with
+  | decFrac h1 h2 h3 =>
+    rw [nil h3, List.append_nil]; exact FloatingConstant.decFrac h1 h2 hc
+  | decInt h1 h2 h3 =>
+    rw [nil h3, List.append_nil]; exact FloatingConstant.decInt h1 h2 hc
+  | hexFrac h0 h1 h2 h3 =>
+    rw [nil h3, List.append_nil]; exact FloatingConstant.hexFrac h0 h1 h2 hc
+  | hexInt h0 h1 h2 h3 =>
+    rw [nil h3, List.append_nil]; exact FloatingConstant.hexInt h0 h1 h2 hc
+
+theorem suffixOpt_L : SuffixOpt ['L'] CType.longDouble.toSuffix := by
+  simp [SuffixOpt, CType.toSuffix]
 
 /-! ## Significant digits of strings -/
 
@@ -322,8 +340,8 @@ def sigDigitsNat (m : Nat) : Nat := numDigits 10 (strip10 m m 0).1
 
 /-- The optionally signed *decimal* floating constant that `s` spells, as
 `parseSigned` reads it (sign and literal); `none` if `parseSigned` rejects
-`s` or `s` is hexadecimal.  The suffix may be none or `f`/`F`. -/
-def decimalLiteral? (s : String) : Option (Bool × IEEEFloat.Literal) :=
+`s` or `s` is hexadecimal.  The suffix may be any of C's. -/
+def decimalLiteral? (s : String) : Option (Bool × IEEEFloat.CLiteral) :=
   match parseSigned s with
   | .ok (neg, l) => if l.kind = .decimal then some (neg, l) else none
   | .error _ => none
@@ -346,7 +364,7 @@ def decimalMagnitude (s : String) : Rat :=
   | some (_, l) => l.value
   | none => 0
 
-theorem strip10_fst (fuel c : Nat) (n n' : Int) : (strip10 fuel c n).1 = (strip10 fuel c n').1 := by
+private theorem strip10_fst (fuel c : Nat) (n n' : Int) : (strip10 fuel c n).1 = (strip10 fuel c n').1 := by
   induction fuel generalizing c n n' with
   | zero => rfl
   | succ fuel ih =>
@@ -366,7 +384,7 @@ theorem sigDigitsNat_of_mod {m : Nat} (hm : m = 0 ∨ m % 10 ≠ 0) : sigDigitsN
 
 /-- A decimal constant has a significand without trailing zeros of
 `sigDigits` digits denoting the same value. -/
-theorem decimalLiteral?_strip {s : String} {neg : Bool} {l : IEEEFloat.Literal}
+private theorem decimalLiteral?_strip {s : String} {neg : Bool} {l : IEEEFloat.CLiteral}
     (h : decimalLiteral? s = some (neg, l)) :
     parseSigned s = .ok (neg, l) ∧ ∃ m e, sigDigits s = numDigits 10 m ∧
       decimalMagnitude s = decimalValue m e ∧ l.value = decimalValue m e := by
@@ -378,7 +396,7 @@ theorem decimalLiteral?_strip {s : String} {neg : Bool} {l : IEEEFloat.Literal}
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       have hval : l'.value = decimalValue l'.mant l'.exp := by
-        unfold IEEEFloat.Literal.value; rw [hk]; rfl
+        unfold IEEEFloat.CLiteral.value; rw [hk]; rfl
       obtain ⟨s1, -, -⟩ := strip10_spec l'.mant l'.mant l'.exp (Nat.le_refl _)
       refine ⟨hp, (strip10 l'.mant l'.mant l'.exp).1, (strip10 l'.mant l'.mant l'.exp).2, ?_, ?_, ?_⟩
       · unfold sigDigits decimalLiteral?; simp only [hp, hk, ite_true]
@@ -460,6 +478,5 @@ theorem toShortestDecimal_closest {f : Format} (hf : f.WF) (b : Bits f)
   rw [sigDigits_toShortestDecimal hf, h1] at hk
   rw [sigDigits_toShortestDecimal hf, decimalMagnitude_toShortestDecimal, h2]
   exact toShortestDec_closest hf b hfin m e hk h3
-
 
 end IEEEFloat.Literal.Bridge

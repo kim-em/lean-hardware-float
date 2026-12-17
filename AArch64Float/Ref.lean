@@ -38,8 +38,9 @@ in compiled code it is the integer `AArch64Float.Ref.ahpHookInt`
 
 `Ref.fadd_eq_spec` … `Ref.fcvtpu_eq_spec` prove each instruction equal to
 the specification for every format and FPCR, and `Ref.EnvOps.fadd_eq` …
-the same for the trapped-exception outcomes.  `AArch64Float/Csimp.lean`
-then makes the public API (`F16`, `F32`, `F64`) run this implementation.
+the same for the trapped-exception outcomes.  The fast implementation
+(`AArch64Float/Fast/Basic.lean`), which the public API runs, falls back to
+this one for the operands and formats its kernels do not cover.
 -/
 
 namespace AArch64Float
