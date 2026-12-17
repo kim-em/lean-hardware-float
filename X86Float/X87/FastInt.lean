@@ -228,11 +228,11 @@ theorem isIntI_fin (s : Bool) (be fr : Nat) :
     BitVec w × Status :=
   if lo == 0 then (BitVec.ofNat w 0, {})
   else match toIntMag rm neg lo q with
-    | none => (Spec.intIndefinite w, { flags := { invalid := true } })
+    | none => (intIndefinite w, { flags := { invalid := true } })
     | some (t, inex, up) =>
       if t ≤ toIntLim true w neg then
         (BitVec.ofNat w (toIntPat w neg t).toNat, { flags := { precision := inex }, c1 := up })
-      else (Spec.intIndefinite w, { flags := { invalid := true } })
+      else (intIndefinite w, { flags := { invalid := true } })
 
 theorem natAbs_pm (neg : Bool) (n : Nat) : (if neg then -(n : Int) else n).natAbs = n := by
   cases neg <;> simp
@@ -342,13 +342,13 @@ theorem toIntRoundI?_of_decode {f : Format} (rm : RoundingMode) (lo hi : Int) (b
 indefinite with only the invalid flag. -/
 theorem Ref.fist_max (rm : RoundingMode) (w : Nat) (x : F80) (hu : ¬ unsupported x)
     (hmx : x.dropJ.bexp = 32767) :
-    Ref.fist rm w x = (Spec.intIndefinite w, { flags := { invalid := true } }) := by
+    Ref.fist rm w x = (intIndefinite w, { flags := { invalid := true } }) := by
   unfold Ref.fist
   rw [Ref.fistX_some rm w x _ _ (operand_some x hu), opBits_max x hmx]
   have hv := decode_dropJ x
   rw [ite_eq_left hmx] at hv
   have ht : IEEEFloat.Ref.toInt x87Policy fmt rm true w x.dropJ =
-      (Spec.intIndefinite w, { invalid := true }) := by
+      (intIndefinite w, { invalid := true }) := by
     unfold IEEEFloat.Ref.toInt
     rw [unpack1_keep x87Policy _ _ (Or.inl rfl)]
     have := toIntRoundI?_of_decode (f := fmt) rm (bif true then -(2 ^ (w - 1) : Int) else 0)
@@ -367,7 +367,7 @@ other width. -/
     let lo := loOf x
     let be := beU hi
     if (be != 0 && !jU lo) || be == 0x7FFF then
-      (Spec.intIndefinite w, { flags := { invalid := true } })
+      (intIndefinite w, { flags := { invalid := true } })
     else fistFin rm w (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
   else Ref.fist rm w x
 

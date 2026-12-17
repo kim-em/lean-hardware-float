@@ -509,7 +509,7 @@ theorem fmaW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2
       { flags := (Spec.fma x87Policy fmt rm a b c).2,
         c1 := roundedUp ((decode a).rat * (decode b).rat + (decode c).rat)
           (decode (Spec.fma x87Policy fmt rm a b c).1) (Spec.fma x87Policy fmt rm a b c).2 }) := by
-  rw [← Ref.fma_eq, ← fma_sum_val (decode a) (decode b) (decode c)]
+  rw [← Ref.fma_eq_spec, ← fma_sum_val (decode a) (decode b) (decode c)]
   unfold Ref.fma
   rw [unpack3_keep _ _ a b c (Or.inl rfl) (Or.inl rfl) (Or.inl rfl),
     propagate_none3 ha.isNaN hb.isNaN hc.isNaN]
@@ -573,7 +573,7 @@ theorem fmaW_specF (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 
         { flags := (Spec.fma x87Policy fmt rm a b c).2,
           c1 := roundedUp ((decode a).rat * (decode b).rat + (decode c).rat)
             (decode (Spec.fma x87Policy fmt rm a b c).1) (Spec.fma x87Policy fmt rm a b c).2 }) := by
-  rw [← Ref.fma_eq, ← fma_sum_val (decode a) (decode b) (decode c)]
+  rw [← Ref.fma_eq_spec, ← fma_sum_val (decode a) (decode b) (decode c)]
   unfold Ref.fma
   rw [unpack3_keep _ _ a b c (Or.inl rfl) (Or.inl rfl) (Or.inl rfl),
     propagate_none3 ha.isNaN hb.isNaN hc.isNaN]
@@ -736,7 +736,7 @@ theorem fmaOnL_eq (rm : RoundingMode) (x y z : Operand) : fmaOnL rm x y z = fmaO
   · rfl
   rcases z with _ | ⟨c, dc⟩
   · rfl
-  simp only [Ref.fma_eq]
+  simp only [Ref.fma_eq_spec]
   congr 2
   exact c1Fma_eq _ _ _ _ _
 

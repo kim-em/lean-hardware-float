@@ -22,7 +22,7 @@ public import IEEEFloat.Theory.PolicyIndependence
   rules, with no NaN operand, a NaN result is exactly the policy's default
   NaN `P.nan.defaultNaN f` (`Spec.add_eq_defaultNaN` and the rest).  The
   x86 instances (the default NaN `0xFFF8000000000000` / `0xFFC00000`) are
-  `X86Float.Spec.add_eq_default` and the rest, the A64 ones
+  `X86Float.SSE.add_eq_default` and the rest, the A64 ones
   `AArch64Float.fadd_eq_defaultNaN` and the rest.
 -/
 

@@ -96,7 +96,7 @@ only for a supported register, so an unsupported register runs no memory
 fallback.
 
 The integer declarations under the rational prefixes (`integerDecls`:
-`X86Float.Spec.intIndefinite`, `X86Float.X87.Ref.fxamOf`,
+`X86Float.intIndefinite`, `X86Float.X87.Ref.fxamOf`,
 `IEEEFloat.Ref.cmp`, `IEEEFloat.Ref.sint`, with their auxiliaries) are
 walked like any other, and each must be reached.
 
@@ -146,8 +146,8 @@ only in the classes marked (normal).
 * `X87.Ref.ofInt`: `I1` a magnitude of at least `2^128` (`ofInt`, `fild`
   of a width above 128).  Pins `ofIntK_ref`, `fildK_ref`.
 
-The fallbacks of milestone 20d (precision control and the `exec…`
-instructions) are the fields of `X87PathsPC.FBP`, with skeletons and pins
+The fallbacks of precision control and the `exec…`
+instructions are the fields of `X87PathsPC.FBP`, with skeletons and pins
 in `tests/lean/X86FloatTest/X87PathsPC.lean`, counted by the block
 `x87-pc-paths` (`tests/lean/X86FloatTest/X87PathCountPC.lean`) over the
 20d observation reports and random operands at every precision control,
@@ -226,7 +226,7 @@ target, module closure and walk all fail), a caller under
 `X86Float.X87.Arith.Basic` alone (the walk reaches `X87.add`), an `opaque`
 entry point implemented by the specification, a `noncomputable` entry
 point hooked to the specification, and a `noncomputable` definition in
-scope without a hook (`noCode`); for milestone 20d, a hook that sends
+scope without a hook (`noCode`); for precision control and `exec…`, a hook that sends
 `execArithReg` back to a spec-written definition, a caller under
 `X86Float.X87.Exec.Basic` alone, and an unhooked `noncomputable`
 definition.
@@ -376,7 +376,7 @@ def hooked : List (Name × Name) :=
   (["add", "arith", "arithInt", "arithM32", "arithM64", "arithReg", "cmpPred", "cmpPredWith",
     "compare", "div", "fcom", "fcomM32", "fcomM64", "fcomi", "fma", "fsqrt", "ftst", "fucom",
     "fucomi", "mul", "sqrt", "sub", "cls", "fabs", "fchs", "fild", "fist", "fisttp", "fld32",
-    "fld64", "fst32", "fst64", "fxam", "fxamClass", "ofInt", "ofInt128", "ofInt64", "ofUInt128",
+    "fld64", "fst32", "fst64", "fxam", "fxamClass", "ofInt", "ofInt128With", "ofInt64", "ofUInt128With",
     "ofUInt64", "toInt128?", "toInt16?", "toInt32?", "toInt64?", "toUInt128?", "toUInt16?",
     "toUInt32?", "toUInt64?", "addBitsPC", "subBitsPC", "mulBitsPC", "divBitsPC", "sqrtBitsPC",
     "addPC", "subPC", "mulPC", "divPC", "sqrtPC", "arithPC", "arithRegPC", "arithM32PC",
@@ -416,7 +416,7 @@ def routes : List (Name × List Name × List Name) :=
   ([("fcomM32", m32Fb), ("fcomM64", m64Fb), ("fcomM32Env", m32Fb), ("fcomM64Env", m64Fb)].map
     fun (o, fb) => (x o, [k "cmpW"], cmpFb ++ [x (o.replace "Env" "")] ++ fb)) ++
   (["fild", "ofInt", "fildEnv"].map fun o => (x o, [k "ofIntBig"], [k "rndSlow", x "Ref.ofInt"])) ++
-  (["ofInt128", "ofUInt128"].map fun o => (x o, [k "ofIntBig"], [k "rndSlow"])) ++
+  (["ofInt128With", "ofUInt128With"].map fun o => (x o, [k "ofIntBig"], [k "rndSlow"])) ++
   ([("fist", [x "Ref.fist"]), ("fisttp", [x "Ref.fist"]), ("fistEnv", [x "Ref.fist"]),
     ("fisttpEnv", [x "Ref.fist"])].map fun (o, fb) => (x o, [], fb)) ++
   ([("add", [k "addW"], arithFb), ("sub", [k "addW"], arithFb), ("mul", [k "mulW"], arithFb),
@@ -495,7 +495,7 @@ def specOf : Name → Bool
 /-- Integer code under the rational prefixes, walked like any other
 declaration (with its compiled auxiliaries). -/
 def integerDecls : List Name :=
-  [`X86Float.Spec.intIndefinite, x "Ref.fxamOf", `IEEEFloat.Ref.cmp, `IEEEFloat.Ref.sint]
+  [`X86Float.intIndefinite, x "Ref.fxamOf", `IEEEFloat.Ref.cmp, `IEEEFloat.Ref.sint]
 
 /-- `n` is one of `ns` or a compiled auxiliary of one. -/
 def under (ns : List Name) : Name → Bool

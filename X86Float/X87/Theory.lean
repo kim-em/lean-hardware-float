@@ -54,7 +54,7 @@ open _root_.X86Float.X87.Ref _root_.IEEEFloat.Ref
 
 /-- On conversions, `x87Policy` is the SSE policy. -/
 theorem convert_x87Policy (rm : RoundingMode) (src dst : Format) (a : Bits src) :
-    IEEEFloat.Spec.convert x87Policy rm src dst a = X86Float.Spec.convert src dst rm a := rfl
+    IEEEFloat.Spec.convert x87Policy rm src dst a = IEEEFloat.Spec.convert x86Policy rm src dst a := rfl
 
 /-- The class table of a conversion under the store policy: the SSE
 conversion without the denormal-operand flag. -/
@@ -74,8 +74,8 @@ theorem convert_store (rm : RoundingMode) (src dst : Format) (a : Bits src) :
 /-- The result bits of a store are those of the SSE conversion. -/
 theorem convert_store_fst (rm : RoundingMode) (src dst : Format) (a : Bits src) :
     (IEEEFloat.Spec.convert x87StorePolicy rm src dst a).1 =
-      (X86Float.Spec.convert src dst rm a).1 := by
-  rw [convert_store, Spec.convert_table]
+      (IEEEFloat.Spec.convert x86Policy rm src dst a).1 := by
+  rw [convert_store, SSE.convert_table]
   split
   · rfl
   · split
@@ -107,7 +107,7 @@ theorem fstTo_eq_fstOp (dst : Format) (rm : RoundingMode) (x : F80) :
 /-- `fist` as a function of the operand. -/
 def fistOp (rm : RoundingMode) (w : Nat) (o : Option (Bits fmt × Bool)) : BitVec w × Status :=
   fstTo.match_1 (fun _ => BitVec w × Status) o
-    (fun _ => (X86Float.Spec.intIndefinite w, { flags := { invalid := true } }))
+    (fun _ => (X86Float.intIndefinite w, { flags := { invalid := true } }))
     (fun b _ =>
       have r := IEEEFloat.Spec.toInt x87Policy fmt rm true w b
       (r.1, { flags := r.2, c1 := roundedUpInt (decode b).rat r.1.toInt r.2 }))
@@ -161,7 +161,7 @@ theorem fist_of_operand {rm : RoundingMode} {w : Nat} {x : F80} {b : Bits fmt} {
   rw [fist_eq_fistOp, h]; rfl
 
 theorem fist_of_operand_none {rm : RoundingMode} {w : Nat} {x : F80} (h : x.operand = none) :
-    fist rm w x = (X86Float.Spec.intIndefinite w, { flags := { invalid := true } }) := by
+    fist rm w x = (X86Float.intIndefinite w, { flags := { invalid := true } }) := by
   rw [fist_eq_fistOp, h]; rfl
 
 theorem toIntRound?_of_operand {rm : RoundingMode} {lo hi : Int} {x : F80} {b : Bits fmt} {d : Bool}
@@ -204,11 +204,11 @@ theorem ofUInt64_isCanonical (n : UInt64) : (ofUInt64 n).isCanonical = true :=
   isCanonical_ofCanon _
 
 theorem ofInt128_isCanonical (rm : RoundingMode) (n : BitVec 128) :
-    (ofInt128 rm n).1.isCanonical = true :=
+    (ofInt128With rm n).1.isCanonical = true :=
   isCanonical_ofCanon _
 
 theorem ofUInt128_isCanonical (rm : RoundingMode) (n : BitVec 128) :
-    (ofUInt128 rm n).1.isCanonical = true :=
+    (ofUInt128With rm n).1.isCanonical = true :=
   isCanonical_ofCanon _
 
 /-! ## `fchs` and `fabs` change only the sign bit -/
@@ -254,8 +254,8 @@ section Widening
 variable {src : Format}
 
 theorem fldFrom_eq (src : Format) (a : Bits src) :
-    fldFrom src a = (ofCanon (X86Float.Spec.convert src fmt .nearestEven a).1,
-      { flags := (X86Float.Spec.convert src fmt .nearestEven a).2 }) := rfl
+    fldFrom src a = (ofCanon (IEEEFloat.Spec.convert x86Policy .nearestEven src fmt a).1,
+      { flags := (IEEEFloat.Spec.convert x86Policy .nearestEven src fmt a).2 }) := rfl
 
 /-- `fld` clears `C1`. -/
 theorem fldFrom_c1 (src : Format) (a : Bits src) : (fldFrom src a).2.c1 = false := rfl
@@ -284,7 +284,7 @@ theorem fldFrom_exact (hs : src.WF) (hp : src.p ≤ 64) (he : src.e ≤ 15) {a :
     refine ⟨?_, ?_, rfl⟩
     · unfold Bits.toRat?; rw [decode_encode h2, h5]
     · rw [← decode_sign, decode_encode h2, h4, decode_sign]
-  · rw [Spec.convert_table]
+  · rw [SSE.convert_table]
     simp only [ha, hi, Bool.false_eq_true, ite_false, ite_true]
     have hd : decode a = .inf a.sign := by
       conv => lhs; rw [IEEEFloat.Spec.eq_inf_of_isInf hi]
@@ -304,7 +304,7 @@ theorem fldFrom_nan (hp : src.p ≤ 64) {a : Bits src} (ha : a.isNaN = true) :
   have hfb : src.fracBits ≤ fmt.fracBits := by
     show src.p - 1 ≤ 64 - 1; lia
   refine ⟨fldFrom_isCanonical src a, ?_⟩
-  rw [fldFrom_eq, Spec.convert_nan _ _ _ ha]
+  rw [fldFrom_eq, SSE.convert_nan _ _ _ ha]
   obtain ⟨hq, hs, hfl⟩ := NaN.convert_isQNaN src fmt Format.x87_wf a
   refine ⟨by unfold ofCanon; rw [XBits.ofCanon_dropJ]; exact hq, by rw [sign_ofCanon, hs], ?_,
     by rw [hfl]⟩
@@ -329,13 +329,13 @@ theorem fstTo_ofCanon_of_flags {dst : Format} {rm : RoundingMode} {b : Bits fmt}
 theorem store_widen_flags (hs : src.WF) (hp : src.p ≤ 64) (he : src.e ≤ 15)
     (rm : RoundingMode) (a : Bits src) :
     (IEEEFloat.Spec.convert x87StorePolicy rm fmt src
-      (X86Float.Spec.convert src fmt .nearestEven a).1).2 = {} := by
+      (IEEEFloat.Spec.convert x86Policy .nearestEven src fmt a).1).2 = {} := by
   rw [convert_store]
   rcases Bits.trichotomy a with ⟨hn, -, -⟩ | ⟨hn, hi, -⟩ | ⟨hn, hi, hfin⟩
-  · rw [Spec.convert_nan _ _ _ hn, ite_eq_left (NaN.convert_isNaN src fmt Format.x87_wf a)]
+  · rw [SSE.convert_nan _ _ _ hn, ite_eq_left (NaN.convert_isNaN src fmt Format.x87_wf a)]
     show ({ invalid := (NaN.convert src fmt a).1.isSNaN } : Flags) = {}
     rw [Bits.isSNaN_of_isQNaN (NaN.convert_isQNaN src fmt Format.x87_wf a).1]
-  · rw [Spec.convert_table]
+  · rw [SSE.convert_table]
     simp only [hn, hi, Bool.false_eq_true, ite_false, ite_true]
     rw [ite_eq_right (by rw [IEEEFloat.Bits.isNaN_eq_false_of_isInf (IEEEFloat.Spec.inf_isInf _)]; decide),
       ite_eq_left (IEEEFloat.Spec.inf_isInf _)]
@@ -378,8 +378,8 @@ theorem fstTo_fldFrom_nan (hs : src.WF) (hp : src.p ≤ 64) (rm : RoundingMode) 
   have hb := NaN.convert_isQNaN src fmt Format.x87_wf a
   have hbn := NaN.convert_isNaN src fmt Format.x87_wf a
   have hfl : (IEEEFloat.Spec.convert x87StorePolicy rm fmt src
-      (X86Float.Spec.convert src fmt .nearestEven a).1).2 = {} := by
-    rw [convert_store, Spec.convert_nan _ _ _ ha, ite_eq_left hbn]
+      (IEEEFloat.Spec.convert x86Policy .nearestEven src fmt a).1).2 = {} := by
+    rw [convert_store, SSE.convert_nan _ _ _ ha, ite_eq_left hbn]
     show ({ invalid := (NaN.convert src fmt a).1.isSNaN } : Flags) = {}
     rw [Bits.isSNaN_of_isQNaN hb.1]
   rw [fldFrom_eq, fstTo_ofCanon_of_flags hfl, convert_store_fst,
@@ -555,13 +555,13 @@ format and storing it to `m64fp` (`fild`-like rounding, then `fst`) is not
 the direct conversion to binary64. -/
 theorem fst64_ofInt_counterexample :
     (fst64 .nearestEven (ofInt .nearestEven (2 ^ 80 + 2 ^ 27 + 1)).1).1.toNat = 0x44F0000000000000 ∧
-      (X86Float.Spec.ofInt Format.binary64 .nearestEven (2 ^ 80 + 2 ^ 27 + 1)).1.toNat =
+      (IEEEFloat.Spec.ofInt x86Policy Format.binary64 .nearestEven (2 ^ 80 + 2 ^ 27 + 1)).1.toNat =
         0x44F0000000000001 := by
   constructor <;> decide +kernel
 
 theorem fst64_ofInt_ne :
     (fst64 .nearestEven (ofInt .nearestEven (2 ^ 80 + 2 ^ 27 + 1)).1).1 ≠
-      (X86Float.Spec.ofInt Format.binary64 .nearestEven (2 ^ 80 + 2 ^ 27 + 1)).1 := by
+      (IEEEFloat.Spec.ofInt x86Policy Format.binary64 .nearestEven (2 ^ 80 + 2 ^ 27 + 1)).1 := by
   intro h
   have h1 := fst64_ofInt_counterexample.1
   have h2 := fst64_ofInt_counterexample.2
@@ -570,7 +570,7 @@ theorem fst64_ofInt_ne :
 
 /-! ## Integer conversions -/
 
-open X86Float.Spec (cvttLo cvttHi)
+open X86Float.SSE (cvttLo cvttHi)
 
 theorem toInt_x87_some {rm : RoundingMode} {w : Nat} {b : Bits fmt} {t : Int}
     (h : IEEEFloat.Spec.toIntRound? fmt rm (cvttLo w) (cvttHi w) b = some t) :
@@ -583,7 +583,7 @@ theorem toInt_x87_some {rm : RoundingMode} {w : Nat} {b : Bits fmt} {t : Int}
 theorem toInt_x87_none {rm : RoundingMode} {w : Nat} {b : Bits fmt}
     (h : IEEEFloat.Spec.toIntRound? fmt rm (cvttLo w) (cvttHi w) b = none) :
     IEEEFloat.Spec.toInt x87Policy fmt rm true w b =
-      (X86Float.Spec.intIndefinite w, { invalid := true }) := by
+      (X86Float.intIndefinite w, { invalid := true }) := by
   unfold IEEEFloat.Spec.toInt
   simp only [Policy.unpack1, x87Policy, x86Policy, Bool.cond_true]
   rw [h]
@@ -607,7 +607,7 @@ theorem fist_of_toIntRound? {rm : RoundingMode} {w : Nat} {x : F80} {t : Int}
 /-- Otherwise `fist` gives the integer indefinite and raises invalid only. -/
 theorem fist_of_toIntRound?_none {rm : RoundingMode} {w : Nat} {x : F80}
     (h : toIntRound? rm (cvttLo w) (cvttHi w) x = none) :
-    fist rm w x = (X86Float.Spec.intIndefinite w, { flags := { invalid := true } }) := by
+    fist rm w x = (X86Float.intIndefinite w, { flags := { invalid := true } }) := by
   rcases Option.eq_none_or_eq_some x.operand with hop | ⟨⟨b, d⟩, hop⟩
   · exact fist_of_operand_none hop
   · rw [toIntRound?_of_operand hop] at h
@@ -627,7 +627,7 @@ theorem fisttp_of_toInt? {w : Nat} {x : F80} {t : Int} (h : toInt? (cvttLo w) (c
   rw [fisttp_eq, h1, h2]
 
 theorem fisttp_of_toInt?_none {w : Nat} {x : F80} (h : toInt? (cvttLo w) (cvttHi w) x = none) :
-    fisttp w x = (X86Float.Spec.intIndefinite w, { flags := { invalid := true } }) := by
+    fisttp w x = (X86Float.intIndefinite w, { flags := { invalid := true } }) := by
   rw [toInt?_eq_toIntRound?] at h
   rw [fisttp_eq, fist_of_toIntRound?_none h]
 
@@ -670,9 +670,9 @@ theorem roundInt_of_rat_eq_int {f : Format} (rm : RoundingMode) {v : Value f} {n
 the integer indefinite with no flags at all. -/
 theorem fist_intMin {w : Nat} (hw : 1 ≤ w) (rm : RoundingMode) {x : F80}
     (hq : x.toRat? = some ((-(2 ^ (w - 1) : Int) : Int) : Rat)) :
-    fist rm w x = (X86Float.Spec.intIndefinite w, {}) ∧
-      fisttp w x = (X86Float.Spec.intIndefinite w, {}) := by
-  have key : ∀ rm, fist rm w x = (X86Float.Spec.intIndefinite w, {}) := by
+    fist rm w x = (X86Float.intIndefinite w, {}) ∧
+      fisttp w x = (X86Float.intIndefinite w, {}) := by
+  have key : ∀ rm, fist rm w x = (X86Float.intIndefinite w, {}) := by
     intro rm
     obtain ⟨b, d, hop, hb⟩ := XBits.toRat?_eq_some hq
     obtain ⟨s, be, m, hd⟩ := Bits.exists_finite_of_toRat? hb
@@ -683,7 +683,7 @@ theorem fist_intMin {w : Nat} (hw : 1 ≤ w) (rm : RoundingMode) {x : F80}
       rw [IEEEFloat.Spec.toIntRound?_eq_some_iff]
       have := Int.pow_pos (n := 2) (m := w - 1) (by decide)
       exact ⟨hfin, roundInt_of_rat_eq_int rm hr, Int.le_refl _, by unfold cvttHi; lia⟩
-    rw [fist_of_operand hop, toInt_x87_some ht, X86Float.Spec.intIndefinite_eq_ofInt hw, hr]
+    rw [fist_of_operand hop, toInt_x87_some ht, X86Float.SSE.intIndefinite_eq_ofInt hw, hr]
     simp [roundedUpInt]
   refine ⟨key rm, ?_⟩
   rw [fisttp_eq, key]
@@ -799,11 +799,11 @@ theorem fstTo_unsupported {dst : Format} {rm : RoundingMode} {x : F80}
 invalid only. -/
 theorem fist_unsupported {rm : RoundingMode} {w : Nat} {x : F80}
     (h : (cls x).isUnsupported = true) :
-    fist rm w x = (X86Float.Spec.intIndefinite w, { flags := { invalid := true } }) :=
+    fist rm w x = (X86Float.intIndefinite w, { flags := { invalid := true } }) :=
   fist_of_operand_none ((XBits.operand_eq_none_iff x).2 h)
 
 theorem fisttp_unsupported {w : Nat} {x : F80} (h : (cls x).isUnsupported = true) :
-    fisttp w x = (X86Float.Spec.intIndefinite w, { flags := { invalid := true } }) := by
+    fisttp w x = (X86Float.intIndefinite w, { flags := { invalid := true } }) := by
   rw [fisttp_eq, fist_unsupported h]
 
 theorem toIntRound?_unsupported {rm : RoundingMode} {lo hi : Int} {x : F80}
@@ -884,7 +884,7 @@ theorem fstTo_ofCanon_finite {dst : Format} (rm : RoundingMode) {b : Bits fmt}
 indefinite with invalid only. -/
 theorem fist_ofCanon_of_not_isFinite {rm : RoundingMode} {w : Nat} {b : Bits fmt}
     (hb : b.isFinite = false) :
-    fist rm w (ofCanon b) = (X86Float.Spec.intIndefinite w, { flags := { invalid := true } }) := by
+    fist rm w (ofCanon b) = (X86Float.intIndefinite w, { flags := { invalid := true } }) := by
   apply fist_of_toIntRound?_none
   rw [toIntRound?_of_operand (x := ofCanon b) (XBits.operand_ofCanon b),
     IEEEFloat.Spec.toIntRound?_eq_none_iff]
@@ -894,7 +894,7 @@ theorem fist_ofCanon_of_not_isFinite {rm : RoundingMode} {w : Nat} {b : Bits fmt
   · rw [hfin] at hb; cases hb
 
 theorem fisttp_ofCanon_of_not_isFinite {w : Nat} {b : Bits fmt} (hb : b.isFinite = false) :
-    fisttp w (ofCanon b) = (X86Float.Spec.intIndefinite w, { flags := { invalid := true } }) := by
+    fisttp w (ofCanon b) = (X86Float.intIndefinite w, { flags := { invalid := true } }) := by
   rw [fisttp_eq, fist_ofCanon_of_not_isFinite hb]
 
 /-- The class of a loaded encoding: a NaN loads as a canonical quiet NaN, an
@@ -910,12 +910,12 @@ theorem cls_fldFrom {src : Format} (hp : src.p ≤ 64) (a : Bits src) :
     unfold Bits.isQNaN Value.isQNaN at this
     rw [beq_iff_eq] at this
     unfold Bits.cls; rw [this]
-  · rw [fldFrom_eq, Spec.convert_table, ite_eq_right (by rw [IEEEFloat.Bits.isNaN_eq_false_of_isInf hi]; decide),
+  · rw [fldFrom_eq, SSE.convert_table, ite_eq_right (by rw [IEEEFloat.Bits.isNaN_eq_false_of_isInf hi]; decide),
       ite_eq_left hi]
     unfold cls ofCanon; rw [XBits.cls_ofCanon]
     unfold Bits.cls; rw [IEEEFloat.Spec.decode_inf]; rfl
   · have hfin := IEEEFloat.Bits.isFinite_of_isZero hz
-    rw [fldFrom_eq, Spec.convert_finite _ _ _ hfin]
+    rw [fldFrom_eq, SSE.convert_finite _ _ _ hfin]
     simp only
     unfold IEEEFloat.Spec.finite
     rw [ite_eq_left (IEEEFloat.Spec.rat_eq_zero_of_isZero hz)]

@@ -59,7 +59,7 @@ For each predicate:
   `convertEval_permitted_self` for a same-format one of a non-signalling
   operand.  A same-format cast of a signalling NaN is the identity (no
   instruction), permitted by `convertPermitted_self`, while
-  `Spec.convert f f` quiets it.
+  `Spec.convert x86Policy rm f f` quiets it.
 * `permitted_iff` makes the predicate explicit in terms of the x86 result.
   In it and in `convertEval_permitted`, `ConvertPermitted.congr` the
   well-formedness of the format, which the comparison with the reference
@@ -139,26 +139,26 @@ theorem Agree.nanRel {e x : Bits f} (h : Agree e x) : NaNRel e x := by
 
 /-- The x86 result of a binary operation, in the default environment. -/
 def BinOp.eval (f : Format) : BinOp → Bits f → Bits f → Bits f
-  | .add, a, b => (Spec.add f .nearestEven a b).1
-  | .sub, a, b => (Spec.sub f .nearestEven a b).1
-  | .mul, a, b => (Spec.mul f .nearestEven a b).1
-  | .div, a, b => (Spec.div f .nearestEven a b).1
+  | .add, a, b => (Spec.add x86Policy f .nearestEven a b).1
+  | .sub, a, b => (Spec.sub x86Policy f .nearestEven a b).1
+  | .mul, a, b => (Spec.mul x86Policy f .nearestEven a b).1
+  | .div, a, b => (Spec.div x86Policy f .nearestEven a b).1
   | .fmin, a, b => C.fmin a b
   | .fmax, a, b => C.fmax a b
 
 /-- The x86 result of a unary operation, in the default environment. -/
 def UnOp.eval (f : Format) : UnOp → Bits f → Bits f
-  | .sqrt, a => (Spec.sqrt f .nearestEven a).1
+  | .sqrt, a => (Spec.sqrt x86Policy f .nearestEven a).1
   | .neg, a => Spec.neg f a
   | .fabs, a => Spec.abs f a
 
 /-- The x86 result of `fma`, in the default environment. -/
-def fmaEval (f : Format) (x y z : Bits f) : Bits f := (Spec.fma f .nearestEven x y z).1
+def fmaEval (f : Format) (x y z : Bits f) : Bits f := (Spec.fma x86Policy f .nearestEven x y z).1
 
 /-- The x86 result of a conversion from `src` to `dst`, in the default
 environment (`cvtsd2ss`, `cvtss2sd`). -/
 def convertEval (src dst : Format) (a : Bits src) : Bits dst :=
-  (Spec.convert src dst .nearestEven a).1
+  (Spec.convert x86Policy .nearestEven src dst a).1
 
 /-! ## The x86 results agree with the reference -/
 
@@ -206,8 +206,8 @@ theorem fmaEval_agree (hf : f.WF) (x y z : Bits f) : Agree (fmaEval f x y z) (fm
 theorem convertEval_agree {src dst : Format} (hsrc : src.WF) (hdst : dst.WF) (a : Bits src) :
     Agree (convertEval src dst a) (convertRef src dst a) :=
   IEEEFloat.C.convert_agree x86Policy_sameRounding hsrc hdst .nearestEven a fun h => by
-    show (Spec.convert src dst .nearestEven a).1.isNaN = true
-    rw [Spec.convert_nan src dst _ h]; exact NaN.convert_isNaN src dst hdst a
+    show (Spec.convert x86Policy .nearestEven src dst a).1.isNaN = true
+    rw [SSE.convert_nan src dst _ h]; exact NaN.convert_isNaN src dst hdst a
 
 /-! ## The evaluations are permitted -/
 
@@ -215,10 +215,10 @@ theorem convertEval_agree {src dst : Format} (hsrc : src.WF) (hdst : dst.WF) (a 
 theorem BinOp.eval_isSNaN (hf : f.WF) (op : BinOp) (a b : Bits f) :
     (BinOp.eval f op a b).isSNaN = false := by
   cases op
-  · exact Spec.add_isSNaN hf a b
-  · exact Spec.sub_isSNaN hf a b
-  · exact Spec.mul_isSNaN hf a b
-  · exact Spec.div_isSNaN hf a b
+  · exact SSE.add_isSNaN hf a b
+  · exact SSE.sub_isSNaN hf a b
+  · exact SSE.mul_isSNaN hf a b
+  · exact SSE.div_isSNaN hf a b
   · exact C.fmin_isSNaN hf a b
   · exact C.fmax_isSNaN hf a b
 
@@ -237,7 +237,7 @@ theorem UnOp.eval_permitted (hf : f.WF) (op : UnOp) (a : Bits f) :
   refine IEEEFloat.C.UnOp.permitted_of_agree (fun op a h => ?_) (fun op a h => ?_)
     (fun op a _ _ => UnOp.eval_agree hf op a) op a
   · cases op
-    · exact Spec.sqrt_isSNaN hf a
+    · exact SSE.sqrt_isSNaN hf a
     · cases h
     · cases h
   · cases op
@@ -247,23 +247,23 @@ theorem UnOp.eval_permitted (hf : f.WF) (op : UnOp) (a : Bits f) :
 
 theorem fmaEval_permitted (hf : f.WF) (x y z : Bits f) :
     FmaPermitted x y z (fmaEval f x y z) :=
-  IEEEFloat.C.fmaPermitted_of_agree (Spec.fma_isSNaN hf x y z) fun _ => fmaEval_agree hf x y z
+  IEEEFloat.C.fmaPermitted_of_agree (SSE.fma_isSNaN hf x y z) fun _ => fmaEval_agree hf x y z
 
 theorem convertEval_permitted (src dst : Format) (hdst : dst.WF) (hne : src ≠ dst) (a : Bits src)
     [hsrc : src.IsWF] :
     ConvertPermitted src dst a (convertEval src dst a) :=
-  IEEEFloat.C.convertPermitted_of_agree (fun _ _ => Spec.convert_isSNaN src dst hdst .nearestEven a)
+  IEEEFloat.C.convertPermitted_of_agree (fun _ _ => SSE.convert_isSNaN src dst hdst .nearestEven a)
     (fun h => absurd h hne)
     (fun _ _ => convertEval_agree hsrc.wf hdst a)
 
 /-- A same-format `convertEval` of anything but a signalling NaN is permitted:
-it is the operand itself (`Spec.convert_self`).  On a signalling NaN it is
-not: `Spec.convert f f` quiets it, while C's same-format cast is the
+it is the operand itself (`SSE.convert_self`).  On a signalling NaN it is
+not: `Spec.convert x86Policy rm f f` quiets it, while C's same-format cast is the
 identity (C11 6.5.4p6; `convertPermitted_self`), so a same-format cast
 compiles to no instruction rather than to `convertEval`. -/
 theorem convertEval_permitted_self (hf : f.WF) (a : Bits f) (ha : a.isSNaN = false) :
     ConvertPermitted f f a (convertEval f f a) :=
-  (IEEEFloat.C.convertPermitted_self_iff a _).2 (Spec.convert_self hf .nearestEven ha)
+  (IEEEFloat.C.convertPermitted_self_iff a _).2 (SSE.convert_self hf .nearestEven ha)
 
 /-! ## Explicit forms -/
 

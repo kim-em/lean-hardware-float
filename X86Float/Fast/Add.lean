@@ -51,7 +51,7 @@ def addU (f : Format) (C : Consts) (rm : RoundingMode) (ua ub : UInt64) : UInt64
   if finNZ C (bexpU C ua) (fracU C ua) && finNZ C (bexpU C ub) (fracU C ub) then
     addFin C rm ua ub false
   else
-    let r := Ref.add f rm (BitVec.ofNat _ ua.toNat) (BitVec.ofNat _ ub.toNat)
+    let r := Ref.add x86Policy f rm (BitVec.ofNat _ ua.toNat) (BitVec.ofNat _ ub.toNat)
     (r.1.toNat.toUInt64, r.2)
 
 /-- Subtraction on encodings in `UInt64`. -/
@@ -59,7 +59,7 @@ def subU (f : Format) (C : Consts) (rm : RoundingMode) (ua ub : UInt64) : UInt64
   if finNZ C (bexpU C ua) (fracU C ua) && finNZ C (bexpU C ub) (fracU C ub) then
     addFin C rm ua ub true
   else
-    let r := Ref.sub f rm (BitVec.ofNat _ ua.toNat) (BitVec.ofNat _ ub.toNat)
+    let r := Ref.sub x86Policy f rm (BitVec.ofNat _ ua.toNat) (BitVec.ofNat _ ub.toNat)
     (r.1.toNat.toUInt64, r.2)
 
 /-! ## Correctness -/
@@ -96,14 +96,14 @@ theorem addFin_spec (hf : Good f) (rm : RoundingMode) (a b : Bits f) (negB : Boo
 
 theorem addU_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     (BitVec.ofNat f.width (addU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).1.toNat,
-      (addU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.add f rm a b := by
+      (addU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.add x86Policy f rm a b := by
   unfold addU
   split
   · rename_i h
     simp only [Bool.and_eq_true] at h
     obtain ⟨hda, -, hza⟩ := finNZ_spec hf a h.1
     obtain ⟨hdb, -, hzb⟩ := finNZ_spec hf b h.2
-    rw [Ref.add_eq_cases]
+    rw [SSE.ref_add_eq_cases]
     rw [propagate2_none (isNaN_of_finite hda) (isNaN_of_finite hdb)]
     simp only [hda, hdb, Spec.sumZeroSign, isZero_finite_nz hza, Bool.false_and, ite_false,
       Bool.false_eq_true, denormalFlag2 hda hdb]
@@ -114,14 +114,14 @@ theorem addU_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
 
 theorem subU_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     (BitVec.ofNat f.width (subU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).1.toNat,
-      (subU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.sub f rm a b := by
+      (subU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.sub x86Policy f rm a b := by
   unfold subU
   split
   · rename_i h
     simp only [Bool.and_eq_true] at h
     obtain ⟨hda, -, hza⟩ := finNZ_spec hf a h.1
     obtain ⟨hdb, -, hzb⟩ := finNZ_spec hf b h.2
-    rw [Ref.sub_eq_cases]
+    rw [SSE.ref_sub_eq_cases]
     rw [propagate2_none (isNaN_of_finite hda) (isNaN_of_finite hdb)]
     simp only [hda, hdb, Spec.sumZeroSign, isZero_finite_nz hza, Bool.false_and, ite_false,
       Bool.false_eq_true, denormalFlag2 hda hdb]

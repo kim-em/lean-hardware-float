@@ -226,19 +226,19 @@ namespace F64
 theorem float_lt (a b : Float) : a.lt b = lt a.toBits.toBitVec b.toBits.toBitVec :=
   Core.lt_eq (f := fmt) _ _
 
-theorem lt_eq_float_lt (a b : BitVec 64) : lt a b = (Float.ofBits (.ofBitVec a)).lt (Float.ofBits (.ofBitVec b)) :=
+theorem lt_eq_float (a b : BitVec 64) : lt a b = (Float.ofBits (.ofBitVec a)).lt (Float.ofBits (.ofBitVec b)) :=
   (Core.spec_lt (P := x86Policy) (f := fmt) rfl a b).symm.trans (Core.ofBits64_lt rfl a b)
 
 theorem float_le (a b : Float) : a.le b = le a.toBits.toBitVec b.toBits.toBitVec :=
   Core.le_eq (f := fmt) _ _
 
-theorem le_eq_float_le (a b : BitVec 64) : le a b = (Float.ofBits (.ofBitVec a)).le (Float.ofBits (.ofBitVec b)) :=
+theorem le_eq_float (a b : BitVec 64) : le a b = (Float.ofBits (.ofBitVec a)).le (Float.ofBits (.ofBitVec b)) :=
   (Core.spec_le (P := x86Policy) (f := fmt) rfl a b).symm.trans (Core.ofBits64_le rfl a b)
 
 theorem float_beq (a b : Float) : a.beq b = eq a.toBits.toBitVec b.toBits.toBitVec :=
   Core.beq_eq (f := fmt) _ _
 
-theorem eq_eq_float_beq (a b : BitVec 64) : eq a b = (Float.ofBits (.ofBitVec a)).beq (Float.ofBits (.ofBitVec b)) :=
+theorem eq_eq_float (a b : BitVec 64) : eq a b = (Float.ofBits (.ofBitVec a)).beq (Float.ofBits (.ofBitVec b)) :=
   (Core.spec_eq (P := x86Policy) (f := fmt) rfl a b).symm.trans (Core.ofBits64_beq rfl a b)
 
 theorem float_isNaN (a : Float) : a.isNaN = isNaN a.toBits.toBitVec := Core.float64_isNaN a
@@ -283,7 +283,7 @@ theorem float_minimum_of_num {a b : Float} (ha : isNaN a.toBits.toBitVec = false
     Core.minMaxSel_false_of_num ha hb hz]
   rfl
 
-theorem min_eq_float_minimum {a b : BitVec 64} (ha : isNaN a = false) (hb : isNaN b = false)
+theorem min_eq_float_of_num {a b : BitVec 64} (ha : isNaN a = false) (hb : isNaN b = false)
     (hz : ¬(isZero a = true ∧ isZero b = true)) :
     min a b = (Float.minimum (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec := by
   have hs : (IEEEFloat.Spec.minimum x86Policy fmt a b).1 = min a b := by
@@ -305,7 +305,7 @@ theorem float_maximum_of_num {a b : Float} (ha : isNaN a.toBits.toBitVec = false
     Core.minMaxSel_true_of_num hz]
   rfl
 
-theorem max_eq_float_maximum {a b : BitVec 64} (ha : isNaN a = false) (hb : isNaN b = false)
+theorem max_eq_float_of_num {a b : BitVec 64} (ha : isNaN a = false) (hb : isNaN b = false)
     (hz : ¬(isZero a = true ∧ isZero b = true)) :
     max a b = (Float.maximum (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec := by
   have hs : (IEEEFloat.Spec.maximum x86Policy fmt a b).1 = max a b := by
@@ -328,7 +328,7 @@ theorem float_toUInt32 {a : Float} {u : UInt32} (h : toUInt32? a.toBits.toBitVec
 
 /-- In range, the model's `toInt32` is `cvtt32` (the signed conversions of `Float` itself are in
 `X86Float.LeanFloatSInt`). -/
-theorem model_toInt32_cvtt {a : Float} {i : Int32} (h : toInt32? a.toBits.toBitVec = some i) :
+theorem model_toInt32 {a : Float} {i : Int32} (h : toInt32? a.toBits.toBitVec = some i) :
     a.toModel.toInt32 = i ∧ a.toModel.toInt32.toBitVec = cvtt32 a.toBits.toBitVec := by
   unfold toInt32? at h
   cases ht : IEEEFloat.Spec.toInt? fmt (-(2 ^ 31)) (2 ^ 31 - 1) a.toBits.toBitVec with
@@ -339,7 +339,7 @@ theorem model_toInt32_cvtt {a : Float} {i : Int32} (h : toInt32? a.toBits.toBitV
     rw [Core.model64_toInt32_of_some ht]
     exact (Core.spec_toInt_of_some (P := x86Policy) rfl true 32 ht).symm
 
-theorem ofUInt32_toFloat (n : UInt32) : n.toFloat.toBits.toBitVec = ofUInt32 n.toBitVec :=
+theorem uint32_toFloat (n : UInt32) : n.toFloat.toBits.toBitVec = ofUInt32 n.toBitVec :=
   Core.ofUInt32_toFloat (P := x86Policy) rfl n
 
 theorem model_ofInt32 (n : Int32) : (Float.Model.ofInt32 n).toBits.toBitVec = ofInt32 n.toBitVec :=
@@ -354,7 +354,7 @@ theorem float_toUInt64 {a : Float} {u : UInt64} (h : toUInt64? a.toBits.toBitVec
 
 /-- In range, the model's `toInt64` is `cvtt64` (the signed conversions of `Float` itself are in
 `X86Float.LeanFloatSInt`). -/
-theorem model_toInt64_cvtt {a : Float} {i : Int64} (h : toInt64? a.toBits.toBitVec = some i) :
+theorem model_toInt64 {a : Float} {i : Int64} (h : toInt64? a.toBits.toBitVec = some i) :
     a.toModel.toInt64 = i ∧ a.toModel.toInt64.toBitVec = cvtt64 a.toBits.toBitVec := by
   unfold toInt64? at h
   cases ht : IEEEFloat.Spec.toInt? fmt (-(2 ^ 63)) (2 ^ 63 - 1) a.toBits.toBitVec with
@@ -365,7 +365,7 @@ theorem model_toInt64_cvtt {a : Float} {i : Int64} (h : toInt64? a.toBits.toBitV
     rw [Core.model64_toInt64_of_some ht]
     exact (Core.spec_toInt_of_some (P := x86Policy) rfl true 64 ht).symm
 
-theorem ofUInt64_toFloat (n : UInt64) : n.toFloat.toBits.toBitVec = ofUInt64 n.toBitVec :=
+theorem uint64_toFloat (n : UInt64) : n.toFloat.toBits.toBitVec = ofUInt64 n.toBitVec :=
   Core.ofUInt64_toFloat (P := x86Policy) rfl n
 
 theorem model_ofInt64 (n : Int64) : (Float.Model.ofInt64 n).toBits.toBitVec = ofInt64 n.toBitVec :=
@@ -380,19 +380,19 @@ namespace F32
 theorem float_lt (a b : Float32) : a.lt b = lt a.toBits.toBitVec b.toBits.toBitVec :=
   Core.lt_eq (f := fmt) _ _
 
-theorem lt_eq_float_lt (a b : BitVec 32) : lt a b = (Float32.ofBits (.ofBitVec a)).lt (Float32.ofBits (.ofBitVec b)) :=
+theorem lt_eq_float (a b : BitVec 32) : lt a b = (Float32.ofBits (.ofBitVec a)).lt (Float32.ofBits (.ofBitVec b)) :=
   (Core.spec_lt (P := x86Policy) (f := fmt) rfl a b).symm.trans (Core.ofBits32_lt rfl a b)
 
 theorem float_le (a b : Float32) : a.le b = le a.toBits.toBitVec b.toBits.toBitVec :=
   Core.le_eq (f := fmt) _ _
 
-theorem le_eq_float_le (a b : BitVec 32) : le a b = (Float32.ofBits (.ofBitVec a)).le (Float32.ofBits (.ofBitVec b)) :=
+theorem le_eq_float (a b : BitVec 32) : le a b = (Float32.ofBits (.ofBitVec a)).le (Float32.ofBits (.ofBitVec b)) :=
   (Core.spec_le (P := x86Policy) (f := fmt) rfl a b).symm.trans (Core.ofBits32_le rfl a b)
 
 theorem float_beq (a b : Float32) : a.beq b = eq a.toBits.toBitVec b.toBits.toBitVec :=
   Core.beq_eq (f := fmt) _ _
 
-theorem eq_eq_float_beq (a b : BitVec 32) : eq a b = (Float32.ofBits (.ofBitVec a)).beq (Float32.ofBits (.ofBitVec b)) :=
+theorem eq_eq_float (a b : BitVec 32) : eq a b = (Float32.ofBits (.ofBitVec a)).beq (Float32.ofBits (.ofBitVec b)) :=
   (Core.spec_eq (P := x86Policy) (f := fmt) rfl a b).symm.trans (Core.ofBits32_beq rfl a b)
 
 theorem float_isNaN (a : Float32) : a.isNaN = isNaN a.toBits.toBitVec := Core.float32_isNaN a
@@ -437,7 +437,7 @@ theorem float_minimum_of_num {a b : Float32} (ha : isNaN a.toBits.toBitVec = fal
     Core.minMaxSel_false_of_num ha hb hz]
   rfl
 
-theorem min_eq_float_minimum {a b : BitVec 32} (ha : isNaN a = false) (hb : isNaN b = false)
+theorem min_eq_float_of_num {a b : BitVec 32} (ha : isNaN a = false) (hb : isNaN b = false)
     (hz : ¬(isZero a = true ∧ isZero b = true)) :
     min a b = (Float32.minimum (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec := by
   have hs : (IEEEFloat.Spec.minimum x86Policy fmt a b).1 = min a b := by
@@ -459,7 +459,7 @@ theorem float_maximum_of_num {a b : Float32} (ha : isNaN a.toBits.toBitVec = fal
     Core.minMaxSel_true_of_num hz]
   rfl
 
-theorem max_eq_float_maximum {a b : BitVec 32} (ha : isNaN a = false) (hb : isNaN b = false)
+theorem max_eq_float_of_num {a b : BitVec 32} (ha : isNaN a = false) (hb : isNaN b = false)
     (hz : ¬(isZero a = true ∧ isZero b = true)) :
     max a b = (Float32.maximum (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec := by
   have hs : (IEEEFloat.Spec.maximum x86Policy fmt a b).1 = max a b := by
@@ -482,7 +482,7 @@ theorem float_toUInt32 {a : Float32} {u : UInt32} (h : toUInt32? a.toBits.toBitV
 
 /-- In range, the model's `toInt32` is `cvtt32` (the signed conversions of `Float32` itself are in
 `X86Float.LeanFloatSInt`). -/
-theorem model_toInt32_cvtt {a : Float32} {i : Int32} (h : toInt32? a.toBits.toBitVec = some i) :
+theorem model_toInt32 {a : Float32} {i : Int32} (h : toInt32? a.toBits.toBitVec = some i) :
     a.toModel.toInt32 = i ∧ a.toModel.toInt32.toBitVec = cvtt32 a.toBits.toBitVec := by
   unfold toInt32? at h
   cases ht : IEEEFloat.Spec.toInt? fmt (-(2 ^ 31)) (2 ^ 31 - 1) a.toBits.toBitVec with
@@ -493,7 +493,7 @@ theorem model_toInt32_cvtt {a : Float32} {i : Int32} (h : toInt32? a.toBits.toBi
     rw [Core.model32_toInt32_of_some ht]
     exact (Core.spec_toInt_of_some (P := x86Policy) rfl true 32 ht).symm
 
-theorem ofUInt32_toFloat32 (n : UInt32) : n.toFloat32.toBits.toBitVec = ofUInt32 n.toBitVec :=
+theorem uint32_toFloat32 (n : UInt32) : n.toFloat32.toBits.toBitVec = ofUInt32 n.toBitVec :=
   Core.ofUInt32_toFloat32 (P := x86Policy) rfl n
 
 theorem model_ofInt32 (n : Int32) : (Float32.Model.ofInt32 n).toBits.toBitVec = ofInt32 n.toBitVec :=
@@ -508,7 +508,7 @@ theorem float_toUInt64 {a : Float32} {u : UInt64} (h : toUInt64? a.toBits.toBitV
 
 /-- In range, the model's `toInt64` is `cvtt64` (the signed conversions of `Float32` itself are in
 `X86Float.LeanFloatSInt`). -/
-theorem model_toInt64_cvtt {a : Float32} {i : Int64} (h : toInt64? a.toBits.toBitVec = some i) :
+theorem model_toInt64 {a : Float32} {i : Int64} (h : toInt64? a.toBits.toBitVec = some i) :
     a.toModel.toInt64 = i ∧ a.toModel.toInt64.toBitVec = cvtt64 a.toBits.toBitVec := by
   unfold toInt64? at h
   cases ht : IEEEFloat.Spec.toInt? fmt (-(2 ^ 63)) (2 ^ 63 - 1) a.toBits.toBitVec with
@@ -519,7 +519,7 @@ theorem model_toInt64_cvtt {a : Float32} {i : Int64} (h : toInt64? a.toBits.toBi
     rw [Core.model32_toInt64_of_some ht]
     exact (Core.spec_toInt_of_some (P := x86Policy) rfl true 64 ht).symm
 
-theorem ofUInt64_toFloat32 (n : UInt64) : n.toFloat32.toBits.toBitVec = ofUInt64 n.toBitVec :=
+theorem uint64_toFloat32 (n : UInt64) : n.toFloat32.toBits.toBitVec = ofUInt64 n.toBitVec :=
   Core.ofUInt64_toFloat32 (P := x86Policy) rfl n
 
 theorem model_ofInt64 (n : Int64) : (Float32.Model.ofInt64 n).toBits.toBitVec = ofInt64 n.toBitVec :=

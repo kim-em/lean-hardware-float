@@ -19,10 +19,8 @@ processing and special-value case split, then the exact result as
 tiny underflow and output flushing, in integer arithmetic), and the square
 root by `Ref.sqrtPosP P`.
 
-`Ref.add_eq` and the rest prove each one equal to the generic specification
-for every policy, format and rounding mode.  At the x86 policy the x86
-reference implementation (`X86Float.Ref.add`, …) is this one: the x86 layer
-proves `X86Float.Ref.add f rm = Ref.add X86Float.x86Policy f rm` by `rfl`.
+`Ref.add_eq_spec` and the rest prove each one equal to the generic specification
+for every policy, format and rounding mode.
 -/
 
 namespace IEEEFloat
@@ -411,7 +409,7 @@ def toInt (signed : Bool) (w : Nat) (a : Bits f) : BitVec w × Flags :=
 
 /-! ## Equal to the generic specification -/
 
-theorem add_eq (a b : Bits f) : add P f rm a b = Spec.add P f rm a b := by
+theorem add_eq_spec (a b : Bits f) : add P f rm a b = Spec.add P f rm a b := by
   unfold add Spec.add
   congr 1; funext a b
   cases P.nan.nan2 a b with
@@ -422,7 +420,7 @@ theorem add_eq (a b : Bits f) : add P f rm a b = Spec.add P f rm a b := by
     generalize decode b = y
     cases x <;> cases y <;> simp only [finiteIntP_eq, sumExact_val]
 
-theorem sub_eq (a b : Bits f) : sub P f rm a b = Spec.sub P f rm a b := by
+theorem sub_eq_spec (a b : Bits f) : sub P f rm a b = Spec.sub P f rm a b := by
   unfold sub Spec.sub
   congr 1; funext a b
   cases P.nan.nan2 a b with
@@ -434,7 +432,7 @@ theorem sub_eq (a b : Bits f) : sub P f rm a b = Spec.sub P f rm a b := by
     cases x <;> cases y <;> simp only [finiteIntP_eq, sumExact_val, rat_finite_not, Rat.sub_eq_add_neg] <;>
       simp [Value.rat, Value.toRat?]
 
-theorem mul_eq (a b : Bits f) : mul P f rm a b = Spec.mul P f rm a b := by
+theorem mul_eq_spec (a b : Bits f) : mul P f rm a b = Spec.mul P f rm a b := by
   unfold mul Spec.mul
   congr 1; funext a b
   cases P.nan.nan2 a b with
@@ -448,7 +446,7 @@ theorem mul_eq (a b : Bits f) : mul P f rm a b = Spec.mul P f rm a b := by
 
 /-- Division needs the NaN rules to handle a NaN divisor (the reference
 divides by the divisor's significand); every architecture's do. -/
-theorem div_eq (hN : ∀ a b : Bits f, P.nan.nan2 a b = none → b.isNaN = false) (a b : Bits f) :
+theorem div_eq_spec (hN : ∀ a b : Bits f, P.nan.nan2 a b = none → b.isNaN = false) (a b : Bits f) :
     div P f rm a b = Spec.div P f rm a b := by
   unfold div Spec.div
   congr 1; funext a b
@@ -474,8 +472,8 @@ theorem div_eq (hN : ∀ a b : Bits f, P.nan.nan2 a b = none → b.isNaN = false
           rw [div_coreP P f rm _ _ (sig_ne_zero_of_not_isZero (by simpa using hz))]
 
 /-- The square root needs the NaN rules to handle a NaN operand (as
-`div_eq`). -/
-theorem sqrt_eq (hN : ∀ a : Bits f, P.nan.nan1 a = none → a.isNaN = false) (a : Bits f) :
+`div_eq_spec`). -/
+theorem sqrt_eq_spec (hN : ∀ a : Bits f, P.nan.nan1 a = none → a.isNaN = false) (a : Bits f) :
     sqrt P f rm a = Spec.sqrt P f rm a := by
   unfold sqrt Spec.sqrt
   congr 1; funext a
@@ -506,7 +504,7 @@ theorem sqrt_eq (hN : ∀ a : Bits f, P.nan.nan1 a = none → a.isNaN = false) (
     · rfl
     · simp [Value.isNaN] at ha
 
-theorem fma_eq (x y z : Bits f) : fma P f rm x y z = Spec.fma P f rm x y z := by
+theorem fma_eq_spec (x y z : Bits f) : fma P f rm x y z = Spec.fma P f rm x y z := by
   unfold fma Spec.fma
   congr 1; funext x y z
   cases P.nan.nan3 x y z with
@@ -514,7 +512,7 @@ theorem fma_eq (x y z : Bits f) : fma P f rm x y z = Spec.fma P f rm x y z := by
   | none =>
     simp only [finiteIntP_eq, fma_sum_val, fma_p_zero]
 
-theorem convert_eq (src dst : Format) (a : Bits src) :
+theorem convert_eq_spec (src dst : Format) (a : Bits src) :
     convert P rm src dst a = Spec.convert P rm src dst a := by
   unfold convert Spec.convert
   cases P.convertHook rm src dst a with
@@ -528,7 +526,7 @@ theorem convert_eq (src dst : Format) (a : Bits src) :
     | inf => rfl
     | finite s be m => simp only [roundBitsP_or_zero_eq, ← rat_eq]
 
-theorem ofInt_eq (n : Int) : ofInt P f rm n = Spec.ofInt P f rm n := by
+theorem ofInt_eq_spec (n : Int) : ofInt P f rm n = Spec.ofInt P f rm n := by
   unfold ofInt Spec.ofInt
   rw [finiteIntP_eq, Rat.zpow_zero, Rat.mul_one]
 
@@ -542,7 +540,7 @@ theorem roundIntI_eq (v : Value f) : roundIntI f rm v = Spec.roundInt f rm v := 
   cases rm
   case towardZero =>
     show _ = Spec.truncate f v
-    rw [← truncate_eq]
+    rw [← truncate_eq_spec]
     unfold roundIntI Ref.truncate
     have h0 : ∀ N D, (roundDiv .towardZero v.sign N D).1 = N / D := fun _ _ => rfl
     simp only [h0]
@@ -576,7 +574,7 @@ theorem toIntRoundI?_eq (lo hi : Int) (a : Bits f) :
   simp only [roundIntI_eq]
   cases decode a <;> simp only
 
-theorem toInt_eq (signed : Bool) (w : Nat) (a : Bits f) :
+theorem toInt_eq_spec (signed : Bool) (w : Nat) (a : Bits f) :
     toInt P f rm signed w a = Spec.toInt P f rm signed w a := by
   unfold toInt Spec.toInt
   congr 1

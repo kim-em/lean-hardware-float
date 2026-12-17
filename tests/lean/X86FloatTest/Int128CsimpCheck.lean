@@ -79,7 +79,7 @@ unsafe def main : IO UInt32 := do
     (loadExts := true) (level := .private)
   let csimp := (Compiler.CSimp.ext.getState env).map
   let mut bad := 0
-  let a64Impl := fun n => (`AArch64Float.FastAPI).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n
+  let a64Impl := fun n => (`AArch64Float.Fast).isPrefixOf n
   let narrowX86 := narrowRoots `X86FloatTest.Int128NarrowX86
   let narrowA64 := narrowRoots `X86FloatTest.Int128NarrowA64
   let total := x86Roots.length + a64Roots.length + narrowX86.length + narrowA64.length

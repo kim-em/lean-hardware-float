@@ -82,19 +82,19 @@ def outcomeBits : Outcome (BitVec 64) → UInt64
 
 def cases : List Case := [
   ⟨"F64.add", fun a b _ => u64 (add64 (b64 a) (b64 b)),
-    fun a b _ => u64 (Ref.add Format.binary64 .nearestEven (b64 a) (b64 b)).1⟩,
+    fun a b _ => u64 (Ref.add x86Policy Format.binary64 .nearestEven (b64 a) (b64 b)).1⟩,
   ⟨"F64.addEnv Env.default", fun a b _ => outcomeBits (addEnv64 (b64 a) (b64 b)),
-    fun a b _ => let r := Ref.add Format.binary64 .nearestEven (b64 a) (b64 b)
+    fun a b _ => let r := Ref.add x86Policy Format.binary64 .nearestEven (b64 a) (b64 b)
                  outcomeBits (.ok r.1 r.2)⟩,
   ⟨"F64.fma", fun a b c => u64 (fma64 (b64 a) (b64 b) (b64 c)),
-    fun a b c => u64 (Ref.fma Format.binary64 .nearestEven (b64 a) (b64 b) (b64 c)).1⟩,
+    fun a b c => u64 (Ref.fma x86Policy Format.binary64 .nearestEven (b64 a) (b64 b) (b64 c)).1⟩,
   ⟨"F32.sqrt", fun a _ _ => u32 (sqrt32 (b32 a)),
-    fun a _ _ => u32 (Ref.sqrt Format.binary32 .nearestEven (b32 a)).1⟩,
+    fun a _ _ => u32 (Ref.sqrt x86Policy Format.binary32 .nearestEven (b32 a)).1⟩,
   ⟨"C.Double.add", fun a b _ => u64 (cAdd64 (b64 a) (b64 b)),
-    fun a b _ => u64 (Ref.add Format.binary64 .nearestEven (b64 a) (b64 b)).1⟩,
+    fun a b _ => u64 (Ref.add x86Policy Format.binary64 .nearestEven (b64 a) (b64 b)).1⟩,
   ⟨"C.Double.fmin", fun a b _ => u64 (cFmin64 (b64 a) (b64 b)),
     -- `fmin` of two non-NaN operands is `min` (the result check skips NaNs)
-    fun a b _ => u64 (Ref.min Format.binary64 (b64 a) (b64 b)).1⟩
+    fun a b _ => u64 (SSE.min Format.binary64 (b64 a) (b64 b)).1⟩
 ]
 
 def litLimitNs : Nat := 2000000

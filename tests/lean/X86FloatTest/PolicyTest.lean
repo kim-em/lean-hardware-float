@@ -30,7 +30,7 @@ mode), for `add sub mul div` and `sqrt`:
   where it returns `some`;
 * **reference operations:** the policy-generic reference operations
   (`IEEEFloat.Ref.add P`, …) equal the generic specification under every
-  policy above and one combining them (`IEEEFloat.Ref.add_eq`, checked at
+  policy above and one combining them (`IEEEFloat.Ref.add_eq_spec`, checked at
   run time);
 * **comparisons:** `eq`, `lt`, `le`, `unordered` at `x86Policy` are x86's;
   with input flushing a subnormal compares as the zero of its sign (the
@@ -205,8 +205,8 @@ def check : IO (Nat × Nat) := do
       for b in bits do
         let x := c x86Policy a b
         let xs := match name with
-          | "eq" => Spec.eq fmt a b | "lt" => Spec.lt fmt a b | "le" => Spec.le fmt a b
-          | _ => Spec.unordered fmt a b
+          | "eq" => Spec.eq x86Policy fmt a b | "lt" => Spec.lt x86Policy fmt a b | "le" => Spec.le x86Policy fmt a b
+          | _ => Spec.unordered x86Policy fmt a b
         checked := checked + 1
         if x != xs then
           failures := failures + 1
@@ -260,12 +260,6 @@ def check : IO (Nat × Nat) := do
             if IEEEFloat.Ref.toInt P fmt rm signed w a != IEEEFloat.Spec.toInt P fmt rm signed w a then
               failures := failures + 1
               IO.println s!"  FAIL Ref.toInt {pn} {repr rm} {signed} {w} {a.toNat}"
-  for w in [3, 4, 8] do
-    for a in bits do
-      checked := checked + 1
-      if Ref.cvtt fmt w a != IEEEFloat.Ref.toInt x86Policy fmt .towardZero true w a then
-        failures := failures + 1
-        IO.println s!"  FAIL cvtt as Ref.toInt {w} {a.toNat}"
   -- Ref.roundWith against roundWith
   for t in [Tininess.beforeRounding, .afterRounding] do
     for rm in modes do

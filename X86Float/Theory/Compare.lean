@@ -37,7 +37,7 @@ The four-way comparison `Spec.cmp` and the predicates, instructions and
 -/
 
 namespace X86Float
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 open RatPow
@@ -47,52 +47,52 @@ variable {f : Format}
 /-! ## The IEEE predicates -/
 
 /-- `compareQuietEqual` is `cmp = .eq`. -/
-theorem eq_iff (a b : Bits f) : (eq f a b).1 = true ↔ cmp f a b = .eq := by simp [eq]
+theorem eq_iff (a b : Bits f) : (Spec.eq x86Policy f a b).1 = true ↔ cmp f a b = .eq := by simp [eq_cmp]
 
 /-- `compareSignalingLess` is `cmp = .lt`. -/
-theorem lt_iff (a b : Bits f) : (lt f a b).1 = true ↔ cmp f a b = .lt := by simp [lt]
+theorem lt_iff (a b : Bits f) : (Spec.lt x86Policy f a b).1 = true ↔ cmp f a b = .lt := by simp [lt_cmp]
 
 /-- `compareSignalingLessEqual` is `cmp = .lt ∨ cmp = .eq`. -/
 theorem le_iff (a b : Bits f) :
-    (le f a b).1 = true ↔ cmp f a b = .lt ∨ cmp f a b = .eq := by simp [le]
+    (Spec.le x86Policy f a b).1 = true ↔ cmp f a b = .lt ∨ cmp f a b = .eq := by simp [le_cmp]
 
 /-- `le` is `lt` or `eq`, as booleans. -/
-theorem le_eq_lt_or_eq (a b : Bits f) : (le f a b).1 = ((lt f a b).1 || (eq f a b).1) := rfl
+theorem le_eq_lt_or_eq (a b : Bits f) : (Spec.le x86Policy f a b).1 = ((Spec.lt x86Policy f a b).1 || (Spec.eq x86Policy f a b).1) := rfl
 
 /-- `compareQuietUnordered` holds exactly when an operand is a NaN. -/
 theorem unordered_iff (a b : Bits f) :
-    (unordered f a b).1 = true ↔ a.isNaN = true ∨ b.isNaN = true := by
-  simp only [unordered, beq_iff_eq]; exact cmp_unordered_iff a b
+    (Spec.unordered x86Policy f a b).1 = true ↔ a.isNaN = true ∨ b.isNaN = true := by
+  simp only [unordered_cmp, beq_iff_eq]; exact cmp_unordered_iff a b
 
 /-- "Greater than" is "less than" with the operands exchanged. -/
-theorem lt_swap_iff (a b : Bits f) : (lt f b a).1 = true ↔ cmp f a b = .gt :=
+theorem lt_swap_iff (a b : Bits f) : (Spec.lt x86Policy f b a).1 = true ↔ cmp f a b = .gt :=
   (lt_iff b a).trans (cmp_lt_iff_gt b a)
 
 /-- `≥` is `≤` with the operands exchanged. -/
 theorem le_swap_iff (a b : Bits f) :
-    (le f b a).1 = true ↔ cmp f a b = .gt ∨ cmp f a b = .eq := by
+    (Spec.le x86Policy f b a).1 = true ↔ cmp f a b = .gt ∨ cmp f a b = .eq := by
   rw [le_iff, cmp_swap a b]; cases cmp f a b <;> simp [Cmp.swap]
 
-theorem eq_comm' (a b : Bits f) : (eq f a b).1 = (eq f b a).1 := by
-  simp only [eq]; rw [cmp_swap a b]; cases cmp f a b <;> rfl
+theorem eq_comm' (a b : Bits f) : (Spec.eq x86Policy f a b).1 = (Spec.eq x86Policy f b a).1 := by
+  simp only [eq_cmp]; rw [cmp_swap a b]; cases cmp f a b <;> rfl
 
 /-- Equality is reflexive on non-NaN values. -/
-theorem eq_refl_of_not_isNaN (a : Bits f) (h : a.isNaN = false) : (eq f a a).1 = true :=
+theorem eq_refl_of_not_isNaN (a : Bits f) (h : a.isNaN = false) : (Spec.eq x86Policy f a a).1 = true :=
   (eq_iff a a).2 (cmp_self a h)
 
 /-- A NaN is not equal to itself. -/
-theorem eq_self_of_isNaN (a : Bits f) (h : a.isNaN = true) : (eq f a a).1 = false := by
-  have := (cmp_unordered_iff a a).2 (.inl h); simp [eq, this]
+theorem eq_self_of_isNaN (a : Bits f) (h : a.isNaN = true) : (Spec.eq x86Policy f a a).1 = false := by
+  have := (cmp_unordered_iff a a).2 (.inl h); simp [eq_cmp, this]
 
 /-- `lt` is irreflexive. -/
-theorem lt_irrefl (a : Bits f) : (lt f a a).1 = false := by
+theorem lt_irrefl (a : Bits f) : (Spec.lt x86Policy f a a).1 = false := by
   cases h : a.isNaN
-  · simp [lt, cmp_self a h]
-  · have := (cmp_unordered_iff a a).2 (.inl h); simp [lt, this]
+  · simp [lt_cmp, cmp_self a h]
+  · have := (cmp_unordered_iff a a).2 (.inl h); simp [lt_cmp, this]
 
 /-- Any two zeros compare equal. -/
 theorem eq_of_isZero {a b : Bits f} (ha : a.isZero = true) (hb : b.isZero = true) :
-    (eq f a b).1 = true := (eq_iff a b).2 (cmp_of_isZero ha hb)
+    (Spec.eq x86Policy f a b).1 = true := (eq_iff a b).2 (cmp_of_isZero ha hb)
 
 private theorem decode_zero (he : 0 < f.e) (s : Bool) : decode (zero f s) = Value.zero s := by
   apply decode_encode
@@ -105,68 +105,68 @@ private theorem zero_isZero (he : 0 < f.e) (s : Bool) : (zero f s).isZero = true
   show (decode _).isZero = true; rw [decode_zero he]; rfl
 
 /-- `+0 == -0`, without flags. -/
-theorem eq_zero_negZero (he : 0 < f.e) : eq f (zero f false) (zero f true) = (true, {}) := by
+theorem eq_zero_negZero (he : 0 < f.e) : Spec.eq x86Policy f (zero f false) (zero f true) = (true, {}) := by
   have h := eq_of_isZero (zero_isZero (f := f) he false) (zero_isZero he true)
   have hz : ∀ s, (zero f s).isNaN = false ∧ (zero f s).isSNaN = false ∧
       (zero f s).isSubnormal = false := by
     intro s
     simp only [Bits.isNaN, Bits.isSNaN, Bits.isSubnormal, decode_zero he]
     cases s <;> simp [Value.zero, Value.isNaN, Value.isSNaN, Value.isSubnormal, Value.cls]
-  simp only [eq, Prod.mk.injEq]
+  simp only [eq_cmp, Prod.mk.injEq]
   refine ⟨h, ?_⟩
   simp [cmpDenormal, (hz true).1, (hz true).2.1, (hz false).1, (hz false).2.1, (hz true).2.2, (hz false).2.2]
 
-theorem eq_invalid (a b : Bits f) : (eq f a b).2.invalid = (a.isSNaN || b.isSNaN) := rfl
+theorem eq_invalid (a b : Bits f) : (Spec.eq x86Policy f a b).2.invalid = (a.isSNaN || b.isSNaN) := rfl
 theorem unordered_invalid (a b : Bits f) :
-    (unordered f a b).2.invalid = (a.isSNaN || b.isSNaN) := rfl
-theorem lt_invalid (a b : Bits f) : (lt f a b).2.invalid = (a.isNaN || b.isNaN) := rfl
-theorem le_invalid (a b : Bits f) : (le f a b).2.invalid = (a.isNaN || b.isNaN) := rfl
+    (Spec.unordered x86Policy f a b).2.invalid = (a.isSNaN || b.isSNaN) := rfl
+theorem lt_invalid (a b : Bits f) : (Spec.lt x86Policy f a b).2.invalid = (a.isNaN || b.isNaN) := rfl
+theorem le_invalid (a b : Bits f) : (Spec.le x86Policy f a b).2.invalid = (a.isNaN || b.isNaN) := rfl
 
 /-! ## `ucomis*` and `comis*` -/
 
 /-- ZF (bit 6) of the RFLAGS image: equal or unordered. -/
-theorem Cmp.rflags_zf (c : Cmp) : (X86Float.Spec.Cmp.rflags c).testBit 6 = (c == .eq || c == .unordered) := by
+theorem rflags_zf (c : Cmp) : (rflags c).testBit 6 = (c == .eq || c == .unordered) := by
   cases c <;> decide
 
 /-- PF (bit 2): unordered. -/
-theorem Cmp.rflags_pf (c : Cmp) : (X86Float.Spec.Cmp.rflags c).testBit 2 = (c == .unordered) := by
+theorem rflags_pf (c : Cmp) : (rflags c).testBit 2 = (c == .unordered) := by
   cases c <;> decide
 
 /-- CF (bit 0): less or unordered. -/
-theorem Cmp.rflags_cf (c : Cmp) : (X86Float.Spec.Cmp.rflags c).testBit 0 = (c == .lt || c == .unordered) := by
+theorem rflags_cf (c : Cmp) : (rflags c).testBit 0 = (c == .lt || c == .unordered) := by
   cases c <;> decide
 
 /-- Only ZF, PF and CF can be set (OF, SF, AF are cleared). -/
-theorem Cmp.rflags_eq (c : Cmp) :
-    (X86Float.Spec.Cmp.rflags c) = (if (X86Float.Spec.Cmp.rflags c).testBit 6 then 0x40 else 0) + (if (X86Float.Spec.Cmp.rflags c).testBit 2 then 0x04 else 0) +
-      (if (X86Float.Spec.Cmp.rflags c).testBit 0 then 0x01 else 0) := by
+theorem rflags_eq (c : Cmp) :
+    rflags c = (if (rflags c).testBit 6 then 0x40 else 0) + (if (rflags c).testBit 2 then 0x04 else 0) +
+      (if (rflags c).testBit 0 then 0x01 else 0) := by
   cases c <;> decide
 
 /-- The RFLAGS triple determines the comparison result. -/
-theorem Cmp.rflags_injective {c d : Cmp} (h : (X86Float.Spec.Cmp.rflags c) = (X86Float.Spec.Cmp.rflags d)) : c = d := by
-  cases c <;> cases d <;> first | rfl | (simp [Cmp.rflags] at h)
+theorem rflags_injective {c d : Cmp} (h : rflags c = rflags d) : c = d := by
+  cases c <;> cases d <;> first | rfl | (simp [rflags] at h)
 
-theorem ucomi_fst (a b : Bits f) : (ucomi f a b).1 = cmp f a b := rfl
-theorem comi_fst (a b : Bits f) : (comi f a b).1 = cmp f a b := rfl
+theorem ucomi_fst (a b : Bits f) : (Spec.compare x86Policy f false a b).1 = cmp f a b := rfl
+theorem comi_fst (a b : Bits f) : (Spec.compare x86Policy f true a b).1 = cmp f a b := rfl
 
 /-- `ucomis*` raises invalid exactly for a signalling NaN operand. -/
-theorem ucomi_invalid (a b : Bits f) : (ucomi f a b).2.invalid = (a.isSNaN || b.isSNaN) := rfl
+theorem ucomi_invalid (a b : Bits f) : (Spec.compare x86Policy f false a b).2.invalid = (a.isSNaN || b.isSNaN) := rfl
 
 /-- `comis*` raises invalid for any NaN operand. -/
-theorem comi_invalid (a b : Bits f) : (comi f a b).2.invalid = (a.isNaN || b.isNaN) := rfl
+theorem comi_invalid (a b : Bits f) : (Spec.compare x86Policy f true a b).2.invalid = (a.isNaN || b.isNaN) := rfl
 
 /-- The flags of `ucomis*`: invalid for an SNaN, denormal for a subnormal
 operand when neither is a NaN, nothing else. -/
 theorem ucomi_snd (a b : Bits f) :
-    (ucomi f a b).2 = { invalid := a.isSNaN || b.isSNaN, denormal := cmpDenormal f a b } := rfl
+    (Spec.compare x86Policy f false a b).2 = { invalid := a.isSNaN || b.isSNaN, denormal := cmpDenormal f a b } := rfl
 
 theorem comi_snd (a b : Bits f) :
-    (comi f a b).2 = { invalid := a.isNaN || b.isNaN, denormal := cmpDenormal f a b } := rfl
+    (Spec.compare x86Policy f true a b).2 = { invalid := a.isNaN || b.isNaN, denormal := cmpDenormal f a b } := rfl
 
 /-- The `ucomis*`/`comis*` RFLAGS table: `ZF PF CF` is `1 1 1` for
 unordered, `0 0 0` for greater, `0 0 1` for less, `1 0 0` for equal. -/
 theorem ucomi_rflags (a b : Bits f) :
-    (X86Float.Spec.Cmp.rflags (ucomi f a b).1) =
+    rflags (Spec.compare x86Policy f false a b).1 =
       if a.isNaN = true ∨ b.isNaN = true then 0x45
       else if cmp f a b = .lt then 0x01
       else if cmp f a b = .eq then 0x40 else 0x00 := by
@@ -175,26 +175,26 @@ theorem ucomi_rflags (a b : Bits f) :
   · rw [(cmp_unordered_iff a b).2 h, ite_eq_left h]; rfl
   · rw [ite_eq_right h]
     have := mt (cmp_unordered_iff a b).1 h
-    revert this; cases cmp f a b <;> simp [Cmp.rflags]
+    revert this; cases cmp f a b <;> simp [rflags]
 
-theorem comi_rflags (a b : Bits f) : (X86Float.Spec.Cmp.rflags (comi f a b).1) = (X86Float.Spec.Cmp.rflags (ucomi f a b).1) := rfl
+theorem comi_rflags (a b : Bits f) : rflags (Spec.compare x86Policy f true a b).1 = rflags (Spec.compare x86Policy f false a b).1 := rfl
 
 /-- `ucomis*` ZF: equal or unordered. -/
 theorem ucomi_zf (a b : Bits f) :
-    (X86Float.Spec.Cmp.rflags (ucomi f a b).1).testBit 6 = true ↔
+    (rflags (Spec.compare x86Policy f false a b).1).testBit 6 = true ↔
       cmp f a b = .eq ∨ a.isNaN = true ∨ b.isNaN = true := by
-  rw [Cmp.rflags_zf, ucomi_fst, ← cmp_unordered_iff]; simp
+  rw [rflags_zf, ucomi_fst, ← cmp_unordered_iff]; simp
 
 /-- `ucomis*` PF: unordered. -/
 theorem ucomi_pf (a b : Bits f) :
-    (X86Float.Spec.Cmp.rflags (ucomi f a b).1).testBit 2 = true ↔ a.isNaN = true ∨ b.isNaN = true := by
-  rw [Cmp.rflags_pf, ucomi_fst, ← cmp_unordered_iff]; simp
+    (rflags (Spec.compare x86Policy f false a b).1).testBit 2 = true ↔ a.isNaN = true ∨ b.isNaN = true := by
+  rw [rflags_pf, ucomi_fst, ← cmp_unordered_iff]; simp
 
 /-- `ucomis*` CF: less or unordered. -/
 theorem ucomi_cf (a b : Bits f) :
-    (X86Float.Spec.Cmp.rflags (ucomi f a b).1).testBit 0 = true ↔
+    (rflags (Spec.compare x86Policy f false a b).1).testBit 0 = true ↔
       cmp f a b = .lt ∨ a.isNaN = true ∨ b.isNaN = true := by
-  rw [Cmp.rflags_cf, ucomi_fst, ← cmp_unordered_iff]; simp
+  rw [rflags_cf, ucomi_fst, ← cmp_unordered_iff]; simp
 
 /-! ## x86 `min` and `max` -/
 
@@ -272,6 +272,6 @@ theorem max_table (a b : Bits f) :
   · rw [ite_eq_left hz]; exact max_of_isZero hz.1 hz.2
   · rw [ite_eq_right hz]; exact max_fst a b
 
-end Spec
+end SSE
 end X86Float
 

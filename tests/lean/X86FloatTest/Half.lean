@@ -14,13 +14,14 @@ independent parts: an integer-arithmetic oracle ("A") that the Lean side
 compares against, and a hardware-instruction oracle ("B", F16C, SSE and
 AVX512-BF16) that the C program compares with A itself (`selfcheck`).
 
-The model under test is `Ref` (proved equal to `Spec` in
-`X86Float/Ref/Correct.lean`), which is fast enough to sweep all 2^32 pairs;
-`Spec` itself is compared with the oracle on a seeded sample, and with
-`Ref` on another.  The IEEE predicates `eq lt le unordered` have no `Ref`
-form: under `Ref` they are read off `Ref.ucomi`/`Ref.comi` (as `Spec.eq`
-etc. are defined from `Spec.cmp` with the `ucomi`/`comi` flags), and the
-`Spec` sample runs `Spec.eq` etc. themselves.  Classification, `neg` and
+The model under test is `Ref` at `x86Policy` (proved equal to `Spec` by
+`IEEEFloat.Ref.add_eq_spec` and the rest), which is fast enough to sweep
+all 2^32 pairs; `Spec` itself is compared with the oracle on a seeded
+sample, and with `Ref` on another.  The IEEE predicates `eq lt le
+unordered` have no `Ref` form: under `Ref` they are read off the
+comparison `Ref.cmp` with the `ucomi`/`comi` flags (as `Spec.eq` etc. are
+defined from `Spec.cmp`), and the `Spec` sample runs `Spec.eq` etc.
+themselves.  Classification, `neg` and
 `abs` are the `Spec` (bit-level) definitions under both.
 
 Contract (tests/ORACLES.md): result bits including NaN payloads and zero
@@ -38,7 +39,7 @@ inductive HOp where
   | from32 | from64
   /-- SSE `min`/`max`. -/
   | min | max
-  /-- `ucomi`/`comi`: the result is the RFLAGS bits (`Spec.Cmp.rflags`). -/
+  /-- `ucomi`/`comi`: the result is the RFLAGS bits (`SSE.rflags`). -/
   | ucomi | comi
   /-- IEEE predicates: the result is `1` or `0`. -/
   | eq | lt | le | unord
@@ -109,15 +110,16 @@ structure HImpl where
   le : (f : Format) → Bits f → Bits f → Bool × Flags
   unord : (f : Format) → Bits f → Bits f → Bool × Flags
 
-def specH : HImpl := ⟨specImpl, Spec.eq, Spec.lt, Spec.le, Spec.unordered⟩
+def specH : HImpl :=
+  ⟨specImpl, Spec.eq x86Policy, Spec.lt x86Policy, Spec.le x86Policy, Spec.unordered x86Policy⟩
 
-/-- The predicates from `Ref.ucomi` (quiet) and `Ref.comi` (signalling). -/
+/-- The predicates from the reference `ucomi` (quiet) and `comi` (signalling). -/
 def refH : HImpl where
   base := refImpl
-  eq f a b := let r := Ref.ucomi f a b; (r.1 == .eq, r.2)
-  lt f a b := let r := Ref.comi f a b; (r.1 == .lt, r.2)
-  le f a b := let r := Ref.comi f a b; (r.1 == .lt || r.1 == .eq, r.2)
-  unord f a b := let r := Ref.ucomi f a b; (r.1 == .unordered, r.2)
+  eq f a b := let r := refImpl.ucomi f a b; (r.1 == .eq, r.2)
+  lt f a b := let r := refImpl.comi f a b; (r.1 == .lt, r.2)
+  le f a b := let r := refImpl.comi f a b; (r.1 == .lt || r.1 == .eq, r.2)
+  unord f a b := let r := refImpl.ucomi f a b; (r.1 == .unordered, r.2)
 
 /-- The class index of the oracle: zero, subnormal, normal, infinity, quiet
 NaN, signalling NaN. -/
@@ -127,7 +129,7 @@ def clsIndex : FpClass → UInt64
 @[inline] def outR {g : Format} (r : Bits g × Flags) : UInt64 × UInt8 :=
   (r.1.toNat.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
 @[inline] def outC (r : Spec.Cmp × Flags) : UInt64 × UInt8 :=
-  ((X86Float.Spec.Cmp.rflags r.1).toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+  ((X86Float.SSE.rflags r.1).toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
 @[inline] def outB (r : Bool × Flags) : UInt64 × UInt8 :=
   (if r.1 then 1 else 0, (IEEEFloat.Flags.toNat r.2).toUInt8)
 

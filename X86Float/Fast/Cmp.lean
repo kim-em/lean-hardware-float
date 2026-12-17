@@ -15,7 +15,7 @@ open IEEEFloat
 # Fast comparison: the x86 flags and min/max
 
 The comparison `cmpU` and `cmpU_eq` are the core's (`IEEEFloat.Fast.Cmp`).
-`cmpDenU` is `Spec.cmpDenormal`, `cmpFlags` the flags of an x86 comparison.
+`cmpDenU` is `SSE.cmpDenormal`, `cmpFlags` the flags of an x86 comparison.
 -/
 
 namespace X86Float
@@ -33,33 +33,35 @@ section
 variable {f : Format}
 
 theorem cmpDenU_eq (hf : Good f) (a b : Bits f) :
-    cmpDenU (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64 = Spec.cmpDenormal f a b := by
-  unfold cmpDenU Spec.cmpDenormal
+    cmpDenU (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64 = SSE.cmpDenormal f a b := by
+  unfold cmpDenU SSE.cmpDenormal
   rw [isNaNU_eq hf, isNaNU_eq hf, isSubU_eq hf, isSubU_eq hf]
 
-theorem ucomiU_eq (hf : Good f) (a b : Bits f) :
+theorem ucomiU_eq_spec (hf : Good f) (a b : Bits f) :
     (cmpU (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64,
       cmpFlags (Consts.of f) (isSNaNU (Consts.of f) a.toNat.toUInt64 || isSNaNU (Consts.of f) b.toNat.toUInt64)
-        a.toNat.toUInt64 b.toNat.toUInt64) = Ref.ucomi f a b := by
-  unfold Ref.ucomi cmpFlags; rw [cmpU_eq hf, isSNaNU_eq hf, isSNaNU_eq hf, cmpDenU_eq hf]
+        a.toNat.toUInt64 b.toNat.toUInt64) = Spec.compare x86Policy f false a b := by
+  rw [SSE.compare_quiet]; unfold cmpFlags
+  rw [cmpU_eq hf, IEEEFloat.Ref.cmp_eq_spec, isSNaNU_eq hf, isSNaNU_eq hf, cmpDenU_eq hf]
 
-theorem comiU_eq (hf : Good f) (a b : Bits f) :
+theorem comiU_eq_spec (hf : Good f) (a b : Bits f) :
     (cmpU (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64,
       cmpFlags (Consts.of f) (isNaNU (Consts.of f) a.toNat.toUInt64 || isNaNU (Consts.of f) b.toNat.toUInt64)
-        a.toNat.toUInt64 b.toNat.toUInt64) = Ref.comi f a b := by
-  unfold Ref.comi cmpFlags; rw [cmpU_eq hf, isNaNU_eq hf, isNaNU_eq hf, cmpDenU_eq hf]
+        a.toNat.toUInt64 b.toNat.toUInt64) = Spec.compare x86Policy f true a b := by
+  rw [SSE.compare_signaling]; unfold cmpFlags
+  rw [cmpU_eq hf, IEEEFloat.Ref.cmp_eq_spec, isNaNU_eq hf, isNaNU_eq hf, cmpDenU_eq hf]
 
-theorem minU_eq (hf : Good f) (a b : Bits f) :
+theorem minU_eq_spec (hf : Good f) (a b : Bits f) :
     (if cmpU (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64 == .lt then a else b,
       cmpFlags (Consts.of f) (isNaNU (Consts.of f) a.toNat.toUInt64 || isNaNU (Consts.of f) b.toNat.toUInt64)
-        a.toNat.toUInt64 b.toNat.toUInt64) = Ref.min f a b := by
-  unfold Ref.min cmpFlags; rw [cmpU_eq hf, isNaNU_eq hf, isNaNU_eq hf, cmpDenU_eq hf]
+        a.toNat.toUInt64 b.toNat.toUInt64) = SSE.min f a b := by
+  unfold SSE.min cmpFlags; rw [cmpU_eq hf, IEEEFloat.Ref.cmp_eq_spec, isNaNU_eq hf, isNaNU_eq hf, cmpDenU_eq hf]
 
-theorem maxU_eq (hf : Good f) (a b : Bits f) :
+theorem maxU_eq_spec (hf : Good f) (a b : Bits f) :
     (if cmpU (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64 == .gt then a else b,
       cmpFlags (Consts.of f) (isNaNU (Consts.of f) a.toNat.toUInt64 || isNaNU (Consts.of f) b.toNat.toUInt64)
-        a.toNat.toUInt64 b.toNat.toUInt64) = Ref.max f a b := by
-  unfold Ref.max cmpFlags; rw [cmpU_eq hf, isNaNU_eq hf, isNaNU_eq hf, cmpDenU_eq hf]
+        a.toNat.toUInt64 b.toNat.toUInt64) = SSE.max f a b := by
+  unfold SSE.max cmpFlags; rw [cmpU_eq hf, IEEEFloat.Ref.cmp_eq_spec, isNaNU_eq hf, isNaNU_eq hf, cmpDenU_eq hf]
 
 end
 

@@ -73,72 +73,72 @@ def cases32 : List Case :=
     showBF (if rm == .nearestEven then (plain, r.2) else r)
   [ { name := "F32.add", arity := 2, src := .f32, boundary := some "add", rounds := true
       api := fun rm x y _ => both (F32.addWith rm (b x) (b y)) (F32.add (b x) (b y)) rm
-      ref := fun rm x y _ => showBF (Ref.add B32 rm (b x) (b y)) },
+      ref := fun rm x y _ => showBF (Ref.add x86Policy B32 rm (b x) (b y)) },
     { name := "F32.sub", arity := 2, src := .f32, boundary := some "sub", rounds := true
       api := fun rm x y _ => both (F32.subWith rm (b x) (b y)) (F32.sub (b x) (b y)) rm
-      ref := fun rm x y _ => showBF (Ref.sub B32 rm (b x) (b y)) },
+      ref := fun rm x y _ => showBF (Ref.sub x86Policy B32 rm (b x) (b y)) },
     { name := "F32.mul", arity := 2, src := .f32, boundary := some "mul", rounds := true
       api := fun rm x y _ => both (F32.mulWith rm (b x) (b y)) (F32.mul (b x) (b y)) rm
-      ref := fun rm x y _ => showBF (Ref.mul B32 rm (b x) (b y)) },
+      ref := fun rm x y _ => showBF (Ref.mul x86Policy B32 rm (b x) (b y)) },
     { name := "F32.div", arity := 2, src := .f32, boundary := some "div", rounds := true
       api := fun rm x y _ => both (F32.divWith rm (b x) (b y)) (F32.div (b x) (b y)) rm
-      ref := fun rm x y _ => showBF (Ref.div B32 rm (b x) (b y)) },
+      ref := fun rm x y _ => showBF (Ref.div x86Policy B32 rm (b x) (b y)) },
     { name := "F32.sqrt", arity := 1, src := .f32, boundary := some "sqrt", rounds := true
       api := fun rm x _ _ => both (F32.sqrtWith rm (b x)) (F32.sqrt (b x)) rm
-      ref := fun rm x _ _ => showBF (Ref.sqrt B32 rm (b x)) },
+      ref := fun rm x _ _ => showBF (Ref.sqrt x86Policy B32 rm (b x)) },
     { name := "F32.fma", arity := 3, src := .f32, boundary := some "fma", rounds := true
       api := fun rm x y z => both (F32.fmaWith rm (b x) (b y) (b z)) (F32.fma (b x) (b y) (b z)) rm
-      ref := fun rm x y z => showBF (Ref.fma B32 rm (b x) (b y) (b z)) },
+      ref := fun rm x y z => showBF (Ref.fma x86Policy B32 rm (b x) (b y) (b z)) },
     { name := "F32.fmadd132", arity := 3, src := .f32, rounds := true
       api := fun rm x y z =>
         both (F32.fmadd132With rm (b x) (b y) (b z)) (F32.fmadd132 (b x) (b y) (b z)) rm
-      ref := fun rm x y z => showBF (Ref.fmadd132 B32 rm (b x) (b y) (b z)) },
+      ref := fun rm x y z => showBF (Ref.fma x86Policy B32 rm (b x) (b z) (b y)) },
     { name := "F32.fmadd213", arity := 3, src := .f32, rounds := true
       api := fun rm x y z =>
         both (F32.fmadd213With rm (b x) (b y) (b z)) (F32.fmadd213 (b x) (b y) (b z)) rm
-      ref := fun rm x y z => showBF (Ref.fmadd213 B32 rm (b x) (b y) (b z)) },
+      ref := fun rm x y z => showBF (Ref.fma x86Policy B32 rm (b y) (b x) (b z)) },
     { name := "F32.fmadd231", arity := 3, src := .f32, rounds := true
       api := fun rm x y z =>
         both (F32.fmadd231With rm (b x) (b y) (b z)) (F32.fmadd231 (b x) (b y) (b z)) rm
-      ref := fun rm x y z => showBF (Ref.fmadd231 B32 rm (b x) (b y) (b z)) },
+      ref := fun rm x y z => showBF (Ref.fma x86Policy B32 rm (b y) (b z) (b x)) },
     { name := "F32.ofInt32", arity := 1, src := .i32, rounds := true
       api := fun rm n _ _ => both (F32.ofInt32With rm (bv n)) (F32.ofInt32 (bv n)) rm
-      ref := fun rm n _ _ => showBF (Ref.ofInt B32 rm (bv (w := 32) n).toInt) },
+      ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B32 rm (bv (w := 32) n).toInt) },
     { name := "F32.ofInt64", arity := 1, src := .i64, rounds := true
       api := fun rm n _ _ => both (F32.ofInt64With rm (i64 n)) (F32.ofInt64 (i64 n)) rm
-      ref := fun rm n _ _ => showBF (Ref.ofInt B32 rm (i64 n).toInt) },
+      ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B32 rm (i64 n).toInt) },
     { name := "F32.ofUInt32", arity := 1, src := .i32, rounds := true
       api := fun rm n _ _ => both (F32.ofUInt32With rm (bv n)) (F32.ofUInt32 (bv n)) rm
-      ref := fun rm n _ _ => showBF (Ref.ofInt B32 rm (n % 2 ^ 32 : Nat)) },
+      ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B32 rm (n % 2 ^ 32 : Nat)) },
     { name := "F32.ofUInt64", arity := 1, src := .i64, rounds := true
       api := fun rm n _ _ => both (F32.ofUInt64With rm (i64 n)) (F32.ofUInt64 (i64 n)) rm
-      ref := fun rm n _ _ => showBF (Ref.ofInt B32 rm (n % 2 ^ 64 : Nat)) },
+      ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B32 rm (n % 2 ^ 64 : Nat)) },
     { name := "F32.toF64", arity := 1, src := .f32, rounds := false
       api := fun _ x _ _ => let r := F32.toF64With (b x); showBF (F32.toF64 (b x), r.2) ++ " " ++ showBF r
-      ref := fun _ x _ _ => let r := Ref.convert B32 B64 .nearestEven (b x); showBF r ++ " " ++ showBF r },
+      ref := fun _ x _ _ => let r := Ref.convert x86Policy .nearestEven B32 B64 (b x); showBF r ++ " " ++ showBF r },
     { name := "F32.min", arity := 2, src := .f32, rounds := false
       api := fun _ x y _ => let r := F32.minWith (b x) (b y); showBF (F32.min (b x) (b y), r.2) ++ " " ++ showBF r
-      ref := fun _ x y _ => let r := Ref.min B32 (b x) (b y); showBF r ++ " " ++ showBF r },
+      ref := fun _ x y _ => let r := SSE.min B32 (b x) (b y); showBF r ++ " " ++ showBF r },
     { name := "F32.max", arity := 2, src := .f32, rounds := false
       api := fun _ x y _ => let r := F32.maxWith (b x) (b y); showBF (F32.max (b x) (b y), r.2) ++ " " ++ showBF r
-      ref := fun _ x y _ => let r := Ref.max B32 (b x) (b y); showBF r ++ " " ++ showBF r },
+      ref := fun _ x y _ => let r := SSE.max B32 (b x) (b y); showBF r ++ " " ++ showBF r },
     { name := "F32.cmp", arity := 2, src := .f32, rounds := false
       api := fun _ x y _ =>
         s!"{reprStr (F32.cmp (b x) (b y))} {showCF (F32.ucomi (b x) (b y))} {showCF (F32.comi (b x) (b y))} \
           {(F32.cmpRflags (b x) (b y)).toNat} {F32.eq (b x) (b y)} {F32.lt (b x) (b y)} \
           {F32.le (b x) (b y)} {F32.unordered (b x) (b y)}"
       ref := fun _ x y _ =>
-        s!"{reprStr (Ref.cmp B32 (b x) (b y))} {showCF (Ref.ucomi B32 (b x) (b y))} \
-          {showCF (Ref.comi B32 (b x) (b y))} {(X86Float.Spec.Cmp.rflags (Ref.cmp B32 (b x) (b y)))} \
-          {(Spec.eq B32 (b x) (b y)).1} {(Spec.lt B32 (b x) (b y)).1} \
-          {(Spec.le B32 (b x) (b y)).1} {(Spec.unordered B32 (b x) (b y)).1}" },
+        s!"{reprStr (Ref.cmp B32 (b x) (b y))} {showCF (Spec.compare x86Policy B32 false (b x) (b y))} \
+          {showCF (Spec.compare x86Policy B32 true (b x) (b y))} {(X86Float.SSE.rflags (Ref.cmp B32 (b x) (b y)))} \
+          {(Spec.eq x86Policy B32 (b x) (b y)).1} {(Spec.lt x86Policy B32 (b x) (b y)).1} \
+          {(Spec.le x86Policy B32 (b x) (b y)).1} {(Spec.unordered x86Policy B32 (b x) (b y)).1}" },
     { name := "F32.cvtt", arity := 1, src := .f32, rounds := false
       api := fun _ x _ _ =>
         s!"{showBF (F32.cvtt32 (b x), (F32.cvtt32With (b x)).2)} {showBF (F32.cvtt32With (b x))} \
           {showBF (F32.cvtt64 (b x), (F32.cvtt64With (b x)).2)} {showBF (F32.cvtt64With (b x))}"
       ref := fun _ x _ _ =>
-        s!"{showBF (Ref.cvtt B32 32 (b x))} {showBF (Ref.cvtt B32 32 (b x))} \
-          {showBF (Ref.cvtt B32 64 (b x))} {showBF (Ref.cvtt B32 64 (b x))}" },
+        s!"{showBF (Ref.toInt x86Policy B32 .towardZero true 32 (b x))} {showBF (Ref.toInt x86Policy B32 .towardZero true 32 (b x))} \
+          {showBF (Ref.toInt x86Policy B32 .towardZero true 64 (b x))} {showBF (Ref.toInt x86Policy B32 .towardZero true 64 (b x))}" },
     { name := "F32.toInt?", arity := 1, src := .f32, rounds := false
       api := fun _ x _ _ =>
         s!"{(F32.toInt32? (b x)).map (·.toInt)} {(F32.toInt64? (b x)).map (·.toInt)} \
@@ -167,74 +167,74 @@ def cases64 : List Case :=
     showBF (if rm == .nearestEven then (plain, r.2) else r)
   [ { name := "F64.add", arity := 2, src := .f64, boundary := some "add", rounds := true
       api := fun rm x y _ => both (F64.addWith rm (b x) (b y)) (F64.add (b x) (b y)) rm
-      ref := fun rm x y _ => showBF (Ref.add B64 rm (b x) (b y)) },
+      ref := fun rm x y _ => showBF (Ref.add x86Policy B64 rm (b x) (b y)) },
     { name := "F64.sub", arity := 2, src := .f64, boundary := some "sub", rounds := true
       api := fun rm x y _ => both (F64.subWith rm (b x) (b y)) (F64.sub (b x) (b y)) rm
-      ref := fun rm x y _ => showBF (Ref.sub B64 rm (b x) (b y)) },
+      ref := fun rm x y _ => showBF (Ref.sub x86Policy B64 rm (b x) (b y)) },
     { name := "F64.mul", arity := 2, src := .f64, boundary := some "mul", rounds := true
       api := fun rm x y _ => both (F64.mulWith rm (b x) (b y)) (F64.mul (b x) (b y)) rm
-      ref := fun rm x y _ => showBF (Ref.mul B64 rm (b x) (b y)) },
+      ref := fun rm x y _ => showBF (Ref.mul x86Policy B64 rm (b x) (b y)) },
     { name := "F64.div", arity := 2, src := .f64, boundary := some "div", rounds := true
       api := fun rm x y _ => both (F64.divWith rm (b x) (b y)) (F64.div (b x) (b y)) rm
-      ref := fun rm x y _ => showBF (Ref.div B64 rm (b x) (b y)) },
+      ref := fun rm x y _ => showBF (Ref.div x86Policy B64 rm (b x) (b y)) },
     { name := "F64.sqrt", arity := 1, src := .f64, boundary := some "sqrt", rounds := true
       api := fun rm x _ _ => both (F64.sqrtWith rm (b x)) (F64.sqrt (b x)) rm
-      ref := fun rm x _ _ => showBF (Ref.sqrt B64 rm (b x)) },
+      ref := fun rm x _ _ => showBF (Ref.sqrt x86Policy B64 rm (b x)) },
     { name := "F64.fma", arity := 3, src := .f64, boundary := some "fma", rounds := true
       api := fun rm x y z => both (F64.fmaWith rm (b x) (b y) (b z)) (F64.fma (b x) (b y) (b z)) rm
-      ref := fun rm x y z => showBF (Ref.fma B64 rm (b x) (b y) (b z)) },
+      ref := fun rm x y z => showBF (Ref.fma x86Policy B64 rm (b x) (b y) (b z)) },
     { name := "F64.fmadd132", arity := 3, src := .f64, rounds := true
       api := fun rm x y z =>
         both (F64.fmadd132With rm (b x) (b y) (b z)) (F64.fmadd132 (b x) (b y) (b z)) rm
-      ref := fun rm x y z => showBF (Ref.fmadd132 B64 rm (b x) (b y) (b z)) },
+      ref := fun rm x y z => showBF (Ref.fma x86Policy B64 rm (b x) (b z) (b y)) },
     { name := "F64.fmadd213", arity := 3, src := .f64, rounds := true
       api := fun rm x y z =>
         both (F64.fmadd213With rm (b x) (b y) (b z)) (F64.fmadd213 (b x) (b y) (b z)) rm
-      ref := fun rm x y z => showBF (Ref.fmadd213 B64 rm (b x) (b y) (b z)) },
+      ref := fun rm x y z => showBF (Ref.fma x86Policy B64 rm (b y) (b x) (b z)) },
     { name := "F64.fmadd231", arity := 3, src := .f64, rounds := true
       api := fun rm x y z =>
         both (F64.fmadd231With rm (b x) (b y) (b z)) (F64.fmadd231 (b x) (b y) (b z)) rm
-      ref := fun rm x y z => showBF (Ref.fmadd231 B64 rm (b x) (b y) (b z)) },
+      ref := fun rm x y z => showBF (Ref.fma x86Policy B64 rm (b y) (b z) (b x)) },
     { name := "F64.ofInt32", arity := 1, src := .i32, rounds := true
       api := fun rm n _ _ => both (F64.ofInt32With rm (i32 n)) (F64.ofInt32 (i32 n)) rm
-      ref := fun rm n _ _ => showBF (Ref.ofInt B64 rm (i32 n).toInt) },
+      ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B64 rm (i32 n).toInt) },
     { name := "F64.ofInt64", arity := 1, src := .i64, rounds := true
       api := fun rm n _ _ => both (F64.ofInt64With rm (b n)) (F64.ofInt64 (b n)) rm
-      ref := fun rm n _ _ => showBF (Ref.ofInt B64 rm (b n).toInt) },
+      ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B64 rm (b n).toInt) },
     { name := "F64.ofUInt32", arity := 1, src := .i32, rounds := true
       api := fun rm n _ _ => both (F64.ofUInt32With rm (i32 n)) (F64.ofUInt32 (i32 n)) rm
-      ref := fun rm n _ _ => showBF (Ref.ofInt B64 rm (n % 2 ^ 32 : Nat)) },
+      ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B64 rm (n % 2 ^ 32 : Nat)) },
     { name := "F64.ofUInt64", arity := 1, src := .i64, rounds := true
       api := fun rm n _ _ => both (F64.ofUInt64With rm (b n)) (F64.ofUInt64 (b n)) rm
-      ref := fun rm n _ _ => showBF (Ref.ofInt B64 rm (n % 2 ^ 64 : Nat)) },
+      ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B64 rm (n % 2 ^ 64 : Nat)) },
     { name := "F64.toF32", arity := 1, src := .f64, boundary := some "cvt", rounds := true
       api := fun rm x _ _ =>
         let r := F64.toF32With rm (b x)
         showBF (if rm == .nearestEven then (F64.toF32 (b x), r.2) else r)
-      ref := fun rm x _ _ => showBF (Ref.convert B64 B32 rm (b x)) },
+      ref := fun rm x _ _ => showBF (Ref.convert x86Policy rm B64 B32 (b x)) },
     { name := "F64.min", arity := 2, src := .f64, rounds := false
       api := fun _ x y _ => let r := F64.minWith (b x) (b y); showBF (F64.min (b x) (b y), r.2) ++ " " ++ showBF r
-      ref := fun _ x y _ => let r := Ref.min B64 (b x) (b y); showBF r ++ " " ++ showBF r },
+      ref := fun _ x y _ => let r := SSE.min B64 (b x) (b y); showBF r ++ " " ++ showBF r },
     { name := "F64.max", arity := 2, src := .f64, rounds := false
       api := fun _ x y _ => let r := F64.maxWith (b x) (b y); showBF (F64.max (b x) (b y), r.2) ++ " " ++ showBF r
-      ref := fun _ x y _ => let r := Ref.max B64 (b x) (b y); showBF r ++ " " ++ showBF r },
+      ref := fun _ x y _ => let r := SSE.max B64 (b x) (b y); showBF r ++ " " ++ showBF r },
     { name := "F64.cmp", arity := 2, src := .f64, rounds := false
       api := fun _ x y _ =>
         s!"{reprStr (F64.cmp (b x) (b y))} {showCF (F64.ucomi (b x) (b y))} {showCF (F64.comi (b x) (b y))} \
           {(F64.cmpRflags (b x) (b y)).toNat} {F64.eq (b x) (b y)} {F64.lt (b x) (b y)} \
           {F64.le (b x) (b y)} {F64.unordered (b x) (b y)}"
       ref := fun _ x y _ =>
-        s!"{reprStr (Ref.cmp B64 (b x) (b y))} {showCF (Ref.ucomi B64 (b x) (b y))} \
-          {showCF (Ref.comi B64 (b x) (b y))} {(X86Float.Spec.Cmp.rflags (Ref.cmp B64 (b x) (b y)))} \
-          {(Spec.eq B64 (b x) (b y)).1} {(Spec.lt B64 (b x) (b y)).1} \
-          {(Spec.le B64 (b x) (b y)).1} {(Spec.unordered B64 (b x) (b y)).1}" },
+        s!"{reprStr (Ref.cmp B64 (b x) (b y))} {showCF (Spec.compare x86Policy B64 false (b x) (b y))} \
+          {showCF (Spec.compare x86Policy B64 true (b x) (b y))} {(X86Float.SSE.rflags (Ref.cmp B64 (b x) (b y)))} \
+          {(Spec.eq x86Policy B64 (b x) (b y)).1} {(Spec.lt x86Policy B64 (b x) (b y)).1} \
+          {(Spec.le x86Policy B64 (b x) (b y)).1} {(Spec.unordered x86Policy B64 (b x) (b y)).1}" },
     { name := "F64.cvtt", arity := 1, src := .f64, rounds := false
       api := fun _ x _ _ =>
         s!"{showBF (F64.cvtt32 (b x), (F64.cvtt32With (b x)).2)} {showBF (F64.cvtt32With (b x))} \
           {showBF (F64.cvtt64 (b x), (F64.cvtt64With (b x)).2)} {showBF (F64.cvtt64With (b x))}"
       ref := fun _ x _ _ =>
-        s!"{showBF (Ref.cvtt B64 32 (b x))} {showBF (Ref.cvtt B64 32 (b x))} \
-          {showBF (Ref.cvtt B64 64 (b x))} {showBF (Ref.cvtt B64 64 (b x))}" },
+        s!"{showBF (Ref.toInt x86Policy B64 .towardZero true 32 (b x))} {showBF (Ref.toInt x86Policy B64 .towardZero true 32 (b x))} \
+          {showBF (Ref.toInt x86Policy B64 .towardZero true 64 (b x))} {showBF (Ref.toInt x86Policy B64 .towardZero true 64 (b x))}" },
     { name := "F64.toInt?", arity := 1, src := .f64, rounds := false
       api := fun _ x _ _ =>
         s!"{(F64.toInt32? (b x)).map (·.toInt)} {(F64.toInt64? (b x)).map (·.toInt)} \

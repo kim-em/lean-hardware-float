@@ -41,7 +41,7 @@ format conversion (`Fast.convertU`) sends `±0`, `±∞` and NaNs to
 with a finite nonzero product to `mulFin`.
 
 One declaration under the rational prefixes is integer code and is walked
-like any other (`integerDecls`): `X86Float.Spec.intIndefinite` (`2^(w-1)`,
+like any other (`integerDecls`): `X86Float.intIndefinite` (`2^(w-1)`,
 the integer indefinite of `cvttsd2si`, under `toInt32AnnexF` and
 `toInt64AnnexF`).  It must be reached, and the walk checks that it reaches
 no rational code.
@@ -80,7 +80,7 @@ def specOf : Name → Bool
 
 /-- Integer code under the rational prefixes, walked like any other
 declaration. -/
-def integerDecls : List Name := [`X86Float.Spec.intIndefinite]
+def integerDecls : List Name := [`X86Float.intIndefinite]
 
 def isRational (n : Name) : Bool :=
   !integerDecls.contains n && (specOf n || (`Rat).isPrefixOf n || (`IEEEFloat.Spec).isPrefixOf n ||
@@ -102,7 +102,7 @@ def hookedOf (view api : Name) (conv : String × String) : List (Name × Name) :
   let ns (s : String) : Name := `X86Float.C ++ view ++ s.toName
   let nat (s : String) : Name := `X86Float.Native ++ api ++ s.toName
   let fast (s : String) : Name := `X86Float.Fast ++ api ++ s.toName
-  let cview (s : String) : Name := `X86Float.Fast.CView ++ view ++ s.toName
+  let cview (s : String) : Name := `X86Float.Fast.C ++ view ++ s.toName
   (["add", "sub", "mul", "div", "sqrt", "fma", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64"].map
     fun o => (ns o, nat o)) ++
   ([("eq", "eq"), ("lt", "lt"), ("le", "le"), ("neg", "neg"), ("fabs", "abs"),

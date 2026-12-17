@@ -44,12 +44,6 @@ such a tie to even.
 namespace X86Float
 namespace X87
 
-/-- The three specified settings of the precision-control field (the
-reserved `PC = 01` is not specified). -/
-inductive Precision where
-  | single | double | extended
-deriving DecidableEq, Repr, Inhabited
-
 /-- The precision `p` of a setting, in bits. -/
 def Precision.bits : Precision → Nat
   | .single => 24

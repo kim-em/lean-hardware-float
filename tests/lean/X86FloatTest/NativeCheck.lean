@@ -76,7 +76,7 @@ and the API namespaces it must not call. -/
 def narrow : List (Name × Name × List Name) :=
   [(`X86FloatTest.NativeNarrowX86, `X86Float.Fast,
      [`X86Float.F64, `X86Float.F32, `X86Float.C, `X86Float.Native]),
-   (`X86FloatTest.NativeNarrowA64, `AArch64Float.FastAPI,
+   (`X86FloatTest.NativeNarrowA64, `AArch64Float.Fast,
      [`AArch64Float.F64, `AArch64Float.F32, `AArch64Float.Native])]
 
 /-- Negative cases (`fixture` argument; a second import needs a process of its own). -/

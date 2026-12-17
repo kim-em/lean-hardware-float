@@ -14,8 +14,8 @@ their bodies, so that a wrapper rewritten to call the specification
 directly still fails), requires its compiled IR declaration, walks the compiled IR call graph of
 `import AArch64Float` and checks that it reaches the reference
 implementation (`AArch64Float.RefAPI`), the fast implementation
-(`AArch64Float.FastAPI`, `AArch64Float.Fast`) or a native entry point
-(`AArch64Float.Native`, milestone 18), and never an API function compiled without its
+(`AArch64Float.Fast`, with `Fast.F64` and the rest) or a native entry point
+(`AArch64Float.Native`), and never an API function compiled without its
 `@[csimp]` hook nor the specification (`AArch64Float.Spec`).  A wrapper
 compiled in a module where the hooks are not visible calls the API
 function itself, which runs the rational specification.
@@ -36,11 +36,10 @@ specification: the hooks are visible through the narrow import.
 open Lean
 
 /-- The implementation: the reference and fast integer code, and the native
-entry points (milestone 18), which the walk enters too, so that a
+entry points, which the walk enters too, so that a
 specification call behind one is still found. -/
 def isImpl (n : Name) : Bool :=
-  (`AArch64Float.RefAPI).isPrefixOf n || (`AArch64Float.FastAPI).isPrefixOf n ||
-    (`AArch64Float.Fast).isPrefixOf n || (`AArch64Float.Native).isPrefixOf n
+  (`AArch64Float.RefAPI).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n || (`AArch64Float.Native).isPrefixOf n
 
 def isApi (n : Name) : Bool :=
   [`AArch64Float.F16, `AArch64Float.F32, `AArch64Float.F64].any (·.isPrefixOf n)

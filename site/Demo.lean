@@ -309,23 +309,25 @@ compiled API run other code. On A64 that code is the fast implementation.
 reference one.
 
 ```lean (name := out5)
-#check @X86Float.Ref.add_eq_spec
-#check @AArch64Float.Ref.fadd_fn
+#check @IEEEFloat.Ref.add_eq_spec
+#check @AArch64Float.Ref.fadd_eq_spec
 #check @X86Float.F64.add_eq_fast
 #check @AArch64Float.F64.add_eq_fast
 #check @AArch64Float.Fast.fadd_eq_ref
 ```
 ```leanOutput out5
-X86Float.Ref.add_eq_spec : X86Float.Ref.add = X86Float.Spec.add
+IEEEFloat.Ref.add_eq_spec : ∀ (P : IEEEFloat.Policy) (f : IEEEFloat.Format) (rm : IEEEFloat.RoundingMode)
+  (a b : IEEEFloat.Bits f), IEEEFloat.Ref.add P f rm a b = IEEEFloat.Spec.add P f rm a b
 ```
 ```leanOutput out5
-AArch64Float.Ref.fadd_fn : AArch64Float.Ref.fadd = AArch64Float.Spec.fadd
+AArch64Float.Ref.fadd_eq_spec : ∀ (f : IEEEFloat.Format) (env : AArch64Float.Env) (a b : IEEEFloat.Bits f),
+  AArch64Float.Ref.fadd f env a b = AArch64Float.Spec.fadd f env a b
 ```
 ```leanOutput out5
 X86Float.F64.add_eq_fast : X86Float.F64.add = X86Float.Fast.F64.add
 ```
 ```leanOutput out5
-AArch64Float.F64.add_eq_fast : AArch64Float.F64.add = AArch64Float.FastAPI.F64.add
+AArch64Float.F64.add_eq_fast : AArch64Float.F64.add = AArch64Float.Fast.F64.add
 ```
 ```leanOutput out5
 AArch64Float.Fast.fadd_eq_ref : ∀ (f : IEEEFloat.Format) (env : AArch64Float.Env) (a b : IEEEFloat.Bits f),

@@ -206,7 +206,7 @@ theorem sqrtW_spec (rm : RoundingMode) (ha : NormOp a false e m) (r : F80 × Sta
   -- the specification side
   unfold sqrt
   simp only [markDE_false]
-  rw [← Ref.sqrt_eq _ _ _ (fun _ h => propagate_none1 h)]
+  rw [← Ref.sqrt_eq_spec _ _ _ (fun _ h => propagate_none1 h)]
   unfold Ref.sqrt
   rw [unpack1_keep _ _ a (Or.inl rfl), propagate_none1' ha.isNaN]
   have hz := ha.isZero

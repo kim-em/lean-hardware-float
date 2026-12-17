@@ -25,12 +25,12 @@ variable {f : Format}
 
 /-! ## Conversion between formats -/
 
-/-- **Widening conversion is exact** on finite values: `Spec.convert f g` returns a valid finite
+/-- **Widening conversion is exact** on finite values: `Spec.convert x86Policy rm f g` returns a valid finite
 value of `g` with the same sign and the same rational value, raising at most the
 denormal-operand flag. -/
 theorem convert_finite {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.e)
     (rm : RoundingMode) (a : Bits f) (hfin : (decode a).isFinite) :
-    ∃ v : Value g, Spec.convert f g rm a = (encode v, { denormal := (decode a).isSubnormal }) ∧
+    ∃ v : Value g, Spec.convert x86Policy rm f g a = (encode v, { denormal := (decode a).isSubnormal }) ∧
       v.Valid ∧ v.isFinite ∧ v.sign = (decode a).sign ∧ v.toRat? = (decode a).toRat? := by
   have hv := decode_valid a
   generalize hd : decode a = x at hfin hv
@@ -39,12 +39,12 @@ theorem convert_finite {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (
   | nan _ _ => simp [Value.isFinite] at hfin
   | finite s be m =>
     have hq : (Value.finite s be m : Value f).toRat? = some (Value.finite s be m : Value f).rat := rfl
-    simp only [Spec.convert_eq_cases]
+    simp only [SSE.convert_eq_cases]
     rw [hd]
     simp only [Spec.finite]
     by_cases h0 : (Value.finite s be m : Value f).rat = 0
     · refine ⟨Value.zero s, ?_, ⟨?_, Nat.two_pow_pos _⟩, rfl, rfl, ?_⟩
-      · simp only [h0, ↓reduceIte, Value.sign, Flags.empty_or']
+      · simp only [h0, ↓reduceIte, Value.sign, Flags.empty_or]
       · have := bias_eq hg; unfold Format.maxBExp; lia
       · rw [hq, h0]; simp [Value.zero, Value.toRat?, Value.sig]
     · have hrep : Representable g (Value.finite s be m : Value f).rat :=
@@ -56,17 +56,17 @@ theorem convert_finite {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (
       generalize hR : round g rm (Value.finite s be m : Value f).rat = R at h1 hfl
       obtain ⟨R1, R2⟩ := R
       simp only at h1 hfl ⊢
-      rw [h1, hfl, Flags.empty_or']
+      rw [h1, hfl, Flags.empty_or]
 
 /-- Narrowing back a widened finite value or infinity is the identity on bits (in any modes). -/
 theorem convert_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.e)
     (rm rm' : RoundingMode) (a : Bits f) (ha : (decode a).isFinite ∨ (decode a).isInf) :
-    (Spec.convert g f rm' (Spec.convert f g rm a).1).1 = a := by
+    (Spec.convert x86Policy rm' g f (Spec.convert x86Policy rm f g a).1).1 = a := by
   rcases ha with hfin | hinf
   · obtain ⟨v, h1, h2, h3, h4, h5⟩ := convert_finite hf hg hp he rm a hfin
     rw [h1]
     simp only
-    simp only [Spec.convert_eq_cases]
+    simp only [SSE.convert_eq_cases]
     rw [decode_encode h2]
     have hva := decode_valid a
     generalize hd : decode a = x at hfin h4 h5 hva
@@ -103,7 +103,7 @@ theorem convert_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) 
     | finite _ _ _ => simp [Value.isInf] at hinf
     | nan _ _ => simp [Value.isInf] at hinf
     | inf s =>
-      simp only [Spec.convert_eq_cases]
+      simp only [SSE.convert_eq_cases]
       rw [hd]; simp only
       rw [decode_encode (v := (Value.inf s : Value g)) trivial]
       simp only
@@ -125,7 +125,7 @@ theorem _root_.IEEEFloat.Grid.or_shift_div (x k d : Nat) : (x * 2 ^ d ||| 2 ^ (k
 and fraction, with the quiet bit set (an already quiet NaN comes back unchanged). -/
 theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p)
     (rm rm' : RoundingMode) (a : Bits f) (ha : (decode a).isNaN) :
-    (Spec.convert g f rm' (Spec.convert f g rm a).1).1 =
+    (Spec.convert x86Policy rm' g f (Spec.convert x86Policy rm f g a).1).1 =
       encode (Value.nan a.sign (a.frac ||| Value.quietBit f)) := by
   have hfb : f.fracBits ≤ g.fracBits := by unfold Format.fracBits; lia
   have h1f := one_le_fracBits hf
@@ -147,7 +147,7 @@ theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
     simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields] at ha ⊢
     by_cases h1 : a.bexp = f.maxBExp <;> by_cases h2 : a.frac = 0 <;> simp_all [Value.isNaN]
   have hmB : g.maxBExp < 2 ^ g.e := Bijection.maxBExp_lt g
-  simp only [Spec.convert_eq_cases]
+  simp only [SSE.convert_eq_cases]
   rw [hdec]
   simp only [NaN.convert, hfb, ↓reduceIte]
   rw [decode_encode (v := (Value.nan a.sign _ : Value g)) ⟨hMpos, hMlt⟩]
@@ -167,7 +167,7 @@ theorem convert_convert_nan {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g
 
 /-! ## Converting an exactly converted integer -/
 
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 /-- **Double rounding of an exact integer is harmless**: if `n` is
@@ -175,7 +175,7 @@ representable in `g`, converting `n` to `g` (in any mode `rm'`) and then to
 `f` rounds `n` once, to `f`, in mode `rm`. -/
 theorem convert_ofInt_of_representable {g : Format} (hg : g.WF) (rm rm' : RoundingMode) {n : Int}
     (hn : Representable g n) :
-    (convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1 := by
+    (Spec.convert x86Policy rm g f (Spec.ofInt x86Policy g rm' n).1).1 = (Spec.ofInt x86Policy f rm n).1 := by
   rw [ofInt_eq_finite, ofInt_eq_finite]
   by_cases h0 : n = 0
   · subst h0
@@ -204,20 +204,20 @@ theorem convert_ofInt_of_representable {g : Format} (hg : g.WF) (rm rm' : Roundi
 
 /-- **Converting an integer that `g` holds exactly**: for `|n| ≤ 2^p` in a
 format `g` whose range reaches `2^p` (`p ≤ emax`: binary16, bfloat16,
-binary32, binary64), `(convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1`.
+binary32, binary64), `(Spec.convert x86Policy rm g f (Spec.ofInt x86Policy g rm' n).1).1 = (Spec.ofInt x86Policy f rm n).1`.
 When the first rounding is exact, double rounding is harmless. -/
 theorem convert_ofInt {g : Format} (hg : g.WF) (hpe : (g.p : Int) ≤ g.emax) (rm rm' : RoundingMode)
     {n : Int} (hn : n.natAbs ≤ 2 ^ g.p) :
-    (convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1 :=
+    (Spec.convert x86Policy rm g f (Spec.ofInt x86Policy g rm' n).1).1 = (Spec.ofInt x86Policy f rm n).1 :=
   convert_ofInt_of_representable hg rm rm' (representable_int_of_natAbs_le_two_pow hg hpe hn)
 
 /-- **Converting an integer that `g` holds exactly**, strict form: for
 `|n| < 2^p` in a format `g` whose range reaches `2^(p-1)` (`p − 1 ≤ emax`, for
 example `⟨3, 4⟩`, where every `|n| ≤ 15` is exact),
-`(convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1`. -/
+`(Spec.convert x86Policy rm g f (Spec.ofInt x86Policy g rm' n).1).1 = (Spec.ofInt x86Policy f rm n).1`. -/
 theorem convert_ofInt_lt {g : Format} (hg : g.WF) (hfe : (g.fracBits : Int) ≤ g.emax)
     (rm rm' : RoundingMode) {n : Int} (hn : n.natAbs < 2 ^ g.p) :
-    (convert g f rm (ofInt g rm' n).1).1 = (ofInt f rm n).1 := by
+    (Spec.convert x86Policy rm g f (Spec.ofInt x86Policy g rm' n).1).1 = (Spec.ofInt x86Policy f rm n).1 := by
   apply convert_ofInt_of_representable hg rm rm'
   apply representable_int_of_natAbs_le hg (Nat.le_of_lt hn)
   unfold Format.maxFiniteRat
@@ -230,6 +230,6 @@ theorem convert_ofInt_lt {g : Format} (hg : g.WF) (hfe : (g.fracBits : Int) ≤ 
   rw [Rat.mul_one] at this
   exact Rat.le_trans h1 this
 
-end Spec
+end SSE
 
 end X86Float

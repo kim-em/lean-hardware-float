@@ -23,10 +23,10 @@ NaN result from an arithmetic operation, a conversion between formats, or
 operand quieted (`NaN.propagate`, `NaN.convert`) or the default NaN
 (`NaN.invalid`); a rounded result is never a NaN.  So:
 
-* `Spec.add_isSNaN` … `Spec.fma_isSNaN`, `Spec.convert_isSNaN`: the result of
-  `add sub mul div sqrt fma convert` is never a signalling NaN, in every
+* `SSE.add_isSNaN` … `SSE.fma_isSNaN`, `SSE.convert_isSNaN`: the result of
+  `Spec.add x86Policy Spec.sub x86Policy Spec.mul x86Policy Spec.div x86Policy Spec.sqrt x86Policy Spec.fma x86Policy convert` is never a signalling NaN, in every
   rounding mode;
-* `Spec.convert_self`: a same-format conversion of a non-signalling operand
+* `SSE.convert_self`: a same-format conversion of a non-signalling operand
   is the identity;
 * `C.fmin_isSNaN`, `C.fmax_isSNaN`: likewise for the C `fmin`/`fmax`
   (two NaNs give the first quieted; one NaN gives the other operand);
@@ -98,7 +98,7 @@ variable {f : Format}
 theorem NaN.isSNaN_default (hf : f.WF) : (NaN.default f).isSNaN = false :=
   Bits.isSNaN_of_isQNaN (NaN.default_spec hf).1
 
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 variable {rm : RoundingMode}
@@ -141,31 +141,31 @@ local macro "isSNaN_row" : tactic => `(tactic| ((try dsimp only); first
   | with_reducible exact finite_isSNaN ‹Format.WF _› _ _ _
   | with_reducible exact sqrtPos_isSNaN ‹Format.WF _› _ _))
 
-theorem add_isSNaN (hf : f.WF) (a b : Bits f) : (add f rm a b).1.isSNaN = false := by
+theorem add_isSNaN (hf : f.WF) (a b : Bits f) : (Spec.add x86Policy f rm a b).1.isSNaN = false := by
   rw [add_table]
   simp only
   repeat' split
   all_goals isSNaN_row
 
-theorem sub_isSNaN (hf : f.WF) (a b : Bits f) : (sub f rm a b).1.isSNaN = false := by
+theorem sub_isSNaN (hf : f.WF) (a b : Bits f) : (Spec.sub x86Policy f rm a b).1.isSNaN = false := by
   rw [sub_table]
   simp only
   repeat' split
   all_goals isSNaN_row
 
-theorem mul_isSNaN (hf : f.WF) (a b : Bits f) : (mul f rm a b).1.isSNaN = false := by
+theorem mul_isSNaN (hf : f.WF) (a b : Bits f) : (Spec.mul x86Policy f rm a b).1.isSNaN = false := by
   rw [mul_table]
   simp only
   repeat' split
   all_goals isSNaN_row
 
-theorem div_isSNaN (hf : f.WF) (a b : Bits f) : (div f rm a b).1.isSNaN = false := by
+theorem div_isSNaN (hf : f.WF) (a b : Bits f) : (Spec.div x86Policy f rm a b).1.isSNaN = false := by
   rw [div_table]
   simp only
   repeat' split
   all_goals isSNaN_row
 
-theorem sqrt_isSNaN (hf : f.WF) (a : Bits f) : (sqrt f rm a).1.isSNaN = false := by
+theorem sqrt_isSNaN (hf : f.WF) (a : Bits f) : (Spec.sqrt x86Policy f rm a).1.isSNaN = false := by
   rw [sqrt_table]
   simp only
   repeat' split
@@ -174,7 +174,7 @@ theorem sqrt_isSNaN (hf : f.WF) (a : Bits f) : (sqrt f rm a).1.isSNaN = false :=
     | (dsimp only
        exact Bits.isSNaN_of_not_isNaN (Bits.isNaN_eq_false_of_isFinite (Bits.isFinite_of_isZero ‹_›)))
 
-theorem fma_isSNaN (hf : f.WF) (x y z : Bits f) : (fma f rm x y z).1.isSNaN = false := by
+theorem fma_isSNaN (hf : f.WF) (x y z : Bits f) : (Spec.fma x86Policy f rm x y z).1.isSNaN = false := by
   rw [fma_table]
   simp only
   split
@@ -189,7 +189,7 @@ theorem fma_isSNaN (hf : f.WF) (x y z : Bits f) : (fma f rm x y z).1.isSNaN = fa
     all_goals isSNaN_row
 
 theorem convert_isSNaN (src dst : Format) (hdst : dst.WF) (rm : RoundingMode) (a : Bits src) :
-    (convert src dst rm a).1.isSNaN = false := by
+    (Spec.convert x86Policy rm src dst a).1.isSNaN = false := by
   rw [convert_table]
   split
   · exact Bits.isSNaN_of_isQNaN (NaN.convert_isQNaN src dst hdst a).1
@@ -200,7 +200,7 @@ theorem convert_isSNaN (src dst : Format) (hdst : dst.WF) (rm : RoundingMode) (a
 /-- A same-format conversion of anything but a signalling NaN is the identity
 (in every rounding mode). -/
 theorem convert_self (hf : f.WF) (rm : RoundingMode) {a : Bits f} (ha : a.isSNaN = false) :
-    (convert f f rm a).1 = a := by
+    (Spec.convert x86Policy rm f f a).1 = a := by
   have key : ∀ x : Bits f, decode x = decode a → x = a := fun x h => by
     rw [← encode_decode x, h, encode_decode]
   cases hn : a.isNaN
@@ -236,7 +236,7 @@ theorem convert_self (hf : f.WF) (rm : RoundingMode) {a : Bits f} (ha : a.isSNaN
     simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields]
     simp [hb, hm]
 
-end Spec
+end SSE
 
 namespace C
 open IEEEFloat.C

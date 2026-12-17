@@ -18,7 +18,7 @@ open IEEEFloat
 /-!
 # Exact scaling
 
-`Spec.scaleB f rm a k` is IEEE 754-2019 `scaleB` (§5.3.3): the rounding of `a · 2^k`.
+`SSE.scaleB f rm a k` is IEEE 754-2019 `scaleB` (§5.3.3): the rounding of `a · 2^k`.
 Special values: a NaN is quieted with invalid iff it is signalling (the arithmetic NaN rule,
 as a one-operand operation); an infinity and a zero are returned unchanged (sign kept, no
 flags).  A finite nonzero operand gives `round (a · 2^k)` with the sign of `a`, plus the
@@ -45,7 +45,7 @@ open RatPow Grid
 
 variable {f : Format}
 
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 theorem denormalFlag_pair (a b : Bits f) :
@@ -58,11 +58,11 @@ theorem denormalFlag_self (a : Bits f) : denormalFlag f [a, a] = denormalFlag f 
 theorem denormalFlag_one (a : Bits f) : denormalFlag f [a] = { denormal := a.isSubnormal } := by
   simp [denormalFlag, List.any]
 
-end Spec
+end SSE
 
 /-! ## The definition -/
 
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 variable (f : Format) (rm : RoundingMode)
@@ -82,9 +82,9 @@ def scaleB (a : Bits f) (k : Int) : Bits f × Flags :=
     let (r, fl) := finite f rm (x.rat * 2 ^ k) x.sign
     (r, fl ||| denormalFlag f [a])
 
-end Spec
+end SSE
 
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 variable {rm : RoundingMode}
@@ -153,7 +153,7 @@ theorem pow2_facts {p : Bits f} {k : Int} (hp : (decode p).toRat? = some (2 ^ k)
 non-NaN `a`, `a · p` is `scaleB a k`, with the denormal-operand flag of `p` added. -/
 theorem mul_pow2 (a : Bits f) {p : Bits f} {k : Int}
     (hp : (decode p).toRat? = some (2 ^ k)) (ha : a.isNaN = false) :
-    mul f rm a p = ((scaleB f rm a k).1, (scaleB f rm a k).2 ||| denormalFlag f [p]) := by
+    Spec.mul x86Policy f rm a p = ((scaleB f rm a k).1, (scaleB f rm a k).2 ||| denormalFlag f [p]) := by
   obtain ⟨pn, pi, pfin, pz, ps, pr⟩ := pow2_facts hp
   rw [mul_table]
   simp only [ha, pn, pz, pi, ps, Bool.false_eq_true, ↓reduceIte, Bool.bne_false]
@@ -162,19 +162,19 @@ theorem mul_pow2 (a : Bits f) {p : Bits f} {k : Int}
     have hfin := Bits.isFinite_of_not ha hai
     rw [scaleB_finite k hfin, pr, denormalFlag_pair, Flags.or_assoc]
   · simp only [↓reduceIte]
-    rw [scaleB_inf k hai, ← eq_inf_of_isInf hai, Flags.empty_or']
+    rw [scaleB_inf k hai, ← eq_inf_of_isInf hai, Flags.empty_or]
 
 /-- For a NaN `a`, `a · p` is `a` quieted (invalid iff signalling), which is `scaleB a k`. -/
 theorem mul_pow2_nan {a : Bits f} {p : Bits f} {k : Int}
     (hp : (decode p).toRat? = some (2 ^ k)) (ha : a.isNaN = true) :
-    mul f rm a p = scaleB f rm a k := by
+    Spec.mul x86Policy f rm a p = scaleB f rm a k := by
   obtain ⟨pn, -, -, -, -, -⟩ := pow2_facts hp
   rw [mul_nan_left p ha, scaleB_nan k ha, Bits.isSNaN_of_not_isNaN pn, Bool.or_false]
 
 /-- The other operand order: `p · a`. -/
 theorem mul_pow2_left (a : Bits f) {p : Bits f} {k : Int}
     (hp : (decode p).toRat? = some (2 ^ k)) (ha : a.isNaN = false) :
-    mul f rm p a = ((scaleB f rm a k).1, (scaleB f rm a k).2 ||| denormalFlag f [p]) := by
+    Spec.mul x86Policy f rm p a = ((scaleB f rm a k).1, (scaleB f rm a k).2 ||| denormalFlag f [p]) := by
   obtain ⟨pn, pi, pfin, pz, ps, pr⟩ := pow2_facts hp
   rw [mul_table]
   simp only [ha, pn, pz, pi, ps, Bool.false_eq_true, ↓reduceIte, Bool.false_bne]
@@ -184,11 +184,11 @@ theorem mul_pow2_left (a : Bits f) {p : Bits f} {k : Int}
     rw [scaleB_finite k hfin, pr, Rat.mul_comm, denormalFlag_pair, Flags.or_comm (denormalFlag f [p]),
       Flags.or_assoc]
   · simp only [↓reduceIte]
-    rw [scaleB_inf k hai, ← eq_inf_of_isInf hai, Flags.empty_or']
+    rw [scaleB_inf k hai, ← eq_inf_of_isInf hai, Flags.empty_or]
 
 theorem mul_pow2_left_nan {a : Bits f} {p : Bits f} {k : Int}
     (hp : (decode p).toRat? = some (2 ^ k)) (ha : a.isNaN = true) :
-    mul f rm p a = scaleB f rm a k := by
+    Spec.mul x86Policy f rm p a = scaleB f rm a k := by
   obtain ⟨pn, -, -, -, -, -⟩ := pow2_facts hp
   rw [mul_nan_right pn ha, scaleB_nan k ha]
 
@@ -226,7 +226,7 @@ theorem denormalFlag_pow2_of_normal {p : Bits f} {k : Int}
 /-- **Multiplying by a normal power of two is `scaleB`**, exactly, for every operand. -/
 theorem mul_pow2_of_normal (a : Bits f) {p : Bits f} {k : Int}
     (hp : (decode p).toRat? = some (2 ^ k)) (hk : f.emin ≤ k) :
-    mul f rm a p = scaleB f rm a k ∧ mul f rm p a = scaleB f rm a k := by
+    Spec.mul x86Policy f rm a p = scaleB f rm a k ∧ Spec.mul x86Policy f rm p a = scaleB f rm a k := by
   cases ha : a.isNaN
   · rw [mul_pow2 a hp ha, mul_pow2_left a hp ha, denormalFlag_pow2_of_normal hp hk,
       Flags.or_empty]
@@ -237,7 +237,7 @@ theorem mul_pow2_of_normal (a : Bits f) {p : Bits f} {k : Int}
 `a / p` is `scaleB a (-j)` with the denormal-operand flag of `p` added. -/
 theorem div_pow2 (a : Bits f) {p : Bits f} {j : Int}
     (hp : (decode p).toRat? = some (2 ^ j)) (ha : a.isNaN = false) :
-    div f rm a p = ((scaleB f rm a (-j)).1, (scaleB f rm a (-j)).2 ||| denormalFlag f [p]) := by
+    Spec.div x86Policy f rm a p = ((scaleB f rm a (-j)).1, (scaleB f rm a (-j)).2 ||| denormalFlag f [p]) := by
   obtain ⟨pn, pi, pfin, pz, ps, pr⟩ := pow2_facts hp
   rw [div_table]
   simp only [ha, pn, pz, pi, ps, Bool.false_eq_true, ↓reduceIte, Bool.bne_false, Bool.and_false]
@@ -246,18 +246,18 @@ theorem div_pow2 (a : Bits f) {p : Bits f} {j : Int}
     have hfin := Bits.isFinite_of_not ha hai
     rw [scaleB_finite (-j) hfin, pr, denormalFlag_pair, Flags.or_assoc, Rat.zpow_neg, Rat.div_def]
   · simp only [↓reduceIte]
-    rw [scaleB_inf (-j) hai, ← eq_inf_of_isInf hai, Flags.empty_or']
+    rw [scaleB_inf (-j) hai, ← eq_inf_of_isInf hai, Flags.empty_or]
 
 theorem div_pow2_nan {a : Bits f} {p : Bits f} {j : Int}
     (hp : (decode p).toRat? = some (2 ^ j)) (ha : a.isNaN = true) :
-    div f rm a p = scaleB f rm a (-j) := by
+    Spec.div x86Policy f rm a p = scaleB f rm a (-j) := by
   obtain ⟨pn, -, -, -, -, -⟩ := pow2_facts hp
   rw [div_nan_left p ha, scaleB_nan (-j) ha, Bits.isSNaN_of_not_isNaN pn, Bool.or_false]
 
 /-- **Dividing by a normal power of two is `scaleB`**, exactly, for every operand. -/
 theorem div_pow2_of_normal (a : Bits f) {p : Bits f} {j : Int}
     (hp : (decode p).toRat? = some (2 ^ j)) (hj : f.emin ≤ j) :
-    div f rm a p = scaleB f rm a (-j) := by
+    Spec.div x86Policy f rm a p = scaleB f rm a (-j) := by
   cases ha : a.isNaN
   · rw [div_pow2 a hp ha, denormalFlag_pow2_of_normal hp hj, Flags.or_empty]
   · exact div_pow2_nan hp ha
@@ -271,7 +271,7 @@ theorem scaleB_zero (hf : f.WF) {a : Bits f} (ha : a.isNaN = false) :
     · rw [scaleB_finite 0 hfin, show (2 : Rat) ^ (0 : Int) = 1 from rfl, Rat.mul_one]
       have hnz : (decode a).rat ≠ 0 := fun h => by rw [isZero_of_rat_eq_zero hfin h] at hz; cases hz
       simp only [finite, hnz, ↓reduceIte]
-      rw [roundBits_rat hf rm a (by unfold Bits.isFinite at hfin; exact hfin) hnz, Flags.empty_or']
+      rw [roundBits_rat hf rm a (by unfold Bits.isFinite at hfin; exact hfin) hnz, Flags.empty_or]
     · rw [scaleB_zero_operand hf 0 hz, denormalFlag_one]
       have hs : a.isSubnormal = false := by
         unfold Bits.isSubnormal; unfold Bits.isZero at hz
@@ -287,7 +287,7 @@ theorem scaleB_zero (hf : f.WF) {a : Bits f} (ha : a.isNaN = false) :
 /-- **Dividing by one**: for `one` an encoding of `1`, `a / one = scaleB a 0`, which for a
 non-NaN `a` is `a` itself with the denormal flag of `a`. -/
 theorem div_one (hf : f.WF) (a : Bits f) {one : Bits f} (h1 : (decode one).toRat? = some 1) :
-    div f rm a one = scaleB f rm a 0 := by
+    Spec.div x86Policy f rm a one = scaleB f rm a 0 := by
   have hp : (decode one).toRat? = some ((2 : Rat) ^ (0 : Int)) := h1
   have := div_pow2_of_normal (rm := rm) a hp (by
     have := bias_eq hf; have := Nat.pow_le_pow_right (n := 2) (by lia) hf.1
@@ -295,7 +295,7 @@ theorem div_one (hf : f.WF) (a : Bits f) {one : Bits f} (h1 : (decode one).toRat
   rwa [Int.neg_zero] at this
 
 /-- **Adding a value to itself is `scaleB` by one**, for every operand (NaNs included). -/
-theorem add_self (a : Bits f) : add f rm a a = scaleB f rm a 1 := by
+theorem add_self (a : Bits f) : Spec.add x86Policy f rm a a = scaleB f rm a 1 := by
   rw [add_table]
   cases ha : a.isNaN
   · simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_self]
@@ -320,7 +320,7 @@ theorem add_self (a : Bits f) : add f rm a a = scaleB f rm a 1 := by
   · simp only [↓reduceIte, Bool.or_self]
     rw [scaleB_nan 1 ha]
 
-end Spec
+end SSE
 
 /-! ## Exactness -/
 
@@ -336,7 +336,7 @@ theorem _root_.IEEEFloat.Grid.abs_mul_pow (q : Rat) (k : Int) : (q * 2 ^ k).abs 
     rw [Rat.abs_of_nonpos (Rat.le_of_lt h'), Rat.abs_of_nonpos (Rat.le_of_lt h)]; grind
   · rw [Rat.abs_of_nonneg (Rat.mul_nonneg h (RatPow.two_zpow_nonneg k)), Rat.abs_of_nonneg h]
 
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 variable {rm : RoundingMode}
@@ -362,14 +362,14 @@ theorem scaleB_exact (hf : f.WF) {a : Bits f} (k : Int) (ha : a.isFinite = true)
   rw [scaleB_finite k ha]
   simp only [finite]
   by_cases h0 : (decode a).rat * 2 ^ k = 0
-  · simp only [h0, ↓reduceIte, Flags.empty_or']
+  · simp only [h0, ↓reduceIte, Flags.empty_or]
     refine ⟨?_, ?_, zero_sign _⟩
     · trivial
     rw [show encode (Value.zero a.sign : Value f) = zero f a.sign from rfl, decode_zero hf]
     simp [Value.toRat?, Value.sig]
   · simp only [h0, ↓reduceIte, roundBits_def]
     obtain ⟨be, m, h1, h2, h3, h4⟩ := round_of_representable hf rm hr h0
-    rw [h4, Flags.empty_or', h1, decode_encode h2]
+    rw [h4, Flags.empty_or, h1, decode_encode h2]
     refine ⟨rfl, by rw [← h3, h1], ?_⟩
     rw [← Ref.decode_sign, decode_encode h2]
     simp only [Value.sign]
@@ -421,7 +421,7 @@ theorem scaleB_exact_of_normal (hf : f.WF) {a : Bits f} (k : Int) (ha : a.isFini
       (scaleB f rm a k).1.sign = a.sign :=
   scaleB_exact hf k ha (representable_scale_of_normal hf k ha h1 h2)
 
-end Spec
+end SSE
 
 /-! ## Scaling commutes with rounding in the normal range -/
 

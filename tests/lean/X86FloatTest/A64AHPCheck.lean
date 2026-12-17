@@ -31,7 +31,7 @@ def isForbidden (n : Name) : Bool := forbidden.any (·.isPrefixOf n)
 
 /-- The implementation's compiled declarations, the roots of the walk. -/
 def isRoot (n : Name) : Bool :=
-  [`AArch64Float.Ref, `AArch64Float.RefAPI, `AArch64Float.Fast, `AArch64Float.FastAPI].any
+  [`AArch64Float.Ref, `AArch64Float.RefAPI, `AArch64Float.Fast].any
     (·.isPrefixOf n)
 
 /-- Every declaration reachable from `root` in the compiled IR. -/

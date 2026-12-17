@@ -12,7 +12,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# The x87 instructions under the full control word (milestone 20d)
+# The x87 instructions under the full control word
 
 Each instruction of the value-level API under every control word with a
 specified precision control (`PC` single, double or extended) and any
@@ -50,10 +50,10 @@ note-3c-c1.txt; AMD and Intel agree line for line).
   higher condition suppresses the lower ones.
 * **Popping.**  The popping forms pop exactly when the destination is
   written; the comparisons pop exactly when no unmasked exception occurs.
-* **Comparisons** (decision 49) write their codes in every case: an
+* **Comparisons** write their codes in every case: an
   invalid comparison writes unordered whether `IM` is set or not.  The
   `fcom` family writes `C3 C2 C0` and clears `C1`; `fcomi`/`fucomi` return
-  `ZF PF CF` and leave `C1` unchanged (decision 48).
+  `ZF PF CF` and leave `C1` unchanged.
 * **Non-waiting instructions**: `fnstsw`, `fnstcw` and `fnclex` are total.
 -/
 
@@ -71,15 +71,6 @@ def unmaskedOf (cw : BitVec 16) (fl : Flags) : Flags :=
   let m := masksOf cw
   ⟨fl.invalid && !m.invalid, fl.denormal && !m.denormal, fl.divByZero && !m.divByZero,
     fl.overflow && !m.overflow, fl.underflow && !m.underflow, fl.precision && !m.precision⟩
-
-/-- The specified precision control of a control word; `none` for the
-reserved `PC = 01`. -/
-def precisionOf (cw : BitVec 16) : Option Precision :=
-  match pcOf cw with
-  | .single => some .single
-  | .double => some .double
-  | .extended => some .extended
-  | .reserved => none
 
 /-! ## Outcomes -/
 
@@ -129,7 +120,7 @@ def resolve {α : Type} (cw : BitVec 16) (sw : SW) (r : α × Status) (deWrites 
 /-- The outcome of a comparison: the masked outcome's codes are written
 (`C3 C2 C0` when `cc`, else returned as `ZF PF CF`) and its flags raised;
 `C1` is cleared by the `fcom` family and left unchanged by `fcomi` and
-`fucomi` (decision 48); the popping forms pop when no unmasked exception
+`fucomi`; the popping forms pop when no unmasked exception
 occurs. -/
 def resolveCmp (cw : BitVec 16) (sw : SW) (cc : Bool) (o : CmpOutcome) :
     Step (Bool × Bool × Bool) :=
@@ -151,7 +142,7 @@ def pending (env : Env) : Bool := env.sw.es || anyFlag (unmaskedOf env.cw env.sw
 /-- The precision control of the environment, when it is specified and no
 fault is pending: the domain of `exec…`. -/
 def ready? (env : Env) : Option Precision :=
-  if env.pending then none else precisionOf env.cw
+  if env.pending then none else pcOf env.cw
 
 /-- `fnstsw`: the status word (non-waiting). -/
 def fnstsw (env : Env) : BitVec 16 := env.sw.toBits
@@ -184,7 +175,7 @@ def execFchs (x : F80) : Option (Step F80) := execSimple env (fchs x) false
 /-- `fabs`. -/
 def execFabs (x : F80) : Option (Step F80) := execSimple env (fabs x) false
 /-- `fld m80fp`: the 80 bits are copied unchanged, nothing is raised and
-`C1` is cleared (milestone 20a's load, which does not round or classify).
+`C1` is cleared; the load does not round or classify.
 No exception can be unmasked into a different outcome. -/
 def execFld80 (x : F80) : Option (Step F80) := execSimple env (x, {}) false
 /-- `fstp m80fp`: the 80 bits are copied unchanged, nothing is raised,

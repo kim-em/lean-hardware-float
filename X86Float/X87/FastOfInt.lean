@@ -190,8 +190,8 @@ theorem fild_eq (w : Nat) (n : BitVec w) : fild w n = Ref.fild w n := by
 
 @[inline] def ofInt64 (n : Int64) : F80 := (ofIntS n.toInt).1
 @[inline] def ofUInt64 (n : UInt64) : F80 := ofMag false n
-@[inline] def ofInt128 (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofIntW rm n.toInt
-@[inline] def ofUInt128 (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofIntW rm n.toNat
+@[inline] def ofInt128With (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofIntW rm n.toInt
+@[inline] def ofUInt128With (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofIntW rm n.toNat
 
 theorem ofInt64_eq (n : Int64) : ofInt64 n = Ref.ofInt64 n := by
   have hn := natAbs_int64_lt n
@@ -205,9 +205,9 @@ theorem ofUInt64_eq (n : UInt64) : ofUInt64 n = Ref.ofUInt64 n := by
   simp only [Int.natAbs_natCast, show decide ((n.toNat : Int) < 0) = false by simp]
   congr
   simp [Nat.toUInt64]
-theorem ofInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofInt128 rm n = Ref.ofInt128 rm n :=
+theorem ofInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofInt128With rm n = Ref.ofInt128With rm n :=
   ofIntW_eq rm _ (natAbs_toInt_lt (Nat.le_refl _) n)
-theorem ofUInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofUInt128 rm n = Ref.ofUInt128 rm n :=
+theorem ofUInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofUInt128With rm n = Ref.ofUInt128With rm n :=
   ofIntW_eq rm _ (by simpa using n.isLt)
 
 end Fast

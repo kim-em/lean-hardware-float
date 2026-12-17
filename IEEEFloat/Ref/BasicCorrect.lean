@@ -211,7 +211,7 @@ theorem floor_sig_pow (sig : Nat) (q : Int) :
       rw [two_zpow_toNat (by lia), Rat.zpow_neg, Rat.div_def, Rat.inv_inv]
     rw [e, floor_natDiv _ _ (Nat.two_pow_pos _)]
 
-theorem truncate_eq (f : Format) (v : Value f) : Ref.truncate f v = Spec.truncate f v := by
+theorem truncate_eq_spec (f : Format) (v : Value f) : Ref.truncate f v = Spec.truncate f v := by
   unfold Ref.truncate Spec.truncate
   rw [rat_eq]
   have e1 : -(Value.signRat true * (v.sig : Rat) * 2 ^ v.qexp) = (v.sig : Rat) * 2 ^ v.qexp := by
@@ -220,10 +220,10 @@ theorem truncate_eq (f : Format) (v : Value f) : Ref.truncate f v = Spec.truncat
     simp [Value.signRat]
   cases v.sign <;> simp only [e1, e2, floor_sig_pow] <;> simp
 
-theorem toInt?_eq (f : Format) (lo hi : Int) (a : Bits f) :
+theorem toInt?_eq_spec (f : Format) (lo hi : Int) (a : Bits f) :
     Ref.toInt? f lo hi a = Spec.toInt? f lo hi a := by
   unfold Ref.toInt? Spec.toInt?
-  rw [truncate_eq]
+  rw [truncate_eq_spec]
   generalize decode a = v
   cases v <;> rfl
 
@@ -286,7 +286,7 @@ theorem rat_lt_iff_shift' (x y : Value f) :
   rw [rat_eq_shift x _ (Int.min_le_left _ _), rat_eq_shift y _ (Int.min_le_right _ _),
     Rat.mul_lt_mul_right (two_zpow_pos _), Rat.intCast_lt_intCast]
 
-theorem cmp_eq (f : Format) (a b : Bits f) : Ref.cmp f a b = Spec.cmp f a b := by
+theorem cmp_eq_spec (f : Format) (a b : Bits f) : Ref.cmp f a b = Spec.cmp f a b := by
   unfold Ref.cmp Spec.cmp
   generalize decode a = x
   generalize decode b = y
@@ -454,17 +454,5 @@ theorem sqrtPos_eq (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) (hs
   rw [e]
 
 
-end Ref
-end IEEEFloat
-
-/-! ## Function-level equalities (for `@[csimp]`) -/
-
-namespace IEEEFloat
-namespace Ref
-
-theorem truncate_eq_spec : @Ref.truncate = @Spec.truncate := by funext f v; exact truncate_eq f v
-theorem toInt?_eq_spec : @Ref.toInt? = @Spec.toInt? := by
-  funext f lo hi a; exact toInt?_eq f lo hi a
-theorem cmp_eq_spec : @Ref.cmp = @Spec.cmp := by funext f a b; exact cmp_eq f a b
 end Ref
 end IEEEFloat

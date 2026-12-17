@@ -12,7 +12,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# x87 extended: encodings, classification and conversions (milestone 20a)
+# x87 extended: encodings, classification and conversions
 
 The definitions, written over the specification, without their `@[csimp]`
 hooks: code compiled against this module alone runs the specification.
@@ -57,6 +57,12 @@ theorem f80_eq : F80 = BitVec 80 := rfl
 
 /-- The values of the format. -/
 abbrev fmt : Format := Format.x87
+
+/-- The three specified settings of the precision-control field (the
+reserved `PC = 01` is not specified). -/
+inductive Precision where
+  | single | double | extended
+deriving DecidableEq, Repr, Inhabited
 
 /-- The x87 status word bits an operation reports: the six sticky
 exception flags and the condition code `C1`. -/
@@ -216,7 +222,7 @@ otherwise (NaN, infinity, unsupported encoding, out of range) the integer
 indefinite with invalid. -/
 def fist (rm : RoundingMode) (w : Nat) (x : F80) : BitVec w × Status :=
   match x.operand with
-  | none => (Spec.intIndefinite w, { flags := { invalid := true } })
+  | none => (intIndefinite w, { flags := { invalid := true } })
   | some (b, _) =>
     let r := Spec.toInt x87Policy fmt rm true w b
     (r.1, { flags := r.2, c1 := roundedUpInt (decode b).rat r.1.toInt r.2 })
@@ -261,9 +267,9 @@ def ofInt64 (n : Int64) : F80 := (ofInt .nearestEven n.toInt).1
 /-- From an unsigned 64-bit integer: exact. -/
 def ofUInt64 (n : UInt64) : F80 := (ofInt .nearestEven n.toNat).1
 /-- From a signed 128-bit integer, rounding in `rm`. -/
-def ofInt128 (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofInt rm n.toInt
+def ofInt128With (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofInt rm n.toInt
 /-- From an unsigned 128-bit integer, rounding in `rm`. -/
-def ofUInt128 (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofInt rm n.toNat
+def ofUInt128With (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofInt rm n.toNat
 
 end X87
 end X86Float

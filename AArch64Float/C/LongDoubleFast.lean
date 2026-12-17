@@ -17,14 +17,14 @@ hooks of `AArch64Float/F128/Csimp.lean`.  The rest are the generic C
 definitions at binary128 (`IEEEFloat.C.fmin`, `fmax`, `copysign` and
 `C.signbit` … `C.fpclassify`), which read the operand through `decode`.
 This file gives each of them a field-reading implementation over `Nat`
-(`AArch64Float.Fast.LongDouble`), proves it equal, and installs it with
+(`AArch64Float.Fast.C.LongDouble`), proves it equal, and installs it with
 `@[csimp]`.  It also hooks every `long double` operation that is a direct
 `F128` call (see below).
 -/
 
 namespace AArch64Float
 namespace Fast
-namespace LongDouble
+namespace C.LongDouble
 
 open IEEEFloat IEEEFloat.Fast.N AArch64Float.Fast.F128
 open AArch64Float.F128 (fmt T)
@@ -72,7 +72,7 @@ theorem clsG_eq {f : Format} (a : Bits f) : clsG f a = a.cls := by
 
 theorem fminG_eq {f : Format} (hf : f.WF) (a b : Bits f) : fminG f a b = IEEEFloat.C.fmin a b := by
   unfold fminG IEEEFloat.C.fmin
-  rw [isNaNG_eq, isNaNG_eq, isZeroG_eq hf, isZeroG_eq hf, quietG_eq, cmpG_eq hf, Ref.cmp_eq]
+  rw [isNaNG_eq, isNaNG_eq, isZeroG_eq hf, isZeroG_eq hf, quietG_eq, cmpG_eq hf, Ref.cmp_eq_spec]
   split <;> (try rfl)
   split <;> (try rfl)
   split <;> (try rfl)
@@ -81,7 +81,7 @@ theorem fminG_eq {f : Format} (hf : f.WF) (a b : Bits f) : fminG f a b = IEEEFlo
 
 theorem fmaxG_eq {f : Format} (hf : f.WF) (a b : Bits f) : fmaxG f a b = IEEEFloat.C.fmax a b := by
   unfold fmaxG IEEEFloat.C.fmax
-  rw [isNaNG_eq, isNaNG_eq, isZeroG_eq hf, isZeroG_eq hf, quietG_eq, cmpG_eq hf, Ref.cmp_eq]
+  rw [isNaNG_eq, isNaNG_eq, isZeroG_eq hf, isZeroG_eq hf, quietG_eq, cmpG_eq hf, Ref.cmp_eq_spec]
   split <;> (try rfl)
   split <;> (try rfl)
   split <;> (try rfl)
@@ -116,7 +116,7 @@ def cmpPred (p : CmpPred) (a b : T) : Bool := p.holds (Fast.F128.cmp a b)
 even) through the fast conversion kernel. -/
 def convertEval (src dst : Format) (a : Bits src) : Bits dst := (convG src dst .nearestEven a).1
 
-end LongDouble
+end C.LongDouble
 end Fast
 
 namespace C
@@ -124,29 +124,29 @@ namespace LongDouble
 
 open IEEEFloat
 
-@[csimp] theorem fmin_eq_fast : @fmin = @Fast.LongDouble.fmin := by
-  funext a b; exact (Fast.LongDouble.fminG_eq Fast.LongDouble.wf a b).symm
-@[csimp] theorem fmax_eq_fast : @fmax = @Fast.LongDouble.fmax := by
-  funext a b; exact (Fast.LongDouble.fmaxG_eq Fast.LongDouble.wf a b).symm
-@[csimp] theorem copysign_eq_fast : @copysign = @Fast.LongDouble.copysign := by
+@[csimp] theorem fmin_eq_fast : @fmin = @Fast.C.LongDouble.fmin := by
+  funext a b; exact (Fast.C.LongDouble.fminG_eq Fast.C.LongDouble.wf a b).symm
+@[csimp] theorem fmax_eq_fast : @fmax = @Fast.C.LongDouble.fmax := by
+  funext a b; exact (Fast.C.LongDouble.fmaxG_eq Fast.C.LongDouble.wf a b).symm
+@[csimp] theorem copysign_eq_fast : @copysign = @Fast.C.LongDouble.copysign := by
   funext a b; rfl
-@[csimp] theorem signbit_eq_fast : @signbit = @Fast.LongDouble.signbit := by
+@[csimp] theorem signbit_eq_fast : @signbit = @Fast.C.LongDouble.signbit := by
   funext a; exact (Fast.F128.signbitG_eq (f := F128.fmt) a).symm
-@[csimp] theorem isnan_eq_fast : @isnan = @Fast.LongDouble.isnan := by
+@[csimp] theorem isnan_eq_fast : @isnan = @Fast.C.LongDouble.isnan := by
   funext a; exact (Fast.F128.isNaNG_eq (f := F128.fmt) a).symm
-@[csimp] theorem isinf_eq_fast : @isinf = @Fast.LongDouble.isinf := by
+@[csimp] theorem isinf_eq_fast : @isinf = @Fast.C.LongDouble.isinf := by
   funext a; exact (Fast.F128.isInfG_eq (f := F128.fmt) a).symm
-@[csimp] theorem isfinite_eq_fast : @isfinite = @Fast.LongDouble.isfinite := by
+@[csimp] theorem isfinite_eq_fast : @isfinite = @Fast.C.LongDouble.isfinite := by
   funext a; exact (Fast.F128.isFiniteG_eq (f := F128.fmt) a).symm
-@[csimp] theorem isnormal_eq_fast : @isnormal = @Fast.LongDouble.isnormal := by
+@[csimp] theorem isnormal_eq_fast : @isnormal = @Fast.C.LongDouble.isnormal := by
   funext a
-  unfold isnormal C.isnormal Fast.LongDouble.isnormal
-  rw [Fast.LongDouble.clsG_eq (f := F128.fmt) a]
+  unfold isnormal C.isnormal Fast.C.LongDouble.isnormal
+  rw [Fast.C.LongDouble.clsG_eq (f := F128.fmt) a]
   cases Bits.cls (f := F128.fmt) a <;> rfl
-@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.LongDouble.fpclassify := by
+@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.C.LongDouble.fpclassify := by
   funext a
-  unfold fpclassify C.fpclassify Fast.LongDouble.fpclassify
-  rw [Fast.LongDouble.clsG_eq (f := F128.fmt) a]
+  unfold fpclassify C.fpclassify Fast.C.LongDouble.fpclassify
+  rw [Fast.C.LongDouble.clsG_eq (f := F128.fmt) a]
   cases Bits.cls (f := F128.fmt) a <;> rfl
 
 /-! ## The direct `F128` calls
@@ -222,13 +222,13 @@ gets its own hook, to the `F128` fast implementation. -/
   funext a; show F128.truncUInt64 a = _; rw [F128.truncUInt64_eq_fast]
 @[csimp] theorem toUInt128AnnexF_eq_fast : @toUInt128AnnexF = @Fast.F128.truncUInt128 := by
   funext a; show F128.truncUInt128 a = _; rw [F128.truncUInt128_eq_fast]
-@[csimp] theorem ne_eq_fast : @ne = @Fast.LongDouble.ne := by
+@[csimp] theorem ne_eq_fast : @ne = @Fast.C.LongDouble.ne := by
   funext a b; show (!F128.eq a b) = _; rw [F128.eq_eq_fast]; rfl
-@[csimp] theorem gt_eq_fast : @gt = @Fast.LongDouble.gt := by
+@[csimp] theorem gt_eq_fast : @gt = @Fast.C.LongDouble.gt := by
   funext a b; show F128.lt b a = _; rw [F128.lt_eq_fast]; rfl
-@[csimp] theorem ge_eq_fast : @ge = @Fast.LongDouble.ge := by
+@[csimp] theorem ge_eq_fast : @ge = @Fast.C.LongDouble.ge := by
   funext a b; show F128.le b a = _; rw [F128.le_eq_fast]; rfl
-@[csimp] theorem cmpPred_eq_fast : @cmpPred = @Fast.LongDouble.cmpPred := by
+@[csimp] theorem cmpPred_eq_fast : @cmpPred = @Fast.C.LongDouble.cmpPred := by
   funext p a b; show p.holds (F128.cmp a b) = _; rw [F128.cmp_eq_fast]; rfl
 
 end LongDouble

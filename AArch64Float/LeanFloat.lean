@@ -335,19 +335,19 @@ namespace F64
 theorem float_lt (a b : Float) : a.lt b = lt a.toBits.toBitVec b.toBits.toBitVec :=
   Core.float64_lt (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem lt_eq_float_lt (a b : BitVec 64) : lt a b = (Float.ofBits (.ofBitVec a)).lt (Float.ofBits (.ofBitVec b)) :=
+theorem lt_eq_float (a b : BitVec 64) : lt a b = (Float.ofBits (.ofBitVec a)).lt (Float.ofBits (.ofBitVec b)) :=
   Core.ofBits64_lt (aarch64Policy_coreCompatible _).flushInput a b
 
 theorem float_le (a b : Float) : a.le b = le a.toBits.toBitVec b.toBits.toBitVec :=
   Core.float64_le (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem le_eq_float_le (a b : BitVec 64) : le a b = (Float.ofBits (.ofBitVec a)).le (Float.ofBits (.ofBitVec b)) :=
+theorem le_eq_float (a b : BitVec 64) : le a b = (Float.ofBits (.ofBitVec a)).le (Float.ofBits (.ofBitVec b)) :=
   Core.ofBits64_le (aarch64Policy_coreCompatible _).flushInput a b
 
 theorem float_beq (a b : Float) : a.beq b = eq a.toBits.toBitVec b.toBits.toBitVec :=
   Core.float64_beq (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem eq_eq_float_beq (a b : BitVec 64) : eq a b = (Float.ofBits (.ofBitVec a)).beq (Float.ofBits (.ofBitVec b)) :=
+theorem eq_eq_float (a b : BitVec 64) : eq a b = (Float.ofBits (.ofBitVec a)).beq (Float.ofBits (.ofBitVec b)) :=
   Core.ofBits64_beq (aarch64Policy_coreCompatible _).flushInput a b
 
 theorem float_neg (a : Float) : (-a).toBits.toBitVec = Core.canon (f := fmt) (neg a.toBits.toBitVec) :=
@@ -454,7 +454,7 @@ theorem float_toUInt32 (a : Float) : a.toUInt32.toBitVec = cvtzu32 a.toBits.toBi
 theorem cvtzu32_eq_float (a : BitVec 64) : cvtzu32 a = (Float.ofBits (.ofBitVec a)).toUInt32.toBitVec :=
   Core.ofBits64_toUInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem ofUInt32_toFloat (n : UInt32) : n.toFloat.toBits.toBitVec = ofUInt32 n.toBitVec :=
+theorem uint32_toFloat (n : UInt32) : n.toFloat.toBits.toBitVec = ofUInt32 n.toBitVec :=
   Core.ofUInt32_toFloat (aarch64Policy_coreCompatible _).flushOutput n
 
 /-- The model's `toInt32` is `cvtzs32` (the signed conversions of `Float` itself are in
@@ -474,7 +474,7 @@ theorem float_toUInt64 (a : Float) : a.toUInt64.toBitVec = cvtzu64 a.toBits.toBi
 theorem cvtzu64_eq_float (a : BitVec 64) : cvtzu64 a = (Float.ofBits (.ofBitVec a)).toUInt64.toBitVec :=
   Core.ofBits64_toUInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem ofUInt64_toFloat (n : UInt64) : n.toFloat.toBits.toBitVec = ofUInt64 n.toBitVec :=
+theorem uint64_toFloat (n : UInt64) : n.toFloat.toBits.toBitVec = ofUInt64 n.toBitVec :=
   Core.ofUInt64_toFloat (aarch64Policy_coreCompatible _).flushOutput n
 
 /-- The model's `toInt64` is `cvtzs64` (the signed conversions of `Float` itself are in
@@ -497,19 +497,19 @@ namespace F32
 theorem float_lt (a b : Float32) : a.lt b = lt a.toBits.toBitVec b.toBits.toBitVec :=
   Core.float32_lt (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem lt_eq_float_lt (a b : BitVec 32) : lt a b = (Float32.ofBits (.ofBitVec a)).lt (Float32.ofBits (.ofBitVec b)) :=
+theorem lt_eq_float (a b : BitVec 32) : lt a b = (Float32.ofBits (.ofBitVec a)).lt (Float32.ofBits (.ofBitVec b)) :=
   Core.ofBits32_lt (aarch64Policy_coreCompatible _).flushInput a b
 
 theorem float_le (a b : Float32) : a.le b = le a.toBits.toBitVec b.toBits.toBitVec :=
   Core.float32_le (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem le_eq_float_le (a b : BitVec 32) : le a b = (Float32.ofBits (.ofBitVec a)).le (Float32.ofBits (.ofBitVec b)) :=
+theorem le_eq_float (a b : BitVec 32) : le a b = (Float32.ofBits (.ofBitVec a)).le (Float32.ofBits (.ofBitVec b)) :=
   Core.ofBits32_le (aarch64Policy_coreCompatible _).flushInput a b
 
 theorem float_beq (a b : Float32) : a.beq b = eq a.toBits.toBitVec b.toBits.toBitVec :=
   Core.float32_beq (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem eq_eq_float_beq (a b : BitVec 32) : eq a b = (Float32.ofBits (.ofBitVec a)).beq (Float32.ofBits (.ofBitVec b)) :=
+theorem eq_eq_float (a b : BitVec 32) : eq a b = (Float32.ofBits (.ofBitVec a)).beq (Float32.ofBits (.ofBitVec b)) :=
   Core.ofBits32_beq (aarch64Policy_coreCompatible _).flushInput a b
 
 theorem float_neg (a : Float32) : (-a).toBits.toBitVec = Core.canon (f := fmt) (neg a.toBits.toBitVec) :=
@@ -616,7 +616,7 @@ theorem float_toUInt32 (a : Float32) : a.toUInt32.toBitVec = cvtzu32 a.toBits.to
 theorem cvtzu32_eq_float (a : BitVec 32) : cvtzu32 a = (Float32.ofBits (.ofBitVec a)).toUInt32.toBitVec :=
   Core.ofBits32_toUInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem ofUInt32_toFloat32 (n : UInt32) : n.toFloat32.toBits.toBitVec = ofUInt32 n.toBitVec :=
+theorem uint32_toFloat32 (n : UInt32) : n.toFloat32.toBits.toBitVec = ofUInt32 n.toBitVec :=
   Core.ofUInt32_toFloat32 (aarch64Policy_coreCompatible _).flushOutput n
 
 /-- The model's `toInt32` is `cvtzs32` (the signed conversions of `Float32` itself are in
@@ -636,7 +636,7 @@ theorem float_toUInt64 (a : Float32) : a.toUInt64.toBitVec = cvtzu64 a.toBits.to
 theorem cvtzu64_eq_float (a : BitVec 32) : cvtzu64 a = (Float32.ofBits (.ofBitVec a)).toUInt64.toBitVec :=
   Core.ofBits32_toUInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem ofUInt64_toFloat32 (n : UInt64) : n.toFloat32.toBits.toBitVec = ofUInt64 n.toBitVec :=
+theorem uint64_toFloat32 (n : UInt64) : n.toFloat32.toBits.toBitVec = ofUInt64 n.toBitVec :=
   Core.ofUInt64_toFloat32 (aarch64Policy_coreCompatible _).flushOutput n
 
 /-- The model's `toInt64` is `cvtzs64` (the signed conversions of `Float32` itself are in

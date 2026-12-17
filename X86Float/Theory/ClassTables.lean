@@ -26,7 +26,7 @@ the exact result, with the zero-sign rule, and the denormal flag.
   and exported here).
 * `NaN.quiet` of a NaN is a quiet NaN with the same sign and payload (the
   quiet bit set); the default NaN is a quiet NaN with sign 1 and payload 0.
-* For each of `add sub mul div sqrt fma convert`: a decision table
+* For each of `Spec.add x86Policy Spec.sub x86Policy Spec.mul x86Policy Spec.div x86Policy Spec.sqrt x86Policy Spec.fma x86Policy convert`: a decision table
   (`add_table`, ...) as an `if` cascade on the operand classes, and one
   lemma per row.
 -/
@@ -104,7 +104,7 @@ end NaN
 
 /-! ## Addition -/
 
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 variable {rm : RoundingMode}
@@ -119,7 +119,7 @@ variable {rm : RoundingMode}
 * both finite: the finite arithmetic lemma — `finite` of the exact sum, with
   the zero sign `sumZeroSign`, and the denormal flag. -/
 theorem add_table (a b : Bits f) :
-    add f rm a b =
+    Spec.add x86Policy f rm a b =
       if a.isNaN then (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN })
       else if b.isNaN then (NaN.quiet b, { invalid := b.isSNaN })
       else if a.isInf && b.isInf then
@@ -130,7 +130,7 @@ theorem add_table (a b : Bits f) :
         let (r, fl) := finite f rm ((decode a).rat + (decode b).rat)
           (sumZeroSign f rm (decode a) (decode b))
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.add_eq_cases]
+  simp only [SSE.add_eq_cases]
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -146,31 +146,31 @@ theorem add_table (a b : Bits f) :
   · simp
 
 theorem add_nan_left {a : Bits f} (b : Bits f) (ha : a.isNaN = true) :
-    add f rm a b = (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN }) := by
+    Spec.add x86Policy f rm a b = (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN }) := by
   rw [add_table]; simp [ha]
 
 theorem add_nan_right {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = true) :
-    add f rm a b = (NaN.quiet b, { invalid := b.isSNaN }) := by
+    Spec.add x86Policy f rm a b = (NaN.quiet b, { invalid := b.isSNaN }) := by
   rw [add_table]; simp [ha, hb]
 
 theorem add_inf_inf_same {a b : Bits f} (ha : a.isInf = true) (hb : b.isInf = true)
-    (h : a.sign = b.sign) : add f rm a b = (inf f a.sign, {}) := by
+    (h : a.sign = b.sign) : Spec.add x86Policy f rm a b = (inf f a.sign, {}) := by
   rw [add_table]
   simp [ha, hb, h, Bits.isNaN_eq_false_of_isInf ha, Bits.isNaN_eq_false_of_isInf hb]
 
 theorem add_inf_inf_opp {a b : Bits f} (ha : a.isInf = true) (hb : b.isInf = true)
-    (h : a.sign ≠ b.sign) : add f rm a b = NaN.invalid f := by
+    (h : a.sign ≠ b.sign) : Spec.add x86Policy f rm a b = NaN.invalid f := by
   rw [add_table]
   simp [ha, hb, h, Bits.isNaN_eq_false_of_isInf ha, Bits.isNaN_eq_false_of_isInf hb]
 
 theorem add_inf_finite {a b : Bits f} (ha : a.isInf = true) (hb : b.isFinite = true) :
-    add f rm a b = (inf f a.sign, denormalFlag f [b]) := by
+    Spec.add x86Policy f rm a b = (inf f a.sign, denormalFlag f [b]) := by
   rw [add_table]
   simp [ha, Bits.isInf_eq_false_of_isFinite hb, Bits.isNaN_eq_false_of_isInf ha,
     Bits.isNaN_eq_false_of_isFinite hb]
 
 theorem add_finite_inf {a b : Bits f} (ha : a.isFinite = true) (hb : b.isInf = true) :
-    add f rm a b = (inf f b.sign, denormalFlag f [a]) := by
+    Spec.add x86Policy f rm a b = (inf f b.sign, denormalFlag f [a]) := by
   rw [add_table]
   simp [hb, Bits.isInf_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isInf hb,
     Bits.isNaN_eq_false_of_isFinite ha]
@@ -178,7 +178,7 @@ theorem add_finite_inf {a b : Bits f} (ha : a.isFinite = true) (hb : b.isInf = t
 /-- Finite arithmetic for `add`: the rounding of the exact sum, with the IEEE
 zero-sign rule, plus the denormal-operand flag. -/
 theorem add_finite {a b : Bits f} (ha : a.isFinite = true) (hb : b.isFinite = true) :
-    add f rm a b =
+    Spec.add x86Policy f rm a b =
       ((finite f rm ((decode a).rat + (decode b).rat) (sumZeroSign f rm (decode a) (decode b))).1,
        (finite f rm ((decode a).rat + (decode b).rat)
           (sumZeroSign f rm (decode a) (decode b))).2 ||| denormalFlag f [a, b]) := by
@@ -191,7 +191,7 @@ theorem add_finite {a b : Bits f} (ha : a.isFinite = true) (hb : b.isFinite = tr
 /-- The class table of `sub` (`a - b`): as `add` with the sign of `b`
 flipped; in the finite case the zero sign is that of `a + (-b)`. -/
 theorem sub_table (a b : Bits f) :
-    sub f rm a b =
+    Spec.sub x86Policy f rm a b =
       if a.isNaN then (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN })
       else if b.isNaN then (NaN.quiet b, { invalid := b.isSNaN })
       else if a.isInf && b.isInf then
@@ -202,7 +202,7 @@ theorem sub_table (a b : Bits f) :
         let (r, fl) := finite f rm ((decode a).rat - (decode b).rat)
           (sumZeroSign f rm (decode a) (decode (neg f b)))
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.sub_eq_cases]
+  simp only [SSE.sub_eq_cases]
   rw [NaN.propagate_two, decode_neg]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -224,7 +224,7 @@ NaN operands as for `add`; `∞ × 0` and `0 × ∞` are invalid (default NaN);
 `∞ × y` and `x × ∞` otherwise give the infinity of sign `s`; finite
 operands give `finite` of the exact product with zero sign `s`. -/
 theorem mul_table (a b : Bits f) :
-    mul f rm a b =
+    Spec.mul x86Policy f rm a b =
       if a.isNaN then (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN })
       else if b.isNaN then (NaN.quiet b, { invalid := b.isSNaN })
       else if a.isInf then
@@ -234,7 +234,7 @@ theorem mul_table (a b : Bits f) :
       else
         let (r, fl) := finite f rm ((decode a).rat * (decode b).rat) (a.sign != b.sign)
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.mul_eq_cases]
+  simp only [SSE.mul_eq_cases]
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -255,7 +255,7 @@ operands as for `add`; `∞ / ∞` invalid; `∞ / y` the infinity of sign `s`;
 of sign `s` with divide-by-zero; otherwise `finite` of the exact quotient
 with zero sign `s`. -/
 theorem div_table (a b : Bits f) :
-    div f rm a b =
+    Spec.div x86Policy f rm a b =
       if a.isNaN then (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN })
       else if b.isNaN then (NaN.quiet b, { invalid := b.isSNaN })
       else if a.isInf && b.isInf then NaN.invalid f
@@ -266,7 +266,7 @@ theorem div_table (a b : Bits f) :
       else
         let (r, fl) := finite f rm ((decode a).rat / (decode b).rat) (a.sign != b.sign)
         (r, fl ||| denormalFlag f [a, b]) := by
-  simp only [Spec.div_eq_cases]
+  simp only [SSE.div_eq_cases]
   rw [NaN.propagate_two]
   cases ha : a.isNaN
   · cases hb : b.isNaN
@@ -286,13 +286,13 @@ theorem div_table (a b : Bits f) :
 negative nonzero finite operand is invalid; a positive finite operand gives
 `sqrtPos` of its value, with the denormal flag. -/
 theorem sqrt_table (a : Bits f) :
-    sqrt f rm a =
+    Spec.sqrt x86Policy f rm a =
       if a.isNaN then (NaN.quiet a, { invalid := a.isSNaN })
       else if a.isInf then (if a.sign then NaN.invalid f else (inf f false, {}))
       else if a.isZero then (a, {})
       else if a.sign then NaN.invalid f
       else let (r, fl) := sqrtPos f rm (decode a).rat; (r, fl ||| denormalFlag f [a]) := by
-  simp only [Spec.sqrt_eq_cases]
+  simp only [SSE.sqrt_eq_cases]
   rw [NaN.propagate_one]
   cases ha : a.isNaN
   · simp only [Bool.false_eq_true, ite_false]
@@ -316,7 +316,7 @@ theorem sqrt_table (a : Bits f) :
 * `z` infinite (finite product): `z`'s infinity;
 * all finite: `finite` of the exact `x * y + z`, with the zero-sign rule. -/
 theorem fma_table (x y z : Bits f) :
-    fma f rm x y z =
+    Spec.fma x86Policy f rm x y z =
       let zeroInf := (x.isZero && y.isInf) || (x.isInf && y.isZero)
       if x.isNaN || y.isNaN || z.isNaN then
         (NaN.quiet (if x.isNaN then x else if y.isNaN then y else z),
@@ -332,7 +332,7 @@ theorem fma_table (x y z : Bits f) :
           else rm == .down
         let (r, fl) := finite f rm (p + (decode z).rat) zs
         (r, fl ||| denormalFlag f [x, y, z]) := by
-  simp only [Spec.fma_eq_cases]
+  simp only [SSE.fma_eq_cases]
   rw [NaN.propagate_three, ← decode_sign x, ← decode_sign y, ← decode_sign z]
   have e1 : ∀ c : Bits f, (decode c).isZero = c.isZero := fun _ => rfl
   have e2 : ∀ c : Bits f, (decode c).isInf = c.isInf := fun _ => rfl
@@ -351,34 +351,34 @@ theorem fma_table (x y z : Bits f) :
 zero keeps its sign; a finite value is rounded to the destination, with
 the denormal flag for a subnormal source. -/
 theorem convert_table (src dst : Format) (rm : RoundingMode) (a : Bits src) :
-    convert src dst rm a =
+    Spec.convert x86Policy rm src dst a =
       if a.isNaN then NaN.convert src dst a
       else if a.isInf then (inf dst a.sign, {})
       else
         let (r, fl) := finite dst rm (decode a).rat a.sign
         (r, fl ||| { denormal := a.isSubnormal }) := by
-  simp only [Spec.convert_eq_cases]; unfold Bits.isNaN Bits.isInf Bits.isSubnormal
+  simp only [SSE.convert_eq_cases]; unfold Bits.isNaN Bits.isInf Bits.isSubnormal
   rw [← decode_sign a]
   cases decode a <;> simp [Value.isNaN, Value.isInf, Value.sign, inf]
 
-/-! ## Rows of the tables for `sub mul div sqrt convert` -/
+/-! ## Rows of the tables for `Spec.sub x86Policy Spec.mul x86Policy Spec.div x86Policy Spec.sqrt x86Policy convert` -/
 
 section Rows
 
 variable {a b : Bits f}
 
 theorem sub_nan_left (b : Bits f) (ha : a.isNaN = true) :
-    sub f rm a b = (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN }) := by
+    Spec.sub x86Policy f rm a b = (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN }) := by
   rw [sub_table]; simp [ha]
 
 theorem sub_nan_right (ha : a.isNaN = false) (hb : b.isNaN = true) :
-    sub f rm a b = (NaN.quiet b, { invalid := b.isSNaN }) := by
+    Spec.sub x86Policy f rm a b = (NaN.quiet b, { invalid := b.isSNaN }) := by
   rw [sub_table]; simp [ha, hb]
 
 /-- Finite arithmetic for `sub`: the rounding of the exact difference; the
 zero sign is that of `a + (-b)`. -/
 theorem sub_finite (ha : a.isFinite = true) (hb : b.isFinite = true) :
-    sub f rm a b =
+    Spec.sub x86Policy f rm a b =
       ((finite f rm ((decode a).rat - (decode b).rat)
           (sumZeroSign f rm (decode a) (decode (neg f b)))).1,
        (finite f rm ((decode a).rat - (decode b).rat)
@@ -388,19 +388,19 @@ theorem sub_finite (ha : a.isFinite = true) (hb : b.isFinite = true) :
     Bits.isNaN_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isFinite hb]
 
 theorem mul_nan_left (b : Bits f) (ha : a.isNaN = true) :
-    mul f rm a b = (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN }) := by
+    Spec.mul x86Policy f rm a b = (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN }) := by
   rw [mul_table]; simp [ha]
 
 theorem mul_nan_right (ha : a.isNaN = false) (hb : b.isNaN = true) :
-    mul f rm a b = (NaN.quiet b, { invalid := b.isSNaN }) := by
+    Spec.mul x86Policy f rm a b = (NaN.quiet b, { invalid := b.isSNaN }) := by
   rw [mul_table]; simp [ha, hb]
 
-theorem mul_inf_zero (ha : a.isInf = true) (hb : b.isZero = true) : mul f rm a b = NaN.invalid f := by
+theorem mul_inf_zero (ha : a.isInf = true) (hb : b.isZero = true) : Spec.mul x86Policy f rm a b = NaN.invalid f := by
   rw [mul_table]
   simp [ha, hb, Bits.isNaN_eq_false_of_isInf ha,
     Bits.isNaN_eq_false_of_isFinite (Bits.isFinite_of_isZero hb)]
 
-theorem mul_zero_inf (ha : a.isZero = true) (hb : b.isInf = true) : mul f rm a b = NaN.invalid f := by
+theorem mul_zero_inf (ha : a.isZero = true) (hb : b.isInf = true) : Spec.mul x86Policy f rm a b = NaN.invalid f := by
   rw [mul_table]
   simp [ha, hb, Bits.isNaN_eq_false_of_isInf hb,
     Bits.isNaN_eq_false_of_isFinite (Bits.isFinite_of_isZero ha),
@@ -409,7 +409,7 @@ theorem mul_zero_inf (ha : a.isZero = true) (hb : b.isInf = true) : mul f rm a b
 /-- Finite arithmetic for `mul`: the rounding of the exact product; an
 exact zero has the xor of the operand signs. -/
 theorem mul_finite (ha : a.isFinite = true) (hb : b.isFinite = true) :
-    mul f rm a b =
+    Spec.mul x86Policy f rm a b =
       ((finite f rm ((decode a).rat * (decode b).rat) (a.sign != b.sign)).1,
        (finite f rm ((decode a).rat * (decode b).rat) (a.sign != b.sign)).2 |||
          denormalFlag f [a, b]) := by
@@ -418,23 +418,23 @@ theorem mul_finite (ha : a.isFinite = true) (hb : b.isFinite = true) :
     Bits.isNaN_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isFinite hb]
 
 theorem div_nan_left (b : Bits f) (ha : a.isNaN = true) :
-    div f rm a b = (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN }) := by
+    Spec.div x86Policy f rm a b = (NaN.quiet a, { invalid := a.isSNaN || b.isSNaN }) := by
   rw [div_table]; simp [ha]
 
 theorem div_nan_right (ha : a.isNaN = false) (hb : b.isNaN = true) :
-    div f rm a b = (NaN.quiet b, { invalid := b.isSNaN }) := by
+    Spec.div x86Policy f rm a b = (NaN.quiet b, { invalid := b.isSNaN }) := by
   rw [div_table]; simp [ha, hb]
 
 /-- `x / ±0` for finite nonzero `x`: the infinity of the xor sign, with
 divide-by-zero. -/
 theorem div_by_zero (ha : a.isFinite = true) (ha0 : a.isZero = false) (hb : b.isZero = true) :
-    div f rm a b = (inf f (a.sign != b.sign), { divByZero := true }) := by
+    Spec.div x86Policy f rm a b = (inf f (a.sign != b.sign), { divByZero := true }) := by
   have hbf := Bits.isFinite_of_isZero hb
   rw [div_table]
   simp [ha0, hb, Bits.isInf_eq_false_of_isFinite ha, Bits.isInf_eq_false_of_isFinite hbf,
     Bits.isNaN_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isFinite hbf]
 
-theorem div_zero_zero (ha : a.isZero = true) (hb : b.isZero = true) : div f rm a b = NaN.invalid f := by
+theorem div_zero_zero (ha : a.isZero = true) (hb : b.isZero = true) : Spec.div x86Policy f rm a b = NaN.invalid f := by
   have haf := Bits.isFinite_of_isZero ha
   have hbf := Bits.isFinite_of_isZero hb
   rw [div_table]
@@ -444,7 +444,7 @@ theorem div_zero_zero (ha : a.isZero = true) (hb : b.isZero = true) : div f rm a
 /-- Finite arithmetic for `div`: the rounding of the exact quotient, for a
 nonzero finite divisor. -/
 theorem div_finite (ha : a.isFinite = true) (hb : b.isFinite = true) (hb0 : b.isZero = false) :
-    div f rm a b =
+    Spec.div x86Policy f rm a b =
       ((finite f rm ((decode a).rat / (decode b).rat) (a.sign != b.sign)).1,
        (finite f rm ((decode a).rat / (decode b).rat) (a.sign != b.sign)).2 |||
          denormalFlag f [a, b]) := by
@@ -452,23 +452,23 @@ theorem div_finite (ha : a.isFinite = true) (hb : b.isFinite = true) (hb0 : b.is
   simp [hb0, Bits.isInf_eq_false_of_isFinite ha, Bits.isInf_eq_false_of_isFinite hb,
     Bits.isNaN_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isFinite hb]
 
-theorem sqrt_nan (ha : a.isNaN = true) : sqrt f rm a = (NaN.quiet a, { invalid := a.isSNaN }) := by
+theorem sqrt_nan (ha : a.isNaN = true) : Spec.sqrt x86Policy f rm a = (NaN.quiet a, { invalid := a.isSNaN }) := by
   rw [sqrt_table]; simp [ha]
 
-theorem sqrt_zero (ha : a.isZero = true) : sqrt f rm a = (a, {}) := by
+theorem sqrt_zero (ha : a.isZero = true) : Spec.sqrt x86Policy f rm a = (a, {}) := by
   have haf := Bits.isFinite_of_isZero ha
   rw [sqrt_table]
   simp [ha, Bits.isInf_eq_false_of_isFinite haf, Bits.isNaN_eq_false_of_isFinite haf]
 
 theorem sqrt_neg_finite (ha : a.isFinite = true) (ha0 : a.isZero = false) (hs : a.sign = true) :
-    sqrt f rm a = NaN.invalid f := by
+    Spec.sqrt x86Policy f rm a = NaN.invalid f := by
   rw [sqrt_table]
   simp [ha0, hs, Bits.isInf_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isFinite ha]
 
 /-- Finite arithmetic for `sqrt`: a positive finite operand gives `sqrtPos`
 of its value. -/
 theorem sqrt_pos_finite (ha : a.isFinite = true) (ha0 : a.isZero = false) (hs : a.sign = false) :
-    sqrt f rm a = ((sqrtPos f rm (decode a).rat).1,
+    Spec.sqrt x86Policy f rm a = ((sqrtPos f rm (decode a).rat).1,
       (sqrtPos f rm (decode a).rat).2 ||| denormalFlag f [a]) := by
   rw [sqrt_table]
   simp [ha0, hs, Bits.isInf_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isFinite ha]
@@ -481,7 +481,7 @@ exact zero of opposite-signed or nonzero terms and is `-0` exactly in round
 down.  The denormal flag is that of the three operands. -/
 theorem fma_finite {x y z : Bits f} (hx : x.isFinite = true) (hy : y.isFinite = true)
     (hz : z.isFinite = true) :
-    fma f rm x y z =
+    Spec.fma x86Policy f rm x y z =
       ((finite f rm ((decode x).rat * (decode y).rat + (decode z).rat)
           (if (decode x).rat * (decode y).rat = 0 && z.isZero && (x.sign != y.sign) == z.sign
            then x.sign != y.sign else rm == .down)).1,
@@ -494,14 +494,14 @@ theorem fma_finite {x y z : Bits f} (hx : x.isFinite = true) (hy : y.isFinite = 
     Bits.isNaN_eq_false_of_isFinite hy, Bits.isNaN_eq_false_of_isFinite hz]
 
 theorem convert_nan (src dst : Format) (rm : RoundingMode) {a : Bits src} (ha : a.isNaN = true) :
-    convert src dst rm a = NaN.convert src dst a := by
+    Spec.convert x86Policy rm src dst a = NaN.convert src dst a := by
   rw [convert_table]; simp [ha]
 
 /-- Finite arithmetic for `convert`: the rounding of the source value; an
 exact zero keeps its sign. -/
 theorem convert_finite (src dst : Format) (rm : RoundingMode) {a : Bits src}
     (ha : a.isFinite = true) :
-    convert src dst rm a = ((finite dst rm (decode a).rat a.sign).1,
+    Spec.convert x86Policy rm src dst a = ((finite dst rm (decode a).rat a.sign).1,
       (finite dst rm (decode a).rat a.sign).2 ||| { denormal := a.isSubnormal }) := by
   rw [convert_table]
   simp [Bits.isInf_eq_false_of_isFinite ha, Bits.isNaN_eq_false_of_isFinite ha]
@@ -511,12 +511,12 @@ theorem convert_finite (src dst : Format) (rm : RoundingMode) {a : Bits src}
 for an exact zero. -/
 theorem convert_fst_of_isFinite (src dst : Format) (rm : RoundingMode) {a : Bits src}
     (ha : a.isFinite = true) :
-    (convert src dst rm a).1 = (finite dst rm (decode a).rat (decode a).sign).1 := by
+    (Spec.convert x86Policy rm src dst a).1 = (finite dst rm (decode a).rat (decode a).sign).1 := by
   rw [convert_finite src dst rm ha, Ref.decode_sign]
 
 end Rows
 
-end Spec
+end SSE
 
 namespace NaN
 

@@ -68,44 +68,44 @@ theorem truncate_congr {v : Value f} {w : Value g} (hs : v.sign = w.sign) (hr : 
 /-- **Truncating after an exact widening** is truncating directly, at every width. -/
 theorem cvtt_convert (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.e)
     (rm : RoundingMode) (w : Nat) (x : Bits f) :
-    Spec.cvtt g w (Spec.convert f g rm x).1 = Spec.cvtt f w x := by
+    Spec.toInt x86Policy g .towardZero true w (Spec.convert x86Policy rm f g x).1 = Spec.toInt x86Policy f .towardZero true w x := by
   rcases Bits.trichotomy x with ⟨hn, -, -⟩ | ⟨-, hi, -⟩ | ⟨-, -, hfin⟩
-  · rw [Spec.convert_nan _ _ _ hn,
-      Spec.cvtt_of_toInt?_none w (Spec.toInt?_of_isNaN _ _ (NaN.convert_isNaN f g hg x)),
-      Spec.cvtt_of_toInt?_none w (Spec.toInt?_of_isNaN _ _ hn)]
-  · rw [Spec.convert_table]
+  · rw [SSE.convert_nan _ _ _ hn,
+      SSE.cvtt_of_toInt?_none w (SSE.toInt?_of_isNaN _ _ (NaN.convert_isNaN f g hg x)),
+      SSE.cvtt_of_toInt?_none w (SSE.toInt?_of_isNaN _ _ hn)]
+  · rw [SSE.convert_table]
     simp only [Bits.isNaN_eq_false_of_isInf hi, hi, Bool.false_eq_true, ↓reduceIte]
-    rw [Spec.cvtt_of_toInt?_none w (Spec.toInt?_of_isInf _ _ (Spec.inf_isInf _)),
-      Spec.cvtt_of_toInt?_none w (Spec.toInt?_of_isInf _ _ hi)]
-  · have hT := Spec.toInt?_convert hf hg hp he rm (x := x)
+    rw [SSE.cvtt_of_toInt?_none w (SSE.toInt?_of_isInf _ _ (Spec.inf_isInf _)),
+      SSE.cvtt_of_toInt?_none w (SSE.toInt?_of_isInf _ _ hi)]
+  · have hT := SSE.toInt?_convert hf hg hp he rm (x := x)
     obtain ⟨v, h1, h2, -, -, h5⟩ := X86Float.convert_finite hf hg hp he rm x hfin
     rw [h1] at hT ⊢
     have hrat : (decode (encode v)).rat = (decode x).rat := by
       rw [decode_encode h2]; unfold Value.rat; rw [h5]
-    simp only [Spec.cvtt_eq_toInt?]
+    simp only [SSE.toInt_eq_toInt?]
     rw [hT, hrat]
 
 /-- The flags of the widening: invalid for a signalling NaN, denormal for a subnormal, nothing
 else. -/
 theorem convert_flags_or_cvtt (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.e)
     (rm : RoundingMode) (w : Nat) (x : Bits f) :
-    ((Spec.convert f g rm x).2 ||| (Spec.cvtt f w x).2) =
-      ((Spec.cvtt f w x).2 ||| { denormal := x.isSubnormal }) := by
+    ((Spec.convert x86Policy rm f g x).2 ||| (Spec.toInt x86Policy f .towardZero true w x).2) =
+      ((Spec.toInt x86Policy f .towardZero true w x).2 ||| { denormal := x.isSubnormal }) := by
   rcases Bits.trichotomy x with ⟨hn, -, -⟩ | ⟨-, hi, -⟩ | ⟨-, -, hfin⟩
-  · rw [Spec.convert_nan _ _ _ hn, (NaN.convert_isQNaN f g hg x).2.2,
-      Spec.cvtt_of_toInt?_none w (Spec.toInt?_of_isNaN _ _ hn)]
+  · rw [SSE.convert_nan _ _ _ hn, (NaN.convert_isQNaN f g hg x).2.2,
+      SSE.cvtt_of_toInt?_none w (SSE.toInt?_of_isNaN _ _ hn)]
     have : x.isSubnormal = false := by
       unfold Bits.isSubnormal; unfold Bits.isNaN at hn
       cases h : decode x <;> simp_all [Value.isNaN, Value.isSubnormal, Value.cls]
       split <;> simp
     rw [this]
     apply Flags.ext' <;> simp
-  · rw [Spec.convert_table]
+  · rw [SSE.convert_table]
     simp only [Bits.isNaN_eq_false_of_isInf hi, hi, Bool.false_eq_true, ↓reduceIte]
     have : x.isSubnormal = false := by
       unfold Bits.isSubnormal; unfold Bits.isInf at hi
       cases h : decode x <;> simp_all [Value.isInf, Value.isSubnormal, Value.cls]
-    rw [this, Flags.empty_or', Flags.denormal_false, Flags.or_empty]
+    rw [this, Flags.empty_or, Flags.denormal_false, Flags.or_empty]
   · obtain ⟨v, h1, -⟩ := X86Float.convert_finite hf hg hp he rm x hfin
     rw [h1]
     exact Flags.or_comm _ _
@@ -114,9 +114,9 @@ theorem convert_flags_or_cvtt (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f
 denormal flag of the input added. -/
 theorem cvtt_via (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.e)
     (rm : RoundingMode) (w : Nat) (x : Bits f) :
-    ((Spec.cvtt g w (Spec.convert f g rm x).1).1,
-      (Spec.convert f g rm x).2 ||| (Spec.cvtt g w (Spec.convert f g rm x).1).2) =
-    ((Spec.cvtt f w x).1, (Spec.cvtt f w x).2 ||| { denormal := x.isSubnormal }) := by
+    ((Spec.toInt x86Policy g .towardZero true w (Spec.convert x86Policy rm f g x).1).1,
+      (Spec.convert x86Policy rm f g x).2 ||| (Spec.toInt x86Policy g .towardZero true w (Spec.convert x86Policy rm f g x).1).2) =
+    ((Spec.toInt x86Policy f .towardZero true w x).1, (Spec.toInt x86Policy f .towardZero true w x).2 ||| { denormal := x.isSubnormal }) := by
   rw [cvtt_convert hf hg hp he, convert_flags_or_cvtt hf hg hp he]
 
 /-- **`float → int32` via `double`**: the sequence is `cvttss2si r32` with the denormal flag
@@ -160,8 +160,8 @@ theorem f32ToI64ViaF64_result_only (x : BitVec 32) : (f32ToI64ViaF64 x).1 = F32.
   f32ToI64ViaF64_fst x
 
 theorem cvtt_denormal_false {f : Format} (w : Nat) (x : Bits f) :
-    (Spec.cvtt f w x).2.denormal = false := by
-  simp only [Spec.cvtt_eq_toInt?]; split <;> rfl
+    (Spec.toInt x86Policy f .towardZero true w x).2.denormal = false := by
+  simp only [SSE.toInt_eq_toInt?]; split <;> rfl
 
 /-- The flags differ for every subnormal input: the sequence raises DE, `cvttss2si` never does. -/
 theorem f32ToI32ViaF64_flags_ne {x : BitVec 32} (h : F32.isSubnormal x = true) :
@@ -171,7 +171,7 @@ theorem f32ToI32ViaF64_flags_ne {x : BitVec 32} (h : F32.isSubnormal x = true) :
   have := congrArg Flags.denormal he
   have h2 := cvtt_denormal_false (f := F32.fmt) 32 x
   simp only [F32.cvtt32With] at this
-  change ((Spec.cvtt F32.fmt 32 x).2.denormal || true) = _ at this
+  change ((Spec.toInt x86Policy F32.fmt .towardZero true 32 x).2.denormal || true) = _ at this
   rw [h2] at this; simp at this
 
 /-- The flags differ for every subnormal input (64-bit destination). -/
@@ -182,7 +182,7 @@ theorem f32ToI64ViaF64_flags_ne {x : BitVec 32} (h : F32.isSubnormal x = true) :
   have := congrArg Flags.denormal he
   have h2 := cvtt_denormal_false (f := F32.fmt) 64 x
   simp only [F32.cvtt64With] at this
-  change ((Spec.cvtt F32.fmt 64 x).2.denormal || true) = _ at this
+  change ((Spec.toInt x86Policy F32.fmt .towardZero true 64 x).2.denormal || true) = _ at this
   rw [h2] at this; simp at this
 
 /-- The difference is real: the smallest positive subnormal `float` converts to `0` either

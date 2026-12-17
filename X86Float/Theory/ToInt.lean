@@ -34,7 +34,7 @@ open IEEEFloat
 -/
 
 namespace X86Float
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 open RatPow
@@ -48,7 +48,7 @@ stays a NaN, an infinity an infinity, and a finite value is converted
 exactly. -/
 theorem toInt?_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (he : f.e ≤ g.e)
     (rm : RoundingMode) (lo hi : Int) (x : Bits f) :
-    toInt? g lo hi (convert f g rm x).1 = toInt? f lo hi x := by
+    toInt? g lo hi (Spec.convert x86Policy rm f g x).1 = toInt? f lo hi x := by
   rcases Bits.trichotomy x with ⟨hn, -, -⟩ | ⟨-, hi', -⟩ | ⟨-, -, hfin⟩
   · rw [convert_nan _ _ _ hn, toInt?_of_isNaN _ _ (NaN.convert_isNaN f g hg x),
       toInt?_of_isNaN _ _ hn]
@@ -75,7 +75,7 @@ theorem toInt?_convert {g : Format} (hf : f.WF) (hg : g.WF) (hp : f.p ≤ g.p) (
 result bits as the integer indefinite value, but does not raise invalid. -/
 theorem cvtt_intMin {w : Nat} (hw : 1 ≤ w) {a : Bits f} (ha : a.isFinite = true)
     (ht : truncate f (decode a) = -(2 ^ (w - 1) : Int)) :
-    (cvtt f w a).1 = intIndefinite w ∧ (cvtt f w a).2.invalid = false := by
+    (Spec.toInt x86Policy f .towardZero true w a).1 = intIndefinite w ∧ (Spec.toInt x86Policy f .towardZero true w a).2.invalid = false := by
   have hs : toInt? f (cvttLo w) (cvttHi w) a = some (-(2 ^ (w - 1) : Int)) := by
     rw [toInt?_eq_some_iff]
     have := Int.pow_pos (m := w - 1) (show (0 : Int) < 2 by decide)
@@ -87,7 +87,7 @@ theorem cvtt_intMin {w : Nat} (hw : 1 ≤ w) {a : Bits f} (ha : a.isFinite = tru
 all. -/
 theorem cvtt_of_rat_eq_intMin {w : Nat} (hw : 1 ≤ w) {a : Bits f} (ha : a.isFinite = true)
     (hq : (decode a).rat = ((-(2 ^ (w - 1) : Int) : Int) : Rat)) :
-    cvtt f w a = (intIndefinite w, {}) := by
+    Spec.toInt x86Policy f .towardZero true w a = (intIndefinite w, {}) := by
   have ht := truncate_of_rat_eq_int hq
   have hs : toInt? f (cvttLo w) (cvttHi w) a = some (-(2 ^ (w - 1) : Int)) := by
     rw [toInt?_eq_some_iff]
@@ -96,7 +96,7 @@ theorem cvtt_of_rat_eq_intMin {w : Nat} (hw : 1 ≤ w) {a : Bits f} (ha : a.isFi
   rw [cvtt_of_toInt?_some w hs, intIndefinite_eq_ofInt hw, ← hq]
   simp
 
-end Spec
+end SSE
 
 /-! ## Concrete instances (binary64/binary32 to int32/int64) -/
 

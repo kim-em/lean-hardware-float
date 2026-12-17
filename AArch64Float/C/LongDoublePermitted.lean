@@ -182,7 +182,7 @@ def unEval : UnOp → Bits fmt → Bits fmt
 def convertEval (src dst : Format) (a : Bits src) : Bits dst :=
   (Spec.convert f128Policy .nearestEven src dst a).1
 
-@[csimp] theorem convertEval_eq_fast : @convertEval = @Fast.LongDouble.convertEval := by
+@[csimp] theorem convertEval_eq_fast : @convertEval = @Fast.C.LongDouble.convertEval := by
   funext src dst a; exact congrArg Prod.fst (Fast.F128.conv_spec src dst .nearestEven a).symm
 
 theorem toFloat_eq (a : Bits fmt) : toFloat a = convertEval fmt Format.binary32 a := rfl

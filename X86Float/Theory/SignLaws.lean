@@ -84,7 +84,7 @@ private theorem ofNat_two_pow_add {w k : Nat} (hk : k + 1 = w) (T : Nat) :
   · subst h; rw [Nat.testBit_two_pow_add_eq]; simp
   · rw [Nat.testBit_two_pow_add_gt (by lia)]; simp [Ne.symm h]
 
-theorem Spec.neg_ofFields (s : Bool) (be m : Nat) :
+theorem SSE.neg_ofFields (s : Bool) (be m : Nat) :
     Spec.neg f (Bits.ofFields s be m) = Bits.ofFields (!s) be m := by
   have hk : f.e + f.fracBits + 1 = f.width := by unfold Format.width; lia
   unfold Spec.neg Bits.ofFields Bits.signMask
@@ -94,10 +94,10 @@ theorem Spec.neg_ofFields (s : Bool) (be m : Nat) :
   · simp only [ite_true, Bool.not_true, Bool.false_eq_true, ite_false, Nat.zero_add]
     rw [Nat.add_assoc, ofNat_two_pow_add hk, BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero]
 
-theorem Spec.neg_encode (v : Value f) : Spec.neg f (encode v) = encode v.flipSign := by
-  cases v <;> (simp only [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields, Value.flipSign]; exact Spec.neg_ofFields _ _ _)
+theorem SSE.neg_encode (v : Value f) : Spec.neg f (encode v) = encode v.flipSign := by
+  cases v <;> (simp only [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields, Value.flipSign]; exact SSE.neg_ofFields _ _ _)
 
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 /-- `finite` commutes with negation, exchanging the directed modes. -/
@@ -119,7 +119,7 @@ on the right, when neither operand is a NaN and the product is not the
 invalid `0 × ∞`. -/
 theorem mul_neg_left {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
     (h1 : (a.isInf && b.isZero) = false) (h2 : (a.isZero && b.isInf) = false) :
-    mul f rm (neg f a) b = (neg f (mul f rm.swapDir a b).1, (mul f rm.swapDir a b).2) := by
+    Spec.mul x86Policy f rm (neg f a) b = (neg f (Spec.mul x86Policy f rm.swapDir a b).1, (Spec.mul x86Policy f rm.swapDir a b).2) := by
   rw [mul_table, mul_table]
   simp only [ha, hb, isNaN_neg, isInf_neg, isZero_neg, sign_neg, rat_neg, Bool.false_eq_true,
     ite_false]
@@ -136,7 +136,7 @@ on the right, when neither operand is a NaN and the division is not invalid
 (`∞ / ∞`, `0 / 0`). -/
 theorem div_neg_left {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
     (h1 : (a.isInf && b.isInf) = false) (h2 : (a.isZero && b.isZero) = false) :
-    div f rm (neg f a) b = (neg f (div f rm.swapDir a b).1, (div f rm.swapDir a b).2) := by
+    Spec.div x86Policy f rm (neg f a) b = (neg f (Spec.div x86Policy f rm.swapDir a b).1, (Spec.div x86Policy f rm.swapDir a b).2) := by
   rw [div_table, div_table]
   simp only [ha, hb, isNaN_neg, isInf_neg, isZero_neg, sign_neg, rat_neg, Bool.false_eq_true,
     ite_false]
@@ -156,12 +156,12 @@ theorem div_neg_left {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false
 /-- `(-a) * b` and `-(a * b)` (directed modes exchanged) are always
 `NaNRel`-related. -/
 theorem mul_neg_left_nanRel (hf : f.WF) (a b : Bits f) :
-    C.NaNRel (mul f rm (neg f a) b).1 (neg f (mul f rm.swapDir a b).1) := by
+    C.NaNRel (Spec.mul x86Policy f rm (neg f a) b).1 (neg f (Spec.mul x86Policy f rm.swapDir a b).1) := by
   cases ha : a.isNaN
   · cases hb : b.isNaN
     · by_cases h : (a.isInf && b.isZero) = false ∧ (a.isZero && b.isInf) = false
       · rw [mul_neg_left ha hb h.1 h.2]; exact .refl _
-      · have hi : ∀ r, mul f r a b = NaN.invalid f ∧ mul f r (neg f a) b = NaN.invalid f := by
+      · have hi : ∀ r, Spec.mul x86Policy f r a b = NaN.invalid f ∧ Spec.mul x86Policy f r (neg f a) b = NaN.invalid f := by
           intro r
           rw [mul_table, mul_table]
           simp only [ha, hb, isNaN_neg, isInf_neg, isZero_neg, Bool.false_eq_true, ite_false]
@@ -175,6 +175,6 @@ theorem mul_neg_left_nanRel (hf : f.WF) (a b : Bits f) :
   · refine .of_isNaN (C.mul_isNaN_left hf rm _ b (by rw [isNaN_neg]; exact ha)) ?_
     rw [isNaN_neg]; exact C.mul_isNaN_left hf _ a b ha
 
-end Spec
+end SSE
 
 end X86Float

@@ -309,7 +309,7 @@ theorem divW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e
   have hc := quot66_spec M1 M2 hn1' hn2' c hq
   unfold arith2
   simp only []
-  rw [← Ref.div_eq _ _ _ (fun _ _ h => propagate_none2_b h)]
+  rw [← Ref.div_eq_spec _ _ _ (fun _ _ h => propagate_none2_b h)]
   have hsig : (decode b).sig ≠ 0 := by rw [hb.sig]; exact hb.nz
   have hrat : (decode a).rat / (decode b).rat =
       Value.signRat (s1 != s2) * ((M1.toNat : Rat) / (M2.toNat : Rat)) *

@@ -15,7 +15,7 @@ import all Init.Data.SInt.Float32
 @[expose] public section
 
 /-!
-# The native path on x86-64 (milestone 18)
+# The native path on x86-64
 
 In the default environment (round to nearest even, MXCSR control bits as in
 `0x1F80`), `F64.add`, `sub`, `mul`, `div`, `sqrt`, `fma`, `fmadd132`,
@@ -27,7 +27,7 @@ An arithmetic entry point such as `Native.F64.add` tests its operands in
 integer code (`IEEEFloat.Fast.nan64`).  A NaN operand goes to the integer
 implementation (`Fast.F64.add`), which applies x86's NaN rules, and never
 reaches the host.  Otherwise the entry point runs core's operation.  If that
-result is not a NaN it is the answer: milestone 17's bridge
+result is not a NaN it is the answer: the core-float bridge
 (`F64.add_eq_float`) proves that the x86 operation has exactly those bits.
 If it is a NaN (an invalid operation such as `∞ - ∞`), the entry point
 discards it and runs the integer implementation, since core's NaN is
@@ -316,11 +316,11 @@ namespace F64
 
 @[csimp] theorem ofUInt32_eq_native : @ofUInt32 = @Native.F64.ofUInt32 := by
   funext n
-  simpa [Native.F64.ofUInt32] using (ofUInt32_toFloat (UInt32.ofBitVec n)).symm
+  simpa [Native.F64.ofUInt32] using (uint32_toFloat (UInt32.ofBitVec n)).symm
 
 @[csimp] theorem ofUInt64_eq_native : @ofUInt64 = @Native.F64.ofUInt64 := by
   funext n
-  simpa [Native.F64.ofUInt64, IEEEFloat.Fast.toU64_eq] using (ofUInt64_toFloat (UInt64.ofBitVec n)).symm
+  simpa [Native.F64.ofUInt64, IEEEFloat.Fast.toU64_eq] using (uint64_toFloat (UInt64.ofBitVec n)).symm
 
 @[csimp] theorem ofInt32_eq_native : @ofInt32 = @Native.F64.ofInt32 := by
   funext n
@@ -431,11 +431,11 @@ namespace F32
 
 @[csimp] theorem ofUInt32_eq_native : @ofUInt32 = @Native.F32.ofUInt32 := by
   funext n
-  simpa [Native.F32.ofUInt32] using (ofUInt32_toFloat32 (UInt32.ofBitVec n)).symm
+  simpa [Native.F32.ofUInt32] using (uint32_toFloat32 (UInt32.ofBitVec n)).symm
 
 @[csimp] theorem ofUInt64_eq_native : @ofUInt64 = @Native.F32.ofUInt64 := by
   funext n
-  simpa [Native.F32.ofUInt64, IEEEFloat.Fast.toU64_eq] using (ofUInt64_toFloat32 (UInt64.ofBitVec n)).symm
+  simpa [Native.F32.ofUInt64, IEEEFloat.Fast.toU64_eq] using (uint64_toFloat32 (UInt64.ofBitVec n)).symm
 
 @[csimp] theorem ofInt32_eq_native : @ofInt32 = @Native.F32.ofInt32 := by
   funext n

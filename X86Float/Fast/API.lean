@@ -61,25 +61,25 @@ def toF32With (rm : RoundingMode) (a : BitVec 64) : BitVec 32 × Flags :=
   out32 (convertU Format.binary64 Format.binary32 C64 C32 rm a.toNat.toUInt64)
 
 theorem addWith_eq_ref (rm : RoundingMode) (a b : BitVec 64) :
-    addWith rm a b = Ref.add Format.binary64 rm a b := by
+    addWith rm a b = Ref.add x86Policy Format.binary64 rm a b := by
   rw [← addS_eq good_binary64 rm a b]; simp only [addWith, out, C64, toBitVec_eq64]; rfl
 theorem subWith_eq_ref (rm : RoundingMode) (a b : BitVec 64) :
-    subWith rm a b = Ref.sub Format.binary64 rm a b := by
+    subWith rm a b = Ref.sub x86Policy Format.binary64 rm a b := by
   rw [← subS_eq good_binary64 rm a b]; simp only [subWith, out, C64, toBitVec_eq64]; rfl
 theorem mulWith_eq_ref (rm : RoundingMode) (a b : BitVec 64) :
-    mulWith rm a b = Ref.mul Format.binary64 rm a b := by
+    mulWith rm a b = Ref.mul x86Policy Format.binary64 rm a b := by
   rw [← mulS_eq good_binary64 rm a b]; simp only [mulWith, out, C64, toBitVec_eq64]; rfl
 theorem divWith_eq_ref (rm : RoundingMode) (a b : BitVec 64) :
-    divWith rm a b = Ref.div Format.binary64 rm a b := by
+    divWith rm a b = Ref.div x86Policy Format.binary64 rm a b := by
   rw [← divS_eq good_binary64 rm a b]; simp only [divWith, out, C64, toBitVec_eq64]; rfl
 theorem sqrtWith_eq_ref (rm : RoundingMode) (a : BitVec 64) :
-    sqrtWith rm a = Ref.sqrt Format.binary64 rm a := by
+    sqrtWith rm a = Ref.sqrt x86Policy Format.binary64 rm a := by
   rw [← sqrtSN_eq good_binary64 (by decide) rm a]; simp only [sqrtWith, out, C64, toBitVec_eq64]; rfl
 theorem ofIntWith_eq_ref (rm : RoundingMode) (n : Int) :
-    ofIntWith rm n = Ref.ofInt Format.binary64 rm n := by
+    ofIntWith rm n = Ref.ofInt x86Policy Format.binary64 rm n := by
   rw [← ofIntU_eq good_binary64 rm n]; simp only [ofIntWith, out, C64, toBitVec_eq64]; rfl
 theorem toF32With_eq_ref (rm : RoundingMode) (a : BitVec 64) :
-    toF32With rm a = Ref.convert Format.binary64 Format.binary32 rm a := by
+    toF32With rm a = Ref.convert x86Policy rm Format.binary64 Format.binary32 a := by
   rw [← convertU_eq good_binary64 good_binary32 rm a]
   simp only [toF32With, out32, C64, C32, toBitVec_eq32]; rfl
 
@@ -113,21 +113,23 @@ def le (a b : BitVec 64) : Bool := cmp a b == .lt || cmp a b == .eq
 def unordered (a b : BitVec 64) : Bool := cmp a b == .unordered
 
 theorem cmp_eq_ref (a b : BitVec 64) : cmp a b = Ref.cmp Format.binary64 a b := cmpU_eq good_binary64 a b
-theorem ucomi_eq_ref (a b : BitVec 64) : ucomi a b = Ref.ucomi Format.binary64 a b :=
-  ucomiU_eq good_binary64 a b
-theorem comi_eq_ref (a b : BitVec 64) : comi a b = Ref.comi Format.binary64 a b :=
-  comiU_eq good_binary64 a b
-theorem minWith_eq_ref (a b : BitVec 64) : minWith a b = Ref.min Format.binary64 a b :=
-  minU_eq good_binary64 a b
-theorem maxWith_eq_ref (a b : BitVec 64) : maxWith a b = Ref.max Format.binary64 a b :=
-  maxU_eq good_binary64 a b
+theorem cmp_eq_spec (a b : BitVec 64) : cmp a b = Spec.cmp Format.binary64 a b :=
+  (cmp_eq_ref a b).trans (IEEEFloat.Ref.cmp_eq_spec _ _ _)
+theorem ucomi_eq_spec (a b : BitVec 64) : ucomi a b = Spec.compare x86Policy Format.binary64 false a b :=
+  ucomiU_eq_spec good_binary64 a b
+theorem comi_eq_spec (a b : BitVec 64) : comi a b = Spec.compare x86Policy Format.binary64 true a b :=
+  comiU_eq_spec good_binary64 a b
+theorem minWith_eq_spec (a b : BitVec 64) : minWith a b = SSE.min Format.binary64 a b :=
+  minU_eq_spec good_binary64 a b
+theorem maxWith_eq_spec (a b : BitVec 64) : maxWith a b = SSE.max Format.binary64 a b :=
+  maxU_eq_spec good_binary64 a b
 
 def cvtt32With (a : BitVec 64) : BitVec 32 × Flags := cvttU C64 32 a.toNat.toUInt64
 def cvtt64With (a : BitVec 64) : BitVec 64 × Flags := cvttU C64 64 a.toNat.toUInt64
-theorem cvtt32With_eq_ref (a : BitVec 64) : cvtt32With a = Ref.cvtt Format.binary64 32 a :=
-  cvttU_eq good_binary64 32 (by decide) a
-theorem cvtt64With_eq_ref (a : BitVec 64) : cvtt64With a = Ref.cvtt Format.binary64 64 a :=
-  cvttU_eq good_binary64 64 (by decide) a
+theorem cvtt32With_eq_spec (a : BitVec 64) : cvtt32With a = Spec.toInt x86Policy Format.binary64 .towardZero true 32 a :=
+  cvttU_eq_spec good_binary64 32 (by decide) a
+theorem cvtt64With_eq_spec (a : BitVec 64) : cvtt64With a = Spec.toInt x86Policy Format.binary64 .towardZero true 64 a :=
+  cvttU_eq_spec good_binary64 64 (by decide) a
 
 def fmaWith (rm : RoundingMode) (x y z : BitVec 64) : BitVec 64 × Flags :=
   out (fmaU Format.binary64 C64 rm x.toNat.toUInt64 y.toNat.toUInt64 z.toNat.toUInt64)
@@ -135,7 +137,7 @@ def fmadd132With (rm : RoundingMode) (a b c : BitVec 64) : BitVec 64 × Flags :=
 def fmadd213With (rm : RoundingMode) (a b c : BitVec 64) : BitVec 64 × Flags := fmaWith rm b a c
 def fmadd231With (rm : RoundingMode) (a b c : BitVec 64) : BitVec 64 × Flags := fmaWith rm b c a
 theorem fmaWith_eq_ref (rm : RoundingMode) (x y z : BitVec 64) :
-    fmaWith rm x y z = Ref.fma Format.binary64 rm x y z := by
+    fmaWith rm x y z = Ref.fma x86Policy Format.binary64 rm x y z := by
   rw [← fmaU_eq good_binary64 rm x y z]; simp only [fmaWith, out, C64, toBitVec_eq64]; rfl
 
 end F64
@@ -161,25 +163,25 @@ def toF64With (a : BitVec 32) : BitVec 64 × Flags :=
   out64 (convertU Format.binary32 Format.binary64 C32 C64 .nearestEven a.toNat.toUInt64)
 
 theorem addWith_eq_ref (rm : RoundingMode) (a b : BitVec 32) :
-    addWith rm a b = Ref.add Format.binary32 rm a b := by
+    addWith rm a b = Ref.add x86Policy Format.binary32 rm a b := by
   rw [← addS_eq good_binary32 rm a b]; simp only [addWith, out, C32, toBitVec_eq32]; rfl
 theorem subWith_eq_ref (rm : RoundingMode) (a b : BitVec 32) :
-    subWith rm a b = Ref.sub Format.binary32 rm a b := by
+    subWith rm a b = Ref.sub x86Policy Format.binary32 rm a b := by
   rw [← subS_eq good_binary32 rm a b]; simp only [subWith, out, C32, toBitVec_eq32]; rfl
 theorem mulWith_eq_ref (rm : RoundingMode) (a b : BitVec 32) :
-    mulWith rm a b = Ref.mul Format.binary32 rm a b := by
+    mulWith rm a b = Ref.mul x86Policy Format.binary32 rm a b := by
   rw [← mulS_eq good_binary32 rm a b]; simp only [mulWith, out, C32, toBitVec_eq32]; rfl
 theorem divWith_eq_ref (rm : RoundingMode) (a b : BitVec 32) :
-    divWith rm a b = Ref.div Format.binary32 rm a b := by
+    divWith rm a b = Ref.div x86Policy Format.binary32 rm a b := by
   rw [← divS_eq good_binary32 rm a b]; simp only [divWith, out, C32, toBitVec_eq32]; rfl
 theorem sqrtWith_eq_ref (rm : RoundingMode) (a : BitVec 32) :
-    sqrtWith rm a = Ref.sqrt Format.binary32 rm a := by
+    sqrtWith rm a = Ref.sqrt x86Policy Format.binary32 rm a := by
   rw [← sqrtSN_eq good_binary32 (by decide) rm a]; simp only [sqrtWith, out, C32, toBitVec_eq32]; rfl
 theorem ofIntWith_eq_ref (rm : RoundingMode) (n : Int) :
-    ofIntWith rm n = Ref.ofInt Format.binary32 rm n := by
+    ofIntWith rm n = Ref.ofInt x86Policy Format.binary32 rm n := by
   rw [← ofIntU_eq good_binary32 rm n]; simp only [ofIntWith, out, C32, toBitVec_eq32]; rfl
 theorem toF64With_eq_ref (a : BitVec 32) :
-    toF64With a = Ref.convert Format.binary32 Format.binary64 .nearestEven a := by
+    toF64With a = Ref.convert x86Policy .nearestEven Format.binary32 Format.binary64 a := by
   rw [← convertU_eq good_binary32 good_binary64 .nearestEven a]
   simp only [toF64With, out64, C64, C32, toBitVec_eq64]; rfl
 
@@ -213,21 +215,23 @@ def le (a b : BitVec 32) : Bool := cmp a b == .lt || cmp a b == .eq
 def unordered (a b : BitVec 32) : Bool := cmp a b == .unordered
 
 theorem cmp_eq_ref (a b : BitVec 32) : cmp a b = Ref.cmp Format.binary32 a b := cmpU_eq good_binary32 a b
-theorem ucomi_eq_ref (a b : BitVec 32) : ucomi a b = Ref.ucomi Format.binary32 a b :=
-  ucomiU_eq good_binary32 a b
-theorem comi_eq_ref (a b : BitVec 32) : comi a b = Ref.comi Format.binary32 a b :=
-  comiU_eq good_binary32 a b
-theorem minWith_eq_ref (a b : BitVec 32) : minWith a b = Ref.min Format.binary32 a b :=
-  minU_eq good_binary32 a b
-theorem maxWith_eq_ref (a b : BitVec 32) : maxWith a b = Ref.max Format.binary32 a b :=
-  maxU_eq good_binary32 a b
+theorem cmp_eq_spec (a b : BitVec 32) : cmp a b = Spec.cmp Format.binary32 a b :=
+  (cmp_eq_ref a b).trans (IEEEFloat.Ref.cmp_eq_spec _ _ _)
+theorem ucomi_eq_spec (a b : BitVec 32) : ucomi a b = Spec.compare x86Policy Format.binary32 false a b :=
+  ucomiU_eq_spec good_binary32 a b
+theorem comi_eq_spec (a b : BitVec 32) : comi a b = Spec.compare x86Policy Format.binary32 true a b :=
+  comiU_eq_spec good_binary32 a b
+theorem minWith_eq_spec (a b : BitVec 32) : minWith a b = SSE.min Format.binary32 a b :=
+  minU_eq_spec good_binary32 a b
+theorem maxWith_eq_spec (a b : BitVec 32) : maxWith a b = SSE.max Format.binary32 a b :=
+  maxU_eq_spec good_binary32 a b
 
 def cvtt32With (a : BitVec 32) : BitVec 32 × Flags := cvttU C32 32 a.toNat.toUInt64
 def cvtt64With (a : BitVec 32) : BitVec 64 × Flags := cvttU C32 64 a.toNat.toUInt64
-theorem cvtt32With_eq_ref (a : BitVec 32) : cvtt32With a = Ref.cvtt Format.binary32 32 a :=
-  cvttU_eq good_binary32 32 (by decide) a
-theorem cvtt64With_eq_ref (a : BitVec 32) : cvtt64With a = Ref.cvtt Format.binary32 64 a :=
-  cvttU_eq good_binary32 64 (by decide) a
+theorem cvtt32With_eq_spec (a : BitVec 32) : cvtt32With a = Spec.toInt x86Policy Format.binary32 .towardZero true 32 a :=
+  cvttU_eq_spec good_binary32 32 (by decide) a
+theorem cvtt64With_eq_spec (a : BitVec 32) : cvtt64With a = Spec.toInt x86Policy Format.binary32 .towardZero true 64 a :=
+  cvttU_eq_spec good_binary32 64 (by decide) a
 
 def fmaWith (rm : RoundingMode) (x y z : BitVec 32) : BitVec 32 × Flags :=
   out (fmaU Format.binary32 C32 rm x.toNat.toUInt64 y.toNat.toUInt64 z.toNat.toUInt64)
@@ -235,7 +239,7 @@ def fmadd132With (rm : RoundingMode) (a b c : BitVec 32) : BitVec 32 × Flags :=
 def fmadd213With (rm : RoundingMode) (a b c : BitVec 32) : BitVec 32 × Flags := fmaWith rm b a c
 def fmadd231With (rm : RoundingMode) (a b c : BitVec 32) : BitVec 32 × Flags := fmaWith rm b c a
 theorem fmaWith_eq_ref (rm : RoundingMode) (x y z : BitVec 32) :
-    fmaWith rm x y z = Ref.fma Format.binary32 rm x y z := by
+    fmaWith rm x y z = Ref.fma x86Policy Format.binary32 rm x y z := by
   rw [← fmaU_eq good_binary32 rm x y z]; simp only [fmaWith, out, C32, toBitVec_eq32]; rfl
 
 end F32

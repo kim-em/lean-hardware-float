@@ -89,29 +89,14 @@ variable {f : Format}
 
 namespace FlagSet
 
-theorem or_comm (a b : Flags) : (a ||| b) = (b ||| a) := by
-  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := a; obtain ⟨b1, b2, b3, b4, b5, b6⟩ := b
-  simp only [HOr.hOr, OrOp.or, Bool.or_comm]
-
-theorem or_assoc (a b c : Flags) : ((a ||| b) ||| c) = (a ||| (b ||| c)) := by
-  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := a; obtain ⟨b1, b2, b3, b4, b5, b6⟩ := b
-  obtain ⟨c1, c2, c3, c4, c5, c6⟩ := c
-  simp only [HOr.hOr, OrOp.or, Bool.or_assoc]
-
-theorem empty_or (a : Flags) : (({} : Flags) ||| a) = a := by
-  rw [or_comm]; exact IEEEFloat.Flags.or_empty a
-
-theorem or_self (a : Flags) : (a ||| a) = a := by
-  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := a; simp [HOr.hOr, OrOp.or]
-
 theorem sub_or_left (a b : Flags) : Sub a (a ||| b) := by
-  unfold Sub; rw [← or_assoc, or_self]
+  unfold Sub; rw [← Flags.or_assoc, Flags.or_self]
 
 theorem sub_or_right (a b : Flags) : Sub b (a ||| b) := by
-  rw [or_comm]; exact sub_or_left b a
+  rw [Flags.or_comm]; exact sub_or_left b a
 
 theorem sub_trans {a b c : Flags} (h₁ : Sub a b) (h₂ : Sub b c) : Sub a c := by
-  unfold Sub at *; rw [← h₂, ← or_assoc, h₁]
+  unfold Sub at *; rw [← h₂, ← Flags.or_assoc, h₁]
 
 end FlagSet
 
@@ -156,7 +141,7 @@ theorem fpsrRun_eq {α : Type} (fpsrIn : Flags) (os : List (Outcome α)) :
   | nil => exact (IEEEFloat.Flags.or_empty _).symm
   | cons o os ih =>
     simp only [fpsrRun, List.foldl_cons, writtenAll, List.foldr_cons] at *
-    rw [ih, Outcome.fpsr_eq, FlagSet.or_assoc]
+    rw [ih, Outcome.fpsr_eq, Flags.or_assoc]
 
 /-- **The cumulative flags are monotone** along a sequence of instructions. -/
 theorem fpsrRun_mono {α : Type} (fpsrIn : Flags) (os : List (Outcome α)) :
@@ -188,7 +173,7 @@ theorem fpsrRun_swap {α : Type} (fpsrIn : Flags) (os os' : List (Outcome α)) (
   congr 1
   generalize List.foldl (fun s o => Outcome.fpsr s o) fpsrIn os = s
   rw [Outcome.fpsr_eq, Outcome.fpsr_eq, Outcome.fpsr_eq, Outcome.fpsr_eq,
-    FlagSet.or_assoc, FlagSet.or_assoc, FlagSet.or_comm o.written]
+    Flags.or_assoc, Flags.or_assoc, Flags.or_comm o.written]
 
 /-! ### The FPSR bit layout -/
 

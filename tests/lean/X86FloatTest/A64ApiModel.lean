@@ -16,7 +16,7 @@ prediction, and the `…With env` form (and, under `Env.default`, the
 default-environment projection) must agree with it, or the model returns
 an impossible result so that the run fails.  This module is compiled with
 the `@[csimp]` hooks of `AArch64Float/Csimp.lean` visible, so every call
-runs the fast implementation (`AArch64Float.FastAPI`), as it does in a
+runs the fast implementation (`AArch64Float.Fast.F64` and the rest), as it does in a
 consumer.
 -/
 namespace X86FloatTest.A64.ApiModel

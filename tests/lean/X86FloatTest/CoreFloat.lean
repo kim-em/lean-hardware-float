@@ -10,7 +10,7 @@ import X86FloatTest.Fault
 /-!
 # Lean core's `Float`/`Float32` against the models (block `core-float`)
 
-Runs the statements of the milestone 17 bridge theorems on compiled code, on
+Runs the statements of the core-float bridge theorems on compiled code, on
 edge values and random encodings, for `+ - * /`, `sqrt` and `fma` in both
 widths and on both architectures:
 
@@ -248,7 +248,7 @@ def more64 (fault : FaultKind) : IO (Nat × Nat) := do
     let fb := (Float.ofBits (b).toUInt64)
     let ba : BitVec 64 := BitVec.ofNat 64 a
     let bb : BitVec 64 := BitVec.ofNat 64 b
-    -- comparisons: `lt_eq_float_lt` and the rest, both architectures
+    -- comparisons: `lt_eq_float` and the rest, both architectures
     for (nm, x, y, c) in [("lt", X86Float.F64.lt ba bb, AArch64Float.F64.lt ba bb, fa.lt fb),
         ("le", X86Float.F64.le ba bb, AArch64Float.F64.le ba bb, fa.le fb),
         ("beq", X86Float.F64.eq ba bb, AArch64Float.F64.eq ba bb, fa.beq fb)] do
@@ -365,7 +365,7 @@ def more32 (fault : FaultKind) : IO (Nat × Nat) := do
     let fb := (Float32.ofBits (b).toUInt32)
     let ba : BitVec 32 := BitVec.ofNat 32 a
     let bb : BitVec 32 := BitVec.ofNat 32 b
-    -- comparisons: `lt_eq_float_lt` and the rest, both architectures
+    -- comparisons: `lt_eq_float` and the rest, both architectures
     for (nm, x, y, c) in [("lt", X86Float.F32.lt ba bb, AArch64Float.F32.lt ba bb, fa.lt fb),
         ("le", X86Float.F32.le ba bb, AArch64Float.F32.le ba bb, fa.le fb),
         ("beq", X86Float.F32.eq ba bb, AArch64Float.F32.eq ba bb, fa.beq fb)] do

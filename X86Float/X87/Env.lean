@@ -15,7 +15,7 @@ open IEEEFloat
 @[expose] public section
 
 /-!
-# The x87 environment (milestone 20c)
+# The x87 environment
 
 The x87 control word and the parts of the status word the value-level API
 needs, and the x87 operations threaded through them (Intel SDM Vol. 1
@@ -65,19 +65,14 @@ namespace X87
 
 /-! ## The control word -/
 
-/-- The precision-control field `PC` (bits 8–9): `00` single, `01`
-reserved, `10` double, `11` extended. -/
-inductive PrecisionControl where
-  | single | reserved | double | extended
-deriving DecidableEq, Repr, Inhabited
-
-/-- `PC` of a control word. -/
-def pcOf (cw : BitVec 16) : PrecisionControl :=
+/-- The precision-control field `PC` (bits 8–9) of a control word: `00`
+single, `10` double, `11` extended; `none` for the reserved `01`. -/
+def pcOf (cw : BitVec 16) : Option Precision :=
   match cw.getLsbD 9, cw.getLsbD 8 with
-  | false, false => .single
-  | false, true => .reserved
-  | true, false => .double
-  | true, true => .extended
+  | false, false => some .single
+  | false, true => none
+  | true, false => some .double
+  | true, true => some .extended
 
 /-- The exception masks `IM DM ZM OM UM PM` (bits 0–5) of a control word,
 `true` meaning masked. -/
@@ -102,7 +97,8 @@ def allMasked (m : Flags) : Bool :=
 
 /-- The control words part 20c specifies: precision control extended and
 every exception masked. -/
-@[inline] def inScope (cw : BitVec 16) : Bool := pcOf cw == .extended && allMasked (masksOf cw)
+@[inline] def inScope (cw : BitVec 16) : Bool :=
+  (match pcOf cw with | some .extended => true | _ => false) && allMasked (masksOf cw)
 
 /-- The rounding control as two bits: `RC = 11` is bit 10 and bit 11. -/
 def rcOfBits (b10 b11 : Bool) : RoundingMode :=
@@ -303,7 +299,7 @@ end Ops
 
 theorem inScope_default : inScope defaultCW = true := by decide
 theorem rcMode_default : rcMode defaultCW = .nearestEven := by decide
-theorem pcOf_default : pcOf defaultCW = .extended := by decide
+theorem pcOf_default : pcOf defaultCW = some .extended := by decide
 theorem masksOf_default : masksOf defaultCW = ⟨true, true, true, true, true, true⟩ := by decide
 
 /-- The rounding control read bit by bit. -/

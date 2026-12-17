@@ -39,7 +39,7 @@ public import IEEEFloat.Theory.DefaultNaN
   (for `fdiv`/`fsqrt` through `nan2_none_right`/`nan1_none`).
 * The comparisons are the `fcmp`/`fcmpe` NZCV read as predicates
   (`eq_fcmp`, `lt_fcmpe`, `le_fcmpe`, `unordered_fcmp`).
-* A first step to the C view (milestone 15): with `FZ`, `FZ16` and `AHP`
+* Towards the C view: with `FZ`, `FZ16` and `AHP`
   clear, the A64 policy rounds as the core reference does
   (`aarch64Policy_sameRounding`), and float-to-integer with `FZ`/`FZ16`
   clear is permitted by C (`fcvtzs_permitted`, `fcvtzu_permitted`).
@@ -231,31 +231,31 @@ variable (env : Env)
 
 theorem fadd_eq_ref (a b : Bits f) :
     Spec.fadd f env a b = IEEEFloat.Ref.add (aarch64Policy env) f env.mode a b :=
-  (IEEEFloat.Ref.add_eq _ _ _ a b).symm
+  (IEEEFloat.Ref.add_eq_spec _ _ _ a b).symm
 theorem fsub_eq_ref (a b : Bits f) :
     Spec.fsub f env a b = IEEEFloat.Ref.sub (aarch64Policy env) f env.mode a b :=
-  (IEEEFloat.Ref.sub_eq _ _ _ a b).symm
+  (IEEEFloat.Ref.sub_eq_spec _ _ _ a b).symm
 theorem fmul_eq_ref (a b : Bits f) :
     Spec.fmul f env a b = IEEEFloat.Ref.mul (aarch64Policy env) f env.mode a b :=
-  (IEEEFloat.Ref.mul_eq _ _ _ a b).symm
+  (IEEEFloat.Ref.mul_eq_spec _ _ _ a b).symm
 theorem fdiv_eq_ref (a b : Bits f) :
     Spec.fdiv f env a b = IEEEFloat.Ref.div (aarch64Policy env) f env.mode a b :=
-  (IEEEFloat.Ref.div_eq _ _ _ (nan2_none_right env) a b).symm
+  (IEEEFloat.Ref.div_eq_spec _ _ _ (nan2_none_right env) a b).symm
 theorem fsqrt_eq_ref (a : Bits f) :
     Spec.fsqrt f env a = IEEEFloat.Ref.sqrt (aarch64Policy env) f env.mode a :=
-  (IEEEFloat.Ref.sqrt_eq _ _ _ (nan1_none env) a).symm
+  (IEEEFloat.Ref.sqrt_eq_spec _ _ _ (nan1_none env) a).symm
 theorem fmadd_eq_ref (n m a : Bits f) :
     Spec.fmadd f env n m a = IEEEFloat.Ref.fma (aarch64Policy env) f env.mode n m a :=
-  (IEEEFloat.Ref.fma_eq _ _ _ n m a).symm
+  (IEEEFloat.Ref.fma_eq_spec _ _ _ n m a).symm
 theorem fcvt_eq_ref (src dst : Format) (a : Bits src) :
     Spec.fcvt env src dst a = IEEEFloat.Ref.convert (fcvtPolicy env) env.mode src dst a :=
-  (IEEEFloat.Ref.convert_eq _ _ src dst a).symm
+  (IEEEFloat.Ref.convert_eq_spec _ _ src dst a).symm
 theorem scvtf_eq_ref {w : Nat} (x : BitVec w) :
     Spec.scvtf f env x = IEEEFloat.Ref.ofInt (aarch64Policy env) f env.mode x.toInt :=
-  (IEEEFloat.Ref.ofInt_eq _ _ _ x.toInt).symm
+  (IEEEFloat.Ref.ofInt_eq_spec _ _ _ x.toInt).symm
 theorem toFixed_eq_ref (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f) :
     Spec.toFixed f env rm signed w a = IEEEFloat.Ref.toInt (aarch64Policy env) f rm signed w a :=
-  (IEEEFloat.Ref.toInt_eq _ _ _ signed w a).symm
+  (IEEEFloat.Ref.toInt_eq_spec _ _ _ signed w a).symm
 
 /-! ## The comparisons are `fcmp`/`fcmpe` read as predicates -/
 

@@ -26,7 +26,7 @@ fast loads (`Fast.fld32`, `Fast.fld64`, `Fast.fild`).  The square root of a
 negative operand is the indefinite at once.  An unsupported register gives
 the indefinite at once; any other operand (zeros, infinities, NaNs), and a
 kernel that declines, take the integer reference operations (`Ref.add` and
-so on, equal to the specification by `Ref.add_eq` and the others), with
+so on, equal to the specification by `Ref.add_eq_spec` and the others), with
 `C1` computed only for an inexact result.
 -/
 
@@ -291,7 +291,7 @@ theorem sqrt_neg (rm : RoundingMode) {a : Bits fmt} {e : Nat} {m : UInt64} (ha :
     X87.sqrt rm (some (a, false)) = unsupportedResult := by
   unfold X87.sqrt
   simp only [markDE_false]
-  rw [← Ref.sqrt_eq _ _ _ (fun _ h => propagate_none1 h)]
+  rw [← Ref.sqrt_eq_spec _ _ _ (fun _ h => propagate_none1 h)]
   unfold Ref.sqrt
   rw [unpack1_keep _ _ a (Or.inl rfl), propagate_none1' ha.isNaN]
   have hz := ha.isZero
@@ -386,11 +386,11 @@ def arithRef (op : ArithOp) (rm : RoundingMode) (x y : Operand) : F80 × Status 
 
 theorem arithRef_eq (op : ArithOp) (rm : RoundingMode) (x y : Operand) :
     arithRef op rm x y = X87.arith op rm x y := by
-  have ha : Ref.add x87Policy fmt rm = Spec.add x87Policy fmt rm := funext fun a => funext fun b => Ref.add_eq _ _ _ a b
-  have hs : Ref.sub x87Policy fmt rm = Spec.sub x87Policy fmt rm := funext fun a => funext fun b => Ref.sub_eq _ _ _ a b
-  have hm : Ref.mul x87Policy fmt rm = Spec.mul x87Policy fmt rm := funext fun a => funext fun b => Ref.mul_eq _ _ _ a b
+  have ha : Ref.add x87Policy fmt rm = Spec.add x87Policy fmt rm := funext fun a => funext fun b => Ref.add_eq_spec _ _ _ a b
+  have hs : Ref.sub x87Policy fmt rm = Spec.sub x87Policy fmt rm := funext fun a => funext fun b => Ref.sub_eq_spec _ _ _ a b
+  have hm : Ref.mul x87Policy fmt rm = Spec.mul x87Policy fmt rm := funext fun a => funext fun b => Ref.mul_eq_spec _ _ _ a b
   have hd : Ref.div x87Policy fmt rm = Spec.div x87Policy fmt rm :=
-    funext fun a => funext fun b => Ref.div_eq _ _ _ (fun _ _ h => propagate_none2_b h) a b
+    funext fun a => funext fun b => Ref.div_eq_spec _ _ _ (fun _ _ h => propagate_none2_b h) a b
   cases op <;> simp only [arithRef, arith2L_eq, X87.arith, X87.add, X87.sub, X87.mul, X87.div, ha, hs, hm, hd]
 
 theorem arith2_none_right (op : Bits fmt → Bits fmt → Bits fmt × Flags) (ex : Rat → Rat → Rat)
@@ -478,7 +478,7 @@ theorem sqrtRef_eq (rm : RoundingMode) (x : Operand) : sqrtRef rm x = X87.sqrt r
   rcases x with _ | ⟨a, d⟩
   · rfl
   · unfold sqrtRef X87.sqrt
-    simp only [Ref.sqrt_eq _ _ _ (fun _ h => propagate_none1 h)]
+    simp only [Ref.sqrt_eq_spec _ _ _ (fun _ h => propagate_none1 h)]
 
 /-- The square root of a register outside the kernel. -/
 @[noinline] def sqrtSlow (rm : RoundingMode) (x : F80) : F80 × Status :=

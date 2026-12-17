@@ -58,7 +58,8 @@ specification (`Env` theorems in `X86Float/Theory/Env.lean`).
 
 namespace X86Float
 
-/-- The SSE rounding-control field `MXCSR.RC` (bits 13–14). -/
+/-- The SSE rounding-control field `MXCSR.RC` (bits 13–14): `00` nearest
+even, `01` down, `10` up, `11` toward zero (`toNat`). -/
 inductive RoundingControl where
   | nearest | down | up | towardZero
 deriving DecidableEq, Repr, Inhabited
@@ -84,9 +85,10 @@ structure Env where
   ftz : Bool := false
   /-- Denormals are zero (MXCSR bit 6). -/
   daz : Bool := false
-  /-- Exception masks (MXCSR bits 7–12); `true` means masked. -/
+  /-- Exception masks (MXCSR bits 7–12, in `Flags` field order); `true` means masked. -/
   masks : Flags := ⟨true, true, true, true, true, true⟩
-  /-- Sticky exception flags (MXCSR bits 0–5). -/
+  /-- Sticky exception flags: MXCSR bits 0–5 are IE, DE, ZE, OE, UE, PE, the
+  `Flags` fields in order (`Flags.toNat`). -/
   flags : Flags := {}
 deriving DecidableEq, Repr, Inhabited
 
@@ -148,7 +150,7 @@ def daz (env : Env) (a : Bits f) : Bits f :=
   if env.daz && a.isSubnormal then encode (Value.zero a.sign) else a
 
 /-- Exact widening into `f.wide` (used only for the numeric value). -/
-def widen (a : Bits f) : Bits f.wide := (Spec.convert f f.wide .nearestEven a).1
+def widen (a : Bits f) : Bits f.wide := (Spec.convert x86Policy .nearestEven f f.wide a).1
 
 /-- The pre-computation flags. -/
 def preFlags (fl : Flags) : Flags :=
@@ -204,30 +206,30 @@ variable (f) in
 def add (env : Env) (a b : Bits f) : Outcome (Bits f) :=
   let a := daz env a
   let b := daz env b
-  rounded env (Spec.add f env.mode a b) (Spec.add f.wide env.mode (widen a) (widen b))
+  rounded env (Spec.add x86Policy f env.mode a b) (Spec.add x86Policy f.wide env.mode (widen a) (widen b))
 
 variable (f) in
 def sub (env : Env) (a b : Bits f) : Outcome (Bits f) :=
   let a := daz env a
   let b := daz env b
-  rounded env (Spec.sub f env.mode a b) (Spec.sub f.wide env.mode (widen a) (widen b))
+  rounded env (Spec.sub x86Policy f env.mode a b) (Spec.sub x86Policy f.wide env.mode (widen a) (widen b))
 
 variable (f) in
 def mul (env : Env) (a b : Bits f) : Outcome (Bits f) :=
   let a := daz env a
   let b := daz env b
-  rounded env (Spec.mul f env.mode a b) (Spec.mul f.wide env.mode (widen a) (widen b))
+  rounded env (Spec.mul x86Policy f env.mode a b) (Spec.mul x86Policy f.wide env.mode (widen a) (widen b))
 
 variable (f) in
 def div (env : Env) (a b : Bits f) : Outcome (Bits f) :=
   let a := daz env a
   let b := daz env b
-  rounded env (Spec.div f env.mode a b) (Spec.div f.wide env.mode (widen a) (widen b))
+  rounded env (Spec.div x86Policy f env.mode a b) (Spec.div x86Policy f.wide env.mode (widen a) (widen b))
 
 variable (f) in
 def sqrt (env : Env) (a : Bits f) : Outcome (Bits f) :=
   let a := daz env a
-  rounded env (Spec.sqrt f env.mode a) (Spec.sqrt f.wide env.mode (widen a))
+  rounded env (Spec.sqrt x86Policy f env.mode a) (Spec.sqrt x86Policy f.wide env.mode (widen a))
 
 variable (f) in
 /-- Fused multiply-add `x * y + z` in an environment. -/
@@ -235,39 +237,39 @@ def fma (env : Env) (x y z : Bits f) : Outcome (Bits f) :=
   let x := daz env x
   let y := daz env y
   let z := daz env z
-  rounded env (Spec.fma f env.mode x y z) (Spec.fma f.wide env.mode (widen x) (widen y) (widen z))
+  rounded env (Spec.fma x86Policy f env.mode x y z) (Spec.fma x86Policy f.wide env.mode (widen x) (widen y) (widen z))
 
 variable (f) in
 def min (env : Env) (a b : Bits f) : Outcome (Bits f) :=
-  unrounded env (Spec.min f (daz env a) (daz env b))
+  unrounded env (SSE.min f (daz env a) (daz env b))
 
 variable (f) in
 def max (env : Env) (a b : Bits f) : Outcome (Bits f) :=
-  unrounded env (Spec.max f (daz env a) (daz env b))
+  unrounded env (SSE.max f (daz env a) (daz env b))
 
 variable (f) in
 def ucomi (env : Env) (a b : Bits f) : Outcome Spec.Cmp :=
-  unrounded env (Spec.ucomi f (daz env a) (daz env b))
+  unrounded env (Spec.compare x86Policy f false (daz env a) (daz env b))
 
 variable (f) in
 def comi (env : Env) (a b : Bits f) : Outcome Spec.Cmp :=
-  unrounded env (Spec.comi f (daz env a) (daz env b))
+  unrounded env (Spec.compare x86Policy f true (daz env a) (daz env b))
 
 /-- Conversion between formats in an environment. -/
 def convert (src dst : Format) (env : Env) (a : Bits src) : Outcome (Bits dst) :=
   let a := daz env a
-  rounded env (Spec.convert src dst env.mode a)
-    (Spec.convert src (Format.convWide src dst) env.mode a)
+  rounded env (Spec.convert x86Policy env.mode src dst a)
+    (Spec.convert x86Policy env.mode src (Format.convWide src dst) a)
 
 variable (f) in
 /-- Integer to float in an environment. -/
 def ofInt (env : Env) (n : Int) : Outcome (Bits f) :=
-  rounded env (Spec.ofInt f env.mode n) (Spec.ofInt (f.intWide n) env.mode n)
+  rounded env (Spec.ofInt x86Policy f env.mode n) (Spec.ofInt x86Policy (f.intWide n) env.mode n)
 
 variable (f) in
 /-- `cvtts*2si` in an environment. -/
 def cvtt (env : Env) (w : Nat) (a : Bits f) : Outcome (BitVec w) :=
-  unrounded env (Spec.cvtt f w (daz env a))
+  unrounded env (Spec.toInt x86Policy f .towardZero true w (daz env a))
 
 end EnvOps
 

@@ -19,7 +19,7 @@ The secondary formats (PLAN.md, *Scope*): `F16` is IEEE 754 binary16
 operations mirror the `F32`/`F64` API of `X86Float/API.lean`: `addWith rm a b`
 with an explicit rounding mode, returning the flags, and `add a b`, the
 nearest-even projection.  Every function is *definitionally* the generic
-specification (`X86Float.Spec`) at that format, with the x86 NaN rules
+specification (`IEEEFloat.Spec.* x86Policy`) at that format, with the x86 NaN rules
 (first NaN operand quieted, default NaN `sign 1, quiet bit`, SSE
 `min`/`max` operand forwarding) and the SSE flag rules.
 
@@ -36,7 +36,7 @@ mode, the SSE flags) and the specification forms `toInt32?`, …,
 `F32`/`F64`.  There is no x86 instruction behind them.  The x86 form `cvtt`
 (integer indefinite value) is not provided: it is defined by
 `cvttss2si`/`cvttsd2si`, which have no counterpart at these widths
-(`Spec.cvtt` is generic and can be used directly).
+(`Spec.toInt x86Policy f .towardZero true w` is generic and can be used directly).
 
 Tested exhaustively against independent oracles: `tests/half`,
 `lake exe halftest`, and `tests/ORACLES.md`.
@@ -51,27 +51,27 @@ namespace F16
 abbrev fmt : Format := Format.binary16
 
 /-- Addition. -/
-def addWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.add fmt rm a b
+def addWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.add x86Policy fmt rm a b
 @[inherit_doc addWith] def add (a b : BitVec 16) : BitVec 16 := (addWith .nearestEven a b).1
 
 /-- Subtraction `a - b`. -/
-def subWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.sub fmt rm a b
+def subWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.sub x86Policy fmt rm a b
 @[inherit_doc subWith] def sub (a b : BitVec 16) : BitVec 16 := (subWith .nearestEven a b).1
 
 /-- Multiplication. -/
-def mulWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.mul fmt rm a b
+def mulWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.mul x86Policy fmt rm a b
 @[inherit_doc mulWith] def mul (a b : BitVec 16) : BitVec 16 := (mulWith .nearestEven a b).1
 
 /-- Division `a / b`. -/
-def divWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.div fmt rm a b
+def divWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.div x86Policy fmt rm a b
 @[inherit_doc divWith] def div (a b : BitVec 16) : BitVec 16 := (divWith .nearestEven a b).1
 
 /-- Square root. -/
-def sqrtWith (rm : RoundingMode) (a : BitVec 16) : BitVec 16 × Flags := Spec.sqrt fmt rm a
+def sqrtWith (rm : RoundingMode) (a : BitVec 16) : BitVec 16 × Flags := Spec.sqrt x86Policy fmt rm a
 @[inherit_doc sqrtWith] def sqrt (a : BitVec 16) : BitVec 16 := (sqrtWith .nearestEven a).1
 
 /-- Fused multiply-add `x * y + z`, single rounding, NaN priority `x, y, z`. -/
-def fmaWith (rm : RoundingMode) (x y z : BitVec 16) : BitVec 16 × Flags := Spec.fma fmt rm x y z
+def fmaWith (rm : RoundingMode) (x y z : BitVec 16) : BitVec 16 × Flags := Spec.fma x86Policy fmt rm x y z
 @[inherit_doc fmaWith] def fma (x y z : BitVec 16) : BitVec 16 := (fmaWith .nearestEven x y z).1
 
 /-- Negation: flip the sign bit. No flags. -/
@@ -80,38 +80,38 @@ def neg (a : BitVec 16) : BitVec 16 := Spec.neg fmt a
 def abs (a : BitVec 16) : BitVec 16 := Spec.abs fmt a
 
 /-- SSE-style minimum: `a < b ? a : b`, else the second operand unchanged. -/
-def minWith (a b : BitVec 16) : BitVec 16 × Flags := Spec.min fmt a b
+def minWith (a b : BitVec 16) : BitVec 16 × Flags := SSE.min fmt a b
 @[inherit_doc minWith] def min (a b : BitVec 16) : BitVec 16 := (minWith a b).1
 /-- SSE-style maximum: `a > b ? a : b`, else the second operand unchanged. -/
-def maxWith (a b : BitVec 16) : BitVec 16 × Flags := Spec.max fmt a b
+def maxWith (a b : BitVec 16) : BitVec 16 × Flags := SSE.max fmt a b
 @[inherit_doc maxWith] def max (a b : BitVec 16) : BitVec 16 := (maxWith a b).1
 
 /-- Four-way comparison (`-0 = +0`; NaN is unordered). -/
 def cmp (a b : BitVec 16) : Spec.Cmp := Spec.cmp fmt a b
 /-- `ucomis*`-style comparison and flags (invalid only for SNaN). -/
-def ucomi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.ucomi fmt a b
+def ucomi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.compare x86Policy fmt false a b
 /-- `comis*`-style comparison and flags (invalid for any NaN). -/
-def comi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.comi fmt a b
+def comi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.compare x86Policy fmt true a b
 /-- The RFLAGS value (`ZF PF CF` in place, `OF SF AF` clear) of `cmp`. -/
-def cmpRflags (a b : BitVec 16) : BitVec 64 := BitVec.ofNat 64 (X86Float.Spec.Cmp.rflags (cmp a b))
+def cmpRflags (a b : BitVec 16) : BitVec 64 := BitVec.ofNat 64 (X86Float.SSE.rflags (cmp a b))
 
 /-- IEEE `compareQuietEqual`. -/
-def eq (a b : BitVec 16) : Bool := (Spec.eq fmt a b).1
+def eq (a b : BitVec 16) : Bool := (Spec.eq x86Policy fmt a b).1
 /-- IEEE `compareSignalingLess`. -/
-def lt (a b : BitVec 16) : Bool := (Spec.lt fmt a b).1
+def lt (a b : BitVec 16) : Bool := (Spec.lt x86Policy fmt a b).1
 /-- IEEE `compareSignalingLessEqual`. -/
-def le (a b : BitVec 16) : Bool := (Spec.le fmt a b).1
+def le (a b : BitVec 16) : Bool := (Spec.le x86Policy fmt a b).1
 /-- IEEE `compareQuietUnordered`. -/
-def unordered (a b : BitVec 16) : Bool := (Spec.unordered fmt a b).1
+def unordered (a b : BitVec 16) : Bool := (Spec.unordered x86Policy fmt a b).1
 
 /-- Signed 32-bit integer to float, rounded in mode `rm`. -/
-def ofInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toInt
+def ofInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt x86Policy fmt rm n.toInt
 /-- Signed 64-bit integer to float. -/
-def ofInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toInt
+def ofInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt x86Policy fmt rm n.toInt
 /-- Unsigned 32-bit integer to float. -/
-def ofUInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toNat
+def ofUInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt x86Policy fmt rm n.toNat
 /-- Unsigned 64-bit integer to float. -/
-def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toNat
+def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt x86Policy fmt rm n.toNat
 @[inherit_doc ofInt32With] def ofInt32 (n : BitVec 32) : BitVec 16 := (ofInt32With .nearestEven n).1
 @[inherit_doc ofInt64With] def ofInt64 (n : BitVec 64) : BitVec 16 := (ofInt64With .nearestEven n).1
 @[inherit_doc ofUInt32With] def ofUInt32 (n : BitVec 32) : BitVec 16 := (ofUInt32With .nearestEven n).1
@@ -147,19 +147,19 @@ def toRat? (a : BitVec 16) : Option Rat := Bits.toRat? (f := fmt) a
 def defaultNaN : BitVec 16 := NaN.default fmt
 
 /-- Exact widening to binary32; NaNs are quieted with the payload widened. -/
-def toF32With (a : BitVec 16) : BitVec 32 × Flags := Spec.convert fmt Format.binary32 .nearestEven a
+def toF32With (a : BitVec 16) : BitVec 32 × Flags := Spec.convert x86Policy .nearestEven fmt Format.binary32 a
 @[inherit_doc toF32With] def toF32 (a : BitVec 16) : BitVec 32 := (toF32With a).1
 /-- Exact widening to binary64; NaNs are quieted with the payload widened. -/
-def toF64With (a : BitVec 16) : BitVec 64 × Flags := Spec.convert fmt Format.binary64 .nearestEven a
+def toF64With (a : BitVec 16) : BitVec 64 × Flags := Spec.convert x86Policy .nearestEven fmt Format.binary64 a
 @[inherit_doc toF64With] def toF64 (a : BitVec 16) : BitVec 64 := (toF64With a).1
 /-- Rounding narrowing from binary32; NaNs are quieted with the payload's
 low bits dropped. -/
 def ofF32With (rm : RoundingMode) (a : BitVec 32) : BitVec 16 × Flags :=
-  Spec.convert Format.binary32 fmt rm a
+  Spec.convert x86Policy rm Format.binary32 fmt a
 @[inherit_doc ofF32With] def ofF32 (a : BitVec 32) : BitVec 16 := (ofF32With .nearestEven a).1
 /-- Rounding narrowing from binary64 (a single rounding, not via binary32). -/
 def ofF64With (rm : RoundingMode) (a : BitVec 64) : BitVec 16 × Flags :=
-  Spec.convert Format.binary64 fmt rm a
+  Spec.convert x86Policy rm Format.binary64 fmt a
 @[inherit_doc ofF64With] def ofF64 (a : BitVec 64) : BitVec 16 := (ofF64With .nearestEven a).1
 
 end F16
@@ -171,27 +171,27 @@ namespace BF16
 abbrev fmt : Format := Format.bfloat16
 
 /-- Addition. -/
-def addWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.add fmt rm a b
+def addWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.add x86Policy fmt rm a b
 @[inherit_doc addWith] def add (a b : BitVec 16) : BitVec 16 := (addWith .nearestEven a b).1
 
 /-- Subtraction `a - b`. -/
-def subWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.sub fmt rm a b
+def subWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.sub x86Policy fmt rm a b
 @[inherit_doc subWith] def sub (a b : BitVec 16) : BitVec 16 := (subWith .nearestEven a b).1
 
 /-- Multiplication. -/
-def mulWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.mul fmt rm a b
+def mulWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.mul x86Policy fmt rm a b
 @[inherit_doc mulWith] def mul (a b : BitVec 16) : BitVec 16 := (mulWith .nearestEven a b).1
 
 /-- Division `a / b`. -/
-def divWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.div fmt rm a b
+def divWith (rm : RoundingMode) (a b : BitVec 16) : BitVec 16 × Flags := Spec.div x86Policy fmt rm a b
 @[inherit_doc divWith] def div (a b : BitVec 16) : BitVec 16 := (divWith .nearestEven a b).1
 
 /-- Square root. -/
-def sqrtWith (rm : RoundingMode) (a : BitVec 16) : BitVec 16 × Flags := Spec.sqrt fmt rm a
+def sqrtWith (rm : RoundingMode) (a : BitVec 16) : BitVec 16 × Flags := Spec.sqrt x86Policy fmt rm a
 @[inherit_doc sqrtWith] def sqrt (a : BitVec 16) : BitVec 16 := (sqrtWith .nearestEven a).1
 
 /-- Fused multiply-add `x * y + z`, single rounding, NaN priority `x, y, z`. -/
-def fmaWith (rm : RoundingMode) (x y z : BitVec 16) : BitVec 16 × Flags := Spec.fma fmt rm x y z
+def fmaWith (rm : RoundingMode) (x y z : BitVec 16) : BitVec 16 × Flags := Spec.fma x86Policy fmt rm x y z
 @[inherit_doc fmaWith] def fma (x y z : BitVec 16) : BitVec 16 := (fmaWith .nearestEven x y z).1
 
 /-- Negation: flip the sign bit. No flags. -/
@@ -200,38 +200,38 @@ def neg (a : BitVec 16) : BitVec 16 := Spec.neg fmt a
 def abs (a : BitVec 16) : BitVec 16 := Spec.abs fmt a
 
 /-- SSE-style minimum: `a < b ? a : b`, else the second operand unchanged. -/
-def minWith (a b : BitVec 16) : BitVec 16 × Flags := Spec.min fmt a b
+def minWith (a b : BitVec 16) : BitVec 16 × Flags := SSE.min fmt a b
 @[inherit_doc minWith] def min (a b : BitVec 16) : BitVec 16 := (minWith a b).1
 /-- SSE-style maximum: `a > b ? a : b`, else the second operand unchanged. -/
-def maxWith (a b : BitVec 16) : BitVec 16 × Flags := Spec.max fmt a b
+def maxWith (a b : BitVec 16) : BitVec 16 × Flags := SSE.max fmt a b
 @[inherit_doc maxWith] def max (a b : BitVec 16) : BitVec 16 := (maxWith a b).1
 
 /-- Four-way comparison (`-0 = +0`; NaN is unordered). -/
 def cmp (a b : BitVec 16) : Spec.Cmp := Spec.cmp fmt a b
 /-- `ucomis*`-style comparison and flags (invalid only for SNaN). -/
-def ucomi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.ucomi fmt a b
+def ucomi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.compare x86Policy fmt false a b
 /-- `comis*`-style comparison and flags (invalid for any NaN). -/
-def comi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.comi fmt a b
+def comi (a b : BitVec 16) : Spec.Cmp × Flags := Spec.compare x86Policy fmt true a b
 /-- The RFLAGS value (`ZF PF CF` in place, `OF SF AF` clear) of `cmp`. -/
-def cmpRflags (a b : BitVec 16) : BitVec 64 := BitVec.ofNat 64 (X86Float.Spec.Cmp.rflags (cmp a b))
+def cmpRflags (a b : BitVec 16) : BitVec 64 := BitVec.ofNat 64 (X86Float.SSE.rflags (cmp a b))
 
 /-- IEEE `compareQuietEqual`. -/
-def eq (a b : BitVec 16) : Bool := (Spec.eq fmt a b).1
+def eq (a b : BitVec 16) : Bool := (Spec.eq x86Policy fmt a b).1
 /-- IEEE `compareSignalingLess`. -/
-def lt (a b : BitVec 16) : Bool := (Spec.lt fmt a b).1
+def lt (a b : BitVec 16) : Bool := (Spec.lt x86Policy fmt a b).1
 /-- IEEE `compareSignalingLessEqual`. -/
-def le (a b : BitVec 16) : Bool := (Spec.le fmt a b).1
+def le (a b : BitVec 16) : Bool := (Spec.le x86Policy fmt a b).1
 /-- IEEE `compareQuietUnordered`. -/
-def unordered (a b : BitVec 16) : Bool := (Spec.unordered fmt a b).1
+def unordered (a b : BitVec 16) : Bool := (Spec.unordered x86Policy fmt a b).1
 
 /-- Signed 32-bit integer to float, rounded in mode `rm`. -/
-def ofInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toInt
+def ofInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt x86Policy fmt rm n.toInt
 /-- Signed 64-bit integer to float. -/
-def ofInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toInt
+def ofInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt x86Policy fmt rm n.toInt
 /-- Unsigned 32-bit integer to float. -/
-def ofUInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toNat
+def ofUInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 16 × Flags := Spec.ofInt x86Policy fmt rm n.toNat
 /-- Unsigned 64-bit integer to float. -/
-def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt fmt rm n.toNat
+def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 16 × Flags := Spec.ofInt x86Policy fmt rm n.toNat
 @[inherit_doc ofInt32With] def ofInt32 (n : BitVec 32) : BitVec 16 := (ofInt32With .nearestEven n).1
 @[inherit_doc ofInt64With] def ofInt64 (n : BitVec 64) : BitVec 16 := (ofInt64With .nearestEven n).1
 @[inherit_doc ofUInt32With] def ofUInt32 (n : BitVec 32) : BitVec 16 := (ofUInt32With .nearestEven n).1
@@ -267,19 +267,19 @@ def toRat? (a : BitVec 16) : Option Rat := Bits.toRat? (f := fmt) a
 def defaultNaN : BitVec 16 := NaN.default fmt
 
 /-- Exact widening to binary32; NaNs are quieted with the payload widened. -/
-def toF32With (a : BitVec 16) : BitVec 32 × Flags := Spec.convert fmt Format.binary32 .nearestEven a
+def toF32With (a : BitVec 16) : BitVec 32 × Flags := Spec.convert x86Policy .nearestEven fmt Format.binary32 a
 @[inherit_doc toF32With] def toF32 (a : BitVec 16) : BitVec 32 := (toF32With a).1
 /-- Exact widening to binary64; NaNs are quieted with the payload widened. -/
-def toF64With (a : BitVec 16) : BitVec 64 × Flags := Spec.convert fmt Format.binary64 .nearestEven a
+def toF64With (a : BitVec 16) : BitVec 64 × Flags := Spec.convert x86Policy .nearestEven fmt Format.binary64 a
 @[inherit_doc toF64With] def toF64 (a : BitVec 16) : BitVec 64 := (toF64With a).1
 /-- Rounding narrowing from binary32; NaNs are quieted with the payload's
 low bits dropped. -/
 def ofF32With (rm : RoundingMode) (a : BitVec 32) : BitVec 16 × Flags :=
-  Spec.convert Format.binary32 fmt rm a
+  Spec.convert x86Policy rm Format.binary32 fmt a
 @[inherit_doc ofF32With] def ofF32 (a : BitVec 32) : BitVec 16 := (ofF32With .nearestEven a).1
 /-- Rounding narrowing from binary64 (a single rounding, not via binary32). -/
 def ofF64With (rm : RoundingMode) (a : BitVec 64) : BitVec 16 × Flags :=
-  Spec.convert Format.binary64 fmt rm a
+  Spec.convert x86Policy rm Format.binary64 fmt a
 @[inherit_doc ofF64With] def ofF64 (a : BitVec 64) : BitVec 16 := (ofF64With .nearestEven a).1
 
 end BF16
