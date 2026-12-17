@@ -280,7 +280,7 @@ theorem bfcvt_finite (env : Env) (a : Bits Format.binary32) {s : Bool} {be m : N
   have hm23 : m < 2 ^ 23 := hm ▸ frac_lt32 a
   have hsig : (Value.finite s be m : Value Format.binary32).sig ≠ 0 := by
     have : 0 < 2 ^ Format.binary32.fracBits := Nat.two_pow_pos _
-    unfold Value.sig; split <;> lia
+    simp only [Value.sig]; split <;> lia
   have hq := rat_ne_zero_of_sig hsig
   have htiny : isTinyWith .beforeRounding Format.bfloat16 env.mode (Value.finite s be m : Value Format.binary32).rat
       = (be == 0) := by

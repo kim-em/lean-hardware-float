@@ -349,7 +349,7 @@ theorem sqrtFinW_spec (P : Policy) (hN : ∀ a : Bits f, a.isNaN = false → P.n
   have hzr := isZero_of_finite hdec
   rw [hdec] at hzr
   have hpos : 0 < sig.toNat := by
-    rw [hsigN]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> lia
+    rw [hsigN]; simp only [Value.sig]; have := Nat.two_pow_pos f.fracBits; split <;> lia
   unfold Ref.sqrt
   rw [unpack1_keep P _ a (keep_of_unflushed P hf a hk), hN a (isNaN_of_finite hdec)]
   have hz' : (a.bexp == 0 && a.frac == 0) = false := by

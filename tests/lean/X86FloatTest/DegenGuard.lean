@@ -42,7 +42,7 @@ partial def guardedIn (b : IR.FnBody) (wfVars : List (IR.VarId × IR.VarId))
   match b with
   | .vdecl x _ e rest =>
     let ok := match e with
-      | .fap c ys | .pap c ys =>
+      | .fap c ys .. | .pap c ys .. =>
         if degenWorkers.contains c then
           match ys[0]? >>= argVar with
           | some v => falseFmts.contains v
@@ -50,7 +50,7 @@ partial def guardedIn (b : IR.FnBody) (wfVars : List (IR.VarId × IR.VarId))
         else true
       | _ => true
     let wfVars := match e with
-      | .fap c ys => if c == wfTest then
+      | .fap c ys .. => if c == wfTest then
           match ys[0]? >>= argVar with
           | some v => (x, v) :: wfVars
           | none => wfVars

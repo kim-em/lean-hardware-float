@@ -194,7 +194,7 @@ theorem fldFin_eq {src : Format} (hs : Good src) (a : Bits src)
       rw [beq_zero, hsig, h0]; rfl
     rw [ite_eq_left hz, ite_eq_left h0]
     have hb0 : a.bexp = 0 ∧ a.frac = 0 := by
-      unfold Value.sig at h0; split at h0 <;> lia
+      simp only [Value.sig] at h0; split at h0 <;> lia
     simp only [hb0]
     rw [zero_eq]
     rfl
@@ -241,7 +241,7 @@ theorem fldFin_eq {src : Format} (hs : Good src) (a : Bits src)
     simp only [show x87Policy.denormalOperand = true from rfl, Bool.cond_true]
     rw [isSubnormal_finite_nz (by
       have : a.bexp ≠ 0 ∨ a.frac ≠ 0 := by
-        rw [← hS, hsig] at h0; unfold Value.sig at h0; split at h0 <;> lia
+        rw [← hS, hsig] at h0; simp only [Value.sig] at h0; split at h0 <;> lia
       exact this), beq_zero, bexpU_toNat hs]
 
 /-- The load of an infinity or a NaN source (all-ones biased exponent): the

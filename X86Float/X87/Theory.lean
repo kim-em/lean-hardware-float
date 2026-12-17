@@ -48,7 +48,7 @@ x87 instances and the conversions.
 namespace X86Float
 namespace X87
 
-open Ref
+open _root_.X86Float.X87.Ref _root_.IEEEFloat.Ref
 
 /-! ## The policies on conversions -/
 
@@ -966,7 +966,7 @@ theorem cls_fldFrom_normal {src : Format} (hs : src.WF) (hp : src.p ≤ 64) (he 
         simp only [← Rat.mul_assoc, Value.signRat_mul_self, Rat.one_mul] at this
         exact this
       have hsig : 1 ≤ (Value.finite s a.bexp a.frac : Value src).sig := by
-        unfold Value.sig
+        simp only [Value.sig]
         split
         · rename_i h0
           have : a.frac ≠ 0 := by

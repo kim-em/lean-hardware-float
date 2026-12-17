@@ -284,6 +284,7 @@ theorem fistFin_eq (rm : RoundingMode) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) 
   cases toIntMag rm s lo q with
   | none =>
     intro hspec
+    simp only at hspec
     simp only
     have hout : ¬ ((-(2 ^ (w - 1) : Int)) ≤ (if s then -((magRef rm s lo.toNat q : Nat) : Int)
         else (magRef rm s lo.toNat q : Nat)) ∧ (if s then -((magRef rm s lo.toNat q : Nat) : Int)
@@ -452,6 +453,7 @@ theorem toIntOptFin_eq (signed : Bool) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) 
   cases toIntMag .towardZero s lo q with
   | none =>
     intro hspec
+    simp only at hspec
     simp only
     rw [ite_eq_right]
     · rfl

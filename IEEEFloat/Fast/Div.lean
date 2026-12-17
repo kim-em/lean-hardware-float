@@ -210,7 +210,7 @@ theorem div_quot (X Y : UInt64) (hX1 : 2 ^ 52 ≤ X.toNat) (hX2 : X.toNat < 2 ^ 
         simp [hr, hq, this, h1]
       · have : (Q % 2 == 0) = true := by simp; lia
         have hr' : (R != 0) = true := by simp [hr]
-        rw [hr', this, Bool.and_self, if_pos rfl, if_neg (by lia), add_toNat_of_lt, h1] <;>
+        rw [hr', this, Bool.and_self, ite_eq_left rfl, ite_eq_right (by lia), add_toNat_of_lt, h1] <;>
           simp [h1] <;> lia
   refine ⟨hc, ?_, ?_⟩ <;> rw [hc, rto_eq] <;> split <;> lia
 

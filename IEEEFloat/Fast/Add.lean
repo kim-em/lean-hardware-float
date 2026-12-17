@@ -390,10 +390,10 @@ theorem addUP_eq (P : Policy) (hN : P.nan.Lawful) (hf : Good f) (rm : RoundingMo
         Bool.false_eq_true, denormalFlag_finite P hda hdb]
   unfold addUP
   by_cases hg : fastGuard2 P f (Consts.of f) a.toNat.toUInt64 b.toNat.toUInt64 = true
-  · rw [if_pos hg]
+  · rw [ite_eq_left hg]
     simp only [fastGuard2, Bool.and_eq_true] at hg
     exact key hg.1.1 hg.1.2 hg.2.1 hg.2.2
-  · rw [if_neg hg]
+  · rw [ite_eq_right hg]
     cases negB <;> simp [toU_toNat hf]
 end
 

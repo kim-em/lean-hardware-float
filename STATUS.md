@@ -2,15 +2,14 @@
 
 ## Toolchain
 
-`leanprover/lean4:v4.37.0`
+`leanprover/lean4:v4.38.0-rc1`
 
 Proofs use `lia`, not `omega` (PR #34).
 
-v4.37.0 is also the current stable release, so the pinned build is the
-stable build. Checked locally at the bump (PR #67): `lake build`, `lake
-test` (30,662,536 checks, 0 failures), `scripts/audit.sh` and
-`scripts/consumer-tests.sh`. Before the bump, the library also passed on
-the then-stable v4.36.0 (CI job `build (stable)` on 5369407).
+- Checked on v4.38.0-rc1 at the bump: fresh `.lake` build of the three libraries and all 21 `lean_exe` targets (1130 jobs); `lake test` (47,392,682 checks, 0 failures); `scripts/audit.sh` (19,977 theorems, 0 problems); `scripts/hw-tests.sh ci` on AMD EPYC 9R14 (413,847,811 checks, 0 failures); `scripts/a64-hw-tests.sh ci` on Graviton4 (1,532,015,136 checks, 0 failures, traps grid skipped: no FPCR trap enable sticks).
+- On the latest stable, v4.37.0: `lake build` (489 jobs) and `scripts/audit.sh` (19,413 theorems, 0 problems) pass, checked locally at the bump.
+- `scripts/consumer-tests.sh` passes against lean-verified-asm 334f169 and Kraken f458ac4 (tests/consumers/pins.txt), built with their toolchain, v4.37.0; `scripts/consumer-tests-selftest.sh` passes (6 checks). Kraken f458ac4 does not build on v4.38.0-rc1 (`meta import Lean.Elab.Deriving.ToExpr`; rc1 has `Lean.Elab.Deriving.Meta.ToExpr`).
+- `site/` is on v4.37.0 with Verso `v4.37.0` (Verso `v4.37.0` does not build on v4.38.0-rc1, and Verso has no v4.38.0-rc1 tag); CI, Pages and the README build it with `lake "+$(cat site/lean-toolchain)" -d site`, which builds and renders on v4.37.0 locally.
 
 ## Milestones merged
 
@@ -239,7 +238,7 @@ the record.
 
 ## Available
 
-- **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, Lean's own `Float`, performance, and the test story, with live, `#guard`-checked Lean blocks. Since milestone 14, A64 AHP conversion compiles to integer code too.
+- **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake "+$(cat site/lean-toolchain)" -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, Lean's own `Float`, performance, and the test story, with live, `#guard`-checked Lean blocks. Since milestone 14, A64 AHP conversion compiles to integer code too.
 
 The x86 items are in `import X86Float` and the AArch64 items in
 `import AArch64Float`; both import the `IEEEFloat` core they use. Values

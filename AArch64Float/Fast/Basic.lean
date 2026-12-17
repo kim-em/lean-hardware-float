@@ -466,7 +466,7 @@ theorem minMax_sel (hf : IEEEFloat.Fast.Good f) (a : Bits f)
       IEEEFloat.Ref.roundBitsP (aarch64Policy env) f env.mode (decode a).sign (decode a).sig 1 (decode a).qexp := by
   obtain ⟨hd, -, hz⟩ := IEEEFloat.Fast.finNZ_spec hf a h
   refine ⟨by rw [hd]; rfl, by rw [hd]; exact IEEEFloat.Fast.isZero_finite_nz hz, ?_, ?_⟩
-  · rw [hd]; unfold Value.sig; have := Nat.two_pow_pos f.fracBits; split <;> lia
+  · rw [hd]; simp only [Value.sig]; have := Nat.two_pow_pos f.fracBits; split <;> lia
   rw [out_eq]; simp only [toU]
   rw [IEEEFloat.Fast.signU_eq hf, ← IEEEFloat.Ref.decode_sign a]
   exact IEEEFloat.Fast.roundCoreWith_fin (a64P env) hf env.mode _ a hd hz
@@ -679,7 +679,7 @@ theorem ofInt_eq_ref (n : Int) : ofInt f env n = IEEEFloat.Ref.ofInt (aarch64Pol
     · rw [out_eq]; exact IEEEFloat.Fast.ofIntWP_eq (a64P env) hg env.mode n
   · rfl
 theorem ofInt_eq_good (hg : IEEEFloat.Fast.Good f) (n : Int) : ofInt f env n = ofIntGood f env n := by
-  unfold ofInt ofIntGood; rw [ite_cond_eq_true _ _ (eq_true hg)]
+  unfold ofInt ofIntGood; rw [ite_eq_left_of_eq_true _ _ (eq_true hg)]
 theorem scvtf_eq_ref {w : Nat} (x : BitVec w) : scvtf f env x = Ref.scvtf f env x := ofInt_eq_ref ..
 theorem ucvtf_eq_ref {w : Nat} (x : BitVec w) : ucvtf f env x = Ref.ucvtf f env x := ofInt_eq_ref ..
 theorem toFixed_eq_ref (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f) :

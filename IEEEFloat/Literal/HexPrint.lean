@@ -514,13 +514,13 @@ theorem parseNaN_natChars {f : Format} (neg quiet : Bool) (pl : Nat) (hpl : pl <
     intro h; rw [h] at hl; simp at hl; lia
   simp only [ne_eq, hne, not_false_eq_true, and_true, ite_true,
     ofDigits_natChars_aux (b := 16) (by decide), hpl, true_and]
-  rw [if_pos (by simpa using hq)]
+  rw [ite_eq_left (by simpa using hq)]
 
 theorem parseHexChars_toHexChars {f : Format} (hf : f.WF) (b : Bits f) :
     parseHexChars f (toHexChars b) = some b := by
   unfold toHexChars
   by_cases hmax : b.bexp = f.maxBExp
-  · rw [if_pos hmax]
+  · rw [ite_eq_left hmax]
     have hb : b = Bits.ofFields b.sign b.bexp b.frac := (Bits.ofFields_fields b).symm
     rw [hmax] at hb
     have hF : 1 ≤ f.fracBits := by unfold Format.fracBits; have := hf.2; lia
@@ -529,12 +529,12 @@ theorem parseHexChars_toHexChars {f : Format} (hf : f.WF) (b : Bits f) :
     have hfr := Bits.frac_lt b
     have hqb0 : 0 < Value.quietBit f := Nat.two_pow_pos _
     by_cases h0 : b.frac = 0
-    · rw [if_pos h0]
+    · rw [ite_eq_left h0]
       unfold parseHexChars
       rw [show infChars = 'i' :: ['n', 'f'] from rfl, splitSign_signed _ _ _ (by decide),
         ← show infChars = 'i' :: ['n', 'f'] from rfl, parseSpecial_inf]
       rw [h0] at hb; exact congrArg some hb.symm
-    · rw [if_neg h0]
+    · rw [ite_eq_right h0]
       have hpl := Nat.mod_lt b.frac hqb0
       have hsplit : b.frac = Value.quietBit f * (b.frac / Value.quietBit f) + b.frac % Value.quietBit f :=
         (Nat.div_add_mod _ _).symm
@@ -544,7 +544,7 @@ theorem parseHexChars_toHexChars {f : Format} (hf : f.WF) (b : Bits f) :
       generalize hrq : b.frac % Value.quietBit f = rq at *
       unfold parseHexChars
       by_cases hq : dq = 1
-      · rw [if_pos hq]
+      · rw [ite_eq_left hq]
         have hpar := parseNaN_natChars (f := f) b.sign true rq hpl (Or.inl rfl)
         have hval : (if true = true then Value.quietBit f else 0) + rq = b.frac := by
           simp only [ite_true]; rw [hq] at hsplit; lia
@@ -556,7 +556,7 @@ theorem parseHexChars_toHexChars {f : Format} (hf : f.WF) (b : Bits f) :
             qnanChars ++ natChars 16 rq from rfl,
           parseSpecial_qnan, hpar]
         exact congrArg some hb.symm
-      · rw [if_neg hq]
+      · rw [ite_eq_right hq]
         have hq0 : dq = 0 := by lia
         subst hq0
         have hpl0 : rq ≠ 0 := by simp at hsplit; lia
@@ -572,7 +572,7 @@ theorem parseHexChars_toHexChars {f : Format} (hf : f.WF) (b : Bits f) :
             snanChars ++ natChars 16 rq from rfl,
           parseSpecial_snan, hpar]
         exact congrArg some hb.symm
-  · rw [if_neg hmax]
+  · rw [ite_eq_right hmax]
     exact parseHexChars_render hf b hmax
 
 /-- **Round trip.** Every bit pattern — finite, infinite or NaN, with any
@@ -591,7 +591,7 @@ value of `b`. -/
 theorem hexStringValue_toHexString {f : Format} (b : Bits f) (hfin : b.bexp ≠ f.maxBExp) :
     hexStringValue (toHexString f b) = b.toRat? := by
   unfold hexStringValue toHexString toHexChars
-  rw [hexSuffixChars_false, List.append_nil, if_neg hfin, String.toList_ofList,
+  rw [hexSuffixChars_false, List.append_nil, ite_eq_right hfin, String.toList_ofList,
     parseHexNum_render (toHexNum b) (toHexNum_lead_lt b) (toHexNum_frac_lt b),
     toRat?_eq_hexNum_value b hfin]
   rfl
