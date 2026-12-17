@@ -216,7 +216,7 @@ theorem roundToInt_ne_eq_iff {x : Rat} (hx : 0 ≤ x) (neg : Bool) (n : Nat) :
   ⟨fun h => h ▸ nearEven_roundToInt hx neg, fun h => (nearEven_roundToInt hx neg).unique h⟩
 
 /-- The quantum exponent `round` uses for a nonzero `q`. -/
-def qOf (f : Format) (q : Rat) : Int := f.quantumExp (Rat'.log2 q)
+def qOf (f : Format) (q : Rat) : Int := f.quantumExp (floorLog2 q)
 
 theorem round_pos_eq (f : Format) {q : Rat} (hq : 0 < q) :
     (round f .nearestEven q).1 =
@@ -235,13 +235,13 @@ theorem round_pos_eq (f : Format) {q : Rat} (hq : 0 < q) :
   rw [ite_eq_right_iff.mpr (fun h => absurd h h0)]
   simp only [h2, Bool.false_eq_true, ite_false, qOf, overflowValue]
   have hF := Nat.two_pow_pos f.fracBits
-  by_cases hn : roundToInt RoundingMode.nearestEven false (q / 2 ^ f.quantumExp (Rat'.log2 q)) = 2 ^ f.p
+  by_cases hn : roundToInt RoundingMode.nearestEven false (q / 2 ^ f.quantumExp (floorLog2 q)) = 2 ^ f.p
   · simp only [hn, ite_true]
-    by_cases ho : f.maxQuantumExp < f.quantumExp (Rat'.log2 q) + 1
+    by_cases ho : f.maxQuantumExp < f.quantumExp (floorLog2 q) + 1
     · simp [ho]
     · simp [ho]
   · simp only [hn, ite_false]
-    by_cases ho : f.maxQuantumExp < f.quantumExp (Rat'.log2 q)
+    by_cases ho : f.maxQuantumExp < f.quantumExp (floorLog2 q)
     · simp [ho]
     · simp only [ho, ite_false]
       split
@@ -261,10 +261,10 @@ theorem qOf_eq_iff {f : Format} (hf : f.WF) {t : Rat} (ht : 0 < t) (Z : Int) :
       t < ((2 ^ f.p : Nat) : Rat) ∧
         (Z = f.emin - f.fracBits ∨ (f.emin - f.fracBits < Z ∧ ((2 ^ f.fracBits : Nat) : Rat) ≤ t)) := by
   have hq : 0 < t * 2 ^ Z := Rat.mul_pos ht (two_zpow_pos Z)
-  obtain ⟨l1, l2⟩ := Rat'.log2_spec hq
+  obtain ⟨l1, l2⟩ := floorLog2_spec hq
   have hp := Grid.p_eq hf
   unfold qOf Format.quantumExp
-  generalize Rat'.log2 (t * 2 ^ Z) = E at l1 l2 ⊢
+  generalize floorLog2 (t * 2 ^ Z) = E at l1 l2 ⊢
   -- 2^(Z + p) = 2^p * 2^Z, etc.
   have eP := two_zpow_add_nat Z f.p
   have eF := two_zpow_add_nat Z f.fracBits
@@ -663,23 +663,23 @@ theorem round_neg_eq (f : Format) {q : Rat} (hq : 0 < q) :
   rw [ite_eq_right_iff.mpr (fun h => absurd h h0)]
   simp only [h2, ite_true, h3, qOf, overflowValue]
   have hF := Nat.two_pow_pos f.fracBits
-  by_cases hn : roundToInt RoundingMode.nearestEven true (q / 2 ^ f.quantumExp (Rat'.log2 q)) = 2 ^ f.p
-  · have hn' : roundToInt RoundingMode.nearestEven false (q / 2 ^ f.quantumExp (Rat'.log2 q)) = 2 ^ f.p := hn
+  by_cases hn : roundToInt RoundingMode.nearestEven true (q / 2 ^ f.quantumExp (floorLog2 q)) = 2 ^ f.p
+  · have hn' : roundToInt RoundingMode.nearestEven false (q / 2 ^ f.quantumExp (floorLog2 q)) = 2 ^ f.p := hn
     simp only [hn, hn', ite_true]
-    by_cases ho : f.maxQuantumExp < f.quantumExp (Rat'.log2 q) + 1
+    by_cases ho : f.maxQuantumExp < f.quantumExp (floorLog2 q) + 1
     · simp [ho]
     · simp [ho]
-  · have hn' : ¬ roundToInt RoundingMode.nearestEven false (q / 2 ^ f.quantumExp (Rat'.log2 q)) = 2 ^ f.p := hn
+  · have hn' : ¬ roundToInt RoundingMode.nearestEven false (q / 2 ^ f.quantumExp (floorLog2 q)) = 2 ^ f.p := hn
     simp only [hn, hn', ite_false]
-    by_cases ho : f.maxQuantumExp < f.quantumExp (Rat'.log2 q)
+    by_cases ho : f.maxQuantumExp < f.quantumExp (floorLog2 q)
     · simp [ho]
     · simp only [ho, ite_false]
       split
       · rename_i h
-        have h' : roundToInt RoundingMode.nearestEven false (q / 2 ^ f.quantumExp (Rat'.log2 q)) < 2 ^ f.fracBits := h
+        have h' : roundToInt RoundingMode.nearestEven false (q / 2 ^ f.quantumExp (floorLog2 q)) < 2 ^ f.fracBits := h
         simp only [h', ite_true]; rfl
       · rename_i h
-        have h' : ¬ roundToInt RoundingMode.nearestEven false (q / 2 ^ f.quantumExp (Rat'.log2 q)) < 2 ^ f.fracBits := h
+        have h' : ¬ roundToInt RoundingMode.nearestEven false (q / 2 ^ f.quantumExp (floorLog2 q)) < 2 ^ f.fracBits := h
         simp only [h', ite_false]; rfl
 
 /-- Nearest-even rounding commutes with negation (for `q ≠ 0`; `round 0`

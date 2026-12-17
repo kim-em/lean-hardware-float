@@ -84,16 +84,12 @@ def ofNat (n : Nat) : Flags :=
 
 end Flags
 
-namespace Rat'
-
 /-- `⌊log₂ a⌋` for `a > 0`: the integer `E` with `2^E ≤ a < 2^(E+1)`.
 Computed from the numerator and denominator; for `a ≤ 0` the result is
 meaningless. -/
-def log2 (a : Rat) : Int :=
+def floorLog2 (a : Rat) : Int :=
   let k : Int := (Nat.log2 a.num.toNat : Int) - (Nat.log2 a.den : Int)
   if (2 : Rat) ^ k ≤ a then k else k - 1
-
-end Rat'
 
 /-- Round a nonnegative rational `x` to an integer in direction `rm`.  `neg`
 says whether the value being rounded is really `-x` (it matters for the
@@ -134,7 +130,7 @@ bits with an unbounded exponent range, is its magnitude below `2^emin`? -/
 def isTiny (f : Format) (rm : RoundingMode) (q : Rat) : Bool :=
   let neg := decide (q < 0)
   let a := if neg then -q else q
-  let Qu := Rat'.log2 a - f.fracBits
+  let Qu := floorLog2 a - f.fracBits
   let mu := roundToInt rm neg (a / (2 : Rat) ^ Qu)
   decide ((mu : Rat) * (2 : Rat) ^ Qu < (2 : Rat) ^ f.emin)
 
@@ -174,7 +170,7 @@ def roundWith (t : Tininess) (f : Format) (rm : RoundingMode) (q : Rat) : Value 
   if q = 0 then (Value.zero false, {}) else
   let neg := decide (q < 0)
   let a := if neg then -q else q
-  let Q := f.quantumExp (Rat'.log2 a)
+  let Q := f.quantumExp (floorLog2 a)
   let m := roundToInt rm neg (a / (2 : Rat) ^ Q)
   let inexact := decide ((m : Rat) * (2 : Rat) ^ Q ≠ a)
   -- a carry out of the top bit moves to the next binade

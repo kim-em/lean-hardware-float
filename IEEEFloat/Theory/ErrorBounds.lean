@@ -60,7 +60,7 @@ theorem round_error_eq (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
 theorem round_error_lt_ulp (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
     (ho : (round f rm q).2.overflow = false) :
     ∃ r, (round f rm q).1.toRat? = some r ∧
-      (r - q).abs < 2 ^ f.quantumExp (Rat'.log2 q.abs) := by
+      (r - q).abs < 2 ^ f.quantumExp (floorLog2 q.abs) := by
   obtain ⟨r, h1, h2⟩ := round_error_eq hf rm hq ho
   refine ⟨r, h1, ?_⟩
   rw [h2]
@@ -88,7 +88,7 @@ theorem round_error_le_half_ulp (hf : f.WF) {rm : RoundingMode}
     (hrm : rm = .nearestEven ∨ rm = .nearestAway) {q : Rat} (hq : q ≠ 0)
     (ho : (round f rm q).2.overflow = false) :
     ∃ r, (round f rm q).1.toRat? = some r ∧
-      (r - q).abs ≤ 2 ^ (f.quantumExp (Rat'.log2 q.abs) - 1) := by
+      (r - q).abs ≤ 2 ^ (f.quantumExp (floorLog2 q.abs) - 1) := by
   obtain ⟨r, h1, h2⟩ := round_error_eq hf rm hq ho
   refine ⟨r, h1, ?_⟩
   rw [h2]
@@ -100,9 +100,9 @@ theorem round_error_le_half_ulp (hf : f.WF) {rm : RoundingMode}
   have hd := nearestPick_dist ha hN
   have hs := hi_sub_lo (f := f) (x := q.abs)
   unfold cellQ at hs
-  have e : (2 : Rat) ^ f.quantumExp (Rat'.log2 q.abs) =
-      2 ^ (f.quantumExp (Rat'.log2 q.abs) - 1) + 2 ^ (f.quantumExp (Rat'.log2 q.abs) - 1) := by
-    have := two_zpow_add (f.quantumExp (Rat'.log2 q.abs) - 1) 1
+  have e : (2 : Rat) ^ f.quantumExp (floorLog2 q.abs) =
+      2 ^ (f.quantumExp (floorLog2 q.abs) - 1) + 2 ^ (f.quantumExp (floorLog2 q.abs) - 1) := by
+    have := two_zpow_add (f.quantumExp (floorLog2 q.abs) - 1) 1
     rw [Int.sub_add_cancel, show (2 : Rat) ^ (1 : Int) = 2 from rfl] at this
     rw [this]; grind
   grind
@@ -110,30 +110,30 @@ theorem round_error_le_half_ulp (hf : f.WF) {rm : RoundingMode}
 /-! ## Normal range: relative bounds -/
 
 theorem pow_sub_le_mul {x : Rat} (hx : 0 < x) (k : Int) :
-    (2 : Rat) ^ (Rat'.log2 x - k) ≤ x * 2 ^ (-k) := by
+    (2 : Rat) ^ (floorLog2 x - k) ≤ x * 2 ^ (-k) := by
   rw [Int.sub_eq_add_neg, two_zpow_add]
-  exact Rat.mul_le_mul_of_nonneg_right (Rat'.log2_spec hx).1 (Rat.le_of_lt (pow_pos _))
+  exact Rat.mul_le_mul_of_nonneg_right (floorLog2_spec hx).1 (Rat.le_of_lt (pow_pos _))
 
 /-- **Nearest, normal range**: `|round q - q| ≤ 2^(E - p) ≤ |q| · 2^(-p)`, `E = log₂ |q|`. -/
 theorem round_error_normal_nearest (hf : f.WF) {rm : RoundingMode}
     (hrm : rm = .nearestEven ∨ rm = .nearestAway) {q : Rat} (hq : q ≠ 0)
-    (hn : f.emin ≤ Rat'.log2 q.abs) (ho : (round f rm q).2.overflow = false) :
+    (hn : f.emin ≤ floorLog2 q.abs) (ho : (round f rm q).2.overflow = false) :
     ∃ r, (round f rm q).1.toRat? = some r ∧
-      (r - q).abs ≤ 2 ^ (Rat'.log2 q.abs - f.p) ∧
-      (2 : Rat) ^ (Rat'.log2 q.abs - f.p) ≤ q.abs * 2 ^ (-(f.p : Int)) := by
+      (r - q).abs ≤ 2 ^ (floorLog2 q.abs - f.p) ∧
+      (2 : Rat) ^ (floorLog2 q.abs - f.p) ≤ q.abs * 2 ^ (-(f.p : Int)) := by
   obtain ⟨r, h1, h2⟩ := round_error_le_half_ulp hf hrm hq ho
   refine ⟨r, h1, ?_, pow_sub_le_mul (abs_pos_of_ne hq) _⟩
   rw [quantumExp_of_le hn] at h2
-  rw [show Rat'.log2 q.abs - (f.p : Int) = Rat'.log2 q.abs - f.fracBits - 1 by
+  rw [show floorLog2 q.abs - (f.p : Int) = floorLog2 q.abs - f.fracBits - 1 by
     have := fracBits_add_one hf; lia]
   exact h2
 
 /-- **Directed (any) mode, normal range**: `|round q - q| < 2^(E - p + 1) ≤ |q| · 2^(1 - p)`. -/
 theorem round_error_normal (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
-    (hn : f.emin ≤ Rat'.log2 q.abs) (ho : (round f rm q).2.overflow = false) :
+    (hn : f.emin ≤ floorLog2 q.abs) (ho : (round f rm q).2.overflow = false) :
     ∃ r, (round f rm q).1.toRat? = some r ∧
-      (r - q).abs < 2 ^ (Rat'.log2 q.abs - f.fracBits) ∧
-      (2 : Rat) ^ (Rat'.log2 q.abs - f.fracBits) ≤ q.abs * 2 ^ (-(f.fracBits : Int)) := by
+      (r - q).abs < 2 ^ (floorLog2 q.abs - f.fracBits) ∧
+      (2 : Rat) ^ (floorLog2 q.abs - f.fracBits) ≤ q.abs * 2 ^ (-(f.fracBits : Int)) := by
   obtain ⟨r, h1, h2⟩ := round_error_lt_ulp hf rm hq ho
   refine ⟨r, h1, ?_, pow_sub_le_mul (abs_pos_of_ne hq) _⟩
   rw [quantumExp_of_le hn] at h2
@@ -144,7 +144,7 @@ theorem round_error_normal (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq : q ≠
 /-- **Nearest, subnormal range**: `|round q - q| ≤ 2^(emin - p)`, half the subnormal spacing. -/
 theorem round_error_subnormal_nearest (hf : f.WF) {rm : RoundingMode}
     (hrm : rm = .nearestEven ∨ rm = .nearestAway) {q : Rat} (hq : q ≠ 0)
-    (hs : Rat'.log2 q.abs < f.emin) :
+    (hs : floorLog2 q.abs < f.emin) :
     ∃ r, (round f rm q).1.toRat? = some r ∧ (r - q).abs ≤ 2 ^ (f.emin - f.p) := by
   have ho : (round f rm q).2.overflow = false := by
     have ha := abs_pos_of_ne hq
@@ -173,7 +173,7 @@ theorem round_error_subnormal_nearest (hf : f.WF) {rm : RoundingMode}
 
 /-- **Any mode, subnormal range**: `|round q - q| < 2^(emin - p + 1)`, the subnormal spacing. -/
 theorem round_error_subnormal (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
-    (hs : Rat'.log2 q.abs < f.emin) (ho : (round f rm q).2.overflow = false) :
+    (hs : floorLog2 q.abs < f.emin) (ho : (round f rm q).2.overflow = false) :
     ∃ r, (round f rm q).1.toRat? = some r ∧ (r - q).abs < 2 ^ f.minQuantumExp := by
   obtain ⟨r, h1, h2⟩ := round_error_lt_ulp hf rm hq ho
   rw [quantumExp_of_lt hs] at h2

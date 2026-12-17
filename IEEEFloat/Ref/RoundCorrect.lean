@@ -270,16 +270,14 @@ end RatPow
 
 open RatPow
 
-namespace Rat'
-
-theorem num_div_den' (a : Rat) : (a.num : Rat) / (a.den : Rat) = a := by
+private theorem num_div_den' (a : Rat) : (a.num : Rat) / (a.den : Rat) = a := by
   have := Rat.num_divInt_den a
   rw [Rat.divInt_eq_div] at this
   exact this
 
-/-- `Rat'.log2 a` is the exponent of the binade of `a > 0`. -/
-theorem log2_spec {a : Rat} (ha : 0 < a) :
-    (2 : Rat) ^ log2 a ≤ a ∧ a < (2 : Rat) ^ (log2 a + 1) := by
+/-- `floorLog2 a` is the exponent of the binade of `a > 0`. -/
+theorem floorLog2_spec {a : Rat} (ha : 0 < a) :
+    (2 : Rat) ^ floorLog2 a ≤ a ∧ a < (2 : Rat) ^ (floorLog2 a + 1) := by
   have hnum : 0 < a.num := by
     have h0 : 0 ≤ a.num := Rat.num_nonneg.mpr (Rat.le_of_lt ha)
     have : a.num ≠ 0 := by
@@ -291,7 +289,7 @@ theorem log2_spec {a : Rat} (ha : 0 < a) :
     rw [← Rat.intCast_natCast, this]; exact num_div_den' a
   have hb := natLog2_bounds a.num.toNat a.den (by lia) hden
   rw [e] at hb
-  unfold log2
+  unfold floorLog2
   simp only
   split
   · rename_i h; refine ⟨h, hb.2⟩
@@ -299,19 +297,18 @@ theorem log2_spec {a : Rat} (ha : 0 < a) :
     refine ⟨Rat.le_of_lt hb.1, ?_⟩
     rw [Int.sub_add_cancel]; grind
 
-theorem log2_eq_iff {a : Rat} (ha : 0 < a) (E : Int) :
-    log2 a = E ↔ (2 : Rat) ^ E ≤ a ∧ a < (2 : Rat) ^ (E + 1) := by
-  have hs := log2_spec ha
+theorem floorLog2_eq_iff {a : Rat} (ha : 0 < a) (E : Int) :
+    floorLog2 a = E ↔ (2 : Rat) ^ E ≤ a ∧ a < (2 : Rat) ^ (E + 1) := by
+  have hs := floorLog2_spec ha
   constructor
   · intro h; subst h; exact hs
   · intro h; exact zpow_binade_unique hs.1 hs.2 h.1 h.2
 
-/-- `Rat'.log2` is the unique `E` with `2^E ≤ a < 2^(E+1)`. -/
-theorem log2_eq {a : Rat} {E : Int} (h1 : (2 : Rat) ^ E ≤ a) (h2 : a < (2 : Rat) ^ (E + 1)) :
-    log2 a = E :=
-  (log2_eq_iff (Std.lt_of_lt_of_le (two_zpow_pos E) h1) E).mpr ⟨h1, h2⟩
-
-end Rat'
+/-- `floorLog2` is the unique `E` with `2^E ≤ a < 2^(E+1)`. -/
+theorem floorLog2_eq_of_bounds {a : Rat} {E : Int} (h1 : (2 : Rat) ^ E ≤ a)
+    (h2 : a < (2 : Rat) ^ (E + 1)) :
+    floorLog2 a = E :=
+  (floorLog2_eq_iff (Std.lt_of_lt_of_le (two_zpow_pos E) h1) E).mpr ⟨h1, h2⟩
 
 namespace Ref
 
@@ -321,12 +318,12 @@ theorem natDiv_pos {n d : Nat} (hn : 0 < n) (hd : 0 < d) : (0 : Rat) < (n : Rat)
   rw [Rat.lt_div_iff hd']; grind
 
 theorem log2_eq (n d : Nat) (k : Int) (hn : 0 < n) (hd : 0 < d) :
-    log2 n d k = Rat'.log2 ((n : Rat) / d * 2 ^ k) := by
+    log2 n d k = floorLog2 ((n : Rat) / d * 2 ^ k) := by
   have hpos := natDiv_pos hn hd
   have hk := two_zpow_pos k
   symm
   have := Rat.mul_lt_mul_of_pos_right hpos hk
-  rw [Rat'.log2_eq_iff (by grind)]
+  rw [floorLog2_eq_iff (by grind)]
   have hb := natLog2_bounds n d hn hd
   unfold log2
   simp only
@@ -421,7 +418,7 @@ theorem isTiny_eq (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k :
   rw [← log2_eq n d k hn hd]
   generalize hE : log2 n d k = E
   have hspec : (2 : Rat) ^ E ≤ (n : Rat) / d * 2 ^ k := by
-    have := (Rat'.log2_spec hapos).1; rw [← log2_eq n d k hn hd, hE] at this; exact this
+    have := (floorLog2_spec hapos).1; rw [← log2_eq n d k hn hd, hE] at this; exact this
   generalize hQu : E - (f.fracBits : Int) = Qu
   have hD := scale_den_pos n d (k - Qu) hd
   rw [quot_eq_scale n d k Qu hd, ← roundDiv_fst rm neg _ _ hD]

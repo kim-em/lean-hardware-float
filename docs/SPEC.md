@@ -57,7 +57,7 @@ Three relations are kept distinct throughout:
 - **Modes** (`RoundingMode`): `nearestEven` (SSE `RC=00`), `down` (`RC=01`),
   `up` (`RC=10`), `towardZero` (`RC=11`), `nearestAway`, and `odd`
   (round to odd, used internally by the theory).
-- **Binade and quantum.** For `q ≠ 0`, let `E = ⌊log₂ |q|⌋` (`Rat'.log2`) and
+- **Binade and quantum.** For `q ≠ 0`, let `E = ⌊log₂ |q|⌋` (`floorLog2`) and
   `Q = max(E, emin) − (p − 1)` (`Format.quantumExp`). The result is
   `|q| / 2^Q` rounded to an integer `m` in the chosen direction
   (`roundToInt`), times `2^Q`, with the sign of `q`. Because `Q` is fixed
@@ -766,7 +766,7 @@ rationals that round (nearest-even) to `v`:
 
 `round_ne_eq_iff` / `roundBits_ne_eq_iff` prove that `q` rounds to `v`
 iff `q` is in this interval. Supporting results: the specification of
-`Rat'.log2` (`log2_spec`, `log2_eq`) and of `roundToInt .nearestEven`
+`floorLog2` (`log2_spec`, `log2_eq`) and of `roundToInt .nearestEven`
 (`roundToInt_ne_eq_iff`); the binade condition `qOf_eq_iff`;
 `round_ne_valid` (nearest-even rounding always produces a valid value);
 `round_ne_neg`/`roundBits_ne_neg` (rounding commutes with negation for

@@ -406,10 +406,10 @@ theorem pcRound_exact (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMo
 
 theorem pcSqrtPos_ne (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x : Rat) :
     pcSqrtPos pc rm x =
-      ((pcRoundBits pc rm (sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (Rat'.log2 x) 2))).1).1,
-        { precision := !(sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (Rat'.log2 x) 2))).2,
-          underflow := !(sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (Rat'.log2 x) 2))).2 &&
-            decide ((sqrtChooseTie rm x (Int.fdiv (Rat'.log2 x) 2 - pc.fmt.fracBits)).1 <
+      ((pcRoundBits pc rm (sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (floorLog2 x) 2))).1).1,
+        { precision := !(sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (floorLog2 x) 2))).2,
+          underflow := !(sqrtChooseTie rm x (pc.fmt.quantumExp (Int.fdiv (floorLog2 x) 2))).2 &&
+            decide ((sqrtChooseTie rm x (Int.fdiv (floorLog2 x) 2 - pc.fmt.fracBits)).1 <
               (2 : Rat) ^ pc.fmt.emin) }) := by
   cases pc <;> first | rfl | exact absurd rfl hpc
 
@@ -433,7 +433,7 @@ theorem sqrtWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode
   -- the operand's value
   have hx : (decode a).rat = (m.toNat : Rat) * 2 ^ ((e : Int) - 16446) := by
     rw [rat_eq, ha.sig, ha.qexp, ha.dec]; simp [Value.sign, Value.signRat]
-  have hlog : Rat'.log2 (decode a).rat = (e : Int) - 16383 := by
+  have hlog : floorLog2 (decode a).rat = (e : Int) - 16383 := by
     have := log2_eq m.toNat 1 ((e : Int) - 16446) (by lia) Nat.one_pos
     rw [hx, ← show ((m.toNat : Rat) / ((1 : Nat) : Rat)) = (m.toNat : Rat) by
       rw [Rat.div_def, show ((1 : Nat) : Rat)⁻¹ = 1 by decide +kernel, Rat.mul_one], ← this]

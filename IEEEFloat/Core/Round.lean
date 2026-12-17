@@ -176,7 +176,7 @@ theorem totalExponent_zero (k : Int) : totalExponent 0 k = k + 1 := by
 /-- The binade of `n/d · 2^k` (`n, d > 0`) and the integer part of `n / d`. -/
 theorem log2_of_div {n d : Nat} (hn : 0 < n) (hd : 0 < d) (k : Int) (h : 0 < n / d) :
     Ref.log2 n d k = ((n / d).log2 : Int) + k := by
-  rw [Ref.log2_eq n d k hn hd, Rat'.log2_eq_iff (by
+  rw [Ref.log2_eq n d k hn hd, floorLog2_eq_iff (by
     have := Ref.natDiv_pos hn hd; have := two_zpow_pos k
     exact Rat.mul_pos (by assumption) (by assumption))]
   have hdec := natDiv_decomp n d hd
@@ -202,7 +202,7 @@ theorem log2_lt_of_div_zero {n d : Nat} (hn : 0 < n) (hd : 0 < d) (k : Int) (h :
   have ha : 0 < (n : Rat) / d * 2 ^ k :=
     Rat.mul_pos (Ref.natDiv_pos hn hd) (two_zpow_pos k)
   rw [Ref.log2_eq n d k hn hd]
-  have hs := (Rat'.log2_spec ha).1
+  have hs := (floorLog2_spec ha).1
   have hlt : (n : Rat) / d < 1 := by
     have := natDiv_decomp n d hd; have := mod_div_lt_one n d hd; rw [h] at *; grind
   have : (n : Rat) / d * 2 ^ k < 2 ^ k := by
@@ -245,7 +245,7 @@ theorem cell_bounds {n d : Nat} (hn : 0 < n) (hd : 0 < d) {k : Int}
         2 ^ f.fracBits ≤ n / (d * 2 ^ (f.quantumExp (Ref.log2 n d k) - k).toNat)) := by
   have ha : 0 < (n : Rat) / d * 2 ^ k :=
     Rat.mul_pos (Ref.natDiv_pos hn hd) (two_zpow_pos k)
-  have hs := Rat'.log2_spec ha
+  have hs := floorLog2_spec ha
   rw [← Ref.log2_eq n d k hn hd] at hs
   generalize Ref.log2 n d k = E at hs hk ⊢
   generalize hQ : f.quantumExp E = Q at hk ⊢
@@ -432,7 +432,7 @@ theorem pack_round (neg : Bool) {m : Nat} (hm : 0 < m) (e : Int) :
   have hpos : 0 < m <<< sh := by rw [Nat.shiftLeft_eq]; exact Nat.mul_pos hm (Nat.two_pow_pos _)
   have hl : Ref.log2 (m <<< sh) 1 (e - sh) = Ref.log2 m 1 e := by
     rw [Ref.log2_eq _ _ _ hpos Nat.one_pos, Ref.log2_eq _ _ _ hm Nat.one_pos]
-    exact congrArg Rat'.log2 (rat_shift m sh e)
+    exact congrArg floorLog2 (rat_shift m sh e)
   have hk : e - (sh : Int) ≤ f.quantumExp (Ref.log2 (m <<< sh) 1 (e - sh)) := by
     rw [hl, ← hT]; lia
   have h := pack_roundWithAccuracy (f := f) neg hpos Nat.one_pos hk

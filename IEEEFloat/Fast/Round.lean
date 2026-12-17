@@ -212,7 +212,7 @@ theorem rto_rto (N D s : Nat) (hD : 0 < D) (hs : 1 ≤ s) :
 theorem log2_iff (n d : Nat) (k E : Int) (hn : 0 < n) (hd : 0 < d) :
     log2 n d k = E ↔ (scale n d (k - E)).2 ≤ (scale n d (k - E)).1 ∧
       (scale n d (k - E)).1 < 2 * (scale n d (k - E)).2 := by
-  rw [log2_eq n d k hn hd, Rat'.log2_eq_iff (Rat.mul_pos (natDiv_pos hn hd)
+  rw [log2_eq n d k hn hd, floorLog2_eq_iff (Rat.mul_pos (natDiv_pos hn hd)
     (RatPow.two_zpow_pos k))]
   have hD := scale_den_pos n d (k - E) hd
   have hD' : (0 : Rat) < (scale n d (k - E)).2 := by exact_mod_cast hD

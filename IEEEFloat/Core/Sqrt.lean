@@ -198,8 +198,8 @@ theorem sqrtDelta_acc (N : Nat) :
     · rw [show (4 * Nat.sqrt N + 3) % 4 = 3 by lia]; rfl
 
 theorem log2_of_bounds {a : Rat} {E : Int} (h1 : (2 : Rat) ^ E ≤ a) (h2 : a < (2 : Rat) ^ (E + 1)) :
-    Rat'.log2 a = E :=
-  (Rat'.log2_eq_iff (Std.lt_of_lt_of_le (two_zpow_pos E) h1) E).2 ⟨h1, h2⟩
+    floorLog2 a = E :=
+  (floorLog2_eq_iff (Std.lt_of_lt_of_le (two_zpow_pos E) h1) E).2 ⟨h1, h2⟩
 
 variable {f : Format} [hf : f.IsWF]
 
@@ -220,7 +220,7 @@ theorem pack_sqrtCore {M : Nat} {e : Int} (hM : 0 < M) (hMp : M < 2 ^ f.p)
   have hL1 := Nat.log2_self_le (Nat.ne_of_gt hM)
   have hL2 := Nat.lt_log2_self (n := M)
   generalize hl : Nat.log2 M = l at hL1 hL2
-  have hlogx : Rat'.log2 ((M : Rat) * 2 ^ e) = (l : Int) + e := by
+  have hlogx : floorLog2 ((M : Rat) * 2 ^ e) = (l : Int) + e := by
     apply log2_of_bounds
     · rw [two_zpow_add]
       apply Rat.mul_le_mul_of_nonneg_right _ (Rat.le_of_lt (two_zpow_pos _))
@@ -329,8 +329,8 @@ theorem pack_sqrtCore {M : Nat} {e : Int} (hM : 0 < M) (hMp : M < 2 ^ f.p)
     intro heq
     have hsig : M < 2 ^ (f.fracBits + 1) := by rw [← Grid.p_eq hwf]; exact hMp
     have hq : f.emin - f.fracBits ≤ e := he
-    have hQ' : Q = f.quantumExp (Int.fdiv (Rat'.log2 ((M : Rat) * 2 ^ e)) 2) ∨
-        Q = Int.fdiv (Rat'.log2 ((M : Rat) * 2 ^ e)) 2 - f.fracBits := by
+    have hQ' : Q = f.quantumExp (Int.fdiv (floorLog2 ((M : Rat) * 2 ^ e)) 2) ∨
+        Q = Int.fdiv (floorLog2 ((M : Rat) * 2 ^ e)) 2 - f.fracBits := by
       left; rw [hlogx, hE, hQ]
     apply Spec.sqrtNoTie_core f hM hsig hq Q hQ' (Nat.sqrt Nc / 2 ^ j)
     rw [Spec.sqrtNoTie_midpoint]
@@ -358,7 +358,7 @@ theorem pack_sqrtCore {M : Nat} {e : Int} (hM : 0 < M) (hMp : M < 2 ^ f.p)
   have hrmag : Grid.rmag f .nearestEven false
       (((4 * Nat.sqrt Nc + sqrtDelta Nc : Nat) : Rat) / ((4 : Nat) : Rat) * 2 ^ T) =
       ((Ref.roundDiv .nearestEven false (4 * Nat.sqrt Nc + sqrtDelta Nc) (4 * 2 ^ j)).1 : Rat) * 2 ^ Q := by
-    have hl2 : Rat'.log2 (((4 * Nat.sqrt Nc + sqrtDelta Nc : Nat) : Rat) / ((4 : Nat) : Rat) * 2 ^ T) = E := by
+    have hl2 : floorLog2 (((4 * Nat.sqrt Nc + sqrtDelta Nc : Nat) : Rat) / ((4 : Nat) : Rat) * 2 ^ T) = E := by
       rw [← Ref.log2_eq _ _ _ hn (by decide), hlogy]
     unfold Grid.rmag Grid.cellQ
     rw [hl2, hQ, Ref.roundDiv_fst _ _ _ _ (by lia)]

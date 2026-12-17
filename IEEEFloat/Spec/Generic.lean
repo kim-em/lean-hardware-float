@@ -46,13 +46,13 @@ that is `x < 2^(2·emin)`. -/
 def sqrtTiny (t : Tininess) (f : Format) (rm : RoundingMode) (x : Rat) : Bool :=
   match t with
   | .afterRounding =>
-    decide ((sqrtChoose rm x (Int.fdiv (Rat'.log2 x) 2 - f.fracBits)).1 < (2 : Rat) ^ f.emin)
+    decide ((sqrtChoose rm x (Int.fdiv (floorLog2 x) 2 - f.fracBits)).1 < (2 : Rat) ^ f.emin)
   | .beforeRounding => decide (x < (2 : Rat) ^ (2 * f.emin))
 
 /-- `sqrtPos` with the tininess rule `t` (`sqrtPosWith .afterRounding` is
 `sqrtPos`, by `rfl`). -/
 def sqrtPosWith (t : Tininess) (f : Format) (rm : RoundingMode) (x : Rat) : Bits f × Flags :=
-  let E := Int.fdiv (Rat'.log2 x) 2
+  let E := Int.fdiv (floorLog2 x) 2
   let (r, exact) := sqrtChoose rm x (f.quantumExp E)
   let tiny := match t with
     | .afterRounding => decide ((sqrtChoose rm x (E - f.fracBits)).1 < (2 : Rat) ^ f.emin)

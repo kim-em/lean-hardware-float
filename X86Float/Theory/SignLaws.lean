@@ -68,7 +68,7 @@ theorem round_neg (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) :
   rw [abs_neg' q hq, decide_neg_lt hq, roundToInt_not, overflowValue_not]
   generalize decide (q < 0) = n
   generalize (if n = true then -q else q) = a
-  generalize roundToInt rm.swapDir n (a / 2 ^ f.quantumExp (Rat'.log2 a)) = m
+  generalize roundToInt rm.swapDir n (a / 2 ^ f.quantumExp (floorLog2 a)) = m
   split <;> (split <;> (try split) <;> rfl)
 
 /-! ## Negation of encodings -/

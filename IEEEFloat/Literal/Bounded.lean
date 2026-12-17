@@ -540,8 +540,8 @@ theorem ofHex_fold (f : Format) (rm : RoundingMode) (hf : f.WF) {m c : Nat} (e :
   rw [r1, r2]
   have ha : 0 < ((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by
     rw [← r1]; exact Rat.mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hm0) (two_zpow_pos e)
-  obtain ⟨l1, l2⟩ := Rat'.log2_spec ha
-  generalize Rat'.log2 (((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1)) = E at l1 l2
+  obtain ⟨l1, l2⟩ := floorLog2_spec ha
+  generalize floorLog2 (((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1)) = E at l1 l2
   have hcE : (c : Int) + f.p + e ≤ E := by
     have : (2 : Rat) ^ ((c : Int) + f.p + e) ≤ ((2 * m : Nat) : Rat) * (2 : Rat) ^ (e - 1) := by
       rw [← r1, show (c : Int) + f.p + e = ((c + f.p : Nat) : Int) + e by lia, two_zpow_add,

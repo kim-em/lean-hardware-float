@@ -75,14 +75,14 @@ theorem sqrtNoTie_midpoint (k : Nat) (Q : Int) :
 
 /-- Bounds on `E = ⌊⌊log₂ x⌋ / 2⌋`: `4^E ≤ x < 4^(E+1)`. -/
 theorem sqrtNoTie_E_bounds {x : Rat} (hx : 0 < x) :
-    (2 : Rat) ^ (2 * Int.fdiv (Rat'.log2 x) 2) ≤ x ∧
-      x < (2 : Rat) ^ (2 * Int.fdiv (Rat'.log2 x) 2 + 2) := by
-  have hL := Rat'.log2_spec hx
+    (2 : Rat) ^ (2 * Int.fdiv (floorLog2 x) 2) ≤ x ∧
+      x < (2 : Rat) ^ (2 * Int.fdiv (floorLog2 x) 2 + 2) := by
+  have hL := floorLog2_spec hx
   rw [Int.fdiv_eq_ediv_of_nonneg _ (by decide)]
   constructor
   · exact Rat.le_trans (two_zpow_le (by lia)) hL.1
-  · have := two_zpow_le (a := Rat'.log2 x / 2 * 2 + 2) (b := 2 * (Rat'.log2 x / 2) + 2) (by lia)
-    have := two_zpow_le (a := Rat'.log2 x + 1) (b := 2 * (Rat'.log2 x / 2) + 2) (by lia)
+  · have := two_zpow_le (a := floorLog2 x / 2 * 2 + 2) (b := 2 * (floorLog2 x / 2) + 2) (by lia)
+    have := two_zpow_le (a := floorLog2 x + 1) (b := 2 * (floorLog2 x / 2) + 2) (by lia)
     grind
 
 /-- **No tie in the square root.**  Let `x = s · 2^qexp` be a positive value
@@ -93,8 +93,8 @@ quantum `f.quantumExp E` of the result's binade, or the unbounded quantum
 `(k + 1/2) · 2^Q`.  This holds for every format. -/
 theorem sqrtNoTie_core (f : Format) {s : Nat} {qexp : Int} (hs : 0 < s)
     (hsig : s < 2 ^ (f.fracBits + 1)) (hq : f.emin - f.fracBits ≤ qexp) (Q : Int)
-    (hQ : Q = f.quantumExp (Int.fdiv (Rat'.log2 ((s : Rat) * 2 ^ qexp)) 2) ∨
-      Q = Int.fdiv (Rat'.log2 ((s : Rat) * 2 ^ qexp)) 2 - f.fracBits) (k : Nat) :
+    (hQ : Q = f.quantumExp (Int.fdiv (floorLog2 ((s : Rat) * 2 ^ qexp)) 2) ∨
+      Q = Int.fdiv (floorLog2 ((s : Rat) * 2 ^ qexp)) 2 - f.fracBits) (k : Nat) :
     (s : Rat) * 2 ^ qexp ≠
       ((k : Rat) * 2 ^ Q + ((k : Rat) + 1) * 2 ^ Q) / 2 *
         (((k : Rat) * 2 ^ Q + ((k : Rat) + 1) * 2 ^ Q) / 2) := by
@@ -102,7 +102,7 @@ theorem sqrtNoTie_core (f : Format) {s : Nat} {qexp : Int} (hs : 0 < s)
   have hx : (0 : Rat) < (s : Rat) * 2 ^ qexp :=
     Rat.mul_pos (by exact_mod_cast hs) (two_zpow_pos _)
   have hE := sqrtNoTie_E_bounds hx
-  generalize Int.fdiv (Rat'.log2 ((s : Rat) * 2 ^ qexp)) 2 = E at hQ hE
+  generalize Int.fdiv (floorLog2 ((s : Rat) * 2 ^ qexp)) 2 = E at hQ hE
   rw [sqrtNoTie_midpoint] at h
   generalize hc : (2 * k + 1) * (2 * k + 1) = c at h
   have hodd : c % 2 = 1 := by
@@ -131,7 +131,7 @@ theorem sqrtNoTie_core (f : Format) {s : Nat} {qexp : Int} (hs : 0 < s)
 variable {f : Format}
 
 /-- The exponent of a positive finite value's square root, as `sqrtPos` computes it. -/
-abbrev sqrtNoTieExp (x : Rat) : Int := Int.fdiv (Rat'.log2 x) 2
+abbrev sqrtNoTieExp (x : Rat) : Int := Int.fdiv (floorLog2 x) 2
 
 /-- **No tie in `Spec.sqrtChoose`**, for a positive finite value `v`
 (nonzero, sign bit clear, valid fields): at either quantum `Q` used by
@@ -208,8 +208,8 @@ theorem sqrt_nearest_roundToInt (neg : Bool) (y : Rat) (h : y - (y.floor.toNat :
     · rename_i h2; exfalso; apply h; grind
 
 theorem sqrt_nearest_round (f : Format) {q : Rat} (hq : 0 < q)
-    (h : q / 2 ^ f.quantumExp (Rat'.log2 q) -
-      ((q / 2 ^ f.quantumExp (Rat'.log2 q)).floor.toNat : Rat) ≠ 1 / 2) :
+    (h : q / 2 ^ f.quantumExp (floorLog2 q) -
+      ((q / 2 ^ f.quantumExp (floorLog2 q)).floor.toNat : Rat) ≠ 1 / 2) :
     (round f .nearestEven q).1 = (round f .nearestAway q).1 := by
   have hq0 : q ≠ 0 := by grind
   have hn : decide (q < 0) = false := by simp; grind
@@ -227,9 +227,9 @@ theorem sqrt_nearest_choose_cases (rm : RoundingMode) (x : Rat) (Q : Int) :
 
 /-- The lower candidate is below `2^(E+1)`. -/
 theorem sqrt_nearest_lo_lt {x : Rat} (hx : 0 < x) (Q : Int) :
-    (sqrtCandidates x Q).1 < (2 : Rat) ^ (Int.fdiv (Rat'.log2 x) 2 + 1) := by
+    (sqrtCandidates x Q).1 < (2 : Rat) ^ (Int.fdiv (floorLog2 x) 2 + 1) := by
   have hE := (sqrtNoTie_E_bounds hx).2
-  generalize Int.fdiv (Rat'.log2 x) 2 = E at hE
+  generalize Int.fdiv (floorLog2 x) 2 = E at hE
   unfold sqrtCandidates
   simp only
   have hfl : 0 ≤ (x / (2 : Rat) ^ (2 * Q)).floor :=
@@ -265,13 +265,13 @@ quantum of `r`'s own binade. -/
 theorem sqrt_nearest_noHalf (f : Format) {E Q : Int} (k : Nat)
     (hQ : Q = f.quantumExp E) (hlt : (k : Rat) * 2 ^ Q < 2 ^ (E + 1) + 2 ^ Q)
     (hr0 : 0 < (k : Rat) * 2 ^ Q) :
-    (k : Rat) * 2 ^ Q / 2 ^ f.quantumExp (Rat'.log2 ((k : Rat) * 2 ^ Q)) -
-      (((k : Rat) * 2 ^ Q / 2 ^ f.quantumExp (Rat'.log2 ((k : Rat) * 2 ^ Q))).floor.toNat : Rat)
+    (k : Rat) * 2 ^ Q / 2 ^ f.quantumExp (floorLog2 ((k : Rat) * 2 ^ Q)) -
+      (((k : Rat) * 2 ^ Q / 2 ^ f.quantumExp (floorLog2 ((k : Rat) * 2 ^ Q))).floor.toNat : Rat)
       ≠ 1 / 2 := by
   intro hh
-  have hL := Rat'.log2_spec hr0
+  have hL := floorLog2_spec hr0
   generalize hr : (k : Rat) * 2 ^ Q = r at hh hL hr0 hlt
-  generalize hLd : Rat'.log2 r = L at hh hL
+  generalize hLd : floorLog2 r = L at hh hL
   generalize hQ'd : f.quantumExp L = Q' at hh
   generalize ht : (r / 2 ^ Q').floor.toNat = t at hh
   have e2 : (2 : Rat) ^ Q' = 2 * 2 ^ (Q' - 1) := by
@@ -346,8 +346,8 @@ theorem sqrt_nearest_sqrtPos (f : Format) {x : Rat} (hx : 0 < x) :
     funext x Q; rfl
   unfold sqrtPos
   simp only [hch]
-  have hlo := sqrt_nearest_lo_lt hx (f.quantumExp (Int.fdiv (Rat'.log2 x) 2))
-  generalize Int.fdiv (Rat'.log2 x) 2 = E at hlo
+  have hlo := sqrt_nearest_lo_lt hx (f.quantumExp (Int.fdiv (floorLog2 x) 2))
+  generalize Int.fdiv (floorLog2 x) 2 = E at hlo
   have hc := sqrt_nearest_choose_cases .nearestAway x (f.quantumExp E)
   generalize (sqrtChoose .nearestAway x (f.quantumExp E)) = rc at hc
   obtain ⟨r, ex⟩ := rc

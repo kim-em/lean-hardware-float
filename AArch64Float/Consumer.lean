@@ -55,12 +55,12 @@ open RatPow Grid
 
 /-- A value of magnitude at least `2^emin` is not tiny after rounding. -/
 theorem isTiny_of_normal (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
-    (h : f.emin ≤ Rat'.log2 q.abs) : isTiny f rm q = false := by
+    (h : f.emin ≤ floorLog2 q.abs) : isTiny f rm q = false := by
   have ha := abs_pos_of_ne hq
   unfold isTiny
   simp only [abs_eq_ite, decide_eq_false_iff_not, Rat.not_lt]
-  obtain ⟨l1, -⟩ := Rat'.log2_spec ha
-  generalize hE : Rat'.log2 q.abs = E at l1 h
+  obtain ⟨l1, -⟩ := floorLog2_spec ha
+  generalize hE : floorLog2 q.abs = E at l1 h
   have hy : ((2 ^ f.fracBits : Nat) : Rat) ≤ q.abs / 2 ^ (E - f.fracBits) := by
     rw [← RatPow.two_zpow_natCast]
     have := two_zpow_le_div (Q := E - f.fracBits) l1

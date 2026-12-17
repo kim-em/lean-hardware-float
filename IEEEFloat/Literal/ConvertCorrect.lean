@@ -169,8 +169,8 @@ theorem ofDecimal_fold (f : Format) (rm : RoundingMode) (hf : f.WF) {m t r : Nat
   generalize hhi : m / 10 ^ r = hi
   generalize ha1 : (m : Rat) * (10 : Rat) ^ (-(t : Int)) = a₁ at hlow
   have ha1p : 0 < a₁ := Std.lt_of_lt_of_le (two_zpow_pos _) hlow
-  obtain ⟨l1, l2⟩ := Rat'.log2_spec ha1p
-  generalize hE : Rat'.log2 a₁ = E at l1 l2
+  obtain ⟨l1, l2⟩ := floorLog2_spec ha1p
+  generalize hE : floorLog2 a₁ = E at l1 l2
   have hsE : (r : Int) - t + f.p ≤ E := by
     have := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt hlow l2); lia
   -- scaling by `S = 10^v`, `v = t - r`

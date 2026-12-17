@@ -296,11 +296,11 @@ theorem round_cases (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) :
   have hT := cellT_lt hf ha
   have hcases := roundToInt_cases rm (decide (q < 0)) (q.abs / 2 ^ cellQ f q.abs)
   rw [cellT_def] at hcases
-  have hQmin := minQuantumExp_le (f := f) (Rat'.log2 q.abs)
-  have hQn : f.quantumExp (Rat'.log2 q.abs) ≠ f.minQuantumExp →
+  have hQmin := minQuantumExp_le (f := f) (floorLog2 q.abs)
+  have hQn : f.quantumExp (floorLog2 q.abs) ≠ f.minQuantumExp →
       2 ^ f.fracBits ≤ roundToInt rm (decide (q < 0)) (q.abs / 2 ^ cellQ f q.abs) := by
     intro h
-    have : f.emin ≤ Rat'.log2 q.abs := by
+    have : f.emin ≤ floorLog2 q.abs := by
       false_or_by_contra; exact h (quantumExp_of_lt (by lia))
     have := cellT_ge (f := f) ha this
     lia
@@ -413,7 +413,7 @@ theorem representable_iff (hf : f.WF) {q : Rat} :
 for an integer `k`. -/
 theorem representable_iff_spacing (hf : f.WF) {q : Rat} :
     Representable f q ↔ q = 0 ∨
-      (q.abs ≤ f.maxFiniteRat ∧ ∃ k : Int, q = (k : Rat) * 2 ^ f.quantumExp (Rat'.log2 q.abs)) := by
+      (q.abs ≤ f.maxFiniteRat ∧ ∃ k : Int, q = (k : Rat) * 2 ^ f.quantumExp (floorLog2 q.abs)) := by
   rw [representable_iff hf]
   constructor
   · rintro ⟨h1, h2⟩; exact Or.inr ⟨h2, h1⟩
@@ -545,10 +545,10 @@ theorem Grid.abs_intCast (n : Int) : (n : Rat).abs = ((n.natAbs : Nat) : Rat) :=
 is a multiple of its local spacing `2^Q`, `Q = quantumExp (log₂ |n|)` (automatic when `Q ≤ 0`). -/
 theorem representable_int_iff (hf : f.WF) (n : Int) :
     Representable f n ↔ (n : Rat).abs ≤ f.maxFiniteRat ∧
-      (f.quantumExp (Rat'.log2 (n : Rat).abs) ≤ 0 ∨
-        2 ^ (f.quantumExp (Rat'.log2 (n : Rat).abs)).toNat ∣ n.natAbs) := by
+      (f.quantumExp (floorLog2 (n : Rat).abs) ≤ 0 ∨
+        2 ^ (f.quantumExp (floorLog2 (n : Rat).abs)).toNat ∣ n.natAbs) := by
   rw [representable_iff hf]
-  generalize hQ : f.quantumExp (Rat'.log2 (n : Rat).abs) = Q
+  generalize hQ : f.quantumExp (floorLog2 (n : Rat).abs) = Q
   have hG : OnGrid f (n : Rat) ↔ ∃ k : Int, (n : Rat) = (k : Rat) * 2 ^ Q := by
     unfold OnGrid; rw [hQ]
   rw [hG, and_comm]

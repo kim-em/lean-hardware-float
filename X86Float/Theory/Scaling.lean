@@ -425,23 +425,23 @@ end Spec
 
 /-! ## Scaling commutes with rounding in the normal range -/
 
-theorem Grid.log2_mul_pow {a : Rat} (ha : 0 < a) (k : Int) : Rat'.log2 (a * 2 ^ k) = Rat'.log2 a + k := by
+theorem Grid.log2_mul_pow {a : Rat} (ha : 0 < a) (k : Int) : floorLog2 (a * 2 ^ k) = floorLog2 a + k := by
   have hak : 0 < a * 2 ^ k := Rat.mul_pos ha (pow_pos k)
-  obtain ⟨l1, l2⟩ := Rat'.log2_spec ha
-  rw [Rat'.log2_eq_iff hak]
+  obtain ⟨l1, l2⟩ := floorLog2_spec ha
+  rw [floorLog2_eq_iff hak]
   constructor
   · rw [RatPow.two_zpow_add]; exact Rat.mul_le_mul_of_nonneg_right l1 (pow_nonneg k)
-  · rw [show Rat'.log2 a + k + 1 = (Rat'.log2 a + 1) + k by lia, RatPow.two_zpow_add]
+  · rw [show floorLog2 a + k + 1 = (floorLog2 a + 1) + k by lia, RatPow.two_zpow_add]
     exact (mul_pow_lt_iff k).mpr l2
 
-theorem Grid.cellQ_mul_pow {a : Rat} (ha : 0 < a) (k : Int) (h1 : f.emin ≤ Rat'.log2 a)
-    (h2 : f.emin ≤ Rat'.log2 a + k) : cellQ f (a * 2 ^ k) = cellQ f a + k := by
+theorem Grid.cellQ_mul_pow {a : Rat} (ha : 0 < a) (k : Int) (h1 : f.emin ≤ floorLog2 a)
+    (h2 : f.emin ≤ floorLog2 a + k) : cellQ f (a * 2 ^ k) = cellQ f a + k := by
   unfold cellQ
   rw [log2_mul_pow ha, quantumExp_of_le h1, quantumExp_of_le h2]; lia
 
 /-- In the normal range the rounded magnitude scales with the input. -/
 theorem Grid.rmag_mul_pow (rm : RoundingMode) (neg : Bool) {a : Rat} (ha : 0 < a) (k : Int)
-    (h1 : f.emin ≤ Rat'.log2 a) (h2 : f.emin ≤ Rat'.log2 a + k) :
+    (h1 : f.emin ≤ floorLog2 a) (h2 : f.emin ≤ floorLog2 a + k) :
     rmag f rm neg (a * 2 ^ k) = rmag f rm neg a * 2 ^ k := by
   unfold rmag
   rw [cellQ_mul_pow ha k h1 h2, RatPow.two_zpow_add]
@@ -456,12 +456,12 @@ theorem Grid.rmag_mul_pow (rm : RoundingMode) (neg : Bool) {a : Rat} (ha : 0 < a
 
 /-- A normal value is never tiny. -/
 theorem isTiny_of_normal (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
-    (h : f.emin ≤ Rat'.log2 q.abs) : isTiny f rm q = false := by
+    (h : f.emin ≤ floorLog2 q.abs) : isTiny f rm q = false := by
   have ha := abs_pos_of_ne hq
   unfold isTiny
   simp only [abs_eq_ite, decide_eq_false_iff_not, Rat.not_lt]
-  obtain ⟨l1, -⟩ := Rat'.log2_spec ha
-  generalize hE : Rat'.log2 q.abs = E at l1 h
+  obtain ⟨l1, -⟩ := floorLog2_spec ha
+  generalize hE : floorLog2 q.abs = E at l1 h
   -- `⌊|q| / 2^(E - fracBits)⌋ ≥ 2^fracBits`
   have hy : ((2 ^ f.fracBits : Nat) : Rat) ≤ q.abs / 2 ^ (E - f.fracBits) := by
     rw [← RatPow.two_zpow_natCast]
@@ -497,7 +497,7 @@ theorem round_mul_two_pow (hf : f.WF) (rm : RoundingMode) {q : Rat} (k : Int) (h
     · exact hq h
     · exact RatPow.two_zpow_ne_zero k h
   have hE1 := le_log2_of_pow_le ha h1
-  have hE2 : f.emin ≤ Rat'.log2 q.abs + k := by
+  have hE2 : f.emin ≤ floorLog2 q.abs + k := by
     have := le_log2_of_pow_le (Rat.mul_pos ha (pow_pos k)) h2
     rwa [log2_mul_pow ha] at this
   have hs := Grid.decide_mul_pow_neg q k

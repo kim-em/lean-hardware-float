@@ -224,18 +224,18 @@ theorem sqrtTinyI_eq (t : Tininess) (sig : Nat) (qexp : Int) (hs : 0 < sig) :
   · -- before rounding: `x < 4^emin` iff `⌊log₂ x⌋ < 2·emin`
     unfold sqrtTinyI Spec.sqrtTiny
     rw [hL]
-    have hs2 := Rat'.log2_spec hxpos
+    have hs2 := floorLog2_spec hxpos
     simp only [decide_eq_decide]
     constructor
     · intro h
-      have := two_zpow_le (show Rat'.log2 ((sig : Rat) * 2 ^ qexp) + 1 ≤ 2 * f.emin by lia)
+      have := two_zpow_le (show floorLog2 ((sig : Rat) * 2 ^ qexp) + 1 ≤ 2 * f.emin by lia)
       grind
     · intro h
       false_or_by_contra; rename_i hc
-      have := two_zpow_le (show 2 * f.emin ≤ Rat'.log2 ((sig : Rat) * 2 ^ qexp) by lia)
+      have := two_zpow_le (show 2 * f.emin ≤ floorLog2 ((sig : Rat) * 2 ^ qexp) by lia)
       grind
   · unfold sqrtTinyI Spec.sqrtTiny
-    have hE : Int.fdiv (Rat'.log2 ((sig : Rat) * 2 ^ qexp)) 2 = Int.fdiv (log2 sig 1 qexp) 2 := by
+    have hE : Int.fdiv (floorLog2 ((sig : Rat) * 2 ^ qexp)) 2 = Int.fdiv (log2 sig 1 qexp) 2 := by
       rw [hL]
     rw [sqrt_tiny_eq f rm sig qexp hs _ hE, ← hL, sqrtChoose_eq]
 

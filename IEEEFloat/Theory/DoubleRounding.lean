@@ -181,11 +181,11 @@ theorem round_eq_of_low_cell (f : Format) (rm : RoundingMode) (neg : Bool) (hp :
     intro a hl hu
     have ha0 : 0 < a := Std.lt_of_le_of_lt (natMul_pow_nonneg _ _) hl
     rw [round_signed f rm neg ha0]
-    obtain ⟨l1, l2⟩ := Rat'.log2_spec ha0
-    have hL : Rat'.log2 a + 1 < f.emin := by
+    obtain ⟨l1, l2⟩ := floorLog2_spec ha0
+    have hL : floorLog2 a + 1 < f.emin := by
       have := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt l1 (Std.lt_of_lt_of_le hu hlow))
       lia
-    have hQ : f.quantumExp (Rat'.log2 a) = f.emin - f.fracBits := by
+    have hQ : f.quantumExp (floorLog2 a) = f.emin - f.fracBits := by
       unfold Format.quantumExp; lia
     rw [hQ]
     have e2 : (2 : Rat) ^ (f.emin - f.fracBits) = 2 * 2 ^ (f.emin - f.p) := by
@@ -211,17 +211,17 @@ theorem round_eq_of_low_cell (f : Format) (rm : RoundingMode) (neg : Bool) (hp :
     have htiny : tinyOf f rm neg a = true := by
       unfold tinyOf
       simp only [decide_eq_true_eq]
-      have hy : a / (2 : Rat) ^ (Rat'.log2 a - f.fracBits) < ((2 ^ f.p : Nat) : Rat) := by
-        have := div_two_zpow_lt (Q := Rat'.log2 a - f.fracBits) l2
-        rwa [show Rat'.log2 a + 1 - (Rat'.log2 a - f.fracBits) = (f.p : Int) by lia,
+      have hy : a / (2 : Rat) ^ (floorLog2 a - f.fracBits) < ((2 ^ f.p : Nat) : Rat) := by
+        have := div_two_zpow_lt (Q := floorLog2 a - f.fracBits) l2
+        rwa [show floorLog2 a + 1 - (floorLog2 a - f.fracBits) = (f.p : Int) by lia,
           two_zpow_natCast] at this
       have hmu := roundToInt_le_of_lt (rm := rm) (neg := neg) (Nat.two_pow_pos _) hy
-      have hmu' : ((roundToInt rm neg (a / (2 : Rat) ^ (Rat'.log2 a - f.fracBits)) : Nat) : Rat) ≤
+      have hmu' : ((roundToInt rm neg (a / (2 : Rat) ^ (floorLog2 a - f.fracBits)) : Nat) : Rat) ≤
           ((2 ^ f.p : Nat) : Rat) := by exact_mod_cast hmu
       have := Rat.mul_le_mul_of_nonneg_right hmu'
-        (Rat.le_of_lt (two_zpow_pos (Rat'.log2 a - f.fracBits)))
+        (Rat.le_of_lt (two_zpow_pos (floorLog2 a - f.fracBits)))
       rw [← two_zpow_natCast, ← two_zpow_add,
-        show (f.p : Int) + (Rat'.log2 a - f.fracBits) = Rat'.log2 a + 1 by lia] at this
+        show (f.p : Int) + (floorLog2 a - f.fracBits) = floorLog2 a + 1 by lia] at this
       apply Std.lt_of_le_of_lt this
       exact two_zpow_lt_two_zpow (by lia)
     rw [hin, htiny]; rfl
@@ -311,8 +311,8 @@ theorem round_eq_of_odd_neighbour (hf : f.WF) (hg : g.WF) (hp : f.p + 2 ≤ g.p)
       round_of_huge f rm neg hhuge]
   have hnh : a < 2 ^ (f.emax + 1) := Rat.not_le.mp hhuge
   -- the middle range: the binade `E` of `a`, the grid `2^(E - f.p)`
-  obtain ⟨l1, l2⟩ := Rat'.log2_spec ha
-  generalize hEdef : Rat'.log2 a = E at l1 l2
+  obtain ⟨l1, l2⟩ := floorLog2_spec ha
+  generalize hEdef : floorLog2 a = E at l1 l2
   have hE1 : f.emin - (f.p : Int) ≤ E := by rw [← hEdef]; exact le_log2_of_pow_le ha hnt
   have hE2 : E ≤ f.emax := by
     have := log2_le_of_lt_pow ha (E := f.emax) hnh; lia
@@ -519,8 +519,8 @@ theorem round_odd_nat (hg : g.WF) {n s : Nat} (hn1 : 2 ^ (g.p - 1 + s) ≤ n)
   have habs : (n : Rat).abs = n := Rat.abs_of_nonneg (Rat.le_of_lt hn0)
   have hneg : decide ((n : Rat) < 0) = false := signRat_of_pos hn0
   -- binade and quantum
-  have hE : Rat'.log2 (n : Rat) = ((g.p - 1 + s : Nat) : Int) := by
-    rw [Rat'.log2_eq_iff hn0]
+  have hE : floorLog2 (n : Rat) = ((g.p - 1 + s : Nat) : Int) := by
+    rw [floorLog2_eq_iff hn0]
     constructor
     · rw [two_zpow_natCast]; exact_mod_cast hn1
     · rw [show ((g.p - 1 + s : Nat) : Int) + 1 = ((g.p + s : Nat) : Int) by lia, two_zpow_natCast]

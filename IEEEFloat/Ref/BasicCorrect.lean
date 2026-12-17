@@ -387,7 +387,7 @@ theorem sqrtChoose_fst_ge (rm : RoundingMode) (sig : Nat) (qexp Q : Int) :
   cases rm <;> simp only <;> (repeat' split) <;> lia
 
 theorem sqrt_tiny_eq (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) (hs : 0 < sig)
-    (E : Int) (hE : Int.fdiv (Rat'.log2 ((sig : Rat) * 2 ^ qexp)) 2 = E) :
+    (E : Int) (hE : Int.fdiv (floorLog2 ((sig : Rat) * 2 ^ qexp)) 2 = E) :
     (decide (E - (f.fracBits : Int) < f.emin) &&
       decide ((sqrtChoose rm sig qexp (E - f.fracBits)).1 < 2 ^ (f.emin - (E - f.fracBits)).toNat)) =
       decide (((sqrtChoose rm sig qexp (E - f.fracBits)).1 : Rat) * 2 ^ (E - (f.fracBits : Int)) <
@@ -410,8 +410,8 @@ theorem sqrt_tiny_eq (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) (
     have hxpos : (0 : Rat) < (sig : Rat) * 2 ^ qexp := by
       have : (0 : Rat) < sig := by exact_mod_cast hs
       have := Rat.mul_lt_mul_of_pos_right this (two_zpow_pos qexp); grind
-    have hL := (Rat'.log2_spec hxpos).1
-    have h2E : 2 * E ≤ Rat'.log2 ((sig : Rat) * 2 ^ qexp) := by
+    have hL := (floorLog2_spec hxpos).1
+    have h2E : 2 * E ≤ floorLog2 ((sig : Rat) * 2 ^ qexp) := by
       rw [Int.fdiv_eq_ediv_of_nonneg _ (by decide)] at hE; lia
     have hx2E : (2 : Rat) ^ (2 * E) ≤ (sig : Rat) * 2 ^ qexp :=
       Rat.le_trans (two_zpow_le h2E) hL
@@ -446,7 +446,7 @@ theorem sqrtPos_eq (f : Format) (rm : RoundingMode) (sig : Nat) (qexp : Int) (hs
   simp only [sqrtChoose_eq, ← hL]
   generalize hE : Int.fdiv (log2 sig 1 qexp) 2 = E
   rw [roundBits_eq f rm _ _ _ _ Nat.one_pos]
-  have hL' : Int.fdiv (Rat'.log2 ((sig : Rat) * 2 ^ qexp)) 2 = E := by rw [← hL]; exact hE
+  have hL' : Int.fdiv (floorLog2 ((sig : Rat) * 2 ^ qexp)) 2 = E := by rw [← hL]; exact hE
   rw [sqrt_tiny_eq f rm sig qexp hs E hL']
   have e : ∀ (r : Nat) (Q : Int),
       Value.signRat false * ((r : Rat) / ((1 : Nat) : Rat)) * 2 ^ Q = (r : Rat) * 2 ^ Q := by

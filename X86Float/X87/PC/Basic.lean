@@ -191,7 +191,7 @@ handled (`sqrtChooseTie`), tininess after rounding. -/
 def pcSqrtPos : Precision → RoundingMode → Rat → Bits fmt × Flags
   | .extended, rm, x => Spec.sqrtPosP x87Policy fmt rm x
   | pc, rm, x =>
-    let E := Int.fdiv (Rat'.log2 x) 2
+    let E := Int.fdiv (floorLog2 x) 2
     let (r, exact) := sqrtChooseTie rm x (pc.fmt.quantumExp E)
     let tiny := decide ((sqrtChooseTie rm x (E - pc.fmt.fracBits)).1 < (2 : Rat) ^ pc.fmt.emin)
     ((pcRoundBits pc rm r).1, { precision := !exact, underflow := !exact && tiny })

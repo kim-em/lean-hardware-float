@@ -108,7 +108,7 @@ theorem representable_sub_two_pow (hf : f.WF) {x : Rat} {K : Int} (hx : Represen
   have hpos : 0 < x := Std.lt_of_lt_of_le (pow_pos K) h1
   obtain ⟨hg, hb⟩ := hx.onGrid hf
   obtain ⟨m, hm, -, hm2⟩ := OnGrid.canonical hf hg hpos
-  have hL : Rat'.log2 x = K := (Rat'.log2_eq_iff hpos K).mpr ⟨h1, h2⟩
+  have hL : floorLog2 x = K := (floorLog2_eq_iff hpos K).mpr ⟨h1, h2⟩
   rw [hL, quantumExp_of_le hK] at hm
   have eK : (2 : Rat) ^ K = ((2 ^ f.fracBits : Nat) : Rat) * 2 ^ (K - f.fracBits) := by
     rw [← pow_add_nat]; congr 1; lia

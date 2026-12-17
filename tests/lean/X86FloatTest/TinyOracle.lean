@@ -13,7 +13,7 @@ tiny formats: rounding is done by searching the explicitly enumerated set
 of finite values of the format.
 
 Nothing here calls the specification's computations (`round`, `roundToInt`,
-`Rat'.log2`, `sqrtCandidates`, `decode`, ...).  The only items reused from
+`floorLog2`, `sqrtCandidates`, `decode`, ...).  The only items reused from
 the library are the `RoundingMode` enumeration and nothing else.
 
 * `V` is the set of all finite values of the format (both signs, one zero),

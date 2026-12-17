@@ -143,9 +143,9 @@ theorem round_bf16_no_overflow (rm : RoundingMode) {q : Rat} (hq : q.abs < (2 : 
     simp only []
     have habs : (if decide (q < 0) = true then -q else q) = q.abs := Grid.abs_eq_ite q
     rw [habs]
-    obtain ⟨l1, _⟩ := Rat'.log2_spec (Grid.abs_pos_of_ne h0)
-    have hL : Rat'.log2 q.abs < -126 := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt l1 hq)
-    have hQ : Format.bfloat16.quantumExp (Rat'.log2 q.abs) = -133 := by
+    obtain ⟨l1, _⟩ := floorLog2_spec (Grid.abs_pos_of_ne h0)
+    have hL : floorLog2 q.abs < -126 := two_zpow_lt_two_zpow_iff.mp (Std.lt_of_le_of_lt l1 hq)
+    have hQ : Format.bfloat16.quantumExp (floorLog2 q.abs) = -133 := by
       unfold Format.quantumExp; simp [Format.emin, Format.bias, Format.fracBits, Format.bfloat16]; lia
     rw [hQ]
     have hmq : Format.bfloat16.maxQuantumExp = 120 := by decide

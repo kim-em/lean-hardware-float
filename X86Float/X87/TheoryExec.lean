@@ -782,10 +782,10 @@ open Grid in
 theorem isTiny_false_of_ge {f : Format} (rm : RoundingMode) {q : Rat} (hq : q ≠ 0)
     (h : 2 ^ f.emin ≤ q.abs) : isTiny f rm q = false := by
   have ha := abs_pos_of_ne hq
-  have hE : f.emin ≤ Rat'.log2 q.abs := le_log2_of_pow_le ha h
+  have hE : f.emin ≤ floorLog2 q.abs := le_log2_of_pow_le ha h
   unfold isTiny
   simp only [abs_eq_ite]
-  have hQ : Rat'.log2 q.abs - (f.fracBits : Int) = cellQ f q.abs := by
+  have hQ : floorLog2 q.abs - (f.fracBits : Int) = cellQ f q.abs := by
     unfold cellQ; rw [quantumExp_of_le hE]
   rw [hQ]
   change decide (rmag f rm (decide (q < 0)) q.abs < 2 ^ f.emin) = false

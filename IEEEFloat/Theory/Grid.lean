@@ -44,7 +44,7 @@ end Format
 upper bound on the grid; representable values are the grid points of
 magnitude at most `maxFiniteRat`. -/
 def OnGrid (f : Format) (x : Rat) : Prop :=
-  ∃ k : Int, x = (k : Rat) * 2 ^ f.quantumExp (Rat'.log2 x.abs)
+  ∃ k : Int, x = (k : Rat) * 2 ^ f.quantumExp (floorLog2 x.abs)
 
 namespace Grid
 
@@ -110,30 +110,30 @@ theorem natMul_pow_pos {m : Nat} (hm : 0 < m) (Q : Int) : (0 : Rat) < (m : Rat) 
 /-! ## Binary logarithm -/
 
 theorem log2_le_of_lt_pow {a : Rat} (ha : 0 < a) {E : Int} (h : a < 2 ^ (E + 1)) :
-    Rat'.log2 a ≤ E := by
-  have := (Rat'.log2_spec ha).1
-  have : Rat'.log2 a < E + 1 := pow_lt_pow_iff.mp (by grind)
+    floorLog2 a ≤ E := by
+  have := (floorLog2_spec ha).1
+  have : floorLog2 a < E + 1 := pow_lt_pow_iff.mp (by grind)
   lia
 
 theorem le_log2_of_pow_le {a : Rat} (ha : 0 < a) {E : Int} (h : 2 ^ E ≤ a) :
-    E ≤ Rat'.log2 a := by
-  have := (Rat'.log2_spec ha).2
-  have : E < Rat'.log2 a + 1 := pow_lt_pow_iff.mp (by grind)
+    E ≤ floorLog2 a := by
+  have := (floorLog2_spec ha).2
+  have : E < floorLog2 a + 1 := pow_lt_pow_iff.mp (by grind)
   lia
 
-theorem log2_mono {a b : Rat} (ha : 0 < a) (h : a ≤ b) : Rat'.log2 a ≤ Rat'.log2 b :=
-  le_log2_of_pow_le (by grind) (Rat.le_trans (Rat'.log2_spec ha).1 h)
+theorem log2_mono {a b : Rat} (ha : 0 < a) (h : a ≤ b) : floorLog2 a ≤ floorLog2 b :=
+  le_log2_of_pow_le (by grind) (Rat.le_trans (floorLog2_spec ha).1 h)
 
-theorem log2_pow (E : Int) : Rat'.log2 (2 ^ E) = E :=
-  (Rat'.log2_eq_iff (pow_pos E) E).mpr ⟨Rat.le_refl, pow_lt_pow_iff.mpr (by lia)⟩
+theorem log2_pow (E : Int) : floorLog2 (2 ^ E) = E :=
+  (floorLog2_eq_iff (pow_pos E) E).mpr ⟨Rat.le_refl, pow_lt_pow_iff.mpr (by lia)⟩
 
-theorem lt_pow_of_log2_lt {a : Rat} (ha : 0 < a) {E : Int} (h : Rat'.log2 a < E) : a < 2 ^ E :=
+theorem lt_pow_of_log2_lt {a : Rat} (ha : 0 < a) {E : Int} (h : floorLog2 a < E) : a < 2 ^ E :=
   by
-  have := (Rat'.log2_spec ha).2; have : (2:Rat) ^ (Rat'.log2 a + 1) ≤ 2 ^ E := pow_le_pow_iff.mpr (by lia)
+  have := (floorLog2_spec ha).2; have : (2:Rat) ^ (floorLog2 a + 1) ≤ 2 ^ E := pow_le_pow_iff.mpr (by lia)
   grind
 
-theorem pow_le_of_le_log2 {a : Rat} (ha : 0 < a) {E : Int} (h : E ≤ Rat'.log2 a) : 2 ^ E ≤ a :=
-  Rat.le_trans (pow_le_pow_iff.mpr h) (Rat'.log2_spec ha).1
+theorem pow_le_of_le_log2 {a : Rat} (ha : 0 < a) {E : Int} (h : E ≤ floorLog2 a) : 2 ^ E ≤ a :=
+  Rat.le_trans (pow_le_pow_iff.mpr h) (floorLog2_spec ha).1
 
 /-! ## Format constants -/
 
@@ -232,7 +232,7 @@ theorem onGrid_natMul_lt (hf : f.WF) {m : Nat} {Q : Int} (hm : m < 2 ^ f.p)
     exact hlt)
   unfold OnGrid
   rw [abs_of_pos hx]
-  generalize Rat'.log2 ((m : Rat) * 2 ^ Q) = E at hE
+  generalize floorLog2 ((m : Rat) * 2 ^ Q) = E at hE
   have hqe : f.quantumExp E ≤ Q := by
     unfold Format.quantumExp; unfold Format.minQuantumExp at hQ; lia
   refine ⟨((m * 2 ^ (Q - f.quantumExp E).toNat : Nat) : Int), ?_⟩
@@ -252,10 +252,10 @@ theorem onGrid_natMul (hf : f.WF) {m : Nat} {Q : Int} (hm : m ≤ 2 ^ f.p)
 /-- The canonical form of a positive grid point: `x = m · 2^quantumExp (log₂ x)` with
 `0 < m < 2^p`. -/
 theorem OnGrid.canonical (hf : f.WF) {x : Rat} (h : OnGrid f x) (hx : 0 < x) :
-    ∃ m : Nat, x = (m : Rat) * 2 ^ f.quantumExp (Rat'.log2 x) ∧ 0 < m ∧ m < 2 ^ f.p := by
+    ∃ m : Nat, x = (m : Rat) * 2 ^ f.quantumExp (floorLog2 x) ∧ 0 < m ∧ m < 2 ^ f.p := by
   obtain ⟨k, hk⟩ := h
   rw [abs_of_pos hx] at hk
-  generalize hQ : f.quantumExp (Rat'.log2 x) = Q at hk
+  generalize hQ : f.quantumExp (floorLog2 x) = Q at hk
   have hk0 : 0 < k := by
     false_or_by_contra
     have : (k : Rat) ≤ 0 := by exact_mod_cast (show k ≤ 0 by lia)
@@ -263,8 +263,8 @@ theorem OnGrid.canonical (hf : f.WF) {x : Rat} (h : OnGrid f x) (hx : 0 < x) :
     grind
   refine ⟨k.toNat, ?_, by lia, ?_⟩
   · rw [hk, ← Rat.intCast_natCast, Int.toNat_of_nonneg (by lia)]
-  · have h2 := (Rat'.log2_spec hx).2
-    have hQE : Rat'.log2 x + 1 ≤ Q + (f.p : Nat) := by
+  · have h2 := (floorLog2_spec hx).2
+    have hQE : floorLog2 x + 1 ≤ Q + (f.p : Nat) := by
       rw [← hQ]; unfold Format.quantumExp; have := fracBits_add_one hf; lia
     have h3 : x < 2 ^ (Q + (f.p : Nat)) := by
       have := pow_le_pow_iff.mpr hQE; grind
@@ -289,19 +289,19 @@ theorem le_maxFiniteRat_of_onGrid (hf : f.WF) {x : Rat} (h : OnGrid f x) (hx : 0
     (hlt : x < 2 ^ (f.emax + 1)) : x ≤ f.maxFiniteRat := by
   obtain ⟨m, hm, _, hm2⟩ := OnGrid.canonical hf h hx
   have hE := log2_le_of_lt_pow hx hlt
-  have hQ : f.quantumExp (Rat'.log2 x) ≤ f.maxQuantumExp := by
+  have hQ : f.quantumExp (floorLog2 x) ≤ f.maxQuantumExp := by
     have := emin_le_emax hf
     unfold Format.quantumExp Format.maxQuantumExp; lia
   rw [hm]; unfold Format.maxFiniteRat
   rw [pow_shift _ _ hQ, ← Rat.mul_assoc, mul_pow_le_iff, ← Rat.natCast_mul, Rat.natCast_le_natCast]
-  have := Nat.one_le_two_pow (n := (f.maxQuantumExp - f.quantumExp (Rat'.log2 x)).toNat)
+  have := Nat.one_le_two_pow (n := (f.maxQuantumExp - f.quantumExp (floorLog2 x)).toNat)
   have : m ≤ 2 ^ f.p - 1 := by lia
   exact Nat.le_trans this (Nat.le_mul_of_pos_right _ (by lia))
 
 /-! ## The cell of a positive rational -/
 
 /-- The quantum exponent of `x`'s binade. -/
-def cellQ (f : Format) (x : Rat) : Int := f.quantumExp (Rat'.log2 x)
+def cellQ (f : Format) (x : Rat) : Int := f.quantumExp (floorLog2 x)
 
 /-- `⌊x / 2^cellQ⌋`. -/
 def cellT (f : Format) (x : Rat) : Nat := (x / 2 ^ cellQ f x).floor.toNat
@@ -349,17 +349,17 @@ theorem hi_eq : hi f x = lo f x + 2 ^ cellQ f x := by
 
 theorem cellT_lt (hf : f.WF) (hx : 0 < x) : cellT f x < 2 ^ f.p := by
   have h1 := lo_le (f := f) hx
-  have h2 := (Rat'.log2_spec hx).2
-  have hQE : Rat'.log2 x + 1 ≤ cellQ f x + (f.p : Nat) := by
+  have h2 := (floorLog2_spec hx).2
+  have hQE : floorLog2 x + 1 ≤ cellQ f x + (f.p : Nat) := by
     unfold cellQ Format.quantumExp; have := fracBits_add_one hf; lia
   have h3 := pow_le_pow_iff.mpr hQE
   have : lo f x < 2 ^ (cellQ f x + (f.p : Nat)) := by grind
   exact (natMul_lt_pow _).mp this
 
-theorem cellT_ge (hx : 0 < x) (h : f.emin ≤ Rat'.log2 x) : 2 ^ f.fracBits ≤ cellT f x := by
+theorem cellT_ge (hx : 0 < x) (h : f.emin ≤ floorLog2 x) : 2 ^ f.fracBits ≤ cellT f x := by
   have h1 := lt_hi (f := f) hx
-  have h2 := (Rat'.log2_spec hx).1
-  have e : Rat'.log2 x = cellQ f x + (f.fracBits : Nat) := by
+  have h2 := (floorLog2_spec hx).1
+  have e : floorLog2 x = cellQ f x + (f.fracBits : Nat) := by
     unfold cellQ; rw [quantumExp_of_le h]; lia
   rw [e] at h2
   have : (2 : Rat) ^ (cellQ f x + (f.fracBits : Nat)) < hi f x := by grind
@@ -367,7 +367,7 @@ theorem cellT_ge (hx : 0 < x) (h : f.emin ≤ Rat'.log2 x) : 2 ^ f.fracBits ≤ 
   have := (pow_lt_natMul _).mp this
   lia
 
-theorem cellT_lt_sub (hx : 0 < x) (h : Rat'.log2 x < f.emin) : cellT f x < 2 ^ f.fracBits := by
+theorem cellT_lt_sub (hx : 0 < x) (h : floorLog2 x < f.emin) : cellT f x < 2 ^ f.fracBits := by
   have h1 := lo_le (f := f) hx
   have h2 := lt_pow_of_log2_lt hx h
   have e : f.emin = cellQ f x + (f.fracBits : Nat) := by
@@ -400,21 +400,21 @@ theorem le_lo_or_hi_le (hf : f.WF) (hx : 0 < x) {z : Rat} (hz : OnGrid f z) (hz0
     z ≤ lo f x ∨ hi f x ≤ z := by
   obtain ⟨k, hk, _, hk2⟩ := OnGrid.canonical hf hz hz0
   have hT := cellT_lt hf hx
-  rcases Int.lt_trichotomy (f.quantumExp (Rat'.log2 z)) (cellQ f x) with h | h | h
+  rcases Int.lt_trichotomy (f.quantumExp (floorLog2 z)) (cellQ f x) with h | h | h
   · -- coarser cell: `z < 2^log2 x ≤ lo x`
     left
-    have h1 : Rat'.log2 z < Rat'.log2 x := by
+    have h1 : floorLog2 z < floorLog2 x := by
       false_or_by_contra
-      have := quantumExp_mono (f := f) (show Rat'.log2 x ≤ Rat'.log2 z by lia)
+      have := quantumExp_mono (f := f) (show floorLog2 x ≤ floorLog2 z by lia)
       unfold cellQ at h; lia
-    have h2 : f.emin ≤ Rat'.log2 x := by
+    have h2 : f.emin ≤ floorLog2 x := by
       false_or_by_contra
-      have := minQuantumExp_le (f := f) (Rat'.log2 z)
-      have := quantumExp_of_lt (f := f) (E := Rat'.log2 x) (by lia)
+      have := minQuantumExp_le (f := f) (floorLog2 z)
+      have := quantumExp_of_lt (f := f) (E := floorLog2 x) (by lia)
       unfold cellQ at h; lia
-    have h3 := lt_pow_of_log2_lt hz0 (E := Rat'.log2 x) h1
+    have h3 := lt_pow_of_log2_lt hz0 (E := floorLog2 x) h1
     have h4 := cellT_ge (f := f) hx h2
-    have e : Rat'.log2 x = cellQ f x + (f.fracBits : Nat) := by
+    have e : floorLog2 x = cellQ f x + (f.fracBits : Nat) := by
       unfold cellQ; rw [quantumExp_of_le h2]; lia
     rw [e] at h3
     have := (pow_le_natMul (cellQ f x)).mpr h4
@@ -424,7 +424,7 @@ theorem le_lo_or_hi_le (hf : f.WF) (hx : 0 < x) {z : Rat} (hz : OnGrid f z) (hz0
     · right; unfold hi; rw [hk, mul_pow_le_iff, Rat.natCast_le_natCast]; lia
     · left; unfold lo; rw [hk, mul_pow_le_iff, Rat.natCast_le_natCast]; lia
   · right
-    have h1 : cellQ f x + (f.p : Nat) ≤ Rat'.log2 z := by
+    have h1 : cellQ f x + (f.p : Nat) ≤ floorLog2 z := by
       unfold cellQ Format.quantumExp at *; have := fracBits_add_one hf; lia
     have h2 := pow_le_of_le_log2 hz0 h1
     have : hi f x ≤ 2 ^ (cellQ f x + (f.p : Nat)) := (natMul_le_pow _).mpr hT

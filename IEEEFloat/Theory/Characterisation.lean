@@ -529,7 +529,7 @@ theorem sig_of_toRat?_canon (hf : f.WF) {v : Value f} (hv : v.Valid) {s : Bool} 
 
 theorem cellQ_canon {x : Rat} (hx : 0 < x) :
     cellQ f x = f.minQuantumExp ∨ 2 ^ f.fracBits ≤ cellT f x := by
-  by_cases h : f.emin ≤ Rat'.log2 x
+  by_cases h : f.emin ≤ floorLog2 x
   · exact Or.inr (cellT_ge hx h)
   · left; unfold cellQ; exact quantumExp_of_lt (by lia)
 
@@ -546,7 +546,7 @@ theorem sig_hi (hf : f.WF) {x : Rat} (hx : 0 < x) {v : Value f} (hv : v.Valid) {
     rw [e] at h
     have := sig_of_toRat?_canon hf hv h
       (Nat.pow_lt_pow_right (by lia) (by rw [p_eq hf]; lia))
-      (by have := minQuantumExp_le (f := f) (Rat'.log2 x); unfold cellQ; lia) (Or.inr (Nat.le_refl _))
+      (by have := minQuantumExp_le (f := f) (floorLog2 x); unfold cellQ; lia) (Or.inr (Nat.le_refl _))
     rw [this, hc, p_eq hf, Nat.pow_succ]
     have := one_le_fracBits hf
     rw [show f.fracBits = (f.fracBits - 1) + 1 by lia, Nat.pow_succ]
@@ -1171,10 +1171,10 @@ theorem isTiny_false_of_overflow (hf : f.WF) (rm : RoundingMode) {q : Rat} (hq :
   have ha := abs_pos_of_ne hq
   have hemin : (2 : Rat) ^ f.emin ≤ f.maxFiniteRat :=
     Rat.le_trans (pow_le_pow_iff.mpr (emin_le_emax hf)) (pow_emax_le_maxFiniteRat hf)
-  by_cases hE : f.emin ≤ Rat'.log2 q.abs
+  by_cases hE : f.emin ≤ floorLog2 q.abs
   · unfold isTiny
     simp only [abs_eq_ite]
-    have hQ : Rat'.log2 q.abs - (f.fracBits : Int) = cellQ f q.abs := by
+    have hQ : floorLog2 q.abs - (f.fracBits : Int) = cellQ f q.abs := by
       unfold cellQ; rw [quantumExp_of_le hE]
     rw [hQ]
     change decide (rmag f rm (decide (q < 0)) q.abs < 2 ^ f.emin) = false
