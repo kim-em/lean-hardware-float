@@ -10,7 +10,7 @@ import HardwareFloatTest.Gen
 # Comparison with a predicate argument
 
 `cmpPred` (IEEE 754-2019 §5.11) of the x86 `F32`/`F64` API and C view and
-of the A64 `F16`/`F32`/`F64` API and C view.  Known answers (`#guard`, run
+of the A64 `F16`/`F32`/`F64` API and C view (`C.Double`, `C.Single`).  Known answers (`#guard`, run
 compiled, and `decide +kernel`), and, in `lake -d tests test` (block `cmppred`), the
 compiled `cmpPred` and `cmpPredWith` on every pair of the edge-case corpus
 and every predicate against `IEEEFloat.CmpPred.spec` (defined from the
@@ -145,6 +145,8 @@ def check : IO (Nat × Nat) := do
       (some fun s p a b => AArch64Float.F16.cmpPredEnv ez s p a b),
     checkFmt "x86 C double" Format.binary64 X86Float.x86Policy c64 X86Float.C.Double.cmpPred
       X86Float.F64.cmpPredWith (fun x => ⟨x⟩) F64.toBits,
+    checkFmt "x86 C float" Format.binary32 X86Float.x86Policy c32 X86Float.C.Single.cmpPred
+      X86Float.F32.cmpPredWith (fun x => ⟨x.toUInt32⟩) F32.toBits,
     checkFmt "a64 C float" Format.binary32 (AArch64Float.aarch64Policy .default) c32
       AArch64Float.C.Single.cmpPred AArch64Float.F32.cmpPredWith (fun x => ⟨x.toUInt32⟩) F32.toBits].mapM id
   return rs.foldl (fun (c, f) (c', f') => (c + c', f + f')) (0, 0)

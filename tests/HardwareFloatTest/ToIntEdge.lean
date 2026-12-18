@@ -25,6 +25,11 @@ specification `IEEEFloat.Spec.toInt?` (which has no hook), on:
   range;
 * the edge-case corpus and random operands.
 
+The Annex F unsigned conversions `C.Double`/`C.Single.toUInt32AnnexF` and
+`toUInt64AnnexF` are checked on the same operands against the generic
+`X86Float.C.toUIntAnnexF` (which has no hook), with known answers
+(`knownAnnexF`).
+
 Known answers pin a few of these (`known`), and `#guard`s check them at
 build time.  `--fault ulp` adds one to every defined result of the compiled
 functions (not of the specification), which the block must detect.  Part of `lake -d tests test` (block `toint`).
@@ -151,6 +156,30 @@ def known32 : List (UInt64 × String) := [
   (0x7FC00000, "none none none none"),
   (0xFF800001, "none none none none")]
 
+/-- An Annex F unsigned result and its flags, rendered. -/
+def annexF {α : Type} [ToString α] (r : α × Flags) : String := s!"{r.1} {IEEEFloat.Flags.toNat r.2}"
+
+/-- `X86Float.C.toUIntAnnexF w a`, rendered. -/
+def annexFSpec (f : Format) (w : Nat) (a : Bits f) : String :=
+  let r := X86Float.C.toUIntAnnexF w a
+  s!"{r.1.toNat} {IEEEFloat.Flags.toNat r.2}"
+
+/-- Known answers of `(uint32_t) d` and `(uint64_t) d` under Annex F: invalid
+(flag 1) with all ones outside the range, inexact (flag 32) for a fraction. -/
+def knownAnnexF : List (UInt64 × Nat × String) := [
+  (0x41EFFFFFFFE00000, 32, "4294967295 0"),          -- 2^32 - 1
+  (0x41EFFFFFFFF00000, 32, "4294967295 32"),         -- 2^32 - 0.5
+  (0x41F0000000000000, 32, "4294967295 1"),          -- 2^32
+  (0x41F0000000000000, 64, "4294967296 0"),
+  (0xBFE0000000000000, 32, "0 32"),                  -- -0.5 truncates to 0
+  (0x8000000000000000, 64, "0 0"),                   -- -0
+  (0xBFF0000000000000, 64, "18446744073709551615 1"),  -- -1
+  (0x43F0000000000000, 64, "18446744073709551615 1"),  -- 2^64
+  (0x43EFFFFFFFFFFFFF, 64, "18446744073709549568 0"),  -- largest double below 2^64
+  (0x7FF8000000000000, 32, "4294967295 1"),          -- NaN
+  (0x7FF0000000000001, 64, "18446744073709551615 1"),  -- signalling NaN
+  (0xFFF0000000000000, 32, "4294967295 1")]          -- -∞
+
 /-- Returns (checks, failures). -/
 def check (fault : FaultKind := .none) : IO (Nat × Nat) := do
   let u := fault == .ulp
@@ -182,6 +211,28 @@ def check (fault : FaultKind := .none) : IO (Nat × Nat) := do
         ("C float", cS a u)] do
       checked := checked + 1
       if got != want then failures := failures + 1; report s!"known {nm}" x got want
+  -- Annex F unsigned: the generic specification `X86Float.C.toUIntAnnexF` (compiled,
+  -- no hook) against the `C.Double`/`C.Single` forms
+  for x in operands64 do
+    let a : BitVec 64 := x.toBitVec
+    let v := IEEEFloat.F64.ofBits a
+    for (w, got) in [(32, annexF (X86Float.C.Double.toUInt32AnnexF v)),
+        (64, annexF (X86Float.C.Double.toUInt64AnnexF v))] do
+      checked := checked + 1
+      let want := annexFSpec Format.binary64 w a
+      if got != want then failures := failures + 1; report s!"C double (uint{w}_t)" x got want
+  for x in operands32 do
+    let a : BitVec 32 := x.toUInt32.toBitVec
+    let v := IEEEFloat.F32.ofBits a
+    for (w, got) in [(32, annexF (X86Float.C.Single.toUInt32AnnexF v)),
+        (64, annexF (X86Float.C.Single.toUInt64AnnexF v))] do
+      checked := checked + 1
+      let want := annexFSpec Format.binary32 w a
+      if got != want then failures := failures + 1; report s!"C float (uint{w}_t)" x got want
+  for (x, w, want) in knownAnnexF do
+    checked := checked + 1
+    let got := annexFSpec Format.binary64 w x.toBitVec
+    if got != want then failures := failures + 1; report s!"known (uint{w}_t)" x got want
   IO.println s!"toInt? at the integer boundaries: {checked} checks, {failures} failures"
   return (checked, failures)
 
