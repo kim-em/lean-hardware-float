@@ -112,7 +112,7 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - Removed: `Flags.none`, `Parse.step`, `Literal.decExpFast` (`decExpFast_eq`), the encoding-level `X87.ofCLiteral?` (on `F80`: `X87.ofCLiteralWith? .nearestEven`; on `Ext`: `X87.Ext.ofCLiteral?`), and `AArch64Float.IOC`/`DZC`/`OFC`/`UFC`/`IDC` (use `fpsrOfFlags`); `Core.mkU`, `Core.sqrtDelta`, `LitConv.exactBits`, `Literal.candAtG` and the lemmas stated with them are private.
 - Under `import IEEEFloat.Literal.Bounded` alone `Literal.parseToBits` compiles to the bounded `parseToBitsImpl` (`parseToBits_eq_impl`), with the Clinger hooks to `LitConv.parseToBitsFast`; block `runtime` times a 300000-digit significand through `HardwareFloatTest.ModuleRuntimeBounded` (a module importing only `IEEEFloat.Literal.Bounded`), and the audit's literal routing check reads its compiled call target.
 - **PLAN.md** states the released library: the value types, the fast and native operation lists, every C11 suffix accepted with `ParseError.wrongType` at the typed entry points, the toolchain in `lean-toolchain` and Kraken at `tests/consumers/pins.txt`, the `-patchN` tag rule, the binary128 CI budget of `f128-tests.sh quick`, the consumer job as a requirement for the next tag, which imports select the native path, and no milestone or decision history.
-- **Docs for users:** `README.md` covers depending on the release tag, the value types, the `op`/`opWith rm`/`opEnv env` scheme, where each format lives, the host FPU contract and the tests; `HardwareFloatTest.ReadmeExamples` (in `lake -d tests test`) checks its examples. The tour adds C's `long double` (x87 double rounding and precision control, unsupported encodings, binary128 NaN rules), the AArch64 fast path in its diagram, the host FPU contract and the `ci` budgets of each harness. SPEC, the bench baselines, ci.yml, nightly.yml and the x87 harness comments cite no milestones, decisions, issues or PLAN.md.
+- **Docs for users:** `README.md` covers depending on the library (`rev = "main"` until the release tag is published), the value types, the `op`/`opWith rm`/`opEnv env` scheme, where each format lives, the host FPU contract and the tests; `HardwareFloatTest.ReadmeExamples` (in `lake -d tests test`) checks its examples. The tour adds C's `long double` (x87 double rounding and precision control, unsupported encodings, binary128 NaN rules), the AArch64 fast path in its diagram, the host FPU contract and the `ci` budgets of each harness. SPEC, ORACLES, the bench baselines, ci.yml, nightly.yml and the x87 harness sources cite no milestones, decisions, issues or PLAN.md.
 
 ## Definition of done
 
@@ -932,25 +932,13 @@ Ordinary (non-module) files can import it too.
   masked, no FTZ/DAZ, flags discarded): the x86 model has no MXCSR state,
   so the sticky flags cannot be stated there.
 
-  `scripts/consumer-tests.sh` re-checks these proofs against a checkout of
-  this library. It clones lean-verified-asm at the commit in
-  `tests/consumers/pins.txt`, checks that its manifest pins its x86
-  model at the commit listed there and that it uses our toolchain, points
-  its `hardwarefloat` at the checkout under test as a path dependency,
-  builds `X86Asm.Feasibility.Float`, and runs
-  `tests/consumers/LvaFloat.lean`, which checks that the four theorems
-  exist and depend only on `propext`, `Classical.choice` and
-  `Quot.sound`. Both clones have their push URL disabled before anything
-  is fetched or built; the lean-verified-asm clone is reset and
-  `git clean -ffdx`-ed on every run, and a clone of the x86 model that
-  differs from its pin in anything but its `.lake` build directory is
-  rejected. `scripts/consumer-tests-selftest.sh` checks that a stale
-  `.lake/package-overrides.json` is removed, that a modified clone is
-  rejected, and that pins other than full commit SHAs are rejected. The
-  consumer is a test oracle only, never a dependency. The CI job
-  `consumers` that runs both scripts is off until `tests/consumers/pins.txt`
-  names a lean-verified-asm commit built on the value-type API (the pinned
-  d905d0e is on the earlier `BitVec` API).
+  `scripts/consumer-tests.sh` re-checks the four theorems, and that they
+  use no axiom beyond `propext`, `Classical.choice` and `Quot.sound`,
+  against a checkout of this library, with lean-verified-asm at the commit
+  in `tests/consumers/pins.txt` (the script's header describes how). CI
+  does not currently re-check them: the `consumers` job is off until
+  `pins.txt` names a lean-verified-asm commit built on the value-type API
+  (the pinned d905d0e is on the earlier `BitVec` API).
 - Helper lemmas:
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →

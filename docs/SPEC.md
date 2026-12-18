@@ -1024,8 +1024,9 @@ Zen 4:
   (a binary16 signalling NaN kept signalling), with `min`/`max` returning
   the operand the instruction returns: result and flags, with DE from the
   instruction for bfloat16 and by the rule of §3 for binary16. Checked on
-  2²² random pairs per op in CI and on every pair in the exhaustive
-  sweeps, which are run locally.
+  2²² random pairs per op in CI. The exhaustive sweeps, run by hand, are
+  set up to cover every pair; the slices that have run are recorded in
+  `STATUS.md`, and not all have.
 
 ### Bit examples
 
@@ -3164,9 +3165,9 @@ The exact result is rounded by the generic `round` at
 range with emin = −16382. The rounded value is then widened into the
 80-bit encoding (`widenValue`: the significand is shifted left by
 `64 − p`). A tiny result is therefore rounded at the fixed quantum
-2^(−16382−p+1), not on the extended subnormal grid. This is candidate A
-of `note-3a-pc.txt`, item 1, and 5828 of 5828 tiny cases agree with it at each of
-single and double. The masked overflow result is the largest `p`-bit
+2^(−16382−p+1), not on the extended subnormal grid. 5828 of 5828 tiny
+cases agree with this rule at each of single and double (`note-3a-pc.txt`,
+item 1). The masked overflow result is the largest `p`-bit
 value at the extended exponent, or infinity, as the rounding mode decides
 (`note-3a-pc.txt`, item 3). Tininess is after rounding at `p` bits. `C1` is 1
 exactly when the result is inexact and larger in magnitude than the

@@ -304,7 +304,7 @@ name:   PRO
         KEEP2(fucomi_c1, I_fucomi, RFLAGS)
         KEEP1(fucomip_c1, LOAD2, I_fucomip, RFLAGS)
 
-/* Consumer sequences (PLAN.md, x87 sequences), as GCC 11 and Clang 15 emit
+/* Consumer sequences (docs/SPEC.md §26), as GCC 11 and Clang 15 emit
  * them at -O2 for x86-64 (the instruction bytes as the compilers'
  * objects have them).  The status word is read after the last x87
  * instruction of the sequence; C1 is preset as above.  Each sequence's

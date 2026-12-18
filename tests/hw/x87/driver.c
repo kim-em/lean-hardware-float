@@ -188,8 +188,8 @@ void x87_cvtu128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_
   extern void x87_##n##_late(const void *, void *, uint32_t, uint16_t *);
 STUBS2(DECL2)
 
-/* lib_fmal, lib_sqrtl: glibc's fmal and sqrtl as black-box oracles (PLAN.md,
- * Testing 11), called through volatile pointers so that the compiler cannot
+/* lib_fmal, lib_sqrtl: glibc's fmal and sqrtl as black-box oracles
+ * (tests/ORACLES.md, x87 arithmetic), called through volatile pointers so that the compiler cannot
  * expand them inline.  The x87 control word is set to cw and MXCSR's
  * rounding control to the same direction (fesetround), every flag of both
  * units is cleared (feclearexcept and fnclex, the latter for DE), and the
