@@ -52,7 +52,7 @@ Three relations are kept distinct throughout:
 
 | Lean | Rule |
 |---|---|
-| `F64.toBits`, `F64.ofBits` | The boundary with the specification: `toBits x = x.bits.toBitVec : BitVec 64` and `ofBits : BitVec 64 → F64`, inverse by `rfl` (`toBits_ofBits`, `ofBits_toBits`, both `simp`). The `UInt64` side is `x.bits` and the constructor `⟨u⟩`; `toNat_toUInt64` reads the field back from `toBits`. `@[ext]` goes through `toBits`. The same holds for `F16`, `BF16` and `F32` at their widths. For `F128`, `toBits x = x.hi.toBitVec ++ x.lo.toBitVec : BitVec 128`, and `toBits_ofBits` and `ofBits_toBits` are proved rather than `rfl` (`toNat_toBits`: `hi * 2^64 + lo`). |
+| `F64.toBits`, `F64.ofBits` | The boundary with the specification: `toBits x = x.bits.toBitVec : BitVec 64` and `ofBits : BitVec 64 → F64`, inverse by `rfl` (`toBits_ofBits`, `ofBits_toBits`, both `simp`). The `UInt64` side is `x.bits` and the constructor `⟨u⟩`; `toNat_toUInt64` reads the field back from `toBits`. `@[ext]` goes through `toBits`. The same holds for `F16`, `BF16` and `F32` at their widths. For `F128`, `toBits x = x.hi.toBitVec ++ x.lo.toBitVec : BitVec 128`, and `toBits_ofBits` and `ofBits_toBits` are proved rather than `rfl` (`toNat_toBits`: `hi * 2^64 + lo`); compiled `ofBits` takes the two words off the natural number (`F128.ofBits_eq_fast`). |
 | constants | There is no `OfNat`: a constant is `F64.ofBits 0x…#64` or `⟨0x…⟩`. |
 | `DecidableEq` | Bit equality, not IEEE equality: `+0 ≠ −0`, a NaN equals itself, and two NaNs are equal iff their sign and payload agree. |
 | `Hashable`, `Inhabited` | The hash of `bits` (of `lo` and `hi` for `F128`); the default is `+0`. |
