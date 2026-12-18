@@ -32,17 +32,17 @@ def holding (g : CmpPred → Bool) : String := toString ((preds.filter g).map re
 /-! ## Known answers -/
 
 -- 1 < 2 (binary64): `ne lt le ult ule ordered`
-#guard (preds.filter (X86Float.F64.cmpPred · 0x3FF0000000000000#64 0x4000000000000000#64)) ==
+#guard (preds.filter (X86Float.F64.cmpPred · (.ofBits 0x3FF0000000000000#64) (.ofBits 0x4000000000000000#64))) ==
   [.ne, .lt, .le, .ult, .ule, .ordered]
 -- NaN against 1: every ordered predicate false, `ne` and the unordered-or ones true
-#guard (preds.filter (X86Float.F64.cmpPred · 0x7FF8000000000000#64 0x3FF0000000000000#64)) ==
+#guard (preds.filter (X86Float.F64.cmpPred · (.ofBits 0x7FF8000000000000#64) (.ofBits 0x3FF0000000000000#64))) ==
   [.ne, .ult, .ule, .ugt, .uge, .unordered]
 #guard (preds.filter (AArch64Float.F64.cmpPred · 0x3FF0000000000000#64 0x7FF0000000000001#64)) ==
   [.ne, .ult, .ule, .ugt, .uge, .unordered]
 -- -0 = +0
 #guard (preds.filter (AArch64Float.F32.cmpPred · 0x80000000#32 0#32)) ==
   [.eq, .le, .ge, .ule, .uge, .ordered]
-#guard (preds.filter (X86Float.F32.cmpPred · 0x80000000#32 0#32)) ==
+#guard (preds.filter (X86Float.F32.cmpPred · (.ofBits 0x80000000#32) (.ofBits 0#32))) ==
   [.eq, .le, .ge, .ule, .uge, .ordered]
 -- +∞ > max finite (binary16)
 #guard (preds.filter (AArch64Float.F16.cmpPred · 0x7C00#16 0x7BFF#16)) ==
@@ -50,15 +50,15 @@ def holding (g : CmpPred → Bool) : String := toString ((preds.filter g).map re
 -- `!(a >= b)` is `ult`, not `lt`
 #guard AArch64Float.C.Double.cmpPred .ult 0x7FF8000000000000#64 0#64
 #guard !AArch64Float.C.Double.cmpPred .lt 0x7FF8000000000000#64 0#64
-#guard X86Float.C.Single.cmpPred .ne 0x7FC00000#32 0x7FC00000#32
+#guard X86Float.C.Single.cmpPred .ne (.ofBits 0x7FC00000#32) (.ofBits 0x7FC00000#32)
 -- flags: quiet `ne` of a quiet NaN raises nothing; signalling `lt` raises invalid
-#guard X86Float.F64.cmpPredWith false .ne 0x7FF8000000000000#64 0#64 == (true, {})
-#guard (X86Float.F64.cmpPredWith true .lt 0x7FF8000000000000#64 0#64).2.invalid
+#guard X86Float.F64.cmpPredWith false .ne (.ofBits 0x7FF8000000000000#64) (.ofBits 0#64) == (true, {})
+#guard (X86Float.F64.cmpPredWith true .lt (.ofBits 0x7FF8000000000000#64) (.ofBits 0#64)).2.invalid
 #guard (AArch64Float.F32.cmpPredWith AArch64Float.Env.default false .eq 0x7F800001#32 0#32).2.invalid
 #guard !(AArch64Float.F32.cmpPredWith AArch64Float.Env.default false .eq 0x7FC00000#32 0#32).2.invalid
 -- `unordered` and `ordered` are quiet only (compareQuietUnordered, compareQuietOrdered):
 -- the signalling choice does not raise invalid for a quiet NaN
-#guard X86Float.F64.cmpPredWith true .unordered 0x7FF8000000000000#64 0#64 == (true, {})
+#guard X86Float.F64.cmpPredWith true .unordered (.ofBits 0x7FF8000000000000#64) (.ofBits 0#64) == (true, {})
 #guard !(AArch64Float.F64.cmpPredWith AArch64Float.Env.default true .ordered
   0x7FF8000000000000#64 0#64).2.invalid
 #guard (AArch64Float.F64.cmpPredWith AArch64Float.Env.default true .eq
@@ -74,22 +74,22 @@ def holding (g : CmpPred → Bool) : String := toString ((preds.filter g).map re
 #guard (AArch64Float.F32.cmpPredWith { fz := true } false .eq 1#32 0#32).1
 #guard !AArch64Float.F32.cmpPred .eq 1#32 0#32
 
-example : X86Float.F64.cmpPred .uge 0x7FF8000000000000#64 0#64 = true := by decide +kernel
+example : X86Float.F64.cmpPred .uge (.ofBits 0x7FF8000000000000#64) (.ofBits 0#64) = true := by decide +kernel
 example : AArch64Float.F16.cmpPred .ne 0x3C00#16 0x3C00#16 = false := by decide +kernel
 
 /-! ## Against the specification, compiled -/
 
 /-- Every pair of `xs`, every predicate, both flag forms: (checks, failures). -/
-def checkFmt {w : Nat} (name : String) (f : Format) (P : Policy) (xs : List UInt64)
-    (api : CmpPred → BitVec w → BitVec w → Bool)
-    (apiWith : Bool → CmpPred → BitVec w → BitVec w → Bool × Flags)
-    (cast : BitVec w → Bits f) : IO (Nat × Nat) := do
+def checkFmt {α : Type} (name : String) (f : Format) (P : Policy) (xs : List UInt64)
+    (api : CmpPred → α → α → Bool)
+    (apiWith : Bool → CmpPred → α → α → Bool × Flags)
+    (mk : UInt64 → α) (cast : α → Bits f) : IO (Nat × Nat) := do
   let mut checked := 0
   let mut bad := 0
   for x in xs do
     for y in xs do
-      let a : BitVec w := BitVec.ofNat w x.toNat
-      let b : BitVec w := BitVec.ofNat w y.toNat
+      let a := mk x
+      let b := mk y
       for p in preds do
         let want := CmpPred.spec P f p (cast a) (cast b)
         for s in [false, true] do
@@ -114,24 +114,24 @@ def check : IO (Nat × Nat) := do
   let ez : AArch64Float.Env := { fz := true, fz16 := true }
   let rs ← [
     checkFmt "x86 F64" Format.binary64 X86Float.x86Policy c64 X86Float.F64.cmpPred
-      X86Float.F64.cmpPredWith id,
+      X86Float.F64.cmpPredWith (fun x => ⟨x⟩) F64.toBits,
     checkFmt "x86 F32" Format.binary32 X86Float.x86Policy c32 X86Float.F32.cmpPred
-      X86Float.F32.cmpPredWith id,
+      X86Float.F32.cmpPredWith (fun x => ⟨x.toUInt32⟩) F32.toBits,
     checkFmt "a64 F64" Format.binary64 (AArch64Float.aarch64Policy .default) c64
-      AArch64Float.F64.cmpPred (AArch64Float.F64.cmpPredWith .default) id,
+      AArch64Float.F64.cmpPred (AArch64Float.F64.cmpPredWith .default) (fun x => BitVec.ofNat _ x.toNat) id,
     checkFmt "a64 F32" Format.binary32 (AArch64Float.aarch64Policy .default) c32
-      AArch64Float.F32.cmpPred (AArch64Float.F32.cmpPredWith .default) id,
+      AArch64Float.F32.cmpPred (AArch64Float.F32.cmpPredWith .default) (fun x => BitVec.ofNat _ x.toNat) id,
     checkFmt "a64 F16" Format.binary16 (AArch64Float.aarch64Policy .default) c16
-      AArch64Float.F16.cmpPred (AArch64Float.F16.cmpPredWith .default) id,
+      AArch64Float.F16.cmpPred (AArch64Float.F16.cmpPredWith .default) (fun x => BitVec.ofNat _ x.toNat) id,
     -- with flushing: `cmpPredWith` only (`cmpPred` is the default environment)
     checkFmt "a64 F32 FZ" Format.binary32 (AArch64Float.aarch64Policy ez) c32
-      (fun p a b => (AArch64Float.F32.cmpPredWith ez false p a b).1) (AArch64Float.F32.cmpPredWith ez) id,
+      (fun p a b => (AArch64Float.F32.cmpPredWith ez false p a b).1) (AArch64Float.F32.cmpPredWith ez) (fun x => BitVec.ofNat _ x.toNat) id,
     checkFmt "a64 F16 FZ16" Format.binary16 (AArch64Float.aarch64Policy ez) c16
-      (fun p a b => (AArch64Float.F16.cmpPredWith ez false p a b).1) (AArch64Float.F16.cmpPredWith ez) id,
+      (fun p a b => (AArch64Float.F16.cmpPredWith ez false p a b).1) (AArch64Float.F16.cmpPredWith ez) (fun x => BitVec.ofNat _ x.toNat) id,
     checkFmt "x86 C double" Format.binary64 X86Float.x86Policy c64 X86Float.C.Double.cmpPred
-      X86Float.F64.cmpPredWith id,
+      X86Float.F64.cmpPredWith (fun x => ⟨x⟩) F64.toBits,
     checkFmt "a64 C float" Format.binary32 (AArch64Float.aarch64Policy .default) c32
-      AArch64Float.C.Single.cmpPred (AArch64Float.F32.cmpPredWith .default) id].mapM id
+      AArch64Float.C.Single.cmpPred (AArch64Float.F32.cmpPredWith .default) (fun x => BitVec.ofNat _ x.toNat) id].mapM id
   return rs.foldl (fun (c, f) (c', f') => (c + c', f + f')) (0, 0)
 
 end X86FloatTest.CmpPredTest

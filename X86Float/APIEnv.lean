@@ -14,7 +14,7 @@ open IEEEFloat
 /-!
 # Public API in the MXCSR environment
 
-`F64.addEnv env a b : Outcome (BitVec 64)` and so on: the operation in the
+`F64.addEnv env a b : Outcome F64` and so on: the operation in the
 environment `env` (rounding control, FTZ, DAZ, masks), returning the result
 and raised flags, or a fault for an unmasked exception.  Combine with
 `Env.update` to accumulate the sticky flags.  Under `Env.default` each is
@@ -26,66 +26,68 @@ namespace X86Float
 namespace F32
 
 /-- `addss` in an environment. -/
-def addEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) := EnvOps.add Format.binary32 env a b
+def addEnv (env : Env) (a b : F32) : Outcome F32 := (EnvOps.add fmt env a.toBits b.toBits).map F32.ofBits
 /-- `subss` in an environment. -/
-def subEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) := EnvOps.sub Format.binary32 env a b
+def subEnv (env : Env) (a b : F32) : Outcome F32 := (EnvOps.sub fmt env a.toBits b.toBits).map F32.ofBits
 /-- `mulss` in an environment. -/
-def mulEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) := EnvOps.mul Format.binary32 env a b
+def mulEnv (env : Env) (a b : F32) : Outcome F32 := (EnvOps.mul fmt env a.toBits b.toBits).map F32.ofBits
 /-- `divss` in an environment. -/
-def divEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) := EnvOps.div Format.binary32 env a b
+def divEnv (env : Env) (a b : F32) : Outcome F32 := (EnvOps.div fmt env a.toBits b.toBits).map F32.ofBits
 /-- `sqrtss` in an environment. -/
-def sqrtEnv (env : Env) (a : BitVec 32) : Outcome (BitVec 32) := EnvOps.sqrt Format.binary32 env a
+def sqrtEnv (env : Env) (a : F32) : Outcome F32 := (EnvOps.sqrt fmt env a.toBits).map F32.ofBits
 /-- `x * y + z` in an environment. -/
-def fmaEnv (env : Env) (x y z : BitVec 32) : Outcome (BitVec 32) := EnvOps.fma Format.binary32 env x y z
-def fmadd132Env (env : Env) (a b c : BitVec 32) : Outcome (BitVec 32) := EnvOps.fma Format.binary32 env a c b
-def fmadd213Env (env : Env) (a b c : BitVec 32) : Outcome (BitVec 32) := EnvOps.fma Format.binary32 env b a c
-def fmadd231Env (env : Env) (a b c : BitVec 32) : Outcome (BitVec 32) := EnvOps.fma Format.binary32 env b c a
-def minEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) := EnvOps.min Format.binary32 env a b
-def maxEnv (env : Env) (a b : BitVec 32) : Outcome (BitVec 32) := EnvOps.max Format.binary32 env a b
-def ucomiEnv (env : Env) (a b : BitVec 32) : Outcome Spec.Cmp := EnvOps.ucomi Format.binary32 env a b
-def comiEnv (env : Env) (a b : BitVec 32) : Outcome Spec.Cmp := EnvOps.comi Format.binary32 env a b
-def ofInt32Env (env : Env) (n : BitVec 32) : Outcome (BitVec 32) := EnvOps.ofInt Format.binary32 env n.toInt
-def ofInt64Env (env : Env) (n : BitVec 64) : Outcome (BitVec 32) := EnvOps.ofInt Format.binary32 env n.toInt
-def ofUInt32Env (env : Env) (n : BitVec 32) : Outcome (BitVec 32) := EnvOps.ofInt Format.binary32 env n.toNat
-def ofUInt64Env (env : Env) (n : BitVec 64) : Outcome (BitVec 32) := EnvOps.ofInt Format.binary32 env n.toNat
-def cvtt32Env (env : Env) (a : BitVec 32) : Outcome (BitVec 32) := EnvOps.cvtt Format.binary32 env 32 a
-def cvtt64Env (env : Env) (a : BitVec 32) : Outcome (BitVec 64) := EnvOps.cvtt Format.binary32 env 64 a
+def fmaEnv (env : Env) (x y z : F32) : Outcome F32 :=
+  (EnvOps.fma fmt env x.toBits y.toBits z.toBits).map F32.ofBits
+def fmadd132Env (env : Env) (a b c : F32) : Outcome F32 := fmaEnv env a c b
+def fmadd213Env (env : Env) (a b c : F32) : Outcome F32 := fmaEnv env b a c
+def fmadd231Env (env : Env) (a b c : F32) : Outcome F32 := fmaEnv env b c a
+def minEnv (env : Env) (a b : F32) : Outcome F32 := (EnvOps.min fmt env a.toBits b.toBits).map F32.ofBits
+def maxEnv (env : Env) (a b : F32) : Outcome F32 := (EnvOps.max fmt env a.toBits b.toBits).map F32.ofBits
+def ucomiEnv (env : Env) (a b : F32) : Outcome Spec.Cmp := EnvOps.ucomi fmt env a.toBits b.toBits
+def comiEnv (env : Env) (a b : F32) : Outcome Spec.Cmp := EnvOps.comi fmt env a.toBits b.toBits
+def ofInt32Env (env : Env) (n : Int32) : Outcome F32 := (EnvOps.ofInt fmt env n.toInt).map F32.ofBits
+def ofInt64Env (env : Env) (n : Int64) : Outcome F32 := (EnvOps.ofInt fmt env n.toInt).map F32.ofBits
+def ofUInt32Env (env : Env) (n : UInt32) : Outcome F32 := (EnvOps.ofInt fmt env n.toNat).map F32.ofBits
+def ofUInt64Env (env : Env) (n : UInt64) : Outcome F32 := (EnvOps.ofInt fmt env n.toNat).map F32.ofBits
+def cvtt32Env (env : Env) (a : F32) : Outcome Int32 := (EnvOps.cvtt fmt env 32 a.toBits).map Int32.ofBitVec
+def cvtt64Env (env : Env) (a : F32) : Outcome Int64 := (EnvOps.cvtt fmt env 64 a.toBits).map Int64.ofBitVec
 /-- `cvtss2sd` in an environment. -/
-def toF64Env (env : Env) (a : BitVec 32) : Outcome (BitVec 64) :=
-  EnvOps.convert Format.binary32 Format.binary64 env a
+def toF64Env (env : Env) (a : F32) : Outcome F64 :=
+  (EnvOps.convert Format.binary32 Format.binary64 env a.toBits).map F64.ofBits
 
 end F32
 
 namespace F64
 
 /-- `addsd` in an environment. -/
-def addEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) := EnvOps.add Format.binary64 env a b
+def addEnv (env : Env) (a b : F64) : Outcome F64 := (EnvOps.add fmt env a.toBits b.toBits).map F64.ofBits
 /-- `subsd` in an environment. -/
-def subEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) := EnvOps.sub Format.binary64 env a b
+def subEnv (env : Env) (a b : F64) : Outcome F64 := (EnvOps.sub fmt env a.toBits b.toBits).map F64.ofBits
 /-- `mulsd` in an environment. -/
-def mulEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) := EnvOps.mul Format.binary64 env a b
+def mulEnv (env : Env) (a b : F64) : Outcome F64 := (EnvOps.mul fmt env a.toBits b.toBits).map F64.ofBits
 /-- `divsd` in an environment. -/
-def divEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) := EnvOps.div Format.binary64 env a b
+def divEnv (env : Env) (a b : F64) : Outcome F64 := (EnvOps.div fmt env a.toBits b.toBits).map F64.ofBits
 /-- `sqrtsd` in an environment. -/
-def sqrtEnv (env : Env) (a : BitVec 64) : Outcome (BitVec 64) := EnvOps.sqrt Format.binary64 env a
+def sqrtEnv (env : Env) (a : F64) : Outcome F64 := (EnvOps.sqrt fmt env a.toBits).map F64.ofBits
 /-- `x * y + z` in an environment. -/
-def fmaEnv (env : Env) (x y z : BitVec 64) : Outcome (BitVec 64) := EnvOps.fma Format.binary64 env x y z
-def fmadd132Env (env : Env) (a b c : BitVec 64) : Outcome (BitVec 64) := EnvOps.fma Format.binary64 env a c b
-def fmadd213Env (env : Env) (a b c : BitVec 64) : Outcome (BitVec 64) := EnvOps.fma Format.binary64 env b a c
-def fmadd231Env (env : Env) (a b c : BitVec 64) : Outcome (BitVec 64) := EnvOps.fma Format.binary64 env b c a
-def minEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) := EnvOps.min Format.binary64 env a b
-def maxEnv (env : Env) (a b : BitVec 64) : Outcome (BitVec 64) := EnvOps.max Format.binary64 env a b
-def ucomiEnv (env : Env) (a b : BitVec 64) : Outcome Spec.Cmp := EnvOps.ucomi Format.binary64 env a b
-def comiEnv (env : Env) (a b : BitVec 64) : Outcome Spec.Cmp := EnvOps.comi Format.binary64 env a b
-def ofInt32Env (env : Env) (n : BitVec 32) : Outcome (BitVec 64) := EnvOps.ofInt Format.binary64 env n.toInt
-def ofInt64Env (env : Env) (n : BitVec 64) : Outcome (BitVec 64) := EnvOps.ofInt Format.binary64 env n.toInt
-def ofUInt32Env (env : Env) (n : BitVec 32) : Outcome (BitVec 64) := EnvOps.ofInt Format.binary64 env n.toNat
-def ofUInt64Env (env : Env) (n : BitVec 64) : Outcome (BitVec 64) := EnvOps.ofInt Format.binary64 env n.toNat
-def cvtt32Env (env : Env) (a : BitVec 64) : Outcome (BitVec 32) := EnvOps.cvtt Format.binary64 env 32 a
-def cvtt64Env (env : Env) (a : BitVec 64) : Outcome (BitVec 64) := EnvOps.cvtt Format.binary64 env 64 a
+def fmaEnv (env : Env) (x y z : F64) : Outcome F64 :=
+  (EnvOps.fma fmt env x.toBits y.toBits z.toBits).map F64.ofBits
+def fmadd132Env (env : Env) (a b c : F64) : Outcome F64 := fmaEnv env a c b
+def fmadd213Env (env : Env) (a b c : F64) : Outcome F64 := fmaEnv env b a c
+def fmadd231Env (env : Env) (a b c : F64) : Outcome F64 := fmaEnv env b c a
+def minEnv (env : Env) (a b : F64) : Outcome F64 := (EnvOps.min fmt env a.toBits b.toBits).map F64.ofBits
+def maxEnv (env : Env) (a b : F64) : Outcome F64 := (EnvOps.max fmt env a.toBits b.toBits).map F64.ofBits
+def ucomiEnv (env : Env) (a b : F64) : Outcome Spec.Cmp := EnvOps.ucomi fmt env a.toBits b.toBits
+def comiEnv (env : Env) (a b : F64) : Outcome Spec.Cmp := EnvOps.comi fmt env a.toBits b.toBits
+def ofInt32Env (env : Env) (n : Int32) : Outcome F64 := (EnvOps.ofInt fmt env n.toInt).map F64.ofBits
+def ofInt64Env (env : Env) (n : Int64) : Outcome F64 := (EnvOps.ofInt fmt env n.toInt).map F64.ofBits
+def ofUInt32Env (env : Env) (n : UInt32) : Outcome F64 := (EnvOps.ofInt fmt env n.toNat).map F64.ofBits
+def ofUInt64Env (env : Env) (n : UInt64) : Outcome F64 := (EnvOps.ofInt fmt env n.toNat).map F64.ofBits
+def cvtt32Env (env : Env) (a : F64) : Outcome Int32 := (EnvOps.cvtt fmt env 32 a.toBits).map Int32.ofBitVec
+def cvtt64Env (env : Env) (a : F64) : Outcome Int64 := (EnvOps.cvtt fmt env 64 a.toBits).map Int64.ofBitVec
 /-- `cvtsd2ss` in an environment. -/
-def toF32Env (env : Env) (a : BitVec 64) : Outcome (BitVec 32) :=
-  EnvOps.convert Format.binary64 Format.binary32 env a
+def toF32Env (env : Env) (a : F64) : Outcome F32 :=
+  (EnvOps.convert Format.binary64 Format.binary32 env a.toBits).map F32.ofBits
 
 end F64
 

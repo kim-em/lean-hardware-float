@@ -71,8 +71,8 @@ structure Ex where
 def ex (name : String) (r : Except ParseError (X87.F80 × Flags)) (se m : Nat) (st : String) : Ex :=
   ⟨name, showRes r, want80 se m st⟩
 
-def exErr {w : Nat} (name : String) (r : Except ParseError (BitVec w × Flags)) (e : ParseError) : Ex :=
-  ⟨name, showRes r, reprStr e⟩
+def exErr {α : Type} (name : String) (r : Except ParseError α) (e : ParseError) : Ex :=
+  ⟨name, (match r with | .ok _ => "ok" | .error e => reprStr e), reprStr e⟩
 
 def examples : List Ex := [
   ex "1.0L rn" (X87.ofCLiteral? "1.0L") 0x3FFF 0x8000000000000000 "",

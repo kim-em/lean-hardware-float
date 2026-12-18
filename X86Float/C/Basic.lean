@@ -20,7 +20,9 @@ definitions without their `@[csimp]` hooks, so code compiled against it
 alone runs the specification.
 
 The operations a C semantics needs, defined on top of the x86 operations
-(`X86Float.F32`/`X86Float.F64`).  C `float` is binary32 and `double` is
+(`X86Float.F32`/`X86Float.F64`), on the value types: `C.Double.T` is
+`IEEEFloat.F64` and `C.Single.T` is `IEEEFloat.F32`.  The format-generic
+definitions (`C.fpclassify`, `C.toUIntAnnexF`, …) work on bit patterns.  C `float` is binary32 and `double` is
 binary64; evaluation is in the type (`FLT_EVAL_METHOD == 0`), in the default
 environment.
 
@@ -151,7 +153,8 @@ end Generic
 
 namespace Double
 
-abbrev T := BitVec 64
+/-- `double`: an x86 binary64 value. -/
+abbrev T := F64
 
 /-- `a + b` in the default environment. -/
 def add (a b : T) : T := F64.add a b
@@ -160,16 +163,16 @@ def mul (a b : T) : T := F64.mul a b
 def div (a b : T) : T := F64.div a b
 def sqrt (a : T) : T := F64.sqrt a
 def fma (x y z : T) : T := F64.fma x y z
-def neg (a : T) : T := F64.neg a
-def fabs (a : T) : T := F64.abs a
-def fmin (a b : T) : T := C.fmin (f := Format.binary64) a b
-def fmax (a b : T) : T := C.fmax (f := Format.binary64) a b
-def copysign (x y : T) : T := C.copysign (f := Format.binary64) x y
-def signbit (a : T) : Bool := C.signbit (f := Format.binary64) a
-def isnan (a : T) : Bool := C.isnan (f := Format.binary64) a
-def isinf (a : T) : Bool := C.isinf (f := Format.binary64) a
-def isfinite (a : T) : Bool := C.isfinite (f := Format.binary64) a
-def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary64) a
+def neg (a : T) : T := a.neg
+def fabs (a : T) : T := a.abs
+def fmin (a b : T) : T := F64.ofBits (C.fmin (f := Format.binary64) a.toBits b.toBits)
+def fmax (a b : T) : T := F64.ofBits (C.fmax (f := Format.binary64) a.toBits b.toBits)
+def copysign (x y : T) : T := F64.ofBits (C.copysign (f := Format.binary64) x.toBits y.toBits)
+def signbit (a : T) : Bool := C.signbit (f := Format.binary64) a.toBits
+def isnan (a : T) : Bool := C.isnan (f := Format.binary64) a.toBits
+def isinf (a : T) : Bool := C.isinf (f := Format.binary64) a.toBits
+def isfinite (a : T) : Bool := C.isfinite (f := Format.binary64) a.toBits
+def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary64) a.toBits
 
 /-- `==`, `!=`, `<`, `<=`, `>`, `>=` (IEEE predicates; `!=` is true for NaNs). -/
 def eq (a b : T) : Bool := F64.eq a b
@@ -180,13 +183,13 @@ def gt (a b : T) : Bool := F64.lt b a
 def ge (a b : T) : Bool := F64.le b a
 
 /-- `(float) d`. -/
-def toFloat (a : T) : BitVec 32 := F64.toF32 a
+def toFloat (a : T) : F32 := F64.toF32 a
 
 /-- Integer to `double`: `(double) n` for each integer type. -/
-def ofInt32 (n : BitVec 32) : T := F64.ofInt32 n
-def ofInt64 (n : BitVec 64) : T := F64.ofInt64 n
-def ofUInt32 (n : BitVec 32) : T := F64.ofUInt32 n
-def ofUInt64 (n : BitVec 64) : T := F64.ofUInt64 n
+def ofInt32 (n : Int32) : T := F64.ofInt32 n
+def ofInt64 (n : Int64) : T := F64.ofInt64 n
+def ofUInt32 (n : UInt32) : T := F64.ofUInt32 n
+def ofUInt64 (n : UInt64) : T := F64.ofUInt64 n
 /-- `(double) n` for `__int128` and `unsigned __int128`: correctly rounded
 to nearest even (`F64.ofInt128`, `F64.ofUInt128`).  Every 128-bit integer
 is below `DBL_MAX`, so both are finite (`Double.ofInt128_finite`,
@@ -206,50 +209,53 @@ def toUInt64? (a : T) : Option UInt64 := F64.toUInt64? a
 unspecified value.  This library's unspecified value is the x86 one: the
 integer indefinite value `0x80…0` for signed targets.  The result agrees with
 `toInt32?` whenever that is `some`. -/
-def toInt32AnnexF (a : T) : BitVec 32 × Flags := F64.cvtt32With a
-def toInt64AnnexF (a : T) : BitVec 64 × Flags := F64.cvtt64With a
+def toInt32AnnexF (a : T) : Int32 × Flags := F64.cvtt32With a
+def toInt64AnnexF (a : T) : Int64 × Flags := F64.cvtt64With a
 
 /-- Annex F (F.4) `(uint32_t) d`: invalid for NaN, infinity or an integral part
 outside `[0, 2^32 - 1]`, with the unspecified value `0xFFFFFFFF`
 (`C.toUIntAnnexF`).  The result agrees with `toUInt32?` whenever that is
 `some` (`toUInt32AnnexF_of_toUInt32?`).  No SSE instruction implements it; in
 particular the ordinary-C sequence `Consumer.f64ToU64With` is not one. -/
-def toUInt32AnnexF (a : T) : BitVec 32 × Flags := C.toUIntAnnexF (f := Format.binary64) 32 a
+def toUInt32AnnexF (a : T) : UInt32 × Flags :=
+  let r := C.toUIntAnnexF (f := Format.binary64) 32 a.toBits; (UInt32.ofBitVec r.1, r.2)
 /-- Annex F (F.4) `(uint64_t) d` (see `toUInt32AnnexF`). -/
-def toUInt64AnnexF (a : T) : BitVec 64 × Flags := C.toUIntAnnexF (f := Format.binary64) 64 a
+def toUInt64AnnexF (a : T) : UInt64 × Flags :=
+  let r := C.toUIntAnnexF (f := Format.binary64) 64 a.toBits; (UInt64.ofBitVec r.1, r.2)
 
 theorem toUInt32AnnexF_of_toUInt32? {a : T} {u : UInt32} (h : toUInt32? a = some u) :
-    toUInt32AnnexF a = (u.toBitVec, (toUInt32AnnexF a).2) ∧ (toUInt32AnnexF a).2.invalid = false := by
+    toUInt32AnnexF a = (u, (toUInt32AnnexF a).2) ∧ (toUInt32AnnexF a).2.invalid = false := by
   unfold toUInt32? F64.toUInt32? at h
-  cases ht : Spec.toInt? F64.fmt 0 (2 ^ 32 - 1) a with
+  cases ht : Spec.toInt? F64.fmt 0 (2 ^ 32 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
     obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F64.fmt) 32 ht
     refine ⟨Prod.ext ?_ rfl, h2⟩
-    rw [← h]; exact h1
+    show UInt32.ofBitVec _ = u
+    rw [h1, ← h]; rfl
 
 theorem toUInt64AnnexF_of_toUInt64? {a : T} {u : UInt64} (h : toUInt64? a = some u) :
-    toUInt64AnnexF a = (u.toBitVec, (toUInt64AnnexF a).2) ∧ (toUInt64AnnexF a).2.invalid = false := by
+    toUInt64AnnexF a = (u, (toUInt64AnnexF a).2) ∧ (toUInt64AnnexF a).2.invalid = false := by
   unfold toUInt64? F64.toUInt64? at h
-  cases ht : Spec.toInt? F64.fmt 0 (2 ^ 64 - 1) a with
+  cases ht : Spec.toInt? F64.fmt 0 (2 ^ 64 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
     obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F64.fmt) 64 ht
     refine ⟨Prod.ext ?_ rfl, h2⟩
-    rw [← h]; exact h1
+    show UInt64.ofBitVec _ = u
+    rw [h1, ← h]; rfl
 
-/-- Annex F unsigned conversions raise invalid exactly where `toUInt64?` is `none`. -/
 theorem toUInt64AnnexF_invalid (a : T) : (toUInt64AnnexF a).2.invalid = (toUInt64? a).isNone := by
-  have h := C.toUIntAnnexF_invalid (f := F64.fmt) 64 a
+  have h := C.toUIntAnnexF_invalid (f := F64.fmt) 64 a.toBits
   unfold toUInt64? F64.toUInt64?
-  revert h; cases Spec.toInt? F64.fmt 0 (2 ^ 64 - 1) a <;> exact id
+  revert h; cases Spec.toInt? F64.fmt 0 (2 ^ 64 - 1) a.toBits <;> exact id
 
 theorem toUInt32AnnexF_invalid (a : T) : (toUInt32AnnexF a).2.invalid = (toUInt32? a).isNone := by
-  have h := C.toUIntAnnexF_invalid (f := F64.fmt) 32 a
+  have h := C.toUIntAnnexF_invalid (f := F64.fmt) 32 a.toBits
   unfold toUInt32? F64.toUInt32?
-  revert h; cases Spec.toInt? F64.fmt 0 (2 ^ 32 - 1) a <;> exact id
+  revert h; cases Spec.toInt? F64.fmt 0 (2 ^ 32 - 1) a.toBits <;> exact id
 
 end Double
 
@@ -257,7 +263,8 @@ end Double
 
 namespace Single
 
-abbrev T := BitVec 32
+/-- `float`: an x86 binary32 value. -/
+abbrev T := F32
 
 def add (a b : T) : T := F32.add a b
 def sub (a b : T) : T := F32.sub a b
@@ -265,16 +272,16 @@ def mul (a b : T) : T := F32.mul a b
 def div (a b : T) : T := F32.div a b
 def sqrt (a : T) : T := F32.sqrt a
 def fma (x y z : T) : T := F32.fma x y z
-def neg (a : T) : T := F32.neg a
-def fabs (a : T) : T := F32.abs a
-def fmin (a b : T) : T := C.fmin (f := Format.binary32) a b
-def fmax (a b : T) : T := C.fmax (f := Format.binary32) a b
-def copysign (x y : T) : T := C.copysign (f := Format.binary32) x y
-def signbit (a : T) : Bool := C.signbit (f := Format.binary32) a
-def isnan (a : T) : Bool := C.isnan (f := Format.binary32) a
-def isinf (a : T) : Bool := C.isinf (f := Format.binary32) a
-def isfinite (a : T) : Bool := C.isfinite (f := Format.binary32) a
-def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary32) a
+def neg (a : T) : T := a.neg
+def fabs (a : T) : T := a.abs
+def fmin (a b : T) : T := F32.ofBits (C.fmin (f := Format.binary32) a.toBits b.toBits)
+def fmax (a b : T) : T := F32.ofBits (C.fmax (f := Format.binary32) a.toBits b.toBits)
+def copysign (x y : T) : T := F32.ofBits (C.copysign (f := Format.binary32) x.toBits y.toBits)
+def signbit (a : T) : Bool := C.signbit (f := Format.binary32) a.toBits
+def isnan (a : T) : Bool := C.isnan (f := Format.binary32) a.toBits
+def isinf (a : T) : Bool := C.isinf (f := Format.binary32) a.toBits
+def isfinite (a : T) : Bool := C.isfinite (f := Format.binary32) a.toBits
+def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary32) a.toBits
 
 def eq (a b : T) : Bool := F32.eq a b
 def ne (a b : T) : Bool := !F32.eq a b
@@ -284,12 +291,12 @@ def gt (a b : T) : Bool := F32.lt b a
 def ge (a b : T) : Bool := F32.le b a
 
 /-- `(double) f`: exact. -/
-def toDouble (a : T) : BitVec 64 := F32.toF64 a
+def toDouble (a : T) : F64 := F32.toF64 a
 
-def ofInt32 (n : BitVec 32) : T := F32.ofInt32 n
-def ofInt64 (n : BitVec 64) : T := F32.ofInt64 n
-def ofUInt32 (n : BitVec 32) : T := F32.ofUInt32 n
-def ofUInt64 (n : BitVec 64) : T := F32.ofUInt64 n
+def ofInt32 (n : Int32) : T := F32.ofInt32 n
+def ofInt64 (n : Int64) : T := F32.ofInt64 n
+def ofUInt32 (n : UInt32) : T := F32.ofUInt32 n
+def ofUInt64 (n : UInt64) : T := F32.ofUInt64 n
 /-- `(float) n` for `__int128`: correctly rounded to nearest even
 (`F32.ofInt128`).  Every signed 128-bit integer has magnitude at most
 `2^127 < FLT_MAX`, so the result is finite (`Single.ofInt128_finite`) and
@@ -324,45 +331,49 @@ def toInt64? (a : T) : Option Int64 := F32.toInt64? a
 def toUInt32? (a : T) : Option UInt32 := F32.toUInt32? a
 def toUInt64? (a : T) : Option UInt64 := F32.toUInt64? a
 
-def toInt32AnnexF (a : T) : BitVec 32 × Flags := F32.cvtt32With a
-def toInt64AnnexF (a : T) : BitVec 64 × Flags := F32.cvtt64With a
+def toInt32AnnexF (a : T) : Int32 × Flags := F32.cvtt32With a
+def toInt64AnnexF (a : T) : Int64 × Flags := F32.cvtt64With a
 
 /-- Annex F (F.4) `(uint32_t) f` (see `Double.toUInt32AnnexF`). -/
-def toUInt32AnnexF (a : T) : BitVec 32 × Flags := C.toUIntAnnexF (f := Format.binary32) 32 a
+def toUInt32AnnexF (a : T) : UInt32 × Flags :=
+  let r := C.toUIntAnnexF (f := Format.binary32) 32 a.toBits; (UInt32.ofBitVec r.1, r.2)
 /-- Annex F (F.4) `(uint64_t) f`.  The ordinary-C sequence `Consumer.f32ToU64With` is not one. -/
-def toUInt64AnnexF (a : T) : BitVec 64 × Flags := C.toUIntAnnexF (f := Format.binary32) 64 a
+def toUInt64AnnexF (a : T) : UInt64 × Flags :=
+  let r := C.toUIntAnnexF (f := Format.binary32) 64 a.toBits; (UInt64.ofBitVec r.1, r.2)
 
 theorem toUInt32AnnexF_of_toUInt32? {a : T} {u : UInt32} (h : toUInt32? a = some u) :
-    toUInt32AnnexF a = (u.toBitVec, (toUInt32AnnexF a).2) ∧ (toUInt32AnnexF a).2.invalid = false := by
+    toUInt32AnnexF a = (u, (toUInt32AnnexF a).2) ∧ (toUInt32AnnexF a).2.invalid = false := by
   unfold toUInt32? F32.toUInt32? at h
-  cases ht : Spec.toInt? F32.fmt 0 (2 ^ 32 - 1) a with
+  cases ht : Spec.toInt? F32.fmt 0 (2 ^ 32 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
     obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F32.fmt) 32 ht
     refine ⟨Prod.ext ?_ rfl, h2⟩
-    rw [← h]; exact h1
+    show UInt32.ofBitVec _ = u
+    rw [h1, ← h]; rfl
 
 theorem toUInt64AnnexF_of_toUInt64? {a : T} {u : UInt64} (h : toUInt64? a = some u) :
-    toUInt64AnnexF a = (u.toBitVec, (toUInt64AnnexF a).2) ∧ (toUInt64AnnexF a).2.invalid = false := by
+    toUInt64AnnexF a = (u, (toUInt64AnnexF a).2) ∧ (toUInt64AnnexF a).2.invalid = false := by
   unfold toUInt64? F32.toUInt64? at h
-  cases ht : Spec.toInt? F32.fmt 0 (2 ^ 64 - 1) a with
+  cases ht : Spec.toInt? F32.fmt 0 (2 ^ 64 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
     obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F32.fmt) 64 ht
     refine ⟨Prod.ext ?_ rfl, h2⟩
-    rw [← h]; exact h1
+    show UInt64.ofBitVec _ = u
+    rw [h1, ← h]; rfl
 
 theorem toUInt64AnnexF_invalid (a : T) : (toUInt64AnnexF a).2.invalid = (toUInt64? a).isNone := by
-  have h := C.toUIntAnnexF_invalid (f := F32.fmt) 64 a
+  have h := C.toUIntAnnexF_invalid (f := F32.fmt) 64 a.toBits
   unfold toUInt64? F32.toUInt64?
-  revert h; cases Spec.toInt? F32.fmt 0 (2 ^ 64 - 1) a <;> exact id
+  revert h; cases Spec.toInt? F32.fmt 0 (2 ^ 64 - 1) a.toBits <;> exact id
 
 theorem toUInt32AnnexF_invalid (a : T) : (toUInt32AnnexF a).2.invalid = (toUInt32? a).isNone := by
-  have h := C.toUIntAnnexF_invalid (f := F32.fmt) 32 a
+  have h := C.toUIntAnnexF_invalid (f := F32.fmt) 32 a.toBits
   unfold toUInt32? F32.toUInt32?
-  revert h; cases Spec.toInt? F32.fmt 0 (2 ^ 32 - 1) a <;> exact id
+  revert h; cases Spec.toInt? F32.fmt 0 (2 ^ 32 - 1) a.toBits <;> exact id
 
 end Single
 

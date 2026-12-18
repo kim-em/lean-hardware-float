@@ -48,7 +48,7 @@ Three relations are kept distinct throughout:
 
 ### Value types — `IEEEFloat/Types.lean`
 
-`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. No public operation takes them yet. The module is imported directly (`import IEEEFloat.Types`), not by the `IEEEFloat` umbrella or the architecture libraries, whose `BitVec` functions (`X86Float.F64.isNaN`, …) have the same names.
+`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. The x86 binary32 and binary64 API takes and returns them (below), and `X86Float` imports them; the `IEEEFloat` umbrella does not, since the AArch64 API is on `BitVec` and `F64.neg` would there name both the A64 function and the value-type one.
 
 | Lean | Rule |
 |---|---|
@@ -61,6 +61,18 @@ Three relations are kept distinct throughout:
 | `cls`, `isNaN`, `isSNaN`, `isQNaN`, `isInf`, `isZero`, `isFinite`, `isSubnormal`, `isNormal`, `sign`, `toRat?`, `neg`, `abs` | The architecture-neutral functions, in each type's namespace so that dot notation finds them: the `Bits` definitions (and `Spec.neg`, `Spec.abs`) on `toBits`, each with its equation `…_def` or `toBits_neg`/`toBits_abs`, by `rfl`. `isNormal x` is `x.cls == .normal`. Compiled code runs `F64.Fast.*` (`@[csimp]`, `…_eq_fast`): the `UInt64` kernels of `IEEEFloat.Fast` (`isNaNU`, `clsU`, `toRatU`, …) on the field, and `neg`/`abs` as an `xor`/`and` of the sign bit. `scripts/audit.sh` checks that a downstream caller reaches no generic decoder (`ValueTypesCsimpCheck.lean`). |
 
 There are no arithmetic or order instances (`Add`, `Mul`, `LT`, `LE`, `Ord`), since those are operations of an architecture.
+
+### The x86 binary32 and binary64 API — `X86Float/API.lean`, `X86Float/APIEnv.lean`
+
+The operations of x86 on `F32` and `F64` are in `X86Float.F32` and `X86Float.F64`. The architecture-neutral functions above are not repeated there: `x.isNaN` is `IEEEFloat.F64.isNaN x`. Each operation has up to three forms, named by suffix:
+
+| Form | Example | Meaning |
+|---|---|---|
+| `op` | `F64.add a b : F64` | The default environment (MXCSR `0x1F80`: round to nearest even, all exceptions masked), value only. |
+| `opWith` | `F64.addWith rm a b : F64 × Flags` | The operation in rounding mode `rm`, with the flags it raises. An operation that does not round takes no mode: `minWith`, `maxWith`, `cvtt32With`, `cvtt64With`, `F32.toF64With`. |
+| `opEnv` | `F64.addEnv env a b : Outcome F64` | The whole MXCSR `env` (§8): rounding control, FTZ, DAZ and the masks, with a fault for an unmasked exception. |
+
+Integer operands and results are core's `Int32`, `Int64`, `UInt32` and `UInt64` (`ofInt32`, `cvtt32 : F64 → Int32`, `toUInt64? : F64 → Option UInt64`, `cmpRflags : F64 → F64 → UInt64`); 128-bit integers are `BitVec 128` (`ofInt128`, `ofUInt128`). A comparison returns `Spec.Cmp` (`cmp`), `Spec.Cmp × Flags` (`ucomi`, `comi`) or `Bool` (`eq`, `lt`, `le`, `unordered`). The operand order is the instruction's: `F64.add a b` is `addsd` with `a` in the destination. Every operation is by definition the specification on `toBits` (`F64.addWith rm a b = F64.lift (Spec.add x86Policy binary64 rm a.toBits b.toBits)`, where `F64.lift (r, fl) = (F64.ofBits r, fl)`), so a proof unfolds it to `Spec`; compiled code runs the `@[csimp]` replacements of §22 and the fast implementation, which read the `UInt64` field. The `opEnv` forms on `BitVec` are `X86Float.EnvOps` (§8); `Outcome.map` carries their results to the value types. The C view (§15), the literal entry points (§9), the core bridge (§21) and the consumer sequences (§12) use the same types.
 
 ## 2. Rounding — `IEEEFloat/Spec/Round.lean`
 
@@ -419,7 +431,7 @@ in hex.
 ## 7. Register-level notes for instruction semantics
 
 - **The rest of the register.** This library's operations are functions
-  on the low lane only (`BitVec 32` / `BitVec 64`). What the instruction
+  on the low lane only (`F32` / `F64`). What the instruction
   does with the rest of the destination register is the **instruction
   semantics' responsibility**, and it differs between encodings (Intel SDM
   Vol. 2, the Operation sections of `ADDSD` and of
@@ -755,14 +767,14 @@ sign. For the printer's own string these are `numDigits 10 m` and
 `m · 10^e` (`sigDigits_toShortestDecimal`,
 `decimalMagnitude_toShortestDecimal`).
 
-| Theorem | Statement (finite `b`: `F64/F32.isFinite b`) |
+| Theorem | Statement (finite `b : F64` or `F32`: `b.isFinite`) |
 |---|---|
-| `F64.ofSignedLiteral?_toShortestDecimal` | `∃ fl, F64.ofSignedLiteral? (toShortestDecimal F64.fmt b) = .ok (b, fl)`, both zeros included. |
-| `F32.ofSignedLiteral?_toShortestDecimal` | The same for `F32.ofSignedLiteral? (toShortestDecimal F32.fmt b (suffix := true))`. |
-| `F64.ofSignedLiteral?_toHexString` | `∃ fl, F64.ofSignedLiteral? (toHexString F64.fmt b) = .ok (b, fl)`. |
-| `F32.ofSignedLiteral?_toHexString` | The same for `F32.ofSignedLiteral? (toHexString F32.fmt b (suffix := true))`. |
+| `F64.ofSignedLiteral?_toShortestDecimal` | `∃ fl, F64.ofSignedLiteral? (toShortestDecimal F64.fmt b.toBits) = .ok (b, fl)`, both zeros included. |
+| `F32.ofSignedLiteral?_toShortestDecimal` | The same for `F32.ofSignedLiteral? (toShortestDecimal F32.fmt b.toBits (suffix := true))`. |
+| `F64.ofSignedLiteral?_toHexString` | `∃ fl, F64.ofSignedLiteral? (toHexString F64.fmt b.toBits) = .ok (b, fl)`. |
+| `F32.ofSignedLiteral?_toHexString` | The same for `F32.ofSignedLiteral? (toHexString F32.fmt b.toBits (suffix := true))`. |
 | `F64/F32.sigDigits_toShortestDecimal_le` | If `ofSignedLiteral? s = .ok (b, fl)` and `s` is decimal (`(decimalLiteral? s).isSome`), then `sigDigits (output) ≤ sigDigits s`. |
-| `F64/F32.toShortestDecimal_closest` | If moreover `sigDigits s ≤ sigDigits (output)`, then `absDiff (decimalMagnitude output) x ≤ absDiff (decimalMagnitude s) x`, with `x = magnitude b`. If the distances are equal and the values differ, the output's magnitude is `c · 10^(⌊log₁₀ x⌋ − k + 1)` for an even `c`, where `k = sigDigits (output)`. |
+| `F64/F32.toShortestDecimal_closest` | If moreover `sigDigits s ≤ sigDigits (output)`, then `absDiff (decimalMagnitude output) x ≤ absDiff (decimalMagnitude s) x`, with `x = magnitude b.toBits`. If the distances are equal and the values differ, the output's magnitude is `c · 10^(⌊log₁₀ x⌋ − k + 1)` for an even `c`, where `k = sigDigits (output)`. |
 
 The format-generic forms are `signedLiteral_toShortestDecimal`,
 `signedLiteral_toHexString`, `sigDigits_toShortestDecimal_le` and
@@ -876,7 +888,7 @@ Lean as a composition of the specification's instructions, which keeps it
 close to the assembly. Each is proved equal to the specification of the
 operation it implements. The missing instructions (`andpd`, `orpd`,
 `xorpd`, `andnpd`, `cmpunordsd` and the `ps`/`ss` forms) are small
-definitions in `X86Float.Consumer` (`Consumer/Basic.lean`). The assembly is
+definitions in `X86Float.Consumer` (`Consumer/Basic.lean`), on the `UInt64` and `UInt32` words, so the compiled sequences never build a `BitVec`. The assembly is
 in `tests/hw/seq.S`, and `seqdiff` (§13) checks it against hardware.
 
 | Sequence (Lean) | Instructions | Proved |
@@ -886,7 +898,7 @@ in `tests/hw/seq.S`, and `seqdiff` (§13) checks it against hardware.
 | `f64ToU64With rm x`, `f32ToU64With rm x` (double/float → uint64, truncating) | `comisd x, 2^63`; if below or unordered, `cvttsd2si`; else `subsd 2^63`, `cvttsd2si`, flip bit 63 | `f64ToU64With_of_toUInt64?`: if `F64.toUInt64? x = some u`, the result is `u` and invalid is not raised. This covers every operand in `[0, 2^64)` after truncation, including `(−1, 0)`. The subtraction is exact in this range. `f64ToU64With_nan`: a NaN gives `0x8000000000000000` with invalid. For other out-of-range operands (negative ≤ −1, ≥ 2^64, ±∞) the result is the sequence's own value, with the flags shown in the `decide` examples: `−1.0` gives `0xFFFFFFFFFFFFFFFF` with **no** flag, and `2^64` or `+∞` gives `0` with invalid. Like C, the sequence does not detect negative operands. **Domain of validity:** the sequence implements the ordinary-C conversion (`toUInt64?`, undefined outside its domain) only. It is *not* an Annex F conversion (`C.Double.toUInt64AnnexF`, §15), which must raise invalid for every out-of-range operand, e.g. `−1.0`. |
 | `f32ToI32ViaF64 x`, `f32ToI64ViaF64 x` (float → int through double) | `cvtss2sd`, `cvttsd2si` | `f32ToI32ViaF64_eq`: the result bits are those of `cvttss2si` (`F32.cvtt32With`). The flags are those of `cvttss2si` plus **DE iff `x` is subnormal** (raised by `cvtss2sd`), and that is the only difference. A signalling NaN gives invalid on both paths, and the integer indefinite value on both. `f32ToI32ViaF64_denormal_example` shows the difference. **Contract: result-only equality** (`f32ToI32ViaF64_result_only`, `f32ToI64ViaF64_result_only`). The sequence may replace `cvttss2si` where only the integer is observed, or where the input is known not to be subnormal (`f32ToI32ViaF64_snd_of_not_subnormal`); it is not flag-equivalent when MXCSR is observable (`f32ToI32ViaF64_flags_ne`: every subnormal input adds DE). Where flags must be preserved, use `cvttss2si`. |
 | `fabsF64`, `fnegF64`, `fabsF32`, `fnegF32` | `andpd 0x7FF…F`, `xorpd 0x800…0` | equal to `F64.abs`/`F64.neg` (§5) and to `C.Double.fabs`/`C.Double.neg`, for every bit pattern including NaNs. No flags are raised. |
-| `fminF64`, `fmaxF64`, `fminF32`, `fmaxF32` (C `fmin`/`fmax`) | two `cmpunordsd` masks `ma`, `mb` and `m = ma \| mb`; quiet `a` with `andpd`/`orpd`; a mask select (`andpd`/`andnpd`/`orpd`) of the NaN result `x = mb ? a' : b`; `a0 = ~m & a`, `b0 = ~m & b` (`andnpd`: `+0` if either argument is a NaN, so **no NaN reaches `minsd`**); `minsd a0, b0` and `minsd b0, a0`, combined with `orpd` (`fmax`: `maxsd`, `andpd`); the result `m ? x : r` | `fminF64_eq` etc.: equal to `C.Double.fmin`/`fmax`, `C.Single.fmin`/`fmax` **exactly**, NaN payloads and signalling NaNs included. Proved generically as `fminSeq_eq`/`fmaxSeq_eq`. **Flags** (`fminSeqFlags_eq`, `fmaxSeqFlags_eq`): exactly invalid iff an argument is a signalling NaN (raised by `cmpunord`, a quiet predicate) and DE iff an argument is subnormal; so they meet the C contract `C.MinMaxFlagsOK` (`fminSeq_annexF`): two quiet NaNs raise nothing. (The previous form of this sequence passed a quiet NaN to `minsd`, which raises invalid for any NaN.) |
+| `fminF64`, `fmaxF64`, `fminF32`, `fmaxF32` (C `fmin`/`fmax`) | two `cmpunordsd` masks `ma`, `mb` and `m = ma \| mb`; quiet `a` with `andpd`/`orpd`; a mask select (`andpd`/`andnpd`/`orpd`) of the NaN result `x = mb ? a' : b`; `a0 = ~m & a`, `b0 = ~m & b` (`andnpd`: `+0` if either argument is a NaN, so **no NaN reaches `minsd`**); `minsd a0, b0` and `minsd b0, a0`, combined with `orpd` (`fmax`: `maxsd`, `andpd`); the result `m ? x : r` | `fminF64_eq` etc.: equal to `C.Double.fmin`/`fmax`, `C.Single.fmin`/`fmax` **exactly**, NaN payloads and signalling NaNs included. Proved generically as `fminSeq_eq`/`fmaxSeq_eq`. **Flags** (`fminSeqFlags_eq`, `fmaxSeqFlags_eq`): exactly invalid iff an argument is a signalling NaN (raised by `cmpunord`, a quiet predicate) and DE iff an argument is subnormal; so they meet the C contract `C.MinMaxFlagsOK` (`fminSeq_annexF`): two quiet NaNs raise nothing. |
 
 ## 13. Consumer sequences on hardware — `lake exe seqdiff`
 
@@ -916,9 +928,14 @@ rounding-control settings. It checks:
 The specification is generic in the format, so binary16 and bfloat16 need
 no rules of their own: §1–§5 apply at `Format.binary16 = ⟨5, 11⟩` and
 `Format.bfloat16 = ⟨8, 8⟩`. The namespaces `F16` and `BF16` expose them on
-`BitVec 16`, mirroring `F32`/`F64`: `addWith rm a b` returns the result and
+`BitVec 16`, with the names of `F32`/`F64`: `addWith rm a b` returns the result and
 the flags, and `add a b` is the nearest-even result. Every function is
-definitionally the `Spec` operation at that format.
+definitionally the `Spec` operation at that format. The conversions with
+binary32 and binary64 (`toF32With`, `ofF64With`, …) take and return the
+`BitVec 32` and `BitVec 64` bit patterns, not `IEEEFloat.F32`/`F64`.
+Under `open IEEEFloat X86Float` the names `F16` and `BF16` are ambiguous
+between these namespaces and the value types `IEEEFloat.F16`/`BF16`, so
+callers write `X86Float.F16.add`.
 
 | | binary16 (`F16`) | bfloat16 (`BF16`) |
 |---|---|---|
@@ -2076,13 +2093,13 @@ alone. The layers:
 * **`Float` and `Float32`** (`Core/LeanFloat.lean`, and per architecture). At
   x86's default MXCSR and at A64's default FPCR:
 
-  `(a + b).toBits.toBitVec = canon (X86Float.F64.add a.toBits.toBitVec b.toBits.toBitVec)`
+  `(a + b).toBits.toBitVec = canon (X86Float.F64.add ⟨a.toBits⟩ ⟨b.toBits⟩).toBits`
 
   (`X86Float.F64.float_add`; `AArch64Float.F64.float_add` for A64), and the
   same for `-`, `*`, `/`, `Float.sqrt`, `Float.fma` (A64 `madd`) and the
   `Float32` (`F32`) operations. On raw encodings, `F64.isNaN_add` and
   `F64.add_eq_float` state: `F64.add a b` is a NaN exactly when
-  `Float.ofBits a + Float.ofBits b` is, and otherwise has its bits. This is
+  `Float.ofBits a.bits + Float.ofBits b.bits` is, and otherwise has its bits. This is
   the form a `@[csimp]` lemma can use, with the NaN case left to integer code.
 
 * **Comparisons, classification, bits, sign operations** (`Core/Compare.lean`,
@@ -2130,8 +2147,8 @@ alone. The layers:
   (`AArch64Float.F64.float_toUInt32`, `cvtzu32_eq_float`,
   `F64.float_toInt32`). x86 returns the integer indefinite value out of
   range, by design, so there the theorems hold in range: `Float.toInt32 a` is
-  `i` when `F64.toInt32? a.toBits = some i`, and then its bits are
-  `cvtt32 a.toBits` (`X86Float.F64.float_toInt32`, `float_toInt32_toBitVec`,
+  `i` when `F64.toInt32? ⟨a.toBits⟩ = some i`, and then it is
+  `cvtt32 ⟨a.toBits⟩` (`X86Float.F64.float_toInt32`, `float_toInt32_eq_cvtt32`,
   `float_toUInt32`). From integers, core's `UInt32.toFloat` … `Int64.toFloat`
   are `Spec.ofInt` in round to nearest even under any policy without output
   flushing (`ofInt_eq`, `uint32_toFloat`, …), never a NaN, so equal to
@@ -2270,7 +2287,19 @@ million. `F64.isNaN` runs at 10.9 million and `Float.isNaN` at 9.1 million.
 The Graviton4 shows the same order. Core's conversions to integers saturate
 and give 0 for a NaN, where x86 returns the integer indefinite value.
 
-**The `BitVec 64` boundary (issue #54).** A `BitVec 64` is a `Nat` at run
+**Operands on x86.** The x86 entry points take `IEEEFloat.F64` and `F32`,
+whose field is a `UInt64` or `UInt32` and is held unboxed in compiled code.
+An entry point reads `a.bits`, casts it with `Float.ofBits`, and returns
+`⟨r.toBits⟩`, so no `Nat` is built and the sign of an operand or result
+costs nothing. On the EPYC 9R14, `.lake/build/bin/bench 400000
+nativens` pinned to one core (median of three runs) gives, in nanoseconds
+per call on positive and on negative operands: `F64.add` 5.4 and 5.4,
+`F64.mul` 5.7 and 5.7, `F64.fma` 9.8 and 9.5, `F64.ofInt64` 1.6 and 1.6,
+`F32.add` 5.4 and 5.4, `F64.cvtt64` 49 and 49, against a loop floor of
+1.2. The `…With` forms return `F64 × Flags`, whose `F64` is boxed in the
+pair: `F64.addWith .nearestEven` takes 88 and 83 ns.
+
+**The `BitVec 64` boundary on A64 (issue #54).** A `BitVec 64` is a `Nat` at run
 time. A pattern at or above `2 ^ 63`, which includes every negative double,
 is a big (GMP) `Nat` on the heap. Core compiles `UInt64.ofBitVec` to
 `lean_uint64_of_nat`, which reduces a big `Nat` modulo `2 ^ 64` through
@@ -2284,9 +2313,9 @@ The EPYC figures vary by about 1.5 ns from run to run under load.
 
 A negative result still has to become a big `Nat`. No Lean-level route
 builds one more cheaply than core's `UInt64.toNat`, which costs about 75 ns
-to allocate and free on the EPYC. So a binary64 call with a negative result
-costs about ten times as much as one with a positive result. Only an API
-on `UInt64` or `Float` values would avoid that. On a 64-bit host, binary32
+to allocate and free on the EPYC. So an A64 binary64 call with a negative result
+costs about ten times as much as one with a positive result; the x86 API on
+the value types avoids that. On a 64-bit host, binary32
 values are always small `Nat`s and have no such cost. On a 32-bit runtime
 the small-`Nat` limit is `2 ^ 31`, so a binary32 encoding with its sign bit
 set is boxed there too.
@@ -2300,11 +2329,6 @@ top of the old entry points:
 
 | Host | Call | positive operands | negative operands |
 |---|---|---|---|
-| EPYC 9R14 | x86 `F64.add` | 6.3, 7.9 | 196, 86 |
-| EPYC 9R14 | x86 `F64.mul` | 7.9, 7.6 | 119, 10 |
-| EPYC 9R14 | x86 `F64.fma` | 11.1, 11.7 | 222, 58 |
-| EPYC 9R14 | x86 `F64.ofUInt64` | 3.0, 3.0 | 58, 4.3 |
-| EPYC 9R14 | x86 `F32.add` | 6.8, 6.2 | 6.8, 6.2 |
 | Graviton4 | A64 `F64.add` | 4.3, 4.7 | 237, 116 |
 | Graviton4 | A64 `F64.mul` | 4.3, 5.0 | 122, 7.8 |
 | Graviton4 | A64 `F64.madd` | 5.8, 6.5 | 248, 73 |

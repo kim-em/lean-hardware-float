@@ -42,67 +42,69 @@ namespace X86FloatTest.ModuleUse
 
 /-! ## Definitions unfold -/
 
-example (a b : BitVec 64) : F64.add a b = (F64.addWith .nearestEven a b).1 := rfl
-example (a b : BitVec 64) : F64.addWith .nearestEven a b = Spec.add x86Policy Format.binary64 .nearestEven a b := by
+example (a b : F64) : F64.add a b = (F64.addWith .nearestEven a b).1 := rfl
+example (a b : F64) :
+    (F64.addWith .nearestEven a b).1.toBits =
+      (Spec.add x86Policy Format.binary64 .nearestEven a.toBits b.toBits).1 := by
   unfold F64.addWith; rfl
-example (a b : BitVec 32) : C.Single.add a b = F32.add a b := rfl
+example (a b : F32) : C.Single.add a b = F32.add a b := rfl
 example : Env.default.mode = .nearestEven := rfl
 
 /-! ## Kernel evaluation on concrete bit patterns -/
 
 -- 1 + 1 = 2
-example : F64.add 0x3FF0000000000000#64 0x3FF0000000000000#64 = 0x4000000000000000#64 := by
+example : F64.add ⟨0x3FF0000000000000⟩ ⟨0x3FF0000000000000⟩ = ⟨0x4000000000000000⟩ := by
   decide +kernel
 -- 1.5 * 1.5 = 2.25
-example : F64.mul 0x3FF8000000000000#64 0x3FF8000000000000#64 = 0x4002000000000000#64 := by
+example : F64.mul ⟨0x3FF8000000000000⟩ ⟨0x3FF8000000000000⟩ = ⟨0x4002000000000000⟩ := by
   decide +kernel
 -- 1 / 3 in binary32, rounded to nearest even
-example : F32.div 0x3F800000#32 0x40400000#32 = 0x3EAAAAAB#32 := by decide +kernel
+example : F32.div ⟨0x3F800000⟩ ⟨0x40400000⟩ = ⟨0x3EAAAAAB⟩ := by decide +kernel
 -- with its flags: precision only
-example : F32.divWith .nearestEven 0x3F800000#32 0x40400000#32 =
-    (0x3EAAAAAB#32, { precision := true }) := by decide +kernel
+example : F32.divWith .nearestEven ⟨0x3F800000⟩ ⟨0x40400000⟩ =
+    (⟨0x3EAAAAAB⟩, { precision := true }) := by decide +kernel
 -- sqrt 4 = 2
-example : F32.sqrt 0x40800000#32 = 0x40000000#32 := by decide +kernel
+example : F32.sqrt ⟨0x40800000⟩ = ⟨0x40000000⟩ := by decide +kernel
 -- fma 1 1 1 = 2
-example : F64.fma 0x3FF0000000000000#64 0x3FF0000000000000#64 0x3FF0000000000000#64 =
-    0x4000000000000000#64 := by decide +kernel
+example : F64.fma ⟨0x3FF0000000000000⟩ ⟨0x3FF0000000000000⟩ ⟨0x3FF0000000000000⟩ =
+    ⟨0x4000000000000000⟩ := by decide +kernel
 -- 0.1 + 0.2 = 0.30000000000000004
-example : F64.add 0x3FB999999999999A#64 0x3FC999999999999A#64 = 0x3FD3333333333334#64 := by
+example : F64.add ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩ = ⟨0x3FD3333333333334⟩ := by
   decide +kernel
 -- (int32_t) 3.5 = 3
-example : F64.cvtt32 0x400C000000000000#64 = 3#32 := by decide +kernel
+example : F64.cvtt32 ⟨0x400C000000000000⟩ = 3 := by decide +kernel
 -- the default NaN of an invalid operation: inf - inf
-example : F64.sub 0x7FF0000000000000#64 0x7FF0000000000000#64 = 0xFFF8000000000000#64 := by
+example : F64.sub ⟨0x7FF0000000000000⟩ ⟨0x7FF0000000000000⟩ = ⟨0xFFF8000000000000⟩ := by
   decide +kernel
 -- in the environment: the default environment, and with precision unmasked (MXCSR `0x0F80`) a
 -- fault
-example : F64.addEnv Env.default 0x3FF0000000000000#64 0x3FF0000000000000#64 =
-    .ok 0x4000000000000000#64 {} := by decide +kernel
-example : F32.divEnv (Env.ofMXCSR 0x0F80) 0x3F800000#32 0x40400000#32 =
+example : F64.addEnv Env.default ⟨0x3FF0000000000000⟩ ⟨0x3FF0000000000000⟩ =
+    .ok ⟨0x4000000000000000⟩ {} := by decide +kernel
+example : F32.divEnv (Env.ofMXCSR 0x0F80) ⟨0x3F800000⟩ ⟨0x40400000⟩ =
     .fault { precision := true } := by decide +kernel
 -- plain `decide` and `rfl` reduce classification and NaN results
-example : F64.isNaN 0x7FF8000000000000#64 = true := by decide
-example : F32.isInf 0xFF800000#32 = true := by decide
-example : F64.sub 0x7FF0000000000000#64 0x7FF0000000000000#64 = 0xFFF8000000000000#64 := by decide
-example : F64.sub 0x7FF0000000000000#64 0x7FF0000000000000#64 = 0xFFF8000000000000#64 := by rfl
+example : (⟨0x7FF8000000000000⟩ : F64).isNaN = true := by decide
+example : (⟨0xFF800000⟩ : F32).isInf = true := by decide
+example : F64.sub ⟨0x7FF0000000000000⟩ ⟨0x7FF0000000000000⟩ = ⟨0xFFF8000000000000⟩ := by decide
+example : F64.sub ⟨0x7FF0000000000000⟩ ⟨0x7FF0000000000000⟩ = ⟨0xFFF8000000000000⟩ := by rfl
 
 /-! ## Compiled evaluation -/
 
-#guard F64.add 0x3FF0000000000000#64 0x3FF0000000000000#64 == 0x4000000000000000#64
-#guard F32.sqrt 0x40800000#32 == 0x40000000#32
-#guard F64.addEnv Env.default 0x3FF0000000000000#64 0x3FF0000000000000#64 ==
-  .ok 0x4000000000000000#64 {}
+#guard F64.add ⟨0x3FF0000000000000⟩ ⟨0x3FF0000000000000⟩ == ⟨0x4000000000000000⟩
+#guard F32.sqrt ⟨0x40800000⟩ == ⟨0x40000000⟩
+#guard F64.addEnv Env.default ⟨0x3FF0000000000000⟩ ⟨0x3FF0000000000000⟩ ==
+  .ok ⟨0x4000000000000000⟩ {}
 
 /-! ## The helper lemmas -/
 
-example (a b : BitVec 64) : (F64.addEnv Env.default a b).result? = some (F64.add a b) := by
+example (a b : F64) : (F64.addEnv Env.default a b).result? = some (F64.add a b) := by
   simp [Outcome.result?]
-example (a b : BitVec 32) : (F32.mulEnv Env.default a b).result? = some (F32.mul a b) := by
+example (a b : F32) : (F32.mulEnv Env.default a b).result? = some (F32.mul a b) := by
   simp [Outcome.result?]
-example {d : BitVec 64} {n : Int32} (h : C.Double.toInt32? d = some n) :
-    F64.cvtt32 d = n.toBitVec := C.Double.cvtt32_of_toInt32? h
-example {d : BitVec 32} {n : Int64} (h : F32.toInt64? d = some n) :
-    F32.cvtt64 d = n.toBitVec := F32.cvtt64_of_toInt64? h
+example {d : F64} {n : Int32} (h : C.Double.toInt32? d = some n) :
+    F64.cvtt32 d = n := C.Double.cvtt32_of_toInt32? h
+example {d : F32} {n : Int64} (h : F32.toInt64? d = some n) :
+    F32.cvtt64 d = n := F32.cvtt64_of_toInt64? h
 
 /-! ## The argument lists of the x86 C lemmas -/
 

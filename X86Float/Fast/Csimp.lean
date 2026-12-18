@@ -24,38 +24,38 @@ default-rounding projections (`F64.add`, ...) are compiled in
 `X86Float/API.lean`, so each has its own hook here; likewise the C view
 (`X86Float/Fast/C.lean`) and the environment operations
 (`X86Float/Fast/Env.lean`).  `F32.defaultNaN` / `F64.defaultNaN` are
-constants and need none.
+constants and need none.  Classification, `sign`, `neg`, `abs` and `toRat?`
+are the value types' own, with their hooks in `IEEEFloat/Types.lean`.
 -/
 
 namespace X86Float
 
-
 namespace F64
 
 @[csimp] theorem addWith_eq_fast : @addWith = @Fast.F64.addWith := by
-  funext rm a b; rw [Fast.F64.addWith_eq_ref]; exact (IEEEFloat.Ref.add_eq_spec ..).symm
+  funext rm a b; rw [Fast.F64.addWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.add_eq_spec ..).symm
 @[csimp] theorem subWith_eq_fast : @subWith = @Fast.F64.subWith := by
-  funext rm a b; rw [Fast.F64.subWith_eq_ref]; exact (IEEEFloat.Ref.sub_eq_spec ..).symm
+  funext rm a b; rw [Fast.F64.subWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.sub_eq_spec ..).symm
 @[csimp] theorem mulWith_eq_fast : @mulWith = @Fast.F64.mulWith := by
-  funext rm a b; rw [Fast.F64.mulWith_eq_ref]; exact (IEEEFloat.Ref.mul_eq_spec ..).symm
+  funext rm a b; rw [Fast.F64.mulWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.mul_eq_spec ..).symm
 @[csimp] theorem divWith_eq_fast : @divWith = @Fast.F64.divWith := by
-  funext rm a b; rw [Fast.F64.divWith_eq_ref]; exact (SSE.ref_div_eq_spec ..).symm
+  funext rm a b; rw [Fast.F64.divWith_eq_ref]; exact congrArg _ (SSE.ref_div_eq_spec ..).symm
 @[csimp] theorem sqrtWith_eq_fast : @sqrtWith = @Fast.F64.sqrtWith := by
-  funext rm a; rw [Fast.F64.sqrtWith_eq_ref]; exact (SSE.ref_sqrt_eq_spec ..).symm
+  funext rm a; rw [Fast.F64.sqrtWith_eq_ref]; exact congrArg _ (SSE.ref_sqrt_eq_spec ..).symm
 @[csimp] theorem ofInt32With_eq_fast : @ofInt32With = @Fast.F64.ofInt32With := by
-  funext rm n; rw [Fast.F64.ofInt32With, Fast.F64.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F64.ofInt32With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofInt64With_eq_fast : @ofInt64With = @Fast.F64.ofInt64With := by
-  funext rm n; rw [Fast.F64.ofInt64With, Fast.F64.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F64.ofInt64With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofUInt32With_eq_fast : @ofUInt32With = @Fast.F64.ofUInt32With := by
-  funext rm n; rw [Fast.F64.ofUInt32With, Fast.F64.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F64.ofUInt32With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofUInt64With_eq_fast : @ofUInt64With = @Fast.F64.ofUInt64With := by
-  funext rm n; rw [Fast.F64.ofUInt64With, Fast.F64.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F64.ofUInt64With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofInt128With_eq_fast : @ofInt128With = @Fast.F64.ofInt128With := by
-  funext rm n; rw [Fast.F64.ofInt128With, Fast.F64.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F64.ofInt128With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofUInt128With_eq_fast : @ofUInt128With = @Fast.F64.ofUInt128With := by
-  funext rm n; rw [Fast.F64.ofUInt128With, Fast.F64.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F64.ofUInt128With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem toF32With_eq_fast : @toF32With = @Fast.F64.toF32With := by
-  funext rm a; rw [Fast.F64.toF32With_eq_ref]; exact (IEEEFloat.Ref.convert_eq_spec ..).symm
+  funext rm a; rw [Fast.F64.toF32With_eq_ref]; exact congrArg _ (IEEEFloat.Ref.convert_eq_spec ..).symm
 
 @[csimp] theorem cmp_eq_fast : @cmp = @Fast.F64.cmp := by
   funext a b; rw [Fast.F64.cmp_eq_spec]; rfl
@@ -78,18 +78,18 @@ namespace F64
   simp only [unordered, Fast.F64.unordered, Fast.F64.cmp_eq_spec]; rfl
 
 @[csimp] theorem cvtt32With_eq_fast : @cvtt32With = @Fast.F64.cvtt32With := by
-  funext a; rw [Fast.F64.cvtt32With_eq_spec]; rfl
+  funext a; exact (Fast.F64.cvtt32With_eq_spec a).symm
 @[csimp] theorem cvtt64With_eq_fast : @cvtt64With = @Fast.F64.cvtt64With := by
-  funext a; rw [Fast.F64.cvtt64With_eq_spec]; rfl
+  funext a; exact (Fast.F64.cvtt64With_eq_spec a).symm
 
 @[csimp] theorem fmaWith_eq_fast : @fmaWith = @Fast.F64.fmaWith := by
-  funext rm x y z; rw [Fast.F64.fmaWith_eq_ref]; exact (IEEEFloat.Ref.fma_eq_spec ..).symm
+  funext rm x y z; rw [Fast.F64.fmaWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.fma_eq_spec ..).symm
 @[csimp] theorem fmadd132With_eq_fast : @fmadd132With = @Fast.F64.fmadd132With := by
-  funext rm a b c; rw [Fast.F64.fmadd132With, Fast.F64.fmaWith_eq_ref]; exact (IEEEFloat.Ref.fma_eq_spec x86Policy Format.binary64 rm a c b).symm
+  funext rm a b c; rw [Fast.F64.fmadd132With, Fast.F64.fmaWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.fma_eq_spec ..).symm
 @[csimp] theorem fmadd213With_eq_fast : @fmadd213With = @Fast.F64.fmadd213With := by
-  funext rm a b c; rw [Fast.F64.fmadd213With, Fast.F64.fmaWith_eq_ref]; exact (IEEEFloat.Ref.fma_eq_spec x86Policy Format.binary64 rm b a c).symm
+  funext rm a b c; rw [Fast.F64.fmadd213With, Fast.F64.fmaWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.fma_eq_spec ..).symm
 @[csimp] theorem fmadd231With_eq_fast : @fmadd231With = @Fast.F64.fmadd231With := by
-  funext rm a b c; rw [Fast.F64.fmadd231With, Fast.F64.fmaWith_eq_ref]; exact (IEEEFloat.Ref.fma_eq_spec x86Policy Format.binary64 rm b c a).symm
+  funext rm a b c; rw [Fast.F64.fmadd231With, Fast.F64.fmaWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.fma_eq_spec ..).symm
 
 /-! The default-rounding projections, compiled in `X86Float/API.lean` where the hooks above are
 not visible. -/
@@ -137,28 +137,8 @@ not visible. -/
 @[csimp] theorem cmpRflags_eq_fast : @cmpRflags = @Fast.F64.cmpRflags := by
   funext a b; simp only [cmpRflags, Fast.F64.cmpRflags, cmp_eq_fast]
 
-/-! Sign operations, classification, float to integer and to `Rat`. -/
+/-! Float to integer. -/
 
-@[csimp] theorem neg_eq_fast : @neg = @Fast.F64.neg := by
-  funext a; exact (Fast.F64.neg_eq a).symm
-@[csimp] theorem abs_eq_fast : @abs = @Fast.F64.abs := by
-  funext a; exact (Fast.F64.abs_eq a).symm
-@[csimp] theorem cls_eq_fast : @cls = @Fast.F64.cls := by
-  funext a; exact (Fast.F64.cls_eq a).symm
-@[csimp] theorem isNaN_eq_fast : @isNaN = @Fast.F64.isNaN := by
-  funext a; exact (Fast.F64.isNaN_eq a).symm
-@[csimp] theorem isSNaN_eq_fast : @isSNaN = @Fast.F64.isSNaN := by
-  funext a; exact (Fast.F64.isSNaN_eq a).symm
-@[csimp] theorem isInf_eq_fast : @isInf = @Fast.F64.isInf := by
-  funext a; exact (Fast.F64.isInf_eq a).symm
-@[csimp] theorem isZero_eq_fast : @isZero = @Fast.F64.isZero := by
-  funext a; exact (Fast.F64.isZero_eq a).symm
-@[csimp] theorem isFinite_eq_fast : @isFinite = @Fast.F64.isFinite := by
-  funext a; exact (Fast.F64.isFinite_eq a).symm
-@[csimp] theorem isSubnormal_eq_fast : @isSubnormal = @Fast.F64.isSubnormal := by
-  funext a; exact (Fast.F64.isSubnormal_eq a).symm
-@[csimp] theorem toRat?_eq_fast : @toRat? = @Fast.F64.toRat? := by
-  funext a; exact (Fast.F64.toRat?_eq a).symm
 @[csimp] theorem toInt32?_eq_fast : @toInt32? = @Fast.F64.toInt32? := by
   funext a; exact (Fast.F64.toInt32?_eq a).symm
 @[csimp] theorem toInt64?_eq_fast : @toInt64? = @Fast.F64.toInt64? := by
@@ -173,29 +153,29 @@ end F64
 namespace F32
 
 @[csimp] theorem addWith_eq_fast : @addWith = @Fast.F32.addWith := by
-  funext rm a b; rw [Fast.F32.addWith_eq_ref]; exact (IEEEFloat.Ref.add_eq_spec ..).symm
+  funext rm a b; rw [Fast.F32.addWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.add_eq_spec ..).symm
 @[csimp] theorem subWith_eq_fast : @subWith = @Fast.F32.subWith := by
-  funext rm a b; rw [Fast.F32.subWith_eq_ref]; exact (IEEEFloat.Ref.sub_eq_spec ..).symm
+  funext rm a b; rw [Fast.F32.subWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.sub_eq_spec ..).symm
 @[csimp] theorem mulWith_eq_fast : @mulWith = @Fast.F32.mulWith := by
-  funext rm a b; rw [Fast.F32.mulWith_eq_ref]; exact (IEEEFloat.Ref.mul_eq_spec ..).symm
+  funext rm a b; rw [Fast.F32.mulWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.mul_eq_spec ..).symm
 @[csimp] theorem divWith_eq_fast : @divWith = @Fast.F32.divWith := by
-  funext rm a b; rw [Fast.F32.divWith_eq_ref]; exact (SSE.ref_div_eq_spec ..).symm
+  funext rm a b; rw [Fast.F32.divWith_eq_ref]; exact congrArg _ (SSE.ref_div_eq_spec ..).symm
 @[csimp] theorem sqrtWith_eq_fast : @sqrtWith = @Fast.F32.sqrtWith := by
-  funext rm a; rw [Fast.F32.sqrtWith_eq_ref]; exact (SSE.ref_sqrt_eq_spec ..).symm
+  funext rm a; rw [Fast.F32.sqrtWith_eq_ref]; exact congrArg _ (SSE.ref_sqrt_eq_spec ..).symm
 @[csimp] theorem ofInt32With_eq_fast : @ofInt32With = @Fast.F32.ofInt32With := by
-  funext rm n; rw [Fast.F32.ofInt32With, Fast.F32.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F32.ofInt32With, Fast.F32.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofInt64With_eq_fast : @ofInt64With = @Fast.F32.ofInt64With := by
-  funext rm n; rw [Fast.F32.ofInt64With, Fast.F32.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F32.ofInt64With, Fast.F32.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofUInt32With_eq_fast : @ofUInt32With = @Fast.F32.ofUInt32With := by
-  funext rm n; rw [Fast.F32.ofUInt32With, Fast.F32.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F32.ofUInt32With, Fast.F32.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofUInt64With_eq_fast : @ofUInt64With = @Fast.F32.ofUInt64With := by
-  funext rm n; rw [Fast.F32.ofUInt64With, Fast.F32.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F32.ofUInt64With, Fast.F32.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofInt128With_eq_fast : @ofInt128With = @Fast.F32.ofInt128With := by
-  funext rm n; rw [Fast.F32.ofInt128With, Fast.F32.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F32.ofInt128With, Fast.F32.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofUInt128With_eq_fast : @ofUInt128With = @Fast.F32.ofUInt128With := by
-  funext rm n; rw [Fast.F32.ofUInt128With, Fast.F32.ofIntWith_eq_ref]; exact (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext rm n; rw [Fast.F32.ofUInt128With, Fast.F32.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem toF64With_eq_fast : @toF64With = @Fast.F32.toF64With := by
-  funext a; rw [Fast.F32.toF64With_eq_ref]; exact (IEEEFloat.Ref.convert_eq_spec ..).symm
+  funext a; rw [Fast.F32.toF64With_eq_ref]; exact congrArg _ (IEEEFloat.Ref.convert_eq_spec ..).symm
 
 @[csimp] theorem cmp_eq_fast : @cmp = @Fast.F32.cmp := by
   funext a b; rw [Fast.F32.cmp_eq_spec]; rfl
@@ -218,18 +198,18 @@ namespace F32
   simp only [unordered, Fast.F32.unordered, Fast.F32.cmp_eq_spec]; rfl
 
 @[csimp] theorem cvtt32With_eq_fast : @cvtt32With = @Fast.F32.cvtt32With := by
-  funext a; rw [Fast.F32.cvtt32With_eq_spec]; rfl
+  funext a; exact (Fast.F32.cvtt32With_eq_spec a).symm
 @[csimp] theorem cvtt64With_eq_fast : @cvtt64With = @Fast.F32.cvtt64With := by
-  funext a; rw [Fast.F32.cvtt64With_eq_spec]; rfl
+  funext a; exact (Fast.F32.cvtt64With_eq_spec a).symm
 
 @[csimp] theorem fmaWith_eq_fast : @fmaWith = @Fast.F32.fmaWith := by
-  funext rm x y z; rw [Fast.F32.fmaWith_eq_ref]; exact (IEEEFloat.Ref.fma_eq_spec ..).symm
+  funext rm x y z; rw [Fast.F32.fmaWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.fma_eq_spec ..).symm
 @[csimp] theorem fmadd132With_eq_fast : @fmadd132With = @Fast.F32.fmadd132With := by
-  funext rm a b c; rw [Fast.F32.fmadd132With, Fast.F32.fmaWith_eq_ref]; exact (IEEEFloat.Ref.fma_eq_spec x86Policy Format.binary32 rm a c b).symm
+  funext rm a b c; rw [Fast.F32.fmadd132With, Fast.F32.fmaWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.fma_eq_spec ..).symm
 @[csimp] theorem fmadd213With_eq_fast : @fmadd213With = @Fast.F32.fmadd213With := by
-  funext rm a b c; rw [Fast.F32.fmadd213With, Fast.F32.fmaWith_eq_ref]; exact (IEEEFloat.Ref.fma_eq_spec x86Policy Format.binary32 rm b a c).symm
+  funext rm a b c; rw [Fast.F32.fmadd213With, Fast.F32.fmaWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.fma_eq_spec ..).symm
 @[csimp] theorem fmadd231With_eq_fast : @fmadd231With = @Fast.F32.fmadd231With := by
-  funext rm a b c; rw [Fast.F32.fmadd231With, Fast.F32.fmaWith_eq_ref]; exact (IEEEFloat.Ref.fma_eq_spec x86Policy Format.binary32 rm b c a).symm
+  funext rm a b c; rw [Fast.F32.fmadd231With, Fast.F32.fmaWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.fma_eq_spec ..).symm
 
 /-! The default-rounding projections, compiled in `X86Float/API.lean` where the hooks above are
 not visible. -/
@@ -277,28 +257,8 @@ not visible. -/
 @[csimp] theorem cmpRflags_eq_fast : @cmpRflags = @Fast.F32.cmpRflags := by
   funext a b; simp only [cmpRflags, Fast.F32.cmpRflags, cmp_eq_fast]
 
-/-! Sign operations, classification, float to integer and to `Rat`. -/
+/-! Float to integer. -/
 
-@[csimp] theorem neg_eq_fast : @neg = @Fast.F32.neg := by
-  funext a; exact (Fast.F32.neg_eq a).symm
-@[csimp] theorem abs_eq_fast : @abs = @Fast.F32.abs := by
-  funext a; exact (Fast.F32.abs_eq a).symm
-@[csimp] theorem cls_eq_fast : @cls = @Fast.F32.cls := by
-  funext a; exact (Fast.F32.cls_eq a).symm
-@[csimp] theorem isNaN_eq_fast : @isNaN = @Fast.F32.isNaN := by
-  funext a; exact (Fast.F32.isNaN_eq a).symm
-@[csimp] theorem isSNaN_eq_fast : @isSNaN = @Fast.F32.isSNaN := by
-  funext a; exact (Fast.F32.isSNaN_eq a).symm
-@[csimp] theorem isInf_eq_fast : @isInf = @Fast.F32.isInf := by
-  funext a; exact (Fast.F32.isInf_eq a).symm
-@[csimp] theorem isZero_eq_fast : @isZero = @Fast.F32.isZero := by
-  funext a; exact (Fast.F32.isZero_eq a).symm
-@[csimp] theorem isFinite_eq_fast : @isFinite = @Fast.F32.isFinite := by
-  funext a; exact (Fast.F32.isFinite_eq a).symm
-@[csimp] theorem isSubnormal_eq_fast : @isSubnormal = @Fast.F32.isSubnormal := by
-  funext a; exact (Fast.F32.isSubnormal_eq a).symm
-@[csimp] theorem toRat?_eq_fast : @toRat? = @Fast.F32.toRat? := by
-  funext a; exact (Fast.F32.toRat?_eq a).symm
 @[csimp] theorem toInt32?_eq_fast : @toInt32? = @Fast.F32.toInt32? := by
   funext a; exact (Fast.F32.toInt32?_eq a).symm
 @[csimp] theorem toInt64?_eq_fast : @toInt64? = @Fast.F32.toInt64? := by

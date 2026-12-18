@@ -50,14 +50,18 @@ def render (a : Option Int32) (b : Option Int64) (c : Option UInt32) (d : Option
     else (a, b, c, d)
   s!"{a.map (·.toInt)} {b.map (·.toInt)} {c.map (·.toNat)} {d.map (·.toNat)}"
 
-def x86F64 (a : BitVec 64) (ulp : Bool := false) : String :=
+def x86F64 (a' : BitVec 64) (ulp : Bool := false) : String :=
+  let a := IEEEFloat.F64.ofBits a'
   render (X86Float.F64.toInt32? a) (X86Float.F64.toInt64? a) (X86Float.F64.toUInt32? a) (X86Float.F64.toUInt64? a) ulp
-def x86F32 (a : BitVec 32) (ulp : Bool := false) : String :=
+def x86F32 (a' : BitVec 32) (ulp : Bool := false) : String :=
+  let a := IEEEFloat.F32.ofBits a'
   render (X86Float.F32.toInt32? a) (X86Float.F32.toInt64? a) (X86Float.F32.toUInt32? a) (X86Float.F32.toUInt64? a) ulp
-def x86CD (a : BitVec 64) (ulp : Bool := false) : String :=
+def x86CD (a' : BitVec 64) (ulp : Bool := false) : String :=
+  let a := IEEEFloat.F64.ofBits a'
   render (X86Float.C.Double.toInt32? a) (X86Float.C.Double.toInt64? a) (X86Float.C.Double.toUInt32? a)
     (X86Float.C.Double.toUInt64? a) ulp
-def x86CS (a : BitVec 32) (ulp : Bool := false) : String :=
+def x86CS (a' : BitVec 32) (ulp : Bool := false) : String :=
+  let a := IEEEFloat.F32.ofBits a'
   render (X86Float.C.Single.toInt32? a) (X86Float.C.Single.toInt64? a) (X86Float.C.Single.toUInt32? a)
     (X86Float.C.Single.toUInt64? a) ulp
 def a64CD (a : BitVec 64) (ulp : Bool := false) : String :=
@@ -96,8 +100,8 @@ def boundary (e fb : Nat) (ofInt : Int64 → UInt64) : List UInt64 := Id.run do
         out := out ++ [b - 1, b, b + 1]
   return out
 
-def ofInt64 (n : Int64) : UInt64 := (X86Float.F64.ofInt64 n.toBitVec).toNat.toUInt64
-def ofInt32F (n : Int64) : UInt64 := (X86Float.F32.ofInt64 n.toBitVec).toNat.toUInt64
+def ofInt64 (n : Int64) : UInt64 := (X86Float.F64.ofInt64 n).bits
+def ofInt32F (n : Int64) : UInt64 := (X86Float.F32.ofInt64 n).bits.toUInt64
 
 /-- Operands of binary64 and binary32. -/
 def operands64 : List UInt64 :=

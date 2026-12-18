@@ -33,10 +33,10 @@ def expected (op : String) (rm : RoundingMode) (x : BitVec 128) : String :=
   let show' {w : Nat} (r : BitVec w × Flags) : String :=
     s!"R {Nat.toDigits 16 r.1.toNat |> String.ofList} {Nat.toDigits 16 (IEEEFloat.Flags.toNat r.2 % 2 + IEEEFloat.Flags.toNat r.2 / 4 * 4) |> String.ofList}"
   match op with
-  | "u2s" => show' (X86Float.F32.ofUInt128With rm x)
-  | "s2s" => show' (X86Float.F32.ofInt128With rm x)
-  | "u2d" => show' (X86Float.F64.ofUInt128With rm x)
-  | _ => show' (X86Float.F64.ofInt128With rm x)
+  | "u2s" => let r := X86Float.F32.ofUInt128With rm x; show' (r.1.toBits, r.2)
+  | "s2s" => let r := X86Float.F32.ofInt128With rm x; show' (r.1.toBits, r.2)
+  | "u2d" => let r := X86Float.F64.ofUInt128With rm x; show' (r.1.toBits, r.2)
+  | _ => let r := X86Float.F64.ofInt128With rm x; show' (r.1.toBits, r.2)
 
 def main (args : List String) : IO UInt32 := do
   let rec parse (args : List String) (oracle : String) (n seed : Nat) :

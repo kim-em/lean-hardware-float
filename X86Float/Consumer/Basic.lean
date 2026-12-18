@@ -37,28 +37,30 @@ namespace Consumer
 /-! ## Instruction-level operations (low lane) -/
 
 /-- `andpd`: bitwise AND (low 64 bits). -/
-def andpd (a b : BitVec 64) : BitVec 64 := a &&& b
+def andpd (a b : UInt64) : UInt64 := a &&& b
 /-- `orpd`: bitwise OR (low 64 bits). -/
-def orpd (a b : BitVec 64) : BitVec 64 := a ||| b
+def orpd (a b : UInt64) : UInt64 := a ||| b
 /-- `xorpd`: bitwise XOR (low 64 bits). -/
-def xorpd (a b : BitVec 64) : BitVec 64 := a ^^^ b
+def xorpd (a b : UInt64) : UInt64 := a ^^^ b
 /-- `andnpd dst, src`: `~dst & src` (low 64 bits). -/
-def andnpd (a b : BitVec 64) : BitVec 64 := ~~~a &&& b
+def andnpd (a b : UInt64) : UInt64 := ~~~a &&& b
 /-- `andps`: bitwise AND (low 32 bits). -/
-def andps (a b : BitVec 32) : BitVec 32 := a &&& b
+def andps (a b : UInt32) : UInt32 := a &&& b
 /-- `orps`: bitwise OR (low 32 bits). -/
-def orps (a b : BitVec 32) : BitVec 32 := a ||| b
+def orps (a b : UInt32) : UInt32 := a ||| b
 /-- `xorps`: bitwise XOR (low 32 bits). -/
-def xorps (a b : BitVec 32) : BitVec 32 := a ^^^ b
+def xorps (a b : UInt32) : UInt32 := a ^^^ b
 /-- `andnps dst, src`: `~dst & src` (low 32 bits). -/
-def andnps (a b : BitVec 32) : BitVec 32 := ~~~a &&& b
+def andnps (a b : UInt32) : UInt32 := ~~~a &&& b
 
 /-- `cmpunordsd a, b` (`cmpsd` predicate 3): all ones if `a` or `b` is a NaN, else zero.
 Only the result is modelled (the instruction raises invalid for a signalling NaN and the
 denormal flag for a subnormal operand, but no sequence here reads flags it produces). -/
-def cmpunordsd (a b : BitVec 64) : BitVec 64 := if F64.unordered a b then BitVec.allOnes 64 else 0
+def cmpunordsd (a b : UInt64) : UInt64 :=
+  if F64.unordered ⟨a⟩ ⟨b⟩ then 0xFFFFFFFFFFFFFFFF else 0
 /-- `cmpunordss a, b`. -/
-def cmpunordss (a b : BitVec 32) : BitVec 32 := if F32.unordered a b then BitVec.allOnes 32 else 0
+def cmpunordss (a b : UInt32) : UInt32 :=
+  if F32.unordered ⟨a⟩ ⟨b⟩ then 0xFFFFFFFF else 0
 
 /-! ## Constants -/
 

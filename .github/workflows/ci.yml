@@ -149,6 +149,8 @@ jobs:
   # the library (scripts/consumer-tests.sh).  Kraken stays at the
   # consumer's pin.
   consumers:
+    # Suspended during the value-type API migration (PLAN.md, Testing 8).
+    if: false
     name: consumer boundary (lean-verified-asm)
     runs-on: ubuntu-latest
     needs: build

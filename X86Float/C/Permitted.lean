@@ -77,8 +77,8 @@ For each predicate:
   operands are related.
 * `Double`/`Single` give the format-specialised predicates (`BinPermitted`,
   `UnPermitted`, `FmaPermitted`, `ToFloatPermitted`, `ToDoublePermitted`) on
-  `C.Double.T`/`C.Single.T`. They are decidable, so `decide` and `if` work on
-  concrete values such as `0#64`. `x86_permitted` says the SSE instructions'
+  `C.Double.T`/`C.Single.T` (`F64`/`F32`), comparing bit patterns. They are
+  decidable, so `decide` and `if` work on concrete values such as `⟨0⟩`. `x86_permitted` says the SSE instructions'
   results are permitted; `copysign_permitted` and `annexF_permitted` say the
   same of `copysign` and of the Annex F conversions to integers.
 * The generic predicates are decidable too. For concrete values, write the
@@ -466,38 +466,52 @@ namespace Double
 
 /-- `BinOp.Permitted` on `double`. -/
 abbrev BinPermitted (op : BinOp) (a b r : T) : Prop :=
-  BinOp.Permitted (f := Format.binary64) op a b r
+  BinOp.Permitted (f := Format.binary64) op a.toBits b.toBits r.toBits
 /-- `UnOp.Permitted` on `double`. -/
-abbrev UnPermitted (op : UnOp) (a r : T) : Prop := UnOp.Permitted (f := Format.binary64) op a r
+abbrev UnPermitted (op : UnOp) (a r : T) : Prop :=
+  UnOp.Permitted (f := Format.binary64) op a.toBits r.toBits
 /-- `C.FmaPermitted` on `double`. -/
-abbrev FmaPermitted (x y z r : T) : Prop := C.FmaPermitted (f := Format.binary64) x y z r
+abbrev FmaPermitted (x y z r : T) : Prop :=
+  C.FmaPermitted (f := Format.binary64) x.toBits y.toBits z.toBits r.toBits
 /-- The results C permits for `(float)a`. -/
 abbrev ToFloatPermitted (a : T) (r : Single.T) : Prop :=
-  ConvertPermitted Format.binary64 Format.binary32 a r
+  ConvertPermitted Format.binary64 Format.binary32 a.toBits r.toBits
 
--- `T` is `BitVec n`, not syntactically `Bits f`, so the generic instances
--- are not found by unification at instance transparency; these apply them.
+-- `toBits` is a `BitVec n`, not syntactically a `Bits f`, so the generic
+-- instances are not found by unification at instance transparency; these
+-- apply them.
 instance (op : BinOp) (a b r : T) : Decidable (BinPermitted op a b r) :=
-  BinOp.decPermitted (f := Format.binary64) op a b r
+  BinOp.decPermitted (f := Format.binary64) op a.toBits b.toBits r.toBits
 instance (op : UnOp) (a r : T) : Decidable (UnPermitted op a r) :=
-  UnOp.decPermitted (f := Format.binary64) op a r
+  UnOp.decPermitted (f := Format.binary64) op a.toBits r.toBits
 instance (x y z r : T) : Decidable (FmaPermitted x y z r) :=
-  decFmaPermitted (f := Format.binary64) x y z r
-instance (a : T) (r : BitVec 32) : Decidable (ToFloatPermitted a r) :=
-  decConvertPermitted Format.binary64 Format.binary32 a r
+  decFmaPermitted (f := Format.binary64) x.toBits y.toBits z.toBits r.toBits
+instance (a : T) (r : Single.T) : Decidable (ToFloatPermitted a r) :=
+  decConvertPermitted Format.binary64 Format.binary32 a.toBits r.toBits
 
 /-- The C `double` view of `BinOp.eval`, agreeing with `C.Double.add` etc. -/
-theorem eval_add (a b : T) : BinOp.eval Format.binary64 .add a b = add a b := rfl
-theorem eval_sub (a b : T) : BinOp.eval Format.binary64 .sub a b = sub a b := rfl
-theorem eval_mul (a b : T) : BinOp.eval Format.binary64 .mul a b = mul a b := rfl
-theorem eval_div (a b : T) : BinOp.eval Format.binary64 .div a b = div a b := rfl
-theorem eval_fmin (a b : T) : BinOp.eval Format.binary64 .fmin a b = fmin a b := rfl
-theorem eval_fmax (a b : T) : BinOp.eval Format.binary64 .fmax a b = fmax a b := rfl
-theorem eval_sqrt (a : T) : UnOp.eval Format.binary64 .sqrt a = sqrt a := rfl
-theorem eval_neg (a : T) : UnOp.eval Format.binary64 .neg a = neg a := rfl
-theorem eval_fabs (a : T) : UnOp.eval Format.binary64 .fabs a = fabs a := rfl
-theorem eval_fma (x y z : T) : fmaEval Format.binary64 x y z = fma x y z := rfl
-theorem eval_toFloat (a : T) : convertEval Format.binary64 Format.binary32 a = toFloat a := rfl
+theorem eval_add (a b : T) :
+    BinOp.eval Format.binary64 .add a.toBits b.toBits = (add a b).toBits := rfl
+theorem eval_sub (a b : T) :
+    BinOp.eval Format.binary64 .sub a.toBits b.toBits = (sub a b).toBits := rfl
+theorem eval_mul (a b : T) :
+    BinOp.eval Format.binary64 .mul a.toBits b.toBits = (mul a b).toBits := rfl
+theorem eval_div (a b : T) :
+    BinOp.eval Format.binary64 .div a.toBits b.toBits = (div a b).toBits := rfl
+theorem eval_fmin (a b : T) :
+    BinOp.eval Format.binary64 .fmin a.toBits b.toBits = (fmin a b).toBits := rfl
+theorem eval_fmax (a b : T) :
+    BinOp.eval Format.binary64 .fmax a.toBits b.toBits = (fmax a b).toBits := rfl
+theorem eval_sqrt (a : T) :
+    UnOp.eval Format.binary64 .sqrt a.toBits = (sqrt a).toBits := rfl
+theorem eval_neg (a : T) :
+    UnOp.eval Format.binary64 .neg a.toBits = (neg a).toBits := rfl
+theorem eval_fabs (a : T) :
+    UnOp.eval Format.binary64 .fabs a.toBits = (fabs a).toBits := rfl
+theorem eval_fma (x y z : T) :
+    fmaEval Format.binary64 x.toBits y.toBits z.toBits = (fma x y z).toBits := rfl
+theorem eval_toFloat (a : T) :
+    convertEval Format.binary64 Format.binary32 a.toBits = (toFloat a).toBits := rfl
 
 /-- The SSE2 instructions' results (`addsd`, `subsd`, `mulsd`, `divsd`, `sqrtsd`,
 `vfmadd`, `cvtsd2ss`, and the `xorpd`/`andpd` sign-bit operations) are
@@ -506,30 +520,36 @@ theorem x86_permitted (a b c : T) :
     BinPermitted .add a b (F64.add a b) ∧ BinPermitted .sub a b (F64.sub a b) ∧
     BinPermitted .mul a b (F64.mul a b) ∧ BinPermitted .div a b (F64.div a b) ∧
     UnPermitted .sqrt a (F64.sqrt a) ∧ FmaPermitted a b c (F64.fma a b c) ∧
-    UnPermitted .neg a (F64.neg a) ∧ UnPermitted .fabs a (F64.abs a) ∧
+    UnPermitted .neg a a.neg ∧ UnPermitted .fabs a a.abs ∧
     ToFloatPermitted a (F64.toF32 a) :=
   have hf := Format.binary64_wf
-  ⟨BinOp.eval_permitted hf .add a b, BinOp.eval_permitted hf .sub a b,
-   BinOp.eval_permitted hf .mul a b, BinOp.eval_permitted hf .div a b,
-   UnOp.eval_permitted hf .sqrt a, fmaEval_permitted hf a b c,
-   UnOp.eval_permitted hf .neg a, UnOp.eval_permitted hf .fabs a,
-   convertEval_permitted Format.binary64 Format.binary32 Format.binary32_wf (by decide) a⟩
+  ⟨BinOp.eval_permitted hf .add a.toBits b.toBits, BinOp.eval_permitted hf .sub a.toBits b.toBits,
+   BinOp.eval_permitted hf .mul a.toBits b.toBits, BinOp.eval_permitted hf .div a.toBits b.toBits,
+   UnOp.eval_permitted hf .sqrt a.toBits, fmaEval_permitted hf a.toBits b.toBits c.toBits,
+   UnOp.eval_permitted hf .neg a.toBits, UnOp.eval_permitted hf .fabs a.toBits,
+   convertEval_permitted Format.binary64 Format.binary32 Format.binary32_wf (by decide) a.toBits⟩
 
 /-- `copysign` and the Annex F conversions to integers are permitted. -/
 theorem annexF_permitted (a b : T) :
-    CopysignPermitted (f := Format.binary64) a b (copysign a b) ∧
-    ToIntPermitted (f := Format.binary64) true 32 a (toInt32AnnexF a).1 (toInt32AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary64) true 64 a (toInt64AnnexF a).1 (toInt64AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary64) false 32 a (toUInt32AnnexF a).1 (toUInt32AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary64) false 64 a (toUInt64AnnexF a).1 (toUInt64AnnexF a).2 :=
-  ⟨C.copysign_permitted (f := Format.binary64) a b, C.toInt_permitted (f := Format.binary64) true 32 a,
-   C.toInt_permitted (f := Format.binary64) true 64 a, toUIntAnnexF_permitted (f := Format.binary64) 32 a,
-   toUIntAnnexF_permitted (f := Format.binary64) 64 a⟩
+    CopysignPermitted (f := Format.binary64) a.toBits b.toBits (copysign a b).toBits ∧
+    ToIntPermitted (f := Format.binary64)
+      true 32 a.toBits (toInt32AnnexF a).1.toBitVec (toInt32AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary64)
+      true 64 a.toBits (toInt64AnnexF a).1.toBitVec (toInt64AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary64)
+      false 32 a.toBits (toUInt32AnnexF a).1.toBitVec (toUInt32AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary64)
+      false 64 a.toBits (toUInt64AnnexF a).1.toBitVec (toUInt64AnnexF a).2 :=
+  ⟨C.copysign_permitted (f := Format.binary64) a.toBits b.toBits,
+   C.toInt_permitted (f := Format.binary64) true 32 a.toBits,
+   C.toInt_permitted (f := Format.binary64) true 64 a.toBits,
+   toUIntAnnexF_permitted (f := Format.binary64) 32 a.toBits,
+   toUIntAnnexF_permitted (f := Format.binary64) 64 a.toBits⟩
 
 /-- `0.0 / 0.0`: any quiet NaN is permitted, e.g. the negative default NaN
 x86 produces. -/
-theorem zero_div_zero_permitted (r : T) (hr : Bits.isQNaN (f := Format.binary64) r = true) :
-    BinPermitted .div 0#64 0#64 r :=
+theorem zero_div_zero_permitted (r : T) (hr : r.isQNaN = true) :
+    BinPermitted .div ⟨0⟩ ⟨0⟩ r :=
   ⟨fun h => absurd h (by decide), fun _ => hr⟩
 
 end Double
@@ -540,37 +560,51 @@ namespace Single
 
 /-- `BinOp.Permitted` on `float`. -/
 abbrev BinPermitted (op : BinOp) (a b r : T) : Prop :=
-  BinOp.Permitted (f := Format.binary32) op a b r
+  BinOp.Permitted (f := Format.binary32) op a.toBits b.toBits r.toBits
 /-- `UnOp.Permitted` on `float`. -/
-abbrev UnPermitted (op : UnOp) (a r : T) : Prop := UnOp.Permitted (f := Format.binary32) op a r
+abbrev UnPermitted (op : UnOp) (a r : T) : Prop :=
+  UnOp.Permitted (f := Format.binary32) op a.toBits r.toBits
 /-- `C.FmaPermitted` on `float`. -/
-abbrev FmaPermitted (x y z r : T) : Prop := C.FmaPermitted (f := Format.binary32) x y z r
+abbrev FmaPermitted (x y z r : T) : Prop :=
+  C.FmaPermitted (f := Format.binary32) x.toBits y.toBits z.toBits r.toBits
 /-- The results C permits for `(double)a`. -/
 abbrev ToDoublePermitted (a : T) (r : Double.T) : Prop :=
-  ConvertPermitted Format.binary32 Format.binary64 a r
+  ConvertPermitted Format.binary32 Format.binary64 a.toBits r.toBits
 
--- `T` is `BitVec n`, not syntactically `Bits f`, so the generic instances
--- are not found by unification at instance transparency; these apply them.
+-- `toBits` is a `BitVec n`, not syntactically a `Bits f`, so the generic
+-- instances are not found by unification at instance transparency; these
+-- apply them.
 instance (op : BinOp) (a b r : T) : Decidable (BinPermitted op a b r) :=
-  BinOp.decPermitted (f := Format.binary32) op a b r
+  BinOp.decPermitted (f := Format.binary32) op a.toBits b.toBits r.toBits
 instance (op : UnOp) (a r : T) : Decidable (UnPermitted op a r) :=
-  UnOp.decPermitted (f := Format.binary32) op a r
+  UnOp.decPermitted (f := Format.binary32) op a.toBits r.toBits
 instance (x y z r : T) : Decidable (FmaPermitted x y z r) :=
-  decFmaPermitted (f := Format.binary32) x y z r
-instance (a : T) (r : BitVec 64) : Decidable (ToDoublePermitted a r) :=
-  decConvertPermitted Format.binary32 Format.binary64 a r
+  decFmaPermitted (f := Format.binary32) x.toBits y.toBits z.toBits r.toBits
+instance (a : T) (r : Double.T) : Decidable (ToDoublePermitted a r) :=
+  decConvertPermitted Format.binary32 Format.binary64 a.toBits r.toBits
 
-theorem eval_add (a b : T) : BinOp.eval Format.binary32 .add a b = add a b := rfl
-theorem eval_sub (a b : T) : BinOp.eval Format.binary32 .sub a b = sub a b := rfl
-theorem eval_mul (a b : T) : BinOp.eval Format.binary32 .mul a b = mul a b := rfl
-theorem eval_div (a b : T) : BinOp.eval Format.binary32 .div a b = div a b := rfl
-theorem eval_fmin (a b : T) : BinOp.eval Format.binary32 .fmin a b = fmin a b := rfl
-theorem eval_fmax (a b : T) : BinOp.eval Format.binary32 .fmax a b = fmax a b := rfl
-theorem eval_sqrt (a : T) : UnOp.eval Format.binary32 .sqrt a = sqrt a := rfl
-theorem eval_neg (a : T) : UnOp.eval Format.binary32 .neg a = neg a := rfl
-theorem eval_fabs (a : T) : UnOp.eval Format.binary32 .fabs a = fabs a := rfl
-theorem eval_fma (x y z : T) : fmaEval Format.binary32 x y z = fma x y z := rfl
-theorem eval_toDouble (a : T) : convertEval Format.binary32 Format.binary64 a = toDouble a := rfl
+theorem eval_add (a b : T) :
+    BinOp.eval Format.binary32 .add a.toBits b.toBits = (add a b).toBits := rfl
+theorem eval_sub (a b : T) :
+    BinOp.eval Format.binary32 .sub a.toBits b.toBits = (sub a b).toBits := rfl
+theorem eval_mul (a b : T) :
+    BinOp.eval Format.binary32 .mul a.toBits b.toBits = (mul a b).toBits := rfl
+theorem eval_div (a b : T) :
+    BinOp.eval Format.binary32 .div a.toBits b.toBits = (div a b).toBits := rfl
+theorem eval_fmin (a b : T) :
+    BinOp.eval Format.binary32 .fmin a.toBits b.toBits = (fmin a b).toBits := rfl
+theorem eval_fmax (a b : T) :
+    BinOp.eval Format.binary32 .fmax a.toBits b.toBits = (fmax a b).toBits := rfl
+theorem eval_sqrt (a : T) :
+    UnOp.eval Format.binary32 .sqrt a.toBits = (sqrt a).toBits := rfl
+theorem eval_neg (a : T) :
+    UnOp.eval Format.binary32 .neg a.toBits = (neg a).toBits := rfl
+theorem eval_fabs (a : T) :
+    UnOp.eval Format.binary32 .fabs a.toBits = (fabs a).toBits := rfl
+theorem eval_fma (x y z : T) :
+    fmaEval Format.binary32 x.toBits y.toBits z.toBits = (fma x y z).toBits := rfl
+theorem eval_toDouble (a : T) :
+    convertEval Format.binary32 Format.binary64 a.toBits = (toDouble a).toBits := rfl
 
 /-- The SSE instructions' results (`addss`, …, `vfmadd`, `cvtss2sd`, and the
 sign-bit operations) are permitted. -/
@@ -578,28 +612,34 @@ theorem x86_permitted (a b c : T) :
     BinPermitted .add a b (F32.add a b) ∧ BinPermitted .sub a b (F32.sub a b) ∧
     BinPermitted .mul a b (F32.mul a b) ∧ BinPermitted .div a b (F32.div a b) ∧
     UnPermitted .sqrt a (F32.sqrt a) ∧ FmaPermitted a b c (F32.fma a b c) ∧
-    UnPermitted .neg a (F32.neg a) ∧ UnPermitted .fabs a (F32.abs a) ∧
+    UnPermitted .neg a a.neg ∧ UnPermitted .fabs a a.abs ∧
     ToDoublePermitted a (F32.toF64 a) :=
   have hf := Format.binary32_wf
-  ⟨BinOp.eval_permitted hf .add a b, BinOp.eval_permitted hf .sub a b,
-   BinOp.eval_permitted hf .mul a b, BinOp.eval_permitted hf .div a b,
-   UnOp.eval_permitted hf .sqrt a, fmaEval_permitted hf a b c,
-   UnOp.eval_permitted hf .neg a, UnOp.eval_permitted hf .fabs a,
-   convertEval_permitted Format.binary32 Format.binary64 Format.binary64_wf (by decide) a⟩
+  ⟨BinOp.eval_permitted hf .add a.toBits b.toBits, BinOp.eval_permitted hf .sub a.toBits b.toBits,
+   BinOp.eval_permitted hf .mul a.toBits b.toBits, BinOp.eval_permitted hf .div a.toBits b.toBits,
+   UnOp.eval_permitted hf .sqrt a.toBits, fmaEval_permitted hf a.toBits b.toBits c.toBits,
+   UnOp.eval_permitted hf .neg a.toBits, UnOp.eval_permitted hf .fabs a.toBits,
+   convertEval_permitted Format.binary32 Format.binary64 Format.binary64_wf (by decide) a.toBits⟩
 
 /-- `copysign` and the Annex F conversions to integers are permitted. -/
 theorem annexF_permitted (a b : T) :
-    CopysignPermitted (f := Format.binary32) a b (copysign a b) ∧
-    ToIntPermitted (f := Format.binary32) true 32 a (toInt32AnnexF a).1 (toInt32AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary32) true 64 a (toInt64AnnexF a).1 (toInt64AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary32) false 32 a (toUInt32AnnexF a).1 (toUInt32AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary32) false 64 a (toUInt64AnnexF a).1 (toUInt64AnnexF a).2 :=
-  ⟨C.copysign_permitted (f := Format.binary32) a b, C.toInt_permitted (f := Format.binary32) true 32 a,
-   C.toInt_permitted (f := Format.binary32) true 64 a, toUIntAnnexF_permitted (f := Format.binary32) 32 a,
-   toUIntAnnexF_permitted (f := Format.binary32) 64 a⟩
+    CopysignPermitted (f := Format.binary32) a.toBits b.toBits (copysign a b).toBits ∧
+    ToIntPermitted (f := Format.binary32)
+      true 32 a.toBits (toInt32AnnexF a).1.toBitVec (toInt32AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary32)
+      true 64 a.toBits (toInt64AnnexF a).1.toBitVec (toInt64AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary32)
+      false 32 a.toBits (toUInt32AnnexF a).1.toBitVec (toUInt32AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary32)
+      false 64 a.toBits (toUInt64AnnexF a).1.toBitVec (toUInt64AnnexF a).2 :=
+  ⟨C.copysign_permitted (f := Format.binary32) a.toBits b.toBits,
+   C.toInt_permitted (f := Format.binary32) true 32 a.toBits,
+   C.toInt_permitted (f := Format.binary32) true 64 a.toBits,
+   toUIntAnnexF_permitted (f := Format.binary32) 32 a.toBits,
+   toUIntAnnexF_permitted (f := Format.binary32) 64 a.toBits⟩
 
-theorem zero_div_zero_permitted (r : T) (hr : Bits.isQNaN (f := Format.binary32) r = true) :
-    BinPermitted .div 0#32 0#32 r :=
+theorem zero_div_zero_permitted (r : T) (hr : r.isQNaN = true) :
+    BinPermitted .div ⟨0⟩ ⟨0⟩ r :=
   ⟨fun h => absurd h (by decide), fun _ => hr⟩
 
 end Single
@@ -608,58 +648,58 @@ end Single
 
 -- `0.0 / 0.0` permits the negative default NaN x86 produces, and any other
 -- quiet NaN, but not a signalling NaN.
-example : Double.BinPermitted .div 0#64 0#64 0xFFF8000000000000#64 := by decide
-example : Double.BinPermitted .div 0#64 0#64 0x7FF8000000000001#64 := by decide
-example : ¬ Double.BinPermitted .div 0#64 0#64 0x7FF0000000000001#64 := by decide
-example : ¬ Double.BinPermitted .div 0#64 0#64 0#64 := by decide
-example : Single.BinPermitted .div 0#32 0#32 0xFFC00000#32 := by decide
-example : ¬ Single.BinPermitted .div 0#32 0#32 0x7F800001#32 := by decide
+example : Double.BinPermitted .div ⟨0⟩ ⟨0⟩ ⟨0xFFF8000000000000⟩ := by decide
+example : Double.BinPermitted .div ⟨0⟩ ⟨0⟩ ⟨0x7FF8000000000001⟩ := by decide
+example : ¬ Double.BinPermitted .div ⟨0⟩ ⟨0⟩ ⟨0x7FF0000000000001⟩ := by decide
+example : ¬ Double.BinPermitted .div ⟨0⟩ ⟨0⟩ ⟨0⟩ := by decide
+example : Single.BinPermitted .div ⟨0⟩ ⟨0⟩ ⟨0xFFC00000⟩ := by decide
+example : ¬ Single.BinPermitted .div ⟨0⟩ ⟨0⟩ ⟨0x7F800001⟩ := by decide
 
 -- A non-NaN result is forced: `1.0 + 1.0` permits only `2.0`. (Rounding does
 -- not reduce in the elaborator's `decide`, so these use `decide +kernel`.)
-example : Double.BinPermitted .add 0x3FF0000000000000#64 0x3FF0000000000000#64
-    0x4000000000000000#64 := by decide +kernel
-example : ¬ Double.BinPermitted .add 0x3FF0000000000000#64 0x3FF0000000000000#64
-    0x3FF0000000000000#64 := by decide +kernel
+example : Double.BinPermitted .add ⟨0x3FF0000000000000⟩ ⟨0x3FF0000000000000⟩
+    ⟨0x4000000000000000⟩ := by decide +kernel
+example : ¬ Double.BinPermitted .add ⟨0x3FF0000000000000⟩ ⟨0x3FF0000000000000⟩
+    ⟨0x3FF0000000000000⟩ := by decide +kernel
 
 -- `fmin`/`fmax` of `−0` and `+0`, in either order, permit either zero, and
 -- nothing else.
-example : Double.BinPermitted .fmin 0x8000000000000000#64 0#64 0#64 := by decide
-example : Double.BinPermitted .fmin 0x8000000000000000#64 0#64 0x8000000000000000#64 := by decide
-example : Double.BinPermitted .fmin 0#64 0x8000000000000000#64 0#64 := by decide
-example : Double.BinPermitted .fmax 0#64 0x8000000000000000#64 0x8000000000000000#64 := by decide
-example : ¬ Double.BinPermitted .fmin 0#64 0x8000000000000000#64 0x7FF8000000000000#64 := by
+example : Double.BinPermitted .fmin ⟨0x8000000000000000⟩ ⟨0⟩ ⟨0⟩ := by decide
+example : Double.BinPermitted .fmin ⟨0x8000000000000000⟩ ⟨0⟩ ⟨0x8000000000000000⟩ := by decide
+example : Double.BinPermitted .fmin ⟨0⟩ ⟨0x8000000000000000⟩ ⟨0⟩ := by decide
+example : Double.BinPermitted .fmax ⟨0⟩ ⟨0x8000000000000000⟩ ⟨0x8000000000000000⟩ := by decide
+example : ¬ Double.BinPermitted .fmin ⟨0⟩ ⟨0x8000000000000000⟩ ⟨0x7FF8000000000000⟩ := by
   decide
-example : Single.BinPermitted .fmax 0x80000000#32 0#32 0x80000000#32 := by decide
+example : Single.BinPermitted .fmax ⟨0x80000000⟩ ⟨0⟩ ⟨0x80000000⟩ := by decide
 -- With exactly one (quiet) NaN operand, the result is exactly the other operand.
-example : Double.BinPermitted .fmin 0x7FF8000000000001#64 0x8000000000000000#64
-    0x8000000000000000#64 := by decide
-example : ¬ Double.BinPermitted .fmin 0x7FF8000000000001#64 0x8000000000000000#64
-    0#64 := by decide
+example : Double.BinPermitted .fmin ⟨0x7FF8000000000001⟩ ⟨0x8000000000000000⟩
+    ⟨0x8000000000000000⟩ := by decide
+example : ¬ Double.BinPermitted .fmin ⟨0x7FF8000000000001⟩ ⟨0x8000000000000000⟩
+    ⟨0⟩ := by decide
 -- A signalling NaN operand permits any result (C11 F.2.1).
-example : Double.BinPermitted .fmin 0x7FF0000000000001#64 0x8000000000000000#64
-    0#64 := by decide
-example : Double.BinPermitted .add 0#64 0x7FF0000000000001#64 0x7FF0000000000001#64 := by decide
+example : Double.BinPermitted .fmin ⟨0x7FF0000000000001⟩ ⟨0x8000000000000000⟩
+    ⟨0⟩ := by decide
+example : Double.BinPermitted .add ⟨0⟩ ⟨0x7FF0000000000001⟩ ⟨0x7FF0000000000001⟩ := by decide
 
 -- `-x` is exact: the negation of `+qNaN` is `−qNaN`, and no other NaN.
-example : Double.UnPermitted .neg 0x7FF8000000000000#64 0xFFF8000000000000#64 := by decide
-example : ¬ Double.UnPermitted .neg 0x7FF8000000000000#64 0x7FF8000000000000#64 := by decide
-example : Single.UnPermitted .fabs 0xFFC00001#32 0x7FC00001#32 := by decide
-example : ¬ Single.UnPermitted .fabs 0xFFC00001#32 0x7FC00000#32 := by decide
+example : Double.UnPermitted .neg ⟨0x7FF8000000000000⟩ ⟨0xFFF8000000000000⟩ := by decide
+example : ¬ Double.UnPermitted .neg ⟨0x7FF8000000000000⟩ ⟨0x7FF8000000000000⟩ := by decide
+example : Single.UnPermitted .fabs ⟨0xFFC00001⟩ ⟨0x7FC00001⟩ := by decide
+example : ¬ Single.UnPermitted .fabs ⟨0xFFC00001⟩ ⟨0x7FC00000⟩ := by decide
 -- ... signalling NaNs included (IEEE 754-2019 §5.5.1: `negate` and `abs` are
 -- quiet bit operations): the sign flips and the NaN stays signalling.
-example : Double.UnPermitted .neg 0x7FF0000000000001#64 0xFFF0000000000001#64 := by decide
-example : ¬ Double.UnPermitted .neg 0x7FF0000000000001#64 0#64 := by decide
-example : ¬ Double.UnPermitted .neg 0x7FF0000000000001#64 0xFFF8000000000001#64 := by decide
-example : Single.UnPermitted .fabs 0xFF800001#32 0x7F800001#32 := by decide
+example : Double.UnPermitted .neg ⟨0x7FF0000000000001⟩ ⟨0xFFF0000000000001⟩ := by decide
+example : ¬ Double.UnPermitted .neg ⟨0x7FF0000000000001⟩ ⟨0⟩ := by decide
+example : ¬ Double.UnPermitted .neg ⟨0x7FF0000000000001⟩ ⟨0xFFF8000000000001⟩ := by decide
+example : Single.UnPermitted .fabs ⟨0xFF800001⟩ ⟨0x7F800001⟩ := by decide
 
 -- Conversions: `(float)` of a quiet NaN permits any quiet NaN, not a
 -- signalling one; `(float)` of a signalling NaN permits anything.
-example : Double.ToFloatPermitted 0x7FF8000000000001#64 0x7FC00000#32 := by decide
-example : Double.ToFloatPermitted 0x7FF8000000000001#64 0xFFC00001#32 := by decide
-example : ¬ Double.ToFloatPermitted 0x7FF8000000000001#64 0x7F800001#32 := by decide
-example : Double.ToFloatPermitted 0x7FF0000000000001#64 0x7F800001#32 := by decide
-example : Single.ToDoublePermitted 0x3F800000#32 0x3FF0000000000000#64 := by decide +kernel
+example : Double.ToFloatPermitted ⟨0x7FF8000000000001⟩ ⟨0x7FC00000⟩ := by decide
+example : Double.ToFloatPermitted ⟨0x7FF8000000000001⟩ ⟨0xFFC00001⟩ := by decide
+example : ¬ Double.ToFloatPermitted ⟨0x7FF8000000000001⟩ ⟨0x7F800001⟩ := by decide
+example : Double.ToFloatPermitted ⟨0x7FF0000000000001⟩ ⟨0x7F800001⟩ := by decide
+example : Single.ToDoublePermitted ⟨0x3F800000⟩ ⟨0x3FF0000000000000⟩ := by decide +kernel
 
 -- The generic predicates on concrete values. `Bits f` is `BitVec f.width`, and
 -- `f.width` does not reduce to a numeral during instance search, so a literal
@@ -696,20 +736,20 @@ are rejected. -/
 
 -- `minsd 1.0, qNaN` returns the NaN (its second operand); C `fmin(1.0, qNaN)`
 -- is `1.0`, so the raw `minsd` result is not permitted, while `C.fmin` is.
-example : (F64.minWith 0x3FF0000000000000#64 0x7FF8000000000000#64).1 = 0x7FF8000000000000#64 := by
+example : (F64.minWith ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩).1 = ⟨0x7FF8000000000000⟩ := by
   decide
-example : ¬ Double.BinPermitted .fmin 0x3FF0000000000000#64 0x7FF8000000000000#64
-    (F64.minWith 0x3FF0000000000000#64 0x7FF8000000000000#64).1 := by decide
-example : ¬ Double.BinPermitted .fmax 0x3FF0000000000000#64 0x7FF8000000000000#64
-    (F64.maxWith 0x3FF0000000000000#64 0x7FF8000000000000#64).1 := by decide
-example : Double.BinPermitted .fmin 0x3FF0000000000000#64 0x7FF8000000000000#64
-    (Double.fmin 0x3FF0000000000000#64 0x7FF8000000000000#64) := by decide
+example : ¬ Double.BinPermitted .fmin ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩
+    (F64.minWith ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩).1 := by decide
+example : ¬ Double.BinPermitted .fmax ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩
+    (F64.maxWith ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩).1 := by decide
+example : Double.BinPermitted .fmin ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩
+    (Double.fmin ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩) := by decide
 -- An evaluation of `-x` that does not flip the sign is not permitted, on a
 -- number or on a quiet NaN.
 example : ¬ ∀ a : Double.T, Double.UnPermitted .neg a a := fun h =>
-  absurd (h 0x3FF0000000000000#64) (by decide)
+  absurd (h ⟨0x3FF0000000000000⟩) (by decide)
 example : ¬ ∀ a : Double.T, Double.UnPermitted .neg a a := fun h =>
-  absurd (h 0x7FF8000000000000#64) (by decide)
+  absurd (h ⟨0x7FF8000000000000⟩) (by decide)
 -- `copysign` is exact on NaNs, signalling ones too.
 example : CopysignPermitted (0x7FF0000000000001 : Bits Format.binary64) 0xBFF0000000000000
     0xFFF0000000000001 := by decide
@@ -741,7 +781,7 @@ example : ¬ ToIntPermitted false 32 (0xBFF0000000000000 : Bits Format.binary64)
     0xFFFFFFFF#32 {} := by decide +kernel
 
 -- `if` works on these predicates.
-example : (if Double.BinPermitted .div 0#64 0#64 0xFFF8000000000000#64 then 1 else 0) = 1 := by
+example : (if Double.BinPermitted .div ⟨0⟩ ⟨0⟩ ⟨0xFFF8000000000000⟩ then 1 else 0) = 1 := by
   decide
 
 end C

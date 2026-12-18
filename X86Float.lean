@@ -5,6 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat
+public import IEEEFloat.Types
 
 -- The SSE/SSE2/FMA3 specification and its policy
 public import X86Float.Policy
@@ -106,8 +107,13 @@ Scalar SSE/SSE2 and FMA3 floating point under the MXCSR, and the x87
   masked (`X86Float/Policy.lean`); the operations are `IEEEFloat.Spec.*`
   at that policy, and the x86-only ones (`min`, `max`, the FMA3 forms,
   `rflags`, `cvttLo`/`cvttHi`) are in `X86Float.SSE`;
-* `X86Float.F16`/`BF16`/`F32`/`F64`: the API on `BitVec 16/32/64`
-  (`F64.add`, `F64.addWith rm`, conversions, comparisons, classification);
+* `X86Float.F32`/`F64`: the binary32 and binary64 API on the value types
+  `IEEEFloat.F32`/`F64` (`IEEEFloat/Types.lean`, imported here): `F64.add`,
+  `F64.addWith rm`, conversions and comparisons, with classification,
+  `neg` and `abs` the value types' own; `X86Float.F16`/`BF16`: binary16 and
+  bfloat16 on `BitVec 16`.  Under `open IEEEFloat X86Float`, `F16` and
+  `BF16` name both `IEEEFloat.F16` and `X86Float.F16` (likewise `BF16`), so
+  write `X86Float.F16.add`;
 * `X86Float.Env`, `F64.addEnv` and so on: the MXCSR (rounding control,
   FTZ, DAZ, masks, sticky flags) and faults for unmasked exceptions
   (`X86Float/APIEnv.lean`, `X86Float/Theory/Env.lean`);

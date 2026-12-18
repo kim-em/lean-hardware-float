@@ -127,7 +127,7 @@ lake env lean --run tests/lean/X86FloatTest/AuditCsimpCheck.lean || status=1
 # reaches an entry point; downstream calls reach the entry points; calls under
 # a narrow import of the integer hooks run the fast implementation; and the
 # check reports the leaks of its negative fixtures
-lake build IEEEFloat.Types X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheckFixture \
+lake build X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheckFixture \
   X86FloatTest.NativeBoundaryFixture X86FloatTest.NativeNarrowX86 X86FloatTest.NativeNarrowA64 \
   X86FloatTest.DegenGuard X86FloatTest.DegenGuardFixture X86FloatTest.LiteralRouteFixture >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean || status=1

@@ -112,7 +112,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
   if args == ["fixture"] then return ← fixture
-  let env ← importModules #[{ module := `IEEEFloat }, { module := `IEEEFloat.Types },
+  let env ← importModules #[{ module := `IEEEFloat },
     { module := `X86Float }, { module := `AArch64Float }, { module := `X86FloatTest.NativeUse },
     { module := `X86FloatTest.NativeNarrowX86 }, { module := `X86FloatTest.NativeNarrowA64 }]
     {} (loadExts := true) (level := .private)

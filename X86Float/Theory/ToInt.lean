@@ -101,57 +101,57 @@ end SSE
 /-! ## Concrete instances (binary64/binary32 to int32/int64) -/
 
 /-- `cvttsd2si r32` of `-2^31`: `INT_MIN`, no flags. -/
-theorem F64.cvtt32With_intMin : F64.cvtt32With 0xC1E0000000000000#64 = (0x80000000#32, {}) := by
+theorem F64.cvtt32With_intMin : F64.cvtt32With (F64.ofBits 0xC1E0000000000000#64) = (Int32.minValue, {}) := by
   decide +kernel
 
 /-- `cvttsd2si r32` of `-2^31 - 0.5`: truncates to `INT_MIN`, only precision. -/
 theorem F64.cvtt32With_intMin_sub_half :
-    F64.cvtt32With 0xC1E0000000100000#64 = (0x80000000#32, { precision := true }) := by
+    F64.cvtt32With (F64.ofBits 0xC1E0000000100000#64) = (Int32.minValue, { precision := true }) := by
   decide +kernel
 
 /-- `cvttsd2si r32` of `-2^31 - 1`: out of range, the indefinite value with
 invalid. -/
 theorem F64.cvtt32With_intMin_sub_one :
-    F64.cvtt32With 0xC1E0000000200000#64 = (0x80000000#32, { invalid := true }) := by
+    F64.cvtt32With (F64.ofBits 0xC1E0000000200000#64) = (Int32.minValue, { invalid := true }) := by
   decide +kernel
 
 /-- `cvttsd2si r32` of the default NaN: the indefinite value with invalid. -/
 theorem F64.cvtt32With_nan :
-    F64.cvtt32With 0xFFF8000000000000#64 = (0x80000000#32, { invalid := true }) := by
+    F64.cvtt32With (F64.ofBits 0xFFF8000000000000#64) = (Int32.minValue, { invalid := true }) := by
   decide +kernel
 
 /-- `cvttsd2si r32` of `2^31`: out of range. -/
 theorem F64.cvtt32With_two_pow_31 :
-    F64.cvtt32With 0x41E0000000000000#64 = (0x80000000#32, { invalid := true }) := by
+    F64.cvtt32With (F64.ofBits 0x41E0000000000000#64) = (Int32.minValue, { invalid := true }) := by
   decide +kernel
 
 /-- `cvttsd2si r64` of `-2^63`: `INT64_MIN`, no flags. -/
 theorem F64.cvtt64With_intMin :
-    F64.cvtt64With 0xC3E0000000000000#64 = (0x8000000000000000#64, {}) := by
+    F64.cvtt64With (F64.ofBits 0xC3E0000000000000#64) = (Int64.minValue, {}) := by
   decide +kernel
 
 /-- `cvttsd2si r64` of `2^63`: out of range. -/
 theorem F64.cvtt64With_two_pow_63 :
-    F64.cvtt64With 0x43E0000000000000#64 = (0x8000000000000000#64, { invalid := true }) := by
+    F64.cvtt64With (F64.ofBits 0x43E0000000000000#64) = (Int64.minValue, { invalid := true }) := by
   decide +kernel
 
 /-- `cvttss2si r32` of `-2^31`: `INT_MIN`, no flags. -/
-theorem F32.cvtt32With_intMin : F32.cvtt32With 0xCF000000#32 = (0x80000000#32, {}) := by
+theorem F32.cvtt32With_intMin : F32.cvtt32With (F32.ofBits 0xCF000000#32) = (Int32.minValue, {}) := by
   decide +kernel
 
 /-- `cvttss2si r32` of `2^31`: out of range. -/
 theorem F32.cvtt32With_two_pow_31 :
-    F32.cvtt32With 0x4F000000#32 = (0x80000000#32, { invalid := true }) := by
+    F32.cvtt32With (F32.ofBits 0x4F000000#32) = (Int32.minValue, { invalid := true }) := by
   decide +kernel
 
 /-- `cvttss2si r64` of `-2^63`: `INT64_MIN`, no flags. -/
 theorem F32.cvtt64With_intMin :
-    F32.cvtt64With 0xDF000000#32 = (0x8000000000000000#64, {}) := by
+    F32.cvtt64With (F32.ofBits 0xDF000000#32) = (Int64.minValue, {}) := by
   decide +kernel
 
 /-- `cvttss2si r64` of `2^63`: out of range. -/
 theorem F32.cvtt64With_two_pow_63 :
-    F32.cvtt64With 0x5F000000#32 = (0x8000000000000000#64, { invalid := true }) := by
+    F32.cvtt64With (F32.ofBits 0x5F000000#32) = (Int64.minValue, { invalid := true }) := by
   decide +kernel
 
 end X86Float

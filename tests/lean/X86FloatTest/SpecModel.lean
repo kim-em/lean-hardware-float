@@ -37,6 +37,13 @@ def outBV {w : Nat} (r : BitVec w × Flags) : Expect :=
 def outCmp (r : Spec.Cmp × Flags) : Expect :=
   { result := some (X86Float.SSE.rflags r.1).toUInt64, flags := some (IEEEFloat.Flags.toNat r.2).toUInt8 }
 
+def v32 (x : UInt64) : F32 := ⟨x.toUInt32⟩
+def v64 (x : UInt64) : F64 := ⟨x⟩
+def fU32 (r : F32) : UInt64 := r.bits.toUInt64
+def fU64 (r : F64) : UInt64 := r.bits
+def w32 (r : F32 × Flags) : BitVec 32 × Flags := (r.1.toBits, r.2)
+def w64 (r : F64 × Flags) : BitVec 64 × Flags := (r.1.toBits, r.2)
+
 def int32Of (x : UInt64) : Int := (BitVec.ofNat 32 x.toNat).toInt
 def int64Of (x : UInt64) : Int := (BitVec.ofNat 64 x.toNat).toInt
 
@@ -92,17 +99,17 @@ def apiFmadd (form : Nat) (f : Format) (rm : RoundingMode) (a b c : Bits f) : Bi
   let out {w : Nat} (r : BitVec w × Flags) (plain : BitVec w) : Bits f × Flags :=
     (BitVec.ofNat _ (if near then plain else r.1).toNat, r.2)
   if f = B32 then
-    let (a, b, c) := (BitVec.ofNat 32 a.toNat, BitVec.ofNat 32 b.toNat, BitVec.ofNat 32 c.toNat)
+    let (a, b, c) := (v32 a.toNat.toUInt64, v32 b.toNat.toUInt64, v32 c.toNat.toUInt64)
     match form with
-    | 132 => out (F32.fmadd132With rm a b c) (F32.fmadd132 a b c)
-    | 213 => out (F32.fmadd213With rm a b c) (F32.fmadd213 a b c)
-    | _ => out (F32.fmadd231With rm a b c) (F32.fmadd231 a b c)
+    | 132 => out (w32 (F32.fmadd132With rm a b c)) (F32.fmadd132 a b c).toBits
+    | 213 => out (w32 (F32.fmadd213With rm a b c)) (F32.fmadd213 a b c).toBits
+    | _ => out (w32 (F32.fmadd231With rm a b c)) (F32.fmadd231 a b c).toBits
   else if f = B64 then
-    let (a, b, c) := (BitVec.ofNat 64 a.toNat, BitVec.ofNat 64 b.toNat, BitVec.ofNat 64 c.toNat)
+    let (a, b, c) := (v64 a.toNat.toUInt64, v64 b.toNat.toUInt64, v64 c.toNat.toUInt64)
     match form with
-    | 132 => out (F64.fmadd132With rm a b c) (F64.fmadd132 a b c)
-    | 213 => out (F64.fmadd213With rm a b c) (F64.fmadd213 a b c)
-    | _ => out (F64.fmadd231With rm a b c) (F64.fmadd231 a b c)
+    | 132 => out (w64 (F64.fmadd132With rm a b c)) (F64.fmadd132 a b c).toBits
+    | 213 => out (w64 (F64.fmadd213With rm a b c)) (F64.fmadd213 a b c).toBits
+    | _ => out (w64 (F64.fmadd231With rm a b c)) (F64.fmadd231 a b c).toBits
   else
     match form with
     | 132 => SSE.fmadd132 f rm a b c
@@ -136,17 +143,17 @@ otherwise. -/
 def fastFmadd (form : Nat) (f : Format) (rm : RoundingMode) (a b c : Bits f) : Bits f × Flags :=
   let out {w : Nat} (r : BitVec w × Flags) : Bits f × Flags := (BitVec.ofNat _ r.1.toNat, r.2)
   if f = B32 then
-    let (a, b, c) := (BitVec.ofNat 32 a.toNat, BitVec.ofNat 32 b.toNat, BitVec.ofNat 32 c.toNat)
+    let (a, b, c) := (v32 a.toNat.toUInt64, v32 b.toNat.toUInt64, v32 c.toNat.toUInt64)
     match form with
-    | 132 => out (Fast.F32.fmadd132With rm a b c)
-    | 213 => out (Fast.F32.fmadd213With rm a b c)
-    | _ => out (Fast.F32.fmadd231With rm a b c)
+    | 132 => out (w32 (Fast.F32.fmadd132With rm a b c))
+    | 213 => out (w32 (Fast.F32.fmadd213With rm a b c))
+    | _ => out (w32 (Fast.F32.fmadd231With rm a b c))
   else if f = B64 then
-    let (a, b, c) := (BitVec.ofNat 64 a.toNat, BitVec.ofNat 64 b.toNat, BitVec.ofNat 64 c.toNat)
+    let (a, b, c) := (v64 a.toNat.toUInt64, v64 b.toNat.toUInt64, v64 c.toNat.toUInt64)
     match form with
-    | 132 => out (Fast.F64.fmadd132With rm a b c)
-    | 213 => out (Fast.F64.fmadd213With rm a b c)
-    | _ => out (Fast.F64.fmadd231With rm a b c)
+    | 132 => out (w64 (Fast.F64.fmadd132With rm a b c))
+    | 213 => out (w64 (Fast.F64.fmadd213With rm a b c))
+    | _ => out (w64 (Fast.F64.fmadd231With rm a b c))
   else
     match form with
     | 132 => SSE.fmadd132 f rm a b c
@@ -193,7 +200,11 @@ def fastImpl : Impl where
   ofInt f rm n := match fastConsts? f with
     | some C => toB (Fast.ofIntU f C rm n) | none => Ref.ofInt x86Policy f rm n
   cvtt f w a := match fastConsts? f with
-    | some C => if 1 ≤ w then Fast.cvttU C w (toU a) else Ref.toInt x86Policy f .towardZero true w a
+    | some C =>
+      if 1 ≤ w ∧ w ≤ 64 then
+        let r := Fast.cvttW C w (toU a)
+        (BitVec.ofNat w r.1.toNat, r.2)
+      else Ref.toInt x86Policy f .towardZero true w a
     | none => Ref.toInt x86Policy f .towardZero true w a
 
 /-- The model of `I`. -/
@@ -304,12 +315,12 @@ def envModel : Model := fun op c => do
     | "cvttss2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvtt B32 env 64 (b32 a)))
     | "cvttsd2si32" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvtt B64 env 32 (b64 a)))
     | "cvttsd2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvtt B64 env 64 (b64 a)))
-    | "vfmadd132ss" => some (outEnv bvU pa (F32.fmadd132Env env (b32 a) (b32 b) (b32 cc)))
-    | "vfmadd213ss" => some (outEnv bvU pa (F32.fmadd213Env env (b32 a) (b32 b) (b32 cc)))
-    | "vfmadd231ss" => some (outEnv bvU pa (F32.fmadd231Env env (b32 a) (b32 b) (b32 cc)))
-    | "vfmadd132sd" => some (outEnv bvU pa (F64.fmadd132Env env (b64 a) (b64 b) (b64 cc)))
-    | "vfmadd213sd" => some (outEnv bvU pa (F64.fmadd213Env env (b64 a) (b64 b) (b64 cc)))
-    | "vfmadd231sd" => some (outEnv bvU pa (F64.fmadd231Env env (b64 a) (b64 b) (b64 cc)))
+    | "vfmadd132ss" => some (outEnv fU32 pa (F32.fmadd132Env env (v32 a) (v32 b) (v32 cc)))
+    | "vfmadd213ss" => some (outEnv fU32 pa (F32.fmadd213Env env (v32 a) (v32 b) (v32 cc)))
+    | "vfmadd231ss" => some (outEnv fU32 pa (F32.fmadd231Env env (v32 a) (v32 b) (v32 cc)))
+    | "vfmadd132sd" => some (outEnv fU64 pa (F64.fmadd132Env env (v64 a) (v64 b) (v64 cc)))
+    | "vfmadd213sd" => some (outEnv fU64 pa (F64.fmadd213Env env (v64 a) (v64 b) (v64 cc)))
+    | "vfmadd231sd" => some (outEnv fU64 pa (F64.fmadd231Env env (v64 a) (v64 b) (v64 cc)))
     | _ => none
   return e
 
@@ -325,40 +336,40 @@ def apiEnvModel : Model := fun op c => do
   let pb := some b
   let pf := some rflagsPreload
   let e : Expect ← match op.name with
-    | "addss" => some (outEnv bvU pa (F32.addEnv env (b32 a) (b32 b)))
-    | "addsd" => some (outEnv bvU pa (F64.addEnv env (b64 a) (b64 b)))
-    | "subss" => some (outEnv bvU pa (F32.subEnv env (b32 a) (b32 b)))
-    | "subsd" => some (outEnv bvU pa (F64.subEnv env (b64 a) (b64 b)))
-    | "mulss" => some (outEnv bvU pa (F32.mulEnv env (b32 a) (b32 b)))
-    | "mulsd" => some (outEnv bvU pa (F64.mulEnv env (b64 a) (b64 b)))
-    | "divss" => some (outEnv bvU pa (F32.divEnv env (b32 a) (b32 b)))
-    | "divsd" => some (outEnv bvU pa (F64.divEnv env (b64 a) (b64 b)))
-    | "sqrtss" => some (outEnv bvU pb (F32.sqrtEnv env (b32 a)))
-    | "sqrtsd" => some (outEnv bvU pb (F64.sqrtEnv env (b64 a)))
-    | "minss" => some (outEnv bvU pa (F32.minEnv env (b32 a) (b32 b)))
-    | "minsd" => some (outEnv bvU pa (F64.minEnv env (b64 a) (b64 b)))
-    | "maxss" => some (outEnv bvU pa (F32.maxEnv env (b32 a) (b32 b)))
-    | "maxsd" => some (outEnv bvU pa (F64.maxEnv env (b64 a) (b64 b)))
-    | "ucomiss" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F32.ucomiEnv env (b32 a) (b32 b)))
-    | "ucomisd" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F64.ucomiEnv env (b64 a) (b64 b)))
-    | "comiss" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F32.comiEnv env (b32 a) (b32 b)))
-    | "comisd" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F64.comiEnv env (b64 a) (b64 b)))
-    | "cvtss2sd" => some (outEnv bvU pb (F32.toF64Env env (b32 a)))
-    | "cvtsd2ss" => some (outEnv bvU pb (F64.toF32Env env (b64 a)))
-    | "cvtsi2ss32" => some (outEnv bvU pb (F32.ofInt32Env env (BitVec.ofNat 32 a.toNat)))
-    | "cvtsi2ss64" => some (outEnv bvU pb (F32.ofInt64Env env (BitVec.ofNat 64 a.toNat)))
-    | "cvtsi2sd32" => some (outEnv bvU pb (F64.ofInt32Env env (BitVec.ofNat 32 a.toNat)))
-    | "cvtsi2sd64" => some (outEnv bvU pb (F64.ofInt64Env env (BitVec.ofNat 64 a.toNat)))
-    | "cvttss2si32" => some (outEnv (fun r => r.toNat.toUInt64) pb (F32.cvtt32Env env (b32 a)))
-    | "cvttss2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (F32.cvtt64Env env (b32 a)))
-    | "cvttsd2si32" => some (outEnv (fun r => r.toNat.toUInt64) pb (F64.cvtt32Env env (b64 a)))
-    | "cvttsd2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (F64.cvtt64Env env (b64 a)))
-    | "vfmadd132ss" => some (outEnv bvU pa (F32.fmadd132Env env (b32 a) (b32 b) (b32 cc)))
-    | "vfmadd213ss" => some (outEnv bvU pa (F32.fmadd213Env env (b32 a) (b32 b) (b32 cc)))
-    | "vfmadd231ss" => some (outEnv bvU pa (F32.fmadd231Env env (b32 a) (b32 b) (b32 cc)))
-    | "vfmadd132sd" => some (outEnv bvU pa (F64.fmadd132Env env (b64 a) (b64 b) (b64 cc)))
-    | "vfmadd213sd" => some (outEnv bvU pa (F64.fmadd213Env env (b64 a) (b64 b) (b64 cc)))
-    | "vfmadd231sd" => some (outEnv bvU pa (F64.fmadd231Env env (b64 a) (b64 b) (b64 cc)))
+    | "addss" => some (outEnv fU32 pa (F32.addEnv env (v32 a) (v32 b)))
+    | "addsd" => some (outEnv fU64 pa (F64.addEnv env (v64 a) (v64 b)))
+    | "subss" => some (outEnv fU32 pa (F32.subEnv env (v32 a) (v32 b)))
+    | "subsd" => some (outEnv fU64 pa (F64.subEnv env (v64 a) (v64 b)))
+    | "mulss" => some (outEnv fU32 pa (F32.mulEnv env (v32 a) (v32 b)))
+    | "mulsd" => some (outEnv fU64 pa (F64.mulEnv env (v64 a) (v64 b)))
+    | "divss" => some (outEnv fU32 pa (F32.divEnv env (v32 a) (v32 b)))
+    | "divsd" => some (outEnv fU64 pa (F64.divEnv env (v64 a) (v64 b)))
+    | "sqrtss" => some (outEnv fU32 pb (F32.sqrtEnv env (v32 a)))
+    | "sqrtsd" => some (outEnv fU64 pb (F64.sqrtEnv env (v64 a)))
+    | "minss" => some (outEnv fU32 pa (F32.minEnv env (v32 a) (v32 b)))
+    | "minsd" => some (outEnv fU64 pa (F64.minEnv env (v64 a) (v64 b)))
+    | "maxss" => some (outEnv fU32 pa (F32.maxEnv env (v32 a) (v32 b)))
+    | "maxsd" => some (outEnv fU64 pa (F64.maxEnv env (v64 a) (v64 b)))
+    | "ucomiss" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F32.ucomiEnv env (v32 a) (v32 b)))
+    | "ucomisd" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F64.ucomiEnv env (v64 a) (v64 b)))
+    | "comiss" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F32.comiEnv env (v32 a) (v32 b)))
+    | "comisd" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F64.comiEnv env (v64 a) (v64 b)))
+    | "cvtss2sd" => some (outEnv fU64 pb (F32.toF64Env env (v32 a)))
+    | "cvtsd2ss" => some (outEnv fU32 pb (F64.toF32Env env (v64 a)))
+    | "cvtsi2ss32" => some (outEnv fU32 pb (F32.ofInt32Env env a.toUInt32.toInt32))
+    | "cvtsi2ss64" => some (outEnv fU32 pb (F32.ofInt64Env env a.toInt64))
+    | "cvtsi2sd32" => some (outEnv fU64 pb (F64.ofInt32Env env a.toUInt32.toInt32))
+    | "cvtsi2sd64" => some (outEnv fU64 pb (F64.ofInt64Env env a.toInt64))
+    | "cvttss2si32" => some (outEnv (fun r => r.toUInt32.toUInt64) pb (F32.cvtt32Env env (v32 a)))
+    | "cvttss2si64" => some (outEnv (fun r => r.toUInt64) pb (F32.cvtt64Env env (v32 a)))
+    | "cvttsd2si32" => some (outEnv (fun r => r.toUInt32.toUInt64) pb (F64.cvtt32Env env (v64 a)))
+    | "cvttsd2si64" => some (outEnv (fun r => r.toUInt64) pb (F64.cvtt64Env env (v64 a)))
+    | "vfmadd132ss" => some (outEnv fU32 pa (F32.fmadd132Env env (v32 a) (v32 b) (v32 cc)))
+    | "vfmadd213ss" => some (outEnv fU32 pa (F32.fmadd213Env env (v32 a) (v32 b) (v32 cc)))
+    | "vfmadd231ss" => some (outEnv fU32 pa (F32.fmadd231Env env (v32 a) (v32 b) (v32 cc)))
+    | "vfmadd132sd" => some (outEnv fU64 pa (F64.fmadd132Env env (v64 a) (v64 b) (v64 cc)))
+    | "vfmadd213sd" => some (outEnv fU64 pa (F64.fmadd213Env env (v64 a) (v64 b) (v64 cc)))
+    | "vfmadd231sd" => some (outEnv fU64 pa (F64.fmadd231Env env (v64 a) (v64 b) (v64 cc)))
     | _ => none
   return e
 

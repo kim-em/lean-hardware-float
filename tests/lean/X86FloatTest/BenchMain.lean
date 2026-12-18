@@ -50,8 +50,19 @@ def clsN : FpClass → UInt64
   | .zero => 0 | .subnormal => 1 | .normal => 2 | .infinite => 3 | .qnan => 4 | .snan => 5
 def catN : C.FpCategory → UInt64
   | .nan => 0 | .infinite => 1 | .zero => 2 | .subnormal => 3 | .normal => 4
-def outN {w : Nat} : Outcome (BitVec w) → UInt64
-  | .ok r fl => r.toNat.toUInt64 ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
+/-- A result word, for the checksums. -/
+class BenchWord (α : Type) where
+  word : α → UInt64
+instance {w : Nat} : BenchWord (BitVec w) := ⟨fun r => r.toNat.toUInt64⟩
+instance : BenchWord F64 := ⟨(·.bits)⟩
+instance : BenchWord F32 := ⟨(·.bits.toUInt64)⟩
+instance : BenchWord Int64 := ⟨(·.toUInt64)⟩
+instance : BenchWord Int32 := ⟨(·.toUInt32.toUInt64)⟩
+/-- An x86 value from a benchmark word. -/
+def fv64 (x : UInt64) : F64 := ⟨x⟩
+def fv32 (x : UInt64) : F32 := ⟨x.toUInt32⟩
+def outN {α : Type} [BenchWord α] : Outcome α → UInt64
+  | .ok r fl => BenchWord.word r ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
   | .fault fl => (IEEEFloat.Flags.toNat fl).toUInt64 ||| 0x8000
 def optN {α : Type} (g : α → UInt64) : Option α → UInt64
   | some x => g x
@@ -427,6 +438,27 @@ temporaries of `UInt64.ofNat`. -/
   results.modify (·.push (s!"ns {name} {sg}", 1e9 / t))
   IO.println s!"ns {name} {sg}: {t} ns/call (checksum {ck})"
 
+/-- Nanoseconds per call of `op` over `inputs` (`reps` passes), any operand type. -/
+@[specialize] def nsLoopV {α : Type} (reps : Nat) (inputs : Array α) (op : α → UInt64) :
+    IO (Float × UInt64) := do
+  let t0 ← IO.monoNanosNow
+  let mut acc : UInt64 := 0
+  for _ in [0:reps] do
+    for a in inputs do
+      acc := acc ^^^ op a
+  let t1 ← IO.monoNanosNow
+  return ((t1 - t0).toFloat / (reps * inputs.size).toFloat, acc)
+
+/-- One `nativens` line on value-type operands. -/
+@[specialize] def nsRowV {α : Type} (reps : Nat) (sg name : String) (inputs : Array (α × α × α))
+    (op : α → α → α → UInt64) : IO Unit := do
+  let (t, ck) ← nsLoopV reps inputs fun (a, b, c) => op a b c
+  results.modify (·.push (s!"ns {name} {sg}", 1e9 / t))
+  IO.println s!"ns {name} {sg}: {t} ns/call (checksum {ck})"
+
+/-- The loop alone on value-type operands. -/
+@[noinline] def nsFloorV {α : Type} (a _b _c : α) : α := a
+
 /-- `nativens`: nanoseconds per call of the native entry points of both
 APIs, on positive and on negative operands (issue #54).  Negative operands
 of `mul` and `div` give positive results; `sqrt` of a negative operand is
@@ -439,13 +471,16 @@ def benchNativeNs (n : Nat) : IO Unit := do
     let i64 := nsInputs 64 neg 4096
     let i32 := nsInputs 32 neg 4096
     let row {w : Nat} := nsRow (w := w) reps sg
+    let f64 := i64.map fun (a, b, c) => (F64.ofBits a, F64.ofBits b, F64.ofBits c)
+    let f32 := i32.map fun (a, b, c) => (F32.ofBits a, F32.ofBits b, F32.ofBits c)
     row "floor f64" i64 fun a b c => nsRead (nsFloor a b c)
-    row "x86 f64 add" i64 fun a b _ => nsRead (F64.add a b)
-    row "x86 f64 sub" i64 fun a b _ => nsRead (F64.sub a b)
-    row "x86 f64 mul" i64 fun a b _ => nsRead (F64.mul a b)
-    row "x86 f64 div" i64 fun a b _ => nsRead (F64.div a b)
-    row "x86 f64 sqrt" i64 fun a _ _ => nsRead (F64.sqrt a)
-    row "x86 f64 fma" i64 fun a b c => nsRead (F64.fma a b c)
+    nsRowV reps sg "floor F64" f64 fun a b c => (nsFloorV a b c : F64).bits
+    nsRowV reps sg "x86 f64 add" f64 fun a b _ => (F64.add a b).bits
+    nsRowV reps sg "x86 f64 sub" f64 fun a b _ => (F64.sub a b).bits
+    nsRowV reps sg "x86 f64 mul" f64 fun a b _ => (F64.mul a b).bits
+    nsRowV reps sg "x86 f64 div" f64 fun a b _ => (F64.div a b).bits
+    nsRowV reps sg "x86 f64 sqrt" f64 fun a _ _ => (F64.sqrt a).bits
+    nsRowV reps sg "x86 f64 fma" f64 fun a b c => (F64.fma a b c).bits
     row "a64 f64 add" i64 fun a b _ => nsRead (AArch64Float.F64.add a b)
     row "a64 f64 sub" i64 fun a b _ => nsRead (AArch64Float.F64.sub a b)
     row "a64 f64 mul" i64 fun a b _ => nsRead (AArch64Float.F64.mul a b)
@@ -453,39 +488,57 @@ def benchNativeNs (n : Nat) : IO Unit := do
     row "a64 f64 sqrt" i64 fun a _ _ => nsRead (AArch64Float.F64.sqrt a)
     row "a64 f64 fma" i64 fun a b c => nsRead (AArch64Float.F64.madd a b c)
     row "floor f32" i32 fun a b c => nsRead (nsFloor a b c)
-    row "x86 f32 add" i32 fun a b _ => nsRead (F32.add a b)
-    row "x86 f32 sub" i32 fun a b _ => nsRead (F32.sub a b)
-    row "x86 f32 mul" i32 fun a b _ => nsRead (F32.mul a b)
-    row "x86 f32 div" i32 fun a b _ => nsRead (F32.div a b)
-    row "x86 f32 sqrt" i32 fun a _ _ => nsRead (F32.sqrt a)
-    row "x86 f32 fma" i32 fun a b c => nsRead (F32.fma a b c)
+    nsRowV reps sg "floor F32" f32 fun a b c => (nsFloorV a b c : F32).bits.toUInt64
+    nsRowV reps sg "x86 f32 add" f32 fun a b _ => (F32.add a b).bits.toUInt64
+    nsRowV reps sg "x86 f32 sub" f32 fun a b _ => (F32.sub a b).bits.toUInt64
+    nsRowV reps sg "x86 f32 mul" f32 fun a b _ => (F32.mul a b).bits.toUInt64
+    nsRowV reps sg "x86 f32 div" f32 fun a b _ => (F32.div a b).bits.toUInt64
+    nsRowV reps sg "x86 f32 sqrt" f32 fun a _ _ => (F32.sqrt a).bits.toUInt64
+    nsRowV reps sg "x86 f32 fma" f32 fun a b c => (F32.fma a b c).bits.toUInt64
     row "a64 f32 add" i32 fun a b _ => nsRead (AArch64Float.F32.add a b)
     row "a64 f32 sub" i32 fun a b _ => nsRead (AArch64Float.F32.sub a b)
     row "a64 f32 mul" i32 fun a b _ => nsRead (AArch64Float.F32.mul a b)
     row "a64 f32 div" i32 fun a b _ => nsRead (AArch64Float.F32.div a b)
     row "a64 f32 sqrt" i32 fun a _ _ => nsRead (AArch64Float.F32.sqrt a)
     row "a64 f32 fma" i32 fun a b c => nsRead (AArch64Float.F32.madd a b c)
-    row "x86 f64 ofUInt64" i64 fun a _ _ => nsRead (F64.ofUInt64 a)
-    row "x86 f64 ofInt64" i64 fun a _ _ => nsRead (F64.ofInt64 a)
+    nsRowV reps sg "x86 f64 ofUInt64" f64 fun a _ _ => (F64.ofUInt64 a.bits).bits
+    nsRowV reps sg "x86 f64 ofInt64" f64 fun a _ _ => (F64.ofInt64 a.bits.toInt64).bits
     row "a64 f64 cvtzs64" i64 fun a _ _ => nsRead (AArch64Float.F64.cvtzs64 a)
     row "a64 f64 cvtzu64" i64 fun a _ _ => nsRead (AArch64Float.F64.cvtzu64 a)
-
-/-- Nanoseconds per call of `op` over `inputs` (`reps` passes), any operand type. -/
-@[specialize] def nsLoopV {α : Type} (reps : Nat) (inputs : Array α) (op : α → UInt64) :
-    IO (Float × UInt64) := do
-  let t0 ← IO.monoNanosNow
-  let mut acc : UInt64 := 0
-  for _ in [0:reps] do
-    for a in inputs do
-      acc := acc ^^^ op a
-  let t1 ← IO.monoNanosNow
-  return ((t1 - t0).toFloat / (reps * inputs.size).toFloat, acc)
+    let fl (f : Flags) : UInt64 := (IEEEFloat.Flags.toNat f).toUInt64
+    let cm (c : Spec.Cmp) : UInt64 := (X86Float.SSE.rflags c).toUInt64
+    let oi (r : Option Int64) : UInt64 := match r with | some v => v.toUInt64 | none => 0x55
+    let rm := RoundingMode.nearestEven
+    nsRowV reps sg "x86 f64 addWith" f64 fun a b _ => let r := F64.addWith rm a b; r.1.bits ^^^ fl r.2
+    nsRowV reps sg "x86 f64 mulWith" f64 fun a b _ => let r := F64.mulWith rm a b; r.1.bits ^^^ fl r.2
+    nsRowV reps sg "x86 f64 divWith" f64 fun a b _ => let r := F64.divWith rm a b; r.1.bits ^^^ fl r.2
+    nsRowV reps sg "x86 f64 fmaWith" f64 fun a b c => let r := F64.fmaWith rm a b c; r.1.bits ^^^ fl r.2
+    nsRowV reps sg "x86 f64 cmp" f64 fun a b _ => cm (F64.cmp a b)
+    nsRowV reps sg "x86 f64 ucomi" f64 fun a b _ => let r := F64.ucomi a b; cm r.1 ^^^ fl r.2
+    nsRowV reps sg "x86 f64 lt" f64 fun a b _ => if F64.lt a b then 1 else 0
+    nsRowV reps sg "x86 f64 cvtt32" f64 fun a _ _ => (F64.cvtt32 a).toUInt32.toUInt64
+    nsRowV reps sg "x86 f64 cvtt64" f64 fun a _ _ => (F64.cvtt64 a).toUInt64
+    nsRowV reps sg "x86 f64 cvtt64With" f64 fun a _ _ => let r := F64.cvtt64With a; r.1.toUInt64 ^^^ fl r.2
+    nsRowV reps sg "x86 f64 toInt64?" f64 fun a _ _ => oi (F64.toInt64? a)
+    nsRowV reps sg "x86 f32 addWith" f32 fun a b _ => let r := F32.addWith rm a b; r.1.bits.toUInt64 ^^^ fl r.2
+    nsRowV reps sg "x86 f32 ucomi" f32 fun a b _ => let r := F32.ucomi a b; cm r.1 ^^^ fl r.2
+    nsRowV reps sg "x86 f32 cvtt32" f32 fun a _ _ => (F32.cvtt32 a).toUInt32.toUInt64
+    nsRowV reps sg "x86 f32 cvtt64" f32 fun a _ _ => (F32.cvtt64 a).toUInt64
+    nsRowV reps sg "x86 consumer fminF64" f64 fun a b _ => (Consumer.fminF64 a b).bits
+    nsRowV reps sg "x86 consumer fmaxF64" f64 fun a b _ => (Consumer.fmaxF64 a b).bits
+    nsRowV reps sg "x86 consumer fabsF64" f64 fun a _ _ => (Consumer.fabsF64 a).bits
+    nsRowV reps sg "x86 consumer fnegF64" f64 fun a _ _ => (Consumer.fnegF64 a).bits
+    nsRowV reps sg "x86 consumer fminF32" f32 fun a b _ => (Consumer.fminF32 a b).bits.toUInt64
+    nsRowV reps sg "x86 consumer u64ToF64With" f64 fun a _ _ =>
+      let r := Consumer.u64ToF64With rm a.bits; r.1.bits ^^^ fl r.2
+    nsRowV reps sg "x86 consumer u64ToF32With" f64 fun a _ _ =>
+      let r := Consumer.u64ToF32With rm a.bits; r.1.bits.toUInt64 ^^^ fl r.2
+    nsRowV reps sg "x86 C double fmin" f64 fun a b _ => (C.Double.fmin a b).bits
 
 /-- `valuens`: nanoseconds per call of the architecture-neutral functions of
 the value types (`IEEEFloat.F64`/`F32`, compiled through their word-level
-`@[csimp]` hooks) against the x86 `BitVec` API's fast versions, on the
-same positive and negative finite operands, and the generic decoder
-(`Bits.isNaN`) for scale. -/
+`@[csimp]` hooks) on positive and negative finite operands, and the generic
+decoder (`Bits.isNaN`) for scale. -/
 def benchValueNs (n : Nat) : IO Unit := do
   let reps := (n / 4096) ||| 1
   let ob (b : Bool) : UInt64 := if b then 1 else 0
@@ -502,21 +555,13 @@ def benchValueNs (n : Nat) : IO Unit := do
       IO.println s!"ns {name} {sg}: {t} ns/call (checksum {ck})"
     -- the generic decoder, which the value types ran before their hooks
     row "decoder f64 isNaN" b64 fun a => ob (IEEEFloat.Bits.isNaN (f := Format.binary64) a)
-    row "bv f64 isNaN" b64 fun a => ob (X86Float.F64.isNaN a)
     row "value f64 isNaN" v64 fun a => ob a.isNaN
-    row "bv f64 cls" b64 fun a => clsN (X86Float.F64.cls a)
     row "value f64 cls" v64 fun a => clsN a.cls
-    row "bv f64 isFinite" b64 fun a => ob (X86Float.F64.isFinite a)
     row "value f64 isFinite" v64 fun a => ob a.isFinite
-    row "bv f64 neg" b64 fun a => nsRead (X86Float.F64.neg a)
     row "value f64 neg" v64 fun a => a.neg.bits
-    row "bv f64 abs" b64 fun a => nsRead (X86Float.F64.abs a)
     row "value f64 abs" v64 fun a => a.abs.bits
-    row "bv f64 toRat?" b64 fun a => optN (X86Float.F64.toRat? a)
     row "value f64 toRat?" v64 fun a => optN a.toRat?
-    row "bv f32 isNaN" b32 fun a => ob (X86Float.F32.isNaN a)
     row "value f32 isNaN" v32 fun a => ob a.isNaN
-    row "bv f32 neg" b32 fun a => nsRead (X86Float.F32.neg a)
     row "value f32 neg" v32 fun a => a.neg.bits.toUInt64
 
 def main (args0 : List String) : IO UInt32 := do
@@ -557,85 +602,85 @@ def main (args0 : List String) : IO UInt32 := do
     benchR s!"{nm} f64 min" n i64 fun a b _ => (I.min B64 (b64 a) (b64 b)).1.toNat.toUInt64
   if only.isEmpty || only.contains "api" then
     -- the public `F32`/`F64` API (`Spec`-defined, compiled via the `@[csimp]` hooks)
-    benchR "api f64 add" n i64 fun a b _ => (F64.addWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64
-    benchR "api f64 sub" n i64 fun a b _ => (F64.subWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64
-    benchR "api f64 mul" n i64 fun a b _ => (F64.mulWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64
-    benchR "api f64 div" n i64 fun a b _ => (F64.divWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64
-    benchR "api f64 sqrt" n i64 fun a _ _ => (F64.sqrtWith rm a.toBitVec).1.toNat.toUInt64
-    benchR "api f64 fma" n i64 fun a b c => (F64.fmaWith rm a.toBitVec b.toBitVec c.toBitVec).1.toNat.toUInt64
-    benchR "api f32 add" n i32 fun a b _ => (F32.addWith rm a.toUInt32.toBitVec b.toUInt32.toBitVec).1.toNat.toUInt64
-    benchR "api f32 mul" n i32 fun a b _ => (F32.mulWith rm a.toUInt32.toBitVec b.toUInt32.toBitVec).1.toNat.toUInt64
-    benchR "api f32 div" n i32 fun a b _ => (F32.divWith rm a.toUInt32.toBitVec b.toUInt32.toBitVec).1.toNat.toUInt64
-    benchR "api f32 sqrt" n i32 fun a _ _ => (F32.sqrtWith rm a.toUInt32.toBitVec).1.toNat.toUInt64
-    benchR "api f32 fma" n i32 fun a b c => (F32.fmaWith rm a.toUInt32.toBitVec b.toUInt32.toBitVec c.toUInt32.toBitVec).1.toNat.toUInt64
-    benchR "api f64->f32" n i64 fun a _ _ => (F64.toF32With rm a.toBitVec).1.toNat.toUInt64
-    benchR "api f32->f64" n i32 fun a _ _ => (F32.toF64With a.toUInt32.toBitVec).1.toNat.toUInt64
-    benchR "api f64 ucomi" n i64 fun a b _ => (X86Float.SSE.rflags (F64.ucomi a.toBitVec b.toBitVec).1).toUInt64
-    benchR "api f64 min" n i64 fun a b _ => (F64.minWith a.toBitVec b.toBitVec).1.toNat.toUInt64
-    benchR "api f64 cvtt64" n i64 fun a _ _ => (F64.cvtt64With a.toBitVec).1.toNat.toUInt64
-    benchR "api f64 ofInt64" n i64 fun a _ _ => (F64.ofInt64With rm a.toBitVec).1.toNat.toUInt64
+    benchR "api f64 add" n i64 fun a b _ => (F64.addWith rm (fv64 a) (fv64 b)).1.bits
+    benchR "api f64 sub" n i64 fun a b _ => (F64.subWith rm (fv64 a) (fv64 b)).1.bits
+    benchR "api f64 mul" n i64 fun a b _ => (F64.mulWith rm (fv64 a) (fv64 b)).1.bits
+    benchR "api f64 div" n i64 fun a b _ => (F64.divWith rm (fv64 a) (fv64 b)).1.bits
+    benchR "api f64 sqrt" n i64 fun a _ _ => (F64.sqrtWith rm (fv64 a)).1.bits
+    benchR "api f64 fma" n i64 fun a b c => (F64.fmaWith rm (fv64 a) (fv64 b) (fv64 c)).1.bits
+    benchR "api f32 add" n i32 fun a b _ => (F32.addWith rm (fv32 a) (fv32 b)).1.bits.toUInt64
+    benchR "api f32 mul" n i32 fun a b _ => (F32.mulWith rm (fv32 a) (fv32 b)).1.bits.toUInt64
+    benchR "api f32 div" n i32 fun a b _ => (F32.divWith rm (fv32 a) (fv32 b)).1.bits.toUInt64
+    benchR "api f32 sqrt" n i32 fun a _ _ => (F32.sqrtWith rm (fv32 a)).1.bits.toUInt64
+    benchR "api f32 fma" n i32 fun a b c => (F32.fmaWith rm (fv32 a) (fv32 b) (fv32 c)).1.bits.toUInt64
+    benchR "api f64->f32" n i64 fun a _ _ => (F64.toF32With rm (fv64 a)).1.bits.toUInt64
+    benchR "api f32->f64" n i32 fun a _ _ => (F32.toF64With (fv32 a)).1.bits
+    benchR "api f64 ucomi" n i64 fun a b _ => (X86Float.SSE.rflags (F64.ucomi (fv64 a) (fv64 b)).1).toUInt64
+    benchR "api f64 min" n i64 fun a b _ => (F64.minWith (fv64 a) (fv64 b)).1.bits
+    benchR "api f64 cvtt64" n i64 fun a _ _ => (F64.cvtt64With (fv64 a)).1.toUInt64
+    benchR "api f64 ofInt64" n i64 fun a _ _ => (F64.ofInt64With rm a.toInt64).1.bits
     -- the cost of the `BitVec` boundary alone (an `f64` with the sign bit set is a big `Nat`)
     benchR "api f64 BitVec round trip" n i64 fun a _ _ => a.toBitVec.toNat.toUInt64
     benchR "api f32 BitVec round trip" n i32 fun a _ _ => a.toUInt32.toBitVec.toNat.toUInt64
     -- the default-rounding projections, the bit operations and classification
-    benchR "api f64 add (proj)" n i64 fun a b _ => (F64.add a.toBitVec b.toBitVec).toNat.toUInt64
-    benchR "api f32 add (proj)" n i32 fun a b _ => (F32.add a.toUInt32.toBitVec b.toUInt32.toBitVec).toNat.toUInt64
-    benchR "api f64 neg" n i64 fun a _ _ => (F64.neg a.toBitVec).toNat.toUInt64
-    benchR "api f64 abs" n i64 fun a _ _ => (F64.abs a.toBitVec).toNat.toUInt64
-    benchR "api f32 neg" n i32 fun a _ _ => (F32.neg a.toUInt32.toBitVec).toNat.toUInt64
-    benchR "api f32 abs" n i32 fun a _ _ => (F32.abs a.toUInt32.toBitVec).toNat.toUInt64
-    benchR "api f64 defaultNaN" n i64 fun a _ _ => a ^^^ F64.defaultNaN.toNat.toUInt64
-    benchR "api f32 defaultNaN" n i32 fun a _ _ => a ^^^ F32.defaultNaN.toNat.toUInt64
-    benchR "api f64 cls" n i64 fun a _ _ => clsN (F64.cls a.toBitVec)
-    benchR "api f64 isNaN" n i64 fun a _ _ => ob (F64.isNaN a.toBitVec)
-    benchR "api f64 isSNaN" n i64 fun a _ _ => ob (F64.isSNaN a.toBitVec)
-    benchR "api f64 isInf" n i64 fun a _ _ => ob (F64.isInf a.toBitVec)
-    benchR "api f64 isZero" n i64 fun a _ _ => ob (F64.isZero a.toBitVec)
-    benchR "api f64 isFinite" n i64 fun a _ _ => ob (F64.isFinite a.toBitVec)
-    benchR "api f64 isSubnormal" n i64 fun a _ _ => ob (F64.isSubnormal a.toBitVec)
-    benchR "api f32 cls" n i32 fun a _ _ => clsN (F32.cls a.toUInt32.toBitVec)
-    benchR "api f32 isNaN" n i32 fun a _ _ => ob (F32.isNaN a.toUInt32.toBitVec)
-    benchR "api f32 isSNaN" n i32 fun a _ _ => ob (F32.isSNaN a.toUInt32.toBitVec)
-    benchR "api f32 isInf" n i32 fun a _ _ => ob (F32.isInf a.toUInt32.toBitVec)
-    benchR "api f32 isZero" n i32 fun a _ _ => ob (F32.isZero a.toUInt32.toBitVec)
-    benchR "api f32 isFinite" n i32 fun a _ _ => ob (F32.isFinite a.toUInt32.toBitVec)
-    benchR "api f32 isSubnormal" n i32 fun a _ _ => ob (F32.isSubnormal a.toUInt32.toBitVec)
+    benchR "api f64 add (proj)" n i64 fun a b _ => (F64.add (fv64 a) (fv64 b)).bits
+    benchR "api f32 add (proj)" n i32 fun a b _ => (F32.add (fv32 a) (fv32 b)).bits.toUInt64
+    benchR "api f64 neg" n i64 fun a _ _ => (F64.neg (fv64 a)).bits
+    benchR "api f64 abs" n i64 fun a _ _ => (F64.abs (fv64 a)).bits
+    benchR "api f32 neg" n i32 fun a _ _ => (F32.neg (fv32 a)).bits.toUInt64
+    benchR "api f32 abs" n i32 fun a _ _ => (F32.abs (fv32 a)).bits.toUInt64
+    benchR "api f64 defaultNaN" n i64 fun a _ _ => a ^^^ F64.defaultNaN.bits
+    benchR "api f32 defaultNaN" n i32 fun a _ _ => a ^^^ F32.defaultNaN.bits.toUInt64
+    benchR "api f64 cls" n i64 fun a _ _ => clsN (F64.cls (fv64 a))
+    benchR "api f64 isNaN" n i64 fun a _ _ => ob (F64.isNaN (fv64 a))
+    benchR "api f64 isSNaN" n i64 fun a _ _ => ob (F64.isSNaN (fv64 a))
+    benchR "api f64 isInf" n i64 fun a _ _ => ob (F64.isInf (fv64 a))
+    benchR "api f64 isZero" n i64 fun a _ _ => ob (F64.isZero (fv64 a))
+    benchR "api f64 isFinite" n i64 fun a _ _ => ob (F64.isFinite (fv64 a))
+    benchR "api f64 isSubnormal" n i64 fun a _ _ => ob (F64.isSubnormal (fv64 a))
+    benchR "api f32 cls" n i32 fun a _ _ => clsN (F32.cls (fv32 a))
+    benchR "api f32 isNaN" n i32 fun a _ _ => ob (F32.isNaN (fv32 a))
+    benchR "api f32 isSNaN" n i32 fun a _ _ => ob (F32.isSNaN (fv32 a))
+    benchR "api f32 isInf" n i32 fun a _ _ => ob (F32.isInf (fv32 a))
+    benchR "api f32 isZero" n i32 fun a _ _ => ob (F32.isZero (fv32 a))
+    benchR "api f32 isFinite" n i32 fun a _ _ => ob (F32.isFinite (fv32 a))
+    benchR "api f32 isSubnormal" n i32 fun a _ _ => ob (F32.isSubnormal (fv32 a))
     benchR "api f64 toRat?" n i64 fun a _ _ =>
-      optN (fun q => q.num.toInt64.toUInt64 ^^^ q.den.toUInt64) (F64.toRat? a.toBitVec)
+      optN (fun q => q.num.toInt64.toUInt64 ^^^ q.den.toUInt64) (F64.toRat? (fv64 a))
     benchR "api f32 toRat?" n i32 fun a _ _ =>
-      optN (fun q => q.num.toInt64.toUInt64 ^^^ q.den.toUInt64) (F32.toRat? a.toUInt32.toBitVec)
-    benchR "api f64 cmpRflags" n i64 fun a b _ => (F64.cmpRflags a.toBitVec b.toBitVec).toNat.toUInt64
+      optN (fun q => q.num.toInt64.toUInt64 ^^^ q.den.toUInt64) (F32.toRat? (fv32 a))
+    benchR "api f64 cmpRflags" n i64 fun a b _ => (F64.cmpRflags (fv64 a) (fv64 b))
     -- the comparison with a predicate argument, cycling through the predicates
     let preds : Array IEEEFloat.CmpPred :=
       #[.eq, .ne, .lt, .le, .gt, .ge, .ult, .ule, .ugt, .uge, .unordered, .ordered]
-    benchR "api f64 cmpPred" n i64 fun a b c => ob (F64.cmpPred preds[(c % 12).toNat]! a.toBitVec b.toBitVec)
+    benchR "api f64 cmpPred" n i64 fun a b c => ob (F64.cmpPred preds[(c % 12).toNat]! (fv64 a) (fv64 b))
     benchR "api f32 cmpPred" n i32 fun a b c =>
-      ob (F32.cmpPred preds[(c % 12).toNat]! a.toUInt32.toBitVec b.toUInt32.toBitVec)
+      ob (F32.cmpPred preds[(c % 12).toNat]! (fv32 a) (fv32 b))
     -- float to integer, ordinary-C form
-    benchR "api f64 toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (F64.toInt32? a.toBitVec)
-    benchR "api f64 toInt64?" n i64 fun a _ _ => optN (·.toUInt64) (F64.toInt64? a.toBitVec)
-    benchR "api f64 toUInt32?" n i64 fun a _ _ => optN (·.toUInt64) (F64.toUInt32? a.toBitVec)
-    benchR "api f64 toUInt64?" n i64 fun a _ _ => optN id (F64.toUInt64? a.toBitVec)
-    benchR "api f32 toInt32?" n i32 fun a _ _ => optN (·.toUInt32.toUInt64) (F32.toInt32? a.toUInt32.toBitVec)
-    benchR "api f32 toInt64?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toInt64? a.toUInt32.toBitVec)
-    benchR "api f32 toUInt32?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toUInt32? a.toUInt32.toBitVec)
-    benchR "api f32 toUInt64?" n i32 fun a _ _ => optN id (F32.toUInt64? a.toUInt32.toBitVec)
+    benchR "api f64 toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (F64.toInt32? (fv64 a))
+    benchR "api f64 toInt64?" n i64 fun a _ _ => optN (·.toUInt64) (F64.toInt64? (fv64 a))
+    benchR "api f64 toUInt32?" n i64 fun a _ _ => optN (·.toUInt64) (F64.toUInt32? (fv64 a))
+    benchR "api f64 toUInt64?" n i64 fun a _ _ => optN id (F64.toUInt64? (fv64 a))
+    benchR "api f32 toInt32?" n i32 fun a _ _ => optN (·.toUInt32.toUInt64) (F32.toInt32? (fv32 a))
+    benchR "api f32 toInt64?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toInt64? (fv32 a))
+    benchR "api f32 toUInt32?" n i32 fun a _ _ => optN (·.toUInt64) (F32.toUInt32? (fv32 a))
+    benchR "api f32 toUInt64?" n i32 fun a _ _ => optN id (F32.toUInt64? (fv32 a))
     -- the C view (X86Float/C/Basic.lean)
-    benchR "api C double add" n i64 fun a b _ => (C.Double.add a.toBitVec b.toBitVec).toNat.toUInt64
-    benchR "api C double lt" n i64 fun a b _ => ob (C.Double.lt a.toBitVec b.toBitVec)
-    benchR "api C double fmin" n i64 fun a b _ => (C.Double.fmin a.toBitVec b.toBitVec).toNat.toUInt64
-    benchR "api C double fmax" n i64 fun a b _ => (C.Double.fmax a.toBitVec b.toBitVec).toNat.toUInt64
-    benchR "api C double copysign" n i64 fun a b _ => (C.Double.copysign a.toBitVec b.toBitVec).toNat.toUInt64
-    benchR "api C double neg" n i64 fun a _ _ => (C.Double.neg a.toBitVec).toNat.toUInt64
-    benchR "api C double signbit" n i64 fun a _ _ => ob (C.Double.signbit a.toBitVec)
-    benchR "api C double isnan" n i64 fun a _ _ => ob (C.Double.isnan a.toBitVec)
-    benchR "api C double fpclassify" n i64 fun a _ _ => catN (C.Double.fpclassify a.toBitVec)
-    benchR "api C double toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (C.Double.toInt32? a.toBitVec)
+    benchR "api C double add" n i64 fun a b _ => (C.Double.add (fv64 a) (fv64 b)).bits
+    benchR "api C double lt" n i64 fun a b _ => ob (C.Double.lt (fv64 a) (fv64 b))
+    benchR "api C double fmin" n i64 fun a b _ => (C.Double.fmin (fv64 a) (fv64 b)).bits
+    benchR "api C double fmax" n i64 fun a b _ => (C.Double.fmax (fv64 a) (fv64 b)).bits
+    benchR "api C double copysign" n i64 fun a b _ => (C.Double.copysign (fv64 a) (fv64 b)).bits
+    benchR "api C double neg" n i64 fun a _ _ => (C.Double.neg (fv64 a)).bits
+    benchR "api C double signbit" n i64 fun a _ _ => ob (C.Double.signbit (fv64 a))
+    benchR "api C double isnan" n i64 fun a _ _ => ob (C.Double.isnan (fv64 a))
+    benchR "api C double fpclassify" n i64 fun a _ _ => catN (C.Double.fpclassify (fv64 a))
+    benchR "api C double toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (C.Double.toInt32? (fv64 a))
     -- the Annex F unsigned conversions (integer kernel `IEEEFloat.Fast.toUIntAnnexFU`)
     benchR "api C double toUInt64AnnexF" n i64 fun a _ _ =>
-      let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
+      let r := C.Double.toUInt64AnnexF (fv64 a); r.1 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
     benchR "api C float toUInt64AnnexF" n i32 fun a _ _ =>
-      let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
+      let r := C.Single.toUInt64AnnexF (fv32 a); r.1 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
     -- in-range operands with fractional parts (truncation and the precision flag):
     -- positive, unbiased exponent in [-1, 51] (binary64) or [-1, 22] (binary32)
     let inU64 := i64.map fun (a, b, c) =>
@@ -643,31 +688,31 @@ def main (args0 : List String) : IO UInt32 := do
     let inU32 := i32.map fun (a, b, c) =>
       (((126 + a % 24) <<< 23) ||| (b &&& 0x7FFFFF), b, c)
     benchR "api C double toUInt64AnnexF in range" n inU64 fun a _ _ =>
-      let r := C.Double.toUInt64AnnexF a.toBitVec; r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
+      let r := C.Double.toUInt64AnnexF (fv64 a); r.1 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
     benchR "api C float toUInt64AnnexF in range" n inU32 fun a _ _ =>
-      let r := C.Single.toUInt64AnnexF a.toUInt32.toBitVec; r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
-    benchR "api C float fmin" n i32 fun a b _ => (C.Single.fmin a.toUInt32.toBitVec b.toUInt32.toBitVec).toNat.toUInt64
-    benchR "api C float fpclassify" n i32 fun a _ _ => catN (C.Single.fpclassify a.toUInt32.toBitVec)
+      let r := C.Single.toUInt64AnnexF (fv32 a); r.1 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
+    benchR "api C float fmin" n i32 fun a b _ => (C.Single.fmin (fv32 a) (fv32 b)).bits.toUInt64
+    benchR "api C float fpclassify" n i32 fun a _ _ => catN (C.Single.fpclassify (fv32 a))
     -- the MXCSR environment (X86Float/APIEnv.lean)
     let envD := Env.default
     let envFtz : Env := { ftz := true, daz := true }
     let envUn : Env := { masks := { Env.default.masks with underflow := false } }
-    benchR "api f64 addEnv default" n i64 fun a b _ => outN (F64.addEnv envD a.toBitVec b.toBitVec)
-    benchR "api f64 addEnv ftz+daz" n i64 fun a b _ => outN (F64.addEnv envFtz a.toBitVec b.toBitVec)
-    benchR "api f64 addEnv unmasked-UE" n i64 fun a b _ => outN (F64.addEnv envUn a.toBitVec b.toBitVec)
-    benchR "api f64 mulEnv default" n i64 fun a b _ => outN (F64.mulEnv envD a.toBitVec b.toBitVec)
-    benchR "api f64 divEnv default" n i64 fun a b _ => outN (F64.divEnv envD a.toBitVec b.toBitVec)
-    benchR "api f64 sqrtEnv default" n i64 fun a _ _ => outN (F64.sqrtEnv envD a.toBitVec)
-    benchR "api f64 fmaEnv default" n i64 fun a b c => outN (F64.fmaEnv envD a.toBitVec b.toBitVec c.toBitVec)
-    benchR "api f64 minEnv default" n i64 fun a b _ => outN (F64.minEnv envD a.toBitVec b.toBitVec)
-    benchR "api f64 cvtt64Env default" n i64 fun a _ _ => outN (F64.cvtt64Env envD a.toBitVec)
-    benchR "api f64 ofInt64Env default" n i64 fun a _ _ => outN (F64.ofInt64Env envD a.toBitVec)
-    benchR "api f64 toF32Env default" n i64 fun a _ _ => outN (F64.toF32Env envD a.toBitVec)
-    benchR "api f32 addEnv default" n i32 fun a b _ => outN (F32.addEnv envD a.toUInt32.toBitVec b.toUInt32.toBitVec)
-    benchR "api f32 addEnv ftz+daz" n i32 fun a b _ => outN (F32.addEnv envFtz a.toUInt32.toBitVec b.toUInt32.toBitVec)
+    benchR "api f64 addEnv default" n i64 fun a b _ => outN (F64.addEnv envD (fv64 a) (fv64 b))
+    benchR "api f64 addEnv ftz+daz" n i64 fun a b _ => outN (F64.addEnv envFtz (fv64 a) (fv64 b))
+    benchR "api f64 addEnv unmasked-UE" n i64 fun a b _ => outN (F64.addEnv envUn (fv64 a) (fv64 b))
+    benchR "api f64 mulEnv default" n i64 fun a b _ => outN (F64.mulEnv envD (fv64 a) (fv64 b))
+    benchR "api f64 divEnv default" n i64 fun a b _ => outN (F64.divEnv envD (fv64 a) (fv64 b))
+    benchR "api f64 sqrtEnv default" n i64 fun a _ _ => outN (F64.sqrtEnv envD (fv64 a))
+    benchR "api f64 fmaEnv default" n i64 fun a b c => outN (F64.fmaEnv envD (fv64 a) (fv64 b) (fv64 c))
+    benchR "api f64 minEnv default" n i64 fun a b _ => outN (F64.minEnv envD (fv64 a) (fv64 b))
+    benchR "api f64 cvtt64Env default" n i64 fun a _ _ => outN (F64.cvtt64Env envD (fv64 a))
+    benchR "api f64 ofInt64Env default" n i64 fun a _ _ => outN (F64.ofInt64Env envD a.toInt64)
+    benchR "api f64 toF32Env default" n i64 fun a _ _ => outN (F64.toF32Env envD (fv64 a))
+    benchR "api f32 addEnv default" n i32 fun a b _ => outN (F32.addEnv envD (fv32 a) (fv32 b))
+    benchR "api f32 addEnv ftz+daz" n i32 fun a b _ => outN (F32.addEnv envFtz (fv32 a) (fv32 b))
     benchR "api f32 fmaEnv default" n i32 fun a b c =>
-      outN (F32.fmaEnv envD a.toUInt32.toBitVec b.toUInt32.toBitVec c.toUInt32.toBitVec)
-    benchR "api f32 toF64Env default" n i32 fun a _ _ => outN (F32.toF64Env envD a.toUInt32.toBitVec)
+      outN (F32.fmaEnv envD (fv32 a) (fv32 b) (fv32 c))
+    benchR "api f32 toF64Env default" n i32 fun a _ _ => outN (F32.toF64Env envD (fv32 a))
   if only.isEmpty || only.contains "a64" then
     benchA64 n normalOnly
   if only.isEmpty || only.contains "x87" then
@@ -684,27 +729,27 @@ def main (args0 : List String) : IO UInt32 := do
     -- `…With` forms in round to nearest even), on the same inputs
     let v64 (x : UInt64) : BitVec 64 := x.toBitVec
     let v32 (x : UInt64) : BitVec 32 := x.toUInt32.toBitVec
-    let u {w : Nat} (r : BitVec w) : UInt64 := r.toNat.toUInt64
-    benchR "native x86 f64 add" n i64 fun a b _ => u (F64.add (v64 a) (v64 b))
-    benchR "integer x86 f64 add" n i64 fun a b _ => u (F64.addWith rm (v64 a) (v64 b)).1
-    benchR "native x86 f64 mul" n i64 fun a b _ => u (F64.mul (v64 a) (v64 b))
-    benchR "integer x86 f64 mul" n i64 fun a b _ => u (F64.mulWith rm (v64 a) (v64 b)).1
-    benchR "native x86 f64 div" n i64 fun a b _ => u (F64.div (v64 a) (v64 b))
-    benchR "integer x86 f64 div" n i64 fun a b _ => u (F64.divWith rm (v64 a) (v64 b)).1
-    benchR "native x86 f64 sqrt" n i64 fun a _ _ => u (F64.sqrt (v64 a))
-    benchR "integer x86 f64 sqrt" n i64 fun a _ _ => u (F64.sqrtWith rm (v64 a)).1
-    benchR "native x86 f64 fma" n i64 fun a b c => u (F64.fma (v64 a) (v64 b) (v64 c))
-    benchR "integer x86 f64 fma" n i64 fun a b c => u (F64.fmaWith rm (v64 a) (v64 b) (v64 c)).1
-    benchR "native x86 f32 add" n i32 fun a b _ => u (F32.add (v32 a) (v32 b))
-    benchR "integer x86 f32 add" n i32 fun a b _ => u (F32.addWith rm (v32 a) (v32 b)).1
-    benchR "native x86 f32 mul" n i32 fun a b _ => u (F32.mul (v32 a) (v32 b))
-    benchR "integer x86 f32 mul" n i32 fun a b _ => u (F32.mulWith rm (v32 a) (v32 b)).1
-    benchR "native x86 f32 div" n i32 fun a b _ => u (F32.div (v32 a) (v32 b))
-    benchR "integer x86 f32 div" n i32 fun a b _ => u (F32.divWith rm (v32 a) (v32 b)).1
-    benchR "native x86 f32 sqrt" n i32 fun a _ _ => u (F32.sqrt (v32 a))
-    benchR "integer x86 f32 sqrt" n i32 fun a _ _ => u (F32.sqrtWith rm (v32 a)).1
-    benchR "native x86 f32 fma" n i32 fun a b c => u (F32.fma (v32 a) (v32 b) (v32 c))
-    benchR "integer x86 f32 fma" n i32 fun a b c => u (F32.fmaWith rm (v32 a) (v32 b) (v32 c)).1
+    let u {α : Type} [BenchWord α] (r : α) : UInt64 := BenchWord.word r
+    benchR "native x86 f64 add" n i64 fun a b _ => u (F64.add (fv64 a) (fv64 b))
+    benchR "integer x86 f64 add" n i64 fun a b _ => u (F64.addWith rm (fv64 a) (fv64 b)).1
+    benchR "native x86 f64 mul" n i64 fun a b _ => u (F64.mul (fv64 a) (fv64 b))
+    benchR "integer x86 f64 mul" n i64 fun a b _ => u (F64.mulWith rm (fv64 a) (fv64 b)).1
+    benchR "native x86 f64 div" n i64 fun a b _ => u (F64.div (fv64 a) (fv64 b))
+    benchR "integer x86 f64 div" n i64 fun a b _ => u (F64.divWith rm (fv64 a) (fv64 b)).1
+    benchR "native x86 f64 sqrt" n i64 fun a _ _ => u (F64.sqrt (fv64 a))
+    benchR "integer x86 f64 sqrt" n i64 fun a _ _ => u (F64.sqrtWith rm (fv64 a)).1
+    benchR "native x86 f64 fma" n i64 fun a b c => u (F64.fma (fv64 a) (fv64 b) (fv64 c))
+    benchR "integer x86 f64 fma" n i64 fun a b c => u (F64.fmaWith rm (fv64 a) (fv64 b) (fv64 c)).1
+    benchR "native x86 f32 add" n i32 fun a b _ => u (F32.add (fv32 a) (fv32 b))
+    benchR "integer x86 f32 add" n i32 fun a b _ => u (F32.addWith rm (fv32 a) (fv32 b)).1
+    benchR "native x86 f32 mul" n i32 fun a b _ => u (F32.mul (fv32 a) (fv32 b))
+    benchR "integer x86 f32 mul" n i32 fun a b _ => u (F32.mulWith rm (fv32 a) (fv32 b)).1
+    benchR "native x86 f32 div" n i32 fun a b _ => u (F32.div (fv32 a) (fv32 b))
+    benchR "integer x86 f32 div" n i32 fun a b _ => u (F32.divWith rm (fv32 a) (fv32 b)).1
+    benchR "native x86 f32 sqrt" n i32 fun a _ _ => u (F32.sqrt (fv32 a))
+    benchR "integer x86 f32 sqrt" n i32 fun a _ _ => u (F32.sqrtWith rm (fv32 a)).1
+    benchR "native x86 f32 fma" n i32 fun a b c => u (F32.fma (fv32 a) (fv32 b) (fv32 c))
+    benchR "integer x86 f32 fma" n i32 fun a b c => u (F32.fmaWith rm (fv32 a) (fv32 b) (fv32 c)).1
     let e := AArch64Float.Env.default
     benchR "native a64 f64 add" n i64 fun a b _ => u (AArch64Float.F64.add (v64 a) (v64 b))
     benchR "integer a64 f64 add" n i64 fun a b _ => u (AArch64Float.F64.addWith e (v64 a) (v64 b)).1
@@ -723,14 +768,14 @@ def main (args0 : List String) : IO UInt32 := do
     -- the comparisons and classification stay on the integer path: the integer
     -- code against core's operation on the host (test code only)
     let hf (x : UInt64) : Float := Float.ofBits (v64 x).toNat.toUInt64
-    benchR "integer x86 f64 lt" n i64 fun a b _ => ob (F64.lt (v64 a) (v64 b))
+    benchR "integer x86 f64 lt" n i64 fun a b _ => ob (F64.lt (fv64 a) (fv64 b))
     benchR "host f64 lt" n i64 fun a b _ => ob ((hf a).lt (hf b))
-    benchR "integer x86 f64 isNaN" n i64 fun a _ _ => ob (F64.isNaN (v64 a))
+    benchR "integer x86 f64 isNaN" n i64 fun a _ _ => ob (fv64 a).isNaN
     benchR "host f64 isNaN" n i64 fun a _ _ => ob (hf a).isNaN
-    benchR "native x86 f64 ofUInt64" n i64 fun a _ _ => u (F64.ofUInt64 (v64 a))
-    benchR "integer x86 f64 ofUInt64" n i64 fun a _ _ => u (Fast.F64.ofUInt64 (v64 a))
-    benchR "native x86 f32 ofUInt32" n i32 fun a _ _ => u (F32.ofUInt32 (v32 a))
-    benchR "integer x86 f32 ofUInt32" n i32 fun a _ _ => u (Fast.F32.ofUInt32 (v32 a))
+    benchR "native x86 f64 ofUInt64" n i64 fun a _ _ => u (F64.ofUInt64 a)
+    benchR "integer x86 f64 ofUInt64" n i64 fun a _ _ => u (Fast.F64.ofUInt64 a)
+    benchR "native x86 f32 ofUInt32" n i32 fun a _ _ => u (F32.ofUInt32 a.toUInt32)
+    benchR "integer x86 f32 ofUInt32" n i32 fun a _ _ => u (Fast.F32.ofUInt32 a.toUInt32)
     -- the A64 conversions to integers (which saturate like core's) and the
     -- signed conversions from integers; for the conversions the integer line is
     -- the fast implementation of the default-environment function
@@ -742,17 +787,17 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "integer a64 f32 cvtzs32" n i32 fun a _ _ => u (AArch64Float.Fast.F32.cvtzs32 (v32 a))
     benchR "native a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.F32.cvtzu32 (v32 a))
     benchR "integer a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.Fast.F32.cvtzu32 (v32 a))
-    benchR "native x86 f64 ofInt64" n i64 fun a _ _ => u (F64.ofInt64 (v64 a))
-    benchR "integer x86 f64 ofInt64" n i64 fun a _ _ => u (Fast.F64.ofInt64 (v64 a))
-    benchR "native x86 f32 ofInt32" n i32 fun a _ _ => u (F32.ofInt32 (v32 a))
-    benchR "integer x86 f32 ofInt32" n i32 fun a _ _ => u (Fast.F32.ofInt32 (v32 a))
+    benchR "native x86 f64 ofInt64" n i64 fun a _ _ => u (F64.ofInt64 a.toInt64)
+    benchR "integer x86 f64 ofInt64" n i64 fun a _ _ => u (Fast.F64.ofInt64 a.toInt64)
+    benchR "native x86 f32 ofInt32" n i32 fun a _ _ => u (F32.ofInt32 a.toUInt32.toInt32)
+    benchR "integer x86 f32 ofInt32" n i32 fun a _ _ => u (Fast.F32.ofInt32 a.toUInt32.toInt32)
   if only.isEmpty || only.contains "nativens" then
     benchNativeNs n
   if only.isEmpty || only.contains "valuens" then
     benchValueNs n
   if only.isEmpty || only.contains "direct" then
     benchR "direct U f64 add" n i64 fun a b _ => (Fast.addS B64 Fast.C64 rm a b).1
-    benchR "direct BV f64 add" n i64 fun a b _ => (Fast.F64.addWith rm a.toBitVec b.toBitVec).1.toNat.toUInt64
+    benchR "direct F64 f64 add" n i64 fun a b _ => (Fast.F64.addWith rm (fv64 a) (fv64 b)).1.bits
     benchR "direct U f64 div" n i64 fun a b _ => (Fast.divS B64 Fast.C64 rm a b).1
     benchR "direct U f64 sqrt" n i64 fun a _ _ => (Fast.sqrtS B64 Fast.C64 rm a).1
     benchR "direct U f32 add" n i32 fun a b _ => (Fast.addS B32 Fast.C32 rm a b).1
@@ -767,12 +812,12 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "direct U f64 fma a*b+0" n i64 fun a b _ => (Fast.fmaU B64 Fast.C64 rm a b 0).1
     benchR "direct U f64 sqrt 0" n i64 fun _ _ _ => (Fast.sqrtS B64 Fast.C64 rm 0).1
     benchR "direct U f64 cmp" n i64 fun a b _ => (X86Float.SSE.rflags (Fast.cmpU Fast.C64 a b)).toUInt64
-    benchR "direct BV f64 min" n i64 fun a b _ =>
-      (Fast.F64.minWith a.toBitVec b.toBitVec).1.toNat.toUInt64
+    benchR "direct F64 f64 min" n i64 fun a b _ =>
+      (Fast.F64.minWith (fv64 a) (fv64 b)).1.bits
     benchR "direct U f64 mul" n i64 fun a b _ => (Fast.mulS B64 Fast.C64 rm a b).1
     benchR "direct U f64 fma" n i64 fun a b c => (Fast.fmaU B64 Fast.C64 rm a b c).1
-    benchR "direct BV f64 fma" n i64 fun a b c =>
-      (Fast.F64.fmaWith rm a.toBitVec b.toBitVec c.toBitVec).1.toNat.toUInt64
+    benchR "direct F64 f64 fma" n i64 fun a b c =>
+      (Fast.F64.fmaWith rm (fv64 a) (fv64 b) (fv64 c)).1.bits
   match check, floor with
   | some p, _ => checkBaseline p
   | none, some f =>

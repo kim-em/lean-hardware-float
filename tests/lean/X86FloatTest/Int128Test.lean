@@ -68,6 +68,8 @@ def randoms (seed : UInt64) (n : Nat) : List Nat := Id.run do
 def bv (n : Nat) : BitVec 128 := BitVec.ofNat 128 n
 
 def showR {w : Nat} (r : BitVec w × Flags) : String := s!"{r.1.toHex} {IEEEFloat.Flags.toNat r.2}"
+def showR32 (r : F32 × Flags) : String := showR (r.1.toBits, r.2)
+def showR64 (r : F64 × Flags) : String := showR (r.1.toBits, r.2)
 
 def x86Modes : List RoundingMode := [.nearestEven, .nearestAway, .up, .down, .towardZero, .odd]
 def a64Modes : List AArch64Float.RMode := [.rn, .rp, .rm, .rz]
@@ -85,13 +87,13 @@ def check : IO (Nat × Nat) := do
     let x := bv n
     for rm in x86Modes do
       let cases : List (String × String × String) :=
-        [("x86 F32.ofUInt128With", showR (X86Float.F32.ofUInt128With rm x),
+        [("x86 F32.ofUInt128With", showR32 (X86Float.F32.ofUInt128With rm x),
             showR (IEEEFloat.Ref.ofInt X86Float.x86Policy Format.binary32 rm (x.toNat : Int))),
-         ("x86 F32.ofInt128With", showR (X86Float.F32.ofInt128With rm x),
+         ("x86 F32.ofInt128With", showR32 (X86Float.F32.ofInt128With rm x),
             showR (IEEEFloat.Ref.ofInt X86Float.x86Policy Format.binary32 rm x.toInt)),
-         ("x86 F64.ofUInt128With", showR (X86Float.F64.ofUInt128With rm x),
+         ("x86 F64.ofUInt128With", showR64 (X86Float.F64.ofUInt128With rm x),
             showR (IEEEFloat.Ref.ofInt X86Float.x86Policy Format.binary64 rm (x.toNat : Int))),
-         ("x86 F64.ofInt128With", showR (X86Float.F64.ofInt128With rm x),
+         ("x86 F64.ofInt128With", showR64 (X86Float.F64.ofInt128With rm x),
             showR (IEEEFloat.Ref.ofInt X86Float.x86Policy Format.binary64 rm x.toInt))]
       for (name, got, want) in cases do
         checked := checked + 1
@@ -113,20 +115,20 @@ def check : IO (Nat × Nat) := do
         if got != want then fail s!"{name} {repr rmode} {x.toHex}: {got}, expected {want}" bad; bad := bad + 1
     -- the default projections and the C views are the nearest-even results
     let projs : List (String × Nat × Nat) :=
-      [("x86 F32.ofUInt128", (X86Float.F32.ofUInt128 x).toNat, (X86Float.F32.ofUInt128With .nearestEven x).1.toNat),
-       ("x86 F32.ofInt128", (X86Float.F32.ofInt128 x).toNat, (X86Float.F32.ofInt128With .nearestEven x).1.toNat),
-       ("x86 F64.ofUInt128", (X86Float.F64.ofUInt128 x).toNat, (X86Float.F64.ofUInt128With .nearestEven x).1.toNat),
-       ("x86 F64.ofInt128", (X86Float.F64.ofInt128 x).toNat, (X86Float.F64.ofInt128With .nearestEven x).1.toNat),
-       ("x86 C.Single.ofUInt128", (X86Float.C.Single.ofUInt128 x).toNat, (X86Float.F32.ofUInt128 x).toNat),
-       ("x86 C.Single.ofInt128", (X86Float.C.Single.ofInt128 x).toNat, (X86Float.F32.ofInt128 x).toNat),
-       ("x86 C.Double.ofUInt128", (X86Float.C.Double.ofUInt128 x).toNat, (X86Float.F64.ofUInt128 x).toNat),
-       ("x86 C.Double.ofInt128", (X86Float.C.Double.ofInt128 x).toNat, (X86Float.F64.ofInt128 x).toNat),
-       ("a64 C.Single.ofUInt128", (AArch64Float.C.Single.ofUInt128 x).toNat, (X86Float.F32.ofUInt128 x).toNat),
-       ("a64 C.Single.ofInt128", (AArch64Float.C.Single.ofInt128 x).toNat, (X86Float.F32.ofInt128 x).toNat),
-       ("a64 C.Double.ofUInt128", (AArch64Float.C.Double.ofUInt128 x).toNat, (X86Float.F64.ofUInt128 x).toNat),
-       ("a64 C.Double.ofInt128", (AArch64Float.C.Double.ofInt128 x).toNat, (X86Float.F64.ofInt128 x).toNat),
-       ("a64 F32.ofUInt128", (AArch64Float.F32.ofUInt128 x).toNat, (X86Float.F32.ofUInt128 x).toNat),
-       ("a64 F64.ofInt128", (AArch64Float.F64.ofInt128 x).toNat, (X86Float.F64.ofInt128 x).toNat)]
+      [("x86 F32.ofUInt128", (X86Float.F32.ofUInt128 x).toBits.toNat, (X86Float.F32.ofUInt128With .nearestEven x).1.toBits.toNat),
+       ("x86 F32.ofInt128", (X86Float.F32.ofInt128 x).toBits.toNat, (X86Float.F32.ofInt128With .nearestEven x).1.toBits.toNat),
+       ("x86 F64.ofUInt128", (X86Float.F64.ofUInt128 x).toBits.toNat, (X86Float.F64.ofUInt128With .nearestEven x).1.toBits.toNat),
+       ("x86 F64.ofInt128", (X86Float.F64.ofInt128 x).toBits.toNat, (X86Float.F64.ofInt128With .nearestEven x).1.toBits.toNat),
+       ("x86 C.Single.ofUInt128", (X86Float.C.Single.ofUInt128 x).toBits.toNat, (X86Float.F32.ofUInt128 x).toBits.toNat),
+       ("x86 C.Single.ofInt128", (X86Float.C.Single.ofInt128 x).toBits.toNat, (X86Float.F32.ofInt128 x).toBits.toNat),
+       ("x86 C.Double.ofUInt128", (X86Float.C.Double.ofUInt128 x).toBits.toNat, (X86Float.F64.ofUInt128 x).toBits.toNat),
+       ("x86 C.Double.ofInt128", (X86Float.C.Double.ofInt128 x).toBits.toNat, (X86Float.F64.ofInt128 x).toBits.toNat),
+       ("a64 C.Single.ofUInt128", (AArch64Float.C.Single.ofUInt128 x).toNat, (X86Float.F32.ofUInt128 x).toBits.toNat),
+       ("a64 C.Single.ofInt128", (AArch64Float.C.Single.ofInt128 x).toNat, (X86Float.F32.ofInt128 x).toBits.toNat),
+       ("a64 C.Double.ofUInt128", (AArch64Float.C.Double.ofUInt128 x).toNat, (X86Float.F64.ofUInt128 x).toBits.toNat),
+       ("a64 C.Double.ofInt128", (AArch64Float.C.Double.ofInt128 x).toNat, (X86Float.F64.ofInt128 x).toBits.toNat),
+       ("a64 F32.ofUInt128", (AArch64Float.F32.ofUInt128 x).toNat, (X86Float.F32.ofUInt128 x).toBits.toNat),
+       ("a64 F64.ofInt128", (AArch64Float.F64.ofInt128 x).toNat, (X86Float.F64.ofInt128 x).toBits.toNat)]
     for (name, got, want) in projs do
       checked := checked + 1
       if got != want then fail s!"{name} {x.toHex}: {got}, expected {want}" bad; bad := bad + 1
@@ -134,13 +136,13 @@ def check : IO (Nat × Nat) := do
   for n in corpus do
     let x := bv n
     let cases : List (String × String × String) :=
-      [("spec F32 unsigned", showR (X86Float.F32.ofUInt128With .nearestEven x),
+      [("spec F32 unsigned", showR32 (X86Float.F32.ofUInt128With .nearestEven x),
           showR (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary32 .nearestEven (x.toNat : Int))),
-       ("spec F32 signed", showR (X86Float.F32.ofInt128With .nearestEven x),
+       ("spec F32 signed", showR32 (X86Float.F32.ofInt128With .nearestEven x),
           showR (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary32 .nearestEven x.toInt)),
-       ("spec F64 unsigned", showR (X86Float.F64.ofUInt128With .nearestEven x),
+       ("spec F64 unsigned", showR64 (X86Float.F64.ofUInt128With .nearestEven x),
           showR (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary64 .nearestEven (x.toNat : Int))),
-       ("spec F64 signed", showR (X86Float.F64.ofInt128With .nearestEven x),
+       ("spec F64 signed", showR64 (X86Float.F64.ofInt128With .nearestEven x),
           showR (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary64 .nearestEven x.toInt))]
     for (name, got, want) in cases do
       checked := checked + 1
@@ -163,7 +165,7 @@ def check : IO (Nat × Nat) := do
     let x := bv n
     let r := X86Float.F32.ofUInt128With .nearestEven x
     let ra := AArch64Float.F32.ofUInt128With {} x
-    let got := (r.1.toNat, IEEEFloat.Flags.toNat r.2, ra.1.toNat, IEEEFloat.Flags.toNat ra.2,
+    let got := (r.1.toBits.toNat, IEEEFloat.Flags.toNat r.2, ra.1.toNat, IEEEFloat.Flags.toNat ra.2,
       X86Float.C.Single.ofUInt128InRange x, X86Float.C.Single.ofUInt128RoundsFinite x,
       AArch64Float.C.Single.ofUInt128InRange x, AArch64Float.C.Single.ofUInt128RoundsFinite x,
       X86Float.C.Single.isfinite (X86Float.C.Single.ofUInt128 x))
@@ -180,8 +182,8 @@ def check : IO (Nat × Nat) := do
       fail s!"signed or double {x.toHex} not finite" bad; bad := bad + 1
   -- `(float) -2^127` is `-2^127`, `(double) (2^128 - 1)` is `2^128`
   checked := checked + 1
-  if (X86Float.C.Single.ofInt128 (bv (2 ^ 127))).toNat != 0xFF000000 ||
-      (X86Float.C.Double.ofUInt128 (bv (two128 - 1))).toNat != 0x47F0000000000000 then
+  if (X86Float.C.Single.ofInt128 (bv (2 ^ 127))).toBits.toNat != 0xFF000000 ||
+      (X86Float.C.Double.ofUInt128 (bv (two128 - 1))).toBits.toNat != 0x47F0000000000000 then
     fail "-2^127 or 2^128 - 1" bad; bad := bad + 1
   IO.println s!"  {checked} checked, {bad} failures"
   return (checked, bad)
