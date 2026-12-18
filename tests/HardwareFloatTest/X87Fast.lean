@@ -20,7 +20,8 @@ rounding mode, and on edge and random binary32, binary64 and integer
 inputs for the loads; the arithmetic and comparisons against the
 specification (`checkArith`); and the named functions of the specification
 `X86Float.X87` and the reference `X86Float.X87.Ref` against the compiled API
-(`checkSpecRef`).
+(`checkSpecRef`); and the round-to-nearest value functions, `Ext.cmpPred`
+and the register forms `Ext.addEnv` … (`checkApi`).
 -/
 namespace HardwareFloatTest
 namespace X87Fast
@@ -506,6 +507,103 @@ def checkSpecRef (maxReport : Nat) : IO (Nat × Nat) := do
       fail s!"ref fma {repr rm} {x.toBits.toNat} {y.toBits.toNat} {z.toBits.toNat}" fails; fails := fails + 1
   return (checked, fails)
 
+/-! ### The value-level wrappers and the environment forms
+
+The round-to-nearest value functions (`Ext.add`, `Ext.toF32`, `Ext.cvt32`
+…) against the specification or the reference in mode `.nearestEven`;
+`Ext.cmpPred` against a comparison of the operands' values; and the
+register forms `Ext.addEnv` … against `Ext.arithEnv` and the
+specification `X87.execArithReg`, under control words with each rounding
+control, each precision control (the reserved one included), unmasked
+exceptions and a pending exception. -/
+
+/-- The sign bit, from the sign-and-exponent word. -/
+def signW (x : Ext) : Bool := x.se >>> 15 == 1
+
+/-- An order key of a supported non-NaN encoding: `(0, value)` for a
+finite one, `(±1, 0)` for an infinity; `none` for a NaN or an unsupported
+encoding. -/
+def orderKey (x : Ext) : Option (Int × Rat) :=
+  if x.isUnsupported then none
+  else match x.toRat? with
+    | some r => some (0, r)
+    | none => match x.cls with
+      | .canonical .infinite => some (if signW x then -1 else 1, 0)
+      | _ => none
+
+/-- The IEEE 754 relation of two encodings, from their order keys. -/
+def relOf (x y : Ext) : Spec.Cmp :=
+  match orderKey x, orderKey y with
+  | some a, some b =>
+    if a.1 < b.1 || (a.1 == b.1 && a.2 < b.2) then .lt else if a == b then .eq else .gt
+  | _, _ => .unordered
+
+def allPreds : List CmpPred :=
+  [.eq, .ne, .lt, .le, .gt, .ge, .ult, .ule, .ugt, .uge, .unordered, .ordered]
+
+/-- Control words: the default, each rounding control, precision control
+24, 53 and the reserved `01`, exceptions unmasked; and a status word with a
+pending exception under `0x037E`. -/
+def apiEnvs : List X87.Env :=
+  ([0x037F, 0x077F, 0x0B7F, 0x0F7F, 0x007F, 0x027F, 0x017F, 0x0340, 0x0F40] : List (BitVec 16)).map
+    (fun cw => { cw := cw, sw := { flags := { precision := true }, c1 := true } }) ++
+  [{ cw := 0x037E, sw := { flags := { invalid := true } } }]
+
+def checkApi (maxReport : Nat) : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut fails := 0
+  let fail (name : String) (fails : Nat) : IO Unit := do
+    if fails < maxReport then IO.println s!"FAIL x87-fast {name}"
+  let rn := RoundingMode.nearestEven
+  for x in inputs80 do
+    let hx := s!"{x.toBits.toNat}"
+    checked := checked + 10
+    if x.sign != signW x then fail s!"sign {hx}" fails; fails := fails + 1
+    if x.toF32 != F32.ofBits (Ref.fst32 rn x.toBits).1 then fail s!"toF32 {hx}" fails; fails := fails + 1
+    if x.toF64 != F64.ofBits (Ref.fst64 rn x.toBits).1 then fail s!"toF64 {hx}" fails; fails := fails + 1
+    if x.cvt16.toBitVec != (Ref.fist rn 16 x.toBits).1 then fail s!"cvt16 {hx}" fails; fails := fails + 1
+    if x.cvt32.toBitVec != (Ref.fist rn 32 x.toBits).1 then fail s!"cvt32 {hx}" fails; fails := fails + 1
+    if x.cvt64.toBitVec != (Ref.fist rn 64 x.toBits).1 then fail s!"cvt64 {hx}" fails; fails := fails + 1
+    if x.cvtt16.toBitVec != (Ref.fisttp 16 x.toBits).1 then fail s!"cvtt16 {hx}" fails; fails := fails + 1
+    if x.cvtt32.toBitVec != (Ref.fisttp 32 x.toBits).1 then fail s!"cvtt32 {hx}" fails; fails := fails + 1
+    if x.cvtt64.toBitVec != (Ref.fisttp 64 x.toBits).1 then fail s!"cvtt64 {hx}" fails; fails := fails + 1
+    if x.sqrt != (specSqrt rn (opd x)).1 then fail s!"sqrt {hx}" fails; fails := fails + 1
+  for a in inputs64 do
+    checked := checked + 1
+    if Ext.ofF64 a != Ext.ofBits (Ref.fld64 a.toBits).1 then fail s!"ofF64 {a.toBits.toNat}" fails; fails := fails + 1
+  for n in ints do
+    checked := checked + 3
+    if Ext.ofInt n != Ext.ofBits (Ref.ofInt rn n).1 then fail s!"ofInt {n}" fails; fails := fails + 1
+    let b := BitVec.ofInt 128 n
+    if Ext.ofInt128 b != Ext.ofBits (Ref.ofInt128With rn b).1 then fail s!"ofInt128 {n}" fails; fails := fails + 1
+    if Ext.ofUInt128 b != Ext.ofBits (Ref.ofUInt128With rn b).1 then fail s!"ofUInt128 {n}" fails; fails := fails + 1
+  for ((x, y), i) in pairs80.zipIdx do
+    let h := s!"{x.toBits.toNat} {y.toBits.toNat}"
+    checked := checked + 4
+    if x.add y != (specArith .add rn (opd x) (opd y)).1 then fail s!"add {h}" fails; fails := fails + 1
+    if x.sub y != (specArith .sub rn (opd x) (opd y)).1 then fail s!"sub {h}" fails; fails := fails + 1
+    if x.mul y != (specArith .mul rn (opd x) (opd y)).1 then fail s!"mul {h}" fails; fails := fails + 1
+    if x.div y != (specArith .div rn (opd x) (opd y)).1 then fail s!"div {h}" fails; fails := fails + 1
+    let c := relOf x y
+    for p in allPreds do
+      checked := checked + 1
+      if Ext.cmpPred p x y != p.holds c then fail s!"cmpPred {repr p} {h}" fails; fails := fails + 1
+    if i % 4 == 0 then
+      for env in apiEnvs do
+        let spec (op : ArithOp) := (X87.execArithReg env op x.toBits y.toBits).map (Step.map Ext.ofBits)
+        let ck (op : ArithOp) (r : Option (Step Ext)) : Bool :=
+          r == Ext.arithEnv env op x y && r == spec op
+        checked := checked + 4
+        if !ck .add (Ext.addEnv env x y) then fail s!"addEnv {env.cw.toHex} {h}" fails; fails := fails + 1
+        if !ck .sub (Ext.subEnv env x y) then fail s!"subEnv {env.cw.toHex} {h}" fails; fails := fails + 1
+        if !ck .mul (Ext.mulEnv env x y) then fail s!"mulEnv {env.cw.toHex} {h}" fails; fails := fails + 1
+        if !ck .div (Ext.divEnv env x y) then fail s!"divEnv {env.cw.toHex} {h}" fails; fails := fails + 1
+  for (x, y, z) in triples80 do
+    checked := checked + 1
+    if Ext.fma x y z != (specFma rn x y z).1 then
+      fail s!"fma {x.toBits.toNat} {y.toBits.toNat} {z.toBits.toNat}" fails; fails := fails + 1
+  return (checked, fails)
+
 /-- Block `x87-fast`: (checked, failures). -/
 def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
   let mut checked := 0
@@ -593,6 +691,9 @@ def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
   let (c3, f3) ← checkSpecRef (maxReport - min maxReport fails)
   checked := checked + c3
   fails := fails + f3
+  let (c4, f4) ← checkApi (maxReport - min maxReport fails)
+  checked := checked + c4
+  fails := fails + f4
   IO.println s!"x87-fast: {checked} checks, {fails} failures"
   return (checked, fails)
 

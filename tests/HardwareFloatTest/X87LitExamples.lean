@@ -41,6 +41,8 @@ significand.
   .double` and `.float`; `1.0L` through `F64.ofCLiteral?` and
   `F32.ofCLiteral?`: `wrongType .double .longDouble` and `.float`; through
   `ofCLiteral`: `ParseError.longDouble`.
+* `X87.ofCLiteral?`, on the 80-bit encoding, agrees with
+  `X87.Ext.ofCLiteral?` on each literal above, the rejected ones included.
 -/
 namespace HardwareFloatTest
 namespace X87LitExamples
@@ -125,7 +127,23 @@ def check (quiet : Bool := false) : IO (Nat × Nat) := do
       IO.println s!"FAIL x87 literal example {e.name}: got {e.got} want {e.want}"
     else if !quiet then
       IO.println s!"ok   x87 literal example {e.name}"
-  return (examples.length, fails)
+  -- the encoding-level entry point against the value-level one
+  let lits := ["1.0L", "0.1L", "0.1l", "0x1p-16445L", "0x1p-16446L", "0x1.fffffffffffffffep-16383L",
+    "1.18973149535723176502e+4932L", "1.18973149535723176506e4932L", "0x1p16384L",
+    "1e99999999999999L", "1e-99999999999999L", "1.0", "1.0f", "1.0LL", "-1.0L", ""]
+  for l in lits do
+    let a := (X87.ofCLiteral? l).map fun (b, fl) => (b.toNat, fl)
+    let b := (X87.Ext.ofCLiteral? l).map fun (x, fl) => (x.toBits.toNat, fl)
+    let same := match a, b with
+      | .ok p, .ok q => p == q
+      | .error e, .error e' => reprStr e == reprStr e'
+      | _, _ => false
+    if !same then
+      fails := fails + 1
+      IO.println s!"FAIL x87 literal X87.ofCLiteral? {l.quote}"
+    else if !quiet then
+      IO.println s!"ok   x87 literal X87.ofCLiteral? {l.quote}"
+  return (examples.length + lits.length, fails)
 
 end X87LitExamples
 end HardwareFloatTest
