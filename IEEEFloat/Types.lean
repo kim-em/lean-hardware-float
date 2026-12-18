@@ -54,10 +54,10 @@ on `Bits`; each has its equation `…_def`, by `rfl`.  Compiled code runs
 `IEEEFloat.Fast` (`isNaNU`, `clsU`, …) on the field, and `neg`/`abs` as an
 `xor`/`and` of the sign bit, so no call allocates.
 
-**Imports.**  The architecture APIs still take `BitVec` operands under the
-same names (`X86Float.F64.isNaN`, …), so this module is not imported by
-the `IEEEFloat` umbrella or the architecture libraries yet; import
-`IEEEFloat.Types` directly.
+**Imports.**  `X86Float` imports this module, and its API takes these
+types.  The AArch64 API still takes `BitVec` operands under the same names
+(`AArch64Float.F64.neg`, …), so the `IEEEFloat` umbrella does not import
+it yet; elsewhere, import `IEEEFloat.Types` directly.
 -/
 
 namespace IEEEFloat

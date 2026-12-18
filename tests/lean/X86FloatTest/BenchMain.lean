@@ -564,6 +564,60 @@ def benchValueNs (n : Nat) : IO Unit := do
     row "value f32 isNaN" v32 fun a => ob a.isNaN
     row "value f32 neg" v32 fun a => a.neg.bits.toUInt64
 
+/-- The x86 binary16 and bfloat16 API (`X86Float.F16`/`BF16`), which runs the
+specification at the 16-bit formats: random operands of each format. -/
+def benchHalf (n : Nat) (normalOnly : Bool) : IO Unit := do
+  -- with `normal`, only triples of normal operands of the row's source format
+  let fin (e fb : Nat) (x : UInt64) : Bool :=
+    let be := (x >>> fb.toUInt64) &&& ((1 <<< e.toUInt64) - 1)
+    be != 0 && be != (1 <<< e.toUInt64) - 1
+  let filt (e fb : Nat) (xs : Array (UInt64 × UInt64 × UInt64)) :=
+    if normalOnly then xs.filter (fun (a, b, c) => fin e fb a && fin e fb b && fin e fb c) else xs
+  let h16 := filt 5 10 ((randInputsF ⟨5, 11⟩ 4096 7).map fun (a, b, c) =>
+    (a &&& 0xFFFF, b &&& 0xFFFF, c &&& 0xFFFF))
+  let hb16 := filt 8 7 ((randInputsF ⟨8, 8⟩ 4096 7).map fun (a, b, c) =>
+    (a &&& 0xFFFF, b &&& 0xFFFF, c &&& 0xFFFF))
+  let i32 := filt 8 23 (randInputs .f32 4096 7)
+  let i64 := filt 11 52 (randInputs .f64 4096 7)
+  -- signed integers of magnitude below 2^17, about half of them past the
+  -- binary16 overflow threshold 65520
+  let ints : Array (UInt64 × UInt64 × UInt64) := Id.run do
+    let mut g := Rng.ofSeed 11
+    let mut out := #[]
+    for _ in [0:4096] do
+      let (r, g') := g.next
+      g := g'
+      let m := (r >>> 8) % 131072
+      out := out.push (if r &&& 1 == 1 then 0 - m else m, (0 : UInt64), (0 : UInt64))
+    return out
+  let rm := RoundingMode.nearestEven
+  let h (x : UInt64) : IEEEFloat.F16 := ⟨x.toUInt16⟩
+  let hb (x : UInt64) : IEEEFloat.BF16 := ⟨x.toUInt16⟩
+  let o16 {α : Type} (g : α → UInt16) (r : α × IEEEFloat.Flags) : UInt64 := (g r.1).toUInt64
+  let o {α : Type} [BenchWord α] (r : α × IEEEFloat.Flags) : UInt64 := BenchWord.word r.1
+  benchR "x86 f16 add" n h16 fun a b _ => o16 (·.bits) (X86Float.F16.addWith rm (h a) (h b))
+  benchR "x86 f16 mul" n h16 fun a b _ => o16 (·.bits) (X86Float.F16.mulWith rm (h a) (h b))
+  benchR "x86 f16 div" n h16 fun a b _ => o16 (·.bits) (X86Float.F16.divWith rm (h a) (h b))
+  benchR "x86 f16 sqrt" n h16 fun a _ _ => o16 (·.bits) (X86Float.F16.sqrtWith rm (h a))
+  benchR "x86 f16 fma" n h16 fun a b c => o16 (·.bits) (X86Float.F16.fmaWith rm (h a) (h b) (h c))
+  benchR "x86 f16 add (proj)" n h16 fun a b _ => (X86Float.F16.add (h a) (h b)).bits.toUInt64
+  benchR "x86 f16 min" n h16 fun a b _ => o16 (·.bits) (X86Float.F16.minWith (h a) (h b))
+  benchR "x86 f16 cmpRflags" n h16 fun a b _ => X86Float.F16.cmpRflags (h a) (h b)
+  benchR "x86 f16 lt" n h16 fun a b _ => ob (X86Float.F16.lt (h a) (h b))
+  benchR "x86 f16 isNaN" n h16 fun a _ _ => ob (h a).isNaN
+  benchR "x86 f16 neg" n h16 fun a _ _ => (h a).neg.bits.toUInt64
+  benchR "x86 f16 ofInt32" n ints fun a _ _ => (X86Float.F16.ofInt32 a.toUInt32.toInt32).bits.toUInt64
+  benchR "x86 f16 toInt32?" n h16 fun a _ _ => optN (·.toUInt32.toUInt64) (X86Float.F16.toInt32? (h a))
+  benchR "x86 f16->f32" n h16 fun a _ _ => o (X86Float.F16.toF32With (h a))
+  benchR "x86 f16->f64" n h16 fun a _ _ => o (X86Float.F16.toF64With (h a))
+  benchR "x86 f32->f16" n i32 fun a _ _ => o16 (·.bits) (X86Float.F16.ofF32With rm (fv32 a))
+  benchR "x86 f64->f16" n i64 fun a _ _ => o16 (·.bits) (X86Float.F16.ofF64With rm (fv64 a))
+  benchR "x86 bf16 add" n hb16 fun a b _ => o16 (·.bits) (X86Float.BF16.addWith rm (hb a) (hb b))
+  benchR "x86 bf16 mul" n hb16 fun a b _ => o16 (·.bits) (X86Float.BF16.mulWith rm (hb a) (hb b))
+  benchR "x86 bf16 fma" n hb16 fun a b c => o16 (·.bits) (X86Float.BF16.fmaWith rm (hb a) (hb b) (hb c))
+  benchR "x86 bf16->f32" n hb16 fun a _ _ => o (X86Float.BF16.toF32With (hb a))
+  benchR "x86 f32->bf16" n i32 fun a _ _ => o16 (·.bits) (X86Float.BF16.ofF32With rm (fv32 a))
+
 def main (args0 : List String) : IO UInt32 := do
   let (check, floor, args) := match args0 with
     | "--check" :: p :: rest => (some p, none, rest)
@@ -795,6 +849,9 @@ def main (args0 : List String) : IO UInt32 := do
     benchNativeNs n
   if only.isEmpty || only.contains "valuens" then
     benchValueNs n
+  if only.isEmpty || only.contains "half" then
+    -- the specification is slow: a tenth of the count, at least one call
+    benchHalf (max 1 (n / 10)) normalOnly
   if only.isEmpty || only.contains "direct" then
     benchR "direct U f64 add" n i64 fun a b _ => (Fast.addS B64 Fast.C64 rm a b).1
     benchR "direct F64 f64 add" n i64 fun a b _ => (Fast.F64.addWith rm (fv64 a) (fv64 b)).1.bits
