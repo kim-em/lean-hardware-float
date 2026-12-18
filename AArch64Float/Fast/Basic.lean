@@ -87,6 +87,73 @@ called off their word path.  A call of it is not shared with the reads of
 a closed term for a constant `env`). -/
 @[noinline] def a64PN (env : Env) : Policy := a64P env
 
+/-! ## Flushing and the fast-path guards on words
+
+The FPCR bit that flushes a format, read directly, so that a word path
+builds no `Option Flags`: `keepU` is `unflushedU (a64P env)`, `flushOutU`
+is `(a64P env).flushOutput`, and `guard1`, `guard2`, `guard3`,
+`sqrtGuardU` are the core's guards at `a64P env`. -/
+
+/-- The FPCR bit that flushes format `f`: `FZ16` for binary16, `FZ` otherwise. -/
+@[inline] def flushBit (env : Env) (f : Format) : Bool :=
+  if f = Format.binary16 then env.fz16 else env.fz
+
+theorem flushInput_isNone (env : Env) (f : Format) :
+    ((a64P env).flushInput f).isNone = !flushBit env f := by
+  unfold a64P flushBit; simp only; split <;> cases env.fz16 <;> cases env.fz <;> rfl
+
+/-- Input flushing leaves a finite operand with biased exponent `be` alone. -/
+@[inline] def keepU (env : Env) (f : Format) (be : UInt64) : Bool := !flushBit env f || be != 0
+
+theorem keepU_eq (env : Env) (f : Format) (be : UInt64) :
+    keepU env f be = IEEEFloat.Fast.unflushedU (a64P env) f be := by
+  simp only [keepU, IEEEFloat.Fast.unflushedU, flushInput_isNone]
+
+/-- The output flush of `a64P env`, as a constant. -/
+def underflowOut : Option Flags := some { underflow := true }
+
+/-- Output flushing of format `f`. -/
+@[inline] def flushOutU (env : Env) (f : Format) : Option Flags :=
+  bif flushBit env f then underflowOut else none
+
+theorem flushOutU_eq (env : Env) (f : Format) : flushOutU env f = (a64P env).flushOutput f := by
+  unfold flushOutU flushBit a64P underflowOut; simp only; split <;> cases env.fz16 <;> cases env.fz <;> rfl
+
+@[inline] def guard1 (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua : UInt64) : Bool :=
+  let bea := IEEEFloat.Fast.bexpU C ua
+  IEEEFloat.Fast.finNZ C bea (IEEEFloat.Fast.fracU C ua) && keepU env f bea
+
+@[inline] def guard2 (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua ub : UInt64) : Bool :=
+  let bea := IEEEFloat.Fast.bexpU C ua
+  let beb := IEEEFloat.Fast.bexpU C ub
+  IEEEFloat.Fast.finNZ C bea (IEEEFloat.Fast.fracU C ua) &&
+    IEEEFloat.Fast.finNZ C beb (IEEEFloat.Fast.fracU C ub) && (keepU env f bea && keepU env f beb)
+
+@[inline] def guard3 (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ux uy uz : UInt64) : Bool :=
+  let bx := IEEEFloat.Fast.bexpU C ux
+  let by_ := IEEEFloat.Fast.bexpU C uy
+  let bz := IEEEFloat.Fast.bexpU C uz
+  IEEEFloat.Fast.finNZ C bx (IEEEFloat.Fast.fracU C ux) &&
+    IEEEFloat.Fast.finNZ C by_ (IEEEFloat.Fast.fracU C uy) &&
+    IEEEFloat.Fast.finNZ C bz (IEEEFloat.Fast.fracU C uz) &&
+    (keepU env f bx && keepU env f by_ && keepU env f bz)
+
+@[inline] def sqrtGuardU (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua : UInt64) : Bool :=
+  guard1 env f C ua && !IEEEFloat.Fast.signU C ua && IEEEFloat.Fast.sqrtExpOk C ua
+
+theorem guard1_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua : UInt64) :
+    guard1 env f C ua = IEEEFloat.Fast.fastGuard1 (a64P env) f C ua := by
+  simp only [guard1, IEEEFloat.Fast.fastGuard1, keepU_eq]
+theorem guard2_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua ub : UInt64) :
+    guard2 env f C ua ub = IEEEFloat.Fast.fastGuard2 (a64P env) f C ua ub := by
+  simp only [guard2, IEEEFloat.Fast.fastGuard2, keepU_eq]
+theorem guard3_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ux uy uz : UInt64) :
+    guard3 env f C ux uy uz = IEEEFloat.Fast.fastGuard3 (a64P env) f C ux uy uz := by
+  simp only [guard3, IEEEFloat.Fast.fastGuard3, keepU_eq]
+theorem sqrtGuardU_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua : UInt64) :
+    sqrtGuardU env f C ua = IEEEFloat.Fast.sqrtGuard (a64P env) f C ua := by
+  simp only [sqrtGuardU, IEEEFloat.Fast.sqrtGuard, guard1_eq]
+
 /-! ## NaN operands
 
 `FPProcessNaNs` on words: when an operand is a NaN and input flushing
@@ -165,7 +232,7 @@ abbrev Keep (a : Bits f) : Prop := (aarch64Policy env).flushInput f = none ∨ a
 /-- The NaN path of a one-operand operation, else `k ()`. -/
 @[inline] def withNaN1 (C : IEEEFloat.Fast.Consts) (u : UInt64) (k : Unit → UInt64 × Flags) :
     UInt64 × Flags :=
-  if IEEEFloat.Fast.isNaNU C u && IEEEFloat.Fast.unflushedU (a64P env) f (IEEEFloat.Fast.bexpU C u) then
+  if IEEEFloat.Fast.isNaNU C u && keepU env f (IEEEFloat.Fast.bexpU C u) then
     nanPick1 f env.dn u
   else k ()
 
@@ -173,8 +240,8 @@ abbrev Keep (a : Bits f) : Prop := (aarch64Policy env).flushInput f = none ∨ a
 @[inline] def withNaN2 (C : IEEEFloat.Fast.Consts) (ua ub : UInt64) (k : Unit → UInt64 × Flags) :
     UInt64 × Flags :=
   if (IEEEFloat.Fast.isNaNU C ua || IEEEFloat.Fast.isNaNU C ub) &&
-      IEEEFloat.Fast.unflushedU (a64P env) f (IEEEFloat.Fast.bexpU C ua) &&
-      IEEEFloat.Fast.unflushedU (a64P env) f (IEEEFloat.Fast.bexpU C ub) then
+      keepU env f (IEEEFloat.Fast.bexpU C ua) &&
+      keepU env f (IEEEFloat.Fast.bexpU C ub) then
     nanPick2 f env.dn ua ub
   else k ()
 
@@ -184,9 +251,9 @@ abbrev Keep (a : Bits f) : Prop := (aarch64Policy env).flushInput f = none ∨ a
   if (IEEEFloat.Fast.isNaNU C ux || IEEEFloat.Fast.isNaNU C uy || IEEEFloat.Fast.isNaNU C uz) &&
       !((IEEEFloat.Fast.isZeroU C ux && IEEEFloat.Fast.isInfU C uy) ||
         (IEEEFloat.Fast.isInfU C ux && IEEEFloat.Fast.isZeroU C uy)) &&
-      IEEEFloat.Fast.unflushedU (a64P env) f (IEEEFloat.Fast.bexpU C ux) &&
-      IEEEFloat.Fast.unflushedU (a64P env) f (IEEEFloat.Fast.bexpU C uy) &&
-      IEEEFloat.Fast.unflushedU (a64P env) f (IEEEFloat.Fast.bexpU C uz) then
+      keepU env f (IEEEFloat.Fast.bexpU C ux) &&
+      keepU env f (IEEEFloat.Fast.bexpU C uy) &&
+      keepU env f (IEEEFloat.Fast.bexpU C uz) then
     nanPick3 f env.dn ux uy uz
   else k ()
 
@@ -194,7 +261,7 @@ theorem withNaN1_eq (hf : IEEEFloat.Fast.Good f) (a : Bits f) (r : Bits f × Fla
     (k : Unit → UInt64 × Flags) (hk : outB f (k ()) = r)
     (hr : ∀ r', Keep f env a → (aarch64Policy env).nan.nan1 a = some r' → r = r') :
     outB f (withNaN1 f env (IEEEFloat.Fast.Consts.of f) (toU a) k) = r := by
-  unfold withNaN1; split
+  unfold withNaN1; simp only [keepU_eq]; split
   · rename_i hg
     simp only [Bool.and_eq_true, toU] at hg
     rw [IEEEFloat.Fast.isNaNU_eq hf] at hg
@@ -206,7 +273,7 @@ theorem withNaN2_eq (hf : IEEEFloat.Fast.Good f) (a b : Bits f) (r : Bits f × F
     (k : Unit → UInt64 × Flags) (hk : outB f (k ()) = r)
     (hr : ∀ r', Keep f env a → Keep f env b → (aarch64Policy env).nan.nan2 a b = some r' → r = r') :
     outB f (withNaN2 f env (IEEEFloat.Fast.Consts.of f) (toU a) (toU b) k) = r := by
-  unfold withNaN2; split
+  unfold withNaN2; simp only [keepU_eq]; split
   · rename_i hg
     simp only [Bool.and_eq_true, toU] at hg
     obtain ⟨⟨h1, h2⟩, h3⟩ := hg
@@ -222,7 +289,7 @@ theorem withNaN3_eq (hf : IEEEFloat.Fast.Good f) (x y z : Bits f) (r : Bits f ×
       (((decode x).isZero && (decode y).isInf) || ((decode x).isInf && (decode y).isZero)) = false →
       (aarch64Policy env).nan.nan3 x y z = some r' → r = r') :
     outB f (withNaN3 f env (IEEEFloat.Fast.Consts.of f) (toU x) (toU y) (toU z) k) = r := by
-  unfold withNaN3; split
+  unfold withNaN3; simp only [keepU_eq]; split
   · rename_i hg
     simp only [Bool.and_eq_true, toU, Bool.not_eq_true'] at hg
     obtain ⟨⟨⟨⟨h1, h0⟩, h2⟩, h3⟩, h4⟩ := hg
@@ -246,45 +313,45 @@ record is built (`a64PN`) only for the reference. -/
 /-- `fadd`: the word path of `addUP`, the NaN path, else `Ref.add`. -/
 @[inline] def faddU (rm : RoundingMode) (ua ub : UInt64) : UInt64 × Flags :=
   let C := IEEEFloat.Fast.Consts.of f
-  if IEEEFloat.Fast.fastGuard2 (a64P env) f C ua ub then
+  if guard2 env f C ua ub then
     IEEEFloat.Fast.addFinW C (a64P env).tininess (a64P env).exactTinyUnderflow
-      ((a64P env).flushOutput f) (a64P env).denormalOperand rm ua ub false
+      (flushOutU env f) (a64P env).denormalOperand rm ua ub false
   else withNaN2 f env C ua ub fun _ => inU f (IEEEFloat.Ref.add (a64PN env) f rm (ofU f ua) (ofU f ub))
 /-- `fsub`. -/
 @[inline] def fsubU (rm : RoundingMode) (ua ub : UInt64) : UInt64 × Flags :=
   let C := IEEEFloat.Fast.Consts.of f
-  if IEEEFloat.Fast.fastGuard2 (a64P env) f C ua ub then
+  if guard2 env f C ua ub then
     IEEEFloat.Fast.addFinW C (a64P env).tininess (a64P env).exactTinyUnderflow
-      ((a64P env).flushOutput f) (a64P env).denormalOperand rm ua ub true
+      (flushOutU env f) (a64P env).denormalOperand rm ua ub true
   else withNaN2 f env C ua ub fun _ => inU f (IEEEFloat.Ref.sub (a64PN env) f rm (ofU f ua) (ofU f ub))
 /-- `fmul`. -/
 @[inline] def fmulU (rm : RoundingMode) (ua ub : UInt64) : UInt64 × Flags :=
   let C := IEEEFloat.Fast.Consts.of f
-  if IEEEFloat.Fast.fastGuard2 (a64P env) f C ua ub then
+  if guard2 env f C ua ub then
     IEEEFloat.Fast.mulFinW C (a64P env).tininess (a64P env).exactTinyUnderflow
-      ((a64P env).flushOutput f) (a64P env).denormalOperand rm ua ub
+      (flushOutU env f) (a64P env).denormalOperand rm ua ub
   else withNaN2 f env C ua ub fun _ => inU f (IEEEFloat.Ref.mul (a64PN env) f rm (ofU f ua) (ofU f ub))
 /-- `fdiv`. -/
 @[inline] def fdivU (rm : RoundingMode) (ua ub : UInt64) : UInt64 × Flags :=
   let C := IEEEFloat.Fast.Consts.of f
-  if IEEEFloat.Fast.fastGuard2 (a64P env) f C ua ub then
+  if guard2 env f C ua ub then
     IEEEFloat.Fast.divFinW C (a64P env).tininess (a64P env).exactTinyUnderflow
-      ((a64P env).flushOutput f) (a64P env).denormalOperand rm ua ub
+      (flushOutU env f) (a64P env).denormalOperand rm ua ub
   else withNaN2 f env C ua ub fun _ => inU f (IEEEFloat.Ref.div (a64PN env) f rm (ofU f ua) (ofU f ub))
 /-- `fsqrt`: a negative finite nonzero operand gives the default NaN. -/
 @[inline] def fsqrtU (rm : RoundingMode) (u : UInt64) : UInt64 × Flags :=
   let C := IEEEFloat.Fast.Consts.of f
-  if IEEEFloat.Fast.fastGuard1 (a64P env) f C u && IEEEFloat.Fast.signU C u then
+  if guard1 env f C u && IEEEFloat.Fast.signU C u then
     (toU (AArch64Float.defaultNaN f), { invalid := true })
-  else if IEEEFloat.Fast.sqrtGuard (a64P env) f C u then
+  else if sqrtGuardU env f C u then
     IEEEFloat.Fast.sqrtFinW C (a64P env).denormalOperand rm u
   else withNaN1 f env C u fun _ => inU f (IEEEFloat.Ref.sqrt (a64PN env) f rm (ofU f u))
 /-- `fmadd n m a` = `Va + Vn · Vm`. -/
 @[inline] def fmaddU (rm : RoundingMode) (un um ua : UInt64) : UInt64 × Flags :=
   let C := IEEEFloat.Fast.Consts.of f
-  if IEEEFloat.Fast.fastGuard3 (a64P env) f C un um ua then
+  if guard3 env f C un um ua then
     IEEEFloat.Fast.fmaFinW C (a64P env).tininess (a64P env).exactTinyUnderflow
-      ((a64P env).flushOutput f) (a64P env).denormalOperand rm un um ua
+      (flushOutU env f) (a64P env).denormalOperand rm un um ua
   else withNaN3 f env C un um ua fun _ =>
     inU f (IEEEFloat.Ref.fma (a64PN env) f rm (ofU f un) (ofU f um) (ofU f ua))
 
@@ -292,7 +359,7 @@ theorem faddU_spec (hf : IEEEFloat.Fast.Good f) (rm : RoundingMode) (a b : Bits 
     outB f (faddU f env rm (toU a) (toU b)) = IEEEFloat.Spec.add (aarch64Policy env) f rm a b := by
   rw [← IEEEFloat.Ref.add_eq_spec]
   have key := IEEEFloat.Fast.addUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf rm a b false
-  unfold faddU; simp only; split
+  unfold faddU; simp only [guard2_eq, flushOutU_eq]; split
   · rename_i hg
     simp only [toU] at hg
     unfold IEEEFloat.Fast.addUP at key; rw [ite_eq_left hg] at key; exact key
@@ -305,7 +372,7 @@ theorem fsubU_spec (hf : IEEEFloat.Fast.Good f) (rm : RoundingMode) (a b : Bits 
     outB f (fsubU f env rm (toU a) (toU b)) = IEEEFloat.Spec.sub (aarch64Policy env) f rm a b := by
   rw [← IEEEFloat.Ref.sub_eq_spec]
   have key := IEEEFloat.Fast.addUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf rm a b true
-  unfold fsubU; simp only; split
+  unfold fsubU; simp only [guard2_eq, flushOutU_eq]; split
   · rename_i hg
     simp only [toU] at hg
     unfold IEEEFloat.Fast.addUP at key; rw [ite_eq_left hg] at key; exact key
@@ -318,7 +385,7 @@ theorem fmulU_spec (hf : IEEEFloat.Fast.Good f) (rm : RoundingMode) (a b : Bits 
     outB f (fmulU f env rm (toU a) (toU b)) = IEEEFloat.Spec.mul (aarch64Policy env) f rm a b := by
   rw [← IEEEFloat.Ref.mul_eq_spec]
   have key := IEEEFloat.Fast.mulUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf rm a b
-  unfold fmulU; simp only; split
+  unfold fmulU; simp only [guard2_eq, flushOutU_eq]; split
   · rename_i hg
     simp only [toU] at hg
     unfold IEEEFloat.Fast.mulUP at key; rw [ite_eq_left hg] at key; exact key
@@ -331,7 +398,7 @@ theorem fdivU_spec (hf : IEEEFloat.Fast.Good f) (rm : RoundingMode) (a b : Bits 
     outB f (fdivU f env rm (toU a) (toU b)) = IEEEFloat.Spec.div (aarch64Policy env) f rm a b := by
   rw [← IEEEFloat.Ref.div_eq_spec _ _ _ (nan2_none_right env)]
   have key := IEEEFloat.Fast.divUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf rm a b
-  unfold fdivU; simp only; split
+  unfold fdivU; simp only [guard2_eq, flushOutU_eq]; split
   · rename_i hg
     simp only [toU] at hg
     unfold IEEEFloat.Fast.divUP at key; rw [ite_eq_left hg] at key; exact key
@@ -344,7 +411,7 @@ theorem fsqrtU_spec (hf : IEEEFloat.Fast.Good f) (rm : RoundingMode) (a : Bits f
     outB f (fsqrtU f env rm (toU a)) = IEEEFloat.Spec.sqrt (aarch64Policy env) f rm a := by
   rw [← IEEEFloat.Ref.sqrt_eq_spec _ _ _ (nan1_none env)]
   have key := IEEEFloat.Fast.sqrtUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf rm a
-  unfold fsqrtU; simp only; split
+  unfold fsqrtU; simp only [guard1_eq, sqrtGuardU_eq]; split
   · rename_i hg
     simp only [IEEEFloat.Fast.fastGuard1, Bool.and_eq_true, toU] at hg
     obtain ⟨⟨h1, h2⟩, h3⟩ := hg
@@ -370,7 +437,7 @@ theorem fmaddU_spec (hf : IEEEFloat.Fast.Good f) (rm : RoundingMode) (n m a : Bi
     outB f (fmaddU f env rm (toU n) (toU m) (toU a)) = IEEEFloat.Spec.fma (aarch64Policy env) f rm n m a := by
   rw [← IEEEFloat.Ref.fma_eq_spec]
   have key := IEEEFloat.Fast.fmaUP_eq (a64P env) (aarch64Policy_nan_lawful env) hf rm n m a
-  unfold fmaddU; simp only; split
+  unfold fmaddU; simp only [guard3_eq, flushOutU_eq]; split
   · rename_i hg
     simp only [toU] at hg
     unfold IEEEFloat.Fast.fmaUP at key; rw [ite_eq_left hg] at key; exact key
@@ -394,7 +461,7 @@ subnormal); otherwise the reference. -/
   let bea := IEEEFloat.Fast.bexpU C ua
   let beb := IEEEFloat.Fast.bexpU C ub
   if bea != C.maxBE && beb != C.maxBE &&
-      (IEEEFloat.Fast.unflushedU (a64P env) f bea && IEEEFloat.Fast.unflushedU (a64P env) f beb) then
+      (keepU env f bea && keepU env f beb) then
     let c := IEEEFloat.Fast.cmpU C ua ub
     let r := if (bif max then c == .gt else c == .lt) then ua else ub
     if IEEEFloat.Fast.isZeroU C r then
@@ -402,7 +469,7 @@ subnormal); otherwise the reference. -/
           else IEEEFloat.Fast.signU C ua || IEEEFloat.Fast.signU C ub) then C.signBit else 0, {})
     else
     IEEEFloat.Fast.roundCoreWith C (a64P env).tininess (a64P env).exactTinyUnderflow
-      ((a64P env).flushOutput f) env.mode (IEEEFloat.Fast.signU C r)
+      (flushOutU env f) env.mode (IEEEFloat.Fast.signU C r)
       (IEEEFloat.Fast.sigU C (IEEEFloat.Fast.bexpU C r) (IEEEFloat.Fast.fracU C r))
       (IEEEFloat.Fast.qexpU C (IEEEFloat.Fast.bexpU C r))
   else inU f (Ref.minMax f env max (ofU f ua) (ofU f ub))
@@ -476,7 +543,7 @@ theorem minMaxU_spec (hf : IEEEFloat.Fast.Good f) (max : Bool) (a b : Bits f) :
     outB f (minMaxU f env max (toU a) (toU b)) = Spec.minMax f env max a b := by
   rw [← Ref.minMax_eq_spec]
   unfold minMaxU
-  simp only
+  simp only [keepU_eq, flushOutU_eq]
   split
   · rename_i hg
     have hg' := hg
@@ -534,7 +601,7 @@ theorem minMaxNumU_spec (hf : IEEEFloat.Fast.Good f) (max : Bool) (a b : Bits f)
 integer comparison of the encodings and the invalid rule in `UInt64`. -/
 @[inline] def fpCompareU (signalNaNs : Bool) (ua ub : UInt64) : BitVec 4 × Flags :=
   let C := IEEEFloat.Fast.Consts.of f
-  if ((a64P env).flushInput f).isNone ||
+  if !flushBit env f ||
       (!IEEEFloat.Fast.isSubU C ua && !IEEEFloat.Fast.isSubU C ub) then
     (Spec.nzcv (IEEEFloat.Fast.cmpU C ua ub),
       { invalid := if signalNaNs then IEEEFloat.Fast.isNaNU C ua || IEEEFloat.Fast.isNaNU C ub
@@ -545,7 +612,7 @@ theorem fpCompareU_spec (hf : IEEEFloat.Fast.Good f) (signalNaNs : Bool) (a b : 
     fpCompareU f env signalNaNs (toU a) (toU b) = Spec.fpCompare f env signalNaNs a b := by
   rw [← Ref.fpCompare_eq_spec]
   unfold fpCompareU
-  simp only
+  simp only [← flushInput_isNone]
   split
   · rename_i hg
     have keep : ∀ x : Bits f, ((a64P env).flushInput f).isNone = true ∨
@@ -596,65 +663,114 @@ theorem unorderedU_spec (hf : IEEEFloat.Fast.Good f) (a b : Bits f) :
 
 /-! ## Conversions -/
 
-/-- Conversion at `a64P env`: the word path of `convertUP`, else `Ref.convert`. -/
-@[inline] def cvtU (rm : RoundingMode) (src dst : Format) (u : UInt64) : UInt64 × Flags :=
+/-- The AHP hook takes no operand of the word path of a conversion from
+`src` to `dst`: `AHP` is clear, or the conversion is not to binary16 from
+another format (from binary16 the hook takes only the top exponent, which
+the word path excludes). -/
+@[inline] def ahpOff (src dst : Format) : Bool :=
+  !env.ahp || !(decide (dst = Format.binary16) && !decide (src = Format.binary16))
+/-- Conversion under `env`: the word path of `convertUP` at `a64P env`, else
+`Ref.convert` at `P ()` (`a64P env`, built only there). -/
+@[inline] def cvtU (P : Unit → Policy) (rm : RoundingMode) (src dst : Format) (u : UInt64) :
+    UInt64 × Flags :=
   let Cs := IEEEFloat.Fast.Consts.of src
   let Cd := IEEEFloat.Fast.Consts.of dst
-  if IEEEFloat.Fast.convertGuard (a64P env) src dst Cs rm u then
+  if guard1 env src Cs u && ahpOff env src dst then
     IEEEFloat.Fast.convertFinW Cs Cd (a64P env).tininess (a64P env).exactTinyUnderflow
-      ((a64P env).flushOutput dst) (a64P env).denormalOperand rm u
-  else inU dst (IEEEFloat.Ref.convert (a64PN env) rm src dst (ofU src u))
+      (flushOutU env dst) (a64P env).denormalOperand rm u
+  else inU dst (IEEEFloat.Ref.convert (P ()) rm src dst (ofU src u))
+/-- `fcvtPolicy env`, not inlined. -/
+@[noinline] def fcvtPN (env : Env) : Policy := a64P { env with fz16 := false }
 /-- `fcvt` in mode `rm`, at `fcvtPolicy env` (`FZ16` ignored). -/
 @[inline] def fcvtU (rm : RoundingMode) (src dst : Format) (u : UInt64) : UInt64 × Flags :=
-  cvtU { env with fz16 := false } rm src dst u
+  cvtU { env with fz16 := false } (fun _ => fcvtPN env) rm src dst u
 /-- `bfcvt` in mode `rm`. -/
 @[inline] def bfcvtU (rm : RoundingMode) (u : UInt64) : UInt64 × Flags :=
-  cvtU env rm Format.binary32 Format.bfloat16 u
+  cvtU env (fun _ => a64PN env) rm Format.binary32 Format.bfloat16 u
 /-- `scvtf`/`ucvtf` of an integer in mode `rm`: a magnitude below `2^64`
 directly, a larger one (from 128-bit integers) through the core's sticky
 compression to 63 bits (`IEEEFloat.Fast.ofIntWP`). -/
 @[inline] def ofIntU (rm : RoundingMode) (n : Int) : UInt64 × Flags :=
   if IEEEFloat.Fast.ofIntGuard n then
     IEEEFloat.Fast.ofMagW (IEEEFloat.Fast.Consts.of f) (a64P env).tininess (a64P env).exactTinyUnderflow
-      ((a64P env).flushOutput f) rm (decide (n < 0)) n.natAbs.toUInt64
+      (flushOutU env f) rm (decide (n < 0)) n.natAbs.toUInt64
   else IEEEFloat.Fast.ofIntWP (a64P env) (IEEEFloat.Fast.Consts.of f) rm f n
 /-- `FPToFixed` to a `w`-bit integer in mode `rm`, in the low bits of a word:
-the word path of `toIntUP`, else `Ref.toInt`. -/
+the word path of `toIntUP`, which rounds the magnitude once for the range
+check and the result, else `Ref.toInt`. -/
 @[inline] def toFixedU (rm : RoundingMode) (signed : Bool) (w : Nat) (u : UInt64) : UInt64 × Flags :=
   let C := IEEEFloat.Fast.Consts.of f
-  if IEEEFloat.Fast.toIntGuard (a64P env) f C rm signed w u then IEEEFloat.Fast.toIntFinW C rm w u
+  let be := IEEEFloat.Fast.bexpU C u
+  let s := IEEEFloat.Fast.sigU C be (IEEEFloat.Fast.fracU C u)
+  let q := IEEEFloat.Fast.qexpU C be
+  let neg := IEEEFloat.Fast.signU C u
+  let r := IEEEFloat.Fast.shiftRoundInt rm neg s (-q)
+  if decide (1 ≤ w) && decide (w ≤ 64) && be != C.maxBE &&
+      (keepU env f be || IEEEFloat.Fast.fracU C u == 0) &&
+      (s == 0 || (decide (((IEEEFloat.Fast.log2U s).toNat : Int) + q < 64) &&
+        r.1 ≤ IEEEFloat.Fast.toIntLim signed w neg)) then
+    if s == 0 then (0, {}) else (IEEEFloat.Fast.toIntPat w neg r.1, { precision := r.2 })
   else
     let r := IEEEFloat.Ref.toInt (a64PN env) f rm signed w (ofU f u)
     (r.1.toNat.toUInt64, r.2)
 
-theorem cvtU_eq {src dst : Format} (hs : IEEEFloat.Fast.Good src) (hd : IEEEFloat.Fast.Good dst)
-    (rm : RoundingMode) (a : Bits src) :
-    outB dst (cvtU env rm src dst (toU a)) = IEEEFloat.Ref.convert (aarch64Policy env) rm src dst a := by
-  have key := IEEEFloat.Fast.convertUP_eq (a64P env) hs hd rm a
+theorem toFixedU_eq (rm : RoundingMode) (signed : Bool) (w : Nat) (u : UInt64) :
+    toFixedU f env rm signed w u =
+      IEEEFloat.Fast.toIntUP (a64P env) f (IEEEFloat.Fast.Consts.of f) rm signed w u := by
+  simp only [toFixedU, IEEEFloat.Fast.toIntUP, IEEEFloat.Fast.toIntGuard, IEEEFloat.Fast.toIntInRange,
+    IEEEFloat.Fast.toIntFinW, keepU_eq, a64PN]
+  split <;> rfl
+
+theorem cvtU_eq (P : Unit → Policy) (hP : P () = aarch64Policy env) {src dst : Format}
+    (hs : IEEEFloat.Fast.Good src) (hd : IEEEFloat.Fast.Good dst) (rm : RoundingMode) (a : Bits src) :
+    outB dst (cvtU env P rm src dst (toU a)) = IEEEFloat.Ref.convert (aarch64Policy env) rm src dst a := by
   unfold cvtU; simp only; split
   · rename_i hg
-    simp only [toU] at hg
-    unfold IEEEFloat.Fast.convertUP at key; rw [ite_eq_left hg] at key; exact key
-  · rename_i hg
-    simp only [toU] at hg
-    unfold IEEEFloat.Fast.convertUP at key; rw [ite_eq_right hg] at key; exact key
+    have key := IEEEFloat.Fast.convertUP_eq (a64P env) hs hd rm a
+    simp only [Bool.and_eq_true] at hg
+    obtain ⟨h1, h2⟩ := hg
+    have hcg : IEEEFloat.Fast.convertGuard (a64P env) src dst (IEEEFloat.Fast.Consts.of src) rm
+        a.toNat.toUInt64 = true := by
+      have h1' := h1
+      rw [guard1_eq] at h1'
+      simp only [toU] at h1'
+      simp only [IEEEFloat.Fast.convertGuard, h1', Bool.true_and]
+      rw [show BitVec.ofNat src.width a.toNat.toUInt64.toNat = a from ofU_toU src hs a]
+      simp only [a64P]
+      cases hah : env.ahp
+      · rfl
+      · simp only [ahpOff, hah, Bool.not_true, Bool.false_or, Bool.not_eq_true', Bool.and_eq_false_iff,
+          decide_eq_false_iff_not, Bool.not_eq_false', decide_eq_true_eq] at h2
+        simp only [Bool.cond_true, ahpHook]
+        rw [ite_eq_right (by rintro ⟨h3, h4⟩; rcases h2 with h2 | h2 <;> contradiction)]
+        rw [ite_eq_right]
+        · rfl
+        rintro ⟨rfl, -, hb⟩
+        simp only [guard1, IEEEFloat.Fast.finNZ, Bool.and_eq_true, toU] at h1
+        have hm := IEEEFloat.Fast.maxBE_eq hs a
+        rw [h1.1.1] at hm
+        simp only [hb] at hm
+        exact absurd hm (by decide)
+    unfold IEEEFloat.Fast.convertUP at key; rw [ite_eq_left hcg] at key
+    rw [flushOutU_eq]; exact key
+  · rw [hP, ofU_toU src hs, outB_inU dst hd]
 
 theorem fcvtU_spec {src dst : Format} (hs : IEEEFloat.Fast.Good src) (hd : IEEEFloat.Fast.Good dst)
     (rm : RoundingMode) (a : Bits src) :
     outB dst (fcvtU env rm src dst (toU a)) = IEEEFloat.Spec.convert (fcvtPolicy env) rm src dst a := by
   rw [← IEEEFloat.Ref.convert_eq_spec]
-  exact cvtU_eq { env with fz16 := false } hs hd rm a
+  exact cvtU_eq { env with fz16 := false } (fun _ => fcvtPN env) rfl hs hd rm a
 
 theorem bfcvtU_spec (rm : RoundingMode) (a : Bits Format.binary32) :
     outB Format.bfloat16 (bfcvtU env rm (toU a)) =
       IEEEFloat.Spec.convert (aarch64Policy env) rm Format.binary32 Format.bfloat16 a := by
   rw [← IEEEFloat.Ref.convert_eq_spec]
-  exact cvtU_eq env IEEEFloat.Fast.good_binary32 IEEEFloat.Fast.good_bfloat16 rm a
+  exact cvtU_eq env (fun _ => a64PN env) rfl IEEEFloat.Fast.good_binary32 IEEEFloat.Fast.good_bfloat16 rm a
 
 theorem ofIntU_spec (hf : IEEEFloat.Fast.Good f) (rm : RoundingMode) (n : Int) :
     outB f (ofIntU f env rm n) = IEEEFloat.Spec.ofInt (aarch64Policy env) f rm n := by
   rw [← IEEEFloat.Ref.ofInt_eq_spec]
-  unfold ofIntU; split
+  unfold ofIntU; rw [flushOutU_eq]; split
   · rename_i h
     have := IEEEFloat.Fast.ofIntUP_eq (a64P env) hf rm n
     unfold IEEEFloat.Fast.ofIntUP at this
@@ -666,15 +782,8 @@ theorem toFixedU_spec (hf : IEEEFloat.Fast.Good f) (rm : RoundingMode) (signed :
     (a : Bits f) :
     toFixedU f env rm signed w (toU a) =
       ((Spec.toFixed f env rm signed w a).1.toNat.toUInt64, (Spec.toFixed f env rm signed w a).2) := by
-  rw [toFixed_eq_ref]
-  have key := IEEEFloat.Fast.toIntUP_eq (a64P env) hf rm signed w a
-  unfold toFixedU; simp only; split
-  · rename_i hg
-    simp only [toU] at hg
-    unfold IEEEFloat.Fast.toIntUP at key; rw [ite_eq_left hg] at key; exact key
-  · rename_i hg
-    simp only [toU] at hg
-    unfold IEEEFloat.Fast.toIntUP at key; rw [ite_eq_right hg] at key; exact key
+  rw [toFixed_eq_ref, toFixedU_eq]
+  exact IEEEFloat.Fast.toIntUP_eq (a64P env) hf rm signed w a
 
 end Fast
 

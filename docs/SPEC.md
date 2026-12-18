@@ -1644,7 +1644,10 @@ no trap is enabled, otherwise `finish`). An operation runs a kernel's word
 path when its guard holds, then the NaN path, and otherwise the kernel's
 fallback, the reference at `a64PN env` (`a64P env`, not inlined): the word
 and NaN paths read only fields of `a64P env`, so an `opEnv` form builds the
-policy record only for the reference. A kernel's
+policy record only for the reference. The word paths read the FPCR bits
+directly: the flush bit of the format (`flushBit`, `keepU`, `flushOutU`),
+`AHP` with the formats for `fcvt` (`ahpOff`), and `toFixedU` rounds the
+magnitude once for both the range check and the result. A kernel's
 word path builds no `BitVec` or `Nat` for an operand or a result; its
 fallback to the reference rebuilds the operands it leaves to `Ref` as
 `BitVec`s (for example a zero or infinite operand of `addUP`, or a

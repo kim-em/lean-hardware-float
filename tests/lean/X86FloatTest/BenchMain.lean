@@ -131,6 +131,14 @@ def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
   benchR "a64 f16 fma fz16" n i16 fun a b c => oN (AArch64Float.F16.maddEnv ez (v16 a) (v16 b) (v16 c))
   benchR "a64 f64 add (proj)" n i64 fun a b _ => (AArch64Float.F64.add (v64 a) (v64 b)).bits
   benchR "a64 f64 addEnv default" n i64 fun a b _ => oN (AArch64Float.F64.addEnv e (v64 a) (v64 b))
+  -- the conversion `…Env` forms, with flushing and with alternative half precision
+  let ea : AArch64Float.Env := { ahp := true }
+  benchR "a64 f64->f16 Env" n i64 fun a _ _ => oN (AArch64Float.F64.toF16Env e (v64 a))
+  benchR "a64 f64->f16 Env ahp" n i64 fun a _ _ => oN (AArch64Float.F64.toF16Env ea (v64 a))
+  benchR "a64 f32->f16 Env fz" n i32 fun a _ _ => oN (AArch64Float.F32.toF16Env ez (v32 a))
+  benchR "a64 f32->bf16 Env fz" n i32 fun a _ _ => oN (AArch64Float.F32.toBF16Env ez (v32 a))
+  benchR "a64 f64 cvtzs64Env fz" n i64 fun a _ _ => oN (AArch64Float.F64.cvtzs64Env ez (v64 a))
+  benchR "a64 f64 cvtas64Env" n i64 fun a _ _ => oN (AArch64Float.F64.cvtas64Env e (v64 a))
   -- comparisons, min/max and conversions
   benchR "a64 f64 cmp" n i64 fun a b _ => o (AArch64Float.F64.cmpWith (v64 a) (v64 b))
   benchR "a64 f64 min" n i64 fun a b _ => o (AArch64Float.F64.minWith (v64 a) (v64 b))
