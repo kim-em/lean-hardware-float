@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import AArch64Float.Csimp
+public import AArch64Float.Fast.Csimp
 public import AArch64Float.C.Basic
 public import IEEEFloat.CmpPred
 

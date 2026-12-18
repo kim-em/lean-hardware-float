@@ -28,7 +28,7 @@ is a declaration under `Rat`, `IEEEFloat.Spec`, `IEEEFloat.Ref`,
 declaration of the binary128 API namespace itself (an entry compiled
 without its hook calls its own definition, and the policy definitions build
 their NaNs with `encode`), or one of the generic C definitions
-`IEEEFloat.C.fmin`, `fmax`, `copysign` and `AArch64Float.C.signbit` …
+`IEEEFloat.C.fmin`, `fmax`, `copysign` and `IEEEFloat.C.signbit` …
 `fpclassify` (which decode).  Reaching one fails the check.  There is no fallback allowlist:
 the only declarations under those prefixes that may be reached are the
 integer helpers named in `integerDecls`: the binary128 parsers' and
@@ -51,7 +51,7 @@ The check also requires, in the environment of `import AArch64Float`, the
 exact first `@[csimp]` target of each hooked entry (`hooked`): every
 operation of `F128` and its literal parsers and shortest decimal printer,
 and the entries of `C.LongDouble` hooked in
-`AArch64Float/C/LongDoubleFast.lean` and `LongDoublePermitted.lean`.  The
+`AArch64Float/C/LongDouble/Fast.lean` and `LongDouble/Permitted.lean`.  The
 entries that are integer code as defined (`unhooked`: `ofCLiteral?`, the
 hex printer and its parser) must have no hook.
 
@@ -104,9 +104,9 @@ structure View where
   excluded : List Name
 
 def f128 (s : String) : Name := `AArch64Float.F128 ++ s.toName
-def fastF128 (s : String) : Name := `AArch64Float.Fast.F128 ++ s.toName
+def fastF128 (s : String) : Name := `AArch64Float.F128.Fast ++ s.toName
 def ld (s : String) : Name := `AArch64Float.C.LongDouble ++ s.toName
-def fastLD (s : String) : Name := `AArch64Float.Fast.C.LongDouble ++ s.toName
+def fastLD (s : String) : Name := `AArch64Float.C.LongDouble.Fast ++ s.toName
 
 /-- The entries of `AArch64Float/F128/Basic.lean`. -/
 def f128Ops : List String :=
@@ -120,8 +120,8 @@ def f128Ops : List String :=
    "truncUInt32", "truncUInt64With", "truncUInt64", "truncUInt128With", "truncUInt128",
    "toInt32?", "toInt64?", "toInt128?", "toUInt32?", "toUInt64?", "toUInt128?"]
 
-/-- The literal and printing entries of `AArch64Float/F128/Literal.lean` and
-`Print.lean` with their exact hook target: the bounded parsers and the
+/-- The literal and printing entries of `AArch64Float/F128/Literal/API.lean` and
+`Literal/Print.lean` with their exact hook target: the bounded parsers and the
 shortest decimal printer on natural numbers. -/
 def f128TextHooked : List (String × Name) :=
   [("ofCLiteralWith?", f128 "ofCLiteralWithImpl?"), ("ofSignedLiteral?", f128 "ofSignedLiteralImpl?"),
@@ -237,9 +237,9 @@ def ratPrefixes : List Name :=
 
 def ratNames : List Name :=
   [`IEEEFloat.decode, `IEEEFloat.decodeFields, `IEEEFloat.encode, `IEEEFloat.encodeFields,
-   `IEEEFloat.C.fmin, `IEEEFloat.C.fmax, `IEEEFloat.C.copysign, `AArch64Float.C.signbit,
-   `AArch64Float.C.isnan, `AArch64Float.C.isinf, `AArch64Float.C.isfinite,
-   `AArch64Float.C.isnormal, `AArch64Float.C.fpclassify]
+   `IEEEFloat.C.fmin, `IEEEFloat.C.fmax, `IEEEFloat.C.copysign, `IEEEFloat.C.signbit,
+   `IEEEFloat.C.isnan, `IEEEFloat.C.isinf, `IEEEFloat.C.isfinite,
+   `IEEEFloat.C.isnormal, `IEEEFloat.C.fpclassify]
 
 /-- A private declaration is judged by the name it was declared with: the
 private helpers of the binary128 namespace are under its prefix. -/
@@ -255,10 +255,11 @@ def isIntegerName : Name → Bool
 def isInteger (n : Name) : Bool := isIntegerName (userName n)
 
 /-- A rational node; under `text`, the policy of the literal and printing
-entries (`textEntries`). -/
+entries (`textEntries`).  The fast implementation `AArch64Float.F128.Fast`,
+under the rational prefix `AArch64Float.F128`, is integer code. -/
 def isRational (text : Bool) (n' : Name) : Bool :=
   let n := userName n'
-  !isInteger n &&
+  !isInteger n && !(`AArch64Float.F128.Fast).isPrefixOf n &&
     if text then
       (`Rat).isPrefixOf n || n == `IEEEFloat.round || n == `IEEEFloat.roundBits ||
         ([`IEEEFloat.Spec, `IEEEFloat.Ref, `AArch64Float.Spec, `AArch64Float.Ref,
@@ -452,7 +453,7 @@ unsafe def main : IO UInt32 := do
   let mut bites := 0
   for (fx, tgt) in [(`X86FloatTest.F128CsimpFixture.noHook, fastF128 "add"),
       (`X86FloatTest.F128CsimpFixture.noHookC, fastLD "fmin"),
-      (`AArch64Float.Fast.F128.AuditFixture.behindHelper, Name.anonymous)] do
+      (`AArch64Float.F128.Fast.AuditFixture.behindHelper, Name.anonymous)] do
     bites := bites + 1
     if (IR.findEnvDecl env fx).isNone then
       bite := bite + 1; IO.println s!"bite: fixture {fx} has no IR declaration"

@@ -46,7 +46,7 @@ All of these are definitionally the specification (`AArch64Float.Spec`,
 `AArch64Float.EnvOps`, and the core's operations at `aarch64Policy` on
 `toBits`), so consumers can unfold them to it.  Compiled code runs the fast
 implementation (`AArch64Float.Fast`) on the `UInt` fields, through the
-`@[csimp]` hooks of `AArch64Float/Csimp.lean`, and in the default
+`@[csimp]` hooks of `AArch64Float/Fast/Csimp.lean`, and in the default
 environment the native path of `AArch64Float/Native.lean`.
 -/
 

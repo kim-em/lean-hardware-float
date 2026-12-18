@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import AArch64Float.Csimp
+public import AArch64Float.Fast.Csimp
 public import AArch64Float.LeanFloat
 public import IEEEFloat.Fast.NaNMask
 import all Init.Data.SInt.Float
@@ -37,7 +37,7 @@ result test.  Core exposes the bodies of its signed conversions only through
 
 The `@[csimp]` lemmas `F64.add_eq_native : @F64.add = @Native.F64.add` state
 bit-level equality on every input.  This module imports
-`AArch64Float/Csimp.lean`, whose hooks to the integer implementation stay in
+`AArch64Float/Fast/Csimp.lean`, whose hooks to the integer implementation stay in
 place for consumers that import only that module, so its own hooks come
 later in every import order and win.  The `…With` and `…Env` operations,
 every other FPCR setting (rounding modes, FZ, FZ16, DN, AHP), binary16,

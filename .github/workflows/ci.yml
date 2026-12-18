@@ -66,7 +66,7 @@ jobs:
         run: lean --version
       - name: Build libraries (IEEEFloat, X86Float, AArch64Float)
         run: lake build
-      - name: Generated AArch64 FastAPI and @[csimp] hooks are current
+      - name: Generated AArch64 Fast.API and @[csimp] hooks are current
         run: python3 scripts/gen-a64-fast-api.py --check
       - name: Build test executables
         run: lake build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64sweep a64bfcvt x87hwdiff x87arithdiff x87execdiff

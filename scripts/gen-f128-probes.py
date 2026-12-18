@@ -7,13 +7,13 @@ Usage: scripts/gen-f128-probes.py [repo root]
 Writes, under tests/lean/X86FloatTest:
 * F128ProbeFull.lean, F128ProbeNarrow.lean: one probe definition per `def` of
   AArch64Float/F128/Basic.lean and per public literal and printing entry of
-  AArch64Float/F128/Literal.lean and Print.lean, under `import AArch64Float`
+  AArch64Float/F128/Literal/API.lean and Literal/Print.lean, under `import AArch64Float`
   and `import AArch64Float.F128`;
 * LongDoubleProbeFull.lean, LongDoubleProbeC.lean, LongDoubleProbeNarrow.lean:
-  one per `def` of AArch64Float/C/LongDoubleBasic.lean, under
+  one per `def` of AArch64Float/C/LongDouble/Basic.lean, under
   `import AArch64Float`, `import AArch64Float.C` and
   `import AArch64Float.C.LongDouble` (the first also calls the evaluation
-  functions of AArch64Float/C/LongDoublePermitted.lean).
+  functions of AArch64Float/C/LongDouble/Permitted.lean).
 tests/lean/X86FloatTest/F128CsimpCheck.lean walks them.
 """
 import os
@@ -95,14 +95,14 @@ namespace X86FloatTest.{modname}
 f128_text = ['ofCLiteralWith?', 'ofCLiteral?', 'ofSignedLiteral?', 'toHexString',
              'toShortestDecimal', 'parseHexOutput']
 f128 = entries_of('AArch64Float/F128/Basic.lean') + [
-    e for e in entries_of('AArch64Float/F128/Literal.lean') + entries_of('AArch64Float/F128/Print.lean')
+    e for e in entries_of('AArch64Float/F128/Literal/API.lean') + entries_of('AArch64Float/F128/Literal/Print.lean')
     if e[0] in f128_text]
 assert len(f128) == 64 + len(f128_text), len(f128)
 f128_open = 'open IEEEFloat IEEEFloat.Literal AArch64Float\nopen AArch64Float.F128 (fmt)'
 probe('F128ProbeFull', 'AArch64Float', 'AArch64Float.F128', 'F128', f128, f128_open)
 probe('F128ProbeNarrow', 'AArch64Float.F128', 'AArch64Float.F128', 'F128', f128, f128_open)
 
-ld = entries_of('AArch64Float/C/LongDoubleBasic.lean')
+ld = entries_of('AArch64Float/C/LongDouble/Basic.lean')
 ld_open = 'open IEEEFloat AArch64Float AArch64Float.C\nopen AArch64Float.C.LongDouble (T)'
 ld_eval = '''
 def p_binEval (op : IEEEFloat.C.BinOp) (a b : T) : T := C.LongDouble.binEval op a b

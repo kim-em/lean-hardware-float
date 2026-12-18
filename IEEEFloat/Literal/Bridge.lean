@@ -30,8 +30,8 @@ open IEEEFloat
 
 The format-generic part of the bridge between the printers and the public
 C parsers (`X86Float/Literal/Bridge.lean` states it for `F64` and `F32`,
-`X86Float/X87/Print.lean` for the x87 format and
-`AArch64Float/F128/Print.lean` for binary128): the signed parser
+`X86Float/X87/Literal/Print.lean` for the x87 format and
+`AArch64Float/F128/Literal/Print.lean` for binary128): the signed parser
 `signedLiteral f ty` for any format and C type, its grammar characterisation,
 the round trips of the shortest decimal and hex strings, the retyping of a
 printed constant by a suffix, and the minimality and closeness of the

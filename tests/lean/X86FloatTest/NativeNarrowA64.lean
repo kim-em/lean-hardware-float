@@ -4,12 +4,12 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import AArch64Float.Csimp
+public import AArch64Float.Fast.Csimp
 
 open IEEEFloat
 
 /-!
-# Compiled AArch64 calls under the narrow import `AArch64Float.Csimp`
+# Compiled AArch64 calls under the narrow import `AArch64Float.Fast.Csimp`
 
 A downstream `module` that imports the integer hooks without `AArch64Float`
 (so without the native path).  `X86FloatTest.NativeCheck` requires each

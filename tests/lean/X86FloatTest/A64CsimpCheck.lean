@@ -13,16 +13,18 @@ Run by `scripts/audit.sh` (`lake env lean --run`).  For each wrapper of
 their bodies, so that a wrapper rewritten to call the specification
 directly still fails), requires its compiled IR declaration, walks the compiled IR call graph of
 `import AArch64Float` and checks that it reaches the reference
-implementation (`AArch64Float.RefAPI`), the fast implementation
-(`AArch64Float.Fast`, with `Fast.F64` and the rest) or a native entry point
+implementation (`AArch64Float.Ref`), the fast implementation
+(`AArch64Float.Fast`, with `Fast.F64` and the rest, `AArch64Float.F128.Fast`
+and `AArch64Float.C.LongDouble.Fast`) or a native entry point
 (`AArch64Float.Native`), and never an API function compiled without its
 `@[csimp]` hook nor the specification (`AArch64Float.Spec`).  A wrapper
 compiled in a module where the hooks are not visible calls the API
 function itself, which runs the rational specification.
 
-The wrappers that are not API calls (`hooked`: the ordinary-C `toInt32?` …
-`toUInt64?`, classification, and the sign operations) have `@[csimp]` hooks
-of their own (`AArch64Float/C/Fast.lean`); for each, the check requires the
+The target-independent part of the view (`hooked`: the ordinary-C
+`toInt32?` … `toUInt64?`, classification, and the sign operations of
+`IEEEFloat.C.Double`/`IEEEFloat.C.Single`) has `@[csimp]` hooks of its own
+(`IEEEFloat/C/Types.lean`); for each, the check requires the
 hook and walks the compiled call graph of its replacement in the same way.
 The walk continues through implementation code, so a specification call
 behind an implementation helper is still found
@@ -37,12 +39,15 @@ open Lean
 
 /-- The implementation: the reference and fast integer code, the native
 entry points, and the word-level functions of the value types
-(`IEEEFloat.F64.Fast`, `IEEEFloat.F32.Fast`), which the walk enters too, so
-that a specification call behind one is still found. -/
+(`IEEEFloat.F64.Fast`, `IEEEFloat.F32.Fast`) and of the target-independent
+C view (`IEEEFloat.C.Double.Fast`, `IEEEFloat.C.Single.Fast`), which the
+walk enters too, so that a specification call behind one is still found. -/
 def isImpl (n : Name) : Bool :=
-  (`AArch64Float.RefAPI).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n ||
+  (`AArch64Float.Ref).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n ||
+    (`AArch64Float.F128.Fast).isPrefixOf n || (`AArch64Float.C.LongDouble.Fast).isPrefixOf n ||
     (`AArch64Float.Native).isPrefixOf n || (`IEEEFloat.F64.Fast).isPrefixOf n ||
-    (`IEEEFloat.F32.Fast).isPrefixOf n
+    (`IEEEFloat.F32.Fast).isPrefixOf n || (`IEEEFloat.C.Double.Fast).isPrefixOf n ||
+    (`IEEEFloat.C.Single.Fast).isPrefixOf n
 
 /-- The C-view sign operations: `neg` and `fabs` are the value types' own
 (`F64.neg`, `F64.abs`), whose compiled code is already the word operation,
@@ -64,14 +69,14 @@ def wrappers : List Name :=
   (ops ++ ["toFloat"]).map (fun o => `AArch64Float.C.Double ++ o.toName) ++
     (ops ++ ["toDouble"]).map (fun o => `AArch64Float.C.Single ++ o.toName)
 
-/-- The C-view operations with their own `@[csimp]` hook, per format. -/
+/-- The target-independent C-view operations, with their own `@[csimp]` hook, per format. -/
 def hookedOps : List String :=
   ["toInt32?", "toInt64?", "toUInt32?", "toUInt64?", "signbit", "isnan", "isinf", "isfinite",
    "isnormal", "fpclassify", "neg", "fabs", "copysign"]
 
 def hooked : List Name :=
-  hookedOps.map (fun o => `AArch64Float.C.Double ++ o.toName) ++
-    hookedOps.map (fun o => `AArch64Float.C.Single ++ o.toName)
+  hookedOps.map (fun o => `IEEEFloat.C.Double ++ o.toName) ++
+    hookedOps.map (fun o => `IEEEFloat.C.Single ++ o.toName)
 
 /-- Does the compiled code of `c` reach the implementation, and which slow
 declarations does it call? -/

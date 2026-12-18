@@ -4,12 +4,12 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.Fast.C
+public import X86Float.C.Fast
 
 open IEEEFloat
 
 /-!
-# Compiled x86 calls under the narrow import `X86Float.Fast.C`
+# Compiled x86 calls under the narrow import `X86Float.C.Fast`
 
 A downstream `module` that imports the integer hooks without `X86Float` (so
 without the native path).  `X86FloatTest.NativeCheck` requires each

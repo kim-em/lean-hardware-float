@@ -4,14 +4,14 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.Fast.C
+public import X86Float.C.Fast
 
 open IEEEFloat
 
 /-!
-# Compiled callers of the C view under the narrow import `X86Float.Fast.C` (the integer hooks without the native path)
+# Compiled callers of the C view under the narrow import `X86Float.C.Fast` (the integer hooks without the native path)
 
-A downstream `module` that imports only `X86Float.Fast.C` and calls every entry point
+A downstream `module` that imports only `X86Float.C.Fast` and calls every entry point
 of `C.Double` and `C.Single` it provides, one definition per entry point.
 `X86FloatTest/CViewCsimpCheck.lean` walks the compiled code of each one.
 Test code only.
@@ -42,6 +42,7 @@ def p_signbit (a : T) : Bool := C.Double.signbit a
 def p_isnan (a : T) : Bool := C.Double.isnan a
 def p_isinf (a : T) : Bool := C.Double.isinf a
 def p_isfinite (a : T) : Bool := C.Double.isfinite a
+def p_isnormal (a : T) : Bool := C.Double.isnormal a
 def p_fpclassify (a : T) : C.FpCategory := C.Double.fpclassify a
 def p_eq (a b : T) : Bool := C.Double.eq a b
 def p_ne (a b : T) : Bool := C.Double.ne a b
@@ -86,6 +87,7 @@ def p_signbit (a : T) : Bool := C.Single.signbit a
 def p_isnan (a : T) : Bool := C.Single.isnan a
 def p_isinf (a : T) : Bool := C.Single.isinf a
 def p_isfinite (a : T) : Bool := C.Single.isfinite a
+def p_isnormal (a : T) : Bool := C.Single.isnormal a
 def p_fpclassify (a : T) : C.FpCategory := C.Single.fpclassify a
 def p_eq (a b : T) : Bool := C.Single.eq a b
 def p_ne (a b : T) : Bool := C.Single.ne a b

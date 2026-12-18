@@ -9,8 +9,8 @@ public import IEEEFloat.Core.LeanFloatCompare
 public import IEEEFloat.Core.LeanFloatInt
 public import AArch64Float.C.MinMax
 public import AArch64Float.API.Basic
-public import AArch64Float.Theory
-public import AArch64Float.C.Quiet
+public import AArch64Float.Theory.Policy
+public import AArch64Float.Theory.QuietNaN
 
 @[expose] public section
 

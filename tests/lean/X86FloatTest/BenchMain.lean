@@ -85,7 +85,7 @@ def randInputsF (f : RawFmt) (n : Nat) (seed : UInt64) : Array (UInt64 × UInt64
   return out
 
 /-- Benchmark encoding of an A64 C `fpclassify` result. -/
-def catN' : AArch64Float.C.FpCategory → UInt64
+def catN' : IEEEFloat.C.FpCategory → UInt64
   | .nan => 0 | .infinite => 1 | .zero => 2 | .subnormal => 3 | .normal => 4
 
 /-- The AArch64 public API (`AArch64Float.F16`/`F32`/`F64`, compiled via its
@@ -157,25 +157,25 @@ def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
   -- the C view: ordinary-C float to integer, classification and the sign operations
   let ob (b : Bool) : UInt64 := if b then 1 else 0
   let optN {α : Type} (g : α → UInt64) : Option α → UInt64 := fun | some x => g x | none => 0x55
-  benchR "a64 C double toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (AArch64Float.C.Double.toInt32? (v64 a))
-  benchR "a64 C double toInt64?" n i64 fun a _ _ => optN (·.toUInt64) (AArch64Float.C.Double.toInt64? (v64 a))
-  benchR "a64 C double toUInt32?" n i64 fun a _ _ => optN (·.toUInt64) (AArch64Float.C.Double.toUInt32? (v64 a))
-  benchR "a64 C double toUInt64?" n i64 fun a _ _ => optN id (AArch64Float.C.Double.toUInt64? (v64 a))
-  benchR "a64 C float toInt32?" n i32 fun a _ _ => optN (·.toUInt32.toUInt64) (AArch64Float.C.Single.toInt32? (v32 a))
-  benchR "a64 C float toInt64?" n i32 fun a _ _ => optN (·.toUInt64) (AArch64Float.C.Single.toInt64? (v32 a))
-  benchR "a64 C float toUInt32?" n i32 fun a _ _ => optN (·.toUInt64) (AArch64Float.C.Single.toUInt32? (v32 a))
-  benchR "a64 C float toUInt64?" n i32 fun a _ _ => optN id (AArch64Float.C.Single.toUInt64? (v32 a))
-  benchR "a64 C double neg" n i64 fun a _ _ => BenchWord.word (AArch64Float.C.Double.neg (v64 a))
-  benchR "a64 C double fabs" n i64 fun a _ _ => BenchWord.word (AArch64Float.C.Double.fabs (v64 a))
-  benchR "a64 C double signbit" n i64 fun a _ _ => ob (AArch64Float.C.Double.signbit (v64 a))
-  benchR "a64 C double isnan" n i64 fun a _ _ => ob (AArch64Float.C.Double.isnan (v64 a))
-  benchR "a64 C double isinf" n i64 fun a _ _ => ob (AArch64Float.C.Double.isinf (v64 a))
-  benchR "a64 C double isfinite" n i64 fun a _ _ => ob (AArch64Float.C.Double.isfinite (v64 a))
-  benchR "a64 C double isnormal" n i64 fun a _ _ => ob (AArch64Float.C.Double.isnormal (v64 a))
-  benchR "a64 C double fpclassify" n i64 fun a _ _ => catN' (AArch64Float.C.Double.fpclassify (v64 a))
-  benchR "a64 C float neg" n i32 fun a _ _ => BenchWord.word (AArch64Float.C.Single.neg (v32 a))
-  benchR "a64 C float isnan" n i32 fun a _ _ => ob (AArch64Float.C.Single.isnan (v32 a))
-  benchR "a64 C float fpclassify" n i32 fun a _ _ => catN' (AArch64Float.C.Single.fpclassify (v32 a))
+  benchR "a64 C double toInt32?" n i64 fun a _ _ => optN (·.toUInt32.toUInt64) (IEEEFloat.C.Double.toInt32? (v64 a))
+  benchR "a64 C double toInt64?" n i64 fun a _ _ => optN (·.toUInt64) (IEEEFloat.C.Double.toInt64? (v64 a))
+  benchR "a64 C double toUInt32?" n i64 fun a _ _ => optN (·.toUInt64) (IEEEFloat.C.Double.toUInt32? (v64 a))
+  benchR "a64 C double toUInt64?" n i64 fun a _ _ => optN id (IEEEFloat.C.Double.toUInt64? (v64 a))
+  benchR "a64 C float toInt32?" n i32 fun a _ _ => optN (·.toUInt32.toUInt64) (IEEEFloat.C.Single.toInt32? (v32 a))
+  benchR "a64 C float toInt64?" n i32 fun a _ _ => optN (·.toUInt64) (IEEEFloat.C.Single.toInt64? (v32 a))
+  benchR "a64 C float toUInt32?" n i32 fun a _ _ => optN (·.toUInt64) (IEEEFloat.C.Single.toUInt32? (v32 a))
+  benchR "a64 C float toUInt64?" n i32 fun a _ _ => optN id (IEEEFloat.C.Single.toUInt64? (v32 a))
+  benchR "a64 C double neg" n i64 fun a _ _ => BenchWord.word (IEEEFloat.C.Double.neg (v64 a))
+  benchR "a64 C double fabs" n i64 fun a _ _ => BenchWord.word (IEEEFloat.C.Double.fabs (v64 a))
+  benchR "a64 C double signbit" n i64 fun a _ _ => ob (IEEEFloat.C.Double.signbit (v64 a))
+  benchR "a64 C double isnan" n i64 fun a _ _ => ob (IEEEFloat.C.Double.isnan (v64 a))
+  benchR "a64 C double isinf" n i64 fun a _ _ => ob (IEEEFloat.C.Double.isinf (v64 a))
+  benchR "a64 C double isfinite" n i64 fun a _ _ => ob (IEEEFloat.C.Double.isfinite (v64 a))
+  benchR "a64 C double isnormal" n i64 fun a _ _ => ob (IEEEFloat.C.Double.isnormal (v64 a))
+  benchR "a64 C double fpclassify" n i64 fun a _ _ => catN' (IEEEFloat.C.Double.fpclassify (v64 a))
+  benchR "a64 C float neg" n i32 fun a _ _ => BenchWord.word (IEEEFloat.C.Single.neg (v32 a))
+  benchR "a64 C float isnan" n i32 fun a _ _ => ob (IEEEFloat.C.Single.isnan (v32 a))
+  benchR "a64 C float fpclassify" n i32 fun a _ _ => catN' (IEEEFloat.C.Single.fpclassify (v32 a))
 
 /-- Benchmark an operation on an array of inputs of any type (as `benchR`). -/
 def benchX {α : Type} [Inhabited α] (name : String) (n : Nat) (inputs : Array α)

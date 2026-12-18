@@ -10,7 +10,7 @@ open IEEEFloat
 /-!
 # Exhaustive tests of the x87 arithmetic and comparisons on tiny formats (block `x87-tiny-arith`)
 
-The generic reference forms of milestone 20c (`X86Float/X87/RefArith.lean`:
+The generic reference forms of milestone 20c (`X86Float/X87/Ref/Arith.lean`:
 `arithRegX`, `fsqrtX`, `fmaX`, `arithMemX`, `fcomX`, `fucomX`, `fcomiX`,
 `fucomiX`, `ftstX`) on the explicit-integer-bit forms of tiny formats,
 against a model written here from the rules of PLAN.md's *x87 extended*

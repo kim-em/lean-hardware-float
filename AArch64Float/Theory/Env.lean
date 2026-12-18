@@ -5,8 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import AArch64Float.API.Basic
-public import AArch64Float.Theory
-public import AArch64Float.C.Quiet
+public import AArch64Float.Theory.Policy
+public import AArch64Float.Theory.QuietNaN
 public import AArch64Float.Consumer
 public import AArch64Float.C.NaNRel
 public import IEEEFloat.Theory.PolicyBits
@@ -66,7 +66,7 @@ The AArch64 counterpart of `X86Float.Theory.Env` (PLAN.md, *Theory*,
   is the finite `±2^16 · (1 + m/2^10)` (`fcvt_ahp_top`), and no half
   converts to a NaN (`fcvt_ahp_from_not_isNaN`).  The executable integer
   form of the AHP conversions is `AArch64Float.Ref.ahpHookInt`
-  (`AArch64Float/RefAHP.lean`), proved equal to `ahpHook`.
+  (`AArch64Float/Ref/AHP.lean`), proved equal to `ahpHook`.
 * **Trapped exceptions.**  With no trap enabled (`Env.default`, or a
   machine where no enable sticks, `Env.untrapped`) every outcome completes
   (`finish_noTraps`, `finish_untrapped`); a trap happens exactly when an

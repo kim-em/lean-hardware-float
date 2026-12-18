@@ -9,20 +9,60 @@ public import IEEEFloat.Spec.Basic
 @[expose] public section
 
 /-!
-# C sign-bit and minimum/maximum operations, for any target
+# The C view's target-independent definitions
 
-The C operations of Annex F that are defined on the encodings rather than
-through an IEEE arithmetic operation: `copysign` (F.10.8.1), and `fmin`/
-`fmax` (F.10.9.2–3), which C defines differently from the IEEE 754-2008
-`minNum`/`maxNum` instructions some targets provide (a single NaN argument
-loses).  They are target-independent: the core C contract
-(`IEEEFloat/C/Permitted.lean`) uses them as the expected results.
+The `<math.h>` classification (`FpCategory`, `fpclassify`, `signbit`,
+`isnan`, `isinf`, `isfinite`, `isnormal`), and the C operations of Annex F
+that are defined on the encodings rather than through an IEEE arithmetic
+operation: `copysign` (F.10.8.1), and `fmin`/`fmax` (F.10.9.2–3), which C
+defines differently from the IEEE 754-2008 `minNum`/`maxNum` instructions
+some targets provide (a single NaN argument loses), with the exception
+contract `MinMaxFlagsOK` of both.  They are target-independent: the core C
+contract (`IEEEFloat/C/Permitted.lean`) uses them as the expected results,
+and the C views of both architectures use them, through `IEEEFloat.C.Double`
+and `IEEEFloat.C.Single` (`IEEEFloat/C/Types.lean`) on the value types.
 -/
 
 namespace IEEEFloat
 namespace C
 
 variable {f : Format}
+
+/-! ## Classification (`<math.h>`) -/
+
+/-- The `fpclassify` categories. -/
+inductive FpCategory where
+  | nan | infinite | zero | subnormal | normal
+deriving DecidableEq, Repr, Inhabited
+
+/-- The values of the `FP_*` macros of glibc, on x86-64 and AArch64 alike:
+`FP_NAN = 0`, `FP_INFINITE = 1`, `FP_ZERO = 2`, `FP_SUBNORMAL = 3`,
+`FP_NORMAL = 4`.  C only requires distinct values. -/
+def FpCategory.toInt : FpCategory → Int
+  | .nan => 0 | .infinite => 1 | .zero => 2 | .subnormal => 3 | .normal => 4
+
+/-- The category of an encoding class: both NaN kinds are `.nan`. -/
+def FpCategory.ofClass : FpClass → FpCategory
+  | .qnan | .snan => .nan
+  | .infinite => .infinite
+  | .zero => .zero
+  | .subnormal => .subnormal
+  | .normal => .normal
+
+/-- `fpclassify`. -/
+def fpclassify (a : Bits f) : FpCategory := FpCategory.ofClass a.cls
+/-- `signbit`: the sign bit (also of zeros and NaNs). -/
+def signbit (a : Bits f) : Bool := a.sign
+/-- `isnan`. -/
+def isnan (a : Bits f) : Bool := a.isNaN
+/-- `isinf`. -/
+def isinf (a : Bits f) : Bool := a.isInf
+/-- `isfinite`. -/
+def isfinite (a : Bits f) : Bool := a.isFinite
+/-- `isnormal`. -/
+def isnormal (a : Bits f) : Bool := a.cls == .normal
+
+/-! ## Sign bit, minimum and maximum -/
 
 /-- `copysign(x, y)`: `x` with the sign bit of `y`.  A pure bit operation
 (no quieting, no flags), as Annex F requires (F.10.8.1; IEEE 754-2019
@@ -56,6 +96,19 @@ def fmax (a b : Bits f) : Bits f :=
   else if b.isNaN then a
   else if a.isZero && b.isZero then a &&& b
   else if Spec.cmp f a b == .lt then b else a
+
+/-- **The exception contract of `fmin`/`fmax`** (Annex F): an implementation
+may raise invalid only if an argument is a signalling NaN, and raises none of
+divide-by-zero, overflow, underflow and inexact.  C11 F.10.9.2–3 specify no
+exception for `fmin`/`fmax`, and quiet NaN arguments must not raise invalid;
+signalling NaNs are outside C11 Annex F (F.2.1), and IEEE 754 `minNum`
+(as C23 `fmin`) signals invalid for them, so invalid is allowed then.  The
+denormal flag (`Flags.denormal`: the x86 denormal-operand flag DE, the A64
+input-denormal flag IDC) is not a C exception (`FE_ALL_EXCEPT` does not
+include it) and is unconstrained. -/
+def MinMaxFlagsOK (a b : Bits f) (fl : Flags) : Bool :=
+  (!fl.invalid || a.isSNaN || b.isSNaN) && !fl.divByZero && !fl.overflow && !fl.underflow &&
+    !fl.precision
 
 /-! ## `unsigned __int128` to `float`: the range in C11 6.3.1.4p2
 

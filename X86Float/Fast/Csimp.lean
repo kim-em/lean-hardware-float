@@ -22,7 +22,7 @@ through `Fast.*_eq_ref` and `IEEEFloat.Ref.*_eq_spec`.
 A hook applies only to code compiled where it is visible.  The
 default-rounding projections (`F64.add`, ...) are compiled in
 `X86Float/API.lean`, so each has its own hook here; likewise the C view
-(`X86Float/Fast/C.lean`) and the environment operations
+(`X86Float/C/Fast.lean`) and the environment operations
 (`X86Float/Fast/Env.lean`).  `F32.defaultNaN` / `F64.defaultNaN` are
 constants and need none.  Classification, `sign`, `neg`, `abs` and `toRat?`
 are the value types' own, with their hooks in `IEEEFloat/Types.lean`.

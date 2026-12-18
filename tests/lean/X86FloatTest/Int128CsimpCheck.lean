@@ -98,12 +98,14 @@ unsafe def main : IO UInt32 := do
       (`X86Float.SSE.cmpDenormal, false), (`X86Float.intIndefinite, false)] do
     if isSlow n != r then
       bad := bad + 1; IO.println s!"classifier: {n} rational = {!r}"
-  let a64Impl := fun n => (`AArch64Float.Fast).isPrefixOf n
+  let a64Impl := fun n => [`AArch64Float.Fast, `AArch64Float.F128.Fast,
+    `AArch64Float.C.LongDouble.Fast].any (·.isPrefixOf n)
+  let x86Impl := fun n => [`X86Float.Fast, `X86Float.C.Fast].any (·.isPrefixOf n)
   let narrowX86 := narrowRoots `X86FloatTest.Int128NarrowX86
   let narrowA64 := narrowRoots `X86FloatTest.Int128NarrowA64
   let total := x86Roots.length + a64Roots.length + narrowX86.length + narrowA64.length
-  for (roots, impl) in [(x86Roots, (`X86Float.Fast).isPrefixOf), (a64Roots, a64Impl),
-      (narrowX86, (`X86Float.Fast).isPrefixOf), (narrowA64, a64Impl)] do
+  for (roots, impl) in [(x86Roots, x86Impl), (a64Roots, a64Impl),
+      (narrowX86, x86Impl), (narrowA64, a64Impl)] do
     for c in roots do
       -- the AArch64 C view is compiled where the API hooks are visible, and
       -- the narrow-import callers are ordinary downstream code, so their own

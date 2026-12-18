@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # x87 arithmetic, comparison and sequence differential tests (PLAN.md,
 # Testing 11): the stubs of tests/hw/x87/arith.S against X86Float.X87
-# (X86Float/X87/Arith.lean), every op under each rounding control (0x037F,
+# (X86Float/X87/Spec/Arith.lean), every op under each rounding control (0x037F,
 # 0x077F, 0x0B7F, 0x0F7F), on the edge corpus and on seeded random operands;
 # glibc's fmal and sqrtl as black-box oracles (family `lib`,
 # tests/ORACLES.md); and the full control word (below).

@@ -25,7 +25,7 @@
 #     `import AArch64Float.C` (tests/lean/X86FloatTest/A64CNarrowRuntime.lean); and
 #     (tests/lean/X86FloatTest/A64AHPCheck.lean) no compiled declaration of
 #     the A64 implementation reaches the alternative half-precision hook over
-#     `Rat`: the conversions run the integer hook of AArch64Float/RefAHP.lean;
+#     `Rat`: the conversions run the integer hook of AArch64Float/Ref/AHP.lean;
 #     The 128-bit conversion check (tests/lean/X86FloatTest/Int128CsimpCheck.lean):
 #     the compiled `ofInt128`/`ofUInt128` of both APIs and C views (and callers
 #     under the narrow `C.Int128` imports) reach the
@@ -38,7 +38,7 @@
 #     for it there; every module importing an entry point imports its hook;
 #     The x86 C-view check (tests/lean/X86FloatTest/CViewCsimpCheck.lean):
 #     downstream probe modules under `import X86Float`, `import X86Float.C`
-#     and `import X86Float.Fast.C` call every entry point of `C.Double` and
+#     and `import X86Float.C.Fast` call every entry point of `C.Double` and
 #     `C.Single`, and the whole compiled call graph of each call reaches no
 #     rational code at all (there is no fallback);
 #     The value-type check (tests/lean/X86FloatTest/ValueTypesCsimpCheck.lean):
@@ -59,7 +59,7 @@
 #     the literal core in DegenGuardFixture.lean, also for LiteralCsimpCheck);
 #  4. the observation check (lake exe x87obs): every case of the
 #     committed x87 observation reports (tests/hw/x87/observations) against
-#     the specification of the full control word (X86Float/X87/Exec.lean).
+#     the specification of the full control word (X86Float/X87/Exec/Basic.lean).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The checks below load .olean files from .lake/build (`lake env lean --run`,

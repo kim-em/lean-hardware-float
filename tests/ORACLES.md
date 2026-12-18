@@ -623,7 +623,7 @@ Notes:
     (`AArch64Float.Ref.EnvOps`, the default), `api` (the public
     `F16`/`F32`/`F64` functions, `…Env`, `…With` (in the FPCR rounding
     mode, when no other FPCR bit is set) and the default projections, compiled through the `@[csimp]` hooks of
-    `AArch64Float/Csimp.lean`; the three forms must also agree with each
+    `AArch64Float/Fast/Csimp.lean`; the three forms must also agree with each
     other), `host` (Lean `Float`/`Float32` and the integer-to-float
     conversions, on the machine's own FPU: FPCR = 0, non-NaN result bits,
     no flags) and `kat` (the driver self-check's known answers, the
@@ -915,9 +915,9 @@ Notes:
   answers.  Fault variant `ulp` adds one to every defined result of the
   compiled side.  Block `a64-classify` (`A64CClassify.lean`) compares the
   compiled `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and
-  `fpclassify` of `AArch64Float.C.Double` and `Single` (which run the
-  `@[csimp]` hooks of `AArch64Float/C/Fast.lean`) with the generic
-  `AArch64Float.C` definitions at the format, which have no hook, on the
+  `fpclassify` of `C.Double` and `Single` on A64 (`IEEEFloat.C.Double`/`Single`,
+  which run the `@[csimp]` hooks of `IEEEFloat/C/Types.lean`) with the generic
+  `IEEEFloat.C` definitions at the format, which have no hook, on the
   special-value corpus and random operands.
 * **`strtold`**.  `tests/literals/strtold_oracle.c`
   (built by `make -C tests/literals` to `.lake/literals/strtold-oracle`)
@@ -1057,7 +1057,7 @@ Notes:
   control word, `--seed`): uniform bit patterns, special exponents with
   random `J`, and values in the exponent windows around each op's rounding
   boundaries with structured significand tails.  The public x87 functions run the
-  proved fast implementation (`X86Float/X87/Csimp.lean`). On an AMD EPYC
+  proved fast implementation (`X86Float/X87/Fast/Csimp.lean`). On an AMD EPYC
   9R14, 10^7 random inputs per op (23 ops, 235169468 checks with the
   corpus) take about 1400 to 1800 core-seconds (21 to 32 s on 192 shared
   cores), so about 6 to 8 minutes on a 4-core runner, so CI runs 10^7 per op

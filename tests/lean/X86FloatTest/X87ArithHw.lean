@@ -11,7 +11,7 @@ The arithmetic and comparison ops of the x87 driver (`tests/hw/x87/arith.S`, the
 `<op2>` commands of `tests/hw/x87/driver.c`): every encoded form of `fadd`,
 `fsub`, `fsubr`, `fmul`, `fdiv` and `fdivr`, `fsqrt`, every comparison, the
 x87 consumer sequences, and glibc's `fmal` and `sqrtl`; the model of each
-in `X86Float.X87` (`X86Float/X87/Arith.lean`); the edge corpus and random
+in `X86Float.X87` (`X86Float/X87/Spec/Arith.lean`); the edge corpus and random
 inputs; the fault variants (PLAN.md, Testing 11).
 
 A reply is `R <r0> <r1> <sw> <rflags> <tag> <sw'>`: the registers left on

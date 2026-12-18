@@ -11,11 +11,11 @@ import X86FloatTest.Fault
 # The compiled binary128 API against the specification (block `f128-fast`)
 
 The public `AArch64Float.F128` functions are compiled through their
-`@[csimp]` hooks (`AArch64Float/F128/Csimp.lean`) to the integer kernels of
-`AArch64Float/F128/Fast.lean`.  This block runs them against the
+`@[csimp]` hooks (`AArch64Float/F128/Fast/Csimp.lean`) to the integer kernels of
+`AArch64Float/F128/Fast/Basic.lean`.  This block runs them against the
 specification (`IEEEFloat.Spec` under `f128Policy`, which has no hook), and
 the operations of the C view `C.LongDouble` with their own implementations
-(`AArch64Float/C/LongDoubleFast.lean`) against the generic C definitions, on:
+(`AArch64Float/C/LongDouble/Fast.lean`) against the generic C definitions, on:
 
 * an edge corpus: signed zeros, the smallest and largest subnormals, the
   smallest normal, the largest finite, infinities, quiet and signalling NaNs
@@ -266,7 +266,7 @@ def binary (k : FaultKind) (mr : Nat) (a0 b0 : T) : M Unit := do
   chk mr (fun _ => s!"le {h}") (pb (leWith (Q a) (Q b))) (Spec.le f128Policy fmt a0 b0)
   chk mr (fun _ => s!"unordered {h}") (pb (unorderedWith (Q a) (Q b))) (Spec.unordered f128Policy fmt a0 b0)
   let bb (x : Bool) : Bool := if k == .ulp then !x else x
-  -- the C view's own implementations (`AArch64Float/C/LongDoubleFast.lean`)
+  -- the C view's own implementations (`AArch64Float/C/LongDouble/Fast.lean`)
   let fy (x : T) : T := if k == .ulp then x + 1 else x
   chk mr (fun _ => s!"C fmin {h}") (fy (C.LongDouble.fmin (Q a) (Q b)).toBits) (IEEEFloat.C.fmin (f := fmt) a0 b0)
   chk mr (fun _ => s!"C fmax {h}") (fy (C.LongDouble.fmax (Q a) (Q b)).toBits) (IEEEFloat.C.fmax (f := fmt) a0 b0)
@@ -360,7 +360,7 @@ def into (k : FaultKind) (mr : Nat) : M Unit := do
 
 /-! ## The generic kernels on tiny formats, exhaustively -/
 
-open AArch64Float.Fast.F128 in
+open AArch64Float.F128.Fast in
 def tiny (k : FaultKind) (mr : Nat) (f : Format) (withFma : Bool) : M Unit := do
   let n := 2 ^ f.width
   let p := perturb f k
@@ -420,7 +420,7 @@ def tiny (k : FaultKind) (mr : Nat) (f : Format) (withFma : Bool) : M Unit := do
     chk mr (fun _ => s!"tiny neg bits {h}") (negG f a) (Spec.neg f a)
     chk mr (fun _ => s!"tiny abs bits {h}") (absG f a) (Spec.abs f a)
 
-open AArch64Float.Fast.F128 in
+open AArch64Float.F128.Fast in
 /-- Every conversion between two tiny formats, exhaustively. -/
 def tinyConv (k : FaultKind) (mr : Nat) (src dst : Format) : M Unit := do
   for rm in [RoundingMode.nearestEven, .towardZero, .up, .down] do

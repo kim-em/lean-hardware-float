@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.X87.Spec
+public import X86Float.X87.Spec.Basic
 public import IEEEFloat.Types
 
 open IEEEFloat
@@ -41,7 +41,7 @@ equality: `+0` and `−0` differ, a NaN equals itself, and so does every
 non-canonical encoding.  `Hashable` hashes the two words, `Inhabited` is
 `+0`, and `Repr` prints an expression that reads back as the value with no
 namespace open, `X86Float.X87.Ext.ofBits 0x3fff8000000000000000#80`.
-`ToString` (`X86Float/X87/Print.lean`) prints the shortest decimal that
+`ToString` (`X86Float/X87/Literal/Print.lean`) prints the shortest decimal that
 reads back as a finite value, and the hex printer's form otherwise.  There
 are no arithmetic or order instances.
 

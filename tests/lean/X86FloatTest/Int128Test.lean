@@ -166,9 +166,9 @@ def check : IO (Nat × Nat) := do
     let r := X86Float.F32.ofUInt128With .nearestEven x
     let ra := AArch64Float.F32.ofUInt128With .nearestEven x
     let got := (r.1.toBits.toNat, IEEEFloat.Flags.toNat r.2, ra.1.toBits.toNat, IEEEFloat.Flags.toNat ra.2,
-      X86Float.C.Single.ofUInt128InRange x, X86Float.C.Single.ofUInt128RoundsFinite x,
-      AArch64Float.C.Single.ofUInt128InRange x, AArch64Float.C.Single.ofUInt128RoundsFinite x,
-      X86Float.C.Single.isfinite (X86Float.C.Single.ofUInt128 x))
+      IEEEFloat.C.Single.ofUInt128InRange x, IEEEFloat.C.Single.ofUInt128RoundsFinite x,
+      IEEEFloat.C.Single.ofUInt128InRange x, IEEEFloat.C.Single.ofUInt128RoundsFinite x,
+      IEEEFloat.C.Single.isfinite (X86Float.C.Single.ofUInt128 x))
     checked := checked + 1
     if got != (bits, fl, bits, fl, inRange, finite, inRange, finite, finite) then
       fail s!"boundary {name}: {repr got}" bad; bad := bad + 1
@@ -176,9 +176,9 @@ def check : IO (Nat × Nat) := do
   for n in [2 ^ 127, two128 - 1, 2 ^ 127 - 1] do
     let x := bv n
     checked := checked + 1
-    if !(X86Float.C.Single.isfinite (X86Float.C.Single.ofInt128 x) &&
-        X86Float.C.Double.isfinite (X86Float.C.Double.ofInt128 x) &&
-        X86Float.C.Double.isfinite (X86Float.C.Double.ofUInt128 x)) then
+    if !(IEEEFloat.C.Single.isfinite (X86Float.C.Single.ofInt128 x) &&
+        IEEEFloat.C.Double.isfinite (X86Float.C.Double.ofInt128 x) &&
+        IEEEFloat.C.Double.isfinite (X86Float.C.Double.ofUInt128 x)) then
       fail s!"signed or double {x.toHex} not finite" bad; bad := bad + 1
   -- `(float) -2^127` is `-2^127`, `(double) (2^128 - 1)` is `2^128`
   checked := checked + 1

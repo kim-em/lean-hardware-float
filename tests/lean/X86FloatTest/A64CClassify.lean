@@ -12,9 +12,10 @@ open IEEEFloat
 # Compiled A64 C-view classification
 
 `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and `fpclassify` of
-`AArch64Float.C.Double` and `C.Single`, compiled through the hooks of
-`AArch64Float/C/Fast.lean`, against the generic definitions
-`AArch64Float.C.signbit` … `C.fpclassify` at the format (which have no hook
+`C.Double` and `C.Single` (`IEEEFloat.C.Double`/`Single`, the part of the
+C view the AArch64 view shares), compiled through the hooks of
+`IEEEFloat/C/Types.lean`, against the generic definitions
+`IEEEFloat.C.signbit` … `C.fpclassify` at the format (which have no hook
 and run on the decoded value), on the special-value corpus (signed zeros,
 the subnormal/normal boundary, infinities, quiet and signalling NaNs) and
 random operands.  Part of `lake test` (block `a64-classify`).

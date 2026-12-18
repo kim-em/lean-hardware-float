@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import AArch64Float.Spec
+public import AArch64Float.Spec.Ops
 
 @[expose] public section
 
