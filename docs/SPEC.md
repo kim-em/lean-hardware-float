@@ -607,9 +607,11 @@ equal to the specification for every format, mode, significand and
 exponent; no step uses host floating point.
 
 **Bounded scan** (`IEEEFloat/Literal/Bounded.lean`). The core string-to-bits entry `IEEEFloat.Literal.parseToBits f
-rm s` (the exact `parseCFloat` then `CLiteral.toBits`) compiles to this path
-with the Clinger multiplication or division (`LitConv.parseToBitsFast`,
-`parseToBits_eq_fast`). The
+rm s` (the exact `parseCFloat` then `CLiteral.toBits`) compiles to this path:
+`parseToBitsImpl` (`parseToBits_eq_impl`) under an import of
+`IEEEFloat/Literal/Bounded.lean` without `IEEEFloat/Literal/Clinger.lean`,
+and with it the same scan with the Clinger multiplication or division
+(`LitConv.parseToBitsFast`, `parseToBits_eq_fast`). The
 decimal conversion is `LitConv.decDigitsWith conv` with the final rounding
 `conv` a parameter (`decDigits` is it at `ofDecimal`, `decDigitsWith_eq`);
 `IEEEFloat/Literal/Clinger.lean` instantiates it with the Clinger
