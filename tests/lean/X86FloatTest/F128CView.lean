@@ -37,111 +37,115 @@ abbrev fmt : Format := Format.binary128
 
 /-! ## The contract on binary128 results -/
 
+/-- A binary128 constant from its bit pattern. -/
+abbrev q (b : BitVec 128) : IEEEFloat.F128 := .ofBits b
+
 -- `1 + 1 = 2`, and nothing else is permitted
-example : C.LongDouble.add 0x3FFF0000000000000000000000000000#128 0x3FFF0000000000000000000000000000#128 =
-    0x40000000000000000000000000000000#128 := by decide +kernel
-example : C.LongDouble.BinPermitted .add 0x3FFF0000000000000000000000000000#128
-    0x3FFF0000000000000000000000000000#128 0x40000000000000000000000000000000#128 := by decide +kernel
-example : ¬ C.LongDouble.BinPermitted .add 0x3FFF0000000000000000000000000000#128
-    0x3FFF0000000000000000000000000000#128 0x40000000000000000000000000000001#128 := by decide +kernel
+example : C.LongDouble.add (q 0x3FFF0000000000000000000000000000) (q 0x3FFF0000000000000000000000000000) =
+    q 0x40000000000000000000000000000000 := by decide +kernel
+example : C.LongDouble.BinPermitted .add (q 0x3FFF0000000000000000000000000000)
+    (q 0x3FFF0000000000000000000000000000) (q 0x40000000000000000000000000000000) := by decide +kernel
+example : ¬ C.LongDouble.BinPermitted .add (q 0x3FFF0000000000000000000000000000)
+    (q 0x3FFF0000000000000000000000000000) (q 0x40000000000000000000000000000001) := by decide +kernel
 -- `0/0`: the soft-float default NaN `0x7FFF_FFFF_…`, a quiet NaN, permitted;
 -- the `double` view gives the A64 default NaN `0x7FF8…`
-example : C.LongDouble.div 0 0 = 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#128 ∧
+example : C.LongDouble.div (q 0) (q 0) = q 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF ∧
     C.Double.div ⟨0⟩ ⟨0⟩ = ⟨0x7FF8000000000000⟩ := by decide +kernel
-example : C.LongDouble.BinPermitted .div 0 0 (C.LongDouble.div 0 0) := by decide +kernel
-example : ¬ C.LongDouble.BinPermitted .div 0 0 0x7FFF0000000000000000000000000001#128 := by
+example : C.LongDouble.BinPermitted .div (q 0) (q 0) (C.LongDouble.div (q 0) (q 0)) := by decide +kernel
+example : ¬ C.LongDouble.BinPermitted .div (q 0) (q 0) (q 0x7FFF0000000000000000000000000001) := by
   decide +kernel
 -- `sqrtl(-1)`: the A64 default NaN `0x7FFF_8000_…`
-example : C.LongDouble.sqrt 0xBFFF0000000000000000000000000000#128 =
-    0x7FFF8000000000000000000000000000#128 := by decide +kernel
-example : C.LongDouble.UnPermitted .sqrt 0xBFFF0000000000000000000000000000#128
-    (C.LongDouble.sqrt 0xBFFF0000000000000000000000000000#128) := by decide +kernel
+example : C.LongDouble.sqrt (q 0xBFFF0000000000000000000000000000) =
+    q 0x7FFF8000000000000000000000000000 := by decide +kernel
+example : C.LongDouble.UnPermitted .sqrt (q 0xBFFF0000000000000000000000000000)
+    (C.LongDouble.sqrt (q 0xBFFF0000000000000000000000000000)) := by decide +kernel
 -- `sqrtl(4) = 2` exactly
-example : C.LongDouble.sqrt 0x40010000000000000000000000000000#128 =
-    0x40000000000000000000000000000000#128 := by decide +kernel
+example : C.LongDouble.sqrt (q 0x40010000000000000000000000000000) =
+    q 0x40000000000000000000000000000000 := by decide +kernel
 -- `fminl(1, qNaN) = 1`; the NaN is not permitted
-example : C.LongDouble.fmin 0x3FFF0000000000000000000000000000#128 0x7FFF8000000000000000000000000000#128 =
-    0x3FFF0000000000000000000000000000#128 := by decide +kernel
-example : ¬ C.LongDouble.BinPermitted .fmin 0x3FFF0000000000000000000000000000#128
-    0x7FFF8000000000000000000000000000#128 0x7FFF8000000000000000000000000000#128 := by decide +kernel
+example : C.LongDouble.fmin (q 0x3FFF0000000000000000000000000000) (q 0x7FFF8000000000000000000000000000) =
+    q 0x3FFF0000000000000000000000000000 := by decide +kernel
+example : ¬ C.LongDouble.BinPermitted .fmin (q 0x3FFF0000000000000000000000000000)
+    (q 0x7FFF8000000000000000000000000000) (q 0x7FFF8000000000000000000000000000) := by decide +kernel
 -- `fmaxl(-0, +0) = +0`, `fminl(+0, -0) = -0`; either zero is permitted
-example : C.LongDouble.fmax 0x80000000000000000000000000000000#128 0 = 0 ∧
-    C.LongDouble.fmin 0 0x80000000000000000000000000000000#128 = 0x80000000000000000000000000000000#128 := by
+example : C.LongDouble.fmax (q 0x80000000000000000000000000000000) (q 0) = q 0 ∧
+    C.LongDouble.fmin (q 0) (q 0x80000000000000000000000000000000) = q 0x80000000000000000000000000000000 := by
   decide +kernel
-example : C.LongDouble.BinPermitted .fmax 0x80000000000000000000000000000000#128 0
-    0x80000000000000000000000000000000#128 := by decide +kernel
+example : C.LongDouble.BinPermitted .fmax (q 0x80000000000000000000000000000000) (q 0)
+    (q 0x80000000000000000000000000000000) := by decide +kernel
 -- `fmal(0, ∞, qNaN)`: the default NaN with invalid (as A64 `fmadd`), permitted
-example : C.LongDouble.fma 0 0x7FFF0000000000000000000000000000#128 0x7FFF8000000000000000000000000001#128 =
-    0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#128 := by decide +kernel
-example : C.LongDouble.FmaPermitted 0 0x7FFF0000000000000000000000000000#128
-    0x7FFF8000000000000000000000000001#128
-    (C.LongDouble.fma 0 0x7FFF0000000000000000000000000000#128 0x7FFF8000000000000000000000000001#128) := by
+example : C.LongDouble.fma (q 0) (q 0x7FFF0000000000000000000000000000) (q 0x7FFF8000000000000000000000000001) =
+    q 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF := by decide +kernel
+example : C.LongDouble.FmaPermitted (q 0) (q 0x7FFF0000000000000000000000000000)
+    (q 0x7FFF8000000000000000000000000001)
+    (C.LongDouble.fma (q 0) (q 0x7FFF0000000000000000000000000000) (q 0x7FFF8000000000000000000000000001)) := by
   decide +kernel
 -- `-x` is exact on NaNs, signalling ones included
-example : C.LongDouble.UnPermitted .neg 0x7FFF0000000000000000000000000001#128
-    (C.LongDouble.neg 0x7FFF0000000000000000000000000001#128) := by decide +kernel
-example : ¬ C.LongDouble.UnPermitted .neg 0x7FFF0000000000000000000000000001#128
-    0xFFFF8000000000000000000000000001#128 := by decide +kernel
+example : C.LongDouble.UnPermitted .neg (q 0x7FFF0000000000000000000000000001)
+    (C.LongDouble.neg (q 0x7FFF0000000000000000000000000001)) := by decide +kernel
+example : ¬ C.LongDouble.UnPermitted .neg (q 0x7FFF0000000000000000000000000001)
+    (q 0xFFFF8000000000000000000000000001) := by decide +kernel
 -- `copysignl(qNaN, -1)`
-example : C.LongDouble.copysign 0x7FFF8000000000000000000000000000#128 0xBFFF0000000000000000000000000000#128 =
-    0xFFFF8000000000000000000000000000#128 := by decide
+example : C.LongDouble.copysign (q 0x7FFF8000000000000000000000000000) (q 0xBFFF0000000000000000000000000000) =
+    q 0xFFFF8000000000000000000000000000 := by decide
 
 /-! ### Conversions -/
 
 -- `(double) x` of a quiet NaN keeps the sign and the top payload bits
-example : (C.LongDouble.toDouble 0xFFFF8000000000000000000000000001#128).toBits = 0xFFF8000000000000#64 := by
+example : (C.LongDouble.toDouble (q 0xFFFF8000000000000000000000000001)).toBits = 0xFFF8000000000000#64 := by
   decide +kernel
-example : C.LongDouble.ToDoublePermitted 0xFFFF8000000000000000000000000001#128
-    (C.LongDouble.toDouble 0xFFFF8000000000000000000000000001#128).toBits := by decide +kernel
+example : C.LongDouble.ToDoublePermitted (q 0xFFFF8000000000000000000000000001)
+    (C.LongDouble.toDouble (q 0xFFFF8000000000000000000000000001)) := by decide +kernel
 -- `(double) (1 + 2^-112)` rounds to `1.0`
-example : (C.LongDouble.toDouble 0x3FFF0000000000000000000000000001#128).toBits = 0x3FF0000000000000#64 := by
+example : (C.LongDouble.toDouble (q 0x3FFF0000000000000000000000000001)).toBits = 0x3FF0000000000000#64 := by
   decide +kernel
-example : ¬ C.LongDouble.ToDoublePermitted 0x3FFF0000000000000000000000000001#128 0x3FF0000000000001#64 := by
+example : ¬ C.LongDouble.ToDoublePermitted (q 0x3FFF0000000000000000000000000001)
+    (.ofBits 0x3FF0000000000001#64) := by
   decide +kernel
 -- `(long double) 1.5` and `(long double)(float) -0.0` are exact
-example : C.LongDouble.ofDouble (.ofBits 0x3FF8000000000000#64) = 0x3FFF8000000000000000000000000000#128 := by
+example : C.LongDouble.ofDouble (.ofBits 0x3FF8000000000000#64) = q 0x3FFF8000000000000000000000000000 := by
   decide +kernel
-example : C.LongDouble.ofFloat (.ofBits 0x80000000#32) = 0x80000000000000000000000000000000#128 := by decide +kernel
+example : C.LongDouble.ofFloat (.ofBits 0x80000000#32) = q 0x80000000000000000000000000000000 := by decide +kernel
 -- integers: `(long double) INT64_MIN` is exact, `(long double) (2^113 + 1)` rounds to `2^113`
-example : C.LongDouble.ofInt64 0x8000000000000000#64 = 0xC03E0000000000000000000000000000#128 := by
+example : C.LongDouble.ofInt64 Int64.minValue = q 0xC03E0000000000000000000000000000 := by
   decide +kernel
-example : C.LongDouble.ofUInt128 ((1 <<< 113) + 1 : BitVec 128) = 0x40700000000000000000000000000000#128 := by
+example : C.LongDouble.ofUInt128 ((1 <<< 113) + 1 : BitVec 128) = q 0x40700000000000000000000000000000 := by
   decide +kernel
 
 /-! ### Conversions to integers -/
 
 -- `(int) 1.5 = 1`, inexact, permitted
-example : C.LongDouble.toInt32AnnexF 0x3FFF8000000000000000000000000000#128 = (1#32, { precision := true }) := by
+example : C.LongDouble.toInt32AnnexF (q 0x3FFF8000000000000000000000000000) = (1, { precision := true }) := by
   decide +kernel
 -- `(int) NaN`: the bound on the NaN's sign side with invalid (the `double`
 -- view gives 0), permitted; without invalid it is not
-example : C.LongDouble.toInt32AnnexF 0x7FFF8000000000000000000000000000#128 =
-      (0x7FFFFFFF#32, { invalid := true }) ∧
-    C.LongDouble.toInt32AnnexF 0xFFFF8000000000000000000000000000#128 =
-      (0x80000000#32, { invalid := true }) ∧
+example : C.LongDouble.toInt32AnnexF (q 0x7FFF8000000000000000000000000000) =
+      (Int32.maxValue, { invalid := true }) ∧
+    C.LongDouble.toInt32AnnexF (q 0xFFFF8000000000000000000000000000) =
+      (Int32.minValue, { invalid := true }) ∧
     C.Double.toInt32AnnexF ⟨0x7FF8000000000000⟩ = (0, { invalid := true }) := by decide +kernel
 example : ToIntPermitted (f := fmt) true 32 (0x7FFF8000000000000000000000000000 : Bits fmt)
-    (C.LongDouble.toInt32AnnexF 0x7FFF8000000000000000000000000000#128).1
-    (C.LongDouble.toInt32AnnexF 0x7FFF8000000000000000000000000000#128).2 := by decide +kernel
+    (C.LongDouble.toInt32AnnexF (q 0x7FFF8000000000000000000000000000)).1.toBitVec
+    (C.LongDouble.toInt32AnnexF (q 0x7FFF8000000000000000000000000000)).2 := by decide +kernel
 example : ¬ ToIntPermitted (f := fmt) true 32 (0x7FFF8000000000000000000000000000 : Bits fmt) 0x7FFFFFFF#32 {} := by
   decide +kernel
 -- `(unsigned __int128) 2^127` is in range, `(__int128) 2^127` is not
-example : C.LongDouble.toUInt128AnnexF 0x407E0000000000000000000000000000#128 =
+example : C.LongDouble.toUInt128AnnexF (q 0x407E0000000000000000000000000000) =
     ((1 <<< 127 : BitVec 128), {}) := by decide +kernel
-example : C.LongDouble.toInt128AnnexF 0x407E0000000000000000000000000000#128 =
+example : C.LongDouble.toInt128AnnexF (q 0x407E0000000000000000000000000000) =
     ((1 <<< 127 : BitVec 128) - 1, { invalid := true }) := by decide +kernel
-example : C.LongDouble.toInt128? 0x407E0000000000000000000000000000#128 = none ∧
-    C.LongDouble.toUInt128? 0x407E0000000000000000000000000000#128 = some (1 <<< 127) := by decide +kernel
+example : C.LongDouble.toInt128? (q 0x407E0000000000000000000000000000) = none ∧
+    C.LongDouble.toUInt128? (q 0x407E0000000000000000000000000000) = some (1 <<< 127) := by decide +kernel
 -- a wrapping cast without invalid is rejected
 example : ¬ ToIntPermitted (f := fmt) false 32 (0xBFFF0000000000000000000000000000 : Bits fmt) 0xFFFFFFFF#32 {} := by
   decide +kernel
 
 /-! ### Comparisons -/
 
-example : C.LongDouble.lt 0x80000000000000000000000000000000#128 0 = false ∧
-    C.LongDouble.eq 0x80000000000000000000000000000000#128 0 = true ∧
-    C.LongDouble.ne 0x7FFF8000000000000000000000000000#128 0x7FFF8000000000000000000000000000#128 = true ∧
-    C.LongDouble.cmpPred .ult 0x7FFF8000000000000000000000000000#128 0 = true := by decide +kernel
+example : C.LongDouble.lt (q 0x80000000000000000000000000000000) (q 0) = false ∧
+    C.LongDouble.eq (q 0x80000000000000000000000000000000) (q 0) = true ∧
+    C.LongDouble.ne (q 0x7FFF8000000000000000000000000000) (q 0x7FFF8000000000000000000000000000) = true ∧
+    C.LongDouble.cmpPred .ult (q 0x7FFF8000000000000000000000000000) (q 0) = true := by decide +kernel
 
 /-! ## The compiled contract check -/
 
@@ -188,11 +192,12 @@ def check (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 1
   let mut checked := 0
   let mut bad := 0
   let xs := specials ++ randoms 10 11
-  let bin : BinOp → Bits fmt → Bits fmt → Bits fmt
-    | .add => C.LongDouble.add | .sub => C.LongDouble.sub | .mul => C.LongDouble.mul
-    | .div => C.LongDouble.div | .fmin => C.LongDouble.fmin | .fmax => C.LongDouble.fmax
-  let un : UnOp → Bits fmt → Bits fmt
-    | .sqrt => C.LongDouble.sqrt | .neg => C.LongDouble.neg | .fabs => C.LongDouble.fabs
+  let bin (op : BinOp) (a b : Bits fmt) : Bits fmt := (C.LongDouble.binEval op (q a) (q b)).toBits
+  let un (op : UnOp) (a : Bits fmt) : Bits fmt := (C.LongDouble.unEval op (q a)).toBits
+  let i32 (r : Int32 × Flags) : BitVec 32 × Flags := (r.1.toBitVec, r.2)
+  let i64 (r : Int64 × Flags) : BitVec 64 × Flags := (r.1.toBitVec, r.2)
+  let u32 (r : UInt32 × Flags) : BitVec 32 × Flags := (r.1.toBitVec, r.2)
+  let u64 (r : UInt64 × Flags) : BitVec 64 × Flags := (r.1.toBitVec, r.2)
   for a in xs do
     for op in [UnOp.sqrt, .neg, .fabs] do
       checked := checked + 1
@@ -202,20 +207,20 @@ def check (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 1
         report s!"{repr op} {a.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
     -- to `float` and `double`
     checked := checked + 2
-    let r32 := faultFloat (f := Format.binary32) k (C.LongDouble.toFloat a).toBits
+    let r32 := faultFloat (f := Format.binary32) k (C.LongDouble.toFloat (q a)).toBits
     if !decide (ConvertPermitted fmt Format.binary32 a r32) then
       report s!"toFloat {a.toHex} -> {r32.toHex}" bad maxReport; bad := bad + 1
-    let r64 := faultFloat (f := Format.binary64) k (C.LongDouble.toDouble a).toBits
+    let r64 := faultFloat (f := Format.binary64) k (C.LongDouble.toDouble (q a)).toBits
     if !decide (ConvertPermitted fmt Format.binary64 a r64) then
       report s!"toDouble {a.toHex} -> {r64.toHex}" bad maxReport; bad := bad + 1
     -- Annex F conversions to integers
     let ints : List (String × Bool × (Σ w, BitVec w × Flags)) :=
-      [("toInt32", true, ⟨32, A64C.faultInt k (C.LongDouble.toInt32AnnexF a)⟩),
-       ("toInt64", true, ⟨64, A64C.faultInt k (C.LongDouble.toInt64AnnexF a)⟩),
-       ("toInt128", true, ⟨128, A64C.faultInt k (C.LongDouble.toInt128AnnexF a)⟩),
-       ("toUInt32", false, ⟨32, A64C.faultInt k (C.LongDouble.toUInt32AnnexF a)⟩),
-       ("toUInt64", false, ⟨64, A64C.faultInt k (C.LongDouble.toUInt64AnnexF a)⟩),
-       ("toUInt128", false, ⟨128, A64C.faultInt k (C.LongDouble.toUInt128AnnexF a)⟩)]
+      [("toInt32", true, ⟨32, A64C.faultInt k (i32 (C.LongDouble.toInt32AnnexF (q a)))⟩),
+       ("toInt64", true, ⟨64, A64C.faultInt k (i64 (C.LongDouble.toInt64AnnexF (q a)))⟩),
+       ("toInt128", true, ⟨128, A64C.faultInt k (C.LongDouble.toInt128AnnexF (q a))⟩),
+       ("toUInt32", false, ⟨32, A64C.faultInt k (u32 (C.LongDouble.toUInt32AnnexF (q a)))⟩),
+       ("toUInt64", false, ⟨64, A64C.faultInt k (u64 (C.LongDouble.toUInt64AnnexF (q a)))⟩),
+       ("toUInt128", false, ⟨128, A64C.faultInt k (C.LongDouble.toUInt128AnnexF (q a))⟩)]
     for (n, signed, ⟨w, r, fl⟩) in ints do
       checked := checked + 1
       if !decide (ToIntPermitted signed w a r fl) then
@@ -232,27 +237,29 @@ def check (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 1
     for y in ys do
       for z in ys do
         checked := checked + 1
-        let r := faultFloat (f := fmt) k (if k == .swap then C.LongDouble.fma y z x else C.LongDouble.fma x y z)
+        let r := faultFloat (f := fmt) k (if k == .swap then (C.LongDouble.fma (q y) (q z) (q x)).toBits
+          else (C.LongDouble.fma (q x) (q y) (q z)).toBits)
         if !decide (IEEEFloat.C.FmaPermitted x y z r) then
           report s!"fma {x.toHex} {y.toHex} {z.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
   -- from `float` and `double`
   for d in A64C.specials64 ++ A64C.randoms 64 20 12 do
     checked := checked + 1
-    let r : C.LongDouble.T := faultFloat (f := fmt) k (C.LongDouble.ofDouble (.ofBits d))
-    if !decide (C.LongDouble.OfDoublePermitted d r) then
+    let r : Bits fmt := faultFloat (f := fmt) k (C.LongDouble.ofDouble (.ofBits d)).toBits
+    if !decide (C.LongDouble.OfDoublePermitted (.ofBits d) (q r)) then
       report s!"ofDouble {d.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
   for s in A64C.specials32 ++ A64C.randoms 32 20 13 do
     checked := checked + 1
-    let r : C.LongDouble.T := faultFloat (f := fmt) k (C.LongDouble.ofFloat (.ofBits s))
-    if !decide (C.LongDouble.OfFloatPermitted s r) then
+    let r : Bits fmt := faultFloat (f := fmt) k (C.LongDouble.ofFloat (.ofBits s)).toBits
+    if !decide (C.LongDouble.OfFloatPermitted (.ofBits s) (q r)) then
       report s!"ofFloat {s.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
   -- integers to `long double`, against the reference rounding
   let ns64 := A64C.intSpecials ++ A64C.randoms 64 20 14
   for x in ns64 do
     let cases : List (String × Int × Bits fmt) :=
-      [("ofInt64", x.toInt, C.LongDouble.ofInt64 x), ("ofUInt64", x.toNat, C.LongDouble.ofUInt64 x),
-       ("ofInt32", (x.setWidth 32).toInt, C.LongDouble.ofInt32 (x.setWidth 32)),
-       ("ofUInt32", (x.setWidth 32).toNat, C.LongDouble.ofUInt32 (x.setWidth 32))]
+      [("ofInt64", x.toInt, (C.LongDouble.ofInt64 (.ofBitVec x)).toBits),
+       ("ofUInt64", x.toNat, (C.LongDouble.ofUInt64 (.ofBitVec x)).toBits),
+       ("ofInt32", (x.setWidth 32).toInt, (C.LongDouble.ofInt32 (.ofBitVec (x.setWidth 32))).toBits),
+       ("ofUInt32", (x.setWidth 32).toNat, (C.LongDouble.ofUInt32 (.ofBitVec (x.setWidth 32))).toBits)]
     for (n, v, r) in cases do
       checked := checked + 1
       let r := faultFloat (f := fmt) k r
@@ -261,8 +268,8 @@ def check (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 1
   let ns128 : List (BitVec 128) := ([0, 1, -1, 1 <<< 127, (1 <<< 127) - 1, (1 <<< 113) + 1,
     (1 <<< 113) + 3, (1 <<< 114) + 2, (1 <<< 113) - 1] : List (BitVec 128)) ++ randoms128 10 15
   for x in ns128 do
-    for (n, v, r) in [("ofInt128", x.toInt, C.LongDouble.ofInt128 x),
-        ("ofUInt128", (x.toNat : Int), C.LongDouble.ofUInt128 x)] do
+    for (n, v, r) in [("ofInt128", x.toInt, (C.LongDouble.ofInt128 x).toBits),
+        ("ofUInt128", (x.toNat : Int), (C.LongDouble.ofUInt128 x).toBits)] do
       checked := checked + 1
       let r := faultFloat (f := fmt) k r
       let e := (IEEEFloat.Spec.ofInt C.refPolicy fmt .nearestEven v).1

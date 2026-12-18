@@ -82,7 +82,7 @@ def apiUnaryModel (rm : RoundingMode) : String → Option UnaryModel
       (IEEEFloat.Flags.toNat r.2).toUInt8)
   | "cvtsi2sd32" => some fun a =>
     let n := a.toUInt32.toInt32
-    let r := F64.ofInt32With rm n
+    let r := F64.ofInt32With n
     (if rm == .nearestEven then (F64.ofInt32 n).bits else r.1.bits,
       (IEEEFloat.Flags.toNat r.2).toUInt8)
   | _ => none

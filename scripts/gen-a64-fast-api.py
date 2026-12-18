@@ -219,8 +219,9 @@ def twin(f, name, sig, body):
         n = "(n.toNat : Int)" if unsigned else "n.toInt"
         intin = [INTIN[ty]] if ty in INTIN else []
         if form == "With":
-            return (f"{OUT[f]} (Fast.ofIntU {T} Env.default rm {n})",
-                    hook_base + [f"← Fast.ofIntU_spec {T} Env.default {good} rm {n}", LIFTOUT[f]])
+            rm = "rm" if "(rm : RoundingMode)" in sig else ".nearestEven"
+            return (f"{OUT[f]} (Fast.ofIntU {T} Env.default {rm} {n})",
+                    hook_base + [f"← Fast.ofIntU_spec {T} Env.default {good} {rm} {n}", LIFTOUT[f]])
         ins = "ucvtf" if unsigned else "scvtf"
         return (fin(VAL[f], "false", f"Fast.ofIntU {T} env env.mode {n}"),
                 hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", "Fast.finishU_eq", mapfin(f)] + intin +

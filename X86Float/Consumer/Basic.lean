@@ -109,6 +109,23 @@ theorem finite_of_representable (hf : f.WF) (rm : RoundingMode) {q : Rat} (zs : 
     rw [h1, decode_encode h2, h4, ← h3, h1]
     exact ⟨rfl, rfl, rfl⟩
 
+/-- `finite` of a representable rational does not depend on the rounding mode. -/
+theorem finite_mode (hf : f.WF) (rm rm' : RoundingMode) {q : Rat} (zs : Bool)
+    (hq : Representable f q) : Spec.finite f rm q zs = Spec.finite f rm' q zs := by
+  unfold Spec.finite
+  by_cases h0 : q = 0
+  · simp only [h0, ↓reduceIte]
+  · simp only [h0, ↓reduceIte, roundBits_def]
+    obtain ⟨be, m, h1, h2, h3, h4⟩ := round_of_representable hf rm hq h0
+    obtain ⟨be', m', h1', h2', h3', h4'⟩ := round_of_representable hf rm' hq h0
+    have he := Value.finite_eq_of_toRat? hf h2 h2' rfl (by rw [← h1, ← h1', h3, h3'])
+    generalize round f rm q = R at h1 h4
+    generalize round f rm' q = R' at h1' h4'
+    obtain ⟨R1, R2⟩ := R
+    obtain ⟨R1', R2'⟩ := R'
+    simp only at h1 h4 h1' h4' ⊢
+    rw [h1, h4, h1', h4', he]
+
 /-- A finite value of magnitude at least `2^emin` is not subnormal. -/
 theorem isSubnormal_false_of_le {v : Value f} (hv : v.Valid) {r : Rat}
     (h : v.toRat? = some r) (hr : (2 : Rat) ^ f.emin ≤ r.abs) : v.isSubnormal = false := by

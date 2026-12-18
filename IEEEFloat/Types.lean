@@ -11,11 +11,13 @@ public import IEEEFloat.Literal.ShortestFast
 @[expose] public section
 
 /-!
-# The value types `F16`, `BF16`, `F32`, `F64`
+# The value types `F16`, `BF16`, `F32`, `F64`, `F128`
 
 `IEEEFloat.F64` is a binary64 value: a structure around its bit pattern as
 a `UInt64` (field `bits`).  `F32` (binary32) wraps a `UInt32`, and `F16`
-(binary16) and `BF16` (bfloat16) wrap a `UInt16`.  The types are shared by
+(binary16) and `BF16` (bfloat16) wrap a `UInt16`.  `F128` (binary128) is
+two `UInt64` halves, `lo` (bits 0 to 63) and `hi` (bits 64 to 127, with the
+sign, exponent and top of the significand).  The types are shared by
 the architecture layers; their operations live there (`X86Float`,
 `AArch64Float`), since results such as the NaN of `∞ − ∞` depend on the
 architecture.
@@ -28,6 +30,10 @@ patterns (`Bits Format.binary64` is `BitVec 64`):
 * `x.bits : UInt64` and the constructor `⟨u⟩` (`F64.mk u`) are the same
   value as an unsigned integer, for compiled code; `toNat_toUInt64` reads
   the field back from `toBits`.
+
+For `F128`, `toBits` is `hi ++ lo : BitVec 128`, and `toBits_ofBits` and
+`ofBits_toBits` are proved rather than `rfl`; `toNat_toBits` gives the
+value as `hi * 2 ^ 64 + lo`.
 
 There is no `OfNat` instance: a constant is written `F64.ofBits 0x…#64` or
 `⟨0x…⟩`.  Equality is extensional through `toBits` (`F64.ext`).
@@ -52,7 +58,8 @@ so dot notation reaches them, through `toBits` and the generic definitions
 on `Bits`; each has its equation `…_def`, by `rfl`.  Compiled code runs
 `F64.Fast.*` instead (`@[csimp]`, `…_eq_fast`): the `UInt64` kernels of
 `IEEEFloat.Fast` (`isNaNU`, `clsU`, …) on the field, and `neg`/`abs` as an
-`xor`/`and` of the sign bit, so no call allocates.
+`xor`/`and` of the sign bit, so no call allocates.  `F128.Fast` reads the
+exponent and sign from `hi` and the fraction from both halves.
 
 **Imports.**  The `IEEEFloat` umbrella imports this module, and both the
 x86 API (`X86Float`) and the AArch64 API (`AArch64Float`) take these types.
@@ -823,5 +830,403 @@ open IEEEFloat.Fast in
 @[simp] theorem lift_snd (r : BitVec 64 × Flags) : (lift r).2 = r.2 := rfl
 
 end F64
+
+/-! ## `F128`: binary128 -/
+
+/-- A binary128 value, as its bit pattern in two words: `lo` holds bits
+0–63 (the low fraction bits) and `hi` bits 64–127 (the sign, the biased
+exponent and the high 48 fraction bits). -/
+structure F128 where
+  /-- Bits 0–63 of the bit pattern. -/
+  lo : UInt64
+  /-- Bits 64–127 of the bit pattern. -/
+  hi : UInt64
+deriving DecidableEq
+
+namespace F128
+
+/-- The bit pattern, as the specification reads it. -/
+@[inline] def toBits (x : F128) : BitVec 128 := x.hi.toBitVec ++ x.lo.toBitVec
+/-- The value with bit pattern `b`. -/
+@[inline] def ofBits (b : BitVec 128) : F128 :=
+  ⟨UInt64.ofBitVec (b.setWidth 64), UInt64.ofBitVec (b.extractLsb' 64 64)⟩
+
+theorem toNat_toBits (x : F128) : x.toBits.toNat = x.hi.toNat * 2 ^ 64 + x.lo.toNat := by
+  simp only [toBits, BitVec.toNat_append, UInt64.toNat_toBitVec]
+  rw [Nat.shiftLeft_eq, ← Nat.shiftLeft_eq, Nat.shiftLeft_add_eq_or_of_lt x.lo.toNat_lt]
+
+@[simp] theorem toBits_ofBits (b : BitVec 128) : (ofBits b).toBits = b := by
+  apply BitVec.eq_of_toNat_eq
+  rw [toNat_toBits]
+  simp only [ofBits, UInt64.toNat_ofBitVec, BitVec.toNat_setWidth, BitVec.extractLsb'_toNat,
+    Nat.shiftRight_eq_div_pow]
+  have := b.isLt
+  lia
+
+@[simp] theorem ofBits_toBits (x : F128) : ofBits x.toBits = x := by
+  have h := toNat_toBits x
+  have := x.lo.toNat_lt
+  have := x.hi.toNat_lt
+  cases x with | mk lo hi =>
+  simp only [ofBits, mk.injEq]
+  constructor
+  · apply UInt64.toNat_inj.1
+    simp only [UInt64.toNat_ofBitVec, BitVec.toNat_setWidth, h]
+    lia
+  · apply UInt64.toNat_inj.1
+    simp only [UInt64.toNat_ofBitVec, BitVec.extractLsb'_toNat, h, Nat.shiftRight_eq_div_pow]
+    lia
+
+theorem toBits_mk (lo hi : UInt64) : (⟨lo, hi⟩ : F128).toBits = hi.toBitVec ++ lo.toBitVec := rfl
+@[simp] theorem lo_ofBits (b : BitVec 128) : (ofBits b).lo = UInt64.ofBitVec (b.setWidth 64) := rfl
+@[simp] theorem hi_ofBits (b : BitVec 128) : (ofBits b).hi = UInt64.ofBitVec (b.extractLsb' 64 64) := rfl
+
+@[ext] theorem ext {x y : F128} (h : x.toBits = y.toBits) : x = y := by
+  rw [← ofBits_toBits x, h, ofBits_toBits]
+
+theorem toBits_inj {x y : F128} : x.toBits = y.toBits ↔ x = y := ⟨ext, fun h => h ▸ rfl⟩
+theorem ofBits_inj {a b : BitVec 128} : ofBits a = ofBits b ↔ a = b :=
+  ⟨fun h => by simpa using congrArg toBits h, fun h => h ▸ rfl⟩
+
+instance : Hashable F128 := ⟨fun x => mixHash (hash x.lo) (hash x.hi)⟩
+/-- `+0`. -/
+instance : Inhabited F128 := ⟨⟨0, 0⟩⟩
+/-- `IEEEFloat.F128.ofBits 0x…#128`, the hex digits padded to the width. -/
+instance : Repr F128 := ⟨fun x prec => Repr.addAppParen ("IEEEFloat.F128.ofBits " ++ repr x.toBits) prec⟩
+instance : ToString F128 :=
+  ⟨fun x => String.ofList (Literal.toValueChars (f := Format.binary128) x.toBits)⟩
+
+theorem default_eq : (default : F128) = ofBits 0 := rfl
+theorem toString_def (x : F128) :
+    toString x = String.ofList (Literal.toValueChars (f := Format.binary128) x.toBits) := rfl
+
+/-! ### The fields of the encoding in the words -/
+
+/-- The biased exponent is bits 48–62 of `hi`. -/
+theorem bexp_toBits (x : F128) :
+    Bits.bexp (f := Format.binary128) x.toBits = ((x.hi >>> 48) &&& 0x7FFF).toNat := by
+  have := x.lo.toNat_lt
+  have := x.hi.toNat_lt
+  show x.toBits.toNat / 2 ^ 112 % 2 ^ 15 = _
+  rw [toNat_toBits]
+  simp only [UInt64.toNat_and, UInt64.toNat_shiftRight]
+  show _ = x.hi.toNat >>> 48 &&& (2 ^ 15 - 1)
+  rw [Nat.and_two_pow_sub_one_eq_mod, Nat.shiftRight_eq_div_pow]
+  lia
+
+/-- The fraction is bits 0–47 of `hi` above all of `lo`. -/
+theorem frac_toBits (x : F128) :
+    Bits.frac (f := Format.binary128) x.toBits =
+      (x.hi &&& 0xFFFFFFFFFFFF).toNat * 2 ^ 64 + x.lo.toNat := by
+  have := x.lo.toNat_lt
+  show x.toBits.toNat % 2 ^ 112 = _
+  rw [toNat_toBits]
+  simp only [UInt64.toNat_and]
+  show _ = (x.hi.toNat &&& (2 ^ 48 - 1)) * _ + _
+  rw [Nat.and_two_pow_sub_one_eq_mod]
+  lia
+
+/-- The sign is bit 63 of `hi`. -/
+theorem sign_toBits (x : F128) : Bits.sign (f := Format.binary128) x.toBits = (x.hi >>> 63 == 1) := by
+  have := x.lo.toNat_lt
+  have := x.hi.toNat_lt
+  show (x.toBits.toNat / 2 ^ 127 % 2 == 1) = _
+  rw [toNat_toBits, Bool.eq_iff_iff]
+  simp only [beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_shiftRight]
+  show _ ↔ x.hi.toNat >>> 63 = 1
+  rw [Nat.shiftRight_eq_div_pow]
+  lia
+
+theorem frac_toBits_eq_zero (x : F128) :
+    Bits.frac (f := Format.binary128) x.toBits = 0 ↔
+      ((x.hi &&& 0xFFFFFFFFFFFF) == 0 && x.lo == 0) = true := by
+  rw [frac_toBits]
+  simp only [Bool.and_eq_true, beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_zero]
+  lia
+
+/-- The quiet bit is bit 47 of `hi`. -/
+theorem quietBit_toBits (x : F128) :
+    Bits.frac (f := Format.binary128) x.toBits / Value.quietBit Format.binary128 % 2 =
+      ((x.hi >>> 47) &&& 1).toNat := by
+  rw [frac_toBits]
+  have := x.lo.toNat_lt
+  simp only [UInt64.toNat_and, UInt64.toNat_shiftRight]
+  show ((x.hi.toNat &&& (2 ^ 48 - 1)) * 2 ^ 64 + x.lo.toNat) / 2 ^ 111 % 2 =
+    x.hi.toNat >>> 47 &&& (2 ^ 1 - 1)
+  rw [Nat.and_two_pow_sub_one_eq_mod, Nat.and_two_pow_sub_one_eq_mod, Nat.shiftRight_eq_div_pow]
+  lia
+
+/-! ### Architecture-neutral functions -/
+
+/-- The IEEE 754 class (`FpClass`). -/
+def cls (x : F128) : FpClass := Bits.cls (f := Format.binary128) x.toBits
+def isNaN (x : F128) : Bool := Bits.isNaN (f := Format.binary128) x.toBits
+def isSNaN (x : F128) : Bool := Bits.isSNaN (f := Format.binary128) x.toBits
+def isQNaN (x : F128) : Bool := Bits.isQNaN (f := Format.binary128) x.toBits
+def isInf (x : F128) : Bool := Bits.isInf (f := Format.binary128) x.toBits
+def isZero (x : F128) : Bool := Bits.isZero (f := Format.binary128) x.toBits
+def isFinite (x : F128) : Bool := Bits.isFinite (f := Format.binary128) x.toBits
+def isSubnormal (x : F128) : Bool := Bits.isSubnormal (f := Format.binary128) x.toBits
+/-- Normal: of class `normal` (finite, nonzero, not subnormal). -/
+def isNormal (x : F128) : Bool := Bits.cls (f := Format.binary128) x.toBits == .normal
+/-- The sign bit (also of zeros and NaNs). -/
+def sign (x : F128) : Bool := Bits.sign (f := Format.binary128) x.toBits
+/-- The rational value of a finite value (both zeros give `0`); `none`
+for infinities and NaNs. -/
+def toRat? (x : F128) : Option Rat := Bits.toRat? (f := Format.binary128) x.toBits
+/-- Flip the sign bit, also of a NaN. -/
+def neg (x : F128) : F128 := ofBits (Spec.neg Format.binary128 x.toBits)
+/-- Clear the sign bit, also of a NaN. -/
+def abs (x : F128) : F128 := ofBits (Spec.abs Format.binary128 x.toBits)
+
+theorem cls_def (x : F128) : x.cls = Bits.cls (f := Format.binary128) x.toBits := rfl
+theorem isNaN_def (x : F128) : x.isNaN = Bits.isNaN (f := Format.binary128) x.toBits := rfl
+theorem isSNaN_def (x : F128) : x.isSNaN = Bits.isSNaN (f := Format.binary128) x.toBits := rfl
+theorem isQNaN_def (x : F128) : x.isQNaN = Bits.isQNaN (f := Format.binary128) x.toBits := rfl
+theorem isInf_def (x : F128) : x.isInf = Bits.isInf (f := Format.binary128) x.toBits := rfl
+theorem isZero_def (x : F128) : x.isZero = Bits.isZero (f := Format.binary128) x.toBits := rfl
+theorem isFinite_def (x : F128) : x.isFinite = Bits.isFinite (f := Format.binary128) x.toBits := rfl
+theorem isSubnormal_def (x : F128) :
+    x.isSubnormal = Bits.isSubnormal (f := Format.binary128) x.toBits := rfl
+theorem isNormal_def (x : F128) : x.isNormal = (x.cls == .normal) := rfl
+theorem sign_def (x : F128) : x.sign = Bits.sign (f := Format.binary128) x.toBits := rfl
+theorem toRat?_def (x : F128) : x.toRat? = Bits.toRat? (f := Format.binary128) x.toBits := rfl
+/-! The functions of a value built from a bit pattern read that pattern. -/
+
+theorem cls_ofBits (b : BitVec 128) : (ofBits b).cls = Bits.cls (f := Format.binary128) b := by
+  rw [cls_def, toBits_ofBits]
+theorem isNaN_ofBits (b : BitVec 128) : (ofBits b).isNaN = Bits.isNaN (f := Format.binary128) b := by
+  rw [isNaN_def, toBits_ofBits]
+theorem isSNaN_ofBits (b : BitVec 128) : (ofBits b).isSNaN = Bits.isSNaN (f := Format.binary128) b := by
+  rw [isSNaN_def, toBits_ofBits]
+theorem isQNaN_ofBits (b : BitVec 128) : (ofBits b).isQNaN = Bits.isQNaN (f := Format.binary128) b := by
+  rw [isQNaN_def, toBits_ofBits]
+theorem isFinite_ofBits (b : BitVec 128) :
+    (ofBits b).isFinite = Bits.isFinite (f := Format.binary128) b := by
+  rw [isFinite_def, toBits_ofBits]
+theorem toRat?_ofBits (b : BitVec 128) : (ofBits b).toRat? = Bits.toRat? (f := Format.binary128) b := by
+  rw [toRat?_def, toBits_ofBits]
+
+@[simp] theorem toBits_neg (x : F128) : x.neg.toBits = Spec.neg Format.binary128 x.toBits :=
+  toBits_ofBits _
+@[simp] theorem toBits_abs (x : F128) : x.abs.toBits = Spec.abs Format.binary128 x.toBits :=
+  toBits_ofBits _
+
+/-! ### Compiled code on the words
+
+The functions above run the generic decoder on a `Nat`; compiled code runs
+these instead, on the two words: the biased exponent and the sign from
+`hi`, the fraction tested for zero on both, and the sign-bit operations as
+one `xor`/`and` of `hi`; `toRat?` reads the significand from both words
+into a `Nat`. -/
+
+namespace Fast
+
+/-- `ofBits` on the natural number of the pattern: the low word, and the
+word above it. -/
+@[inline] def ofBits (b : BitVec 128) : F128 := ⟨b.toNat.toUInt64, (b.toNat >>> 64).toUInt64⟩
+/-- The biased exponent. -/
+@[inline] def bexp (x : F128) : UInt64 := (x.hi >>> 48) &&& 0x7FFF
+/-- The fraction is zero. -/
+@[inline] def fracZero (x : F128) : Bool := (x.hi &&& 0xFFFFFFFFFFFF) == 0 && x.lo == 0
+
+@[inline] def cls (x : F128) : FpClass :=
+  if bexp x == 0x7FFF then
+    (if fracZero x then .infinite else if (x.hi >>> 47) &&& 1 == 1 then .qnan else .snan)
+  else if bexp x == 0 then (if fracZero x then .zero else .subnormal) else .normal
+@[inline] def isNaN (x : F128) : Bool := bexp x == 0x7FFF && !fracZero x
+@[inline] def isSNaN (x : F128) : Bool := cls x == .snan
+@[inline] def isQNaN (x : F128) : Bool := cls x == .qnan
+@[inline] def isInf (x : F128) : Bool := bexp x == 0x7FFF && fracZero x
+@[inline] def isZero (x : F128) : Bool := cls x == .zero
+@[inline] def isFinite (x : F128) : Bool := bexp x != 0x7FFF
+@[inline] def isSubnormal (x : F128) : Bool := cls x == .subnormal
+@[inline] def isNormal (x : F128) : Bool := cls x == .normal
+@[inline] def sign (x : F128) : Bool := x.hi >>> 63 == 1
+@[inline] def neg (x : F128) : F128 := ⟨x.lo, x.hi ^^^ 0x8000000000000000⟩
+@[inline] def abs (x : F128) : F128 := ⟨x.lo, x.hi &&& 0x7FFFFFFFFFFFFFFF⟩
+/-- The fraction field: the low 48 bits of `hi` above `lo`. -/
+@[inline] def frac (x : F128) : Nat := (x.hi &&& 0xFFFFFFFFFFFF).toNat * 2 ^ 64 + x.lo.toNat
+@[inline] def toRat? (x : F128) : Option Rat :=
+  let be := (bexp x).toNat
+  if be = 32767 then none else
+  let s : Nat := if be = 0 then frac x else 2 ^ 112 + frac x
+  let q : Int := ((max be 1 : Nat) : Int) - 16383 - 112
+  let n : Int := if sign x then -(s : Int) else s
+  some (if 0 ≤ q then ((n * 2 ^ q.toNat : Int) : Rat) else mkRat n (2 ^ (-q).toNat))
+
+end Fast
+
+theorem bexp_eq (x : F128) : Bits.bexp (f := Format.binary128) x.toBits = (Fast.bexp x).toNat :=
+  bexp_toBits x
+theorem sign_eq (x : F128) : Bits.sign (f := Format.binary128) x.toBits = Fast.sign x :=
+  sign_toBits x
+theorem frac_eq_zero (x : F128) : Bits.frac (f := Format.binary128) x.toBits = 0 ↔ Fast.fracZero x = true :=
+  frac_toBits_eq_zero x
+theorem bexp_max (x : F128) : (Fast.bexp x).toNat = Format.binary128.maxBExp ↔ Fast.bexp x = 0x7FFF := by
+  rw [← UInt64.toNat_inj]; exact Iff.rfl
+theorem bexp_zero (x : F128) : (Fast.bexp x).toNat = 0 ↔ Fast.bexp x = 0 := by
+  rw [← UInt64.toNat_inj]; exact Iff.rfl
+theorem quiet_eq (x : F128) :
+    (Bits.frac (f := Format.binary128) x.toBits / Value.quietBit Format.binary128 % 2 = 1) ↔
+      ((x.hi >>> 47) &&& 1 == 1) = true := by
+  rw [quietBit_toBits, beq_iff_eq, ← UInt64.toNat_inj]; exact Iff.rfl
+
+/-- The decoded value, from the words. -/
+theorem decode_toBits (x : F128) :
+    decode (f := Format.binary128) x.toBits =
+      if Fast.bexp x = 0x7FFF then
+        (if Fast.fracZero x then .inf (Fast.sign x)
+         else .nan (Fast.sign x) (Bits.frac (f := Format.binary128) x.toBits))
+      else .finite (Fast.sign x) (Fast.bexp x).toNat (Bits.frac (f := Format.binary128) x.toBits) := by
+  rw [decode_eq_decodeFields]
+  unfold decodeFields
+  rw [bexp_eq, sign_eq]
+  by_cases h1 : Fast.bexp x = 0x7FFF
+  · rw [ite_eq_left ((bexp_max x).2 h1), ite_eq_left h1]
+    by_cases h2 : Fast.fracZero x = true
+    · rw [ite_eq_left ((frac_eq_zero x).2 h2), ite_eq_left h2]
+    · rw [ite_eq_right (fun h' => h2 ((frac_eq_zero x).1 h')), ite_eq_right h2]
+  · rw [ite_eq_right (fun h => h1 ((bexp_max x).1 h)), ite_eq_right h1]
+
+theorem cls_fast (x : F128) : x.cls = Fast.cls x := by
+  unfold cls Bits.cls Fast.cls
+  rw [decode_toBits]
+  by_cases h1 : Fast.bexp x = 0x7FFF
+  · by_cases h2 : Fast.fracZero x = true
+    · simp [h1, h2, Value.cls]
+    · simp only [h1, h2, ite_true, ite_false, Value.cls, beq_self_eq_true, Bool.false_eq_true]
+      by_cases h3 : ((x.hi >>> 47) &&& 1 == 1) = true
+      · simp [(quiet_eq x).2 h3, h3]
+      · have : ¬ (Bits.frac (f := Format.binary128) x.toBits / Value.quietBit Format.binary128 % 2 = 1) :=
+          fun h => h3 ((quiet_eq x).1 h)
+        simp only [this, ite_false, h3, Bool.false_eq_true]
+  · have h1' : (Fast.bexp x == 0x7FFF) = false := by simp [h1]
+    simp only [h1, ite_false, Value.cls, h1']
+    by_cases h4 : Fast.bexp x = 0
+    · have : (Fast.bexp x).toNat = 0 := (bexp_zero x).2 h4
+      by_cases h2 : Fast.fracZero x = true
+      · simp [h4, h2, (frac_eq_zero x).2 h2]
+      · have : Bits.frac (f := Format.binary128) x.toBits ≠ 0 := fun h' => h2 ((frac_eq_zero x).1 h')
+        simp [*]
+    · have : ¬ (Fast.bexp x).toNat = 0 := fun h => h4 ((bexp_zero x).1 h)
+      simp [this, h4]
+
+@[csimp] theorem cls_eq_fast : @cls = @Fast.cls := by funext x; exact cls_fast x
+@[csimp] theorem isSNaN_eq_fast : @isSNaN = @Fast.isSNaN := by
+  funext x; show (Bits.cls (f := Format.binary128) x.toBits == .snan) = _; rw [← cls_def, cls_fast]; rfl
+@[csimp] theorem isQNaN_eq_fast : @isQNaN = @Fast.isQNaN := by
+  funext x; show (Bits.cls (f := Format.binary128) x.toBits == .qnan) = _; rw [← cls_def, cls_fast]; rfl
+@[csimp] theorem isZero_eq_fast : @isZero = @Fast.isZero := by
+  funext x; show (Bits.cls (f := Format.binary128) x.toBits == .zero) = _; rw [← cls_def, cls_fast]; rfl
+@[csimp] theorem isSubnormal_eq_fast : @isSubnormal = @Fast.isSubnormal := by
+  funext x; show (Bits.cls (f := Format.binary128) x.toBits == .subnormal) = _; rw [← cls_def, cls_fast]; rfl
+@[csimp] theorem isNormal_eq_fast : @isNormal = @Fast.isNormal := by
+  funext x; show (Bits.cls (f := Format.binary128) x.toBits == .normal) = _; rw [← cls_def, cls_fast]; rfl
+@[csimp] theorem isNaN_eq_fast : @isNaN = @Fast.isNaN := by
+  funext x
+  unfold isNaN Bits.isNaN Fast.isNaN
+  rw [decode_toBits]
+  by_cases h1 : Fast.bexp x = 0x7FFF <;> by_cases h2 : Fast.fracZero x = true <;> simp [h1, h2, Value.isNaN]
+@[csimp] theorem isInf_eq_fast : @isInf = @Fast.isInf := by
+  funext x
+  unfold isInf Bits.isInf Fast.isInf
+  rw [decode_toBits]
+  by_cases h1 : Fast.bexp x = 0x7FFF <;> by_cases h2 : Fast.fracZero x = true <;> simp [h1, h2, Value.isInf]
+@[csimp] theorem isFinite_eq_fast : @isFinite = @Fast.isFinite := by
+  funext x
+  unfold isFinite Bits.isFinite Fast.isFinite
+  rw [decode_toBits]
+  by_cases h1 : Fast.bexp x = 0x7FFF <;> by_cases h2 : Fast.fracZero x = true <;> simp [h1, h2, Value.isFinite]
+@[csimp] theorem sign_eq_fast : @sign = @Fast.sign := by funext x; exact sign_eq x
+
+@[csimp] theorem ofBits_eq_fast : @ofBits = @Fast.ofBits := by
+  funext b
+  show F128.mk _ _ = F128.mk _ _
+  congr 1 <;> apply UInt64.toNat_inj.1 <;>
+    simp [BitVec.toNat_setWidth, BitVec.extractLsb'_toNat, Fast.ofBits]
+
+@[csimp] theorem toRat?_eq_fast : @toRat? = @Fast.toRat? := by
+  funext x
+  unfold toRat? Bits.toRat? Fast.toRat?
+  rw [decode_toBits]
+  dsimp only
+  by_cases h1 : Fast.bexp x = 0x7FFF
+  · by_cases h2 : Fast.fracZero x = true <;> simp [h1, h2, Value.toRat?]
+  have h1' : ¬ (Fast.bexp x).toNat = 32767 := fun h => h1 ((bexp_max x).1 h)
+  rw [ite_eq_right h1, ite_eq_right h1']
+  simp only [Value.toRat?, Value.sig, Value.qexp, frac_toBits]
+  rw [← sign_eq]
+  generalize hS : (if (Fast.bexp x).toNat = 0 then Fast.frac x else 2 ^ 112 + Fast.frac x) = S
+  have hS' : (if (Fast.bexp x).toNat = 0 then (x.hi &&& 0xFFFFFFFFFFFF).toNat * 2 ^ 64 + x.lo.toNat
+      else 2 ^ Format.binary128.fracBits + ((x.hi &&& 0xFFFFFFFFFFFF).toNat * 2 ^ 64 + x.lo.toNat)) = S :=
+    hS
+  rw [hS']
+  generalize hQ : ((max (Fast.bexp x).toNat 1 : Nat) : Int) - 16383 - 112 = Q
+  have hQ' : ((max (Fast.bexp x).toNat 1 : Nat) : Int) - Format.binary128.bias -
+      Format.binary128.fracBits = Q := hQ
+  rw [hQ']
+  generalize Bits.sign (f := Format.binary128) x.toBits = neg
+  congr 1
+  have hn : ((if neg then -(S : Int) else S : Int) : Rat) = Value.signRat neg * S := by
+    cases neg <;> simp [Value.signRat, Rat.intCast_natCast, Rat.neg_mul, Rat.one_mul]
+  by_cases hq : 0 ≤ Q
+  · simp only [hq, ite_true]
+    rw [Rat.intCast_mul, hn, Rat.intCast_pow, show ((2 : Int) : Rat) = 2 from rfl,
+      ← Rat.zpow_natCast, Int.toNat_of_nonneg hq]
+  · simp only [hq, ite_false]
+    rw [Rat.mkRat_eq_div, hn, Rat.natCast_pow, show ((2 : Nat) : Rat) = 2 from rfl,
+      ← Rat.zpow_natCast, Int.toNat_of_nonneg (by lia), Rat.div_def, ← Rat.zpow_neg, Int.neg_neg]
+
+theorem toBits_fast_neg (x : F128) : (Fast.neg x).toBits = Spec.neg Format.binary128 x.toBits := by
+  show (x.hi ^^^ 0x8000000000000000).toBitVec ++ x.lo.toBitVec =
+    (x.hi.toBitVec ++ x.lo.toBitVec) ^^^ BitVec.ofNat 128 (2 ^ 127)
+  ext i hi
+  simp only [BitVec.getElem_append, BitVec.getElem_xor, UInt64.toBitVec_xor]
+  split
+  · rw [BitVec.getElem_eq_testBit_toNat (BitVec.ofNat 128 _)]
+    show _ = (_ ^^ Nat.testBit ((2 ^ 127) % 2 ^ 128) i)
+    rw [Nat.mod_eq_of_lt (by decide), Nat.testBit_two_pow]
+    have : ¬ (127 = i) := by lia
+    simp [this]
+  · rw [BitVec.getElem_eq_testBit_toNat (BitVec.ofNat 128 _),
+      BitVec.getElem_eq_testBit_toNat (UInt64.toBitVec _)]
+    show (_ ^^ Nat.testBit (2 ^ 63) (i - 64)) = (_ ^^ Nat.testBit ((2 ^ 127) % 2 ^ 128) i)
+    rw [Nat.mod_eq_of_lt (by decide), Nat.testBit_two_pow, Nat.testBit_two_pow]
+    congr 1; simp only [decide_eq_decide]; lia
+
+theorem toBits_fast_abs (x : F128) : (Fast.abs x).toBits = Spec.abs Format.binary128 x.toBits := by
+  show (x.hi &&& 0x7FFFFFFFFFFFFFFF).toBitVec ++ x.lo.toBitVec =
+    (x.hi.toBitVec ++ x.lo.toBitVec) &&& ~~~(BitVec.ofNat 128 (2 ^ 127))
+  ext i hi
+  simp only [BitVec.getElem_append, BitVec.getElem_and, BitVec.getElem_not, UInt64.toBitVec_and]
+  split
+  · rw [BitVec.getElem_eq_testBit_toNat (BitVec.ofNat 128 _)]
+    show _ = (_ && !Nat.testBit ((2 ^ 127) % 2 ^ 128) i)
+    rw [Nat.mod_eq_of_lt (by decide), Nat.testBit_two_pow]
+    have : ¬ (127 = i) := by lia
+    simp [this]
+  · rw [BitVec.getElem_eq_testBit_toNat (BitVec.ofNat 128 _),
+      BitVec.getElem_eq_testBit_toNat (UInt64.toBitVec _)]
+    show (_ && Nat.testBit (2 ^ 63 - 1) (i - 64)) = (_ && !Nat.testBit ((2 ^ 127) % 2 ^ 128) i)
+    rw [Nat.mod_eq_of_lt (by decide), Nat.testBit_two_pow, Nat.testBit_two_pow_sub_one]
+    congr 1
+    by_cases h : i = 127
+    · subst h; decide
+    · have : i - 64 < 63 := by lia
+      simp [this, Ne.symm h]
+
+@[csimp] theorem neg_eq_fast : @neg = @Fast.neg := by
+  funext x; ext1; rw [toBits_neg, toBits_fast_neg]
+@[csimp] theorem abs_eq_fast : @abs = @Fast.abs := by
+  funext x; ext1; rw [toBits_abs, toBits_fast_abs]
+
+/-- A binary128 specification result on bit patterns, as a value. -/
+@[inline] def lift (r : BitVec 128 × Flags) : F128 × Flags := (ofBits r.1, r.2)
+
+@[simp] theorem lift_fst (r : BitVec 128 × Flags) : (lift r).1 = ofBits r.1 := rfl
+@[simp] theorem lift_snd (r : BitVec 128 × Flags) : (lift r).2 = r.2 := rfl
+
+end F128
 
 end IEEEFloat

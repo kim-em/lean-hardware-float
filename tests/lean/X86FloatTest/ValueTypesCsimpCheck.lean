@@ -10,7 +10,7 @@ import Lean
 Run by `scripts/audit.sh` (`lake env lean --run`), after
 `X86FloatTest.ValueTypesProbe` is built.  The probe is a downstream
 `module` that imports only `IEEEFloat.Types` and calls each
-architecture-neutral function of `F16`, `BF16`, `F32` and `F64`
+architecture-neutral function of `F16`, `BF16`, `F32`, `F64` and `F128`
 (`entries`), one definition per function.
 
 The check requires the exact `@[csimp]` target of each function,
@@ -26,7 +26,7 @@ hooks) must be reported.
 
 open Lean
 
-def types : List Name := [`F16, `BF16, `F32, `F64]
+def types : List Name := [`F16, `BF16, `F32, `F64, `F128]
 
 def entries : List String :=
   ["cls", "isNaN", "isSNaN", "isQNaN", "isInf", "isZero", "isFinite", "isSubnormal", "isNormal",

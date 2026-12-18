@@ -41,7 +41,11 @@ and the rational rounding are not.  A call of the degenerate-format workers
 guards it with `wfB` (checked on the IR by `DegenGuard.lean`, not by name).
 Each walk must
 also reach the entry's fast implementation (`reach`): for the C view's
-direct `F128` calls, the `F128` hook target.
+direct `F128` calls, the `F128` hook target.  The C view's sign and
+classification entries are hooked to the value type's `@[inline]` word
+functions (`IEEEFloat.F128.Fast`), which leave no call to reach: a probe of
+one must instead compile to the word function's code (`inlined`,
+`sameCode`).
 
 The check also requires, in the environment of `import AArch64Float`, the
 exact first `@[csimp]` target of each hooked entry (`hooked`): every
@@ -59,16 +63,16 @@ entry, the entry's hook target or the fast implementation it must reach
 (`routed`): the elaborated value also names calls the compiler erases.  The only
 exclusions are by exact name (`excluded`), and each must exist: the format
 and the policy of `F128`, which are data, not operations, and the
-decidability instances of the C contract, which compare a result with the
-specification by design.
+decidability instances of the C contract and its evaluation on the bit
+pattern, which compare a result with the specification by design.
 
 **Bite tests.**  `X86FloatTest/F128CsimpFixture.lean` imports
 `AArch64Float.F128.Basic` without the hooks; the check must report its
 `noHook` (an entry compiled without its hook), its `noHookC` (the C view's
 `fminl` without its hook) and its `behindHelper` (the specification behind a
 helper named inside the fast namespace).  `X86FloatTest/F128CsimpErasedFixture.lean`
-names `parseHexOutput` and `binEval` in `let`s the compiler erases: neither
-may count as a probe.  `X86FloatTest/DegenGuardFixture.lean` has a rational
+names `parseHexOutput`, `binEval` and the inlined `isfinite` in `let`s the
+compiler erases: none may count as a probe.  `X86FloatTest/DegenGuardFixture.lean` has a rational
 call in the well-formed branch (`ratInWF`) and the branches swapped
 (`swapped`): both walks must report a rational node.  For each view it must
 also report a wrong expected hook target and a probe set with one entry left
@@ -91,6 +95,11 @@ structure View where
   no `@[csimp]` hook (a new hook is noticed), and their compiled graph must
   still reach no rational node. -/
   unhooked : List String := []
+  /-- Entries hooked to an `@[inline]` word-level function, which the
+  compiler inlines into the caller, leaving no call to walk to, with that
+  function: a compiled probe of one counts if it compiles to that
+  function's code (`sameCode`). -/
+  inlined : List (String × Name) := []
   /-- Declarations of the namespace that are not entry points. -/
   excluded : List Name
 
@@ -102,21 +111,21 @@ def fastLD (s : String) : Name := `AArch64Float.Fast.C.LongDouble ++ s.toName
 /-- The entries of `AArch64Float/F128/Basic.lean`. -/
 def f128Ops : List String :=
   ["addWith", "add", "subWith", "sub", "mulWith", "mul", "divWith", "div", "sqrtWith", "sqrt",
-   "fmaWith", "fma", "neg", "abs", "compareWith", "cmp", "eqWith", "eq", "ltWith", "lt", "leWith",
-   "le", "unorderedWith", "unordered", "isNaN", "isSNaN", "isInf", "isFinite", "isZero",
-   "isSubnormal", "signbit", "toF16With", "toF16", "ofF16With", "ofF16", "toF32With", "toF32",
-   "ofF32With", "ofF32", "toF64With", "toF64", "ofF64With", "ofF64", "ofInt32With", "ofInt32",
-   "ofInt64With", "ofInt64", "ofInt128With", "ofInt128", "ofUInt32With", "ofUInt32",
-   "ofUInt64With", "ofUInt64", "ofUInt128With", "ofUInt128", "truncInt32", "truncInt64",
-   "truncInt128", "truncUInt32", "truncUInt64", "truncUInt128", "toInt32?", "toInt64?",
-   "toInt128?", "toUInt32?", "toUInt64?", "toUInt128?"]
+   "fmaWith", "fma", "compareWith", "cmp", "eqWith", "eq", "ltWith", "lt", "leWith",
+   "le", "unorderedWith", "unordered", "toF16With", "toF16", "ofF16With", "ofF16", "toF32With",
+   "toF32", "ofF32With", "ofF32", "toF64With", "toF64", "ofF64With", "ofF64", "ofInt32With",
+   "ofInt32", "ofInt64With", "ofInt64", "ofInt128With", "ofInt128", "ofUInt32With", "ofUInt32",
+   "ofUInt64With", "ofUInt64", "ofUInt128With", "ofUInt128", "truncInt32With", "truncInt32",
+   "truncInt64With", "truncInt64", "truncInt128With", "truncInt128", "truncUInt32With",
+   "truncUInt32", "truncUInt64With", "truncUInt64", "truncUInt128With", "truncUInt128",
+   "toInt32?", "toInt64?", "toInt128?", "toUInt32?", "toUInt64?", "toUInt128?"]
 
 /-- The literal and printing entries of `AArch64Float/F128/Literal.lean` and
 `Print.lean` with their exact hook target: the bounded parsers and the
-shortest decimal printer and its character list on natural numbers. -/
+shortest decimal printer on natural numbers. -/
 def f128TextHooked : List (String × Name) :=
   [("ofCLiteralWith?", f128 "ofCLiteralWithImpl?"), ("ofSignedLiteral?", f128 "ofSignedLiteralImpl?"),
-   ("toShortestDecimal", f128 "toShortestDecimalImpl"), ("toDecChars", f128 "toDecCharsFast")]
+   ("toShortestDecimal", f128 "toShortestDecimalImpl")]
 
 /-- The literal and printing entries that are integer code as defined:
 `ofCLiteral?` is `ofCLiteralWith?` compiled after its hook, and the hex
@@ -125,42 +134,55 @@ def f128TextUnhooked : List String := ["ofCLiteral?", "toHexString", "parseHexOu
 
 /-- The format and the policy of `AArch64Float.F128`, and the environment
 map `a64Env` of `AArch64Float/F128/Theory.lean` (the environment for stating
-the A64 relations): data, not operations.  Also the helpers of the printers
-and parsers: the hook targets and their character-level parts, which are
-walked as integer code (`integerDecls`). -/
+the A64 relations): data, not operations.  Also the hook targets of the
+printers and parsers, which are walked as integer code where compiled code
+reaches them (`integerDecls`).  The helpers on the bit pattern are private:
+not entry points, and walked like any other callee. -/
 def policyDecls : List Name :=
-  ["fmt", "T", "a64Env", "ofCLiteralWithImpl?", "ofSignedLiteralImpl?",
-   "toShortestDecimalImpl", "toDecCharsFast", "toHexChars", "lSuffixChars", "f128Policy", "f128SqrtPolicy", "softDefaultNaN", "selectNaN3", "nanRulesWith",
-   "nanRules", "saturateSign"].map f128
+  ["fmt", "a64Env", "ofCLiteralWithImpl?", "ofSignedLiteralImpl?",
+   "toShortestDecimalImpl", "f128Policy", "f128SqrtPolicy", "softDefaultNaN", "selectNaN3",
+   "nanRulesWith", "nanRules", "saturateSign"].map f128
 
 /-- The `C.LongDouble` entries with their own integer implementation. -/
 def ldOwn : List String :=
-  ["fmin", "fmax", "copysign", "signbit", "isnan", "isinf", "isfinite", "isnormal", "fpclassify",
-   "convertEval", "ne", "gt", "ge", "cmpPred", "toFloat", "toDouble", "ofFloat", "ofDouble"]
+  ["fmin", "fmax", "copysign", "fpclassify", "convertEval", "ne", "gt", "ge", "cmpPred"]
+
+/-- The `C.LongDouble` entries that are functions of the value type, with
+the word-level implementation of `IEEEFloat.F128.Fast` each is hooked to. -/
+def ldValue : List (String × Name) :=
+  [("neg", `IEEEFloat.F128.Fast.neg), ("fabs", `IEEEFloat.F128.Fast.abs),
+   ("signbit", `IEEEFloat.F128.Fast.sign), ("isnan", `IEEEFloat.F128.Fast.isNaN),
+   ("isinf", `IEEEFloat.F128.Fast.isInf), ("isfinite", `IEEEFloat.F128.Fast.isFinite),
+   ("isnormal", `IEEEFloat.F128.Fast.isNormal)]
 
 /-- The `F128` operation each other `C.LongDouble` entry calls. -/
 def ldDirect : String → Option String
-  | "fabs" => some "abs" | "ne" => some "eq" | "gt" => some "lt" | "ge" => some "le"
+  | "ne" => some "eq" | "gt" => some "lt" | "ge" => some "le"
   | "cmpPred" => some "cmp"
-  | "toInt32AnnexF" => some "truncInt32" | "toInt64AnnexF" => some "truncInt64"
-  | "toInt128AnnexF" => some "truncInt128" | "toUInt32AnnexF" => some "truncUInt32"
-  | "toUInt64AnnexF" => some "truncUInt64" | "toUInt128AnnexF" => some "truncUInt128"
+  | "toFloat" => some "toF32" | "toDouble" => some "toF64"
+  | "ofFloat" => some "ofF32" | "ofDouble" => some "ofF64"
+  | "toInt32AnnexF" => some "truncInt32With" | "toInt64AnnexF" => some "truncInt64With"
+  | "toInt128AnnexF" => some "truncInt128With" | "toUInt32AnnexF" => some "truncUInt32With"
+  | "toUInt64AnnexF" => some "truncUInt64With" | "toUInt128AnnexF" => some "truncUInt128With"
   | "binEval" | "unEval" => none
   | s => some s
 
 /-- Every `C.LongDouble` entry but `binEval` and `unEval` (whose calls are
-hooked) has its own hook: to its integer implementation, or to the `F128`
-fast implementation it calls. -/
+hooked) has its own hook: to its integer implementation, to the value
+type's word-level function, or to the `F128` fast implementation it calls. -/
 def ldHooked : List (String × Name) :=
-  ldOwn.map (fun s => (s, fastLD s)) ++
-  (["add", "sub", "mul", "div", "sqrt", "fma", "neg", "fabs", "eq", "lt", "le", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "ofInt128",
+  ldOwn.map (fun s => (s, fastLD s)) ++ ldValue ++
+  (["add", "sub", "mul", "div", "sqrt", "fma", "eq", "lt", "le", "toFloat", "toDouble",
+    "ofFloat", "ofDouble", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "ofInt128",
     "ofUInt128", "toInt32?", "toInt64?", "toUInt32?", "toUInt64?", "toInt128?", "toUInt128?",
     "toInt32AnnexF", "toInt64AnnexF", "toInt128AnnexF", "toUInt32AnnexF", "toUInt64AnnexF",
     "toUInt128AnnexF"].filterMap fun s => (ldDirect s).map fun o => (s, fastF128 o))
 
-/-- The decidability instances of the `long double` contract. -/
+/-- The decidability instances of the `long double` contract, and the
+evaluation on the bit pattern its proofs use (`binBits`, `unBits`, the
+specification by definition). -/
 def contractDecls : List Name :=
-  ["instDecidableBinPermitted", "instDecidableUnPermitted", "instDecidableFmaPermitted",
+  ["binBits", "unBits", "instDecidableBinPermitted", "instDecidableUnPermitted", "instDecidableFmaPermitted",
    "instDecidableToFloatPermitted", "instDecidableToDoublePermitted",
    "instDecidableOfFloatPermitted", "instDecidableOfDoublePermitted"].map ld
 
@@ -176,22 +198,25 @@ def views : List View :=
      probes := [`X86FloatTest.LongDoubleProbeFull, `X86FloatTest.LongDoubleProbeC,
        `X86FloatTest.LongDoubleProbeNarrow]
      hooked := ldHooked
+     inlined := ldValue
      -- `ne`, `gt`, `ge` and `cmpPred` are hooked to wrappers of an `F128` fast
      -- implementation, which the compiler may inline: the walk must reach the latter
      reach := fun s => if ldOwn.contains s && !["ne", "gt", "ge", "cmpPred"].contains s then fastLD s
+       else if (ldValue.lookup s).isSome then .anonymous
        else match ldDirect s with | some o => fastF128 o | none => .anonymous
      excluded := contractDecls }]
 
 /-- Integer code under the rational prefixes, walked like any other
 declaration (each must be reached): the binary128 parsers' and printers'
-fast implementations and their parts, `IEEEFloat.Spec.neg` (the sign flip
+fast implementations and their parts (private ones by their user name,
+`userName`), `IEEEFloat.Spec.neg` (the sign flip
 of a negative literal, a bit operation), and `IEEEFloat.Ref.log2`,
 `Ref.scale` and `Ref.roundDiv` (`⌊log₂ (n/d)⌋`, the shift of a quotient and
 the rounded quotient, on naturals, used by the literal rounding). -/
 def integerDecls : List Name :=
-  ["ofCLiteralWithImpl?", "ofSignedLiteralImpl?", "toShortestDecimalImpl", "toDecCharsFast",
-   "toHexChars", "lSuffixChars"].map f128 ++ [`IEEEFloat.Spec.neg, `IEEEFloat.Ref.log2, `IEEEFloat.Ref.scale,
-     `IEEEFloat.Ref.roundDiv]
+  ["ofCLiteralWithImpl?", "ofSignedLiteralImpl?", "litBitsImpl", "signedBitsImpl",
+   "toShortestDecimalImpl", "toDecCharsFast", "hexString", "toHexChars", "lSuffixChars"].map f128 ++
+    [`IEEEFloat.Spec.neg, `IEEEFloat.Ref.log2, `IEEEFloat.Ref.scale, `IEEEFloat.Ref.roundDiv]
 
 /-- The entries that are integer code as defined, walked as integer code. -/
 def unhookedDecls : List Name := f128TextUnhooked.map f128
@@ -216,16 +241,23 @@ def ratNames : List Name :=
    `AArch64Float.C.isnan, `AArch64Float.C.isinf, `AArch64Float.C.isfinite,
    `AArch64Float.C.isnormal, `AArch64Float.C.fpclassify]
 
+/-- A private declaration is judged by the name it was declared with: the
+private helpers of the binary128 namespace are under its prefix. -/
+def userName (n : Name) : Name := if isPrivateName n then privateToUserName n else n
+
 /-- `n` is integer code named under a rational prefix: a listed helper or
 unhooked entry, or a compiled auxiliary of one (`…._closed_0`). -/
-def isInteger : Name → Bool
+def isIntegerName : Name → Bool
   | .anonymous => false
-  | n@(.str p _) => integerDecls.contains n || unhookedDecls.contains n || isInteger p
-  | n@(.num p _) => integerDecls.contains n || unhookedDecls.contains n || isInteger p
+  | n@(.str p _) => integerDecls.contains n || unhookedDecls.contains n || isIntegerName p
+  | n@(.num p _) => integerDecls.contains n || unhookedDecls.contains n || isIntegerName p
+
+def isInteger (n : Name) : Bool := isIntegerName (userName n)
 
 /-- A rational node; under `text`, the policy of the literal and printing
 entries (`textEntries`). -/
-def isRational (text : Bool) (n : Name) : Bool :=
+def isRational (text : Bool) (n' : Name) : Bool :=
+  let n := userName n'
   !isInteger n &&
     if text then
       (`Rat).isPrefixOf n || n == `IEEEFloat.round || n == `IEEEFloat.roundBits ||
@@ -318,16 +350,29 @@ def checkHooks (quiet : Bool) (env : Environment) (v : View) (hooked : List (Str
       unless quiet do IO.println s!"{c}: no @[csimp] hook"
   return bad
 
-/-- The compiled walk `w` of a probe reaches the entry `e`: `e` itself, its
-first `@[csimp]` target or the fast implementation it must reach (an inlined
-entry leaves only the latter two), or the `_redArg` form of one.  The
-elaborated value of a probe also names calls the compiler erases, so it does
-not count. -/
-def routed (env : Environment) (v : View) (e : Name) (w : Walk) : Bool :=
+/-- The probe `n` compiles to the code of the inlined function `t`: the two
+compiled bodies print the same.  A probe is the entry applied to its
+parameters, so a call that survives leaves exactly that code; an erased one
+leaves something else (the compiler may keep part of a dead computation). -/
+def sameCode (env : Environment) (t n : Name) : Bool :=
+  match IR.findEnvDecl env t, IR.findEnvDecl env n with
+  | some (.fdecl (body := b) ..), some (.fdecl (body := c) ..) =>
+    toString (IR.formatFnBody b) == toString (IR.formatFnBody c)
+  | _, _ => false
+
+/-- The compiled walk `w` of the probe `n` reaches the entry `e`: `e` itself,
+its first `@[csimp]` target or the fast implementation it must reach, or the
+`_redArg` form of one; for an inlined entry, `n` compiles to the code of
+its word-level function (`sameCode`).  The elaborated value of a probe also
+names calls the compiler erases, so it does not count. -/
+def routed (env : Environment) (v : View) (e n : Name) (w : Walk) : Bool :=
   let csimp := (Compiler.CSimp.ext.getState env).map
   let hook := match csimp.find? e with | some t => t.toDeclName | none => .anonymous
-  [e, hook, v.reach (baseName e)].any fun t =>
-    !t.isAnonymous && (w.seen.contains t || w.seen.contains (t ++ `_redArg))
+  match v.inlined.lookup (baseName e) with
+  | some t => sameCode env t n
+  | none =>
+    [e, hook, v.reach (baseName e)].any fun t =>
+      !t.isAnonymous && (w.seen.contains t || w.seen.contains (t ++ `_redArg))
 
 /-- Walk the compiled probe definitions of module `pm`, and require a call of
 every entry defined in a module `pm` imports; `skip` leaves out the probes
@@ -346,7 +391,7 @@ def checkProbe (quiet : Bool) (env : Environment) (v : View) (entries : Array Na
     if skip.contains e then continue
     let w := walk env n (textEntries.contains (baseName e) && v.ns == `AArch64Float.F128)
     -- the elaborated value names `e`; only a compiled route counts
-    if !routed env v e w then
+    if !routed env v e n w then
       bad := bad + 1
       unless quiet do IO.println s!"compiled {n} does not reach {e} (the call is erased)"
       continue
@@ -398,7 +443,8 @@ unsafe def main : IO UInt32 := do
   for n in integerDecls do
     -- every listed integer helper must still be reached by some probe
     let reached := views.any fun v => v.probes.any fun pm =>
-      env.constants.toList.any fun (p, _) => moduleOf env p == pm && (walk env p true).seen.contains n
+      env.constants.toList.any fun (p, _) =>
+        moduleOf env p == pm && (walk env p true).seen.toList.any (userName · == n)
     if !reached then
       bad := bad + 1; IO.println s!"integer declaration {n} is not reached (stale entry)"
   -- bite tests: each must be reported
@@ -412,22 +458,29 @@ unsafe def main : IO UInt32 := do
       bite := bite + 1; IO.println s!"bite: fixture {fx} has no IR declaration"
     else if (← report true fx (walk env fx) tgt) == 0 then
       bite := bite + 1; IO.println s!"bite: the fixture {fx} is not reported"
-  -- the literal and printing policy still forbids `Rat`: the own compiled body
-  -- of `toDecChars` (compiled before its hook) runs the rational search
+  -- the literal and printing policy still forbids `Rat`: the private
+  -- character printer `toDecChars`, which no compiled entry calls, runs the
+  -- rational search
   bites := bites + 1
-  if (walk env (f128 "toDecChars") true).rational.isEmpty then
-    bite := bite + 1; IO.println "bite: the rational search toDecChars is not reported under the text policy"
+  let toDecChars := env.constants.toList.find? fun (n, _) =>
+    isPrivateName n && privateToUserName n == f128 "toDecChars"
+  match toDecChars with
+  | some (n, _) =>
+    if (walk env n true).rational.isEmpty then
+      bite := bite + 1; IO.println "bite: the rational search toDecChars is not reported under the text policy"
+  | none => bite := bite + 1; IO.println "bite: the private printer toDecChars does not exist"
   -- an erased call names the entry in the elaborated value only: not a probe
   let [vF, vL] := views | return 3
   for (fx, e, v) in [(`X86FloatTest.F128CsimpErasedFixture.erased, f128 "parseHexOutput", vF),
-      (`X86FloatTest.F128CsimpErasedFixture.erasedC, ld "binEval", vL)] do
+      (`X86FloatTest.F128CsimpErasedFixture.erasedC, ld "binEval", vL),
+      (`X86FloatTest.F128CsimpErasedFixture.erasedInlined, ld "isfinite", vL)] do
     bites := bites + 1
     let named := match env.find? fx with
       | some (.defnInfo d) => d.value.getUsedConstants.contains e
       | _ => false
     if !named || (IR.findEnvDecl env fx).isNone then
       bite := bite + 1; IO.println s!"bite: the fixture {fx} does not name {e} or has no IR"
-    else if routed env v e (walk env fx true) then
+    else if routed env v e fx (walk env fx true) then
       bite := bite + 1; IO.println s!"bite: the erased call of {e} in {fx} counts as a probe"
   -- the degenerate-format worker is followed unless the compiled code guards
   -- it: a rational call in the well-formed branch, and the branches swapped

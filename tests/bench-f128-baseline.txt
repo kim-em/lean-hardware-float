@@ -1,18 +1,18 @@
-# binary128 performance targets (PLAN.md, milestone 21) and the recorded baseline.
+# binary128 performance targets (PLAN.md, *In scope, binary128*) and the recorded baseline.
 # <bench name>|<target ops/s: below fails>|<recorded ops/s: below half warns>
-# The compiled public API (`AArch64Float.F128`, default environment), random
-# operands with special values.  Recorded on the x86-64 development host,
-# one core under `nice -n 19` on a loaded machine, `bench 200000 f128`,
-# 2026-12-16.  Check with `bench --check tests/bench-f128-baseline.txt 200000 f128`.
-f128 add|100000|401823
-f128 sub|100000|263459
-f128 mul|100000|516973
-f128 div|100000|417513
-f128 sqrt|100000|383946
-f128 fma|100000|429407
-f128 toF64|100000|863988
-f128 ofF64|100000|574092
-f128 truncInt64|100000|1418349
-f128 ofInt64|100000|668266
-f128 lt|100000|1003654
-f128 eq|100000|1013526
+# The compiled public API (`AArch64Float.F128` on `IEEEFloat.F128`, round to
+# nearest even), random operands with special values.  Recorded on the
+# x86-64 development host, one core under `nice -n 19` on a loaded machine, `bench 200000 f128`,
+# 2026-12-18 (the lower of two runs).  Check with `bench --check tests/bench-f128-baseline.txt 200000 f128`.
+f128 add|100000|713694
+f128 sub|100000|820382
+f128 mul|100000|885927
+f128 div|100000|641636
+f128 sqrt|100000|655265
+f128 fma|100000|723598
+f128 toF64|100000|1772140
+f128 ofF64|100000|1322681
+f128 truncInt64|100000|1860826
+f128 ofInt64|100000|1088431
+f128 lt|100000|3815289
+f128 eq|100000|3781248

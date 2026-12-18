@@ -43,7 +43,7 @@
 #     rational code at all (there is no fallback);
 #     The value-type check (tests/lean/X86FloatTest/ValueTypesCsimpCheck.lean):
 #     a downstream probe under `import IEEEFloat.Types` calls every
-#     architecture-neutral function of F16/BF16/F32/F64; each has its exact
+#     architecture-neutral function of F16/BF16/F32/F64/F128; each has its exact
 #     word-level `@[csimp]` target and reaches no generic decoder;
 #     The binary128 check (tests/lean/X86FloatTest/F128CsimpCheck.lean):
 #     downstream probes under `import AArch64Float`, `import AArch64Float.F128`,

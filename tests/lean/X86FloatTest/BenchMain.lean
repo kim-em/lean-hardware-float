@@ -364,25 +364,26 @@ def randF128 (n : Nat) (seed : UInt64) : Array (BitVec 128 × BitVec 128 × BitV
   return out
 
 /-- The binary128 API (`AArch64Float.F128`, compiled through its `@[csimp]`
-hooks) under the default environment. -/
+hooks) in round to nearest even, on `IEEEFloat.F128` values built before
+timing. -/
 def benchF128 (n : Nat) : IO Unit := do
-  let xs := randF128 4096 128
-  let e := AArch64Float.Env.default
-  let u (x : BitVec 128) : UInt64 := (x.toNat % 2 ^ 64).toUInt64 ^^^ (x.toNat >>> 64).toUInt64
-  let fl (r : BitVec 128 × IEEEFloat.Flags) : UInt64 := u r.1
+  let xs := (randF128 4096 128).map fun (a, b, c) =>
+    (IEEEFloat.F128.ofBits a, IEEEFloat.F128.ofBits b, IEEEFloat.F128.ofBits c)
+  let rm := IEEEFloat.RoundingMode.nearestEven
+  let fl (r : IEEEFloat.F128 × IEEEFloat.Flags) : UInt64 := r.1.lo ^^^ r.1.hi
   let ob' (r : Bool × IEEEFloat.Flags) : UInt64 := if r.1 then 1 else 0
-  let i64 : Array (BitVec 64 × BitVec 64 × BitVec 64) := (randInputs .f64 4096 7).map
-    fun (a, b, c) => (a.toBitVec, b.toBitVec, c.toBitVec)
-  benchX "f128 add" n xs fun (a, b, _) => fl (AArch64Float.F128.addWith e a b)
-  benchX "f128 sub" n xs fun (a, b, _) => fl (AArch64Float.F128.subWith e a b)
-  benchX "f128 mul" n xs fun (a, b, _) => fl (AArch64Float.F128.mulWith e a b)
-  benchX "f128 div" n xs fun (a, b, _) => fl (AArch64Float.F128.divWith e a b)
-  benchX "f128 sqrt" n xs fun (a, _, _) => fl (AArch64Float.F128.sqrtWith e a)
-  benchX "f128 fma" n xs fun (a, b, c) => fl (AArch64Float.F128.fmaWith e a b c)
-  benchX "f128 toF64" n xs fun (a, _, _) => (AArch64Float.F128.toF64With e a).1.toNat.toUInt64
-  benchX "f128 ofF64" n i64 fun (a, _, _) => fl (AArch64Float.F128.ofF64With e a)
-  benchX "f128 truncInt64" n xs fun (a, _, _) => (AArch64Float.F128.truncInt64 a).1.toNat.toUInt64
-  benchX "f128 ofInt64" n i64 fun (a, _, _) => fl (AArch64Float.F128.ofInt64With e a)
+  let i64 : Array (IEEEFloat.F64 × Int64 × UInt64) := (randInputs .f64 4096 7).map
+    fun (a, b, _) => (⟨a⟩, a.toInt64, b)
+  benchX "f128 add" n xs fun (a, b, _) => fl (AArch64Float.F128.addWith rm a b)
+  benchX "f128 sub" n xs fun (a, b, _) => fl (AArch64Float.F128.subWith rm a b)
+  benchX "f128 mul" n xs fun (a, b, _) => fl (AArch64Float.F128.mulWith rm a b)
+  benchX "f128 div" n xs fun (a, b, _) => fl (AArch64Float.F128.divWith rm a b)
+  benchX "f128 sqrt" n xs fun (a, _, _) => fl (AArch64Float.F128.sqrtWith rm a)
+  benchX "f128 fma" n xs fun (a, b, c) => fl (AArch64Float.F128.fmaWith rm a b c)
+  benchX "f128 toF64" n xs fun (a, _, _) => (AArch64Float.F128.toF64With rm a).1.bits
+  benchX "f128 ofF64" n i64 fun (a, _, _) => fl (AArch64Float.F128.ofF64With a)
+  benchX "f128 truncInt64" n xs fun (a, _, _) => (AArch64Float.F128.truncInt64With a).1.toUInt64
+  benchX "f128 ofInt64" n i64 fun (_, a, _) => fl (AArch64Float.F128.ofInt64With a)
   benchX "f128 lt" n xs fun (a, b, _) => ob' (AArch64Float.F128.ltWith a b)
   benchX "f128 eq" n xs fun (a, b, _) => ob' (AArch64Float.F128.eqWith a b)
 

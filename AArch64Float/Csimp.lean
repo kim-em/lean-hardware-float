@@ -1644,9 +1644,9 @@ namespace F64
     ← Fast.fcvtU_spec env IEEEFloat.Fast.good_binary64 IEEEFloat.Fast.good_binary32 env.mode a.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f64]
 @[csimp] theorem ofInt32With_eq_fast : @ofInt32With = @Fast.F64.ofInt32With := by
-  funext rm n
+  funext n
   simp only [AArch64Float.F64.ofInt32With, AArch64Float.Fast.F64.ofInt32With,
-    ← Fast.ofIntU_spec Format.binary64 Env.default IEEEFloat.Fast.good_binary64 rm n.toInt,
+    ← Fast.ofIntU_spec Format.binary64 Env.default IEEEFloat.Fast.good_binary64 .nearestEven n.toInt,
     Fast.lift_outB64]
 @[csimp] theorem ofInt32_eq_fast : @ofInt32 = @Fast.F64.ofInt32 := by
   funext n
@@ -1672,9 +1672,9 @@ namespace F64
     ← Fast.ofIntU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode n.toInt, Fast.outB,
     Fast.ofBits_ofU64]
 @[csimp] theorem ofUInt32With_eq_fast : @ofUInt32With = @Fast.F64.ofUInt32With := by
-  funext rm n
+  funext n
   simp only [AArch64Float.F64.ofUInt32With, AArch64Float.Fast.F64.ofUInt32With,
-    ← Fast.ofIntU_spec Format.binary64 Env.default IEEEFloat.Fast.good_binary64 rm (n.toNat : Int),
+    ← Fast.ofIntU_spec Format.binary64 Env.default IEEEFloat.Fast.good_binary64 .nearestEven (n.toNat : Int),
     Fast.lift_outB64]
 @[csimp] theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F64.ofUInt32 := by
   funext n

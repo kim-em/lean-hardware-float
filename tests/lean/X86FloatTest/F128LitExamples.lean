@@ -69,11 +69,15 @@ structure Ex where
   got : String
   want : String
 
-def ex (name : String) (r : Except ParseError (F128.T × Flags)) (bits : Nat) (st : String) : Ex :=
-  ⟨name, showRes r, s!"{hex bits} {st}".trimAscii.toString⟩
+/-- A parse result as its bit pattern. -/
+def bitsOf (r : Except ParseError (IEEEFloat.F128 × Flags)) : Except ParseError (BitVec 128 × Flags) :=
+  r.map fun (x, fl) => (x.toBits, fl)
 
-def exErr {w : Nat} (name : String) (r : Except ParseError (BitVec w × Flags)) (e : ParseError) : Ex :=
-  ⟨name, showRes r, reprStr e⟩
+def ex (name : String) (r : Except ParseError (IEEEFloat.F128 × Flags)) (bits : Nat) (st : String) : Ex :=
+  ⟨name, showRes (bitsOf r), s!"{hex bits} {st}".trimAscii.toString⟩
+
+def exErr (name : String) (r : Except ParseError (IEEEFloat.F128 × Flags)) (e : ParseError) : Ex :=
+  ⟨name, showRes (bitsOf r), reprStr e⟩
 
 def one : Nat := 0x3FFF0000000000000000000000000000
 def tenthUp : Nat := 0x3FFB999999999999999999999999999A

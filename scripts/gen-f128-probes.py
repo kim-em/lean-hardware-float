@@ -90,15 +90,15 @@ namespace X86FloatTest.{modname}
         fh.write('\n'.join(lines))
 
 
-# the operations, and the public literal and printing entries (their helpers
-# `…Impl`, `toDecCharsFast`, `toHexChars` and `lSuffixChars` are not entry points)
+# the operations, and the public literal and printing entries (their `…Impl`
+# forms are not entry points; the helpers on the bit pattern are private)
 f128_text = ['ofCLiteralWith?', 'ofCLiteral?', 'ofSignedLiteral?', 'toHexString',
-             'toShortestDecimal', 'toDecChars', 'parseHexOutput']
+             'toShortestDecimal', 'parseHexOutput']
 f128 = entries_of('AArch64Float/F128/Basic.lean') + [
     e for e in entries_of('AArch64Float/F128/Literal.lean') + entries_of('AArch64Float/F128/Print.lean')
     if e[0] in f128_text]
-assert len(f128) == 67 + len(f128_text), len(f128)
-f128_open = 'open IEEEFloat IEEEFloat.Literal AArch64Float\nopen AArch64Float.F128 (T fmt)'
+assert len(f128) == 64 + len(f128_text), len(f128)
+f128_open = 'open IEEEFloat IEEEFloat.Literal AArch64Float\nopen AArch64Float.F128 (fmt)'
 probe('F128ProbeFull', 'AArch64Float', 'AArch64Float.F128', 'F128', f128, f128_open)
 probe('F128ProbeNarrow', 'AArch64Float.F128', 'AArch64Float.F128', 'F128', f128, f128_open)
 
@@ -107,7 +107,7 @@ ld_open = 'open IEEEFloat AArch64Float AArch64Float.C\nopen AArch64Float.C.LongD
 ld_eval = '''
 def p_binEval (op : IEEEFloat.C.BinOp) (a b : T) : T := C.LongDouble.binEval op a b
 def p_unEval (op : IEEEFloat.C.UnOp) (a : T) : T := C.LongDouble.unEval op a
-def p_convertEval (a : T) : BitVec 64 := C.LongDouble.convertEval F128.fmt Format.binary64 a
+def p_convertEval (a : T) : BitVec 64 := C.LongDouble.convertEval F128.fmt Format.binary64 a.toBits
 '''
 probe('LongDoubleProbeFull', 'AArch64Float', 'AArch64Float.C.LongDouble', 'C.LongDouble', ld,
       ld_open, ld_eval)

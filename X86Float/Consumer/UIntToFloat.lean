@@ -257,11 +257,19 @@ theorem toUInt64_toInt (n : UInt32) : n.toUInt64.toInt64.toInt = (n.toNat : Int)
   rw [BitVec.toInt_eq_toNat_of_lt] <;> simp only [UInt64.toNat_toBitVec, UInt32.toNat_toUInt64]
   lia
 
-/-- **`uint32 → double`** is `F64.ofUInt32With`, in every rounding mode. -/
+theorem u32_representable (n : UInt32) : Representable Format.binary64 (((n.toNat : Int) : Rat)) := by
+  apply representable_int_of_natAbs_le_two_pow Format.binary64_wf (by decide)
+  rw [Int.natAbs_natCast]
+  have := n.toNat_lt
+  have : 2 ^ 32 ≤ 2 ^ Format.binary64.p := Nat.pow_le_pow_right (by lia) (by decide)
+  lia
+
+/-- **`uint32 → double`** is `F64.ofUInt32With` (exact), in every rounding mode. -/
 theorem u32ToF64With_eq (rm : RoundingMode) (n : UInt32) :
-    u32ToF64With rm n = F64.ofUInt32With rm n := by
+    u32ToF64With rm n = F64.ofUInt32With n := by
   unfold u32ToF64With F64.ofInt64With F64.ofUInt32With
   rw [toUInt64_toInt]
+  exact congrArg _ (finite_mode Format.binary64_wf rm .nearestEven false (u32_representable n))
 
 /-- **`uint32 → float`** is `F32.ofUInt32With` (a single rounding), in every rounding mode. -/
 theorem u32ToF32With_eq (rm : RoundingMode) (n : UInt32) :
@@ -273,13 +281,7 @@ theorem u32ToF32With_eq (rm : RoundingMode) (n : UInt32) :
 theorem u32ToF64With_exact (rm : RoundingMode) (n : UInt32) :
     (u32ToF64With rm n).2 = {} ∧ (u32ToF64With rm n).1.toRat? = some (n.toNat : Rat) := by
   rw [u32ToF64With_eq]
-  have hrep : Representable Format.binary64 (((n.toNat : Int) : Rat)) := by
-    apply representable_int_of_natAbs_le_two_pow Format.binary64_wf (by decide)
-    rw [Int.natAbs_natCast]
-    have := n.toNat_lt
-    have : 2 ^ 32 ≤ 2 ^ Format.binary64.p := Nat.pow_le_pow_right (by lia) (by decide)
-    lia
-  obtain ⟨h1, h2, -⟩ := finite_of_representable Format.binary64_wf rm false hrep
+  obtain ⟨h1, h2, -⟩ := finite_of_representable Format.binary64_wf .nearestEven false (u32_representable n)
   refine ⟨h2, ?_⟩
   unfold F64.toRat? Bits.toRat?
   rw [Rat.intCast_natCast] at h1

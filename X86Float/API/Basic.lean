@@ -242,17 +242,17 @@ def le (a b : F64) : Bool := (Spec.le x86Policy fmt a.toBits b.toBits).1
 /-- IEEE `compareQuietUnordered`. -/
 def unordered (a b : F64) : Bool := (Spec.unordered x86Policy fmt a.toBits b.toBits).1
 
-/-- Integer to float (`cvtsi2sd` from a 32-bit source). -/
-def ofInt32With (rm : RoundingMode) (n : Int32) : F64 × Flags := lift (Spec.ofInt x86Policy fmt rm n.toInt)
+/-- Integer to float (`cvtsi2sd` from a 32-bit source): exact. -/
+def ofInt32With (n : Int32) : F64 × Flags := lift (Spec.ofInt x86Policy fmt .nearestEven n.toInt)
 /-- Integer to float (`cvtsi2sd` from a 64-bit source). -/
 def ofInt64With (rm : RoundingMode) (n : Int64) : F64 × Flags := lift (Spec.ofInt x86Policy fmt rm n.toInt)
-/-- Unsigned 32-bit integer to float. -/
-def ofUInt32With (rm : RoundingMode) (n : UInt32) : F64 × Flags := lift (Spec.ofInt x86Policy fmt rm n.toNat)
+/-- Unsigned 32-bit integer to float: exact. -/
+def ofUInt32With (n : UInt32) : F64 × Flags := lift (Spec.ofInt x86Policy fmt .nearestEven n.toNat)
 /-- Unsigned 64-bit integer to float. -/
 def ofUInt64With (rm : RoundingMode) (n : UInt64) : F64 × Flags := lift (Spec.ofInt x86Policy fmt rm n.toNat)
-@[inherit_doc ofInt32With] def ofInt32 (n : Int32) : F64 := (ofInt32With .nearestEven n).1
+@[inherit_doc ofInt32With] def ofInt32 (n : Int32) : F64 := (ofInt32With n).1
 @[inherit_doc ofInt64With] def ofInt64 (n : Int64) : F64 := (ofInt64With .nearestEven n).1
-@[inherit_doc ofUInt32With] def ofUInt32 (n : UInt32) : F64 := (ofUInt32With .nearestEven n).1
+@[inherit_doc ofUInt32With] def ofUInt32 (n : UInt32) : F64 := (ofUInt32With n).1
 @[inherit_doc ofUInt64With] def ofUInt64 (n : UInt64) : F64 := (ofUInt64With .nearestEven n).1
 
 /-- Signed 128-bit integer to float (C `__int128`), correctly rounded.  No

@@ -42,6 +42,18 @@ namespace F128Fast
 
 open IEEEFloat AArch64Float AArch64Float.F128
 
+/-- The corpus is kept as bit patterns, the specification's operands. -/
+abbrev T := BitVec 128
+
+/-- A bit pattern as an operand of the API. -/
+def Q (a : T) : IEEEFloat.F128 := .ofBits a
+
+/-- An API result as the bit pattern and flags the specification returns. -/
+def bp (r : IEEEFloat.F128 × Flags) : T × Flags := (r.1.toBits, r.2)
+def bpH (r : IEEEFloat.F16 × Flags) : BitVec 16 × Flags := (r.1.toBits, r.2)
+def bpS (r : IEEEFloat.F32 × Flags) : BitVec 32 × Flags := (r.1.toBits, r.2)
+def bpD (r : IEEEFloat.F64 × Flags) : BitVec 64 × Flags := (r.1.toBits, r.2)
+
 def modes : List RMode := [.rn, .rp, .rm, .rz]
 
 def env (m : RMode) : Env := { rmode := m }
@@ -185,47 +197,47 @@ def unary (k : FaultKind) (mr : Nat) (a : T) : M Unit := do
   for m in modes do
     let e := env m
     let ms := repr m
-    chk mr (fun _ => s!"sqrt {ms} {h}") (p (sqrtWith e a)) (sSqrt m a)
-    chk mr (fun _ => s!"toF16 {ms} {h}") (perturb .binary16 k (toF16With e a)) (Spec.convert f128Policy e.mode fmt Format.binary16 a)
-    chk mr (fun _ => s!"toF32 {ms} {h}") (perturb .binary32 k (toF32With e a)) (Spec.convert f128Policy e.mode fmt Format.binary32 a)
-    chk mr (fun _ => s!"toF64 {ms} {h}") (perturb .binary64 k (toF64With e a)) (Spec.convert f128Policy e.mode fmt Format.binary64 a)
-  chk mr (fun _ => s!"sqrt (proj) {h}") (sqrt a) (sSqrt .rn a).1
-  chk mr (fun _ => s!"toF64 (proj) {h}") (toF64 a) (Spec.convert f128Policy .nearestEven fmt Format.binary64 a).1
-  chk mr (fun _ => s!"toF32 (proj) {h}") (toF32 a) (Spec.convert f128Policy .nearestEven fmt Format.binary32 a).1
-  chk mr (fun _ => s!"toF16 (proj) {h}") (toF16 a) (Spec.convert f128Policy .nearestEven fmt Format.binary16 a).1
+    chk mr (fun _ => s!"sqrt {ms} {h}") (p (bp (sqrtWith e.mode (Q a)))) (sSqrt m a)
+    chk mr (fun _ => s!"toF16 {ms} {h}") (perturb .binary16 k (bpH (toF16With e.mode (Q a)))) (Spec.convert f128Policy e.mode fmt Format.binary16 a)
+    chk mr (fun _ => s!"toF32 {ms} {h}") (perturb .binary32 k (bpS (toF32With e.mode (Q a)))) (Spec.convert f128Policy e.mode fmt Format.binary32 a)
+    chk mr (fun _ => s!"toF64 {ms} {h}") (perturb .binary64 k (bpD (toF64With e.mode (Q a)))) (Spec.convert f128Policy e.mode fmt Format.binary64 a)
+  chk mr (fun _ => s!"sqrt (proj) {h}") (sqrt (Q a)).toBits (sSqrt .rn a).1
+  chk mr (fun _ => s!"toF64 (proj) {h}") (toF64 (Q a)).toBits (Spec.convert f128Policy .nearestEven fmt Format.binary64 a).1
+  chk mr (fun _ => s!"toF32 (proj) {h}") (toF32 (Q a)).toBits (Spec.convert f128Policy .nearestEven fmt Format.binary32 a).1
+  chk mr (fun _ => s!"toF16 (proj) {h}") (toF16 (Q a)).toBits (Spec.convert f128Policy .nearestEven fmt Format.binary16 a).1
   let pi {w : Nat} := perturbI (w := w) k
-  chk mr (fun _ => s!"truncInt32 {h}") (pi (truncInt32 a)) (Spec.toInt f128Policy fmt .towardZero true 32 a)
-  chk mr (fun _ => s!"truncInt64 {h}") (pi (truncInt64 a)) (Spec.toInt f128Policy fmt .towardZero true 64 a)
-  chk mr (fun _ => s!"truncInt128 {h}") (pi (truncInt128 a)) (Spec.toInt f128Policy fmt .towardZero true 128 a)
-  chk mr (fun _ => s!"truncUInt32 {h}") (pi (truncUInt32 a)) (Spec.toInt f128Policy fmt .towardZero false 32 a)
-  chk mr (fun _ => s!"truncUInt64 {h}") (pi (truncUInt64 a)) (Spec.toInt f128Policy fmt .towardZero false 64 a)
-  chk mr (fun _ => s!"truncUInt128 {h}") (pi (truncUInt128 a)) (Spec.toInt f128Policy fmt .towardZero false 128 a)
+  chk mr (fun _ => s!"truncInt32 {h}") (pi (let r := truncInt32With (Q a); (r.1.toBitVec, r.2))) (Spec.toInt f128Policy fmt .towardZero true 32 a)
+  chk mr (fun _ => s!"truncInt64 {h}") (pi (let r := truncInt64With (Q a); (r.1.toBitVec, r.2))) (Spec.toInt f128Policy fmt .towardZero true 64 a)
+  chk mr (fun _ => s!"truncInt128 {h}") (pi (truncInt128With (Q a))) (Spec.toInt f128Policy fmt .towardZero true 128 a)
+  chk mr (fun _ => s!"truncUInt32 {h}") (pi (let r := truncUInt32With (Q a); (r.1.toBitVec, r.2))) (Spec.toInt f128Policy fmt .towardZero false 32 a)
+  chk mr (fun _ => s!"truncUInt64 {h}") (pi (let r := truncUInt64With (Q a); (r.1.toBitVec, r.2))) (Spec.toInt f128Policy fmt .towardZero false 64 a)
+  chk mr (fun _ => s!"truncUInt128 {h}") (pi (truncUInt128With (Q a))) (Spec.toInt f128Policy fmt .towardZero false 128 a)
   let po := perturbO k
-  chk mr (fun _ => s!"toInt32? {h}") (po ((toInt32? a).map (·.toInt))) (Spec.toInt? fmt (-(2 ^ 31)) (2 ^ 31 - 1) a)
-  chk mr (fun _ => s!"toInt64? {h}") (po ((toInt64? a).map (·.toInt))) (Spec.toInt? fmt (-(2 ^ 63)) (2 ^ 63 - 1) a)
-  chk mr (fun _ => s!"toInt128? {h}") (po ((toInt128? a).map (·.toInt))) (Spec.toInt? fmt (-(2 ^ 127)) (2 ^ 127 - 1) a)
-  chk mr (fun _ => s!"toUInt32? {h}") (po ((toUInt32? a).map (Int.ofNat ·.toNat))) (Spec.toInt? fmt 0 (2 ^ 32 - 1) a)
-  chk mr (fun _ => s!"toUInt64? {h}") (po ((toUInt64? a).map (Int.ofNat ·.toNat))) (Spec.toInt? fmt 0 (2 ^ 64 - 1) a)
-  chk mr (fun _ => s!"toUInt128? {h}") (po ((toUInt128? a).map (Int.ofNat ·.toNat))) (Spec.toInt? fmt 0 (2 ^ 128 - 1) a)
+  chk mr (fun _ => s!"toInt32? {h}") (po ((toInt32? (Q a)).map (·.toInt))) (Spec.toInt? fmt (-(2 ^ 31)) (2 ^ 31 - 1) a)
+  chk mr (fun _ => s!"toInt64? {h}") (po ((toInt64? (Q a)).map (·.toInt))) (Spec.toInt? fmt (-(2 ^ 63)) (2 ^ 63 - 1) a)
+  chk mr (fun _ => s!"toInt128? {h}") (po ((toInt128? (Q a)).map (·.toInt))) (Spec.toInt? fmt (-(2 ^ 127)) (2 ^ 127 - 1) a)
+  chk mr (fun _ => s!"toUInt32? {h}") (po ((toUInt32? (Q a)).map (Int.ofNat ·.toNat))) (Spec.toInt? fmt 0 (2 ^ 32 - 1) a)
+  chk mr (fun _ => s!"toUInt64? {h}") (po ((toUInt64? (Q a)).map (Int.ofNat ·.toNat))) (Spec.toInt? fmt 0 (2 ^ 64 - 1) a)
+  chk mr (fun _ => s!"toUInt128? {h}") (po ((toUInt128? (Q a)).map (Int.ofNat ·.toNat))) (Spec.toInt? fmt 0 (2 ^ 128 - 1) a)
   let fb (b : Bool) : Bool := if k == .ulp then !b else b
-  chk mr (fun _ => s!"isNaN {h}") (fb (isNaN a)) (Bits.isNaN (f := fmt) a)
-  chk mr (fun _ => s!"isSNaN {h}") (fb (isSNaN a)) (Bits.isSNaN (f := fmt) a)
-  chk mr (fun _ => s!"isInf {h}") (fb (isInf a)) (Bits.isInf (f := fmt) a)
-  chk mr (fun _ => s!"isFinite {h}") (fb (isFinite a)) (Bits.isFinite (f := fmt) a)
-  chk mr (fun _ => s!"isZero {h}") (fb (isZero a)) (Bits.isZero (f := fmt) a)
-  chk mr (fun _ => s!"isSubnormal {h}") (fb (isSubnormal a)) (Bits.isSubnormal (f := fmt) a)
-  chk mr (fun _ => s!"signbit {h}") (fb (signbit a)) (Bits.sign (f := fmt) a)
-  chk mr (fun _ => s!"C isnan {h}") (fb (C.LongDouble.isnan a)) (Bits.isNaN (f := fmt) a)
-  chk mr (fun _ => s!"C isinf {h}") (fb (C.LongDouble.isinf a)) (Bits.isInf (f := fmt) a)
-  chk mr (fun _ => s!"C isfinite {h}") (fb (C.LongDouble.isfinite a)) (Bits.isFinite (f := fmt) a)
-  chk mr (fun _ => s!"C isnormal {h}") (fb (C.LongDouble.isnormal a)) (Bits.cls (f := fmt) a == .normal)
-  chk mr (fun _ => s!"C signbit {h}") (fb (C.LongDouble.signbit a)) (Bits.sign (f := fmt) a)
+  chk mr (fun _ => s!"isNaN {h}") (fb (Q a).isNaN) (Bits.isNaN (f := fmt) a)
+  chk mr (fun _ => s!"isSNaN {h}") (fb (Q a).isSNaN) (Bits.isSNaN (f := fmt) a)
+  chk mr (fun _ => s!"isInf {h}") (fb (Q a).isInf) (Bits.isInf (f := fmt) a)
+  chk mr (fun _ => s!"isFinite {h}") (fb (Q a).isFinite) (Bits.isFinite (f := fmt) a)
+  chk mr (fun _ => s!"isZero {h}") (fb (Q a).isZero) (Bits.isZero (f := fmt) a)
+  chk mr (fun _ => s!"isSubnormal {h}") (fb (Q a).isSubnormal) (Bits.isSubnormal (f := fmt) a)
+  chk mr (fun _ => s!"sign {h}") (fb (Q a).sign) (Bits.sign (f := fmt) a)
+  chk mr (fun _ => s!"C isnan {h}") (fb (C.LongDouble.isnan (Q a))) (Bits.isNaN (f := fmt) a)
+  chk mr (fun _ => s!"C isinf {h}") (fb (C.LongDouble.isinf (Q a))) (Bits.isInf (f := fmt) a)
+  chk mr (fun _ => s!"C isfinite {h}") (fb (C.LongDouble.isfinite (Q a))) (Bits.isFinite (f := fmt) a)
+  chk mr (fun _ => s!"C isnormal {h}") (fb (C.LongDouble.isnormal (Q a))) (Bits.cls (f := fmt) a == .normal)
+  chk mr (fun _ => s!"C signbit {h}") (fb (C.LongDouble.signbit (Q a))) (Bits.sign (f := fmt) a)
   let fc (c : C.FpCategory) : C.FpCategory := if k == .ulp then (if c == .nan then .zero else .nan) else c
-  chk mr (fun _ => s!"C fpclassify {h}") (fc (C.LongDouble.fpclassify a))
+  chk mr (fun _ => s!"C fpclassify {h}") (fc (C.LongDouble.fpclassify (Q a)))
     (C.FpCategory.ofClass (Bits.cls (f := fmt) a))
   let fx (x : T) : T := if k == .ulp then x + 1 else x
-  chk mr (fun _ => s!"neg {h}") (fx (neg a)) (Spec.neg fmt a)
-  chk mr (fun _ => s!"abs {h}") (fx (abs a)) (Spec.abs fmt a)
+  chk mr (fun _ => s!"neg {h}") (fx (Q a).neg.toBits) (Spec.neg fmt a)
+  chk mr (fun _ => s!"abs {h}") (fx (Q a).abs.toBits) (Spec.abs fmt a)
 
 def binary (k : FaultKind) (mr : Nat) (a0 b0 : T) : M Unit := do
   let h := s!"{hex a0.toNat} {hex b0.toNat}"
@@ -234,50 +246,50 @@ def binary (k : FaultKind) (mr : Nat) (a0 b0 : T) : M Unit := do
   for m in modes do
     let e := env m
     let ms := repr m
-    chk mr (fun _ => s!"add {ms} {h}") (p (addWith e a b)) (sAdd m a0 b0)
-    chk mr (fun _ => s!"sub {ms} {h}") (p (subWith e a b)) (sSub m a0 b0)
-    chk mr (fun _ => s!"mul {ms} {h}") (p (mulWith e a b)) (sMul m a0 b0)
-    chk mr (fun _ => s!"div {ms} {h}") (p (divWith e a b)) (sDiv m a0 b0)
+    chk mr (fun _ => s!"add {ms} {h}") (p (bp (addWith e.mode (Q a) (Q b)))) (sAdd m a0 b0)
+    chk mr (fun _ => s!"sub {ms} {h}") (p (bp (subWith e.mode (Q a) (Q b)))) (sSub m a0 b0)
+    chk mr (fun _ => s!"mul {ms} {h}") (p (bp (mulWith e.mode (Q a) (Q b)))) (sMul m a0 b0)
+    chk mr (fun _ => s!"div {ms} {h}") (p (bp (divWith e.mode (Q a) (Q b)))) (sDiv m a0 b0)
   let fx (x : T) : T := if k == .ulp && Bits.isFinite (f := fmt) x && !Bits.isZero (f := fmt) x then x + 1 else x
-  chk mr (fun _ => s!"add (proj) {h}") (fx (add a b)) (sAdd .rn a0 b0).1
-  chk mr (fun _ => s!"sub (proj) {h}") (fx (sub a b)) (sSub .rn a0 b0).1
-  chk mr (fun _ => s!"mul (proj) {h}") (fx (mul a b)) (sMul .rn a0 b0).1
-  chk mr (fun _ => s!"div (proj) {h}") (fx (div a b)) (sDiv .rn a0 b0).1
+  chk mr (fun _ => s!"add (proj) {h}") (fx (add (Q a) (Q b)).toBits) (sAdd .rn a0 b0).1
+  chk mr (fun _ => s!"sub (proj) {h}") (fx (sub (Q a) (Q b)).toBits) (sSub .rn a0 b0).1
+  chk mr (fun _ => s!"mul (proj) {h}") (fx (mul (Q a) (Q b)).toBits) (sMul .rn a0 b0).1
+  chk mr (fun _ => s!"div (proj) {h}") (fx (div (Q a) (Q b)).toBits) (sDiv .rn a0 b0).1
   let pb := perturbB k
   for sg in [false, true] do
-    let r := compareWith sg a b
+    let r := compareWith sg (Q a) (Q b)
     let r := if k == .flag then (r.1, { r.2 with precision := !r.2.precision }) else r
     chk mr (fun _ => s!"compare {sg} {h}") r (Spec.compare f128Policy fmt sg a0 b0)
-  chk mr (fun _ => s!"cmp {h}") (cmp a b) (Spec.compare f128Policy fmt false a0 b0).1
-  chk mr (fun _ => s!"eq {h}") (pb (eqWith a b)) (Spec.eq f128Policy fmt a0 b0)
-  chk mr (fun _ => s!"lt {h}") (pb (ltWith a b)) (Spec.lt f128Policy fmt a0 b0)
-  chk mr (fun _ => s!"le {h}") (pb (leWith a b)) (Spec.le f128Policy fmt a0 b0)
-  chk mr (fun _ => s!"unordered {h}") (pb (unorderedWith a b)) (Spec.unordered f128Policy fmt a0 b0)
+  chk mr (fun _ => s!"cmp {h}") (cmp (Q a) (Q b)) (Spec.compare f128Policy fmt false a0 b0).1
+  chk mr (fun _ => s!"eq {h}") (pb (eqWith (Q a) (Q b))) (Spec.eq f128Policy fmt a0 b0)
+  chk mr (fun _ => s!"lt {h}") (pb (ltWith (Q a) (Q b))) (Spec.lt f128Policy fmt a0 b0)
+  chk mr (fun _ => s!"le {h}") (pb (leWith (Q a) (Q b))) (Spec.le f128Policy fmt a0 b0)
+  chk mr (fun _ => s!"unordered {h}") (pb (unorderedWith (Q a) (Q b))) (Spec.unordered f128Policy fmt a0 b0)
   let bb (x : Bool) : Bool := if k == .ulp then !x else x
   -- the C view's own implementations (`AArch64Float/C/LongDoubleFast.lean`)
   let fy (x : T) : T := if k == .ulp then x + 1 else x
-  chk mr (fun _ => s!"C fmin {h}") (fy (C.LongDouble.fmin a b)) (IEEEFloat.C.fmin (f := fmt) a0 b0)
-  chk mr (fun _ => s!"C fmax {h}") (fy (C.LongDouble.fmax a b)) (IEEEFloat.C.fmax (f := fmt) a0 b0)
-  chk mr (fun _ => s!"C copysign {h}") (fy (C.LongDouble.copysign a b)) (IEEEFloat.C.copysign (f := fmt) a0 b0)
-  chk mr (fun _ => s!"C ne {h}") (bb (C.LongDouble.ne a b)) !(Spec.eq f128Policy fmt a0 b0).1
-  chk mr (fun _ => s!"C gt {h}") (bb (C.LongDouble.gt a b)) (Spec.lt f128Policy fmt b0 a0).1
-  chk mr (fun _ => s!"C ge {h}") (bb (C.LongDouble.ge a b)) (Spec.le f128Policy fmt b0 a0).1
+  chk mr (fun _ => s!"C fmin {h}") (fy (C.LongDouble.fmin (Q a) (Q b)).toBits) (IEEEFloat.C.fmin (f := fmt) a0 b0)
+  chk mr (fun _ => s!"C fmax {h}") (fy (C.LongDouble.fmax (Q a) (Q b)).toBits) (IEEEFloat.C.fmax (f := fmt) a0 b0)
+  chk mr (fun _ => s!"C copysign {h}") (fy (C.LongDouble.copysign (Q a) (Q b)).toBits) (IEEEFloat.C.copysign (f := fmt) a0 b0)
+  chk mr (fun _ => s!"C ne {h}") (bb (C.LongDouble.ne (Q a) (Q b))) !(Spec.eq f128Policy fmt a0 b0).1
+  chk mr (fun _ => s!"C gt {h}") (bb (C.LongDouble.gt (Q a) (Q b))) (Spec.lt f128Policy fmt b0 a0).1
+  chk mr (fun _ => s!"C ge {h}") (bb (C.LongDouble.ge (Q a) (Q b))) (Spec.le f128Policy fmt b0 a0).1
   for pr in [CmpPred.eq, .ne, .lt, .le, .gt, .ge, .ult, .ule, .ugt, .uge, .unordered, .ordered] do
-    chk mr (fun _ => s!"C cmpPred {repr pr} {h}") (bb (C.LongDouble.cmpPred pr a b))
+    chk mr (fun _ => s!"C cmpPred {repr pr} {h}") (bb (C.LongDouble.cmpPred pr (Q a) (Q b)))
       (pr.holds (Spec.compare f128Policy fmt false a0 b0).1)
-  chk mr (fun _ => s!"eq (proj) {h}") (bb (eq a b)) (Spec.eq f128Policy fmt a0 b0).1
-  chk mr (fun _ => s!"lt (proj) {h}") (bb (lt a b)) (Spec.lt f128Policy fmt a0 b0).1
-  chk mr (fun _ => s!"le (proj) {h}") (bb (le a b)) (Spec.le f128Policy fmt a0 b0).1
-  chk mr (fun _ => s!"unordered (proj) {h}") (bb (unordered a b)) (Spec.unordered f128Policy fmt a0 b0).1
+  chk mr (fun _ => s!"eq (proj) {h}") (bb (eq (Q a) (Q b))) (Spec.eq f128Policy fmt a0 b0).1
+  chk mr (fun _ => s!"lt (proj) {h}") (bb (lt (Q a) (Q b))) (Spec.lt f128Policy fmt a0 b0).1
+  chk mr (fun _ => s!"le (proj) {h}") (bb (le (Q a) (Q b))) (Spec.le f128Policy fmt a0 b0).1
+  chk mr (fun _ => s!"unordered (proj) {h}") (bb (unordered (Q a) (Q b))) (Spec.unordered f128Policy fmt a0 b0).1
 
 def ternary (k : FaultKind) (mr : Nat) (x0 y0 z : T) (allModes : Bool) : M Unit := do
   let h := s!"{hex x0.toNat} {hex y0.toNat} {hex z.toNat}"
   let (x, y) := if k == .swap then (z, y0) else (x0, y0)
   let z' := if k == .swap then x0 else z
   for m in (if allModes then modes else [.rn]) do
-    chk mr (fun _ => s!"fma {repr m} {h}") (perturb fmt k (fmaWith (env m) x y z')) (sFma m x0 y0 z)
+    chk mr (fun _ => s!"fma {repr m} {h}") (perturb fmt k (bp (fmaWith (env m).mode (Q x) (Q y) (Q z')))) (sFma m x0 y0 z)
   let fx (r : T) : T := if k == .ulp && Bits.isFinite (f := fmt) r && !Bits.isZero (f := fmt) r then r + 1 else r
-  chk mr (fun _ => s!"fma (proj) {h}") (fx (fma x y z')) (sFma .rn x0 y0 z).1
+  chk mr (fun _ => s!"fma (proj) {h}") (fx (fma (Q x) (Q y) (Q z')).toBits) (sFma .rn x0 y0 z).1
 
 /-- Conversions into binary128 from the narrower formats and the integers. -/
 def into (k : FaultKind) (mr : Nat) : M Unit := do
@@ -298,18 +310,18 @@ def into (k : FaultKind) (mr : Nat) : M Unit := do
   for m in modes do
     let e := env m
     for a in f16 ++ r64.map (·.truncate 16) do
-      chk mr (fun _ => s!"ofF16 {repr m} {hex a.toNat}") (p (ofF16With e a))
+      chk mr (fun _ => s!"ofF16 {repr m} {hex a.toNat}") (p (bp (ofF16With (.ofBits a))))
         (Spec.convert f128Policy e.mode Format.binary16 fmt a)
     for a in f32 ++ r64.map (·.truncate 32) do
-      chk mr (fun _ => s!"ofF32 {repr m} {hex a.toNat}") (p (ofF32With e a))
+      chk mr (fun _ => s!"ofF32 {repr m} {hex a.toNat}") (p (bp (ofF32With (.ofBits a))))
         (Spec.convert f128Policy e.mode Format.binary32 fmt a)
     for a in f64 ++ r64 do
-      chk mr (fun _ => s!"ofF64 {repr m} {hex a.toNat}") (p (ofF64With e a))
+      chk mr (fun _ => s!"ofF64 {repr m} {hex a.toNat}") (p (bp (ofF64With (.ofBits a))))
         (Spec.convert f128Policy e.mode Format.binary64 fmt a)
   let fx (x : T) : T := if k == .ulp && Bits.isFinite (f := fmt) x && !Bits.isZero (f := fmt) x then x + 1 else x
-  for a in f16 do chk mr (fun _ => s!"ofF16 (proj) {hex a.toNat}") (fx (ofF16 a)) (ofF16With {} a).1
-  for a in f32 do chk mr (fun _ => s!"ofF32 (proj) {hex a.toNat}") (fx (ofF32 a)) (ofF32With {} a).1
-  for a in f64 do chk mr (fun _ => s!"ofF64 (proj) {hex a.toNat}") (fx (ofF64 a)) (ofF64With {} a).1
+  for a in f16 do chk mr (fun _ => s!"ofF16 (proj) {hex a.toNat}") (fx (ofF16 (.ofBits a)).toBits) (ofF16With (.ofBits a)).1.toBits
+  for a in f32 do chk mr (fun _ => s!"ofF32 (proj) {hex a.toNat}") (fx (ofF32 (.ofBits a)).toBits) (ofF32With (.ofBits a)).1.toBits
+  for a in f64 do chk mr (fun _ => s!"ofF64 (proj) {hex a.toNat}") (fx (ofF64 (.ofBits a)).toBits) (ofF64With (.ofBits a)).1.toBits
   -- integers: the boundaries and their neighbours, and random magnitudes
   let mut ns : List Int := [0, 1, -1, 2, 3]
   for k in [31, 32, 63, 64, 112, 113, 114, 127, 128] do
@@ -332,19 +344,19 @@ def into (k : FaultKind) (mr : Nat) : M Unit := do
       let e := env m
       let sp (v : Int) := Spec.ofInt f128Policy fmt e.mode v
       let ms := repr m
-      chk mr (fun _ => s!"ofInt32 {ms} {n}") (p (ofInt32With e b32)) (sp b32.toInt)
-      chk mr (fun _ => s!"ofInt64 {ms} {n}") (p (ofInt64With e b64)) (sp b64.toInt)
-      chk mr (fun _ => s!"ofInt128 {ms} {n}") (p (ofInt128With e b128)) (sp b128.toInt)
-      chk mr (fun _ => s!"ofUInt32 {ms} {n}") (p (ofUInt32With e b32)) (sp b32.toNat)
-      chk mr (fun _ => s!"ofUInt64 {ms} {n}") (p (ofUInt64With e b64)) (sp b64.toNat)
-      chk mr (fun _ => s!"ofUInt128 {ms} {n}") (p (ofUInt128With e b128)) (sp b128.toNat)
+      chk mr (fun _ => s!"ofInt32 {ms} {n}") (p (bp (ofInt32With (Int32.ofBitVec b32)))) (sp b32.toInt)
+      chk mr (fun _ => s!"ofInt64 {ms} {n}") (p (bp (ofInt64With (Int64.ofBitVec b64)))) (sp b64.toInt)
+      chk mr (fun _ => s!"ofInt128 {ms} {n}") (p (bp (ofInt128With e.mode b128))) (sp b128.toInt)
+      chk mr (fun _ => s!"ofUInt32 {ms} {n}") (p (bp (ofUInt32With (UInt32.ofBitVec b32)))) (sp b32.toNat)
+      chk mr (fun _ => s!"ofUInt64 {ms} {n}") (p (bp (ofUInt64With (UInt64.ofBitVec b64)))) (sp b64.toNat)
+      chk mr (fun _ => s!"ofUInt128 {ms} {n}") (p (bp (ofUInt128With e.mode b128))) (sp b128.toNat)
     let sp (v : Int) := (Spec.ofInt f128Policy fmt .nearestEven v).1
-    chk mr (fun _ => s!"ofInt32 (proj) {n}") (fx (ofInt32 b32)) (sp b32.toInt)
-    chk mr (fun _ => s!"ofInt64 (proj) {n}") (fx (ofInt64 b64)) (sp b64.toInt)
-    chk mr (fun _ => s!"ofInt128 (proj) {n}") (fx (ofInt128 b128)) (sp b128.toInt)
-    chk mr (fun _ => s!"ofUInt32 (proj) {n}") (fx (ofUInt32 b32)) (sp b32.toNat)
-    chk mr (fun _ => s!"ofUInt64 (proj) {n}") (fx (ofUInt64 b64)) (sp b64.toNat)
-    chk mr (fun _ => s!"ofUInt128 (proj) {n}") (fx (ofUInt128 b128)) (sp b128.toNat)
+    chk mr (fun _ => s!"ofInt32 (proj) {n}") (fx (ofInt32 (Int32.ofBitVec b32)).toBits) (sp b32.toInt)
+    chk mr (fun _ => s!"ofInt64 (proj) {n}") (fx (ofInt64 (Int64.ofBitVec b64)).toBits) (sp b64.toInt)
+    chk mr (fun _ => s!"ofInt128 (proj) {n}") (fx (ofInt128 b128).toBits) (sp b128.toInt)
+    chk mr (fun _ => s!"ofUInt32 (proj) {n}") (fx (ofUInt32 (UInt32.ofBitVec b32)).toBits) (sp b32.toNat)
+    chk mr (fun _ => s!"ofUInt64 (proj) {n}") (fx (ofUInt64 (UInt64.ofBitVec b64)).toBits) (sp b64.toNat)
+    chk mr (fun _ => s!"ofUInt128 (proj) {n}") (fx (ofUInt128 b128).toBits) (sp b128.toNat)
 
 /-! ## The generic kernels on tiny formats, exhaustively -/
 
@@ -438,7 +450,7 @@ def check (k : FaultKind := .none) (maxReport : Nat := 20) : IO (Nat × Nat) := 
       let y := rs[(i * 5 + 1) % rs.size]!
       -- a random addend, and an addend that nearly cancels the product
       ternary k maxReport x y rs[(i * 11 + 2) % rs.size]! true
-      let pr := (mulWith {} x y).1
+      let pr := (mulWith .nearestEven (Q x) (Q y)).1.toBits
       ternary k maxReport x y (pr ^^^ BitVec.ofNat 128 (2 ^ 127)) true
       ternary k maxReport x y edges[i % edges.size]! false
     into k maxReport

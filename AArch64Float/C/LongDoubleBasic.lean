@@ -17,15 +17,17 @@ C's `long double` on AArch64 Linux is IEEE 754-2019 binary128
 (`Format.binary128`), and every `long double` operation is a call into the
 runtime: libgcc's soft-float routines (`__addtf3`, `__subtf3`, `__multf3`,
 `__divtf3`, the comparisons and conversions) and libm's `sqrtl` and `fmal`.
-The C view `AArch64Float.C.LongDouble` is the binary128 operation of
-`AArch64Float.F128` for each, at round to nearest even (the C default
+The C view `AArch64Float.C.LongDouble` is, on the value type
+`IEEEFloat.F128`, the binary128 operation of `AArch64Float.F128` for each,
+at round to nearest even (the C default
 rounding direction, F.8.3), which is what the routines do with FPCR = 0
 (they read only `FPCR.RMode`; PLAN.md, *binary128*).  The NaN rules and the
 integer conversions are the observed ones of `f128Policy`.
 
 * `+ - * /`, `sqrt` (`sqrtl`), `fma` (`fmal(x, y, z) = x · y + z`) are
   `F128.add sub mul div sqrt fma`;
-* `-x` and `fabsl` flip and clear the sign bit (`F128.neg`, `F128.abs`);
+* `-x` and `fabsl` flip and clear the sign bit (`IEEEFloat.F128.neg`,
+  `IEEEFloat.F128.abs`);
 * `fminl`/`fmaxl` are C's `fmin`/`fmax` (Annex F.10.9.2–3) defined from the
   binary128 comparison: `IEEEFloat.C.fmin`/`fmax` at binary128.  A single NaN
   argument loses (`fmin(x, NaN) = x`), two NaNs give the first quieted, and
@@ -62,8 +64,8 @@ open IEEEFloat
 
 namespace LongDouble
 
-/-- A `long double` encoding: binary128. -/
-abbrev T := BitVec 128
+/-- A `long double` value: binary128. -/
+abbrev T := F128
 
 /-- `a + b` (`__addtf3`), round to nearest even. -/
 def add (a b : T) : T := F128.add a b
@@ -78,24 +80,24 @@ def sqrt (a : T) : T := F128.sqrt a
 /-- `fmal(x, y, z)` = `x · y + z` with one rounding. -/
 def fma (x y z : T) : T := F128.fma x y z
 /-- `-a`: the sign bit flipped, NaNs included. -/
-def neg (a : T) : T := F128.neg a
+def neg (a : T) : T := a.neg
 /-- `fabsl(a)`: the sign bit cleared, NaNs included. -/
-def fabs (a : T) : T := F128.abs a
+def fabs (a : T) : T := a.abs
 /-- `fminl(a, b)` (C11 F.10.9.3), from the binary128 comparison: a single
 NaN argument loses, two NaNs give the first quieted, `fmin(−0, +0) = −0`
 in either order (`IEEEFloat.C.fmin`). -/
-def fmin (a b : T) : T := IEEEFloat.C.fmin (f := Format.binary128) a b
+def fmin (a b : T) : T := F128.ofBits (IEEEFloat.C.fmin (f := Format.binary128) a.toBits b.toBits)
 /-- `fmaxl(a, b)` (C11 F.10.9.2): as `fmin`, with `fmax(−0, +0) = +0`
 (`IEEEFloat.C.fmax`). -/
-def fmax (a b : T) : T := IEEEFloat.C.fmax (f := Format.binary128) a b
+def fmax (a b : T) : T := F128.ofBits (IEEEFloat.C.fmax (f := Format.binary128) a.toBits b.toBits)
 /-- `copysignl(x, y)`: `x` with the sign bit of `y`. -/
-def copysign (x y : T) : T := IEEEFloat.C.copysign (f := Format.binary128) x y
-def signbit (a : T) : Bool := C.signbit (f := Format.binary128) a
-def isnan (a : T) : Bool := C.isnan (f := Format.binary128) a
-def isinf (a : T) : Bool := C.isinf (f := Format.binary128) a
-def isfinite (a : T) : Bool := C.isfinite (f := Format.binary128) a
-def isnormal (a : T) : Bool := C.isnormal (f := Format.binary128) a
-def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary128) a
+def copysign (x y : T) : T := F128.ofBits (IEEEFloat.C.copysign (f := Format.binary128) x.toBits y.toBits)
+def signbit (a : T) : Bool := C.signbit (f := Format.binary128) a.toBits
+def isnan (a : T) : Bool := C.isnan (f := Format.binary128) a.toBits
+def isinf (a : T) : Bool := C.isinf (f := Format.binary128) a.toBits
+def isfinite (a : T) : Bool := C.isfinite (f := Format.binary128) a.toBits
+def isnormal (a : T) : Bool := C.isnormal (f := Format.binary128) a.toBits
+def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary128) a.toBits
 
 /-- `==` (`__eqtf2`, quiet), `!=` (true for NaNs), `<`, `<=`, `>`, `>=`
 (`__lttf2` …, invalid for any NaN). -/
@@ -111,19 +113,19 @@ binary128 four-way comparison, then the predicate's truth table. -/
 def cmpPred (p : CmpPred) (a b : T) : Bool := p.holds (F128.cmp a b)
 
 /-- `(float) x` (`__trunctfsf2`), rounded to nearest even. -/
-def toFloat (a : T) : F32 := F32.ofBits (F128.toF32 a)
+def toFloat (a : T) : F32 := F128.toF32 a
 /-- `(double) x` (`__trunctfdf2`), rounded to nearest even. -/
-def toDouble (a : T) : F64 := F64.ofBits (F128.toF64 a)
+def toDouble (a : T) : F64 := F128.toF64 a
 /-- `(long double) f` (`__extendsftf2`): exact. -/
-def ofFloat (a : F32) : T := F128.ofF32 a.toBits
+def ofFloat (a : F32) : T := F128.ofF32 a
 /-- `(long double) d` (`__extenddftf2`): exact. -/
-def ofDouble (a : F64) : T := F128.ofF64 a.toBits
+def ofDouble (a : F64) : T := F128.ofF64 a
 
 /-- Integer to `long double`: exact from 32 and 64 bits. -/
-def ofInt32 (n : BitVec 32) : T := F128.ofInt32 n
-def ofInt64 (n : BitVec 64) : T := F128.ofInt64 n
-def ofUInt32 (n : BitVec 32) : T := F128.ofUInt32 n
-def ofUInt64 (n : BitVec 64) : T := F128.ofUInt64 n
+def ofInt32 (n : Int32) : T := F128.ofInt32 n
+def ofInt64 (n : Int64) : T := F128.ofInt64 n
+def ofUInt32 (n : UInt32) : T := F128.ofUInt32 n
+def ofUInt64 (n : UInt64) : T := F128.ofUInt64 n
 /-- `(long double) n` for `__int128` and `unsigned __int128`, rounded to
 nearest even; finite for every operand. -/
 def ofInt128 (n : BitVec 128) : T := F128.ofInt128 n
@@ -142,18 +144,18 @@ def toUInt128? (a : T) : Option (BitVec 128) := F128.toUInt128? a
 
 /-- Annex F (F.4) `(int32_t) x`: `__fixtfsi`, value and flags.  Out of range
 raises invalid; the unspecified value saturates, a NaN by its sign. -/
-def toInt32AnnexF (a : T) : BitVec 32 × Flags := F128.truncInt32 a
+def toInt32AnnexF (a : T) : Int32 × Flags := F128.truncInt32With a
 /-- Annex F `(int64_t) x`: `__fixtfdi`. -/
-def toInt64AnnexF (a : T) : BitVec 64 × Flags := F128.truncInt64 a
+def toInt64AnnexF (a : T) : Int64 × Flags := F128.truncInt64With a
 /-- Annex F `(__int128) x`: `__fixtfti`. -/
-def toInt128AnnexF (a : T) : BitVec 128 × Flags := F128.truncInt128 a
+def toInt128AnnexF (a : T) : BitVec 128 × Flags := F128.truncInt128With a
 /-- Annex F `(uint32_t) x`: `__fixunstfsi` (a negative value whose integral
 part is not 0, or a NaN with sign 1, gives 0 with invalid). -/
-def toUInt32AnnexF (a : T) : BitVec 32 × Flags := F128.truncUInt32 a
+def toUInt32AnnexF (a : T) : UInt32 × Flags := F128.truncUInt32With a
 /-- Annex F `(uint64_t) x`: `__fixunstfdi`. -/
-def toUInt64AnnexF (a : T) : BitVec 64 × Flags := F128.truncUInt64 a
+def toUInt64AnnexF (a : T) : UInt64 × Flags := F128.truncUInt64With a
 /-- Annex F `(unsigned __int128) x`: `__fixunstfti`. -/
-def toUInt128AnnexF (a : T) : BitVec 128 × Flags := F128.truncUInt128 a
+def toUInt128AnnexF (a : T) : BitVec 128 × Flags := F128.truncUInt128With a
 
 end LongDouble
 

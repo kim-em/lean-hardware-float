@@ -311,9 +311,9 @@ def randomValid80 (n : Nat) : Gen (Array String) := do
 /-! ### binary128 `long double` constants -/
 
 /-- A digest of a binary128 parse result. -/
-@[noinline] def digestParse128 (r : Except ParseError (AArch64Float.F128.T × Flags)) : UInt64 :=
+@[noinline] def digestParse128 (r : Except ParseError (IEEEFloat.F128 × Flags)) : UInt64 :=
   match r with
-  | .ok (b, fl) => b.toNat.toUInt64 ^^^ (b.toNat >>> 64).toUInt64 ^^^
+  | .ok (b, fl) => b.lo ^^^ b.hi ^^^
       ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
   | .error _ => 1
 

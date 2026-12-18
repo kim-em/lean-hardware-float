@@ -142,8 +142,8 @@ def apiS (env : Env) (dflt : Bool) : String → Option Model2
   | "ucvtf_w2s" => some fun a _ => api env dflt (fun rm => F32.ofUInt32With rm (u32 a)) (fun _ => F32.ofUInt32Env env (u32 a)) fun _ => F32.ofUInt32 (u32 a)
   | "scvtf_w2h" => some fun a _ => api env dflt (fun rm => F16.ofInt32With rm (i32 a)) (fun _ => F16.ofInt32Env env (i32 a)) fun _ => F16.ofInt32 (i32 a)
   | "ucvtf_w2h" => some fun a _ => api env dflt (fun rm => F16.ofUInt32With rm (u32 a)) (fun _ => F16.ofUInt32Env env (u32 a)) fun _ => F16.ofUInt32 (u32 a)
-  | "scvtf_w2d" => some fun a _ => api env dflt (fun rm => F64.ofInt32With rm (i32 a)) (fun _ => F64.ofInt32Env env (i32 a)) fun _ => F64.ofInt32 (i32 a)
-  | "ucvtf_w2d" => some fun a _ => api env dflt (fun rm => F64.ofUInt32With rm (u32 a)) (fun _ => F64.ofUInt32Env env (u32 a)) fun _ => F64.ofUInt32 (u32 a)
+  | "scvtf_w2d" => some fun a _ => api env dflt (fun _ => F64.ofInt32With (i32 a)) (fun _ => F64.ofInt32Env env (i32 a)) fun _ => F64.ofInt32 (i32 a)
+  | "ucvtf_w2d" => some fun a _ => api env dflt (fun _ => F64.ofUInt32With (u32 a)) (fun _ => F64.ofUInt32Env env (u32 a)) fun _ => F64.ofUInt32 (u32 a)
   | _ => none
 
 /-- A model from a driver-command model (`refReply`, `X86FloatTest.A64.model`). -/
