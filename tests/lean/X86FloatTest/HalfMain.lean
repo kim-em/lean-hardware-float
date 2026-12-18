@@ -20,7 +20,10 @@ open X86FloatTest X86FloatTest.Half X86Float
   unary input (sqrt and widening in all six modes; `cls neg abs`); for each
   binary op (arithmetic in each mode; `min max ucomi comi eq lt le
   unordered` once) every pair of special values plus `N` random pairs;
-  random narrowing from binary32/64; the compiled public API
+  random narrowing from binary32/64; the compiled API's `fma` (every
+  triple of edge values, random and near-cancelling triples) and integer
+  conversions (boundaries, random integers, every encoding) against `Ref`,
+  which the oracle lacks; the compiled public API
   (`X86Float.F16`/`BF16`, the fast implementation) on every unary input,
   every pair of special values and `N` random operands per op and mode;
   `Spec` against the oracle and `Spec` against `Ref` on further seeded
@@ -177,6 +180,29 @@ def runCi (o : Opts) : IO UInt32 := do
         let s2 ← listCheck oracle (model .api h op rm) h op rm
           #["random", toHex sd.toNat, toHex pairs] pairs maxReport
         return s1.merge s2 maxReport
+    -- the API's fma and integer conversions, which the oracle lacks, against Ref
+    let fmaN := pairs / 4
+    let fe := (fmaEdges h).length
+    block o acc s!"the API fma = Ref (every {fe}^3 edge triple, {2 * fmaN} random and near-cancelling triples, 6 modes)" <| do
+      let tasks ← modes.toArray.mapM fun rm =>
+        IO.asTask (prio := .dedicated) (IO.lazyPure fun _ => fmaCheck h rm seed fmaN)
+      let mut st : Stats := {}
+      let mut single := 0
+      let mut nanPrec := 0
+      for t in tasks do
+        let r ← IO.ofExcept t.get
+        st := st.merge r.st maxReport
+        single := single + r.single
+        nanPrec := nanPrec + r.nanPrec
+      IO.println s!"  fma: {single} triples where fma differs from multiply-then-add, {nanPrec} with two or more NaNs"
+      if single == 0 || nanPrec == 0 then
+        return { st with errors := st.errors + 1,
+                         log := st.log.push "ERROR: no single-rounding or NaN-precedence case was checked" }
+      return st
+    block o acc s!"the API integer to float = Ref ({intEdges.length} boundary and {pairs} random integers, 6 modes)" <|
+      parallel <| modes.toArray.map fun rm => IO.lazyPure fun _ => ofIntCheck h rm seed pairs
+    block o acc s!"the API float to integer = Ref (every encoding, 4 conversions)" <|
+      IO.lazyPure fun _ => toIntCheck h
     -- the specification itself, against the oracle
     block o acc s!"Spec against the oracle ({specN} random per op and mode)" <| parallel <|
       opsModes.map fun (op, rm) =>

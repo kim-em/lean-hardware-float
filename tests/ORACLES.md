@@ -515,7 +515,14 @@ Notes:
     narrowings (biased towards the format's range and rounding
     boundaries); the compiled API against A on every unary input, every
     special pair and 2^16 random cases per op and mode (2^16 random
-    sources for the narrowings); `Spec` against A on 2000 random cases per
+    sources for the narrowings); the compiled API's `fma` against `Ref`
+    (every triple of 28 edge values including NaNs of both kinds and
+    payloads, 2^14 random and 2^14 near-cancelling triples per mode, with
+    the count of triples where the single rounding differs from
+    multiply-then-add) and its integer conversions against `Ref` (401
+    boundary and 2^16 random integers per mode for the four conversions
+    to float, every encoding for the four to integer), which the oracle
+    does not have; `Spec` against A on 2000 random cases per
     op and mode,
     and `Spec = Ref` on another 2000; and the A-against-B self-check on
     every unary input and 2^22 random cases per op and SSE mode.

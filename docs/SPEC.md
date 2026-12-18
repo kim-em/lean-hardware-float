@@ -2308,12 +2308,16 @@ points. The A64 C view is compiled where the API hooks are visible, so it
 calls them too.
 
 The fast implementation's hooks stay in `X86Float/Fast/Csimp.lean`,
-`X86Float/Fast/CsimpHalf.lean`, `X86Float/Fast/C.lean` and
-`AArch64Float/Csimp.lean`. A consumer that
+`X86Float/Fast/C.lean` and `AArch64Float/Csimp.lean`. A consumer that
 imports only those modules compiles to the integer implementation, as
 before. The native modules import them, so their own hooks for the same
 functions come later in every import order and replace them in the active
 `@[csimp]` map.
+
+The binary16 and bfloat16 hooks are separate. `X86Float.APIHalf` supplies
+them (`X86Float/Fast/CsimpHalf.lean`, §14). `X86Float.Native` does not
+import that module and replaces none of them, so the binary16 and bfloat16
+API always runs the integer implementation.
 
 These stay on the integer path: the flag-returning `…With` and `…Env`
 operations, every other rounding mode, binary16 and bfloat16, the A64 FZ,
