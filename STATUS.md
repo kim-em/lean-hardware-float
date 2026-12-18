@@ -71,9 +71,19 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - **Neutral core:** the `Flags` and `RoundingMode` docstrings no longer quote MXCSR bit order or SSE `RC` codes (now on `X86Float.Env` and `RoundingControl`); `C.permitted_iff (x r)`; `Fast.roundCoreWith_x86` is `roundCoreWith_afterRounding`.
 - **x87:** `PrecisionControl` is merged into `Precision`: `pcOf : Option Precision` (`none` for the reserved `PC = 01`), and `precisionOf` is removed; `X87.ofInt128`/`ofUInt128` (and their `Fast`/`Ref` forms) are `ofInt128With`/`ofUInt128With`, with the lemmas `ofInt128With_eq`, `ofInt128With_eq_fast` and the unsigned forms.
 - **Core `Float` theorem names** (both architectures): named by the left-hand side: `float_<op>` for core's operation, `uint32_toFloat` (was `ofUInt32_toFloat`) and the like for core's integer conversions, `model_<op>` for core's model, `<op>_eq_float` for the library's operation (`lt_eq_float_lt` is `lt_eq_float`, `eq_eq_float_beq` is `eq_eq_float`, `min_eq_float_minimum` is `min_eq_float_of_num`); x86 `model_toInt32_cvtt` is `model_toInt32`, `float_toInt32_cvtt` is `float_toInt32_eq_cvtt32`.
-- **Value types:** `IEEEFloat.F16`, `BF16`, `F32`, `F64` (`IEEEFloat/Types.lean`, imported by `X86Float`, not by the `IEEEFloat` umbrella while the AArch64 API is on `BitVec`) wrap `UInt16`/`UInt16`/`UInt32`/`UInt64`, with `toBits`/`ofBits`, `@[ext]`, bitwise `DecidableEq`, `Hashable`, `Inhabited` (+0), a `Repr` that reads back with no namespace open (`IEEEFloat.F64.ofBits 0x…#64`), a shortest-decimal `ToString`, and the architecture-neutral classification, `sign`, `toRat?`, `neg`, `abs`, compiled through word-level `@[csimp]` hooks; `X86FloatTest.ValueTypes`/`ValueTypesRepr` check them, `ValueTypesCsimpCheck` (audit) their compiled routes, and `lake exe bench 4000000 valuens` times them.
-- **x86 binary32/64 API on the value types:** every `X86Float.F32`/`F64` operation (`API.lean`, `APIEnv.lean`, `CmpPred.lean`, the literal entry points, the C view and `C.Permitted`, `LeanFloat*`, `Consumer/`, `Theory/`) takes and returns `IEEEFloat.F32`/`F64` (`op`, `opWith rm : F64 × Flags`, `opEnv env : Outcome F64`), with integers as `Int32`/`Int64`/`UInt32`/`UInt64` (`cvtt32 : F64 → Int32`, `cmpRflags : … → UInt64`) and 128-bit integers as `BitVec 128`; the `BitVec` API is removed, as are `X86Float.F64.cls`/`isNaN`/`isSNaN`/`isInf`/`isZero`/`isFinite`/`isSubnormal`/`toRat?`/`neg`/`abs` (the value types' own functions replace them); `Fast.cvttU` is `Fast.cvttW` on `UInt64`; the consumer register operations (`andpd`, `cmpunordsd`, …) and sequences (`fminF64`, `fabsF64`, the `uint64` halving test) and the fast `fmin`/`fmax` NaN quieting and DAZ work on the `UInt64`/`UInt32` field; `F64.lift`, `Outcome.map`.
-- **x86 binary16/bfloat16 API on the value types:** every `X86Float.F16`/`BF16` operation (`APIHalf.lean`) takes and returns `IEEEFloat.F16`/`BF16` (`addWith rm : F16 × Flags`, `add`), with `toF32`/`toF64`/`ofF32`/`ofF64` on `IEEEFloat.F32`/`F64`, integers as `Int32`/`Int64`/`UInt32`/`UInt64` and `cmpRflags : … → UInt64`; the `BitVec` API is removed, as are `X86Float.F16`/`BF16` `cls`/`isNaN`/`isSNaN`/`isQNaN`/`isInf`/`isZero`/`isFinite`/`isSubnormal`/`toRat?`/`neg`/`abs`; `F16.lift`, `BF16.lift`; the bit examples are `X86FloatTest.HalfExamples`, and `lake exe bench 200000 half` times the API.
+- **Value types:** `IEEEFloat.F16`, `BF16`, `F32`, `F64` (`IEEEFloat/Types.lean`, imported by the `IEEEFloat` umbrella) wrap `UInt16`/`UInt16`/`UInt32`/`UInt64`, with `toBits`/`ofBits`, `@[ext]`, bitwise `DecidableEq`, `Hashable`, `Inhabited` (+0), a `Repr` that reads back with no namespace open (`IEEEFloat.F64.ofBits 0x…#64`), a shortest-decimal `ToString`, and the architecture-neutral classification, `sign`, `toRat?`, `neg`, `abs`, compiled through word-level `@[csimp]` hooks; `X86FloatTest.ValueTypes`/`ValueTypesRepr` check them, `ValueTypesCsimpCheck` (audit) their compiled routes, and `lake exe bench 4000000 valuens` times them.
+- **x86 binary32/64 API on the value types:** every `X86Float.F32`/`F64` operation (`API.lean`, `APIEnv.lean`, `CmpPred.lean`, the literal entry points, the C view and `C.Permitted`, `LeanFloat*`, `Consumer/`, `Theory/`) takes and returns `IEEEFloat.F32`/`F64` (`op`, `opWith rm : F64 × Flags`, `opEnv env : Outcome F64`), with integers as `Int32`/`Int64`/`UInt32`/`UInt64` (`cvtt32 : F64 → Int32`, `cmpRflags : … → UInt64`) and 128-bit integers as `BitVec 128`; the `BitVec` API is removed, as are `X86Float.F64.cls`/`isNaN`/`isSNaN`/`isInf`/`isZero`/`isFinite`/`isSubnormal`/`toRat?`/`neg`/`abs` (the value types' own functions replace them); `Fast.cvttU` is `Fast.cvttW` on `UInt64`; the consumer register operations (`andpd`, `cmpunordsd`, …) and sequences (`fminF64`, `fabsF64`, the `uint64` halving test) and the fast `fmin`/`fmax` NaN quieting and DAZ work on the `UInt64`/`UInt32` field; `F64.lift`, `Outcome.map`; `X86Float.F16`/`BF16` stay on `BitVec` and are written qualified under `open IEEEFloat X86Float`.
+- **x86 binary16/bfloat16 API on the value types:** every `X86Float.F16`/`BF16` operation (`APIHalf.lean`) takes and returns `IEEEFloat.F16`/`BF16` (`addWith rm : F16 × Flags`, `add`), with `toF32`/`toF64`/`ofF32`/`ofF64` on `IEEEFloat.F32`/`F64`, integers as `Int32`/`Int64`/`UInt32`/`UInt64` and `cmpRflags : … → UInt64`; the `BitVec` API is removed, as are `X86Float.F16`/`BF16` `cls`/`isNaN`/`isSNaN`/`isQNaN`/`isInf`/`isZero`/`isFinite`/`isSubnormal`/`toRat?`/`neg`/`abs`; the bit examples are `X86FloatTest.HalfExamples`, and `lake exe bench 200000 half` times the API.
+- **AArch64 F16/F32/F64 API on the value types:** every `AArch64Float.F16`/`F32`/`F64` operation (`API.lean`, `APIEnv.lean`, `CmpPred.lean`, `Literal.lean`, the C view, `C.Permitted`, `C.Int128`, `LeanFloat*`, `Native.lean`, `Consumer.lean`, `Theory/`) takes and returns `IEEEFloat.F16`/`BF16`/`F32`/`F64`, with integers as `Int32`/`Int64`/`UInt32`/`UInt64` and 128-bit integers as `BitVec 128`; `op` is FPCR = 0, `opWith rm : F64 × Flags` is FPCR = 0 in mode `rm` (no `rm` for an operation that does not round: `min…`, `cmp…`, `eq…`, `cvt<k>…`, the exact widenings), `opEnv env : Outcome F64` takes the whole FPCR; the `BitVec` API and its `opWith env` forms are removed, as are the A64 `neg`/`abs` (the value types' own replace them); `cmp`/`cmpe` still return `BitVec 4`; F128 stays on `BitVec 128`.
+- **New A64 forms:** `eqEnv`/`ltEnv`/`leEnv`/`unorderedEnv`, `F32`/`F64` `ofInt128Env`/`ofUInt128Env`, `cmpPredEnv`; `Theory/EnvAPI.lean` proves `opEnv env` is the `AArch64Float.Spec` instruction in `env` when no trap is enabled (`F64.addEnv_noTraps`, …).
+- **A64 renames:** `Spec.compare` is `Spec.fpCompare` (`compare_eq`, `compare_flush`, `compare_flush_operands` are `fpCompare_eq`, `fpCompare_flush`, `fpCompare_flush_operands`); the A64 `Spec.eq`/`lt`/`le`/`unordered` are removed (`IEEEFloat.Spec.eq (aarch64Policy env)`, …); `F64.cvtzu32With_neg_half` … are `Spec.fcvtzu_neg_half_f64_w32`, `_f64_w64`, `_f32_w32`, `_f16_w32`; `F32.cvtpu32With_subnormal_fz` … are `F32.cvtpu32Env_subnormal_fz`, `F64.cvtpu64Env_subnormal_fz`, `F16.cvtpu32Env_subnormal_fz16`/`_fz`; `F32.cmpWith_subnormal_zero_fz` … are `F32.cmpEnv_subnormal_zero_fz`, `F64.cmpEnv_subnormal_zero_fz`, `F16.cmpEnv_subnormal_zero_fz16`/`_fz`; `cmpPredWith env s` is `cmpPredWith s` (FPCR = 0) or `cmpPredEnv env s`.
+- **A64 fast implementation on words:** `AArch64Float.Fast.faddU` … `toFixedU` (`Fast/Basic.lean`) run the core kernels on `UInt64` words and are proved equal to the specification (`faddU_spec`, …); the `Bits`-level `Fast.fadd` …, `Fast.EnvOps`, `scvtfGood`/`ucvtfGood` and the `Fast.C` classifiers are removed; `FastAPI.lean` reads and builds the value types' fields (`Fast/Values.lean`); `scripts/gen-a64-fast-api.py` regenerates `FastAPI.lean` and `Csimp.lean` (430 hooks, each proof listing only the lemmas it uses).
+- `IEEEFloat.Fast.toU64` and `toU64_eq` are removed (no `BitVec 64` operand reaches the native path).
+- `IEEEFloat.F16`/`BF16`/`F32`/`F64` `lift` (`lift_fst`, `lift_snd`) are in `IEEEFloat/Types.lean`, shared by the x86 and AArch64 APIs.
+- The `long double` casts of both C views take and return the value types at the `float`/`double` end: `C.LongDouble.toFloat : T → F32`, `toDouble : T → F64`, `ofFloat : F32 → T`, `ofDouble : F64 → T` (AArch64 binary128 and x87); the permitted-result theorems state them on `toBits`.
+- A64 `C.Double.copysign`/`C.Single.copysign` compile to a mask of the two `bits` fields (`Fast.C.Double.copysign`, `copysign_eq`).
+- A64 `Fast.minMaxU` keeps finite operands with a zero on the word path (a selected zero gets the sign rule of `Ref.minMaxCore`); only infinities, NaNs and operands that input flushing changes go to the reference.
+- `AArch64Float.Env.default` is `@[inline]`, so the default-FPCR policy of the `op`/`opWith` forms is a closed term. Graviton4 `bench 4096000 nativens` on negative operands: A64 `F64.add` 3.3 ns, `F64.madd` 4.2 ns, `F64.cvtzu64` 1.9 ns, `F64.sqrt` (invalid) 24 ns, the same as on positive operands except `sqrt`.
 - `isFiniteU`, `clsU`, `toIntU`, `toRatU` are `IEEEFloat.Fast` (`IEEEFloat/Fast/Bits.lean`; `X86Float/Fast/Bits.lean` is removed); the AArch64 C view's copies of `isFiniteU`/`clsU` are removed.
 
 ## Definition of done
@@ -253,10 +263,10 @@ the record.
 - **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, Lean's own `Float`, performance, and the test story, with live, `#guard`-checked Lean blocks. A64 AHP conversion compiles to integer code too.
 
 The x86 items are in `import X86Float` and the AArch64 items in
-`import AArch64Float`; both import the `IEEEFloat` core they use. x86
-values are the value types `IEEEFloat.F64`, `F32`, `F16` and `BF16`
-(structures around a `UInt64`, `UInt32` or `UInt16`); AArch64 values are
-raw bit patterns: `BitVec 64`, `BitVec 32` and `BitVec 16`.
+`import AArch64Float`; both import the `IEEEFloat` core they use. On both
+architectures values are the value types `IEEEFloat.F64`, `F32`, `F16` and
+`BF16` (structures around a `UInt64`, `UInt32` or `UInt16`); the AArch64
+binary128 `long double` is a `BitVec 128`.
 
 The library uses the Lean module system: every file is a `module` with
 `public import`s and `@[expose] public section`, so a consumer whose files
@@ -627,20 +637,24 @@ Non-module files may import it as before.
     `(result, Flags)`; `EnvOps.*`, `Outcome` and `Outcome.Permitted` for
     trapped exceptions (implementation choices `TrapImpl`: `reportAll`,
     `writeUntrapped`, `restoreFPSR`; `finish_permitted`);
-  - `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64`: `add sub mul div
-    sqrt nmul madd msub nmadd nmsub neg abs min max minnm maxnm cmp cmpe
-    toF16 toF32 toF64 ofInt32 ofInt64 ofUInt32 ofUInt64 cvt<k>32
-    cvt<k>64` (`k` in `zs zu ns nu as au ms mu ps pu`) and `F32.toBF16`,
-    each with `…With env` (result and flags) and `…Env env` (an
-    `Outcome`); `…Env_default` (`@[simp]`). They are defined as the
-    specification (so `decide +kernel` evaluates them) and run the
-    fast implementation through proved `@[csimp]` lemmas
-    (`AArch64Float/Csimp.lean`, 411 hooks, generated with
-    `AArch64Float/FastAPI.lean` by `scripts/gen-a64-ref-api.py`);
+  - `AArch64Float.F16`/`F32`/`F64` on `IEEEFloat.F16`/`F32`/`F64`: `add sub
+    mul div sqrt nmul madd msub nmadd nmsub min max minnm maxnm cmp cmpe
+    eq lt le unordered toF16 toF32 toF64 ofInt32 ofInt64 ofUInt32 ofUInt64
+    ofInt128 ofUInt128 cvt<k>32 cvt<k>64` (`k` in `zs zu ns nu as au ms mu
+    ps pu`, integers as `Int32`/`Int64`/`UInt32`/`UInt64`) and
+    `F32.toBF16`, each at FPCR = 0, with `…With rm` (result and flags in
+    mode `rm`; no `rm` for an operation that does not round) and
+    `…Env env` (the whole FPCR, an `Outcome`); `…Env_default` (`@[simp]`),
+    `…Env_noTraps`. They are defined as the specification (so
+    `decide +kernel` evaluates them) and run the fast implementation on
+    the `bits` fields through proved `@[csimp]` lemmas
+    (`AArch64Float/Csimp.lean`, 430 hooks, generated with
+    `AArch64Float/FastAPI.lean` by `scripts/gen-a64-fast-api.py`);
   - comparison with a predicate argument (issue #38, `IEEEFloat/CmpPred.lean`,
     `AArch64Float/CmpPred.lean`; docs/SPEC.md §5): `F16/F32/F64.cmpPred p a b`
-    (default environment) and `cmpPredWith env signaling p a b` (with the
-    `fcmp`/`fcmpe` flags; `unordered` and `ordered` are quiet only, as in
+    (default environment), `cmpPredWith signaling p a b` (with the
+    `fcmp`/`fcmpe` flags) and `cmpPredEnv env signaling p a b` (the whole
+    FPCR; `unordered` and `ordered` are quiet only, as in
     §5.11), and `C.Double/C.Single.cmpPred`. On both
     architectures: `cmpPred_eq_spec` (equal to `IEEEFloat.CmpPred.spec`, the
     predicate defined from `Spec.eq`/`lt`/`le`/`unordered` at the
@@ -696,7 +710,7 @@ Non-module files may import it as before.
     with an AArch64 specialization, FloatLib with UFC not compared).
 - The AArch64 C view and consumer facts (milestone 15; `import AArch64Float`, or narrowly `AArch64Float.C`,
   `AArch64Float.C.Permitted`, `AArch64Float.Consumer`; `docs/SPEC.md` §19):
-  - `AArch64Float.C.Double`/`Single` (`T := BitVec 64`/`BitVec 32`) at
+  - `AArch64Float.C.Double`/`Single` (`T := IEEEFloat.F64`/`F32`) at
     FPCR = 0: `add sub mul div sqrt fma neg fabs` (`fadd` … `fmadd`,
     `fneg`, `fabs`), `fmin`/`fmax` = `fminnm`/`fmaxnm`, `copysign`,
     `signbit isnan isinf isfinite isnormal fpclassify`, `eq ne lt le gt
@@ -1198,8 +1212,7 @@ Nothing.
   `toUInt64?`) runs fixed-width code everywhere it is offered: the x86
   `F32`/`F64` API and C view, and the A64 C view
   (`IEEEFloat.Fast.toIntOptU`, issue #37). Classification, `neg` and `abs`
-  run `UInt64` code on the x86 API and C view and on the A64 C view; the
-  A64 API's `neg`/`abs` run the bit operation on `BitVec`.
+  are the value types' own and run `UInt64` code on both architectures.
 - The core is the `IEEEFloat` library. `import X86Float` imports the core
   modules it is built on; their names are `IEEEFloat.*` (since milestone 19
   there are no `X86Float` aliases of them). `#print` and error messages show

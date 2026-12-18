@@ -6,7 +6,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import AArch64Float.API
-public import AArch64Float.Fast
+public import AArch64Float.Fast.Values
 
 @[expose] public section
 
@@ -14,10 +14,18 @@ public import AArch64Float.Fast
 # The fast twin of the public API
 
 `AArch64Float.Fast.F64.addWith` and the rest: each function of
-`AArch64Float.F16`/`F32`/`F64` (`AArch64Float/API.lean`) with the
-specification replaced by the fast implementation
-(`AArch64Float.Fast`, `Fast.EnvOps`).  `AArch64Float/Csimp.lean` proves each
-equal to its API function and registers it as the API's compiled code.
+`AArch64Float.F16`/`F32`/`F64` (`AArch64Float/API.lean`), with the same
+signature, running the word kernels of the fast implementation
+(`AArch64Float/Fast/Basic.lean`) on the `bits` of its operands and
+building its result from the kernel's word (`AArch64Float/Fast/Values.lean`).
+A kernel's word path builds no `BitVec` or `Nat` for an operand or a result.
+Its fallback to the reference does: the operands it leaves to `Ref` (for
+example a zero or infinite operand of `addUP`, or a subnormal operand of
+`fpCompareU` under input flushing) are rebuilt as `BitVec`s.  `ofUInt64With`
+and `ofUInt64Env` pass their operand to `ofIntU` as an `Int`, a big `Nat`
+from `2^63` up.
+`AArch64Float/Csimp.lean` proves each equal to its API function and
+registers it as the API's compiled code.
 
 The names are those of the API, so with both `AArch64Float` and
 `AArch64Float.Fast` open, `F64.add` and the rest are ambiguous; write
@@ -30,622 +38,868 @@ open IEEEFloat
 
 namespace F16
 
-def addWith (env : Env) (a b : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fadd AArch64Float.F16.fmt env a b
-def add (a b : BitVec 16) : BitVec 16 := (addWith Env.default a b).1
-def addEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) : Outcome (BitVec 16) :=
-  AArch64Float.Fast.EnvOps.fadd impl AArch64Float.F16.fmt env a b
-def subWith (env : Env) (a b : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fsub AArch64Float.F16.fmt env a b
-def sub (a b : BitVec 16) : BitVec 16 := (subWith Env.default a b).1
-def subEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) : Outcome (BitVec 16) :=
-  AArch64Float.Fast.EnvOps.fsub impl AArch64Float.F16.fmt env a b
-def mulWith (env : Env) (a b : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fmul AArch64Float.F16.fmt env a b
-def mul (a b : BitVec 16) : BitVec 16 := (mulWith Env.default a b).1
-def mulEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) : Outcome (BitVec 16) :=
-  AArch64Float.Fast.EnvOps.fmul impl AArch64Float.F16.fmt env a b
-def divWith (env : Env) (a b : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fdiv AArch64Float.F16.fmt env a b
-def div (a b : BitVec 16) : BitVec 16 := (divWith Env.default a b).1
-def divEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) : Outcome (BitVec 16) :=
-  AArch64Float.Fast.EnvOps.fdiv impl AArch64Float.F16.fmt env a b
-def nmulWith (env : Env) (a b : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fnmul AArch64Float.F16.fmt env a b
-def nmul (a b : BitVec 16) : BitVec 16 := (nmulWith Env.default a b).1
-def nmulEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) : Outcome (BitVec 16) :=
-  AArch64Float.Fast.EnvOps.fnmul impl AArch64Float.F16.fmt env a b
-def minWith (env : Env) (a b : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fmin AArch64Float.F16.fmt env a b
-def min (a b : BitVec 16) : BitVec 16 := (minWith Env.default a b).1
-def minEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) : Outcome (BitVec 16) :=
-  AArch64Float.Fast.EnvOps.fmin impl AArch64Float.F16.fmt env a b
-def maxWith (env : Env) (a b : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fmax AArch64Float.F16.fmt env a b
-def max (a b : BitVec 16) : BitVec 16 := (maxWith Env.default a b).1
-def maxEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) : Outcome (BitVec 16) :=
-  AArch64Float.Fast.EnvOps.fmax impl AArch64Float.F16.fmt env a b
-def minnmWith (env : Env) (a b : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fminnm AArch64Float.F16.fmt env a b
-def minnm (a b : BitVec 16) : BitVec 16 := (minnmWith Env.default a b).1
-def minnmEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) : Outcome (BitVec 16) :=
-  AArch64Float.Fast.EnvOps.fminnm impl AArch64Float.F16.fmt env a b
-def maxnmWith (env : Env) (a b : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fmaxnm AArch64Float.F16.fmt env a b
-def maxnm (a b : BitVec 16) : BitVec 16 := (maxnmWith Env.default a b).1
-def maxnmEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) : Outcome (BitVec 16) :=
-  AArch64Float.Fast.EnvOps.fmaxnm impl AArch64Float.F16.fmt env a b
-def sqrtWith (env : Env) (a : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fsqrt AArch64Float.F16.fmt env a
-def sqrt (a : BitVec 16) : BitVec 16 := (sqrtWith Env.default a).1
-def sqrtEnv (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) : Outcome (BitVec 16) :=
-  AArch64Float.Fast.EnvOps.fsqrt impl AArch64Float.F16.fmt env a
-def maddWith (env : Env) (n m a : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fmadd AArch64Float.F16.fmt env n m a
-def madd (n m a : BitVec 16) : BitVec 16 := (maddWith Env.default n m a).1
-def maddEnv (env : Env) (n m a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.fmadd impl AArch64Float.F16.fmt env n m a
-def msubWith (env : Env) (n m a : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fmsub AArch64Float.F16.fmt env n m a
-def msub (n m a : BitVec 16) : BitVec 16 := (msubWith Env.default n m a).1
-def msubEnv (env : Env) (n m a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.fmsub impl AArch64Float.F16.fmt env n m a
-def nmaddWith (env : Env) (n m a : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fnmadd AArch64Float.F16.fmt env n m a
-def nmadd (n m a : BitVec 16) : BitVec 16 := (nmaddWith Env.default n m a).1
-def nmaddEnv (env : Env) (n m a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.fnmadd impl AArch64Float.F16.fmt env n m a
-def nmsubWith (env : Env) (n m a : BitVec 16) : BitVec 16 × Flags := AArch64Float.Fast.fnmsub AArch64Float.F16.fmt env n m a
-def nmsub (n m a : BitVec 16) : BitVec 16 := (nmsubWith Env.default n m a).1
-def nmsubEnv (env : Env) (n m a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.fnmsub impl AArch64Float.F16.fmt env n m a
-def neg (a : BitVec 16) : BitVec 16 := AArch64Float.Fast.fneg AArch64Float.F16.fmt a
-def abs (a : BitVec 16) : BitVec 16 := AArch64Float.Fast.fabs AArch64Float.F16.fmt a
-def cmpWith (env : Env) (a b : BitVec 16) : BitVec 4 × Flags := AArch64Float.Fast.fcmp AArch64Float.F16.fmt env a b
-def cmp (a b : BitVec 16) : BitVec 4 := (cmpWith Env.default a b).1
-def cmpEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 4) := AArch64Float.Fast.EnvOps.fcmp impl AArch64Float.F16.fmt env a b
-def cmpeWith (env : Env) (a b : BitVec 16) : BitVec 4 × Flags := AArch64Float.Fast.fcmpe AArch64Float.F16.fmt env a b
-def cmpe (a b : BitVec 16) : BitVec 4 := (cmpeWith Env.default a b).1
-def cmpeEnv (env : Env) (a b : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 4) := AArch64Float.Fast.EnvOps.fcmpe impl AArch64Float.F16.fmt env a b
-def eqWith (env : Env) (a b : BitVec 16) : Bool × Flags := AArch64Float.Fast.eq AArch64Float.F16.fmt env a b
-def eq (a b : BitVec 16) : Bool := (eqWith Env.default a b).1
-def ltWith (env : Env) (a b : BitVec 16) : Bool × Flags := AArch64Float.Fast.lt AArch64Float.F16.fmt env a b
-def lt (a b : BitVec 16) : Bool := (ltWith Env.default a b).1
-def leWith (env : Env) (a b : BitVec 16) : Bool × Flags := AArch64Float.Fast.le AArch64Float.F16.fmt env a b
-def le (a b : BitVec 16) : Bool := (leWith Env.default a b).1
-def unorderedWith (env : Env) (a b : BitVec 16) : Bool × Flags := AArch64Float.Fast.unordered AArch64Float.F16.fmt env a b
-def unordered (a b : BitVec 16) : Bool := (unorderedWith Env.default a b).1
-def toF32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags := AArch64Float.Fast.fcvt env AArch64Float.F16.fmt Format.binary32 a
-def toF32 (a : BitVec 16) : BitVec 32 := (toF32With Env.default a).1
-def toF32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.fcvt impl env AArch64Float.F16.fmt Format.binary32 a
-def toF64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags := AArch64Float.Fast.fcvt env AArch64Float.F16.fmt Format.binary64 a
-def toF64 (a : BitVec 16) : BitVec 64 := (toF64With Env.default a).1
-def toF64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.fcvt impl env AArch64Float.F16.fmt Format.binary64 a
-def ofInt32With (env : Env) (x : BitVec 32) : BitVec 16 × Flags := AArch64Float.Fast.scvtfGood AArch64Float.F16.fmt env x
-def ofInt32 (x : BitVec 32) : BitVec 16 := (ofInt32With Env.default x).1
-def ofInt32Env (env : Env) (x : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.scvtf impl AArch64Float.F16.fmt env x
-def ofInt64With (env : Env) (x : BitVec 64) : BitVec 16 × Flags := AArch64Float.Fast.scvtfGood AArch64Float.F16.fmt env x
-def ofInt64 (x : BitVec 64) : BitVec 16 := (ofInt64With Env.default x).1
-def ofInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.scvtf impl AArch64Float.F16.fmt env x
-def ofUInt32With (env : Env) (x : BitVec 32) : BitVec 16 × Flags := AArch64Float.Fast.ucvtfGood AArch64Float.F16.fmt env x
-def ofUInt32 (x : BitVec 32) : BitVec 16 := (ofUInt32With Env.default x).1
-def ofUInt32Env (env : Env) (x : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.ucvtf impl AArch64Float.F16.fmt env x
-def ofUInt64With (env : Env) (x : BitVec 64) : BitVec 16 × Flags := AArch64Float.Fast.ucvtfGood AArch64Float.F16.fmt env x
-def ofUInt64 (x : BitVec 64) : BitVec 16 := (ofUInt64With Env.default x).1
-def ofUInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.ucvtf impl AArch64Float.F16.fmt env x
-def cvtzs32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .towardZero true 32 a
-def cvtzs32 (a : BitVec 16) : BitVec 32 := (cvtzs32With Env.default a).1
-def cvtzs32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .towardZero true 32 a
-def cvtzs64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .towardZero true 64 a
-def cvtzs64 (a : BitVec 16) : BitVec 64 := (cvtzs64With Env.default a).1
-def cvtzs64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .towardZero true 64 a
-def cvtzu32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .towardZero false 32 a
-def cvtzu32 (a : BitVec 16) : BitVec 32 := (cvtzu32With Env.default a).1
-def cvtzu32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .towardZero false 32 a
-def cvtzu64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .towardZero false 64 a
-def cvtzu64 (a : BitVec 16) : BitVec 64 := (cvtzu64With Env.default a).1
-def cvtzu64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .towardZero false 64 a
-def cvtns32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .nearestEven true 32 a
-def cvtns32 (a : BitVec 16) : BitVec 32 := (cvtns32With Env.default a).1
-def cvtns32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .nearestEven true 32 a
-def cvtns64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .nearestEven true 64 a
-def cvtns64 (a : BitVec 16) : BitVec 64 := (cvtns64With Env.default a).1
-def cvtns64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .nearestEven true 64 a
-def cvtnu32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .nearestEven false 32 a
-def cvtnu32 (a : BitVec 16) : BitVec 32 := (cvtnu32With Env.default a).1
-def cvtnu32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .nearestEven false 32 a
-def cvtnu64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .nearestEven false 64 a
-def cvtnu64 (a : BitVec 16) : BitVec 64 := (cvtnu64With Env.default a).1
-def cvtnu64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .nearestEven false 64 a
-def cvtas32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .nearestAway true 32 a
-def cvtas32 (a : BitVec 16) : BitVec 32 := (cvtas32With Env.default a).1
-def cvtas32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .nearestAway true 32 a
-def cvtas64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .nearestAway true 64 a
-def cvtas64 (a : BitVec 16) : BitVec 64 := (cvtas64With Env.default a).1
-def cvtas64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .nearestAway true 64 a
-def cvtau32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .nearestAway false 32 a
-def cvtau32 (a : BitVec 16) : BitVec 32 := (cvtau32With Env.default a).1
-def cvtau32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .nearestAway false 32 a
-def cvtau64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .nearestAway false 64 a
-def cvtau64 (a : BitVec 16) : BitVec 64 := (cvtau64With Env.default a).1
-def cvtau64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .nearestAway false 64 a
-def cvtms32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .down true 32 a
-def cvtms32 (a : BitVec 16) : BitVec 32 := (cvtms32With Env.default a).1
-def cvtms32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .down true 32 a
-def cvtms64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .down true 64 a
-def cvtms64 (a : BitVec 16) : BitVec 64 := (cvtms64With Env.default a).1
-def cvtms64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .down true 64 a
-def cvtmu32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .down false 32 a
-def cvtmu32 (a : BitVec 16) : BitVec 32 := (cvtmu32With Env.default a).1
-def cvtmu32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .down false 32 a
-def cvtmu64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .down false 64 a
-def cvtmu64 (a : BitVec 16) : BitVec 64 := (cvtmu64With Env.default a).1
-def cvtmu64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .down false 64 a
-def cvtps32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .up true 32 a
-def cvtps32 (a : BitVec 16) : BitVec 32 := (cvtps32With Env.default a).1
-def cvtps32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .up true 32 a
-def cvtps64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .up true 64 a
-def cvtps64 (a : BitVec 16) : BitVec 64 := (cvtps64With Env.default a).1
-def cvtps64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .up true 64 a
-def cvtpu32With (env : Env) (a : BitVec 16) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .up false 32 a
-def cvtpu32 (a : BitVec 16) : BitVec 32 := (cvtpu32With Env.default a).1
-def cvtpu32Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .up false 32 a
-def cvtpu64With (env : Env) (a : BitVec 16) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F16.fmt env .up false 64 a
-def cvtpu64 (a : BitVec 16) : BitVec 64 := (cvtpu64With Env.default a).1
-def cvtpu64Env (env : Env) (a : BitVec 16) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F16.fmt env .up false 64 a
+def addWith (rm : RoundingMode) (a b : F16) : F16 × Flags :=
+  Fast.out16 (Fast.faddU Format.binary16 Env.default rm (Fast.w16 a) (Fast.w16 b))
+def add (a b : F16) : F16 := (addWith .nearestEven a b).1
+def addEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.faddU Format.binary16 env env.mode (Fast.w16 a) (Fast.w16 b))).map Fast.v16
+def subWith (rm : RoundingMode) (a b : F16) : F16 × Flags :=
+  Fast.out16 (Fast.fsubU Format.binary16 Env.default rm (Fast.w16 a) (Fast.w16 b))
+def sub (a b : F16) : F16 := (subWith .nearestEven a b).1
+def subEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.fsubU Format.binary16 env env.mode (Fast.w16 a) (Fast.w16 b))).map Fast.v16
+def mulWith (rm : RoundingMode) (a b : F16) : F16 × Flags :=
+  Fast.out16 (Fast.fmulU Format.binary16 Env.default rm (Fast.w16 a) (Fast.w16 b))
+def mul (a b : F16) : F16 := (mulWith .nearestEven a b).1
+def mulEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.fmulU Format.binary16 env env.mode (Fast.w16 a) (Fast.w16 b))).map Fast.v16
+def divWith (rm : RoundingMode) (a b : F16) : F16 × Flags :=
+  Fast.out16 (Fast.fdivU Format.binary16 Env.default rm (Fast.w16 a) (Fast.w16 b))
+def div (a b : F16) : F16 := (divWith .nearestEven a b).1
+def divEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.fdivU Format.binary16 env env.mode (Fast.w16 a) (Fast.w16 b))).map Fast.v16
+def nmulWith (rm : RoundingMode) (a b : F16) : F16 × Flags :=
+  let r := mulWith rm a b; (r.1.neg, r.2)
+def nmul (a b : F16) : F16 := (nmulWith .nearestEven a b).1
+def nmulEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.fmulU Format.binary16 env env.mode (Fast.w16 a) (Fast.w16 b))).map
+    fun u => (Fast.v16 u).neg
+def minWith (a b : F16) : F16 × Flags :=
+  Fast.out16 (Fast.minMaxU Format.binary16 Env.default false (Fast.w16 a) (Fast.w16 b))
+def min (a b : F16) : F16 := (minWith a b).1
+def minEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.minMaxU Format.binary16 env false (Fast.w16 a) (Fast.w16 b))).map Fast.v16
+def maxWith (a b : F16) : F16 × Flags :=
+  Fast.out16 (Fast.minMaxU Format.binary16 Env.default true (Fast.w16 a) (Fast.w16 b))
+def max (a b : F16) : F16 := (maxWith a b).1
+def maxEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.minMaxU Format.binary16 env true (Fast.w16 a) (Fast.w16 b))).map Fast.v16
+def minnmWith (a b : F16) : F16 × Flags :=
+  Fast.out16 (Fast.minMaxNumU Format.binary16 Env.default false (Fast.w16 a) (Fast.w16 b))
+def minnm (a b : F16) : F16 := (minnmWith a b).1
+def minnmEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.minMaxNumU Format.binary16 env false (Fast.w16 a) (Fast.w16 b))).map Fast.v16
+def maxnmWith (a b : F16) : F16 × Flags :=
+  Fast.out16 (Fast.minMaxNumU Format.binary16 Env.default true (Fast.w16 a) (Fast.w16 b))
+def maxnm (a b : F16) : F16 := (maxnmWith a b).1
+def maxnmEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.minMaxNumU Format.binary16 env true (Fast.w16 a) (Fast.w16 b))).map Fast.v16
+def sqrtWith (rm : RoundingMode) (a : F16) : F16 × Flags :=
+  Fast.out16 (Fast.fsqrtU Format.binary16 Env.default rm (Fast.w16 a))
+def sqrt (a : F16) : F16 := (sqrtWith .nearestEven a).1
+def sqrtEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.fsqrtU Format.binary16 env env.mode (Fast.w16 a))).map Fast.v16
+def maddWith (rm : RoundingMode) (n m a : F16) : F16 × Flags :=
+  Fast.out16 (Fast.fmaddU Format.binary16 Env.default rm (Fast.w16 n) (Fast.w16 m) (Fast.w16 a))
+def madd (n m a : F16) : F16 := (maddWith .nearestEven n m a).1
+def maddEnv (env : Env) (n m a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.fmaddU Format.binary16 env env.mode
+      (Fast.w16 n) (Fast.w16 m) (Fast.w16 a))).map Fast.v16
+def msubWith (rm : RoundingMode) (n m a : F16) : F16 × Flags := maddWith rm n.neg m a
+def msub (n m a : F16) : F16 := (msubWith .nearestEven n m a).1
+def msubEnv (env : Env) (n m a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.fmaddU Format.binary16 env env.mode
+      (Fast.w16 n.neg) (Fast.w16 m) (Fast.w16 a))).map Fast.v16
+def nmaddWith (rm : RoundingMode) (n m a : F16) : F16 × Flags := maddWith rm n.neg m a.neg
+def nmadd (n m a : F16) : F16 := (nmaddWith .nearestEven n m a).1
+def nmaddEnv (env : Env) (n m a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.fmaddU Format.binary16 env env.mode
+      (Fast.w16 n.neg) (Fast.w16 m) (Fast.w16 a.neg))).map Fast.v16
+def nmsubWith (rm : RoundingMode) (n m a : F16) : F16 × Flags := maddWith rm n m a.neg
+def nmsub (n m a : F16) : F16 := (nmsubWith .nearestEven n m a).1
+def nmsubEnv (env : Env) (n m a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary16)
+    (Fast.fmaddU Format.binary16 env env.mode
+      (Fast.w16 n) (Fast.w16 m) (Fast.w16 a.neg))).map Fast.v16
+def cmpWith (a b : F16) : BitVec 4 × Flags :=
+  Fast.fpCompareU Format.binary16 Env.default false (Fast.w16 a) (Fast.w16 b)
+def cmp (a b : F16) : BitVec 4 := (cmpWith a b).1
+def cmpEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome (BitVec 4) :=
+  finish impl env false (Fast.fpCompareU Format.binary16 env false (Fast.w16 a) (Fast.w16 b))
+def cmpeWith (a b : F16) : BitVec 4 × Flags :=
+  Fast.fpCompareU Format.binary16 Env.default true (Fast.w16 a) (Fast.w16 b)
+def cmpe (a b : F16) : BitVec 4 := (cmpeWith a b).1
+def cmpeEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome (BitVec 4) :=
+  finish impl env false (Fast.fpCompareU Format.binary16 env true (Fast.w16 a) (Fast.w16 b))
+def eqWith (a b : F16) : Bool × Flags :=
+  Fast.eqU Format.binary16 Env.default (Fast.w16 a) (Fast.w16 b)
+def eq (a b : F16) : Bool := (eqWith a b).1
+def eqEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.eqU Format.binary16 env (Fast.w16 a) (Fast.w16 b))
+def ltWith (a b : F16) : Bool × Flags :=
+  Fast.ltU Format.binary16 Env.default (Fast.w16 a) (Fast.w16 b)
+def lt (a b : F16) : Bool := (ltWith a b).1
+def ltEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.ltU Format.binary16 env (Fast.w16 a) (Fast.w16 b))
+def leWith (a b : F16) : Bool × Flags :=
+  Fast.leU Format.binary16 Env.default (Fast.w16 a) (Fast.w16 b)
+def le (a b : F16) : Bool := (leWith a b).1
+def leEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.leU Format.binary16 env (Fast.w16 a) (Fast.w16 b))
+def unorderedWith (a b : F16) : Bool × Flags :=
+  Fast.unorderedU Format.binary16 Env.default (Fast.w16 a) (Fast.w16 b)
+def unordered (a b : F16) : Bool := (unorderedWith a b).1
+def unorderedEnv (env : Env) (a b : F16) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.unorderedU Format.binary16 env (Fast.w16 a) (Fast.w16 b))
+def toF32With (a : F16) : F32 × Flags :=
+  Fast.out32 (Fast.fcvtU Env.default .nearestEven Format.binary16 Format.binary32 (Fast.w16 a))
+def toF32 (a : F16) : F32 := (toF32With a).1
+def toF32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (fcvtPolicy env) Format.binary32)
+    (Fast.fcvtU env env.mode Format.binary16 Format.binary32 (Fast.w16 a))).map Fast.v32
+def toF64With (a : F16) : F64 × Flags :=
+  Fast.out64 (Fast.fcvtU Env.default .nearestEven Format.binary16 Format.binary64 (Fast.w16 a))
+def toF64 (a : F16) : F64 := (toF64With a).1
+def toF64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (fcvtPolicy env) Format.binary64)
+    (Fast.fcvtU env env.mode Format.binary16 Format.binary64 (Fast.w16 a))).map Fast.v64
+def ofInt32With (rm : RoundingMode) (n : Int32) : F16 × Flags :=
+  Fast.out16 (Fast.ofIntU Format.binary16 Env.default rm n.toInt)
+def ofInt32 (n : Int32) : F16 := (ofInt32With .nearestEven n).1
+def ofInt32Env (env : Env) (n : Int32) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env false (Fast.ofIntU Format.binary16 env env.mode n.toInt)).map Fast.v16
+def ofInt64With (rm : RoundingMode) (n : Int64) : F16 × Flags :=
+  Fast.out16 (Fast.ofIntU Format.binary16 Env.default rm n.toInt)
+def ofInt64 (n : Int64) : F16 := (ofInt64With .nearestEven n).1
+def ofInt64Env (env : Env) (n : Int64) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env false (Fast.ofIntU Format.binary16 env env.mode n.toInt)).map Fast.v16
+def ofUInt32With (rm : RoundingMode) (n : UInt32) : F16 × Flags :=
+  Fast.out16 (Fast.ofIntU Format.binary16 Env.default rm (n.toNat : Int))
+def ofUInt32 (n : UInt32) : F16 := (ofUInt32With .nearestEven n).1
+def ofUInt32Env (env : Env) (n : UInt32) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env false (Fast.ofIntU Format.binary16 env env.mode (n.toNat : Int))).map Fast.v16
+def ofUInt64With (rm : RoundingMode) (n : UInt64) : F16 × Flags :=
+  Fast.out16 (Fast.ofIntU Format.binary16 Env.default rm (n.toNat : Int))
+def ofUInt64 (n : UInt64) : F16 := (ofUInt64With .nearestEven n).1
+def ofUInt64Env (env : Env) (n : UInt64) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env false (Fast.ofIntU Format.binary16 env env.mode (n.toNat : Int))).map Fast.v16
+def cvtzs32With (a : F16) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .towardZero true 32 (Fast.w16 a)
+  (Fast.i32 r.1, r.2)
+def cvtzs32 (a : F16) : Int32 := (cvtzs32With a).1
+def cvtzs32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .towardZero true 32 (Fast.w16 a))).map Fast.i32
+def cvtzs64With (a : F16) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .towardZero true 64 (Fast.w16 a)
+  (r.1.toInt64, r.2)
+def cvtzs64 (a : F16) : Int64 := (cvtzs64With a).1
+def cvtzs64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .towardZero true 64 (Fast.w16 a))).map UInt64.toInt64
+def cvtzu32With (a : F16) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .towardZero false 32 (Fast.w16 a)
+  (r.1.toUInt32, r.2)
+def cvtzu32 (a : F16) : UInt32 := (cvtzu32With a).1
+def cvtzu32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .towardZero false 32 (Fast.w16 a))).map UInt64.toUInt32
+def cvtzu64With (a : F16) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary16 Env.default .towardZero false 64 (Fast.w16 a)
+def cvtzu64 (a : F16) : UInt64 := (cvtzu64With a).1
+def cvtzu64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary16 env .towardZero false 64 (Fast.w16 a))
+def cvtns32With (a : F16) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .nearestEven true 32 (Fast.w16 a)
+  (Fast.i32 r.1, r.2)
+def cvtns32 (a : F16) : Int32 := (cvtns32With a).1
+def cvtns32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .nearestEven true 32 (Fast.w16 a))).map Fast.i32
+def cvtns64With (a : F16) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .nearestEven true 64 (Fast.w16 a)
+  (r.1.toInt64, r.2)
+def cvtns64 (a : F16) : Int64 := (cvtns64With a).1
+def cvtns64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .nearestEven true 64 (Fast.w16 a))).map UInt64.toInt64
+def cvtnu32With (a : F16) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .nearestEven false 32 (Fast.w16 a)
+  (r.1.toUInt32, r.2)
+def cvtnu32 (a : F16) : UInt32 := (cvtnu32With a).1
+def cvtnu32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .nearestEven false 32 (Fast.w16 a))).map UInt64.toUInt32
+def cvtnu64With (a : F16) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary16 Env.default .nearestEven false 64 (Fast.w16 a)
+def cvtnu64 (a : F16) : UInt64 := (cvtnu64With a).1
+def cvtnu64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary16 env .nearestEven false 64 (Fast.w16 a))
+def cvtas32With (a : F16) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .nearestAway true 32 (Fast.w16 a)
+  (Fast.i32 r.1, r.2)
+def cvtas32 (a : F16) : Int32 := (cvtas32With a).1
+def cvtas32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .nearestAway true 32 (Fast.w16 a))).map Fast.i32
+def cvtas64With (a : F16) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .nearestAway true 64 (Fast.w16 a)
+  (r.1.toInt64, r.2)
+def cvtas64 (a : F16) : Int64 := (cvtas64With a).1
+def cvtas64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .nearestAway true 64 (Fast.w16 a))).map UInt64.toInt64
+def cvtau32With (a : F16) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .nearestAway false 32 (Fast.w16 a)
+  (r.1.toUInt32, r.2)
+def cvtau32 (a : F16) : UInt32 := (cvtau32With a).1
+def cvtau32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .nearestAway false 32 (Fast.w16 a))).map UInt64.toUInt32
+def cvtau64With (a : F16) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary16 Env.default .nearestAway false 64 (Fast.w16 a)
+def cvtau64 (a : F16) : UInt64 := (cvtau64With a).1
+def cvtau64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary16 env .nearestAway false 64 (Fast.w16 a))
+def cvtms32With (a : F16) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .down true 32 (Fast.w16 a)
+  (Fast.i32 r.1, r.2)
+def cvtms32 (a : F16) : Int32 := (cvtms32With a).1
+def cvtms32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .down true 32 (Fast.w16 a))).map Fast.i32
+def cvtms64With (a : F16) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .down true 64 (Fast.w16 a)
+  (r.1.toInt64, r.2)
+def cvtms64 (a : F16) : Int64 := (cvtms64With a).1
+def cvtms64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .down true 64 (Fast.w16 a))).map UInt64.toInt64
+def cvtmu32With (a : F16) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .down false 32 (Fast.w16 a)
+  (r.1.toUInt32, r.2)
+def cvtmu32 (a : F16) : UInt32 := (cvtmu32With a).1
+def cvtmu32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .down false 32 (Fast.w16 a))).map UInt64.toUInt32
+def cvtmu64With (a : F16) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary16 Env.default .down false 64 (Fast.w16 a)
+def cvtmu64 (a : F16) : UInt64 := (cvtmu64With a).1
+def cvtmu64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary16 env .down false 64 (Fast.w16 a))
+def cvtps32With (a : F16) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .up true 32 (Fast.w16 a)
+  (Fast.i32 r.1, r.2)
+def cvtps32 (a : F16) : Int32 := (cvtps32With a).1
+def cvtps32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false (Fast.toFixedU Format.binary16 env .up true 32 (Fast.w16 a))).map Fast.i32
+def cvtps64With (a : F16) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .up true 64 (Fast.w16 a)
+  (r.1.toInt64, r.2)
+def cvtps64 (a : F16) : Int64 := (cvtps64With a).1
+def cvtps64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .up true 64 (Fast.w16 a))).map UInt64.toInt64
+def cvtpu32With (a : F16) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary16 Env.default .up false 32 (Fast.w16 a)
+  (r.1.toUInt32, r.2)
+def cvtpu32 (a : F16) : UInt32 := (cvtpu32With a).1
+def cvtpu32Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary16 env .up false 32 (Fast.w16 a))).map UInt64.toUInt32
+def cvtpu64With (a : F16) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary16 Env.default .up false 64 (Fast.w16 a)
+def cvtpu64 (a : F16) : UInt64 := (cvtpu64With a).1
+def cvtpu64Env (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary16 env .up false 64 (Fast.w16 a))
 
 end F16
 
 namespace F32
 
-def addWith (env : Env) (a b : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fadd AArch64Float.F32.fmt env a b
-def add (a b : BitVec 32) : BitVec 32 := (addWith Env.default a b).1
-def addEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) : Outcome (BitVec 32) :=
-  AArch64Float.Fast.EnvOps.fadd impl AArch64Float.F32.fmt env a b
-def subWith (env : Env) (a b : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fsub AArch64Float.F32.fmt env a b
-def sub (a b : BitVec 32) : BitVec 32 := (subWith Env.default a b).1
-def subEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) : Outcome (BitVec 32) :=
-  AArch64Float.Fast.EnvOps.fsub impl AArch64Float.F32.fmt env a b
-def mulWith (env : Env) (a b : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fmul AArch64Float.F32.fmt env a b
-def mul (a b : BitVec 32) : BitVec 32 := (mulWith Env.default a b).1
-def mulEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) : Outcome (BitVec 32) :=
-  AArch64Float.Fast.EnvOps.fmul impl AArch64Float.F32.fmt env a b
-def divWith (env : Env) (a b : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fdiv AArch64Float.F32.fmt env a b
-def div (a b : BitVec 32) : BitVec 32 := (divWith Env.default a b).1
-def divEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) : Outcome (BitVec 32) :=
-  AArch64Float.Fast.EnvOps.fdiv impl AArch64Float.F32.fmt env a b
-def nmulWith (env : Env) (a b : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fnmul AArch64Float.F32.fmt env a b
-def nmul (a b : BitVec 32) : BitVec 32 := (nmulWith Env.default a b).1
-def nmulEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) : Outcome (BitVec 32) :=
-  AArch64Float.Fast.EnvOps.fnmul impl AArch64Float.F32.fmt env a b
-def minWith (env : Env) (a b : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fmin AArch64Float.F32.fmt env a b
-def min (a b : BitVec 32) : BitVec 32 := (minWith Env.default a b).1
-def minEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) : Outcome (BitVec 32) :=
-  AArch64Float.Fast.EnvOps.fmin impl AArch64Float.F32.fmt env a b
-def maxWith (env : Env) (a b : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fmax AArch64Float.F32.fmt env a b
-def max (a b : BitVec 32) : BitVec 32 := (maxWith Env.default a b).1
-def maxEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) : Outcome (BitVec 32) :=
-  AArch64Float.Fast.EnvOps.fmax impl AArch64Float.F32.fmt env a b
-def minnmWith (env : Env) (a b : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fminnm AArch64Float.F32.fmt env a b
-def minnm (a b : BitVec 32) : BitVec 32 := (minnmWith Env.default a b).1
-def minnmEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) : Outcome (BitVec 32) :=
-  AArch64Float.Fast.EnvOps.fminnm impl AArch64Float.F32.fmt env a b
-def maxnmWith (env : Env) (a b : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fmaxnm AArch64Float.F32.fmt env a b
-def maxnm (a b : BitVec 32) : BitVec 32 := (maxnmWith Env.default a b).1
-def maxnmEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) : Outcome (BitVec 32) :=
-  AArch64Float.Fast.EnvOps.fmaxnm impl AArch64Float.F32.fmt env a b
-def sqrtWith (env : Env) (a : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fsqrt AArch64Float.F32.fmt env a
-def sqrt (a : BitVec 32) : BitVec 32 := (sqrtWith Env.default a).1
-def sqrtEnv (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) : Outcome (BitVec 32) :=
-  AArch64Float.Fast.EnvOps.fsqrt impl AArch64Float.F32.fmt env a
-def maddWith (env : Env) (n m a : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fmadd AArch64Float.F32.fmt env n m a
-def madd (n m a : BitVec 32) : BitVec 32 := (maddWith Env.default n m a).1
-def maddEnv (env : Env) (n m a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.fmadd impl AArch64Float.F32.fmt env n m a
-def msubWith (env : Env) (n m a : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fmsub AArch64Float.F32.fmt env n m a
-def msub (n m a : BitVec 32) : BitVec 32 := (msubWith Env.default n m a).1
-def msubEnv (env : Env) (n m a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.fmsub impl AArch64Float.F32.fmt env n m a
-def nmaddWith (env : Env) (n m a : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fnmadd AArch64Float.F32.fmt env n m a
-def nmadd (n m a : BitVec 32) : BitVec 32 := (nmaddWith Env.default n m a).1
-def nmaddEnv (env : Env) (n m a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.fnmadd impl AArch64Float.F32.fmt env n m a
-def nmsubWith (env : Env) (n m a : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.fnmsub AArch64Float.F32.fmt env n m a
-def nmsub (n m a : BitVec 32) : BitVec 32 := (nmsubWith Env.default n m a).1
-def nmsubEnv (env : Env) (n m a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.fnmsub impl AArch64Float.F32.fmt env n m a
-def neg (a : BitVec 32) : BitVec 32 := AArch64Float.Fast.fneg AArch64Float.F32.fmt a
-def abs (a : BitVec 32) : BitVec 32 := AArch64Float.Fast.fabs AArch64Float.F32.fmt a
-def cmpWith (env : Env) (a b : BitVec 32) : BitVec 4 × Flags := AArch64Float.Fast.fcmp AArch64Float.F32.fmt env a b
-def cmp (a b : BitVec 32) : BitVec 4 := (cmpWith Env.default a b).1
-def cmpEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 4) := AArch64Float.Fast.EnvOps.fcmp impl AArch64Float.F32.fmt env a b
-def cmpeWith (env : Env) (a b : BitVec 32) : BitVec 4 × Flags := AArch64Float.Fast.fcmpe AArch64Float.F32.fmt env a b
-def cmpe (a b : BitVec 32) : BitVec 4 := (cmpeWith Env.default a b).1
-def cmpeEnv (env : Env) (a b : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 4) := AArch64Float.Fast.EnvOps.fcmpe impl AArch64Float.F32.fmt env a b
-def eqWith (env : Env) (a b : BitVec 32) : Bool × Flags := AArch64Float.Fast.eq AArch64Float.F32.fmt env a b
-def eq (a b : BitVec 32) : Bool := (eqWith Env.default a b).1
-def ltWith (env : Env) (a b : BitVec 32) : Bool × Flags := AArch64Float.Fast.lt AArch64Float.F32.fmt env a b
-def lt (a b : BitVec 32) : Bool := (ltWith Env.default a b).1
-def leWith (env : Env) (a b : BitVec 32) : Bool × Flags := AArch64Float.Fast.le AArch64Float.F32.fmt env a b
-def le (a b : BitVec 32) : Bool := (leWith Env.default a b).1
-def unorderedWith (env : Env) (a b : BitVec 32) : Bool × Flags := AArch64Float.Fast.unordered AArch64Float.F32.fmt env a b
-def unordered (a b : BitVec 32) : Bool := (unorderedWith Env.default a b).1
-def toF16With (env : Env) (a : BitVec 32) : BitVec 16 × Flags := AArch64Float.Fast.fcvt env AArch64Float.F32.fmt Format.binary16 a
-def toF16 (a : BitVec 32) : BitVec 16 := (toF16With Env.default a).1
-def toF16Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.fcvt impl env AArch64Float.F32.fmt Format.binary16 a
-def toF64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags := AArch64Float.Fast.fcvt env AArch64Float.F32.fmt Format.binary64 a
-def toF64 (a : BitVec 32) : BitVec 64 := (toF64With Env.default a).1
-def toF64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.fcvt impl env AArch64Float.F32.fmt Format.binary64 a
-def toBF16With (env : Env) (a : BitVec 32) : BitVec 16 × Flags := AArch64Float.Fast.bfcvt env a
-def toBF16 (a : BitVec 32) : BitVec 16 := (toBF16With Env.default a).1
-def toBF16Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.bfcvt impl env a
-def ofInt32With (env : Env) (x : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.scvtfGood AArch64Float.F32.fmt env x
-def ofInt32 (x : BitVec 32) : BitVec 32 := (ofInt32With Env.default x).1
-def ofInt32Env (env : Env) (x : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.scvtf impl AArch64Float.F32.fmt env x
-def ofInt64With (env : Env) (x : BitVec 64) : BitVec 32 × Flags := AArch64Float.Fast.scvtfGood AArch64Float.F32.fmt env x
-def ofInt64 (x : BitVec 64) : BitVec 32 := (ofInt64With Env.default x).1
-def ofInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.scvtf impl AArch64Float.F32.fmt env x
-def ofUInt32With (env : Env) (x : BitVec 32) : BitVec 32 × Flags := AArch64Float.Fast.ucvtfGood AArch64Float.F32.fmt env x
-def ofUInt32 (x : BitVec 32) : BitVec 32 := (ofUInt32With Env.default x).1
-def ofUInt32Env (env : Env) (x : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.ucvtf impl AArch64Float.F32.fmt env x
-def ofUInt64With (env : Env) (x : BitVec 64) : BitVec 32 × Flags := AArch64Float.Fast.ucvtfGood AArch64Float.F32.fmt env x
-def ofUInt64 (x : BitVec 64) : BitVec 32 := (ofUInt64With Env.default x).1
-def ofUInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.ucvtf impl AArch64Float.F32.fmt env x
-def ofInt128With (env : Env) (x : BitVec 128) : BitVec 32 × Flags := AArch64Float.Fast.scvtfGood AArch64Float.F32.fmt env x
-def ofInt128 (x : BitVec 128) : BitVec 32 := (ofInt128With Env.default x).1
-def ofUInt128With (env : Env) (x : BitVec 128) : BitVec 32 × Flags := AArch64Float.Fast.ucvtfGood AArch64Float.F32.fmt env x
-def ofUInt128 (x : BitVec 128) : BitVec 32 := (ofUInt128With Env.default x).1
-def cvtzs32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .towardZero true 32 a
-def cvtzs32 (a : BitVec 32) : BitVec 32 := (cvtzs32With Env.default a).1
-def cvtzs32Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .towardZero true 32 a
-def cvtzs64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .towardZero true 64 a
-def cvtzs64 (a : BitVec 32) : BitVec 64 := (cvtzs64With Env.default a).1
-def cvtzs64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .towardZero true 64 a
-def cvtzu32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .towardZero false 32 a
-def cvtzu32 (a : BitVec 32) : BitVec 32 := (cvtzu32With Env.default a).1
-def cvtzu32Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .towardZero false 32 a
-def cvtzu64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .towardZero false 64 a
-def cvtzu64 (a : BitVec 32) : BitVec 64 := (cvtzu64With Env.default a).1
-def cvtzu64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .towardZero false 64 a
-def cvtns32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .nearestEven true 32 a
-def cvtns32 (a : BitVec 32) : BitVec 32 := (cvtns32With Env.default a).1
-def cvtns32Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .nearestEven true 32 a
-def cvtns64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .nearestEven true 64 a
-def cvtns64 (a : BitVec 32) : BitVec 64 := (cvtns64With Env.default a).1
-def cvtns64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .nearestEven true 64 a
-def cvtnu32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .nearestEven false 32 a
-def cvtnu32 (a : BitVec 32) : BitVec 32 := (cvtnu32With Env.default a).1
-def cvtnu32Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .nearestEven false 32 a
-def cvtnu64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .nearestEven false 64 a
-def cvtnu64 (a : BitVec 32) : BitVec 64 := (cvtnu64With Env.default a).1
-def cvtnu64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .nearestEven false 64 a
-def cvtas32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .nearestAway true 32 a
-def cvtas32 (a : BitVec 32) : BitVec 32 := (cvtas32With Env.default a).1
-def cvtas32Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .nearestAway true 32 a
-def cvtas64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .nearestAway true 64 a
-def cvtas64 (a : BitVec 32) : BitVec 64 := (cvtas64With Env.default a).1
-def cvtas64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .nearestAway true 64 a
-def cvtau32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .nearestAway false 32 a
-def cvtau32 (a : BitVec 32) : BitVec 32 := (cvtau32With Env.default a).1
-def cvtau32Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .nearestAway false 32 a
-def cvtau64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .nearestAway false 64 a
-def cvtau64 (a : BitVec 32) : BitVec 64 := (cvtau64With Env.default a).1
-def cvtau64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .nearestAway false 64 a
-def cvtms32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .down true 32 a
-def cvtms32 (a : BitVec 32) : BitVec 32 := (cvtms32With Env.default a).1
-def cvtms32Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .down true 32 a
-def cvtms64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .down true 64 a
-def cvtms64 (a : BitVec 32) : BitVec 64 := (cvtms64With Env.default a).1
-def cvtms64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .down true 64 a
-def cvtmu32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .down false 32 a
-def cvtmu32 (a : BitVec 32) : BitVec 32 := (cvtmu32With Env.default a).1
-def cvtmu32Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .down false 32 a
-def cvtmu64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .down false 64 a
-def cvtmu64 (a : BitVec 32) : BitVec 64 := (cvtmu64With Env.default a).1
-def cvtmu64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .down false 64 a
-def cvtps32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .up true 32 a
-def cvtps32 (a : BitVec 32) : BitVec 32 := (cvtps32With Env.default a).1
-def cvtps32Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .up true 32 a
-def cvtps64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .up true 64 a
-def cvtps64 (a : BitVec 32) : BitVec 64 := (cvtps64With Env.default a).1
-def cvtps64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .up true 64 a
-def cvtpu32With (env : Env) (a : BitVec 32) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .up false 32 a
-def cvtpu32 (a : BitVec 32) : BitVec 32 := (cvtpu32With Env.default a).1
-def cvtpu32Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .up false 32 a
-def cvtpu64With (env : Env) (a : BitVec 32) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F32.fmt env .up false 64 a
-def cvtpu64 (a : BitVec 32) : BitVec 64 := (cvtpu64With Env.default a).1
-def cvtpu64Env (env : Env) (a : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F32.fmt env .up false 64 a
+def addWith (rm : RoundingMode) (a b : F32) : F32 × Flags :=
+  Fast.out32 (Fast.faddU Format.binary32 Env.default rm (Fast.w32 a) (Fast.w32 b))
+def add (a b : F32) : F32 := (addWith .nearestEven a b).1
+def addEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.faddU Format.binary32 env env.mode (Fast.w32 a) (Fast.w32 b))).map Fast.v32
+def subWith (rm : RoundingMode) (a b : F32) : F32 × Flags :=
+  Fast.out32 (Fast.fsubU Format.binary32 Env.default rm (Fast.w32 a) (Fast.w32 b))
+def sub (a b : F32) : F32 := (subWith .nearestEven a b).1
+def subEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.fsubU Format.binary32 env env.mode (Fast.w32 a) (Fast.w32 b))).map Fast.v32
+def mulWith (rm : RoundingMode) (a b : F32) : F32 × Flags :=
+  Fast.out32 (Fast.fmulU Format.binary32 Env.default rm (Fast.w32 a) (Fast.w32 b))
+def mul (a b : F32) : F32 := (mulWith .nearestEven a b).1
+def mulEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.fmulU Format.binary32 env env.mode (Fast.w32 a) (Fast.w32 b))).map Fast.v32
+def divWith (rm : RoundingMode) (a b : F32) : F32 × Flags :=
+  Fast.out32 (Fast.fdivU Format.binary32 Env.default rm (Fast.w32 a) (Fast.w32 b))
+def div (a b : F32) : F32 := (divWith .nearestEven a b).1
+def divEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.fdivU Format.binary32 env env.mode (Fast.w32 a) (Fast.w32 b))).map Fast.v32
+def nmulWith (rm : RoundingMode) (a b : F32) : F32 × Flags :=
+  let r := mulWith rm a b; (r.1.neg, r.2)
+def nmul (a b : F32) : F32 := (nmulWith .nearestEven a b).1
+def nmulEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.fmulU Format.binary32 env env.mode (Fast.w32 a) (Fast.w32 b))).map
+    fun u => (Fast.v32 u).neg
+def minWith (a b : F32) : F32 × Flags :=
+  Fast.out32 (Fast.minMaxU Format.binary32 Env.default false (Fast.w32 a) (Fast.w32 b))
+def min (a b : F32) : F32 := (minWith a b).1
+def minEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.minMaxU Format.binary32 env false (Fast.w32 a) (Fast.w32 b))).map Fast.v32
+def maxWith (a b : F32) : F32 × Flags :=
+  Fast.out32 (Fast.minMaxU Format.binary32 Env.default true (Fast.w32 a) (Fast.w32 b))
+def max (a b : F32) : F32 := (maxWith a b).1
+def maxEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.minMaxU Format.binary32 env true (Fast.w32 a) (Fast.w32 b))).map Fast.v32
+def minnmWith (a b : F32) : F32 × Flags :=
+  Fast.out32 (Fast.minMaxNumU Format.binary32 Env.default false (Fast.w32 a) (Fast.w32 b))
+def minnm (a b : F32) : F32 := (minnmWith a b).1
+def minnmEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.minMaxNumU Format.binary32 env false (Fast.w32 a) (Fast.w32 b))).map Fast.v32
+def maxnmWith (a b : F32) : F32 × Flags :=
+  Fast.out32 (Fast.minMaxNumU Format.binary32 Env.default true (Fast.w32 a) (Fast.w32 b))
+def maxnm (a b : F32) : F32 := (maxnmWith a b).1
+def maxnmEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.minMaxNumU Format.binary32 env true (Fast.w32 a) (Fast.w32 b))).map Fast.v32
+def sqrtWith (rm : RoundingMode) (a : F32) : F32 × Flags :=
+  Fast.out32 (Fast.fsqrtU Format.binary32 Env.default rm (Fast.w32 a))
+def sqrt (a : F32) : F32 := (sqrtWith .nearestEven a).1
+def sqrtEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.fsqrtU Format.binary32 env env.mode (Fast.w32 a))).map Fast.v32
+def maddWith (rm : RoundingMode) (n m a : F32) : F32 × Flags :=
+  Fast.out32 (Fast.fmaddU Format.binary32 Env.default rm (Fast.w32 n) (Fast.w32 m) (Fast.w32 a))
+def madd (n m a : F32) : F32 := (maddWith .nearestEven n m a).1
+def maddEnv (env : Env) (n m a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.fmaddU Format.binary32 env env.mode
+      (Fast.w32 n) (Fast.w32 m) (Fast.w32 a))).map Fast.v32
+def msubWith (rm : RoundingMode) (n m a : F32) : F32 × Flags := maddWith rm n.neg m a
+def msub (n m a : F32) : F32 := (msubWith .nearestEven n m a).1
+def msubEnv (env : Env) (n m a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.fmaddU Format.binary32 env env.mode
+      (Fast.w32 n.neg) (Fast.w32 m) (Fast.w32 a))).map Fast.v32
+def nmaddWith (rm : RoundingMode) (n m a : F32) : F32 × Flags := maddWith rm n.neg m a.neg
+def nmadd (n m a : F32) : F32 := (nmaddWith .nearestEven n m a).1
+def nmaddEnv (env : Env) (n m a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.fmaddU Format.binary32 env env.mode
+      (Fast.w32 n.neg) (Fast.w32 m) (Fast.w32 a.neg))).map Fast.v32
+def nmsubWith (rm : RoundingMode) (n m a : F32) : F32 × Flags := maddWith rm n m a.neg
+def nmsub (n m a : F32) : F32 := (nmsubWith .nearestEven n m a).1
+def nmsubEnv (env : Env) (n m a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary32)
+    (Fast.fmaddU Format.binary32 env env.mode
+      (Fast.w32 n) (Fast.w32 m) (Fast.w32 a.neg))).map Fast.v32
+def cmpWith (a b : F32) : BitVec 4 × Flags :=
+  Fast.fpCompareU Format.binary32 Env.default false (Fast.w32 a) (Fast.w32 b)
+def cmp (a b : F32) : BitVec 4 := (cmpWith a b).1
+def cmpEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome (BitVec 4) :=
+  finish impl env false (Fast.fpCompareU Format.binary32 env false (Fast.w32 a) (Fast.w32 b))
+def cmpeWith (a b : F32) : BitVec 4 × Flags :=
+  Fast.fpCompareU Format.binary32 Env.default true (Fast.w32 a) (Fast.w32 b)
+def cmpe (a b : F32) : BitVec 4 := (cmpeWith a b).1
+def cmpeEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome (BitVec 4) :=
+  finish impl env false (Fast.fpCompareU Format.binary32 env true (Fast.w32 a) (Fast.w32 b))
+def eqWith (a b : F32) : Bool × Flags :=
+  Fast.eqU Format.binary32 Env.default (Fast.w32 a) (Fast.w32 b)
+def eq (a b : F32) : Bool := (eqWith a b).1
+def eqEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.eqU Format.binary32 env (Fast.w32 a) (Fast.w32 b))
+def ltWith (a b : F32) : Bool × Flags :=
+  Fast.ltU Format.binary32 Env.default (Fast.w32 a) (Fast.w32 b)
+def lt (a b : F32) : Bool := (ltWith a b).1
+def ltEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.ltU Format.binary32 env (Fast.w32 a) (Fast.w32 b))
+def leWith (a b : F32) : Bool × Flags :=
+  Fast.leU Format.binary32 Env.default (Fast.w32 a) (Fast.w32 b)
+def le (a b : F32) : Bool := (leWith a b).1
+def leEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.leU Format.binary32 env (Fast.w32 a) (Fast.w32 b))
+def unorderedWith (a b : F32) : Bool × Flags :=
+  Fast.unorderedU Format.binary32 Env.default (Fast.w32 a) (Fast.w32 b)
+def unordered (a b : F32) : Bool := (unorderedWith a b).1
+def unorderedEnv (env : Env) (a b : F32) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.unorderedU Format.binary32 env (Fast.w32 a) (Fast.w32 b))
+def toF16With (rm : RoundingMode) (a : F32) : F16 × Flags :=
+  Fast.out16 (Fast.fcvtU Env.default rm Format.binary32 Format.binary16 (Fast.w32 a))
+def toF16 (a : F32) : F16 := (toF16With .nearestEven a).1
+def toF16Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (fcvtPolicy env) Format.binary16)
+    (Fast.fcvtU env env.mode Format.binary32 Format.binary16 (Fast.w32 a))).map Fast.v16
+def toF64With (a : F32) : F64 × Flags :=
+  Fast.out64 (Fast.fcvtU Env.default .nearestEven Format.binary32 Format.binary64 (Fast.w32 a))
+def toF64 (a : F32) : F64 := (toF64With a).1
+def toF64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (fcvtPolicy env) Format.binary64)
+    (Fast.fcvtU env env.mode Format.binary32 Format.binary64 (Fast.w32 a))).map Fast.v64
+def toBF16With (rm : RoundingMode) (a : F32) : BF16 × Flags :=
+  Fast.outbf (Fast.bfcvtU Env.default rm (Fast.w32 a))
+def toBF16 (a : F32) : BF16 := (toBF16With .nearestEven a).1
+def toBF16Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome BF16 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.bfloat16)
+    (Fast.bfcvtU env env.mode (Fast.w32 a))).map Fast.vbf
+def ofInt32With (rm : RoundingMode) (n : Int32) : F32 × Flags :=
+  Fast.out32 (Fast.ofIntU Format.binary32 Env.default rm n.toInt)
+def ofInt32 (n : Int32) : F32 := (ofInt32With .nearestEven n).1
+def ofInt32Env (env : Env) (n : Int32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env false (Fast.ofIntU Format.binary32 env env.mode n.toInt)).map Fast.v32
+def ofInt64With (rm : RoundingMode) (n : Int64) : F32 × Flags :=
+  Fast.out32 (Fast.ofIntU Format.binary32 Env.default rm n.toInt)
+def ofInt64 (n : Int64) : F32 := (ofInt64With .nearestEven n).1
+def ofInt64Env (env : Env) (n : Int64) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env false (Fast.ofIntU Format.binary32 env env.mode n.toInt)).map Fast.v32
+def ofUInt32With (rm : RoundingMode) (n : UInt32) : F32 × Flags :=
+  Fast.out32 (Fast.ofIntU Format.binary32 Env.default rm (n.toNat : Int))
+def ofUInt32 (n : UInt32) : F32 := (ofUInt32With .nearestEven n).1
+def ofUInt32Env (env : Env) (n : UInt32) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env false (Fast.ofIntU Format.binary32 env env.mode (n.toNat : Int))).map Fast.v32
+def ofUInt64With (rm : RoundingMode) (n : UInt64) : F32 × Flags :=
+  Fast.out32 (Fast.ofIntU Format.binary32 Env.default rm (n.toNat : Int))
+def ofUInt64 (n : UInt64) : F32 := (ofUInt64With .nearestEven n).1
+def ofUInt64Env (env : Env) (n : UInt64) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env false (Fast.ofIntU Format.binary32 env env.mode (n.toNat : Int))).map Fast.v32
+def ofInt128With (rm : RoundingMode) (n : BitVec 128) : F32 × Flags :=
+  Fast.out32 (Fast.ofIntU Format.binary32 Env.default rm n.toInt)
+def ofInt128 (n : BitVec 128) : F32 := (ofInt128With .nearestEven n).1
+def ofInt128Env (env : Env) (n : BitVec 128) (impl : TrapImpl := {}) :
+    Outcome F32 :=
+  (finish impl env false (Fast.ofIntU Format.binary32 env env.mode n.toInt)).map Fast.v32
+def ofUInt128With (rm : RoundingMode) (n : BitVec 128) : F32 × Flags :=
+  Fast.out32 (Fast.ofIntU Format.binary32 Env.default rm (n.toNat : Int))
+def ofUInt128 (n : BitVec 128) : F32 := (ofUInt128With .nearestEven n).1
+def ofUInt128Env (env : Env) (n : BitVec 128) (impl : TrapImpl := {}) :
+    Outcome F32 :=
+  (finish impl env false (Fast.ofIntU Format.binary32 env env.mode (n.toNat : Int))).map Fast.v32
+def cvtzs32With (a : F32) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .towardZero true 32 (Fast.w32 a)
+  (Fast.i32 r.1, r.2)
+def cvtzs32 (a : F32) : Int32 := (cvtzs32With a).1
+def cvtzs32Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .towardZero true 32 (Fast.w32 a))).map Fast.i32
+def cvtzs64With (a : F32) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .towardZero true 64 (Fast.w32 a)
+  (r.1.toInt64, r.2)
+def cvtzs64 (a : F32) : Int64 := (cvtzs64With a).1
+def cvtzs64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .towardZero true 64 (Fast.w32 a))).map UInt64.toInt64
+def cvtzu32With (a : F32) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .towardZero false 32 (Fast.w32 a)
+  (r.1.toUInt32, r.2)
+def cvtzu32 (a : F32) : UInt32 := (cvtzu32With a).1
+def cvtzu32Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .towardZero false 32 (Fast.w32 a))).map UInt64.toUInt32
+def cvtzu64With (a : F32) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary32 Env.default .towardZero false 64 (Fast.w32 a)
+def cvtzu64 (a : F32) : UInt64 := (cvtzu64With a).1
+def cvtzu64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary32 env .towardZero false 64 (Fast.w32 a))
+def cvtns32With (a : F32) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .nearestEven true 32 (Fast.w32 a)
+  (Fast.i32 r.1, r.2)
+def cvtns32 (a : F32) : Int32 := (cvtns32With a).1
+def cvtns32Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .nearestEven true 32 (Fast.w32 a))).map Fast.i32
+def cvtns64With (a : F32) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .nearestEven true 64 (Fast.w32 a)
+  (r.1.toInt64, r.2)
+def cvtns64 (a : F32) : Int64 := (cvtns64With a).1
+def cvtns64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .nearestEven true 64 (Fast.w32 a))).map UInt64.toInt64
+def cvtnu32With (a : F32) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .nearestEven false 32 (Fast.w32 a)
+  (r.1.toUInt32, r.2)
+def cvtnu32 (a : F32) : UInt32 := (cvtnu32With a).1
+def cvtnu32Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .nearestEven false 32 (Fast.w32 a))).map UInt64.toUInt32
+def cvtnu64With (a : F32) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary32 Env.default .nearestEven false 64 (Fast.w32 a)
+def cvtnu64 (a : F32) : UInt64 := (cvtnu64With a).1
+def cvtnu64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary32 env .nearestEven false 64 (Fast.w32 a))
+def cvtas32With (a : F32) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .nearestAway true 32 (Fast.w32 a)
+  (Fast.i32 r.1, r.2)
+def cvtas32 (a : F32) : Int32 := (cvtas32With a).1
+def cvtas32Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .nearestAway true 32 (Fast.w32 a))).map Fast.i32
+def cvtas64With (a : F32) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .nearestAway true 64 (Fast.w32 a)
+  (r.1.toInt64, r.2)
+def cvtas64 (a : F32) : Int64 := (cvtas64With a).1
+def cvtas64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .nearestAway true 64 (Fast.w32 a))).map UInt64.toInt64
+def cvtau32With (a : F32) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .nearestAway false 32 (Fast.w32 a)
+  (r.1.toUInt32, r.2)
+def cvtau32 (a : F32) : UInt32 := (cvtau32With a).1
+def cvtau32Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .nearestAway false 32 (Fast.w32 a))).map UInt64.toUInt32
+def cvtau64With (a : F32) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary32 Env.default .nearestAway false 64 (Fast.w32 a)
+def cvtau64 (a : F32) : UInt64 := (cvtau64With a).1
+def cvtau64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary32 env .nearestAway false 64 (Fast.w32 a))
+def cvtms32With (a : F32) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .down true 32 (Fast.w32 a)
+  (Fast.i32 r.1, r.2)
+def cvtms32 (a : F32) : Int32 := (cvtms32With a).1
+def cvtms32Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .down true 32 (Fast.w32 a))).map Fast.i32
+def cvtms64With (a : F32) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .down true 64 (Fast.w32 a)
+  (r.1.toInt64, r.2)
+def cvtms64 (a : F32) : Int64 := (cvtms64With a).1
+def cvtms64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .down true 64 (Fast.w32 a))).map UInt64.toInt64
+def cvtmu32With (a : F32) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .down false 32 (Fast.w32 a)
+  (r.1.toUInt32, r.2)
+def cvtmu32 (a : F32) : UInt32 := (cvtmu32With a).1
+def cvtmu32Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .down false 32 (Fast.w32 a))).map UInt64.toUInt32
+def cvtmu64With (a : F32) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary32 Env.default .down false 64 (Fast.w32 a)
+def cvtmu64 (a : F32) : UInt64 := (cvtmu64With a).1
+def cvtmu64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary32 env .down false 64 (Fast.w32 a))
+def cvtps32With (a : F32) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .up true 32 (Fast.w32 a)
+  (Fast.i32 r.1, r.2)
+def cvtps32 (a : F32) : Int32 := (cvtps32With a).1
+def cvtps32Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false (Fast.toFixedU Format.binary32 env .up true 32 (Fast.w32 a))).map Fast.i32
+def cvtps64With (a : F32) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .up true 64 (Fast.w32 a)
+  (r.1.toInt64, r.2)
+def cvtps64 (a : F32) : Int64 := (cvtps64With a).1
+def cvtps64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .up true 64 (Fast.w32 a))).map UInt64.toInt64
+def cvtpu32With (a : F32) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary32 Env.default .up false 32 (Fast.w32 a)
+  (r.1.toUInt32, r.2)
+def cvtpu32 (a : F32) : UInt32 := (cvtpu32With a).1
+def cvtpu32Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary32 env .up false 32 (Fast.w32 a))).map UInt64.toUInt32
+def cvtpu64With (a : F32) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary32 Env.default .up false 64 (Fast.w32 a)
+def cvtpu64 (a : F32) : UInt64 := (cvtpu64With a).1
+def cvtpu64Env (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary32 env .up false 64 (Fast.w32 a))
 
 end F32
 
 namespace F64
 
-def addWith (env : Env) (a b : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fadd AArch64Float.F64.fmt env a b
-def add (a b : BitVec 64) : BitVec 64 := (addWith Env.default a b).1
-def addEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) : Outcome (BitVec 64) :=
-  AArch64Float.Fast.EnvOps.fadd impl AArch64Float.F64.fmt env a b
-def subWith (env : Env) (a b : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fsub AArch64Float.F64.fmt env a b
-def sub (a b : BitVec 64) : BitVec 64 := (subWith Env.default a b).1
-def subEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) : Outcome (BitVec 64) :=
-  AArch64Float.Fast.EnvOps.fsub impl AArch64Float.F64.fmt env a b
-def mulWith (env : Env) (a b : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fmul AArch64Float.F64.fmt env a b
-def mul (a b : BitVec 64) : BitVec 64 := (mulWith Env.default a b).1
-def mulEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) : Outcome (BitVec 64) :=
-  AArch64Float.Fast.EnvOps.fmul impl AArch64Float.F64.fmt env a b
-def divWith (env : Env) (a b : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fdiv AArch64Float.F64.fmt env a b
-def div (a b : BitVec 64) : BitVec 64 := (divWith Env.default a b).1
-def divEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) : Outcome (BitVec 64) :=
-  AArch64Float.Fast.EnvOps.fdiv impl AArch64Float.F64.fmt env a b
-def nmulWith (env : Env) (a b : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fnmul AArch64Float.F64.fmt env a b
-def nmul (a b : BitVec 64) : BitVec 64 := (nmulWith Env.default a b).1
-def nmulEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) : Outcome (BitVec 64) :=
-  AArch64Float.Fast.EnvOps.fnmul impl AArch64Float.F64.fmt env a b
-def minWith (env : Env) (a b : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fmin AArch64Float.F64.fmt env a b
-def min (a b : BitVec 64) : BitVec 64 := (minWith Env.default a b).1
-def minEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) : Outcome (BitVec 64) :=
-  AArch64Float.Fast.EnvOps.fmin impl AArch64Float.F64.fmt env a b
-def maxWith (env : Env) (a b : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fmax AArch64Float.F64.fmt env a b
-def max (a b : BitVec 64) : BitVec 64 := (maxWith Env.default a b).1
-def maxEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) : Outcome (BitVec 64) :=
-  AArch64Float.Fast.EnvOps.fmax impl AArch64Float.F64.fmt env a b
-def minnmWith (env : Env) (a b : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fminnm AArch64Float.F64.fmt env a b
-def minnm (a b : BitVec 64) : BitVec 64 := (minnmWith Env.default a b).1
-def minnmEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) : Outcome (BitVec 64) :=
-  AArch64Float.Fast.EnvOps.fminnm impl AArch64Float.F64.fmt env a b
-def maxnmWith (env : Env) (a b : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fmaxnm AArch64Float.F64.fmt env a b
-def maxnm (a b : BitVec 64) : BitVec 64 := (maxnmWith Env.default a b).1
-def maxnmEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) : Outcome (BitVec 64) :=
-  AArch64Float.Fast.EnvOps.fmaxnm impl AArch64Float.F64.fmt env a b
-def sqrtWith (env : Env) (a : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fsqrt AArch64Float.F64.fmt env a
-def sqrt (a : BitVec 64) : BitVec 64 := (sqrtWith Env.default a).1
-def sqrtEnv (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) : Outcome (BitVec 64) :=
-  AArch64Float.Fast.EnvOps.fsqrt impl AArch64Float.F64.fmt env a
-def maddWith (env : Env) (n m a : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fmadd AArch64Float.F64.fmt env n m a
-def madd (n m a : BitVec 64) : BitVec 64 := (maddWith Env.default n m a).1
-def maddEnv (env : Env) (n m a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.fmadd impl AArch64Float.F64.fmt env n m a
-def msubWith (env : Env) (n m a : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fmsub AArch64Float.F64.fmt env n m a
-def msub (n m a : BitVec 64) : BitVec 64 := (msubWith Env.default n m a).1
-def msubEnv (env : Env) (n m a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.fmsub impl AArch64Float.F64.fmt env n m a
-def nmaddWith (env : Env) (n m a : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fnmadd AArch64Float.F64.fmt env n m a
-def nmadd (n m a : BitVec 64) : BitVec 64 := (nmaddWith Env.default n m a).1
-def nmaddEnv (env : Env) (n m a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.fnmadd impl AArch64Float.F64.fmt env n m a
-def nmsubWith (env : Env) (n m a : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.fnmsub AArch64Float.F64.fmt env n m a
-def nmsub (n m a : BitVec 64) : BitVec 64 := (nmsubWith Env.default n m a).1
-def nmsubEnv (env : Env) (n m a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.fnmsub impl AArch64Float.F64.fmt env n m a
-def neg (a : BitVec 64) : BitVec 64 := AArch64Float.Fast.fneg AArch64Float.F64.fmt a
-def abs (a : BitVec 64) : BitVec 64 := AArch64Float.Fast.fabs AArch64Float.F64.fmt a
-def cmpWith (env : Env) (a b : BitVec 64) : BitVec 4 × Flags := AArch64Float.Fast.fcmp AArch64Float.F64.fmt env a b
-def cmp (a b : BitVec 64) : BitVec 4 := (cmpWith Env.default a b).1
-def cmpEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 4) := AArch64Float.Fast.EnvOps.fcmp impl AArch64Float.F64.fmt env a b
-def cmpeWith (env : Env) (a b : BitVec 64) : BitVec 4 × Flags := AArch64Float.Fast.fcmpe AArch64Float.F64.fmt env a b
-def cmpe (a b : BitVec 64) : BitVec 4 := (cmpeWith Env.default a b).1
-def cmpeEnv (env : Env) (a b : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 4) := AArch64Float.Fast.EnvOps.fcmpe impl AArch64Float.F64.fmt env a b
-def eqWith (env : Env) (a b : BitVec 64) : Bool × Flags := AArch64Float.Fast.eq AArch64Float.F64.fmt env a b
-def eq (a b : BitVec 64) : Bool := (eqWith Env.default a b).1
-def ltWith (env : Env) (a b : BitVec 64) : Bool × Flags := AArch64Float.Fast.lt AArch64Float.F64.fmt env a b
-def lt (a b : BitVec 64) : Bool := (ltWith Env.default a b).1
-def leWith (env : Env) (a b : BitVec 64) : Bool × Flags := AArch64Float.Fast.le AArch64Float.F64.fmt env a b
-def le (a b : BitVec 64) : Bool := (leWith Env.default a b).1
-def unorderedWith (env : Env) (a b : BitVec 64) : Bool × Flags := AArch64Float.Fast.unordered AArch64Float.F64.fmt env a b
-def unordered (a b : BitVec 64) : Bool := (unorderedWith Env.default a b).1
-def toF16With (env : Env) (a : BitVec 64) : BitVec 16 × Flags := AArch64Float.Fast.fcvt env AArch64Float.F64.fmt Format.binary16 a
-def toF16 (a : BitVec 64) : BitVec 16 := (toF16With Env.default a).1
-def toF16Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 16) := AArch64Float.Fast.EnvOps.fcvt impl env AArch64Float.F64.fmt Format.binary16 a
-def toF32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags := AArch64Float.Fast.fcvt env AArch64Float.F64.fmt Format.binary32 a
-def toF32 (a : BitVec 64) : BitVec 32 := (toF32With Env.default a).1
-def toF32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.fcvt impl env AArch64Float.F64.fmt Format.binary32 a
-def ofInt32With (env : Env) (x : BitVec 32) : BitVec 64 × Flags := AArch64Float.Fast.scvtfGood AArch64Float.F64.fmt env x
-def ofInt32 (x : BitVec 32) : BitVec 64 := (ofInt32With Env.default x).1
-def ofInt32Env (env : Env) (x : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.scvtf impl AArch64Float.F64.fmt env x
-def ofInt64With (env : Env) (x : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.scvtfGood AArch64Float.F64.fmt env x
-def ofInt64 (x : BitVec 64) : BitVec 64 := (ofInt64With Env.default x).1
-def ofInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.scvtf impl AArch64Float.F64.fmt env x
-def ofUInt32With (env : Env) (x : BitVec 32) : BitVec 64 × Flags := AArch64Float.Fast.ucvtfGood AArch64Float.F64.fmt env x
-def ofUInt32 (x : BitVec 32) : BitVec 64 := (ofUInt32With Env.default x).1
-def ofUInt32Env (env : Env) (x : BitVec 32) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.ucvtf impl AArch64Float.F64.fmt env x
-def ofUInt64With (env : Env) (x : BitVec 64) : BitVec 64 × Flags := AArch64Float.Fast.ucvtfGood AArch64Float.F64.fmt env x
-def ofUInt64 (x : BitVec 64) : BitVec 64 := (ofUInt64With Env.default x).1
-def ofUInt64Env (env : Env) (x : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.ucvtf impl AArch64Float.F64.fmt env x
-def ofInt128With (env : Env) (x : BitVec 128) : BitVec 64 × Flags := AArch64Float.Fast.scvtfGood AArch64Float.F64.fmt env x
-def ofInt128 (x : BitVec 128) : BitVec 64 := (ofInt128With Env.default x).1
-def ofUInt128With (env : Env) (x : BitVec 128) : BitVec 64 × Flags := AArch64Float.Fast.ucvtfGood AArch64Float.F64.fmt env x
-def ofUInt128 (x : BitVec 128) : BitVec 64 := (ofUInt128With Env.default x).1
-def cvtzs32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .towardZero true 32 a
-def cvtzs32 (a : BitVec 64) : BitVec 32 := (cvtzs32With Env.default a).1
-def cvtzs32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .towardZero true 32 a
-def cvtzs64With (env : Env) (a : BitVec 64) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .towardZero true 64 a
-def cvtzs64 (a : BitVec 64) : BitVec 64 := (cvtzs64With Env.default a).1
-def cvtzs64Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .towardZero true 64 a
-def cvtzu32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .towardZero false 32 a
-def cvtzu32 (a : BitVec 64) : BitVec 32 := (cvtzu32With Env.default a).1
-def cvtzu32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .towardZero false 32 a
-def cvtzu64With (env : Env) (a : BitVec 64) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .towardZero false 64 a
-def cvtzu64 (a : BitVec 64) : BitVec 64 := (cvtzu64With Env.default a).1
-def cvtzu64Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .towardZero false 64 a
-def cvtns32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .nearestEven true 32 a
-def cvtns32 (a : BitVec 64) : BitVec 32 := (cvtns32With Env.default a).1
-def cvtns32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .nearestEven true 32 a
-def cvtns64With (env : Env) (a : BitVec 64) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .nearestEven true 64 a
-def cvtns64 (a : BitVec 64) : BitVec 64 := (cvtns64With Env.default a).1
-def cvtns64Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .nearestEven true 64 a
-def cvtnu32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .nearestEven false 32 a
-def cvtnu32 (a : BitVec 64) : BitVec 32 := (cvtnu32With Env.default a).1
-def cvtnu32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .nearestEven false 32 a
-def cvtnu64With (env : Env) (a : BitVec 64) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .nearestEven false 64 a
-def cvtnu64 (a : BitVec 64) : BitVec 64 := (cvtnu64With Env.default a).1
-def cvtnu64Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .nearestEven false 64 a
-def cvtas32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .nearestAway true 32 a
-def cvtas32 (a : BitVec 64) : BitVec 32 := (cvtas32With Env.default a).1
-def cvtas32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .nearestAway true 32 a
-def cvtas64With (env : Env) (a : BitVec 64) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .nearestAway true 64 a
-def cvtas64 (a : BitVec 64) : BitVec 64 := (cvtas64With Env.default a).1
-def cvtas64Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .nearestAway true 64 a
-def cvtau32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .nearestAway false 32 a
-def cvtau32 (a : BitVec 64) : BitVec 32 := (cvtau32With Env.default a).1
-def cvtau32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .nearestAway false 32 a
-def cvtau64With (env : Env) (a : BitVec 64) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .nearestAway false 64 a
-def cvtau64 (a : BitVec 64) : BitVec 64 := (cvtau64With Env.default a).1
-def cvtau64Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .nearestAway false 64 a
-def cvtms32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .down true 32 a
-def cvtms32 (a : BitVec 64) : BitVec 32 := (cvtms32With Env.default a).1
-def cvtms32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .down true 32 a
-def cvtms64With (env : Env) (a : BitVec 64) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .down true 64 a
-def cvtms64 (a : BitVec 64) : BitVec 64 := (cvtms64With Env.default a).1
-def cvtms64Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .down true 64 a
-def cvtmu32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .down false 32 a
-def cvtmu32 (a : BitVec 64) : BitVec 32 := (cvtmu32With Env.default a).1
-def cvtmu32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .down false 32 a
-def cvtmu64With (env : Env) (a : BitVec 64) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .down false 64 a
-def cvtmu64 (a : BitVec 64) : BitVec 64 := (cvtmu64With Env.default a).1
-def cvtmu64Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .down false 64 a
-def cvtps32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .up true 32 a
-def cvtps32 (a : BitVec 64) : BitVec 32 := (cvtps32With Env.default a).1
-def cvtps32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .up true 32 a
-def cvtps64With (env : Env) (a : BitVec 64) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .up true 64 a
-def cvtps64 (a : BitVec 64) : BitVec 64 := (cvtps64With Env.default a).1
-def cvtps64Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .up true 64 a
-def cvtpu32With (env : Env) (a : BitVec 64) : BitVec 32 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .up false 32 a
-def cvtpu32 (a : BitVec 64) : BitVec 32 := (cvtpu32With Env.default a).1
-def cvtpu32Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 32) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .up false 32 a
-def cvtpu64With (env : Env) (a : BitVec 64) : BitVec 64 × Flags :=
-  AArch64Float.Fast.toFixed AArch64Float.F64.fmt env .up false 64 a
-def cvtpu64 (a : BitVec 64) : BitVec 64 := (cvtpu64With Env.default a).1
-def cvtpu64Env (env : Env) (a : BitVec 64) (impl : TrapImpl := {}) :
-    Outcome (BitVec 64) := AArch64Float.Fast.EnvOps.toFixed impl AArch64Float.F64.fmt env .up false 64 a
+def addWith (rm : RoundingMode) (a b : F64) : F64 × Flags :=
+  Fast.out64 (Fast.faddU Format.binary64 Env.default rm a.bits b.bits)
+def add (a b : F64) : F64 := (addWith .nearestEven a b).1
+def addEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.faddU Format.binary64 env env.mode a.bits b.bits)).map Fast.v64
+def subWith (rm : RoundingMode) (a b : F64) : F64 × Flags :=
+  Fast.out64 (Fast.fsubU Format.binary64 Env.default rm a.bits b.bits)
+def sub (a b : F64) : F64 := (subWith .nearestEven a b).1
+def subEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.fsubU Format.binary64 env env.mode a.bits b.bits)).map Fast.v64
+def mulWith (rm : RoundingMode) (a b : F64) : F64 × Flags :=
+  Fast.out64 (Fast.fmulU Format.binary64 Env.default rm a.bits b.bits)
+def mul (a b : F64) : F64 := (mulWith .nearestEven a b).1
+def mulEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.fmulU Format.binary64 env env.mode a.bits b.bits)).map Fast.v64
+def divWith (rm : RoundingMode) (a b : F64) : F64 × Flags :=
+  Fast.out64 (Fast.fdivU Format.binary64 Env.default rm a.bits b.bits)
+def div (a b : F64) : F64 := (divWith .nearestEven a b).1
+def divEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.fdivU Format.binary64 env env.mode a.bits b.bits)).map Fast.v64
+def nmulWith (rm : RoundingMode) (a b : F64) : F64 × Flags :=
+  let r := mulWith rm a b; (r.1.neg, r.2)
+def nmul (a b : F64) : F64 := (nmulWith .nearestEven a b).1
+def nmulEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.fmulU Format.binary64 env env.mode a.bits b.bits)).map
+    fun u => (Fast.v64 u).neg
+def minWith (a b : F64) : F64 × Flags :=
+  Fast.out64 (Fast.minMaxU Format.binary64 Env.default false a.bits b.bits)
+def min (a b : F64) : F64 := (minWith a b).1
+def minEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.minMaxU Format.binary64 env false a.bits b.bits)).map Fast.v64
+def maxWith (a b : F64) : F64 × Flags :=
+  Fast.out64 (Fast.minMaxU Format.binary64 Env.default true a.bits b.bits)
+def max (a b : F64) : F64 := (maxWith a b).1
+def maxEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.minMaxU Format.binary64 env true a.bits b.bits)).map Fast.v64
+def minnmWith (a b : F64) : F64 × Flags :=
+  Fast.out64 (Fast.minMaxNumU Format.binary64 Env.default false a.bits b.bits)
+def minnm (a b : F64) : F64 := (minnmWith a b).1
+def minnmEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.minMaxNumU Format.binary64 env false a.bits b.bits)).map Fast.v64
+def maxnmWith (a b : F64) : F64 × Flags :=
+  Fast.out64 (Fast.minMaxNumU Format.binary64 Env.default true a.bits b.bits)
+def maxnm (a b : F64) : F64 := (maxnmWith a b).1
+def maxnmEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.minMaxNumU Format.binary64 env true a.bits b.bits)).map Fast.v64
+def sqrtWith (rm : RoundingMode) (a : F64) : F64 × Flags :=
+  Fast.out64 (Fast.fsqrtU Format.binary64 Env.default rm a.bits)
+def sqrt (a : F64) : F64 := (sqrtWith .nearestEven a).1
+def sqrtEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.fsqrtU Format.binary64 env env.mode a.bits)).map Fast.v64
+def maddWith (rm : RoundingMode) (n m a : F64) : F64 × Flags :=
+  Fast.out64 (Fast.fmaddU Format.binary64 Env.default rm n.bits m.bits a.bits)
+def madd (n m a : F64) : F64 := (maddWith .nearestEven n m a).1
+def maddEnv (env : Env) (n m a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.fmaddU Format.binary64 env env.mode n.bits m.bits a.bits)).map Fast.v64
+def msubWith (rm : RoundingMode) (n m a : F64) : F64 × Flags := maddWith rm n.neg m a
+def msub (n m a : F64) : F64 := (msubWith .nearestEven n m a).1
+def msubEnv (env : Env) (n m a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.fmaddU Format.binary64 env env.mode n.neg.bits m.bits a.bits)).map Fast.v64
+def nmaddWith (rm : RoundingMode) (n m a : F64) : F64 × Flags := maddWith rm n.neg m a.neg
+def nmadd (n m a : F64) : F64 := (nmaddWith .nearestEven n m a).1
+def nmaddEnv (env : Env) (n m a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.fmaddU Format.binary64 env env.mode n.neg.bits m.bits a.neg.bits)).map Fast.v64
+def nmsubWith (rm : RoundingMode) (n m a : F64) : F64 × Flags := maddWith rm n m a.neg
+def nmsub (n m a : F64) : F64 := (nmsubWith .nearestEven n m a).1
+def nmsubEnv (env : Env) (n m a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env (EnvOps.flushes (aarch64Policy env) Format.binary64)
+    (Fast.fmaddU Format.binary64 env env.mode n.bits m.bits a.neg.bits)).map Fast.v64
+def cmpWith (a b : F64) : BitVec 4 × Flags :=
+  Fast.fpCompareU Format.binary64 Env.default false a.bits b.bits
+def cmp (a b : F64) : BitVec 4 := (cmpWith a b).1
+def cmpEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome (BitVec 4) :=
+  finish impl env false (Fast.fpCompareU Format.binary64 env false a.bits b.bits)
+def cmpeWith (a b : F64) : BitVec 4 × Flags :=
+  Fast.fpCompareU Format.binary64 Env.default true a.bits b.bits
+def cmpe (a b : F64) : BitVec 4 := (cmpeWith a b).1
+def cmpeEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome (BitVec 4) :=
+  finish impl env false (Fast.fpCompareU Format.binary64 env true a.bits b.bits)
+def eqWith (a b : F64) : Bool × Flags := Fast.eqU Format.binary64 Env.default a.bits b.bits
+def eq (a b : F64) : Bool := (eqWith a b).1
+def eqEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.eqU Format.binary64 env a.bits b.bits)
+def ltWith (a b : F64) : Bool × Flags := Fast.ltU Format.binary64 Env.default a.bits b.bits
+def lt (a b : F64) : Bool := (ltWith a b).1
+def ltEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.ltU Format.binary64 env a.bits b.bits)
+def leWith (a b : F64) : Bool × Flags := Fast.leU Format.binary64 Env.default a.bits b.bits
+def le (a b : F64) : Bool := (leWith a b).1
+def leEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.leU Format.binary64 env a.bits b.bits)
+def unorderedWith (a b : F64) : Bool × Flags :=
+  Fast.unorderedU Format.binary64 Env.default a.bits b.bits
+def unordered (a b : F64) : Bool := (unorderedWith a b).1
+def unorderedEnv (env : Env) (a b : F64) (impl : TrapImpl := {}) : Outcome Bool :=
+  finish impl env false (Fast.unorderedU Format.binary64 env a.bits b.bits)
+def toF16With (rm : RoundingMode) (a : F64) : F16 × Flags :=
+  Fast.out16 (Fast.fcvtU Env.default rm Format.binary64 Format.binary16 a.bits)
+def toF16 (a : F64) : F16 := (toF16With .nearestEven a).1
+def toF16Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F16 :=
+  (finish impl env (EnvOps.flushes (fcvtPolicy env) Format.binary16)
+    (Fast.fcvtU env env.mode Format.binary64 Format.binary16 a.bits)).map Fast.v16
+def toF32With (rm : RoundingMode) (a : F64) : F32 × Flags :=
+  Fast.out32 (Fast.fcvtU Env.default rm Format.binary64 Format.binary32 a.bits)
+def toF32 (a : F64) : F32 := (toF32With .nearestEven a).1
+def toF32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F32 :=
+  (finish impl env (EnvOps.flushes (fcvtPolicy env) Format.binary32)
+    (Fast.fcvtU env env.mode Format.binary64 Format.binary32 a.bits)).map Fast.v32
+def ofInt32With (rm : RoundingMode) (n : Int32) : F64 × Flags :=
+  Fast.out64 (Fast.ofIntU Format.binary64 Env.default rm n.toInt)
+def ofInt32 (n : Int32) : F64 := (ofInt32With .nearestEven n).1
+def ofInt32Env (env : Env) (n : Int32) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env false (Fast.ofIntU Format.binary64 env env.mode n.toInt)).map Fast.v64
+def ofInt64With (rm : RoundingMode) (n : Int64) : F64 × Flags :=
+  Fast.out64 (Fast.ofIntU Format.binary64 Env.default rm n.toInt)
+def ofInt64 (n : Int64) : F64 := (ofInt64With .nearestEven n).1
+def ofInt64Env (env : Env) (n : Int64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env false (Fast.ofIntU Format.binary64 env env.mode n.toInt)).map Fast.v64
+def ofUInt32With (rm : RoundingMode) (n : UInt32) : F64 × Flags :=
+  Fast.out64 (Fast.ofIntU Format.binary64 Env.default rm (n.toNat : Int))
+def ofUInt32 (n : UInt32) : F64 := (ofUInt32With .nearestEven n).1
+def ofUInt32Env (env : Env) (n : UInt32) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env false (Fast.ofIntU Format.binary64 env env.mode (n.toNat : Int))).map Fast.v64
+def ofUInt64With (rm : RoundingMode) (n : UInt64) : F64 × Flags :=
+  Fast.out64 (Fast.ofIntU Format.binary64 Env.default rm (n.toNat : Int))
+def ofUInt64 (n : UInt64) : F64 := (ofUInt64With .nearestEven n).1
+def ofUInt64Env (env : Env) (n : UInt64) (impl : TrapImpl := {}) : Outcome F64 :=
+  (finish impl env false (Fast.ofIntU Format.binary64 env env.mode (n.toNat : Int))).map Fast.v64
+def ofInt128With (rm : RoundingMode) (n : BitVec 128) : F64 × Flags :=
+  Fast.out64 (Fast.ofIntU Format.binary64 Env.default rm n.toInt)
+def ofInt128 (n : BitVec 128) : F64 := (ofInt128With .nearestEven n).1
+def ofInt128Env (env : Env) (n : BitVec 128) (impl : TrapImpl := {}) :
+    Outcome F64 :=
+  (finish impl env false (Fast.ofIntU Format.binary64 env env.mode n.toInt)).map Fast.v64
+def ofUInt128With (rm : RoundingMode) (n : BitVec 128) : F64 × Flags :=
+  Fast.out64 (Fast.ofIntU Format.binary64 Env.default rm (n.toNat : Int))
+def ofUInt128 (n : BitVec 128) : F64 := (ofUInt128With .nearestEven n).1
+def ofUInt128Env (env : Env) (n : BitVec 128) (impl : TrapImpl := {}) :
+    Outcome F64 :=
+  (finish impl env false (Fast.ofIntU Format.binary64 env env.mode (n.toNat : Int))).map Fast.v64
+def cvtzs32With (a : F64) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .towardZero true 32 a.bits
+  (Fast.i32 r.1, r.2)
+def cvtzs32 (a : F64) : Int32 := (cvtzs32With a).1
+def cvtzs32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .towardZero true 32 a.bits)).map Fast.i32
+def cvtzs64With (a : F64) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .towardZero true 64 a.bits
+  (r.1.toInt64, r.2)
+def cvtzs64 (a : F64) : Int64 := (cvtzs64With a).1
+def cvtzs64Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .towardZero true 64 a.bits)).map UInt64.toInt64
+def cvtzu32With (a : F64) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .towardZero false 32 a.bits
+  (r.1.toUInt32, r.2)
+def cvtzu32 (a : F64) : UInt32 := (cvtzu32With a).1
+def cvtzu32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .towardZero false 32 a.bits)).map UInt64.toUInt32
+def cvtzu64With (a : F64) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary64 Env.default .towardZero false 64 a.bits
+def cvtzu64 (a : F64) : UInt64 := (cvtzu64With a).1
+def cvtzu64Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary64 env .towardZero false 64 a.bits)
+def cvtns32With (a : F64) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .nearestEven true 32 a.bits
+  (Fast.i32 r.1, r.2)
+def cvtns32 (a : F64) : Int32 := (cvtns32With a).1
+def cvtns32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .nearestEven true 32 a.bits)).map Fast.i32
+def cvtns64With (a : F64) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .nearestEven true 64 a.bits
+  (r.1.toInt64, r.2)
+def cvtns64 (a : F64) : Int64 := (cvtns64With a).1
+def cvtns64Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .nearestEven true 64 a.bits)).map UInt64.toInt64
+def cvtnu32With (a : F64) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .nearestEven false 32 a.bits
+  (r.1.toUInt32, r.2)
+def cvtnu32 (a : F64) : UInt32 := (cvtnu32With a).1
+def cvtnu32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .nearestEven false 32 a.bits)).map UInt64.toUInt32
+def cvtnu64With (a : F64) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary64 Env.default .nearestEven false 64 a.bits
+def cvtnu64 (a : F64) : UInt64 := (cvtnu64With a).1
+def cvtnu64Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary64 env .nearestEven false 64 a.bits)
+def cvtas32With (a : F64) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .nearestAway true 32 a.bits
+  (Fast.i32 r.1, r.2)
+def cvtas32 (a : F64) : Int32 := (cvtas32With a).1
+def cvtas32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .nearestAway true 32 a.bits)).map Fast.i32
+def cvtas64With (a : F64) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .nearestAway true 64 a.bits
+  (r.1.toInt64, r.2)
+def cvtas64 (a : F64) : Int64 := (cvtas64With a).1
+def cvtas64Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .nearestAway true 64 a.bits)).map UInt64.toInt64
+def cvtau32With (a : F64) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .nearestAway false 32 a.bits
+  (r.1.toUInt32, r.2)
+def cvtau32 (a : F64) : UInt32 := (cvtau32With a).1
+def cvtau32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .nearestAway false 32 a.bits)).map UInt64.toUInt32
+def cvtau64With (a : F64) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary64 Env.default .nearestAway false 64 a.bits
+def cvtau64 (a : F64) : UInt64 := (cvtau64With a).1
+def cvtau64Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary64 env .nearestAway false 64 a.bits)
+def cvtms32With (a : F64) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .down true 32 a.bits
+  (Fast.i32 r.1, r.2)
+def cvtms32 (a : F64) : Int32 := (cvtms32With a).1
+def cvtms32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false (Fast.toFixedU Format.binary64 env .down true 32 a.bits)).map Fast.i32
+def cvtms64With (a : F64) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .down true 64 a.bits
+  (r.1.toInt64, r.2)
+def cvtms64 (a : F64) : Int64 := (cvtms64With a).1
+def cvtms64Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .down true 64 a.bits)).map UInt64.toInt64
+def cvtmu32With (a : F64) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .down false 32 a.bits
+  (r.1.toUInt32, r.2)
+def cvtmu32 (a : F64) : UInt32 := (cvtmu32With a).1
+def cvtmu32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .down false 32 a.bits)).map UInt64.toUInt32
+def cvtmu64With (a : F64) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary64 Env.default .down false 64 a.bits
+def cvtmu64 (a : F64) : UInt64 := (cvtmu64With a).1
+def cvtmu64Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary64 env .down false 64 a.bits)
+def cvtps32With (a : F64) : Int32 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .up true 32 a.bits
+  (Fast.i32 r.1, r.2)
+def cvtps32 (a : F64) : Int32 := (cvtps32With a).1
+def cvtps32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome Int32 :=
+  (finish impl env false (Fast.toFixedU Format.binary64 env .up true 32 a.bits)).map Fast.i32
+def cvtps64With (a : F64) : Int64 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .up true 64 a.bits
+  (r.1.toInt64, r.2)
+def cvtps64 (a : F64) : Int64 := (cvtps64With a).1
+def cvtps64Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome Int64 :=
+  (finish impl env false (Fast.toFixedU Format.binary64 env .up true 64 a.bits)).map UInt64.toInt64
+def cvtpu32With (a : F64) : UInt32 × Flags :=
+  let r := Fast.toFixedU Format.binary64 Env.default .up false 32 a.bits
+  (r.1.toUInt32, r.2)
+def cvtpu32 (a : F64) : UInt32 := (cvtpu32With a).1
+def cvtpu32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome UInt32 :=
+  (finish impl env false
+    (Fast.toFixedU Format.binary64 env .up false 32 a.bits)).map UInt64.toUInt32
+def cvtpu64With (a : F64) : UInt64 × Flags :=
+  Fast.toFixedU Format.binary64 Env.default .up false 64 a.bits
+def cvtpu64 (a : F64) : UInt64 := (cvtpu64With a).1
+def cvtpu64Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome UInt64 :=
+  finish impl env false (Fast.toFixedU Format.binary64 env .up false 64 a.bits)
 
 end F64
 

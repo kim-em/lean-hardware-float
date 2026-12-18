@@ -185,10 +185,10 @@ def convertEval (src dst : Format) (a : Bits src) : Bits dst :=
 @[csimp] theorem convertEval_eq_fast : @convertEval = @Fast.C.LongDouble.convertEval := by
   funext src dst a; exact congrArg Prod.fst (Fast.F128.conv_spec src dst .nearestEven a).symm
 
-theorem toFloat_eq (a : Bits fmt) : toFloat a = convertEval fmt Format.binary32 a := rfl
-theorem toDouble_eq (a : Bits fmt) : toDouble a = convertEval fmt Format.binary64 a := rfl
-theorem ofFloat_eq (a : BitVec 32) : ofFloat a = convertEval Format.binary32 fmt a := rfl
-theorem ofDouble_eq (a : BitVec 64) : ofDouble a = convertEval Format.binary64 fmt a := rfl
+theorem toFloat_eq (a : Bits fmt) : (toFloat a).toBits = convertEval fmt Format.binary32 a := rfl
+theorem toDouble_eq (a : Bits fmt) : (toDouble a).toBits = convertEval fmt Format.binary64 a := rfl
+theorem ofFloat_eq (a : F32) : ofFloat a = convertEval Format.binary32 fmt a.toBits := rfl
+theorem ofDouble_eq (a : F64) : ofDouble a = convertEval Format.binary64 fmt a.toBits := rfl
 
 /-! ## `fminl` and `fmaxl` -/
 
@@ -369,22 +369,22 @@ instance (a : BitVec 64) (r : T) : Decidable (OfDoublePermitted a r) :=
   IEEEFloat.C.decConvertPermitted Format.binary64 fmt a r
 
 /-- **The `long double` operations of the C view give permitted results.** -/
-theorem permitted (a b c : Bits fmt) (x : BitVec 32) (d : BitVec 64) :
+theorem permitted (a b c : Bits fmt) (x : F32) (d : F64) :
     BinPermitted .add a b (add a b) ∧ BinPermitted .sub a b (sub a b) ∧
     BinPermitted .mul a b (mul a b) ∧ BinPermitted .div a b (div a b) ∧
     BinPermitted .fmin a b (fmin a b) ∧ BinPermitted .fmax a b (fmax a b) ∧
     UnPermitted .sqrt a (sqrt a) ∧ FmaPermitted a b c (fma a b c) ∧
     UnPermitted .neg a (neg a) ∧ UnPermitted .fabs a (fabs a) ∧
-    ToFloatPermitted a (toFloat a) ∧ ToDoublePermitted a (toDouble a) ∧
-    OfFloatPermitted x (ofFloat x) ∧ OfDoublePermitted d (ofDouble d) :=
+    ToFloatPermitted a (toFloat a).toBits ∧ ToDoublePermitted a (toDouble a).toBits ∧
+    OfFloatPermitted x.toBits (ofFloat x) ∧ OfDoublePermitted d.toBits (ofDouble d) :=
   ⟨binEval_permitted .add a b, binEval_permitted .sub a b, binEval_permitted .mul a b,
    binEval_permitted .div a b, binEval_permitted .fmin a b, binEval_permitted .fmax a b,
    unEval_permitted .sqrt a, fmaEval_permitted a b c, unEval_permitted .neg a,
    unEval_permitted .fabs a,
    convertEval_permitted Format.binary128_wf Format.binary32_wf (by decide) a,
    convertEval_permitted Format.binary128_wf Format.binary64_wf (by decide) a,
-   convertEval_permitted Format.binary32_wf Format.binary128_wf (by decide) x,
-   convertEval_permitted Format.binary64_wf Format.binary128_wf (by decide) d⟩
+   convertEval_permitted Format.binary32_wf Format.binary128_wf (by decide) x.toBits,
+   convertEval_permitted Format.binary64_wf Format.binary128_wf (by decide) d.toBits⟩
 
 /-- **`copysignl` and the Annex F conversions to integers are permitted**:
 the runtime's saturating results, a NaN by its sign, with invalid, are

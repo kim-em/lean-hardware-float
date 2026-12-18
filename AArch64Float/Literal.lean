@@ -106,60 +106,64 @@ private theorem signedSpec_eq_impl (f : Format) (ty : CType) (s : String) :
 
 namespace F64
 
+open IEEEFloat.F64 (lift)
+
 /-- Parse a `double` constant (no suffix) and round it in mode `rm`. -/
-def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 64 × Flags) :=
-  litSpec fmt .double rm s
+def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (F64 × Flags) :=
+  (litSpec fmt .double rm s).map lift
 
 /-- `ofCLiteralWith?` with bounded work and the Clinger fast path. -/
-def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 64 × Flags) :=
-  litImpl fmt .double rm s
+def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (F64 × Flags) :=
+  (litImpl fmt .double rm s).map lift
 
 @[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
-  funext rm s; exact litSpec_eq_impl fmt .double rm s
+  funext rm s; exact congrArg (Except.map lift) (litSpec_eq_impl fmt .double rm s)
 
 @[inherit_doc ofCLiteralWith?]
-def ofCLiteral? (s : String) : Except ParseError (BitVec 64 × Flags) := ofCLiteralWith? .nearestEven s
+def ofCLiteral? (s : String) : Except ParseError (F64 × Flags) := ofCLiteralWith? .nearestEven s
 
 /-- An optionally signed `double` constant; a `-` negates the rounded result. -/
-def ofSignedLiteral? (s : String) : Except ParseError (BitVec 64 × Flags) :=
-  signedSpec fmt .double s
+def ofSignedLiteral? (s : String) : Except ParseError (F64 × Flags) :=
+  (signedSpec fmt .double s).map lift
 
 /-- `ofSignedLiteral?` with bounded work and the Clinger fast path. -/
-def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 64 × Flags) :=
-  signedImpl fmt .double s
+def ofSignedLiteralImpl? (s : String) : Except ParseError (F64 × Flags) :=
+  (signedImpl fmt .double s).map lift
 
 @[csimp] theorem ofSignedLiteral?_eq_impl : @ofSignedLiteral? = @ofSignedLiteralImpl? := by
-  funext s; exact signedSpec_eq_impl fmt .double s
+  funext s; exact congrArg (Except.map lift) (signedSpec_eq_impl fmt .double s)
 
 end F64
 
 namespace F32
 
+open IEEEFloat.F32 (lift)
+
 /-- Parse a `float` constant (`f`/`F` suffix) and round its exact value
 directly to binary32 in mode `rm`. -/
-def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 32 × Flags) :=
-  litSpec fmt .float rm s
+def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (F32 × Flags) :=
+  (litSpec fmt .float rm s).map lift
 
 /-- `ofCLiteralWith?` with bounded work and the Clinger fast path. -/
-def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (BitVec 32 × Flags) :=
-  litImpl fmt .float rm s
+def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (F32 × Flags) :=
+  (litImpl fmt .float rm s).map lift
 
 @[csimp] theorem ofCLiteralWith?_eq_impl : @ofCLiteralWith? = @ofCLiteralWithImpl? := by
-  funext rm s; exact litSpec_eq_impl fmt .float rm s
+  funext rm s; exact congrArg (Except.map lift) (litSpec_eq_impl fmt .float rm s)
 
 @[inherit_doc ofCLiteralWith?]
-def ofCLiteral? (s : String) : Except ParseError (BitVec 32 × Flags) := ofCLiteralWith? .nearestEven s
+def ofCLiteral? (s : String) : Except ParseError (F32 × Flags) := ofCLiteralWith? .nearestEven s
 
 /-- An optionally signed `float` constant; a `-` negates the rounded result. -/
-def ofSignedLiteral? (s : String) : Except ParseError (BitVec 32 × Flags) :=
-  signedSpec fmt .float s
+def ofSignedLiteral? (s : String) : Except ParseError (F32 × Flags) :=
+  (signedSpec fmt .float s).map lift
 
 /-- `ofSignedLiteral?` with bounded work and the Clinger fast path. -/
-def ofSignedLiteralImpl? (s : String) : Except ParseError (BitVec 32 × Flags) :=
-  signedImpl fmt .float s
+def ofSignedLiteralImpl? (s : String) : Except ParseError (F32 × Flags) :=
+  (signedImpl fmt .float s).map lift
 
 @[csimp] theorem ofSignedLiteral?_eq_impl : @ofSignedLiteral? = @ofSignedLiteralImpl? := by
-  funext s; exact signedSpec_eq_impl fmt .float s
+  funext s; exact congrArg (Except.map lift) (signedSpec_eq_impl fmt .float s)
 
 end F32
 
@@ -187,38 +191,52 @@ private theorem ok_iff_signedLiteral (f : Format) (ty : CType) (s : String) (b :
 
 namespace F64
 
-theorem ofSignedLiteral?_ok_iff (s : String) (b : BitVec 64) :
+open IEEEFloat.F64 (lift)
+
+theorem ofSignedLiteral?_ok_iff (s : String) (b : F64) :
     (∃ fl, ofSignedLiteral? s = .ok (b, fl)) ↔
-      ∃ fl, Bridge.signedLiteral fmt .double s = .ok (b, fl) :=
-  ok_iff_signedLiteral fmt .double s b
+      ∃ fl, Bridge.signedLiteral fmt .double s = .ok (b.toBits, fl) := by
+  have h : ∀ fl, ofSignedLiteral? s = .ok (b, fl) ↔ signedSpec fmt .double s = .ok (b.toBits, fl) := by
+    intro fl
+    unfold ofSignedLiteral?
+    cases signedSpec fmt .double s with
+    | error e => simp [Except.map]
+    | ok r =>
+      obtain ⟨x, y⟩ := r
+      simp only [Except.map, Except.ok.injEq, lift, Prod.mk.injEq]
+      constructor
+      · rintro ⟨rfl, rfl⟩; rfl
+      · rintro ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
+  simp only [h]
+  exact ok_iff_signedLiteral fmt .double s b.toBits
 
 /-- **Shortest decimal, public round trip.** `F64.ofSignedLiteral?` accepts
 the shortest decimal string of every finite binary64 `b` (both zeros
 included) and returns exactly `b`. -/
-theorem ofSignedLiteral?_toShortestDecimal (b : BitVec 64) (hfin : Bits.isFinite (f := fmt) b = true) :
-    ∃ fl, ofSignedLiteral? (toShortestDecimal fmt b) = .ok (b, fl) :=
-  (ofSignedLiteral?_ok_iff _ b).2 ⟨_, Bridge.signedLiteral_toShortestDecimal Format.binary64_wf (f := fmt) b
-    ((Bridge.isFinite_iff (f := fmt) b).1 hfin) false⟩
+theorem ofSignedLiteral?_toShortestDecimal (b : F64) (hfin : b.isFinite = true) :
+    ∃ fl, ofSignedLiteral? (toShortestDecimal fmt b.toBits) = .ok (b, fl) :=
+  (ofSignedLiteral?_ok_iff _ b).2 ⟨_, Bridge.signedLiteral_toShortestDecimal Format.binary64_wf (f := fmt) b.toBits
+    ((Bridge.isFinite_iff (f := fmt) b.toBits).1 hfin) false⟩
 
 /-- **Hex, public round trip.** `F64.ofSignedLiteral?` accepts the hex
 string of every finite binary64 `b` (both zeros included) and returns
 exactly `b`. -/
-theorem ofSignedLiteral?_toHexString (b : BitVec 64) (hfin : Bits.isFinite (f := fmt) b = true) :
-    ∃ fl, ofSignedLiteral? (toHexString fmt b) = .ok (b, fl) :=
-  (ofSignedLiteral?_ok_iff _ b).2 ⟨_, Bridge.signedLiteral_toHexString Format.binary64_wf (f := fmt) b
-    ((Bridge.isFinite_iff (f := fmt) b).1 hfin) false⟩
+theorem ofSignedLiteral?_toHexString (b : F64) (hfin : b.isFinite = true) :
+    ∃ fl, ofSignedLiteral? (toHexString fmt b.toBits) = .ok (b, fl) :=
+  (ofSignedLiteral?_ok_iff _ b).2 ⟨_, Bridge.signedLiteral_toHexString Format.binary64_wf (f := fmt) b.toBits
+    ((Bridge.isFinite_iff (f := fmt) b.toBits).1 hfin) false⟩
 
 /-- **Minimality, public parser.**  Every optionally signed decimal string
 `s` that `F64.ofSignedLiteral?` reads as the finite `b` has at least as many
 significant digits (`Literal.Bridge.sigDigits`) as `b`'s shortest decimal
 string. -/
-theorem sigDigits_toShortestDecimal_le (b : BitVec 64) (hfin : Bits.isFinite (f := fmt) b = true)
+theorem sigDigits_toShortestDecimal_le (b : F64) (hfin : b.isFinite = true)
     {s : String} {fl : Flags} (hs : ofSignedLiteral? s = .ok (b, fl))
     (hd : (Bridge.decimalLiteral? s).isSome) :
-    Bridge.sigDigits (toShortestDecimal fmt b) ≤ Bridge.sigDigits s :=
+    Bridge.sigDigits (toShortestDecimal fmt b.toBits) ≤ Bridge.sigDigits s :=
   have ⟨_, hs'⟩ := (ofSignedLiteral?_ok_iff s b).1 ⟨fl, hs⟩
-  Bridge.sigDigits_toShortestDecimal_le Format.binary64_wf (f := fmt) b
-    ((Bridge.isFinite_iff (f := fmt) b).1 hfin) _ hs' hd
+  Bridge.sigDigits_toShortestDecimal_le Format.binary64_wf (f := fmt) b.toBits
+    ((Bridge.isFinite_iff (f := fmt) b.toBits).1 hfin) _ hs' hd
 
 /-- **Closeness, public parser, with the tie rule.**  Among optionally
 signed decimal strings `s` that `F64.ofSignedLiteral?` reads as the finite
@@ -227,77 +245,91 @@ decimal string has the exact magnitude closest to `|b|`; an equally close
 `s` of a different value is only possible when the output is an even
 multiple of `10^(decExp |b| - k + 1)`, `k` its number of significant
 digits. -/
-theorem toShortestDecimal_closest (b : BitVec 64) (hfin : Bits.isFinite (f := fmt) b = true)
+theorem toShortestDecimal_closest (b : F64) (hfin : b.isFinite = true)
     {s : String} {fl : Flags} (hs : ofSignedLiteral? s = .ok (b, fl))
     (hd : (Bridge.decimalLiteral? s).isSome)
-    (hk : Bridge.sigDigits s ≤ Bridge.sigDigits (toShortestDecimal fmt b)) :
-    absDiff (Bridge.decimalMagnitude (toShortestDecimal fmt b)) (magnitude (f := fmt) b) ≤
-      absDiff (Bridge.decimalMagnitude s) (magnitude (f := fmt) b) ∧
-    (absDiff (Bridge.decimalMagnitude s) (magnitude (f := fmt) b) =
-        absDiff (Bridge.decimalMagnitude (toShortestDecimal fmt b)) (magnitude (f := fmt) b) →
-      Bridge.decimalMagnitude s ≠ Bridge.decimalMagnitude (toShortestDecimal fmt b) →
-      ∃ c : Nat, c % 2 = 0 ∧ Bridge.decimalMagnitude (toShortestDecimal fmt b) =
-        (c : Rat) * 10 ^ (decExp (magnitude (f := fmt) b) -
-          Bridge.sigDigits (toShortestDecimal fmt b) + 1)) :=
+    (hk : Bridge.sigDigits s ≤ Bridge.sigDigits (toShortestDecimal fmt b.toBits)) :
+    absDiff (Bridge.decimalMagnitude (toShortestDecimal fmt b.toBits)) (magnitude (f := fmt) b.toBits) ≤
+      absDiff (Bridge.decimalMagnitude s) (magnitude (f := fmt) b.toBits) ∧
+    (absDiff (Bridge.decimalMagnitude s) (magnitude (f := fmt) b.toBits) =
+        absDiff (Bridge.decimalMagnitude (toShortestDecimal fmt b.toBits)) (magnitude (f := fmt) b.toBits) →
+      Bridge.decimalMagnitude s ≠ Bridge.decimalMagnitude (toShortestDecimal fmt b.toBits) →
+      ∃ c : Nat, c % 2 = 0 ∧ Bridge.decimalMagnitude (toShortestDecimal fmt b.toBits) =
+        (c : Rat) * 10 ^ (decExp (magnitude (f := fmt) b.toBits) -
+          Bridge.sigDigits (toShortestDecimal fmt b.toBits) + 1)) :=
   have ⟨_, hs'⟩ := (ofSignedLiteral?_ok_iff s b).1 ⟨fl, hs⟩
-  Bridge.toShortestDecimal_closest Format.binary64_wf (f := fmt) b
-    ((Bridge.isFinite_iff (f := fmt) b).1 hfin) _ hs' hd hk
+  Bridge.toShortestDecimal_closest Format.binary64_wf (f := fmt) b.toBits
+    ((Bridge.isFinite_iff (f := fmt) b.toBits).1 hfin) _ hs' hd hk
 
 end F64
 
 namespace F32
 
-theorem ofSignedLiteral?_ok_iff (s : String) (b : BitVec 32) :
+open IEEEFloat.F32 (lift)
+
+theorem ofSignedLiteral?_ok_iff (s : String) (b : F32) :
     (∃ fl, ofSignedLiteral? s = .ok (b, fl)) ↔
-      ∃ fl, Bridge.signedLiteral fmt .float s = .ok (b, fl) :=
-  ok_iff_signedLiteral fmt .float s b
+      ∃ fl, Bridge.signedLiteral fmt .float s = .ok (b.toBits, fl) := by
+  have h : ∀ fl, ofSignedLiteral? s = .ok (b, fl) ↔ signedSpec fmt .float s = .ok (b.toBits, fl) := by
+    intro fl
+    unfold ofSignedLiteral?
+    cases signedSpec fmt .float s with
+    | error e => simp [Except.map]
+    | ok r =>
+      obtain ⟨x, y⟩ := r
+      simp only [Except.map, Except.ok.injEq, lift, Prod.mk.injEq]
+      constructor
+      · rintro ⟨rfl, rfl⟩; rfl
+      · rintro ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
+  simp only [h]
+  exact ok_iff_signedLiteral fmt .float s b.toBits
 
 /-- **Shortest decimal, public round trip.** `F32.ofSignedLiteral?` accepts
 the `f`-suffixed shortest decimal string of every finite binary32 `b` (both
 zeros included) and returns exactly `b`. -/
-theorem ofSignedLiteral?_toShortestDecimal (b : BitVec 32) (hfin : Bits.isFinite (f := fmt) b = true) :
-    ∃ fl, ofSignedLiteral? (toShortestDecimal fmt b (suffix := true)) = .ok (b, fl) :=
-  (ofSignedLiteral?_ok_iff _ b).2 ⟨_, Bridge.signedLiteral_toShortestDecimal Format.binary32_wf (f := fmt) b
-    ((Bridge.isFinite_iff (f := fmt) b).1 hfin) true⟩
+theorem ofSignedLiteral?_toShortestDecimal (b : F32) (hfin : b.isFinite = true) :
+    ∃ fl, ofSignedLiteral? (toShortestDecimal fmt b.toBits (suffix := true)) = .ok (b, fl) :=
+  (ofSignedLiteral?_ok_iff _ b).2 ⟨_, Bridge.signedLiteral_toShortestDecimal Format.binary32_wf (f := fmt) b.toBits
+    ((Bridge.isFinite_iff (f := fmt) b.toBits).1 hfin) true⟩
 
 /-- **Hex, public round trip.** `F32.ofSignedLiteral?` accepts the
 `f`-suffixed hex string of every finite binary32 `b` (both zeros included)
 and returns exactly `b`. -/
-theorem ofSignedLiteral?_toHexString (b : BitVec 32) (hfin : Bits.isFinite (f := fmt) b = true) :
-    ∃ fl, ofSignedLiteral? (toHexString fmt b (suffix := true)) = .ok (b, fl) :=
-  (ofSignedLiteral?_ok_iff _ b).2 ⟨_, Bridge.signedLiteral_toHexString Format.binary32_wf (f := fmt) b
-    ((Bridge.isFinite_iff (f := fmt) b).1 hfin) true⟩
+theorem ofSignedLiteral?_toHexString (b : F32) (hfin : b.isFinite = true) :
+    ∃ fl, ofSignedLiteral? (toHexString fmt b.toBits (suffix := true)) = .ok (b, fl) :=
+  (ofSignedLiteral?_ok_iff _ b).2 ⟨_, Bridge.signedLiteral_toHexString Format.binary32_wf (f := fmt) b.toBits
+    ((Bridge.isFinite_iff (f := fmt) b.toBits).1 hfin) true⟩
 
 /-- **Minimality, public parser.**  Every optionally signed decimal string
 `s` that `F32.ofSignedLiteral?` reads as the finite `b` has at least as many
 significant digits (`Literal.Bridge.sigDigits`) as `b`'s shortest decimal
 string. -/
-theorem sigDigits_toShortestDecimal_le (b : BitVec 32) (hfin : Bits.isFinite (f := fmt) b = true)
+theorem sigDigits_toShortestDecimal_le (b : F32) (hfin : b.isFinite = true)
     {s : String} {fl : Flags} (hs : ofSignedLiteral? s = .ok (b, fl))
     (hd : (Bridge.decimalLiteral? s).isSome) :
-    Bridge.sigDigits (toShortestDecimal fmt b (suffix := true)) ≤ Bridge.sigDigits s :=
+    Bridge.sigDigits (toShortestDecimal fmt b.toBits (suffix := true)) ≤ Bridge.sigDigits s :=
   have ⟨_, hs'⟩ := (ofSignedLiteral?_ok_iff s b).1 ⟨fl, hs⟩
-  Bridge.sigDigits_toShortestDecimal_le Format.binary32_wf (f := fmt) b
-    ((Bridge.isFinite_iff (f := fmt) b).1 hfin) _ hs' hd
+  Bridge.sigDigits_toShortestDecimal_le Format.binary32_wf (f := fmt) b.toBits
+    ((Bridge.isFinite_iff (f := fmt) b.toBits).1 hfin) _ hs' hd
 
 /-- **Closeness, public parser, with the tie rule.**  As
 `F64.toShortestDecimal_closest`, for `F32.ofSignedLiteral?` and the
 `f`-suffixed shortest decimal string. -/
-theorem toShortestDecimal_closest (b : BitVec 32) (hfin : Bits.isFinite (f := fmt) b = true)
+theorem toShortestDecimal_closest (b : F32) (hfin : b.isFinite = true)
     {s : String} {fl : Flags} (hs : ofSignedLiteral? s = .ok (b, fl))
     (hd : (Bridge.decimalLiteral? s).isSome)
-    (hk : Bridge.sigDigits s ≤ Bridge.sigDigits (toShortestDecimal fmt b (suffix := true))) :
-    absDiff (Bridge.decimalMagnitude (toShortestDecimal fmt b (suffix := true))) (magnitude (f := fmt) b) ≤
-      absDiff (Bridge.decimalMagnitude s) (magnitude (f := fmt) b) ∧
-    (absDiff (Bridge.decimalMagnitude s) (magnitude (f := fmt) b) =
-        absDiff (Bridge.decimalMagnitude (toShortestDecimal fmt b (suffix := true))) (magnitude (f := fmt) b) →
-      Bridge.decimalMagnitude s ≠ Bridge.decimalMagnitude (toShortestDecimal fmt b (suffix := true)) →
-      ∃ c : Nat, c % 2 = 0 ∧ Bridge.decimalMagnitude (toShortestDecimal fmt b (suffix := true)) =
-        (c : Rat) * 10 ^ (decExp (magnitude (f := fmt) b) -
-          Bridge.sigDigits (toShortestDecimal fmt b (suffix := true)) + 1)) :=
+    (hk : Bridge.sigDigits s ≤ Bridge.sigDigits (toShortestDecimal fmt b.toBits (suffix := true))) :
+    absDiff (Bridge.decimalMagnitude (toShortestDecimal fmt b.toBits (suffix := true))) (magnitude (f := fmt) b.toBits) ≤
+      absDiff (Bridge.decimalMagnitude s) (magnitude (f := fmt) b.toBits) ∧
+    (absDiff (Bridge.decimalMagnitude s) (magnitude (f := fmt) b.toBits) =
+        absDiff (Bridge.decimalMagnitude (toShortestDecimal fmt b.toBits (suffix := true))) (magnitude (f := fmt) b.toBits) →
+      Bridge.decimalMagnitude s ≠ Bridge.decimalMagnitude (toShortestDecimal fmt b.toBits (suffix := true)) →
+      ∃ c : Nat, c % 2 = 0 ∧ Bridge.decimalMagnitude (toShortestDecimal fmt b.toBits (suffix := true)) =
+        (c : Rat) * 10 ^ (decExp (magnitude (f := fmt) b.toBits) -
+          Bridge.sigDigits (toShortestDecimal fmt b.toBits (suffix := true)) + 1)) :=
   have ⟨_, hs'⟩ := (ofSignedLiteral?_ok_iff s b).1 ⟨fl, hs⟩
-  Bridge.toShortestDecimal_closest Format.binary32_wf (f := fmt) b
-    ((Bridge.isFinite_iff (f := fmt) b).1 hfin) _ hs' hd hk
+  Bridge.toShortestDecimal_closest Format.binary32_wf (f := fmt) b.toBits
+    ((Bridge.isFinite_iff (f := fmt) b.toBits).1 hfin) _ hs' hd hk
 
 end F32
 

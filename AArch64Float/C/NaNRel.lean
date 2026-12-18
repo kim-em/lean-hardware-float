@@ -242,29 +242,36 @@ theorem compare (signaling : Bool) (ha : NaNRel a a') (hb : NaNRel b b') :
 
 /-- `fcmp` (the NZCV result) does not observe NaN payloads or signs. -/
 theorem fcmp (ha : NaNRel a a') (hb : NaNRel b b') : (Spec.fcmp f env a b).1 = (Spec.fcmp f env a' b').1 := by
-  unfold Spec.fcmp Spec.compare; dsimp only; rw [compare env hfi false ha hb]
+  unfold Spec.fcmp Spec.fpCompare; dsimp only; rw [compare env hfi false ha hb]
 
 /-- `fcmpe`, NZCV and flags (invalid for any NaN). -/
 theorem fcmpe (ha : NaNRel a a') (hb : NaNRel b b') : Spec.fcmpe f env a b = Spec.fcmpe f env a' b' := by
-  unfold Spec.fcmpe Spec.compare IEEEFloat.Spec.compare Policy.unpack2
+  unfold Spec.fcmpe Spec.fpCompare IEEEFloat.Spec.compare Policy.unpack2
   rw [hfi]; dsimp only
   rw [ha.cmp hb]; unfold IEEEFloat.Spec.cmpFlags
   rw [ha.isNaN_eq, hb.isNaN_eq]; rfl
 
-theorem eq (ha : NaNRel a a') (hb : NaNRel b b') : (Spec.eq f env a b).1 = (Spec.eq f env a' b').1 := by
-  unfold Spec.eq IEEEFloat.Spec.eq; dsimp only; rw [compare env hfi false ha hb]
+theorem eq (ha : NaNRel a a') (hb : NaNRel b b') :
+    (IEEEFloat.Spec.eq (aarch64Policy env) f a b).1 =
+      (IEEEFloat.Spec.eq (aarch64Policy env) f a' b').1 := by
+  unfold IEEEFloat.Spec.eq; dsimp only; rw [compare env hfi false ha hb]
 theorem unordered (ha : NaNRel a a') (hb : NaNRel b b') :
-    (Spec.unordered f env a b).1 = (Spec.unordered f env a' b').1 := by
-  unfold Spec.unordered IEEEFloat.Spec.unordered; dsimp only; rw [compare env hfi false ha hb]
+    (IEEEFloat.Spec.unordered (aarch64Policy env) f a b).1 =
+      (IEEEFloat.Spec.unordered (aarch64Policy env) f a' b').1 := by
+  unfold IEEEFloat.Spec.unordered; dsimp only; rw [compare env hfi false ha hb]
 /-- `<` (result and flags: invalid for any NaN). -/
-theorem lt (ha : NaNRel a a') (hb : NaNRel b b') : Spec.lt f env a b = Spec.lt f env a' b' := by
-  unfold Spec.lt IEEEFloat.Spec.lt IEEEFloat.Spec.compare Policy.unpack2
+theorem lt (ha : NaNRel a a') (hb : NaNRel b b') :
+    IEEEFloat.Spec.lt (aarch64Policy env) f a b =
+      IEEEFloat.Spec.lt (aarch64Policy env) f a' b' := by
+  unfold IEEEFloat.Spec.lt IEEEFloat.Spec.compare Policy.unpack2
   rw [hfi]; dsimp only
   rw [ha.cmp hb]; unfold IEEEFloat.Spec.cmpFlags
   rw [ha.isNaN_eq, hb.isNaN_eq]; rfl
 /-- `<=` (result and flags). -/
-theorem le (ha : NaNRel a a') (hb : NaNRel b b') : Spec.le f env a b = Spec.le f env a' b' := by
-  unfold Spec.le IEEEFloat.Spec.le IEEEFloat.Spec.compare Policy.unpack2
+theorem le (ha : NaNRel a a') (hb : NaNRel b b') :
+    IEEEFloat.Spec.le (aarch64Policy env) f a b =
+      IEEEFloat.Spec.le (aarch64Policy env) f a' b' := by
+  unfold IEEEFloat.Spec.le IEEEFloat.Spec.compare Policy.unpack2
   rw [hfi]; dsimp only
   rw [ha.cmp hb]; unfold IEEEFloat.Spec.cmpFlags
   rw [ha.isNaN_eq, hb.isNaN_eq]; rfl

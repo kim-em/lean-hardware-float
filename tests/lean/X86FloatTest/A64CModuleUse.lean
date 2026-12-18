@@ -25,51 +25,58 @@ namespace X86FloatTest.A64CModuleUse
 
 /-! ## Definitions unfold -/
 
-example (a b : BitVec 64) : C.Double.add a b = F64.add a b := rfl
-example (a b : BitVec 64) : C.Double.fmin a b = (Spec.fminnm Format.binary64 Env.default a b).1 := rfl
-example (a b : BitVec 32) : C.Single.fmax a b = F32.maxnm a b := rfl
-example (a : BitVec 64) : C.Double.toInt32AnnexF a = Spec.fcvtzs Format.binary64 Env.default 32 a := by
+example (a b : F64) : C.Double.add a b = F64.add a b := rfl
+example (a b : F64) :
+    (C.Double.fmin a b).toBits = (Spec.fminnm Format.binary64 Env.default a.toBits b.toBits).1 := rfl
+example (a b : F32) : C.Single.fmax a b = F32.maxnm a b := rfl
+example (a : F64) : (C.Double.toInt32AnnexF a).1.toBitVec =
+    (Spec.fcvtzs Format.binary64 Env.default 32 a.toBits).1 := by
   unfold C.Double.toInt32AnnexF F64.cvtzs32With; rfl
-example (a b : BitVec 64) : C.binEval Env.default Format.binary64 .add a b = C.Double.add a b :=
+example (a b : F64) :
+    C.binEval Env.default Format.binary64 .add a.toBits b.toBits = (C.Double.add a b).toBits :=
   C.Double.eval_add a b
 
 /-! ## Kernel evaluation -/
 
-example : C.Double.add 0x3FF0000000000000#64 0x3FF0000000000000#64 = 0x4000000000000000#64 := by
+example : C.Double.add (.ofBits 0x3FF0000000000000#64) (.ofBits 0x3FF0000000000000#64) =
+    .ofBits 0x4000000000000000#64 := by
   decide +kernel
-example : C.Single.fmin 0x7FC00000#32 0xBF800000#32 = 0xBF800000#32 := by decide +kernel
+example : C.Single.fmin (.ofBits 0x7FC00000#32) (.ofBits 0xBF800000#32) = .ofBits 0xBF800000#32 := by
+  decide +kernel
 
 /-! ## Compiled evaluation at elaboration time -/
 
-#guard C.Double.add 0x3FF0000000000000#64 0x3FF0000000000000#64 == 0x4000000000000000#64
-#guard C.Double.fmin 0x3FF0000000000000#64 0x7FF8000000000000#64 == 0x3FF0000000000000#64
-#guard C.Double.fmax 0x8000000000000000#64 0#64 == 0#64
-#guard C.Double.div 0#64 0#64 == 0x7FF8000000000000#64
-#guard C.Double.toInt32AnnexF 0x7FF8000000000000#64 == (0#32, { invalid := true })
-#guard C.Double.toUInt64AnnexF 0xBFF0000000000000#64 == (0#64, { invalid := true })
-#guard C.Single.ofUInt32 0xFFFFFFFF#32 == 0x4F800000#32
-#guard C.Double.lt 0x3FF0000000000000#64 0x4000000000000000#64
-#guard !C.Double.eq 0x7FF8000000000000#64 0x7FF8000000000000#64
-#guard C.Double.fpclassify 1#64 == .subnormal
-#guard decide (C.Double.BinPermitted .fmin 0x3FF0000000000000#64 0x7FF8000000000000#64
-  (C.Double.fmin 0x3FF0000000000000#64 0x7FF8000000000000#64))
-#guard !decide (C.Double.BinPermitted .fmin 0x3FF0000000000000#64 0x7FF8000000000000#64
-  0x7FF8000000000000#64)
+#guard C.Double.add (.ofBits 0x3FF0000000000000#64) (.ofBits 0x3FF0000000000000#64) ==
+  .ofBits 0x4000000000000000#64
+#guard C.Double.fmin (.ofBits 0x3FF0000000000000#64) (.ofBits 0x7FF8000000000000#64) ==
+  .ofBits 0x3FF0000000000000#64
+#guard C.Double.fmax (.ofBits 0x8000000000000000#64) (.ofBits 0#64) == .ofBits 0#64
+#guard C.Double.div (.ofBits 0#64) (.ofBits 0#64) == .ofBits 0x7FF8000000000000#64
+#guard C.Double.toInt32AnnexF (.ofBits 0x7FF8000000000000#64) == (0, { invalid := true })
+#guard C.Double.toUInt64AnnexF (.ofBits 0xBFF0000000000000#64) == (0, { invalid := true })
+#guard C.Single.ofUInt32 0xFFFFFFFF == .ofBits 0x4F800000#32
+#guard C.Double.lt (.ofBits 0x3FF0000000000000#64) (.ofBits 0x4000000000000000#64)
+#guard !C.Double.eq (.ofBits 0x7FF8000000000000#64) (.ofBits 0x7FF8000000000000#64)
+#guard C.Double.fpclassify (.ofBits 1#64) == .subnormal
+#guard decide (C.Double.BinPermitted .fmin (.ofBits 0x3FF0000000000000#64) (.ofBits 0x7FF8000000000000#64)
+  (C.Double.fmin (.ofBits 0x3FF0000000000000#64) (.ofBits 0x7FF8000000000000#64)))
+#guard !decide (C.Double.BinPermitted .fmin (.ofBits 0x3FF0000000000000#64) (.ofBits 0x7FF8000000000000#64)
+  (.ofBits 0x7FF8000000000000#64))
 
 /-! ## The theorems apply -/
 
 example (a b : C.Double.T) : C.Double.BinPermitted .fmin a b (C.Double.fmin a b) :=
   (C.Double.a64_permitted a b a).2.2.2.2.1
 example (a : C.Single.T) :
-    IEEEFloat.C.ToIntPermitted (f := Format.binary32) false 64 a (C.Single.toUInt64AnnexF a).1
-      (C.Single.toUInt64AnnexF a).2 :=
+    IEEEFloat.C.ToIntPermitted (f := Format.binary32) false 64 a.toBits
+      (C.Single.toUInt64AnnexF a).1.toBitVec (C.Single.toUInt64AnnexF a).2 :=
   (C.Single.annexF_permitted a a).2.2.2.2
-example (n : BitVec 64) :
-    C.Double.ofUInt64 n =
+example (n : UInt64) :
+    C.Double.ofUInt64 n = F64.ofBits
       (IEEEFloat.Spec.ofInt IEEEFloat.C.refPolicy Format.binary64 .nearestEven (n.toNat : Int)).1 :=
   Consumer.Double.ofUInt64_eq n
 example {a : C.Double.T} {u : UInt64} (h : C.Double.toUInt64? a = some u) :
-    (C.Double.toUInt64AnnexF a).1 = u.toBitVec :=
+    (C.Double.toUInt64AnnexF a).1 = u :=
   (Consumer.Double.toUInt64AnnexF_of_toUInt64? h).1
 
 /-! ## Premises per operation -/

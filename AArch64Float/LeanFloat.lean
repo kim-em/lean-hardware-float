@@ -22,7 +22,7 @@ no default NaN), core's model-defined arithmetic on `Float` and `Float32` is
 the A64 scalar arithmetic of this library up to NaN canonicalisation
 (`IEEEFloat.Core.canon`):
 
-`(a + b).toBits.toBitVec = canon (AArch64Float.F64.add a.toBits.toBitVec b.toBits.toBitVec)`
+`(a + b).toBits.toBitVec = canon (AArch64Float.F64.add ⟨a.toBits⟩ ⟨b.toBits⟩).toBits`
 
 and the same for `-`, `*`, `/`, `Float.sqrt` and `Float.fma` (`madd`).  On
 raw encodings, `isNaN_add` and `add_eq_float` give the bit-level form.
@@ -66,152 +66,152 @@ theorem aarch64Policy_coreCompatible (f : Format) [hf : f.IsWF] :
 namespace F64
 
 theorem float_add (a b : Float) :
-    (a + b).toBits.toBitVec = Core.canon (f := fmt) (add a.toBits.toBitVec b.toBits.toBitVec) :=
+    (a + b).toBits.toBitVec = Core.canon (f := fmt) (add ⟨a.toBits⟩ ⟨b.toBits⟩).toBits :=
   Core.float64_add (aarch64Policy_coreCompatible _) a b
 
-theorem isNaN_add (a b : BitVec 64) :
-    Bits.isNaN (f := fmt) (add a b) = Bits.isNaN (f := fmt) ((Float.ofBits (.ofBitVec a)) + (Float.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.isNaN64_add (aarch64Policy_coreCompatible _) a b
+theorem isNaN_add (a b : F64) :
+    (add a b).isNaN = Bits.isNaN (f := fmt) ((Float.ofBits a.bits) + (Float.ofBits b.bits)).toBits.toBitVec :=
+  Core.isNaN64_add (aarch64Policy_coreCompatible _) a.toBits b.toBits
 
-theorem add_eq_float (a b : BitVec 64) (h : Bits.isNaN (f := fmt) ((Float.ofBits (.ofBitVec a)) + (Float.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    add a b = ((Float.ofBits (.ofBitVec a)) + (Float.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.eq64_add (aarch64Policy_coreCompatible _) a b h
+theorem add_eq_float (a b : F64) (h : Bits.isNaN (f := fmt) ((Float.ofBits a.bits) + (Float.ofBits b.bits)).toBits.toBitVec = false) :
+    add a b = ⟨((Float.ofBits a.bits) + (Float.ofBits b.bits)).toBits⟩ :=
+  F64.ext (Core.eq64_add (aarch64Policy_coreCompatible _) a.toBits b.toBits h)
 
 theorem float_sub (a b : Float) :
-    (a - b).toBits.toBitVec = Core.canon (f := fmt) (sub a.toBits.toBitVec b.toBits.toBitVec) :=
+    (a - b).toBits.toBitVec = Core.canon (f := fmt) (sub ⟨a.toBits⟩ ⟨b.toBits⟩).toBits :=
   Core.float64_sub (aarch64Policy_coreCompatible _) a b
 
-theorem isNaN_sub (a b : BitVec 64) :
-    Bits.isNaN (f := fmt) (sub a b) = Bits.isNaN (f := fmt) ((Float.ofBits (.ofBitVec a)) - (Float.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.isNaN64_sub (aarch64Policy_coreCompatible _) a b
+theorem isNaN_sub (a b : F64) :
+    (sub a b).isNaN = Bits.isNaN (f := fmt) ((Float.ofBits a.bits) - (Float.ofBits b.bits)).toBits.toBitVec :=
+  Core.isNaN64_sub (aarch64Policy_coreCompatible _) a.toBits b.toBits
 
-theorem sub_eq_float (a b : BitVec 64) (h : Bits.isNaN (f := fmt) ((Float.ofBits (.ofBitVec a)) - (Float.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    sub a b = ((Float.ofBits (.ofBitVec a)) - (Float.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.eq64_sub (aarch64Policy_coreCompatible _) a b h
+theorem sub_eq_float (a b : F64) (h : Bits.isNaN (f := fmt) ((Float.ofBits a.bits) - (Float.ofBits b.bits)).toBits.toBitVec = false) :
+    sub a b = ⟨((Float.ofBits a.bits) - (Float.ofBits b.bits)).toBits⟩ :=
+  F64.ext (Core.eq64_sub (aarch64Policy_coreCompatible _) a.toBits b.toBits h)
 
 theorem float_mul (a b : Float) :
-    (a * b).toBits.toBitVec = Core.canon (f := fmt) (mul a.toBits.toBitVec b.toBits.toBitVec) :=
+    (a * b).toBits.toBitVec = Core.canon (f := fmt) (mul ⟨a.toBits⟩ ⟨b.toBits⟩).toBits :=
   Core.float64_mul (aarch64Policy_coreCompatible _) a b
 
-theorem isNaN_mul (a b : BitVec 64) :
-    Bits.isNaN (f := fmt) (mul a b) = Bits.isNaN (f := fmt) ((Float.ofBits (.ofBitVec a)) * (Float.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.isNaN64_mul (aarch64Policy_coreCompatible _) a b
+theorem isNaN_mul (a b : F64) :
+    (mul a b).isNaN = Bits.isNaN (f := fmt) ((Float.ofBits a.bits) * (Float.ofBits b.bits)).toBits.toBitVec :=
+  Core.isNaN64_mul (aarch64Policy_coreCompatible _) a.toBits b.toBits
 
-theorem mul_eq_float (a b : BitVec 64) (h : Bits.isNaN (f := fmt) ((Float.ofBits (.ofBitVec a)) * (Float.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    mul a b = ((Float.ofBits (.ofBitVec a)) * (Float.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.eq64_mul (aarch64Policy_coreCompatible _) a b h
+theorem mul_eq_float (a b : F64) (h : Bits.isNaN (f := fmt) ((Float.ofBits a.bits) * (Float.ofBits b.bits)).toBits.toBitVec = false) :
+    mul a b = ⟨((Float.ofBits a.bits) * (Float.ofBits b.bits)).toBits⟩ :=
+  F64.ext (Core.eq64_mul (aarch64Policy_coreCompatible _) a.toBits b.toBits h)
 
 theorem float_div (a b : Float) :
-    (a / b).toBits.toBitVec = Core.canon (f := fmt) (div a.toBits.toBitVec b.toBits.toBitVec) :=
+    (a / b).toBits.toBitVec = Core.canon (f := fmt) (div ⟨a.toBits⟩ ⟨b.toBits⟩).toBits :=
   Core.float64_div (aarch64Policy_coreCompatible _) a b
 
-theorem isNaN_div (a b : BitVec 64) :
-    Bits.isNaN (f := fmt) (div a b) = Bits.isNaN (f := fmt) ((Float.ofBits (.ofBitVec a)) / (Float.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.isNaN64_div (aarch64Policy_coreCompatible _) a b
+theorem isNaN_div (a b : F64) :
+    (div a b).isNaN = Bits.isNaN (f := fmt) ((Float.ofBits a.bits) / (Float.ofBits b.bits)).toBits.toBitVec :=
+  Core.isNaN64_div (aarch64Policy_coreCompatible _) a.toBits b.toBits
 
-theorem div_eq_float (a b : BitVec 64) (h : Bits.isNaN (f := fmt) ((Float.ofBits (.ofBitVec a)) / (Float.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    div a b = ((Float.ofBits (.ofBitVec a)) / (Float.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.eq64_div (aarch64Policy_coreCompatible _) a b h
+theorem div_eq_float (a b : F64) (h : Bits.isNaN (f := fmt) ((Float.ofBits a.bits) / (Float.ofBits b.bits)).toBits.toBitVec = false) :
+    div a b = ⟨((Float.ofBits a.bits) / (Float.ofBits b.bits)).toBits⟩ :=
+  F64.ext (Core.eq64_div (aarch64Policy_coreCompatible _) a.toBits b.toBits h)
 
 theorem float_sqrt (a : Float) :
-    (Float.sqrt a).toBits.toBitVec = Core.canon (f := fmt) (sqrt a.toBits.toBitVec) :=
+    (Float.sqrt a).toBits.toBitVec = Core.canon (f := fmt) (sqrt ⟨a.toBits⟩).toBits :=
   Core.float64_sqrt (aarch64Policy_coreCompatible _) a
 
-theorem isNaN_sqrt (a : BitVec 64) :
-    Bits.isNaN (f := fmt) (sqrt a) = Bits.isNaN (f := fmt) (Float.sqrt (Float.ofBits (.ofBitVec a))).toBits.toBitVec :=
-  Core.isNaN64_sqrt (aarch64Policy_coreCompatible _) a
+theorem isNaN_sqrt (a : F64) :
+    (sqrt a).isNaN = Bits.isNaN (f := fmt) (Float.sqrt (Float.ofBits a.bits)).toBits.toBitVec :=
+  Core.isNaN64_sqrt (aarch64Policy_coreCompatible _) a.toBits
 
-theorem sqrt_eq_float (a : BitVec 64) (h : Bits.isNaN (f := fmt) (Float.sqrt (Float.ofBits (.ofBitVec a))).toBits.toBitVec = false) :
-    sqrt a = (Float.sqrt (Float.ofBits (.ofBitVec a))).toBits.toBitVec :=
-  Core.eq64_sqrt (aarch64Policy_coreCompatible _) a h
+theorem sqrt_eq_float (a : F64) (h : Bits.isNaN (f := fmt) (Float.sqrt (Float.ofBits a.bits)).toBits.toBitVec = false) :
+    sqrt a = ⟨(Float.sqrt (Float.ofBits a.bits)).toBits⟩ :=
+  F64.ext (Core.eq64_sqrt (aarch64Policy_coreCompatible _) a.toBits h)
 
 theorem float_madd (a b c : Float) :
-    (Float.fma a b c).toBits.toBitVec = Core.canon (f := fmt) (madd a.toBits.toBitVec b.toBits.toBitVec c.toBits.toBitVec) :=
+    (Float.fma a b c).toBits.toBitVec = Core.canon (f := fmt) (madd ⟨a.toBits⟩ ⟨b.toBits⟩ ⟨c.toBits⟩).toBits :=
   Core.float64_fma (aarch64Policy_coreCompatible _) a b c
 
-theorem isNaN_madd (a b c : BitVec 64) :
-    Bits.isNaN (f := fmt) (madd a b c) = Bits.isNaN (f := fmt) (Float.fma (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b)) (Float.ofBits (.ofBitVec c))).toBits.toBitVec :=
-  Core.isNaN64_fma (aarch64Policy_coreCompatible _) a b c
+theorem isNaN_madd (a b c : F64) :
+    (madd a b c).isNaN = Bits.isNaN (f := fmt) (Float.fma (Float.ofBits a.bits) (Float.ofBits b.bits) (Float.ofBits c.bits)).toBits.toBitVec :=
+  Core.isNaN64_fma (aarch64Policy_coreCompatible _) a.toBits b.toBits c.toBits
 
-theorem madd_eq_float (a b c : BitVec 64) (h : Bits.isNaN (f := fmt) (Float.fma (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b)) (Float.ofBits (.ofBitVec c))).toBits.toBitVec = false) :
-    madd a b c = (Float.fma (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b)) (Float.ofBits (.ofBitVec c))).toBits.toBitVec :=
-  Core.eq64_fma (aarch64Policy_coreCompatible _) a b c h
+theorem madd_eq_float (a b c : F64) (h : Bits.isNaN (f := fmt) (Float.fma (Float.ofBits a.bits) (Float.ofBits b.bits) (Float.ofBits c.bits)).toBits.toBitVec = false) :
+    madd a b c = ⟨(Float.fma (Float.ofBits a.bits) (Float.ofBits b.bits) (Float.ofBits c.bits)).toBits⟩ :=
+  F64.ext (Core.eq64_fma (aarch64Policy_coreCompatible _) a.toBits b.toBits c.toBits h)
 
 end F64
 
 namespace F32
 
 theorem float_add (a b : Float32) :
-    (a + b).toBits.toBitVec = Core.canon (f := fmt) (add a.toBits.toBitVec b.toBits.toBitVec) :=
+    (a + b).toBits.toBitVec = Core.canon (f := fmt) (add ⟨a.toBits⟩ ⟨b.toBits⟩).toBits :=
   Core.float32_add (aarch64Policy_coreCompatible _) a b
 
-theorem isNaN_add (a b : BitVec 32) :
-    Bits.isNaN (f := fmt) (add a b) = Bits.isNaN (f := fmt) ((Float32.ofBits (.ofBitVec a)) + (Float32.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.isNaN32_add (aarch64Policy_coreCompatible _) a b
+theorem isNaN_add (a b : F32) :
+    (add a b).isNaN = Bits.isNaN (f := fmt) ((Float32.ofBits a.bits) + (Float32.ofBits b.bits)).toBits.toBitVec :=
+  Core.isNaN32_add (aarch64Policy_coreCompatible _) a.toBits b.toBits
 
-theorem add_eq_float (a b : BitVec 32) (h : Bits.isNaN (f := fmt) ((Float32.ofBits (.ofBitVec a)) + (Float32.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    add a b = ((Float32.ofBits (.ofBitVec a)) + (Float32.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.eq32_add (aarch64Policy_coreCompatible _) a b h
+theorem add_eq_float (a b : F32) (h : Bits.isNaN (f := fmt) ((Float32.ofBits a.bits) + (Float32.ofBits b.bits)).toBits.toBitVec = false) :
+    add a b = ⟨((Float32.ofBits a.bits) + (Float32.ofBits b.bits)).toBits⟩ :=
+  F32.ext (Core.eq32_add (aarch64Policy_coreCompatible _) a.toBits b.toBits h)
 
 theorem float_sub (a b : Float32) :
-    (a - b).toBits.toBitVec = Core.canon (f := fmt) (sub a.toBits.toBitVec b.toBits.toBitVec) :=
+    (a - b).toBits.toBitVec = Core.canon (f := fmt) (sub ⟨a.toBits⟩ ⟨b.toBits⟩).toBits :=
   Core.float32_sub (aarch64Policy_coreCompatible _) a b
 
-theorem isNaN_sub (a b : BitVec 32) :
-    Bits.isNaN (f := fmt) (sub a b) = Bits.isNaN (f := fmt) ((Float32.ofBits (.ofBitVec a)) - (Float32.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.isNaN32_sub (aarch64Policy_coreCompatible _) a b
+theorem isNaN_sub (a b : F32) :
+    (sub a b).isNaN = Bits.isNaN (f := fmt) ((Float32.ofBits a.bits) - (Float32.ofBits b.bits)).toBits.toBitVec :=
+  Core.isNaN32_sub (aarch64Policy_coreCompatible _) a.toBits b.toBits
 
-theorem sub_eq_float (a b : BitVec 32) (h : Bits.isNaN (f := fmt) ((Float32.ofBits (.ofBitVec a)) - (Float32.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    sub a b = ((Float32.ofBits (.ofBitVec a)) - (Float32.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.eq32_sub (aarch64Policy_coreCompatible _) a b h
+theorem sub_eq_float (a b : F32) (h : Bits.isNaN (f := fmt) ((Float32.ofBits a.bits) - (Float32.ofBits b.bits)).toBits.toBitVec = false) :
+    sub a b = ⟨((Float32.ofBits a.bits) - (Float32.ofBits b.bits)).toBits⟩ :=
+  F32.ext (Core.eq32_sub (aarch64Policy_coreCompatible _) a.toBits b.toBits h)
 
 theorem float_mul (a b : Float32) :
-    (a * b).toBits.toBitVec = Core.canon (f := fmt) (mul a.toBits.toBitVec b.toBits.toBitVec) :=
+    (a * b).toBits.toBitVec = Core.canon (f := fmt) (mul ⟨a.toBits⟩ ⟨b.toBits⟩).toBits :=
   Core.float32_mul (aarch64Policy_coreCompatible _) a b
 
-theorem isNaN_mul (a b : BitVec 32) :
-    Bits.isNaN (f := fmt) (mul a b) = Bits.isNaN (f := fmt) ((Float32.ofBits (.ofBitVec a)) * (Float32.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.isNaN32_mul (aarch64Policy_coreCompatible _) a b
+theorem isNaN_mul (a b : F32) :
+    (mul a b).isNaN = Bits.isNaN (f := fmt) ((Float32.ofBits a.bits) * (Float32.ofBits b.bits)).toBits.toBitVec :=
+  Core.isNaN32_mul (aarch64Policy_coreCompatible _) a.toBits b.toBits
 
-theorem mul_eq_float (a b : BitVec 32) (h : Bits.isNaN (f := fmt) ((Float32.ofBits (.ofBitVec a)) * (Float32.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    mul a b = ((Float32.ofBits (.ofBitVec a)) * (Float32.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.eq32_mul (aarch64Policy_coreCompatible _) a b h
+theorem mul_eq_float (a b : F32) (h : Bits.isNaN (f := fmt) ((Float32.ofBits a.bits) * (Float32.ofBits b.bits)).toBits.toBitVec = false) :
+    mul a b = ⟨((Float32.ofBits a.bits) * (Float32.ofBits b.bits)).toBits⟩ :=
+  F32.ext (Core.eq32_mul (aarch64Policy_coreCompatible _) a.toBits b.toBits h)
 
 theorem float_div (a b : Float32) :
-    (a / b).toBits.toBitVec = Core.canon (f := fmt) (div a.toBits.toBitVec b.toBits.toBitVec) :=
+    (a / b).toBits.toBitVec = Core.canon (f := fmt) (div ⟨a.toBits⟩ ⟨b.toBits⟩).toBits :=
   Core.float32_div (aarch64Policy_coreCompatible _) a b
 
-theorem isNaN_div (a b : BitVec 32) :
-    Bits.isNaN (f := fmt) (div a b) = Bits.isNaN (f := fmt) ((Float32.ofBits (.ofBitVec a)) / (Float32.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.isNaN32_div (aarch64Policy_coreCompatible _) a b
+theorem isNaN_div (a b : F32) :
+    (div a b).isNaN = Bits.isNaN (f := fmt) ((Float32.ofBits a.bits) / (Float32.ofBits b.bits)).toBits.toBitVec :=
+  Core.isNaN32_div (aarch64Policy_coreCompatible _) a.toBits b.toBits
 
-theorem div_eq_float (a b : BitVec 32) (h : Bits.isNaN (f := fmt) ((Float32.ofBits (.ofBitVec a)) / (Float32.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    div a b = ((Float32.ofBits (.ofBitVec a)) / (Float32.ofBits (.ofBitVec b))).toBits.toBitVec :=
-  Core.eq32_div (aarch64Policy_coreCompatible _) a b h
+theorem div_eq_float (a b : F32) (h : Bits.isNaN (f := fmt) ((Float32.ofBits a.bits) / (Float32.ofBits b.bits)).toBits.toBitVec = false) :
+    div a b = ⟨((Float32.ofBits a.bits) / (Float32.ofBits b.bits)).toBits⟩ :=
+  F32.ext (Core.eq32_div (aarch64Policy_coreCompatible _) a.toBits b.toBits h)
 
 theorem float_sqrt (a : Float32) :
-    (Float32.sqrt a).toBits.toBitVec = Core.canon (f := fmt) (sqrt a.toBits.toBitVec) :=
+    (Float32.sqrt a).toBits.toBitVec = Core.canon (f := fmt) (sqrt ⟨a.toBits⟩).toBits :=
   Core.float32_sqrt (aarch64Policy_coreCompatible _) a
 
-theorem isNaN_sqrt (a : BitVec 32) :
-    Bits.isNaN (f := fmt) (sqrt a) = Bits.isNaN (f := fmt) (Float32.sqrt (Float32.ofBits (.ofBitVec a))).toBits.toBitVec :=
-  Core.isNaN32_sqrt (aarch64Policy_coreCompatible _) a
+theorem isNaN_sqrt (a : F32) :
+    (sqrt a).isNaN = Bits.isNaN (f := fmt) (Float32.sqrt (Float32.ofBits a.bits)).toBits.toBitVec :=
+  Core.isNaN32_sqrt (aarch64Policy_coreCompatible _) a.toBits
 
-theorem sqrt_eq_float (a : BitVec 32) (h : Bits.isNaN (f := fmt) (Float32.sqrt (Float32.ofBits (.ofBitVec a))).toBits.toBitVec = false) :
-    sqrt a = (Float32.sqrt (Float32.ofBits (.ofBitVec a))).toBits.toBitVec :=
-  Core.eq32_sqrt (aarch64Policy_coreCompatible _) a h
+theorem sqrt_eq_float (a : F32) (h : Bits.isNaN (f := fmt) (Float32.sqrt (Float32.ofBits a.bits)).toBits.toBitVec = false) :
+    sqrt a = ⟨(Float32.sqrt (Float32.ofBits a.bits)).toBits⟩ :=
+  F32.ext (Core.eq32_sqrt (aarch64Policy_coreCompatible _) a.toBits h)
 
 theorem float_madd (a b c : Float32) :
-    (Float32.fma a b c).toBits.toBitVec = Core.canon (f := fmt) (madd a.toBits.toBitVec b.toBits.toBitVec c.toBits.toBitVec) :=
+    (Float32.fma a b c).toBits.toBitVec = Core.canon (f := fmt) (madd ⟨a.toBits⟩ ⟨b.toBits⟩ ⟨c.toBits⟩).toBits :=
   Core.float32_fma (aarch64Policy_coreCompatible _) a b c
 
-theorem isNaN_madd (a b c : BitVec 32) :
-    Bits.isNaN (f := fmt) (madd a b c) = Bits.isNaN (f := fmt) (Float32.fma (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b)) (Float32.ofBits (.ofBitVec c))).toBits.toBitVec :=
-  Core.isNaN32_fma (aarch64Policy_coreCompatible _) a b c
+theorem isNaN_madd (a b c : F32) :
+    (madd a b c).isNaN = Bits.isNaN (f := fmt) (Float32.fma (Float32.ofBits a.bits) (Float32.ofBits b.bits) (Float32.ofBits c.bits)).toBits.toBitVec :=
+  Core.isNaN32_fma (aarch64Policy_coreCompatible _) a.toBits b.toBits c.toBits
 
-theorem madd_eq_float (a b c : BitVec 32) (h : Bits.isNaN (f := fmt) (Float32.fma (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b)) (Float32.ofBits (.ofBitVec c))).toBits.toBitVec = false) :
-    madd a b c = (Float32.fma (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b)) (Float32.ofBits (.ofBitVec c))).toBits.toBitVec :=
-  Core.eq32_fma (aarch64Policy_coreCompatible _) a b c h
+theorem madd_eq_float (a b c : F32) (h : Bits.isNaN (f := fmt) (Float32.fma (Float32.ofBits a.bits) (Float32.ofBits b.bits) (Float32.ofBits c.bits)).toBits.toBitVec = false) :
+    madd a b c = ⟨(Float32.fma (Float32.ofBits a.bits) (Float32.ofBits b.bits) (Float32.ofBits c.bits)).toBits⟩ :=
+  F32.ext (Core.eq32_fma (aarch64Policy_coreCompatible _) a.toBits b.toBits c.toBits h)
 
 end F32
 
@@ -332,161 +332,165 @@ namespace F64
 
 /-! ### Comparisons and sign operations -/
 
-theorem float_lt (a b : Float) : a.lt b = lt a.toBits.toBitVec b.toBits.toBitVec :=
+theorem float_lt (a b : Float) : a.lt b = lt ⟨a.toBits⟩ ⟨b.toBits⟩ :=
   Core.float64_lt (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem lt_eq_float (a b : BitVec 64) : lt a b = (Float.ofBits (.ofBitVec a)).lt (Float.ofBits (.ofBitVec b)) :=
-  Core.ofBits64_lt (aarch64Policy_coreCompatible _).flushInput a b
+theorem lt_eq_float (a b : F64) : lt a b = (Float.ofBits a.bits).lt (Float.ofBits b.bits) :=
+  Core.ofBits64_lt (aarch64Policy_coreCompatible _).flushInput a.toBits b.toBits
 
-theorem float_le (a b : Float) : a.le b = le a.toBits.toBitVec b.toBits.toBitVec :=
+theorem float_le (a b : Float) : a.le b = le ⟨a.toBits⟩ ⟨b.toBits⟩ :=
   Core.float64_le (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem le_eq_float (a b : BitVec 64) : le a b = (Float.ofBits (.ofBitVec a)).le (Float.ofBits (.ofBitVec b)) :=
-  Core.ofBits64_le (aarch64Policy_coreCompatible _).flushInput a b
+theorem le_eq_float (a b : F64) : le a b = (Float.ofBits a.bits).le (Float.ofBits b.bits) :=
+  Core.ofBits64_le (aarch64Policy_coreCompatible _).flushInput a.toBits b.toBits
 
-theorem float_beq (a b : Float) : a.beq b = eq a.toBits.toBitVec b.toBits.toBitVec :=
+theorem float_beq (a b : Float) : a.beq b = eq ⟨a.toBits⟩ ⟨b.toBits⟩ :=
   Core.float64_beq (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem eq_eq_float (a b : BitVec 64) : eq a b = (Float.ofBits (.ofBitVec a)).beq (Float.ofBits (.ofBitVec b)) :=
-  Core.ofBits64_beq (aarch64Policy_coreCompatible _).flushInput a b
+theorem eq_eq_float (a b : F64) : eq a b = (Float.ofBits a.bits).beq (Float.ofBits b.bits) :=
+  Core.ofBits64_beq (aarch64Policy_coreCompatible _).flushInput a.toBits b.toBits
 
-theorem float_neg (a : Float) : (-a).toBits.toBitVec = Core.canon (f := fmt) (neg a.toBits.toBitVec) :=
+theorem float_neg (a : Float) : (-a).toBits.toBitVec = Core.canon (f := fmt) (F64.mk a.toBits).neg.toBits :=
   Core.float64_neg a
 
-theorem isNaN_neg (a : BitVec 64) :
-    Bits.isNaN (f := fmt) (neg a) = Bits.isNaN (f := fmt) (-(Float.ofBits (.ofBitVec a))).toBits.toBitVec := Core.isNaN64_neg a
+theorem isNaN_neg (a : F64) :
+    a.neg.isNaN = Bits.isNaN (f := fmt) (-(Float.ofBits a.bits)).toBits.toBitVec := Core.isNaN64_neg a.toBits
 
-theorem neg_eq_float (a : BitVec 64) (h : Bits.isNaN (f := fmt) (-(Float.ofBits (.ofBitVec a))).toBits.toBitVec = false) :
-    neg a = (-(Float.ofBits (.ofBitVec a))).toBits.toBitVec := Core.eq64_neg a h
+theorem neg_eq_float (a : F64) (h : Bits.isNaN (f := fmt) (-(Float.ofBits a.bits)).toBits.toBitVec = false) :
+    a.neg = ⟨(-(Float.ofBits a.bits)).toBits⟩ :=
+  F64.ext (Core.eq64_neg a.toBits h)
 
-theorem float_abs (a : Float) : (Float.abs a).toBits.toBitVec = Core.canon (f := fmt) (abs a.toBits.toBitVec) :=
+theorem float_abs (a : Float) : (Float.abs a).toBits.toBitVec = Core.canon (f := fmt) (F64.mk a.toBits).abs.toBits :=
   Core.float64_abs a
 
-theorem isNaN_abs (a : BitVec 64) :
-    Bits.isNaN (f := fmt) (abs a) = Bits.isNaN (f := fmt) (Float.abs (Float.ofBits (.ofBitVec a))).toBits.toBitVec := Core.isNaN64_abs a
+theorem isNaN_abs (a : F64) :
+    a.abs.isNaN = Bits.isNaN (f := fmt) (Float.abs (Float.ofBits a.bits)).toBits.toBitVec := Core.isNaN64_abs a.toBits
 
-theorem abs_eq_float (a : BitVec 64) (h : Bits.isNaN (f := fmt) (Float.abs (Float.ofBits (.ofBitVec a))).toBits.toBitVec = false) :
-    abs a = (Float.abs (Float.ofBits (.ofBitVec a))).toBits.toBitVec := Core.eq64_abs a h
+theorem abs_eq_float (a : F64) (h : Bits.isNaN (f := fmt) (Float.abs (Float.ofBits a.bits)).toBits.toBitVec = false) :
+    a.abs = ⟨(Float.abs (Float.ofBits a.bits)).toBits⟩ :=
+  F64.ext (Core.eq64_abs a.toBits h)
 
 /-! ### `minimum`/`maximum` are `fmin`/`fmax`; the `…Number` forms are `fminnm`/`fmaxnm` without signalling NaNs -/
 
 theorem float_minimum (a b : Float) :
-    (Float.minimum a b).toBits.toBitVec = Core.canon (f := fmt) (min a.toBits.toBitVec b.toBits.toBitVec) := by
+    (Float.minimum a b).toBits.toBitVec = Core.canon (f := fmt) (min ⟨a.toBits⟩ ⟨b.toBits⟩).toBits := by
   rw [Core.float64_minimum (aarch64Policy_coreCompatible _)]
   exact congrArg Core.canon (fminmax_fst false _ _).symm
 
-theorem isNaN_min (a b : BitVec 64) :
-    Bits.isNaN (f := fmt) (min a b) = Bits.isNaN (f := fmt) (Float.minimum (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  rw [show min a b = (IEEEFloat.Spec.minimum (aarch64Policy Env.default) fmt a b).1 from fminmax_fst (f := fmt) false a b]
-  exact Core.isNaN64_minimum (aarch64Policy_coreCompatible _) a b
+theorem isNaN_min (a b : F64) :
+    (min a b).isNaN = Bits.isNaN (f := fmt) (Float.minimum (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits.toBitVec := by
+  exact (congrArg (Bits.isNaN (f := fmt)) (fminmax_fst (f := fmt) false a.toBits b.toBits)).trans
+    (Core.isNaN64_minimum (aarch64Policy_coreCompatible _) a.toBits b.toBits)
 
-theorem min_eq_float (a b : BitVec 64)
-    (h : Bits.isNaN (f := fmt) (Float.minimum (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    min a b = (Float.minimum (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  rw [show min a b = (IEEEFloat.Spec.minimum (aarch64Policy Env.default) fmt a b).1 from fminmax_fst (f := fmt) false a b]
-  exact Core.eq64_minimum (aarch64Policy_coreCompatible _) a b h
+theorem min_eq_float (a b : F64)
+    (h : Bits.isNaN (f := fmt) (Float.minimum (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits.toBitVec = false) :
+    min a b = ⟨(Float.minimum (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits⟩ := by
+  exact F64.ext ((fminmax_fst (f := fmt) false a.toBits b.toBits).trans
+    (Core.eq64_minimum (aarch64Policy_coreCompatible _) a.toBits b.toBits h))
 
 theorem float_maximum (a b : Float) :
-    (Float.maximum a b).toBits.toBitVec = Core.canon (f := fmt) (max a.toBits.toBitVec b.toBits.toBitVec) := by
+    (Float.maximum a b).toBits.toBitVec = Core.canon (f := fmt) (max ⟨a.toBits⟩ ⟨b.toBits⟩).toBits := by
   rw [Core.float64_maximum (aarch64Policy_coreCompatible _)]
   exact congrArg Core.canon (fminmax_fst true _ _).symm
 
-theorem isNaN_max (a b : BitVec 64) :
-    Bits.isNaN (f := fmt) (max a b) = Bits.isNaN (f := fmt) (Float.maximum (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  rw [show max a b = (IEEEFloat.Spec.maximum (aarch64Policy Env.default) fmt a b).1 from fminmax_fst (f := fmt) true a b]
-  exact Core.isNaN64_maximum (aarch64Policy_coreCompatible _) a b
+theorem isNaN_max (a b : F64) :
+    (max a b).isNaN = Bits.isNaN (f := fmt) (Float.maximum (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits.toBitVec := by
+  exact (congrArg (Bits.isNaN (f := fmt)) (fminmax_fst (f := fmt) true a.toBits b.toBits)).trans
+    (Core.isNaN64_maximum (aarch64Policy_coreCompatible _) a.toBits b.toBits)
 
-theorem max_eq_float (a b : BitVec 64)
-    (h : Bits.isNaN (f := fmt) (Float.maximum (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    max a b = (Float.maximum (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  rw [show max a b = (IEEEFloat.Spec.maximum (aarch64Policy Env.default) fmt a b).1 from fminmax_fst (f := fmt) true a b]
-  exact Core.eq64_maximum (aarch64Policy_coreCompatible _) a b h
+theorem max_eq_float (a b : F64)
+    (h : Bits.isNaN (f := fmt) (Float.maximum (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits.toBitVec = false) :
+    max a b = ⟨(Float.maximum (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits⟩ := by
+  exact F64.ext ((fminmax_fst (f := fmt) true a.toBits b.toBits).trans
+    (Core.eq64_maximum (aarch64Policy_coreCompatible _) a.toBits b.toBits h))
 
 theorem float_minimumNumber (a b : Float) :
-    (Float.minimumNumber a b).toBits.toBitVec = Core.canon (f := fmt) (minnm a.toBits.toBitVec b.toBits.toBitVec) := by
+    (Float.minimumNumber a b).toBits.toBitVec = Core.canon (f := fmt) (minnm ⟨a.toBits⟩ ⟨b.toBits⟩).toBits := by
   rw [Core.float64_minimumNumber (aarch64Policy_coreCompatible _)]
   exact (fminmaxnm_canon false (Core.float64_isSNaN a) (Core.float64_isSNaN b)).symm
 
-theorem isNaN_minnm {a b : BitVec 64} (ha : Bits.isSNaN (f := fmt) a = false)
-    (hb : Bits.isSNaN (f := fmt) b = false) :
-    Bits.isNaN (f := fmt) (minnm a b) = Bits.isNaN (f := fmt) (Float.minimumNumber (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec := by
+theorem isNaN_minnm {a b : F64} (ha : a.isSNaN = false)
+    (hb : b.isSNaN = false) :
+    (minnm a b).isNaN = Bits.isNaN (f := fmt) (Float.minimumNumber (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits.toBitVec := by
   have h1 := congrArg (Bits.isNaN (f := fmt)) (fminmaxnm_canon (f := fmt) false ha hb)
   rw [Core.isNaN_canon, Core.isNaN_canon] at h1
-  exact h1.trans (Core.isNaN64_minimumNumber (aarch64Policy_coreCompatible _) a b)
+  exact h1.trans (Core.isNaN64_minimumNumber (aarch64Policy_coreCompatible _) a.toBits b.toBits)
 
-theorem minnm_eq_float {a b : BitVec 64} (ha : Bits.isSNaN (f := fmt) a = false)
-    (hb : Bits.isSNaN (f := fmt) b = false)
-    (h : Bits.isNaN (f := fmt) (Float.minimumNumber (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    minnm a b = (Float.minimumNumber (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  have e := Core.eq64_minimumNumber (aarch64Policy_coreCompatible _) a b h
-  have hs : (IEEEFloat.Spec.minimumNumber (aarch64Policy Env.default) fmt a b).1.isNaN = false := by rw [e]; exact h
-  have hm : Bits.isNaN (f := fmt) (minnm a b) = false := by rw [isNaN_minnm ha hb]; exact h
-  rw [← e, ← Core.canon_of_not_isNaN hm, ← Core.canon_of_not_isNaN hs]
-  exact fminmaxnm_canon (f := fmt) false ha hb
+theorem minnm_eq_float {a b : F64} (ha : a.isSNaN = false)
+    (hb : b.isSNaN = false)
+    (h : Bits.isNaN (f := fmt) (Float.minimumNumber (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits.toBitVec = false) :
+    minnm a b = ⟨(Float.minimumNumber (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits⟩ := by
+  have e := Core.eq64_minimumNumber (aarch64Policy_coreCompatible _) a.toBits b.toBits h
+  have hs : (IEEEFloat.Spec.minimumNumber (aarch64Policy Env.default) fmt a.toBits b.toBits).1.isNaN = false := by
+    rw [e]; exact h
+  have hm : Bits.isNaN (f := fmt) (minnm a b).toBits = false := (isNaN_minnm ha hb).trans h
+  exact F64.ext ((Core.canon_of_not_isNaN hm).symm.trans
+    ((fminmaxnm_canon (f := fmt) false ha hb).trans ((Core.canon_of_not_isNaN hs).trans e)))
 
 theorem float_maximumNumber (a b : Float) :
-    (Float.maximumNumber a b).toBits.toBitVec = Core.canon (f := fmt) (maxnm a.toBits.toBitVec b.toBits.toBitVec) := by
+    (Float.maximumNumber a b).toBits.toBitVec = Core.canon (f := fmt) (maxnm ⟨a.toBits⟩ ⟨b.toBits⟩).toBits := by
   rw [Core.float64_maximumNumber (aarch64Policy_coreCompatible _)]
   exact (fminmaxnm_canon true (Core.float64_isSNaN a) (Core.float64_isSNaN b)).symm
 
-theorem isNaN_maxnm {a b : BitVec 64} (ha : Bits.isSNaN (f := fmt) a = false)
-    (hb : Bits.isSNaN (f := fmt) b = false) :
-    Bits.isNaN (f := fmt) (maxnm a b) = Bits.isNaN (f := fmt) (Float.maximumNumber (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec := by
+theorem isNaN_maxnm {a b : F64} (ha : a.isSNaN = false)
+    (hb : b.isSNaN = false) :
+    (maxnm a b).isNaN = Bits.isNaN (f := fmt) (Float.maximumNumber (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits.toBitVec := by
   have h1 := congrArg (Bits.isNaN (f := fmt)) (fminmaxnm_canon (f := fmt) true ha hb)
   rw [Core.isNaN_canon, Core.isNaN_canon] at h1
-  exact h1.trans (Core.isNaN64_maximumNumber (aarch64Policy_coreCompatible _) a b)
+  exact h1.trans (Core.isNaN64_maximumNumber (aarch64Policy_coreCompatible _) a.toBits b.toBits)
 
-theorem maxnm_eq_float {a b : BitVec 64} (ha : Bits.isSNaN (f := fmt) a = false)
-    (hb : Bits.isSNaN (f := fmt) b = false)
-    (h : Bits.isNaN (f := fmt) (Float.maximumNumber (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    maxnm a b = (Float.maximumNumber (Float.ofBits (.ofBitVec a)) (Float.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  have e := Core.eq64_maximumNumber (aarch64Policy_coreCompatible _) a b h
-  have hs : (IEEEFloat.Spec.maximumNumber (aarch64Policy Env.default) fmt a b).1.isNaN = false := by rw [e]; exact h
-  have hm : Bits.isNaN (f := fmt) (maxnm a b) = false := by rw [isNaN_maxnm ha hb]; exact h
-  rw [← e, ← Core.canon_of_not_isNaN hm, ← Core.canon_of_not_isNaN hs]
-  exact fminmaxnm_canon (f := fmt) true ha hb
+theorem maxnm_eq_float {a b : F64} (ha : a.isSNaN = false)
+    (hb : b.isSNaN = false)
+    (h : Bits.isNaN (f := fmt) (Float.maximumNumber (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits.toBitVec = false) :
+    maxnm a b = ⟨(Float.maximumNumber (Float.ofBits a.bits) (Float.ofBits b.bits)).toBits⟩ := by
+  have e := Core.eq64_maximumNumber (aarch64Policy_coreCompatible _) a.toBits b.toBits h
+  have hs : (IEEEFloat.Spec.maximumNumber (aarch64Policy Env.default) fmt a.toBits b.toBits).1.isNaN = false := by
+    rw [e]; exact h
+  have hm : Bits.isNaN (f := fmt) (maxnm a b).toBits = false := (isNaN_maxnm ha hb).trans h
+  exact F64.ext ((Core.canon_of_not_isNaN hm).symm.trans
+    ((fminmaxnm_canon (f := fmt) true ha hb).trans ((Core.canon_of_not_isNaN hs).trans e)))
 
 /-! ### Integer conversions -/
 
-theorem float_toUInt32 (a : Float) : a.toUInt32.toBitVec = cvtzu32 a.toBits.toBitVec :=
-  Core.float64_toUInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem float_toUInt32 (a : Float) : a.toUInt32 = cvtzu32 ⟨a.toBits⟩ :=
+  UInt32.toBitVec_inj.1 <| Core.float64_toUInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem cvtzu32_eq_float (a : BitVec 64) : cvtzu32 a = (Float.ofBits (.ofBitVec a)).toUInt32.toBitVec :=
-  Core.ofBits64_toUInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem cvtzu32_eq_float (a : F64) : cvtzu32 a = (Float.ofBits a.bits).toUInt32 :=
+  UInt32.toBitVec_inj.1 <| Core.ofBits64_toUInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a.toBits
 
-theorem uint32_toFloat (n : UInt32) : n.toFloat.toBits.toBitVec = ofUInt32 n.toBitVec :=
-  Core.ofUInt32_toFloat (aarch64Policy_coreCompatible _).flushOutput n
+theorem uint32_toFloat (n : UInt32) : F64.mk n.toFloat.toBits = ofUInt32 n :=
+  F64.ext (Core.ofUInt32_toFloat (aarch64Policy_coreCompatible _).flushOutput n)
 
 /-- The model's `toInt32` is `cvtzs32` (the signed conversions of `Float` itself are in
 `AArch64Float.LeanFloatSInt`). -/
-theorem model_toInt32 (a : Float) : a.toModel.toInt32.toBitVec = cvtzs32 a.toBits.toBitVec :=
-  Core.model64_toInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem model_toInt32 (a : Float) : a.toModel.toInt32 = cvtzs32 ⟨a.toBits⟩ :=
+  Int32.toBitVec_inj.1 <| Core.model64_toInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem cvtzs32_eq_model (a : BitVec 64) : cvtzs32 a = (Float.ofBits (.ofBitVec a)).toModel.toInt32.toBitVec :=
-  Core.modelOfBits64_toInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem cvtzs32_eq_model (a : F64) : cvtzs32 a = (Float.ofBits a.bits).toModel.toInt32 :=
+  Int32.toBitVec_inj.1 <| Core.modelOfBits64_toInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a.toBits
 
-theorem model_ofInt32 (n : Int32) : (Float.Model.ofInt32 n).toBits.toBitVec = ofInt32 n.toBitVec :=
-  Core.model64_ofInt32 (aarch64Policy_coreCompatible _).flushOutput n
+theorem model_ofInt32 (n : Int32) : F64.mk (Float.Model.ofInt32 n).toBits = ofInt32 n :=
+  F64.ext (Core.model64_ofInt32 (aarch64Policy_coreCompatible _).flushOutput n)
 
-theorem float_toUInt64 (a : Float) : a.toUInt64.toBitVec = cvtzu64 a.toBits.toBitVec :=
-  Core.float64_toUInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem float_toUInt64 (a : Float) : a.toUInt64 = cvtzu64 ⟨a.toBits⟩ :=
+  UInt64.toBitVec_inj.1 <| Core.float64_toUInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem cvtzu64_eq_float (a : BitVec 64) : cvtzu64 a = (Float.ofBits (.ofBitVec a)).toUInt64.toBitVec :=
-  Core.ofBits64_toUInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem cvtzu64_eq_float (a : F64) : cvtzu64 a = (Float.ofBits a.bits).toUInt64 :=
+  UInt64.toBitVec_inj.1 <| Core.ofBits64_toUInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a.toBits
 
-theorem uint64_toFloat (n : UInt64) : n.toFloat.toBits.toBitVec = ofUInt64 n.toBitVec :=
-  Core.ofUInt64_toFloat (aarch64Policy_coreCompatible _).flushOutput n
+theorem uint64_toFloat (n : UInt64) : F64.mk n.toFloat.toBits = ofUInt64 n :=
+  F64.ext (Core.ofUInt64_toFloat (aarch64Policy_coreCompatible _).flushOutput n)
 
 /-- The model's `toInt64` is `cvtzs64` (the signed conversions of `Float` itself are in
 `AArch64Float.LeanFloatSInt`). -/
-theorem model_toInt64 (a : Float) : a.toModel.toInt64.toBitVec = cvtzs64 a.toBits.toBitVec :=
-  Core.model64_toInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem model_toInt64 (a : Float) : a.toModel.toInt64 = cvtzs64 ⟨a.toBits⟩ :=
+  Int64.toBitVec_inj.1 <| Core.model64_toInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem cvtzs64_eq_model (a : BitVec 64) : cvtzs64 a = (Float.ofBits (.ofBitVec a)).toModel.toInt64.toBitVec :=
-  Core.modelOfBits64_toInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem cvtzs64_eq_model (a : F64) : cvtzs64 a = (Float.ofBits a.bits).toModel.toInt64 :=
+  Int64.toBitVec_inj.1 <| Core.modelOfBits64_toInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a.toBits
 
-theorem model_ofInt64 (n : Int64) : (Float.Model.ofInt64 n).toBits.toBitVec = ofInt64 n.toBitVec :=
-  Core.model64_ofInt64 (aarch64Policy_coreCompatible _).flushOutput n
+theorem model_ofInt64 (n : Int64) : F64.mk (Float.Model.ofInt64 n).toBits = ofInt64 n :=
+  F64.ext (Core.model64_ofInt64 (aarch64Policy_coreCompatible _).flushOutput n)
 
 end F64
 
@@ -494,161 +498,165 @@ namespace F32
 
 /-! ### Comparisons and sign operations -/
 
-theorem float_lt (a b : Float32) : a.lt b = lt a.toBits.toBitVec b.toBits.toBitVec :=
+theorem float_lt (a b : Float32) : a.lt b = lt ⟨a.toBits⟩ ⟨b.toBits⟩ :=
   Core.float32_lt (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem lt_eq_float (a b : BitVec 32) : lt a b = (Float32.ofBits (.ofBitVec a)).lt (Float32.ofBits (.ofBitVec b)) :=
-  Core.ofBits32_lt (aarch64Policy_coreCompatible _).flushInput a b
+theorem lt_eq_float (a b : F32) : lt a b = (Float32.ofBits a.bits).lt (Float32.ofBits b.bits) :=
+  Core.ofBits32_lt (aarch64Policy_coreCompatible _).flushInput a.toBits b.toBits
 
-theorem float_le (a b : Float32) : a.le b = le a.toBits.toBitVec b.toBits.toBitVec :=
+theorem float_le (a b : Float32) : a.le b = le ⟨a.toBits⟩ ⟨b.toBits⟩ :=
   Core.float32_le (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem le_eq_float (a b : BitVec 32) : le a b = (Float32.ofBits (.ofBitVec a)).le (Float32.ofBits (.ofBitVec b)) :=
-  Core.ofBits32_le (aarch64Policy_coreCompatible _).flushInput a b
+theorem le_eq_float (a b : F32) : le a b = (Float32.ofBits a.bits).le (Float32.ofBits b.bits) :=
+  Core.ofBits32_le (aarch64Policy_coreCompatible _).flushInput a.toBits b.toBits
 
-theorem float_beq (a b : Float32) : a.beq b = eq a.toBits.toBitVec b.toBits.toBitVec :=
+theorem float_beq (a b : Float32) : a.beq b = eq ⟨a.toBits⟩ ⟨b.toBits⟩ :=
   Core.float32_beq (aarch64Policy_coreCompatible _).flushInput a b
 
-theorem eq_eq_float (a b : BitVec 32) : eq a b = (Float32.ofBits (.ofBitVec a)).beq (Float32.ofBits (.ofBitVec b)) :=
-  Core.ofBits32_beq (aarch64Policy_coreCompatible _).flushInput a b
+theorem eq_eq_float (a b : F32) : eq a b = (Float32.ofBits a.bits).beq (Float32.ofBits b.bits) :=
+  Core.ofBits32_beq (aarch64Policy_coreCompatible _).flushInput a.toBits b.toBits
 
-theorem float_neg (a : Float32) : (-a).toBits.toBitVec = Core.canon (f := fmt) (neg a.toBits.toBitVec) :=
+theorem float_neg (a : Float32) : (-a).toBits.toBitVec = Core.canon (f := fmt) (F32.mk a.toBits).neg.toBits :=
   Core.float32_neg a
 
-theorem isNaN_neg (a : BitVec 32) :
-    Bits.isNaN (f := fmt) (neg a) = Bits.isNaN (f := fmt) (-(Float32.ofBits (.ofBitVec a))).toBits.toBitVec := Core.isNaN32_neg a
+theorem isNaN_neg (a : F32) :
+    a.neg.isNaN = Bits.isNaN (f := fmt) (-(Float32.ofBits a.bits)).toBits.toBitVec := Core.isNaN32_neg a.toBits
 
-theorem neg_eq_float (a : BitVec 32) (h : Bits.isNaN (f := fmt) (-(Float32.ofBits (.ofBitVec a))).toBits.toBitVec = false) :
-    neg a = (-(Float32.ofBits (.ofBitVec a))).toBits.toBitVec := Core.eq32_neg a h
+theorem neg_eq_float (a : F32) (h : Bits.isNaN (f := fmt) (-(Float32.ofBits a.bits)).toBits.toBitVec = false) :
+    a.neg = ⟨(-(Float32.ofBits a.bits)).toBits⟩ :=
+  F32.ext (Core.eq32_neg a.toBits h)
 
-theorem float_abs (a : Float32) : (Float32.abs a).toBits.toBitVec = Core.canon (f := fmt) (abs a.toBits.toBitVec) :=
+theorem float_abs (a : Float32) : (Float32.abs a).toBits.toBitVec = Core.canon (f := fmt) (F32.mk a.toBits).abs.toBits :=
   Core.float32_abs a
 
-theorem isNaN_abs (a : BitVec 32) :
-    Bits.isNaN (f := fmt) (abs a) = Bits.isNaN (f := fmt) (Float32.abs (Float32.ofBits (.ofBitVec a))).toBits.toBitVec := Core.isNaN32_abs a
+theorem isNaN_abs (a : F32) :
+    a.abs.isNaN = Bits.isNaN (f := fmt) (Float32.abs (Float32.ofBits a.bits)).toBits.toBitVec := Core.isNaN32_abs a.toBits
 
-theorem abs_eq_float (a : BitVec 32) (h : Bits.isNaN (f := fmt) (Float32.abs (Float32.ofBits (.ofBitVec a))).toBits.toBitVec = false) :
-    abs a = (Float32.abs (Float32.ofBits (.ofBitVec a))).toBits.toBitVec := Core.eq32_abs a h
+theorem abs_eq_float (a : F32) (h : Bits.isNaN (f := fmt) (Float32.abs (Float32.ofBits a.bits)).toBits.toBitVec = false) :
+    a.abs = ⟨(Float32.abs (Float32.ofBits a.bits)).toBits⟩ :=
+  F32.ext (Core.eq32_abs a.toBits h)
 
 /-! ### `minimum`/`maximum` are `fmin`/`fmax`; the `…Number` forms are `fminnm`/`fmaxnm` without signalling NaNs -/
 
 theorem float_minimum (a b : Float32) :
-    (Float32.minimum a b).toBits.toBitVec = Core.canon (f := fmt) (min a.toBits.toBitVec b.toBits.toBitVec) := by
+    (Float32.minimum a b).toBits.toBitVec = Core.canon (f := fmt) (min ⟨a.toBits⟩ ⟨b.toBits⟩).toBits := by
   rw [Core.float32_minimum (aarch64Policy_coreCompatible _)]
   exact congrArg Core.canon (fminmax_fst false _ _).symm
 
-theorem isNaN_min (a b : BitVec 32) :
-    Bits.isNaN (f := fmt) (min a b) = Bits.isNaN (f := fmt) (Float32.minimum (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  rw [show min a b = (IEEEFloat.Spec.minimum (aarch64Policy Env.default) fmt a b).1 from fminmax_fst (f := fmt) false a b]
-  exact Core.isNaN32_minimum (aarch64Policy_coreCompatible _) a b
+theorem isNaN_min (a b : F32) :
+    (min a b).isNaN = Bits.isNaN (f := fmt) (Float32.minimum (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits.toBitVec := by
+  exact (congrArg (Bits.isNaN (f := fmt)) (fminmax_fst (f := fmt) false a.toBits b.toBits)).trans
+    (Core.isNaN32_minimum (aarch64Policy_coreCompatible _) a.toBits b.toBits)
 
-theorem min_eq_float (a b : BitVec 32)
-    (h : Bits.isNaN (f := fmt) (Float32.minimum (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    min a b = (Float32.minimum (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  rw [show min a b = (IEEEFloat.Spec.minimum (aarch64Policy Env.default) fmt a b).1 from fminmax_fst (f := fmt) false a b]
-  exact Core.eq32_minimum (aarch64Policy_coreCompatible _) a b h
+theorem min_eq_float (a b : F32)
+    (h : Bits.isNaN (f := fmt) (Float32.minimum (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits.toBitVec = false) :
+    min a b = ⟨(Float32.minimum (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits⟩ := by
+  exact F32.ext ((fminmax_fst (f := fmt) false a.toBits b.toBits).trans
+    (Core.eq32_minimum (aarch64Policy_coreCompatible _) a.toBits b.toBits h))
 
 theorem float_maximum (a b : Float32) :
-    (Float32.maximum a b).toBits.toBitVec = Core.canon (f := fmt) (max a.toBits.toBitVec b.toBits.toBitVec) := by
+    (Float32.maximum a b).toBits.toBitVec = Core.canon (f := fmt) (max ⟨a.toBits⟩ ⟨b.toBits⟩).toBits := by
   rw [Core.float32_maximum (aarch64Policy_coreCompatible _)]
   exact congrArg Core.canon (fminmax_fst true _ _).symm
 
-theorem isNaN_max (a b : BitVec 32) :
-    Bits.isNaN (f := fmt) (max a b) = Bits.isNaN (f := fmt) (Float32.maximum (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  rw [show max a b = (IEEEFloat.Spec.maximum (aarch64Policy Env.default) fmt a b).1 from fminmax_fst (f := fmt) true a b]
-  exact Core.isNaN32_maximum (aarch64Policy_coreCompatible _) a b
+theorem isNaN_max (a b : F32) :
+    (max a b).isNaN = Bits.isNaN (f := fmt) (Float32.maximum (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits.toBitVec := by
+  exact (congrArg (Bits.isNaN (f := fmt)) (fminmax_fst (f := fmt) true a.toBits b.toBits)).trans
+    (Core.isNaN32_maximum (aarch64Policy_coreCompatible _) a.toBits b.toBits)
 
-theorem max_eq_float (a b : BitVec 32)
-    (h : Bits.isNaN (f := fmt) (Float32.maximum (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    max a b = (Float32.maximum (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  rw [show max a b = (IEEEFloat.Spec.maximum (aarch64Policy Env.default) fmt a b).1 from fminmax_fst (f := fmt) true a b]
-  exact Core.eq32_maximum (aarch64Policy_coreCompatible _) a b h
+theorem max_eq_float (a b : F32)
+    (h : Bits.isNaN (f := fmt) (Float32.maximum (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits.toBitVec = false) :
+    max a b = ⟨(Float32.maximum (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits⟩ := by
+  exact F32.ext ((fminmax_fst (f := fmt) true a.toBits b.toBits).trans
+    (Core.eq32_maximum (aarch64Policy_coreCompatible _) a.toBits b.toBits h))
 
 theorem float_minimumNumber (a b : Float32) :
-    (Float32.minimumNumber a b).toBits.toBitVec = Core.canon (f := fmt) (minnm a.toBits.toBitVec b.toBits.toBitVec) := by
+    (Float32.minimumNumber a b).toBits.toBitVec = Core.canon (f := fmt) (minnm ⟨a.toBits⟩ ⟨b.toBits⟩).toBits := by
   rw [Core.float32_minimumNumber (aarch64Policy_coreCompatible _)]
   exact (fminmaxnm_canon false (Core.float32_isSNaN a) (Core.float32_isSNaN b)).symm
 
-theorem isNaN_minnm {a b : BitVec 32} (ha : Bits.isSNaN (f := fmt) a = false)
-    (hb : Bits.isSNaN (f := fmt) b = false) :
-    Bits.isNaN (f := fmt) (minnm a b) = Bits.isNaN (f := fmt) (Float32.minimumNumber (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec := by
+theorem isNaN_minnm {a b : F32} (ha : a.isSNaN = false)
+    (hb : b.isSNaN = false) :
+    (minnm a b).isNaN = Bits.isNaN (f := fmt) (Float32.minimumNumber (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits.toBitVec := by
   have h1 := congrArg (Bits.isNaN (f := fmt)) (fminmaxnm_canon (f := fmt) false ha hb)
   rw [Core.isNaN_canon, Core.isNaN_canon] at h1
-  exact h1.trans (Core.isNaN32_minimumNumber (aarch64Policy_coreCompatible _) a b)
+  exact h1.trans (Core.isNaN32_minimumNumber (aarch64Policy_coreCompatible _) a.toBits b.toBits)
 
-theorem minnm_eq_float {a b : BitVec 32} (ha : Bits.isSNaN (f := fmt) a = false)
-    (hb : Bits.isSNaN (f := fmt) b = false)
-    (h : Bits.isNaN (f := fmt) (Float32.minimumNumber (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    minnm a b = (Float32.minimumNumber (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  have e := Core.eq32_minimumNumber (aarch64Policy_coreCompatible _) a b h
-  have hs : (IEEEFloat.Spec.minimumNumber (aarch64Policy Env.default) fmt a b).1.isNaN = false := by rw [e]; exact h
-  have hm : Bits.isNaN (f := fmt) (minnm a b) = false := by rw [isNaN_minnm ha hb]; exact h
-  rw [← e, ← Core.canon_of_not_isNaN hm, ← Core.canon_of_not_isNaN hs]
-  exact fminmaxnm_canon (f := fmt) false ha hb
+theorem minnm_eq_float {a b : F32} (ha : a.isSNaN = false)
+    (hb : b.isSNaN = false)
+    (h : Bits.isNaN (f := fmt) (Float32.minimumNumber (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits.toBitVec = false) :
+    minnm a b = ⟨(Float32.minimumNumber (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits⟩ := by
+  have e := Core.eq32_minimumNumber (aarch64Policy_coreCompatible _) a.toBits b.toBits h
+  have hs : (IEEEFloat.Spec.minimumNumber (aarch64Policy Env.default) fmt a.toBits b.toBits).1.isNaN = false := by
+    rw [e]; exact h
+  have hm : Bits.isNaN (f := fmt) (minnm a b).toBits = false := (isNaN_minnm ha hb).trans h
+  exact F32.ext ((Core.canon_of_not_isNaN hm).symm.trans
+    ((fminmaxnm_canon (f := fmt) false ha hb).trans ((Core.canon_of_not_isNaN hs).trans e)))
 
 theorem float_maximumNumber (a b : Float32) :
-    (Float32.maximumNumber a b).toBits.toBitVec = Core.canon (f := fmt) (maxnm a.toBits.toBitVec b.toBits.toBitVec) := by
+    (Float32.maximumNumber a b).toBits.toBitVec = Core.canon (f := fmt) (maxnm ⟨a.toBits⟩ ⟨b.toBits⟩).toBits := by
   rw [Core.float32_maximumNumber (aarch64Policy_coreCompatible _)]
   exact (fminmaxnm_canon true (Core.float32_isSNaN a) (Core.float32_isSNaN b)).symm
 
-theorem isNaN_maxnm {a b : BitVec 32} (ha : Bits.isSNaN (f := fmt) a = false)
-    (hb : Bits.isSNaN (f := fmt) b = false) :
-    Bits.isNaN (f := fmt) (maxnm a b) = Bits.isNaN (f := fmt) (Float32.maximumNumber (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec := by
+theorem isNaN_maxnm {a b : F32} (ha : a.isSNaN = false)
+    (hb : b.isSNaN = false) :
+    (maxnm a b).isNaN = Bits.isNaN (f := fmt) (Float32.maximumNumber (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits.toBitVec := by
   have h1 := congrArg (Bits.isNaN (f := fmt)) (fminmaxnm_canon (f := fmt) true ha hb)
   rw [Core.isNaN_canon, Core.isNaN_canon] at h1
-  exact h1.trans (Core.isNaN32_maximumNumber (aarch64Policy_coreCompatible _) a b)
+  exact h1.trans (Core.isNaN32_maximumNumber (aarch64Policy_coreCompatible _) a.toBits b.toBits)
 
-theorem maxnm_eq_float {a b : BitVec 32} (ha : Bits.isSNaN (f := fmt) a = false)
-    (hb : Bits.isSNaN (f := fmt) b = false)
-    (h : Bits.isNaN (f := fmt) (Float32.maximumNumber (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec = false) :
-    maxnm a b = (Float32.maximumNumber (Float32.ofBits (.ofBitVec a)) (Float32.ofBits (.ofBitVec b))).toBits.toBitVec := by
-  have e := Core.eq32_maximumNumber (aarch64Policy_coreCompatible _) a b h
-  have hs : (IEEEFloat.Spec.maximumNumber (aarch64Policy Env.default) fmt a b).1.isNaN = false := by rw [e]; exact h
-  have hm : Bits.isNaN (f := fmt) (maxnm a b) = false := by rw [isNaN_maxnm ha hb]; exact h
-  rw [← e, ← Core.canon_of_not_isNaN hm, ← Core.canon_of_not_isNaN hs]
-  exact fminmaxnm_canon (f := fmt) true ha hb
+theorem maxnm_eq_float {a b : F32} (ha : a.isSNaN = false)
+    (hb : b.isSNaN = false)
+    (h : Bits.isNaN (f := fmt) (Float32.maximumNumber (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits.toBitVec = false) :
+    maxnm a b = ⟨(Float32.maximumNumber (Float32.ofBits a.bits) (Float32.ofBits b.bits)).toBits⟩ := by
+  have e := Core.eq32_maximumNumber (aarch64Policy_coreCompatible _) a.toBits b.toBits h
+  have hs : (IEEEFloat.Spec.maximumNumber (aarch64Policy Env.default) fmt a.toBits b.toBits).1.isNaN = false := by
+    rw [e]; exact h
+  have hm : Bits.isNaN (f := fmt) (maxnm a b).toBits = false := (isNaN_maxnm ha hb).trans h
+  exact F32.ext ((Core.canon_of_not_isNaN hm).symm.trans
+    ((fminmaxnm_canon (f := fmt) true ha hb).trans ((Core.canon_of_not_isNaN hs).trans e)))
 
 /-! ### Integer conversions -/
 
-theorem float_toUInt32 (a : Float32) : a.toUInt32.toBitVec = cvtzu32 a.toBits.toBitVec :=
-  Core.float32_toUInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem float_toUInt32 (a : Float32) : a.toUInt32 = cvtzu32 ⟨a.toBits⟩ :=
+  UInt32.toBitVec_inj.1 <| Core.float32_toUInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem cvtzu32_eq_float (a : BitVec 32) : cvtzu32 a = (Float32.ofBits (.ofBitVec a)).toUInt32.toBitVec :=
-  Core.ofBits32_toUInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem cvtzu32_eq_float (a : F32) : cvtzu32 a = (Float32.ofBits a.bits).toUInt32 :=
+  UInt32.toBitVec_inj.1 <| Core.ofBits32_toUInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a.toBits
 
-theorem uint32_toFloat32 (n : UInt32) : n.toFloat32.toBits.toBitVec = ofUInt32 n.toBitVec :=
-  Core.ofUInt32_toFloat32 (aarch64Policy_coreCompatible _).flushOutput n
+theorem uint32_toFloat32 (n : UInt32) : F32.mk n.toFloat32.toBits = ofUInt32 n :=
+  F32.ext (Core.ofUInt32_toFloat32 (aarch64Policy_coreCompatible _).flushOutput n)
 
 /-- The model's `toInt32` is `cvtzs32` (the signed conversions of `Float32` itself are in
 `AArch64Float.LeanFloatSInt`). -/
-theorem model_toInt32 (a : Float32) : a.toModel.toInt32.toBitVec = cvtzs32 a.toBits.toBitVec :=
-  Core.model32_toInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem model_toInt32 (a : Float32) : a.toModel.toInt32 = cvtzs32 ⟨a.toBits⟩ :=
+  Int32.toBitVec_inj.1 <| Core.model32_toInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem cvtzs32_eq_model (a : BitVec 32) : cvtzs32 a = (Float32.ofBits (.ofBitVec a)).toModel.toInt32.toBitVec :=
-  Core.modelOfBits32_toInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem cvtzs32_eq_model (a : F32) : cvtzs32 a = (Float32.ofBits a.bits).toModel.toInt32 :=
+  Int32.toBitVec_inj.1 <| Core.modelOfBits32_toInt32 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a.toBits
 
-theorem model_ofInt32 (n : Int32) : (Float32.Model.ofInt32 n).toBits.toBitVec = ofInt32 n.toBitVec :=
-  Core.model32_ofInt32 (aarch64Policy_coreCompatible _).flushOutput n
+theorem model_ofInt32 (n : Int32) : F32.mk (Float32.Model.ofInt32 n).toBits = ofInt32 n :=
+  F32.ext (Core.model32_ofInt32 (aarch64Policy_coreCompatible _).flushOutput n)
 
-theorem float_toUInt64 (a : Float32) : a.toUInt64.toBitVec = cvtzu64 a.toBits.toBitVec :=
-  Core.float32_toUInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem float_toUInt64 (a : Float32) : a.toUInt64 = cvtzu64 ⟨a.toBits⟩ :=
+  UInt64.toBitVec_inj.1 <| Core.float32_toUInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem cvtzu64_eq_float (a : BitVec 32) : cvtzu64 a = (Float32.ofBits (.ofBitVec a)).toUInt64.toBitVec :=
-  Core.ofBits32_toUInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem cvtzu64_eq_float (a : F32) : cvtzu64 a = (Float32.ofBits a.bits).toUInt64 :=
+  UInt64.toBitVec_inj.1 <| Core.ofBits32_toUInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a.toBits
 
-theorem uint64_toFloat32 (n : UInt64) : n.toFloat32.toBits.toBitVec = ofUInt64 n.toBitVec :=
-  Core.ofUInt64_toFloat32 (aarch64Policy_coreCompatible _).flushOutput n
+theorem uint64_toFloat32 (n : UInt64) : F32.mk n.toFloat32.toBits = ofUInt64 n :=
+  F32.ext (Core.ofUInt64_toFloat32 (aarch64Policy_coreCompatible _).flushOutput n)
 
 /-- The model's `toInt64` is `cvtzs64` (the signed conversions of `Float32` itself are in
 `AArch64Float.LeanFloatSInt`). -/
-theorem model_toInt64 (a : Float32) : a.toModel.toInt64.toBitVec = cvtzs64 a.toBits.toBitVec :=
-  Core.model32_toInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem model_toInt64 (a : Float32) : a.toModel.toInt64 = cvtzs64 ⟨a.toBits⟩ :=
+  Int64.toBitVec_inj.1 <| Core.model32_toInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
 
-theorem cvtzs64_eq_model (a : BitVec 32) : cvtzs64 a = (Float32.ofBits (.ofBitVec a)).toModel.toInt64.toBitVec :=
-  Core.modelOfBits32_toInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a
+theorem cvtzs64_eq_model (a : F32) : cvtzs64 a = (Float32.ofBits a.bits).toModel.toInt64 :=
+  Int64.toBitVec_inj.1 <| Core.modelOfBits32_toInt64 (aarch64Policy_coreCompatible _).flushInput (aarch64Policy_saturatingInt _) a.toBits
 
-theorem model_ofInt64 (n : Int64) : (Float32.Model.ofInt64 n).toBits.toBitVec = ofInt64 n.toBitVec :=
-  Core.model32_ofInt64 (aarch64Policy_coreCompatible _).flushOutput n
+theorem model_ofInt64 (n : Int64) : F32.mk (Float32.Model.ofInt64 n).toBits = ofInt64 n :=
+  F32.ext (Core.model32_ofInt64 (aarch64Policy_coreCompatible _).flushOutput n)
 
 end F32
 

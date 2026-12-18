@@ -33,9 +33,9 @@ public import IEEEFloat.Theory.ToInt
   with `FZ = 1` `fcvtpu` of a single or double subnormal is 0 with `IDC`, not 1
   (`fcvtpu_subnormal_fz`); for half the same holds under `FZ16` (no `IDC`,
   `fcvtpu_subnormal_fz16`) but not under `FZ` alone, where it is 1 with inexact
-  (`F16.cvtpu32With_subnormal_fz`);
+  (`F16.cvtpu32Env_subnormal_fz`);
 * `fcvtzu(−0.5)` is 0 with inexact only, not invalid, in every environment
-  (`F64.cvtzu32With_neg_half`, …).
+  (`Spec.fcvtzu_neg_half_f64_w32`, …).
 -/
 
 namespace AArch64Float
@@ -320,58 +320,54 @@ theorem toFixed_of_not_isSubnormal [f.IsWF] (env : Env) (rm : RoundingMode) (sig
 
 /-- `fcvtzu w0, d0` of `−0.5`: 0 with inexact only (not invalid), in every
 environment. -/
-theorem F64.cvtzu32With_neg_half (env : Env) :
-    F64.cvtzu32With env 0xBFE0000000000000#64 = (0, { precision := true }) := by
-  show Spec.toFixed Format.binary64 env .towardZero false 32 (0xBFE0000000000000#64 : Bits Format.binary64) = _
-  exact (toFixed_of_not_isSubnormal (f := Format.binary64) env .towardZero false 32
+theorem Spec.fcvtzu_neg_half_f64_w32 (env : Env) :
+    Spec.fcvtzu Format.binary64 env 32 (0xBFE0000000000000#64 : Bits Format.binary64) = (0, { precision := true }) :=
+  (toFixed_of_not_isSubnormal (f := Format.binary64) env .towardZero false 32
     (a := (0xBFE0000000000000#64 : Bits Format.binary64)) (by decide +kernel)).trans (by decide +kernel)
 
-theorem F64.cvtzu64With_neg_half (env : Env) :
-    F64.cvtzu64With env 0xBFE0000000000000#64 = (0, { precision := true }) := by
-  show Spec.toFixed Format.binary64 env .towardZero false 64 (0xBFE0000000000000#64 : Bits Format.binary64) = _
-  exact (toFixed_of_not_isSubnormal (f := Format.binary64) env .towardZero false 64
+theorem Spec.fcvtzu_neg_half_f64_w64 (env : Env) :
+    Spec.fcvtzu Format.binary64 env 64 (0xBFE0000000000000#64 : Bits Format.binary64) = (0, { precision := true }) :=
+  (toFixed_of_not_isSubnormal (f := Format.binary64) env .towardZero false 64
     (a := (0xBFE0000000000000#64 : Bits Format.binary64)) (by decide +kernel)).trans (by decide +kernel)
 
-theorem F32.cvtzu32With_neg_half (env : Env) :
-    F32.cvtzu32With env 0xBF000000#32 = (0, { precision := true }) := by
-  show Spec.toFixed Format.binary32 env .towardZero false 32 (0xBF000000#32 : Bits Format.binary32) = _
-  exact (toFixed_of_not_isSubnormal (f := Format.binary32) env .towardZero false 32
+theorem Spec.fcvtzu_neg_half_f32_w32 (env : Env) :
+    Spec.fcvtzu Format.binary32 env 32 (0xBF000000#32 : Bits Format.binary32) = (0, { precision := true }) :=
+  (toFixed_of_not_isSubnormal (f := Format.binary32) env .towardZero false 32
     (a := (0xBF000000#32 : Bits Format.binary32)) (by decide +kernel)).trans (by decide +kernel)
 
-theorem F16.cvtzu32With_neg_half (env : Env) :
-    F16.cvtzu32With env 0xB800#16 = (0, { precision := true }) := by
-  show Spec.toFixed Format.binary16 env .towardZero false 32 (0xB800#16 : Bits Format.binary16) = _
-  exact (toFixed_of_not_isSubnormal (f := Format.binary16) env .towardZero false 32
+theorem Spec.fcvtzu_neg_half_f16_w32 (env : Env) :
+    Spec.fcvtzu Format.binary16 env 32 (0xB800#16 : Bits Format.binary16) = (0, { precision := true }) :=
+  (toFixed_of_not_isSubnormal (f := Format.binary16) env .towardZero false 32
     (a := (0xB800#16 : Bits Format.binary16)) (by decide +kernel)).trans (by decide +kernel)
 
 /-- `fcvtpu w0, s0` of the smallest positive subnormal with `FZ = 1`: 0, with
 `IDC`. -/
-theorem F32.cvtpu32With_subnormal_fz :
-    F32.cvtpu32With { fz := true } 0x00000001#32 = (0, { denormal := true }) := by
+theorem F32.cvtpu32Env_subnormal_fz :
+    F32.cvtpu32Env { fz := true } (.ofBits 0x00000001#32) = .ok 0 { denormal := true } := by
   decide +kernel
 
 /-- … and with `FZ = 0`: 1, inexact. -/
 theorem F32.cvtpu32With_subnormal :
-    F32.cvtpu32With Env.default 0x00000001#32 = (1, { precision := true }) := by
+    F32.cvtpu32With (.ofBits 0x00000001#32) = (1, { precision := true }) := by
   decide +kernel
 
-theorem F64.cvtpu64With_subnormal_fz :
-    F64.cvtpu64With { fz := true } 0x0000000000000001#64 = (0, { denormal := true }) := by
+theorem F64.cvtpu64Env_subnormal_fz :
+    F64.cvtpu64Env { fz := true } (.ofBits 0x0000000000000001#64) = .ok 0 { denormal := true } := by
   decide +kernel
 
 theorem F64.cvtpu64With_subnormal :
-    F64.cvtpu64With Env.default 0x0000000000000001#64 = (1, { precision := true }) := by
+    F64.cvtpu64With (.ofBits 0x0000000000000001#64) = (1, { precision := true }) := by
   decide +kernel
 
 /-- `fcvtpu w0, h0` of the smallest positive half subnormal with `FZ16 = 1`:
 0, without `IDC`. -/
-theorem F16.cvtpu32With_subnormal_fz16 :
-    F16.cvtpu32With { fz16 := true } 0x0001#16 = (0, {}) := by
+theorem F16.cvtpu32Env_subnormal_fz16 :
+    F16.cvtpu32Env { fz16 := true } (.ofBits 0x0001#16) = .ok 0 {} := by
   decide +kernel
 
 /-- … but `FZ` alone does not flush half precision: 1, inexact. -/
-theorem F16.cvtpu32With_subnormal_fz :
-    F16.cvtpu32With { fz := true } 0x0001#16 = (1, { precision := true }) := by
+theorem F16.cvtpu32Env_subnormal_fz :
+    F16.cvtpu32Env { fz := true } (.ofBits 0x0001#16) = .ok 1 { precision := true } := by
   decide +kernel
 
 end AArch64Float

@@ -52,18 +52,10 @@ Tested exhaustively against independent oracles: `tests/half`,
 
 namespace X86Float
 
-/-- A binary16 specification result on bit patterns, as a value. -/
-@[inline] def F16.lift (r : BitVec 16 × Flags) : F16 × Flags := (F16.ofBits r.1, r.2)
-/-- A bfloat16 specification result on bit patterns, as a value. -/
-@[inline] def BF16.lift (r : BitVec 16 × Flags) : BF16 × Flags := (BF16.ofBits r.1, r.2)
-
-@[simp] theorem F16.lift_fst (r : BitVec 16 × Flags) : (F16.lift r).1 = F16.ofBits r.1 := rfl
-@[simp] theorem F16.lift_snd (r : BitVec 16 × Flags) : (F16.lift r).2 = r.2 := rfl
-@[simp] theorem BF16.lift_fst (r : BitVec 16 × Flags) : (BF16.lift r).1 = BF16.ofBits r.1 := rfl
-@[simp] theorem BF16.lift_snd (r : BitVec 16 × Flags) : (BF16.lift r).2 = r.2 := rfl
-
 /-! ## binary16 -/
 namespace F16
+
+open IEEEFloat.F16 (lift)
 
 /-- The format. -/
 abbrev fmt : Format := Format.binary16
@@ -168,6 +160,8 @@ end F16
 
 /-! ## bfloat16 -/
 namespace BF16
+
+open IEEEFloat.BF16 (lift)
 
 /-- The format. -/
 abbrev fmt : Format := Format.bfloat16

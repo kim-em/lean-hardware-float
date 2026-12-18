@@ -102,13 +102,13 @@ def check : IO (Nat × Nat) := do
       let env : AArch64Float.Env := { rmode }
       let P := AArch64Float.aarch64Policy env
       let cases : List (String × String × String) :=
-        [("a64 F32.ofUInt128With", showR (AArch64Float.F32.ofUInt128With env x),
+        [("a64 F32.ofUInt128With", showR32 (AArch64Float.F32.ofUInt128With env.mode x),
             showR (IEEEFloat.Ref.ofInt P Format.binary32 env.mode (x.toNat : Int))),
-         ("a64 F32.ofInt128With", showR (AArch64Float.F32.ofInt128With env x),
+         ("a64 F32.ofInt128With", showR32 (AArch64Float.F32.ofInt128With env.mode x),
             showR (IEEEFloat.Ref.ofInt P Format.binary32 env.mode x.toInt)),
-         ("a64 F64.ofUInt128With", showR (AArch64Float.F64.ofUInt128With env x),
+         ("a64 F64.ofUInt128With", showR64 (AArch64Float.F64.ofUInt128With env.mode x),
             showR (IEEEFloat.Ref.ofInt P Format.binary64 env.mode (x.toNat : Int))),
-         ("a64 F64.ofInt128With", showR (AArch64Float.F64.ofInt128With env x),
+         ("a64 F64.ofInt128With", showR64 (AArch64Float.F64.ofInt128With env.mode x),
             showR (IEEEFloat.Ref.ofInt P Format.binary64 env.mode x.toInt))]
       for (name, got, want) in cases do
         checked := checked + 1
@@ -123,12 +123,12 @@ def check : IO (Nat × Nat) := do
        ("x86 C.Single.ofInt128", (X86Float.C.Single.ofInt128 x).toBits.toNat, (X86Float.F32.ofInt128 x).toBits.toNat),
        ("x86 C.Double.ofUInt128", (X86Float.C.Double.ofUInt128 x).toBits.toNat, (X86Float.F64.ofUInt128 x).toBits.toNat),
        ("x86 C.Double.ofInt128", (X86Float.C.Double.ofInt128 x).toBits.toNat, (X86Float.F64.ofInt128 x).toBits.toNat),
-       ("a64 C.Single.ofUInt128", (AArch64Float.C.Single.ofUInt128 x).toNat, (X86Float.F32.ofUInt128 x).toBits.toNat),
-       ("a64 C.Single.ofInt128", (AArch64Float.C.Single.ofInt128 x).toNat, (X86Float.F32.ofInt128 x).toBits.toNat),
-       ("a64 C.Double.ofUInt128", (AArch64Float.C.Double.ofUInt128 x).toNat, (X86Float.F64.ofUInt128 x).toBits.toNat),
-       ("a64 C.Double.ofInt128", (AArch64Float.C.Double.ofInt128 x).toNat, (X86Float.F64.ofInt128 x).toBits.toNat),
-       ("a64 F32.ofUInt128", (AArch64Float.F32.ofUInt128 x).toNat, (X86Float.F32.ofUInt128 x).toBits.toNat),
-       ("a64 F64.ofInt128", (AArch64Float.F64.ofInt128 x).toNat, (X86Float.F64.ofInt128 x).toBits.toNat)]
+       ("a64 C.Single.ofUInt128", (AArch64Float.C.Single.ofUInt128 x).toBits.toNat, (X86Float.F32.ofUInt128 x).toBits.toNat),
+       ("a64 C.Single.ofInt128", (AArch64Float.C.Single.ofInt128 x).toBits.toNat, (X86Float.F32.ofInt128 x).toBits.toNat),
+       ("a64 C.Double.ofUInt128", (AArch64Float.C.Double.ofUInt128 x).toBits.toNat, (X86Float.F64.ofUInt128 x).toBits.toNat),
+       ("a64 C.Double.ofInt128", (AArch64Float.C.Double.ofInt128 x).toBits.toNat, (X86Float.F64.ofInt128 x).toBits.toNat),
+       ("a64 F32.ofUInt128", (AArch64Float.F32.ofUInt128 x).toBits.toNat, (X86Float.F32.ofUInt128 x).toBits.toNat),
+       ("a64 F64.ofInt128", (AArch64Float.F64.ofInt128 x).toBits.toNat, (X86Float.F64.ofInt128 x).toBits.toNat)]
     for (name, got, want) in projs do
       checked := checked + 1
       if got != want then fail s!"{name} {x.toHex}: {got}, expected {want}" bad; bad := bad + 1
@@ -164,8 +164,8 @@ def check : IO (Nat × Nat) := do
   for (name, n, bits, fl, inRange, finite) in boundary do
     let x := bv n
     let r := X86Float.F32.ofUInt128With .nearestEven x
-    let ra := AArch64Float.F32.ofUInt128With {} x
-    let got := (r.1.toBits.toNat, IEEEFloat.Flags.toNat r.2, ra.1.toNat, IEEEFloat.Flags.toNat ra.2,
+    let ra := AArch64Float.F32.ofUInt128With .nearestEven x
+    let got := (r.1.toBits.toNat, IEEEFloat.Flags.toNat r.2, ra.1.toBits.toNat, IEEEFloat.Flags.toNat ra.2,
       X86Float.C.Single.ofUInt128InRange x, X86Float.C.Single.ofUInt128RoundsFinite x,
       AArch64Float.C.Single.ofUInt128InRange x, AArch64Float.C.Single.ofUInt128RoundsFinite x,
       X86Float.C.Single.isfinite (X86Float.C.Single.ofUInt128 x))

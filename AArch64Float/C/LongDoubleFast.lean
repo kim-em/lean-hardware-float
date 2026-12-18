@@ -116,6 +116,13 @@ def cmpPred (p : CmpPred) (a b : T) : Bool := p.holds (Fast.F128.cmp a b)
 even) through the fast conversion kernel. -/
 def convertEval (src dst : Format) (a : Bits src) : Bits dst := (convG src dst .nearestEven a).1
 
+/-- `(float) x`, `(double) x`, `(long double) f` and `(long double) d` on
+the fast binary128 conversions. -/
+def toFloat (a : T) : F32 := F32.ofBits (Fast.F128.toF32 a)
+@[inherit_doc toFloat] def toDouble (a : T) : F64 := F64.ofBits (Fast.F128.toF64 a)
+@[inherit_doc toFloat] def ofFloat (a : F32) : T := Fast.F128.ofF32 a.toBits
+@[inherit_doc toFloat] def ofDouble (a : F64) : T := Fast.F128.ofF64 a.toBits
+
 end C.LongDouble
 end Fast
 
@@ -178,14 +185,14 @@ gets its own hook, to the `F128` fast implementation. -/
   funext a b; show F128.lt a b = _; rw [F128.lt_eq_fast]
 @[csimp] theorem le_eq_fast : @le = @Fast.F128.le := by
   funext a b; show F128.le a b = _; rw [F128.le_eq_fast]
-@[csimp] theorem toFloat_eq_fast : @toFloat = @Fast.F128.toF32 := by
-  funext a; show F128.toF32 a = _; rw [F128.toF32_eq_fast]
-@[csimp] theorem toDouble_eq_fast : @toDouble = @Fast.F128.toF64 := by
-  funext a; show F128.toF64 a = _; rw [F128.toF64_eq_fast]
-@[csimp] theorem ofFloat_eq_fast : @ofFloat = @Fast.F128.ofF32 := by
-  funext a; show F128.ofF32 a = _; rw [F128.ofF32_eq_fast]
-@[csimp] theorem ofDouble_eq_fast : @ofDouble = @Fast.F128.ofF64 := by
-  funext a; show F128.ofF64 a = _; rw [F128.ofF64_eq_fast]
+@[csimp] theorem toFloat_eq_fast : @toFloat = @Fast.C.LongDouble.toFloat := by
+  funext a; show F32.ofBits (F128.toF32 a) = _; rw [F128.toF32_eq_fast]; rfl
+@[csimp] theorem toDouble_eq_fast : @toDouble = @Fast.C.LongDouble.toDouble := by
+  funext a; show F64.ofBits (F128.toF64 a) = _; rw [F128.toF64_eq_fast]; rfl
+@[csimp] theorem ofFloat_eq_fast : @ofFloat = @Fast.C.LongDouble.ofFloat := by
+  funext a; show F128.ofF32 a.toBits = _; rw [F128.ofF32_eq_fast]; rfl
+@[csimp] theorem ofDouble_eq_fast : @ofDouble = @Fast.C.LongDouble.ofDouble := by
+  funext a; show F128.ofF64 a.toBits = _; rw [F128.ofF64_eq_fast]; rfl
 @[csimp] theorem ofInt32_eq_fast : @ofInt32 = @Fast.F128.ofInt32 := by
   funext a; show F128.ofInt32 a = _; rw [F128.ofInt32_eq_fast]
 @[csimp] theorem ofInt64_eq_fast : @ofInt64 = @Fast.F128.ofInt64 := by

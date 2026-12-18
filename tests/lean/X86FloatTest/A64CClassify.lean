@@ -35,8 +35,9 @@ def check : IO (Nat × Nat) := do
   let xs32 := (floatCorpus ⟨8, 24⟩ ++ (randInputs .f32 2000 41).toList.map (·.1)).map (· &&& 0xFFFFFFFF)
   for x in xs64 do
     let a : BitVec 64 := x.toBitVec
-    let got := showAll (C.Double.signbit a) (C.Double.isnan a) (C.Double.isinf a)
-      (C.Double.isfinite a) (C.Double.isnormal a) (C.Double.fpclassify a)
+    let v : F64 := .ofBits a
+    let got := showAll (C.Double.signbit v) (C.Double.isnan v) (C.Double.isinf v)
+      (C.Double.isfinite v) (C.Double.isnormal v) (C.Double.fpclassify v)
     let want := showAll (C.signbit (f := Format.binary64) a) (C.isnan (f := Format.binary64) a)
       (C.isinf (f := Format.binary64) a) (C.isfinite (f := Format.binary64) a)
       (C.isnormal (f := Format.binary64) a) (C.fpclassify (f := Format.binary64) a)
@@ -44,8 +45,9 @@ def check : IO (Nat × Nat) := do
     if got != want then bad := bad + 1; IO.println s!"FAIL C.Double {x}: {got}, expected {want}"
   for x in xs32 do
     let a : BitVec 32 := x.toUInt32.toBitVec
-    let got := showAll (C.Single.signbit a) (C.Single.isnan a) (C.Single.isinf a)
-      (C.Single.isfinite a) (C.Single.isnormal a) (C.Single.fpclassify a)
+    let v : F32 := .ofBits a
+    let got := showAll (C.Single.signbit v) (C.Single.isnan v) (C.Single.isinf v)
+      (C.Single.isfinite v) (C.Single.isnormal v) (C.Single.fpclassify v)
     let want := showAll (C.signbit (f := Format.binary32) a) (C.isnan (f := Format.binary32) a)
       (C.isinf (f := Format.binary32) a) (C.isfinite (f := Format.binary32) a)
       (C.isnormal (f := Format.binary32) a) (C.fpclassify (f := Format.binary32) a)

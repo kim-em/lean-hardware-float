@@ -349,24 +349,26 @@ private theorem store_permitted (dst : Format) (hdst : dst.WF) (hne : X87.fmt �
   · trivial
   exact convertEval_permitted _ _ hdst hne a
 
-theorem toFloat_permitted (x : T) : ToFloatPermitted x (toFloat x) :=
-  store_permitted _ Format.binary32_wf (by decide) _
+theorem toFloat_permitted (x : T) : ToFloatPermitted x (toFloat x).toBits := by
+  rw [toFloat]; erw [IEEEFloat.F32.toBits_ofBits]
+  exact store_permitted _ Format.binary32_wf (by decide) _
 
-theorem toDouble_permitted (x : T) : ToDoublePermitted x (toDouble x) :=
-  store_permitted _ Format.binary64_wf (by decide) _
+theorem toDouble_permitted (x : T) : ToDoublePermitted x (toDouble x).toBits := by
+  rw [toDouble]; erw [IEEEFloat.F64.toBits_ofBits]
+  exact store_permitted _ Format.binary64_wf (by decide) _
 
-theorem ofFloat_eq (a : BitVec 32) : ofFloat a = ofCanon (convertEval Format.binary32 X87.fmt a) :=
+theorem ofFloat_eq (a : IEEEFloat.F32) : ofFloat a = ofCanon (convertEval Format.binary32 X87.fmt a.toBits) :=
   fst_of_pair ⟨_, rfl⟩
-theorem ofDouble_eq (a : BitVec 64) :
-    ofDouble a = ofCanon (convertEval Format.binary64 X87.fmt a) := fst_of_pair ⟨_, rfl⟩
+theorem ofDouble_eq (a : IEEEFloat.F64) :
+    ofDouble a = ofCanon (convertEval Format.binary64 X87.fmt a.toBits) := fst_of_pair ⟨_, rfl⟩
 
-theorem ofFloat_permitted (a : BitVec 32) : OfFloatPermitted a (ofFloat a) := by
+theorem ofFloat_permitted (a : IEEEFloat.F32) : OfFloatPermitted a.toBits (ofFloat a) := by
   rw [ofFloat_eq]
-  exact canon _ (convertEval_permitted Format.binary32 X87.fmt hf (by decide) a)
+  exact canon _ (convertEval_permitted Format.binary32 X87.fmt hf (by decide) a.toBits)
 
-theorem ofDouble_permitted (a : BitVec 64) : OfDoublePermitted a (ofDouble a) := by
+theorem ofDouble_permitted (a : IEEEFloat.F64) : OfDoublePermitted a.toBits (ofDouble a) := by
   rw [ofDouble_eq]
-  exact canon _ (convertEval_permitted Format.binary64 X87.fmt hf (by decide) a)
+  exact canon _ (convertEval_permitted Format.binary64 X87.fmt hf (by decide) a.toBits)
 
 private theorem toIntAnnexF_permitted (w : Nat) (o : Option (Bits X87.fmt × Bool)) :
     OnOperand (fun a => ToIntPermitted true w a (toIntAnnexFOp w o).1 (toIntAnnexFOp w o).2) o := by
@@ -400,14 +402,14 @@ theorem toUInt64AnnexF_permitted (x : T) :
 `fadd`, `fsub`, `fmul`, `fdiv`, `fsqrt`, `fchs`, `fabs`, the `fstp`
 stores to `float` and `double` and the `fld` loads from them, and the
 library's `fminl`, `fmaxl`, `fmal`. -/
-theorem x87_permitted (x y z : T) (f : BitVec 32) (d : BitVec 64) :
+theorem x87_permitted (x y z : T) (f : IEEEFloat.F32) (d : IEEEFloat.F64) :
     BinPermitted .add x y (add x y) ∧ BinPermitted .sub x y (sub x y) ∧
     BinPermitted .mul x y (mul x y) ∧ BinPermitted .div x y (div x y) ∧
     BinPermitted .fmin x y (fmin x y) ∧ BinPermitted .fmax x y (fmax x y) ∧
     UnPermitted .sqrt x (sqrt x) ∧ UnPermitted .neg x (neg x) ∧
     UnPermitted .fabs x (fabs x) ∧ FmaPermitted x y z (fma x y z) ∧
-    ToFloatPermitted x (toFloat x) ∧ ToDoublePermitted x (toDouble x) ∧
-    OfFloatPermitted f (ofFloat f) ∧ OfDoublePermitted d (ofDouble d) :=
+    ToFloatPermitted x (toFloat x).toBits ∧ ToDoublePermitted x (toDouble x).toBits ∧
+    OfFloatPermitted f.toBits (ofFloat f) ∧ OfDoublePermitted d.toBits (ofDouble d) :=
   ⟨add_permitted x y, sub_permitted x y, mul_permitted x y, div_permitted x y,
    fmin_permitted x y, fmax_permitted x y, sqrt_permitted x, neg_permitted x,
    fabs_permitted x, fma_permitted x y z, toFloat_permitted x, toDouble_permitted x,
@@ -459,7 +461,7 @@ private theorem liftTri_isCanonical (g : Bits X87.fmt → Bits X87.fmt → Bits 
 encoding**, on every operand encoding (an unsupported operand gives the
 canonical indefinite).  `-x`, `fabsl` and `copysignl` keep the operand's
 class instead. -/
-theorem computing_isCanonical (x y z : T) (f : BitVec 32) (d : BitVec 64) (i : BitVec 32)
+theorem computing_isCanonical (x y z : T) (f : IEEEFloat.F32) (d : IEEEFloat.F64) (i : BitVec 32)
     (l : BitVec 64) (n : BitVec 128) :
     (add x y).isCanonical ∧ (sub x y).isCanonical ∧ (mul x y).isCanonical ∧
     (div x y).isCanonical ∧ (fmin x y).isCanonical ∧ (fmax x y).isCanonical ∧

@@ -124,20 +124,13 @@ def fmaxnm (a b : Bits f) : Bits f × Flags := minMaxNum f env true a b
 /-! ## Comparisons -/
 
 /-- `FPCompare`: unpack, the integer comparison, the IEEE invalid rule. -/
-def compare (signalNaNs : Bool) (a b : Bits f) : BitVec 4 × Flags :=
+def fpCompare (signalNaNs : Bool) (a b : Bits f) : BitVec 4 × Flags :=
   let r := (aarch64Policy env).unpack2 a b fun a b =>
     (IEEEFloat.Ref.cmp f a b, IEEEFloat.Spec.cmpFlags (aarch64Policy env) f signalNaNs a b)
   (Spec.nzcv r.1, r.2)
 
-def fcmp (a b : Bits f) : BitVec 4 × Flags := compare f env false a b
-def fcmpe (a b : Bits f) : BitVec 4 × Flags := compare f env true a b
-
-/-- The IEEE predicates, read from `fcmp` (quiet) and `fcmpe` (signalling). -/
-def eq (a b : Bits f) : Bool × Flags := let r := fcmp f env a b; (r.1 == 0b0110, r.2)
-def lt (a b : Bits f) : Bool × Flags := let r := fcmpe f env a b; (r.1 == 0b1000, r.2)
-def le (a b : Bits f) : Bool × Flags :=
-  let r := fcmpe f env a b; (r.1 == 0b1000 || r.1 == 0b0110, r.2)
-def unordered (a b : Bits f) : Bool × Flags := let r := fcmp f env a b; (r.1 == 0b0011, r.2)
+def fcmp (a b : Bits f) : BitVec 4 × Flags := fpCompare f env false a b
+def fcmpe (a b : Bits f) : BitVec 4 × Flags := fpCompare f env true a b
 
 /-! ## Conversions -/
 
@@ -216,24 +209,15 @@ theorem fminnm_eq_spec (a b : Bits f) : fminnm f env a b = Spec.fminnm f env a b
 theorem fmaxnm_eq_spec (a b : Bits f) : fmaxnm f env a b = Spec.fmaxnm f env a b :=
   minMax_eq_spec f env true _ _
 
-theorem compare_eq_spec (signalNaNs : Bool) (a b : Bits f) :
-    compare f env signalNaNs a b = Spec.compare f env signalNaNs a b := by
-  unfold compare Spec.compare IEEEFloat.Spec.compare
+theorem fpCompare_eq_spec (signalNaNs : Bool) (a b : Bits f) :
+    fpCompare f env signalNaNs a b = Spec.fpCompare f env signalNaNs a b := by
+  unfold fpCompare Spec.fpCompare IEEEFloat.Spec.compare
   simp only [IEEEFloat.Ref.cmp_eq_spec]
 
 theorem fcmp_eq_spec (a b : Bits f) : fcmp f env a b = Spec.fcmp f env a b :=
-  compare_eq_spec f env false a b
+  fpCompare_eq_spec f env false a b
 theorem fcmpe_eq_spec (a b : Bits f) : fcmpe f env a b = Spec.fcmpe f env a b :=
-  compare_eq_spec f env true a b
-
-theorem eq_eq_spec (a b : Bits f) : eq f env a b = Spec.eq f env a b := by
-  rw [eq_fcmp, eq, fcmp_eq_spec]
-theorem lt_eq_spec (a b : Bits f) : lt f env a b = Spec.lt f env a b := by
-  rw [lt_fcmpe, lt, fcmpe_eq_spec]
-theorem le_eq_spec (a b : Bits f) : le f env a b = Spec.le f env a b := by
-  rw [le_fcmpe, le, fcmpe_eq_spec]
-theorem unordered_eq_spec (a b : Bits f) : unordered f env a b = Spec.unordered f env a b := by
-  rw [unordered_fcmp, unordered, fcmp_eq_spec]
+  fpCompare_eq_spec f env true a b
 
 theorem fcvt_eq_spec (src dst : Format) (a : Bits src) :
     fcvt env src dst a = Spec.fcvt env src dst a := (fcvt_eq_ref env src dst a).symm

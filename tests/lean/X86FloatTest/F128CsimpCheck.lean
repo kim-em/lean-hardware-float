@@ -136,13 +136,12 @@ def policyDecls : List Name :=
 /-- The `C.LongDouble` entries with their own integer implementation. -/
 def ldOwn : List String :=
   ["fmin", "fmax", "copysign", "signbit", "isnan", "isinf", "isfinite", "isnormal", "fpclassify",
-   "convertEval", "ne", "gt", "ge", "cmpPred"]
+   "convertEval", "ne", "gt", "ge", "cmpPred", "toFloat", "toDouble", "ofFloat", "ofDouble"]
 
 /-- The `F128` operation each other `C.LongDouble` entry calls. -/
 def ldDirect : String → Option String
   | "fabs" => some "abs" | "ne" => some "eq" | "gt" => some "lt" | "ge" => some "le"
-  | "cmpPred" => some "cmp" | "toFloat" => some "toF32" | "toDouble" => some "toF64"
-  | "ofFloat" => some "ofF32" | "ofDouble" => some "ofF64"
+  | "cmpPred" => some "cmp"
   | "toInt32AnnexF" => some "truncInt32" | "toInt64AnnexF" => some "truncInt64"
   | "toInt128AnnexF" => some "truncInt128" | "toUInt32AnnexF" => some "truncUInt32"
   | "toUInt64AnnexF" => some "truncUInt64" | "toUInt128AnnexF" => some "truncUInt128"
@@ -154,8 +153,7 @@ hooked) has its own hook: to its integer implementation, or to the `F128`
 fast implementation it calls. -/
 def ldHooked : List (String × Name) :=
   ldOwn.map (fun s => (s, fastLD s)) ++
-  (["add", "sub", "mul", "div", "sqrt", "fma", "neg", "fabs", "eq", "lt", "le", "toFloat",
-    "toDouble", "ofFloat", "ofDouble", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "ofInt128",
+  (["add", "sub", "mul", "div", "sqrt", "fma", "neg", "fabs", "eq", "lt", "le", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "ofInt128",
     "ofUInt128", "toInt32?", "toInt64?", "toUInt32?", "toUInt64?", "toInt128?", "toUInt128?",
     "toInt32AnnexF", "toInt64AnnexF", "toInt128AnnexF", "toUInt32AnnexF", "toUInt64AnnexF",
     "toUInt128AnnexF"].filterMap fun s => (ldDirect s).map fun o => (s, fastF128 o))

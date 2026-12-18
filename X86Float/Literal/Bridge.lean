@@ -96,6 +96,8 @@ theorem F32.signedLiteral_of_ofSignedLiteral? {s : String} {b : F32} {fl : Flags
 
 namespace F64
 
+open IEEEFloat.F64 (lift)
+
 /-- **Shortest decimal, public round trip.** `F64.ofSignedLiteral?` accepts
 the shortest decimal string of every finite binary64 `b` (both zeros
 included) and returns exactly `b`. -/
@@ -118,6 +120,8 @@ end F64
 
 namespace F32
 
+open IEEEFloat.F32 (lift)
+
 /-- **Shortest decimal, public round trip.** `F32.ofSignedLiteral?` accepts
 the `f`-suffixed shortest decimal string of every finite binary32 `b` (both
 zeros included) and returns exactly `b`. -/
@@ -139,6 +143,8 @@ theorem ofSignedLiteral?_toHexString (b : F32) (hfin : b.isFinite = true) :
 end F32
 
 namespace F64
+
+open IEEEFloat.F64 (lift)
 
 /-- **Minimality, public parser.**  Every optionally signed decimal string
 `s` that `F64.ofSignedLiteral?` reads as the finite `b` has at least as many
@@ -175,6 +181,8 @@ theorem toShortestDecimal_closest (b : F64) (hfin : b.isFinite = true) {s : Stri
 end F64
 
 namespace F32
+
+open IEEEFloat.F32 (lift)
 
 /-- **Minimality, public parser.**  Every optionally signed decimal string
 `s` that `F32.ofSignedLiteral?` reads as the finite `b` has at least as many

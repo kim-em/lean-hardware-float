@@ -102,10 +102,12 @@ namespace Env
 
 /-- The default environment: FPCR = 0 (round to nearest even, no flushing,
 NaN propagation, IEEE half precision, no traps). -/
-def default : Env := {}
+@[inline] def default : Env := {}
 
 /-- The rounding mode selected by `RMode`. -/
 def mode (env : Env) : RoundingMode := env.rmode.toMode
+
+theorem mode_default : Env.default.mode = .nearestEven := rfl
 
 /-- The trap enables, as a set of flags (`IDE` is the denormal flag). -/
 def traps (env : Env) : Flags :=

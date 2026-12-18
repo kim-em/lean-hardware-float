@@ -19,8 +19,8 @@ definitions in `X86Float.SSE` listed in `sseSpecFns`), an API function
 compiled without its hook, nor `Rat`, nor the reference implementation
 (`IEEEFloat.Ref`, `AArch64Float.Ref`): the conversions have no
 fallback, large magnitudes take the sticky-compression kernel
-(`IEEEFloat.Fast.ofNatMagW`), and the A64 fixed-format API calls the
-kernels without the `Good f` test (`AArch64Float.Fast.scvtfGood`).  It also
+(`IEEEFloat.Fast.ofNatMagW`), and the A64 API calls the word kernel
+`AArch64Float.Fast.ofIntU`, which has no format test.  It also
 walks the callers in `X86FloatTest.Int128NarrowX86`/`Int128NarrowA64`,
 compiled under the narrow imports `X86Float.C.Int128` and
 `AArch64Float.C.Int128`, from their own code.

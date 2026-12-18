@@ -64,10 +64,12 @@ def x86CS (a' : BitVec 32) (ulp : Bool := false) : String :=
   let a := IEEEFloat.F32.ofBits a'
   render (X86Float.C.Single.toInt32? a) (X86Float.C.Single.toInt64? a) (X86Float.C.Single.toUInt32? a)
     (X86Float.C.Single.toUInt64? a) ulp
-def a64CD (a : BitVec 64) (ulp : Bool := false) : String :=
+def a64CD (a' : BitVec 64) (ulp : Bool := false) : String :=
+  let a := IEEEFloat.F64.ofBits a'
   render (AArch64Float.C.Double.toInt32? a) (AArch64Float.C.Double.toInt64? a)
     (AArch64Float.C.Double.toUInt32? a) (AArch64Float.C.Double.toUInt64? a) ulp
-def a64CS (a : BitVec 32) (ulp : Bool := false) : String :=
+def a64CS (a' : BitVec 32) (ulp : Bool := false) : String :=
+  let a := IEEEFloat.F32.ofBits a'
   render (AArch64Float.C.Single.toInt32? a) (AArch64Float.C.Single.toInt64? a)
     (AArch64Float.C.Single.toUInt32? a) (AArch64Float.C.Single.toUInt64? a) ulp
 

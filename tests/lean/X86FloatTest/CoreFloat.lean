@@ -103,11 +103,11 @@ def w64 : Width where
       | "mul" => X86Bits.F64.mul (b 0) (b 1) | "div" => X86Bits.F64.div (b 0) (b 1)
       | "sqrt" => X86Bits.F64.sqrt (b 0) | _ => X86Bits.F64.fma (b 0) (b 1) (b 2)).toNat
   a64 op l :=
-    let b i : BitVec 64 := BitVec.ofNat 64 (get l i)
+    let b i : IEEEFloat.F64 := .ofBits (BitVec.ofNat 64 (get l i))
     (match op with
       | "add" => AArch64Float.F64.add (b 0) (b 1) | "sub" => AArch64Float.F64.sub (b 0) (b 1)
       | "mul" => AArch64Float.F64.mul (b 0) (b 1) | "div" => AArch64Float.F64.div (b 0) (b 1)
-      | "sqrt" => AArch64Float.F64.sqrt (b 0) | _ => AArch64Float.F64.madd (b 0) (b 1) (b 2)).toNat
+      | "sqrt" => AArch64Float.F64.sqrt (b 0) | _ => AArch64Float.F64.madd (b 0) (b 1) (b 2)).toBits.toNat
 
 def w32 : Width where
   name := "binary32"
@@ -129,11 +129,11 @@ def w32 : Width where
       | "mul" => X86Bits.F32.mul (b 0) (b 1) | "div" => X86Bits.F32.div (b 0) (b 1)
       | "sqrt" => X86Bits.F32.sqrt (b 0) | _ => X86Bits.F32.fma (b 0) (b 1) (b 2)).toNat
   a64 op l :=
-    let b i : BitVec 32 := BitVec.ofNat 32 (get l i)
+    let b i : IEEEFloat.F32 := .ofBits (BitVec.ofNat 32 (get l i))
     (match op with
       | "add" => AArch64Float.F32.add (b 0) (b 1) | "sub" => AArch64Float.F32.sub (b 0) (b 1)
       | "mul" => AArch64Float.F32.mul (b 0) (b 1) | "div" => AArch64Float.F32.div (b 0) (b 1)
-      | "sqrt" => AArch64Float.F32.sqrt (b 0) | _ => AArch64Float.F32.madd (b 0) (b 1) (b 2)).toNat
+      | "sqrt" => AArch64Float.F32.sqrt (b 0) | _ => AArch64Float.F32.madd (b 0) (b 1) (b 2)).toBits.toNat
 
 def isNaN (W : Width) (x : Nat) : Bool :=
   haveI := W.wf; Bits.isNaN (f := W.fmt) (BitVec.ofNat _ x)
@@ -249,24 +249,25 @@ def more64 (fault : FaultKind) : IO (Nat × Nat) := do
     let fb := (Float.ofBits (b).toUInt64)
     let ba : BitVec 64 := BitVec.ofNat 64 a
     let bb : BitVec 64 := BitVec.ofNat 64 b
+    let (va, vb) : IEEEFloat.F64 × IEEEFloat.F64 := (.ofBits ba, .ofBits bb)
     -- comparisons: `lt_eq_float` and the rest, both architectures
-    for (nm, x, y, c) in [("lt", X86Bits.F64.lt ba bb, AArch64Float.F64.lt ba bb, fa.lt fb),
-        ("le", X86Bits.F64.le ba bb, AArch64Float.F64.le ba bb, fa.le fb),
-        ("beq", X86Bits.F64.eq ba bb, AArch64Float.F64.eq ba bb, fa.beq fb)] do
+    for (nm, x, y, c) in [("lt", X86Bits.F64.lt ba bb, AArch64Float.F64.lt va vb, fa.lt fb),
+        ("le", X86Bits.F64.le ba bb, AArch64Float.F64.le va vb, fa.le fb),
+        ("beq", X86Bits.F64.eq ba bb, AArch64Float.F64.eq va vb, fa.beq fb)] do
       checked := checked + 2
       bad ← tally s!"{nm} binary64" (x == c && y == c) bad [a, b]
     -- `float_lt`: on `Float` inputs
     checked := checked + 1
     bad ← tally "float_lt binary64" (fa.lt fb == X86Bits.F64.lt (W.hostIn a |> BitVec.ofNat 64) (W.hostIn b |> BitVec.ofNat 64)) bad [a, b]
     -- A64 `fmin`/`fmax`: as the arithmetic, NaN-canonical on `Float`, isNaN/eq on raw
-    for (nm, r, c) in [("minimum", AArch64Float.F64.min ba bb, (Float.minimum fa fb).toBits.toNat),
-        ("maximum", AArch64Float.F64.max ba bb, (Float.maximum fa fb).toBits.toNat)] do
+    for (nm, r, c) in [("minimum", (AArch64Float.F64.min va vb).toBits, (Float.minimum fa fb).toBits.toNat),
+        ("maximum", (AArch64Float.F64.max va vb).toBits, (Float.maximum fa fb).toBits.toNat)] do
       checked := checked + 1
       bad ← tally s!"a64 {nm} binary64" (isNaN W (f r.toNat) == isNaN W c && (isNaN W c || (f r.toNat) == c)) bad [a, b]
     -- A64 `fminnm`/`fmaxnm` without signalling NaNs
     if !(Bits.isSNaN (f := Format.binary64) ba) && !(Bits.isSNaN (f := Format.binary64) bb) then
-      for (nm, r, c) in [("minimumNumber", AArch64Float.F64.minnm ba bb, (Float.minimumNumber fa fb).toBits.toNat),
-          ("maximumNumber", AArch64Float.F64.maxnm ba bb, (Float.maximumNumber fa fb).toBits.toNat)] do
+      for (nm, r, c) in [("minimumNumber", (AArch64Float.F64.minnm va vb).toBits, (Float.minimumNumber fa fb).toBits.toNat),
+          ("maximumNumber", (AArch64Float.F64.maxnm va vb).toBits, (Float.maximumNumber fa fb).toBits.toNat)] do
         checked := checked + 1
         bad ← tally s!"a64 {nm} binary64" (isNaN W (f r.toNat) == isNaN W c && (isNaN W c || (f r.toNat) == c)) bad [a, b]
     -- the neutral IEEE forms on every input, signalling NaNs included (`isNaN64_minimumNumber`,
@@ -299,17 +300,17 @@ def more64 (fault : FaultKind) : IO (Nat × Nat) := do
     bad ← tally "isFinite binary64" (X86Bits.F64.isFinite ba == fa.isFinite) bad [a]
     bad ← tally "toBits binary64" (fa.toBits.toNat == canon W a) bad [a]
     -- sign operations
-    for (nm, x, y, c) in [("neg", X86Bits.F64.neg ba, AArch64Float.F64.neg ba, (-fa).toBits.toNat),
-        ("abs", X86Bits.F64.abs ba, AArch64Float.F64.abs ba, (Float.abs fa).toBits.toNat)] do
+    for (nm, x, y, c) in [("neg", X86Bits.F64.neg ba, (IEEEFloat.F64.neg (.ofBits ba)).toBits, (-fa).toBits.toNat),
+        ("abs", X86Bits.F64.abs ba, (IEEEFloat.F64.abs (.ofBits ba)).toBits, (Float.abs fa).toBits.toNat)] do
       checked := checked + 2
       for r in [x, y] do
         bad ← tally s!"{nm} binary64" (isNaN W (f r.toNat) == isNaN W c && (isNaN W c || (f r.toNat) == c)) bad [a]
     -- to integers: A64 saturating on every input; x86 in range
     checked := checked + 4
-    bad ← tally "toUInt32 binary64" (fa.toUInt32.toBitVec == AArch64Float.F64.cvtzu32 ba) bad [a]
-    bad ← tally "toUInt64 binary64" (fa.toUInt64.toBitVec == AArch64Float.F64.cvtzu64 ba) bad [a]
-    bad ← tally "toInt32 binary64" (fa.toInt32.toBitVec == AArch64Float.F64.cvtzs32 ba) bad [a]
-    bad ← tally "toInt64 binary64" (fa.toInt64.toBitVec == AArch64Float.F64.cvtzs64 ba) bad [a]
+    bad ← tally "toUInt32 binary64" (fa.toUInt32.toBitVec == (AArch64Float.F64.cvtzu32 (.ofBits ba)).toBitVec) bad [a]
+    bad ← tally "toUInt64 binary64" (fa.toUInt64.toBitVec == (AArch64Float.F64.cvtzu64 (.ofBits ba)).toBitVec) bad [a]
+    bad ← tally "toInt32 binary64" (fa.toInt32.toBitVec == (AArch64Float.F64.cvtzs32 (.ofBits ba)).toBitVec) bad [a]
+    bad ← tally "toInt64 binary64" (fa.toInt64.toBitVec == (AArch64Float.F64.cvtzs64 (.ofBits ba)).toBitVec) bad [a]
     for (nm, s, n, c) in [("toInt8", true, 8, fa.toInt8.toBitVec.toNat), ("toInt16", true, 16, fa.toInt16.toBitVec.toNat),
         ("toUInt8", false, 8, fa.toUInt8.toNat), ("toUInt16", false, 16, fa.toUInt16.toNat)] do
       checked := checked + 1
@@ -332,14 +333,14 @@ def more64 (fault : FaultKind) : IO (Nat × Nat) := do
     let b : BitVec 64 := BitVec.ofNat 64 n
     checked := checked + 4
     bad ← tally "UInt64.toFloat binary64" ((n.toUInt64.toFloat).toBits.toNat == (f (X86Bits.F64.ofUInt64 b).toNat) &&
-      (n.toUInt64.toFloat).toBits.toNat == (f (AArch64Float.F64.ofUInt64 b).toNat)) bad [n]
+      (n.toUInt64.toFloat).toBits.toNat == (f (AArch64Float.F64.ofUInt64 (.ofBitVec b)).toBits.toNat)) bad [n]
     bad ← tally "Int64.toFloat binary64" ((n.toUInt64.toInt64.toFloat).toBits.toNat == (f (X86Bits.F64.ofInt64 b).toNat) &&
-      (n.toUInt64.toInt64.toFloat).toBits.toNat == (f (AArch64Float.F64.ofInt64 b).toNat)) bad [n]
+      (n.toUInt64.toInt64.toFloat).toBits.toNat == (f (AArch64Float.F64.ofInt64 (.ofBitVec b)).toBits.toNat)) bad [n]
     let c : BitVec 32 := BitVec.ofNat 32 n
     bad ← tally "UInt32.toFloat binary64" ((n.toUInt32.toFloat).toBits.toNat == (f (X86Bits.F64.ofUInt32 c).toNat) &&
-      (n.toUInt32.toFloat).toBits.toNat == (f (AArch64Float.F64.ofUInt32 c).toNat)) bad [n]
+      (n.toUInt32.toFloat).toBits.toNat == (f (AArch64Float.F64.ofUInt32 (.ofBitVec c)).toBits.toNat)) bad [n]
     bad ← tally "Int32.toFloat binary64" ((n.toUInt32.toInt32.toFloat).toBits.toNat == (f (X86Bits.F64.ofInt32 c).toNat) &&
-      (n.toUInt32.toInt32.toFloat).toBits.toNat == (f (AArch64Float.F64.ofInt32 c).toNat)) bad [n]
+      (n.toUInt32.toInt32.toFloat).toBits.toNat == (f (AArch64Float.F64.ofInt32 (.ofBitVec c)).toBits.toNat)) bad [n]
     checked := checked + 2
     bad ← tally "UInt16.toFloat binary64" ((n.toUInt16.toFloat).toBits.toNat ==
       (f (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary64 .nearestEven n.toUInt16.toNat).1.toNat)) bad [n]
@@ -366,24 +367,25 @@ def more32 (fault : FaultKind) : IO (Nat × Nat) := do
     let fb := (Float32.ofBits (b).toUInt32)
     let ba : BitVec 32 := BitVec.ofNat 32 a
     let bb : BitVec 32 := BitVec.ofNat 32 b
+    let (va, vb) : IEEEFloat.F32 × IEEEFloat.F32 := (.ofBits ba, .ofBits bb)
     -- comparisons: `lt_eq_float` and the rest, both architectures
-    for (nm, x, y, c) in [("lt", X86Bits.F32.lt ba bb, AArch64Float.F32.lt ba bb, fa.lt fb),
-        ("le", X86Bits.F32.le ba bb, AArch64Float.F32.le ba bb, fa.le fb),
-        ("beq", X86Bits.F32.eq ba bb, AArch64Float.F32.eq ba bb, fa.beq fb)] do
+    for (nm, x, y, c) in [("lt", X86Bits.F32.lt ba bb, AArch64Float.F32.lt va vb, fa.lt fb),
+        ("le", X86Bits.F32.le ba bb, AArch64Float.F32.le va vb, fa.le fb),
+        ("beq", X86Bits.F32.eq ba bb, AArch64Float.F32.eq va vb, fa.beq fb)] do
       checked := checked + 2
       bad ← tally s!"{nm} binary32" (x == c && y == c) bad [a, b]
     -- `float_lt`: on `Float` inputs
     checked := checked + 1
     bad ← tally "float_lt binary32" (fa.lt fb == X86Bits.F32.lt (W.hostIn a |> BitVec.ofNat 32) (W.hostIn b |> BitVec.ofNat 32)) bad [a, b]
     -- A64 `fmin`/`fmax`: as the arithmetic, NaN-canonical on `Float`, isNaN/eq on raw
-    for (nm, r, c) in [("minimum", AArch64Float.F32.min ba bb, (Float32.minimum fa fb).toBits.toNat),
-        ("maximum", AArch64Float.F32.max ba bb, (Float32.maximum fa fb).toBits.toNat)] do
+    for (nm, r, c) in [("minimum", (AArch64Float.F32.min va vb).toBits, (Float32.minimum fa fb).toBits.toNat),
+        ("maximum", (AArch64Float.F32.max va vb).toBits, (Float32.maximum fa fb).toBits.toNat)] do
       checked := checked + 1
       bad ← tally s!"a64 {nm} binary32" (isNaN W (f r.toNat) == isNaN W c && (isNaN W c || (f r.toNat) == c)) bad [a, b]
     -- A64 `fminnm`/`fmaxnm` without signalling NaNs
     if !(Bits.isSNaN (f := Format.binary32) ba) && !(Bits.isSNaN (f := Format.binary32) bb) then
-      for (nm, r, c) in [("minimumNumber", AArch64Float.F32.minnm ba bb, (Float32.minimumNumber fa fb).toBits.toNat),
-          ("maximumNumber", AArch64Float.F32.maxnm ba bb, (Float32.maximumNumber fa fb).toBits.toNat)] do
+      for (nm, r, c) in [("minimumNumber", (AArch64Float.F32.minnm va vb).toBits, (Float32.minimumNumber fa fb).toBits.toNat),
+          ("maximumNumber", (AArch64Float.F32.maxnm va vb).toBits, (Float32.maximumNumber fa fb).toBits.toNat)] do
         checked := checked + 1
         bad ← tally s!"a64 {nm} binary32" (isNaN W (f r.toNat) == isNaN W c && (isNaN W c || (f r.toNat) == c)) bad [a, b]
     -- the neutral IEEE forms on every input, signalling NaNs included (`isNaN32_minimumNumber`,
@@ -416,17 +418,17 @@ def more32 (fault : FaultKind) : IO (Nat × Nat) := do
     bad ← tally "isFinite binary32" (X86Bits.F32.isFinite ba == fa.isFinite) bad [a]
     bad ← tally "toBits binary32" (fa.toBits.toNat == canon W a) bad [a]
     -- sign operations
-    for (nm, x, y, c) in [("neg", X86Bits.F32.neg ba, AArch64Float.F32.neg ba, (-fa).toBits.toNat),
-        ("abs", X86Bits.F32.abs ba, AArch64Float.F32.abs ba, (Float32.abs fa).toBits.toNat)] do
+    for (nm, x, y, c) in [("neg", X86Bits.F32.neg ba, (IEEEFloat.F32.neg (.ofBits ba)).toBits, (-fa).toBits.toNat),
+        ("abs", X86Bits.F32.abs ba, (IEEEFloat.F32.abs (.ofBits ba)).toBits, (Float32.abs fa).toBits.toNat)] do
       checked := checked + 2
       for r in [x, y] do
         bad ← tally s!"{nm} binary32" (isNaN W (f r.toNat) == isNaN W c && (isNaN W c || (f r.toNat) == c)) bad [a]
     -- to integers: A64 saturating on every input; x86 in range
     checked := checked + 4
-    bad ← tally "toUInt32 binary32" (fa.toUInt32.toBitVec == AArch64Float.F32.cvtzu32 ba) bad [a]
-    bad ← tally "toUInt64 binary32" (fa.toUInt64.toBitVec == AArch64Float.F32.cvtzu64 ba) bad [a]
-    bad ← tally "toInt32 binary32" (fa.toInt32.toBitVec == AArch64Float.F32.cvtzs32 ba) bad [a]
-    bad ← tally "toInt64 binary32" (fa.toInt64.toBitVec == AArch64Float.F32.cvtzs64 ba) bad [a]
+    bad ← tally "toUInt32 binary32" (fa.toUInt32.toBitVec == (AArch64Float.F32.cvtzu32 (.ofBits ba)).toBitVec) bad [a]
+    bad ← tally "toUInt64 binary32" (fa.toUInt64.toBitVec == (AArch64Float.F32.cvtzu64 (.ofBits ba)).toBitVec) bad [a]
+    bad ← tally "toInt32 binary32" (fa.toInt32.toBitVec == (AArch64Float.F32.cvtzs32 (.ofBits ba)).toBitVec) bad [a]
+    bad ← tally "toInt64 binary32" (fa.toInt64.toBitVec == (AArch64Float.F32.cvtzs64 (.ofBits ba)).toBitVec) bad [a]
     for (nm, s, n, c) in [("toInt8", true, 8, fa.toInt8.toBitVec.toNat), ("toInt16", true, 16, fa.toInt16.toBitVec.toNat),
         ("toUInt8", false, 8, fa.toUInt8.toNat), ("toUInt16", false, 16, fa.toUInt16.toNat)] do
       checked := checked + 1
@@ -449,14 +451,14 @@ def more32 (fault : FaultKind) : IO (Nat × Nat) := do
     let b : BitVec 64 := BitVec.ofNat 64 n
     checked := checked + 4
     bad ← tally "UInt64.toFloat32 binary32" ((n.toUInt64.toFloat32).toBits.toNat == (f (X86Bits.F32.ofUInt64 b).toNat) &&
-      (n.toUInt64.toFloat32).toBits.toNat == (f (AArch64Float.F32.ofUInt64 b).toNat)) bad [n]
+      (n.toUInt64.toFloat32).toBits.toNat == (f (AArch64Float.F32.ofUInt64 (.ofBitVec b)).toBits.toNat)) bad [n]
     bad ← tally "Int64.toFloat32 binary32" ((n.toUInt64.toInt64.toFloat32).toBits.toNat == (f (X86Bits.F32.ofInt64 b).toNat) &&
-      (n.toUInt64.toInt64.toFloat32).toBits.toNat == (f (AArch64Float.F32.ofInt64 b).toNat)) bad [n]
+      (n.toUInt64.toInt64.toFloat32).toBits.toNat == (f (AArch64Float.F32.ofInt64 (.ofBitVec b)).toBits.toNat)) bad [n]
     let c : BitVec 32 := BitVec.ofNat 32 n
     bad ← tally "UInt32.toFloat32 binary32" ((n.toUInt32.toFloat32).toBits.toNat == (f (X86Bits.F32.ofUInt32 c).toNat) &&
-      (n.toUInt32.toFloat32).toBits.toNat == (f (AArch64Float.F32.ofUInt32 c).toNat)) bad [n]
+      (n.toUInt32.toFloat32).toBits.toNat == (f (AArch64Float.F32.ofUInt32 (.ofBitVec c)).toBits.toNat)) bad [n]
     bad ← tally "Int32.toFloat32 binary32" ((n.toUInt32.toInt32.toFloat32).toBits.toNat == (f (X86Bits.F32.ofInt32 c).toNat) &&
-      (n.toUInt32.toInt32.toFloat32).toBits.toNat == (f (AArch64Float.F32.ofInt32 c).toNat)) bad [n]
+      (n.toUInt32.toInt32.toFloat32).toBits.toNat == (f (AArch64Float.F32.ofInt32 (.ofBitVec c)).toBits.toNat)) bad [n]
     checked := checked + 2
     bad ← tally "UInt16.toFloat32 binary32" ((n.toUInt16.toFloat32).toBits.toNat ==
       (f (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary32 .nearestEven n.toUInt16.toNat).1.toNat)) bad [n]

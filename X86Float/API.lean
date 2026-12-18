@@ -42,18 +42,10 @@ it; execution is made fast by proved `@[csimp]` replacements that read the
 
 namespace X86Float
 
-/-- A binary32 specification result on bit patterns, as a value. -/
-@[inline] def F32.lift (r : BitVec 32 × Flags) : F32 × Flags := (F32.ofBits r.1, r.2)
-/-- A binary64 specification result on bit patterns, as a value. -/
-@[inline] def F64.lift (r : BitVec 64 × Flags) : F64 × Flags := (F64.ofBits r.1, r.2)
-
-@[simp] theorem F32.lift_fst (r : BitVec 32 × Flags) : (F32.lift r).1 = F32.ofBits r.1 := rfl
-@[simp] theorem F32.lift_snd (r : BitVec 32 × Flags) : (F32.lift r).2 = r.2 := rfl
-@[simp] theorem F64.lift_fst (r : BitVec 64 × Flags) : (F64.lift r).1 = F64.ofBits r.1 := rfl
-@[simp] theorem F64.lift_snd (r : BitVec 64 × Flags) : (F64.lift r).2 = r.2 := rfl
-
 /-! ## binary32 -/
 namespace F32
+
+open IEEEFloat.F32 (lift)
 
 /-- The format. -/
 abbrev fmt : Format := Format.binary32
@@ -181,6 +173,8 @@ end F32
 
 /-! ## binary64 -/
 namespace F64
+
+open IEEEFloat.F64 (lift)
 
 /-- The format. -/
 abbrev fmt : Format := Format.binary64

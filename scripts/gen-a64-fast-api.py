@@ -5,11 +5,16 @@
 # Generate the fast twin of the AArch64 public API and its `@[csimp]`
 # hooks from AArch64Float/API.lean:
 #   AArch64Float/FastAPI.lean `AArch64Float.Fast.F16/F32/F64.<name>`: every
-#                             API function with `Spec.*` replaced by `Fast.*`
-#                             and `EnvOps.*` by `Fast.EnvOps.*`;
+#                             API function with the same signature, running
+#                             the word kernels of AArch64Float/Fast/Basic.lean
+#                             on the `bits` of the value types;
 #   AArch64Float/Csimp.lean   `@[csimp] theorem <NS>.<name>_eq_fast :
-#                             @<NS>.<name> = @Fast.<NS>.<name>`, proved from
-#                             the `Fast.*_eq_spec` / `Fast.EnvOps.*_eq_spec` lemmas.
+#                             @<NS>.<name> = @Fast.<NS>.<name>`, each proved
+#                             from the lemmas its operation needs (the kernel's
+#                             `Fast.*_spec` and the value boundary of
+#                             AArch64Float/Fast/Values.lean).
+# The twin of each function is chosen by its name (`add`, `addWith`,
+# `addEnv`, ...); a name the table below does not know is an error.
 # Usage: scripts/gen-a64-fast-api.py [--check]   (--check: fail if out of date)
 import re, sys, os
 
@@ -24,8 +29,10 @@ Released under the Apache License 2.0; see LICENSE.
 module
 """
 
+# ---------------------------------------------------------------- parsing
+
 start = re.compile(r"^(?:@\[inherit_doc \w+\] )?def (\w+)")
-blocks = []  # (namespace, name, lines)
+blocks = []  # (namespace, name, text)
 ns = None
 cur = None
 for line in api:
@@ -40,105 +47,293 @@ for line in api:
     m = start.match(line)
     if m:
         if cur: blocks.append(cur)
-        cur = (ns, m.group(1), [line]); continue
-    if cur and line.startswith("  ") or (cur and line.startswith("    ")):
+        cur = [ns, m.group(1), [line]]; continue
+    if cur and line.startswith("  "):
         cur[2].append(line); continue
     if cur:
         blocks.append(cur); cur = None
 if cur: blocks.append(cur)
 
+def split_def(text):
+    """(signature, body) at the first `:=` outside brackets."""
+    depth = 0
+    for i, c in enumerate(text):
+        if c in "([{": depth += 1
+        elif c in ")]}": depth -= 1
+        elif c == ":" and depth == 0 and text[i:i + 2] == ":=":
+            return text[:i].rstrip(), text[i + 2:].strip()
+    raise SystemExit(f"no body: {text}")
+
 def binders(sig):
-    """Explicit binder names of a def signature (up to the result type)."""
+    """Explicit binder names of a def signature."""
     names = []
     for g in re.finditer(r"\(([^():]+):", sig):
         names += g.group(1).split()
     return names
 
-def twin(ns, lines):
-    text = "\n".join(lines)
-    text = re.sub(r"^@\[inherit_doc \w+\] ", "", text)
-    text = re.sub(r"\bSpec\.", "AArch64Float.Fast.", text)
-    text = re.sub(r"\bEnvOps\.", "AArch64Float.Fast.EnvOps.", text)
-    # the fixed formats satisfy `Good`: no reference fallback in compiled code
-    text = re.sub(r"\bAArch64Float\.Fast\.(scvtf|ucvtf)\b", r"AArch64Float.Fast.\1Good", text)
-    text = re.sub(r"\bfmt\b", f"AArch64Float.{ns}.fmt", text)
-    return text
+# ---------------------------------------------------------------- per format
 
-ref_api = [HEADER, "public import AArch64Float.API", "public import AArch64Float.Fast", "",
-           "@[expose] public section", "",
-           "/-!",
-           "# The fast twin of the public API",
-           "",
-           "`AArch64Float.Fast.F64.addWith` and the rest: each function of",
-           "`AArch64Float.F16`/`F32`/`F64` (`AArch64Float/API.lean`) with the",
-           "specification replaced by the fast implementation",
-           "(`AArch64Float.Fast`, `Fast.EnvOps`).  `AArch64Float/Csimp.lean` proves each",
-           "equal to its API function and registers it as the API's compiled code.",
-           "",
-           "The names are those of the API, so with both `AArch64Float` and",
-           "`AArch64Float.Fast` open, `F64.add` and the rest are ambiguous; write",
-           "`AArch64Float.F64.add` or `Fast.F64.add`.",
-           "-/", "",
-           "namespace AArch64Float.Fast", "", "open IEEEFloat", ""]
-names = {}
-for ns in ["F16", "F32", "F64"]:
-    ref_api.append(f"namespace {ns}")
-    ref_api.append("")
-    for (n, name, lines) in blocks:
-        if n != ns or name == "fmt":
-            continue
-        names.setdefault(ns, []).append((name, binders(lines[0].split(":=")[0]), "\n".join(lines)))
-        ref_api.append(twin(ns, lines))
-    ref_api.append("")
-    ref_api.append(f"end {ns}")
-    ref_api.append("")
-ref_api.append("end AArch64Float.Fast")
-ref_api.append("")
+NUM = {"F16": "16", "F32": "32", "F64": "64"}
+FMT = {"F16": "binary16", "F32": "binary32", "F64": "binary64", "BF16": "bfloat16"}
+GOOD = {f: f"IEEEFloat.Fast.good_{FMT[f]}" for f in FMT}
+VAL = {"F16": "Fast.v16", "F32": "Fast.v32", "F64": "Fast.v64", "BF16": "Fast.vbf"}
+OUT = {"F16": "Fast.out16", "F32": "Fast.out32", "F64": "Fast.out64", "BF16": "Fast.outbf"}
+TOU = {"F16": "Fast.toU_f16", "F32": "Fast.toU_f32", "F64": "Fast.toU_f64"}
+TOUNEG = {"F16": "Fast.toU_fneg16", "F32": "Fast.toU_fneg32", "F64": "Fast.toU_fneg64"}
+OFU = {"F16": "Fast.ofBits_ofU16", "F32": "Fast.ofBits_ofU32", "F64": "Fast.ofBits_ofU64",
+       "BF16": "Fast.ofBits_ofUbf"}
+LIFTOUT = {"F16": "Fast.lift_outB16", "F32": "Fast.lift_outB32", "F64": "Fast.lift_outB64",
+           "BF16": "Fast.lift_outBbf"}
+FNEG = {"F16": "Fast.ofBits_fneg16", "F32": "Fast.ofBits_fneg32", "F64": "Fast.ofBits_fneg64"}
+# integer results: word to value, and the lemma reading it back from the specification
+INT = {"Int32": ("Fast.i32", "Fast.i32_eq"), "Int64": ("UInt64.toInt64", "Fast.i64_eq"),
+       "UInt32": ("UInt64.toUInt32", "Fast.u32_eq"), "UInt64": (None, "Fast.u64_eq")}
+INTIN = {"Int32": "Fast.toInt_toBitVec32", "Int64": "Fast.toInt_toBitVec64",
+         "UInt32": "Fast.toNat_toBitVec32", "UInt64": "Fast.toNat_toBitVec64"}
 
-eqs = """Fast.fadd_eq_spec Fast.fsub_eq_spec Fast.fmul_eq_spec Fast.fdiv_eq_spec Fast.fsqrt_eq_spec Fast.fneg_eq_spec Fast.fabs_eq_spec Fast.fnmul_eq_spec Fast.fmadd_eq_spec Fast.fmsub_eq_spec Fast.fnmadd_eq_spec Fast.fnmsub_eq_spec Fast.fmin_eq_spec Fast.fmax_eq_spec Fast.fminnm_eq_spec Fast.fmaxnm_eq_spec Fast.fcmp_eq_spec Fast.fcmpe_eq_spec Fast.eq_eq_spec Fast.lt_eq_spec Fast.le_eq_spec Fast.unordered_eq_spec Fast.fcvt_eq_spec Fast.bfcvt_eq_spec Fast.scvtf_eq_spec Fast.ucvtf_eq_spec Fast.scvtfGood_binary16 Fast.ucvtfGood_binary16 Fast.scvtfGood_binary32 Fast.ucvtfGood_binary32 Fast.scvtfGood_binary64 Fast.ucvtfGood_binary64 Fast.toFixed_eq_spec Fast.EnvOps.fadd_eq_spec Fast.EnvOps.fsub_eq_spec Fast.EnvOps.fmul_eq_spec Fast.EnvOps.fdiv_eq_spec Fast.EnvOps.fsqrt_eq_spec Fast.EnvOps.fnmul_eq_spec Fast.EnvOps.fmadd_eq_spec Fast.EnvOps.fmsub_eq_spec Fast.EnvOps.fnmadd_eq_spec Fast.EnvOps.fnmsub_eq_spec Fast.EnvOps.fmin_eq_spec Fast.EnvOps.fmax_eq_spec Fast.EnvOps.fminnm_eq_spec Fast.EnvOps.fmaxnm_eq_spec Fast.EnvOps.fneg_eq_spec Fast.EnvOps.fabs_eq_spec Fast.EnvOps.fcmp_eq_spec Fast.EnvOps.fcmpe_eq_spec Fast.EnvOps.fcvt_eq_spec Fast.EnvOps.bfcvt_eq_spec Fast.EnvOps.scvtf_eq_spec Fast.EnvOps.ucvtf_eq_spec Fast.EnvOps.toFixed_eq_spec"""
-import textwrap
-def wrap(items, indent="    "):
-    return textwrap.fill(", ".join(items), width=100, initial_indent=indent,
-                         subsequent_indent=indent, break_long_words=False, break_on_hyphens=False)
-eqlist = wrap(eqs.split())
+def word(f, x):
+    return f"{x}.bits" if f == "F64" else f"(Fast.w{NUM[f]} {x})"
 
+ARITH2 = {"add": ("faddU", "fadd"), "sub": ("fsubU", "fsub"), "mul": ("fmulU", "fmul"),
+          "div": ("fdivU", "fdiv")}
+MINMAX = {"min": ("minMaxU", "false", "fmin"), "max": ("minMaxU", "true", "fmax"),
+          "minnm": ("minMaxNumU", "false", "fminnm"), "maxnm": ("minMaxNumU", "true", "fmaxnm")}
+FMA3 = {"msub": ("n.neg", "m", "a", "fmsub"), "nmadd": ("n.neg", "m", "a.neg", "fnmadd"),
+        "nmsub": ("n", "m", "a.neg", "fnmsub")}
+CMP = {"cmp": ("false", "fcmp"), "cmpe": ("true", "fcmpe")}
+PRED = {"eq": "eqU", "lt": "ltU", "le": "leU", "unordered": "unorderedU"}
+CVT = re.compile(r"^cvt([znamp])([su])(32|64)$")
+
+def tb(xs):
+    """The specification's operands: `x.toBits`, a negated operand as `Spec.fneg`."""
+    return " ".join(f"(Spec.fneg Format.{FMT[CUR[0]]} {x[:-4]}.toBits)" if x.endswith(".neg") else f"{x}.toBits"
+                    for x in xs)
+
+CUR = [None]
+
+def mapfin(d):
+    """`Outcome.map_finish` at a result of format `d`, typed as the API's outcome."""
+    return {"F16": "Fast.map_finish16", "F32": "Fast.map_finish32", "F64": "Fast.map_finish64",
+            "BF16": "Fast.map_finishbf"}[d] + ", Outcome.map_finish"
+
+def fl(f):
+    return f"(EnvOps.flushes (aarch64Policy env) {fmt(f)})"
+
+def fmt(f):
+    return f"Format.{FMT[f]}"
+
+def twin(f, name, sig, body):
+    """The fast body and the hook's proof of the function `name` of `f`."""
+    T = fmt(f)
+    CUR[0] = f
+    w = lambda x: word(f, x)
+    hook_base = [f"AArch64Float.{f}.{name}", f"AArch64Float.Fast.{f}.{name}"]
+    if name.endswith("Env"):
+        base, form = name[:-3], "Env"
+    elif name.endswith("With"):
+        base, form = name[:-4], "With"
+    else:
+        base, form = name, ""
+    # forms written in terms of other API functions: the same body, hooks of those
+    if form == "" or (form == "With" and base in ["nmul"] + list(FMA3)):
+        refs = sorted(set(re.findall(r"\b(\w+With)\b", body)))
+        return body, hook_base + [f"{r}_eq_fast" for r in refs]
+    good = GOOD[f]
+    if base in ARITH2 or base in ["sqrt", "madd"]:
+        k, ins, args = {"sqrt": ("fsqrtU", "fsqrt", ["a"]), "madd": ("fmaddU", "fmadd", ["n", "m", "a"])}.get(
+            base, (ARITH2.get(base, (None, None))[0], ARITH2.get(base, (None, None))[1], ["a", "b"]))
+        ws = " ".join(w(x) for x in args)
+        if form == "With":
+            return (f"{OUT[f]} (Fast.{k} {T} Env.default rm {ws})",
+                    hook_base + [f"← Fast.{k}_spec {T} Env.default {good} rm {tb(args)}", TOU[f], LIFTOUT[f]])
+        return (f"(finish impl env {fl(f)} (Fast.{k} {T} env env.mode {ws})).map {VAL[f]}",
+                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", mapfin(f),
+                             f"← Fast.{k}_spec {T} env {good} env.mode {tb(args)}", "Fast.outB", OFU[f], TOU[f]])
+    if base == "nmul":  # Env
+        return (f"(finish impl env {fl(f)}\n    (Fast.fmulU {T} env env.mode {w('a')} {w('b')})).map\n"
+                f"    fun u => ({VAL[f]} u).neg",
+                hook_base + ["EnvOps.fnmul", "Spec.fnmul", "Spec.fmul", mapfin(f),
+                             f"← Fast.fmulU_spec {T} env {good} env.mode {tb(['a', 'b'])}", "Fast.outB", FNEG[f], OFU[f], TOU[f]])
+    if base in FMA3:  # Env
+        n, m, a, ins = FMA3[base]
+        ws = " ".join(w(x) for x in [n, m, a])
+        return (f"(finish impl env {fl(f)} (Fast.fmaddU {T} env env.mode {ws})).map {VAL[f]}",
+                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", "Spec.fmadd", mapfin(f),
+                             f"← Fast.fmaddU_spec {T} env {good} env.mode {tb([n, m, a])}", "Fast.outB", OFU[f], TOU[f], TOUNEG[f]])
+    if base in MINMAX:
+        k, mx, ins = MINMAX[base]
+        spec = "Spec.minMax" if k == "minMaxU" else "Spec.minMaxNum"
+        if form == "With":
+            return (f"{OUT[f]} (Fast.{k} {T} Env.default {mx} {w('a')} {w('b')})",
+                    hook_base + [f"Spec.{ins}", f"← Fast.{k}_spec {T} Env.default {good} {mx} {tb(['a', 'b'])}", TOU[f], LIFTOUT[f]])
+        return (f"(finish impl env {fl(f)} (Fast.{k} {T} env {mx} {w('a')} {w('b')})).map {VAL[f]}",
+                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", mapfin(f),
+                             f"← Fast.{k}_spec {T} env {good} {mx} {tb(['a', 'b'])}", "Fast.outB", OFU[f], TOU[f]])
+    if base in CMP:
+        s, ins = CMP[base]
+        if form == "With":
+            return (f"Fast.fpCompareU {T} Env.default {s} {w('a')} {w('b')}",
+                    hook_base + [f"Spec.{ins}", f"← Fast.fpCompareU_spec {T} Env.default {good} {s} {tb(['a', 'b'])}", TOU[f]])
+        return (f"finish impl env false (Fast.fpCompareU {T} env {s} {w('a')} {w('b')})",
+                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", f"← Fast.fpCompareU_spec {T} env {good} {s} {tb(['a', 'b'])}", TOU[f]])
+    if base in PRED:
+        k = PRED[base]
+        if form == "With":
+            return (f"Fast.{k} {T} Env.default {w('a')} {w('b')}",
+                    hook_base + [f"← Fast.{k}_spec {T} Env.default {good} {tb(['a', 'b'])}", TOU[f]])
+        return (f"finish impl env false (Fast.{k} {T} env {w('a')} {w('b')})",
+                hook_base + [f"← Fast.{k}_spec {T} env {good} {tb(['a', 'b'])}", TOU[f]])
+    m = re.match(r"^to(F16|F32|F64)$", base)
+    if m:
+        d = m.group(1)
+        dfmt = f"Format.{FMT[d]}"
+        if form == "With":
+            rounds = "(rm : RoundingMode)" in sig
+            rm = "rm" if rounds else ".nearestEven"
+            extra = [] if rounds else ["Spec.fcvt", "Env.mode_default"]
+            return (f"{OUT[d]} (Fast.fcvtU Env.default {rm} {T} {dfmt} {w('a')})",
+                    hook_base + extra + [f"← Fast.fcvtU_spec Env.default {good} {GOOD[d]} {rm} {tb(['a'])}", TOU[f], LIFTOUT[d]])
+        return (f"(finish impl env (EnvOps.flushes (fcvtPolicy env) {dfmt})\n"
+                f"    (Fast.fcvtU env env.mode {T} {dfmt} {w('a')})).map {VAL[d]}",
+                hook_base + ["EnvOps.fcvt", "Spec.fcvt", mapfin(d),
+                             f"← Fast.fcvtU_spec env {good} {GOOD[d]} env.mode {tb(['a'])}", "Fast.outB", OFU[d], TOU[f]])
+    if base == "toBF16":
+        if form == "With":
+            return (f"{OUT['BF16']} (Fast.bfcvtU Env.default rm {w('a')})",
+                    hook_base + [f"← Fast.bfcvtU_spec Env.default rm {tb(['a'])}", TOU[f], LIFTOUT["BF16"]])
+        return (f"(finish impl env (EnvOps.flushes (aarch64Policy env) Format.bfloat16)\n"
+                f"    (Fast.bfcvtU env env.mode {w('a')})).map {VAL['BF16']}",
+                hook_base + ["EnvOps.bfcvt", "Spec.bfcvt", mapfin("BF16"), f"← Fast.bfcvtU_spec env env.mode {tb(['a'])}",
+                             "Fast.outB", OFU["BF16"], TOU[f]])
+    m = re.match(r"^of(U?)Int(32|64|128)$", base)
+    if m:
+        unsigned = m.group(1) == "U"
+        ty = ("UInt" if unsigned else "Int") + m.group(2)
+        n = "(n.toNat : Int)" if unsigned else "n.toInt"
+        intin = [INTIN[ty]] if ty in INTIN else []
+        if form == "With":
+            return (f"{OUT[f]} (Fast.ofIntU {T} Env.default rm {n})",
+                    hook_base + [f"← Fast.ofIntU_spec {T} Env.default {good} rm {n}", LIFTOUT[f]])
+        ins = "ucvtf" if unsigned else "scvtf"
+        return (f"(finish impl env false (Fast.ofIntU {T} env env.mode {n})).map {VAL[f]}",
+                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", mapfin(f)] + intin +
+                [f"← Fast.ofIntU_spec {T} env {good} env.mode {n}", "Fast.outB", OFU[f]])
+    m = CVT.match(base)
+    if m:
+        mm = re.search(r"Spec\.toFixed fmt Env\.default (\.\w+) (true|false) (32|64) a\.toBits; \((\w+)\.ofBitVec",
+                       body) if form == "With" else \
+             re.search(r"EnvOps\.toFixed impl fmt env (\.\w+) (true|false) (32|64) a\.toBits\)\.map (\w+)\.ofBitVec",
+                       body)
+        if not mm:
+            raise SystemExit(f"unrecognised conversion body: {f}.{name}: {body}")
+        rm, signed, wd, ty = mm.groups()
+        conv, eq = INT[ty]
+        k = f"Fast.toFixedU {T} {'Env.default' if form == 'With' else 'env'} {rm} {signed} {wd} {w('a')}"
+        hook = hook_base + ([] if form == "With" else ["EnvOps.toFixed", "Outcome.map_finish"]) + \
+            [f"← {TOU[f]}", f"Fast.toFixedU_spec {T} {'Env.default' if form == 'With' else 'env'} {good} {rm} {signed} {wd} a.toBits", eq]
+        if form == "With":
+            if conv is None:
+                return (k, hook)
+            c = f"{conv} r.1" if conv.startswith("Fast.") else f"r.1.{conv.split('.')[-1]}"
+            return (f"let r := {k}\n  ({c}, r.2)", hook)
+        return (f"finish impl env false ({k})" if conv is None else f"(finish impl env false ({k})).map {conv}",
+                hook)
+    raise SystemExit(f"gen-a64-fast-api: no fast twin for {f}.{name}")
+
+# ---------------------------------------------------------------- output
+
+def wrap(items, first="  simp only [", indent="    ", width=100):
+    """`simp only [items]`, broken between items to lines of at most `width`."""
+    lines, cur = [], first
+    for i, it in enumerate(items):
+        piece = it + ("]" if i == len(items) - 1 else ",")
+        if len(cur) + len(piece) + 1 > width and cur.strip() not in ("simp only [",):
+            lines.append(cur.rstrip())
+            cur = indent
+        cur += ("" if cur.endswith("[") or cur == indent else " ") + piece
+    lines.append(cur)
+    return "\n".join(lines)
+
+def fmtbody(sig, tbody):
+    """`sig := tbody`, the body on its own line(s) when long."""
+    if "\n" not in tbody and len(sig) + len(tbody) + 4 <= 100:
+        return f"{sig} := {tbody}"
+    if "\n" not in tbody and len(tbody) + 2 > 100:
+        # break before the kernel call
+        i = tbody.find(" (Fast.", 1)
+        if i > 0:
+            tbody = tbody[:i] + "\n    " + tbody[i + 1:]
+        last = tbody.split("\n")[-1]
+        if len(last) > 98:
+            # break the kernel's operands onto the next line
+            k = re.search(r" env(?: env\.mode)? ", last) or re.search(r" (?:true|false) (?:32|64) ", last)
+            if k:
+                cut = len(tbody) - len(last) + k.end() - 1
+                tbody = tbody[:cut] + "\n      " + tbody[cut + 1:]
+    return f"{sig} :=\n  {tbody}"
+
+fast = [HEADER, "public import AArch64Float.API", "public import AArch64Float.Fast.Values", "",
+        "@[expose] public section", "",
+        "/-!",
+        "# The fast twin of the public API",
+        "",
+        "`AArch64Float.Fast.F64.addWith` and the rest: each function of",
+        "`AArch64Float.F16`/`F32`/`F64` (`AArch64Float/API.lean`), with the same",
+        "signature, running the word kernels of the fast implementation",
+        "(`AArch64Float/Fast/Basic.lean`) on the `bits` of its operands and",
+        "building its result from the kernel's word (`AArch64Float/Fast/Values.lean`).",
+        "A kernel's word path builds no `BitVec` or `Nat` for an operand or a result.",
+        "Its fallback to the reference does: the operands it leaves to `Ref` (for",
+        "example a zero or infinite operand of `addUP`, or a subnormal operand of",
+        "`fpCompareU` under input flushing) are rebuilt as `BitVec`s.  `ofUInt64With`",
+        "and `ofUInt64Env` pass their operand to `ofIntU` as an `Int`, a big `Nat`",
+        "from `2^63` up.",
+        "`AArch64Float/Csimp.lean` proves each equal to its API function and",
+        "registers it as the API's compiled code.",
+        "",
+        "The names are those of the API, so with both `AArch64Float` and",
+        "`AArch64Float.Fast` open, `F64.add` and the rest are ambiguous; write",
+        "`AArch64Float.F64.add` or `Fast.F64.add`.",
+        "-/", "",
+        "namespace AArch64Float.Fast", "", "open IEEEFloat", ""]
 csimp = [HEADER, "public import AArch64Float.FastAPI", "", "@[expose] public section", "",
-         "-- One lemma list for every hook; each hook uses only a few of them.",
-         "set_option linter.unusedSimpArgs false", "",
          "/-!",
          "# `@[csimp]` hooks: the public API runs the fast implementation",
          "",
          "For every function of `AArch64Float.F16`/`F32`/`F64` (the `…With`",
          "forms, the default-environment projections and the `…Env` forms),",
-         "`<NS>.<name>_eq_fast : @<NS>.<name> = @Fast.<NS>.<name>` (proved from",
-         "`Fast.*_eq_spec` and `Fast.EnvOps.*_eq_spec`), so compiled code that can see",
-         "these hooks (anything importing `AArch64Float`) runs the fast",
-         "implementation instead of the specification over `Rat`.  A",
-         "hook applies only to code compiled where it is visible, so each",
-         "default projection (compiled in `AArch64Float/API.lean`) has its own.",
-         "The kernel (`decide +kernel`) still evaluates the specification.",
+         "`<NS>.<name>_eq_fast : @<NS>.<name> = @Fast.<NS>.<name>`, proved from",
+         "the kernel's specification lemma (`Fast.faddU_spec`, …) and the value",
+         "boundary (`Fast.toU_f64`, `Fast.lift_outB64`, …), so compiled code that",
+         "can see these hooks (anything importing `AArch64Float`) runs the fast",
+         "implementation instead of the specification over `Rat`.  A hook applies",
+         "only to code compiled where it is visible, so each default projection",
+         "(compiled in `AArch64Float/API.lean`) has its own.  The kernel",
+         "(`decide +kernel`) still evaluates the specification.",
          "-/", "",
          "namespace AArch64Float", "", "open IEEEFloat", ""]
+total = 0
 for ns in ["F16", "F32", "F64"]:
-    csimp.append(f"namespace {ns}")
-    csimp.append("")
-    for (name, bs, body) in names[ns]:
-        with_names = sorted(set(re.findall(r"\b(\w+With)\b", body.split(":=", 1)[1])))
-        unfold = [f"AArch64Float.{ns}.{name}", f"AArch64Float.Fast.{ns}.{name}"]
-        for w in with_names:
-            unfold += [f"AArch64Float.{ns}.{w}", f"AArch64Float.Fast.{ns}.{w}"]
+    fast += [f"namespace {ns}", ""]
+    csimp += [f"namespace {ns}", ""]
+    for (n, name, lines) in blocks:
+        if n != ns or name == "fmt":
+            continue
+        text = "\n".join(lines)
+        text = re.sub(r"^@\[inherit_doc \w+\] ", "", text)
+        sig, body = split_def(text)
+        tbody, hook = twin(ns, name, sig, body)
+        fast.append(fmtbody(sig, tbody))
         csimp.append(f"@[csimp] theorem {name}_eq_fast : @{name} = @Fast.{ns}.{name} := by")
-        csimp.append(f"  funext {' '.join(bs)}")
-        csimp.append("  (simp only [")
-        csimp.append(wrap(unfold) + ",")
-        csimp.append(eqlist + "]) <;> rfl")
-    csimp.append("")
-    csimp.append(f"end {ns}")
-    csimp.append("")
-csimp.append("end AArch64Float")
-csimp.append("")
+        csimp.append(f"  funext {' '.join(binders(sig))}")
+        csimp.append(wrap(hook))
+        total += 1
+    fast += ["", f"end {ns}", ""]
+    csimp += ["", f"end {ns}", ""]
+fast += ["end AArch64Float.Fast", ""]
+csimp += ["end AArch64Float", ""]
 
-out = {"AArch64Float/FastAPI.lean": "\n".join(ref_api), "AArch64Float/Csimp.lean": "\n".join(csimp)}
+out = {"AArch64Float/FastAPI.lean": "\n".join(fast), "AArch64Float/Csimp.lean": "\n".join(csimp)}
 check = "--check" in sys.argv
 bad = False
 for p, s in out.items():
@@ -149,6 +344,5 @@ for p, s in out.items():
             print(f"{p} is out of date: run scripts/gen-a64-fast-api.py"); bad = True
     elif old != s:
         open(full, "w").write(s)
-total = sum(len(v) for v in names.values())
 print(f"gen-a64-fast-api: {total} API functions")
 sys.exit(1 if bad else 0)

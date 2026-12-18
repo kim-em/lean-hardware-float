@@ -48,7 +48,7 @@ Three relations are kept distinct throughout:
 
 ### Value types — `IEEEFloat/Types.lean`
 
-`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. The x86 API (binary32, binary64, and binary16 and bfloat16 in §14) takes and returns them (below), and `X86Float` imports them; the `IEEEFloat` umbrella does not, since the AArch64 API is on `BitVec` and `F64.neg` would there name both the A64 function and the value-type one.
+`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. The x86 API (binary32, binary64, and binary16 and bfloat16 in §14) and the AArch64 F16/F32/F64 API take and return them (below); the `IEEEFloat` umbrella imports them.
 
 | Lean | Rule |
 |---|---|
@@ -72,7 +72,19 @@ The operations of x86 on `F32` and `F64` are in `X86Float.F32` and `X86Float.F64
 | `opWith` | `F64.addWith rm a b : F64 × Flags` | The operation in rounding mode `rm`, with the flags it raises. An operation that does not round takes no mode: `minWith`, `maxWith`, `cvtt32With`, `cvtt64With`, `F32.toF64With`. |
 | `opEnv` | `F64.addEnv env a b : Outcome F64` | The whole MXCSR `env` (§8): rounding control, FTZ, DAZ and the masks, with a fault for an unmasked exception. |
 
-Integer operands and results are core's `Int32`, `Int64`, `UInt32` and `UInt64` (`ofInt32`, `cvtt32 : F64 → Int32`, `toUInt64? : F64 → Option UInt64`, `cmpRflags : F64 → F64 → UInt64`); 128-bit integers are `BitVec 128` (`ofInt128`, `ofUInt128`). A comparison returns `Spec.Cmp` (`cmp`), `Spec.Cmp × Flags` (`ucomi`, `comi`) or `Bool` (`eq`, `lt`, `le`, `unordered`). The operand order is the instruction's: `F64.add a b` is `addsd` with `a` in the destination. Every operation is by definition the specification on `toBits` (`F64.addWith rm a b = F64.lift (Spec.add x86Policy binary64 rm a.toBits b.toBits)`, where `F64.lift (r, fl) = (F64.ofBits r, fl)`), so a proof unfolds it to `Spec`; compiled code runs the `@[csimp]` replacements of §22 and the fast implementation, which read the `UInt64` field. The `opEnv` forms on `BitVec` are `X86Float.EnvOps` (§8); `Outcome.map` carries their results to the value types. The C view (§15), the literal entry points (§9), the core bridge (§21) and the consumer sequences (§12) use the same types.
+Integer operands and results are core's `Int32`, `Int64`, `UInt32` and `UInt64` (`ofInt32`, `cvtt32 : F64 → Int32`, `toUInt64? : F64 → Option UInt64`, `cmpRflags : F64 → F64 → UInt64`); 128-bit integers are `BitVec 128` (`ofInt128`, `ofUInt128`). A comparison returns `Spec.Cmp` (`cmp`), `Spec.Cmp × Flags` (`ucomi`, `comi`) or `Bool` (`eq`, `lt`, `le`, `unordered`). The operand order is the instruction's: `F64.add a b` is `addsd` with `a` in the destination. Every operation is by definition the specification on `toBits` (`F64.addWith rm a b = F64.lift (Spec.add x86Policy binary64 rm a.toBits b.toBits)`, where `IEEEFloat.F64.lift (r, fl) = (F64.ofBits r, fl)`, in `IEEEFloat/Types.lean` and shared with the AArch64 API), so a proof unfolds it to `Spec`; compiled code runs the `@[csimp]` replacements of §22 and the fast implementation, which read the `UInt64` field. The `opEnv` forms on `BitVec` are `X86Float.EnvOps` (§8); `Outcome.map` carries their results to the value types. The C view (§15), the literal entry points (§9), the core bridge (§21) and the consumer sequences (§12) use the same types.
+
+### The AArch64 API — `AArch64Float/API.lean`, `AArch64Float/APIEnv.lean`
+
+The A64 operations on `F16`, `F32` and `F64` are in `AArch64Float.F16`, `AArch64Float.F32` and `AArch64Float.F64`, with the same three forms:
+
+| Form | Example | Meaning |
+|---|---|---|
+| `op` | `F64.add a b : F64` | FPCR = 0 (round to nearest even, no flushing, `DN` and `AHP` clear, no trap enabled), value only. |
+| `opWith` | `F64.addWith rm a b : F64 × Flags` | FPCR = 0 except that the operation rounds in `rm`, with the flags it raises. An operation that does not round takes no mode: `minWith`, `maxWith`, `minnmWith`, `maxnmWith`, `cmpWith`, `cmpeWith`, `eqWith`, `ltWith`, `leWith`, `unorderedWith`, the `cvt…32With`/`cvt…64With` conversions to integers (whose rounding is the instruction's) and the exact widenings `F16.toF32With`, `F16.toF64With`, `F32.toF64With`. |
+| `opEnv` | `F64.addEnv env a b impl : Outcome F64` | The whole FPCR `env` (§16): rounding mode, `FZ`, `FZ16`, `DN`, `AHP` and the trap enables, with the trapped-exception outcome (`TrapImpl`, default `{}`). |
+
+Integer operands and results are `Int32`, `Int64`, `UInt32` and `UInt64` (`ofInt32`, `cvtzs32 : F64 → Int32`, `cvtzu64 : F64 → UInt64`); 128-bit integers are `BitVec 128` (`F32.ofInt128`, `F64.ofUInt128`). `cmp`/`cmpe` return the `NZCV` nibble as `BitVec 4`, and `eq`, `lt`, `le`, `unordered` a `Bool`. `F32.toBF16` returns `BF16`. Every `opWith` is by definition the generic specification at `aarch64Policy Env.default` on `toBits` (`F64.addWith rm a b = F64.lift (IEEEFloat.Spec.add (aarch64Policy Env.default) binary64 rm a.toBits b.toBits)`), `op` is `(opWith .nearestEven …).1`, and `opEnv` is `(EnvOps.… impl binary64 env a.toBits b.toBits).map F64.ofBits`. `APIEnv.lean` proves `opEnv Env.default … = .ok (op …) (opWith .nearestEven …).2` (`F64.addEnv_default`, …), and `Theory/EnvAPI.lean` that with no trap enabled `opEnv env` is the instruction of `AArch64Float.Spec` in `env` (`F64.addEnv_noTraps`, …). The architecture-neutral functions (`isNaN`, `neg`, `abs`, …) are the value types' own. Compiled code runs the `@[csimp]` replacements of §22: the native path in the default environment (§21) and otherwise `AArch64Float.Fast` on the `bits` field.
 
 ## 2. Rounding — `IEEEFloat/Spec/Round.lean`
 
@@ -321,8 +333,8 @@ Every operation first applies the NaN rules (§4). After that:
   `cmpPred_not`, `cmpPred_swap` and `cmpPred_ge_iff`. The quiet and
   signalling operations differ only in the flags:
   `cmpPredWith signaling p a b` returns the result with the flags of
-  `ucomi` (quiet) or `comi` (signalling) on x86, or of `fcmp`/`fcmpe` in an
-  environment `env` on A64 (`cmpPredWith env signaling`). For `unordered`
+  `ucomi` (quiet) or `comi` (signalling) on x86, or of `fcmp`/`fcmpe` on
+  A64; `cmpPredEnv env signaling` takes the whole FPCR. For `unordered`
   and `ordered`, which §5.11 defines only in the quiet form, `signaling` has
   no effect: the flags are those of the quiet operation
   (`CmpPred.signals p signaling = signaling && p.hasSignaling`).
@@ -1513,16 +1525,18 @@ not justify ruling out outcomes the prose permits.
 
 ### The API — `AArch64Float/API.lean`
 
-`AArch64Float.F16`, `F32`, `F64` on `BitVec 16`, `BitVec 32`, `BitVec 64`:
+`AArch64Float.F16`, `F32`, `F64` on the value types `IEEEFloat.F16`, `F32`, `F64` (§1):
 `add sub mul div sqrt nmul min max minnm maxnm madd msub nmadd nmsub`,
-`neg abs`, `cmp cmpe` (`NZCV`), the IEEE predicates `eq lt le unordered` (with the `fcmp` or `fcmpe` flags; `With` and default forms), `cmpPred` and `cmpPredWith` (the comparison with a predicate argument of §5; `AArch64Float/CmpPred.lean`), the conversions `toF16 toF32 toF64` (`fcvt`),
+`cmp cmpe` (`NZCV`), the IEEE predicates `eq lt le unordered` (with the `fcmp` or `fcmpe` flags), `cmpPred`, `cmpPredWith` and `cmpPredEnv` (the comparison with a predicate argument of §5; `AArch64Float/CmpPred.lean`), the conversions `toF16 toF32 toF64` (`fcvt`),
 `F32.toBF16` (`bfcvt`), `ofInt32 ofInt64 ofUInt32 ofUInt64` (`scvtf`/`ucvtf`
 from `W`/`X`), `F32`/`F64` `ofInt128 ofUInt128` (a 128-bit integer, rounded
 as `scvtf`/`ucvtf` round; no A64 instruction converts one), and `cvt<k>32`/`cvt<k>64` for `k` in `zs zu ns nu as au ms mu
-ps pu` (`fcvt<k>` to `W`/`X`). Each `op` is the default-environment
-projection, `opWith env` returns `(result, flags)`, and `opEnv env … impl`
-the `Outcome`; `opEnv_default` (`AArch64Float/APIEnv.lean`) states that under
-`Env.default` the outcome is `ok (op …) (opWith Env.default …).2`. The API
+ps pu` (`fcvt<k>` to `W`/`X`). `fneg` and `fabs` are the value types'
+`neg` and `abs`. Each `op` is the default-environment projection,
+`opWith rm` returns `(result, flags)` in rounding mode `rm` (no `rm` for an
+operation that does not round), and `opEnv env … impl` the `Outcome` (§1);
+`opEnv_default` (`AArch64Float/APIEnv.lean`) states that under
+`Env.default` the outcome is `ok (op …) (opWith .nearestEven …).2`. The API
 is defined as the specification and runs the fast implementation below
 through proved `@[csimp]` lemmas.
 
@@ -1578,20 +1592,16 @@ unchanged. `scripts/audit.sh` checks the compiled code
 function (`Fast.F64.*` and the rest included) reaches the rational hook or policies, and
 `Ref.fcvt` reaches the integer ones.
 
-### The fast implementation — `AArch64Float/Fast/Basic.lean`, `FastAPI.lean`, `Csimp.lean`
+### The fast implementation — `AArch64Float/Fast/Basic.lean`, `Fast/Values.lean`, `FastAPI.lean`, `Csimp.lean`
 
-`AArch64Float.Fast.fadd` … `fcvtpu` have the specification's signatures
-and compute on the `UInt64` images of the encodings with the core's
-policy-generic kernels (§16), instantiated at the A64 policy, for every
-format the kernels handle (`IEEEFloat.Fast.Good f`: `2 ≤ e ≤ 11` and
-`3 ≤ p ≤ 53`, for example binary16, binary32, binary64 and bfloat16), and
-through `Ref` for any other format. The generated fixed-format API calls
-`scvtfGood`/`ucvtfGood` (`ofIntGood`, the kernels without the `Good f`
-test; `scvtfGood_binary32` and the rest prove them the specification at
-binary16, binary32 and binary64), so its compiled integer-to-float
-conversions have no reference edge. The x86
-kernels are the same core kernels at the x86 rounding choices, so the two
-architectures share one implementation of each algorithm:
+`AArch64Float.Fast.faddU f env rm` … `toFixedU` are the A64 instructions on
+encodings held in `UInt64` words, under the FPCR `env` and in rounding mode
+`rm`, with the core's policy-generic kernels (§16) instantiated at the A64
+policy, for every format the kernels handle (`IEEEFloat.Fast.Good f`:
+`2 ≤ e ≤ 11` and `3 ≤ p ≤ 53`, for example binary16, binary32, binary64 and
+bfloat16). The x86 kernels are the same core kernels at the x86 rounding
+choices, so the two architectures share one implementation of each
+algorithm:
 
 - the kernels take the policy's rounding choices as arguments
   (`roundCoreWith C t et fl`: the tininess rule, exact-tiny underflow, the
@@ -1615,20 +1625,29 @@ architectures share one implementation of each algorithm:
   first signalling NaN, else the first quiet NaN, in the order `Va, Vn,
   Vm` for the fused forms, quieted or the default NaN under `DN`; not for
   `0 × ∞ + qNaN`, which is invalid), the square root of a negative
-  operand, `fmin`/`fmax`/`fminnm`/`fmaxnm` (the integer comparison of the
-  encodings `cmpU` and the rounding of the selected operand) and
+  operand, `fmin`/`fmax`/`fminnm`/`fmaxnm` on finite operands, zeros
+  included (the integer comparison of the encodings `cmpU`, then the sign
+  rule for a selected zero or the rounding of a selected nonzero operand) and
   `fcmp`/`fcmpe` (`cmpU`, with the invalid rule on the encodings) when
   input flushing leaves the operands alone;
 - `fcvt` uses `fcvtPolicy env` (`FZ16` ignored); `bfcvt` is `convertUP`
   from binary32 to bfloat16; `toFixed` takes `toIntUP` for widths up to 64.
 
-`Fast.fadd_eq_ref` … prove each instruction equal to `Ref`, hence to the
-specification (`Fast.fadd_eq_spec : @Fast.fadd = @Spec.fadd` …), and
-`Fast.EnvOps.*_eq_spec` the trapped-exception forms. `AArch64Float.Fast.F16`,
-`Fast.F32` and `Fast.F64` (`AArch64Float/FastAPI.lean`) mirror every API
-function over `Fast`, and `AArch64Float/Csimp.lean`
+`Fast.faddU_spec` … prove each equal to the specification on the word of
+an encoding (`outB f (faddU f env rm (toU a) (toU b)) = IEEEFloat.Spec.add
+(aarch64Policy env) f rm a b`). `AArch64Float.Fast.F16`, `Fast.F32` and
+`Fast.F64` (`AArch64Float/FastAPI.lean`) mirror every API function: each
+reads the `bits` of its operands, runs the word kernel, and builds its
+result from the kernel's word (`Fast/Values.lean`: `w16`, `v16`, `out16`,
+…), and an `opEnv` form passes the kernel's result to `finish`. A kernel's
+word path builds no `BitVec` or `Nat` for an operand or a result; its
+fallback to the reference rebuilds the operands it leaves to `Ref` as
+`BitVec`s (for example a zero or infinite operand of `addUP`, or a
+subnormal operand of `fpCompareU` under input flushing), and
+`ofUInt64With`/`ofUInt64Env` pass their operand to `ofIntU` as an `Int`,
+a big `Nat` from `2^63` up. `AArch64Float/Csimp.lean`
 proves each API function equal to its mirror (`@[csimp] theorem
-F32.add_eq_fast` …, 411 hooks), so compiled code runs `Fast` while the
+F32.add_eq_fast` …, 430 hooks), so compiled code runs `Fast` while the
 definitions (and `decide +kernel`) stay the specification. Both files are
 generated from `API.lean` by `scripts/gen-a64-fast-api.py` (`--check` in
 CI). The mirrors reuse the API's names, on both architectures: with both
@@ -1687,7 +1706,7 @@ The A64 corollaries (`AArch64Float/Theory/`):
   subnormal; the individual `NZCV` bits, swapping the operands, and the
   IEEE predicates `eq lt le unordered` read off `cmp` and off
   `fcmp`/`fcmpe`; e.g. a subnormal against zero under `FZ` gives 0110 with
-  `IDC` (`F32/F64.cmpWith_subnormal_zero_fz`, by `decide +kernel`).
+  `IDC` (`F32/F64.cmpEnv_subnormal_zero_fz`, by `decide +kernel`).
 - `Theory.ToInt`: `toFixed_eq`: on the unpacked operand, `toFixed` is the
   specification's rounding to an integer (`toIntRound?`) when that is in
   range, with the precision flag when inexact; otherwise it saturates at
@@ -1743,7 +1762,7 @@ The counterpart of the x86 environment theorems (§8), for FPCR and FPSR:
   flags (`flushFlags`) added (`unpack1_flush`, `unpack2_flush`,
   `unpack3_flush`); under the flush bit a subnormal operand acts as the
   zero of its sign (`fadd_flush`, `fmul_flush`, `fdiv_flush`,
-  `fsqrt_flush`, `fmadd_flush`, `compare_flush_operands`,
+  `fsqrt_flush`, `fmadd_flush`, `fpCompare_flush_operands`,
   `toFixed_flush_operand`), raising `IDC` for single and double
   (`fadd_idc`, `fsqrt_idc`, `fmadd_idc`) and nothing for half
   (`flushFlags_half`); output flushing gives the zero of the sign with
@@ -2300,46 +2319,31 @@ per call on positive and on negative operands: `F64.add` 5.4 and 5.4,
 1.2. The `…With` forms return `F64 × Flags`, whose `F64` is boxed in the
 pair: `F64.addWith .nearestEven` takes 88 and 83 ns.
 
-**The `BitVec 64` boundary on A64 (issue #54).** A `BitVec 64` is a `Nat` at run
-time. A pattern at or above `2 ^ 63`, which includes every negative double,
-is a big (GMP) `Nat` on the heap. Core compiles `UInt64.ofBitVec` to
-`lean_uint64_of_nat`, which reduces a big `Nat` modulo `2 ^ 64` through
-three GMP temporaries, about 55 ns on the EPYC. An entry point reads each
-`BitVec 64` operand with `IEEEFloat.Fast.toU64` instead. On a 64-bit host
-it calls `USize.ofNat`, whose runtime reads the low word of the big `Nat`
-and allocates nothing. `toU64_eq : toU64 a = UInt64.ofBitVec a` turns it
-back for the `@[csimp]` proofs. Each operand is read once. On positive
-operands the word-size test costs under 1 ns per call on the Graviton4.
-The EPYC figures vary by about 1.5 ns from run to run under load.
+**Operands of the native path (issue #54).** The binary32 and binary64
+entry points of both architectures take the value types, whose field is a
+`UInt32` or `UInt64` at run time. The native code reads that field, runs
+the host operation and wraps the host's bits as the result, so the sign of
+an operand or of a result costs nothing. A `BitVec 64` would be a `Nat` at
+run time, and a pattern at or above `2 ^ 63`, which includes every negative
+double, would be a big (GMP) `Nat` on the heap; no entry point of the
+fixed-width API takes or returns one.
 
-A negative result still has to become a big `Nat`. No Lean-level route
-builds one more cheaply than core's `UInt64.toNat`, which costs about 75 ns
-to allocate and free on the EPYC. So an A64 binary64 call with a negative result
-costs about ten times as much as one with a positive result; the x86 API on
-the value types avoids that. On a 64-bit host, binary32
-values are always small `Nat`s and have no such cost. On a 32-bit runtime
-the small-`Nat` limit is `2 ^ 31`, so a binary32 encoding with its sign bit
-set is boxed there too.
+The table gives nanoseconds per call on the Graviton4. Each figure is the
+median of five runs of `.lake/build/bin/bench 4096000 nativens` pinned to
+one core. The first argument is the number of calls per line. The
+`nativens` group times calls on operands built before timing:
 
-The table gives nanoseconds per call, before and after issue #54. Each
-figure is the median of five runs of `.lake/build/bin/bench 4096000
-nativens` pinned to one core. The first argument is the number of calls per
-line. The `nativens` group times calls on operands built before timing. The
-"before" figures come from commit 5949e30, which adds the benchmark alone on
-top of the old entry points:
+| Call | positive operands | negative operands |
+|---|---|---|
+| A64 `F64.add` | 3.3 | 3.3 |
+| A64 `F64.mul` | 3.3 | 3.3 |
+| A64 `F64.madd` | 4.2 | 4.2 |
+| A64 `F64.sqrt` | 2.9 | 24 |
+| A64 `F64.cvtzu64` | 1.9 | 1.9 |
+| A64 `F32.add` | 3.1 | 3.1 |
 
-| Host | Call | positive operands | negative operands |
-|---|---|---|---|
-| Graviton4 | A64 `F64.add` | 4.3, 4.7 | 237, 116 |
-| Graviton4 | A64 `F64.mul` | 4.3, 5.0 | 122, 7.8 |
-| Graviton4 | A64 `F64.madd` | 5.8, 6.5 | 248, 73 |
-| Graviton4 | A64 `F64.cvtzu64` | 2.6, 3.2 | 62, 4.6 |
-| Graviton4 | A64 `F32.add` | 4.3, 4.0 | 4.3, 4.0 |
-
-The product and quotient of two negative operands are positive, so `mul`
-and `div` paid only for the operand reads, and that cost is gone. The sum of
-two negative operands is negative and still pays for its result. `sqrt` of a
-negative operand is invalid and takes the integer fallback.
+`sqrt` of a negative operand is invalid, and the host's NaN sends it to the
+integer code.
 
 **Host contract.** The native path assumes that the calling thread's FPU is
 in its default state. On x86-64 that is MXCSR control bits as in `0x1F80`:

@@ -260,21 +260,21 @@ theorem toFixed_eq_ref (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f
 /-! ## The comparisons are `fcmp`/`fcmpe` read as predicates -/
 
 theorem eq_fcmp (a b : Bits f) :
-    Spec.eq f env a b = ((Spec.fcmp f env a b).1 == 0b0110, (Spec.fcmp f env a b).2) := by
-  simp only [Spec.eq, Spec.fcmp, Spec.compare, IEEEFloat.Spec.eq]
+    IEEEFloat.Spec.eq (aarch64Policy env) f a b = ((Spec.fcmp f env a b).1 == 0b0110, (Spec.fcmp f env a b).2) := by
+  simp only [Spec.fcmp, Spec.fpCompare, IEEEFloat.Spec.eq]
   cases (IEEEFloat.Spec.compare (aarch64Policy env) f false a b).1 <;> rfl
 theorem lt_fcmpe (a b : Bits f) :
-    Spec.lt f env a b = ((Spec.fcmpe f env a b).1 == 0b1000, (Spec.fcmpe f env a b).2) := by
-  simp only [Spec.lt, Spec.fcmpe, Spec.compare, IEEEFloat.Spec.lt]
+    IEEEFloat.Spec.lt (aarch64Policy env) f a b = ((Spec.fcmpe f env a b).1 == 0b1000, (Spec.fcmpe f env a b).2) := by
+  simp only [Spec.fcmpe, Spec.fpCompare, IEEEFloat.Spec.lt]
   cases (IEEEFloat.Spec.compare (aarch64Policy env) f true a b).1 <;> rfl
 theorem le_fcmpe (a b : Bits f) :
-    Spec.le f env a b = (((Spec.fcmpe f env a b).1 == 0b1000 || (Spec.fcmpe f env a b).1 == 0b0110),
+    IEEEFloat.Spec.le (aarch64Policy env) f a b = (((Spec.fcmpe f env a b).1 == 0b1000 || (Spec.fcmpe f env a b).1 == 0b0110),
       (Spec.fcmpe f env a b).2) := by
-  simp only [Spec.le, Spec.fcmpe, Spec.compare, IEEEFloat.Spec.le]
+  simp only [Spec.fcmpe, Spec.fpCompare, IEEEFloat.Spec.le]
   cases (IEEEFloat.Spec.compare (aarch64Policy env) f true a b).1 <;> rfl
 theorem unordered_fcmp (a b : Bits f) :
-    Spec.unordered f env a b = ((Spec.fcmp f env a b).1 == 0b0011, (Spec.fcmp f env a b).2) := by
-  simp only [Spec.unordered, Spec.fcmp, Spec.compare, IEEEFloat.Spec.unordered]
+    IEEEFloat.Spec.unordered (aarch64Policy env) f a b = ((Spec.fcmp f env a b).1 == 0b0011, (Spec.fcmp f env a b).2) := by
+  simp only [Spec.fcmp, Spec.fpCompare, IEEEFloat.Spec.unordered]
   cases (IEEEFloat.Spec.compare (aarch64Policy env) f false a b).1 <;> rfl
 
 end

@@ -180,11 +180,11 @@ def testFormat (T : Tables) : M Unit := do
   let pred (sig : Bool) (p : Nat → Bool) (c : A64.Ctl) (a b : Nat) : Res :=
     let r := A64.compare T c sig a b; ⟨if p r.bits.toNat then 1 else 0, r.flags⟩
   let outB (r : Bool × Flags) : Res := outA (fun b : Bool => if b then 1 else 0) r
-  binA T "eq" .int (fun e a b => outB (Spec.eq f e a b)) (fun c _ a b => return pred false (· == 6) c a b)
-  binA T "lt" .int (fun e a b => outB (Spec.lt f e a b)) (fun c _ a b => return pred true (· == 8) c a b)
-  binA T "le" .int (fun e a b => outB (Spec.le f e a b))
+  binA T "eq" .int (fun e a b => outB (IEEEFloat.Spec.eq (aarch64Policy e) f a b)) (fun c _ a b => return pred false (· == 6) c a b)
+  binA T "lt" .int (fun e a b => outB (IEEEFloat.Spec.lt (aarch64Policy e) f a b)) (fun c _ a b => return pred true (· == 8) c a b)
+  binA T "le" .int (fun e a b => outB (IEEEFloat.Spec.le (aarch64Policy e) f a b))
     (fun c _ a b => return pred true (fun n => n == 8 || n == 6) c a b)
-  binA T "unordered" .int (fun e a b => outB (Spec.unordered f e a b))
+  binA T "unordered" .int (fun e a b => outB (IEEEFloat.Spec.unordered (aarch64Policy e) f a b))
     (fun c _ a b => return pred false (· == 3) c a b)
   unA T "fsqrt" (.float T.t) (fun e a => outF (Spec.fsqrt f e a)) (fun c rm => A64.sqrt T c rm)
   unA T "fneg" (.float T.t) (fun _ a => ⟨(Spec.fneg f a).toNat, 0⟩)

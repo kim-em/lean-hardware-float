@@ -24,27 +24,27 @@ namespace X86FloatTest.A64CNarrowRuntime
 
 open AArch64Float
 
-def dToInt32 (a : BitVec 64) : Option Int32 := C.Double.toInt32? a
-def dToInt64 (a : BitVec 64) : Option Int64 := C.Double.toInt64? a
-def dToUInt32 (a : BitVec 64) : Option UInt32 := C.Double.toUInt32? a
-def dToUInt64 (a : BitVec 64) : Option UInt64 := C.Double.toUInt64? a
-def dSignbit (a : BitVec 64) : Bool := C.Double.signbit a
-def dIsnan (a : BitVec 64) : Bool := C.Double.isnan a
-def dIsinf (a : BitVec 64) : Bool := C.Double.isinf a
-def dIsfinite (a : BitVec 64) : Bool := C.Double.isfinite a
-def dIsnormal (a : BitVec 64) : Bool := C.Double.isnormal a
-def dFpclassify (a : BitVec 64) : C.FpCategory := C.Double.fpclassify a
-def dNeg (a : BitVec 64) : BitVec 64 := C.Double.neg a
-def dFabs (a : BitVec 64) : BitVec 64 := C.Double.fabs a
-def dAdd (a b : BitVec 64) : BitVec 64 := C.Double.add a b
-def sToInt32 (a : BitVec 32) : Option Int32 := C.Single.toInt32? a
-def sToUInt64 (a : BitVec 32) : Option UInt64 := C.Single.toUInt64? a
-def sIsnan (a : BitVec 32) : Bool := C.Single.isnan a
-def sFpclassify (a : BitVec 32) : C.FpCategory := C.Single.fpclassify a
-def sIsnormal (a : BitVec 32) : Bool := C.Single.isnormal a
-def sFabs (a : BitVec 32) : BitVec 32 := C.Single.fabs a
-def dCmpPred (p : IEEEFloat.CmpPred) (a b : BitVec 64) : Bool := C.Double.cmpPred p a b
-def sCmpPred (p : IEEEFloat.CmpPred) (a b : BitVec 32) : Bool := C.Single.cmpPred p a b
+def dToInt32 (a : C.Double.T) : Option Int32 := C.Double.toInt32? a
+def dToInt64 (a : C.Double.T) : Option Int64 := C.Double.toInt64? a
+def dToUInt32 (a : C.Double.T) : Option UInt32 := C.Double.toUInt32? a
+def dToUInt64 (a : C.Double.T) : Option UInt64 := C.Double.toUInt64? a
+def dSignbit (a : C.Double.T) : Bool := C.Double.signbit a
+def dIsnan (a : C.Double.T) : Bool := C.Double.isnan a
+def dIsinf (a : C.Double.T) : Bool := C.Double.isinf a
+def dIsfinite (a : C.Double.T) : Bool := C.Double.isfinite a
+def dIsnormal (a : C.Double.T) : Bool := C.Double.isnormal a
+def dFpclassify (a : C.Double.T) : C.FpCategory := C.Double.fpclassify a
+def dNeg (a : C.Double.T) : C.Double.T := C.Double.neg a
+def dFabs (a : C.Double.T) : C.Double.T := C.Double.fabs a
+def dAdd (a b : C.Double.T) : C.Double.T := C.Double.add a b
+def sToInt32 (a : C.Single.T) : Option Int32 := C.Single.toInt32? a
+def sToUInt64 (a : C.Single.T) : Option UInt64 := C.Single.toUInt64? a
+def sIsnan (a : C.Single.T) : Bool := C.Single.isnan a
+def sFpclassify (a : C.Single.T) : C.FpCategory := C.Single.fpclassify a
+def sIsnormal (a : C.Single.T) : Bool := C.Single.isnormal a
+def sFabs (a : C.Single.T) : C.Single.T := C.Single.fabs a
+def dCmpPred (p : IEEEFloat.CmpPred) (a b : C.Double.T) : Bool := C.Double.cmpPred p a b
+def sCmpPred (p : IEEEFloat.CmpPred) (a b : C.Single.T) : Bool := C.Single.cmpPred p a b
 
 end X86FloatTest.A64CNarrowRuntime
 

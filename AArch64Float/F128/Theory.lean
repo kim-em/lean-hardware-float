@@ -278,14 +278,14 @@ theorem compareWith_eq (signaling : Bool) (a b : T) :
     compareWith signaling a b = IEEEFloat.Spec.compare (aarch64Policy Env.default) fmt signaling a b := by
   unfold compareWith; rw [f128Policy_eq]; rfl
 
-theorem eqWith_eq (a b : T) : eqWith a b = AArch64Float.Spec.eq fmt Env.default a b := by
+theorem eqWith_eq (a b : T) : eqWith a b = IEEEFloat.Spec.eq (aarch64Policy Env.default) fmt a b := by
   unfold eqWith; rw [f128Policy_eq]; rfl
-theorem ltWith_eq (a b : T) : ltWith a b = AArch64Float.Spec.lt fmt Env.default a b := by
+theorem ltWith_eq (a b : T) : ltWith a b = IEEEFloat.Spec.lt (aarch64Policy Env.default) fmt a b := by
   unfold ltWith; rw [f128Policy_eq]; rfl
-theorem leWith_eq (a b : T) : leWith a b = AArch64Float.Spec.le fmt Env.default a b := by
+theorem leWith_eq (a b : T) : leWith a b = IEEEFloat.Spec.le (aarch64Policy Env.default) fmt a b := by
   unfold leWith; rw [f128Policy_eq]; rfl
 theorem unorderedWith_eq (a b : T) :
-    unorderedWith a b = AArch64Float.Spec.unordered fmt Env.default a b := by
+    unorderedWith a b = IEEEFloat.Spec.unordered (aarch64Policy Env.default) fmt a b := by
   unfold unorderedWith; rw [f128Policy_eq]; rfl
 
 /-- `sqrtl` is A64 `fsqrt` at binary128 on every operand: it reads only the
