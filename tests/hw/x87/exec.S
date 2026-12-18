@@ -1,8 +1,8 @@
 /* Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
  * Released under the Apache License 2.0; see LICENSE. */
 
-/* x87 stubs for the milestone 20d differential tests (PLAN.md, Testing 11:
- * each precision control and each mask unmasked): one instruction under an
+/* x87 stubs for the control-word differential tests (each precision
+ * control and each mask unmasked): one instruction under an
  * arbitrary control word and a preset status word.  Driven by driver.c
  * (the `bin3` and `exec` commands); the method is that of obs.S.
  *

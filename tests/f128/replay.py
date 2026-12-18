@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
 """Stand-in for f128-oracle, so that f128diff can check the AArch64 runtime
-on a machine without Lean (scripts/f128-a64-offline.sh).
+on a machine without Lean (tests/ORACLES.md, binary128).
 
 F128_REPLAY_MODE=record: append every question to $F128_REPLAY_LOG and
   answer `info` with an AArch64 line and everything else with a placeholder

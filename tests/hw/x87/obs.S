@@ -1,10 +1,10 @@
 /* Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
  * Released under the Apache License 2.0; see LICENSE. */
 
-/* x87 observation stubs for milestone 20d (PLAN.md, x87 extended: the
- * control word, unmasked exceptions; Testing 11): one instruction under an
- * arbitrary control word, any precision control, any rounding control and
- * any subset of the six exception masks clear.  Driven by obs.c.
+/* x87 observation stubs for the control word and unmasked exceptions: one
+ * instruction under an arbitrary control word, any precision control, any
+ * rounding control and any subset of the six exception masks clear.
+ * Driven by obs.c.
  *
  * Signature of every stub (System V):
  *   void obs_<name>(const void *in, void *out, uint32_t cw, uint16_t *sw);

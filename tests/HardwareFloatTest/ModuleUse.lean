@@ -12,7 +12,7 @@ open IEEEFloat
 /-!
 # Downstream use from a `module`
 
-A consumer whose files are `module`s (Kraken's are) can only import modules:
+A consumer whose files are `module`s can only import modules:
 it is the `module` header that makes Lean reject an import of a non-module
 file (Lake's `requiresModuleSystem` setting is only a warning setting).
 This file is itself a `module` importing `X86Float`, and checks what such a

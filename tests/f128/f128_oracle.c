@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Lean FRO, LLC.
  * Released under the Apache License 2.0; see LICENSE. */
 
-/* The binary128 oracle (PLAN.md, milestone 21; tests/ORACLES.md).
+/* The binary128 oracle (tests/ORACLES.md).
  *
  * No A64 instruction operates on binary128.  On AArch64 Linux, C's `long
  * double` is binary128 and compiled code calls the runtime's soft-float

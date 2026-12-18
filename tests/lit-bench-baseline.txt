@@ -1,4 +1,4 @@
-# Literal conversion and printing time per call (PLAN.md, Implementation:
+# Literal conversion and printing time per call (the target:
 # under 1 ms for any C constant under 1000 characters and for shortest
 # printing of any value), and the recorded baseline.  Each category's
 # result is its worst input (best of the repetitions); see

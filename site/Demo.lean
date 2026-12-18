@@ -32,7 +32,9 @@ models the scalar SSE, SSE2 and FMA3 instructions for arithmetic, square
 root, min and max, comparison and conversion, with MXCSR. On AArch64 it
 models the same groups of A64 scalar instructions, with FPCR and FPSR.
 Estimates and round-to-integral are out of scope on both. The library specifies result
-bits, NaN payloads, zero signs and all the sticky flags.
+bits, NaN payloads, zero signs and all the sticky flags. It also covers C's
+`long double` on both: the x87 80-bit format on x86-64, and binary128 on
+AArch64 Linux.
 
 # Structure of the library
 %%%
@@ -61,7 +63,8 @@ results.
                 /                                  \
   X86Float  (x86Policy)              AArch64Float  (aarch64Policy env)
   SSE/FMA3, MXCSR,                   A64 FP, FPCR/FPSR, traps,
-  Ref, Fast + @[csimp]               Ref + @[csimp]
+  x87 80-bit, control word           binary128 long double
+  Ref, Fast + @[csimp]               Ref, Fast + @[csimp]
                 |                                  |
   X86Float.C  (Annex F view)         AArch64Float.C  (Annex F view)
   permitted-result theorems          permitted-result theorems
@@ -75,12 +78,22 @@ Values are bit patterns. On both architectures a double is an
 {name}`IEEEFloat.F64` and a float an {name}`IEEEFloat.F32`, structures
 around the bits as a `UInt64` or `UInt32`, written `⟨0x3FF0000000000000⟩`.
 binary16 and bfloat16 values are {name}`IEEEFloat.F16` and
-{name}`IEEEFloat.BF16`, around a `UInt16`.
+{name}`IEEEFloat.BF16`, around a `UInt16`. An x87 `long double` is an
+{name}`X86Float.X87.Ext`, a `UInt64` significand and a `UInt16` sign and
+exponent, and a binary128 `long double` is an {name}`IEEEFloat.F128`, two
+`UInt64` halves.
 The flags are IEEE 754's five plus a sixth, {name IEEEFloat.Flags.denormal}`denormal`. x86
 calls inexact {name IEEEFloat.Flags.precision}`precision`. On A64 the five are `IOC DZC OFC UFC IXC`. The
 sixth flag is x86 `DE` or A64 `IDC`, and the two are raised by different
 rules. The A64 model fixes `FPCR.AH = FIZ = NEP = 0`. It describes a
 trapping instruction by the set of outcomes it may have.
+
+Each operation comes in up to three forms. {name X86Float.F64.add}`F64.add`
+runs in the default environment, round to nearest even with exceptions
+masked, and returns the result alone. {name X86Float.F64.addWith}`F64.addWith`
+takes a rounding mode and returns the result with the flags it raised.
+{name X86Float.F64.addEnv}`F64.addEnv` takes the whole control register,
+MXCSR on x86 or FPCR on A64, and returns an outcome, which may be a trap.
 
 # Worked examples
 %%%
@@ -309,9 +322,9 @@ example (a b : IEEEFloat.F64) :
 ```
 
 Here are the statements of a few more. The integer reference
-implementations equal the specifications. Proved `@[csimp]` lemmas let the
-compiled API run other code. On A64 that code is the fast implementation.
-{name}`AArch64Float.F64.add_eq_fast` is the lemma for `F64.add`, and
+implementations equal the specifications. Proved `@[csimp]` lemmas make the
+compiled API run the fast implementation on both architectures.
+{name}`AArch64Float.F64.add_eq_fast` is the A64 lemma for `F64.add`, and
 {name}`AArch64Float.Fast.faddU_spec` proves the fast addition, on the
 `UInt64` words of the encodings, equal to the specification.
 
@@ -484,6 +497,164 @@ records the per-call worst cases on an AMD EPYC 9R14, measured end to end
 from the string. The limit is 1 ms. A 1000-digit decimal next to a rounding
 midpoint takes about 110 µs. Shortest printing takes about 165 µs.
 
+# C's long double
+%%%
+tag := "long-double"
+%%%
+
+C's `long double` is a different format on each architecture. Under the
+System V x86-64 ABI it is the x87 80-bit format, whose 64-bit significand
+stores its integer bit explicitly. On AArch64 Linux it is IEEE 754
+binary128, with a 113-bit significand. (MSVC's x86-64 `long double` is
+binary64.) Here is `0.1 + 0.2` in `double` and in each `long double`,
+from the C literals, printed as the shortest decimal that reads back to the
+same bits:
+
+```lean
+def x87Lit (s : String) : X86Float.X87.Ext :=
+  match X86Float.X87.Ext.ofCLiteral? s with
+  | .ok (x, _) => x
+  | .error _ => default
+
+def f128Lit (s : String) : IEEEFloat.F128 :=
+  match AArch64Float.F128.ofCLiteral? s with
+  | .ok (x, _) => x
+  | .error _ => default
+```
+```lean (name := outLD)
+#eval toString (X86Float.F64.add ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩)
+#eval toString (X86Float.X87.Ext.add (x87Lit "0.1L") (x87Lit "0.2L"))
+#eval toString (AArch64Float.F128.add (f128Lit "0.1L") (f128Lit "0.2L"))
+```
+```leanOutput outLD
+"3.0000000000000004e-1"
+```
+```leanOutput outLD
+"3e-1"
+```
+```leanOutput outLD
+"3.0000000000000000000000000000000004e-1"
+```
+```lean -show
+#guard toString (X86Float.X87.Ext.add (x87Lit "0.1L") (x87Lit "0.2L")) == "3e-1"
+#guard toString (AArch64Float.F128.add (f128Lit "0.1L") (f128Lit "0.2L")) ==
+  "3.0000000000000000000000000000000004e-1"
+```
+
+*x87.* The x87 operations are in {name}`X86Float.X87.Ext`, and follow the
+Intel SDM. An x87 register holds 64 significand bits, so a C compiler that
+keeps a `double` computation on the x87 stack rounds twice: once to 64 bits
+in the register, and again to 53 when it stores the result. Add $`1` and
+$`2^{-53} + 2^{-105}` (`0x3CA0000000000001`). The exact sum is just above
+the midpoint of $`1` and the next double, so SSE's `addsd` rounds it up.
+The x87 first rounds it to $`1 + 2^{-53}`, which is the midpoint itself,
+and storing it as a double then rounds to even, down to $`1`. The control
+word's precision-control field makes the x87 round each result to 53 bits
+instead, which gives the `addsd` bits.
+{name X86Float.X87.Ext.addEnv}`Ext.addEnv` takes the control and status
+words, and `0x027F` is the default control word with precision control set
+to double.
+
+```lean (name := outX87PC)
+open X86Float in
+#eval F64.add ⟨0x3FF0000000000000⟩ ⟨0x3CA0000000000001⟩
+open X86Float in
+#eval X87.Ext.toF64 (X87.Ext.add (X87.Ext.ofF64 ⟨0x3FF0000000000000⟩)
+  (X87.Ext.ofF64 ⟨0x3CA0000000000001⟩))
+open X86Float in
+#eval ((X87.Ext.addEnv { cw := 0x027F } (X87.Ext.ofF64 ⟨0x3FF0000000000000⟩)
+  (X87.Ext.ofF64 ⟨0x3CA0000000000001⟩)).bind (·.dest)).map X87.Ext.toF64
+```
+```leanOutput outX87PC
+IEEEFloat.F64.ofBits 0x3ff0000000000001#64
+```
+```leanOutput outX87PC
+IEEEFloat.F64.ofBits 0x3ff0000000000000#64
+```
+```leanOutput outX87PC
+some (IEEEFloat.F64.ofBits 0x3ff0000000000001#64)
+```
+```lean -show
+open X86Float in
+#guard X87.Ext.toF64 (X87.Ext.add (X87.Ext.ofF64 ⟨0x3FF0000000000000⟩)
+  (X87.Ext.ofF64 ⟨0x3CA0000000000001⟩)) == ⟨0x3FF0000000000000⟩
+open X86Float in
+#guard ((X87.Ext.addEnv { cw := 0x027F } (X87.Ext.ofF64 ⟨0x3FF0000000000000⟩)
+  (X87.Ext.ofF64 ⟨0x3CA0000000000001⟩)).bind (·.dest)).map X87.Ext.toF64 ==
+    some (F64.add ⟨0x3FF0000000000000⟩ ⟨0x3CA0000000000001⟩)
+```
+
+Because the integer bit is stored, the format has encodings that no IEEE
+format has, where the integer bit disagrees with the exponent. The SDM calls
+most of them unsupported. An arithmetic instruction given one raises invalid
+and returns the "real indefinite", a negative quiet NaN. Here is an
+unnormal, a nonzero exponent with the integer bit clear:
+
+```lean (name := outX87U)
+open X86Float in
+#eval X87.Ext.cls (X87.Ext.ofBits 0x40000000000000000000#80)
+open X86Float in
+#eval (X87.Ext.addWith .nearestEven (X87.Ext.ofBits 0x40000000000000000000#80)
+  (x87Lit "1.0L")).1
+```
+```leanOutput outX87U
+IEEEFloat.XClass.unnormal
+```
+```leanOutput outX87U
+X86Float.X87.Ext.ofBits 0xffffc000000000000000#80
+```
+```lean -show
+open X86Float in
+#guard (X87.Ext.addWith .nearestEven (X87.Ext.ofBits 0x40000000000000000000#80)
+  (x87Lit "1.0L")) == (X87.Ext.indefinite, { flags := { invalid := true } })
+```
+
+The library models the x87 conversions, arithmetic, comparisons,
+literals and printing, and the whole control word: precision control,
+rounding control and unmasked exceptions, with the status word's `C1`,
+`ES` and `B` bits. The arithmetic and the control-word rules are checked
+against AMD and Intel hardware. {name}`X86Float.C.LongDouble.x87_permitted`
+says the results of C's `long double` operations are ones the C contract
+permits.
+
+*binary128.* No A64 instruction operates on binary128. Compiled code
+calls the runtime's soft-float routines (`__addtf3`, `__multf3`,
+`__extenddftf2` and the like) and libm's `sqrtl` and `fmal`. The Arm ARM
+says nothing about them, so their NaN rules come from running them, as
+black boxes, on a Graviton4, and IEEE 754 fixes the rest. Their default
+NaN is not A64's: `0.0L / 0.0L` sets every fraction bit, while `sqrtl` of
+a negative number gives A64's default NaN.
+
+```lean (name := outQ)
+open AArch64Float in
+#eval F128.div (F128.ofF64 ⟨0⟩) (F128.ofF64 ⟨0⟩)
+open AArch64Float in
+#eval F128.sqrt (F128.ofF64 ⟨0xBFF0000000000000⟩)
+```
+```leanOutput outQ
+IEEEFloat.F128.ofBits 0x7fffffffffffffffffffffffffffffff#128
+```
+```leanOutput outQ
+IEEEFloat.F128.ofBits 0x7fff8000000000000000000000000000#128
+```
+```lean -show
+open AArch64Float in
+#guard F128.div (F128.ofF64 ⟨0⟩) (F128.ofF64 ⟨0⟩) ==
+  IEEEFloat.F128.ofBits 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#128
+open AArch64Float in
+#guard F128.sqrt (F128.ofF64 ⟨0xBFF0000000000000⟩) ==
+  IEEEFloat.F128.ofBits 0x7FFF8000000000000000000000000000#128
+```
+
+{name}`AArch64Float.F128.f128Policy_eq` states the binary128 policy as
+A64's with these NaN rules and the routines' saturating conversions to
+integers. So {name}`AArch64Float.F128.addWith_eq_fadd` and its siblings
+prove that binary128 arithmetic is A64's `fadd` and the rest at
+binary128 whenever the result isn't a NaN. The routines read only the
+rounding mode from the FPCR, so binary128 has `…With` forms and no
+`…Env` forms. {name}`AArch64Float.C.LongDouble.permitted` is the C
+contract theorem.
+
 # Lean's Float and Float32
 %%%
 tag := "core-float"
@@ -549,46 +720,37 @@ open IEEEFloat in
 tag := "fast"
 %%%
 
-Because of the `@[csimp]` lemmas, the compiled fixed-width API almost never runs
-the {name}`Rat` specification. The exception is the x86 unsigned Annex F
-conversions. `lake -d tests test` calls the compiled API from a
-downstream `module` and measures it against the reference implementation.
-On an AMD EPYC 9R14, the integer code for x86 {name X86Float.F64.add}`F64.add` runs at about 2.5
-million calls per second. That is about 20 times the integer reference, which is itself proved
-equal to the specification. The x86 binary16 and bfloat16 API runs the same
-integer code at those formats. On the EPYC, {name X86Float.F16.add}`F16.add`
-went from about $`0.26 \cdot 10^{6}` to $`10.9 \cdot 10^{6}` calls per second, and
-{name X86Float.BF16.addWith}`BF16.addWith` from about $`0.12 \cdot 10^{6}` to
-$`9.1 \cdot 10^{6}`. The AArch64 API compiles to its own fast
-implementation. On a Graviton4, its integer code for {name AArch64Float.F64.add}`F64.add` runs at
-about $`9.8 \cdot 10^{6}` calls per second and
-{name AArch64Float.F32.add}`F32.add` at about $`9.6 \cdot 10^{6}`. Add, mul,
-div, sqrt and fma reach the target of $`10^{6}` calls per second in every
-format. The A64 C view's conversions to integers and its classification
-functions also have fast paths. On an x86-64 machine,
-{name IEEEFloat.C.Double.toInt32?}`C.Double.toInt32?` went from about
-$`0.29 \cdot 10^{6}` to $`7.2 \cdot 10^{6}` calls per second.
+Because of the `@[csimp]` lemmas, the compiled API runs integer code in
+place of the {name}`Rat` specification. In the default environment, the binary32 and
+binary64 add, sub, mul, div, sqrt and fma of both architectures compile to
+Lean core's {name}`Float` and {name}`Float32`, which run on the host FPU.
+So do the conversions from integers, and the A64 conversions to integers.
+A NaN operand goes to the integer code before the host sees it. When the
+host's result is a NaN, the integer code runs too, because core's NaN
+carries none of the architecture's payload rules. The `@[csimp]` lemmas
+that do this are proved from the theorems about core's `Float` in the
+previous section.
 
-In the default environment, the binary32 and binary64 add, sub, mul, div, sqrt
-and fma of both architectures compile to Lean core's {name}`Float` and
-{name}`Float32`, which run on the host FPU. So do the conversions from
-integers, and the A64 conversions to integers. A NaN operand goes to the
-integer code before the host sees it. When the host's result is a NaN, the
-integer code runs too, because core's NaN carries none of the
-architecture's payload rules. The `@[csimp]` lemmas that do this are proved
-from the theorems about core's `Float` in the previous section. On the EPYC, x86
-{name X86Float.F32.add}`F32.add` went from about $`8.0 \cdot 10^{6}` to
-$`21.7 \cdot 10^{6}` calls per second. On the Graviton4, A64
-{name AArch64Float.F32.add}`F32.add` went from about $`7.1 \cdot 10^{6}` to
-$`23.9 \cdot 10^{6}`. The operands are {name}`IEEEFloat.F64` values on both
-architectures, whose `UInt64` field the native code reads directly, so the
-sign doesn't matter: on the Graviton4, A64
-{name AArch64Float.F64.add}`F64.add` takes about 3.3 ns on positive and on
-negative operands, and on the EPYC, x86 {name X86Float.F64.add}`F64.add`
-takes about 5 ns. The conversions gain the most. A64
-{name AArch64Float.F64.cvtzs32}`F64.cvtzs32` went from about
-$`0.6 \cdot 10^{6}` to $`6.6 \cdot 10^{6}` calls per second on the Graviton4.
-The flag-returning `…With` and `…Env` operations never use the host FPU.
+This relies on the calling thread's FPU being in its default state: MXCSR
+`0x1F80` on x86-64, FPCR 0 on AArch64. The Lean runtime never changes
+them, and core's `Float` makes the same assumption. A program that changes
+them, for example in C code called through FFI, should use the `…With`
+or `…Env` forms, which never use the host FPU:
+
+```lean
+example : (X86Float.F64.addWith .nearestEven ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩).1 =
+    X86Float.F64.add ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩ := by
+  decide +kernel
+```
+
+On an AMD EPYC 9R14, x86 {name X86Float.F64.add}`F64.add` takes about
+6 ns per call, and {name X86Float.F64.addWith}`F64.addWith`, which runs in
+integer code, about 95 ns. On a Graviton4, A64
+{name AArch64Float.F64.add}`F64.add` takes about 3.3 ns. CI holds add, mul,
+div, sqrt and fma above $`10^{6}` calls per second in binary16, bfloat16,
+binary32 and binary64 on both architectures, and in the x87 format, against
+baselines recorded in `tests/`. binary128 runs at about $`0.6 \cdot 10^{6}`
+to $`0.9 \cdot 10^{6}` calls per second.
 
 # Testing against hardware and oracles
 %%%
@@ -598,29 +760,35 @@ tag := "testing"
 The proofs relate the code to the specification. To check the
 specification itself, I test it against hardware and against several
 independent oracles. `tests/ORACLES.md`
-says exactly which parts of an outcome each oracle compares.
+says exactly which parts of an outcome each oracle compares. The budgets
+below are those of each script's `ci` mode, which `ci.yml` runs.
 
 - *x86 hardware*: `tests/hw`, on AMD EPYC. Each command runs one real
   instruction with MXCSR set explicitly. It compares result bits, NaN
   payloads and all six flags, and checks faults when exceptions are
   unmasked. It covers the 34 scalar instructions in the harness's table,
-  including six `vfmadd` forms. These are skipped on a CPU without FMA3. The budgets below are per supported op and per
-  rounding-control setting, and there are four settings. CI runs the fast
-  model on $`2.5 \cdot 10^{6}` random inputs, so $`10^{7}` per op in
-  total. It runs `Ref` on $`2 \cdot 10^{5}` and `Spec` on
-  $`2 \cdot 10^{4}`. It also runs a fixed corpus and constructed
-  rounding-boundary cases. Nightly runs `Ref` on $`7 \cdot 10^{6}`, the fast model
-  on $`1.75 \cdot 10^{7}` and `Spec` on $`7 \cdot 10^{5}`, in each of six
-  copies with different seeds. All $`2^{32}` inputs of `sqrtss`,
-  `cvtss2sd`, both widths of `cvttss2si`, and `cvtsi2ss` are swept too,
-  on a local machine rather than in CI.
+  including six `vfmadd` forms, which are skipped on a CPU without FMA3.
+  The fast model sees $`2.5 \cdot 10^{6}` random inputs per instruction in
+  each of the four rounding-control settings, so $`10^{7}` per
+  instruction. `Ref` sees $`2 \cdot 10^{5}` and `Spec` $`2 \cdot 10^{4}`
+  per setting. The environment model runs in 15 MXCSR settings: each
+  rounding control, FTZ, DAZ, each exception unmasked, and some
+  combinations. There is also a fixed corpus and constructed
+  rounding-boundary cases. The nightly workflow runs larger budgets on AMD
+  and Intel runners.
+- *x87 hardware*: `tests/hw/x87`, on AMD and Intel. The conversions,
+  arithmetic, comparisons and consumer sequences see
+  $`2.5 \cdot 10^{6}` random inputs per instruction in each rounding
+  mode. The control-word tests run every instruction under 156 control
+  words, covering each precision control and the unmasked exceptions.
 - *AArch64 hardware*: `tests/hw/a64`, on an AWS Graviton4. It covers every
-  A64 scalar op in scope at H, S and D. It ran $`10^{7}` random inputs per op
-  with FPCR = 0 and found no mismatches. CI also runs $`2 \cdot 10^{5}` per op in each directed
-  rounding mode. It runs 2000 per op in each of the 64 FPCR control
-  settings that need no trap support. Nightly runs $`6 \cdot 10^{7}` per
-  op with FPCR = 0. There are also 89 known answers
-  derived by hand from the Arm ARM.
+  A64 scalar instruction in scope at H, S and D. `Ref` sees $`10^{7}`
+  random inputs per instruction with FPCR = 0 and $`2 \cdot 10^{5}` in
+  each directed rounding mode, and 2000 in each of the 64 FPCR settings
+  that need no trap support, where the API and `Spec` see 500. There are also 89 known
+  answers derived by hand from the Arm ARM.
+- *binary128*: the runtime routines on a Graviton4, through
+  `tests/f128`, and the x86-64 `__float128` routines for non-NaN results.
 - *Berkeley TestFloat*: `add sub mul div sqrt mulAdd`, conversions and
   comparisons at binary16, binary32 and binary64. The x86 runs use tininess
   after rounding. Conversions to integer run toward zero and comparisons
@@ -630,31 +798,33 @@ says exactly which parts of an outcome each oracle compares.
   instruction's own rounding.
 - *Reference libraries*: softfloat-lean-code and FloatLib, in x86 and A64
   forms.
-- *A64 `bfcvt`*: on Graviton4, all $`2^{32}` binary32 inputs in each of
-  the four rounding modes, plus the zeros, subnormals, infinities and NaNs
-  under `FZ`, `DN`, `FZ16` and `AHP`. There were no mismatches against an
-  independent oracle transcribed from the Arm ARM. The same oracle checks
-  every input in software, on a local machine.
-- *binary16 and bfloat16*: sweeps of all $`2^{32}` operand pairs of
-  `add sub mul div`, and of every binary32 source of the narrowing. They run
-  in both formats and all six modes against the `tests/half` oracle.
-  They are too long for CI, so they are run once on a local machine at a
-  recorded commit, and again when the code under them changes.
-- *glibc*: `strtod` and `strtof` check literal parsing in four rounding
-  modes. `printf` checks shortest decimal printing. Hex output is read back
-  with `strtod` and `strtof`.
+- *binary16 and bfloat16*: the x86 API against the `tests/half` oracle,
+  in all six modes.
+- *glibc*: `strtod`, `strtof` and `strtold` check literal parsing in four
+  rounding modes. `printf` checks shortest decimal printing. Hex output is
+  read back.
 - *`lake -d tests test`*: this needs no external tools. It checks tiny formats
   exhaustively against a brute-force oracle under both policies. It checks
   the compiled API against `Ref` in all six modes. It checks the bit
   examples of `docs/SPEC.md`, the C view against the C contract, `bfcvt`
   against its oracle, Lean's `Float` and `Float32` against both
   models, and the decoding against an independent field reading. That is
-  30184357 checks in all.
+  more than 47 million checks.
+
+There are also exhaustive sweeps, too long for CI, run by hand on a local
+machine: every $`2^{32}` input of the binary32 unary instructions on both
+architectures and of `bfcvt`, and every $`2^{32}` operand pair of the
+binary16 and bfloat16 arithmetic. Every shard that ran passed. Not every
+shard has run: some slices of the binary16 and bfloat16 sweeps and of the
+A64 sweeps never finished, and the code under the sweeps has changed since
+they ran.
 
 To check that the harnesses aren't vacuous, fault injection breaks the
 models on purpose and checks that the harnesses report failures. The faults
 are an ulp off, a wrong NaN payload, a flipped flag, a flipped zero sign and
 swapped operands. `tests/fault-matrix*.txt` lists the combinations tested.
 
-The repository's `README.md` explains how to use the library, and
-`STATUS.md` says what's done.
+The repository's [README](https://github.com/kim-em/lean-hardware-float#readme)
+explains how to use the library, and
+[`docs/SPEC.md`](https://github.com/kim-em/lean-hardware-float/blob/main/docs/SPEC.md)
+gives the specification of every operation.

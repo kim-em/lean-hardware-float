@@ -414,8 +414,8 @@ def checkFloor (floor : Nat) : IO UInt32 := do
 
 /-- Operand triples of finite binary64 (`w = 64`) or binary32 (`w = 32`)
 values with exponents near the bias and the sign bit `neg`, as `BitVec`
-values built before timing (issue #54: a `BitVec 64` at or above `2 ^ 63`,
-such as a negative double, is a big `Nat`). -/
+values built before timing (a `BitVec 64` at or above `2 ^ 63`, such as a
+negative double, is a big `Nat`). -/
 def nsInputs (w : Nat) (neg : Bool) (n : Nat) : Array (BitVec w × BitVec w × BitVec w) := Id.run do
   let mut s : UInt64 := 0x9E3779B97F4A7C15
   let mut out := #[]
@@ -482,7 +482,7 @@ temporaries of `UInt64.ofNat`. -/
 @[noinline] def nsFloorV {α : Type} (a _b _c : α) : α := a
 
 /-- `nativens`: nanoseconds per call of the native entry points of both
-APIs, on positive and on negative operands (issue #54).  Negative operands
+APIs, on positive and on negative operands.  Negative operands
 of `mul` and `div` give positive results; `sqrt` of a negative operand is
 invalid and takes the integer fallback. -/
 def benchNativeNs (n : Nat) : IO Unit := do

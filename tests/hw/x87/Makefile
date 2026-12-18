@@ -6,7 +6,7 @@ $(BUILD)/x87-hw: driver.c ops.S arith.S exec.S
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ driver.c ops.S arith.S exec.S -lm
 
-# The milestone 20d observation driver (obs.c, obs.S): `make observe`.
+# The control-word observation driver (obs.c, obs.S): `make observe`.
 observe: $(BUILD)/x87-obs
 
 $(BUILD)/x87-obs: obs.c obs.S

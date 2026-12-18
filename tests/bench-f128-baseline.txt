@@ -1,4 +1,4 @@
-# binary128 performance targets (PLAN.md, *In scope, binary128*) and the recorded baseline.
+# binary128 performance targets and the recorded baseline.
 # <bench name>|<target ops/s: below fails>|<recorded ops/s: below half warns>
 # The compiled public API (`AArch64Float.F128` on `IEEEFloat.F128`, round to
 # nearest even), random operands with special values.  Recorded on the

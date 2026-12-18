@@ -1,8 +1,8 @@
 /* Copyright (c) 2026 Lean FRO, LLC.
  * Released under the Apache License 2.0; see LICENSE. */
 
-/* x87 arithmetic, comparison and consumer-sequence stubs (PLAN.md,
- * Testing 11; milestone 20c).  The discipline is that of ops.S.
+/* x87 arithmetic, comparison and consumer-sequence stubs.  The discipline
+ * is that of ops.S.
  *
  * Signature of every stub (System V):
  *   void stub(const void *in, void *out, uint32_t cw, uint16_t *sw);
@@ -289,7 +289,7 @@ name:   PRO
 /* fcomi, fcomip, fucomi, fucomip: C3 and C0 preset (C3 C2 C0 must stay
  * 1 0 1), C1 clear as fninit leaves it.  These instructions leave C1
  * unchanged on the AMD and Intel machines observed, where the SDM says they
- * clear it (decision 48; docs/SPEC.md), so the regular stubs do not preset
+ * clear it (docs/SPEC.md), so the regular stubs do not preset
  * it, and the `_c1` stubs, which do, check that it stays 1. */
 #undef PRESETBITS
 #define PRESETBITS 0x4100
