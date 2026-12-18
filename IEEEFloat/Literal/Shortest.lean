@@ -175,7 +175,7 @@ theorem candAt_some {x lo hi : Rat} {closed : Bool} {n : Int} (hx : 0 ≤ x) {c 
   cases i1 <;> cases i2 <;> simp only [Bool.and_true, Bool.and_false, Bool.false_eq_true,
     ite_false, ite_true, reduceCtorEq, Option.some.injEq] at h <;>
   (repeat' split at h)
-  all_goals (try simp only [Option.some.injEq, reduceCtorEq] at h)
+  all_goals (try simp only [Option.some.injEq] at h)
   all_goals (try subst h)
   all_goals (first | lia | (simp_all; done) | grind | (simp_all; grind))
 
@@ -600,7 +600,7 @@ theorem decimalValue_nonneg (m : Nat) (e : Int) : 0 ≤ decimalValue m e :=
 theorem decimalValue_zero (e : Int) : decimalValue 0 e = 0 := by simp [decimalValue]
 
 /-- Everything the search establishes for a nonzero finite `b`. -/
-theorem core_facts {f : Format} (hf : f.WF) {b : Bits f} (hnz : (absValue b).sig ≠ 0) :
+theorem core_facts {f : Format} (_ : f.WF) {b : Bits f} (hnz : (absValue b).sig ≠ 0) :
     ∃ c k : Nat, shortestCore b = strip10 c c (decExp (magnitude b) - k + 1) ∧ 1 ≤ k ∧
       CandSpec (magnitude b) (absValue b).roundLo (absValue b).roundHi (absValue b).roundClosed
         (decExp (magnitude b) - k + 1) c ∧
@@ -903,8 +903,8 @@ theorem parseExpTail_render (E : Int) (sfx : Bool) :
   have hsp := spanDigits_map (base := 10) (by decide) _ hds _ (noDigitStart_sfx sfx)
   unfold decExpChars natChars
   by_cases hE : E < 0
-  · simp only [hE, ite_true, List.cons_append, List.nil_append, List.append_assoc, parseExpTail]
-    simp only [ite_true, hsp, hne, ite_false, hof]
+  · simp only [hE, ite_true, List.cons_append, List.nil_append, parseExpTail]
+    simp only [hsp, hne, ite_false, hof]
     cases sfx <;> simp <;> lia
   · simp only [hE, ite_false, List.nil_append, parseExpTail]
     have hcons : ∃ c r, List.map digitChar (digitsW 10 (numDigits 10 E.natAbs) E.natAbs) ++

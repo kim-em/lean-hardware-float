@@ -42,10 +42,10 @@ namespace Fast
 
 open Ref
 
-theorem rto_le (N D : Nat) (hD : 0 < D) : rto N D ≤ N / D + 1 := by
+theorem rto_le (N D : Nat) (_ : 0 < D) : rto N D ≤ N / D + 1 := by
   rw [rto_eq]; split <;> lia
 
-theorem rto_eq_zero (N D : Nat) (hD : 0 < D) : rto N D = 0 ↔ N = 0 := by
+theorem rto_eq_zero (N D : Nat) (_ : 0 < D) : rto N D = 0 ↔ N = 0 := by
   rw [rto_eq]
   have := Nat.div_add_mod N D
   constructor
@@ -141,7 +141,7 @@ section
 variable {f : Format}
 
 /-- Ordering by `(bexp, frac)` orders the exponents and significands. -/
-theorem order_facts (s1 s2 : Bool) (be1 m1 be2 m2 : Nat) (hm1 : m1 < 2 ^ f.fracBits)
+theorem order_facts (s1 s2 : Bool) (be1 m1 be2 m2 : Nat) (_ : m1 < 2 ^ f.fracBits)
     (hm2 : m2 < 2 ^ f.fracBits) (hord : be2 < be1 ∨ (be1 = be2 ∧ m2 ≤ m1)) :
     let x : Value f := .finite s1 be1 m1
     let y : Value f := .finite s2 be2 m2
@@ -194,7 +194,7 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
   obtain ⟨d, rfl⟩ : ∃ d : Nat, q1 = q2 + d := ⟨(q1 - q2).toNat, by lia⟩
   have e1 : (q2 + (d : Int) - q2).toNat = d := by lia
   have e2 : min (q2 + (d : Int)) q2 = q2 := by lia
-  simp only [e1, e2, Int.sub_self, Int.toNat_zero, Nat.pow_zero, Int.pow_zero, Int.mul_one]
+  simp only [e1, e2, Int.sub_self, Int.toNat_zero, Int.pow_zero, Int.mul_one]
   have hfb := hf.fb_le
   have h2p : 2 ^ f.p = 2 * 2 ^ f.fracBits := by rw [hf.p_eq, Nat.pow_succ]; lia
   have hp53 : 2 ^ f.p ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) hf.p53
@@ -225,7 +225,7 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
       = if s1 = true then -(A : Int) else (A : Int) := by
     have := Int.natCast_mul m1 (2 ^ d)
     cases s1 <;> cases s2 <;> simp only [A, ite_true, ite_false, Bool.false_eq_true,
-      beq_self_eq_true, Bool.true_eq_false] <;> simp [Int.neg_mul] <;> (try rw [hcast]) <;> lia
+      beq_self_eq_true] <;> simp [Int.neg_mul] <;> (try rw [hcast]) <;> lia
   simp only [hs]
   -- the compressed sum
   have hYle : rto (m2 * 2 ^ 9) (2 ^ d) ≤ m1 * 2 ^ 9 := by

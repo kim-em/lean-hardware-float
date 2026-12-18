@@ -65,12 +65,15 @@ jobs:
             lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: Toolchain
         run: lean --version
+      # On the pinned toolchain, any warning fails the build (`--wfail`).
+      # Lake replays the stored log of every module it does not rebuild, so
+      # the warnings of modules restored from the cache count too.
       - name: Build libraries (IEEEFloat, X86Float, AArch64Float)
-        run: lake build
+        run: lake build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }}
       - name: Generated AArch64 Fast.API and @[csimp] hooks are current
         run: python3 scripts/gen-a64-fast-api.py --check
       - name: Build test executables
-        run: lake -d tests build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64sweep a64bfcvt x87hwdiff x87arithdiff x87execdiff
+        run: lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64sweep a64bfcvt x87hwdiff x87arithdiff x87execdiff
       - name: a64hwdiff coverage rules against a stand-in driver
         run: ./scripts/a64hwdiff-fixture-test.sh
       - name: a64sweep and a64-sweep-tests.sh rules against a stand-in driver

@@ -66,7 +66,7 @@ theorem stickyShr_eq (B sh : Nat) : stickyShr B sh = rto B (2 ^ sh) := by
 @[inline] def align (B : Nat) (kb j : Int) : Nat :=
   if j ≤ kb then B <<< (kb - j).toNat else stickyShr B (j - kb).toNat
 
-theorem rto_le' (N D : Nat) (hD : 0 < D) : rto N D ≤ N / D + 1 := by
+theorem rto_le' (N D : Nat) (_ : 0 < D) : rto N D ≤ N / D + 1 := by
   rw [rto_eq]; split <;> lia
 
 theorem rto_one' (N : Nat) : rto N 1 = N := by rw [rto_eq]; simp [Nat.mod_one]
@@ -137,7 +137,7 @@ theorem neg_iff_mul_pos (s P : Int) (hP : 0 < P) : s < 0 ↔ s * P < 0 := by
     have : 0 ≤ s * P := Int.mul_nonneg (by lia) (by lia)
     lia
 
-theorem rto_zero_iff (N D : Nat) (hD : 0 < D) : rto N D = 0 ↔ N = 0 := by
+theorem rto_zero_iff (N D : Nat) (_ : 0 < D) : rto N D = 0 ↔ N = 0 := by
   rw [rto_eq]
   have := Nat.div_add_mod N D
   constructor

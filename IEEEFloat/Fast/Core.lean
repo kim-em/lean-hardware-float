@@ -150,7 +150,7 @@ def roundCore (C : Consts) (rm : RoundingMode) (neg : Bool) (c : UInt64) (j : In
 
 /-! ## Correctness -/
 
-theorem pick_spec (rm : RoundingMode) (neg : Bool) (t : UInt64) (N D : Nat) (hD : 0 < D)
+theorem pick_spec (rm : RoundingMode) (neg : Bool) (t : UInt64) (N D : Nat) (_ : 0 < D)
     (ht : t.toNat = N / D) (ht1 : t.toNat + 1 < 2 ^ 64) :
     (pick rm neg t (decide (2 * (N % D) < D)) (decide (D < 2 * (N % D))) (decide (N % D = 0))).toNat
       = (roundDiv rm neg N D).1 := by
@@ -161,7 +161,7 @@ theorem pick_spec (rm : RoundingMode) (neg : Bool) (t : UInt64) (N D : Nat) (hD 
   have h3 : (t % 2 = 1) ↔ N / D % 2 = 1 := by
     rw [← ht, ← UInt64.toNat_inj, UInt64.toNat_mod]; simp
   unfold pick roundDiv
-  cases rm <;> simp only [decide_eq_true_eq, Bool.or_eq_true, bne_iff_ne, ne_eq] <;>
+  cases rm <;> simp only [decide_eq_true_eq, Bool.or_eq_true] <;>
     (repeat' split) <;> simp_all <;> lia
 
 theorem beq_toNat (x y : UInt64) : (x == y) = (x.toNat == y.toNat) := by
@@ -175,7 +175,7 @@ theorem bne_zero (x : UInt64) : (x != 0) = (x.toNat != 0) := by
   simp only [bne, beq_zero]
 
 theorem toNat_toUInt64_of_lt {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by
-  simp [Nat.toUInt64, UInt64.toNat_ofNat, Nat.mod_eq_of_lt h]
+  simp [Nat.toUInt64, Nat.mod_eq_of_lt h]
 
 theorem two_pow_toUInt64 (k : Nat) (hk : k < 64) : ((1 : UInt64) <<< k.toUInt64).toNat = 2 ^ k := by
   rw [UInt64.toNat_shiftLeft, toNat_toUInt64_of_lt (by lia)]
@@ -301,7 +301,7 @@ theorem fbU_toNat (hf : Good f) : (Consts.of f).fbU.toNat = f.fracBits :=
 theorem signBit_toNat (hf : Good f) : (Consts.of f).signBit.toNat = 2 ^ (f.e + f.fracBits) :=
   toNat_toUInt64_of_lt (pow_lt_pow64 hf.e_fb)
 
-theorem infBits_lt (hf : Good f) : (2 ^ f.e - 1) * 2 ^ f.fracBits < 2 ^ (f.e + f.fracBits) := by
+theorem infBits_lt (_ : Good f) : (2 ^ f.e - 1) * 2 ^ f.fracBits < 2 ^ (f.e + f.fracBits) := by
   rw [Nat.pow_add]
   exact Nat.mul_lt_mul_of_pos_right (by have := Nat.one_le_two_pow (n := f.e); lia)
     (Nat.two_pow_pos _)
@@ -427,7 +427,7 @@ theorem lor_one (t : Nat) : t ||| 1 = t + (1 - t % 2) := by
     | succ i =>
       rw [Nat.testBit_succ, Nat.testBit_succ, Nat.testBit_succ]
       have : (2 * (t / 2) + 1) / 2 = t / 2 := by lia
-      simp [this, Nat.mod_one]
+      simp [this]
   lia
 
 theorem toNat_log2 (c : UInt64) : c.log2.toNat = Nat.log2 c.toNat := by rfl
@@ -447,7 +447,7 @@ theorem roundCore_eq (f : Format) (hf : Good f) (rm : RoundingMode) (neg : Bool)
   have hlog := log2_c c.toNat j hc
   have hc0 : c.toNat ≠ 0 := Nat.ne_of_gt hc
   unfold roundCore Ref.roundBits Ref.round
-  simp only [toNat_log2U, toNat_log2, hlog, hc0, ite_false, Consts.of_fb, Consts.of_emin, Consts.of_maxQ,
+  simp only [toNat_log2U, hlog, hc0, ite_false, Consts.of_fb, Consts.of_emin, Consts.of_maxQ,
     normRound]
   obtain ⟨L, hLdef⟩ : ∃ L, Nat.log2 c.toNat = L := ⟨_, rfl⟩
   simp only [hLdef] at hL1 hL2 hL63 ⊢

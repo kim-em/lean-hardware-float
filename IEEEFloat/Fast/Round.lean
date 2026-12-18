@@ -266,7 +266,7 @@ theorem log2_c (c : Nat) (j : Int) (hc : 0 < c) : log2 c 1 j = (Nat.log2 c : Int
   rw [Nat.pow_succ] at h2
   lia
 
-theorem rtoAt_pos {n d : Nat} {s : Int} (hd : 0 < d) {K : Nat} (hK : 1 ≤ K) (h : K ≤ rtoAt n d s) :
+theorem rtoAt_pos {n d : Nat} {s : Int} (_ : 0 < d) {K : Nat} (hK : 1 ≤ K) (h : K ≤ rtoAt n d s) :
     0 < n := by
   rcases Nat.eq_zero_or_pos n with h0 | h0
   · subst h0; unfold rtoAt at h; rw [rto_eq] at h; simp [scale_eq] at h; lia

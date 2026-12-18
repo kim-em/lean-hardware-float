@@ -176,7 +176,7 @@ theorem lor_and_one (m : Nat) : m / 2 ||| m % 2 = rto m 2 := by
   rw [rto_eq]
   have := Nat.mod_two_eq_zero_or_one m
   rcases this with h | h
-  · rw [h, Nat.or_zero]; simp [h]
+  · rw [h, Nat.or_zero]; simp
   · rw [h, lor_one]; split <;> lia
 
 theorem ofMagW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (neg : Bool) (mag : UInt64) :

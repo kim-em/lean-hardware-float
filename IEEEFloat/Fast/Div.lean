@@ -206,8 +206,7 @@ theorem div_quot (X Y : UInt64) (hX1 : 2 ^ 52 ≤ X.toNat) (hX2 : X.toNat < 2 ^ 
     by_cases hr : R = 0
     · simp [hr, h1]
     · by_cases hq : Q % 2 = 1
-      · have : (Q % 2 == 0) = false := by simp; lia
-        simp [hr, hq, this, h1]
+      · simp [hr, hq, h1]
       · have : (Q % 2 == 0) = true := by simp; lia
         have hr' : (R != 0) = true := by simp [hr]
         rw [hr', this, Bool.and_self, ite_eq_left rfl, ite_eq_right (by lia), add_toNat_of_lt, h1] <;>
