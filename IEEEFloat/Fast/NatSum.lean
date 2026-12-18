@@ -66,7 +66,7 @@ theorem stickyShr_eq (B sh : Nat) : stickyShr B sh = rto B (2 ^ sh) := by
 @[inline] def align (B : Nat) (kb j : Int) : Nat :=
   if j ≤ kb then B <<< (kb - j).toNat else stickyShr B (j - kb).toNat
 
-theorem rto_le' (N D : Nat) (hD : 0 < D) : rto N D ≤ N / D + 1 := by
+theorem rto_le' (N D : Nat) : rto N D ≤ N / D + 1 := by
   rw [rto_eq]; split <;> lia
 
 theorem rto_one' (N : Nat) : rto N 1 = N := by rw [rto_eq]; simp [Nat.mod_one]
@@ -137,7 +137,7 @@ theorem neg_iff_mul_pos (s P : Int) (hP : 0 < P) : s < 0 ↔ s * P < 0 := by
     have : 0 ≤ s * P := Int.mul_nonneg (by lia) (by lia)
     lia
 
-theorem rto_zero_iff (N D : Nat) (hD : 0 < D) : rto N D = 0 ↔ N = 0 := by
+theorem rto_zero_iff (N D : Nat) : rto N D = 0 ↔ N = 0 := by
   rw [rto_eq]
   have := Nat.div_add_mod N D
   constructor
@@ -188,7 +188,7 @@ theorem spec_down (W : Nat) (s k j : Int) (σ : Bool) (S N v : Nat) (hv : k - j 
     have h2 : (-(-(v : Int))).toNat = v := by lia
     rw [h1, h2]; simp
   refine ⟨?_, fun h => ⟨?_, ?_, ?_⟩⟩
-  · rw [hS, rto_zero_iff _ _ hD, sgn_eq_zero]
+  · rw [hS, rto_zero_iff, sgn_eq_zero]
   · have : 0 < N := by
       rcases Nat.eq_zero_or_pos N with h0 | h0
       · subst h0; simp [sgn] at h
@@ -276,7 +276,7 @@ theorem sumFar_spec (W : Nat) (sa : Bool) (A : Nat) (ka : Int) (sb : Bool) (B : 
         rw [← Nat.pow_add]; exact Nat.pow_le_pow_right (by decide) (by lia)
       lia
     have hY : rto B (2 ^ v) ≤ 2 ^ (T - 3) := by
-      have h1 := rto_le' B (2 ^ v) (Nat.two_pow_pos _)
+      have h1 := rto_le' B (2 ^ v)
       have h3 : B / 2 ^ v < 2 ^ (T - 3) := (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).2 hBv
       lia
     have hs : sumI sa A ka sb B kb = sgn sa (A * 2 ^ (a + 1) * 2 ^ v) + sgn sb B := by

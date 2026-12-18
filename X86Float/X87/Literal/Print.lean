@@ -464,7 +464,7 @@ theorem sigDigits_render (b : Bits fmt) :
   apply Bridge.sigDigitsNat_of_mod
   by_cases h : (toShortestDec b).m = 0
   · exact .inl h
-  · exact .inr ((toShortestDec_m Format.x87_wf _).2 h)
+  · exact .inr ((toShortestDec_m _).2 h)
 
 theorem decimalMagnitude_render (b : Bits fmt) :
     Bridge.decimalMagnitude (String.ofList ((toShortestDec b).render false ++ ['L'])) =

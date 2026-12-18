@@ -54,7 +54,7 @@ theorem defNaNU_eq (hf : Good f) :
   unfold defNaNU NaN.default
   simp only [IEEEFloat.encode_eq_encodeFields, IEEEFloat.encodeFields, ofFields_eq]
   have hq := qbitU_toNat hf (f := f)
-  have hi := infBits_lt hf
+  have hi := infBits_lt (f := f)
   have h2 := hf.two_pow_e_fb
   have hql : Value.quietBit f < 2 ^ f.fracBits := by
     unfold Value.quietBit; exact Nat.pow_lt_pow_right (by decide) (by have := hf.p3; unfold Format.fracBits; lia)

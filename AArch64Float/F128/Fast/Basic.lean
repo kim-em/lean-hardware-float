@@ -319,7 +319,7 @@ theorem divG_eq (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
             unfold sigN; simp [hx.1, hx.2]
           have hc : (divCompress f.p 0 (sigN (NC.of f) b.bexp b.frac)
               (qexpN (NC.of f) a.bexp - qexpN (NC.of f) b.bexp)).1 = 0 := by
-            rw [divCompress_fst, rto_zero_iff _ _ hy]; simp
+            rw [divCompress_fst, rto_zero_iff]; simp
           simp [h0, hc]
         · have hx' := sigN_pos (f := f) hx
           have hc := divCompress_ge f.p _ _ (qexpN (NC.of f) a.bexp - qexpN (NC.of f) b.bexp) hx' hy

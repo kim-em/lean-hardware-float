@@ -86,7 +86,7 @@ theorem shiftRound64_spec (rm : RoundingMode) (neg : Bool) (c : UInt64) (sh : Na
     refine ⟨?_, by rw [hsnd, hnz]⟩
     have hdl : c.toNat / 2 ^ sh ≤ c.toNat / 2 := Nat.div_le_div_left
       (Nat.le_trans (by decide) (Nat.pow_le_pow_right (by decide) hsh)) (by decide)
-    have := pick_spec rm neg (c >>> sh.toUInt64) c.toNat (2 ^ sh) hD ht (by rw [ht]; lia)
+    have := pick_spec rm neg (c >>> sh.toUInt64) c.toNat (2 ^ sh) ht (by rw [ht]; lia)
     rw [← this, hlt', hgt', hz]
   · rename_i hge
     split
@@ -95,7 +95,7 @@ theorem shiftRound64_spec (rm : RoundingMode) (neg : Bool) (c : UInt64) (sh : Na
       subst h64
       have hdiv : c.toNat / 2 ^ 64 = 0 := Nat.div_eq_of_lt hc64
       have hmod : c.toNat % 2 ^ 64 = c.toNat := Nat.mod_eq_of_lt hc64
-      have := pick_spec rm neg 0 c.toNat (2 ^ 64) hD (by simp [hdiv]) (by simp)
+      have := pick_spec rm neg 0 c.toNat (2 ^ 64) (by simp [hdiv]) (by simp)
       rw [hmod] at this
       have d1 : decide (c < 0x8000000000000000) = decide (2 * c.toNat < 2 ^ 64) := by
         rw [decide_eq_decide, UInt64.lt_iff_toNat_lt]; simp; lia
@@ -113,7 +113,7 @@ theorem shiftRound64_spec (rm : RoundingMode) (neg : Bool) (c : UInt64) (sh : Na
       have hmod : c.toNat % 2 ^ sh = c.toNat := Nat.mod_eq_of_lt hlt
       have e2 : 2 ^ sh = 2 * 2 ^ (sh - 1) := by rw [← Nat.pow_succ']; congr 1; lia
       have h64' : 2 ^ 64 ≤ 2 ^ (sh - 1) := Nat.pow_le_pow_right (by decide) (by lia)
-      have := pick_spec rm neg 0 c.toNat (2 ^ sh) hD (by simp [hdiv]) (by simp)
+      have := pick_spec rm neg 0 c.toNat (2 ^ sh) (by simp [hdiv]) (by simp)
       rw [hmod] at this
       have d1 : decide (2 * c.toNat < 2 ^ sh) = true := by simp; lia
       have d2 : decide (2 ^ sh < 2 * c.toNat) = false := by simp; lia

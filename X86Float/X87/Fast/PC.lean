@@ -118,13 +118,13 @@ theorem addCoreIn_rto (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat
       rcases hord with h' | h'
       · lia
       · exact Nat.mul_le_mul_right _ h'.2
-    · have h1 := rto_le (m2.toNat * 2 ^ 63) (2 ^ d) hT
+    · have h1 := rto_le (m2.toNat * 2 ^ 63) (2 ^ d)
       have h2 : m2.toNat * 2 ^ 63 / 2 ^ d ≤ m2.toNat * 2 ^ 63 / 2 :=
         Nat.div_le_div_left (Nat.le_trans (by decide) (Nat.pow_le_pow_right (by decide) h0))
           (by decide)
       lia
   have hYub : rto (m2.toNat * 2 ^ 63) (2 ^ d) ≤ m2.toNat * 2 ^ 63 + 1 :=
-    Nat.le_trans (rto_le _ _ hT) (Nat.succ_le_succ (Nat.div_le_self _ _))
+    Nat.le_trans (rto_le _ _) (Nat.succ_le_succ (Nat.div_le_self _ _))
   have hS : (if (s1 == s2) = true then U128.add X Y else U128.sub X Y).toNat =
       rto ((if s1 = s2 then m1.toNat * 2 ^ d + m2.toNat else m1.toNat * 2 ^ d - m2.toNat) * 2 ^ 63)
         (2 ^ d) := by
@@ -150,7 +150,7 @@ theorem addCoreIn_rto (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat
     have h2 : m2.toNat * 2 ^ 63 / 2 ^ 64 = m2.toNat / 2 := by
       rw [show (2 : Nat) ^ 64 = 2 ^ 63 * 2 by decide, ← Nat.div_div_eq_div_mul,
         Nat.mul_div_cancel _ (by decide)]
-    have h3 := rto_le (m2.toNat * 2 ^ 63) (2 ^ d) hT
+    have h3 := rto_le (m2.toNat * 2 ^ 63) (2 ^ d)
     split
     · rw [U128.add_toNat _ _ (by rw [hX, hY]; lia), hX, hY]; lia
     · rw [U128.sub_toNat _ _ (by rw [hX, hY]; exact hYle), hX, hY]; lia

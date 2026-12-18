@@ -65,12 +65,16 @@ jobs:
             lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: Toolchain
         run: lean --version
+      # Every `lake build` on the pinned toolchain, in every job, passes
+      # `--wfail`: any warning fails it.  Lake replays the stored log of
+      # every module it does not rebuild, so the warnings of modules
+      # restored from the cache count too.  The stable job is not gated.
       - name: Build libraries (IEEEFloat, X86Float, AArch64Float)
-        run: lake build
+        run: lake build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }}
       - name: Generated AArch64 Fast.API and @[csimp] hooks are current
         run: python3 scripts/gen-a64-fast-api.py --check
       - name: Build test executables
-        run: lake -d tests build unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64sweep a64bfcvt x87hwdiff x87arithdiff x87execdiff
+        run: lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} unittests hwdiff audit testfloat refcheck halftest a64hwdiff a64sweep a64bfcvt x87hwdiff x87arithdiff x87execdiff
       - name: a64hwdiff coverage rules against a stand-in driver
         run: ./scripts/a64hwdiff-fixture-test.sh
       - name: a64sweep and a64-sweep-tests.sh rules against a stand-in driver
@@ -85,7 +89,7 @@ jobs:
       - name: Build strtod/strtof, strtold and shortest-printing oracles
         run: make -C tests/literals
       - name: Build literal tests
-        run: lake -d tests build littest printtest
+        run: lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} littest printtest
       - name: Literal parsing against strtod/strtof (quick)
         run: lake -d tests exe littest quick
       - name: x87 long double literals against strtold (quick)
@@ -102,14 +106,14 @@ jobs:
         if: matrix.toolchain == 'pinned'
         run: ./scripts/fault-injection.sh littest littest-x87 printtest printtest-x87 littest-f128 printtest-f128
       - name: Build the binary128 runtime oracle (__float128) and f128diff
-        run: make -C tests/f128 && lake -d tests build f128diff
+        run: make -C tests/f128 && lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} f128diff
       - name: binary128 against the installed __float128 runtime (quick; non-NaN results)
         run: ./scripts/f128-tests.sh quick x86
       - name: Fault injection (binary128 runtime oracle)
         if: matrix.toolchain == 'pinned'
         run: ./scripts/fault-injection.sh f128diff-x86 f128diff-x86-spec
       - name: Build the __int128 conversion oracle and its test
-        run: make -C tests/int128 && lake -d tests build int128oracle
+        run: make -C tests/int128 && lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} int128oracle
       - name: 128-bit integer conversions against the C compiler's __int128 conversions
         run: lake -d tests exe int128oracle --n 20000
 
@@ -220,12 +224,12 @@ jobs:
       - name: Build driver
         run: make -C tests/hw
       - name: Build harness
-        run: lake -d tests build hwdiff seqdiff
+        run: lake -d tests build --wfail hwdiff seqdiff
       - name: Hardware differential tests (at least 10^7 random inputs per op for the fast model)
         run: ./scripts/hw-tests.sh ci
       - name: Performance targets against the stored baseline (tests/bench-baseline.txt)
         run: |
-          lake -d tests build bench
+          lake -d tests build --wfail bench
           tests/.lake/build/bin/bench --check tests/bench-baseline.txt 1000000 api
       # PLAN.md's 10^6 ops/s for the x87 fast arithmetic (add, mul, div, sqrt,
       # fma on normal registers), its own group apart from the api baseline
@@ -237,17 +241,17 @@ jobs:
       # nightly benchmark job enforces 1 ms); tests/lit-bench-baseline.txt.
       - name: Literal conversion and printing time against the stored baseline
         run: |
-          lake -d tests build litbench
+          lake -d tests build --wfail litbench
           tests/.lake/build/bin/litbench --check tests/lit-bench-baseline.txt --slack 2
       - name: Fault injection
         run: |
-          lake -d tests build sweep
+          lake -d tests build --wfail sweep
           ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast hw-native sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
       - name: Fault injection (consumer sequences)
         run: ./scripts/fault-injection.sh seqdiff
       # x87: the x87 driver, tests/hw/x87, against X86Float.X87.
       - name: Build x87 driver and harness
-        run: make -C tests/hw/x87 && lake -d tests build x87hwdiff
+        run: make -C tests/hw/x87 && lake -d tests build --wfail x87hwdiff
       - name: x87 hardware differential tests (every op, each rounding control; 10^7 random inputs per op)
         run: ./scripts/x87-hw-tests.sh ci
       - name: Fault injection (x87 harness and sweep)
@@ -255,7 +259,7 @@ jobs:
       # x87: arithmetic, comparisons, the consumer sequences
       # and glibc's fmal/sqrtl (tests/hw/x87/arith.S) against X86Float.X87.
       - name: Build x87 arithmetic harness
-        run: lake -d tests build x87arithdiff x87execdiff
+        run: lake -d tests build --wfail x87arithdiff x87execdiff
       - name: x87 arithmetic and comparison differential tests (every form, each rounding control; 10^7 random inputs per op, libm 10^5)
         run: ./scripts/x87-arith-tests.sh ci
       # C1 after the fcomi family with C1 preset to 1: left unchanged on
@@ -295,7 +299,7 @@ jobs:
       - name: Build driver
         run: make -C tests/hw/a64
       - name: Build harnesses
-        run: lake -d tests build a64hwdiff a64bfcvt a64sweep bench f128diff littest printtest
+        run: lake -d tests build --wfail a64hwdiff a64bfcvt a64sweep bench f128diff littest printtest
       - name: Driver checks, CPU (MIDR_EL1, HWCAPs, traps), self-check; differential tests (10^7 random inputs per op for ref)
         run: ./scripts/a64-hw-tests.sh ci
       - name: A64 performance targets against the stored baseline (tests/bench-a64-baseline.txt)
@@ -341,7 +345,7 @@ jobs:
           grep -m1 -o -w f16c /proc/cpuinfo || echo "no F16C: the binary16 hardware self-check is skipped"
           grep -m1 -o -w avx512_bf16 /proc/cpuinfo || echo "no AVX512-BF16: bfloat16 nearest-even uses the bit-level narrowing only"
       - name: Build oracle and harness
-        run: make -C tests/half && lake -d tests build halftest
+        run: make -C tests/half && lake -d tests build --wfail halftest
       - name: All unary inputs, special and random pairs; oracle self-check
         # Without F16C, half-tests.sh skips only the binary16 hardware self-check.
         run: ./scripts/half-tests.sh ci
@@ -390,7 +394,7 @@ jobs:
       - name: Fetch and build TestFloat
         run: ./scripts/fetch-testfloat.sh
       - name: Build harness
-        run: lake -d tests build testfloat
+        run: lake -d tests build --wfail testfloat
       - name: Specification against TestFloat
         run: ./scripts/testfloat-tests.sh ci
       - name: Fault injection
@@ -426,7 +430,7 @@ jobs:
       - name: Fetch and build the reference libraries and oracle drivers
         run: ./scripts/fetch-reflibs.sh
       - name: Build the cross-check harness
-        run: lake -d tests build refcheck
+        run: lake -d tests build --wfail refcheck
       - name: Cross-check against the reference libraries
         run: ./scripts/reflib-tests.sh ci
       - name: Fault injection (reference-library cross-check)

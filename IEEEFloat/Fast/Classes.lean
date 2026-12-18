@@ -139,7 +139,7 @@ theorem isQNaNU_eq (hf : Good f) (a : Bits f) :
 theorem infU_eq (hf : Good f) (s : Bool) :
     BitVec.ofNat f.width (infU (Consts.of f) s).toNat = Spec.inf f s := by
   unfold infU Spec.inf
-  have hi := infBits_lt hf
+  have hi := infBits_lt (f := f)
   have hs := sgn_le (f := f) s
   have h2 : 2 ^ (f.e + f.fracBits) * 2 ≤ 2 ^ 64 := by
     rw [← Nat.pow_succ]; exact Nat.pow_le_pow_right (by decide) (by have := hf.e_fb; lia)

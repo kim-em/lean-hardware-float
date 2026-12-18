@@ -48,7 +48,7 @@ jobs:
           grep -m1 'vendor_id' /proc/cpuinfo | sed 's/.*: *//' > vendor/vendor-${{ matrix.copy }}.txt
       - name: Build
         id: build
-        run: lake -d tests build hwdiff seqdiff x87arithdiff x87execdiff && make -C tests/hw && make -C tests/hw/x87
+        run: lake -d tests build --wfail hwdiff seqdiff x87arithdiff x87execdiff && make -C tests/hw && make -C tests/hw/x87
       # The x87 C1-after-fcomi check on each copy's runner (C1 unchanged on
       # every vendor, tests/ORACLES.md), its outcome uploaded with the vendor for
       # vendor-coverage.
@@ -102,7 +102,7 @@ jobs:
           restore-keys: |
             lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: Build
-        run: make -C tests/hw/a64 && lake -d tests build a64hwdiff
+        run: make -C tests/hw/a64 && lake -d tests build --wfail a64hwdiff
       - name: Long hardware run, one shard
         env:
           SHARD: ${{ matrix.shard }}
@@ -138,7 +138,7 @@ jobs:
       - name: Fetch and build TestFloat
         run: ./scripts/fetch-testfloat.sh
       - name: Build harness
-        run: lake -d tests build testfloat
+        run: lake -d tests build --wfail testfloat
       - name: Long TestFloat run (level 2, sampled; full level-1 mulAdd)
         run: ./scripts/testfloat-tests.sh nightly
 
@@ -228,7 +228,7 @@ jobs:
       - name: CPU vendor and model
         run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
       - name: Build
-        run: lake -d tests build bench
+        run: lake -d tests build --wfail bench
       # The per-push CI job runs `bench --check ... 1000000 api`; nightly runs
       # the public API 20 times longer, then every implementation (spec, ref,
       # fast, api), both against the stored targets (tests/bench-baseline.txt).
@@ -240,7 +240,7 @@ jobs:
       # on 10 times CI's random inputs (tests/lit-bench-baseline.txt).
       - name: Literal conversion and printing time against the stored baseline
         run: |
-          lake -d tests build litbench
+          lake -d tests build --wfail litbench
           taskset -c 0 tests/.lake/build/bin/litbench --check tests/lit-bench-baseline.txt --n 2000 --reps 10
 
   literals-long:
@@ -267,7 +267,7 @@ jobs:
       - name: CPU and libc
         run: grep -m1 'model name' /proc/cpuinfo; ldd --version | head -1
       - name: Build
-        run: lake -d tests build littest printtest && make -C tests/literals
+        run: lake -d tests build --wfail littest printtest && make -C tests/literals
       - name: Long literal run (seed from the run number)
         run: lake -d tests exe littest full ${{ github.run_number }}
       - name: Long x87 literal run against strtold (seed from the run number)

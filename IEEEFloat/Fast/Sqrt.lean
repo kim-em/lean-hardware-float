@@ -96,7 +96,7 @@ theorem pair_eq (A : UInt64) (z i : Nat) (hi : i < z + 32) :
       Nat.mul_div_cancel_left _ (Nat.pow_pos (by decide))]
     have : 4 ^ (z - i) = 4 * 4 ^ (z - i - 1) := by
       rw [← Nat.pow_succ']; congr 1; lia
-    rw [this]; simp [Nat.mul_mod, Nat.mul_left_comm]
+    rw [this]; simp [Nat.mul_left_comm]
 
 theorem mul_add_toNat (k a b : UInt64) (h : k.toNat * a.toNat + b.toNat < 2 ^ 64) :
     (k * a + b).toNat = k.toNat * a.toNat + b.toNat := by

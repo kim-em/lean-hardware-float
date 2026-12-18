@@ -150,7 +150,7 @@ theorem parseHexNum_render (h : HexNum) (hl : h.lead < 16) (hd : ∀ d ∈ h.fra
     · rename_i h; subst h
       simp [parseAfterLead, parseExp_expChars]
     · rename_i h
-      simp only [List.append_assoc, List.cons_append, parseAfterLead, ite_true]
+      simp only [List.cons_append, parseAfterLead, ite_true]
       rw [spanDigits_map (by decide) _ hd _ (noDigitStart_p _)]
       simp [h, parseAfterFrac, parseExp_expChars]
   unfold HexNum.render
@@ -424,7 +424,7 @@ def parseHexChars (f : Format) (cs : List Char) : Option (Bits f) :=
 /-- Parse the output of `toHexString`. -/
 def parseHexOutput (f : Format) (s : String) : Option (Bits f) := parseHexChars f s.toList
 
-theorem hexNumToBits_toHexNum {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.bexp ≠ f.maxBExp) :
+theorem hexNumToBits_toHexNum {f : Format} (b : Bits f) (hfin : b.bexp ≠ f.maxBExp) :
     hexNumToBits f (toHexNum b) = some b := by
   have hbl : b.bexp < f.maxBExp := by
     have := Bits.bexp_lt b; have := Bijection.maxBExp_lt f
@@ -490,10 +490,10 @@ theorem parseSpecial_snan {f : Format} (neg : Bool) (x : List Char) :
     parseSpecial f neg (snanChars ++ x) = parseNaN f neg false x := by
   simp [parseSpecial, infChars, qnanChars, snanChars]
 
-theorem parseHexChars_render {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.bexp ≠ f.maxBExp) :
+theorem parseHexChars_render {f : Format} (b : Bits f) (hfin : b.bexp ≠ f.maxBExp) :
     parseHexChars f (toHexNum b).render = some b := by
   have hp := parseHexNum_render (toHexNum b) (toHexNum_lead_lt b) (toHexNum_frac_lt b)
-  have hb := hexNumToBits_toHexNum hf b hfin
+  have hb := hexNumToBits_toHexNum b hfin
   obtain ⟨rest, hr⟩ := toHexNum_render_eq b
   unfold parseHexChars
   rw [hr, splitSign_signed _ _ _ (by decide)]
@@ -573,7 +573,7 @@ theorem parseHexChars_toHexChars {f : Format} (hf : f.WF) (b : Bits f) :
           parseSpecial_snan, hpar]
         exact congrArg some hb.symm
   · rw [ite_eq_right hmax]
-    exact parseHexChars_render hf b hmax
+    exact parseHexChars_render b hmax
 
 /-- **Round trip.** Every bit pattern — finite, infinite or NaN, with any
 payload — is recovered from its printed form. -/
