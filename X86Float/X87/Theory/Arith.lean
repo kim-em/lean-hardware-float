@@ -494,7 +494,7 @@ theorem arith_nan (op : ArithOp) (rm : RoundingMode) {a b : Bits fmt} (da db : B
 theorem isNaN_of_isQNaN {f : Format} {a : Bits f} (h : a.isQNaN = true) : a.isNaN = true := by
   rw [Bits.isQNaN_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1
 
-theorem isQNaN_of_isSNaN' {f : Format} {a : Bits f} (h : a.isSNaN = true) : a.isQNaN = false := by
+private theorem isQNaN_of_isSNaN' {f : Format} {a : Bits f} (h : a.isSNaN = true) : a.isQNaN = false := by
   rw [Bits.isQNaN_eq, h]; simp
 
 /-- **A quiet NaN beats a signalling one**, as destination or source: the
@@ -670,7 +670,7 @@ theorem sqrt_some (rm : RoundingMode) (a : Bits fmt) (d : Bool) :
               (decode (IEEEFloat.Spec.sqrt x87Policy fmt rm a).1).rat) }) := by
   unfold sqrt; simp only [markDE_precision]
 
-theorem ofCanon_dropJ' (b : Bits fmt) : (ofCanon b).dropJ = b := XBits.ofCanon_dropJ b
+private theorem ofCanon_dropJ' (b : Bits fmt) : (ofCanon b).dropJ = b := XBits.ofCanon_dropJ b
 
 theorem sqrt_mark (rm : RoundingMode) (a : Bits fmt) :
     sqrt rm (some (a, true)) =

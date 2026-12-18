@@ -43,7 +43,7 @@ bit without forming `2^sh`. -/
   if t = 0 then (if B = 0 then 0 else 1)
   else if B = t <<< sh then t else t ||| 1
 
-theorem stickyShr_eq (B sh : Nat) : stickyShr B sh = rto B (2 ^ sh) := by
+private theorem stickyShr_eq (B sh : Nat) : stickyShr B sh = rto B (2 ^ sh) := by
   unfold stickyShr
   rw [rto_eq]
   simp only [Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq]
@@ -118,10 +118,10 @@ def SumSpec (W : Nat) (s k : Int) (r : Nat × Bool × Int) : Prop :=
   (r.1 = 0 ↔ s = 0) ∧ (s ≠ 0 → r.2.1 = decide (s < 0) ∧ r.1 = rtoAt s.natAbs 1 (k - r.2.2) ∧
     (2 ^ (W + 1) ≤ r.1 ∨ (scale s.natAbs 1 (k - r.2.2)).1 % (scale s.natAbs 1 (k - r.2.2)).2 = 0))
 
-theorem sgn_mul_pow (s : Bool) (A n : Nat) : sgn s A * 2 ^ n = sgn s (A * 2 ^ n) := by
+private theorem sgn_mul_pow (s : Bool) (A n : Nat) : sgn s A * 2 ^ n = sgn s (A * 2 ^ n) := by
   unfold sgn; cases s <;> simp [Int.neg_mul]
 
-theorem natAbs_sgn (s : Bool) (A : Nat) : (sgn s A).natAbs = A := by
+private theorem natAbs_sgn (s : Bool) (A : Nat) : (sgn s A).natAbs = A := by
   unfold sgn; cases s <;> simp
 
 theorem sgn_eq_zero (s : Bool) (A : Nat) : sgn s A = 0 ↔ A = 0 := by
@@ -150,7 +150,7 @@ theorem rto_zero_iff (N D : Nat) : rto N D = 0 ↔ N = 0 := by
 
 /-- `SumSpec` when the result is at or below the exponent `k` of the exact
 sum (`k - j = u ≥ 0`): exact. -/
-theorem spec_up (W : Nat) (s k j : Int) (σ : Bool) (S u : Nat) (hu : k - j = (u : Int))
+private theorem spec_up (W : Nat) (s k j : Int) (σ : Bool) (S u : Nat) (hu : k - j = (u : Int))
     (hs : s * 2 ^ u = sgn σ S) : SumSpec W s k (S, σ, j) := by
   have hP : (0 : Int) < 2 ^ u := Int.pow_pos (by decide)
   have hn : s.natAbs * 2 ^ u = S := by
@@ -174,7 +174,7 @@ theorem spec_up (W : Nat) (s k j : Int) (σ : Bool) (S u : Nat) (hu : k - j = (u
 
 /-- `SumSpec` when the result is above the exponent `k` of the exact sum
 (`j - k = v`): the magnitude `N` rounded to odd at `2^v`. -/
-theorem spec_down (W : Nat) (s k j : Int) (σ : Bool) (S N v : Nat) (hv : k - j = -(v : Int))
+private theorem spec_down (W : Nat) (s k j : Int) (σ : Bool) (S N v : Nat) (hv : k - j = -(v : Int))
     (hs : s = sgn σ N) (hS : S = rto N (2 ^ v)) (hbig : 2 ^ (W + 1) ≤ S ∨ N % 2 ^ v = 0) :
     SumSpec W s k (S, σ, j) := by
   have hD := Nat.two_pow_pos v
@@ -198,7 +198,7 @@ theorem spec_down (W : Nat) (s k j : Int) (σ : Bool) (S N v : Nat) (hv : k - j 
   · rw [hsc]; exact hbig
 
 /-- A single term `(-1)^s · A · 2^ka` at a lower exponent `k`. -/
-theorem single_spec (W : Nat) (s : Bool) (A : Nat) (ka k : Int) (hk : k ≤ ka) :
+private theorem single_spec (W : Nat) (s : Bool) (A : Nat) (ka k : Int) (hk : k ≤ ka) :
     SumSpec W (sgn s A * 2 ^ (ka - k).toNat) k (A, s, ka) := by
   rw [sgn_mul_pow]
   apply spec_down W _ k ka s A (A * 2 ^ (ka - k).toNat) (ka - k).toNat (by lia) rfl
@@ -208,10 +208,10 @@ theorem single_spec (W : Nat) (s : Bool) (A : Nat) (ka k : Int) (hk : k ≤ ka) 
 theorem log2_bounds (A : Nat) (hA : 0 < A) : 2 ^ Nat.log2 A ≤ A ∧ A < 2 ^ (Nat.log2 A + 1) :=
   ⟨Nat.log2_self_le (by lia), Nat.lt_log2_self⟩
 
-theorem sgn_shift (s : Bool) (M m u : Nat) : sgn s M * 2 ^ m * 2 ^ u = sgn s (M * 2 ^ (m + u)) := by
+private theorem sgn_shift (s : Bool) (M m u : Nat) : sgn s M * 2 ^ m * 2 ^ u = sgn s (M * 2 ^ (m + u)) := by
   rw [Int.mul_assoc, ← Int.pow_add, sgn_mul_pow]
 
-theorem sgn_add_same (s : Bool) (X Y : Nat) : sgn s X + sgn s Y = sgn s (X + Y) := by
+private theorem sgn_add_same (s : Bool) (X Y : Nat) : sgn s X + sgn s Y = sgn s (X + Y) := by
   unfold sgn; cases s <;> simp <;> lia
 
 /-- Same-sign or dominant-first sum of two signed magnitudes. -/
@@ -220,7 +220,7 @@ theorem sgn_add (sa sb : Bool) (X Y : Nat) (h : Y ≤ X) :
   unfold sgn; cases sa <;> cases sb <;> simp <;> lia
 
 /-- The far case, `A` dominant. -/
-theorem sumFar_spec (W : Nat) (sa : Bool) (A : Nat) (ka : Int) (sb : Bool) (B : Nat) (kb : Int)
+private theorem sumFar_spec (W : Nat) (sa : Bool) (A : Nat) (ka : Int) (sb : Bool) (B : Nat) (kb : Int)
     (hA : 0 < A) (hB : 0 < B) (hfar : (Nat.log2 B : Int) + kb + 4 ≤ (Nat.log2 A : Int) + ka) :
     SumSpec W (sumI sa A ka sb B kb) (min ka kb)
       (sumFar W sa A ka sb B kb ((Nat.log2 A : Int) + ka)) := by
@@ -300,7 +300,7 @@ theorem sumFar_spec (W : Nat) (sa : Bool) (A : Nat) (ka : Int) (sb : Bool) (B : 
       · rw [rto_sub_even _ _ _ hD hXe hBle]
       · left; lia
 
-theorem sumI_comm (sa : Bool) (A : Nat) (ka : Int) (sb : Bool) (B : Nat) (kb : Int) :
+private theorem sumI_comm (sa : Bool) (A : Nat) (ka : Int) (sb : Bool) (B : Nat) (kb : Int) :
     sumI sa A ka sb B kb = sumI sb B kb sa A ka := by
   unfold sumI; rw [Int.min_comm, Int.add_comm]
 

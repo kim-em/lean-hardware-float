@@ -587,7 +587,7 @@ theorem execCmp_grows (cc : Bool) (o : CmpOutcome) : StepGrows (execCmp · cc o)
     Option.some.injEq] at e
   subst e; exact resolveCmp_grows ..
 
-theorem fxamStep_grows (env : Env) (q : FxamClass × Bool) : env.sw.Grows (fxamStep env q).sw :=
+private theorem fxamStep_grows (env : Env) (q : FxamClass × Bool) : env.sw.Grows (fxamStep env q).sw :=
   ⟨Flags.le_refl _, id, id⟩
 
 theorem execFxam_grows (x : F80) : StepGrows (execFxam · x) := by

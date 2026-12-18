@@ -64,7 +64,7 @@ theorem divCompress_fst (p mx my : Nat) (k : Int) :
     · have : (N / my % 2 == 0) = true := by simp; lia
       simp [hr, hq, this]
 
-theorem divCompress_snd (p mx my : Nat) (k : Int) :
+private theorem divCompress_snd (p mx my : Nat) (k : Int) :
     (divCompress p mx my k).2 = k - divShift p mx my := rfl
 
 /-- The quotient has at least `p + 2` bits when `mx > 0`. -/

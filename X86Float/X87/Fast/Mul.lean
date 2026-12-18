@@ -63,7 +63,7 @@ theorem vqexp (s : Bool) (e m : Nat) (he : 1 ≤ e) :
 
 /-- The kernel on ordered operands is the reference rounding of the exact
 sum, for any sign of an exact zero (the kernel declines a zero sum). -/
-theorem addCore_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UInt64)
+private theorem addCore_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UInt64)
     (x y : Value fmt) (hx : x.sig = m1.toNat) (hxq : x.qexp = (e1 : Int) - 16446) (hxs : x.sign = s1)
     (hy : y.sig = m2.toNat) (hyq : y.qexp = (e2 : Int) - 16446) (hys : y.sign = s2)
     (hm1 : e2 < e1 → 2 ^ 63 ≤ m1.toNat)
@@ -124,7 +124,7 @@ theorem addCore_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UI
 
 /-- **The sum of two normal operands** is the reference rounding of the
 exact sum, for any sign of an exact zero. -/
-theorem addW_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UInt64)
+private theorem addW_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UInt64)
     (x y : Value fmt) (hx : x.sig = m1.toNat) (hxq : x.qexp = (e1 : Int) - 16446) (hxs : x.sign = s1)
     (hy : y.sig = m2.toNat) (hyq : y.qexp = (e2 : Int) - 16446) (hys : y.sign = s2)
     (h11 : 1 ≤ e1) (h21 : 1 ≤ e2) (hm1 : 2 ≤ e1 → 2 ^ 63 ≤ m1.toNat) (hm2 : 2 ≤ e2 → 2 ^ 63 ≤ m2.toNat)

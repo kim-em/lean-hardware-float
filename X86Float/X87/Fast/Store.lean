@@ -181,7 +181,7 @@ theorem dyLt_eq (a : UInt64) (ja : Int) (b : UInt64) (jb : Int) :
 section
 variable {f : Format}
 
-theorem bexpU_ofNat (hf : Good f) (u : UInt64) :
+private theorem bexpU_ofNat (hf : Good f) (u : UInt64) :
     (bexpU (Consts.of f) u).toNat = Bits.bexp (BitVec.ofNat f.width u.toNat : Bits f) := by
   unfold bexpU Bits.bexp
   rw [UInt64.toNat_and, UInt64.toNat_shiftRight, fbU_toNat hf, maxBE_toNat hf,
@@ -191,7 +191,7 @@ theorem bexpU_ofNat (hf : Good f) (u : UInt64) :
     rw [← Nat.pow_add]; unfold Format.width; congr 1; lia
   rw [e, Nat.mod_mul_right_div_self, Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by lia))]
 
-theorem fracU_ofNat (hf : Good f) (u : UInt64) :
+private theorem fracU_ofNat (hf : Good f) (u : UInt64) :
     (fracU (Consts.of f) u).toNat = Bits.frac (BitVec.ofNat f.width u.toNat : Bits f) := by
   unfold fracU Bits.frac
   rw [UInt64.toNat_and, fracMask_toNat hf, Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_ofNat,
@@ -308,7 +308,7 @@ invalid, infinities and NaNs `fstMax`. -/
     let r := fstFin C rm (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
     (BitVec.ofNat dst.width r.1.toNat, r.2)
 
-theorem fstFin_eq {dst : Format} (hd : Good dst) (rm : RoundingMode) (b : Bits fmt) (s : Bool)
+private theorem fstFin_eq {dst : Format} (hd : Good dst) (rm : RoundingMode) (b : Bits fmt) (s : Bool)
     (be fr : Nat) (lo : UInt64) (q : Int) (hdec : decode b = .finite s be fr)
     (hsig : (Value.finite s be fr : Value fmt).sig = lo.toNat)
     (hq : (Value.finite s be fr : Value fmt).qexp = q) :

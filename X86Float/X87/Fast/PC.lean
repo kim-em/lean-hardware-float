@@ -471,7 +471,7 @@ theorem opWP_spec (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm :
 
 end
 
-theorem arithPC_mark (op : ArithOp) (pc : Precision) (rm : RoundingMode) (a b : Bits fmt) (da db : Bool)
+private theorem arithPC_mark (op : ArithOp) (pc : Precision) (rm : RoundingMode) (a b : Bits fmt) (da db : Bool)
     (ha : a.isNaN = false) (hb : b.isNaN = false) :
     X87.arithPC op pc rm (some (a, da)) (some (b, db)) =
       markR (da || db) (X87.arithPC op pc rm (some (a, false)) (some (b, false))) := by

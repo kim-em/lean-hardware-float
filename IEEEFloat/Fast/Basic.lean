@@ -57,7 +57,7 @@ theorem maxBE_toNat (hf : Good f) : (Consts.of f).maxBE.toNat = 2 ^ f.e - 1 :=
 theorem fracMask_toNat (hf : Good f) : (Consts.of f).fracMask.toNat = 2 ^ f.fracBits - 1 :=
   toNat_toUInt64_of_lt (by have := pow_lt_pow64 (k := f.fracBits) (by have := hf.fb_le; lia); lia)
 
-theorem sgnSh_toNat (hf : Good f) : (Consts.of f).sgnSh.toNat = f.e + f.fracBits :=
+private theorem sgnSh_toNat (hf : Good f) : (Consts.of f).sgnSh.toNat = f.e + f.fracBits :=
   toNat_toUInt64_of_lt (by have := hf.e_fb; lia)
 
 theorem bexpU_toNat (hf : Good f) (a : Bits f) :

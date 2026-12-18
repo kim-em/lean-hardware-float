@@ -321,7 +321,7 @@ theorem denormalFlag2 {a b : Bits f} {sa sb : Bool} (hda : decode a = .finite sa
     Spec.denormalFlag f [a, b] = { denormal := (a.bexp == 0 && a.frac != 0) || (b.bexp == 0 && b.frac != 0) } := by
   simp [Spec.denormalFlag, isSubnormal_of_finite hda, isSubnormal_of_finite hdb]
 
-theorem order_eq (hf : Good f) (a b : Bits f) :
+private theorem order_eq (hf : Good f) (a b : Bits f) :
     (bexpU (Consts.of f) b.toNat.toUInt64 < bexpU (Consts.of f) a.toNat.toUInt64 ||
       (bexpU (Consts.of f) a.toNat.toUInt64 == bexpU (Consts.of f) b.toNat.toUInt64 &&
         fracU (Consts.of f) b.toNat.toUInt64 ≤ fracU (Consts.of f) a.toNat.toUInt64)) =

@@ -68,7 +68,7 @@ signalling, `na` a NaN). -/
 theorem snan_nan {a : Bits f} (h : a.isSNaN = true) : a.isNaN = true := by
   rw [isSNaN_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1
 
-theorem selectNaN2_some (a b : Bits f) (h : (a.isNaN || b.isNaN) = true) :
+private theorem selectNaN2_some (a b : Bits f) (h : (a.isNaN || b.isNaN) = true) :
     selectNaN false [a, b] = some (nan2G f a b a.isSNaN a.isNaN b.isSNaN) := by
   unfold selectNaN nan2G processNaN
   cases hsa : a.isSNaN <;> cases hsb : b.isSNaN <;> cases hna : a.isNaN <;> cases hnb : b.isNaN <;>
@@ -81,7 +81,7 @@ theorem selectNaN2_none (a b : Bits f) (h : (a.isNaN || b.isNaN) = false) :
   have h2 : b.isSNaN = false := by cases hs : b.isSNaN; rfl; simp [snan_nan hs] at h
   unfold selectNaN; simp [List.find?, h1, h2, h.1, h.2]
 
-theorem selectNaN1_some (a : Bits f) (h : a.isNaN = true) :
+private theorem selectNaN1_some (a : Bits f) (h : a.isNaN = true) :
     selectNaN false [a] = some (nan2G f a a a.isSNaN a.isNaN a.isSNaN) := by
   unfold selectNaN nan2G processNaN
   cases hsa : a.isSNaN <;> simp_all [List.find?, quietG_eq]
@@ -99,7 +99,7 @@ theorem decode_nan {a : Bits f} (h : a.isNaN = true) : decode a = .nan a.sign a.
 theorem frac_zero_of_max {a : Bits f} (hn : a.isNaN = false) (h : a.bexp = f.maxBExp) : a.frac = 0 := by
   rw [isNaN_eq] at hn; simp [h] at hn; exact hn
 
-theorem decode_inf' {a : Bits f} (hn : a.isNaN = false) (h : a.bexp = f.maxBExp) :
+private theorem decode_inf' {a : Bits f} (hn : a.isNaN = false) (h : a.bexp = f.maxBExp) :
     decode a = .inf a.sign := by
   rw [decode_fields, ite_eq_left h, ite_eq_left (frac_zero_of_max hn h)]
 
@@ -116,11 +116,11 @@ theorem nan2_f128 (a b : Bits f) : f128Policy.nan.nan2 a b = selectNaN false [a,
 theorem nan1_f128 (a : Bits f) : f128Policy.nan.nan1 a = selectNaN false [a] := rfl
 theorem nan3_f128 (a b c : Bits f) : f128Policy.nan.nan3 a b c = selectNaN3 a b c := rfl
 theorem denormalFlag_f128 (l : List (Bits f)) : f128Policy.denormalFlag f l = {} := rfl
-theorem invalid_f128 : f128Policy.invalid f = (dfltG f, { invalid := true }) := by
+private theorem invalid_f128 : f128Policy.invalid f = (dfltG f, { invalid := true }) := by
   rw [dfltG_eq]; rfl
-theorem rounds_f128 : Rounds f128Policy f := ⟨rfl, rfl, rfl⟩
+private theorem rounds_f128 : Rounds f128Policy f := ⟨rfl, rfl, rfl⟩
 
-theorem sumExact_fields (sa : Bool) (ea ma : Nat) (sb : Bool) (eb mb : Nat) :
+private theorem sumExact_fields (sa : Bool) (ea ma : Nat) (sb : Bool) (eb mb : Nat) :
     Ref.sumExact f (.finite sa ea ma) (.finite sb eb mb) =
       (sumI sa (sigN (NC.of f) ea ma) (qexpN (NC.of f) ea) sb (sigN (NC.of f) eb mb) (qexpN (NC.of f) eb),
         min (qexpN (NC.of f) ea) (qexpN (NC.of f) eb)) := by
@@ -333,7 +333,7 @@ theorem divG_eq (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
 @[inline] def dfltS (f : Format) : Bits f :=
   BitVec.ofNat f.width (fields (NC.of f) false (NC.of f).maxBE (NC.of f).qbit)
 
-theorem dfltS_eq : dfltS f = AArch64Float.defaultNaN f := by
+private theorem dfltS_eq : dfltS f = AArch64Float.defaultNaN f := by
   unfold dfltS AArch64Float.defaultNaN; rw [encode_eq_encodeFields, encodeFields, fields_eq]; rfl
 
 /-- `sqrt a` under `f128SqrtPolicy`.  The positive finite case runs the
@@ -399,7 +399,7 @@ theorem sqrtG_eq (hf : f.WF) (hr : (f.fracBits : Int) ≤ -f.emin) (rm : Roundin
   else if sny then (quietG f y, { invalid := true })
   else if nx then (quietG f x, {}) else if ny then (quietG f y, {}) else (quietG f z, {})
 
-theorem selectNaN3_some (x y z : Bits f) (h : (x.isNaN || y.isNaN || z.isNaN) = true) :
+private theorem selectNaN3_some (x y z : Bits f) (h : (x.isNaN || y.isNaN || z.isNaN) = true) :
     selectNaN3 x y z = some (nan3G f x y z x.isSNaN y.isSNaN z.isSNaN x.isNaN y.isNaN) := by
   unfold selectNaN3 nan3G processNaN
   cases hsx : x.isSNaN <;> cases hsy : y.isSNaN <;> cases hsz : z.isSNaN <;>
@@ -444,7 +444,7 @@ theorem selectNaN3_none (x y z : Bits f) (h : (x.isNaN || y.isNaN || z.isNaN) = 
 theorem sgn_eq' (s : Bool) (P : Nat) : (if s then -1 else 1) * (P : Int) = sgn s P := by
   unfold sgn; cases s <;> simp
 
-theorem sint_fin (s : Bool) (be m : Nat) :
+private theorem sint_fin (s : Bool) (be m : Nat) :
     Ref.sint f (Value.finite s be m) = sgn s (sigN (NC.of f) be m) := by
   unfold Ref.sint sgn; rw [sigN_eq s be m]; rfl
 

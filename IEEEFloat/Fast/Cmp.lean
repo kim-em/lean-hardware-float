@@ -86,7 +86,7 @@ theorem isSubU_eq (hf : Good f) (a : Bits f) :
 function of `be · 2^fb + fr`. -/
 def scaledSig (fb be fr : Nat) : Nat := (if be = 0 then fr else 2 ^ fb + fr) * 2 ^ (max be 1 - 1)
 
-theorem scaledSig_lt (fb be fr : Nat) (h : fr < 2 ^ fb) :
+private theorem scaledSig_lt (fb be fr : Nat) (h : fr < 2 ^ fb) :
     scaledSig fb be fr < 2 ^ fb * 2 ^ be := by
   unfold scaledSig
   by_cases h0 : be = 0
@@ -97,7 +97,7 @@ theorem scaledSig_lt (fb be fr : Nat) (h : fr < 2 ^ fb) :
           Nat.mul_lt_mul_of_pos_right (by lia) (Nat.two_pow_pos _)
       _ = 2 ^ fb * 2 ^ be := by rw [Nat.mul_assoc, Nat.mul_comm 2, ← Nat.pow_succ, Nat.succ_eq_add_one, this]
 
-theorem scaledSig_ge (fb be fr : Nat) (h : be ≠ 0) : 2 ^ fb * 2 ^ (be - 1) ≤ scaledSig fb be fr := by
+private theorem scaledSig_ge (fb be fr : Nat) (h : be ≠ 0) : 2 ^ fb * 2 ^ (be - 1) ≤ scaledSig fb be fr := by
   unfold scaledSig
   simp only [h, ite_false]
   rw [show max be 1 - 1 = be - 1 by lia]
@@ -189,7 +189,7 @@ theorem keyU_eq (hf : Good f) (a : Bits f) :
       else ((a.bexp * 2 ^ f.fracBits + a.frac : Nat) : Int) := by
   unfold keyU; rw [signU_eq hf, magU_toNat hf]
 
-theorem okeyU_toNat (hf : Good f) (u : UInt64) :
+private theorem okeyU_toNat (hf : Good f) (u : UInt64) :
     ((okeyU (Consts.of f) u).toNat : Int) = 2 ^ 63 + keyU (Consts.of f) u := by
   have hm : (magU (Consts.of f) u).toNat < 2 ^ 63 := by
     unfold magU
@@ -206,7 +206,7 @@ theorem okeyU_toNat (hf : Good f) (u : UInt64) :
   · rw [sub_toNat_of_le _ _ (by simp; lia)]; simp; lia
   · rw [add_toNat_of_lt _ _ (by simp; lia)]; simp
 
-theorem cmpU_cmpK (hf : Good f) (ua ub : UInt64) :
+private theorem cmpU_cmpK (hf : Good f) (ua ub : UInt64) :
     cmpU (Consts.of f) ua ub = cmpK (Consts.of f) ua ub := by
   unfold cmpU cmpK
   have ha := okeyU_toNat hf ua

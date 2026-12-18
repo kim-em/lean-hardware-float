@@ -48,11 +48,11 @@ theorem isDigit_x (b : Nat) : isDigit b 'x' = false := by
 theorem isDigit_X (b : Nat) : isDigit b 'X' = false := by
   unfold isDigit; split <;> decide
 
-theorem foldl_step (b : Nat) (xs ds : List Char) :
+private theorem foldl_step (b : Nat) (xs ds : List Char) :
     ds.foldl (step b) (numeral b xs) = numeral b (xs ++ ds) := by
   simp [numeral, List.foldl_append]; rfl
 
-theorem foldl_step_zero (b : Nat) (ds : List Char) :
+private theorem foldl_step_zero (b : Nat) (ds : List Char) :
     ds.foldl (step b) 0 = numeral b ds := rfl
 
 /-! ### Digit scanning -/
@@ -289,7 +289,7 @@ theorem isHexPrefix_true {cs : List Char} (h : isHexPrefix cs = true) :
     · exact ⟨['0', 'x'], by simp⟩
     · exact ⟨['0', 'X'], by simp⟩
 
-theorem core_sound {cs r : List Char} {k : Kind} {m : Nat} {e : Int} {sfx : Suffix}
+private theorem core_sound {cs r : List Char} {k : Kind} {m : Nat} {e : Int} {sfx : Suffix}
     (h : core cs = .ok (k, m, e, r)) (hsf : SuffixOpt r sfx) :
     FloatingConstant cs k m e sfx := by
   unfold core at h
@@ -347,7 +347,7 @@ theorem isHexPrefix_false {s : List Char} (h : ∀ c ∈ s, c ≠ 'x' ∧ c ≠ 
     have := h x (by simp)
     simp [isHexPrefix, this.1, this.2]
 
-theorem core_complete {s : List Char} {k : Kind} {m : Nat} {e : Int} {sfx : Suffix}
+private theorem core_complete {s : List Char} {k : Kind} {m : Nat} {e : Int} {sfx : Suffix}
     (h : FloatingConstant s k m e sfx) : ∃ r, core s = .ok (k, m, e, r) ∧ SuffixOpt r sfx := by
   cases h with
   | @decFrac fc ip fp ex sf x _ hfc hep hsf =>

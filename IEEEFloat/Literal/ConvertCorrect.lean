@@ -95,7 +95,7 @@ theorem ofDecimal_of_huge (f : Format) (rm : RoundingMode) {m : Nat} {e : Int}
   unfold ofDecimal; rw [roundBits_def]
   rw [round_pos, round_of_huge f rm false h]; rfl
 
-theorem cellRound_zero_eq_tinyMant (rm : RoundingMode) : cellRound rm false 0 = tinyMant rm := by
+private theorem cellRound_zero_eq_tinyMant (rm : RoundingMode) : cellRound rm false 0 = tinyMant rm := by
   cases rm <;> rfl
 
 theorem ofDecimal_of_tiny (f : Format) (rm : RoundingMode) (hf : f.WF) {m : Nat} {e : Int} (hm : m ≠ 0)
@@ -225,7 +225,7 @@ theorem ofDecimal_fold (f : Format) (rm : RoundingMode) (hf : f.WF) {m t r : Nat
 
 /-! ## Main theorems -/
 
-theorem lower_of_log2 {m t : Nat} (hm : m ≠ 0) :
+private theorem lower_of_log2 {m t : Nat} (hm : m ≠ 0) :
     (2 : Rat) ^ ((Nat.log2 m : Int) - ((Nat.log2 (10 ^ t) : Int) + 1)) ≤ (m : Rat) * (10 : Rat) ^ (-(t : Int)) := by
   rw [Rat.zpow_neg, ten_zpow_natCast, ← Rat.div_def,
     le_div_iff_mul_le (by exact_mod_cast Nat.pow_pos (by decide))]
@@ -236,7 +236,7 @@ theorem lower_of_log2 {m t : Nat} (hm : m ≠ 0) :
     Nat.log2 m by lia] at this
   exact Rat.le_of_lt (Std.lt_of_lt_of_le this hm')
 
-theorem tiny_nat_of_shift {f : Format} {m t : Nat}
+private theorem tiny_nat_of_shift {f : Format} {m t : Nat}
     (h : 2 ^ (Nat.log2 m + 1 + tinyShift f) ≤ 10 ^ t) : m * 2 ^ tinyShift f < 10 ^ t := by
   have := @Nat.lt_log2_self m
   have : m * 2 ^ tinyShift f < 2 ^ (Nat.log2 m + 1) * 2 ^ tinyShift f :=

@@ -103,19 +103,19 @@ theorem roundBits_normal (f : Format) (rm : RoundingMode) (r : Nat) (E : Int) (h
   | .up => m + 1
   | .odd => if m % 2 = 1 then m else m + 1
 
-theorem sqrtPickN_le (rm : RoundingMode) (m rem : Nat) : sqrtPickN rm m rem ≤ m + 1 := by
+private theorem sqrtPickN_le (rm : RoundingMode) (m rem : Nat) : sqrtPickN rm m rem ≤ m + 1 := by
   unfold sqrtPickN; split
   · lia
   · cases rm <;> simp only <;> (try split) <;> lia
 
-theorem sqrtPickN_ge (rm : RoundingMode) (m rem : Nat) : m ≤ sqrtPickN rm m rem := by
+private theorem sqrtPickN_ge (rm : RoundingMode) (m rem : Nat) : m ≤ sqrtPickN rm m rem := by
   unfold sqrtPickN; split
   · lia
   · cases rm <;> simp only <;> (try split) <;> lia
 
 /-- The reference root choice at a quantum where the radicand is an integer
 `N`, in terms of `m = ⌊√N⌋` and the remainder `N - m²`. -/
-theorem sqrtChoose_of_int (rm : RoundingMode) (sig : Nat) (qexp Q : Int) (N : Nat)
+private theorem sqrtChoose_of_int (rm : RoundingMode) (sig : Nat) (qexp Q : Int) (N : Nat)
     (hs : scale sig 1 (qexp - 2 * Q) = (N, 1)) :
     sqrtChoose rm sig qexp Q =
       (sqrtPickN rm (Nat.sqrt N) (N - Nat.sqrt N * Nat.sqrt N),

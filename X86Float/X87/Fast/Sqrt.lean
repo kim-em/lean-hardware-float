@@ -119,7 +119,7 @@ theorem propagate_none1' {a : Bits fmt} (ha : a.isNaN = false) : x87Policy.nan.n
   simp [List.filter, ha]
 
 /-- The reference's root choice, from `t = ⌊√N⌋` and `R = N - t²`. -/
-theorem sqrtPickR_eq (rm : RoundingMode) (t : UInt64) (R : U128) (N : Nat)
+private theorem sqrtPickR_eq (rm : RoundingMode) (t : UInt64) (R : U128) (N : Nat)
     (hN : N = t.toNat * t.toNat + R.toNat) (ht : t.toNat + 1 < 2 ^ 64) :
     (sqrtPickR rm t R).toNat =
       (if t.toNat * t.toNat = N then t.toNat else
@@ -154,7 +154,7 @@ theorem sqrtPickR_eq (rm : RoundingMode) (t : UInt64) (R : U128) (N : Nat)
 
 /-- The reference's choice for the radicand `N` itself, from `t = ⌊√N⌋` and
 `R = N - t²`. -/
-theorem sqrtChoose_pick (rm : RoundingMode) (t : UInt64) (R : U128) (N : Nat)
+private theorem sqrtChoose_pick (rm : RoundingMode) (t : UInt64) (R : U128) (N : Nat)
     (hN : N = t.toNat * t.toNat + R.toNat) (ht : t.toNat + 1 < 2 ^ 64) (hs : Nat.sqrt N = t.toNat) :
     sqrtChoose rm N 0 0 = ((sqrtPickR rm t R).toNat, decide (R.toNat = 0)) := by
   have hp := sqrtPickR_eq rm t R N hN ht

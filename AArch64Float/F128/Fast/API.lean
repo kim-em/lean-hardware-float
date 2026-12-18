@@ -210,7 +210,7 @@ def toUInt128? (a : F128) : Option (BitVec 128) :=
 /-! ## The word-level forms agree with the kernels -/
 
 open IEEEFloat.Fast.N in
-theorem key_words (a b : F128) :
+private theorem key_words (a b : F128) :
     (keyN (NC.of fmt) a.toBits.toNat == keyN (NC.of fmt) b.toBits.toNat) =
       (a.lo == b.lo && a.hi == b.hi || bothZero a b) := by
   have := a.lo.toNat_lt
@@ -234,19 +234,19 @@ theorem key_words (a b : F128) :
   split <;> split <;> lia
 
 open IEEEFloat.Fast.N in
-theorem nanF_bits (x : Bits fmt) :
+private theorem nanF_bits (x : Bits fmt) :
     isNaNF (NC.of fmt) (bexpN (NC.of fmt) x.toNat) (fracN (NC.of fmt) x.toNat) = Bits.isNaN x :=
   isNaNG_eq (f := fmt) x
 
 open IEEEFloat.Fast.N in
-theorem snanF_bits (x : Bits fmt) :
+private theorem snanF_bits (x : Bits fmt) :
     isSNaNF (NC.of fmt) (bexpN (NC.of fmt) x.toNat) (fracN (NC.of fmt) x.toNat) = Bits.isSNaN x :=
   isSNaNG_eq (f := fmt) x
 
-theorem nan_words (x : F128) : Bits.isNaN (f := fmt) x.toBits = F128.Fast.isNaN x :=
+private theorem nan_words (x : F128) : Bits.isNaN (f := fmt) x.toBits = F128.Fast.isNaN x :=
   congrFun IEEEFloat.F128.isNaN_eq_fast x
 
-theorem snan_words (x : F128) : Bits.isSNaN (f := fmt) x.toBits = F128.Fast.isSNaN x :=
+private theorem snan_words (x : F128) : Bits.isSNaN (f := fmt) x.toBits = F128.Fast.isSNaN x :=
   congrFun IEEEFloat.F128.isSNaN_eq_fast x
 
 open IEEEFloat.Fast.N in
@@ -318,7 +318,7 @@ theorem unorderedWith_unorderedG (a b : F128) : unorderedWith a b = unorderedG f
     snan_words, snan_words]
 
 open IEEEFloat.Fast.N in
-theorem fields_words (a : F128) :
+private theorem fields_words (a : F128) :
     signN (NC.of fmt) a.toBits.toNat = F128.Fast.sign a ∧
       bexpN (NC.of fmt) a.toBits.toNat = (F128.Fast.bexp a).toNat ∧
       fracN (NC.of fmt) a.toBits.toNat = F128.Fast.frac a :=
@@ -369,7 +369,7 @@ theorem sigOdd_eq (a : F128) (h : (F128.Fast.bexp a).toNat ≠ 0) :
   rw [hd, hm]
 
 open IEEEFloat.Fast.N in
-theorem narrow_fields (dst : Format) (rm : RoundingMode) (a : F128) :
+private theorem narrow_fields (dst : Format) (rm : RoundingMode) (a : F128) :
     narrow dst rm a = convFields fmt dst rm (F128.Fast.sign a) (F128.Fast.bexp a).toNat (F128.Fast.frac a) := by
   unfold narrow
   simp only
@@ -442,7 +442,7 @@ theorem fmaW_fmaG (rm : RoundingMode) (x y z : F128) :
     hmx.symm) hsy.symm) hey.symm) hmy.symm) hsz.symm) hez.symm) hmz.symm
 
 open IEEEFloat.Fast.N in
-theorem truncW_fields (w : Nat) (a : F128) :
+private theorem truncW_fields (w : Nat) (a : F128) :
     truncW w a = truncFields fmt w (F128.Fast.sign a) (F128.Fast.bexp a).toNat (F128.Fast.frac a) := by
   have hmb : (NC.of fmt).maxBE = 32767 := rfl
   have hbf : (NC.of fmt).biasFb = 16495 := rfl

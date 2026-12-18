@@ -144,7 +144,7 @@ theorem nz_of {a : Bits f} (hd : decode a = .finite a.sign a.bexp a.frac)
     (hz : (decode a).isZero = false) : a.bexp ≠ 0 ∨ a.frac ≠ 0 := by
   rw [isZero_of_finite hd] at hz; simp at hz; lia
 
-theorem addZI_add (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN = false)
+private theorem addZI_add (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN = false)
     (hnb : b.isNaN = false)
     (h : ¬ (finNZ (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64) (fracU (Consts.of f) a.toNat.toUInt64) &&
       finNZ (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) (fracU (Consts.of f) b.toNat.toUInt64)) = true) :
@@ -210,7 +210,7 @@ theorem addZI_add (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNa
     rw [finiteInt_shift rm a.sign _ (by rw [hda]; exact sig_pos (nz_of hda za)) _ _ hk,
       ← roundCore_fin hf rm a.sign a hda (nz_of hda za)]
 
-theorem addZI_sub (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN = false)
+private theorem addZI_sub (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN = false)
     (hnb : b.isNaN = false)
     (h : ¬ (finNZ (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64) (fracU (Consts.of f) a.toNat.toUInt64) &&
       finNZ (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) (fracU (Consts.of f) b.toNat.toUInt64)) = true) :
@@ -311,7 +311,7 @@ theorem subS_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
       have := subU_eq hf rm a b; unfold subU at this; rw [ite_eq_left h] at this; exact this
     · rename_i h; exact addZI_sub hf rm a b hn.1 hn.2 h
 
-theorem zeroOne (_hf : Good f) {a b : Bits f} (hda : decode a = .finite a.sign a.bexp a.frac)
+private theorem zeroOne (_hf : Good f) {a b : Bits f} (hda : decode a = .finite a.sign a.bexp a.frac)
     (hdb : decode b = .finite b.sign b.bexp b.frac)
     (h : ¬ (!(decode a).isZero && !(decode b).isZero) = true) :
     (Value.finite a.sign a.bexp a.frac : Value f).sig * (Value.finite b.sign b.bexp b.frac : Value f).sig = 0 := by
@@ -321,7 +321,7 @@ theorem zeroOne (_hf : Good f) {a b : Bits f} (hda : decode a = .finite a.sign a
   · have zb : (decode b).isZero = true := by simp_all
     rw [sig_of_zero hdb zb, Nat.mul_zero]
 
-theorem mulZI_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN = false)
+private theorem mulZI_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN = false)
     (hnb : b.isNaN = false)
     (h : ¬ (finNZ (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64) (fracU (Consts.of f) a.toNat.toUInt64) &&
       finNZ (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) (fracU (Consts.of f) b.toNat.toUInt64)) = true) :
@@ -357,7 +357,7 @@ theorem mulZI_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN
   rw [zero_bits hf]
   rfl
 
-theorem divZI_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN = false)
+private theorem divZI_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) (hna : a.isNaN = false)
     (hnb : b.isNaN = false)
     (h : ¬ (finNZ (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64) (fracU (Consts.of f) a.toNat.toUInt64) &&
       finNZ (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64) (fracU (Consts.of f) b.toNat.toUInt64)) = true) :
@@ -471,7 +471,7 @@ theorem sqrtS_eq (hf : Good f) (rm : RoundingMode) (a : Bits f) :
       exact this
 
 /-- In a format with no tiny square root, `sqrtSN` is `sqrtS`. -/
-theorem sqrtSN_eq_sqrtS (hf : Good f) (hr : (f.fracBits : Int) ≤ -f.emin) (rm : RoundingMode)
+private theorem sqrtSN_eq_sqrtS (hf : Good f) (hr : (f.fracBits : Int) ≤ -f.emin) (rm : RoundingMode)
     (a : Bits f) :
     sqrtSN (Consts.of f) rm a.toNat.toUInt64 = sqrtS f (Consts.of f) rm a.toNat.toUInt64 := by
   unfold sqrtSN sqrtS

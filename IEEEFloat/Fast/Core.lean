@@ -183,7 +183,7 @@ theorem two_pow_toUInt64 (k : Nat) (hk : k < 64) : ((1 : UInt64) <<< k.toUInt64)
   rw [Nat.mod_eq_of_lt hk, Nat.shiftLeft_eq, Nat.one_mul,
     Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hk)]
 
-theorem shiftRound_spec (rm : RoundingMode) (neg : Bool) (c : UInt64) (sh : Nat)
+private theorem shiftRound_spec (rm : RoundingMode) (neg : Bool) (c : UInt64) (sh : Nat)
     (hc : 0 < c.toNat) (hc63 : c.toNat < 2 ^ 63) (hsh : 0 < sh) :
     (shiftRound rm neg c sh).1.toNat = (roundDiv rm neg c.toNat (2 ^ sh)).1 ∧
       (shiftRound rm neg c sh).2 = (roundDiv rm neg c.toNat (2 ^ sh)).2 := by
@@ -308,7 +308,7 @@ theorem infBits_lt : (2 ^ f.e - 1) * 2 ^ f.fracBits < 2 ^ (f.e + f.fracBits) := 
 theorem infBits_toNat (hf : Good f) :
     (Consts.of f).infBits.toNat = (2 ^ f.e - 1) * 2 ^ f.fracBits :=
   toNat_toUInt64_of_lt (Nat.lt_trans (infBits_lt) (pow_lt_pow64 hf.e_fb))
-theorem maxFin_toNat (hf : Good f) :
+private theorem maxFin_toNat (hf : Good f) :
     (Consts.of f).maxFin.toNat = (2 ^ f.e - 1) * 2 ^ f.fracBits - 1 :=
   toNat_toUInt64_of_lt (by have := infBits_lt (f := f); have := pow_lt_pow64 hf.e_fb; lia)
 
@@ -328,7 +328,7 @@ theorem sgn_le (neg : Bool) : (if neg then 2 ^ (f.e + f.fracBits) else 0) ≤ 2 
   cases neg <;> simp
 
 /-- Packing sign, biased exponent and fraction. -/
-theorem pack_toNat (hf : Good f) (neg : Bool) (be : Nat) (fr : UInt64) (hbe : be < 2 ^ f.e)
+private theorem pack_toNat (hf : Good f) (neg : Bool) (be : Nat) (fr : UInt64) (hbe : be < 2 ^ f.e)
     (hfr : fr.toNat < 2 ^ f.fracBits) :
     ((if neg then (Consts.of f).signBit else 0) + (be.toUInt64 <<< (Consts.of f).fbU) + fr).toNat
       = (if neg then 2 ^ (f.e + f.fracBits) else 0) + be * 2 ^ f.fracBits + fr.toNat := by
@@ -350,7 +350,7 @@ theorem pack_toNat (hf : Good f) (neg : Bool) (be : Nat) (fr : UInt64) (hbe : be
     · lia
     · rw [sgn_toNat hf, hsh]; lia
 
-theorem packSub_toNat (hf : Good f) (neg : Bool) (m : UInt64) (hm : m.toNat ≤ 2 ^ f.fracBits) :
+private theorem packSub_toNat (hf : Good f) (neg : Bool) (m : UInt64) (hm : m.toNat ≤ 2 ^ f.fracBits) :
     ((if neg then (Consts.of f).signBit else 0) + m).toNat
       = (if neg then 2 ^ (f.e + f.fracBits) else 0) + m.toNat := by
   have h2 := hf.two_pow_e_fb
@@ -366,7 +366,7 @@ theorem ofFields_eq (s : Bool) (be m : Nat) :
       BitVec.ofNat f.width ((if s then 2 ^ (f.e + f.fracBits) else 0) + be * 2 ^ f.fracBits + m) :=
   rfl
 
-theorem overflowBits_eq (hf : Good f) (rm : RoundingMode) (neg : Bool) :
+private theorem overflowBits_eq (hf : Good f) (rm : RoundingMode) (neg : Bool) :
     BitVec.ofNat f.width (overflowBits (Consts.of f) rm neg).toNat = encode (overflowValue f rm neg) := by
   have hi := infBits_lt (f := f)
   have h2 := hf.two_pow_e_fb

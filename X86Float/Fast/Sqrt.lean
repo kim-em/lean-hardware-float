@@ -36,7 +36,7 @@ def sqrtU (f : Format) (C : Consts) (rm : RoundingMode) (ua : UInt64) : UInt64 �
   else
     let r := Ref.sqrt x86Policy f rm (BitVec.ofNat _ ua.toNat); (r.1.toNat.toUInt64, r.2)
 
-theorem sqrt_fallback_eq {f : Format} {rm : RoundingMode} (hf : Good f) (a : Bits f) (r : Bits f × Flags)
+private theorem sqrt_fallback_eq {f : Format} {rm : RoundingMode} (hf : Good f) (a : Bits f) (r : Bits f × Flags)
     (h : r = Ref.sqrt x86Policy f rm (BitVec.ofNat _ a.toNat.toUInt64.toNat)) :
     (BitVec.ofNat f.width r.1.toNat.toUInt64.toNat, r.2) = Ref.sqrt x86Policy f rm a := by
   rw [toU_toNat hf, ofNat_toNat_bits] at h

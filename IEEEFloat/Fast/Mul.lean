@@ -78,7 +78,7 @@ theorem ofNat_toU (hf : Good f) (a : Bits f) : (BitVec.ofNat f.width a.toNat.toU
 
 /-- The product, rounded to odd at `2^64`, is the compression `rtoAt` of the
 exact product at the corresponding exponent. -/
-theorem mul_compress (mx my : Nat) (hx0 : 0 < mx) (hy0 : 0 < my) (hx : mx < 2 ^ 63) (hy : my < 2 ^ 63)
+private theorem mul_compress (mx my : Nat) (hx0 : 0 < mx) (hy0 : 0 < my) (hx : mx < 2 ^ 63) (hy : my < 2 ^ 63)
     (k : Int) :
     rto (mx * 2 ^ (62 - Nat.log2 mx) * (my * 2 ^ (62 - Nat.log2 my))) (2 ^ 64) =
       rtoAt (mx * my) 1 (k - (k + ((Nat.log2 mx + Nat.log2 my : Nat) : Int) - 60)) := by

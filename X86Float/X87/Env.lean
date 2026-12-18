@@ -457,7 +457,7 @@ theorem runCmp_sticky (cc : Bool) (o : CmpOutcome) : Sticky (fun env => runCmp e
 /-- The `Env → Option Env` step of an operation. -/
 def Sticky.step {α : Type} (g : Env → Option (α × Env)) : Env → Option Env := fun env => (g env).map Prod.snd
 
-theorem step_flags_le {α : Type} {g : Env → Option (α × Env)} (hg : Sticky g) {env env' : Env}
+private theorem step_flags_le {α : Type} {g : Env → Option (α × Env)} (hg : Sticky g) {env env' : Env}
     (h : Sticky.step g env = some env') : env.sw.flags ≤ env'.sw.flags := by
   unfold Sticky.step at h
   cases hge : g env with
@@ -611,7 +611,7 @@ theorem fabsEnv_flags (env : Env) (x : F80) : (fabsEnv env x).2.sw.flags = env.s
 theorem Env.writeFxam_flags (env : Env) (r : FxamClass × Bool) :
     (env.writeFxam r).sw.flags = env.sw.flags := rfl
 
-theorem Env.writeFxam_c1 (env : Env) (r : FxamClass × Bool) : (env.writeFxam r).sw.c1 = r.2 := rfl
+private theorem Env.writeFxam_c1 (env : Env) (r : FxamClass × Bool) : (env.writeFxam r).sw.c1 = r.2 := rfl
 
 theorem fxamEnv_eq (env : Env) (x : F80) : fxamEnv env x = env.writeFxam (fxam x) := rfl
 

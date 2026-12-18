@@ -77,7 +77,7 @@ def fmax (a b : T) : T := F128.ofBits (fmaxG fmt a.toBits b.toBits)
 def copysign (x y : T) : T := ⟨x.lo, (x.hi &&& 0x7FFFFFFFFFFFFFFF) ||| (y.hi &&& 0x8000000000000000)⟩
 def fpclassify (a : T) : C.FpCategory := C.FpCategory.ofClass (F128.Fast.cls a)
 
-theorem copysign_eq (x y : T) : copysign x y = AArch64Float.C.LongDouble.copysign x y := by
+private theorem copysign_eq (x y : T) : copysign x y = AArch64Float.C.LongDouble.copysign x y := by
   apply F128.ext
   refine Eq.trans ?_ (F128.toBits_ofBits _).symm
   show (x.hi &&& 0x7FFFFFFFFFFFFFFF ||| y.hi &&& 0x8000000000000000).toBitVec ++ x.lo.toBitVec =

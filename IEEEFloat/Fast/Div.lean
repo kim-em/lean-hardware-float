@@ -90,7 +90,7 @@ finite nonzero operands that input flushing leaves alone, the reference
 
 /-! ## The long division -/
 
-theorem div_step (N Y : Nat) (hY : 0 < Y) :
+private theorem div_step (N Y : Nat) (hY : 0 < Y) :
     N / Y * 2 ^ 10 + N % Y * 2 ^ 10 / Y = N * 2 ^ 10 / Y ∧
       N % Y * 2 ^ 10 % Y = N * 2 ^ 10 % Y := by
   have e : N * 2 ^ 10 = N % Y * 2 ^ 10 + Y * (N / Y * 2 ^ 10) := by
@@ -104,7 +104,7 @@ theorem shl10 (q : UInt64) (h : q.toNat * 2 ^ 10 < 2 ^ 64) : (q <<< 10).toNat = 
   rw [UInt64.toNat_shiftLeft, show (10 : UInt64).toNat = 10 from rfl, Nat.shiftLeft_eq,
     show 10 % 64 = 10 from rfl, Nat.mod_eq_of_lt h]
 
-theorem divLoop_spec (Y : UInt64) (hY : 0 < Y.toNat) (hY53 : Y.toNat < 2 ^ 53) :
+private theorem divLoop_spec (Y : UInt64) (hY : 0 < Y.toNat) (hY53 : Y.toNat < 2 ^ 53) :
     ∀ (n N : Nat) (q r : UInt64), q.toNat = N / Y.toNat → r.toNat = N % Y.toNat →
       N * 2 ^ (10 * n) / Y.toNat < 2 ^ 61 →
       (divLoop Y n q r).1.toNat = N * 2 ^ (10 * n) / Y.toNat ∧
@@ -149,7 +149,7 @@ theorem divLoop_spec (Y : UInt64) (hY : 0 < Y.toNat) (hY53 : Y.toNat < 2 ^ 53) :
     simp only [divLoop]
     rw [e] at this; exact this
 
-theorem shl_norm (s : UInt64) (hs : 0 < s.toNat) (hs53 : s.toNat < 2 ^ 53) :
+private theorem shl_norm (s : UInt64) (hs : 0 < s.toNat) (hs53 : s.toNat < 2 ^ 53) :
     (s <<< (52 - log2U s)).toNat = s.toNat * 2 ^ (52 - Nat.log2 s.toNat) ∧
       2 ^ 52 ≤ s.toNat * 2 ^ (52 - Nat.log2 s.toNat) ∧
       s.toNat * 2 ^ (52 - Nat.log2 s.toNat) < 2 ^ 53 := by
@@ -173,7 +173,7 @@ theorem shl_norm (s : UInt64) (hs : 0 < s.toNat) (hs53 : s.toNat < 2 ^ 53) :
     Nat.mod_eq_of_lt (show s.toNat * 2 ^ (52 - L) < 2 ^ 64 by lia)]
 
 /-- The quotient with its sticky bit is the round-to-odd of `X · 2^60 / Y`. -/
-theorem div_quot (X Y : UInt64) (hX1 : 2 ^ 52 ≤ X.toNat) (hX2 : X.toNat < 2 ^ 53)
+private theorem div_quot (X Y : UInt64) (hX1 : 2 ^ 52 ≤ X.toNat) (hX2 : X.toNat < 2 ^ 53)
     (hY1 : 2 ^ 52 ≤ Y.toNat) (hY2 : Y.toNat < 2 ^ 53) :
     let qr := divLoop Y 6 (X / Y) (X % Y)
     let c := if qr.2 != 0 && qr.1 % 2 == 0 then qr.1 + 1 else qr.1

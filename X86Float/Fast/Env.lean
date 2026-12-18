@@ -73,7 +73,7 @@ the narrow result stays a value unless the wide result is needed. -/
   if plain env then roundedNarrow env narrow
   else (EnvOps.rounded env (toB narrow.1, narrow.2) (wide ())).map ofB
 
-theorem roundedV_eq {α : Type} {w : Format} (toB : α → Bits f) (ofB : Bits f → α)
+private theorem roundedV_eq {α : Type} {w : Format} (toB : α → Bits f) (ofB : Bits f → α)
     (h : ∀ x, ofB (toB x) = x) (env : Env) (narrow : α × Flags) (wide : Unit → Bits w × Flags) :
     roundedV toB ofB env narrow wide = (EnvOps.rounded env (toB narrow.1, narrow.2) (wide ())).map ofB := by
   unfold roundedV
@@ -111,7 +111,7 @@ theorem roundedF_congr {w : Format} {env : Env} {narrow narrow' : Bits f × Flag
     Outcome F64 :=
   roundedV (f := Format.binary64) F64.toBits F64.ofBits env narrow wide
 
-theorem F64.rounded_eq (env : Env) (narrow : F64 × Flags) {w : Format} (wide : Unit → Bits w × Flags) :
+private theorem F64.rounded_eq (env : Env) (narrow : F64 × Flags) {w : Format} (wide : Unit → Bits w × Flags) :
     F64.rounded env narrow wide =
       (EnvOps.rounded (f := Format.binary64) env (narrow.1.toBits, narrow.2) (wide ())).map F64.ofBits :=
   roundedV_eq _ _ F64.ofBits_toBits env narrow wide
@@ -121,7 +121,7 @@ theorem F64.rounded_eq (env : Env) (narrow : F64 × Flags) {w : Format} (wide : 
     Outcome F32 :=
   roundedV (f := Format.binary32) F32.toBits F32.ofBits env narrow wide
 
-theorem F32.rounded_eq (env : Env) (narrow : F32 × Flags) {w : Format} (wide : Unit → Bits w × Flags) :
+private theorem F32.rounded_eq (env : Env) (narrow : F32 × Flags) {w : Format} (wide : Unit → Bits w × Flags) :
     F32.rounded env narrow wide =
       (EnvOps.rounded (f := Format.binary32) env (narrow.1.toBits, narrow.2) (wide ())).map F32.ofBits :=
   roundedV_eq _ _ F32.ofBits_toBits env narrow wide
@@ -132,7 +132,7 @@ namespace F64
 @[inline] def daz (env : Env) (a : F64) : F64 :=
   if env.daz && a.isSubnormal then (if a.sign then ⟨0x8000000000000000⟩ else ⟨0⟩) else a
 
-theorem toBits_daz (env : Env) (a : F64) : (daz env a).toBits = EnvOps.daz (f := Format.binary64) env a.toBits := by
+private theorem toBits_daz (env : Env) (a : F64) : (daz env a).toBits = EnvOps.daz (f := Format.binary64) env a.toBits := by
   have hz : (if a.sign then (⟨0x8000000000000000⟩ : F64) else ⟨0⟩).toBits =
       encode (f := Format.binary64) (Value.zero a.sign) := by
     cases a.sign
@@ -207,7 +207,7 @@ namespace F32
 @[inline] def daz (env : Env) (a : F32) : F32 :=
   if env.daz && a.isSubnormal then (if a.sign then ⟨0x80000000⟩ else ⟨0⟩) else a
 
-theorem toBits_daz (env : Env) (a : F32) : (daz env a).toBits = EnvOps.daz (f := Format.binary32) env a.toBits := by
+private theorem toBits_daz (env : Env) (a : F32) : (daz env a).toBits = EnvOps.daz (f := Format.binary32) env a.toBits := by
   have hz : (if a.sign then (⟨0x80000000⟩ : F32) else ⟨0⟩).toBits =
       encode (f := Format.binary32) (Value.zero a.sign) := by
     cases a.sign

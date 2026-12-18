@@ -56,10 +56,10 @@ theorem nat_log2_split (n w : Nat) (h : 2 ^ w ≤ n) : Nat.log2 n = w + Nat.log2
   · rw [show w + Nat.log2 (n / 2 ^ w) + 1 = (Nat.log2 (n / 2 ^ w) + 1) + w by lia, Nat.pow_add]
     exact (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos w)).1 h2
 
-theorem shr_toNat' (x k : UInt64) (hk : k.toNat < 64) : (x >>> k).toNat = x.toNat / 2 ^ k.toNat := by
+private theorem shr_toNat' (x k : UInt64) (hk : k.toNat < 64) : (x >>> k).toNat = x.toNat / 2 ^ k.toNat := by
   rw [UInt64.toNat_shiftRight, Nat.mod_eq_of_lt hk, Nat.shiftRight_eq_div_pow]
 
-theorem log2Step_spec (x w : UInt64) (hw : w.toNat < 64) (hx : x.toNat < 2 ^ (2 * w.toNat)) :
+private theorem log2Step_spec (x w : UInt64) (hw : w.toNat < 64) (hx : x.toNat < 2 ^ (2 * w.toNat)) :
     Nat.log2 x.toNat = (log2Step w x).toNat + Nat.log2 (x >>> log2Step w x).toNat ∧
       (x >>> log2Step w x).toNat < 2 ^ w.toNat ∧ (log2Step w x).toNat ≤ w.toNat := by
   have e := shr_toNat' x w hw
@@ -79,7 +79,7 @@ theorem log2Step_spec (x w : UInt64) (hw : w.toNat < 64) (hx : x.toNat < 2 ^ (2 
     apply (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).2
     rw [← Nat.pow_add, show w.toNat + w.toNat = 2 * w.toNat by lia]; exact hx
 
-theorem nat_log2_lt4 (n : Nat) (h : n < 4) : Nat.log2 n = n / 2 := by
+private theorem nat_log2_lt4 (n : Nat) (h : n < 4) : Nat.log2 n = n / 2 := by
   rcases (show n = 0 ∨ (1 ≤ n ∧ n < 2) ∨ (2 ≤ n ∧ n < 4) by lia) with rfl | h1 | h2
   · simp [Nat.log2_zero]
   · rw [show n / 2 = 0 by lia, Nat.log2_eq_iff (by lia)]; simp; lia

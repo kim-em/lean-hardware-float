@@ -118,7 +118,7 @@ theorem unpack3_fst {P Q : Policy} (hi : P.flushInput = Q.flushInput) {α : Type
   · exact h x y z
   · exact h _ _ _
 
-theorem unpack3_fst' {P Q : Policy} (hi : P.flushInput = Q.flushInput) (hf : f.WF) {α : Type}
+private theorem unpack3_fst' {P Q : Policy} (hi : P.flushInput = Q.flushInput) (hf : f.WF) {α : Type}
     {x y z : Bits f} (hx : x.isNaN = false) (hy : y.isNaN = false) (hz : z.isNaN = false)
     {k k' : Bits f → Bits f → Bits f → α × Flags}
     (h : ∀ x y z : Bits f, x.isNaN = false → y.isNaN = false → z.isNaN = false →

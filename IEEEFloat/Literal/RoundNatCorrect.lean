@@ -52,7 +52,7 @@ theorem mul_two_zpow_eq_iff {m a : Rat} {Q : Int} : m * (2 : Rat) ^ Q = a ↔ m 
   · intro h; rw [← h, Rat.mul_div_cancel (two_zpow_ne_zero Q)]
   · intro h; rw [h, Rat.div_mul_cancel (two_zpow_ne_zero Q)]
 
-theorem tinyQ_eq (f : Format) (rm : RoundingMode) (neg : Bool) {n d : Nat} (hn : n ≠ 0) (hd : 0 < d)
+private theorem tinyQ_eq (f : Format) (rm : RoundingMode) (neg : Bool) {n d : Nat} (hn : n ≠ 0) (hd : 0 < d)
     (k : Int) (hp : 1 ≤ f.p) :
     tinyQ f rm neg n d k (Ref.log2 n d k) = tinyOf f rm neg ((n : Rat) / (d : Rat) * (2 : Rat) ^ k) := by
   have ha : 0 < (n : Rat) / (d : Rat) * (2 : Rat) ^ k := by

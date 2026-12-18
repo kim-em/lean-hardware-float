@@ -555,7 +555,7 @@ theorem reg_fild (w : Nat) (n : BitVec w) : reg (Fast.fild w n).1.toBits = memIn
 /-- The biased exponent of a binary32 memory operand, as word operations. -/
 @[inline] def bexp32W (m : F32) : UInt32 := (m.bits >>> 23) &&& 0xFF
 
-theorem bexp64W_toNat (m : F64) : (bexp64W m).toNat = Bits.bexp (f := Format.binary64) m.toBits := by
+private theorem bexp64W_toNat (m : F64) : (bexp64W m).toNat = Bits.bexp (f := Format.binary64) m.toBits := by
   unfold bexp64W Bits.bexp
   show _ = (F64.toBits m).toNat / _ % _
   rw [F64.toNat_toBits, UInt64.toNat_and, UInt64.toNat_shiftRight,
@@ -563,7 +563,7 @@ theorem bexp64W_toNat (m : F64) : (bexp64W m).toNat = Bits.bexp (f := Format.bin
     show (52 : UInt64).toNat % 64 = 52 by rfl, Nat.shiftRight_eq_div_pow]
   rfl
 
-theorem bexp32W_toNat (m : F32) : (bexp32W m).toNat = Bits.bexp (f := Format.binary32) m.toBits := by
+private theorem bexp32W_toNat (m : F32) : (bexp32W m).toNat = Bits.bexp (f := Format.binary32) m.toBits := by
   unfold bexp32W Bits.bexp
   show _ = (F32.toBits m).toNat / _ % _
   rw [F32.toNat_toBits, UInt32.toNat_and, UInt32.toNat_shiftRight,

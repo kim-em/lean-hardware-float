@@ -91,7 +91,7 @@ the `w`-bit pattern, zero-extended. -/
 
 /-! ## Correctness -/
 
-theorem maskU_toNat (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) : (maskU w).toNat = 2 ^ w - 1 := by
+private theorem maskU_toNat (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) : (maskU w).toNat = 2 ^ w - 1 := by
   unfold maskU
   rw [UInt64.toNat_shiftRight, toNat_toUInt64_of_lt (by lia),
     Nat.mod_eq_of_lt (show 64 - w < 64 by lia), Nat.shiftRight_eq_div_pow]
@@ -155,7 +155,7 @@ section
 variable {f : Format}
 
 /-- A finite operand that `unflushedU` accepts, or with zero fraction, is not flushed. -/
-theorem keep_of_unflushed_or (P : Policy) (hf : Good f) (a : Bits f)
+private theorem keep_of_unflushed_or (P : Policy) (hf : Good f) (a : Bits f)
     (h : (unflushedU P f (bexpU (Consts.of f) a.toNat.toUInt64) ||
       fracU (Consts.of f) a.toNat.toUInt64 == 0) = true) :
     P.flushInput f = none ∨ a.isSubnormal = false := by
@@ -166,7 +166,7 @@ theorem keep_of_unflushed_or (P : Policy) (hf : Good f) (a : Bits f)
     simp only [Bits.isSubnormal, Value.isSubnormal]
     simp only [decode_eq_decodeFields, decodeFields]; split <;> (try split) <;> simp_all [Value.cls] <;> split <;> simp
 
-theorem roundDiv_snd' (rm : RoundingMode) (neg : Bool) (N D : Nat) :
+private theorem roundDiv_snd' (rm : RoundingMode) (neg : Bool) (N D : Nat) :
     (roundDiv rm neg N D).2 = (N % D != 0) := by
   unfold roundDiv; cases rm <;> rfl
 
