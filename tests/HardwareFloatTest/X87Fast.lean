@@ -21,7 +21,9 @@ inputs for the loads; the arithmetic and comparisons against the
 specification (`checkArith`); and the named functions of the specification
 `X86Float.X87` and the reference `X86Float.X87.Ref` against the compiled API
 (`checkSpecRef`); and the round-to-nearest value functions, `Ext.cmpPred`
-and the register forms `Ext.addEnv` … (`checkApi`).
+and the register forms `Ext.addEnv` … (`checkApi`); and the checked
+conversions to integers `Ext.toInt16?` … against truncation of the value
+(`checkToInt`).
 -/
 namespace HardwareFloatTest
 namespace X87Fast
@@ -604,6 +606,78 @@ def checkApi (maxReport : Nat) : IO (Nat × Nat) := do
       fail s!"fma {x.toBits.toNat} {y.toBits.toNat} {z.toBits.toNat}" fails; fails := fails + 1
   return (checked, fails)
 
+/-! ### The checked conversions to integers
+
+`Ext.toInt16?` … `Ext.toUInt128?` against their value: truncation toward
+zero, `none` for a NaN, an infinity, an unsupported encoding or a result
+outside the type's range; on every input above and on the values next to
+each integer bound (`±2^(w-1)`, `2^w`, and the halves beside them). -/
+
+/-- Ordinary C (6.3.1.4) conversion of the value of `x` to a `w`-bit
+integer: truncation, `none` for a NaN, an infinity, an unsupported
+encoding or an out-of-range result. -/
+def truncOf (signed : Bool) (w : Nat) (x : Ext) : Option Int :=
+  match orderKey x with
+  | some (0, r) =>
+    let t := r.num.tdiv (r.den : Int)
+    let lo : Int := if signed then -2 ^ (w - 1) else 0
+    let hi : Int := if signed then 2 ^ (w - 1) else 2 ^ w
+    if lo ≤ t && t < hi then some t else none
+  | _ => none
+
+/-- The normal encoding of `±n / 2^k` (`n > 0`), with the significand
+truncated to its leading 64 bits. -/
+def dyadic (neg : Bool) (n k : Nat) : Ext :=
+  let b := Nat.log2 n
+  let m := if b ≤ 63 then n <<< (63 - b) else n >>> (b - 63)
+  x80 ((0x3FFF + b - k) + (if neg then 0x8000 else 0)) m
+
+/-- The values next to the bounds of every width: `2^(w-1)` and `2^w`,
+one below, and the halves on either side, both signs. -/
+def intBoundInputs : Array Ext := Id.run do
+  let mut out := #[]
+  for w in [16, 32, 64, 128] do
+    for t in [2 ^ (w - 1), 2 ^ w] do
+      for neg in [false, true] do
+        -- t - 1, t, t + 1, t - 1/2 and t + 1/2 (truncated to 64 bits above 2^64)
+        for n in [t - 1, t, t + 1] do
+          out := out.push (dyadic neg n 0)
+        for n in [2 * t - 1, 2 * t + 1] do
+          out := out.push (dyadic neg n 1)
+  return out
+
+def checkToInt (maxReport : Nat) : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut fails := 0
+  let fail (name : String) (fails : Nat) : IO Unit := do
+    if fails < maxReport then IO.println s!"FAIL x87-fast {name}"
+  for x in inputs80 ++ intBoundInputs do
+    let hx := s!"{x.toBits.toNat}"
+    checked := checked + 8
+    if x.toInt16?.map (·.toInt) != truncOf true 16 x then fail s!"toInt16? {hx}" fails; fails := fails + 1
+    if x.toInt32?.map (·.toInt) != truncOf true 32 x then fail s!"toInt32? {hx}" fails; fails := fails + 1
+    if x.toInt64?.map (·.toInt) != truncOf true 64 x then fail s!"toInt64? {hx}" fails; fails := fails + 1
+    if x.toUInt16?.map (·.toNat : UInt16 → Int) != truncOf false 16 x then fail s!"toUInt16? {hx}" fails; fails := fails + 1
+    if x.toUInt32?.map (·.toNat : UInt32 → Int) != truncOf false 32 x then fail s!"toUInt32? {hx}" fails; fails := fails + 1
+    if x.toUInt64?.map (·.toNat : UInt64 → Int) != truncOf false 64 x then fail s!"toUInt64? {hx}" fails; fails := fails + 1
+    if x.toInt128?.map (·.toInt) != truncOf true 128 x then fail s!"toInt128? {hx}" fails; fails := fails + 1
+    if x.toUInt128?.map (·.toNat : BitVec 128 → Int) != truncOf false 128 x then
+      fail s!"toUInt128? {hx}" fails; fails := fails + 1
+  -- known answers at the 16-bit bounds
+  let kats : List (String × Bool) := [
+    ("32767.5 → Int16 32767", (dyadic false 65535 1).toInt16?.map (·.toInt) == some 32767),
+    ("32768 → Int16 none", (dyadic false 32768 0).toInt16? == none),
+    ("-32768.5 → Int16 -32768", (dyadic true 65537 1).toInt16?.map (·.toInt) == some (-32768)),
+    ("-32769 → Int16 none", (dyadic true 32769 0).toInt16? == none),
+    ("65535.5 → UInt16 65535", (dyadic false 131071 1).toUInt16?.map (·.toNat) == some 65535),
+    ("65536 → UInt16 none", (dyadic false 65536 0).toUInt16? == none),
+    ("-0.5 → UInt16 0", (dyadic true 1 1).toUInt16?.map (·.toNat) == some 0),
+    ("-1 → UInt16 none", (dyadic true 1 0).toUInt16? == none)]
+  for (n, ok) in kats do
+    checked := checked + 1
+    if !ok then fail s!"toInt? {n}" fails; fails := fails + 1
+  return (checked, fails)
+
 /-- Block `x87-fast`: (checked, failures). -/
 def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
   let mut checked := 0
@@ -694,6 +768,9 @@ def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
   let (c4, f4) ← checkApi (maxReport - min maxReport fails)
   checked := checked + c4
   fails := fails + f4
+  let (c5, f5) ← checkToInt (maxReport - min maxReport fails)
+  checked := checked + c5
+  fails := fails + f5
   IO.println s!"x87-fast: {checked} checks, {fails} failures"
   return (checked, fails)
 

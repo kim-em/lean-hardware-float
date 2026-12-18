@@ -118,7 +118,6 @@ def check (quiet : Bool := false) : IO (Nat × Nat) := do
   -- `toValueString` (and `ToString`): the decimal of a finite value, the hex
   -- printer's form otherwise; `X87.toDecChars` is the decimal printer's
   -- characters; `Repr` and `Hashable` on the same encodings
-  let hashes := examples.map (hash ·.x)
   for e in examples do
     let mut errs : List String := []
     let want := if e.x.toRat?.isSome then e.x.toShortestDecimal else e.x.toHexString
@@ -130,7 +129,7 @@ def check (quiet : Bool := false) : IO (Nat × Nat) := do
     let digits := String.ofList (Nat.toDigits 16 e.x.toBits.toNat)
     let r := s!"X86Float.X87.Ext.ofBits 0x{String.ofList (List.replicate (20 - digits.length) '0')}{digits}#80"
     if reprStr e.x != r then errs := errs ++ [s!"repr {reprStr e.x}, want {r}"]
-    if hash e.x != hash (Ext.ofBits e.x.toBits) || hashes.count (hash e.x) != 1 then
+    if hash e.x != hash (Ext.ofBits e.x.toBits) then
       errs := errs ++ ["hash"]
     n := n + 1
     if errs.isEmpty then

@@ -358,6 +358,26 @@ def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
   unless reprE.startsWith "{ cw := " && (reprE.splitOn "0x027f#16").length == 2 && (reprE.splitOn "sw := ").length == 2 do
     fail s!"instReprEnv: {reprE}" fails; fails := fails + 1
   if reprS == toString (repr s2) then fail "instReprStep distinct" fails; fails := fails + 1
+  -- the 80-bit moves on known answers: `fld m80fp` and `fstp m80fp` copy
+  -- the encoding unchanged, raise nothing and clear `C1` (Intel SDM, FLD and
+  -- FST/FSTP: C1 is 0 when no stack fault occurs) and complete their stack
+  -- operation (`pops`); the sticky flags and the other condition codes stay;
+  -- with an unmasked exception pending they do not run
+  let ready : X87.Env :=
+    { cw := 0x037F, sw := { flags := { precision := true }, c1 := true, c0 := true, c3 := true } }
+  let after : SW := { flags := { precision := true }, c1 := false, c0 := true, c3 := true }
+  let pend : X87.Env := { cw := 0x037E, sw := { flags := { invalid := true }, es := true, b := true } }
+  for x in [x80 0x3FFF 0x8000000000000000, x80 0x7FFF 0x8000000000000001, x80 0x0000 0x0000000000000001,
+      x80 0x4000 0x4000000000000000, x80 0x8000 0] do
+    let a := x.toBits
+    let h := s!"{a.toNat}"
+    checked := checked + 6
+    if execFld80 ready a != some ⟨some a, after, true⟩ then fail s!"execFld80 known {h}" fails; fails := fails + 1
+    if execFstp80 ready a != some ⟨some a, after, true⟩ then fail s!"execFstp80 known {h}" fails; fails := fails + 1
+    if Ext.moveEnv ready x != some ⟨some x, after, true⟩ then fail s!"moveEnv known {h}" fails; fails := fails + 1
+    if execFld80 pend a != none then fail s!"execFld80 pending {h}" fails; fails := fails + 1
+    if execFstp80 pend a != none then fail s!"execFstp80 pending {h}" fails; fails := fails + 1
+    if Ext.moveEnv pend x != none then fail s!"moveEnv pending {h}" fails; fails := fails + 1
   IO.println s!"x87-fast exec: {checked} checks, {fails} failures"
   return (checked, fails)
 

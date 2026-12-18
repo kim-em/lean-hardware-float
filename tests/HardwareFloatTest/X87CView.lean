@@ -229,18 +229,6 @@ def catOf (x : Ext) : C.FpCategory :=
     if r == 0 then .zero else if r.abs < (1 : Rat) / 2 ^ 16382 then .subnormal else .normal
   | some _ => .infinite
 
-/-- Ordinary C (6.3.1.4) conversion to a `w`-bit integer from the value:
-truncation, `none` for a NaN, an infinity, an unsupported encoding or an
-out-of-range result. -/
-def truncOf (signed : Bool) (w : Nat) (x : Ext) : Option Int :=
-  match X87Fast.orderKey x with
-  | some (0, r) =>
-    let t := r.num.tdiv (r.den : Int)
-    let lo : Int := if signed then -2 ^ (w - 1) else 0
-    let hi : Int := if signed then 2 ^ (w - 1) else 2 ^ w
-    if lo ≤ t && t < hi then some t else none
-  | _ => none
-
 def binOps : List (C.BinOp × ArithOp) := [(.add, .add), (.sub, .sub), (.mul, .mul), (.div, .div)]
 
 open C.LongDouble in
@@ -274,12 +262,12 @@ def ldCheck : List String × Nat := Id.run do
       out := s!"toUIntAnnexFOp 32 {h}" :: out
     if toUIntAnnexFOp 64 o != ((toUInt64AnnexF x).1.toBitVec, (toUInt64AnnexF x).2) then
       out := s!"toUIntAnnexFOp 64 {h}" :: out
-    if (toInt32? x).map (·.toInt) != truncOf true 32 x then out := s!"toInt32? {h}" :: out
-    if (toInt64? x).map (·.toInt) != truncOf true 64 x then out := s!"toInt64? {h}" :: out
-    if (toUInt32? x).map (·.toNat : UInt32 → Int) != truncOf false 32 x then out := s!"toUInt32? {h}" :: out
-    if (toUInt64? x).map (·.toNat : UInt64 → Int) != truncOf false 64 x then out := s!"toUInt64? {h}" :: out
-    if (toInt128? x).map (·.toInt) != truncOf true 128 x then out := s!"toInt128? {h}" :: out
-    if (toUInt128? x).map (·.toNat : BitVec 128 → Int) != truncOf false 128 x then
+    if (toInt32? x).map (·.toInt) != X87Fast.truncOf true 32 x then out := s!"toInt32? {h}" :: out
+    if (toInt64? x).map (·.toInt) != X87Fast.truncOf true 64 x then out := s!"toInt64? {h}" :: out
+    if (toUInt32? x).map (·.toNat : UInt32 → Int) != X87Fast.truncOf false 32 x then out := s!"toUInt32? {h}" :: out
+    if (toUInt64? x).map (·.toNat : UInt64 → Int) != X87Fast.truncOf false 64 x then out := s!"toUInt64? {h}" :: out
+    if (toInt128? x).map (·.toInt) != X87Fast.truncOf true 128 x then out := s!"toInt128? {h}" :: out
+    if (toUInt128? x).map (·.toNat : BitVec 128 → Int) != X87Fast.truncOf false 128 x then
       out := s!"toUInt128? {h}" :: out
     if Ext.ofBits (liftUn (UnOp.eval87 .sqrt) o) != (X87Fast.specSqrt rn o).1 then
       out := s!"liftUn sqrt {h}" :: out
