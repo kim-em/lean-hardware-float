@@ -1,8 +1,8 @@
-# binary128 performance targets (PLAN.md, milestone 21) and the recorded baseline.
+# binary128 performance targets (PLAN.md, *In scope, binary128*) and the recorded baseline.
 # <bench name>|<target ops/s: below fails>|<recorded ops/s: below half warns>
-# The compiled public API (`AArch64Float.F128`, default environment), random
-# operands with special values.  Recorded on the x86-64 development host,
-# one core under `nice -n 19` on a loaded machine, `bench 200000 f128`,
+# The compiled public API (`AArch64Float.F128` on `IEEEFloat.F128`, round to
+# nearest even), random operands with special values.  Recorded on the
+# x86-64 development host, one core under `nice -n 19` on a loaded machine, `bench 200000 f128`,
 # 2026-12-16.  Check with `bench --check tests/bench-f128-baseline.txt 200000 f128`.
 f128 add|100000|401823
 f128 sub|100000|263459

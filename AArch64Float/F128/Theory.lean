@@ -643,8 +643,8 @@ theorem fma_of_nan3 {x y z : Bits fmt} {r : Bits fmt × Flags} (h : P.nan.nan3 (
 
 end
 
-theorem any_pair {α : Type} (p : α → Bool) (x y : α) : [x, y].any p = (p x || p y) := by simp
-theorem any_single {α : Type} (p : α → Bool) (x : α) : [x].any p = p x := by simp
+private theorem any_pair {α : Type} (p : α → Bool) (x y : α) : [x, y].any p = (p x || p y) := by simp
+private theorem any_single {α : Type} (p : α → Bool) (x : α) : [x].any p = p x := by simp
 
 theorem nan2_some {a b : Bits fmt} (h : (Bits.isNaN (f := fmt) a || Bits.isNaN (f := fmt) b) = true) :
     ∃ r, f128Policy.nan.nan2 (f := fmt) a b = some r := by

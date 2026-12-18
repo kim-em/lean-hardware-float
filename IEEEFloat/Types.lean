@@ -1022,6 +1022,9 @@ into a `Nat`. -/
 
 namespace Fast
 
+/-- `ofBits` on the natural number of the pattern: the low word, and the
+word above it. -/
+@[inline] def ofBits (b : BitVec 128) : F128 := ⟨b.toNat.toUInt64, (b.toNat >>> 64).toUInt64⟩
 /-- The biased exponent. -/
 @[inline] def bexp (x : F128) : UInt64 := (x.hi >>> 48) &&& 0x7FFF
 /-- The fraction is zero. -/
@@ -1136,6 +1139,12 @@ theorem cls_fast (x : F128) : x.cls = Fast.cls x := by
   rw [decode_toBits]
   by_cases h1 : Fast.bexp x = 0x7FFF <;> by_cases h2 : Fast.fracZero x = true <;> simp [h1, h2, Value.isFinite]
 @[csimp] theorem sign_eq_fast : @sign = @Fast.sign := by funext x; exact sign_eq x
+
+@[csimp] theorem ofBits_eq_fast : @ofBits = @Fast.ofBits := by
+  funext b
+  show F128.mk _ _ = F128.mk _ _
+  congr 1 <;> apply UInt64.toNat_inj.1 <;>
+    simp [BitVec.toNat_setWidth, BitVec.extractLsb'_toNat, Fast.ofBits]
 
 @[csimp] theorem toRat?_eq_fast : @toRat? = @Fast.toRat? := by
   funext x
