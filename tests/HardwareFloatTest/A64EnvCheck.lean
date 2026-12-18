@@ -177,7 +177,8 @@ def allFlags : List Flags :=
     { invalid := b 0, divByZero := b 1, overflow := b 2, underflow := b 3, precision := b 4,
       denormal := b 5 }
 
-/-- The FPCR and FPSR encodings.  Returns (checked, failures). -/
+/-- The FPCR and FPSR encodings: round trips, and each FPCR field against a
+literal word of the Arm ARM layout.  Returns (checked, failures). -/
 def checkBits : IO (Nat × Nat) := do
   let mut checked := 0
   let mut bad := 0
@@ -204,6 +205,21 @@ def checkBits : IO (Nat × Nat) := do
     checked := checked + 1
     if r.toNat != n || RMode.ofBits r.toNat != r || RMode.ofBits (r.toNat + 4) != r then
       bad := bad + 1; IO.println s!"FAIL a64-ref RMode.toNat {repr r}"
+  -- the Arm ARM FPCR layout, one field at a time against a literal word
+  let fields : List (String × Env × BitVec 64) :=
+    [("AHP", { ahp := true }, 0x04000000), ("DN", { dn := true }, 0x02000000),
+     ("FZ", { fz := true }, 0x01000000), ("RMode RP", { rmode := .rp }, 0x00400000),
+     ("RMode RM", { rmode := .rm }, 0x00800000), ("RMode RZ", { rmode := .rz }, 0x00C00000),
+     ("FZ16", { fz16 := true }, 0x00080000), ("IDE", { ide := true }, 0x00008000),
+     ("IXE", { ixe := true }, 0x00001000), ("UFE", { ufe := true }, 0x00000800),
+     ("OFE", { ofe := true }, 0x00000400), ("DZE", { dze := true }, 0x00000200),
+     ("IOE", { ioe := true }, 0x00000100), ("all clear", {}, 0)]
+  for (n, env, w) in fields do
+    checked := checked + 2
+    if env.toFPCR != w then
+      bad := bad + 1; IO.println s!"FAIL a64-ref FPCR {n}: toFPCR {env.toFPCR.toHex}, Arm ARM {w.toHex}"
+    if Env.ofFPCR? w != some env then
+      bad := bad + 1; IO.println s!"FAIL a64-ref FPCR {n}: ofFPCR? {w.toHex}"
   for fl in allFlags do
     checked := checked + 1
     -- `QC` (bit 27) and `NZCV` (bits 28-31) are not flags
