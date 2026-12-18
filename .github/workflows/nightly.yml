@@ -38,9 +38,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: CPU vendor and model
         run: |
           grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
@@ -98,9 +98,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: Build
         run: make -C tests/hw/a64 && lake -d tests build a64hwdiff
       - name: Long hardware run, one shard
@@ -128,9 +128,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - uses: actions/cache@v4
         with:
           path: tests/.lake/testfloat
@@ -163,9 +163,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: CPU vendor and model
         run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
       - name: Long x87 run (seed from the run id)
@@ -194,9 +194,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: CPU vendor and model
         run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
       - name: Long x87 arithmetic run (seed from the run id)
@@ -222,9 +222,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: CPU vendor and model
         run: grep -m1 'vendor_id' /proc/cpuinfo; grep -m1 'model name' /proc/cpuinfo
       - name: Build
@@ -261,9 +261,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: CPU and libc
         run: grep -m1 'model name' /proc/cpuinfo; ldd --version | head -1
       - name: Build

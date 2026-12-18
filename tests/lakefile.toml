@@ -1,5 +1,6 @@
-# The tests of the hardwarefloat libraries, a separate Lake package so that
-# a downstream `require` of the libraries builds and fetches no test code.
+# The tests of the hardwarefloat libraries, a separate Lake package: a
+# downstream git `require` of the libraries checks out tests/ but builds
+# none of it.
 # Every command runs from the repository root, for example
 #   lake -d tests test
 #   lake -d tests build hwdiff && tests/.lake/build/bin/hwdiff ...

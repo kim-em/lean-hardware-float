@@ -156,8 +156,9 @@ The x86 specification follows the Intel SDM throughout. That includes FMA
 
 ## Building and testing
 
-The tests are a separate Lake package in `tests/`, so a downstream
-`require` builds only the three libraries. Run every command from the
+The tests are a separate Lake package in `tests/`. A downstream git
+`require` checks out `tests/` with the rest of the repository but builds
+none of it: only the three libraries. Run every command from the
 repository root: `lake -d tests ...` selects the test package, and its
 executables land in `tests/.lake/build/bin`.
 

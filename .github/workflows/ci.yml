@@ -45,7 +45,7 @@ jobs:
             tag=${tag##*/}
           fi
           case "$tag" in
-            v[0-9]*) echo "leanprover/lean4:$tag" | tee lean-toolchain tests/lean-toolchain ;;
+            v[0-9]*) echo "leanprover/lean4:$tag" | tee lean-toolchain ;;
             *) echo "could not resolve the stable Lean release (got '$tag')"; exit 1 ;;
           esac
       - name: Install elan
@@ -60,9 +60,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-${{ matrix.toolchain }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: Toolchain
         run: lean --version
       - name: Build libraries (IEEEFloat, X86Float, AArch64Float)
@@ -133,9 +133,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       # Verso and its dependencies; also restored by pages.yml.
       - uses: actions/cache@v4
         with:
@@ -172,9 +172,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: Kraken pin
         id: kraken
         run: echo "rev=$(awk '$1 == "kraken" { print $3 }' tests/consumers/pins.txt)" >> "$GITHUB_OUTPUT"
@@ -210,9 +210,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: CPU
         run: |
           grep -m1 'model name' /proc/cpuinfo
@@ -289,9 +289,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-a64-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: Build driver
         run: make -C tests/hw/a64
       - name: Build harnesses
@@ -332,9 +332,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: CPU
         run: |
           grep -m1 'model name' /proc/cpuinfo
@@ -380,9 +380,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - uses: actions/cache@v4
         with:
           path: tests/.lake/testfloat
@@ -420,9 +420,9 @@ jobs:
           path: |
             .lake/build
             tests/.lake/build
-          key: refcheck-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: refcheck-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            refcheck-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            refcheck-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - name: Fetch and build the reference libraries and oracle drivers
         run: ./scripts/fetch-reflibs.sh
       - name: Build the cross-check harness

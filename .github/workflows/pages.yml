@@ -45,9 +45,9 @@ jobs:
             ~/.elan
             .lake
             tests/.lake
-          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+            lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/lake-manifest.json') }}-
       - uses: actions/cache/restore@v4
         with:
           path: site/.lake
