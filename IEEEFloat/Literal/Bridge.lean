@@ -431,14 +431,14 @@ theorem decimalLiteral?_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool)
 
 /-- The shortest decimal string has `numDigits 10 (toShortestDec b).m`
 significant digits (its significand has no trailing zeros). -/
-theorem sigDigits_toShortestDecimal {f : Format} (hf : f.WF) (b : Bits f) (sfx : Bool) :
+theorem sigDigits_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool) :
     sigDigits (toShortestDecimal f b sfx) = numDigits 10 (toShortestDec b).m := by
   unfold sigDigits; rw [decimalLiteral?_toShortestDecimal]
   simp only
   apply sigDigitsNat_of_mod
   by_cases h : (toShortestDec b).m = 0
   · exact .inl h
-  · exact .inr ((toShortestDec_m hf b).2 h)
+  · exact .inr ((toShortestDec_m b).2 h)
 
 theorem decimalMagnitude_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool) :
     decimalMagnitude (toShortestDecimal f b sfx) = (toShortestDec b).magnitude := by
@@ -453,7 +453,7 @@ theorem sigDigits_toShortestDecimal_le {f : Format} (hf : f.WF) (b : Bits f)
     (hs : signedLiteral f ty s = .ok (b, fl)) (hd : (decimalLiteral? s).isSome) :
     sigDigits (toShortestDecimal f b sfx) ≤ sigDigits s := by
   obtain ⟨m, e, h1, -, h3⟩ := signedLiteral_decimal hf hs hd
-  rw [sigDigits_toShortestDecimal hf, h1]
+  rw [sigDigits_toShortestDecimal, h1]
   exact toShortestDec_minimal hf b hfin m e h3
 
 /-- **Closeness, on strings accepted by the public parser, with the tie
@@ -475,8 +475,8 @@ theorem toShortestDecimal_closest {f : Format} (hf : f.WF) (b : Bits f)
         ∃ c : Nat, c % 2 = 0 ∧ decimalMagnitude (toShortestDecimal f b sfx) =
           (c : Rat) * 10 ^ (decExp (magnitude b) - sigDigits (toShortestDecimal f b sfx) + 1)) := by
   obtain ⟨m, e, h1, h2, h3⟩ := signedLiteral_decimal hf hs hd
-  rw [sigDigits_toShortestDecimal hf, h1] at hk
-  rw [sigDigits_toShortestDecimal hf, decimalMagnitude_toShortestDecimal, h2]
+  rw [sigDigits_toShortestDecimal, h1] at hk
+  rw [sigDigits_toShortestDecimal, decimalMagnitude_toShortestDecimal, h2]
   exact toShortestDec_closest hf b hfin m e hk h3
 
 end IEEEFloat.Literal.Bridge

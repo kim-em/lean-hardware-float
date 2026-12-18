@@ -259,7 +259,7 @@ theorem rnd_some (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (F : Ext)
         intro h'; apply hmax; rw [beq_toNat, h']; rfl
       have := t.toNat_lt; lia
     have hD : 0 < 2 ^ (L - 63) := Nat.two_pow_pos _
-    have hpk := pick_spec rm neg t c.toNat (2 ^ (L - 63)) hD ht ht1
+    have hpk := pick_spec rm neg t c.toNat (2 ^ (L - 63)) ht ht1
     have hlt' : decide (r < (1 : UInt64) <<< (L - 63 - 1).toUInt64) =
         decide (2 * (c.toNat % 2 ^ (L - 63)) < 2 ^ (L - 63)) := by
       simp only [UInt64.lt_iff_toNat_lt, hr, hh, e2, decide_eq_decide]; lia
@@ -885,7 +885,7 @@ theorem c1X_eq (neg : Bool) (c : U128) (j : Int) (n d : Nat) (k : Int) (hd : 0 <
         have hfl : ((c.toNat - 1 : Nat) : Rat) ≤ (n : Rat) / d * 2 ^ (k - j) := by
           have hD := scale_den_pos n d (k - j) hd
           rw [← scale_val n d (k - j) hd]
-          have h1 := rto_le (scale n d (k - j)).1 (scale n d (k - j)).2 hD
+          have h1 := rto_le (scale n d (k - j)).1 (scale n d (k - j)).2
           unfold rtoAt at hc
           have h2 : c.toNat - 1 ≤ (scale n d (k - j)).1 / (scale n d (k - j)).2 := by lia
           have h3 : (((scale n d (k - j)).1 / (scale n d (k - j)).2 : Nat) : Rat) ≤

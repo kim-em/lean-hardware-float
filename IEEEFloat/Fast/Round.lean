@@ -266,7 +266,7 @@ theorem log2_c (c : Nat) (j : Int) (hc : 0 < c) : log2 c 1 j = (Nat.log2 c : Int
   rw [Nat.pow_succ] at h2
   lia
 
-theorem rtoAt_pos {n d : Nat} {s : Int} (_ : 0 < d) {K : Nat} (hK : 1 ≤ K) (h : K ≤ rtoAt n d s) :
+theorem rtoAt_pos {n d : Nat} {s : Int} {K : Nat} (hK : 1 ≤ K) (h : K ≤ rtoAt n d s) :
     0 < n := by
   rcases Nat.eq_zero_or_pos n with h0 | h0
   · subst h0; unfold rtoAt at h; rw [rto_eq] at h; simp [scale_eq] at h; lia
@@ -293,7 +293,7 @@ theorem roundDiv_requant (rm : RoundingMode) (neg : Bool) (n d : Nat) (k j : Int
 compression, once the compression has at least two bits. -/
 theorem log2_rto (n d : Nat) (k j : Int) (hd : 0 < d) (hc : 2 ≤ rtoAt n d (k - j)) :
     log2 n d k = (Nat.log2 (rtoAt n d (k - j)) : Int) + j := by
-  have hn := rtoAt_pos hd (by decide) hc
+  have hn := rtoAt_pos (by decide) hc
   generalize hcdef : rtoAt n d (k - j) = c at hc ⊢
   have hc0 : 0 < c := by lia
   have hL : 1 ≤ Nat.log2 c := (Nat.le_log2 (Nat.ne_of_gt hc0)).2 (by simpa using hc)
@@ -344,7 +344,7 @@ bits, rounding `c · 2^j` gives the result and flags of rounding `n/d · 2^k`. -
 theorem round_rto (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k j : Int)
     (hd : 0 < d) (hp : 1 ≤ f.p) (hc : 2 ^ (f.p + 1) ≤ rtoAt n d (k - j)) :
     Ref.round f rm neg n d k = Ref.round f rm neg (rtoAt n d (k - j)) 1 j := by
-  have hn := rtoAt_pos hd (Nat.one_le_two_pow) hc
+  have hn := rtoAt_pos (Nat.one_le_two_pow) hc
   -- the binade
   have hE := log2_rto n d k j hd
     (Nat.le_trans (Nat.pow_le_pow_right (n := 2) (by decide) (show 1 ≤ f.p + 1 by lia)) hc)

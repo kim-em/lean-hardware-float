@@ -600,7 +600,7 @@ theorem decimalValue_nonneg (m : Nat) (e : Int) : 0 ≤ decimalValue m e :=
 theorem decimalValue_zero (e : Int) : decimalValue 0 e = 0 := by simp [decimalValue]
 
 /-- Everything the search establishes for a nonzero finite `b`. -/
-theorem core_facts {f : Format} (_ : f.WF) {b : Bits f} (hnz : (absValue b).sig ≠ 0) :
+theorem core_facts {f : Format} {b : Bits f} (hnz : (absValue b).sig ≠ 0) :
     ∃ c k : Nat, shortestCore b = strip10 c c (decExp (magnitude b) - k + 1) ∧ 1 ≤ k ∧
       CandSpec (magnitude b) (absValue b).roundLo (absValue b).roundHi (absValue b).roundClosed
         (decExp (magnitude b) - k + 1) c ∧
@@ -675,7 +675,7 @@ theorem shortestCore_zero {f : Format} {b : Bits f} (h : (absValue b).sig = 0) :
   unfold shortestCore; simp [h]
 
 /-- Facts about the output for nonzero `b`. -/
-theorem out_facts {f : Format} (hf : f.WF) {b : Bits f} (hnz : (absValue b).sig ≠ 0) :
+theorem out_facts {f : Format} {b : Bits f} (hnz : (absValue b).sig ≠ 0) :
     ∃ c : Nat,
       decimalValue (toShortestDec b).m (toShortestDec b).e =
         (c : Rat) * 10 ^ (decExp (magnitude b) - numDigits 10 (toShortestDec b).m + 1) ∧
@@ -687,7 +687,7 @@ theorem out_facts {f : Format} (hf : f.WF) {b : Bits f} (hnz : (absValue b).sig 
       (∀ m e, inInterval (absValue b).roundLo (absValue b).roundHi (absValue b).roundClosed
         (decimalValue m e) = true → numDigits 10 (toShortestDec b).m ≤ numDigits 10 m) ∧
       (toShortestDec b).m ≠ 0 ∧ (toShortestDec b).m % 10 ≠ 0 := by
-  obtain ⟨c, k, h1, hk, sp, hc, hmin, hc1, hck⟩ := core_facts hf hnz
+  obtain ⟨c, k, h1, hk, sp, hc, hmin, hc1, hck⟩ := core_facts hnz
   obtain ⟨s1, s2, s3⟩ := strip10_spec c c (decExp (magnitude b) - k + 1) (Nat.le_refl _)
   have hm : (toShortestDec b).m = (strip10 c c (decExp (magnitude b) - k + 1)).1 := by
     simp [toShortestDec, h1]
@@ -723,7 +723,7 @@ theorem readSigned_toShortestDec {f : Format} (hf : f.WF) (b : Bits f) (hfin : b
       simp [Value.sig, hz.1, hz.2]
     rw [this, Rat.zero_mul] at h
     exact h
-  · obtain ⟨c, hval, sp, _, _, _, _, _⟩ := out_facts hf hnz
+  · obtain ⟨c, hval, sp, _, _, _, _, _⟩ := out_facts hnz
     rw [show (toShortestDec b).neg = b.sign from rfl, readSigned_iff hf hfin hnz, hval]
     exact sp.in_c
 
@@ -736,7 +736,7 @@ theorem toShortestDec_minimal {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.be
   by_cases hnz : (absValue b).sig = 0
   · simp only [toShortestDec, shortestCore_zero hnz]
     exact Nat.le_trans (by decide) (numDigits_pos (b := 10) (by decide) m)
-  · obtain ⟨c, _, _, _, _, hmin, _, _⟩ := out_facts hf hnz
+  · obtain ⟨c, _, _, _, _, hmin, _, _⟩ := out_facts hnz
     exact hmin m e ((readSigned_iff hf hfin hnz _).mp h)
 
 /-- **Closeness, with the tie rule.** Among decimals with at most as many
@@ -763,7 +763,7 @@ theorem toShortestDec_closest {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.be
       unfold absDiff; split <;> grind
     rw [h0, h1]
     exact ⟨hv, fun he hne => absurd he hne⟩
-  · obtain ⟨c, hval, sp, hc, hk1, _, _, _⟩ := out_facts hf hnz
+  · obtain ⟨c, hval, sp, hc, hk1, _, _, _⟩ := out_facts hnz
     have hx := magnitude_pos hnz
     obtain ⟨d1, _⟩ := decExp_spec hx
     have hm : m < 10 ^ numDigits 10 (toShortestDec b).m :=
@@ -775,14 +775,14 @@ theorem toShortestDec_closest {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.be
 
 /-- The output significand has no trailing zeros, and is `0` only for
 zeros. -/
-theorem toShortestDec_m {f : Format} (hf : f.WF) (b : Bits f) :
+theorem toShortestDec_m {f : Format} (b : Bits f) :
     ((toShortestDec b).m = 0 ↔ b.bexp = 0 ∧ b.frac = 0) ∧
       ((toShortestDec b).m ≠ 0 → (toShortestDec b).m % 10 ≠ 0) := by
   by_cases hnz : (absValue b).sig = 0
   · have hz : b.bexp = 0 ∧ b.frac = 0 := by
       simp only [absValue, Value.sig] at hnz; have := Nat.two_pow_pos f.fracBits; split at hnz <;> lia
     simp [toShortestDec, shortestCore_zero hnz, hz]
-  · obtain ⟨c, _, _, _, _, _, hm0, hm10⟩ := out_facts hf hnz
+  · obtain ⟨c, _, _, _, _, _, hm0, hm10⟩ := out_facts hnz
     refine ⟨⟨fun h => absurd h hm0, fun h => absurd ?_ hnz⟩, fun _ => hm10⟩
     simp [absValue, Value.sig, h.1, h.2]
 
@@ -805,7 +805,7 @@ theorem roundBits_toShortestDec {f : Format} (hf : f.WF) (b : Bits f) (hfin : b.
   have hsig : (absValue b).sig ≠ 0 := by
     simp only [absValue, Value.sig]; have := Nat.two_pow_pos f.fracBits; split <;> lia
   have h := readSigned_toShortestDec hf b hfin
-  obtain ⟨_, _, _, _, _, _, hm0, _⟩ := out_facts hf hsig
+  obtain ⟨_, _, _, _, _, _, hm0, _⟩ := out_facts hsig
   have hpos : decimalValue (toShortestDec b).m (toShortestDec b).e ≠ 0 := by
     intro h0
     rcases Rat.mul_eq_zero.mp h0 with h0 | h0

@@ -158,7 +158,7 @@ theorem roundW_spec (p : Nat) (hp1 : 2 ≤ p) (hp2 : p ≤ 62) (rm : RoundingMod
     rw [Nat.div_lt_iff_lt_mul hD, ← Nat.pow_add, show p + (64 - p) = 64 by lia]; exact w.toNat_lt
   have ht1 : (w >>> (64 - p).toUInt64).toNat + 1 < 2 ^ 64 := by
     rw [ht]; have : 2 ^ p ≤ 2 ^ 62 := Nat.pow_le_pow_right (by decide) hp2; lia
-  have hpk := pick_spec rm neg (w >>> (64 - p).toUInt64) w.toNat (2 ^ (64 - p)) hD ht ht1
+  have hpk := pick_spec rm neg (w >>> (64 - p).toUInt64) w.toNat (2 ^ (64 - p)) ht ht1
   generalize (w &&& ((1 <<< (64 - p).toUInt64) - 1)) = r at hr ⊢
   have hlt' : decide (r < (1 : UInt64) <<< (63 - p).toUInt64) =
       decide (2 * (w.toNat % 2 ^ (64 - p)) < 2 ^ (64 - p)) := by
@@ -643,7 +643,7 @@ theorem rtoAt_pos (n d : Nat) (s : Int) (hd : 0 < d) (hn : 0 < n) : 0 < rtoAt n 
   have hD := scale_den_pos n d s hd
   have : (scale n d s).1 ≠ 0 := by
     rw [scale_eq]; exact Nat.mul_ne_zero (by lia) (Nat.ne_of_gt (Nat.two_pow_pos _))
-  exact Nat.pos_of_ne_zero fun h0 => this ((rto_eq_zero _ _ hD).1 h0)
+  exact Nat.pos_of_ne_zero fun h0 => this ((rto_eq_zero _ _).1 h0)
 
 open RatPow in
 /-- **Tininess of a rounding input** at a format of at most 64 bits. -/

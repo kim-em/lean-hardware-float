@@ -221,7 +221,7 @@ private theorem sigDigits_decString {x : Bits fmt} (hfin : Bits.bexp (f := fmt) 
   apply IEEEFloat.Literal.Bridge.sigDigitsNat_of_mod
   by_cases h : (toShortestDec (f := fmt) x).m = 0
   · exact .inl h
-  · exact .inr ((toShortestDec_m Format.binary128_wf _).2 h)
+  · exact .inr ((toShortestDec_m _).2 h)
 
 private theorem decimalMagnitude_decString {x : Bits fmt} (hfin : Bits.bexp (f := fmt) x ≠ fmt.maxBExp) :
     IEEEFloat.Literal.Bridge.decimalMagnitude (decString x true) =

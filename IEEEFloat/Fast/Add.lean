@@ -42,10 +42,10 @@ namespace Fast
 
 open Ref
 
-theorem rto_le (N D : Nat) (_ : 0 < D) : rto N D ≤ N / D + 1 := by
+theorem rto_le (N D : Nat) : rto N D ≤ N / D + 1 := by
   rw [rto_eq]; split <;> lia
 
-theorem rto_eq_zero (N D : Nat) (_ : 0 < D) : rto N D = 0 ↔ N = 0 := by
+theorem rto_eq_zero (N D : Nat) : rto N D = 0 ↔ N = 0 := by
   rw [rto_eq]
   have := Nat.div_add_mod N D
   constructor
@@ -141,7 +141,7 @@ section
 variable {f : Format}
 
 /-- Ordering by `(bexp, frac)` orders the exponents and significands. -/
-theorem order_facts (s1 s2 : Bool) (be1 m1 be2 m2 : Nat) (_ : m1 < 2 ^ f.fracBits)
+theorem order_facts (s1 s2 : Bool) (be1 m1 be2 m2 : Nat)
     (hm2 : m2 < 2 ^ f.fracBits) (hord : be2 < be1 ∨ (be1 = be2 ∧ m2 ≤ m1)) :
     let x : Value f := .finite s1 be1 m1
     let y : Value f := .finite s2 be2 m2
@@ -181,7 +181,7 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
   have hl2 := sigU_lt hf b
   have hp1 := sig_pos_of_nz (f := f) s1 _ _ ha0
   have hp2 := sig_pos_of_nz (f := f) s2 _ _ hb0
-  have ⟨o1, o2, o3⟩ := order_facts (f := f) s1 s2 a.bexp a.frac b.bexp b.frac (Bits.frac_lt a)
+  have ⟨o1, o2, o3⟩ := order_facts (f := f) s1 s2 a.bexp a.frac b.bexp b.frac
     (Bits.frac_lt b) hord
   unfold addCoreW finiteIntP sumExact sint Value.sign
   simp only [hq1, hq2]
@@ -234,7 +234,7 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
       have h := o2 (by lia)
       rw [Nat.pow_zero, rto_eq]; simp only [Nat.mod_one, true_or, ite_true, Nat.div_one]
       exact Nat.mul_le_mul_right _ h
-    · have h1 := rto_le (m2 * 2 ^ 9) (2 ^ d) hT
+    · have h1 := rto_le (m2 * 2 ^ 9) (2 ^ d)
       have h2 : m2 * 2 ^ 9 / 2 ^ d ≤ m2 * 2 ^ 9 / 2 :=
         Nat.div_le_div_left (Nat.le_trans (by decide) (Nat.pow_le_pow_right (by decide) h0))
           (by decide)
@@ -255,7 +255,7 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
       rw [this, rto_sub_even _ _ _ hT (by simp [Nat.mul_mod])
         (by have := Nat.mul_le_mul_right (2 ^ 9) hm2le; grind)]
   have hYub : rto (m2 * 2 ^ 9) (2 ^ d) ≤ m2 * 2 ^ 9 + 1 := by
-    exact Nat.le_trans (rto_le _ _ hT) (Nat.succ_le_succ (Nat.div_le_self _ _))
+    exact Nat.le_trans (rto_le _ _) (Nat.succ_le_succ (Nat.div_le_self _ _))
   have hS63 : (if (s1 == s2) = true then X + Y else X - Y).toNat < 2 ^ 63 := by
     split
     · rw [add_toNat_of_lt _ _ (by rw [hX, hY]; lia), hX, hY]; lia
@@ -269,7 +269,7 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
     have h2 : m2 * 2 ^ 9 / 2 ^ 10 = m2 / 2 := by
       rw [show (2 : Nat) ^ 10 = 2 ^ 9 * 2 by decide, ← Nat.div_div_eq_div_mul,
         Nat.mul_div_cancel _ (by decide)]
-    have h3 := rto_le (m2 * 2 ^ 9) (2 ^ d) hT
+    have h3 := rto_le (m2 * 2 ^ 9) (2 ^ d)
     split
     · rw [add_toNat_of_lt _ _ (by rw [hX, hY]; lia), hX, hY]; lia
     · rw [sub_toNat_of_le _ _ (by rw [hX, hY]; exact hYle), hX, hY]; lia
@@ -281,7 +281,7 @@ theorem addCoreW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (s1 s2 : Bo
     exact rto_ratio hT (scale_den_pos _ _ _ Nat.one_pos) (pow_ratio A d).symm
   have hA0 : S = 0 ↔ A = 0 := by
     rw [← UInt64.toNat_inj, hS]; simp only [UInt64.toNat_zero]
-    rw [rto_eq_zero _ _ hT]; simp only [Nat.mul_eq_zero]; simp
+    rw [rto_eq_zero]; simp only [Nat.mul_eq_zero]; simp
   by_cases hA : A = 0
   · have hS0 : S = 0 := hA0.2 hA
     simp only [hS0, ite_true, hA]
