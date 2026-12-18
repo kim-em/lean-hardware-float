@@ -90,6 +90,52 @@ theorem map_finish64 (impl : TrapImpl) (env : Env) (fl : Bool) (r : Bits Format.
     (finish impl env fl r).map F64.ofBits = finish impl env fl (F64.ofBits r.1, r.2) :=
   Outcome.map_finish ..
 
+/-- An `…Env` outcome from a word result `r`, its value built by `g`: with
+no trap enabled it is `ok` (`finish` would compute the empty set of enabled
+exceptions), and otherwise `finish`. -/
+@[inline] def finishU {α β : Type} (g : α → β) (impl : TrapImpl) (env : Env) (flushed : Bool)
+    (r : α × Flags) : Outcome β :=
+  bif env.ioe || env.ide || env.dze || env.ofe || env.ufe || env.ixe then (finish impl env flushed r).map g
+  else .ok (g r.1) r.2
+
+theorem finishU_eq {α β : Type} (g : α → β) (impl : TrapImpl) (env : Env) (flushed : Bool)
+    (r : α × Flags) : finishU g impl env flushed r = (finish impl env flushed r).map g := by
+  unfold finishU
+  cases h : (env.ioe || env.ide || env.dze || env.ofe || env.ufe || env.ixe)
+  · simp only [Bool.or_eq_false_iff] at h
+    obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+    have he : enabled env flushed r.2 = {} := by
+      simp only [enabled, FlagSet.inter, Env.traps, h1, h2, h3, h4, h5, h6, Bool.and_false]
+    simp only [Bool.cond_false, finish, he]; rfl
+  · rfl
+
+/-- An `…Env` outcome with no value conversion. -/
+theorem finishU_id {α : Type} (impl : TrapImpl) (env : Env) (flushed : Bool) (r : α × Flags) :
+    finishU id impl env flushed r = finish impl env flushed r := by
+  rw [finishU_eq]; unfold finish; split <;> rfl
+
+/-- Output flushing of the destination formats (`EnvOps.flushes`): `FZ16`
+for binary16, `FZ` for the others, and never for an `fcvt` to binary16. -/
+theorem flushes16 (env : Env) : EnvOps.flushes (aarch64Policy env) Format.binary16 = env.fz16 := by
+  cases h : env.fz16 <;> simp [EnvOps.flushes, ← a64P_eq, a64P, h]
+theorem flushes32 (env : Env) : EnvOps.flushes (aarch64Policy env) Format.binary32 = env.fz := by
+  have hne : Format.binary32 ≠ Format.binary16 := by decide
+  cases h : env.fz <;> simp [EnvOps.flushes, ← a64P_eq, a64P, hne, h]
+theorem flushes64 (env : Env) : EnvOps.flushes (aarch64Policy env) Format.binary64 = env.fz := by
+  have hne : Format.binary64 ≠ Format.binary16 := by decide
+  cases h : env.fz <;> simp [EnvOps.flushes, ← a64P_eq, a64P, hne, h]
+theorem flushesbf (env : Env) : EnvOps.flushes (aarch64Policy env) Format.bfloat16 = env.fz := by
+  have hne : Format.bfloat16 ≠ Format.binary16 := by decide
+  cases h : env.fz <;> simp [EnvOps.flushes, ← a64P_eq, a64P, hne, h]
+theorem fcvtFlushes16 (env : Env) : EnvOps.flushes (fcvtPolicy env) Format.binary16 = false := by
+  simp [EnvOps.flushes, fcvtPolicy, ← a64P_eq, a64P]
+theorem fcvtFlushes32 (env : Env) : EnvOps.flushes (fcvtPolicy env) Format.binary32 = env.fz := by
+  have hne : Format.binary32 ≠ Format.binary16 := by decide
+  cases h : env.fz <;> simp [EnvOps.flushes, fcvtPolicy, ← a64P_eq, a64P, hne, h]
+theorem fcvtFlushes64 (env : Env) : EnvOps.flushes (fcvtPolicy env) Format.binary64 = env.fz := by
+  have hne : Format.binary64 ≠ Format.binary16 := by decide
+  cases h : env.fz <;> simp [EnvOps.flushes, fcvtPolicy, ← a64P_eq, a64P, hne, h]
+
 /-- A negated result (`fnmul`). -/
 theorem ofBits_fneg16 (x : Bits Format.binary16) : F16.ofBits (Spec.fneg Format.binary16 x) = (F16.ofBits x).neg := rfl
 theorem ofBits_fneg32 (x : Bits Format.binary32) : F32.ofBits (Spec.fneg Format.binary32 x) = (F32.ofBits x).neg := rfl

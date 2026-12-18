@@ -117,7 +117,16 @@ def mapfin(d):
             "BF16": "Fast.map_finishbf"}[d] + ", Outcome.map_finish"
 
 def fl(f):
-    return f"(EnvOps.flushes (aarch64Policy env) {fmt(f)})"
+    """Output flushing of results of format `f`, as an `FPCR` bit."""
+    return "env.fz16" if f == "F16" else "env.fz"
+
+FLUSHES = {"F16": "Fast.flushes16", "F32": "Fast.flushes32", "F64": "Fast.flushes64", "BF16": "Fast.flushesbf"}
+FCVTFL = {"F16": ("false", "Fast.fcvtFlushes16"), "F32": ("env.fz", "Fast.fcvtFlushes32"),
+          "F64": ("env.fz", "Fast.fcvtFlushes64")}
+
+def fin(g, flushed, k):
+    """The `…Env` outcome of the kernel call `k`, its value built by `g`."""
+    return f"Fast.finishU {g} impl env {flushed} ({k})"
 
 def fmt(f):
     return f"Format.{FMT[f]}"
@@ -146,19 +155,19 @@ def twin(f, name, sig, body):
         if form == "With":
             return (f"{OUT[f]} (Fast.{k} {T} Env.default rm {ws})",
                     hook_base + [f"← Fast.{k}_spec {T} Env.default {good} rm {tb(args)}", TOU[f], LIFTOUT[f]])
-        return (f"(finish impl env {fl(f)} (Fast.{k} {T} env env.mode {ws})).map {VAL[f]}",
-                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", mapfin(f),
+        return (fin(VAL[f], fl(f), f"Fast.{k} {T} env env.mode {ws}"),
+                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", "Fast.finishU_eq", FLUSHES[f], mapfin(f),
                              f"← Fast.{k}_spec {T} env {good} env.mode {tb(args)}", "Fast.outB", OFU[f], TOU[f]])
     if base == "nmul":  # Env
-        return (f"(finish impl env {fl(f)}\n    (Fast.fmulU {T} env env.mode {w('a')} {w('b')})).map\n"
-                f"    fun u => ({VAL[f]} u).neg",
-                hook_base + ["EnvOps.fnmul", "Spec.fnmul", "Spec.fmul", mapfin(f),
+        return (f"Fast.finishU (fun u => ({VAL[f]} u).neg) impl env {fl(f)}\n"
+                f"    (Fast.fmulU {T} env env.mode {w('a')} {w('b')})",
+                hook_base + ["EnvOps.fnmul", "Spec.fnmul", "Spec.fmul", "Fast.finishU_eq", FLUSHES[f], mapfin(f),
                              f"← Fast.fmulU_spec {T} env {good} env.mode {tb(['a', 'b'])}", "Fast.outB", FNEG[f], OFU[f], TOU[f]])
     if base in FMA3:  # Env
         n, m, a, ins = FMA3[base]
         ws = " ".join(w(x) for x in [n, m, a])
-        return (f"(finish impl env {fl(f)} (Fast.fmaddU {T} env env.mode {ws})).map {VAL[f]}",
-                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", "Spec.fmadd", mapfin(f),
+        return (fin(VAL[f], fl(f), f"Fast.fmaddU {T} env env.mode {ws}"),
+                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", "Spec.fmadd", "Fast.finishU_eq", FLUSHES[f], mapfin(f),
                              f"← Fast.fmaddU_spec {T} env {good} env.mode {tb([n, m, a])}", "Fast.outB", OFU[f], TOU[f], TOUNEG[f]])
     if base in MINMAX:
         k, mx, ins = MINMAX[base]
@@ -166,23 +175,23 @@ def twin(f, name, sig, body):
         if form == "With":
             return (f"{OUT[f]} (Fast.{k} {T} Env.default {mx} {w('a')} {w('b')})",
                     hook_base + [f"Spec.{ins}", f"← Fast.{k}_spec {T} Env.default {good} {mx} {tb(['a', 'b'])}", TOU[f], LIFTOUT[f]])
-        return (f"(finish impl env {fl(f)} (Fast.{k} {T} env {mx} {w('a')} {w('b')})).map {VAL[f]}",
-                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", mapfin(f),
+        return (fin(VAL[f], fl(f), f"Fast.{k} {T} env {mx} {w('a')} {w('b')}"),
+                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", "Fast.finishU_eq", FLUSHES[f], mapfin(f),
                              f"← Fast.{k}_spec {T} env {good} {mx} {tb(['a', 'b'])}", "Fast.outB", OFU[f], TOU[f]])
     if base in CMP:
         s, ins = CMP[base]
         if form == "With":
             return (f"Fast.fpCompareU {T} Env.default {s} {w('a')} {w('b')}",
                     hook_base + [f"Spec.{ins}", f"← Fast.fpCompareU_spec {T} Env.default {good} {s} {tb(['a', 'b'])}", TOU[f]])
-        return (f"finish impl env false (Fast.fpCompareU {T} env {s} {w('a')} {w('b')})",
-                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", f"← Fast.fpCompareU_spec {T} env {good} {s} {tb(['a', 'b'])}", TOU[f]])
+        return (fin("id", "false", f"Fast.fpCompareU {T} env {s} {w('a')} {w('b')}"),
+                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", "Fast.finishU_id", f"← Fast.fpCompareU_spec {T} env {good} {s} {tb(['a', 'b'])}", TOU[f]])
     if base in PRED:
         k = PRED[base]
         if form == "With":
             return (f"Fast.{k} {T} Env.default {w('a')} {w('b')}",
                     hook_base + [f"← Fast.{k}_spec {T} Env.default {good} {tb(['a', 'b'])}", TOU[f]])
-        return (f"finish impl env false (Fast.{k} {T} env {w('a')} {w('b')})",
-                hook_base + [f"← Fast.{k}_spec {T} env {good} {tb(['a', 'b'])}", TOU[f]])
+        return (fin("id", "false", f"Fast.{k} {T} env {w('a')} {w('b')}"),
+                hook_base + ["Fast.finishU_id", f"← Fast.{k}_spec {T} env {good} {tb(['a', 'b'])}", TOU[f]])
     m = re.match(r"^to(F16|F32|F64)$", base)
     if m:
         d = m.group(1)
@@ -193,17 +202,15 @@ def twin(f, name, sig, body):
             extra = [] if rounds else ["Spec.fcvt", "Env.mode_default"]
             return (f"{OUT[d]} (Fast.fcvtU Env.default {rm} {T} {dfmt} {w('a')})",
                     hook_base + extra + [f"← Fast.fcvtU_spec Env.default {good} {GOOD[d]} {rm} {tb(['a'])}", TOU[f], LIFTOUT[d]])
-        return (f"(finish impl env (EnvOps.flushes (fcvtPolicy env) {dfmt})\n"
-                f"    (Fast.fcvtU env env.mode {T} {dfmt} {w('a')})).map {VAL[d]}",
-                hook_base + ["EnvOps.fcvt", "Spec.fcvt", mapfin(d),
+        return (fin(VAL[d], FCVTFL[d][0], f"Fast.fcvtU env env.mode {T} {dfmt} {w('a')}"),
+                hook_base + ["EnvOps.fcvt", "Spec.fcvt", "Fast.finishU_eq", FCVTFL[d][1], mapfin(d),
                              f"← Fast.fcvtU_spec env {good} {GOOD[d]} env.mode {tb(['a'])}", "Fast.outB", OFU[d], TOU[f]])
     if base == "toBF16":
         if form == "With":
             return (f"{OUT['BF16']} (Fast.bfcvtU Env.default rm {w('a')})",
                     hook_base + [f"← Fast.bfcvtU_spec Env.default rm {tb(['a'])}", TOU[f], LIFTOUT["BF16"]])
-        return (f"(finish impl env (EnvOps.flushes (aarch64Policy env) Format.bfloat16)\n"
-                f"    (Fast.bfcvtU env env.mode {w('a')})).map {VAL['BF16']}",
-                hook_base + ["EnvOps.bfcvt", "Spec.bfcvt", mapfin("BF16"), f"← Fast.bfcvtU_spec env env.mode {tb(['a'])}",
+        return (fin(VAL["BF16"], fl("BF16"), f"Fast.bfcvtU env env.mode {w('a')}"),
+                hook_base + ["EnvOps.bfcvt", "Spec.bfcvt", "Fast.finishU_eq", FLUSHES["BF16"], mapfin("BF16"), f"← Fast.bfcvtU_spec env env.mode {tb(['a'])}",
                              "Fast.outB", OFU["BF16"], TOU[f]])
     m = re.match(r"^of(U?)Int(32|64|128)$", base)
     if m:
@@ -215,8 +222,8 @@ def twin(f, name, sig, body):
             return (f"{OUT[f]} (Fast.ofIntU {T} Env.default rm {n})",
                     hook_base + [f"← Fast.ofIntU_spec {T} Env.default {good} rm {n}", LIFTOUT[f]])
         ins = "ucvtf" if unsigned else "scvtf"
-        return (f"(finish impl env false (Fast.ofIntU {T} env env.mode {n})).map {VAL[f]}",
-                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", mapfin(f)] + intin +
+        return (fin(VAL[f], "false", f"Fast.ofIntU {T} env env.mode {n}"),
+                hook_base + [f"EnvOps.{ins}", f"Spec.{ins}", "Fast.finishU_eq", mapfin(f)] + intin +
                 [f"← Fast.ofIntU_spec {T} env {good} env.mode {n}", "Fast.outB", OFU[f]])
     m = CVT.match(base)
     if m:
@@ -229,15 +236,16 @@ def twin(f, name, sig, body):
         rm, signed, wd, ty = mm.groups()
         conv, eq = INT[ty]
         k = f"Fast.toFixedU {T} {'Env.default' if form == 'With' else 'env'} {rm} {signed} {wd} {w('a')}"
-        hook = hook_base + ([] if form == "With" else ["EnvOps.toFixed", "Outcome.map_finish"]) + \
+        hook = hook_base + ([] if form == "With" else
+                            ["EnvOps.toFixed", "Fast.finishU_id" if conv is None else "Fast.finishU_eq",
+                             "Outcome.map_finish"]) + \
             [f"← {TOU[f]}", f"Fast.toFixedU_spec {T} {'Env.default' if form == 'With' else 'env'} {good} {rm} {signed} {wd} a.toBits", eq]
         if form == "With":
             if conv is None:
                 return (k, hook)
             c = f"{conv} r.1" if conv.startswith("Fast.") else f"r.1.{conv.split('.')[-1]}"
             return (f"let r := {k}\n  ({c}, r.2)", hook)
-        return (f"finish impl env false ({k})" if conv is None else f"(finish impl env false ({k})).map {conv}",
-                hook)
+        return (fin("id" if conv is None else conv, "false", k), hook)
     raise SystemExit(f"gen-a64-fast-api: no fast twin for {f}.{name}")
 
 # ---------------------------------------------------------------- output
