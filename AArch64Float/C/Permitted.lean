@@ -518,39 +518,52 @@ namespace Double
 
 /-- `BinOp.Permitted` on `double`. -/
 abbrev BinPermitted (op : BinOp) (a b r : T) : Prop :=
-  BinOp.Permitted (f := Format.binary64) op a b r
+  BinOp.Permitted (f := Format.binary64) op a.toBits b.toBits r.toBits
 /-- `UnOp.Permitted` on `double`. -/
-abbrev UnPermitted (op : UnOp) (a r : T) : Prop := UnOp.Permitted (f := Format.binary64) op a r
+abbrev UnPermitted (op : UnOp) (a r : T) : Prop :=
+  UnOp.Permitted (f := Format.binary64) op a.toBits r.toBits
 /-- `C.FmaPermitted` on `double`. -/
-abbrev FmaPermitted (x y z r : T) : Prop := IEEEFloat.C.FmaPermitted (f := Format.binary64) x y z r
+abbrev FmaPermitted (x y z r : T) : Prop :=
+  IEEEFloat.C.FmaPermitted (f := Format.binary64) x.toBits y.toBits z.toBits r.toBits
 /-- The results C permits for `(float)a`. -/
 abbrev ToFloatPermitted (a : T) (r : Single.T) : Prop :=
-  ConvertPermitted Format.binary64 Format.binary32 a r
+  ConvertPermitted Format.binary64 Format.binary32 a.toBits r.toBits
 
--- `T` is `BitVec n`, not syntactically `Bits f`, so the generic instances
--- are not found by unification at instance transparency; these apply them.
+-- `toBits` is a `BitVec n`, not syntactically a `Bits f`, so the generic
+-- instances are not found by unification at instance transparency; these
+-- apply them.
 instance (op : BinOp) (a b r : T) : Decidable (BinPermitted op a b r) :=
-  BinOp.decPermitted (f := Format.binary64) op a b r
+  BinOp.decPermitted (f := Format.binary64) op a.toBits b.toBits r.toBits
 instance (op : UnOp) (a r : T) : Decidable (UnPermitted op a r) :=
-  UnOp.decPermitted (f := Format.binary64) op a r
+  UnOp.decPermitted (f := Format.binary64) op a.toBits r.toBits
 instance (x y z r : T) : Decidable (FmaPermitted x y z r) :=
-  IEEEFloat.C.decFmaPermitted (f := Format.binary64) x y z r
-instance (a : T) (r : BitVec 32) : Decidable (ToFloatPermitted a r) :=
-  IEEEFloat.C.decConvertPermitted Format.binary64 Format.binary32 a r
+  IEEEFloat.C.decFmaPermitted (f := Format.binary64) x.toBits y.toBits z.toBits r.toBits
+instance (a : T) (r : Single.T) : Decidable (ToFloatPermitted a r) :=
+  IEEEFloat.C.decConvertPermitted Format.binary64 Format.binary32 a.toBits r.toBits
 
 /-- The C `double` view is the evaluation at FPCR = 0. -/
-theorem eval_add (a b : T) : binEval Env.default Format.binary64 .add a b = add a b := rfl
-theorem eval_sub (a b : T) : binEval Env.default Format.binary64 .sub a b = sub a b := rfl
-theorem eval_mul (a b : T) : binEval Env.default Format.binary64 .mul a b = mul a b := rfl
-theorem eval_div (a b : T) : binEval Env.default Format.binary64 .div a b = div a b := rfl
-theorem eval_fmin (a b : T) : binEval Env.default Format.binary64 .fmin a b = fmin a b := rfl
-theorem eval_fmax (a b : T) : binEval Env.default Format.binary64 .fmax a b = fmax a b := rfl
-theorem eval_sqrt (a : T) : unEval Env.default Format.binary64 .sqrt a = sqrt a := rfl
-theorem eval_neg (a : T) : unEval Env.default Format.binary64 .neg a = neg a := rfl
-theorem eval_fabs (a : T) : unEval Env.default Format.binary64 .fabs a = fabs a := rfl
-theorem eval_fma (x y z : T) : fmaEval Env.default Format.binary64 x y z = fma x y z := rfl
+theorem eval_add (a b : T) :
+    binEval Env.default Format.binary64 .add a.toBits b.toBits = (add a b).toBits := rfl
+theorem eval_sub (a b : T) :
+    binEval Env.default Format.binary64 .sub a.toBits b.toBits = (sub a b).toBits := rfl
+theorem eval_mul (a b : T) :
+    binEval Env.default Format.binary64 .mul a.toBits b.toBits = (mul a b).toBits := rfl
+theorem eval_div (a b : T) :
+    binEval Env.default Format.binary64 .div a.toBits b.toBits = (div a b).toBits := rfl
+theorem eval_fmin (a b : T) :
+    binEval Env.default Format.binary64 .fmin a.toBits b.toBits = (fmin a b).toBits := rfl
+theorem eval_fmax (a b : T) :
+    binEval Env.default Format.binary64 .fmax a.toBits b.toBits = (fmax a b).toBits := rfl
+theorem eval_sqrt (a : T) :
+    unEval Env.default Format.binary64 .sqrt a.toBits = (sqrt a).toBits := rfl
+theorem eval_neg (a : T) :
+    unEval Env.default Format.binary64 .neg a.toBits = (neg a).toBits := rfl
+theorem eval_fabs (a : T) :
+    unEval Env.default Format.binary64 .fabs a.toBits = (fabs a).toBits := rfl
+theorem eval_fma (x y z : T) :
+    fmaEval Env.default Format.binary64 x.toBits y.toBits z.toBits = (fma x y z).toBits := rfl
 theorem eval_toFloat (a : T) :
-    convertEval Env.default Format.binary64 Format.binary32 a = toFloat a := rfl
+    convertEval Env.default Format.binary64 Format.binary32 a.toBits = (toFloat a).toBits := rfl
 
 /-- The C `double` operations of the A64 view (`fadd`, `fsub`, `fmul`,
 `fdiv`, `fminnm`, `fmaxnm`, `fsqrt`, `fmadd`, `fneg`, `fabs`, `fcvt` at
@@ -565,24 +578,30 @@ theorem a64_permitted (a b c : T) :
   have hf := Format.binary64_wf
   have h := noFlush_binary64 (env := Env.default) rfl
   have p := binEval_permitted hf Env.default rfl h
-  ⟨p .add a b, p .sub a b, p .mul a b, p .div a b, p .fmin a b, p .fmax a b,
-   unEval_permitted hf Env.default rfl h .sqrt a, fmaEval_permitted hf Env.default rfl h a b c,
-   fneg_permitted (f := Format.binary64) Env.default a,
-   fabs_permitted (f := Format.binary64) Env.default a,
+  ⟨p .add a.toBits b.toBits, p .sub a.toBits b.toBits, p .mul a.toBits b.toBits,
+   p .div a.toBits b.toBits, p .fmin a.toBits b.toBits, p .fmax a.toBits b.toBits,
+   unEval_permitted hf Env.default rfl h .sqrt a.toBits,
+   fmaEval_permitted hf Env.default rfl h a.toBits b.toBits c.toBits,
+   fneg_permitted (f := Format.binary64) Env.default a.toBits,
+   fabs_permitted (f := Format.binary64) Env.default a.toBits,
    convertEval_permitted Format.binary64_wf Format.binary32_wf (by decide) Env.default rfl rfl rfl
-     a⟩
+     a.toBits⟩
 
 /-- `copysign` and the Annex F conversions to integers (`fcvtzs`/`fcvtzu`,
 saturating, invalid when out of range) are permitted. -/
 theorem annexF_permitted (a b : T) :
-    CopysignPermitted (f := Format.binary64) a b (copysign a b) ∧
-    ToIntPermitted (f := Format.binary64) true 32 a (toInt32AnnexF a).1 (toInt32AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary64) true 64 a (toInt64AnnexF a).1 (toInt64AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary64) false 32 a (toUInt32AnnexF a).1 (toUInt32AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary64) false 64 a (toUInt64AnnexF a).1 (toUInt64AnnexF a).2 :=
-  ⟨IEEEFloat.C.copysign_permitted (f := Format.binary64) a b,
-   fcvtzs_permitted (f := Format.binary64) Env.default rfl rfl 32 a, fcvtzs_permitted (f := Format.binary64) Env.default rfl rfl 64 a,
-   fcvtzu_permitted (f := Format.binary64) Env.default rfl rfl 32 a, fcvtzu_permitted (f := Format.binary64) Env.default rfl rfl 64 a⟩
+    CopysignPermitted (f := Format.binary64) a.toBits b.toBits (copysign a b).toBits ∧
+    ToIntPermitted (f := Format.binary64)
+      true 32 a.toBits (toInt32AnnexF a).1.toBitVec (toInt32AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary64)
+      true 64 a.toBits (toInt64AnnexF a).1.toBitVec (toInt64AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary64)
+      false 32 a.toBits (toUInt32AnnexF a).1.toBitVec (toUInt32AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary64)
+      false 64 a.toBits (toUInt64AnnexF a).1.toBitVec (toUInt64AnnexF a).2 :=
+  ⟨IEEEFloat.C.copysign_permitted (f := Format.binary64) a.toBits b.toBits,
+   fcvtzs_permitted (f := Format.binary64) Env.default rfl rfl 32 a.toBits, fcvtzs_permitted (f := Format.binary64) Env.default rfl rfl 64 a.toBits,
+   fcvtzu_permitted (f := Format.binary64) Env.default rfl rfl 32 a.toBits, fcvtzu_permitted (f := Format.binary64) Env.default rfl rfl 64 a.toBits⟩
 
 end Double
 
@@ -592,36 +611,48 @@ namespace Single
 
 /-- `BinOp.Permitted` on `float`. -/
 abbrev BinPermitted (op : BinOp) (a b r : T) : Prop :=
-  BinOp.Permitted (f := Format.binary32) op a b r
+  BinOp.Permitted (f := Format.binary32) op a.toBits b.toBits r.toBits
 /-- `UnOp.Permitted` on `float`. -/
-abbrev UnPermitted (op : UnOp) (a r : T) : Prop := UnOp.Permitted (f := Format.binary32) op a r
+abbrev UnPermitted (op : UnOp) (a r : T) : Prop :=
+  UnOp.Permitted (f := Format.binary32) op a.toBits r.toBits
 /-- `C.FmaPermitted` on `float`. -/
-abbrev FmaPermitted (x y z r : T) : Prop := IEEEFloat.C.FmaPermitted (f := Format.binary32) x y z r
+abbrev FmaPermitted (x y z r : T) : Prop :=
+  IEEEFloat.C.FmaPermitted (f := Format.binary32) x.toBits y.toBits z.toBits r.toBits
 /-- The results C permits for `(double)a`. -/
 abbrev ToDoublePermitted (a : T) (r : Double.T) : Prop :=
-  ConvertPermitted Format.binary32 Format.binary64 a r
+  ConvertPermitted Format.binary32 Format.binary64 a.toBits r.toBits
 
 instance (op : BinOp) (a b r : T) : Decidable (BinPermitted op a b r) :=
-  BinOp.decPermitted (f := Format.binary32) op a b r
+  BinOp.decPermitted (f := Format.binary32) op a.toBits b.toBits r.toBits
 instance (op : UnOp) (a r : T) : Decidable (UnPermitted op a r) :=
-  UnOp.decPermitted (f := Format.binary32) op a r
+  UnOp.decPermitted (f := Format.binary32) op a.toBits r.toBits
 instance (x y z r : T) : Decidable (FmaPermitted x y z r) :=
-  IEEEFloat.C.decFmaPermitted (f := Format.binary32) x y z r
-instance (a : T) (r : BitVec 64) : Decidable (ToDoublePermitted a r) :=
-  IEEEFloat.C.decConvertPermitted Format.binary32 Format.binary64 a r
+  IEEEFloat.C.decFmaPermitted (f := Format.binary32) x.toBits y.toBits z.toBits r.toBits
+instance (a : T) (r : Double.T) : Decidable (ToDoublePermitted a r) :=
+  IEEEFloat.C.decConvertPermitted Format.binary32 Format.binary64 a.toBits r.toBits
 
-theorem eval_add (a b : T) : binEval Env.default Format.binary32 .add a b = add a b := rfl
-theorem eval_sub (a b : T) : binEval Env.default Format.binary32 .sub a b = sub a b := rfl
-theorem eval_mul (a b : T) : binEval Env.default Format.binary32 .mul a b = mul a b := rfl
-theorem eval_div (a b : T) : binEval Env.default Format.binary32 .div a b = div a b := rfl
-theorem eval_fmin (a b : T) : binEval Env.default Format.binary32 .fmin a b = fmin a b := rfl
-theorem eval_fmax (a b : T) : binEval Env.default Format.binary32 .fmax a b = fmax a b := rfl
-theorem eval_sqrt (a : T) : unEval Env.default Format.binary32 .sqrt a = sqrt a := rfl
-theorem eval_neg (a : T) : unEval Env.default Format.binary32 .neg a = neg a := rfl
-theorem eval_fabs (a : T) : unEval Env.default Format.binary32 .fabs a = fabs a := rfl
-theorem eval_fma (x y z : T) : fmaEval Env.default Format.binary32 x y z = fma x y z := rfl
+theorem eval_add (a b : T) :
+    binEval Env.default Format.binary32 .add a.toBits b.toBits = (add a b).toBits := rfl
+theorem eval_sub (a b : T) :
+    binEval Env.default Format.binary32 .sub a.toBits b.toBits = (sub a b).toBits := rfl
+theorem eval_mul (a b : T) :
+    binEval Env.default Format.binary32 .mul a.toBits b.toBits = (mul a b).toBits := rfl
+theorem eval_div (a b : T) :
+    binEval Env.default Format.binary32 .div a.toBits b.toBits = (div a b).toBits := rfl
+theorem eval_fmin (a b : T) :
+    binEval Env.default Format.binary32 .fmin a.toBits b.toBits = (fmin a b).toBits := rfl
+theorem eval_fmax (a b : T) :
+    binEval Env.default Format.binary32 .fmax a.toBits b.toBits = (fmax a b).toBits := rfl
+theorem eval_sqrt (a : T) :
+    unEval Env.default Format.binary32 .sqrt a.toBits = (sqrt a).toBits := rfl
+theorem eval_neg (a : T) :
+    unEval Env.default Format.binary32 .neg a.toBits = (neg a).toBits := rfl
+theorem eval_fabs (a : T) :
+    unEval Env.default Format.binary32 .fabs a.toBits = (fabs a).toBits := rfl
+theorem eval_fma (x y z : T) :
+    fmaEval Env.default Format.binary32 x.toBits y.toBits z.toBits = (fma x y z).toBits := rfl
 theorem eval_toDouble (a : T) :
-    convertEval Env.default Format.binary32 Format.binary64 a = toDouble a := rfl
+    convertEval Env.default Format.binary32 Format.binary64 a.toBits = (toDouble a).toBits := rfl
 
 /-- The C `float` operations of the A64 view give permitted results. -/
 theorem a64_permitted (a b c : T) :
@@ -634,23 +665,29 @@ theorem a64_permitted (a b c : T) :
   have hf := Format.binary32_wf
   have h := noFlush_binary32 (env := Env.default) rfl
   have p := binEval_permitted hf Env.default rfl h
-  ⟨p .add a b, p .sub a b, p .mul a b, p .div a b, p .fmin a b, p .fmax a b,
-   unEval_permitted hf Env.default rfl h .sqrt a, fmaEval_permitted hf Env.default rfl h a b c,
-   fneg_permitted (f := Format.binary32) Env.default a,
-   fabs_permitted (f := Format.binary32) Env.default a,
+  ⟨p .add a.toBits b.toBits, p .sub a.toBits b.toBits, p .mul a.toBits b.toBits,
+   p .div a.toBits b.toBits, p .fmin a.toBits b.toBits, p .fmax a.toBits b.toBits,
+   unEval_permitted hf Env.default rfl h .sqrt a.toBits,
+   fmaEval_permitted hf Env.default rfl h a.toBits b.toBits c.toBits,
+   fneg_permitted (f := Format.binary32) Env.default a.toBits,
+   fabs_permitted (f := Format.binary32) Env.default a.toBits,
    convertEval_permitted Format.binary32_wf Format.binary64_wf (by decide) Env.default rfl rfl rfl
-     a⟩
+     a.toBits⟩
 
 /-- `copysign` and the Annex F conversions to integers are permitted. -/
 theorem annexF_permitted (a b : T) :
-    CopysignPermitted (f := Format.binary32) a b (copysign a b) ∧
-    ToIntPermitted (f := Format.binary32) true 32 a (toInt32AnnexF a).1 (toInt32AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary32) true 64 a (toInt64AnnexF a).1 (toInt64AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary32) false 32 a (toUInt32AnnexF a).1 (toUInt32AnnexF a).2 ∧
-    ToIntPermitted (f := Format.binary32) false 64 a (toUInt64AnnexF a).1 (toUInt64AnnexF a).2 :=
-  ⟨IEEEFloat.C.copysign_permitted (f := Format.binary32) a b,
-   fcvtzs_permitted (f := Format.binary32) Env.default rfl rfl 32 a, fcvtzs_permitted (f := Format.binary32) Env.default rfl rfl 64 a,
-   fcvtzu_permitted (f := Format.binary32) Env.default rfl rfl 32 a, fcvtzu_permitted (f := Format.binary32) Env.default rfl rfl 64 a⟩
+    CopysignPermitted (f := Format.binary32) a.toBits b.toBits (copysign a b).toBits ∧
+    ToIntPermitted (f := Format.binary32)
+      true 32 a.toBits (toInt32AnnexF a).1.toBitVec (toInt32AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary32)
+      true 64 a.toBits (toInt64AnnexF a).1.toBitVec (toInt64AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary32)
+      false 32 a.toBits (toUInt32AnnexF a).1.toBitVec (toUInt32AnnexF a).2 ∧
+    ToIntPermitted (f := Format.binary32)
+      false 64 a.toBits (toUInt64AnnexF a).1.toBitVec (toUInt64AnnexF a).2 :=
+  ⟨IEEEFloat.C.copysign_permitted (f := Format.binary32) a.toBits b.toBits,
+   fcvtzs_permitted (f := Format.binary32) Env.default rfl rfl 32 a.toBits, fcvtzs_permitted (f := Format.binary32) Env.default rfl rfl 64 a.toBits,
+   fcvtzu_permitted (f := Format.binary32) Env.default rfl rfl 32 a.toBits, fcvtzu_permitted (f := Format.binary32) Env.default rfl rfl 64 a.toBits⟩
 
 end Single
 

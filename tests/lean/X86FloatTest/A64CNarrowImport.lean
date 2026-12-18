@@ -23,7 +23,8 @@ open AArch64Float
 namespace X86FloatTest.A64CNarrowImport
 
 example (a b : C.Double.T) : C.Double.fmin a b = F64.minnm a b := rfl
-example : C.Double.fmin 0x3FF0000000000000#64 0x7FF8000000000000#64 = 0x3FF0000000000000#64 := by
+example : C.Double.fmin (.ofBits 0x3FF0000000000000#64) (.ofBits 0x7FF8000000000000#64) =
+    .ofBits 0x3FF0000000000000#64 := by
   decide +kernel
 example (a b c : C.Single.T) : C.Single.FmaPermitted a b c (C.Single.fma a b c) :=
   (C.Single.a64_permitted a b c).2.2.2.2.2.2.2.1
@@ -32,7 +33,8 @@ example {f : IEEEFloat.Format} (hf : f.WF) (env : Env) (h : env.fz = false) (h16
     (Spec.fminnm f env a b).1 = IEEEFloat.C.fmin a b :=
   Consumer.fminnm_eq_fmin hf env h h16 hdn ha hb
 example {a : C.Double.T} (h : C.Double.toInt64? a = none) :
-    C.Double.toInt64AnnexF a = saturate (f := IEEEFloat.Format.binary64) true 64 a :=
+    C.Double.toInt64AnnexF a = (Int64.ofBitVec (saturate (f := IEEEFloat.Format.binary64) true 64 a.toBits).1,
+      (saturate (f := IEEEFloat.Format.binary64) true 64 a.toBits).2) :=
   Consumer.Double.toInt64AnnexF_of_none h
 
 end X86FloatTest.A64CNarrowImport

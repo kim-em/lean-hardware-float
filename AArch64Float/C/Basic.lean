@@ -118,7 +118,7 @@ end Generic
 
 namespace Double
 
-abbrev T := BitVec 64
+abbrev T := F64
 
 /-- `a + b` (`fadd d0, a, b`) in the default environment. -/
 def add (a b : T) : T := F64.add a b
@@ -133,20 +133,20 @@ def sqrt (a : T) : T := F64.sqrt a
 /-- `fma(x, y, z)` = `x · y + z` with one rounding: `fmadd d0, x, y, z`. -/
 def fma (x y z : T) : T := F64.madd x y z
 /-- `-a` (`fneg`). -/
-def neg (a : T) : T := F64.neg a
+def neg (a : T) : T := a.neg
 /-- `fabs(a)` (`fabs`). -/
-def fabs (a : T) : T := F64.abs a
+def fabs (a : T) : T := a.abs
 /-- `fmin(a, b)`: `fminnm`. -/
 def fmin (a b : T) : T := F64.minnm a b
 /-- `fmax(a, b)`: `fmaxnm`. -/
 def fmax (a b : T) : T := F64.maxnm a b
-def copysign (x y : T) : T := IEEEFloat.C.copysign (f := Format.binary64) x y
-def signbit (a : T) : Bool := C.signbit (f := Format.binary64) a
-def isnan (a : T) : Bool := C.isnan (f := Format.binary64) a
-def isinf (a : T) : Bool := C.isinf (f := Format.binary64) a
-def isfinite (a : T) : Bool := C.isfinite (f := Format.binary64) a
-def isnormal (a : T) : Bool := C.isnormal (f := Format.binary64) a
-def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary64) a
+def copysign (x y : T) : T := F64.ofBits (IEEEFloat.C.copysign (f := Format.binary64) x.toBits y.toBits)
+def signbit (a : T) : Bool := C.signbit (f := Format.binary64) a.toBits
+def isnan (a : T) : Bool := C.isnan (f := Format.binary64) a.toBits
+def isinf (a : T) : Bool := C.isinf (f := Format.binary64) a.toBits
+def isfinite (a : T) : Bool := C.isfinite (f := Format.binary64) a.toBits
+def isnormal (a : T) : Bool := C.isnormal (f := Format.binary64) a.toBits
+def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary64) a.toBits
 
 /-- `==`, `!=` (`fcmp`), `<`, `<=`, `>`, `>=` (`fcmpe`); `!=` is true for NaNs. -/
 def eq (a b : T) : Bool := F64.eq a b
@@ -157,13 +157,13 @@ def gt (a b : T) : Bool := F64.lt b a
 def ge (a b : T) : Bool := F64.le b a
 
 /-- `(float) d` (`fcvt s0, d1`). -/
-def toFloat (a : T) : BitVec 32 := F64.toF32 a
+def toFloat (a : T) : F32 := F64.toF32 a
 
 /-- Integer to `double`: `scvtf d0, w1` / `x1`, `ucvtf d0, w1` / `x1`. -/
-def ofInt32 (n : BitVec 32) : T := F64.ofInt32 n
-def ofInt64 (n : BitVec 64) : T := F64.ofInt64 n
-def ofUInt32 (n : BitVec 32) : T := F64.ofUInt32 n
-def ofUInt64 (n : BitVec 64) : T := F64.ofUInt64 n
+def ofInt32 (n : Int32) : T := F64.ofInt32 n
+def ofInt64 (n : Int64) : T := F64.ofInt64 n
+def ofUInt32 (n : UInt32) : T := F64.ofUInt32 n
+def ofUInt64 (n : UInt64) : T := F64.ofUInt64 n
 /-- `(double) n` for `__int128` and `unsigned __int128`, rounded to nearest
 even (`F64.ofInt128`, `F64.ofUInt128`; no A64 instruction converts a 128-bit
 integer).  Both are finite for every operand (`Double.ofInt128_finite`,
@@ -174,24 +174,24 @@ def ofInt128 (n : BitVec 128) : T := F64.ofInt128 n
 /-- Ordinary C (6.3.1.4): `(int32_t) d` truncates; `none` (undefined
 behaviour) for NaN, infinity or an out-of-range value. -/
 def toInt32? (a : T) : Option Int32 :=
-  (IEEEFloat.Spec.toInt? Format.binary64 (-(2 ^ 31)) (2 ^ 31 - 1) a).map Int32.ofInt
+  (IEEEFloat.Spec.toInt? Format.binary64 (-(2 ^ 31)) (2 ^ 31 - 1) a.toBits).map Int32.ofInt
 def toInt64? (a : T) : Option Int64 :=
-  (IEEEFloat.Spec.toInt? Format.binary64 (-(2 ^ 63)) (2 ^ 63 - 1) a).map Int64.ofInt
+  (IEEEFloat.Spec.toInt? Format.binary64 (-(2 ^ 63)) (2 ^ 63 - 1) a.toBits).map Int64.ofInt
 def toUInt32? (a : T) : Option UInt32 :=
-  (IEEEFloat.Spec.toInt? Format.binary64 0 (2 ^ 32 - 1) a).map (fun t => UInt32.ofNat t.toNat)
+  (IEEEFloat.Spec.toInt? Format.binary64 0 (2 ^ 32 - 1) a.toBits).map (fun t => UInt32.ofNat t.toNat)
 def toUInt64? (a : T) : Option UInt64 :=
-  (IEEEFloat.Spec.toInt? Format.binary64 0 (2 ^ 64 - 1) a).map (fun t => UInt64.ofNat t.toNat)
+  (IEEEFloat.Spec.toInt? Format.binary64 0 (2 ^ 64 - 1) a.toBits).map (fun t => UInt64.ofNat t.toNat)
 
 /-- Annex F (F.4) `(int32_t) d`: `fcvtzs w0, d1`, value and flags.  Out of
 range raises invalid; the unspecified value saturates (NaN: 0). -/
-def toInt32AnnexF (a : T) : BitVec 32 × Flags := F64.cvtzs32With Env.default a
+def toInt32AnnexF (a : T) : Int32 × Flags := F64.cvtzs32With a
 /-- Annex F `(int64_t) d`: `fcvtzs x0, d1`. -/
-def toInt64AnnexF (a : T) : BitVec 64 × Flags := F64.cvtzs64With Env.default a
+def toInt64AnnexF (a : T) : Int64 × Flags := F64.cvtzs64With a
 /-- Annex F `(uint32_t) d`: `fcvtzu w0, d1` (a negative value whose integral
 part is not 0 gives 0 with invalid). -/
-def toUInt32AnnexF (a : T) : BitVec 32 × Flags := F64.cvtzu32With Env.default a
+def toUInt32AnnexF (a : T) : UInt32 × Flags := F64.cvtzu32With a
 /-- Annex F `(uint64_t) d`: `fcvtzu x0, d1`. -/
-def toUInt64AnnexF (a : T) : BitVec 64 × Flags := F64.cvtzu64With Env.default a
+def toUInt64AnnexF (a : T) : UInt64 × Flags := F64.cvtzu64With a
 
 end Double
 
@@ -199,7 +199,7 @@ end Double
 
 namespace Single
 
-abbrev T := BitVec 32
+abbrev T := F32
 
 def add (a b : T) : T := F32.add a b
 def sub (a b : T) : T := F32.sub a b
@@ -208,19 +208,19 @@ def div (a b : T) : T := F32.div a b
 def sqrt (a : T) : T := F32.sqrt a
 /-- `fmaf(x, y, z)`: `fmadd s0, x, y, z`. -/
 def fma (x y z : T) : T := F32.madd x y z
-def neg (a : T) : T := F32.neg a
-def fabs (a : T) : T := F32.abs a
+def neg (a : T) : T := a.neg
+def fabs (a : T) : T := a.abs
 /-- `fminf`: `fminnm`. -/
 def fmin (a b : T) : T := F32.minnm a b
 /-- `fmaxf`: `fmaxnm`. -/
 def fmax (a b : T) : T := F32.maxnm a b
-def copysign (x y : T) : T := IEEEFloat.C.copysign (f := Format.binary32) x y
-def signbit (a : T) : Bool := C.signbit (f := Format.binary32) a
-def isnan (a : T) : Bool := C.isnan (f := Format.binary32) a
-def isinf (a : T) : Bool := C.isinf (f := Format.binary32) a
-def isfinite (a : T) : Bool := C.isfinite (f := Format.binary32) a
-def isnormal (a : T) : Bool := C.isnormal (f := Format.binary32) a
-def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary32) a
+def copysign (x y : T) : T := F32.ofBits (IEEEFloat.C.copysign (f := Format.binary32) x.toBits y.toBits)
+def signbit (a : T) : Bool := C.signbit (f := Format.binary32) a.toBits
+def isnan (a : T) : Bool := C.isnan (f := Format.binary32) a.toBits
+def isinf (a : T) : Bool := C.isinf (f := Format.binary32) a.toBits
+def isfinite (a : T) : Bool := C.isfinite (f := Format.binary32) a.toBits
+def isnormal (a : T) : Bool := C.isnormal (f := Format.binary32) a.toBits
+def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary32) a.toBits
 
 def eq (a b : T) : Bool := F32.eq a b
 def ne (a b : T) : Bool := !F32.eq a b
@@ -230,12 +230,12 @@ def gt (a b : T) : Bool := F32.lt b a
 def ge (a b : T) : Bool := F32.le b a
 
 /-- `(double) f` (`fcvt d0, s1`): exact. -/
-def toDouble (a : T) : BitVec 64 := F32.toF64 a
+def toDouble (a : T) : F64 := F32.toF64 a
 
-def ofInt32 (n : BitVec 32) : T := F32.ofInt32 n
-def ofInt64 (n : BitVec 64) : T := F32.ofInt64 n
-def ofUInt32 (n : BitVec 32) : T := F32.ofUInt32 n
-def ofUInt64 (n : BitVec 64) : T := F32.ofUInt64 n
+def ofInt32 (n : Int32) : T := F32.ofInt32 n
+def ofInt64 (n : Int64) : T := F32.ofInt64 n
+def ofUInt32 (n : UInt32) : T := F32.ofUInt32 n
+def ofUInt64 (n : UInt64) : T := F32.ofUInt64 n
 /-- `(float) n` for `__int128`, rounded to nearest even (`F32.ofInt128`):
 always finite (`Single.ofInt128_finite`). -/
 def ofInt128 (n : BitVec 128) : T := F32.ofInt128 n
@@ -257,22 +257,22 @@ view's, which treats every operand as in range (C11 5.2.4.2.2p5, F.1). -/
 def ofUInt128RoundsFinite (n : BitVec 128) : Bool := IEEEFloat.C.Int128.toFloatRoundsFinite n
 
 def toInt32? (a : T) : Option Int32 :=
-  (IEEEFloat.Spec.toInt? Format.binary32 (-(2 ^ 31)) (2 ^ 31 - 1) a).map Int32.ofInt
+  (IEEEFloat.Spec.toInt? Format.binary32 (-(2 ^ 31)) (2 ^ 31 - 1) a.toBits).map Int32.ofInt
 def toInt64? (a : T) : Option Int64 :=
-  (IEEEFloat.Spec.toInt? Format.binary32 (-(2 ^ 63)) (2 ^ 63 - 1) a).map Int64.ofInt
+  (IEEEFloat.Spec.toInt? Format.binary32 (-(2 ^ 63)) (2 ^ 63 - 1) a.toBits).map Int64.ofInt
 def toUInt32? (a : T) : Option UInt32 :=
-  (IEEEFloat.Spec.toInt? Format.binary32 0 (2 ^ 32 - 1) a).map (fun t => UInt32.ofNat t.toNat)
+  (IEEEFloat.Spec.toInt? Format.binary32 0 (2 ^ 32 - 1) a.toBits).map (fun t => UInt32.ofNat t.toNat)
 def toUInt64? (a : T) : Option UInt64 :=
-  (IEEEFloat.Spec.toInt? Format.binary32 0 (2 ^ 64 - 1) a).map (fun t => UInt64.ofNat t.toNat)
+  (IEEEFloat.Spec.toInt? Format.binary32 0 (2 ^ 64 - 1) a.toBits).map (fun t => UInt64.ofNat t.toNat)
 
 /-- Annex F `(int32_t) f`: `fcvtzs w0, s1`. -/
-def toInt32AnnexF (a : T) : BitVec 32 × Flags := F32.cvtzs32With Env.default a
+def toInt32AnnexF (a : T) : Int32 × Flags := F32.cvtzs32With a
 /-- Annex F `(int64_t) f`: `fcvtzs x0, s1`. -/
-def toInt64AnnexF (a : T) : BitVec 64 × Flags := F32.cvtzs64With Env.default a
+def toInt64AnnexF (a : T) : Int64 × Flags := F32.cvtzs64With a
 /-- Annex F `(uint32_t) f`: `fcvtzu w0, s1`. -/
-def toUInt32AnnexF (a : T) : BitVec 32 × Flags := F32.cvtzu32With Env.default a
+def toUInt32AnnexF (a : T) : UInt32 × Flags := F32.cvtzu32With a
 /-- Annex F `(uint64_t) f`: `fcvtzu x0, s1`. -/
-def toUInt64AnnexF (a : T) : BitVec 64 × Flags := F32.cvtzu64With Env.default a
+def toUInt64AnnexF (a : T) : UInt64 × Flags := F32.cvtzu64With a
 
 end Single
 

@@ -526,43 +526,56 @@ end EnvOps
 namespace BFCvt.Examples
 
 /-- Round to nearest, ties to even: `1 + 2^-8` is a tie, kept even. -/
-theorem rn_tie : F32.toBF16With {} 0x3F808000#32 = (0x3F80#16, { precision := true }) := by
+theorem rn_tie : F32.toBF16With .nearestEven (.ofBits 0x3F808000#32) =
+    (.ofBits 0x3F80#16, { precision := true }) := by
   decide +kernel
 /-- `RMode = RP`: `1 + 2^-23` rounds up. -/
-theorem rp_up : F32.toBF16With { rmode := .rp } 0x3F800001#32 = (0x3F81#16, { precision := true }) := by
+theorem rp_up : F32.toBF16With .up (.ofBits 0x3F800001#32) =
+    (.ofBits 0x3F81#16, { precision := true }) := by
   decide +kernel
 /-- `RMode = RM`: `-(1 + 2^-23)` rounds down (away from zero). -/
-theorem rm_down : F32.toBF16With { rmode := .rm } 0xBF800001#32 = (0xBF81#16, { precision := true }) := by
+theorem rm_down : F32.toBF16With .down (.ofBits 0xBF800001#32) =
+    (.ofBits 0xBF81#16, { precision := true }) := by
   decide +kernel
 /-- `RMode = RZ`: truncation. -/
-theorem rz_trunc : F32.toBF16With { rmode := .rz } 0x3F81FFFF#32 = (0x3F81#16, { precision := true }) := by
+theorem rz_trunc : F32.toBF16With .towardZero (.ofBits 0x3F81FFFF#32) =
+    (.ofBits 0x3F81#16, { precision := true }) := by
   decide +kernel
 /-- The largest single rounds to infinity in RN, with overflow and inexact. -/
-theorem rn_overflow : F32.toBF16With {} 0x7F7FFFFF#32 = (0x7F80#16, { overflow := true, precision := true }) := by
+theorem rn_overflow : F32.toBF16With .nearestEven (.ofBits 0x7F7FFFFF#32) =
+    (.ofBits 0x7F80#16, { overflow := true, precision := true }) := by
   decide +kernel
 /-- In RZ it truncates to the largest bfloat16, without overflow. -/
-theorem rz_max : F32.toBF16With { rmode := .rz } 0x7F7FFFFF#32 = (0x7F7F#16, { precision := true }) := by
+theorem rz_max : F32.toBF16With .towardZero (.ofBits 0x7F7FFFFF#32) =
+    (.ofBits 0x7F7F#16, { precision := true }) := by
   decide +kernel
 /-- Tininess before rounding: `0x007F8000` rounds up to `2^-126`, still raising underflow. -/
-theorem tiny_before : F32.toBF16With {} 0x007F8000#32 = (0x0080#16, { underflow := true, precision := true }) := by
+theorem tiny_before : F32.toBF16With .nearestEven (.ofBits 0x007F8000#32) =
+    (.ofBits 0x0080#16, { underflow := true, precision := true }) := by
   decide +kernel
 /-- `FZ`: a subnormal operand is flushed, with `IDC` only. -/
-theorem fz_flush : F32.toBF16With { fz := true } 0x807FFFFF#32 = (0x8000#16, { denormal := true }) := by
+theorem fz_flush : F32.toBF16Env { fz := true } (.ofBits 0x807FFFFF#32) =
+    .ok (.ofBits 0x8000#16) { denormal := true } := by
   decide +kernel
 /-- `FZ16` and `AHP` do not apply. -/
-theorem fz16_ahp : F32.toBF16With { fz16 := true, ahp := true } 0x00010000#32 = (0x0001#16, {}) := by
+theorem fz16_ahp : F32.toBF16Env { fz16 := true, ahp := true } (.ofBits 0x00010000#32) =
+    .ok (.ofBits 0x0001#16) {} := by
   decide +kernel
 /-- `DN`: a signalling NaN gives the default NaN, with invalid. -/
-theorem dn_snan : F32.toBF16With { dn := true } 0xFF810000#32 = (0x7FC0#16, { invalid := true }) := by
+theorem dn_snan : F32.toBF16Env { dn := true } (.ofBits 0xFF810000#32) =
+    .ok (.ofBits 0x7FC0#16) { invalid := true } := by
   decide +kernel
 /-- `UFE`: an exact tiny result traps on underflow. -/
-theorem ufe_trap : F32.toBF16Env { ufe := true } 0x00010000#32 = .trap { underflow := true } {} := by
+theorem ufe_trap : F32.toBF16Env { ufe := true } (.ofBits 0x00010000#32) =
+    .trap { underflow := true } {} := by
   decide +kernel
 /-- `FZ` with `IDE`: the input-denormal trap. -/
-theorem ide_trap : F32.toBF16Env { fz := true, ide := true } 0x00000001#32 = .trap { denormal := true } {} := by
+theorem ide_trap : F32.toBF16Env { fz := true, ide := true } (.ofBits 0x00000001#32) =
+    .trap { denormal := true } {} := by
   decide +kernel
 /-- `OFE`: the overflow trap; inexact (untrapped) is written. -/
-theorem ofe_trap : F32.toBF16Env { ofe := true } 0x7F7FFFFF#32 = .trap { overflow := true } { precision := true } := by
+theorem ofe_trap : F32.toBF16Env { ofe := true } (.ofBits 0x7F7FFFFF#32) =
+    .trap { overflow := true } { precision := true } := by
   decide +kernel
 
 end BFCvt.Examples

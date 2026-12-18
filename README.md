@@ -63,11 +63,15 @@ The library uses the Lean module system with `@[expose]` definitions, so it
 can be imported from both `module` files and ordinary files. In a `module`,
 use `public import X86Float`, and add `meta import X86Float` to `#eval` or
 `#guard` the API.
-On x86, values are `IEEEFloat.F64`, `F32`, `F16` (binary16) and `BF16`
-(bfloat16), structures around the bit pattern as a `UInt64`, `UInt32` or `UInt16`
-(`⟨0x3FF0000000000000⟩`, or `F64.ofBits` of a `BitVec 64`). An operation `op` runs in
-the default environment, `opWith rm` returns the flags too, and `opEnv env` (binary32
-and binary64) takes the whole MXCSR. The AArch64 API is on `BitVec`.
+Values are `IEEEFloat.F16` (binary16), `BF16` (bfloat16), `F32` and `F64`,
+structures around the bit pattern as a `UInt16`, `UInt32` or `UInt64`
+(`⟨0x3FF0000000000000⟩`, or `F64.ofBits` of a `BitVec 64`); integers are
+`Int32`, `Int64`, `UInt32` and `UInt64`, and 128-bit integers `BitVec 128`.
+An operation `op` runs in the default environment (MXCSR or FPCR at its
+reset value), `opWith rm` rounds in `rm` and returns the flags too (an
+operation that does not round takes no `rm`), and `opEnv env` takes the
+whole MXCSR (x86 binary32 and binary64) or FPCR and returns the outcome with
+trapped exceptions.
 
 ```lean
 import X86Float
@@ -87,14 +91,14 @@ The AArch64 layer (`import AArch64Float`):
 
 ```lean
 import AArch64Float
-open AArch64Float
+open IEEEFloat AArch64Float
 
-#eval F32.add 0x7FC00002#32 0x7F800001#32                    -- sNaN beats qNaN: 0x7fc00001
-#eval F32.minnmWith { fz := true } 0x7FC00000#32 0x00000001#32   -- (+0, IDC): the subnormal is flushed
-#eval F64.cvtnu32With Env.default 0x41EFFFFFFFF00000#64       -- (0xffffffff, IOC): saturates
-#eval F32.toF16With { ahp := true } 0x7F800000#32            -- (0x7fff, IOC): alternative half
-#eval C.Double.fmin 0x7FF8000000000000#64 0x3FF0000000000000#64  -- C fmin is fminnm: 0x3ff0000000000000
-#eval C.Double.toInt32AnnexF 0x7FF8000000000000#64           -- (0x00000000, IOC): (int)NaN saturates
+#eval F32.add ⟨0x7FC00002⟩ ⟨0x7F800001⟩                        -- sNaN beats qNaN: F32.ofBits 0x7fc00001#32
+#eval F32.minnmEnv { fz := true } ⟨0x7FC00000⟩ ⟨0x00000001⟩     -- ok +0, IDC: the subnormal is flushed
+#eval F64.cvtnu32With ⟨0x41EFFFFFFFF00000⟩                     -- (4294967295, IOC): saturates
+#eval F32.toF16Env { ahp := true } ⟨0x7F800000⟩                -- ok 0x7fff, IOC: alternative half
+#eval C.Double.fmin ⟨0x7FF8000000000000⟩ ⟨0x3FF0000000000000⟩   -- C fmin is fminnm: 1.0
+#eval C.Double.toInt32AnnexF ⟨0x7FF8000000000000⟩              -- (0, IOC): (int)NaN saturates
 ```
 
 The package has three libraries:
@@ -103,7 +107,7 @@ The package has three libraries:
 |---|---|
 | `IEEEFloat` | architecture-neutral IEEE 754 binary arithmetic: formats, encodings, rounding (generic in the tininess rule), the operations generic in an architecture `Policy`, literals and printing, and the theory that does not depend on an architecture |
 | `X86Float` | x86-64 SSE: `x86Policy`, the specification, reference and fast implementations, MXCSR, the API and the C view; `import X86Float` also imports the `IEEEFloat` modules it is built on, whose names stay `IEEEFloat.*` |
-| `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on `BitVec 16/32/64`, defined as the specification and run through proved `@[csimp]` lemmas by the fast implementation `AArch64Float.Fast` (the core's `UInt64` kernels at the A64 policy, proved equal to the reference implementation `AArch64Float.Ref` and so to the specification); the A64 theory (comparisons and `NZCV`, saturating float-to-integer, special-value class tables, identities, the FPCR environment theorems); the C view `AArch64Float.C` and its consumer facts |
+| `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on the value types `IEEEFloat.F16`/`BF16`/`F32`/`F64`, defined as the specification and run through proved `@[csimp]` lemmas by the fast implementation `AArch64Float.Fast` (the core's `UInt64` kernels at the A64 policy, on the words of the value types, proved equal to the specification); the A64 theory (comparisons and `NZCV`, saturating float-to-integer, special-value class tables, identities, the FPCR environment theorems); the C view `AArch64Float.C` and its consumer facts |
 
 The layers of `X86Float`:
 

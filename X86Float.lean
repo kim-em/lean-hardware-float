@@ -5,7 +5,6 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import IEEEFloat
-public import IEEEFloat.Types
 
 -- The SSE/SSE2/FMA3 specification and its policy
 public import X86Float.Policy
@@ -108,7 +107,7 @@ Scalar SSE/SSE2 and FMA3 floating point under the MXCSR, and the x87
   at that policy, and the x86-only ones (`min`, `max`, the FMA3 forms,
   `rflags`, `cvttLo`/`cvttHi`) are in `X86Float.SSE`;
 * `X86Float.F32`/`F64`: the binary32 and binary64 API on the value types
-  `IEEEFloat.F32`/`F64` (`IEEEFloat/Types.lean`, imported here): `F64.add`,
+  `IEEEFloat.F32`/`F64` (`IEEEFloat/Types.lean`): `F64.add`,
   `F64.addWith rm`, conversions and comparisons, with classification,
   `neg` and `abs` the value types' own; `X86Float.F16`/`BF16`: binary16 and
   bfloat16 on `IEEEFloat.F16`/`BF16` in the same way (`X86Float/APIHalf.lean`);

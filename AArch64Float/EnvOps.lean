@@ -72,6 +72,11 @@ def result? : Outcome α → Option α
   | ok r _ => some r
   | trap _ _ => none
 
+/-- The outcome with its result mapped by `g`. -/
+def map {β : Type} (g : α → β) : Outcome α → Outcome β
+  | ok r fl => ok (g r) fl
+  | trap rep fl => trap rep fl
+
 end Outcome
 
 namespace FlagSet
@@ -160,6 +165,10 @@ def finish {α : Type} (impl : TrapImpl) (env : Env) (flushed : Bool) (r : α ×
     .trap (bif impl.reportAll then enabled env flushed r.2 else e)
       ((bif impl.writeUntrapped then FlagSet.diff r.2 (enabled env flushed r.2) else {}) |||
         (bif impl.restoreFPSR then {} else enabled env flushed r.2))
+
+theorem Outcome.map_finish {α β : Type} (g : α → β) (impl : TrapImpl) (env : Env) (flushed : Bool)
+    (r : α × Flags) : (finish impl env flushed r).map g = finish impl env flushed (g r.1, r.2) := by
+  unfold finish; dsimp only; split <;> rfl
 
 theorem FlagSet.first_sub (x e : Flags) (h : FlagSet.first x = some e) : FlagSet.Sub e x := by
   obtain ⟨a, b, c, d, u, p⟩ := x

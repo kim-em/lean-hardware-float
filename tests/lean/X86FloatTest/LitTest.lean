@@ -328,6 +328,12 @@ def a64Expected (f : Format) (s : String) (b : Bits f) (fl : Flags) : Bits f × 
     else false
   (b, { fl with underflow := fl.underflow || extra })
 
+def a64Expected64 (s : String) (b : IEEEFloat.F64) (fl : Flags) : IEEEFloat.F64 × Flags :=
+  let e := a64Expected F64.fmt s b.toBits fl; (.ofBits e.1, e.2)
+
+def a64Expected32 (s : String) (b : IEEEFloat.F32) (fl : Flags) : IEEEFloat.F32 × Flags :=
+  let e := a64Expected F32.fmt s b.toBits fl; (.ofBits e.1, e.2)
+
 structure Report where
   checks : Nat := 0
   failures : Nat := 0
@@ -385,7 +391,7 @@ def runCases (r0 : Report) (cases : Array Case) (fault : FaultKind := .none) : I
             if !exEq (F32.ofCLiteralWith? rm c.s) (.error (.wrongType .float .double)) then
               r ← r.fail s!"[{c.tag}] F32.ofCLiteralWith? on double {repr c.s} is not wrongType"
             r := r.check "a64"
-            if !exEq (AArch64Float.F64.ofCLiteralWith? rm c.s) (.ok (a64Expected F64.fmt c.s b.toBits fl)) then
+            if !exEq (AArch64Float.F64.ofCLiteralWith? rm c.s) (.ok (a64Expected64 c.s b fl)) then
               r ← r.fail s!"[{c.tag}] AArch64Float.F64.ofCLiteralWith? {repr c.s} mode {m}: {repr (AArch64Float.F64.ofCLiteralWith? rm c.s |>.toOption)}, x86 {repr (b, fl)}"
             if !exEq (AArch64Float.F32.ofCLiteralWith? rm c.s) (.error (.wrongType .float .double)) then
               r ← r.fail s!"[{c.tag}] AArch64Float.F32.ofCLiteralWith? on double {repr c.s} is not wrongType"
@@ -397,7 +403,7 @@ def runCases (r0 : Report) (cases : Array Case) (fault : FaultKind := .none) : I
             if !exEq (F64.ofCLiteralWith? rm c.s) (.error (.wrongType .double .float)) then
               r ← r.fail s!"[{c.tag}] F64.ofCLiteralWith? on float {repr c.s} is not wrongType"
             r := r.check "a64"
-            if !exEq (AArch64Float.F32.ofCLiteralWith? rm c.s) (.ok (a64Expected F32.fmt c.s b.toBits fl)) then
+            if !exEq (AArch64Float.F32.ofCLiteralWith? rm c.s) (.ok (a64Expected32 c.s b fl)) then
               r ← r.fail s!"[{c.tag}] AArch64Float.F32.ofCLiteralWith? {repr c.s} mode {m}: {repr (AArch64Float.F32.ofCLiteralWith? rm c.s |>.toOption)}, x86 {repr (b, fl)}"
             if !exEq (AArch64Float.F64.ofCLiteralWith? rm c.s) (.error (.wrongType .double .float)) then
               r ← r.fail s!"[{c.tag}] AArch64Float.F64.ofCLiteralWith? on float {repr c.s} is not wrongType"
@@ -626,12 +632,12 @@ def runSigned (r0 : Report) (fault : FaultKind := .none) : IO Report := do
   for s in signedCases do
     r := r.check "a64-signed"
     match F64.ofSignedLiteral? s, AArch64Float.F64.ofSignedLiteral? s with
-    | .ok (b, fl), a => if !exEq a (.ok (a64Expected F64.fmt s b.toBits fl)) then
+    | .ok (b, fl), a => if !exEq a (.ok (a64Expected64 s b fl)) then
         r ← r.fail s!"[a64-signed] AArch64Float.F64.ofSignedLiteral? {repr s}: {repr a.toOption}, x86 {repr (b, fl)}"
     | .error e, a => if !exEq a (.error e) then
         r ← r.fail s!"[a64-signed] AArch64Float.F64.ofSignedLiteral? {repr s} accepted"
     match AArch64Float.F32.ofSignedLiteral? (s ++ "f"), F32.ofSignedLiteral? (s ++ "f") with
-    | a, .ok (b, fl) => if !exEq a (.ok (a64Expected F32.fmt (s ++ "f") b.toBits fl)) then
+    | a, .ok (b, fl) => if !exEq a (.ok (a64Expected32 (s ++ "f") b fl)) then
         r ← r.fail s!"[a64-signed] AArch64Float.F32.ofSignedLiteral? {repr (s ++ "f")}: {repr a.toOption}, x86 {repr (b, fl)}"
     | a, .error e => if !exEq a (.error e) then
         r ← r.fail s!"[a64-signed] AArch64Float.F32.ofSignedLiteral? {repr (s ++ "f")} accepted"
@@ -676,7 +682,7 @@ def runSigned (r0 : Report) (fault : FaultKind := .none) : IO Report := do
   let s := "0x1.fffffffffffff8p-1023"
   if !exEq (F64.ofCLiteral? s) (.ok (.ofBits 0x0010000000000000#64, { precision := true })) ||
       !exEq (AArch64Float.F64.ofCLiteral? s)
-        (.ok (0x0010000000000000#64, { precision := true, underflow := true })) then
+        (.ok (.ofBits 0x0010000000000000#64, { precision := true, underflow := true })) then
     r ← r.fail s!"[a64-tiny] {repr s}: x86 {repr (F64.ofCLiteral? s).toOption}, A64 {repr (AArch64Float.F64.ofCLiteral? s).toOption}"
   for (s, want64, want32) in [("1.0f", some CType.float, none), ("1.0", none, some CType.double),
       ("1.0L", some .longDouble, some .longDouble), ("-1.5l", some .longDouble, some .longDouble)] do

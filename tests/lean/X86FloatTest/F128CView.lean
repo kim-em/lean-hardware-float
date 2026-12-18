@@ -47,7 +47,7 @@ example : ¬ C.LongDouble.BinPermitted .add 0x3FFF0000000000000000000000000000#1
 -- `0/0`: the soft-float default NaN `0x7FFF_FFFF_…`, a quiet NaN, permitted;
 -- the `double` view gives the A64 default NaN `0x7FF8…`
 example : C.LongDouble.div 0 0 = 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#128 ∧
-    C.Double.div 0 0 = 0x7FF8000000000000#64 := by decide +kernel
+    C.Double.div ⟨0⟩ ⟨0⟩ = ⟨0x7FF8000000000000⟩ := by decide +kernel
 example : C.LongDouble.BinPermitted .div 0 0 (C.LongDouble.div 0 0) := by decide +kernel
 example : ¬ C.LongDouble.BinPermitted .div 0 0 0x7FFF0000000000000000000000000001#128 := by
   decide +kernel
@@ -119,7 +119,7 @@ example : C.LongDouble.toInt32AnnexF 0x7FFF8000000000000000000000000000#128 =
       (0x7FFFFFFF#32, { invalid := true }) ∧
     C.LongDouble.toInt32AnnexF 0xFFFF8000000000000000000000000000#128 =
       (0x80000000#32, { invalid := true }) ∧
-    C.Double.toInt32AnnexF 0x7FF8000000000000#64 = (0#32, { invalid := true }) := by decide +kernel
+    C.Double.toInt32AnnexF ⟨0x7FF8000000000000⟩ = (0, { invalid := true }) := by decide +kernel
 example : ToIntPermitted (f := fmt) true 32 (0x7FFF8000000000000000000000000000 : Bits fmt)
     (C.LongDouble.toInt32AnnexF 0x7FFF8000000000000000000000000000#128).1
     (C.LongDouble.toInt32AnnexF 0x7FFF8000000000000000000000000000#128).2 := by decide +kernel

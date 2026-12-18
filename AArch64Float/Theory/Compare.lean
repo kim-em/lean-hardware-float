@@ -15,7 +15,7 @@ public import AArch64Float.Theory.Unpack
 operands (`unpacked env a`: with `FZ`, or `FZ16` for half, a subnormal is the
 zero of its sign) with the four-way `IEEEFloat.Spec.cmp`:
 
-* `compare_eq`, `fcmp_eq`, `fcmpe_eq`: the `NZCV` result is
+* `fpCompare_eq`, `fcmp_eq`, `fcmpe_eq`: the `NZCV` result is
   `Spec.nzcv (cmp (unpacked env a) (unpacked env b))`; the flags are invalid
   (`fcmp`: a signalling NaN operand, `fcmpe`: any NaN operand) and `IDC`
   exactly when an operand is flushed under `FZ` (not for half), nothing
@@ -27,13 +27,14 @@ zero of its sign) with the four-way `IEEEFloat.Spec.cmp`:
   equal or unordered), `V` iff unordered (`fcmp_n`, `fcmp_z`, `fcmp_c`,
   `fcmp_v`; the same for `fcmpe`), with the semantic forms for finite
   operands (`fcmp_n_iff_of_finite`, …);
-* the IEEE predicates `Spec.eq/lt/le/unordered` in terms of the same
+* the IEEE predicates `IEEEFloat.Spec.eq/lt/le/unordered` at
+  `aarch64Policy env` in terms of the same
   classification, with their flags (`eq_eq`, `lt_eq`, `le_eq`,
   `unordered_eq`), and their relationships (`le_fst`, `lt_swap_iff`,
   `eq_comm'`, `eq_refl_of_not_isNaN`, `lt_irrefl`, `fcmp_swap`);
 * with `FZ = 1`, a single (or any non-half) subnormal compares equal to a
   zero and raises `IDC` (`fcmp_subnormal_zero_fz`, and the concrete
-  `F32.cmpWith_subnormal_zero_fz`: `0110` with `IDC`).
+  `F32.cmpEnv_subnormal_zero_fz`: `0110` with `IDC`).
 -/
 
 namespace AArch64Float
@@ -99,26 +100,26 @@ theorem core_compare_eq (signaling : Bool) :
 /-- **`FPCompare`**: the `NZCV` of the comparison of the unpacked operands;
 invalid for a signalling NaN (or any NaN if `signalNaNs`), `IDC` for an
 operand flushed under `FZ`, no other flag. -/
-theorem compare_eq (signalNaNs : Bool) :
-    Spec.compare f env signalNaNs a b =
+theorem fpCompare_eq (signalNaNs : Bool) :
+    Spec.fpCompare f env signalNaNs a b =
       (Spec.nzcv (IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b)),
         { invalid := bif signalNaNs then a.isNaN || b.isNaN else a.isSNaN || b.isSNaN,
           denormal := decide (f ≠ Format.binary16) && env.fz && (a.isSubnormal || b.isSubnormal) }) := by
-  unfold Spec.compare; rw [core_compare_eq]
+  unfold Spec.fpCompare; rw [core_compare_eq]
 
 theorem fcmp_eq :
     Spec.fcmp f env a b =
       (Spec.nzcv (IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b)),
         { invalid := a.isSNaN || b.isSNaN,
           denormal := decide (f ≠ Format.binary16) && env.fz && (a.isSubnormal || b.isSubnormal) }) :=
-  compare_eq env a b false
+  fpCompare_eq env a b false
 
 theorem fcmpe_eq :
     Spec.fcmpe f env a b =
       (Spec.nzcv (IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b)),
         { invalid := a.isNaN || b.isNaN,
           denormal := decide (f ≠ Format.binary16) && env.fz && (a.isSubnormal || b.isSubnormal) }) :=
-  compare_eq env a b true
+  fpCompare_eq env a b true
 
 theorem fcmpe_fst : (Spec.fcmpe f env a b).1 = (Spec.fcmp f env a b).1 := by
   rw [fcmp_eq, fcmpe_eq]
@@ -273,80 +274,80 @@ theorem fcmp_subnormal_zero_fz (hf16 : f ≠ Format.binary16) (hfz : env.fz = tr
 /-- `compareQuietEqual`: equal on the unpacked operands; the `fcmp` flags
 (invalid only for a signalling NaN). -/
 theorem eq_eq :
-    Spec.eq f env a b =
+    IEEEFloat.Spec.eq (aarch64Policy env) f a b =
       (IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b) == .eq, (Spec.fcmp f env a b).2) := by
-  unfold Spec.eq IEEEFloat.Spec.eq; rw [core_compare_eq, fcmp_eq]; rfl
+  unfold IEEEFloat.Spec.eq; rw [core_compare_eq, fcmp_eq]; rfl
 
 /-- `compareSignalingLess`: less on the unpacked operands; the `fcmpe` flags
 (invalid for any NaN). -/
 theorem lt_eq :
-    Spec.lt f env a b =
+    IEEEFloat.Spec.lt (aarch64Policy env) f a b =
       (IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b) == .lt, (Spec.fcmpe f env a b).2) := by
-  unfold Spec.lt IEEEFloat.Spec.lt; rw [core_compare_eq, fcmpe_eq]; rfl
+  unfold IEEEFloat.Spec.lt; rw [core_compare_eq, fcmpe_eq]; rfl
 
 /-- `compareSignalingLessEqual`: less or equal on the unpacked operands; the
 `fcmpe` flags. -/
 theorem le_eq :
-    Spec.le f env a b =
+    IEEEFloat.Spec.le (aarch64Policy env) f a b =
       (IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b) == .lt ||
         IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b) == .eq, (Spec.fcmpe f env a b).2) := by
-  unfold Spec.le IEEEFloat.Spec.le; rw [core_compare_eq, fcmpe_eq]; rfl
+  unfold IEEEFloat.Spec.le; rw [core_compare_eq, fcmpe_eq]; rfl
 
 /-- `compareQuietUnordered`: unordered on the unpacked operands, that is an
 operand is a NaN; the `fcmp` flags. -/
 theorem unordered_eq :
-    Spec.unordered f env a b = (a.isNaN || b.isNaN, (Spec.fcmp f env a b).2) := by
-  unfold Spec.unordered IEEEFloat.Spec.unordered; rw [core_compare_eq, fcmp_eq]
+    IEEEFloat.Spec.unordered (aarch64Policy env) f a b = (a.isNaN || b.isNaN, (Spec.fcmp f env a b).2) := by
+  unfold IEEEFloat.Spec.unordered; rw [core_compare_eq, fcmp_eq]
   refine Prod.ext ?_ rfl
   show (IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b) == .unordered) = _
   rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, Bool.or_eq_true]
   exact cmp_unpacked_unordered_iff env a b
 
-theorem eq_invalid : (Spec.eq f env a b).2.invalid = (a.isSNaN || b.isSNaN) := by
+theorem eq_invalid : (IEEEFloat.Spec.eq (aarch64Policy env) f a b).2.invalid = (a.isSNaN || b.isSNaN) := by
   rw [eq_eq, fcmp_invalid]
-theorem unordered_invalid : (Spec.unordered f env a b).2.invalid = (a.isSNaN || b.isSNaN) := by
+theorem unordered_invalid : (IEEEFloat.Spec.unordered (aarch64Policy env) f a b).2.invalid = (a.isSNaN || b.isSNaN) := by
   rw [unordered_eq, fcmp_invalid]
-theorem lt_invalid : (Spec.lt f env a b).2.invalid = (a.isNaN || b.isNaN) := by
+theorem lt_invalid : (IEEEFloat.Spec.lt (aarch64Policy env) f a b).2.invalid = (a.isNaN || b.isNaN) := by
   rw [lt_eq, fcmpe_invalid]
-theorem le_invalid : (Spec.le f env a b).2.invalid = (a.isNaN || b.isNaN) := by
+theorem le_invalid : (IEEEFloat.Spec.le (aarch64Policy env) f a b).2.invalid = (a.isNaN || b.isNaN) := by
   rw [le_eq, fcmpe_invalid]
 
 /-! ### Relationships between the predicates -/
 
 /-- `≤` is `<` or `=`. -/
-theorem le_fst : (Spec.le f env a b).1 = ((Spec.lt f env a b).1 || (Spec.eq f env a b).1) := by
+theorem le_fst : (IEEEFloat.Spec.le (aarch64Policy env) f a b).1 = ((IEEEFloat.Spec.lt (aarch64Policy env) f a b).1 || (IEEEFloat.Spec.eq (aarch64Policy env) f a b).1) := by
   rw [le_eq, lt_eq, eq_eq]
 
 /-- `b < a` is "greater" on the unpacked operands. -/
-theorem lt_swap_iff : (Spec.lt f env b a).1 = true ↔
+theorem lt_swap_iff : (IEEEFloat.Spec.lt (aarch64Policy env) f b a).1 = true ↔
     IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b) = .gt := by
   rw [lt_eq, IEEEFloat.Spec.cmp_swap (unpacked env a)]
   cases IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b) <;> simp [IEEEFloat.Spec.Cmp.swap]
 
-theorem eq_comm' : (Spec.eq f env a b).1 = (Spec.eq f env b a).1 := by
+theorem eq_comm' : (IEEEFloat.Spec.eq (aarch64Policy env) f a b).1 = (IEEEFloat.Spec.eq (aarch64Policy env) f b a).1 := by
   rw [eq_eq, eq_eq, IEEEFloat.Spec.cmp_swap (unpacked env a)]
   cases IEEEFloat.Spec.cmp f (unpacked env a) (unpacked env b) <;> rfl
 
 /-- Equality is reflexive on non-NaN operands. -/
-theorem eq_refl_of_not_isNaN (h : a.isNaN = false) : (Spec.eq f env a a).1 = true := by
+theorem eq_refl_of_not_isNaN (h : a.isNaN = false) : (IEEEFloat.Spec.eq (aarch64Policy env) f a a).1 = true := by
   rw [eq_eq, IEEEFloat.Spec.cmp_self _ (by rw [isNaN_unpacked]; exact h)]; rfl
 
 /-- A NaN is not equal to itself. -/
-theorem eq_self_of_isNaN (h : a.isNaN = true) : (Spec.eq f env a a).1 = false := by
+theorem eq_self_of_isNaN (h : a.isNaN = true) : (IEEEFloat.Spec.eq (aarch64Policy env) f a a).1 = false := by
   rw [eq_eq, (cmp_unpacked_unordered_iff env a a).2 (.inl h)]; rfl
 
 /-- `<` is irreflexive. -/
-theorem lt_irrefl : (Spec.lt f env a a).1 = false := by
+theorem lt_irrefl : (IEEEFloat.Spec.lt (aarch64Policy env) f a a).1 = false := by
   rw [lt_eq]
   cases h : a.isNaN
   · rw [IEEEFloat.Spec.cmp_self _ (by rw [isNaN_unpacked]; exact h)]; rfl
   · rw [(cmp_unpacked_unordered_iff env a a).2 (.inl h)]; rfl
 
 /-- `fcmp` read as the predicates: `Z` and not `V` is `eq`, `N` is `lt`. -/
-theorem eq_fst_iff_fcmp : (Spec.eq f env a b).1 = true ↔ (Spec.fcmp f env a b).1 = 0b0110 := by
+theorem eq_fst_iff_fcmp : (IEEEFloat.Spec.eq (aarch64Policy env) f a b).1 = true ↔ (Spec.fcmp f env a b).1 = 0b0110 := by
   rw [eq_eq, fcmp_eq, show (0b0110 : BitVec 4) = Spec.nzcv .eq from rfl, nzcv_eq_iff]; simp
 
-theorem lt_fst_iff_fcmpe : (Spec.lt f env a b).1 = true ↔ (Spec.fcmpe f env a b).1 = 0b1000 := by
+theorem lt_fst_iff_fcmpe : (IEEEFloat.Spec.lt (aarch64Policy env) f a b).1 = true ↔ (Spec.fcmpe f env a b).1 = 0b1000 := by
   rw [lt_eq, fcmpe_eq, show (0b1000 : BitVec 4) = Spec.nzcv .lt from rfl, nzcv_eq_iff]; simp
 
 end
@@ -355,28 +356,30 @@ end
 
 /-- With `FZ = 1`, `fcmp` of the smallest positive single subnormal against
 `+0` reports equal (`0110`) and raises `IDC`. -/
-theorem F32.cmpWith_subnormal_zero_fz :
-    F32.cmpWith { fz := true } 0x00000001#32 0x00000000#32 = (0b0110, { denormal := true }) := by
+theorem F32.cmpEnv_subnormal_zero_fz :
+    F32.cmpEnv { fz := true } (.ofBits 0x00000001#32) (.ofBits 0x00000000#32) =
+      .ok 0b0110 { denormal := true } := by
   decide +kernel
 
 /-- With `FZ = 0` the same comparison is greater (`0010`), without flags. -/
 theorem F32.cmpWith_subnormal_zero :
-    F32.cmpWith Env.default 0x00000001#32 0x00000000#32 = (0b0010, {}) := by
+    F32.cmpWith (.ofBits 0x00000001#32) (.ofBits 0x00000000#32) = (0b0010, {}) := by
   decide +kernel
 
 /-- The same for double precision under `FZ = 1`. -/
-theorem F64.cmpWith_subnormal_zero_fz :
-    F64.cmpWith { fz := true } 0x0000000000000001#64 0#64 = (0b0110, { denormal := true }) := by
+theorem F64.cmpEnv_subnormal_zero_fz :
+    F64.cmpEnv { fz := true } (.ofBits 0x0000000000000001#64) (.ofBits 0#64) =
+      .ok 0b0110 { denormal := true } := by
   decide +kernel
 
 /-- Half precision is flushed by `FZ16`, without `IDC`. -/
-theorem F16.cmpWith_subnormal_zero_fz16 :
-    F16.cmpWith { fz16 := true } 0x0001#16 0x0000#16 = (0b0110, {}) := by
+theorem F16.cmpEnv_subnormal_zero_fz16 :
+    F16.cmpEnv { fz16 := true } (.ofBits 0x0001#16) (.ofBits 0x0000#16) = .ok 0b0110 {} := by
   decide +kernel
 
 /-- `FZ` does not flush half precision. -/
-theorem F16.cmpWith_subnormal_zero_fz :
-    F16.cmpWith { fz := true } 0x0001#16 0x0000#16 = (0b0010, {}) := by
+theorem F16.cmpEnv_subnormal_zero_fz :
+    F16.cmpEnv { fz := true } (.ofBits 0x0001#16) (.ofBits 0x0000#16) = .ok 0b0010 {} := by
   decide +kernel
 
 end AArch64Float

@@ -32,9 +32,11 @@ arithmetic instructions are the core's generic operations at
   tiny result raises underflow under `UFE`); `fminnm fmaxnm`
   (`FPMinNum`, `FPMaxNum`): a lone quiet NaN is replaced by `+∞` (`−∞`),
   then `fmin` (`fmax`);
-* `fcmp fcmpe` (`FPCompare`): the `NZCV` flags of the unpacked (flushed)
-  operands, less `1000`, equal `0110`, greater `0010`, unordered `0011`;
-  `fcmp` raises invalid only for a signalling NaN, `fcmpe` for any NaN;
+* `fcmp fcmpe` (`FPCompare`, `fpCompare`): the `NZCV` flags of the unpacked
+  (flushed) operands, less `1000`, equal `0110`, greater `0010`, unordered
+  `0011`; `fcmp` raises invalid only for a signalling NaN, `fcmpe` for any
+  NaN.  The IEEE predicates are the core's (`IEEEFloat.Spec.eq`, `lt`, `le`,
+  `unordered`) at `aarch64Policy env`;
 * `fcvt` (`FPConvert`) at `fcvtPolicy env` (`FZ16` ignored), with `AHP`
   through the policy's conversion hook; `bfcvt` (`FPConvertBF`) is the
   conversion from single to bfloat16 at `aarch64Policy env`;
@@ -141,23 +143,14 @@ def nzcv : IEEEFloat.Spec.Cmp → BitVec 4
 (`IEEEFloat.Spec.compare`: operands unpacked with `FZ`/`FZ16`, invalid for a
 signalling NaN or, if `signalNaNs`, any NaN; A64 has no denormal-operand
 flag), as NZCV. -/
-def compare (signalNaNs : Bool) (a b : Bits f) : BitVec 4 × Flags :=
+def fpCompare (signalNaNs : Bool) (a b : Bits f) : BitVec 4 × Flags :=
   let r := IEEEFloat.Spec.compare (aarch64Policy env) f signalNaNs a b
   (nzcv r.1, r.2)
 
 /-- `fcmp`: invalid only for a signalling NaN. -/
-def fcmp (a b : Bits f) : BitVec 4 × Flags := compare f env false a b
+def fcmp (a b : Bits f) : BitVec 4 × Flags := fpCompare f env false a b
 /-- `fcmpe`: invalid for any NaN. -/
-def fcmpe (a b : Bits f) : BitVec 4 × Flags := compare f env true a b
-
-/-- IEEE `compareQuietEqual` (the core `eq`; flags as `fcmp`). -/
-def eq (a b : Bits f) : Bool × Flags := IEEEFloat.Spec.eq (aarch64Policy env) f a b
-/-- IEEE `compareSignalingLess` (the core `lt`; flags as `fcmpe`). -/
-def lt (a b : Bits f) : Bool × Flags := IEEEFloat.Spec.lt (aarch64Policy env) f a b
-/-- IEEE `compareSignalingLessEqual` (the core `le`; flags as `fcmpe`). -/
-def le (a b : Bits f) : Bool × Flags := IEEEFloat.Spec.le (aarch64Policy env) f a b
-/-- IEEE `compareQuietUnordered` (the core `unordered`; flags as `fcmp`). -/
-def unordered (a b : Bits f) : Bool × Flags := IEEEFloat.Spec.unordered (aarch64Policy env) f a b
+def fcmpe (a b : Bits f) : BitVec 4 × Flags := fpCompare f env true a b
 
 /-! ## Conversions -/
 

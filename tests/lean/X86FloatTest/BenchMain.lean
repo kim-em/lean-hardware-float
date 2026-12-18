@@ -56,6 +56,10 @@ class BenchWord (α : Type) where
 instance {w : Nat} : BenchWord (BitVec w) := ⟨fun r => r.toNat.toUInt64⟩
 instance : BenchWord F64 := ⟨(·.bits)⟩
 instance : BenchWord F32 := ⟨(·.bits.toUInt64)⟩
+instance : BenchWord F16 := ⟨(·.bits.toUInt64)⟩
+instance : BenchWord BF16 := ⟨(·.bits.toUInt64)⟩
+instance : BenchWord UInt64 := ⟨id⟩
+instance : BenchWord UInt32 := ⟨(·.toUInt64)⟩
 instance : BenchWord Int64 := ⟨(·.toUInt64)⟩
 instance : BenchWord Int32 := ⟨(·.toUInt32.toUInt64)⟩
 /-- An x86 value from a benchmark word. -/
@@ -98,49 +102,50 @@ def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
     (a &&& 0xFFFF, b &&& 0xFFFF, c &&& 0xFFFF))
   let e := AArch64Float.Env.default
   let ez : AArch64Float.Env := { fz := true, fz16 := true }
-  let v64 (x : UInt64) : BitVec 64 := x.toBitVec
-  let v32 (x : UInt64) : BitVec 32 := x.toUInt32.toBitVec
-  let v16 (x : UInt64) : BitVec 16 := x.toUInt16.toBitVec
-  let o {w : Nat} (r : BitVec w × IEEEFloat.Flags) : UInt64 := r.1.toNat.toUInt64
-  benchR "a64 f64 add" n i64 fun a b _ => o (AArch64Float.F64.addWith e (v64 a) (v64 b))
-  benchR "a64 f64 mul" n i64 fun a b _ => o (AArch64Float.F64.mulWith e (v64 a) (v64 b))
-  benchR "a64 f64 div" n i64 fun a b _ => o (AArch64Float.F64.divWith e (v64 a) (v64 b))
-  benchR "a64 f64 sqrt" n i64 fun a _ _ => o (AArch64Float.F64.sqrtWith e (v64 a))
-  benchR "a64 f64 fma" n i64 fun a b c => o (AArch64Float.F64.maddWith e (v64 a) (v64 b) (v64 c))
-  benchR "a64 f32 add" n i32 fun a b _ => o (AArch64Float.F32.addWith e (v32 a) (v32 b))
-  benchR "a64 f32 mul" n i32 fun a b _ => o (AArch64Float.F32.mulWith e (v32 a) (v32 b))
-  benchR "a64 f32 div" n i32 fun a b _ => o (AArch64Float.F32.divWith e (v32 a) (v32 b))
-  benchR "a64 f32 sqrt" n i32 fun a _ _ => o (AArch64Float.F32.sqrtWith e (v32 a))
-  benchR "a64 f32 fma" n i32 fun a b c => o (AArch64Float.F32.maddWith e (v32 a) (v32 b) (v32 c))
-  benchR "a64 f16 add" n i16 fun a b _ => o (AArch64Float.F16.addWith e (v16 a) (v16 b))
-  benchR "a64 f16 mul" n i16 fun a b _ => o (AArch64Float.F16.mulWith e (v16 a) (v16 b))
-  benchR "a64 f16 div" n i16 fun a b _ => o (AArch64Float.F16.divWith e (v16 a) (v16 b))
-  benchR "a64 f16 sqrt" n i16 fun a _ _ => o (AArch64Float.F16.sqrtWith e (v16 a))
-  benchR "a64 f16 fma" n i16 fun a b c => o (AArch64Float.F16.maddWith e (v16 a) (v16 b) (v16 c))
-  -- flushing, the projections and the trapped-exception form
-  benchR "a64 f64 add fz" n i64 fun a b _ => o (AArch64Float.F64.addWith ez (v64 a) (v64 b))
-  benchR "a64 f32 mul fz" n i32 fun a b _ => o (AArch64Float.F32.mulWith ez (v32 a) (v32 b))
-  benchR "a64 f16 fma fz16" n i16 fun a b c => o (AArch64Float.F16.maddWith ez (v16 a) (v16 b) (v16 c))
-  benchR "a64 f64 add (proj)" n i64 fun a b _ => (AArch64Float.F64.add (v64 a) (v64 b)).toNat.toUInt64
-  let oN {w : Nat} : AArch64Float.Outcome (BitVec w) → UInt64
-    | .ok r fl => r.toNat.toUInt64 ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
+  let rm := RoundingMode.nearestEven
+  let v64 (x : UInt64) : F64 := ⟨x⟩
+  let v32 (x : UInt64) : F32 := ⟨x.toUInt32⟩
+  let v16 (x : UInt64) : F16 := ⟨x.toUInt16⟩
+  let o {α : Type} [BenchWord α] (r : α × IEEEFloat.Flags) : UInt64 := BenchWord.word r.1
+  benchR "a64 f64 add" n i64 fun a b _ => o (AArch64Float.F64.addWith rm (v64 a) (v64 b))
+  benchR "a64 f64 mul" n i64 fun a b _ => o (AArch64Float.F64.mulWith rm (v64 a) (v64 b))
+  benchR "a64 f64 div" n i64 fun a b _ => o (AArch64Float.F64.divWith rm (v64 a) (v64 b))
+  benchR "a64 f64 sqrt" n i64 fun a _ _ => o (AArch64Float.F64.sqrtWith rm (v64 a))
+  benchR "a64 f64 fma" n i64 fun a b c => o (AArch64Float.F64.maddWith rm (v64 a) (v64 b) (v64 c))
+  benchR "a64 f32 add" n i32 fun a b _ => o (AArch64Float.F32.addWith rm (v32 a) (v32 b))
+  benchR "a64 f32 mul" n i32 fun a b _ => o (AArch64Float.F32.mulWith rm (v32 a) (v32 b))
+  benchR "a64 f32 div" n i32 fun a b _ => o (AArch64Float.F32.divWith rm (v32 a) (v32 b))
+  benchR "a64 f32 sqrt" n i32 fun a _ _ => o (AArch64Float.F32.sqrtWith rm (v32 a))
+  benchR "a64 f32 fma" n i32 fun a b c => o (AArch64Float.F32.maddWith rm (v32 a) (v32 b) (v32 c))
+  benchR "a64 f16 add" n i16 fun a b _ => o (AArch64Float.F16.addWith rm (v16 a) (v16 b))
+  benchR "a64 f16 mul" n i16 fun a b _ => o (AArch64Float.F16.mulWith rm (v16 a) (v16 b))
+  benchR "a64 f16 div" n i16 fun a b _ => o (AArch64Float.F16.divWith rm (v16 a) (v16 b))
+  benchR "a64 f16 sqrt" n i16 fun a _ _ => o (AArch64Float.F16.sqrtWith rm (v16 a))
+  benchR "a64 f16 fma" n i16 fun a b c => o (AArch64Float.F16.maddWith rm (v16 a) (v16 b) (v16 c))
+  let oN {α : Type} [BenchWord α] : AArch64Float.Outcome α → UInt64
+    | .ok r fl => BenchWord.word r ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
     | .trap fl g => (IEEEFloat.Flags.toNat fl).toUInt64 ||| ((IEEEFloat.Flags.toNat g).toUInt64 <<< 8) ||| 0x8000
+  -- flushing, the projections and the trapped-exception form
+  benchR "a64 f64 add fz" n i64 fun a b _ => oN (AArch64Float.F64.addEnv ez (v64 a) (v64 b))
+  benchR "a64 f32 mul fz" n i32 fun a b _ => oN (AArch64Float.F32.mulEnv ez (v32 a) (v32 b))
+  benchR "a64 f16 fma fz16" n i16 fun a b c => oN (AArch64Float.F16.maddEnv ez (v16 a) (v16 b) (v16 c))
+  benchR "a64 f64 add (proj)" n i64 fun a b _ => (AArch64Float.F64.add (v64 a) (v64 b)).bits
   benchR "a64 f64 addEnv default" n i64 fun a b _ => oN (AArch64Float.F64.addEnv e (v64 a) (v64 b))
   -- comparisons, min/max and conversions
-  benchR "a64 f64 cmp" n i64 fun a b _ => o (AArch64Float.F64.cmpWith e (v64 a) (v64 b))
-  benchR "a64 f64 min" n i64 fun a b _ => o (AArch64Float.F64.minWith e (v64 a) (v64 b))
-  benchR "a64 f16 min" n i16 fun a b _ => o (AArch64Float.F16.minWith e (v16 a) (v16 b))
-  benchR "a64 f16 cmp" n i16 fun a b _ => o (AArch64Float.F16.cmpWith e (v16 a) (v16 b))
+  benchR "a64 f64 cmp" n i64 fun a b _ => o (AArch64Float.F64.cmpWith (v64 a) (v64 b))
+  benchR "a64 f64 min" n i64 fun a b _ => o (AArch64Float.F64.minWith (v64 a) (v64 b))
+  benchR "a64 f16 min" n i16 fun a b _ => o (AArch64Float.F16.minWith (v16 a) (v16 b))
+  benchR "a64 f16 cmp" n i16 fun a b _ => o (AArch64Float.F16.cmpWith (v16 a) (v16 b))
   let preds : Array IEEEFloat.CmpPred :=
     #[.eq, .ne, .lt, .le, .gt, .ge, .ult, .ule, .ugt, .uge, .unordered, .ordered]
   let ob (x : Bool) : UInt64 := if x then 1 else 0
   benchR "a64 f64 cmpPred" n i64 fun a b c => ob (AArch64Float.F64.cmpPred preds[(c % 12).toNat]! (v64 a) (v64 b))
   benchR "a64 f16 cmpPred" n i16 fun a b c => ob (AArch64Float.F16.cmpPred preds[(c % 12).toNat]! (v16 a) (v16 b))
-  benchR "a64 f64->f32" n i64 fun a _ _ => o (AArch64Float.F64.toF32With e (v64 a))
-  benchR "a64 f32->f16" n i32 fun a _ _ => o (AArch64Float.F32.toF16With e (v32 a))
-  benchR "a64 f64 cvtzs64" n i64 fun a _ _ => o (AArch64Float.F64.cvtzs64With e (v64 a))
-  benchR "a64 f32 cvtzu32" n i32 fun a _ _ => o (AArch64Float.F32.cvtzu32With e (v32 a))
-  benchR "a64 f64 ofInt64" n i64 fun a _ _ => o (AArch64Float.F64.ofInt64With e a.toBitVec)
+  benchR "a64 f64->f32" n i64 fun a _ _ => o (AArch64Float.F64.toF32With rm (v64 a))
+  benchR "a64 f32->f16" n i32 fun a _ _ => o (AArch64Float.F32.toF16With rm (v32 a))
+  benchR "a64 f64 cvtzs64" n i64 fun a _ _ => o (AArch64Float.F64.cvtzs64With (v64 a))
+  benchR "a64 f32 cvtzu32" n i32 fun a _ _ => o (AArch64Float.F32.cvtzu32With (v32 a))
+  benchR "a64 f64 ofInt64" n i64 fun a _ _ => o (AArch64Float.F64.ofInt64With rm a.toInt64)
   -- the C view: ordinary-C float to integer, classification and the sign operations
   let ob (b : Bool) : UInt64 := if b then 1 else 0
   let optN {α : Type} (g : α → UInt64) : Option α → UInt64 := fun | some x => g x | none => 0x55
@@ -152,15 +157,15 @@ def benchA64 (n : Nat) (normalOnly : Bool) : IO Unit := do
   benchR "a64 C float toInt64?" n i32 fun a _ _ => optN (·.toUInt64) (AArch64Float.C.Single.toInt64? (v32 a))
   benchR "a64 C float toUInt32?" n i32 fun a _ _ => optN (·.toUInt64) (AArch64Float.C.Single.toUInt32? (v32 a))
   benchR "a64 C float toUInt64?" n i32 fun a _ _ => optN id (AArch64Float.C.Single.toUInt64? (v32 a))
-  benchR "a64 C double neg" n i64 fun a _ _ => (AArch64Float.C.Double.neg (v64 a)).toNat.toUInt64
-  benchR "a64 C double fabs" n i64 fun a _ _ => (AArch64Float.C.Double.fabs (v64 a)).toNat.toUInt64
+  benchR "a64 C double neg" n i64 fun a _ _ => BenchWord.word (AArch64Float.C.Double.neg (v64 a))
+  benchR "a64 C double fabs" n i64 fun a _ _ => BenchWord.word (AArch64Float.C.Double.fabs (v64 a))
   benchR "a64 C double signbit" n i64 fun a _ _ => ob (AArch64Float.C.Double.signbit (v64 a))
   benchR "a64 C double isnan" n i64 fun a _ _ => ob (AArch64Float.C.Double.isnan (v64 a))
   benchR "a64 C double isinf" n i64 fun a _ _ => ob (AArch64Float.C.Double.isinf (v64 a))
   benchR "a64 C double isfinite" n i64 fun a _ _ => ob (AArch64Float.C.Double.isfinite (v64 a))
   benchR "a64 C double isnormal" n i64 fun a _ _ => ob (AArch64Float.C.Double.isnormal (v64 a))
   benchR "a64 C double fpclassify" n i64 fun a _ _ => catN' (AArch64Float.C.Double.fpclassify (v64 a))
-  benchR "a64 C float neg" n i32 fun a _ _ => (AArch64Float.C.Single.neg (v32 a)).toNat.toUInt64
+  benchR "a64 C float neg" n i32 fun a _ _ => BenchWord.word (AArch64Float.C.Single.neg (v32 a))
   benchR "a64 C float isnan" n i32 fun a _ _ => ob (AArch64Float.C.Single.isnan (v32 a))
   benchR "a64 C float fpclassify" n i32 fun a _ _ => catN' (AArch64Float.C.Single.fpclassify (v32 a))
 
@@ -481,12 +486,12 @@ def benchNativeNs (n : Nat) : IO Unit := do
     nsRowV reps sg "x86 f64 div" f64 fun a b _ => (F64.div a b).bits
     nsRowV reps sg "x86 f64 sqrt" f64 fun a _ _ => (F64.sqrt a).bits
     nsRowV reps sg "x86 f64 fma" f64 fun a b c => (F64.fma a b c).bits
-    row "a64 f64 add" i64 fun a b _ => nsRead (AArch64Float.F64.add a b)
-    row "a64 f64 sub" i64 fun a b _ => nsRead (AArch64Float.F64.sub a b)
-    row "a64 f64 mul" i64 fun a b _ => nsRead (AArch64Float.F64.mul a b)
-    row "a64 f64 div" i64 fun a b _ => nsRead (AArch64Float.F64.div a b)
-    row "a64 f64 sqrt" i64 fun a _ _ => nsRead (AArch64Float.F64.sqrt a)
-    row "a64 f64 fma" i64 fun a b c => nsRead (AArch64Float.F64.madd a b c)
+    nsRowV reps sg "a64 f64 add" f64 fun a b _ => BenchWord.word (AArch64Float.F64.add a b)
+    nsRowV reps sg "a64 f64 sub" f64 fun a b _ => BenchWord.word (AArch64Float.F64.sub a b)
+    nsRowV reps sg "a64 f64 mul" f64 fun a b _ => BenchWord.word (AArch64Float.F64.mul a b)
+    nsRowV reps sg "a64 f64 div" f64 fun a b _ => BenchWord.word (AArch64Float.F64.div a b)
+    nsRowV reps sg "a64 f64 sqrt" f64 fun a _ _ => BenchWord.word (AArch64Float.F64.sqrt a)
+    nsRowV reps sg "a64 f64 fma" f64 fun a b c => BenchWord.word (AArch64Float.F64.madd a b c)
     row "floor f32" i32 fun a b c => nsRead (nsFloor a b c)
     nsRowV reps sg "floor F32" f32 fun a b c => (nsFloorV a b c : F32).bits.toUInt64
     nsRowV reps sg "x86 f32 add" f32 fun a b _ => (F32.add a b).bits.toUInt64
@@ -495,16 +500,16 @@ def benchNativeNs (n : Nat) : IO Unit := do
     nsRowV reps sg "x86 f32 div" f32 fun a b _ => (F32.div a b).bits.toUInt64
     nsRowV reps sg "x86 f32 sqrt" f32 fun a _ _ => (F32.sqrt a).bits.toUInt64
     nsRowV reps sg "x86 f32 fma" f32 fun a b c => (F32.fma a b c).bits.toUInt64
-    row "a64 f32 add" i32 fun a b _ => nsRead (AArch64Float.F32.add a b)
-    row "a64 f32 sub" i32 fun a b _ => nsRead (AArch64Float.F32.sub a b)
-    row "a64 f32 mul" i32 fun a b _ => nsRead (AArch64Float.F32.mul a b)
-    row "a64 f32 div" i32 fun a b _ => nsRead (AArch64Float.F32.div a b)
-    row "a64 f32 sqrt" i32 fun a _ _ => nsRead (AArch64Float.F32.sqrt a)
-    row "a64 f32 fma" i32 fun a b c => nsRead (AArch64Float.F32.madd a b c)
+    nsRowV reps sg "a64 f32 add" f32 fun a b _ => BenchWord.word (AArch64Float.F32.add a b)
+    nsRowV reps sg "a64 f32 sub" f32 fun a b _ => BenchWord.word (AArch64Float.F32.sub a b)
+    nsRowV reps sg "a64 f32 mul" f32 fun a b _ => BenchWord.word (AArch64Float.F32.mul a b)
+    nsRowV reps sg "a64 f32 div" f32 fun a b _ => BenchWord.word (AArch64Float.F32.div a b)
+    nsRowV reps sg "a64 f32 sqrt" f32 fun a _ _ => BenchWord.word (AArch64Float.F32.sqrt a)
+    nsRowV reps sg "a64 f32 fma" f32 fun a b c => BenchWord.word (AArch64Float.F32.madd a b c)
     nsRowV reps sg "x86 f64 ofUInt64" f64 fun a _ _ => (F64.ofUInt64 a.bits).bits
     nsRowV reps sg "x86 f64 ofInt64" f64 fun a _ _ => (F64.ofInt64 a.bits.toInt64).bits
-    row "a64 f64 cvtzs64" i64 fun a _ _ => nsRead (AArch64Float.F64.cvtzs64 a)
-    row "a64 f64 cvtzu64" i64 fun a _ _ => nsRead (AArch64Float.F64.cvtzu64 a)
+    nsRowV reps sg "a64 f64 cvtzs64" f64 fun a _ _ => BenchWord.word (AArch64Float.F64.cvtzs64 a)
+    nsRowV reps sg "a64 f64 cvtzu64" f64 fun a _ _ => BenchWord.word (AArch64Float.F64.cvtzu64 a)
     let fl (f : Flags) : UInt64 := (IEEEFloat.Flags.toNat f).toUInt64
     let cm (c : Spec.Cmp) : UInt64 := (X86Float.SSE.rflags c).toUInt64
     let oi (r : Option Int64) : UInt64 := match r with | some v => v.toUInt64 | none => 0x55
@@ -782,7 +787,6 @@ def main (args0 : List String) : IO UInt32 := do
     -- core's Float/Float32 operations, against the integer implementation (the
     -- `…With` forms in round to nearest even), on the same inputs
     let v64 (x : UInt64) : BitVec 64 := x.toBitVec
-    let v32 (x : UInt64) : BitVec 32 := x.toUInt32.toBitVec
     let u {α : Type} [BenchWord α] (r : α) : UInt64 := BenchWord.word r
     benchR "native x86 f64 add" n i64 fun a b _ => u (F64.add (fv64 a) (fv64 b))
     benchR "integer x86 f64 add" n i64 fun a b _ => u (F64.addWith rm (fv64 a) (fv64 b)).1
@@ -804,21 +808,20 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "integer x86 f32 sqrt" n i32 fun a _ _ => u (F32.sqrtWith rm (fv32 a)).1
     benchR "native x86 f32 fma" n i32 fun a b c => u (F32.fma (fv32 a) (fv32 b) (fv32 c))
     benchR "integer x86 f32 fma" n i32 fun a b c => u (F32.fmaWith rm (fv32 a) (fv32 b) (fv32 c)).1
-    let e := AArch64Float.Env.default
-    benchR "native a64 f64 add" n i64 fun a b _ => u (AArch64Float.F64.add (v64 a) (v64 b))
-    benchR "integer a64 f64 add" n i64 fun a b _ => u (AArch64Float.F64.addWith e (v64 a) (v64 b)).1
-    benchR "native a64 f64 mul" n i64 fun a b _ => u (AArch64Float.F64.mul (v64 a) (v64 b))
-    benchR "integer a64 f64 mul" n i64 fun a b _ => u (AArch64Float.F64.mulWith e (v64 a) (v64 b)).1
-    benchR "native a64 f64 div" n i64 fun a b _ => u (AArch64Float.F64.div (v64 a) (v64 b))
-    benchR "integer a64 f64 div" n i64 fun a b _ => u (AArch64Float.F64.divWith e (v64 a) (v64 b)).1
-    benchR "native a64 f64 sqrt" n i64 fun a _ _ => u (AArch64Float.F64.sqrt (v64 a))
-    benchR "integer a64 f64 sqrt" n i64 fun a _ _ => u (AArch64Float.F64.sqrtWith e (v64 a)).1
-    benchR "native a64 f64 fma" n i64 fun a b c => u (AArch64Float.F64.madd (v64 a) (v64 b) (v64 c))
-    benchR "integer a64 f64 fma" n i64 fun a b c => u (AArch64Float.F64.maddWith e (v64 a) (v64 b) (v64 c)).1
-    benchR "native a64 f32 add" n i32 fun a b _ => u (AArch64Float.F32.add (v32 a) (v32 b))
-    benchR "integer a64 f32 add" n i32 fun a b _ => u (AArch64Float.F32.addWith e (v32 a) (v32 b)).1
-    benchR "native a64 f32 fma" n i32 fun a b c => u (AArch64Float.F32.madd (v32 a) (v32 b) (v32 c))
-    benchR "integer a64 f32 fma" n i32 fun a b c => u (AArch64Float.F32.maddWith e (v32 a) (v32 b) (v32 c)).1
+    benchR "native a64 f64 add" n i64 fun a b _ => u (AArch64Float.F64.add (fv64 a) (fv64 b))
+    benchR "integer a64 f64 add" n i64 fun a b _ => u (AArch64Float.F64.addWith rm (fv64 a) (fv64 b)).1
+    benchR "native a64 f64 mul" n i64 fun a b _ => u (AArch64Float.F64.mul (fv64 a) (fv64 b))
+    benchR "integer a64 f64 mul" n i64 fun a b _ => u (AArch64Float.F64.mulWith rm (fv64 a) (fv64 b)).1
+    benchR "native a64 f64 div" n i64 fun a b _ => u (AArch64Float.F64.div (fv64 a) (fv64 b))
+    benchR "integer a64 f64 div" n i64 fun a b _ => u (AArch64Float.F64.divWith rm (fv64 a) (fv64 b)).1
+    benchR "native a64 f64 sqrt" n i64 fun a _ _ => u (AArch64Float.F64.sqrt (fv64 a))
+    benchR "integer a64 f64 sqrt" n i64 fun a _ _ => u (AArch64Float.F64.sqrtWith rm (fv64 a)).1
+    benchR "native a64 f64 fma" n i64 fun a b c => u (AArch64Float.F64.madd (fv64 a) (fv64 b) (fv64 c))
+    benchR "integer a64 f64 fma" n i64 fun a b c => u (AArch64Float.F64.maddWith rm (fv64 a) (fv64 b) (fv64 c)).1
+    benchR "native a64 f32 add" n i32 fun a b _ => u (AArch64Float.F32.add (fv32 a) (fv32 b))
+    benchR "integer a64 f32 add" n i32 fun a b _ => u (AArch64Float.F32.addWith rm (fv32 a) (fv32 b)).1
+    benchR "native a64 f32 fma" n i32 fun a b c => u (AArch64Float.F32.madd (fv32 a) (fv32 b) (fv32 c))
+    benchR "integer a64 f32 fma" n i32 fun a b c => u (AArch64Float.F32.maddWith rm (fv32 a) (fv32 b) (fv32 c)).1
     -- the comparisons and classification stay on the integer path: the integer
     -- code against core's operation on the host (test code only)
     let hf (x : UInt64) : Float := Float.ofBits (v64 x).toNat.toUInt64
@@ -833,14 +836,14 @@ def main (args0 : List String) : IO UInt32 := do
     -- the A64 conversions to integers (which saturate like core's) and the
     -- signed conversions from integers; for the conversions the integer line is
     -- the fast implementation of the default-environment function
-    benchR "native a64 f64 cvtzs32" n i64 fun a _ _ => u (AArch64Float.F64.cvtzs32 (v64 a))
-    benchR "integer a64 f64 cvtzs32" n i64 fun a _ _ => u (AArch64Float.Fast.F64.cvtzs32 (v64 a))
-    benchR "native a64 f64 cvtzu64" n i64 fun a _ _ => u (AArch64Float.F64.cvtzu64 (v64 a))
-    benchR "integer a64 f64 cvtzu64" n i64 fun a _ _ => u (AArch64Float.Fast.F64.cvtzu64 (v64 a))
-    benchR "native a64 f32 cvtzs32" n i32 fun a _ _ => u (AArch64Float.F32.cvtzs32 (v32 a))
-    benchR "integer a64 f32 cvtzs32" n i32 fun a _ _ => u (AArch64Float.Fast.F32.cvtzs32 (v32 a))
-    benchR "native a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.F32.cvtzu32 (v32 a))
-    benchR "integer a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.Fast.F32.cvtzu32 (v32 a))
+    benchR "native a64 f64 cvtzs32" n i64 fun a _ _ => u (AArch64Float.F64.cvtzs32 (fv64 a))
+    benchR "integer a64 f64 cvtzs32" n i64 fun a _ _ => u (AArch64Float.Fast.F64.cvtzs32 (fv64 a))
+    benchR "native a64 f64 cvtzu64" n i64 fun a _ _ => u (AArch64Float.F64.cvtzu64 (fv64 a))
+    benchR "integer a64 f64 cvtzu64" n i64 fun a _ _ => u (AArch64Float.Fast.F64.cvtzu64 (fv64 a))
+    benchR "native a64 f32 cvtzs32" n i32 fun a _ _ => u (AArch64Float.F32.cvtzs32 (fv32 a))
+    benchR "integer a64 f32 cvtzs32" n i32 fun a _ _ => u (AArch64Float.Fast.F32.cvtzs32 (fv32 a))
+    benchR "native a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.F32.cvtzu32 (fv32 a))
+    benchR "integer a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.Fast.F32.cvtzu32 (fv32 a))
     benchR "native x86 f64 ofInt64" n i64 fun a _ _ => u (F64.ofInt64 a.toInt64)
     benchR "integer x86 f64 ofInt64" n i64 fun a _ _ => u (Fast.F64.ofInt64 a.toInt64)
     benchR "native x86 f32 ofInt32" n i32 fun a _ _ => u (F32.ofInt32 a.toUInt32.toInt32)

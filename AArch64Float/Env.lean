@@ -107,6 +107,8 @@ def default : Env := {}
 /-- The rounding mode selected by `RMode`. -/
 def mode (env : Env) : RoundingMode := env.rmode.toMode
 
+theorem mode_default : Env.default.mode = .nearestEven := rfl
+
 /-- The trap enables, as a set of flags (`IDE` is the denormal flag). -/
 def traps (env : Env) : Flags :=
   { invalid := env.ioe, denormal := env.ide, divByZero := env.dze, overflow := env.ofe,

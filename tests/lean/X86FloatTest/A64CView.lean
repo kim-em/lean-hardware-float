@@ -39,30 +39,30 @@ open IEEEFloat.C (BinOp UnOp ConvertPermitted ToIntPermitted CopysignPermitted)
 /-! ## The contract on A64 results -/
 
 -- `fmin(1.0, qNaN)`: the A64 result is `1.0`, permitted; the NaN is not.
-example : C.Double.fmin 0x3FF0000000000000#64 0x7FF8000000000000#64 = 0x3FF0000000000000#64 := by
+example : C.Double.fmin (.ofBits 0x3FF0000000000000#64) (.ofBits 0x7FF8000000000000#64) = .ofBits 0x3FF0000000000000#64 := by
   decide +kernel
-example : C.Double.BinPermitted .fmin 0x3FF0000000000000#64 0x7FF8000000000000#64
-    (C.Double.fmin 0x3FF0000000000000#64 0x7FF8000000000000#64) := by decide +kernel
-example : ¬ C.Double.BinPermitted .fmin 0x3FF0000000000000#64 0x7FF8000000000000#64
-    0x7FF8000000000000#64 := by decide
+example : C.Double.BinPermitted .fmin (.ofBits 0x3FF0000000000000#64) (.ofBits 0x7FF8000000000000#64)
+    (C.Double.fmin (.ofBits 0x3FF0000000000000#64) (.ofBits 0x7FF8000000000000#64)) := by decide +kernel
+example : ¬ C.Double.BinPermitted .fmin (.ofBits 0x3FF0000000000000#64) (.ofBits 0x7FF8000000000000#64)
+    (.ofBits 0x7FF8000000000000#64) := by decide
 -- the same with the NaN first, and for `fmax` and `float`
-example : C.Double.fmax 0x7FF8000000000000#64 0xBFF0000000000000#64 = 0xBFF0000000000000#64 := by
+example : C.Double.fmax (.ofBits 0x7FF8000000000000#64) (.ofBits 0xBFF0000000000000#64) = .ofBits 0xBFF0000000000000#64 := by
   decide +kernel
-example : C.Single.fmin 0x7FC00000#32 0x3F800000#32 = 0x3F800000#32 := by decide +kernel
-example : ¬ C.Single.BinPermitted .fmin 0x7FC00000#32 0x3F800000#32 0x7FC00000#32 := by decide
+example : C.Single.fmin (.ofBits 0x7FC00000#32) (.ofBits 0x3F800000#32) = .ofBits 0x3F800000#32 := by decide +kernel
+example : ¬ C.Single.BinPermitted .fmin (.ofBits 0x7FC00000#32) (.ofBits 0x3F800000#32) (.ofBits 0x7FC00000#32) := by decide
 -- `fmin(−0, +0) = −0` and `fmax(−0, +0) = +0`, in either order; either zero
 -- is permitted, a NaN is not.
-example : C.Double.fmin 0#64 0x8000000000000000#64 = 0x8000000000000000#64 := by decide +kernel
-example : C.Double.fmax 0x8000000000000000#64 0#64 = 0#64 := by decide +kernel
-example : ¬ C.Double.BinPermitted .fmin 0#64 0x8000000000000000#64 0x7FF8000000000000#64 := by
+example : C.Double.fmin (.ofBits 0#64) (.ofBits 0x8000000000000000#64) = .ofBits 0x8000000000000000#64 := by decide +kernel
+example : C.Double.fmax (.ofBits 0x8000000000000000#64) (.ofBits 0#64) = .ofBits 0#64 := by decide +kernel
+example : ¬ C.Double.BinPermitted .fmin (.ofBits 0#64) (.ofBits 0x8000000000000000#64) (.ofBits 0x7FF8000000000000#64) := by
   decide
 -- two quiet NaNs: the first, quieted (DN clear)
-example : C.Double.fmin 0xFFF8000000000001#64 0x7FF8000000000002#64 = 0xFFF8000000000001#64 := by
+example : C.Double.fmin (.ofBits 0xFFF8000000000001#64) (.ofBits 0x7FF8000000000002#64) = .ofBits 0xFFF8000000000001#64 := by
   decide +kernel
 -- the flags of `fminnm(1.0, qNaN)`: none; of `fminnm(sNaN, 1.0)`: invalid
-example : (F64.minnmWith Env.default 0x3FF0000000000000#64 0x7FF8000000000000#64).2 = {} := by
+example : (F64.minnmWith (.ofBits 0x3FF0000000000000#64) (.ofBits 0x7FF8000000000000#64)).2 = {} := by
   decide +kernel
-example : (F64.minnmWith Env.default 0x7FF0000000000001#64 0x3FF0000000000000#64).2 =
+example : (F64.minnmWith (.ofBits 0x7FF0000000000001#64) (.ofBits 0x3FF0000000000000#64)).2 =
     { invalid := true } := by decide +kernel
 -- `MinMaxFlagsOK` rejects invalid on quiet operands
 example : C.MinMaxFlagsOK (f := Format.binary64) 0x3FF0000000000000#64 0x7FF8000000000000#64
@@ -70,31 +70,31 @@ example : C.MinMaxFlagsOK (f := Format.binary64) 0x3FF0000000000000#64 0x7FF8000
 
 -- `0.0 / 0.0` is the positive default NaN; any quiet NaN is permitted, a
 -- signalling NaN or a number is not.
-example : C.Double.div 0#64 0#64 = 0x7FF8000000000000#64 := by decide +kernel
-example : C.Double.BinPermitted .div 0#64 0#64 (C.Double.div 0#64 0#64) := by decide +kernel
-example : ¬ C.Double.BinPermitted .div 0#64 0#64 0x7FF0000000000001#64 := by decide
+example : C.Double.div (.ofBits 0#64) (.ofBits 0#64) = .ofBits 0x7FF8000000000000#64 := by decide +kernel
+example : C.Double.BinPermitted .div (.ofBits 0#64) (.ofBits 0#64) (C.Double.div (.ofBits 0#64) (.ofBits 0#64)) := by decide +kernel
+example : ¬ C.Double.BinPermitted .div (.ofBits 0#64) (.ofBits 0#64) (.ofBits 0x7FF0000000000001#64) := by decide
 -- `1.0 + 1.0` permits only `2.0`
-example : C.Double.BinPermitted .add 0x3FF0000000000000#64 0x3FF0000000000000#64
-    (C.Double.add 0x3FF0000000000000#64 0x3FF0000000000000#64) := by decide +kernel
-example : ¬ C.Double.BinPermitted .add 0x3FF0000000000000#64 0x3FF0000000000000#64
-    0x4000000000000001#64 := by decide +kernel
+example : C.Double.BinPermitted .add (.ofBits 0x3FF0000000000000#64) (.ofBits 0x3FF0000000000000#64)
+    (C.Double.add (.ofBits 0x3FF0000000000000#64) (.ofBits 0x3FF0000000000000#64)) := by decide +kernel
+example : ¬ C.Double.BinPermitted .add (.ofBits 0x3FF0000000000000#64) (.ofBits 0x3FF0000000000000#64)
+    (.ofBits 0x4000000000000001#64) := by decide +kernel
 -- `fma(0, ∞, qNaN)`: the A64 default NaN (`fmadd` raises invalid for 0 · ∞
 -- even with a quiet NaN addend), a quiet NaN, permitted
-example : C.Double.fma 0#64 0x7FF0000000000000#64 0x7FF8000000000001#64 = 0x7FF8000000000000#64 := by
+example : C.Double.fma (.ofBits 0#64) (.ofBits 0x7FF0000000000000#64) (.ofBits 0x7FF8000000000001#64) = .ofBits 0x7FF8000000000000#64 := by
   decide +kernel
-example : C.Double.FmaPermitted 0#64 0x7FF0000000000000#64 0x7FF8000000000001#64
-    (C.Double.fma 0#64 0x7FF0000000000000#64 0x7FF8000000000001#64) := by decide +kernel
+example : C.Double.FmaPermitted (.ofBits 0#64) (.ofBits 0x7FF0000000000000#64) (.ofBits 0x7FF8000000000001#64)
+    (C.Double.fma (.ofBits 0#64) (.ofBits 0x7FF0000000000000#64) (.ofBits 0x7FF8000000000001#64)) := by decide +kernel
 -- `(float)` of a double quiet NaN keeps the sign and the top payload bits
-example : C.Double.toFloat 0xFFF8000020000000#64 = 0xFFC00001#32 := by decide +kernel
-example : C.Double.ToFloatPermitted 0xFFF8000020000000#64 (C.Double.toFloat 0xFFF8000020000000#64) := by
+example : C.Double.toFloat (.ofBits 0xFFF8000020000000#64) = .ofBits 0xFFC00001#32 := by decide +kernel
+example : C.Double.ToFloatPermitted (.ofBits 0xFFF8000020000000#64) (C.Double.toFloat (.ofBits 0xFFF8000020000000#64)) := by
   decide +kernel
-example : ¬ C.Double.ToFloatPermitted 0xFFF8000020000000#64 0x7F800001#32 := by decide
+example : ¬ C.Double.ToFloatPermitted (.ofBits 0xFFF8000020000000#64) (.ofBits 0x7F800001#32) := by decide
 -- `-x` is exact on NaNs
-example : C.Double.UnPermitted .neg 0x7FF8000000000000#64 (C.Double.neg 0x7FF8000000000000#64) := by
+example : C.Double.UnPermitted .neg (.ofBits 0x7FF8000000000000#64) (C.Double.neg (.ofBits 0x7FF8000000000000#64)) := by
   decide
-example : ¬ C.Double.UnPermitted .neg 0x7FF8000000000000#64 0x7FF8000000000000#64 := by decide
+example : ¬ C.Double.UnPermitted .neg (.ofBits 0x7FF8000000000000#64) (.ofBits 0x7FF8000000000000#64) := by decide
 -- `copysign(qNaN, −1.0)`
-example : C.Double.copysign 0x7FF8000000000000#64 0xBFF0000000000000#64 = 0xFFF8000000000000#64 := by
+example : C.Double.copysign (.ofBits 0x7FF8000000000000#64) (.ofBits 0xBFF0000000000000#64) = .ofBits 0xFFF8000000000000#64 := by
   decide
 example : CopysignPermitted (0x7FF8000000000000 : Bits Format.binary64) 0xBFF0000000000000
     0xFFF8000000000000 := by decide
@@ -102,15 +102,15 @@ example : CopysignPermitted (0x7FF8000000000000 : Bits Format.binary64) 0xBFF000
 /-! ### Conversions to integers -/
 
 -- `(int)1.5 = 1`, inexact; the A64 result is permitted
-example : C.Double.toInt32AnnexF 0x3FF8000000000000#64 = (1#32, { precision := true }) := by
+example : C.Double.toInt32AnnexF (.ofBits 0x3FF8000000000000#64) = (1, { precision := true }) := by
   decide +kernel
 example : ToIntPermitted true 32 (0x3FF8000000000000 : Bits Format.binary64)
-    (C.Double.toInt32AnnexF 0x3FF8000000000000#64).1
-    (C.Double.toInt32AnnexF 0x3FF8000000000000#64).2 := by decide +kernel
+    (C.Double.toInt32AnnexF (.ofBits 0x3FF8000000000000#64)).1.toBitVec
+    (C.Double.toInt32AnnexF (.ofBits 0x3FF8000000000000#64)).2 := by decide +kernel
 -- `(int)NaN`: A64 gives 0 with invalid, permitted; 0 without invalid is not
 example : ToIntPermitted true 32 (0x7FF8000000000000 : Bits Format.binary64)
-    (C.Double.toInt32AnnexF 0x7FF8000000000000#64).1
-    (C.Double.toInt32AnnexF 0x7FF8000000000000#64).2 := by decide +kernel
+    (C.Double.toInt32AnnexF (.ofBits 0x7FF8000000000000#64)).1.toBitVec
+    (C.Double.toInt32AnnexF (.ofBits 0x7FF8000000000000#64)).2 := by decide +kernel
 example : ¬ ToIntPermitted true 32 (0x7FF8000000000000 : Bits Format.binary64) 0#32 {} := by
   decide +kernel
 -- a wrapping cast without invalid is rejected: `(uint32_t)-1.0` as
@@ -126,21 +126,21 @@ example : ¬ ToIntPermitted true 32 (0x4202A05F20000000 : Bits Format.binary64) 
   decide +kernel
 -- the A64 saturation, with invalid, is permitted
 example : ToIntPermitted true 32 (0x4202A05F20000000 : Bits Format.binary64)
-    (C.Double.toInt32AnnexF 0x4202A05F20000000#64).1
-    (C.Double.toInt32AnnexF 0x4202A05F20000000#64).2 := by decide +kernel
+    (C.Double.toInt32AnnexF (.ofBits 0x4202A05F20000000#64)).1.toBitVec
+    (C.Double.toInt32AnnexF (.ofBits 0x4202A05F20000000#64)).2 := by decide +kernel
 -- the defined-input form: `toUInt64? 2^63 = some 2^63`, and the Annex F
 -- conversion returns it without invalid
-example : C.Double.toUInt64? 0x43E0000000000000#64 = some 0x8000000000000000 := by decide +kernel
-example : C.Double.toUInt64AnnexF 0x43E0000000000000#64 = (0x8000000000000000#64, {}) := by
+example : C.Double.toUInt64? (.ofBits 0x43E0000000000000#64) = some 0x8000000000000000 := by decide +kernel
+example : C.Double.toUInt64AnnexF (.ofBits 0x43E0000000000000#64) = (0x8000000000000000, {}) := by
   decide +kernel
-example : C.Double.toUInt64? 0xBFF0000000000000#64 = none := by decide +kernel
+example : C.Double.toUInt64? (.ofBits 0xBFF0000000000000#64) = none := by decide +kernel
 
 /-! ### Integer to floating -/
 
 -- `(double)UINT64_MAX` rounds to `2^64`; `(float)(2^24 + 1)` to `2^24`
-example : C.Double.ofUInt64 0xFFFFFFFFFFFFFFFF#64 = 0x43F0000000000000#64 := by decide +kernel
-example : C.Single.ofInt32 0x01000001#32 = 0x4B800000#32 := by decide +kernel
-example : C.Double.ofInt32 0xFFFFFFFF#32 = 0xBFF0000000000000#64 := by decide +kernel
+example : C.Double.ofUInt64 0xFFFFFFFFFFFFFFFF = .ofBits 0x43F0000000000000#64 := by decide +kernel
+example : C.Single.ofInt32 0x01000001 = .ofBits 0x4B800000#32 := by decide +kernel
+example : C.Double.ofInt32 (-1) = .ofBits 0xBFF0000000000000#64 := by decide +kernel
 
 /-! ### Outside the permitted FPCR settings -/
 
@@ -148,7 +148,7 @@ example : C.Double.ofInt32 0xFFFFFFFF#32 = 0xBFF0000000000000#64 := by decide +k
 example : C.binEval { fz := true } Format.binary64 .add 1 0 = 0 := by decide +kernel
 example : C.binEval Env.default Format.binary64 .add 1 0 = 1 := by decide +kernel
 -- AHP: `(half)qNaN` is `+0` with invalid
-example : (F32.toF16With { ahp := true } 0x7FC00000#32) = (0#16, { invalid := true }) := by
+example : F32.toF16Env { ahp := true } (.ofBits 0x7FC00000#32) = .ok (.ofBits 0#16) { invalid := true } := by
   decide +kernel
 -- DN: two quiet NaNs give the default NaN, still a permitted `fmin` result
 example : C.binEval { dn := true } Format.binary64 .fmin 0xFFF8000000000001 0x7FF8000000000002 =
@@ -160,35 +160,34 @@ example : (BinOp.Permitted .fmin) (0xFFF8000000000001 : Bits Format.binary64) 0x
 /-! ## A64 against x86 -/
 
 -- `0.0 / 0.0`: positive default NaN on A64, negative on x86
-example : C.Double.div 0#64 0#64 = 0x7FF8000000000000#64 ∧
-    (X86Float.C.Double.div ⟨0⟩ ⟨0⟩).toBits = 0xFFF8000000000000#64 := by decide +kernel
+example : C.Double.div ⟨0⟩ ⟨0⟩ = ⟨0x7FF8000000000000⟩ ∧
+    X86Float.C.Double.div ⟨0⟩ ⟨0⟩ = ⟨0xFFF8000000000000⟩ := by decide +kernel
 -- `(int)NaN` and `(int)1e10`: saturation on A64, the signed integer indefinite
 -- `0x80…0` (`INT_MIN`) on x86
-example : (C.Double.toInt32AnnexF 0x7FF8000000000000#64).1 = 0#32 ∧
-    (X86Float.C.Double.toInt32AnnexF ⟨0x7FF8000000000000⟩).1.toBitVec = 0x80000000#32 := by decide +kernel
-example : (C.Double.toInt32AnnexF 0x4202A05F20000000#64).1 = 0x7FFFFFFF#32 ∧
-    (X86Float.C.Double.toInt32AnnexF ⟨0x4202A05F20000000⟩).1.toBitVec = 0x80000000#32 := by decide +kernel
+example : (C.Double.toInt32AnnexF ⟨0x7FF8000000000000⟩).1 = 0 ∧
+    (X86Float.C.Double.toInt32AnnexF ⟨0x7FF8000000000000⟩).1 = Int32.minValue := by decide +kernel
+example : (C.Double.toInt32AnnexF ⟨0x4202A05F20000000⟩).1 = Int32.maxValue ∧
+    (X86Float.C.Double.toInt32AnnexF ⟨0x4202A05F20000000⟩).1 = Int32.minValue := by decide +kernel
 -- `(uint64_t)-1.0`, `(unsigned)NaN` and `(unsigned)1e20`: saturation on A64,
 -- all ones (`UINT_MAX`) on x86, not the signed indefinite
-example : C.Double.toUInt64AnnexF 0xBFF0000000000000#64 = (0#64, { invalid := true }) ∧
+example : C.Double.toUInt64AnnexF ⟨0xBFF0000000000000⟩ = (0, { invalid := true }) ∧
     X86Float.C.Double.toUInt64AnnexF ⟨0xBFF0000000000000⟩ =
       (0xFFFFFFFFFFFFFFFF, { invalid := true }) := by decide +kernel
-example : (C.Double.toUInt32AnnexF 0x7FF8000000000000#64).1 = 0#32 ∧
-    (X86Float.C.Double.toUInt32AnnexF ⟨0x7FF8000000000000⟩).1.toBitVec = 0xFFFFFFFF#32 := by decide +kernel
-example : (C.Double.toUInt32AnnexF 0x4415AF1D78B58C40#64).1 = 0xFFFFFFFF#32 ∧
-    (X86Float.C.Double.toUInt32AnnexF ⟨0x4415AF1D78B58C40⟩).1.toBitVec = 0xFFFFFFFF#32 := by decide +kernel
-example : (C.Single.toUInt32AnnexF 0x7FC00000#32).1 = 0#32 ∧
-    (X86Float.C.Single.toUInt32AnnexF ⟨0x7FC00000⟩).1.toBitVec = 0xFFFFFFFF#32 := by decide +kernel
+example : (C.Double.toUInt32AnnexF ⟨0x7FF8000000000000⟩).1 = 0 ∧
+    (X86Float.C.Double.toUInt32AnnexF ⟨0x7FF8000000000000⟩).1 = 0xFFFFFFFF := by decide +kernel
+example : (C.Double.toUInt32AnnexF ⟨0x4415AF1D78B58C40⟩).1 = 0xFFFFFFFF ∧
+    (X86Float.C.Double.toUInt32AnnexF ⟨0x4415AF1D78B58C40⟩).1 = 0xFFFFFFFF := by decide +kernel
+example : (C.Single.toUInt32AnnexF ⟨0x7FC00000⟩).1 = 0 ∧
+    (X86Float.C.Single.toUInt32AnnexF ⟨0x7FC00000⟩).1 = 0xFFFFFFFF := by decide +kernel
 -- `fmin` is one instruction on A64 (`fminnm`); x86 `minsd` alone returns its
 -- second operand for a NaN, which C does not permit; both C views agree on
 -- non-signalling operands
-example : (X86Float.F64.minWith ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩).1.toBits =
-      0x7FF8000000000000#64 ∧
-    C.Double.fmin 0x3FF0000000000000#64 0x7FF8000000000000#64 =
-      (X86Float.C.Double.fmin ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩).toBits := by decide +kernel
+example : (X86Float.F64.minWith ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩).1 = ⟨0x7FF8000000000000⟩ ∧
+    C.Double.fmin ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩ =
+      X86Float.C.Double.fmin ⟨0x3FF0000000000000⟩ ⟨0x7FF8000000000000⟩ := by decide +kernel
 -- on a signalling NaN they differ, and both are permitted
-example : C.Double.fmin 0x7FF0000000000001#64 0x3FF0000000000000#64 = 0x7FF8000000000001#64 ∧
-    (X86Float.C.Double.fmin ⟨0x7FF0000000000001⟩ ⟨0x3FF0000000000000⟩).toBits = 0x3FF0000000000000#64 := by
+example : C.Double.fmin ⟨0x7FF0000000000001⟩ ⟨0x3FF0000000000000⟩ = ⟨0x7FF8000000000001⟩ ∧
+    X86Float.C.Double.fmin ⟨0x7FF0000000000001⟩ ⟨0x3FF0000000000000⟩ = ⟨0x3FF0000000000000⟩ := by
   decide +kernel
 
 /-! ## The compiled contract check -/
@@ -206,50 +205,70 @@ structure Ops (f : Format) where
   /-- `ofInt32`, `ofInt64`, `ofUInt32`, `ofUInt64` of the C view (`signed`,
   `wide`; a narrow source is the low 32 bits). -/
   ofInt : Bool → Bool → BitVec 64 → Bits f
-  /-- The same through the API in an environment, with flags. -/
+  /-- The same through the API in an environment (`ofInt64Env`, …), with flags. -/
   ofIntWith : Env → Bool → Bool → BitVec 64 → Bits f × Flags
 
+/-- The bits and flags of an outcome that does not trap (a trap gives the
+all-ones pattern, which no conversion from an integer returns). -/
+def okBits {α : Type} {w : Nat} (toBits : α → BitVec w) : Outcome α → BitVec w × Flags
+  | .ok r fl => (toBits r, fl)
+  | .trap _ fl => (BitVec.allOnes w, fl)
+
 def ops64 : Ops Format.binary64 where
-  bin
-    | .add => C.Double.add | .sub => C.Double.sub | .mul => C.Double.mul
-    | .div => C.Double.div | .fmin => C.Double.fmin | .fmax => C.Double.fmax
-  un
-    | .sqrt => C.Double.sqrt | .neg => C.Double.neg | .fabs => C.Double.fabs
-  fma := C.Double.fma
-  minmaxFlags max a b := if max then (F64.maxnmWith Env.default a b).2 else (F64.minnmWith Env.default a b).2
-  ti32 := C.Double.toInt32AnnexF
-  ti64 := C.Double.toInt64AnnexF
-  tu32 := C.Double.toUInt32AnnexF
-  tu64 := C.Double.toUInt64AnnexF
+  bin op a b :=
+    let (a, b) : F64 × F64 := (.ofBits a, .ofBits b)
+    (match op with
+      | .add => C.Double.add a b | .sub => C.Double.sub a b | .mul => C.Double.mul a b
+      | .div => C.Double.div a b | .fmin => C.Double.fmin a b | .fmax => C.Double.fmax a b).toBits
+  un op a :=
+    let a : F64 := .ofBits a
+    (match op with
+      | .sqrt => C.Double.sqrt a | .neg => C.Double.neg a | .fabs => C.Double.fabs a).toBits
+  fma a b c := (C.Double.fma (.ofBits a) (.ofBits b) (.ofBits c)).toBits
+  minmaxFlags max a b :=
+    if max then (F64.maxnmWith (.ofBits a) (.ofBits b)).2 else (F64.minnmWith (.ofBits a) (.ofBits b)).2
+  ti32 a := let r := C.Double.toInt32AnnexF (.ofBits a); (r.1.toBitVec, r.2)
+  ti64 a := let r := C.Double.toInt64AnnexF (.ofBits a); (r.1.toBitVec, r.2)
+  tu32 a := let r := C.Double.toUInt32AnnexF (.ofBits a); (r.1.toBitVec, r.2)
+  tu64 a := let r := C.Double.toUInt64AnnexF (.ofBits a); (r.1.toBitVec, r.2)
   ofInt
-    | true, true, x => C.Double.ofInt64 x | true, false, x => C.Double.ofInt32 (x.setWidth 32)
-    | false, true, x => C.Double.ofUInt64 x | false, false, x => C.Double.ofUInt32 (x.setWidth 32)
+    | true, true, x => (C.Double.ofInt64 (.ofBitVec x)).toBits
+    | true, false, x => (C.Double.ofInt32 (.ofBitVec (x.setWidth 32))).toBits
+    | false, true, x => (C.Double.ofUInt64 (.ofBitVec x)).toBits
+    | false, false, x => (C.Double.ofUInt32 (.ofBitVec (x.setWidth 32))).toBits
   ofIntWith
-    | env, true, true, x => F64.ofInt64With env x
-    | env, true, false, x => F64.ofInt32With env (x.setWidth 32)
-    | env, false, true, x => F64.ofUInt64With env x
-    | env, false, false, x => F64.ofUInt32With env (x.setWidth 32)
+    | env, true, true, x => okBits F64.toBits (F64.ofInt64Env env (.ofBitVec x))
+    | env, true, false, x => okBits F64.toBits (F64.ofInt32Env env (.ofBitVec (x.setWidth 32)))
+    | env, false, true, x => okBits F64.toBits (F64.ofUInt64Env env (.ofBitVec x))
+    | env, false, false, x => okBits F64.toBits (F64.ofUInt32Env env (.ofBitVec (x.setWidth 32)))
 
 def ops32 : Ops Format.binary32 where
-  bin
-    | .add => C.Single.add | .sub => C.Single.sub | .mul => C.Single.mul
-    | .div => C.Single.div | .fmin => C.Single.fmin | .fmax => C.Single.fmax
-  un
-    | .sqrt => C.Single.sqrt | .neg => C.Single.neg | .fabs => C.Single.fabs
-  fma := C.Single.fma
-  minmaxFlags max a b := if max then (F32.maxnmWith Env.default a b).2 else (F32.minnmWith Env.default a b).2
-  ti32 := C.Single.toInt32AnnexF
-  ti64 := C.Single.toInt64AnnexF
-  tu32 := C.Single.toUInt32AnnexF
-  tu64 := C.Single.toUInt64AnnexF
+  bin op a b :=
+    let (a, b) : F32 × F32 := (.ofBits a, .ofBits b)
+    (match op with
+      | .add => C.Single.add a b | .sub => C.Single.sub a b | .mul => C.Single.mul a b
+      | .div => C.Single.div a b | .fmin => C.Single.fmin a b | .fmax => C.Single.fmax a b).toBits
+  un op a :=
+    let a : F32 := .ofBits a
+    (match op with
+      | .sqrt => C.Single.sqrt a | .neg => C.Single.neg a | .fabs => C.Single.fabs a).toBits
+  fma a b c := (C.Single.fma (.ofBits a) (.ofBits b) (.ofBits c)).toBits
+  minmaxFlags max a b :=
+    if max then (F32.maxnmWith (.ofBits a) (.ofBits b)).2 else (F32.minnmWith (.ofBits a) (.ofBits b)).2
+  ti32 a := let r := C.Single.toInt32AnnexF (.ofBits a); (r.1.toBitVec, r.2)
+  ti64 a := let r := C.Single.toInt64AnnexF (.ofBits a); (r.1.toBitVec, r.2)
+  tu32 a := let r := C.Single.toUInt32AnnexF (.ofBits a); (r.1.toBitVec, r.2)
+  tu64 a := let r := C.Single.toUInt64AnnexF (.ofBits a); (r.1.toBitVec, r.2)
   ofInt
-    | true, true, x => C.Single.ofInt64 x | true, false, x => C.Single.ofInt32 (x.setWidth 32)
-    | false, true, x => C.Single.ofUInt64 x | false, false, x => C.Single.ofUInt32 (x.setWidth 32)
+    | true, true, x => (C.Single.ofInt64 (.ofBitVec x)).toBits
+    | true, false, x => (C.Single.ofInt32 (.ofBitVec (x.setWidth 32))).toBits
+    | false, true, x => (C.Single.ofUInt64 (.ofBitVec x)).toBits
+    | false, false, x => (C.Single.ofUInt32 (.ofBitVec (x.setWidth 32))).toBits
   ofIntWith
-    | env, true, true, x => F32.ofInt64With env x
-    | env, true, false, x => F32.ofInt32With env (x.setWidth 32)
-    | env, false, true, x => F32.ofUInt64With env x
-    | env, false, false, x => F32.ofUInt32With env (x.setWidth 32)
+    | env, true, true, x => okBits F32.toBits (F32.ofInt64Env env (.ofBitVec x))
+    | env, true, false, x => okBits F32.toBits (F32.ofInt32Env env (.ofBitVec (x.setWidth 32)))
+    | env, false, true, x => okBits F32.toBits (F32.ofUInt64Env env (.ofBitVec x))
+    | env, false, false, x => okBits F32.toBits (F32.ofUInt32Env env (.ofBitVec (x.setWidth 32)))
 
 /-- A fault variant on a floating-point result. -/
 def faultFloat {f : Format} (k : FaultKind) (r : Bits f) : Bits f :=
@@ -409,10 +428,10 @@ def checkC (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 
   let xs64 : List (Bits Format.binary64) := specials64 ++ randoms 64 40 1
   let xs32 : List (Bits Format.binary32) := specials32 ++ randoms 32 40 2
   let (c1, b1) ← checkFormat "double" ops64 xs64
-    (fun a => let r := faultFloat (f := Format.binary32) k (C.Double.toFloat a)
+    (fun a => let r := faultFloat (f := Format.binary32) k (C.Double.toFloat (.ofBits a)).toBits
       (r.toHex, decide (ConvertPermitted Format.binary64 Format.binary32 a r))) k quiet maxReport
   let (c2, b2) ← checkFormat "float" ops32 xs32
-    (fun a => let r := faultFloat (f := Format.binary64) k (C.Single.toDouble a)
+    (fun a => let r := faultFloat (f := Format.binary64) k (C.Single.toDouble (.ofBits a)).toBits
       (r.toHex, decide (ConvertPermitted Format.binary32 Format.binary64 a r))) k quiet maxReport
   return (c1 + c2, b1 + b2)
 

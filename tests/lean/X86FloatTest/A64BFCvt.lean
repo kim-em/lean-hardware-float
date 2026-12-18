@@ -24,8 +24,8 @@ Models of the library (`Model`), each a function of the FPCR value and the
 operand to an oracle outcome (`BFOracle.Out`: the bfloat16 result and the
 FPSR flags raised, or a trap with its cause and the flags written):
 
-* `api`: the compiled public API, `F32.toBF16With env` (or, with a trap
-  enable set, `F32.toBF16Env env`), and under FPCR = 0 the default
+* `api`: the compiled public API, `F32.toBF16With env.mode` when FPCR sets
+  only a rounding mode (otherwise `F32.toBF16Env env`), and under FPCR = 0 the default
   projection `F32.toBF16`, which must agree; it runs the `@[csimp]` hooks;
 * `api-env`: `F32.toBF16Env env` in every setting;
 * `ref`: `AArch64Float.Ref.bfcvt` / `Ref.EnvOps.bfcvt`;
@@ -65,18 +65,19 @@ abbrev Model := Nat → Nat → Out
 
 def apiModel : Model := fun fpcr =>
   let env := Env.ofFPCR (BitVec.ofNat 64 fpcr)
-  if fpcr &&& trapBits != 0 then fun a => ofOutcome (F32.toBF16Env env (BitVec.ofNat 32 a))
+  if fpcr &&& trapBits != 0 then fun a => ofOutcome ((F32.toBF16Env env (.ofBits (BitVec.ofNat 32 a))).map BF16.toBits)
   else if fpcr == 0 then fun a =>
-    let x := BitVec.ofNat 32 a
-    let r := F32.toBF16With env x
-    if F32.toBF16 x != r.1 then disagree else .ok r.1.toNat (flagsN r.2)
-  else fun a =>
-    let r := F32.toBF16With env (BitVec.ofNat 32 a)
-    .ok r.1.toNat (flagsN r.2)
+    let x : F32 := .ofBits (BitVec.ofNat 32 a)
+    let r := F32.toBF16With .nearestEven x
+    if F32.toBF16 x != r.1 then disagree else .ok r.1.toBits.toNat (flagsN r.2)
+  else if !env.fz && !env.dn && !env.ahp && !env.fz16 then fun a =>
+    let r := F32.toBF16With env.mode (.ofBits (BitVec.ofNat 32 a))
+    .ok r.1.toBits.toNat (flagsN r.2)
+  else fun a => ofOutcome ((F32.toBF16Env env (.ofBits (BitVec.ofNat 32 a))).map BF16.toBits)
 
 def apiEnvModel : Model := fun fpcr =>
   let env := Env.ofFPCR (BitVec.ofNat 64 fpcr)
-  fun a => ofOutcome (F32.toBF16Env env (BitVec.ofNat 32 a))
+  fun a => ofOutcome ((F32.toBF16Env env (.ofBits (BitVec.ofNat 32 a))).map BF16.toBits)
 
 def refModel : Model := fun fpcr =>
   let env := Env.ofFPCR (BitVec.ofNat 64 fpcr)

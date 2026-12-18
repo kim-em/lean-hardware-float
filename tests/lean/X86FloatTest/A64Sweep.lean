@@ -22,9 +22,11 @@ every unary input and every operand pair of the native half instructions,
 in every rounding mode.
 
 Models:
-* `api`: the compiled public API (`AArch64Float.F16`/`F32`/`F64` `…With`
-  forms; the `@[csimp]` hooks run the fast implementation), and under
-  FPCR = 0 also the default-environment projection, which must agree;
+* `api`: the compiled public API (`AArch64Float.F16`/`F32`/`F64`; the
+  `@[csimp]` hooks run the fast implementation): the `…With` forms in the
+  FPCR rounding mode when no other FPCR bit is set, and under FPCR = 0 also
+  the default-environment projection, which must agree; the `…Env` forms
+  otherwise;
 * `ref`: the reference implementation (`AArch64Float.Ref.EnvOps`);
 * `spec`: the specification (slow; for small ranges).
 The FPSR starts at 0 and no trap is enabled, so a trap is a mismatch.
@@ -44,80 +46,104 @@ abbrev Model2 := UInt64 → UInt64 → UInt64 × UInt32
   (if fl.overflow then 4 else 0) ||| (if fl.underflow then 8 else 0) |||
   (if fl.precision then 0x10 else 0) ||| (if fl.denormal then 0x80 else 0)
 
-@[inline] def o {w : Nat} (r : BitVec w × Flags) : UInt64 × UInt32 := (r.1.toNat.toUInt64, flagsU r.2)
+/-- A result as the driver's destination register. -/
+class Word (α : Type) where
+  word : α → UInt64
 
-/-- Under FPCR = 0, the projection `d` must agree with the `…With` result;
-otherwise an impossible flag word is returned, so the record mismatches. -/
-@[inline] def withProj {w : Nat} (dflt : Bool) (r : BitVec w × Flags) (d : Unit → BitVec w) :
-    UInt64 × UInt32 :=
-  if dflt && d () != r.1 then (r.1.toNat.toUInt64, 0xFFFFFFFF) else o r
+instance : Word F16 := ⟨(·.bits.toUInt64)⟩
+instance : Word BF16 := ⟨(·.bits.toUInt64)⟩
+instance : Word F32 := ⟨(·.bits.toUInt64)⟩
+instance : Word F64 := ⟨(·.bits)⟩
+instance : Word Int32 := ⟨(·.toUInt32.toUInt64)⟩
+instance : Word Int64 := ⟨(·.toUInt64)⟩
+instance : Word UInt32 := ⟨(·.toUInt64)⟩
+instance : Word UInt64 := ⟨id⟩
+instance {w : Nat} : Word (BitVec w) := ⟨(·.toNat.toUInt64)⟩
 
-def h (x : UInt64) : BitVec 16 := x.toUInt16.toBitVec
-def s (x : UInt64) : BitVec 32 := x.toUInt32.toBitVec
-def d (x : UInt64) : BitVec 64 := x.toBitVec
+@[inline] def o {α : Type} [Word α] (r : α × Flags) : UInt64 × UInt32 := (Word.word r.1, flagsU r.2)
+
+/-- The `api` model of one instruction.  When FPCR sets at most a rounding
+mode, the `…With` form `w` in that mode, and under FPCR = 0 the projection
+`d` must agree with it (otherwise an impossible flag word is returned, so
+the record mismatches); with any other FPCR bit set, the `…Env` form `e`
+(no trap is enabled, so a trap mismatches). -/
+@[inline] def api {α : Type} [Word α] [BEq α] (env : Env) (dflt : Bool)
+    (w : RoundingMode → α × Flags) (e : Unit → Outcome α) (d : Unit → α) : UInt64 × UInt32 :=
+  if !env.fz && !env.fz16 && !env.dn && !env.ahp then
+    let r := w env.mode
+    if dflt && d () != r.1 then (Word.word r.1, 0xFFFFFFFF) else o r
+  else match e () with
+    | .ok r fl => (Word.word r, flagsU fl)
+    | .trap _ fl => (0xA5A5A5A5A5A5A5A5, flagsU fl ||| 0x80000000)
+
+def h (x : UInt64) : F16 := ⟨x.toUInt16⟩
+def s (x : UInt64) : F32 := ⟨x.toUInt32⟩
+def d (x : UInt64) : F64 := ⟨x⟩
+def i32 (x : UInt64) : Int32 := x.toUInt32.toInt32
+def u32 (x : UInt64) : UInt32 := x.toUInt32
 
 /-- The `api` model of a half-precision instruction (two operands, or one). -/
 def apiH (env : Env) (dflt : Bool) : String → Option Model2
-  | "fadd_h" => some fun a b => withProj dflt (F16.addWith env (h a) (h b)) fun _ => F16.add (h a) (h b)
-  | "fsub_h" => some fun a b => withProj dflt (F16.subWith env (h a) (h b)) fun _ => F16.sub (h a) (h b)
-  | "fmul_h" => some fun a b => withProj dflt (F16.mulWith env (h a) (h b)) fun _ => F16.mul (h a) (h b)
-  | "fdiv_h" => some fun a b => withProj dflt (F16.divWith env (h a) (h b)) fun _ => F16.div (h a) (h b)
-  | "fnmul_h" => some fun a b => withProj dflt (F16.nmulWith env (h a) (h b)) fun _ => F16.nmul (h a) (h b)
-  | "fmin_h" => some fun a b => withProj dflt (F16.minWith env (h a) (h b)) fun _ => F16.min (h a) (h b)
-  | "fmax_h" => some fun a b => withProj dflt (F16.maxWith env (h a) (h b)) fun _ => F16.max (h a) (h b)
-  | "fminnm_h" => some fun a b => withProj dflt (F16.minnmWith env (h a) (h b)) fun _ => F16.minnm (h a) (h b)
-  | "fmaxnm_h" => some fun a b => withProj dflt (F16.maxnmWith env (h a) (h b)) fun _ => F16.maxnm (h a) (h b)
-  | "fcmp_h" => some fun a b => withProj dflt (F16.cmpWith env (h a) (h b)) fun _ => F16.cmp (h a) (h b)
-  | "fcmpe_h" => some fun a b => withProj dflt (F16.cmpeWith env (h a) (h b)) fun _ => F16.cmpe (h a) (h b)
-  | "fsqrt_h" => some fun a _ => withProj dflt (F16.sqrtWith env (h a)) fun _ => F16.sqrt (h a)
-  | "fneg_h" => some fun a _ => ((F16.neg (h a)).toNat.toUInt64, 0)
-  | "fabs_h" => some fun a _ => ((F16.abs (h a)).toNat.toUInt64, 0)
-  | "fcvt_h2s" => some fun a _ => withProj dflt (F16.toF32With env (h a)) fun _ => F16.toF32 (h a)
-  | "fcvt_h2d" => some fun a _ => withProj dflt (F16.toF64With env (h a)) fun _ => F16.toF64 (h a)
-  | "fcvtzs_h2w" => some fun a _ => withProj dflt (F16.cvtzs32With env (h a)) fun _ => F16.cvtzs32 (h a)
-  | "fcvtzs_h2x" => some fun a _ => withProj dflt (F16.cvtzs64With env (h a)) fun _ => F16.cvtzs64 (h a)
-  | "fcvtzu_h2w" => some fun a _ => withProj dflt (F16.cvtzu32With env (h a)) fun _ => F16.cvtzu32 (h a)
-  | "fcvtzu_h2x" => some fun a _ => withProj dflt (F16.cvtzu64With env (h a)) fun _ => F16.cvtzu64 (h a)
-  | "fcvtns_h2w" => some fun a _ => withProj dflt (F16.cvtns32With env (h a)) fun _ => F16.cvtns32 (h a)
-  | "fcvtns_h2x" => some fun a _ => withProj dflt (F16.cvtns64With env (h a)) fun _ => F16.cvtns64 (h a)
-  | "fcvtnu_h2w" => some fun a _ => withProj dflt (F16.cvtnu32With env (h a)) fun _ => F16.cvtnu32 (h a)
-  | "fcvtnu_h2x" => some fun a _ => withProj dflt (F16.cvtnu64With env (h a)) fun _ => F16.cvtnu64 (h a)
-  | "fcvtas_h2w" => some fun a _ => withProj dflt (F16.cvtas32With env (h a)) fun _ => F16.cvtas32 (h a)
-  | "fcvtas_h2x" => some fun a _ => withProj dflt (F16.cvtas64With env (h a)) fun _ => F16.cvtas64 (h a)
-  | "fcvtau_h2w" => some fun a _ => withProj dflt (F16.cvtau32With env (h a)) fun _ => F16.cvtau32 (h a)
-  | "fcvtau_h2x" => some fun a _ => withProj dflt (F16.cvtau64With env (h a)) fun _ => F16.cvtau64 (h a)
-  | "fcvtms_h2w" => some fun a _ => withProj dflt (F16.cvtms32With env (h a)) fun _ => F16.cvtms32 (h a)
-  | "fcvtms_h2x" => some fun a _ => withProj dflt (F16.cvtms64With env (h a)) fun _ => F16.cvtms64 (h a)
-  | "fcvtmu_h2w" => some fun a _ => withProj dflt (F16.cvtmu32With env (h a)) fun _ => F16.cvtmu32 (h a)
-  | "fcvtmu_h2x" => some fun a _ => withProj dflt (F16.cvtmu64With env (h a)) fun _ => F16.cvtmu64 (h a)
-  | "fcvtps_h2w" => some fun a _ => withProj dflt (F16.cvtps32With env (h a)) fun _ => F16.cvtps32 (h a)
-  | "fcvtps_h2x" => some fun a _ => withProj dflt (F16.cvtps64With env (h a)) fun _ => F16.cvtps64 (h a)
-  | "fcvtpu_h2w" => some fun a _ => withProj dflt (F16.cvtpu32With env (h a)) fun _ => F16.cvtpu32 (h a)
-  | "fcvtpu_h2x" => some fun a _ => withProj dflt (F16.cvtpu64With env (h a)) fun _ => F16.cvtpu64 (h a)
+  | "fadd_h" => some fun a b => api env dflt (fun rm => F16.addWith rm (h a) (h b)) (fun _ => F16.addEnv env (h a) (h b)) fun _ => F16.add (h a) (h b)
+  | "fsub_h" => some fun a b => api env dflt (fun rm => F16.subWith rm (h a) (h b)) (fun _ => F16.subEnv env (h a) (h b)) fun _ => F16.sub (h a) (h b)
+  | "fmul_h" => some fun a b => api env dflt (fun rm => F16.mulWith rm (h a) (h b)) (fun _ => F16.mulEnv env (h a) (h b)) fun _ => F16.mul (h a) (h b)
+  | "fdiv_h" => some fun a b => api env dflt (fun rm => F16.divWith rm (h a) (h b)) (fun _ => F16.divEnv env (h a) (h b)) fun _ => F16.div (h a) (h b)
+  | "fnmul_h" => some fun a b => api env dflt (fun rm => F16.nmulWith rm (h a) (h b)) (fun _ => F16.nmulEnv env (h a) (h b)) fun _ => F16.nmul (h a) (h b)
+  | "fmin_h" => some fun a b => api env dflt (fun _ => F16.minWith (h a) (h b)) (fun _ => F16.minEnv env (h a) (h b)) fun _ => F16.min (h a) (h b)
+  | "fmax_h" => some fun a b => api env dflt (fun _ => F16.maxWith (h a) (h b)) (fun _ => F16.maxEnv env (h a) (h b)) fun _ => F16.max (h a) (h b)
+  | "fminnm_h" => some fun a b => api env dflt (fun _ => F16.minnmWith (h a) (h b)) (fun _ => F16.minnmEnv env (h a) (h b)) fun _ => F16.minnm (h a) (h b)
+  | "fmaxnm_h" => some fun a b => api env dflt (fun _ => F16.maxnmWith (h a) (h b)) (fun _ => F16.maxnmEnv env (h a) (h b)) fun _ => F16.maxnm (h a) (h b)
+  | "fcmp_h" => some fun a b => api env dflt (fun _ => F16.cmpWith (h a) (h b)) (fun _ => F16.cmpEnv env (h a) (h b)) fun _ => F16.cmp (h a) (h b)
+  | "fcmpe_h" => some fun a b => api env dflt (fun _ => F16.cmpeWith (h a) (h b)) (fun _ => F16.cmpeEnv env (h a) (h b)) fun _ => F16.cmpe (h a) (h b)
+  | "fsqrt_h" => some fun a _ => api env dflt (fun rm => F16.sqrtWith rm (h a)) (fun _ => F16.sqrtEnv env (h a)) fun _ => F16.sqrt (h a)
+  | "fneg_h" => some fun a _ => (Word.word (h a).neg, 0)
+  | "fabs_h" => some fun a _ => (Word.word (h a).abs, 0)
+  | "fcvt_h2s" => some fun a _ => api env dflt (fun _ => F16.toF32With (h a)) (fun _ => F16.toF32Env env (h a)) fun _ => F16.toF32 (h a)
+  | "fcvt_h2d" => some fun a _ => api env dflt (fun _ => F16.toF64With (h a)) (fun _ => F16.toF64Env env (h a)) fun _ => F16.toF64 (h a)
+  | "fcvtzs_h2w" => some fun a _ => api env dflt (fun _ => F16.cvtzs32With (h a)) (fun _ => F16.cvtzs32Env env (h a)) fun _ => F16.cvtzs32 (h a)
+  | "fcvtzs_h2x" => some fun a _ => api env dflt (fun _ => F16.cvtzs64With (h a)) (fun _ => F16.cvtzs64Env env (h a)) fun _ => F16.cvtzs64 (h a)
+  | "fcvtzu_h2w" => some fun a _ => api env dflt (fun _ => F16.cvtzu32With (h a)) (fun _ => F16.cvtzu32Env env (h a)) fun _ => F16.cvtzu32 (h a)
+  | "fcvtzu_h2x" => some fun a _ => api env dflt (fun _ => F16.cvtzu64With (h a)) (fun _ => F16.cvtzu64Env env (h a)) fun _ => F16.cvtzu64 (h a)
+  | "fcvtns_h2w" => some fun a _ => api env dflt (fun _ => F16.cvtns32With (h a)) (fun _ => F16.cvtns32Env env (h a)) fun _ => F16.cvtns32 (h a)
+  | "fcvtns_h2x" => some fun a _ => api env dflt (fun _ => F16.cvtns64With (h a)) (fun _ => F16.cvtns64Env env (h a)) fun _ => F16.cvtns64 (h a)
+  | "fcvtnu_h2w" => some fun a _ => api env dflt (fun _ => F16.cvtnu32With (h a)) (fun _ => F16.cvtnu32Env env (h a)) fun _ => F16.cvtnu32 (h a)
+  | "fcvtnu_h2x" => some fun a _ => api env dflt (fun _ => F16.cvtnu64With (h a)) (fun _ => F16.cvtnu64Env env (h a)) fun _ => F16.cvtnu64 (h a)
+  | "fcvtas_h2w" => some fun a _ => api env dflt (fun _ => F16.cvtas32With (h a)) (fun _ => F16.cvtas32Env env (h a)) fun _ => F16.cvtas32 (h a)
+  | "fcvtas_h2x" => some fun a _ => api env dflt (fun _ => F16.cvtas64With (h a)) (fun _ => F16.cvtas64Env env (h a)) fun _ => F16.cvtas64 (h a)
+  | "fcvtau_h2w" => some fun a _ => api env dflt (fun _ => F16.cvtau32With (h a)) (fun _ => F16.cvtau32Env env (h a)) fun _ => F16.cvtau32 (h a)
+  | "fcvtau_h2x" => some fun a _ => api env dflt (fun _ => F16.cvtau64With (h a)) (fun _ => F16.cvtau64Env env (h a)) fun _ => F16.cvtau64 (h a)
+  | "fcvtms_h2w" => some fun a _ => api env dflt (fun _ => F16.cvtms32With (h a)) (fun _ => F16.cvtms32Env env (h a)) fun _ => F16.cvtms32 (h a)
+  | "fcvtms_h2x" => some fun a _ => api env dflt (fun _ => F16.cvtms64With (h a)) (fun _ => F16.cvtms64Env env (h a)) fun _ => F16.cvtms64 (h a)
+  | "fcvtmu_h2w" => some fun a _ => api env dflt (fun _ => F16.cvtmu32With (h a)) (fun _ => F16.cvtmu32Env env (h a)) fun _ => F16.cvtmu32 (h a)
+  | "fcvtmu_h2x" => some fun a _ => api env dflt (fun _ => F16.cvtmu64With (h a)) (fun _ => F16.cvtmu64Env env (h a)) fun _ => F16.cvtmu64 (h a)
+  | "fcvtps_h2w" => some fun a _ => api env dflt (fun _ => F16.cvtps32With (h a)) (fun _ => F16.cvtps32Env env (h a)) fun _ => F16.cvtps32 (h a)
+  | "fcvtps_h2x" => some fun a _ => api env dflt (fun _ => F16.cvtps64With (h a)) (fun _ => F16.cvtps64Env env (h a)) fun _ => F16.cvtps64 (h a)
+  | "fcvtpu_h2w" => some fun a _ => api env dflt (fun _ => F16.cvtpu32With (h a)) (fun _ => F16.cvtpu32Env env (h a)) fun _ => F16.cvtpu32 (h a)
+  | "fcvtpu_h2x" => some fun a _ => api env dflt (fun _ => F16.cvtpu64With (h a)) (fun _ => F16.cvtpu64Env env (h a)) fun _ => F16.cvtpu64 (h a)
   | _ => none
 
 /-- The `api` model of a single-precision unary instruction. -/
 def apiS (env : Env) (dflt : Bool) : String → Option Model2
-  | "fsqrt_s" => some fun a _ => withProj dflt (F32.sqrtWith env (s a)) fun _ => F32.sqrt (s a)
-  | "fneg_s" => some fun a _ => ((F32.neg (s a)).toNat.toUInt64, 0)
-  | "fabs_s" => some fun a _ => ((F32.abs (s a)).toNat.toUInt64, 0)
-  | "fcvt_s2d" => some fun a _ => withProj dflt (F32.toF64With env (s a)) fun _ => F32.toF64 (s a)
-  | "fcvt_s2h" => some fun a _ => withProj dflt (F32.toF16With env (s a)) fun _ => F32.toF16 (s a)
-  | "bfcvt" => some fun a _ => withProj dflt (F32.toBF16With env (s a)) fun _ => F32.toBF16 (s a)
-  | "fcvtzs_s2w" => some fun a _ => withProj dflt (F32.cvtzs32With env (s a)) fun _ => F32.cvtzs32 (s a)
-  | "fcvtzs_s2x" => some fun a _ => withProj dflt (F32.cvtzs64With env (s a)) fun _ => F32.cvtzs64 (s a)
-  | "fcvtzu_s2w" => some fun a _ => withProj dflt (F32.cvtzu32With env (s a)) fun _ => F32.cvtzu32 (s a)
-  | "fcvtzu_s2x" => some fun a _ => withProj dflt (F32.cvtzu64With env (s a)) fun _ => F32.cvtzu64 (s a)
-  | "fcvtns_s2w" => some fun a _ => withProj dflt (F32.cvtns32With env (s a)) fun _ => F32.cvtns32 (s a)
-  | "fcvtms_s2w" => some fun a _ => withProj dflt (F32.cvtms32With env (s a)) fun _ => F32.cvtms32 (s a)
-  | "fcvtps_s2w" => some fun a _ => withProj dflt (F32.cvtps32With env (s a)) fun _ => F32.cvtps32 (s a)
-  | "fcvtas_s2w" => some fun a _ => withProj dflt (F32.cvtas32With env (s a)) fun _ => F32.cvtas32 (s a)
-  | "scvtf_w2s" => some fun a _ => withProj dflt (F32.ofInt32With env (s a)) fun _ => F32.ofInt32 (s a)
-  | "ucvtf_w2s" => some fun a _ => withProj dflt (F32.ofUInt32With env (s a)) fun _ => F32.ofUInt32 (s a)
-  | "scvtf_w2h" => some fun a _ => withProj dflt (F16.ofInt32With env (s a)) fun _ => F16.ofInt32 (s a)
-  | "ucvtf_w2h" => some fun a _ => withProj dflt (F16.ofUInt32With env (s a)) fun _ => F16.ofUInt32 (s a)
-  | "scvtf_w2d" => some fun a _ => withProj dflt (F64.ofInt32With env (s a)) fun _ => F64.ofInt32 (s a)
-  | "ucvtf_w2d" => some fun a _ => withProj dflt (F64.ofUInt32With env (s a)) fun _ => F64.ofUInt32 (s a)
+  | "fsqrt_s" => some fun a _ => api env dflt (fun rm => F32.sqrtWith rm (s a)) (fun _ => F32.sqrtEnv env (s a)) fun _ => F32.sqrt (s a)
+  | "fneg_s" => some fun a _ => (Word.word (s a).neg, 0)
+  | "fabs_s" => some fun a _ => (Word.word (s a).abs, 0)
+  | "fcvt_s2d" => some fun a _ => api env dflt (fun _ => F32.toF64With (s a)) (fun _ => F32.toF64Env env (s a)) fun _ => F32.toF64 (s a)
+  | "fcvt_s2h" => some fun a _ => api env dflt (fun rm => F32.toF16With rm (s a)) (fun _ => F32.toF16Env env (s a)) fun _ => F32.toF16 (s a)
+  | "bfcvt" => some fun a _ => api env dflt (fun rm => F32.toBF16With rm (s a)) (fun _ => F32.toBF16Env env (s a)) fun _ => F32.toBF16 (s a)
+  | "fcvtzs_s2w" => some fun a _ => api env dflt (fun _ => F32.cvtzs32With (s a)) (fun _ => F32.cvtzs32Env env (s a)) fun _ => F32.cvtzs32 (s a)
+  | "fcvtzs_s2x" => some fun a _ => api env dflt (fun _ => F32.cvtzs64With (s a)) (fun _ => F32.cvtzs64Env env (s a)) fun _ => F32.cvtzs64 (s a)
+  | "fcvtzu_s2w" => some fun a _ => api env dflt (fun _ => F32.cvtzu32With (s a)) (fun _ => F32.cvtzu32Env env (s a)) fun _ => F32.cvtzu32 (s a)
+  | "fcvtzu_s2x" => some fun a _ => api env dflt (fun _ => F32.cvtzu64With (s a)) (fun _ => F32.cvtzu64Env env (s a)) fun _ => F32.cvtzu64 (s a)
+  | "fcvtns_s2w" => some fun a _ => api env dflt (fun _ => F32.cvtns32With (s a)) (fun _ => F32.cvtns32Env env (s a)) fun _ => F32.cvtns32 (s a)
+  | "fcvtms_s2w" => some fun a _ => api env dflt (fun _ => F32.cvtms32With (s a)) (fun _ => F32.cvtms32Env env (s a)) fun _ => F32.cvtms32 (s a)
+  | "fcvtps_s2w" => some fun a _ => api env dflt (fun _ => F32.cvtps32With (s a)) (fun _ => F32.cvtps32Env env (s a)) fun _ => F32.cvtps32 (s a)
+  | "fcvtas_s2w" => some fun a _ => api env dflt (fun _ => F32.cvtas32With (s a)) (fun _ => F32.cvtas32Env env (s a)) fun _ => F32.cvtas32 (s a)
+  | "scvtf_w2s" => some fun a _ => api env dflt (fun rm => F32.ofInt32With rm (i32 a)) (fun _ => F32.ofInt32Env env (i32 a)) fun _ => F32.ofInt32 (i32 a)
+  | "ucvtf_w2s" => some fun a _ => api env dflt (fun rm => F32.ofUInt32With rm (u32 a)) (fun _ => F32.ofUInt32Env env (u32 a)) fun _ => F32.ofUInt32 (u32 a)
+  | "scvtf_w2h" => some fun a _ => api env dflt (fun rm => F16.ofInt32With rm (i32 a)) (fun _ => F16.ofInt32Env env (i32 a)) fun _ => F16.ofInt32 (i32 a)
+  | "ucvtf_w2h" => some fun a _ => api env dflt (fun rm => F16.ofUInt32With rm (u32 a)) (fun _ => F16.ofUInt32Env env (u32 a)) fun _ => F16.ofUInt32 (u32 a)
+  | "scvtf_w2d" => some fun a _ => api env dflt (fun rm => F64.ofInt32With rm (i32 a)) (fun _ => F64.ofInt32Env env (i32 a)) fun _ => F64.ofInt32 (i32 a)
+  | "ucvtf_w2d" => some fun a _ => api env dflt (fun rm => F64.ofUInt32With rm (u32 a)) (fun _ => F64.ofUInt32Env env (u32 a)) fun _ => F64.ofUInt32 (u32 a)
   | _ => none
 
 /-- A model from a driver-command model (`refReply`, `X86FloatTest.A64.model`). -/

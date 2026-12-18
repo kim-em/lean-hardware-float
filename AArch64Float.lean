@@ -50,9 +50,12 @@ Reference Manual's pseudocode (DDI 0487), and binary128 `long double`:
 * `AArch64Float.Spec`: every A64 instruction in scope, generic in the
   format, returning the result bits and the FPSR flags;
 * `AArch64Float.EnvOps`, `Outcome.Permitted`: trapped exceptions;
-* `AArch64Float.F16`/`F32`/`F64`: the API on `BitVec 16/32/64`
-  (`AArch64Float/API.lean`), with the default-environment projections of
-  its environment forms (`AArch64Float/APIEnv.lean`) and the comparison
+* `AArch64Float.F16`/`F32`/`F64`: the API on the value types
+  `IEEEFloat.F16`/`BF16`/`F32`/`F64` (`AArch64Float/API.lean`): `F64.add`
+  in the default environment, `F64.addWith rm` with the flags,
+  `F64.addEnv env` with traps; classification, `neg` and `abs` are the
+  value types' own.  With the default-environment projections of the
+  environment forms (`AArch64Float/APIEnv.lean`) and the comparison
   predicates (`F64.cmpPred`, `AArch64Float/CmpPred.lean`);
 * how it runs: the API is definitionally the specification, and compiled
   code runs the fast implementation in integer arithmetic

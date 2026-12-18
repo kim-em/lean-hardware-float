@@ -25,7 +25,7 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | Hardware, AArch64 (`tests/hw/a64`, real A64 instructions) | yes | yes | yes | all six cumulative flags (`IOC DZC OFC UFC IXC IDC`), as accumulated onto a supplied starting FPSR | yes: the saturated integer, and the zero-extension of a `W` write | `NZCV` of `fcmp`/`fcmpe` (in place of the x86 triple) | yes, where the FPCR trap enables stick: trap taken, destination (`v0`, `x0` or `NZCV`) unwritten, FPSR at the trap; otherwise reported as unsupported, never as a pass | every FPCR setting of `RMode FZ FZ16 DN AHP` and the trap enables, with `AH FIZ NEP` = 0 | yes: the hardware oracle for AArch64 (Integer column: saturated values; flags column: FPSR; comparison column: `NZCV`) | n/a |
 | Host model (`hostModel`, Lean `Float`/`Float32`) | yes | | yes | | | | | default MXCSR only | yes, on AArch64 hardware (`a64hwdiff --model host`): `fadd fsub fmul fdiv fsqrt` at S and D, `fcvt` S↔D, `scvtf`/`ucvtf` to S and D; FPCR = 0, non-NaN result bits only | n/a |
 | Native path against hardware (`nativeModel`, `hwdiff --model native`, and `seqdiff` for the unsigned conversions: the default-rounding API compiled to core `Float`/`Float32`, with the integer fallback) | yes | yes | yes | | | | | MXCSR control bits `0x1F80`, any sticky bits | yes, on AArch64 hardware (`a64hwdiff --model native`): `fadd fsub fmul fdiv fsqrt fmadd ucvtf scvtf fcvtzs fcvtzu` at S and D; FPCR = 0, any FPSR, the whole result | n/a |
-| Native path against the integer implementation (`lake test` block `native`) | yes | yes | yes | | n/a | n/a | | default only (round to nearest even) | yes: the A64 `F32`/`F64` arithmetic, integer conversions and C view, against the `…With Env.default` forms, on whichever host runs `lake test` | n/a |
+| Native path against the integer implementation (`lake test` block `native`) | yes | yes | yes | | n/a | n/a | | default only (round to nearest even) | yes: the A64 `F32`/`F64` arithmetic, integer conversions and C view, against the `…With .nearestEven` forms, on whichever host runs `lake test` | n/a |
 | Core `Float` statements (`lake test` block `core-float`: the bridge theorems run on compiled `Float`/`Float32`) | yes, after mapping every NaN to the canonical one | no (core has one NaN) | yes | core has none; on the library side, the denormal and invalid flags of the neutral `minimum`, `maximum` and `…Number` operations at both widths | the saturated or in-range value each statement fixes | n/a | | default only | yes: the A64 statements (arithmetic, `madd`, comparisons, sign operations, the `fmin` family and the integer conversions), on whichever host runs `lake test` | n/a |
 | Field reading (`CoreTypes.fieldRead`; `lake test` block `core-types`) | yes: compiled `decode` against it; `encode` only as the round trip `encode (decode b) = b`; core's `unpack`/`pack` on non-NaN encodings | yes | yes | n/a (no flags) | n/a | n/a | | n/a (no environment) | n/a: the encoding layer is architecture-neutral | n/a |
 | Specification, tiny formats (exhaustive) | yes | yes | yes | all six | n/a | n/a | | all rounding modes | yes: `lake test` block `a64-tiny`, under the AArch64 policy (tininess before rounding, flushing, `DN`) | n/a |
@@ -608,8 +608,8 @@ Notes:
     trap replies.  Models
     (`A64HwModels.lean`): `spec` (`AArch64Float.EnvOps`), `ref`
     (`AArch64Float.Ref.EnvOps`, the default), `api` (the public
-    `F16`/`F32`/`F64` functions, `…Env`, `…With` and the default
-    projections, compiled through the `@[csimp]` hooks of
+    `F16`/`F32`/`F64` functions, `…Env`, `…With` (in the FPCR rounding
+    mode, when no other FPCR bit is set) and the default projections, compiled through the `@[csimp]` hooks of
     `AArch64Float/Csimp.lean`; the three forms must also agree with each
     other), `host` (Lean `Float`/`Float32` and the integer-to-float
     conversions, on the machine's own FPU: FPCR = 0, non-NaN result bits,
@@ -739,9 +739,10 @@ Notes:
   whole destination and the FPSR cumulative flags of every record (16
   bytes: result, FPSR, status; FPSR starts at 0, no trap enabled).
   Models: `api` (the default and the model of the recorded runs: the compiled public
-  API `F16`/`F32`/`F64` `…With`, through the `@[csimp]` hooks into
-  `AArch64Float.Fast`, and under FPCR = 0 also the default projection,
-  for the integer conversions too),
+  API `F16`/`F32`/`F64`, through the `@[csimp]` hooks into
+  `AArch64Float.Fast`: `…With` in the FPCR rounding mode when no other
+  FPCR bit is set, and under FPCR = 0 also the default projection, for the
+  integer conversions too; `…Env` otherwise),
   `ref` (`AArch64Float.Ref.EnvOps`) and `spec`.  Exit status: 0 pass,
   1 mismatches, 2 usage (a range outside the source width or empty),
   3 infrastructure (driver missing, short output, any byte after the
@@ -804,9 +805,9 @@ Notes:
   one (the library's default `TrapImpl`: report that one, write the
   untrapped flags raised); its own known answers (the three hardware
   self-check cases and the bit examples of docs/SPEC.md §20) are checked
-  first.  Models (`A64BFCvt.lean`): `api` (`F32.toBF16With env`, or
-  `F32.toBF16Env env` with a trap enable set, and under FPCR = 0 also
-  `F32.toBF16`), `api-env` (`F32.toBF16Env` always), `ref`, `spec`.
+  first.  Models (`A64BFCvt.lean`): `api` (`F32.toBF16With env.mode` when
+  FPCR sets only a rounding mode, otherwise `F32.toBF16Env env`, and under
+  FPCR = 0 also `F32.toBF16`), `api-env` (`F32.toBF16Env` always), `ref`, `spec`.
   Compared: the bfloat16 result and the six flags exactly, or the trap
   cause and the FPSR written.  Input sets: `all` (2^32) and `edge` (the
   2^25 operands with exponent field 0 or 255; `FZ` and `DN` act on no

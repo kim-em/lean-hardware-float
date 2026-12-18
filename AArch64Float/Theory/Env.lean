@@ -51,7 +51,7 @@ The AArch64 counterpart of `X86Float.Theory.Env` (PLAN.md, *Theory*,
   subnormal is, raising nothing (`flushInput_eq`, `unpack1_flush`,
   `unpack2_flush`, `unpack3_flush`, `flushFlags_half`; as instructions
   `fadd_flush`, `fmul_flush`, `fdiv_flush`, `fsqrt_flush`, `fmadd_flush`,
-  `compare_flush_operands`, `toFixed_flush_operand`, and `fadd_idc`,
+  `fpCompare_flush_operands`, `toFixed_flush_operand`, and `fadd_idc`,
   `fsqrt_idc`, `fmadd_idc`).  Output flushing: a nonzero result tiny before
   rounding is the zero of its sign with `UFC` alone (`round_flush_tiny`);
   otherwise rounding is the unflushed one (`round_flush_not_tiny`,
@@ -196,8 +196,6 @@ theorem flagsOfFPSR_or_fpsrOfFlags (x : BitVec 64) (fl : Flags) :
 theorem Env.ofFPCR_zero : Env.ofFPCR 0 = Env.default := by decide
 
 theorem Env.toFPCR_default : Env.default.toFPCR = 0 := by decide
-
-theorem Env.mode_default : Env.default.mode = .nearestEven := rfl
 
 theorem Env.traps_default : Env.default.traps = {} := rfl
 
@@ -451,17 +449,17 @@ theorem forUnpack_eq {e₁ e₂ : Env} (h : e₁.flushBit f = e₂.flushBit f) :
 
 /-- **`fcmp` and `fcmpe` read only the flush bit**: not `RMode`, `DN`, `AHP`
 or the trap enables. -/
-theorem compare_flush {e₁ e₂ : Env} (h : e₁.flushBit f = e₂.flushBit f) (s : Bool) (a b : Bits f) :
-    Spec.compare f e₁ s a b = Spec.compare f e₂ s a b := by
-  have : ∀ e : Env, Spec.compare f e s a b =
+theorem fpCompare_flush {e₁ e₂ : Env} (h : e₁.flushBit f = e₂.flushBit f) (s : Bool) (a b : Bits f) :
+    Spec.fpCompare f e₁ s a b = Spec.fpCompare f e₂ s a b := by
+  have : ∀ e : Env, Spec.fpCompare f e s a b =
       (Spec.nzcv (IEEEFloat.Spec.compare (Policy.forUnpack (aarch64Policy e) f) f s a b).1,
         (IEEEFloat.Spec.compare (Policy.forUnpack (aarch64Policy e) f) f s a b).2) := fun _ => rfl
   rw [this, this, forUnpack_eq h]
 
 theorem fcmp_flush {e₁ e₂ : Env} (h : e₁.flushBit f = e₂.flushBit f) (a b : Bits f) :
-    Spec.fcmp f e₁ a b = Spec.fcmp f e₂ a b := compare_flush h _ _ _
+    Spec.fcmp f e₁ a b = Spec.fcmp f e₂ a b := fpCompare_flush h _ _ _
 theorem fcmpe_flush {e₁ e₂ : Env} (h : e₁.flushBit f = e₂.flushBit f) (a b : Bits f) :
-    Spec.fcmpe f e₁ a b = Spec.fcmpe f e₂ a b := compare_flush h _ _ _
+    Spec.fcmpe f e₁ a b = Spec.fcmpe f e₂ a b := fpCompare_flush h _ _ _
 
 /-- **The conversions to integer read only the flush bit**: they round in the
 instruction's own mode, so not even `RMode` matters. -/
@@ -1065,9 +1063,9 @@ theorem fmadd_flush (n m a : Bits f) (ha : a.isSubnormal = true) :
 
 /-- `fcmp`/`fcmpe` compare the flushed operands: under the flush bit a
 subnormal compares as a zero. -/
-theorem compare_flush_operands (sig : Bool) (a b : Bits f) (ha : a.isSubnormal = true) :
-    (Spec.compare f env sig a b).1 = (Spec.compare f env sig (encode (Value.zero a.sign)) b).1 := by
-  unfold Spec.compare IEEEFloat.Spec.compare
+theorem fpCompare_flush_operands (sig : Bool) (a b : Bits f) (ha : a.isSubnormal = true) :
+    (Spec.fpCompare f env sig a b).1 = (Spec.fpCompare f env sig (encode (Value.zero a.sign)) b).1 := by
+  unfold Spec.fpCompare IEEEFloat.Spec.compare
   dsimp only
   rw [unpack2_fst_flushOp hf hfz a, unpack2_fst_flushOp hf hfz (encode _)]
   obtain ⟨fl, hfl⟩ := flushInput_of_flushBit hfz
@@ -1099,7 +1097,7 @@ theorem unpack1_denormal {env : Env} (hh : f ≠ Format.binary16) (hfz : env.fz 
     {α : Type} (a : Bits f) (k : Bits f → α × Flags) (ha : a.isSubnormal = true) :
     ((aarch64Policy env).unpack1 a k).2.denormal = true := by
   rw [unpack1_flush, flushInput_not_half hh hfz]
-  simp [or_denormal, flushFlags, ha]
+  simp [flushFlags, ha]
 
 theorem unpack3_denormal {env : Env} (hh : f ≠ Format.binary16) (hfz : env.fz = true)
     {α : Type} (x y z : Bits f) (k : Bits f → Bits f → Bits f → α × Flags)
