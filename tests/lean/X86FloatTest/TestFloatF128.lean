@@ -8,7 +8,7 @@ import X86FloatTest.F128Model
 open IEEEFloat
 
 /-!
-# Berkeley TestFloat: binary128 (`testfloat --arch f128`, milestone 21)
+# Berkeley TestFloat: binary128 (`testfloat --arch f128`)
 
 The `f128` functions of `testfloat_gen`, generated with tininess detected
 *before* rounding (`-tininessbefore`), checked against the binary128 models
@@ -18,13 +18,13 @@ in the four FPCR rounding modes (`near_even minMag min max`):
 
 | TestFloat | model |
 |---|---|
-| `f128_add sub mul div sqrt` | `F128.addWith subWith mulWith divWith sqrtWith` |
+| `f128_add sub mul div sqrt` | `F128.addWith subWith mulWith divWith sqrtWith` (on `IEEEFloat.F128`) |
 | `f128_mulAdd a b c` (`a·b + c`) | `F128.fmaWith a b c` (`fmal`) |
 | `f128_eq le lt` | `F128.eqWith leWith ltWith` |
 | `f128_eq_signaling le_quiet lt_quiet` | `F128.compareWith true`, `compareWith false` read as predicates |
 | `f128_to_f16/f32/f64`, `f16/f32/f64_to_f128` | `F128.toF16With …`, `F128.ofF16With …` |
 | `i32 i64 ui32 ui64` to `f128` | `F128.ofInt32With ofInt64With ofUInt32With ofUInt64With` |
-| `f128_to_i32 i64 ui32 ui64` with `-exact`, `-rminMag` only | `F128.truncInt32 truncInt64 truncUInt32 truncUInt64` (C's casts) |
+| `f128_to_i32 i64 ui32 ui64` with `-exact`, `-rminMag` only | `F128.truncInt32With truncInt64With truncUInt32With truncUInt64With` (C's casts) |
 
 The settings are those of the binary128 policy (`PLAN.md`, *Testing*,
 TestFloat): tininess before rounding, and `0 × ∞ + qNaN` raising invalid,

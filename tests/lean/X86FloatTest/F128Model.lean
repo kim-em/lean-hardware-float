@@ -10,11 +10,12 @@ open IEEEFloat
 /-!
 # binary128: the operations of the oracle and the models under test
 
-The operations of `tests/f128/f128_oracle.c` (milestone 21), each with its
+The operations of `tests/f128/f128_oracle.c`, each with its
 operand and result kinds, and two models of them:
 
-* `api`: the public `AArch64Float.F128` functions (`addWith`, …,
-  `truncInt32`, …), which are what downstream code compiles to;
+* `api`: the public `AArch64Float.F128` functions on `IEEEFloat.F128`
+  (`addWith`, …, `truncInt32With`, …), which are what downstream code
+  compiles to;
 * `spec`: the generic specification `IEEEFloat.Spec` at `Format.binary128`
   under `f128Policy` (`f128SqrtPolicy` for `sqrt`), called directly.
 
@@ -107,6 +108,10 @@ def flagsNat (fl : Flags) : Nat :=
   (if fl.underflow then 16 else 0) + (if fl.precision then 32 else 0)
 
 def outBV {w : Nat} (r : BitVec w × Flags) : Out := ⟨r.1.toNat, flagsNat r.2⟩
+def outQ (r : IEEEFloat.F128 × Flags) : Out := ⟨r.1.toBits.toNat, flagsNat r.2⟩
+def outD (r : IEEEFloat.F64 × Flags) : Out := ⟨r.1.toBits.toNat, flagsNat r.2⟩
+def outS (r : IEEEFloat.F32 × Flags) : Out := ⟨r.1.toBits.toNat, flagsNat r.2⟩
+def outH (r : IEEEFloat.F16 × Flags) : Out := ⟨r.1.toBits.toNat, flagsNat r.2⟩
 def outB (r : Bool × Flags) : Out := ⟨if r.1 then 1 else 0, flagsNat r.2⟩
 
 /-- `R <hex> <flags>`, as the oracle prints it. -/
@@ -140,7 +145,7 @@ def Model.name : Model → String | .api => "api" | .spec => "spec"
 def Model.ofString? : String → Option Model
   | "api" => some .api | "spec" => some .spec | _ => none
 
-def b128 (x : Nat) : F128.T := BitVec.ofNat 128 x
+def b128 (x : Nat) : IEEEFloat.F128 := .ofBits (BitVec.ofNat 128 x)
 
 /-- The quiet comparison predicates from the four-way comparison. -/
 def quietPred (n : String) (c : Spec.Cmp) : Bool :=
@@ -159,13 +164,14 @@ def intOf (signed : Bool) (w x : Nat) : Int :=
 def evalApi (op : String) (env : Env) (a b c : Nat) : Option Out :=
   let x := b128 a
   let y := b128 b
+  let rm := env.mode
   match op with
-  | "add" => outBV (F128.addWith env x y)
-  | "sub" => outBV (F128.subWith env x y)
-  | "mul" => outBV (F128.mulWith env x y)
-  | "div" => outBV (F128.divWith env x y)
-  | "sqrt" => outBV (F128.sqrtWith env x)
-  | "fma" => outBV (F128.fmaWith env x y (b128 c))
+  | "add" => outQ (F128.addWith rm x y)
+  | "sub" => outQ (F128.subWith rm x y)
+  | "mul" => outQ (F128.mulWith rm x y)
+  | "div" => outQ (F128.divWith rm x y)
+  | "sqrt" => outQ (F128.sqrtWith rm x)
+  | "fma" => outQ (F128.fmaWith rm x y (b128 c))
   | "eq" => outB (F128.eqWith x y)
   | "ne" => let (r, fl) := F128.eqWith x y; outB (!r, fl)
   | "lt" => outB (F128.ltWith x y)
@@ -177,24 +183,24 @@ def evalApi (op : String) (env : Env) (a b c : Nat) : Option Out :=
   | "eqsig" => let (r, fl) := F128.compareWith true x y; outB (r == .eq, fl)
   | "isless" | "islessequal" | "isgreater" | "isgreaterequal" | "islessgreater" =>
     let (r, fl) := F128.compareWith false x y; outB (quietPred op r, fl)
-  | "tof16" => outBV (F128.toF16With env x)
-  | "tof32" => outBV (F128.toF32With env x)
-  | "tof64" => outBV (F128.toF64With env x)
-  | "fromf16" => outBV (F128.ofF16With env (BitVec.ofNat 16 a))
-  | "fromf32" => outBV (F128.ofF32With env (BitVec.ofNat 32 a))
-  | "fromf64" => outBV (F128.ofF64With env (BitVec.ofNat 64 a))
-  | "toi32" => outBV (F128.truncInt32 x)
-  | "toi64" => outBV (F128.truncInt64 x)
-  | "toi128" => outBV (F128.truncInt128 x)
-  | "tou32" => outBV (F128.truncUInt32 x)
-  | "tou64" => outBV (F128.truncUInt64 x)
-  | "tou128" => outBV (F128.truncUInt128 x)
-  | "fromi32" => outBV (F128.ofInt32With env (BitVec.ofNat 32 a))
-  | "fromi64" => outBV (F128.ofInt64With env (BitVec.ofNat 64 a))
-  | "fromi128" => outBV (F128.ofInt128With env (BitVec.ofNat 128 a))
-  | "fromu32" => outBV (F128.ofUInt32With env (BitVec.ofNat 32 a))
-  | "fromu64" => outBV (F128.ofUInt64With env (BitVec.ofNat 64 a))
-  | "fromu128" => outBV (F128.ofUInt128With env (BitVec.ofNat 128 a))
+  | "tof16" => outH (F128.toF16With rm x)
+  | "tof32" => outS (F128.toF32With rm x)
+  | "tof64" => outD (F128.toF64With rm x)
+  | "fromf16" => outQ (F128.ofF16With (.ofBits (BitVec.ofNat 16 a)))
+  | "fromf32" => outQ (F128.ofF32With (.ofBits (BitVec.ofNat 32 a)))
+  | "fromf64" => outQ (F128.ofF64With (.ofBits (BitVec.ofNat 64 a)))
+  | "toi32" => let r := F128.truncInt32With x; outBV (r.1.toBitVec, r.2)
+  | "toi64" => let r := F128.truncInt64With x; outBV (r.1.toBitVec, r.2)
+  | "toi128" => outBV (F128.truncInt128With x)
+  | "tou32" => let r := F128.truncUInt32With x; outBV (r.1.toBitVec, r.2)
+  | "tou64" => let r := F128.truncUInt64With x; outBV (r.1.toBitVec, r.2)
+  | "tou128" => outBV (F128.truncUInt128With x)
+  | "fromi32" => outQ (F128.ofInt32With rm (Int32.ofBitVec (BitVec.ofNat 32 a)))
+  | "fromi64" => outQ (F128.ofInt64With rm (Int64.ofBitVec (BitVec.ofNat 64 a)))
+  | "fromi128" => outQ (F128.ofInt128With rm (BitVec.ofNat 128 a))
+  | "fromu32" => outQ (F128.ofUInt32With rm (UInt32.ofNat a))
+  | "fromu64" => outQ (F128.ofUInt64With rm (UInt64.ofNat a))
+  | "fromu128" => outQ (F128.ofUInt128With rm (BitVec.ofNat 128 a))
   | _ => none
 
 /-- The generic specification under the binary128 policy, called directly
@@ -203,8 +209,8 @@ def evalSpec (op : String) (env : Env) (a b c : Nat) : Option Out :=
   let P := F128.f128Policy
   let f := Format.binary128
   let rm := env.mode
-  let x : Bits f := b128 a
-  let y : Bits f := b128 b
+  let x : Bits f := BitVec.ofNat 128 a
+  let y : Bits f := BitVec.ofNat 128 b
   let conv (g : Format) : Out :=
     if op.startsWith "to" then outBV (Spec.convert P rm f g x)
     else outBV (Spec.convert P rm g f (BitVec.ofNat g.width a))
@@ -216,7 +222,7 @@ def evalSpec (op : String) (env : Env) (a b c : Nat) : Option Out :=
   | "mul" => outBV (Spec.mul P f rm x y)
   | "div" => outBV (Spec.div P f rm x y)
   | "sqrt" => outBV (Spec.sqrt F128.f128SqrtPolicy f rm x)
-  | "fma" => outBV (Spec.fma P f rm x y (b128 c))
+  | "fma" => outBV (Spec.fma P f rm x y (BitVec.ofNat 128 c))
   | "eq" => outB (Spec.eq P f x y)
   | "ne" => let (r, fl) := Spec.eq P f x y; outB (!r, fl)
   | "lt" => outB (Spec.lt P f x y)

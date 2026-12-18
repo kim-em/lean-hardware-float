@@ -8,7 +8,7 @@ import AArch64Float.F128
 # binary128 printing examples
 
 `F128.toHexString` and `F128.toShortestDecimal` on encodings of each class
-(milestone 21; `lake test` block `f128-print`), with and without the `L`
+(`lake test` block `f128-print`), with and without the `L`
 suffix, and the read-back through `F128.parseHexOutput` and
 `F128.ofSignedLiteral?`.  Infinities and NaNs print in the hex printer's
 form from both printers, never suffixed, and read back exactly.  The
@@ -21,7 +21,7 @@ namespace F128PrintExamples
 
 open IEEEFloat AArch64Float F128
 
-def q (n : Nat) : Bits fmt := BitVec.ofNat 128 n
+def q (n : Nat) : IEEEFloat.F128 := .ofBits (BitVec.ofNat 128 n)
 
 def hex (n : Nat) : String := String.ofList (Nat.toDigits 16 n)
 
@@ -30,7 +30,7 @@ its `L`-suffixed shortest decimal (`none` for infinities and NaNs, which
 print as the hex string). -/
 structure Ex where
   name : String
-  x : Bits fmt
+  x : IEEEFloat.F128
   hex : String
   hexL : String
   decL : Option String
@@ -72,8 +72,8 @@ def check (quiet : Bool := false) : IO (Nat × Nat) := do
     let hL := toHexString e.x true
     if h != e.hex then errs := errs ++ [s!"hex {h}, want {e.hex}"]
     if hL != e.hexL then errs := errs ++ [s!"hex L {hL}, want {e.hexL}"]
-    if (parseHexOutput h).map BitVec.toNat != some e.x.toNat then
-      errs := errs ++ [s!"parseHexOutput {h}: {(parseHexOutput h).map (hex ·.toNat)}"]
+    if (parseHexOutput h).map (·.toBits.toNat) != some e.x.toBits.toNat then
+      errs := errs ++ [s!"parseHexOutput {h}: {(parseHexOutput h).map (hex ·.toBits.toNat)}"]
     match e.decL with
     | some d =>
       let s := toShortestDecimal e.x true
@@ -81,13 +81,13 @@ def check (quiet : Bool := false) : IO (Nat × Nat) := do
       if toShortestDecimal e.x ++ "L" != s then errs := errs ++ ["decimal without suffix"]
       for str in [s, hL] do
         match ofSignedLiteral? str with
-        | .ok (b, _) => if b.toNat != e.x.toNat then errs := errs ++ [s!"ofSignedLiteral? {str}: {hex b.toNat}"]
+        | .ok (b, _) => if b != e.x then errs := errs ++ [s!"ofSignedLiteral? {str}: {hex b.toBits.toNat}"]
         | .error _ => errs := errs ++ [s!"ofSignedLiteral? {str}: rejected"]
     | none =>
       for sfx in [false, true] do
         let s := toShortestDecimal e.x sfx
         if s != e.hex then errs := errs ++ [s!"decimal (suffix {sfx}) {s}, want {e.hex}"]
-        if (parseHexOutput s).map BitVec.toNat != some e.x.toNat then
+        if (parseHexOutput s).map (·.toBits.toNat) != some e.x.toBits.toNat then
           errs := errs ++ [s!"parseHexOutput of decimal {s}"]
     n := n + 1
     if errs.isEmpty then

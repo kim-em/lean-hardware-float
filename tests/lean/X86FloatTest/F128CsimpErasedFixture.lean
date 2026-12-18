@@ -21,11 +21,11 @@ public section
 
 namespace X86FloatTest.F128CsimpErasedFixture
 
-def erased (s : String) : Option (BitVec 128) :=
+def erased (s : String) : Option IEEEFloat.F128 :=
   let _ := AArch64Float.F128.parseHexOutput s
   none
 
-def erasedC (op : IEEEFloat.C.BinOp) (a b : BitVec 128) : BitVec 128 :=
+def erasedC (op : IEEEFloat.C.BinOp) (a b : IEEEFloat.F128) : IEEEFloat.F128 :=
   let _ := AArch64Float.C.LongDouble.binEval op a b
   a
 

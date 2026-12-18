@@ -1067,8 +1067,8 @@ policy, fast paths, an oracle and the C view.
   operations have no environment beyond the rounding mode and the
   cumulative flags. The harness checks this with `FZ` and `DN` set, and an
   observation to the contrary corrects the plan.
-- **API.** The operations are exposed on `BitVec 128`, under
-  `AArch64Float.F128`, with `…With` forms returning flags, as for the
+- **API.** The operations are exposed on the value type `IEEEFloat.F128`,
+  under `AArch64Float.F128`, with `…With` forms returning flags, as for the
   other formats.
 
 ## Implementation

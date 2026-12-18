@@ -81,7 +81,7 @@ Reference Manual's pseudocode (DDI 0487), and binary128 `long double`:
   (`AArch64Float/C/NaNRel.lean`) and the single-instruction consumer facts
   (`AArch64Float.Consumer`);
 * `AArch64Float.F128`: binary128, C's `long double` on AArch64: its policy,
-  operations, fast implementation, literals and printing
+  operations on `IEEEFloat.F128`, fast implementation, literals and printing
   (`AArch64Float/F128/`);
 * `AArch64Float/LeanFloat.lean`, `LeanFloatSInt.lean`: Lean core's `Float`
   and `Float32` against the A64 model.

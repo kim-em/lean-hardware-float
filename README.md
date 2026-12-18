@@ -65,7 +65,9 @@ use `public import X86Float`, and add `meta import X86Float` to `#eval` or
 `#guard` the API.
 Values are `IEEEFloat.F16` (binary16), `BF16` (bfloat16), `F32` and `F64`,
 structures around the bit pattern as a `UInt16`, `UInt32` or `UInt64`
-(`⟨0x3FF0000000000000⟩`, or `F64.ofBits` of a `BitVec 64`); integers are
+(`⟨0x3FF0000000000000⟩`, or `F64.ofBits` of a `BitVec 64`), and `F128`
+(binary128), the pattern as two `UInt64` halves (`F128.ofBits` of a
+`BitVec 128`); integers are
 `Int32`, `Int64`, `UInt32` and `UInt64`, and 128-bit integers `BitVec 128`.
 An operation `op` runs in the default environment (MXCSR or FPCR at its
 reset value), `opWith rm` rounds in `rm` and returns the flags too (an
@@ -143,7 +145,7 @@ control word (precision control and unmasked exceptions) and the C view
 control-word behaviour is checked against AMD and Intel hardware; literals
 and printing against glibc. (MSVC's x86-64 `long double` is binary64,
 which is `C.Double`.) On AArch64 Linux it is binary128
-(`AArch64Float.F128`), specified from the AArch64 runtime routines used as
+(`AArch64Float.F128`, on `IEEEFloat.F128`), specified from the AArch64 runtime routines used as
 black-box oracles, with its C view `AArch64Float.C.LongDouble` (§28).
 
 The x86 specification follows the Intel SDM throughout. That includes FMA

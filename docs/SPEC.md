@@ -48,17 +48,17 @@ Three relations are kept distinct throughout:
 
 ### Value types — `IEEEFloat/Types.lean`
 
-`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. The x86 API (binary32, binary64, and binary16 and bfloat16 in §14) and the AArch64 F16/F32/F64 API take and return them (below); the `IEEEFloat` umbrella imports them.
+`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), and `F128` (binary128) is two `UInt64` halves, `lo` (bits 0 to 63) and `hi` (bits 64 to 127); they are shared by both architectures. The x86 API (binary32, binary64, and binary16 and bfloat16 in §14), the AArch64 F16/F32/F64 API and the binary128 `long double` API (§28) take and return them (below); the `IEEEFloat` umbrella imports them.
 
 | Lean | Rule |
 |---|---|
-| `F64.toBits`, `F64.ofBits` | The boundary with the specification: `toBits x = x.bits.toBitVec : BitVec 64` and `ofBits : BitVec 64 → F64`, inverse by `rfl` (`toBits_ofBits`, `ofBits_toBits`, both `simp`). The `UInt64` side is `x.bits` and the constructor `⟨u⟩`; `toNat_toUInt64` reads the field back from `toBits`. `@[ext]` goes through `toBits`. The same holds for the other three types at their widths. |
+| `F64.toBits`, `F64.ofBits` | The boundary with the specification: `toBits x = x.bits.toBitVec : BitVec 64` and `ofBits : BitVec 64 → F64`, inverse by `rfl` (`toBits_ofBits`, `ofBits_toBits`, both `simp`). The `UInt64` side is `x.bits` and the constructor `⟨u⟩`; `toNat_toUInt64` reads the field back from `toBits`. `@[ext]` goes through `toBits`. The same holds for `F16`, `BF16` and `F32` at their widths. For `F128`, `toBits x = x.hi.toBitVec ++ x.lo.toBitVec : BitVec 128`, and `toBits_ofBits` and `ofBits_toBits` are proved rather than `rfl` (`toNat_toBits`: `hi * 2^64 + lo`). |
 | constants | There is no `OfNat`: a constant is `F64.ofBits 0x…#64` or `⟨0x…⟩`. |
 | `DecidableEq` | Bit equality, not IEEE equality: `+0 ≠ −0`, a NaN equals itself, and two NaNs are equal iff their sign and payload agree. |
-| `Hashable`, `Inhabited` | The hash of `bits`; the default is `+0`. |
+| `Hashable`, `Inhabited` | The hash of `bits` (of `lo` and `hi` for `F128`); the default is `+0`. |
 | `Repr` | Reads back with no namespace open: `IEEEFloat.F64.ofBits 0x3ff0000000000000#64`, the hex digits padded to the width. |
 | `ToString` | The shortest round-trip decimal of a finite value (`toShortestDecimal`, §10, with no suffix), and `[-]inf`, `[-]qnan:0xP`, `[-]snan:0xP` for the others, as `toHexString` prints them. |
-| `cls`, `isNaN`, `isSNaN`, `isQNaN`, `isInf`, `isZero`, `isFinite`, `isSubnormal`, `isNormal`, `sign`, `toRat?`, `neg`, `abs` | The architecture-neutral functions, in each type's namespace so that dot notation finds them: the `Bits` definitions (and `Spec.neg`, `Spec.abs`) on `toBits`, each with its equation `…_def` or `toBits_neg`/`toBits_abs`, by `rfl`. `isNormal x` is `x.cls == .normal`. Compiled code runs `F64.Fast.*` (`@[csimp]`, `…_eq_fast`): the `UInt64` kernels of `IEEEFloat.Fast` (`isNaNU`, `clsU`, `toRatU`, …) on the field, and `neg`/`abs` as an `xor`/`and` of the sign bit. `scripts/audit.sh` checks that a downstream caller reaches no generic decoder (`ValueTypesCsimpCheck.lean`). |
+| `cls`, `isNaN`, `isSNaN`, `isQNaN`, `isInf`, `isZero`, `isFinite`, `isSubnormal`, `isNormal`, `sign`, `toRat?`, `neg`, `abs` | The architecture-neutral functions, in each type's namespace so that dot notation finds them: the `Bits` definitions (and `Spec.neg`, `Spec.abs`) on `toBits`, each with its equation `…_def` or `toBits_neg`/`toBits_abs`, by `rfl`. `isNormal x` is `x.cls == .normal`. Compiled code runs `F64.Fast.*` (`@[csimp]`, `…_eq_fast`): the `UInt64` kernels of `IEEEFloat.Fast` (`isNaNU`, `clsU`, `toRatU`, …) on the field, and `neg`/`abs` as an `xor`/`and` of the sign bit; `F128.Fast.*` reads the exponent and sign from `hi` and the fraction from both halves. `scripts/audit.sh` checks that a downstream caller reaches no generic decoder (`ValueTypesCsimpCheck.lean`). |
 
 There are no arithmetic or order instances (`Add`, `Mul`, `LT`, `LE`, `Ord`), since those are operations of an architecture.
 
@@ -3340,7 +3340,7 @@ exception masked or with only precision unmasked.
 
 ## 28. binary128: `long double` on AArch64 — `AArch64Float/F128/`, `AArch64Float/C/LongDouble*.lean`
 
-Milestone 21. C's `long double` on AArch64 Linux is IEEE 754-2019
+C's `long double` on AArch64 Linux is IEEE 754-2019
 binary128, `Format.binary128 = ⟨15, 113⟩`: bias 16383, `emin = −16382`,
 quiet bit 111. No A64 instruction operates on it. Compiled code calls the
 runtime's soft-float routines (`__addtf3`, `__subtf3`, `__multf3`,
@@ -3389,7 +3389,7 @@ binary128 in every rounding mode (`sqrtWith_eq_fsqrt`, `toF64With_eq_fcvt`,
 `ltWith_eq`, `ofInt64With_eq_scvtf`, …); `+ - * /` and `fma` equal `fadd` …
 `fmadd` whenever the result is not a NaN (`addWith_eq_fadd`, …); the
 truncating conversions equal `fcvtzs`/`fcvtzu` on non-NaN operands
-(`truncInt32_eq_fcvtzs`, …). The differences are kernel-checked examples:
+(`truncInt32With_eq_fcvtzs`, …). The differences are kernel-checked examples:
 `div_zero_zero`, `sqrt_neg_one`, `fma_qnan_order`, `truncInt32_nan`.
 
 The x86-64 `__float128` routines behave differently (the recording
@@ -3399,31 +3399,43 @@ rounding. They are an oracle for non-NaN results only.
 
 ### The operations — `AArch64Float/F128/Basic.lean`
 
-On `F128.T = BitVec 128`. Each `…With env` form is the generic
-specification at `Format.binary128` and `f128Policy` in `env.mode`, and
-returns the flags. Only the rounding mode of the FPCR `env` is read: the
-routines ignore `FZ`, `DN`, `AHP` and the trap enables. The plain form is
-round to nearest even with the flags dropped.
+On the value type `IEEEFloat.F128` (§1). Each `…With rm` form is the
+generic specification at `Format.binary128` and `f128Policy` on `toBits` in
+rounding mode `rm`, and returns the result and the flags
+(`F128.addWith rm a b = IEEEFloat.F128.lift (Spec.add f128Policy binary128
+rm a.toBits b.toBits)`). The plain form is round to nearest even with the
+flags dropped. There is no `…Env` form: the routines read only the
+rounding mode of the FPCR and ignore `FZ`, `DN`, `AHP` and the trap
+enables, so a caller with an FPCR `env` writes `F128.addWith env.mode`
+(`Theory.lean` states the A64 relations for every `env`).
 
 - `add sub mul div fma` (`fma x y z = x * y + z`, `fmal`'s order), `sqrt`
-  (at `f128SqrtPolicy`); `neg` and `abs` change only the sign bit;
+  (at `f128SqrtPolicy`);
 - `compareWith signaling`, `cmp`, and `eq` (quiet, `==`), `lt` and `le`
   (signalling, `<` and `<=`), `unordered` (quiet), with their `…With`
-  flag forms; `isNaN isSNaN isInf isFinite isZero isSubnormal signbit`;
-- `toF16 toF32 toF64` (rounded) and `ofF16 ofF32 ofF64` (exact; a
-  signalling NaN is quieted with invalid);
-- `ofInt32 ofInt64 ofInt128 ofUInt32 ofUInt64 ofUInt128` (rounded once;
-  exact below `2^113`);
-- `truncInt32 … truncUInt128`: C's casts as the runtime performs them,
-  toward zero whatever the mode, inexact when the value changes,
-  `saturateSign` otherwise; and the specification forms `toInt32? …
-  toUInt128?`, `none` where C11 6.3.1.4 leaves the conversion undefined.
+  flag forms (no rounding mode);
+- `toF16 toF32 toF64` (rounded, to `IEEEFloat.F16`/`F32`/`F64`) and
+  `ofF16 ofF32 ofF64` (from them, exact, so `ofF64With a` takes no rounding
+  mode; a signalling NaN is quieted with invalid);
+- `ofInt32 ofInt64 ofUInt32 ofUInt64` on core's `Int32`, `Int64`, `UInt32`,
+  `UInt64`, and `ofInt128 ofUInt128` on `BitVec 128` (rounded once; exact
+  below `2^113`);
+- `truncInt32With … truncUInt128With`: C's casts as the runtime performs
+  them, toward zero whatever the mode, inexact when the value changes,
+  `saturateSign` otherwise, returning `Int32 × Flags` … `BitVec 128 ×
+  Flags`, and `truncInt32 … truncUInt128` the value alone; and the
+  specification forms `toInt32? … toUInt128?` (`Option Int32` …), `none`
+  where C11 6.3.1.4 leaves the conversion undefined.
+
+Classification, `sign`, `toRat?`, `neg` and `abs` are the value type's own
+(`x.isNaN` is `IEEEFloat.F128.isNaN x`, §1).
 
 ### Fast implementation — `IEEEFloat/Fast/Nat*.lean`, `AArch64Float/F128/Fast.lean`, `FastAPI.lean`, `Csimp.lean`
 
 There is no native path (Lean core has no binary128). Every function of
 `Basic.lean` has an integer implementation, installed by a `@[csimp]`
-lemma `F128.<name>_eq_fast : @F128.<name> = @Fast.F128.<name>`:
+lemma `F128.<name>_eq_fast : @F128.<name> = @Fast.F128.<name>`; the
+implementation reads `toBits` and builds its result with `F128.ofBits`:
 
 - the kernels (`addG`, `mulG`, `divG`, `sqrtG`, `fmaG`, the conversions and
   comparisons, `AArch64Float/F128/Fast.lean`) work on the fields of the

@@ -41,7 +41,9 @@ and the rational rounding are not.  A call of the degenerate-format workers
 guards it with `wfB` (checked on the IR by `DegenGuard.lean`, not by name).
 Each walk must
 also reach the entry's fast implementation (`reach`): for the C view's
-direct `F128` calls, the `F128` hook target.
+direct `F128` calls, the `F128` hook target.  The C view's sign and
+classification entries are hooked to the value type's `@[inline]` word
+functions (`IEEEFloat.F128.Fast`), which leave no call to reach (`inlined`).
 
 The check also requires, in the environment of `import AArch64Float`, the
 exact first `@[csimp]` target of each hooked entry (`hooked`): every
@@ -59,8 +61,8 @@ entry, the entry's hook target or the fast implementation it must reach
 (`routed`): the elaborated value also names calls the compiler erases.  The only
 exclusions are by exact name (`excluded`), and each must exist: the format
 and the policy of `F128`, which are data, not operations, and the
-decidability instances of the C contract, which compare a result with the
-specification by design.
+decidability instances of the C contract and its evaluation on the bit
+pattern, which compare a result with the specification by design.
 
 **Bite tests.**  `X86FloatTest/F128CsimpFixture.lean` imports
 `AArch64Float.F128.Basic` without the hooks; the check must report its
@@ -91,6 +93,10 @@ structure View where
   no `@[csimp]` hook (a new hook is noticed), and their compiled graph must
   still reach no rational node. -/
   unhooked : List String := []
+  /-- Entries hooked to an `@[inline]` word-level function, which the
+  compiler inlines into the caller, leaving no call to walk to: a compiled
+  probe of one counts once its hook is the expected one (`checkHooks`). -/
+  inlined : List String := []
   /-- Declarations of the namespace that are not entry points. -/
   excluded : List Name
 
@@ -102,14 +108,14 @@ def fastLD (s : String) : Name := `AArch64Float.Fast.C.LongDouble ++ s.toName
 /-- The entries of `AArch64Float/F128/Basic.lean`. -/
 def f128Ops : List String :=
   ["addWith", "add", "subWith", "sub", "mulWith", "mul", "divWith", "div", "sqrtWith", "sqrt",
-   "fmaWith", "fma", "neg", "abs", "compareWith", "cmp", "eqWith", "eq", "ltWith", "lt", "leWith",
-   "le", "unorderedWith", "unordered", "isNaN", "isSNaN", "isInf", "isFinite", "isZero",
-   "isSubnormal", "signbit", "toF16With", "toF16", "ofF16With", "ofF16", "toF32With", "toF32",
-   "ofF32With", "ofF32", "toF64With", "toF64", "ofF64With", "ofF64", "ofInt32With", "ofInt32",
-   "ofInt64With", "ofInt64", "ofInt128With", "ofInt128", "ofUInt32With", "ofUInt32",
-   "ofUInt64With", "ofUInt64", "ofUInt128With", "ofUInt128", "truncInt32", "truncInt64",
-   "truncInt128", "truncUInt32", "truncUInt64", "truncUInt128", "toInt32?", "toInt64?",
-   "toInt128?", "toUInt32?", "toUInt64?", "toUInt128?"]
+   "fmaWith", "fma", "compareWith", "cmp", "eqWith", "eq", "ltWith", "lt", "leWith",
+   "le", "unorderedWith", "unordered", "toF16With", "toF16", "ofF16With", "ofF16", "toF32With",
+   "toF32", "ofF32With", "ofF32", "toF64With", "toF64", "ofF64With", "ofF64", "ofInt32With",
+   "ofInt32", "ofInt64With", "ofInt64", "ofInt128With", "ofInt128", "ofUInt32With", "ofUInt32",
+   "ofUInt64With", "ofUInt64", "ofUInt128With", "ofUInt128", "truncInt32With", "truncInt32",
+   "truncInt64With", "truncInt64", "truncInt128With", "truncInt128", "truncUInt32With",
+   "truncUInt32", "truncUInt64With", "truncUInt64", "truncUInt128With", "truncUInt128",
+   "toInt32?", "toInt64?", "toInt128?", "toUInt32?", "toUInt64?", "toUInt128?"]
 
 /-- The literal and printing entries of `AArch64Float/F128/Literal.lean` and
 `Print.lean` with their exact hook target: the bounded parsers and the
@@ -126,41 +132,57 @@ def f128TextUnhooked : List String := ["ofCLiteral?", "toHexString", "parseHexOu
 /-- The format and the policy of `AArch64Float.F128`, and the environment
 map `a64Env` of `AArch64Float/F128/Theory.lean` (the environment for stating
 the A64 relations): data, not operations.  Also the helpers of the printers
-and parsers: the hook targets and their character-level parts, which are
-walked as integer code (`integerDecls`). -/
+and parsers: the hook targets, their character-level parts and their forms
+on the bit pattern (`litBits`, `signedBits`, `hexString`, `decString`), which
+are walked as integer code where compiled code reaches them
+(`integerDecls`). -/
 def policyDecls : List Name :=
-  ["fmt", "T", "a64Env", "ofCLiteralWithImpl?", "ofSignedLiteralImpl?",
-   "toShortestDecimalImpl", "toDecCharsFast", "toHexChars", "lSuffixChars", "f128Policy", "f128SqrtPolicy", "softDefaultNaN", "selectNaN3", "nanRulesWith",
-   "nanRules", "saturateSign"].map f128
+  ["fmt", "a64Env", "ofCLiteralWithImpl?", "ofSignedLiteralImpl?",
+   "toShortestDecimalImpl", "toDecCharsFast", "toHexChars", "lSuffixChars", "litBits",
+   "litBitsImpl", "signedBits", "signedBitsImpl", "hexString", "decString", "f128Policy",
+   "f128SqrtPolicy", "softDefaultNaN", "selectNaN3", "nanRulesWith", "nanRules",
+   "saturateSign"].map f128
 
 /-- The `C.LongDouble` entries with their own integer implementation. -/
 def ldOwn : List String :=
-  ["fmin", "fmax", "copysign", "signbit", "isnan", "isinf", "isfinite", "isnormal", "fpclassify",
-   "convertEval", "ne", "gt", "ge", "cmpPred", "toFloat", "toDouble", "ofFloat", "ofDouble"]
+  ["fmin", "fmax", "copysign", "fpclassify", "convertEval", "ne", "gt", "ge", "cmpPred"]
+
+/-- The `C.LongDouble` entries that are functions of the value type, with
+the word-level implementation of `IEEEFloat.F128.Fast` each is hooked to. -/
+def ldValue : List (String × Name) :=
+  [("neg", `IEEEFloat.F128.Fast.neg), ("fabs", `IEEEFloat.F128.Fast.abs),
+   ("signbit", `IEEEFloat.F128.Fast.sign), ("isnan", `IEEEFloat.F128.Fast.isNaN),
+   ("isinf", `IEEEFloat.F128.Fast.isInf), ("isfinite", `IEEEFloat.F128.Fast.isFinite),
+   ("isnormal", `IEEEFloat.F128.Fast.isNormal)]
 
 /-- The `F128` operation each other `C.LongDouble` entry calls. -/
 def ldDirect : String → Option String
-  | "fabs" => some "abs" | "ne" => some "eq" | "gt" => some "lt" | "ge" => some "le"
+  | "ne" => some "eq" | "gt" => some "lt" | "ge" => some "le"
   | "cmpPred" => some "cmp"
-  | "toInt32AnnexF" => some "truncInt32" | "toInt64AnnexF" => some "truncInt64"
-  | "toInt128AnnexF" => some "truncInt128" | "toUInt32AnnexF" => some "truncUInt32"
-  | "toUInt64AnnexF" => some "truncUInt64" | "toUInt128AnnexF" => some "truncUInt128"
+  | "toFloat" => some "toF32" | "toDouble" => some "toF64"
+  | "ofFloat" => some "ofF32" | "ofDouble" => some "ofF64"
+  | "toInt32AnnexF" => some "truncInt32With" | "toInt64AnnexF" => some "truncInt64With"
+  | "toInt128AnnexF" => some "truncInt128With" | "toUInt32AnnexF" => some "truncUInt32With"
+  | "toUInt64AnnexF" => some "truncUInt64With" | "toUInt128AnnexF" => some "truncUInt128With"
   | "binEval" | "unEval" => none
   | s => some s
 
 /-- Every `C.LongDouble` entry but `binEval` and `unEval` (whose calls are
-hooked) has its own hook: to its integer implementation, or to the `F128`
-fast implementation it calls. -/
+hooked) has its own hook: to its integer implementation, to the value
+type's word-level function, or to the `F128` fast implementation it calls. -/
 def ldHooked : List (String × Name) :=
-  ldOwn.map (fun s => (s, fastLD s)) ++
-  (["add", "sub", "mul", "div", "sqrt", "fma", "neg", "fabs", "eq", "lt", "le", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "ofInt128",
+  ldOwn.map (fun s => (s, fastLD s)) ++ ldValue ++
+  (["add", "sub", "mul", "div", "sqrt", "fma", "eq", "lt", "le", "toFloat", "toDouble",
+    "ofFloat", "ofDouble", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "ofInt128",
     "ofUInt128", "toInt32?", "toInt64?", "toUInt32?", "toUInt64?", "toInt128?", "toUInt128?",
     "toInt32AnnexF", "toInt64AnnexF", "toInt128AnnexF", "toUInt32AnnexF", "toUInt64AnnexF",
     "toUInt128AnnexF"].filterMap fun s => (ldDirect s).map fun o => (s, fastF128 o))
 
-/-- The decidability instances of the `long double` contract. -/
+/-- The decidability instances of the `long double` contract, and the
+evaluation on the bit pattern its proofs use (`binBits`, `unBits`, the
+specification by definition). -/
 def contractDecls : List Name :=
-  ["instDecidableBinPermitted", "instDecidableUnPermitted", "instDecidableFmaPermitted",
+  ["binBits", "unBits", "instDecidableBinPermitted", "instDecidableUnPermitted", "instDecidableFmaPermitted",
    "instDecidableToFloatPermitted", "instDecidableToDoublePermitted",
    "instDecidableOfFloatPermitted", "instDecidableOfDoublePermitted"].map ld
 
@@ -176,9 +198,11 @@ def views : List View :=
      probes := [`X86FloatTest.LongDoubleProbeFull, `X86FloatTest.LongDoubleProbeC,
        `X86FloatTest.LongDoubleProbeNarrow]
      hooked := ldHooked
+     inlined := ldValue.map (·.1)
      -- `ne`, `gt`, `ge` and `cmpPred` are hooked to wrappers of an `F128` fast
      -- implementation, which the compiler may inline: the walk must reach the latter
      reach := fun s => if ldOwn.contains s && !["ne", "gt", "ge", "cmpPred"].contains s then fastLD s
+       else if (ldValue.lookup s).isSome then .anonymous
        else match ldDirect s with | some o => fastF128 o | none => .anonymous
      excluded := contractDecls }]
 
@@ -189,8 +213,8 @@ of a negative literal, a bit operation), and `IEEEFloat.Ref.log2`,
 `Ref.scale` and `Ref.roundDiv` (`⌊log₂ (n/d)⌋`, the shift of a quotient and
 the rounded quotient, on naturals, used by the literal rounding). -/
 def integerDecls : List Name :=
-  ["ofCLiteralWithImpl?", "ofSignedLiteralImpl?", "toShortestDecimalImpl", "toDecCharsFast",
-   "toHexChars", "lSuffixChars"].map f128 ++ [`IEEEFloat.Spec.neg, `IEEEFloat.Ref.log2, `IEEEFloat.Ref.scale,
+  ["ofCLiteralWithImpl?", "ofSignedLiteralImpl?", "litBitsImpl", "signedBitsImpl",
+   "toShortestDecimalImpl", "toDecCharsFast", "hexString", "toHexChars", "lSuffixChars"].map f128 ++ [`IEEEFloat.Spec.neg, `IEEEFloat.Ref.log2, `IEEEFloat.Ref.scale,
      `IEEEFloat.Ref.roundDiv]
 
 /-- The entries that are integer code as defined, walked as integer code. -/
@@ -326,6 +350,7 @@ not count. -/
 def routed (env : Environment) (v : View) (e : Name) (w : Walk) : Bool :=
   let csimp := (Compiler.CSimp.ext.getState env).map
   let hook := match csimp.find? e with | some t => t.toDeclName | none => .anonymous
+  v.inlined.contains (baseName e) ||
   [e, hook, v.reach (baseName e)].any fun t =>
     !t.isAnonymous && (w.seen.contains t || w.seen.contains (t ++ `_redArg))
 

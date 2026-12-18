@@ -36,8 +36,8 @@ end AArch64Float.Fast.F128.AuditFixture
 
 namespace X86FloatTest.F128CsimpFixture
 
-def noHook (a b : BitVec 128) : BitVec 128 := AArch64Float.F128.add a b
+def noHook (a b : IEEEFloat.F128) : IEEEFloat.F128 := AArch64Float.F128.add a b
 
-def noHookC (a b : BitVec 128) : BitVec 128 := AArch64Float.C.LongDouble.fmin a b
+def noHookC (a b : IEEEFloat.F128) : IEEEFloat.F128 := AArch64Float.C.LongDouble.fmin a b
 
 end X86FloatTest.F128CsimpFixture

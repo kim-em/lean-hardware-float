@@ -8,7 +8,7 @@ import AArch64Float.F128
 open IEEEFloat
 
 /-!
-# Printing tests, binary128 `long double` (milestone 21)
+# Printing tests, binary128 `long double`
 
 `printtest --f128`: `F128.toHexString` and `F128.toShortestDecimal` on
 binary128 encodings of every class against glibc
@@ -116,12 +116,12 @@ def printed (pf : PrintFault) (n : Nat) : Nat :=
   | .zeroSign => if cls128 n == .finite && n % 2 ^ 127 == 0 then n ^^^ 2 ^ 127 else n
   | _ => n
 
-def q128 (n : Nat) : Bits F128.fmt := BitVec.ofNat 128 n
+def q128 (n : Nat) : IEEEFloat.F128 := .ofBits (BitVec.ofNat 128 n)
 
 /-- The library's reading of a string. -/
 def readC (s : String) : Option Nat :=
   match F128.ofSignedLiteral? s with
-  | .ok (b, _) => some b.toNat
+  | .ok (b, _) => some b.toBits.toNat
   | .error _ => none
 
 /-- The decimal string under test.  The `digits` fault appends digits to a
@@ -144,7 +144,7 @@ def runBatch (r : Report) (tag : String) (xs : Array Nat) (pf : PrintFault := {}
   for n in xs do
     let s := F128.toHexString (q128 (printed pf n))
     r := { r with checks := r.checks + 1 }
-    if (F128.parseHexOutput s).map BitVec.toNat != some n then
+    if (F128.parseHexOutput s).map (·.toBits.toNat) != some n then
       r ← r.fail s!"{tag} f128 hex round trip {hex32 n}: {s}"
     if cls128 n != .finite then
       for sfx in [false, true] do

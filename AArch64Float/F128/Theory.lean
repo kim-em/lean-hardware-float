@@ -32,16 +32,16 @@ observed policy `f128Policy`, as instances of the generic ones:
   order) and the float-to-integer result for a NaN (`saturateSign`: the
   bound on the NaN's sign side, where A64 gives 0).  So in every rounding
   mode the binary128 operations are the A64 specification at
-  `Format.binary128` in the FPCR with that rounding mode
-  (`a64Env env = { rmode := env.rmode }`):
-  - on every operand, the comparisons (`compareWith_eq`, `eqWith_eq_fcmp`
+  `Format.binary128` in the FPCR with that rounding mode: for an FPCR
+  `env`, `F128.addWith env.mode` is A64 at `a64Env env = { rmode := env.rmode }`:
+  - on every operand, the comparisons (`compareWith_eq`, `eqWith_eq`
     …), the conversions between formats (`toF64With_eq_fcvt` …,
     `ofF64With_eq_fcvt` …), the integer to binary128 conversions
     (`ofInt64With_eq_scvtf` …) and `sqrtl` (`sqrtWith_eq_fsqrt`);
   - on non-NaN operands with a non-NaN result, `+ - * /` and `fmal`
     (`addWith_eq_fadd` …, `fmaWith_eq_fmadd`);
   - on non-NaN operands, the truncating conversions to integers
-    (`truncInt32_eq_fcvtzs` …).
+    (`truncInt32With_eq_fcvtzs` …).
 
   The differences are stated as bit examples: the default NaN
   `0x7FFF_FFFF_…_FFFF` (`div_zero_zero`), against A64's
@@ -50,7 +50,7 @@ observed policy `f128Policy`, as instances of the generic ones:
   (`truncInt32_nan`).
 * **Invalid operations give the default NaN** (`addWith_eq_softDefaultNaN`
   …, `sqrtWith_eq_defaultNaN`), and with a NaN operand invalid is raised
-  exactly for a signalling one (`addWith_invalid_of_isNaN` …).
+  exactly for a signalling one (`addWith_of_isNaN` …).
 * **Exact widening** from binary16, binary32 and binary64
   (`ofF64With_exact` …, `toF64_ofF64` …: narrowing back is the identity on
   every non-NaN encoding, in every rounding mode, without flags), and its
@@ -71,6 +71,8 @@ namespace AArch64Float
 open IEEEFloat
 
 namespace F128
+
+open IEEEFloat.F128 (lift)
 
 variable {f : Format}
 
@@ -257,7 +259,7 @@ end
 
 /-- The square root at `f128SqrtPolicy` is the A64 one at FPCR = 0, in
 every rounding mode, on every operand. -/
-theorem sqrt_eq_a64 (rm : RoundingMode) (a : T) :
+theorem sqrt_eq_a64 (rm : RoundingMode) (a : Bits fmt) :
     IEEEFloat.Spec.sqrt f128SqrtPolicy fmt rm a =
       IEEEFloat.Spec.sqrt (aarch64Policy Env.default) fmt rm a := by
   rw [f128SqrtPolicy_eq]; rfl
@@ -269,62 +271,76 @@ theorem convert_eq_a64 (rm : RoundingMode) {src dst : Format} (a : Bits src) :
       IEEEFloat.Spec.convert (aarch64Policy Env.default) rm src dst a := by
   rw [f128Policy_eq]; rfl
 
+/-- **The comparisons are A64's** (`fcmp`/`fcmpe` at binary128), NaNs
+included: the comparison reads neither the NaN rules nor the integer rule. -/
+theorem compareWith_eq (signaling : Bool) (a b : F128) :
+    compareWith signaling a b =
+      IEEEFloat.Spec.compare (aarch64Policy Env.default) fmt signaling a.toBits b.toBits := by
+  unfold compareWith; rw [f128Policy_eq]; rfl
+
+theorem eqWith_eq (a b : F128) :
+    eqWith a b = IEEEFloat.Spec.eq (aarch64Policy Env.default) fmt a.toBits b.toBits := by
+  unfold eqWith; rw [f128Policy_eq]; rfl
+theorem ltWith_eq (a b : F128) :
+    ltWith a b = IEEEFloat.Spec.lt (aarch64Policy Env.default) fmt a.toBits b.toBits := by
+  unfold ltWith; rw [f128Policy_eq]; rfl
+theorem leWith_eq (a b : F128) :
+    leWith a b = IEEEFloat.Spec.le (aarch64Policy Env.default) fmt a.toBits b.toBits := by
+  unfold leWith; rw [f128Policy_eq]; rfl
+theorem unorderedWith_eq (a b : F128) :
+    unorderedWith a b = IEEEFloat.Spec.unordered (aarch64Policy Env.default) fmt a.toBits b.toBits := by
+  unfold unorderedWith; rw [f128Policy_eq]; rfl
+
 section
 variable (env : Env)
 
-/-- **The comparisons are A64's** (`fcmp`/`fcmpe` at binary128), NaNs
-included: the comparison reads neither the NaN rules nor the integer rule. -/
-theorem compareWith_eq (signaling : Bool) (a b : T) :
-    compareWith signaling a b = IEEEFloat.Spec.compare (aarch64Policy Env.default) fmt signaling a b := by
-  unfold compareWith; rw [f128Policy_eq]; rfl
-
-theorem eqWith_eq (a b : T) : eqWith a b = IEEEFloat.Spec.eq (aarch64Policy Env.default) fmt a b := by
-  unfold eqWith; rw [f128Policy_eq]; rfl
-theorem ltWith_eq (a b : T) : ltWith a b = IEEEFloat.Spec.lt (aarch64Policy Env.default) fmt a b := by
-  unfold ltWith; rw [f128Policy_eq]; rfl
-theorem leWith_eq (a b : T) : leWith a b = IEEEFloat.Spec.le (aarch64Policy Env.default) fmt a b := by
-  unfold leWith; rw [f128Policy_eq]; rfl
-theorem unorderedWith_eq (a b : T) :
-    unorderedWith a b = IEEEFloat.Spec.unordered (aarch64Policy Env.default) fmt a b := by
-  unfold unorderedWith; rw [f128Policy_eq]; rfl
-
-/-- `sqrtl` is A64 `fsqrt` at binary128 on every operand: it reads only the
-one-operand NaN rule and the default NaN, which are A64's. -/
-theorem sqrtWith_eq_fsqrt (a : T) : sqrtWith env a = AArch64Float.Spec.fsqrt fmt (a64Env env) a :=
-  sqrt_eq_a64 _ a
+/-- `sqrtl` is A64 `fsqrt` at binary128 on every operand, in the rounding
+mode of the FPCR `env`: it reads only the one-operand NaN rule and the
+default NaN, which are A64's. -/
+theorem sqrtWith_eq_fsqrt (a : F128) :
+    sqrtWith env.mode a = lift (AArch64Float.Spec.fsqrt fmt (a64Env env) a.toBits) :=
+  congrArg lift (sqrt_eq_a64 _ a.toBits)
 
 /-- Conversions from binary128 are A64 `fcvt` at FPCR = 0 with the rounding
-mode of `env`, on every operand (NaNs by `FPConvertNaN`, as on A64). -/
-theorem toF16With_eq_fcvt (a : T) : toF16With env a = Spec.fcvt (a64Env env) fmt Format.binary16 a := by
+mode of `env`, on every operand (NaNs by `FPConvertNaN`, as on A64); the
+exact widenings are `fcvt` at FPCR = 0. -/
+theorem toF16With_eq_fcvt (a : F128) :
+    toF16With env.mode a = F16.lift (Spec.fcvt (a64Env env) fmt Format.binary16 a.toBits) := by
   unfold toF16With; rw [f128Policy_eq]; rfl
-theorem toF32With_eq_fcvt (a : T) : toF32With env a = Spec.fcvt (a64Env env) fmt Format.binary32 a := by
+theorem toF32With_eq_fcvt (a : F128) :
+    toF32With env.mode a = F32.lift (Spec.fcvt (a64Env env) fmt Format.binary32 a.toBits) := by
   unfold toF32With; rw [f128Policy_eq]; rfl
-theorem toF64With_eq_fcvt (a : T) : toF64With env a = Spec.fcvt (a64Env env) fmt Format.binary64 a := by
+theorem toF64With_eq_fcvt (a : F128) :
+    toF64With env.mode a = F64.lift (Spec.fcvt (a64Env env) fmt Format.binary64 a.toBits) := by
   unfold toF64With; rw [f128Policy_eq]; rfl
-theorem ofF16With_eq_fcvt (a : BitVec 16) :
-    ofF16With env a = Spec.fcvt (a64Env env) Format.binary16 fmt a := by
+theorem ofF16With_eq_fcvt (a : F16) :
+    ofF16With a = lift (Spec.fcvt Env.default Format.binary16 fmt a.toBits) := by
   unfold ofF16With; rw [f128Policy_eq]; rfl
-theorem ofF32With_eq_fcvt (a : BitVec 32) :
-    ofF32With env a = Spec.fcvt (a64Env env) Format.binary32 fmt a := by
+theorem ofF32With_eq_fcvt (a : F32) :
+    ofF32With a = lift (Spec.fcvt Env.default Format.binary32 fmt a.toBits) := by
   unfold ofF32With; rw [f128Policy_eq]; rfl
-theorem ofF64With_eq_fcvt (a : BitVec 64) :
-    ofF64With env a = Spec.fcvt (a64Env env) Format.binary64 fmt a := by
+theorem ofF64With_eq_fcvt (a : F64) :
+    ofF64With a = lift (Spec.fcvt Env.default Format.binary64 fmt a.toBits) := by
   unfold ofF64With; rw [f128Policy_eq]; rfl
 
 /-- Integer to binary128 is A64 `scvtf`/`ucvtf` at binary128. -/
-theorem ofInt32With_eq_scvtf (x : BitVec 32) : ofInt32With env x = Spec.scvtf fmt (a64Env env) x := by
+theorem ofInt32With_eq_scvtf (x : Int32) :
+    ofInt32With env.mode x = lift (Spec.scvtf fmt (a64Env env) x.toBitVec) := by
   unfold ofInt32With; rw [f128Policy_eq]; rfl
-theorem ofInt64With_eq_scvtf (x : BitVec 64) : ofInt64With env x = Spec.scvtf fmt (a64Env env) x := by
+theorem ofInt64With_eq_scvtf (x : Int64) :
+    ofInt64With env.mode x = lift (Spec.scvtf fmt (a64Env env) x.toBitVec) := by
   unfold ofInt64With; rw [f128Policy_eq]; rfl
 theorem ofInt128With_eq_scvtf (x : BitVec 128) :
-    ofInt128With env x = Spec.scvtf fmt (a64Env env) x := by
+    ofInt128With env.mode x = lift (Spec.scvtf fmt (a64Env env) x) := by
   unfold ofInt128With; rw [f128Policy_eq]; rfl
-theorem ofUInt32With_eq_ucvtf (x : BitVec 32) : ofUInt32With env x = Spec.ucvtf fmt (a64Env env) x := by
+theorem ofUInt32With_eq_ucvtf (x : UInt32) :
+    ofUInt32With env.mode x = lift (Spec.ucvtf fmt (a64Env env) x.toBitVec) := by
   unfold ofUInt32With; rw [f128Policy_eq]; rfl
-theorem ofUInt64With_eq_ucvtf (x : BitVec 64) : ofUInt64With env x = Spec.ucvtf fmt (a64Env env) x := by
+theorem ofUInt64With_eq_ucvtf (x : UInt64) :
+    ofUInt64With env.mode x = lift (Spec.ucvtf fmt (a64Env env) x.toBitVec) := by
   unfold ofUInt64With; rw [f128Policy_eq]; rfl
 theorem ofUInt128With_eq_ucvtf (x : BitVec 128) :
-    ofUInt128With env x = Spec.ucvtf fmt (a64Env env) x := by
+    ofUInt128With env.mode x = lift (Spec.ucvtf fmt (a64Env env) x) := by
   unfold ofUInt128With; rw [f128Policy_eq]; rfl
 
 end
@@ -340,19 +356,19 @@ theorem f128Policy_eqExceptNaN :
 section
 variable (rm : RoundingMode)
 
-theorem add_eq_withNaN (a b : T) : IEEEFloat.Spec.add f128Policy fmt rm a b =
+theorem add_eq_withNaN (a b : Bits fmt) : IEEEFloat.Spec.add f128Policy fmt rm a b =
     IEEEFloat.Spec.add { aarch64Policy Env.default with nan := nanRules } fmt rm a b := by
   rw [f128Policy_eq]; rfl
-theorem sub_eq_withNaN (a b : T) : IEEEFloat.Spec.sub f128Policy fmt rm a b =
+theorem sub_eq_withNaN (a b : Bits fmt) : IEEEFloat.Spec.sub f128Policy fmt rm a b =
     IEEEFloat.Spec.sub { aarch64Policy Env.default with nan := nanRules } fmt rm a b := by
   rw [f128Policy_eq]; rfl
-theorem mul_eq_withNaN (a b : T) : IEEEFloat.Spec.mul f128Policy fmt rm a b =
+theorem mul_eq_withNaN (a b : Bits fmt) : IEEEFloat.Spec.mul f128Policy fmt rm a b =
     IEEEFloat.Spec.mul { aarch64Policy Env.default with nan := nanRules } fmt rm a b := by
   rw [f128Policy_eq]; rfl
-theorem div_eq_withNaN (a b : T) : IEEEFloat.Spec.div f128Policy fmt rm a b =
+theorem div_eq_withNaN (a b : Bits fmt) : IEEEFloat.Spec.div f128Policy fmt rm a b =
     IEEEFloat.Spec.div { aarch64Policy Env.default with nan := nanRules } fmt rm a b := by
   rw [f128Policy_eq]; rfl
-theorem fma_eq_withNaN (x y z : T) : IEEEFloat.Spec.fma f128Policy fmt rm x y z =
+theorem fma_eq_withNaN (x y z : Bits fmt) : IEEEFloat.Spec.fma f128Policy fmt rm x y z =
     IEEEFloat.Spec.fma { aarch64Policy Env.default with nan := nanRules } fmt rm x y z := by
   rw [f128Policy_eq]; rfl
 
@@ -363,46 +379,65 @@ variable (env : Env)
 
 /-- **`+` is A64 `fadd` at binary128** on non-NaN operands whose binary128
 result is not a NaN (that is, outside `∞ - ∞`), result and flags. -/
-theorem addWith_eq_fadd (a b : T) (ha : Bits.isNaN (f := fmt) a = false)
-    (hb : Bits.isNaN (f := fmt) b = false) (hr : Bits.isNaN (f := fmt) (addWith env a b).1 = false) :
-    addWith env a b = Spec.fadd fmt (a64Env env) a b := by
-  unfold addWith at *; rw [add_eq_withNaN] at *
-  exact (IEEEFloat.Spec.add_indep f128Policy_eqExceptNaN nanRules_lawful
-    (aarch64Policy_nan_lawful _) Format.binary128_wf a b ha hb hr).symm
+theorem addWith_eq_fadd (a b : F128) (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hr : ((addWith env.mode a b).1).isNaN = false) :
+    addWith env.mode a b = lift (Spec.fadd fmt (a64Env env) a.toBits b.toBits) := by
+  have hr' := (IEEEFloat.F128.isNaN_ofBits _).symm.trans hr
+  have e := add_eq_withNaN env.mode a.toBits b.toBits
+  rw [e] at hr'
+  show lift _ = _
+  rw [e]
+  exact congrArg lift (IEEEFloat.Spec.add_indep f128Policy_eqExceptNaN nanRules_lawful
+    (aarch64Policy_nan_lawful _) Format.binary128_wf a.toBits b.toBits ha hb hr').symm
 
 /-- `-` is A64 `fsub` at binary128 on non-NaN operands with a non-NaN result. -/
-theorem subWith_eq_fsub (a b : T) (ha : Bits.isNaN (f := fmt) a = false)
-    (hb : Bits.isNaN (f := fmt) b = false) (hr : Bits.isNaN (f := fmt) (subWith env a b).1 = false) :
-    subWith env a b = Spec.fsub fmt (a64Env env) a b := by
-  unfold subWith at *; rw [sub_eq_withNaN] at *
-  exact (IEEEFloat.Spec.sub_indep f128Policy_eqExceptNaN nanRules_lawful
-    (aarch64Policy_nan_lawful _) Format.binary128_wf a b ha hb hr).symm
+theorem subWith_eq_fsub (a b : F128) (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hr : ((subWith env.mode a b).1).isNaN = false) :
+    subWith env.mode a b = lift (Spec.fsub fmt (a64Env env) a.toBits b.toBits) := by
+  have hr' := (IEEEFloat.F128.isNaN_ofBits _).symm.trans hr
+  have e := sub_eq_withNaN env.mode a.toBits b.toBits
+  rw [e] at hr'
+  show lift _ = _
+  rw [e]
+  exact congrArg lift (IEEEFloat.Spec.sub_indep f128Policy_eqExceptNaN nanRules_lawful
+    (aarch64Policy_nan_lawful _) Format.binary128_wf a.toBits b.toBits ha hb hr').symm
 
 /-- `*` is A64 `fmul` at binary128 on non-NaN operands with a non-NaN result. -/
-theorem mulWith_eq_fmul (a b : T) (ha : Bits.isNaN (f := fmt) a = false)
-    (hb : Bits.isNaN (f := fmt) b = false) (hr : Bits.isNaN (f := fmt) (mulWith env a b).1 = false) :
-    mulWith env a b = Spec.fmul fmt (a64Env env) a b := by
-  unfold mulWith at *; rw [mul_eq_withNaN] at *
-  exact (IEEEFloat.Spec.mul_indep f128Policy_eqExceptNaN nanRules_lawful
-    (aarch64Policy_nan_lawful _) Format.binary128_wf a b ha hb hr).symm
+theorem mulWith_eq_fmul (a b : F128) (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hr : ((mulWith env.mode a b).1).isNaN = false) :
+    mulWith env.mode a b = lift (Spec.fmul fmt (a64Env env) a.toBits b.toBits) := by
+  have hr' := (IEEEFloat.F128.isNaN_ofBits _).symm.trans hr
+  have e := mul_eq_withNaN env.mode a.toBits b.toBits
+  rw [e] at hr'
+  show lift _ = _
+  rw [e]
+  exact congrArg lift (IEEEFloat.Spec.mul_indep f128Policy_eqExceptNaN nanRules_lawful
+    (aarch64Policy_nan_lawful _) Format.binary128_wf a.toBits b.toBits ha hb hr').symm
 
 /-- `/` is A64 `fdiv` at binary128 on non-NaN operands with a non-NaN result. -/
-theorem divWith_eq_fdiv (a b : T) (ha : Bits.isNaN (f := fmt) a = false)
-    (hb : Bits.isNaN (f := fmt) b = false) (hr : Bits.isNaN (f := fmt) (divWith env a b).1 = false) :
-    divWith env a b = Spec.fdiv fmt (a64Env env) a b := by
-  unfold divWith at *; rw [div_eq_withNaN] at *
-  exact (IEEEFloat.Spec.div_indep f128Policy_eqExceptNaN nanRules_lawful
-    (aarch64Policy_nan_lawful _) Format.binary128_wf a b ha hb hr).symm
+theorem divWith_eq_fdiv (a b : F128) (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hr : ((divWith env.mode a b).1).isNaN = false) :
+    divWith env.mode a b = lift (Spec.fdiv fmt (a64Env env) a.toBits b.toBits) := by
+  have hr' := (IEEEFloat.F128.isNaN_ofBits _).symm.trans hr
+  have e := div_eq_withNaN env.mode a.toBits b.toBits
+  rw [e] at hr'
+  show lift _ = _
+  rw [e]
+  exact congrArg lift (IEEEFloat.Spec.div_indep f128Policy_eqExceptNaN nanRules_lawful
+    (aarch64Policy_nan_lawful _) Format.binary128_wf a.toBits b.toBits ha hb hr').symm
 
 /-- `fmal(x, y, z)` is A64 `fmadd` (`n = x`, `m = y`, `a = z`) at binary128
 on non-NaN operands with a non-NaN result. -/
-theorem fmaWith_eq_fmadd (x y z : T) (hx : Bits.isNaN (f := fmt) x = false)
-    (hy : Bits.isNaN (f := fmt) y = false) (hz : Bits.isNaN (f := fmt) z = false)
-    (hr : Bits.isNaN (f := fmt) (fmaWith env x y z).1 = false) :
-    fmaWith env x y z = Spec.fmadd fmt (a64Env env) x y z := by
-  unfold fmaWith at *; rw [fma_eq_withNaN] at *
-  exact (IEEEFloat.Spec.fma_indep f128Policy_eqExceptNaN nanRules_lawful
-    (aarch64Policy_nan_lawful _) Format.binary128_wf x y z hx hy hz hr).symm
+theorem fmaWith_eq_fmadd (x y z : F128) (hx : x.isNaN = false) (hy : y.isNaN = false)
+    (hz : z.isNaN = false) (hr : (fmaWith env.mode x y z).1.isNaN = false) :
+    fmaWith env.mode x y z = lift (Spec.fmadd fmt (a64Env env) x.toBits y.toBits z.toBits) := by
+  have hr' := (IEEEFloat.F128.isNaN_ofBits _).symm.trans hr
+  have e := fma_eq_withNaN env.mode x.toBits y.toBits z.toBits
+  rw [e] at hr'
+  show lift _ = _
+  rw [e]
+  exact congrArg lift (IEEEFloat.Spec.fma_indep f128Policy_eqExceptNaN nanRules_lawful
+    (aarch64Policy_nan_lawful _) Format.binary128_wf x.toBits y.toBits z.toBits hx hy hz hr').symm
 
 end
 
@@ -412,7 +447,7 @@ theorem saturateSign_eq_saturate (signed : Bool) (w : Nat) {a : Bits f} (ha : a.
     saturateSign signed w a = saturate signed w a := by
   unfold saturateSign saturate; simp [ha]
 
-theorem toInt_eq_a64 (rm : RoundingMode) (signed : Bool) (w : Nat) (a : T)
+theorem toInt_eq_a64 (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits fmt)
     (ha : Bits.isNaN (f := fmt) a = false) :
     IEEEFloat.Spec.toInt f128Policy fmt rm signed w a =
       IEEEFloat.Spec.toInt (aarch64Policy Env.default) fmt rm signed w a := by
@@ -425,59 +460,77 @@ theorem toInt_eq_a64 (rm : RoundingMode) (signed : Bool) (w : Nat) (a : T)
 
 /-- On non-NaN operands the truncating conversions are A64 `fcvtzs`/`fcvtzu`
 at binary128 (saturating, with invalid, outside the range). -/
-theorem truncInt32_eq_fcvtzs (a : T) (ha : Bits.isNaN (f := fmt) a = false) :
-    truncInt32 a = Spec.fcvtzs fmt Env.default 32 a := toInt_eq_a64 _ _ _ a ha
-theorem truncInt64_eq_fcvtzs (a : T) (ha : Bits.isNaN (f := fmt) a = false) :
-    truncInt64 a = Spec.fcvtzs fmt Env.default 64 a := toInt_eq_a64 _ _ _ a ha
-theorem truncInt128_eq_fcvtzs (a : T) (ha : Bits.isNaN (f := fmt) a = false) :
-    truncInt128 a = Spec.fcvtzs fmt Env.default 128 a := toInt_eq_a64 _ _ _ a ha
-theorem truncUInt32_eq_fcvtzu (a : T) (ha : Bits.isNaN (f := fmt) a = false) :
-    truncUInt32 a = Spec.fcvtzu fmt Env.default 32 a := toInt_eq_a64 _ _ _ a ha
-theorem truncUInt64_eq_fcvtzu (a : T) (ha : Bits.isNaN (f := fmt) a = false) :
-    truncUInt64 a = Spec.fcvtzu fmt Env.default 64 a := toInt_eq_a64 _ _ _ a ha
-theorem truncUInt128_eq_fcvtzu (a : T) (ha : Bits.isNaN (f := fmt) a = false) :
-    truncUInt128 a = Spec.fcvtzu fmt Env.default 128 a := toInt_eq_a64 _ _ _ a ha
+theorem truncInt32With_eq_fcvtzs (a : F128) (ha : a.isNaN = false) :
+    truncInt32With a =
+      (Int32.ofBitVec (Spec.fcvtzs fmt Env.default 32 a.toBits).1, (Spec.fcvtzs fmt Env.default 32 a.toBits).2) :=
+  congrArg (fun r => (Int32.ofBitVec r.1, r.2)) (toInt_eq_a64 _ _ _ a.toBits ha)
+theorem truncInt64With_eq_fcvtzs (a : F128) (ha : a.isNaN = false) :
+    truncInt64With a =
+      (Int64.ofBitVec (Spec.fcvtzs fmt Env.default 64 a.toBits).1, (Spec.fcvtzs fmt Env.default 64 a.toBits).2) :=
+  congrArg (fun r => (Int64.ofBitVec r.1, r.2)) (toInt_eq_a64 _ _ _ a.toBits ha)
+theorem truncInt128With_eq_fcvtzs (a : F128) (ha : a.isNaN = false) :
+    truncInt128With a = Spec.fcvtzs fmt Env.default 128 a.toBits := toInt_eq_a64 _ _ _ a.toBits ha
+theorem truncUInt32With_eq_fcvtzu (a : F128) (ha : a.isNaN = false) :
+    truncUInt32With a =
+      (UInt32.ofBitVec (Spec.fcvtzu fmt Env.default 32 a.toBits).1, (Spec.fcvtzu fmt Env.default 32 a.toBits).2) :=
+  congrArg (fun r => (UInt32.ofBitVec r.1, r.2)) (toInt_eq_a64 _ _ _ a.toBits ha)
+theorem truncUInt64With_eq_fcvtzu (a : F128) (ha : a.isNaN = false) :
+    truncUInt64With a =
+      (UInt64.ofBitVec (Spec.fcvtzu fmt Env.default 64 a.toBits).1, (Spec.fcvtzu fmt Env.default 64 a.toBits).2) :=
+  congrArg (fun r => (UInt64.ofBitVec r.1, r.2)) (toInt_eq_a64 _ _ _ a.toBits ha)
+theorem truncUInt128With_eq_fcvtzu (a : F128) (ha : a.isNaN = false) :
+    truncUInt128With a = Spec.fcvtzu fmt Env.default 128 a.toBits := toInt_eq_a64 _ _ _ a.toBits ha
 
 /-! ### The differences, on bits -/
 
 /-- `0/0`: the soft-float default NaN `0x7FFF_FFFF_…_FFFF` with invalid,
 where A64 `fdiv` gives `0x7FFF_8000_…_0000`. -/
 theorem div_zero_zero :
-    divWith Env.default 0 0 = (0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#128, { invalid := true }) ∧
+    divWith .nearestEven (IEEEFloat.F128.ofBits 0) (IEEEFloat.F128.ofBits 0) =
+        (IEEEFloat.F128.ofBits 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#128, { invalid := true }) ∧
       (Spec.fdiv fmt Env.default 0 0).1.toNat = 0x7FFF8000000000000000000000000000 ∧
       (Spec.fdiv fmt Env.default 0 0).2 = { invalid := true } := by
   decide +kernel
 
 /-- `sqrtl(-1)`: the A64 default NaN. -/
 theorem sqrt_neg_one :
-    sqrtWith Env.default 0xBFFF0000000000000000000000000000#128 =
-      (0x7FFF8000000000000000000000000000#128, { invalid := true }) := by decide +kernel
+    sqrtWith .nearestEven (IEEEFloat.F128.ofBits 0xBFFF0000000000000000000000000000#128) =
+      (IEEEFloat.F128.ofBits 0x7FFF8000000000000000000000000000#128, { invalid := true }) := by
+  decide +kernel
 
 /-- `fmal(qNaN₁, qNaN₂, qNaN₃)` is `qNaN₁`; A64 `fmadd` (addend first) gives
 `qNaN₃`. -/
 theorem fma_qnan_order :
-    fma 0x7FFF8000000000000000000000000001#128 0x7FFF8000000000000000000000000002#128
-        0x7FFF8000000000000000000000000003#128 = 0x7FFF8000000000000000000000000001#128 ∧
+    fma (IEEEFloat.F128.ofBits 0x7FFF8000000000000000000000000001#128)
+        (IEEEFloat.F128.ofBits 0x7FFF8000000000000000000000000002#128)
+        (IEEEFloat.F128.ofBits 0x7FFF8000000000000000000000000003#128) =
+        IEEEFloat.F128.ofBits 0x7FFF8000000000000000000000000001#128 ∧
       (Spec.fmadd fmt Env.default 0x7FFF8000000000000000000000000001#128
         0x7FFF8000000000000000000000000002#128 0x7FFF8000000000000000000000000003#128).1.toNat =
         0x7FFF8000000000000000000000000003 := by decide +kernel
 
 /-- A signalling NaN is still chosen first in the order `z, x, y`, as on A64. -/
-example : fma 0x7FFF8000000000000000000000000001#128 0x7FFF0000000000000000000000000002#128
-    0x7FFF0000000000000000000000000003#128 = 0x7FFF8000000000000000000000000003#128 := by
+example : fma (IEEEFloat.F128.ofBits 0x7FFF8000000000000000000000000001#128)
+    (IEEEFloat.F128.ofBits 0x7FFF0000000000000000000000000002#128)
+    (IEEEFloat.F128.ofBits 0x7FFF0000000000000000000000000003#128) =
+    IEEEFloat.F128.ofBits 0x7FFF8000000000000000000000000003#128 := by
   decide +kernel
 
 /-- `(int) NaN`: the bound on the NaN's sign side, with invalid; A64 `fcvtzs`
 gives 0. -/
 theorem truncInt32_nan :
-    truncInt32 0x7FFF8000000000000000000000000000#128 = (0x7FFFFFFF#32, { invalid := true }) ∧
-      truncInt32 0xFFFF8000000000000000000000000000#128 = (0x80000000#32, { invalid := true }) ∧
+    truncInt32With (IEEEFloat.F128.ofBits 0x7FFF8000000000000000000000000000#128) =
+        (Int32.maxValue, { invalid := true }) ∧
+      truncInt32With (IEEEFloat.F128.ofBits 0xFFFF8000000000000000000000000000#128) =
+        (Int32.minValue, { invalid := true }) ∧
       Spec.fcvtzs fmt Env.default 32 0x7FFF8000000000000000000000000000#128 =
         (0#32, { invalid := true }) := by decide +kernel
 
 /-- `(unsigned) -NaN` is 0 and `(unsigned) +NaN` is `UINT_MAX`, with invalid. -/
-example : truncUInt64 0xFFFF8000000000000000000000000000#128 = (0#64, { invalid := true }) ∧
-    truncUInt64 0x7FFF8000000000000000000000000000#128 = (0xFFFFFFFFFFFFFFFF#64, { invalid := true }) := by
+example : truncUInt64With (IEEEFloat.F128.ofBits 0xFFFF8000000000000000000000000000#128) =
+      (0, { invalid := true }) ∧
+    truncUInt64With (IEEEFloat.F128.ofBits 0x7FFF8000000000000000000000000000#128) =
+      (UInt64.ofNat (2 ^ 64 - 1), { invalid := true }) := by
   decide +kernel
 
 /-! ## Policy independence at binary128 -/
@@ -488,28 +541,28 @@ include hN
 
 /-- `+` does not depend on the NaN rules on non-NaN operands with a non-NaN
 result. -/
-theorem add_indep (a b : T) (ha : Bits.isNaN (f := fmt) a = false) (hb : Bits.isNaN (f := fmt) b = false)
+theorem add_indep (a b : Bits fmt) (ha : Bits.isNaN (f := fmt) a = false) (hb : Bits.isNaN (f := fmt) b = false)
     (hr : (IEEEFloat.Spec.add f128Policy fmt rm a b).1.isNaN = false) :
     IEEEFloat.Spec.add { f128Policy with nan := N } fmt rm a b = IEEEFloat.Spec.add f128Policy fmt rm a b :=
   IEEEFloat.Spec.add_withNaN _ N nanRules_lawful hN Format.binary128_wf a b ha hb hr
-theorem sub_indep (a b : T) (ha : Bits.isNaN (f := fmt) a = false) (hb : Bits.isNaN (f := fmt) b = false)
+theorem sub_indep (a b : Bits fmt) (ha : Bits.isNaN (f := fmt) a = false) (hb : Bits.isNaN (f := fmt) b = false)
     (hr : (IEEEFloat.Spec.sub f128Policy fmt rm a b).1.isNaN = false) :
     IEEEFloat.Spec.sub { f128Policy with nan := N } fmt rm a b = IEEEFloat.Spec.sub f128Policy fmt rm a b :=
   IEEEFloat.Spec.sub_withNaN _ N nanRules_lawful hN Format.binary128_wf a b ha hb hr
-theorem mul_indep (a b : T) (ha : Bits.isNaN (f := fmt) a = false) (hb : Bits.isNaN (f := fmt) b = false)
+theorem mul_indep (a b : Bits fmt) (ha : Bits.isNaN (f := fmt) a = false) (hb : Bits.isNaN (f := fmt) b = false)
     (hr : (IEEEFloat.Spec.mul f128Policy fmt rm a b).1.isNaN = false) :
     IEEEFloat.Spec.mul { f128Policy with nan := N } fmt rm a b = IEEEFloat.Spec.mul f128Policy fmt rm a b :=
   IEEEFloat.Spec.mul_withNaN _ N nanRules_lawful hN Format.binary128_wf a b ha hb hr
-theorem div_indep (a b : T) (ha : Bits.isNaN (f := fmt) a = false) (hb : Bits.isNaN (f := fmt) b = false)
+theorem div_indep (a b : Bits fmt) (ha : Bits.isNaN (f := fmt) a = false) (hb : Bits.isNaN (f := fmt) b = false)
     (hr : (IEEEFloat.Spec.div f128Policy fmt rm a b).1.isNaN = false) :
     IEEEFloat.Spec.div { f128Policy with nan := N } fmt rm a b = IEEEFloat.Spec.div f128Policy fmt rm a b :=
   IEEEFloat.Spec.div_withNaN _ N nanRules_lawful hN Format.binary128_wf a b ha hb hr
-theorem sqrt_indep (a : T) (ha : Bits.isNaN (f := fmt) a = false)
+theorem sqrt_indep (a : Bits fmt) (ha : Bits.isNaN (f := fmt) a = false)
     (hr : (IEEEFloat.Spec.sqrt f128SqrtPolicy fmt rm a).1.isNaN = false) :
     IEEEFloat.Spec.sqrt { f128SqrtPolicy with nan := N } fmt rm a =
       IEEEFloat.Spec.sqrt f128SqrtPolicy fmt rm a :=
   IEEEFloat.Spec.sqrt_withNaN _ N sqrtNaNRules_lawful hN Format.binary128_wf a ha hr
-theorem fma_indep (x y z : T) (hx : Bits.isNaN (f := fmt) x = false)
+theorem fma_indep (x y z : Bits fmt) (hx : Bits.isNaN (f := fmt) x = false)
     (hy : Bits.isNaN (f := fmt) y = false) (hz : Bits.isNaN (f := fmt) z = false)
     (hr : (IEEEFloat.Spec.fma f128Policy fmt rm x y z).1.isNaN = false) :
     IEEEFloat.Spec.fma { f128Policy with nan := N } fmt rm x y z =
@@ -521,39 +574,39 @@ end
 /-! ## Invalid operations give the default NaN -/
 
 section
-variable (env : Env)
+variable (rm : RoundingMode)
 
 /-- An invalid binary128 addition (`∞ - ∞`) gives `0x7FFF_FFFF_…_FFFF`. -/
-theorem addWith_eq_softDefaultNaN {a b : T} (ha : Bits.isNaN (f := fmt) a = false)
-    (hb : Bits.isNaN (f := fmt) b = false) (h : Bits.isNaN (f := fmt) (addWith env a b).1 = true) :
-    (addWith env a b).1 = softDefaultNaN fmt :=
-  IEEEFloat.Spec.add_eq_defaultNaN nanRules_lawful Format.binary128_wf ha hb h
-theorem subWith_eq_softDefaultNaN {a b : T} (ha : Bits.isNaN (f := fmt) a = false)
-    (hb : Bits.isNaN (f := fmt) b = false) (h : Bits.isNaN (f := fmt) (subWith env a b).1 = true) :
-    (subWith env a b).1 = softDefaultNaN fmt :=
-  IEEEFloat.Spec.sub_eq_defaultNaN nanRules_lawful Format.binary128_wf ha hb h
+theorem addWith_eq_softDefaultNaN {a b : F128} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (addWith rm a b).1.isNaN = true) : (addWith rm a b).1 = IEEEFloat.F128.ofBits (softDefaultNaN fmt) :=
+  congrArg IEEEFloat.F128.ofBits (IEEEFloat.Spec.add_eq_defaultNaN nanRules_lawful Format.binary128_wf ha hb
+    ((IEEEFloat.F128.isNaN_ofBits _).symm.trans h))
+theorem subWith_eq_softDefaultNaN {a b : F128} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (subWith rm a b).1.isNaN = true) : (subWith rm a b).1 = IEEEFloat.F128.ofBits (softDefaultNaN fmt) :=
+  congrArg IEEEFloat.F128.ofBits (IEEEFloat.Spec.sub_eq_defaultNaN nanRules_lawful Format.binary128_wf ha hb
+    ((IEEEFloat.F128.isNaN_ofBits _).symm.trans h))
 /-- An invalid multiplication (`0 × ∞`) gives `0x7FFF_FFFF_…_FFFF`. -/
-theorem mulWith_eq_softDefaultNaN {a b : T} (ha : Bits.isNaN (f := fmt) a = false)
-    (hb : Bits.isNaN (f := fmt) b = false) (h : Bits.isNaN (f := fmt) (mulWith env a b).1 = true) :
-    (mulWith env a b).1 = softDefaultNaN fmt :=
-  IEEEFloat.Spec.mul_eq_defaultNaN nanRules_lawful Format.binary128_wf ha hb h
+theorem mulWith_eq_softDefaultNaN {a b : F128} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (mulWith rm a b).1.isNaN = true) : (mulWith rm a b).1 = IEEEFloat.F128.ofBits (softDefaultNaN fmt) :=
+  congrArg IEEEFloat.F128.ofBits (IEEEFloat.Spec.mul_eq_defaultNaN nanRules_lawful Format.binary128_wf ha hb
+    ((IEEEFloat.F128.isNaN_ofBits _).symm.trans h))
 /-- An invalid division (`0/0`, `∞/∞`) gives `0x7FFF_FFFF_…_FFFF`. -/
-theorem divWith_eq_softDefaultNaN {a b : T} (ha : Bits.isNaN (f := fmt) a = false)
-    (hb : Bits.isNaN (f := fmt) b = false) (h : Bits.isNaN (f := fmt) (divWith env a b).1 = true) :
-    (divWith env a b).1 = softDefaultNaN fmt :=
-  IEEEFloat.Spec.div_eq_defaultNaN nanRules_lawful Format.binary128_wf ha hb h
+theorem divWith_eq_softDefaultNaN {a b : F128} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (h : (divWith rm a b).1.isNaN = true) : (divWith rm a b).1 = IEEEFloat.F128.ofBits (softDefaultNaN fmt) :=
+  congrArg IEEEFloat.F128.ofBits (IEEEFloat.Spec.div_eq_defaultNaN nanRules_lawful Format.binary128_wf ha hb
+    ((IEEEFloat.F128.isNaN_ofBits _).symm.trans h))
 /-- An invalid `fmal` gives `0x7FFF_FFFF_…_FFFF`. -/
-theorem fmaWith_eq_softDefaultNaN {x y z : T} (hx : Bits.isNaN (f := fmt) x = false)
-    (hy : Bits.isNaN (f := fmt) y = false) (hz : Bits.isNaN (f := fmt) z = false)
-    (h : Bits.isNaN (f := fmt) (fmaWith env x y z).1 = true) :
-    (fmaWith env x y z).1 = softDefaultNaN fmt :=
-  IEEEFloat.Spec.fma_eq_defaultNaN nanRules_lawful Format.binary128_wf hx hy hz h
+theorem fmaWith_eq_softDefaultNaN {x y z : F128} (hx : x.isNaN = false) (hy : y.isNaN = false)
+    (hz : z.isNaN = false) (h : (fmaWith rm x y z).1.isNaN = true) :
+    (fmaWith rm x y z).1 = IEEEFloat.F128.ofBits (softDefaultNaN fmt) :=
+  congrArg IEEEFloat.F128.ofBits (IEEEFloat.Spec.fma_eq_defaultNaN nanRules_lawful Format.binary128_wf hx hy hz
+    ((IEEEFloat.F128.isNaN_ofBits _).symm.trans h))
 /-- An invalid `sqrtl` (of a negative nonzero number or `-∞`) gives the A64
 default NaN `0x7FFF_8000_…_0000`. -/
-theorem sqrtWith_eq_defaultNaN {a : T} (ha : Bits.isNaN (f := fmt) a = false)
-    (h : Bits.isNaN (f := fmt) (sqrtWith env a).1 = true) :
-    (sqrtWith env a).1 = AArch64Float.defaultNaN fmt :=
-  IEEEFloat.Spec.sqrt_eq_defaultNaN sqrtNaNRules_lawful Format.binary128_wf ha h
+theorem sqrtWith_eq_defaultNaN {a : F128} (ha : a.isNaN = false) (h : (sqrtWith rm a).1.isNaN = true) :
+    (sqrtWith rm a).1 = IEEEFloat.F128.ofBits (AArch64Float.defaultNaN fmt) :=
+  congrArg IEEEFloat.F128.ofBits (IEEEFloat.Spec.sqrt_eq_defaultNaN sqrtNaNRules_lawful Format.binary128_wf ha
+    ((IEEEFloat.F128.isNaN_ofBits _).symm.trans h))
 
 end
 
@@ -563,19 +616,19 @@ section
 variable (P : Policy) (hfl : P.flushInput fmt = none) (rm : RoundingMode)
 include hfl
 
-theorem add_of_nan2 {a b : T} {r : T × Flags} (h : P.nan.nan2 (f := fmt) a b = some r) :
+theorem add_of_nan2 {a b : Bits fmt} {r : Bits fmt × Flags} (h : P.nan.nan2 (f := fmt) a b = some r) :
     IEEEFloat.Spec.add P fmt rm a b = r := by
   unfold IEEEFloat.Spec.add Policy.unpack2; rw [hfl]; (simp only [h]) <;> rfl
-theorem sub_of_nan2 {a b : T} {r : T × Flags} (h : P.nan.nan2 (f := fmt) a b = some r) :
+theorem sub_of_nan2 {a b : Bits fmt} {r : Bits fmt × Flags} (h : P.nan.nan2 (f := fmt) a b = some r) :
     IEEEFloat.Spec.sub P fmt rm a b = r := by
   unfold IEEEFloat.Spec.sub Policy.unpack2; rw [hfl]; (simp only [h]) <;> rfl
-theorem mul_of_nan2 {a b : T} {r : T × Flags} (h : P.nan.nan2 (f := fmt) a b = some r) :
+theorem mul_of_nan2 {a b : Bits fmt} {r : Bits fmt × Flags} (h : P.nan.nan2 (f := fmt) a b = some r) :
     IEEEFloat.Spec.mul P fmt rm a b = r := by
   unfold IEEEFloat.Spec.mul Policy.unpack2; rw [hfl]; (simp only [h]) <;> rfl
-theorem div_of_nan2 {a b : T} {r : T × Flags} (h : P.nan.nan2 (f := fmt) a b = some r) :
+theorem div_of_nan2 {a b : Bits fmt} {r : Bits fmt × Flags} (h : P.nan.nan2 (f := fmt) a b = some r) :
     IEEEFloat.Spec.div P fmt rm a b = r := by
   unfold IEEEFloat.Spec.div Policy.unpack2; rw [hfl]; (simp only [h]) <;> rfl
-theorem sqrt_of_nan1 {a : T} {r : T × Flags} (h : P.nan.nan1 (f := fmt) a = some r) :
+theorem sqrt_of_nan1 {a : Bits fmt} {r : Bits fmt × Flags} (h : P.nan.nan1 (f := fmt) a = some r) :
     IEEEFloat.Spec.sqrt P fmt rm a = r := by
   unfold IEEEFloat.Spec.sqrt Policy.unpack1; rw [hfl]; (simp only [h]) <;> rfl
 /-- With a selected NaN, `fma` returns it, or the default NaN for a
@@ -590,6 +643,9 @@ theorem fma_of_nan3 {x y z : Bits fmt} {r : Bits fmt × Flags} (h : P.nan.nan3 (
 
 end
 
+theorem any_pair {α : Type} (p : α → Bool) (x y : α) : [x, y].any p = (p x || p y) := by simp
+theorem any_single {α : Type} (p : α → Bool) (x : α) : [x].any p = p x := by simp
+
 theorem nan2_some {a b : Bits fmt} (h : (Bits.isNaN (f := fmt) a || Bits.isNaN (f := fmt) b) = true) :
     ∃ r, f128Policy.nan.nan2 (f := fmt) a b = some r := by
   cases ha : Bits.isNaN (f := fmt) a
@@ -599,49 +655,71 @@ theorem nan2_some {a b : Bits fmt} (h : (Bits.isNaN (f := fmt) a || Bits.isNaN (
 
 /-- With a NaN operand, `+` returns a quiet NaN (A64 NaN selection), raising
 invalid exactly when an operand is signalling. -/
-theorem addWith_of_isNaN (env : Env) {a b : Bits fmt}
-    (h : (Bits.isNaN (f := fmt) a || Bits.isNaN (f := fmt) b) = true) :
-    Bits.isQNaN (f := fmt) (addWith env a b).1 = true ∧
-      (addWith env a b).2 = { invalid := Bits.isSNaN (f := fmt) a || Bits.isSNaN (f := fmt) b } := by
+theorem addWith_of_isNaN (rm : RoundingMode) {a b : F128} (h : (a.isNaN || b.isNaN) = true) :
+    (addWith rm a b).1.isQNaN = true ∧ (addWith rm a b).2 = { invalid := a.isSNaN || b.isSNaN } := by
   obtain ⟨r, hr⟩ := nan2_some h
-  unfold addWith; rw [add_of_nan2 f128Policy rfl _ hr]
+  have e := add_of_nan2 f128Policy rfl rm (a := a.toBits) (b := b.toBits) hr
+  show (IEEEFloat.F128.ofBits _).isQNaN = true ∧ _
+  rw [IEEEFloat.F128.isQNaN_ofBits]
+  show Bits.isQNaN (f := fmt) (IEEEFloat.Spec.add f128Policy fmt rm a.toBits b.toBits).1 = true ∧
+    (IEEEFloat.Spec.add f128Policy fmt rm a.toBits b.toBits).2 = _
+  rw [e]
   refine ⟨C.selectNaN_isQNaN Format.binary128_wf hr, ?_⟩
-  rw [selectNaN_flags hr]; simp only [List.any_cons, List.any_nil, Bool.or_false]
+  rw [selectNaN_flags hr]
+  exact congrArg (fun b => ({ invalid := b } : Flags)) (any_pair _ _ _)
 
-theorem subWith_of_isNaN (env : Env) {a b : Bits fmt}
-    (h : (Bits.isNaN (f := fmt) a || Bits.isNaN (f := fmt) b) = true) :
-    Bits.isQNaN (f := fmt) (subWith env a b).1 = true ∧
-      (subWith env a b).2 = { invalid := Bits.isSNaN (f := fmt) a || Bits.isSNaN (f := fmt) b } := by
+theorem subWith_of_isNaN (rm : RoundingMode) {a b : F128} (h : (a.isNaN || b.isNaN) = true) :
+    (subWith rm a b).1.isQNaN = true ∧ (subWith rm a b).2 = { invalid := a.isSNaN || b.isSNaN } := by
   obtain ⟨r, hr⟩ := nan2_some h
-  unfold subWith; rw [sub_of_nan2 f128Policy rfl _ hr]
+  have e := sub_of_nan2 f128Policy rfl rm (a := a.toBits) (b := b.toBits) hr
+  show (IEEEFloat.F128.ofBits _).isQNaN = true ∧ _
+  rw [IEEEFloat.F128.isQNaN_ofBits]
+  show Bits.isQNaN (f := fmt) (IEEEFloat.Spec.sub f128Policy fmt rm a.toBits b.toBits).1 = true ∧
+    (IEEEFloat.Spec.sub f128Policy fmt rm a.toBits b.toBits).2 = _
+  rw [e]
   refine ⟨C.selectNaN_isQNaN Format.binary128_wf hr, ?_⟩
-  rw [selectNaN_flags hr]; simp only [List.any_cons, List.any_nil, Bool.or_false]
+  rw [selectNaN_flags hr]
+  exact congrArg (fun b => ({ invalid := b } : Flags)) (any_pair _ _ _)
 
-theorem mulWith_of_isNaN (env : Env) {a b : Bits fmt}
-    (h : (Bits.isNaN (f := fmt) a || Bits.isNaN (f := fmt) b) = true) :
-    Bits.isQNaN (f := fmt) (mulWith env a b).1 = true ∧
-      (mulWith env a b).2 = { invalid := Bits.isSNaN (f := fmt) a || Bits.isSNaN (f := fmt) b } := by
+theorem mulWith_of_isNaN (rm : RoundingMode) {a b : F128} (h : (a.isNaN || b.isNaN) = true) :
+    (mulWith rm a b).1.isQNaN = true ∧ (mulWith rm a b).2 = { invalid := a.isSNaN || b.isSNaN } := by
   obtain ⟨r, hr⟩ := nan2_some h
-  unfold mulWith; rw [mul_of_nan2 f128Policy rfl _ hr]
+  have e := mul_of_nan2 f128Policy rfl rm (a := a.toBits) (b := b.toBits) hr
+  show (IEEEFloat.F128.ofBits _).isQNaN = true ∧ _
+  rw [IEEEFloat.F128.isQNaN_ofBits]
+  show Bits.isQNaN (f := fmt) (IEEEFloat.Spec.mul f128Policy fmt rm a.toBits b.toBits).1 = true ∧
+    (IEEEFloat.Spec.mul f128Policy fmt rm a.toBits b.toBits).2 = _
+  rw [e]
   refine ⟨C.selectNaN_isQNaN Format.binary128_wf hr, ?_⟩
-  rw [selectNaN_flags hr]; simp only [List.any_cons, List.any_nil, Bool.or_false]
+  rw [selectNaN_flags hr]
+  exact congrArg (fun b => ({ invalid := b } : Flags)) (any_pair _ _ _)
 
-theorem divWith_of_isNaN (env : Env) {a b : Bits fmt}
-    (h : (Bits.isNaN (f := fmt) a || Bits.isNaN (f := fmt) b) = true) :
-    Bits.isQNaN (f := fmt) (divWith env a b).1 = true ∧
-      (divWith env a b).2 = { invalid := Bits.isSNaN (f := fmt) a || Bits.isSNaN (f := fmt) b } := by
+theorem divWith_of_isNaN (rm : RoundingMode) {a b : F128} (h : (a.isNaN || b.isNaN) = true) :
+    (divWith rm a b).1.isQNaN = true ∧ (divWith rm a b).2 = { invalid := a.isSNaN || b.isSNaN } := by
   obtain ⟨r, hr⟩ := nan2_some h
-  unfold divWith; rw [div_of_nan2 f128Policy rfl _ hr]
+  have e := div_of_nan2 f128Policy rfl rm (a := a.toBits) (b := b.toBits) hr
+  show (IEEEFloat.F128.ofBits _).isQNaN = true ∧ _
+  rw [IEEEFloat.F128.isQNaN_ofBits]
+  show Bits.isQNaN (f := fmt) (IEEEFloat.Spec.div f128Policy fmt rm a.toBits b.toBits).1 = true ∧
+    (IEEEFloat.Spec.div f128Policy fmt rm a.toBits b.toBits).2 = _
+  rw [e]
   refine ⟨C.selectNaN_isQNaN Format.binary128_wf hr, ?_⟩
-  rw [selectNaN_flags hr]; simp only [List.any_cons, List.any_nil, Bool.or_false]
+  rw [selectNaN_flags hr]
+  exact congrArg (fun b => ({ invalid := b } : Flags)) (any_pair _ _ _)
 
-theorem sqrtWith_of_isNaN (env : Env) {a : Bits fmt} (h : Bits.isNaN (f := fmt) a = true) :
-    Bits.isQNaN (f := fmt) (sqrtWith env a).1 = true ∧
-      (sqrtWith env a).2 = { invalid := Bits.isSNaN (f := fmt) a } := by
-  obtain ⟨r, hr⟩ := C.selectNaN_isSome (dn := false) (ops := ([a] : List (Bits fmt))) (a := a) (by simp) h
-  unfold sqrtWith; rw [sqrt_of_nan1 f128SqrtPolicy rfl _ hr]
+theorem sqrtWith_of_isNaN (rm : RoundingMode) {a : F128} (h : a.isNaN = true) :
+    (sqrtWith rm a).1.isQNaN = true ∧ (sqrtWith rm a).2 = { invalid := a.isSNaN } := by
+  obtain ⟨r, hr⟩ := C.selectNaN_isSome (dn := false) (ops := ([a.toBits] : List (Bits fmt)))
+    (a := a.toBits) (List.mem_singleton.2 rfl) h
+  have e := sqrt_of_nan1 f128SqrtPolicy rfl rm (a := a.toBits) hr
+  show (IEEEFloat.F128.ofBits _).isQNaN = true ∧ _
+  rw [IEEEFloat.F128.isQNaN_ofBits]
+  show Bits.isQNaN (f := fmt) (IEEEFloat.Spec.sqrt f128SqrtPolicy fmt rm a.toBits).1 = true ∧
+    (IEEEFloat.Spec.sqrt f128SqrtPolicy fmt rm a.toBits).2 = _
+  rw [e]
   refine ⟨C.selectNaN_isQNaN Format.binary128_wf hr, ?_⟩
-  rw [selectNaN_flags hr]; simp only [List.any_cons, List.any_nil, Bool.or_false]
+  rw [selectNaN_flags hr]
+  exact congrArg (fun b => ({ invalid := b } : Flags)) (any_single _ _)
 
 /-! ## Exact widening -/
 
@@ -745,45 +823,68 @@ theorem convert_widen_narrow (rm rm' : RoundingMode) {a : Bits src} (ha : a.isNa
 
 end Widen
 
-section
-variable (env env' : Env)
+variable (rm : RoundingMode)
 
-/-- `(long double) d` is exact: no flags, the same value and sign. -/
-theorem ofF64With_exact {a : BitVec 64} (ha : Bits.isNaN (f := Format.binary64) a = false) :
-    (ofF64With env a).2 = {} ∧ toF64With env' (ofF64With env a).1 = (a, {}) :=
-  convert_widen_narrow Format.binary64_wf Format.binary128_wf (by decide) (by decide) _ _ ha
-theorem ofF32With_exact {a : BitVec 32} (ha : Bits.isNaN (f := Format.binary32) a = false) :
-    (ofF32With env a).2 = {} ∧ toF32With env' (ofF32With env a).1 = (a, {}) :=
-  convert_widen_narrow Format.binary32_wf Format.binary128_wf (by decide) (by decide) _ _ ha
-theorem ofF16With_exact {a : BitVec 16} (ha : Bits.isNaN (f := Format.binary16) a = false) :
-    (ofF16With env a).2 = {} ∧ toF16With env' (ofF16With env a).1 = (a, {}) :=
-  convert_widen_narrow Format.binary16_wf Format.binary128_wf (by decide) (by decide) _ _ ha
+/-- `(long double) d` is exact: no flags, and narrowing back in any rounding
+mode gives `d` again, without flags. -/
+theorem ofF64With_exact {a : F64} (ha : a.isNaN = false) :
+    (ofF64With a).2 = {} ∧ toF64With rm (ofF64With a).1 = (a, {}) := by
+  obtain ⟨h1, h2⟩ := convert_widen_narrow Format.binary64_wf Format.binary128_wf (by decide) (by decide)
+    .nearestEven rm (a := a.toBits) ha
+  refine ⟨h1, ?_⟩
+  show F64.lift (IEEEFloat.Spec.convert f128Policy rm fmt Format.binary64
+    (IEEEFloat.F128.ofBits (IEEEFloat.Spec.convert f128Policy .nearestEven Format.binary64 fmt a.toBits).1).toBits) = _
+  rw [IEEEFloat.F128.toBits_ofBits (IEEEFloat.Spec.convert f128Policy .nearestEven Format.binary64 fmt a.toBits).1, h2]
+  rfl
+theorem ofF32With_exact {a : F32} (ha : a.isNaN = false) :
+    (ofF32With a).2 = {} ∧ toF32With rm (ofF32With a).1 = (a, {}) := by
+  obtain ⟨h1, h2⟩ := convert_widen_narrow Format.binary32_wf Format.binary128_wf (by decide) (by decide)
+    .nearestEven rm (a := a.toBits) ha
+  refine ⟨h1, ?_⟩
+  show F32.lift (IEEEFloat.Spec.convert f128Policy rm fmt Format.binary32
+    (IEEEFloat.F128.ofBits (IEEEFloat.Spec.convert f128Policy .nearestEven Format.binary32 fmt a.toBits).1).toBits) = _
+  rw [IEEEFloat.F128.toBits_ofBits (IEEEFloat.Spec.convert f128Policy .nearestEven Format.binary32 fmt a.toBits).1, h2]
+  rfl
+theorem ofF16With_exact {a : F16} (ha : a.isNaN = false) :
+    (ofF16With a).2 = {} ∧ toF16With rm (ofF16With a).1 = (a, {}) := by
+  obtain ⟨h1, h2⟩ := convert_widen_narrow Format.binary16_wf Format.binary128_wf (by decide) (by decide)
+    .nearestEven rm (a := a.toBits) ha
+  refine ⟨h1, ?_⟩
+  show F16.lift (IEEEFloat.Spec.convert f128Policy rm fmt Format.binary16
+    (IEEEFloat.F128.ofBits (IEEEFloat.Spec.convert f128Policy .nearestEven Format.binary16 fmt a.toBits).1).toBits) = _
+  rw [IEEEFloat.F128.toBits_ofBits (IEEEFloat.Spec.convert f128Policy .nearestEven Format.binary16 fmt a.toBits).1, h2]
+  rfl
 
-theorem toF64_ofF64 {a : BitVec 64} (ha : Bits.isNaN (f := Format.binary64) a = false) :
-    toF64 (ofF64 a) = a := congrArg Prod.fst (ofF64With_exact Env.default Env.default ha).2
-theorem toF32_ofF32 {a : BitVec 32} (ha : Bits.isNaN (f := Format.binary32) a = false) :
-    toF32 (ofF32 a) = a := congrArg Prod.fst (ofF32With_exact Env.default Env.default ha).2
-theorem toF16_ofF16 {a : BitVec 16} (ha : Bits.isNaN (f := Format.binary16) a = false) :
-    toF16 (ofF16 a) = a := congrArg Prod.fst (ofF16With_exact Env.default Env.default ha).2
+omit rm in
+theorem toF64_ofF64 {a : F64} (ha : a.isNaN = false) : toF64 (ofF64 a) = a :=
+  congrArg Prod.fst (ofF64With_exact .nearestEven ha).2
+omit rm in
+theorem toF32_ofF32 {a : F32} (ha : a.isNaN = false) : toF32 (ofF32 a) = a :=
+  congrArg Prod.fst (ofF32With_exact .nearestEven ha).2
+omit rm in
+theorem toF16_ofF16 {a : F16} (ha : a.isNaN = false) : toF16 (ofF16 a) = a :=
+  congrArg Prod.fst (ofF16With_exact .nearestEven ha).2
 
 /-- **Widening a NaN** quiets it (`FPConvertNaN`): a quiet NaN with the sign
 kept and the payload shifted up, with invalid exactly for a signalling
 one. -/
-theorem ofF64With_nan {a : BitVec 64} (ha : Bits.isNaN (f := Format.binary64) a = true) :
-    ofF64With env a = AArch64Float.convertNaN false Format.binary64 fmt a ∧
-      Bits.isQNaN (f := fmt) (ofF64With env a).1 = true := by
-  have h : ofF64With env a = AArch64Float.convertNaN false Format.binary64 fmt a := by
-    rw [ofF64With_eq_fcvt]; exact fcvt_nan (a64Env env) rfl ha
-  exact ⟨h, by rw [h]; exact C.convertNaN_isQNaN (src := Format.binary64) Format.binary128_wf false a⟩
+theorem ofF64With_nan {a : F64} (ha : a.isNaN = true) :
+    ofF64With a = lift (AArch64Float.convertNaN false Format.binary64 fmt a.toBits) ∧
+      (ofF64With a).1.isQNaN = true := by
+  have h : ofF64With a = lift (AArch64Float.convertNaN false Format.binary64 fmt a.toBits) := by
+    rw [ofF64With_eq_fcvt]; exact congrArg lift (fcvt_nan Env.default rfl ha)
+  refine ⟨h, ?_⟩
+  rw [h]
+  exact (IEEEFloat.F128.isQNaN_ofBits _).trans
+    (C.convertNaN_isQNaN (src := Format.binary64) Format.binary128_wf false a.toBits)
 
 /-- A signalling NaN through widening and narrowing comes back quieted, sign
 and payload kept, with invalid from the widening only. -/
-example : ofF64With Env.default 0xFFF0000000000001#64 =
-      (0xFFFF8000000000000000000000000000#128 ||| (1 <<< 60), { invalid := true }) ∧
-    toF64With Env.default (ofF64 0xFFF0000000000001#64) = (0xFFF8000000000001#64, {}) := by
+example : ofF64With (F64.ofBits 0xFFF0000000000001#64) =
+      (IEEEFloat.F128.ofBits (0xFFFF8000000000000000000000000000#128 ||| (1 <<< 60)), { invalid := true }) ∧
+    toF64With .nearestEven (ofF64 (F64.ofBits 0xFFF0000000000001#64)) =
+      (F64.ofBits 0xFFF8000000000001#64, {}) := by
   decide +kernel
-
-end
 
 /-! ## Exact integers -/
 
@@ -812,32 +913,34 @@ theorem ofInt_exact (rm : RoundingMode) {n : Int} (hn : n.natAbs ≤ 2 ^ 113) :
     unfold Bits.toRat?; rw [h1, decode_encode h2, ← h1, h3]
 
 section
-variable (env : Env)
+variable (rm : RoundingMode)
 
-/-- Every 64-bit integer, signed or unsigned, converts exactly. -/
-theorem ofInt64With_exact (x : BitVec 64) :
-    Bits.toRat? (f := fmt) (ofInt64With env x).1 = some (x.toInt : Rat) ∧ (ofInt64With env x).2 = {} :=
-  ofInt_exact _ (by have := BitVec.le_toInt x; have := BitVec.toInt_lt (x := x); simp at *; lia)
-theorem ofUInt64With_exact (x : BitVec 64) :
-    Bits.toRat? (f := fmt) (ofUInt64With env x).1 = some ((x.toNat : Int) : Rat) ∧
-      (ofUInt64With env x).2 = {} :=
-  ofInt_exact _ (by have := x.isLt; simp; lia)
-theorem ofInt32With_exact (x : BitVec 32) :
-    Bits.toRat? (f := fmt) (ofInt32With env x).1 = some (x.toInt : Rat) ∧ (ofInt32With env x).2 = {} :=
-  ofInt_exact _ (by have := BitVec.le_toInt x; have := BitVec.toInt_lt (x := x); simp at *; lia)
-theorem ofUInt32With_exact (x : BitVec 32) :
-    Bits.toRat? (f := fmt) (ofUInt32With env x).1 = some ((x.toNat : Int) : Rat) ∧
-      (ofUInt32With env x).2 = {} :=
-  ofInt_exact _ (by have := x.isLt; simp; lia)
+/-- Every 32- and 64-bit integer, signed or unsigned, converts exactly. -/
+theorem ofInt64With_exact (x : Int64) :
+    (ofInt64With rm x).1.toRat? = some (x.toInt : Rat) ∧ (ofInt64With rm x).2 = {} := by
+  have h := ofInt_exact rm (n := x.toInt) (by have := Int64.le_toInt x; have := Int64.toInt_lt x; simp at *; lia)
+  exact ⟨(IEEEFloat.F128.toRat?_ofBits _).trans h.1, h.2⟩
+theorem ofUInt64With_exact (x : UInt64) :
+    (ofUInt64With rm x).1.toRat? = some ((x.toNat : Int) : Rat) ∧ (ofUInt64With rm x).2 = {} := by
+  have h := ofInt_exact rm (n := (x.toNat : Int)) (by have := x.toNat_lt; simp; lia)
+  exact ⟨(IEEEFloat.F128.toRat?_ofBits _).trans h.1, h.2⟩
+theorem ofInt32With_exact (x : Int32) :
+    (ofInt32With rm x).1.toRat? = some (x.toInt : Rat) ∧ (ofInt32With rm x).2 = {} := by
+  have h := ofInt_exact rm (n := x.toInt) (by have := Int32.le_toInt x; have := Int32.toInt_lt x; simp at *; lia)
+  exact ⟨(IEEEFloat.F128.toRat?_ofBits _).trans h.1, h.2⟩
+theorem ofUInt32With_exact (x : UInt32) :
+    (ofUInt32With rm x).1.toRat? = some ((x.toNat : Int) : Rat) ∧ (ofUInt32With rm x).2 = {} := by
+  have h := ofInt_exact rm (n := (x.toNat : Int)) (by have := x.toNat_lt; simp; lia)
+  exact ⟨(IEEEFloat.F128.toRat?_ofBits _).trans h.1, h.2⟩
 
 end
 
 /-- The 113-bit threshold: `2^113` converts exactly, `2^113 + 1` (114
 significant bits) rounds to it, inexact. -/
 theorem ofUInt128_two_pow_113_add_one :
-    ofUInt128With Env.default (1 <<< 113) = (0x40700000000000000000000000000000#128, {}) ∧
-      ofUInt128With Env.default ((1 <<< 113) + 1) =
-        (0x40700000000000000000000000000000#128, { precision := true }) := by
+    ofUInt128With .nearestEven (1 <<< 113) = (IEEEFloat.F128.ofBits 0x40700000000000000000000000000000#128, {}) ∧
+      ofUInt128With .nearestEven ((1 <<< 113) + 1) =
+        (IEEEFloat.F128.ofBits 0x40700000000000000000000000000000#128, { precision := true }) := by
   decide +kernel
 
 /-! ## Double rounding -/

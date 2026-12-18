@@ -50,10 +50,10 @@ def p_toFloat (a : T) : F32 := C.LongDouble.toFloat a
 def p_toDouble (a : T) : F64 := C.LongDouble.toDouble a
 def p_ofFloat (a : F32) : T := C.LongDouble.ofFloat a
 def p_ofDouble (a : F64) : T := C.LongDouble.ofDouble a
-def p_ofInt32 (n : BitVec 32) : T := C.LongDouble.ofInt32 n
-def p_ofInt64 (n : BitVec 64) : T := C.LongDouble.ofInt64 n
-def p_ofUInt32 (n : BitVec 32) : T := C.LongDouble.ofUInt32 n
-def p_ofUInt64 (n : BitVec 64) : T := C.LongDouble.ofUInt64 n
+def p_ofInt32 (n : Int32) : T := C.LongDouble.ofInt32 n
+def p_ofInt64 (n : Int64) : T := C.LongDouble.ofInt64 n
+def p_ofUInt32 (n : UInt32) : T := C.LongDouble.ofUInt32 n
+def p_ofUInt64 (n : UInt64) : T := C.LongDouble.ofUInt64 n
 def p_ofInt128 (n : BitVec 128) : T := C.LongDouble.ofInt128 n
 def p_ofUInt128 (n : BitVec 128) : T := C.LongDouble.ofUInt128 n
 def p_toInt32? (a : T) : Option Int32 := C.LongDouble.toInt32? a
@@ -62,15 +62,15 @@ def p_toUInt32? (a : T) : Option UInt32 := C.LongDouble.toUInt32? a
 def p_toUInt64? (a : T) : Option UInt64 := C.LongDouble.toUInt64? a
 def p_toInt128? (a : T) : Option (BitVec 128) := C.LongDouble.toInt128? a
 def p_toUInt128? (a : T) : Option (BitVec 128) := C.LongDouble.toUInt128? a
-def p_toInt32AnnexF (a : T) : BitVec 32 × Flags := C.LongDouble.toInt32AnnexF a
-def p_toInt64AnnexF (a : T) : BitVec 64 × Flags := C.LongDouble.toInt64AnnexF a
+def p_toInt32AnnexF (a : T) : Int32 × Flags := C.LongDouble.toInt32AnnexF a
+def p_toInt64AnnexF (a : T) : Int64 × Flags := C.LongDouble.toInt64AnnexF a
 def p_toInt128AnnexF (a : T) : BitVec 128 × Flags := C.LongDouble.toInt128AnnexF a
-def p_toUInt32AnnexF (a : T) : BitVec 32 × Flags := C.LongDouble.toUInt32AnnexF a
-def p_toUInt64AnnexF (a : T) : BitVec 64 × Flags := C.LongDouble.toUInt64AnnexF a
+def p_toUInt32AnnexF (a : T) : UInt32 × Flags := C.LongDouble.toUInt32AnnexF a
+def p_toUInt64AnnexF (a : T) : UInt64 × Flags := C.LongDouble.toUInt64AnnexF a
 def p_toUInt128AnnexF (a : T) : BitVec 128 × Flags := C.LongDouble.toUInt128AnnexF a
 
 def p_binEval (op : IEEEFloat.C.BinOp) (a b : T) : T := C.LongDouble.binEval op a b
 def p_unEval (op : IEEEFloat.C.UnOp) (a : T) : T := C.LongDouble.unEval op a
-def p_convertEval (a : T) : BitVec 64 := C.LongDouble.convertEval F128.fmt Format.binary64 a
+def p_convertEval (a : T) : BitVec 64 := C.LongDouble.convertEval F128.fmt Format.binary64 a.toBits
 
 end X86FloatTest.LongDoubleProbeFull
