@@ -1233,9 +1233,9 @@ policy, fast paths, an oracle and the C view.
     `double` or a `float`, returns `ParseError.longDouble` for an
     `l`/`L` constant.
   - **`long double` literals** (milestones 20 and 21). The entry points
-    `X86Float.X87.Ext.ofCLiteral?` (on the value type;
-    `X86Float.X87.ofCLiteral?` returns the raw `F80` encoding) and
-    `AArch64Float.F128.ofCLiteral?`, and their `ofCLiteralWith? rm` forms for the other rounding modes,
+    `X86Float.X87.Ext.ofCLiteral?` and `AArch64Float.F128.ofCLiteral?`,
+    with their `ofCLiteralWith? rm` forms for the other rounding modes
+    (`X86Float.X87.ofCLiteralWith? rm` gives the raw `F80` encoding),
     take the target's `long double` format, accept exactly
     the constants with an `l`/`L` suffix, and round the exact value
     directly to that format, never through binary64: the x87 format on
