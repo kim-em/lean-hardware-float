@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 # Released under the Apache License 2.0; see LICENSE.
 #
-# The consumer boundary (PLAN.md, Testing 8): re-check lean-verified-asm's
+# The consumer boundary: re-check lean-verified-asm's
 # end-to-end floating-point theorems against this checkout.
 #
 #  1. Clone lean-verified-asm and Kraken at the commits in

@@ -21,8 +21,8 @@ open IEEEFloat
 `Literal.toHexString` (binary64 and binary32), and the x87 printers
 `X87.Ext.toShortestDecimal` and `X87.Ext.toHexString` (with the `L`
 suffix), and the binary128 entry points `F128.ofCLiteral?`,
-`F128.toShortestDecimal` and `F128.toHexString`, per call, against PLAN.md's limit
-(*Implementation*: literal conversion of any C constant under 1000
+`F128.toShortestDecimal` and `F128.toHexString`, per call, against the limit
+(literal conversion of any C constant under 1000
 characters, and shortest printing of any value, each under 1 ms).
 
 Each category is a set of inputs: boundary cases (≈1000-character
@@ -45,7 +45,7 @@ is its worst input.
   above twice the recorded one prints a warning; a listed category that
   was not measured fails.
 * `--record FILE`: rewrite FILE with this run's worst cases (the limits are
-  PLAN.md's 1 ms).  Re-record with
+  1 ms).  Re-record with
   `lake -d tests exe litbench --record tests/lit-bench-baseline.txt`.
 
 Prints `TOTAL checked=<categories> failures=<over the limit or missing>`;
@@ -59,7 +59,7 @@ namespace HardwareFloatTest.LitBench
 
 open LitTest
 
-/-- The PLAN.md limit, in nanoseconds per call. -/
+/-- The limit, in nanoseconds per call. -/
 def limitNs : Nat := 1000000
 
 /-- A timing category: `size` inputs; `run i salt` evaluates the API on
@@ -605,7 +605,7 @@ def run (o : Opts) : IO UInt32 := do
       IO.println s!"MISSING {nm}: in the baseline but not measured"; bad := bad + 1
   IO.println s!"  (digest {toHex (← acc.get).toNat})"
   if let some p := o.record then
-    let hdr := s!"# Literal conversion and printing time per call (PLAN.md, Implementation:\n\
+    let hdr := s!"# Literal conversion and printing time per call (the target:\n\
       # under 1 ms for any C constant under 1000 characters and for shortest\n\
       # printing of any value), and the recorded baseline.  Each category's\n\
       # result is its worst input (best of the repetitions); see\n\

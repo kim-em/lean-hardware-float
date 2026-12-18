@@ -2,7 +2,7 @@
 # Released under the Apache License 2.0; see LICENSE.
 #
 # Consumers whose end-to-end theorems CI re-checks against this checkout
-# (scripts/consumer-tests.sh; PLAN.md, Testing 8).  One line per
+# (scripts/consumer-tests.sh).  One line per
 # repository: name, URL, full commit.  The consumer's own manifest decides
 # every other dependency; the kraken line is not cloned, only checked
 # against lean-verified-asm's manifest, and keys the CI cache of Kraken's

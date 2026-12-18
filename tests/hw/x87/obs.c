@@ -1,8 +1,7 @@
 /* Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
  * Released under the Apache License 2.0; see LICENSE. */
 
-/* x87 observation driver for milestone 20d (PLAN.md, x87 extended: the
- * control word and unmasked exceptions; Testing 11).  Runs the stubs of
+/* x87 observation driver for the control word and unmasked exceptions.  Runs the stubs of
  * obs.S under an arbitrary control word, including unmasked exceptions,
  * and writes plain-text reports of the raw results.  The hardware is a
  * black-box oracle here: nothing is compared, the analysis is

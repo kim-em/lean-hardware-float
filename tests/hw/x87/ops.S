@@ -2,7 +2,7 @@
  * Released under the Apache License 2.0; see LICENSE. */
 
 /* Hand-written stubs executing exactly one x87 instruction each
- * (PLAN.md, Testing 11).
+ * (tests/ORACLES.md, x87 hardware).
  *
  * Signature of every stub (System V):
  *   void stub(const void *in, void *out, uint32_t cw, uint16_t *sw);

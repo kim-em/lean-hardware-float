@@ -2,7 +2,7 @@
 # Hardware differential tests.  Usage: hw-tests.sh ci|nightly
 # Every model is compared against the real instructions in the default
 # environment and in each rounding-control setting.
-# Sample budget: PLAN.md's 10^7 random inputs per op are met in CI by the
+# Sample budget: the target of 10^7 random inputs per op is met in CI by the
 # fast model (`--model fast`, nfast per op and rounding-control setting,
 # so 4*nfast = 10^7 per op); the exact-arithmetic models (Ref, Spec, Env)
 # are too slow for that volume and run the smaller counts below.  Every run
@@ -29,8 +29,9 @@ tests/.lake/build/bin/hwdiff --model spec --n "$nspec" --seed "$seed" --envs "$e
 fma=vfmadd132ss,vfmadd213ss,vfmadd231ss,vfmadd132sd,vfmadd213sd,vfmadd231sd
 tests/.lake/build/bin/hwdiff --model api-fma --n "$nspec" --seed "$seed" --ops "$fma" --envs "$envs" --quiet
 tests/.lake/build/bin/hwdiff --model generic-fma --n "$nspec" --seed "$seed" --ops "$fma" --envs "$envs" --quiet
-# every MXCSR setting: rounding control, FTZ, DAZ, each unmasked exception,
-# FTZ with underflow unmasked
+# the 15 MXCSR settings of HwDiff.envTable: each rounding control, FTZ,
+# DAZ, FTZ with DAZ, each exception unmasked, all unmasked, FTZ with
+# underflow unmasked
 tests/.lake/build/bin/hwdiff --model env --n "$nenv" --seed "$seed" --envs all --quiet
 # the same through the public API (F64.addEnv, ...: the fast environment operations)
 tests/.lake/build/bin/hwdiff --model apienv --n "$nspec" --seed "$seed" --envs all --quiet

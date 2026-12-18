@@ -8,7 +8,7 @@ open IEEEFloat
 
 `sweep` runs a unary instruction on every operand in a range, using the
 driver's binary `sweep` command, and compares each result and its flags with
-a model.  PLAN.md requires all 2^32 inputs of `sqrtss`, `cvtss2sd`,
+a model.  The sweeps cover all 2^32 inputs of `sqrtss`, `cvtss2sd`,
 `cvttss2si` (32 and 64 bits) and `cvtsi2ss` (32 bits), run nightly, sharded
 across jobs.
 -/

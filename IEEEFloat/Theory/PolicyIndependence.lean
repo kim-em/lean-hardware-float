@@ -276,7 +276,7 @@ theorem toInt_indep {P Q : Policy} (hPQ : P.EqExceptNaN Q) (signed : Bool) (w : 
 
 /-! ## Finite operands
 
-The statements of PLAN.md: finite operands, a non-NaN result.  (A finite
+The hypotheses: finite operands, a non-NaN result.  (A finite
 encoding is not a NaN.) -/
 
 theorem isNaN_of_isFinite {a : Bits f} (h : a.isFinite = true) : a.isNaN = false := by

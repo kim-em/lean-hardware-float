@@ -15,7 +15,7 @@ open IEEEFloat
 driver's binary `sweep` command (unary: `a` = the index) or `sweep2`
 (operand pairs of half precision: `a` = the low 16 bits of the index, `b` =
 the next 16), and compares the whole destination and the FPSR flags of each
-record with a model.  PLAN.md requires all 2^32 inputs of the
+record with a model.  The sweeps cover all 2^32 inputs of the
 binary32 unary instructions `fsqrt`, `fcvt` to double and to half,
 `fcvtzs`/`fcvtzu` (32 and 64 bits), `scvtf`/`ucvtf` (32-bit source), and
 every unary input and every operand pair of the native half instructions,

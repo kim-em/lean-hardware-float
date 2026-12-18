@@ -1,4 +1,4 @@
-# x86 binary16/bfloat16 performance targets (PLAN.md, Implementation) and the recorded baseline.
+# x86 binary16/bfloat16 performance targets and the recorded baseline.
 # <bench name>|<target ops/s: below fails CI>|<recorded ops/s: below half warns>
 # The compiled public API (`X86Float.F16`/`BF16`, the fast implementation), random
 # operands of each format.  Recorded on AMD EPYC 9R14, one core, `bench 1000000 half`, 2026-12-18.

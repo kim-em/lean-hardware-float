@@ -112,6 +112,7 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - Removed: `Flags.none`, `Parse.step`, `Literal.decExpFast` (`decExpFast_eq`), the encoding-level `X87.ofCLiteral?` (on `F80`: `X87.ofCLiteralWith? .nearestEven`; on `Ext`: `X87.Ext.ofCLiteral?`), and `AArch64Float.IOC`/`DZC`/`OFC`/`UFC`/`IDC` (use `fpsrOfFlags`); `Core.mkU`, `Core.sqrtDelta`, `LitConv.exactBits`, `Literal.candAtG` and the lemmas stated with them are private.
 - Under `import IEEEFloat.Literal.Bounded` alone `Literal.parseToBits` compiles to the bounded `parseToBitsImpl` (`parseToBits_eq_impl`), with the Clinger hooks to `LitConv.parseToBitsFast`; block `runtime` times a 300000-digit significand through `HardwareFloatTest.ModuleRuntimeBounded` (a module importing only `IEEEFloat.Literal.Bounded`), and the audit's literal routing check reads its compiled call target.
 - **PLAN.md** states the released library: the value types, the fast and native operation lists, every C11 suffix accepted with `ParseError.wrongType` at the typed entry points, the toolchain in `lean-toolchain` and Kraken at `tests/consumers/pins.txt`, the `-patchN` tag rule, the binary128 CI budget of `f128-tests.sh quick`, the consumer job as a requirement for the next tag, which imports select the native path, and no milestone or decision history.
+- **Docs for users:** `README.md` covers depending on the library (`rev = "main"` until the release tag is published), the value types, the `op`/`opWith rm`/`opEnv env` scheme, where each format lives, the host FPU contract and the tests; `HardwareFloatTest.ReadmeExamples` (in `lake -d tests test`) checks its examples. The tour adds C's `long double` (x87 double rounding and precision control, unsupported encodings, binary128 NaN rules), the AArch64 fast path in its diagram, the host FPU contract and the `ci` budgets of each harness. SPEC, ORACLES, the bench baselines, ci.yml, nightly.yml and the x87 harness sources cite no milestones, decisions, issues or PLAN.md.
 
 ## Definition of done
 
@@ -230,9 +231,9 @@ milestones merged).
   for binary128). ORACLES states each oracle's contract, and the fault
   lines it names are those of `tests/fault-matrix.txt` and
   `tests/fault-matrix-reflibs.txt`.
-- **`README.md`.** Met: building, testing, use, the common toolchain, and
-  the intended use as the floating-point layer of x86-64 and AArch64
-  instruction semantics.
+- **`README.md`.** Met: what the library is, how to depend on it, the
+  naming scheme, where each format lives, the host FPU contract, how it is
+  tested, and how to run the tests.
 - **No `sorry`, `axiom`, `@[extern]` or `@[implemented_by]`; the axiom
   audit passes.** Met: `scripts/audit.sh` passes at 5fb2b78 (19,545 theorems, 0 problems).
 
@@ -287,7 +288,7 @@ the record.
 
 ## Available
 
-- **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, Lean's own `Float`, performance, and the test story, with live, `#guard`-checked Lean blocks. A64 AHP conversion compiles to integer code too.
+- **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, Lean's own `Float`, performance, and the test story, with live, `#guard`-checked Lean blocks.
 
 The x86 items are in `import X86Float` and the AArch64 items in
 `import AArch64Float`; both import the `IEEEFloat` core they use. On both
@@ -299,18 +300,18 @@ halves).
 
 The library uses the Lean module system: every file is a `module` with
 `public import`s and `@[expose] public section`, so a consumer whose files
-are `module`s (Kraken) can `import X86Float`. The API and specification
+are `module`s can `import X86Float`. The API and specification
 definitions are exposed, so they unfold (`rfl`, `unfold`, `decide +kernel`);
 compiler-generated helpers such as derived `Repr` instances are not exposed.
-Non-module files may import it as before.
+Ordinary (non-module) files can import it too.
 
 - `X86Float.F32` / `X86Float.F64`:
   - `add sub mul div sqrt fma fmadd132 fmadd213 fmadd231 min max`, with
     `…With rm` forms returning `(result, Flags)`;
-  - `cmp ucomi comi cmpRflags eq lt le unordered neg abs`, plus
-    classification;
-  - `cmpPred p a b` and `cmpPredWith signaling p a b` (issue #38,
-    `X86Float/CmpPred.lean`): the IEEE 754-2019 §5.11 comparison for a
+  - `cmp ucomi comi cmpRflags eq lt le unordered`; classification, `sign`,
+    `neg` and `abs` are the value types' own (`IEEEFloat.F64.isNaN`, …);
+  - `cmpPred p a b` and `cmpPredWith signaling p a b`
+    (`X86Float/CmpPred.lean`): the IEEE 754-2019 §5.11 comparison for a
     predicate `p : IEEEFloat.CmpPred` (`eq ne lt le gt ge ult ule ugt uge
     unordered ordered`; with the signalling choice, the 22 operations of
     §5.11, `CmpPred.ieeeName`), also `C.Double/C.Single.cmpPred`; see the
@@ -345,14 +346,12 @@ Non-module files may import it as before.
   code at all: the binary32/binary64 square root (`Fast.sqrtSN`) and the
   conversions' zeros, infinities and NaNs (`Fast.convertZIN`) have integer
   special cases and no reference fallback.
-- 128-bit integer to float (issue #46; branch `c128-int128`, not yet on
-  `main`): `F32`/`F64` `ofInt128`/`ofUInt128` (and `…With rm`) on x86
-  and AArch64, and `C.Double`/`C.Single` `ofInt128`/`ofUInt128` in both C
-  views, `(BitVec 128) → T`, correctly rounded to nearest even and compiled
-  to integer code (no specification, no `Rat`, no reference fallback; the
-  A64 fixed-format API calls the kernels without the `Good f` test,
-  `AArch64Float.Fast.scvtfGood`/`ucvtfGood`; `Int128CsimpCheck`, which also
-  checks callers compiled under the narrow imports `X86Float.C.Int128` and
+- 128-bit integer to float: `F32`/`F64` `ofInt128`/`ofUInt128` (and
+  `…With rm`) on x86 and AArch64, and `C.Double`/`C.Single`
+  `ofInt128`/`ofUInt128` in both C views, `BitVec 128 → T`, correctly
+  rounded to nearest even and compiled to integer code (no specification,
+  no `Rat`, no reference fallback; `Int128CsimpCheck` checks this, also
+  for callers compiled under the narrow imports `X86Float.C.Int128` and
   `AArch64Float.C.Int128`). The
   binary32 overflow threshold is `C.Single.ofUInt128_finite_iff`: finite
   exactly below `2^128 - 2^103`, `+∞` from there
@@ -437,7 +436,7 @@ Non-module files may import it as before.
   `__int128` conversions as the oracle for `toInt128?` and `toUInt128?`
   where C defines them; exhaustive `fld m32fp` and `fild m32int` sweeps
   (run locally, *Sweep evidence*); TestFloat `extF80` vectors; exhaustive tiny explicit-bit
-  formats; fault injection. The theorems of PLAN.md's *Theory* for these operations are in
+  formats; fault injection. The theorems about these operations are in
   `X86Float/X87/Theory/Basic.lean` and `IEEEFloat/Theory/Explicit.lean`. Proofs
   about `fstTo`, `fist`, `toInt?` and `toIntRound?` should rewrite with
   `fstTo_eq_fstOp` and its siblings: the kernel can't unfold their `match`
@@ -527,7 +526,8 @@ Non-module files may import it as before.
   is out of scope) agrees with
   `Ext.…Env` (exe `x87obs`, in the audit), and the block `x87-pc-unmasked`
   of `lake -d tests test` holds 136 of them. `Env.fldcw` sets `ES` and `B` when
-  it unmasks a set sticky flag, as observed (note-3d-fldcw). Compiled
+  it unmasks a set sticky flag, as observed
+  (`tests/hw/x87/observations/note-3d-fldcw.txt`). Compiled
   code runs proved integer kernels (`Fast/PC*.lean`, `Fast/Exec.lean` and their hooks), at about
   1.6 to 1.9·10^6 operations per second for the precision-control
   arithmetic and 1.2·10^6 for `Ext.arithEnv` (`bench --floor`), with the
@@ -553,7 +553,7 @@ Non-module files may import it as before.
   proved integer implementation through `@[csimp]` (`F128/Fast/Csimp.lean`, on
   the `Nat` kernels `IEEEFloat/Fast/NatRound`, `NatSum`, `NatDiv`,
   `NatSqrt`), at 0.64M (div) to 3.8M (`lt`) operations per second
-  on one core; PLAN.md's binary128 target is 10^5. `F128/Theory.lean`
+  on one core, against a target of 10^5. `F128/Theory.lean`
   relates it to A64 (`f128Policy_eq`, `addWith_eq_fadd` on non-NaN
   results, `sqrtWith_eq_fsqrt`, …). The C view `AArch64Float.C.LongDouble`
   (`C/LongDouble.lean` and `C/LongDouble/`, integer hooks in `C/LongDouble/Fast.lean`) with its
@@ -589,22 +589,20 @@ Non-module files may import it as before.
   - arithmetic symmetry and sign laws (`X86Float/Theory/Identities.lean`,
     `SignLaws.lean`), also up to `NaNRel`;
   - the environment theorems.
-- Libraries and policies (milestone 10):
+- Libraries and policies:
   - three Lake libraries: `IEEEFloat` (the architecture-neutral core),
-    `X86Float` (x86-64) and `AArch64Float` (AArch64). Names whose
-    declarations moved to the core are `IEEEFloat.*` names (milestone 10
-    kept `export` aliases of them under `X86Float`; milestone 19 removed
-    them).
+    `X86Float` (x86-64) and `AArch64Float` (AArch64). Names in the core
+    are `IEEEFloat.*`.
   - `IEEEFloat.Tininess`, `roundWith t f rm q` and `roundBitsWith`
     (`roundWith .afterRounding = round` by `rfl`; `roundWith_eq`), with the
     reference `Ref.roundWith` (`Ref.roundWith_eq`).
   - `IEEEFloat.Policy` (NaN rules, `fmaZeroInfQNaN`, tininess,
     `denormalOperand`, per-format input and output flushing, `intInvalid`)
     and the generic operations `IEEEFloat.Spec.add sub mul div sqrt fma
-    convert ofInt toInt` (the fields are listed in `docs/SPEC.md` §16). `X86Float.x86Policy` is the first instance; the
-    x86 `Spec` operations are the generic ones at `x86Policy`, unfolded to
-    the x86 case split by `rfl` (`Spec.add_eq_cases`, …,
-    `Spec.cvtt_eq_toInt?`).
+    convert ofInt toInt` (the fields are listed in `docs/SPEC.md` §16). `X86Float.x86Policy` is the x86 instance;
+    the x86 operations are the generic ones at `x86Policy`, unfolded to
+    the x86 case split by `rfl` (`SSE.add_eq_cases`, …,
+    `SSE.toInt_eq_toInt?`).
   - Further policy choices for AArch64: `exactTinyUnderflow` (an exact
     tiny result raises underflow, for trapped underflow; independent of
     output flushing; `Policy.isTiny`) and `convertHook` (a per-operand
@@ -620,9 +618,9 @@ Non-module files may import it as before.
     instances by `rfl`.
   - Policy-generic reference operations in the core (`IEEEFloat.Ref.add P`,
     …, `ofInt P`), proved equal to the generic specification for every
-    policy (`div_eq`/`sqrt_eq` assume NaN rules that answer for every NaN
-    operand); the x86 reference operations are their `x86Policy` instances
-    by `rfl`.
+    policy (`div_eq_spec`/`sqrt_eq_spec` assume NaN rules that answer for
+    every NaN operand); the x86 reference is `IEEEFloat.Ref.*` at
+    `x86Policy`.
   - The Annex F contract in the core, against a target-independent
     reference (`IEEEFloat.C.refPolicy`, `C.fmin`/`fmax`/`copysign`):
     `IEEEFloat.C.BinOp.Permitted`, `UnOp.Permitted`, `FmaPermitted`,
@@ -635,7 +633,7 @@ Non-module files may import it as before.
     `IEEEFloat/Theory/PolicyBits.lean`); x86: `eval_agree`,
     `eval_permitted`, `x86_permitted`, `annexF_permitted`, with negative
     tests (raw `minsd 1.0, qNaN` is not a permitted `fmin`). The RFLAGS
-    encoding `Spec.Cmp.rflags` stays in `X86Float`; `Flags.toNat`/`ofNat`
+    encoding `SSE.rflags` is in `X86Float`; `Flags.toNat`/`ofNat`
     (the MXCSR layout) are `IEEEFloat.Flags`.
   - Policy independence (`IEEEFloat.Theory.PolicyIndependence`): two
     policies that differ only in lawful NaN rules agree on non-NaN operands
@@ -656,10 +654,10 @@ Non-module files may import it as before.
     string parsers keep it (`F64.ofCLiteral? "1.234567e-3"` about 1.2 µs);
     the audit walks their compiled call graph.
   - `IEEEFloat.Ref.toInt P f rm signed w a`, the policy-generic
-    float-to-integer reference (`Ref.toInt_eq` to `Spec.toInt`); the x86
-    `Ref.cvtt` is its `x86Policy` instance (`Ref.cvtt_eq_generic`).
+    float-to-integer reference (`Ref.toInt_eq_spec`), which x86 runs at
+    `x86Policy` (`Fast.cvttRef`).
 - The AArch64 specification, reference implementation and testing
-  (milestones 11 and 12; `import AArch64Float`, namespace
+  (`import AArch64Float`, namespace
   `AArch64Float`; `docs/SPEC.md` §18):
   - `Env` (the modelled FPCR: `rmode : RMode`, `fz fz16 dn ahp`, trap
     enables `ioe dze ofe ufe ixe ide`; `AH`, `FIZ`, `NEP` fixed at 0),
@@ -691,7 +689,7 @@ Non-module files may import it as before.
     the `bits` fields through proved `@[csimp]` lemmas
     (`AArch64Float/Fast/Csimp.lean`, 430 hooks, generated with
     `AArch64Float/Fast/API.lean` by `scripts/gen-a64-fast-api.py`);
-  - comparison with a predicate argument (issue #38, `IEEEFloat/CmpPred.lean`,
+  - comparison with a predicate argument (`IEEEFloat/CmpPred.lean`,
     `AArch64Float/CmpPred.lean`; docs/SPEC.md §5): `F16/F32/F64.cmpPred p a b`
     (default environment), `cmpPredWith signaling p a b` (with the
     `fcmp`/`fcmpe` flags) and `cmpPredEnv env signaling p a b` (the whole
@@ -712,11 +710,10 @@ Non-module files may import it as before.
     integer arithmetic through the core's `IEEEFloat.Ref` (`fadd` …
     `fcvtpu`, `fmin fmax fminnm fmaxnm`, `fcmp fcmpe` and `compare eq lt
     le unordered`, `fcvt bfcvt scvtf ucvtf toFixed`), each proved equal
-    to the specification (`Ref.fadd_eq_spec` …, function-level
-    `Ref.fadd_fn : @Ref.fadd = @Spec.fadd` …), and `Ref.EnvOps.*`, proved
-    equal to `EnvOps.*` (`Ref.EnvOps.fadd_fn` …). The `AHP` conversion
+    to the specification (`Ref.fadd_eq_spec` …), and `Ref.EnvOps.*`, proved
+    equal to `EnvOps.*` (`Ref.EnvOps.fadd_eq_spec` …). The `AHP` conversion
     hook of the definitions is the policy's (rational) one, and compiled
-    code runs the integer version of milestone 14 (`AArch64Float/Ref/AHP.lean`);
+    code runs an integer version (`AArch64Float/Ref/AHP.lean`);
   - theory: `nanRules_lawful`, `fadd_indep` … `fmadd_indep`,
     `fadd_dn_indep`, `fmadd_dn_indep` (format well-formedness by the
     instance `[f.IsWF]`), `Env.ofFPCR_toFPCR`,
@@ -749,7 +746,7 @@ Non-module files may import it as before.
     (`testfloat --arch a64 [--model spec|ref]`) and the reference-library
     cross-check (`refcheck --arch a64 [--model spec|ref]`: softfloat-lean-code
     with an AArch64 specialization, FloatLib with UFC not compared).
-- The AArch64 C view and consumer facts (milestone 15; `import AArch64Float`, or narrowly `AArch64Float.C`,
+- The AArch64 C view and consumer facts (`import AArch64Float`, or narrowly `AArch64Float.C`,
   `AArch64Float.C.Permitted`, `AArch64Float.Consumer`; `docs/SPEC.md` §19):
   - `AArch64Float.C.Double`/`Single` (`T := IEEEFloat.F64`/`F32`) at
     FPCR = 0: `add sub mul div sqrt fma neg fabs` (`fadd` … `fmadd`,
@@ -790,7 +787,7 @@ Non-module files may import it as before.
     environment, underflow included: a nonzero integer is never tiny),
     `Double.ofUInt64_eq` …; `toFixed_of_toInt?`,
     `toFixed_of_toInt?_none` (= `saturate`), `Double.toUInt64AnnexF_of_toUInt64?`
-    … (`= u.toBitVec`, no invalid) and `Double.toUInt64AnnexF_of_none` …;
+    … (`= u`, no invalid) and `Double.toUInt64AnnexF_of_none` …;
     `fminnm_eq_fmin`, `fmaxnm_eq_fmax`, `fminnm_flags`, `Double.fmin_eq` …;
     `eq_ref`, `lt_ref`, `le_ref`, `unordered_ref`; and the differences from
     x86 (`Double.zero_div_zero`, `toInt32AnnexF_nan`, `toInt32AnnexF_big`,
@@ -803,13 +800,12 @@ Non-module files may import it as before.
     kernel is the core's `IEEEFloat.Fast.toIntOptU`
     (`IEEEFloat/Fast/ToIntOpt.lean`), proved equal to `Spec.toInt?` for every
     format with `Fast.Good f` and width `1 ≤ w ≤ 64` (`toIntOptU_eq`), which
-    the x86 `F32`/`F64` `toInt32?` … `toUInt64?` also run now. `bench a64`,
-    ops/s on an x86-64 dev machine, before and after: `C.Double.toInt32?`
+    the x86 `F32`/`F64` `toInt32?` … `toUInt64?` also run. `bench a64`,
+    ops/s on an x86-64 dev machine, generic code then the hooks: `C.Double.toInt32?`
     0.29M to 7.2M, `C.Single.toInt32?` 0.41M to 13.4M, `C.Double.isnan` 1.2M
     to 9.0M, `C.Double.fpclassify` 1.3M to 11.5M, `C.Double.neg` 2.3M to
     6.4M, `C.Double.fabs` 1.6M to 11.1M (x86 `bench api`: `F32.toInt32?`
-    15.8M to 18.6M, `F64.toInt32?` unchanged at 8.5M, bounded by the
-    `BitVec 64` boundary);
+    15.8M to 18.6M);
   - tests: `HardwareFloatTest.A64CView` (positive and negative contract
     examples, A64 against x86 side by side, and the compiled `lake -d tests test`
     block `a64-c`, the C view's results against the contract on special
@@ -818,7 +814,7 @@ Non-module files may import it as before.
     `A64CNarrowImport`; the C view is compiled with the `@[csimp]` hooks
     visible, and `A64CsimpCheck` (run by the audit) checks that its 52
     wrappers, from a fixed list, are compiled and reach
-    the A64 implementation (`AArch64Float.Fast.API` since milestone 13), and
+    the A64 implementation (`AArch64Float.Fast.API`), and
     that the 24 wrappers with hooks of their own have them and that their
     replacements never reach the specification or the decoded-value layer;
     fault line `a64-c`: `swap ulp nan flag
@@ -841,18 +837,18 @@ Non-module files may import it as before.
     `A64CsimpCheck` walks on through implementation code, so a
     specification call behind a fast helper is reported (negative fixture
     `HardwareFloatTest.A64CsimpCheckFixture`).
-- The AArch64 fast implementation and theory (milestone 13;
-  `docs/SPEC.md` §18):
-  - `AArch64Float.Fast.fadd` … `fcvtpu` (`AArch64Float/Fast/Basic.lean`)
-    on the `UInt64` images, for binary16, binary32, binary64 and bfloat16,
-    each proved equal to `Ref` (`Fast.fadd_eq_ref` …, `Fast.fadd_fn :
-    @Fast.fadd = @Spec.fadd` …, `Fast.EnvOps.*_fn`); the API runs it;
+- The AArch64 fast implementation and theory (`docs/SPEC.md` §18):
+  - `AArch64Float.Fast.faddU` … `toFixedU` (`AArch64Float/Fast/Basic.lean`)
+    on `UInt64` words, for binary16, binary32, binary64 and bfloat16,
+    each proved equal to the specification (`Fast.faddU_spec`, …); the
+    API runs them on the value types' fields (`Fast/API.lean`,
+    `Fast/Values.lean`);
   - the kernels are shared with x86 and generic in the policy's rounding
     choices: `IEEEFloat.Fast.addFinW mulFinW divFinW sqrtFinW fmaFinW
     convertFinW ofMagW toIntFinW` with the whole operations `addUP` …
     `toIntUP`, proved equal to `Ref.add P` … for every policy with lawful
     NaN rules (`addUP_eq` …); the x86 kernels are their instances at the
-    x86 choices (x86 behaviour, tests and bench unchanged); operand
+    x86 choices; operand
     classes and the encoding comparison are in the core
     (`IEEEFloat/Fast/Classes.lean`, `Cmp.lean`); the A64 layer adds NaN
     operands without decoding, `fsqrt` of a negative operand, `fmin`
@@ -871,7 +867,7 @@ Non-module files may import it as before.
     special-value tables of `fadd fsub fmul fdiv fsqrt fmadd`, the negated
     fused forms, `fcvt` and the `fmin` family), `Identities` (sign laws,
     commutativity, `fsub_eq_fadd_fneg`); the policy-independent lemmas
-    moved to `IEEEFloat/Theory/{Compare,BitFields,ToInt}.lean`;
+    are in `IEEEFloat/Theory/{Compare,BitFields,ToInt}.lean`;
   - exhaustive sweeps against the hardware (`lake -d tests exe a64sweep`,
     `scripts/a64-sweep-tests.sh`, run locally): the
     binary32 unary instructions and `bfcvt` on all 2^32 inputs, every
@@ -890,7 +886,7 @@ Non-module files may import it as before.
     21 of the 54 sweeps, 9.0·10^10 cases. Not run there: the 33 pair
     sweeps in the directed modes (projected 9.6 h on the same machine)
     and the binary16 unary sweeps (minutes).
-- AArch64 `bfcvt` (milestone 16):
+- AArch64 `bfcvt`:
   - `AArch64Float/Theory/BFCvt.lean` (in `import AArch64Float`; theorems
     only, no new definitions): the FPCR interactions of `Spec.bfcvt` and
     `EnvOps.bfcvt` (FPConvertBF). Independence: `Spec.bfcvt_congr`
@@ -922,10 +918,9 @@ Non-module files may import it as before.
     `scripts/a64-bfcvt-hw.sh all`, run on a Graviton4: no mismatches);
     fault lines `a64-bfcvt`,
     `a64bfcvt-hi`, `a64bfcvt-edge`, `a64bfcvt-hw-hi`, `a64bfcvt-hw-edge`.
-- End-to-end consumer proofs (PLAN.md, *Consumer requirements* and
-  Testing 8; lean-verified-asm#8, closed). lean-verified-asm commit
-  5f42cf0 proves, in `X86Asm/Feasibility/Float.lean`, through the scalar
-  SSE semantics of its Kraken fork:
+- End-to-end consumer proofs. lean-verified-asm proves, in
+  `X86Asm/Feasibility/Float.lean`, through the scalar SSE semantics of its
+  x86 model:
   - `addsdReg_correct`, `addsdPool_correct` and `addssReg_correct`: the
     low lane becomes `X86Float.F64.add` (or `F32.add`) of the two low
     lanes, and the other bits of the register and the rest of the
@@ -934,51 +929,35 @@ Non-module files may import it as before.
     `%eax` is `n` and the upper half of `%rax` is zero.
 
   The scope is the default environment (round to nearest even, exceptions
-  masked, no FTZ/DAZ, flags discarded), as agreed in lean-verified-asm#8.
-  Kraken has no MXCSR state, so the sticky flags PLAN.md asks to OR into
-  MXCSR cannot be stated there; that part waits for MXCSR in Kraken.
+  masked, no FTZ/DAZ, flags discarded): the x86 model has no MXCSR state,
+  so the sticky flags cannot be stated there.
 
-  CI re-checks these proofs on every push and PR: the `consumers` job of
-  `ci.yml` runs `scripts/consumer-tests.sh`. It clones lean-verified-asm
-  at the commit in `tests/consumers/pins.txt`, checks that it pins
-  Kraken at the commit listed there and uses our toolchain, points its
-  `hardwarefloat` at the checkout under test as a path dependency, builds
-  `X86Asm.Feasibility.Float`, and runs `tests/consumers/LvaFloat.lean`,
-  which checks that the four theorems exist and depend only on `propext`,
-  `Classical.choice` and `Quot.sound`. Both clones have their push URL
-  disabled before anything is fetched or built; the lean-verified-asm
-  clone is reset and `git clean -ffdx`-ed on every run, and a Kraken clone
-  that differs from its pin in anything but its `.lake` build directory
-  is rejected. `scripts/consumer-tests-selftest.sh`, also in the job,
-  checks that a stale `.lake/package-overrides.json` is removed, that a
-  modified Kraken is rejected, and that pins other than full commit SHAs
-  are rejected. Kraken's build is cached on its commit and the
-  toolchain. A cold run (Kraken and the file, 95 Lake jobs,
-  with this library already built) took 60 to 80 seconds on 4 cores; with
-  Kraken cached, 7 to 13 seconds. Renaming
-  `C.Double.cvtt32_of_toInt32?` in the library makes the job fail, as it
-  should. The consumer is a test oracle only, never a dependency.
-  lean-verified-asm at that pin still uses names milestone 19 removed in
-  `X86Asm/Builtin/MinMax.lean` (`X86Float.Format`, `X86Float.C.fmin`),
-  but that file is outside the end-to-end file's imports.
-- Helper lemmas (issue #11, lean-verified-asm#8):
+  `scripts/consumer-tests.sh` re-checks the four theorems, and that they
+  use no axiom beyond `propext`, `Classical.choice` and `Quot.sound`,
+  against a checkout of this library, with lean-verified-asm at the commit
+  in `tests/consumers/pins.txt` (the script's header describes how). CI
+  does not currently re-check them: the `consumers` job is off until
+  `pins.txt` names a lean-verified-asm commit built on the value-type API
+  (the pinned d905d0e is on the earlier `BitVec` API).
+- Helper lemmas:
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
-    cvtt32 a = n.toBitVec` (and `Int64`), and the same for the C view
+    cvtt32 a = n` (and `Int64`), and the same for the C view
     (`C.Double.cvtt32_of_toInt32?`, `C.Single.cvtt64_of_toInt64?`, …, and
-    `C.Double.toInt32AnnexF_of_toInt32?`, …: `(toInt32AnnexF a).1 = n.toBitVec`).
-    These, with `Spec.toInt?_eq_some_iff`, `Spec.cvtt_of_toInt?_some` and the
+    `C.Double.toInt32AnnexF_of_toInt32?`, …: `(toInt32AnnexF a).1 = n`).
+    These, with `SSE.toInt?_eq_some_iff`, `SSE.cvtt_of_toInt?_some` and the
     rest of the specification/x86 agreement, are in the light import
-    `X86Float.Theory.ToIntBasic`, which needs only `X86Float.API` and
-    `X86Float.C`, not `Ref.Correct`. The truncation theorems stay in
-    `X86Float.Theory.ToInt`, which needs `Ref.Correct`.
+    `X86Float.Theory.ToIntBasic`, which needs only `X86Float.API.Basic`,
+    `X86Float.C.Basic` and `X86Float.C.Fast`, not `X86Float.Ref.Correct`.
+    The truncation theorems are in `X86Float.Theory.ToInt`, which needs
+    `X86Float.Ref.Correct`.
   - `F32/F64.…Env_default` (`@[simp]`, `X86Float/Theory/APIEnv.lean`), for
     `add sub mul div sqrt fma fmadd132 fmadd213 fmadd231 min max ucomi comi
     ofInt32 ofInt64 ofUInt32 ofUInt64 cvtt32 cvtt64` and `F32.toF64`/`F64.toF32`:
     the environment form under `Env.default` never faults and returns the
     default-environment result with its flags, e.g.
     `F64.addEnv Env.default a b = .ok (F64.add a b) (F64.addWith .nearestEven a b).2`.
-- Specification lemmas for consumers (issues #42 and #44):
+- Specification lemmas for consumers:
   - invalid operations give the default NaN: with no NaN operand, a NaN
     result of `add sub mul div sqrt fma` is `P.nan.defaultNaN f` for any
     policy with lawful NaN rules (`IEEEFloat.Spec.add_eq_defaultNaN` …,
@@ -1000,24 +979,24 @@ Non-module files may import it as before.
     (`IEEEFloat/Theory/ToInt.lean`);
   - x86 division by an exact reciprocal is multiplication
     (`X86Float.SSE.div_eq_mul_of_mul_eq_one`), and `add`/`mul` commute,
-    bits and flags, when at most one operand is a NaN (`Spec.add_comm`,
-    `Spec.mul_comm`; `X86Float/Theory/Identities.lean`);
+    bits and flags, when at most one operand is a NaN (`SSE.add_comm`,
+    `SSE.mul_comm`; `X86Float/Theory/Identities.lean`);
   - widening before truncation changes nothing (`X86Float.SSE.toInt?_convert`,
-    the former internal step of `Consumer.cvtt_convert`);
+    used by `Consumer.cvtt_convert`);
   - converting a finite input rounds its value: generically
     `IEEEFloat.Spec.convert_of_isFinite` (no conversion hook, no input
-    flushing), on x86 `Spec.convert_fst_of_isFinite`, and the integer
-    corollaries `Spec.convert_ofInt_of_representable`, `Spec.convert_ofInt`
-    (`|n| ≤ 2^p`, `p ≤ emax`) and `Spec.convert_ofInt_lt` (`|n| < 2^p`,
+    flushing), on x86 `SSE.convert_fst_of_isFinite`, and the integer
+    corollaries `SSE.convert_ofInt_of_representable`, `SSE.convert_ofInt`
+    (`|n| ≤ 2^p`, `p ≤ emax`) and `SSE.convert_ofInt_lt` (`|n| < 2^p`,
     `p − 1 ≤ emax`) (`X86Float/Theory/Representable.lean`).
 
 - AArch64 hardware. The A64 hardware test driver (`tests/hw/a64`,
   `scripts/a64-hw-tests.sh`) self-check confirms the AArch64 rules on a
-  Graviton4 (Neoverse V2). The milestone 16 hardware run of `bfcvt` on a
+  Graviton4 (Neoverse V2). The hardware run of `bfcvt` on a
   Graviton4 found no mismatches: every binary32 operand in RN, RP, RM and
   RZ, the 2^25 edge operands in 15 FPCR settings, and `a64hwdiff --ops
   bfcvt` in every non-trap setting (no trap enable sticks on Graviton4).
-- The full FPCR/FPSR environment (milestone 14): the environment theorems
+- The full FPCR/FPSR environment: the environment theorems
   (`AArch64Float/Theory/Env.lean`; `…Env_noTraps` for every API operation
   in `Theory/Untrapped.lean`; docs/SPEC.md §18), the AHP conversions in
   integer arithmetic (`AArch64Float/Ref/AHP.lean`, installed by `@[csimp]`
@@ -1028,10 +1007,10 @@ Non-module files may import it as before.
   trap-reply rule is checked against the specification in `a64-ref` and
   end to end with the stand-in driver; fault line `a64hw-ahp`.
 
-- The Lean core `Float` bridge (milestone 17, docs/SPEC.md §21): the
+- The Lean core `Float` bridge (docs/SPEC.md §21): the
   format and encoding layer
   (`Format.toCore`, `unpack_eq`, `pack_ofValue`, `unpack_pack_unpack`;
-  since milestone 19 in `IEEEFloat/Format.lean`,
+  in `IEEEFloat/Format.lean`,
   `IEEEFloat/Spec/Value.lean` and `IEEEFloat/Core/Ops.lean`), core's rounding as round to
   nearest even (`IEEEFloat/Core/Round.lean`), and `add sub mul div sqrt fma`
   against the generic operations for every policy that does not flush and
@@ -1060,9 +1039,9 @@ Non-module files may import it as before.
   `cvttsd2si` in range, `cvtsi2sd`. The signed conversions of `Float` are
   not exposed by core, so they are stated for the model and
   restated in the three `…/LeanFloatSInt.lean` modules, which `import all` core's. The audit
-  allows only the bridge files, and since milestone 18 the two native
-  modules, to mention `Float`, `Float32` and their models (since milestone
-  19 every declaration may use core's pure model types), and no other
+  allows only the bridge files and the native modules to mention `Float`,
+  `Float32` and their models (every declaration may use core's pure model
+  types), and no other
   declaration may reach them except through a native entry point. `lake -d tests test` block
   `core-float` runs every statement on compiled code, and fault injection
   (`swap`, `ulp`, `zerosign` on the model results) checks that it can fail.
@@ -1074,7 +1053,7 @@ Non-module files may import it as before.
   leaves opaque, with no model (`Float.toFloat32`, `Float32.toFloat`,
   `frExp`, `scaleB`, `floor`, `ceil`, `round`, the elementary functions).
 
-- The native path (milestone 18, docs/SPEC.md §22). In the default
+- The native path (docs/SPEC.md §22). In the default
   environment these compile to
   Lean core's `Float` and `Float32` operations (`X86Float/Native.lean`,
   `AArch64Float/Native.lean`): the binary32 and binary64
@@ -1082,13 +1061,13 @@ Non-module files may import it as before.
   conversions from `UInt32`, `UInt64`, `Int32` and `Int64`, the A64
   conversions to integers (`cvtzs32` … `cvtzu64`, which saturate like core's),
   and the x86 C view's arithmetic and conversions from integers. Each
-  `@[csimp]` lemma is bit equality on every input, proved from milestone
-  17's bridge theorems. A NaN operand goes to the integer implementation
+  `@[csimp]` lemma is bit equality on every input, proved from the
+  bridge theorems. A NaN operand goes to the integer implementation
   before any host operation, tested in integer code
   (`IEEEFloat.Fast.nan64`). A NaN result of the arithmetic also goes to the
   integer implementation. The signed conversions use
   `import all Init.Data.SInt.Float` and `Init.Data.SInt.Float32` for their
-  proofs, on v4.37.0-rc2 and v4.36.0. The integer `@[csimp]` hooks stay in
+  proofs. The integer `@[csimp]` hooks stay in
   `X86Float/Fast/Csimp.lean`, `X86Float/C/Fast.lean` and
   `AArch64Float/Fast/Csimp.lean`, so a consumer importing only those keeps the
   fast integer path. The native modules import them, so their hooks win
@@ -1103,15 +1082,14 @@ Non-module files may import it as before.
   the same order.
   Host contract: MXCSR control bits `0x1F80` with any sticky bits, FPCR 0
   with any FPSR; host sticky flags may change.
-  Throughput (calls per second, integer before, native after). AMD EPYC
-  9R14: x86 `F32.add` 8.0M to 21.7M, `F32.div` 6.7M to 23.1M, `F32.fma`
-  5.9M to 16.8M, `F64.add` 3.0M to 3.8M, `F64.fma` 2.2M to 2.9M,
-  `F64.ofUInt64` 4.4M to 10.5M, `F64.ofInt64` 1.9M to 5.8M, `F32.ofInt32`
-  3.7M to 33.6M. Graviton4: A64 `F32.add` 7.1M to 23.9M, `F32.madd` 5.2M to
-  18.7M, `F64.add` 2.6M to 3.4M, `F64.sqrt` 3.4M to 6.2M, `F64.cvtzs32` 0.6M
-  to 6.6M, `F32.cvtzu32` 1.0M to 17.2M. binary64 gained less because a
-  negative double is a big `Nat` in a `BitVec 64`. Issue #54 below reduces
-  that cost.
+  Throughput of binary32 (calls per second, integer code, then native).
+  AMD EPYC 9R14: x86 `F32.add` 8.0M to 21.7M, `F32.div` 6.7M to 23.1M,
+  `F32.fma` 5.9M to 16.8M, `F32.ofInt32` 3.7M to 33.6M. Graviton4: A64
+  `F32.add` 7.1M to 23.9M, `F32.madd` 5.2M to 18.7M, `F32.cvtzu32` 1.0M to
+  17.2M. binary64 operands are `IEEEFloat.F64` values whose `UInt64` field
+  the native code reads directly: Graviton4 `bench 4096000 nativens` on
+  negative operands gives A64 `F64.add` 3.3 ns, `F64.madd` 4.2 ns and
+  `F64.cvtzu64` 1.9 ns per call, the same as on positive operands.
   Tests: `lake -d tests test` block `native` compares the public functions, the C
   view and the entry points with the integer `…With` forms, NaN payloads
   included, and requires both branches to be taken. `hwdiff --model native`
@@ -1122,7 +1100,7 @@ Non-module files may import it as before.
   Audit: it lists the entry points, the core operations they may call, and
   the approved native `@[csimp]` substitutions (source and target). It
   checks the compiled call graph after `@[csimp]`
-  (`HardwareFloatTest/NativeCheck.lean`). Any other `@[csimp]` whose replacement
+  (`tests/HardwareFloatTest/NativeCheck.lean`). Any other `@[csimp]` whose replacement
   reaches a host float or an entry point, in its kernel term or its compiled
   code, is rejected. No `…With`, `…Env`, binary16 or bfloat16 function, or
   conversion to or from a half format, reaches an entry point through its
@@ -1132,29 +1110,8 @@ Non-module files may import it as before.
   hooks alone run the fast implementation. Negative fixtures cover each
   check. `scoped` and `local` `@[csimp]` stay forbidden.
 
-- The `BitVec 64` boundary of the native path (issue #54, docs/SPEC.md
-  §22). Profiling one `F64.add` showed where the time goes. A negative
-  double in a `BitVec 64` is a big `Nat`, and core's `UInt64.ofBitVec`
-  reads it through three GMP temporaries, about 55 ns per operand on the
-  EPYC. Making it a big `Nat` again for the result costs about 75 ns. The
-  bit casts, the NaN tests and the host operation take about 7 ns together.
-  The entry points now read their `BitVec 64` operands with
-  `IEEEFloat.Fast.toU64` (`USize.ofNat` on a 64-bit host, about 1 ns;
-  `toU64_eq` proves it is `UInt64.ofBitVec`). The public API and every
-  result bit are unchanged. Nanoseconds per call on negative operands,
-  before and after, from `bench 4096000 nativens` (medians of five runs
-  on one core; "before" is 5949e30, the benchmark alone):
-  EPYC 9R14 x86 `F64.add` 196 to 86, `F64.mul` 119 to 10, `F64.fma` 222
-  to 58, `F64.ofUInt64` 58 to 4.3; Graviton4 A64 `F64.add` 237 to 116,
-  `F64.mul` 122 to 7.8, `F64.madd` 248 to 73, `F64.cvtzu64` 62 to 4.6.
-  Each operand is read once. Positive operands cost under 1 ns more on the
-  Graviton4, for the word-size test. A
-  negative result still pays for its big `Nat`. Binary32 on a 64-bit host
-  was already about 4 to 7 ns per call.
-
-- Core types (milestone 19, docs/SPEC.md §1, §21). Formats and decoding
-  use Lean core's model types. `IEEEFloat.Format` keeps its domain and constructor.
-  `Format.toCore` (moved from the bridge to `IEEEFloat/Format.lean`) sends a
+- Core types (docs/SPEC.md §1, §21). Formats and decoding use Lean core's
+  model types. `Format.toCore` (`IEEEFloat/Format.lean`) sends a
   well-formed format to core's `Float.Model.Format` with the same width
   (`numBits_toCore`, by `rfl`). It is injective, its image is the core
   formats with at least two stored mantissa bits (`exists_toCore_iff`), and
@@ -1164,75 +1121,43 @@ Non-module files may import it as before.
   reads a format that is not well-formed field by field. `encode` writes
   every valid non-NaN value of a well-formed format through core's `pack`
   (`Core.packValue`) and assembles the fields otherwise (`encodeFields`), so
-  a NaN keeps its payload. Both values are unchanged on every input:
-  `decode_eq_decodeFields` and `encode_eq_encodeFields` prove them equal to
-  the field reading and assembly, and as `@[csimp]` lemmas they make
-  compiled code run those. Proofs that want the fields rewrite with them;
-  `decode_def` is gone. The equation lemmas of `decode` and `encode` state
-  the new bodies. Keeping the old statements under those names works
-  (adding them with `addDecl` before Lean generates them, and tagging the
-  definition so `simp` rewrites with them), but the `meta import` of Lean it
-  needs links and initializes Lean in every executable (`bench` 7.5 MB →
-  138 MB, +0.18% instructions), so it was not kept. Encoding through `pack`
-  changed the `decide +kernel` test modules by -0.0% to +4.4% in
-  instructions. `IEEEFloat/Core/Unpack.lean` is gone: `Core.ofValue`,
+  a NaN keeps its payload. `decode_eq_decodeFields` and
+  `encode_eq_encodeFields` prove them equal to the field reading and
+  assembly, and as `@[csimp]` lemmas they make compiled code run those;
+  proofs that want the fields rewrite with them. `Core.ofValue`,
   `Core.sgn`, `Core.canon` and the `pack`/`unpack` lemmas are in
   `IEEEFloat/Spec/Value.lean`, and `pack_finite_eq` in
-  `IEEEFloat/Core/Round.lean`.
-  The owner chose not to keep backward compatibility here. The `X86Float`
-  aliases of core names are removed: the names that moved to `IEEEFloat`
-  in milestone 10, the aliases of x86 methods in the core type namespaces,
-  and the generated `eq_def` theorems and equation lemmas.
-  So are the `X86Float` modules that only re-exported a core module
-  (`X86Float.Format`, `X86Float.Literal.Parse`, …; import the `IEEEFloat`
-  module). Code uses `IEEEFloat.*` names (or `open IEEEFloat`), and x86
-  methods on core types by their `X86Float` names
-  (`X86Float.SSE.rflags c`; the flags are `fl.toNat`). The duplicate
-  `IEEEFloat.two_zpow_*` lemmas of `IEEEFloat/Theory/RoundBasic.lean` are
-  removed in favour of `RatPow.two_zpow_*`. `scripts/gen-aliases.sh`, the
-  name check and its baselines (`tests/x86-names-*.txt`) are gone; the
-  check that literal conversion is compiled through the Clinger fast path
-  moved to `tests/HardwareFloatTest/LiteralCsimpCheck.lean`. The x86 and
-  A64 API names and results are unchanged. The source scan of
-  `scripts/audit.sh` strips only the approved core model names (the list of
-  `isCoreModelType`), so `Float.Model.UnpackedFloat.add` or `round` outside
-  the bridge is still reported, also as `UnpackedFloat.add` under
-  `open Float.Model`; `tests/audit-scan/Bad.lean` and `Good.lean` check the
-  scan.
-  Upstreaming the general specification to Lean core was considered and
-  deferred by the owner (decision 31).
-  The audit lets every
-  declaration use core's pure model types (`isCoreModelType`: `Format`,
-  `UnpackedFloat` and `Sign`, `pack`, `unpack` and their parts). The
-  native primitives and entry points are unchanged. `lake -d tests test` block
-  `core-types` compares compiled `decode` with `fieldRead`, an independent
-  field reading, and checks `encode` and core's `unpack`/`pack`: every encoding of every format with
-  `e ≤ 4`, `p ≤ 6` (well-formed or not), every binary16 and bfloat16
-  encoding, and binary32/binary64 edges plus random encodings, and `encode`
-  against known answers on values it assembles from their fields. Fault line
-  `core-types` (`nan`, `ulp`, `zerosign`). Upstream
-  Benchmark: the machine was too loaded for wall-clock times, so the
-  comparison with milestone 18 is by instruction count (`perf stat`).
-  `bench 20000` runs 98977753141 instructions against 98977754685 before,
-  and the ref, spec, fast and api sections match to within 0.001%, with the
-  same checksums. The native path and the integer `@[csimp]` fast paths
-  still fire (audit `NativeCheck`, and the compiled IR calls
-  `decodeFields`).
+  `IEEEFloat/Core/Round.lean`. The source scan of `scripts/audit.sh`
+  strips only the approved core model names (the list of
+  `isCoreModelType`: `Format`, `UnpackedFloat` and `Sign`, `pack`,
+  `unpack` and their parts), so `Float.Model.UnpackedFloat.add` or
+  `round` outside the bridge is still reported, also as
+  `UnpackedFloat.add` under `open Float.Model`;
+  `tests/audit-scan/Bad.lean` and `Good.lean` check the scan. The check
+  that literal conversion is compiled through the Clinger fast path is
+  `tests/HardwareFloatTest/LiteralCsimpCheck.lean`. `lake -d tests test`
+  block `core-types` compares compiled `decode` with `fieldRead`, an
+  independent field reading, and checks `encode` and core's
+  `unpack`/`pack`: every encoding of every format with `e ≤ 4`, `p ≤ 6`
+  (well-formed or not), every binary16 and bfloat16 encoding, and
+  binary32/binary64 edges plus random encodings, and `encode` against
+  known answers on values it assembles from their fields. Fault line
+  `core-types` (`nan`, `ulp`, `zerosign`).
 
 ## Waiting on
 
-Nothing.
+- A lean-verified-asm commit on the value-type API, to pin in
+  `tests/consumers/pins.txt` and turn the `consumers` CI job back on.
 
 ## Notes for consumers
 
-- **Native path (milestone 18):** compiled default-environment binary32 and binary64 arithmetic now runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
-- **Core types (milestone 19), breaking:** `decode` now reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Their values are unchanged, and x86 and A64 API names and results are unchanged. The `X86Float` aliases of core names are gone: write `IEEEFloat.Format`, `IEEEFloat.Bits`, `IEEEFloat.round`, `IEEEFloat.C.fmin` and so on (or `open IEEEFloat`), and call x86 methods on core types by name (`X86Float.Spec.Cmp.rflags c` for `c.rflags`); the flags as MXCSR bits are `fl.toNat` (`IEEEFloat.Flags.toNat`). The `X86Float` modules that only re-exported a core module are gone too (import `IEEEFloat.Format`, `IEEEFloat.Literal.Parse`, …). Proofs that unfolded `decode` or `encode` to fields should rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`; `decode_def` is removed. `IEEEFloat.Core.Unpack` is gone: its names are in `IEEEFloat.Format`, `IEEEFloat.Spec.Value` and `IEEEFloat.Core.Round`. Every declaration may now use core's `Float.Model.Format`, `UnpackedFloat`, `pack` and `unpack`.
-- **C contract on signalling NaNs (issue #47, approved by the owner), breaking:** `-x`, `fabs`, `copysign` and a same-format conversion are now exact for every operand, signalling NaNs included: only the sign-bit result (or the operand itself) is permitted, where a signalling operand used to permit anything. Other operations keep "anything" for a signalling operand (C11 F.2.1). `UnOp.permitted_neg_iff`, `permitted_fabs_iff` and `convertPermitted_self_iff` lose their `¬ a.isSNaN` premise; the `hx`/`hself` premises of `UnOp.permitted_of_agree` and `convertPermitted_of_agree` lose theirs; the x86 `convertEval_permitted` takes `src ≠ dst`, and `convertEval_permitted_self` covers a same-format `convertEval` of a non-signalling operand (of a signalling NaN `convertEval` quiets it, which is not permitted; the identity is, `convertPermitted_self`); `convertPermitted_of_agree` needs its result to be non-signalling only for a cross-format conversion of a non-signalling operand; and the explicit forms (`permitted_iff_ref`, the x86 `permitted_iff`) test the exact case first.
-- **`CType.longDouble`, breaking for exhaustive matches:** `IEEEFloat.CType` has a third constructor, `longDouble`, which `parseCFloat` and `parseSigned` return for an `l`/`L` suffix. The `F64`/`F32` entry points give `ParseError.wrongType` on it, and `X86Float.ofCLiteral` gives `ParseError.longDouble`.
-- **Release tags:** once PLAN.md is essentially complete, this library gets a tag for every Lean stable release and release candidate that `main` adopts, named after the toolchain (PLAN.md, *Toolchains*). `v4.37.0-rc2` is tagged at 7090c28, after these local checks at that commit: `lake build`; `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh`. CI on `main` is green at 7090c28. The tags were made on these local checks; the sweep evidence is not complete (*Sweep evidence*: A64 slice 3 and half slices 3 and 7 never finished, and the earlier passes predate code changes), and the sweeps are not part of the release gate. `v4.37.0` is tagged at 1863eea (the toolchain bump, PR #67), after these local checks of the bump: `lake build` (393 jobs); `lake test` (30,662,536 checks, 0 failures); `scripts/audit.sh`; `scripts/consumer-tests.sh` against lean-verified-asm 334f169.
-- **A64 FPSR after a trap:** `Outcome.Permitted` deliberately allows trapped flags to remain set in FPSR (decision 23; see `docs/SPEC.md`). Don't rely on them being clear.
-- **Renamed:** (PLAN.md too) the repository is now `kim-em/lean-hardware-float` (GitHub redirects the old URL), and the Lake package is `hardwarefloat` (was `x86float`). The module names (`IEEEFloat`, `X86Float`, `AArch64Float`) are unchanged. When you bump to a commit after the rename, point the URL at `https://github.com/kim-em/lean-hardware-float`, but keep the requirement *named* `x86float` as long as anything else in your dependency graph (for example Kraken) still requires it as `x86float`. Lake accepts the old name. If two names are required, Lake installs two copies and fails on duplicate modules. Switch every path to `require hardwarefloat` together, then regenerate `lake-manifest.json`.
-
+- **Native path:** compiled default-environment binary32 and binary64 arithmetic runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
+- **Decoding:** `decode` reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Proofs that want the fields rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`.
+- **C contract on signalling NaNs:** `-x`, `fabs`, `copysign` and a same-format conversion are exact for every operand, signalling NaNs included: only the sign-bit result (or the operand itself) is permitted. Other operations permit anything for a signalling operand (C11 F.2.1). The x86 `convertEval_permitted` takes `src ≠ dst`; `convertEval_permitted_self` covers a same-format `convertEval` of a non-signalling operand (`convertEval` quiets a signalling NaN, which is not permitted; the identity is, `convertPermitted_self`).
+- **`CType.longDouble`:** `IEEEFloat.CType` has three constructors; `parseCFloat` and `parseSigned` return `longDouble` for an `l`/`L` suffix. The `F64`/`F32` entry points give `ParseError.wrongType` on it, and `X86Float.ofCLiteral` gives `ParseError.longDouble`.
+- **Release tags:** tags are named after the toolchain of the commit they mark: `v4.37.0-rc2` at 7090c28, `v4.37.0` at 1863eea and `v4.38.0-rc1` at 030807f. Each was made after a local `lake build`, `lake test` and `scripts/audit.sh` at that commit; the exhaustive sweeps (*Sweep evidence*) are not part of the release gate.
+- **A64 FPSR after a trap:** `Outcome.Permitted` allows trapped flags to remain set in FPSR (`docs/SPEC.md` §18). Don't rely on them being clear.
+- The Lake package is `hardwarefloat`, at `https://github.com/kim-em/lean-hardware-float`; the libraries are `IEEEFloat`, `X86Float` and `AArch64Float`.
 - The project licence is Apache-2.0, copyright Lean FRO, LLC (`NOTICE` and every file header).
 - From a `module`, `decide +kernel` evaluates the API on concrete bit
   patterns. Plain `decide` and `rfl` reduce some cases (classification,
@@ -1244,35 +1169,33 @@ Nothing.
   definitions in a `module` that call the API compile to the fast
   implementation (`tests/HardwareFloatTest/ModuleRuntime.lean`, timed against
   `Ref` by `lake -d tests test`).
-- Kraken has no MXCSR state, so use the default-environment API
-  (`F64.add` etc.). Use `Env`/`EnvOps` only if MXCSR is modelled.
+- A consumer with no MXCSR state uses the default-environment API
+  (`F64.add` etc.). `Env`, `EnvOps` and the `…Env` forms are for consumers
+  that model MXCSR.
 - `Spec.fma` follows the SDM (Vol. 1 Table 14-17): FMA `0 × ∞ + qNaN`
   returns the quiet NaN `z` and raises no invalid; invalid is raised only
   for a signalling `z`. AMD Zen 4 hardware agrees.
 - Ordinary-C float to integer (`toInt32?`, `toInt64?`, `toUInt32?`,
   `toUInt64?`) runs fixed-width code everywhere it is offered: the x86
   `F32`/`F64` API and C view, and the A64 C view
-  (`IEEEFloat.Fast.toIntOptU`, issue #37). Classification, `neg` and `abs`
+  (`IEEEFloat.Fast.toIntOptU`). Classification, `neg` and `abs`
   are the value types' own and run `UInt64` code on both architectures.
 - The core is the `IEEEFloat` library. `import X86Float` imports the core
-  modules it is built on; their names are `IEEEFloat.*` (since milestone 19
-  there are no `X86Float` aliases of them). `#print` and error messages show
-  the same names.
-- The x86 `Spec` operations (`Spec.add`, …, `Spec.convert`, `Spec.ofInt`,
-  `Spec.cvtt`) are now the generic `IEEEFloat.Spec` operations at
-  `x86Policy`. Proofs that unfolded them to the x86 case split rewrite with
-  `Spec.add_eq_cases` (etc.); the values and the API are unchanged.
+  modules it is built on; their names are `IEEEFloat.*`. `#print` and
+  error messages show the same names.
+- The x86 operations are the generic `IEEEFloat.Spec` operations at
+  `x86Policy`. Proofs that want the x86 case split rewrite with
+  `SSE.add_eq_cases` (etc.).
 - The x86 C lemmas `convertEval_permitted`, `BinOp.permitted_iff`,
   `UnOp.permitted_iff`, `fmaPermitted_iff`, `convertPermitted_iff` and
-  `ConvertPermitted.congr` keep their pre-split explicit arguments; the
-  format well-formedness the core needs is a trailing instance argument
-  `[f.IsWF]` (`IEEEFloat.Format.IsWF`), found for every named format, so at
-  `binary16`/`binary32`/`binary64` the lemmas apply directly and as `simp`
-  rules as before; for a variable format with `hf : f.WF`, write
-  `haveI : f.IsWF := ⟨hf⟩`. The core statements
-  against the target-independent reference are
-  `IEEEFloat.C.BinOp.permitted_iff_ref` and the other `…permitted_iff_ref`.
-- DAZ and FTZ stay in `X86Float.Env`/`EnvOps` with the same API;
-  `x86Policy` has no flushing. AArch64's `FZ`, `FZ16` and `DN` are part of
-  the policy `aarch64Policy env`, computed from the FPCR (`docs/SPEC.md`
-  §16 and §18).
+  `ConvertPermitted.congr` take the format well-formedness as a trailing
+  instance argument `[f.IsWF]` (`IEEEFloat.Format.IsWF`), found for every
+  named format, so at `binary16`/`binary32`/`binary64` the lemmas apply
+  directly and as `simp` rules; for a variable format with `hf : f.WF`,
+  write `haveI : f.IsWF := ⟨hf⟩`. The core statements against the
+  target-independent reference are `IEEEFloat.C.BinOp.permitted_iff_ref`
+  and the other `…permitted_iff_ref`.
+- DAZ and FTZ are in `X86Float.Env`/`EnvOps`; `x86Policy` has no
+  flushing. AArch64's `FZ`, `FZ16` and `DN` are part of the policy
+  `aarch64Policy env`, computed from the FPCR (`docs/SPEC.md` §16 and
+  §18).

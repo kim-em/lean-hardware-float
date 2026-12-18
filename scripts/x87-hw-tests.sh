@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# x87 hardware differential tests (PLAN.md, Testing 11): the x87 driver
+# x87 hardware differential tests (tests/ORACLES.md, x87 hardware): the x87 driver
 # (tests/hw/x87) against X86Float.X87, every op of the driver under each
 # rounding control (0x037F, 0x077F, 0x0B7F, 0x0F7F), on the edge corpus and
 # on seeded random operands.  Usage: x87-hw-tests.sh ci|nightly
 # JOBS (default 16): the most (op, control word) tasks running at once.
-# Sample budget: PLAN.md asks for 10^7 random inputs per op in CI.  The
+# Sample budget: the target is 10^7 random inputs per op in CI.  The
 # public x87 functions run the proved fast implementation through
 # @[csimp], so CI runs 10^7 per op (n per rounding control, four controls)
 # and nightly 3*10^7 (tests/ORACLES.md, x87 hardware).

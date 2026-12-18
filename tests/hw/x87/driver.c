@@ -2,7 +2,7 @@
  * Released under the Apache License 2.0; see LICENSE. */
 
 /* x87 hardware differential-testing driver for lean-hardware-float
- * (PLAN.md, Testing 11; milestone 20a).
+ * (tests/ORACLES.md).
  *
  * Reads commands from stdin, one per line, and writes one result line per
  * command to stdout.  All numbers are hexadecimal without a 0x prefix.
@@ -23,10 +23,10 @@
  *       <op> may carry the suffix `_late`: the deliberately broken stubs
  *       that read the status word after the result store (fault injection).
  *       cw must leave all six exception masks set (cw & 0x3f == 0x3f):
- *       unmasked x87 exceptions are not supported by this driver (part
- *       20d); otherwise the output is "E unmasked <op>".
+ *       unmasked exceptions are the `bin3` and `exec` commands' job;
+ *       otherwise the output is "E unmasked <op>".
  *   <op2> <cw> <a> [<b> [<c>]]
- *       (milestone 20c) Execute the stub x87_<op2> of arith.S (or the libm
+ *       Execute the stub x87_<op2> of arith.S (or the libm
  *       call lib_fmal / lib_sqrtl, see below) on the operands a, b, c (as
  *       many as the op takes, each in its memory format; for the register
  *       forms a = ST(0) and b = ST(1)).
@@ -45,12 +45,12 @@
  *   ops
  *       Output: "O <op> <op> ..." listing every op (without `_late`).
  *   ops2
- *       Output: "O <op2> <op2> ..." listing every milestone 20c op.
+ *       Output: "O <op2> <op2> ..." listing every arith.S op.
  *   bin2 <op2> <cw> <count>
  *       The binary form of <op2> (see bin2 below).  A malformed command
  *       or a short input stream ends the driver with status 1.
  *   bin3 <op3> <count>
- *       (milestone 20d) The stubs x87x_<op3> of exec.S under any control
+ *       The stubs x87x_<op3> of exec.S under any control
  *       word and a preset status word, unmasked exceptions included (see
  *       bin3 below).  A malformed command or a short input stream ends the
  *       driver with status 1.
@@ -62,7 +62,7 @@
  *       (the fields of the bin3 output record, in hex; mem "-" when the op
  *       has no memory destination).
  *   ops3
- *       Output: "O <op3> <op3> ..." listing every milestone 20d op.
+ *       Output: "O <op3> <op3> ..." listing every exec.S op.
  *   sweep <op> <cw> <start> <count>
  *       Run <op> (an op with an operand of at most 64 bits) on every
  *       operand a in [start, start + count) and write, for each, a 16-byte
@@ -137,7 +137,7 @@ void x87_cvtu128(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(
 void x87_cvts128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(in, out, cw, sw, 1); }
 void x87_cvtu128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_conv(in, out, cw, sw, 0); }
 
-/* Milestone 20c: arith.S.  name, operand bytes (a, b, c), result bytes
+/* arith.S.  name, operand bytes (a, b, c), result bytes
  * (r0, r1), RFLAGS reported, constant m32fp operand put at in+16 (0 if
  * none: the sequences' 2^64 and 2^63). */
 #define STUBS2(X)                                                             \
@@ -188,8 +188,8 @@ void x87_cvtu128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_
   extern void x87_##n##_late(const void *, void *, uint32_t, uint16_t *);
 STUBS2(DECL2)
 
-/* lib_fmal, lib_sqrtl: glibc's fmal and sqrtl as black-box oracles (PLAN.md,
- * Testing 11), called through volatile pointers so that the compiler cannot
+/* lib_fmal, lib_sqrtl: glibc's fmal and sqrtl as black-box oracles
+ * (tests/ORACLES.md, x87 arithmetic), called through volatile pointers so that the compiler cannot
  * expand them inline.  The x87 control word is set to cw and MXCSR's
  * rounding control to the same direction (fesetround), every flag of both
  * units is cleared (feclearexcept and fnclex, the latter for DE), and the
@@ -407,7 +407,7 @@ static int bin2(const struct entry2 *e, int late, uint32_t cw, uint64_t count) {
   return 1;
 }
 
-/* ---- Milestone 20d: exec.S under any control word (bin3, exec) ----------
+/* ---- exec.S under any control word (bin3, exec) ----------
  *
  * Unmasked exceptions.  An unmasked exception that an instruction raises is
  * pending after it and is delivered as SIGFPE at the next waiting

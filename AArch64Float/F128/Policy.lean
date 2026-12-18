@@ -15,8 +15,7 @@ No A64 instruction operates on binary128: on AArch64 Linux, compiled
 `long double` code calls the runtime's soft-float routines (`__addtf3`,
 `__subtf3`, `__multf3`, `__divtf3`, the comparisons, the conversions) and
 libm's `sqrtl` and `fmal`.  The Arm ARM fixes none of their NaN, tininess
-or flag rules, so this policy is written from observation (PLAN.md,
-*binary128*): the calibration runs of `tests/f128` (`f128-oracle`) on a
+or flag rules, so this policy is written from observation (docs/SPEC.md §28): the calibration runs of `tests/f128` (`f128-oracle`) on a
 Graviton4 (Neoverse V2, Amazon Linux 2023, glibc 2.34, the soft-float
 routines of GCC 11 and of GCC 14, which agree on every vector), with the
 flags cleared before every call and read after it, in the four FPCR

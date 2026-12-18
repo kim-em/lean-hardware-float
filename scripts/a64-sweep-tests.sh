@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 # Released under the Apache License 2.0; see LICENSE.
 #
-# Exhaustive A64 sweeps against the hardware (PLAN.md), with
+# Exhaustive A64 sweeps against the hardware (tests/ORACLES.md), with
 # `a64sweep` and the driver tests/hw/a64 (AArch64 only).
 #
 # The sweeps (each one range of 2^32 indices, or 2^16 for the half unary

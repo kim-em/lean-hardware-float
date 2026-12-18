@@ -8,7 +8,7 @@ open IEEEFloat
 /-!
 # binary16 and bfloat16 against independent oracles
 
-PLAN.md, Testing 4: every unary input and every operand pair of the
+The exhaustive sweeps: every unary input and every operand pair of the
 16-bit formats, against the specification.  The oracle is
 `tests/half/half_oracle.c` (built by `make -C tests/half`), which has two
 independent parts: an integer-arithmetic oracle ("A") that the Lean side

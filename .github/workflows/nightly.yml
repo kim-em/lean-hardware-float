@@ -236,7 +236,7 @@ jobs:
         run: taskset -c 0 tests/.lake/build/bin/bench --check tests/bench-baseline.txt 20000000 api
       - name: All implementations
         run: taskset -c 0 tests/.lake/build/bin/bench --check tests/bench-baseline.txt 1000000
-      # Literal conversion and printing: PLAN.md's 1 ms per call, no margin,
+      # Literal conversion and printing: 1 ms per call, no margin,
       # on 10 times CI's random inputs (tests/lit-bench-baseline.txt).
       - name: Literal conversion and printing time against the stored baseline
         run: |
@@ -316,7 +316,7 @@ jobs:
             grep -qx "$v" vendor/vendor-*.txt 2>/dev/null || missing="$missing $v"
           done
           if [[ -n "$missing" ]]; then
-            echo "::warning title=CPU vendor coverage missing::No nightly hardware job ran on:$missing. PLAN.md requires both AMD and Intel nightly."
+            echo "::warning title=CPU vendor coverage missing::No nightly hardware job ran on:$missing. The nightly hardware tests must run on both AMD and Intel."
             {
               echo
               echo "**Vendor coverage is missing:**$missing.  The hardware suite did not run on that vendor tonight."

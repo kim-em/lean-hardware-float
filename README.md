@@ -2,217 +2,259 @@
 
 [![CI](https://github.com/kim-em/lean-hardware-float/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kim-em/lean-hardware-float/actions/workflows/ci.yml)
 
-Bit-exact IEEE 754 binary floating point, as performed by x86-64 scalar
-SSE/SSE2 (and FMA3) instructions and by AArch64 (A64) scalar floating-point
-instructions, in Lean 4: a specification over `Rat`,
-executable reference and fast implementations proved equal to it, the theory
-consumers need, and a C11 Annex F view.  See [`PLAN.md`](PLAN.md) for the
-full design and [`STATUS.md`](STATUS.md) for progress.
+Bit-exact IEEE 754 binary floating point in Lean 4, as x86-64 and AArch64
+compute it. On x86-64 the library models the scalar SSE, SSE2 and FMA3
+instructions with MXCSR, and the x87 80-bit format with its control word.
+On AArch64 it models the A64 scalar floating-point instructions with FPCR
+and FPSR, and binary128, which is C's `long double` on AArch64 Linux; the
+x87 format is `long double` under the x86-64 System V ABI. Each operation
+gives the result bits, NaN payloads and zero signs the hardware gives. The
+`…With` forms also return the flags that one call raises, which a caller
+ORs into its own sticky status. The `…Env` forms take the control register
+and return the outcome, including a trap when an exception is unmasked. On
+x86 that outcome is determined. On A64 the Arm ARM leaves some trap
+behaviour to the implementation: `Outcome.Permitted` describes every
+outcome it allows, and a `TrapImpl` argument picks one. binary128 has no
+trap forms.
+
+Every operation is specified over `Rat` and has an executable
+implementation in integer arithmetic, proved equal to the specification.
+On top of that sit a C11 Annex F view of `float`, `double` and
+`long double` on both architectures, theorems about the instruction
+sequences compilers emit, C literal parsing and printing, and theorems
+relating Lean core's `Float` and `Float32` to both architectures. The
+dependencies are Lean core and `Std`.
 
 A guided tour with live Lean is at
 <https://kim-em.github.io/lean-hardware-float/>. It runs the same
-computations on x86 and AArch64 and shows where they differ bit for bit.
-It also covers the main theorems, C literals, Lean's own `Float`,
-performance and testing.
-
-It is meant to be the floating-point layer of x86-64 and AArch64
-instruction semantics, such as Kraken's, and of a C semantics. On x86-64,
-`addsd` and its relatives are these functions; on AArch64, `fadd` and its
-relatives are. The library also relates Lean core's own `Float` and
-`Float32` to both architectures, comparing results after mapping every NaN
-to the canonical one (`docs/SPEC.md` §21). In compiled code, binary32 and
-binary64 arithmetic in the default environment runs on the host FPU
-through core's `Float32` and `Float`, behind proved `@[csimp]` lemmas that
-give the same bits (§22). A NaN operand never reaches the host FPU: it
-goes to the integer implementation. A NaN result from the host is thrown
-away and recomputed there too, so the architecture's own NaN is returned.
-
-## Lean toolchain
-
-This repository pins `leanprover/lean4:v4.38.0-rc1` (see `lean-toolchain`)
-and tracks every Lean release candidate and stable release. The policy
-(PLAN.md, *Toolchains*) is that `lean-c-frontend`, `lean-verified-asm`,
-`lean-verified-c-compiler`, Kraken and this library share one toolchain
-and adopt each new one together; each repository's own `lean-toolchain` says
-which toolchain it is on now, and during a bump they can differ for a while.
-`scripts/consumer-tests.sh` builds lean-verified-asm with its own toolchain
-against this checkout. Sharing the toolchain does not make this revision a
-drop-in upgrade for them.
-`decode` and `encode` are defined through core's `unpack` and `pack`, so
-`unfold decode` does not give the field reading: use
-`decode_eq_decodeFields` and `decodeFields` (and `encode_eq_encodeFields` and
-`encodeFields`) for that. CI also builds the library on the latest stable Lean,
-currently v4.37.0. Dependencies: Lean core and `Std` only.
+computations on x86 and AArch64 and shows where they differ.
 
 ## Using the library
 
-Add it as a Lake dependency:
+Add it to your `lakefile.toml`:
 
 ```toml
 [[require]]
 name = "hardwarefloat"
 git = "https://github.com/kim-em/lean-hardware-float"
-rev = "<commit>"
+rev = "main"
 ```
 
+`main` is built and tested on Lean `v4.38.0-rc1`; use the same toolchain
+in your `lean-toolchain`.
+
 Then `import X86Float` for x86-64, `import AArch64Float` for AArch64, or
-`import IEEEFloat` for the architecture-neutral core alone. Names in the
-core are `IEEEFloat.*` (`IEEEFloat.Format`, `IEEEFloat.round`, …), and
-the architecture layers are `X86Float.*` and `AArch64Float.*`.
-The library uses the Lean module system with `@[expose]` definitions, so it
-can be imported from both `module` files and ordinary files. In a `module`,
-use `public import X86Float`, and add `meta import X86Float` to `#eval` or
-`#guard` the API.
-Values are `IEEEFloat.F16` (binary16), `BF16` (bfloat16), `F32` and `F64`,
-structures around the bit pattern as a `UInt16`, `UInt32` or `UInt64`
-(`⟨0x3FF0000000000000⟩`, or `F64.ofBits` of a `BitVec 64`), and `F128`
-(binary128), the pattern as two `UInt64` halves (`F128.ofBits` of a
-`BitVec 128`); integers are
-`Int32`, `Int64`, `UInt32` and `UInt64`, and 128-bit integers `BitVec 128`.
-An operation `op` runs in the default environment (MXCSR or FPCR at its
-reset value), `opWith rm` rounds in `rm` and returns the flags too (an
-operation that does not round takes no `rm`), and `opEnv env` takes the
-whole MXCSR (x86 binary32 and binary64) or FPCR and returns the outcome with
-trapped exceptions. binary128 has no `opEnv` form: a caller with an FPCR
-`env` passes `env.mode` to `opWith` (`F128.addWith env.mode a b`); the
-binary128 routines read no other FPCR control.
+`import IEEEFloat` for the architecture-neutral core alone. Both
+architecture libraries import the parts of the core they use. Every file
+of the library is a `module`, so you can import it from `module` files
+and from ordinary files. In a `module`, write `public import X86Float`,
+and add `meta import X86Float` if you `#eval` or `#guard` the API.
+
+## A first example
+
+A value is a structure around its bit pattern: `IEEEFloat.F64` holds a
+`UInt64`, and `⟨0x3FF0000000000000⟩` is 1.0. `F64.ofBits` takes a
+`BitVec 64` instead.
 
 ```lean
 import X86Float
 open IEEEFloat X86Float
 
-#eval F64.add ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩       -- 0.1 + 0.2 = F64.ofBits 0x3fd3333333333334#64
-#eval toString (F64.add ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩)  -- "3.0000000000000004e-1"
-#eval F64.addWith .up ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩   -- result and MXCSR-order flags
-#eval F64.ofCLiteral? "0.1"                                    -- C literal parsing, exact rounding
-#eval F64.addEnv { Env.default with rc := .up } ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩
-#eval F64.cvtt32With ⟨0x7FF8000000000000⟩                       -- (-2147483648, invalid): integer indefinite
-#eval C.Double.fmin F64.defaultNaN ⟨0x3FF0000000000000⟩        -- C11 Annex F view
-#eval F16.ofF64With .nearestEven ⟨0x3FF0020000000000⟩          -- (1.0, inexact): one rounding to binary16
+#eval F64.add ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩
+  -- 0.1 + 0.2: IEEEFloat.F64.ofBits 0x3fd3333333333334#64
+#eval toString (F64.add ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩)
+  -- "3.0000000000000004e-1"
+#eval F64.addWith .up ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩
+  -- rounded up, with the flags: (F64.ofBits 0x3fd3333333333334#64, { precision := true, .. })
+#eval F64.ofCLiteral? "0.1"
+  -- C literal parsing with exact rounding: Except.ok (F64.ofBits 0x3fb999999999999a#64, { precision := true, .. })
+#eval F64.cvtt32With ⟨0x7FF8000000000000⟩
+  -- cvttsd2si of a NaN gives the integer indefinite and raises invalid:
+  -- (-2147483648, { invalid := true, .. })
+#eval C.Double.fmin F64.defaultNaN ⟨0x3FF0000000000000⟩
+  -- C's fmin ignores a NaN: IEEEFloat.F64.ofBits 0x3ff0000000000000#64
 ```
 
-The AArch64 layer (`import AArch64Float`):
+The same on AArch64:
 
 ```lean
 import AArch64Float
 open IEEEFloat AArch64Float
 
-#eval F32.add ⟨0x7FC00002⟩ ⟨0x7F800001⟩                        -- sNaN beats qNaN: F32.ofBits 0x7fc00001#32
-#eval F32.minnmEnv { fz := true } ⟨0x7FC00000⟩ ⟨0x00000001⟩     -- ok +0, IDC: the subnormal is flushed
-#eval F64.cvtnu32With ⟨0x41EFFFFFFFF00000⟩                     -- (4294967295, IOC): saturates
-#eval F32.toF16Env { ahp := true } ⟨0x7F800000⟩                -- ok 0x7fff, IOC: alternative half
-#eval C.Double.fmin ⟨0x7FF8000000000000⟩ ⟨0x3FF0000000000000⟩   -- C fmin is fminnm: 1.0
-#eval C.Double.toInt32AnnexF ⟨0x7FF8000000000000⟩              -- (0, IOC): (int)NaN saturates
+#eval F32.add ⟨0x7FC00002⟩ ⟨0x7F800001⟩
+  -- the signalling NaN wins and is quieted: IEEEFloat.F32.ofBits 0x7fc00001#32
+#eval F32.minnmEnv { fz := true } ⟨0x7FC00000⟩ ⟨0x00000001⟩
+  -- FPCR.FZ flushes the subnormal: ok +0 with { denormal := true, .. }
+#eval F64.cvtnu32With ⟨0x41EFFFFFFFF00000⟩
+  -- fcvtnu saturates: (4294967295, { invalid := true, .. })
+#eval F32.toF16Env { ahp := true } ⟨0x7F800000⟩
+  -- alternative half precision has no infinity: ok 0x7fff with { invalid := true, .. }
 ```
 
-The package has three libraries:
+The values have `DecidableEq` (bitwise), `Hashable`, `Inhabited` (+0),
+a `Repr` that reads back as `IEEEFloat.F64.ofBits 0x…#64`, and a `ToString`
+that prints a finite value as the shortest decimal that reads back to the
+same bits, and an infinity or NaN as `inf`, `-inf`, `qnan:0x…` or
+`snan:0x…`. There are no
+`+` or `<` instances: which `add` you mean depends on the architecture.
 
-| Library | What |
-|---|---|
-| `IEEEFloat` | architecture-neutral IEEE 754 binary arithmetic: formats, encodings, rounding (generic in the tininess rule), the operations generic in an architecture `Policy`, literals and printing, and the theory that does not depend on an architecture |
-| `X86Float` | x86-64 SSE: `x86Policy`, the specification, reference and fast implementations, MXCSR, the API and the C view; `import X86Float` also imports the `IEEEFloat` modules it is built on, whose names stay `IEEEFloat.*` |
-| `AArch64Float` | AArch64 (A64): the FPCR model (`Env`), `aarch64Policy`, the specification of every A64 scalar instruction in scope at H/S/D (`AArch64Float.Spec`), trapped-exception outcomes, and the API `AArch64Float.F16`/`F32`/`F64` on the value types `IEEEFloat.F16`/`BF16`/`F32`/`F64`, defined as the specification and run through proved `@[csimp]` lemmas by the fast implementation `AArch64Float.Fast` (the core's `UInt64` kernels at the A64 policy, on the words of the value types, proved equal to the specification); the A64 theory (comparisons and `NZCV`, saturating float-to-integer, special-value class tables, identities, the FPCR environment theorems); the C view `AArch64Float.C` and its consumer facts |
+## Naming
 
-The layers of `X86Float`:
+Each operation comes in up to three forms. For x86 binary64 addition:
 
-| Layer | Where | What |
+| Form | Type | Meaning |
 |---|---|---|
-| Specification | `IEEEFloat/Spec/`, `IEEEFloat/Policy.lean`, `X86Float/Spec/` | `round` over `Rat` in six modes; every operation, generic in a `Policy`, stated for x86 as `IEEEFloat.Spec.* x86Policy`; the x86-only operations and theorems in `X86Float.SSE`; NaN rules and flags (`docs/SPEC.md`) |
-| API | `X86Float/API.lean`, `APIEnv.lean`, `APIHalf.lean` | `F32`/`F64`/`F16`/`BF16` on the value types `IEEEFloat.F32`/`F64`/`F16`/`BF16`, defined as the specification |
-| Reference and fast implementations | `IEEEFloat/Ref/`, `X86Float/Ref/`, `X86Float/Fast/` | the reference is `IEEEFloat.Ref.* x86Policy`; the fast implementation is `X86Float.Fast.F16`/`BF16`/`F32`/`F64` and `C.Fast.Double`/`Single`; both proved equal to the specification; the `F16`/`BF16`/`F32`/`F64` API runs the fast code through proved `@[csimp]` lemmas |
-| Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
-| Literals and printing | `IEEEFloat/Literal/`, `X86Float/Literal/` | C11 floating constants (proved parser and exact conversion), hex and shortest decimal printing, and the Clinger fast path; the x86 and AArch64 layers add the `F32`/`F64` entry points |
-| C view | `IEEEFloat/C/` (the target-independent part), `X86Float/C/Basic.lean` (definitions), `X86Float/C.lean` (with the hooks) | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |
-| Theory and consumer facts | `IEEEFloat/Theory/`, `X86Float/Theory/`, `X86Float/Consumer/` | characterisation, exactness, scaling, double rounding, class tables, consumer instruction sequences |
-| Lean core `Float` | `IEEEFloat/Core/`, `X86Float/LeanFloat*.lean` | theorems relating core's `Float` and `Float32` to the specification and the API |
-| Native path | `X86Float/Native.lean` | the default-environment binary32 and binary64 arithmetic, and the conversions from integers, compiled to core's `Float32` and `Float` operations; NaN operands and NaN results take the integer implementation, and the conversions to integers (`cvtt32`, `cvtt64`) stay on it |
+| `F64.add a b` | `F64` | the default environment (MXCSR `0x1F80`, FPCR 0): round to nearest even, exceptions masked, the result alone |
+| `F64.addWith rm a b` | `F64 × Flags` | rounding mode `rm : IEEEFloat.RoundingMode`, the result and the flags it raises; no other control-register bit applies, and it never traps |
+| `F64.addEnv env a b` | `Outcome F64` | the whole control register (`X86Float.Env` is MXCSR, `AArch64Float.Env` is FPCR): flush modes, default NaN, masks and traps |
 
-The AArch64 specification follows the Arm ARM (DDI 0487) pseudocode. Its
-rules and bit examples are in `docs/SPEC.md` §18. Its C view
-(`AArch64Float.C`) implements most C operations as a single A64
-instruction and proves that each result is one the core C contract
-permits. A few are not single instructions: `copysign` is a bit
-operation, and `toInt32?` and the other ordinary-C conversions return
-`none` on undefined inputs through `Spec.toInt?`; it and the consumer facts of `AArch64Float.Consumer` are in §19.
-The FPCR interactions of `bfcvt` (`AArch64Float/Theory/BFCvt.lean`) are
-in §20. `AArch64Float/LeanFloat*.lean` and `AArch64Float/Native.lean` are
-the A64 counterparts of the core `Float` bridge and the native path.
+An operation that does not round, such as `min`, a comparison or a
+truncating conversion, takes no `rm`: `F64.minWith a b`. Names follow
+the instruction where the two architectures differ: x86 has `cvtt32`
+(`cvttsd2si`), A64 has `cvtzs32` (`fcvtzs`), `cvtnu32` (`fcvtnu`) and
+`madd` (`fmadd`, `a + n * m`). Theorems relating layers end in `_eq_spec`,
+`_eq_ref` or `_eq_fast`.
 
-C's `long double` is covered for both platform ABIs this library targets.
-Under the System V x86-64 ABI it is the x87 80-bit format
-(`X86Float.X87`, on the value type `X86Float.X87.Ext`): the encodings, including the unsupported ones,
-conversions, literals and printing, arithmetic and comparisons, the full
-control word (precision control and unmasked exceptions) and the C view
-`X86Float.C.LongDouble` (`docs/SPEC.md` §23–§27). The arithmetic and
-control-word behaviour is checked against AMD and Intel hardware; literals
-and printing against glibc. (MSVC's x86-64 `long double` is binary64,
-which is `C.Double`.) On AArch64 Linux it is binary128
-(`AArch64Float.F128`, on `IEEEFloat.F128`), specified from the AArch64 runtime routines used as
-black-box oracles, with its C view `AArch64Float.C.LongDouble` (§28).
+x87 operations use the same scheme with the x87 status: `addWith rm`
+returns `Ext × Status` (the flags and `C1`), and `addEnv env` takes the
+control and status words (`X86Float.X87.Env`) and returns
+`Option (X87.Step Ext)`. It is `none` when an unmasked exception is
+pending, and when the control word's precision control is the reserved
+value `PC = 01`. binary128 has
+no `Env` form: the runtime routines read only the rounding mode, so a
+caller holding an FPCR `env` writes `F128.addWith env.mode a b`.
 
-The x86 specification follows the Intel SDM throughout. That includes FMA
-`0 × ∞ + qNaN`, which returns the quiet NaN `z` and raises no invalid
-(Vol. 1 Table 14-17). AMD Zen 4 hardware agrees.
+## Where each format lives
 
-## Building and testing
+| Format | Value type | x86-64 | AArch64 | C view |
+|---|---|---|---|---|
+| binary16 | `IEEEFloat.F16` | `X86Float.F16` | `AArch64Float.F16` | |
+| bfloat16 | `IEEEFloat.BF16` | `X86Float.BF16` | `AArch64Float.F32.toBF16` (`bfcvt`) | |
+| binary32 | `IEEEFloat.F32` | `X86Float.F32` | `AArch64Float.F32` | `float`: `X86Float.C.Single`, `AArch64Float.C.Single` |
+| binary64 | `IEEEFloat.F64` | `X86Float.F64` | `AArch64Float.F64` | `double`: `X86Float.C.Double`, `AArch64Float.C.Double` |
+| x87 80-bit | `X86Float.X87.Ext` | `X86Float.X87.Ext` | | `long double`, x86-64 System V: `X86Float.C.LongDouble` |
+| binary128 | `IEEEFloat.F128` | | `AArch64Float.F128` | `long double`, AArch64 Linux: `AArch64Float.C.LongDouble` |
 
-The tests are a separate Lake package in `tests/`. A downstream git
-`require` checks out `tests/` with the rest of the repository but builds
-none of it: only the three libraries. Run every command from the
-repository root: `lake -d tests ...` selects the test package, and its
-executables land in `tests/.lake/build/bin`.
+Integers are `Int32`, `Int64`, `UInt32` and `UInt64` (and `Int16` for
+x87), and 128-bit integers are `BitVec 128`. The architecture-neutral
+functions of a value type, such as `isNaN`, `sign`, `neg`, `abs` and
+`toRat?`, are in `IEEEFloat.F64` and so on, and work with dot notation.
+
+The specification of every operation, its NaN rules and its flags, with
+bit examples, is [`docs/SPEC.md`](docs/SPEC.md).
+
+## The host FPU
+
+In compiled code, some default-environment binary32 and binary64
+operations run on the host FPU, through core's `Float32` and `Float`:
+`add`, `sub`, `mul`, `div` and `sqrt` on both architectures, x86 `fma`
+and `fmadd132`/`213`/`231`, A64 `madd`, the conversions from 32- and
+64-bit integers (`ofInt32`, `ofInt64`, `ofUInt32`, `ofUInt64`), and the A64
+conversions to them (`cvtzs32`, `cvtzs64`, `cvtzu32`, `cvtzu64`). The
+128-bit conversions and every other operation stay in integer code.
+Proved `@[csimp]` lemmas make the native path give the same bits as the
+specification, provided the calling thread's FPU control bits are in their
+default state: MXCSR `0x1F80` on x86-64 (round to nearest, FTZ and DAZ
+clear, every exception masked), FPCR 0 on AArch64. A NaN result never
+comes from the host: a NaN operand goes straight to the integer
+implementation, and a NaN result from the host is recomputed there, so
+the architecture's NaN rules apply.
+
+The Lean runtime never changes the control bits. If your program changes
+them, for example in C code called over FFI, `F64.add` can return a
+different result. Use `F64.addWith .nearestEven` or `F64.addEnv` instead:
+the `…With` and `…Env` forms never use the host FPU. The native path can
+set the host's sticky status bits (MXCSR bits 0 to 5, the FPSR cumulative
+flags), so C code that reads them through FFI can see a change. The
+library never reads them.
+
+```lean
+import X86Float
+
+#eval (X86Float.F64.addWith .nearestEven ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩).1
+  -- IEEEFloat.F64.ofBits 0x3fd3333333333334#64, the bits of F64.add, in integer code
+```
+
+## How it is tested
+
+The proofs relate the implementations to the specification. The
+specification itself is tested against hardware and independent oracles;
+[`tests/ORACLES.md`](tests/ORACLES.md) says what each one compares.
+
+- **x86-64 hardware** (`tests/hw`, AMD EPYC 9R14): each of the 34 scalar
+  SSE, SSE2 and FMA3 instructions in the harness runs on the CPU and is
+  compared bit for bit, with all six flags and the trap outcome. In `ci`
+  mode the fast implementation sees 2.5·10^6 random inputs per
+  instruction in each of the four rounding modes, the reference
+  implementation 2·10^5 and the specification 2·10^4, and the environment
+  model runs in 15 MXCSR settings.
+- **x87** (`tests/hw/x87`, AMD and Intel): conversions, arithmetic,
+  comparisons and the consumer sequences, 2.5·10^6 random inputs per
+  instruction in each rounding mode in `ci` mode. The control-word harness
+  (`x87execdiff`) runs each instruction in its table under 156 control
+  words, covering every precision control and the unmasked exceptions.
+- **AArch64 hardware** (`tests/hw/a64`, AWS Graviton4): every A64 scalar
+  instruction in scope at half, single and double precision. In `ci` mode
+  the reference implementation sees 10^7 random inputs per instruction
+  with FPCR 0, 2·10^5 in each directed rounding mode, and 2000 in each of
+  the 64 FPCR settings that need no trap support. No FPCR trap-enable bit
+  sticks on the Graviton4, so the script skips its trap grid there: the
+  trap outcomes are checked against the Arm ARM's rules in
+  `lake -d tests test`, not against hardware.
+- **binary128**: the Lean implementation against the binary128 routines
+  that compiled C calls on AArch64 Linux (libgcc and libm), run as black
+  boxes on a Graviton4 (`tests/f128`).
+- **Berkeley TestFloat**: arithmetic, conversions and comparisons at
+  binary16, binary32 and binary64, with tininess after rounding (x86) and
+  before rounding (A64).
+- **binary16 and bfloat16**: against an independent oracle (`tests/half`).
+- **Reference libraries**: softfloat-lean-code and FloatLib, in x86 and
+  A64 forms.
+- **glibc**: `strtod`, `strtof` and `strtold` for literal parsing, `printf`
+  for printing.
+- **`lake -d tests test`**, which needs no external tools: tiny formats
+  exhaustively against a brute-force oracle, the compiled API against the
+  reference implementation in all six rounding modes, the bit examples of
+  `docs/SPEC.md`, the C view against the C contract, and core's `Float`
+  against both architectures. It runs more than 47 million checks.
+
+Fault injection breaks the models on purpose (an ulp off, a wrong NaN
+payload, a flipped flag or zero sign, swapped operands) and checks that the
+harnesses catch it.
+
+## Running the tests
+
+The tests are a separate Lake package in `tests/`, so depending on the
+library builds none of them. Run every command from the repository root.
 
 ```bash
-lake build                      # the libraries (IEEEFloat, X86Float, AArch64Float)
-lake -d tests test              # unit and exhaustive tests
-./scripts/audit.sh              # no sorry/axiom/extern/implemented_by/host floats
-make -C tests/hw                # hardware driver (x86-64 only)
-lake -d tests build hwdiff seqdiff && ./scripts/hw-tests.sh ci   # hardware differential tests
-./scripts/fault-injection.sh tiny-spec core-types   # named lines of tests/fault-matrix.txt; each must catch broken models
-lake -d tests exe litbench --check tests/lit-bench-baseline.txt   # literal/printing time per call
-make -C tests/literals && lake -d tests build littest printtest
-lake -d tests exe littest quick && lake -d tests exe printtest quick   # literals against strtod/strtof, printing against glibc
+lake build                      # the libraries: IEEEFloat, X86Float, AArch64Float
+lake -d tests test              # the tests that need no external tools
+./scripts/audit.sh              # no sorry, axiom, extern or implemented_by; host floats only through the native path
+make -C tests/hw && lake -d tests build hwdiff seqdiff && ./scripts/hw-tests.sh ci
+                                # x86-64 hardware (on an x86-64 machine)
+make -C tests/hw/a64 && lake -d tests build a64hwdiff && ./scripts/a64-hw-tests.sh ci
+                                # AArch64 hardware (on an AArch64 Linux machine)
 ./scripts/fetch-testfloat.sh && lake -d tests build testfloat && ./scripts/testfloat-tests.sh ci
-                                # Berkeley TestFloat, pinned: the x86 and A64 forms
 make -C tests/half && lake -d tests build halftest && ./scripts/half-tests.sh ci
-                                # binary16/bfloat16 against the tests/half oracle
-./scripts/half-tests.sh sweep f16 add rne   # one exhaustive 2^32 sweep
-lake -d tests exe testfloat --arch a64   # the A64 forms against TestFloat (tininess before rounding)
-lake -d tests exe a64bfcvt spec --fpcr c00000   # bfcvt on every binary32 operand in one FPCR, against its oracle
-./scripts/a64-bfcvt-tests.sh list       # the bfcvt sweeps (8 shards, run locally, not in CI)
 ./scripts/fetch-reflibs.sh && lake -d tests build refcheck && ./scripts/reflib-tests.sh ci
-                                # cross-check against the reference libraries (x86 and A64 forms)
+make -C tests/literals && lake -d tests build littest printtest
+lake -d tests exe littest quick && lake -d tests exe printtest quick
+./scripts/x87-hw-tests.sh ci && ./scripts/x87-arith-tests.sh ci   # x87 hardware
+./scripts/f128-tests.sh quick x86                                 # binary128 non-NaN results
 ```
 
-On an AArch64 Linux machine (the A64 hardware driver and harness):
-
-```bash
-make -C tests/hw/a64 && lake -d tests build a64hwdiff
-./scripts/a64-hw-tests.sh ci    # driver checks, self-check, differential tests (ref, api, spec, host, kat)
-lake -d tests exe a64hwdiff --model ref --n 100000 --envs all   # one model in every non-trap FPCR setting
-lake -d tests build a64sweep bench
-./scripts/a64-sweep-tests.sh list                     # the exhaustive sweeps (binary32 unary, binary16 pairs)
-./scripts/a64-sweep-tests.sh one fadd_h 0 pairs       # one whole sweep against the hardware
-tests/.lake/build/bin/bench --check tests/bench-a64-baseline.txt 1000000 a64   # the A64 performance targets
-./scripts/a64-bfcvt-hw.sh all   # bfcvt against the hardware (FEAT_BF16), all FPCR settings that matter
-```
-
-Oracle contracts are in [`tests/ORACLES.md`](tests/ORACLES.md).
-
-### The tour page
+`.github/workflows/ci.yml` runs all of these, and the rest of the
+scripts in `scripts/` cover the longer runs.
 
 The tour is a [Verso](https://github.com/leanprover/verso) document,
-`site/Demo.lean`, in its own Lake package (`site/`), so Verso is never a
-dependency of the libraries. Its Lean blocks are elaborated, and their
-`#guard`s checked, and their printed outputs compared with the page's
-text, when it builds. Build and render it from the repository root with
+`site/Demo.lean`, in its own Lake package, so Verso is never a dependency
+of the library. Building it elaborates every Lean block and checks the
+printed outputs against the page:
 
 ```bash
 lake -d site exe demo-site --output _out    # _out/html-single/index.html
 ```
-
-The first build fetches and compiles Verso (a few minutes). The Pages
-workflow (`.github/workflows/pages.yml`) publishes it from `main`.
 
 ## Licence
 

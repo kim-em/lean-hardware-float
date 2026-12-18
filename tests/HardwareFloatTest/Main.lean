@@ -13,6 +13,7 @@ import HardwareFloatTest.F128Fast
 import HardwareFloatTest.ApiCheck
 import HardwareFloatTest.ParseUnit
 import HardwareFloatTest.ModuleUse
+import HardwareFloatTest.ReadmeExamples
 import HardwareFloatTest.NarrowImport
 import HardwareFloatTest.ValueTypes
 import HardwareFloatTest.ValueTypesRepr

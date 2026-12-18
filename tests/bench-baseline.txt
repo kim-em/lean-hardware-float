@@ -1,4 +1,4 @@
-# Performance targets (PLAN.md, Implementation) and the recorded baseline.
+# Performance targets and the recorded baseline.
 # <bench name>|<target ops/s: below fails CI>|<recorded ops/s: below half warns>
 # Recorded on AMD EPYC 9R14, one core, `bench 200000 api`, 2026-12-12.
 api f64 add|1000000|2549020

@@ -150,12 +150,13 @@ jobs:
       - name: Build the page (elaborates its Lean blocks and #guards) and render it
         run: lake -d site exe demo-site --output _out && test -s _out/html-single/index.html
 
-  # PLAN.md, Testing 8: lean-verified-asm's end-to-end theorems, at the
-  # commit in tests/consumers/pins.txt, re-checked against this commit of
-  # the library (scripts/consumer-tests.sh).  Kraken stays at the
-  # consumer's pin.
+  # lean-verified-asm's end-to-end theorems, at the commit in
+  # tests/consumers/pins.txt, re-checked against this commit of the library
+  # (scripts/consumer-tests.sh).  lean-verified-asm's own dependencies stay
+  # at its pins.
   consumers:
-    # Suspended during the value-type API migration (PLAN.md, Testing 8).
+    # Off until tests/consumers/pins.txt names a lean-verified-asm commit
+    # built on the value-type API.
     if: false
     name: consumer boundary (lean-verified-asm)
     runs-on: ubuntu-latest
@@ -182,9 +183,9 @@ jobs:
       - name: Kraken pin
         id: kraken
         run: echo "rev=$(awk '$1 == "kraken" { print $3 }' tests/consumers/pins.txt)" >> "$GITHUB_OUTPUT"
-      # Kraken's checkout and build, keyed on its commit and the toolchain.
-      # Lake rebuilds only the Kraken modules whose imports from this
-      # library changed.
+      # The instruction-semantics checkout and build, keyed on its commit and
+      # the toolchain.  Lake rebuilds only the modules whose imports from
+      # this library changed.
       - uses: actions/cache@v4
         with:
           path: tests/.lake/consumers/kraken
@@ -231,13 +232,13 @@ jobs:
         run: |
           lake -d tests build --wfail bench
           tests/.lake/build/bin/bench --check tests/bench-baseline.txt 1000000 api
-      # PLAN.md's 10^6 ops/s for the x87 fast arithmetic (add, mul, div, sqrt,
-      # fma on normal registers), its own group apart from the api baseline
+      # 10^6 ops/s for the x87 fast arithmetic (add, mul, div, sqrt, fma on
+      # normal registers), its own group apart from the api baseline
       - name: x87 arithmetic throughput floor
         run: tests/.lake/build/bin/bench --floor 1000000 1000000 x87
       - name: x86 binary16/bfloat16 performance targets against the stored baseline (tests/bench-half-baseline.txt)
         run: tests/.lake/build/bin/bench --check tests/bench-half-baseline.txt 1000000 half
-      # PLAN.md's 1 ms per call, with a 2x margin for runner noise here (the
+      # 1 ms per call, with a 2x margin for runner noise here (the
       # nightly benchmark job enforces 1 ms); tests/lit-bench-baseline.txt.
       - name: Literal conversion and printing time against the stored baseline
         run: |

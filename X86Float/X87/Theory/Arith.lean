@@ -17,8 +17,7 @@ open IEEEFloat
 /-!
 # x87 extended: theory of the arithmetic and comparisons
 
-The theorems of PLAN.md's *Theory*, group *x87 and binary128*, for the
-operations of `X86Float/X87/Spec/Arith.lean`.
+The theory of the operations of `X86Float/X87/Spec/Arith.lean`.
 
 * **Operands.** Every instruction is first reduced to its operands
   (`arithReg_of_operand`, `fsqrt_of_operand`, `fma_of_operand`,

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# binary16 and bfloat16 against the oracle of tests/half (PLAN.md, Testing 4;
-# tests/ORACLES.md).  Two comparisons:
+# binary16 and bfloat16 against the oracle of tests/half (tests/ORACLES.md).  Two comparisons:
 #   * the C oracle's integer-arithmetic part ("A") against its
 #     hardware-instruction part ("B": F16C, SSE, AVX512-BF16), in C
 #     (`half-oracle selfcheck`);

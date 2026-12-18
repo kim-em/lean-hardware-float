@@ -8,8 +8,8 @@ import HardwareFloatTest.F128Model
 # binary128 known answers (block `f128-kat`)
 
 Hand-derived outcomes of the binary128 operations, from
-IEEE 754-2019 and the rules of the binary128 policy as `PLAN.md`
-(*binary128*) and `AArch64Float/F128/Policy.lean` state them, never from
+IEEE 754-2019 and the rules of the binary128 policy as docs/SPEC.md §28
+and `AArch64Float/F128/Policy.lean` state them, never from
 an oracle run.  They cover what the comparison with x86-64's `__float128`
 cannot (`tests/ORACLES.md`): NaN payloads and the NaN selection of one,
 two and three operands (the `fmal` quiet-NaN order `x, y, z` against the

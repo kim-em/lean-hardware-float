@@ -31,7 +31,7 @@ for the exceptions).
   the condition codes `C0 C1 C2 C3`.  `C1` and the codes are written by
   each instruction that defines them, the flags accumulate.  `TOP`, the
   stack-fault flag `SF` and the stack meaning of `C1` are out of scope
-  (PLAN.md, *Out of scope*).  `ES` and `B` record a pending unmasked
+  (docs/SPEC.md §26).  `ES` and `B` record a pending unmasked
   exception; with every exception masked they stay 0.
 * **The masked threading** (`X87.Masked`, internal): `Masked.run` runs a
   masked operation of `X86Float.X87` in the control word's rounding mode,

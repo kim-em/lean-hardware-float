@@ -22,8 +22,7 @@ open IEEEFloat
 /-!
 # x87 extended: theory of the encodings and conversions
 
-The theorems of PLAN.md's *Theory*, group *x87 and binary128*, for the
-operations of `X86Float.X87.Spec.Basic`.  The encoding facts that hold for every
+The theory of the operations of `X86Float.X87.Spec.Basic`.  The encoding facts that hold for every
 explicit-bit format are in `IEEEFloat.Theory.Explicit`; this module has the
 x87 instances and the conversions.
 

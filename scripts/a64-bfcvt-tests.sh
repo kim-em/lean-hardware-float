@@ -4,7 +4,7 @@
 #
 # Exhaustive tests of A64 `bfcvt` (single to bfloat16) against the
 # independent FPConvertBF oracle (tests/HardwareFloatTest/A64BFOracle.lean),
-# with `a64bfcvt spec` (PLAN.md; tests/ORACLES.md).  Any host.
+# with `a64bfcvt spec` (tests/ORACLES.md).  Any host.
 #
 # The sweeps (`list`):
 #   * every one of the 2^32 binary32 operands in the four RMode settings

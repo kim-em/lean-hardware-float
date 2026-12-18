@@ -22,7 +22,7 @@ name the files that define the rules. The operations are specified once, generic
 architecture `Policy`, and the x86 operations are the instances at
 `x86Policy` (§16).
 
-## 1. Formats and encodings — `IEEEFloat/Format.lean`, `IEEEFloat/Spec/Value.lean`
+## 1. Formats, encodings, value types and the API — `IEEEFloat/Format.lean`, `IEEEFloat/Spec/Value.lean`, `IEEEFloat/Types.lean`
 
 | Lean | Rule |
 |---|---|
@@ -84,9 +84,9 @@ The A64 operations on `F16`, `F32` and `F64` are in `AArch64Float.F16`, `AArch64
 |---|---|---|
 | `op` | `F64.add a b : F64` | FPCR = 0 (round to nearest even, no flushing, `DN` and `AHP` clear, no trap enabled), value only. |
 | `opWith` | `F64.addWith rm a b : F64 × Flags` | FPCR = 0 except that the operation rounds in `rm`, with the flags it raises. An operation that does not round takes no mode: `minWith`, `maxWith`, `minnmWith`, `maxnmWith`, `cmpWith`, `cmpeWith`, `eqWith`, `ltWith`, `leWith`, `unorderedWith`, the `cvt…32With`/`cvt…64With` conversions to integers (whose rounding is the instruction's) the exact widenings `F16.toF32With`, `F16.toF64With`, `F32.toF64With`, and the exact `F64.ofInt32With`, `F64.ofUInt32With`. |
-| `opEnv` | `F64.addEnv env a b impl : Outcome F64` | The whole FPCR `env` (§16): rounding mode, `FZ`, `FZ16`, `DN`, `AHP` and the trap enables, with the trapped-exception outcome (`TrapImpl`, default `{}`). |
+| `opEnv` | `F64.addEnv env a b impl : Outcome F64` | The whole FPCR `env` (§18): rounding mode, `FZ`, `FZ16`, `DN`, `AHP` and the trap enables, with the trapped-exception outcome (`TrapImpl`, default `{}`). |
 
-Integer operands and results are `Int32`, `Int64`, `UInt32` and `UInt64` (`ofInt32`, `cvtzs32 : F64 → Int32`, `cvtzu64 : F64 → UInt64`); 128-bit integers are `BitVec 128` (`F32.ofInt128`, `F64.ofUInt128`). `cmp`/`cmpe` return the `NZCV` nibble as `BitVec 4`, and `eq`, `lt`, `le`, `unordered` a `Bool`. `F32.toBF16` returns `BF16`. Every `opWith` is by definition the generic specification at `aarch64Policy Env.default` on `toBits` (`F64.addWith rm a b = F64.lift (IEEEFloat.Spec.add (aarch64Policy Env.default) binary64 rm a.toBits b.toBits)`), `op` is `(opWith .nearestEven …).1`, and `opEnv` is `(EnvOps.… impl binary64 env a.toBits b.toBits).map F64.ofBits`. `Theory/APIEnv.lean` proves `opEnv Env.default … = .ok (op …) (opWith .nearestEven …).2` (`F64.addEnv_default`, …), and `Theory/Untrapped.lean` that with no trap enabled `opEnv env` is the instruction of `AArch64Float.Spec` in `env` (`F64.addEnv_noTraps`, …). The architecture-neutral functions (`isNaN`, `neg`, `abs`, …) are the value types' own. Compiled code runs the `@[csimp]` replacements of §22: the native path in the default environment (§21) and otherwise `AArch64Float.Fast` on the `bits` field.
+Integer operands and results are `Int32`, `Int64`, `UInt32` and `UInt64` (`ofInt32`, `cvtzs32 : F64 → Int32`, `cvtzu64 : F64 → UInt64`); 128-bit integers are `BitVec 128` (`F32.ofInt128`, `F64.ofUInt128`). `cmp`/`cmpe` return the `NZCV` nibble as `BitVec 4`, and `eq`, `lt`, `le`, `unordered` a `Bool`. `F32.toBF16` returns `BF16`. Every `opWith` is by definition the generic specification at `aarch64Policy Env.default` on `toBits` (`F64.addWith rm a b = F64.lift (IEEEFloat.Spec.add (aarch64Policy Env.default) binary64 rm a.toBits b.toBits)`), `op` is `(opWith .nearestEven …).1`, and `opEnv` is `(EnvOps.… impl binary64 env a.toBits b.toBits).map F64.ofBits`. `Theory/APIEnv.lean` proves `opEnv Env.default … = .ok (op …) (opWith .nearestEven …).2` (`F64.addEnv_default`, …), and `Theory/Untrapped.lean` that with no trap enabled `opEnv env` is the instruction of `AArch64Float.Spec` in `env` (`F64.addEnv_noTraps`, …). The architecture-neutral functions (`isNaN`, `neg`, `abs`, …) are the value types' own. Compiled code runs the `@[csimp]` replacements of §22: the native path in the default environment and otherwise `AArch64Float.Fast` on the `bits` field.
 
 ## 2. Rounding — `IEEEFloat/Spec/Round.lean`
 
@@ -541,7 +541,7 @@ The rules, in order (`EnvOps.rounded`, `EnvOps.unrounded`):
 arise. Instructions that do not round a floating-point result go through
 rules 1, 2, 5 and 6 only: comparisons, `min`/`max` and `cvtts*2si`.
 
-All of this is checked against hardware in every MXCSR setting:
+All of this is checked against hardware in 15 MXCSR settings:
 - each of the four rounding-control settings;
 - FTZ, DAZ, and FTZ with DAZ;
 - each exception unmasked alone, and all exceptions unmasked;
@@ -881,7 +881,7 @@ the intermediate step are not included: a caller that or's them in gets an
 extra precision flag exactly when `q` is not representable in `g`. In that
 case `q` is not representable in `f` either, so the final precision flag is
 set anyway. `binary32` through `binary64` satisfies the hypotheses.
-`round_round_odd` is the corollary under the older, stronger lower-range
+`round_round_odd` is the corollary under the stronger lower-range
 hypothesis `g.emin + f.p ≤ f.emin` (`f`'s subnormals are normal in `g`).
 
 Nat-level corollaries: `round_odd_nat` shows that, for an integer `n` with
@@ -1024,8 +1024,9 @@ Zen 4:
   (a binary16 signalling NaN kept signalling), with `min`/`max` returning
   the operand the instruction returns: result and flags, with DE from the
   instruction for bfloat16 and by the rule of §3 for binary16. Checked on
-  2²² random pairs per op in CI and on every pair in the exhaustive
-  sweeps, which are run locally (PLAN.md, *Testing* item 4).
+  2²² random pairs per op in CI. The exhaustive sweeps, run by hand, are
+  set up to cover every pair; the slices that have run are recorded in
+  `STATUS.md`, and not all have.
 
 ### Bit examples
 
@@ -1227,7 +1228,7 @@ Rounding is generic in the tininess rule: `roundWith t f rm q` has the value
 of `round f rm q` and raises underflow exactly when the result is inexact,
 not an overflow, and tiny under `t` (`roundWith_eq`); `isTinyBefore f q` is
 `|q| < 2^emin`, and `roundWith .afterRounding = round` by `rfl`, so `round`
-is the after-rounding instance under its old name. `Ref.roundWith` computes
+is the after-rounding instance. `Ref.roundWith` computes
 it on `±n/d · 2^k` (`Ref.roundWith_eq`; before rounding, tiny is
 `log2 n d k < emin`; `Ref.tinyWith_eq`). Flushing is per format because
 architectures control it per format (A64 `FZ` for single and double, `FZ16`
@@ -1975,8 +1976,7 @@ exactly `{ invalid := a.isSNaN || b.isSNaN }` (`fminnm_snd`, any `DN`).
 
 ### Consumer facts — `AArch64Float/Consumer.lean`
 
-The single-instruction facts of PLAN.md's *Consumer requirements*
-(AArch64):
+The single-instruction facts a consumer of the AArch64 view needs:
 
 * `scvtf_ref`/`ucvtf_ref`: in every environment, the result **and the
   flags** are the reference conversion
@@ -2096,8 +2096,7 @@ Testing (tests/ORACLES.md, *A64 bfcvt*): an independent oracle
 on natural numbers, no library code), against which `lake -d tests test` block
 `a64-bfcvt` checks the API, `Ref` and `Spec` on structured, edge and random
 operands in 32 control settings and 13 trap settings;
-`scripts/a64-bfcvt-tests.sh nightly`, run locally (PLAN.md, *Testing*
-item 4), checks all 2^32 operands in every `RMode` and with
+`scripts/a64-bfcvt-tests.sh nightly`, run locally, checks all 2^32 operands in every `RMode` and with
 the trap enables, and every zero, subnormal, infinity and NaN under each
 control; and `scripts/a64-bfcvt-hw.sh` checks the hardware against the
 oracle in the same settings.
@@ -2317,15 +2316,14 @@ implementation's `@[csimp]` theorem), and on the other branch
 `F64.cvtzu32_eq_float`. Core exposes the bodies of its signed conversions
 (`Int32.toFloat`, `Float.toInt32` and the like) to a module only through
 `import all Init.Data.SInt.Float` and `Init.Data.SInt.Float32`, which the
-two native modules use; this builds on v4.37.0-rc2 and on v4.36.0. The x86
+two native modules use. The x86
 C view's own hooks (`C.Double.add_eq_native`) point at the same entry
 points. The A64 C view is compiled where the API hooks are visible, so it
 calls them too.
 
 The fast implementation's hooks stay in `X86Float/Fast/Csimp.lean`,
 `X86Float/C/Fast.lean` and `AArch64Float/Fast/Csimp.lean`. A consumer that
-imports only those modules compiles to the integer implementation, as
-before. The native modules import them, so their own hooks for the same
+imports only those modules compiles to the integer implementation. The native modules import them, so their own hooks for the same
 functions come later in every import order and replace them in the active
 `@[csimp]` map.
 
@@ -2345,28 +2343,24 @@ million. `F64.isNaN` runs at 10.9 million and `Float.isNaN` at 9.1 million.
 The Graviton4 shows the same order. Core's conversions to integers saturate
 and give 0 for a NaN, where x86 returns the integer indefinite value.
 
-**Operands on x86.** The x86 entry points take `IEEEFloat.F64` and `F32`,
-whose field is a `UInt64` or `UInt32` and is held unboxed in compiled code.
-An entry point reads `a.bits`, casts it with `Float.ofBits`, and returns
-`⟨r.toBits⟩`, so no `Nat` is built and the sign of an operand or result
-costs nothing. On the EPYC 9R14, `tests/.lake/build/bin/bench 400000
-nativens` pinned to one core (median of three runs) gives, in nanoseconds
-per call on positive and on negative operands: `F64.add` 5.4 and 5.4,
-`F64.mul` 5.7 and 5.7, `F64.fma` 9.8 and 9.5, `F64.ofInt64` 1.6 and 1.6,
-`F32.add` 5.4 and 5.4, `F64.cvtt64` 49 and 49, against a loop floor of
-1.2. The `…With` forms return `F64 × Flags`, whose `F64` is boxed in the
-pair: `F64.addWith .nearestEven` takes 88 and 83 ns.
+**Operands.** The binary32 and binary64 entry points of both architectures
+take the value types, whose field is a `UInt32` or `UInt64`, held unboxed in
+compiled code. An entry point reads `a.bits`, casts it with `Float.ofBits`,
+runs the host operation and returns `⟨r.toBits⟩`, so no `Nat` is built and
+the sign of an operand or of a result costs nothing. A `BitVec 64` would be
+a `Nat` at run time, and a pattern at or above `2 ^ 63`, which includes
+every negative double, would be a big (GMP) `Nat` on the heap; no entry
+point of the fixed-width API takes or returns one.
 
-**Operands of the native path (issue #54).** The binary32 and binary64
-entry points of both architectures take the value types, whose field is a
-`UInt32` or `UInt64` at run time. The native code reads that field, runs
-the host operation and wraps the host's bits as the result, so the sign of
-an operand or of a result costs nothing. A `BitVec 64` would be a `Nat` at
-run time, and a pattern at or above `2 ^ 63`, which includes every negative
-double, would be a big (GMP) `Nat` on the heap; no entry point of the
-fixed-width API takes or returns one.
+On x86, on the EPYC 9R14, `tests/.lake/build/bin/bench 400000 nativens`
+pinned to one core (median of three runs) gives, in nanoseconds per call on positive
+and on negative operands: `F64.add` 5.4 and 5.4, `F64.mul` 5.7 and 5.7,
+`F64.fma` 9.8 and 9.5, `F64.ofInt64` 1.6 and 1.6, `F32.add` 5.4 and 5.4,
+`F64.cvtt64` 49 and 49, against a loop floor of 1.2. The `…With` forms
+return `F64 × Flags`, whose `F64` is boxed in the pair:
+`F64.addWith .nearestEven` takes 88 and 83 ns.
 
-The table gives nanoseconds per call on the Graviton4. Each figure is the
+On AArch64, the table gives nanoseconds per call on the Graviton4. Each figure is the
 median of five runs of `tests/.lake/build/bin/bench 4096000 nativens` pinned to
 one core. The first argument is the number of calls per line. The
 `nativens` group times calls on operands built before timing:
@@ -2645,7 +2639,7 @@ imports both, so code that imports only `X86Float.X87.API` compiles to the
 fast path. `APIEnv.lean` defines the `…Env` forms with their hooks. The
 `X86Float` umbrella imports all of them.
 
-The theorems of PLAN.md's *Theory* for these operations are in
+The theorems about these operations are in
 `IEEEFloat/Theory/Explicit.lean` (generic in the format) and
 `X86Float/X87/Theory/Basic.lean`:
 - classification, complete and exclusive (`cls_canonical_iff`,
@@ -2769,10 +2763,9 @@ as `toShortestDecimalImpl` (`toShortestDecimal_eq_impl`), whose search is
 `shortestCoreFast_eq`: equal to `shortestCore`). It works on natural
 numbers, estimates the digit count from `Nat.log2` instead of dividing by
 10 once per digit, and uses one division and a few products per search
-step. Through the generic search a value near `2^±16445` took about 8 ms.
-With it, the worst cases (`lake -d tests exe litbench`, AMD EPYC 9R14) are about
-185 µs for shortest printing and 9 µs for hex printing. The binary64 and
-binary32 printers are unchanged.
+step. The generic search takes about 8 ms for a value near `2^±16445`.
+With this one, the worst cases (`lake -d tests exe litbench`, AMD EPYC 9R14) are
+about 185 µs for shortest printing and 9 µs for hex printing.
 
 ## 25. x87 extended: arithmetic and comparisons — `X86Float/X87/Spec/Arith.lean`, `Ref/Arith.lean`, `Theory/Arith.lean`
 
@@ -2831,7 +2824,7 @@ status word's `C1`).
 
 **`C1` after `fcomi`.** `C1` is left unchanged on all observed hardware
 (AMD EPYC 9R14, Intel Xeon 8488C). The SDM Vol. 2 `FCOMI` page says it is
-cleared; we follow the hardware. A run that starts from
+cleared; the specification follows the hardware. A run that starts from
 `fninit` cannot tell the two apart, since `C1` is then already 0, so the
 hardware harness checks it separately with `C1` preset to 1
 (`x87arithdiff --family vendor`, `scripts/x87-arith-tests.sh vendor`), and
@@ -2929,7 +2922,7 @@ on every input (`add_eq_spec`, `arithReg_eq_spec`, `arithM32_eq_spec`,
 generic forms are what block `x87-tiny-arith` of `lake -d tests test` runs on tiny
 formats (below).
 
-The theorems of PLAN.md's *Theory* for these operations are in
+The theorems about these operations are in
 `X86Float/X87/Theory/Arith.lean`:
 
 | Theorem | Statement |
@@ -2945,7 +2938,7 @@ The theorems of PLAN.md's *Theory* for these operations are in
 | `arith_nan`, `nanResult_comm` | With a NaN operand the result is `nanResult` (the same in either position), the flags are invalid iff some operand is signalling, and nothing else, so no denormal flag from the other operand. |
 | `arith_qnan_snan`, `arith_nan_larger`, `arith_nan_positive` | Quiet beats signalling, the larger fraction wins, and on equal fractions the positive NaN wins, each in both positions. |
 | `div_by_zero`, `arith_div_by_zero` | A finite nonzero dividend, marked or not, over a zero gives the infinity of the xor sign with divide-by-zero alone. |
-| `x87Policy_nan_lawful`, `add_x87_x86` … `fma_x87_x86`, `add_x87_default` | `x87Policy` is lawful and differs from `x86Policy` only in its NaN rules (`x86Policy_eqExceptNaN_x87`). By `IEEEFloat.Spec.add_indep` and the others, on non-NaN operands with a non-NaN SSE result the x87 operation is the SSE one, bits and flags, so the x86 class tables (§16) apply. An invalid operation without NaN operands gives the default NaN. |
+| `x87Policy_nan_lawful`, `add_x87_x86` … `fma_x87_x86`, `add_x87_default` | `x87Policy` is lawful and differs from `x86Policy` only in its NaN rules (`x86Policy_eqExceptNaN_x87`). By `IEEEFloat.Spec.add_indep` and the others, on non-NaN operands with a non-NaN SSE result the x87 operation is the SSE one, bits and flags, so the x86 class tables (`X86Float/Theory/ClassTables.lean`) apply. An invalid operation without NaN operands gives the default NaN. |
 | `compare_some`, `fcom_of_operand`, `fucom_of_operand`, `fcomi_of_operand`, `fucomi_of_operand`, `ftst_of_operand` | The codes are `cmpCodes (Spec.cmp a b)`; invalid is `a.isNaN ∨ b.isNaN` for `fcom`, `fcomi` and `ftst` and `a.isSNaN ∨ b.isSNaN` for `fucom` and `fucomi`; the denormal flag is raised when no operand is a NaN and one is subnormal or marked. |
 | `cmpCodes_eq`, `cmpCodes_injective` | `C3` is equal-or-unordered, `C2` unordered, `C0` less-or-unordered. |
 | `fcomi_ofCanon`, `fucomi_ofCanon` | On canonical operands `fcomi` and `fucomi` are SSE's `comis*` and `ucomis*`. |
@@ -3027,7 +3020,8 @@ in the check's doc comment. On the AMD EPYC 9R14 (`lake -d tests exe bench 20000
 core, under load) add, sub, mul, div, sqrt and `fma` run at about 1.3 to
 1.7·10^6 operations per second, and the mix of the hardware diff's random
 operands (every class) at about 1.3 to 1.8 µs per operation. CI runs
-`bench --floor 1000000 1000000 x87`, which fails below PLAN's 10^6.
+`bench --floor 1000000 1000000 x87`, which fails below 10^6 operations
+per second.
 
 ## 26. x87 extended: environment, consumer sequences and the `long double` C view — `X86Float/X87/Env.lean`, `X86Float/Consumer/X87.lean`, `X86Float/C/LongDouble*.lean`
 
@@ -3151,8 +3145,9 @@ Vol. 3A §4.9 (exception priority). Where the SDM leaves a case open, or
 reads otherwise, the rule is what both test machines do. The
 observations are `tests/hw/x87/observations/note-3a-pc.txt` (precision
 control), `note-3b-unmasked.txt` (unmasked exceptions) and
-`note-3c-c1.txt` (`C1`). On both machines (AMD EPYC 9R14 and Intel Xeon
-Platinum 8488C) the four reports are identical line for line.
+`note-3c-c1.txt` (`C1`), with the raw reports (`pc.txt`, `unmasked.txt`, …)
+in one directory per machine. On both machines (AMD EPYC 9R14 and Intel
+Xeon Platinum 8488C) the reports are identical line for line.
 
 ### Precision control — `X86Float/X87/Exec/PC.lean`
 
@@ -3163,20 +3158,20 @@ bits 8–9 and gives `none` for the reserved value.
 Precision control changes seven operations: `fadd`, `fsub`, `fsubr`,
 `fmul`, `fdiv`, `fdivr` (every form) and `fsqrt`. The loads, stores,
 conversions, comparisons, `fchs`, `fabs` and `fxam` do not depend on it
-(note-3a, item 5).
+(`note-3a-pc.txt`, item 5).
 
 The exact result is rounded by the generic `round` at
 `Precision.fmt pc = ⟨15, p⟩`: precision `p`, and the extended exponent
 range with emin = −16382. The rounded value is then widened into the
 80-bit encoding (`widenValue`: the significand is shifted left by
 `64 − p`). A tiny result is therefore rounded at the fixed quantum
-2^(−16382−p+1), not on the extended subnormal grid. This was candidate A
-of note-3a, item 1, and 5828 of 5828 tiny cases agree with it at each of
-single and double. The masked overflow result is the largest `p`-bit
+2^(−16382−p+1), not on the extended subnormal grid. 5828 of 5828 tiny
+cases agree with this rule at each of single and double (`note-3a-pc.txt`,
+item 1). The masked overflow result is the largest `p`-bit
 value at the extended exponent, or infinity, as the rounding mode decides
-(note-3a, item 3). Tininess is after rounding at `p` bits. `C1` is 1
+(`note-3a-pc.txt`, item 3). Tininess is after rounding at `p` bits. `C1` is 1
 exactly when the result is inexact and larger in magnitude than the
-exact value, which is the §25 rule at `p` bits (note-3c, item 1).
+exact value, which is the §25 rule at `p` bits (`note-3c-c1.txt`, item 1).
 
 | Lean | Rule |
 |---|---|
@@ -3203,7 +3198,7 @@ is a `Step α`, which has three fields:
 - `pops`, whether a popping form pops.
 
 `SW` carries `ES` (bit 7) and `B` (bit 15). An instruction sets them
-exactly when it raises a flag whose mask is clear (note-3b: 24380 of 24380
+exactly when it raises a flag whose mask is clear (`note-3b-unmasked.txt`: 24380 of 24380
 lines), and `Env.fldcw` sets them exactly when the new word unmasks a
 sticky flag that is already set (below). The fault itself arrives at the
 next waiting instruction. It is not modelled, and the model only records
@@ -3227,7 +3222,7 @@ return `none` in them, so every `exec…` has the same domain.
 The resolution (`resolve`) follows the SDM priority, IE > ZE > DE >
 OE/UE > PE (Vol. 1 §4.9.2, §8.5). The highest condition whose exception
 is unmasked selects the response, and the response decides which flags
-are recorded; these are two different things (note-3b, "Priority"):
+are recorded; these are two different things (`note-3b-unmasked.txt`, "Priority"):
 
 - IE, ZE or DE unmasked: that flag alone is recorded. Lower conditions
   are not recorded, masked or not (a masked DE, UE or PE of the same
@@ -3237,7 +3232,7 @@ are recorded; these are two different things (note-3b, "Priority"):
   an operand was denormal with DM set (§8.5.6). PE and DE are recorded
   with the response, they do not select it.
 - OE or UE unmasked, memory destination: OE or UE alone; PE is not
-  recorded (note-3c, item 4).
+  recorded (`note-3c-c1.txt`, item 4).
 - Otherwise (nothing unmasked raised, or only PE unmasked): every flag of
   the masked operation is recorded, and the result is the masked one.
 
@@ -3247,11 +3242,11 @@ are recorded; these are two different things (note-3b, "Priority"):
 | ZE | Not written, no pop, ZE alone, `C1 = 0` (70/70). |
 | DE | `fld m32fp`/`m64fp` writes the widened value with DE and `C1 = 0`. Arithmetic and `fsqrt` do not write, and set DE alone. |
 | OE or UE, register destination | The exact result times 2^−24576 (overflow) or 2^+24576 (underflow), rounded at the precision control (`rebiasResult`). OE or UE, plus PE when this rounding is inexact. `C1` is the rounded-up rule applied to the value written. |
-| OE or UE, memory destination (`fst`/`fstp m32fp`/`m64fp`) | Not written, no pop, OE or UE alone, `C1 = 0` (360/360; note-3c, item 4). |
+| OE or UE, memory destination (`fst`/`fstp m32fp`/`m64fp`) | Not written, no pop, OE or UE alone, `C1 = 0` (360/360; `note-3c-c1.txt`, item 4). |
 | PE alone | As masked, with `ES` and `B` set (1819/1819). |
 
 An unmasked UE is raised for a tiny result even when it is exact. The
-masked operation raises nothing in that case (note-3b). For arithmetic,
+masked operation raises nothing in that case (`note-3b-unmasked.txt`). For arithmetic,
 tininess is judged on the exact result at `p` bits (`pcTiny`). For the
 stores, it is judged at the destination format (`storeTiny`). The rebias
 constant is `rebiasExp = 24576` (SDM Vol. 1 §8.4.1). `fist`, `fistp` and
@@ -3261,13 +3256,13 @@ constant is `rebiasExp = 24576` (SDM Vol. 1 §8.4.1). `fist`, `fistp` and
 masked or not. For `fcom`, `fucom` and `ftst` that is `C3 C2 C0 = 1 1 1`, and for `fcomi` and
 `fucomi` it is `ZF PF CF = 1 1 1`. With IE unmasked it also sets `ES` and
 `B`, leaves the fault pending, and the pop is suppressed: `fcomp`,
-`fcompp` and `fcomip` stay at the same `TOP` (note-3b, "IE unmasked",
+`fcompp` and `fcomip` stay at the same `TOP` (`note-3b-unmasked.txt`, "IE unmasked",
 196 + 126 lines). This contradicts the SDM's text for `FCOM*` and
 `FCOMI*`, which says the codes are not set when IE is unmasked. A
 comparison with a denormal operand and DE unmasked likewise writes its
 result and does not pop. `fcom` and `fucom` write `C1 = 0`. `fcomi`,
 `fcomip`, `fucomi` and `fucomip` leave `C1` unchanged, masked and
-unmasked, on both vendors (note-3c, item 5).
+unmasked, on both vendors (`note-3c-c1.txt`, item 5).
 
 **The environment instructions.** `Env.fnstsw` is `sw.toBits`, with
 `ES` and `B` included. `Env.fnstcw` is the control word. `Env.fldcw`
@@ -3280,7 +3275,7 @@ clears `ES`: with a fault pending the next `fldcw` is a waiting
 instruction and delivers the fault without loading its word, so the
 model keeps `ES` and `B` (`Env.fldcw_grows`). Evidence: `cwseq.txt`
 (147 lines per machine, every flag, AMD and Intel identical;
-note-3d-fldcw.txt), checked by `x87obs`. `Env.fnclex`
+`tests/hw/x87/observations/note-3d-fldcw.txt`), checked by `x87obs`. `Env.fnclex`
 clears the six sticky flags, `ES` and `B`. The SDM leaves `C0`–`C3`
 undefined after `fnclex`, and the model keeps them.
 
@@ -3289,11 +3284,11 @@ bits unchanged, raise nothing and clear `C1`; `fstp` pops. They raise no
 exception, so every mask gives the masked outcome. On both machines all
 700 lines of `unmasked.txt` for these two instructions are copies with
 nothing raised, `C1 = 0` and no fault, under every control word, for
-signalling NaNs, denormals and pseudo-denormals alike (note-3b: "fld m80
+signalling NaNs, denormals and pseudo-denormals alike (`note-3b-unmasked.txt`: "fld m80
 … raise no DE").
 
 Not covered: `fma`, which has no x87 instruction; `frndint`, which is
-out of scope (PLAN); and `fldcw`, which is `Env.fldcw` of §26.
+out of scope; and `fldcw`, which is `Env.fldcw` of §26.
 
 ### Theory — `X86Float/X87/Theory/Exec.lean`
 
@@ -3396,8 +3391,8 @@ quiet bit 111. No A64 instruction operates on it. Compiled code calls the
 runtime's soft-float routines (`__addtf3`, `__subtf3`, `__multf3`,
 `__divtf3`, the comparisons, `__extenddftf2`, `__trunctfdf2`, `__fixtfdi`,
 `__floatditf` and the like) and libm's `sqrtl` and `fmal`. The Arm ARM
-fixes none of their rules, so the policy below is written from observation
-(PLAN.md, *binary128*), together with IEEE 754-2019 for everything IEEE
+fixes none of their rules, so the policy below is written from observation,
+together with IEEE 754-2019 for everything IEEE
 fixes. The routines were run only as black boxes, through
 `tests/f128/f128_oracle.c`, never read.
 
@@ -3542,7 +3537,7 @@ included.
 Throughput on this project's x86-64 host (`bench 200000 f128`, one core,
 `tests/bench-f128-baseline.txt`, 2026-12-18), in operations per second:
 add 0.71M, sub 0.82M, mul 0.89M, div 0.64M, sqrt 0.66M, fma 0.72M, `toF64`
-1.8M, `truncInt64` 1.9M, `lt` 3.8M, `eq` 3.8M. PLAN.md's target for binary128
+1.8M, `truncInt64` 1.9M, `lt` 3.8M, `eq` 3.8M. The target for binary128
 is 10^5.
 
 ### Literals and printing — `AArch64Float/F128/Literal/API.lean`, `Literal/Print.lean`

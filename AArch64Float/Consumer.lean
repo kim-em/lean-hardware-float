@@ -12,8 +12,7 @@ public import IEEEFloat.Theory.RoundBasic
 /-!
 # AArch64 consumer facts
 
-The facts PLAN.md (*Consumer requirements*, AArch64) asks of the C view on
-A64.  A64 has direct unsigned conversions and IEEE `minNum`/`maxNum`, so
+The consumer facts of the C view on A64 (docs/SPEC.md §19).  A64 has direct unsigned conversions and IEEE `minNum`/`maxNum`, so
 each C operation below is a single instruction, proved to give the C
 result:
 

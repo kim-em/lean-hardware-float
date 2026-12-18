@@ -90,10 +90,9 @@ Notes:
   `X86Float.Fast` functions), `ref` and `spec`; an unknown model is a usage
   error.  The range must be nonempty and lie inside the operation's source
   width (else exit 2), so a misconfigured shard cannot count towards
-  exhaustive coverage.  The sweeps are not run in CI: each is run once,
-  locally, at low priority, at a recorded commit, with its counts in
-  `STATUS.md` (PLAN.md, *Testing* item 4), and rerun when the code under
-  it changes.
+  exhaustive coverage.  The sweeps are not run in CI: they are run by
+  hand, locally, at low priority, and the recorded runs and their commits
+  are in `STATUS.md`.
 * **Compiled API against Ref.** `lake -d tests test` (block `api`,
   `tests/HardwareFloatTest/ApiCheck.lean`) compares every hooked `F32` /
   `F64` function (the `*With` forms, the default-rounding projections,
@@ -457,7 +456,7 @@ Notes:
   views of both architectures against `Ref` (all six modes on x86, the four
   `RMode` settings on A64), against `Spec` (round to nearest), and at the
   binary32 overflow boundary.
-* **binary16 and bfloat16** (PLAN.md, Testing 4).  `tests/half/half_oracle.c`
+* **binary16 and bfloat16**.  `tests/half/half_oracle.c`
   (built by `make -C tests/half` to `tests/.lake/half/half-oracle`) contains two
   oracles written independently of the Lean library and of each other:
   - **A**, integer arithmetic: the exact sum, product, quotient or square
@@ -526,8 +525,8 @@ Notes:
     op and mode,
     and `Spec = Ref` on another 2000; and the A-against-B self-check on
     every unary input and 2^22 random cases per op and SSE mode.
-    `half-tests.sh nightly` (24 shards, run locally as PLAN.md's
-    *Testing* item 4 says, counts in `STATUS.md`): every one of the 2^32 operand
+    `half-tests.sh nightly` (24 shards, run by hand, locally; the
+    recorded runs are in `STATUS.md`): every one of the 2^32 operand
     pairs of `add sub mul div`, and every binary32 source of the narrowing
     to the format, for both formats in all six modes (60 sweeps of 2^32),
     and every operand pair of `min max ucomi comi eq lt le unordered` (16
@@ -788,12 +787,10 @@ Notes:
     before rounding, `FZ16`, the A64 NaN rules, `bfcvt`) is covered by the
     hardware sweeps above through the API, which is proved equal to the
     specification.
-  - Runs: not in CI.  The whole set is run once, locally, at low
-    priority, at a recorded commit, as
+  - Runs: not in CI.  The set is run by hand, locally, at low priority, as
     `scripts/a64-sweep-tests.sh nightly <shard> 16 <slice> 4 api` for
     every shard and slice (16 shards of each sweep's range, a quarter of
-    the sweeps per slice), with the counts in `STATUS.md` (PLAN.md,
-    *Testing* item 4).  It is rerun when the code under it changes.
+    the sweeps per slice), with the recorded runs in `STATUS.md`.
     One-off evidence (Graviton4, 8 vCPUs, `--shards 8`,
     model `api`): 21 of the 54 sweeps in full (the ten binary32 unary
     sweeps and the eleven binary16 pair sweeps in round to nearest), 2^32
@@ -836,7 +833,7 @@ Notes:
     `api-env`, `ref`); `spec` on a sample in 7 settings.  A fault variant
     is applied to the library models and must be detected by each.
   - `a64bfcvt spec` (`scripts/a64-bfcvt-tests.sh nightly`, 8 shards, run
-    locally as PLAN.md's *Testing* item 4 says, counts in `STATUS.md`): all 2^32 operands in FPCR 0, RP, RM, RZ
+    by hand, locally): all 2^32 operands in FPCR 0, RP, RM, RZ
     and with all five trap enables (`9F00`), and the edge set in 24
     settings (`FZ`, `DN`, `FZ`+`DN` in each `RMode`; `FZ16`, `AHP`, all
     controls; `IOE`, `UFE`, `OFE`, `IXE`, `IDE`, `FZ`+`UFE`, `FZ`+`IDE`,
@@ -1006,7 +1003,7 @@ Notes:
   checked by our parser.  The oracle answers the probe `P q 0` with the
   entry points it uses.  Quick mode: 55910 checks, about 25 s on this host.
   Fault line `printtest-f128` (`ulp nan zerosign digits`).
-* **x87 hardware** (PLAN.md, Testing 11).  The driver
+* **x87 hardware**.  The driver
   (`tests/hw/x87/driver.c`, `tests/hw/x87/ops.S`, built to
   `tests/.lake/hw/x87-hw`) executes one x87 instruction per command,
   `<op> <cw> <a>` with the operand in its memory format, and replies
@@ -1075,9 +1072,9 @@ Notes:
   EPYC 9R14 (shard 0 of 16, both sweeps: 5764 core-seconds, 69 s on 192
   cores, no mismatch), so both sweeps together are about 26 core-hours;
   `scripts/x87-sweep-tests.sh <shard> 16` splits them into 16 shards,
-  each about 1.6 core-hours, run locally (PLAN.md, *Testing* item 4,
-  counts in `STATUS.md`).
-* **x87 arithmetic and comparisons** (PLAN.md, Testing 11).
+  each about 1.6 core-hours, run by hand, locally (recorded runs in
+  `STATUS.md`).
+* **x87 arithmetic and comparisons**.
   `tests/hw/x87/arith.S` adds one stub per encoded form; the driver's
   `<op2> <cw> <a> [<b> [<c>]]` command loads `ST(1) = b` and `ST(0) = a`
   (or `ST(0) = a` and the memory operand `b`) and replies
@@ -1145,7 +1142,7 @@ Notes:
   on the hardware job: GitHub's 360-minute default).
   `scripts/x87-arith-tests.sh` keeps the `x87-hw-tests.sh` budget (CI
   `N=2500000` per control word, nightly `7500000`), overridable with `N=`.
-* **x87 under the full control word** (PLAN.md, Testing 11).  `tests/hw/x87/exec.S` has one stub per op, in the method of the
+* **x87 under the full control word**.  `tests/hw/x87/exec.S` has one stub per op, in the method of the
   observation harness `obs.S`: `fninit`, all eight registers filled with
   the sentinel `7FFF:A5A5A5A5A5A5A5A5` and freed, `fldcw` of the case's
   control word, the operands loaded, the preset status word written
@@ -1253,8 +1250,8 @@ Notes:
 * **Literal and printing time.** `lake -d tests exe litbench` times the public
   `F64.ofCLiteral?`, `F32.ofCLiteral?`, `Literal.toShortestDecimal` and
   `Literal.toHexString`, one call at a time (the best of `--reps` calls
-  per input, the worst input per category), against PLAN.md's 1 ms per
-  call.  Categories, per format: about-1000-character decimals at and
+  per input, the worst input per category), against the target of 1 ms
+  per call.  Categories, per format: about-1000-character decimals at and
   beside midpoints; the exact decimal expansions of the smallest
   subnormal, the largest subnormal (767 significant digits in binary64),
   the smallest normal, the largest finite value and the midpoints at those
@@ -1366,5 +1363,4 @@ Fault injection (`tests/fault-matrix.txt`): `swap ulp flag zerosign
 dropflag` on `f128diff --target x86` (both models); all six, `nan`
 included, on `f128-kat`, `f128-obs` and `f128diff --target a64` (the a64
 section, run on the AArch64 machine); `swap ulp flag zerosign` on TestFloat
-`f128`.  `dropflag` drops the lowest raised flag of a result (PLAN.md,
-*Testing* 11).
+`f128`.  `dropflag` drops the lowest raised flag of a result.

@@ -16,8 +16,7 @@ public import IEEEFloat.Theory.PolicyBits
 /-!
 # The FPCR/FPSR environment theorems
 
-The AArch64 counterpart of `X86Float.Theory.Env` (PLAN.md, *Theory*,
-*Environment*), for the modelled FPCR `Env` and the FPSR cumulative flags.
+The AArch64 counterpart of `X86Float.Theory.Env` (docs/SPEC.md §18), for the modelled FPCR `Env` and the FPSR cumulative flags.
 
 * **Cumulative flags.**  An outcome adds its flags to FPSR and never clears
   one (`Outcome.fpsr_eq`, `Outcome.fpsr_mono`); along a sequence of
