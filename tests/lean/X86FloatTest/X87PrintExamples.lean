@@ -9,7 +9,7 @@ import X86Float
 
 `X87.Ext.toHexString` and `X87.Ext.toShortestDecimal` on one encoding of
 each class (`lake test` block `x87-print`), with and without the `L`
-suffix, and the read-back through `X87.parseHexOutput` and
+suffix, and the read-back through `X87.Ext.parseHexOutput` and
 `X87.Ext.ofSignedLiteral?`.  An unsupported encoding prints in the raw form
 from both printers.  The finite decimal strings were checked against
 glibc by `lake exe printtest --x87`.  Encodings are written as the 16-bit
@@ -87,14 +87,14 @@ def check (quiet : Bool := false) : IO (Nat × Nat) := do
     let hL := e.x.toHexString true
     if h != e.hex then errs := errs ++ [s!"hex {h}, want {e.hex}"]
     if hL != e.hexL then errs := errs ++ [s!"hex L {hL}, want {e.hexL}"]
-    if (parseHexOutput h).map BitVec.toNat != some e.back.toBits.toNat then
-      errs := errs ++ [s!"parseHexOutput {h}: {(parseHexOutput h).map (hex ·.toNat)}"]
+    if Ext.parseHexOutput h != some e.back then
+      errs := errs ++ [s!"parseHexOutput {h}: {(Ext.parseHexOutput h).map (hex ·.toBits.toNat)}"]
     if e.x.isUnsupported then
       -- the decimal printer gives the raw form too, never a number
       for sfx in [false, true] do
         let s := e.x.toShortestDecimal sfx
         if s != e.hex then errs := errs ++ [s!"decimal (suffix {sfx}) {s}, want {e.hex}"]
-        if (parseHexOutput s).map BitVec.toNat != some e.x.toBits.toNat then
+        if Ext.parseHexOutput s != some e.x then
           errs := errs ++ [s!"parseHexOutput of decimal {s}"]
     if let some d := e.decL then
       let s := e.x.toShortestDecimal true

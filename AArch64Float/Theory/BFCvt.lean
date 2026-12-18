@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import AArch64Float.API
+public import AArch64Float.API.Basic
 public import AArch64Float.Theory
 public import IEEEFloat.Theory.Representable
 public import IEEEFloat.Theory.RoundBasic
@@ -31,8 +31,7 @@ enables it can raise (`IOE`, `UFE`, `OFE`, `IXE`, `IDE`) apply.
 
 The specification (`AArch64Float.Spec.bfcvt`: the core's generic
 `convert` at `aarch64Policy env`, binary32 to bfloat16; `EnvOps.bfcvt`
-with traps) is unchanged by this milestone; this file proves that it has
-these environment interactions:
+with traps); this file proves that it has these environment interactions:
 
 * **Controls read** (`Spec.bfcvt_congr`): the result and flags depend on
   the FPCR only through `RMode`, `FZ`, `DN` and `UFE`; in particular not on

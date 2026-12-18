@@ -5,12 +5,13 @@ Released under the Apache License 2.0; see LICENSE.
 import X86FloatTest.X87ExecHw
 
 /-!
-# x87 differential testing under the full control word (milestone 20d)
+# x87 differential testing under the full control word
 
 `x87execdiff` runs every op of `X86FloatTest.X87ExecHw` on the hardware
 (the driver's `bin3`) under each control word of the settings (precision
 control single, double, extended; the four rounding controls; the mask
-settings of `maskTable`) and a random preset status word, and compares
+settings of `maskTable`) and a random preset status word, at most `--jobs` (default 16) ops at
+once, and compares
 the outcome with the `exec…` function of `X86Float.X87` in the
 environment `{ cw, sw := preset }`, field by field: the destination
 written or not and its bits, the other register, the status word (every
@@ -23,10 +24,10 @@ preset without calling the model, is a skip, counted separately
 domain for which the model gives `none`, or an unspecified one for which
 it gives an outcome, is a failure (and is not run).
 
-The input families (`families`): `corpus` (the 20c edge corpus, 20a for
-the loads and stores: in `share` mode each tuple once, spread over the
+The input families (`families`): `corpus` (the edge corpus of
+`x87arithdiff`, and of `x87hwdiff` for the loads and stores: in `share` mode each tuple once, spread over the
 control words; in `all` mode every tuple under every control word),
-`random` (the 20c and 20a generators), `pcb` (results near overflow,
+`random` (the generators of `x87arithdiff` and `x87hwdiff`), `pcb` (results near overflow,
 tiny, just below `2^−16382` and far beyond either end, for the seven
 instructions that precision control affects), `den` (denormal and
 pseudo-denormal operands), `store` (stores around the m32/m64 overflow
@@ -54,6 +55,8 @@ structure Config where
   masks : List (String × Nat) := maskTable
   driver : System.FilePath := defaultDriver
   maxReport : Nat := 10
+  /-- The most op tasks running at once. -/
+  jobs : Nat := X86FloatTest.X87Hw.defaultJobs
   batch : Nat := 20000
   quiet : Bool := false
 
@@ -190,20 +193,19 @@ def runAll (cfg : Config) : IO UInt32 := do
     if !avail.contains op.name then
       IO.println s!"ERROR: the driver has no op {op.name}"
       return 3
-    jobs := jobs.push (op, ← IO.asTask (runOp cfg op) (prio := .dedicated))
-  let mut fams : Array Tally := families.toArray.map fun _ => {}
-  let mut errors := 0
-  for (op, task) in jobs do
-    let r ← match task.get with
-      | .ok r => pure r
-      | .error e => pure { errors := 1, log := #[s!"ERROR {op.name}: {e}"] }
-    for l in r.log do IO.println l
-    let tot := r.fams.foldl Tally.add {}
-    if !cfg.quiet || tot.failures > 0 then
-      IO.println s!"{op.name}: checked={tot.checked} failures={tot.failures} skipped={tot.skipped} \
-        sigfpe={tot.sigfpe} ms={r.ms}"
-    fams := (fams.zip r.fams).map fun (a, b) => a.add b
-    errors := errors + r.errors
+    jobs := jobs.push (do
+      try return (op, ← runOp cfg op)
+      catch e => return (op, { errors := 1, log := #[s!"ERROR {op.name}: {e}"] }))
+  let fams0 : Array Tally := families.toArray.map fun _ => {}
+  let (fams, errors) ← X86FloatTest.X87Hw.boundedFold cfg.jobs jobs (fams0, 0)
+    fun (fams, errors) res => do
+      let (op, r) ← IO.ofExcept res
+      for l in r.log do IO.println l
+      let tot := r.fams.foldl Tally.add {}
+      if !cfg.quiet || tot.failures > 0 then
+        IO.println s!"{op.name}: checked={tot.checked} failures={tot.failures} skipped={tot.skipped} \
+          sigfpe={tot.sigfpe} ms={r.ms}"
+      return ((fams.zip r.fams).map fun (a, b) => a.add b, errors + r.errors)
   let t1 ← IO.monoMsNow
   for i in [0:families.length] do
     let t := fams[i]!
@@ -270,6 +272,7 @@ def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :
     | some n => parseArgs r { cfg with maxReport := n }
     | none => .error s!"bad --max-report {v}"
   | "--quiet" :: r => parseArgs r { cfg with quiet := true }
+  | "--jobs" :: v :: r => do parseArgs r { cfg with jobs := ← X86FloatTest.X87Hw.parseJobs v }
   | a :: _ => .error s!"unknown argument {a}"
 
 end X86FloatTest.X87Exec

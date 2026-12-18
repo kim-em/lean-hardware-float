@@ -10,7 +10,7 @@ import X86Float
 A reader for the raw reports of `tests/hw/x87/observations/*/` (`pc.txt`,
 `pcb.txt`, `unmasked.txt`, `c1.txt`; the format is in their header lines
 and in `tests/hw/x87/obs.c`), and the check of one report line against
-the `…Exec` functions of `X86Float.X87.Ext` (each equal to its
+the `…Env` functions of `X86Float.X87.Ext` (each equal to its
 specification `X86Float.X87.exec…`).  Test code only.
 
 The stubs push the operands (`a` is `ST(0)`, `b` is `ST(1)`, or the memory
@@ -171,14 +171,14 @@ def check (o : Obs) : Verdict := Id.run do
     else parts.headD ""
   if let some aop := arithOf? base then
     if op.endsWith "p" then
-      return fin (Ext.arithExec env aop (f80 b) a) fun s => regCheck o s true b 7 6
+      return fin (Ext.arithEnv env aop (f80 b) a) fun s => regCheck o s true b 7 6
     match parts.getD 1 "" with
-    | "st0i" => return fin (Ext.arithExec env aop a (f80 b)) fun s => regCheck o s false (a.toBits.toNat) 6 6
-    | "sti0" => return fin (Ext.arithExec env aop (f80 b) a) fun s => regCheck o s true b 6 6
-    | "m32" => return fin (Ext.arithF32Exec env aop a (.ofBits (BitVec.ofNat 32 b))) fun s => regCheck o s true a.toBits.toNat 7 7
-    | "m64" => return fin (Ext.arithF64Exec env aop a (.ofBits (BitVec.ofNat 64 b))) fun s => regCheck o s true a.toBits.toNat 7 7
-    | "mi32" => return fin (Ext.arithInt32Exec env aop a (Int32.ofBitVec (BitVec.ofNat 32 b))) fun s => regCheck o s true a.toBits.toNat 7 7
-    | "mi16" => return fin (Ext.arithInt16Exec env aop a (Int16.ofBitVec (BitVec.ofNat 16 b))) fun s => regCheck o s true a.toBits.toNat 7 7
+    | "st0i" => return fin (Ext.arithEnv env aop a (f80 b)) fun s => regCheck o s false (a.toBits.toNat) 6 6
+    | "sti0" => return fin (Ext.arithEnv env aop (f80 b) a) fun s => regCheck o s true b 6 6
+    | "m32" => return fin (Ext.arithF32Env env aop a (.ofBits (BitVec.ofNat 32 b))) fun s => regCheck o s true a.toBits.toNat 7 7
+    | "m64" => return fin (Ext.arithF64Env env aop a (.ofBits (BitVec.ofNat 64 b))) fun s => regCheck o s true a.toBits.toNat 7 7
+    | "mi32" => return fin (Ext.arithInt32Env env aop a (Int32.ofBitVec (BitVec.ofNat 32 b))) fun s => regCheck o s true a.toBits.toNat 7 7
+    | "mi16" => return fin (Ext.arithInt16Env env aop a (Int16.ofBitVec (BitVec.ofNat 16 b))) fun s => regCheck o s true a.toBits.toNat 7 7
     | _ => return .skipped op
   let cmpCheck (s : Step (Bool × Bool × Bool)) (pops : Nat) (zpc : Bool) : List String :=
     (match o.top with
@@ -197,43 +197,43 @@ def check (o : Obs) : Verdict := Id.run do
       if t != e then [s!"top spec={e} hw={t}"] else []
     | none => []
   match op with
-  | "fsqrt" => return fin (Ext.sqrtExec env a) fun s => regCheck o s true a.toBits.toNat 7 7
-  | "fld32" => return fin (Ext.ofF32Exec env (.ofBits (BitVec.ofNat 32 b))) (fldCheck o)
-  | "fld64" => return fin (Ext.ofF64Exec env (.ofBits (BitVec.ofNat 64 b))) (fldCheck o)
-  | "fild16" => return fin (Ext.ofInt16Exec env (Int16.ofBitVec (BitVec.ofNat 16 b))) fun s => regCheck o s true 0x7fffa5a5a5a5a5a5a5a5 7 7
-  | "fild32" => return fin (Ext.ofInt32Exec env (Int32.ofBitVec (BitVec.ofNat 32 b))) fun s => regCheck o s true 0x7fffa5a5a5a5a5a5a5a5 7 7
-  | "fild64" => return fin (Ext.ofInt64Exec env (Int64.ofBitVec (BitVec.ofNat 64 b))) fun s => regCheck o s true 0x7fffa5a5a5a5a5a5a5a5 7 7
-  | "fchs" => return fin (Ext.negExec env a) fun s => regCheck o s true a.toBits.toNat 7 7
-  | "fabs" => return fin (Ext.absExec env a) fun s => regCheck o s true a.toBits.toNat 7 7
-  | "fld80" => return fin (Ext.moveExec env (f80 b)) (fldCheck o)
-  | "fstp80" => return fin (Ext.moveExec env a) fun s => memCheck 80 (·.toBits.toNat) o s true
+  | "fsqrt" => return fin (Ext.sqrtEnv env a) fun s => regCheck o s true a.toBits.toNat 7 7
+  | "fld32" => return fin (Ext.ofF32Env env (.ofBits (BitVec.ofNat 32 b))) (fldCheck o)
+  | "fld64" => return fin (Ext.ofF64Env env (.ofBits (BitVec.ofNat 64 b))) (fldCheck o)
+  | "fild16" => return fin (Ext.ofInt16Env env (Int16.ofBitVec (BitVec.ofNat 16 b))) fun s => regCheck o s true 0x7fffa5a5a5a5a5a5a5a5 7 7
+  | "fild32" => return fin (Ext.ofInt32Env env (Int32.ofBitVec (BitVec.ofNat 32 b))) fun s => regCheck o s true 0x7fffa5a5a5a5a5a5a5a5 7 7
+  | "fild64" => return fin (Ext.ofInt64Env env (Int64.ofBitVec (BitVec.ofNat 64 b))) fun s => regCheck o s true 0x7fffa5a5a5a5a5a5a5a5 7 7
+  | "fchs" => return fin (Ext.negEnv env a) fun s => regCheck o s true a.toBits.toNat 7 7
+  | "fabs" => return fin (Ext.absEnv env a) fun s => regCheck o s true a.toBits.toNat 7 7
+  | "fld80" => return fin (Ext.moveEnv env (f80 b)) (fldCheck o)
+  | "fstp80" => return fin (Ext.moveEnv env a) fun s => memCheck 80 (·.toBits.toNat) o s true
   | "frndint" => return .skipped "frndint (out of scope: PLAN)"
-  | "fxam" => return fin (Ext.fxamExec env a) fun _ => []
-  | "fst32" => return fin (Ext.toF32Exec env a) fun s => memCheck 32 (·.toBits.toNat) o s false
-  | "fstp32" => return fin (Ext.toF32Exec env a) fun s => memCheck 32 (·.toBits.toNat) o s true
-  | "fst64" => return fin (Ext.toF64Exec env a) fun s => memCheck 64 (·.toBits.toNat) o s false
-  | "fstp64" => return fin (Ext.toF64Exec env a) fun s => memCheck 64 (·.toBits.toNat) o s true
-  | "fist16" => return fin (Ext.cvt16Exec env a) fun s => memCheck 16 (·.toUInt16.toNat) o s false
-  | "fist32" => return fin (Ext.cvt32Exec env a) fun s => memCheck 32 (·.toUInt32.toNat) o s false
-  | "fistp16" => return fin (Ext.cvt16Exec env a) fun s => memCheck 16 (·.toUInt16.toNat) o s true
-  | "fistp32" => return fin (Ext.cvt32Exec env a) fun s => memCheck 32 (·.toUInt32.toNat) o s true
-  | "fistp64" => return fin (Ext.cvt64Exec env a) fun s => memCheck 64 (·.toUInt64.toNat) o s true
-  | "fisttp16" => return fin (Ext.cvtt16Exec env a) fun s => memCheck 16 (·.toUInt16.toNat) o s true
-  | "fisttp32" => return fin (Ext.cvtt32Exec env a) fun s => memCheck 32 (·.toUInt32.toNat) o s true
-  | "fisttp64" => return fin (Ext.cvtt64Exec env a) fun s => memCheck 64 (·.toUInt64.toNat) o s true
-  | "ftst" => return fin (Ext.ftstExec env a) fun s => cmp1Check s 0
-  | "fcom_m32" => return fin (Ext.fcomF32Exec env a (.ofBits (BitVec.ofNat 32 b))) fun s => cmp1Check s 0
-  | "fcom_m64" => return fin (Ext.fcomF64Exec env a (.ofBits (BitVec.ofNat 64 b))) fun s => cmp1Check s 0
-  | "fcom_st1" => return fin (Ext.fcomExec env a (f80 b)) fun s => cmpCheck s 0 false
-  | "fcomp_st1" => return fin (Ext.fcomExec env a (f80 b)) fun s => cmpCheck s 1 false
-  | "fcompp" => return fin (Ext.fcomExec env a (f80 b)) fun s => cmpCheck s 2 false
-  | "fucom_st1" => return fin (Ext.fucomExec env a (f80 b)) fun s => cmpCheck s 0 false
-  | "fucomp_st1" => return fin (Ext.fucomExec env a (f80 b)) fun s => cmpCheck s 1 false
-  | "fucompp" => return fin (Ext.fucomExec env a (f80 b)) fun s => cmpCheck s 2 false
-  | "fcomi" => return fin (Ext.fcomiExec env a (f80 b)) fun s => cmpCheck s 0 true
-  | "fcomip" => return fin (Ext.fcomiExec env a (f80 b)) fun s => cmpCheck s 1 true
-  | "fucomi" => return fin (Ext.fucomiExec env a (f80 b)) fun s => cmpCheck s 0 true
-  | "fucomip" => return fin (Ext.fucomiExec env a (f80 b)) fun s => cmpCheck s 1 true
+  | "fxam" => return fin (Ext.fxamEnv env a) fun _ => []
+  | "fst32" => return fin (Ext.toF32Env env a) fun s => memCheck 32 (·.toBits.toNat) o s false
+  | "fstp32" => return fin (Ext.toF32Env env a) fun s => memCheck 32 (·.toBits.toNat) o s true
+  | "fst64" => return fin (Ext.toF64Env env a) fun s => memCheck 64 (·.toBits.toNat) o s false
+  | "fstp64" => return fin (Ext.toF64Env env a) fun s => memCheck 64 (·.toBits.toNat) o s true
+  | "fist16" => return fin (Ext.cvt16Env env a) fun s => memCheck 16 (·.toUInt16.toNat) o s false
+  | "fist32" => return fin (Ext.cvt32Env env a) fun s => memCheck 32 (·.toUInt32.toNat) o s false
+  | "fistp16" => return fin (Ext.cvt16Env env a) fun s => memCheck 16 (·.toUInt16.toNat) o s true
+  | "fistp32" => return fin (Ext.cvt32Env env a) fun s => memCheck 32 (·.toUInt32.toNat) o s true
+  | "fistp64" => return fin (Ext.cvt64Env env a) fun s => memCheck 64 (·.toUInt64.toNat) o s true
+  | "fisttp16" => return fin (Ext.cvtt16Env env a) fun s => memCheck 16 (·.toUInt16.toNat) o s true
+  | "fisttp32" => return fin (Ext.cvtt32Env env a) fun s => memCheck 32 (·.toUInt32.toNat) o s true
+  | "fisttp64" => return fin (Ext.cvtt64Env env a) fun s => memCheck 64 (·.toUInt64.toNat) o s true
+  | "ftst" => return fin (Ext.ftstEnv env a) fun s => cmp1Check s 0
+  | "fcom_m32" => return fin (Ext.fcomF32Env env a (.ofBits (BitVec.ofNat 32 b))) fun s => cmp1Check s 0
+  | "fcom_m64" => return fin (Ext.fcomF64Env env a (.ofBits (BitVec.ofNat 64 b))) fun s => cmp1Check s 0
+  | "fcom_st1" => return fin (Ext.fcomEnv env a (f80 b)) fun s => cmpCheck s 0 false
+  | "fcomp_st1" => return fin (Ext.fcomEnv env a (f80 b)) fun s => cmpCheck s 1 false
+  | "fcompp" => return fin (Ext.fcomEnv env a (f80 b)) fun s => cmpCheck s 2 false
+  | "fucom_st1" => return fin (Ext.fucomEnv env a (f80 b)) fun s => cmpCheck s 0 false
+  | "fucomp_st1" => return fin (Ext.fucomEnv env a (f80 b)) fun s => cmpCheck s 1 false
+  | "fucompp" => return fin (Ext.fucomEnv env a (f80 b)) fun s => cmpCheck s 2 false
+  | "fcomi" => return fin (Ext.fcomiEnv env a (f80 b)) fun s => cmpCheck s 0 true
+  | "fcomip" => return fin (Ext.fcomiEnv env a (f80 b)) fun s => cmpCheck s 1 true
+  | "fucomi" => return fin (Ext.fucomiEnv env a (f80 b)) fun s => cmpCheck s 0 true
+  | "fucomip" => return fin (Ext.fucomiEnv env a (f80 b)) fun s => cmpCheck s 1 true
   | _ => return .skipped op
 
 
@@ -277,7 +277,7 @@ def checkCwseq (o : CwObs) : Verdict := Id.run do
     | "DE" | "OE" | "UE" | "none" => pure ArithOp.mul
     | t => return .mismatch s!"unknown case {t}"
   let env : X87.Env := { cw := BitVec.ofNat 16 (o.cws.getD 0 0x37f) }
-  let some s := Ext.arithExec env aop (f80 o.a) (f80 o.b) | return .unspecified
+  let some s := Ext.arithEnv env aop (f80 o.a) (f80 o.b) | return .unspecified
   let mask := 0xFFFF - 0x3800
   let mut e := env.after s
   let mut errs : List String := []

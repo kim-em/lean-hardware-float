@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.X87.API
+public import X86Float.X87.API.Basic
 public import X86Float.X87.FastFma
 public import X86Float.X87.FastCmp
 public import X86Float.X87.FastStore
@@ -41,6 +41,7 @@ namespace Ext
 
 open X86Float.X87.Fast
 
+def isCanonical (x : X87.Ext) : Bool := jU x.sig == (beU x.se != 0)
 def isUnsupported (x : X87.Ext) : Bool := (Fast.cls x).isUnsupported
 def sign (x : X87.Ext) : Bool := sgnU x.se
 def neg (x : X87.Ext) : X87.Ext := (Fast.fchs x).1
@@ -57,20 +58,22 @@ def ofInt128 (n : BitVec 128) : X87.Ext := (Fast.ofInt128With .nearestEven n).1
 def ofUInt128 (n : BitVec 128) : X87.Ext := (Fast.ofUInt128With .nearestEven n).1
 
 def cvt16With (rm : RoundingMode) (x : X87.Ext) : Int16 × Status :=
-  let r := Fast.fist rm 16 x; (Int16.ofBitVec r.1, r.2)
+  let r := Fast.fistW rm 16 x; (r.1.toUInt16.toInt16, r.2)
 def cvt32With (rm : RoundingMode) (x : X87.Ext) : Int32 × Status :=
-  let r := Fast.fist rm 32 x; (Int32.ofBitVec r.1, r.2)
+  let r := Fast.fistW rm 32 x; (r.1.toUInt32.toInt32, r.2)
 def cvt64With (rm : RoundingMode) (x : X87.Ext) : Int64 × Status :=
-  let r := Fast.fist rm 64 x; (Int64.ofBitVec r.1, r.2)
-def cvt16 (x : X87.Ext) : Int16 := Int16.ofBitVec (Fast.fist .nearestEven 16 x).1
-def cvt32 (x : X87.Ext) : Int32 := Int32.ofBitVec (Fast.fist .nearestEven 32 x).1
-def cvt64 (x : X87.Ext) : Int64 := Int64.ofBitVec (Fast.fist .nearestEven 64 x).1
-def cvtt16With (x : X87.Ext) : Int16 × Status := let r := Fast.fisttp 16 x; (Int16.ofBitVec r.1, r.2)
-def cvtt32With (x : X87.Ext) : Int32 × Status := let r := Fast.fisttp 32 x; (Int32.ofBitVec r.1, r.2)
-def cvtt64With (x : X87.Ext) : Int64 × Status := let r := Fast.fisttp 64 x; (Int64.ofBitVec r.1, r.2)
-def cvtt16 (x : X87.Ext) : Int16 := Int16.ofBitVec (Fast.fisttp 16 x).1
-def cvtt32 (x : X87.Ext) : Int32 := Int32.ofBitVec (Fast.fisttp 32 x).1
-def cvtt64 (x : X87.Ext) : Int64 := Int64.ofBitVec (Fast.fisttp 64 x).1
+  let r := Fast.fistW rm 64 x; (r.1.toInt64, r.2)
+def cvt16 (x : X87.Ext) : Int16 := (Fast.fistW .nearestEven 16 x).1.toUInt16.toInt16
+def cvt32 (x : X87.Ext) : Int32 := (Fast.fistW .nearestEven 32 x).1.toUInt32.toInt32
+def cvt64 (x : X87.Ext) : Int64 := (Fast.fistW .nearestEven 64 x).1.toInt64
+def cvtt16With (x : X87.Ext) : Int16 × Status :=
+  let r := Fast.fisttpW 16 x; (r.1.toUInt16.toInt16, r.2)
+def cvtt32With (x : X87.Ext) : Int32 × Status :=
+  let r := Fast.fisttpW 32 x; (r.1.toUInt32.toInt32, r.2)
+def cvtt64With (x : X87.Ext) : Int64 × Status := let r := Fast.fisttpW 64 x; (r.1.toInt64, r.2)
+def cvtt16 (x : X87.Ext) : Int16 := (Fast.fisttpW 16 x).1.toUInt16.toInt16
+def cvtt32 (x : X87.Ext) : Int32 := (Fast.fisttpW 32 x).1.toUInt32.toInt32
+def cvtt64 (x : X87.Ext) : Int64 := (Fast.fisttpW 64 x).1.toInt64
 
 def arithInt16With (op : ArithOp) (rm : RoundingMode) (x : X87.Ext) (n : Int16) : X87.Ext × Status :=
   Fast.arithInt op rm 16 x n.toBitVec
@@ -100,6 +103,11 @@ namespace Ext
   funext x; rw [Fast.fxamClass_eq_ref, Ref.fxamClass_eq_spec]; rfl
 @[csimp] theorem fxam_eq_fast : @fxam = @Fast.fxam := by
   funext x; rw [Fast.fxam_eq_ref, Ref.fxam_eq_spec]; rfl
+@[csimp] theorem isCanonical_eq_fast : @isCanonical = @Fast.Ext.isCanonical := by
+  funext x
+  rw [isCanonical, XBits.isCanonical, Fast.Ext.isCanonical, Fast.jU_eq, XBits.impliedJ,
+    bne, bne, Fast.beU_beq]
+  rfl
 @[csimp] theorem isUnsupported_eq_fast : @isUnsupported = @Fast.Ext.isUnsupported := by
   funext x; rw [Fast.Ext.isUnsupported, Fast.cls_eq_ref, Ref.cls_eq_spec]; rfl
 @[csimp] theorem sign_eq_fast : @sign = @Fast.Ext.sign := by
@@ -151,30 +159,62 @@ namespace Ext
 @[csimp] theorem ofUInt128_eq_fast : @ofUInt128 = @Fast.Ext.ofUInt128 := by
   funext n; simp only [ofUInt128, Fast.Ext.ofUInt128, ofUInt128With_eq_fast]
 
+/-- A signed store of a zero-extended word is the word's low bits. -/
+private theorem Int16_ofW (u : UInt64) : Int16.ofBitVec (BitVec.ofNat 16 u.toNat) = u.toUInt16.toInt16 := by
+  apply Int16.toBitVec_inj.1; simp only [Int16.toBitVec_ofBitVec]; apply BitVec.eq_of_toNat_eq; simp
+private theorem Int32_ofW (u : UInt64) : Int32.ofBitVec (BitVec.ofNat 32 u.toNat) = u.toUInt32.toInt32 := by
+  apply Int32.toBitVec_inj.1; simp only [Int32.toBitVec_ofBitVec]; apply BitVec.eq_of_toNat_eq; simp
+private theorem Int64_ofW (u : UInt64) : Int64.ofBitVec (BitVec.ofNat 64 u.toNat) = u.toInt64 := by
+  apply Int64.toBitVec_inj.1; simp
+
 @[csimp] theorem cvt16With_eq_fast : @cvt16With = @Fast.Ext.cvt16With := by
-  funext rm x; rw [Fast.Ext.cvt16With, Fast.fist_eq_ref, Ref.fist_eq_spec]; rfl
+  funext rm x
+  rw [cvt16With, Fast.Ext.cvt16With, ← Ref.fist_eq_spec, ← Fast.fist_eq_ref,
+    Fast.fist_eq_W rm 16 (by decide) (by decide), Int16_ofW]
 @[csimp] theorem cvt32With_eq_fast : @cvt32With = @Fast.Ext.cvt32With := by
-  funext rm x; rw [Fast.Ext.cvt32With, Fast.fist_eq_ref, Ref.fist_eq_spec]; rfl
+  funext rm x
+  rw [cvt32With, Fast.Ext.cvt32With, ← Ref.fist_eq_spec, ← Fast.fist_eq_ref,
+    Fast.fist_eq_W rm 32 (by decide) (by decide), Int32_ofW]
 @[csimp] theorem cvt64With_eq_fast : @cvt64With = @Fast.Ext.cvt64With := by
-  funext rm x; rw [Fast.Ext.cvt64With, Fast.fist_eq_ref, Ref.fist_eq_spec]; rfl
+  funext rm x
+  rw [cvt64With, Fast.Ext.cvt64With, ← Ref.fist_eq_spec, ← Fast.fist_eq_ref,
+    Fast.fist_eq_W rm 64 (by decide) (by decide), Int64_ofW]
 @[csimp] theorem cvt16_eq_fast : @cvt16 = @Fast.Ext.cvt16 := by
-  funext x; rw [Fast.Ext.cvt16, Fast.fist_eq_ref, Ref.fist_eq_spec]; rfl
+  funext x
+  rw [cvt16, cvt16With, Fast.Ext.cvt16, ← Ref.fist_eq_spec, ← Fast.fist_eq_ref,
+    Fast.fist_eq_W .nearestEven 16 (by decide) (by decide), Int16_ofW]
 @[csimp] theorem cvt32_eq_fast : @cvt32 = @Fast.Ext.cvt32 := by
-  funext x; rw [Fast.Ext.cvt32, Fast.fist_eq_ref, Ref.fist_eq_spec]; rfl
+  funext x
+  rw [cvt32, cvt32With, Fast.Ext.cvt32, ← Ref.fist_eq_spec, ← Fast.fist_eq_ref,
+    Fast.fist_eq_W .nearestEven 32 (by decide) (by decide), Int32_ofW]
 @[csimp] theorem cvt64_eq_fast : @cvt64 = @Fast.Ext.cvt64 := by
-  funext x; rw [Fast.Ext.cvt64, Fast.fist_eq_ref, Ref.fist_eq_spec]; rfl
+  funext x
+  rw [cvt64, cvt64With, Fast.Ext.cvt64, ← Ref.fist_eq_spec, ← Fast.fist_eq_ref,
+    Fast.fist_eq_W .nearestEven 64 (by decide) (by decide), Int64_ofW]
 @[csimp] theorem cvtt16With_eq_fast : @cvtt16With = @Fast.Ext.cvtt16With := by
-  funext x; rw [Fast.Ext.cvtt16With, Fast.fisttp_eq_ref, Ref.fisttp_eq_spec]; rfl
+  funext x
+  rw [cvtt16With, Fast.Ext.cvtt16With, ← Ref.fisttp_eq_spec, ← Fast.fisttp_eq_ref,
+    Fast.fisttp_eq_W 16 (by decide) (by decide), Int16_ofW]
 @[csimp] theorem cvtt32With_eq_fast : @cvtt32With = @Fast.Ext.cvtt32With := by
-  funext x; rw [Fast.Ext.cvtt32With, Fast.fisttp_eq_ref, Ref.fisttp_eq_spec]; rfl
+  funext x
+  rw [cvtt32With, Fast.Ext.cvtt32With, ← Ref.fisttp_eq_spec, ← Fast.fisttp_eq_ref,
+    Fast.fisttp_eq_W 32 (by decide) (by decide), Int32_ofW]
 @[csimp] theorem cvtt64With_eq_fast : @cvtt64With = @Fast.Ext.cvtt64With := by
-  funext x; rw [Fast.Ext.cvtt64With, Fast.fisttp_eq_ref, Ref.fisttp_eq_spec]; rfl
+  funext x
+  rw [cvtt64With, Fast.Ext.cvtt64With, ← Ref.fisttp_eq_spec, ← Fast.fisttp_eq_ref,
+    Fast.fisttp_eq_W 64 (by decide) (by decide), Int64_ofW]
 @[csimp] theorem cvtt16_eq_fast : @cvtt16 = @Fast.Ext.cvtt16 := by
-  funext x; rw [Fast.Ext.cvtt16, Fast.fisttp_eq_ref, Ref.fisttp_eq_spec]; rfl
+  funext x
+  rw [cvtt16, cvtt16With, Fast.Ext.cvtt16, ← Ref.fisttp_eq_spec, ← Fast.fisttp_eq_ref,
+    Fast.fisttp_eq_W 16 (by decide) (by decide), Int16_ofW]
 @[csimp] theorem cvtt32_eq_fast : @cvtt32 = @Fast.Ext.cvtt32 := by
-  funext x; rw [Fast.Ext.cvtt32, Fast.fisttp_eq_ref, Ref.fisttp_eq_spec]; rfl
+  funext x
+  rw [cvtt32, cvtt32With, Fast.Ext.cvtt32, ← Ref.fisttp_eq_spec, ← Fast.fisttp_eq_ref,
+    Fast.fisttp_eq_W 32 (by decide) (by decide), Int32_ofW]
 @[csimp] theorem cvtt64_eq_fast : @cvtt64 = @Fast.Ext.cvtt64 := by
-  funext x; rw [Fast.Ext.cvtt64, Fast.fisttp_eq_ref, Ref.fisttp_eq_spec]; rfl
+  funext x
+  rw [cvtt64, cvtt64With, Fast.Ext.cvtt64, ← Ref.fisttp_eq_spec, ← Fast.fisttp_eq_ref,
+    Fast.fisttp_eq_W 64 (by decide) (by decide), Int64_ofW]
 
 @[csimp] theorem toInt16?_eq_fast : @toInt16? = @Fast.toInt16? := by
   funext x; rw [Fast.toInt16?_eq_ref, Ref.toInt16?_eq_spec]; rfl

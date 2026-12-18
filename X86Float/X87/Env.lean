@@ -33,29 +33,23 @@ for the exceptions).
   stack-fault flag `SF` and the stack meaning of `C1` are out of scope
   (PLAN.md, *Out of scope*).  `ES` and `B` record a pending unmasked
   exception; with every exception masked they stay 0.
-* **Scope.** The operations here are those at precision control extended
-  with every exception masked (`inScope`), which includes the `FNINIT` and
-  Linux default `0x037F` (`defaultCW`).  The other settings are the
-  instructions of `X86Float/X87/Exec.lean`: with an exception unmasked, an
-  exception that occurs is deferred and the destination may or may not be
-  written, and with `PC` single or double some instructions round to 24 or
-  53 bits.  Outside the scope every environment-threaded operation here
-  returns `none`, which means *not specified by this form*, not that the
-  instruction has no effect.  The sign-bit operations `fchs` and
-  `fabs` and `fxam` raise no floating-point exception and do not round, so
-  they are defined under every control word.
-* **Operations.** `Env.run` runs a masked operation of `X86Float.X87` in
-  the control word's rounding mode, accumulates its flags into the sticky
-  flags and writes its `C1`.  The comparisons write `C3 C2 C0` (`fcom`,
-  `fucom`, `ftst`) or return the `ZF PF CF` update (`fcomi`, `fucomi`,
-  which leave `C3 C2 C0` alone), and clear `C1`.
+* **The masked threading** (`X87.Masked`, internal): `Masked.run` runs a
+  masked operation of `X86Float.X87` in the control word's rounding mode,
+  accumulates its flags into the sticky flags and writes its `C1`, and
+  returns `none` outside `Env.inScope` (precision control extended, every
+  exception masked).  The consumer truncation sequences and the
+  masked-projection theorems of `X86Float/X87/TheoryExec.lean` are stated
+  with it.  The public environment API is `X87.Ext.…Env`
+  (`X86Float/X87/APIEnv.lean`), the instructions of
+  `X86Float/X87/Exec.lean` under every control word.
 
-The theorems: under the default control word every operation is its
-masked specification in round to nearest (`run_of_default` and the
-per-operation `…Env_default`), and in scope every operation is its masked
-specification in the control word's rounding mode (`run_of_inScope`); the
-sticky flags never decrease along a sequence of operations
-(`Env.runSeq_flags_le`, with `…Env_sticky` for each operation).
+The theorems: under the default control word every masked operation is its
+specification in round to nearest (`Masked.run_of_default` and the
+per-operation `Masked.…Env_default`), and in scope every operation is its
+specification in the control word's rounding mode
+(`Masked.run_of_inScope`); the sticky flags never decrease along a
+sequence of operations (`Masked.runSeq_flags_le`, with `Masked.…Env_sticky`
+for each operation).
 -/
 
 namespace X86Float
@@ -201,6 +195,19 @@ def writeFxam (env : Env) (r : FxamClass × Bool) : Env :=
   { env with sw := { env.sw with c3 := r.1.codes.1, c2 := r.1.codes.2.1, c0 := r.1.codes.2.2,
                                  c1 := r.2 } }
 
+end Env
+
+/-! ## The masked operations (internal)
+
+`X87.Masked` holds the masked-only threading of the operations through the
+environment, the helper that the consumer truncation sequences and the
+masked-projection theorems of `X86Float/X87/TheoryExec.lean` are stated
+with.  It is not the public environment API: `Masked.run` returns `none`
+outside `Env.inScope`, while the public `X87.Ext.…Env` forms
+(`X86Float/X87/APIEnv.lean`) run under every control word. -/
+
+namespace Masked
+
 /-- Run a masked operation (given its rounding mode) in the environment:
 in scope, its result in the control word's rounding mode, with its status
 recorded; `none` otherwise. -/
@@ -221,7 +228,6 @@ def runSeq : List (Env → Option Env) → Env → Option Env
   | [], env => some env
   | s :: ss, env => (s env).bind (runSeq ss)
 
-end Env
 
 /-! ## The operations in an environment -/
 
@@ -229,40 +235,40 @@ section Ops
 variable (env : Env)
 
 /-- `fld m32fp`. -/
-def fld32Env (a : BitVec 32) : Option (F80 × Env) := env.run fun _ => fld32 a
+def fld32Env (a : BitVec 32) : Option (F80 × Env) := run env fun _ => fld32 a
 /-- `fld m64fp`. -/
-def fld64Env (a : BitVec 64) : Option (F80 × Env) := env.run fun _ => fld64 a
+def fld64Env (a : BitVec 64) : Option (F80 × Env) := run env fun _ => fld64 a
 /-- `fst`/`fstp m32fp`, rounding in `RC`. -/
-def fst32Env (x : F80) : Option (BitVec 32 × Env) := env.run fun rm => fst32 rm x
+def fst32Env (x : F80) : Option (BitVec 32 × Env) := run env fun rm => fst32 rm x
 /-- `fst`/`fstp m64fp`, rounding in `RC`. -/
-def fst64Env (x : F80) : Option (BitVec 64 × Env) := env.run fun rm => fst64 rm x
+def fst64Env (x : F80) : Option (BitVec 64 × Env) := run env fun rm => fst64 rm x
 /-- `fild` (`w` = 16, 32, 64). -/
-def fildEnv (w : Nat) (n : BitVec w) : Option (F80 × Env) := env.run fun _ => fild w n
+def fildEnv (w : Nat) (n : BitVec w) : Option (F80 × Env) := run env fun _ => fild w n
 /-- `fist`/`fistp` (`w` = 16, 32, 64), rounding in `RC`. -/
-def fistEnv (w : Nat) (x : F80) : Option (BitVec w × Env) := env.run fun rm => fist rm w x
+def fistEnv (w : Nat) (x : F80) : Option (BitVec w × Env) := run env fun rm => fist rm w x
 /-- `fisttp` (`w` = 16, 32, 64): truncation whatever `RC`. -/
-def fisttpEnv (w : Nat) (x : F80) : Option (BitVec w × Env) := env.run fun _ => fisttp w x
+def fisttpEnv (w : Nat) (x : F80) : Option (BitVec w × Env) := run env fun _ => fisttp w x
 
 /-- An arithmetic instruction on its destination and source operands,
 rounding in `RC`. -/
 def arithEnv (op : ArithOp) (dst src : Operand) : Option (F80 × Env) :=
-  env.run fun rm => arith op rm dst src
+  run env fun rm => arith op rm dst src
 /-- A register form (`arithReg`). -/
 def arithRegEnv (op : ArithOp) (dst src : F80) : Option (F80 × Env) :=
-  env.run fun rm => arithReg op rm dst src
+  run env fun rm => arithReg op rm dst src
 /-- `op m32fp`. -/
 def arithM32Env (op : ArithOp) (st0 : F80) (m : BitVec 32) : Option (F80 × Env) :=
-  env.run fun rm => arithM32 op rm st0 m
+  run env fun rm => arithM32 op rm st0 m
 /-- `op m64fp`. -/
 def arithM64Env (op : ArithOp) (st0 : F80) (m : BitVec 64) : Option (F80 × Env) :=
-  env.run fun rm => arithM64 op rm st0 m
+  run env fun rm => arithM64 op rm st0 m
 /-- `fiop m16int`, `m32int`. -/
 def arithIntEnv (op : ArithOp) (w : Nat) (st0 : F80) (n : BitVec w) : Option (F80 × Env) :=
-  env.run fun rm => arithInt op rm w st0 n
+  run env fun rm => arithInt op rm w st0 n
 /-- `fsqrt`, rounding in `RC`. -/
-def fsqrtEnv (x : F80) : Option (F80 × Env) := env.run fun rm => fsqrt rm x
+def fsqrtEnv (x : F80) : Option (F80 × Env) := run env fun rm => fsqrt rm x
 /-- The library's `fma` (no instruction), rounding in `RC`. -/
-def fmaEnv (x y z : F80) : Option (F80 × Env) := env.run fun rm => fma rm x y z
+def fmaEnv (x y z : F80) : Option (F80 × Env) := run env fun rm => fma rm x y z
 
 /-- `fchs`, under every control word: no flags, `C1` cleared. -/
 def fchsEnv (x : F80) : F80 × Env := let r := fchs x; (r.1, env.record r.2)
@@ -273,25 +279,28 @@ def fabsEnv (x : F80) : F80 × Env := let r := fabs x; (r.1, env.record r.2)
 def fxamEnv (x : F80) : Env := env.writeFxam (fxam x)
 
 /-- `fcom`/`fcomp`/`fcompp ST(i)`: writes `C3 C2 C0`. -/
-def fcomEnv (st0 sti : F80) : Option Env := (env.runCmp true (fcom st0 sti)).map Prod.snd
+def fcomEnv (st0 sti : F80) : Option Env := (runCmp env true (fcom st0 sti)).map Prod.snd
 /-- `fcom`/`fcomp m32fp`. -/
 def fcomM32Env (st0 : F80) (m : BitVec 32) : Option Env :=
-  (env.runCmp true (fcomM32 st0 m)).map Prod.snd
+  (runCmp env true (fcomM32 st0 m)).map Prod.snd
 /-- `fcom`/`fcomp m64fp`. -/
 def fcomM64Env (st0 : F80) (m : BitVec 64) : Option Env :=
-  (env.runCmp true (fcomM64 st0 m)).map Prod.snd
+  (runCmp env true (fcomM64 st0 m)).map Prod.snd
 /-- `fucom`/`fucomp`/`fucompp ST(i)`. -/
-def fucomEnv (st0 sti : F80) : Option Env := (env.runCmp true (fucom st0 sti)).map Prod.snd
+def fucomEnv (st0 sti : F80) : Option Env := (runCmp env true (fucom st0 sti)).map Prod.snd
 /-- `ftst`. -/
-def ftstEnv (st0 : F80) : Option Env := (env.runCmp true (ftst st0)).map Prod.snd
+def ftstEnv (st0 : F80) : Option Env := (runCmp env true (ftst st0)).map Prod.snd
 /-- `fcomi`/`fcomip`: the `ZF PF CF` update; `C3 C2 C0` unchanged. -/
 def fcomiEnv (st0 sti : F80) : Option (Option (Bool × Bool × Bool) × Env) :=
-  env.runCmp false (fcomi st0 sti)
+  runCmp env false (fcomi st0 sti)
 /-- `fucomi`/`fucomip`: the `ZF PF CF` update; `C3 C2 C0` unchanged. -/
 def fucomiEnv (st0 sti : F80) : Option (Option (Bool × Bool × Bool) × Env) :=
-  env.runCmp false (fucomi st0 sti)
+  runCmp env false (fucomi st0 sti)
 
 end Ops
+
+end Masked
+
 
 /-! ## The default control word -/
 
@@ -329,35 +338,6 @@ namespace Env
 
 theorem mode_default : Env.default.mode = .nearestEven := rcMode_default
 
-/-! ## Projection to the default control word -/
-
-/-- In scope, an operation is its masked specification in the control
-word's rounding mode. -/
-theorem run_of_inScope {α : Type} {env : Env} (h : env.inScope = true) (op : RoundingMode → α × Status) :
-    env.run op = ok (op env.mode) env := by
-  unfold run; rw [ite_eq_left h]; rfl
-
-theorem run_of_not_inScope {α : Type} {env : Env} (h : env.inScope = false)
-    (op : RoundingMode → α × Status) : env.run op = none := by
-  unfold run; rw [ite_eq_right (by simp [h])]
-
-/-- **Projection to the default.**  Under the control word `0x037F` an
-operation is its masked specification in round to nearest. -/
-theorem run_of_default {α : Type} {env : Env} (h : env.cw = defaultCW) (op : RoundingMode → α × Status) :
-    env.run op = ok (op .nearestEven) env := by
-  have hs : env.inScope = true := by unfold inScope; rw [h]; exact inScope_default
-  have hm : env.mode = .nearestEven := by unfold mode; rw [h]; exact rcMode_default
-  rw [run_of_inScope hs, hm]
-
-theorem runCmp_of_default {env : Env} (h : env.cw = defaultCW) (cc : Bool) (o : CmpOutcome) :
-    env.runCmp cc o = some (o.codes, env.recordCmp cc o) := by
-  have hs : env.inScope = true := by unfold inScope; rw [h]; exact inScope_default
-  unfold runCmp; rw [ite_eq_left hs]
-
-theorem runCmp_of_not_inScope {env : Env} (h : env.inScope = false) (cc : Bool) (o : CmpOutcome) :
-    env.runCmp cc o = none := by
-  unfold runCmp; rw [ite_eq_right (by simp [h])]
-
 /-! ## Sticky flags -/
 
 theorem record_flags (env : Env) (st : Status) :
@@ -393,22 +373,85 @@ theorem recordCmp_c1_keep (env : Env) (cc : Bool) (o : CmpOutcome) (h : o.writes
   unfold recordCmp
   simp only [h, Bool.false_eq_true, ↓reduceIte]; split <;> rfl
 
+theorem unmaskedAny_of_allMasked {cw : BitVec 16} (h : allMasked (masksOf cw) = true) (fl : Flags) :
+    unmaskedAny cw fl = false := by
+  unfold allMasked at h
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+  simp [unmaskedAny, h1, h2, h3, h4, h5, h6]
+
+/-- **`fldcw` under an all-masked word** only loads it: nothing can be
+pending, and `ES` and `B` are unchanged (the masked `fldcw`). -/
+theorem fldcw_of_allMasked {cw : BitVec 16} (h : allMasked (masksOf cw) = true) (env : Env) :
+    env.fldcw cw = { env with cw := cw } := by
+  unfold fldcw
+  simp only [unmaskedAny_of_allMasked h, Bool.or_false]
+
+theorem fldcw_of_inScope {cw : BitVec 16} (h : X87.inScope cw = true) (env : Env) :
+    env.fldcw cw = { env with cw := cw } := by
+  unfold X87.inScope at h; simp only [Bool.and_eq_true] at h
+  exact fldcw_of_allMasked h.2 env
+
+@[simp] theorem fldcw_cw (env : Env) (cw : BitVec 16) : (env.fldcw cw).cw = cw := rfl
+
+@[simp] theorem fldcw_flags (env : Env) (cw : BitVec 16) : (env.fldcw cw).sw.flags = env.sw.flags := rfl
+
+/-- **`ES` and `B` after `fldcw`**: set exactly when they were set or a
+sticky flag is set that the new word unmasks. -/
+theorem fldcw_es (env : Env) (cw : BitVec 16) :
+    (env.fldcw cw).sw.es = (env.sw.es || unmaskedAny cw env.sw.flags) ∧
+      (env.fldcw cw).sw.b = (env.sw.b || unmaskedAny cw env.sw.flags) := ⟨rfl, rfl⟩
+
+
+end Env
+
+namespace Masked
+
+/-! ## Projection to the default control word -/
+
+/-- In scope, an operation is its masked specification in the control
+word's rounding mode. -/
+theorem run_of_inScope {α : Type} {env : Env} (h : env.inScope = true) (op : RoundingMode → α × Status) :
+    run env op = Env.ok (op env.mode) env := by
+  unfold run; rw [ite_eq_left h]; rfl
+
+theorem run_of_not_inScope {α : Type} {env : Env} (h : env.inScope = false)
+    (op : RoundingMode → α × Status) : run env op = none := by
+  unfold run; rw [ite_eq_right (by simp [h])]
+
+/-- **Projection to the default.**  Under the control word `0x037F` an
+operation is its masked specification in round to nearest. -/
+theorem run_of_default {α : Type} {env : Env} (h : env.cw = defaultCW) (op : RoundingMode → α × Status) :
+    run env op = Env.ok (op .nearestEven) env := by
+  have hs : env.inScope = true := by unfold Env.inScope; rw [h]; exact inScope_default
+  have hm : env.mode = .nearestEven := by unfold Env.mode; rw [h]; exact rcMode_default
+  rw [run_of_inScope hs, hm]
+
+theorem runCmp_of_default {env : Env} (h : env.cw = defaultCW) (cc : Bool) (o : CmpOutcome) :
+    runCmp env cc o = some (o.codes, env.recordCmp cc o) := by
+  have hs : env.inScope = true := by unfold Env.inScope; rw [h]; exact inScope_default
+  unfold runCmp; rw [ite_eq_left hs]
+
+theorem runCmp_of_not_inScope {env : Env} (h : env.inScope = false) (cc : Bool) (o : CmpOutcome) :
+    runCmp env cc o = none := by
+  unfold runCmp; rw [ite_eq_right (by simp [h])]
+
 /-- An environment step whose sticky flags never decrease. -/
 def Sticky {α : Type} (g : Env → Option (α × Env)) : Prop :=
   ∀ env r env', g env = some (r, env') → env.sw.flags ≤ env'.sw.flags
 
-theorem run_sticky {α : Type} (op : RoundingMode → α × Status) : Sticky (fun env => env.run op) := by
+theorem run_sticky {α : Type} (op : RoundingMode → α × Status) : Sticky (fun env => run env op) := by
   intro env r env' h
   simp only [run] at h
   split at h
-  · cases h; exact record_flags_le _ _
+  · cases h; exact Env.record_flags_le _ _
   · cases h
 
-theorem runCmp_sticky (cc : Bool) (o : CmpOutcome) : Sticky (fun env => env.runCmp cc o) := by
+theorem runCmp_sticky (cc : Bool) (o : CmpOutcome) : Sticky (fun env => runCmp env cc o) := by
   intro env r env' h
   simp only [runCmp] at h
   split at h
-  · cases h; rw [recordCmp_flags]; exact Flags.le_or_left _ _
+  · cases h; rw [Env.recordCmp_flags]; exact Flags.le_or_left _ _
   · cases h
 
 /-- The `Env → Option Env` step of an operation. -/
@@ -439,44 +482,13 @@ theorem runSeq_flags_le {ss : List (Env → Option Env)}
       exact Flags.le_trans (hs s (List.mem_cons_self) env e1 hse)
         (ih (fun s' hs' => hs s' (List.mem_cons_of_mem _ hs')) h)
 
-theorem unmaskedAny_of_allMasked {cw : BitVec 16} (h : allMasked (masksOf cw) = true) (fl : Flags) :
-    unmaskedAny cw fl = false := by
-  unfold allMasked at h
-  simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
-  simp [unmaskedAny, h1, h2, h3, h4, h5, h6]
-
-/-- **`fldcw` under an all-masked word** only loads it: nothing can be
-pending, and `ES` and `B` are unchanged (the masked `fldcw`). -/
-theorem fldcw_of_allMasked {cw : BitVec 16} (h : allMasked (masksOf cw) = true) (env : Env) :
-    env.fldcw cw = { env with cw := cw } := by
-  unfold fldcw
-  simp only [unmaskedAny_of_allMasked h, Bool.or_false]
-
-theorem fldcw_of_inScope {cw : BitVec 16} (h : X87.inScope cw = true) (env : Env) :
-    env.fldcw cw = { env with cw := cw } := by
-  unfold X87.inScope at h; simp only [Bool.and_eq_true] at h
-  exact fldcw_of_allMasked h.2 env
-
-@[simp] theorem fldcw_cw (env : Env) (cw : BitVec 16) : (env.fldcw cw).cw = cw := rfl
-
-@[simp] theorem fldcw_flags (env : Env) (cw : BitVec 16) : (env.fldcw cw).sw.flags = env.sw.flags := rfl
-
-/-- **`ES` and `B` after `fldcw`**: set exactly when they were set or a
-sticky flag is set that the new word unmasks. -/
-theorem fldcw_es (env : Env) (cw : BitVec 16) :
-    (env.fldcw cw).sw.es = (env.sw.es || unmaskedAny cw env.sw.flags) ∧
-      (env.fldcw cw).sw.b = (env.sw.b || unmaskedAny cw env.sw.flags) := ⟨rfl, rfl⟩
-
 /-- The control word is changed only by `fldcw`. -/
 theorem run_cw {α : Type} {op : RoundingMode → α × Status} {env : Env} {r : α} {env' : Env}
-    (h : env.run op = some (r, env')) : env'.cw = env.cw := by
+    (h : run env op = some (r, env')) : env'.cw = env.cw := by
   unfold run at h
   split at h
   · cases h; rfl
   · cases h
-
-end Env
 
 /-! ## Each operation -/
 
@@ -484,113 +496,113 @@ section
 variable {env : Env}
 
 theorem fld32Env_default (h : env.cw = defaultCW) (a : BitVec 32) :
-    fld32Env env a = Env.ok (fld32 a) env := by unfold fld32Env; exact Env.run_of_default h _
+    fld32Env env a = Env.ok (fld32 a) env := by unfold fld32Env; exact run_of_default h _
 theorem fld64Env_default (h : env.cw = defaultCW) (a : BitVec 64) :
-    fld64Env env a = Env.ok (fld64 a) env := by unfold fld64Env; exact Env.run_of_default h _
+    fld64Env env a = Env.ok (fld64 a) env := by unfold fld64Env; exact run_of_default h _
 theorem fst32Env_default (h : env.cw = defaultCW) (x : F80) :
     fst32Env env x = Env.ok (fst32 .nearestEven x) env :=
-  by unfold fst32Env; exact Env.run_of_default h _
+  by unfold fst32Env; exact run_of_default h _
 theorem fst64Env_default (h : env.cw = defaultCW) (x : F80) :
     fst64Env env x = Env.ok (fst64 .nearestEven x) env :=
-  by unfold fst64Env; exact Env.run_of_default h _
+  by unfold fst64Env; exact run_of_default h _
 theorem fildEnv_default (h : env.cw = defaultCW) (w : Nat) (n : BitVec w) :
-    fildEnv env w n = Env.ok (fild w n) env := by unfold fildEnv; exact Env.run_of_default h _
+    fildEnv env w n = Env.ok (fild w n) env := by unfold fildEnv; exact run_of_default h _
 theorem fistEnv_default (h : env.cw = defaultCW) (w : Nat) (x : F80) :
     fistEnv env w x = Env.ok (fist .nearestEven w x) env :=
-  by unfold fistEnv; exact Env.run_of_default h _
+  by unfold fistEnv; exact run_of_default h _
 theorem fisttpEnv_default (h : env.cw = defaultCW) (w : Nat) (x : F80) :
-    fisttpEnv env w x = Env.ok (fisttp w x) env := by unfold fisttpEnv; exact Env.run_of_default h _
+    fisttpEnv env w x = Env.ok (fisttp w x) env := by unfold fisttpEnv; exact run_of_default h _
 theorem arithEnv_default (h : env.cw = defaultCW) (op : ArithOp) (dst src : Operand) :
     arithEnv env op dst src =
       Env.ok (arith op .nearestEven dst src) env :=
-  by unfold arithEnv; exact Env.run_of_default h _
+  by unfold arithEnv; exact run_of_default h _
 theorem arithRegEnv_default (h : env.cw = defaultCW) (op : ArithOp) (dst src : F80) :
     arithRegEnv env op dst src =
       Env.ok (arithReg op .nearestEven dst src) env :=
-  by unfold arithRegEnv; exact Env.run_of_default h _
+  by unfold arithRegEnv; exact run_of_default h _
 theorem arithM32Env_default (h : env.cw = defaultCW) (op : ArithOp) (st0 : F80) (m : BitVec 32) :
     arithM32Env env op st0 m =
       Env.ok (arithM32 op .nearestEven st0 m) env :=
-  by unfold arithM32Env; exact Env.run_of_default h _
+  by unfold arithM32Env; exact run_of_default h _
 theorem arithM64Env_default (h : env.cw = defaultCW) (op : ArithOp) (st0 : F80) (m : BitVec 64) :
     arithM64Env env op st0 m =
       Env.ok (arithM64 op .nearestEven st0 m) env :=
-  by unfold arithM64Env; exact Env.run_of_default h _
+  by unfold arithM64Env; exact run_of_default h _
 theorem arithIntEnv_default (h : env.cw = defaultCW) (op : ArithOp) (w : Nat) (st0 : F80)
     (n : BitVec w) :
     arithIntEnv env op w st0 n =
       Env.ok (arithInt op .nearestEven w st0 n) env :=
-  by unfold arithIntEnv; exact Env.run_of_default h _
+  by unfold arithIntEnv; exact run_of_default h _
 theorem fsqrtEnv_default (h : env.cw = defaultCW) (x : F80) :
     fsqrtEnv env x = Env.ok (fsqrt .nearestEven x) env :=
-  by unfold fsqrtEnv; exact Env.run_of_default h _
+  by unfold fsqrtEnv; exact run_of_default h _
 theorem fmaEnv_default (h : env.cw = defaultCW) (x y z : F80) :
     fmaEnv env x y z = Env.ok (fma .nearestEven x y z) env :=
-  by unfold fmaEnv; exact Env.run_of_default h _
+  by unfold fmaEnv; exact run_of_default h _
 theorem fcomEnv_default (h : env.cw = defaultCW) (st0 sti : F80) :
     fcomEnv env st0 sti = some (env.recordCmp true (fcom st0 sti)) := by
-  unfold fcomEnv; rw [Env.runCmp_of_default h]; rfl
+  unfold fcomEnv; rw [runCmp_of_default h]; rfl
 theorem fucomEnv_default (h : env.cw = defaultCW) (st0 sti : F80) :
     fucomEnv env st0 sti = some (env.recordCmp true (fucom st0 sti)) := by
-  unfold fucomEnv; rw [Env.runCmp_of_default h]; rfl
+  unfold fucomEnv; rw [runCmp_of_default h]; rfl
 theorem ftstEnv_default (h : env.cw = defaultCW) (st0 : F80) :
     ftstEnv env st0 = some (env.recordCmp true (ftst st0)) := by
-  unfold ftstEnv; rw [Env.runCmp_of_default h]; rfl
+  unfold ftstEnv; rw [runCmp_of_default h]; rfl
 theorem fcomM32Env_default (h : env.cw = defaultCW) (st0 : F80) (m : BitVec 32) :
     fcomM32Env env st0 m = some (env.recordCmp true (fcomM32 st0 m)) := by
-  unfold fcomM32Env; rw [Env.runCmp_of_default h]; rfl
+  unfold fcomM32Env; rw [runCmp_of_default h]; rfl
 theorem fcomM64Env_default (h : env.cw = defaultCW) (st0 : F80) (m : BitVec 64) :
     fcomM64Env env st0 m = some (env.recordCmp true (fcomM64 st0 m)) := by
-  unfold fcomM64Env; rw [Env.runCmp_of_default h]; rfl
+  unfold fcomM64Env; rw [runCmp_of_default h]; rfl
 theorem fcomiEnv_default (h : env.cw = defaultCW) (st0 sti : F80) :
     fcomiEnv env st0 sti = some ((fcomi st0 sti).codes, env.recordCmp false (fcomi st0 sti)) :=
-  by unfold fcomiEnv; exact Env.runCmp_of_default h _ _
+  by unfold fcomiEnv; exact runCmp_of_default h _ _
 theorem fucomiEnv_default (h : env.cw = defaultCW) (st0 sti : F80) :
     fucomiEnv env st0 sti = some ((fucomi st0 sti).codes, env.recordCmp false (fucomi st0 sti)) :=
-  by unfold fucomiEnv; exact Env.runCmp_of_default h _ _
+  by unfold fucomiEnv; exact runCmp_of_default h _ _
 
 end
 
 /-! ### Every operation keeps the sticky flags -/
 
-theorem fld32Env_sticky (a : BitVec 32) : Env.Sticky (fld32Env · a) := by unfold fld32Env; exact Env.run_sticky _
-theorem fld64Env_sticky (a : BitVec 64) : Env.Sticky (fld64Env · a) := by unfold fld64Env; exact Env.run_sticky _
-theorem fst32Env_sticky (x : F80) : Env.Sticky (fst32Env · x) := by unfold fst32Env; exact Env.run_sticky _
-theorem fst64Env_sticky (x : F80) : Env.Sticky (fst64Env · x) := by unfold fst64Env; exact Env.run_sticky _
-theorem fildEnv_sticky (w : Nat) (n : BitVec w) : Env.Sticky (fildEnv · w n) := by unfold fildEnv; exact Env.run_sticky _
-theorem fistEnv_sticky (w : Nat) (x : F80) : Env.Sticky (fistEnv · w x) := by unfold fistEnv; exact Env.run_sticky _
-theorem fisttpEnv_sticky (w : Nat) (x : F80) : Env.Sticky (fisttpEnv · w x) := by unfold fisttpEnv; exact Env.run_sticky _
-theorem arithEnv_sticky (op : ArithOp) (dst src : Operand) : Env.Sticky (arithEnv · op dst src) :=
-  by unfold arithEnv; exact Env.run_sticky _
-theorem arithRegEnv_sticky (op : ArithOp) (dst src : F80) : Env.Sticky (arithRegEnv · op dst src) :=
-  by unfold arithRegEnv; exact Env.run_sticky _
+theorem fld32Env_sticky (a : BitVec 32) : Sticky (fld32Env · a) := by unfold fld32Env; exact run_sticky _
+theorem fld64Env_sticky (a : BitVec 64) : Sticky (fld64Env · a) := by unfold fld64Env; exact run_sticky _
+theorem fst32Env_sticky (x : F80) : Sticky (fst32Env · x) := by unfold fst32Env; exact run_sticky _
+theorem fst64Env_sticky (x : F80) : Sticky (fst64Env · x) := by unfold fst64Env; exact run_sticky _
+theorem fildEnv_sticky (w : Nat) (n : BitVec w) : Sticky (fildEnv · w n) := by unfold fildEnv; exact run_sticky _
+theorem fistEnv_sticky (w : Nat) (x : F80) : Sticky (fistEnv · w x) := by unfold fistEnv; exact run_sticky _
+theorem fisttpEnv_sticky (w : Nat) (x : F80) : Sticky (fisttpEnv · w x) := by unfold fisttpEnv; exact run_sticky _
+theorem arithEnv_sticky (op : ArithOp) (dst src : Operand) : Sticky (arithEnv · op dst src) :=
+  by unfold arithEnv; exact run_sticky _
+theorem arithRegEnv_sticky (op : ArithOp) (dst src : F80) : Sticky (arithRegEnv · op dst src) :=
+  by unfold arithRegEnv; exact run_sticky _
 theorem arithM32Env_sticky (op : ArithOp) (st0 : F80) (m : BitVec 32) :
-    Env.Sticky (arithM32Env · op st0 m) := by unfold arithM32Env; exact Env.run_sticky _
+    Sticky (arithM32Env · op st0 m) := by unfold arithM32Env; exact run_sticky _
 theorem arithM64Env_sticky (op : ArithOp) (st0 : F80) (m : BitVec 64) :
-    Env.Sticky (arithM64Env · op st0 m) := by unfold arithM64Env; exact Env.run_sticky _
+    Sticky (arithM64Env · op st0 m) := by unfold arithM64Env; exact run_sticky _
 theorem arithIntEnv_sticky (op : ArithOp) (w : Nat) (st0 : F80) (n : BitVec w) :
-    Env.Sticky (arithIntEnv · op w st0 n) := by unfold arithIntEnv; exact Env.run_sticky _
-theorem fsqrtEnv_sticky (x : F80) : Env.Sticky (fsqrtEnv · x) := by unfold fsqrtEnv; exact Env.run_sticky _
-theorem fmaEnv_sticky (x y z : F80) : Env.Sticky (fmaEnv · x y z) := by unfold fmaEnv; exact Env.run_sticky _
-theorem fcomiEnv_sticky (st0 sti : F80) : Env.Sticky (fcomiEnv · st0 sti) := by unfold fcomiEnv; exact Env.runCmp_sticky _ _
-theorem fucomiEnv_sticky (st0 sti : F80) : Env.Sticky (fucomiEnv · st0 sti) := by unfold fucomiEnv; exact Env.runCmp_sticky _ _
+    Sticky (arithIntEnv · op w st0 n) := by unfold arithIntEnv; exact run_sticky _
+theorem fsqrtEnv_sticky (x : F80) : Sticky (fsqrtEnv · x) := by unfold fsqrtEnv; exact run_sticky _
+theorem fmaEnv_sticky (x y z : F80) : Sticky (fmaEnv · x y z) := by unfold fmaEnv; exact run_sticky _
+theorem fcomiEnv_sticky (st0 sti : F80) : Sticky (fcomiEnv · st0 sti) := by unfold fcomiEnv; exact runCmp_sticky _ _
+theorem fucomiEnv_sticky (st0 sti : F80) : Sticky (fucomiEnv · st0 sti) := by unfold fucomiEnv; exact runCmp_sticky _ _
 
-private theorem map_snd_flags_le {g : Env → Option (Option (Bool × Bool × Bool) × Env)} (hg : Env.Sticky g)
+private theorem map_snd_flags_le {g : Env → Option (Option (Bool × Bool × Bool) × Env)} (hg : Sticky g)
     {env env' : Env} (h : (g env).map Prod.snd = some env') : env.sw.flags ≤ env'.sw.flags :=
-  Env.step_flags_le hg h
+  step_flags_le hg h
 
 theorem fcomEnv_flags_le {env env' : Env} {st0 sti : F80} (h : fcomEnv env st0 sti = some env') :
-    env.sw.flags ≤ env'.sw.flags := map_snd_flags_le (Env.runCmp_sticky _ _) h
+    env.sw.flags ≤ env'.sw.flags := map_snd_flags_le (runCmp_sticky _ _) h
 theorem fucomEnv_flags_le {env env' : Env} {st0 sti : F80} (h : fucomEnv env st0 sti = some env') :
-    env.sw.flags ≤ env'.sw.flags := map_snd_flags_le (Env.runCmp_sticky _ _) h
+    env.sw.flags ≤ env'.sw.flags := map_snd_flags_le (runCmp_sticky _ _) h
 theorem ftstEnv_flags_le {env env' : Env} {st0 : F80} (h : ftstEnv env st0 = some env') :
-    env.sw.flags ≤ env'.sw.flags := map_snd_flags_le (Env.runCmp_sticky _ _) h
+    env.sw.flags ≤ env'.sw.flags := map_snd_flags_le (runCmp_sticky _ _) h
 theorem fcomM32Env_flags_le {env env' : Env} {st0 : F80} {m : BitVec 32}
     (h : fcomM32Env env st0 m = some env') : env.sw.flags ≤ env'.sw.flags :=
-  map_snd_flags_le (Env.runCmp_sticky _ _) h
+  map_snd_flags_le (runCmp_sticky _ _) h
 theorem fcomM64Env_flags_le {env env' : Env} {st0 : F80} {m : BitVec 64}
     (h : fcomM64Env env st0 m = some env') : env.sw.flags ≤ env'.sw.flags :=
-  map_snd_flags_le (Env.runCmp_sticky _ _) h
+  map_snd_flags_le (runCmp_sticky _ _) h
 
 theorem fchsEnv_flags (env : Env) (x : F80) : (fchsEnv env x).2.sw.flags = env.sw.flags := by
   show env.sw.flags ||| {} = env.sw.flags; exact Flags.or_empty _
@@ -612,7 +624,9 @@ theorem fxamEnv_c1 (env : Env) (x : F80) : (fxamEnv env x).sw.c1 = x.sign := by
 
 /-- Outside the scope every rounding operation is `none` here. -/
 theorem fsqrtEnv_not_inScope {env : Env} (h : env.inScope = false) (x : F80) : fsqrtEnv env x = none :=
-  Env.run_of_not_inScope h _
+  run_of_not_inScope h _
+
+end Masked
 
 end X87
 end X86Float

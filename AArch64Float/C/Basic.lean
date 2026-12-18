@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import AArch64Float.API
+public import AArch64Float.API.Basic
 public import AArch64Float.Csimp
 public import AArch64Float.Native
 public import IEEEFloat.C.Basic

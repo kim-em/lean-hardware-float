@@ -12,7 +12,7 @@ public import X86Float.Fast.Conv
 public import X86Float.Fast.Cmp
 public import X86Float.Fast.Cvtt
 public import X86Float.Fast.Fma
-public import X86Float.API
+public import X86Float.API.Basic
 
 open IEEEFloat
 

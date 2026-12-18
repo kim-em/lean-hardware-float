@@ -19,9 +19,12 @@ x87 rounding control (`near_even min max minMag`):
   (exact; the rounding mode is ignored);
 * `extF80_to_f32`, `extF80_to_f64`: `Ext.toF32With rm`, `Ext.toF64With rm`;
 * `i32_to_extF80`, `i64_to_extF80`, `ui32_to_extF80`, `ui64_to_extF80`:
-  `Ext.ofIntWith rm`, which must agree with `Ext.ofInt32`/`ofInt64`
-  (signed), `Ext.ofInt64` of the zero-extended operand (`ui32`) and
-  `Ext.ofUInt64` (`ui32`, `ui64`);
+  `Ext.ofIntWith rm`, which must agree, value and flags, with the
+  specification's `X87.fild 32`/`fild 64` (signed, and `fild 64` of the
+  zero-extended operand for `ui32`) and with `Ext.ofInt32Env`/`ofInt64Env`
+  under the default environment (signed), and in value with
+  `Ext.ofInt32`/`ofInt64` (signed), `Ext.ofInt64` of the zero-extended
+  operand (`ui32`) and `Ext.ofUInt64` (`ui32`, `ui64`);
 * `extF80_to_i32`, `extF80_to_i64` (with `-exact`): `Ext.cvt32With rm`,
   `Ext.cvt64With rm`, which must agree with the specification form
   `X87.toIntRound? rm` on the signed range, and in `minMag` with
@@ -198,8 +201,8 @@ def outStep (s : Option (X87.Step Ext)) : Ours :=
 
 /-- The x87 arithmetic under precision control:
 `extF80_add sub mul div sqrt` at testfloat_gen's rounding precision 32 and
-64 (`-precision32`, `-precision64`) against `Ext.arithExec` and
-`Ext.sqrtExec` under a control word with precision control single and
+64 (`-precision32`, `-precision64`) against `Ext.arithEnv` and
+`Ext.sqrtEnv` under a control word with precision control single and
 double and every exception masked, in the four x87 modes (selected as
 `extF80_add/rp32` etc.).  `sub` and `div` must agree with the reversed
 forms, as at precision 80. -/
@@ -208,7 +211,7 @@ def funcsX87PC : List Func :=
   let env? (pc : Nat) (rm : RoundingMode) : Option X87.Env := (cwPC pc rm).map fun cw => { cw }
   [(32, 0), (64, 2)].flatMap fun (rp, pc) =>
     let out (op : X87.ArithOp) (rm : RoundingMode) (a b : Ext) :=
-      outStep ((env? pc rm).bind fun env => Ext.arithExec env op a b)
+      outStep ((env? pc rm).bind fun env => Ext.arithEnv env op a b)
     let ar (n : String) (op : X87.ArithOp) (rev : Option X87.ArithOp) :=
       { x87Func s!"extF80_{n}" [xa, xa] xa (fun rm v =>
           let a := ext80 v[0]!
@@ -217,7 +220,7 @@ def funcsX87PC : List Func :=
         rp := some rp }
     [ ar "add" .add none, ar "sub" .sub (some .subr), ar "mul" .mul none, ar "div" .div (some .divr),
       { x87Func "extF80_sqrt" [xa] xa (fun rm v =>
-          outStep ((env? pc rm).bind fun env => Ext.sqrtExec env (ext80 v[0]!))) with
+          outStep ((env? pc rm).bind fun env => Ext.sqrtEnv env (ext80 v[0]!))) with
         rp := some rp } ]
 
 /-- The x87 conversions of the TestFloat run. -/
@@ -234,16 +237,21 @@ def funcsX87 : List Func :=
     x87Func "i32_to_extF80" [.int true 32] xa fun rm v =>
       let n := signedOf 32 v[0]!
       agree (outX natOf (Ext.ofIntWith rm n))
-        [exact (Ext.ofInt32 (Int32.ofBitVec (BitVec.ofNat 32 v[0]!))),
+        [outX BitVec.toNat (X87.fild 32 (BitVec.ofNat 32 v[0]!)),
+          outStep (Ext.ofInt32Env X87.Env.default (Int32.ofBitVec (BitVec.ofNat 32 v[0]!))),
+          exact (Ext.ofInt32 (Int32.ofBitVec (BitVec.ofNat 32 v[0]!))),
           exact (Ext.ofInt64 (Int64.ofInt n))],
     x87Func "i64_to_extF80" [.int true 64] xa fun rm v =>
       let n := signedOf 64 v[0]!
       agree (outX natOf (Ext.ofIntWith rm n))
-        [exact (Ext.ofInt64 (Int64.ofBitVec (BitVec.ofNat 64 v[0]!))),
+        [outX BitVec.toNat (X87.fild 64 (BitVec.ofNat 64 v[0]!)),
+          outStep (Ext.ofInt64Env X87.Env.default (Int64.ofBitVec (BitVec.ofNat 64 v[0]!))),
+          exact (Ext.ofInt64 (Int64.ofBitVec (BitVec.ofNat 64 v[0]!))),
           exact (Ext.ofInt64 (Int64.ofInt n))],
     x87Func "ui32_to_extF80" [.int false 32] xa fun rm v =>
       agree (outX natOf (Ext.ofIntWith rm v[0]!))
-        [exact (Ext.ofInt64 (Int64.ofBitVec (BitVec.ofNat 64 v[0]!))),
+        [outX BitVec.toNat (X87.fild 64 (BitVec.ofNat 64 v[0]!)),
+          exact (Ext.ofInt64 (Int64.ofBitVec (BitVec.ofNat 64 v[0]!))),
           exact (Ext.ofUInt64 v[0]!.toUInt64)],
     x87Func "ui64_to_extF80" [.int false 64] xa fun rm v =>
       agree (outX natOf (Ext.ofIntWith rm v[0]!)) [exact (Ext.ofUInt64 v[0]!.toUInt64)] ] ++

@@ -15,7 +15,8 @@ Model-side checks (`lake test` block `x87-cview`), on `X87.Ext`:
   `x.toUInt64? = some u` (`f80ToU64With_of_toUInt64?`, through
   `extToU64With_eq`);
 * `Consumer.fistTrunc16Env env x` (and the 32- and 64-bit forms) is
-  `Ext.cvtt16Env env x` in every environment (`fistTruncEnv_eq`);
+  `fisttp` threaded through `env` (`Masked.run env fun _ => Ext.cvtt16With x`)
+  in every environment (`fistTruncEnv_eq`);
 * the `C.LongDouble` operations give permitted results, evaluated with the
   decidable predicates, on operands that include NaNs, pseudo-denormals and
   unsupported encodings.
@@ -83,11 +84,11 @@ def fistCheck : List String := Id.run do
   let mut out := []
   for env in envs do
     for x in f80s do
-      if Consumer.fistTrunc16Env env x != Ext.cvtt16Env env x then
+      if Consumer.fistTrunc16Env env x != Masked.run env (fun _ => Ext.cvtt16With x) then
         out := s!"fistTrunc16Env {env.cw.toHex} {hx x}" :: out
-      if Consumer.fistTrunc32Env env x != Ext.cvtt32Env env x then
+      if Consumer.fistTrunc32Env env x != Masked.run env (fun _ => Ext.cvtt32With x) then
         out := s!"fistTrunc32Env {env.cw.toHex} {hx x}" :: out
-      if Consumer.fistTrunc64Env env x != Ext.cvtt64Env env x then
+      if Consumer.fistTrunc64Env env x != Masked.run env (fun _ => Ext.cvtt64With x) then
         out := s!"fistTrunc64Env {env.cw.toHex} {hx x}" :: out
   return out
 
@@ -206,12 +207,12 @@ def spot : List (String × Bool) :=
    ("(long double) of float 2^-126 via its value", decide (C.LongDouble.OfFloatPermitted
       (.ofBits 0x00800000) (C.LongDouble.ofFloat (.ofBits 0x00800000)))),
    ("env default flags kept", ((Ext.cvtt32Env { sw := { flags := { invalid := true } } }
-      (x80 0x3FFF 0xC000000000000000)).map (·.2.sw.flags.invalid)) = some true)]
+      (x80 0x3FFF 0xC000000000000000)).map (·.sw.flags.invalid)) = some true)]
 
 def check (quiet : Bool := false) : IO (Nat × Nat) := do
   let groups := [("u64ToExtWith = ofIntWith", u64Check, modes.length * u64s.length),
     ("extToU64With agrees with toUInt64?", f80ToU64Check, modes.length * f80s.length),
-    ("fistTruncNEnv = cvttNEnv", fistCheck, 3 * envs.length * f80s.length),
+    ("fistTruncNEnv = fisttp", fistCheck, 3 * envs.length * f80s.length),
     ("C.LongDouble permitted", permittedCheck, f80s.length * (f80s.length + 1))]
   let mut checked := 0
   let mut fails := 0

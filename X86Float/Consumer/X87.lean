@@ -143,7 +143,7 @@ theorem f80ToU64With_eq_seq (rm : RoundingMode) (x : F80) :
 /-- The truncation sequence around an integer store `op` (run in the
 environment it is given): `fnstcw`, `RC` set to toward zero, `fldcw`, the
 store, `fldcw` of the saved word. -/
-def truncSeq {α : Type} (op : X87.Env → Option (α × X87.Env)) (env : X87.Env) :
+private def truncSeq {α : Type} (op : X87.Env → Option (α × X87.Env)) (env : X87.Env) :
     Option (α × X87.Env) :=
   let saved := env.fnstcw                        -- fnstcw [m]
   let env1 := env.fldcw (saved ||| 0x0C00#16)    -- or ah, 0x0C; fldcw [t]
@@ -151,10 +151,10 @@ def truncSeq {α : Type} (op : X87.Env → Option (α × X87.Env)) (env : X87.En
   | some (r, env2) => some (r, env2.fldcw saved) -- fldcw [m]
   | none => none
 
-/-- Truncation without `fisttp`, in an environment: `truncSeq` around
-`fistp`. -/
-def fistTruncEnv (w : Nat) (env : X87.Env) (x : F80) : Option (BitVec w × X87.Env) :=
-  truncSeq (fun e => fistEnv e w x) env
+/-- Truncation without `fisttp`, in an environment: `fnstcw`, `RC` set to
+toward zero, `fldcw`, `fistp`, `fldcw` of the saved word. -/
+@[no_expose] def fistTruncEnv (w : Nat) (env : X87.Env) (x : F80) : Option (BitVec w × X87.Env) :=
+  truncSeq (fun e => Masked.fistEnv e w x) env
 
 /-! ## Arithmetic on two canonical operands -/
 
@@ -552,8 +552,8 @@ theorem fist_towardZero_c1 (w : Nat) (x : F80) : (fist .towardZero w x).2.c1 = f
 sequence gives the result, the flags and `C1` of `fisttp`, and restores the
 control word (both are `none` outside the scope, `Env.inScope`). -/
 theorem fistTruncEnv_eq (w : Nat) (env : X87.Env) (x : F80) :
-    fistTruncEnv w env x = fisttpEnv env w x := by
-  unfold fistTruncEnv truncSeq fistEnv fisttpEnv
+    fistTruncEnv w env x = Masked.fisttpEnv env w x := by
+  unfold fistTruncEnv truncSeq Masked.fistEnv Masked.fisttpEnv
   dsimp only
   by_cases hs : env.inScope = true
   · have h0 : X87.inScope (env.fnstcw ||| 0x0C00#16) = true := by
@@ -563,7 +563,7 @@ theorem fistTruncEnv_eq (w : Nat) (env : X87.Env) (x : F80) :
     have hs1 : ({ env with cw := env.fnstcw ||| 0x0C00#16 } : X87.Env).inScope = true := h0
     have hm : ({ env with cw := env.fnstcw ||| 0x0C00#16 } : X87.Env).mode = .towardZero :=
       rcMode_or_0C00 _
-    rw [Env.run_of_inScope hs1, Env.run_of_inScope hs, hm]
+    rw [Masked.run_of_inScope hs1, Masked.run_of_inScope hs, hm]
     have hc1 := fist_towardZero_c1 w x
     unfold fisttp Env.ok
     generalize fist .towardZero w x = r at hc1 ⊢
@@ -577,7 +577,7 @@ theorem fistTruncEnv_eq (w : Nat) (env : X87.Env) (x : F80) :
     have hs1 : (env.fldcw (env.fnstcw ||| 0x0C00#16)).inScope = false := by
       show X87.inScope (env.cw ||| 0x0C00#16) = false
       rw [inScope_or_0C00]; exact hs'
-    rw [Env.run_of_not_inScope hs1, Env.run_of_not_inScope hs']
+    rw [Masked.run_of_not_inScope hs1, Masked.run_of_not_inScope hs']
 
 /-! ## The sequences on `X87.Ext`
 
@@ -672,18 +672,18 @@ theorem extToU64With_eq (rm : RoundingMode) (x : Ext) :
   rw [Ext.lift_mk]
   exact extToU64Seq_eq K s rm x
 
-/-- Truncation without `fisttp` to `int16_t` on `Ext`: `truncSeq` around
+/-- Truncation without `fisttp` to `int16_t` on `Ext`: the same sequence around
 `fistp m16int`. -/
-def fistTrunc16Env (env : X87.Env) (x : Ext) : Option (Int16 × X87.Env) :=
-  truncSeq (fun e => Ext.cvt16Env e x) env
+@[no_expose] def fistTrunc16Env (env : X87.Env) (x : Ext) : Option (Int16 × X87.Env) :=
+  truncSeq (fun e => Masked.run e fun rm => Ext.cvt16With rm x) env
 /-- Truncation without `fisttp` to `int32_t` on `Ext`. -/
-def fistTrunc32Env (env : X87.Env) (x : Ext) : Option (Int32 × X87.Env) :=
-  truncSeq (fun e => Ext.cvt32Env e x) env
+@[no_expose] def fistTrunc32Env (env : X87.Env) (x : Ext) : Option (Int32 × X87.Env) :=
+  truncSeq (fun e => Masked.run e fun rm => Ext.cvt32With rm x) env
 /-- Truncation without `fisttp` to `int64_t` on `Ext`. -/
-def fistTrunc64Env (env : X87.Env) (x : Ext) : Option (Int64 × X87.Env) :=
-  truncSeq (fun e => Ext.cvt64Env e x) env
+@[no_expose] def fistTrunc64Env (env : X87.Env) (x : Ext) : Option (Int64 × X87.Env) :=
+  truncSeq (fun e => Masked.run e fun rm => Ext.cvt64With rm x) env
 
-theorem truncSeq_map {α β : Type} (g : α → β) (op : X87.Env → Option (α × X87.Env))
+private theorem truncSeq_map {α β : Type} (g : α → β) (op : X87.Env → Option (α × X87.Env))
     (env : X87.Env) :
     truncSeq (fun e => (op e).map (fun p => (g p.1, p.2))) env =
       (truncSeq op env).map (fun p => (g p.1, p.2)) := by
@@ -692,15 +692,16 @@ theorem truncSeq_map {α β : Type} (g : α → β) (op : X87.Env → Option (α
   cases op _ <;> rfl
 
 private theorem cvt16Env_eq (e : X87.Env) (x : Ext) :
-    Ext.cvt16Env e x = (fistEnv e 16 x.toBits).map (fun p => (Int16.ofBitVec p.1, p.2)) := by
-  rw [Ext.cvt16Env.eq_1, fistEnv.eq_1]
+    Masked.run e (fun rm => Ext.cvt16With rm x) =
+      (Masked.fistEnv e 16 x.toBits).map (fun p => (Int16.ofBitVec p.1, p.2)) := by
+  rw [Masked.fistEnv.eq_1]
   by_cases h : e.inScope = true
-  · rw [Env.run_of_inScope h, Env.run_of_inScope h, Ext.cvt16With.eq_1]
+  · rw [Masked.run_of_inScope h, Masked.run_of_inScope h, Ext.cvt16With.eq_1]
     generalize fist e.mode 16 x.toBits = r
     obtain ⟨a, s⟩ := r
     rfl
   · have h' : e.inScope = false := by simpa using h
-    rw [Env.run_of_not_inScope h', Env.run_of_not_inScope h']
+    rw [Masked.run_of_not_inScope h', Masked.run_of_not_inScope h']
     try rfl
 
 theorem fistTrunc16Env_eq (env : X87.Env) (x : Ext) :
@@ -710,15 +711,16 @@ theorem fistTrunc16Env_eq (env : X87.Env) (x : Ext) :
   exact truncSeq_map _ _ _
 
 private theorem cvt32Env_eq (e : X87.Env) (x : Ext) :
-    Ext.cvt32Env e x = (fistEnv e 32 x.toBits).map (fun p => (Int32.ofBitVec p.1, p.2)) := by
-  rw [Ext.cvt32Env.eq_1, fistEnv.eq_1]
+    Masked.run e (fun rm => Ext.cvt32With rm x) =
+      (Masked.fistEnv e 32 x.toBits).map (fun p => (Int32.ofBitVec p.1, p.2)) := by
+  rw [Masked.fistEnv.eq_1]
   by_cases h : e.inScope = true
-  · rw [Env.run_of_inScope h, Env.run_of_inScope h, Ext.cvt32With.eq_1]
+  · rw [Masked.run_of_inScope h, Masked.run_of_inScope h, Ext.cvt32With.eq_1]
     generalize fist e.mode 32 x.toBits = r
     obtain ⟨a, s⟩ := r
     rfl
   · have h' : e.inScope = false := by simpa using h
-    rw [Env.run_of_not_inScope h', Env.run_of_not_inScope h']
+    rw [Masked.run_of_not_inScope h', Masked.run_of_not_inScope h']
     try rfl
 
 theorem fistTrunc32Env_eq (env : X87.Env) (x : Ext) :
@@ -728,15 +730,16 @@ theorem fistTrunc32Env_eq (env : X87.Env) (x : Ext) :
   exact truncSeq_map _ _ _
 
 private theorem cvt64Env_eq (e : X87.Env) (x : Ext) :
-    Ext.cvt64Env e x = (fistEnv e 64 x.toBits).map (fun p => (Int64.ofBitVec p.1, p.2)) := by
-  rw [Ext.cvt64Env.eq_1, fistEnv.eq_1]
+    Masked.run e (fun rm => Ext.cvt64With rm x) =
+      (Masked.fistEnv e 64 x.toBits).map (fun p => (Int64.ofBitVec p.1, p.2)) := by
+  rw [Masked.fistEnv.eq_1]
   by_cases h : e.inScope = true
-  · rw [Env.run_of_inScope h, Env.run_of_inScope h, Ext.cvt64With.eq_1]
+  · rw [Masked.run_of_inScope h, Masked.run_of_inScope h, Ext.cvt64With.eq_1]
     generalize fist e.mode 64 x.toBits = r
     obtain ⟨a, s⟩ := r
     rfl
   · have h' : e.inScope = false := by simpa using h
-    rw [Env.run_of_not_inScope h', Env.run_of_not_inScope h']
+    rw [Masked.run_of_not_inScope h', Masked.run_of_not_inScope h']
     try rfl
 
 theorem fistTrunc64Env_eq (env : X87.Env) (x : Ext) :

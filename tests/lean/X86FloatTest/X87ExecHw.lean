@@ -98,12 +98,12 @@ instance : Inhabited XOp := ⟨XOp.dummy⟩
 
 def arithModel (op : X87.ArithOp) (f : Form) (env : X87.Env) (a b : Nat) : Option Exp :=
   let s := match f with
-    | .st0i => X87.Ext.arithExec env op (ex a) (ex b)
-    | .sti0 | .pop => X87.Ext.arithExec env op (ex b) (ex a)
-    | .m32 => X87.Ext.arithF32Exec env op (ex a) (m32 b)
-    | .m64 => X87.Ext.arithF64Exec env op (ex a) (m64 b)
-    | .i16 => X87.Ext.arithInt16Exec env op (ex a) (Int16.ofBitVec (BitVec.ofNat 16 b))
-    | .i32 => X87.Ext.arithInt32Exec env op (ex a) (Int32.ofBitVec (BitVec.ofNat 32 b))
+    | .st0i => X87.Ext.arithEnv env op (ex a) (ex b)
+    | .sti0 | .pop => X87.Ext.arithEnv env op (ex b) (ex a)
+    | .m32 => X87.Ext.arithF32Env env op (ex a) (m32 b)
+    | .m64 => X87.Ext.arithF64Env env op (ex a) (m64 b)
+    | .i16 => X87.Ext.arithInt16Env env op (ex a) (Int16.ofBitVec (BitVec.ofNat 16 b))
+    | .i32 => X87.Ext.arithInt32Env env op (ex a) (Int32.ofBitVec (BitVec.ofNat 32 b))
   s.map (ofStep extN)
 
 def arithOps : List XOp :=
@@ -123,63 +123,63 @@ def cmpOp (name : String) (nreg popN : Nat) (b : Option Kind) (comi : Bool)
 
 def cmpOps : List XOp :=
   let r := some Kind.f80
-  [ cmpOp "ftst" 1 0 none false fun env a _ => X87.Ext.ftstExec env a,
-    cmpOp "fcom_st1" 2 0 r false fun env a b => X87.Ext.fcomExec env a (ex b),
-    cmpOp "fcomp_st1" 2 1 r false fun env a b => X87.Ext.fcomExec env a (ex b),
-    cmpOp "fcompp" 2 2 r false fun env a b => X87.Ext.fcomExec env a (ex b),
-    cmpOp "fcom_m32" 1 0 (some .f32) false fun env a b => X87.Ext.fcomF32Exec env a (m32 b),
-    cmpOp "fcom_m64" 1 0 (some .f64) false fun env a b => X87.Ext.fcomF64Exec env a (m64 b),
-    cmpOp "fcomp_m32" 1 1 (some .f32) false fun env a b => X87.Ext.fcomF32Exec env a (m32 b),
-    cmpOp "fcomp_m64" 1 1 (some .f64) false fun env a b => X87.Ext.fcomF64Exec env a (m64 b),
-    cmpOp "fucom_st1" 2 0 r false fun env a b => X87.Ext.fucomExec env a (ex b),
-    cmpOp "fucomp_st1" 2 1 r false fun env a b => X87.Ext.fucomExec env a (ex b),
-    cmpOp "fucompp" 2 2 r false fun env a b => X87.Ext.fucomExec env a (ex b),
-    cmpOp "fcomi" 2 0 r true fun env a b => X87.Ext.fcomiExec env a (ex b),
-    cmpOp "fcomip" 2 1 r true fun env a b => X87.Ext.fcomiExec env a (ex b),
-    cmpOp "fucomi" 2 0 r true fun env a b => X87.Ext.fucomiExec env a (ex b),
-    cmpOp "fucomip" 2 1 r true fun env a b => X87.Ext.fucomiExec env a (ex b) ]
+  [ cmpOp "ftst" 1 0 none false fun env a _ => X87.Ext.ftstEnv env a,
+    cmpOp "fcom_st1" 2 0 r false fun env a b => X87.Ext.fcomEnv env a (ex b),
+    cmpOp "fcomp_st1" 2 1 r false fun env a b => X87.Ext.fcomEnv env a (ex b),
+    cmpOp "fcompp" 2 2 r false fun env a b => X87.Ext.fcomEnv env a (ex b),
+    cmpOp "fcom_m32" 1 0 (some .f32) false fun env a b => X87.Ext.fcomF32Env env a (m32 b),
+    cmpOp "fcom_m64" 1 0 (some .f64) false fun env a b => X87.Ext.fcomF64Env env a (m64 b),
+    cmpOp "fcomp_m32" 1 1 (some .f32) false fun env a b => X87.Ext.fcomF32Env env a (m32 b),
+    cmpOp "fcomp_m64" 1 1 (some .f64) false fun env a b => X87.Ext.fcomF64Env env a (m64 b),
+    cmpOp "fucom_st1" 2 0 r false fun env a b => X87.Ext.fucomEnv env a (ex b),
+    cmpOp "fucomp_st1" 2 1 r false fun env a b => X87.Ext.fucomEnv env a (ex b),
+    cmpOp "fucompp" 2 2 r false fun env a b => X87.Ext.fucomEnv env a (ex b),
+    cmpOp "fcomi" 2 0 r true fun env a b => X87.Ext.fcomiEnv env a (ex b),
+    cmpOp "fcomip" 2 1 r true fun env a b => X87.Ext.fcomiEnv env a (ex b),
+    cmpOp "fucomi" 2 0 r true fun env a b => X87.Ext.fucomiEnv env a (ex b),
+    cmpOp "fucomip" 2 1 r true fun env a b => X87.Ext.fucomiEnv env a (ex b) ]
 
 def unaryOps : List XOp :=
   let u (name fam : String) (dest : DestK) (m : X87.Env → X87.Ext → Option Exp) : XOp :=
     { name, family := fam, nreg := 1, dest, bKind := none, model := fun env a _ => m env (ex a) }
-  [ u "fsqrt" "sqrt" (.reg 7) fun env a => (X87.Ext.sqrtExec env a).map (ofStep extN),
-    u "fchs" "unary" (.reg 7) fun env a => (X87.Ext.negExec env a).map (ofStep extN),
-    u "fabs" "unary" (.reg 7) fun env a => (X87.Ext.absExec env a).map (ofStep extN),
+  [ u "fsqrt" "sqrt" (.reg 7) fun env a => (X87.Ext.sqrtEnv env a).map (ofStep extN),
+    u "fchs" "unary" (.reg 7) fun env a => (X87.Ext.negEnv env a).map (ofStep extN),
+    u "fabs" "unary" (.reg 7) fun env a => (X87.Ext.absEnv env a).map (ofStep extN),
     -- fxam writes only the condition codes (in the status word)
-    u "fxam" "unary" .none fun env a => (X87.Ext.fxamExec env a).map fun s =>
+    u "fxam" "unary" .none fun env a => (X87.Ext.fxamEnv env a).map fun s =>
       { ofStep (fun _ => 0) s with dest := none } ]
 
 def loadOps : List XOp :=
   let l (name : String) (k : Kind) (m : X87.Env → Nat → Option Exp) : XOp :=
     { name, family := "load", nreg := 0, dest := .reg 7, push := true, bKind := some k,
       model := fun env _ b => m env b }
-  [ l "fld32" .f32 fun env b => (X87.Ext.ofF32Exec env (m32 b)).map (ofStep extN),
-    l "fld64" .f64 fun env b => (X87.Ext.ofF64Exec env (m64 b)).map (ofStep extN),
-    l "fild16" (.int 16) fun env b => (X87.Ext.ofInt16Exec env (Int16.ofBitVec (BitVec.ofNat 16 b))).map
+  [ l "fld32" .f32 fun env b => (X87.Ext.ofF32Env env (m32 b)).map (ofStep extN),
+    l "fld64" .f64 fun env b => (X87.Ext.ofF64Env env (m64 b)).map (ofStep extN),
+    l "fild16" (.int 16) fun env b => (X87.Ext.ofInt16Env env (Int16.ofBitVec (BitVec.ofNat 16 b))).map
       (ofStep extN),
-    l "fild32" (.int 32) fun env b => (X87.Ext.ofInt32Exec env (Int32.ofBitVec (BitVec.ofNat 32 b))).map
+    l "fild32" (.int 32) fun env b => (X87.Ext.ofInt32Env env (Int32.ofBitVec (BitVec.ofNat 32 b))).map
       (ofStep extN),
-    l "fild64" (.int 64) fun env b => (X87.Ext.ofInt64Exec env (Int64.ofBitVec (BitVec.ofNat 64 b))).map
+    l "fild64" (.int 64) fun env b => (X87.Ext.ofInt64Env env (Int64.ofBitVec (BitVec.ofNat 64 b))).map
       (ofStep extN),
-    l "fld80" .f80 fun env b => (X87.Ext.moveExec env (ex b)).map (ofStep extN) ]
+    l "fld80" .f80 fun env b => (X87.Ext.moveEnv env (ex b)).map (ofStep extN) ]
 
 def storeOps : List XOp :=
   let s (name : String) (w : Nat) (pop : Bool) (m : X87.Env → X87.Ext → Option Exp) : XOp :=
     { name, family := "store", nreg := 1, dest := .mem w, popN := if pop then 1 else 0, bKind := none,
       model := fun env a _ => m env (ex a) }
   let fist (w : Nat) (env : X87.Env) (a : X87.Ext) := match w with
-    | 16 => (X87.Ext.cvt16Exec env a).map (ofStep (·.toUInt16.toNat))
-    | 32 => (X87.Ext.cvt32Exec env a).map (ofStep (·.toUInt32.toNat))
-    | _ => (X87.Ext.cvt64Exec env a).map (ofStep (·.toUInt64.toNat))
+    | 16 => (X87.Ext.cvt16Env env a).map (ofStep (·.toUInt16.toNat))
+    | 32 => (X87.Ext.cvt32Env env a).map (ofStep (·.toUInt32.toNat))
+    | _ => (X87.Ext.cvt64Env env a).map (ofStep (·.toUInt64.toNat))
   let fisttp (w : Nat) (env : X87.Env) (a : X87.Ext) := match w with
-    | 16 => (X87.Ext.cvtt16Exec env a).map (ofStep (·.toUInt16.toNat))
-    | 32 => (X87.Ext.cvtt32Exec env a).map (ofStep (·.toUInt32.toNat))
-    | _ => (X87.Ext.cvtt64Exec env a).map (ofStep (·.toUInt64.toNat))
-  [ s "fst32" 4 false fun env a => (X87.Ext.toF32Exec env a).map (ofStep (·.toBits.toNat)),
-    s "fstp32" 4 true fun env a => (X87.Ext.toF32Exec env a).map (ofStep (·.toBits.toNat)),
-    s "fst64" 8 false fun env a => (X87.Ext.toF64Exec env a).map (ofStep (·.toBits.toNat)),
-    s "fstp64" 8 true fun env a => (X87.Ext.toF64Exec env a).map (ofStep (·.toBits.toNat)),
-    s "fstp80" 10 true fun env a => (X87.Ext.moveExec env a).map (ofStep extN),
+    | 16 => (X87.Ext.cvtt16Env env a).map (ofStep (·.toUInt16.toNat))
+    | 32 => (X87.Ext.cvtt32Env env a).map (ofStep (·.toUInt32.toNat))
+    | _ => (X87.Ext.cvtt64Env env a).map (ofStep (·.toUInt64.toNat))
+  [ s "fst32" 4 false fun env a => (X87.Ext.toF32Env env a).map (ofStep (·.toBits.toNat)),
+    s "fstp32" 4 true fun env a => (X87.Ext.toF32Env env a).map (ofStep (·.toBits.toNat)),
+    s "fst64" 8 false fun env a => (X87.Ext.toF64Env env a).map (ofStep (·.toBits.toNat)),
+    s "fstp64" 8 true fun env a => (X87.Ext.toF64Env env a).map (ofStep (·.toBits.toNat)),
+    s "fstp80" 10 true fun env a => (X87.Ext.moveEnv env a).map (ofStep extN),
     s "fist16" 2 false (fist 16), s "fist32" 4 false (fist 32),
     s "fistp16" 2 true (fist 16), s "fistp32" 4 true (fist 32), s "fistp64" 8 true (fist 64),
     s "fisttp16" 2 true (fisttp 16), s "fisttp32" 4 true (fisttp 32), s "fisttp64" 8 true (fisttp 64) ]

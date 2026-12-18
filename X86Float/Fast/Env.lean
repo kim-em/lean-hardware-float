@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.APIEnv
+public import X86Float.APIEnv.Basic
 public import X86Float.Fast.Csimp
 
 open IEEEFloat

@@ -7,17 +7,18 @@ import X86FloatTest.X87ArithHw
 /-!
 # x87 arithmetic and comparison differential testing
 
-`x87arithdiff` compares the milestone 20c ops of the x87 driver
+`x87arithdiff` compares the arithmetic and comparison ops of the x87 driver
 (`tests/hw/x87/arith.S`, glibc's `fmal`/`sqrtl`) with `X86Float.X87`:
 the registers left on the stack, the six flags, `C1`, the condition codes
 of the comparisons and `ZF PF CF` of `fcomi`/`fucomi`.  Each (op, control
 word) runs the edge corpus of its operand kinds, then `--n` seeded random
-operand tuples, as a parallel task.
+operand tuples, as a parallel task; at most `--jobs` (default 16) tasks
+run at once.
 
 The named `C1` check (family `vendor`) runs the `fcomi` family with `C1`
-preset to 1 and expects it unchanged, on every vendor (decision 48: the
-AMD EPYC 9R14 and the Intel Xeon 8488C leave it unchanged, where the SDM's
-`FCOMI` page says cleared).  The vendor `cpuid` gives is printed with it.
+preset to 1 and expects it unchanged, on every vendor (the AMD EPYC 9R14
+and the Intel Xeon 8488C leave it unchanged, where the SDM's `FCOMI` page
+says cleared).  The vendor `cpuid` gives is printed with it.
 
 Exit status (as for `x87hwdiff`): `0` every check agreed; `1` mismatches
 found (the only status that counts as a detected fault); `2` bad command
@@ -38,6 +39,8 @@ structure Config where
   corpus : Bool := true
   batch : Nat := 20000
   quiet : Bool := false
+  /-- The most (op, control word) tasks running at once. -/
+  jobs : Nat := X86FloatTest.X87Hw.defaultJobs
   /-- Print the time per check of each stage (generation, driver, model and
   comparison) per op. -/
   profile : Bool := false
@@ -122,7 +125,7 @@ def runAll (cfg : Config) : IO UInt32 := do
       (cfg.families.map (·.contains op.family)).getD true
   if selected.any (·.family == "vendor") then
     IO.println s!"C1 check: CPU vendor {vendor} (cpuid): fcomi, fcomip, fucomi and fucomip with \
-      C1 preset to 1 must leave C1 unchanged (decision 48)"
+      C1 preset to 1 must leave C1 unchanged"
   IO.println s!"model=spec fault={cfg.fault.name} seed={cfg.seed} n={cfg.n}"
   let t0 ← IO.monoMsNow
   let mut jobs := #[]
@@ -131,15 +134,14 @@ def runAll (cfg : Config) : IO UInt32 := do
       IO.println s!"ERROR: the driver has no op {op.name}"
       return 3
     for cw in cfg.cws do
-      jobs := jobs.push (op, cw, ← IO.asTask (runOpCw cfg op cw) (prio := .dedicated))
-  let mut total : Tally := {}
-  for (op, cw, task) in jobs do
-    let t ← IO.ofExcept task.get
+      jobs := jobs.push (do return (op, cw, ← runOpCw cfg op cw))
+  let total ← X86FloatTest.X87Hw.boundedFold cfg.jobs jobs ({} : Tally) fun total r => do
+    let (op, cw, t) ← IO.ofExcept r
     for l in t.log do IO.println l
     if !cfg.quiet || t.failures > 0 || cfg.profile then
       let prof := if cfg.profile then " " ++ t.profile else ""
       IO.println s!"{op.name} {cw.1}: checked={t.checked} failures={t.failures}{prof}"
-    total := total.add t
+    return total.add t
   let t1 ← IO.monoMsNow
   IO.println s!"TOTAL checked={total.checked} failures={total.failures} errors={total.errors} \
     ms={t1 - t0}"
@@ -193,6 +195,7 @@ def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :
     | none => .error s!"bad --max-report {v}"
   | "--no-corpus" :: r => parseArgs r { cfg with corpus := false }
   | "--quiet" :: r => parseArgs r { cfg with quiet := true }
+  | "--jobs" :: v :: r => do parseArgs r { cfg with jobs := ← X86FloatTest.X87Hw.parseJobs v }
   | "--profile" :: r => parseArgs r { cfg with profile := true }
   | a :: _ => .error s!"unknown argument {a}"
 

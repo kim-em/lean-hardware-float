@@ -406,16 +406,19 @@ def seqTrunc (w : Nat) (x : X87.Ext) : Nat × X87.Status :=
   | _ => let t := X87.Ext.cvt64With .towardZero x; (t.1.toUInt64.toNat, t.2)
 
 /-- `Consumer.fistTrunc16Env` (and the 32- and 64-bit forms) and
-`Ext.cvtt16Env` (and the others), the word as its bits. -/
+`Ext.cvtt16Env` (and the others) as the environment after the store, the
+word as its bits. -/
 def truncEnv (w : Nat) (env : X87.Env) (x : X87.Ext) :
     Option (Nat × X87.Env) × Option (Nat × X87.Env) :=
+  let full {α : Type} (r : Option (X87.Step α)) (f : α → Nat) : Option (Nat × X87.Env) :=
+    r.bind fun s => s.dest.map fun v => (f v, { env with sw := s.sw })
   match w with
   | 16 => ((Consumer.fistTrunc16Env env x).map (fun p => (p.1.toUInt16.toNat, p.2)),
-      (X87.Ext.cvtt16Env env x).map (fun p => (p.1.toUInt16.toNat, p.2)))
+      full (X87.Ext.cvtt16Env env x) (·.toUInt16.toNat))
   | 32 => ((Consumer.fistTrunc32Env env x).map (fun p => (p.1.toUInt32.toNat, p.2)),
-      (X87.Ext.cvtt32Env env x).map (fun p => (p.1.toUInt32.toNat, p.2)))
+      full (X87.Ext.cvtt32Env env x) (·.toUInt32.toNat))
   | _ => ((Consumer.fistTrunc64Env env x).map (fun p => (p.1.toUInt64.toNat, p.2)),
-      (X87.Ext.cvtt64Env env x).map (fun p => (p.1.toUInt64.toNat, p.2)))
+      full (X87.Ext.cvtt64Env env x) (·.toUInt64.toNat))
 
 def seqFault (k : Fault) (e : Expect) : Expect :=
   match k with

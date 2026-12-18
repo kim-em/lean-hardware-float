@@ -129,6 +129,7 @@ lake env lean --run tests/lean/X86FloatTest/AuditCsimpCheck.lean || status=1
 # check reports the leaks of its negative fixtures
 lake build X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheckFixture \
   X86FloatTest.NativeBoundaryFixture X86FloatTest.NativeNarrowX86 X86FloatTest.NativeNarrowA64 \
+  X86FloatTest.NativeNarrowX86API X86FloatTest.NativeNarrowA64API \
   X86FloatTest.DegenGuard X86FloatTest.DegenGuardFixture X86FloatTest.LiteralRouteFixture >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean || status=1
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean fixture || status=1
@@ -146,7 +147,7 @@ lake env lean --run tests/lean/X86FloatTest/Int128CsimpCheck.lean || status=1
 # the compiled callers of every x87 entry point, under each public module
 # (the probe modules), reach the fast kernels and rational code only
 # through their listed fallbacks
-lake build X86FloatTest.X87ProbeFull X86FloatTest.X87ProbeExt X86FloatTest.X87ProbeCsimp \
+lake build X86FloatTest.X87ProbeFull X86FloatTest.X87ProbeExt X86FloatTest.X87ProbeAPI X86FloatTest.X87ProbeCsimp \
   X86FloatTest.X87ProbeAPIEnv X86FloatTest.X87ProbeLongDouble X86FloatTest.X87ProbePermitted \
   X86FloatTest.X87ProbeConsumer X86FloatTest.X87ProbeLiteral X86FloatTest.X87ProbePrint >/dev/null
 lake env lean --run tests/lean/X86FloatTest/X87ArithCsimpCheck.lean || status=1

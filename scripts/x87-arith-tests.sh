@@ -1,36 +1,37 @@
 #!/usr/bin/env bash
 # x87 arithmetic, comparison and sequence differential tests (PLAN.md,
-# Testing 11; milestone 20c): the stubs of tests/hw/x87/arith.S against
-# X86Float.X87 (X86Float/X87/Arith.lean), every op under each rounding
-# control (0x037F, 0x077F, 0x0B7F, 0x0F7F), on the edge corpus and on
-# seeded random operands; and glibc's fmal and sqrtl as black-box oracles
-# (family `lib`, tests/ORACLES.md); and the milestone 20d control-word
-# settings (below).  Usage: x87-arith-tests.sh ci|nightly|vendor|observe
+# Testing 11): the stubs of tests/hw/x87/arith.S against X86Float.X87
+# (X86Float/X87/Arith.lean), every op under each rounding control (0x037F,
+# 0x077F, 0x0B7F, 0x0F7F), on the edge corpus and on seeded random operands;
+# glibc's fmal and sqrtl as black-box oracles (family `lib`,
+# tests/ORACLES.md); and the full control word (below).
+# Usage: x87-arith-tests.sh ci|nightly|vendor|observe
 #   vendor: only the named C1 check (family `vendor`): fcomi, fcomip, fucomi
 #   and fucomip with C1 preset to 1 must leave it unchanged, on every vendor
-#   (decision 48: the AMD EPYC 9R14 and the Intel Xeon 8488C leave it
-#   unchanged; the SDM's FCOMI page says cleared).  It fails if the hardware
-#   clears it.  The CPU vendor cpuid gives is printed with the result.
-#   observe: the milestone 20d hardware observations (tests/hw/x87/obs.c):
+#   (the AMD EPYC 9R14 and the Intel Xeon 8488C leave it unchanged; the
+#   SDM's FCOMI page says cleared).  It fails if the hardware clears it.
+#   The CPU vendor cpuid gives is printed with the result.
+#   observe: the hardware observations (tests/hw/x87/obs.c):
 #   builds .lake/hw/x87-obs with make (a C compiler only, no Lean) and writes
 #   the raw reports pc.txt, pcb.txt, other.txt, unmasked.txt, c1.txt and cwseq.txt to one
 #   directory, OUT (default tests/hw/x87/observations/<vendor>-<family>-<model>),
 #   then, if python3 is present, the analysis (scripts/x87-observe-analyze.py)
 #   to analysis.txt there.  Every report starts with the CPU line.
-# Milestone 20d (the exec part, x87execdiff, tests/hw/x87/exec.S): every op (fld and fstp m80fp included)
+# The exec part (x87execdiff, tests/hw/x87/exec.S): every op (fld and fstp m80fp included)
 # with an exec function under each precision control (single, double,
 # extended), each rounding control and each mask setting (all masked, each
 # of the six unmasked, all unmasked, five pairs): 156 control words, a random
 # preset status word per case, unmasked exceptions observed through SIGFPE.
-# Input families: the 20c/20a corpus (ci: each tuple once, spread over the
-# control words; nightly: every tuple under every control word), and per op
-# and control word EXEC_N cases of each of the families random (the 20c and
-# 20a generators), pcb (results near overflow, tiny and beyond either end, for
+# Input families: the arith and hw corpus (ci: each tuple once, spread over
+# the control words; nightly: every tuple under every control word), and per
+# op and control word EXEC_N cases of each of the families random (the arith
+# and hw generators), pcb (results near overflow, tiny and beyond either end, for
 # the seven instructions precision control affects), den (denormal and
 # pseudo-denormal operands) and store (m32/m64 overflow and underflow, the
 # integer limits): EXEC_N=250 in CI (about 1.1*10^7 checks, about 8 minutes
-# of one core), 2500 nightly.  PARTS selects the parts: arith (the 20c
-# checks), exec (20d); default both.
+# of one core), 2500 nightly.  PARTS selects the parts: arith (x87arithdiff),
+# exec (x87execdiff); default both.  JOBS (default 16): the most tasks each
+# harness runs at once.
 # Sample budget, as scripts/x87-hw-tests.sh: 10^7 random inputs per
 # instruction op in CI (N per rounding control, four controls) and 3*10^7
 # nightly; override with N=... (per control word).  The libm oracles get a
@@ -63,6 +64,7 @@ case "$mode" in
   *) echo "usage: $0 ci|nightly|vendor|observe"; exit 2 ;;
 esac
 seed=${SEED:-$(date +%s)}
+jobs=${JOBS:-16}
 if [ "$mode" = vendor ]; then
   echo "seed=$seed n=$n (replay with SEED=$seed N=$n $0 $mode)"
 else
@@ -74,15 +76,15 @@ lake build -q x87arithdiff x87execdiff
 echo cpu | .lake/hw/x87-hw
 if [ "$mode" = vendor ]; then
   st=0
-  .lake/build/bin/x87arithdiff --family vendor --n "$n" --seed "$seed" --quiet || st=$?
+  .lake/build/bin/x87arithdiff --family vendor --n "$n" --seed "$seed" --jobs "$jobs" --quiet || st=$?
   exit $st
 fi
 st=0
 if [[ ",$parts," == *,arith,* ]]; then
-  .lake/build/bin/x87arithdiff --family arith,sqrt,cmp,seq --n "$n" --seed "$seed" --quiet || st=$?
-  .lake/build/bin/x87arithdiff --family lib --n "$lib_n" --seed "$seed" --quiet || { r=$?; (( r > st )) && st=$r; }
+  .lake/build/bin/x87arithdiff --family arith,sqrt,cmp,seq --n "$n" --seed "$seed" --jobs "$jobs" --quiet || st=$?
+  .lake/build/bin/x87arithdiff --family lib --n "$lib_n" --seed "$seed" --jobs "$jobs" --quiet || { r=$?; (( r > st )) && st=$r; }
 fi
 if [[ ",$parts," == *,exec,* ]]; then
-  .lake/build/bin/x87execdiff --corpus "$exec_corpus" --n "$exec_n" --seed "$seed" --quiet || { r=$?; (( r > st )) && st=$r; }
+  .lake/build/bin/x87execdiff --corpus "$exec_corpus" --n "$exec_n" --seed "$seed" --jobs "$jobs" --quiet || { r=$?; (( r > st )) && st=$r; }
 fi
 exit $st

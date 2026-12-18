@@ -16,7 +16,7 @@ evaluated over the observation reports (`pc.txt`, `pcb.txt`,
 operands at precision control single, double and extended under six
 exception-mask settings and the four rounding modes, and a few targeted
 inputs.  At extended the arithmetic itself is the extended dispatch, counted by
-`x87-paths`; here only its `…Exec` resolution (tininess and the
+`x87-paths`; here only its `…Env` resolution (tininess and the
 bias-adjusted result) is counted.  The block fails when:
 
 * a fallback runs on an input outside its documented classes (each class

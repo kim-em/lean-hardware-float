@@ -565,6 +565,29 @@ def toHexString (x : Ext) (suffix : Bool := false) : String := X87.toHexString x
 def toShortestDecimal (x : Ext) (suffix : Bool := false) : String :=
   X87.toShortestDecimal x.toBits suffix
 
+/-- The reader of the unsuffixed hex output: `X87.parseHexOutput`, as a
+value.  It reads the hex form of every value with an operand, the special
+forms `[-]inf`, `[-]qnan:0xP`, `[-]snan:0xP`, and the raw form
+`[-]x87:0x…` of an unsupported encoding. -/
+def parseHexOutput (s : String) : Option Ext := (X87.parseHexOutput s).map ofBits
+
+/-- **Hex read-back, canonical encodings**: the exact value. -/
+theorem parseHexOutput_toHexString {x : Ext} (hc : x.toBits.isCanonical = true) :
+    Ext.parseHexOutput x.toHexString = some x := by
+  unfold Ext.parseHexOutput Ext.toHexString
+  rw [X87.parseHexOutput_toHexString hc]
+  show some (ofBits x.toBits) = _
+  rw [ofBits_toBits]
+
+/-- **Hex read-back, unsupported encodings**: the exact value, from the raw
+form. -/
+theorem parseHexOutput_toHexString_unsupported {x : Ext} (hu : x.toBits.cls.isUnsupported = true) :
+    Ext.parseHexOutput x.toHexString = some x := by
+  unfold Ext.parseHexOutput Ext.toHexString
+  rw [X87.parseHexOutput_toHexString_unsupported hu]
+  show some (ofBits x.toBits) = _
+  rw [ofBits_toBits]
+
 /-- The printed form of `ToString`: for an encoding with an operand (a
 canonical encoding or a pseudo-denormal), `Literal.toValueChars` of the
 operand, the shortest decimal of a finite value and `[-]inf`, `[-]qnan:0xP`

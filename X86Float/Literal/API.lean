@@ -15,7 +15,7 @@ public import IEEEFloat.Theory.RoundBasic
 public import X86Float.Ref.Correct
 public import IEEEFloat.Literal.RoundNatCorrect
 public import IEEEFloat.Literal.Clinger
-public import X86Float.API
+public import X86Float.API.Basic
 
 open IEEEFloat
 

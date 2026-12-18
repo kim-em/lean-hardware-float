@@ -71,7 +71,7 @@ implementation treats these encodings as trap representations (C11
 
 **Precision.** The default control word sets precision control to
 extended, so the arithmetic rounds to the 64-bit significand of the
-format.  Other control words are modelled by the `Ext.…Exec` functions
+format.  Other control words are modelled by the `Ext.…Env` functions
 (`X86Float/X87/APIEnv.lean`).
 -/
 

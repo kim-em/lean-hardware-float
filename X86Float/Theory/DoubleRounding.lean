@@ -14,7 +14,7 @@ public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Spec.Bijection
 public import IEEEFloat.Spec.Value
 public import X86Float.Spec.Ops
-public import X86Float.API
+public import X86Float.API.Basic
 
 open IEEEFloat
 

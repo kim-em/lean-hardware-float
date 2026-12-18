@@ -404,6 +404,72 @@ theorem fist_eq_ref (rm : RoundingMode) (w : Nat) (x : Ext) : fist rm w x = Ref.
 theorem fisttp_eq_ref (w : Nat) (x : Ext) : fisttp w x = Ref.fisttp w x.toBits := by
   unfold fisttp Ref.fisttp; rw [fist_eq_ref]
 
+/-! ## The stores as words
+
+The fixed-width stores behind `Ext.cvt16` … `Ext.cvtt64` compute the result
+as a zero-extended `w`-bit pattern in a `UInt64`, so the typed wrappers never
+build a `BitVec`. -/
+
+/-- The integer indefinite `2^(w-1)` as a word. -/
+@[inline] def indefW (w : Nat) : UInt64 := (1 : UInt64) <<< (w - 1).toUInt64
+
+/-- `fistFin` with the result as a zero-extended word. -/
+@[inline] def fistFinW (rm : RoundingMode) (w : Nat) (neg : Bool) (lo : UInt64) (q : Int) :
+    UInt64 × Status :=
+  if lo == 0 then (0, {})
+  else match toIntMag rm neg lo q with
+    | none => (indefW w, { flags := { invalid := true } })
+    | some (t, inex, up) =>
+      if t ≤ toIntLim true w neg then (toIntPat w neg t, { flags := { precision := inex }, c1 := up })
+      else (indefW w, { flags := { invalid := true } })
+
+/-- `fist` with the result as a zero-extended word (`1 ≤ w ≤ 64`). -/
+@[inline] def fistW (rm : RoundingMode) (w : Nat) (x : Ext) : UInt64 × Status :=
+  let hi := x.se
+  let lo := x.sig
+  let be := beU hi
+  if (be != 0 && !jU lo) || be == 0x7FFF then (indefW w, { flags := { invalid := true } })
+  else fistFinW rm w (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
+
+/-- `fisttp` with the result as a zero-extended word (`1 ≤ w ≤ 64`). -/
+@[inline] def fisttpW (w : Nat) (x : Ext) : UInt64 × Status :=
+  let r := fistW .towardZero w x
+  (r.1, { r.2 with c1 := false })
+
+theorem indefW_eq (w : Nat) (h2 : w ≤ 64) :
+    BitVec.ofNat w (indefW w).toNat = intIndefinite w := by
+  unfold indefW intIndefinite
+  have hk : (w - 1).toUInt64.toNat = w - 1 := toNat_toUInt64_of_lt (by lia)
+  have hp : 2 ^ (w - 1) < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by lia)
+  rw [UInt64.toNat_shiftLeft, hk, Nat.mod_eq_of_lt (show w - 1 < 64 by lia), UInt64.toNat_one,
+    Nat.one_shiftLeft, Nat.mod_eq_of_lt hp]
+
+theorem fistFin_eq_W (rm : RoundingMode) (w : Nat) (h2 : w ≤ 64) (neg : Bool) (lo : UInt64)
+    (q : Int) :
+    fistFin rm w neg lo q =
+      (BitVec.ofNat w (fistFinW rm w neg lo q).1.toNat, (fistFinW rm w neg lo q).2) := by
+  unfold fistFin fistFinW
+  split
+  · rfl
+  · split
+    · rw [indefW_eq w h2]
+    · split
+      · rfl
+      · rw [indefW_eq w h2]
+
+theorem fist_eq_W (rm : RoundingMode) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (x : Ext) :
+    fist rm w x = (BitVec.ofNat w (fistW rm w x).1.toNat, (fistW rm w x).2) := by
+  unfold fist fistW
+  rw [ite_eq_left ⟨h1, h2⟩]
+  simp only
+  split
+  · rw [indefW_eq w h2]
+  · exact fistFin_eq_W rm w h2 _ _ _
+
+theorem fisttp_eq_W (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (x : Ext) :
+    fisttp w x = (BitVec.ofNat w (fisttpW w x).1.toNat, (fisttpW w x).2) := by
+  unfold fisttp fisttpW; rw [fist_eq_W .towardZero w h1 h2]
+
 /-! ## The specification forms `toInt16?` … `toUInt64?` -/
 
 /-- Truncation to a `w`-bit integer (`signed` or not, `1 ≤ w ≤ 64`) as the

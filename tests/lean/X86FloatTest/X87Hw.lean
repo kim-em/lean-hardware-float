@@ -547,4 +547,32 @@ def query (driver : System.FilePath) (cmd tag : String) : IO String := do
     throw <| IO.userError s!"unexpected driver reply to `{cmd}`: {line}"
   return line
 
+/-- The default number of harness tasks running at once (`--jobs`): the
+host is shared, so the harnesses never start one task per job at once. -/
+def defaultJobs : Nat := 16
+
+/-- Run `jobs` as dedicated tasks, at most `cap` of them at a time, and fold
+their results in order. -/
+def boundedFold {α β : Type} (cap : Nat) (jobs : Array (IO α)) (init : β)
+    (k : β → Except IO.Error α → IO β) : IO β := do
+  let cap := max cap 1
+  let mut tasks : Array (Task (Except IO.Error α)) := #[]
+  let mut acc := init
+  let mut done := 0
+  for j in jobs do
+    if tasks.size - done ≥ cap then
+      acc ← k acc tasks[done]!.get
+      done := done + 1
+    tasks := tasks.push (← IO.asTask j (prio := .dedicated))
+  while done < tasks.size do
+    acc ← k acc tasks[done]!.get
+    done := done + 1
+  return acc
+
+/-- `--jobs N`: a positive task cap. -/
+def parseJobs (v : String) : Except String Nat :=
+  match v.toNat? with
+  | some n => if n > 0 then .ok n else .error "bad --jobs 0"
+  | none => .error s!"bad --jobs {v}"
+
 end X86FloatTest.X87Hw

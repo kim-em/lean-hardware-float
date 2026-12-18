@@ -18,7 +18,7 @@ value `(J·2^63 + f) · 2^(max(e,1) - 16446)` and the canonical encoding a
 parser must return (the pattern itself, or for a pseudo-denormal the
 normal with exponent 1 and the same sign and fraction).  For each pattern:
 
-* the hex string reads back through `X87.parseHexOutput` as the canonical
+* the hex string reads back through `X87.Ext.parseHexOutput` as the canonical
   encoding; an unsupported encoding (`J = 0` with a nonzero exponent) prints
   exactly as `[-]x87:0x` and its 20 hex digits, from `X87.Ext.toHexString`
   and from `X87.Ext.toShortestDecimal` with and without the suffix;
@@ -159,7 +159,7 @@ def runBatch (r : Report) (tag : String) (xs : Array Nat) (pf : PrintFault := {}
   for n in xs do
     let s := (ext80 (printed pf n)).toHexString
     r := { r with checks := r.checks + 1 }
-    if (X87.parseHexOutput s).map BitVec.toNat != some (canon80 n) then
+    if (X87.Ext.parseHexOutput s).map (·.toBits.toNat) != some (canon80 n) then
       r ← r.fail s!"{tag} x87 hex round trip {hex20 n}: {s}"
     if cls80 n == .unsupported then
       r := { r with checks := r.checks + 1 }

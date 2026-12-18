@@ -334,6 +334,21 @@ def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
     if x.fxam != Ref.fxam x.toBits then fail s!"fxam {hx}" fails; fails := fails + 1
     if (x.neg, (Ref.fchs x.toBits).2) != Ext.lift (Ref.fchs x.toBits) then fail s!"neg {hx}" fails; fails := fails + 1
     if (x.abs, (Ref.fabs x.toBits).2) != Ext.lift (Ref.fabs x.toBits) then fail s!"abs {hx}" fails; fails := fails + 1
+    -- the environment forms, with `C1` and a sticky flag preset: the value is
+    -- written, `C1` is cleared, the sticky flag stays; a pending exception
+    -- (a set flag whose exception is unmasked) gives `none`
+    let envS : X87.Env := { sw := { flags := { precision := true }, c1 := true } }
+    let envP : X87.Env := { cw := 0x037E, sw := { flags := { invalid := true }, c1 := true } }
+    let envOk (r : Option (X87.Step Ext)) (v : Ext) : Bool :=
+      match r with
+      | some st => st.dest == some v && st.pops && !st.sw.c1 && st.sw.flags == envS.sw.flags &&
+          !st.sw.es
+      | none => false
+    checked := checked + 4
+    if !envOk (Ext.negEnv envS x) x.neg then fail s!"negEnv {hx}" fails; fails := fails + 1
+    if !envOk (Ext.absEnv envS x) x.abs then fail s!"absEnv {hx}" fails; fails := fails + 1
+    if (Ext.negEnv envP x).isSome then fail s!"negEnv pending {hx}" fails; fails := fails + 1
+    if (Ext.absEnv envP x).isSome then fail s!"absEnv pending {hx}" fails; fails := fails + 1
   for a in inputs64 do
     checked := checked + 2
     let hb := s!"{a.toBits.toNat}"

@@ -29,6 +29,7 @@ def «p_X86Float_X87_Ext_instRepr» := @X86Float.X87.Ext.instRepr
 def «p_X86Float_X87_Ext_instToString» := @X86Float.X87.Ext.instToString
 def «p_X86Float_X87_Ext_lift» := @X86Float.X87.Ext.lift
 def «p_X86Float_X87_Ext_ofBits» := @X86Float.X87.Ext.ofBits
+def «p_X86Float_X87_Ext_parseHexOutput» := @X86Float.X87.Ext.parseHexOutput
 def «p_X86Float_X87_Ext_toBits» := @X86Float.X87.Ext.toBits
 def «p_X86Float_X87_Ext_toHexString» := @X86Float.X87.Ext.toHexString
 def «p_X86Float_X87_Ext_toValueString» := @X86Float.X87.Ext.toValueString

@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.API
+public import X86Float.API.Basic
 public import X86Float.C.Basic
 public import X86Float.Fast.C
 
