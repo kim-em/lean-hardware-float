@@ -8,7 +8,6 @@ Proofs use `lia`, not `omega` (PR #34).
 
 - Checked on v4.38.0-rc1 at the bump: fresh `.lake` build of the three libraries and all 21 `lean_exe` targets (1130 jobs); `lake test` (47,392,682 checks, 0 failures); `scripts/audit.sh` (19,977 theorems, 0 problems); `scripts/hw-tests.sh ci` on AMD EPYC 9R14 (413,847,811 checks, 0 failures); `scripts/a64-hw-tests.sh ci` on Graviton4 (1,532,015,136 checks, 0 failures, traps grid skipped: no FPCR trap enable sticks).
 - On the latest stable, v4.37.0: `lake build` (489 jobs) and `scripts/audit.sh` (19,413 theorems, 0 problems) pass, checked locally at the bump.
-- `scripts/consumer-tests.sh` passes against lean-verified-asm d905d0e and Kraken 35c1bf1 (tests/consumers/pins.txt), both on v4.38.0-rc1; `scripts/consumer-tests-selftest.sh` passes (6 checks).
 - The consumer check (`scripts/consumer-tests.sh`, CI job `consumers`) is suspended for the value-type API wave (PLAN.md, *Testing* 8): Kraken 35c1bf1 does not build against the value-type x86 API.
 - `site/` is on v4.38.0-rc1 with Verso `v4.38.0-rc1`; CI, Pages and the README build it with `lake -d site exe demo-site --output _out`.
 
