@@ -1639,7 +1639,12 @@ an encoding (`outB f (faddU f env rm (toU a) (toU b)) = IEEEFloat.Spec.add
 `Fast.F64` (`AArch64Float/FastAPI.lean`) mirror every API function: each
 reads the `bits` of its operands, runs the word kernel, and builds its
 result from the kernel's word (`Fast/Values.lean`: `w16`, `v16`, `out16`,
-…), and an `opEnv` form passes the kernel's result to `finish`. A kernel's
+…), and an `opEnv` form passes the kernel's result to `finishU` (`ok` when
+no trap is enabled, otherwise `finish`). An operation runs a kernel's word
+path when its guard holds, then the NaN path, and otherwise the kernel's
+fallback, the reference at `a64PN env` (`a64P env`, not inlined): the word
+and NaN paths read only fields of `a64P env`, so an `opEnv` form builds the
+policy record only for the reference. A kernel's
 word path builds no `BitVec` or `Nat` for an operand or a result; its
 fallback to the reference rebuilds the operands it leaves to `Ref` as
 `BitVec`s (for example a zero or infinite operand of `addUP`, or a

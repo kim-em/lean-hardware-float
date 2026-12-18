@@ -41,7 +41,7 @@ namespace F16
 @[csimp] theorem addEnv_eq_fast : @addEnv = @Fast.F16.addEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.addEnv, AArch64Float.Fast.F16.addEnv, EnvOps.fadd, Spec.fadd,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.faddU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem subWith_eq_fast : @subWith = @Fast.F16.subWith := by
@@ -55,7 +55,7 @@ namespace F16
 @[csimp] theorem subEnv_eq_fast : @subEnv = @Fast.F16.subEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.subEnv, AArch64Float.Fast.F16.subEnv, EnvOps.fsub, Spec.fsub,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fsubU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem mulWith_eq_fast : @mulWith = @Fast.F16.mulWith := by
@@ -69,7 +69,7 @@ namespace F16
 @[csimp] theorem mulEnv_eq_fast : @mulEnv = @Fast.F16.mulEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.mulEnv, AArch64Float.Fast.F16.mulEnv, EnvOps.fmul, Spec.fmul,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fmulU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem divWith_eq_fast : @divWith = @Fast.F16.divWith := by
@@ -83,7 +83,7 @@ namespace F16
 @[csimp] theorem divEnv_eq_fast : @divEnv = @Fast.F16.divEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.divEnv, AArch64Float.Fast.F16.divEnv, EnvOps.fdiv, Spec.fdiv,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fdivU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem nmulWith_eq_fast : @nmulWith = @Fast.F16.nmulWith := by
@@ -95,7 +95,7 @@ namespace F16
 @[csimp] theorem nmulEnv_eq_fast : @nmulEnv = @Fast.F16.nmulEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.nmulEnv, AArch64Float.Fast.F16.nmulEnv, EnvOps.fnmul, Spec.fnmul,
-    Spec.fmul, Fast.map_finish16, Outcome.map_finish,
+    Spec.fmul, Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fmulU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_fneg16, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem minWith_eq_fast : @minWith = @Fast.F16.minWith := by
@@ -109,7 +109,7 @@ namespace F16
 @[csimp] theorem minEnv_eq_fast : @minEnv = @Fast.F16.minEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.minEnv, AArch64Float.Fast.F16.minEnv, EnvOps.fmin, Spec.fmin,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.minMaxU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 false a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem maxWith_eq_fast : @maxWith = @Fast.F16.maxWith := by
@@ -123,7 +123,7 @@ namespace F16
 @[csimp] theorem maxEnv_eq_fast : @maxEnv = @Fast.F16.maxEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.maxEnv, AArch64Float.Fast.F16.maxEnv, EnvOps.fmax, Spec.fmax,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.minMaxU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 true a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem minnmWith_eq_fast : @minnmWith = @Fast.F16.minnmWith := by
@@ -137,7 +137,7 @@ namespace F16
 @[csimp] theorem minnmEnv_eq_fast : @minnmEnv = @Fast.F16.minnmEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.minnmEnv, AArch64Float.Fast.F16.minnmEnv, EnvOps.fminnm, Spec.fminnm,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.minMaxNumU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 false a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem maxnmWith_eq_fast : @maxnmWith = @Fast.F16.maxnmWith := by
@@ -151,7 +151,7 @@ namespace F16
 @[csimp] theorem maxnmEnv_eq_fast : @maxnmEnv = @Fast.F16.maxnmEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.maxnmEnv, AArch64Float.Fast.F16.maxnmEnv, EnvOps.fmaxnm, Spec.fmaxnm,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.minMaxNumU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 true a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem sqrtWith_eq_fast : @sqrtWith = @Fast.F16.sqrtWith := by
@@ -165,7 +165,7 @@ namespace F16
 @[csimp] theorem sqrtEnv_eq_fast : @sqrtEnv = @Fast.F16.sqrtEnv := by
   funext env a impl
   simp only [AArch64Float.F16.sqrtEnv, AArch64Float.Fast.F16.sqrtEnv, EnvOps.fsqrt, Spec.fsqrt,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fsqrtU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode a.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem maddWith_eq_fast : @maddWith = @Fast.F16.maddWith := by
@@ -179,7 +179,7 @@ namespace F16
 @[csimp] theorem maddEnv_eq_fast : @maddEnv = @Fast.F16.maddEnv := by
   funext env n m a impl
   simp only [AArch64Float.F16.maddEnv, AArch64Float.Fast.F16.maddEnv, EnvOps.fmadd, Spec.fmadd,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode n.toBits m.toBits a.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16]
 @[csimp] theorem msubWith_eq_fast : @msubWith = @Fast.F16.msubWith := by
@@ -191,7 +191,7 @@ namespace F16
 @[csimp] theorem msubEnv_eq_fast : @msubEnv = @Fast.F16.msubEnv := by
   funext env n m a impl
   simp only [AArch64Float.F16.msubEnv, AArch64Float.Fast.F16.msubEnv, EnvOps.fmsub, Spec.fmsub,
-    Spec.fmadd, Fast.map_finish16, Outcome.map_finish,
+    Spec.fmadd, Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode (Spec.fneg Format.binary16 n.toBits) m.toBits a.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16, Fast.toU_fneg16]
 @[csimp] theorem nmaddWith_eq_fast : @nmaddWith = @Fast.F16.nmaddWith := by
@@ -203,7 +203,7 @@ namespace F16
 @[csimp] theorem nmaddEnv_eq_fast : @nmaddEnv = @Fast.F16.nmaddEnv := by
   funext env n m a impl
   simp only [AArch64Float.F16.nmaddEnv, AArch64Float.Fast.F16.nmaddEnv, EnvOps.fnmadd, Spec.fnmadd,
-    Spec.fmadd, Fast.map_finish16, Outcome.map_finish,
+    Spec.fmadd, Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode (Spec.fneg Format.binary16 n.toBits) m.toBits (Spec.fneg Format.binary16 a.toBits),
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16, Fast.toU_fneg16]
 @[csimp] theorem nmsubWith_eq_fast : @nmsubWith = @Fast.F16.nmsubWith := by
@@ -215,7 +215,7 @@ namespace F16
 @[csimp] theorem nmsubEnv_eq_fast : @nmsubEnv = @Fast.F16.nmsubEnv := by
   funext env n m a impl
   simp only [AArch64Float.F16.nmsubEnv, AArch64Float.Fast.F16.nmsubEnv, EnvOps.fnmsub, Spec.fnmsub,
-    Spec.fmadd, Fast.map_finish16, Outcome.map_finish,
+    Spec.fmadd, Fast.finishU_eq, Fast.flushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode n.toBits m.toBits (Spec.fneg Format.binary16 a.toBits),
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f16, Fast.toU_fneg16]
 @[csimp] theorem cmpWith_eq_fast : @cmpWith = @Fast.F16.cmpWith := by
@@ -229,6 +229,7 @@ namespace F16
 @[csimp] theorem cmpEnv_eq_fast : @cmpEnv = @Fast.F16.cmpEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.cmpEnv, AArch64Float.Fast.F16.cmpEnv, EnvOps.fcmp, Spec.fcmp,
+    Fast.finishU_id,
     ← Fast.fpCompareU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 false a.toBits b.toBits,
     Fast.toU_f16]
 @[csimp] theorem cmpeWith_eq_fast : @cmpeWith = @Fast.F16.cmpeWith := by
@@ -242,6 +243,7 @@ namespace F16
 @[csimp] theorem cmpeEnv_eq_fast : @cmpeEnv = @Fast.F16.cmpeEnv := by
   funext env a b impl
   simp only [AArch64Float.F16.cmpeEnv, AArch64Float.Fast.F16.cmpeEnv, EnvOps.fcmpe, Spec.fcmpe,
+    Fast.finishU_id,
     ← Fast.fpCompareU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 true a.toBits b.toBits,
     Fast.toU_f16]
 @[csimp] theorem eqWith_eq_fast : @eqWith = @Fast.F16.eqWith := by
@@ -254,7 +256,7 @@ namespace F16
   simp only [AArch64Float.F16.eq, AArch64Float.Fast.F16.eq, eqWith_eq_fast]
 @[csimp] theorem eqEnv_eq_fast : @eqEnv = @Fast.F16.eqEnv := by
   funext env a b impl
-  simp only [AArch64Float.F16.eqEnv, AArch64Float.Fast.F16.eqEnv,
+  simp only [AArch64Float.F16.eqEnv, AArch64Float.Fast.F16.eqEnv, Fast.finishU_id,
     ← Fast.eqU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 a.toBits b.toBits,
     Fast.toU_f16]
 @[csimp] theorem ltWith_eq_fast : @ltWith = @Fast.F16.ltWith := by
@@ -267,7 +269,7 @@ namespace F16
   simp only [AArch64Float.F16.lt, AArch64Float.Fast.F16.lt, ltWith_eq_fast]
 @[csimp] theorem ltEnv_eq_fast : @ltEnv = @Fast.F16.ltEnv := by
   funext env a b impl
-  simp only [AArch64Float.F16.ltEnv, AArch64Float.Fast.F16.ltEnv,
+  simp only [AArch64Float.F16.ltEnv, AArch64Float.Fast.F16.ltEnv, Fast.finishU_id,
     ← Fast.ltU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 a.toBits b.toBits,
     Fast.toU_f16]
 @[csimp] theorem leWith_eq_fast : @leWith = @Fast.F16.leWith := by
@@ -280,7 +282,7 @@ namespace F16
   simp only [AArch64Float.F16.le, AArch64Float.Fast.F16.le, leWith_eq_fast]
 @[csimp] theorem leEnv_eq_fast : @leEnv = @Fast.F16.leEnv := by
   funext env a b impl
-  simp only [AArch64Float.F16.leEnv, AArch64Float.Fast.F16.leEnv,
+  simp only [AArch64Float.F16.leEnv, AArch64Float.Fast.F16.leEnv, Fast.finishU_id,
     ← Fast.leU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 a.toBits b.toBits,
     Fast.toU_f16]
 @[csimp] theorem unorderedWith_eq_fast : @unorderedWith = @Fast.F16.unorderedWith := by
@@ -293,7 +295,7 @@ namespace F16
   simp only [AArch64Float.F16.unordered, AArch64Float.Fast.F16.unordered, unorderedWith_eq_fast]
 @[csimp] theorem unorderedEnv_eq_fast : @unorderedEnv = @Fast.F16.unorderedEnv := by
   funext env a b impl
-  simp only [AArch64Float.F16.unorderedEnv, AArch64Float.Fast.F16.unorderedEnv,
+  simp only [AArch64Float.F16.unorderedEnv, AArch64Float.Fast.F16.unorderedEnv, Fast.finishU_id,
     ← Fast.unorderedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 a.toBits b.toBits,
     Fast.toU_f16]
 @[csimp] theorem toF32With_eq_fast : @toF32With = @Fast.F16.toF32With := by
@@ -308,7 +310,7 @@ namespace F16
 @[csimp] theorem toF32Env_eq_fast : @toF32Env = @Fast.F16.toF32Env := by
   funext env a impl
   simp only [AArch64Float.F16.toF32Env, AArch64Float.Fast.F16.toF32Env, EnvOps.fcvt, Spec.fcvt,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.fcvtFlushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fcvtU_spec env IEEEFloat.Fast.good_binary16 IEEEFloat.Fast.good_binary32 env.mode a.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f16]
 @[csimp] theorem toF64With_eq_fast : @toF64With = @Fast.F16.toF64With := by
@@ -323,7 +325,7 @@ namespace F16
 @[csimp] theorem toF64Env_eq_fast : @toF64Env = @Fast.F16.toF64Env := by
   funext env a impl
   simp only [AArch64Float.F16.toF64Env, AArch64Float.Fast.F16.toF64Env, EnvOps.fcvt, Spec.fcvt,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.fcvtFlushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fcvtU_spec env IEEEFloat.Fast.good_binary16 IEEEFloat.Fast.good_binary64 env.mode a.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f16]
 @[csimp] theorem ofInt32With_eq_fast : @ofInt32With = @Fast.F16.ofInt32With := by
@@ -337,7 +339,7 @@ namespace F16
 @[csimp] theorem ofInt32Env_eq_fast : @ofInt32Env = @Fast.F16.ofInt32Env := by
   funext env n impl
   simp only [AArch64Float.F16.ofInt32Env, AArch64Float.Fast.F16.ofInt32Env, EnvOps.scvtf,
-    Spec.scvtf, Fast.map_finish16, Outcome.map_finish, Fast.toInt_toBitVec32,
+    Spec.scvtf, Fast.finishU_eq, Fast.map_finish16, Outcome.map_finish, Fast.toInt_toBitVec32,
     ← Fast.ofIntU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode n.toInt, Fast.outB,
     Fast.ofBits_ofU16]
 @[csimp] theorem ofInt64With_eq_fast : @ofInt64With = @Fast.F16.ofInt64With := by
@@ -351,7 +353,7 @@ namespace F16
 @[csimp] theorem ofInt64Env_eq_fast : @ofInt64Env = @Fast.F16.ofInt64Env := by
   funext env n impl
   simp only [AArch64Float.F16.ofInt64Env, AArch64Float.Fast.F16.ofInt64Env, EnvOps.scvtf,
-    Spec.scvtf, Fast.map_finish16, Outcome.map_finish, Fast.toInt_toBitVec64,
+    Spec.scvtf, Fast.finishU_eq, Fast.map_finish16, Outcome.map_finish, Fast.toInt_toBitVec64,
     ← Fast.ofIntU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode n.toInt, Fast.outB,
     Fast.ofBits_ofU16]
 @[csimp] theorem ofUInt32With_eq_fast : @ofUInt32With = @Fast.F16.ofUInt32With := by
@@ -365,7 +367,7 @@ namespace F16
 @[csimp] theorem ofUInt32Env_eq_fast : @ofUInt32Env = @Fast.F16.ofUInt32Env := by
   funext env n impl
   simp only [AArch64Float.F16.ofUInt32Env, AArch64Float.Fast.F16.ofUInt32Env, EnvOps.ucvtf,
-    Spec.ucvtf, Fast.map_finish16, Outcome.map_finish, Fast.toNat_toBitVec32,
+    Spec.ucvtf, Fast.finishU_eq, Fast.map_finish16, Outcome.map_finish, Fast.toNat_toBitVec32,
     ← Fast.ofIntU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode (n.toNat : Int),
     Fast.outB, Fast.ofBits_ofU16]
 @[csimp] theorem ofUInt64With_eq_fast : @ofUInt64With = @Fast.F16.ofUInt64With := by
@@ -379,7 +381,7 @@ namespace F16
 @[csimp] theorem ofUInt64Env_eq_fast : @ofUInt64Env = @Fast.F16.ofUInt64Env := by
   funext env n impl
   simp only [AArch64Float.F16.ofUInt64Env, AArch64Float.Fast.F16.ofUInt64Env, EnvOps.ucvtf,
-    Spec.ucvtf, Fast.map_finish16, Outcome.map_finish, Fast.toNat_toBitVec64,
+    Spec.ucvtf, Fast.finishU_eq, Fast.map_finish16, Outcome.map_finish, Fast.toNat_toBitVec64,
     ← Fast.ofIntU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 env.mode (n.toNat : Int),
     Fast.outB, Fast.ofBits_ofU16]
 @[csimp] theorem cvtzs32With_eq_fast : @cvtzs32With = @Fast.F16.cvtzs32With := by
@@ -393,7 +395,7 @@ namespace F16
 @[csimp] theorem cvtzs32Env_eq_fast : @cvtzs32Env = @Fast.F16.cvtzs32Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtzs32Env, AArch64Float.Fast.F16.cvtzs32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .towardZero true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtzs64With_eq_fast : @cvtzs64With = @Fast.F16.cvtzs64With := by
@@ -407,7 +409,7 @@ namespace F16
 @[csimp] theorem cvtzs64Env_eq_fast : @cvtzs64Env = @Fast.F16.cvtzs64Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtzs64Env, AArch64Float.Fast.F16.cvtzs64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .towardZero true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtzu32With_eq_fast : @cvtzu32With = @Fast.F16.cvtzu32With := by
@@ -421,7 +423,7 @@ namespace F16
 @[csimp] theorem cvtzu32Env_eq_fast : @cvtzu32Env = @Fast.F16.cvtzu32Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtzu32Env, AArch64Float.Fast.F16.cvtzu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .towardZero false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtzu64With_eq_fast : @cvtzu64With = @Fast.F16.cvtzu64With := by
@@ -435,7 +437,7 @@ namespace F16
 @[csimp] theorem cvtzu64Env_eq_fast : @cvtzu64Env = @Fast.F16.cvtzu64Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtzu64Env, AArch64Float.Fast.F16.cvtzu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .towardZero false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtns32With_eq_fast : @cvtns32With = @Fast.F16.cvtns32With := by
@@ -449,7 +451,7 @@ namespace F16
 @[csimp] theorem cvtns32Env_eq_fast : @cvtns32Env = @Fast.F16.cvtns32Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtns32Env, AArch64Float.Fast.F16.cvtns32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .nearestEven true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtns64With_eq_fast : @cvtns64With = @Fast.F16.cvtns64With := by
@@ -463,7 +465,7 @@ namespace F16
 @[csimp] theorem cvtns64Env_eq_fast : @cvtns64Env = @Fast.F16.cvtns64Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtns64Env, AArch64Float.Fast.F16.cvtns64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .nearestEven true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtnu32With_eq_fast : @cvtnu32With = @Fast.F16.cvtnu32With := by
@@ -477,7 +479,7 @@ namespace F16
 @[csimp] theorem cvtnu32Env_eq_fast : @cvtnu32Env = @Fast.F16.cvtnu32Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtnu32Env, AArch64Float.Fast.F16.cvtnu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .nearestEven false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtnu64With_eq_fast : @cvtnu64With = @Fast.F16.cvtnu64With := by
@@ -491,7 +493,7 @@ namespace F16
 @[csimp] theorem cvtnu64Env_eq_fast : @cvtnu64Env = @Fast.F16.cvtnu64Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtnu64Env, AArch64Float.Fast.F16.cvtnu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .nearestEven false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtas32With_eq_fast : @cvtas32With = @Fast.F16.cvtas32With := by
@@ -505,7 +507,7 @@ namespace F16
 @[csimp] theorem cvtas32Env_eq_fast : @cvtas32Env = @Fast.F16.cvtas32Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtas32Env, AArch64Float.Fast.F16.cvtas32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .nearestAway true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtas64With_eq_fast : @cvtas64With = @Fast.F16.cvtas64With := by
@@ -519,7 +521,7 @@ namespace F16
 @[csimp] theorem cvtas64Env_eq_fast : @cvtas64Env = @Fast.F16.cvtas64Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtas64Env, AArch64Float.Fast.F16.cvtas64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .nearestAway true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtau32With_eq_fast : @cvtau32With = @Fast.F16.cvtau32With := by
@@ -533,7 +535,7 @@ namespace F16
 @[csimp] theorem cvtau32Env_eq_fast : @cvtau32Env = @Fast.F16.cvtau32Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtau32Env, AArch64Float.Fast.F16.cvtau32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .nearestAway false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtau64With_eq_fast : @cvtau64With = @Fast.F16.cvtau64With := by
@@ -547,7 +549,7 @@ namespace F16
 @[csimp] theorem cvtau64Env_eq_fast : @cvtau64Env = @Fast.F16.cvtau64Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtau64Env, AArch64Float.Fast.F16.cvtau64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .nearestAway false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtms32With_eq_fast : @cvtms32With = @Fast.F16.cvtms32With := by
@@ -561,7 +563,7 @@ namespace F16
 @[csimp] theorem cvtms32Env_eq_fast : @cvtms32Env = @Fast.F16.cvtms32Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtms32Env, AArch64Float.Fast.F16.cvtms32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .down true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtms64With_eq_fast : @cvtms64With = @Fast.F16.cvtms64With := by
@@ -575,7 +577,7 @@ namespace F16
 @[csimp] theorem cvtms64Env_eq_fast : @cvtms64Env = @Fast.F16.cvtms64Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtms64Env, AArch64Float.Fast.F16.cvtms64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .down true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtmu32With_eq_fast : @cvtmu32With = @Fast.F16.cvtmu32With := by
@@ -589,7 +591,7 @@ namespace F16
 @[csimp] theorem cvtmu32Env_eq_fast : @cvtmu32Env = @Fast.F16.cvtmu32Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtmu32Env, AArch64Float.Fast.F16.cvtmu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .down false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtmu64With_eq_fast : @cvtmu64With = @Fast.F16.cvtmu64With := by
@@ -603,7 +605,7 @@ namespace F16
 @[csimp] theorem cvtmu64Env_eq_fast : @cvtmu64Env = @Fast.F16.cvtmu64Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtmu64Env, AArch64Float.Fast.F16.cvtmu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .down false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtps32With_eq_fast : @cvtps32With = @Fast.F16.cvtps32With := by
@@ -617,7 +619,7 @@ namespace F16
 @[csimp] theorem cvtps32Env_eq_fast : @cvtps32Env = @Fast.F16.cvtps32Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtps32Env, AArch64Float.Fast.F16.cvtps32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .up true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtps64With_eq_fast : @cvtps64With = @Fast.F16.cvtps64With := by
@@ -631,7 +633,7 @@ namespace F16
 @[csimp] theorem cvtps64Env_eq_fast : @cvtps64Env = @Fast.F16.cvtps64Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtps64Env, AArch64Float.Fast.F16.cvtps64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .up true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtpu32With_eq_fast : @cvtpu32With = @Fast.F16.cvtpu32With := by
@@ -645,7 +647,7 @@ namespace F16
 @[csimp] theorem cvtpu32Env_eq_fast : @cvtpu32Env = @Fast.F16.cvtpu32Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtpu32Env, AArch64Float.Fast.F16.cvtpu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .up false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtpu64With_eq_fast : @cvtpu64With = @Fast.F16.cvtpu64With := by
@@ -659,7 +661,7 @@ namespace F16
 @[csimp] theorem cvtpu64Env_eq_fast : @cvtpu64Env = @Fast.F16.cvtpu64Env := by
   funext env a impl
   simp only [AArch64Float.F16.cvtpu64Env, AArch64Float.Fast.F16.cvtpu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f16,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f16,
     Fast.toFixedU_spec Format.binary16 env IEEEFloat.Fast.good_binary16 .up false 64 a.toBits,
     Fast.u64_eq]
 
@@ -678,7 +680,7 @@ namespace F32
 @[csimp] theorem addEnv_eq_fast : @addEnv = @Fast.F32.addEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.addEnv, AArch64Float.Fast.F32.addEnv, EnvOps.fadd, Spec.fadd,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.faddU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem subWith_eq_fast : @subWith = @Fast.F32.subWith := by
@@ -692,7 +694,7 @@ namespace F32
 @[csimp] theorem subEnv_eq_fast : @subEnv = @Fast.F32.subEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.subEnv, AArch64Float.Fast.F32.subEnv, EnvOps.fsub, Spec.fsub,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fsubU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem mulWith_eq_fast : @mulWith = @Fast.F32.mulWith := by
@@ -706,7 +708,7 @@ namespace F32
 @[csimp] theorem mulEnv_eq_fast : @mulEnv = @Fast.F32.mulEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.mulEnv, AArch64Float.Fast.F32.mulEnv, EnvOps.fmul, Spec.fmul,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fmulU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem divWith_eq_fast : @divWith = @Fast.F32.divWith := by
@@ -720,7 +722,7 @@ namespace F32
 @[csimp] theorem divEnv_eq_fast : @divEnv = @Fast.F32.divEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.divEnv, AArch64Float.Fast.F32.divEnv, EnvOps.fdiv, Spec.fdiv,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fdivU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem nmulWith_eq_fast : @nmulWith = @Fast.F32.nmulWith := by
@@ -732,7 +734,7 @@ namespace F32
 @[csimp] theorem nmulEnv_eq_fast : @nmulEnv = @Fast.F32.nmulEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.nmulEnv, AArch64Float.Fast.F32.nmulEnv, EnvOps.fnmul, Spec.fnmul,
-    Spec.fmul, Fast.map_finish32, Outcome.map_finish,
+    Spec.fmul, Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fmulU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_fneg32, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem minWith_eq_fast : @minWith = @Fast.F32.minWith := by
@@ -746,7 +748,7 @@ namespace F32
 @[csimp] theorem minEnv_eq_fast : @minEnv = @Fast.F32.minEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.minEnv, AArch64Float.Fast.F32.minEnv, EnvOps.fmin, Spec.fmin,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.minMaxU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 false a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem maxWith_eq_fast : @maxWith = @Fast.F32.maxWith := by
@@ -760,7 +762,7 @@ namespace F32
 @[csimp] theorem maxEnv_eq_fast : @maxEnv = @Fast.F32.maxEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.maxEnv, AArch64Float.Fast.F32.maxEnv, EnvOps.fmax, Spec.fmax,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.minMaxU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 true a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem minnmWith_eq_fast : @minnmWith = @Fast.F32.minnmWith := by
@@ -774,7 +776,7 @@ namespace F32
 @[csimp] theorem minnmEnv_eq_fast : @minnmEnv = @Fast.F32.minnmEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.minnmEnv, AArch64Float.Fast.F32.minnmEnv, EnvOps.fminnm, Spec.fminnm,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.minMaxNumU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 false a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem maxnmWith_eq_fast : @maxnmWith = @Fast.F32.maxnmWith := by
@@ -788,7 +790,7 @@ namespace F32
 @[csimp] theorem maxnmEnv_eq_fast : @maxnmEnv = @Fast.F32.maxnmEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.maxnmEnv, AArch64Float.Fast.F32.maxnmEnv, EnvOps.fmaxnm, Spec.fmaxnm,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.minMaxNumU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 true a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem sqrtWith_eq_fast : @sqrtWith = @Fast.F32.sqrtWith := by
@@ -802,7 +804,7 @@ namespace F32
 @[csimp] theorem sqrtEnv_eq_fast : @sqrtEnv = @Fast.F32.sqrtEnv := by
   funext env a impl
   simp only [AArch64Float.F32.sqrtEnv, AArch64Float.Fast.F32.sqrtEnv, EnvOps.fsqrt, Spec.fsqrt,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fsqrtU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode a.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem maddWith_eq_fast : @maddWith = @Fast.F32.maddWith := by
@@ -816,7 +818,7 @@ namespace F32
 @[csimp] theorem maddEnv_eq_fast : @maddEnv = @Fast.F32.maddEnv := by
   funext env n m a impl
   simp only [AArch64Float.F32.maddEnv, AArch64Float.Fast.F32.maddEnv, EnvOps.fmadd, Spec.fmadd,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode n.toBits m.toBits a.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32]
 @[csimp] theorem msubWith_eq_fast : @msubWith = @Fast.F32.msubWith := by
@@ -828,7 +830,7 @@ namespace F32
 @[csimp] theorem msubEnv_eq_fast : @msubEnv = @Fast.F32.msubEnv := by
   funext env n m a impl
   simp only [AArch64Float.F32.msubEnv, AArch64Float.Fast.F32.msubEnv, EnvOps.fmsub, Spec.fmsub,
-    Spec.fmadd, Fast.map_finish32, Outcome.map_finish,
+    Spec.fmadd, Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode (Spec.fneg Format.binary32 n.toBits) m.toBits a.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32, Fast.toU_fneg32]
 @[csimp] theorem nmaddWith_eq_fast : @nmaddWith = @Fast.F32.nmaddWith := by
@@ -840,7 +842,7 @@ namespace F32
 @[csimp] theorem nmaddEnv_eq_fast : @nmaddEnv = @Fast.F32.nmaddEnv := by
   funext env n m a impl
   simp only [AArch64Float.F32.nmaddEnv, AArch64Float.Fast.F32.nmaddEnv, EnvOps.fnmadd, Spec.fnmadd,
-    Spec.fmadd, Fast.map_finish32, Outcome.map_finish,
+    Spec.fmadd, Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode (Spec.fneg Format.binary32 n.toBits) m.toBits (Spec.fneg Format.binary32 a.toBits),
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32, Fast.toU_fneg32]
 @[csimp] theorem nmsubWith_eq_fast : @nmsubWith = @Fast.F32.nmsubWith := by
@@ -852,7 +854,7 @@ namespace F32
 @[csimp] theorem nmsubEnv_eq_fast : @nmsubEnv = @Fast.F32.nmsubEnv := by
   funext env n m a impl
   simp only [AArch64Float.F32.nmsubEnv, AArch64Float.Fast.F32.nmsubEnv, EnvOps.fnmsub, Spec.fnmsub,
-    Spec.fmadd, Fast.map_finish32, Outcome.map_finish,
+    Spec.fmadd, Fast.finishU_eq, Fast.flushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode n.toBits m.toBits (Spec.fneg Format.binary32 a.toBits),
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f32, Fast.toU_fneg32]
 @[csimp] theorem cmpWith_eq_fast : @cmpWith = @Fast.F32.cmpWith := by
@@ -866,6 +868,7 @@ namespace F32
 @[csimp] theorem cmpEnv_eq_fast : @cmpEnv = @Fast.F32.cmpEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.cmpEnv, AArch64Float.Fast.F32.cmpEnv, EnvOps.fcmp, Spec.fcmp,
+    Fast.finishU_id,
     ← Fast.fpCompareU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 false a.toBits b.toBits,
     Fast.toU_f32]
 @[csimp] theorem cmpeWith_eq_fast : @cmpeWith = @Fast.F32.cmpeWith := by
@@ -879,6 +882,7 @@ namespace F32
 @[csimp] theorem cmpeEnv_eq_fast : @cmpeEnv = @Fast.F32.cmpeEnv := by
   funext env a b impl
   simp only [AArch64Float.F32.cmpeEnv, AArch64Float.Fast.F32.cmpeEnv, EnvOps.fcmpe, Spec.fcmpe,
+    Fast.finishU_id,
     ← Fast.fpCompareU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 true a.toBits b.toBits,
     Fast.toU_f32]
 @[csimp] theorem eqWith_eq_fast : @eqWith = @Fast.F32.eqWith := by
@@ -891,7 +895,7 @@ namespace F32
   simp only [AArch64Float.F32.eq, AArch64Float.Fast.F32.eq, eqWith_eq_fast]
 @[csimp] theorem eqEnv_eq_fast : @eqEnv = @Fast.F32.eqEnv := by
   funext env a b impl
-  simp only [AArch64Float.F32.eqEnv, AArch64Float.Fast.F32.eqEnv,
+  simp only [AArch64Float.F32.eqEnv, AArch64Float.Fast.F32.eqEnv, Fast.finishU_id,
     ← Fast.eqU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 a.toBits b.toBits,
     Fast.toU_f32]
 @[csimp] theorem ltWith_eq_fast : @ltWith = @Fast.F32.ltWith := by
@@ -904,7 +908,7 @@ namespace F32
   simp only [AArch64Float.F32.lt, AArch64Float.Fast.F32.lt, ltWith_eq_fast]
 @[csimp] theorem ltEnv_eq_fast : @ltEnv = @Fast.F32.ltEnv := by
   funext env a b impl
-  simp only [AArch64Float.F32.ltEnv, AArch64Float.Fast.F32.ltEnv,
+  simp only [AArch64Float.F32.ltEnv, AArch64Float.Fast.F32.ltEnv, Fast.finishU_id,
     ← Fast.ltU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 a.toBits b.toBits,
     Fast.toU_f32]
 @[csimp] theorem leWith_eq_fast : @leWith = @Fast.F32.leWith := by
@@ -917,7 +921,7 @@ namespace F32
   simp only [AArch64Float.F32.le, AArch64Float.Fast.F32.le, leWith_eq_fast]
 @[csimp] theorem leEnv_eq_fast : @leEnv = @Fast.F32.leEnv := by
   funext env a b impl
-  simp only [AArch64Float.F32.leEnv, AArch64Float.Fast.F32.leEnv,
+  simp only [AArch64Float.F32.leEnv, AArch64Float.Fast.F32.leEnv, Fast.finishU_id,
     ← Fast.leU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 a.toBits b.toBits,
     Fast.toU_f32]
 @[csimp] theorem unorderedWith_eq_fast : @unorderedWith = @Fast.F32.unorderedWith := by
@@ -930,7 +934,7 @@ namespace F32
   simp only [AArch64Float.F32.unordered, AArch64Float.Fast.F32.unordered, unorderedWith_eq_fast]
 @[csimp] theorem unorderedEnv_eq_fast : @unorderedEnv = @Fast.F32.unorderedEnv := by
   funext env a b impl
-  simp only [AArch64Float.F32.unorderedEnv, AArch64Float.Fast.F32.unorderedEnv,
+  simp only [AArch64Float.F32.unorderedEnv, AArch64Float.Fast.F32.unorderedEnv, Fast.finishU_id,
     ← Fast.unorderedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 a.toBits b.toBits,
     Fast.toU_f32]
 @[csimp] theorem toF16With_eq_fast : @toF16With = @Fast.F32.toF16With := by
@@ -944,7 +948,7 @@ namespace F32
 @[csimp] theorem toF16Env_eq_fast : @toF16Env = @Fast.F32.toF16Env := by
   funext env a impl
   simp only [AArch64Float.F32.toF16Env, AArch64Float.Fast.F32.toF16Env, EnvOps.fcvt, Spec.fcvt,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.fcvtFlushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fcvtU_spec env IEEEFloat.Fast.good_binary32 IEEEFloat.Fast.good_binary16 env.mode a.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f32]
 @[csimp] theorem toF64With_eq_fast : @toF64With = @Fast.F32.toF64With := by
@@ -959,7 +963,7 @@ namespace F32
 @[csimp] theorem toF64Env_eq_fast : @toF64Env = @Fast.F32.toF64Env := by
   funext env a impl
   simp only [AArch64Float.F32.toF64Env, AArch64Float.Fast.F32.toF64Env, EnvOps.fcvt, Spec.fcvt,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.fcvtFlushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fcvtU_spec env IEEEFloat.Fast.good_binary32 IEEEFloat.Fast.good_binary64 env.mode a.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f32]
 @[csimp] theorem toBF16With_eq_fast : @toBF16With = @Fast.F32.toBF16With := by
@@ -972,8 +976,8 @@ namespace F32
 @[csimp] theorem toBF16Env_eq_fast : @toBF16Env = @Fast.F32.toBF16Env := by
   funext env a impl
   simp only [AArch64Float.F32.toBF16Env, AArch64Float.Fast.F32.toBF16Env, EnvOps.bfcvt, Spec.bfcvt,
-    Fast.map_finishbf, Outcome.map_finish, ← Fast.bfcvtU_spec env env.mode a.toBits, Fast.outB,
-    Fast.ofBits_ofUbf, Fast.toU_f32]
+    Fast.finishU_eq, Fast.flushesbf, Fast.map_finishbf, Outcome.map_finish,
+    ← Fast.bfcvtU_spec env env.mode a.toBits, Fast.outB, Fast.ofBits_ofUbf, Fast.toU_f32]
 @[csimp] theorem ofInt32With_eq_fast : @ofInt32With = @Fast.F32.ofInt32With := by
   funext rm n
   simp only [AArch64Float.F32.ofInt32With, AArch64Float.Fast.F32.ofInt32With,
@@ -985,7 +989,7 @@ namespace F32
 @[csimp] theorem ofInt32Env_eq_fast : @ofInt32Env = @Fast.F32.ofInt32Env := by
   funext env n impl
   simp only [AArch64Float.F32.ofInt32Env, AArch64Float.Fast.F32.ofInt32Env, EnvOps.scvtf,
-    Spec.scvtf, Fast.map_finish32, Outcome.map_finish, Fast.toInt_toBitVec32,
+    Spec.scvtf, Fast.finishU_eq, Fast.map_finish32, Outcome.map_finish, Fast.toInt_toBitVec32,
     ← Fast.ofIntU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode n.toInt, Fast.outB,
     Fast.ofBits_ofU32]
 @[csimp] theorem ofInt64With_eq_fast : @ofInt64With = @Fast.F32.ofInt64With := by
@@ -999,7 +1003,7 @@ namespace F32
 @[csimp] theorem ofInt64Env_eq_fast : @ofInt64Env = @Fast.F32.ofInt64Env := by
   funext env n impl
   simp only [AArch64Float.F32.ofInt64Env, AArch64Float.Fast.F32.ofInt64Env, EnvOps.scvtf,
-    Spec.scvtf, Fast.map_finish32, Outcome.map_finish, Fast.toInt_toBitVec64,
+    Spec.scvtf, Fast.finishU_eq, Fast.map_finish32, Outcome.map_finish, Fast.toInt_toBitVec64,
     ← Fast.ofIntU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode n.toInt, Fast.outB,
     Fast.ofBits_ofU32]
 @[csimp] theorem ofUInt32With_eq_fast : @ofUInt32With = @Fast.F32.ofUInt32With := by
@@ -1013,7 +1017,7 @@ namespace F32
 @[csimp] theorem ofUInt32Env_eq_fast : @ofUInt32Env = @Fast.F32.ofUInt32Env := by
   funext env n impl
   simp only [AArch64Float.F32.ofUInt32Env, AArch64Float.Fast.F32.ofUInt32Env, EnvOps.ucvtf,
-    Spec.ucvtf, Fast.map_finish32, Outcome.map_finish, Fast.toNat_toBitVec32,
+    Spec.ucvtf, Fast.finishU_eq, Fast.map_finish32, Outcome.map_finish, Fast.toNat_toBitVec32,
     ← Fast.ofIntU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode (n.toNat : Int),
     Fast.outB, Fast.ofBits_ofU32]
 @[csimp] theorem ofUInt64With_eq_fast : @ofUInt64With = @Fast.F32.ofUInt64With := by
@@ -1027,7 +1031,7 @@ namespace F32
 @[csimp] theorem ofUInt64Env_eq_fast : @ofUInt64Env = @Fast.F32.ofUInt64Env := by
   funext env n impl
   simp only [AArch64Float.F32.ofUInt64Env, AArch64Float.Fast.F32.ofUInt64Env, EnvOps.ucvtf,
-    Spec.ucvtf, Fast.map_finish32, Outcome.map_finish, Fast.toNat_toBitVec64,
+    Spec.ucvtf, Fast.finishU_eq, Fast.map_finish32, Outcome.map_finish, Fast.toNat_toBitVec64,
     ← Fast.ofIntU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode (n.toNat : Int),
     Fast.outB, Fast.ofBits_ofU32]
 @[csimp] theorem ofInt128With_eq_fast : @ofInt128With = @Fast.F32.ofInt128With := by
@@ -1041,7 +1045,7 @@ namespace F32
 @[csimp] theorem ofInt128Env_eq_fast : @ofInt128Env = @Fast.F32.ofInt128Env := by
   funext env n impl
   simp only [AArch64Float.F32.ofInt128Env, AArch64Float.Fast.F32.ofInt128Env, EnvOps.scvtf,
-    Spec.scvtf, Fast.map_finish32, Outcome.map_finish,
+    Spec.scvtf, Fast.finishU_eq, Fast.map_finish32, Outcome.map_finish,
     ← Fast.ofIntU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode n.toInt, Fast.outB,
     Fast.ofBits_ofU32]
 @[csimp] theorem ofUInt128With_eq_fast : @ofUInt128With = @Fast.F32.ofUInt128With := by
@@ -1055,7 +1059,7 @@ namespace F32
 @[csimp] theorem ofUInt128Env_eq_fast : @ofUInt128Env = @Fast.F32.ofUInt128Env := by
   funext env n impl
   simp only [AArch64Float.F32.ofUInt128Env, AArch64Float.Fast.F32.ofUInt128Env, EnvOps.ucvtf,
-    Spec.ucvtf, Fast.map_finish32, Outcome.map_finish,
+    Spec.ucvtf, Fast.finishU_eq, Fast.map_finish32, Outcome.map_finish,
     ← Fast.ofIntU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 env.mode (n.toNat : Int),
     Fast.outB, Fast.ofBits_ofU32]
 @[csimp] theorem cvtzs32With_eq_fast : @cvtzs32With = @Fast.F32.cvtzs32With := by
@@ -1069,7 +1073,7 @@ namespace F32
 @[csimp] theorem cvtzs32Env_eq_fast : @cvtzs32Env = @Fast.F32.cvtzs32Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtzs32Env, AArch64Float.Fast.F32.cvtzs32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .towardZero true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtzs64With_eq_fast : @cvtzs64With = @Fast.F32.cvtzs64With := by
@@ -1083,7 +1087,7 @@ namespace F32
 @[csimp] theorem cvtzs64Env_eq_fast : @cvtzs64Env = @Fast.F32.cvtzs64Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtzs64Env, AArch64Float.Fast.F32.cvtzs64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .towardZero true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtzu32With_eq_fast : @cvtzu32With = @Fast.F32.cvtzu32With := by
@@ -1097,7 +1101,7 @@ namespace F32
 @[csimp] theorem cvtzu32Env_eq_fast : @cvtzu32Env = @Fast.F32.cvtzu32Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtzu32Env, AArch64Float.Fast.F32.cvtzu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .towardZero false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtzu64With_eq_fast : @cvtzu64With = @Fast.F32.cvtzu64With := by
@@ -1111,7 +1115,7 @@ namespace F32
 @[csimp] theorem cvtzu64Env_eq_fast : @cvtzu64Env = @Fast.F32.cvtzu64Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtzu64Env, AArch64Float.Fast.F32.cvtzu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .towardZero false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtns32With_eq_fast : @cvtns32With = @Fast.F32.cvtns32With := by
@@ -1125,7 +1129,7 @@ namespace F32
 @[csimp] theorem cvtns32Env_eq_fast : @cvtns32Env = @Fast.F32.cvtns32Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtns32Env, AArch64Float.Fast.F32.cvtns32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .nearestEven true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtns64With_eq_fast : @cvtns64With = @Fast.F32.cvtns64With := by
@@ -1139,7 +1143,7 @@ namespace F32
 @[csimp] theorem cvtns64Env_eq_fast : @cvtns64Env = @Fast.F32.cvtns64Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtns64Env, AArch64Float.Fast.F32.cvtns64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .nearestEven true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtnu32With_eq_fast : @cvtnu32With = @Fast.F32.cvtnu32With := by
@@ -1153,7 +1157,7 @@ namespace F32
 @[csimp] theorem cvtnu32Env_eq_fast : @cvtnu32Env = @Fast.F32.cvtnu32Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtnu32Env, AArch64Float.Fast.F32.cvtnu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .nearestEven false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtnu64With_eq_fast : @cvtnu64With = @Fast.F32.cvtnu64With := by
@@ -1167,7 +1171,7 @@ namespace F32
 @[csimp] theorem cvtnu64Env_eq_fast : @cvtnu64Env = @Fast.F32.cvtnu64Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtnu64Env, AArch64Float.Fast.F32.cvtnu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .nearestEven false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtas32With_eq_fast : @cvtas32With = @Fast.F32.cvtas32With := by
@@ -1181,7 +1185,7 @@ namespace F32
 @[csimp] theorem cvtas32Env_eq_fast : @cvtas32Env = @Fast.F32.cvtas32Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtas32Env, AArch64Float.Fast.F32.cvtas32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .nearestAway true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtas64With_eq_fast : @cvtas64With = @Fast.F32.cvtas64With := by
@@ -1195,7 +1199,7 @@ namespace F32
 @[csimp] theorem cvtas64Env_eq_fast : @cvtas64Env = @Fast.F32.cvtas64Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtas64Env, AArch64Float.Fast.F32.cvtas64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .nearestAway true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtau32With_eq_fast : @cvtau32With = @Fast.F32.cvtau32With := by
@@ -1209,7 +1213,7 @@ namespace F32
 @[csimp] theorem cvtau32Env_eq_fast : @cvtau32Env = @Fast.F32.cvtau32Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtau32Env, AArch64Float.Fast.F32.cvtau32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .nearestAway false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtau64With_eq_fast : @cvtau64With = @Fast.F32.cvtau64With := by
@@ -1223,7 +1227,7 @@ namespace F32
 @[csimp] theorem cvtau64Env_eq_fast : @cvtau64Env = @Fast.F32.cvtau64Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtau64Env, AArch64Float.Fast.F32.cvtau64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .nearestAway false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtms32With_eq_fast : @cvtms32With = @Fast.F32.cvtms32With := by
@@ -1237,7 +1241,7 @@ namespace F32
 @[csimp] theorem cvtms32Env_eq_fast : @cvtms32Env = @Fast.F32.cvtms32Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtms32Env, AArch64Float.Fast.F32.cvtms32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .down true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtms64With_eq_fast : @cvtms64With = @Fast.F32.cvtms64With := by
@@ -1251,7 +1255,7 @@ namespace F32
 @[csimp] theorem cvtms64Env_eq_fast : @cvtms64Env = @Fast.F32.cvtms64Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtms64Env, AArch64Float.Fast.F32.cvtms64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .down true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtmu32With_eq_fast : @cvtmu32With = @Fast.F32.cvtmu32With := by
@@ -1265,7 +1269,7 @@ namespace F32
 @[csimp] theorem cvtmu32Env_eq_fast : @cvtmu32Env = @Fast.F32.cvtmu32Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtmu32Env, AArch64Float.Fast.F32.cvtmu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .down false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtmu64With_eq_fast : @cvtmu64With = @Fast.F32.cvtmu64With := by
@@ -1279,7 +1283,7 @@ namespace F32
 @[csimp] theorem cvtmu64Env_eq_fast : @cvtmu64Env = @Fast.F32.cvtmu64Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtmu64Env, AArch64Float.Fast.F32.cvtmu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .down false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtps32With_eq_fast : @cvtps32With = @Fast.F32.cvtps32With := by
@@ -1293,7 +1297,7 @@ namespace F32
 @[csimp] theorem cvtps32Env_eq_fast : @cvtps32Env = @Fast.F32.cvtps32Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtps32Env, AArch64Float.Fast.F32.cvtps32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .up true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtps64With_eq_fast : @cvtps64With = @Fast.F32.cvtps64With := by
@@ -1307,7 +1311,7 @@ namespace F32
 @[csimp] theorem cvtps64Env_eq_fast : @cvtps64Env = @Fast.F32.cvtps64Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtps64Env, AArch64Float.Fast.F32.cvtps64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .up true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtpu32With_eq_fast : @cvtpu32With = @Fast.F32.cvtpu32With := by
@@ -1321,7 +1325,7 @@ namespace F32
 @[csimp] theorem cvtpu32Env_eq_fast : @cvtpu32Env = @Fast.F32.cvtpu32Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtpu32Env, AArch64Float.Fast.F32.cvtpu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .up false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtpu64With_eq_fast : @cvtpu64With = @Fast.F32.cvtpu64With := by
@@ -1335,7 +1339,7 @@ namespace F32
 @[csimp] theorem cvtpu64Env_eq_fast : @cvtpu64Env = @Fast.F32.cvtpu64Env := by
   funext env a impl
   simp only [AArch64Float.F32.cvtpu64Env, AArch64Float.Fast.F32.cvtpu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f32,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f32,
     Fast.toFixedU_spec Format.binary32 env IEEEFloat.Fast.good_binary32 .up false 64 a.toBits,
     Fast.u64_eq]
 
@@ -1354,7 +1358,7 @@ namespace F64
 @[csimp] theorem addEnv_eq_fast : @addEnv = @Fast.F64.addEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.addEnv, AArch64Float.Fast.F64.addEnv, EnvOps.fadd, Spec.fadd,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.faddU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem subWith_eq_fast : @subWith = @Fast.F64.subWith := by
@@ -1368,7 +1372,7 @@ namespace F64
 @[csimp] theorem subEnv_eq_fast : @subEnv = @Fast.F64.subEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.subEnv, AArch64Float.Fast.F64.subEnv, EnvOps.fsub, Spec.fsub,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fsubU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem mulWith_eq_fast : @mulWith = @Fast.F64.mulWith := by
@@ -1382,7 +1386,7 @@ namespace F64
 @[csimp] theorem mulEnv_eq_fast : @mulEnv = @Fast.F64.mulEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.mulEnv, AArch64Float.Fast.F64.mulEnv, EnvOps.fmul, Spec.fmul,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fmulU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem divWith_eq_fast : @divWith = @Fast.F64.divWith := by
@@ -1396,7 +1400,7 @@ namespace F64
 @[csimp] theorem divEnv_eq_fast : @divEnv = @Fast.F64.divEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.divEnv, AArch64Float.Fast.F64.divEnv, EnvOps.fdiv, Spec.fdiv,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fdivU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem nmulWith_eq_fast : @nmulWith = @Fast.F64.nmulWith := by
@@ -1408,7 +1412,7 @@ namespace F64
 @[csimp] theorem nmulEnv_eq_fast : @nmulEnv = @Fast.F64.nmulEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.nmulEnv, AArch64Float.Fast.F64.nmulEnv, EnvOps.fnmul, Spec.fnmul,
-    Spec.fmul, Fast.map_finish64, Outcome.map_finish,
+    Spec.fmul, Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fmulU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode a.toBits b.toBits,
     Fast.outB, Fast.ofBits_fneg64, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem minWith_eq_fast : @minWith = @Fast.F64.minWith := by
@@ -1422,7 +1426,7 @@ namespace F64
 @[csimp] theorem minEnv_eq_fast : @minEnv = @Fast.F64.minEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.minEnv, AArch64Float.Fast.F64.minEnv, EnvOps.fmin, Spec.fmin,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.minMaxU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 false a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem maxWith_eq_fast : @maxWith = @Fast.F64.maxWith := by
@@ -1436,7 +1440,7 @@ namespace F64
 @[csimp] theorem maxEnv_eq_fast : @maxEnv = @Fast.F64.maxEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.maxEnv, AArch64Float.Fast.F64.maxEnv, EnvOps.fmax, Spec.fmax,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.minMaxU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 true a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem minnmWith_eq_fast : @minnmWith = @Fast.F64.minnmWith := by
@@ -1450,7 +1454,7 @@ namespace F64
 @[csimp] theorem minnmEnv_eq_fast : @minnmEnv = @Fast.F64.minnmEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.minnmEnv, AArch64Float.Fast.F64.minnmEnv, EnvOps.fminnm, Spec.fminnm,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.minMaxNumU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 false a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem maxnmWith_eq_fast : @maxnmWith = @Fast.F64.maxnmWith := by
@@ -1464,7 +1468,7 @@ namespace F64
 @[csimp] theorem maxnmEnv_eq_fast : @maxnmEnv = @Fast.F64.maxnmEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.maxnmEnv, AArch64Float.Fast.F64.maxnmEnv, EnvOps.fmaxnm, Spec.fmaxnm,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.minMaxNumU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 true a.toBits b.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem sqrtWith_eq_fast : @sqrtWith = @Fast.F64.sqrtWith := by
@@ -1478,7 +1482,7 @@ namespace F64
 @[csimp] theorem sqrtEnv_eq_fast : @sqrtEnv = @Fast.F64.sqrtEnv := by
   funext env a impl
   simp only [AArch64Float.F64.sqrtEnv, AArch64Float.Fast.F64.sqrtEnv, EnvOps.fsqrt, Spec.fsqrt,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fsqrtU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode a.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem maddWith_eq_fast : @maddWith = @Fast.F64.maddWith := by
@@ -1492,7 +1496,7 @@ namespace F64
 @[csimp] theorem maddEnv_eq_fast : @maddEnv = @Fast.F64.maddEnv := by
   funext env n m a impl
   simp only [AArch64Float.F64.maddEnv, AArch64Float.Fast.F64.maddEnv, EnvOps.fmadd, Spec.fmadd,
-    Fast.map_finish64, Outcome.map_finish,
+    Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode n.toBits m.toBits a.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64]
 @[csimp] theorem msubWith_eq_fast : @msubWith = @Fast.F64.msubWith := by
@@ -1504,7 +1508,7 @@ namespace F64
 @[csimp] theorem msubEnv_eq_fast : @msubEnv = @Fast.F64.msubEnv := by
   funext env n m a impl
   simp only [AArch64Float.F64.msubEnv, AArch64Float.Fast.F64.msubEnv, EnvOps.fmsub, Spec.fmsub,
-    Spec.fmadd, Fast.map_finish64, Outcome.map_finish,
+    Spec.fmadd, Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode (Spec.fneg Format.binary64 n.toBits) m.toBits a.toBits,
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64, Fast.toU_fneg64]
 @[csimp] theorem nmaddWith_eq_fast : @nmaddWith = @Fast.F64.nmaddWith := by
@@ -1516,7 +1520,7 @@ namespace F64
 @[csimp] theorem nmaddEnv_eq_fast : @nmaddEnv = @Fast.F64.nmaddEnv := by
   funext env n m a impl
   simp only [AArch64Float.F64.nmaddEnv, AArch64Float.Fast.F64.nmaddEnv, EnvOps.fnmadd, Spec.fnmadd,
-    Spec.fmadd, Fast.map_finish64, Outcome.map_finish,
+    Spec.fmadd, Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode (Spec.fneg Format.binary64 n.toBits) m.toBits (Spec.fneg Format.binary64 a.toBits),
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64, Fast.toU_fneg64]
 @[csimp] theorem nmsubWith_eq_fast : @nmsubWith = @Fast.F64.nmsubWith := by
@@ -1528,7 +1532,7 @@ namespace F64
 @[csimp] theorem nmsubEnv_eq_fast : @nmsubEnv = @Fast.F64.nmsubEnv := by
   funext env n m a impl
   simp only [AArch64Float.F64.nmsubEnv, AArch64Float.Fast.F64.nmsubEnv, EnvOps.fnmsub, Spec.fnmsub,
-    Spec.fmadd, Fast.map_finish64, Outcome.map_finish,
+    Spec.fmadd, Fast.finishU_eq, Fast.flushes64, Fast.map_finish64, Outcome.map_finish,
     ← Fast.fmaddU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode n.toBits m.toBits (Spec.fneg Format.binary64 a.toBits),
     Fast.outB, Fast.ofBits_ofU64, Fast.toU_f64, Fast.toU_fneg64]
 @[csimp] theorem cmpWith_eq_fast : @cmpWith = @Fast.F64.cmpWith := by
@@ -1542,6 +1546,7 @@ namespace F64
 @[csimp] theorem cmpEnv_eq_fast : @cmpEnv = @Fast.F64.cmpEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.cmpEnv, AArch64Float.Fast.F64.cmpEnv, EnvOps.fcmp, Spec.fcmp,
+    Fast.finishU_id,
     ← Fast.fpCompareU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 false a.toBits b.toBits,
     Fast.toU_f64]
 @[csimp] theorem cmpeWith_eq_fast : @cmpeWith = @Fast.F64.cmpeWith := by
@@ -1555,6 +1560,7 @@ namespace F64
 @[csimp] theorem cmpeEnv_eq_fast : @cmpeEnv = @Fast.F64.cmpeEnv := by
   funext env a b impl
   simp only [AArch64Float.F64.cmpeEnv, AArch64Float.Fast.F64.cmpeEnv, EnvOps.fcmpe, Spec.fcmpe,
+    Fast.finishU_id,
     ← Fast.fpCompareU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 true a.toBits b.toBits,
     Fast.toU_f64]
 @[csimp] theorem eqWith_eq_fast : @eqWith = @Fast.F64.eqWith := by
@@ -1567,7 +1573,7 @@ namespace F64
   simp only [AArch64Float.F64.eq, AArch64Float.Fast.F64.eq, eqWith_eq_fast]
 @[csimp] theorem eqEnv_eq_fast : @eqEnv = @Fast.F64.eqEnv := by
   funext env a b impl
-  simp only [AArch64Float.F64.eqEnv, AArch64Float.Fast.F64.eqEnv,
+  simp only [AArch64Float.F64.eqEnv, AArch64Float.Fast.F64.eqEnv, Fast.finishU_id,
     ← Fast.eqU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 a.toBits b.toBits,
     Fast.toU_f64]
 @[csimp] theorem ltWith_eq_fast : @ltWith = @Fast.F64.ltWith := by
@@ -1580,7 +1586,7 @@ namespace F64
   simp only [AArch64Float.F64.lt, AArch64Float.Fast.F64.lt, ltWith_eq_fast]
 @[csimp] theorem ltEnv_eq_fast : @ltEnv = @Fast.F64.ltEnv := by
   funext env a b impl
-  simp only [AArch64Float.F64.ltEnv, AArch64Float.Fast.F64.ltEnv,
+  simp only [AArch64Float.F64.ltEnv, AArch64Float.Fast.F64.ltEnv, Fast.finishU_id,
     ← Fast.ltU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 a.toBits b.toBits,
     Fast.toU_f64]
 @[csimp] theorem leWith_eq_fast : @leWith = @Fast.F64.leWith := by
@@ -1593,7 +1599,7 @@ namespace F64
   simp only [AArch64Float.F64.le, AArch64Float.Fast.F64.le, leWith_eq_fast]
 @[csimp] theorem leEnv_eq_fast : @leEnv = @Fast.F64.leEnv := by
   funext env a b impl
-  simp only [AArch64Float.F64.leEnv, AArch64Float.Fast.F64.leEnv,
+  simp only [AArch64Float.F64.leEnv, AArch64Float.Fast.F64.leEnv, Fast.finishU_id,
     ← Fast.leU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 a.toBits b.toBits,
     Fast.toU_f64]
 @[csimp] theorem unorderedWith_eq_fast : @unorderedWith = @Fast.F64.unorderedWith := by
@@ -1606,7 +1612,7 @@ namespace F64
   simp only [AArch64Float.F64.unordered, AArch64Float.Fast.F64.unordered, unorderedWith_eq_fast]
 @[csimp] theorem unorderedEnv_eq_fast : @unorderedEnv = @Fast.F64.unorderedEnv := by
   funext env a b impl
-  simp only [AArch64Float.F64.unorderedEnv, AArch64Float.Fast.F64.unorderedEnv,
+  simp only [AArch64Float.F64.unorderedEnv, AArch64Float.Fast.F64.unorderedEnv, Fast.finishU_id,
     ← Fast.unorderedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 a.toBits b.toBits,
     Fast.toU_f64]
 @[csimp] theorem toF16With_eq_fast : @toF16With = @Fast.F64.toF16With := by
@@ -1620,7 +1626,7 @@ namespace F64
 @[csimp] theorem toF16Env_eq_fast : @toF16Env = @Fast.F64.toF16Env := by
   funext env a impl
   simp only [AArch64Float.F64.toF16Env, AArch64Float.Fast.F64.toF16Env, EnvOps.fcvt, Spec.fcvt,
-    Fast.map_finish16, Outcome.map_finish,
+    Fast.finishU_eq, Fast.fcvtFlushes16, Fast.map_finish16, Outcome.map_finish,
     ← Fast.fcvtU_spec env IEEEFloat.Fast.good_binary64 IEEEFloat.Fast.good_binary16 env.mode a.toBits,
     Fast.outB, Fast.ofBits_ofU16, Fast.toU_f64]
 @[csimp] theorem toF32With_eq_fast : @toF32With = @Fast.F64.toF32With := by
@@ -1634,7 +1640,7 @@ namespace F64
 @[csimp] theorem toF32Env_eq_fast : @toF32Env = @Fast.F64.toF32Env := by
   funext env a impl
   simp only [AArch64Float.F64.toF32Env, AArch64Float.Fast.F64.toF32Env, EnvOps.fcvt, Spec.fcvt,
-    Fast.map_finish32, Outcome.map_finish,
+    Fast.finishU_eq, Fast.fcvtFlushes32, Fast.map_finish32, Outcome.map_finish,
     ← Fast.fcvtU_spec env IEEEFloat.Fast.good_binary64 IEEEFloat.Fast.good_binary32 env.mode a.toBits,
     Fast.outB, Fast.ofBits_ofU32, Fast.toU_f64]
 @[csimp] theorem ofInt32With_eq_fast : @ofInt32With = @Fast.F64.ofInt32With := by
@@ -1648,7 +1654,7 @@ namespace F64
 @[csimp] theorem ofInt32Env_eq_fast : @ofInt32Env = @Fast.F64.ofInt32Env := by
   funext env n impl
   simp only [AArch64Float.F64.ofInt32Env, AArch64Float.Fast.F64.ofInt32Env, EnvOps.scvtf,
-    Spec.scvtf, Fast.map_finish64, Outcome.map_finish, Fast.toInt_toBitVec32,
+    Spec.scvtf, Fast.finishU_eq, Fast.map_finish64, Outcome.map_finish, Fast.toInt_toBitVec32,
     ← Fast.ofIntU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode n.toInt, Fast.outB,
     Fast.ofBits_ofU64]
 @[csimp] theorem ofInt64With_eq_fast : @ofInt64With = @Fast.F64.ofInt64With := by
@@ -1662,7 +1668,7 @@ namespace F64
 @[csimp] theorem ofInt64Env_eq_fast : @ofInt64Env = @Fast.F64.ofInt64Env := by
   funext env n impl
   simp only [AArch64Float.F64.ofInt64Env, AArch64Float.Fast.F64.ofInt64Env, EnvOps.scvtf,
-    Spec.scvtf, Fast.map_finish64, Outcome.map_finish, Fast.toInt_toBitVec64,
+    Spec.scvtf, Fast.finishU_eq, Fast.map_finish64, Outcome.map_finish, Fast.toInt_toBitVec64,
     ← Fast.ofIntU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode n.toInt, Fast.outB,
     Fast.ofBits_ofU64]
 @[csimp] theorem ofUInt32With_eq_fast : @ofUInt32With = @Fast.F64.ofUInt32With := by
@@ -1676,7 +1682,7 @@ namespace F64
 @[csimp] theorem ofUInt32Env_eq_fast : @ofUInt32Env = @Fast.F64.ofUInt32Env := by
   funext env n impl
   simp only [AArch64Float.F64.ofUInt32Env, AArch64Float.Fast.F64.ofUInt32Env, EnvOps.ucvtf,
-    Spec.ucvtf, Fast.map_finish64, Outcome.map_finish, Fast.toNat_toBitVec32,
+    Spec.ucvtf, Fast.finishU_eq, Fast.map_finish64, Outcome.map_finish, Fast.toNat_toBitVec32,
     ← Fast.ofIntU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode (n.toNat : Int),
     Fast.outB, Fast.ofBits_ofU64]
 @[csimp] theorem ofUInt64With_eq_fast : @ofUInt64With = @Fast.F64.ofUInt64With := by
@@ -1690,7 +1696,7 @@ namespace F64
 @[csimp] theorem ofUInt64Env_eq_fast : @ofUInt64Env = @Fast.F64.ofUInt64Env := by
   funext env n impl
   simp only [AArch64Float.F64.ofUInt64Env, AArch64Float.Fast.F64.ofUInt64Env, EnvOps.ucvtf,
-    Spec.ucvtf, Fast.map_finish64, Outcome.map_finish, Fast.toNat_toBitVec64,
+    Spec.ucvtf, Fast.finishU_eq, Fast.map_finish64, Outcome.map_finish, Fast.toNat_toBitVec64,
     ← Fast.ofIntU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode (n.toNat : Int),
     Fast.outB, Fast.ofBits_ofU64]
 @[csimp] theorem ofInt128With_eq_fast : @ofInt128With = @Fast.F64.ofInt128With := by
@@ -1704,7 +1710,7 @@ namespace F64
 @[csimp] theorem ofInt128Env_eq_fast : @ofInt128Env = @Fast.F64.ofInt128Env := by
   funext env n impl
   simp only [AArch64Float.F64.ofInt128Env, AArch64Float.Fast.F64.ofInt128Env, EnvOps.scvtf,
-    Spec.scvtf, Fast.map_finish64, Outcome.map_finish,
+    Spec.scvtf, Fast.finishU_eq, Fast.map_finish64, Outcome.map_finish,
     ← Fast.ofIntU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode n.toInt, Fast.outB,
     Fast.ofBits_ofU64]
 @[csimp] theorem ofUInt128With_eq_fast : @ofUInt128With = @Fast.F64.ofUInt128With := by
@@ -1718,7 +1724,7 @@ namespace F64
 @[csimp] theorem ofUInt128Env_eq_fast : @ofUInt128Env = @Fast.F64.ofUInt128Env := by
   funext env n impl
   simp only [AArch64Float.F64.ofUInt128Env, AArch64Float.Fast.F64.ofUInt128Env, EnvOps.ucvtf,
-    Spec.ucvtf, Fast.map_finish64, Outcome.map_finish,
+    Spec.ucvtf, Fast.finishU_eq, Fast.map_finish64, Outcome.map_finish,
     ← Fast.ofIntU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 env.mode (n.toNat : Int),
     Fast.outB, Fast.ofBits_ofU64]
 @[csimp] theorem cvtzs32With_eq_fast : @cvtzs32With = @Fast.F64.cvtzs32With := by
@@ -1732,7 +1738,7 @@ namespace F64
 @[csimp] theorem cvtzs32Env_eq_fast : @cvtzs32Env = @Fast.F64.cvtzs32Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtzs32Env, AArch64Float.Fast.F64.cvtzs32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .towardZero true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtzs64With_eq_fast : @cvtzs64With = @Fast.F64.cvtzs64With := by
@@ -1746,7 +1752,7 @@ namespace F64
 @[csimp] theorem cvtzs64Env_eq_fast : @cvtzs64Env = @Fast.F64.cvtzs64Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtzs64Env, AArch64Float.Fast.F64.cvtzs64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .towardZero true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtzu32With_eq_fast : @cvtzu32With = @Fast.F64.cvtzu32With := by
@@ -1760,7 +1766,7 @@ namespace F64
 @[csimp] theorem cvtzu32Env_eq_fast : @cvtzu32Env = @Fast.F64.cvtzu32Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtzu32Env, AArch64Float.Fast.F64.cvtzu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .towardZero false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtzu64With_eq_fast : @cvtzu64With = @Fast.F64.cvtzu64With := by
@@ -1774,7 +1780,7 @@ namespace F64
 @[csimp] theorem cvtzu64Env_eq_fast : @cvtzu64Env = @Fast.F64.cvtzu64Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtzu64Env, AArch64Float.Fast.F64.cvtzu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .towardZero false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtns32With_eq_fast : @cvtns32With = @Fast.F64.cvtns32With := by
@@ -1788,7 +1794,7 @@ namespace F64
 @[csimp] theorem cvtns32Env_eq_fast : @cvtns32Env = @Fast.F64.cvtns32Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtns32Env, AArch64Float.Fast.F64.cvtns32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .nearestEven true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtns64With_eq_fast : @cvtns64With = @Fast.F64.cvtns64With := by
@@ -1802,7 +1808,7 @@ namespace F64
 @[csimp] theorem cvtns64Env_eq_fast : @cvtns64Env = @Fast.F64.cvtns64Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtns64Env, AArch64Float.Fast.F64.cvtns64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .nearestEven true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtnu32With_eq_fast : @cvtnu32With = @Fast.F64.cvtnu32With := by
@@ -1816,7 +1822,7 @@ namespace F64
 @[csimp] theorem cvtnu32Env_eq_fast : @cvtnu32Env = @Fast.F64.cvtnu32Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtnu32Env, AArch64Float.Fast.F64.cvtnu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .nearestEven false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtnu64With_eq_fast : @cvtnu64With = @Fast.F64.cvtnu64With := by
@@ -1830,7 +1836,7 @@ namespace F64
 @[csimp] theorem cvtnu64Env_eq_fast : @cvtnu64Env = @Fast.F64.cvtnu64Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtnu64Env, AArch64Float.Fast.F64.cvtnu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .nearestEven false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtas32With_eq_fast : @cvtas32With = @Fast.F64.cvtas32With := by
@@ -1844,7 +1850,7 @@ namespace F64
 @[csimp] theorem cvtas32Env_eq_fast : @cvtas32Env = @Fast.F64.cvtas32Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtas32Env, AArch64Float.Fast.F64.cvtas32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .nearestAway true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtas64With_eq_fast : @cvtas64With = @Fast.F64.cvtas64With := by
@@ -1858,7 +1864,7 @@ namespace F64
 @[csimp] theorem cvtas64Env_eq_fast : @cvtas64Env = @Fast.F64.cvtas64Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtas64Env, AArch64Float.Fast.F64.cvtas64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .nearestAway true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtau32With_eq_fast : @cvtau32With = @Fast.F64.cvtau32With := by
@@ -1872,7 +1878,7 @@ namespace F64
 @[csimp] theorem cvtau32Env_eq_fast : @cvtau32Env = @Fast.F64.cvtau32Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtau32Env, AArch64Float.Fast.F64.cvtau32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .nearestAway false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtau64With_eq_fast : @cvtau64With = @Fast.F64.cvtau64With := by
@@ -1886,7 +1892,7 @@ namespace F64
 @[csimp] theorem cvtau64Env_eq_fast : @cvtau64Env = @Fast.F64.cvtau64Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtau64Env, AArch64Float.Fast.F64.cvtau64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .nearestAway false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtms32With_eq_fast : @cvtms32With = @Fast.F64.cvtms32With := by
@@ -1900,7 +1906,7 @@ namespace F64
 @[csimp] theorem cvtms32Env_eq_fast : @cvtms32Env = @Fast.F64.cvtms32Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtms32Env, AArch64Float.Fast.F64.cvtms32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .down true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtms64With_eq_fast : @cvtms64With = @Fast.F64.cvtms64With := by
@@ -1914,7 +1920,7 @@ namespace F64
 @[csimp] theorem cvtms64Env_eq_fast : @cvtms64Env = @Fast.F64.cvtms64Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtms64Env, AArch64Float.Fast.F64.cvtms64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .down true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtmu32With_eq_fast : @cvtmu32With = @Fast.F64.cvtmu32With := by
@@ -1928,7 +1934,7 @@ namespace F64
 @[csimp] theorem cvtmu32Env_eq_fast : @cvtmu32Env = @Fast.F64.cvtmu32Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtmu32Env, AArch64Float.Fast.F64.cvtmu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .down false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtmu64With_eq_fast : @cvtmu64With = @Fast.F64.cvtmu64With := by
@@ -1942,7 +1948,7 @@ namespace F64
 @[csimp] theorem cvtmu64Env_eq_fast : @cvtmu64Env = @Fast.F64.cvtmu64Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtmu64Env, AArch64Float.Fast.F64.cvtmu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .down false 64 a.toBits,
     Fast.u64_eq]
 @[csimp] theorem cvtps32With_eq_fast : @cvtps32With = @Fast.F64.cvtps32With := by
@@ -1956,7 +1962,7 @@ namespace F64
 @[csimp] theorem cvtps32Env_eq_fast : @cvtps32Env = @Fast.F64.cvtps32Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtps32Env, AArch64Float.Fast.F64.cvtps32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .up true 32 a.toBits,
     Fast.i32_eq]
 @[csimp] theorem cvtps64With_eq_fast : @cvtps64With = @Fast.F64.cvtps64With := by
@@ -1970,7 +1976,7 @@ namespace F64
 @[csimp] theorem cvtps64Env_eq_fast : @cvtps64Env = @Fast.F64.cvtps64Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtps64Env, AArch64Float.Fast.F64.cvtps64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .up true 64 a.toBits,
     Fast.i64_eq]
 @[csimp] theorem cvtpu32With_eq_fast : @cvtpu32With = @Fast.F64.cvtpu32With := by
@@ -1984,7 +1990,7 @@ namespace F64
 @[csimp] theorem cvtpu32Env_eq_fast : @cvtpu32Env = @Fast.F64.cvtpu32Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtpu32Env, AArch64Float.Fast.F64.cvtpu32Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_eq, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .up false 32 a.toBits,
     Fast.u32_eq]
 @[csimp] theorem cvtpu64With_eq_fast : @cvtpu64With = @Fast.F64.cvtpu64With := by
@@ -1998,7 +2004,7 @@ namespace F64
 @[csimp] theorem cvtpu64Env_eq_fast : @cvtpu64Env = @Fast.F64.cvtpu64Env := by
   funext env a impl
   simp only [AArch64Float.F64.cvtpu64Env, AArch64Float.Fast.F64.cvtpu64Env, EnvOps.toFixed,
-    Outcome.map_finish, ← Fast.toU_f64,
+    Fast.finishU_id, Outcome.map_finish, ← Fast.toU_f64,
     Fast.toFixedU_spec Format.binary64 env IEEEFloat.Fast.good_binary64 .up false 64 a.toBits,
     Fast.u64_eq]
 
