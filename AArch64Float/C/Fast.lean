@@ -5,6 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import AArch64Float.C.Basic
+public import IEEEFloat.Fast.Bits
 public import IEEEFloat.Fast.ToIntOpt
 
 open IEEEFloat
@@ -36,43 +37,6 @@ open IEEEFloat.Fast
 namespace C
 
 open IEEEFloat IEEEFloat.Fast
-
-variable {f : Format}
-
-/-- `isfinite` on an encoding in `UInt64`. -/
-@[inline] def isFiniteU (C : Consts) (u : UInt64) : Bool := bexpU C u != C.maxBE
-
-/-- The class of an encoding. -/
-@[inline] def clsU (C : Consts) (u : UInt64) : FpClass :=
-  if isNaNU C u then (if isSNaNU C u then .snan else .qnan)
-  else if isInfU C u then .infinite
-  else if isZeroU C u then .zero
-  else if isSubU C u then .subnormal
-  else .normal
-
-theorem isFiniteU_eq (hf : Good f) (a : Bits f) :
-    isFiniteU (Consts.of f) a.toNat.toUInt64 = a.isFinite := by
-  unfold isFiniteU
-  rw [maxBE_eq hf]
-  unfold Bits.isFinite; simp only [IEEEFloat.decode_eq_decodeFields, IEEEFloat.decodeFields]
-  by_cases hm : a.bexp = f.maxBExp
-  · simp only [hm, bne_self_eq_false, ite_true]; split <;> rfl
-  · simp [hm, Value.isFinite]
-
-theorem clsU_eq (hf : Good f) (a : Bits f) : clsU (Consts.of f) a.toNat.toUInt64 = a.cls := by
-  unfold clsU
-  rw [isNaNU_eq hf, isSNaNU_eq hf, isInfU_eq hf, isZeroU_eq hf, isSubU_eq hf]
-  unfold Bits.cls Bits.isNaN Bits.isSNaN Bits.isSubnormal
-  generalize decode a = v
-  cases v with
-  | nan s m =>
-    simp only [Value.isNaN, Value.isSNaN, ite_true]
-    simp only [Value.cls]
-    split <;> rfl
-  | inf s => rfl
-  | finite s be m =>
-    simp only [Value.isNaN, Value.isInf, Value.isZero, Value.isSubnormal, Value.cls]
-    by_cases hb : be = 0 <;> by_cases hm : m = 0 <;> simp [hb, hm]
 
 namespace Double
 

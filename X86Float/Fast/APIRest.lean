@@ -5,7 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Fast.API
-public import X86Float.Fast.Bits
+public import IEEEFloat.Fast.Bits
 public import IEEEFloat.Fast.ToIntOpt
 
 open IEEEFloat

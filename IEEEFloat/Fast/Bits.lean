@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.Fast.Cmp
+public import IEEEFloat.Fast.Cmp
 
 open IEEEFloat
 
@@ -21,9 +21,8 @@ value, built directly instead of by `Rat` arithmetic.  Each is proved equal to
 its `Bits` / `Ref` counterpart.
 -/
 
-namespace X86Float
+namespace IEEEFloat
 namespace Fast
-open IEEEFloat.Fast
 
 open Ref
 
@@ -165,4 +164,4 @@ theorem toRatU_eq (hf : Good f) (a : Bits f) : toRatU (Consts.of f) a.toNat.toUI
 end
 
 end Fast
-end X86Float
+end IEEEFloat

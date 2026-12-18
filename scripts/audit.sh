@@ -41,6 +41,10 @@
 #     and `import X86Float.Fast.C` call every entry point of `C.Double` and
 #     `C.Single`, and the whole compiled call graph of each call reaches no
 #     rational code at all (there is no fallback);
+#     The value-type check (tests/lean/X86FloatTest/ValueTypesCsimpCheck.lean):
+#     a downstream probe under `import IEEEFloat.Types` calls every
+#     architecture-neutral function of F16/BF16/F32/F64; each has its exact
+#     word-level `@[csimp]` target and reaches no generic decoder;
 #     The binary128 check (tests/lean/X86FloatTest/F128CsimpCheck.lean):
 #     downstream probes under `import AArch64Float`, `import AArch64Float.F128`,
 #     `import AArch64Float.C` and `import AArch64Float.C.LongDouble` call every
@@ -123,7 +127,7 @@ lake env lean --run tests/lean/X86FloatTest/AuditCsimpCheck.lean || status=1
 # reaches an entry point; downstream calls reach the entry points; calls under
 # a narrow import of the integer hooks run the fast implementation; and the
 # check reports the leaks of its negative fixtures
-lake build X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheckFixture \
+lake build IEEEFloat.Types X86Float AArch64Float X86FloatTest.NativeUse X86FloatTest.NativeCheckFixture \
   X86FloatTest.NativeBoundaryFixture X86FloatTest.NativeNarrowX86 X86FloatTest.NativeNarrowA64 \
   X86FloatTest.DegenGuard X86FloatTest.DegenGuardFixture X86FloatTest.LiteralRouteFixture >/dev/null
 lake env lean --run tests/lean/X86FloatTest/NativeCheck.lean || status=1
@@ -152,6 +156,10 @@ lake env lean --run tests/lean/X86FloatTest/X87ArithCsimpCheck.lean || status=1
 # supported imports reach no rational code
 lake build X86FloatTest.CViewProbeFull X86FloatTest.CViewProbeC X86FloatTest.CViewProbeFastC >/dev/null
 lake env lean --run tests/lean/X86FloatTest/CViewCsimpCheck.lean || status=1
+# compiled callers of the value types' neutral functions (`IEEEFloat.Types`)
+# run the word-level kernels, never the generic decoder
+lake build X86FloatTest.ValueTypesProbe >/dev/null
+lake env lean --run tests/lean/X86FloatTest/ValueTypesCsimpCheck.lean || status=1
 # compiled callers of the binary128 API reach integer code only
 lake build X86FloatTest.F128ProbeFull X86FloatTest.F128ProbeNarrow X86FloatTest.LongDoubleProbeFull \
   X86FloatTest.LongDoubleProbeC X86FloatTest.LongDoubleProbeNarrow X86FloatTest.F128CsimpFixture \
