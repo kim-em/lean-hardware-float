@@ -338,8 +338,8 @@ def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
       checked := checked + 3
       if ofInt rm n != Ref.ofInt rm n then fail s!"ofInt {repr rm} {n}" fails; fails := fails + 1
       let b := BitVec.ofInt 128 n
-      if ofInt128 rm b != Ref.ofInt128 rm b then fail s!"ofInt128 {repr rm} {n}" fails; fails := fails + 1
-      if ofUInt128 rm b != Ref.ofUInt128 rm b then fail s!"ofUInt128 {repr rm} {n}" fails; fails := fails + 1
+      if ofInt128With rm b != Ref.ofInt128With rm b then fail s!"ofInt128With {repr rm} {n}" fails; fails := fails + 1
+      if ofUInt128With rm b != Ref.ofUInt128With rm b then fail s!"ofUInt128With {repr rm} {n}" fails; fails := fails + 1
   let (c2, f2) ← checkArith (maxReport - min maxReport fails)
   checked := checked + c2
   fails := fails + f2

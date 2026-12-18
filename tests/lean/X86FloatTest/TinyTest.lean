@@ -193,7 +193,7 @@ def fmaTest (T : Tables) : M Unit :=
         for y in [0:t.count] do
           for z in [0:t.count] do
             check (.float t) t [x, y, z]
-              (fun | [a, b, c] => outF (Spec.fma t.fmt rm (sb t a) (sb t b) (sb t c))
+              (fun | [a, b, c] => outF (Spec.fma x86Policy t.fmt rm (sb t a) (sb t b) (sb t c))
                    | _ => default)
               (fma T rm x y z) (fun _ => descr "fma" t rm [x, y, z])
 
@@ -202,7 +202,7 @@ def convertTest (S : TFmt) (D : Tables) : M Unit :=
     for rm in modes do
       for a in [0:S.count] do
         check (.float D.t) S [a]
-          (fun | [x] => outF (Spec.convert S.fmt D.t.fmt rm (sb S x)) | _ => default)
+          (fun | [x] => outF (Spec.convert x86Policy rm S.fmt D.t.fmt (sb S x)) | _ => default)
           (convert S D rm a) (fun _ => descr s!"convert->{D.t}" S rm [a])
 
 def ofIntTest (T : Tables) : M Unit :=
@@ -211,7 +211,7 @@ def ofIntTest (T : Tables) : M Unit :=
     for rm in modes do
       for i in [0:601] do
         let n : Int := (i : Int) - 300
-        check (.float t) t [] (fun _ => outF (Spec.ofInt t.fmt rm n))
+        check (.float t) t [] (fun _ => outF (Spec.ofInt x86Policy t.fmt rm n))
           (ofInt T rm n) (fun _ => s!"ofInt {t} {modeName rm} {n}")
 
 def toIntTest (t : TFmt) : M Unit := do
@@ -228,7 +228,7 @@ def toIntTest (t : TFmt) : M Unit := do
     for w in [2, 3, 4, 8] do
       for a in [0:t.count] do
         check .int t [a]
-          (fun | [x] => let r := Spec.cvtt t.fmt w (sb t x); ⟨r.1.toNat, flagsNat r.2⟩
+          (fun | [x] => let r := Spec.toInt x86Policy t.fmt .towardZero true w (sb t x); ⟨r.1.toNat, flagsNat r.2⟩
                | _ => default)
           (return cvtt t w a) (fun _ => descr s!"cvtt{w}" t none [a])
 
@@ -340,18 +340,18 @@ def envTest (tables : List Tables) : M Unit :=
 def testFormat (T : Tables) : M Unit := do
   let t := T.t
   let f := t.fmt
-  binop T "add" (.float t) true (fun rm a b => outF (Spec.add f rm a b)) (add T)
-  binop T "sub" (.float t) true (fun rm a b => outF (Spec.sub f rm a b)) (sub T)
-  binop T "mul" (.float t) true (fun rm a b => outF (Spec.mul f rm a b)) (mul T)
-  binop T "div" (.float t) true (fun rm a b => outF (Spec.div f rm a b)) (div T)
-  binop T "min" (.float t) false (fun _ a b => outF (Spec.min f a b)) (fun _ a b => return min T a b)
-  binop T "max" (.float t) false (fun _ a b => outF (Spec.max f a b)) (fun _ a b => return max T a b)
-  binop T "ucomi" .cmp false (fun _ a b => outCmp (Spec.ucomi f a b)) (fun _ a b => return ucomi T a b)
-  binop T "comi" .cmp false (fun _ a b => outCmp (Spec.comi f a b)) (fun _ a b => return comi T a b)
+  binop T "add" (.float t) true (fun rm a b => outF (Spec.add x86Policy f rm a b)) (add T)
+  binop T "sub" (.float t) true (fun rm a b => outF (Spec.sub x86Policy f rm a b)) (sub T)
+  binop T "mul" (.float t) true (fun rm a b => outF (Spec.mul x86Policy f rm a b)) (mul T)
+  binop T "div" (.float t) true (fun rm a b => outF (Spec.div x86Policy f rm a b)) (div T)
+  binop T "min" (.float t) false (fun _ a b => outF (SSE.min f a b)) (fun _ a b => return min T a b)
+  binop T "max" (.float t) false (fun _ a b => outF (SSE.max f a b)) (fun _ a b => return max T a b)
+  binop T "ucomi" .cmp false (fun _ a b => outCmp (Spec.compare x86Policy f false a b)) (fun _ a b => return ucomi T a b)
+  binop T "comi" .cmp false (fun _ a b => outCmp (Spec.compare x86Policy f true a b)) (fun _ a b => return comi T a b)
   binop T "unordered" .int false
-    (fun _ a b => let r := Spec.unordered f a b; ⟨if r.1 then 1 else 0, flagsNat r.2⟩)
+    (fun _ a b => let r := Spec.unordered x86Policy f a b; ⟨if r.1 then 1 else 0, flagsNat r.2⟩)
     (fun _ a b => return unordered T a b)
-  unop T "sqrt" true (fun rm a => outF (Spec.sqrt f rm a)) (sqrt T)
+  unop T "sqrt" true (fun rm a => outF (Spec.sqrt x86Policy f rm a)) (sqrt T)
   unop T "neg" false (fun _ a => ⟨(Spec.neg f a).toNat, 0⟩) (fun _ a => return neg T a)
   unop T "abs" false (fun _ a => ⟨(Spec.abs f a).toNat, 0⟩) (fun _ a => return abs T a)
   ofIntTest T

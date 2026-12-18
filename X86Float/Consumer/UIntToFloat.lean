@@ -89,12 +89,12 @@ accumulated flags, in every rounding mode. -/
 theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p ≤ f.emin)
     (hhi : f.emax + 1 ≤ wide63.emax) (hemin : f.emin ≤ 62) (hemax : 64 ≤ f.emax)
     (rm : RoundingMode) {n : Nat} (hn1 : 2 ^ 63 ≤ n) (hn2 : n < 2 ^ 64) :
-    ((Spec.add f rm (Spec.ofInt f rm ((n / 2 ||| n % 2 : Nat) : Int)).1
-        (Spec.ofInt f rm ((n / 2 ||| n % 2 : Nat) : Int)).1).1,
-      (Spec.ofInt f rm ((n / 2 ||| n % 2 : Nat) : Int)).2 |||
-        (Spec.add f rm (Spec.ofInt f rm ((n / 2 ||| n % 2 : Nat) : Int)).1
-          (Spec.ofInt f rm ((n / 2 ||| n % 2 : Nat) : Int)).1).2) =
-      Spec.ofInt f rm (n : Int) := by
+    ((Spec.add x86Policy f rm (Spec.ofInt x86Policy f rm ((n / 2 ||| n % 2 : Nat) : Int)).1
+        (Spec.ofInt x86Policy f rm ((n / 2 ||| n % 2 : Nat) : Int)).1).1,
+      (Spec.ofInt x86Policy f rm ((n / 2 ||| n % 2 : Nat) : Int)).2 |||
+        (Spec.add x86Policy f rm (Spec.ofInt x86Policy f rm ((n / 2 ||| n % 2 : Nat) : Int)).1
+          (Spec.ofInt x86Policy f rm ((n / 2 ||| n % 2 : Nat) : Int)).1).2) =
+      Spec.ofInt x86Policy f rm (n : Int) := by
   generalize hH : n / 2 ||| n % 2 = H
   have hH1 : 2 ^ 62 ≤ H := by
     have := Nat.left_le_or (n := n / 2) (m := n % 2); lia
@@ -114,9 +114,9 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
   rw [hodd] at hdr
   -- unfold the conversions
   have hconv : ∀ m : Nat, (m : Rat) ≠ 0 →
-      Spec.ofInt f rm (m : Int) = (encode (round f rm m).1, (round f rm m).2) := by
+      Spec.ofInt x86Policy f rm (m : Int) = (encode (round f rm m).1, (round f rm m).2) := by
     intro m hm
-    simp only [Spec.ofInt_eq_finite]; unfold Spec.finite; rw [roundBits_def]
+    simp only [SSE.ofInt_eq_finite]; unfold Spec.finite; rw [roundBits_def]
     rw [Rat.intCast_natCast]; simp [hm]
   rw [hconv H hH0, hconv n hn0, ← hdr]
   -- the rounding of `h`
@@ -151,7 +151,7 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
     rw [Rat.natCast_mul, show (2 : Rat) ^ (1 : Int) = 2 from rfl]; grind
   rw [e2H]
   -- the addition is `scaleB x 1`, exact
-  rw [Spec.add_self, Spec.scaleB_finite 1 (by unfold Bits.isFinite; rw [decode_encode (round_valid hf rm _), a1]; rfl)]
+  rw [SSE.add_self, SSE.scaleB_finite 1 (by unfold Bits.isFinite; rw [decode_encode (round_valid hf rm _), a1]; rfl)]
   have hdx : decode (encode (round f rm (H : Rat)).1) = (round f rm (H : Rat)).1 :=
     decode_encode (round_valid hf rm _)
   have hxrat : (decode (encode (round f rm (H : Rat)).1)).rat = rmag f rm false (H : Rat) := by
@@ -163,7 +163,7 @@ theorem halving_seq (hf : f.WF) (hp : f.p + 2 ≤ 63) (hlo : wide63.emin + f.p �
     refine ⟨_, round_valid hf rm ((H : Rat) * 2 ^ (1 : Int)), ?_⟩
     rw [hW.2.1]; unfold Value.rat; rw [a3]; rfl
   have hsub : Spec.denormalFlag f [encode (round f rm (H : Rat)).1] = {} := by
-    rw [Spec.denormalFlag_one]
+    rw [SSE.denormalFlag_one]
     unfold Bits.isSubnormal
     rw [hdx, isSubnormal_false_of_le (round_valid hf rm _) a3 (by
       rw [Rat.abs_of_nonneg (Rat.le_trans (Rat.le_of_lt (RatPow.two_zpow_pos _)) hr0)]
@@ -222,7 +222,7 @@ theorem u64ToF64With_eq (rm : RoundingMode) (n : BitVec 64) :
     rw [← halve_toInt] at this
     exact this
   · simp only [u64ToF64With, hm, Bool.false_eq_true, ↓reduceIte]
-    show Spec.ofInt _ rm n.toInt = Spec.ofInt _ rm n.toNat
+    show Spec.ofInt x86Policy _ rm n.toInt = Spec.ofInt x86Policy _ rm n.toNat
     rw [toInt_of_msb_false (by simpa using hm)]
 
 /-- **`uint64 → float`**: the sequence is `F32.ofUInt64With`, bits and flags, in every
@@ -237,7 +237,7 @@ theorem u64ToF32With_eq (rm : RoundingMode) (n : BitVec 64) :
     rw [← halve_toInt] at this
     exact this
   · simp only [u64ToF32With, hm, Bool.false_eq_true, ↓reduceIte]
-    show Spec.ofInt _ rm n.toInt = Spec.ofInt _ rm n.toNat
+    show Spec.ofInt x86Policy _ rm n.toInt = Spec.ofInt x86Policy _ rm n.toNat
     rw [toInt_of_msb_false (by simpa using hm)]
 
 /-- The default-environment forms. -/

@@ -60,13 +60,13 @@ namespace Consumer
 
 /-- The sequence, generically: `c` is the constant `2^63` in format `f`. -/
 def toU64Seq (f : Format) (rm : RoundingMode) (c : Bits f) (x : Bits f) : BitVec 64 × Flags :=
-  let r0 := Spec.comi f x c
+  let r0 := Spec.compare x86Policy f true x c
   if r0.1 == .lt || r0.1 == .unordered then
-    let r1 := Spec.cvtt f 64 x
+    let r1 := Spec.toInt x86Policy f .towardZero true 64 x
     (r1.1, r0.2 ||| r1.2)
   else
-    let r1 := Spec.sub f rm x c
-    let r2 := Spec.cvtt f 64 r1.1
+    let r1 := Spec.sub x86Policy f rm x c
+    let r2 := Spec.toInt x86Policy f .towardZero true 64 r1.1
     (r2.1 ^^^ signBit64, r0.2 ||| r1.2 ||| r2.2)
 
 /-- `double → uint64`, instruction by instruction (see the module doc). -/
@@ -147,8 +147,8 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
     (hc : (decode c).toRat? = some (2 ^ (63 : Int))) (rm : RoundingMode) {x : Bits f} {t : Int}
     (ht : Spec.toInt? f 0 (2 ^ 64 - 1) x = some t) :
     (toU64Seq f rm c x).1 = BitVec.ofNat 64 t.toNat ∧ (toU64Seq f rm c x).2.invalid = false := by
-  obtain ⟨hxfin, htr, h0, h64⟩ := (Spec.toInt?_eq_some_iff _ _ _ _).mp ht
-  obtain ⟨cn, -, cfin, -, -, crat⟩ := Spec.pow2_facts hc
+  obtain ⟨hxfin, htr, h0, h64⟩ := (SSE.toInt?_eq_some_iff _ _ _ _).mp ht
+  obtain ⟨cn, -, cfin, -, -, crat⟩ := SSE.pow2_facts hc
   have xn := Bits.isNaN_eq_false_of_isFinite hxfin
   have htr' := (Spec.truncate_eq_iff _ _).mp htr
   generalize hX : (decode x).rat = X at htr'
@@ -164,13 +164,13 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
     · have hX0' : X = 0 := Rat.le_antisymm h1 hX0
       have ht0 : t = 0 := by lia
       rw [ht0, hX0']; exact Rat.le_refl
-  have hinv0 : (Spec.comi f x c).2.invalid = false := by
-    simp [Spec.comi, xn, cn]
+  have hinv0 : (Spec.compare x86Policy f true x c).2.invalid = false := by
+    simp [SSE.compare_signaling, xn, cn]
   unfold toU64Seq
   by_cases hlt : X < 2 ^ (63 : Int)
   · have hcmp : Spec.cmp f x c = .lt := by
       rw [Spec.cmp_lt_iff_of_finite hxfin cfin, crat, hX]; exact hlt
-    simp only [Spec.comi, hcmp, beq_self_eq_true, Bool.true_or, ↓reduceIte]
+    simp only [SSE.compare_signaling, hcmp, beq_self_eq_true, Bool.true_or, ↓reduceIte]
     have ht63 : t < 2 ^ 63 := by
       rcases Grid.rat_lt_or_le X 0 with hn | hn
       · rcases htr' with ⟨h, -, -, -⟩ | ⟨-, h, -, -⟩
@@ -183,10 +183,10 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
             exact (two_zpow_natCast 63).symm]
           exact this
         exact Rat.intCast_lt_intCast.mp this
-    have hs : Spec.toInt? f (Spec.cvttLo 64) (Spec.cvttHi 64) x = some t :=
-      (Spec.toInt?_eq_some_iff _ _ _ _).mpr ⟨hxfin, htr, by unfold Spec.cvttLo; lia,
-        by unfold Spec.cvttHi; lia⟩
-    rw [Spec.cvtt_of_toInt?_some 64 hs]
+    have hs : Spec.toInt? f (SSE.cvttLo 64) (SSE.cvttHi 64) x = some t :=
+      (SSE.toInt?_eq_some_iff _ _ _ _).mpr ⟨hxfin, htr, by unfold SSE.cvttLo; lia,
+        by unfold SSE.cvttHi; lia⟩
+    rw [SSE.cvtt_of_toInt?_some 64 hs]
     refine ⟨?_, ?_⟩
     · show BitVec.ofInt 64 t = _
       rw [← Int.toNat_of_nonneg h0, BitVec.ofInt_natCast, Int.toNat_natCast]
@@ -198,7 +198,7 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
       rw [ne_eq, Spec.cmp_unordered_iff]; simp [xn, cn]
     have hb : (Spec.cmp f x c == .lt || Spec.cmp f x c == .unordered) = false := by
       simp [hcmp, hcmp']
-    simp only [Spec.comi, hb, Bool.false_eq_true, ↓reduceIte]
+    simp only [SSE.compare_signaling, hb, Bool.false_eq_true, ↓reduceIte]
     -- `2^63 ≤ t ≤ 2^64 - 1`
     have hX0 : 0 ≤ X := Rat.le_trans (Rat.le_of_lt (RatPow.two_zpow_pos _)) hge
     have e63 : (2 : Rat) ^ (63 : Int) = ((2 ^ 63 : Int) : Rat) := by
@@ -224,22 +224,22 @@ theorem toU64Seq_of_toInt? (hf : f.WF) (hemin : f.emin ≤ 63) {c : Bits f}
       unfold Bits.isFinite at hxfin
       cases h : decode x <;> simp_all [Value.isFinite, Value.rat, Value.toRat?]
     have hyrep := representable_sub_two_pow hf hxrep hemin hge hXlt64
-    rw [Spec.sub_finite hxfin cfin, crat, hX]
+    rw [SSE.sub_finite hxfin cfin, crat, hX]
     obtain ⟨y1, y2, y3⟩ := finite_of_representable hf rm
       (Spec.sumZeroSign f rm (decode x) (decode (Spec.neg f c))) hyrep
     generalize hY : Spec.finite f rm (X - 2 ^ (63 : Int))
       (Spec.sumZeroSign f rm (decode x) (decode (Spec.neg f c))) = Y at y1 y2 y3
     have hyrat : (decode Y.1).rat = X - 2 ^ (63 : Int) := by unfold Value.rat; rw [y1]; rfl
-    have hs : Spec.toInt? f (Spec.cvttLo 64) (Spec.cvttHi 64) Y.1 = some (t - 2 ^ 63) := by
-      refine (Spec.toInt?_eq_some_iff _ _ _ _).mpr ⟨y3, ?_, by unfold Spec.cvttLo; lia,
-        by unfold Spec.cvttHi; lia⟩
+    have hs : Spec.toInt? f (SSE.cvttLo 64) (SSE.cvttHi 64) Y.1 = some (t - 2 ^ 63) := by
+      refine (SSE.toInt?_eq_some_iff _ _ _ _).mpr ⟨y3, ?_, by unfold SSE.cvttLo; lia,
+        by unfold SSE.cvttHi; lia⟩
       rw [Spec.truncate_eq_iff, hyrat]
       left
       have htX := hXge hX0
       refine ⟨by grind, by lia, ?_, ?_⟩
       · rw [Rat.intCast_sub, ← e63]; grind
       · rw [Rat.intCast_sub, ← e63]; grind
-    rw [Spec.cvtt_of_toInt?_some 64 hs]
+    rw [SSE.cvtt_of_toInt?_some 64 hs]
     refine ⟨?_, ?_⟩
     · show BitVec.ofInt 64 (t - 2 ^ 63) ^^^ signBit64 = _
       rw [ofInt_xor_signBit (by lia) (by lia)]
@@ -283,8 +283,8 @@ theorem toU64Seq_nan (c : Bits f) (rm : RoundingMode) {x : Bits f} (hx : x.isNaN
     (toU64Seq f rm c x).1 = signBit64 ∧ (toU64Seq f rm c x).2.invalid = true := by
   have hcmp : Spec.cmp f x c = .unordered := (Spec.cmp_unordered_iff x c).mpr (.inl hx)
   unfold toU64Seq
-  simp only [Spec.comi, hcmp, beq_self_eq_true, Bool.or_true, ↓reduceIte]
-  rw [Spec.cvtt_of_toInt?_none 64 (Spec.toInt?_of_isNaN _ _ hx)]
+  simp only [SSE.compare_signaling, hcmp, beq_self_eq_true, Bool.or_true, ↓reduceIte]
+  rw [SSE.cvtt_of_toInt?_none 64 (SSE.toInt?_of_isNaN _ _ hx)]
   exact ⟨rfl, by simp [hx]⟩
 
 theorem f64ToU64With_nan (rm : RoundingMode) {x : BitVec 64} (hx : F64.isNaN x = true) :

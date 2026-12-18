@@ -69,13 +69,13 @@ theorem convertU_eq {src dst : Format} (hs : Good src) (hd : Good dst) (rm : Rou
     (a : Bits src) :
     (BitVec.ofNat dst.width (convertU src dst (Consts.of src) (Consts.of dst) rm a.toNat.toUInt64).1.toNat,
       (convertU src dst (Consts.of src) (Consts.of dst) rm a.toNat.toUInt64).2) =
-      Ref.convert src dst rm a := by
+      Ref.convert x86Policy rm src dst a := by
   unfold convertU
   split
   · rename_i h
     exact IEEEFloat.Fast.convertFinW_eq x86Policy hs hd rm a h rfl rfl
   · rename_i h
-    unfold convertZIN; rw [Ref.convert_eq_cases]
+    unfold convertZIN; rw [SSE.ref_convert_eq_cases]
     rw [isNaNU_eq hs, isInfU_eq hs, signU_eq hs]
     by_cases hn : a.isNaN = true
     · rw [ite_eq_left hn]
@@ -110,12 +110,12 @@ theorem ofMagU_eq (hf : Good f) (rm : RoundingMode) (neg : Bool) (mag : UInt64) 
 
 theorem ofIntU_eq (hf : Good f) (rm : RoundingMode) (n : Int) :
     (BitVec.ofNat f.width (ofIntU f (Consts.of f) rm n).1.toNat, (ofIntU f (Consts.of f) rm n).2)
-      = Ref.ofInt f rm n := by
+      = Ref.ofInt x86Policy f rm n := by
   unfold ofIntU
   split
   · rename_i h
     rw [ofMagU_eq hf]
-    rw [Ref.ofInt_eq_finiteInt]
+    rw [SSE.ref_ofInt_eq_finiteInt]
     congr 1
     rw [toNat_toUInt64_of_lt h]
     by_cases hn : n < 0

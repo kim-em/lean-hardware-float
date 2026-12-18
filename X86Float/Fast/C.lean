@@ -18,15 +18,20 @@ open IEEEFloat
 API and of format-generic definitions (`C.fmin`, `C.fpclassify`, ...).  It is
 compiled without the hooks of `X86Float/Fast/Csimp.lean`, so each of its
 functions gets its own hook here: to the `Fast` API function it forwards to,
-or to a `UInt64` version (`Fast.CView`) proved equal.  The Annex F unsigned
+or to a `UInt64` version (`Fast.C`) proved equal.  The Annex F unsigned
 conversions `toUInt32AnnexF`/`toUInt64AnnexF`, which have no x86 instruction,
 run the integer kernel `IEEEFloat.Fast.toUIntAnnexFU` on the word.
+
+`Fast.C.Double` and `Fast.C.Single` use the names of `C.Double` and
+`C.Single`, so with both `X86Float` and `X86Float.Fast` open, `C.Double.fmin`
+and the rest are ambiguous; write `X86Float.C.Double.fmin` or
+`Fast.C.Double.fmin`.
 -/
 
 namespace X86Float
 namespace Fast
 open IEEEFloat.Fast
-namespace CView
+namespace C
 
 namespace Double
 
@@ -56,10 +61,10 @@ def fmax (a b : T) : T :=
   else if F64.cmp a b == .lt then b else a
 
 theorem fmin_eq (a b : T) : fmin a b = IEEEFloat.C.fmin (f := Format.binary64) a b := by
-  simp only [fmin, IEEEFloat.C.fmin, F64.isNaN_eq, F64.isZero_eq, F64.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
+  simp only [fmin, IEEEFloat.C.fmin, F64.isNaN_eq, F64.isZero_eq, F64.cmp_eq_spec]; rfl
 
 theorem fmax_eq (a b : T) : fmax a b = IEEEFloat.C.fmax (f := Format.binary64) a b := by
-  simp only [fmax, IEEEFloat.C.fmax, F64.isNaN_eq, F64.isZero_eq, F64.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
+  simp only [fmax, IEEEFloat.C.fmax, F64.isNaN_eq, F64.isZero_eq, F64.cmp_eq_spec]; rfl
 
 theorem copysign_eq (x y : T) : copysign x y = IEEEFloat.C.copysign (f := Format.binary64) x y := by
   show _ = (x &&& ~~~0x8000000000000000#64) ||| (y &&& 0x8000000000000000#64)
@@ -110,10 +115,10 @@ def fmax (a b : T) : T :=
   else if F32.cmp a b == .lt then b else a
 
 theorem fmin_eq (a b : T) : fmin a b = IEEEFloat.C.fmin (f := Format.binary32) a b := by
-  simp only [fmin, IEEEFloat.C.fmin, F32.isNaN_eq, F32.isZero_eq, F32.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
+  simp only [fmin, IEEEFloat.C.fmin, F32.isNaN_eq, F32.isZero_eq, F32.cmp_eq_spec]; rfl
 
 theorem fmax_eq (a b : T) : fmax a b = IEEEFloat.C.fmax (f := Format.binary32) a b := by
-  simp only [fmax, IEEEFloat.C.fmax, F32.isNaN_eq, F32.isZero_eq, F32.cmp_eq_ref, Ref.cmp_eq_spec]; rfl
+  simp only [fmax, IEEEFloat.C.fmax, F32.isNaN_eq, F32.isZero_eq, F32.cmp_eq_spec]; rfl
 
 theorem copysign_eq (x y : T) : copysign x y = IEEEFloat.C.copysign (f := Format.binary32) x y := by
   show _ = (x &&& ~~~0x80000000#32) ||| (y &&& 0x80000000#32)
@@ -136,7 +141,7 @@ theorem toUInt64AnnexF_eq (a : T) :
 
 end Single
 
-end CView
+end C
 end Fast
 
 namespace C
@@ -152,12 +157,12 @@ namespace Double
 @[csimp] theorem fma_eq_fast : @fma = @Fast.F64.fma := by funext x y z; simp only [fma, F64.fma_eq_fast]
 @[csimp] theorem neg_eq_fast : @neg = @Fast.F64.neg := by funext a; simp only [neg, F64.neg_eq_fast]
 @[csimp] theorem fabs_eq_fast : @fabs = @Fast.F64.abs := by funext a; simp only [fabs, F64.abs_eq_fast]
-@[csimp] theorem fmin_eq_fast : @fmin = @Fast.CView.Double.fmin := by
-  funext a b; exact (Fast.CView.Double.fmin_eq a b).symm
-@[csimp] theorem fmax_eq_fast : @fmax = @Fast.CView.Double.fmax := by
-  funext a b; exact (Fast.CView.Double.fmax_eq a b).symm
-@[csimp] theorem copysign_eq_fast : @copysign = @Fast.CView.Double.copysign := by
-  funext x y; exact (Fast.CView.Double.copysign_eq x y).symm
+@[csimp] theorem fmin_eq_fast : @fmin = @Fast.C.Double.fmin := by
+  funext a b; exact (Fast.C.Double.fmin_eq a b).symm
+@[csimp] theorem fmax_eq_fast : @fmax = @Fast.C.Double.fmax := by
+  funext a b; exact (Fast.C.Double.fmax_eq a b).symm
+@[csimp] theorem copysign_eq_fast : @copysign = @Fast.C.Double.copysign := by
+  funext x y; exact (Fast.C.Double.copysign_eq x y).symm
 @[csimp] theorem signbit_eq_fast : @signbit = @Fast.F64.signbit := by
   funext a; exact (Fast.F64.signbit_eq a).symm
 @[csimp] theorem isnan_eq_fast : @isnan = @Fast.F64.isNaN := by
@@ -166,17 +171,17 @@ namespace Double
   funext a; exact (Fast.F64.isInf_eq a).symm
 @[csimp] theorem isfinite_eq_fast : @isfinite = @Fast.F64.isFinite := by
   funext a; exact (Fast.F64.isFinite_eq a).symm
-@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.CView.Double.fpclassify := by
-  funext a; simp only [fpclassify, C.fpclassify, Fast.CView.Double.fpclassify, Fast.F64.cls_eq]; rfl
+@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.C.Double.fpclassify := by
+  funext a; simp only [fpclassify, C.fpclassify, Fast.C.Double.fpclassify, Fast.F64.cls_eq]; rfl
 @[csimp] theorem eq_eq_fast : @eq = @Fast.F64.eq := by funext a b; simp only [eq, F64.eq_eq_fast]
-@[csimp] theorem ne_eq_fast : @ne = @Fast.CView.Double.ne := by
-  funext a b; simp only [ne, Fast.CView.Double.ne, F64.eq_eq_fast]
+@[csimp] theorem ne_eq_fast : @ne = @Fast.C.Double.ne := by
+  funext a b; simp only [ne, Fast.C.Double.ne, F64.eq_eq_fast]
 @[csimp] theorem lt_eq_fast : @lt = @Fast.F64.lt := by funext a b; simp only [lt, F64.lt_eq_fast]
 @[csimp] theorem le_eq_fast : @le = @Fast.F64.le := by funext a b; simp only [le, F64.le_eq_fast]
-@[csimp] theorem gt_eq_fast : @gt = @Fast.CView.Double.gt := by
-  funext a b; simp only [gt, Fast.CView.Double.gt, F64.lt_eq_fast]
-@[csimp] theorem ge_eq_fast : @ge = @Fast.CView.Double.ge := by
-  funext a b; simp only [ge, Fast.CView.Double.ge, F64.le_eq_fast]
+@[csimp] theorem gt_eq_fast : @gt = @Fast.C.Double.gt := by
+  funext a b; simp only [gt, Fast.C.Double.gt, F64.lt_eq_fast]
+@[csimp] theorem ge_eq_fast : @ge = @Fast.C.Double.ge := by
+  funext a b; simp only [ge, Fast.C.Double.ge, F64.le_eq_fast]
 @[csimp] theorem toFloat_eq_fast : @toFloat = @Fast.F64.toF32 := by
   funext a; simp only [toFloat, F64.toF32_eq_fast]
 @[csimp] theorem ofInt32_eq_fast : @ofInt32 = @Fast.F64.ofInt32 := by
@@ -203,10 +208,10 @@ namespace Double
   funext a; simp only [toInt32AnnexF, F64.cvtt32With_eq_fast]
 @[csimp] theorem toInt64AnnexF_eq_fast : @toInt64AnnexF = @Fast.F64.cvtt64With := by
   funext a; simp only [toInt64AnnexF, F64.cvtt64With_eq_fast]
-@[csimp] theorem toUInt32AnnexF_eq_fast : @toUInt32AnnexF = @Fast.CView.Double.toUInt32AnnexF := by
-  funext a; exact (Fast.CView.Double.toUInt32AnnexF_eq a).symm
-@[csimp] theorem toUInt64AnnexF_eq_fast : @toUInt64AnnexF = @Fast.CView.Double.toUInt64AnnexF := by
-  funext a; exact (Fast.CView.Double.toUInt64AnnexF_eq a).symm
+@[csimp] theorem toUInt32AnnexF_eq_fast : @toUInt32AnnexF = @Fast.C.Double.toUInt32AnnexF := by
+  funext a; exact (Fast.C.Double.toUInt32AnnexF_eq a).symm
+@[csimp] theorem toUInt64AnnexF_eq_fast : @toUInt64AnnexF = @Fast.C.Double.toUInt64AnnexF := by
+  funext a; exact (Fast.C.Double.toUInt64AnnexF_eq a).symm
 
 end Double
 
@@ -220,12 +225,12 @@ namespace Single
 @[csimp] theorem fma_eq_fast : @fma = @Fast.F32.fma := by funext x y z; simp only [fma, F32.fma_eq_fast]
 @[csimp] theorem neg_eq_fast : @neg = @Fast.F32.neg := by funext a; simp only [neg, F32.neg_eq_fast]
 @[csimp] theorem fabs_eq_fast : @fabs = @Fast.F32.abs := by funext a; simp only [fabs, F32.abs_eq_fast]
-@[csimp] theorem fmin_eq_fast : @fmin = @Fast.CView.Single.fmin := by
-  funext a b; exact (Fast.CView.Single.fmin_eq a b).symm
-@[csimp] theorem fmax_eq_fast : @fmax = @Fast.CView.Single.fmax := by
-  funext a b; exact (Fast.CView.Single.fmax_eq a b).symm
-@[csimp] theorem copysign_eq_fast : @copysign = @Fast.CView.Single.copysign := by
-  funext x y; exact (Fast.CView.Single.copysign_eq x y).symm
+@[csimp] theorem fmin_eq_fast : @fmin = @Fast.C.Single.fmin := by
+  funext a b; exact (Fast.C.Single.fmin_eq a b).symm
+@[csimp] theorem fmax_eq_fast : @fmax = @Fast.C.Single.fmax := by
+  funext a b; exact (Fast.C.Single.fmax_eq a b).symm
+@[csimp] theorem copysign_eq_fast : @copysign = @Fast.C.Single.copysign := by
+  funext x y; exact (Fast.C.Single.copysign_eq x y).symm
 @[csimp] theorem signbit_eq_fast : @signbit = @Fast.F32.signbit := by
   funext a; exact (Fast.F32.signbit_eq a).symm
 @[csimp] theorem isnan_eq_fast : @isnan = @Fast.F32.isNaN := by
@@ -234,17 +239,17 @@ namespace Single
   funext a; exact (Fast.F32.isInf_eq a).symm
 @[csimp] theorem isfinite_eq_fast : @isfinite = @Fast.F32.isFinite := by
   funext a; exact (Fast.F32.isFinite_eq a).symm
-@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.CView.Single.fpclassify := by
-  funext a; simp only [fpclassify, C.fpclassify, Fast.CView.Single.fpclassify, Fast.F32.cls_eq]; rfl
+@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.C.Single.fpclassify := by
+  funext a; simp only [fpclassify, C.fpclassify, Fast.C.Single.fpclassify, Fast.F32.cls_eq]; rfl
 @[csimp] theorem eq_eq_fast : @eq = @Fast.F32.eq := by funext a b; simp only [eq, F32.eq_eq_fast]
-@[csimp] theorem ne_eq_fast : @ne = @Fast.CView.Single.ne := by
-  funext a b; simp only [ne, Fast.CView.Single.ne, F32.eq_eq_fast]
+@[csimp] theorem ne_eq_fast : @ne = @Fast.C.Single.ne := by
+  funext a b; simp only [ne, Fast.C.Single.ne, F32.eq_eq_fast]
 @[csimp] theorem lt_eq_fast : @lt = @Fast.F32.lt := by funext a b; simp only [lt, F32.lt_eq_fast]
 @[csimp] theorem le_eq_fast : @le = @Fast.F32.le := by funext a b; simp only [le, F32.le_eq_fast]
-@[csimp] theorem gt_eq_fast : @gt = @Fast.CView.Single.gt := by
-  funext a b; simp only [gt, Fast.CView.Single.gt, F32.lt_eq_fast]
-@[csimp] theorem ge_eq_fast : @ge = @Fast.CView.Single.ge := by
-  funext a b; simp only [ge, Fast.CView.Single.ge, F32.le_eq_fast]
+@[csimp] theorem gt_eq_fast : @gt = @Fast.C.Single.gt := by
+  funext a b; simp only [gt, Fast.C.Single.gt, F32.lt_eq_fast]
+@[csimp] theorem ge_eq_fast : @ge = @Fast.C.Single.ge := by
+  funext a b; simp only [ge, Fast.C.Single.ge, F32.le_eq_fast]
 @[csimp] theorem toDouble_eq_fast : @toDouble = @Fast.F32.toF64 := by
   funext a; simp only [toDouble, F32.toF64_eq_fast]
 @[csimp] theorem ofInt32_eq_fast : @ofInt32 = @Fast.F32.ofInt32 := by
@@ -271,10 +276,10 @@ namespace Single
   funext a; simp only [toInt32AnnexF, F32.cvtt32With_eq_fast]
 @[csimp] theorem toInt64AnnexF_eq_fast : @toInt64AnnexF = @Fast.F32.cvtt64With := by
   funext a; simp only [toInt64AnnexF, F32.cvtt64With_eq_fast]
-@[csimp] theorem toUInt32AnnexF_eq_fast : @toUInt32AnnexF = @Fast.CView.Single.toUInt32AnnexF := by
-  funext a; exact (Fast.CView.Single.toUInt32AnnexF_eq a).symm
-@[csimp] theorem toUInt64AnnexF_eq_fast : @toUInt64AnnexF = @Fast.CView.Single.toUInt64AnnexF := by
-  funext a; exact (Fast.CView.Single.toUInt64AnnexF_eq a).symm
+@[csimp] theorem toUInt32AnnexF_eq_fast : @toUInt32AnnexF = @Fast.C.Single.toUInt32AnnexF := by
+  funext a; exact (Fast.C.Single.toUInt32AnnexF_eq a).symm
+@[csimp] theorem toUInt64AnnexF_eq_fast : @toUInt64AnnexF = @Fast.C.Single.toUInt64AnnexF := by
+  funext a; exact (Fast.C.Single.toUInt64AnnexF_eq a).symm
 
 end Single
 

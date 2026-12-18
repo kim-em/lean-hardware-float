@@ -1927,8 +1927,8 @@ and 21 add `long double`, after the Definition of done.
       generic in the policy, with the x86-64 policy as the first
       instance;
     - the policy-independence theorem for finite operations; the x86-64
-      specification is the generic one at `x86Policy`, and
-      `X86Float.Ref.*` is `IEEEFloat.Ref.* x86Policy`;
+      specification is the generic one at `x86Policy`, and the x86-64
+      reference is `IEEEFloat.Ref.* x86Policy`;
     - every x86-64 test still passes, and the consumers keep building
       (*Testing*, item 9).
 11. **AArch64 specification:** the AArch64 policy and every A64

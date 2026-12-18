@@ -33,13 +33,8 @@ FTZ clear (`X86Float.EnvOps` adds the MXCSR environment on top):
 
 namespace X86Float
 
-namespace Spec
-open IEEEFloat.Spec
-
 /-- The `w`-bit integer indefinite value `0x80…0`. -/
 def intIndefinite (w : Nat) : BitVec w := BitVec.ofNat w (2 ^ (w - 1))
-
-end Spec
 
 /-- The x86-64 policy. -/
 def x86Policy : IEEEFloat.Policy where
@@ -56,6 +51,6 @@ def x86Policy : IEEEFloat.Policy where
   flushOutput := fun _ => none
   exactTinyUnderflow := false
   convertHook := fun _ _ _ _ => none
-  intInvalid := fun _ w _ => (Spec.intIndefinite w, { invalid := true })
+  intInvalid := fun _ w _ => (intIndefinite w, { invalid := true })
 
 end X86Float

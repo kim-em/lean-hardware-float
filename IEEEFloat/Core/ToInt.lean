@@ -68,7 +68,7 @@ theorem toInt_unpack (lo hi : Int) (a : Bits f) :
   | inf s => cases s <;> rfl
   | finite s be m =>
     simp only
-    rw [← Ref.truncate_eq]
+    rw [← Ref.truncate_eq_spec]
     unfold Ref.truncate
     by_cases h : (Value.finite s be m : Value f).sig = 0
     · simp only [ofValue, h, ↓reduceDIte, Nat.zero_mul, Nat.zero_div, ite_self, Int.natCast_zero,
@@ -116,7 +116,7 @@ theorem toInt_sat (hP : P.flushInput f = none) (hs : P.SaturatingInt f) (signed 
   unfold Spec.toInt?
   have hsg := Ref.decode_sign a
   have hn : a.isNaN = (decode a).isNaN := rfl
-  have ht := Ref.truncate_eq f (decode a)
+  have ht := Ref.truncate_eq_spec f (decode a)
   generalize decode a = v at *
   cases v with
   | nan s m =>

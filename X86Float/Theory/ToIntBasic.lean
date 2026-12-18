@@ -22,7 +22,7 @@ import:
 * the specification form `toInt? lo hi` returns `some t` exactly for a
   finite input whose truncation `t` lies in `[lo, hi]`, and `none`
   otherwise (`toInt?_eq_some_iff`, `toInt?_eq_none_iff`);
-* the x86 form `cvtt w` agrees with it (as `BitVec.ofInt w t`, precision iff
+* the x86 form `Spec.toInt x86Policy w .towardZero true` agrees with it (as `BitVec.ofInt w t`, precision iff
   inexact) when it returns `some`, and otherwise returns the integer
   indefinite value `0x80…0` and raises invalid (`cvtt_of_toInt?_some`,
   `cvtt_of_toInt?_none`, `cvtt_invalid_iff`);
@@ -32,7 +32,7 @@ import:
 -/
 
 namespace X86Float
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 
 variable {f : Format}
@@ -95,17 +95,17 @@ theorem toInt?_of_isInf (lo hi : Int) {a : Bits f} (h : a.isInf = true) : toInt?
 truncation is inexact, and nothing else. -/
 theorem cvtt_of_toInt?_some (w : Nat) {a : Bits f} {t : Int}
     (h : toInt? f (cvttLo w) (cvttHi w) a = some t) :
-    cvtt f w a = (BitVec.ofInt w t, { precision := ((t : Rat) != (decode a).rat) }) := by
-  simp only [Spec.cvtt_eq_toInt?]; rw [h]
+    Spec.toInt x86Policy f .towardZero true w a = (BitVec.ofInt w t, { precision := ((t : Rat) != (decode a).rat) }) := by
+  simp only [SSE.toInt_eq_toInt?]; rw [h]
 
 /-- Otherwise `cvtt` returns the integer indefinite value and raises invalid. -/
 theorem cvtt_of_toInt?_none (w : Nat) {a : Bits f} (h : toInt? f (cvttLo w) (cvttHi w) a = none) :
-    cvtt f w a = (intIndefinite w, { invalid := true }) := by
-  simp only [Spec.cvtt_eq_toInt?]; rw [h]
+    Spec.toInt x86Policy f .towardZero true w a = (intIndefinite w, { invalid := true }) := by
+  simp only [SSE.toInt_eq_toInt?]; rw [h]
 
 /-- `cvtt` raises invalid exactly when the specification form is `none`. -/
 theorem cvtt_invalid_iff (w : Nat) (a : Bits f) :
-    (cvtt f w a).2.invalid = true ↔ toInt? f (cvttLo w) (cvttHi w) a = none := by
+    (Spec.toInt x86Policy f .towardZero true w a).2.invalid = true ↔ toInt? f (cvttLo w) (cvttHi w) a = none := by
   cases h : toInt? f (cvttLo w) (cvttHi w) a with
   | none => simp [cvtt_of_toInt?_none w h]
   | some t => simp [cvtt_of_toInt?_some w h]
@@ -114,7 +114,7 @@ theorem cvtt_invalid_iff (w : Nat) (a : Bits f) :
 integer. -/
 theorem cvtt_precision_iff (w : Nat) {a : Bits f} {t : Int}
     (h : toInt? f (cvttLo w) (cvttHi w) a = some t) :
-    (cvtt f w a).2.precision = true ↔ (t : Rat) ≠ (decode a).rat := by
+    (Spec.toInt x86Policy f .towardZero true w a).2.precision = true ↔ (t : Rat) ≠ (decode a).rat := by
   rw [cvtt_of_toInt?_some w h]; simp
 
 /-- The integer indefinite value is the bit pattern of `INT_MIN = -2^(w-1)`. -/
@@ -132,7 +132,7 @@ theorem intIndefinite_eq_ofInt {w : Nat} (hw : 1 ≤ w) :
   rw [e, Int.add_mul_emod_self_right, Int.emod_eq_of_lt (by lia) (by rw [hp]; push_cast; lia)]
   rw [show ((2 : Int) ^ k) = ((2 ^ k : Nat) : Int) by push_cast; rfl, Int.toNat_natCast]
 
-end Spec
+end SSE
 
 /-! ## Per format and width -/
 
@@ -144,7 +144,7 @@ theorem F64.cvtt32_of_toInt32? {a : BitVec 64} {n : Int32} (h : F64.toInt32? a =
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; cases h
-    rw [F64.cvtt32, F64.cvtt32With, Spec.cvtt_of_toInt?_some 32 ht, Int32.toBitVec_ofInt]
+    rw [F64.cvtt32, F64.cvtt32With, SSE.cvtt_of_toInt?_some 32 ht, Int32.toBitVec_ofInt]
 
 /-- `cvttsd2si r64` agrees with `toInt64?` whenever that is `some n`. -/
 theorem F64.cvtt64_of_toInt64? {a : BitVec 64} {n : Int64} (h : F64.toInt64? a = some n) :
@@ -154,7 +154,7 @@ theorem F64.cvtt64_of_toInt64? {a : BitVec 64} {n : Int64} (h : F64.toInt64? a =
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; cases h
-    rw [F64.cvtt64, F64.cvtt64With, Spec.cvtt_of_toInt?_some 64 ht, Int64.toBitVec_ofInt]
+    rw [F64.cvtt64, F64.cvtt64With, SSE.cvtt_of_toInt?_some 64 ht, Int64.toBitVec_ofInt]
 
 /-- `cvttss2si r32` agrees with `toInt32?` whenever that is `some n`. -/
 theorem F32.cvtt32_of_toInt32? {a : BitVec 32} {n : Int32} (h : F32.toInt32? a = some n) :
@@ -164,7 +164,7 @@ theorem F32.cvtt32_of_toInt32? {a : BitVec 32} {n : Int32} (h : F32.toInt32? a =
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; cases h
-    rw [F32.cvtt32, F32.cvtt32With, Spec.cvtt_of_toInt?_some 32 ht, Int32.toBitVec_ofInt]
+    rw [F32.cvtt32, F32.cvtt32With, SSE.cvtt_of_toInt?_some 32 ht, Int32.toBitVec_ofInt]
 
 /-- `cvttss2si r64` agrees with `toInt64?` whenever that is `some n`. -/
 theorem F32.cvtt64_of_toInt64? {a : BitVec 32} {n : Int64} (h : F32.toInt64? a = some n) :
@@ -174,7 +174,7 @@ theorem F32.cvtt64_of_toInt64? {a : BitVec 32} {n : Int64} (h : F32.toInt64? a =
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; cases h
-    rw [F32.cvtt64, F32.cvtt64With, Spec.cvtt_of_toInt?_some 64 ht, Int64.toBitVec_ofInt]
+    rw [F32.cvtt64, F32.cvtt64With, SSE.cvtt_of_toInt?_some 64 ht, Int64.toBitVec_ofInt]
 
 /-- `(int32_t) d`, when defined, is what `cvttsd2si r32` computes. -/
 theorem C.Double.cvtt32_of_toInt32? {a : BitVec 64} {n : Int32} (h : C.Double.toInt32? a = some n) :

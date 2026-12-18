@@ -185,18 +185,18 @@ theorem div_exactBits (hf : f.WF) (rm : RoundingMode) {x y : Rat} (hx : Represen
 
 private theorem mulBits_eq (hf : Fast.Good f) (rm : RoundingMode) (a b : Bits f) :
     mulBits f (Fast.Consts.of f) rm a b = Spec.mul C.refPolicy f rm a b :=
-  (Fast.mulUP_eq C.refPolicy C.refNaN_lawful hf rm a b).trans (Ref.mul_eq _ _ _ a b)
+  (Fast.mulUP_eq C.refPolicy C.refNaN_lawful hf rm a b).trans (Ref.mul_eq_spec _ _ _ a b)
 
 private theorem divBits_eq (hf : Fast.Good f) (rm : RoundingMode) (a b : Bits f) :
     divBits f (Fast.Consts.of f) rm a b = Spec.div C.refPolicy f rm a b := by
-  refine (Fast.divUP_eq C.refPolicy C.refNaN_lawful hf rm a b).trans (Ref.div_eq _ _ _ ?_ a b)
+  refine (Fast.divUP_eq C.refPolicy C.refNaN_lawful hf rm a b).trans (Ref.div_eq_spec _ _ _ ?_ a b)
   intro a b h
   simp only [C.refPolicy, C.refNaN] at h
   cases ha : a.isNaN <;> cases hb : b.isNaN <;> simp_all
 
 private theorem ofIntBits_eq (hf : Fast.Good f) (rm : RoundingMode) (n : Int) :
     ofIntBits f (Fast.Consts.of f) rm n = Spec.ofInt C.refPolicy f rm n :=
-  (Fast.ofIntUP_eq C.refPolicy hf rm n).trans (Ref.ofInt_eq _ _ _ n)
+  (Fast.ofIntUP_eq C.refPolicy hf rm n).trans (Ref.ofInt_eq_spec _ _ _ n)
 
 /-! ## The fast paths -/
 

@@ -45,7 +45,7 @@ def mulU (f : Format) (C : Consts) (rm : RoundingMode) (ua ub : UInt64) : UInt64
   if finNZ C (bexpU C ua) (fracU C ua) && finNZ C (bexpU C ub) (fracU C ub) then
     mulFin C rm ua ub
   else
-    let r := Ref.mul f rm (BitVec.ofNat _ ua.toNat) (BitVec.ofNat _ ub.toNat)
+    let r := Ref.mul x86Policy f rm (BitVec.ofNat _ ua.toNat) (BitVec.ofNat _ ub.toNat)
     (r.1.toNat.toUInt64, r.2)
 
 section
@@ -71,7 +71,7 @@ theorem mulFin_spec (hf : Good f) (rm : RoundingMode) (a b : Bits f)
 
 theorem mulU_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     (BitVec.ofNat f.width (mulU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).1.toNat,
-      (mulU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.mul f rm a b := by
+      (mulU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.mul x86Policy f rm a b := by
   unfold mulU
   split
   · rename_i h
@@ -81,7 +81,7 @@ theorem mulU_eq (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     have hx0 := sig_pos (f := f) (s := a.sign) hnza
     have hy0 := sig_pos (f := f) (s := b.sign) hnzb
     rw [mulFin_spec hf rm a b hnza hnzb]
-    rw [Ref.mul_eq_cases]
+    rw [SSE.ref_mul_eq_cases]
     rw [propagate2_none (isNaN_of_finite hda) (isNaN_of_finite hdb)]
     simp only [hda, hdb, Nat.mul_ne_zero (Nat.ne_of_gt hx0) (Nat.ne_of_gt hy0), ite_false,
       denormalFlag_two, isSubnormal_of_finite hda, isSubnormal_of_finite hdb]

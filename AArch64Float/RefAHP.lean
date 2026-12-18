@@ -162,12 +162,12 @@ theorem ahpHookInt_eq (env : Env) (rm : RoundingMode) (src dst : Format) (a : Bi
   unfold ahpHookInt AArch64Float.ahpHook
   simp only [toAHPInt_eq, fromAHPTopInt_eq]
 
-theorem ahpHookInt_fn : @ahpHookInt = @AArch64Float.ahpHook := by
+theorem ahpHookInt_eq_spec : @ahpHookInt = @AArch64Float.ahpHook := by
   funext env rm src dst a; exact ahpHookInt_eq env rm src dst a
 
 theorem aarch64PolicyInt_eq (env : Env) : aarch64PolicyInt env = AArch64Float.aarch64Policy env := by
   unfold aarch64PolicyInt AArch64Float.aarch64Policy
-  rw [ahpHookInt_fn]
+  rw [ahpHookInt_eq_spec]
 
 theorem fcvtPolicyInt_eq (env : Env) : fcvtPolicyInt env = AArch64Float.fcvtPolicy env := by
   unfold fcvtPolicyInt AArch64Float.fcvtPolicy
@@ -175,7 +175,7 @@ theorem fcvtPolicyInt_eq (env : Env) : fcvtPolicyInt env = AArch64Float.fcvtPoli
 
 /-! ## Compiled code runs the integer hook -/
 
-@[csimp] theorem ahpHook_csimp : @AArch64Float.ahpHook = @ahpHookInt := ahpHookInt_fn.symm
+@[csimp] theorem ahpHook_csimp : @AArch64Float.ahpHook = @ahpHookInt := ahpHookInt_eq_spec.symm
 
 @[csimp] theorem aarch64Policy_csimp : @AArch64Float.aarch64Policy = @aarch64PolicyInt := by
   funext env; exact (aarch64PolicyInt_eq env).symm

@@ -109,25 +109,25 @@ def minmaxParts (f : Format) (a b : Bits f) : MinMaxParts f :=
 /-- The `fmin` sequence, generically. -/
 def fminSeq (f : Format) (a b : Bits f) : Bits f :=
   let p := minmaxParts f a b
-  (~~~p.m &&& ((Spec.min f p.a0 p.b0).1 ||| (Spec.min f p.b0 p.a0).1)) ||| (p.x &&& p.m)
+  (~~~p.m &&& ((SSE.min f p.a0 p.b0).1 ||| (SSE.min f p.b0 p.a0).1)) ||| (p.x &&& p.m)
 
 /-- The `fmax` sequence, generically. -/
 def fmaxSeq (f : Format) (a b : Bits f) : Bits f :=
   let p := minmaxParts f a b
-  (~~~p.m &&& ((Spec.max f p.a0 p.b0).1 &&& (Spec.max f p.b0 p.a0).1)) ||| (p.x &&& p.m)
+  (~~~p.m &&& ((SSE.max f p.a0 p.b0).1 &&& (SSE.max f p.b0 p.a0).1)) ||| (p.x &&& p.m)
 
 /-- The flags the `fmin` sequence raises: the union of those of its two `cmpunord`s and two
 `min`s (the logical operations raise none). -/
 def fminSeqFlags (f : Format) (a b : Bits f) : Flags :=
   let p := minmaxParts f a b
-  (Spec.unordered f a a).2 ||| (Spec.unordered f b b).2 |||
-    (Spec.min f p.a0 p.b0).2 ||| (Spec.min f p.b0 p.a0).2
+  (Spec.unordered x86Policy f a a).2 ||| (Spec.unordered x86Policy f b b).2 |||
+    (SSE.min f p.a0 p.b0).2 ||| (SSE.min f p.b0 p.a0).2
 
 /-- The flags the `fmax` sequence raises. -/
 def fmaxSeqFlags (f : Format) (a b : Bits f) : Flags :=
   let p := minmaxParts f a b
-  (Spec.unordered f a a).2 ||| (Spec.unordered f b b).2 |||
-    (Spec.max f p.a0 p.b0).2 ||| (Spec.max f p.b0 p.a0).2
+  (Spec.unordered x86Policy f a a).2 ||| (Spec.unordered x86Policy f b b).2 |||
+    (SSE.max f p.a0 p.b0).2 ||| (SSE.max f p.b0 p.a0).2
 
 /-! ## The sequences, instruction by instruction -/
 
@@ -202,11 +202,11 @@ theorem maskSelect_ones (u v : Bits f) : maskSelect (BitVec.allOnes f.width) u v
 theorem maskSelect_zero (u v : Bits f) : maskSelect (0#f.width) u v = v := by
   simp [maskSelect]
 
-theorem min_self (a : Bits f) : (Spec.min f a a).1 = a := by
-  unfold Spec.min; split <;> rfl
+theorem min_self (a : Bits f) : (SSE.min f a a).1 = a := by
+  unfold SSE.min; split <;> rfl
 
-theorem max_self (a : Bits f) : (Spec.max f a a).1 = a := by
-  unfold Spec.max; split <;> rfl
+theorem max_self (a : Bits f) : (SSE.max f a a).1 = a := by
+  unfold SSE.max; split <;> rfl
 
 /-- Numerically equal values that are not both zeros have equal bits. -/
 theorem eq_of_cmp_eq {a b : Bits f} (hf : f.WF) (h : Spec.cmp f a b = .eq)
@@ -226,7 +226,7 @@ theorem eq_of_cmp_eq {a b : Bits f} (hf : f.WF) (h : Spec.cmp f a b = .eq)
         unfold Bits.isFinite at h2
         cases hd : decode b <;> simp_all [Value.isFinite, Value.rat, Value.toRat?]
       refine Value.eq_of_toRat?_eq hf (decode_valid a) (decode_valid b) ra rb ?_
-      rw [Ref.decode_sign, Ref.decode_sign, ← Spec.decide_rat_neg h1 h0, ← Spec.decide_rat_neg h2 h0', h3]
+      rw [Ref.decode_sign, Ref.decode_sign, ← SSE.decide_rat_neg h1 h0, ← SSE.decide_rat_neg h2 h0', h3]
 
 /-- The all-zero encoding is `+0` (in a well-formed format). -/
 theorem decode_zeroBits (hf : f.WF) : decode (0#f.width) = .finite false 0 0 := by
@@ -275,7 +275,7 @@ theorem fminSeq_cases (a b : Bits f) :
       if a.isNaN && b.isNaN then Bits.quiet a
       else if a.isNaN then b
       else if b.isNaN then a
-      else (Spec.min f a b).1 ||| (Spec.min f b a).1 := by
+      else (SSE.min f a b).1 ||| (SSE.min f b a).1 := by
   unfold fminSeq
   cases ha : a.isNaN <;> cases hb : b.isNaN
   · rw [minmaxParts_num a b ha hb]; simp
@@ -287,7 +287,7 @@ theorem fmaxSeq_cases (a b : Bits f) :
       if a.isNaN && b.isNaN then Bits.quiet a
       else if a.isNaN then b
       else if b.isNaN then a
-      else (Spec.max f a b).1 &&& (Spec.max f b a).1 := by
+      else (SSE.max f a b).1 &&& (SSE.max f b a).1 := by
   unfold fmaxSeq
   cases ha : a.isNaN <;> cases hb : b.isNaN
   · rw [minmaxParts_num a b ha hb]; simp
@@ -307,11 +307,11 @@ theorem fminSeq_eq (hf : f.WF) (a b : Bits f) : fminSeq f a b = C.fmin a b := by
       refine ⟨ha, hb, .inr ⟨Bits.isFinite_of_isZero hz.1, Bits.isFinite_of_isZero hz.2, ?_⟩⟩
       rw [Spec.rat_eq_zero_of_isZero hz.1, Spec.rat_eq_zero_of_isZero hz.2]
     have hc' : Spec.cmp f b a = .eq := (Spec.cmp_eq_comm a b).mp hc
-    rw [Spec.min_fst, Spec.min_fst, hc, hc']
+    rw [SSE.min_fst, SSE.min_fst, hc, hc']
     simp only [reduceCtorEq, ↓reduceIte]
     exact BitVec.or_comm b a
   · rw [ite_eq_right_of_eq_false _ _ (by simpa using hz)]
-    rw [Spec.min_fst, Spec.min_fst, Spec.cmp_swap a b]
+    rw [SSE.min_fst, SSE.min_fst, Spec.cmp_swap a b]
     rcases Spec.cmp_cases a b with h | h | h | h <;> rw [h] <;> simp only [Spec.Cmp.swap,
       reduceCtorEq, ↓reduceIte, beq_self_eq_true, BitVec.or_self]
     all_goals first
@@ -332,11 +332,11 @@ theorem fmaxSeq_eq (hf : f.WF) (a b : Bits f) : fmaxSeq f a b = C.fmax a b := by
       refine ⟨ha, hb, .inr ⟨Bits.isFinite_of_isZero hz.1, Bits.isFinite_of_isZero hz.2, ?_⟩⟩
       rw [Spec.rat_eq_zero_of_isZero hz.1, Spec.rat_eq_zero_of_isZero hz.2]
     have hc' : Spec.cmp f b a = .eq := (Spec.cmp_eq_comm a b).mp hc
-    rw [Spec.max_fst, Spec.max_fst, hc, hc']
+    rw [SSE.max_fst, SSE.max_fst, hc, hc']
     simp only [reduceCtorEq, ↓reduceIte]
     exact BitVec.and_comm b a
   · rw [ite_eq_right_of_eq_false _ _ (by simpa using hz)]
-    rw [Spec.max_fst, Spec.max_fst, Spec.cmp_swap a b]
+    rw [SSE.max_fst, SSE.max_fst, Spec.cmp_swap a b]
     rcases Spec.cmp_cases a b with h | h | h | h <;> rw [h] <;> simp only [Spec.Cmp.swap,
       reduceCtorEq, ↓reduceIte, beq_self_eq_true, BitVec.and_self]
     all_goals first
@@ -352,8 +352,8 @@ def minmaxFlags (a b : Bits f) : Flags :=
   { invalid := a.isSNaN || b.isSNaN, denormal := a.isSubnormal || b.isSubnormal }
 
 theorem unordered_self_flags (a : Bits f) :
-    (Spec.unordered f a a).2 = { invalid := a.isSNaN, denormal := a.isSubnormal } := by
-  unfold Spec.unordered Spec.cmpDenormal
+    (Spec.unordered x86Policy f a a).2 = { invalid := a.isSNaN, denormal := a.isSubnormal } := by
+  simp only [SSE.unordered_cmp, SSE.cmpDenormal]
   cases h : a.isNaN
   · simp
   · simp [isSubnormal_of_isNaN h]
@@ -369,11 +369,11 @@ theorem fminSeqFlags_eq (hf : f.WF) (a b : Bits f) : fminSeqFlags f a b = minmax
   simp only [unordered_self_flags]
   cases ha : a.isNaN <;> cases hb : b.isNaN
   · rw [minmaxParts_num a b ha hb]
-    simp [Spec.min, Spec.cmpDenormal, ha, hb, isSNaN_of_not_isNaN ha, isSNaN_of_not_isNaN hb,
+    simp [SSE.min, SSE.cmpDenormal, ha, hb, isSNaN_of_not_isNaN ha, isSNaN_of_not_isNaN hb,
       flags_or_eq, Bool.or_comm]
   all_goals
     rw [minmaxParts_nan a b (by simp [ha, hb])]
-    simp [Spec.min, Spec.cmpDenormal, zeroBits_isNaN hf, zeroBits_isSubnormal hf, flags_or_eq]
+    simp [SSE.min, SSE.cmpDenormal, zeroBits_isNaN hf, zeroBits_isSubnormal hf, flags_or_eq]
 
 /-- **The flags of the `fmax` sequence** (as `fminSeqFlags_eq`). -/
 theorem fmaxSeqFlags_eq (hf : f.WF) (a b : Bits f) : fmaxSeqFlags f a b = minmaxFlags a b := by
@@ -381,11 +381,11 @@ theorem fmaxSeqFlags_eq (hf : f.WF) (a b : Bits f) : fmaxSeqFlags f a b = minmax
   simp only [unordered_self_flags]
   cases ha : a.isNaN <;> cases hb : b.isNaN
   · rw [minmaxParts_num a b ha hb]
-    simp [Spec.max, Spec.cmpDenormal, ha, hb, isSNaN_of_not_isNaN ha, isSNaN_of_not_isNaN hb,
+    simp [SSE.max, SSE.cmpDenormal, ha, hb, isSNaN_of_not_isNaN ha, isSNaN_of_not_isNaN hb,
       flags_or_eq, Bool.or_comm]
   all_goals
     rw [minmaxParts_nan a b (by simp [ha, hb])]
-    simp [Spec.max, Spec.cmpDenormal, zeroBits_isNaN hf, zeroBits_isSubnormal hf, flags_or_eq]
+    simp [SSE.max, SSE.cmpDenormal, zeroBits_isNaN hf, zeroBits_isSubnormal hf, flags_or_eq]
 
 theorem minmaxFlags_annexF (a b : Bits f) : C.MinMaxFlagsOK a b (minmaxFlags a b) = true := by
   unfold C.MinMaxFlagsOK minmaxFlags

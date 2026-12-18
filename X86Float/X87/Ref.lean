@@ -68,7 +68,7 @@ def fild (w : Nat) (n : BitVec w) : F80 × Status := ofInt .nearestEven n.toInt
 /-- `fist` for an operand of any format. -/
 def fistX {f : Format} (rm : RoundingMode) (w : Nat) (x : XBits f) : BitVec w × Status :=
   match x.operand with
-  | none => (Spec.intIndefinite w, { flags := { invalid := true } })
+  | none => (intIndefinite w, { flags := { invalid := true } })
   | some (b, _) =>
     let r := IEEEFloat.Ref.toInt x87Policy f rm true w b
     (r.1, { flags := r.2, c1 := roundedUpInt (decode b).rat r.1.toInt r.2 })
@@ -106,8 +106,8 @@ def toUInt128? (x : F80) : Option (BitVec 128) :=
 
 def ofInt64 (n : Int64) : F80 := (ofInt .nearestEven n.toInt).1
 def ofUInt64 (n : UInt64) : F80 := (ofInt .nearestEven n.toNat).1
-def ofInt128 (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofInt rm n.toInt
-def ofUInt128 (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofInt rm n.toNat
+def ofInt128With (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofInt rm n.toInt
+def ofUInt128With (rm : RoundingMode) (n : BitVec 128) : F80 × Status := ofInt rm n.toNat
 
 /-! The classification and the sign-bit operations compute on the bits
 already; their reference forms are the specification's. -/
@@ -144,7 +144,7 @@ theorem fstToX_some {f : Format} (dst : Format) (rm : RoundingMode) (x : XBits f
   unfold fstToX; rw [h]
 theorem fistX_none {f : Format} (rm : RoundingMode) (w : Nat) (x : XBits f)
     (h : x.operand = none) :
-    fistX rm w x = (Spec.intIndefinite w, { flags := { invalid := true } }) := by
+    fistX rm w x = (intIndefinite w, { flags := { invalid := true } }) := by
   unfold fistX; rw [h]
 theorem fistX_some {f : Format} (rm : RoundingMode) (w : Nat) (x : XBits f)
     (b : Bits f) (d : Bool) (h : x.operand = some (b, d)) :
@@ -165,7 +165,7 @@ theorem toIntRoundX?_some {f : Format} (rm : RoundingMode) (lo hi : Int) (x : XB
 /-! ## Equal to the specification -/
 
 theorem fldFrom_eq (src : Format) (a : Bits src) : fldFrom src a = X87.fldFrom src a := by
-  unfold fldFrom X87.fldFrom; rw [IEEEFloat.Ref.convert_eq]
+  unfold fldFrom X87.fldFrom; rw [IEEEFloat.Ref.convert_eq_spec]
 theorem fld32_eq (a : BitVec 32) : fld32 a = X87.fld32 a := fldFrom_eq Format.binary32 a
 theorem fld64_eq (a : BitVec 64) : fld64 a = X87.fld64 a := fldFrom_eq Format.binary64 a
 
@@ -177,14 +177,14 @@ theorem fstTo_fun (dst : Format) (rm : RoundingMode) : fstTo dst rm = X87.fstTo 
   generalize XBits.operand x = o
   cases o with
   | none => rfl
-  | some p => obtain ⟨b, d⟩ := p; simp only [IEEEFloat.Ref.convert_eq]
+  | some p => obtain ⟨b, d⟩ := p; simp only [IEEEFloat.Ref.convert_eq_spec]
 theorem fstTo_eq (dst : Format) (rm : RoundingMode) (x : F80) : fstTo dst rm x = X87.fstTo dst rm x :=
   congrFun (fstTo_fun dst rm) x
 theorem fst32_eq (rm : RoundingMode) (x : F80) : fst32 rm x = X87.fst32 rm x := fstTo_eq Format.binary32 rm x
 theorem fst64_eq (rm : RoundingMode) (x : F80) : fst64 rm x = X87.fst64 rm x := fstTo_eq Format.binary64 rm x
 
 theorem ofInt_eq (rm : RoundingMode) (n : Int) : ofInt rm n = X87.ofInt rm n := by
-  unfold ofInt X87.ofInt; rw [IEEEFloat.Ref.ofInt_eq]
+  unfold ofInt X87.ofInt; rw [IEEEFloat.Ref.ofInt_eq_spec]
 theorem fild_eq (w : Nat) (n : BitVec w) : fild w n = X87.fild w n := by
   unfold fild X87.fild; rw [ofInt_eq]
 
@@ -196,7 +196,7 @@ theorem fist_fun (rm : RoundingMode) (w : Nat) : fist rm w = X87.fist rm w := by
   generalize XBits.operand x = o
   cases o with
   | none => rfl
-  | some p => obtain ⟨b, d⟩ := p; simp only [IEEEFloat.Ref.toInt_eq]
+  | some p => obtain ⟨b, d⟩ := p; simp only [IEEEFloat.Ref.toInt_eq_spec]
 theorem fist_eq (rm : RoundingMode) (w : Nat) (x : F80) : fist rm w x = X87.fist rm w x :=
   congrFun (fist_fun rm w) x
 theorem fisttp_eq (w : Nat) (x : F80) : fisttp w x = X87.fisttp w x := by
@@ -246,9 +246,9 @@ theorem ofInt64_eq (n : Int64) : ofInt64 n = X87.ofInt64 n := by
   unfold ofInt64 X87.ofInt64; rw [ofInt_eq]
 theorem ofUInt64_eq (n : UInt64) : ofUInt64 n = X87.ofUInt64 n := by
   unfold ofUInt64 X87.ofUInt64; rw [ofInt_eq]
-theorem ofInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofInt128 rm n = X87.ofInt128 rm n :=
+theorem ofInt128With_eq (rm : RoundingMode) (n : BitVec 128) : ofInt128With rm n = X87.ofInt128With rm n :=
   ofInt_eq rm _
-theorem ofUInt128_eq (rm : RoundingMode) (n : BitVec 128) : ofUInt128 rm n = X87.ofUInt128 rm n :=
+theorem ofUInt128With_eq (rm : RoundingMode) (n : BitVec 128) : ofUInt128With rm n = X87.ofUInt128With rm n :=
   ofInt_eq rm _
 
 theorem cls_eq (x : F80) : cls x = X87.cls x := rfl

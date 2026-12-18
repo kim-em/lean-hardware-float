@@ -14,7 +14,7 @@ with
 
 * the Lean model of the sequence (the `Consumer` definition): result bits and
   all six flags (for `fmin`/`fmax`, `fminSeqFlags`/`fmaxSeqFlags`: the union of the
-  `Spec.unordered` and `Spec.min`/`Spec.max` flags of the instructions);
+  `Spec.unordered` and `SSE.min`/`SSE.max` flags of the instructions);
 * the specification the sequence is proved equal to (`F64.ofUInt64With`,
   `toUInt64?`, `C.Double.fmin`, ...), as far as that determines the result;
 * for `fmin`/`fmax`, the hardware flags against the C exception contract
@@ -160,7 +160,7 @@ def faultySeq (fault : FaultKind) (op : SeqOp) (rm : RoundingMode) (a b : UInt64
   | .native => op.seq rm a b
   | k => k.applyExpect op.src op.dst (if op.binary then [a, b] else [a]) (op.seq rm a b)
 
-/-- The native path (milestone 18) on the unsigned conversions: in the default
+/-- The native path on the unsigned conversions: in the default
 environment, the hardware result of each `seq_u*to*` sequence must be the
 result bits of the default-rounding API function, which compiles to core's
 `UInt64.toFloat` and the like.  This covers the whole domain, the half with

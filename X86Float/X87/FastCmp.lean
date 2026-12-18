@@ -63,7 +63,7 @@ variable {a b : Bits fmt} {s1 s2 : Bool} {e1 e2 : Nat} {m1 m2 : UInt64}
 /-- **The reference comparison of normal operands.** -/
 theorem cmp_norm (ha : NormOp a s1 e1 m1) (hb : NormOp b s2 e2 m2) :
     Spec.cmp fmt a b = cmpW s1 e1 m1 s2 e2 m2 := by
-  rw [← cmp_eq]
+  rw [← cmp_eq_spec]
   unfold Ref.cmp
   simp only [ha.dec, hb.dec, Value.isNaN, Bool.or_false, Bool.false_eq_true, ite_false, Value.isInf,
     Int.lt_irrefl]
@@ -221,7 +221,7 @@ theorem zero_isSub : (Spec.zero fmt false).isSubnormal = false := by decide +ker
 
 theorem cmp_zero {a : Bits fmt} {s : Bool} {e : Nat} {m : UInt64} (ha : NormOp a s e m) :
     Spec.cmp fmt a (Spec.zero fmt false) = if s then .lt else .gt := by
-  rw [← cmp_eq]
+  rw [← cmp_eq_spec]
   unfold Ref.cmp
   simp only [ha.dec, zero_dec, Value.zero, Value.isNaN, Bool.or_false, Bool.false_eq_true, ite_false, Value.isInf,
     Int.lt_irrefl]
@@ -275,7 +275,7 @@ theorem ftstOp_eq (o : Operand) :
   · rfl
   · simp only [Bool.or_false]
     unfold Spec.compare
-    rw [unpack2_keep _ _ a _ (Or.inl rfl) (Or.inl rfl), ← cmp_eq, markDE_zero]
+    rw [unpack2_keep _ _ a _ (Or.inl rfl) (Or.inl rfl), ← cmp_eq_spec, markDE_zero]
     unfold Spec.cmpFlags
     simp only [zero_isNaN, zero_isSub, Bool.or_false, Bool.cond_true]
     rw [← zeroBits_eq, show x87Policy.denormalOperand = true from rfl, Bool.true_and]

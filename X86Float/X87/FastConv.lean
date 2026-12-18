@@ -169,8 +169,6 @@ theorem zero_eq (neg : Bool) :
   if s == 0 then (mk (if neg then 0x8000 else 0) 0, {})
   else (ofSigExp neg s (qexpU Cs be), { flags := { denormal := be == 0 } })
 
-theorem empty_or (a : Flags) : ({} : Flags) ||| a = a := rfl
-
 /-- The fast load of a finite source is the reference load. -/
 theorem fldFin_eq {src : Format} (hs : Good src) (a : Bits src)
     (h : (bexpU (Consts.of src) a.toNat.toUInt64 != (Consts.of src).maxBE) = true) :
@@ -236,7 +234,7 @@ theorem fldFin_eq {src : Format} (hs : Good src) (a : Bits src)
     simp only
     rw [ofSigExp_eq _ _ _ hpos hlo hhi]
     congr 2
-    rw [empty_or]
+    rw [Flags.empty_or]
     unfold Policy.denormalValue
     simp only [show x87Policy.denormalOperand = true from rfl, Bool.cond_true]
     rw [isSubnormal_finite_nz (by

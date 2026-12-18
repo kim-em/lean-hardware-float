@@ -27,7 +27,7 @@ compressed sum (`Fast.N.sum2`).  No case calls the specification or the
 reference implementation.
 
 Each `…G_eq` proves the kernel equal to the reference implementation
-`Ref.… f128Policy` (and so to the specification, `Ref.add_eq` …) for every
+`Ref.… f128Policy` (and so to the specification, `Ref.add_eq_spec` …) for every
 well-formed format and rounding mode.
 -/
 
@@ -893,7 +893,7 @@ theorem cmpFlagsG_eq (signaling : Bool) (a b : Bits f) :
 theorem compareG_eq (hf : f.WF) (signaling : Bool) (a b : Bits f) :
     (cmpG f a b, cmpFlagsG f signaling a b) = Spec.compare f128Policy f signaling a b := by
   unfold Spec.compare
-  rw [unpack2_f128, cmpG_eq hf, Ref.cmp_eq, cmpFlagsG_eq]
+  rw [unpack2_f128, cmpG_eq hf, Ref.cmp_eq_spec, cmpFlagsG_eq]
 
 /-- IEEE `compareQuietEqual`. -/
 @[inline] def eqG (f : Format) (a b : Bits f) : Bool × Flags :=
@@ -1016,39 +1016,39 @@ theorem signbitG_eq (a : Bits f) : signbitG f a = a.sign := signN_eq a
 
 theorem add_spec (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
     addG f rm false a b = Spec.add f128Policy f rm a b := by
-  rw [addG_eq hf, ite_eq_right (by decide)]; exact Ref.add_eq _ _ _ _ _
+  rw [addG_eq hf, ite_eq_right (by decide)]; exact Ref.add_eq_spec _ _ _ _ _
 theorem sub_spec (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
     addG f rm true a b = Spec.sub f128Policy f rm a b := by
-  rw [addG_eq hf, ite_eq_left rfl]; exact Ref.sub_eq _ _ _ _ _
+  rw [addG_eq hf, ite_eq_left rfl]; exact Ref.sub_eq_spec _ _ _ _ _
 theorem mul_spec (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
     mulG f rm a b = Spec.mul f128Policy f rm a b := by
-  rw [mulG_eq hf]; exact Ref.mul_eq _ _ _ _ _
+  rw [mulG_eq hf]; exact Ref.mul_eq_spec _ _ _ _ _
 theorem fma_spec (hf : f.WF) (rm : RoundingMode) (x y z : Bits f) :
     fmaG f rm x y z = Spec.fma f128Policy f rm x y z := by
-  rw [fmaG_eq hf]; exact Ref.fma_eq _ _ _ _ _ _
+  rw [fmaG_eq hf]; exact Ref.fma_eq_spec _ _ _ _ _ _
 theorem div_spec (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
     divG f rm a b = Spec.div f128Policy f rm a b := by
   rw [divG_eq hf]
-  refine Ref.div_eq _ _ _ (fun a b h => ?_) _ _
+  refine Ref.div_eq_spec _ _ _ (fun a b h => ?_) _ _
   cases hb : b.isNaN
   · rfl
   · rw [nan2_f128, selectNaN2_some a b (by simp [hb])] at h; cases h
 theorem sqrt_spec (hf : f.WF) (hr : (f.fracBits : Int) ≤ -f.emin) (rm : RoundingMode) (a : Bits f) :
     sqrtG f rm a = Spec.sqrt f128SqrtPolicy f rm a := by
   rw [sqrtG_eq hf hr]
-  refine Ref.sqrt_eq _ _ _ (fun a h => ?_) _
+  refine Ref.sqrt_eq_spec _ _ _ (fun a h => ?_) _
   cases ha : a.isNaN
   · rfl
   · have h' : selectNaN false [a] = none := h
     rw [selectNaN1_some a ha] at h'; cases h'
 theorem conv_spec (src dst : Format) (rm : RoundingMode) (a : Bits src) :
     convG src dst rm a = Spec.convert f128Policy rm src dst a := by
-  rw [convG_eq, Ref.convert_eq]
+  rw [convG_eq, Ref.convert_eq_spec]
 theorem ofInt_spec (rm : RoundingMode) (n : Int) : ofIntG f rm n = Spec.ofInt f128Policy f rm n := by
-  rw [ofIntG_eq, Ref.ofInt_eq]
+  rw [ofIntG_eq, Ref.ofInt_eq_spec]
 theorem trunc_spec (signed : Bool) (w : Nat) (a : Bits f) :
     truncG f signed w a = Spec.toInt f128Policy f .towardZero signed w a := by
-  rw [truncG_eq]; exact Ref.toInt_eq _ _ _ _ _ _
+  rw [truncG_eq]; exact Ref.toInt_eq_spec _ _ _ _ _ _
 theorem toIntQ_spec (w : Nat) (lo hi : Int) (hlo : -(2 ^ w : Int) ≤ lo) (hhi : hi < 2 ^ w) (a : Bits f) :
     toIntQ f w lo hi a = Spec.toInt? f lo hi a := by
   rw [toIntQ_eq w lo hi hlo hhi, Ref.toIntRoundI?_eq]; rfl

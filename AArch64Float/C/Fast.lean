@@ -23,12 +23,17 @@ decoded value) are not API calls, so they get their own hooks here: the
 same operations on the `UInt64` image of the encoding
 (`IEEEFloat.Fast.toInt32OptU`, `isNaNU`, …), each proved equal to the
 C view's definition.
+
+`Fast.C.Double` and `Fast.C.Single` use the names of `C.Double` and
+`C.Single`, so with both `AArch64Float` and `AArch64Float.Fast` open,
+`C.Double.toInt32?` and the rest are ambiguous; write
+`AArch64Float.C.Double.toInt32?` or `Fast.C.Double.toInt32?`.
 -/
 
 namespace AArch64Float
 namespace Fast
 open IEEEFloat.Fast
-namespace CView
+namespace C
 
 open IEEEFloat IEEEFloat.Fast
 
@@ -89,23 +94,23 @@ def isfinite (a : T) : Bool := isFiniteU CD a.toNat.toUInt64
 def isnormal (a : T) : Bool := clsU CD a.toNat.toUInt64 == .normal
 def fpclassify (a : T) : C.FpCategory := C.FpCategory.ofClass (clsU CD a.toNat.toUInt64)
 
-theorem neg_eq (a : T) : neg a = C.Double.neg a := by
+theorem neg_eq (a : T) : neg a = AArch64Float.C.Double.neg a := by
   show _ = a ^^^ 0x8000000000000000#64
   rw [neg, UInt64.toBitVec_xor]; simp
-theorem fabs_eq (a : T) : fabs a = C.Double.fabs a := by
+theorem fabs_eq (a : T) : fabs a = AArch64Float.C.Double.fabs a := by
   show _ = a &&& ~~~0x8000000000000000#64
   rw [fabs, UInt64.toBitVec_and]; simp
-theorem toInt32?_eq (a : T) : toInt32? a = C.Double.toInt32? a := toInt32OptU_eq good_binary64 a
-theorem toInt64?_eq (a : T) : toInt64? a = C.Double.toInt64? a := toInt64OptU_eq good_binary64 a
-theorem toUInt32?_eq (a : T) : toUInt32? a = C.Double.toUInt32? a := toUInt32OptU_eq good_binary64 a
-theorem toUInt64?_eq (a : T) : toUInt64? a = C.Double.toUInt64? a := toUInt64OptU_eq good_binary64 a
-theorem signbit_eq (a : T) : signbit a = C.Double.signbit a := signU_eq good_binary64 a
-theorem isnan_eq (a : T) : isnan a = C.Double.isnan a := isNaNU_eq good_binary64 a
-theorem isinf_eq (a : T) : isinf a = C.Double.isinf a := isInfU_eq good_binary64 a
-theorem isfinite_eq (a : T) : isfinite a = C.Double.isfinite a := isFiniteU_eq good_binary64 a
-theorem isnormal_eq (a : T) : isnormal a = C.Double.isnormal a := by
+theorem toInt32?_eq (a : T) : toInt32? a = AArch64Float.C.Double.toInt32? a := toInt32OptU_eq good_binary64 a
+theorem toInt64?_eq (a : T) : toInt64? a = AArch64Float.C.Double.toInt64? a := toInt64OptU_eq good_binary64 a
+theorem toUInt32?_eq (a : T) : toUInt32? a = AArch64Float.C.Double.toUInt32? a := toUInt32OptU_eq good_binary64 a
+theorem toUInt64?_eq (a : T) : toUInt64? a = AArch64Float.C.Double.toUInt64? a := toUInt64OptU_eq good_binary64 a
+theorem signbit_eq (a : T) : signbit a = AArch64Float.C.Double.signbit a := signU_eq good_binary64 a
+theorem isnan_eq (a : T) : isnan a = AArch64Float.C.Double.isnan a := isNaNU_eq good_binary64 a
+theorem isinf_eq (a : T) : isinf a = AArch64Float.C.Double.isinf a := isInfU_eq good_binary64 a
+theorem isfinite_eq (a : T) : isfinite a = AArch64Float.C.Double.isfinite a := isFiniteU_eq good_binary64 a
+theorem isnormal_eq (a : T) : isnormal a = AArch64Float.C.Double.isnormal a := by
   unfold isnormal; exact congrArg (· == FpClass.normal) (clsU_eq good_binary64 (f := Format.binary64) a)
-theorem fpclassify_eq (a : T) : fpclassify a = C.Double.fpclassify a := by
+theorem fpclassify_eq (a : T) : fpclassify a = AArch64Float.C.Double.fpclassify a := by
   unfold fpclassify; exact congrArg C.FpCategory.ofClass (clsU_eq good_binary64 (f := Format.binary64) a)
 
 end Double
@@ -130,28 +135,28 @@ def isfinite (a : T) : Bool := isFiniteU CS a.toNat.toUInt64
 def isnormal (a : T) : Bool := clsU CS a.toNat.toUInt64 == .normal
 def fpclassify (a : T) : C.FpCategory := C.FpCategory.ofClass (clsU CS a.toNat.toUInt64)
 
-theorem neg_eq (a : T) : neg a = C.Single.neg a := by
+theorem neg_eq (a : T) : neg a = AArch64Float.C.Single.neg a := by
   show _ = a ^^^ 0x80000000#32
   rw [neg, UInt32.toBitVec_xor]; simp
-theorem fabs_eq (a : T) : fabs a = C.Single.fabs a := by
+theorem fabs_eq (a : T) : fabs a = AArch64Float.C.Single.fabs a := by
   show _ = a &&& ~~~0x80000000#32
   rw [fabs, UInt32.toBitVec_and]; simp
-theorem toInt32?_eq (a : T) : toInt32? a = C.Single.toInt32? a := toInt32OptU_eq good_binary32 a
-theorem toInt64?_eq (a : T) : toInt64? a = C.Single.toInt64? a := toInt64OptU_eq good_binary32 a
-theorem toUInt32?_eq (a : T) : toUInt32? a = C.Single.toUInt32? a := toUInt32OptU_eq good_binary32 a
-theorem toUInt64?_eq (a : T) : toUInt64? a = C.Single.toUInt64? a := toUInt64OptU_eq good_binary32 a
-theorem signbit_eq (a : T) : signbit a = C.Single.signbit a := signU_eq good_binary32 a
-theorem isnan_eq (a : T) : isnan a = C.Single.isnan a := isNaNU_eq good_binary32 a
-theorem isinf_eq (a : T) : isinf a = C.Single.isinf a := isInfU_eq good_binary32 a
-theorem isfinite_eq (a : T) : isfinite a = C.Single.isfinite a := isFiniteU_eq good_binary32 a
-theorem isnormal_eq (a : T) : isnormal a = C.Single.isnormal a := by
+theorem toInt32?_eq (a : T) : toInt32? a = AArch64Float.C.Single.toInt32? a := toInt32OptU_eq good_binary32 a
+theorem toInt64?_eq (a : T) : toInt64? a = AArch64Float.C.Single.toInt64? a := toInt64OptU_eq good_binary32 a
+theorem toUInt32?_eq (a : T) : toUInt32? a = AArch64Float.C.Single.toUInt32? a := toUInt32OptU_eq good_binary32 a
+theorem toUInt64?_eq (a : T) : toUInt64? a = AArch64Float.C.Single.toUInt64? a := toUInt64OptU_eq good_binary32 a
+theorem signbit_eq (a : T) : signbit a = AArch64Float.C.Single.signbit a := signU_eq good_binary32 a
+theorem isnan_eq (a : T) : isnan a = AArch64Float.C.Single.isnan a := isNaNU_eq good_binary32 a
+theorem isinf_eq (a : T) : isinf a = AArch64Float.C.Single.isinf a := isInfU_eq good_binary32 a
+theorem isfinite_eq (a : T) : isfinite a = AArch64Float.C.Single.isfinite a := isFiniteU_eq good_binary32 a
+theorem isnormal_eq (a : T) : isnormal a = AArch64Float.C.Single.isnormal a := by
   unfold isnormal; exact congrArg (· == FpClass.normal) (clsU_eq good_binary32 (f := Format.binary32) a)
-theorem fpclassify_eq (a : T) : fpclassify a = C.Single.fpclassify a := by
+theorem fpclassify_eq (a : T) : fpclassify a = AArch64Float.C.Single.fpclassify a := by
   unfold fpclassify; exact congrArg C.FpCategory.ofClass (clsU_eq good_binary32 (f := Format.binary32) a)
 
 end Single
 
-end CView
+end C
 end Fast
 
 namespace C
@@ -159,59 +164,59 @@ open IEEEFloat.C
 
 namespace Double
 
-@[csimp] theorem neg_eq_fast : @neg = @Fast.CView.Double.neg := by
-  funext a; exact (Fast.CView.Double.neg_eq a).symm
-@[csimp] theorem fabs_eq_fast : @fabs = @Fast.CView.Double.fabs := by
-  funext a; exact (Fast.CView.Double.fabs_eq a).symm
-@[csimp] theorem toInt32?_eq_fast : @toInt32? = @Fast.CView.Double.toInt32? := by
-  funext a; exact (Fast.CView.Double.toInt32?_eq a).symm
-@[csimp] theorem toInt64?_eq_fast : @toInt64? = @Fast.CView.Double.toInt64? := by
-  funext a; exact (Fast.CView.Double.toInt64?_eq a).symm
-@[csimp] theorem toUInt32?_eq_fast : @toUInt32? = @Fast.CView.Double.toUInt32? := by
-  funext a; exact (Fast.CView.Double.toUInt32?_eq a).symm
-@[csimp] theorem toUInt64?_eq_fast : @toUInt64? = @Fast.CView.Double.toUInt64? := by
-  funext a; exact (Fast.CView.Double.toUInt64?_eq a).symm
-@[csimp] theorem signbit_eq_fast : @signbit = @Fast.CView.Double.signbit := by
-  funext a; exact (Fast.CView.Double.signbit_eq a).symm
-@[csimp] theorem isnan_eq_fast : @isnan = @Fast.CView.Double.isnan := by
-  funext a; exact (Fast.CView.Double.isnan_eq a).symm
-@[csimp] theorem isinf_eq_fast : @isinf = @Fast.CView.Double.isinf := by
-  funext a; exact (Fast.CView.Double.isinf_eq a).symm
-@[csimp] theorem isfinite_eq_fast : @isfinite = @Fast.CView.Double.isfinite := by
-  funext a; exact (Fast.CView.Double.isfinite_eq a).symm
-@[csimp] theorem isnormal_eq_fast : @isnormal = @Fast.CView.Double.isnormal := by
-  funext a; exact (Fast.CView.Double.isnormal_eq a).symm
-@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.CView.Double.fpclassify := by
-  funext a; exact (Fast.CView.Double.fpclassify_eq a).symm
+@[csimp] theorem neg_eq_fast : @neg = @Fast.C.Double.neg := by
+  funext a; exact (Fast.C.Double.neg_eq a).symm
+@[csimp] theorem fabs_eq_fast : @fabs = @Fast.C.Double.fabs := by
+  funext a; exact (Fast.C.Double.fabs_eq a).symm
+@[csimp] theorem toInt32?_eq_fast : @toInt32? = @Fast.C.Double.toInt32? := by
+  funext a; exact (Fast.C.Double.toInt32?_eq a).symm
+@[csimp] theorem toInt64?_eq_fast : @toInt64? = @Fast.C.Double.toInt64? := by
+  funext a; exact (Fast.C.Double.toInt64?_eq a).symm
+@[csimp] theorem toUInt32?_eq_fast : @toUInt32? = @Fast.C.Double.toUInt32? := by
+  funext a; exact (Fast.C.Double.toUInt32?_eq a).symm
+@[csimp] theorem toUInt64?_eq_fast : @toUInt64? = @Fast.C.Double.toUInt64? := by
+  funext a; exact (Fast.C.Double.toUInt64?_eq a).symm
+@[csimp] theorem signbit_eq_fast : @signbit = @Fast.C.Double.signbit := by
+  funext a; exact (Fast.C.Double.signbit_eq a).symm
+@[csimp] theorem isnan_eq_fast : @isnan = @Fast.C.Double.isnan := by
+  funext a; exact (Fast.C.Double.isnan_eq a).symm
+@[csimp] theorem isinf_eq_fast : @isinf = @Fast.C.Double.isinf := by
+  funext a; exact (Fast.C.Double.isinf_eq a).symm
+@[csimp] theorem isfinite_eq_fast : @isfinite = @Fast.C.Double.isfinite := by
+  funext a; exact (Fast.C.Double.isfinite_eq a).symm
+@[csimp] theorem isnormal_eq_fast : @isnormal = @Fast.C.Double.isnormal := by
+  funext a; exact (Fast.C.Double.isnormal_eq a).symm
+@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.C.Double.fpclassify := by
+  funext a; exact (Fast.C.Double.fpclassify_eq a).symm
 
 end Double
 
 namespace Single
 
-@[csimp] theorem neg_eq_fast : @neg = @Fast.CView.Single.neg := by
-  funext a; exact (Fast.CView.Single.neg_eq a).symm
-@[csimp] theorem fabs_eq_fast : @fabs = @Fast.CView.Single.fabs := by
-  funext a; exact (Fast.CView.Single.fabs_eq a).symm
-@[csimp] theorem toInt32?_eq_fast : @toInt32? = @Fast.CView.Single.toInt32? := by
-  funext a; exact (Fast.CView.Single.toInt32?_eq a).symm
-@[csimp] theorem toInt64?_eq_fast : @toInt64? = @Fast.CView.Single.toInt64? := by
-  funext a; exact (Fast.CView.Single.toInt64?_eq a).symm
-@[csimp] theorem toUInt32?_eq_fast : @toUInt32? = @Fast.CView.Single.toUInt32? := by
-  funext a; exact (Fast.CView.Single.toUInt32?_eq a).symm
-@[csimp] theorem toUInt64?_eq_fast : @toUInt64? = @Fast.CView.Single.toUInt64? := by
-  funext a; exact (Fast.CView.Single.toUInt64?_eq a).symm
-@[csimp] theorem signbit_eq_fast : @signbit = @Fast.CView.Single.signbit := by
-  funext a; exact (Fast.CView.Single.signbit_eq a).symm
-@[csimp] theorem isnan_eq_fast : @isnan = @Fast.CView.Single.isnan := by
-  funext a; exact (Fast.CView.Single.isnan_eq a).symm
-@[csimp] theorem isinf_eq_fast : @isinf = @Fast.CView.Single.isinf := by
-  funext a; exact (Fast.CView.Single.isinf_eq a).symm
-@[csimp] theorem isfinite_eq_fast : @isfinite = @Fast.CView.Single.isfinite := by
-  funext a; exact (Fast.CView.Single.isfinite_eq a).symm
-@[csimp] theorem isnormal_eq_fast : @isnormal = @Fast.CView.Single.isnormal := by
-  funext a; exact (Fast.CView.Single.isnormal_eq a).symm
-@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.CView.Single.fpclassify := by
-  funext a; exact (Fast.CView.Single.fpclassify_eq a).symm
+@[csimp] theorem neg_eq_fast : @neg = @Fast.C.Single.neg := by
+  funext a; exact (Fast.C.Single.neg_eq a).symm
+@[csimp] theorem fabs_eq_fast : @fabs = @Fast.C.Single.fabs := by
+  funext a; exact (Fast.C.Single.fabs_eq a).symm
+@[csimp] theorem toInt32?_eq_fast : @toInt32? = @Fast.C.Single.toInt32? := by
+  funext a; exact (Fast.C.Single.toInt32?_eq a).symm
+@[csimp] theorem toInt64?_eq_fast : @toInt64? = @Fast.C.Single.toInt64? := by
+  funext a; exact (Fast.C.Single.toInt64?_eq a).symm
+@[csimp] theorem toUInt32?_eq_fast : @toUInt32? = @Fast.C.Single.toUInt32? := by
+  funext a; exact (Fast.C.Single.toUInt32?_eq a).symm
+@[csimp] theorem toUInt64?_eq_fast : @toUInt64? = @Fast.C.Single.toUInt64? := by
+  funext a; exact (Fast.C.Single.toUInt64?_eq a).symm
+@[csimp] theorem signbit_eq_fast : @signbit = @Fast.C.Single.signbit := by
+  funext a; exact (Fast.C.Single.signbit_eq a).symm
+@[csimp] theorem isnan_eq_fast : @isnan = @Fast.C.Single.isnan := by
+  funext a; exact (Fast.C.Single.isnan_eq a).symm
+@[csimp] theorem isinf_eq_fast : @isinf = @Fast.C.Single.isinf := by
+  funext a; exact (Fast.C.Single.isinf_eq a).symm
+@[csimp] theorem isfinite_eq_fast : @isfinite = @Fast.C.Single.isfinite := by
+  funext a; exact (Fast.C.Single.isfinite_eq a).symm
+@[csimp] theorem isnormal_eq_fast : @isnormal = @Fast.C.Single.isnormal := by
+  funext a; exact (Fast.C.Single.isnormal_eq a).symm
+@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.C.Single.fpclassify := by
+  funext a; exact (Fast.C.Single.fpclassify_eq a).symm
 
 end Single
 

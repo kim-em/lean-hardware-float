@@ -97,7 +97,7 @@ structure View where
 def f128 (s : String) : Name := `AArch64Float.F128 ++ s.toName
 def fastF128 (s : String) : Name := `AArch64Float.Fast.F128 ++ s.toName
 def ld (s : String) : Name := `AArch64Float.C.LongDouble ++ s.toName
-def fastLD (s : String) : Name := `AArch64Float.Fast.LongDouble ++ s.toName
+def fastLD (s : String) : Name := `AArch64Float.Fast.C.LongDouble ++ s.toName
 
 /-- The entries of `AArch64Float/F128/Basic.lean`. -/
 def f128Ops : List String :=

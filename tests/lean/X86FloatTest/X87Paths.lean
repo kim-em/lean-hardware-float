@@ -894,7 +894,7 @@ def fistK (fb : FB) (rm : RoundingMode) (w : Nat) (x : F80) : BitVec w × Status
     let lo := loOf x
     let be := beU hi
     if (be != 0 && !jU lo) || be == 0x7FFF then
-      (Spec.intIndefinite w, { flags := { invalid := true } })
+      (intIndefinite w, { flags := { invalid := true } })
     else fistFin rm w (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
   else fb.fist rm w x
 

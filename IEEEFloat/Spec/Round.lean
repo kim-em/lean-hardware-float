@@ -35,21 +35,26 @@ namespace IEEEFloat
 /-- Rounding-direction attributes (IEEE 754-2019 §4.3), plus round-to-odd,
 an internal mode used by the double-rounding theory. -/
 inductive RoundingMode where
-  /-- roundTiesToEven: the SSE default (`RC = 00`). -/
+  /-- roundTiesToEven, the IEEE 754 default. -/
   | nearestEven
   /-- roundTiesToAway. -/
   | nearestAway
-  /-- roundTowardPositive (`RC = 10`). -/
+  /-- roundTowardPositive. -/
   | up
-  /-- roundTowardNegative (`RC = 01`). -/
+  /-- roundTowardNegative. -/
   | down
-  /-- roundTowardZero (`RC = 11`). -/
+  /-- roundTowardZero. -/
   | towardZero
   /-- Round to odd: truncate, then set the last bit if inexact. -/
   | odd
 deriving DecidableEq, Repr, Inhabited
 
-/-- The six MXCSR exception flags, in MXCSR bit order (IE, DE, ZE, OE, UE, PE). -/
+/-- Exception flags: the five IEEE 754-2019 §7 exceptions (`precision` is
+inexact) and the denormal-operand flag.  The denormal flag is raised only by
+the operations and policies that report it: x86 raises it for a subnormal
+operand of arithmetic, comparisons and conversions, but signed truncation of
+a subnormal to an integer leaves it clear; A64 raises it (`IDC`) only when
+`FZ` flushes a subnormal input. -/
 structure Flags where
   invalid : Bool := false
   denormal : Bool := false
@@ -69,6 +74,8 @@ instance : OrOp Flags where
 
 theorem or_empty (a : Flags) : (a ||| {}) = a := by
   cases a; simp only [HOr.hOr, OrOp.or, Bool.or_false]
+
+theorem empty_or (a : Flags) : (({} : Flags) ||| a) = a := rfl
 
 /-- Flag inclusion. -/
 def le (a b : Flags) : Prop :=
@@ -92,8 +99,7 @@ theorem le_or_right (a b : Flags) : b ≤ (a ||| b) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro h <;>
     simp [HOr.hOr, OrOp.or, h]
 
-/-- The flags as bits 0–5, in field order (the layout of the x86 MXCSR and
-x87 status word). -/
+/-- The flags as bits 0–5, in field order. -/
 def toNat (fl : Flags) : Nat :=
   (if fl.invalid then 1 else 0) + (if fl.denormal then 2 else 0) +
   (if fl.divByZero then 4 else 0) + (if fl.overflow then 8 else 0) +

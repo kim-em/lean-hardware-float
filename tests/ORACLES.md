@@ -32,24 +32,24 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | Explicit-integer-bit encodings, tiny formats (exhaustive; `lake test` block `x87-tiny`: a field reading and a rational rounding oracle) | yes: `xdecode`/`xencode`, the class, the fields, `operand` and `toRat?` of every pattern, and x87-style loads and stores between tiny explicit and tiny IEEE formats | yes (SDM quieting and truncation; the default NaN) | yes | all six | n/a | n/a | | the four x87 rounding modes | n/a: x87 only | n/a |
 | A64 `bfcvt` oracle (`A64BFOracle.lean`, the Arm ARM `FPConvertBF` on natural numbers; `lake test` block `a64-bfcvt`, `a64bfcvt spec`, `a64bfcvt hw`) | yes | yes (`FPConvertNaN`, default NaN) | yes | all six cumulative flags in the A64 FPSR layout (`IOC OFC UFC IXC IDC`; `DZC` never raised) | n/a | n/a | yes (spec mode): the trap reported (first enabled exception in pseudocode order) and the FPSR written, for the default `TrapImpl` | every FPCR value of `RMode FZ FZ16 DN AHP` and the trap enables | yes: the A64-only bfloat16 operation | n/a |
 | Core C contract on the AArch64 C view (`lake test` block `a64-c`, decidable `IEEEFloat.C.*Permitted`) | yes, against the target-independent reference (round to nearest) | no: any quiet NaN where the reference is a NaN | yes (either zero for an `fmin`/`fmax` zero tie) | `fmin`/`fmax`: only invalid, and only for a signalling NaN (`MinMaxFlagsOK`); Annex F conversions to integers: invalid exactly when out of range, no inexact for an integral operand, no divide-by-zero, overflow, underflow; integer to floating: every flag equal to the reference `Spec.ofInt refPolicy` (API forms) | the value only where the conversion is defined (any value with invalid otherwise) | n/a | | FPCR = 0; integer to floating through the API also with `RMode` RP, RM, RZ and `FZ`, `FZ16`, `UFE`, `DN` set | yes: the C view on A64 (`AArch64Float.C`), compiled | n/a |
-| Berkeley TestFloat (`testfloat_gen`) | yes; also the x87 `extF80` conversions (`X86Float.X87` `fld32 fld64 fst32 fst64 ofInt fild fist fisttp ofUInt64` and the specification forms), and the `extF80` arithmetic and comparisons (`add sub mul div sqrt` against `X87.arithReg`/`X87.fsqrt`, `eq le lt eq_signaling le_quiet lt_quiet` against `X87.cmpPredWith`, each also against the reversed form or the instruction's condition codes), canonical operands only: non-canonical `extF80` operands are excluded and counted (`excluded=`), and checked against hardware | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag, no x87 `C1`; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`, or invalid from `fist`/`fisttp`) | | | all rounding modes and round-to-odd; tininess after rounding; `extF80` at rounding precision 80 in the four x87 modes (`near_even min max minMag`), conversions to integer in each; `extF80_add sub mul div sqrt` also at rounding precision 32 and 64 (`-precision32`, `-precision64`) against `X87.arithRegPC`/`X87.fsqrtPC` at precision control single and double (milestone 20d) | yes: `testfloat --arch a64 [--model ref]` (`--model ref` is rejected without `--arch a64`, as for `refcheck`), `-tininessbefore`; the four `RMode` settings (no round-to-odd), float-to-integer in each conversion's own rounding; invalid of `0 × ∞ + qNaN` compared (A64 raises it); IDC and `NZCV` not compared | n/a |
+| Berkeley TestFloat (`testfloat_gen`) | yes; also the x87 `extF80` conversions (`X86Float.X87` `fld32 fld64 fst32 fst64 ofInt fild fist fisttp ofUInt64` and the specification forms), and the `extF80` arithmetic and comparisons (`add sub mul div sqrt` against `X87.arithReg`/`X87.fsqrt`, `eq le lt eq_signaling le_quiet lt_quiet` against `X87.cmpPredWith`, each also against the reversed form or the instruction's condition codes), canonical operands only: non-canonical `extF80` operands are excluded and counted (`excluded=`), and checked against hardware | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag, no x87 `C1`; invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded (invalid must give `toInt? = none`, or invalid from `fist`/`fisttp`) | | | all rounding modes and round-to-odd; tininess after rounding; `extF80` at rounding precision 80 in the four x87 modes (`near_even min max minMag`), conversions to integer in each; `extF80_add sub mul div sqrt` also at rounding precision 32 and 64 (`-precision32`, `-precision64`) against `X87.arithRegPC`/`X87.fsqrtPC` at precision control single and double | yes: `testfloat --arch a64 [--model ref]` (`--model ref` is rejected without `--arch a64`, as for `refcheck`), `-tininessbefore`; the four `RMode` settings (no round-to-odd), float-to-integer in each conversion's own rounding; invalid of `0 × ∞ + qNaN` compared (A64 raises it); IDC and `NZCV` not compared | n/a |
 | Reference libraries (softfloat-lean-code, FloatLib; one oracle) | yes (a NaN must be matched by a NaN) | | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; FloatLib: invalid of fma `±0 × ±∞ + qNaN` excluded) | excluded | | | the four rounding-control settings, masked, no FTZ/DAZ | yes: `refcheck --arch a64 [--model ref]`, the four `RMode` settings with `FZ DN AHP` clear; softfloat-lean-code with an AArch64 specialization (tininess before rounding, invalid for `0 × ∞ + qNaN`); FloatLib with UFC not compared (it detects tininess after rounding) | n/a |
 | `strtod`/`strtof` (literal parsing, `tests/literals`) | yes | n/a | yes | overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet | n/a |
 | glibc `printf("%.*e")` + `strtod`/`strtof` (printing, `tests/literals/shortest_oracle.c`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; read-back bits of our decimal and hex strings | n/a (NaN form checked by our own parser only) | yes | n/a | n/a | n/a | | nearest (printf also in up/down to get the grid neighbours) | not run on AArch64 yet | n/a |
-| glibc `strtold` (x87 `long double` literal parsing, `tests/literals/strtold_oracle.c`, `littest x87`; milestone 20b) | yes: the 80-bit pattern | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | n/a: `long double` is binary128 there (milestone 21); the oracle exits 5 and `littest x87` skips | n/a |
-| glibc `printf("%La")`, `printf("%.*Le")` + `strtold` (x87 printing, `shortest_oracle.c` type `l`, `printtest --x87`; milestone 20b) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; the exact value of `%La` against our hex string; `strtold` read-back of our decimal and hex strings | n/a (NaN and raw forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.*Le` neighbours in down, toward zero, up; `strtold` nearest | n/a: x87 only | n/a |
-| glibc binary128 parsing: `strtold` where `long double` is binary128 (AArch64), `strtof128` elsewhere (x86-64) (`tests/literals/strtof128_oracle.c`, `littest f128`; milestone 21) | yes: the 128-bit pattern | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact; with `strtof128`, UE may be clear where ours is set for an inexact result of magnitude exactly 2^-16382 whose exact input (its rational value) is below 2^-16382 (glibc on x86-64 detects tininess after rounding, binary128 on AArch64 before; known answers `exemptionCases`): counted and reported, no other flag difference allowed; with `strtold` everything enforced | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | yes: `strtold` (run on a Graviton4, glibc 2.34); on x86-64 `strtof128` | n/a |
-| glibc binary128 printing: `printf("%La")`, `printf("%.*Le")` + `strtold` (AArch64), `strfromf128` (`%a`, `%.Ne`) + `strtof128` elsewhere (`shortest_oracle.c` type `q`, `printtest --f128`; milestone 21) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; `%La` string equal to our hex string and of the same exact value; glibc read-back of our decimal and hex strings | n/a (NaN forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.Ne` neighbours in down, toward zero, up; parse nearest | yes: `long double` there; on this host `_Float128` | n/a |
+| glibc `strtold` (x87 `long double` literal parsing, `tests/literals/strtold_oracle.c`, `littest x87`) | yes: the 80-bit pattern | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | n/a: `long double` is binary128 there; the oracle exits 5 and `littest x87` skips | n/a |
+| glibc `printf("%La")`, `printf("%.*Le")` + `strtold` (x87 printing, `shortest_oracle.c` type `l`, `printtest --x87`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; the exact value of `%La` against our hex string; `strtold` read-back of our decimal and hex strings | n/a (NaN and raw forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.*Le` neighbours in down, toward zero, up; `strtold` nearest | n/a: x87 only | n/a |
+| glibc binary128 parsing: `strtold` where `long double` is binary128 (AArch64), `strtof128` elsewhere (x86-64) (`tests/literals/strtof128_oracle.c`, `littest f128`) | yes: the 128-bit pattern | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact; with `strtof128`, UE may be clear where ours is set for an inexact result of magnitude exactly 2^-16382 whose exact input (its rational value) is below 2^-16382 (glibc on x86-64 detects tininess after rounding, binary128 on AArch64 before; known answers `exemptionCases`): counted and reported, no other flag difference allowed; with `strtold` everything enforced | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | yes: `strtold` (run on a Graviton4, glibc 2.34); on x86-64 `strtof128` | n/a |
+| glibc binary128 printing: `printf("%La")`, `printf("%.*Le")` + `strtold` (AArch64), `strfromf128` (`%a`, `%.Ne`) + `strtof128` elsewhere (`shortest_oracle.c` type `q`, `printtest --f128`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; `%La` string equal to our hex string and of the same exact value; glibc read-back of our decimal and hex strings | n/a (NaN forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.Ne` neighbours in down, toward zero, up; parse nearest | yes: `long double` there; on this host `_Float128` | n/a |
 | binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet | n/a |
 | … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet | n/a |
 | C compiler's `__int128` conversions (`tests/int128`, `lake exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake test` block `int128` | n/a |
-| Hardware, x87 (`tests/hw/x87`, real x87 instructions, `x87hwdiff`; milestone 20a) | yes: the whole result at its memory width (80 bits for register results, raw: non-canonical encodings are compared as stored) | yes | yes | all six (`IE DE ZE OE UE PE`, status-word bits 0–5), and `SF` = `ES` = 0 | yes: `fist`, `fistp`, `fisttp` at 16, 32 and 64 bits; `toInt128?`/`toUInt128?` against the C compiler's conversions where C defines them | n/a (no `fcomi`/`fucomi` in 20a) | | the four rounding controls with every exception masked and precision control extended (`0x037F 0x077F 0x0B7F 0x0F7F`) | n/a (x86 instructions) | `C1` (bit 9) for every op; `C3 C2 C0` (bits 14, 10, 8) for `fxam`, not compared for the other ops (undefined there); `TOP` (bits 11–13) not compared |
+| Hardware, x87 (`tests/hw/x87`, real x87 instructions, `x87hwdiff`) | yes: the whole result at its memory width (80 bits for register results, raw: non-canonical encodings are compared as stored) | yes | yes | all six (`IE DE ZE OE UE PE`, status-word bits 0–5), and `SF` = `ES` = 0 | yes: `fist`, `fistp`, `fisttp` at 16, 32 and 64 bits; `toInt128?`/`toUInt128?` against the C compiler's conversions where C defines them | n/a (no `fcomi`/`fucomi` in 20a) | | the four rounding controls with every exception masked and precision control extended (`0x037F 0x077F 0x0B7F 0x0F7F`) | n/a (x86 instructions) | `C1` (bit 9) for every op; `C3 C2 C0` (bits 14, 10, 8) for `fxam`, not compared for the other ops (undefined there); `TOP` (bits 11–13) not compared |
 | … exhaustive sweeps (`x87hwdiff sweep`: `fld m32fp`, `fild m32int`) | yes, all 2^32 operands | yes | yes | all six, and `SF` = `ES` = 0 | n/a | n/a | | `0x037F` | n/a | `C1` (bit 9) |
-| Hardware, x87 arithmetic and comparisons (`tests/hw/x87/arith.S`, `x87arithdiff`; milestone 20c) | yes: every register left on the stack, raw 80 bits (the result and the untouched operand register), for every encoded form of `fadd fsub fsubr fmul fdiv fdivr` (`ST(0),ST(i)`, `ST(i),ST(0)`, popping, `m32fp`, `m64fp`, `m16int`, `m32int`) and `fsqrt`; the operands left by every comparison | yes | yes | all six, and `SF` = `ES` = 0 | n/a | yes: `ZF PF CF` of `fcomi`/`fcomip`/`fucomi`/`fucomip`, and `OF SF AF` = 0 | | the four rounding controls, masked, precision control extended | n/a (x86 instructions) | `C1` for every op, with `C1` preset to 1 before the instruction (except the `fcomi` family, preset 0, which leaves it unchanged; see the notes); `C3 C2 C0` for the comparisons (`fcomi` family: left as preset, `1 0 1`); not compared after arithmetic; `TOP` (bits 11–13) after the instruction, against the registers the form leaves (one fewer per pop), and after the stub's stores the tag word `0xFFFF` and `TOP` = 0 |
-| … `C1` check (`x87arithdiff --family vendor`: `fcomi_c1`, `fcomip_c1`, `fucomi_c1`, `fucomip_c1`) | yes, as above | yes | yes | all six | n/a | yes, as above | | as above | n/a | `C1` preset to 1 must stay 1, on every vendor (decision 48; the vendor `cpuid` gives is printed); `C3 C2 C0` left as preset; `TOP` as above |
+| Hardware, x87 arithmetic and comparisons (`tests/hw/x87/arith.S`, `x87arithdiff`) | yes: every register left on the stack, raw 80 bits (the result and the untouched operand register), for every encoded form of `fadd fsub fsubr fmul fdiv fdivr` (`ST(0),ST(i)`, `ST(i),ST(0)`, popping, `m32fp`, `m64fp`, `m16int`, `m32int`) and `fsqrt`; the operands left by every comparison | yes | yes | all six, and `SF` = `ES` = 0 | n/a | yes: `ZF PF CF` of `fcomi`/`fcomip`/`fucomi`/`fucomip`, and `OF SF AF` = 0 | | the four rounding controls, masked, precision control extended | n/a (x86 instructions) | `C1` for every op, with `C1` preset to 1 before the instruction (except the `fcomi` family, preset 0, which leaves it unchanged; see the notes); `C3 C2 C0` for the comparisons (`fcomi` family: left as preset, `1 0 1`); not compared after arithmetic; `TOP` (bits 11–13) after the instruction, against the registers the form leaves (one fewer per pop), and after the stub's stores the tag word `0xFFFF` and `TOP` = 0 |
+| … `C1` check (`x87arithdiff --family vendor`: `fcomi_c1`, `fcomip_c1`, `fucomi_c1`, `fucomip_c1`) | yes, as above | yes | yes | all six | n/a | yes, as above | | as above | n/a | `C1` preset to 1 must stay 1, on every vendor (the vendor `cpuid` gives is printed); `C3 C2 C0` left as preset; `TOP` as above |
 | … consumer sequences (`x87arithdiff --family seq`: `uint64 → long double`, GCC's and Clang's `long double → uint64`, truncation by the rounding control and `fistp` at 16, 32, 64 bits) | yes: against the composed instruction models, which must equal `X87.ofUInt64`, `X87.toUInt64?` (where `some`) and `X87.fisttp` | yes | yes | all six, against the composed models (`fisttp`'s for the truncation) | yes (`fist`/`fisttp` indefinite inside the sequences) | n/a | | the four rounding controls, masked | n/a | `C1` (preset to 1) |
 | glibc `fmal`, `sqrtl` (x87 `long double`, `x87arithdiff --family lib`; black box) | yes, canonical operands only; against `X87.fma` and `X87.fsqrt` | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact (no denormal-operand flag; `fmal`: invalid of `±0 × ±∞ + qNaN` not compared) | n/a | n/a | | nearest, down, up, toward zero (x87 control word and `fesetround`) | not run on AArch64 (there `long double` is binary128) | not compared |
-| Hardware, x87 under the full control word (`tests/hw/x87/exec.S`, `x87execdiff`; milestone 20d) | yes: against the `exec…` functions of `X86Float/X87/Exec.lean` in the environment `{ cw, sw := preset }`: the destination written or not (registers preloaded with a signalling-NaN sentinel, memory with a sentinel of its width) and its raw bits, and the other register, for every encoded form of `fadd fsub fsubr fmul fdiv fdivr`, `fsqrt`, `fchs fabs`, `fld m32fp/m64fp/m80fp`, `fild`, `fst`/`fstp m32fp/m64fp`, `fstp m80fp`, `fist`/`fistp`/`fisttp`; the operands left by every comparison | yes | yes | all six, accumulated onto a preset of masked flags | yes (the stores at 16, 32, 64 bits) | yes: `ZF PF CF` of the `fcomi` family, preset `1 1 0` so an unwritten update is seen, and `OF SF AF` = 0 when written | yes: `SIGFPE` at the stub's `fwait` exactly when the model sets `ES`, the signal context's x87 state equal to the stub's `fxsave` image; destination unwritten and no pop on unmasked `IE`, `ZE`, `DE` (except `fld`), memory `OE`/`UE`; the rebiased register result on unmasked `OE`/`UE` | precision control single, double, extended × the four rounding controls × all masked, each of the six unmasked, all unmasked, `DE+ZE`, `OE+UE`, `OE+PE`, `UE+PE`, `IE+DE` (156 control words); a random preset status word per case (`C0`–`C3`, masked flags); a preset with a pending fault (or a reserved `PC = 01`, `--pcs reserved`) is not specified: decided from the control word and preset alone, counted as a skip and not run, and the model must give `none` there; `none` for any other case is a failure | n/a (x86 instructions) | every bit, `ES` and `B` included: `C1`, `C3 C2 C0` (written by the comparisons and `fxam`, otherwise left as preset); `TOP` against the registers the form leaves (pops when the model pops, the loads push when they write), and the abridged tag word |
+| Hardware, x87 under the full control word (`tests/hw/x87/exec.S`, `x87execdiff`) | yes: against the `exec…` functions of `X86Float/X87/Exec.lean` in the environment `{ cw, sw := preset }`: the destination written or not (registers preloaded with a signalling-NaN sentinel, memory with a sentinel of its width) and its raw bits, and the other register, for every encoded form of `fadd fsub fsubr fmul fdiv fdivr`, `fsqrt`, `fchs fabs`, `fld m32fp/m64fp/m80fp`, `fild`, `fst`/`fstp m32fp/m64fp`, `fstp m80fp`, `fist`/`fistp`/`fisttp`; the operands left by every comparison | yes | yes | all six, accumulated onto a preset of masked flags | yes (the stores at 16, 32, 64 bits) | yes: `ZF PF CF` of the `fcomi` family, preset `1 1 0` so an unwritten update is seen, and `OF SF AF` = 0 when written | yes: `SIGFPE` at the stub's `fwait` exactly when the model sets `ES`, the signal context's x87 state equal to the stub's `fxsave` image; destination unwritten and no pop on unmasked `IE`, `ZE`, `DE` (except `fld`), memory `OE`/`UE`; the rebiased register result on unmasked `OE`/`UE` | precision control single, double, extended × the four rounding controls × all masked, each of the six unmasked, all unmasked, `DE+ZE`, `OE+UE`, `OE+PE`, `UE+PE`, `IE+DE` (156 control words); a random preset status word per case (`C0`–`C3`, masked flags); a preset with a pending fault (or a reserved `PC = 01`, `--pcs reserved`) is not specified: decided from the control word and preset alone, counted as a skip and not run, and the model must give `none` there; `none` for any other case is a failure | n/a (x86 instructions) | every bit, `ES` and `B` included: `C1`, `C3 C2 C0` (written by the comparisons and `fxam`, otherwise left as preset); `TOP` against the registers the form leaves (pops when the model pops, the loads push when they write), and the abridged tag word |
 | binary128 runtime, AArch64 (`tests/f128`, `long double`: libgcc's soft-float routines, glibc's `sqrtl`/`fmal`; `f128diff --target a64`) | yes | yes | yes | invalid, div-by-zero, overflow, underflow, inexact, and `IDC`, which must stay clear | yes: the saturated integer of C's truncating casts (`saturateSign`, NaNs by their sign) at 32, 64 and 128 bits | n/a (comparisons are C's `== != < <= > >=`, the C99 quiet macros and `isunordered`, as 0 or 1) | n/a (no traps) | the four FPCR rounding modes; each case also with `FPCR.FZ` and `FPCR.DN` set (`--fpcr`, default `0,3000000`), which must change nothing | yes: the oracle for the whole binary128 outcome (`AArch64Float.F128`) | n/a |
 | binary128 `__float128`, x86-64 (`tests/f128`, libgcc and glibc's `sqrtf128`/`fmaf128`; `f128diff --target x86`) | yes | no: a NaN must be a NaN (`__float128` chooses a NaN by significand; its default NaN is `0xFFFF_8000_…`) | yes | invalid, div-by-zero, overflow, inexact; not underflow (tininess after rounding) | yes: the saturated integer (agrees with the AArch64 runtime on every calibration vector) | n/a (as above) | n/a | the four rounding modes (`fesetround`); no FPCR; `tof16`/`fromf16` unavailable (`U no-f16`: no `_Float16`), counted as `unavailable=` and not covered | yes: an extra check of `AArch64Float.F128` | n/a |
 | Calibration recordings (`tests/f128/obs`, lake test block `f128-obs`) | yes: the specification reproduces the Graviton4 recording | yes | yes | all six as recorded (`IDC` clear) | yes | n/a | n/a | the four rounding modes; the `FZ`/`DN` vectors | yes: the observation runs from which the binary128 policy was written; the x86-64 recording may differ only in NaN results, underflow, `no-f16` and `bad-fpcr`, and each of these differences must occur | n/a |
@@ -98,7 +98,7 @@ Notes:
   `tests/lean/X86FloatTest/ApiCheck.lean`) compares every hooked `F32` /
   `F64` function (the `*With` forms, the default-rounding projections,
   comparisons, conversions, classification, float to integer) with
-  `X86Float.Ref`, result bits and flags, in all six rounding modes,
+  the reference `IEEEFloat.Ref.* x86Policy`, result bits and flags, in all six rounding modes,
   including `.nearestAway` and `.odd`, which MXCSR cannot select: on the
   edge-case corpus, the constructed boundary cases and seeded random
   operands.
@@ -121,7 +121,7 @@ Notes:
   the comparisons, classification, `neg`, `abs`, `minimum`/`maximum` and
   the `…Number` forms, and the integer conversions, in both widths), the
   oracle is no longer independent evidence about the specification: the
-  bridge theorems of milestone 17 (docs/SPEC.md §21) prove that core's
+  bridge theorems (docs/SPEC.md §21) prove that core's
   model computes the x86 and A64 results up to NaN canonicalisation, on
   every input where the architecture's operation is the IEEE one (x86
   `minsd` and `cvttsd2si` differ by design outside numbers and outside
@@ -135,7 +135,7 @@ Notes:
   arithmetic (`swap`), and the fault matrix (`tests/fault-matrix.txt`,
   line `core-float`) requires each variant to be detected. `nan` and `flag`
   do not apply: core canonicalises NaNs and has no flags.
-* **Native path** (milestone 18, docs/SPEC.md §22). The default-environment
+* **Native path** (docs/SPEC.md §22). The default-environment
   binary32 and binary64 arithmetic and integer conversions of both
   architectures compile to core's `Float`/`Float32` operations, which run on
   the host FPU. A NaN operand, and a NaN result of the arithmetic, take the
@@ -187,7 +187,7 @@ Notes:
   Under `--fault`, `nan` flips a NaN payload bit, `ulp` changes a
   nonzero trailing field and `zerosign` flips the sign of a zero, and the
   fault matrix (line `core-types`) requires each to be detected.
-* **Explicit-integer-bit encodings** (milestone 20a, `IEEEFloat.Explicit`).
+* **Explicit-integer-bit encodings** (`IEEEFloat.Explicit`).
   `lake test` block `x87-tiny` (`tests/lean/X86FloatTest/X87Tiny.lean`)
   takes every pattern of the explicit-bit forms of `⟨3, 3⟩` (128),
   `⟨3, 4⟩` and `⟨4, 3⟩` (256 each), reads its sign, biased exponent,
@@ -223,8 +223,8 @@ Notes:
   docs/SPEC.md §6 against the specification (block `examples`).
 * **TestFloat.** `lake exe testfloat` (`tests/lean/X86FloatTest/TestFloat.lean`,
   run by `scripts/testfloat-tests.sh ci|nightly`) reads `testfloat_gen`
-  output (`-tininessafter`, the x86 rule) and checks `X86Float.Spec`
-  against it for binary16/32/64: `add sub mul div sqrt mulAdd` (our
+  output (`-tininessafter`, the x86 rule) and checks
+  `IEEEFloat.Spec.* x86Policy` against it for binary16/32/64: `add sub mul div sqrt mulAdd` (our
   `Spec.fma`), conversions between the three formats, `i32 i64 ui32 ui64`
   to float (`Spec.ofInt`), in all six rounding modes including `-rodd`;
   float to `i32 i64 ui32 ui64` in `-rminMag -exact` (truncation, compared
@@ -232,7 +232,7 @@ Notes:
   operand); and `eq le lt eq_signaling le_quiet lt_quiet` (`Spec.eq`,
   `Spec.le`, `Spec.lt`; the other three are test-model predicates built
   from `Spec.cmp` with quiet or signalling invalid behaviour).
-  - x87 (`TestFloatX87.lean`, milestone 20a): `testfloat_gen` `extF80`
+  - x87 (`TestFloatX87.lean`): `testfloat_gen` `extF80`
     at rounding precision 80 (its default, `-precision80`) in
     `near_even min max minMag`.  `f32_to_extF80` and `f64_to_extF80`
     against `X87.fld32`/`fld64`; `extF80_to_f32` and `extF80_to_f64`
@@ -722,7 +722,7 @@ Notes:
     `--jobs` workers): `ref` 93 000 commands per second on 1 core,
     370 000 on 4, 705 000 on 8 (linear); on 4 cores `spec` 290 000, `api`
     229 000, `host` 637 000 driver commands (of which 14% are in its
-    contract), `ref` over the 13 settings of milestone 12 358 000; `ref`
+    contract), `ref` over 13 FPCR settings 358 000; `ref`
     over the 64-setting grid 690 000 on 8 cores (874 431 616 commands,
     corpus included, in 21 minutes).  So on a 4-vCPU arm64 runner `ci`
     takes about 72 minutes (60 of them `ref` in FPCR = 0, the grid 2), and
@@ -780,7 +780,7 @@ Notes:
     every shard and slice (16 shards of each sweep's range, a quarter of
     the sweeps per slice), with the counts in `STATUS.md` (PLAN.md,
     *Testing* item 4).  It is rerun when the code under it changes.
-    One-off evidence (milestone 13, Graviton4, 8 vCPUs, `--shards 8`,
+    One-off evidence (Graviton4, 8 vCPUs, `--shards 8`,
     model `api`): 21 of the 54 sweeps in full (the ten binary32 unary
     sweeps and the eleven binary16 pair sweeps in round to nearest), 2^32
     cases each, 0 mismatches.
@@ -791,12 +791,12 @@ Notes:
     took 6.8 h, the whole set projects to 16.4 h, i.e. 131 vCPU-hours.
     One shard of one slice (1/16 of the range of 13 or 14 sweeps) is
     about 2 vCPU-hours.
-* **A64 `bfcvt`** (PLAN.md, milestone 16).  `bfcvt` is the only A64
+* **A64 `bfcvt`**.  `bfcvt` is the only A64
   bfloat16 instruction in scope: its operand is binary32, so its whole
   input space is the 2^32 binary32 patterns, and there are no bfloat16
   operand pairs on A64 (the format-generic bfloat16 arithmetic, unary
   inputs and operand pairs are swept against the `tests/half` oracle by
-  milestone 9, above).  The oracle `X86FloatTest.A64.BFOracle`
+  the half sweeps above).  The oracle `X86FloatTest.A64.BFOracle`
   (`tests/lean/X86FloatTest/A64BFOracle.lean`) transcribes `FPConvertBF`,
   `FPUnpack`, `FPConvertNaN` and `FPRoundBase` with `isbfloat16` step by
   step on natural numbers (it imports nothing from the library), with the
@@ -833,8 +833,8 @@ Notes:
     projection), so
     one 2^32 sweep is about 4 core-hours (10.4 under FPCR = 0) and the
     whole set about 27 core-hours, 8 shards of about 3.4 core-hours.  Too
-    slow for every push, so it is run locally; with milestone 13's fast
-    `bfcvt` behind the API the same sweeps become much cheaper.
+    slow for every push, so it is run locally; with the fast `bfcvt` behind
+    the API the `api` sweeps are much cheaper than these figures.
   - `a64bfcvt hw` (the driver's binary `sweep bfcvt`, one driver process
     per shard): the hardware against the oracle on every record (whole
     64-bit destination, FPSR flags, trap status), and against the library
@@ -849,7 +849,7 @@ Notes:
     known answers and the trap settings whose enables stick (the driver's
     `traps` mask; none on Graviton4, so that run is logged as skipped);
     the edge set in 15 settings; all
-    2^32 operands in RP, RM, RZ and RN (RN is also milestone 13's
+    2^32 operands in RP, RM, RZ and RN (RN is also
     `a64sweep --op bfcvt`, against the API).  `tests/hw/a64/bfcvt-fixture.py`
     is a stand-in for the driver's `sweep bfcvt` (not an oracle), for
     testing the harness on any machine (defects `wrong short extra trap
@@ -905,7 +905,7 @@ Notes:
   `@[csimp]` hooks of `AArch64Float/C/Fast.lean`) with the generic
   `AArch64Float.C` definitions at the format, which have no hook, on the
   special-value corpus and random operands.
-* **`strtold`** (milestone 20b).  `tests/literals/strtold_oracle.c`
+* **`strtold`**.  `tests/literals/strtold_oracle.c`
   (built by `make -C tests/literals` to `.lake/literals/strtold-oracle`)
   checks at startup that `long double` is the x87 format
   (`LDBL_MANT_DIG == 64`, `LDBL_MAX_EXP == 16384`); otherwise it prints
@@ -933,7 +933,7 @@ Notes:
   against `X87.ofCLiteralWith?` in all six modes.  Quick mode (CI): 118940
   checks, about 11 s; `full` (nightly): about 2.5 million checks, 13
   minutes.  Fault line `littest-x87` (`ulp flag zerosign`).
-* **x87 printing** (milestone 20b).  `printtest --x87` runs the x87 printers
+* **x87 printing**.  `printtest --x87` runs the x87 printers
   on random and boundary encodings (every class, both signs, the binade and
   subnormal edges, pseudo-denormals, unsupported encodings) against
   `tests/literals/shortest_oracle.c` queries of type `l`: `%.*Le` digit
@@ -953,7 +953,7 @@ Notes:
   Quick mode (CI): 70800 checks, 6 s; `full` (nightly): about 3.1 million,
   4 minutes.  Fault line `printtest-x87` (`ulp nan zerosign digits jbit`;
   `jbit` prints the pattern with `J` as the exponent implies).
-* **binary128 parsing** (milestone 21).  `tests/literals/strtof128_oracle.c`
+* **binary128 parsing**.  `tests/literals/strtof128_oracle.c`
   (built by `make -C tests/literals` to `.lake/literals/strtof128-oracle`)
   calls `strtold` where `long double` is binary128 (`LDBL_MANT_DIG == 113`,
   `LDBL_MAX_EXP == 16384`, AArch64) and glibc's `strtof128` on `_Float128`
@@ -978,7 +978,7 @@ Notes:
   `strtold` on AArch64 nothing is allowed.  Quick mode: 121834 checks,
   about 40 s on this host under `nice -n 19` with 4 cores.  Fault line
   `littest-f128` (`ulp flag zerosign`).
-* **binary128 printing** (milestone 21).  `printtest --f128` runs the
+* **binary128 printing**.  `printtest --f128` runs the
   binary128 printers on random and boundary encodings (every class, both
   signs, binade and subnormal edges, powers of two, NaN payloads) against
   `shortest_oracle.c` queries of type `q`: `printf("%.*Le")`/`printf("%La")`
@@ -992,7 +992,7 @@ Notes:
   checked by our parser.  The oracle answers the probe `P q 0` with the
   entry points it uses.  Quick mode: 55910 checks, about 25 s on this host.
   Fault line `printtest-f128` (`ulp nan zerosign digits`).
-* **x87 hardware** (PLAN.md, Testing 11; milestone 20a).  The driver
+* **x87 hardware** (PLAN.md, Testing 11).  The driver
   (`tests/hw/x87/driver.c`, `tests/hw/x87/ops.S`, built to
   `.lake/hw/x87-hw`) executes one x87 instruction per command,
   `<op> <cw> <a>` with the operand in its memory format, and replies
@@ -1061,7 +1061,7 @@ Notes:
   `scripts/x87-sweep-tests.sh <shard> 16` splits them into 16 shards,
   each about 1.6 core-hours, run locally (PLAN.md, *Testing* item 4,
   counts in `STATUS.md`).
-* **x87 arithmetic and comparisons** (PLAN.md, Testing 11; milestone 20c).
+* **x87 arithmetic and comparisons** (PLAN.md, Testing 11).
   `tests/hw/x87/arith.S` adds one stub per encoded form; the driver's
   `<op2> <cw> <a> [<b> [<c>]]` command loads `ST(1) = b` and `ST(0) = a`
   (or `ST(0) = a` and the memory operand `b`) and replies
@@ -1127,8 +1127,7 @@ Notes:
   on the hardware job: GitHub's 360-minute default).
   `scripts/x87-arith-tests.sh` keeps the `x87-hw-tests.sh` budget (CI
   `N=2500000` per control word, nightly `7500000`), overridable with `N=`.
-* **x87 under the full control word** (PLAN.md, Testing 11; milestone
-  20d).  `tests/hw/x87/exec.S` has one stub per op, in the method of the
+* **x87 under the full control word** (PLAN.md, Testing 11).  `tests/hw/x87/exec.S` has one stub per op, in the method of the
   observation harness `obs.S`: `fninit`, all eight registers filled with
   the sentinel `7FFF:A5A5A5A5A5A5A5A5` and freed, `fldcw` of the case's
   control word, the operands loaded, the preset status word written
@@ -1161,7 +1160,7 @@ Notes:
   the other ops 3 to 10.  `x87execdiff --fault` takes `pcignored`,
   `norebias`, `memstore`, `priority`, `cmpcodes`, `noes` and `noneum` (see
   `tests/fault-matrix.txt`).
-* **`C1` after `fcomi`** (decision 48).  The SDM Vol. 2 `FCOMI` page
+* **`C1` after `fcomi`**.  The SDM Vol. 2 `FCOMI` page
   says `fcomi`, `fcomip`, `fucomi` and `fucomip` set `C1` to 0; the AMD
   EPYC 9R14 and the Intel Xeon 8488C both leave it unchanged (with `C1` = 1
   before the instruction it is still 1; flags, `ZF PF CF`, `C3 C2 C0` and
@@ -1176,7 +1175,7 @@ Notes:
   `hardware-long` copy runs the check and uploads its outcome with its
   vendor ID, and the CPU vendor coverage job reports the outcomes by
   vendor.
-* **x87 consumer sequences** (milestone 20c).  The stubs `seq_*` run the
+* **x87 consumer sequences**.  The stubs `seq_*` run the
   sequences GCC 11 and Clang 15 emit at `-O2`: `fild m64int` and, with the
   top bit set, `fadd m32fp` of 2^64; GCC's `long double → uint64` (`fld
   m32fp` 2^63, `fcomi`, then `fsubrp ST(1), ST(0)` (DE E1, which GNU `as`
@@ -1190,7 +1189,7 @@ Notes:
   `X87ArithHw.lean`), and each composition must equal the specification
   function (`X87.ofUInt64` with no flags, `X87.toUInt64?` where it is
   `some`, `X87.fisttp` with its flags and `C1`) or the case fails.
-* **glibc `fmal` and `sqrtl`** (milestone 20c; black box).  The driver's
+* **glibc `fmal` and `sqrtl`** (black box).  The driver's
   `lib_fmal` and `lib_sqrtl` call them through volatile pointers with the
   x87 control word set to `cw` and MXCSR's rounding to the same direction
   (`fesetround`), every flag cleared (`feclearexcept`, `fnclex`), and report
@@ -1212,7 +1211,7 @@ Notes:
   8.7·10^6 checks with 10^6 random per function and control word.  Budget
   (`LIB_N` per control word): 25000 in CI, 250000 nightly; about 116 µs
   per `fmal` check on one core.
-* **TestFloat `extF80` arithmetic** (milestone 20c).  `extF80_add sub mul
+* **TestFloat `extF80` arithmetic**.  `extF80_add sub mul
   div sqrt` (rounding precision 80, tininess after rounding, the four x87
   modes) against `X87.arithReg` (with `fsub`/`fdiv` also against
   `fsubr`/`fdivr` on the exchanged operands) and `X87.fsqrt`, and
@@ -1307,7 +1306,7 @@ the digit-count check detects.  In `seqdiff` it alters the prediction of
 the Lean sequence model, generically over the sequences (`swap` exchanges
 the operands of the two-operand sequences).
 
-## binary128 (milestone 21)
+## binary128
 
 The contracts of the binary128 oracles (rows *binary128 …* above).
 

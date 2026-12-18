@@ -574,38 +574,38 @@ include hf
 result is not a NaN, the x87 result and flags are the SSE ones (an instance
 of `IEEEFloat.Spec.add_indep`). -/
 theorem add_x87_x86 {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
-    (hr : (X86Float.Spec.add f rm a b).1.isNaN = false) :
-    IEEEFloat.Spec.add x87Policy f rm a b = X86Float.Spec.add f rm a b :=
+    (hr : (IEEEFloat.Spec.add x86Policy f rm a b).1.isNaN = false) :
+    IEEEFloat.Spec.add x87Policy f rm a b = IEEEFloat.Spec.add x86Policy f rm a b :=
   IEEEFloat.Spec.add_indep x86Policy_eqExceptNaN_x87 x86Policy_nan_lawful x87Policy_nan_lawful hf
     a b ha hb hr
 
 theorem sub_x87_x86 {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
-    (hr : (X86Float.Spec.sub f rm a b).1.isNaN = false) :
-    IEEEFloat.Spec.sub x87Policy f rm a b = X86Float.Spec.sub f rm a b :=
+    (hr : (IEEEFloat.Spec.sub x86Policy f rm a b).1.isNaN = false) :
+    IEEEFloat.Spec.sub x87Policy f rm a b = IEEEFloat.Spec.sub x86Policy f rm a b :=
   IEEEFloat.Spec.sub_indep x86Policy_eqExceptNaN_x87 x86Policy_nan_lawful x87Policy_nan_lawful hf
     a b ha hb hr
 
 theorem mul_x87_x86 {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
-    (hr : (X86Float.Spec.mul f rm a b).1.isNaN = false) :
-    IEEEFloat.Spec.mul x87Policy f rm a b = X86Float.Spec.mul f rm a b :=
+    (hr : (IEEEFloat.Spec.mul x86Policy f rm a b).1.isNaN = false) :
+    IEEEFloat.Spec.mul x87Policy f rm a b = IEEEFloat.Spec.mul x86Policy f rm a b :=
   IEEEFloat.Spec.mul_indep x86Policy_eqExceptNaN_x87 x86Policy_nan_lawful x87Policy_nan_lawful hf
     a b ha hb hr
 
 theorem div_x87_x86 {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
-    (hr : (X86Float.Spec.div f rm a b).1.isNaN = false) :
-    IEEEFloat.Spec.div x87Policy f rm a b = X86Float.Spec.div f rm a b :=
+    (hr : (IEEEFloat.Spec.div x86Policy f rm a b).1.isNaN = false) :
+    IEEEFloat.Spec.div x87Policy f rm a b = IEEEFloat.Spec.div x86Policy f rm a b :=
   IEEEFloat.Spec.div_indep x86Policy_eqExceptNaN_x87 x86Policy_nan_lawful x87Policy_nan_lawful hf
     a b ha hb hr
 
 theorem sqrt_x87_x86 {a : Bits f} (ha : a.isNaN = false)
-    (hr : (X86Float.Spec.sqrt f rm a).1.isNaN = false) :
-    IEEEFloat.Spec.sqrt x87Policy f rm a = X86Float.Spec.sqrt f rm a :=
+    (hr : (IEEEFloat.Spec.sqrt x86Policy f rm a).1.isNaN = false) :
+    IEEEFloat.Spec.sqrt x87Policy f rm a = IEEEFloat.Spec.sqrt x86Policy f rm a :=
   IEEEFloat.Spec.sqrt_indep x86Policy_eqExceptNaN_x87 x86Policy_nan_lawful x87Policy_nan_lawful hf
     a ha hr
 
 theorem fma_x87_x86 {a b c : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
-    (hc : c.isNaN = false) (hr : (X86Float.Spec.fma f rm a b c).1.isNaN = false) :
-    IEEEFloat.Spec.fma x87Policy f rm a b c = X86Float.Spec.fma f rm a b c :=
+    (hc : c.isNaN = false) (hr : (IEEEFloat.Spec.fma x86Policy f rm a b c).1.isNaN = false) :
+    IEEEFloat.Spec.fma x87Policy f rm a b c = IEEEFloat.Spec.fma x86Policy f rm a b c :=
   IEEEFloat.Spec.fma_indep x86Policy_eqExceptNaN_x87 x86Policy_nan_lawful x87Policy_nan_lawful hf
     a b c ha hb hc hr
 
@@ -621,10 +621,10 @@ end Indep
 /-- The comparisons use no NaN rule: the x87 comparison is the SSE one
 (`ucomis*` for the quiet form, `comis*` for the signalling form). -/
 theorem compare_x87_ucomi {f : Format} (a b : Bits f) :
-    IEEEFloat.Spec.compare x87Policy f false a b = X86Float.Spec.ucomi f a b := rfl
+    IEEEFloat.Spec.compare x87Policy f false a b = IEEEFloat.Spec.compare x86Policy f false a b := rfl
 
 theorem compare_x87_comi {f : Format} (a b : Bits f) :
-    IEEEFloat.Spec.compare x87Policy f true a b = X86Float.Spec.comi f a b := rfl
+    IEEEFloat.Spec.compare x87Policy f true a b = IEEEFloat.Spec.compare x86Policy f true a b := rfl
 
 /-! ## Divide-by-zero beats the denormal flag -/
 
@@ -636,8 +636,8 @@ theorem div_by_zero (rm : RoundingMode) {a b : Bits fmt} (da db : Bool) (ha : a.
     (ha0 : a.isZero = false) (hb : b.isZero = true) :
     div rm (some (a, da)) (some (b, db)) =
       (ofCanon (IEEEFloat.Spec.inf fmt (a.sign != b.sign)), { flags := { divByZero := true } }) := by
-  have hx := X86Float.Spec.div_by_zero (rm := rm) ha ha0 hb
-  have hs : IEEEFloat.Spec.div x87Policy fmt rm a b = X86Float.Spec.div fmt rm a b := by
+  have hx := X86Float.SSE.div_by_zero (rm := rm) ha ha0 hb
+  have hs : IEEEFloat.Spec.div x87Policy fmt rm a b = IEEEFloat.Spec.div x86Policy fmt rm a b := by
     refine div_x87_x86 Format.x87_wf rm (Bits.isNaN_eq_false_of_isFinite ha)
       (Bits.isNaN_eq_false_of_isFinite (Bits.isFinite_of_isZero hb)) ?_
     rw [hx]; exact Bits.isNaN_eq_false_of_isInf (IEEEFloat.Spec.inf_isInf _)
@@ -895,14 +895,14 @@ theorem fucomi_of_operand (hx : x.operand = some (a, da)) (hy : y.operand = some
 codes and flags. -/
 theorem fucomi_ofCanon (a b : Bits fmt) :
     fucomi (ofCanon a) (ofCanon b) =
-      ⟨some (cmpCodes (X86Float.Spec.ucomi fmt a b).1), { flags := (X86Float.Spec.ucomi fmt a b).2 }, false⟩ := by
+      ⟨some (cmpCodes (IEEEFloat.Spec.compare x86Policy fmt false a b).1), { flags := (IEEEFloat.Spec.compare x86Policy fmt false a b).2 }, false⟩ := by
   rw [fucomi_eq_compare, show (ofCanon a).operand = some (a, false) from XBits.operand_ofCanon a,
     show (ofCanon b).operand = some (b, false) from XBits.operand_ofCanon b]
   rfl
 
 theorem fcomi_ofCanon (a b : Bits fmt) :
     fcomi (ofCanon a) (ofCanon b) =
-      ⟨some (cmpCodes (X86Float.Spec.comi fmt a b).1), { flags := (X86Float.Spec.comi fmt a b).2 }, false⟩ := by
+      ⟨some (cmpCodes (IEEEFloat.Spec.compare x86Policy fmt true a b).1), { flags := (IEEEFloat.Spec.compare x86Policy fmt true a b).2 }, false⟩ := by
   rw [fcomi_eq_compare, show (ofCanon a).operand = some (a, false) from XBits.operand_ofCanon a,
     show (ofCanon b).operand = some (b, false) from XBits.operand_ofCanon b]
   rfl

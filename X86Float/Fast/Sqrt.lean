@@ -34,11 +34,11 @@ def sqrtU (f : Format) (C : Consts) (rm : RoundingMode) (ua : UInt64) : UInt64 �
   if finNZ C (bexpU C ua) (fracU C ua) && !signU C ua && IEEEFloat.Fast.sqrtExpOk C ua then
     IEEEFloat.Fast.sqrtFinW C true rm ua
   else
-    let r := Ref.sqrt f rm (BitVec.ofNat _ ua.toNat); (r.1.toNat.toUInt64, r.2)
+    let r := Ref.sqrt x86Policy f rm (BitVec.ofNat _ ua.toNat); (r.1.toNat.toUInt64, r.2)
 
 theorem sqrt_fallback_eq {f : Format} {rm : RoundingMode} (hf : Good f) (a : Bits f) (r : Bits f × Flags)
-    (h : r = Ref.sqrt f rm (BitVec.ofNat _ a.toNat.toUInt64.toNat)) :
-    (BitVec.ofNat f.width r.1.toNat.toUInt64.toNat, r.2) = Ref.sqrt f rm a := by
+    (h : r = Ref.sqrt x86Policy f rm (BitVec.ofNat _ a.toNat.toUInt64.toNat)) :
+    (BitVec.ofNat f.width r.1.toNat.toUInt64.toNat, r.2) = Ref.sqrt x86Policy f rm a := by
   rw [toU_toNat hf, ofNat_toNat_bits] at h
   subst h
   rw [toNat_toUInt64_of_lt (toNat_lt64 hf _), ofNat_toNat_bits]
@@ -46,7 +46,7 @@ theorem sqrt_fallback_eq {f : Format} {rm : RoundingMode} (hf : Good f) (a : Bit
 /-- **Fast square root equals the reference.** -/
 theorem sqrtU_eq {f : Format} (hf : Good f) (rm : RoundingMode) (a : Bits f) :
     (BitVec.ofNat f.width (sqrtU f (Consts.of f) rm a.toNat.toUInt64).1.toNat,
-      (sqrtU f (Consts.of f) rm a.toNat.toUInt64).2) = Ref.sqrt f rm a := by
+      (sqrtU f (Consts.of f) rm a.toNat.toUInt64).2) = Ref.sqrt x86Policy f rm a := by
   unfold sqrtU
   split
   · rename_i h

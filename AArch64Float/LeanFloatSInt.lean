@@ -32,14 +32,14 @@ theorem float_toInt32 (a : Float) : a.toInt32.toBitVec = cvtzs32 a.toBits.toBitV
 theorem cvtzs32_eq_float (a : BitVec 64) : cvtzs32 a = (Float.ofBits (.ofBitVec a)).toInt32.toBitVec :=
   cvtzs32_eq_model a
 
-theorem ofInt32_toFloat (n : Int32) : n.toFloat.toBits.toBitVec = ofInt32 n.toBitVec := model_ofInt32 n
+theorem int32_toFloat (n : Int32) : n.toFloat.toBits.toBitVec = ofInt32 n.toBitVec := model_ofInt32 n
 
 theorem float_toInt64 (a : Float) : a.toInt64.toBitVec = cvtzs64 a.toBits.toBitVec := model_toInt64 a
 
 theorem cvtzs64_eq_float (a : BitVec 64) : cvtzs64 a = (Float.ofBits (.ofBitVec a)).toInt64.toBitVec :=
   cvtzs64_eq_model a
 
-theorem ofInt64_toFloat (n : Int64) : n.toFloat.toBits.toBitVec = ofInt64 n.toBitVec := model_ofInt64 n
+theorem int64_toFloat (n : Int64) : n.toFloat.toBits.toBitVec = ofInt64 n.toBitVec := model_ofInt64 n
 
 end F64
 
@@ -50,14 +50,14 @@ theorem float_toInt32 (a : Float32) : a.toInt32.toBitVec = cvtzs32 a.toBits.toBi
 theorem cvtzs32_eq_float (a : BitVec 32) : cvtzs32 a = (Float32.ofBits (.ofBitVec a)).toInt32.toBitVec :=
   cvtzs32_eq_model a
 
-theorem ofInt32_toFloat32 (n : Int32) : n.toFloat32.toBits.toBitVec = ofInt32 n.toBitVec := model_ofInt32 n
+theorem int32_toFloat32 (n : Int32) : n.toFloat32.toBits.toBitVec = ofInt32 n.toBitVec := model_ofInt32 n
 
 theorem float_toInt64 (a : Float32) : a.toInt64.toBitVec = cvtzs64 a.toBits.toBitVec := model_toInt64 a
 
 theorem cvtzs64_eq_float (a : BitVec 32) : cvtzs64 a = (Float32.ofBits (.ofBitVec a)).toInt64.toBitVec :=
   cvtzs64_eq_model a
 
-theorem ofInt64_toFloat32 (n : Int64) : n.toFloat32.toBits.toBitVec = ofInt64 n.toBitVec := model_ofInt64 n
+theorem int64_toFloat32 (n : Int64) : n.toFloat32.toBits.toBitVec = ofInt64 n.toBitVec := model_ofInt64 n
 
 end F32
 

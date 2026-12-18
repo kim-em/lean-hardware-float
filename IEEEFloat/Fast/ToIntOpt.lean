@@ -293,7 +293,7 @@ theorem toUIntAnnexFU_eq (hf : Good f) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) 
       simp [hne, hr, h1, h2, C.refPolicy]
     have hu := toIntUP_eq C.refPolicy hf .towardZero false w a
     unfold toIntUP at hu
-    rw [ite_eq_left hg, Ref.toInt_eq] at hu
+    rw [ite_eq_left hg, Ref.toInt_eq_spec] at hu
     unfold Spec.toInt at hu
     rw [unpack1_keep C.refPolicy _ a (Or.inl rfl)] at hu
     simp only [Bool.cond_false, Spec.toIntRound?_towardZero] at hu

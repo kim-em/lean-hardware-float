@@ -123,7 +123,7 @@ theorem add_x87 (a b : Bits f) :
     IEEEFloat.Spec.add x87Policy f rm a b =
       match X87.propagate [a, b] with
       | some r => r
-      | none => Spec.add f rm a b := by
+      | none => Spec.add x86Policy f rm a b := by
   cases h : X87.propagate [a, b] with
   | some r =>
     show (match X87.propagate [a, b] with | some r => r | none => _) = r
@@ -138,7 +138,7 @@ theorem sub_x87 (a b : Bits f) :
     IEEEFloat.Spec.sub x87Policy f rm a b =
       match X87.propagate [a, b] with
       | some r => r
-      | none => Spec.sub f rm a b := by
+      | none => Spec.sub x86Policy f rm a b := by
   cases h : X87.propagate [a, b] with
   | some r =>
     show (match X87.propagate [a, b] with | some r => r | none => _) = r
@@ -153,7 +153,7 @@ theorem mul_x87 (a b : Bits f) :
     IEEEFloat.Spec.mul x87Policy f rm a b =
       match X87.propagate [a, b] with
       | some r => r
-      | none => Spec.mul f rm a b := by
+      | none => Spec.mul x86Policy f rm a b := by
   cases h : X87.propagate [a, b] with
   | some r =>
     show (match X87.propagate [a, b] with | some r => r | none => _) = r
@@ -168,7 +168,7 @@ theorem div_x87 (a b : Bits f) :
     IEEEFloat.Spec.div x87Policy f rm a b =
       match X87.propagate [a, b] with
       | some r => r
-      | none => Spec.div f rm a b := by
+      | none => Spec.div x86Policy f rm a b := by
   cases h : X87.propagate [a, b] with
   | some r =>
     show (match X87.propagate [a, b] with | some r => r | none => _) = r
@@ -183,7 +183,7 @@ theorem sqrt_x87 (a : Bits f) :
     IEEEFloat.Spec.sqrt x87Policy f rm a =
       match X87.propagate [a] with
       | some r => r
-      | none => Spec.sqrt f rm a := by
+      | none => Spec.sqrt x86Policy f rm a := by
   cases h : X87.propagate [a] with
   | some r =>
     show (match X87.propagate [a] with | some r => r | none => _) = r
@@ -198,7 +198,7 @@ theorem fma_x87 (x y z : Bits f) :
     IEEEFloat.Spec.fma x87Policy f rm x y z =
       match X87.propagate [x, y, z] with
       | some r => r
-      | none => Spec.fma f rm x y z := by
+      | none => Spec.fma x86Policy f rm x y z := by
   cases h : X87.propagate [x, y, z] with
   | some r =>
     show (match X87.propagate [x, y, z] with
@@ -264,18 +264,18 @@ theorem fma_x87_isNaN {x y z : Bits f} (h : (x.isNaN || y.isNaN || z.isNaN) = tr
   obtain ⟨c, hc, hn⟩ := mem3 h; rw [fma_x87]; exact sel_isNaN hf hc hn
 
 theorem add_x87_isSNaN (a b : Bits f) : (IEEEFloat.Spec.add x87Policy f rm a b).1.isSNaN = false := by
-  rw [add_x87]; exact sel_isSNaN hf (Spec.add_isSNaN hf a b)
+  rw [add_x87]; exact sel_isSNaN hf (SSE.add_isSNaN hf a b)
 theorem sub_x87_isSNaN (a b : Bits f) : (IEEEFloat.Spec.sub x87Policy f rm a b).1.isSNaN = false := by
-  rw [sub_x87]; exact sel_isSNaN hf (Spec.sub_isSNaN hf a b)
+  rw [sub_x87]; exact sel_isSNaN hf (SSE.sub_isSNaN hf a b)
 theorem mul_x87_isSNaN (a b : Bits f) : (IEEEFloat.Spec.mul x87Policy f rm a b).1.isSNaN = false := by
-  rw [mul_x87]; exact sel_isSNaN hf (Spec.mul_isSNaN hf a b)
+  rw [mul_x87]; exact sel_isSNaN hf (SSE.mul_isSNaN hf a b)
 theorem div_x87_isSNaN (a b : Bits f) : (IEEEFloat.Spec.div x87Policy f rm a b).1.isSNaN = false := by
-  rw [div_x87]; exact sel_isSNaN hf (Spec.div_isSNaN hf a b)
+  rw [div_x87]; exact sel_isSNaN hf (SSE.div_isSNaN hf a b)
 theorem sqrt_x87_isSNaN (a : Bits f) : (IEEEFloat.Spec.sqrt x87Policy f rm a).1.isSNaN = false := by
-  rw [sqrt_x87]; exact sel_isSNaN hf (Spec.sqrt_isSNaN hf a)
+  rw [sqrt_x87]; exact sel_isSNaN hf (SSE.sqrt_isSNaN hf a)
 theorem fma_x87_isSNaN (x y z : Bits f) :
     (IEEEFloat.Spec.fma x87Policy f rm x y z).1.isSNaN = false := by
-  rw [fma_x87]; exact sel_isSNaN hf (Spec.fma_isSNaN hf x y z)
+  rw [fma_x87]; exact sel_isSNaN hf (SSE.fma_isSNaN hf x y z)
 
 end LongDouble
 end C

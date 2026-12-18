@@ -43,8 +43,8 @@ extended, every exception masked).
   architecture-neutral `C.fmin`/`C.fmax` on the operands' values, the
   ordinary-C conversions to integers are the specification forms
   (`X87.toInt32?` …), the Annex F unsigned conversions are
-  `C.toUIntAnnexF`, and the 128-bit conversions are `X87.ofInt128`,
-  `X87.ofUInt128` and `X87.toInt128?`, `X87.toUInt128?`.
+  `C.toUIntAnnexF`, and the 128-bit conversions are `X87.ofInt128With`,
+  `X87.ofUInt128With` and `X87.toInt128?`, `X87.toUInt128?`.
 
 **Pseudo-denormals** are finite values: every operation reads one as its
 value, the value of the canonical normal with biased exponent 1, as the
@@ -193,7 +193,7 @@ def ge (a b : T) : Bool := cmpPred .le b a
 /-- A store to `dst` of an operand value, rounding to nearest; the
 destination's default NaN for an unsupported encoding. -/
 def storeOp (dst : Format) : Option (Bits X87.fmt × Bool) → Bits dst
-  | some (b, _) => (X86Float.Spec.convert X87.fmt dst .nearestEven b).1
+  | some (b, _) => (IEEEFloat.Spec.convert x86Policy .nearestEven X87.fmt dst b).1
   | none => NaN.default dst
 
 /-- `(float) x` (`fstp m32fp`, `toFloat_eq_fst32`). -/
@@ -216,10 +216,10 @@ def ofUInt32 (n : BitVec 32) : T := (fild 64 (n.zeroExtend 64)).1
 /-- `(long double) n` for `uint64_t`: the sequence `Consumer.u64ToF80With`. -/
 def ofUInt64 (n : BitVec 64) : T := (Consumer.u64ToF80With .nearestEven n).1
 /-- `(long double) n` for `__int128`: rounded to nearest even
-(`X87.ofInt128`); every 128-bit integer is far below `LDBL_MAX`. -/
-def ofInt128 (n : BitVec 128) : T := (X87.ofInt128 .nearestEven n).1
+(`X87.ofInt128With`); every 128-bit integer is far below `LDBL_MAX`. -/
+def ofInt128 (n : BitVec 128) : T := (X87.ofInt128With .nearestEven n).1
 /-- `(long double) n` for `unsigned __int128`. -/
-def ofUInt128 (n : BitVec 128) : T := (X87.ofUInt128 .nearestEven n).1
+def ofUInt128 (n : BitVec 128) : T := (X87.ofUInt128With .nearestEven n).1
 
 /-! ## `long double` to integer -/
 
@@ -238,7 +238,7 @@ def toUInt128? (a : T) : Option (BitVec 128) := X87.toUInt128? a
 for a NaN, an infinity, an out-of-range value or an unsupported encoding. -/
 def toIntAnnexFOp (w : Nat) : Option (Bits X87.fmt × Bool) → BitVec w × Flags
   | some (a, _) => IEEEFloat.Spec.toInt x87Policy X87.fmt .towardZero true w a
-  | none => (X86Float.Spec.intIndefinite w, { invalid := true })
+  | none => (X86Float.intIndefinite w, { invalid := true })
 
 /-- Annex F (F.4) `(int32_t) x` (`fisttp m32int`). -/
 def toInt32AnnexF (a : T) : BitVec 32 × Flags := toIntAnnexFOp 32 a.operand

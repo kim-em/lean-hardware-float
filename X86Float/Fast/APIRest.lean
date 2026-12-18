@@ -41,7 +41,7 @@ def fmadd213 (a b c : BitVec 64) : BitVec 64 := (fmaWith .nearestEven b a c).1
 def fmadd231 (a b c : BitVec 64) : BitVec 64 := (fmaWith .nearestEven b c a).1
 def min (a b : BitVec 64) : BitVec 64 := if cmp a b == .lt then a else b
 def max (a b : BitVec 64) : BitVec 64 := if cmp a b == .gt then a else b
-def cmpRflags (a b : BitVec 64) : BitVec 64 := BitVec.ofNat 64 (X86Float.Spec.Cmp.rflags (cmp a b))
+def cmpRflags (a b : BitVec 64) : BitVec 64 := BitVec.ofNat 64 (X86Float.SSE.rflags (cmp a b))
 def ofInt32 (n : BitVec 32) : BitVec 64 := (ofIntWith .nearestEven n.toInt).1
 def ofInt64 (n : BitVec 64) : BitVec 64 := (ofIntWith .nearestEven n.toInt).1
 def ofUInt32 (n : BitVec 32) : BitVec 64 := (ofIntWith .nearestEven n.toNat).1
@@ -92,7 +92,7 @@ theorem toRat?_eq (a : BitVec 64) : toRat? a = X86Float.F64.toRat? a := toRatU_e
 
 theorem toInt?_eq (lo hi : Int) (hlo : -(2 ^ 64 : Int) < lo) (hhi : hi < 2 ^ 64) (a : BitVec 64) :
     toIntU C64 lo hi a.toNat.toUInt64 = Spec.toInt? Format.binary64 lo hi a := by
-  rw [← Ref.toInt?_eq_spec]; exact toIntU_eq good_binary64 lo hi hlo hhi a
+  exact (toIntU_eq good_binary64 lo hi hlo hhi a).trans (Ref.toInt?_eq_spec _ _ _ _)
 
 theorem toInt32?_eq (a : BitVec 64) : toInt32? a = X86Float.F64.toInt32? a :=
   IEEEFloat.Fast.toInt32OptU_eq good_binary64 a
@@ -118,7 +118,7 @@ def fmadd213 (a b c : BitVec 32) : BitVec 32 := (fmaWith .nearestEven b a c).1
 def fmadd231 (a b c : BitVec 32) : BitVec 32 := (fmaWith .nearestEven b c a).1
 def min (a b : BitVec 32) : BitVec 32 := if cmp a b == .lt then a else b
 def max (a b : BitVec 32) : BitVec 32 := if cmp a b == .gt then a else b
-def cmpRflags (a b : BitVec 32) : BitVec 64 := BitVec.ofNat 64 (X86Float.Spec.Cmp.rflags (cmp a b))
+def cmpRflags (a b : BitVec 32) : BitVec 64 := BitVec.ofNat 64 (X86Float.SSE.rflags (cmp a b))
 def ofInt32 (n : BitVec 32) : BitVec 32 := (ofIntWith .nearestEven n.toInt).1
 def ofInt64 (n : BitVec 64) : BitVec 32 := (ofIntWith .nearestEven n.toInt).1
 def ofUInt32 (n : BitVec 32) : BitVec 32 := (ofIntWith .nearestEven n.toNat).1
@@ -169,7 +169,7 @@ theorem toRat?_eq (a : BitVec 32) : toRat? a = X86Float.F32.toRat? a := toRatU_e
 
 theorem toInt?_eq (lo hi : Int) (hlo : -(2 ^ 64 : Int) < lo) (hhi : hi < 2 ^ 64) (a : BitVec 32) :
     toIntU C32 lo hi a.toNat.toUInt64 = Spec.toInt? Format.binary32 lo hi a := by
-  rw [← Ref.toInt?_eq_spec]; exact toIntU_eq good_binary32 lo hi hlo hhi a
+  exact (toIntU_eq good_binary32 lo hi hlo hhi a).trans (Ref.toInt?_eq_spec _ _ _ _)
 
 theorem toInt32?_eq (a : BitVec 32) : toInt32? a = X86Float.F32.toInt32? a :=
   IEEEFloat.Fast.toInt32OptU_eq good_binary32 a

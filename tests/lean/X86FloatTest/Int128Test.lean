@@ -86,13 +86,13 @@ def check : IO (Nat × Nat) := do
     for rm in x86Modes do
       let cases : List (String × String × String) :=
         [("x86 F32.ofUInt128With", showR (X86Float.F32.ofUInt128With rm x),
-            showR (X86Float.Ref.ofInt Format.binary32 rm (x.toNat : Int))),
+            showR (IEEEFloat.Ref.ofInt X86Float.x86Policy Format.binary32 rm (x.toNat : Int))),
          ("x86 F32.ofInt128With", showR (X86Float.F32.ofInt128With rm x),
-            showR (X86Float.Ref.ofInt Format.binary32 rm x.toInt)),
+            showR (IEEEFloat.Ref.ofInt X86Float.x86Policy Format.binary32 rm x.toInt)),
          ("x86 F64.ofUInt128With", showR (X86Float.F64.ofUInt128With rm x),
-            showR (X86Float.Ref.ofInt Format.binary64 rm (x.toNat : Int))),
+            showR (IEEEFloat.Ref.ofInt X86Float.x86Policy Format.binary64 rm (x.toNat : Int))),
          ("x86 F64.ofInt128With", showR (X86Float.F64.ofInt128With rm x),
-            showR (X86Float.Ref.ofInt Format.binary64 rm x.toInt))]
+            showR (IEEEFloat.Ref.ofInt X86Float.x86Policy Format.binary64 rm x.toInt))]
       for (name, got, want) in cases do
         checked := checked + 1
         if got != want then fail s!"{name} {repr rm} {x.toHex}: {got}, expected {want}" bad; bad := bad + 1
@@ -135,13 +135,13 @@ def check : IO (Nat × Nat) := do
     let x := bv n
     let cases : List (String × String × String) :=
       [("spec F32 unsigned", showR (X86Float.F32.ofUInt128With .nearestEven x),
-          showR (X86Float.Spec.ofInt Format.binary32 .nearestEven (x.toNat : Int))),
+          showR (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary32 .nearestEven (x.toNat : Int))),
        ("spec F32 signed", showR (X86Float.F32.ofInt128With .nearestEven x),
-          showR (X86Float.Spec.ofInt Format.binary32 .nearestEven x.toInt)),
+          showR (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary32 .nearestEven x.toInt)),
        ("spec F64 unsigned", showR (X86Float.F64.ofUInt128With .nearestEven x),
-          showR (X86Float.Spec.ofInt Format.binary64 .nearestEven (x.toNat : Int))),
+          showR (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary64 .nearestEven (x.toNat : Int))),
        ("spec F64 signed", showR (X86Float.F64.ofInt128With .nearestEven x),
-          showR (X86Float.Spec.ofInt Format.binary64 .nearestEven x.toInt))]
+          showR (IEEEFloat.Spec.ofInt X86Float.x86Policy Format.binary64 .nearestEven x.toInt))]
     for (name, got, want) in cases do
       checked := checked + 1
       if got != want then fail s!"{name} {x.toHex}: {got}, expected {want}" bad; bad := bad + 1

@@ -257,12 +257,12 @@ theorem resolveCmp_es (cw : BitVec 16) (sw : SW) (cc : Bool) (o : CmpOutcome) :
   unfold resolveCmp; dsimp only
   cases cc <;> rcases o with ⟨_ | ⟨_, _, _⟩, _⟩ <;> rfl
 
-/-- **Decision 49**: a comparison writes its codes in every case, also an
+/-- A comparison writes its codes in every case, also an
 invalid one with `IM` clear. -/
 theorem resolveCmp_dest (cw : BitVec 16) (sw : SW) (cc : Bool) (o : CmpOutcome) :
     (resolveCmp cw sw cc o).dest = o.codes := rfl
 
-/-- **Decision 48**: `fcomi`/`fucomi` (`cc = false`) leave `C1` unchanged. -/
+/-- `fcomi`/`fucomi` (`cc = false`) leave `C1` unchanged. -/
 theorem resolveCmp_c1_fcomi (cw : BitVec 16) (sw : SW) (o : CmpOutcome) :
     (resolveCmp cw sw false o).sw.c1 = sw.c1 := rfl
 
@@ -284,8 +284,10 @@ theorem pending_of_inScope {env : Env} (h : env.inScope = true) (hes : env.sw.es
 theorem ready?_of_inScope {env : Env} (h : env.inScope = true) (hes : env.sw.es = false) :
     env.ready? = some .extended := by
   unfold ready?; rw [pending_of_inScope h hes]
-  unfold Env.inScope X87.inScope at h; simp only [Bool.and_eq_true, beq_iff_eq] at h
-  simp [precisionOf, h.1]
+  unfold Env.inScope X87.inScope at h; simp only [Bool.and_eq_true] at h
+  have hp : pcOf env.cw = some .extended := by
+    revert h; split <;> simp_all
+  simp [hp]
 
 theorem allMasked_of_inScope {env : Env} (h : env.inScope = true) : allMasked (masksOf env.cw) = true := by
   unfold Env.inScope X87.inScope at h; simp only [Bool.and_eq_true] at h; exact h.2
@@ -295,8 +297,8 @@ theorem ready?_of_pending {env : Env} (h : env.pending = true) : env.ready? = no
   unfold ready?; simp [h]
 
 /-- The reserved precision control is unspecified. -/
-theorem ready?_of_reserved {env : Env} (h : pcOf env.cw = .reserved) : env.ready? = none := by
-  unfold ready?; split <;> simp [precisionOf, h]
+theorem ready?_of_reserved {env : Env} (h : pcOf env.cw = none) : env.ready? = none := by
+  unfold ready?; split <;> simp [h]
 
 theorem record_sw_eq_raise {env : Env} (h : allMasked (masksOf env.cw) = true) (st : Status) :
     (env.record st).sw = env.sw.raise env.cw st.flags st.c1 := by

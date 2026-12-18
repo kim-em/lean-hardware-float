@@ -5,6 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Fast.Special
+public import IEEEFloat.Ref.BasicCorrect
 
 open IEEEFloat
 
@@ -15,7 +16,9 @@ open IEEEFloat
 
 `cvttU` truncates `sig · 2^qexp` with shifts on small naturals (the
 reference computes `2^k` for the whole exponent range), checks the range
-`[-2^(w-1), 2^(w-1))` by shifts, and is proved equal to `Ref.cvtt`.
+`[-2^(w-1), 2^(w-1))` by shifts, and is proved equal to the specification
+`Spec.toInt x86Policy f .towardZero true w` (`cvttU_eq_spec`), through an
+integer truncation that tests exactness on the significand (`cvttRef`).
 -/
 
 namespace X86Float
@@ -26,15 +29,15 @@ open IEEEFloat.Fast
 @[inline] def cvttFin (w : Nat) (neg : Bool) (t : Nat) (exact : Bool) : BitVec w × Flags :=
   if (if neg then (t - 1) >>> (w - 1) == 0 else t >>> (w - 1) == 0) then
     (if neg then -BitVec.ofNat w t else BitVec.ofNat w t, { precision := !exact })
-  else (Spec.intIndefinite w, { invalid := true })
+  else (intIndefinite w, { invalid := true })
 
 def cvttU (C : Consts) (w : Nat) (ua : UInt64) : BitVec w × Flags :=
   let be := bexpU C ua
-  if be == C.maxBE then (Spec.intIndefinite w, { invalid := true }) else
+  if be == C.maxBE then (intIndefinite w, { invalid := true }) else
   let s := (sigU C be (fracU C ua)).toNat
   let q := qexpU C be
   if 0 ≤ q then
-    if w ≤ q.toNat then (Spec.intIndefinite w, { invalid := true })
+    if w ≤ q.toNat then (intIndefinite w, { invalid := true })
     else cvttFin w (signU C ua) (s <<< q.toNat) true
   else
     let k := (-q).toNat
@@ -49,7 +52,7 @@ theorem cvttFin_eq (w : Nat) (_hw : 1 ≤ w) (neg : Bool) (t : Nat) (exact : Boo
       if -(2 ^ (w - 1) : Int) ≤ (if neg then -(t : Int) else t) ∧
           (if neg then -(t : Int) else t) ≤ 2 ^ (w - 1) - 1 then
         (BitVec.ofInt w (if neg then -(t : Int) else t), { precision := !exact })
-      else (Spec.intIndefinite w, { invalid := true }) := by
+      else (intIndefinite w, { invalid := true }) := by
   unfold cvttFin
   have hp : 0 < 2 ^ (w - 1) := Nat.two_pow_pos _
   have hpi : (0 : Int) < 2 ^ (w - 1) := by exact_mod_cast hp
@@ -71,9 +74,40 @@ theorem cvttFin_eq (w : Nat) (_hw : 1 ≤ w) (neg : Bool) (t : Nat) (exact : Boo
       · intro h; lia
     simp only [this]
 
-theorem cvttU_eq (hf : Good f) (w : Nat) (hw : 1 ≤ w) (a : Bits f) :
-    cvttU (Consts.of f) w a.toNat.toUInt64 = Ref.cvtt f w a := by
-  unfold cvttU Ref.cvtt Ref.toInt?
+/-- Truncation to a `w`-bit integer in exact integer arithmetic, testing
+exactness on the significand. -/
+def cvttRef (w : Nat) (a : Bits f) : BitVec w × Flags :=
+  let v := decode a
+  match IEEEFloat.Ref.toInt? f (-(2 ^ (w - 1) : Int)) (2 ^ (w - 1) - 1) a with
+  | none => (intIndefinite w, { invalid := true })
+  | some t =>
+    let exact := 0 ≤ v.qexp || v.sig % 2 ^ (-v.qexp).toNat = 0
+    (BitVec.ofInt w t, { precision := !exact })
+
+theorem cvttRef_eq_spec (w : Nat) (a : Bits f) :
+    cvttRef w a = Spec.toInt x86Policy f .towardZero true w a := by
+  simp only [SSE.toInt_eq_toInt?]; unfold cvttRef
+  rw [IEEEFloat.Ref.toInt?_eq_spec]
+  cases h : Spec.toInt? f (-(2 ^ (w - 1) : Int)) (2 ^ (w - 1) - 1) a with
+  | none => rfl
+  | some t =>
+    simp only
+    have ht : t = Spec.truncate f (decode a) := by
+      unfold Spec.toInt? at h
+      split at h
+      · simp only at h; split at h
+        · cases h; rfl
+        · cases h
+      · cases h
+    subst ht
+    congr
+    have := IEEEFloat.Ref.truncate_exact_iff f (decode a)
+    cases hb : (0 ≤ (decode a).qexp || (decode a).sig % 2 ^ (-(decode a).qexp).toNat = 0) <;>
+      rw [hb] at this <;> simp_all
+
+theorem cvttU_eq_ref (hf : Good f) (w : Nat) (hw : 1 ≤ w) (a : Bits f) :
+    cvttU (Consts.of f) w a.toNat.toUInt64 = cvttRef w a := by
+  unfold cvttU cvttRef Ref.toInt?
   dsimp only
   rw [beq_toNat, bexpU_toNat hf, maxBE_toNat hf]
   by_cases hm : a.bexp = f.maxBExp
@@ -134,6 +168,10 @@ theorem cvttU_eq (hf : Good f) (w : Nat) (hw : 1 ≤ w) (a : Bits f) :
       · simp only [h, decide_false, beq_eq_false_iff_ne, ne_eq]; lia
     rw [this]
     cases neg <;> simp only [ite_true, ite_false, Bool.false_eq_true] <;> split <;> simp_all
+
+theorem cvttU_eq_spec (hf : Good f) (w : Nat) (hw : 1 ≤ w) (a : Bits f) :
+    cvttU (Consts.of f) w a.toNat.toUInt64 = Spec.toInt x86Policy f .towardZero true w a := by
+  rw [cvttU_eq_ref hf w hw, cvttRef_eq_spec]
 
 end
 

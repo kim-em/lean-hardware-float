@@ -22,9 +22,11 @@ and `X86Float.C.Single` it provides, one definition per entry point:
 The check walks the whole compiled IR call graph of each probe definition,
 as the compiler produced it under that probe's imports, whatever
 `@[csimp]` substitutions it applied.  A *rational node* is a declaration
-under `Rat`, `IEEEFloat.Spec`, `X86Float.Spec`, `IEEEFloat.Ref` or
-`X86Float.Ref`, or one of the specification functions of the C view
-(`specFns`, with their compiled auxiliaries).  Reaching one fails the
+under `Rat`, `IEEEFloat.Spec` or `IEEEFloat.Ref`, one of the x86
+specification definitions in `X86Float.SSE` (`sseSpecFns`: `min`, `max`, the
+FMA3 forms, `scaleB`), or one of the specification functions of the C view
+(`specFns`), with their compiled auxiliaries.  The integer helpers in
+`X86Float.SSE` (`rflags`, `cmpDenormal`) are walked like other code.  Reaching one fails the
 check: there is no fallback allowlist, so no rational fallback is allowed
 anywhere below an entry point.  An entry compiled without its hooks calls
 its own definition, which runs the specification, and is reported.  Where
@@ -39,12 +41,6 @@ operands in `UInt64` and runs the kernel for every other operand, and a
 format conversion (`Fast.convertU`) sends `±0`, `±∞` and NaNs to
 `Fast.convertZIN`, which has no rounding path.  `fma` takes a zero addend
 with a finite nonzero product to `mulFin`.
-
-One declaration under the rational prefixes is integer code and is walked
-like any other (`integerDecls`): `X86Float.Spec.intIndefinite` (`2^(w-1)`,
-the integer indefinite of `cvttsd2si`, under `toInt32AnnexF` and
-`toInt64AnnexF`).  It must be reached, and the walk checks that it reaches
-no rational code.
 
 The check also requires, in the environment of `import X86Float`, the exact
 first `@[csimp]` target of each hooked entry (`hooked`), so that a change
@@ -78,13 +74,22 @@ def specOf : Name → Bool
   | n@(.str p _) => specFns.contains n || specOf p
   | n@(.num p _) => specFns.contains n || specOf p
 
-/-- Integer code under the rational prefixes, walked like any other
-declaration. -/
-def integerDecls : List Name := [`X86Float.Spec.intIndefinite]
+/-- The x86 specification definitions in `X86Float.SSE`, rational like the
+rest of the specification.  The other `SSE` definitions (`rflags`,
+`cmpDenormal`, `cvttLo`/`cvttHi`) are integer helpers and are walked. -/
+def sseSpecFns : List Name :=
+  [`X86Float.SSE.min, `X86Float.SSE.max, `X86Float.SSE.fmadd132, `X86Float.SSE.fmadd213,
+   `X86Float.SSE.fmadd231, `X86Float.SSE.scaleB]
+
+/-- `n` is one of `sseSpecFns` or a compiled auxiliary of one. -/
+def sseSpec : Name → Bool
+  | .anonymous => false
+  | n@(.str p _) => sseSpecFns.contains n || sseSpec p
+  | n@(.num p _) => sseSpecFns.contains n || sseSpec p
 
 def isRational (n : Name) : Bool :=
-  !integerDecls.contains n && (specOf n || (`Rat).isPrefixOf n || (`IEEEFloat.Spec).isPrefixOf n ||
-    (`X86Float.Spec).isPrefixOf n || (`IEEEFloat.Ref).isPrefixOf n || (`X86Float.Ref).isPrefixOf n)
+  specOf n || sseSpec n || (`Rat).isPrefixOf n || (`IEEEFloat.Spec).isPrefixOf n ||
+    (`IEEEFloat.Ref).isPrefixOf n
 
 /-- The kernel each entry point must reach, by its base name. -/
 def kernelOf : String → Name
@@ -102,7 +107,7 @@ def hookedOf (view api : Name) (conv : String × String) : List (Name × Name) :
   let ns (s : String) : Name := `X86Float.C ++ view ++ s.toName
   let nat (s : String) : Name := `X86Float.Native ++ api ++ s.toName
   let fast (s : String) : Name := `X86Float.Fast ++ api ++ s.toName
-  let cview (s : String) : Name := `X86Float.Fast.CView ++ view ++ s.toName
+  let cview (s : String) : Name := `X86Float.Fast.C ++ view ++ s.toName
   (["add", "sub", "mul", "div", "sqrt", "fma", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64"].map
     fun o => (ns o, nat o)) ++
   ([("eq", "eq"), ("lt", "lt"), ("le", "le"), ("neg", "neg"), ("fabs", "abs"),
@@ -194,6 +199,12 @@ unsafe def main : IO UInt32 := do
     (loadExts := true) (level := .private)
   let csimp := (Compiler.CSimp.ext.getState env).map
   let mut bad := 0
+  -- the classifier itself: the SSE specification is rational, its integer helpers are not
+  for (n, r) in [(`X86Float.SSE.min, true), (`X86Float.SSE.fmadd231._redArg, true),
+      (`X86Float.SSE.scaleB, true), (`IEEEFloat.Spec.add, true), (`X86Float.SSE.rflags, false),
+      (`X86Float.SSE.cmpDenormal, false), (`X86Float.intIndefinite, false)] do
+    if isRational n != r then
+      bad := bad + 1; IO.println s!"classifier: {n} rational = {!r}"
   -- the exact first hook of each hooked entry under `import X86Float`
   for (c, t) in hooked do
     match csimp.find? c with
@@ -210,7 +221,6 @@ unsafe def main : IO UInt32 := do
     unless (IR.findEnvDecl env n).isSome || csimp.contains n do continue
     entries := entries.push n
   -- the probes' compiled callers
-  let mut integerSeen : NameSet := {}
   let mut calls := 0
   for pm in probes do
     let closure := importClosure env pm
@@ -224,15 +234,11 @@ unsafe def main : IO UInt32 := do
       called := called.insert e
       calls := calls + 1
       let w := walk env n
-      integerSeen := integerDecls.foldl (fun a i => if w.seen.contains i then a.insert i else a) integerSeen
       bad := bad + (← report n w (kernelOf (e.componentsRev.head!.toString)))
     for e in entries do
       if closure.contains (moduleOf env e) && !called.contains e then
         bad := bad + 1
         IO.println s!"{pm} does not call the entry point {e} (add a probe definition)"
-  for n in integerDecls do
-    if !integerSeen.contains n then
-      bad := bad + 1; IO.println s!"integer declaration {n} is not reached (stale entry)"
   for kern in kernels do
     if (IR.findEnvDecl env kern).isNone then
       bad := bad + 1; IO.println s!"kernel {kern} has no IR declaration"; continue

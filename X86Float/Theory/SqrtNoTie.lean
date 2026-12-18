@@ -16,7 +16,7 @@ open IEEEFloat
 /-! The architecture-neutral part is in `IEEEFloat.Theory.SqrtNoTie`; this module has the x86-specific rest. -/
 
 namespace X86Float
-namespace Spec
+namespace SSE
 open IEEEFloat.Spec
 open RatPow
 
@@ -25,12 +25,12 @@ and in ties-to-away agree on every encoding, bits and flags.  (The nearest
 branch of `Spec.sqrtChoose` never meets an exact tie by `sqrtNoTie`, and the
 final rounding of the chosen root is never a tie either.) -/
 theorem sqrt_nearestEven_eq_nearestAway (f : Format) (a : Bits f) :
-    sqrt f .nearestEven a = sqrt f .nearestAway a := by
-  simp only [Spec.sqrt_eq_cases]
+    Spec.sqrt x86Policy f .nearestEven a = Spec.sqrt x86Policy f .nearestAway a := by
+  simp only [SSE.sqrt_eq_cases]
   cases hp : NaN.propagate [a] with
   | some r => rfl
   | none =>
-    have ha : (decode a).isNaN = false := Ref.propagate_none hp a (by simp)
+    have ha : (decode a).isNaN = false := NaN.propagate_none hp a (by simp)
     simp only
     generalize decode a = x at *
     rcases x with ⟨s, be, m⟩ | (_ | _) | ⟨s, m⟩

@@ -30,7 +30,7 @@ and calls the reference implementation otherwise, so every operand is
 covered.
 
 `Fast.fadd_eq_ref` … prove each instruction equal to the reference
-implementation, hence to the specification (`Fast.fadd_fn :
+implementation, hence to the specification (`Fast.fadd_eq_spec :
 @Fast.fadd = @Spec.fadd`, …); `Fast.EnvOps.*` are the trapped-exception
 forms.  `AArch64Float/Csimp.lean` makes the public API run this
 implementation.
@@ -626,7 +626,7 @@ larger one (from 128-bit integers) through the core's sticky compression to
 /-- `ofInt` for a format known to satisfy `IEEEFloat.Fast.Good` (binary16,
 binary32, binary64): the fast kernels with no `Good f` test, so compiled
 code has no reference fallback (`ofInt_eq_good`).  The fixed-format API
-(`AArch64Float/FastAPI.lean`) calls this. -/
+(`Fast.F64` and the rest, `AArch64Float/FastAPI.lean`) calls this. -/
 @[inline] def ofIntGood (n : Int) : Bits f × Flags :=
   if IEEEFloat.Fast.ofIntGuard n then
     out f (IEEEFloat.Fast.ofMagW (IEEEFloat.Fast.Consts.of f) (a64P env).tininess (a64P env).exactTinyUnderflow ((a64P env).flushOutput f)
@@ -707,53 +707,53 @@ theorem toFixed_eq_ref (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f
 
 /-! ## As functions: equal to the specification -/
 
-theorem fadd_fn : @fadd = @Spec.fadd := by funext; rw [fadd_eq_ref, Ref.fadd_eq_spec]
-theorem fsub_fn : @fsub = @Spec.fsub := by funext; rw [fsub_eq_ref, Ref.fsub_eq_spec]
-theorem fmul_fn : @fmul = @Spec.fmul := by funext; rw [fmul_eq_ref, Ref.fmul_eq_spec]
-theorem fdiv_fn : @fdiv = @Spec.fdiv := by funext; rw [fdiv_eq_ref, Ref.fdiv_eq_spec]
-theorem fsqrt_fn : @fsqrt = @Spec.fsqrt := by funext; rw [fsqrt_eq_ref, Ref.fsqrt_eq_spec]
-theorem fneg_fn : @fneg = @Spec.fneg := rfl
-theorem fabs_fn : @fabs = @Spec.fabs := rfl
-theorem fnmul_fn : @fnmul = @Spec.fnmul := by funext; rw [fnmul_eq_ref, Ref.fnmul_eq_spec]
-theorem fmadd_fn : @fmadd = @Spec.fmadd := by funext; rw [fmadd_eq_ref, Ref.fmadd_eq_spec]
-theorem fmsub_fn : @fmsub = @Spec.fmsub := by funext; rw [fmsub_eq_ref, Ref.fmsub_eq_spec]
-theorem fnmadd_fn : @fnmadd = @Spec.fnmadd := by funext; rw [fnmadd_eq_ref, Ref.fnmadd_eq_spec]
-theorem fnmsub_fn : @fnmsub = @Spec.fnmsub := by funext; rw [fnmsub_eq_ref, Ref.fnmsub_eq_spec]
-theorem fmin_fn : @fmin = @Spec.fmin := by funext; rw [fmin_eq_ref, Ref.fmin_eq_spec]
-theorem fmax_fn : @fmax = @Spec.fmax := by funext; rw [fmax_eq_ref, Ref.fmax_eq_spec]
-theorem fminnm_fn : @fminnm = @Spec.fminnm := by funext; rw [fminnm_eq_ref, Ref.fminnm_eq_spec]
-theorem fmaxnm_fn : @fmaxnm = @Spec.fmaxnm := by funext; rw [fmaxnm_eq_ref, Ref.fmaxnm_eq_spec]
-theorem fcmp_fn : @fcmp = @Spec.fcmp := by funext; rw [fcmp_eq_ref, Ref.fcmp_eq_spec]
-theorem fcmpe_fn : @fcmpe = @Spec.fcmpe := by funext; rw [fcmpe_eq_ref, Ref.fcmpe_eq_spec]
-theorem eq_fn : @eq = @Spec.eq := by funext; rw [eq_eq_ref, Ref.eq_eq_spec]
-theorem lt_fn : @lt = @Spec.lt := by funext; rw [lt_eq_ref, Ref.lt_eq_spec]
-theorem le_fn : @le = @Spec.le := by funext; rw [le_eq_ref, Ref.le_eq_spec]
-theorem unordered_fn : @unordered = @Spec.unordered := by funext; rw [unordered_eq_ref, Ref.unordered_eq_spec]
-theorem fcvt_fn : @fcvt = @Spec.fcvt := by funext; rw [fcvt_eq_ref, Ref.fcvt_eq_spec]
-theorem bfcvt_fn : @bfcvt = @Spec.bfcvt := by funext; rw [bfcvt_eq_ref, Ref.bfcvt_eq_spec]
-theorem scvtf_fn : @scvtf = @Spec.scvtf := by funext; rw [scvtf_eq_ref, Ref.scvtf_eq_spec]
-theorem ucvtf_fn : @ucvtf = @Spec.ucvtf := by funext; rw [ucvtf_eq_ref, Ref.ucvtf_eq_spec]
-theorem toFixed_fn : @toFixed = @Spec.toFixed := by funext; rw [toFixed_eq_ref, Ref.toFixed_eq_spec]
+theorem fadd_eq_spec : @fadd = @Spec.fadd := by funext; rw [fadd_eq_ref, Ref.fadd_eq_spec]
+theorem fsub_eq_spec : @fsub = @Spec.fsub := by funext; rw [fsub_eq_ref, Ref.fsub_eq_spec]
+theorem fmul_eq_spec : @fmul = @Spec.fmul := by funext; rw [fmul_eq_ref, Ref.fmul_eq_spec]
+theorem fdiv_eq_spec : @fdiv = @Spec.fdiv := by funext; rw [fdiv_eq_ref, Ref.fdiv_eq_spec]
+theorem fsqrt_eq_spec : @fsqrt = @Spec.fsqrt := by funext; rw [fsqrt_eq_ref, Ref.fsqrt_eq_spec]
+theorem fneg_eq_spec : @fneg = @Spec.fneg := rfl
+theorem fabs_eq_spec : @fabs = @Spec.fabs := rfl
+theorem fnmul_eq_spec : @fnmul = @Spec.fnmul := by funext; rw [fnmul_eq_ref, Ref.fnmul_eq_spec]
+theorem fmadd_eq_spec : @fmadd = @Spec.fmadd := by funext; rw [fmadd_eq_ref, Ref.fmadd_eq_spec]
+theorem fmsub_eq_spec : @fmsub = @Spec.fmsub := by funext; rw [fmsub_eq_ref, Ref.fmsub_eq_spec]
+theorem fnmadd_eq_spec : @fnmadd = @Spec.fnmadd := by funext; rw [fnmadd_eq_ref, Ref.fnmadd_eq_spec]
+theorem fnmsub_eq_spec : @fnmsub = @Spec.fnmsub := by funext; rw [fnmsub_eq_ref, Ref.fnmsub_eq_spec]
+theorem fmin_eq_spec : @fmin = @Spec.fmin := by funext; rw [fmin_eq_ref, Ref.fmin_eq_spec]
+theorem fmax_eq_spec : @fmax = @Spec.fmax := by funext; rw [fmax_eq_ref, Ref.fmax_eq_spec]
+theorem fminnm_eq_spec : @fminnm = @Spec.fminnm := by funext; rw [fminnm_eq_ref, Ref.fminnm_eq_spec]
+theorem fmaxnm_eq_spec : @fmaxnm = @Spec.fmaxnm := by funext; rw [fmaxnm_eq_ref, Ref.fmaxnm_eq_spec]
+theorem fcmp_eq_spec : @fcmp = @Spec.fcmp := by funext; rw [fcmp_eq_ref, Ref.fcmp_eq_spec]
+theorem fcmpe_eq_spec : @fcmpe = @Spec.fcmpe := by funext; rw [fcmpe_eq_ref, Ref.fcmpe_eq_spec]
+theorem eq_eq_spec : @eq = @Spec.eq := by funext; rw [eq_eq_ref, Ref.eq_eq_spec]
+theorem lt_eq_spec : @lt = @Spec.lt := by funext; rw [lt_eq_ref, Ref.lt_eq_spec]
+theorem le_eq_spec : @le = @Spec.le := by funext; rw [le_eq_ref, Ref.le_eq_spec]
+theorem unordered_eq_spec : @unordered = @Spec.unordered := by funext; rw [unordered_eq_ref, Ref.unordered_eq_spec]
+theorem fcvt_eq_spec : @fcvt = @Spec.fcvt := by funext; rw [fcvt_eq_ref, Ref.fcvt_eq_spec]
+theorem bfcvt_eq_spec : @bfcvt = @Spec.bfcvt := by funext; rw [bfcvt_eq_ref, Ref.bfcvt_eq_spec]
+theorem scvtf_eq_spec : @scvtf = @Spec.scvtf := by funext; rw [scvtf_eq_ref, Ref.scvtf_eq_spec]
+theorem ucvtf_eq_spec : @ucvtf = @Spec.ucvtf := by funext; rw [ucvtf_eq_ref, Ref.ucvtf_eq_spec]
+theorem toFixed_eq_spec : @toFixed = @Spec.toFixed := by funext; rw [toFixed_eq_ref, Ref.toFixed_eq_spec]
 
 /-! The fixed-format `scvtf`/`ucvtf` of the generated fast API. -/
 theorem scvtfGood_binary16 (env : Env) {w : Nat} (x : BitVec w) :
     scvtfGood Format.binary16 env x = Spec.scvtf Format.binary16 env x := by
-  rw [← scvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary16 _).symm
+  rw [← scvtf_eq_spec]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary16 _).symm
 theorem ucvtfGood_binary16 (env : Env) {w : Nat} (x : BitVec w) :
     ucvtfGood Format.binary16 env x = Spec.ucvtf Format.binary16 env x := by
-  rw [← ucvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary16 _).symm
+  rw [← ucvtf_eq_spec]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary16 _).symm
 theorem scvtfGood_binary32 (env : Env) {w : Nat} (x : BitVec w) :
     scvtfGood Format.binary32 env x = Spec.scvtf Format.binary32 env x := by
-  rw [← scvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary32 _).symm
+  rw [← scvtf_eq_spec]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary32 _).symm
 theorem ucvtfGood_binary32 (env : Env) {w : Nat} (x : BitVec w) :
     ucvtfGood Format.binary32 env x = Spec.ucvtf Format.binary32 env x := by
-  rw [← ucvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary32 _).symm
+  rw [← ucvtf_eq_spec]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary32 _).symm
 theorem scvtfGood_binary64 (env : Env) {w : Nat} (x : BitVec w) :
     scvtfGood Format.binary64 env x = Spec.scvtf Format.binary64 env x := by
-  rw [← scvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary64 _).symm
+  rw [← scvtf_eq_spec]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary64 _).symm
 theorem ucvtfGood_binary64 (env : Env) {w : Nat} (x : BitVec w) :
     ucvtfGood Format.binary64 env x = Spec.ucvtf Format.binary64 env x := by
-  rw [← ucvtf_fn]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary64 _).symm
+  rw [← ucvtf_eq_spec]; exact (ofInt_eq_good _ env IEEEFloat.Fast.good_binary64 _).symm
 
 end Fast
 
@@ -806,50 +806,50 @@ variable (impl : TrapImpl) (f : Format) (env : Env)
 @[inline] def toFixed (rm : RoundingMode) (signed : Bool) (w : Nat) (a : Bits f) : Outcome (BitVec w) :=
   finish impl env false (Fast.toFixed f env rm signed w a)
 
-theorem fadd_fn : @fadd = @AArch64Float.EnvOps.fadd := by
-  funext; simp only [fadd, AArch64Float.EnvOps.fadd, Fast.fadd_fn]
-theorem fsub_fn : @fsub = @AArch64Float.EnvOps.fsub := by
-  funext; simp only [fsub, AArch64Float.EnvOps.fsub, Fast.fsub_fn]
-theorem fmul_fn : @fmul = @AArch64Float.EnvOps.fmul := by
-  funext; simp only [fmul, AArch64Float.EnvOps.fmul, Fast.fmul_fn]
-theorem fdiv_fn : @fdiv = @AArch64Float.EnvOps.fdiv := by
-  funext; simp only [fdiv, AArch64Float.EnvOps.fdiv, Fast.fdiv_fn]
-theorem fnmul_fn : @fnmul = @AArch64Float.EnvOps.fnmul := by
-  funext; simp only [fnmul, AArch64Float.EnvOps.fnmul, Fast.fnmul_fn]
-theorem fmin_fn : @fmin = @AArch64Float.EnvOps.fmin := by
-  funext; simp only [fmin, AArch64Float.EnvOps.fmin, Fast.fmin_fn]
-theorem fmax_fn : @fmax = @AArch64Float.EnvOps.fmax := by
-  funext; simp only [fmax, AArch64Float.EnvOps.fmax, Fast.fmax_fn]
-theorem fminnm_fn : @fminnm = @AArch64Float.EnvOps.fminnm := by
-  funext; simp only [fminnm, AArch64Float.EnvOps.fminnm, Fast.fminnm_fn]
-theorem fmaxnm_fn : @fmaxnm = @AArch64Float.EnvOps.fmaxnm := by
-  funext; simp only [fmaxnm, AArch64Float.EnvOps.fmaxnm, Fast.fmaxnm_fn]
-theorem fsqrt_fn : @fsqrt = @AArch64Float.EnvOps.fsqrt := by
-  funext; simp only [fsqrt, AArch64Float.EnvOps.fsqrt, Fast.fsqrt_fn]
-theorem fmadd_fn : @fmadd = @AArch64Float.EnvOps.fmadd := by
-  funext; simp only [fmadd, AArch64Float.EnvOps.fmadd, Fast.fmadd_fn]
-theorem fmsub_fn : @fmsub = @AArch64Float.EnvOps.fmsub := by
-  funext; simp only [fmsub, AArch64Float.EnvOps.fmsub, Fast.fmsub_fn]
-theorem fnmadd_fn : @fnmadd = @AArch64Float.EnvOps.fnmadd := by
-  funext; simp only [fnmadd, AArch64Float.EnvOps.fnmadd, Fast.fnmadd_fn]
-theorem fnmsub_fn : @fnmsub = @AArch64Float.EnvOps.fnmsub := by
-  funext; simp only [fnmsub, AArch64Float.EnvOps.fnmsub, Fast.fnmsub_fn]
-theorem fcmp_fn : @fcmp = @AArch64Float.EnvOps.fcmp := by
-  funext; simp only [fcmp, AArch64Float.EnvOps.fcmp, Fast.fcmp_fn]
-theorem fcmpe_fn : @fcmpe = @AArch64Float.EnvOps.fcmpe := by
-  funext; simp only [fcmpe, AArch64Float.EnvOps.fcmpe, Fast.fcmpe_fn]
-theorem scvtf_fn : @scvtf = @AArch64Float.EnvOps.scvtf := by
-  funext; simp only [scvtf, AArch64Float.EnvOps.scvtf, Fast.scvtf_fn]
-theorem ucvtf_fn : @ucvtf = @AArch64Float.EnvOps.ucvtf := by
-  funext; simp only [ucvtf, AArch64Float.EnvOps.ucvtf, Fast.ucvtf_fn]
-theorem toFixed_fn : @toFixed = @AArch64Float.EnvOps.toFixed := by
-  funext; simp only [toFixed, AArch64Float.EnvOps.toFixed, Fast.toFixed_fn]
-theorem fcvt_fn : @fcvt = @AArch64Float.EnvOps.fcvt := by
-  funext; simp only [fcvt, AArch64Float.EnvOps.fcvt, Fast.fcvt_fn]
-theorem bfcvt_fn : @bfcvt = @AArch64Float.EnvOps.bfcvt := by
-  funext; simp only [bfcvt, AArch64Float.EnvOps.bfcvt, Fast.bfcvt_fn]
-theorem fneg_fn : @fneg = @AArch64Float.EnvOps.fneg := rfl
-theorem fabs_fn : @fabs = @AArch64Float.EnvOps.fabs := rfl
+theorem fadd_eq_spec : @fadd = @AArch64Float.EnvOps.fadd := by
+  funext; simp only [fadd, AArch64Float.EnvOps.fadd, Fast.fadd_eq_spec]
+theorem fsub_eq_spec : @fsub = @AArch64Float.EnvOps.fsub := by
+  funext; simp only [fsub, AArch64Float.EnvOps.fsub, Fast.fsub_eq_spec]
+theorem fmul_eq_spec : @fmul = @AArch64Float.EnvOps.fmul := by
+  funext; simp only [fmul, AArch64Float.EnvOps.fmul, Fast.fmul_eq_spec]
+theorem fdiv_eq_spec : @fdiv = @AArch64Float.EnvOps.fdiv := by
+  funext; simp only [fdiv, AArch64Float.EnvOps.fdiv, Fast.fdiv_eq_spec]
+theorem fnmul_eq_spec : @fnmul = @AArch64Float.EnvOps.fnmul := by
+  funext; simp only [fnmul, AArch64Float.EnvOps.fnmul, Fast.fnmul_eq_spec]
+theorem fmin_eq_spec : @fmin = @AArch64Float.EnvOps.fmin := by
+  funext; simp only [fmin, AArch64Float.EnvOps.fmin, Fast.fmin_eq_spec]
+theorem fmax_eq_spec : @fmax = @AArch64Float.EnvOps.fmax := by
+  funext; simp only [fmax, AArch64Float.EnvOps.fmax, Fast.fmax_eq_spec]
+theorem fminnm_eq_spec : @fminnm = @AArch64Float.EnvOps.fminnm := by
+  funext; simp only [fminnm, AArch64Float.EnvOps.fminnm, Fast.fminnm_eq_spec]
+theorem fmaxnm_eq_spec : @fmaxnm = @AArch64Float.EnvOps.fmaxnm := by
+  funext; simp only [fmaxnm, AArch64Float.EnvOps.fmaxnm, Fast.fmaxnm_eq_spec]
+theorem fsqrt_eq_spec : @fsqrt = @AArch64Float.EnvOps.fsqrt := by
+  funext; simp only [fsqrt, AArch64Float.EnvOps.fsqrt, Fast.fsqrt_eq_spec]
+theorem fmadd_eq_spec : @fmadd = @AArch64Float.EnvOps.fmadd := by
+  funext; simp only [fmadd, AArch64Float.EnvOps.fmadd, Fast.fmadd_eq_spec]
+theorem fmsub_eq_spec : @fmsub = @AArch64Float.EnvOps.fmsub := by
+  funext; simp only [fmsub, AArch64Float.EnvOps.fmsub, Fast.fmsub_eq_spec]
+theorem fnmadd_eq_spec : @fnmadd = @AArch64Float.EnvOps.fnmadd := by
+  funext; simp only [fnmadd, AArch64Float.EnvOps.fnmadd, Fast.fnmadd_eq_spec]
+theorem fnmsub_eq_spec : @fnmsub = @AArch64Float.EnvOps.fnmsub := by
+  funext; simp only [fnmsub, AArch64Float.EnvOps.fnmsub, Fast.fnmsub_eq_spec]
+theorem fcmp_eq_spec : @fcmp = @AArch64Float.EnvOps.fcmp := by
+  funext; simp only [fcmp, AArch64Float.EnvOps.fcmp, Fast.fcmp_eq_spec]
+theorem fcmpe_eq_spec : @fcmpe = @AArch64Float.EnvOps.fcmpe := by
+  funext; simp only [fcmpe, AArch64Float.EnvOps.fcmpe, Fast.fcmpe_eq_spec]
+theorem scvtf_eq_spec : @scvtf = @AArch64Float.EnvOps.scvtf := by
+  funext; simp only [scvtf, AArch64Float.EnvOps.scvtf, Fast.scvtf_eq_spec]
+theorem ucvtf_eq_spec : @ucvtf = @AArch64Float.EnvOps.ucvtf := by
+  funext; simp only [ucvtf, AArch64Float.EnvOps.ucvtf, Fast.ucvtf_eq_spec]
+theorem toFixed_eq_spec : @toFixed = @AArch64Float.EnvOps.toFixed := by
+  funext; simp only [toFixed, AArch64Float.EnvOps.toFixed, Fast.toFixed_eq_spec]
+theorem fcvt_eq_spec : @fcvt = @AArch64Float.EnvOps.fcvt := by
+  funext; simp only [fcvt, AArch64Float.EnvOps.fcvt, Fast.fcvt_eq_spec]
+theorem bfcvt_eq_spec : @bfcvt = @AArch64Float.EnvOps.bfcvt := by
+  funext; simp only [bfcvt, AArch64Float.EnvOps.bfcvt, Fast.bfcvt_eq_spec]
+theorem fneg_eq_spec : @fneg = @AArch64Float.EnvOps.fneg := rfl
+theorem fabs_eq_spec : @fabs = @AArch64Float.EnvOps.fabs := rfl
 
 end Fast.EnvOps
 

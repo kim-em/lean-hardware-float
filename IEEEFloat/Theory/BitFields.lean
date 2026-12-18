@@ -497,9 +497,6 @@ theorem ext' {a b : Flags} (h1 : a.invalid = b.invalid) (h2 : a.denormal = b.den
 @[simp] theorem or_underflow (a b : Flags) : (a ||| b).underflow = (a.underflow || b.underflow) := rfl
 @[simp] theorem or_precision (a b : Flags) : (a ||| b).precision = (a.precision || b.precision) := rfl
 
-theorem empty_or' (a : Flags) : (({} : Flags) ||| a) = a := by
-  apply ext' <;> simp
-
 theorem or_comm (a b : Flags) : (a ||| b) = (b ||| a) := by
   apply ext' <;> simp [Bool.or_comm]
 

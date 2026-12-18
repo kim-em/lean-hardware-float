@@ -10,7 +10,7 @@ open IEEEFloat
 
 Runs `testfloat_gen` (Berkeley TestFloat 3, BSD; built by
 `scripts/fetch-testfloat.sh`) as an external oracle, parses each generated
-test case and compares it with `X86Float.Spec`.  No TestFloat or SoftFloat
+test case and compares it with the specification at `x86Policy`.  No TestFloat or SoftFloat
 code is used; only the generator's output is read.
 
 Contract (see `tests/ORACLES.md`):
@@ -136,24 +136,24 @@ def funcsFor (f : Format) (n : String) : List Func :=
   let a1 (g : Bits f → Bits f × Flags) : RoundingMode → Array Nat → Ours :=
     fun _ v => outF (g (bits f v[0]!))
   [ { name := s!"{n}_add", args := [F, F], res := F,
-      eval := fun rm v => outF (Spec.add f rm (bits f v[0]!) (bits f v[1]!)) },
+      eval := fun rm v => outF (Spec.add x86Policy f rm (bits f v[0]!) (bits f v[1]!)) },
     { name := s!"{n}_sub", args := [F, F], res := F,
-      eval := fun rm v => outF (Spec.sub f rm (bits f v[0]!) (bits f v[1]!)) },
+      eval := fun rm v => outF (Spec.sub x86Policy f rm (bits f v[0]!) (bits f v[1]!)) },
     { name := s!"{n}_mul", args := [F, F], res := F,
-      eval := fun rm v => outF (Spec.mul f rm (bits f v[0]!) (bits f v[1]!)) },
+      eval := fun rm v => outF (Spec.mul x86Policy f rm (bits f v[0]!) (bits f v[1]!)) },
     { name := s!"{n}_div", args := [F, F], res := F,
-      eval := fun rm v => outF (Spec.div f rm (bits f v[0]!) (bits f v[1]!)) },
+      eval := fun rm v => outF (Spec.div x86Policy f rm (bits f v[0]!) (bits f v[1]!)) },
     { name := s!"{n}_sqrt", args := [F], res := F,
-      eval := fun rm v => a1 (Spec.sqrt f rm) rm v },
+      eval := fun rm v => a1 (Spec.sqrt x86Policy f rm) rm v },
     { name := s!"{n}_mulAdd", args := [F, F, F], res := F,
-      eval := fun rm v => outF (Spec.fma f rm (bits f v[0]!) (bits f v[1]!) (bits f v[2]!))
+      eval := fun rm v => outF (Spec.fma x86Policy f rm (bits f v[0]!) (bits f v[1]!) (bits f v[2]!))
       ieExempt := fun v => zeroInfQNaN f v[0]! v[1]! v[2]! },
     { name := s!"{n}_eq", args := [F, F], res := .bool, rounding := false,
-      eval := fun _ v => outB (Spec.eq f (bits f v[0]!) (bits f v[1]!)) },
+      eval := fun _ v => outB (Spec.eq x86Policy f (bits f v[0]!) (bits f v[1]!)) },
     { name := s!"{n}_le", args := [F, F], res := .bool, rounding := false,
-      eval := fun _ v => outB (Spec.le f (bits f v[0]!) (bits f v[1]!)) },
+      eval := fun _ v => outB (Spec.le x86Policy f (bits f v[0]!) (bits f v[1]!)) },
     { name := s!"{n}_lt", args := [F, F], res := .bool, rounding := false,
-      eval := fun _ v => outB (Spec.lt f (bits f v[0]!) (bits f v[1]!)) },
+      eval := fun _ v => outB (Spec.lt x86Policy f (bits f v[0]!) (bits f v[1]!)) },
     { name := s!"{n}_eq_signaling", args := [F, F], res := .bool, rounding := false,
       eval := fun _ v => outB (eqSignaling f (bits f v[0]!) (bits f v[1]!)) },
     { name := s!"{n}_le_quiet", args := [F, F], res := .bool, rounding := false,
@@ -162,10 +162,10 @@ def funcsFor (f : Format) (n : String) : List Func :=
       eval := fun _ v => outB (ltQuiet f (bits f v[0]!) (bits f v[1]!)) } ] ++
   (formats.filter (·.2 != n)).map (fun (g, m) =>
     { name := s!"{n}_to_{m}", args := [F], res := .float g m,
-      eval := fun rm v => outF (Spec.convert f g rm (bits f v[0]!)) }) ++
+      eval := fun rm v => outF (Spec.convert x86Policy rm f g (bits f v[0]!)) }) ++
   ints.map (fun (s, w, m) =>
     { name := s!"{m}_to_{n}", args := [.int s w], res := F,
-      eval := fun rm v => outF (Spec.ofInt f rm (intOf s w v[0]!)) }) ++
+      eval := fun rm v => outF (Spec.ofInt x86Policy f rm (intOf s w v[0]!)) }) ++
   ints.map (fun (s, w, m) =>
     { name := s!"{n}_to_{m}", args := [F], res := .int s w, toInt := true,
       eval := fun _ v => toIntOurs f s w (bits f v[0]!) })
@@ -279,7 +279,7 @@ structure Config where
   jobs : Nat := 4
   maxReport : Nat := 5
   quiet : Bool := false
-  /-- `x86` (the default: `X86Float.Spec`, tininess after rounding),
+  /-- `x86` (the default: the specification at `x86Policy`, tininess after rounding),
   `a64` (`X86FloatTest.TestFloatA64`: tininess before rounding) or `f128`
   (`X86FloatTest.TestFloatF128`: binary128, tininess before rounding). -/
   arch : String := "x86"

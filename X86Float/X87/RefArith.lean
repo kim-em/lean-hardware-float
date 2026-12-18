@@ -232,22 +232,22 @@ theorem markDEX_eq : markDEX (f := fmt) = X87.markDE := rfl
 
 theorem add_fun (rm : RoundingMode) :
     IEEEFloat.Ref.add x87Policy fmt rm = IEEEFloat.Spec.add x87Policy fmt rm := by
-  funext a b; exact IEEEFloat.Ref.add_eq _ _ _ a b
+  funext a b; exact IEEEFloat.Ref.add_eq_spec _ _ _ a b
 theorem sub_fun (rm : RoundingMode) :
     IEEEFloat.Ref.sub x87Policy fmt rm = IEEEFloat.Spec.sub x87Policy fmt rm := by
-  funext a b; exact IEEEFloat.Ref.sub_eq _ _ _ a b
+  funext a b; exact IEEEFloat.Ref.sub_eq_spec _ _ _ a b
 theorem mul_fun (rm : RoundingMode) :
     IEEEFloat.Ref.mul x87Policy fmt rm = IEEEFloat.Spec.mul x87Policy fmt rm := by
-  funext a b; exact IEEEFloat.Ref.mul_eq _ _ _ a b
+  funext a b; exact IEEEFloat.Ref.mul_eq_spec _ _ _ a b
 theorem div_fun (rm : RoundingMode) :
     IEEEFloat.Ref.div x87Policy fmt rm = IEEEFloat.Spec.div x87Policy fmt rm := by
-  funext a b; exact IEEEFloat.Ref.div_eq _ _ _ x87_nan2_none a b
+  funext a b; exact IEEEFloat.Ref.div_eq_spec _ _ _ x87_nan2_none a b
 theorem sqrt_fun (rm : RoundingMode) :
     IEEEFloat.Ref.sqrt x87Policy fmt rm = IEEEFloat.Spec.sqrt x87Policy fmt rm := by
-  funext a; exact IEEEFloat.Ref.sqrt_eq _ _ _ x87_nan1_none a
+  funext a; exact IEEEFloat.Ref.sqrt_eq_spec _ _ _ x87_nan1_none a
 theorem fma_fun (rm : RoundingMode) :
     IEEEFloat.Ref.fma x87Policy fmt rm = IEEEFloat.Spec.fma x87Policy fmt rm := by
-  funext a b c; exact IEEEFloat.Ref.fma_eq _ _ _ a b c
+  funext a b c; exact IEEEFloat.Ref.fma_eq_spec _ _ _ a b c
 
 theorem arith2X_eq (op : Bits fmt → Bits fmt → Bits fmt × Flags) (exact : Rat → Rat → Rat)
     (x y : Operand) : arith2X op exact x y = X87.arith2 op exact x y := by
@@ -304,14 +304,14 @@ theorem arithReg_eq (op : ArithOp) (rm : RoundingMode) (dst src : F80) :
   arith_eq op rm dst.operand src.operand
 
 theorem widenMem_eq (src : Format) (a : Bits src) : widenMem src a = X87.widenMem src a := by
-  unfold widenMem widenMemX X87.widenMem; rw [IEEEFloat.Ref.convert_eq]
+  unfold widenMem widenMemX X87.widenMem; rw [IEEEFloat.Ref.convert_eq_spec]
 
 theorem mem32_eq (a : BitVec 32) : mem32 a = X87.mem32 a := by
   unfold mem32 X87.mem32; rw [widenMem_eq Format.binary32 a]
 theorem mem64_eq (a : BitVec 64) : mem64 a = X87.mem64 a := by
   unfold mem64 X87.mem64; rw [widenMem_eq Format.binary64 a]
 theorem memInt_eq (w : Nat) (n : BitVec w) : memInt w n = X87.memInt w n := by
-  unfold memInt memIntX X87.memInt; rw [IEEEFloat.Ref.ofInt_eq]
+  unfold memInt memIntX X87.memInt; rw [IEEEFloat.Ref.ofInt_eq_spec]
 
 theorem arithM32_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) :
     arithM32 op rm st0 m = X87.arithM32 op rm st0 m := by

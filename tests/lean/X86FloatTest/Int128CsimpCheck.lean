@@ -14,9 +14,10 @@ graph of `import X86Float` / `import AArch64Float` from the target of its
 `@[csimp]` hook (what every compiled call to it runs; the function's own
 body is the specification), or, for the AArch64 C view, compiled where the
 API hooks are visible, from its own compiled code and requires that it reaches the fast implementation and never
-the specification (`X86Float.Spec`, `AArch64Float.Spec`, `IEEEFloat.Spec`),
-an API function compiled without its hook, nor `Rat`, nor the reference
-implementation (`X86Float.Ref`, `IEEEFloat.Ref`): the conversions have no
+the specification (`IEEEFloat.Spec`, `AArch64Float.Spec`, the x86
+definitions in `X86Float.SSE` listed in `sseSpecFns`), an API function
+compiled without its hook, nor `Rat`, nor the reference implementation
+(`IEEEFloat.Ref`, `AArch64Float.Ref`): the conversions have no
 fallback, large magnitudes take the sticky-compression kernel
 (`IEEEFloat.Fast.ofNatMagW`), and the A64 fixed-format API calls the
 kernels without the `Good f` test (`AArch64Float.Fast.scvtfGood`).  It also
@@ -45,11 +46,23 @@ def narrowRoots (ns : Name) : List Name :=
 def isApi (n : Name) : Bool :=
   [`X86Float.F32, `X86Float.F64, `AArch64Float.F32, `AArch64Float.F64].any (·.isPrefixOf n)
 
+/-- The x86 specification definitions in `X86Float.SSE`, rational like the
+rest of the specification.  The other `SSE` definitions (`rflags`,
+`cmpDenormal`, `cvttLo`/`cvttHi`) are integer helpers and are walked. -/
+def sseSpecFns : List Name :=
+  [`X86Float.SSE.min, `X86Float.SSE.max, `X86Float.SSE.fmadd132, `X86Float.SSE.fmadd213,
+   `X86Float.SSE.fmadd231, `X86Float.SSE.scaleB]
+
+/-- `n` is one of `sseSpecFns` or a compiled auxiliary of one. -/
+def sseSpec : Name → Bool
+  | .anonymous => false
+  | n@(.str p _) => sseSpecFns.contains n || sseSpec p
+  | n@(.num p _) => sseSpecFns.contains n || sseSpec p
+
 def isSlow (n : Name) : Bool :=
-  isApi n || (`X86Float.Spec).isPrefixOf n || (`AArch64Float.Spec).isPrefixOf n ||
+  isApi n || sseSpec n || (`AArch64Float.Spec).isPrefixOf n ||
     (`IEEEFloat.Spec).isPrefixOf n || (`Rat).isPrefixOf n ||
-    (`X86Float.Ref).isPrefixOf n || (`IEEEFloat.Ref).isPrefixOf n ||
-    (`AArch64Float.Ref).isPrefixOf n
+    (`IEEEFloat.Ref).isPrefixOf n || (`AArch64Float.Ref).isPrefixOf n
 
 /-- Walk the compiled call graph from `c`: does it reach `impl`, and which
 slow declarations does it call? -/
@@ -79,7 +92,13 @@ unsafe def main : IO UInt32 := do
     (loadExts := true) (level := .private)
   let csimp := (Compiler.CSimp.ext.getState env).map
   let mut bad := 0
-  let a64Impl := fun n => (`AArch64Float.FastAPI).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n
+  -- the classifier itself: the SSE specification is rational, its integer helpers are not
+  for (n, r) in [(`X86Float.SSE.min, true), (`X86Float.SSE.fmadd231._redArg, true),
+      (`X86Float.SSE.scaleB, true), (`IEEEFloat.Spec.add, true), (`X86Float.SSE.rflags, false),
+      (`X86Float.SSE.cmpDenormal, false), (`X86Float.intIndefinite, false)] do
+    if isSlow n != r then
+      bad := bad + 1; IO.println s!"classifier: {n} rational = {!r}"
+  let a64Impl := fun n => (`AArch64Float.Fast).isPrefixOf n
   let narrowX86 := narrowRoots `X86FloatTest.Int128NarrowX86
   let narrowA64 := narrowRoots `X86FloatTest.Int128NarrowA64
   let total := x86Roots.length + a64Roots.length + narrowX86.length + narrowA64.length

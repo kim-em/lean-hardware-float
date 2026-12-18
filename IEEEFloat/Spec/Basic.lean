@@ -168,6 +168,38 @@ For binary32 and binary64 and `|n| < 2^64` this is the exponent width of
 def Format.intWide (f : Format) (n : Int) : Format :=
   ⟨max f.wide.e (Nat.log2 (Nat.log2 n.natAbs + 1) + 3), f.p⟩
 
+/-- binary32 to binary64: the conversion's unbounded-exponent format is `binary64.wide`. -/
+theorem Format.convWide_binary32_binary64 :
+    Format.convWide .binary32 .binary64 = Format.binary64.wide := by decide
+
+/-- binary64 to binary32: the precision of binary32 with the exponent range of
+`binary64.wide`, which covers every binary64 value. -/
+theorem Format.convWide_binary64_binary32 :
+    Format.convWide .binary64 .binary32 = ⟨Format.binary64.wide.e, Format.binary32.p⟩ := by
+  decide
+
+/-- For an integer of magnitude below `2^64` (every 64-bit integer) the
+unbounded-exponent format of `ofInt` is `f.wide`, when `f.wide` has at least
+9 exponent bits (binary16 and wider). -/
+theorem Format.intWide_of_lt (f : Format) (n : Int) (h : n.natAbs < 2 ^ 64)
+    (hf : 9 ≤ f.wide.e) : f.intWide n = f.wide := by
+  have hL : Nat.log2 n.natAbs < 64 := by
+    rcases Nat.eq_zero_or_pos n.natAbs with h0 | h0
+    · simp [h0]
+    · exact (Nat.log2_lt (by lia)).2 h
+  have h6 : Nat.log2 (Nat.log2 n.natAbs + 1) < 7 := (Nat.log2_lt (by lia)).2 (by lia)
+  simp only [Format.intWide, Format.wide] at hf ⊢
+  congr 1
+  lia
+
+theorem Format.intWide_binary32 (n : Int) (h : n.natAbs < 2 ^ 64) :
+    Format.binary32.intWide n = Format.binary32.wide :=
+  Format.intWide_of_lt _ n h (by decide)
+
+theorem Format.intWide_binary64 (n : Int) (h : n.natAbs < 2 ^ 64) :
+    Format.binary64.intWide n = Format.binary64.wide :=
+  Format.intWide_of_lt _ n h (by decide)
+
 
 /-- Exchange the two directed modes `up` and `down`; the other modes are
 symmetric under negation. -/

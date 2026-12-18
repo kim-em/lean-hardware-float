@@ -241,8 +241,8 @@ theorem u64ToF80With_eq (rm : RoundingMode) (n : BitVec 64) :
           (Spec.sumZeroSign X87.fmt rm (decode B) (decode x87two64))).2 |||
            Spec.denormalFlag X87.fmt [B, x87two64]) := by
       rw [C.LongDouble.add_x87, C.LongDouble.propagate_none_of (by simp [hBn, hWn])]
-      show Spec.add X87.fmt rm B x87two64 = _
-      rw [Spec.add_finite hBf hWf, hq]
+      show Spec.add x86Policy X87.fmt rm B x87two64 = _
+      rw [SSE.add_finite hBf hWf, hq]
     obtain ⟨e1, e2, -⟩ := exact_result hrep rm (Spec.sumZeroSign X87.fmt rm (decode B) (decode x87two64))
     have hBs : B.isSubnormal = false := not_subnormal_of_toRat hf1 (by
       rw [Grid.abs_intCast]
@@ -347,7 +347,7 @@ theorem f80ToU64With_of_toUInt64?' (rm : RoundingMode) {x : F80} {u : UInt64}
   · rw [toInt?_eq_toIntOp, hop] at ht; cases ht
   rw [toInt?_eq_toIntOp, hop] at ht
   change IEEEFloat.Spec.toInt? X87.fmt 0 (2 ^ 64 - 1) b = some t at ht
-  obtain ⟨hxfin, htr, h0, h64⟩ := (Spec.toInt?_eq_some_iff _ _ _ _).mp ht
+  obtain ⟨hxfin, htr, h0, h64⟩ := (SSE.toInt?_eq_some_iff _ _ _ _).mp ht
   have xn := Bits.isNaN_eq_false_of_isFinite hxfin
   have hc := x87two63_toRat
   have cn := not_isNaN_of_toRat hc
@@ -388,10 +388,10 @@ theorem f80ToU64With_of_toUInt64?' (rm : RoundingMode) {x : F80} {u : UInt64}
       · have := Std.lt_of_le_of_lt (hXge hn) hlt
         rw [e63] at this
         exact Rat.intCast_lt_intCast.mp this
-    have hs : toInt? (Spec.cvttLo 64) (Spec.cvttHi 64) x = some t := by
+    have hs : toInt? (SSE.cvttLo 64) (SSE.cvttHi 64) x = some t := by
       rw [toInt?_eq_toIntOp, hop]
-      exact (Spec.toInt?_eq_some_iff _ _ _ _).mpr ⟨hxfin, htr, by unfold Spec.cvttLo; lia,
-        by unfold Spec.cvttHi; lia⟩
+      exact (SSE.toInt?_eq_some_iff _ _ _ _).mpr ⟨hxfin, htr, by unfold SSE.cvttLo; lia,
+        by unfold SSE.cvttHi; lia⟩
     obtain ⟨q, -, hf⟩ := fisttp_of_toInt? hs
     rw [hf]
     refine ⟨_, Prod.ext ?_ rfl, ?_⟩
@@ -434,18 +434,18 @@ theorem f80ToU64With_of_toUInt64?' (rm : RoundingMode) {x : F80} {u : UInt64}
       unfold Bits.isFinite at hxfin
       cases hd : decode b <;> simp_all [Value.isFinite, Value.rat, Value.toRat?]
     have hyrep := representable_sub_two_pow Format.x87_wf hxrep (by decide) hge hXlt64
-    have hS : IEEEFloat.Spec.sub x87Policy X87.fmt rm b x87two63 = Spec.sub X87.fmt rm b x87two63 := by
+    have hS : IEEEFloat.Spec.sub x87Policy X87.fmt rm b x87two63 = Spec.sub x86Policy X87.fmt rm b x87two63 := by
       rw [C.LongDouble.sub_x87, C.LongDouble.propagate_none_of (by simp [xn, cn])]
-    rw [Spec.sub_finite hxfin cfin, crat, hX] at hS
+    rw [SSE.sub_finite hxfin cfin, crat, hX] at hS
     obtain ⟨y1, y2, y3⟩ := finite_of_representable Format.x87_wf rm
       (Spec.sumZeroSign X87.fmt rm (decode b) (decode (Spec.neg X87.fmt x87two63))) hyrep
     generalize hY : IEEEFloat.Spec.finite X87.fmt rm (X - 2 ^ (63 : Int))
       (Spec.sumZeroSign X87.fmt rm (decode b) (decode (Spec.neg X87.fmt x87two63))) = Y at y1 y2 y3 hS
     have hyrat : (decode Y.1).rat = X - 2 ^ (63 : Int) := by unfold Value.rat; rw [y1]; rfl
-    have hs : toInt? (Spec.cvttLo 64) (Spec.cvttHi 64) (ofCanon Y.1) = some (t - 2 ^ 63) := by
+    have hs : toInt? (SSE.cvttLo 64) (SSE.cvttHi 64) (ofCanon Y.1) = some (t - 2 ^ 63) := by
       rw [toInt?_ofCanon]
-      refine (Spec.toInt?_eq_some_iff _ _ _ _).mpr ⟨y3, ?_, by unfold Spec.cvttLo; lia,
-        by unfold Spec.cvttHi; lia⟩
+      refine (SSE.toInt?_eq_some_iff _ _ _ _).mpr ⟨y3, ?_, by unfold SSE.cvttLo; lia,
+        by unfold SSE.cvttHi; lia⟩
       rw [Spec.truncate_eq_iff, hyrat]
       left
       have htX := hXge hX0
@@ -504,7 +504,7 @@ theorem fist_towardZero_c1 (w : Nat) (x : F80) : (fist .towardZero w x).2.c1 = f
   rw [hop]
   show roundedUpInt (decode b).rat (IEEEFloat.Spec.toInt x87Policy X87.fmt .towardZero true w b).1.toInt
     (IEEEFloat.Spec.toInt x87Policy X87.fmt .towardZero true w b).2 = false
-  cases ht : IEEEFloat.Spec.toIntRound? X87.fmt .towardZero (Spec.cvttLo w) (Spec.cvttHi w) b with
+  cases ht : IEEEFloat.Spec.toIntRound? X87.fmt .towardZero (SSE.cvttLo w) (SSE.cvttHi w) b with
   | none => rw [toInt_x87_none ht]; rfl
   | some t =>
     rw [toInt_x87_some ht]
@@ -514,8 +514,8 @@ theorem fist_towardZero_c1 (w : Nat) (x : F80) : (fist .towardZero w x).2.c1 = f
     have hti : (BitVec.ofInt w t).toInt.natAbs ≤ t.natAbs := by
       rcases Nat.eq_zero_or_pos w with rfl | hw
       · simp [BitVec.toInt_zero_length]
-      · rw [BitVec.toInt_ofInt_eq_self hw (by unfold Spec.cvttLo at hlo; lia)
-          (by unfold Spec.cvttHi at hhi; lia)]
+      · rw [BitVec.toInt_ofInt_eq_self hw (by unfold SSE.cvttLo at hlo; lia)
+          (by unfold SSE.cvttHi at hhi; lia)]
         exact Nat.le_refl _
     have hti' : (((BitVec.ofInt w t).toInt.natAbs : Nat) : Rat) ≤ ((t.natAbs : Nat) : Rat) :=
       Rat.natCast_le_natCast.2 hti

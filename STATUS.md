@@ -44,15 +44,15 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 
 ## Release cleanup
 
-- `Spec.add_eq_cases`, …, `Spec.convert_eq_cases`, `Spec.cvtt_eq_toInt?` state the x86 case split by `rfl`; `X86Float.Legacy` is removed. The hardware and oracle tests pin the results; `lake test` block `core-types` checks `decode` against `fieldRead` and `encode` against known answers on values it assembles from their fields.
+- `SSE.add_eq_cases`, …, `SSE.convert_eq_cases`, `SSE.toInt_eq_toInt?` state the x86 case split by `rfl`; `X86Float.Legacy` is removed. The hardware and oracle tests pin the results; `lake test` block `core-types` checks `decode` against `fieldRead` and `encode` against known answers on values it assembles from their fields.
 - The migration table (`docs/migration/`), `scripts/check-migration-table.sh`, `MigrationCheck.lean`, `tests/migration-bad.tsv` and the two equation-name proofs are removed.
 - `X86Float/Spec/Value.lean` and `X86Float/Spec/Round.lean` are removed: the x86 default NaN is `NaN.default` (lemmas `NaN.decode_default`, `NaN.default_spec`, `NaN.default_isNaN`, `NaN.isSNaN_default`, `NaN.default_binary64/32/16`), and `Flags.toNat`/`ofNat` are `IEEEFloat.Flags.toNat`/`ofNat`.
 - `round`/`roundBits` are `roundWith`/`roundBitsWith .afterRounding` (`roundBits_def`, `isTinyWith_afterRounding`).
-- `X86Float.Ref.add`, `sub`, `mul`, `div`, `sqrt`, `fma`, `convert`, `ofInt` are `IEEEFloat.Ref` at `x86Policy`, proved by the generic `Ref.*_eq`; `Ref.add_eq_cases`, … state the x86 case split.
+- The x86 reference is `IEEEFloat.Ref.*` at `x86Policy`, proved by the generic `Ref.*_eq_spec`; `SSE.ref_add_eq_cases`, … state the x86 case split.
 - `Rat'.log2` is `floorLog2` (`floorLog2_spec`, `floorLog2_eq_iff`, `floorLog2_eq_of_bounds`); the `Grid` bounds are `floorLog2_mono`, `floorLog2_pow`, `floorLog2_le_of_lt_pow`, `le_floorLog2_of_pow_le`, `lt_pow_of_floorLog2_lt`, `pow_le_of_le_floorLog2`.
 - Duplicates removed: the `RoundInterval` copies of `RatPow`, `Rat'.log2_spec` and `Grid.p_eq` (`RoundInterval.Fmt.*`), `Core.numBits_toCore`/`toCore_fracBits`/`toCore_e`, `Fast.sign_decode` and the F128 `sign_dec` (use `Ref.decode_sign`), `Fast.flags_or_empty` and the `BFCvt` copy (use `Flags.or_empty`).
 - The flag order `Flags.le` (`le_refl`, `le_trans`, `le_or_left`, `le_or_right`) and `Bits.isQNaN_eq`, `isQNaN_of_isSNaN`, `isSNaN_of_isQNaN`, `isSNaN_encode`, `eq_of_isZero`, `eq_zero_of_isZero`, `toRat?_of_isFinite` are in `IEEEFloat.Flags`/`IEEEFloat.Bits`, and `Grid.or_shift_div`, `decide_mul_pow_neg`, `abs_mul_pow`, `floorLog2_mul_pow` (was `log2_mul_pow`), `cellQ_mul_pow` in `IEEEFloat.Grid`; `Grid.pow_pos`, `pow_nonneg`, `pow_le_pow_iff`, `pow_lt_pow_iff` are `RatPow.two_zpow_pos`, `two_zpow_nonneg`, `two_zpow_le_iff`, `two_zpow_lt_iff`.
-- Also removed: `X86Float.Flags.or_none`, `X86Float.Flags.empty_or`, `AArch64Float.FlagSet.or_empty`, Clinger's `or_empty'` (use `Flags.or_empty`, `Flags.empty_or'`), `Literal.Bridge.sign_decode` (use `Ref.decode_sign`), `Core.log2_of_bounds` (use `floorLog2_eq_of_bounds`).
+- Also removed: `X86Float.Flags.or_none`, `X86Float.Flags.empty_or`, `AArch64Float.FlagSet.or_empty`, Clinger's `or_empty'` (use `Flags.or_empty`, `Flags.empty_or`), `Literal.Bridge.sign_decode` (use `Ref.decode_sign`), `Core.log2_of_bounds` (use `floorLog2_eq_of_bounds`).
 - Dead code removed: `X87.arithIntX`, `RMode.ofBits_toNat`, `X87.cmpZPC` (use `cmpCodes`), `LitConv.ratOf`.
 - **C literal parser:** `parseCFloat` and `parseSigned` accept every C11 suffix (`l`/`L` gives `CType.longDouble`); the typed entry points report another type with `ParseError.wrongType`.
 - **`IEEEFloat.CLiteral`** is the parsed-constant structure (the namespace `IEEEFloat.Literal` holds the printers).
@@ -63,6 +63,14 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - **Imports:** `import X86Float.C` includes `CmpPred` and `C.LongDouble`, as `import AArch64Float.C` does; `IEEEFloat` imports `Fast.NatRound`, `Fast.NatSum` and `Fast.NatBits`.
 - **Clinger fast path:** `IEEEFloat/Literal/Clinger.lean`, in `IEEEFloat.LitConv` (was `X86Float.LitConv`), on the `Fast.mulUP`/`divUP`/`ofIntUP` kernels at `C.refPolicy` (private adapters; the `10^k` tables built in integer arithmetic), with the bounded-scan copies `DLit.toBitsFast`, `parseToBitsFast` and `DLit.toBitsBeforeFast`; the audit's routing check covers the A64 parsers, with a bite fixture (`LiteralRouteFixture.lean`).
 - Literal names removed or renamed: `parseCFloatL`, `parseSignedL`, `parseCFloatDsL`, `parseSignedDsL`, `scanSuffixL`, `charsL` (use the unsuffixed names); `Literal` → `CLiteral`, `DLit.toLiteral` → `DLit.toCLiteral`; the `X87`/`F128` printer theorems `parseSignedL_render`, `parseSignedL_toShortestDecimal`, `parseSignedL_toHexString`, `signedLiteralL_of_ofSignedLiteral?`, `decimalLiteralL?_render`, `sigDigitsL_render`, `decimalMagnitudeL_render`, `decimalLiteralL?_toShortestDecimal`, `sigDigitsL_toShortestDecimal`, `decimalMagnitudeL_toShortestDecimal` lose the `L`; `LitConv.divRound`, `scale`, `log2Q` are `Ref.roundDiv`, `Ref.scale`, `Ref.log2`; the modules `IEEEFloat.Literal.LongDouble`, `X86Float.Literal.LongDouble`, `X86Float.Literal.Clinger` and `X86Float.Literal.Bounded` are removed (import `IEEEFloat.Literal.Bridge`, `IEEEFloat.Literal.Clinger`).
+- **`X86Float.Spec` removed:** x86 operations are stated as `IEEEFloat.Spec.* x86Policy` (`ucomi`/`comi` are `Spec.compare x86Policy f false/true`, `cvtt` is `Spec.toInt x86Policy f .towardZero true`, `convert src dst rm a` is `Spec.convert x86Policy rm src dst a`); the x86-only definitions (`min`, `max`, `fmadd132/213/231`, `cmpDenormal`, `cvttLo`/`cvttHi`, `scaleB`, `rflags`) and the theorems about the x86 instance are in `X86Float.SSE`; `intIndefinite` is `X86Float.intIndefinite`.
+- **`X86Float.Ref` removed:** the x86 reference is `IEEEFloat.Ref.* x86Policy`; `Ref.*_eq_cases` are `SSE.ref_*_eq_cases`, `Ref.propagate_none` is `NaN.propagate_none`, the float-to-integer reference is `Fast.cvttRef`; `SSE.ref_div_eq_spec`, `SSE.ref_sqrt_eq_spec` discharge the NaN side conditions at `x86Policy`.
+- **Theorem names:** the suffix names the layer equated to: `_eq_spec`, `_eq_ref`, `_eq_fast`; `IEEEFloat.Ref.add_eq` … `cmp_eq` are `…_eq_spec`; the `_fn` lemmas are `_eq_spec` (A64 `Fast`, `Fast.EnvOps`, `ahpHookInt`) or removed where a value-level `_eq_spec` exists (A64 `Ref`); x86 `Fast.F64.ucomi_eq_ref` … are `…_eq_spec`; A64 `Ref.EnvOps.scvtf_eq`/`ucvtf_eq` are `…_eq_spec`; `Fast.daz_fn`, `widenR_fn`, `roundedF_fn` are `daz_eq`, `widenR_eq`, `roundedF_eq`.
+- **Fast namespaces:** `AArch64Float.FastAPI.F16/F32/F64` are `AArch64Float.Fast.F16/F32/F64`; `Fast.CView.Double/Single` are `Fast.C.Double/Single` on both architectures; A64 `Fast.LongDouble` is `Fast.C.LongDouble`; `scripts/gen-a64-ref-api.py` is `scripts/gen-a64-fast-api.py`.
+- **Duplicates removed:** `AArch64Float.FlagSet.or_comm`, `or_assoc`, `or_self`, `empty_or` and `X87.Fast.empty_or` (use `IEEEFloat.Flags.*`); `Flags.empty_or'` is `Flags.empty_or`; `X86Float.Format.convWide_*`/`intWide_*` are `IEEEFloat.Format.convWide_*`/`intWide_*`.
+- **Neutral core:** the `Flags` and `RoundingMode` docstrings no longer quote MXCSR bit order or SSE `RC` codes (now on `X86Float.Env` and `RoundingControl`); `C.permitted_iff (x r)`; `Fast.roundCoreWith_x86` is `roundCoreWith_afterRounding`.
+- **x87:** `PrecisionControl` is merged into `Precision`: `pcOf : Option Precision` (`none` for the reserved `PC = 01`), and `precisionOf` is removed; `X87.ofInt128`/`ofUInt128` (and their `Fast`/`Ref` forms) are `ofInt128With`/`ofUInt128With`, with the lemmas `ofInt128With_eq`, `ofInt128With_eq_fast` and the unsigned forms.
+- **Core `Float` theorem names** (both architectures): named by the left-hand side: `float_<op>` for core's operation, `uint32_toFloat` (was `ofUInt32_toFloat`) and the like for core's integer conversions, `model_<op>` for core's model, `<op>_eq_float` for the library's operation (`lt_eq_float_lt` is `lt_eq_float`, `eq_eq_float_beq` is `eq_eq_float`, `min_eq_float_minimum` is `min_eq_float_of_num`); x86 `model_toInt32_cvtt` is `model_toInt32`, `float_toInt32_cvtt` is `float_toInt32_toBitVec`.
 
 ## Definition of done
 
@@ -269,8 +277,10 @@ Non-module files may import it as before.
   The default environment is used: round to nearest even, exceptions
   masked. The API is defined as the specification and runs the fast
   implementation through proved `@[csimp]` lemmas.
-- `X86Float.Spec.*`: the specification over `Rat`, generic in `Format`.
-  `docs/SPEC.md` documents it.
+- `IEEEFloat.Spec.*` at `x86Policy`: the specification over `Rat`, generic
+  in `Format`, with the x86-only definitions (`min`, `max`, the FMA3 forms,
+  `rflags`, `cvttLo`/`cvttHi`) in `X86Float.SSE`; the reference is
+  `IEEEFloat.Ref.*` at `x86Policy`. `docs/SPEC.md` documents them.
 - `X86Float.Env` and `EnvOps.*` (also `F32/F64.…Env`): MXCSR rounding
   control, FTZ, DAZ, masks, sticky flags and unmasked-exception `Outcome`s.
   `F32/F64.…Env` run the fast operations (`X86Float/Fast/Env.lean`); the
@@ -354,7 +364,7 @@ Non-module files may import it as before.
   - Conversions, exceptions masked, each returning its result with a
     `Status` (the six flags and `C1`): `fld32 fld64` (exact), `fst32 rm`
     and `fst64 rm`, `fild w`, `fist rm w`, `fisttp w` (w = 16, 32, 64),
-    `fchs` and `fabs`, and `ofInt rm`, `ofInt128 rm`, `ofUInt128 rm`. The
+    `fchs` and `fabs`, and `ofInt rm`, `ofInt128With rm`, `ofUInt128With rm`. The
     specification forms `toInt16? … toUInt64? toInt128? toUInt128?`,
     `ofInt64` and `ofUInt64` return the value only.
   - `fxam` (the class, and `C1` = the sign), `rcMode`, `defaultCW`
@@ -913,7 +923,7 @@ Non-module files may import it as before.
     result of `add sub mul div sqrt fma` is `P.nan.defaultNaN f` for any
     policy with lawful NaN rules (`IEEEFloat.Spec.add_eq_defaultNaN` …,
     `IEEEFloat/Theory/DefaultNaN.lean`), `NaN.default f` on x86
-    (`X86Float.Spec.add_eq_default` …) and `defaultNaN f` on A64
+    (`X86Float.SSE.add_eq_default` …) and `defaultNaN f` on A64
     (`AArch64Float.fadd_eq_defaultNaN` …). The constants are
     `X86Float.NaN.default_binary64` (`0xFFF8000000000000`),
     `…_binary32` (`0xFFC00000`), `…_binary16`, and
@@ -929,10 +939,10 @@ Non-module files may import it as before.
     (`⌊n · 2^-k⌋ = n / 2^k`) and `RatPow.floor_natCast_div_two_pow`
     (`IEEEFloat/Theory/ToInt.lean`);
   - x86 division by an exact reciprocal is multiplication
-    (`X86Float.Spec.div_eq_mul_of_mul_eq_one`), and `add`/`mul` commute,
+    (`X86Float.SSE.div_eq_mul_of_mul_eq_one`), and `add`/`mul` commute,
     bits and flags, when at most one operand is a NaN (`Spec.add_comm`,
     `Spec.mul_comm`; `X86Float/Theory/Identities.lean`);
-  - widening before truncation changes nothing (`X86Float.Spec.toInt?_convert`,
+  - widening before truncation changes nothing (`X86Float.SSE.toInt?_convert`,
     the former internal step of `Consumer.cvtt_convert`);
   - converting a finite input rounds its value: generically
     `IEEEFloat.Spec.convert_of_isFinite` (no conversion hook, no input
@@ -1117,7 +1127,7 @@ Non-module files may import it as before.
   (`X86Float.Format`, `X86Float.Literal.Parse`, …; import the `IEEEFloat`
   module). Code uses `IEEEFloat.*` names (or `open IEEEFloat`), and x86
   methods on core types by their `X86Float` names
-  (`X86Float.Spec.Cmp.rflags c`; the flags are `fl.toNat`). The duplicate
+  (`X86Float.SSE.rflags c`; the flags are `fl.toNat`). The duplicate
   `IEEEFloat.two_zpow_*` lemmas of `IEEEFloat/Theory/RoundBasic.lean` are
   removed in favour of `RatPow.two_zpow_*`. `scripts/gen-aliases.sh`, the
   name check and its baselines (`tests/x86-names-*.txt`) are gone; the

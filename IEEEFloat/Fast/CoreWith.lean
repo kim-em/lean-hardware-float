@@ -17,9 +17,9 @@ public import IEEEFloat.Policy
 `roundCore`, with the policy's rounding choices as arguments: the tininess
 rule `t`, whether an exact tiny result raises underflow (`et`, the policy's
 `exactTinyUnderflow`), and output flushing `fl` (the policy's
-`flushOutput` for the format).  At the x86 choices (tininess after rounding,
-`false`, `none`) it *is* `roundCore`, by definition (`roundCoreWith_x86`),
-so the x86 fast path is unchanged.  Otherwise it adds the fixed-width
+`flushOutput` for the format).  With tininess after rounding, `et = false`
+and no flushing it *is* `roundCore`, by definition
+(`roundCoreWith_afterRounding`).  Otherwise it adds the fixed-width
 tininess test `tinyCore` to `roundCore`'s result.
 
 `tinyCore_eq` proves `tinyCore` equal to the reference tininess
@@ -57,8 +57,9 @@ documentation). -/
     | some g => if tiny then (if neg then C.signBit else 0, g) else (r.1, { r.2 with underflow := false })
     | none => (r.1, { r.2 with underflow := (et || (r.2.precision && !r.2.overflow)) && tiny })
 
-/-- At the x86 choices, `roundCoreWith` is `roundCore`. -/
-theorem roundCoreWith_x86 (C : Consts) (rm : RoundingMode) (neg : Bool) (c : UInt64) (j : Int) :
+/-- With tininess after rounding, no underflow for exact tiny results and no
+flushing, `roundCoreWith` is `roundCore`. -/
+theorem roundCoreWith_afterRounding (C : Consts) (rm : RoundingMode) (neg : Bool) (c : UInt64) (j : Int) :
     roundCoreWith C .afterRounding false none rm neg c j = roundCore C rm neg c j := rfl
 
 variable {f : Format}

@@ -104,9 +104,9 @@ The layers of `X86Float`:
 
 | Layer | Where | What |
 |---|---|---|
-| Specification | `IEEEFloat/Spec/`, `IEEEFloat/Policy.lean`, `X86Float/Spec/` | `round` over `Rat` in six modes; every operation, generic in a `Policy`, and its x86 instance; NaN rules and flags (`docs/SPEC.md`) |
+| Specification | `IEEEFloat/Spec/`, `IEEEFloat/Policy.lean`, `X86Float/Spec/` | `round` over `Rat` in six modes; every operation, generic in a `Policy`, stated for x86 as `IEEEFloat.Spec.* x86Policy`; the x86-only operations and theorems in `X86Float.SSE`; NaN rules and flags (`docs/SPEC.md`) |
 | API | `X86Float/API.lean`, `APIEnv.lean`, `APIHalf.lean` | `F32`/`F64` (and `F16`/`BF16`) on `BitVec`, defined as the specification |
-| Reference and fast implementations | `X86Float/Ref/`, `X86Float/Fast/` | proved equal to the specification; the API runs the fast code through proved `@[csimp]` lemmas |
+| Reference and fast implementations | `IEEEFloat/Ref/`, `X86Float/Ref/`, `X86Float/Fast/` | the reference is `IEEEFloat.Ref.* x86Policy`; the fast implementation is `X86Float.Fast.F32`/`F64` and `Fast.C.Double`/`Single`; both proved equal to the specification; the API runs the fast code through proved `@[csimp]` lemmas |
 | Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
 | Literals and printing | `IEEEFloat/Literal/`, `X86Float/Literal/` | C11 floating constants (proved parser and exact conversion), hex and shortest decimal printing, and the Clinger fast path; the x86 and AArch64 layers add the `F32`/`F64` entry points |
 | C view | `X86Float/C/Basic.lean` (definitions), `X86Float/C.lean` (with the hooks) | `C.Double`/`C.Single`, Annex F semantics, the payload-agnostic `NaNRel` |

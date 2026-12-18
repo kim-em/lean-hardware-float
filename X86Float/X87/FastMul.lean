@@ -172,7 +172,7 @@ theorem addW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e
       arith2 (Spec.add x87Policy fmt rm) (· + ·) (some (a, false)) (some (b, false)) := by
   unfold arith2
   simp only []
-  rw [← Ref.add_eq]
+  rw [← Ref.add_eq_spec]
   unfold Ref.add
   rw [unpack2_keep _ _ a b (Or.inl rfl) (Or.inl rfl), propagate_none2 ha.isNaN hb.isNaN]
   obtain ⟨be1, fr1, hd1, -⟩ := ha.fin
@@ -192,7 +192,7 @@ theorem subW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e
       arith2 (Spec.sub x87Policy fmt rm) (· - ·) (some (a, false)) (some (b, false)) := by
   unfold arith2
   simp only []
-  rw [← Ref.sub_eq]
+  rw [← Ref.sub_eq_spec]
   unfold Ref.sub
   rw [unpack2_keep _ _ a b (Or.inl rfl) (Or.inl rfl), propagate_none2 ha.isNaN hb.isNaN]
   obtain ⟨be1, fr1, hd1, -⟩ := ha.fin
@@ -215,7 +215,7 @@ theorem mulW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e
       arith2 (Spec.mul x87Policy fmt rm) (· * ·) (some (a, false)) (some (b, false)) := by
   unfold arith2
   simp only []
-  rw [← Ref.mul_eq]
+  rw [← Ref.mul_eq_spec]
   have hrat : (decode a).rat * (decode b).rat =
       Value.signRat (s1 != s2) * ((m1.toNat * m2.toNat : Nat) : Rat) * 2 ^ ((e1 : Int) + e2 - 32892) := by
     rw [rat_mul_rat, ha.sig, hb.sig, ha.qexp, hb.qexp, decode_sign, decode_sign, ha.sign, hb.sign]

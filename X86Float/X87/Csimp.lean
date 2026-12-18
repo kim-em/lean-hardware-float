@@ -22,7 +22,7 @@ counterpart, through the reference (`X86Float.X87.Ref`); the compiler then
 uses the fast version wherever these hooks are visible (`import X86Float`).
 The generic forms `fldFrom`, `fstTo`, `toInt?` and `toIntRound?` stay on
 the specification's definitions;
-`ofInt128` and `ofUInt128` run the fast `ofInt`, which takes the reference
+`ofInt128With` and `ofUInt128With` run the fast `ofInt`, which takes the reference
 for magnitudes of `2^64` and above.
 -/
 
@@ -46,10 +46,10 @@ namespace X87
   funext n; rw [Fast.ofInt64_eq, Ref.ofInt64_eq]
 @[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.ofUInt64 := by
   funext n; rw [Fast.ofUInt64_eq, Ref.ofUInt64_eq]
-@[csimp] theorem ofInt128_eq_fast : @ofInt128 = @Fast.ofInt128 := by
-  funext rm n; rw [Fast.ofInt128_eq, Ref.ofInt128_eq]
-@[csimp] theorem ofUInt128_eq_fast : @ofUInt128 = @Fast.ofUInt128 := by
-  funext rm n; rw [Fast.ofUInt128_eq, Ref.ofUInt128_eq]
+@[csimp] theorem ofInt128With_eq_fast : @ofInt128With = @Fast.ofInt128With := by
+  funext rm n; rw [Fast.ofInt128With_eq, Ref.ofInt128With_eq]
+@[csimp] theorem ofUInt128With_eq_fast : @ofUInt128With = @Fast.ofUInt128With := by
+  funext rm n; rw [Fast.ofUInt128With_eq, Ref.ofUInt128With_eq]
 
 @[csimp] theorem fist_eq_fast : @fist = @Fast.fist := by
   funext rm w x; rw [Fast.fist_eq, Ref.fist_eq]

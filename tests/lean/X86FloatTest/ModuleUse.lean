@@ -43,7 +43,7 @@ namespace X86FloatTest.ModuleUse
 /-! ## Definitions unfold -/
 
 example (a b : BitVec 64) : F64.add a b = (F64.addWith .nearestEven a b).1 := rfl
-example (a b : BitVec 64) : F64.addWith .nearestEven a b = Spec.add Format.binary64 .nearestEven a b := by
+example (a b : BitVec 64) : F64.addWith .nearestEven a b = Spec.add x86Policy Format.binary64 .nearestEven a b := by
   unfold F64.addWith; rfl
 example (a b : BitVec 32) : C.Single.add a b = F32.add a b := rfl
 example : Env.default.mode = .nearestEven := rfl
@@ -104,7 +104,7 @@ example {d : BitVec 64} {n : Int32} (h : C.Double.toInt32? d = some n) :
 example {d : BitVec 32} {n : Int64} (h : F32.toInt64? d = some n) :
     F32.cvtt64 d = n.toBitVec := F32.cvtt64_of_toInt64? h
 
-/-! ## The x86 C lemmas keep their pre-split argument lists -/
+/-! ## The argument lists of the x86 C lemmas -/
 
 example (op : IEEEFloat.C.BinOp) (a b r : Bits Format.binary64) :=
   X86Float.C.BinOp.permitted_iff op a b r

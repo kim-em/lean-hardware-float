@@ -39,7 +39,7 @@ def divU (f : Format) (C : Consts) (rm : RoundingMode) (ua ub : UInt64) : UInt64
   if finNZ C (bexpU C ua) (fracU C ua) && finNZ C (bexpU C ub) (fracU C ub) then
     divFin C rm ua ub
   else
-    let r := Ref.div f rm (BitVec.ofNat _ ua.toNat) (BitVec.ofNat _ ub.toNat)
+    let r := Ref.div x86Policy f rm (BitVec.ofNat _ ua.toNat) (BitVec.ofNat _ ub.toNat)
     (r.1.toNat.toUInt64, r.2)
 
 theorem sig_pos {f : Format} {s : Bool} {be m : Nat} (h : be ≠ 0 ∨ m ≠ 0) :
@@ -63,7 +63,7 @@ theorem divFin_spec {f : Format} (hf : Good f) (rm : RoundingMode) (a b : Bits f
 
 theorem divU_eq (f : Format) (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     (BitVec.ofNat f.width (divU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).1.toNat,
-      (divU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.div f rm a b := by
+      (divU f (Consts.of f) rm a.toNat.toUInt64 b.toNat.toUInt64).2) = Ref.div x86Policy f rm a b := by
   unfold divU
   by_cases h : (finNZ (Consts.of f) (bexpU (Consts.of f) a.toNat.toUInt64)
       (fracU (Consts.of f) a.toNat.toUInt64) && finNZ (Consts.of f) (bexpU (Consts.of f) b.toNat.toUInt64)
@@ -74,7 +74,7 @@ theorem divU_eq (f : Format) (hf : Good f) (rm : RoundingMode) (a b : Bits f) :
     obtain ⟨hdb, -, hnzb⟩ := finNZ_spec hf b h.2
     have hxs := sig_pos (f := f) (s := a.sign) hnza
     rw [divFin_spec hf rm a b hnza hnzb]
-    rw [Ref.div_eq_cases]
+    rw [SSE.ref_div_eq_cases]
     rw [propagate2_none (isNaN_of_finite hda) (isNaN_of_finite hdb)]
     simp only [hda, hdb, isZero_finite_false hnzb, Nat.ne_of_gt hxs, ite_false, Bool.false_eq_true,
       Spec.denormalFlag, List.any, isSubnormal_of_finite hda, isSubnormal_of_finite hdb, Bool.or_false]

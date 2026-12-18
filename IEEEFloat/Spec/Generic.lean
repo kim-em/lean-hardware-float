@@ -30,9 +30,10 @@ Each operation is specified once, for every policy `P`:
    the policy's tininess rule and output flushing, and the IEEE 754 §6.3
    sign of an exact zero.
 
-The x86-64 instance is `X86Float.x86Policy`: `X86Float.Spec.add` is
-`Spec.add X86Float.x86Policy`, and so on.  Operand order: `add P f rm a b` is `a + b`, `fma` computes
-`x * y + z`; architecture layers map their instruction operands onto these.
+Architecture layers instantiate `P` (`X86Float.x86Policy`,
+`AArch64Float.aarch64Policy env`, …).  Operand order: `add P f rm a b` is `a + b`,
+`fma` computes `x * y + z`; architecture layers map their instruction
+operands onto these.
 -/
 
 namespace IEEEFloat

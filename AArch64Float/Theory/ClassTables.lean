@@ -507,7 +507,7 @@ macro "a64_row" : tactic => `(tactic| (simp [isSNaN_unpacked, isNaN_unpacked, is
   unpackFlags_of_isNaN, unpackFlags_of_isInf, Bits.isNaN_of_isSNaN, isNaN_of_isQNaN,
   isSNaN_of_isQNaN, Bits.isSNaN_of_not_isNaN, Bits.isNaN_eq_false_of_isInf,
   Bits.isNaN_eq_false_of_isFinite, Bits.isInf_eq_false_of_isFinite, Flags.or_empty,
-  Flags.empty_or', *]))
+  Flags.empty_or, *]))
 
 section
 variable [hf : f.IsWF] (env : Env) {a b : Bits f}
@@ -1024,14 +1024,14 @@ theorem minMax_inf_absorb_left (ha : a.isInf = true) (hs : a.sign = !max) (hb : 
   rw [minMax_of_not_isNaN env max (Bits.isNaN_eq_false_of_isInf ha) hb, unpacked_of_isInf env ha,
     minMaxCore_inf_absorb_left env max ha hs (by rw [isNaN_unpacked]; exact hb),
     unpackFlags_of_isInf env ha]
-  simp [Flags.empty_or']
+  simp [Flags.empty_or]
 
 theorem minMax_inf_absorb_right (ha : a.isNaN = false) (hb : b.isInf = true) (hs : b.sign = !max) :
     Spec.minMax f env max a b = (b, unpackFlags env a) := by
   rw [minMax_of_not_isNaN env max ha (Bits.isNaN_eq_false_of_isInf hb), unpacked_of_isInf env hb,
     minMaxCore_inf_absorb_right env max (by rw [isNaN_unpacked]; exact ha) hb hs,
     unpackFlags_of_isInf env hb]
-  simp [Flags.empty_or', Flags.or_empty]
+  simp [Flags.empty_or, Flags.or_empty]
 
 /-- `fmin(+∞, b)` is `fmin(b, b)` and `fmax(−∞, b)` is `fmax(b, b)`. -/
 theorem minMax_inf_neutral_left (ha : a.isInf = true) (hs : a.sign = max) (hb : b.isNaN = false) :

@@ -184,7 +184,7 @@ def fxN : X87.FxamClass → UInt64
   | .unsupported => 0 | .nan => 1 | .normal => 2 | .infinity => 3 | .zero => 4 | .empty => 5
   | .denormal => 6
 
-/-- The x87 conversions (milestone 20a), compiled through their `@[csimp]` hooks. -/
+/-- The x87 conversions, compiled through their `@[csimp]` hooks. -/
 def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit := do
   let wide := randX87 4096 87 0x3F00 0x200
   let ints := randX87 4096 88 0x3FF0 0x4F
@@ -221,7 +221,7 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 fxam" n wide fun x => let r := X87.fxam x; fxN r.1 ^^^ (if r.2 then 8 else 0)
   benchX "x87 fchs" n wide fun x => let r := X87.fchs x; u80 r.1 ^^^ stN r.2
   benchX "x87 fabs" n wide fun x => let r := X87.fabs x; u80 r.1 ^^^ stN r.2
-  -- the arithmetic (milestone 20c) on normal registers
+  -- the arithmetic on normal registers
   let w2 := randX87 4096 90 0x3F00 0x200
   let w3 := randX87 4096 91 0x3F00 0x200
   let pairs := (wide.zip w2)
@@ -246,7 +246,7 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   benchX "x87 env fdiv" n pairs fun (x, y) => eN (X87.arithRegEnv env .div x y)
   benchX "x87 env fsqrt" n pos fun x => eN (X87.fsqrtEnv env x)
   benchX "x87 env fma" n triples fun ((x, y), z) => eN (X87.fmaEnv env x y z)
-  -- precision control (milestone 20d): single (24 bits) and double (53 bits)
+  -- precision control: single (24 bits) and double (53 bits)
   benchX "x87 fadd pc53" n pairs fun (x, y) => let r := X87.arithRegPC .add .double rm x y; u80 r.1 ^^^ stN r.2
   benchX "x87 fmul pc24" n pairs fun (x, y) => let r := X87.arithRegPC .mul .single rm x y; u80 r.1 ^^^ stN r.2
   benchX "x87 fdiv pc53" n pairs fun (x, y) => let r := X87.arithRegPC .div .double rm x y; u80 r.1 ^^^ stN r.2
@@ -355,8 +355,7 @@ def benchF128 (n : Nat) : IO Unit := do
 
 /-- The x87 operations with a hard throughput target (PLAN.md): the fast
 path on normal registers, directly, through the environment wrappers,
-through the C view, and under precision control and the full control word
-(milestone 20d). -/
+through the C view, and under precision control and the full control word. -/
 def x87Floor : List String :=
   ["x87 fadd rn", "x87 fmul rn", "x87 fdiv rn", "x87 fsqrt rn", "x87 fma rn",
    "x87 env fadd", "x87 env fmul", "x87 env fdiv", "x87 env fsqrt", "x87 env fma",
@@ -504,7 +503,7 @@ def main (args0 : List String) : IO UInt32 := do
     benchR s!"{nm} f32->f64" n i32 fun a _ _ => (I.convert B32 B64 rm (b32 a)).1.toNat.toUInt64
     benchR s!"{nm} f64 ofInt64" n i64 fun a _ _ => (I.ofInt B64 rm (int64Of a)).1.toNat.toUInt64
     benchR s!"{nm} f64 cvtt64" n i64 fun a _ _ => (I.cvtt B64 64 (b64 a)).1.toNat.toUInt64
-    benchR s!"{nm} f64 ucomi" n i64 fun a b _ => (X86Float.Spec.Cmp.rflags (I.ucomi B64 (b64 a) (b64 b)).1).toUInt64
+    benchR s!"{nm} f64 ucomi" n i64 fun a b _ => (X86Float.SSE.rflags (I.ucomi B64 (b64 a) (b64 b)).1).toUInt64
     benchR s!"{nm} f64 min" n i64 fun a b _ => (I.min B64 (b64 a) (b64 b)).1.toNat.toUInt64
   if only.isEmpty || only.contains "api" then
     -- the public `F32`/`F64` API (`Spec`-defined, compiled via the `@[csimp]` hooks)
@@ -521,7 +520,7 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "api f32 fma" n i32 fun a b c => (F32.fmaWith rm a.toUInt32.toBitVec b.toUInt32.toBitVec c.toUInt32.toBitVec).1.toNat.toUInt64
     benchR "api f64->f32" n i64 fun a _ _ => (F64.toF32With rm a.toBitVec).1.toNat.toUInt64
     benchR "api f32->f64" n i32 fun a _ _ => (F32.toF64With a.toUInt32.toBitVec).1.toNat.toUInt64
-    benchR "api f64 ucomi" n i64 fun a b _ => (X86Float.Spec.Cmp.rflags (F64.ucomi a.toBitVec b.toBitVec).1).toUInt64
+    benchR "api f64 ucomi" n i64 fun a b _ => (X86Float.SSE.rflags (F64.ucomi a.toBitVec b.toBitVec).1).toUInt64
     benchR "api f64 min" n i64 fun a b _ => (F64.minWith a.toBitVec b.toBitVec).1.toNat.toUInt64
     benchR "api f64 cvtt64" n i64 fun a _ _ => (F64.cvtt64With a.toBitVec).1.toNat.toUInt64
     benchR "api f64 ofInt64" n i64 fun a _ _ => (F64.ofInt64With rm a.toBitVec).1.toNat.toUInt64
@@ -630,7 +629,7 @@ def main (args0 : List String) : IO UInt32 := do
     let rs ← F128DivSqrt.bench (n / 4)
     results.modify (· ++ rs)
   if only.isEmpty || only.contains "native" then
-    -- the native path (milestone 18): the default-environment API, compiled to
+    -- the native path: the default-environment API, compiled to
     -- core's Float/Float32 operations, against the integer implementation (the
     -- `…With` forms in round to nearest even), on the same inputs
     let v64 (x : UInt64) : BitVec 64 := x.toBitVec
@@ -684,16 +683,15 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "integer x86 f32 ofUInt32" n i32 fun a _ _ => u (Fast.F32.ofUInt32 (v32 a))
     -- the A64 conversions to integers (which saturate like core's) and the
     -- signed conversions from integers; for the conversions the integer line is
-    -- the fast implementation of the default-environment function (the path before
-    -- milestone 18)
+    -- the fast implementation of the default-environment function
     benchR "native a64 f64 cvtzs32" n i64 fun a _ _ => u (AArch64Float.F64.cvtzs32 (v64 a))
-    benchR "integer a64 f64 cvtzs32" n i64 fun a _ _ => u (AArch64Float.FastAPI.F64.cvtzs32 (v64 a))
+    benchR "integer a64 f64 cvtzs32" n i64 fun a _ _ => u (AArch64Float.Fast.F64.cvtzs32 (v64 a))
     benchR "native a64 f64 cvtzu64" n i64 fun a _ _ => u (AArch64Float.F64.cvtzu64 (v64 a))
-    benchR "integer a64 f64 cvtzu64" n i64 fun a _ _ => u (AArch64Float.FastAPI.F64.cvtzu64 (v64 a))
+    benchR "integer a64 f64 cvtzu64" n i64 fun a _ _ => u (AArch64Float.Fast.F64.cvtzu64 (v64 a))
     benchR "native a64 f32 cvtzs32" n i32 fun a _ _ => u (AArch64Float.F32.cvtzs32 (v32 a))
-    benchR "integer a64 f32 cvtzs32" n i32 fun a _ _ => u (AArch64Float.FastAPI.F32.cvtzs32 (v32 a))
+    benchR "integer a64 f32 cvtzs32" n i32 fun a _ _ => u (AArch64Float.Fast.F32.cvtzs32 (v32 a))
     benchR "native a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.F32.cvtzu32 (v32 a))
-    benchR "integer a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.FastAPI.F32.cvtzu32 (v32 a))
+    benchR "integer a64 f32 cvtzu32" n i32 fun a _ _ => u (AArch64Float.Fast.F32.cvtzu32 (v32 a))
     benchR "native x86 f64 ofInt64" n i64 fun a _ _ => u (F64.ofInt64 (v64 a))
     benchR "integer x86 f64 ofInt64" n i64 fun a _ _ => u (Fast.F64.ofInt64 (v64 a))
     benchR "native x86 f32 ofInt32" n i32 fun a _ _ => u (F32.ofInt32 (v32 a))
@@ -716,7 +714,7 @@ def main (args0 : List String) : IO UInt32 := do
     benchR "direct U f64 fma 0*b+c" n i64 fun _ b c => (Fast.fmaU B64 Fast.C64 rm 0 b c).1
     benchR "direct U f64 fma a*b+0" n i64 fun a b _ => (Fast.fmaU B64 Fast.C64 rm a b 0).1
     benchR "direct U f64 sqrt 0" n i64 fun _ _ _ => (Fast.sqrtS B64 Fast.C64 rm 0).1
-    benchR "direct U f64 cmp" n i64 fun a b _ => (X86Float.Spec.Cmp.rflags (Fast.cmpU Fast.C64 a b)).toUInt64
+    benchR "direct U f64 cmp" n i64 fun a b _ => (X86Float.SSE.rflags (Fast.cmpU Fast.C64 a b)).toUInt64
     benchR "direct BV f64 min" n i64 fun a b _ =>
       (Fast.F64.minWith a.toBitVec b.toBitVec).1.toNat.toUInt64
     benchR "direct U f64 mul" n i64 fun a b _ => (Fast.mulS B64 Fast.C64 rm a b).1

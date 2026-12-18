@@ -86,10 +86,10 @@ instance (r x : Bits f) : Decidable (QuietRel r x) :=
   inferInstanceAs (Decidable (_ ∧ _))
 
 /-- Explicit form of `QuietRel`. -/
-theorem permitted_iff (x86 r : Bits f) :
-    QuietRel r x86 ↔ if x86.isNaN then r.isQNaN = true else r = x86 := by
+theorem permitted_iff (x r : Bits f) :
+    QuietRel r x ↔ if x.isNaN then r.isQNaN = true else r = x := by
   unfold QuietRel
-  cases x86.isNaN <;> simp
+  cases x.isNaN <;> simp
 
 private theorem isQNaN_of_not_isSNaN {a : Bits f} (hn : a.isNaN = true) (hs : a.isSNaN = false) :
     a.isQNaN = true := by

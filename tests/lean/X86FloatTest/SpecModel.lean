@@ -6,7 +6,7 @@ open IEEEFloat
 /-!
 # Specification model
 
-Predicts every driver command from `X86Float.Spec`, in the masked
+Predicts every driver command from the specification at `x86Policy`, in the masked
 environments without FTZ/DAZ (the four rounding-control settings).
 Contract: result bits including NaN payloads, all six flags, rflags for
 comparisons, the integer indefinite value.
@@ -35,7 +35,7 @@ def outBV {w : Nat} (r : BitVec w × Flags) : Expect :=
   { result := some r.1.toNat.toUInt64, flags := some (IEEEFloat.Flags.toNat r.2).toUInt8 }
 
 def outCmp (r : Spec.Cmp × Flags) : Expect :=
-  { result := some (X86Float.Spec.Cmp.rflags r.1).toUInt64, flags := some (IEEEFloat.Flags.toNat r.2).toUInt8 }
+  { result := some (X86Float.SSE.rflags r.1).toUInt64, flags := some (IEEEFloat.Flags.toNat r.2).toUInt8 }
 
 def int32Of (x : UInt64) : Int := (BitVec.ofNat 32 x.toNat).toInt
 def int64Of (x : UInt64) : Int := (BitVec.ofNat 64 x.toNat).toInt
@@ -60,13 +60,28 @@ structure Impl where
   ofInt : (f : Format) → RoundingMode → Int → Bits f × Flags
   cvtt : (f : Format) → (w : Nat) → Bits f → BitVec w × Flags
 
-def specImpl : Impl := ⟨Spec.add, Spec.sub, Spec.mul, Spec.div, Spec.sqrt, Spec.fma,
-  Spec.fmadd132, Spec.fmadd213, Spec.fmadd231, Spec.min,
-  Spec.max, Spec.ucomi, Spec.comi, Spec.convert, Spec.ofInt, Spec.cvtt⟩
+def specImpl : Impl := ⟨Spec.add x86Policy, Spec.sub x86Policy, Spec.mul x86Policy,
+  Spec.div x86Policy, Spec.sqrt x86Policy, Spec.fma x86Policy,
+  SSE.fmadd132, SSE.fmadd213, SSE.fmadd231, SSE.min, SSE.max,
+  fun f => Spec.compare x86Policy f false, fun f => Spec.compare x86Policy f true,
+  fun src dst rm => Spec.convert x86Policy rm src dst, Spec.ofInt x86Policy,
+  fun f => Spec.toInt x86Policy f .towardZero true⟩
 
-def refImpl : Impl := ⟨Ref.add, Ref.sub, Ref.mul, Ref.div, Ref.sqrt, Ref.fma,
-  Ref.fmadd132, Ref.fmadd213, Ref.fmadd231, Ref.min,
-  Ref.max, Ref.ucomi, Ref.comi, Ref.convert, Ref.ofInt, Ref.cvtt⟩
+/-- The reference implementation (`IEEEFloat.Ref` at `x86Policy`), with the
+comparisons, `min` and `max` on `Ref.cmp`. -/
+def refImpl : Impl := ⟨Ref.add x86Policy, Ref.sub x86Policy, Ref.mul x86Policy,
+  Ref.div x86Policy, Ref.sqrt x86Policy, Ref.fma x86Policy,
+  fun f rm a b c => Ref.fma x86Policy f rm a c b,
+  fun f rm a b c => Ref.fma x86Policy f rm b a c,
+  fun f rm a b c => Ref.fma x86Policy f rm b c a,
+  fun f a b => (if Ref.cmp f a b == .lt then a else b,
+    { invalid := a.isNaN || b.isNaN, denormal := SSE.cmpDenormal f a b }),
+  fun f a b => (if Ref.cmp f a b == .gt then a else b,
+    { invalid := a.isNaN || b.isNaN, denormal := SSE.cmpDenormal f a b }),
+  fun f a b => (Ref.cmp f a b, { invalid := a.isSNaN || b.isSNaN, denormal := SSE.cmpDenormal f a b }),
+  fun f a b => (Ref.cmp f a b, { invalid := a.isNaN || b.isNaN, denormal := SSE.cmpDenormal f a b }),
+  fun src dst rm => Ref.convert x86Policy rm src dst, Ref.ofInt x86Policy,
+  fun f => Ref.toInt x86Policy f .towardZero true⟩
 
 /-- The FMA3 forms through the public API (`F32.fmadd132With`, ...,
 `F64.fmadd231With`) for binary32 and binary64, the specification's forms
@@ -90,9 +105,9 @@ def apiFmadd (form : Nat) (f : Format) (rm : RoundingMode) (a b c : Bits f) : Bi
     | _ => out (F64.fmadd231With rm a b c) (F64.fmadd231 a b c)
   else
     match form with
-    | 132 => Spec.fmadd132 f rm a b c
-    | 213 => Spec.fmadd213 f rm a b c
-    | _ => Spec.fmadd231 f rm a b c
+    | 132 => SSE.fmadd132 f rm a b c
+    | 213 => SSE.fmadd213 f rm a b c
+    | _ => SSE.fmadd231 f rm a b c
 
 /-- The specification with the FMA3 forms through the public API. -/
 def apiImpl : Impl :=
@@ -134,23 +149,23 @@ def fastFmadd (form : Nat) (f : Format) (rm : RoundingMode) (a b c : Bits f) : B
     | _ => out (Fast.F64.fmadd231With rm a b c)
   else
     match form with
-    | 132 => Ref.fmadd132 f rm a b c
-    | 213 => Ref.fmadd213 f rm a b c
-    | _ => Ref.fmadd231 f rm a b c
+    | 132 => SSE.fmadd132 f rm a b c
+    | 213 => SSE.fmadd213 f rm a b c
+    | _ => SSE.fmadd231 f rm a b c
 
 def fastImpl : Impl where
   add f rm a b := match fastConsts? f with
-    | some C => toB (Fast.addS f C rm (toU a) (toU b)) | none => Ref.add f rm a b
+    | some C => toB (Fast.addS f C rm (toU a) (toU b)) | none => Ref.add x86Policy f rm a b
   sub f rm a b := match fastConsts? f with
-    | some C => toB (Fast.subS f C rm (toU a) (toU b)) | none => Ref.sub f rm a b
+    | some C => toB (Fast.subS f C rm (toU a) (toU b)) | none => Ref.sub x86Policy f rm a b
   mul f rm a b := match fastConsts? f with
-    | some C => toB (Fast.mulS f C rm (toU a) (toU b)) | none => Ref.mul f rm a b
+    | some C => toB (Fast.mulS f C rm (toU a) (toU b)) | none => Ref.mul x86Policy f rm a b
   div f rm a b := match fastConsts? f with
-    | some C => toB (Fast.divS f C rm (toU a) (toU b)) | none => Ref.div f rm a b
+    | some C => toB (Fast.divS f C rm (toU a) (toU b)) | none => Ref.div x86Policy f rm a b
   sqrt f rm a := match fastConsts? f with
-    | some C => toB (Fast.sqrtS f C rm (toU a)) | none => Ref.sqrt f rm a
+    | some C => toB (Fast.sqrtS f C rm (toU a)) | none => Ref.sqrt x86Policy f rm a
   fma f rm x y z := match fastConsts? f with
-    | some C => toB (Fast.fmaU f C rm (toU x) (toU y) (toU z)) | none => Ref.fma f rm x y z
+    | some C => toB (Fast.fmaU f C rm (toU x) (toU y) (toU z)) | none => Ref.fma x86Policy f rm x y z
   fmadd132 := fastFmadd 132
   fmadd213 := fastFmadd 213
   fmadd231 := fastFmadd 231
@@ -158,28 +173,28 @@ def fastImpl : Impl where
     | some C =>
       (if Fast.cmpU C (toU a) (toU b) == .lt then a else b,
         Fast.cmpFlags C (Fast.isNaNU C (toU a) || Fast.isNaNU C (toU b)) (toU a) (toU b))
-    | none => Ref.min f a b
+    | none => SSE.min f a b
   max f a b := match fastConsts? f with
     | some C =>
       (if Fast.cmpU C (toU a) (toU b) == .gt then a else b,
         Fast.cmpFlags C (Fast.isNaNU C (toU a) || Fast.isNaNU C (toU b)) (toU a) (toU b))
-    | none => Ref.max f a b
+    | none => SSE.max f a b
   ucomi f a b := match fastConsts? f with
     | some C => (Fast.cmpU C (toU a) (toU b),
         Fast.cmpFlags C (Fast.isSNaNU C (toU a) || Fast.isSNaNU C (toU b)) (toU a) (toU b))
-    | none => Ref.ucomi f a b
+    | none => Spec.compare x86Policy f false a b
   comi f a b := match fastConsts? f with
     | some C => (Fast.cmpU C (toU a) (toU b),
         Fast.cmpFlags C (Fast.isNaNU C (toU a) || Fast.isNaNU C (toU b)) (toU a) (toU b))
-    | none => Ref.comi f a b
+    | none => Spec.compare x86Policy f true a b
   convert src dst rm a := match fastConsts? src, fastConsts? dst with
     | some Cs, some Cd => toB (Fast.convertU src dst Cs Cd rm (toU a))
-    | _, _ => Ref.convert src dst rm a
+    | _, _ => Ref.convert x86Policy rm src dst a
   ofInt f rm n := match fastConsts? f with
-    | some C => toB (Fast.ofIntU f C rm n) | none => Ref.ofInt f rm n
+    | some C => toB (Fast.ofIntU f C rm n) | none => Ref.ofInt x86Policy f rm n
   cvtt f w a := match fastConsts? f with
-    | some C => if 1 ≤ w then Fast.cvttU C w (toU a) else Ref.cvtt f w a
-    | none => Ref.cvtt f w a
+    | some C => if 1 ≤ w then Fast.cvttU C w (toU a) else Ref.toInt x86Policy f .towardZero true w a
+    | none => Ref.toInt x86Policy f .towardZero true w a
 
 /-- The model of `I`. -/
 def specModelWith (I : Impl := specImpl) : Model := fun op c => do
@@ -275,10 +290,10 @@ def envModel : Model := fun op c => do
     | "minsd" => some (outEnv bitsU pa (EnvOps.min B64 env (b64 a) (b64 b)))
     | "maxss" => some (outEnv bitsU pa (EnvOps.max B32 env (b32 a) (b32 b)))
     | "maxsd" => some (outEnv bitsU pa (EnvOps.max B64 env (b64 a) (b64 b)))
-    | "ucomiss" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (EnvOps.ucomi B32 env (b32 a) (b32 b)))
-    | "ucomisd" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (EnvOps.ucomi B64 env (b64 a) (b64 b)))
-    | "comiss" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (EnvOps.comi B32 env (b32 a) (b32 b)))
-    | "comisd" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (EnvOps.comi B64 env (b64 a) (b64 b)))
+    | "ucomiss" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (EnvOps.ucomi B32 env (b32 a) (b32 b)))
+    | "ucomisd" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (EnvOps.ucomi B64 env (b64 a) (b64 b)))
+    | "comiss" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (EnvOps.comi B32 env (b32 a) (b32 b)))
+    | "comisd" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (EnvOps.comi B64 env (b64 a) (b64 b)))
     | "cvtss2sd" => some (outEnv bitsU pb (EnvOps.convert B32 B64 env (b32 a)))
     | "cvtsd2ss" => some (outEnv bitsU pb (EnvOps.convert B64 B32 env (b64 a)))
     | "cvtsi2ss32" => some (outEnv bitsU pb (EnvOps.ofInt B32 env (int32Of a)))
@@ -324,10 +339,10 @@ def apiEnvModel : Model := fun op c => do
     | "minsd" => some (outEnv bvU pa (F64.minEnv env (b64 a) (b64 b)))
     | "maxss" => some (outEnv bvU pa (F32.maxEnv env (b32 a) (b32 b)))
     | "maxsd" => some (outEnv bvU pa (F64.maxEnv env (b64 a) (b64 b)))
-    | "ucomiss" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (F32.ucomiEnv env (b32 a) (b32 b)))
-    | "ucomisd" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (F64.ucomiEnv env (b64 a) (b64 b)))
-    | "comiss" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (F32.comiEnv env (b32 a) (b32 b)))
-    | "comisd" => some (outEnv (fun c => (X86Float.Spec.Cmp.rflags c).toUInt64) pf (F64.comiEnv env (b64 a) (b64 b)))
+    | "ucomiss" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F32.ucomiEnv env (b32 a) (b32 b)))
+    | "ucomisd" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F64.ucomiEnv env (b64 a) (b64 b)))
+    | "comiss" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F32.comiEnv env (b32 a) (b32 b)))
+    | "comisd" => some (outEnv (fun c => (X86Float.SSE.rflags c).toUInt64) pf (F64.comiEnv env (b64 a) (b64 b)))
     | "cvtss2sd" => some (outEnv bvU pb (F32.toF64Env env (b32 a)))
     | "cvtsd2ss" => some (outEnv bvU pb (F64.toF32Env env (b64 a)))
     | "cvtsi2ss32" => some (outEnv bvU pb (F32.ofInt32Env env (BitVec.ofNat 32 a.toNat)))
