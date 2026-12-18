@@ -27,7 +27,8 @@ the compiled IR, which has every `@[csimp]` hook applied.
   `module` importing only `X86Float.Fast.C`) and
   `X86FloatTest.NativeNarrowA64` (only `AArch64Float.Csimp`), and of
   `X86FloatTest.NativeNarrowX86API` (only `X86Float.API` and
-  `X86Float.APIEnv`) and `X86FloatTest.NativeNarrowA64API` (only
+  `X86Float.APIEnv`), `X86FloatTest.NativeNarrowX86Half` (only
+  `X86Float.APIHalf`) and `X86FloatTest.NativeNarrowA64API` (only
   `AArch64Float.API`) call the fast
   integer implementation directly, never the API function, which would run
   the rational specification.
@@ -84,7 +85,9 @@ def narrow : List (Name × Name × List Name) :=
    (`X86FloatTest.NativeNarrowX86API, `X86Float.Fast,
      [`X86Float.F64, `X86Float.F32, `X86Float.Native]),
    (`X86FloatTest.NativeNarrowA64API, `AArch64Float.Fast,
-     [`AArch64Float.F64, `AArch64Float.F32, `AArch64Float.Native])]
+     [`AArch64Float.F64, `AArch64Float.F32, `AArch64Float.Native]),
+   (`X86FloatTest.NativeNarrowX86Half, `X86Float.Fast,
+     [`X86Float.F16, `X86Float.BF16, `X86Float.Native])]
 
 /-- Negative cases (`fixture` argument; a second import needs a process of its own). -/
 unsafe def fixture : IO UInt32 := do
@@ -122,7 +125,8 @@ unsafe def main (args : List String) : IO UInt32 := do
   let env ← importModules #[{ module := `IEEEFloat },
     { module := `X86Float }, { module := `AArch64Float }, { module := `X86FloatTest.NativeUse },
     { module := `X86FloatTest.NativeNarrowX86 }, { module := `X86FloatTest.NativeNarrowA64 },
-    { module := `X86FloatTest.NativeNarrowX86API }, { module := `X86FloatTest.NativeNarrowA64API }]
+    { module := `X86FloatTest.NativeNarrowX86API }, { module := `X86FloatTest.NativeNarrowA64API },
+    { module := `X86FloatTest.NativeNarrowX86Half }]
     {} (loadExts := true) (level := .private)
   let ours := fun (m : Name) =>
     m.getRoot == `X86Float || m.getRoot == `IEEEFloat || m.getRoot == `AArch64Float

@@ -40,7 +40,7 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | glibc `printf("%La")`, `printf("%.*Le")` + `strtold` (x87 printing, `shortest_oracle.c` type `l`, `printtest --x87`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; the exact value of `%La` against our hex string; `strtold` read-back of our decimal and hex strings | n/a (NaN and raw forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.*Le` neighbours in down, toward zero, up; `strtold` nearest | n/a: x87 only | n/a |
 | glibc binary128 parsing: `strtold` where `long double` is binary128 (AArch64), `strtof128` elsewhere (x86-64) (`tests/literals/strtof128_oracle.c`, `littest f128`) | yes: the 128-bit pattern | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact; with `strtof128`, UE may be clear where ours is set for an inexact result of magnitude exactly 2^-16382 whose exact input (its rational value) is below 2^-16382 (glibc on x86-64 detects tininess after rounding, binary128 on AArch64 before; known answers `exemptionCases`): counted and reported, no other flag difference allowed; with `strtold` everything enforced | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | yes: `strtold` (run on a Graviton4, glibc 2.34); on x86-64 `strtof128` | n/a |
 | glibc binary128 printing: `printf("%La")`, `printf("%.*Le")` + `strtold` (AArch64), `strfromf128` (`%a`, `%.Ne`) + `strtof128` elsewhere (`shortest_oracle.c` type `q`, `printtest --f128`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; `%La` string equal to our hex string and of the same exact value; glibc read-back of our decimal and hex strings | n/a (NaN forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.Ne` neighbours in down, toward zero, up; parse nearest | yes: `long double` there; on this host `_Float128` | n/a |
-| binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet | n/a |
+| binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` and the compiled API | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet | n/a |
 | … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet | n/a |
 | C compiler's `__int128` conversions (`tests/int128`, `lake exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake test` block `int128` | n/a |
 | Hardware, x87 (`tests/hw/x87`, real x87 instructions, `x87hwdiff`) | yes: the whole result at its memory width (80 bits for register results, raw: non-canonical encodings are compared as stored) | yes | yes | all six (`IE DE ZE OE UE PE`, status-word bits 0–5), and `SF` = `ES` = 0 | yes: `fist`, `fistp`, `fisttp` at 16, 32 and 64 bits; `toInt128?`/`toUInt128?` against the C compiler's conversions where C defines them | n/a (no `fcomi`/`fucomi` in this harness) | | the four rounding controls with every exception masked and precision control extended (`0x037F 0x077F 0x0B7F 0x0F7F`) | n/a (x86 instructions) | `C1` (bit 9) for every op; `C3 C2 C0` (bits 14, 10, 8) for `fxam`, not compared for the other ops (undefined there); `TOP` (bits 11–13) not compared |
@@ -498,7 +498,8 @@ Notes:
     those lines as skipped (CI leaves them out).  Checked hardware facts are
     listed in `docs/SPEC.md` §14 (e.g. `vcvtph2ps` raises no DE).
   - `half-oracle selfcheck` compares A with B; `lake exe halftest`
-    compares `Ref` (and, on samples, `Spec`) with A through binary record
+    compares `Ref`, the compiled public API `X86Float.F16`/`BF16` (the fast
+    implementation) and, on samples, `Spec` with A through binary record
     streams.  Compared: result bits exactly (NaN payloads and zero signs
     included) and all six flags.  Failures print a replayable
     `half-oracle eval <fmt> <op> <rm> <a> [<b>]` command and the seed.
@@ -512,7 +513,10 @@ Notes:
     unordered` (which ignore the mode); every input of `cls neg abs`;
     2^18 random binary32 and binary64 sources for the
     narrowings (biased towards the format's range and rounding
-    boundaries); `Spec` against A on 2000 random cases per op and mode,
+    boundaries); the compiled API against A on every unary input, every
+    special pair and 2^16 random cases per op and mode (2^16 random
+    sources for the narrowings); `Spec` against A on 2000 random cases per
+    op and mode,
     and `Spec = Ref` on another 2000; and the A-against-B self-check on
     every unary input and 2^22 random cases per op and SSE mode.
     `half-tests.sh nightly` (24 shards, run locally as PLAN.md's

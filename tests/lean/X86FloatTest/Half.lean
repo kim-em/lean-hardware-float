@@ -1,4 +1,5 @@
 import X86FloatTest.SpecModel
+import X86Float.APIHalf
 import X86FloatTest.Fault
 import X86FloatTest.Rng
 
@@ -22,7 +23,9 @@ unordered` have no `Ref` form: under `Ref` they are read off the
 comparison `Ref.cmp` with the `ucomi`/`comi` flags (as `Spec.eq` etc. are
 defined from `Spec.cmp`), and the `Spec` sample runs `Spec.eq` etc.
 themselves.  Classification, `neg` and
-`abs` are the `Spec` (bit-level) definitions under both.
+`abs` are the `Spec` (bit-level) definitions under both.  The third model
+is the compiled public API (`X86Float.F16`/`BF16` on the value types,
+which runs the fast implementation through its `@[csimp]` hooks).
 
 Contract (tests/ORACLES.md): result bits including NaN payloads and zero
 signs, and all six flags, in all six rounding modes.
@@ -163,6 +166,90 @@ ops, otherwise `x` is the source bits. -/
   | .neg => (Spec.neg f a |>.toNat.toUInt64, 0)
   | .abs => (Spec.abs f a |>.toNat.toUInt64, 0)
 
+/-! ## The public API
+
+`X86Float.F16`/`BF16` on the value types, as compiled through their
+`@[csimp]` hooks (`X86Float/Fast/CsimpHalf.lean`): the fast
+implementation.  The IEEE predicates return a `Bool`; their flags are those
+of the API's `ucomi` (`eq`, `unordered`) or `comi` (`lt`, `le`), as
+`Spec.eq` etc. define them.  Classification, `neg` and `abs` are the value
+types' own. -/
+
+@[inline] def outV16 (r : F16 × Flags) : UInt64 × UInt8 :=
+  (r.1.bits.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+@[inline] def outVB16 (r : BF16 × Flags) : UInt64 × UInt8 :=
+  (r.1.bits.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+@[inline] def outV32 (r : F32 × Flags) : UInt64 × UInt8 :=
+  (r.1.bits.toUInt64, (IEEEFloat.Flags.toNat r.2).toUInt8)
+@[inline] def outV64 (r : F64 × Flags) : UInt64 × UInt8 :=
+  (r.1.bits, (IEEEFloat.Flags.toNat r.2).toUInt8)
+@[inline] def outP (b : Bool) (r : Spec.Cmp × Flags) : UInt64 × UInt8 :=
+  (if b then 1 else 0, (IEEEFloat.Flags.toNat r.2).toUInt8)
+
+/-- The binary16 API on an index, as `eval`. -/
+def evalApiF16 (op : HOp) (rm : RoundingMode) (x : UInt64) : UInt64 × UInt8 :=
+  let a : F16 := ⟨(if op.binary then (x >>> 16) &&& 0xFFFF else x).toUInt16⟩
+  let b : F16 := ⟨(x &&& 0xFFFF).toUInt16⟩
+  match op with
+  | .add => outV16 (F16.addWith rm a b)
+  | .sub => outV16 (F16.subWith rm a b)
+  | .mul => outV16 (F16.mulWith rm a b)
+  | .div => outV16 (F16.divWith rm a b)
+  | .sqrt => outV16 (F16.sqrtWith rm a)
+  | .cvt32 => outV32 (F16.toF32With a)
+  | .cvt64 => outV64 (F16.toF64With a)
+  | .from32 => outV16 (F16.ofF32With rm ⟨x.toUInt32⟩)
+  | .from64 => outV16 (F16.ofF64With rm ⟨x⟩)
+  | .min => outV16 (F16.minWith a b)
+  | .max => outV16 (F16.maxWith a b)
+  | .ucomi => outC (F16.ucomi a b)
+  | .comi => outC (F16.comi a b)
+  | .eq => outP (F16.eq a b) (F16.ucomi a b)
+  | .lt => outP (F16.lt a b) (F16.comi a b)
+  | .le => outP (F16.le a b) (F16.comi a b)
+  | .unord => outP (F16.unordered a b) (F16.ucomi a b)
+  | .cls => (clsIndex a.cls, 0)
+  | .neg => (a.neg.bits.toUInt64, 0)
+  | .abs => (a.abs.bits.toUInt64, 0)
+
+/-- The bfloat16 API on an index, as `eval`. -/
+def evalApiBF16 (op : HOp) (rm : RoundingMode) (x : UInt64) : UInt64 × UInt8 :=
+  let a : BF16 := ⟨(if op.binary then (x >>> 16) &&& 0xFFFF else x).toUInt16⟩
+  let b : BF16 := ⟨(x &&& 0xFFFF).toUInt16⟩
+  match op with
+  | .add => outVB16 (BF16.addWith rm a b)
+  | .sub => outVB16 (BF16.subWith rm a b)
+  | .mul => outVB16 (BF16.mulWith rm a b)
+  | .div => outVB16 (BF16.divWith rm a b)
+  | .sqrt => outVB16 (BF16.sqrtWith rm a)
+  | .cvt32 => outV32 (BF16.toF32With a)
+  | .cvt64 => outV64 (BF16.toF64With a)
+  | .from32 => outVB16 (BF16.ofF32With rm ⟨x.toUInt32⟩)
+  | .from64 => outVB16 (BF16.ofF64With rm ⟨x⟩)
+  | .min => outVB16 (BF16.minWith a b)
+  | .max => outVB16 (BF16.maxWith a b)
+  | .ucomi => outC (BF16.ucomi a b)
+  | .comi => outC (BF16.comi a b)
+  | .eq => outP (BF16.eq a b) (BF16.ucomi a b)
+  | .lt => outP (BF16.lt a b) (BF16.comi a b)
+  | .le => outP (BF16.le a b) (BF16.comi a b)
+  | .unord => outP (BF16.unordered a b) (BF16.ucomi a b)
+  | .cls => (clsIndex a.cls, 0)
+  | .neg => (a.neg.bits.toUInt64, 0)
+  | .abs => (a.abs.bits.toUInt64, 0)
+
+/-- The models: an `HImpl` evaluated by `eval`, or the public API. -/
+inductive HModel where
+  | impl (I : HImpl)
+  | api
+
+/-- The model's result on an index. -/
+@[inline] def HModel.eval (M : HModel) (h : HFmt) (op : HOp) (rm : RoundingMode) (x : UInt64) :
+    UInt64 × UInt8 :=
+  match M with
+  | .impl I => X86FloatTest.Half.eval I h op rm x
+  | .api => if h.f == Format.bfloat16 then evalApiBF16 op rm x else evalApiF16 op rm x
+
 /-! ## Raw classification (for fault injection) -/
 
 def rawFB (g : Format) : Nat := g.p - 1
@@ -176,14 +263,15 @@ def rawIsFiniteNonzero (g : Format) (r : UInt64) : Bool :=
   rawExp g r != 2 ^ g.e - 1 && !rawIsZero g r
 
 /-- The model with a fault variant applied (`X86FloatTest.FaultKind`). -/
-def faulty (k : FaultKind) (I : HImpl) (h : HFmt) (op : HOp) (rm : RoundingMode) (x : UInt64) :
+def faulty (k : FaultKind) (I : HModel) (h : HFmt) (op : HOp) (rm : RoundingMode) (x : UInt64) :
     UInt64 × UInt8 :=
-  let base := eval I h op rm x
+  let eval := I.eval
+  let base := eval h op rm x
   let d := op.dst h
   match k with
   | .none => base
   | .swap =>
-    if op.binary then eval I h op rm (((x &&& 0xFFFF) <<< 16) ||| ((x >>> 16) &&& 0xFFFF)) else base
+    if op.binary then eval h op rm (((x &&& 0xFFFF) <<< 16) ||| ((x >>> 16) &&& 0xFFFF)) else base
   | .flag => (base.1, base.2 ^^^ 0x20)
   -- a comparison or a class: only `swap` and `flag` apply
   | _ => if !op.floatResult then base else
