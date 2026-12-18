@@ -350,9 +350,12 @@ def halfCases {α : Type} (h : HalfApi α) : List (Case × List (Nat × Nat × N
   let x (n : Nat) : α := h.ofB (BitVec.ofNat 16 n)
   let b (n : Nat) : Bits f := BitVec.ofNat f.width n
   let sh (r : α × Flags) : String := showBF (h.toB r.1, r.2)
-  -- the `With` form, and in round to nearest even the projection's bits with its flags
+  -- the `With` form in every mode (bits and flags), and in round to nearest
+  -- even also the plain projection's bits; `refR` is the same reading of `Ref`
   let both (r : α × Flags) (plain : α) (rm : RoundingMode) : String :=
-    if rm == .nearestEven then showBF (h.toB plain, r.2) else sh r
+    sh r ++ (if rm == .nearestEven then s!" {(h.toB plain).toNat}" else "")
+  let refR {w : Nat} (rm : RoundingMode) (r : BitVec w × Flags) : String :=
+    showBF r ++ (if rm == .nearestEven then s!" {r.1.toNat}" else "")
   let mk (name : String) (arity : Nat) (rounds : Bool) (api ref : RoundingMode → Nat → Nat → Nat → String) :
       Case := { name := s!"{h.name}.{name}", arity, src := .f32, rounds, api, ref }
   let c16 := (floatCorpus h.raw).map (·.toNat)
@@ -376,27 +379,29 @@ def halfCases {α : Type} (h : HalfApi α) : List (Case × List (Nat × Nat × N
   let i32s := (intCorpus 32).map (·.toNat)
   let i64s := (intCorpus 64).map (·.toNat)
   -- narrowing: each value of the format in the wider format `g`, the values
-  -- of `g` next to it, and the midpoints of neighbouring finite values (ties)
-  let narrow (g : Format) (half : Bits g) : List Nat := c16.flatMap fun a =>
+  -- of `g` next to it, and the midpoints of neighbouring finite values (ties):
+  -- the exact rational midpoint, which `g` represents, encoded by `roundBits`
+  let narrow (g : Format) : List Nat := c16.flatMap fun a =>
     let w (a : Nat) : Bits g := (Ref.convert x86Policy .nearestEven f g (b a)).1
-    let mid := (Ref.mul x86Policy g .nearestEven (Ref.add x86Policy g .nearestEven (w a) (w (a + 1))).1 half).1
-    [(w a).toNat, (w a).toNat + 1, (w a).toNat - 1] ++
-      (if Bits.isFinite (b a) && Bits.isFinite (b (a + 1)) && a % 2 ^ 15 != 2 ^ 15 - 1
-        then [mid.toNat] else [])
-  let c32 := (floatCorpus ⟨8, 24⟩).map (·.toNat) ++ narrow Format.binary32 (0x3F000000#32)
-  let c64 := (floatCorpus ⟨11, 53⟩).map (·.toNat) ++ narrow Format.binary64 (0x3FE0000000000000#64)
+    let mid : List Nat := match Bits.toRat? (f := f) (b a), Bits.toRat? (f := f) (b (a + 1)) with
+      | some p, some q =>
+        if a % 2 ^ 15 != 2 ^ 15 - 1 then [(IEEEFloat.roundBits g .nearestEven ((p + q) / 2)).1.toNat] else []
+      | _, _ => []
+    [(w a).toNat, (w a).toNat + 1, (w a).toNat - 1] ++ mid
+  let c32 := (floatCorpus ⟨8, 24⟩).map (·.toNat) ++ narrow Format.binary32
+  let c64 := (floatCorpus ⟨11, 53⟩).map (·.toNat) ++ narrow Format.binary64
   [ (mk "add" 2 true (fun rm a c _ => both (h.addWith rm (x a) (x c)) (h.add (x a) (x c)) rm)
-      (fun rm a c _ => showBF (Ref.add x86Policy f rm (b a) (b c))), bin),
+      (fun rm a c _ => refR rm (Ref.add x86Policy f rm (b a) (b c))), bin),
     (mk "sub" 2 true (fun rm a c _ => both (h.subWith rm (x a) (x c)) (h.sub (x a) (x c)) rm)
-      (fun rm a c _ => showBF (Ref.sub x86Policy f rm (b a) (b c))), bin),
+      (fun rm a c _ => refR rm (Ref.sub x86Policy f rm (b a) (b c))), bin),
     (mk "mul" 2 true (fun rm a c _ => both (h.mulWith rm (x a) (x c)) (h.mul (x a) (x c)) rm)
-      (fun rm a c _ => showBF (Ref.mul x86Policy f rm (b a) (b c))), bin),
+      (fun rm a c _ => refR rm (Ref.mul x86Policy f rm (b a) (b c))), bin),
     (mk "div" 2 true (fun rm a c _ => both (h.divWith rm (x a) (x c)) (h.div (x a) (x c)) rm)
-      (fun rm a c _ => showBF (Ref.div x86Policy f rm (b a) (b c))), bin),
+      (fun rm a c _ => refR rm (Ref.div x86Policy f rm (b a) (b c))), bin),
     (mk "sqrt" 1 true (fun rm a _ _ => both (h.sqrtWith rm (x a)) (h.sqrt (x a)) rm)
-      (fun rm a _ _ => showBF (Ref.sqrt x86Policy f rm (b a))), un),
+      (fun rm a _ _ => refR rm (Ref.sqrt x86Policy f rm (b a))), un),
     (mk "fma" 3 true (fun rm a c d => both (h.fmaWith rm (x a) (x c) (x d)) (h.fma (x a) (x c) (x d)) rm)
-      (fun rm a c d => showBF (Ref.fma x86Policy f rm (b a) (b c) (b d))), tern),
+      (fun rm a c d => refR rm (Ref.fma x86Policy f rm (b a) (b c) (b d))), tern),
     (mk "min" 2 false (fun _ a c _ => let r := h.minWith (x a) (x c); showBF (h.toB (h.min (x a) (x c)), r.2) ++ " " ++ sh r)
       (fun _ a c _ => let r := refImpl.min f (b a) (b c); showBF r ++ " " ++ showBF r), bin),
     (mk "max" 2 false (fun _ a c _ => let r := h.maxWith (x a) (x c); showBF (h.toB (h.max (x a) (x c)), r.2) ++ " " ++ sh r)
@@ -415,14 +420,14 @@ def halfCases {α : Type} (h : HalfApi α) : List (Case × List (Nat × Nat × N
       (fun rm n _ _ => let v := Int32.ofBitVec (BitVec.ofNat 32 n)
         both (h.ofInt32With rm v) (h.ofInt32 v) rm ++ " " ++
         both (h.ofUInt32With rm (UInt32.ofNat n)) (h.ofUInt32 (UInt32.ofNat n)) rm)
-      (fun rm n _ _ => showBF (Ref.ofInt x86Policy f rm (BitVec.ofNat 32 n).toInt) ++ " " ++
-        showBF (Ref.ofInt x86Policy f rm (n % 2 ^ 32 : Nat))), i32s.map (·, 0, 0)),
+      (fun rm n _ _ => refR rm (Ref.ofInt x86Policy f rm (BitVec.ofNat 32 n).toInt) ++ " " ++
+        refR rm (Ref.ofInt x86Policy f rm (n % 2 ^ 32 : Nat))), i32s.map (·, 0, 0)),
     (mk "ofInt64" 1 true
       (fun rm n _ _ => let v := Int64.ofBitVec (BitVec.ofNat 64 n)
         both (h.ofInt64With rm v) (h.ofInt64 v) rm ++ " " ++
         both (h.ofUInt64With rm (UInt64.ofNat n)) (h.ofUInt64 (UInt64.ofNat n)) rm)
-      (fun rm n _ _ => showBF (Ref.ofInt x86Policy f rm (BitVec.ofNat 64 n).toInt) ++ " " ++
-        showBF (Ref.ofInt x86Policy f rm (n % 2 ^ 64 : Nat))), i64s.map (·, 0, 0)),
+      (fun rm n _ _ => refR rm (Ref.ofInt x86Policy f rm (BitVec.ofNat 64 n).toInt) ++ " " ++
+        refR rm (Ref.ofInt x86Policy f rm (n % 2 ^ 64 : Nat))), i64s.map (·, 0, 0)),
     (mk "toInt?" 1 false
       (fun _ a _ _ =>
         s!"{(h.toInt32? (x a)).map (·.toInt)} {(h.toInt64? (x a)).map (·.toInt)} \
@@ -441,11 +446,11 @@ def halfCases {α : Type} (h : HalfApi α) : List (Case × List (Nat × Nat × N
         s!"{r.1.toNat} {showBF r} {r'.1.toNat} {showBF r'}"), un),
     (mk "ofF32" 1 true
       (fun rm a _ _ => let v := IEEEFloat.F32.ofBits (BitVec.ofNat 32 a); both (h.ofF32With rm v) (h.ofF32 v) rm)
-      (fun rm a _ _ => showBF (Ref.convert x86Policy rm Format.binary32 f (BitVec.ofNat 32 a))),
+      (fun rm a _ _ => refR rm (Ref.convert x86Policy rm Format.binary32 f (BitVec.ofNat 32 a))),
       c32.map (·, 0, 0)),
     (mk "ofF64" 1 true
       (fun rm a _ _ => let v := IEEEFloat.F64.ofBits (BitVec.ofNat 64 a); both (h.ofF64With rm v) (h.ofF64 v) rm)
-      (fun rm a _ _ => showBF (Ref.convert x86Policy rm Format.binary64 f (BitVec.ofNat 64 a))),
+      (fun rm a _ _ => refR rm (Ref.convert x86Policy rm Format.binary64 f (BitVec.ofNat 64 a))),
       c64.map (·, 0, 0)),
     -- the default NaN: `NaN.default`, and the result of `0 / 0` and `∞ - ∞`
     (mk "defaultNaN" 1 false
@@ -512,7 +517,25 @@ def checkEnv : IO (Nat × Nat) := do
     if e.toMXCSR != m || !fieldsOk then
       bad := bad + 1
       if bad ≤ 5 then IO.println s!"FAIL MXCSR {toHex m}: {toHex e.toMXCSR}"
+  -- each MXCSR field alone, against the literal word of the Intel SDM layout
+  -- (IE DE ZE OE UE PE in bits 0-5, DAZ 6, IM DM ZM OM UM PM 7-12, RC 13-14, FTZ 15)
+  let noFlags : Flags := ⟨false, false, false, false, false, false⟩
+  let one (i : Nat) : Flags :=
+    ⟨i == 0, i == 1, i == 2, i == 3, i == 4, i == 5⟩
+  let base : Env := { rc := .nearest, ftz := false, daz := false, masks := noFlags, flags := noFlags }
+  let layout : List (Nat × Env) :=
+    [(0x0000, base), (0x0040, { base with daz := true }), (0x8000, { base with ftz := true }),
+     (0x2000, { base with rc := .down }), (0x4000, { base with rc := .up }),
+     (0x6000, { base with rc := .towardZero })] ++
+    ([0, 1, 2, 3, 4, 5].map fun i => (2 ^ i, { base with flags := one i })) ++
+    ([0, 1, 2, 3, 4, 5].map fun i => (2 ^ (7 + i), { base with masks := one i }))
+  for (w, e) in layout do
+    checked := checked + 1
+    if Env.ofMXCSR w != e || e.toMXCSR != w then
+      bad := bad + 1
+      IO.println s!"FAIL MXCSR layout {toHex w}: decoded {toHex (Env.ofMXCSR w).toMXCSR}, encoded {toHex e.toMXCSR}"
   -- `Env.update` ORs an outcome's raised flags into the sticky flags (MXCSR bits 0-5)
+  let mut accumulated := 0
   let xs : List (BitVec 64) := (floatCorpus ⟨11, 53⟩).map (·.toBitVec)
   for env in envs do
     for a in xs do
@@ -520,15 +543,22 @@ def checkEnv : IO (Nat × Nat) := do
         let o := EnvOps.div Format.binary64 env a c
         let o' := F64.divEnv env (F64.ofBits a) (F64.ofBits c)
         let e' := env.update o
+        -- the raised flags, read off the constructor
+        let fl := match o with | .ok _ fl => fl | .fault fl => fl
+        let fl' := match o' with | .ok _ fl => fl | .fault fl => fl
         checked := checked + 1
-        let ok := e'.toMXCSR == (env.toMXCSR ||| IEEEFloat.Flags.toNat o.raised) &&
-          e'.flags == (env.flags ||| o.raised) &&
-          o.raised == o'.raised && o.result? == o'.result?.map F64.toBits &&
+        if e'.flags != env.flags then accumulated := accumulated + 1
+        let ok := e'.toMXCSR == (env.toMXCSR ||| IEEEFloat.Flags.toNat fl) &&
+          e'.flags == (env.flags ||| fl) &&
+          o.raised == fl && o'.raised == fl' && fl == fl' && o.result? == o'.result?.map F64.toBits &&
           (match o with | .ok r _ => o.result? == some r | .fault _ => o.result?.isNone) &&
           (env.update o') == e'
         if !ok then
           bad := bad + 1
           if bad ≤ 5 then IO.println s!"FAIL Env.update {toHex env.toMXCSR} {a} {c}"
+  checked := checked + 1
+  if accumulated == 0 then
+    bad := bad + 1; IO.println "FAIL Env.update: no case accumulated a new flag"
   -- `RoundingControl`: `toNat`, `ofBits` and decidable equality agree
   let rcs := [RoundingControl.nearest, .down, .up, .towardZero]
   for r in rcs do
