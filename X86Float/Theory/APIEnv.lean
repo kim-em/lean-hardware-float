@@ -162,7 +162,7 @@ namespace F64
   by unfold comiEnv; exact EnvOps.comi_default (f := fmt) ..
 
 @[simp] theorem ofInt32Env_default (n : Int32) :
-    ofInt32Env Env.default n = .ok (ofInt32 n) (ofInt32With .nearestEven n).2 :=
+    ofInt32Env Env.default n = .ok (ofInt32 n) (ofInt32With n).2 :=
   by unfold ofInt32Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
 @[simp] theorem ofInt64Env_default (n : Int64) :
@@ -170,7 +170,7 @@ namespace F64
   by unfold ofInt64Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
 @[simp] theorem ofUInt32Env_default (n : UInt32) :
-    ofUInt32Env Env.default n = .ok (ofUInt32 n) (ofUInt32With .nearestEven n).2 :=
+    ofUInt32Env Env.default n = .ok (ofUInt32 n) (ofUInt32With n).2 :=
   by unfold ofUInt32Env; exact (congrArg (Outcome.map _) (EnvOps.ofInt_default (f := fmt) ..)).trans rfl
 
 @[simp] theorem ofUInt64Env_default (n : UInt64) :

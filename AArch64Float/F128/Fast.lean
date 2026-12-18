@@ -176,7 +176,7 @@ theorem addG_eq (hf : f.WF) (rm : RoundingMode) (negB : Bool) (a b : Bits f) :
     all_goals
       by_cases ha : a.bexp = f.maxBExp <;> by_cases hb : b.bexp = f.maxBExp
       · rw [decode_inf' hna ha, decode_inf' hnb hb]
-        simp only [ha, hb, true_and, ite_true, hI, denormalFlag_f128, infG_eq]
+        simp only [ha, hb, true_and, ite_true, hI, infG_eq]
         cases a.sign <;> cases b.sign <;> simp
       · rw [decode_inf' hna ha, decode_fin hb]
         simp [ha, hb, denormalFlag_f128, infG_eq]
@@ -242,7 +242,7 @@ theorem mulG_eq (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
     by_cases ha : a.bexp = f.maxBExp <;> by_cases hb : b.bexp = f.maxBExp
     · rw [decode_inf' hna ha, decode_inf' hnb hb]
       have : f.maxBExp ≠ 0 := by have := Bits.zero_ne_maxBExp (f := f) (by have := hf.1; lia); lia
-      simp [ha, hb, this, hI, isZero_inf, infG_eq, denormalFlag_f128]
+      simp [ha, hb, this, isZero_inf, infG_eq, denormalFlag_f128]
     · rw [decode_inf' hna ha, decode_fin hb]
       simp only [ha, hb, ite_true, isZero_finite, hI, denormalFlag_f128, infG_eq]
       by_cases h : b.bexp = 0 ∧ b.frac = 0 <;> simp [h]
@@ -305,8 +305,8 @@ theorem divG_eq (hf : f.WF) (rm : RoundingMode) (a b : Bits f) :
     · rw [decode_fin ha, decode_fin hb]
       simp only [ha, hb, ite_false, isZero_finite, Bool.and_eq_true, beq_iff_eq, hI, infG_eq]
       by_cases hz : b.bexp = 0 ∧ b.frac = 0
-      · simp only [hz, ite_true]
-        by_cases hz' : a.bexp = 0 ∧ a.frac = 0 <;> simp [hz', hz]
+      · simp only [hz]
+        by_cases hz' : a.bexp = 0 ∧ a.frac = 0 <;> simp [hz']
       · simp only [hz, ite_false, denormalFlag_f128, Flags.or_empty]
         have hy := sigN_pos (f := f) hz
         rw [roundOr_eq f128Policy rounds_f128, ← sigN_eq, ← sigN_eq, ← qexpN_eq, ← qexpN_eq]
@@ -487,14 +487,12 @@ theorem fmaG_eq (hf : f.WF) (rm : RoundingMode) (x y z : Bits f) :
 
 /-! ## Conversions between formats -/
 
-/-- Conversion from `src` to `dst` under `f128Policy` (NaNs by
-`convertNaN false`: the fraction shifted, the quiet bit set). -/
-@[inline] def convG (src dst : Format) (rm : RoundingMode) (a : Bits src) : Bits dst × Flags :=
+/-- Conversion from `src` to `dst` under `f128Policy` of the value with
+sign `s`, biased exponent `e` and fraction `m` (NaNs by `convertNaN false`:
+the fraction shifted, the quiet bit set). -/
+@[inline] def convFields (src dst : Format) (rm : RoundingMode) (s : Bool) (e m : Nat) : Bits dst × Flags :=
   let Cs := NC.of src
   let Cd := NC.of dst
-  let e := bexpN Cs a.toNat
-  let m := fracN Cs a.toNat
-  let s := signN Cs a.toNat
   if e = Cs.maxBE then
     if m = 0 then (infG dst s, {})
     else
@@ -502,9 +500,15 @@ theorem fmaG_eq (hf : f.WF) (rm : RoundingMode) (x y z : Bits f) :
       (BitVec.ofNat dst.width (fields Cd s Cd.maxBE (m' ||| Cd.qbit)), { invalid := isSNaNF Cs e m })
   else roundOr dst rm s (sigN Cs e m) (qexpN Cs e) s
 
+/-- Conversion from `src` to `dst`: `convFields` on the sign, biased
+exponent and fraction of `a`. -/
+@[inline] def convG (src dst : Format) (rm : RoundingMode) (a : Bits src) : Bits dst × Flags :=
+  let Cs := NC.of src
+  convFields src dst rm (signN Cs a.toNat) (bexpN Cs a.toNat) (fracN Cs a.toNat)
+
 theorem convG_eq (src dst : Format) (rm : RoundingMode) (a : Bits src) :
     convG src dst rm a = Ref.convert f128Policy rm src dst a := by
-  unfold convG Ref.convert
+  unfold convG convFields Ref.convert
   have hh : f128Policy.convertHook rm src dst a = none := rfl
   rw [hh]
   simp only [bexpN_eq, fracN_eq, signN_eq, maxBE_eq, unpack1_f128]
@@ -1007,7 +1011,7 @@ theorem isSubnormalG_eq (hf : f.WF) (a : Bits f) : isSubnormalG f a = a.isSubnor
   by_cases h1 : a.bexp = f.maxBExp
   · have : a.bexp ≠ 0 := by lia
     simp only [h1, ite_true]
-    split <;> simp [Value.isSubnormal, Value.cls, Bool.beq_eq_decide_eq, this] <;> (try split) <;> simp_all
+    split <;> simp [Value.isSubnormal, Value.cls, Bool.beq_eq_decide_eq] <;> (try split) <;> simp_all
   · simp only [h1, ite_false, Value.isSubnormal, Value.cls]
     by_cases h2 : a.bexp = 0 <;> by_cases h3 : a.frac = 0 <;> simp [h2, h3, Bool.beq_eq_decide_eq]
 theorem signbitG_eq (a : Bits f) : signbitG f a = a.sign := signN_eq a

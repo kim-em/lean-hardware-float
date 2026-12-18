@@ -69,7 +69,7 @@ The operations of x86 on `F32` and `F64` are in `X86Float.F32` and `X86Float.F64
 | Form | Example | Meaning |
 |---|---|---|
 | `op` | `F64.add a b : F64` | The default environment (MXCSR `0x1F80`: round to nearest even, all exceptions masked), value only. |
-| `opWith` | `F64.addWith rm a b : F64 × Flags` | The operation in rounding mode `rm`, with the flags it raises. An operation that does not round takes no mode: `minWith`, `maxWith`, `cvtt32With`, `cvtt64With`, `F32.toF64With`. |
+| `opWith` | `F64.addWith rm a b : F64 × Flags` | The operation in rounding mode `rm`, with the flags it raises. An operation that does not round takes no mode: `minWith`, `maxWith`, `cvtt32With`, `cvtt64With`, `F32.toF64With`, and the exact `F64.ofInt32With`, `F64.ofUInt32With`. |
 | `opEnv` | `F64.addEnv env a b : Outcome F64` | The whole MXCSR `env` (§8): rounding control, FTZ, DAZ and the masks, with a fault for an unmasked exception. |
 
 The definitions are in `X86Float/API/Basic.lean` and `X86Float/APIEnv/Basic.lean`; `X86Float/API.lean` and `X86Float/APIEnv.lean` import them with their `@[csimp]` hooks (`X86Float/Fast/Csimp.lean`, `X86Float/Fast/Env.lean`), so code that imports only `X86Float.API` or `X86Float.APIEnv` compiles to the fast implementation.
@@ -83,7 +83,7 @@ The A64 operations on `F16`, `F32` and `F64` are in `AArch64Float.F16`, `AArch64
 | Form | Example | Meaning |
 |---|---|---|
 | `op` | `F64.add a b : F64` | FPCR = 0 (round to nearest even, no flushing, `DN` and `AHP` clear, no trap enabled), value only. |
-| `opWith` | `F64.addWith rm a b : F64 × Flags` | FPCR = 0 except that the operation rounds in `rm`, with the flags it raises. An operation that does not round takes no mode: `minWith`, `maxWith`, `minnmWith`, `maxnmWith`, `cmpWith`, `cmpeWith`, `eqWith`, `ltWith`, `leWith`, `unorderedWith`, the `cvt…32With`/`cvt…64With` conversions to integers (whose rounding is the instruction's) and the exact widenings `F16.toF32With`, `F16.toF64With`, `F32.toF64With`. |
+| `opWith` | `F64.addWith rm a b : F64 × Flags` | FPCR = 0 except that the operation rounds in `rm`, with the flags it raises. An operation that does not round takes no mode: `minWith`, `maxWith`, `minnmWith`, `maxnmWith`, `cmpWith`, `cmpeWith`, `eqWith`, `ltWith`, `leWith`, `unorderedWith`, the `cvt…32With`/`cvt…64With` conversions to integers (whose rounding is the instruction's) the exact widenings `F16.toF32With`, `F16.toF64With`, `F32.toF64With`, and the exact `F64.ofInt32With`, `F64.ofUInt32With`. |
 | `opEnv` | `F64.addEnv env a b impl : Outcome F64` | The whole FPCR `env` (§16): rounding mode, `FZ`, `FZ16`, `DN`, `AHP` and the trap enables, with the trapped-exception outcome (`TrapImpl`, default `{}`). |
 
 Integer operands and results are `Int32`, `Int64`, `UInt32` and `UInt64` (`ofInt32`, `cvtzs32 : F64 → Int32`, `cvtzu64 : F64 → UInt64`); 128-bit integers are `BitVec 128` (`F32.ofInt128`, `F64.ofUInt128`). `cmp`/`cmpe` return the `NZCV` nibble as `BitVec 4`, and `eq`, `lt`, `le`, `unordered` a `Bool`. `F32.toBF16` returns `BF16`. Every `opWith` is by definition the generic specification at `aarch64Policy Env.default` on `toBits` (`F64.addWith rm a b = F64.lift (IEEEFloat.Spec.add (aarch64Policy Env.default) binary64 rm a.toBits b.toBits)`), `op` is `(opWith .nearestEven …).1`, and `opEnv` is `(EnvOps.… impl binary64 env a.toBits b.toBits).map F64.ofBits`. `APIEnv.lean` proves `opEnv Env.default … = .ok (op …) (opWith .nearestEven …).2` (`F64.addEnv_default`, …), and `Theory/EnvAPI.lean` that with no trap enabled `opEnv env` is the instruction of `AArch64Float.Spec` in `env` (`F64.addEnv_noTraps`, …). The architecture-neutral functions (`isNaN`, `neg`, `abs`, …) are the value types' own. Compiled code runs the `@[csimp]` replacements of §22: the native path in the default environment (§21) and otherwise `AArch64Float.Fast` on the `bits` field.
@@ -908,7 +908,7 @@ in `tests/hw/seq.S`, and `seqdiff` (§13) checks it against hardware.
 | Sequence (Lean) | Instructions | Proved |
 |---|---|---|
 | `u64ToF64With rm n`, `u64ToF32With rm n` (uint64 → double/float) | top bit clear: `cvtsi2sdq`. Top bit set: `h = (n >> 1) \| (n & 1)`; `cvtsi2sdq h`; `addsd x, x` | `u64ToF64With_eq`, `u64ToF32With_eq`: equal to `F64.ofUInt64With rm n` / `F32.ofUInt64With rm n`, **values and all flags, in every rounding mode**. Halving with a sticky bit is a round-to-odd step onto a 63-bit format (`round_odd_nat_shift1`). The conversion then rounds once more (`round_round_odd`), and doubling is exact (`round_mul_two_pow`). |
-| `u32ToF64With`, `u32ToF32With` (uint32 → double/float) | zero-extend, then `cvtsi2sdq`/`cvtsi2ssq` | equal to `ofUInt32With`, values and flags. The double result is exact with no flags (`u32ToF64With_exact`). |
+| `u32ToF64With`, `u32ToF32With` (uint32 → double/float) | zero-extend, then `cvtsi2sdq`/`cvtsi2ssq` | equal to `F64.ofUInt32With n` (exact, in every mode: `finite_mode`) / `F32.ofUInt32With rm n`, values and flags. The double result is exact with no flags (`u32ToF64With_exact`). |
 | `f64ToU64With rm x`, `f32ToU64With rm x` (double/float → uint64, truncating) | `comisd x, 2^63`; if below or unordered, `cvttsd2si`; else `subsd 2^63`, `cvttsd2si`, flip bit 63 | `f64ToU64With_of_toUInt64?`: if `F64.toUInt64? x = some u`, the result is `u` and invalid is not raised. This covers every operand in `[0, 2^64)` after truncation, including `(−1, 0)`. The subtraction is exact in this range. `f64ToU64With_nan`: a NaN gives `0x8000000000000000` with invalid. For other out-of-range operands (negative ≤ −1, ≥ 2^64, ±∞) the result is the sequence's own value, with the flags shown in the `decide` examples: `−1.0` gives `0xFFFFFFFFFFFFFFFF` with **no** flag, and `2^64` or `+∞` gives `0` with invalid. Like C, the sequence does not detect negative operands. **Domain of validity:** the sequence implements the ordinary-C conversion (`toUInt64?`, undefined outside its domain) only. It is *not* an Annex F conversion (`C.Double.toUInt64AnnexF`, §15), which must raise invalid for every out-of-range operand, e.g. `−1.0`. |
 | `f32ToI32ViaF64 x`, `f32ToI64ViaF64 x` (float → int through double) | `cvtss2sd`, `cvttsd2si` | `f32ToI32ViaF64_eq`: the result bits are those of `cvttss2si` (`F32.cvtt32With`). The flags are those of `cvttss2si` plus **DE iff `x` is subnormal** (raised by `cvtss2sd`), and that is the only difference. A signalling NaN gives invalid on both paths, and the integer indefinite value on both. `f32ToI32ViaF64_denormal_example` shows the difference. **Contract: result-only equality** (`f32ToI32ViaF64_result_only`, `f32ToI64ViaF64_result_only`). The sequence may replace `cvttss2si` where only the integer is observed, or where the input is known not to be subnormal (`f32ToI32ViaF64_snd_of_not_subnormal`); it is not flag-equivalent when MXCSR is observable (`f32ToI32ViaF64_flags_ne`: every subnormal input adds DE). Where flags must be preserved, use `cvttss2si`. |
 | `fabsF64`, `fnegF64`, `fabsF32`, `fnegF32` | `andpd 0x7FF…F`, `xorpd 0x800…0` | equal to `F64.abs`/`F64.neg` (§5) and to `C.Double.fabs`/`C.Double.neg`, for every bit pattern including NaNs. No flags are raised. |
@@ -3384,9 +3384,10 @@ reproduces every recorded result and flag (`lake test` block `f128-obs`).
 `F128.f128Policy_eq` (`AArch64Float/F128/Theory.lean`) states the relation
 to A64: `f128Policy = { aarch64Policy Env.default with nan := nanRules,
 intInvalid := saturateSign }`. So `sqrt`, the format conversions, the
-comparisons and the conversions from integers are the A64 specification at
-binary128 in every rounding mode (`sqrtWith_eq_fsqrt`, `toF64With_eq_fcvt`,
-`ltWith_eq`, `ofInt64With_eq_scvtf`, …); `+ - * /` and `fma` equal `fadd` …
+comparisons and the conversions from 128-bit integers are the A64
+specification at binary128 in every rounding mode (`sqrtWith_eq_fsqrt`,
+`toF64With_eq_fcvt`, `ltWith_eq`, `ofInt128With_eq_scvtf`, …), and the
+exact ones from 32- and 64-bit integers at FPCR = 0 (`ofInt64With_eq_scvtf`, …); `+ - * /` and `fma` equal `fadd` …
 `fmadd` whenever the result is not a NaN (`addWith_eq_fadd`, …); the
 truncating conversions equal `fcvtzs`/`fcvtzu` on non-NaN operands
 (`truncInt32With_eq_fcvtzs`, …). The differences are kernel-checked examples:
@@ -3418,8 +3419,8 @@ enables, so a caller with an FPCR `env` writes `F128.addWith env.mode`
   `ofF16 ofF32 ofF64` (from them, exact, so `ofF64With a` takes no rounding
   mode; a signalling NaN is quieted with invalid);
 - `ofInt32 ofInt64 ofUInt32 ofUInt64` on core's `Int32`, `Int64`, `UInt32`,
-  `UInt64`, and `ofInt128 ofUInt128` on `BitVec 128` (rounded once; exact
-  below `2^113`);
+  `UInt64` (exact, so `ofInt64With x` takes no rounding mode), and
+  `ofInt128 ofUInt128` on `BitVec 128` (rounded once; exact below `2^113`);
 - `truncInt32With … truncUInt128With`: C's casts as the runtime performs
   them, toward zero whatever the mode, inexact when the value changes,
   `saturateSign` otherwise, returning `Int32 × Flags` … `BitVec 128 ×
@@ -3435,7 +3436,11 @@ Classification, `sign`, `toRat?`, `neg` and `abs` are the value type's own
 There is no native path (Lean core has no binary128). Every function of
 `Basic.lean` has an integer implementation, installed by a `@[csimp]`
 lemma `F128.<name>_eq_fast : @F128.<name> = @Fast.F128.<name>`; the
-implementation reads `toBits` and builds its result with `F128.ofBits`:
+implementation reads `toBits` and builds its result with `F128.ofBits`,
+except that `eq`/`eqWith` compare the two words (equal words or two zeros,
+neither a NaN; invalid for a signalling NaN: `eqWith_eqG`) and
+`toF16`/`toF32`/`toF64` take the sign and exponent from `hi` and only the
+fraction as a `Nat` (`narrow_convG`):
 
 - the kernels (`addG`, `mulG`, `divG`, `sqrtG`, `fmaG`, the conversions and
   comparisons, `AArch64Float/F128/Fast.lean`) work on the fields of the
@@ -3466,14 +3471,17 @@ audit) walks the compiled call graph of probe callers of every `F128` and
 `C.LongDouble` entry point under each public import, with no fallback
 allowlist.  A probe covers an entry only if its compiled code reaches the
 entry or its fast implementation (a call the compiler erases does not
-count).  Its bite tests show that it fails on a missing hook, a
-specification call behind a fast helper, a wrong hook target, an
-incomplete probe set and an erased probe call.
+count; for a C view entry hooked to an `@[inline]` word function of
+`IEEEFloat.F128.Fast`, every declaration that function's compiled code
+calls must still be called).  Its bite tests show that it fails on a
+missing hook, a specification call behind a fast helper, a wrong hook
+target, an incomplete probe set and an erased probe call, an inlined one
+included.
 
 Throughput on this project's x86-64 host (`bench 200000 f128`, one core,
-`tests/bench-f128-baseline.txt`), in operations per second: add 0.40M, sub
-0.26M, mul 0.52M, div 0.42M, sqrt 0.38M, fma 0.43M, `toF64` 0.86M, `lt`
-1.0M. PLAN.md's target for binary128 is 10^5.
+`tests/bench-f128-baseline.txt`, 2026-12-18), in operations per second:
+add 0.61M, sub 0.67M, mul 0.74M, div 0.53M, sqrt 0.58M, fma 0.56M, `toF64`
+1.0M, `lt` 1.2M, `eq` 3.4M. PLAN.md's target for binary128 is 10^5.
 
 ### Literals and printing — `AArch64Float/F128/Literal.lean`, `Print.lean`
 
@@ -3507,8 +3515,9 @@ is reported (`DegenGuardFixture.lean`).
 that reads back to `x`, closest to `x` among those; `sfx` appends `L`. A
 NaN prints as `qnan:0x…` or `snan:0x…` with its payload, which
 `F128.parseHexOutput` reads back. Compiled code runs `toShortestDecimal`
-and the character printer `toDecChars` with the search on natural numbers
-(`toShortestDecimal_eq_impl`, `toDecChars_eq_fast`); the decimal exponent
+with the search on natural numbers (`toShortestDecimal_eq_impl`); the
+parsers' and printers' helpers on the bit pattern are private, so the text
+API is on `IEEEFloat.F128` alone; the decimal exponent
 of that search is computed on natural numbers too (`decExpN`,
 `IEEEFloat/Literal/ShortestFast.lean`). Theorems: the round trips
 `ofSignedLiteral?_toShortestDecimal`, `ofSignedLiteral?_toHexString` and

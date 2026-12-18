@@ -383,7 +383,7 @@ def benchF128 (n : Nat) : IO Unit := do
   benchX "f128 toF64" n xs fun (a, _, _) => (AArch64Float.F128.toF64With rm a).1.bits
   benchX "f128 ofF64" n i64 fun (a, _, _) => fl (AArch64Float.F128.ofF64With a)
   benchX "f128 truncInt64" n xs fun (a, _, _) => (AArch64Float.F128.truncInt64With a).1.toUInt64
-  benchX "f128 ofInt64" n i64 fun (_, a, _) => fl (AArch64Float.F128.ofInt64With rm a)
+  benchX "f128 ofInt64" n i64 fun (_, a, _) => fl (AArch64Float.F128.ofInt64With a)
   benchX "f128 lt" n xs fun (a, b, _) => ob' (AArch64Float.F128.ltWith a b)
   benchX "f128 eq" n xs fun (a, b, _) => ob' (AArch64Float.F128.eqWith a b)
 

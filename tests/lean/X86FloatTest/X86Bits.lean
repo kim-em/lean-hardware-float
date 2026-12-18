@@ -135,9 +135,9 @@ def eq (a : BitVec 64) (b : BitVec 64) : Bool := X86Float.F64.eq (IEEEFloat.F64.
 def lt (a : BitVec 64) (b : BitVec 64) : Bool := X86Float.F64.lt (IEEEFloat.F64.ofBits a) (IEEEFloat.F64.ofBits b)
 def le (a : BitVec 64) (b : BitVec 64) : Bool := X86Float.F64.le (IEEEFloat.F64.ofBits a) (IEEEFloat.F64.ofBits b)
 def unordered (a : BitVec 64) (b : BitVec 64) : Bool := X86Float.F64.unordered (IEEEFloat.F64.ofBits a) (IEEEFloat.F64.ofBits b)
-def ofInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 64 × Flags := (let r := X86Float.F64.ofInt32With rm (Int32.ofBitVec n); (r.1.toBits, r.2))
+def ofInt32With (n : BitVec 32) : BitVec 64 × Flags := (let r := X86Float.F64.ofInt32With (Int32.ofBitVec n); (r.1.toBits, r.2))
 def ofInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 64 × Flags := (let r := X86Float.F64.ofInt64With rm (Int64.ofBitVec n); (r.1.toBits, r.2))
-def ofUInt32With (rm : RoundingMode) (n : BitVec 32) : BitVec 64 × Flags := (let r := X86Float.F64.ofUInt32With rm (UInt32.ofBitVec n); (r.1.toBits, r.2))
+def ofUInt32With (n : BitVec 32) : BitVec 64 × Flags := (let r := X86Float.F64.ofUInt32With (UInt32.ofBitVec n); (r.1.toBits, r.2))
 def ofUInt64With (rm : RoundingMode) (n : BitVec 64) : BitVec 64 × Flags := (let r := X86Float.F64.ofUInt64With rm (UInt64.ofBitVec n); (r.1.toBits, r.2))
 def ofInt32 (n : BitVec 32) : BitVec 64 := (X86Float.F64.ofInt32 (Int32.ofBitVec n)).toBits
 def ofInt64 (n : BitVec 64) : BitVec 64 := (X86Float.F64.ofInt64 (Int64.ofBitVec n)).toBits

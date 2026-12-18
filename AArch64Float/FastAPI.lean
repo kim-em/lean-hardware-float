@@ -728,9 +728,9 @@ def toF32 (a : F64) : F32 := (toF32With .nearestEven a).1
 def toF32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F32 :=
   Fast.finishU Fast.v32 impl env env.fz
     (Fast.fcvtU env env.mode Format.binary64 Format.binary32 a.bits)
-def ofInt32With (rm : RoundingMode) (n : Int32) : F64 × Flags :=
-  Fast.out64 (Fast.ofIntU Format.binary64 Env.default rm n.toInt)
-def ofInt32 (n : Int32) : F64 := (ofInt32With .nearestEven n).1
+def ofInt32With (n : Int32) : F64 × Flags :=
+  Fast.out64 (Fast.ofIntU Format.binary64 Env.default .nearestEven n.toInt)
+def ofInt32 (n : Int32) : F64 := (ofInt32With n).1
 def ofInt32Env (env : Env) (n : Int32) (impl : TrapImpl := {}) : Outcome F64 :=
   Fast.finishU Fast.v64 impl env false (Fast.ofIntU Format.binary64 env env.mode n.toInt)
 def ofInt64With (rm : RoundingMode) (n : Int64) : F64 × Flags :=
@@ -738,9 +738,9 @@ def ofInt64With (rm : RoundingMode) (n : Int64) : F64 × Flags :=
 def ofInt64 (n : Int64) : F64 := (ofInt64With .nearestEven n).1
 def ofInt64Env (env : Env) (n : Int64) (impl : TrapImpl := {}) : Outcome F64 :=
   Fast.finishU Fast.v64 impl env false (Fast.ofIntU Format.binary64 env env.mode n.toInt)
-def ofUInt32With (rm : RoundingMode) (n : UInt32) : F64 × Flags :=
-  Fast.out64 (Fast.ofIntU Format.binary64 Env.default rm (n.toNat : Int))
-def ofUInt32 (n : UInt32) : F64 := (ofUInt32With .nearestEven n).1
+def ofUInt32With (n : UInt32) : F64 × Flags :=
+  Fast.out64 (Fast.ofIntU Format.binary64 Env.default .nearestEven (n.toNat : Int))
+def ofUInt32 (n : UInt32) : F64 := (ofUInt32With n).1
 def ofUInt32Env (env : Env) (n : UInt32) (impl : TrapImpl := {}) : Outcome F64 :=
   Fast.finishU Fast.v64 impl env false (Fast.ofIntU Format.binary64 env env.mode (n.toNat : Int))
 def ofUInt64With (rm : RoundingMode) (n : UInt64) : F64 × Flags :=

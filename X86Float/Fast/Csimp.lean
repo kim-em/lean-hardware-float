@@ -43,11 +43,11 @@ namespace F64
 @[csimp] theorem sqrtWith_eq_fast : @sqrtWith = @Fast.F64.sqrtWith := by
   funext rm a; rw [Fast.F64.sqrtWith_eq_ref]; exact congrArg _ (SSE.ref_sqrt_eq_spec ..).symm
 @[csimp] theorem ofInt32With_eq_fast : @ofInt32With = @Fast.F64.ofInt32With := by
-  funext rm n; rw [Fast.F64.ofInt32With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext n; rw [Fast.F64.ofInt32With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofInt64With_eq_fast : @ofInt64With = @Fast.F64.ofInt64With := by
   funext rm n; rw [Fast.F64.ofInt64With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofUInt32With_eq_fast : @ofUInt32With = @Fast.F64.ofUInt32With := by
-  funext rm n; rw [Fast.F64.ofUInt32With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
+  funext n; rw [Fast.F64.ofUInt32With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofUInt64With_eq_fast : @ofUInt64With = @Fast.F64.ofUInt64With := by
   funext rm n; rw [Fast.F64.ofUInt64With, Fast.F64.ofIntWith_eq_ref]; exact congrArg _ (IEEEFloat.Ref.ofInt_eq_spec ..).symm
 @[csimp] theorem ofInt128With_eq_fast : @ofInt128With = @Fast.F64.ofInt128With := by

@@ -254,9 +254,9 @@ def fromF64 (op : String) (env : Env) (fpsrIn a : Nat) : Option Expect :=
 def toF64 (op : String) (env : Env) (fpsrIn a : Nat) : Option Expect :=
   let ck := @check F64 _ f64N fpsrIn env
   match op with
-  | "scvtf_w2d" => let v := Int32.ofBitVec (BitVec.ofNat 32 a); some (ck (F64.ofInt32Env env v) (rnd env fun rm => F64.ofInt32With rm v) (F64.ofInt32 v))
+  | "scvtf_w2d" => let v := Int32.ofBitVec (BitVec.ofNat 32 a); some (ck (F64.ofInt32Env env v) (rnd env fun _ => F64.ofInt32With v) (F64.ofInt32 v))
   | "scvtf_x2d" => let v := Int64.ofBitVec (BitVec.ofNat 64 a); some (ck (F64.ofInt64Env env v) (rnd env fun rm => F64.ofInt64With rm v) (F64.ofInt64 v))
-  | "ucvtf_w2d" => let v := UInt32.ofBitVec (BitVec.ofNat 32 a); some (ck (F64.ofUInt32Env env v) (rnd env fun rm => F64.ofUInt32With rm v) (F64.ofUInt32 v))
+  | "ucvtf_w2d" => let v := UInt32.ofBitVec (BitVec.ofNat 32 a); some (ck (F64.ofUInt32Env env v) (rnd env fun _ => F64.ofUInt32With v) (F64.ofUInt32 v))
   | "ucvtf_x2d" => let v := UInt64.ofBitVec (BitVec.ofNat 64 a); some (ck (F64.ofUInt64Env env v) (rnd env fun rm => F64.ofUInt64With rm v) (F64.ofUInt64 v))
   | _ => none
 

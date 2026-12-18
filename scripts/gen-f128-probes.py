@@ -90,10 +90,10 @@ namespace X86FloatTest.{modname}
         fh.write('\n'.join(lines))
 
 
-# the operations, and the public literal and printing entries (their helpers
-# `…Impl`, `toDecCharsFast`, `toHexChars` and `lSuffixChars` are not entry points)
+# the operations, and the public literal and printing entries (their `…Impl`
+# forms are not entry points; the helpers on the bit pattern are private)
 f128_text = ['ofCLiteralWith?', 'ofCLiteral?', 'ofSignedLiteral?', 'toHexString',
-             'toShortestDecimal', 'toDecChars', 'parseHexOutput']
+             'toShortestDecimal', 'parseHexOutput']
 f128 = entries_of('AArch64Float/F128/Basic.lean') + [
     e for e in entries_of('AArch64Float/F128/Literal.lean') + entries_of('AArch64Float/F128/Print.lean')
     if e[0] in f128_text]

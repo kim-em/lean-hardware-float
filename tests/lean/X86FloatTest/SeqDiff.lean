@@ -67,7 +67,7 @@ def seqOps : List SeqOp := [
     spec := fun rm a _ => some (o32 (F32.ofUInt64With rm a)) },
   { name := "seq_u32tosd", src := .i32, dst := .f64
     seq := fun rm a _ => o64 (u32ToF64With rm a.toUInt32)
-    spec := fun rm a _ => some (o64 (F64.ofUInt32With rm a.toUInt32)) },
+    spec := fun _ a _ => some (o64 (F64.ofUInt32With a.toUInt32)) },
   { name := "seq_u32toss", src := .i32, dst := .f32
     seq := fun rm a _ => o32 (u32ToF32With rm a.toUInt32)
     spec := fun rm a _ => some (o32 (F32.ofUInt32With rm a.toUInt32)) },

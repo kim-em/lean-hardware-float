@@ -37,7 +37,9 @@ observed policy `f128Policy`, as instances of the generic ones:
   - on every operand, the comparisons (`compareWith_eq`, `eqWith_eq`
     …), the conversions between formats (`toF64With_eq_fcvt` …,
     `ofF64With_eq_fcvt` …), the integer to binary128 conversions
-    (`ofInt64With_eq_scvtf` …) and `sqrtl` (`sqrtWith_eq_fsqrt`);
+    (`ofInt128With_eq_scvtf` …; the exact 32- and 64-bit ones, like the
+    exact widenings, at FPCR = 0: `ofInt64With_eq_scvtf` …) and `sqrtl`
+    (`sqrtWith_eq_fsqrt`);
   - on non-NaN operands with a non-NaN result, `+ - * /` and `fmal`
     (`addWith_eq_fadd` …, `fmaWith_eq_fmadd`);
   - on non-NaN operands, the truncating conversions to integers
@@ -323,21 +325,23 @@ theorem ofF64With_eq_fcvt (a : F64) :
     ofF64With a = lift (Spec.fcvt Env.default Format.binary64 fmt a.toBits) := by
   unfold ofF64With; rw [f128Policy_eq]; rfl
 
-/-- Integer to binary128 is A64 `scvtf`/`ucvtf` at binary128. -/
+/-- Integer to binary128 is A64 `scvtf`/`ucvtf` at binary128: at FPCR = 0
+for the exact 32- and 64-bit sources, in the rounding mode of `env` for the
+128-bit ones. -/
 theorem ofInt32With_eq_scvtf (x : Int32) :
-    ofInt32With env.mode x = lift (Spec.scvtf fmt (a64Env env) x.toBitVec) := by
+    ofInt32With x = lift (Spec.scvtf fmt Env.default x.toBitVec) := by
   unfold ofInt32With; rw [f128Policy_eq]; rfl
 theorem ofInt64With_eq_scvtf (x : Int64) :
-    ofInt64With env.mode x = lift (Spec.scvtf fmt (a64Env env) x.toBitVec) := by
+    ofInt64With x = lift (Spec.scvtf fmt Env.default x.toBitVec) := by
   unfold ofInt64With; rw [f128Policy_eq]; rfl
 theorem ofInt128With_eq_scvtf (x : BitVec 128) :
     ofInt128With env.mode x = lift (Spec.scvtf fmt (a64Env env) x) := by
   unfold ofInt128With; rw [f128Policy_eq]; rfl
 theorem ofUInt32With_eq_ucvtf (x : UInt32) :
-    ofUInt32With env.mode x = lift (Spec.ucvtf fmt (a64Env env) x.toBitVec) := by
+    ofUInt32With x = lift (Spec.ucvtf fmt Env.default x.toBitVec) := by
   unfold ofUInt32With; rw [f128Policy_eq]; rfl
 theorem ofUInt64With_eq_ucvtf (x : UInt64) :
-    ofUInt64With env.mode x = lift (Spec.ucvtf fmt (a64Env env) x.toBitVec) := by
+    ofUInt64With x = lift (Spec.ucvtf fmt Env.default x.toBitVec) := by
   unfold ofUInt64With; rw [f128Policy_eq]; rfl
 theorem ofUInt128With_eq_ucvtf (x : BitVec 128) :
     ofUInt128With env.mode x = lift (Spec.ucvtf fmt (a64Env env) x) := by
@@ -912,28 +916,23 @@ theorem ofInt_exact (rm : RoundingMode) {n : Int} (hn : n.natAbs ≤ 2 ^ 113) :
     refine ⟨?_, hfl⟩
     unfold Bits.toRat?; rw [h1, decode_encode h2, ← h1, h3]
 
-section
-variable (rm : RoundingMode)
-
 /-- Every 32- and 64-bit integer, signed or unsigned, converts exactly. -/
 theorem ofInt64With_exact (x : Int64) :
-    (ofInt64With rm x).1.toRat? = some (x.toInt : Rat) ∧ (ofInt64With rm x).2 = {} := by
-  have h := ofInt_exact rm (n := x.toInt) (by have := Int64.le_toInt x; have := Int64.toInt_lt x; simp at *; lia)
+    (ofInt64With x).1.toRat? = some (x.toInt : Rat) ∧ (ofInt64With x).2 = {} := by
+  have h := ofInt_exact .nearestEven (n := x.toInt) (by have := Int64.le_toInt x; have := Int64.toInt_lt x; simp at *; lia)
   exact ⟨(IEEEFloat.F128.toRat?_ofBits _).trans h.1, h.2⟩
 theorem ofUInt64With_exact (x : UInt64) :
-    (ofUInt64With rm x).1.toRat? = some ((x.toNat : Int) : Rat) ∧ (ofUInt64With rm x).2 = {} := by
-  have h := ofInt_exact rm (n := (x.toNat : Int)) (by have := x.toNat_lt; simp; lia)
+    (ofUInt64With x).1.toRat? = some ((x.toNat : Int) : Rat) ∧ (ofUInt64With x).2 = {} := by
+  have h := ofInt_exact .nearestEven (n := (x.toNat : Int)) (by have := x.toNat_lt; simp; lia)
   exact ⟨(IEEEFloat.F128.toRat?_ofBits _).trans h.1, h.2⟩
 theorem ofInt32With_exact (x : Int32) :
-    (ofInt32With rm x).1.toRat? = some (x.toInt : Rat) ∧ (ofInt32With rm x).2 = {} := by
-  have h := ofInt_exact rm (n := x.toInt) (by have := Int32.le_toInt x; have := Int32.toInt_lt x; simp at *; lia)
+    (ofInt32With x).1.toRat? = some (x.toInt : Rat) ∧ (ofInt32With x).2 = {} := by
+  have h := ofInt_exact .nearestEven (n := x.toInt) (by have := Int32.le_toInt x; have := Int32.toInt_lt x; simp at *; lia)
   exact ⟨(IEEEFloat.F128.toRat?_ofBits _).trans h.1, h.2⟩
 theorem ofUInt32With_exact (x : UInt32) :
-    (ofUInt32With rm x).1.toRat? = some ((x.toNat : Int) : Rat) ∧ (ofUInt32With rm x).2 = {} := by
-  have h := ofInt_exact rm (n := (x.toNat : Int)) (by have := x.toNat_lt; simp; lia)
+    (ofUInt32With x).1.toRat? = some ((x.toNat : Int) : Rat) ∧ (ofUInt32With x).2 = {} := by
+  have h := ofInt_exact .nearestEven (n := (x.toNat : Int)) (by have := x.toNat_lt; simp; lia)
   exact ⟨(IEEEFloat.F128.toRat?_ofBits _).trans h.1, h.2⟩
-
-end
 
 /-- The 113-bit threshold: `2^113` converts exactly, `2^113 + 1` (114
 significant bits) rounds to it, inexact. -/

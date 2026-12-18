@@ -91,11 +91,11 @@ theorem sqrtRange : (fmt.fracBits : Int) ≤ -fmt.emin := by decide
 
 @[csimp] theorem eqWith_eq_fast : @eqWith = @Fast.F128.eqWith := by
   funext a b
-  exact (eqG_eq wf a.toBits b.toBits).symm
+  exact ((eqWith_eqG a b).trans (eqG_eq wf a.toBits b.toBits)).symm
 
 @[csimp] theorem eq_eq_fast : @eq = @Fast.F128.eq := by
   funext a b
-  exact congrArg Prod.fst (eqG_eq wf a.toBits b.toBits).symm
+  exact congrArg Prod.fst ((eqWith_eqG a b).trans (eqG_eq wf a.toBits b.toBits)).symm
 
 @[csimp] theorem ltWith_eq_fast : @ltWith = @Fast.F128.ltWith := by
   funext a b
@@ -123,11 +123,12 @@ theorem sqrtRange : (fmt.fracBits : Int) ≤ -fmt.emin := by decide
 
 @[csimp] theorem toF16With_eq_fast : @toF16With = @Fast.F128.toF16With := by
   funext rm a
-  exact congrArg F16.lift (conv_spec fmt Format.binary16 rm a.toBits).symm
+  exact congrArg F16.lift ((narrow_convG _ rm a).trans (conv_spec fmt Format.binary16 rm a.toBits)).symm
 
 @[csimp] theorem toF16_eq_fast : @toF16 = @Fast.F128.toF16 := by
   funext a
-  exact congrArg (fun r => F16.ofBits r.1) (conv_spec fmt Format.binary16 .nearestEven a.toBits).symm
+  exact congrArg (fun r => F16.ofBits r.1)
+    ((narrow_convG _ .nearestEven a).trans (conv_spec fmt Format.binary16 .nearestEven a.toBits)).symm
 
 @[csimp] theorem ofF16With_eq_fast : @ofF16With = @Fast.F128.ofF16With := by
   funext a
@@ -139,11 +140,12 @@ theorem sqrtRange : (fmt.fracBits : Int) ≤ -fmt.emin := by decide
 
 @[csimp] theorem toF32With_eq_fast : @toF32With = @Fast.F128.toF32With := by
   funext rm a
-  exact congrArg F32.lift (conv_spec fmt Format.binary32 rm a.toBits).symm
+  exact congrArg F32.lift ((narrow_convG _ rm a).trans (conv_spec fmt Format.binary32 rm a.toBits)).symm
 
 @[csimp] theorem toF32_eq_fast : @toF32 = @Fast.F128.toF32 := by
   funext a
-  exact congrArg (fun r => F32.ofBits r.1) (conv_spec fmt Format.binary32 .nearestEven a.toBits).symm
+  exact congrArg (fun r => F32.ofBits r.1)
+    ((narrow_convG _ .nearestEven a).trans (conv_spec fmt Format.binary32 .nearestEven a.toBits)).symm
 
 @[csimp] theorem ofF32With_eq_fast : @ofF32With = @Fast.F128.ofF32With := by
   funext a
@@ -155,11 +157,12 @@ theorem sqrtRange : (fmt.fracBits : Int) ≤ -fmt.emin := by decide
 
 @[csimp] theorem toF64With_eq_fast : @toF64With = @Fast.F128.toF64With := by
   funext rm a
-  exact congrArg F64.lift (conv_spec fmt Format.binary64 rm a.toBits).symm
+  exact congrArg F64.lift ((narrow_convG _ rm a).trans (conv_spec fmt Format.binary64 rm a.toBits)).symm
 
 @[csimp] theorem toF64_eq_fast : @toF64 = @Fast.F128.toF64 := by
   funext a
-  exact congrArg (fun r => F64.ofBits r.1) (conv_spec fmt Format.binary64 .nearestEven a.toBits).symm
+  exact congrArg (fun r => F64.ofBits r.1)
+    ((narrow_convG _ .nearestEven a).trans (conv_spec fmt Format.binary64 .nearestEven a.toBits)).symm
 
 @[csimp] theorem ofF64With_eq_fast : @ofF64With = @Fast.F128.ofF64With := by
   funext a
@@ -170,16 +173,16 @@ theorem sqrtRange : (fmt.fracBits : Int) ≤ -fmt.emin := by decide
   exact congrArg (fun r => IEEEFloat.F128.ofBits r.1) (conv_spec Format.binary64 fmt .nearestEven a.toBits).symm
 
 @[csimp] theorem ofInt32With_eq_fast : @ofInt32With = @Fast.F128.ofInt32With := by
-  funext rm x
-  exact congrArg lift (ofInt_spec (f := fmt) rm x.toInt).symm
+  funext x
+  exact congrArg lift (ofInt_spec (f := fmt) .nearestEven x.toInt).symm
 
 @[csimp] theorem ofInt32_eq_fast : @ofInt32 = @Fast.F128.ofInt32 := by
   funext x
   exact congrArg (fun r => IEEEFloat.F128.ofBits r.1) (ofInt_spec (f := fmt) .nearestEven x.toInt).symm
 
 @[csimp] theorem ofInt64With_eq_fast : @ofInt64With = @Fast.F128.ofInt64With := by
-  funext rm x
-  exact congrArg lift (ofInt_spec (f := fmt) rm x.toInt).symm
+  funext x
+  exact congrArg lift (ofInt_spec (f := fmt) .nearestEven x.toInt).symm
 
 @[csimp] theorem ofInt64_eq_fast : @ofInt64 = @Fast.F128.ofInt64 := by
   funext x
@@ -194,16 +197,16 @@ theorem sqrtRange : (fmt.fracBits : Int) ≤ -fmt.emin := by decide
   exact congrArg (fun r => IEEEFloat.F128.ofBits r.1) (ofInt_spec (f := fmt) .nearestEven x.toInt).symm
 
 @[csimp] theorem ofUInt32With_eq_fast : @ofUInt32With = @Fast.F128.ofUInt32With := by
-  funext rm x
-  exact congrArg lift (ofInt_spec (f := fmt) rm (x.toNat : Int)).symm
+  funext x
+  exact congrArg lift (ofInt_spec (f := fmt) .nearestEven (x.toNat : Int)).symm
 
 @[csimp] theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F128.ofUInt32 := by
   funext x
   exact congrArg (fun r => IEEEFloat.F128.ofBits r.1) (ofInt_spec (f := fmt) .nearestEven (x.toNat : Int)).symm
 
 @[csimp] theorem ofUInt64With_eq_fast : @ofUInt64With = @Fast.F128.ofUInt64With := by
-  funext rm x
-  exact congrArg lift (ofInt_spec (f := fmt) rm (x.toNat : Int)).symm
+  funext x
+  exact congrArg lift (ofInt_spec (f := fmt) .nearestEven (x.toNat : Int)).symm
 
 @[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F128.ofUInt64 := by
   funext x

@@ -136,14 +136,14 @@ def ofF64With (a : F64) : F128 × Flags :=
 /-! ## Integers to binary128 -/
 
 /-- From a signed 32-bit integer (exact). -/
-def ofInt32With (rm : RoundingMode) (x : Int32) : F128 × Flags :=
-  lift (IEEEFloat.Spec.ofInt f128Policy fmt rm x.toInt)
-@[inherit_doc ofInt32With] def ofInt32 (x : Int32) : F128 := (ofInt32With .nearestEven x).1
+def ofInt32With (x : Int32) : F128 × Flags :=
+  lift (IEEEFloat.Spec.ofInt f128Policy fmt .nearestEven x.toInt)
+@[inherit_doc ofInt32With] def ofInt32 (x : Int32) : F128 := (ofInt32With x).1
 
 /-- From a signed 64-bit integer (exact). -/
-def ofInt64With (rm : RoundingMode) (x : Int64) : F128 × Flags :=
-  lift (IEEEFloat.Spec.ofInt f128Policy fmt rm x.toInt)
-@[inherit_doc ofInt64With] def ofInt64 (x : Int64) : F128 := (ofInt64With .nearestEven x).1
+def ofInt64With (x : Int64) : F128 × Flags :=
+  lift (IEEEFloat.Spec.ofInt f128Policy fmt .nearestEven x.toInt)
+@[inherit_doc ofInt64With] def ofInt64 (x : Int64) : F128 := (ofInt64With x).1
 
 /-- From a signed 128-bit integer, rounded once. -/
 def ofInt128With (rm : RoundingMode) (x : BitVec 128) : F128 × Flags :=
@@ -151,14 +151,14 @@ def ofInt128With (rm : RoundingMode) (x : BitVec 128) : F128 × Flags :=
 @[inherit_doc ofInt128With] def ofInt128 (x : BitVec 128) : F128 := (ofInt128With .nearestEven x).1
 
 /-- From an unsigned 32-bit integer (exact). -/
-def ofUInt32With (rm : RoundingMode) (x : UInt32) : F128 × Flags :=
-  lift (IEEEFloat.Spec.ofInt f128Policy fmt rm (x.toNat : Int))
-@[inherit_doc ofUInt32With] def ofUInt32 (x : UInt32) : F128 := (ofUInt32With .nearestEven x).1
+def ofUInt32With (x : UInt32) : F128 × Flags :=
+  lift (IEEEFloat.Spec.ofInt f128Policy fmt .nearestEven (x.toNat : Int))
+@[inherit_doc ofUInt32With] def ofUInt32 (x : UInt32) : F128 := (ofUInt32With x).1
 
 /-- From an unsigned 64-bit integer (exact). -/
-def ofUInt64With (rm : RoundingMode) (x : UInt64) : F128 × Flags :=
-  lift (IEEEFloat.Spec.ofInt f128Policy fmt rm (x.toNat : Int))
-@[inherit_doc ofUInt64With] def ofUInt64 (x : UInt64) : F128 := (ofUInt64With .nearestEven x).1
+def ofUInt64With (x : UInt64) : F128 × Flags :=
+  lift (IEEEFloat.Spec.ofInt f128Policy fmt .nearestEven (x.toNat : Int))
+@[inherit_doc ofUInt64With] def ofUInt64 (x : UInt64) : F128 := (ofUInt64With x).1
 
 /-- From an unsigned 128-bit integer, rounded once. -/
 def ofUInt128With (rm : RoundingMode) (x : BitVec 128) : F128 × Flags :=

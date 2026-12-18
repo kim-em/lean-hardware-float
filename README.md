@@ -73,7 +73,9 @@ An operation `op` runs in the default environment (MXCSR or FPCR at its
 reset value), `opWith rm` rounds in `rm` and returns the flags too (an
 operation that does not round takes no `rm`), and `opEnv env` takes the
 whole MXCSR (x86 binary32 and binary64) or FPCR and returns the outcome with
-trapped exceptions.
+trapped exceptions. binary128 has no `opEnv` form: a caller with an FPCR
+`env` passes `env.mode` to `opWith` (`F128.addWith env.mode a b`); the
+binary128 routines read no other FPCR control.
 
 ```lean
 import X86Float

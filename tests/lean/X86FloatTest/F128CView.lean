@@ -245,12 +245,12 @@ def check (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 1
   for d in A64C.specials64 ++ A64C.randoms 64 20 12 do
     checked := checked + 1
     let r : Bits fmt := faultFloat (f := fmt) k (C.LongDouble.ofDouble (.ofBits d)).toBits
-    if !(IEEEFloat.C.decConvertPermitted Format.binary64 fmt d r).decide then
+    if !decide (C.LongDouble.OfDoublePermitted (.ofBits d) (q r)) then
       report s!"ofDouble {d.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
   for s in A64C.specials32 ++ A64C.randoms 32 20 13 do
     checked := checked + 1
     let r : Bits fmt := faultFloat (f := fmt) k (C.LongDouble.ofFloat (.ofBits s)).toBits
-    if !(IEEEFloat.C.decConvertPermitted Format.binary32 fmt s r).decide then
+    if !decide (C.LongDouble.OfFloatPermitted (.ofBits s) (q r)) then
       report s!"ofFloat {s.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
   -- integers to `long double`, against the reference rounding
   let ns64 := A64C.intSpecials ++ A64C.randoms 64 20 14

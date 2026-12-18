@@ -56,15 +56,15 @@ def p_toF64With (rm : RoundingMode) (a : F128) : F64 × Flags := F128.toF64With 
 def p_toF64 (a : F128) : F64 := F128.toF64 a
 def p_ofF64With (a : F64) : F128 × Flags := F128.ofF64With a
 def p_ofF64 (a : F64) : F128 := F128.ofF64 a
-def p_ofInt32With (rm : RoundingMode) (x : Int32) : F128 × Flags := F128.ofInt32With rm x
+def p_ofInt32With (x : Int32) : F128 × Flags := F128.ofInt32With x
 def p_ofInt32 (x : Int32) : F128 := F128.ofInt32 x
-def p_ofInt64With (rm : RoundingMode) (x : Int64) : F128 × Flags := F128.ofInt64With rm x
+def p_ofInt64With (x : Int64) : F128 × Flags := F128.ofInt64With x
 def p_ofInt64 (x : Int64) : F128 := F128.ofInt64 x
 def p_ofInt128With (rm : RoundingMode) (x : BitVec 128) : F128 × Flags := F128.ofInt128With rm x
 def p_ofInt128 (x : BitVec 128) : F128 := F128.ofInt128 x
-def p_ofUInt32With (rm : RoundingMode) (x : UInt32) : F128 × Flags := F128.ofUInt32With rm x
+def p_ofUInt32With (x : UInt32) : F128 × Flags := F128.ofUInt32With x
 def p_ofUInt32 (x : UInt32) : F128 := F128.ofUInt32 x
-def p_ofUInt64With (rm : RoundingMode) (x : UInt64) : F128 × Flags := F128.ofUInt64With rm x
+def p_ofUInt64With (x : UInt64) : F128 × Flags := F128.ofUInt64With x
 def p_ofUInt64 (x : UInt64) : F128 := F128.ofUInt64 x
 def p_ofUInt128With (rm : RoundingMode) (x : BitVec 128) : F128 × Flags := F128.ofUInt128With rm x
 def p_ofUInt128 (x : BitVec 128) : F128 := F128.ofUInt128 x
@@ -89,7 +89,6 @@ def p_toUInt128? (a : F128) : Option (BitVec 128) := F128.toUInt128? a
 def p_ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (F128 × Flags) := F128.ofCLiteralWith? rm s
 def p_ofCLiteral? (s : String) : Except ParseError (F128 × Flags) := F128.ofCLiteral? s
 def p_ofSignedLiteral? (s : String) : Except ParseError (F128 × Flags) := F128.ofSignedLiteral? s
-def p_toDecChars (x : Bits fmt) (suffix : Bool) : List Char := F128.toDecChars x suffix
 def p_toHexString (x : F128) (suffix : Bool := false) : String := F128.toHexString x suffix
 def p_toShortestDecimal (x : F128) (suffix : Bool := false) : String := F128.toShortestDecimal x suffix
 def p_parseHexOutput (s : String) : Option F128 := F128.parseHexOutput s

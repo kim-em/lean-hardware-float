@@ -110,9 +110,9 @@ theorem toF32With_eq_ref (rm : RoundingMode) (a : F64) :
     toF32With rm a = F32.lift (Ref.convert x86Policy rm Format.binary64 Format.binary32 a.toBits) := by
   rw [← convertU_eq good_binary64 good_binary32 rm a.toBits, toNat_bits64, toF32With, out32_eq]; rfl
 
-def ofInt32With (rm : RoundingMode) (n : Int32) : F64 × Flags := ofIntWith rm n.toInt
+def ofInt32With (n : Int32) : F64 × Flags := ofIntWith .nearestEven n.toInt
 def ofInt64With (rm : RoundingMode) (n : Int64) : F64 × Flags := ofIntWith rm n.toInt
-def ofUInt32With (rm : RoundingMode) (n : UInt32) : F64 × Flags := ofIntWith rm n.toNat
+def ofUInt32With (n : UInt32) : F64 × Flags := ofIntWith .nearestEven n.toNat
 def ofUInt64With (rm : RoundingMode) (n : UInt64) : F64 × Flags := ofIntWith rm n.toNat
 def ofInt128With (rm : RoundingMode) (n : BitVec 128) : F64 × Flags := ofIntWith rm n.toInt
 def ofUInt128With (rm : RoundingMode) (n : BitVec 128) : F64 × Flags := ofIntWith rm n.toNat

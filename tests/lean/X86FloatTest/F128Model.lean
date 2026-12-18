@@ -195,11 +195,11 @@ def evalApi (op : String) (env : Env) (a b c : Nat) : Option Out :=
   | "tou32" => let r := F128.truncUInt32With x; outBV (r.1.toBitVec, r.2)
   | "tou64" => let r := F128.truncUInt64With x; outBV (r.1.toBitVec, r.2)
   | "tou128" => outBV (F128.truncUInt128With x)
-  | "fromi32" => outQ (F128.ofInt32With rm (Int32.ofBitVec (BitVec.ofNat 32 a)))
-  | "fromi64" => outQ (F128.ofInt64With rm (Int64.ofBitVec (BitVec.ofNat 64 a)))
+  | "fromi32" => outQ (F128.ofInt32With (Int32.ofBitVec (BitVec.ofNat 32 a)))
+  | "fromi64" => outQ (F128.ofInt64With (Int64.ofBitVec (BitVec.ofNat 64 a)))
   | "fromi128" => outQ (F128.ofInt128With rm (BitVec.ofNat 128 a))
-  | "fromu32" => outQ (F128.ofUInt32With rm (UInt32.ofNat a))
-  | "fromu64" => outQ (F128.ofUInt64With rm (UInt64.ofNat a))
+  | "fromu32" => outQ (F128.ofUInt32With (UInt32.ofNat a))
+  | "fromu64" => outQ (F128.ofUInt64With (UInt64.ofNat a))
   | "fromu128" => outQ (F128.ofUInt128With rm (BitVec.ofNat 128 a))
   | _ => none
 

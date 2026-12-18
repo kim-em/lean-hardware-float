@@ -94,6 +94,11 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - `isFiniteU`, `clsU`, `toIntU`, `toRatU` are `IEEEFloat.Fast` (`IEEEFloat/Fast/Bits.lean`; `X86Float/Fast/Bits.lean` is removed); the AArch64 C view's copies of `isFiniteU`/`clsU` are removed.
 - **binary128 value type:** `IEEEFloat.F128` (`IEEEFloat/Types.lean`) is `{lo hi : UInt64}`, with `toBits : BitVec 128` (`hi ++ lo`), `ofBits`, `toBits_ofBits`/`ofBits_toBits`, `toNat_toBits`, `@[ext]`, bitwise `DecidableEq`, `Hashable`, `Inhabited` (+0), a `Repr` that reads back (`IEEEFloat.F128.ofBits 0x…#128`), a shortest-decimal `ToString`, `lift`, and `cls`/`isNaN`/`isSNaN`/`isQNaN`/`isInf`/`isZero`/`isFinite`/`isSubnormal`/`isNormal`/`sign`/`toRat?`/`neg`/`abs` compiled through word-level `@[csimp]` hooks (`IEEEFloat.F128.Fast`, checked by `ValueTypesCsimpCheck`); compiled `ofBits` reads the two words off the natural number (`Fast.ofBits`, `ofBits_eq_fast`).
 - **binary128 API on `IEEEFloat.F128`:** every `AArch64Float.F128` operation (`Basic.lean`, `FastAPI.lean`, `Csimp.lean`, `Theory.lean`, `Literal.lean`, `Print.lean`) and the C view `C.LongDouble` (`T := IEEEFloat.F128`, its `@[csimp]` hooks and `C/LongDoublePermitted.lean`, stated on `toBits`) take and return `IEEEFloat.F128`, with `toF16/32/64` and `ofF16/32/64` on `IEEEFloat.F16`/`F32`/`F64`, integers as `Int32`/`Int64`/`UInt32`/`UInt64` and 128-bit integers as `BitVec 128`; `opWith env` is `opWith rm` (the routines read only the rounding mode: `F128.addWith env.mode`), `ofF16With`/`ofF32With`/`ofF64With` and the comparisons take no `rm`, `truncInt32 … truncUInt128` are `truncInt32With … truncUInt128With` (value and flags) with `truncInt32 …` the value alone; `F128.T`, `F128.neg`/`abs`/`isNaN`/`isSNaN`/`isInf`/`isFinite`/`isZero`/`isSubnormal`/`signbit` (use the value type's, `signbit` is `sign`) and `Fast.C.LongDouble.clsG` are removed; `C.LongDouble.copysign` compiles to a mask of the two `hi` fields; `C.LongDouble.binEval`/`unEval` are on `T`, with `binBits`/`unBits` on the bit pattern (`toBits_binEval`).
+- binary128 `eq`/`eqWith` compile to a comparison of the two words (the same words or two zeros, neither a NaN; invalid for a signalling NaN: `Fast.F128.eqWith_eqG`), and `toF16`/`toF32`/`toF64` read the sign and exponent from `hi`, the fraction alone as a `Nat` (`Fast.F128.narrow`, `narrow_convG`; the kernel `convG` is `convFields` of the three fields).
+- The exact integer conversions take no rounding mode: `F128.ofInt32With`/`ofInt64With`/`ofUInt32With`/`ofUInt64With`, and `F64.ofInt32With`/`ofUInt32With` on x86 and AArch64 (`F128.ofInt64With_eq_scvtf` … at FPCR = 0, `F128.ofInt64With_exact` … without `rm`; `Consumer.u32ToF64With_eq` by `Consumer.finite_mode`).
+- The binary128 text API is on `IEEEFloat.F128` alone: the parsers and printers on the bit pattern (`litBits`, `signedBits`, `hexString`, `decString`, `toDecChars`, the `OnBits` theorems) are private, `toDecChars_eq_fast` is removed, and `F128.ofSignedLiteral?_ok_iff` is in `F128/Literal.lean`.
+- `F128CsimpCheck` counts a probe of an inlined C view entry only if every call of its word function's compiled code survives (`survives`), with the erased-call fixture `erasedInlined`.
+- `tests/bench-f128-baseline.txt` is a 2026-12-18 run of the API on `IEEEFloat.F128` (`eq` 1.3M → 3.4M operations per second against the `BitVec 128` API, `toF64` level).
 
 ## Definition of done
 
@@ -534,7 +539,7 @@ Non-module files may import it as before.
   rounds); classification, `neg` and `abs` are the value type's own. Every function compiles to a
   proved integer implementation through `@[csimp]` (`F128/Csimp.lean`, on
   the `Nat` kernels `IEEEFloat/Fast/NatRound`, `NatSum`, `NatDiv`,
-  `NatSqrt`), at 0.26M (sub) to 1.4M (`truncInt64`) operations per second
+  `NatSqrt`), at 0.53M (div) to 3.4M (`eq`) operations per second
   on one core; PLAN.md's binary128 target is 10^5. `F128/Theory.lean`
   relates it to A64 (`f128Policy_eq`, `addWith_eq_fadd` on non-NaN
   results, `sqrtWith_eq_fsqrt`, …). The C view `AArch64Float.C.LongDouble`

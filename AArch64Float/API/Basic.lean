@@ -868,10 +868,10 @@ def toF32With (rm : RoundingMode) (a : F64) : F32 × Flags :=
 @[inherit_doc toF32With] def toF32Env (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F32 :=
   (EnvOps.fcvt impl env fmt Format.binary32 a.toBits).map F32.ofBits
 
-/-- `scvtf` from `W`. -/
-def ofInt32With (rm : RoundingMode) (n : Int32) : F64 × Flags :=
-  lift (IEEEFloat.Spec.ofInt (aarch64Policy Env.default) fmt rm n.toInt)
-@[inherit_doc ofInt32With] def ofInt32 (n : Int32) : F64 := (ofInt32With .nearestEven n).1
+/-- `scvtf` from `W`: exact. -/
+def ofInt32With (n : Int32) : F64 × Flags :=
+  lift (IEEEFloat.Spec.ofInt (aarch64Policy Env.default) fmt .nearestEven n.toInt)
+@[inherit_doc ofInt32With] def ofInt32 (n : Int32) : F64 := (ofInt32With n).1
 @[inherit_doc ofInt32With] def ofInt32Env (env : Env) (n : Int32) (impl : TrapImpl := {}) : Outcome F64 :=
   (EnvOps.scvtf impl fmt env n.toBitVec).map F64.ofBits
 
@@ -882,10 +882,10 @@ def ofInt64With (rm : RoundingMode) (n : Int64) : F64 × Flags :=
 @[inherit_doc ofInt64With] def ofInt64Env (env : Env) (n : Int64) (impl : TrapImpl := {}) : Outcome F64 :=
   (EnvOps.scvtf impl fmt env n.toBitVec).map F64.ofBits
 
-/-- `ucvtf` from `W`. -/
-def ofUInt32With (rm : RoundingMode) (n : UInt32) : F64 × Flags :=
-  lift (IEEEFloat.Spec.ofInt (aarch64Policy Env.default) fmt rm n.toNat)
-@[inherit_doc ofUInt32With] def ofUInt32 (n : UInt32) : F64 := (ofUInt32With .nearestEven n).1
+/-- `ucvtf` from `W`: exact. -/
+def ofUInt32With (n : UInt32) : F64 × Flags :=
+  lift (IEEEFloat.Spec.ofInt (aarch64Policy Env.default) fmt .nearestEven n.toNat)
+@[inherit_doc ofUInt32With] def ofUInt32 (n : UInt32) : F64 := (ofUInt32With n).1
 @[inherit_doc ofUInt32With] def ofUInt32Env (env : Env) (n : UInt32) (impl : TrapImpl := {}) : Outcome F64 :=
   (EnvOps.ucvtf impl fmt env n.toBitVec).map F64.ofBits
 

@@ -199,13 +199,13 @@ def cases64 : List Case :=
         both (X86Bits.F64.fmadd231With rm (b x) (b y) (b z)) (X86Bits.F64.fmadd231 (b x) (b y) (b z)) rm
       ref := fun rm x y z => showBF (Ref.fma x86Policy B64 rm (b y) (b z) (b x)) },
     { name := "F64.ofInt32", arity := 1, src := .i32, rounds := true
-      api := fun rm n _ _ => both (X86Bits.F64.ofInt32With rm (i32 n)) (X86Bits.F64.ofInt32 (i32 n)) rm
+      api := fun rm n _ _ => both (X86Bits.F64.ofInt32With (i32 n)) (X86Bits.F64.ofInt32 (i32 n)) rm
       ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B64 rm (i32 n).toInt) },
     { name := "F64.ofInt64", arity := 1, src := .i64, rounds := true
       api := fun rm n _ _ => both (X86Bits.F64.ofInt64With rm (b n)) (X86Bits.F64.ofInt64 (b n)) rm
       ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B64 rm (b n).toInt) },
     { name := "F64.ofUInt32", arity := 1, src := .i32, rounds := true
-      api := fun rm n _ _ => both (X86Bits.F64.ofUInt32With rm (i32 n)) (X86Bits.F64.ofUInt32 (i32 n)) rm
+      api := fun rm n _ _ => both (X86Bits.F64.ofUInt32With (i32 n)) (X86Bits.F64.ofUInt32 (i32 n)) rm
       ref := fun rm n _ _ => showBF (Ref.ofInt x86Policy B64 rm (n % 2 ^ 32 : Nat)) },
     { name := "F64.ofUInt64", arity := 1, src := .i64, rounds := true
       api := fun rm n _ _ => both (X86Bits.F64.ofUInt64With rm (b n)) (X86Bits.F64.ofUInt64 (b n)) rm

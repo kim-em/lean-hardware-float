@@ -501,7 +501,7 @@ namespace F64
   congrArg _ (EnvOps.finish_default _ _ _)
 
 @[simp] theorem ofInt32Env_default (n : Int32) (impl : TrapImpl) :
-    ofInt32Env Env.default n impl = .ok (ofInt32 n) (ofInt32With .nearestEven n).2 :=
+    ofInt32Env Env.default n impl = .ok (ofInt32 n) (ofInt32With n).2 :=
   congrArg _ (EnvOps.finish_default _ _ _)
 
 @[simp] theorem ofInt64Env_default (n : Int64) (impl : TrapImpl) :
@@ -509,7 +509,7 @@ namespace F64
   congrArg _ (EnvOps.finish_default _ _ _)
 
 @[simp] theorem ofUInt32Env_default (n : UInt32) (impl : TrapImpl) :
-    ofUInt32Env Env.default n impl = .ok (ofUInt32 n) (ofUInt32With .nearestEven n).2 :=
+    ofUInt32Env Env.default n impl = .ok (ofUInt32 n) (ofUInt32With n).2 :=
   congrArg _ (EnvOps.finish_default _ _ _)
 
 @[simp] theorem ofUInt64Env_default (n : UInt64) (impl : TrapImpl) :
