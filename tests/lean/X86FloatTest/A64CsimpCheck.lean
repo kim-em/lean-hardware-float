@@ -35,18 +35,26 @@ specification: the hooks are visible through the narrow import.
 
 open Lean
 
-/-- The implementation: the reference and fast integer code, and the native
-entry points, which the walk enters too, so that a
-specification call behind one is still found. -/
+/-- The implementation: the reference and fast integer code, the native
+entry points, and the word-level functions of the value types
+(`IEEEFloat.F64.Fast`, `IEEEFloat.F32.Fast`), which the walk enters too, so
+that a specification call behind one is still found. -/
 def isImpl (n : Name) : Bool :=
-  (`AArch64Float.RefAPI).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n || (`AArch64Float.Native).isPrefixOf n
+  (`AArch64Float.RefAPI).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n ||
+    (`AArch64Float.Native).isPrefixOf n || (`IEEEFloat.F64.Fast).isPrefixOf n ||
+    (`IEEEFloat.F32.Fast).isPrefixOf n
+
+/-- The C-view operations that are the value types' own sign operations
+(`F64.neg`, `F64.abs`): their compiled code is already the word operation,
+with or without the C view's hook, and may be inlined to no call at all. -/
+def wordOps : List String := ["neg", "fabs"]
 
 def isApi (n : Name) : Bool :=
   [`AArch64Float.F16, `AArch64Float.F32, `AArch64Float.F64].any (·.isPrefixOf n)
 
 /-- The C-view operations that must run the implementation, per format. -/
 def ops : List String :=
-  ["add", "sub", "mul", "div", "sqrt", "fma", "neg", "fabs", "fmin", "fmax", "eq", "ne", "lt",
+  ["add", "sub", "mul", "div", "sqrt", "fma", "fmin", "fmax", "eq", "ne", "lt",
    "le", "gt", "ge", "cmpPred", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "ofInt128", "ofUInt128", "toInt32AnnexF",
    "toInt64AnnexF", "toUInt32AnnexF", "toUInt64AnnexF"]
 
@@ -128,7 +136,7 @@ unsafe def main : IO UInt32 := do
   IO.println s!"AArch64 C view hooks compiled through the implementation: {hooked.length - hbad} of {hooked.length}"
   -- the walk detects the specification: the wrappers that are not API calls
   -- call it in their own compiled code (which the hooks bypass)
-  for c in hooked.filter (fun c => !ops.contains c.getString!) do
+  for c in hooked.filter (fun c => !ops.contains c.getString! && !wordOps.contains c.getString!) do
     if let some d := IR.findEnvDecl env c then
       if (walk env c d isCoreSlow).2.isEmpty then
         hbad := hbad + 1
@@ -154,8 +162,12 @@ unsafe def main : IO UInt32 := do
     -- whose reference fallback (taken only when inputs are flushed) uses the
     -- core's decoded values; the others must avoid them altogether
     let viaApi := ["dAdd", "dCmpPred", "sCmpPred"].contains c.getString!
+    -- the classification and sign operations compile to word operations on
+    -- the field, inlined: no slow call is the requirement
+    let word := ["dSignbit", "dIsnan", "dIsinf", "dIsfinite", "dIsnormal", "dNeg", "dFabs", "sIsnan",
+      "sIsnormal", "sFabs"].contains c.getString!
     let (impl, slow) := walk envN c d (if viaApi then fun _ => false else isCoreSlow)
-    if !impl || !slow.isEmpty then
+    if (!impl && !word) || !slow.isEmpty then
       nbad := nbad + 1
       IO.println s!"narrow import: compiled {c}: reaches the implementation {impl}, calls {slow}"
   IO.println s!"AArch64 C view under `import AArch64Float.C`: {narrow.length - nbad} of {narrow.length} \
