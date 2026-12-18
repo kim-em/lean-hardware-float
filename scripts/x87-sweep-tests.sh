@@ -16,11 +16,11 @@ start=$(( shard * per ))
 count=$(( per < total - start ? per : total - start ))
 cores=$(nproc)
 make -s -C tests/hw/x87
-lake build -q x87hwdiff
+lake -d tests build -q x87hwdiff
 status=0
 for op in fld32 fild32; do
   t0=$(date +%s)
-  .lake/build/bin/x87hwdiff sweep --op "$op" --cw 37f --start "$start" --count "$count" \
+  tests/.lake/build/bin/x87hwdiff sweep --op "$op" --cw 37f --start "$start" --count "$count" \
     --shards "$((cores * 2))" || status=1
   echo "  ($op shard $shard/$nshards took $(( $(date +%s) - t0 )) s on $cores cores)"
 done

@@ -11,7 +11,7 @@
 # the x87 extF80 conversions (complete sweeps at both levels: they are
 # small), then the A64 forms (`--arch a64`, tininess before rounding) for the specification and
 # for the reference implementation (`--model ref`), then the binary128
-# functions (`--arch f128 --model api`, milestone 21: the f128_* vectors with
+# functions (`--arch f128 --model api`: the f128_* vectors with
 # tininess before rounding, against the public AArch64Float.F128 API) on a
 # seeded sample of F128_SAMPLE cases per function and mode (default 20000 in
 # ci, 200000 nightly).
@@ -21,7 +21,7 @@ mode=${1:-ci}
 jobs=${JOBS:-$(nproc)}
 seed=${SEED:-$(date +%s)}
 echo "seed=$seed (replay with SEED=$seed $0 $mode)"
-tf() { .lake/build/bin/testfloat --seed "$seed" --jobs "$jobs" --quiet "$@"; }
+tf() { tests/.lake/build/bin/testfloat --seed "$seed" --jobs "$jobs" --quiet "$@"; }
 fma=f16_mulAdd,f32_mulAdd,f64_mulAdd
 st=0
 run() { local r=0; echo "== testfloat $*"; tf "$@" || r=$?; (( r > st )) && st=$r; return 0; }

@@ -156,38 +156,44 @@ The x86 specification follows the Intel SDM throughout. That includes FMA
 
 ## Building and testing
 
+The tests are a separate Lake package in `tests/`. A downstream git
+`require` checks out `tests/` with the rest of the repository but builds
+none of it: only the three libraries. Run every command from the
+repository root: `lake -d tests ...` selects the test package, and its
+executables land in `tests/.lake/build/bin`.
+
 ```bash
 lake build                      # the libraries (IEEEFloat, X86Float, AArch64Float)
-lake test                       # unit and exhaustive tests
+lake -d tests test              # unit and exhaustive tests
 ./scripts/audit.sh              # no sorry/axiom/extern/implemented_by/host floats
 make -C tests/hw                # hardware driver (x86-64 only)
-lake build hwdiff seqdiff && ./scripts/hw-tests.sh ci   # hardware differential tests
+lake -d tests build hwdiff seqdiff && ./scripts/hw-tests.sh ci   # hardware differential tests
 ./scripts/fault-injection.sh tiny-spec core-types   # named lines of tests/fault-matrix.txt; each must catch broken models
-lake exe litbench --check tests/lit-bench-baseline.txt   # literal/printing time per call
-make -C tests/literals && lake build littest printtest
-lake exe littest quick && lake exe printtest quick   # literals against strtod/strtof, printing against glibc
-./scripts/fetch-testfloat.sh && lake build testfloat && ./scripts/testfloat-tests.sh ci
+lake -d tests exe litbench --check tests/lit-bench-baseline.txt   # literal/printing time per call
+make -C tests/literals && lake -d tests build littest printtest
+lake -d tests exe littest quick && lake -d tests exe printtest quick   # literals against strtod/strtof, printing against glibc
+./scripts/fetch-testfloat.sh && lake -d tests build testfloat && ./scripts/testfloat-tests.sh ci
                                 # Berkeley TestFloat, pinned: the x86 and A64 forms
-make -C tests/half && lake build halftest && ./scripts/half-tests.sh ci
+make -C tests/half && lake -d tests build halftest && ./scripts/half-tests.sh ci
                                 # binary16/bfloat16 against the tests/half oracle
 ./scripts/half-tests.sh sweep f16 add rne   # one exhaustive 2^32 sweep
-lake exe testfloat --arch a64   # the A64 forms against TestFloat (tininess before rounding)
-lake exe a64bfcvt spec --fpcr c00000   # bfcvt on every binary32 operand in one FPCR, against its oracle
+lake -d tests exe testfloat --arch a64   # the A64 forms against TestFloat (tininess before rounding)
+lake -d tests exe a64bfcvt spec --fpcr c00000   # bfcvt on every binary32 operand in one FPCR, against its oracle
 ./scripts/a64-bfcvt-tests.sh list       # the bfcvt sweeps (8 shards, run locally, not in CI)
-./scripts/fetch-reflibs.sh && lake build refcheck && ./scripts/reflib-tests.sh ci
+./scripts/fetch-reflibs.sh && lake -d tests build refcheck && ./scripts/reflib-tests.sh ci
                                 # cross-check against the reference libraries (x86 and A64 forms)
 ```
 
 On an AArch64 Linux machine (the A64 hardware driver and harness):
 
 ```bash
-make -C tests/hw/a64 && lake build a64hwdiff
+make -C tests/hw/a64 && lake -d tests build a64hwdiff
 ./scripts/a64-hw-tests.sh ci    # driver checks, self-check, differential tests (ref, api, spec, host, kat)
-lake exe a64hwdiff --model ref --n 100000 --envs all   # one model in every non-trap FPCR setting
-lake build a64sweep bench
+lake -d tests exe a64hwdiff --model ref --n 100000 --envs all   # one model in every non-trap FPCR setting
+lake -d tests build a64sweep bench
 ./scripts/a64-sweep-tests.sh list                     # the exhaustive sweeps (binary32 unary, binary16 pairs)
 ./scripts/a64-sweep-tests.sh one fadd_h 0 pairs       # one whole sweep against the hardware
-.lake/build/bin/bench --check tests/bench-a64-baseline.txt 1000000 a64   # the A64 performance targets
+tests/.lake/build/bin/bench --check tests/bench-a64-baseline.txt 1000000 a64   # the A64 performance targets
 ./scripts/a64-bfcvt-hw.sh all   # bfcvt against the hardware (FEAT_BF16), all FPCR settings that matter
 ```
 

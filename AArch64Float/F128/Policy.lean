@@ -20,7 +20,7 @@ or flag rules, so this policy is written from observation (PLAN.md,
 Graviton4 (Neoverse V2, Amazon Linux 2023, glibc 2.34, the soft-float
 routines of GCC 11 and of GCC 14, which agree on every vector), with the
 flags cleared before every call and read after it, in the four FPCR
-rounding modes.  The runs are kept as tests (`lake test` block `f128-obs`,
+rounding modes.  The runs are kept as tests (`lake -d tests test` block `f128-obs`,
 and `f128diff` against the oracle).  Each rule, with what showed it:
 
 * **NaN selection, one and two operands:** the A64 rule

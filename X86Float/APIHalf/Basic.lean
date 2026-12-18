@@ -48,8 +48,8 @@ mode, the SSE flags) and the specification forms `toInt32?`, …,
 (`Spec.toInt x86Policy f .towardZero true w` is generic and can be used directly).
 
 Tested exhaustively against independent oracles: `tests/half`,
-`lake exe halftest`, and `tests/ORACLES.md`; the bit examples of
-`docs/SPEC.md` §14 are `X86FloatTest.HalfExamples`.
+`lake -d tests exe halftest`, and `tests/ORACLES.md`; the bit examples of
+`docs/SPEC.md` §14 are `HardwareFloatTest.HalfExamples`.
 -/
 
 namespace X86Float

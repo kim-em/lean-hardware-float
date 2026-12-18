@@ -13,10 +13,10 @@
 # `one <op> <fpcr> <model>` uses that model (not `pairs`), `nightly`
 # rejects out-of-range shards and slices and selections with no sweep, and
 # the driver's CPU identification stays in the log.  Needs
-# `lake build a64sweep`.
+# `lake -d tests build a64sweep`.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-bin=.lake/build/bin/a64sweep
+bin=tests/.lake/build/bin/a64sweep
 drv=tests/hw/a64/sweep-fixture-driver.py
 bad=0
 # expect <status> <fixture> <bf16> <fphp> <args...>

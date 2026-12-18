@@ -1,6 +1,6 @@
 CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra -frounding-math
-BUILD ?= ../../.lake/literals
+BUILD ?= ../.lake/literals
 
 all: $(BUILD)/strtod-oracle $(BUILD)/strtold-oracle $(BUILD)/strtof128-oracle $(BUILD)/shortest-oracle
 

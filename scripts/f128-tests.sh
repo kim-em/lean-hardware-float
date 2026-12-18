@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# binary128 (milestone 21) against the oracle of tests/f128 (PLAN.md, Testing
+# binary128 against the oracle of tests/f128 (PLAN.md, Testing
 # 11; tests/ORACLES.md): builds the oracle and `f128diff`, then runs every
 # operation of the oracle in the four rounding modes on the edge corpus,
 # the structured hard cases and seeded random operands, and prints the
@@ -37,10 +37,10 @@ case "$target" in
   *) echo "usage: $0 [quick|full] [a64|x86]"; exit 2 ;;
 esac
 make -s -C tests/f128
-lake build f128diff
+lake -d tests build f128diff
 args=(--model "$model" --seed "$seed" --n "$n" --hard "$hard" --jobs "$jobs" --quiet)
 [[ -n "$target" ]] && args+=(--target "$target")
 echo "seed=$seed (replay with SEED=$seed $0 $level $target)"
 st=0
-nice -n "${NICE:-19}" .lake/build/bin/f128diff "${args[@]}" || st=$?
+nice -n "${NICE:-19}" tests/.lake/build/bin/f128diff "${args[@]}" || st=$?
 exit $st

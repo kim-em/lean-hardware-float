@@ -1,0 +1,150 @@
+# The tests of the hardwarefloat libraries, a separate Lake package: a
+# downstream git `require` of the libraries checks out tests/ but builds
+# none of it.
+# Every command runs from the repository root, for example
+#   lake -d tests test
+#   lake -d tests build hwdiff && tests/.lake/build/bin/hwdiff ...
+# and the scripts in scripts/ do the same.
+name = "hardwarefloat-tests"
+version = "0.1.0"
+license = "Apache-2.0"
+defaultTargets = ["unittests", "hwdiff", "audit", "bench", "testfloat", "refcheck", "sweep", "a64sweep", "littest", "printtest", "litbench", "seqdiff", "halftest", "x87hwdiff", "a64hwdiff", "a64bfcvt", "int128oracle", "f128diff", "x87arithdiff", "x87obs", "x87execdiff"]
+testDriver = "unittests"
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "hardwarefloat"
+path = ".."
+
+# Test support code: harnesses, oracles, fault injection, and the
+# modules the audit's checks inspect.
+[[lean_lib]]
+name = "HardwareFloatTest"
+
+# Unit and exhaustive tests that need no external tools.
+[[lean_exe]]
+name = "unittests"
+root = "HardwareFloatTest.Main"
+
+# Hardware differential testing against tests/hw (the C/asm driver).
+[[lean_exe]]
+name = "hwdiff"
+root = "HardwareFloatTest.HwDiffMain"
+
+# Axiom and forbidden-construct audit.
+[[lean_exe]]
+name = "audit"
+root = "HardwareFloatTest.Audit"
+supportInterpreter = true
+
+# Throughput benchmarks.
+[[lean_exe]]
+name = "bench"
+root = "HardwareFloatTest.BenchMain"
+
+# The specification against Berkeley TestFloat (`testfloat_gen`, an
+# external oracle fetched by scripts/fetch-testfloat.sh).
+[[lean_exe]]
+name = "testfloat"
+root = "HardwareFloatTest.TestFloatMain"
+
+# Cross-check against the reference libraries through their oracle drivers
+# (tests/reflibs, built by scripts/fetch-reflibs.sh with their own
+# toolchains).  The libraries are never dependencies of this package.
+[[lean_exe]]
+name = "refcheck"
+root = "HardwareFloatTest.RefCheckMain"
+
+# Exhaustive unary sweeps against hardware.
+[[lean_exe]]
+name = "sweep"
+root = "HardwareFloatTest.SweepMain"
+
+# Exhaustive A64 sweeps against tests/hw/a64 (binary32 unary, binary16
+# unary and operand pairs).
+[[lean_exe]]
+name = "a64sweep"
+root = "HardwareFloatTest.A64SweepMain"
+
+# Literal parsing against strtod/strtof (tests/literals, the C oracle).
+[[lean_exe]]
+name = "littest"
+root = "HardwareFloatTest.LitTestMain"
+
+# Hex and shortest decimal printing against glibc (tests/literals, the C oracle).
+[[lean_exe]]
+name = "printtest"
+root = "HardwareFloatTest.PrintTestMain"
+
+# Per-call time of literal conversion and printing against the 1 ms
+# limit and the stored baseline tests/lit-bench-baseline.txt.
+[[lean_exe]]
+name = "litbench"
+root = "HardwareFloatTest.LitBenchMain"
+
+# Consumer instruction sequences (X86Float/Consumer, tests/hw/seq.S) against hardware.
+[[lean_exe]]
+name = "seqdiff"
+root = "HardwareFloatTest.SeqDiffMain"
+
+# binary16 and bfloat16 against the oracle of tests/half (built by
+# `make -C tests/half`): exhaustive sweeps, and the CI suite.
+[[lean_exe]]
+name = "halftest"
+root = "HardwareFloatTest.HalfMain"
+
+# x87 hardware differential testing against tests/hw/x87 (the x87 driver):
+# the loads, stores and integer conversions, and the
+# exhaustive fld m32fp and fild m32int sweeps (`x87hwdiff sweep`).
+[[lean_exe]]
+name = "x87hwdiff"
+root = "HardwareFloatTest.X87HwDiffMain"
+
+# AArch64 hardware differential testing against tests/hw/a64 (the A64
+# driver; needs an AArch64 Linux host).
+[[lean_exe]]
+name = "a64hwdiff"
+root = "HardwareFloatTest.A64HwDiffMain"
+
+# A64 bfcvt (single to bfloat16) against an independent oracle of the Arm
+# ARM's FPConvertBF: exhaustive sweeps of the library (`spec` mode) and of
+# the hardware through the A64 driver (`hw` mode).
+[[lean_exe]]
+name = "a64bfcvt"
+root = "HardwareFloatTest.A64BFCvtMain"
+
+# 128-bit integer to float conversions against the C compiler's `__int128`
+# conversions (tests/int128, the C oracle, built by `make -C tests/int128`).
+[[lean_exe]]
+name = "int128oracle"
+root = "HardwareFloatTest.Int128OracleMain"
+
+# binary128 against the oracle of tests/f128 (built by `make -C tests/f128`):
+# the runtime's soft-float routines on AArch64, `__float128` on x86-64.
+[[lean_exe]]
+name = "f128diff"
+root = "HardwareFloatTest.F128DiffMain"
+
+# x87 arithmetic and comparison differential testing against tests/hw/x87
+# (arith.S): every encoded form, the comparisons, the x87
+# consumer sequences, and glibc's fmal and sqrtl as black-box oracles.
+[[lean_exe]]
+name = "x87arithdiff"
+root = "HardwareFloatTest.X87ArithDiffMain"
+
+# The observation reports (tests/hw/x87/observations) against
+# the specification of the full control word: every committed case.
+[[lean_exe]]
+name = "x87obs"
+root = "HardwareFloatTest.X87ObsMain"
+
+# x87 differential testing under the full control word against
+# tests/hw/x87 (exec.S): every precision control, rounding
+# control and exception-mask setting, unmasked exceptions observed through
+# SIGFPE, against the `exec…` functions of X86Float/X87/Exec/Basic.lean.
+[[lean_exe]]
+name = "x87execdiff"
+root = "HardwareFloatTest.X87ExecDiffMain"

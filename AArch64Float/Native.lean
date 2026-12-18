@@ -44,7 +44,7 @@ every other FPCR setting (rounding modes, FZ, FZ16, DN, AHP), binary16,
 bfloat16 and the comparisons keep the integer implementation.
 
 The entry points are `@[noinline]`, so that compiled code reaches the host
-operations only through them.  The audit (`X86FloatTest.NativeCheck`) checks
+operations only through them.  The audit (`HardwareFloatTest.NativeCheck`) checks
 this on the compiled call graph.
 -/
 

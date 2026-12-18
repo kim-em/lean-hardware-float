@@ -12,7 +12,7 @@
 #   SDM's FCOMI page says cleared).  It fails if the hardware clears it.
 #   The CPU vendor cpuid gives is printed with the result.
 #   observe: the hardware observations (tests/hw/x87/obs.c):
-#   builds .lake/hw/x87-obs with make (a C compiler only, no Lean) and writes
+#   builds tests/.lake/hw/x87-obs with make (a C compiler only, no Lean) and writes
 #   the raw reports pc.txt, pcb.txt, other.txt, unmasked.txt, c1.txt and cwseq.txt to one
 #   directory, OUT (default tests/hw/x87/observations/<vendor>-<family>-<model>),
 #   then, if python3 is present, the analysis (scripts/x87-observe-analyze.py)
@@ -48,7 +48,7 @@ case "$mode" in
   vendor) n=${N:-100000}; lib_n=0 ;;
   observe)
     make -s -C tests/hw/x87 observe
-    obs=.lake/hw/x87-obs
+    obs=tests/.lake/hw/x87-obs
     tag=$($obs cpu | sed -n 's/^# cpu vendor=\([^ ]*\) family=\([^ ]*\) model=\([^ ]*\).*/\1-\2-\3/p')
     out=${OUT:-tests/hw/x87/observations/$tag}
     mkdir -p "$out"
@@ -71,20 +71,20 @@ else
   echo "seed=$seed n=$n lib_n=$lib_n exec_n=$exec_n parts=$parts (replay with SEED=$seed N=$n LIB_N=$lib_n EXEC_N=$exec_n PARTS=$parts $0 $mode)"
 fi
 make -s -C tests/hw/x87
-lake build -q x87arithdiff x87execdiff
+lake -d tests build -q x87arithdiff x87execdiff
 # The CPU vendor and model as cpuid gives them (the driver's `cpu` command).
-echo cpu | .lake/hw/x87-hw
+echo cpu | tests/.lake/hw/x87-hw
 if [ "$mode" = vendor ]; then
   st=0
-  .lake/build/bin/x87arithdiff --family vendor --n "$n" --seed "$seed" --jobs "$jobs" --quiet || st=$?
+  tests/.lake/build/bin/x87arithdiff --family vendor --n "$n" --seed "$seed" --jobs "$jobs" --quiet || st=$?
   exit $st
 fi
 st=0
 if [[ ",$parts," == *,arith,* ]]; then
-  .lake/build/bin/x87arithdiff --family arith,sqrt,cmp,seq --n "$n" --seed "$seed" --jobs "$jobs" --quiet || st=$?
-  .lake/build/bin/x87arithdiff --family lib --n "$lib_n" --seed "$seed" --jobs "$jobs" --quiet || { r=$?; (( r > st )) && st=$r; }
+  tests/.lake/build/bin/x87arithdiff --family arith,sqrt,cmp,seq --n "$n" --seed "$seed" --jobs "$jobs" --quiet || st=$?
+  tests/.lake/build/bin/x87arithdiff --family lib --n "$lib_n" --seed "$seed" --jobs "$jobs" --quiet || { r=$?; (( r > st )) && st=$r; }
 fi
 if [[ ",$parts," == *,exec,* ]]; then
-  .lake/build/bin/x87execdiff --corpus "$exec_corpus" --n "$exec_n" --seed "$seed" --jobs "$jobs" --quiet || { r=$?; (( r > st )) && st=$r; }
+  tests/.lake/build/bin/x87execdiff --corpus "$exec_corpus" --n "$exec_n" --seed "$seed" --jobs "$jobs" --quiet || { r=$?; (( r > st )) && st=$r; }
 fi
 exit $st

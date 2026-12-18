@@ -1,4 +1,4 @@
-# A64 performance targets (PLAN.md, Implementation; milestone 13) and the recorded baseline.
+# A64 performance targets (PLAN.md, Implementation) and the recorded baseline.
 # <bench name>|<target ops/s: below fails CI>|<recorded ops/s: below half warns>
 # The compiled public API (`AArch64Float.F16`/`F32`/`F64`, FPCR = 0), random
 # operands with special values.  Recorded on AWS Graviton4 (c8g, Neoverse V2),

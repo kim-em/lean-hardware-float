@@ -6,7 +6,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra
 OBJDUMP ?= objdump
-BUILD ?= ../../../.lake/hw
+BUILD ?= ../../.lake/hw
 
 $(BUILD)/a64float-hw: driver.c ops.S check-encodings.sh
 	mkdir -p $(BUILD)

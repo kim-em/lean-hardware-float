@@ -1,6 +1,6 @@
 CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra
-BUILD ?= ../../../.lake/hw
+BUILD ?= ../../.lake/hw
 
 $(BUILD)/x87-hw: driver.c ops.S arith.S exec.S
 	mkdir -p $(BUILD)

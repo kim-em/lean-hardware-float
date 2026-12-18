@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fetch and build the two reference libraries at pinned revisions, each with
-# its own toolchain, in .lake/reflibs.  They are test oracles only and are
+# its own toolchain, in tests/.lake/reflibs.  They are test oracles only and are
 # never dependencies of this library.
 #   kaznak/softfloat-lean-code (Apache-2.0)
 #   lean-dojo/FloatLib         (MIT)
@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SOFTFLOAT_LEAN_SHA=f14be66f9503b6780c40d757c9dcdce317e47629
 FLOATLIB_SHA=6fe207c9044861df3647d27fcdc5c42ef455ccd4
-dest=.lake/reflibs
+dest=tests/.lake/reflibs
 mkdir -p "$dest"
 fetch() { # url sha dir
   if [[ ! -d "$dest/$3/.git" ]]; then
@@ -32,7 +32,7 @@ fetch https://github.com/lean-dojo/FloatLib.git "$FLOATLIB_SHA" FloatLib
 python3 - "$dest/FloatLib/lake-manifest.json" tests/reflibs/floatlib-oracle/lake-manifest.json <<'PY'
 import json, sys
 src = json.load(open(sys.argv[1]))
-rel = "../../../.lake/reflibs/FloatLib"
+rel = "../../.lake/reflibs/FloatLib"
 pkgs = [{"type": "path", "scope": "", "name": "floatlib", "manifestFile": "lake-manifest.json",
          "inherited": False, "dir": rel, "configFile": "lakefile.lean"}]
 pkgs += [dict(p, inherited=True) for p in src["packages"]]

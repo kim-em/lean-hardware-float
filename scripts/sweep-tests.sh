@@ -18,7 +18,7 @@ make -s -C tests/hw
 status=0
 for op in sqrtss cvtss2sd cvttss2si32 cvttss2si64 cvtsi2ss32; do
   t0=$(date +%s)
-  .lake/build/bin/sweep --op "$op" --model "$model" --start "$start" --count "$count" \
+  tests/.lake/build/bin/sweep --op "$op" --model "$model" --start "$start" --count "$count" \
     --shards "$((cores * 2))" || status=1
   echo "  ($op shard $shard/$nshards took $(( $(date +%s) - t0 )) s)"
 done

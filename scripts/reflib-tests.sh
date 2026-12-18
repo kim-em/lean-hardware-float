@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cross-check the specification against the reference libraries (one oracle,
 # two drivers; see tests/ORACLES.md).  Needs scripts/fetch-reflibs.sh and
-# `lake build refcheck` first.  Runs the SSE forms, then the A64 forms
+# `lake -d tests build refcheck` first.  Runs the SSE forms, then the A64 forms
 # (`--arch a64`: SoftFloat with tininess before rounding, FloatLib with the
 # underflow flag not compared).  Usage: reflib-tests.sh ci|nightly
 set -euo pipefail
@@ -16,17 +16,17 @@ seed=${SEED:-$(date +%s)}
 echo "seed=$seed (replay with SEED=$seed $0 $mode)"
 st=0
 echo "== softfloat-lean-code"
-.lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle \
+tests/.lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle \
   --n "$n_sf" --seed "$seed" --quiet || st=1
 echo "== FloatLib"
-.lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh \
+tests/.lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh \
   --n "$n_fl" --seed "$seed" --quiet || st=1
 echo "== softfloat-lean-code, A64 forms (specification and reference implementation)"
-.lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle \
+tests/.lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle \
   --n "$n_sf" --seed "$seed" --quiet || st=1
-.lake/build/bin/refcheck --arch a64 --model ref --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle \
+tests/.lake/build/bin/refcheck --arch a64 --model ref --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle \
   --n "$n_sf" --seed "$seed" --quiet || st=1
 echo "== FloatLib, A64 forms (UFC not compared)"
-.lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/floatlib-oracle/run.sh \
+tests/.lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/floatlib-oracle/run.sh \
   --n "$n_fl" --seed "$seed" --quiet || st=1
 exit $st

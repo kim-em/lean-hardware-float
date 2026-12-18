@@ -4,7 +4,7 @@
 # if not.
 CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra
-BUILD ?= ../../.lake/f128
+BUILD ?= ../.lake/f128
 
 $(BUILD)/f128-oracle: f128_oracle.c
 	mkdir -p $(BUILD)

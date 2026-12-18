@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 # Released under the Apache License 2.0; see LICENSE.
 #
-# Exhaustive A64 sweeps against the hardware (PLAN.md, milestone 13), with
+# Exhaustive A64 sweeps against the hardware (PLAN.md), with
 # `a64sweep` and the driver tests/hw/a64 (AArch64 only).
 #
 # The sweeps (each one range of 2^32 indices, or 2^16 for the half unary
@@ -43,7 +43,7 @@ usage="usage: a64-sweep-tests.sh nightly <shard> <nshards> [<slice> <nslices>] [
 mode=${1:-}
 [[ -n $mode ]] || { echo "$usage" >&2; exit 2; }
 cores=${CORES:-$(nproc)}
-bin=.lake/build/bin/a64sweep
+bin=tests/.lake/build/bin/a64sweep
 drv=()
 if [[ -n ${A64_DRIVER:-} ]]; then drv=(--driver "$A64_DRIVER"); fi
 die() { echo "a64-sweep-tests: $*" >&2; exit 2; }

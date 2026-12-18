@@ -4,13 +4,13 @@
 patterns, under an explicitly loaded FPCR and FPSR, and reports the
 destination and FPSR. It is the AArch64 counterpart of `tests/hw/driver.c`
 and speaks the same line protocol, extended for FPCR/FPSR, so a Lean
-harness can drive it the way `X86FloatTest/Hw.lean` drives the x86 driver.
+harness can drive it the way `HardwareFloatTest/Hw.lean` drives the x86 driver.
 
 Files: `driver.c` (protocol, feature gating, trap detection, the SIGFPE
 path, the self-check), `ops.S` (one hand-written stub per instruction),
 `check-encodings.sh` (disassembles the build and checks that each stub holds
 the instruction its name says), and `Makefile` (builds
-`.lake/hw/a64float-hw`). `scripts/a64-hw-tests.sh` builds the driver, prints
+`tests/.lake/hw/a64float-hw`). `scripts/a64-hw-tests.sh` builds the driver, prints
 the CPU and runs the self-check (and, with `ci` or `nightly`, the Lean
 harness below). It needs AArch64 Linux, and any ARMv8.0
 assembler: the `FEAT_FP16` and `FEAT_BF16` encodings are `.inst` words.
@@ -178,7 +178,7 @@ hardware. The harness checks a trap reply against the specification's
 permitted trap states (`TrapPermit.allows`: destination unwritten, FPSR
 gains only raised flags, and a `cause` that Linux could report for a
 permitted syndrome, `unk` only when the syndrome can be IDF alone; an
-OS-interface assumption, tests/ORACLES.md); `lake test` block `a64-ref` checks that rule on replies
+OS-interface assumption, tests/ORACLES.md); `lake -d tests test` block `a64-ref` checks that rule on replies
 generated from the specification under every `TrapImpl`, and the
 stand-in driver's `traps-ok`/`traps-trap` modes check that trap settings
 are run and checked on a machine whose enables stick, and `traps-cmp`/
@@ -264,7 +264,7 @@ a required feature is missing.
 
 ## The Lean harness
 
-`lake exe a64hwdiff` (`tests/lean/X86FloatTest/A64HwDiff.lean`) drives the
+`lake -d tests exe a64hwdiff` (`tests/HardwareFloatTest/A64HwDiff.lean`) drives the
 driver in batches and compares every reply with a Lean model: `ref` (the
 reference implementation, the default), `spec`, `api` (the compiled public
 API), `host` (Lean `Float`/`Float32` on the machine) or `kat` (the

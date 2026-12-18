@@ -44,7 +44,7 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 
 ## Release cleanup
 
-- `SSE.add_eq_cases`, …, `SSE.convert_eq_cases`, `SSE.toInt_eq_toInt?` state the x86 case split by `rfl`; `X86Float.Legacy` is removed. The hardware and oracle tests pin the results; `lake test` block `core-types` checks `decode` against `fieldRead` and `encode` against known answers on values it assembles from their fields.
+- `SSE.add_eq_cases`, …, `SSE.convert_eq_cases`, `SSE.toInt_eq_toInt?` state the x86 case split by `rfl`; `X86Float.Legacy` is removed. The hardware and oracle tests pin the results; `lake -d tests test` block `core-types` checks `decode` against `fieldRead` and `encode` against known answers on values it assembles from their fields.
 - The migration table (`docs/migration/`), `scripts/check-migration-table.sh`, `MigrationCheck.lean`, `tests/migration-bad.tsv` and the two equation-name proofs are removed.
 - `X86Float/Spec/Value.lean` and `X86Float/Spec/Round.lean` are removed: the x86 default NaN is `NaN.default` (lemmas `NaN.decode_default`, `NaN.default_spec`, `NaN.default_isNaN`, `NaN.isSNaN_default`, `NaN.default_binary64/32/16`), and `Flags.toNat`/`ofNat` are `IEEEFloat.Flags.toNat`/`ofNat`.
 - `round`/`roundBits` are `roundWith`/`roundBitsWith .afterRounding` (`roundBits_def`, `isTinyWith_afterRounding`).
@@ -71,9 +71,9 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - **Neutral core:** the `Flags` and `RoundingMode` docstrings no longer quote MXCSR bit order or SSE `RC` codes (now on `X86Float.Env` and `RoundingControl`); `C.permitted_iff (x r)`; `Fast.roundCoreWith_x86` is `roundCoreWith_afterRounding`.
 - **x87:** `PrecisionControl` is merged into `Precision`: `pcOf : Option Precision` (`none` for the reserved `PC = 01`), and `precisionOf` is removed; `X87.ofInt128`/`ofUInt128` (and their `Fast`/`Ref` forms) are `ofInt128With`/`ofUInt128With`, with the lemmas `ofInt128With_eq`, `ofInt128With_eq_fast` and the unsigned forms.
 - **Core `Float` theorem names** (both architectures): named by the left-hand side: `float_<op>` for core's operation, `uint32_toFloat` (was `ofUInt32_toFloat`) and the like for core's integer conversions, `model_<op>` for core's model, `<op>_eq_float` for the library's operation (`lt_eq_float_lt` is `lt_eq_float`, `eq_eq_float_beq` is `eq_eq_float`, `min_eq_float_minimum` is `min_eq_float_of_num`); x86 `model_toInt32_cvtt` is `model_toInt32`, `float_toInt32_cvtt` is `float_toInt32_eq_cvtt32`.
-- **Value types:** `IEEEFloat.F16`, `BF16`, `F32`, `F64` (`IEEEFloat/Types.lean`, imported by the `IEEEFloat` umbrella) wrap `UInt16`/`UInt16`/`UInt32`/`UInt64`, with `toBits`/`ofBits`, `@[ext]`, bitwise `DecidableEq`, `Hashable`, `Inhabited` (+0), a `Repr` that reads back with no namespace open (`IEEEFloat.F64.ofBits 0x…#64`), a shortest-decimal `ToString`, and the architecture-neutral classification, `sign`, `toRat?`, `neg`, `abs`, compiled through word-level `@[csimp]` hooks; `X86FloatTest.ValueTypes`/`ValueTypesRepr` check them, `ValueTypesCsimpCheck` (audit) their compiled routes, and `lake exe bench 4000000 valuens` times them.
+- **Value types:** `IEEEFloat.F16`, `BF16`, `F32`, `F64` (`IEEEFloat/Types.lean`, imported by the `IEEEFloat` umbrella) wrap `UInt16`/`UInt16`/`UInt32`/`UInt64`, with `toBits`/`ofBits`, `@[ext]`, bitwise `DecidableEq`, `Hashable`, `Inhabited` (+0), a `Repr` that reads back with no namespace open (`IEEEFloat.F64.ofBits 0x…#64`), a shortest-decimal `ToString`, and the architecture-neutral classification, `sign`, `toRat?`, `neg`, `abs`, compiled through word-level `@[csimp]` hooks; `HardwareFloatTest.ValueTypes`/`ValueTypesRepr` check them, `ValueTypesCsimpCheck` (audit) their compiled routes, and `lake -d tests exe bench 4000000 valuens` times them.
 - **x86 binary32/64 API on the value types:** every `X86Float.F32`/`F64` operation (`API.lean`, `APIEnv.lean`, `CmpPred.lean`, the literal entry points, the C view and `C.Permitted`, `LeanFloat*`, `Consumer/`, `Theory/`) takes and returns `IEEEFloat.F32`/`F64` (`op`, `opWith rm : F64 × Flags`, `opEnv env : Outcome F64`), with integers as `Int32`/`Int64`/`UInt32`/`UInt64` (`cvtt32 : F64 → Int32`, `cmpRflags : … → UInt64`) and 128-bit integers as `BitVec 128`; the `BitVec` API is removed, as are `X86Float.F64.cls`/`isNaN`/`isSNaN`/`isInf`/`isZero`/`isFinite`/`isSubnormal`/`toRat?`/`neg`/`abs` (the value types' own functions replace them); `Fast.cvttU` is `Fast.cvttW` on `UInt64`; the consumer register operations (`andpd`, `cmpunordsd`, …) and sequences (`fminF64`, `fabsF64`, the `uint64` halving test) and the fast `fmin`/`fmax` NaN quieting and DAZ work on the `UInt64`/`UInt32` field; `F64.lift`, `Outcome.map`; `X86Float.F16`/`BF16` stay on `BitVec` and are written qualified under `open IEEEFloat X86Float`.
-- **x86 binary16/bfloat16 API on the value types:** every `X86Float.F16`/`BF16` operation (`APIHalf.lean`) takes and returns `IEEEFloat.F16`/`BF16` (`addWith rm : F16 × Flags`, `add`), with `toF32`/`toF64`/`ofF32`/`ofF64` on `IEEEFloat.F32`/`F64`, integers as `Int32`/`Int64`/`UInt32`/`UInt64` and `cmpRflags : … → UInt64`; the `BitVec` API is removed, as are `X86Float.F16`/`BF16` `cls`/`isNaN`/`isSNaN`/`isQNaN`/`isInf`/`isZero`/`isFinite`/`isSubnormal`/`toRat?`/`neg`/`abs`; the bit examples are `X86FloatTest.HalfExamples`, and `lake exe bench 200000 half` times the API.
+- **x86 binary16/bfloat16 API on the value types:** every `X86Float.F16`/`BF16` operation (`APIHalf.lean`) takes and returns `IEEEFloat.F16`/`BF16` (`addWith rm : F16 × Flags`, `add`), with `toF32`/`toF64`/`ofF32`/`ofF64` on `IEEEFloat.F32`/`F64`, integers as `Int32`/`Int64`/`UInt32`/`UInt64` and `cmpRflags : … → UInt64`; the `BitVec` API is removed, as are `X86Float.F16`/`BF16` `cls`/`isNaN`/`isSNaN`/`isQNaN`/`isInf`/`isZero`/`isFinite`/`isSubnormal`/`toRat?`/`neg`/`abs`; the bit examples are `HardwareFloatTest.HalfExamples`, and `lake -d tests exe bench 200000 half` times the API.
 - **AArch64 F16/F32/F64 API on the value types:** every `AArch64Float.F16`/`F32`/`F64` operation (`API.lean`, `APIEnv.lean`, `CmpPred.lean`, `Literal.lean`, the C view, `C.Permitted`, `C.Int128`, `LeanFloat*`, `Native.lean`, `Consumer.lean`, `Theory/`) takes and returns `IEEEFloat.F16`/`BF16`/`F32`/`F64`, with integers as `Int32`/`Int64`/`UInt32`/`UInt64` and 128-bit integers as `BitVec 128`; `op` is FPCR = 0, `opWith rm : F64 × Flags` is FPCR = 0 in mode `rm` (no `rm` for an operation that does not round: `min…`, `cmp…`, `eq…`, `cvt<k>…`, the exact widenings), `opEnv env : Outcome F64` takes the whole FPCR; the `BitVec` API and its `opWith env` forms are removed, as are the A64 `neg`/`abs` (the value types' own replace them); `cmp`/`cmpe` still return `BitVec 4`.
 - **New A64 forms:** `eqEnv`/`ltEnv`/`leEnv`/`unorderedEnv`, `F32`/`F64` `ofInt128Env`/`ofUInt128Env`, `cmpPredEnv`; `Theory/Untrapped.lean` proves `opEnv env` is the `AArch64Float.Spec` instruction in `env` when no trap is enabled (`F64.addEnv_noTraps`, …).
 - **A64 renames:** `Spec.compare` is `Spec.fpCompare` (`compare_eq`, `compare_flush`, `compare_flush_operands` are `fpCompare_eq`, `fpCompare_flush`, `fpCompare_flush_operands`); the A64 `Spec.eq`/`lt`/`le`/`unordered` are removed (`IEEEFloat.Spec.eq (aarch64Policy env)`, …); `F64.cvtzu32With_neg_half` … are `Spec.fcvtzu_neg_half_f64_w32`, `_f64_w64`, `_f32_w32`, `_f16_w32`; `F32.cvtpu32With_subnormal_fz` … are `F32.cvtpu32Env_subnormal_fz`, `F64.cvtpu64Env_subnormal_fz`, `F16.cvtpu32Env_subnormal_fz16`/`_fz`; `F32.cmpWith_subnormal_zero_fz` … are `F32.cmpEnv_subnormal_zero_fz`, `F64.cmpEnv_subnormal_zero_fz`, `F16.cmpEnv_subnormal_zero_fz16`/`_fz`; `cmpPredWith env s` is `cmpPredWith s` (FPCR = 0) or `cmpPredEnv env s`.
@@ -102,9 +102,10 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - The binary128 text API is on `IEEEFloat.F128` alone: the parsers and printers on the bit pattern (`litBits`, `signedBits`, `hexString`, `decString`, `toDecChars`, the `OnBits` theorems) are private, `toDecChars_eq_fast` is removed, and `F128.ofSignedLiteral?_ok_iff` is in `F128/Literal/API.lean`.
 - `F128CsimpCheck` counts a probe of an inlined C view entry only if it compiles to its word function's code (`sameCode`), with the erased-call fixture `erasedInlined`.
 - `tests/bench-f128-baseline.txt` is a 2026-12-18 run of the API on `IEEEFloat.F128`; every row is faster than the `BitVec 128` API in the same run (`div` 0.61M → 0.64M operations per second, `toF64` 1.35M → 1.8M, `eq` 1.48M → 3.8M).
-- **C view, one target-independent part:** `IEEEFloat.C.FpCategory` (with `toInt`, `ofClass`), the format-generic `fpclassify`, `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and `MinMaxFlagsOK` are in `IEEEFloat/C/Basic.lean`; `IEEEFloat.C.Double`/`Single` (`IEEEFloat/C/Types.lean`) hold `neg`, `fabs`, `copysign`, `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal`, `fpclassify`, `toInt32?` … `toUInt64?` and `ofUInt128InRange`/`ofUInt128RoundsFinite` with their `@[csimp]` hooks (`Double.Fast`, `Single.Fast`); `X86Float.C` and `AArch64Float.C` keep only the target-dependent operations. Removed: `X86Float.C.FpCategory`, `AArch64Float.C.FpCategory` and their generic classifiers, `X86Float.C.fabs`/`neg` on bits, the x86 fast `fpclassify`/`copysign` of `Double`/`Single`, and `AArch64Float/C/Fast.lean`. `X86Float.C.Double`/`Single` and `AArch64Float.C.Double`/`Single` `export` the shared operations, so after `open X86Float.C` (or `AArch64Float.C`) `Double.isnan` and `Double.add` both resolve (tested in `X86FloatTest.ModuleUse` and `A64CModuleUse`).
+- **C view, one target-independent part:** `IEEEFloat.C.FpCategory` (with `toInt`, `ofClass`), the format-generic `fpclassify`, `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and `MinMaxFlagsOK` are in `IEEEFloat/C/Basic.lean`; `IEEEFloat.C.Double`/`Single` (`IEEEFloat/C/Types.lean`) hold `neg`, `fabs`, `copysign`, `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal`, `fpclassify`, `toInt32?` … `toUInt64?` and `ofUInt128InRange`/`ofUInt128RoundsFinite` with their `@[csimp]` hooks (`Double.Fast`, `Single.Fast`); `X86Float.C` and `AArch64Float.C` keep only the target-dependent operations. Removed: `X86Float.C.FpCategory`, `AArch64Float.C.FpCategory` and their generic classifiers, `X86Float.C.fabs`/`neg` on bits, the x86 fast `fpclassify`/`copysign` of `Double`/`Single`, and `AArch64Float/C/Fast.lean`. `X86Float.C.Double`/`Single` and `AArch64Float.C.Double`/`Single` `export` the shared operations, so after `open X86Float.C` (or `AArch64Float.C`) `Double.isnan` and `Double.add` both resolve (tested in `HardwareFloatTest.ModuleUse` and `A64CModuleUse`).
 - **Module layout:** the x87 modules are grouped as `X87/Spec/`, `X87/Ref/`, `X87/Exec/`, `X87/Fast/`, `X87/Literal/`, `X87/Theory/`; the A64 fast implementation is `AArch64Float/Fast/` (`Fast/API.lean`, `Fast/Csimp.lean`; the `AArch64Float.Fast` umbrella is removed), the reference `AArch64Float/Ref/`, the instructions `AArch64Float/Spec/Ops.lean`, binary128 `F128/Fast/` and `F128/Literal/`, `C.LongDouble` `C/LongDouble/`; `X86Float/Fast/C.lean` is `X86Float/C/Fast.lean`, `X86Float/Theory/NaNRel.lean` `X86Float/C/NaNRel.lean`, `AArch64Float/C/Quiet.lean` `Theory/QuietNaN.lean`, `AArch64Float/Theory.lean` `Theory/Policy.lean`, `AArch64Float/APIEnv.lean` `Theory/APIEnv.lean`, `Theory/EnvAPI.lean` `Theory/Untrapped.lean`, `AArch64Float/Literal.lean` `Literal/API.lean`. The roots `IEEEFloat`, `X86Float` and `AArch64Float` import every module of their library. Fast namespaces follow the module path, subject first (docs/SPEC.md §22): `X86Float.Fast.C` is `X86Float.C.Fast`, `AArch64Float.Fast.F128` is `AArch64Float.F128.Fast`, `AArch64Float.Fast.C.LongDouble` is `AArch64Float.C.LongDouble.Fast`.
 - Unused private theorems removed: `F128.parseHexOutput_decString_of_not_finite`, `XBits.sign_getLsbD`.
+- **Test package:** the tests are the Lake package `tests/` (`hardwarefloat-tests`, requiring the root by path): the library `HardwareFloatTest` (`tests/HardwareFloatTest/`), every test, check, oracle, bench and diff executable, and `testDriver`. The root package has only `IEEEFloat`, `X86Float` and `AArch64Float`. Commands run from the repository root: `lake -d tests test`, `lake -d tests build <exe>`, `tests/.lake/build/bin/<exe>`; the C harnesses build into `tests/.lake/{hw,half,f128,int128,literals}`, TestFloat, the reference libraries and the consumer clones into `tests/.lake`.
 
 ## Definition of done
 
@@ -496,7 +497,7 @@ Non-module files may import it as before.
   these paths computes with rationals except through the named fallbacks
   of the x87 routing check (223 entry points, each compiled under every
   public module that provides it, in the audit), and the block
-  `x87-paths` of `lake test` checks which inputs reach each fallback. On the AMD EPYC
+  `x87-paths` of `lake -d tests test` checks which inputs reach each fallback. On the AMD EPYC
   9R14 the environment and `C.LongDouble` rows of `bench --floor` run at
   about 1.1 to 2.9·10^6 operations per second. What the C view returns
   on unsupported encodings where no instruction decides (`fmin`, `fmax`,
@@ -519,7 +520,7 @@ Non-module files may import it as before.
   `other.txt` and `cwseq.txt`, 1,584 skipped for `frndint`, which
   is out of scope) agrees with
   `Ext.…Env` (exe `x87obs`, in the audit), and the block `x87-pc-unmasked`
-  of `lake test` holds 136 of them. `Env.fldcw` sets `ES` and `B` when
+  of `lake -d tests test` holds 136 of them. `Env.fldcw` sets `ES` and `B` when
   it unmasks a set sticky flag, as observed (note-3d-fldcw). Compiled
   code runs proved integer kernels (`Fast/PC*.lean`, `Fast/Exec.lean` and their hooks), at about
   1.6 to 1.9·10^6 operations per second for the precision-control
@@ -698,8 +699,8 @@ Non-module files may import it as before.
     `cmpPred_swap`, `cmpPred_ge_iff`, `cmpPredWith_eq_spec`; in the core
     `CmpPred.spec_eq_holds`, `spec_of_isNaN`, `holds_unordered`. One
     comparison each in compiled code (`bench`: x86 f32 38M, f64 6.0M ops/s;
-    A64 f16 12.7M, f64 4.8M); tests in `X86FloatTest.CmpPredTest` (`#guard`
-    known answers and `lake test` block `cmppred`: every corpus pair and
+    A64 f16 12.7M, f64 4.8M); tests in `HardwareFloatTest.CmpPredTest` (`#guard`
+    known answers and `lake -d tests test` block `cmppred`: every corpus pair and
     predicate, both flag forms, against the specification);
   - `AArch64Float.Ref.*` (`AArch64Float/Ref/Ops.lean`): every A64 operation in
     integer arithmetic through the core's `IEEEFloat.Ref` (`fadd` …
@@ -721,7 +722,7 @@ Non-module files may import it as before.
     exceptions, so a flush's `UFC` survives `UFE`), and
     `aarch64Policy_sameRounding` (with `FZ`, `FZ16`, `AHP` clear) and
     `fcvtzs_permitted`/`fcvtzu_permitted`;
-  - tests: the 89 known answers of the A64 driver self-check (`lake test`
+  - tests: the 89 known answers of the A64 driver self-check (`lake -d tests test`
     block `a64-kat`), exhaustive tiny-format tests against an independent
     oracle (`a64-tiny`, with per-instruction selectors such as
     `--only a64-fcmp` or `--only a64-fcvtzs,a64-scvtf`), the bit examples
@@ -731,7 +732,7 @@ Non-module files may import it as before.
     finite and integer results; `nan` only NaN encodings, none under `AHP`);
     the reference implementation and the compiled API against the
     specification on every op without hardware (`a64-ref`);
-  - hardware differential testing (`lake exe a64hwdiff`,
+  - hardware differential testing (`lake -d tests exe a64hwdiff`,
     `scripts/a64-hw-tests.sh ci|nightly`, CI job `hardware-a64` on
     `ubuntu-24.04-arm`): models `ref`, `spec`, `api`, `host` (Lean
     `Float`/`Float32` on the machine) and `kat`, over the corpus, the
@@ -803,8 +804,8 @@ Non-module files may import it as before.
     6.4M, `C.Double.fabs` 1.6M to 11.1M (x86 `bench api`: `F32.toInt32?`
     15.8M to 18.6M, `F64.toInt32?` unchanged at 8.5M, bounded by the
     `BitVec 64` boundary);
-  - tests: `X86FloatTest.A64CView` (positive and negative contract
-    examples, A64 against x86 side by side, and the compiled `lake test`
+  - tests: `HardwareFloatTest.A64CView` (positive and negative contract
+    examples, A64 against x86 side by side, and the compiled `lake -d tests test`
     block `a64-c`, the C view's results against the contract on special
     and random operands, and the integer to floating conversions against
     the reference, fault line `a64-c`), `A64CModuleUse`,
@@ -816,13 +817,13 @@ Non-module files may import it as before.
     replacements never reach the specification or the decoded-value layer;
     fault line `a64-c`: `swap ulp nan flag
     zerosign` (`nan` on the payload of `-x`/`fabs`).
-  - `lake test` block `toint` (`X86FloatTest.ToIntEdge`): the compiled
+  - `lake -d tests test` block `toint` (`HardwareFloatTest.ToIntEdge`): the compiled
     `toInt32?` … `toUInt64?` of the x86 API, the x86 C view and the A64 C
     view against `Spec.toInt?` at the integer boundaries (`±2^31`, `2^32`,
     `±2^63`, `2^64` and the integers and encodings next to them), `±0`,
     subnormals, NaNs, infinities, the corpus and random operands, with known
     answers; fault line `toint`: `ulp`.
-  - `lake test` block `a64-classify` (`X86FloatTest.A64CClassify`): the
+  - `lake -d tests test` block `a64-classify` (`HardwareFloatTest.A64CClassify`): the
     compiled `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and
     `fpclassify` of `C.Double` and `C.Single` (the hooks) against the
     generic `IEEEFloat.C` definitions, which have no hook, on the
@@ -830,10 +831,10 @@ Non-module files may import it as before.
   - The hooks live in `IEEEFloat/C/Types.lean`, which `AArch64Float.C`
     imports, so
     code that imports only `AArch64Float.C` is compiled through them; the
-    audit checks this on `X86FloatTest.A64CNarrowRuntime` (21 calls, `cmpPred` included).
+    audit checks this on `HardwareFloatTest.A64CNarrowRuntime` (21 calls, `cmpPred` included).
     `A64CsimpCheck` walks on through implementation code, so a
     specification call behind a fast helper is reported (negative fixture
-    `X86FloatTest.A64CsimpCheckFixture`).
+    `HardwareFloatTest.A64CsimpCheckFixture`).
 - The AArch64 fast implementation and theory (milestone 13;
   `docs/SPEC.md` §18):
   - `AArch64Float.Fast.fadd` … `fcvtpu` (`AArch64Float/Fast/Basic.lean`)
@@ -865,7 +866,7 @@ Non-module files may import it as before.
     fused forms, `fcvt` and the `fmin` family), `Identities` (sign laws,
     commutativity, `fsub_eq_fadd_fneg`); the policy-independent lemmas
     moved to `IEEEFloat/Theory/{Compare,BitFields,ToInt}.lean`;
-  - exhaustive sweeps against the hardware (`lake exe a64sweep`,
+  - exhaustive sweeps against the hardware (`lake -d tests exe a64sweep`,
     `scripts/a64-sweep-tests.sh`, run locally): the
     binary32 unary instructions and `bfcvt` on all 2^32 inputs, every
     binary16 operand pair of the 11 native half instructions in the four
@@ -902,8 +903,8 @@ Non-module files may import it as before.
     Traps: `EnvOps.bfcvt_eq_finish`, `EnvOps.bfcvt_ok`. Bit examples
     (`decide +kernel`) in `AArch64Float.BFCvt.Examples`.
   - tests: an independent FPConvertBF/FPRoundBase oracle
-    (`X86FloatTest.A64BFOracle`, imports nothing) and the harness
-    `X86FloatTest.A64BFCvt`; `lake test` block `a64-bfcvt` (2.68M checks:
+    (`HardwareFloatTest.A64BFOracle`, imports nothing) and the harness
+    `HardwareFloatTest.A64BFCvt`; `lake -d tests test` block `a64-bfcvt` (2.68M checks:
     the API, the environment API, the reference and the specification on
     structured operands in 32 FPCR settings, all trap settings, known
     answers); exe `a64bfcvt` (`spec` against the oracle on any range of
@@ -1056,7 +1057,7 @@ Non-module files may import it as before.
   allows only the bridge files, and since milestone 18 the two native
   modules, to mention `Float`, `Float32` and their models (since milestone
   19 every declaration may use core's pure model types), and no other
-  declaration may reach them except through a native entry point. `lake test` block
+  declaration may reach them except through a native entry point. `lake -d tests test` block
   `core-float` runs every statement on compiled code, and fault injection
   (`swap`, `ulp`, `zerosign` on the model results) checks that it can fail.
   The audit also loads the `LeanFloatSInt` modules and rejects any `@[csimp]` lemma, scoped or
@@ -1105,7 +1106,7 @@ Non-module files may import it as before.
   to 6.6M, `F32.cvtzu32` 1.0M to 17.2M. binary64 gained less because a
   negative double is a big `Nat` in a `BitVec 64`. Issue #54 below reduces
   that cost.
-  Tests: `lake test` block `native` compares the public functions, the C
+  Tests: `lake -d tests test` block `native` compares the public functions, the C
   view and the entry points with the integer `…With` forms, NaN payloads
   included, and requires both branches to be taken. `hwdiff --model native`
   and `seqdiff` (the unsigned conversions on their whole domain) on x86, and
@@ -1115,7 +1116,7 @@ Non-module files may import it as before.
   Audit: it lists the entry points, the core operations they may call, and
   the approved native `@[csimp]` substitutions (source and target). It
   checks the compiled call graph after `@[csimp]`
-  (`X86FloatTest/NativeCheck.lean`). Any other `@[csimp]` whose replacement
+  (`HardwareFloatTest/NativeCheck.lean`). Any other `@[csimp]` whose replacement
   reaches a host float or an entry point, in its kernel term or its compiled
   code, is rejected. No `…With`, `…Env`, binary16 or bfloat16 function, or
   conversion to or from a half format, reaches an entry point through its
@@ -1185,7 +1186,7 @@ Non-module files may import it as before.
   removed in favour of `RatPow.two_zpow_*`. `scripts/gen-aliases.sh`, the
   name check and its baselines (`tests/x86-names-*.txt`) are gone; the
   check that literal conversion is compiled through the Clinger fast path
-  moved to `tests/lean/X86FloatTest/LiteralCsimpCheck.lean`. The x86 and
+  moved to `tests/HardwareFloatTest/LiteralCsimpCheck.lean`. The x86 and
   A64 API names and results are unchanged. The source scan of
   `scripts/audit.sh` strips only the approved core model names (the list of
   `isCoreModelType`), so `Float.Model.UnpackedFloat.add` or `round` outside
@@ -1197,7 +1198,7 @@ Non-module files may import it as before.
   The audit lets every
   declaration use core's pure model types (`isCoreModelType`: `Format`,
   `UnpackedFloat` and `Sign`, `pack`, `unpack` and their parts). The
-  native primitives and entry points are unchanged. `lake test` block
+  native primitives and entry points are unchanged. `lake -d tests test` block
   `core-types` compares compiled `decode` with `fieldRead`, an independent
   field reading, and checks `encode` and core's `unpack`/`pack`: every encoding of every format with
   `e ≤ 4`, `p ≤ 6` (well-formed or not), every binary16 and bfloat16
@@ -1233,10 +1234,10 @@ Nothing.
   arithmetic of finite results, with or without the module system.
   `#guard`/`#eval` of the API in a `module` also needs `meta import X86Float`
   (the module system's rule for code run at elaboration time);
-  `tests/lean/X86FloatTest/ModuleUse.lean` is such a module. Ordinary
+  `tests/HardwareFloatTest/ModuleUse.lean` is such a module. Ordinary
   definitions in a `module` that call the API compile to the fast
-  implementation (`tests/lean/X86FloatTest/ModuleRuntime.lean`, timed against
-  `Ref` by `lake test`).
+  implementation (`tests/HardwareFloatTest/ModuleRuntime.lean`, timed against
+  `Ref` by `lake -d tests test`).
 - Kraken has no MXCSR state, so use the default-environment API
   (`F64.add` etc.). Use `Env`/`EnvOps` only if MXCSR is modelled.
 - `Spec.fma` follows the SDM (Vol. 1 Table 14-17): FMA `0 × ∞ + qNaN`

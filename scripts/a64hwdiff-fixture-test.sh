@@ -15,10 +15,10 @@
 # comparison that really traps is answered `F` and accepted (traps-cmp),
 # and one whose trap FPSR gains a flag not raised is rejected
 # (traps-cmp-bad).  Needs
-# `lake build a64hwdiff`.
+# `lake -d tests build a64hwdiff`.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-hw=.lake/build/bin/a64hwdiff
+hw=tests/.lake/build/bin/a64hwdiff
 drv=tests/hw/a64/fixture-driver.py
 bad=0
 expect() { # mode model expected-status [envs]   (FPHP: the fixture's fphp)

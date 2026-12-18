@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 # Released under the Apache License 2.0; see LICENSE.
-"""Analysis of the milestone 20d x87 observation reports (tests/hw/x87/obs.c).
+"""Analysis of the x87 observation reports (tests/hw/x87/obs.c).
 
 Usage: x87-observe-analyze.py <report-dir> [<other-report-dir>]
 
