@@ -43,9 +43,9 @@ Each walk must
 also reach the entry's fast implementation (`reach`): for the C view's
 direct `F128` calls, the `F128` hook target.  The C view's sign and
 classification entries are hooked to the value type's `@[inline]` word
-functions (`IEEEFloat.F128.Fast`), which leave no call to reach: their
-walks must instead reach every declaration the word function's own compiled
-code calls (`inlined`, `survives`).
+functions (`IEEEFloat.F128.Fast`), which leave no call to reach: a probe of
+one must instead compile to the word function's code (`inlined`,
+`sameCode`).
 
 The check also requires, in the environment of `import AArch64Float`, the
 exact first `@[csimp]` target of each hooked entry (`hooked`): every
@@ -97,8 +97,8 @@ structure View where
   unhooked : List String := []
   /-- Entries hooked to an `@[inline]` word-level function, which the
   compiler inlines into the caller, leaving no call to walk to, with that
-  function: a compiled probe of one counts if every declaration the
-  function's own compiled code calls is still called (`survives`). -/
+  function: a compiled probe of one counts if it compiles to that
+  function's code (`sameCode`). -/
   inlined : List (String × Name) := []
   /-- Declarations of the namespace that are not entry points. -/
   excluded : List Name
@@ -350,27 +350,29 @@ def checkHooks (quiet : Bool) (env : Environment) (v : View) (hooked : List (Str
       unless quiet do IO.println s!"{c}: no @[csimp] hook"
   return bad
 
-/-- The computation of the inlined function `t` survives in the walk `w`:
-`t` has compiled code that calls something, and `w` reaches every
-declaration it calls. -/
-def survives (env : Environment) (t : Name) (w : Walk) : Bool :=
-  match IR.findEnvDecl env t with
-  | none => false
-  | some d =>
-    let used := (IR.collectUsedDecls env [d]).toList.filter (· != t)
-    !used.isEmpty && used.all w.seen.contains
+/-- The probe `n` compiles to the code of the inlined function `t`: the two
+compiled bodies print the same.  A probe is the entry applied to its
+parameters, so a call that survives leaves exactly that code; an erased one
+leaves something else (the compiler may keep part of a dead computation). -/
+def sameCode (env : Environment) (t n : Name) : Bool :=
+  match IR.findEnvDecl env t, IR.findEnvDecl env n with
+  | some (.fdecl (body := b) ..), some (.fdecl (body := c) ..) =>
+    toString (IR.formatFnBody b) == toString (IR.formatFnBody c)
+  | _, _ => false
 
-/-- The compiled walk `w` of a probe reaches the entry `e`: `e` itself, its
-first `@[csimp]` target or the fast implementation it must reach, or the
-`_redArg` form of one; for an inlined entry, the computation of its
-word-level function (`survives`).  The elaborated value of a probe also
+/-- The compiled walk `w` of the probe `n` reaches the entry `e`: `e` itself,
+its first `@[csimp]` target or the fast implementation it must reach, or the
+`_redArg` form of one; for an inlined entry, `n` compiles to the code of
+its word-level function (`sameCode`).  The elaborated value of a probe also
 names calls the compiler erases, so it does not count. -/
-def routed (env : Environment) (v : View) (e : Name) (w : Walk) : Bool :=
+def routed (env : Environment) (v : View) (e n : Name) (w : Walk) : Bool :=
   let csimp := (Compiler.CSimp.ext.getState env).map
   let hook := match csimp.find? e with | some t => t.toDeclName | none => .anonymous
-  (match v.inlined.lookup (baseName e) with | some t => survives env t w | none => false) ||
-  [e, hook, v.reach (baseName e)].any fun t =>
-    !t.isAnonymous && (w.seen.contains t || w.seen.contains (t ++ `_redArg))
+  match v.inlined.lookup (baseName e) with
+  | some t => sameCode env t n
+  | none =>
+    [e, hook, v.reach (baseName e)].any fun t =>
+      !t.isAnonymous && (w.seen.contains t || w.seen.contains (t ++ `_redArg))
 
 /-- Walk the compiled probe definitions of module `pm`, and require a call of
 every entry defined in a module `pm` imports; `skip` leaves out the probes
@@ -389,7 +391,7 @@ def checkProbe (quiet : Bool) (env : Environment) (v : View) (entries : Array Na
     if skip.contains e then continue
     let w := walk env n (textEntries.contains (baseName e) && v.ns == `AArch64Float.F128)
     -- the elaborated value names `e`; only a compiled route counts
-    if !routed env v e w then
+    if !routed env v e n w then
       bad := bad + 1
       unless quiet do IO.println s!"compiled {n} does not reach {e} (the call is erased)"
       continue
@@ -478,7 +480,7 @@ unsafe def main : IO UInt32 := do
       | _ => false
     if !named || (IR.findEnvDecl env fx).isNone then
       bite := bite + 1; IO.println s!"bite: the fixture {fx} does not name {e} or has no IR"
-    else if routed env v e (walk env fx true) then
+    else if routed env v e fx (walk env fx true) then
       bite := bite + 1; IO.println s!"bite: the erased call of {e} in {fx} counts as a probe"
   -- the degenerate-format worker is followed unless the compiled code guards
   -- it: a rational call in the well-formed branch, and the branches swapped

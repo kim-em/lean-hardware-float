@@ -3471,17 +3471,16 @@ audit) walks the compiled call graph of probe callers of every `F128` and
 `C.LongDouble` entry point under each public import, with no fallback
 allowlist.  A probe covers an entry only if its compiled code reaches the
 entry or its fast implementation (a call the compiler erases does not
-count; for a C view entry hooked to an `@[inline]` word function of
-`IEEEFloat.F128.Fast`, every declaration that function's compiled code
-calls must still be called).  Its bite tests show that it fails on a
+count; a probe of a C view entry hooked to an `@[inline]` word function
+of `IEEEFloat.F128.Fast` must compile to that function's code).  Its bite tests show that it fails on a
 missing hook, a specification call behind a fast helper, a wrong hook
 target, an incomplete probe set and an erased probe call, an inlined one
 included.
 
 Throughput on this project's x86-64 host (`bench 200000 f128`, one core,
 `tests/bench-f128-baseline.txt`, 2026-12-18), in operations per second:
-add 0.61M, sub 0.67M, mul 0.74M, div 0.53M, sqrt 0.58M, fma 0.56M, `toF64`
-1.0M, `lt` 1.2M, `eq` 3.4M. PLAN.md's target for binary128 is 10^5.
+add 0.68M, sub 0.77M, mul 0.82M, div 0.60M, sqrt 0.64M, fma 0.64M, `toF64`
+1.3M, `lt` 1.3M, `eq` 4.0M. PLAN.md's target for binary128 is 10^5.
 
 ### Literals and printing — `AArch64Float/F128/Literal.lean`, `Print.lean`
 

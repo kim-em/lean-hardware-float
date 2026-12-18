@@ -97,8 +97,8 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - binary128 `eq`/`eqWith` compile to a comparison of the two words (the same words or two zeros, neither a NaN; invalid for a signalling NaN: `Fast.F128.eqWith_eqG`), and `toF16`/`toF32`/`toF64` read the sign and exponent from `hi`, the fraction alone as a `Nat` (`Fast.F128.narrow`, `narrow_convG`; the kernel `convG` is `convFields` of the three fields).
 - The exact integer conversions take no rounding mode: `F128.ofInt32With`/`ofInt64With`/`ofUInt32With`/`ofUInt64With`, and `F64.ofInt32With`/`ofUInt32With` on x86 and AArch64 (`F128.ofInt64With_eq_scvtf` … at FPCR = 0, `F128.ofInt64With_exact` … without `rm`; `Consumer.u32ToF64With_eq` by `Consumer.finite_mode`).
 - The binary128 text API is on `IEEEFloat.F128` alone: the parsers and printers on the bit pattern (`litBits`, `signedBits`, `hexString`, `decString`, `toDecChars`, the `OnBits` theorems) are private, `toDecChars_eq_fast` is removed, and `F128.ofSignedLiteral?_ok_iff` is in `F128/Literal.lean`.
-- `F128CsimpCheck` counts a probe of an inlined C view entry only if every call of its word function's compiled code survives (`survives`), with the erased-call fixture `erasedInlined`.
-- `tests/bench-f128-baseline.txt` is a 2026-12-18 run of the API on `IEEEFloat.F128` (`eq` 1.3M → 3.4M operations per second against the `BitVec 128` API, `toF64` level).
+- `F128CsimpCheck` counts a probe of an inlined C view entry only if it compiles to its word function's code (`sameCode`), with the erased-call fixture `erasedInlined`.
+- `tests/bench-f128-baseline.txt` is a 2026-12-18 run of the API on `IEEEFloat.F128` (`eq` 1.5M → 4.0M operations per second against the `BitVec 128` API in the same run, `toF64` within 5%).
 
 ## Definition of done
 
@@ -539,7 +539,7 @@ Non-module files may import it as before.
   rounds); classification, `neg` and `abs` are the value type's own. Every function compiles to a
   proved integer implementation through `@[csimp]` (`F128/Csimp.lean`, on
   the `Nat` kernels `IEEEFloat/Fast/NatRound`, `NatSum`, `NatDiv`,
-  `NatSqrt`), at 0.53M (div) to 3.4M (`eq`) operations per second
+  `NatSqrt`), at 0.60M (div) to 4.0M (`eq`) operations per second
   on one core; PLAN.md's binary128 target is 10^5. `F128/Theory.lean`
   relates it to A64 (`f128Policy_eq`, `addWith_eq_fadd` on non-NaN
   results, `sqrtWith_eq_fsqrt`, …). The C view `AArch64Float.C.LongDouble`

@@ -52,7 +52,7 @@ def cmp (a b : F128) : Spec.Cmp := cmpG fmt a.toBits b.toBits
   (a.lo ||| b.lo) == 0 && ((a.hi ||| b.hi) &&& 0x7FFFFFFFFFFFFFFF) == 0
 /-- `compareQuietEqual` on the words: neither operand a NaN, and the same
 words or two zeros; invalid for a signalling NaN. -/
-@[inline] def eqWith (a b : F128) : Bool × Flags :=
+def eqWith (a b : F128) : Bool × Flags :=
   (!(F128.Fast.isNaN a || F128.Fast.isNaN b) && (a.lo == b.lo && a.hi == b.hi || bothZero a b),
     { invalid := F128.Fast.isSNaN a || F128.Fast.isSNaN b })
 def eq (a b : F128) : Bool := (eqWith a b).1
