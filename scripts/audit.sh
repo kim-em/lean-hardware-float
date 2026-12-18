@@ -16,7 +16,9 @@
 #  3. the literal routing check (tests/HardwareFloatTest/LiteralCsimpCheck.lean):
 #     literal conversion is compiled through the Clinger fast path, and the
 #     compiled x86 and A64 string parsers call it (a parser that bypasses it,
-#     tests/HardwareFloatTest/LiteralRouteFixture.lean, must be reported).
+#     tests/HardwareFloatTest/LiteralRouteFixture.lean, must be reported);
+#     under `import IEEEFloat.Literal.Bounded` alone `parseToBits` compiles
+#     to the bounded `parseToBitsImpl` (tests/HardwareFloatTest/ModuleRuntimeBounded.lean).
 #     The compiled AArch64 C-view check (tests/HardwareFloatTest/A64CsimpCheck.lean):
 #     every C-view wrapper over the A64 API is compiled through the
 #     reference implementation's `@[csimp]` hooks, the C view's own hooks
@@ -137,7 +139,8 @@ lake -d tests env lean --run tests/HardwareFloatTest/AuditCsimpCheck.lean || sta
 lake -d tests build X86Float AArch64Float HardwareFloatTest.NativeUse HardwareFloatTest.NativeCheckFixture \
   HardwareFloatTest.NativeBoundaryFixture HardwareFloatTest.NativeNarrowX86 HardwareFloatTest.NativeNarrowA64 \
   HardwareFloatTest.NativeNarrowX86API HardwareFloatTest.NativeNarrowA64API HardwareFloatTest.NativeNarrowX86Half \
-  HardwareFloatTest.DegenGuard HardwareFloatTest.DegenGuardFixture HardwareFloatTest.LiteralRouteFixture >/dev/null
+  HardwareFloatTest.DegenGuard HardwareFloatTest.DegenGuardFixture HardwareFloatTest.LiteralRouteFixture \
+  HardwareFloatTest.ModuleRuntimeBounded >/dev/null
 lake -d tests env lean --run tests/HardwareFloatTest/NativeCheck.lean || status=1
 lake -d tests env lean --run tests/HardwareFloatTest/NativeCheck.lean fixture || status=1
 # literal conversion is compiled through the Clinger fast path

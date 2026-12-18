@@ -408,13 +408,9 @@ def parseToBitsFast (f : Format) (rm : RoundingMode) (s : String) :
 
 @[csimp] theorem parseToBits_eq_fast : @Literal.parseToBits = @parseToBitsFast := by
   funext f rm s
-  unfold Literal.parseToBits parseToBitsFast
-  rw [parseCFloat_eq_ds]
-  cases parseCFloatDs s with
-  | error e => rfl
-  | ok l =>
-    simp only [DLit.toBitsFast_eq, DLit.toBits_eq]
-    rfl
+  rw [Literal.parseToBits_eq_impl]
+  unfold Literal.parseToBitsImpl parseToBitsFast
+  simp only [DLit.toBitsFast_eq]
 
 end LitConv
 end IEEEFloat

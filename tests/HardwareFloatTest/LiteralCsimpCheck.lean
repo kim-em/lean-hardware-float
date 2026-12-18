@@ -22,7 +22,11 @@ change code compiled before it, so a parser that called a core function
 compiled with `ofDecimalImpl` would pass the routing check and still be slow
 (found by walking the IR call graph).  The fixture
 `HardwareFloatTest/LiteralRouteFixture.lean`, which converts with
-`DLit.toBitsBefore`, must be reported.
+`DLit.toBitsBefore`, must be reported.  Under the narrow
+`import IEEEFloat.Literal.Bounded`, without the Clinger hooks, `parseToBits`
+is compiled as the bounded `parseToBitsImpl`: the `@[csimp]` map says so, and
+the compiled code of `HardwareFloatTest/ModuleRuntimeBounded.lean` calls it
+and never the exact `parseToBits`.
 
 The x87 shortest printer `X87.toShortestDecimal` is compiled as
 `X87.toShortestDecimalImpl`, whose code calls the natural-number search
@@ -123,6 +127,35 @@ unsafe def main : IO UInt32 := do
       csBad := csBad + 1
       IO.println s!"csimp: {src} is compiled as {got}, expected {dst}"
   IO.println s!"literal conversion csimp routing: {csBad} wrong"
+  -- under the narrow `import IEEEFloat.Literal.Bounded` (no Clinger fast
+  -- path) `parseToBits` is compiled as the bounded `parseToBitsImpl`, and
+  -- the compiled code of a downstream module of that import calls it and
+  -- never the exact `parseToBits`
+  enableInitializersExecution
+  let envB ← importModules #[{ module := `HardwareFloatTest.ModuleRuntimeBounded }] {}
+    (loadExts := true) (level := .private)
+  let gotB := ((Compiler.CSimp.ext.getState envB).map.find? `IEEEFloat.Literal.parseToBits).map (·.toDeclName)
+  let mut boundedBad := 0
+  if gotB != some `IEEEFloat.Literal.parseToBitsImpl then
+    boundedBad := boundedBad + 1
+    IO.println s!"csimp under import IEEEFloat.Literal.Bounded: parseToBits is compiled as {gotB}, expected IEEEFloat.Literal.parseToBitsImpl"
+  let callsB := Id.run do
+    let mut seen : NameSet := {}
+    let mut todo := [`HardwareFloatTest.ModuleRuntimeBounded.parseToBits64]
+    while !todo.isEmpty do
+      let n := todo.head!
+      todo := todo.tail!
+      if seen.contains n then continue
+      seen := seen.insert n
+      match IR.findEnvDecl envB n with
+      | some d => todo := (IR.collectUsedDecls envB [d]).toList.filter (· != n) ++ todo
+      | none => pure ()
+    return seen
+  let rootB := (IR.findEnvDecl envB `HardwareFloatTest.ModuleRuntimeBounded.parseToBits64).isSome
+  let implB := callsB.contains `IEEEFloat.Literal.parseToBitsImpl
+  let exactB := callsB.contains `IEEEFloat.Literal.parseToBits
+  if !rootB || !implB || exactB then boundedBad := boundedBad + 1
+  IO.println s!"ModuleRuntimeBounded.parseToBits64 (import IEEEFloat.Literal.Bounded): IR found {rootB}, calls parseToBitsImpl {implB}, calls the exact parseToBits {exactB}"
   -- the IR call graph of the x86 string parsers, stopping at the fast path
   -- (function bodies are in the private part of the imported modules)
   enableInitializersExecution
@@ -209,4 +242,4 @@ unsafe def main : IO UInt32 := do
       bite := bite + 1
       IO.println s!"bite: the fixture {fx} is not reported (IR found {found})"
   IO.println s!"literal rational walk: 2 bite tests, {bite} failed"
-  return if csBad == 0 && irBad == 0 && !routeBite && prBad == 0 && ratBad == 0 && bite == 0 then 0 else 1
+  return if csBad == 0 && boundedBad == 0 && irBad == 0 && !routeBite && prBad == 0 && ratBad == 0 && bite == 0 then 0 else 1
