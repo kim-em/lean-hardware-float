@@ -111,9 +111,7 @@ Scalar SSE/SSE2 and FMA3 floating point under the MXCSR, and the x87
   `IEEEFloat.F32`/`F64` (`IEEEFloat/Types.lean`, imported here): `F64.add`,
   `F64.addWith rm`, conversions and comparisons, with classification,
   `neg` and `abs` the value types' own; `X86Float.F16`/`BF16`: binary16 and
-  bfloat16 on `BitVec 16`.  Under `open IEEEFloat X86Float`, `F16` and
-  `BF16` name both `IEEEFloat.F16` and `X86Float.F16` (likewise `BF16`), so
-  write `X86Float.F16.add`;
+  bfloat16 on `IEEEFloat.F16`/`BF16` in the same way (`X86Float/APIHalf.lean`);
 * `X86Float.Env`, `F64.addEnv` and so on: the MXCSR (rounding control,
   FTZ, DAZ, masks, sticky flags) and faults for unmasked exceptions
   (`X86Float/APIEnv.lean`, `X86Float/Theory/Env.lean`);

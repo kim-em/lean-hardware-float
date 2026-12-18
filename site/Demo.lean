@@ -73,7 +73,8 @@ results.
 
 Values are bit patterns. On x86 a double is an {name}`IEEEFloat.F64` and a
 float an {name}`IEEEFloat.F32`, structures around the bits as a `UInt64` or
-`UInt32`, written `⟨0x3FF0000000000000⟩`. On A64 a double is a `BitVec 64`
+`UInt32`, written `⟨0x3FF0000000000000⟩`. binary16 and bfloat16 values are
+{name}`IEEEFloat.F16` and {name}`IEEEFloat.BF16`, around a `UInt16`. On A64 a double is a `BitVec 64`
 and a float a `BitVec 32`. The flags are IEEE 754's five plus a sixth, {name IEEEFloat.Flags.denormal}`denormal`. x86
 calls inexact {name IEEEFloat.Flags.precision}`precision`. On A64 the five are `IOC DZC OFC UFC IXC`. The
 sixth flag is x86 `DE` or A64 `IDC`, and the two are raised by different

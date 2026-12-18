@@ -63,13 +63,11 @@ The library uses the Lean module system with `@[expose]` definitions, so it
 can be imported from both `module` files and ordinary files. In a `module`,
 use `public import X86Float`, and add `meta import X86Float` to `#eval` or
 `#guard` the API.
-On x86, binary32 and binary64 values are `IEEEFloat.F32` and `IEEEFloat.F64`,
-structures around the bit pattern as a `UInt32` or `UInt64` (`⟨0x3FF0000000000000⟩`,
-or `F64.ofBits` of a `BitVec 64`). An operation `op` runs in the default
-environment, `opWith rm` returns the flags too, and `opEnv env` takes the whole MXCSR.
-binary16 and bfloat16 (`X86Float.F16`, `BF16`) and the AArch64 API are on `BitVec`.
-`import X86Float` brings in the value types, so under `open IEEEFloat X86Float`
-write `X86Float.F16.add`: `F16` and `BF16` also name `IEEEFloat.F16` and `IEEEFloat.BF16`.
+On x86, values are `IEEEFloat.F64`, `F32`, `F16` (binary16) and `BF16`
+(bfloat16), structures around the bit pattern as a `UInt64`, `UInt32` or `UInt16`
+(`⟨0x3FF0000000000000⟩`, or `F64.ofBits` of a `BitVec 64`). An operation `op` runs in
+the default environment, `opWith rm` returns the flags too, and `opEnv env` (binary32
+and binary64) takes the whole MXCSR. The AArch64 API is on `BitVec`.
 
 ```lean
 import X86Float
@@ -82,6 +80,7 @@ open IEEEFloat X86Float
 #eval F64.addEnv { Env.default with rc := .up } ⟨0x3FB999999999999A⟩ ⟨0x3FC999999999999A⟩
 #eval F64.cvtt32With ⟨0x7FF8000000000000⟩                       -- (-2147483648, invalid): integer indefinite
 #eval C.Double.fmin F64.defaultNaN ⟨0x3FF0000000000000⟩        -- C11 Annex F view
+#eval F16.ofF64With .nearestEven ⟨0x3FF0020000000000⟩          -- (1.0, inexact): one rounding to binary16
 ```
 
 The AArch64 layer (`import AArch64Float`):
@@ -111,7 +110,7 @@ The layers of `X86Float`:
 | Layer | Where | What |
 |---|---|---|
 | Specification | `IEEEFloat/Spec/`, `IEEEFloat/Policy.lean`, `X86Float/Spec/` | `round` over `Rat` in six modes; every operation, generic in a `Policy`, stated for x86 as `IEEEFloat.Spec.* x86Policy`; the x86-only operations and theorems in `X86Float.SSE`; NaN rules and flags (`docs/SPEC.md`) |
-| API | `X86Float/API.lean`, `APIEnv.lean`, `APIHalf.lean` | `F32`/`F64` on the value types `IEEEFloat.F32`/`F64` (and `F16`/`BF16` on `BitVec`), defined as the specification |
+| API | `X86Float/API.lean`, `APIEnv.lean`, `APIHalf.lean` | `F32`/`F64`/`F16`/`BF16` on the value types `IEEEFloat.F32`/`F64`/`F16`/`BF16`, defined as the specification |
 | Reference and fast implementations | `IEEEFloat/Ref/`, `X86Float/Ref/`, `X86Float/Fast/` | the reference is `IEEEFloat.Ref.* x86Policy`; the fast implementation is `X86Float.Fast.F32`/`F64` and `Fast.C.Double`/`Single`; both proved equal to the specification; the API runs the fast code through proved `@[csimp]` lemmas |
 | Environment | `X86Float/Env.lean` | MXCSR: rounding control, FTZ, DAZ, masks, sticky flags, faults |
 | Literals and printing | `IEEEFloat/Literal/`, `X86Float/Literal/` | C11 floating constants (proved parser and exact conversion), hex and shortest decimal printing, and the Clinger fast path; the x86 and AArch64 layers add the `F32`/`F64` entry points |

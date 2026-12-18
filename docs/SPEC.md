@@ -48,7 +48,7 @@ Three relations are kept distinct throughout:
 
 ### Value types — `IEEEFloat/Types.lean`
 
-`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. The x86 binary32 and binary64 API takes and returns them (below), and `X86Float` imports them; the `IEEEFloat` umbrella does not, since the AArch64 API is on `BitVec` and `F64.neg` would there name both the A64 function and the value-type one.
+`IEEEFloat.F16`, `BF16`, `F32` and `F64` are structures around the bit pattern as an unsigned integer (field `bits : UInt16`, `UInt16`, `UInt32`, `UInt64`), shared by both architectures. The x86 API (binary32, binary64, and binary16 and bfloat16 in §14) takes and returns them (below), and `X86Float` imports them; the `IEEEFloat` umbrella does not, since the AArch64 API is on `BitVec` and `F64.neg` would there name both the A64 function and the value-type one.
 
 | Lean | Rule |
 |---|---|
@@ -927,15 +927,14 @@ rounding-control settings. It checks:
 
 The specification is generic in the format, so binary16 and bfloat16 need
 no rules of their own: §1–§5 apply at `Format.binary16 = ⟨5, 11⟩` and
-`Format.bfloat16 = ⟨8, 8⟩`. The namespaces `F16` and `BF16` expose them on
-`BitVec 16`, with the names of `F32`/`F64`: `addWith rm a b` returns the result and
-the flags, and `add a b` is the nearest-even result. Every function is
-definitionally the `Spec` operation at that format. The conversions with
-binary32 and binary64 (`toF32With`, `ofF64With`, …) take and return the
-`BitVec 32` and `BitVec 64` bit patterns, not `IEEEFloat.F32`/`F64`.
-Under `open IEEEFloat X86Float` the names `F16` and `BF16` are ambiguous
-between these namespaces and the value types `IEEEFloat.F16`/`BF16`, so
-callers write `X86Float.F16.add`.
+`Format.bfloat16 = ⟨8, 8⟩`. The namespaces `X86Float.F16` and `X86Float.BF16`
+expose them on the value types `IEEEFloat.F16` and `IEEEFloat.BF16`, with the
+names of `F32`/`F64`: `addWith rm a b : F16 × Flags` returns the result and
+the flags, and `add a b : F16` is the nearest-even result. Every function is
+definitionally the `Spec` operation at that format on `toBits`, and compiled
+code runs the specification. The conversions with binary32 and binary64
+(`toF32With`, `ofF64With`, …) take and return `IEEEFloat.F32`/`F64`, and the
+integer conversions `Int32`, `Int64`, `UInt32` and `UInt64`.
 
 | | binary16 (`F16`) | bfloat16 (`BF16`) |
 |---|---|---|
@@ -945,10 +944,11 @@ callers write `X86Float.F16.add`.
 | smallest subnormal | `0001` = 2⁻²⁴ | `0001` = 2⁻¹³³ |
 | `+∞`, default NaN, quiet bit | `7C00`, `FE00`, `0200` | `7F80`, `FFC0`, `0040` |
 
-Operations: `add sub mul div sqrt fma` (with `…With rm`), `neg abs`,
-`min max` (SSE operand forwarding), `cmp ucomi comi cmpRflags`, the IEEE
-predicates `eq lt le unordered`, classification (`cls isNaN isSNaN isQNaN
-isInf isZero isFinite isSubnormal toRat? defaultNaN`), and conversions:
+Operations: `add sub mul div sqrt fma` (with `…With rm`), `min max` (SSE
+operand forwarding), `cmp ucomi comi cmpRflags` (`cmpRflags : UInt64`), the
+IEEE predicates `eq lt le unordered`, `defaultNaN`, and conversions.
+Classification, `sign`, `toRat?`, `neg` and `abs` are the value types' own
+(`x.isNaN`, `x.neg`):
 
 - `toF32With`, `toF64With`: exact widening (`Spec.convert`). NaNs follow
   `NaN.convert`: quiet bit set, payload shifted left. For bfloat16,
@@ -1006,8 +1006,9 @@ Zen 4:
 
 ### Bit examples
 
-Each row is a theorem in `X86Float/APIHalf.lean` (namespace
-`X86Float.HalfExamples`), checked by the kernel with `decide +kernel`. The
+Each row is a theorem in `tests/lean/X86FloatTest/HalfExamples.lean`
+(namespace `X86FloatTest.HalfExamples`, compiled by `lake test`), checked by
+the kernel with `decide +kernel`. The
 arithmetic and format-conversion rows also agree with the independent
 oracle of `tests/half`; the integer-conversion rows are the generic
 `Spec.ofInt`/`Spec.toInt?`, tested at every format by the tiny-format and

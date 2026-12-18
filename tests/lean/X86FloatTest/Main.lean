@@ -1,6 +1,7 @@
 import X86Float
 import X86FloatTest.TinyTest
 import X86FloatTest.BitExamples
+import X86FloatTest.HalfExamples
 import X86FloatTest.X87Examples
 import X86FloatTest.X87LitExamples
 import X86FloatTest.X87PrintExamples
