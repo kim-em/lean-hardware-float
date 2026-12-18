@@ -8,6 +8,7 @@ import HardwareFloatTest.X87PrintExamples
 import HardwareFloatTest.F128LitExamples
 import HardwareFloatTest.F128PrintExamples
 import HardwareFloatTest.X87Fast
+import HardwareFloatTest.X87ExecCheck
 import HardwareFloatTest.F128Fast
 import HardwareFloatTest.ApiCheck
 import HardwareFloatTest.ParseUnit
@@ -192,7 +193,10 @@ def main (args : List String) : IO UInt32 := do
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
       ("x87-arith-examples", X87ArithExamples.check cfg.quiet),
       ("x87-tiny-arith", X87TinyArith.check cfg.fault cfg.maxReport),
-      ("x87-fast", X87Fast.check cfg.maxReport),
+      ("x87-fast", do
+        let (c1, f1) ← X87Fast.check cfg.maxReport
+        let (c2, f2) ← X87ExecCheck.check cfg.maxReport
+        return (c1 + c2, f1 + f2)),
       ("x87-cview", X87CView.check cfg.quiet),
       ("x87-paths", X87PathCount.check),
       ("x87-pc-paths", X87PathCountPC.check),
