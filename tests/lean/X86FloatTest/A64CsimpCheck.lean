@@ -44,10 +44,12 @@ def isImpl (n : Name) : Bool :=
     (`AArch64Float.Native).isPrefixOf n || (`IEEEFloat.F64.Fast).isPrefixOf n ||
     (`IEEEFloat.F32.Fast).isPrefixOf n
 
-/-- The C-view operations that are the value types' own sign operations
-(`F64.neg`, `F64.abs`): their compiled code is already the word operation,
-with or without the C view's hook, and may be inlined to no call at all. -/
-def wordOps : List String := ["neg", "fabs"]
+/-- The C-view sign operations: `neg` and `fabs` are the value types' own
+(`F64.neg`, `F64.abs`), whose compiled code is already the word operation,
+with or without the C view's hook, and may be inlined to no call at all;
+`copysign` is a bit operation whose unhooked code calls no specification
+either. -/
+def wordOps : List String := ["neg", "fabs", "copysign"]
 
 def isApi (n : Name) : Bool :=
   [`AArch64Float.F16, `AArch64Float.F32, `AArch64Float.F64].any (·.isPrefixOf n)
@@ -65,7 +67,7 @@ def wrappers : List Name :=
 /-- The C-view operations with their own `@[csimp]` hook, per format. -/
 def hookedOps : List String :=
   ["toInt32?", "toInt64?", "toUInt32?", "toUInt64?", "signbit", "isnan", "isinf", "isfinite",
-   "isnormal", "fpclassify", "neg", "fabs"]
+   "isnormal", "fpclassify", "neg", "fabs", "copysign"]
 
 def hooked : List Name :=
   hookedOps.map (fun o => `AArch64Float.C.Double ++ o.toName) ++
