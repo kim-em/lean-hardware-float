@@ -1500,8 +1500,9 @@ each of them as a corollary of the theory above. The known requirements:
     `RC` to toward zero, `fistp`, and restoring the control word, equals
     `fisttp`.
 - **Kraken.**
-  - Operations are exposed on exactly the `BitVec 32` and `BitVec 64` lane
-    types of `Kraken/X64/SIMD.lean`, so the SSE semantics needs no glue.
+  - Kraken converts the `BitVec 32` and `BitVec 64` lanes of
+    `Kraken/X64/SIMD.lean` with `F32`/`F64.ofBits` and `toBits` at its SSE
+    boundary.
   - Kraken's scalar SSE semantics is written on the project's Kraken
     fork, on top of this library (see `lean-verified-asm`'s *Working with
     Kraken*). Agents never act on the upstream Kraken repository. When the
@@ -1679,7 +1680,11 @@ each of them as a corollary of the theory above. The known requirements:
    - Shortest printing: round-trip on random and boundary values, and
      compare digit counts with an independent shortest-printing oracle.
 8. **Consumer boundary:** the end-to-end checks in *Consumer requirements*
-   run in CI, against pinned revisions of the consumers.
+   run in CI, against pinned revisions of the consumers. Suspended during
+   the value-type API migration; Kraken and lean-verified-asm are ported
+   once afterwards, and the check, extended to lean-verified-asm's
+   `Builtin/Convert` and `Builtin/MinMax`, passes again before the next
+   release tag.
 9. **x86-64 regression across the split.** When the core is split out,
    every x86-64 hardware, TestFloat, exhaustive and consumer test still
    passes unchanged, and the consumers' pinned code still builds, or
