@@ -333,18 +333,18 @@ theorem scale_of_le (n d : Nat) {k Q : Int} (hk : k ≤ Q) :
   · rw [ite_eq_right h, show (-(k - Q)).toNat = (Q - k).toNat by lia]
 
 /-- Core's final step: zero, or a finite value. -/
-def mkU (s : Sign) (m : Nat) (e : Int) : UnpackedFloat :=
+private def mkU (s : Sign) (m : Nat) (e : Int) : UnpackedFloat :=
   if h : m = 0 then .zero s else .finite s m e (Nat.pos_of_ne_zero h)
 
 omit hf in
-theorem roundWithAccuracy_eq (spec : Float.Model.Format) (s : Sign) (m : Nat) (e : Int) (acc : Accuracy) :
+private theorem roundWithAccuracy_eq (spec : Float.Model.Format) (s : Sign) (m : Nat) (e : Int) (acc : Accuracy) :
     roundWithAccuracy spec s m e acc =
       mkU s (shiftToTargetExponent spec (shiftToTargetExponent spec m e acc).1.roundedMantissa
           (shiftToTargetExponent spec m e acc).2 .exact).1.mantissa
         (shiftToTargetExponent spec (shiftToTargetExponent spec m e acc).1.roundedMantissa
           (shiftToTargetExponent spec m e acc).2 .exact).2 := rfl
 
-theorem pack_mkU (neg : Bool) {m : Nat} {e : Int} (hm : m < 2 ^ f.p) (he : f.minQuantumExp ≤ e)
+private theorem pack_mkU (neg : Bool) {m : Nat} {e : Int} (hm : m < 2 ^ f.p) (he : f.minQuantumExp ≤ e)
     (hz : m = 0 → e ≤ f.maxQuantumExp) :
     (pack f.toCore (mkU (sgn neg) m e) : Bits f) =
       encode (if f.maxQuantumExp < e then Value.inf neg

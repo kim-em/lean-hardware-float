@@ -66,8 +66,6 @@ deriving DecidableEq, Repr, Inhabited
 
 namespace Flags
 
-def none : Flags := {}
-
 instance : OrOp Flags where
   or a b := ⟨a.invalid || b.invalid, a.denormal || b.denormal, a.divByZero || b.divByZero,
     a.overflow || b.overflow, a.underflow || b.underflow, a.precision || b.precision⟩

@@ -62,7 +62,7 @@ variable {f : Format}
 
 /-- The encoding of a rational (exact when the rational is representable;
 the mode is then irrelevant). -/
-def exactBits (f : Format) (q : Rat) : Bits f := (roundBits f .nearestEven q).1
+private def exactBits (f : Format) (q : Rat) : Bits f := (roundBits f .nearestEven q).1
 
 theorem emin_nonpos (hf : f.WF) : f.emin ≤ 0 := by
   unfold Format.emin Format.bias
@@ -89,7 +89,7 @@ theorem representable_natMul (hf : f.WF) {a k : Nat} (ha : a ≤ 2 ^ f.p)
 /-- The facts about the encoding of a representable `q ≥ 1` that the
 multiplication and division specifications need: a positive normal
 finite value equal to `q`. -/
-theorem exactBits_facts (hf : f.WF) {q : Rat} (hrep : Representable f q) (hq : 1 ≤ q) :
+private theorem exactBits_facts (hf : f.WF) {q : Rat} (hrep : Representable f q) (hq : 1 ≤ q) :
     (∃ be m, decode (exactBits f q) = .finite false be m) ∧ (decode (exactBits f q)).rat = q ∧
       (exactBits f q).isSubnormal = false ∧ (exactBits f q).isZero = false := by
   have hq0 : q ≠ 0 := fun h => by subst h; exact absurd hq (by decide)
@@ -129,7 +129,7 @@ theorem refPolicy_finite (rm : RoundingMode) {q : Rat} (hq : q ≠ 0) (zs : Bool
 
 /-- **One rounding of an exact product**: multiplying the encodings of two
 representable rationals `≥ 1` rounds their exact product, with its flags. -/
-theorem mul_exactBits (hf : f.WF) (rm : RoundingMode) {x y : Rat} (hx : Representable f x)
+private theorem mul_exactBits (hf : f.WF) (rm : RoundingMode) {x y : Rat} (hx : Representable f x)
     (hx1 : 1 ≤ x) (hy : Representable f y) (hy1 : 1 ≤ y) :
     Spec.mul C.refPolicy f rm (exactBits f x) (exactBits f y) = roundBits f rm (x * y) := by
   obtain ⟨⟨bx, mx, dx⟩, rx, -, -⟩ := exactBits_facts hf hx hx1
@@ -145,7 +145,7 @@ theorem mul_exactBits (hf : f.WF) (rm : RoundingMode) {x y : Rat} (hx : Represen
   rw [hden, Flags.or_empty, rx, ry, refPolicy_finite rm h0]
 
 /-- **One rounding of an exact quotient.** -/
-theorem div_exactBits (hf : f.WF) (rm : RoundingMode) {x y : Rat} (hx : Representable f x)
+private theorem div_exactBits (hf : f.WF) (rm : RoundingMode) {x y : Rat} (hx : Representable f x)
     (hx1 : 1 ≤ x) (hy : Representable f y) (hy1 : 1 ≤ y) :
     Spec.div C.refPolicy f rm (exactBits f x) (exactBits f y) = roundBits f rm (x / y) := by
   obtain ⟨⟨bx, mx, dx⟩, rx, -, -⟩ := exactBits_facts hf hx hx1
@@ -239,7 +239,7 @@ def clinger32 (rm : RoundingMode) (m : Nat) (e : Int) : Option (BitVec 32 × Fla
   else none
 
 /-- `Spec.ofInt` encodes a nonzero `m` as `exactBits`. -/
-theorem ofInt_exactBits (f : Format) {m : Nat} (hm : 0 < m) :
+private theorem ofInt_exactBits (f : Format) {m : Nat} (hm : 0 < m) :
     (Spec.ofInt C.refPolicy f .nearestEven (m : Int)).1 = exactBits f (m : Rat) := by
   have : ((m : Int) : Rat) ≠ 0 := by rw [Rat.intCast_natCast]; exact Rat.ne_of_gt (by exact_mod_cast hm)
   unfold Spec.ofInt; rw [refPolicy_finite _ this, Rat.intCast_natCast]; rfl
@@ -408,9 +408,13 @@ def parseToBitsFast (f : Format) (rm : RoundingMode) (s : String) :
 
 @[csimp] theorem parseToBits_eq_fast : @Literal.parseToBits = @parseToBitsFast := by
   funext f rm s
-  rw [Literal.parseToBits_eq_impl]
-  unfold Literal.parseToBitsImpl parseToBitsFast
-  simp only [DLit.toBitsFast_eq]
+  unfold Literal.parseToBits parseToBitsFast
+  rw [parseCFloat_eq_ds]
+  cases parseCFloatDs s with
+  | error e => rfl
+  | ok l =>
+    simp only [DLit.toBitsFast_eq, DLit.toBits_eq]
+    rfl
 
 end LitConv
 end IEEEFloat

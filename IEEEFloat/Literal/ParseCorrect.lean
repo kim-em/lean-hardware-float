@@ -49,17 +49,17 @@ theorem isDigit_X (b : Nat) : isDigit b 'X' = false := by
   unfold isDigit; split <;> decide
 
 private theorem foldl_step (b : Nat) (xs ds : List Char) :
-    ds.foldl (step b) (numeral b xs) = numeral b (xs ++ ds) := by
-  simp [numeral, List.foldl_append]; rfl
+    ds.foldl (fun acc c => acc * b + digitValue c) (numeral b xs) = numeral b (xs ++ ds) := by
+  simp [numeral, List.foldl_append]
 
 private theorem foldl_step_zero (b : Nat) (ds : List Char) :
-    ds.foldl (step b) 0 = numeral b ds := rfl
+    ds.foldl (fun acc c => acc * b + digitValue c) 0 = numeral b ds := rfl
 
 /-! ### Digit scanning -/
 
 theorem scanDigits_append (b : Nat) (ds r : List Char) (acc n : Nat)
     (hds : ∀ c ∈ ds, isDigit b c = true) (hr : NoDigitHead b r) :
-    scanDigits b (ds ++ r) acc n = (ds.foldl (step b) acc, n + ds.length, r) := by
+    scanDigits b (ds ++ r) acc n = (ds.foldl (fun acc c => acc * b + digitValue c) acc, n + ds.length, r) := by
   induction ds generalizing acc n with
   | nil =>
     cases r with
@@ -72,14 +72,14 @@ theorem scanDigits_append (b : Nat) (ds r : List Char) (acc n : Nat)
 
 theorem scanDigits_split (b : Nat) (cs : List Char) (acc n : Nat) :
     ∃ ds r, cs = ds ++ r ∧ (∀ c ∈ ds, isDigit b c = true) ∧ NoDigitHead b r ∧
-      scanDigits b cs acc n = (ds.foldl (step b) acc, n + ds.length, r) := by
+      scanDigits b cs acc n = (ds.foldl (fun acc c => acc * b + digitValue c) acc, n + ds.length, r) := by
   induction cs generalizing acc n with
   | nil => exact ⟨[], [], rfl, by simp, trivial, rfl⟩
   | cons c cs ih =>
     cases hc : isDigit b c with
     | false => exact ⟨[], c :: cs, rfl, by simp, hc, by simp [scanDigits, hc]⟩
     | true =>
-      obtain ⟨ds, r, rfl, hds, hr, heq⟩ := ih (step b acc c) (n + 1)
+      obtain ⟨ds, r, rfl, hds, hr, heq⟩ := ih (acc * b + digitValue c) (n + 1)
       refine ⟨c :: ds, r, rfl, ?_, hr, ?_⟩
       · simp only [List.mem_cons, forall_eq_or_imp]; exact ⟨hc, hds⟩
       · simp only [scanDigits, hc, ite_true, heq, List.foldl_cons, List.length_cons]; simp; lia
@@ -120,7 +120,7 @@ theorem scanBody_sound {b : Nat} {cs : List Char} {v ni nf : Nat} {dot : Bool} {
   | cons c r' =>
     by_cases hc : c = '.'
     · subst hc
-      obtain ⟨fp, r2, rfl, hfp, hr2, heq2⟩ := scanDigits_split b r' (ip.foldl (step b) 0) 0
+      obtain ⟨fp, r2, rfl, hfp, hr2, heq2⟩ := scanDigits_split b r' (ip.foldl (fun acc c => acc * b + digitValue c) 0) 0
       simp only [heq2] at h
       simp at h; obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
       left

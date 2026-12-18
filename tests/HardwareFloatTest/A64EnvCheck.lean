@@ -21,7 +21,8 @@ driver's op table does not reach:
   both trap implementations, and against `…With` where it applies;
 * the FPCR fields (`Env.toFPCR`, `Env.ofFPCR?`, `Env.modelledMask`,
   `RMode.toNat`) on every modelled environment, and the FPSR flags
-  (`fpsrOfFlags`, `flagsOfFPSR`, `IOC` … `IDC`) on every set of flags;
+  (`fpsrOfFlags`, `flagsOfFPSR`, `IXC`) on every set of flags and the
+  Arm ARM bit of each flag;
 * `Outcome.result?` and `Outcome.fpsr` on compiled outcomes, against the
   driver's reply (`ofOutcome`);
 * the alternative half-precision conversions `toAHP` and `fromAHPTop`
@@ -210,15 +211,15 @@ def checkBits : IO (Nat × Nat) := do
         fpsrOfFlags fl &&& ~~~0x9F != 0 then
       bad := bad + 1; IO.println s!"FAIL a64-ref FPSR round trip {repr fl}"
   let singles : List (String × Flags × Nat) :=
-    [("IOC", { invalid := true }, IOC), ("DZC", { divByZero := true }, DZC),
-     ("OFC", { overflow := true }, OFC), ("UFC", { underflow := true }, UFC),
-     ("IXC", { precision := true }, IXC), ("IDC", { denormal := true }, IDC)]
+    [("IOC", { invalid := true }, 0x01), ("DZC", { divByZero := true }, 0x02),
+     ("OFC", { overflow := true }, 0x04), ("UFC", { underflow := true }, 0x08),
+     ("IXC", { precision := true }, 0x10), ("IDC", { denormal := true }, 0x80)]
   for (n, fl, b) in singles do
     checked := checked + 1
     if (fpsrOfFlags fl).toNat != b then bad := bad + 1; IO.println s!"FAIL a64-ref {n} = {b}"
   checked := checked + 1
-  if [IOC, DZC, OFC, UFC, IXC, IDC] != [0x01, 0x02, 0x04, 0x08, 0x10, 0x80] then
-    bad := bad + 1; IO.println "FAIL a64-ref FPSR flag constants"
+  if IXC != (fpsrOfFlags { precision := true }).toNat then
+    bad := bad + 1; IO.println "FAIL a64-ref IXC"
   return (checked, bad)
 
 /-- `Outcome.result?` and `Outcome.fpsr` on the outcomes of `fadd` and

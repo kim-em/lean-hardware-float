@@ -20,7 +20,7 @@ numbers only (`shortestCoreFast_eq`):
 
 * the number of decimal digits (`numDigits10Fast`) is estimated from the
   binary logarithm and checked against powers of ten, so `decExp` does not
-  divide by 10 once per digit (`decExpFast_eq`);
+  divide by 10 once per digit (`numDigits10Fast_eq`);
 * at each grid `10^n`, the value, the ends of the rounding interval and
   the grid step are multiplied by the positive rational
   `4 · 2^max(0,-Q) · 10^max(0,-n)`, which makes all four natural numbers;
@@ -67,18 +67,10 @@ theorem numDigits10Fast_eq (n : Nat) : numDigits10Fast n = numDigits 10 n := by
       · rename_i h; exact (numDigits_eq_of_bounds (by lia) h.1 h.2).symm
       · rfl
 
-/-- `decExp` with `numDigits10Fast`. -/
-def decExpFast (x : Rat) : Int :=
-  let k : Int := ((numDigits10Fast x.num.toNat - 1 : Nat) : Int) - ((numDigits10Fast x.den - 1 : Nat) : Int)
-  if (10 : Rat) ^ k ≤ x then k else k - 1
-
-theorem decExpFast_eq (x : Rat) : decExpFast x = decExp x := by
-  unfold decExpFast decExp; simp only [numDigits10Fast_eq]
-
 /-! ## The candidate at a grid, on natural numbers -/
 
 /-- `candAt` with the grid step `g` given directly. -/
-def candAtG (x lo hi : Rat) (closed : Bool) (g : Rat) : Option Nat :=
+private def candAtG (x lo hi : Rat) (closed : Bool) (g : Rat) : Option Nat :=
   let d := (x / g).floor.toNat
   let in1 := inInterval lo hi closed ((d : Rat) * g)
   let in2 := inInterval lo hi closed (((d + 1 : Nat) : Rat) * g)
@@ -90,7 +82,7 @@ def candAtG (x lo hi : Rat) (closed : Bool) (g : Rat) : Option Nat :=
   else if in2 then some (d + 1)
   else none
 
-theorem candAt_eq_candAtG (x lo hi : Rat) (closed : Bool) (n : Int) :
+private theorem candAt_eq_candAtG (x lo hi : Rat) (closed : Bool) (n : Int) :
     candAt x lo hi closed n = candAtG x lo hi closed (10 ^ n) := rfl
 
 /-- `inInterval` on natural numbers. -/
@@ -126,7 +118,7 @@ theorem mul_div_mul_left' {c : Rat} (hc : c ≠ 0) (x g : Rat) : c * x / (c * g)
     grind
 
 /-- `candAtG` is invariant under scaling by a positive rational. -/
-theorem candAtG_scale {c : Rat} (hc : 0 < c) (x lo hi g : Rat) (cl : Bool) :
+private theorem candAtG_scale {c : Rat} (hc : 0 < c) (x lo hi g : Rat) (cl : Bool) :
     candAtG (c * x) (c * lo) (c * hi) cl (c * g) = candAtG x lo hi cl g := by
   unfold candAtG
   dsimp only
@@ -153,7 +145,7 @@ theorem inInterval_natCast (lo hi q : Nat) (cl : Bool) :
   simp only [Rat.natCast_le_natCast, Rat.natCast_lt_natCast]
 
 /-- On natural numbers, `candAtG` is `candAtN`. -/
-theorem candAtG_nat (x lo hi g : Nat) (hg : 0 < g) (cl : Bool) :
+private theorem candAtG_nat (x lo hi g : Nat) (hg : 0 < g) (cl : Bool) :
     candAtG (x : Rat) (lo : Rat) (hi : Rat) cl (g : Rat) = candAtN x lo hi g cl := by
   unfold candAtG candAtN
   dsimp only
