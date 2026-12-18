@@ -93,8 +93,8 @@ def permittedCheck : List String := Id.run do
   let mut out := []
   for x in f80s do
     let un := decide (UnPermitted .sqrt x (sqrt x)) && decide (UnPermitted .neg x (neg x)) &&
-      decide (UnPermitted .fabs x (fabs x)) && decide (ToFloatPermitted x (toFloat x)) &&
-      decide (ToDoublePermitted x (toDouble x)) &&
+      decide (UnPermitted .fabs x (fabs x)) && decide (ToFloatPermitted x (toFloat x).toBits) &&
+      decide (ToDoublePermitted x (toDouble x).toBits) &&
       decide (ToIntAnnexFPermitted true 32 x (toInt32AnnexF x).1 (toInt32AnnexF x).2) &&
       decide (ToIntAnnexFPermitted true 64 x (toInt64AnnexF x).1 (toInt64AnnexF x).2) &&
       decide (ToIntAnnexFPermitted false 32 x (toUInt32AnnexF x).1 (toUInt32AnnexF x).2) &&
@@ -201,7 +201,7 @@ def spot : List (String × Bool) :=
    ("sqrt of a pseudo-denormal-valued result", decide (C.LongDouble.UnPermitted .sqrt
       (x80 0x0000 0x8000000000000000) (C.LongDouble.sqrt (x80 0x0001 0x8000000000000000)))),
    ("(long double) of float 2^-126 via its value", decide (C.LongDouble.OfFloatPermitted
-      0x00800000 (C.LongDouble.ofFloat 0x00800000))),
+      0x00800000 (C.LongDouble.ofFloat (.ofBits 0x00800000)))),
    ("env default flags kept", ((X87.fisttpEnv { sw := { flags := { invalid := true } } } 32
       (x80 0x3FFF 0xC000000000000000)).map (·.2.sw.flags.invalid)) = some true)]
 

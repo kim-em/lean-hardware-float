@@ -72,7 +72,7 @@ The operations of x86 on `F32` and `F64` are in `X86Float.F32` and `X86Float.F64
 | `opWith` | `F64.addWith rm a b : F64 × Flags` | The operation in rounding mode `rm`, with the flags it raises. An operation that does not round takes no mode: `minWith`, `maxWith`, `cvtt32With`, `cvtt64With`, `F32.toF64With`. |
 | `opEnv` | `F64.addEnv env a b : Outcome F64` | The whole MXCSR `env` (§8): rounding control, FTZ, DAZ and the masks, with a fault for an unmasked exception. |
 
-Integer operands and results are core's `Int32`, `Int64`, `UInt32` and `UInt64` (`ofInt32`, `cvtt32 : F64 → Int32`, `toUInt64? : F64 → Option UInt64`, `cmpRflags : F64 → F64 → UInt64`); 128-bit integers are `BitVec 128` (`ofInt128`, `ofUInt128`). A comparison returns `Spec.Cmp` (`cmp`), `Spec.Cmp × Flags` (`ucomi`, `comi`) or `Bool` (`eq`, `lt`, `le`, `unordered`). The operand order is the instruction's: `F64.add a b` is `addsd` with `a` in the destination. Every operation is by definition the specification on `toBits` (`F64.addWith rm a b = F64.lift (Spec.add x86Policy binary64 rm a.toBits b.toBits)`, where `F64.lift (r, fl) = (F64.ofBits r, fl)`), so a proof unfolds it to `Spec`; compiled code runs the `@[csimp]` replacements of §22 and the fast implementation, which read the `UInt64` field. The `opEnv` forms on `BitVec` are `X86Float.EnvOps` (§8); `Outcome.map` carries their results to the value types. The C view (§15), the literal entry points (§9), the core bridge (§21) and the consumer sequences (§12) use the same types.
+Integer operands and results are core's `Int32`, `Int64`, `UInt32` and `UInt64` (`ofInt32`, `cvtt32 : F64 → Int32`, `toUInt64? : F64 → Option UInt64`, `cmpRflags : F64 → F64 → UInt64`); 128-bit integers are `BitVec 128` (`ofInt128`, `ofUInt128`). A comparison returns `Spec.Cmp` (`cmp`), `Spec.Cmp × Flags` (`ucomi`, `comi`) or `Bool` (`eq`, `lt`, `le`, `unordered`). The operand order is the instruction's: `F64.add a b` is `addsd` with `a` in the destination. Every operation is by definition the specification on `toBits` (`F64.addWith rm a b = F64.lift (Spec.add x86Policy binary64 rm a.toBits b.toBits)`, where `IEEEFloat.F64.lift (r, fl) = (F64.ofBits r, fl)`, in `IEEEFloat/Types.lean` and shared with the AArch64 API), so a proof unfolds it to `Spec`; compiled code runs the `@[csimp]` replacements of §22 and the fast implementation, which read the `UInt64` field. The `opEnv` forms on `BitVec` are `X86Float.EnvOps` (§8); `Outcome.map` carries their results to the value types. The C view (§15), the literal entry points (§9), the core bridge (§21) and the consumer sequences (§12) use the same types.
 
 ### The AArch64 API — `AArch64Float/API.lean`, `AArch64Float/APIEnv.lean`
 
@@ -1625,8 +1625,9 @@ algorithm:
   first signalling NaN, else the first quiet NaN, in the order `Va, Vn,
   Vm` for the fused forms, quieted or the default NaN under `DN`; not for
   `0 × ∞ + qNaN`, which is invalid), the square root of a negative
-  operand, `fmin`/`fmax`/`fminnm`/`fmaxnm` (the integer comparison of the
-  encodings `cmpU` and the rounding of the selected operand) and
+  operand, `fmin`/`fmax`/`fminnm`/`fmaxnm` on finite operands, zeros
+  included (the integer comparison of the encodings `cmpU`, then the sign
+  rule for a selected zero or the rounding of a selected nonzero operand) and
   `fcmp`/`fcmpe` (`cmpU`, with the invalid rule on the encodings) when
   input flushing leaves the operands alone;
 - `fcvt` uses `fcvtPolicy env` (`FZ16` ignored); `bfcvt` is `convertUP`
@@ -1638,8 +1639,13 @@ an encoding (`outB f (faddU f env rm (toU a) (toU b)) = IEEEFloat.Spec.add
 `Fast.F64` (`AArch64Float/FastAPI.lean`) mirror every API function: each
 reads the `bits` of its operands, runs the word kernel, and builds its
 result from the kernel's word (`Fast/Values.lean`: `w16`, `v16`, `out16`,
-…), and an `opEnv` form passes the kernel's result to `finish`. No call
-builds a `BitVec` or a `Nat` for an operand or a result. `AArch64Float/Csimp.lean`
+…), and an `opEnv` form passes the kernel's result to `finish`. A kernel's
+word path builds no `BitVec` or `Nat` for an operand or a result; its
+fallback to the reference rebuilds the operands it leaves to `Ref` as
+`BitVec`s (for example a zero or infinite operand of `addUP`, or a
+subnormal operand of `fpCompareU` under input flushing), and
+`ofUInt64With`/`ofUInt64Env` pass their operand to `ofIntU` as an `Int`,
+a big `Nat` from `2^63` up. `AArch64Float/Csimp.lean`
 proves each API function equal to its mirror (`@[csimp] theorem
 F32.add_eq_fast` …, 430 hooks), so compiled code runs `Fast` while the
 definitions (and `decide +kernel`) stay the specification. Both files are

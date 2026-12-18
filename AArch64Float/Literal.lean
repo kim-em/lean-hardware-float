@@ -106,6 +106,8 @@ private theorem signedSpec_eq_impl (f : Format) (ty : CType) (s : String) :
 
 namespace F64
 
+open IEEEFloat.F64 (lift)
+
 /-- Parse a `double` constant (no suffix) and round it in mode `rm`. -/
 def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (F64 × Flags) :=
   (litSpec fmt .double rm s).map lift
@@ -134,6 +136,8 @@ def ofSignedLiteralImpl? (s : String) : Except ParseError (F64 × Flags) :=
 end F64
 
 namespace F32
+
+open IEEEFloat.F32 (lift)
 
 /-- Parse a `float` constant (`f`/`F` suffix) and round its exact value
 directly to binary32 in mode `rm`. -/
@@ -186,6 +190,8 @@ private theorem ok_iff_signedLiteral (f : Format) (ty : CType) (s : String) (b :
     · simp [bind, Except.bind, ht, throw, throwThe, MonadExceptOf.throw]
 
 namespace F64
+
+open IEEEFloat.F64 (lift)
 
 theorem ofSignedLiteral?_ok_iff (s : String) (b : F64) :
     (∃ fl, ofSignedLiteral? s = .ok (b, fl)) ↔
@@ -258,6 +264,8 @@ theorem toShortestDecimal_closest (b : F64) (hfin : b.isFinite = true)
 end F64
 
 namespace F32
+
+open IEEEFloat.F32 (lift)
 
 theorem ofSignedLiteral?_ok_iff (s : String) (b : F32) :
     (∃ fl, ofSignedLiteral? s = .ok (b, fl)) ↔

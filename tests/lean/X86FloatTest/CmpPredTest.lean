@@ -79,16 +79,19 @@ example : AArch64Float.F16.cmpPred .ne (.ofBits 0x3C00#16) (.ofBits 0x3C00#16) =
 
 /-! ## Against the specification, compiled -/
 
-/-- The result and flags of an outcome with no trap enabled. -/
+/-- The result and flags of a completed outcome (a trap gives `(false, {})`;
+`checkFmt`'s `outcome` check fails it). -/
 def okPair : AArch64Float.Outcome Bool → Bool × Flags
   | .ok v fl => (v, fl)
-  | .trap _ fl => (false, fl)
+  | .trap _ _ => (false, {})
 
 /-- Every pair of `xs`, every predicate, both flag forms: (checks, failures). -/
 def checkFmt {α : Type} (name : String) (f : Format) (P : Policy) (xs : List UInt64)
     (api : CmpPred → α → α → Bool)
     (apiWith : Bool → CmpPred → α → α → Bool × Flags)
-    (mk : UInt64 → α) (cast : α → Bits f) : IO (Nat × Nat) := do
+    (mk : UInt64 → α) (cast : α → Bits f)
+    (outcome : Option (Bool → CmpPred → α → α → AArch64Float.Outcome Bool) := none) :
+    IO (Nat × Nat) := do
   let mut checked := 0
   let mut bad := 0
   for x in xs do
@@ -102,7 +105,10 @@ def checkFmt {α : Type} (name : String) (f : Format) (P : Policy) (xs : List UI
           -- §5.11 has only quiet `unordered` and `ordered`
           let s' := s && p != .unordered && p != .ordered
           let wantFl := (IEEEFloat.Spec.compare P f s' (cast a) (cast b)).2
-          if api p a b != want || apiWith s p a b != (want, wantFl) then
+          let completed := match outcome with
+            | some o => o s p a b == .ok want wantFl
+            | none => true
+          if api p a b != want || apiWith s p a b != (want, wantFl) || !completed then
             bad := bad + 1
             if bad ≤ 5 then
               IO.println s!"FAIL {name} {reprStr p} signaling={s} {x} {y}: \
@@ -131,10 +137,12 @@ def check : IO (Nat × Nat) := do
     -- with flushing: `cmpPredEnv` only (`cmpPred` and `cmpPredWith` are the default environment)
     checkFmt "a64 F32 FZ" Format.binary32 (AArch64Float.aarch64Policy ez) c32
       (fun p a b => (okPair (AArch64Float.F32.cmpPredEnv ez false p a b)).1)
-      (fun s p a b => okPair (AArch64Float.F32.cmpPredEnv ez s p a b)) (fun x => ⟨x.toUInt32⟩) F32.toBits,
+      (fun s p a b => okPair (AArch64Float.F32.cmpPredEnv ez s p a b)) (fun x => ⟨x.toUInt32⟩) F32.toBits
+      (some fun s p a b => AArch64Float.F32.cmpPredEnv ez s p a b),
     checkFmt "a64 F16 FZ16" Format.binary16 (AArch64Float.aarch64Policy ez) c16
       (fun p a b => (okPair (AArch64Float.F16.cmpPredEnv ez false p a b)).1)
-      (fun s p a b => okPair (AArch64Float.F16.cmpPredEnv ez s p a b)) (fun x => ⟨x.toUInt16⟩) F16.toBits,
+      (fun s p a b => okPair (AArch64Float.F16.cmpPredEnv ez s p a b)) (fun x => ⟨x.toUInt16⟩) F16.toBits
+      (some fun s p a b => AArch64Float.F16.cmpPredEnv ez s p a b),
     checkFmt "x86 C double" Format.binary64 X86Float.x86Policy c64 X86Float.C.Double.cmpPred
       X86Float.F64.cmpPredWith (fun x => ⟨x⟩) F64.toBits,
     checkFmt "a64 C float" Format.binary32 (AArch64Float.aarch64Policy .default) c32

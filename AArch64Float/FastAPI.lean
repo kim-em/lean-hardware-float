@@ -17,8 +17,13 @@ public import AArch64Float.Fast.Values
 `AArch64Float.F16`/`F32`/`F64` (`AArch64Float/API.lean`), with the same
 signature, running the word kernels of the fast implementation
 (`AArch64Float/Fast/Basic.lean`) on the `bits` of its operands and
-building its result from the kernel's word (`AArch64Float/Fast/Values.lean`),
-so that no call builds a `BitVec` or a `Nat` for an operand or a result.
+building its result from the kernel's word (`AArch64Float/Fast/Values.lean`).
+A kernel's word path builds no `BitVec` or `Nat` for an operand or a result.
+Its fallback to the reference does: the operands it leaves to `Ref` (for
+example a zero or infinite operand of `addUP`, or a subnormal operand of
+`fpCompareU` under input flushing) are rebuilt as `BitVec`s.  `ofUInt64With`
+and `ofUInt64Env` pass their operand to `ofIntU` as an `Int`, a big `Nat`
+from `2^63` up.
 `AArch64Float/Csimp.lean` proves each equal to its API function and
 registers it as the API's compiled code.
 

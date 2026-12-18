@@ -54,26 +54,10 @@ namespace AArch64Float
 
 open IEEEFloat
 
-/-- A binary16 specification result on bit patterns, as a value. -/
-@[inline] def F16.lift (r : BitVec 16 × Flags) : F16 × Flags := (F16.ofBits r.1, r.2)
-/-- A bfloat16 specification result on bit patterns, as a value. -/
-@[inline] def BF16.lift (r : BitVec 16 × Flags) : BF16 × Flags := (BF16.ofBits r.1, r.2)
-/-- A binary32 specification result on bit patterns, as a value. -/
-@[inline] def F32.lift (r : BitVec 32 × Flags) : F32 × Flags := (F32.ofBits r.1, r.2)
-/-- A binary64 specification result on bit patterns, as a value. -/
-@[inline] def F64.lift (r : BitVec 64 × Flags) : F64 × Flags := (F64.ofBits r.1, r.2)
-
-@[simp] theorem F16.lift_fst (r : BitVec 16 × Flags) : (F16.lift r).1 = F16.ofBits r.1 := rfl
-@[simp] theorem F16.lift_snd (r : BitVec 16 × Flags) : (F16.lift r).2 = r.2 := rfl
-@[simp] theorem BF16.lift_fst (r : BitVec 16 × Flags) : (BF16.lift r).1 = BF16.ofBits r.1 := rfl
-@[simp] theorem BF16.lift_snd (r : BitVec 16 × Flags) : (BF16.lift r).2 = r.2 := rfl
-@[simp] theorem F32.lift_fst (r : BitVec 32 × Flags) : (F32.lift r).1 = F32.ofBits r.1 := rfl
-@[simp] theorem F32.lift_snd (r : BitVec 32 × Flags) : (F32.lift r).2 = r.2 := rfl
-@[simp] theorem F64.lift_fst (r : BitVec 64 × Flags) : (F64.lift r).1 = F64.ofBits r.1 := rfl
-@[simp] theorem F64.lift_snd (r : BitVec 64 × Flags) : (F64.lift r).2 = r.2 := rfl
-
 /-! ## half precision (`H` registers) -/
 namespace F16
+
+open IEEEFloat.F16 (lift)
 
 /-- The format. -/
 abbrev fmt : Format := Format.binary16
@@ -391,6 +375,8 @@ end F16
 
 /-! ## single precision (`S` registers) -/
 namespace F32
+
+open IEEEFloat.F32 (lift)
 
 /-- The format. -/
 abbrev fmt : Format := Format.binary32
@@ -733,6 +719,8 @@ end F32
 
 /-! ## double precision (`D` registers) -/
 namespace F64
+
+open IEEEFloat.F64 (lift)
 
 /-- The format. -/
 abbrev fmt : Format := Format.binary64

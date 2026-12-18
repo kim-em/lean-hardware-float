@@ -197,13 +197,13 @@ def storeOp (dst : Format) : Option (Bits X87.fmt × Bool) → Bits dst
   | none => NaN.default dst
 
 /-- `(float) x` (`fstp m32fp`, `toFloat_eq_fst32`). -/
-def toFloat (a : T) : BitVec 32 := storeOp Format.binary32 a.operand
+def toFloat (a : T) : IEEEFloat.F32 := .ofBits (storeOp Format.binary32 a.operand)
 /-- `(double) x` (`fstp m64fp`, `toDouble_eq_fst64`). -/
-def toDouble (a : T) : BitVec 64 := storeOp Format.binary64 a.operand
+def toDouble (a : T) : IEEEFloat.F64 := .ofBits (storeOp Format.binary64 a.operand)
 /-- `(long double) f` (`fld m32fp`): exact. -/
-def ofFloat (a : BitVec 32) : T := (fld32 a).1
+def ofFloat (a : IEEEFloat.F32) : T := (fld32 a.toBits).1
 /-- `(long double) d` (`fld m64fp`): exact. -/
-def ofDouble (a : BitVec 64) : T := (fld64 a).1
+def ofDouble (a : IEEEFloat.F64) : T := (fld64 a.toBits).1
 
 /-! ## Integer to `long double` -/
 
@@ -333,16 +333,18 @@ theorem fma_eq_x87 (x y z : T) : fma x y z = (X87.fma .nearestEven x y z).1 := b
   · rfl
   rcases z.operand with _ | ⟨c, dc⟩ <;> rfl
 
-theorem toFloat_eq_fst32 (x : T) : toFloat x = (fst32 .nearestEven x).1 := by
+theorem toFloat_eq_fst32 (x : T) : (toFloat x).toBits = (fst32 .nearestEven x).1 := by
   rw [show fst32 .nearestEven x = fstOp Format.binary32 .nearestEven x.operand from rfl,
-    show toFloat x = storeOp Format.binary32 x.operand from rfl]
+    toFloat]
+  erw [IEEEFloat.F32.toBits_ofBits]
   rcases x.operand with _ | ⟨a, da⟩
   · rfl
   · exact (convert_store_fst _ _ _ _).symm
 
-theorem toDouble_eq_fst64 (x : T) : toDouble x = (fst64 .nearestEven x).1 := by
+theorem toDouble_eq_fst64 (x : T) : (toDouble x).toBits = (fst64 .nearestEven x).1 := by
   rw [show fst64 .nearestEven x = fstOp Format.binary64 .nearestEven x.operand from rfl,
-    show toDouble x = storeOp Format.binary64 x.operand from rfl]
+    toDouble]
+  erw [IEEEFloat.F64.toBits_ofBits]
   rcases x.operand with _ | ⟨a, da⟩
   · rfl
   · exact (convert_store_fst _ _ _ _).symm
@@ -381,8 +383,8 @@ def mulFast (x y : T) : T := valOf (arithReg .mul .nearestEven x y)
 def divFast (x y : T) : T := valOf (arithReg .div .nearestEven x y)
 def sqrtFast (x : T) : T := valOf (fsqrt .nearestEven x)
 def fmaFast (x y z : T) : T := valOf (X87.fma .nearestEven x y z)
-def toFloatFast (x : T) : BitVec 32 := valOf (fst32 .nearestEven x)
-def toDoubleFast (x : T) : BitVec 64 := valOf (fst64 .nearestEven x)
+def toFloatFast (x : T) : IEEEFloat.F32 := .ofBits (valOf (fst32 .nearestEven x))
+def toDoubleFast (x : T) : IEEEFloat.F64 := .ofBits (valOf (fst64 .nearestEven x))
 def toInt32AnnexFFast (x : T) : BitVec 32 × Flags := valFlags (fisttp 32 x)
 def toInt64AnnexFFast (x : T) : BitVec 64 × Flags := valFlags (fisttp 64 x)
 
@@ -399,9 +401,11 @@ def toInt64AnnexFFast (x : T) : BitVec 64 × Flags := valFlags (fisttp 64 x)
 @[csimp] theorem fma_eq_fmaFast : @fma = @fmaFast := funext fun x => funext fun y => funext fun z => by
   rw [fma_eq_x87, show fmaFast x y z = valOf (X87.fma .nearestEven x y z) from rfl, valOf_eq]
 @[csimp] theorem toFloat_eq_toFloatFast : @toFloat = @toFloatFast := funext fun x => by
-  rw [toFloat_eq_fst32, show toFloatFast x = valOf (fst32 .nearestEven x) from rfl, valOf_eq]
+  apply IEEEFloat.F32.ext
+  rw [toFloat_eq_fst32, toFloatFast, IEEEFloat.F32.toBits_ofBits, valOf_eq]
 @[csimp] theorem toDouble_eq_toDoubleFast : @toDouble = @toDoubleFast := funext fun x => by
-  rw [toDouble_eq_fst64, show toDoubleFast x = valOf (fst64 .nearestEven x) from rfl, valOf_eq]
+  apply IEEEFloat.F64.ext
+  rw [toDouble_eq_fst64, toDoubleFast, IEEEFloat.F64.toBits_ofBits, valOf_eq]
 @[csimp] theorem toInt32AnnexF_eq_fast : @toInt32AnnexF = @toInt32AnnexFFast := funext fun x => by
   rw [toInt32AnnexF_eq_fisttp, show toInt32AnnexFFast x = valFlags (fisttp 32 x) from rfl, valFlags_eq]
 @[csimp] theorem toInt64AnnexF_eq_fast : @toInt64AnnexF = @toInt64AnnexFFast := funext fun x => by

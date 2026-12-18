@@ -20,7 +20,8 @@ The C view's arithmetic, comparisons and conversions call the A64 API, whose
 `@[csimp]` hooks (`AArch64Float/Csimp.lean`) run the fast implementation.
 The sign operations and classification (`neg`, `fabs`, `signbit`, `isnan`,
 `isinf`, `isfinite`, `isnormal`, `fpclassify`) are those of the value types,
-hooked here to their fast forms (`IEEEFloat.F64.Fast`).  The ordinary-C
+hooked here to their fast forms (`IEEEFloat.F64.Fast`); `copysign` gets a
+version on the word, a mask of the two fields.  The ordinary-C
 float-to-integer conversions (`toInt32?`, …, `toUInt64?`, defined as the
 target-neutral `Spec.toInt?`) get their own versions on the word of the
 encoding (`IEEEFloat.Fast.toInt32OptU`, …), each proved equal to the C
@@ -51,6 +52,11 @@ def toInt64? (a : T) : Option Int64 := toInt64OptU CD a.bits
 def toUInt32? (a : T) : Option UInt32 := toUInt32OptU CD a.bits
 def toUInt64? (a : T) : Option UInt64 := toUInt64OptU CD a.bits
 def fpclassify (a : T) : C.FpCategory := C.FpCategory.ofClass (F64.Fast.cls a)
+def copysign (x y : T) : T := ⟨(x.bits &&& 0x7FFFFFFFFFFFFFFF) ||| (y.bits &&& 0x8000000000000000)⟩
+theorem copysign_eq (x y : T) : copysign x y = AArch64Float.C.Double.copysign x y := by
+  apply F64.ext
+  show _ = (x.toBits &&& ~~~0x8000000000000000#64) ||| (y.toBits &&& 0x8000000000000000#64)
+  simp only [copysign, F64.toBits_mk, UInt64.toBitVec_or, UInt64.toBitVec_and]; simp
 theorem toInt32?_eq (a : T) : toInt32? a = AArch64Float.C.Double.toInt32? a := by
   rw [toInt32?, ← AArch64Float.Fast.toU_f64 a]; exact toInt32OptU_eq good_binary64 a.toBits
 theorem toInt64?_eq (a : T) : toInt64? a = AArch64Float.C.Double.toInt64? a := by
@@ -74,6 +80,11 @@ def toInt64? (a : T) : Option Int64 := toInt64OptU CS (w32 a)
 def toUInt32? (a : T) : Option UInt32 := toUInt32OptU CS (w32 a)
 def toUInt64? (a : T) : Option UInt64 := toUInt64OptU CS (w32 a)
 def fpclassify (a : T) : C.FpCategory := C.FpCategory.ofClass (F32.Fast.cls a)
+def copysign (x y : T) : T := ⟨(x.bits &&& 0x7FFFFFFF) ||| (y.bits &&& 0x80000000)⟩
+theorem copysign_eq (x y : T) : copysign x y = AArch64Float.C.Single.copysign x y := by
+  apply F32.ext
+  show _ = (x.toBits &&& ~~~0x80000000#32) ||| (y.toBits &&& 0x80000000#32)
+  simp only [copysign, F32.toBits_mk, UInt32.toBitVec_or, UInt32.toBitVec_and]; simp
 theorem toInt32?_eq (a : T) : toInt32? a = AArch64Float.C.Single.toInt32? a := by
   rw [toInt32?, ← AArch64Float.Fast.toU_f32 a]; exact toInt32OptU_eq good_binary32 a.toBits
 theorem toInt64?_eq (a : T) : toInt64? a = AArch64Float.C.Single.toInt64? a := by
@@ -113,6 +124,8 @@ namespace Double
   funext a; exact congrFun F64.isFinite_eq_fast a
 @[csimp] theorem isnormal_eq_fast : @isnormal = @F64.Fast.isNormal := by
   funext a; exact congrFun F64.isNormal_eq_fast a
+@[csimp] theorem copysign_eq_fast : @copysign = @Fast.C.Double.copysign := by
+  funext x y; exact (Fast.C.Double.copysign_eq x y).symm
 @[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.C.Double.fpclassify := by
   funext a; simp only [Fast.C.Double.fpclassify, ← F64.cls_eq_fast]; rfl
 
@@ -140,6 +153,8 @@ namespace Single
   funext a; exact congrFun F32.isFinite_eq_fast a
 @[csimp] theorem isnormal_eq_fast : @isnormal = @F32.Fast.isNormal := by
   funext a; exact congrFun F32.isNormal_eq_fast a
+@[csimp] theorem copysign_eq_fast : @copysign = @Fast.C.Single.copysign := by
+  funext x y; exact (Fast.C.Single.copysign_eq x y).symm
 @[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.C.Single.fpclassify := by
   funext a; simp only [Fast.C.Single.fpclassify, ← F32.cls_eq_fast]; rfl
 

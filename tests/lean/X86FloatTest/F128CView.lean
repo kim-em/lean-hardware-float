@@ -89,19 +89,19 @@ example : C.LongDouble.copysign 0x7FFF8000000000000000000000000000#128 0xBFFF000
 /-! ### Conversions -/
 
 -- `(double) x` of a quiet NaN keeps the sign and the top payload bits
-example : C.LongDouble.toDouble 0xFFFF8000000000000000000000000001#128 = 0xFFF8000000000000#64 := by
+example : (C.LongDouble.toDouble 0xFFFF8000000000000000000000000001#128).toBits = 0xFFF8000000000000#64 := by
   decide +kernel
 example : C.LongDouble.ToDoublePermitted 0xFFFF8000000000000000000000000001#128
-    (C.LongDouble.toDouble 0xFFFF8000000000000000000000000001#128) := by decide +kernel
+    (C.LongDouble.toDouble 0xFFFF8000000000000000000000000001#128).toBits := by decide +kernel
 -- `(double) (1 + 2^-112)` rounds to `1.0`
-example : C.LongDouble.toDouble 0x3FFF0000000000000000000000000001#128 = 0x3FF0000000000000#64 := by
+example : (C.LongDouble.toDouble 0x3FFF0000000000000000000000000001#128).toBits = 0x3FF0000000000000#64 := by
   decide +kernel
 example : ¬ C.LongDouble.ToDoublePermitted 0x3FFF0000000000000000000000000001#128 0x3FF0000000000001#64 := by
   decide +kernel
 -- `(long double) 1.5` and `(long double)(float) -0.0` are exact
-example : C.LongDouble.ofDouble 0x3FF8000000000000#64 = 0x3FFF8000000000000000000000000000#128 := by
+example : C.LongDouble.ofDouble (.ofBits 0x3FF8000000000000#64) = 0x3FFF8000000000000000000000000000#128 := by
   decide +kernel
-example : C.LongDouble.ofFloat 0x80000000#32 = 0x80000000000000000000000000000000#128 := by decide +kernel
+example : C.LongDouble.ofFloat (.ofBits 0x80000000#32) = 0x80000000000000000000000000000000#128 := by decide +kernel
 -- integers: `(long double) INT64_MIN` is exact, `(long double) (2^113 + 1)` rounds to `2^113`
 example : C.LongDouble.ofInt64 0x8000000000000000#64 = 0xC03E0000000000000000000000000000#128 := by
   decide +kernel
@@ -202,10 +202,10 @@ def check (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 1
         report s!"{repr op} {a.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
     -- to `float` and `double`
     checked := checked + 2
-    let r32 := faultFloat (f := Format.binary32) k (C.LongDouble.toFloat a)
+    let r32 := faultFloat (f := Format.binary32) k (C.LongDouble.toFloat a).toBits
     if !decide (ConvertPermitted fmt Format.binary32 a r32) then
       report s!"toFloat {a.toHex} -> {r32.toHex}" bad maxReport; bad := bad + 1
-    let r64 := faultFloat (f := Format.binary64) k (C.LongDouble.toDouble a)
+    let r64 := faultFloat (f := Format.binary64) k (C.LongDouble.toDouble a).toBits
     if !decide (ConvertPermitted fmt Format.binary64 a r64) then
       report s!"toDouble {a.toHex} -> {r64.toHex}" bad maxReport; bad := bad + 1
     -- Annex F conversions to integers
@@ -238,12 +238,12 @@ def check (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 1
   -- from `float` and `double`
   for d in A64C.specials64 ++ A64C.randoms 64 20 12 do
     checked := checked + 1
-    let r : C.LongDouble.T := faultFloat (f := fmt) k (C.LongDouble.ofDouble d)
+    let r : C.LongDouble.T := faultFloat (f := fmt) k (C.LongDouble.ofDouble (.ofBits d))
     if !decide (C.LongDouble.OfDoublePermitted d r) then
       report s!"ofDouble {d.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
   for s in A64C.specials32 ++ A64C.randoms 32 20 13 do
     checked := checked + 1
-    let r : C.LongDouble.T := faultFloat (f := fmt) k (C.LongDouble.ofFloat s)
+    let r : C.LongDouble.T := faultFloat (f := fmt) k (C.LongDouble.ofFloat (.ofBits s))
     if !decide (C.LongDouble.OfFloatPermitted s r) then
       report s!"ofFloat {s.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
   -- integers to `long double`, against the reference rounding

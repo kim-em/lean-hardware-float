@@ -311,15 +311,23 @@ theorem fmaddU_spec (hf : IEEEFloat.Fast.Good f) (rm : RoundingMode) (n m a : Bi
 
 /-! ## min and max -/
 
-/-- `FPMin`/`FPMax` (`max`): on finite nonzero operands that input flushing
-leaves alone, the integer comparison of the encodings (`cmpU`) and the
-policy's rounding of the selected operand (`roundCoreWith`, exact except for
-the tininess of a subnormal); otherwise the reference. -/
+/-- `FPMin`/`FPMax` (`max`): on finite operands that input flushing leaves
+alone, the integer comparison of the encodings (`cmpU`), then a selected zero
+gets the sign rule of `Ref.minMaxCore` and a selected nonzero value the
+policy's rounding (`roundCoreWith`, exact except for the tininess of a
+subnormal); otherwise the reference. -/
 @[inline] def minMaxU (max : Bool) (ua ub : UInt64) : UInt64 × Flags :=
   let C := IEEEFloat.Fast.Consts.of f
-  if IEEEFloat.Fast.fastGuard2 (a64P env) f C ua ub then
+  let bea := IEEEFloat.Fast.bexpU C ua
+  let beb := IEEEFloat.Fast.bexpU C ub
+  if bea != C.maxBE && beb != C.maxBE &&
+      (IEEEFloat.Fast.unflushedU (a64P env) f bea && IEEEFloat.Fast.unflushedU (a64P env) f beb) then
     let c := IEEEFloat.Fast.cmpU C ua ub
     let r := if (bif max then c == .gt else c == .lt) then ua else ub
+    if IEEEFloat.Fast.isZeroU C r then
+      (if (bif max then IEEEFloat.Fast.signU C ua && IEEEFloat.Fast.signU C ub
+          else IEEEFloat.Fast.signU C ua || IEEEFloat.Fast.signU C ub) then C.signBit else 0, {})
+    else
     IEEEFloat.Fast.roundCoreWith C (a64P env).tininess (a64P env).exactTinyUnderflow
       ((a64P env).flushOutput f) env.mode (IEEEFloat.Fast.signU C r)
       (IEEEFloat.Fast.sigU C (IEEEFloat.Fast.bexpU C r) (IEEEFloat.Fast.fracU C r))
@@ -346,6 +354,51 @@ theorem minMaxU_sel (hf : IEEEFloat.Fast.Good f) (a : Bits f)
   rw [IEEEFloat.Fast.signU_eq hf, ← IEEEFloat.Ref.decode_sign a]
   exact IEEEFloat.Fast.roundCoreWith_fin (a64P env) hf env.mode _ a hd hz
 
+/-- A finite operand of `minMaxU`'s word path, selected: a zero gets the
+sign rule, a nonzero value its rounding. -/
+theorem minMaxU_pick (hf : IEEEFloat.Fast.Good f) (max : Bool) (a b r : Bits f)
+    (hr : r.bexp ≠ f.maxBExp) :
+    outB f (if IEEEFloat.Fast.isZeroU (IEEEFloat.Fast.Consts.of f) (toU r) then
+        (if (bif max then IEEEFloat.Fast.signU (IEEEFloat.Fast.Consts.of f) (toU a) &&
+            IEEEFloat.Fast.signU (IEEEFloat.Fast.Consts.of f) (toU b)
+          else IEEEFloat.Fast.signU (IEEEFloat.Fast.Consts.of f) (toU a) ||
+            IEEEFloat.Fast.signU (IEEEFloat.Fast.Consts.of f) (toU b))
+          then (IEEEFloat.Fast.Consts.of f).signBit else 0, {})
+      else
+      IEEEFloat.Fast.roundCoreWith (IEEEFloat.Fast.Consts.of f) (a64P env).tininess
+        (a64P env).exactTinyUnderflow ((a64P env).flushOutput f) env.mode
+        (IEEEFloat.Fast.signU (IEEEFloat.Fast.Consts.of f) (toU r))
+        (IEEEFloat.Fast.sigU (IEEEFloat.Fast.Consts.of f) (IEEEFloat.Fast.bexpU (IEEEFloat.Fast.Consts.of f) (toU r))
+          (IEEEFloat.Fast.fracU (IEEEFloat.Fast.Consts.of f) (toU r)))
+        (IEEEFloat.Fast.qexpU (IEEEFloat.Fast.Consts.of f) (IEEEFloat.Fast.bexpU (IEEEFloat.Fast.Consts.of f) (toU r)))) =
+    (let x := decode r
+     if x.isInf then (r, {})
+     else if x.isZero then
+       (IEEEFloat.Spec.zero f (bif max then a.sign && b.sign else a.sign || b.sign), {})
+     else if x.sig = 0 then (encode (Value.zero x.sign : Value f), {})
+     else IEEEFloat.Ref.roundBitsP (aarch64Policy env) f env.mode x.sign x.sig 1 x.qexp) := by
+  have hd := IEEEFloat.Fast.decode_finite hr
+  have hinf : (decode r).isInf = false := by rw [hd]; rfl
+  have hz := IEEEFloat.Fast.isZeroU_eq hf r
+  simp only [toU] at hz ⊢
+  simp only [hinf, Bool.false_eq_true, ite_false, hz]
+  by_cases h0 : (decode r).isZero = true
+  · simp only [h0, ite_true, IEEEFloat.Fast.signU_eq hf, outB, ofU, IEEEFloat.Fast.zero_bits hf,
+      IEEEFloat.Spec.zero]
+  · have h0' : (decode r).isZero = false := by simpa using h0
+    simp only [h0', Bool.false_eq_true, ite_false]
+    have hnz : IEEEFloat.Fast.finNZ (IEEEFloat.Fast.Consts.of f)
+        (IEEEFloat.Fast.bexpU (IEEEFloat.Fast.Consts.of f) r.toNat.toUInt64)
+        (IEEEFloat.Fast.fracU (IEEEFloat.Fast.Consts.of f) r.toNat.toUInt64) = true := by
+      rw [← hz] at h0'
+      have hm := IEEEFloat.Fast.maxBE_eq hf r
+      simp only [IEEEFloat.Fast.isZeroU, Bool.and_eq_false_iff] at h0'
+      simp only [IEEEFloat.Fast.finNZ, hm, Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq]
+      refine ⟨by simpa using hr, ?_⟩
+      rcases h0' with h | h <;> simp_all
+    obtain ⟨-, -, h00, he⟩ := minMaxU_sel f env hf r hnz
+    simp only [h00, ite_false]; exact he
+
 theorem minMaxU_spec (hf : IEEEFloat.Fast.Good f) (max : Bool) (a b : Bits f) :
     outB f (minMaxU f env max (toU a) (toU b)) = Spec.minMax f env max a b := by
   rw [← Ref.minMax_eq_spec]
@@ -354,10 +407,13 @@ theorem minMaxU_spec (hf : IEEEFloat.Fast.Good f) (max : Bool) (a b : Bits f) :
   split
   · rename_i hg
     have hg' := hg
-    simp only [IEEEFloat.Fast.fastGuard2, Bool.and_eq_true, toU] at hg'
+    simp only [Bool.and_eq_true, toU] at hg'
     obtain ⟨⟨h1, h2⟩, h3, h4⟩ := hg'
-    obtain ⟨hda, -, -⟩ := IEEEFloat.Fast.finNZ_spec hf a h1
-    obtain ⟨hdb, -, -⟩ := IEEEFloat.Fast.finNZ_spec hf b h2
+    rw [IEEEFloat.Fast.maxBE_eq hf] at h1 h2
+    have hma : a.bexp ≠ f.maxBExp := by simpa using h1
+    have hmb : b.bexp ≠ f.maxBExp := by simpa using h2
+    have hda := IEEEFloat.Fast.decode_finite hma
+    have hdb := IEEEFloat.Fast.decode_finite hmb
     simp only [Ref.minMax]
     rw [IEEEFloat.Fast.unpack2_keep (aarch64Policy env) _ a b
       (IEEEFloat.Fast.keep_of_unflushed (aarch64Policy env) hf a h3)
@@ -369,12 +425,8 @@ theorem minMaxU_spec (hf : IEEEFloat.Fast.Good f) (max : Bool) (a b : Bits f) :
       IEEEFloat.Fast.cmpU_eq hf a b
     rw [hc]
     by_cases hs : (bif max then IEEEFloat.Ref.cmp f a b == .gt else IEEEFloat.Ref.cmp f a b == .lt) = true
-    · rw [ite_eq_left hs, ite_eq_left hs]
-      obtain ⟨hi, hz, h0, he⟩ := minMaxU_sel f env hf a h1
-      simp only [hi, hz, h0, Bool.false_eq_true, ite_false]; exact he
-    · rw [ite_eq_right hs, ite_eq_right hs]
-      obtain ⟨hi, hz, h0, he⟩ := minMaxU_sel f env hf b h2
-      simp only [hi, hz, h0, Bool.false_eq_true, ite_false]; exact he
+    · rw [ite_eq_left hs, ite_eq_left hs]; exact minMaxU_pick f env hf max a b a hma
+    · rw [ite_eq_right hs, ite_eq_right hs]; exact minMaxU_pick f env hf max a b b hmb
   · rw [ofU_toU f hf, ofU_toU f hf, outB_inU f hf]
 
 /-- `FPMinNum`/`FPMaxNum`: an operand that is a quiet NaN goes to the

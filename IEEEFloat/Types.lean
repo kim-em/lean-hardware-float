@@ -264,6 +264,12 @@ open IEEEFloat.Fast in
 @[csimp] theorem abs_eq_fast : @abs = @Fast.abs := by
   funext x; ext1; rw [toBits_abs]; show _ = x.toBits &&& _; rfl
 
+/-- A binary16 specification result on bit patterns, as a value. -/
+@[inline] def lift (r : BitVec 16 × Flags) : F16 × Flags := (ofBits r.1, r.2)
+
+@[simp] theorem lift_fst (r : BitVec 16 × Flags) : (lift r).1 = ofBits r.1 := rfl
+@[simp] theorem lift_snd (r : BitVec 16 × Flags) : (lift r).2 = r.2 := rfl
+
 end F16
 
 /-! ## `BF16`: bfloat16 -/
@@ -441,6 +447,12 @@ open IEEEFloat.Fast in
   funext x; ext1; rw [toBits_neg]; show _ = x.toBits ^^^ _; rfl
 @[csimp] theorem abs_eq_fast : @abs = @Fast.abs := by
   funext x; ext1; rw [toBits_abs]; show _ = x.toBits &&& _; rfl
+
+/-- A bfloat16 specification result on bit patterns, as a value. -/
+@[inline] def lift (r : BitVec 16 × Flags) : BF16 × Flags := (ofBits r.1, r.2)
+
+@[simp] theorem lift_fst (r : BitVec 16 × Flags) : (lift r).1 = ofBits r.1 := rfl
+@[simp] theorem lift_snd (r : BitVec 16 × Flags) : (lift r).2 = r.2 := rfl
 
 end BF16
 
@@ -620,6 +632,12 @@ open IEEEFloat.Fast in
 @[csimp] theorem abs_eq_fast : @abs = @Fast.abs := by
   funext x; ext1; rw [toBits_abs]; show _ = x.toBits &&& _; rfl
 
+/-- A binary32 specification result on bit patterns, as a value. -/
+@[inline] def lift (r : BitVec 32 × Flags) : F32 × Flags := (ofBits r.1, r.2)
+
+@[simp] theorem lift_fst (r : BitVec 32 × Flags) : (lift r).1 = ofBits r.1 := rfl
+@[simp] theorem lift_snd (r : BitVec 32 × Flags) : (lift r).2 = r.2 := rfl
+
 end F32
 
 /-! ## `F64`: binary64 -/
@@ -797,6 +815,12 @@ open IEEEFloat.Fast in
   funext x; ext1; rw [toBits_neg]; show _ = x.toBits ^^^ _; rfl
 @[csimp] theorem abs_eq_fast : @abs = @Fast.abs := by
   funext x; ext1; rw [toBits_abs]; show _ = x.toBits &&& _; rfl
+
+/-- A binary64 specification result on bit patterns, as a value. -/
+@[inline] def lift (r : BitVec 64 × Flags) : F64 × Flags := (ofBits r.1, r.2)
+
+@[simp] theorem lift_fst (r : BitVec 64 × Flags) : (lift r).1 = ofBits r.1 := rfl
+@[simp] theorem lift_snd (r : BitVec 64 × Flags) : (lift r).2 = r.2 := rfl
 
 end F64
 

@@ -111,13 +111,13 @@ binary128 four-way comparison, then the predicate's truth table. -/
 def cmpPred (p : CmpPred) (a b : T) : Bool := p.holds (F128.cmp a b)
 
 /-- `(float) x` (`__trunctfsf2`), rounded to nearest even. -/
-def toFloat (a : T) : BitVec 32 := F128.toF32 a
+def toFloat (a : T) : F32 := F32.ofBits (F128.toF32 a)
 /-- `(double) x` (`__trunctfdf2`), rounded to nearest even. -/
-def toDouble (a : T) : BitVec 64 := F128.toF64 a
+def toDouble (a : T) : F64 := F64.ofBits (F128.toF64 a)
 /-- `(long double) f` (`__extendsftf2`): exact. -/
-def ofFloat (a : BitVec 32) : T := F128.ofF32 a
+def ofFloat (a : F32) : T := F128.ofF32 a.toBits
 /-- `(long double) d` (`__extenddftf2`): exact. -/
-def ofDouble (a : BitVec 64) : T := F128.ofF64 a
+def ofDouble (a : F64) : T := F128.ofF64 a.toBits
 
 /-- Integer to `long double`: exact from 32 and 64 bits. -/
 def ofInt32 (n : BitVec 32) : T := F128.ofInt32 n

@@ -86,6 +86,8 @@ def ofCLiteral (s : String) : Except ParseError CValue := ofCLiteralWith .neares
 
 namespace F64
 
+open IEEEFloat.F64 (lift)
+
 /-- Parse a `double` constant (no suffix) and round it in mode `rm`. -/
 def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (F64 × Flags) := do
   let l ← parseCFloat s
@@ -139,6 +141,8 @@ def ofSignedLiteralImpl? (s : String) : Except ParseError (F64 × Flags) := do
 end F64
 
 namespace F32
+
+open IEEEFloat.F32 (lift)
 
 /-- Parse a `float` constant (`f`/`F` suffix) and round its exact value
 directly to binary32 in mode `rm`. -/
