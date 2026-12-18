@@ -30,7 +30,9 @@ a field-by-field reading written here (sign, biased exponent, integer bit
   pseudo-denormal the normal of biased exponent 1 with the same sign and
   fraction, flagged as a denormal operand, of the same value (`toRat?` on
   both sides against the value computed from the fields), an unsupported
-  pattern `none`; and `XBits.toRat?` against that value.
+  pattern `none`; and `XBits.toRat?` against that value;
+* the derived `DecidableEq`, `Repr` and `Inhabited` of `XValue` and `XClass`
+  (`checkXInstances`).
 
 Then the conversions between each of these explicit formats and the tiny
 IEEE formats `⟨3, 3⟩ ⟨2, 3⟩ ⟨3, 4⟩ ⟨4, 3⟩ ⟨2, 4⟩`, through wrappers shaped as
@@ -312,6 +314,35 @@ def showFlags (fl : Flags) : String :=
 
 def showR (r : Nat × Flags) : String := s!"0x{toHex r.1 2} [{showFlags r.2}]"
 
+/-- The derived instances of `XValue` and `XClass` on compiled code: on
+every pair of explicit patterns of `⟨3, 3⟩`, `xdecode` values are equal
+exactly when the patterns are (`DecidableEq`, as `xdecode` is injective);
+`Repr` prints the constructor and the dropped-`J` bits; and the `Inhabited`
+defaults are the canonical zero.  Returns (checks, failures). -/
+def checkXInstances : IO (Nat × Nat) := do
+  let f := Format.tiny33
+  let xs : List (XBits f) := (List.range (2 ^ (f.width + 1))).map (BitVec.ofNat _)
+  let mut checked := 0
+  let mut bad := 0
+  for x in xs do
+    let v := xdecode x
+    let want := match v with
+      | .canonical b => s!"IEEEFloat.XValue.canonical {reprStr b}"
+      | .noncanonical b => s!"IEEEFloat.XValue.noncanonical {reprStr b}"
+    checked := checked + 1
+    if reprStr v != want then bad := bad + 1; IO.println s!"FAIL XValue repr {x.toNat}: {reprStr v}"
+    for y in xs do
+      checked := checked + 1
+      if (v == xdecode y) != (x == y) then bad := bad + 1; IO.println s!"FAIL XValue eq {x.toNat} {y.toNat}"
+  let kats := [(default : XValue f) == .canonical 0, (default : XClass) == .canonical .zero,
+    reprStr (XClass.canonical .qnan) == "IEEEFloat.XClass.canonical (IEEEFloat.FpClass.qnan)",
+    reprStr XClass.pseudoDenormal == "IEEEFloat.XClass.pseudoDenormal"]
+  checked := checked + kats.length
+  let kb := (kats.filter (! ·)).length
+  if kb != 0 then IO.println s!"FAIL XValue/XClass known answers: {kats}"
+  IO.println s!"  XValue and XClass instances: {checked} checked, {bad + kb} failures"
+  return (checked, bad + kb)
+
 def check (fault : FaultKind) (maxReport : Nat := 20) : IO (Nat × Nat) := do
   IO.println "explicit-integer-bit encodings and x87-style conversions on tiny formats"
   let mut checked := 0
@@ -363,6 +394,7 @@ def check (fault : FaultKind) (maxReport : Nat := 20) : IO (Nat × Nat) := do
       failures := failures + cbad
   IO.println s!"  oracle outcomes raising IE {seen[0]!}, DE {seen[1]!}, OE {seen[2]!}, \
     UE {seen[3]!}, PE {seen[4]!}"
-  return (checked, failures)
+  let (c, b) ← checkXInstances
+  return (checked + c, failures + b)
 
 end HardwareFloatTest.X87Tiny

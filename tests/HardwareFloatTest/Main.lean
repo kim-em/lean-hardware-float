@@ -76,11 +76,15 @@ conversions at the integer boundaries against the specification (block
 classification against the generic definitions (block `a64-classify`,
 `HardwareFloatTest.A64CClassify`), and the comparison with a predicate argument
 against the specification (block `cmppred`, `HardwareFloatTest.CmpPredTest`), and
+the format-generic literal parser and printers read back against the exact
+parser and the public entry points (block `literals`,
+`HardwareFloatTest.ParseUnit`), and
 the statements of the core `Float`/`Float32` bridge theorems on compiled
 code (block `core-float`, `HardwareFloatTest.CoreFloat`), and the native path
 against the integer implementation (block `native`,
 `HardwareFloatTest.NativeTest`), and `decode` on core's `unpack`
-against the field reading (block `core-types`, `HardwareFloatTest.CoreTypes`), and
+against the field reading, with the value types' instances and the
+specification's helpers (block `core-types`, `HardwareFloatTest.CoreTypes`), and
 the explicit-integer-bit encodings and x87-style conversions
 on tiny formats against a field reading and a rational oracle (block
 `x87-tiny`, `HardwareFloatTest.X87Tiny`), known answers of the x87 `long
@@ -181,6 +185,7 @@ def main (args : List String) : IO UInt32 := do
       ("toint", ToIntEdge.check cfg.fault),
       ("a64-classify", A64CClassify.check),
       ("cmppred", CmpPredTest.check),
+      ("literals", ParseUnit.check),
       ("core-float", CoreFloat.check cfg.fault),
       ("native", NativeTest.check cfg.fault),
       ("core-types", CoreTypes.check cfg.fault),

@@ -22,7 +22,8 @@ checks the named A64 comparisons `F16`/`F32`/`F64.eq`, `lt`, `le`,
 FPCR settings, trap enables included, and two trap implementations, against
 `finish` of the specification and against `cmpPredEnv`), and the A64 C
 operators `==`, `!=`, `<`, `<=`, `>`, `>=` of `double`, `float` and
-`long double` (`checkCOps`).
+`long double` (`checkCOps`); and the predicate algebra (`not`, `swap`,
+`isOrdered`, `rel`, `ieeeName`) on compiled code (`checkLaws`).
 -/
 
 namespace HardwareFloatTest.CmpPredTest
@@ -288,6 +289,65 @@ def checkA64Named : IO (Nat × Nat) := do
       IEEEFloat.F128.ofBits].mapM id
   return rs.foldl (fun (c, f) (c', f') => (c + c', f + f')) (0, 0)
 
+/-! ## The predicate algebra, compiled
+
+On every pair of the binary16 edge-case corpus, under the x86 and the A64
+policies, for every predicate: `p.not` is the negation (`holds_not`),
+`p.swap` exchanges the operands (`holds_swap`), `p.holds` of the four-way
+`CmpPred.rel` is the predicate (`spec_eq_holds`), and with a NaN operand
+exactly the ordered predicates (`isOrdered`) are false; and the §5.11
+operation names of `ieeeName`, the `isOrdered` table and the `Inhabited`
+instance, as known answers. -/
+
+/-- The §5.11 names: quiet and signalling (`unordered` and `ordered` are quiet only). -/
+def ieeeNames : List (CmpPred × String × String) := [
+  (.eq, "compareQuietEqual", "compareSignalingEqual"),
+  (.ne, "compareQuietNotEqual", "compareSignalingNotEqual"),
+  (.lt, "compareQuietLess", "compareSignalingLess"),
+  (.le, "compareQuietLessEqual", "compareSignalingLessEqual"),
+  (.gt, "compareQuietGreater", "compareSignalingGreater"),
+  (.ge, "compareQuietGreaterEqual", "compareSignalingGreaterEqual"),
+  (.ult, "compareQuietLessUnordered", "compareSignalingLessUnordered"),
+  (.ule, "compareQuietNotGreater", "compareSignalingNotGreater"),
+  (.ugt, "compareQuietGreaterUnordered", "compareSignalingGreaterUnordered"),
+  (.uge, "compareQuietNotLess", "compareSignalingNotLess"),
+  (.unordered, "compareQuietUnordered", "compareQuietUnordered"),
+  (.ordered, "compareQuietOrdered", "compareQuietOrdered")]
+
+/-- Returns (checks, failures). -/
+def checkLaws : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut bad := 0
+  let c16 := (floatCorpus ⟨5, 11⟩).map fun x => (BitVec.ofNat 16 x.toNat : Bits Format.binary16)
+  for (pn, P) in [("x86", X86Float.x86Policy), ("a64", AArch64Float.aarch64Policy .default)] do
+    for a in c16 do
+      for b in c16 do
+        let r := CmpPred.rel P Format.binary16 a b
+        for p in preds do
+          let want := CmpPred.spec P Format.binary16 p a b
+          checked := checked + 1
+          let ok := CmpPred.spec P Format.binary16 p.not a b == !want &&
+            CmpPred.spec P Format.binary16 p.swap b a == want &&
+            p.holds r == want &&
+            (!(Bits.isNaN (f := Format.binary16) a || Bits.isNaN (f := Format.binary16) b) || want == !p.isOrdered)
+          if !ok then
+            bad := bad + 1
+            if bad ≤ 5 then IO.println s!"FAIL laws {pn} {reprStr p} {a.toNat} {b.toNat}"
+  for (p, q, s) in ieeeNames do
+    checked := checked + 1
+    if p.ieeeName false != q || p.ieeeName true != s then
+      bad := bad + 1; IO.println s!"FAIL ieeeName {reprStr p}: {p.ieeeName false} {p.ieeeName true}"
+  let kats := [preds.filter CmpPred.isOrdered == [.eq, .lt, .le, .gt, .ge, .ordered],
+    (default : CmpPred) == .eq,
+    preds.map CmpPred.not == [.ne, .eq, .uge, .ugt, .ule, .ult, .ge, .gt, .le, .lt, .ordered, .unordered],
+    preds.map CmpPred.swap == [.eq, .ne, .gt, .ge, .lt, .le, .ugt, .uge, .ult, .ule, .unordered, .ordered]]
+  checked := checked + kats.length
+  let kb := (kats.filter (! ·)).length
+  if kb != 0 then IO.println s!"FAIL predicate tables: {kb}"
+  bad := bad + kb
+  IO.println s!"  predicate algebra: {checked} checked, {bad} failures"
+  return (checked, bad)
+
 /-- Returns (checks, failures). -/
 def check : IO (Nat × Nat) := do
   IO.println "cmpPred against the specification"
@@ -325,7 +385,8 @@ def check : IO (Nat × Nat) := do
       X86Float.F32.cmpPredWith (fun x => ⟨x.toUInt32⟩) F32.toBits,
     checkFmt "a64 C float" Format.binary32 (AArch64Float.aarch64Policy .default) c32
       AArch64Float.C.Single.cmpPred AArch64Float.F32.cmpPredWith (fun x => ⟨x.toUInt32⟩) F32.toBits,
-    checkA64Named].mapM id
+    checkA64Named,
+    checkLaws].mapM id
   return rs.foldl (fun (c, f) (c', f') => (c + c', f + f')) (0, 0)
 
 end HardwareFloatTest.CmpPredTest
