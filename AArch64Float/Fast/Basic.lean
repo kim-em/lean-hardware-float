@@ -58,10 +58,10 @@ variable (f : Format) (env : Env)
 /-- An encoding result as a word result. -/
 @[inline] def inU (r : Bits f × Flags) : UInt64 × Flags := (toU r.1, r.2)
 
-theorem ofU_toU (hf : IEEEFloat.Fast.Good f) (a : Bits f) : ofU f (toU a) = a := by
+private theorem ofU_toU (hf : IEEEFloat.Fast.Good f) (a : Bits f) : ofU f (toU a) = a := by
   simp only [ofU, toU, IEEEFloat.Fast.toU_toNat hf, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-theorem outB_inU (hf : IEEEFloat.Fast.Good f) (r : Bits f × Flags) : outB f (inU f r) = r := by
+private theorem outB_inU (hf : IEEEFloat.Fast.Good f) (r : Bits f × Flags) : outB f (inU f r) = r := by
   simp only [outB, inU, ofU_toU f hf]
 
 /-- `aarch64Policy env`, written out so that its fields reduce when the fast
@@ -98,7 +98,7 @@ is `(a64P env).flushOutput`, and `guard1`, `guard2`, `guard3`,
 @[inline] def flushBit (env : Env) (f : Format) : Bool :=
   if f = Format.binary16 then env.fz16 else env.fz
 
-theorem flushInput_isNone (env : Env) (f : Format) :
+private theorem flushInput_isNone (env : Env) (f : Format) :
     ((a64P env).flushInput f).isNone = !flushBit env f := by
   unfold a64P flushBit; simp only; split <;> cases env.fz16 <;> cases env.fz <;> rfl
 
@@ -141,13 +141,13 @@ theorem flushOutU_eq (env : Env) (f : Format) : flushOutU env f = (a64P env).flu
 @[inline] def sqrtGuardU (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua : UInt64) : Bool :=
   guard1 env f C ua && !IEEEFloat.Fast.signU C ua && IEEEFloat.Fast.sqrtExpOk C ua
 
-theorem guard1_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua : UInt64) :
+private theorem guard1_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua : UInt64) :
     guard1 env f C ua = IEEEFloat.Fast.fastGuard1 (a64P env) f C ua := by
   simp only [guard1, IEEEFloat.Fast.fastGuard1, keepU_eq]
-theorem guard2_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua ub : UInt64) :
+private theorem guard2_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua ub : UInt64) :
     guard2 env f C ua ub = IEEEFloat.Fast.fastGuard2 (a64P env) f C ua ub := by
   simp only [guard2, IEEEFloat.Fast.fastGuard2, keepU_eq]
-theorem guard3_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ux uy uz : UInt64) :
+private theorem guard3_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ux uy uz : UInt64) :
     guard3 env f C ux uy uz = IEEEFloat.Fast.fastGuard3 (a64P env) f C ux uy uz := by
   simp only [guard3, IEEEFloat.Fast.fastGuard3, keepU_eq]
 theorem sqrtGuardU_eq (env : Env) (f : Format) (C : IEEEFloat.Fast.Consts) (ua : UInt64) :
@@ -165,7 +165,7 @@ the default NaN under `DN`), computed without decoding. -/
 @[inline] def procN (dn : Bool) (u : UInt64) : UInt64 :=
   bif dn then toU (AArch64Float.defaultNaN f) else IEEEFloat.Fast.quietU (IEEEFloat.Fast.Consts.of f) u
 
-theorem procN_eq (hf : IEEEFloat.Fast.Good f) (dn : Bool) (a : Bits f) :
+private theorem procN_eq (hf : IEEEFloat.Fast.Good f) (dn : Bool) (a : Bits f) :
     ofU f (procN f dn (toU a)) = processNaN dn a := by
   cases dn
   · exact IEEEFloat.Fast.quietU_toBits hf a
@@ -194,14 +194,14 @@ theorem procN_eq (hf : IEEEFloat.Fast.Good f) (dn : Bool) (a : Bits f) :
   else if IEEEFloat.Fast.isNaNU C ux then (procN f dn ux, {})
   else (procN f dn uy, {})
 
-theorem nanPick1_eq (hf : IEEEFloat.Fast.Good f) (dn : Bool) (a : Bits f) (h : a.isNaN = true) :
+private theorem nanPick1_eq (hf : IEEEFloat.Fast.Good f) (dn : Bool) (a : Bits f) (h : a.isNaN = true) :
     some (outB f (nanPick1 f dn (toU a))) = selectNaN dn [a] := by
   have hs := IEEEFloat.Fast.isSNaNU_eq hf a
   simp only [toU] at hs ⊢
   simp only [nanPick1, hs, selectNaN, List.find?]
   cases a.isSNaN <;> simp [h, outB, ← procN_eq f hf, toU]
 
-theorem nanPick2_eq (hf : IEEEFloat.Fast.Good f) (dn : Bool) (a b : Bits f)
+private theorem nanPick2_eq (hf : IEEEFloat.Fast.Good f) (dn : Bool) (a b : Bits f)
     (h : (a.isNaN || b.isNaN) = true) :
     some (outB f (nanPick2 f dn (toU a) (toU b))) = selectNaN dn [a, b] := by
   have hsa := IEEEFloat.Fast.isSNaNU_eq hf a
@@ -212,7 +212,7 @@ theorem nanPick2_eq (hf : IEEEFloat.Fast.Good f) (dn : Bool) (a b : Bits f)
   cases hsa' : a.isSNaN <;> cases hsb' : b.isSNaN <;> cases hna' : a.isNaN <;> cases hnb : b.isNaN <;>
     simp_all [outB, ← procN_eq f hf, toU]
 
-theorem nanPick3_eq (hf : IEEEFloat.Fast.Good f) (dn : Bool) (x y z : Bits f)
+private theorem nanPick3_eq (hf : IEEEFloat.Fast.Good f) (dn : Bool) (x y z : Bits f)
     (h : (x.isNaN || y.isNaN || z.isNaN) = true) :
     some (outB f (nanPick3 f dn (toU x) (toU y) (toU z))) = selectNaN dn [z, x, y] := by
   have hsx := IEEEFloat.Fast.isSNaNU_eq hf x
@@ -257,7 +257,7 @@ abbrev Keep (a : Bits f) : Prop := (aarch64Policy env).flushInput f = none ∨ a
     nanPick3 f env.dn ux uy uz
   else k ()
 
-theorem withNaN1_eq (hf : IEEEFloat.Fast.Good f) (a : Bits f) (r : Bits f × Flags)
+private theorem withNaN1_eq (hf : IEEEFloat.Fast.Good f) (a : Bits f) (r : Bits f × Flags)
     (k : Unit → UInt64 × Flags) (hk : outB f (k ()) = r)
     (hr : ∀ r', Keep f env a → (aarch64Policy env).nan.nan1 a = some r' → r = r') :
     outB f (withNaN1 f env (IEEEFloat.Fast.Consts.of f) (toU a) k) = r := by
@@ -269,7 +269,7 @@ theorem withNaN1_eq (hf : IEEEFloat.Fast.Good f) (a : Bits f) (r : Bits f × Fla
     exact (hr _ hk (nanPick1_eq f hf env.dn a hg.1).symm).symm
   · exact hk
 
-theorem withNaN2_eq (hf : IEEEFloat.Fast.Good f) (a b : Bits f) (r : Bits f × Flags)
+private theorem withNaN2_eq (hf : IEEEFloat.Fast.Good f) (a b : Bits f) (r : Bits f × Flags)
     (k : Unit → UInt64 × Flags) (hk : outB f (k ()) = r)
     (hr : ∀ r', Keep f env a → Keep f env b → (aarch64Policy env).nan.nan2 a b = some r' → r = r') :
     outB f (withNaN2 f env (IEEEFloat.Fast.Consts.of f) (toU a) (toU b) k) = r := by
@@ -283,7 +283,7 @@ theorem withNaN2_eq (hf : IEEEFloat.Fast.Good f) (a b : Bits f) (r : Bits f × F
       (nanPick2_eq f hf env.dn a b h1).symm).symm
   · exact hk
 
-theorem withNaN3_eq (hf : IEEEFloat.Fast.Good f) (x y z : Bits f) (r : Bits f × Flags)
+private theorem withNaN3_eq (hf : IEEEFloat.Fast.Good f) (x y z : Bits f) (r : Bits f × Flags)
     (k : Unit → UInt64 × Flags) (hk : outB f (k ()) = r)
     (hr : ∀ r', Keep f env x → Keep f env y → Keep f env z →
       (((decode x).isZero && (decode y).isInf) || ((decode x).isInf && (decode y).isZero)) = false →

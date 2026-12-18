@@ -533,7 +533,7 @@ theorem sqrtWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode
   · simp only [Bool.and_false]; rfl
 
 
-theorem sqrtPC_mark (pc : Precision) (rm : RoundingMode) (a : Bits fmt) (d : Bool) (ha : a.isNaN = false) :
+private theorem sqrtPC_mark (pc : Precision) (rm : RoundingMode) (a : Bits fmt) (d : Bool) (ha : a.isNaN = false) :
     X87.sqrtPC pc rm (some (a, d)) = markR d (X87.sqrtPC pc rm (some (a, false))) := by
   unfold X87.sqrtPC markR
   have hn : [a].any Bits.isNaN = false := by simp [ha]
@@ -544,7 +544,7 @@ theorem sqrtPC_mark (pc : Precision) (rm : RoundingMode) (a : Bits fmt) (d : Boo
 
 /-- The square root of a negative normal or pseudo-denormal is the
 indefinite with invalid. -/
-theorem sqrtPC_neg (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (ha : NormOp a true e m) :
+private theorem sqrtPC_neg (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (ha : NormOp a true e m) :
     X87.sqrtPC pc rm (some (a, false)) = unsupportedResult := by
   unfold X87.sqrtPC
   simp only [markDE_false]

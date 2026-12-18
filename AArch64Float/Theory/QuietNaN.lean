@@ -413,7 +413,7 @@ theorem fma_isSNaN (x y z : Bits f) :
 
 end
 
-theorem minMaxCore_isSNaN (hf : f.WF) (env : Env) (max : Bool) {a b : Bits f}
+private theorem minMaxCore_isSNaN (hf : f.WF) (env : Env) (max : Bool) {a b : Bits f}
     (ha : a.isNaN = false) (hb : b.isNaN = false) :
     (AArch64Float.Spec.minMaxCore f env max a b).1.isSNaN = false := by
   unfold AArch64Float.Spec.minMaxCore
@@ -468,7 +468,7 @@ theorem exists_nan2 {a b a' b' : Bits f} (h : (a.isNaN || b.isNaN) = true)
     exact ⟨b', by simp, by rw [hb hB]; exact hB⟩
   · exact ⟨a', by simp, by rw [ha hA]; exact hA⟩
 
-theorem exists_nan3 {x y z x' y' z' : Bits f} (h : (x.isNaN || y.isNaN || z.isNaN) = true)
+private theorem exists_nan3 {x y z x' y' z' : Bits f} (h : (x.isNaN || y.isNaN || z.isNaN) = true)
     (hx : x.isNaN = true → x' = x) (hy : y.isNaN = true → y' = y) (hz : z.isNaN = true → z' = z) :
     ∃ c ∈ [z', x', y'], c.isNaN = true := by
   cases hX : x.isNaN

@@ -598,7 +598,7 @@ theorem fmaFinW_spec (P : Policy) (dn : Bool) (hf : Good f) (rm : RoundingMode) 
     rw [hround, ← hcore]
 
 /-- The policy's denormal flag of three finite operands, from the fields. -/
-theorem denormalFlag_finite3 (P : Policy) {x y z : Bits f} {sx sy sz : Bool}
+private theorem denormalFlag_finite3 (P : Policy) {x y z : Bits f} {sx sy sz : Bool}
     (hdx : decode x = .finite sx x.bexp x.frac) (hdy : decode y = .finite sy y.bexp y.frac)
     (hdz : decode z = .finite sz z.bexp z.frac) :
     P.denormalFlag f [x, y, z] =

@@ -100,13 +100,13 @@ theorem cmp_norm (ha : NormOp a s1 e1 m1) (hb : NormOp b s2 e2 m2) :
   by_cases hXY : X < Y <;> by_cases hYX : Y < X <;> simp [hXY, hYX] <;> lia
 
 
-theorem isSNaN_norm {s : Bool} {e : Nat} {m : UInt64} (h : NormOp a s e m) : a.isSNaN = false := by
+private theorem isSNaN_norm {s : Bool} {e : Nat} {m : UInt64} (h : NormOp a s e m) : a.isSNaN = false := by
   have he := h.e1
   simp only [Bits.isSNaN, h.dec, Value.isSNaN, Value.cls]
   rw [ite_eq_right (by lia)]; rfl
 
 /-- **The comparison of two unmarked normal operands** raises nothing. -/
-theorem compare_norm (signaling : Bool) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2 e2 m2) :
+private theorem compare_norm (signaling : Bool) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2 e2 m2) :
     X87.compare signaling (some (a, false)) (some (b, false)) = (cmpW s1 e1 m1 s2 e2 m2, {}) := by
   unfold X87.compare
   simp only [Bool.or_false, markDE_false]
@@ -138,7 +138,7 @@ theorem cmpRegW_eq (signaling : Bool) (x y : Ext) (slow : Unit → Spec.Cmp × F
     exact (compare_norm signaling (normW_spec x hx).2 (normW_spec y hy).2).symm
   · rfl
 
-theorem compare_regs (signaling : Bool) (x y : Ext) (hx : normW x ≠ none) (hy : normW y ≠ none) :
+private theorem compare_regs (signaling : Bool) (x y : Ext) (hx : normW x ≠ none) (hy : normW y ≠ none) :
     X87.compare signaling (reg x.toBits) (reg y.toBits) =
       X87.compare signaling (some (x.toBits.dropJ, false)) (some (y.toBits.dropJ, false)) := by
   obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
@@ -234,7 +234,7 @@ theorem cmp_zero {a : Bits fmt} {s : Bool} {e : Nat} {m : UInt64} (ha : NormOp a
   · simp only [Bool.false_eq_true, ite_false, q, p, ite_true]
   · simp only [ite_true, Int.neg_mul, Int.neg_neg_of_pos p]
 
-theorem compare_zero (signaling : Bool) {a : Bits fmt} {s : Bool} {e : Nat} {m : UInt64}
+private theorem compare_zero (signaling : Bool) {a : Bits fmt} {s : Bool} {e : Nat} {m : UInt64}
     (ha : NormOp a s e m) :
     X87.compare signaling (some (a, false)) (some (Spec.zero fmt false, false)) =
       (if s then .lt else .gt, {}) := by
@@ -250,7 +250,7 @@ theorem compare_zero (signaling : Bool) {a : Bits fmt} {s : Bool} {e : Nat} {m :
 /-- The zero encoding, as a constant of the bits. -/
 def zeroBits : Bits fmt := 0#79
 
-theorem zeroBits_eq : Spec.zero fmt false = zeroBits := by decide +kernel
+private theorem zeroBits_eq : Spec.zero fmt false = zeroBits := by decide +kernel
 
 /-- `ftst` of an operand outside the normal path: the integer comparison
 `Ref.cmp` with `+0`, and the flags of the signalling comparison of

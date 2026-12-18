@@ -632,7 +632,7 @@ def fmaOn (rm : RoundingMode) (x y z : Operand) : F80 × Status :=
     (ofCanon r.1, { flags := fl, c1 := c1 })
   | _, _, _ => unsupportedResult
 
-theorem fma_on (rm : RoundingMode) (x y z : F80) : X87.fma rm x y z = fmaOn rm (reg x) (reg y) (reg z) := by
+private theorem fma_on (rm : RoundingMode) (x y z : F80) : X87.fma rm x y z = fmaOn rm (reg x) (reg y) (reg z) := by
   have key : ∀ g : F80 → F80 → F80 → F80 × Status, g = X87.fma rm → ∀ ox oy oz : Operand,
       reg x = ox → reg y = oy → reg z = oz → g x y z = fmaOn rm ox oy oz := by
     intro g hg ox oy oz hx hy hz
@@ -644,7 +644,7 @@ theorem fma_on (rm : RoundingMode) (x y z : F80) : X87.fma rm x y z = fmaOn rm (
     rcases ox with _ | ⟨a, da⟩ <;> rcases oy with _ | ⟨b, db⟩ <;> rcases oz with _ | ⟨c, dc⟩ <;> rfl
   exact key _ rfl _ _ _ rfl rfl rfl
 
-theorem fmaOn_none (rm : RoundingMode) (x y z : Operand) (h : x = none ∨ y = none ∨ z = none) :
+private theorem fmaOn_none (rm : RoundingMode) (x y z : Operand) (h : x = none ∨ y = none ∨ z = none) :
     fmaOn rm x y z = unsupportedResult := by
   rcases h with h | h | h <;> subst h
   · rfl

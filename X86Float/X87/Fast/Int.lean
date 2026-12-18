@@ -644,7 +644,7 @@ theorem toUInt64?_eq_ref (x : Ext) : toUInt64? x = Ref.toUInt64? x.toBits := by
 @[inline] def magTZ (c : Nat) (q : Int) : Nat :=
   if 0 ≤ q then c <<< q.toNat else c >>> (-q).toNat
 
-theorem magTZ_eq (neg : Bool) (c : Nat) (q : Int) : magTZ c q = magRef .towardZero neg c q := by
+private theorem magTZ_eq (neg : Bool) (c : Nat) (q : Int) : magTZ c q = magRef .towardZero neg c q := by
   unfold magTZ magRef scale
   by_cases hq : 0 ≤ q
   · rw [ite_eq_left hq, ite_eq_left hq, roundDiv_one, Nat.shiftLeft_eq]
@@ -671,7 +671,7 @@ inside `(-2^128, 2^128)`, so no shift is wider than 192 bits. -/
   else if be == 0x7FFF then none
   else toIntBigFin l h (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
 
-theorem toIntBigFin_eq (l h : Int) (hl : -2 ^ 128 < l) (hh : h < 2 ^ 128) (b : Bits fmt)
+private theorem toIntBigFin_eq (l h : Int) (hl : -2 ^ 128 < l) (hh : h < 2 ^ 128) (b : Bits fmt)
     (s : Bool) (be fr : Nat) (lo : UInt64) (q : Int) (hd : decode b = .finite s be fr)
     (hsig : (Value.finite s be fr : Value fmt).sig = lo.toNat)
     (hq : (Value.finite s be fr : Value fmt).qexp = q) :
@@ -745,7 +745,7 @@ is in range (`signed` or not), built without `Int` arithmetic. -/
   else if be == 0x7FFF then none
   else toI128Fin signed (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
 
-theorem toI128Fin_eq (signed neg : Bool) (lo : UInt64) (q : Int) :
+private theorem toI128Fin_eq (signed neg : Bool) (lo : UInt64) (q : Int) :
     toI128Fin signed neg lo q =
       (toIntBigFin (bif signed then -2 ^ 127 else 0) (bif signed then 2 ^ 127 - 1 else 2 ^ 128 - 1)
         neg lo q).map (BitVec.ofInt 128) := by
@@ -793,7 +793,7 @@ theorem toI128Fin_eq (signed neg : Bool) (lo : UInt64) (q : Int) :
       · rfl
       cases signed <;> simp at hs ⊢ <;> lia
 
-theorem toI128_eq (signed : Bool) (x : Ext) :
+private theorem toI128_eq (signed : Bool) (x : Ext) :
     toI128 signed x =
       (toIntBig (bif signed then -2 ^ 127 else 0) (bif signed then 2 ^ 127 - 1 else 2 ^ 128 - 1) x).map (BitVec.ofInt 128) := by
   unfold toI128 toIntBig

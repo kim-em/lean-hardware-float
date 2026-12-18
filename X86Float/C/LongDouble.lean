@@ -606,7 +606,7 @@ theorem fmax_eq_keyed (x y : T) : fmax x y = fmaxKeyed x y := by
   rw [fmaxKey_eq]; rfl
 
 /-- A register `normW` reads as normal is canonical. -/
-theorem normW_isCanonical (x : T) {s : Bool} {e : Nat} {m : UInt64}
+private theorem normW_isCanonical (x : T) {s : Bool} {e : Nat} {m : UInt64}
     (h : normW x = some (s, e, m)) : x.toBits.isCanonical = true := by
   unfold normW at h
   simp only at h

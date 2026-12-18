@@ -248,7 +248,7 @@ theorem one_le_natCast {n : Nat} (h : 0 < n) : (1 : Rat) ≤ (n : Rat) := by
   exact_mod_cast h
 
 /-- The shared core of both fast paths. -/
-theorem clinger_core (f : Format) (hf : f.WF) (rm : RoundingMode) {m k : Nat} (hm : 0 < m)
+private theorem clinger_core (f : Format) (hf : f.WF) (rm : RoundingMode) {m k : Nat} (hm : 0 < m)
     (hmp : m ≤ 2 ^ f.p) (h5 : 5 ^ k ≤ 2 ^ f.p) (hk : (f.p : Int) + k ≤ f.emax) (e : Int)
     (he : e.natAbs = k) :
     (if 0 ≤ e then Spec.mul C.refPolicy f rm (exactBits f (m : Rat)) (exactBits f ((10 ^ k : Nat) : Rat))
@@ -339,7 +339,7 @@ def ofDecimalFast (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f 
   | some r => r
   | none => ofDecimalImpl f rm m e
 
-theorem ofDecimalFast_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
+private theorem ofDecimalFast_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
     ofDecimalFast f rm m e = ofDecimal f rm m e := by
   unfold ofDecimalFast
   split

@@ -220,7 +220,7 @@ theorem ofMagW_spec (P : Policy) (hf : Good f) (rm : RoundingMode) (neg : Bool) 
       rw [← hc]
       exact roundCoreWith_eqP P f hf rm neg _ 1 (by rw [hc]; lia) (by rw [hc]; exact hc2)
 
-theorem stickyShift_eq (m s : Nat) : stickyShift m s = rto m (2 ^ s) := by
+private theorem stickyShift_eq (m s : Nat) : stickyShift m s = rto m (2 ^ s) := by
   unfold stickyShift
   rw [Nat.shiftRight_eq_div_pow, rto_eq]
   by_cases h : m % 2 ^ s = 0

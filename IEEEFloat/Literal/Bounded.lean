@@ -161,7 +161,7 @@ theorem hex_eq_ds (cs : List Char) : hex cs = (hexDs cs).map readCore := by
     | none => rfl
     | some x => rfl
 
-theorem core_eq_ds (cs : List Char) : core cs = (coreDs cs).map readCore := by
+private theorem core_eq_ds (cs : List Char) : core cs = (coreDs cs).map readCore := by
   unfold core coreDs
   split
   · exact hex_eq_ds _
@@ -217,7 +217,7 @@ theorem numeral_cons (b : Nat) (c : Char) (l : List Char) :
   rw [show c :: l = [c] ++ l from rfl, numeral_append]
   simp [numeral]
 
-theorem numeral_stripZeros (b : Nat) (ds : List Char) : numeral b (stripZeros ds) = numeral b ds := by
+private theorem numeral_stripZeros (b : Nat) (ds : List Char) : numeral b (stripZeros ds) = numeral b ds := by
   induction ds with
   | nil => rfl
   | cons c l ih =>
@@ -228,7 +228,7 @@ theorem numeral_stripZeros (b : Nat) (ds : List Char) : numeral b (stripZeros ds
       rw [ih, numeral_cons, show digitValue c = 0 by simpa using h]; simp
     · rfl
 
-theorem stripZeros_head (ds : List Char) :
+private theorem stripZeros_head (ds : List Char) :
     stripZeros ds = [] ∨ ∃ c l, stripZeros ds = c :: l ∧ digitValue c ≠ 0 := by
   induction ds with
   | nil => left; rfl
@@ -305,7 +305,7 @@ def lowExp (D : Int) : Int :=
 
 theorem ten_pow_ne_zero (n : Nat) : 10 ^ n ≠ 0 := Nat.pos_iff_ne_zero.mp (Nat.pow_pos (by decide))
 
-theorem two_zpow_lowExp_le (D : Int) : (2 : Rat) ^ lowExp D ≤ (10 : Rat) ^ (D - 1) := by
+private theorem two_zpow_lowExp_le (D : Int) : (2 : Rat) ^ lowExp D ≤ (10 : Rat) ^ (D - 1) := by
   unfold lowExp
   split
   · rw [show D - 1 = ((D - 1).toNat : Int) by lia, ten_zpow_natCast]
@@ -360,7 +360,7 @@ theorem dec_lower {m n : Nat} (e : Int) (h : 10 ^ (n - 1) ≤ m) (hn : 1 ≤ n) 
   exact Rat.mul_le_mul_of_nonneg_right (Rat.natCast_le_natCast.mpr h) (Rat.le_of_lt (ten_zpow_pos e))
 
 /-- The tiny short cut: `m < 10^n`, `D = e + n ≤ 0` and `2^(p - emin) ≤ 10^(-D)`. -/
-theorem dec_tiny (f : Format) (rm : RoundingMode) (hf : f.WF) {m n : Nat} {e : Int} (hm0 : m ≠ 0)
+private theorem dec_tiny (f : Format) (rm : RoundingMode) (hf : f.WF) {m n : Nat} {e : Int} (hm0 : m ≠ 0)
     (hup : m < 10 ^ n) (hD : e + n ≤ 0) (h : 2 ^ tinyShift f ≤ 10 ^ (-(e + n)).toNat) :
     ofDecimal f rm m e = tinyBits f rm := by
   have he : e = -((n + (-(e + n)).toNat : Nat) : Int) := by lia

@@ -105,7 +105,7 @@ theorem ten_zpow_toNat {s : Int} (h : 0 ≤ s) : ((10 ^ s.toNat : Nat) : Rat) = 
   conv => rhs; rw [this]
   rw [Rat.zpow_natCast]; push_cast; rfl
 
-theorem DLit.tinyBeforeExact_eq (f : Format) (l : DLit) (hv : l.toCLiteral.value ≠ 0) :
+private theorem DLit.tinyBeforeExact_eq (f : Format) (l : DLit) (hv : l.toCLiteral.value ≠ 0) :
     DLit.tinyBeforeExact f l = isTinyBefore f l.toCLiteral.value := by
   obtain ⟨k, ds, e, ty⟩ := l
   unfold DLit.tinyBeforeExact

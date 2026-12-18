@@ -41,7 +41,7 @@ namespace Double
 
 abbrev T := F64
 
-theorem toBits_ite (c : Prop) [Decidable c] (x y : T) :
+private theorem toBits_ite (c : Prop) [Decidable c] (x y : T) :
     (if c then x else y).toBits = if c then x.toBits else y.toBits := by
   split <;> rfl
 
@@ -99,7 +99,7 @@ namespace Single
 
 abbrev T := F32
 
-theorem toBits_ite (c : Prop) [Decidable c] (x y : T) :
+private theorem toBits_ite (c : Prop) [Decidable c] (x y : T) :
     (if c then x else y).toBits = if c then x.toBits else y.toBits := by
   split <;> rfl
 

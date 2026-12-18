@@ -129,7 +129,7 @@ theorem jU_eq (x : Ext) : jU x.sig = x.toBits.jbit := by
   rw [jbit_eq]; unfold jU
   rw [decide_eq_decide, UInt64.le_iff_toNat_le]; rfl
 
-theorem frU_toNat (x : Ext) : (frU x.sig).toNat = x.toBits.dropJ.frac := by
+private theorem frU_toNat (x : Ext) : (frU x.sig).toNat = x.toBits.dropJ.frac := by
   rw [frac_dropJ]; unfold frU
   rw [UInt64.toNat_and, show (0x7FFFFFFFFFFFFFFF : UInt64).toNat = 2 ^ 63 - 1 from rfl,
     Nat.and_two_pow_sub_one_eq_mod]
@@ -139,7 +139,7 @@ theorem beU_beq (x : Ext) (k : UInt16) : (beU x.se == k) = (x.toBits.dropJ.bexp 
   apply Bool.eq_iff_iff.2
   simp only [beq_iff_eq, UInt16.toNat_inj]
 
-theorem frU_beq_zero (x : Ext) : (frU x.sig == 0) = (x.toBits.dropJ.frac == 0) := by
+private theorem frU_beq_zero (x : Ext) : (frU x.sig == 0) = (x.toBits.dropJ.frac == 0) := by
   rw [← frU_toNat, IEEEFloat.Fast.beq_zero]
 
 /-! ## The operand an instruction sees -/
@@ -312,7 +312,7 @@ theorem xcls_eq {f : Format} (hm : f.maxBExp ≠ 0) (x : XBits f) : x.cls =
       by_cases hz : x.dropJ.frac = 0 <;>
       simp [h0, hmx, hz, hm, XValue.cls, Bits.cls, decode_eq_decodeFields, decodeFields, Value.cls, apply_ite XClass.canonical]
 
-theorem quiet_iff (x : Ext) :
+private theorem quiet_iff (x : Ext) :
     (0x4000000000000000 ≤ frU x.sig) ↔ x.toBits.dropJ.frac / Value.quietBit fmt % 2 = 1 := by
   rw [UInt64.le_iff_toNat_le, frU_toNat, show Value.quietBit fmt = 2 ^ 62 from rfl]
   have := frac_lt63 x.toBits

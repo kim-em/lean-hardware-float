@@ -32,7 +32,7 @@ namespace AArch64Float
 
 open IEEEFloat
 
-theorem selectNaN_coreCompatible (f : Format) [hf : f.IsWF] {ops : List (Bits f)} {a : Bits f}
+private theorem selectNaN_coreCompatible (f : Format) [hf : f.IsWF] {ops : List (Bits f)} {a : Bits f}
     (ha : a ∈ ops) (hn : a.isNaN = true) :
     (selectNaN Env.default.dn ops).map (·.1.isNaN) = some true := by
   obtain ⟨r, hr⟩ := C.selectNaN_isSome (dn := Env.default.dn) ha hn

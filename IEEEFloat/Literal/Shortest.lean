@@ -670,7 +670,7 @@ def Decimal.value (d : Decimal) : Rat := if d.neg then -d.magnitude else d.magni
 def toShortestDec {f : Format} (b : Bits f) : Decimal :=
   ⟨b.sign, (shortestCore b).1, (shortestCore b).2⟩
 
-theorem shortestCore_zero {f : Format} {b : Bits f} (h : (absValue b).sig = 0) :
+private theorem shortestCore_zero {f : Format} {b : Bits f} (h : (absValue b).sig = 0) :
     shortestCore b = (0, 0) := by
   unfold shortestCore; simp [h]
 

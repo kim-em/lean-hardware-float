@@ -134,7 +134,7 @@ theorem toCore_exponentBits (f : Format) [f.IsWF] : f.toCore.exponentBits = f.e 
 theorem width_ofCore (g : Float.Model.Format) : (ofCore g).width = g.numBits := by
   unfold ofCore width fracBits Float.Model.Format.numBits; simp only [Nat.add_sub_cancel]
 
-theorem wf_ofCore_iff (g : Float.Model.Format) :
+private theorem wf_ofCore_iff (g : Float.Model.Format) :
     (ofCore g).WF ↔ 2 ≤ g.mantissaBitsWithoutImplicit := by
   have := g.he; unfold ofCore WF; simp only; lia
 

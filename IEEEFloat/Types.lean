@@ -1089,7 +1089,7 @@ theorem decode_toBits (x : F128) :
     · rw [ite_eq_right (fun h' => h2 ((frac_eq_zero x).1 h')), ite_eq_right h2]
   · rw [ite_eq_right (fun h => h1 ((bexp_max x).1 h)), ite_eq_right h1]
 
-theorem cls_fast (x : F128) : x.cls = Fast.cls x := by
+private theorem cls_fast (x : F128) : x.cls = Fast.cls x := by
   unfold cls Bits.cls Fast.cls
   rw [decode_toBits]
   by_cases h1 : Fast.bexp x = 0x7FFF
@@ -1178,7 +1178,7 @@ theorem cls_fast (x : F128) : x.cls = Fast.cls x := by
     rw [Rat.mkRat_eq_div, hn, Rat.natCast_pow, show ((2 : Nat) : Rat) = 2 from rfl,
       ← Rat.zpow_natCast, Int.toNat_of_nonneg (by lia), Rat.div_def, ← Rat.zpow_neg, Int.neg_neg]
 
-theorem toBits_fast_neg (x : F128) : (Fast.neg x).toBits = Spec.neg Format.binary128 x.toBits := by
+private theorem toBits_fast_neg (x : F128) : (Fast.neg x).toBits = Spec.neg Format.binary128 x.toBits := by
   show (x.hi ^^^ 0x8000000000000000).toBitVec ++ x.lo.toBitVec =
     (x.hi.toBitVec ++ x.lo.toBitVec) ^^^ BitVec.ofNat 128 (2 ^ 127)
   ext i hi
@@ -1195,7 +1195,7 @@ theorem toBits_fast_neg (x : F128) : (Fast.neg x).toBits = Spec.neg Format.binar
     rw [Nat.mod_eq_of_lt (by decide), Nat.testBit_two_pow, Nat.testBit_two_pow]
     congr 1; simp only [decide_eq_decide]; lia
 
-theorem toBits_fast_abs (x : F128) : (Fast.abs x).toBits = Spec.abs Format.binary128 x.toBits := by
+private theorem toBits_fast_abs (x : F128) : (Fast.abs x).toBits = Spec.abs Format.binary128 x.toBits := by
   show (x.hi &&& 0x7FFFFFFFFFFFFFFF).toBitVec ++ x.lo.toBitVec =
     (x.hi.toBitVec ++ x.lo.toBitVec) &&& ~~~(BitVec.ofNat 128 (2 ^ 127))
   ext i hi

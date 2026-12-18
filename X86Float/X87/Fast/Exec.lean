@@ -119,13 +119,13 @@ theorem FinOp.isFinite (h : FinOp a s1 e1 m1) : (decode a).isFinite = true := by
   obtain ⟨be, fr, hd, -⟩ := h.fin
   rw [hd]; rfl
 
-theorem addIn_fin (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2) :
+private theorem addIn_fin (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2) :
     IsIn ((decode a).rat + (decode b).rat) (addInP s1 e1 m1 s2 e2 m2) :=
   addInP_spec (s1 := s1) (s2 := s2) (decode a) (decode b) ha.sig ha.qexp
     (by rw [decode_sign]; exact ha.sign)
     hb.sig hb.qexp (by rw [decode_sign]; exact hb.sign) ha.e1 hb.e1 ha.m1 hb.m1
 
-theorem subIn_fin (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2) :
+private theorem subIn_fin (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2) :
     IsIn ((decode a).rat - (decode b).rat) (addInP s1 e1 m1 (!s2) e2 m2) := by
   obtain ⟨be2, fr2, hd2, -⟩ := hb.fin
   have hy0 := hd2 ▸ hb.sig
@@ -206,7 +206,7 @@ theorem exInW_spec (op : ArithOp) (x y : Ext) (i : Bool × U128 × Int) (h : exI
     Option (Bool → Ext × Status) :=
   mapR Ext.ofBits (rebiasRef op pc rm dst src)
 
-theorem tinyRef_some (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) (q : Rat)
+private theorem tinyRef_some (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) (q : Rat)
     (h : arithExact op dst src = some q) : tinyRef op pc rm dst src = pcTiny pc rm q := by
   unfold tinyRef; rw [h]
 
@@ -220,7 +220,7 @@ theorem tinyW_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Ext)
     exact tinyA_correct pc.fmt (pc_p_le pc).1 (pc_p_le pc).2 rm neg c j n d k hd hc hbig
   · rfl
 
-theorem rndXA_some (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int)
+private theorem rndXA_some (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int)
     (hc : 0 < c.toNat) : ∃ r, rndXA pc rm neg c j = some r := by
   have hz : (c.hi == 0 && c.lo == 0) = false := by rw [U128.isZero_eq]; simp; lia
   cases pc <;> simp only [rndXA, rndXP, rndX] <;> split <;> simp [hz]
@@ -274,7 +274,7 @@ def storeTinyOp (dst : Format) (rm : RoundingMode) (o : Operand) : Bool :=
 
 /-- `storeTiny` through its operand; the kernel does not unfold the match on
 `XBits.operand x` of a symbolic `x` (as `Ref.fstTo_fun`). -/
-theorem storeTiny_fun (dst : Format) (rm : RoundingMode) :
+private theorem storeTiny_fun (dst : Format) (rm : RoundingMode) :
     X87.storeTiny dst rm = fun x => storeTinyOp dst rm (XBits.operand x) := by
   delta X87.storeTiny
   funext x
@@ -310,7 +310,7 @@ theorem storeTinyW_eq_spec (dst : Format) (hp1 : 1 ≤ dst.p) (hp2 : dst.p ≤ 6
 section Exec
 variable (env : Env)
 
-theorem execArith_spec (op : ArithOp) (dst src : Operand) :
+private theorem execArith_spec (op : ArithOp) (dst src : Operand) :
     X87.execArith env op dst src = (env.ready?).map fun pc =>
       resolve env.cw env.sw (X87.arithPC op pc env.mode dst src) false
         (tinyRef op pc env.mode dst src) (rebiasRef op pc env.mode dst src) := by

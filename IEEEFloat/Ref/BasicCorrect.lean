@@ -279,7 +279,7 @@ theorem rat_lt_iff_shift (x y : Value f) :
   rw [rat_eq_shift x _ (Int.min_le_left _ _), rat_eq_shift y _ (Int.min_le_right _ _),
     Rat.mul_lt_mul_right (two_zpow_pos _), Rat.intCast_lt_intCast]
 
-theorem rat_lt_iff_shift' (x y : Value f) :
+private theorem rat_lt_iff_shift' (x y : Value f) :
     y.rat < x.rat ↔
       sint f y * 2 ^ (y.qexp - Min.min x.qexp y.qexp).toNat <
         sint f x * 2 ^ (x.qexp - Min.min x.qexp y.qexp).toNat := by

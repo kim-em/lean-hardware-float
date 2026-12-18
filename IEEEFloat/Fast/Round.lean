@@ -341,7 +341,7 @@ theorem log2_rto (n d : Nat) (k j : Int) (hd : 0 < d) (hc : 2 ≤ rtoAt n d (k -
 /-- **The compression theorem.**  If `c = rtoAt n d (k - j)` (the exact
 value `n/d · 2^k` rounded to odd at quantum `2^j`) has at least `p + 2`
 bits, rounding `c · 2^j` gives the result and flags of rounding `n/d · 2^k`. -/
-theorem round_rto (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k j : Int)
+private theorem round_rto (f : Format) (rm : RoundingMode) (neg : Bool) (n d : Nat) (k j : Int)
     (hd : 0 < d) (hp : 1 ≤ f.p) (hc : 2 ^ (f.p + 1) ≤ rtoAt n d (k - j)) :
     Ref.round f rm neg n d k = Ref.round f rm neg (rtoAt n d (k - j)) 1 j := by
   have hn := rtoAt_pos (Nat.one_le_two_pow) hc

@@ -92,7 +92,7 @@ theorem sig_pos_of_not_isZero {f : Format} {s : Bool} {be m : Nat}
     (h : (Value.finite s be m : Value f).isZero = false) : 0 < (Value.finite s be m : Value f).sig :=
   Nat.pos_of_ne_zero (IEEEFloat.Ref.sig_ne_zero_of_not_isZero h)
 
-theorem rat_finite' {f : Format} (s : Bool) (be m : Nat) :
+private theorem rat_finite' {f : Format} (s : Bool) (be m : Nat) :
     (Value.finite s be m : Value f).rat =
       Value.signRat s * ((((Value.finite s be m : Value f).sig : Nat) : Rat) / ((1 : Nat) : Rat)) *
         2 ^ (Value.finite s be m : Value f).qexp := by

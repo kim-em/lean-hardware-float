@@ -159,7 +159,7 @@ theorem shr_eq (rm : RoundingMode) (neg : Bool) (c sh : Nat) (hsh : 1 ≤ sh) :
   | .up => if neg then fields C true (C.maxBE - 1) C.fracMask else fields C false C.maxBE 0
   | .down => if neg then fields C true C.maxBE 0 else fields C false (C.maxBE - 1) C.fracMask
 
-theorem overflowBits_eq (f : Format) (rm : RoundingMode) (neg : Bool) :
+private theorem overflowBits_eq (f : Format) (rm : RoundingMode) (neg : Bool) :
     BitVec.ofNat f.width (overflowBits (NC.of f) rm neg) = encode (overflowValue f rm neg) := by
   rw [encode_eq_encodeFields]
   unfold overflowBits overflowValue
@@ -186,12 +186,12 @@ format of `C`, tininess before rounding, as an encoding and the flags. -/
     if mQ.1 < C.hidden then (fields C neg 0 mQ.1, fl)
     else (fields C neg (mQ.2 - (C.emin - C.fb) + 1).toNat (mQ.1 - C.hidden), fl)
 
-theorem roundDiv_one' (rm : RoundingMode) (neg : Bool) (N : Nat) :
+private theorem roundDiv_one' (rm : RoundingMode) (neg : Bool) (N : Nat) :
     roundDiv rm neg N 1 = (N, false) := by
   unfold roundDiv; cases rm <;> simp [Nat.mod_one]
 
 /-- The rounding division of `Ref.round` at `d = 1` is `round`'s shift. -/
-theorem shift_eq (rm : RoundingMode) (neg : Bool) (c : Nat) (s : Int) :
+private theorem shift_eq (rm : RoundingMode) (neg : Bool) (c : Nat) (s : Int) :
     roundDiv rm neg (scale c 1 s).1 (scale c 1 s).2 = shrInt rm neg c (-s) := by
   rw [scale_eq]; unfold shrInt
   split
