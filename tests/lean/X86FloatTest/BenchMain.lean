@@ -586,8 +586,9 @@ def benchValueNs (n : Nat) : IO Unit := do
     row "value f32 isNaN" v32 fun a => ob a.isNaN
     row "value f32 neg" v32 fun a => a.neg.bits.toUInt64
 
-/-- The x86 binary16 and bfloat16 API (`X86Float.F16`/`BF16`), which runs the
-specification at the 16-bit formats: random operands of each format. -/
+/-- The x86 binary16 and bfloat16 API (`X86Float.F16`/`BF16`), compiled
+through its `@[csimp]` hooks to the fast implementation: random operands
+of each format. -/
 def benchHalf (n : Nat) (normalOnly : Bool) : IO Unit := do
   -- with `normal`, only triples of normal operands of the row's source format
   let fin (e fb : Nat) (x : UInt64) : Bool :=
@@ -636,6 +637,8 @@ def benchHalf (n : Nat) (normalOnly : Bool) : IO Unit := do
   benchR "x86 f64->f16" n i64 fun a _ _ => o16 (·.bits) (X86Float.F16.ofF64With rm (fv64 a))
   benchR "x86 bf16 add" n hb16 fun a b _ => o16 (·.bits) (X86Float.BF16.addWith rm (hb a) (hb b))
   benchR "x86 bf16 mul" n hb16 fun a b _ => o16 (·.bits) (X86Float.BF16.mulWith rm (hb a) (hb b))
+  benchR "x86 bf16 div" n hb16 fun a b _ => o16 (·.bits) (X86Float.BF16.divWith rm (hb a) (hb b))
+  benchR "x86 bf16 sqrt" n hb16 fun a _ _ => o16 (·.bits) (X86Float.BF16.sqrtWith rm (hb a))
   benchR "x86 bf16 fma" n hb16 fun a b c => o16 (·.bits) (X86Float.BF16.fmaWith rm (hb a) (hb b) (hb c))
   benchR "x86 bf16->f32" n hb16 fun a _ _ => o (X86Float.BF16.toF32With (hb a))
   benchR "x86 f32->bf16" n i32 fun a _ _ => o16 (·.bits) (X86Float.BF16.ofF32With rm (fv32 a))
@@ -870,8 +873,7 @@ def main (args0 : List String) : IO UInt32 := do
   if only.isEmpty || only.contains "valuens" then
     benchValueNs n
   if only.isEmpty || only.contains "half" then
-    -- the specification is slow: a tenth of the count, at least one call
-    benchHalf (max 1 (n / 10)) normalOnly
+    benchHalf n normalOnly
   if only.isEmpty || only.contains "direct" then
     benchR "direct U f64 add" n i64 fun a b _ => (Fast.addS B64 Fast.C64 rm a b).1
     benchR "direct F64 f64 add" n i64 fun a b _ => (Fast.F64.addWith rm (fv64 a) (fv64 b)).1.bits

@@ -1,0 +1,28 @@
+# x86 binary16/bfloat16 performance targets (PLAN.md, Implementation) and the recorded baseline.
+# <bench name>|<target ops/s: below fails CI>|<recorded ops/s: below half warns>
+# The compiled public API (`X86Float.F16`/`BF16`, the fast implementation), random
+# operands of each format.  Recorded on AMD EPYC 9R14, one core, `bench 1000000 half`, 2026-12-18.
+x86 f16 add|1000000|9285004
+x86 f16 mul|1000000|8528784
+x86 f16 div|1000000|6829262
+x86 f16 sqrt|1000000|8016667
+x86 f16 fma|1000000|7294618
+x86 f16 add (proj)|1000000|10923515
+x86 f16 min|1000000|19471512
+x86 f16 cmpRflags|1000000|42633502
+x86 f16 lt|1000000|46299951
+x86 f16 isNaN|1000000|63159005
+x86 f16 neg|1000000|64660911
+x86 f16 ofInt32|1000000|14113735
+x86 f16 toInt32?|1000000|16512857
+x86 f16->f32|1000000|9541266
+x86 f16->f64|1000000|9592031
+x86 f32->f16|1000000|8334200
+x86 f64->f16|1000000|8333866
+x86 bf16 add|1000000|8983499
+x86 bf16 mul|1000000|8412996
+x86 bf16 div|1000000|5893495
+x86 bf16 sqrt|1000000|7119694
+x86 bf16 fma|1000000|7020329
+x86 bf16->f32|1000000|10778286
+x86 f32->bf16|1000000|8632748

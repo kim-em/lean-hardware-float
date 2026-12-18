@@ -555,7 +555,11 @@ conversions. `lake test` calls the compiled API from a
 downstream `module` and measures it against the reference implementation.
 On an AMD EPYC 9R14, the integer code for x86 {name X86Float.F64.add}`F64.add` runs at about 2.5
 million calls per second. That is about 20 times the integer reference, which is itself proved
-equal to the specification. The AArch64 API compiles to its own fast
+equal to the specification. The x86 binary16 and bfloat16 API runs the same
+integer code at those formats. On the EPYC, {name X86Float.F16.add}`F16.add`
+went from about $`0.26 \cdot 10^{6}` to $`10.9 \cdot 10^{6}` calls per second, and
+{name X86Float.BF16.addWith}`BF16.addWith` from about $`0.12 \cdot 10^{6}` to
+$`9.1 \cdot 10^{6}`. The AArch64 API compiles to its own fast
 implementation. On a Graviton4, its integer code for {name AArch64Float.F64.add}`F64.add` runs at
 about $`9.8 \cdot 10^{6}` calls per second and
 {name AArch64Float.F32.add}`F32.add` at about $`9.6 \cdot 10^{6}`. Add, mul,

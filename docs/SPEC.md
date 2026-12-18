@@ -937,7 +937,7 @@ rounding-control settings. It checks:
 `scripts/hw-tests.sh` runs it (5,000 random inputs per sequence in `ci`,
 140,000 in `nightly`).
 
-## 14. Secondary formats: binary16 and bfloat16 — `X86Float/APIHalf.lean`
+## 14. Secondary formats: binary16 and bfloat16 — `X86Float/APIHalf.lean` (`APIHalf/Basic.lean`, the hooks in `Fast/CsimpHalf.lean`)
 
 The specification is generic in the format, so binary16 and bfloat16 need
 no rules of their own: §1–§5 apply at `Format.binary16 = ⟨5, 11⟩` and
@@ -945,8 +945,14 @@ no rules of their own: §1–§5 apply at `Format.binary16 = ⟨5, 11⟩` and
 expose them on the value types `IEEEFloat.F16` and `IEEEFloat.BF16`, with the
 names of `F32`/`F64`: `addWith rm a b : F16 × Flags` returns the result and
 the flags, and `add a b : F16` is the nearest-even result. Every function is
-definitionally the `Spec` operation at that format on `toBits`, and compiled
-code runs the specification. The conversions with binary32 and binary64
+definitionally the `Spec` operation at that format on `toBits`. Compiled
+code runs the fast implementation `X86Float.Fast.F16`/`BF16`
+(`X86Float/Fast/Half.lean`) through proved `@[csimp]` hooks: the
+format-generic `UInt64` operations that binary32 and binary64 run (`addS`,
+`sqrtSN`, `fmaU`, `convertU`, `cmpU`, …), at these formats, with every
+operand handled in integer code. `scripts/audit.sh` checks that a caller
+under `import X86Float.APIHalf` reaches each function's hook target and no
+rational code (`X86FloatTest/HalfCsimpCheck.lean`). The conversions with binary32 and binary64
 (`toF32With`, `ofF64With`, …) take and return `IEEEFloat.F32`/`F64`, and the
 integer conversions `Int32`, `Int64`, `UInt32` and `UInt64`.
 
@@ -2308,6 +2314,11 @@ before. The native modules import them, so their own hooks for the same
 functions come later in every import order and replace them in the active
 `@[csimp]` map.
 
+The binary16 and bfloat16 hooks are separate. `X86Float.APIHalf` supplies
+them (`X86Float/Fast/CsimpHalf.lean`, §14). `X86Float.Native` does not
+import that module and replaces none of them, so the binary16 and bfloat16
+API always runs the integer implementation.
+
 These stay on the integer path: the flag-returning `…With` and `…Env`
 operations, every other rounding mode, binary16 and bfloat16, the A64 FZ,
 FZ16, DN and AHP settings, and the remaining operations: comparisons,
@@ -2402,9 +2413,11 @@ body of each entry point with a floating-point operand must branch on its
 integer NaN test before its first host float value, so a NaN operand cannot
 reach the host. A negative fixture (`X86FloatTest/NativeBoundaryFixture.lean`)
 has a probe for each of these rules, and each must be caught. Calls in
-a `module` that imports only `X86Float.Fast.C` or `AArch64Float.Csimp`
-(`X86FloatTest/NativeNarrowX86.lean`, `NativeNarrowA64.lean`) must call the
-fast implementation directly. A `scoped` or `local` `@[csimp]` stays
+a `module` that imports only `X86Float.Fast.C`, `AArch64Float.Csimp`, the
+API façades `X86Float.API` with `X86Float.APIEnv`, `X86Float.APIHalf`, or
+`AArch64Float.API` (`X86FloatTest/NativeNarrowX86.lean`,
+`NativeNarrowA64.lean`, `NativeNarrowX86API.lean`, `NativeNarrowX86Half.lean`,
+`NativeNarrowA64API.lean`) must call the fast implementation directly. A `scoped` or `local` `@[csimp]` stays
 forbidden.
 
 ## 23. x87 extended: encodings and conversions — `IEEEFloat/Explicit.lean`, `X86Float/X87/`

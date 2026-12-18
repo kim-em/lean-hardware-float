@@ -125,7 +125,7 @@ Scalar SSE/SSE2 and FMA3 floating point under the MXCSR, and the x87
 * `IEEEFloat.Ref.*` at `x86Policy`: the reference implementation in integer
   arithmetic, proved equal to the specification; `X86Float.Fast`: the fixed-width
   implementation that compiled code runs, through `@[csimp]` hooks
-  (`X86Float/Fast/Csimp.lean`); `X86Float.Native`: the default-environment
+  (`X86Float/Fast/Csimp.lean`, `X86Float/Fast/CsimpHalf.lean`); `X86Float.Native`: the default-environment
   arithmetic and integer conversions on Lean core's `Float`/`Float32`;
 * `X86Float.ofCLiteral`, `F64.ofCLiteral?`, `F32.ofCLiteral?`: C floating
   constants (`X86Float/Literal/API.lean`), and the printers through them
