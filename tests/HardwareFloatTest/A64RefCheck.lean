@@ -3,6 +3,7 @@ Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
 import HardwareFloatTest.A64HwDiff
+import HardwareFloatTest.A64EnvCheck
 
 open IEEEFloat
 
@@ -25,8 +26,9 @@ included, so trap outcomes are compared too) with random starting FPSR.
 Trap outcomes are compared in full: the exceptions reported and the FPSR
 (of the default `TrapImpl`).  The same block checks the operand-swapped
 known answers of the hardware `kat` model (`twins`) against the
-specification, and the hardware trap comparator (`agrees` with
-`trapPermit`, `Outcome.Permitted`) on synthetic trap replies.  A fault
+specification, the hardware trap comparator (`agrees` with
+`trapPermit`, `Outcome.Permitted`) on synthetic trap replies, and the
+environment, outcome and API checks of `HardwareFloatTest.A64EnvCheck`.  A fault
 variant (`--fault`) is applied to the `ref` and `api` sides only, and
 counts as detected only if both comparisons detect it.
 -/
@@ -203,6 +205,9 @@ def checkRef (fault : FaultKind := .none) (quiet : Bool := false) (maxReport : N
   -- the comparator on trap replies generated from the specification
   -- (never faulted: it checks the harness, not the implementation)
   let (c2, b2) ← checkTrapReplies 3000 quiet
-  return (checked + c2, bad + b2)
+  -- the environment, outcomes and the API outside the op table
+  -- (`HardwareFloatTest.A64.EnvCheck`, never faulted)
+  let (c3, b3) ← EnvCheck.check quiet
+  return (checked + c2 + c3, bad + b2 + b3)
 
 end HardwareFloatTest.A64

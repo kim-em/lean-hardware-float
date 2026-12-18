@@ -44,11 +44,11 @@ theorem sqrt_div_mul_self (n J : Nat) (hJ : 0 < J) : Nat.sqrt (n / (J * J)) = Na
     lia
 
 /-- Core's three-way description of `√N` against `root + 1/2`, as a numerator over `4`. -/
-def sqrtDelta (N : Nat) : Nat :=
+private def sqrtDelta (N : Nat) : Nat :=
   if N - Nat.sqrt N * Nat.sqrt N = 0 then 0
   else if N - Nat.sqrt N * Nat.sqrt N ≤ Nat.sqrt N then 1 else 3
 
-theorem sqrt_pick (N J : Nat) (hJ : 0 < J) (hJ2 : J = 1 ∨ J % 2 = 0)
+private theorem sqrt_pick (N J : Nat) (hJ : 0 < J) (hJ2 : J = 1 ∨ J % 2 = 0)
     (hnt : 4 * N ≠ (2 * (Nat.sqrt N / J) + 1) * (2 * (Nat.sqrt N / J) + 1) * (J * J)) :
     (Ref.roundDiv .nearestEven false (4 * Nat.sqrt N + sqrtDelta N) (4 * J)).1 =
       if Nat.sqrt N / J * (Nat.sqrt N / J) * (J * J) = N then Nat.sqrt N / J
@@ -183,10 +183,10 @@ theorem sqrtChoose_rescale (M : Nat) (e Q T : Int) (hT2 : 2 * T ≤ e) (hTQ : T 
 
 open Float.Model UnpackedFloat RatPow
 
-theorem sqrtDelta_div (N : Nat) : (4 * Nat.sqrt N + sqrtDelta N) / 4 = Nat.sqrt N := by
+private theorem sqrtDelta_div (N : Nat) : (4 * Nat.sqrt N + sqrtDelta N) / 4 = Nat.sqrt N := by
   unfold sqrtDelta; split <;> (try split) <;> lia
 
-theorem sqrtDelta_acc (N : Nat) :
+private theorem sqrtDelta_acc (N : Nat) :
     accuracyOfFraction ((4 * Nat.sqrt N + sqrtDelta N) % 4) 4 =
       (if N - Nat.sqrt N * Nat.sqrt N = 0 then .exact
        else .inexact (if N - Nat.sqrt N * Nat.sqrt N ≤ Nat.sqrt N then .lt else .gt)) := by

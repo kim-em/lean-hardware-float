@@ -567,7 +567,7 @@ returns their attributes.
 | decimal, with a fraction | `digits? . digits` or `digits .`, then optionally `e`/`E`, optional `+`/`-`, decimal digits |
 | decimal, without a fraction | `digits`, then a **required** exponent `e`/`E` `[+-]` digits (`1e5` is valid, `1` is not) |
 | hexadecimal | `0x`/`0X`, then hex digits with an optional `.` fraction (at least one digit), then a **required** binary exponent `p`/`P` `[+-]` *decimal* digits |
-| suffix | none (`CType.double`), `f`/`F` (`CType.float`) or `l`/`L` (`CType.longDouble`). The typed entry points (`F64.ofCLiteral?`, `X87.ofCLiteral?`, `F128.ofCLiteral?` and their siblings) check the type and report any other with `ParseError.wrongType expected got`; `X86Float.ofCLiteral`, whose result is a `double` or a `float`, reports an `l`/`L` constant with `ParseError.longDouble` |
+| suffix | none (`CType.double`), `f`/`F` (`CType.float`) or `l`/`L` (`CType.longDouble`). The typed entry points (`F64.ofCLiteral?`, `X87.Ext.ofCLiteral?`, `F128.ofCLiteral?` and their siblings) check the type and report any other with `ParseError.wrongType expected got`; `X86Float.ofCLiteral`, whose result is a `double` or a `float`, reports an `l`/`L` constant with `ParseError.longDouble` |
 
 Other rules:
 - There is no leading sign: C applies unary minus separately.
@@ -607,8 +607,11 @@ equal to the specification for every format, mode, significand and
 exponent; no step uses host floating point.
 
 **Bounded scan** (`IEEEFloat/Literal/Bounded.lean`). The core string-to-bits entry `IEEEFloat.Literal.parseToBits f
-rm s` (the exact `parseCFloat` then `CLiteral.toBits`) runs this path
-(`parseToBits_eq_impl`) in code compiled before `IEEEFloat/Literal/Clinger.lean`. The
+rm s` (the exact `parseCFloat` then `CLiteral.toBits`) compiles to this path:
+`parseToBitsImpl` (`parseToBits_eq_impl`) under an import of
+`IEEEFloat/Literal/Bounded.lean` without `IEEEFloat/Literal/Clinger.lean`,
+and with it the same scan with the Clinger multiplication or division
+(`LitConv.parseToBitsFast`, `parseToBits_eq_fast`). The
 decimal conversion is `LitConv.decDigitsWith conv` with the final rounding
 `conv` a parameter (`decDigits` is it at `ofDecimal`, `decDigitsWith_eq`);
 `IEEEFloat/Literal/Clinger.lean` instantiates it with the Clinger
@@ -2689,7 +2692,7 @@ reject them with `ParseError.wrongType`, and `ofCLiteral` with
 | Lean | Rule |
 |---|---|
 | `X87.ofCLiteralWith? rm s` | `parseCFloat`, then, for an `l`/`L` constant, `CLiteral.toBits Format.x87 rm`: one correct rounding of the exact value to the x87 format, never through binary64, with the five IEEE flags of §2–3 (tininess after rounding). The result is the canonical 80-bit encoding (`ofCanon`), which sets `J` whenever the biased exponent is nonzero: for a normal result and also for infinity on overflow (`0x1p16384L` gives `7FFF 8000000000000000`). `J` is 0 for zeros and subnormals. A constant with another suffix gives `ParseError.wrongType .longDouble ty`. |
-| `X87.ofCLiteral? s` | `ofCLiteralWith? .nearestEven s`. |
+| `X87.Ext.ofCLiteral? s` | `X87.Ext.ofCLiteralWith? .nearestEven s`, on the value type `Ext`. |
 | `X87.ofSignedLiteral? s` | `parseSigned`, then nearest-even rounding of the magnitude, then a leading `-` flips the sign bit (C's unary minus). |
 
 This is `strtold`'s rounding of the constant without its suffix, in every

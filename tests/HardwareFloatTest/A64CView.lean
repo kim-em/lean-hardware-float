@@ -29,6 +29,13 @@ conversions to integers (`ToIntPermitted`).  Under a fault variant
 (`swap`, `ulp`, `flag`, `zerosign`) the results are broken before the
 check, which must then fail.  The `nan` variant does not apply: the
 contract permits any quiet NaN where a NaN is expected.
+
+Unfaulted, the block also checks the A64 evaluation of the C operations
+(`C.binEval`, `unEval`, `fmaEval`, `convertEval`) against the C view at
+FPCR = 0 and against the compiled `…Env` API under other FPCR settings,
+`C.arithPolicy` against `aarch64Policy` where `C.NoFlush` holds, and the
+`double`/`float` contract deciders (`C.Double.BinPermitted` and the rest) on
+the C view's results and on wrong results.
 -/
 
 namespace HardwareFloatTest.A64C
@@ -364,10 +371,50 @@ def randoms (w n : Nat) (seed : UInt64) : List (BitVec w) := Id.run do
     out := BitVec.ofNat w (if w ≥ 64 then s.toNat else (s >>> 16).toNat) :: out
   return out
 
+/-- Named encodings of one format for targeted cases. -/
+structure Probes (f : Format) where
+  zero : Bits f
+  one : Bits f
+  two : Bits f
+  negOne : Bits f
+  inf : Bits f
+  negInf : Bits f
+  qnan : Bits f
+  /-- A quiet NaN with another payload. -/
+  qnan2 : Bits f
+  snan : Bits f
+
+def probes64 : Probes Format.binary64 :=
+  ⟨0, 0x3FF0000000000000, 0x4000000000000000, 0xBFF0000000000000, 0x7FF0000000000000,
+   0xFFF0000000000000, 0x7FF8000000000000, 0x7FF8000000000123, 0x7FF0000000000001⟩
+
+def probes32 : Probes Format.binary32 :=
+  ⟨0, 0x3F800000, 0x40000000, 0xBF800000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00123,
+   0x7F800001⟩
+
+def probes128 : Probes Format.binary128 :=
+  ⟨0, 0x3FFF0000000000000000000000000000, 0x40000000000000000000000000000000,
+   0xBFFF0000000000000000000000000000, 0x7FFF0000000000000000000000000000,
+   0xFFFF0000000000000000000000000000, 0x7FFF8000000000000000000000000000,
+   0x7FFF8000000000000000000000000123, 0x7FFF0000000000000000000000000001⟩
+
+/-- `fma` triples the finite corpus prefixes miss: a quiet and a signalling
+NaN in each argument position, and the invalid `0 × ∞` in both orders with a
+finite, an infinite and a NaN addend. -/
+def fmaTargets {f : Format} (p : Probes f) : List (Bits f × Bits f × Bits f) :=
+  ([p.qnan, p.snan].flatMap fun n =>
+    [(n, p.one, p.one), (p.one, n, p.one), (p.one, p.one, n), (n, p.zero, p.inf), (p.zero, p.inf, n)]) ++
+  [(p.zero, p.inf, p.one), (p.inf, p.zero, p.one), (p.zero, p.negInf, p.two), (p.negInf, p.zero, p.inf),
+   (p.zero, p.inf, p.qnan), (p.inf, p.zero, p.snan)]
+
+/-- The triples of `ys` and the targeted ones. -/
+def fmaTriples {f : Format} (ys : List (Bits f)) (p : Probes f) : List (Bits f × Bits f × Bits f) :=
+  (ys.flatMap fun x => ys.flatMap fun y => ys.map fun z => (x, y, z)) ++ fmaTargets p
+
 /-- Check every operation of `o` on `xs` (pairs and some triples), under
 fault `k`.  Returns (checked, failures). -/
 def checkFormat {f : Format} [f.IsWF] (name : String) (o : Ops f) (xs : List (Bits f))
-    (cvt : Bits f → String × Bool) (k : FaultKind) (quiet : Bool) (maxReport : Nat) :
+    (cvt : Bits f → String × Bool) (p : Probes f) (k : FaultKind) (quiet : Bool) (maxReport : Nat) :
     IO (Nat × Nat) := do
   let mut checked := 0
   let mut bad := 0
@@ -404,15 +451,12 @@ def checkFormat {f : Format} [f.IsWF] (name : String) (o : Ops f) (xs : List (Bi
         if !C.MinMaxFlagsOK a b fl then
           report s!"flags of {if max then "fmax" else "fmin"} {a.toHex} {b.toHex}: {repr fl}" bad
           bad := bad + 1
-  -- `fma` on triples of the first operands
-  let ys := xs.take 12
-  for x in ys do
-    for y in ys do
-      for z in ys do
-        checked := checked + 1
-        let r := faultFloat k (if k == .swap then o.fma y z x else o.fma x y z)
-        if !decide (IEEEFloat.C.FmaPermitted x y z r) then
-          report s!"fma {x.toHex} {y.toHex} {z.toHex} -> {r.toHex}" bad; bad := bad + 1
+  -- `fma` on triples of the first operands and the targeted NaN and `0 × ∞` triples
+  for (x, y, z) in fmaTriples (xs.take 12) p do
+    checked := checked + 1
+    let r := faultFloat k (if k == .swap then o.fma y z x else o.fma x y z)
+    if !decide (IEEEFloat.C.FmaPermitted x y z r) then
+      report s!"fma {x.toHex} {y.toHex} {z.toHex} -> {r.toHex}" bad; bad := bad + 1
   -- integer to floating
   let (ci, bi) ← checkOfInt name o (intSpecials ++ randoms 64 40 3 ++
     (randoms 64 20 4).map (fun x : BitVec 64 => x >>> 20)) k maxReport
@@ -422,6 +466,258 @@ def checkFormat {f : Format} [f.IsWF] (name : String) (o : Ops f) (xs : List (Bi
     IO.println s!"  a64-c {name}: {checked} checked, {bad} failures"
   return (checked, bad)
 
+
+/-! ## The A64 evaluation of the C operations, and the deciders -/
+
+/-- The A64 API of one format in an environment, on bit patterns: the
+instructions `binEval`, `unEval`, `fmaEval` name. -/
+structure EnvApi (f : Format) where
+  bin : Env → BinOp → Bits f → Bits f → Outcome (Bits f)
+  un : Env → UnOp → Bits f → Outcome (Bits f)
+  fma : Env → Bits f → Bits f → Bits f → Outcome (Bits f)
+
+def envApi64 : EnvApi Format.binary64 where
+  bin env op a b :=
+    let (x, y) : F64 × F64 := (.ofBits a, .ofBits b)
+    (match op with
+      | .add => F64.addEnv env x y | .sub => F64.subEnv env x y | .mul => F64.mulEnv env x y
+      | .div => F64.divEnv env x y | .fmin => F64.minnmEnv env x y
+      | .fmax => F64.maxnmEnv env x y).map F64.toBits
+  un env op a :=
+    let x : F64 := .ofBits a
+    match op with
+    | .sqrt => (F64.sqrtEnv env x).map F64.toBits
+    | .neg => .ok x.neg.toBits {} | .fabs => .ok x.abs.toBits {}
+  fma env a b c := (F64.maddEnv env (.ofBits a) (.ofBits b) (.ofBits c)).map F64.toBits
+
+def envApi32 : EnvApi Format.binary32 where
+  bin env op a b :=
+    let (x, y) : F32 × F32 := (.ofBits a, .ofBits b)
+    (match op with
+      | .add => F32.addEnv env x y | .sub => F32.subEnv env x y | .mul => F32.mulEnv env x y
+      | .div => F32.divEnv env x y | .fmin => F32.minnmEnv env x y
+      | .fmax => F32.maxnmEnv env x y).map F32.toBits
+  un env op a :=
+    let x : F32 := .ofBits a
+    match op with
+    | .sqrt => (F32.sqrtEnv env x).map F32.toBits
+    | .neg => .ok x.neg.toBits {} | .fabs => .ok x.abs.toBits {}
+  fma env a b c := (F32.maddEnv env (.ofBits a) (.ofBits b) (.ofBits c)).map F32.toBits
+
+/-- Environments without trap enables: FPCR = 0, `FZ`, round toward zero,
+`DN` with round toward plus infinity, `FZ16` with `AHP`, and all of `FZ`,
+`FZ16`, `DN` with round toward minus infinity. -/
+def evalEnvs : List Env :=
+  [.default, { fz := true }, { rmode := .rz }, { dn := true, rmode := .rp }, { fz16 := true, ahp := true },
+   { fz := true, fz16 := true, dn := true, rmode := .rm }]
+
+/-- The result of an outcome, or the all-ones pattern for a trap (none is
+expected: `evalEnvs` enable no trap). -/
+def okResult {w : Nat} : Outcome (BitVec w) → BitVec w
+  | .ok r _ => r
+  | .trap _ _ => BitVec.allOnes w
+
+/-- `binEval`, `unEval`, `fmaEval` against the C view `o` at FPCR = 0 and
+against the compiled API `e` in each of `evalEnvs`; `arithPolicy` against
+`aarch64Policy` where the environment does not flush the format
+(`NoFlush`, decided compiled).  Returns (checked, failures). -/
+def checkEvals {f : Format} (name : String) (o : Ops f) (e : EnvApi f) (xs : List (Bits f))
+    (p : Probes f) (maxReport : Nat) : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut bad := 0
+  let report (msg : String) (bad : Nat) : IO Unit :=
+    if bad < maxReport then IO.println s!"FAIL a64-c {name} {msg}" else pure ()
+  let ys := xs.take 8
+  for env in evalEnvs do
+    let noFlush := decide (C.NoFlush env f)
+    for a in xs do
+      for op in [UnOp.sqrt, .neg, .fabs] do
+        checked := checked + 1
+        let r := C.unEval env f op a
+        if r != okResult (e.un env op a) || (env == .default && r != o.un op a) then
+          report s!"unEval {repr env} {repr op} {a.toHex} -> {r.toHex}" bad; bad := bad + 1
+      for b in xs do
+        for op in [BinOp.add, .sub, .mul, .div, .fmin, .fmax] do
+          checked := checked + 1
+          let r := C.binEval env f op a b
+          if r != okResult (e.bin env op a b) || (env == .default && r != o.bin op a b) then
+            report s!"binEval {repr env} {repr op} {a.toHex} {b.toHex} -> {r.toHex}" bad; bad := bad + 1
+        if noFlush then
+          let P := aarch64Policy env
+          let Q := C.arithPolicy env
+          for rm in [env.mode, .nearestEven] do
+            checked := checked + 4
+            if IEEEFloat.Spec.add P f rm a b != IEEEFloat.Spec.add Q f rm a b ||
+                IEEEFloat.Spec.sub P f rm a b != IEEEFloat.Spec.sub Q f rm a b ||
+                IEEEFloat.Spec.mul P f rm a b != IEEEFloat.Spec.mul Q f rm a b ||
+                IEEEFloat.Spec.div P f rm a b != IEEEFloat.Spec.div Q f rm a b then
+              report s!"arithPolicy {repr env} {a.toHex} {b.toHex}" bad; bad := bad + 1
+      if noFlush then
+        checked := checked + 1
+        let P := aarch64Policy env
+        if IEEEFloat.Spec.sqrt P f env.mode a != IEEEFloat.Spec.sqrt (C.arithPolicy env) f env.mode a then
+          report s!"arithPolicy sqrt {repr env} {a.toHex}" bad; bad := bad + 1
+    for (x, y, z) in fmaTriples ys p do
+      checked := checked + 1
+      let r := C.fmaEval env f x y z
+      if r != okResult (e.fma env x y z) || (env == .default && r != o.fma x y z) ||
+          (noFlush && IEEEFloat.Spec.fma (aarch64Policy env) f env.mode x y z !=
+            IEEEFloat.Spec.fma (C.arithPolicy env) f env.mode x y z) then
+        report s!"fmaEval {repr env} {x.toHex} {y.toHex} {z.toHex} -> {r.toHex}" bad; bad := bad + 1
+  return (checked, bad)
+
+/-- `convertEval` between binary64, binary32 and binary16 against the C
+view (FPCR = 0) and the compiled `…Env` conversions, in each of
+`evalEnvs`.  Returns (checked, failures). -/
+def checkConvertEval (maxReport : Nat) : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut bad := 0
+  for env in evalEnvs do
+    for a in specials64 ++ randoms 64 20 5 do
+      checked := checked + 2
+      let r32 := C.convertEval env Format.binary64 Format.binary32 a
+      let r16 := C.convertEval env Format.binary64 Format.binary16 a
+      if r32 != okResult ((F64.toF32Env env (.ofBits a)).map F32.toBits) ||
+          (env == .default && r32 != (C.Double.toFloat (.ofBits a)).toBits) ||
+          r16 != okResult ((F64.toF16Env env (.ofBits a)).map F16.toBits) then
+        if bad < maxReport then IO.println s!"FAIL a64-c convertEval {repr env} double {a.toHex}"
+        bad := bad + 1
+    for a in specials32 ++ randoms 32 20 6 do
+      checked := checked + 2
+      let r64 := C.convertEval env Format.binary32 Format.binary64 a
+      let r16 := C.convertEval env Format.binary32 Format.binary16 a
+      if r64 != okResult ((F32.toF64Env env (.ofBits a)).map F64.toBits) ||
+          (env == .default && r64 != (C.Single.toDouble (.ofBits a)).toBits) ||
+          r16 != okResult ((F32.toF16Env env (.ofBits a)).map F16.toBits) then
+        if bad < maxReport then IO.println s!"FAIL a64-c convertEval {repr env} float {a.toHex}"
+        bad := bad + 1
+  -- `NoFlush`: `FZ16` for half precision, `FZ` for every other format
+  for fz in [false, true] do
+    for fz16 in [false, true] do
+      let env : Env := { fz, fz16 }
+      for f in [Format.binary16, Format.binary32, Format.binary64, Format.binary128] do
+        checked := checked + 1
+        if decide (C.NoFlush env f) != (if f == Format.binary16 then !fz16 else !fz) then
+          IO.println s!"FAIL a64-c NoFlush fz={fz} fz16={fz16} {repr f}"; bad := bad + 1
+  return (checked, bad)
+
+/-- The deciders of a C type's contract (the `double`/`float` instances of
+`AArch64Float.C`), on bit patterns. -/
+structure Deciders (f g : Format) where
+  bin : BinOp → Bits f → Bits f → Bits f → Bool
+  un : UnOp → Bits f → Bits f → Bool
+  fma : Bits f → Bits f → Bits f → Bits f → Bool
+  /-- To the other C type of the pair (`(float)` of a `double`, `(double)` of a `float`). -/
+  cvt : Bits f → Bits g → Bool
+
+def deciders64 : Deciders Format.binary64 Format.binary32 where
+  bin op a b r := @decide _ (C.Double.instDecidableBinPermitted op (.ofBits a) (.ofBits b) (.ofBits r))
+  un op a r := @decide _ (C.Double.instDecidableUnPermitted op (.ofBits a) (.ofBits r))
+  fma x y z r := @decide _ (C.Double.instDecidableFmaPermitted (.ofBits x) (.ofBits y) (.ofBits z) (.ofBits r))
+  cvt a r := @decide _ (C.Double.instDecidableToFloatPermitted (.ofBits a) (.ofBits r))
+
+def deciders32 : Deciders Format.binary32 Format.binary64 where
+  bin op a b r := @decide _ (C.Single.instDecidableBinPermitted op (.ofBits a) (.ofBits b) (.ofBits r))
+  un op a r := @decide _ (C.Single.instDecidableUnPermitted op (.ofBits a) (.ofBits r))
+  fma x y z r := @decide _ (C.Single.instDecidableFmaPermitted (.ofBits x) (.ofBits y) (.ofBits z) (.ofBits r))
+  cvt a r := @decide _ (C.Single.instDecidableToDoublePermitted (.ofBits a) (.ofBits r))
+
+/-- Targeted decider cases with verdicts worked out from the C contract
+(C11 F.2.1, the quiet-NaN rule of `QuietRel`), not from a decider:
+`(case, decider's verdict, expected verdict)`. -/
+def deciderCases {f g : Format} (d : Deciders f g) (p : Probes f) (pg : Probes g) :
+    List (String × Bool × Bool) :=
+  let negQ : Bits f := p.qnan ||| p.negInf
+  [("sqrt qNaN -> other qNaN", d.un .sqrt p.qnan p.qnan2, true),
+   ("sqrt qNaN -> 1", d.un .sqrt p.qnan p.one, false),
+   ("sqrt qNaN -> sNaN", d.un .sqrt p.qnan p.snan, false),
+   ("sqrt -1 -> qNaN", d.un .sqrt p.negOne p.qnan2, true),
+   ("sqrt -1 -> 0", d.un .sqrt p.negOne p.zero, false),
+   ("sqrt sNaN -> 1", d.un .sqrt p.snan p.one, true),
+   ("-1 -> -1", d.un .neg p.one p.negOne, true),
+   ("-1 -> 1", d.un .neg p.one p.one, false),
+   ("-qNaN -> sign flipped", d.un .neg p.qnan negQ, true),
+   ("-qNaN -> other payload", d.un .neg p.qnan p.qnan2, false),
+   ("fabs -1 -> 1", d.un .fabs p.negOne p.one, true),
+   ("fabs -1 -> -1", d.un .fabs p.negOne p.negOne, false),
+   ("1 + 1 -> 2", d.bin .add p.one p.one p.two, true),
+   ("1 + 1 -> 1", d.bin .add p.one p.one p.one, false),
+   ("1 / 0 -> inf", d.bin .div p.one p.zero p.inf, true),
+   ("1 / 0 -> -inf", d.bin .div p.one p.zero p.negInf, false),
+   ("0 / 0 -> qNaN", d.bin .div p.zero p.zero p.qnan2, true),
+   ("0 / 0 -> 0", d.bin .div p.zero p.zero p.zero, false),
+   ("0 / 0 -> sNaN", d.bin .div p.zero p.zero p.snan, false),
+   ("sNaN + 1 -> 1", d.bin .add p.snan p.one p.one, true),
+   ("1 / sNaN -> 2", d.bin .div p.one p.snan p.two, true),
+   ("fmin 1 2 -> 1", d.bin .fmin p.one p.two p.one, true),
+   ("fmin 1 2 -> 2", d.bin .fmin p.one p.two p.two, false),
+   ("fmin qNaN 1 -> 1", d.bin .fmin p.qnan p.one p.one, true),
+   ("fmin qNaN 1 -> qNaN", d.bin .fmin p.qnan p.one p.qnan, false),
+   ("fmax 1 2 -> 2", d.bin .fmax p.one p.two p.two, true),
+   ("fmax 1 2 -> 1", d.bin .fmax p.one p.two p.one, false),
+   ("fma 0 inf 1 -> qNaN", d.fma p.zero p.inf p.one p.qnan2, true),
+   ("fma 0 inf 1 -> 1", d.fma p.zero p.inf p.one p.one, false),
+   ("fma 1 1 1 -> 2", d.fma p.one p.one p.one p.two, true),
+   ("fma 1 1 1 -> 1", d.fma p.one p.one p.one p.one, false),
+   ("fma sNaN 1 1 -> 1", d.fma p.snan p.one p.one p.one, true),
+   ("fma 1 1 qNaN -> other qNaN", d.fma p.one p.one p.qnan p.qnan2, true),
+   ("fma 1 1 qNaN -> sNaN", d.fma p.one p.one p.qnan p.snan, false),
+   ("convert 1 -> 1", d.cvt p.one pg.one, true),
+   ("convert 1 -> 2", d.cvt p.one pg.two, false),
+   ("convert inf -> inf", d.cvt p.inf pg.inf, true),
+   ("convert inf -> -inf", d.cvt p.inf pg.negInf, false),
+   ("convert qNaN -> other qNaN", d.cvt p.qnan pg.qnan2, true),
+   ("convert qNaN -> 1", d.cvt p.qnan pg.one, false),
+   ("convert sNaN -> 1", d.cvt p.snan pg.one, true)]
+
+/-- The deciders `d` on the C view's results (each must hold) and on the
+results with the low bit flipped (each must agree with the core contract's
+decider; some of these must fail), on the targeted `fma` triples, and on
+`deciderCases`.  Returns (checked, failures). -/
+def checkDeciders {f g : Format} [f.IsWF] (name : String) (o : Ops f) (d : Deciders f g)
+    (xs : List (Bits f)) (cvt : Bits f → Bits g) (p : Probes f) (pg : Probes g) (maxReport : Nat) :
+    IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut bad := 0
+  let mut rejected := 0
+  let report (msg : String) (bad : Nat) : IO Unit :=
+    if bad < maxReport then IO.println s!"FAIL a64-c {name} decider {msg}" else pure ()
+  for a in xs do
+    for op in [UnOp.sqrt, .neg, .fabs] do
+      checked := checked + 2
+      let r := o.un op a
+      let r' := r ^^^ 1
+      if !d.un op a r || d.un op a r' != decide ((UnOp.Permitted op) a r') then
+        report s!"{repr op} {a.toHex}" bad; bad := bad + 1
+      if !d.un op a r' then rejected := rejected + 1
+    checked := checked + 2
+    let c := cvt a
+    let c' := c ^^^ 1
+    if !d.cvt a c || d.cvt a c' != decide (ConvertPermitted f g a c') then
+      report s!"convert {a.toHex}" bad; bad := bad + 1
+    if !d.cvt a c' then rejected := rejected + 1
+    for b in xs do
+      for op in [BinOp.add, .sub, .mul, .div, .fmin, .fmax] do
+        checked := checked + 2
+        let r := o.bin op a b
+        let r' := r ^^^ 1
+        if !d.bin op a b r || d.bin op a b r' != decide ((BinOp.Permitted op) a b r') then
+          report s!"{repr op} {a.toHex} {b.toHex}" bad; bad := bad + 1
+        if !d.bin op a b r' then rejected := rejected + 1
+  for (x, y, z) in fmaTriples (xs.take 6) p do
+    checked := checked + 2
+    let r := o.fma x y z
+    let r' := r ^^^ 1
+    if !d.fma x y z r || d.fma x y z r' != decide (IEEEFloat.C.FmaPermitted x y z r') then
+      report s!"fma {x.toHex} {y.toHex} {z.toHex}" bad; bad := bad + 1
+    if !d.fma x y z r' then rejected := rejected + 1
+  for (n, got, want) in deciderCases d p pg do
+    checked := checked + 1
+    if got != want then report s!"{n}: {got}, expected {want}" bad; bad := bad + 1
+  checked := checked + 1
+  if rejected == 0 then IO.println s!"FAIL a64-c {name} deciders reject nothing"; bad := bad + 1
+  return (checked, bad)
+
 /-- Block `a64-c`. -/
 def checkC (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 10) :
     IO (Nat × Nat) := do
@@ -429,10 +725,28 @@ def checkC (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 
   let xs32 : List (Bits Format.binary32) := specials32 ++ randoms 32 40 2
   let (c1, b1) ← checkFormat "double" ops64 xs64
     (fun a => let r := faultFloat (f := Format.binary32) k (C.Double.toFloat (.ofBits a)).toBits
-      (r.toHex, decide (ConvertPermitted Format.binary64 Format.binary32 a r))) k quiet maxReport
+      (r.toHex, decide (ConvertPermitted Format.binary64 Format.binary32 a r))) probes64 k quiet maxReport
   let (c2, b2) ← checkFormat "float" ops32 xs32
     (fun a => let r := faultFloat (f := Format.binary64) k (C.Single.toDouble (.ofBits a)).toBits
-      (r.toHex, decide (ConvertPermitted Format.binary32 Format.binary64 a r))) k quiet maxReport
-  return (c1 + c2, b1 + b2)
+      (r.toHex, decide (ConvertPermitted Format.binary32 Format.binary64 a r))) probes32 k quiet maxReport
+  -- the evaluation of the C operations and the deciders (never faulted)
+  let s64 : List (Bits Format.binary64) := specials64
+  let s32 : List (Bits Format.binary32) := specials32
+  let parts : List (String × IO (Nat × Nat)) :=
+    [("double binEval/unEval/fmaEval/arithPolicy", checkEvals "double" ops64 envApi64 s64 probes64 maxReport),
+     ("float binEval/unEval/fmaEval/arithPolicy", checkEvals "float" ops32 envApi32 s32 probes32 maxReport),
+     ("convertEval, NoFlush", checkConvertEval maxReport),
+     ("double deciders", checkDeciders "double" ops64 deciders64 s64
+        (fun a => (C.Double.toFloat (.ofBits a)).toBits) probes64 probes32 maxReport),
+     ("float deciders", checkDeciders "float" ops32 deciders32 s32
+        (fun a => (C.Single.toDouble (.ofBits a)).toBits) probes32 probes64 maxReport)]
+  let mut checked := c1 + c2
+  let mut bad := b1 + b2
+  for (n, act) in parts do
+    let (c, b) ← act
+    checked := checked + c
+    bad := bad + b
+    if !quiet || b != 0 then IO.println s!"  a64-c {n}: {c} checked, {b} failures"
+  return (checked, bad)
 
 end HardwareFloatTest.A64C

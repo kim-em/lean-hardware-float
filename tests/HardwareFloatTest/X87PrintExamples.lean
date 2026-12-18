@@ -12,7 +12,12 @@ each class (`lake -d tests test` block `x87-print`), with and without the `L`
 suffix, and the read-back through `X87.Ext.parseHexOutput` and
 `X87.Ext.ofSignedLiteral?`.  An unsupported encoding prints in the raw form
 from both printers.  The finite decimal strings were checked against
-glibc by `lake -d tests exe printtest --x87`.  Encodings are written as the 16-bit
+glibc by `lake -d tests exe printtest --x87`.  On the same encodings,
+`X87.Ext.toValueString` and `ToString` give the decimal of a finite value
+and the hex printer's form otherwise, `X87.toDecChars` gives the
+decimal printer's characters, `Repr` prints `X86Float.X87.Ext.ofBits` and
+the 20 hex digits, and `Hashable` is the same on equal encodings and
+different on these.  Encodings are written as the 16-bit
 sign-and-exponent and the 64-bit significand.
 -/
 namespace HardwareFloatTest
@@ -110,6 +115,28 @@ def check (quiet : Bool := false) : IO (Nat × Nat) := do
     else
       fails := fails + 1
       IO.println s!"FAIL x87 print {e.name}: {errs}"
+  -- `toValueString` (and `ToString`): the decimal of a finite value, the hex
+  -- printer's form otherwise; `X87.toDecChars` is the decimal printer's
+  -- characters; `Repr` and `Hashable` on the same encodings
+  for e in examples do
+    let mut errs : List String := []
+    let want := if e.x.toRat?.isSome then e.x.toShortestDecimal else e.x.toHexString
+    if e.x.toValueString != want then errs := errs ++ [s!"toValueString {e.x.toValueString}, want {want}"]
+    if toString e.x != want then errs := errs ++ [s!"toString {toString e.x}"]
+    for sfx in [false, true] do
+      if String.ofList (X87.toDecChars e.x.toBits sfx) != X87.toShortestDecimal e.x.toBits sfx then
+        errs := errs ++ [s!"toDecChars (suffix {sfx})"]
+    let digits := String.ofList (Nat.toDigits 16 e.x.toBits.toNat)
+    let r := s!"X86Float.X87.Ext.ofBits 0x{String.ofList (List.replicate (20 - digits.length) '0')}{digits}#80"
+    if reprStr e.x != r then errs := errs ++ [s!"repr {reprStr e.x}, want {r}"]
+    if hash e.x != hash (Ext.ofBits e.x.toBits) then
+      errs := errs ++ ["hash"]
+    n := n + 1
+    if errs.isEmpty then
+      if !quiet then IO.println s!"ok   x87 print value string and instances {e.name}"
+    else
+      fails := fails + 1
+      IO.println s!"FAIL x87 print value string and instances {e.name}: {errs}"
   return (n, fails)
 
 end X87PrintExamples

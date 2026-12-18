@@ -59,9 +59,6 @@ def ofCLiteralWithImpl? (rm : RoundingMode) (s : String) : Except ParseError (F8
     simp only [IEEEFloat.DLit.toBits_eq]
     rfl
 
-@[inherit_doc ofCLiteralWith?]
-def ofCLiteral? (s : String) : Except ParseError (F80 × Flags) := ofCLiteralWith? .nearestEven s
-
 /-- An optionally signed `long double` constant; a `-` negates the rounded
 result (C's unary minus). -/
 def ofSignedLiteral? (s : String) : Except ParseError (F80 × Flags) := do

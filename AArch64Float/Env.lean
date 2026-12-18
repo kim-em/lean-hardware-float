@@ -160,12 +160,7 @@ def flagsOfFPSR (x : BitVec 64) : Flags :=
   { invalid := x.getLsbD 0, divByZero := x.getLsbD 1, overflow := x.getLsbD 2,
     underflow := x.getLsbD 3, precision := x.getLsbD 4, denormal := x.getLsbD 7 }
 
-/-- `IOC DZC OFC UFC IXC IDC` as FPSR bits. -/
-def IOC : Nat := 0x01
-def DZC : Nat := 0x02
-def OFC : Nat := 0x04
-def UFC : Nat := 0x08
+/-- The FPSR bit of the inexact flag, `IXC`. -/
 def IXC : Nat := 0x10
-def IDC : Nat := 0x80
 
 end AArch64Float

@@ -3,6 +3,7 @@ Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
 import X86Float
+import HardwareFloatTest.X87Fast
 
 /-!
 # The x87 environment, consumer sequences and `long double` C view
@@ -19,7 +20,16 @@ Model-side checks (`lake -d tests test` block `x87-cview`), on `X87.Ext`:
   in every environment (`fistTruncEnv_eq`);
 * the `C.LongDouble` operations give permitted results, evaluated with the
   decidable predicates, on operands that include NaNs, pseudo-denormals and
-  unsupported encodings.
+  unsupported encodings;
+* the other `C.LongDouble` functions on the `x87-fast` inputs (every
+  class of encoding): the operand-value forms (`value?`, `liftUn`,
+  `liftBin` with `BinOp.eval87`, `liftTri`, `fmaOp`, `storeOp`,
+  `toIntAnnexFOp`, `toUIntAnnexFOp`, `fpclassifyOp`) against the
+  specification, the reference or the compiled operation they are proved
+  equal to; the classifiers and comparisons against the operands' values;
+  the conversions from integers and the ordinary-C conversions to integers
+  against exact values; and `OfDoublePermitted` decided on the results of
+  `ofDouble`.
 -/
 namespace HardwareFloatTest
 namespace X87CView
@@ -209,11 +219,117 @@ def spot : List (String × Bool) :=
    ("env default flags kept", ((Ext.cvtt32Env { sw := { flags := { invalid := true } } }
       (x80 0x3FFF 0xC000000000000000)).map (·.sw.flags.invalid)) = some true)]
 
+
+/-- The C category of an encoding from its value: unsupported encodings and
+NaNs are `nan`. -/
+def catOf (x : Ext) : C.FpCategory :=
+  match X87Fast.orderKey x with
+  | none => .nan
+  | some (0, r) =>
+    if r == 0 then .zero else if r.abs < (1 : Rat) / 2 ^ 16382 then .subnormal else .normal
+  | some _ => .infinite
+
+def binOps : List (C.BinOp × ArithOp) := [(.add, .add), (.sub, .sub), (.mul, .mul), (.div, .div)]
+
+open C.LongDouble in
+def ldCheck : List String × Nat := Id.run do
+  let mut out := []
+  let mut n := 0
+  let rn := RoundingMode.nearestEven
+  for x in X87Fast.inputs80 do
+    let h := hx x
+    let o := x.toBits.operand
+    n := n + 22
+    if supported x != !x.isUnsupported || (value? x).isSome != supported x then
+      out := s!"supported {h}" :: out
+    match value? x with
+    | some v =>
+      let c := Ext.ofBits (X87.ofCanon v)
+      if (x.isCanonical && c != x) || c.toRat? != x.toRat? then out := s!"value? {h}" :: out
+    | none => pure ()
+    if fpclassify x != catOf x then out := s!"fpclassify {h}" :: out
+    if fpclassifyOp o != catOf x then out := s!"fpclassifyOp {h}" :: out
+    if isnan x != (catOf x == .nan) then out := s!"isnan {h}" :: out
+    if isinf x != (catOf x == .infinite) then out := s!"isinf {h}" :: out
+    if isfinite x != (catOf x != .nan && catOf x != .infinite) then out := s!"isfinite {h}" :: out
+    if signbit x != X87Fast.signW x then out := s!"signbit {h}" :: out
+    if storeOp Format.binary32 o != (Ref.fst32 rn x.toBits).1 then out := s!"storeOp binary32 {h}" :: out
+    if storeOp Format.binary64 o != (Ref.fst64 rn x.toBits).1 then out := s!"storeOp binary64 {h}" :: out
+    for w in [16, 32, 64] do
+      let r := Ref.fisttp w x.toBits
+      if toIntAnnexFOp w o != (r.1, r.2.flags) then out := s!"toIntAnnexFOp {w} {h}" :: out
+    if toUIntAnnexFOp 32 o != ((toUInt32AnnexF x).1.toBitVec, (toUInt32AnnexF x).2) then
+      out := s!"toUIntAnnexFOp 32 {h}" :: out
+    if toUIntAnnexFOp 64 o != ((toUInt64AnnexF x).1.toBitVec, (toUInt64AnnexF x).2) then
+      out := s!"toUIntAnnexFOp 64 {h}" :: out
+    if (toInt32? x).map (·.toInt) != X87Fast.truncOf true 32 x then out := s!"toInt32? {h}" :: out
+    if (toInt64? x).map (·.toInt) != X87Fast.truncOf true 64 x then out := s!"toInt64? {h}" :: out
+    if (toUInt32? x).map (·.toNat : UInt32 → Int) != X87Fast.truncOf false 32 x then out := s!"toUInt32? {h}" :: out
+    if (toUInt64? x).map (·.toNat : UInt64 → Int) != X87Fast.truncOf false 64 x then out := s!"toUInt64? {h}" :: out
+    if (toInt128? x).map (·.toInt) != X87Fast.truncOf true 128 x then out := s!"toInt128? {h}" :: out
+    if (toUInt128? x).map (·.toNat : BitVec 128 → Int) != X87Fast.truncOf false 128 x then
+      out := s!"toUInt128? {h}" :: out
+    if Ext.ofBits (liftUn (UnOp.eval87 .sqrt) o) != (X87Fast.specSqrt rn o).1 then
+      out := s!"liftUn sqrt {h}" :: out
+    -- on a canonical encoding `fchs` and `fabs` are the operations on its value
+    if x.isCanonical && (Ext.ofBits (liftUn (UnOp.eval87 .neg) o) != x.neg ||
+        Ext.ofBits (liftUn (UnOp.eval87 .fabs) o) != x.abs) then
+      out := s!"liftUn neg/fabs {h}" :: out
+  for (x, y) in X87Fast.pairs80 do
+    let h := s!"{hx x} {hx y}"
+    let ox := x.toBits.operand
+    let oy := y.toBits.operand
+    n := n + 12
+    for (op, aop) in binOps do
+      if Ext.ofBits (liftBin (BinOp.eval87 op) ox oy) != (X87Fast.specArith aop rn ox oy).1 then
+        out := s!"eval87 {repr aop} {h}" :: out
+    if Ext.ofBits (liftBin (BinOp.eval87 .fmin) ox oy) != fmin x y then out := s!"eval87 fmin {h}" :: out
+    if Ext.ofBits (liftBin (BinOp.eval87 .fmax) ox oy) != fmax x y then out := s!"eval87 fmax {h}" :: out
+    let c := X87Fast.relOf x y
+    if eq x y != (c == .eq) then out := s!"eq {h}" :: out
+    if ne x y != (c != .eq) then out := s!"ne {h}" :: out
+    if lt x y != (c == .lt) then out := s!"lt {h}" :: out
+    if le x y != (c == .lt || c == .eq) then out := s!"le {h}" :: out
+    if gt x y != (c == .gt) then out := s!"gt {h}" :: out
+    if ge x y != (c == .gt || c == .eq) then out := s!"ge {h}" :: out
+  for (x, y, z) in X87Fast.triples80 do
+    let h := s!"{hx x} {hx y} {hx z}"
+    let (ox, oy, oz) := (x.toBits.operand, y.toBits.operand, z.toBits.operand)
+    n := n + 1 + X87Fast.modes.length
+    if Ext.ofBits (liftTri (fun a b c => (IEEEFloat.Spec.fma x87Policy X87.fmt rn a b c).1) ox oy oz) !=
+        (X87Fast.specFma rn x y z).1 then
+      out := s!"liftTri fma {h}" :: out
+    for rm in X87Fast.modes do
+      if Ext.lift (fmaOp rm ox oy oz) != X87Fast.specFma rm x y z then out := s!"fmaOp {repr rm} {h}" :: out
+  -- a result `OfDoublePermitted` rejects for every operand but an sNaN
+  let bad := x80 0x3FFF 0x4000000000000000
+  for a in X87Fast.inputs64 do
+    let h := a.toBits.toHex
+    n := n + 3
+    if ofDouble a != Ext.ofBits (Ref.fld64 a.toBits).1 then out := s!"ofDouble {h}" :: out
+    if !decide (OfDoublePermitted a (ofDouble a)) then out := s!"OfDoublePermitted {h}" :: out
+    if decide (OfDoublePermitted a bad) != Bits.isSNaN (f := Format.binary64) a.toBits then
+      out := s!"OfDoublePermitted rejects {h}" :: out
+  for k in X87Fast.ints do
+    let h := toString k
+    n := n + 5
+    let i32 := Int32.ofInt k
+    let i64 := Int64.ofInt k
+    let u32 := UInt32.ofInt k
+    if (C.LongDouble.ofInt32 i32).toRat? != some (i32.toInt : Rat) then out := s!"ofInt32 {h}" :: out
+    if (C.LongDouble.ofInt64 i64).toRat? != some (i64.toInt : Rat) then out := s!"ofInt64 {h}" :: out
+    if (C.LongDouble.ofUInt32 u32).toRat? != some (u32.toNat : Rat) then out := s!"ofUInt32 {h}" :: out
+    let b := BitVec.ofInt 128 k
+    if C.LongDouble.ofInt128 b != Ext.ofBits (Ref.ofInt128With rn b).1 then out := s!"ofInt128 {h}" :: out
+    if C.LongDouble.ofUInt128 b != Ext.ofBits (Ref.ofUInt128With rn b).1 then out := s!"ofUInt128 {h}" :: out
+  return (out, n)
+
 def check (quiet : Bool := false) : IO (Nat × Nat) := do
   let groups := [("u64ToExtWith = ofIntWith", u64Check, modes.length * u64s.length),
     ("extToU64With agrees with toUInt64?", f80ToU64Check, modes.length * f80s.length),
     ("fistTruncNEnv = fisttp", fistCheck, 3 * envs.length * f80s.length),
-    ("C.LongDouble permitted", permittedCheck, f80s.length * (f80s.length + 1))]
+    ("C.LongDouble permitted", permittedCheck, f80s.length * (f80s.length + 1)),
+    ("C.LongDouble against the specification and the values", ldCheck.1, ldCheck.2)]
   let mut checked := 0
   let mut fails := 0
   for (name, bad, n) in groups do

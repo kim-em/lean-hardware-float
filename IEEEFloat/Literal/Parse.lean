@@ -71,14 +71,11 @@ deriving DecidableEq, Repr, Inhabited
 
 namespace Parse
 
-/-- One step of reading a base-`b` numeral. -/
-def step (b : Nat) (acc : Nat) (c : Char) : Nat := acc * b + digitValue c
-
 /-- Scan the longest prefix of base-`b` digits, accumulating their value
 onto `acc` and counting them onto `n`.  Returns the rest. -/
 def scanDigits (b : Nat) : List Char → Nat → Nat → Nat × Nat × List Char
   | c :: cs, acc, n =>
-    if isDigit b c then scanDigits b cs (step b acc c) (n + 1) else (acc, n, c :: cs)
+    if isDigit b c then scanDigits b cs (acc * b + digitValue c) (n + 1) else (acc, n, c :: cs)
   | [], acc, n => (acc, n, [])
 
 /-- `acc · b^|ds| + numeral b ds`, fifteen digits at a time: each chunk is
@@ -143,7 +140,7 @@ theorem scanDigits_eq_scanDigitsFast (b : Nat) (cs : List Char) (acc n : Nat) :
         numeralFast_eq]
       rw [show c :: List.takeWhile (isDigit b) cs = [c] ++ List.takeWhile (isDigit b) cs from rfl,
         numeral_append]
-      simp only [step, numeral, List.foldl_cons, List.foldl_nil, Nat.zero_mul, Nat.zero_add, Nat.pow_succ]
+      simp only [numeral, List.foldl_cons, List.foldl_nil, Nat.zero_mul, Nat.zero_add, Nat.pow_succ]
       simp only [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm b, Nat.add_assoc, Nat.add_comm (n + 1), Nat.add_left_comm]
     · simp only [hc, scanDigitsFast, List.takeWhile_cons, List.dropWhile_cons, Bool.false_eq_true, ite_false]
       simp [numeralFast_eq, numeral]

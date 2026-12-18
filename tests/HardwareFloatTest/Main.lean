@@ -8,6 +8,7 @@ import HardwareFloatTest.X87PrintExamples
 import HardwareFloatTest.F128LitExamples
 import HardwareFloatTest.F128PrintExamples
 import HardwareFloatTest.X87Fast
+import HardwareFloatTest.X87ExecCheck
 import HardwareFloatTest.F128Fast
 import HardwareFloatTest.ApiCheck
 import HardwareFloatTest.ParseUnit
@@ -75,11 +76,15 @@ conversions at the integer boundaries against the specification (block
 classification against the generic definitions (block `a64-classify`,
 `HardwareFloatTest.A64CClassify`), and the comparison with a predicate argument
 against the specification (block `cmppred`, `HardwareFloatTest.CmpPredTest`), and
+the format-generic literal parser and printers read back against the exact
+parser and the public entry points (block `literals`,
+`HardwareFloatTest.ParseUnit`), and
 the statements of the core `Float`/`Float32` bridge theorems on compiled
 code (block `core-float`, `HardwareFloatTest.CoreFloat`), and the native path
 against the integer implementation (block `native`,
 `HardwareFloatTest.NativeTest`), and `decode` on core's `unpack`
-against the field reading (block `core-types`, `HardwareFloatTest.CoreTypes`), and
+against the field reading, with the value types' instances and the
+specification's helpers (block `core-types`, `HardwareFloatTest.CoreTypes`), and
 the explicit-integer-bit encodings and x87-style conversions
 on tiny formats against a field reading and a rational oracle (block
 `x87-tiny`, `HardwareFloatTest.X87Tiny`), known answers of the x87 `long
@@ -180,6 +185,7 @@ def main (args : List String) : IO UInt32 := do
       ("toint", ToIntEdge.check cfg.fault),
       ("a64-classify", A64CClassify.check),
       ("cmppred", CmpPredTest.check),
+      ("literals", ParseUnit.check),
       ("core-float", CoreFloat.check cfg.fault),
       ("native", NativeTest.check cfg.fault),
       ("core-types", CoreTypes.check cfg.fault),
@@ -192,7 +198,10 @@ def main (args : List String) : IO UInt32 := do
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
       ("x87-arith-examples", X87ArithExamples.check cfg.quiet),
       ("x87-tiny-arith", X87TinyArith.check cfg.fault cfg.maxReport),
-      ("x87-fast", X87Fast.check cfg.maxReport),
+      ("x87-fast", do
+        let (c1, f1) ← X87Fast.check cfg.maxReport
+        let (c2, f2) ← X87ExecCheck.check cfg.maxReport
+        return (c1 + c2, f1 + f2)),
       ("x87-cview", X87CView.check cfg.quiet),
       ("x87-paths", X87PathCount.check),
       ("x87-pc-paths", X87PathCountPC.check),

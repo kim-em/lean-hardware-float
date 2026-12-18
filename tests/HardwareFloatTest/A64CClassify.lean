@@ -18,7 +18,8 @@ C view the AArch64 view shares), compiled through the hooks of
 `IEEEFloat.C.signbit` … `C.fpclassify` at the format (which have no hook
 and run on the decoded value), on the special-value corpus (signed zeros,
 the subnormal/normal boundary, infinities, quiet and signalling NaNs) and
-random operands.  Part of `lake -d tests test` (block `a64-classify`).
+random operands; and the shared `FpCategory.toInt` and decided `NaNRel`
+(`checkShared`).  Part of `lake -d tests test` (block `a64-classify`).
 -/
 
 namespace HardwareFloatTest.A64CClassify
@@ -27,6 +28,33 @@ open IEEEFloat AArch64Float
 
 def showAll (sb nan inf fin nor : Bool) (cat : C.FpCategory) : String :=
   s!"{sb} {nan} {inf} {fin} {nor} {reprStr cat}"
+
+/-- glibc's `FP_*` value of an encoding class (`FP_NAN = 0`,
+`FP_INFINITE = 1`, `FP_ZERO = 2`, `FP_SUBNORMAL = 3`, `FP_NORMAL = 4`). -/
+def fpValue : FpClass → Int
+  | .qnan | .snan => 0 | .infinite => 1 | .zero => 2 | .subnormal => 3 | .normal => 4
+
+/-- The shared C helpers: `FpCategory.toInt` of the compiled `fpclassify`
+against glibc's values of the class, and the decided payload-agnostic
+`NaNRel` against bit equality or both NaNs, on every pair of the binary32
+edge corpus.  Returns (checks, failures). -/
+def checkShared : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut bad := 0
+  let xs := (floatCorpus ⟨8, 24⟩).map fun x => (BitVec.ofNat 32 x.toNat : Bits Format.binary32)
+  for a in xs do
+    checked := checked + 1
+    if (C.Single.fpclassify (F32.ofBits a)).toInt != fpValue (Bits.cls (f := Format.binary32) a) then
+      bad := bad + 1; IO.println s!"FAIL FpCategory.toInt {a.toNat}"
+    for b in xs do
+      checked := checked + 1
+      let want := a == b || (Bits.isNaN (f := Format.binary32) a && Bits.isNaN (f := Format.binary32) b)
+      if @decide _ (IEEEFloat.C.instDecidableNaNRel (f := Format.binary32) a b) != want then
+        bad := bad + 1; IO.println s!"FAIL NaNRel {a.toNat} {b.toNat}"
+  checked := checked + 1
+  if (default : C.FpCategory) != .nan then bad := bad + 1; IO.println "FAIL FpCategory default"
+  IO.println s!"shared C helpers (FpCategory.toInt, NaNRel): {checked} checked, {bad} failures"
+  return (checked, bad)
 
 /-- Returns (checks, failures). -/
 def check : IO (Nat × Nat) := do
@@ -55,6 +83,7 @@ def check : IO (Nat × Nat) := do
     checked := checked + 6
     if got != want then bad := bad + 1; IO.println s!"FAIL C.Single {x}: {got}, expected {want}"
   IO.println s!"A64 C-view classification against the generic definitions: {checked} checked, {bad} failures"
-  return (checked, bad)
+  let (c, b) ← checkShared
+  return (checked + c, bad + b)
 
 end HardwareFloatTest.A64CClassify

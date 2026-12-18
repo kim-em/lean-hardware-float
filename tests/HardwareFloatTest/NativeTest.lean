@@ -7,6 +7,8 @@ import AArch64Float
 import HardwareFloatTest.Rng
 import HardwareFloatTest.Fault
 import HardwareFloatTest.A64Kat
+import HardwareFloatTest.IntConvNarrowX86
+import HardwareFloatTest.IntConvNarrowA64
 
 /-!
 # The native path against the integer implementation (block `native`)
@@ -31,7 +33,11 @@ that is not a NaN) and the integer fallback (a NaN result) were taken, and
 fails if either was never taken for some operation.  The conversions from
 integers have no fallback (their result is never a NaN); their operands are
 integer edges at the precision boundaries and random integers of every
-length.  The A64 conversions to integers (`cvtzs32` …) take the integer path
+length.  The same conversions compiled in modules that import only
+`X86Float.API` or `AArch64Float.API` (`HardwareFloatTest.IntConvNarrowX86`,
+`IntConvNarrowA64`, which run the API's own hooks rather than the native
+ones) are checked against `IEEEFloat.Spec.ofInt`, value and flags, in every
+rounding mode their `…With` forms take, on the integer edges.  The A64 conversions to integers (`cvtzs32` …) take the integer path
 for a NaN operand; their operands are every power of two from below one to
 past `2^64`, its neighbours, and random values of each magnitude, both signs.
 
@@ -424,6 +430,89 @@ def isNaNBits (bits r : Nat) : Bool :=
 
 def hex (x : Nat) : String := "0x" ++ String.ofList (Nat.toDigits 16 x)
 
+/-- The integer conversions compiled under the narrow `X86Float.API` and
+`AArch64Float.API` imports against `IEEEFloat.Spec.ofInt` at the
+architecture's policy, on the integer edges of each width: the `…With`
+forms in every rounding mode they take (round to nearest even alone for
+the exact `F64.ofInt32With`/`ofUInt32With`), the plain forms in round to
+nearest even.  Returns (checks, failures). -/
+def checkNarrowIntConv : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut bad := 0
+  let modes : List RoundingMode := [.nearestEven, .nearestAway, .towardZero, .up, .down, .odd]
+  let ck (name : String) (got want : Nat × Flags) (checked bad : Nat) : IO (Nat × Nat) := do
+    if got != want then
+      if bad < 5 then IO.println s!"  FAIL narrow-import {name}: {hex got.1} {repr got.2}, spec {hex want.1} {repr want.2}"
+      return (checked + 1, bad + 1)
+    return (checked + 1, bad)
+  for (arch, P) in [("x86", X86Float.x86Policy), ("a64", AArch64Float.aarch64Policy .default)] do
+    let x86 := arch == "x86"
+    let sp (f : Format) (rm : RoundingMode) (n : Int) : Nat × Flags :=
+      let r := IEEEFloat.Spec.ofInt P f rm n
+      (r.1.toNat, r.2)
+    let d (x : F64 × Flags) : Nat × Flags := (x.1.toBits.toNat, x.2)
+    let s1 (x : F32 × Flags) : Nat × Flags := (x.1.toBits.toNat, x.2)
+    for v in intEdges 32 do
+      let i : Int32 := v.toUInt32.toInt32
+      let u : UInt32 := v.toUInt32
+      let rn := RoundingMode.nearestEven
+      let (c, b) ← ck s!"{arch} F64.ofInt32With {i}" (d (if x86 then IntConvNarrowX86.f64OfInt32With i
+        else IntConvNarrowA64.f64OfInt32With i)) (sp .binary64 rn i.toInt) checked bad
+      checked := c; bad := b
+      let (c, b) ← ck s!"{arch} F64.ofUInt32With {u}" (d (if x86 then IntConvNarrowX86.f64OfUInt32With u
+        else IntConvNarrowA64.f64OfUInt32With u)) (sp .binary64 rn u.toNat) checked bad
+      checked := c; bad := b
+      let (c, b) ← ck s!"{arch} F64.ofInt32 {i}" ((if x86 then IntConvNarrowX86.f64OfInt32 i
+        else IntConvNarrowA64.f64OfInt32 i).toBits.toNat, {}) ((sp .binary64 rn i.toInt).1, {}) checked bad
+      checked := c; bad := b
+      let (c, b) ← ck s!"{arch} F64.ofUInt32 {u}" ((if x86 then IntConvNarrowX86.f64OfUInt32 u
+        else IntConvNarrowA64.f64OfUInt32 u).toBits.toNat, {}) ((sp .binary64 rn u.toNat).1, {}) checked bad
+      checked := c; bad := b
+      let (c, b) ← ck s!"{arch} F32.ofInt32 {i}" ((if x86 then IntConvNarrowX86.f32OfInt32 i
+        else IntConvNarrowA64.f32OfInt32 i).toBits.toNat, {}) ((sp .binary32 rn i.toInt).1, {}) checked bad
+      checked := c; bad := b
+      let (c, b) ← ck s!"{arch} F32.ofUInt32 {u}" ((if x86 then IntConvNarrowX86.f32OfUInt32 u
+        else IntConvNarrowA64.f32OfUInt32 u).toBits.toNat, {}) ((sp .binary32 rn u.toNat).1, {}) checked bad
+      checked := c; bad := b
+      for rm in modes do
+        let (c, b) ← ck s!"{arch} F32.ofInt32With {repr rm} {i}" (s1 (if x86 then IntConvNarrowX86.f32OfInt32With rm i
+          else IntConvNarrowA64.f32OfInt32With rm i)) (sp .binary32 rm i.toInt) checked bad
+        checked := c; bad := b
+        let (c, b) ← ck s!"{arch} F32.ofUInt32With {repr rm} {u}" (s1 (if x86 then IntConvNarrowX86.f32OfUInt32With rm u
+          else IntConvNarrowA64.f32OfUInt32With rm u)) (sp .binary32 rm u.toNat) checked bad
+        checked := c; bad := b
+    for v in intEdges 64 do
+      let i : Int64 := v.toUInt64.toInt64
+      let u : UInt64 := v.toUInt64
+      let rn := RoundingMode.nearestEven
+      let (c, b) ← ck s!"{arch} F64.ofInt64 {i}" ((if x86 then IntConvNarrowX86.f64OfInt64 i
+        else IntConvNarrowA64.f64OfInt64 i).toBits.toNat, {}) ((sp .binary64 rn i.toInt).1, {}) checked bad
+      checked := c; bad := b
+      let (c, b) ← ck s!"{arch} F64.ofUInt64 {u}" ((if x86 then IntConvNarrowX86.f64OfUInt64 u
+        else IntConvNarrowA64.f64OfUInt64 u).toBits.toNat, {}) ((sp .binary64 rn u.toNat).1, {}) checked bad
+      checked := c; bad := b
+      let (c, b) ← ck s!"{arch} F32.ofInt64 {i}" ((if x86 then IntConvNarrowX86.f32OfInt64 i
+        else IntConvNarrowA64.f32OfInt64 i).toBits.toNat, {}) ((sp .binary32 rn i.toInt).1, {}) checked bad
+      checked := c; bad := b
+      let (c, b) ← ck s!"{arch} F32.ofUInt64 {u}" ((if x86 then IntConvNarrowX86.f32OfUInt64 u
+        else IntConvNarrowA64.f32OfUInt64 u).toBits.toNat, {}) ((sp .binary32 rn u.toNat).1, {}) checked bad
+      checked := c; bad := b
+      for rm in modes do
+        let (c, b) ← ck s!"{arch} F64.ofInt64With {repr rm} {i}" (d (if x86 then IntConvNarrowX86.f64OfInt64With rm i
+          else IntConvNarrowA64.f64OfInt64With rm i)) (sp .binary64 rm i.toInt) checked bad
+        checked := c; bad := b
+        let (c, b) ← ck s!"{arch} F64.ofUInt64With {repr rm} {u}" (d (if x86 then IntConvNarrowX86.f64OfUInt64With rm u
+          else IntConvNarrowA64.f64OfUInt64With rm u)) (sp .binary64 rm u.toNat) checked bad
+        checked := c; bad := b
+        let (c, b) ← ck s!"{arch} F32.ofInt64With {repr rm} {i}" (s1 (if x86 then IntConvNarrowX86.f32OfInt64With rm i
+          else IntConvNarrowA64.f32OfInt64With rm i)) (sp .binary32 rm i.toInt) checked bad
+        checked := c; bad := b
+        let (c, b) ← ck s!"{arch} F32.ofUInt64With {repr rm} {u}" (s1 (if x86 then IntConvNarrowX86.f32OfUInt64With rm u
+          else IntConvNarrowA64.f32OfUInt64With rm u)) (sp .binary32 rm u.toNat) checked bad
+        checked := c; bad := b
+  IO.println s!"  integer conversions under the narrow API imports: {checked} checked, {bad} failures"
+  return (checked, bad)
+
 /-- Run the block: `(checked, failures)`. -/
 def check (fault : FaultKind) (nRand : Nat := 20000) : IO (Nat × Nat) := do
   IO.println "native path against the integer implementation (x86 and A64, binary32 and binary64)"
@@ -470,6 +559,9 @@ def check (fault : FaultKind) (nRand : Nat := 20000) : IO (Nat × Nat) := do
             IO.println s!"  FAIL fault native on {op} {hex a}: result changed {changed}"
   IO.println s!"  fault native on the A64 conversions to integers: {faultBad} failures"
   failures := failures + faultBad
+  let (cn, fn) ← checkNarrowIntConv
+  checked := checked + cn
+  failures := failures + fn
   return (checked, failures)
 
 end HardwareFloatTest.NativeTest

@@ -5,6 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 import X86Float
 import HardwareFloatTest.ModuleRuntime
 import HardwareFloatTest.ModuleRuntimeCore
+import HardwareFloatTest.ModuleRuntimeBounded
 
 open IEEEFloat
 
@@ -29,6 +30,10 @@ call must return infinity or zero with the right flags in under
 `1e1000000`, and it grows faster than linearly), the bounded path a few
 microseconds.  The `@[csimp]` routing of `ofDecimal` and `CLiteral.toBits`
 through the Clinger fast path is checked by `HardwareFloatTest/LiteralCsimpCheck.lean`.
+A 300000-digit significand goes through `Literal.parseToBits` from
+`ModuleRuntimeCore` and from `HardwareFloatTest.ModuleRuntimeBounded` (a
+`module` importing only `IEEEFloat.Literal.Bounded`), each under
+`longLimitNs`.
 -/
 
 namespace HardwareFloatTest.RuntimeCheck
@@ -162,6 +167,13 @@ def checkLiterals : IO (Nat × Nat) := do
   checked := checked + 1
   if !ok then failures := failures + 1
   IO.println s!"  {if ok then "ok  " else "FAIL"} core Literal.parseToBits, 300000-digit significand: {ns} ns (limit {longLimitNs})"
+  -- the same under the narrow `import IEEEFloat.Literal.Bounded` (no Clinger
+  -- fast path): the bounded `parseToBitsImpl`
+  let (ns, r) ← timeBest fun salt => ModuleRuntimeBounded.parseToBits64 (if salt == 1 then long else short)
+  let ok := (match r, want with | .ok a, .ok b => a == b | _, _ => false) && ns < longLimitNs
+  checked := checked + 1
+  if !ok then failures := failures + 1
+  IO.println s!"  {if ok then "ok  " else "FAIL"} Literal.parseToBits under import IEEEFloat.Literal.Bounded, 300000-digit significand: {ns} ns (limit {longLimitNs})"
   return (checked, failures)
 
 /-- Returns (checks, failures). -/

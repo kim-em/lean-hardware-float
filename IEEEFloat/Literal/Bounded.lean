@@ -613,14 +613,16 @@ namespace Literal
 /-- Parse a C11 floating constant and round it to the format `f` in mode
 `rm` (the suffix is parsed but not checked: the caller chooses the format).
 Defined from the exact parser and `CLiteral.toBits`; compiled code runs the
-bounded scan-and-convert `parseToBitsImpl` (`parseToBits_eq_impl`), so a long
-significand is never read into one big integer and a huge exponent is
-cheap. -/
+bounded scan-and-convert `parseToBitsImpl` (`parseToBits_eq_impl`), or with
+`IEEEFloat.Literal.Clinger` imported its Clinger fast path
+(`LitConv.parseToBits_eq_fast`), so a long significand is never read into one
+big integer and a huge exponent is cheap. -/
 def parseToBits (f : Format) (rm : RoundingMode) (s : String) : Except ParseError (Bits f × Flags) := do
   let l ← parseCFloat s
   pure (l.toBits f rm)
 
-/-- `parseToBits` with bounded work. -/
+/-- `parseToBits` with bounded work: the compiled path under an import of
+this module without `IEEEFloat.Literal.Clinger`. -/
 def parseToBitsImpl (f : Format) (rm : RoundingMode) (s : String) :
     Except ParseError (Bits f × Flags) := do
   let l ← parseCFloatDs s

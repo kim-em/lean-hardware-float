@@ -24,7 +24,10 @@ Annex F conversions to integers (`ToIntPermitted`), and the integer to
 `long double` conversions against the reference rounding.  Under a fault
 variant (`swap`, `ulp`, `flag`, `zerosign`, and `nan` for the payload of
 `-x` and `fabsl`) the results are broken before the check, which must then
-fail.
+fail.  Unfaulted, `checkEvals` checks `LongDouble.binBits`/`unBits`/
+`convertEval`, the `long double` contract deciders, the defined-input
+conversions `toInt32?` … `toUInt128?` and `F128.truncInt32` …
+`truncUInt128` against the specification.
 -/
 
 namespace HardwareFloatTest.F128C
@@ -186,6 +189,132 @@ def randoms (n : Nat) (seed : UInt64) : List (Bits fmt) := randoms128 n seed
 def report (msg : String) (bad maxReport : Nat) : IO Unit :=
   if bad < maxReport then IO.println s!"FAIL f128-c {msg}" else pure ()
 
+
+/-! ## The evaluations, the deciders and the conversions to integers -/
+
+/-- The `long double` deciders, with the conversion to `g` decided by `cvt`. -/
+def decidersLD {g : Format} (cvt : Bits fmt → Bits g → Bool) : A64C.Deciders fmt g where
+  bin op a b r := decide (C.LongDouble.BinPermitted op (q a) (q b) (q r))
+  un op a r := decide (C.LongDouble.UnPermitted op (q a) (q r))
+  fma x y z r := decide (C.LongDouble.FmaPermitted (q x) (q y) (q z) (q r))
+  cvt := cvt
+
+/-- `binBits`/`unBits` against `binEval`/`unEval`, `convertEval` against
+`toFloat`/`toDouble`, and the widening `convertEval`, `ofFloat` and
+`ofDouble` against `IEEEFloat.Spec.convert` at `F128.f128Policy`; the
+`long double` deciders on the C view's results (each must hold), with the
+low bit flipped (each must agree with the core contract's decider), on the
+targeted NaN and `0 × ∞` `fma` triples and on `A64C.deciderCases`; the defined-input
+conversions `toInt32?` … `toUInt128?` against `IEEEFloat.Spec.toInt?` with
+the C type's range, and `F128.truncInt32` … `truncUInt128` against
+`IEEEFloat.Spec.toInt` toward zero.  Never faulted.  Returns (checked,
+failures). -/
+def checkEvals (maxReport : Nat) : IO (Nat × Nat) := do
+  let mut checked := 0
+  let mut bad := 0
+  let mut rejected := 0
+  let xs := specials
+  let ys := xs.take 8
+  for a in xs do
+    for op in [UnOp.sqrt, .neg, .fabs] do
+      checked := checked + 3
+      let r : Bits fmt := (C.LongDouble.unEval op (q a)).toBits
+      let r' : Bits fmt := r ^^^ 1
+      if C.LongDouble.unBits op a != r || !decide (C.LongDouble.UnPermitted op (q a) (q r)) ||
+          decide (C.LongDouble.UnPermitted op (q a) (q r')) != decide ((UnOp.Permitted op) a r') then
+        report s!"unBits/UnPermitted {repr op} {a.toHex}" bad maxReport; bad := bad + 1
+      if !decide (C.LongDouble.UnPermitted op (q a) (q r')) then rejected := rejected + 1
+    -- conversions to `float` and `double`
+    checked := checked + 4
+    let f := C.LongDouble.toFloat (q a)
+    let d := C.LongDouble.toDouble (q a)
+    let f' : Bits Format.binary32 := f.toBits ^^^ (1 : BitVec 32)
+    let d' : Bits Format.binary64 := d.toBits ^^^ (1 : BitVec 64)
+    if C.LongDouble.convertEval fmt Format.binary32 a != f.toBits ||
+        C.LongDouble.convertEval fmt Format.binary64 a != d.toBits ||
+        !decide (C.LongDouble.ToFloatPermitted (q a) f) ||
+        !decide (C.LongDouble.ToDoublePermitted (q a) d) ||
+        decide (C.LongDouble.ToFloatPermitted (q a) (.ofBits f')) !=
+          decide (ConvertPermitted fmt Format.binary32 a f') ||
+        decide (C.LongDouble.ToDoublePermitted (q a) (.ofBits d')) !=
+          decide (ConvertPermitted fmt Format.binary64 a d') then
+      report s!"convertEval/ToFloatPermitted/ToDoublePermitted {a.toHex}" bad maxReport; bad := bad + 1
+    -- the defined-input conversions and the truncating ones
+    let some32 (o : Option Int) : Option (BitVec 32) := o.map (BitVec.ofInt 32)
+    let some64 (o : Option Int) : Option (BitVec 64) := o.map (BitVec.ofInt 64)
+    let some128 (o : Option Int) : Option (BitVec 128) := o.map (BitVec.ofInt 128)
+    let defined : List (String × Bool) :=
+      [("toInt32?", (C.LongDouble.toInt32? (q a)).map (·.toBitVec) ==
+          some32 (IEEEFloat.Spec.toInt? fmt (-(2 ^ 31)) (2 ^ 31 - 1) a)),
+       ("toInt64?", (C.LongDouble.toInt64? (q a)).map (·.toBitVec) ==
+          some64 (IEEEFloat.Spec.toInt? fmt (-(2 ^ 63)) (2 ^ 63 - 1) a)),
+       ("toInt128?", C.LongDouble.toInt128? (q a) ==
+          some128 (IEEEFloat.Spec.toInt? fmt (-(2 ^ 127)) (2 ^ 127 - 1) a)),
+       ("toUInt32?", (C.LongDouble.toUInt32? (q a)).map (·.toBitVec) ==
+          some32 (IEEEFloat.Spec.toInt? fmt 0 (2 ^ 32 - 1) a)),
+       ("toUInt64?", (C.LongDouble.toUInt64? (q a)).map (·.toBitVec) ==
+          some64 (IEEEFloat.Spec.toInt? fmt 0 (2 ^ 64 - 1) a)),
+       ("toUInt128?", C.LongDouble.toUInt128? (q a) ==
+          some128 (IEEEFloat.Spec.toInt? fmt 0 (2 ^ 128 - 1) a)),
+       ("truncInt32", (F128.truncInt32 (q a)).toBitVec ==
+          (IEEEFloat.Spec.toInt F128.f128Policy fmt .towardZero true 32 a).1),
+       ("truncInt64", (F128.truncInt64 (q a)).toBitVec ==
+          (IEEEFloat.Spec.toInt F128.f128Policy fmt .towardZero true 64 a).1),
+       ("truncInt128", F128.truncInt128 (q a) ==
+          (IEEEFloat.Spec.toInt F128.f128Policy fmt .towardZero true 128 a).1),
+       ("truncUInt32", (F128.truncUInt32 (q a)).toBitVec ==
+          (IEEEFloat.Spec.toInt F128.f128Policy fmt .towardZero false 32 a).1),
+       ("truncUInt64", (F128.truncUInt64 (q a)).toBitVec ==
+          (IEEEFloat.Spec.toInt F128.f128Policy fmt .towardZero false 64 a).1),
+       ("truncUInt128", F128.truncUInt128 (q a) ==
+          (IEEEFloat.Spec.toInt F128.f128Policy fmt .towardZero false 128 a).1)]
+    for (n, ok) in defined do
+      checked := checked + 1
+      if !ok then report s!"{n} {a.toHex}" bad maxReport; bad := bad + 1
+    for b in xs do
+      for op in [BinOp.add, .sub, .mul, .div, .fmin, .fmax] do
+        checked := checked + 3
+        let r : Bits fmt := (C.LongDouble.binEval op (q a) (q b)).toBits
+        let r' : Bits fmt := r ^^^ 1
+        if C.LongDouble.binBits op a b != r || !decide (C.LongDouble.BinPermitted op (q a) (q b) (q r)) ||
+            decide (C.LongDouble.BinPermitted op (q a) (q b) (q r')) !=
+              decide ((BinOp.Permitted op) a b r') then
+          report s!"binBits/BinPermitted {repr op} {a.toHex} {b.toHex}" bad maxReport; bad := bad + 1
+        if !decide (C.LongDouble.BinPermitted op (q a) (q b) (q r')) then rejected := rejected + 1
+  for (x, y, z) in A64C.fmaTriples ys A64C.probes128 do
+    checked := checked + 2
+    let r : Bits fmt := (C.LongDouble.fma (q x) (q y) (q z)).toBits
+    let r' : Bits fmt := r ^^^ 1
+    if !decide (C.LongDouble.FmaPermitted (q x) (q y) (q z) (q r)) ||
+        decide (C.LongDouble.FmaPermitted (q x) (q y) (q z) (q r')) !=
+          decide (IEEEFloat.C.FmaPermitted x y z r') then
+      report s!"FmaPermitted {x.toHex} {y.toHex} {z.toHex}" bad maxReport; bad := bad + 1
+  -- targeted decider cases with verdicts from the contract
+  let cases := A64C.deciderCases (decidersLD (g := Format.binary64) fun a r => decide (C.LongDouble.ToDoublePermitted (q a) (.ofBits r)))
+      A64C.probes128 A64C.probes64 ++
+    (A64C.deciderCases (decidersLD (g := Format.binary32) fun a r => decide (C.LongDouble.ToFloatPermitted (q a) (.ofBits r)))
+      A64C.probes128 A64C.probes32).filter (·.1.startsWith "convert")
+  for (n, got, want) in cases do
+    checked := checked + 1
+    if got != want then report s!"decider {n}: {got}, expected {want}" bad maxReport; bad := bad + 1
+  -- from `float` and `double`: `convertEval`, `ofFloat` and `ofDouble` against
+  -- the specification's conversion at the binary128 policy
+  for s32 in A64C.specials32 do
+    checked := checked + 1
+    let want := (IEEEFloat.Spec.convert F128.f128Policy .nearestEven Format.binary32 fmt s32).1
+    if C.LongDouble.convertEval Format.binary32 fmt s32 != want ||
+        (C.LongDouble.ofFloat (.ofBits s32)).toBits != want then
+      report s!"convertEval/ofFloat {s32.toHex}" bad maxReport; bad := bad + 1
+  for d in A64C.specials64 do
+    checked := checked + 1
+    let want := (IEEEFloat.Spec.convert F128.f128Policy .nearestEven Format.binary64 fmt d).1
+    if C.LongDouble.convertEval Format.binary64 fmt d != want ||
+        (C.LongDouble.ofDouble (.ofBits d)).toBits != want then
+      report s!"convertEval/ofDouble {d.toHex}" bad maxReport; bad := bad + 1
+  checked := checked + 1
+  if rejected == 0 then IO.println "FAIL f128-c: the deciders reject nothing"; bad := bad + 1
+  return (checked, bad)
+
 /-- Block `f128-c`. -/
 def check (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 10) :
     IO (Nat × Nat) := do
@@ -232,15 +361,12 @@ def check (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 1
         if !decide ((BinOp.Permitted op) a b r) then
           report s!"{repr op} {a.toHex} {b.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
   -- `fmal` on triples of the first operands
-  let ys := xs.take 10
-  for x in ys do
-    for y in ys do
-      for z in ys do
-        checked := checked + 1
-        let r := faultFloat (f := fmt) k (if k == .swap then (C.LongDouble.fma (q y) (q z) (q x)).toBits
-          else (C.LongDouble.fma (q x) (q y) (q z)).toBits)
-        if !decide (IEEEFloat.C.FmaPermitted x y z r) then
-          report s!"fma {x.toHex} {y.toHex} {z.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
+  for (x, y, z) in A64C.fmaTriples (xs.take 10) A64C.probes128 do
+    checked := checked + 1
+    let r := faultFloat (f := fmt) k (if k == .swap then (C.LongDouble.fma (q y) (q z) (q x)).toBits
+      else (C.LongDouble.fma (q x) (q y) (q z)).toBits)
+    if !decide (IEEEFloat.C.FmaPermitted x y z r) then
+      report s!"fma {x.toHex} {y.toHex} {z.toHex} -> {r.toHex}" bad maxReport; bad := bad + 1
   -- from `float` and `double`
   for d in A64C.specials64 ++ A64C.randoms 64 20 12 do
     checked := checked + 1
@@ -276,6 +402,9 @@ def check (k : FaultKind := .none) (quiet : Bool := false) (maxReport : Nat := 1
       if r != e then report s!"{n} {x.toHex} -> {r.toHex}, expected {e.toHex}" bad maxReport; bad := bad + 1
   if !quiet || bad != 0 then
     IO.println s!"  f128-c: {checked} checked, {bad} failures"
-  return (checked, bad)
+  let (c2, b2) ← checkEvals maxReport
+  if !quiet || b2 != 0 then
+    IO.println s!"  f128-c evaluations, deciders, conversions to integers: {c2} checked, {b2} failures"
+  return (checked + c2, bad + b2)
 
 end HardwareFloatTest.F128C
