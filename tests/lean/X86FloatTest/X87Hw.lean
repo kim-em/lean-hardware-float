@@ -110,7 +110,7 @@ def agrees (e : Expect) : HwOut → Bool
       | none => true
   | .err _ => false
 
-/-! ## The model: `X86Float.X87` -/
+/-! ## The model: `X86Float.X87.Ext` -/
 
 def ofStatus (r : Nat) (s : X87.Status) : Expect :=
   { result := r, flags := IEEEFloat.Flags.toNat s.flags, c1 := s.c1 }
@@ -120,38 +120,36 @@ def cOnly : Option (BitVec 128) → Expect
   | some v => { result := v.toNat, cOnly := true }
   | none => { result := 0, cOnly := true, undefined := true }
 
-/-- The specification's prediction for `op` under control word `cw` on the
+/-- The library's prediction for `op` under control word `cw` on the
 operand `a`.  `none` for an unknown op. -/
-
 def specExpect (op : String) (cw : Nat) (a : Nat) : Option Expect :=
   let rm := X87.rcMode (BitVec.ofNat 16 cw)
-  let x : X87.F80 := BitVec.ofNat 80 a
-  let fist (w : Nat) := let r := X87.fist rm w x; ofStatus r.1.toNat r.2
-  let fisttp (w : Nat) := let r := X87.fisttp w x; ofStatus r.1.toNat r.2
-  let fild (w : Nat) := let r := X87.fild w (BitVec.ofNat w a); ofStatus r.1.toNat r.2
+  let x : X87.Ext := X87.Ext.ofBits (BitVec.ofNat 80 a)
+  let st (r : X87.Ext × X87.Status) := ofStatus r.1.toBits.toNat r.2
+  let exact (r : X87.Ext) := ofStatus r.toBits.toNat {}
   match op with
-  | "fld32" => let r := X87.fld32 (BitVec.ofNat 32 a); some (ofStatus r.1.toNat r.2)
-  | "fld64" => let r := X87.fld64 (BitVec.ofNat 64 a); some (ofStatus r.1.toNat r.2)
+  | "fld32" => some (st (X87.Ext.ofF32With (.ofBits (BitVec.ofNat 32 a))))
+  | "fld64" => some (st (X87.Ext.ofF64With (.ofBits (BitVec.ofNat 64 a))))
   -- fld m80fp then fstp m80fp: the 80 bits unchanged, nothing raised by
   -- either (the stub reports the flags of both), C1 cleared
   | "fld80" => some { result := a % 2 ^ 80 }
-  | "fild16" => some (fild 16)
-  | "fild32" => some (fild 32)
-  | "fild64" => some (fild 64)
-  | "fst32" | "fstp32" => let r := X87.fst32 rm x; some (ofStatus r.1.toNat r.2)
-  | "fst64" | "fstp64" => let r := X87.fst64 rm x; some (ofStatus r.1.toNat r.2)
-  | "fist16" | "fistp16" => some (fist 16)
-  | "fist32" | "fistp32" => some (fist 32)
-  | "fistp64" => some (fist 64)
-  | "fisttp16" => some (fisttp 16)
-  | "fisttp32" => some (fisttp 32)
-  | "fisttp64" => some (fisttp 64)
-  | "fchs" => let r := X87.fchs x; some (ofStatus r.1.toNat r.2)
-  | "fabs" => let r := X87.fabs x; some (ofStatus r.1.toNat r.2)
+  | "fild16" => some (exact (X87.Ext.ofInt16 (Int16.ofBitVec (BitVec.ofNat 16 a))))
+  | "fild32" => some (exact (X87.Ext.ofInt32 (Int32.ofBitVec (BitVec.ofNat 32 a))))
+  | "fild64" => some (exact (X87.Ext.ofInt64 (Int64.ofBitVec (BitVec.ofNat 64 a))))
+  | "fst32" | "fstp32" => let r := X87.Ext.toF32With rm x; some (ofStatus r.1.toBits.toNat r.2)
+  | "fst64" | "fstp64" => let r := X87.Ext.toF64With rm x; some (ofStatus r.1.toBits.toNat r.2)
+  | "fist16" | "fistp16" => let r := X87.Ext.cvt16With rm x; some (ofStatus r.1.toUInt16.toNat r.2)
+  | "fist32" | "fistp32" => let r := X87.Ext.cvt32With rm x; some (ofStatus r.1.toUInt32.toNat r.2)
+  | "fistp64" => let r := X87.Ext.cvt64With rm x; some (ofStatus r.1.toUInt64.toNat r.2)
+  | "fisttp16" => let r := X87.Ext.cvtt16With x; some (ofStatus r.1.toUInt16.toNat r.2)
+  | "fisttp32" => let r := X87.Ext.cvtt32With x; some (ofStatus r.1.toUInt32.toNat r.2)
+  | "fisttp64" => let r := X87.Ext.cvtt64With x; some (ofStatus r.1.toUInt64.toNat r.2)
+  | "fchs" => some (exact x.neg)
+  | "fabs" => some (exact x.abs)
   -- fxam leaves the register unchanged; the stub stores it afterwards
-  | "fxam" => let (c, s) := X87.fxam x; some { result := a % 2 ^ 80, c1 := s, codes := some c.codes }
-  | "cvts128" => some (cOnly (X87.toInt128? x))
-  | "cvtu128" => some (cOnly (X87.toUInt128? x))
+  | "fxam" => let (c, s) := x.fxam; some { result := a % 2 ^ 80, c1 := s, codes := some c.codes }
+  | "cvts128" => some (cOnly x.toInt128?)
+  | "cvtu128" => some (cOnly x.toUInt128?)
   | _ => none
 
 /-! ## Encodings -/

@@ -238,7 +238,7 @@ theorem tieChoose_up (rm : RoundingMode) (N D : Nat) (hD : 0 < D) :
 /-- The square root of the positive normal `m · 2^(e - 16446)` rounded to
 `pc.bits` bits (precision control single or double). -/
 @[noinline] def sqrtWP (pc : Precision) (rm : RoundingMode) (e : Nat) (m : UInt64) :
-    Option (F80 × Status) :=
+    Option (Ext × Status) :=
   let N : U128 := if e % 2 == 1 then up63 m else ⟨m, 0⟩
   match isqrt128 N with
   | none => none
@@ -252,17 +252,17 @@ theorem tieChoose_up (rm : RoundingMode) (N D : Nat) (hD : 0 < D) :
     let z := rem == 0 && rz
     let mm := pick rm false tt (rem < half) (half < rem || (rem == half && !rz)) z
     if mm == (1 : UInt64) <<< p.toUInt64 then none else
-    some (mk (hiWord false (Int.fdiv ((e : Int) - 16383) 2)) (mm <<< s),
+    some ((⟨mm <<< s, hiWord false (Int.fdiv ((e : Int) - 16383) 2)⟩ : Ext),
       { flags := { precision := !z }, c1 := !z && mm != tt })
 
 /-- The kernel's result, by the specification's integer choice. -/
 theorem sqrtWP_some (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (e : Nat) (m : UInt64)
-    (hm1 : 2 ^ 63 ≤ m.toNat) (r : F80 × Status) (h : sqrtWP pc rm e m = some r) :
+    (hm1 : 2 ^ 63 ≤ m.toNat) (r : Ext × Status) (h : sqrtWP pc rm e m = some r) :
     ∃ NU : Nat, NU = m.toNat * 2 ^ (if e % 2 = 1 then 63 else 64) ∧
       2 ^ (pc.bits - 1) ≤ (tieChoose rm NU (2 ^ (2 * (64 - pc.bits)))).1 ∧
       (tieChoose rm NU (2 ^ (2 * (64 - pc.bits)))).1 < 2 ^ pc.bits ∧
-      r = (mk (hiWord false (Int.fdiv ((e : Int) - 16383) 2))
-          ((tieChoose rm NU (2 ^ (2 * (64 - pc.bits)))).1 * 2 ^ (64 - pc.bits)).toUInt64,
+      r = ((⟨((tieChoose rm NU (2 ^ (2 * (64 - pc.bits)))).1 * 2 ^ (64 - pc.bits)).toUInt64,
+          hiWord false (Int.fdiv ((e : Int) - 16383) 2)⟩ : Ext),
         { flags := { precision := !(tieChoose rm NU (2 ^ (2 * (64 - pc.bits)))).2 },
           c1 := !(tieChoose rm NU (2 ^ (2 * (64 - pc.bits)))).2 &&
             decide ((tieChoose rm NU (2 ^ (2 * (64 - pc.bits)))).1 ≠
@@ -418,7 +418,7 @@ variable {a : Bits fmt} {e : Nat} {m : UInt64}
 
 /-- **The square root of a positive normal operand under precision control.** -/
 theorem sqrtWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (ha : NormOp a false e m)
-    (r : F80 × Status) (h : sqrtWP pc rm e m = some r) : r = sqrtPC pc rm (some (a, false)) := by
+    (r : Ext × Status) (h : sqrtWP pc rm e m = some r) : r = Ext.lift (sqrtPC pc rm (some (a, false))) := by
   have hp := pc_bits pc hpc
   obtain ⟨NU, hNU, hlo, hhi, hr⟩ := sqrtWP_some pc hpc rm e m ha.m1 r h
   subst hr
@@ -529,8 +529,8 @@ theorem sqrtWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode
   simp only [hcmp, ← hup]
   refine Prod.ext ?_ ?_
   · simp only
-    rw [mk_hiWord false E _ (by lia) (by lia) hw1 hw2]
-  · simp only [Bool.and_false]
+    rw [mk_hiWord false E _ (by lia) (by lia) hw1 hw2]; rfl
+  · simp only [Bool.and_false]; rfl
 
 
 theorem sqrtPC_mark (pc : Precision) (rm : RoundingMode) (a : Bits fmt) (d : Bool) (ha : a.isNaN = false) :
@@ -560,18 +560,18 @@ end
 
 /-- The square root of a normal or pseudo-denormal register at single or
 double (the indefinite for a negative one), else `slow`. -/
-@[inline] def oneWP (pc : Precision) (rm : RoundingMode) (x : F80) (slow : Unit → F80 × Status) :
-    F80 × Status :=
+@[inline] def oneWP (pc : Precision) (rm : RoundingMode) (x : Ext) (slow : Unit → Ext × Status) :
+    Ext × Status :=
   match markW x with
   | some (false, e, m, d) =>
     match sqrtWP pc rm e m with
     | some r => markR d r
     | none => slow ()
-  | some (true, _, _, d) => markR d unsupportedResult
+  | some (true, _, _, d) => markR d unsR
   | _ => slow ()
 
-theorem oneWP_eq (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x : F80)
-    (slow : Unit → F80 × Status) (h : slow () = X87.sqrtPC pc rm (reg x)) :
+theorem oneWP_eq (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x : Ext)
+    (slow : Unit → Ext × Status) (h : slow () = Ext.lift (X87.sqrtPC pc rm (reg x.toBits))) :
     oneWP pc rm x slow = slow () := by
   unfold oneWP
   split
@@ -580,114 +580,69 @@ theorem oneWP_eq (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (
     · rename_i r hr
       rw [h]
       obtain ⟨a, ra, na⟩ := markW_spec x hx
-      rw [ra, sqrtPC_mark pc rm a d na.isNaN, sqrtWP_spec pc hpc rm na r hr]
+      rw [ra, sqrtPC_mark pc rm a d na.isNaN, sqrtWP_spec pc hpc rm na r hr, markR_lift]
     · rfl
   · rename_i e m d hx
     rw [h]
     obtain ⟨a, ra, na⟩ := markW_spec x hx
-    rw [ra, sqrtPC_mark pc rm a d na.isNaN, sqrtPC_neg pc hpc rm na]
+    rw [ra, sqrtPC_mark pc rm a d na.isNaN, sqrtPC_neg pc hpc rm na, unsR_eq, markR_lift]
   · rfl
 
 /-- The square root under precision control by the specification: the
 fallback of the fast path at single and double. -/
-@[noinline] def sqrtRefP (pc : Precision) (rm : RoundingMode) (x : Operand) : F80 × Status :=
-  X87.sqrtPC pc rm x
+@[noinline] def sqrtRefP (pc : Precision) (rm : RoundingMode) (x : Operand) : Ext × Status :=
+  Ext.lift (X87.sqrtPC pc rm x)
 
 /-- The square root of an operand at single or double. -/
-@[inline] def sqrtBP (pc : Precision) (rm : RoundingMode) (x : Operand) : F80 × Status :=
+@[inline] def sqrtBP (pc : Precision) (rm : RoundingMode) (x : Operand) : Ext × Status :=
   match x with
-  | some (a, false) => oneWP pc rm (ofCanon a) (fun _ => sqrtRefP pc rm x)
+  | some (a, false) => oneWP pc rm (Ext.ofBits (ofCanon a)) (fun _ => sqrtRefP pc rm x)
   | _ => sqrtRefP pc rm x
 
-theorem sqrtBP_eq (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x : Operand) :
-    sqrtBP pc rm x = X87.sqrtPC pc rm x := by
+theorem sqrtBP_eq_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x : Operand) :
+    sqrtBP pc rm x = Ext.lift (X87.sqrtPC pc rm x) := by
   unfold sqrtBP
   split
-  · rw [oneWP_eq pc hpc _ _ _ (by rw [reg_ofCanon]; rfl)]; rfl
+  · rw [oneWP_eq pc hpc _ _ _ (by rw [Ext.toBits_ofBits, reg_ofCanon]; rfl)]; rfl
   · rfl
 
 /-- `fsqrt` of an operand under precision control: at extended the
 extended-precision fast path. -/
-def sqrtPC (pc : Precision) (rm : RoundingMode) (x : Operand) : F80 × Status :=
+def sqrtPC (pc : Precision) (rm : RoundingMode) (x : Operand) : Ext × Status :=
   match pc with
-  | .extended => Fast.sqrt rm x
+  | .extended => Fast.sqrtOp rm x
   | .single => sqrtBP .single rm x
   | .double => sqrtBP .double rm x
 
-theorem sqrtPC_eq (pc : Precision) (rm : RoundingMode) (x : Operand) :
-    sqrtPC pc rm x = X87.sqrtPC pc rm x := by
+theorem sqrtPC_eq_spec (pc : Precision) (rm : RoundingMode) (x : Operand) :
+    sqrtPC pc rm x = Ext.lift (X87.sqrtPC pc rm x) := by
   cases pc
-  · exact sqrtBP_eq _ (by decide) rm x
-  · exact sqrtBP_eq _ (by decide) rm x
-  · rw [X87.sqrtPC_extended]; exact Fast.sqrt_eq rm x
+  · exact sqrtBP_eq_spec _ (by decide) rm x
+  · exact sqrtBP_eq_spec _ (by decide) rm x
+  · rw [X87.sqrtPC_extended]; exact Fast.sqrtOp_eq_spec rm x
 
 /-- `fsqrt` of a register at single or double. -/
-@[inline] def fsqrtP (pc : Precision) (rm : RoundingMode) (x : F80) : F80 × Status :=
-  oneWP pc rm x (fun _ => sqrtRefP pc rm (reg x))
+@[inline] def fsqrtP (pc : Precision) (rm : RoundingMode) (x : Ext) : Ext × Status :=
+  oneWP pc rm x (fun _ => sqrtRefP pc rm (reg x.toBits))
 
 /-- `fsqrt` under precision control. -/
-def fsqrtPC (pc : Precision) (rm : RoundingMode) (x : F80) : F80 × Status :=
+def fsqrtPC (pc : Precision) (rm : RoundingMode) (x : Ext) : Ext × Status :=
   match pc with
   | .extended => Fast.fsqrt rm x
   | .single => fsqrtP .single rm x
   | .double => fsqrtP .double rm x
 
-theorem fsqrtP_eq (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x : F80) :
-    fsqrtP pc rm x = X87.fsqrtPC pc rm x := by
+theorem fsqrtP_eq_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x : Ext) :
+    fsqrtP pc rm x = Ext.lift (X87.fsqrtPC pc rm x.toBits) := by
   unfold fsqrtP
   rw [oneWP_eq pc hpc _ _ _ rfl]; rfl
 
-theorem fsqrtPC_eq (pc : Precision) (rm : RoundingMode) (x : F80) :
-    fsqrtPC pc rm x = X87.fsqrtPC pc rm x := by
+theorem fsqrtPC_eq_spec (pc : Precision) (rm : RoundingMode) (x : Ext) :
+    fsqrtPC pc rm x = Ext.lift (X87.fsqrtPC pc rm x.toBits) := by
   cases pc
-  · exact fsqrtP_eq _ (by decide) rm x
-  · exact fsqrtP_eq _ (by decide) rm x
-  · rw [X87.fsqrtPC_extended]; exact Fast.fsqrt_eq rm x
-
-
-/-! ## The operations on encodings
-
-The encoding forms (`addBitsPC` … `sqrtBitsPC`) are the instructions on
-two unmarked registers, with the `J` bit dropped from the result. -/
-
-def addBitsPC (pc : Precision) (rm : RoundingMode) (a b : Bits fmt) : Bits fmt × Flags :=
-  let r := Fast.arithPC .add pc rm (some (a, false)) (some (b, false)); (r.1.dropJ, r.2.flags)
-def subBitsPC (pc : Precision) (rm : RoundingMode) (a b : Bits fmt) : Bits fmt × Flags :=
-  let r := Fast.arithPC .sub pc rm (some (a, false)) (some (b, false)); (r.1.dropJ, r.2.flags)
-def mulBitsPC (pc : Precision) (rm : RoundingMode) (a b : Bits fmt) : Bits fmt × Flags :=
-  let r := Fast.arithPC .mul pc rm (some (a, false)) (some (b, false)); (r.1.dropJ, r.2.flags)
-def divBitsPC (pc : Precision) (rm : RoundingMode) (a b : Bits fmt) : Bits fmt × Flags :=
-  let r := Fast.arithPC .div pc rm (some (a, false)) (some (b, false)); (r.1.dropJ, r.2.flags)
-def sqrtBitsPC (pc : Precision) (rm : RoundingMode) (a : Bits fmt) : Bits fmt × Flags :=
-  let r := Fast.sqrtPC pc rm (some (a, false)); (r.1.dropJ, r.2.flags)
-
-theorem arith2_bits (f : Bits fmt → Bits fmt → Bits fmt × Flags) (ex : Rat → Rat → Rat) (a b : Bits fmt) :
-    ((arith2 f ex (some (a, false)) (some (b, false))).1.dropJ,
-      (arith2 f ex (some (a, false)) (some (b, false))).2.flags) = f a b := by
-  unfold arith2
-  simp only
-  rw [show ofCanon (f a b).1 = XBits.ofCanon (f a b).1 from rfl, XBits.ofCanon_dropJ, Bool.or_false,
-    markDE_false]
-
-theorem addBitsPC_eq (pc : Precision) (rm : RoundingMode) (a b : Bits fmt) :
-    addBitsPC pc rm a b = X87.addBitsPC pc rm a b := by
-  unfold addBitsPC; rw [arithPC_eq]; exact arith2_bits _ _ a b
-theorem subBitsPC_eq (pc : Precision) (rm : RoundingMode) (a b : Bits fmt) :
-    subBitsPC pc rm a b = X87.subBitsPC pc rm a b := by
-  unfold subBitsPC; rw [arithPC_eq]; exact arith2_bits _ _ a b
-theorem mulBitsPC_eq (pc : Precision) (rm : RoundingMode) (a b : Bits fmt) :
-    mulBitsPC pc rm a b = X87.mulBitsPC pc rm a b := by
-  unfold mulBitsPC; rw [arithPC_eq]; exact arith2_bits _ _ a b
-theorem divBitsPC_eq (pc : Precision) (rm : RoundingMode) (a b : Bits fmt) :
-    divBitsPC pc rm a b = X87.divBitsPC pc rm a b := by
-  unfold divBitsPC; rw [arithPC_eq]; exact arith2_bits _ _ a b
-theorem sqrtBitsPC_eq (pc : Precision) (rm : RoundingMode) (a : Bits fmt) :
-    sqrtBitsPC pc rm a = X87.sqrtBitsPC pc rm a := by
-  unfold sqrtBitsPC; rw [sqrtPC_eq]
-  unfold X87.sqrtPC
-  simp only [markDE_false]
-  rw [show ofCanon (X87.sqrtBitsPC pc rm a).1 = XBits.ofCanon (X87.sqrtBitsPC pc rm a).1 from rfl,
-    XBits.ofCanon_dropJ]
+  · exact fsqrtP_eq_spec _ (by decide) rm x
+  · exact fsqrtP_eq_spec _ (by decide) rm x
+  · rw [X87.fsqrtPC_extended]; exact Fast.fsqrt_eq_spec rm x
 
 end Fast
 end X87

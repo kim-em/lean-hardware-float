@@ -9,14 +9,14 @@ import X86FloatTest.X87Obs
 /-!
 # Which inputs reach the fallbacks under precision control (block `x87-pc-paths`)
 
-Test code only; the milestone 20d counterpart of `X87PathCount.lean`.  The
+Test code only; the full-control-word counterpart of `X87PathCount.lean`.  The
 classifiers of `X87PathsPC.lean`, each pinned to its dispatch there, are
-evaluated over the 20d observation reports (`pc.txt`, `pcb.txt`,
+evaluated over the observation reports (`pc.txt`, `pcb.txt`,
 `unmasked.txt` of both machines under `tests/hw/x87/observations/`), random
 operands at precision control single, double and extended under six
 exception-mask settings and the four rounding modes, and a few targeted
-inputs.  At extended the arithmetic itself is the 20c dispatch, counted by
-`x87-paths`; here only its `exec…` resolution (tininess and the
+inputs.  At extended the arithmetic itself is the extended dispatch, counted by
+`x87-paths`; here only its `…Exec` resolution (tininess and the
 bias-adjusted result) is counted.  The block fails when:
 
 * a fallback runs on an input outside its documented classes (each class
@@ -50,9 +50,7 @@ The documented classes, per fallback:
   underflow unmasked.
 * `tinyRef`: `U1` a zero, subnormal, infinite or NaN memory operand, with
   underflow unmasked and no earlier exception; `U2` a register operand that
-  is a zero, an infinity, a NaN or unsupported, likewise (for the operand
-  form `execArith`, an operand whose canonical register is such; an
-  unsupported operand reads no fallback).
+  is a zero, an infinity, a NaN or unsupported, likewise.
 * `rebiasRef`, read by the underflow branch (underflow unmasked, a tiny
   result): `V1` a zero, subnormal, infinite or NaN memory operand; `V2` a
   register operand that is not finite and nonzero (`x + 0` with `x`
@@ -63,7 +61,7 @@ The documented classes, per fallback:
   control single).  A `V3`/`V4` hit is not underflow coverage.
 * `storeTinyRef`: `E1` a stored register that is a zero, an infinity, a
   NaN or unsupported, with underflow unmasked.
-* `rndSlow` (the 20c rounding, in the bias-adjusted result at extended):
+* `rndSlow` (the extended rounding, in the bias-adjusted result at extended):
   `R2` the 64-bit truncation of the shifted rounding input is all ones.
 -/
 
@@ -96,7 +94,7 @@ def rndClassP (pc : Precision) (c : U128) (j : Int) : Option String :=
 
 /-- The rounding input of the exact result on two registers. -/
 def twoInP (op : ArithOp) (x y : F80) : Option (Bool × U128 × Int) :=
-  match finW x, finW y with
+  match finW (Ext.ofBits x), finW (Ext.ofBits y) with
   | some (s1, e1, m1, _), some (s2, e2, m2, _) => opInP op s1 e1 m1 s2 e2 m2
   | _, _ => none
 
@@ -161,31 +159,32 @@ def vClass (ovf mem regs : Bool) : Option String :=
 /-- The resolution of a step: `tinyRef`, `tinySlow`, `rebiasRef`, the
 rounding of the bias-adjusted result, and the specification's memory
 operand (`mem`: its name and whether it is special). -/
-def stepSite (t : Tally) (env : X87.Env) (op : ArithOp) (pc : Precision) (r : F80 × Status) (g : Bool)
+def stepSite (t : Tally) (env : X87.Env) (op : ArithOp) (pc : Precision) (r : Ext × Status) (g : Bool)
     (x y : F80) (o : Operand) (mem : Option (String × Bool)) (normal : Bool) (what : String) : Tally :=
   Id.run do
   let mut t := t
-  let tv := tinyV prodP env op pc g x y o
+  let (ex, ey) : Ext × Ext := (.ofBits x, .ofBits y)
+  let tv := tinyV prodP env op pc g ex ey o
   let memSp := match mem with | some (_, b) => b | none => false
   let bad := regBad x || regBad y
-  if stepTinyRefCls env op r g x y then
+  if stepTinyRefCls env op r g ex ey then
     t := hitP t "tinyRef" (if !g && memSp then some "U1" else if g && bad then some "U2" else none)
       normal s!"tinyRef {what}"
-  if stepTinySlowCls env op pc r g x y then
+  if stepTinySlowCls env op pc r g ex ey then
     t := hitP t "tinySlow" (tClass (twoInP op x y)) normal s!"tinySlow {what}"
-  if stepRebiasRefCls env op r tv g x y then
+  if stepRebiasRefCls env op r tv g ex ey then
     t := hitP t "rebiasRef" (vClass (ovfBranch env.cw r.2.flags) (!g && memSp) (g && bad)) normal
       s!"rebiasRef {what}"
-  if stepRebiasRndCls env op pc r tv g x y then
+  if stepRebiasRndCls env op pc r tv g ex ey then
     for ovf in [true, false] do
-      if rebiasAt env.cw r.2.flags tv ovf && g && rebiasRndCls op pc env.mode x y ovf then
+      if rebiasAt env.cw r.2.flags tv ovf && g && rebiasRndCls op pc env.mode ex ey ovf then
         let i := (twoInP op x y).map fun (n, c, j) => (n, c, j + rebiasShift ovf)
         if isExt pc then
           t := hitP t "rndSlow" (i.bind fun (_, c, j) => rndClass c j) normal s!"rebias {what}"
         else
           t := hitP t "rndSlowP" (i.bind fun (_, c, j) => rndClassP pc c j) normal s!"rebias {what}"
   if let some (nm, sp) := mem then
-    if stepOpCls env op r tv g x y then
+    if stepOpCls env op r tv g ex ey then
       t := hitP t nm (if sp then some "M1" else if bad || exactZero op x y then some "M2" else none)
         normal s!"{nm} {what}"
   return t
@@ -201,14 +200,13 @@ def regSite (t : Tally) (env : X87.Env) (op : ArithOp) (x y : F80) : Tally := Id
   let normal := isNormal x && isNormal y
   let mut t := { t with evals := t.evals + 1 }
   if !isExt pc then
-    if twoPRndCls op pc rm x y then t := hitP t "rndSlowP" ((twoInP op x y).bind fun (_, c, j) => rndClassP pc c j) normal what
-    if twoPCls op pc rm x y then t := hitP t "arithRefP" (refClass op x y false) normal what
-  let r := arithRegPCk prodP op pc rm x y
+    if twoPRndCls op pc rm (.ofBits x) (.ofBits y) then t := hitP t "rndSlowP" ((twoInP op x y).bind fun (_, c, j) => rndClassP pc c j) normal what
+    if twoPCls op pc rm (.ofBits x) (.ofBits y) then t := hitP t "arithRefP" (refClass op x y false) normal what
+  let r := arithRegPCk prodP op pc rm (.ofBits x) (.ofBits y)
   return stepSite t env op pc r true x y (reg y) none normal what
 
-/-- The operand form `execArith` on two operands, with its own resolution
-(`tinyO`, `rebiasO` on the canonical registers; nothing for an unsupported
-operand). -/
+/-- The operand form `opBP` (`Fast.arithOp` at single and double) on two
+operands. -/
 def opSite (t : Tally) (env : X87.Env) (op : ArithOp) (ox oy : Operand) : Tally := Id.run do
   let some pc := env.ready? | return t
   let rm := env.mode
@@ -224,23 +222,6 @@ def opSite (t : Tally) (env : X87.Env) (op : ArithOp) (ox oy : Operand) : Tally 
     if opBPRndCls op pc rm ox oy then
       t := hitP t "rndSlowP" ((twoInP op x y).bind fun (_, c, j) => rndClassP pc c j) normal what
     if opBPCls op pc rm ox oy then t := hitP t "arithRefP" (refClass op x y marked) normal what
-  let r := arithPCk prodP op pc rm ox oy
-  let tv := tinyOV prodP env op pc ox oy
-  let bad := regBad x || regBad y
-  if opTinyRefCls env op r ox oy then
-    t := hitP t "tinyRef" (if bad then some "U2" else none) normal s!"tinyRef {what}"
-  if opTinySlowCls env op pc r ox oy then
-    t := hitP t "tinySlow" (tClass (twoInP op x y)) normal s!"tinySlow {what}"
-  if opRebiasRefCls env op r tv ox oy then
-    t := hitP t "rebiasRef" (vClass (ovfBranch env.cw r.2.flags) false bad) normal s!"rebiasRef {what}"
-  if opRebiasRndCls env op pc r tv ox oy then
-    for ovf in [true, false] do
-      if rebiasAt env.cw r.2.flags tv ovf && rebiasRndCls op pc env.mode x y ovf then
-        let i := (twoInP op x y).map fun (n, c, j) => (n, c, j + rebiasShift ovf)
-        if isExt pc then
-          t := hitP t "rndSlow" (i.bind fun (_, c, j) => rndClass c j) normal s!"rebias {what}"
-        else
-          t := hitP t "rndSlowP" (i.bind fun (_, c, j) => rndClassP pc c j) normal s!"rebias {what}"
   return t
 
 /-- A register pair and its operand forms: as read (`reg`, marking the
@@ -255,55 +236,55 @@ def m32Site (t : Tally) (env : X87.Env) (op : ArithOp) (x : F80) (m : BitVec 32)
   let some pc := env.ready? | return t
   let rm := env.mode
   let what := s!"m32 {repr op} cw={env.cw.toNat} {x.toNat} {m.toNat}"
-  let y := (Fast.fld32 m).1
+  let y := (Fast.fld32 (.ofBits m)).1.toBits
   let sp := bin32Special m
   let normal := isNormal x && !sp
   let mut t := { t with evals := t.evals + 1 }
   if !isExt pc then
-    if m32PRndCls op pc rm x m then
+    if m32PRndCls op pc rm (.ofBits x) (.ofBits m) then
       t := hitP t "rndSlowP" ((twoInP op x y).bind fun (_, c, j) => rndClassP pc c j) normal what
-    if m32PCls op pc rm x m then
+    if m32PCls op pc rm (.ofBits x) (.ofBits m) then
       t := hitP t "arithRefP" (refClass op x y sp) normal what
       t := hitP t "mem32" (if sp then some "M1" else if regBad x || exactZero op x y then some "M2" else none)
         normal what
-  let g := bexp32W m != 0 && bexp32W m != 255
-  let r := arithM32PCk prodP op pc rm x m
+  let g := bexp32W (.ofBits m) != 0 && bexp32W (.ofBits m) != 255
+  let r := arithM32PCk prodP op pc rm (.ofBits x) (.ofBits m)
   return stepSite t env op pc r g x y (X87.mem32 m) (some ("mem32", sp)) normal what
 
 def m64Site (t : Tally) (env : X87.Env) (op : ArithOp) (x : F80) (m : BitVec 64) : Tally := Id.run do
   let some pc := env.ready? | return t
   let rm := env.mode
   let what := s!"m64 {repr op} cw={env.cw.toNat} {x.toNat} {m.toNat}"
-  let y := (Fast.fld64 m).1
+  let y := (Fast.fld64 (.ofBits m)).1.toBits
   let sp := bin64Special m
   let normal := isNormal x && !sp
   let mut t := { t with evals := t.evals + 1 }
   if !isExt pc then
-    if m64PRndCls op pc rm x m then
+    if m64PRndCls op pc rm (.ofBits x) (.ofBits m) then
       t := hitP t "rndSlowP" ((twoInP op x y).bind fun (_, c, j) => rndClassP pc c j) normal what
-    if m64PCls op pc rm x m then
+    if m64PCls op pc rm (.ofBits x) (.ofBits m) then
       t := hitP t "arithRefP" (refClass op x y sp) normal what
       t := hitP t "mem64" (if sp then some "M1" else if regBad x || exactZero op x y then some "M2" else none)
         normal what
-  let g := bexp64W m != 0 && bexp64W m != 2047
-  let r := arithM64PCk prodP op pc rm x m
+  let g := bexp64W (.ofBits m) != 0 && bexp64W (.ofBits m) != 2047
+  let r := arithM64PCk prodP op pc rm (.ofBits x) (.ofBits m)
   return stepSite t env op pc r g x y (X87.mem64 m) (some ("mem64", sp)) normal what
 
 def intSite (t : Tally) (env : X87.Env) (op : ArithOp) (w : Nat) (x : F80) (n : BitVec w) : Tally := Id.run do
   let some pc := env.ready? | return t
   let rm := env.mode
   let what := s!"i{w} {repr op} cw={env.cw.toNat} {x.toNat} {n.toNat}"
-  let y := (fildK prod w n).1
+  let y := (fildK prod w n).1.toBits
   let normal := isNormal x && n.toInt != 0
   let mut t := { t with evals := t.evals + 1 }
   if !isExt pc then
-    if intPRndClsW prodP op pc rm w x n then
+    if intPRndClsW prodP op pc rm w (.ofBits x) n then
       t := hitP t "rndSlowP" ((twoInP op x y).bind fun (_, c, j) => rndClassP pc c j) normal what
-    if intPClsW prodP op pc rm w x n then
+    if intPClsW prodP op pc rm w (.ofBits x) n then
       t := hitP t "arithRefP" (refClass op x y false) normal what
       t := hitP t "memInt" (if regBad x || regBad y || exactZero op x y then some "M2" else none) normal what
   if fildRefCls w n || fildRndCls w n then t := t.fail "fild fallback" what
-  let r := arithIntPCk prodP op pc rm w x n
+  let r := arithIntPCk prodP op pc rm w (.ofBits x) n
   return stepSite t env op pc r true x y (X87.memInt w n) (some ("memInt", false)) normal what
 
 def sqrtSite (t : Tally) (env : X87.Env) (x : F80) : Tally := Id.run do
@@ -313,7 +294,7 @@ def sqrtSite (t : Tally) (env : X87.Env) (x : F80) : Tally := Id.run do
   let what := s!"sqrt cw={env.cw.toNat} {x.toNat}"
   let mut t := { t with evals := t.evals + 1 }
   let q1 := !(isNormal x || isPseudoDen x)
-  if onePCls pc rm x then
+  if onePCls pc rm (.ofBits x) then
     t := hitP t "sqrtRefP" (if q1 then some "Q1" else if q3 pc x then some "Q3" else none) (isNormal x) what
   if sqrtBPCls pc rm (reg x) then
     let marked := match reg x with | some (_, false) => false | _ => true
@@ -325,10 +306,11 @@ def fstSite (t : Tally) (env : X87.Env) (dst : Format) (x : F80) : Tally := Id.r
   let some _ := env.ready? | return t
   let what := s!"fst {dst.p} cw={env.cw.toNat} {x.toNat}"
   let mut t := { t with evals := t.evals + 1 }
-  let fl := if dst.p == 24 then (X87.fst32 env.mode x).2.flags else (X87.fst64 env.mode x).2.flags
-  if tinyForced env.cw fl && storeRefCls x then
+  let fl := if dst.p == 24 then (Ext.toF32With env.mode (.ofBits x)).2.flags
+    else (Ext.toF64With env.mode (.ofBits x)).2.flags
+  if tinyForced env.cw fl && storeRefCls (.ofBits x) then
     t := hitP t "storeTinyRef" (if regBad x then some "E1" else none) (isNormal x) what
-  if tinyForced env.cw fl && storeTinyCls dst x then
+  if tinyForced env.cw fl && storeTinyCls dst (.ofBits x) then
     let E : Int := (Nat.log2 (mOf x) : Int) + (max (beOf x) 1 : Nat) - 16446
     t := hitP t "tinySlow" (if mOf x != 0 && E == dst.emin - 1 then some "T1" else none) (isNormal x) what
   return t
@@ -423,11 +405,11 @@ def randRun (t : Tally) (n : Nat) (seed : UInt64) : Tally := Id.run do
       t := fstSite t env .binary64 (fx y)
   return t
 
-/-- The overflow branch of the bias-adjusted result by the specification
-(the review's cases): `fdiv m32fp` of `2^16383` by the smallest positive
+/-- The overflow branch of the bias-adjusted result by the specification:
+`fdiv m32fp` of `2^16383` by the smallest positive
 subnormal binary32 with OM clear and DM set (`V3`), and `0 +` the largest
 extended value at precision control single (`V4`). -/
-def codexCases (t : Tally) (rc : Nat) : Tally := Id.run do
+def overflowCases (t : Tally) (rc : Nat) : Tally := Id.run do
   let mut t := t
   for pcw in [0x000, 0x200, 0x300] do
     t := m32Site t (X87Obs.env0 (0x77 ||| pcw ||| (rc <<< 10))) .div (fx (mk80 false 0x7FFE true 0))
@@ -456,7 +438,7 @@ def targeted (t : Tally) : Tally := Id.run do
     let envO := X87Obs.env0 (0x77 ||| 0x300 ||| (rc <<< 10))
     let top := fx (mk80 false 0x7FFE true 0x7FFFFFFFFFFFFFFF)
     t := regOpSite t envO .add top top
-    t := codexCases t rc
+    t := overflowCases t rc
   return t
 
 def run (n : Nat) (seed : UInt64) : IO Tally := do
@@ -479,8 +461,8 @@ def check (n : Nat := 40) : IO (Nat × Nat) := do
   for ((fb, klass), _) in t.counts.toList do
     if !documented.contains (fb, klass) then
       fails := fails + 1; IO.println s!"FAIL x87-pc-paths {fb} class {klass} is not documented"
-  -- the review's overflow cases land in `V3`/`V4`, never in the underflow classes
-  let c := codexCases {} 0
+  -- the overflow cases land in `V3`/`V4`, never in the underflow classes
+  let c := overflowCases {} 0
   let v := fun k => c.counts.getD ("rebiasRef", k) 0
   if v "V3" == 0 || v "V4" == 0 || v "V1" != 0 || v "V2" != 0 || c.fails != 0 then
     fails := fails + 1

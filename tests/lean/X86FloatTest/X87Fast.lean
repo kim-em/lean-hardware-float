@@ -8,10 +8,12 @@ import X86FloatTest.Rng
 /-!
 # The compiled x87 API against the x87 reference (block `x87-fast`)
 
-The public `X86Float.X87` functions are compiled through their `@[csimp]`
-hooks to the fast implementations (`X86Float/X87/Fast*.lean`); this block
-runs them against the reference implementation `X86Float.X87.Ref` (exact
-integer arithmetic, no hooks) on edge and random 80-bit encodings, every
+The public `X86Float.X87.Ext` functions are compiled through their
+`@[csimp]` hooks to the fast implementations (`X86Float/X87/Fast*.lean`);
+this block runs them, and the fast operand forms `Fast.arithOp`,
+`Fast.sqrtOp`, `Fast.compare` and `Fast.fild`, against the reference
+implementation `X86Float.X87.Ref` (exact integer arithmetic, no hooks) on
+edge and random 80-bit encodings, every
 class included (zeros, denormals, pseudo-denormals, normals, unnormals,
 infinities, pseudo-infinities, quiet, signalling and pseudo-NaNs), in every
 rounding mode, and on edge and random binary32, binary64 and integer
@@ -23,7 +25,10 @@ namespace X87Fast
 
 open IEEEFloat X86Float X87
 
-def x80 (se : Nat) (m : Nat) : F80 := BitVec.ofNat 80 (se * 2 ^ 64 + m)
+def x80 (se : Nat) (m : Nat) : Ext := Ext.ofBits (BitVec.ofNat 80 (se * 2 ^ 64 + m))
+
+/-- The operand that the specification reads from a register. -/
+def opd (x : Ext) : Operand := x.toBits.operand
 
 def modes : List RoundingMode := [.nearestEven, .nearestAway, .towardZero, .up, .down, .odd]
 
@@ -46,7 +51,7 @@ def edgeSigs : List Nat :=
    0x8000000000000400, 0x8000000000000C00, 0xFFFFFF8000000000, 0xFFFFFFFFFFFFF800,
    0x8000000080000000, 0xBFFFFFFFFFFFFFFF, 0x3FFFFFFFFFFFFFFF, 0x0000000000000400]
 
-def inputs80 : Array F80 := Id.run do
+def inputs80 : Array Ext := Id.run do
   let mut out := #[]
   for se in edgeExps do
     for m in edgeSigs do
@@ -68,25 +73,27 @@ def inputs80 : Array F80 := Id.run do
     out := out.push (x80 se m)
   return out
 
-def inputs64 : Array (BitVec 64) := Id.run do
-  let mut out : Array (BitVec 64) := #[0, 1, 0x000FFFFFFFFFFFFF, 0x0010000000000000, 0x7FEFFFFFFFFFFFFF,
+def inputs64 : Array F64 := Id.run do
+  let mut out : Array F64 := (#[0, 1, 0x000FFFFFFFFFFFFF, 0x0010000000000000, 0x7FEFFFFFFFFFFFFF,
     0x7FF0000000000000, 0x7FF0000000000001, 0x7FF8000000000000, 0x7FFFFFFFFFFFFFFF,
-    0x8000000000000000, 0x8000000000000001, 0xFFF0000000000000, 0x3FF0000000000000]
+    0x8000000000000000, 0x8000000000000001, 0xFFF0000000000000, 0x3FF0000000000000] :
+      Array (BitVec 64)).map F64.ofBits
   let mut g := Rng.ofSeed 0x6464
   for _ in [0:1000] do
     let (a, g1) := g.next
     g := g1
-    out := out.push a.toBitVec
+    out := out.push (F64.ofBits a.toBitVec)
   return out
 
-def inputs32 : Array (BitVec 32) := Id.run do
-  let mut out : Array (BitVec 32) := #[0, 1, 0x007FFFFF, 0x00800000, 0x7F7FFFFF, 0x7F800000,
-    0x7F800001, 0x7FC00000, 0x80000000, 0x80000001, 0xFF800000, 0x3F800000]
+def inputs32 : Array F32 := Id.run do
+  let mut out : Array F32 := (#[0, 1, 0x007FFFFF, 0x00800000, 0x7F7FFFFF, 0x7F800000,
+    0x7F800001, 0x7FC00000, 0x80000000, 0x80000001, 0xFF800000, 0x3F800000] :
+      Array (BitVec 32)).map F32.ofBits
   let mut g := Rng.ofSeed 0x3232
   for _ in [0:1000] do
     let (a, g1) := g.next
     g := g1
-    out := out.push a.toUInt32.toBitVec
+    out := out.push (F32.ofBits a.toUInt32.toBitVec)
   return out
 
 def ints : Array Int := Id.run do
@@ -108,7 +115,8 @@ The specification of each operation is spelled out here from its parts
 (`arith2`, `Spec.sqrt`, `Spec.fma`, `Spec.compare`), which carry no hooks,
 so these calls run the specification's own definitions. -/
 
-def specArith (op : ArithOp) (rm : RoundingMode) (x y : Operand) : F80 × Status :=
+def specArith (op : ArithOp) (rm : RoundingMode) (x y : Operand) : Ext × Status :=
+  Ext.lift <|
   match op with
   | .add => arith2 (Spec.add x87Policy fmt rm) (· + ·) x y
   | .sub => arith2 (Spec.sub x87Policy fmt rm) (· - ·) x y
@@ -117,8 +125,8 @@ def specArith (op : ArithOp) (rm : RoundingMode) (x y : Operand) : F80 × Status
   | .div => arith2 (Spec.div x87Policy fmt rm) (· / ·) x y
   | .divr => arith2 (Spec.div x87Policy fmt rm) (· / ·) y x
 
-def specSqrt (rm : RoundingMode) (x : Operand) : F80 × Status :=
-  match x with
+def specSqrt (rm : RoundingMode) (x : Operand) : Ext × Status :=
+  Ext.lift <| match x with
   | some (a, d) =>
     let r := Spec.sqrt x87Policy fmt rm a
     let fl := markDE d [a] r.2
@@ -126,8 +134,8 @@ def specSqrt (rm : RoundingMode) (x : Operand) : F80 × Status :=
     (ofCanon r.1, { flags := fl, c1 := c1 })
   | none => unsupportedResult
 
-def specFma (rm : RoundingMode) (x y z : F80) : F80 × Status :=
-  match x.operand, y.operand, z.operand with
+def specFma (rm : RoundingMode) (x y z : Ext) : Ext × Status :=
+  Ext.lift <| match opd x, opd y, opd z with
   | some (a, da), some (b, db), some (c, dc) =>
     let r := Spec.fma x87Policy fmt rm a b c
     let fl := markDE (da || db || dc) [a, b, c] r.2
@@ -146,7 +154,7 @@ def ops : List ArithOp := [.add, .sub, .subr, .mul, .div, .divr]
 
 /-- Operand pairs: random encodings of every class, and normals of nearby
 exponents (cancellation, carries, quotients near 1). -/
-def pairs80 : Array (F80 × F80) := Id.run do
+def pairs80 : Array (Ext × Ext) := Id.run do
   let mut out := #[]
   let mut g := Rng.ofSeed 0x2020
   for _ in [0:600] do
@@ -179,7 +187,7 @@ def pairs80 : Array (F80 × F80) := Id.run do
 
 /-- Triples for `fma`: random encodings, and normals whose addend lies at
 every offset from the product, its negated product among them. -/
-def triples80 : Array (F80 × F80 × F80) := Id.run do
+def triples80 : Array (Ext × Ext × Ext) := Id.run do
   let mut out := #[]
   let mut g := Rng.ofSeed 0xF3A
   for _ in [0:300] do
@@ -203,7 +211,7 @@ def triples80 : Array (F80 × F80 × F80) := Id.run do
     let s := fun (k : UInt64) => if c &&& k != 0 then 0x8000 else 0
     let x := x80 (s 1 + e1) (a.toNat ||| 2 ^ 63)
     let y := x80 (s 2 + e2) (b.toNat ||| 2 ^ 63)
-    let z := if i % 7 == 0 then (X87.arithReg .mul .nearestEven x y).1 ^^^ 0x80000000000000000000
+    let z := if i % 7 == 0 then (Ext.mulWith .nearestEven x y).1.neg
       else x80 (s 4 + e3.toNat) (d.toNat ||| 2 ^ 63)
     out := out.push (x, y, z)
   return out
@@ -214,48 +222,48 @@ def checkArith (maxReport : Nat) : IO (Nat × Nat) := do
   let fail (name : String) (fails : Nat) : IO Unit := do
     if fails < maxReport then IO.println s!"FAIL x87-fast {name}"
   for (x, y) in pairs80 do
-    let h := s!"{x.toNat} {y.toNat}"
+    let h := s!"{x.toBits.toNat} {y.toBits.toNat}"
     for rm in modes do
       for op in ops do
         checked := checked + 2
-        if arithReg op rm x y != specArith op rm x.operand y.operand then
+        if Ext.arithWith op rm x y != specArith op rm (opd x) (opd y) then
           fail s!"arithReg {repr op} {repr rm} {h}" fails; fails := fails + 1
-        if arith op rm x.operand y.operand != specArith op rm x.operand y.operand then
+        if X87.Fast.arithOp op rm (opd x) (opd y) != specArith op rm (opd x) (opd y) then
           fail s!"arith {repr op} {repr rm} {h}" fails; fails := fails + 1
       checked := checked + 4
-      if add rm x.operand y.operand != specArith .add rm x.operand y.operand then
+      if Ext.addWith rm x y != specArith .add rm (opd x) (opd y) then
         fail s!"add {repr rm} {h}" fails; fails := fails + 1
-      if sub rm x.operand y.operand != specArith .sub rm x.operand y.operand then
+      if Ext.subWith rm x y != specArith .sub rm (opd x) (opd y) then
         fail s!"sub {repr rm} {h}" fails; fails := fails + 1
-      if mul rm x.operand y.operand != specArith .mul rm x.operand y.operand then
+      if Ext.mulWith rm x y != specArith .mul rm (opd x) (opd y) then
         fail s!"mul {repr rm} {h}" fails; fails := fails + 1
-      if div rm x.operand y.operand != specArith .div rm x.operand y.operand then
+      if Ext.divWith rm x y != specArith .div rm (opd x) (opd y) then
         fail s!"div {repr rm} {h}" fails; fails := fails + 1
     for sig in [false, true] do
       checked := checked + 1
-      if compare sig x.operand y.operand != specCompare sig x.operand y.operand then
+      if X87.Fast.compare sig (opd x) (opd y) != specCompare sig (opd x) (opd y) then
         fail s!"compare {sig} {h}" fails; fails := fails + 1
-    let ce := specCompare true x.operand y.operand
-    let cq := specCompare false x.operand y.operand
+    let ce := specCompare true (opd x) (opd y)
+    let cq := specCompare false (opd x) (opd y)
     checked := checked + 4
-    if fcom x y != cmpOutcome cmpCodes ce then fail s!"fcom {h}" fails; fails := fails + 1
-    if fucom x y != cmpOutcome cmpCodes cq then fail s!"fucom {h}" fails; fails := fails + 1
-    if fcomi x y != cmpOutcomeI cmpCodes ce then fail s!"fcomi {h}" fails; fails := fails + 1
-    if fucomi x y != cmpOutcomeI cmpCodes cq then fail s!"fucomi {h}" fails; fails := fails + 1
+    if Ext.fcom x y != cmpOutcome cmpCodes ce then fail s!"fcom {h}" fails; fails := fails + 1
+    if Ext.fucom x y != cmpOutcome cmpCodes cq then fail s!"fucom {h}" fails; fails := fails + 1
+    if Ext.fcomi x y != cmpOutcomeI cmpCodes ce then fail s!"fcomi {h}" fails; fails := fails + 1
+    if Ext.fucomi x y != cmpOutcomeI cmpCodes cq then fail s!"fucomi {h}" fails; fails := fails + 1
     for p in [CmpPred.eq, .lt, .le, .gt, .unordered, .ne] do
       for sig in [false, true] do
         checked := checked + 1
-        let r := specCompare (p.signals sig) x.operand y.operand
-        if cmpPredWith sig p x y != (p.holds r.1, r.2) then
+        let r := specCompare (p.signals sig) (opd x) (opd y)
+        if Ext.cmpPredWith sig p x y != (p.holds r.1, r.2) then
           fail s!"cmpPredWith {sig} {h}" fails; fails := fails + 1
   for x in inputs80 do
     for rm in modes do
       checked := checked + 2
-      if fsqrt rm x != specSqrt rm x.operand then fail s!"fsqrt {repr rm} {x.toNat}" fails; fails := fails + 1
-      if sqrt rm x.operand != specSqrt rm x.operand then fail s!"sqrt {repr rm} {x.toNat}" fails; fails := fails + 1
+      if Ext.sqrtWith rm x != specSqrt rm (opd x) then fail s!"sqrtWith {repr rm} {x.toBits.toNat}" fails; fails := fails + 1
+      if X87.Fast.sqrtOp rm (opd x) != specSqrt rm (opd x) then fail s!"sqrtOp {repr rm} {x.toBits.toNat}" fails; fails := fails + 1
     checked := checked + 1
-    if ftst x != cmpOutcome cmpCodes (specCompare true x.operand (some (Spec.zero fmt false, false))) then
-      fail s!"ftst {x.toNat}" fails; fails := fails + 1
+    if Ext.ftst x != cmpOutcome cmpCodes (specCompare true (opd x) (some (Spec.zero fmt false, false))) then
+      fail s!"ftst {x.toBits.toNat}" fails; fails := fails + 1
   for ((x, y), i) in pairs80.zipIdx do
     let m64 := inputs64[i % inputs64.size]!
     let m32 := inputs32[i % inputs32.size]!
@@ -263,27 +271,27 @@ def checkArith (maxReport : Nat) : IO (Nat × Nat) := do
     for rm in [RoundingMode.nearestEven, .down] do
       for op in ops do
         checked := checked + 4
-        if arithM64 op rm x m64 != specArith op rm x.operand (mem64 m64) then
-          fail s!"arithM64 {repr op} {repr rm} {x.toNat} {m64.toNat}" fails; fails := fails + 1
-        if arithM32 op rm x m32 != specArith op rm x.operand (mem32 m32) then
-          fail s!"arithM32 {repr op} {repr rm} {x.toNat} {m32.toNat}" fails; fails := fails + 1
-        let n16 := BitVec.ofInt 16 n
-        let n32 := BitVec.ofInt 32 n
-        if arithInt op rm 16 x n16 != specArith op rm x.operand (memInt 16 n16) then
-          fail s!"arithInt 16 {repr op} {repr rm} {x.toNat} {n}" fails; fails := fails + 1
-        if arithInt op rm 32 x n32 != specArith op rm x.operand (memInt 32 n32) then
-          fail s!"arithInt 32 {repr op} {repr rm} {x.toNat} {n}" fails; fails := fails + 1
+        if Ext.arithF64With op rm x m64 != specArith op rm (opd x) (mem64 m64.toBits) then
+          fail s!"arithF64With {repr op} {repr rm} {x.toBits.toNat} {m64.toBits.toNat}" fails; fails := fails + 1
+        if Ext.arithF32With op rm x m32 != specArith op rm (opd x) (mem32 m32.toBits) then
+          fail s!"arithF32With {repr op} {repr rm} {x.toBits.toNat} {m32.toBits.toNat}" fails; fails := fails + 1
+        let n16 := Int16.ofInt n
+        let n32 := Int32.ofInt n
+        if Ext.arithInt16With op rm x n16 != specArith op rm (opd x) (memInt 16 n16.toBitVec) then
+          fail s!"arithInt16With {repr op} {repr rm} {x.toBits.toNat} {n}" fails; fails := fails + 1
+        if Ext.arithInt32With op rm x n32 != specArith op rm (opd x) (memInt 32 n32.toBitVec) then
+          fail s!"arithInt32With {repr op} {repr rm} {x.toBits.toNat} {n}" fails; fails := fails + 1
     checked := checked + 2
-    if fcomM64 x m64 != cmpOutcome cmpCodes (specCompare true x.operand (mem64 m64)) then
-      fail s!"fcomM64 {x.toNat} {m64.toNat}" fails; fails := fails + 1
-    if fcomM32 x m32 != cmpOutcome cmpCodes (specCompare true x.operand (mem32 m32)) then
-      fail s!"fcomM32 {x.toNat} {m32.toNat}" fails; fails := fails + 1
+    if Ext.fcomF64 x m64 != cmpOutcome cmpCodes (specCompare true (opd x) (mem64 m64.toBits)) then
+      fail s!"fcomF64 {x.toBits.toNat} {m64.toBits.toNat}" fails; fails := fails + 1
+    if Ext.fcomF32 x m32 != cmpOutcome cmpCodes (specCompare true (opd x) (mem32 m32.toBits)) then
+      fail s!"fcomF32 {x.toBits.toNat} {m32.toBits.toNat}" fails; fails := fails + 1
     let _ := y
   for (x, y, z) in triples80 do
     for rm in modes do
       checked := checked + 1
-      if fma rm x y z != specFma rm x y z then
-        fail s!"fma {repr rm} {x.toNat} {y.toNat} {z.toNat}" fails; fails := fails + 1
+      if Ext.fmaWith rm x y z != specFma rm x y z then
+        fail s!"fmaWith {repr rm} {x.toBits.toNat} {y.toBits.toNat} {z.toBits.toNat}" fails; fails := fails + 1
   return (checked, fails)
 
 /-- Block `x87-fast`: (checked, failures). -/
@@ -293,53 +301,65 @@ def check (maxReport : Nat := 20) : IO (Nat × Nat) := do
   let fail (name : String) (fails : Nat) : IO Unit := do
     if fails < maxReport then IO.println s!"FAIL x87-fast {name}"
   for x in inputs80 do
-    let hx := s!"{x.toNat}"
+    let hx := s!"{x.toBits.toNat}"
     for rm in modes do
       checked := checked + 2
-      if fst32 rm x != Ref.fst32 rm x then fail s!"fst32 {repr rm} {hx}" fails; fails := fails + 1
-      if fst64 rm x != Ref.fst64 rm x then fail s!"fst64 {repr rm} {hx}" fails; fails := fails + 1
-      for w in [16, 32, 64] do
-        checked := checked + 1
-        if fist rm w x != Ref.fist rm w x then fail s!"fist {repr rm} {w} {hx}" fails; fails := fails + 1
-    for w in [16, 32, 64] do
-      checked := checked + 1
-      if fisttp w x != Ref.fisttp w x then fail s!"fisttp {w} {hx}" fails; fails := fails + 1
+      if Ext.toF32With rm x != (F32.ofBits (Ref.fst32 rm x.toBits).1, (Ref.fst32 rm x.toBits).2) then fail s!"toF32With {repr rm} {hx}" fails; fails := fails + 1
+      if Ext.toF64With rm x != (F64.ofBits (Ref.fst64 rm x.toBits).1, (Ref.fst64 rm x.toBits).2) then fail s!"toF64With {repr rm} {hx}" fails; fails := fails + 1
+      checked := checked + 3
+      let (a, s) := Ext.cvt16With rm x
+      if (a.toBitVec, s) != Ref.fist rm 16 x.toBits then fail s!"cvt16With {repr rm} {hx}" fails; fails := fails + 1
+      let (a, s) := Ext.cvt32With rm x
+      if (a.toBitVec, s) != Ref.fist rm 32 x.toBits then fail s!"cvt32With {repr rm} {hx}" fails; fails := fails + 1
+      let (a, s) := Ext.cvt64With rm x
+      if (a.toBitVec, s) != Ref.fist rm 64 x.toBits then fail s!"cvt64With {repr rm} {hx}" fails; fails := fails + 1
+    checked := checked + 3
+    let (a, s) := Ext.cvtt16With x
+    if (a.toBitVec, s) != Ref.fisttp 16 x.toBits then fail s!"cvtt16With {hx}" fails; fails := fails + 1
+    let (a, s) := Ext.cvtt32With x
+    if (a.toBitVec, s) != Ref.fisttp 32 x.toBits then fail s!"cvtt32With {hx}" fails; fails := fails + 1
+    let (a, s) := Ext.cvtt64With x
+    if (a.toBitVec, s) != Ref.fisttp 64 x.toBits then fail s!"cvtt64With {hx}" fails; fails := fails + 1
     checked := checked + 13
-    if toInt16? x != Ref.toInt16? x then fail s!"toInt16? {hx}" fails; fails := fails + 1
-    if toInt32? x != Ref.toInt32? x then fail s!"toInt32? {hx}" fails; fails := fails + 1
-    if toInt64? x != Ref.toInt64? x then fail s!"toInt64? {hx}" fails; fails := fails + 1
-    if toUInt16? x != Ref.toUInt16? x then fail s!"toUInt16? {hx}" fails; fails := fails + 1
-    if toUInt32? x != Ref.toUInt32? x then fail s!"toUInt32? {hx}" fails; fails := fails + 1
-    if toUInt64? x != Ref.toUInt64? x then fail s!"toUInt64? {hx}" fails; fails := fails + 1
-    if toInt128? x != Ref.toInt128? x then fail s!"toInt128? {hx}" fails; fails := fails + 1
-    if toUInt128? x != Ref.toUInt128? x then fail s!"toUInt128? {hx}" fails; fails := fails + 1
-    if cls x != Ref.cls x then fail s!"cls {hx}" fails; fails := fails + 1
-    if fxamClass x != Ref.fxamClass x then fail s!"fxamClass {hx}" fails; fails := fails + 1
-    if fxam x != Ref.fxam x then fail s!"fxam {hx}" fails; fails := fails + 1
-    if fchs x != Ref.fchs x then fail s!"fchs {hx}" fails; fails := fails + 1
-    if fabs x != Ref.fabs x then fail s!"fabs {hx}" fails; fails := fails + 1
+    if x.toInt16? != Ref.toInt16? x.toBits then fail s!"toInt16? {hx}" fails; fails := fails + 1
+    if x.toInt32? != Ref.toInt32? x.toBits then fail s!"toInt32? {hx}" fails; fails := fails + 1
+    if x.toInt64? != Ref.toInt64? x.toBits then fail s!"toInt64? {hx}" fails; fails := fails + 1
+    if x.toUInt16? != Ref.toUInt16? x.toBits then fail s!"toUInt16? {hx}" fails; fails := fails + 1
+    if x.toUInt32? != Ref.toUInt32? x.toBits then fail s!"toUInt32? {hx}" fails; fails := fails + 1
+    if x.toUInt64? != Ref.toUInt64? x.toBits then fail s!"toUInt64? {hx}" fails; fails := fails + 1
+    if x.toInt128? != Ref.toInt128? x.toBits then fail s!"toInt128? {hx}" fails; fails := fails + 1
+    if x.toUInt128? != Ref.toUInt128? x.toBits then fail s!"toUInt128? {hx}" fails; fails := fails + 1
+    if x.cls != Ref.cls x.toBits then fail s!"cls {hx}" fails; fails := fails + 1
+    if x.fxamClass != Ref.fxamClass x.toBits then fail s!"fxamClass {hx}" fails; fails := fails + 1
+    if x.fxam != Ref.fxam x.toBits then fail s!"fxam {hx}" fails; fails := fails + 1
+    if (x.neg, (Ref.fchs x.toBits).2) != Ext.lift (Ref.fchs x.toBits) then fail s!"neg {hx}" fails; fails := fails + 1
+    if (x.abs, (Ref.fabs x.toBits).2) != Ext.lift (Ref.fabs x.toBits) then fail s!"abs {hx}" fails; fails := fails + 1
   for a in inputs64 do
     checked := checked + 2
-    if fld64 a != Ref.fld64 a then fail s!"fld64 {a.toNat}" fails; fails := fails + 1
-    if fild 64 a != Ref.fild 64 a then fail s!"fild 64 {a.toNat}" fails; fails := fails + 1
-    let n64 : Int64 := ⟨⟨a⟩⟩
-    let u64 : UInt64 := ⟨a⟩
+    let hb := s!"{a.toBits.toNat}"
+    if Ext.ofF64With a != Ext.lift (Ref.fld64 a.toBits) then fail s!"ofF64With {hb}" fails; fails := fails + 1
+    if X87.Fast.fild 64 a.toBits != Ext.lift (Ref.fild 64 a.toBits) then fail s!"fild 64 {hb}" fails; fails := fails + 1
+    let n64 : Int64 := ⟨⟨a.toBits⟩⟩
+    let u64 : UInt64 := ⟨a.toBits⟩
     checked := checked + 2
-    if ofInt64 n64 != Ref.ofInt64 n64 then fail s!"ofInt64 {a.toNat}" fails; fails := fails + 1
-    if ofUInt64 u64 != Ref.ofUInt64 u64 then fail s!"ofUInt64 {a.toNat}" fails; fails := fails + 1
+    if Ext.ofInt64 n64 != Ext.ofBits (Ref.ofInt64 n64) then fail s!"ofInt64 {hb}" fails; fails := fails + 1
+    if Ext.ofUInt64 u64 != Ext.ofBits (Ref.ofUInt64 u64) then fail s!"ofUInt64 {hb}" fails; fails := fails + 1
   for a in inputs32 do
     checked := checked + 3
-    if fld32 a != Ref.fld32 a then fail s!"fld32 {a.toNat}" fails; fails := fails + 1
-    if fild 32 a != Ref.fild 32 a then fail s!"fild 32 {a.toNat}" fails; fails := fails + 1
-    let a16 : BitVec 16 := a.truncate 16
-    if fild 16 a16 != Ref.fild 16 a16 then fail s!"fild 16 {a16.toNat}" fails; fails := fails + 1
+    let hb := s!"{a.toBits.toNat}"
+    if Ext.ofF32With a != Ext.lift (Ref.fld32 a.toBits) then fail s!"ofF32With {hb}" fails; fails := fails + 1
+    if (Ext.ofInt32 (Int32.ofBitVec a.toBits), ({} : Status)) != Ext.lift (Ref.fild 32 a.toBits) then
+      fail s!"ofInt32 {hb}" fails; fails := fails + 1
+    let a16 : BitVec 16 := a.toBits.truncate 16
+    if (Ext.ofInt16 (Int16.ofBitVec a16), ({} : Status)) != Ext.lift (Ref.fild 16 a16) then
+      fail s!"ofInt16 {a16.toNat}" fails; fails := fails + 1
   for n in ints do
     for rm in modes do
       checked := checked + 3
-      if ofInt rm n != Ref.ofInt rm n then fail s!"ofInt {repr rm} {n}" fails; fails := fails + 1
+      if Ext.ofIntWith rm n != Ext.lift (Ref.ofInt rm n) then fail s!"ofIntWith {repr rm} {n}" fails; fails := fails + 1
       let b := BitVec.ofInt 128 n
-      if ofInt128With rm b != Ref.ofInt128With rm b then fail s!"ofInt128With {repr rm} {n}" fails; fails := fails + 1
-      if ofUInt128With rm b != Ref.ofUInt128With rm b then fail s!"ofUInt128With {repr rm} {n}" fails; fails := fails + 1
+      if Ext.ofInt128With rm b != Ext.lift (Ref.ofInt128With rm b) then fail s!"ofInt128With {repr rm} {n}" fails; fails := fails + 1
+      if Ext.ofUInt128With rm b != Ext.lift (Ref.ofUInt128With rm b) then fail s!"ofUInt128With {repr rm} {n}" fails; fails := fails + 1
   let (c2, f2) ← checkArith (maxReport - min maxReport fails)
   checked := checked + c2
   fails := fails + f2

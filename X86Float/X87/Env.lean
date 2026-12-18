@@ -7,8 +7,6 @@ module
 public import X86Float.X87.Arith
 public import X86Float.Theory.Env
 -- the `@[csimp]` hooks, so that the wrappers below compile to the fast operations
-public import X86Float.X87.Csimp
-public import X86Float.X87.CsimpArith
 
 open IEEEFloat
 
@@ -33,17 +31,17 @@ for the exceptions).
   the condition codes `C0 C1 C2 C3`.  `C1` and the codes are written by
   each instruction that defines them, the flags accumulate.  `TOP`, the
   stack-fault flag `SF` and the stack meaning of `C1` are out of scope
-  (PLAN.md, *Out of scope*).  `ES` and `B` (part 20d) record a pending
-  unmasked exception; with every exception masked they stay 0.
-* **Scope.** Part 20c specifies the operations at precision control
-  extended with every exception masked (`inScope`), which includes the
-  `FNINIT` and Linux default `0x037F` (`defaultCW`).  What the other
-  settings do is part 20d's: with an exception unmasked, an exception that
-  occurs is deferred and the destination may or may not be written, and
-  with `PC` single or double some instructions round to 24 or 53 bits.
-  Neither is stated here.  Outside the scope every environment-threaded
-  operation returns `none`, which means *not specified by this part*, not
-  that the instruction has no effect.  The sign-bit operations `fchs` and
+  (PLAN.md, *Out of scope*).  `ES` and `B` record a pending unmasked
+  exception; with every exception masked they stay 0.
+* **Scope.** The operations here are those at precision control extended
+  with every exception masked (`inScope`), which includes the `FNINIT` and
+  Linux default `0x037F` (`defaultCW`).  The other settings are the
+  instructions of `X86Float/X87/Exec.lean`: with an exception unmasked, an
+  exception that occurs is deferred and the destination may or may not be
+  written, and with `PC` single or double some instructions round to 24 or
+  53 bits.  Outside the scope every environment-threaded operation here
+  returns `none`, which means *not specified by this form*, not that the
+  instruction has no effect.  The sign-bit operations `fchs` and
   `fabs` and `fxam` raise no floating-point exception and do not round, so
   they are defined under every control word.
 * **Operations.** `Env.run` runs a masked operation of `X86Float.X87` in
@@ -95,8 +93,8 @@ def unmaskedAny (cw : BitVec 16) (fl : Flags) : Bool :=
 def allMasked (m : Flags) : Bool :=
   m.invalid && m.denormal && m.divByZero && m.overflow && m.underflow && m.precision
 
-/-- The control words part 20c specifies: precision control extended and
-every exception masked. -/
+/-- The control words in scope: precision control extended and every
+exception masked. -/
 @[inline] def inScope (cw : BitVec 16) : Bool :=
   (match pcOf cw with | some .extended => true | _ => false) && allMasked (masksOf cw)
 
@@ -119,7 +117,7 @@ structure SW where
   c2 : Bool := false
   c3 : Bool := false
   /-- The exception summary status `ES` (bit 7): an unmasked exception is
-  pending (part 20d).  Always 0 with every exception masked. -/
+  pending.  Always 0 with every exception masked. -/
   es : Bool := false
   /-- The FPU busy bit `B` (bit 15), which mirrors `ES`. -/
   b : Bool := false
@@ -159,7 +157,7 @@ def default : Env := {}
 /-- The rounding mode of the control word. -/
 @[inline] def mode (env : Env) : RoundingMode := rcMode env.cw
 
-/-- Is the control word in part 20c's scope (`inScope`)? -/
+/-- Is the control word in scope (`inScope`)? -/
 @[inline] def inScope (env : Env) : Bool := X87.inScope env.cw
 
 /-- `fldcw`: load a control word.  A sticky flag that the new word
@@ -205,7 +203,7 @@ def writeFxam (env : Env) (r : FxamClass × Bool) : Env :=
 
 /-- Run a masked operation (given its rounding mode) in the environment:
 in scope, its result in the control word's rounding mode, with its status
-recorded; `none` (part 20d) otherwise. -/
+recorded; `none` otherwise. -/
 @[inline] def run {α : Type} (env : Env) (op : RoundingMode → α × Status) : Option (α × Env) :=
   if env.inScope then
     let r := op env.mode
@@ -449,7 +447,7 @@ theorem unmaskedAny_of_allMasked {cw : BitVec 16} (h : allMasked (masksOf cw) = 
   simp [unmaskedAny, h1, h2, h3, h4, h5, h6]
 
 /-- **`fldcw` under an all-masked word** only loads it: nothing can be
-pending, and `ES` and `B` are unchanged (the 20c `fldcw`). -/
+pending, and `ES` and `B` are unchanged (the masked `fldcw`). -/
 theorem fldcw_of_allMasked {cw : BitVec 16} (h : allMasked (masksOf cw) = true) (env : Env) :
     env.fldcw cw = { env with cw := cw } := by
   unfold fldcw
@@ -612,8 +610,7 @@ theorem fxamEnv_flags (env : Env) (x : F80) : (fxamEnv env x).sw.flags = env.sw.
 theorem fxamEnv_c1 (env : Env) (x : F80) : (fxamEnv env x).sw.c1 = x.sign := by
   rw [fxamEnv_eq]; exact Env.writeFxam_c1 _ _
 
-/-- Outside part 20c's scope every rounding operation is unspecified here
-(part 20d). -/
+/-- Outside the scope every rounding operation is `none` here. -/
 theorem fsqrtEnv_not_inScope {env : Env} (h : env.inScope = false) (x : F80) : fsqrtEnv env x = none :=
   Env.run_of_not_inScope h _
 

@@ -88,12 +88,12 @@ def rndClass (c : U128) (j : Int) : Option String :=
   else none
 
 def twoIn (op : ArithOp) (x y : F80) : Option (Bool × U128 × Int) :=
-  match finW x, finW y with
+  match finW (Ext.ofBits x), finW (Ext.ofBits y) with
   | some (s1, e1, m1, _), some (s2, e2, m2, _) => opIn op s1 e1 m1 s2 e2 m2
   | _, _ => none
 
 def fmaInOf (x y z : F80) : Option (Bool × U128 × Int) :=
-  match finW x, finW y, finW z with
+  match finW (Ext.ofBits x), finW (Ext.ofBits y), finW (Ext.ofBits z) with
   | some (s1, e1, m1, _), some (s2, e2, m2, _), some (s3, e3, m3, _) =>
     fmaIn s1 e1 m1 s2 e2 m2 s3 e3 m3
   | _, _, _ => none
@@ -193,8 +193,8 @@ def regArith (t : Tally) (op : ArithOp) (rm : RoundingMode) (x y : F80) : Tally 
   let a1 := isSpecial x || isSpecial y
   let klass := fun (_ : Unit) => if a1 then some "A1" else if exactZero op x y then some "A2" else none
   let mut t := { t with evals := t.evals + 1 }
-  if twoRndCls op rm x y then t := t.hit "rndSlow" (rndOf (twoIn op x y)) normal what
-  if arithRegRefCls op rm x y then t := t.hit "arithRef" (klass ()) normal what
+  if twoRndCls op rm (.ofBits x) (.ofBits y) then t := t.hit "rndSlow" (rndOf (twoIn op x y)) normal what
+  if arithRegRefCls op rm (.ofBits x) (.ofBits y) then t := t.hit "arithRef" (klass ()) normal what
   -- the operand form
   let ox := reg x
   let oy := reg y
@@ -208,11 +208,11 @@ def regArith (t : Tally) (op : ArithOp) (rm : RoundingMode) (x y : F80) : Tally 
 def memArith32 (t : Tally) (op : ArithOp) (rm : RoundingMode) (x : F80) (m : BitVec 32) : Tally :=
   Id.run do
   let what := s!"m32 {repr op} {repr rm} {x.toNat} {m.toNat}"
-  let y := (Fast.fld32 m).1
+  let y := (Fast.fld32 (.ofBits m)).1.toBits
   let normal := isNormal x && !bin32Special m
   let mut t := { t with evals := t.evals + 1 }
-  if m32RndCls op rm x m then t := t.hit "rndSlow" (rndOf (twoIn op x y)) normal what
-  if m32Cls op rm x m then
+  if m32RndCls op rm (.ofBits x) (.ofBits m) then t := t.hit "rndSlow" (rndOf (twoIn op x y)) normal what
+  if m32Cls op rm (.ofBits x) (.ofBits m) then
     let klass := if isUnsupported x then none
       else if bin32Special m then some "M1"
       else if isSpecial x || exactZero op x y then some "M2" else none
@@ -224,11 +224,11 @@ def memArith32 (t : Tally) (op : ArithOp) (rm : RoundingMode) (x : F80) (m : Bit
 def memArith64 (t : Tally) (op : ArithOp) (rm : RoundingMode) (x : F80) (m : BitVec 64) : Tally :=
   Id.run do
   let what := s!"m64 {repr op} {repr rm} {x.toNat} {m.toNat}"
-  let y := (Fast.fld64 m).1
+  let y := (Fast.fld64 (.ofBits m)).1.toBits
   let normal := isNormal x && !bin64Special m
   let mut t := { t with evals := t.evals + 1 }
-  if m64RndCls op rm x m then t := t.hit "rndSlow" (rndOf (twoIn op x y)) normal what
-  if m64Cls op rm x m then
+  if m64RndCls op rm (.ofBits x) (.ofBits m) then t := t.hit "rndSlow" (rndOf (twoIn op x y)) normal what
+  if m64Cls op rm (.ofBits x) (.ofBits m) then
     let klass := if isUnsupported x then none
       else if bin64Special m then some "M1"
       else if isSpecial x || exactZero op x y then some "M2" else none
@@ -240,13 +240,13 @@ def memArith64 (t : Tally) (op : ArithOp) (rm : RoundingMode) (x : F80) (m : Bit
 def intArith (t : Tally) (op : ArithOp) (rm : RoundingMode) (w : Nat) (x : F80) (n : BitVec w) :
     Tally := Id.run do
   let what := s!"i{w} {repr op} {repr rm} {x.toNat} {n.toNat}"
-  let y := (Fast.fild w n).1
+  let y := (Fast.fild w n).1.toBits
   let normal := isNormal x && n.toInt != 0
   let mut t := { t with evals := t.evals + 1 }
-  if intRndClsW prod op rm w x n then
+  if intRndClsW prod op rm w (.ofBits x) n then
     t := t.hit "rndSlow" ((rndOf (twoIn op x y)).orElse fun _ =>
       if w ≤ 64 then none else rndClass (u128Of n.toInt.natAbs) 0) normal what
-  if intClsW prod op rm w x n then
+  if intClsW prod op rm w (.ofBits x) n then
     let a1 := isSpecial x || isSpecial y
     let a2 := exactZero op x y
     t := t.hit "memInt" (if !isUnsupported x && (a1 || a2) then some "M2" else none) normal what
@@ -260,9 +260,9 @@ def sqrtSite (t : Tally) (rm : RoundingMode) (x : F80) : Tally := Id.run do
   let mut t := { t with evals := t.evals + 1 }
   let s1 := isSpecial x || isDenormal x
   let s3 := isNormal x && !x.toNat.testBit 79 && beOf x % 2 == 0 && mOf x == 2 ^ 64 - 1
-  if fsqrtCls rm x then
+  if fsqrtCls rm (.ofBits x) then
     t := t.hit "sqrtRef" (if s1 then some "S1" else if s3 then some "S3" else none) (isNormal x) what
-  if sqrtCls rm (reg x) then
+  if sqrtOpCls rm (reg x) then
     let s2 := match reg x with | some (_, false) => false | _ => true
     t := t.hit "sqrtRef" (if s1 then some "S1" else if s2 then some "S2"
       else if s3 then some "S3" else none) (isNormal x)
@@ -273,8 +273,8 @@ def fmaSite (t : Tally) (rm : RoundingMode) (x y z : F80) : Tally := Id.run do
   let what := s!"fma {repr rm} {x.toNat} {y.toNat} {z.toNat}"
   let normal := isNormal x && isNormal y && isNormal z
   let mut t := { t with evals := t.evals + 1 }
-  if fmaRndCls rm x y z then t := t.hit "rndSlow" (rndOf (fmaInOf x y z)) normal what
-  if fmaCls rm x y z then
+  if fmaRndCls rm (.ofBits x) (.ofBits y) (.ofBits z) then t := t.hit "rndSlow" (rndOf (fmaInOf x y z)) normal what
+  if fmaCls rm (.ofBits x) (.ofBits y) (.ofBits z) then
     -- from the encodings, not from the kernel's own test `finW`
     let sp (a : F80) := isZero a || isInfNaN a || isUnsupported a
     let f1 := sp x || sp y || sp z
@@ -287,7 +287,7 @@ def cmpSite (t : Tally) (x y : F80) : Tally := Id.run do
   let what := s!"cmp {x.toNat} {y.toNat}"
   let mut t := { t with evals := t.evals + 1 }
   let c1 := !isNormal x || !isNormal y
-  if cmpCls x y then t := t.hit "compare" (if c1 then some "C1" else none) (!c1) what
+  if cmpCls (.ofBits x) (.ofBits y) then t := t.hit "compare" (if c1 then some "C1" else none) (!c1) what
   if compareCls (reg x) (reg y) then
     let marked := match reg x, reg y with | some (_, false), some (_, false) => false | _, _ => true
     t := t.hit "compare" (if c1 || marked then some "C1" else none) (!c1) s!"operand {what}"
@@ -297,8 +297,8 @@ def fcom32Site (t : Tally) (x : F80) (m : BitVec 32) : Tally := Id.run do
   let what := s!"fcom m32 {x.toNat} {m.toNat}"
   let mut t := { t with evals := t.evals + 1 }
   let normal := isNormal x && !bin32Special m
-  if fcomM32Cls m then t := t.hit "fcomM32" (if bin32Special m then some "D1" else none) normal what
-  if fcomM32CmpCls x m then
+  if fcomM32Cls (.ofBits m) then t := t.hit "fcomM32" (if bin32Special m then some "D1" else none) normal what
+  if fcomM32CmpCls (.ofBits x) (.ofBits m) then
     t := t.hit "compare" (if !isNormal x then some "C1" else none) normal what
     t := t.hit "mem32" (if !isNormal x && !bin32Special m then some "M3" else none) normal what
   return t
@@ -307,8 +307,8 @@ def fcom64Site (t : Tally) (x : F80) (m : BitVec 64) : Tally := Id.run do
   let what := s!"fcom m64 {x.toNat} {m.toNat}"
   let mut t := { t with evals := t.evals + 1 }
   let normal := isNormal x && !bin64Special m
-  if fcomM64Cls m then t := t.hit "fcomM64" (if bin64Special m then some "D1" else none) normal what
-  if fcomM64CmpCls x m then
+  if fcomM64Cls (.ofBits m) then t := t.hit "fcomM64" (if bin64Special m then some "D1" else none) normal what
+  if fcomM64CmpCls (.ofBits x) (.ofBits m) then
     t := t.hit "compare" (if !isNormal x then some "C1" else none) normal what
     t := t.hit "mem64" (if !isNormal x && !bin64Special m then some "M3" else none) normal what
   return t

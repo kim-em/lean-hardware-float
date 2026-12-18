@@ -193,7 +193,7 @@ def benchX {α : Type} [Inhabited α] (name : String) (n : Nat) (inputs : Array 
 
 /-- Random x87 encodings: sign random, biased exponent `base + [0, span)`,
 `J` set. -/
-def randX87 (n : Nat) (seed : UInt64) (base span : Nat) : Array X87.F80 := Id.run do
+def randX87 (n : Nat) (seed : UInt64) (base span : Nat) : Array X87.Ext := Id.run do
   let mut g := Rng.ofSeed seed
   let mut out := #[]
   for _ in [0:n] do
@@ -201,7 +201,7 @@ def randX87 (n : Nat) (seed : UInt64) (base span : Nat) : Array X87.F80 := Id.ru
     let (b, g2) := g1.next
     g := g2
     let se := (if b &&& 1 == 1 then 0x8000 else 0) + base + (b.toNat / 2) % span
-    out := out.push (BitVec.ofNat 80 (se * 2 ^ 64 + (a.toNat ||| 2 ^ 63)))
+    out := out.push ⟨a ||| 0x8000000000000000, se.toUInt16⟩
   return out
 
 def stN (s : X87.Status) : UInt64 := (IEEEFloat.Flags.toNat s.flags).toUInt64 ^^^ (if s.c1 then 0x100 else 0)
@@ -209,7 +209,8 @@ def fxN : X87.FxamClass → UInt64
   | .unsupported => 0 | .nan => 1 | .normal => 2 | .infinity => 3 | .zero => 4 | .empty => 5
   | .denormal => 6
 
-/-- The x87 conversions, compiled through their `@[csimp]` hooks. -/
+/-- The x87 operations on `X87.Ext`, compiled through their `@[csimp]`
+hooks. -/
 def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit := do
   let wide := randX87 4096 87 0x3F00 0x200
   let ints := randX87 4096 88 0x3FF0 0x4F
@@ -218,114 +219,125 @@ def benchX87 (n : Nat) (i64 i32 : Array (UInt64 × UInt64 × UInt64)) : IO Unit 
   let b128 (v : Option (BitVec 128)) : UInt64 := match v with
     | some b => (b.toNat % 2 ^ 64).toUInt64 ^^^ (b.toNat >>> 64).toUInt64
     | none => 0xFFFF
-  let b64 : Array (BitVec 64) := i64.map (·.1.toBitVec)
-  let b32 : Array (BitVec 32) := i32.map (·.1.toUInt32.toBitVec)
-  -- the checksum reads the low word as the fast operations do (`Nat.toUInt64`
-  -- of a big number computes a remainder in a fresh number: 60 ns a call)
-  let u80 (x : X87.F80) : UInt64 := X87.Fast.loOf x
+  let b64 : Array IEEEFloat.F64 := i64.map (⟨·.1⟩)
+  let b32 : Array IEEEFloat.F32 := i32.map (⟨·.1.toUInt32⟩)
+  -- the checksum reads the significand word
+  let u80 (x : X87.Ext) : UInt64 := x.sig
   let rm := RoundingMode.nearestEven
-  benchX "x87 fld32" n b32 fun a => let r := X87.fld32 a; u80 r.1 ^^^ stN r.2
-  benchX "x87 fld64" n b64 fun a => let r := X87.fld64 a; u80 r.1 ^^^ stN r.2
-  benchX "x87 fst32 rn" n wide fun x => let r := X87.fst32 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
-  benchX "x87 fst64 rn" n wide fun x => let r := X87.fst64 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
-  benchX "x87 fst64 up" n wide fun x => let r := X87.fst64 .up x; r.1.toNat.toUInt64 ^^^ stN r.2
-  benchX "x87 fild 64" n b64 fun a => let r := X87.fild 64 a; u80 r.1 ^^^ stN r.2
-  benchX "x87 fild 32" n b32 fun a => let r := X87.fild 32 a; u80 r.1 ^^^ stN r.2
-  benchX "x87 ofInt64" n b64 fun a => u80 (X87.ofInt64 ⟨⟨a⟩⟩)
-  benchX "x87 ofUInt64" n b64 fun a => u80 (X87.ofUInt64 ⟨a⟩)
-  benchX "x87 fist 64 rn" n ints fun x => let r := X87.fist rm 64 x; r.1.toNat.toUInt64 ^^^ stN r.2
-  benchX "x87 fist 32 rn" n ints fun x => let r := X87.fist rm 32 x; r.1.toNat.toUInt64 ^^^ stN r.2
-  benchX "x87 fist 16 down" n ints fun x => let r := X87.fist .down 16 x; r.1.toNat.toUInt64 ^^^ stN r.2
-  benchX "x87 fisttp 64" n ints fun x => let r := X87.fisttp 64 x; r.1.toNat.toUInt64 ^^^ stN r.2
-  benchX "x87 toInt64?" n ints fun x => optN (·.toUInt64) (X87.toInt64? x)
-  benchX "x87 toUInt64?" n ints fun x => optN id (X87.toUInt64? x)
-  benchX "x87 toInt32?" n ints fun x => optN (·.toUInt32.toUInt64) (X87.toInt32? x)
-  benchX "x87 toUInt16?" n ints fun x => optN (·.toUInt64) (X87.toUInt16? x)
-  benchX "x87 toInt128?" n ints128 fun x => b128 (X87.toInt128? x)
-  benchX "x87 toUInt128?" n ints128 fun x => b128 (X87.toUInt128? x)
-  benchX "x87 fxam" n wide fun x => let r := X87.fxam x; fxN r.1 ^^^ (if r.2 then 8 else 0)
-  benchX "x87 fchs" n wide fun x => let r := X87.fchs x; u80 r.1 ^^^ stN r.2
-  benchX "x87 fabs" n wide fun x => let r := X87.fabs x; u80 r.1 ^^^ stN r.2
+  benchX "x87 fld32" n b32 fun a => let r := X87.Ext.ofF32With a; u80 r.1 ^^^ stN r.2
+  benchX "x87 fld64" n b64 fun a => let r := X87.Ext.ofF64With a; u80 r.1 ^^^ stN r.2
+  benchX "x87 fst32 rn" n wide fun x => let r := X87.Ext.toF32With rm x; r.1.bits.toUInt64 ^^^ stN r.2
+  benchX "x87 fst64 rn" n wide fun x => let r := X87.Ext.toF64With rm x; r.1.bits ^^^ stN r.2
+  benchX "x87 fst64 up" n wide fun x => let r := X87.Ext.toF64With .up x; r.1.bits ^^^ stN r.2
+  benchX "x87 fild 64" n b64 fun a => u80 (X87.Ext.ofInt64 a.bits.toInt64)
+  benchX "x87 fild 32" n b32 fun a => u80 (X87.Ext.ofInt32 a.bits.toInt32)
+  benchX "x87 ofInt64" n b64 fun a => u80 (X87.Ext.ofInt64 a.bits.toInt64)
+  benchX "x87 ofUInt64" n b64 fun a => u80 (X87.Ext.ofUInt64 a.bits)
+  benchX "x87 fist 64 rn" n ints fun x => let r := X87.Ext.cvt64With rm x; r.1.toUInt64 ^^^ stN r.2
+  benchX "x87 fist 32 rn" n ints fun x => let r := X87.Ext.cvt32With rm x; r.1.toUInt32.toUInt64 ^^^ stN r.2
+  benchX "x87 fist 16 down" n ints fun x =>
+    let r := X87.Ext.cvt16With .down x; r.1.toUInt16.toUInt64 ^^^ stN r.2
+  benchX "x87 fisttp 64" n ints fun x => let r := X87.Ext.cvtt64With x; r.1.toUInt64 ^^^ stN r.2
+  benchX "x87 toInt64?" n ints fun x => optN (·.toUInt64) x.toInt64?
+  benchX "x87 toUInt64?" n ints fun x => optN id x.toUInt64?
+  benchX "x87 toInt32?" n ints fun x => optN (·.toUInt32.toUInt64) x.toInt32?
+  benchX "x87 toUInt16?" n ints fun x => optN (·.toUInt64) x.toUInt16?
+  benchX "x87 toInt128?" n ints128 fun x => b128 x.toInt128?
+  benchX "x87 toUInt128?" n ints128 fun x => b128 x.toUInt128?
+  benchX "x87 fxam" n wide fun x => let r := x.fxam; fxN r.1 ^^^ (if r.2 then 8 else 0)
+  benchX "x87 fchs" n wide fun x => u80 x.neg
+  benchX "x87 fabs" n wide fun x => u80 x.abs
   -- the arithmetic on normal registers
   let w2 := randX87 4096 90 0x3F00 0x200
   let w3 := randX87 4096 91 0x3F00 0x200
   let pairs := (wide.zip w2)
   let triples := (pairs.zip w3)
-  let pos := wide.map fun x => x &&& (0x7FFFFFFFFFFFFFFFFFFF : X87.F80)
-  benchX "x87 fadd rn" n pairs fun (x, y) => let r := X87.arithReg .add rm x y; u80 r.1 ^^^ stN r.2
-  benchX "x87 fsub rn" n pairs fun (x, y) => let r := X87.arithReg .sub rm x y; u80 r.1 ^^^ stN r.2
-  benchX "x87 fmul rn" n pairs fun (x, y) => let r := X87.arithReg .mul rm x y; u80 r.1 ^^^ stN r.2
-  benchX "x87 fdiv rn" n pairs fun (x, y) => let r := X87.arithReg .div rm x y; u80 r.1 ^^^ stN r.2
-  benchX "x87 fsqrt rn" n pos fun x => let r := X87.fsqrt rm x; u80 r.1 ^^^ stN r.2
+  let pos := wide.map X87.Ext.abs
+  benchX "x87 fadd rn" n pairs fun (x, y) => let r := X87.Ext.arithWith .add rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fsub rn" n pairs fun (x, y) => let r := X87.Ext.arithWith .sub rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fmul rn" n pairs fun (x, y) => let r := X87.Ext.arithWith .mul rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fdiv rn" n pairs fun (x, y) => let r := X87.Ext.arithWith .div rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fsqrt rn" n pos fun x => let r := X87.Ext.sqrtWith rm x; u80 r.1 ^^^ stN r.2
   -- normal binary64 operands: the stores of the second operands
-  let n64 : Array (BitVec 64) := w2.map fun x => (X87.fst64 rm x).1
-  benchX "x87 fadd m64 rn" n (wide.zip n64) fun (x, m) => let r := X87.arithM64 .add rm x m; u80 r.1 ^^^ stN r.2
-  benchX "x87 fma rn" n triples fun ((x, y), z) => let r := X87.fma rm x y z; u80 r.1 ^^^ stN r.2
-  -- the environment wrappers (default control word) and the C view
+  let n64 : Array IEEEFloat.F64 := w2.map fun x => (X87.Ext.toF64With rm x).1
+  benchX "x87 fadd m64 rn" n (wide.zip n64) fun (x, m) =>
+    let r := X87.Ext.arithF64With .add rm x m; u80 r.1 ^^^ stN r.2
+  benchX "x87 fma rn" n triples fun ((x, y), z) => let r := X87.Ext.fmaWith rm x y z; u80 r.1 ^^^ stN r.2
+  -- the environment forms (default control word) and the C view
   let env := X87.Env.default
-  let eN (r : Option (X87.F80 × X87.Env)) : UInt64 := match r with
+  let eN (r : Option (X87.Ext × X87.Env)) : UInt64 := match r with
     | some (v, e) => u80 v ^^^ (IEEEFloat.Flags.toNat e.sw.flags).toUInt64
     | none => 0
-  benchX "x87 env fadd" n pairs fun (x, y) => eN (X87.arithRegEnv env .add x y)
-  benchX "x87 env fmul" n pairs fun (x, y) => eN (X87.arithRegEnv env .mul x y)
-  benchX "x87 env fdiv" n pairs fun (x, y) => eN (X87.arithRegEnv env .div x y)
-  benchX "x87 env fsqrt" n pos fun x => eN (X87.fsqrtEnv env x)
-  benchX "x87 env fma" n triples fun ((x, y), z) => eN (X87.fmaEnv env x y z)
-  -- precision control: single (24 bits) and double (53 bits)
-  benchX "x87 fadd pc53" n pairs fun (x, y) => let r := X87.arithRegPC .add .double rm x y; u80 r.1 ^^^ stN r.2
-  benchX "x87 fmul pc24" n pairs fun (x, y) => let r := X87.arithRegPC .mul .single rm x y; u80 r.1 ^^^ stN r.2
-  benchX "x87 fdiv pc53" n pairs fun (x, y) => let r := X87.arithRegPC .div .double rm x y; u80 r.1 ^^^ stN r.2
-  benchX "x87 fsqrt pc24" n pos fun x => let r := X87.fsqrtPC .single rm x; u80 r.1 ^^^ stN r.2
+  benchX "x87 env fadd" n pairs fun (x, y) => eN (X87.Ext.arithEnv env .add x y)
+  benchX "x87 env fmul" n pairs fun (x, y) => eN (X87.Ext.arithEnv env .mul x y)
+  benchX "x87 env fdiv" n pairs fun (x, y) => eN (X87.Ext.arithEnv env .div x y)
+  benchX "x87 env fsqrt" n pos fun x => eN (X87.Ext.sqrtEnv env x)
+  benchX "x87 env fma" n triples fun ((x, y), z) => eN (X87.Ext.fmaEnv env x y z)
+  -- precision control: single (24 bits) and double (53 bits), the fast
+  -- implementation that the `…Exec` forms run
+  benchX "x87 fadd pc53" n pairs fun (x, y) =>
+    let r := X87.Fast.arithRegPC .add .double rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fmul pc24" n pairs fun (x, y) =>
+    let r := X87.Fast.arithRegPC .mul .single rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fdiv pc53" n pairs fun (x, y) =>
+    let r := X87.Fast.arithRegPC .div .double rm x y; u80 r.1 ^^^ stN r.2
+  benchX "x87 fsqrt pc24" n pos fun x => let r := X87.Fast.fsqrtPC .single rm x; u80 r.1 ^^^ stN r.2
   -- the instruction under the full control word at PC double: every exception
   -- masked (`0x027F`), and the precision exception unmasked (`0x025F`)
-  let sN (r : Option (X87.Step X87.F80)) : UInt64 := match r with
+  let sN (r : Option (X87.Step X87.Ext)) : UInt64 := match r with
     | some s => (match s.dest with | some v => u80 v | none => 0) ^^^ (s.sw.toBits.toNat.toUInt64)
     | none => 0
   let envM : X87.Env := { cw := 0x027F }
   let envP : X87.Env := { cw := 0x025F }
-  benchX "x87 exec fadd unmasked-none" n pairs fun (x, y) => sN (X87.execArithReg envM .add x y)
-  benchX "x87 exec fadd PE-unmasked" n pairs fun (x, y) => sN (X87.execArithReg envP .add x y)
+  benchX "x87 exec fadd unmasked-none" n pairs fun (x, y) => sN (X87.Ext.arithExec envM .add x y)
+  benchX "x87 exec fadd PE-unmasked" n pairs fun (x, y) => sN (X87.Ext.arithExec envP .add x y)
   benchX "C long double add" n pairs fun (x, y) => u80 (C.LongDouble.add x y)
   benchX "C long double mul" n pairs fun (x, y) => u80 (C.LongDouble.mul x y)
   benchX "C long double div" n pairs fun (x, y) => u80 (C.LongDouble.div x y)
   benchX "C long double sqrt" n pos fun x => u80 (C.LongDouble.sqrt x)
   benchX "C long double fma" n triples fun ((x, y), z) => u80 (C.LongDouble.fma x y z)
   benchX "C long double toUInt64AnnexF" n ints fun x =>
-    let r := C.LongDouble.toUInt64AnnexF x; r.1.toNat.toUInt64 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
+    let r := C.LongDouble.toUInt64AnnexF x; r.1 ^^^ (IEEEFloat.Flags.toNat r.2).toUInt64
   benchX "C long double fmin" n pairs fun (x, y) => u80 (C.LongDouble.fmin x y)
   -- the hardware diff's random operands (every class, exponents near each
   -- other and near the ends of the range): add, sub, mul, div and sqrt in
   -- turn, and glibc `fmal`'s triples
-  let mixGen : X87Hw.Gen (Array (Nat × X87.F80 × X87.F80)) := do
+  let e80 (a : Nat) : X87.Ext := X87.Ext.ofBits (X87Arith.f80 a)
+  let mixGen : X87Hw.Gen (Array (Nat × X87.Ext × X87.Ext)) := do
     let mut out := #[]
     for i in [0:4096] do
       let k := i % 5
-      if k == 4 then out := out.push (k, X87Arith.f80 (← X87Arith.randSqrt), 0)
-      else let (a, b) ← X87Arith.randPair80; out := out.push (k, X87Arith.f80 a, X87Arith.f80 b)
+      if k == 4 then out := out.push (k, e80 (← X87Arith.randSqrt), default)
+      else let (a, b) ← X87Arith.randPair80; out := out.push (k, e80 a, e80 b)
     return out
   let mix := (mixGen.run (Rng.ofSeed 92)).1
-  let fmaGen : X87Hw.Gen (Array (X87.F80 × X87.F80 × X87.F80)) := do
+  let fmaGen : X87Hw.Gen (Array (X87.Ext × X87.Ext × X87.Ext)) := do
     let mut out := #[]
     for _ in [0:4096] do
       let v ← match X87Arith.libOps.head? with | some op => X87Arith.randArgs' op | none => pure #[]
-      out := out.push (X87Arith.f80 v[0]!, X87Arith.f80 v[1]!, X87Arith.f80 v[2]!)
+      out := out.push (e80 v[0]!, e80 v[1]!, e80 v[2]!)
     return out
   let fmaMix := (fmaGen.run (Rng.ofSeed 93)).1
   benchX "x87 arith mix rn" (n / 4) mix fun (k, x, y) =>
     let r := match k with
-      | 0 => X87.arithReg .add rm x y
-      | 1 => X87.arithReg .sub rm x y
-      | 2 => X87.arithReg .mul rm x y
-      | 3 => X87.arithReg .div rm x y
-      | _ => X87.fsqrt rm x
+      | 0 => X87.Ext.arithWith .add rm x y
+      | 1 => X87.Ext.arithWith .sub rm x y
+      | 2 => X87.Ext.arithWith .mul rm x y
+      | 3 => X87.Ext.arithWith .div rm x y
+      | _ => X87.Ext.sqrtWith rm x
     u80 r.1 ^^^ stN r.2
-  benchX "x87 fma mix rn" (n / 4) fmaMix fun (x, y, z) => let r := X87.fma rm x y z; u80 r.1 ^^^ stN r.2
-  benchX "x87 fcom" n pairs fun (x, y) => let r := X87.fcom x y; (if r.codes == some (false, false, true) then 1 else 0) ^^^ stN r.status
+  benchX "x87 fma mix rn" (n / 4) fmaMix fun (x, y, z) =>
+    let r := X87.Ext.fmaWith rm x y z; u80 r.1 ^^^ stN r.2
+  benchX "x87 fcom" n pairs fun (x, y) =>
+    let r := X87.Ext.fcom x y; (if r.codes == some (false, false, true) then 1 else 0) ^^^ stN r.status
   -- the reference on the same inputs, for comparison
-  benchX "x87 ref fst64 rn" (n / 20) wide fun x => let r := X87.Ref.fst64 rm x; r.1.toNat.toUInt64 ^^^ stN r.2
-  benchX "x87 ref fist 64 rn" (n / 20) ints fun x => let r := X87.Ref.fist rm 64 x; r.1.toNat.toUInt64 ^^^ stN r.2
-  benchX "x87 ref toInt128?" (n / 20) ints128 fun x => b128 (X87.Ref.toInt128? x)
-  benchX "x87 ref fld64" (n / 20) b64 fun a => let r := X87.Ref.fld64 a; u80 r.1 ^^^ stN r.2
+  benchX "x87 ref fst64 rn" (n / 20) wide fun x =>
+    let r := X87.Ref.fst64 rm x.toBits; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 ref fist 64 rn" (n / 20) ints fun x =>
+    let r := X87.Ref.fist rm 64 x.toBits; r.1.toNat.toUInt64 ^^^ stN r.2
+  benchX "x87 ref toInt128?" (n / 20) ints128 fun x => b128 (X87.Ref.toInt128? x.toBits)
+  benchX "x87 ref fld64" (n / 20) b64 fun a =>
+    let r := X87.Ref.fld64 a.toBits; u80 (X87.Ext.ofBits r.1) ^^^ stN r.2
 
 /-- Random binary128 operand triples: sign and a 112-bit fraction random, the
 biased exponent mostly within `0x3FFF ± 0x60` (so sums and products overlap),

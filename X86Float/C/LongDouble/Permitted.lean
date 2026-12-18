@@ -16,7 +16,7 @@ open IEEEFloat
 # Results C permits, for `long double` on x86-64
 
 The C contract of `X86Float/C/Permitted.lean` is stated on encodings of a
-format (`Bits f`).  A `long double` is an 80-bit x87 encoding (`X87.F80`)
+format (`Bits f`).  A `long double` is an 80-bit x87 encoding (`X87.Ext`)
 with an explicit integer bit `J`, and an operation reads it through
 `XBits.operand`: a canonical encoding as itself, a pseudo-denormal as its
 value (the canonical normal with biased exponent 1), and an unsupported
@@ -121,56 +121,62 @@ instance decValueOf (any : Bool) (p : Bits X87.fmt → Prop) [∀ a, Decidable (
   | none => inferInstanceAs (Decidable (any = true))
 
 /-- `ValueOf` of a result encoding. -/
-def ValueWith (any : Bool) (p : Bits X87.fmt → Prop) (r : T) : Prop := ValueOf any p r.operand
+def ValueWith (any : Bool) (p : Bits X87.fmt → Prop) (r : T) : Prop :=
+  ValueOf any p r.toBits.operand
 
 instance decValueWith (any : Bool) (p : Bits X87.fmt → Prop) [∀ a, Decidable (p a)] (r : T) :
     Decidable (ValueWith any p r) :=
-  decValueOf any p r.operand
+  decValueOf any p r.toBits.operand
 
 /-! ## The predicates -/
 
 /-- The results C permits for a binary operation on `long double`. -/
 def BinPermitted (op : BinOp) (x y r : T) : Prop :=
   OnOperand2 (fun a b => ValueWith (a.isSNaN || b.isSNaN) (BinOp.Permitted op a b) r)
-    x.operand y.operand
+    x.toBits.operand y.toBits.operand
 
 /-- The results C permits for a unary operation: `sqrtl` on the operand's
 value; `-x` and `fabsl` exactly, on every encoding, keeping `J`. -/
 def UnPermitted : UnOp → T → T → Prop
-  | .sqrt, x, r => OnOperand (fun a => ValueWith a.isSNaN (UnOp.Permitted .sqrt a) r) x.operand
-  | .neg, x, r => r.jbit = x.jbit ∧ UnOp.Permitted .neg x.dropJ r.dropJ
-  | .fabs, x, r => r.jbit = x.jbit ∧ UnOp.Permitted .fabs x.dropJ r.dropJ
+  | .sqrt, x, r =>
+    OnOperand (fun a => ValueWith a.isSNaN (UnOp.Permitted .sqrt a) r) x.toBits.operand
+  | .neg, x, r => r.toBits.jbit = x.toBits.jbit ∧ UnOp.Permitted .neg x.toBits.dropJ r.toBits.dropJ
+  | .fabs, x, r =>
+    r.toBits.jbit = x.toBits.jbit ∧ UnOp.Permitted .fabs x.toBits.dropJ r.toBits.dropJ
 
 /-- The results C permits for `fmal`. -/
 def FmaPermitted (x y z r : T) : Prop :=
   OnOperand3 (fun a b c => ValueWith (a.isSNaN || b.isSNaN || c.isSNaN) (C.FmaPermitted a b c) r)
-    x.operand y.operand z.operand
+    x.toBits.operand y.toBits.operand z.toBits.operand
 
 /-- The results C permits for `copysignl`: exact, on every encoding,
 keeping `x`'s `J`. -/
 def CopysignPermitted (x y r : T) : Prop :=
-  r.jbit = x.jbit ∧ IEEEFloat.C.CopysignPermitted x.dropJ y.dropJ r.dropJ
+  r.toBits.jbit = x.toBits.jbit ∧
+    IEEEFloat.C.CopysignPermitted x.toBits.dropJ y.toBits.dropJ r.toBits.dropJ
 
 /-- The results C permits for `(float) x`. -/
-def ToFloatPermitted (x : T) (r : BitVec 32) : Prop :=
-  OnOperand (fun a => ConvertPermitted X87.fmt Format.binary32 a r) x.operand
+def ToFloatPermitted (x : T) (r : IEEEFloat.F32) : Prop :=
+  OnOperand (fun a => ConvertPermitted X87.fmt Format.binary32 a r.toBits) x.toBits.operand
 
 /-- The results C permits for `(double) x`. -/
-def ToDoublePermitted (x : T) (r : BitVec 64) : Prop :=
-  OnOperand (fun a => ConvertPermitted X87.fmt Format.binary64 a r) x.operand
+def ToDoublePermitted (x : T) (r : IEEEFloat.F64) : Prop :=
+  OnOperand (fun a => ConvertPermitted X87.fmt Format.binary64 a r.toBits) x.toBits.operand
 
 /-- The results C permits for `(long double) f`. -/
-def OfFloatPermitted (a : BitVec 32) (r : T) : Prop :=
-  ValueWith (Bits.isSNaN (f := Format.binary32) a) (ConvertPermitted Format.binary32 X87.fmt a) r
+def OfFloatPermitted (a : IEEEFloat.F32) (r : T) : Prop :=
+  ValueWith (Bits.isSNaN (f := Format.binary32) a.toBits)
+    (ConvertPermitted Format.binary32 X87.fmt a.toBits) r
 
 /-- The results C permits for `(long double) d`. -/
-def OfDoublePermitted (a : BitVec 64) (r : T) : Prop :=
-  ValueWith (Bits.isSNaN (f := Format.binary64) a) (ConvertPermitted Format.binary64 X87.fmt a) r
+def OfDoublePermitted (a : IEEEFloat.F64) (r : T) : Prop :=
+  ValueWith (Bits.isSNaN (f := Format.binary64) a.toBits)
+    (ConvertPermitted Format.binary64 X87.fmt a.toBits) r
 
 /-- The results and flags C permits for an Annex F conversion to a `w`-bit
 integer. -/
 def ToIntAnnexFPermitted (signed : Bool) (w : Nat) (x : T) (r : BitVec w) (fl : Flags) : Prop :=
-  OnOperand (fun a => ToIntPermitted signed w a r fl) x.operand
+  OnOperand (fun a => ToIntPermitted signed w a r fl) x.toBits.operand
 
 instance (op : BinOp) (x y r : T) : Decidable (BinPermitted op x y r) :=
   decOnOperand2 _ _ _
@@ -181,14 +187,14 @@ instance (op : UnOp) (x r : T) : Decidable (UnPermitted op x r) := by
   · exact instDecidableAnd
 instance (x y z r : T) : Decidable (FmaPermitted x y z r) := decOnOperand3 _ _ _ _
 instance (x y r : T) : Decidable (CopysignPermitted x y r) := instDecidableAnd
-instance (x : T) (r : BitVec 32) : Decidable (ToFloatPermitted x r) :=
-  @decOnOperand _ (fun a => IEEEFloat.C.decConvertPermitted X87.fmt Format.binary32 a r) _
-instance (x : T) (r : BitVec 64) : Decidable (ToDoublePermitted x r) :=
-  @decOnOperand _ (fun a => IEEEFloat.C.decConvertPermitted X87.fmt Format.binary64 a r) _
-instance (a : BitVec 32) (r : T) : Decidable (OfFloatPermitted a r) :=
-  @decValueWith _ _ (fun b => IEEEFloat.C.decConvertPermitted Format.binary32 X87.fmt a b) r
-instance (a : BitVec 64) (r : T) : Decidable (OfDoublePermitted a r) :=
-  @decValueWith _ _ (fun b => IEEEFloat.C.decConvertPermitted Format.binary64 X87.fmt a b) r
+instance (x : T) (r : IEEEFloat.F32) : Decidable (ToFloatPermitted x r) :=
+  @decOnOperand _ (fun a => IEEEFloat.C.decConvertPermitted X87.fmt Format.binary32 a r.toBits) _
+instance (x : T) (r : IEEEFloat.F64) : Decidable (ToDoublePermitted x r) :=
+  @decOnOperand _ (fun a => IEEEFloat.C.decConvertPermitted X87.fmt Format.binary64 a r.toBits) _
+instance (a : IEEEFloat.F32) (r : T) : Decidable (OfFloatPermitted a r) :=
+  @decValueWith _ _ (fun b => IEEEFloat.C.decConvertPermitted Format.binary32 X87.fmt a.toBits b) r
+instance (a : IEEEFloat.F64) (r : T) : Decidable (OfDoublePermitted a r) :=
+  @decValueWith _ _ (fun b => IEEEFloat.C.decConvertPermitted Format.binary64 X87.fmt a.toBits b) r
 instance (signed : Bool) (w : Nat) (x : T) (r : BitVec w) (fl : Flags) :
     Decidable (ToIntAnnexFPermitted signed w x r fl) := decOnOperand _ _
 
@@ -272,19 +278,20 @@ private theorem onOperand3_some (p : Bits X87.fmt → Bits X87.fmt → Bits X87.
     OnOperand3 p (some (a, da)) (some (b, db)) (some (c, dc)) = p a b c := rfl
 
 private theorem canon (p : Bits X87.fmt → Prop) {any : Bool} {r : Bits X87.fmt} (h : p r) :
-    ValueWith any p (ofCanon r) := by
-  show ValueOf any p (XBits.ofCanon r).operand
-  rw [XBits.operand_ofCanon]; exact h
+    ValueWith any p (Ext.ofBits (ofCanon r)) := by
+  show ValueOf any p (Ext.ofBits (XBits.ofCanon r)).toBits.operand
+  rw [Ext.toBits_ofBits, XBits.operand_ofCanon]; exact h
 
 private theorem liftBin_permitted (op : BinOp) (o1 o2 : Option (Bits X87.fmt × Bool)) :
-    OnOperand2 (fun a b => ValueWith (a.isSNaN || b.isSNaN) (BinOp.Permitted op a b) (liftBin (BinOp.eval87 op) o1 o2))
+    OnOperand2 (fun a b => ValueWith (a.isSNaN || b.isSNaN) (BinOp.Permitted op a b)
+      (Ext.ofBits (liftBin (BinOp.eval87 op) o1 o2)))
       o1 o2 := by
   rcases o1 with _ | ⟨a, da⟩
   · trivial
   rcases o2 with _ | ⟨b, db⟩
   · trivial
-  rw [onOperand2_some, show liftBin (BinOp.eval87 op) (some (a, da)) (some (b, db)) =
-    ofCanon (BinOp.eval87 op a b) from rfl]
+  rw [onOperand2_some, show Ext.ofBits (liftBin (BinOp.eval87 op) (some (a, da)) (some (b, db))) =
+    Ext.ofBits (ofCanon (BinOp.eval87 op a b)) from rfl]
   exact canon _ (BinOp.eval87_permitted op a b)
 
 theorem add_permitted (x y : T) : BinPermitted .add x y (add x y) := liftBin_permitted _ _ _
@@ -296,11 +303,13 @@ theorem fmax_permitted (x y : T) : BinPermitted .fmax x y (fmax x y) := liftBin_
 
 private theorem liftSqrt_permitted (o : Option (Bits X87.fmt × Bool)) :
     OnOperand (fun a => ValueWith a.isSNaN (UnOp.Permitted .sqrt a)
-      (liftUn (fun b => (IEEEFloat.Spec.sqrt x87Policy X87.fmt .nearestEven b).1) o)) o := by
+      (Ext.ofBits
+        (liftUn (fun b => (IEEEFloat.Spec.sqrt x87Policy X87.fmt .nearestEven b).1) o))) o := by
   rcases o with _ | ⟨a, da⟩
   · trivial
-  rw [onOperand_some, show liftUn (fun b => (IEEEFloat.Spec.sqrt x87Policy X87.fmt .nearestEven b).1) (some (a, da)) =
-    ofCanon (UnOp.eval87 .sqrt a) from rfl]
+  rw [onOperand_some,
+    show Ext.ofBits (liftUn (fun b => (IEEEFloat.Spec.sqrt x87Policy X87.fmt .nearestEven b).1)
+      (some (a, da))) = Ext.ofBits (ofCanon (UnOp.eval87 .sqrt a)) from rfl]
   exact canon _ (UnOp.eval87_permitted .sqrt a)
 
 theorem sqrt_permitted (x : T) : UnPermitted .sqrt x (sqrt x) := liftSqrt_permitted _
@@ -308,37 +317,43 @@ theorem sqrt_permitted (x : T) : UnPermitted .sqrt x (sqrt x) := liftSqrt_permit
 private theorem fst_of_pair {α β : Type} {p : α × β} {a : α} (h : ∃ b, p = (a, b)) : p.1 = a := by
   obtain ⟨b, rfl⟩ := h; rfl
 
-theorem neg_eq (x : T) : neg x = XBits.neg x := fst_of_pair ⟨_, rfl⟩
-theorem fabs_eq (x : T) : fabs x = XBits.abs x := fst_of_pair ⟨_, rfl⟩
+theorem neg_eq (x : T) : (neg x).toBits = XBits.neg x.toBits := by
+  rw [show neg x = Ext.ofBits (fchs x.toBits).1 from rfl, Ext.toBits_ofBits]; rfl
+theorem fabs_eq (x : T) : (fabs x).toBits = XBits.abs x.toBits := by
+  rw [show fabs x = Ext.ofBits (X87.fabs x.toBits).1 from rfl, Ext.toBits_ofBits]; rfl
 
 theorem neg_permitted (x : T) : UnPermitted .neg x (neg x) :=
-  ⟨by rw [neg_eq]; exact XBits.jbit_neg x,
+  ⟨by rw [neg_eq]; exact XBits.jbit_neg x.toBits,
     by rw [neg_eq, XBits.dropJ_neg]; exact UnOp.eval87_permitted .neg _⟩
 
 theorem fabs_permitted (x : T) : UnPermitted .fabs x (fabs x) :=
-  ⟨by rw [fabs_eq]; exact XBits.jbit_abs x,
+  ⟨by rw [fabs_eq]; exact XBits.jbit_abs x.toBits,
     by rw [fabs_eq, XBits.dropJ_abs]; exact UnOp.eval87_permitted .fabs _⟩
 
 private theorem liftFma_permitted (o1 o2 o3 : Option (Bits X87.fmt × Bool)) :
     OnOperand3 (fun a b c => ValueWith (a.isSNaN || b.isSNaN || c.isSNaN) (C.FmaPermitted a b c)
-      (liftTri (fun a b c => (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1)
-        o1 o2 o3)) o1 o2 o3 := by
+      (Ext.ofBits
+        (liftTri (fun a b c => (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1)
+          o1 o2 o3))) o1 o2 o3 := by
   rcases o1 with _ | ⟨a, da⟩
   · trivial
   rcases o2 with _ | ⟨b, db⟩
   · trivial
   rcases o3 with _ | ⟨c, dc⟩
   · trivial
-  rw [onOperand3_some, show liftTri (fun a b c => (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1)
-    (some (a, da)) (some (b, db)) (some (c, dc)) =
-      ofCanon (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1 from rfl]
+  rw [onOperand3_some,
+    show Ext.ofBits
+      (liftTri (fun a b c => (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1)
+        (some (a, da)) (some (b, db)) (some (c, dc))) =
+      Ext.ofBits (ofCanon (IEEEFloat.Spec.fma x87Policy X87.fmt .nearestEven a b c).1) from rfl]
   exact canon _ (fma87_permitted a b c)
 
 theorem fma_permitted (x y z : T) : FmaPermitted x y z (fma x y z) := liftFma_permitted _ _ _
 
 theorem copysign_permitted (x y : T) : CopysignPermitted x y (copysign x y) :=
-  ⟨by unfold copysign; exact XBits.jbit_insertJ _ _,
-    by unfold copysign; rw [XBits.dropJ_insertJ]; exact IEEEFloat.C.copysign_permitted _ _⟩
+  ⟨by unfold copysign; rw [Ext.toBits_ofBits]; exact XBits.jbit_insertJ _ _,
+    by unfold copysign; rw [Ext.toBits_ofBits, XBits.dropJ_insertJ]
+       exact IEEEFloat.C.copysign_permitted _ _⟩
 
 private instance : X87.fmt.IsWF := ⟨hf⟩
 
@@ -349,24 +364,26 @@ private theorem store_permitted (dst : Format) (hdst : dst.WF) (hne : X87.fmt �
   · trivial
   exact convertEval_permitted _ _ hdst hne a
 
-theorem toFloat_permitted (x : T) : ToFloatPermitted x (toFloat x).toBits := by
-  rw [toFloat]; erw [IEEEFloat.F32.toBits_ofBits]
+theorem toFloat_permitted (x : T) : ToFloatPermitted x (toFloat x) := by
+  unfold ToFloatPermitted; rw [toFloat]; erw [IEEEFloat.F32.toBits_ofBits]
   exact store_permitted _ Format.binary32_wf (by decide) _
 
-theorem toDouble_permitted (x : T) : ToDoublePermitted x (toDouble x).toBits := by
-  rw [toDouble]; erw [IEEEFloat.F64.toBits_ofBits]
+theorem toDouble_permitted (x : T) : ToDoublePermitted x (toDouble x) := by
+  unfold ToDoublePermitted; rw [toDouble]; erw [IEEEFloat.F64.toBits_ofBits]
   exact store_permitted _ Format.binary64_wf (by decide) _
 
-theorem ofFloat_eq (a : IEEEFloat.F32) : ofFloat a = ofCanon (convertEval Format.binary32 X87.fmt a.toBits) :=
-  fst_of_pair ⟨_, rfl⟩
+theorem ofFloat_eq (a : IEEEFloat.F32) :
+    ofFloat a = Ext.ofBits (ofCanon (convertEval Format.binary32 X87.fmt a.toBits)) :=
+  congrArg Ext.ofBits (fst_of_pair ⟨_, rfl⟩)
 theorem ofDouble_eq (a : IEEEFloat.F64) :
-    ofDouble a = ofCanon (convertEval Format.binary64 X87.fmt a.toBits) := fst_of_pair ⟨_, rfl⟩
+    ofDouble a = Ext.ofBits (ofCanon (convertEval Format.binary64 X87.fmt a.toBits)) :=
+  congrArg Ext.ofBits (fst_of_pair ⟨_, rfl⟩)
 
-theorem ofFloat_permitted (a : IEEEFloat.F32) : OfFloatPermitted a.toBits (ofFloat a) := by
+theorem ofFloat_permitted (a : IEEEFloat.F32) : OfFloatPermitted a (ofFloat a) := by
   rw [ofFloat_eq]
   exact canon _ (convertEval_permitted Format.binary32 X87.fmt hf (by decide) a.toBits)
 
-theorem ofDouble_permitted (a : IEEEFloat.F64) : OfDoublePermitted a.toBits (ofDouble a) := by
+theorem ofDouble_permitted (a : IEEEFloat.F64) : OfDoublePermitted a (ofDouble a) := by
   rw [ofDouble_eq]
   exact canon _ (convertEval_permitted Format.binary64 X87.fmt hf (by decide) a.toBits)
 
@@ -376,27 +393,56 @@ private theorem toIntAnnexF_permitted (w : Nat) (o : Option (Bits X87.fmt × Boo
   · trivial
   exact IEEEFloat.C.toInt_permitted x87Policy rfl (fun _ _ _ => ⟨rfl, rfl⟩) true w a
 
-theorem toInt32AnnexF_permitted (x : T) :
-    ToIntAnnexFPermitted true 32 x (toInt32AnnexF x).1 (toInt32AnnexF x).2 :=
-  toIntAnnexF_permitted 32 _
-theorem toInt64AnnexF_permitted (x : T) :
-    ToIntAnnexFPermitted true 64 x (toInt64AnnexF x).1 (toInt64AnnexF x).2 :=
-  toIntAnnexF_permitted 64 _
+private theorem toIntAnnexF_permitted' (w : Nat) (x : T) :
+    ToIntAnnexFPermitted true w x (toIntAnnexFOp w x.toBits.operand).1
+      (toIntAnnexFOp w x.toBits.operand).2 :=
+  toIntAnnexF_permitted w x.toBits.operand
 
 private theorem toUInt_permitted (w : Nat) (x : T) :
-    ToIntAnnexFPermitted false w x (toUIntAnnexFOp w x.operand).1
-      (toUIntAnnexFOp w x.operand).2 := by
-  show OnOperand _ x.operand
-  rcases x.operand with _ | ⟨a, da⟩
+    ToIntAnnexFPermitted false w x (toUIntAnnexFOp w x.toBits.operand).1
+      (toUIntAnnexFOp w x.toBits.operand).2 := by
+  show OnOperand _ x.toBits.operand
+  rcases x.toBits.operand with _ | ⟨a, da⟩
   · trivial
   exact C.toUIntAnnexF_permitted w a
 
+/-- `(Int32.ofBitVec r.1, r.2)` carries a property of the word `r.1`
+(stated on a variable `r`, so the kernel never reduces the operation). -/
+private theorem annexInt32 (r : BitVec 32 × Flags) (P : BitVec 32 → Flags → Prop)
+    (h : P r.1 r.2) :
+    P (have s := r; (Int32.ofBitVec s.1, s.2)).1.toBitVec
+      (have s := r; (Int32.ofBitVec s.1, s.2)).2 := h
+
+theorem toInt32AnnexF_permitted (x : T) :
+    ToIntAnnexFPermitted true 32 x (toInt32AnnexF x).1.toBitVec (toInt32AnnexF x).2 :=
+  annexInt32 _ (ToIntAnnexFPermitted true 32 x) (toIntAnnexF_permitted' 32 x)
+
+private theorem annexInt64 (r : BitVec 64 × Flags) (P : BitVec 64 → Flags → Prop)
+    (h : P r.1 r.2) :
+    P (have s := r; (Int64.ofBitVec s.1, s.2)).1.toBitVec
+      (have s := r; (Int64.ofBitVec s.1, s.2)).2 := h
+
+theorem toInt64AnnexF_permitted (x : T) :
+    ToIntAnnexFPermitted true 64 x (toInt64AnnexF x).1.toBitVec (toInt64AnnexF x).2 :=
+  annexInt64 _ (ToIntAnnexFPermitted true 64 x) (toIntAnnexF_permitted' 64 x)
+
+private theorem annexUInt32 (r : BitVec 32 × Flags) (P : BitVec 32 → Flags → Prop)
+    (h : P r.1 r.2) :
+    P (have s := r; (UInt32.ofBitVec s.1, s.2)).1.toBitVec
+      (have s := r; (UInt32.ofBitVec s.1, s.2)).2 := h
+
 theorem toUInt32AnnexF_permitted (x : T) :
-    ToIntAnnexFPermitted false 32 x (toUInt32AnnexF x).1 (toUInt32AnnexF x).2 :=
-  toUInt_permitted 32 x
+    ToIntAnnexFPermitted false 32 x (toUInt32AnnexF x).1.toBitVec (toUInt32AnnexF x).2 :=
+  annexUInt32 _ (ToIntAnnexFPermitted false 32 x) (toUInt_permitted 32 x)
+
+private theorem annexUInt64 (r : BitVec 64 × Flags) (P : BitVec 64 → Flags → Prop)
+    (h : P r.1 r.2) :
+    P (have s := r; (UInt64.ofBitVec s.1, s.2)).1.toBitVec
+      (have s := r; (UInt64.ofBitVec s.1, s.2)).2 := h
+
 theorem toUInt64AnnexF_permitted (x : T) :
-    ToIntAnnexFPermitted false 64 x (toUInt64AnnexF x).1 (toUInt64AnnexF x).2 :=
-  toUInt_permitted 64 x
+    ToIntAnnexFPermitted false 64 x (toUInt64AnnexF x).1.toBitVec (toUInt64AnnexF x).2 :=
+  annexUInt64 _ (ToIntAnnexFPermitted false 64 x) (toUInt_permitted 64 x)
 
 /-- **Every `C.LongDouble` computing operation gives a permitted result**:
 `fadd`, `fsub`, `fmul`, `fdiv`, `fsqrt`, `fchs`, `fabs`, the `fstp`
@@ -408,8 +454,8 @@ theorem x87_permitted (x y z : T) (f : IEEEFloat.F32) (d : IEEEFloat.F64) :
     BinPermitted .fmin x y (fmin x y) ∧ BinPermitted .fmax x y (fmax x y) ∧
     UnPermitted .sqrt x (sqrt x) ∧ UnPermitted .neg x (neg x) ∧
     UnPermitted .fabs x (fabs x) ∧ FmaPermitted x y z (fma x y z) ∧
-    ToFloatPermitted x (toFloat x).toBits ∧ ToDoublePermitted x (toDouble x).toBits ∧
-    OfFloatPermitted f.toBits (ofFloat f) ∧ OfDoublePermitted d.toBits (ofDouble d) :=
+    ToFloatPermitted x (toFloat x) ∧ ToDoublePermitted x (toDouble x) ∧
+    OfFloatPermitted f (ofFloat f) ∧ OfDoublePermitted d (ofDouble d) :=
   ⟨add_permitted x y, sub_permitted x y, mul_permitted x y, div_permitted x y,
    fmin_permitted x y, fmax_permitted x y, sqrt_permitted x, neg_permitted x,
    fabs_permitted x, fma_permitted x y z, toFloat_permitted x, toDouble_permitted x,
@@ -418,10 +464,10 @@ theorem x87_permitted (x y z : T) (f : IEEEFloat.F32) (d : IEEEFloat.F64) :
 /-- `copysignl` and the Annex F conversions to integers are permitted. -/
 theorem annexF_permitted (x y : T) :
     CopysignPermitted x y (copysign x y) ∧
-    ToIntAnnexFPermitted true 32 x (toInt32AnnexF x).1 (toInt32AnnexF x).2 ∧
-    ToIntAnnexFPermitted true 64 x (toInt64AnnexF x).1 (toInt64AnnexF x).2 ∧
-    ToIntAnnexFPermitted false 32 x (toUInt32AnnexF x).1 (toUInt32AnnexF x).2 ∧
-    ToIntAnnexFPermitted false 64 x (toUInt64AnnexF x).1 (toUInt64AnnexF x).2 :=
+    ToIntAnnexFPermitted true 32 x (toInt32AnnexF x).1.toBitVec (toInt32AnnexF x).2 ∧
+    ToIntAnnexFPermitted true 64 x (toInt64AnnexF x).1.toBitVec (toInt64AnnexF x).2 ∧
+    ToIntAnnexFPermitted false 32 x (toUInt32AnnexF x).1.toBitVec (toUInt32AnnexF x).2 ∧
+    ToIntAnnexFPermitted false 64 x (toUInt64AnnexF x).1.toBitVec (toUInt64AnnexF x).2 :=
   ⟨copysign_permitted x y, toInt32AnnexF_permitted x, toInt64AnnexF_permitted x,
    toUInt32AnnexF_permitted x, toUInt64AnnexF_permitted x⟩
 
@@ -433,8 +479,12 @@ results accept any encoding of a permitted value. -/
 private theorem indefinite_isCanonical : X87.indefinite.isCanonical = true :=
   IEEEFloat.isCanonical_ofCanon _
 
+private theorem isCanonical_ofBits (b : F80) : (Ext.ofBits b).isCanonical = b.isCanonical := by
+  rw [Ext.isCanonical.eq_1, Ext.toBits_ofBits]
+
 private theorem liftBin_isCanonical (g : Bits X87.fmt → Bits X87.fmt → Bits X87.fmt)
-    (o1 o2 : Option (Bits X87.fmt × Bool)) : (liftBin g o1 o2).isCanonical = true := by
+    (o1 o2 : Option (Bits X87.fmt × Bool)) : (Ext.ofBits (liftBin g o1 o2)).isCanonical = true := by
+  rw [isCanonical_ofBits]
   rcases o1 with _ | ⟨a, da⟩
   · exact indefinite_isCanonical
   rcases o2 with _ | ⟨b, db⟩
@@ -442,13 +492,16 @@ private theorem liftBin_isCanonical (g : Bits X87.fmt → Bits X87.fmt → Bits 
   exact IEEEFloat.isCanonical_ofCanon _
 
 private theorem liftUn_isCanonical (g : Bits X87.fmt → Bits X87.fmt)
-    (o : Option (Bits X87.fmt × Bool)) : (liftUn g o).isCanonical = true := by
+    (o : Option (Bits X87.fmt × Bool)) : (Ext.ofBits (liftUn g o)).isCanonical = true := by
+  rw [isCanonical_ofBits]
   rcases o with _ | ⟨a, da⟩
   · exact indefinite_isCanonical
   exact IEEEFloat.isCanonical_ofCanon _
 
 private theorem liftTri_isCanonical (g : Bits X87.fmt → Bits X87.fmt → Bits X87.fmt → Bits X87.fmt)
-    (o1 o2 o3 : Option (Bits X87.fmt × Bool)) : (liftTri g o1 o2 o3).isCanonical = true := by
+    (o1 o2 o3 : Option (Bits X87.fmt × Bool)) :
+    (Ext.ofBits (liftTri g o1 o2 o3)).isCanonical = true := by
+  rw [isCanonical_ofBits]
   rcases o1 with _ | ⟨a, da⟩
   · exact indefinite_isCanonical
   rcases o2 with _ | ⟨b, db⟩
@@ -461,22 +514,29 @@ private theorem liftTri_isCanonical (g : Bits X87.fmt → Bits X87.fmt → Bits 
 encoding**, on every operand encoding (an unsupported operand gives the
 canonical indefinite).  `-x`, `fabsl` and `copysignl` keep the operand's
 class instead. -/
-theorem computing_isCanonical (x y z : T) (f : IEEEFloat.F32) (d : IEEEFloat.F64) (i : BitVec 32)
-    (l : BitVec 64) (n : BitVec 128) :
+theorem computing_isCanonical (x y z : T) (f : IEEEFloat.F32) (d : IEEEFloat.F64) (i : Int32)
+    (l : Int64) (u : UInt32) (v : UInt64) (n : BitVec 128) :
     (add x y).isCanonical ∧ (sub x y).isCanonical ∧ (mul x y).isCanonical ∧
     (div x y).isCanonical ∧ (fmin x y).isCanonical ∧ (fmax x y).isCanonical ∧
     (sqrt x).isCanonical ∧ (fma x y z).isCanonical ∧
     (ofFloat f).isCanonical ∧ (ofDouble d).isCanonical ∧
-    (ofInt32 i).isCanonical ∧ (ofInt64 l).isCanonical ∧ (ofUInt32 i).isCanonical ∧
-    (ofUInt64 l).isCanonical ∧ (ofInt128 n).isCanonical ∧ (ofUInt128 n).isCanonical := by
+    (ofInt32 i).isCanonical ∧ (ofInt64 l).isCanonical ∧ (ofUInt32 u).isCanonical ∧
+    (ofUInt64 v).isCanonical ∧ (ofInt128 n).isCanonical ∧ (ofUInt128 n).isCanonical := by
   refine ⟨liftBin_isCanonical _ _ _, liftBin_isCanonical _ _ _, liftBin_isCanonical _ _ _,
     liftBin_isCanonical _ _ _, liftBin_isCanonical _ _ _, liftBin_isCanonical _ _ _,
-    liftUn_isCanonical _ _, liftTri_isCanonical _ _ _ _, ?_, ?_, fild_isCanonical _ _,
-    fild_isCanonical _ _, fild_isCanonical _ _, ?_, ofInt_isCanonical _ _, ofInt_isCanonical _ _⟩
-  · rw [ofFloat_eq]; exact IEEEFloat.isCanonical_ofCanon _
-  · rw [ofDouble_eq]; exact IEEEFloat.isCanonical_ofCanon _
-  · rw [show ofUInt64 l = (Consumer.u64ToF80With .nearestEven l).1 from rfl,
+    liftUn_isCanonical _ _, liftTri_isCanonical _ _ _ _, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [ofFloat_eq, isCanonical_ofBits]; exact IEEEFloat.isCanonical_ofCanon _
+  · rw [ofDouble_eq, isCanonical_ofBits]; exact IEEEFloat.isCanonical_ofCanon _
+  · rw [ofInt32.eq_1, Ext.ofInt32.eq_1, isCanonical_ofBits]; exact fild_isCanonical _ _
+  · rw [ofInt64.eq_1, Ext.ofInt64.eq_1, isCanonical_ofBits]; exact ofInt_isCanonical _ _
+  · rw [ofUInt32.eq_1, Ext.ofInt64.eq_1, isCanonical_ofBits]; exact ofInt_isCanonical _ _
+  · rw [ofUInt64.eq_1, Consumer.u64ToExtWith_eq, Ext.lift_fst, isCanonical_ofBits,
       Consumer.u64ToF80With_eq]
+    exact ofInt_isCanonical _ _
+  · rw [ofInt128.eq_1, Ext.ofInt128.eq_1, Ext.ofInt128With.eq_1, Ext.lift_fst, isCanonical_ofBits]
+    exact ofInt_isCanonical _ _
+  · rw [ofUInt128.eq_1, Ext.ofUInt128.eq_1, Ext.ofUInt128With.eq_1, Ext.lift_fst,
+      isCanonical_ofBits]
     exact ofInt_isCanonical _ _
 
 /-! ## The NaN relation -/
@@ -519,23 +579,26 @@ theorem nanRel_unsupported {x y : T} (hx : isUnsupported x = true) :
     · exact h2
   · intro hy; exact Or.inr (Or.inr ⟨hx, hy⟩)
 
-private theorem isNaNEnc_ofCanon (a : Bits X87.fmt) : isNaNEnc (ofCanon a) = a.isNaN := by
+private theorem isNaNEnc_ofCanon (a : Bits X87.fmt) :
+    isNaNEnc (Ext.ofBits (ofCanon a)) = a.isNaN := by
   unfold isNaNEnc ofCanon
-  rw [IEEEFloat.isCanonical_ofCanon, XBits.ofCanon_dropJ, Bool.true_and]
+  rw [Ext.toBits_ofBits, IEEEFloat.isCanonical_ofCanon, XBits.ofCanon_dropJ, Bool.true_and]
 
-private theorem isUnsupported_ofCanon (a : Bits X87.fmt) : isUnsupported (ofCanon a) = false := by
-  unfold isUnsupported ofCanon; rw [XBits.operand_ofCanon]; rfl
+private theorem isUnsupported_ofCanon (a : Bits X87.fmt) :
+    isUnsupported (Ext.ofBits (ofCanon a)) = false := by
+  unfold isUnsupported ofCanon; rw [Ext.toBits_ofBits, XBits.operand_ofCanon]; rfl
 
 /-- On canonical encodings the relation is `NaNRel` of the `J`-dropped
 encodings. -/
 theorem nanRel_ofCanon (a b : Bits X87.fmt) :
-    NaNRel (ofCanon a) (ofCanon b) ↔ IEEEFloat.C.NaNRel a b := by
+    NaNRel (Ext.ofBits (ofCanon a)) (Ext.ofBits (ofCanon b)) ↔ IEEEFloat.C.NaNRel a b := by
   unfold NaNRel IEEEFloat.C.NaNRel
   rw [isNaNEnc_ofCanon, isNaNEnc_ofCanon, isUnsupported_ofCanon]
-  have : ofCanon a = ofCanon b ↔ a = b := by
+  have : Ext.ofBits (ofCanon a) = Ext.ofBits (ofCanon b) ↔ a = b := by
     constructor
     · intro h
-      have := congrArg XBits.dropJ h
+      have := congrArg (fun e : Ext => e.toBits.dropJ) h
+      simp only [Ext.toBits_ofBits] at this
       unfold ofCanon at this
       rwa [XBits.ofCanon_dropJ, XBits.ofCanon_dropJ] at this
     · rintro rfl; rfl

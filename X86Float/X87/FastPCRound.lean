@@ -4,8 +4,8 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.X87.FastRound
-public import X86Float.X87.PC.Basic
+public import X86Float.X87.FastArith
+public import X86Float.X87.PC
 public import IEEEFloat.Theory.Tininess
 
 open IEEEFloat
@@ -179,7 +179,7 @@ theorem roundW_spec (p : Nat) (hp1 : 2 ≤ p) (hp2 : p ≤ 62) (rm : RoundingMod
 or double) for a normal result; `none` for a zero `c`, a result exponent
 outside `[emin, emax]` and a truncation of all ones. -/
 @[inline] def rndP (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) :
-    Option (F80 × Status) :=
+    Option (Ext × Status) :=
   if c.hi == 0 && c.lo == 0 then none else
   let L := U128.log2 c
   let E : Int := (L : Int) + j
@@ -187,7 +187,7 @@ outside `[emin, emax]` and a truncation of all ones. -/
   let p := pc.bits
   let r := roundW p rm neg (compress c L)
   if r.1 == ((1 : UInt64) <<< p.toUInt64) - 1 then none else
-  some (mk (hiWord neg E) (r.2.1 <<< (64 - p).toUInt64),
+  some ((⟨r.2.1 <<< (64 - p).toUInt64, hiWord neg E⟩ : Ext),
     { flags := { precision := r.2.2 }, c1 := r.2.1 != r.1 })
 
 /-- **Rounding at `p` bits into the normal range**, for a 64-bit `w` with
@@ -243,12 +243,12 @@ theorem round_normalP (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMo
 
 /-- The kernel's result, by its parts. -/
 theorem rndP_some (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (neg : Bool) (c : U128)
-    (j : Int) (F : F80) (st : Status) (h : rndP pc rm neg c j = some (F, st)) :
+    (j : Int) (F : Ext) (st : Status) (h : rndP pc rm neg c j = some (F, st)) :
     0 < c.toNat ∧ -16382 ≤ (Nat.log2 c.toNat : Int) + j ∧ (Nat.log2 c.toNat : Int) + j ≤ 16383 ∧
     ∃ w m : Nat, w = rtoAt c.toNat 1 (63 - (Nat.log2 c.toNat : Int)) ∧ 2 ^ 63 ≤ w ∧ w < 2 ^ 64 ∧
       w / 2 ^ (64 - pc.bits) + 1 < 2 ^ pc.bits ∧
       roundDiv rm neg w (2 ^ (64 - pc.bits)) = (m, st.flags.precision) ∧
-      F = mk (hiWord neg ((Nat.log2 c.toNat : Int) + j)) (m * 2 ^ (64 - pc.bits)).toUInt64 ∧
+      F = (⟨(m * 2 ^ (64 - pc.bits)).toUInt64, hiWord neg ((Nat.log2 c.toNat : Int) + j)⟩ : Ext) ∧
       st = { flags := { precision := st.flags.precision }, c1 := decide (m ≠ w / 2 ^ (64 - pc.bits)) } := by
   have hp := pc_bits pc hpc
   unfold rndP at h
@@ -346,8 +346,8 @@ theorem rndP_correct (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMod
     (c : U128) (j : Int) (n d : Nat) (k : Int)
     (hd : 0 < d) (hc : c.toNat = rtoAt n d (k - j))
     (hbig : 2 ^ 65 ≤ c.toNat ∨ (scale n d (k - j)).1 % (scale n d (k - j)).2 = 0)
-    (F : F80) (st : Status) (h : rndP pc rm neg c j = some (F, st)) :
-    (F, st) = pcR pc rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k) := by
+    (F : Ext) (st : Status) (h : rndP pc rm neg c j = some (F, st)) :
+    (F, st) = Ext.lift (pcR pc rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k)) := by
   have hp := pc_bits pc hpc
   obtain ⟨hc0, hlo, hhi, w, m, hw, hw1, hw2, ht1, hR, hF, hst⟩ := rndP_some pc hpc rm neg c j F st h
   generalize hL : Nat.log2 c.toNat = L at hlo hhi hw hF hst
@@ -394,7 +394,7 @@ theorem rndP_correct (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMod
   rw [decode_encode hvalid]
   refine Prod.ext ?_ ?_
   · simp only
-    rw [hF, mk_hiWord neg _ _ hlo hhi hM1 hM2]
+    rw [hF, mk_hiWord neg _ _ hlo hhi hM1 hM2]; rfl
   · simp only
     rw [hst]
     congr 1
@@ -464,10 +464,10 @@ theorem rndP_correct (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMod
 /-- The reference rounding at `pc.fmt` of `(-1)^neg · c · 2^j`, written in
 the 80-bit encoding, with `C1` by the compression (`c1X`). -/
 @[noinline] def rndSlowP (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) :
-    F80 × Status :=
+    Ext × Status :=
   let R := Ref.round pc.fmt rm neg c.toNat 1 j
   let B : Bits fmt × Flags := (encode (widenValue pc R.1), R.2)
-  (ofCanon B.1, { flags := B.2, c1 := c1X c j B })
+  (Ext.ofBits (ofCanon B.1), { flags := B.2, c1 := c1X c j B })
 
 /-- The specification's rounding at `pc.fmt` of an exact value, by its
 compression. -/
@@ -486,23 +486,24 @@ theorem pcRound_rto (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128)
 theorem rndSlowP_correct (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int)
     (n d : Nat) (k : Int) (hd : 0 < d) (hc : c.toNat = rtoAt n d (k - j))
     (hbig : 2 ^ 65 ≤ c.toNat ∨ (scale n d (k - j)).1 % (scale n d (k - j)).2 = 0) :
-    rndSlowP pc rm neg c j = pcR pc rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k) := by
+    rndSlowP pc rm neg c j = Ext.lift (pcR pc rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k)) := by
   have h1 := pcRound_rto pc rm neg c j n d k hd hc hbig
   generalize hB : ((encode (widenValue pc (Ref.round pc.fmt rm neg c.toNat 1 j).1),
     (Ref.round pc.fmt rm neg c.toNat 1 j).2) : Bits fmt × Flags) = B
   have h2 := c1X_eq neg c j n d k hd hc hbig B
-  have e1 : rndSlowP pc rm neg c j = (ofCanon B.1, { flags := B.2, c1 := c1X c j B }) := by
+  have e1 : rndSlowP pc rm neg c j = (Ext.ofBits (ofCanon B.1), { flags := B.2, c1 := c1X c j B }) := by
     rw [← hB]; rfl
   have e2 : pcRoundBits pc rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k) = B := by
     rw [← hB]; unfold pcRoundBits; rw [h1]
   rw [e1, h2]
   unfold pcR
   rw [e2]
+  rfl
 
 /-- Round `(-1)^neg · c · 2^j` to `pc.bits` bits (single or double), any
 result; `none` for a zero `c`. -/
 @[inline] def rndXP (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) :
-    Option (F80 × Status) :=
+    Option (Ext × Status) :=
   match rndP pc rm neg c j with
   | some r => some r
   | none => if c.hi == 0 && c.lo == 0 then none else some (rndSlowP pc rm neg c j)
@@ -510,14 +511,14 @@ result; `none` for a zero `c`. -/
 /-- Round `(-1)^neg · c · 2^j` under precision control `pc`: at extended
 the extended-precision rounding `rndX`. -/
 @[inline] def rndXA (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) :
-    Option (F80 × Status) :=
+    Option (Ext × Status) :=
   match pc with
   | .extended => rndX rm neg c j
   | .single => rndXP .single rm neg c j
   | .double => rndXP .double rm neg c j
 
 theorem rndXP_pos (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (neg : Bool) (c : U128)
-    (j : Int) (r : F80 × Status) (h : rndXP pc rm neg c j = some r) : 0 < c.toNat := by
+    (j : Int) (r : Ext × Status) (h : rndXP pc rm neg c j = some r) : 0 < c.toNat := by
   unfold rndXP at h
   cases hr : rndP pc rm neg c j with
   | some r' => exact (rndP_some pc hpc rm neg c j r'.1 r'.2 hr).1
@@ -531,7 +532,7 @@ theorem rndXP_pos (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) 
       simp at hz; lia
 
 theorem rndXA_pos (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int)
-    (r : F80 × Status) (h : rndXA pc rm neg c j = some r) : 0 < c.toNat := by
+    (r : Ext × Status) (h : rndXA pc rm neg c j = some r) : 0 < c.toNat := by
   cases pc
   · exact rndXP_pos .single (by decide) rm neg c j r h
   · exact rndXP_pos .double (by decide) rm neg c j r h
@@ -540,8 +541,8 @@ theorem rndXA_pos (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) (
 theorem rndXP_correct (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (neg : Bool)
     (c : U128) (j : Int) (n d : Nat) (k : Int) (hd : 0 < d) (hc : c.toNat = rtoAt n d (k - j))
     (hbig : 2 ^ 65 ≤ c.toNat ∨ (scale n d (k - j)).1 % (scale n d (k - j)).2 = 0)
-    (r : F80 × Status) (h : rndXP pc rm neg c j = some r) :
-    r = pcR pc rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k) := by
+    (r : Ext × Status) (h : rndXP pc rm neg c j = some r) :
+    r = Ext.lift (pcR pc rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k)) := by
   unfold rndXP at h
   cases hr : rndP pc rm neg c j with
   | some r' =>
@@ -574,8 +575,8 @@ theorem pcR_extended (rm : RoundingMode) (neg : Bool) (n d : Nat) (k : Int) (hd 
 theorem rndXA_correct (pc : Precision) (rm : RoundingMode) (neg : Bool)
     (c : U128) (j : Int) (n d : Nat) (k : Int) (hd : 0 < d) (hc : c.toNat = rtoAt n d (k - j))
     (hbig : 2 ^ 65 ≤ c.toNat ∨ (scale n d (k - j)).1 % (scale n d (k - j)).2 = 0)
-    (r : F80 × Status) (h : rndXA pc rm neg c j = some r) :
-    r = pcR pc rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k) := by
+    (r : Ext × Status) (h : rndXA pc rm neg c j = some r) :
+    r = Ext.lift (pcR pc rm (Value.signRat neg * ((n : Rat) / d) * 2 ^ k)) := by
   cases pc
   · exact rndXP_correct .single (by decide) rm neg c j n d k hd hc hbig r h
   · exact rndXP_correct .double (by decide) rm neg c j n d k hd hc hbig r h

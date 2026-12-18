@@ -12,8 +12,9 @@ implementation.  See tests/ORACLES.md.  Conversion timing is
 `lake exe litbench`.
 
 `lake exe littest x87 [quick|full] [seed] [--fault ulp|flag|zerosign]`: the
-x87 `long double` entry points (`X87.ofCLiteralWith?`, `X87.ofCLiteral?`,
-`X87.ofSignedLiteral?`) against `strtold` (`X86FloatTest.LitTestX87`).
+x87 `long double` entry points (`X87.Ext.ofCLiteralWith?`,
+`X87.Ext.ofCLiteral?`, `X87.Ext.ofSignedLiteral?`) against `strtold`
+(`X86FloatTest.LitTestX87`).
 
 `lake exe littest f128 [quick|full] [seed] [--fault ulp|flag|zerosign]`: the
 binary128 `long double` entry points (`F128.ofCLiteralWith?`,

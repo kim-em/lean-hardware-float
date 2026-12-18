@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.X87.Spec
+public import X86Float.X87.Ext
 public import X86Float.Literal.API
 
 open IEEEFloat
@@ -89,6 +89,23 @@ def ofSignedLiteralImpl? (s : String) : Except ParseError (F80 × Flags) := do
     obtain ⟨neg, l⟩ := x
     simp only [IEEEFloat.DLit.toBits_eq]
     rfl
+
+namespace Ext
+
+/-- Parse a `long double` constant (`l`/`L` suffix) and round its exact
+value directly to the x87 format in mode `rm` (`X87.ofCLiteralWith?`). -/
+def ofCLiteralWith? (rm : RoundingMode) (s : String) : Except ParseError (Ext × Flags) :=
+  (X87.ofCLiteralWith? rm s).map lift
+
+@[inherit_doc ofCLiteralWith?]
+def ofCLiteral? (s : String) : Except ParseError (Ext × Flags) := ofCLiteralWith? .nearestEven s
+
+/-- An optionally signed `long double` constant; a `-` negates the rounded
+result (`X87.ofSignedLiteral?`). -/
+def ofSignedLiteral? (s : String) : Except ParseError (Ext × Flags) :=
+  (X87.ofSignedLiteral? s).map lift
+
+end Ext
 
 end X87
 end X86Float

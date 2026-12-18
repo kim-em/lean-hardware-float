@@ -96,14 +96,14 @@ by direction (`sqrtChoose`). -/
   | .odd => if t % 2 = 1 then t else t + 1
 
 /-- The square root of the positive normal `m · 2^(e - 16446)`. -/
-@[noinline] def sqrtW (rm : RoundingMode) (e : Nat) (m : UInt64) : Option (F80 × Status) :=
+@[noinline] def sqrtW (rm : RoundingMode) (e : Nat) (m : UInt64) : Option (Ext × Status) :=
   let N : U128 := if e % 2 == 1 then up63 m else ⟨m, 0⟩
   match isqrt128 N with
   | none => none
   | some (t, R) =>
     let r := sqrtPickR rm t R
     let ex := R.hi == 0 && R.lo == 0
-    some (mk (hiWord false (Int.fdiv ((e : Int) - 16383) 2)) r,
+    some ((⟨r, hiWord false (Int.fdiv ((e : Int) - 16383) 2)⟩ : Ext),
       { flags := { precision := !ex }, c1 := !ex && r != t })
 
 /-! ## Correctness -/
@@ -175,8 +175,8 @@ section
 variable {a : Bits fmt} {e : Nat} {m : UInt64}
 
 /-- **The square root of a positive normal operand.** -/
-theorem sqrtW_spec (rm : RoundingMode) (ha : NormOp a false e m) (r : F80 × Status)
-    (h : sqrtW rm e m = some r) : r = sqrt rm (some (a, false)) := by
+theorem sqrtW_spec (rm : RoundingMode) (ha : NormOp a false e m) (r : Ext × Status)
+    (h : sqrtW rm e m = some r) : r = Ext.lift (sqrt rm (some (a, false))) := by
   unfold sqrtW at h
   simp only at h
   split at h
@@ -311,7 +311,7 @@ theorem sqrtW_spec (rm : RoundingMode) (ha : NormOp a false e m) (r : F80 × Sta
           have : rP.toNat = t.toNat + 1 := by lia
           have hb : (rP != t) = true := bne_iff_ne.2 hne
           rw [hb, this]; symm; simp only [decide_eq_true_eq]; exact hs1
-      rw [hd]
+      rw [hd]; rfl
 
 end
 

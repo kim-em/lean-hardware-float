@@ -6,7 +6,7 @@ module
 
 public import X86Float.X87.FastRound
 public import IEEEFloat.Fast.Add
-public import X86Float.X87.Arith.Basic
+public import X86Float.X87.Arith
 
 open IEEEFloat
 
@@ -159,13 +159,13 @@ theorem markDE_false (ops : List (Bits fmt)) (fl : Flags) : markDE false ops fl 
   simp [markDE]
 
 /-- Set the denormal flag of a result when `u` (a subnormal operand). -/
-@[inline] def orDE (u : Bool) (r : F80 × Status) : F80 × Status :=
+@[inline] def orDE (u : Bool) (r : Ext × Status) : Ext × Status :=
   if u then (r.1, { r.2 with flags := r.2.flags ||| { denormal := true } }) else r
 
 /-- A result with the denormal flag of subnormal operands or-ed in. -/
 theorem orDE_spec (u : Bool) (F : Bits fmt) (fl : Flags) (q : Rat) :
-    orDE u (ofCanon F, { flags := fl, c1 := roundedUp q (decode F) fl }) =
-      (ofCanon F, { flags := fl ||| { denormal := u }, c1 := roundedUp q (decode F) (fl ||| { denormal := u }) }) := by
+    orDE u (Ext.ofBits (ofCanon F), { flags := fl, c1 := roundedUp q (decode F) fl }) =
+      (Ext.ofBits (ofCanon F), { flags := fl ||| { denormal := u }, c1 := roundedUp q (decode F) (fl ||| { denormal := u }) }) := by
   cases u
   · simp only [orDE, Bool.false_eq_true, ite_false]
     rw [show ({ denormal := false } : Flags) = {} from rfl, Flags.or_empty]
@@ -203,7 +203,7 @@ theorem up63_toNat (m : UInt64) : (up63 m).toNat = m.toNat * 2 ^ 63 := by
 /-- The sum of `(-1)^s₁ · m₁ · 2^(e₁ - 16446)` and `(-1)^s₂ · m₂ · 2^(e₂ - 16446)`,
 the first not smaller in magnitude. -/
 @[inline] def addCore (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool)
-    (e2 : Nat) (m2 : UInt64) : Option (F80 × Status) :=
+    (e2 : Nat) (m2 : UInt64) : Option (Ext × Status) :=
   let X := up63 m1
   let Y := U128.shrSticky (up63 m2) (e1 - e2)
   let S := if s1 == s2 then U128.add X Y else U128.sub X Y
@@ -211,7 +211,7 @@ the first not smaller in magnitude. -/
 
 /-- The sum of two normal operands, ordered by magnitude. -/
 @[noinline] def addW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
-    (m2 : UInt64) : Option (F80 × Status) :=
+    (m2 : UInt64) : Option (Ext × Status) :=
   if e2 < e1 || (e1 == e2 && m2 ≤ m1) then addCore rm s1 e1 m1 s2 e2 m2
   else addCore rm s2 e2 m2 s1 e1 m1
 
@@ -226,10 +226,10 @@ theorem pow_ratio63 (A d : Nat) :
 `A · 2^q₂` (`A = m₁ · 2^d ± m₂`). -/
 theorem addCore_spec (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
     (m2 : UInt64) (hm1 : e2 < e1 → 2 ^ 63 ≤ m1.toNat) (hord : e2 < e1 ∨ (e1 = e2 ∧ m2.toNat ≤ m1.toNat))
-    (F : F80) (st : Status) (h : addCore rm s1 e1 m1 s2 e2 m2 = some (F, st)) :
+    (F : Ext) (st : Status) (h : addCore rm s1 e1 m1 s2 e2 m2 = some (F, st)) :
     let A := if s1 = s2 then m1.toNat * 2 ^ (e1 - e2) + m2.toNat
       else m1.toNat * 2 ^ (e1 - e2) - m2.toNat
-    0 < A ∧ (F, st) = (ofCanon (roundBitsP x87Policy fmt rm s1 A 1 ((e2 : Int) - 16446)).1,
+    0 < A ∧ (F, st) = (Ext.ofBits (ofCanon (roundBitsP x87Policy fmt rm s1 A 1 ((e2 : Int) - 16446)).1),
       { flags := (roundBitsP x87Policy fmt rm s1 A 1 ((e2 : Int) - 16446)).2,
         c1 := roundedUp (Value.signRat s1 * ((A : Rat) / (1 : Nat)) * 2 ^ ((e2 : Int) - 16446))
           (decode (roundBitsP x87Policy fmt rm s1 A 1 ((e2 : Int) - 16446)).1)

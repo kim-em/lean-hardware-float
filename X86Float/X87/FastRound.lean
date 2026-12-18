@@ -141,13 +141,13 @@ theorem roundBits_normal (rm : RoundingMode) (neg : Bool) (c : Nat) (j : Int) (h
 
 /-- Round `(-1)^neg · c · 2^j` to a normal x87 result; `none` for a zero `c`,
 a result exponent outside `[emin, emax]`, and a truncation of all ones. -/
-@[inline] def rnd (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Option (F80 × Status) :=
+@[inline] def rnd (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Option (Ext × Status) :=
   if c.hi == 0 && c.lo == 0 then none else
   let L := U128.log2 c
   let E : Int := (L : Int) + j
   if E < -16382 || 16383 < E then none
   else if L ≤ 63 then
-    some (mk (hiWord neg E) (c.lo <<< (63 - L).toUInt64), {})
+    some ((⟨c.lo <<< (63 - L).toUInt64, hiWord neg E⟩ : Ext), {})
   else
     let sh := L - 63
     let t := (U128.shr c sh).lo
@@ -155,30 +155,30 @@ a result exponent outside `[emin, emax]`, and a truncation of all ones. -/
     let r := if sh < 64 then c.lo &&& ((1 <<< sh.toUInt64) - 1) else c.lo
     let half : UInt64 := 1 <<< (sh - 1).toUInt64
     let m := pick rm neg t (r < half) (half < r) (r == 0)
-    some (mk (hiWord neg E) m, { flags := { precision := r != 0 }, c1 := m != t })
+    some ((⟨m, hiWord neg E⟩ : Ext), { flags := { precision := r != 0 }, c1 := m != t })
 
 /-- The canonical encoding of a normal value, as two words. -/
 theorem mk_hiWord (neg : Bool) (E : Int) (m : Nat) (hlo : -16382 ≤ E) (hhi : E ≤ 16383)
     (hm1 : 2 ^ 63 ≤ m) (hm2 : m < 2 ^ 64) :
-    mk (hiWord neg E) m.toUInt64 =
-      ofCanon (encode (.finite neg (E + 16383).toNat (m - 2 ^ 63) : Value fmt)) := by
-  apply BitVec.eq_of_toNat_eq
+    (⟨m.toUInt64, hiWord neg E⟩ : Ext) =
+      Ext.ofBits (ofCanon (encode (.finite neg (E + 16383).toNat (m - 2 ^ 63) : Value fmt))) := by
+  apply Ext.eq_ofBits_of_toNat
   rw [encode_eq_encodeFields]
   show _ = (ofCanon (Bits.ofFields neg (E + 16383).toNat (m - 2 ^ 63) : Bits fmt)).toNat
-  rw [ofCanon_ofFields_toNat _ _ _ (by lia) (by lia), mk_toNat]
+  rw [ofCanon_ofFields_toNat _ _ _ (by lia) (by lia), Ext.toNat_mk]
   unfold hiWord
   rw [hi_toNat neg E (by lia), toNat_toUInt64_of_lt hm2,
     ite_eq_right (show ¬ ((E + 16383).toNat = 0) by lia)]
   lia
 
 /-- The kernel's result, by cases: the exact branch and the rounding branch. -/
-theorem rnd_some (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (F : F80) (st : Status)
+theorem rnd_some (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (F : Ext) (st : Status)
     (h : rnd rm neg c j = some (F, st)) :
     0 < c.toNat ∧ -16382 ≤ (Nat.log2 c.toNat : Int) + j ∧ (Nat.log2 c.toNat : Int) + j ≤ 16383 ∧
     ∃ m : Nat, 2 ^ 63 ≤ m ∧ m < 2 ^ 64 ∧
       roundDiv rm neg (scale c.toNat 1 (63 - (Nat.log2 c.toNat : Int))).1
         (scale c.toNat 1 (63 - (Nat.log2 c.toNat : Int))).2 = (m, st.flags.precision) ∧
-      F = mk (hiWord neg ((Nat.log2 c.toNat : Int) + j)) m.toUInt64 ∧
+      F = (⟨m.toUInt64, hiWord neg ((Nat.log2 c.toNat : Int) + j)⟩ : Ext) ∧
       st = { flags := { precision := st.flags.precision },
              c1 := decide ((scale c.toNat 1 (63 - (Nat.log2 c.toNat : Int))).1 <
                m * (scale c.toNat 1 (63 - (Nat.log2 c.toNat : Int))).2) } := by
@@ -341,8 +341,8 @@ rounding of the exact value, and its `C1` is `roundedUp` of it. -/
 theorem rnd_correct (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (n d : Nat) (k : Int)
     (hd : 0 < d) (hc : c.toNat = rtoAt n d (k - j))
     (hbig : 2 ^ 65 ≤ c.toNat ∨ (scale n d (k - j)).1 % (scale n d (k - j)).2 = 0)
-    (F : F80) (st : Status) (h : rnd rm neg c j = some (F, st)) :
-    (F, st) = (ofCanon (roundBitsP x87Policy fmt rm neg n d k).1,
+    (F : Ext) (st : Status) (h : rnd rm neg c j = some (F, st)) :
+    (F, st) = (Ext.ofBits (ofCanon (roundBitsP x87Policy fmt rm neg n d k).1),
       { flags := (roundBitsP x87Policy fmt rm neg n d k).2,
         c1 := roundedUp (Value.signRat neg * ((n : Rat) / d) * 2 ^ k)
           (decode (roundBitsP x87Policy fmt rm neg n d k).1)
@@ -477,9 +477,9 @@ def c1X (c : U128) (j : Int) (R : Bits fmt × Flags) : Bool :=
     | .nan .. => false
 
 /-- The reference rounding of `(-1)^neg · c · 2^j`, with `C1`. -/
-@[noinline] def rndSlow (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : F80 × Status :=
+@[noinline] def rndSlow (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Ext × Status :=
   let R := Ref.roundBits fmt rm neg c.toNat 1 j
-  (ofCanon R.1, { flags := R.2, c1 := c1X c j R })
+  (Ext.ofBits (ofCanon R.1), { flags := R.2, c1 := c1X c j R })
 
 /-! ### Overflow and tiny results without the generic rounding -/
 
@@ -555,18 +555,18 @@ theorem round_tiny (rm : RoundingMode) (neg : Bool) (c : Nat) (j : Int) (hc : 0 
   | .up => !neg
   | .down => neg
 
-@[inline] def ovW (rm : RoundingMode) (neg : Bool) : F80 :=
-  if ovInf rm neg then mk (if neg then 0xFFFF else 0x7FFF) 0x8000000000000000
-  else mk (if neg then 0xFFFE else 0x7FFE) 0xFFFFFFFFFFFFFFFF
+@[inline] def ovW (rm : RoundingMode) (neg : Bool) : Ext :=
+  if ovInf rm neg then (⟨0x8000000000000000, if neg then 0xFFFF else 0x7FFF⟩ : Ext)
+  else (⟨0xFFFFFFFFFFFFFFFF, if neg then 0xFFFE else 0x7FFE⟩ : Ext)
 
 theorem ovW_eq (rm : RoundingMode) (neg : Bool) :
-    ovW rm neg = ofCanon (encode (overflowValue fmt rm neg)) := by
-  apply BitVec.eq_of_toNat_eq
+    ovW rm neg = Ext.ofBits (ofCanon (encode (overflowValue fmt rm neg))) := by
+  apply Ext.eq_ofBits_of_toNat
   rw [encode_eq_encodeFields]
   cases rm <;> cases neg <;>
     simp only [overflowValue, Value.maxFinite, encodeFields, ovW, ovInf, maxBExp_eq, fracBits_eq,
       ite_true, ite_false, Bool.not_true, Bool.not_false, Bool.false_eq_true] <;>
-    rw [ofCanon_ofFields_toNat _ _ _ (by decide) (by decide), mk_toNat] <;> rfl
+    rw [ofCanon_ofFields_toNat _ _ _ (by decide) (by decide), Ext.toNat_mk] <;> rfl
 
 theorem decode_overflowValue (rm : RoundingMode) (neg : Bool) :
     decode (encode (overflowValue fmt rm neg)) = overflowValue fmt rm neg :=
@@ -624,12 +624,12 @@ theorem c1X_over (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (hc : 0 <
 
 /-- The tiny branch: `c · 2^j` (exponent at most `emin - 3`) at the subnormal
 quantum, `c` first compressed to below `2^63` when it is longer. -/
-@[inline] def rndTiny (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (L : Nat) : F80 × Status :=
+@[inline] def rndTiny (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (L : Nat) : Ext × Status :=
   let sh : Int := -16445 - j
   let a : Nat := if 63 ≤ L then L - 62 else 0
   let r := shiftRoundInt rm neg (U128.shrSticky c a).lo (sh - a)
   let t : UInt64 := if sh < 128 then (U128.shr c sh.toNat).lo else 0
-  (mk (if neg then 0x8000 else 0) r.1,
+  ((⟨r.1, if neg then 0x8000 else 0⟩ : Ext),
     { flags := { precision := r.2, underflow := r.2 }, c1 := r.2 && decide (t < r.1) })
 
 theorem tiny_lt (rm : RoundingMode) (neg : Bool) (c : Nat) (j : Int) (_hc : 0 < c)
@@ -642,11 +642,11 @@ theorem tiny_lt (rm : RoundingMode) (neg : Bool) (c : Nat) (j : Int) (_hc : 0 < 
   lia
 
 theorem mk_sub (neg : Bool) (M : UInt64) (hM : M.toNat < 2 ^ 63) :
-    mk (if neg then 0x8000 else 0) M = ofCanon (encode (.finite neg 0 M.toNat : Value fmt)) := by
-  apply BitVec.eq_of_toNat_eq
+    (⟨M, if neg then 0x8000 else 0⟩ : Ext) = Ext.ofBits (ofCanon (encode (.finite neg 0 M.toNat : Value fmt))) := by
+  apply Ext.eq_ofBits_of_toNat
   rw [encode_eq_encodeFields]
   show _ = (ofCanon (Bits.ofFields neg 0 M.toNat : Bits fmt)).toNat
-  rw [ofCanon_ofFields_toNat _ _ _ (by decide) hM, mk_toNat]
+  rw [ofCanon_ofFields_toNat _ _ _ (by decide) hM, Ext.toNat_mk]
   cases neg <;> simp
 
 theorem qexp_sub (neg : Bool) (m : Nat) : (Value.finite neg 0 m : Value fmt).qexp = -16445 := by
@@ -729,7 +729,7 @@ theorem tiny_t (c : U128) (j : Int) (_hc : 0 < c.toNat) (hE : (Nat.log2 c.toNat 
 
 /-- Round `(-1)^neg · c · 2^j` (`0 < c`) outside the normal path: the
 overflow result, the tiny branch, or the reference rounding. -/
-@[noinline] def rndW (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : F80 × Status :=
+@[noinline] def rndW (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Ext × Status :=
   let L := U128.log2 c
   let E : Int := (L : Int) + j
   if 16384 ≤ E then
@@ -771,7 +771,7 @@ theorem c1X_tiny (neg : Bool) (c : U128) (j : Int) (hc : 0 < c.toNat)
 
 theorem rndSlow_of (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (v : Value fmt) (fl : Flags)
     (h : Ref.round fmt rm neg c.toNat 1 j = (v, fl)) :
-    rndSlow rm neg c j = (ofCanon (encode v), { flags := fl, c1 := c1X c j (encode v, fl) }) := by
+    rndSlow rm neg c j = (Ext.ofBits (ofCanon (encode v)), { flags := fl, c1 := c1X c j (encode v, fl) }) := by
   unfold rndSlow
   rw [roundBits_of rm neg c.toNat j v fl h]
 
@@ -808,12 +808,12 @@ theorem rndW_eq (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (hc : 0 < 
   rw [ite_eq_right hE']
 
 /-- Round `(-1)^neg · c · 2^j`, any result; `none` for a zero `c`. -/
-@[inline] def rndX (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Option (F80 × Status) :=
+@[inline] def rndX (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) : Option (Ext × Status) :=
   match rnd rm neg c j with
   | some r => some r
   | none => if c.hi == 0 && c.lo == 0 then none else some (rndW rm neg c j)
 
-theorem rndX_pos (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (r : F80 × Status)
+theorem rndX_pos (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (r : Ext × Status)
     (h : rndX rm neg c j = some r) : 0 < c.toNat := by
   unfold rndX at h
   split at h
@@ -947,8 +947,8 @@ hypotheses. -/
 theorem rndX_correct (rm : RoundingMode) (neg : Bool) (c : U128) (j : Int) (n d : Nat) (k : Int)
     (hd : 0 < d) (hc : c.toNat = rtoAt n d (k - j))
     (hbig : 2 ^ 65 ≤ c.toNat ∨ (scale n d (k - j)).1 % (scale n d (k - j)).2 = 0)
-    (F : F80) (st : Status) (h : rndX rm neg c j = some (F, st)) :
-    (F, st) = (ofCanon (roundBitsP x87Policy fmt rm neg n d k).1,
+    (F : Ext) (st : Status) (h : rndX rm neg c j = some (F, st)) :
+    (F, st) = (Ext.ofBits (ofCanon (roundBitsP x87Policy fmt rm neg n d k).1),
       { flags := (roundBitsP x87Policy fmt rm neg n d k).2,
         c1 := roundedUp (Value.signRat neg * ((n : Rat) / d) * 2 ^ k)
           (decode (roundBitsP x87Policy fmt rm neg n d k).1)

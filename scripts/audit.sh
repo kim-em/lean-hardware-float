@@ -146,11 +146,9 @@ lake env lean --run tests/lean/X86FloatTest/Int128CsimpCheck.lean || status=1
 # the compiled callers of every x87 entry point, under each public module
 # (the probe modules), reach the fast kernels and rational code only
 # through their listed fallbacks
-lake build X86FloatTest.X87ProbeFull X86FloatTest.X87ProbeSpec X86FloatTest.X87ProbeArith \
-  X86FloatTest.X87ProbeEnv X86FloatTest.X87ProbeLongDouble X86FloatTest.X87ProbePermitted \
-  X86FloatTest.X87ProbeConsumer X86FloatTest.X87ProbePolicy X86FloatTest.X87ProbeLiteral \
-  X86FloatTest.X87ProbePrint X86FloatTest.X87ProbeTheory X86FloatTest.X87ProbeTheoryArith \
-  X86FloatTest.X87ProbePC X86FloatTest.X87ProbeExec X86FloatTest.X87ProbeTheoryExec >/dev/null
+lake build X86FloatTest.X87ProbeFull X86FloatTest.X87ProbeExt X86FloatTest.X87ProbeCsimp \
+  X86FloatTest.X87ProbeAPIEnv X86FloatTest.X87ProbeLongDouble X86FloatTest.X87ProbePermitted \
+  X86FloatTest.X87ProbeConsumer X86FloatTest.X87ProbeLiteral X86FloatTest.X87ProbePrint >/dev/null
 lake env lean --run tests/lean/X86FloatTest/X87ArithCsimpCheck.lean || status=1
 # compiled callers of the x86 C view (`C.Double`, `C.Single`) under the
 # supported imports reach no rational code

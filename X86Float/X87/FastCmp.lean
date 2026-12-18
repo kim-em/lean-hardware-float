@@ -122,14 +122,14 @@ end
 /-! ## The operations -/
 
 /-- The fast path on two registers' words, else `slow`. -/
-@[inline] def cmpRegW (x y : F80) (slow : Unit → Spec.Cmp × Flags) : Spec.Cmp × Flags :=
+@[inline] def cmpRegW (x y : Ext) (slow : Unit → Spec.Cmp × Flags) : Spec.Cmp × Flags :=
   match normW x, normW y with
   | some (s1, e1, m1), some (s2, e2, m2) => (cmpW s1 e1 m1 s2 e2 m2, {})
   | _, _ => slow ()
 
-theorem cmpRegW_eq (signaling : Bool) (x y : F80) (slow : Unit → Spec.Cmp × Flags)
+theorem cmpRegW_eq (signaling : Bool) (x y : Ext) (slow : Unit → Spec.Cmp × Flags)
     (h : normW x ≠ none → normW y ≠ none →
-      slow () = X87.compare signaling (some (x.dropJ, false)) (some (y.dropJ, false))) :
+      slow () = X87.compare signaling (some (x.toBits.dropJ, false)) (some (y.toBits.dropJ, false))) :
     cmpRegW x y slow = slow () := by
   unfold cmpRegW
   split
@@ -138,9 +138,9 @@ theorem cmpRegW_eq (signaling : Bool) (x y : F80) (slow : Unit → Spec.Cmp × F
     exact (compare_norm signaling (normW_spec x hx).2 (normW_spec y hy).2).symm
   · rfl
 
-theorem compare_regs (signaling : Bool) (x y : F80) (hx : normW x ≠ none) (hy : normW y ≠ none) :
-    X87.compare signaling (reg x) (reg y) =
-      X87.compare signaling (some (x.dropJ, false)) (some (y.dropJ, false)) := by
+theorem compare_regs (signaling : Bool) (x y : Ext) (hx : normW x ≠ none) (hy : normW y ≠ none) :
+    X87.compare signaling (reg x.toBits) (reg y.toBits) =
+      X87.compare signaling (some (x.toBits.dropJ, false)) (some (y.toBits.dropJ, false)) := by
   obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
   obtain ⟨⟨s2, e2, m2⟩, h2⟩ := Option.ne_none_iff_exists'.1 hy
   rw [(normW_spec x h1).1, (normW_spec y h2).1]
@@ -149,67 +149,65 @@ theorem compare_regs (signaling : Bool) (x y : F80) (hx : normW x ≠ none) (hy 
 def compare (signaling : Bool) (x y : Operand) : Spec.Cmp × Flags :=
   match x, y with
   | some (a, false), some (b, false) =>
-    cmpRegW (ofCanon a) (ofCanon b) (fun _ => X87.compare signaling x y)
+    cmpRegW (Ext.ofBits (ofCanon a)) (Ext.ofBits (ofCanon b)) (fun _ => X87.compare signaling x y)
   | _, _ => X87.compare signaling x y
 
-theorem compare_eq (signaling : Bool) (x y : Operand) : compare signaling x y = X87.compare signaling x y := by
+theorem compare_eq_spec (signaling : Bool) (x y : Operand) : compare signaling x y = X87.compare signaling x y := by
   unfold compare
   split
-  · exact cmpRegW_eq signaling _ _ _ (fun _ _ => by simp only [dropJ_ofCanon])
+  · exact cmpRegW_eq signaling _ _ _ (fun _ _ => by simp only [Ext.toBits_ofBits, dropJ_ofCanon])
   · rfl
 
-def fcom (st0 sti : F80) : CmpOutcome :=
-  cmpOutcome cmpCodes (cmpRegW st0 sti (fun _ => X87.compare true (reg st0) (reg sti)))
-def fucom (st0 sti : F80) : CmpOutcome :=
-  cmpOutcome cmpCodes (cmpRegW st0 sti (fun _ => X87.compare false (reg st0) (reg sti)))
-def fcomi (st0 sti : F80) : CmpOutcome :=
-  cmpOutcomeI cmpCodes (cmpRegW st0 sti (fun _ => X87.compare true (reg st0) (reg sti)))
-def fucomi (st0 sti : F80) : CmpOutcome :=
-  cmpOutcomeI cmpCodes (cmpRegW st0 sti (fun _ => X87.compare false (reg st0) (reg sti)))
+def fcom (st0 sti : Ext) : CmpOutcome :=
+  cmpOutcome cmpCodes (cmpRegW st0 sti (fun _ => X87.compare true (reg st0.toBits) (reg sti.toBits)))
+def fucom (st0 sti : Ext) : CmpOutcome :=
+  cmpOutcome cmpCodes (cmpRegW st0 sti (fun _ => X87.compare false (reg st0.toBits) (reg sti.toBits)))
+def fcomi (st0 sti : Ext) : CmpOutcome :=
+  cmpOutcomeI cmpCodes (cmpRegW st0 sti (fun _ => X87.compare true (reg st0.toBits) (reg sti.toBits)))
+def fucomi (st0 sti : Ext) : CmpOutcome :=
+  cmpOutcomeI cmpCodes (cmpRegW st0 sti (fun _ => X87.compare false (reg st0.toBits) (reg sti.toBits)))
 
-theorem fcom_eq (st0 sti : F80) : fcom st0 sti = X87.fcom st0 sti := by
+theorem fcom_eq_spec (st0 sti : Ext) : fcom st0 sti = X87.fcom st0.toBits sti.toBits := by
   unfold fcom X87.fcom; rw [cmpRegW_eq true _ _ _ (compare_regs true st0 sti)]
-theorem fucom_eq (st0 sti : F80) : fucom st0 sti = X87.fucom st0 sti := by
+theorem fucom_eq_spec (st0 sti : Ext) : fucom st0 sti = X87.fucom st0.toBits sti.toBits := by
   unfold fucom X87.fucom; rw [cmpRegW_eq false _ _ _ (compare_regs false st0 sti)]
-theorem fcomi_eq (st0 sti : F80) : fcomi st0 sti = X87.fcomi st0 sti := by
+theorem fcomi_eq_spec (st0 sti : Ext) : fcomi st0 sti = X87.fcomi st0.toBits sti.toBits := by
   unfold fcomi X87.fcomi; rw [cmpRegW_eq true _ _ _ (compare_regs true st0 sti)]
-theorem fucomi_eq (st0 sti : F80) : fucomi st0 sti = X87.fucomi st0 sti := by
+theorem fucomi_eq_spec (st0 sti : Ext) : fucomi st0 sti = X87.fucomi st0.toBits sti.toBits := by
   unfold fucomi X87.fucomi; rw [cmpRegW_eq false _ _ _ (compare_regs false st0 sti)]
 
-def fcomM32 (st0 : F80) (m : BitVec 32) : CmpOutcome :=
+def fcomM32 (st0 : Ext) (m : F32) : CmpOutcome :=
   let be := bexp32W m
   if be != 0 && be != 255 then
-    cmpOutcome cmpCodes (cmpRegW st0 (Fast.fld32 m).1 (fun _ => X87.compare true (reg st0) (mem32 m)))
-  else X87.fcomM32 st0 m
+    cmpOutcome cmpCodes (cmpRegW st0 (Fast.fld32 m).1 (fun _ => X87.compare true (reg st0.toBits) (mem32 m.toBits)))
+  else X87.fcomM32 st0.toBits m.toBits
 
-theorem fcomM32_eq (st0 : F80) (m : BitVec 32) : fcomM32 st0 m = X87.fcomM32 st0 m := by
+theorem fcomM32_eq_spec (st0 : Ext) (m : F32) : fcomM32 st0 m = X87.fcomM32 st0.toBits m.toBits := by
   unfold fcomM32
   simp only
   split
   · rename_i hc
     replace hc := bexp32W_ne m hc
     unfold X87.fcomM32
-    rw [cmpRegW_eq true _ _ _ (fun hx _ => by
-      obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
-      rw [(normW_spec st0 h1).1, mem32_normal m hc.1 hc.2])]
+    rw [cmpRegW_eq true _ _ _ (fun hx hy => by
+      rw [← reg_fld32 m hc.1 hc.2]; exact compare_regs true _ _ hx hy)]
   · rfl
 
-def fcomM64 (st0 : F80) (m : BitVec 64) : CmpOutcome :=
+def fcomM64 (st0 : Ext) (m : F64) : CmpOutcome :=
   let be := bexp64W m
   if be != 0 && be != 2047 then
-    cmpOutcome cmpCodes (cmpRegW st0 (Fast.fld64 m).1 (fun _ => X87.compare true (reg st0) (mem64 m)))
-  else X87.fcomM64 st0 m
+    cmpOutcome cmpCodes (cmpRegW st0 (Fast.fld64 m).1 (fun _ => X87.compare true (reg st0.toBits) (mem64 m.toBits)))
+  else X87.fcomM64 st0.toBits m.toBits
 
-theorem fcomM64_eq (st0 : F80) (m : BitVec 64) : fcomM64 st0 m = X87.fcomM64 st0 m := by
+theorem fcomM64_eq_spec (st0 : Ext) (m : F64) : fcomM64 st0 m = X87.fcomM64 st0.toBits m.toBits := by
   unfold fcomM64
   simp only
   split
   · rename_i hc
     replace hc := bexp64W_ne m hc
     unfold X87.fcomM64
-    rw [cmpRegW_eq true _ _ _ (fun hx _ => by
-      obtain ⟨⟨s1, e1, m1⟩, h1⟩ := Option.ne_none_iff_exists'.1 hx
-      rw [(normW_spec st0 h1).1, mem64_normal m hc.1 hc.2])]
+    rw [cmpRegW_eq true _ _ _ (fun hx hy => by
+      rw [← reg_fld64 m hc.1 hc.2]; exact compare_regs true _ _ hx hy)]
   · rfl
 
 theorem zero_dec : decode (Spec.zero fmt false) = Value.zero false :=
@@ -268,7 +266,7 @@ theorem markDE_zero (d : Bool) (a : Bits fmt) (fl : Flags) :
     markDE d [a, Spec.zero fmt false] fl = markDE d [a] fl := by
   unfold markDE; simp only [List.any_cons, List.any_nil, zero_isNaN, Bool.or_false]
 
-theorem ftstOp_eq (o : Operand) :
+theorem ftstOp_eq_spec (o : Operand) :
     ftstOp o = X87.compare true o (some (Spec.zero fmt false, false)) := by
   unfold ftstOp X87.compare
   rcases o with _ | ⟨a, d⟩
@@ -280,33 +278,33 @@ theorem ftstOp_eq (o : Operand) :
     simp only [zero_isNaN, zero_isSub, Bool.or_false, Bool.cond_true]
     rw [← zeroBits_eq, show x87Policy.denormalOperand = true from rfl, Bool.true_and]
 
-def ftst (st0 : F80) : CmpOutcome :=
+def ftst (st0 : Ext) : CmpOutcome :=
   match normW st0 with
   | some (s, _, _) => cmpOutcome cmpCodes (if s then .lt else .gt, {})
-  | none => cmpOutcome cmpCodes (ftstOp (reg st0))
+  | none => cmpOutcome cmpCodes (ftstOp (reg st0.toBits))
 
-theorem ftst_eq (st0 : F80) : ftst st0 = X87.ftst st0 := by
+theorem ftst_eq_spec (st0 : Ext) : ftst st0 = X87.ftst st0.toBits := by
   unfold ftst
   split
   · rename_i s e m h
     obtain ⟨r, n⟩ := normW_spec st0 h
     unfold X87.ftst
     rw [r, compare_zero true n]
-  · unfold X87.ftst; rw [ftstOp_eq]
+  · unfold X87.ftst; rw [ftstOp_eq_spec]
 
-def cmpPredWith (signaling : Bool) (p : CmpPred) (x y : F80) : Bool × Flags :=
-  let r := cmpRegW x y (fun _ => X87.compare (p.signals signaling) (reg x) (reg y))
+def cmpPredWith (signaling : Bool) (p : CmpPred) (x y : Ext) : Bool × Flags :=
+  let r := cmpRegW x y (fun _ => X87.compare (p.signals signaling) (reg x.toBits) (reg y.toBits))
   (p.holds r.1, r.2)
 
-theorem cmpPredWith_eq (signaling : Bool) (p : CmpPred) (x y : F80) :
-    cmpPredWith signaling p x y = X87.cmpPredWith signaling p x y := by
+theorem cmpPredWith_eq_spec (signaling : Bool) (p : CmpPred) (x y : Ext) :
+    cmpPredWith signaling p x y = X87.cmpPredWith signaling p x.toBits y.toBits := by
   unfold cmpPredWith X87.cmpPredWith
   rw [cmpRegW_eq (p.signals signaling) _ _ _ (compare_regs _ x y)]
 
-def cmpPred (p : CmpPred) (x y : F80) : Bool := (cmpPredWith false p x y).1
+def cmpPred (p : CmpPred) (x y : Ext) : Bool := (cmpPredWith false p x y).1
 
-theorem cmpPred_eq (p : CmpPred) (x y : F80) : cmpPred p x y = X87.cmpPred p x y := by
-  unfold cmpPred X87.cmpPred; rw [cmpPredWith_eq]
+theorem cmpPred_eq_spec (p : CmpPred) (x y : Ext) : cmpPred p x y = X87.cmpPred p x.toBits y.toBits := by
+  unfold cmpPred X87.cmpPred; rw [cmpPredWith_eq_spec]
 
 end Fast
 end X87

@@ -5,7 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.X87.FastPCSqrt
-public import X86Float.X87.Exec.Basic
+public import X86Float.X87.FastStore
+public import X86Float.X87.Exec
 
 open IEEEFloat
 
@@ -14,7 +15,7 @@ open IEEEFloat
 /-!
 # Fast x87 instructions under the full control word
 
-The instructions of `X86Float/X87/Exec/Basic.lean` resolve the masked
+The instructions of `X86Float/X87/Exec.lean` resolve the masked
 result of an operation (`resolve`) with two inputs that the masked
 operation does not compute: whether the exact result is tiny at the
 precision control, and its rounding after the bias adjustment of an
@@ -37,7 +38,7 @@ specification.  Here:
   tininess at `emin - 1` takes the reference test `tinySlow`.
 
 The masked results are the fast operations of `FastPC.lean` and
-milestone 20c.
+`FastArith.lean`.
 -/
 
 namespace X86Float
@@ -79,11 +80,34 @@ theorem resolveF_eq {α : Type} (cw : BitVec 16) (sw : SW) (r : α × Status) (d
   simp only []
   cases (masksOf cw).underflow <;> cases tiny <;> rfl
 
+/-- Bias-adjusted results with their values mapped. -/
+@[inline] def mapR {α β : Type} (f : α → β) (o : Option (Bool → α × Status)) :
+    Option (Bool → β × Status) :=
+  o.map fun g ovf => (f (g ovf).1, (g ovf).2)
+
+theorem resolve_map {α β : Type} (f : α → β) (cw : BitVec 16) (sw : SW) (r : α × Status)
+    (deWrites tiny : Bool) (rebias : Option (Bool → α × Status)) :
+    resolve cw sw (f r.1, r.2) deWrites tiny (mapR f rebias) =
+      (resolve cw sw r deWrites tiny rebias).map f := by
+  unfold resolve mapR Step.map
+  simp only []
+  split
+  · rfl
+  split
+  · rfl
+  split
+  · split <;> rfl
+  split
+  · cases rebias <;> rfl
+  split
+  · cases rebias <;> rfl
+  · rfl
+
 /-! ## The rounding input of the exact result -/
 
 /-- The rounding input of the exact result on two finite nonzero
 registers; `none` otherwise (and when the checked division declines). -/
-@[inline] def exInW (op : ArithOp) (x y : F80) : Option (Bool × U128 × Int) :=
+@[inline] def exInW (op : ArithOp) (x y : Ext) : Option (Bool × U128 × Int) :=
   match finW x, finW y with
   | some (s1, e1, m1, _), some (s2, e2, m2, _) => opInP op s1 e1 m1 s2 e2 m2
   | _, _ => none
@@ -132,8 +156,8 @@ theorem opInP_spec (op : ArithOp) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2
 
 end
 
-theorem exInW_spec (op : ArithOp) (x y : F80) (i : Bool × U128 × Int) (h : exInW op x y = some i) :
-    ∃ q, arithExact op (reg x) (reg y) = some q ∧ IsIn q i := by
+theorem exInW_spec (op : ArithOp) (x y : Ext) (i : Bool × U128 × Int) (h : exInW op x y = some i) :
+    ∃ q, arithExact op (reg x.toBits) (reg y.toBits) = some q ∧ IsIn q i := by
   unfold exInW at h
   split at h
   · rename_i s1 e1 m1 d1 s2 e2 m2 d2 hx hy
@@ -156,7 +180,7 @@ theorem exInW_spec (op : ArithOp) (x y : F80) (i : Bool × U128 × Int) (h : exI
   (arithExact op dst src).map (rebiasResult pc rm)
 
 /-- Is the exact result on two registers tiny at precision control `pc`? -/
-@[inline] def tinyW (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : F80) (slow : Unit → Bool) :
+@[inline] def tinyW (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Ext) (slow : Unit → Bool) :
     Bool :=
   match exInW op x y with
   | some (neg, c, j) => tinyA pc.fmt rm neg c j
@@ -166,23 +190,28 @@ theorem exInW_spec (op : ArithOp) (x y : F80) (i : Bool × U128 × Int) (h : exI
 @[inline] def rebiasShift (ovf : Bool) : Int := if ovf then -24576 else 24576
 
 /-- The bias-adjusted results on two registers. -/
-@[inline] def rebiasW (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : F80)
-    (slow : Unit → Option (Bool → F80 × Status)) : Option (Bool → F80 × Status) :=
+@[inline] def rebiasW (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Ext)
+    (slow : Unit → Option (Bool → Ext × Status)) : Option (Bool → Ext × Status) :=
   match exInW op x y with
   | some (neg, c, j) =>
     if c.hi == 0 && c.lo == 0 then slow () else
     some fun ovf =>
       match rndXA pc rm neg c (j + rebiasShift ovf) with
       | some r => r
-      | none => unsupportedResult
+      | none => unsR
   | none => slow ()
+
+/-- `rebiasRef` on words: the fallback. -/
+@[noinline] def rebiasRefW (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) :
+    Option (Bool → Ext × Status) :=
+  mapR Ext.ofBits (rebiasRef op pc rm dst src)
 
 theorem tinyRef_some (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) (q : Rat)
     (h : arithExact op dst src = some q) : tinyRef op pc rm dst src = pcTiny pc rm q := by
   unfold tinyRef; rw [h]
 
-theorem tinyW_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : F80) (slow : Unit → Bool)
-    (h : slow () = tinyRef op pc rm (reg x) (reg y)) : tinyW op pc rm x y slow = slow () := by
+theorem tinyW_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Ext) (slow : Unit → Bool)
+    (h : slow () = tinyRef op pc rm (reg x.toBits) (reg y.toBits)) : tinyW op pc rm x y slow = slow () := by
   unfold tinyW
   split
   · rename_i neg c j hi
@@ -196,8 +225,9 @@ theorem rndXA_some (pc : Precision) (rm : RoundingMode) (neg : Bool) (c : U128) 
   have hz : (c.hi == 0 && c.lo == 0) = false := by rw [U128.isZero_eq]; simp; lia
   cases pc <;> simp only [rndXA, rndXP, rndX] <;> split <;> simp [hz]
 
-theorem rebiasW_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : F80)
-    (slow : Unit → Option (Bool → F80 × Status)) (h : slow () = rebiasRef op pc rm (reg x) (reg y)) :
+theorem rebiasW_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Ext)
+    (slow : Unit → Option (Bool → Ext × Status))
+    (h : slow () = rebiasRefW op pc rm (reg x.toBits) (reg y.toBits)) :
     rebiasW op pc rm x y slow = slow () := by
   unfold rebiasW
   split
@@ -207,7 +237,7 @@ theorem rebiasW_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : F8
     rename_i hz
     have hc0 : 0 < c.toNat := by rw [U128.isZero_eq] at hz; simp at hz; lia
     obtain ⟨q, hq, n, d, k, hd, hqv, hc, hbig⟩ := exInW_spec op x y _ hi
-    rw [h]; unfold rebiasRef; rw [hq]
+    rw [h]; unfold rebiasRefW rebiasRef mapR; rw [hq]
     simp only [Option.map_some, Option.some.injEq]
     funext ovf
     obtain ⟨r, hr⟩ := rndXA_some pc rm neg c (j + rebiasShift ovf) hc0
@@ -220,17 +250,18 @@ theorem rebiasW_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : F8
       ← RatPow.two_zpow_add]
     have he : (if ovf = true then -(rebiasExp : Int) else (rebiasExp : Int)) = rebiasShift ovf := by
       unfold rebiasShift rebiasExp; cases ovf <;> rfl
-    rw [he]
+    rw [he]; rfl
   · rfl
 
 /-! ## Stores -/
 
 /-- `storeTiny` by the specification: the fallback. -/
-@[noinline] def storeTinyRef (dst : Format) (rm : RoundingMode) (x : F80) : Bool := storeTiny dst rm x
+@[noinline] def storeTinyRef (dst : Format) (rm : RoundingMode) (x : Ext) : Bool :=
+  X87.storeTiny dst rm x.toBits
 
 /-- Is a store's operand nonzero, finite and tiny at `dst` (at most 64
 bits): by `tinyA` on its exact value for a finite nonzero register. -/
-@[inline] def storeTinyW (dst : Format) (rm : RoundingMode) (x : F80) : Bool :=
+@[inline] def storeTinyW (dst : Format) (rm : RoundingMode) (x : Ext) : Bool :=
   match finW x with
   | some (s, e, m, _) => tinyA dst rm s ⟨0, m⟩ ((e : Int) - 16446)
   | none => storeTinyRef dst rm x
@@ -260,8 +291,8 @@ theorem storeTiny_of_reg {dst : Format} {rm : RoundingMode} {x : F80} {b : Bits 
   rw [show XBits.operand x = reg x from rfl, h]
   rfl
 
-theorem storeTinyW_eq (dst : Format) (hp1 : 1 ≤ dst.p) (hp2 : dst.p ≤ 64) (rm : RoundingMode) (x : F80) :
-    storeTinyW dst rm x = storeTiny dst rm x := by
+theorem storeTinyW_eq_spec (dst : Format) (hp1 : 1 ≤ dst.p) (hp2 : dst.p ≤ 64) (rm : RoundingMode) (x : Ext) :
+    storeTinyW dst rm x = X87.storeTiny dst rm x.toBits := by
   unfold storeTinyW
   split
   · rename_i s e m d hx
@@ -279,41 +310,6 @@ theorem storeTinyW_eq (dst : Format) (hp1 : 1 ≤ dst.p) (hp2 : dst.p ≤ 64) (r
 section Exec
 variable (env : Env)
 
-/-- The tininess input of an arithmetic instruction on its operands. -/
-@[inline] def tinyO (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) : Bool :=
-  match dst, src with
-  | some (a, _), some (b, _) => tinyW op pc rm (ofCanon a) (ofCanon b) (fun _ => tinyRef op pc rm dst src)
-  | _, _ => false
-
-/-- The bias-adjusted results of an arithmetic instruction on its operands. -/
-@[inline] def rebiasO (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) :
-    Option (Bool → F80 × Status) :=
-  match dst, src with
-  | some (a, _), some (b, _) =>
-    rebiasW op pc rm (ofCanon a) (ofCanon b) (fun _ => rebiasRef op pc rm dst src)
-  | _, _ => none
-
-theorem arithExact_mark (op : ArithOp) (a b : Bits fmt) (d1 d2 : Bool) :
-    arithExact op (some (a, d1)) (some (b, d2)) = arithExact op (some (a, false)) (some (b, false)) := rfl
-
-theorem tinyO_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) :
-    tinyO op pc rm dst src = tinyRef op pc rm dst src := by
-  rcases dst with _ | ⟨a, d1⟩ <;> rcases src with _ | ⟨b, d2⟩
-  · rfl
-  · rfl
-  · rfl
-  · unfold tinyO
-    exact tinyW_eq _ _ _ _ _ _ (by rw [reg_ofCanon, reg_ofCanon]; unfold tinyRef; rw [arithExact_mark])
-
-theorem rebiasO_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Operand) :
-    rebiasO op pc rm dst src = rebiasRef op pc rm dst src := by
-  rcases dst with _ | ⟨a, d1⟩ <;> rcases src with _ | ⟨b, d2⟩
-  · rfl
-  · rfl
-  · rfl
-  · unfold rebiasO
-    exact rebiasW_eq _ _ _ _ _ _ (by rw [reg_ofCanon, reg_ofCanon]; unfold rebiasRef; rw [arithExact_mark])
-
 theorem execArith_spec (op : ArithOp) (dst src : Operand) :
     X87.execArith env op dst src = (env.ready?).map fun pc =>
       resolve env.cw env.sw (X87.arithPC op pc env.mode dst src) false
@@ -321,166 +317,178 @@ theorem execArith_spec (op : ArithOp) (dst src : Operand) :
   unfold X87.execArith
   congr 1
 
-/-- An arithmetic instruction on its operands. -/
-def execArith (op : ArithOp) (dst src : Operand) : Option (Step F80) :=
-  (env.ready?).map fun pc =>
-    let rm := env.mode
-    resolveF env.cw env.sw (Fast.arithPC op pc rm dst src) false
-      (fun _ => tinyO op pc rm dst src) (fun _ => rebiasO op pc rm dst src)
+theorem resolve_map_none {α β : Type} (f : α → β) (cw : BitVec 16) (sw : SW) (r : α × Status)
+    (deWrites tiny : Bool) :
+    resolve cw sw (f r.1, r.2) deWrites tiny none = (resolve cw sw r deWrites tiny none).map f :=
+  resolve_map f cw sw r deWrites tiny none
 
-theorem execArith_eq (op : ArithOp) (dst src : Operand) :
-    execArith env op dst src = X87.execArith env op dst src := by
-  rw [execArith_spec]; unfold execArith
-  congr 1; funext pc
-  simp only [tinyO_eq, rebiasO_eq, arithPC_eq]
-  exact resolveF_eq _ _ _ _ _ _
+theorem resolve_lift (cw : BitVec 16) (sw : SW) (r : F80 × Status) (tiny : Bool)
+    (rebias : Option (Bool → F80 × Status)) :
+    resolve cw sw (Ext.lift r) false tiny (mapR Ext.ofBits rebias) =
+      (resolve cw sw r false tiny rebias).map Ext.ofBits :=
+  resolve_map Ext.ofBits cw sw r false tiny rebias
 
 /-- A register form. -/
-def execArithReg (op : ArithOp) (dst src : F80) : Option (Step F80) :=
+def execArithReg (op : ArithOp) (dst src : Ext) : Option (Step Ext) :=
   (env.ready?).map fun pc =>
     let rm := env.mode
     resolveF env.cw env.sw (Fast.arithRegPC op pc rm dst src) false
-      (fun _ => tinyW op pc rm dst src (fun _ => tinyRef op pc rm (reg dst) (reg src)))
-      (fun _ => rebiasW op pc rm dst src (fun _ => rebiasRef op pc rm (reg dst) (reg src)))
+      (fun _ => tinyW op pc rm dst src (fun _ => tinyRef op pc rm (reg dst.toBits) (reg src.toBits)))
+      (fun _ => rebiasW op pc rm dst src (fun _ => rebiasRefW op pc rm (reg dst.toBits) (reg src.toBits)))
 
-theorem execArithReg_eq (op : ArithOp) (dst src : F80) :
-    execArithReg env op dst src = X87.execArithReg env op dst src := by
-  unfold X87.execArithReg; rw [execArith_spec]; unfold execArithReg
+theorem execArithReg_eq_spec (op : ArithOp) (dst src : Ext) :
+    execArithReg env op dst src =
+      (X87.execArithReg env op dst.toBits src.toBits).map (Step.map Ext.ofBits) := by
+  unfold X87.execArithReg; rw [execArith_spec, Option.map_map]; unfold execArithReg
   congr 1; funext pc
-  simp only []
-  rw [tinyW_eq op pc env.mode dst src (fun _ => tinyRef op pc env.mode (reg dst) (reg src)) rfl,
-    rebiasW_eq op pc env.mode dst src (fun _ => rebiasRef op pc env.mode (reg dst) (reg src)) rfl,
-    arithRegPC_eq]
-  exact resolveF_eq _ _ _ _ _ _
+  simp only [Function.comp]
+  rw [tinyW_eq op pc env.mode dst src _ rfl, rebiasW_eq op pc env.mode dst src _ rfl,
+    arithRegPC_eq_spec, resolveF_eq]
+  exact resolve_lift _ _ _ _ _
 
 /-- `op m32fp`. -/
-def execArithM32 (op : ArithOp) (st0 : F80) (m : BitVec 32) : Option (Step F80) :=
+def execArithM32 (op : ArithOp) (st0 : Ext) (m : F32) : Option (Step Ext) :=
   (env.ready?).map fun pc =>
     let rm := env.mode
     let be := bexp32W m
     resolveF env.cw env.sw (Fast.arithM32PC op pc rm st0 m) false
       (fun _ => if be != 0 && be != 255 then
-          tinyW op pc rm st0 (Fast.fld32 m).1 (fun _ => tinyRef op pc rm (reg st0) (mem32 m))
-        else tinyRef op pc rm (reg st0) (mem32 m))
+          tinyW op pc rm st0 (Fast.fld32 m).1 (fun _ => tinyRef op pc rm (reg st0.toBits) (mem32 m.toBits))
+        else tinyRef op pc rm (reg st0.toBits) (mem32 m.toBits))
       (fun _ => if be != 0 && be != 255 then
-          rebiasW op pc rm st0 (Fast.fld32 m).1 (fun _ => rebiasRef op pc rm (reg st0) (mem32 m))
-        else rebiasRef op pc rm (reg st0) (mem32 m))
+          rebiasW op pc rm st0 (Fast.fld32 m).1 (fun _ => rebiasRefW op pc rm (reg st0.toBits) (mem32 m.toBits))
+        else rebiasRefW op pc rm (reg st0.toBits) (mem32 m.toBits))
 
-theorem execArithM32_eq (op : ArithOp) (st0 : F80) (m : BitVec 32) :
-    execArithM32 env op st0 m = X87.execArithM32 env op st0 m := by
-  unfold X87.execArithM32; rw [execArith_spec]; unfold execArithM32
+theorem execArithM32_eq_spec (op : ArithOp) (st0 : Ext) (m : F32) :
+    execArithM32 env op st0 m =
+      (X87.execArithM32 env op st0.toBits m.toBits).map (Step.map Ext.ofBits) := by
+  unfold X87.execArithM32; rw [execArith_spec, Option.map_map]; unfold execArithM32
   congr 1; funext pc
   have ht : (if (bexp32W m != 0 && bexp32W m != 255) = true then
-      tinyW op pc env.mode st0 (Fast.fld32 m).1 (fun _ => tinyRef op pc env.mode (reg st0) (mem32 m))
-      else tinyRef op pc env.mode (reg st0) (mem32 m)) = tinyRef op pc env.mode (reg st0) (mem32 m) := by
+      tinyW op pc env.mode st0 (Fast.fld32 m).1
+        (fun _ => tinyRef op pc env.mode (reg st0.toBits) (mem32 m.toBits))
+      else tinyRef op pc env.mode (reg st0.toBits) (mem32 m.toBits)) =
+        tinyRef op pc env.mode (reg st0.toBits) (mem32 m.toBits) := by
     split
     · rename_i hc
       replace hc := bexp32W_ne m hc
       exact tinyW_eq _ _ _ _ _ _ (by rw [reg_fld32 m hc.1 hc.2])
     · rfl
   have hr : (if (bexp32W m != 0 && bexp32W m != 255) = true then
-      rebiasW op pc env.mode st0 (Fast.fld32 m).1 (fun _ => rebiasRef op pc env.mode (reg st0) (mem32 m))
-      else rebiasRef op pc env.mode (reg st0) (mem32 m)) = rebiasRef op pc env.mode (reg st0) (mem32 m) := by
+      rebiasW op pc env.mode st0 (Fast.fld32 m).1
+        (fun _ => rebiasRefW op pc env.mode (reg st0.toBits) (mem32 m.toBits))
+      else rebiasRefW op pc env.mode (reg st0.toBits) (mem32 m.toBits)) =
+        rebiasRefW op pc env.mode (reg st0.toBits) (mem32 m.toBits) := by
     split
     · rename_i hc
       replace hc := bexp32W_ne m hc
       exact rebiasW_eq _ _ _ _ _ _ (by rw [reg_fld32 m hc.1 hc.2])
     · rfl
-  simp only [ht, hr, arithM32PC_eq]
-  exact resolveF_eq _ _ _ _ _ _
+  simp only [Function.comp, ht, hr, arithM32PC_eq_spec, resolveF_eq]
+  exact resolve_lift _ _ _ _ _
 
 /-- `op m64fp`. -/
-def execArithM64 (op : ArithOp) (st0 : F80) (m : BitVec 64) : Option (Step F80) :=
+def execArithM64 (op : ArithOp) (st0 : Ext) (m : F64) : Option (Step Ext) :=
   (env.ready?).map fun pc =>
     let rm := env.mode
     let be := bexp64W m
     resolveF env.cw env.sw (Fast.arithM64PC op pc rm st0 m) false
       (fun _ => if be != 0 && be != 2047 then
-          tinyW op pc rm st0 (Fast.fld64 m).1 (fun _ => tinyRef op pc rm (reg st0) (mem64 m))
-        else tinyRef op pc rm (reg st0) (mem64 m))
+          tinyW op pc rm st0 (Fast.fld64 m).1 (fun _ => tinyRef op pc rm (reg st0.toBits) (mem64 m.toBits))
+        else tinyRef op pc rm (reg st0.toBits) (mem64 m.toBits))
       (fun _ => if be != 0 && be != 2047 then
-          rebiasW op pc rm st0 (Fast.fld64 m).1 (fun _ => rebiasRef op pc rm (reg st0) (mem64 m))
-        else rebiasRef op pc rm (reg st0) (mem64 m))
+          rebiasW op pc rm st0 (Fast.fld64 m).1 (fun _ => rebiasRefW op pc rm (reg st0.toBits) (mem64 m.toBits))
+        else rebiasRefW op pc rm (reg st0.toBits) (mem64 m.toBits))
 
-theorem execArithM64_eq (op : ArithOp) (st0 : F80) (m : BitVec 64) :
-    execArithM64 env op st0 m = X87.execArithM64 env op st0 m := by
-  unfold X87.execArithM64; rw [execArith_spec]; unfold execArithM64
+theorem execArithM64_eq_spec (op : ArithOp) (st0 : Ext) (m : F64) :
+    execArithM64 env op st0 m =
+      (X87.execArithM64 env op st0.toBits m.toBits).map (Step.map Ext.ofBits) := by
+  unfold X87.execArithM64; rw [execArith_spec, Option.map_map]; unfold execArithM64
   congr 1; funext pc
   have ht : (if (bexp64W m != 0 && bexp64W m != 2047) = true then
-      tinyW op pc env.mode st0 (Fast.fld64 m).1 (fun _ => tinyRef op pc env.mode (reg st0) (mem64 m))
-      else tinyRef op pc env.mode (reg st0) (mem64 m)) = tinyRef op pc env.mode (reg st0) (mem64 m) := by
+      tinyW op pc env.mode st0 (Fast.fld64 m).1
+        (fun _ => tinyRef op pc env.mode (reg st0.toBits) (mem64 m.toBits))
+      else tinyRef op pc env.mode (reg st0.toBits) (mem64 m.toBits)) =
+        tinyRef op pc env.mode (reg st0.toBits) (mem64 m.toBits) := by
     split
     · rename_i hc
       replace hc := bexp64W_ne m hc
       exact tinyW_eq _ _ _ _ _ _ (by rw [reg_fld64 m hc.1 hc.2])
     · rfl
   have hr : (if (bexp64W m != 0 && bexp64W m != 2047) = true then
-      rebiasW op pc env.mode st0 (Fast.fld64 m).1 (fun _ => rebiasRef op pc env.mode (reg st0) (mem64 m))
-      else rebiasRef op pc env.mode (reg st0) (mem64 m)) = rebiasRef op pc env.mode (reg st0) (mem64 m) := by
+      rebiasW op pc env.mode st0 (Fast.fld64 m).1
+        (fun _ => rebiasRefW op pc env.mode (reg st0.toBits) (mem64 m.toBits))
+      else rebiasRefW op pc env.mode (reg st0.toBits) (mem64 m.toBits)) =
+        rebiasRefW op pc env.mode (reg st0.toBits) (mem64 m.toBits) := by
     split
     · rename_i hc
       replace hc := bexp64W_ne m hc
       exact rebiasW_eq _ _ _ _ _ _ (by rw [reg_fld64 m hc.1 hc.2])
     · rfl
-  simp only [ht, hr, arithM64PC_eq]
-  exact resolveF_eq _ _ _ _ _ _
+  simp only [Function.comp, ht, hr, arithM64PC_eq_spec, resolveF_eq]
+  exact resolve_lift _ _ _ _ _
 
 /-- `fiop m16int`, `m32int`. -/
-def execArithInt (op : ArithOp) (w : Nat) (st0 : F80) (n : BitVec w) : Option (Step F80) :=
+def execArithInt (op : ArithOp) (w : Nat) (st0 : Ext) (n : BitVec w) : Option (Step Ext) :=
   (env.ready?).map fun pc =>
     let rm := env.mode
     resolveF env.cw env.sw (Fast.arithIntPC op pc rm w st0 n) false
-      (fun _ => tinyW op pc rm st0 (Fast.fild w n).1 (fun _ => tinyRef op pc rm (reg st0) (memInt w n)))
+      (fun _ => tinyW op pc rm st0 (Fast.fild w n).1 (fun _ => tinyRef op pc rm (reg st0.toBits) (memInt w n)))
       (fun _ => rebiasW op pc rm st0 (Fast.fild w n).1
-        (fun _ => rebiasRef op pc rm (reg st0) (memInt w n)))
+        (fun _ => rebiasRefW op pc rm (reg st0.toBits) (memInt w n)))
 
-theorem execArithInt_eq (op : ArithOp) (w : Nat) (st0 : F80) (n : BitVec w) :
-    execArithInt env op w st0 n = X87.execArithInt env op w st0 n := by
-  unfold X87.execArithInt; rw [execArith_spec]; unfold execArithInt
+theorem execArithInt_eq_spec (op : ArithOp) (w : Nat) (st0 : Ext) (n : BitVec w) :
+    execArithInt env op w st0 n =
+      (X87.execArithInt env op w st0.toBits n).map (Step.map Ext.ofBits) := by
+  unfold X87.execArithInt; rw [execArith_spec, Option.map_map]; unfold execArithInt
   congr 1; funext pc
-  simp only []
+  simp only [Function.comp]
   rw [tinyW_eq op pc env.mode st0 (Fast.fild w n).1
-      (fun _ => tinyRef op pc env.mode (reg st0) (memInt w n)) (by simp only [reg_fild]),
+      (fun _ => tinyRef op pc env.mode (reg st0.toBits) (memInt w n)) (by simp only [reg_fild]),
     rebiasW_eq op pc env.mode st0 (Fast.fild w n).1
-      (fun _ => rebiasRef op pc env.mode (reg st0) (memInt w n)) (by simp only [reg_fild]),
-    arithIntPC_eq]
-  exact resolveF_eq _ _ _ _ _ _
+      (fun _ => rebiasRefW op pc env.mode (reg st0.toBits) (memInt w n)) (by simp only [reg_fild]),
+    arithIntPC_eq_spec, resolveF_eq]
+  exact resolve_lift _ _ _ _ _
 
 /-- `fst`/`fstp m32fp`. -/
-def execFst32 (x : F80) : Option (Step (BitVec 32)) :=
+def execFst32 (x : Ext) : Option (Step F32) :=
   (env.ready?).map fun _ =>
-    resolveF env.cw env.sw (X87.fst32 env.mode x) false (fun _ => storeTinyW Format.binary32 env.mode x)
+    resolveF env.cw env.sw (Fast.fst32 env.mode x) false (fun _ => storeTinyW Format.binary32 env.mode x)
       (fun _ => none)
 
-theorem execFst32_eq (x : F80) : execFst32 env x = X87.execFst32 env x := by
+theorem execFst32_eq_spec (x : Ext) :
+    execFst32 env x = (X87.execFst32 env x.toBits).map (Step.map F32.ofBits) := by
   unfold execFst32 X87.execFst32
+  rw [Option.map_map]
   congr 1; funext pc
-  rw [storeTinyW_eq _ (by decide) (by decide)]
-  exact resolveF_eq _ _ _ _ _ _
+  rw [storeTinyW_eq_spec _ (by decide) (by decide), Fast.fst32_eq_ref, Ref.fst32_eq_spec, resolveF_eq,
+    resolve_map_none, Function.comp_apply]
 
 /-- `fst`/`fstp m64fp`. -/
-def execFst64 (x : F80) : Option (Step (BitVec 64)) :=
+def execFst64 (x : Ext) : Option (Step F64) :=
   (env.ready?).map fun _ =>
-    resolveF env.cw env.sw (X87.fst64 env.mode x) false (fun _ => storeTinyW Format.binary64 env.mode x)
+    resolveF env.cw env.sw (Fast.fst64 env.mode x) false (fun _ => storeTinyW Format.binary64 env.mode x)
       (fun _ => none)
 
-theorem execFst64_eq (x : F80) : execFst64 env x = X87.execFst64 env x := by
+theorem execFst64_eq_spec (x : Ext) :
+    execFst64 env x = (X87.execFst64 env x.toBits).map (Step.map F64.ofBits) := by
   unfold execFst64 X87.execFst64
+  rw [Option.map_map]
   congr 1; funext pc
-  rw [storeTinyW_eq _ (by decide) (by decide)]
-  exact resolveF_eq _ _ _ _ _ _
+  rw [storeTinyW_eq_spec _ (by decide) (by decide), Fast.fst64_eq_ref, Ref.fst64_eq_spec, resolveF_eq,
+    resolve_map_none, Function.comp_apply]
 
 /-- `storeTiny` at binary32 and binary64 by `storeTinyW`, else the specification. -/
-def storeTiny (dst : Format) (rm : RoundingMode) (x : F80) : Bool :=
+def storeTiny (dst : Format) (rm : RoundingMode) (x : Ext) : Bool :=
   if dst == Format.binary32 || dst == Format.binary64 then storeTinyW dst rm x else storeTinyRef dst rm x
 
-theorem storeTiny_eq (dst : Format) (rm : RoundingMode) (x : F80) :
-    storeTiny dst rm x = X87.storeTiny dst rm x := by
+theorem storeTiny_eq_spec (dst : Format) (rm : RoundingMode) (x : Ext) :
+    storeTiny dst rm x = X87.storeTiny dst rm x.toBits := by
   unfold storeTiny
   split
   · rename_i h
     have : dst = Format.binary32 ∨ dst = Format.binary64 := by simpa using h
-    rcases this with rfl | rfl <;> exact storeTinyW_eq _ (by decide) (by decide) rm x
+    rcases this with rfl | rfl <;> exact storeTinyW_eq_spec _ (by decide) (by decide) rm x
   · rfl
 
 end Exec

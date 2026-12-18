@@ -14,7 +14,7 @@ open IEEEFloat
 /-!
 # Fast x87 arithmetic under precision control: the rounding inputs and kernels
 
-The milestone 20c kernels `addW`, `mulW` and `divW` compute a rounding
+The extended-precision kernels `addW`, `mulW` and `divW` compute a rounding
 input `(neg, c, j)` and round it with `rndX`.  Here the inputs are separate
 functions (`addInP`, `mulInP`, `divInP`, `opInP`, the same computations as
 the kernels'), each with its theorem: `(-1)^neg · c · 2^j` is the
@@ -239,18 +239,18 @@ end
 /-- The sum of two finite nonzero operands at precision control single or
 double. -/
 @[noinline] def addWP (pc : Precision) (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64)
-    (s2 : Bool) (e2 : Nat) (m2 : UInt64) : Option (F80 × Status) :=
+    (s2 : Bool) (e2 : Nat) (m2 : UInt64) : Option (Ext × Status) :=
   let i := addInP s1 e1 m1 s2 e2 m2
   rndXP pc rm i.1 i.2.1 i.2.2
 
 /-- The product at precision control single or double. -/
 @[noinline] def mulWP (pc : Precision) (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64)
-    (s2 : Bool) (e2 : Nat) (m2 : UInt64) : Option (F80 × Status) :=
+    (s2 : Bool) (e2 : Nat) (m2 : UInt64) : Option (Ext × Status) :=
   rndXP pc rm (s1 != s2) (U128.mul64 m1 m2) ((e1 : Int) + e2 - 32892)
 
 /-- The quotient at precision control single or double. -/
 @[noinline] def divWP (pc : Precision) (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64)
-    (s2 : Bool) (e2 : Nat) (m2 : UInt64) : Option (F80 × Status) :=
+    (s2 : Bool) (e2 : Nat) (m2 : UInt64) : Option (Ext × Status) :=
   match divInP s1 e1 m1 s2 e2 m2 with
   | none => none
   | some i => rndXP pc rm i.1 i.2.1 i.2.2
@@ -323,8 +323,8 @@ theorem IsIn.ne_zero {q : Rat} {i : Bool × U128 × Int} (h : IsIn q i) (hc : 0 
 
 /-- `rndXP` of a rounding input is the specification's rounding of the exact value. -/
 theorem rndXP_in (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) {q : Rat}
-    {i : Bool × U128 × Int} (h : IsIn q i) (r : F80 × Status) (hr : rndXP pc rm i.1 i.2.1 i.2.2 = some r) :
-    q ≠ 0 ∧ r = pcR pc rm q := by
+    {i : Bool × U128 × Int} (h : IsIn q i) (r : Ext × Status) (hr : rndXP pc rm i.1 i.2.1 i.2.2 = some r) :
+    q ≠ 0 ∧ r = Ext.lift (pcR pc rm q) := by
   refine ⟨h.ne_zero (rndXP_pos pc hpc rm _ _ _ r hr), ?_⟩
   obtain ⟨n, d, k, hd, hq, hc, hbig⟩ := h
   rw [hq]; exact rndXP_correct pc hpc rm _ _ _ n d k hd hc hbig r hr
@@ -352,9 +352,9 @@ variable {a b : Bits fmt} {s1 s2 : Bool} {e1 e2 : Nat} {m1 m2 : UInt64}
 
 /-- **Addition at single and double.** -/
 theorem addWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (ha : FinOp a s1 e1 m1)
-    (hb : FinOp b s2 e2 m2) (r : F80 × Status) (h : addWP pc rm s1 e1 m1 s2 e2 m2 = some r) :
+    (hb : FinOp b s2 e2 m2) (r : Ext × Status) (h : addWP pc rm s1 e1 m1 s2 e2 m2 = some r) :
     orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
-      arith2 (addBitsPC pc rm) (· + ·) (some (a, false)) (some (b, false)) := by
+      Ext.lift (arith2 (addBitsPC pc rm) (· + ·) (some (a, false)) (some (b, false))) := by
   have hin := addInP_spec (s1 := s1) (s2 := s2) (decode a) (decode b) ha.sig ha.qexp
     (by rw [decode_sign]; exact ha.sign)
     hb.sig hb.qexp (by rw [decode_sign]; exact hb.sign) ha.e1 hb.e1 ha.m1 hb.m1
@@ -373,9 +373,9 @@ theorem addWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode)
 
 /-- **Subtraction at single and double.** -/
 theorem subWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (ha : FinOp a s1 e1 m1)
-    (hb : FinOp b s2 e2 m2) (r : F80 × Status) (h : addWP pc rm s1 e1 m1 (!s2) e2 m2 = some r) :
+    (hb : FinOp b s2 e2 m2) (r : Ext × Status) (h : addWP pc rm s1 e1 m1 (!s2) e2 m2 = some r) :
     orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
-      arith2 (subBitsPC pc rm) (· - ·) (some (a, false)) (some (b, false)) := by
+      Ext.lift (arith2 (subBitsPC pc rm) (· - ·) (some (a, false)) (some (b, false))) := by
   obtain ⟨be1, fr1, hd1, -⟩ := ha.fin
   obtain ⟨be2, fr2, hd2, -⟩ := hb.fin
   have hy0 := hd2 ▸ hb.sig
@@ -397,9 +397,9 @@ theorem subWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode)
 
 /-- **Multiplication at single and double.** -/
 theorem mulWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (ha : FinOp a s1 e1 m1)
-    (hb : FinOp b s2 e2 m2) (r : F80 × Status) (h : mulWP pc rm s1 e1 m1 s2 e2 m2 = some r) :
+    (hb : FinOp b s2 e2 m2) (r : Ext × Status) (h : mulWP pc rm s1 e1 m1 s2 e2 m2 = some r) :
     orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
-      arith2 (mulBitsPC pc rm) (· * ·) (some (a, false)) (some (b, false)) := by
+      Ext.lift (arith2 (mulBitsPC pc rm) (· * ·) (some (a, false)) (some (b, false))) := by
   obtain ⟨hq0, hr⟩ := rndXP_in pc hpc rm (mulInP_spec ha hb) r h
   unfold arith2
   simp only []
@@ -415,9 +415,9 @@ theorem mulWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode)
 
 /-- **Division at single and double.** -/
 theorem divWP_spec (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (ha : FinOp a s1 e1 m1)
-    (hb : FinOp b s2 e2 m2) (r : F80 × Status) (h : divWP pc rm s1 e1 m1 s2 e2 m2 = some r) :
+    (hb : FinOp b s2 e2 m2) (r : Ext × Status) (h : divWP pc rm s1 e1 m1 s2 e2 m2 = some r) :
     orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
-      arith2 (divBitsPC pc rm) (· / ·) (some (a, false)) (some (b, false)) := by
+      Ext.lift (arith2 (divBitsPC pc rm) (· / ·) (some (a, false)) (some (b, false))) := by
   unfold divWP at h
   split at h
   · simp at h
@@ -444,7 +444,7 @@ end
 
 /-- The kernel of an arithmetic instruction at single or double. -/
 @[inline] def opWP (op : ArithOp) (pc : Precision) (rm : RoundingMode) (s1 : Bool) (e1 : Nat)
-    (m1 : UInt64) (s2 : Bool) (e2 : Nat) (m2 : UInt64) : Option (F80 × Status) :=
+    (m1 : UInt64) (s2 : Bool) (e2 : Nat) (m2 : UInt64) : Option (Ext × Status) :=
   match op with
   | .add => addWP pc rm s1 e1 m1 s2 e2 m2
   | .sub => addWP pc rm s1 e1 m1 (!s2) e2 m2
@@ -457,10 +457,10 @@ section
 variable {a b : Bits fmt} {s1 s2 : Bool} {e1 e2 : Nat} {m1 m2 : UInt64}
 
 theorem opWP_spec (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode)
-    (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2) (r : F80 × Status)
+    (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2) (r : Ext × Status)
     (h : opWP op pc rm s1 e1 m1 s2 e2 m2 = some r) :
     orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
-      X87.arithPC op pc rm (some (a, false)) (some (b, false)) := by
+      Ext.lift (X87.arithPC op pc rm (some (a, false)) (some (b, false))) := by
   cases op <;> simp only [opWP] at h <;> simp only [X87.arithPC, X87.addPC, X87.subPC, X87.mulPC, X87.divPC]
   · exact addWP_spec pc hpc rm ha hb r h
   · exact subWP_spec pc hpc rm ha hb r h
@@ -484,8 +484,8 @@ theorem arithPC_mark (op : ArithOp) (pc : Precision) (rm : RoundingMode) (a b : 
   · rw [Bool.or_comm]; exact arith2_mark _ _ b a db da hb ha
 
 /-- The fast path on two registers' words at single or double, else `slow`. -/
-@[inline] def twoWP (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : F80)
-    (slow : Unit → F80 × Status) : F80 × Status :=
+@[inline] def twoWP (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Ext)
+    (slow : Unit → Ext × Status) : Ext × Status :=
   match finW x, finW y with
   | some (s1, e1, m1, d1), some (s2, e2, m2, d2) =>
     match opWP op pc rm s1 e1 m1 s2 e2 m2 with
@@ -493,8 +493,9 @@ theorem arithPC_mark (op : ArithOp) (pc : Precision) (rm : RoundingMode) (a b : 
     | none => slow ()
   | _, _ => slow ()
 
-theorem twoWP_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x y : F80)
-    (slow : Unit → F80 × Status) (h : slow () = X87.arithPC op pc rm (reg x) (reg y)) :
+theorem twoWP_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x y : Ext)
+    (slow : Unit → Ext × Status)
+    (h : slow () = Ext.lift (X87.arithPC op pc rm (reg x.toBits) (reg y.toBits))) :
     twoWP op pc rm x y slow = slow () := by
   unfold twoWP
   split
@@ -504,7 +505,8 @@ theorem twoWP_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : 
       rw [h]
       obtain ⟨a, ra, na⟩ := finW_spec x hx
       obtain ⟨b, rb, nb⟩ := finW_spec y hy
-      rw [ra, rb, arithPC_mark op pc rm a b d1 d2 na.isNaN nb.isNaN, ← opWP_spec op pc hpc rm na nb r hr]
+      rw [ra, rb, arithPC_mark op pc rm a b d1 d2 na.isNaN nb.isNaN, ← markR_lift,
+        ← opWP_spec op pc hpc rm na nb r hr]
       simp only [UInt64.lt_iff_toNat_lt, show (0x8000000000000000 : UInt64).toNat = 2 ^ 63 from rfl]
     · rfl
   · rfl
@@ -512,94 +514,82 @@ theorem twoWP_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : 
 /-- An arithmetic instruction under precision control by the
 specification: the fallback of the fast paths at single and double. -/
 @[noinline] def arithRefP (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Operand) :
-    F80 × Status :=
-  X87.arithPC op pc rm x y
+    Ext × Status :=
+  Ext.lift (X87.arithPC op pc rm x y)
 
 /-- An arithmetic instruction on operands at single or double: the kernels
 on two unmarked operands. -/
-@[inline] def opBP (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Operand) : F80 × Status :=
+@[inline] def opBP (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Operand) : Ext × Status :=
   match x, y with
   | some (a, false), some (b, false) =>
-    twoWP op pc rm (ofCanon a) (ofCanon b) (fun _ => arithRefP op pc rm x y)
+    twoWP op pc rm (Ext.ofBits (ofCanon a)) (Ext.ofBits (ofCanon b)) (fun _ => arithRefP op pc rm x y)
   | _, _ => arithRefP op pc rm x y
 
-theorem opBP_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x y : Operand) :
-    opBP op pc rm x y = X87.arithPC op pc rm x y := by
+theorem opBP_eq_spec (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (x y : Operand) :
+    opBP op pc rm x y = Ext.lift (X87.arithPC op pc rm x y) := by
   unfold opBP
   split
-  · rw [twoWP_eq _ _ hpc _ _ _ _ (by rw [reg_ofCanon, reg_ofCanon]; rfl)]; rfl
+  · rw [twoWP_eq _ _ hpc _ _ _ _ (by rw [Ext.toBits_ofBits, Ext.toBits_ofBits, reg_ofCanon, reg_ofCanon]; rfl)]; rfl
   · rfl
 
 /-! ## The instructions -/
 
 /-- An arithmetic instruction on operands under precision control: at
-extended the milestone 20c fast path. -/
-def arithPC (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Operand) : F80 × Status :=
+extended the extended-precision fast path. -/
+def arithPC (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Operand) : Ext × Status :=
   match pc with
-  | .extended => Fast.arith op rm x y
+  | .extended => Fast.arithOp op rm x y
   | .single => opBP op .single rm x y
   | .double => opBP op .double rm x y
 
-theorem arithPC_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Operand) :
-    arithPC op pc rm x y = X87.arithPC op pc rm x y := by
+theorem arithPC_eq_spec (op : ArithOp) (pc : Precision) (rm : RoundingMode) (x y : Operand) :
+    arithPC op pc rm x y = Ext.lift (X87.arithPC op pc rm x y) := by
   cases pc
-  · exact opBP_eq op _ (by decide) rm x y
-  · exact opBP_eq op _ (by decide) rm x y
-  · rw [X87.arithPC_extended]; exact Fast.arith_eq op rm x y
-
-def addPC (pc : Precision) (rm : RoundingMode) (x y : Operand) : F80 × Status := arithPC .add pc rm x y
-def subPC (pc : Precision) (rm : RoundingMode) (x y : Operand) : F80 × Status := arithPC .sub pc rm x y
-def mulPC (pc : Precision) (rm : RoundingMode) (x y : Operand) : F80 × Status := arithPC .mul pc rm x y
-def divPC (pc : Precision) (rm : RoundingMode) (x y : Operand) : F80 × Status := arithPC .div pc rm x y
-
-theorem addPC_eq (pc : Precision) (rm : RoundingMode) (x y : Operand) :
-    addPC pc rm x y = X87.addPC pc rm x y := arithPC_eq .add pc rm x y
-theorem subPC_eq (pc : Precision) (rm : RoundingMode) (x y : Operand) :
-    subPC pc rm x y = X87.subPC pc rm x y := arithPC_eq .sub pc rm x y
-theorem mulPC_eq (pc : Precision) (rm : RoundingMode) (x y : Operand) :
-    mulPC pc rm x y = X87.mulPC pc rm x y := arithPC_eq .mul pc rm x y
-theorem divPC_eq (pc : Precision) (rm : RoundingMode) (x y : Operand) :
-    divPC pc rm x y = X87.divPC pc rm x y := arithPC_eq .div pc rm x y
+  · exact opBP_eq_spec op _ (by decide) rm x y
+  · exact opBP_eq_spec op _ (by decide) rm x y
+  · rw [X87.arithPC_extended]; exact Fast.arithOp_eq_spec op rm x y
 
 /-- The register form at single or double. -/
-@[inline] def arithRegP (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : F80) : F80 × Status :=
-  twoWP op pc rm dst src (fun _ => arithRefP op pc rm (reg dst) (reg src))
+@[inline] def arithRegP (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Ext) : Ext × Status :=
+  twoWP op pc rm dst src (fun _ => arithRefP op pc rm (reg dst.toBits) (reg src.toBits))
 
-def arithRegPC (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : F80) : F80 × Status :=
+def arithRegPC (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Ext) : Ext × Status :=
   match pc with
   | .extended => Fast.arithReg op rm dst src
   | .single => arithRegP op .single rm dst src
   | .double => arithRegP op .double rm dst src
 
-theorem arithRegP_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode)
-    (dst src : F80) : arithRegP op pc rm dst src = X87.arithRegPC op pc rm dst src := by
+theorem arithRegP_eq_spec (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode)
+    (dst src : Ext) :
+    arithRegP op pc rm dst src = Ext.lift (X87.arithRegPC op pc rm dst.toBits src.toBits) := by
   unfold arithRegP
   rw [twoWP_eq _ _ hpc _ _ _ _ rfl]; rfl
 
-theorem arithRegPC_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : F80) :
-    arithRegPC op pc rm dst src = X87.arithRegPC op pc rm dst src := by
+theorem arithRegPC_eq_spec (op : ArithOp) (pc : Precision) (rm : RoundingMode) (dst src : Ext) :
+    arithRegPC op pc rm dst src = Ext.lift (X87.arithRegPC op pc rm dst.toBits src.toBits) := by
   cases pc
-  · exact arithRegP_eq op _ (by decide) rm dst src
-  · exact arithRegP_eq op _ (by decide) rm dst src
-  · rw [X87.arithRegPC_extended]; exact Fast.arithReg_eq op rm dst src
+  · exact arithRegP_eq_spec op _ (by decide) rm dst src
+  · exact arithRegP_eq_spec op _ (by decide) rm dst src
+  · rw [X87.arithRegPC_extended]; exact Fast.arithReg_eq_spec op rm dst src
 
 /-- `op m32fp` at single or double. -/
-@[inline] def arithM32P (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) :
-    F80 × Status :=
+@[inline] def arithM32P (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : Ext) (m : F32) :
+    Ext × Status :=
   let be := bexp32W m
   if be != 0 && be != 255 then
-    twoWP op pc rm st0 (Fast.fld32 m).1 (fun _ => arithRefP op pc rm (reg st0) (mem32 m))
-  else arithRefP op pc rm (reg st0) (mem32 m)
+    twoWP op pc rm st0 (Fast.fld32 m).1 (fun _ => arithRefP op pc rm (reg st0.toBits) (mem32 m.toBits))
+  else arithRefP op pc rm (reg st0.toBits) (mem32 m.toBits)
 
-def arithM32PC (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) :
-    F80 × Status :=
+def arithM32PC (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : Ext) (m : F32) :
+    Ext × Status :=
   match pc with
   | .extended => Fast.arithM32 op rm st0 m
   | .single => arithM32P op .single rm st0 m
   | .double => arithM32P op .double rm st0 m
 
-theorem arithM32P_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode)
-    (st0 : F80) (m : BitVec 32) : arithM32P op pc rm st0 m = X87.arithM32PC op pc rm st0 m := by
+theorem arithM32P_eq_spec (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode)
+    (st0 : Ext) (m : F32) :
+    arithM32P op pc rm st0 m = Ext.lift (X87.arithM32PC op pc rm st0.toBits m.toBits) := by
   unfold arithM32P
   simp only
   split
@@ -608,30 +598,31 @@ theorem arithM32P_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (r
     rw [twoWP_eq _ _ hpc _ _ _ _ (by rw [reg_fld32 m hc.1 hc.2]; rfl)]; rfl
   · rfl
 
-theorem arithM32PC_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) :
-    arithM32PC op pc rm st0 m = X87.arithM32PC op pc rm st0 m := by
+theorem arithM32PC_eq_spec (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : Ext) (m : F32) :
+    arithM32PC op pc rm st0 m = Ext.lift (X87.arithM32PC op pc rm st0.toBits m.toBits) := by
   cases pc
-  · exact arithM32P_eq op _ (by decide) rm st0 m
-  · exact arithM32P_eq op _ (by decide) rm st0 m
-  · rw [X87.arithM32PC_extended]; exact Fast.arithM32_eq op rm st0 m
+  · exact arithM32P_eq_spec op _ (by decide) rm st0 m
+  · exact arithM32P_eq_spec op _ (by decide) rm st0 m
+  · rw [X87.arithM32PC_extended]; exact Fast.arithM32_eq_spec op rm st0 m
 
 /-- `op m64fp` at single or double. -/
-@[inline] def arithM64P (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) :
-    F80 × Status :=
+@[inline] def arithM64P (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : Ext) (m : F64) :
+    Ext × Status :=
   let be := bexp64W m
   if be != 0 && be != 2047 then
-    twoWP op pc rm st0 (Fast.fld64 m).1 (fun _ => arithRefP op pc rm (reg st0) (mem64 m))
-  else arithRefP op pc rm (reg st0) (mem64 m)
+    twoWP op pc rm st0 (Fast.fld64 m).1 (fun _ => arithRefP op pc rm (reg st0.toBits) (mem64 m.toBits))
+  else arithRefP op pc rm (reg st0.toBits) (mem64 m.toBits)
 
-def arithM64PC (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) :
-    F80 × Status :=
+def arithM64PC (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : Ext) (m : F64) :
+    Ext × Status :=
   match pc with
   | .extended => Fast.arithM64 op rm st0 m
   | .single => arithM64P op .single rm st0 m
   | .double => arithM64P op .double rm st0 m
 
-theorem arithM64P_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode)
-    (st0 : F80) (m : BitVec 64) : arithM64P op pc rm st0 m = X87.arithM64PC op pc rm st0 m := by
+theorem arithM64P_eq_spec (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode)
+    (st0 : Ext) (m : F64) :
+    arithM64P op pc rm st0 m = Ext.lift (X87.arithM64PC op pc rm st0.toBits m.toBits) := by
   unfold arithM64P
   simp only
   split
@@ -640,36 +631,37 @@ theorem arithM64P_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (r
     rw [twoWP_eq _ _ hpc _ _ _ _ (by rw [reg_fld64 m hc.1 hc.2]; rfl)]; rfl
   · rfl
 
-theorem arithM64PC_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) :
-    arithM64PC op pc rm st0 m = X87.arithM64PC op pc rm st0 m := by
+theorem arithM64PC_eq_spec (op : ArithOp) (pc : Precision) (rm : RoundingMode) (st0 : Ext) (m : F64) :
+    arithM64PC op pc rm st0 m = Ext.lift (X87.arithM64PC op pc rm st0.toBits m.toBits) := by
   cases pc
-  · exact arithM64P_eq op _ (by decide) rm st0 m
-  · exact arithM64P_eq op _ (by decide) rm st0 m
-  · rw [X87.arithM64PC_extended]; exact Fast.arithM64_eq op rm st0 m
+  · exact arithM64P_eq_spec op _ (by decide) rm st0 m
+  · exact arithM64P_eq_spec op _ (by decide) rm st0 m
+  · rw [X87.arithM64PC_extended]; exact Fast.arithM64_eq_spec op rm st0 m
 
 /-- `fiop m16int`, `m32int` at single or double. -/
-@[inline] def arithIntP (op : ArithOp) (pc : Precision) (rm : RoundingMode) (w : Nat) (st0 : F80)
-    (n : BitVec w) : F80 × Status :=
-  twoWP op pc rm st0 (Fast.fild w n).1 (fun _ => arithRefP op pc rm (reg st0) (memInt w n))
+@[inline] def arithIntP (op : ArithOp) (pc : Precision) (rm : RoundingMode) (w : Nat) (st0 : Ext)
+    (n : BitVec w) : Ext × Status :=
+  twoWP op pc rm st0 (Fast.fild w n).1 (fun _ => arithRefP op pc rm (reg st0.toBits) (memInt w n))
 
-def arithIntPC (op : ArithOp) (pc : Precision) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
-    F80 × Status :=
+def arithIntPC (op : ArithOp) (pc : Precision) (rm : RoundingMode) (w : Nat) (st0 : Ext) (n : BitVec w) :
+    Ext × Status :=
   match pc with
   | .extended => Fast.arithInt op rm w st0 n
   | .single => arithIntP op .single rm w st0 n
   | .double => arithIntP op .double rm w st0 n
 
-theorem arithIntP_eq (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (w : Nat)
-    (st0 : F80) (n : BitVec w) : arithIntP op pc rm w st0 n = X87.arithIntPC op pc rm w st0 n := by
+theorem arithIntP_eq_spec (op : ArithOp) (pc : Precision) (hpc : pc ≠ .extended) (rm : RoundingMode) (w : Nat)
+    (st0 : Ext) (n : BitVec w) :
+    arithIntP op pc rm w st0 n = Ext.lift (X87.arithIntPC op pc rm w st0.toBits n) := by
   unfold arithIntP
   rw [twoWP_eq _ _ hpc _ _ _ _ (by rw [reg_fild]; rfl)]; rfl
 
-theorem arithIntPC_eq (op : ArithOp) (pc : Precision) (rm : RoundingMode) (w : Nat) (st0 : F80)
-    (n : BitVec w) : arithIntPC op pc rm w st0 n = X87.arithIntPC op pc rm w st0 n := by
+theorem arithIntPC_eq_spec (op : ArithOp) (pc : Precision) (rm : RoundingMode) (w : Nat) (st0 : Ext)
+    (n : BitVec w) : arithIntPC op pc rm w st0 n = Ext.lift (X87.arithIntPC op pc rm w st0.toBits n) := by
   cases pc
-  · exact arithIntP_eq op _ (by decide) rm w st0 n
-  · exact arithIntP_eq op _ (by decide) rm w st0 n
-  · rw [X87.arithIntPC_extended]; exact Fast.arithInt_eq op rm w st0 n
+  · exact arithIntP_eq_spec op _ (by decide) rm w st0 n
+  · exact arithIntP_eq_spec op _ (by decide) rm w st0 n
+  · rw [X87.arithIntPC_extended]; exact Fast.arithInt_eq_spec op rm w st0 n
 
 end Fast
 end X87

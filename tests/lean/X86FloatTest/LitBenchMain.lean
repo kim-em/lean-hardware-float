@@ -16,12 +16,12 @@ open IEEEFloat
 
 `lake exe litbench [--n N] [--reps R] [--seed S] [--slack K]
 [--check FILE | --record FILE]` times the public entry points
-`F64.ofCLiteral?`, `F32.ofCLiteral?`, `X87.ofCLiteral?` (the x87 `long
-double` constants, milestone 20b), `Literal.toShortestDecimal` and
+`F64.ofCLiteral?`, `F32.ofCLiteral?`, `X87.Ext.ofCLiteral?` (the x87
+`long double` constants), `Literal.toShortestDecimal` and
 `Literal.toHexString` (binary64 and binary32), and the x87 printers
-`X87.toShortestDecimal` and `X87.toHexString` (with the `L` suffix), and
-the binary128 entry points `F128.ofCLiteral?`, `F128.toShortestDecimal` and
-`F128.toHexString` (milestone 21), per call, against PLAN.md's limit
+`X87.Ext.toShortestDecimal` and `X87.Ext.toHexString` (with the `L`
+suffix), and the binary128 entry points `F128.ofCLiteral?`,
+`F128.toShortestDecimal` and `F128.toHexString`, per call, against PLAN.md's limit
 (*Implementation*: literal conversion of any C constant under 1000
 characters, and shortest printing of any value, each under 1 ms).
 
@@ -83,20 +83,19 @@ def showInput (s : String) : String :=
   else s!"{(s.take 30).toString.quote}…{(s.takeEnd 20).toString.quote} ({s.length} chars)"
 
 /-- A digest of an x87 parse result. -/
-@[noinline] def digestParse80 (r : Except ParseError (X87.F80 × Flags)) : UInt64 :=
+@[noinline] def digestParse80 (r : Except ParseError (X87.Ext × Flags)) : UInt64 :=
   match r with
-  | .ok (b, fl) => b.toNat.toUInt64 ^^^ (b.toNat >>> 64).toUInt64 ^^^
-      ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
+  | .ok (b, fl) => b.sig ^^^ b.se.toUInt64 ^^^ ((IEEEFloat.Flags.toNat fl).toUInt64 <<< 1)
   | .error _ => 1
 
-/-- `X87.ofCLiteral?` on each input. -/
+/-- `X87.Ext.ofCLiteral?` on each input. -/
 def parseCat80 (name : String) (xs : Array String) : Cat where
   name := name
   size := xs.size
   describe i := showInput xs[i]!
   run i salt :=
     let s := if salt == 0 then "" else xs[i]!
-    digestParse80 (X87.ofCLiteral? s)
+    digestParse80 (X87.Ext.ofCLiteral? s)
 
 def parseCat (name : String) (f32 : Bool) (xs : Array String) : Cat where
   name := name
@@ -121,8 +120,8 @@ def printCatX87 (name : String) (hex : Bool) (xs : Array Nat) : Cat where
   size := xs.size
   describe i := s!"0x{PrintTestX87.hex20 xs[i]!}"
   run i salt :=
-    let x := PrintTestX87.f80 (if salt == 0 then 0 else xs[i]!)
-    let s := if hex then X87.toHexString x true else X87.toShortestDecimal x true
+    let x := PrintTestX87.ext80 (if salt == 0 then 0 else xs[i]!)
+    let s := if hex then x.toHexString true else x.toShortestDecimal true
     s.utf8ByteSize.toUInt64
 
 /-- x87 printing boundary values: powers of two and binade edges at every

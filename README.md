@@ -136,7 +136,7 @@ the A64 counterparts of the core `Float` bridge and the native path.
 
 C's `long double` is covered for both platform ABIs this library targets.
 Under the System V x86-64 ABI it is the x87 80-bit format
-(`X86Float.X87`): the encodings, including the unsupported ones,
+(`X86Float.X87`, on the value type `X86Float.X87.Ext`): the encodings, including the unsupported ones,
 conversions, literals and printing, arithmetic and comparisons, the full
 control word (precision control and unmasked exceptions) and the C view
 `X86Float.C.LongDouble` (`docs/SPEC.md` §23–§27). The arithmetic and

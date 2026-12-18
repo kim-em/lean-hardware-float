@@ -24,7 +24,7 @@ the classification only, so their reference form is the specification's
 `Spec.compare`.  The generic forms (`addX`, `arithRegX`, `fcomX`, …) are
 what the tiny exhaustive tests run; the instances at `Format.x87` (`add`,
 `arithReg`, `fcom`, …) are proved equal to the specification on every
-input (`add_eq`, `arithReg_eq`, `fcom_eq` and the rest).
+input (`add_eq_spec`, `arithReg_eq_spec`, `fcom_eq_spec` and the rest).
 
 As in `X86Float/X87/Ref.lean`, the operations that read an 80-bit register
 are stated for every format, so that no proof asks the kernel to unfold a
@@ -249,20 +249,20 @@ theorem fma_fun (rm : RoundingMode) :
     IEEEFloat.Ref.fma x87Policy fmt rm = IEEEFloat.Spec.fma x87Policy fmt rm := by
   funext a b c; exact IEEEFloat.Ref.fma_eq_spec _ _ _ a b c
 
-theorem arith2X_eq (op : Bits fmt → Bits fmt → Bits fmt × Flags) (exact : Rat → Rat → Rat)
+theorem arith2X_eq_spec (op : Bits fmt → Bits fmt → Bits fmt × Flags) (exact : Rat → Rat → Rat)
     (x y : Operand) : arith2X op exact x y = X87.arith2 op exact x y := by
   rcases x with _ | ⟨a, da⟩ <;> rcases y with _ | ⟨b, db⟩ <;> rfl
 
-theorem add_eq (rm : RoundingMode) (x y : Operand) : add rm x y = X87.add rm x y := by
-  unfold add addX X87.add; rw [add_fun]; exact arith2X_eq _ _ x y
-theorem sub_eq (rm : RoundingMode) (x y : Operand) : sub rm x y = X87.sub rm x y := by
-  unfold sub subX X87.sub; rw [sub_fun]; exact arith2X_eq _ _ x y
-theorem mul_eq (rm : RoundingMode) (x y : Operand) : mul rm x y = X87.mul rm x y := by
-  unfold mul mulX X87.mul; rw [mul_fun]; exact arith2X_eq _ _ x y
-theorem div_eq (rm : RoundingMode) (x y : Operand) : div rm x y = X87.div rm x y := by
-  unfold div divX X87.div; rw [div_fun]; exact arith2X_eq _ _ x y
+theorem add_eq_spec (rm : RoundingMode) (x y : Operand) : add rm x y = X87.add rm x y := by
+  unfold add addX X87.add; rw [add_fun]; exact arith2X_eq_spec _ _ x y
+theorem sub_eq_spec (rm : RoundingMode) (x y : Operand) : sub rm x y = X87.sub rm x y := by
+  unfold sub subX X87.sub; rw [sub_fun]; exact arith2X_eq_spec _ _ x y
+theorem mul_eq_spec (rm : RoundingMode) (x y : Operand) : mul rm x y = X87.mul rm x y := by
+  unfold mul mulX X87.mul; rw [mul_fun]; exact arith2X_eq_spec _ _ x y
+theorem div_eq_spec (rm : RoundingMode) (x y : Operand) : div rm x y = X87.div rm x y := by
+  unfold div divX X87.div; rw [div_fun]; exact arith2X_eq_spec _ _ x y
 
-theorem sqrt_eq (rm : RoundingMode) (x : Operand) : sqrt rm x = X87.sqrt rm x := by
+theorem sqrt_eq_spec (rm : RoundingMode) (x : Operand) : sqrt rm x = X87.sqrt rm x := by
   unfold sqrt sqrtX X87.sqrt; rw [sqrt_fun]
   rcases x with _ | ⟨a, d⟩ <;> rfl
 
@@ -286,69 +286,69 @@ theorem fmaOpX_eq (rm : RoundingMode) (o1 o2 o3 : Operand) : fmaOpX rm o1 o2 o3 
   rw [fma_fun]
   rcases o1 with _ | ⟨a, da⟩ <;> rcases o2 with _ | ⟨b, db⟩ <;> rcases o3 with _ | ⟨c, dc⟩ <;> rfl
 
-theorem fma_eq (rm : RoundingMode) (x y z : F80) : fma rm x y z = X87.fma rm x y z := by
+theorem fma_eq_spec (rm : RoundingMode) (x y z : F80) : fma rm x y z = X87.fma rm x y z := by
   unfold fma; rw [fma_eq_fmaOp, fmaOpX_eq]
 
-theorem arith_eq (op : ArithOp) (rm : RoundingMode) (dst src : Operand) :
+theorem arith_eq_spec (op : ArithOp) (rm : RoundingMode) (dst src : Operand) :
     arith op rm dst src = X87.arith op rm dst src := by
   cases op
-  · exact add_eq rm dst src
-  · exact sub_eq rm dst src
-  · exact sub_eq rm src dst
-  · exact mul_eq rm dst src
-  · exact div_eq rm dst src
-  · exact div_eq rm src dst
+  · exact add_eq_spec rm dst src
+  · exact sub_eq_spec rm dst src
+  · exact sub_eq_spec rm src dst
+  · exact mul_eq_spec rm dst src
+  · exact div_eq_spec rm dst src
+  · exact div_eq_spec rm src dst
 
-theorem arithReg_eq (op : ArithOp) (rm : RoundingMode) (dst src : F80) :
+theorem arithReg_eq_spec (op : ArithOp) (rm : RoundingMode) (dst src : F80) :
     arithReg op rm dst src = X87.arithReg op rm dst src :=
-  arith_eq op rm dst.operand src.operand
+  arith_eq_spec op rm dst.operand src.operand
 
-theorem widenMem_eq (src : Format) (a : Bits src) : widenMem src a = X87.widenMem src a := by
+theorem widenMem_eq_spec (src : Format) (a : Bits src) : widenMem src a = X87.widenMem src a := by
   unfold widenMem widenMemX X87.widenMem; rw [IEEEFloat.Ref.convert_eq_spec]
 
-theorem mem32_eq (a : BitVec 32) : mem32 a = X87.mem32 a := by
-  unfold mem32 X87.mem32; rw [widenMem_eq Format.binary32 a]
-theorem mem64_eq (a : BitVec 64) : mem64 a = X87.mem64 a := by
-  unfold mem64 X87.mem64; rw [widenMem_eq Format.binary64 a]
-theorem memInt_eq (w : Nat) (n : BitVec w) : memInt w n = X87.memInt w n := by
+theorem mem32_eq_spec (a : BitVec 32) : mem32 a = X87.mem32 a := by
+  unfold mem32 X87.mem32; rw [widenMem_eq_spec Format.binary32 a]
+theorem mem64_eq_spec (a : BitVec 64) : mem64 a = X87.mem64 a := by
+  unfold mem64 X87.mem64; rw [widenMem_eq_spec Format.binary64 a]
+theorem memInt_eq_spec (w : Nat) (n : BitVec w) : memInt w n = X87.memInt w n := by
   unfold memInt memIntX X87.memInt; rw [IEEEFloat.Ref.ofInt_eq_spec]
 
-theorem arithM32_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) :
+theorem arithM32_eq_spec (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 32) :
     arithM32 op rm st0 m = X87.arithM32 op rm st0 m := by
-  unfold arithM32 X87.arithM32; rw [mem32_eq]; exact arith_eq op rm _ _
-theorem arithM64_eq (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) :
+  unfold arithM32 X87.arithM32; rw [mem32_eq_spec]; exact arith_eq_spec op rm _ _
+theorem arithM64_eq_spec (op : ArithOp) (rm : RoundingMode) (st0 : F80) (m : BitVec 64) :
     arithM64 op rm st0 m = X87.arithM64 op rm st0 m := by
-  unfold arithM64 X87.arithM64; rw [mem64_eq]; exact arith_eq op rm _ _
-theorem arithInt_eq (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
+  unfold arithM64 X87.arithM64; rw [mem64_eq_spec]; exact arith_eq_spec op rm _ _
+theorem arithInt_eq_spec (op : ArithOp) (rm : RoundingMode) (w : Nat) (st0 : F80) (n : BitVec w) :
     arithInt op rm w st0 n = X87.arithInt op rm w st0 n := by
-  unfold arithInt X87.arithInt; rw [memInt_eq]; exact arith_eq op rm _ _
+  unfold arithInt X87.arithInt; rw [memInt_eq_spec]; exact arith_eq_spec op rm _ _
 
-theorem fsqrt_eq (rm : RoundingMode) (x : F80) : fsqrt rm x = X87.fsqrt rm x :=
-  sqrt_eq rm x.operand
+theorem fsqrt_eq_spec (rm : RoundingMode) (x : F80) : fsqrt rm x = X87.fsqrt rm x :=
+  sqrt_eq_spec rm x.operand
 
-theorem compare_eq (signaling : Bool) (x y : Operand) :
+theorem compare_eq_spec (signaling : Bool) (x y : Operand) :
     compare signaling x y = X87.compare signaling x y := by
   rcases x with _ | ⟨a, da⟩ <;> rcases y with _ | ⟨b, db⟩ <;> rfl
 
-theorem fcom_eq (st0 sti : F80) : fcom st0 sti = X87.fcom st0 sti := by
-  unfold fcom fcomX X87.fcom; rw [← compare_eq]; rfl
-theorem fcomM32_eq (st0 : F80) (m : BitVec 32) : fcomM32 st0 m = X87.fcomM32 st0 m := by
-  unfold fcomM32 X87.fcomM32; rw [mem32_eq, compare_eq]; rfl
-theorem fcomM64_eq (st0 : F80) (m : BitVec 64) : fcomM64 st0 m = X87.fcomM64 st0 m := by
-  unfold fcomM64 X87.fcomM64; rw [mem64_eq, compare_eq]; rfl
-theorem fucom_eq (st0 sti : F80) : fucom st0 sti = X87.fucom st0 sti := by
-  unfold fucom fucomX X87.fucom; rw [← compare_eq]; rfl
-theorem ftst_eq (st0 : F80) : ftst st0 = X87.ftst st0 := by
-  unfold ftst ftstX X87.ftst; rw [← compare_eq]; rfl
-theorem fcomi_eq (st0 sti : F80) : fcomi st0 sti = X87.fcomi st0 sti := by
-  unfold fcomi fcomiX X87.fcomi; rw [← compare_eq]; rfl
-theorem fucomi_eq (st0 sti : F80) : fucomi st0 sti = X87.fucomi st0 sti := by
-  unfold fucomi fucomiX X87.fucomi; rw [← compare_eq]; rfl
-theorem cmpPredWith_eq (signaling : Bool) (p : CmpPred) (x y : F80) :
+theorem fcom_eq_spec (st0 sti : F80) : fcom st0 sti = X87.fcom st0 sti := by
+  unfold fcom fcomX X87.fcom; rw [← compare_eq_spec]; rfl
+theorem fcomM32_eq_spec (st0 : F80) (m : BitVec 32) : fcomM32 st0 m = X87.fcomM32 st0 m := by
+  unfold fcomM32 X87.fcomM32; rw [mem32_eq_spec, compare_eq_spec]; rfl
+theorem fcomM64_eq_spec (st0 : F80) (m : BitVec 64) : fcomM64 st0 m = X87.fcomM64 st0 m := by
+  unfold fcomM64 X87.fcomM64; rw [mem64_eq_spec, compare_eq_spec]; rfl
+theorem fucom_eq_spec (st0 sti : F80) : fucom st0 sti = X87.fucom st0 sti := by
+  unfold fucom fucomX X87.fucom; rw [← compare_eq_spec]; rfl
+theorem ftst_eq_spec (st0 : F80) : ftst st0 = X87.ftst st0 := by
+  unfold ftst ftstX X87.ftst; rw [← compare_eq_spec]; rfl
+theorem fcomi_eq_spec (st0 sti : F80) : fcomi st0 sti = X87.fcomi st0 sti := by
+  unfold fcomi fcomiX X87.fcomi; rw [← compare_eq_spec]; rfl
+theorem fucomi_eq_spec (st0 sti : F80) : fucomi st0 sti = X87.fucomi st0 sti := by
+  unfold fucomi fucomiX X87.fucomi; rw [← compare_eq_spec]; rfl
+theorem cmpPredWith_eq_spec (signaling : Bool) (p : CmpPred) (x y : F80) :
     cmpPredWith signaling p x y = X87.cmpPredWith signaling p x y := by
-  unfold cmpPredWith cmpPredWithX X87.cmpPredWith; rw [← compare_eq]; rfl
-theorem cmpPred_eq (p : CmpPred) (x y : F80) : cmpPred p x y = X87.cmpPred p x y := by
-  unfold cmpPred cmpPredX X87.cmpPred; rw [← cmpPredWith_eq]; rfl
+  unfold cmpPredWith cmpPredWithX X87.cmpPredWith; rw [← compare_eq_spec]; rfl
+theorem cmpPred_eq_spec (p : CmpPred) (x y : F80) : cmpPred p x y = X87.cmpPred p x y := by
+  unfold cmpPred cmpPredX X87.cmpPred; rw [← cmpPredWith_eq_spec]; rfl
 
 end Ref
 end X87

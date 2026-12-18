@@ -5,13 +5,13 @@ Released under the Apache License 2.0; see LICENSE.
 import X86FloatTest.X87ArithHw
 
 /-!
-# x87 under the full control word: ops, model, inputs (milestone 20d)
+# x87 under the full control word: ops, model, inputs
 
 The ops of the x87 driver's `bin3` command (`tests/hw/x87/exec.S`): every
-instruction form of the 20a and 20c harnesses that has an `exec…`
-function in `X86Float.X87` (`X86Float/X87/Exec.lean`), run under any
+instruction form of the other x87 harnesses that has an `…Exec` function
+on `X86Float.X87.Ext` (`X86Float/X87/APIEnv.lean`), run under any
 control word (precision control, rounding control, exception masks) and a
-preset status word.  The model of each is its `exec…` function in the
+preset status word.  The model of each is its `…Exec` function in the
 environment `{ cw, sw := preset }`, which gives a `Step`: the destination
 written or not, the status word, and whether a popping form pops.
 
@@ -58,6 +58,13 @@ def ofStep {α : Type} (toN : α → Nat) (s : X87.Step α) : Exp :=
 /-- The x87 operand from its 80-bit pattern. -/
 def fx (x : Nat) : X87.F80 := BitVec.ofNat 80 x
 
+/-- The x87 value from its 80-bit pattern. -/
+def ex (x : Nat) : X87.Ext := X87.Ext.ofBits (fx x)
+
+def extN (x : X87.Ext) : Nat := x.toBits.toNat
+def m32 (b : Nat) : IEEEFloat.F32 := .ofBits (BitVec.ofNat 32 b)
+def m64 (b : Nat) : IEEEFloat.F64 := .ofBits (BitVec.ofNat 64 b)
+
 structure XOp where
   name : String
   /-- `arith` (the six two-operand operations), `sqrt`, `unary` (`fchs`,
@@ -91,13 +98,13 @@ instance : Inhabited XOp := ⟨XOp.dummy⟩
 
 def arithModel (op : X87.ArithOp) (f : Form) (env : X87.Env) (a b : Nat) : Option Exp :=
   let s := match f with
-    | .st0i => X87.execArithReg env op (fx a) (fx b)
-    | .sti0 | .pop => X87.execArithReg env op (fx b) (fx a)
-    | .m32 => X87.execArithM32 env op (fx a) (BitVec.ofNat 32 b)
-    | .m64 => X87.execArithM64 env op (fx a) (BitVec.ofNat 64 b)
-    | .i16 => X87.execArithInt env op 16 (fx a) (BitVec.ofNat 16 b)
-    | .i32 => X87.execArithInt env op 32 (fx a) (BitVec.ofNat 32 b)
-  s.map (ofStep BitVec.toNat)
+    | .st0i => X87.Ext.arithExec env op (ex a) (ex b)
+    | .sti0 | .pop => X87.Ext.arithExec env op (ex b) (ex a)
+    | .m32 => X87.Ext.arithF32Exec env op (ex a) (m32 b)
+    | .m64 => X87.Ext.arithF64Exec env op (ex a) (m64 b)
+    | .i16 => X87.Ext.arithInt16Exec env op (ex a) (Int16.ofBitVec (BitVec.ofNat 16 b))
+    | .i32 => X87.Ext.arithInt32Exec env op (ex a) (Int32.ofBitVec (BitVec.ofNat 32 b))
+  s.map (ofStep extN)
 
 def arithOps : List XOp :=
   [X87.ArithOp.add, .sub, .subr, .mul, .div, .divr].flatMap fun op =>
@@ -109,61 +116,70 @@ def arithOps : List XOp :=
 /-- A comparison: `cc` writes `C3 C2 C0` (in the status word), otherwise
 `ZF PF CF`. -/
 def cmpOp (name : String) (nreg popN : Nat) (b : Option Kind) (comi : Bool)
-    (m : X87.Env → X87.F80 → Nat → Option (X87.Step (Bool × Bool × Bool))) : XOp :=
+    (m : X87.Env → X87.Ext → Nat → Option (X87.Step (Bool × Bool × Bool))) : XOp :=
   { name, family := "cmp", nreg, dest := .none, popN, comi, bKind := b,
-    model := fun env a bv => (m env (fx a) bv).map fun s =>
+    model := fun env a bv => (m env (ex a) bv).map fun s =>
       { ofStep (fun _ => 0) s with dest := none, zpc := if comi then s.dest else none } }
 
 def cmpOps : List XOp :=
   let r := some Kind.f80
-  [ cmpOp "ftst" 1 0 none false fun env a _ => X87.execFtst env a,
-    cmpOp "fcom_st1" 2 0 r false fun env a b => X87.execFcom env a (fx b),
-    cmpOp "fcomp_st1" 2 1 r false fun env a b => X87.execFcom env a (fx b),
-    cmpOp "fcompp" 2 2 r false fun env a b => X87.execFcom env a (fx b),
-    cmpOp "fcom_m32" 1 0 (some .f32) false fun env a b => X87.execFcomM32 env a (BitVec.ofNat 32 b),
-    cmpOp "fcom_m64" 1 0 (some .f64) false fun env a b => X87.execFcomM64 env a (BitVec.ofNat 64 b),
-    cmpOp "fcomp_m32" 1 1 (some .f32) false fun env a b => X87.execFcomM32 env a (BitVec.ofNat 32 b),
-    cmpOp "fcomp_m64" 1 1 (some .f64) false fun env a b => X87.execFcomM64 env a (BitVec.ofNat 64 b),
-    cmpOp "fucom_st1" 2 0 r false fun env a b => X87.execFucom env a (fx b),
-    cmpOp "fucomp_st1" 2 1 r false fun env a b => X87.execFucom env a (fx b),
-    cmpOp "fucompp" 2 2 r false fun env a b => X87.execFucom env a (fx b),
-    cmpOp "fcomi" 2 0 r true fun env a b => X87.execFcomi env a (fx b),
-    cmpOp "fcomip" 2 1 r true fun env a b => X87.execFcomi env a (fx b),
-    cmpOp "fucomi" 2 0 r true fun env a b => X87.execFucomi env a (fx b),
-    cmpOp "fucomip" 2 1 r true fun env a b => X87.execFucomi env a (fx b) ]
+  [ cmpOp "ftst" 1 0 none false fun env a _ => X87.Ext.ftstExec env a,
+    cmpOp "fcom_st1" 2 0 r false fun env a b => X87.Ext.fcomExec env a (ex b),
+    cmpOp "fcomp_st1" 2 1 r false fun env a b => X87.Ext.fcomExec env a (ex b),
+    cmpOp "fcompp" 2 2 r false fun env a b => X87.Ext.fcomExec env a (ex b),
+    cmpOp "fcom_m32" 1 0 (some .f32) false fun env a b => X87.Ext.fcomF32Exec env a (m32 b),
+    cmpOp "fcom_m64" 1 0 (some .f64) false fun env a b => X87.Ext.fcomF64Exec env a (m64 b),
+    cmpOp "fcomp_m32" 1 1 (some .f32) false fun env a b => X87.Ext.fcomF32Exec env a (m32 b),
+    cmpOp "fcomp_m64" 1 1 (some .f64) false fun env a b => X87.Ext.fcomF64Exec env a (m64 b),
+    cmpOp "fucom_st1" 2 0 r false fun env a b => X87.Ext.fucomExec env a (ex b),
+    cmpOp "fucomp_st1" 2 1 r false fun env a b => X87.Ext.fucomExec env a (ex b),
+    cmpOp "fucompp" 2 2 r false fun env a b => X87.Ext.fucomExec env a (ex b),
+    cmpOp "fcomi" 2 0 r true fun env a b => X87.Ext.fcomiExec env a (ex b),
+    cmpOp "fcomip" 2 1 r true fun env a b => X87.Ext.fcomiExec env a (ex b),
+    cmpOp "fucomi" 2 0 r true fun env a b => X87.Ext.fucomiExec env a (ex b),
+    cmpOp "fucomip" 2 1 r true fun env a b => X87.Ext.fucomiExec env a (ex b) ]
 
 def unaryOps : List XOp :=
-  let u (name fam : String) (dest : DestK) (m : X87.Env → X87.F80 → Option Exp) : XOp :=
-    { name, family := fam, nreg := 1, dest, bKind := none, model := fun env a _ => m env (fx a) }
-  [ u "fsqrt" "sqrt" (.reg 7) fun env a => (X87.execFsqrt env a).map (ofStep BitVec.toNat),
-    u "fchs" "unary" (.reg 7) fun env a => (X87.execFchs env a).map (ofStep BitVec.toNat),
-    u "fabs" "unary" (.reg 7) fun env a => (X87.execFabs env a).map (ofStep BitVec.toNat),
+  let u (name fam : String) (dest : DestK) (m : X87.Env → X87.Ext → Option Exp) : XOp :=
+    { name, family := fam, nreg := 1, dest, bKind := none, model := fun env a _ => m env (ex a) }
+  [ u "fsqrt" "sqrt" (.reg 7) fun env a => (X87.Ext.sqrtExec env a).map (ofStep extN),
+    u "fchs" "unary" (.reg 7) fun env a => (X87.Ext.negExec env a).map (ofStep extN),
+    u "fabs" "unary" (.reg 7) fun env a => (X87.Ext.absExec env a).map (ofStep extN),
     -- fxam writes only the condition codes (in the status word)
-    u "fxam" "unary" .none fun env a => (X87.execFxam env a).map fun s =>
+    u "fxam" "unary" .none fun env a => (X87.Ext.fxamExec env a).map fun s =>
       { ofStep (fun _ => 0) s with dest := none } ]
 
 def loadOps : List XOp :=
   let l (name : String) (k : Kind) (m : X87.Env → Nat → Option Exp) : XOp :=
     { name, family := "load", nreg := 0, dest := .reg 7, push := true, bKind := some k,
       model := fun env _ b => m env b }
-  [ l "fld32" .f32 fun env b => (X87.execFld32 env (BitVec.ofNat 32 b)).map (ofStep BitVec.toNat),
-    l "fld64" .f64 fun env b => (X87.execFld64 env (BitVec.ofNat 64 b)).map (ofStep BitVec.toNat),
-    l "fild16" (.int 16) fun env b => (X87.execFild env 16 (BitVec.ofNat 16 b)).map (ofStep BitVec.toNat),
-    l "fild32" (.int 32) fun env b => (X87.execFild env 32 (BitVec.ofNat 32 b)).map (ofStep BitVec.toNat),
-    l "fild64" (.int 64) fun env b => (X87.execFild env 64 (BitVec.ofNat 64 b)).map (ofStep BitVec.toNat),
-    l "fld80" .f80 fun env b => (X87.execFld80 env (fx b)).map (ofStep BitVec.toNat) ]
+  [ l "fld32" .f32 fun env b => (X87.Ext.ofF32Exec env (m32 b)).map (ofStep extN),
+    l "fld64" .f64 fun env b => (X87.Ext.ofF64Exec env (m64 b)).map (ofStep extN),
+    l "fild16" (.int 16) fun env b => (X87.Ext.ofInt16Exec env (Int16.ofBitVec (BitVec.ofNat 16 b))).map
+      (ofStep extN),
+    l "fild32" (.int 32) fun env b => (X87.Ext.ofInt32Exec env (Int32.ofBitVec (BitVec.ofNat 32 b))).map
+      (ofStep extN),
+    l "fild64" (.int 64) fun env b => (X87.Ext.ofInt64Exec env (Int64.ofBitVec (BitVec.ofNat 64 b))).map
+      (ofStep extN),
+    l "fld80" .f80 fun env b => (X87.Ext.moveExec env (ex b)).map (ofStep extN) ]
 
 def storeOps : List XOp :=
-  let s (name : String) (w : Nat) (pop : Bool) (m : X87.Env → X87.F80 → Option Exp) : XOp :=
+  let s (name : String) (w : Nat) (pop : Bool) (m : X87.Env → X87.Ext → Option Exp) : XOp :=
     { name, family := "store", nreg := 1, dest := .mem w, popN := if pop then 1 else 0, bKind := none,
-      model := fun env a _ => m env (fx a) }
-  let fist (w : Nat) (env : X87.Env) (a : X87.F80) := (X87.execFist env w a).map (ofStep BitVec.toNat)
-  let fisttp (w : Nat) (env : X87.Env) (a : X87.F80) := (X87.execFisttp env w a).map (ofStep BitVec.toNat)
-  [ s "fst32" 4 false fun env a => (X87.execFst32 env a).map (ofStep BitVec.toNat),
-    s "fstp32" 4 true fun env a => (X87.execFst32 env a).map (ofStep BitVec.toNat),
-    s "fst64" 8 false fun env a => (X87.execFst64 env a).map (ofStep BitVec.toNat),
-    s "fstp64" 8 true fun env a => (X87.execFst64 env a).map (ofStep BitVec.toNat),
-    s "fstp80" 10 true fun env a => (X87.execFstp80 env a).map (ofStep BitVec.toNat),
+      model := fun env a _ => m env (ex a) }
+  let fist (w : Nat) (env : X87.Env) (a : X87.Ext) := match w with
+    | 16 => (X87.Ext.cvt16Exec env a).map (ofStep (·.toUInt16.toNat))
+    | 32 => (X87.Ext.cvt32Exec env a).map (ofStep (·.toUInt32.toNat))
+    | _ => (X87.Ext.cvt64Exec env a).map (ofStep (·.toUInt64.toNat))
+  let fisttp (w : Nat) (env : X87.Env) (a : X87.Ext) := match w with
+    | 16 => (X87.Ext.cvtt16Exec env a).map (ofStep (·.toUInt16.toNat))
+    | 32 => (X87.Ext.cvtt32Exec env a).map (ofStep (·.toUInt32.toNat))
+    | _ => (X87.Ext.cvtt64Exec env a).map (ofStep (·.toUInt64.toNat))
+  [ s "fst32" 4 false fun env a => (X87.Ext.toF32Exec env a).map (ofStep (·.toBits.toNat)),
+    s "fstp32" 4 true fun env a => (X87.Ext.toF32Exec env a).map (ofStep (·.toBits.toNat)),
+    s "fst64" 8 false fun env a => (X87.Ext.toF64Exec env a).map (ofStep (·.toBits.toNat)),
+    s "fstp64" 8 true fun env a => (X87.Ext.toF64Exec env a).map (ofStep (·.toBits.toNat)),
+    s "fstp80" 10 true fun env a => (X87.Ext.moveExec env a).map (ofStep extN),
     s "fist16" 2 false (fist 16), s "fist32" 4 false (fist 32),
     s "fistp16" 2 true (fist 16), s "fistp32" 4 true (fist 32), s "fistp64" 8 true (fist 64),
     s "fisttp16" 2 true (fisttp 16), s "fisttp32" 4 true (fisttp 32), s "fisttp64" 8 true (fisttp 64) ]
@@ -680,8 +696,9 @@ def storeArgs (op : XOp) : Gen (Nat × Nat) := do
   let sig ← if (← randBelow 3) == 0 then pick halfwaySigs else pcSig
   return (mkE s e (sig ||| 2 ^ 63), 0)
 
-/-- The dummy 20c op for the 20c corpus and generators. -/
-def arithOp20c (op : XOp) : X86FloatTest.X87Arith.Op :=
+/-- The arithmetic harness's op (`X87ArithHw.lean`), for its corpus and
+generators. -/
+def arithHwOp (op : XOp) : X86FloatTest.X87Arith.Op :=
   let args : List Kind := match op.family, op.bKind with
     | "load", some k => [k]
     | _, some k => [.f80, k]
@@ -689,7 +706,8 @@ def arithOp20c (op : XOp) : X86FloatTest.X87Arith.Op :=
   { name := if op.family == "sqrt" then "fsqrt" else op.name, args, family := "arith",
     model := fun _ _ _ => default }
 
-/-- The 20c (or, for the loads and stores, 20a) edge corpus of an op, as
+/-- The arithmetic harness's (for the loads and stores, `X87Hw.lean`'s)
+edge corpus of an op, as
 `(a, b)` pairs. -/
 def corpusOf (op : XOp) : Array (Nat × Nat) :=
   match op.family with
@@ -697,10 +715,10 @@ def corpusOf (op : XOp) : Array (Nat × Nat) :=
     | some k => (X86FloatTest.X87Hw.corpusFor k).toArray.map ((0, ·))
     | none => #[]
   | "store" => (X86FloatTest.X87Hw.corpusFor .f80).toArray.map ((·, 0))
-  | _ => (X86FloatTest.X87Arith.corpusFor (arithOp20c op)).map fun v => (v[0]!, v[1]?.getD 0)
+  | _ => (X86FloatTest.X87Arith.corpusFor (arithHwOp op)).map fun v => (v[0]!, v[1]?.getD 0)
 
-/-- Random operands with the 20c (20a for the loads and stores)
-generators. -/
+/-- Random operands with the arithmetic harness's generators (for the
+loads and stores, `X87Hw.lean`'s). -/
 def randomArgs (op : XOp) : Gen (Nat × Nat) := do
   match op.family with
   | "load" => match op.bKind with
@@ -711,7 +729,7 @@ def randomArgs (op : XOp) : Gen (Nat × Nat) := do
     | _ => return (0, 0)
   | "store" => return (← rand80 op.name, 0)
   | _ =>
-    let v ← X86FloatTest.X87Arith.randArgs' (arithOp20c op)
+    let v ← X86FloatTest.X87Arith.randArgs' (arithHwOp op)
     return (v[0]!, v[1]?.getD 0)
 
 /-- Does input family `fam` apply to `op`? -/

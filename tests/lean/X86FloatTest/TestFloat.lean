@@ -43,7 +43,7 @@ inductive Arg where
   | float (f : Format) (name : String)
   | int (signed : Bool) (w : Nat)
   | bool
-  /-- An x87 80-bit extended encoding (`X86Float.X87.F80`, TestFloat's
+  /-- An x87 80-bit extended encoding (`X86Float.X87.Ext.toBits`, TestFloat's
   `extF80`: 20 hex digits, sign and exponent then the 64-bit significand
   with its explicit integer bit). -/
   | x80

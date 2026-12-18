@@ -298,12 +298,12 @@ theorem Ref.fstTo_max (dst : Format) (rm : RoundingMode) (x : F80) (hu : ¬ unsu
 
 /-- `fstTo` on the words: unsupported encodings give the default NaN with
 invalid, infinities and NaNs `fstMax`. -/
-@[inline] def fstTo (dst : Format) (C : Consts) (rm : RoundingMode) (x : F80) : Bits dst × Status :=
-  let hi := hiOf x
-  let lo := loOf x
+@[inline] def fstTo (dst : Format) (C : Consts) (rm : RoundingMode) (x : Ext) : Bits dst × Status :=
+  let hi := x.se
+  let lo := x.sig
   let be := beU hi
   if be != 0 && !jU lo then (NaN.default dst, { flags := { invalid := true } })
-  else if be == 0x7FFF then fstMax dst x
+  else if be == 0x7FFF then fstMax dst x.toBits
   else
     let r := fstFin C rm (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
     (BitVec.ofNat dst.width r.1.toNat, r.2)
@@ -344,42 +344,89 @@ theorem fstFin_eq {dst : Format} (hd : Good dst) (rm : RoundingMode) (b : Bits f
       rw [rat_eq, hs1, hsig]
     rw [hv, c1Of_eq hd]
 
-theorem fstTo_eq {dst : Format} (hd : Good dst) (rm : RoundingMode) (x : F80) :
-    fstTo dst (Consts.of dst) rm x = Ref.fstTo dst rm x := by
+theorem fstTo_eq_ref {dst : Format} (hd : Good dst) (rm : RoundingMode) (x : Ext) :
+    fstTo dst (Consts.of dst) rm x = Ref.fstTo dst rm x.toBits := by
   unfold fstTo
   simp only
-  by_cases hu : unsupported x
+  by_cases hu : unsupported x.toBits
   · rw [ite_eq_left ((unsupported_iff x).2 hu)]
-    unfold Ref.fstTo; rw [Ref.fstToX_none dst rm x (operand_none x hu)]
+    unfold Ref.fstTo; rw [Ref.fstToX_none dst rm x.toBits (operand_none x.toBits hu)]
   rw [ite_eq_right (fun h => hu ((unsupported_iff x).1 h))]
   split
   · rename_i hmx
     rw [beU_beq] at hmx
-    rw [Ref.fstTo_max dst rm x hu (by simpa using hmx)]
+    rw [Ref.fstTo_max dst rm x.toBits hu (by simpa using hmx)]
   rename_i hmx
-  have hmx' : x.dropJ.bexp ≠ 32767 := by
+  have hmx' : x.toBits.dropJ.bexp ≠ 32767 := by
     rw [beU_beq] at hmx; simpa using hmx
   unfold Ref.fstTo
-  rw [Ref.fstToX_some dst rm x _ _ (operand_some x hu)]
-  have hdec := decode_opBits_finite x hu hmx'
+  rw [Ref.fstToX_some dst rm x.toBits _ _ (operand_some x.toBits hu)]
+  have hdec := decode_opBits_finite x.toBits hu hmx'
   have hsig := sig_opBits x hu hmx'
-  have hq := qexp_opBits x hu hmx'
+  have hq := qexp_opBits x.toBits hu hmx'
   rw [hdec] at hsig hq
   rw [beU_toNat, sgnU_eq]
-  exact fstFin_eq hd rm (opBits x) _ _ _ _ _ hdec hsig hq
+  exact fstFin_eq hd rm (opBits x.toBits) _ _ _ _ _ hdec hsig hq
 
-/-- `fst`/`fstp m32fp`. -/
-@[inline] def fst32 (rm : RoundingMode) (x : F80) : BitVec 32 × Status :=
-  fstTo Format.binary32 (Consts.of Format.binary32) rm x
+theorem f32_ofBits_ofNat (u : UInt64) : F32.ofBits (BitVec.ofNat 32 u.toNat) = ⟨u.toUInt32⟩ := by
+  apply F32.ext
+  rw [F32.toBits_ofBits, F32.toBits_mk]
+  apply BitVec.eq_of_toNat_eq
+  simp
 
-/-- `fst`/`fstp m64fp`. -/
-@[inline] def fst64 (rm : RoundingMode) (x : F80) : BitVec 64 × Status :=
-  fstTo Format.binary64 (Consts.of Format.binary64) rm x
+theorem f64_ofBits_ofNat (u : UInt64) : F64.ofBits (BitVec.ofNat 64 u.toNat) = ⟨u⟩ := by
+  apply F64.ext
+  rw [F64.toBits_ofBits, F64.toBits_mk]
+  apply BitVec.eq_of_toNat_eq
+  simp
 
-theorem fst32_eq (rm : RoundingMode) (x : F80) : fst32 rm x = Ref.fst32 rm x :=
-  fstTo_eq good_binary32 rm x
-theorem fst64_eq (rm : RoundingMode) (x : F80) : fst64 rm x = Ref.fst64 rm x :=
-  fstTo_eq good_binary64 rm x
+/-- `fst`/`fstp m32fp`, with the result as a word. -/
+@[inline] def fst32 (rm : RoundingMode) (x : Ext) : F32 × Status :=
+  let hi := x.se
+  let lo := x.sig
+  let be := beU hi
+  if be != 0 && !jU lo then (F32.ofBits (NaN.default Format.binary32), { flags := { invalid := true } })
+  else if be == 0x7FFF then
+    let r := fstMax Format.binary32 x.toBits
+    (F32.ofBits r.1, r.2)
+  else
+    let r := fstFin (Consts.of Format.binary32) rm (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
+    (⟨r.1.toUInt32⟩, r.2)
+
+/-- `fst`/`fstp m64fp`, with the result as a word. -/
+@[inline] def fst64 (rm : RoundingMode) (x : Ext) : F64 × Status :=
+  let hi := x.se
+  let lo := x.sig
+  let be := beU hi
+  if be != 0 && !jU lo then (F64.ofBits (NaN.default Format.binary64), { flags := { invalid := true } })
+  else if be == 0x7FFF then
+    let r := fstMax Format.binary64 x.toBits
+    (F64.ofBits r.1, r.2)
+  else
+    let r := fstFin (Consts.of Format.binary64) rm (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
+    (⟨r.1⟩, r.2)
+
+theorem fst32_eq_ref (rm : RoundingMode) (x : Ext) :
+    fst32 rm x = (F32.ofBits (Ref.fst32 rm x.toBits).1, (Ref.fst32 rm x.toBits).2) := by
+  rw [Ref.fst32, ← fstTo_eq_ref good_binary32]
+  unfold fst32 fstTo
+  simp only
+  split
+  · rfl
+  split
+  · rfl
+  · exact Prod.ext (f32_ofBits_ofNat _).symm rfl
+
+theorem fst64_eq_ref (rm : RoundingMode) (x : Ext) :
+    fst64 rm x = (F64.ofBits (Ref.fst64 rm x.toBits).1, (Ref.fst64 rm x.toBits).2) := by
+  rw [Ref.fst64, ← fstTo_eq_ref good_binary64]
+  unfold fst64 fstTo
+  simp only
+  split
+  · rfl
+  split
+  · rfl
+  · exact Prod.ext (f64_ofBits_ofNat _).symm rfl
 
 end Fast
 end X87

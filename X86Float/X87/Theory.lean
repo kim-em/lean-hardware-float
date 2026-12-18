@@ -5,6 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.X87.Spec
+public import X86Float.X87.Ref
+public import IEEEFloat.Ref.BasicCorrect
 public import IEEEFloat.Theory.Explicit
 public import IEEEFloat.Theory.DoubleRounding
 public import IEEEFloat.Theory.ToInt
