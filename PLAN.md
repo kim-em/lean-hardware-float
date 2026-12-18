@@ -20,9 +20,10 @@ floating-point environment is covered:
   alternative half-precision format (`AHP`), the cumulative exception
   flags, and trapped exceptions where the implementation supports them.
 
-Milestones 20 and 21 added C's `long double` on each architecture: the
-x87 80-bit extended format on x86-64, and binary128 on AArch64. They are
-not part of the Definition of done (see *Milestones*).
+Milestones 20 and 21 added C's `long double` for two ABIs: the x87
+80-bit extended format under the System V x86-64 ABI, and binary128 on
+AArch64 Linux. (MSVC's x86-64 `long double` is binary64.) They are not
+part of the Definition of done (see *Milestones*).
 
 The library has a shared core and one layer per architecture:
 1. **Core (architecture-neutral).** Formats, encodings, values and
@@ -77,15 +78,21 @@ either architecture, should then follow by definition.
     implementations and hardware testing on both architectures;
   - binary16 is a primary instance on AArch64, which has native
     half-precision arithmetic (`FEAT_FP16`); on x86-64 it is a secondary
-    instance, with the full operation set at the x86 policy. x86-64 has
-    no scalar SSE arithmetic on it, so there is no hardware to test
-    against;
+    instance. Its API (`X86Float.F16`) has the arithmetic, `fma`,
+    `min`/`max`, the comparisons and the conversions, in `…With` and
+    default forms, with the results the SSE rules give at this format.
+    It has no `…Env` forms, and it does not model F16C or AVX512-FP16.
+    x86-64 has no SSE arithmetic at this format, so the operations are
+    tested against the `tests/half` oracle, whose integer part is itself checked
+    against F16C, SSE and AVX512-BF16 instructions where the hardware has
+    them;
   - bfloat16 is a secondary instance, specified and tested exhaustively
     against the specification, with AArch64's `BFCVT` conversion where
     the hardware has `FEAT_BF16`;
-  - binary128 is AArch64's `long double` (see *In scope, binary128*);
-  - the x87 extended format is x86-64's `long double` (see *In scope,
-    x87*). Its values are those of the generic format
+  - binary128 is `long double` on AArch64 Linux (see *In scope,
+    binary128*);
+  - the x87 extended format is `long double` under the System V x86-64
+    ABI (see *In scope, x87*). Its values are those of the generic format
     `⟨15, 64⟩`, and it has its own 80-bit encoding layer;
   - tiny formats are used for exhaustive testing of the generic
     algorithms.
@@ -1077,7 +1084,11 @@ policy, fast paths, an oracle and the C view.
 - **Layout.** The core, the x86-64 layer and the AArch64 layer are three
   Lake libraries in this one repository (`IEEEFloat`, `X86Float` and
   `AArch64Float`), so a consumer imports only what it needs. Core names
-  are `IEEEFloat.*`, with no aliases in the architecture layers. The tests
+  are `IEEEFloat.*`, and the architecture layers define no aliases of
+  them. The one exception is the C view: `X86Float.C.Double`/`Single`
+  and `AArch64Float.C.Double`/`Single` `export` the shared
+  `IEEEFloat.C` operations (`isnan`, `fabs`, `copysign`, …), so
+  `X86Float.C.Double.isnan` is a valid name. The tests
   are a separate Lake package in `tests/`, which a downstream `require`
   checks out but does not build.
 - **Reference implementation:** decode, exact `Nat`/`Int` arithmetic,
@@ -1085,7 +1096,9 @@ policy, fast paths, an oracle and the C view.
   and slow.
 - **Fast implementation** for binary32 and binary64 on both
   architectures, binary16 on AArch64, and binary16 and bfloat16 on
-  x86-64. The fixed-width rounding core is
+  x86-64. AArch64's conversion from binary32 to bfloat16 (`F32.toBF16`,
+  `toBF16With`, `toBF16Env`) has one too; AArch64 has no bfloat16
+  arithmetic. The fixed-width rounding core is
   shared, and takes tininess and flushing from the policy; the
   special-value and NaN paths differ per policy. Fixed-width integer
   arithmetic must handle at least the common case where every operand is
@@ -1103,7 +1116,11 @@ policy, fast paths, an oracle and the C view.
   specification`.
 - **Native path** (milestone 18). In the default environment, round to
   nearest even, these binary32 and binary64 API operations compile to
-  core's `Float`/`Float32` operation:
+  core's `Float`/`Float32` operation when the `X86Float.Native` or
+  `AArch64Float.Native` module is imported. The umbrella imports
+  `X86Float` and `AArch64Float` include it. A consumer that imports only
+  `X86Float.API` or `AArch64Float.API` gets the integer fast
+  implementation for every operation:
   - on x86-64, `add`, `sub`, `mul`, `div`, `sqrt`, `fma` and its three
     FMA3 orders, and the conversions from `Int32`, `Int64`, `UInt32` and
     `UInt64`;
@@ -1129,12 +1146,16 @@ policy, fast paths, an oracle and the C view.
     `docs/SPEC.md` states the contract.
   - **Eligibility.** A wrapper replaces an API operation only through a
     `@[csimp]` lemma of full bit-level equality on every input. Inputs
-    outside the proved native domain (NaNs, and for conversions
-    out-of-range values) take the integer path inside the wrapper. A
+    the wrapper's guard rejects take the integer path inside it. Every
+    guard rejects NaN operands, and the arithmetic wrappers also send a
+    NaN result from core back to the integer path. The
+    A64 `cvtzs`/`cvtzu` wrappers reject only NaNs, since core's
+    conversions saturate as A64 does, so an out-of-range input goes to
+    core. A
     bridge restricted to some inputs is enough when it covers every input
     the wrapper's guard sends to the native branch. An operation with no
-    proof for some input the guard admits, or whose bridge is blocked upstream, stays on the
-    integer path.
+    proof for some input the guard admits, or whose bridge is blocked
+    upstream, stays on the integer path.
   - **Trust and testing.** Compiled code on this path trusts the C
     compiler and the host FPU, exactly as every Lean `Float` program
     does. Tests call the rewritten public entry points directly and
@@ -1205,20 +1226,23 @@ policy, fast paths, an oracle and the C view.
   floating-constant grammar (6.4.4.2):
   - decimal constants with an optional exponent;
   - hexadecimal constants, which require a `p` binary exponent;
-  - every C11 suffix: none, `f`/`F` and `l`/`L`. `parseCFloat` and
-    `parseSigned` return the C type the suffix selects. A typed entry
-    point given a constant of another type returns
+  - every C11 suffix: none, `f`/`F` and `l`/`L`. `parseCFloat` returns
+    a `CLiteral` whose `type` field is the C type the suffix selects. A
+    typed entry point given a constant of another type returns
     `ParseError.wrongType`, and `X86Float.ofCLiteral`, whose result is a
     `double` or a `float`, returns `ParseError.longDouble` for an
     `l`/`L` constant.
   - **`long double` literals** (milestones 20 and 21). The entry points
-    `X86Float.X87.ofCLiteral?` and `AArch64Float.F128.ofCLiteral?`, and
-    their siblings, take the target's `long double` format, accept exactly
+    `X86Float.X87.Ext.ofCLiteral?` (on the value type;
+    `X86Float.X87.ofCLiteral?` returns the raw `F80` encoding) and
+    `AArch64Float.F128.ofCLiteral?`, and their `ofCLiteralWith? rm` forms for the other rounding modes,
+    take the target's `long double` format, accept exactly
     the constants with an `l`/`L` suffix, and round the exact value
     directly to that format, never through binary64: the x87 format on
     x86-64, giving the canonical 80-bit encoding, and binary128 on
     AArch64. The other suffixes get `ParseError.wrongType` there. These
-    are `strtold`'s semantics for the suffix-free text, in every rounding mode.
+    are `strtold`'s semantics for the suffix-free text, in every rounding
+    mode.
 - **Details of the grammar:**
   - a leading sign is not part of a constant, since C applies unary minus
     separately;
@@ -1226,7 +1250,9 @@ policy, fast paths, an oracle and the C view.
   - parsing is locale-independent;
   - an `f` suffix rounds the exact value *directly* to binary32, never
     via binary64.
-  A separate convenience parser for signed numbers may be offered.
+  `parseSigned` is a separate convenience parser for signed numbers: it
+  accepts an optional `+` or `-` before the constant and returns whether
+  it was negated, with the `CLiteral`.
 - **Hex printing:** exact for every finite value, and parsing the output
   returns the same bits. NaNs use a separate printed form that preserves
   the bits, for example a sign, the quiet bit and the payload.
@@ -1391,8 +1417,11 @@ architecture are proved for both.
 - **Implementation:** fast equals reference equals specification, for
   every operation, format and mode.
 - **Policies:** finite operations give the same bits and flags under two
-  policies that differ only in NaN rules (see *Policies*), and the x86-64
-  specification is the generic one at `x86Policy`.
+  policies that differ only in NaN rules (see *Policies*), and the
+  x86-64 operations shared with the generic specification are that
+  specification at `x86Policy`. The x86-only instructions (SSE
+  `min`/`max`, which forward the second operand, the FMA3 orders and
+  the `ucomis*`/`comis*` flag triple) are defined in `X86Float.SSE`.
 - **Environment,** for both MXCSR and FPCR/FPSR:
   - each environment-aware operation projects to the default-environment
     operation under the default `Env`;
@@ -1619,9 +1648,13 @@ each of them as a corollary of the theory above. The known requirements:
      implementer and part number (`MIDR_EL1`, as Linux reports it) and the
      relevant feature bits with each run.
    - **CPU vendors:** record the CPU vendor and model with each run. The
-     nightly job runs the long hardware suite on several hosted runners,
-     so as to cover both AMD and Intel, and warns when either vendor was
-     not seen. Vendor differences are recorded in `docs/SPEC.md`.
+     nightly job runs `hw-tests.sh nightly` and the x87 `C1` check on six
+     hosted runners, so as to reach both AMD and Intel. Each runner
+     records its vendor before the long run, and the job warns when no
+     runner had one of the two vendors. That warning is about which
+     runners were allocated; whether the suites passed is each run's own
+     result. The other x87 suites run in their own nightly jobs. Vendor
+     differences are recorded in `docs/SPEC.md`.
 4. **Exhaustive tests.**
    - **Tiny formats:** every operand pair or triple of `(e := 3, p := 3)`
      and of a few other tiny formats, against the specification, in every
@@ -1640,11 +1673,14 @@ each of them as a corollary of the theory above. The known requirements:
    - **How the large sweeps are run.** The sweeps of 2³² cases (the
      binary32 unary sweeps, every binary16 and bfloat16 operand pair,
      A64 `bfcvt` (milestone 16) and the x87 sweeps of item 11) and the
-     A64 half unary sweeps run with them are not run in CI. Each is run
-     once, locally, at low priority, with the repository's scripts at a
-     recorded commit, and its counts are recorded in `STATUS.md`. A
-     slice that did not finish is recorded as such. A run
-     is not repeated for each change to the code under it, and is not required for done. The tiny-format tests
+     A64 half unary sweeps run with them are not run in CI and are not
+     scheduled. `STATUS.md` records the runs made with the repository's
+     scripts, each with its commit and counts, from earlier nightly jobs
+     and from local runs. The record is partial: a slice that did not
+     finish, or never ran, is recorded as such. A run is not repeated for
+     each change to the code under it, and unrun or unfinished slices
+     block neither the Definition of done nor a release tag. The
+     tiny-format tests
      and the sampled runs CI already makes (such as `half-tests.sh ci`)
      stay in CI.
 5. **Berkeley TestFloat** (BSD), fetched and built at test time. Run
@@ -1685,14 +1721,18 @@ each of them as a corollary of the theory above. The known requirements:
      compare digit counts with an independent shortest-printing oracle.
 8. **Consumer boundary:** the end-to-end checks in *Consumer requirements*
    run in CI (job `consumers`, `scripts/consumer-tests.sh`), against the
-   consumer revisions in `tests/consumers/pins.txt`. The job is off until
-   Kraken and lean-verified-asm build against the value-type API. Before
-   the release tag they are ported, and the job, extended to
-   lean-verified-asm's `Builtin/Convert` and `Builtin/MinMax`, is back on
-   and passes.
+   consumer revisions in `tests/consumers/pins.txt`. The job is disabled
+   (`if: false`): Kraken and lean-verified-asm do not yet build against
+   the value-type API, and the check covers only
+   `X86Asm.Feasibility.Float`. Before the next release tag,
+   `v4.38.0-rc1-patch1` included, the consumers must be ported, the
+   check must also cover lean-verified-asm's `Builtin/Convert` and
+   `Builtin/MinMax`, and the job must be re-enabled and green.
 9. **Regression.** A change keeps every hardware, TestFloat and oracle
-   check passing, with the same counts unless it adds or removes checks
-   and says so.
+   check passing. Compared with a run on the same inputs, profile and
+   hardware capabilities, the counts stay the same unless the change adds
+   or removes checks and says so. Skips, such as the binary16 hardware
+   self-check on a runner without F16C, are counted separately.
 10. **Performance:** the targets in *Implementation*, measured in CI on
    both architectures (for `long double`, from milestones 20 and 21).
 11. **`long double`** (milestones 20 and 21; not part of the Definition
@@ -1757,12 +1797,14 @@ each of them as a corollary of the theory above. The known requirements:
      200 random inputs, in each rounding mode it rounds in, and on the
      arm64 runner again with `FPCR.FZ` and `FPCR.DN` set.
      `f128-tests.sh full` runs 10⁶ random inputs and 10⁴ hard cases per
-     operation, locally. On the x86-64 runner the same
-     driver runs on `__float128` as an extra check of non-NaN result bits
-     only, calling the binary128 entry points (`sqrtf128`/`fmaf128`, or
-     libquadmath's `sqrtq`/`fmaq`), since there `sqrtl` and `fmal` take
-     the x87 format. Known-answer tests derived from IEEE 754-2019 cover the cases
-     the oracle is not compared on.
+     operation, locally. On the x86-64 runner the same driver runs on
+     `__float128` as an extra check, with the same budgets. It compares
+     non-NaN result bits (a NaN result must only be a NaN) and the
+     invalid, divide-by-zero, overflow and inexact flags, not underflow.
+     It calls `sqrtf128` and `fmaf128`, since there `sqrtl` and `fmal`
+     take the x87 format, and it skips the binary16 conversions when the
+     compiler has no `_Float16`. Known-answer tests derived from IEEE
+     754-2019 cover the cases the oracle is not compared on.
    - **`fmal` and `sqrtl` on x86-64:** glibc's `fmal` and `sqrtl` as
      oracles for the non-NaN result bits of `fma` and `sqrt` at the x87
      format, and for their flags if the library raises them reliably,
@@ -2020,15 +2062,11 @@ and 21 add `long double`, after the Definition of done.
       the field assembly as the fallback and a `@[csimp]` lemma. Core
       names have no `X86Float` aliases.
 
-Milestones 20 and 21 add `long double` at lean-c-frontend's request.
-They come after the Definition of done and are not part of
-it: the Definition of done and the release-tag gate (*Ground rules*,
-*Release tags*) do not wait for them. While they are open, main stays
-green as always, so a CI job they add that fails is fixed before other
-work. Milestone 20 is split into ordered parts, so that lean-c-frontend
-gets the format, encodings and conversions first and the arithmetic
-later. Each part is its own PR, and none may change an existing x86-64
-or AArch64 result.
+Milestones 20 and 21 add `long double`. They are not part of the
+Definition of done, and the release-tag gate (*Ground rules*, *Release
+tags*) does not depend on them. Their checks still pass on `main`, like
+any other, and they change no x86-64 or AArch64 result of the other
+formats.
 
 20. **x87 extended format** (*In scope, x87*; *x87 extended*).
     - **20a. Format, encoding and conversions.**
