@@ -102,13 +102,6 @@ theorem getLsbD_abs (x : XBits f) (i : Nat) :
   · have : x.getLsbD i = false := BitVec.getLsbD_of_ge x i (by lia)
     simp [this]
 
-private theorem sign_getLsbD (x : XBits f) : x.sign = x.getLsbD f.width := by
-  unfold sign
-  rw [Bits.sign_eq_getLsbD, getLsbD_dropJ]
-  have := width_eq f
-  simp [show f.e + f.fracBits < f.width by lia, show ¬ f.e + f.fracBits < f.fracBits by lia]
-  congr 1; lia
-
 /-- `neg` changes the sign bit of the `J`-dropped encoding and keeps `J`. -/
 theorem dropJ_neg (x : XBits f) : (neg x).dropJ = Spec.neg f x.dropJ := by
   apply BitVec.eq_of_getLsbD_eq

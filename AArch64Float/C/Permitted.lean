@@ -515,6 +515,7 @@ example : FmaPermitted (0 : Bits Format.binary64) 0x7FF0000000000000 0x7FF800000
 /-! ## `double` -/
 
 namespace Double
+open IEEEFloat.C.Double
 
 /-- `BinOp.Permitted` on `double`. -/
 abbrev BinPermitted (op : BinOp) (a b r : T) : Prop :=
@@ -608,6 +609,7 @@ end Double
 /-! ## `float` -/
 
 namespace Single
+open IEEEFloat.C.Single
 
 /-- `BinOp.Permitted` on `float`. -/
 abbrev BinPermitted (op : BinOp) (a b r : T) : Prop :=

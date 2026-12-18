@@ -376,7 +376,7 @@ defined. There, `fcvtzs` also doesn't raise invalid:
 ```
 ```leanOutput out7
 @AArch64Float.Consumer.Double.toInt32AnnexF_of_toInt32? : ∀ {a : AArch64Float.C.Double.T} {i : Int32},
-  AArch64Float.C.Double.toInt32? a = some i →
+  IEEEFloat.C.Double.toInt32? a = some i →
     (AArch64Float.C.Double.toInt32AnnexF a).fst = i ∧ (AArch64Float.C.Double.toInt32AnnexF a).snd.invalid = false
 ```
 
@@ -566,7 +566,7 @@ about $`9.8 \cdot 10^{6}` calls per second and
 div, sqrt and fma reach the target of $`10^{6}` calls per second in every
 format. The A64 C view's conversions to integers and its classification
 functions also have fast paths. On an x86-64 machine,
-{name AArch64Float.C.Double.toInt32?}`C.Double.toInt32?` went from about
+{name IEEEFloat.C.Double.toInt32?}`C.Double.toInt32?` went from about
 $`0.29 \cdot 10^{6}` to $`7.2 \cdot 10^{6}` calls per second.
 
 In the default environment, the binary32 and binary64 add, sub, mul, div, sqrt

@@ -14,8 +14,8 @@ open IEEEFloat
 Ordinary definitions in a `module` that imports only `AArch64Float.C`, as a
 downstream C semantics might.  `X86FloatTest/A64CsimpCheck.lean` (run by
 `scripts/audit.sh`) walks their compiled code and requires that each reaches
-the implementation and never the specification: the hooks of
-`AArch64Float/C/Fast.lean` must be visible through this import.
+the implementation and never the specification: the hooks of the API
+and of `IEEEFloat/C/Types.lean` must be visible through this import.
 -/
 
 public section

@@ -4,15 +4,13 @@
 #
 # Generate the fast twin of the AArch64 public API and its `@[csimp]`
 # hooks from AArch64Float/API/Basic.lean:
-#   AArch64Float/FastAPI.lean `AArch64Float.Fast.F16/F32/F64.<name>`: every
-#                             API function with the same signature, running
-#                             the word kernels of AArch64Float/Fast/Basic.lean
-#                             on the `bits` of the value types;
-#   AArch64Float/Csimp.lean   `@[csimp] theorem <NS>.<name>_eq_fast :
-#                             @<NS>.<name> = @Fast.<NS>.<name>`, each proved
-#                             from the lemmas its operation needs (the kernel's
-#                             `Fast.*_spec` and the value boundary of
-#                             AArch64Float/Fast/Values.lean).
+#   AArch64Float/Fast/API.lean: `AArch64Float.Fast.F16/F32/F64.<name>`,
+#     every API function with the same signature, running the word kernels
+#     of AArch64Float/Fast/Basic.lean on the `bits` of the value types;
+#   AArch64Float/Fast/Csimp.lean: `@[csimp] theorem <NS>.<name>_eq_fast :
+#     @<NS>.<name> = @Fast.<NS>.<name>`, each proved from the lemmas its
+#     operation needs (the kernel's `Fast.*_spec` and the value boundary of
+#     AArch64Float/Fast/Values.lean).
 # The twin of each function is chosen by its name (`add`, `addWith`,
 # `addEnv`, ...); a name the table below does not know is an error.
 # Usage: scripts/gen-a64-fast-api.py [--check]   (--check: fail if out of date)
@@ -297,7 +295,7 @@ fast = [HEADER, "public import AArch64Float.API.Basic", "public import AArch64Fl
         "`fpCompareU` under input flushing) are rebuilt as `BitVec`s.  `ofUInt64With`",
         "and `ofUInt64Env` pass their operand to `ofIntU` as an `Int`, a big `Nat`",
         "from `2^63` up.",
-        "`AArch64Float/Csimp.lean` proves each equal to its API function and",
+        "`AArch64Float/Fast/Csimp.lean` proves each equal to its API function and",
         "registers it as the API's compiled code.",
         "",
         "The names are those of the API, so with both `AArch64Float` and",
@@ -305,7 +303,7 @@ fast = [HEADER, "public import AArch64Float.API.Basic", "public import AArch64Fl
         "`AArch64Float.F64.add` or `Fast.F64.add`.",
         "-/", "",
         "namespace AArch64Float.Fast", "", "open IEEEFloat", ""]
-csimp = [HEADER, "public import AArch64Float.FastAPI", "", "@[expose] public section", "",
+csimp = [HEADER, "public import AArch64Float.Fast.API", "", "@[expose] public section", "",
          "/-!",
          "# `@[csimp]` hooks: the public API runs the fast implementation",
          "",
@@ -342,7 +340,7 @@ for ns in ["F16", "F32", "F64"]:
 fast += ["end AArch64Float.Fast", ""]
 csimp += ["end AArch64Float", ""]
 
-out = {"AArch64Float/FastAPI.lean": "\n".join(fast), "AArch64Float/Csimp.lean": "\n".join(csimp)}
+out = {"AArch64Float/Fast/API.lean": "\n".join(fast), "AArch64Float/Fast/Csimp.lean": "\n".join(csimp)}
 check = "--check" in sys.argv
 bad = False
 for p, s in out.items():

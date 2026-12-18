@@ -5,8 +5,8 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import AArch64Float.F128.Basic
-public import AArch64Float.Theory
-public import AArch64Float.C.Quiet
+public import AArch64Float.Theory.Policy
+public import AArch64Float.Theory.QuietNaN
 public import IEEEFloat.Theory.DefaultNaN
 public import IEEEFloat.Theory.PolicyIndependence
 public import IEEEFloat.Theory.DoubleRounding

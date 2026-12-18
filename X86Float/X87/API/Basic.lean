@@ -5,7 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.X87.Ext
-public import X86Float.X87.Arith
+public import X86Float.X87.Spec.Arith
 
 open IEEEFloat
 
@@ -33,10 +33,10 @@ operands are the value types `IEEEFloat.F32` and `IEEEFloat.F64`.  The
 operand order matches the instruction: `Ext.subWith rm x y` is `fsub` with
 `x` in `ST(0)`, `x - y`.
 
-All of these are *definitionally* the specification (`X86Float/X87/Spec.lean`,
-`X86Float/X87/Arith.lean`) on `toBits`, so consumers can unfold them to it;
+All of these are *definitionally* the specification (`X86Float/X87/Spec/Basic.lean`,
+`X86Float/X87/Spec/Arith.lean`) on `toBits`, so consumers can unfold them to it;
 execution is made fast by the proved `@[csimp]` replacements of
-`X86Float/X87/Csimp.lean`, which work on the two words.
+`X86Float/X87/Fast/Csimp.lean`, which work on the two words.
 -/
 
 namespace X86Float

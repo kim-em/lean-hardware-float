@@ -14,7 +14,7 @@ the same destination and FPSR (or the same trap): the specification
 (`AArch64Float.EnvOps`, model `spec`), the reference implementation
 (`AArch64Float.Ref.EnvOps`, model `ref`) and the compiled public API
 (`AArch64Float.F16/F32/F64`, through the `@[csimp]` hooks of
-`AArch64Float/Csimp.lean`, model `api`).  `Ref.*_eq_spec` and the hooks are
+`AArch64Float/Fast/Csimp.lean`, model `api`).  `Ref.*_eq_spec` and the hooks are
 proved; this block checks the compiled code, including the hook wiring,
 without hardware.  Inputs: the hardware corpus (`corpusCmdsA`: every
 operand pair, the NaN triples, the constructed rounding-boundary cases)

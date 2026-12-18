@@ -5,7 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Theory.ClassTables
-public import X86Float.Theory.NaNRel
+public import X86Float.C.NaNRel
 
 open IEEEFloat
 

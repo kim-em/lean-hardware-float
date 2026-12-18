@@ -15,7 +15,7 @@ public import IEEEFloat.Spec.Basic
 format (any sign, any payload, quiet or signalling).  A C interpreter that
 computes up to it is sound for the operations proved to respect it, and
 only for those: each architecture proves its own operations compatible
-(the x86 ones in `X86Float/Theory/NaNRel.lean`, the A64 ones in
+(the x86 ones in `X86Float/C/NaNRel.lean`, the A64 ones in
 `AArch64Float/C/NaNRel.lean`).  This module has the relation, that it is an
 equivalence, the composition principles (`map₁`, `map₂`, `map₃`: a NaN
 operand gives a NaN result; `eq₂`: the result does not observe NaNs), and

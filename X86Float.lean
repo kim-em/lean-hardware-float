@@ -6,27 +6,52 @@ module
 
 public import IEEEFloat
 
--- The SSE/SSE2/FMA3 specification and its policy
+-- The policy, the specification and the MXCSR environment
 public import X86Float.Policy
 public import X86Float.Spec.NaN
 public import X86Float.Spec.Ops
-
--- The API, the MXCSR environment and the comparison predicates
-public import X86Float.API
-public import X86Float.APIHalf
 public import X86Float.Env
+
+-- The API: binary32 and binary64, binary16 and bfloat16, the MXCSR forms,
+-- the comparison predicates
+public import X86Float.API.Basic
+public import X86Float.API
+public import X86Float.APIHalf.Basic
+public import X86Float.APIHalf
+public import X86Float.APIEnv.Basic
 public import X86Float.APIEnv
 public import X86Float.CmpPred
 
--- The reference and fast implementations, and the native path
+-- The reference implementation at `x86Policy`
 public import X86Float.Ref.Ops
 public import X86Float.Ref.Correct
-public import X86Float.Fast.Csimp
-public import X86Float.Fast.C
-public import X86Float.Fast.Env
-public import X86Float.Native
 
--- Literals and printing
+-- The fast implementation and its `@[csimp]` hooks
+public import X86Float.Fast.Basic
+public import X86Float.Fast.Special
+public import X86Float.Fast.Add
+public import X86Float.Fast.Mul
+public import X86Float.Fast.Div
+public import X86Float.Fast.Sqrt
+public import X86Float.Fast.Fma
+public import X86Float.Fast.Cmp
+public import X86Float.Fast.Conv
+public import X86Float.Fast.Cvtt
+public import X86Float.Fast.Wrap
+public import X86Float.Fast.API
+public import X86Float.Fast.APIRest
+public import X86Float.Fast.Csimp
+public import X86Float.Fast.Half
+public import X86Float.Fast.CsimpHalf
+public import X86Float.Fast.Env
+
+-- The native path on Lean core's `Float` and `Float32`, and those types
+-- against the model
+public import X86Float.Native
+public import X86Float.LeanFloat
+public import X86Float.LeanFloatSInt
+
+-- Literals, and the printers through the parser
 public import X86Float.Literal.API
 public import X86Float.Literal.Bridge
 
@@ -34,9 +59,8 @@ public import X86Float.Literal.Bridge
 public import X86Float.Theory.Policy
 public import X86Float.Theory.Env
 public import X86Float.Theory.APIEnv
-public import X86Float.Theory.Representable
 public import X86Float.Theory.ClassTables
-public import X86Float.Theory.NaNRel
+public import X86Float.Theory.Representable
 public import X86Float.Theory.QuietNaN
 public import X86Float.Theory.Compare
 public import X86Float.Theory.ToIntBasic
@@ -47,99 +71,113 @@ public import X86Float.Theory.SignLaws
 public import X86Float.Theory.Scaling
 public import X86Float.Theory.DoubleRounding
 
--- The C view and the instruction-sequence consumer facts
+-- The C view
+public import X86Float.C.Basic
+public import X86Float.C.Fast
 public import X86Float.C
 public import X86Float.C.Int128
+public import X86Float.C.NaNRel
 public import X86Float.C.Permitted
+public import X86Float.C.LongDouble.Policy
+public import X86Float.C.LongDouble
+public import X86Float.C.LongDouble.Permitted
+
+-- The consumer instruction sequences
 public import X86Float.Consumer.Basic
 public import X86Float.Consumer.UIntToFloat
 public import X86Float.Consumer.FloatToUInt
 public import X86Float.Consumer.ViaF64
 public import X86Float.Consumer.Masks
 public import X86Float.Consumer.MinMax
-
--- Lean core's `Float` and `Float32`
-public import X86Float.LeanFloat
-public import X86Float.LeanFloatSInt
-
--- x87 extended precision and `long double`
-public import X86Float.X87.Policy
-public import X86Float.X87.Spec
-public import X86Float.X87.Ext
-public import X86Float.X87.Arith
-public import X86Float.X87.RefArith
-public import X86Float.X87.Ref
-public import X86Float.X87.Theory
-public import X86Float.X87.TheoryArith
-public import X86Float.X87.FastBasic
-public import X86Float.X87.FastConv
-public import X86Float.X87.FastOfInt
-public import X86Float.X87.FastStore
-public import X86Float.X87.FastInt
-public import X86Float.X87.FastRound
-public import X86Float.X87.FastAdd
-public import X86Float.X87.FastMul
-public import X86Float.X87.FastDiv
-public import X86Float.X87.FastSqrt
-public import X86Float.X87.FastArith
-public import X86Float.X87.FastFma
-public import X86Float.X87.FastCmp
-public import X86Float.X87.FastPCRound
-public import X86Float.X87.FastPC
-public import X86Float.X87.FastPCSqrt
-public import X86Float.X87.FastExec
-public import X86Float.X87.API
-public import X86Float.X87.Csimp
-public import X86Float.X87.Literal
-public import X86Float.X87.Print
-public import X86Float.X87.Env
-public import X86Float.X87.PC
-public import X86Float.X87.Exec
-public import X86Float.X87.TheoryExec
-public import X86Float.X87.APIEnv
 public import X86Float.Consumer.X87
-public import X86Float.C.LongDouble.Policy
-public import X86Float.C.LongDouble
-public import X86Float.C.LongDouble.Permitted
+
+-- x87 extended precision
+public import X86Float.X87.Policy
+public import X86Float.X87.Spec.Basic
+public import X86Float.X87.Spec.Arith
+public import X86Float.X87.Ext
+public import X86Float.X87.API.Basic
+public import X86Float.X87.API
+public import X86Float.X87.Env
+public import X86Float.X87.Exec.PC
+public import X86Float.X87.Exec.Basic
+public import X86Float.X87.APIEnv
+public import X86Float.X87.Ref.Basic
+public import X86Float.X87.Ref.Arith
+public import X86Float.X87.Fast.Basic
+public import X86Float.X87.Fast.Conv
+public import X86Float.X87.Fast.OfInt
+public import X86Float.X87.Fast.Store
+public import X86Float.X87.Fast.Int
+public import X86Float.X87.Fast.Round
+public import X86Float.X87.Fast.Add
+public import X86Float.X87.Fast.Mul
+public import X86Float.X87.Fast.Div
+public import X86Float.X87.Fast.Sqrt
+public import X86Float.X87.Fast.Arith
+public import X86Float.X87.Fast.Fma
+public import X86Float.X87.Fast.Cmp
+public import X86Float.X87.Fast.PCRound
+public import X86Float.X87.Fast.PC
+public import X86Float.X87.Fast.PCSqrt
+public import X86Float.X87.Fast.Exec
+public import X86Float.X87.Fast.Csimp
+public import X86Float.X87.Literal.API
+public import X86Float.X87.Literal.Print
+public import X86Float.X87.Theory.Basic
+public import X86Float.X87.Theory.Arith
+public import X86Float.X87.Theory.Exec
 
 /-!
 # X86Float: the x86-64 layer
 
 Scalar SSE/SSE2 and FMA3 floating point under the MXCSR, and the x87
-80-bit extended format, following the Intel SDM:
+80-bit extended format, following the Intel SDM.  `import X86Float` imports
+every module of the library, and `IEEEFloat`.
 
-* `X86Float.x86Policy`: the `IEEEFloat.Policy` of SSE with exceptions
-  masked (`X86Float/Policy.lean`); the operations are `IEEEFloat.Spec.*`
-  at that policy, and the x86-only ones (`min`, `max`, the FMA3 forms,
-  `rflags`, `cvttLo`/`cvttHi`) are in `X86Float.SSE`;
-* `X86Float.F32`/`F64`: the binary32 and binary64 API on the value types
-  `IEEEFloat.F32`/`F64` (`IEEEFloat/Types.lean`): `F64.add`,
-  `F64.addWith rm`, conversions and comparisons, with classification,
-  `neg` and `abs` the value types' own; `X86Float.F16`/`BF16`: binary16 and
-  bfloat16 on `IEEEFloat.F16`/`BF16` in the same way (`X86Float/APIHalf.lean`);
-* `X86Float.Env`, `F64.addEnv` and so on: the MXCSR (rounding control,
-  FTZ, DAZ, masks, sticky flags) and faults for unmasked exceptions
-  (`X86Float/APIEnv.lean`, `X86Float/Theory/Env.lean`);
-* `F32.cmpPred`/`F64.cmpPred`: the IEEE comparison predicates
-  (`X86Float/CmpPred.lean`);
-* `IEEEFloat.Ref.*` at `x86Policy`: the reference implementation in integer
-  arithmetic, proved equal to the specification; `X86Float.Fast`: the fixed-width
-  implementation that compiled code runs, through `@[csimp]` hooks
-  (`X86Float/Fast/Csimp.lean`, `X86Float/Fast/CsimpHalf.lean`); `X86Float.Native`: the default-environment
-  arithmetic and integer conversions on Lean core's `Float`/`Float32`;
-* `X86Float.ofCLiteral`, `F64.ofCLiteral?`, `F32.ofCLiteral?`: C floating
-  constants (`X86Float/Literal/API.lean`), and the printers through them
-  (`X86Float/Literal/Bridge.lean`);
-* `X86Float.Theory.*`: the x86 corollaries of the theory (class tables,
-  comparisons, conversions to integer, identities, NaN rules);
-* `X86Float.C`: the C view (`C.Double`, `C.Single`, `C.Int128`, the
-  comparison predicates and `C.LongDouble`), its proofs against the core C
-  contract (`X86Float/C/Permitted.lean`) and the instruction-sequence
-  consumer facts (`X86Float.Consumer`);
-* `X86Float/LeanFloat.lean`, `LeanFloatSInt.lean`: Lean core's `Float` and
-  `Float32` against this model;
-* `X86Float.X87`: the x87 format, its arithmetic, conversions, literals,
-  printing, control word and execution (`X86Float/X87/`), and
-  `C.LongDouble` on it; the public operations are on the value type
-  `X87.Ext` (`X86Float/X87/API.lean`, `X86Float/X87/APIEnv.lean`).
+* **Policy and specification.**  `X86Float.x86Policy` is the
+  `IEEEFloat.Policy` of SSE with exceptions masked (`X86Float/Policy.lean`,
+  the NaN rules in `X86Float/Spec/NaN.lean`); the operations are
+  `IEEEFloat.Spec.*` at that policy, and the x86-only ones (`min`, `max`,
+  the FMA3 forms, `rflags`, `cvttLo`/`cvttHi`) are `X86Float.SSE`
+  (`X86Float/Spec/Ops.lean`).  `X86Float.Env` is the MXCSR: rounding
+  control, FTZ, DAZ, the masks and the sticky flags, with faults for
+  unmasked exceptions (`X86Float/Env.lean`).
+* **API.**  `X86Float.F32`/`F64` on the value types `IEEEFloat.F32`/`F64`:
+  `F64.add` in the default environment, `F64.addWith rm` with the flags,
+  `F64.addEnv env` under the MXCSR (`X86Float/API.lean`,
+  `X86Float/APIEnv.lean`); `X86Float.F16`/`BF16` on `IEEEFloat.F16`/`BF16`
+  (`X86Float/APIHalf.lean`); the IEEE comparison predicates `F64.cmpPred`
+  (`X86Float/CmpPred.lean`).  Classification, `neg` and `abs` are the value
+  types' own.  Each façade module imports the definitions (`API/Basic.lean`,
+  …) with their `@[csimp]` hooks, so that code importing only it compiles
+  every operation to the implementation.
+* **Implementation.**  The reference is `IEEEFloat.Ref.*` at `x86Policy`,
+  in integer arithmetic (`X86Float/Ref/`).  Compiled code runs the
+  fixed-width implementation `X86Float.Fast` (`X86Float/Fast/`) through the
+  proved `@[csimp]` hooks of `Fast/Csimp.lean`, `Fast/CsimpHalf.lean` and
+  `Fast/Env.lean`; in the default environment the binary32 and binary64
+  arithmetic and integer conversions run Lean core's `Float`/`Float32`
+  (`X86Float/Native.lean`).  `X86Float/LeanFloat.lean` and
+  `LeanFloatSInt.lean` relate core's `Float` and `Float32` to the model.
+* **Literals.**  `X86Float.ofCLiteral`, `F64.ofCLiteral?`, `F32.ofCLiteral?`
+  read C floating constants (`X86Float/Literal/API.lean`), and the printers'
+  round-trip, minimality and closeness theorems go through them
+  (`X86Float/Literal/Bridge.lean`).
+* **Theory.**  `X86Float/Theory/`: the policy is lawful, the environment
+  theorems, class tables, NaN results, comparisons, conversions to integer,
+  identities and sign laws, exact scaling and double rounding.
+* **C view.**  `X86Float.C.Double`/`Single` with the target-independent
+  `IEEEFloat.C.Double`/`Single`, `C.Int128` and `C.LongDouble`
+  (`X86Float/C.lean`, `X86Float/C/`), their results permitted by the core C
+  contract (`C/Permitted.lean`, `C/LongDouble/Permitted.lean`) and the
+  payload-agnostic NaN relation (`C/NaNRel.lean`); the consumer instruction
+  sequences and their facts (`X86Float/Consumer/`).
+* **x87.**  `X86Float.X87`: the policy, the value type `X87.Ext` and its
+  API (`X87/Ext.lean`, `X87/API.lean`), the specification of the
+  conversions and the arithmetic (`X87/Spec/`), the environment and the
+  full control word (`X87/Env.lean`, `X87/Exec/`, `X87/APIEnv.lean`), the
+  reference and fast implementations (`X87/Ref/`, `X87/Fast/`), literals
+  and printing (`X87/Literal/`) and the theory (`X87/Theory/`); C's
+  `long double` on x86-64 is `C.LongDouble` on it.
 -/

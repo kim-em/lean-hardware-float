@@ -58,20 +58,20 @@ def x86F32 (a' : BitVec 32) (ulp : Bool := false) : String :=
   render (X86Float.F32.toInt32? a) (X86Float.F32.toInt64? a) (X86Float.F32.toUInt32? a) (X86Float.F32.toUInt64? a) ulp
 def x86CD (a' : BitVec 64) (ulp : Bool := false) : String :=
   let a := IEEEFloat.F64.ofBits a'
-  render (X86Float.C.Double.toInt32? a) (X86Float.C.Double.toInt64? a) (X86Float.C.Double.toUInt32? a)
-    (X86Float.C.Double.toUInt64? a) ulp
+  render (IEEEFloat.C.Double.toInt32? a) (IEEEFloat.C.Double.toInt64? a) (IEEEFloat.C.Double.toUInt32? a)
+    (IEEEFloat.C.Double.toUInt64? a) ulp
 def x86CS (a' : BitVec 32) (ulp : Bool := false) : String :=
   let a := IEEEFloat.F32.ofBits a'
-  render (X86Float.C.Single.toInt32? a) (X86Float.C.Single.toInt64? a) (X86Float.C.Single.toUInt32? a)
-    (X86Float.C.Single.toUInt64? a) ulp
+  render (IEEEFloat.C.Single.toInt32? a) (IEEEFloat.C.Single.toInt64? a) (IEEEFloat.C.Single.toUInt32? a)
+    (IEEEFloat.C.Single.toUInt64? a) ulp
 def a64CD (a' : BitVec 64) (ulp : Bool := false) : String :=
   let a := IEEEFloat.F64.ofBits a'
-  render (AArch64Float.C.Double.toInt32? a) (AArch64Float.C.Double.toInt64? a)
-    (AArch64Float.C.Double.toUInt32? a) (AArch64Float.C.Double.toUInt64? a) ulp
+  render (IEEEFloat.C.Double.toInt32? a) (IEEEFloat.C.Double.toInt64? a)
+    (IEEEFloat.C.Double.toUInt32? a) (IEEEFloat.C.Double.toUInt64? a) ulp
 def a64CS (a' : BitVec 32) (ulp : Bool := false) : String :=
   let a := IEEEFloat.F32.ofBits a'
-  render (AArch64Float.C.Single.toInt32? a) (AArch64Float.C.Single.toInt64? a)
-    (AArch64Float.C.Single.toUInt32? a) (AArch64Float.C.Single.toUInt64? a) ulp
+  render (IEEEFloat.C.Single.toInt32? a) (IEEEFloat.C.Single.toInt64? a)
+    (IEEEFloat.C.Single.toUInt32? a) (IEEEFloat.C.Single.toUInt64? a) ulp
 
 /-- The encoding of `±2^k` (`k` within the normal range). -/
 def pow2 (e fb : Nat) (neg : Bool) (k : Nat) : UInt64 :=

@@ -37,9 +37,9 @@ projection, a `ctorIdx`) or be listed by exact name in `noCode` (empty).
 
 A *probe module* (`tests/lean/X86FloatTest/X87Probe*.lean`, written by
 `--gen`) imports one public module (`X86Float`, `X86Float.X87.Ext`,
-`X86Float.X87.API`, `X86Float.X87.Csimp`, `X86Float.X87.APIEnv`, `X86Float.C.LongDouble`,
+`X86Float.X87.API`, `X86Float.X87.Fast.Csimp`, `X86Float.X87.APIEnv`, `X86Float.C.LongDouble`,
 `X86Float.C.LongDouble.Permitted`, `X86Float.Consumer.X87`,
-`X86Float.X87.Literal`, `X86Float.X87.Print`) and defines one
+`X86Float.X87.Literal.API`, `X86Float.X87.Literal.Print`) and defines one
 `def p_… := @e` for each entry point `e` in its import closure, compiled as
 a downstream caller would be, with the hooks that import brings.  The check
 walks the compiled code of each such definition, and fails when a probe
@@ -58,7 +58,7 @@ module of the library whose import closure contains an entry point's module
 must also contain the module of its hook (the defs modules `defsModules`:
 the specification on encodings, `X87/Ext.lean`, `X87/API.lean` with the
 operations on `X87.Ext` before their hooks, `Ref` and the `Fast` modules,
-are below the hook module `X87/Csimp.lean` and are not imported by any
+are below the hook module `X87/Fast/Csimp.lean` and are not imported by any
 public module on their own).
 
 ## The walk
@@ -305,28 +305,28 @@ def probeDefName (e : Name) : String := s!"p_{"_".intercalate (e.components.map 
 /-- The probe modules and the one module each imports. -/
 def probes : List (Name × Name) :=
   [(`X87ProbeFull, `X86Float), (`X87ProbeExt, `X86Float.X87.Ext),
-   (`X87ProbeAPI, `X86Float.X87.API), (`X87ProbeCsimp, `X86Float.X87.Csimp),
+   (`X87ProbeAPI, `X86Float.X87.API), (`X87ProbeCsimp, `X86Float.X87.Fast.Csimp),
    (`X87ProbeAPIEnv, `X86Float.X87.APIEnv),
    (`X87ProbeLongDouble, `X86Float.C.LongDouble),
    (`X87ProbePermitted, `X86Float.C.LongDouble.Permitted),
-   (`X87ProbeConsumer, `X86Float.Consumer.X87), (`X87ProbeLiteral, `X86Float.X87.Literal),
-   (`X87ProbePrint, `X86Float.X87.Print)]
+   (`X87ProbeConsumer, `X86Float.Consumer.X87), (`X87ProbeLiteral, `X86Float.X87.Literal.API),
+   (`X87ProbePrint, `X86Float.X87.Literal.Print)]
 
 def probeModule (p : Name) : Name := `X86FloatTest ++ p
 
 /-- The modules that hold definitions without their hooks: the specification
 on encodings, the operations on `X87.Ext` before their hooks
 (`X87/API/Basic.lean`), and the reference and fast implementation modules below
-the hook module `X87/Csimp.lean`.  Every other module of the library that
+the hook module `X87/Fast/Csimp.lean`.  Every other module of the library that
 imports an entry point's module also imports its hook. -/
 def defsModules : List Name :=
-  [`X86Float.X87.Spec, `X86Float.X87.Arith, `X86Float.X87.PC, `X86Float.X87.Exec,
+  [`X86Float.X87.Spec.Basic, `X86Float.X87.Spec.Arith, `X86Float.X87.Exec.PC, `X86Float.X87.Exec.Basic,
    `X86Float.X87.Ref, `X86Float.X87.Ext, `X86Float.X87.API.Basic,
-   `X86Float.X87.FastBasic, `X86Float.X87.FastRound, `X86Float.X87.FastConv, `X86Float.X87.FastOfInt,
-   `X86Float.X87.FastStore, `X86Float.X87.FastInt, `X86Float.X87.FastAdd, `X86Float.X87.FastMul,
-   `X86Float.X87.FastDiv, `X86Float.X87.FastSqrt, `X86Float.X87.FastArith, `X86Float.X87.FastFma,
-   `X86Float.X87.FastCmp, `X86Float.X87.FastPCRound, `X86Float.X87.FastPC, `X86Float.X87.FastPCSqrt,
-   `X86Float.X87.FastExec]
+   `X86Float.X87.Fast.Basic, `X86Float.X87.Fast.Round, `X86Float.X87.Fast.Conv, `X86Float.X87.Fast.OfInt,
+   `X86Float.X87.Fast.Store, `X86Float.X87.Fast.Int, `X86Float.X87.Fast.Add, `X86Float.X87.Fast.Mul,
+   `X86Float.X87.Fast.Div, `X86Float.X87.Fast.Sqrt, `X86Float.X87.Fast.Arith, `X86Float.X87.Fast.Fma,
+   `X86Float.X87.Fast.Cmp, `X86Float.X87.Fast.PCRound, `X86Float.X87.Fast.PC, `X86Float.X87.Fast.PCSqrt,
+   `X86Float.X87.Fast.Exec]
 
 /-- The modules imported by `m`, transitively, with `m`. -/
 def importClosure (env : Environment) (m : Name) : NameSet := Id.run do
@@ -420,7 +420,7 @@ def routes : List (Name × List Name × List Name) :=
     ("ofUInt64", [k "addW"], arithFb ++ m32Fb)] ++
    (["eq", "ne", "lt", "le", "gt", "ge"].map fun o => (o, [k "cmpW"], cmpFb))).map
     (fun (o, ks, fb) => (ld o, ks, fb)) ++
-  -- the full control word (`X87/Exec.lean`): precision control and the exception masks
+  -- the full control word (`X87/Exec/Basic.lean`): precision control and the exception masks
   (["arithEnv", "addEnv", "subEnv", "mulEnv", "divEnv"].map fun o => (e o, pcK, execFb)) ++
   ([("arithF32Env", m32Fb), ("arithF64Env", m64Fb), ("arithInt16Env", intFb),
     ("arithInt32Env", intFb)].map fun (o, fb) => (e o, pcK, execFb ++ fb)) ++
@@ -454,8 +454,8 @@ def lazyMem : List (Name × Name) :=
 
 /-- The specification on encodings that computes values (not the bit-level
 helpers `ofCanon`, `reg`, `markDE`, `unsupportedResult`, `cmpOutcome`,
-`operand`, `fxamOf`): the operations of `X87/Spec.lean`, `X87/Arith.lean`,
-`X87/PC.lean`, `X87/Exec.lean` and `X87/Theory*.lean`, the literal parser
+`operand`, `fxamOf`): the operations of `X87/Spec/Basic.lean`, `X87/Spec/Arith.lean`,
+`X87/Exec/PC.lean`, `X87/Exec/Basic.lean` and `X87/Theory/`, the literal parser
 and the printer on encodings, the sequences of `X86Float/Consumer/X87.lean`
 on encodings, and the spec-only definitions. -/
 def specFns : List Name :=
@@ -474,7 +474,7 @@ def specFns : List Name :=
    "pcSqrtPos", "arithExec", "pcTiny", "rebiasResult", "ofCLiteral?", "ofCLiteralWith?",
    "ofCLiteralWithImpl?", "ofSignedLiteral?", "ofSignedLiteralImpl?", "toDecChars",
    "toShortestDecimal", "toShortestDecimalImpl"].map x ++
-  -- the private character printers of `X86Float/X87/Print.lean`
+  -- the private character printers of `X86Float/X87/Literal/Print.lean`
   (["decCharsOf", "decCharsOfFast"].map fun s =>
     Name.mkStr (`_private.X86Float.X87.Print ++ Name.mkNum .anonymous 0 ++ `X86Float.X87) s) ++
   (["u64ToF80With", "f80ToU64Seq", "f80ToU64With", "fistTruncEnv"].map cn) ++ specOnly ++

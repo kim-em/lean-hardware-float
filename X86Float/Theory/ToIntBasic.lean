@@ -6,7 +6,7 @@ module
 
 public import X86Float.API.Basic
 public import X86Float.C.Basic
-public import X86Float.Fast.C
+public import X86Float.C.Fast
 
 open IEEEFloat
 

@@ -5,10 +5,10 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.C.Basic
-public import X86Float.Fast.C
+public import X86Float.C.Fast
 -- the C view's `@[csimp]` hooks, so that a module importing only this one
 -- compiles `ofInt128`/`ofUInt128` to integer code
-public import X86Float.Fast.C
+public import X86Float.C.Fast
 public import IEEEFloat.Theory.IntOverflow
 
 open IEEEFloat
@@ -45,6 +45,7 @@ private theorem natAbs_toInt_le (n : BitVec 128) : n.toInt.natAbs ≤ 2 ^ 127 :=
   lia
 
 namespace Single
+open IEEEFloat.C.Single
 
 /-- **The binary32 overflow threshold of `unsigned __int128`**: `(float) n` is
 finite exactly when `n < 2^128 - 2^103`. -/
@@ -110,6 +111,7 @@ theorem ofUInt128_readings_differ_iff (n : BitVec 128) :
 end Single
 
 namespace Double
+open IEEEFloat.C.Double
 
 /-- `(double) n` of `__int128` is always finite. -/
 theorem ofInt128_finite (n : BitVec 128) : isfinite (ofInt128 n) = true := by

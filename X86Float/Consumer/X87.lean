@@ -6,7 +6,7 @@ module
 
 public import X86Float.Consumer.FloatToUInt
 public import X86Float.X87.Env
-public import X86Float.X87.Theory
+public import X86Float.X87.Theory.Basic
 public import X86Float.X87.APIEnv
 public import X86Float.C.LongDouble.Policy
 

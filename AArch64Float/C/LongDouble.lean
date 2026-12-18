@@ -4,18 +4,18 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import AArch64Float.C.LongDoubleBasic
+public import AArch64Float.C.LongDouble.Basic
 public import AArch64Float.F128
-public import AArch64Float.C.LongDoubleFast
+public import AArch64Float.C.LongDouble.Fast
 
 @[expose] public section
 
 /-!
 # `long double` in the AArch64 C view
 
-The definitions of `AArch64Float.C.LongDouble` (`AArch64Float/C/LongDoubleBasic.lean`)
+The definitions of `AArch64Float.C.LongDouble` (`AArch64Float/C/LongDouble/Basic.lean`)
 with the binary128 operations' `@[csimp]` hooks (`AArch64Float.F128`) and the
-hooks of the sign, classification and `fmin`/`fmax` operations (`AArch64Float/C/LongDoubleFast.lean`), so that
+hooks of the sign, classification and `fmin`/`fmax` operations (`AArch64Float/C/LongDouble/Fast.lean`), so that
 a downstream module importing only `AArch64Float.C.LongDouble` (or
 `AArch64Float.C`) compiles every `long double` call to the fast
 implementation.  The comparison with a predicate argument

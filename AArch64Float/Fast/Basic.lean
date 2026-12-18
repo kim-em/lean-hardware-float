@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import AArch64Float.Ref
+public import AArch64Float.Ref.Ops
 public import IEEEFloat.Fast.Add
 public import IEEEFloat.Fast.Cmp
 public import IEEEFloat.Fast.Mul
@@ -33,8 +33,8 @@ reference implementation (`IEEEFloat.Ref`, `AArch64Float.Ref`).
 `Fast.faddU_spec` … state each equal to the specification on the word of an
 encoding (`toU a`): `outB f (faddU f env rm (toU a) (toU b)) =
 IEEEFloat.Spec.add (aarch64Policy env) f rm a b`.  The fast twin of the
-public API (`AArch64Float/FastAPI.lean`) calls them on the `bits` of the
-value types, and `AArch64Float/Csimp.lean` makes the API run it.
+public API (`AArch64Float/Fast/API.lean`) calls them on the `bits` of the
+value types, and `AArch64Float/Fast/Csimp.lean` makes the API run it.
 -/
 
 namespace AArch64Float

@@ -1,5 +1,5 @@
 import X86Float
-import AArch64Float.Literal
+import AArch64Float.Literal.API
 import X86FloatTest.Rng
 import X86FloatTest.Hex
 import X86FloatTest.Fault
@@ -193,7 +193,7 @@ instance : ToString Cls := ⟨fun c => match c with
 def isDecC (c : Char) : Bool := '0' ≤ c && c ≤ '9'
 def isHexC (c : Char) : Bool := isDecC c || ('a' ≤ c && c ≤ 'f') || ('A' ≤ c && c ≤ 'F')
 
-/-- C11 6.4.4.2, written independently of `X86Float.Parse`. -/
+/-- C11 6.4.4.2, written independently of `IEEEFloat.Parse`. -/
 def indep (s : String) : Cls :=
   let cs := s.toList
   let (hex, body) := match cs with

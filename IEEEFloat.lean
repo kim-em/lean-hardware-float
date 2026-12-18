@@ -8,6 +8,7 @@ public import IEEEFloat.C.Basic
 public import IEEEFloat.C.Conformance
 public import IEEEFloat.C.NaNRel
 public import IEEEFloat.C.Permitted
+public import IEEEFloat.C.Types
 public import IEEEFloat.CmpPred
 public import IEEEFloat.Core.Compare
 public import IEEEFloat.Core.LeanFloat
@@ -101,13 +102,35 @@ public import IEEEFloat.Types
 /-!
 # IEEEFloat: the architecture-neutral core
 
-Formats, encodings, decoded values and classification; `round` over `Rat`
-in every mode, with either tininess rule; the exact results of the
-operations, specified once, generically, in an architecture `Policy`;
-literal conversion and printing; the reference and fixed-width rounding
-machinery; and the general theory.  The architecture layers are the
-`X86Float` and `AArch64Float` libraries.
+What every architecture layer shares.  `import IEEEFloat` imports every
+module of the library.  The architecture layers are the `X86Float` and
+`AArch64Float` libraries.
 
-The value types `F16`, `BF16`, `F32` and `F64` (`IEEEFloat.Types`) carry
-the encodings through the architecture APIs.
+* **Formats and values.**  `Format`, the encodings `Bits f`, decoded
+  values and classification (`IEEEFloat/Format.lean`, `IEEEFloat/Spec/`),
+  and the value types `F16`, `BF16`, `F32`, `F64` and `F128`, which carry
+  the encodings through the architecture APIs (`IEEEFloat/Types.lean`); the
+  explicit-integer-bit encodings of the x87 format (`IEEEFloat/Explicit.lean`).
+* **Specification.**  `round` over `Rat` in every mode, with either
+  tininess rule, and the exact results of the operations, specified once,
+  generically, in an architecture `Policy` (`IEEEFloat/Policy.lean`,
+  `IEEEFloat/Spec/`); the IEEE comparison predicates (`IEEEFloat/CmpPred.lean`).
+* **Implementations.**  The reference operations in exact integer
+  arithmetic, proved equal to the specification for every policy
+  (`IEEEFloat/Ref/`), and the fixed-width kernels the architectures' fast
+  paths run (`IEEEFloat/Fast/`, the `Nat` kernels of binary128 in
+  `Fast/Nat*.lean`).
+* **Literals and printing.**  C floating constants, their exact conversion
+  and the Clinger fast path; hex and shortest decimal printing
+  (`IEEEFloat/Literal/`).
+* **The C view.**  The target-independent part of C11 Annex F: the
+  classification, `copysign`, `fmin`/`fmax`, and C `double`/`float` on the
+  value types (`IEEEFloat/C/Basic.lean`, `IEEEFloat/C/Types.lean`), and the
+  core C contract, the results C permits (`IEEEFloat/C/Permitted.lean`,
+  `C/Conformance.lean`, `C/NaNRel.lean`).
+* **Lean core's `Float`.**  `Float` and `Float32` against the model
+  (`IEEEFloat/Core/`).
+* **Theory.**  The general theory: bit fields, the rounding grid and
+  intervals, monotonicity, error bounds, double rounding, representability,
+  policy independence, tininess, conversions to integer (`IEEEFloat/Theory/`).
 -/

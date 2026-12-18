@@ -6,7 +6,7 @@ module
 
 public import X86Float.Fast.Csimp
 public import X86Float.C.Basic
-public import X86Float.Fast.C
+public import X86Float.C.Fast
 public import IEEEFloat.CmpPred
 
 open IEEEFloat

@@ -8,7 +8,7 @@ public import X86Float.Theory.ClassTables
 public import IEEEFloat.Theory.Characterisation
 public import X86Float.Theory.Representable
 public import X86Float.C.Basic
-public import X86Float.Fast.C
+public import X86Float.C.Fast
 
 open IEEEFloat
 

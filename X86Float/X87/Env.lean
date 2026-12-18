@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.X87.Arith
+public import X86Float.X87.Spec.Arith
 public import X86Float.Theory.Env
 -- the `@[csimp]` hooks, so that the wrappers below compile to the fast operations
 
@@ -38,10 +38,10 @@ for the exceptions).
   accumulates its flags into the sticky flags and writes its `C1`, and
   returns `none` outside `Env.inScope` (precision control extended, every
   exception masked).  The consumer truncation sequences and the
-  masked-projection theorems of `X86Float/X87/TheoryExec.lean` are stated
+  masked-projection theorems of `X86Float/X87/Theory/Exec.lean` are stated
   with it.  The public environment API is `X87.Ext.…Env`
   (`X86Float/X87/APIEnv.lean`), the instructions of
-  `X86Float/X87/Exec.lean` under every control word.
+  `X86Float/X87/Exec/Basic.lean` under every control word.
 
 The theorems: under the default control word every masked operation is its
 specification in round to nearest (`Masked.run_of_default` and the
@@ -201,7 +201,7 @@ end Env
 
 `X87.Masked` holds the masked-only threading of the operations through the
 environment, the helper that the consumer truncation sequences and the
-masked-projection theorems of `X86Float/X87/TheoryExec.lean` are stated
+masked-projection theorems of `X86Float/X87/Theory/Exec.lean` are stated
 with.  It is not the public environment API: `Masked.run` returns `none`
 outside `Env.inScope`, while the public `X87.Ext.…Env` forms
 (`X86Float/X87/APIEnv.lean`) run under every control word. -/

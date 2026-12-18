@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import AArch64Float.C.Quiet
+public import AArch64Float.Theory.QuietNaN
 public import IEEEFloat.C.Conformance
 public import IEEEFloat.Theory.Representable
 public import IEEEFloat.Ref.BasicCorrect

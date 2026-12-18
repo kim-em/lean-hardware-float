@@ -10,13 +10,14 @@ import Lean
 Run by `scripts/audit.sh` (`lake env lean --run`), after the probe modules
 are built.  The probes are downstream `module`s that each import one
 supported entry module and call every entry point of `X86Float.C.Double`
-and `X86Float.C.Single` it provides, one definition per entry point:
+and `X86Float.C.Single` it provides, with the target-independent part
+`IEEEFloat.C.Double` and `IEEEFloat.C.Single` (`IEEEFloat/C/Types.lean`), one definition per entry point:
 
 * `X86FloatTest/CViewProbeFull.lean`: `import X86Float`;
 * `X86FloatTest/CViewProbeC.lean`: the narrow import `X86Float.C`, which
-  re-exports the hooks of `X86Float/Fast/C.lean` with the definitions of
+  re-exports the hooks of `X86Float/C/Fast.lean` with the definitions of
   `X86Float/C/Basic.lean` and `X86Float/CmpPred.lean`;
-* `X86FloatTest/CViewProbeFastC.lean`: the narrow import `X86Float.Fast.C`
+* `X86FloatTest/CViewProbeFastC.lean`: the narrow import `X86Float.C.Fast`
   (the integer hooks without the native path).
 
 The check walks the whole compiled IR call graph of each probe definition,
@@ -106,20 +107,23 @@ def kernelOf : String → Name
 its exact hook target under `import X86Float`. -/
 def hookedOf (view api : Name) (conv : String × String) : List (Name × Name) :=
   let ns (s : String) : Name := `X86Float.C ++ view ++ s.toName
+  let shared (s : String) : Name := `IEEEFloat.C ++ view ++ s.toName
   let nat (s : String) : Name := `X86Float.Native ++ api ++ s.toName
   let fast (s : String) : Name := `X86Float.Fast ++ api ++ s.toName
   let cview (s : String) : Name := `X86Float.Fast.C ++ view ++ s.toName
+  let sharedFast (s : String) : Name := `IEEEFloat.C ++ view ++ `Fast ++ s.toName
   let vt (s : String) : Name := `IEEEFloat ++ api ++ `Fast ++ s.toName
   (["add", "sub", "mul", "div", "sqrt", "fma", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64"].map
     fun o => (ns o, nat o)) ++
   ([("neg", "neg"), ("fabs", "abs"), ("signbit", "sign"), ("isnan", "isNaN"),
-    ("isinf", "isInf"), ("isfinite", "isFinite")].map fun (o, t) => (ns o, vt t)) ++
-  ([("eq", "eq"), ("lt", "lt"), ("le", "le"), ("ofInt128", "ofInt128"), ("ofUInt128", "ofUInt128"), ("toInt32?", "toInt32?"),
-    ("toInt64?", "toInt64?"), ("toUInt32?", "toUInt32?"), ("toUInt64?", "toUInt64?"), conv,
-    ("toInt32AnnexF", "cvtt32With"), ("toInt64AnnexF", "cvtt64With")].map fun (o, t) =>
+    ("isinf", "isInf"), ("isfinite", "isFinite"), ("isnormal", "isNormal")].map fun (o, t) =>
+    (shared o, vt t)) ++
+  (["copysign", "fpclassify", "toInt32?", "toInt64?", "toUInt32?", "toUInt64?"].map fun o =>
+    (shared o, sharedFast o)) ++
+  ([("eq", "eq"), ("lt", "lt"), ("le", "le"), ("ofInt128", "ofInt128"), ("ofUInt128", "ofUInt128"),
+    conv, ("toInt32AnnexF", "cvtt32With"), ("toInt64AnnexF", "cvtt64With")].map fun (o, t) =>
     (ns o, fast t)) ++
-  (["copysign", "fmin", "fmax", "fpclassify", "ne", "gt", "ge", "toUInt32AnnexF",
-    "toUInt64AnnexF"].map fun o => (ns o, cview o))
+  (["fmin", "fmax", "ne", "gt", "ge", "toUInt32AnnexF", "toUInt64AnnexF"].map fun o => (ns o, cview o))
 
 def hooked : List (Name × Name) :=
   hookedOf `Double `F64 ("toFloat", "toF32") ++ hookedOf `Single `F32 ("toDouble", "toF64")
@@ -139,7 +143,12 @@ def kernels : List Name :=
   [`X86Float.Fast.sqrtSN, `X86Float.Fast.convertU, `X86Float.Fast.fmaU, `X86Float.Fast.cvttW,
    `IEEEFloat.Fast.toUIntAnnexFU]
 
-def inView (n : Name) : Bool := (`X86Float.C.Double).isPrefixOf n || (`X86Float.C.Single).isPrefixOf n
+/-- The x86 view and its target-independent part (`IEEEFloat/C/Types.lean`),
+without the latter's word-level forms. -/
+def inView (n : Name) : Bool :=
+  (`X86Float.C.Double).isPrefixOf n || (`X86Float.C.Single).isPrefixOf n ||
+    (((`IEEEFloat.C.Double).isPrefixOf n || (`IEEEFloat.C.Single).isPrefixOf n) &&
+      !(`IEEEFloat.C.Double.Fast).isPrefixOf n && !(`IEEEFloat.C.Single.Fast).isPrefixOf n)
 
 structure Walk where
   /-- Every declaration reached. -/

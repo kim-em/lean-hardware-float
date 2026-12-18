@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.Theory.NaNRel
+public import X86Float.C.NaNRel
 public import X86Float.Theory.QuietNaN
 public import IEEEFloat.C.Permitted
 public import IEEEFloat.C.Conformance
@@ -52,7 +52,7 @@ For each predicate:
   otherwise): the x86 policy rounds as the reference does
   (`x86Policy_sameRounding`), so the bit-level policy independence of
   `IEEEFloat/Theory/PolicyBits.lean` applies, and a NaN operand gives a NaN
-  (`X86Float/Theory/NaNRel.lean`).  `eval_permitted` says the evaluation is
+  (`X86Float/C/NaNRel.lean`).  `eval_permitted` says the evaluation is
   permitted; it rests in addition on the x86 operations never producing a
   signalling NaN (`X86Float/Theory/QuietNaN.lean`).  `convertEval_permitted`
   is for conversions between different formats and
@@ -463,6 +463,7 @@ theorem toUIntAnnexF_permitted (w : Nat) (a : Bits f) :
 /-! ## `double` -/
 
 namespace Double
+open IEEEFloat.C.Double
 
 /-- `BinOp.Permitted` on `double`. -/
 abbrev BinPermitted (op : BinOp) (a b r : T) : Prop :=
@@ -557,6 +558,7 @@ end Double
 /-! ## `float` -/
 
 namespace Single
+open IEEEFloat.C.Single
 
 /-- `BinOp.Permitted` on `float`. -/
 abbrev BinPermitted (op : BinOp) (a b r : T) : Prop :=

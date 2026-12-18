@@ -4,9 +4,9 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.X87.Csimp
-public import X86Float.X87.Exec
-public import X86Float.X87.FastExec
+public import X86Float.X87.Fast.Csimp
+public import X86Float.X87.Exec.Basic
+public import X86Float.X87.Fast.Exec
 
 open IEEEFloat
 
@@ -18,7 +18,7 @@ open IEEEFloat
 `Ext.addEnv env x y : Option (Step Ext)` and the other `…Env` forms on
 `X86Float.X87.Ext` run the instruction in the environment `env` (`X87.Env`:
 the control word and the status word) under every control word
-(`X86Float/X87/Exec.lean`): rounding control, precision control, the
+(`X86Float/X87/Exec/Basic.lean`): rounding control, precision control, the
 exception masks, unmasked exceptions with their bias-adjusted register
 results, `ES` and `B`.  The `Step` gives the value written (`none` when an
 unmasked exception suppresses the write), the new status word and whether
@@ -36,7 +36,7 @@ The forms of the operations that do not round (`ofF32Env`, `negEnv`,
 (`X86Float/X87/API.lean`) and compiled through its hooks.  The arithmetic,
 the square root and the stores to binary32 and binary64 are the
 specification (`X87.execArithReg` and the others) on `toBits`, with
-`@[csimp]` hooks to `X86Float/X87/FastExec.lean`.  The library's `fma`,
+`@[csimp]` hooks to `X86Float/X87/Fast/Exec.lean`.  The library's `fma`,
 which is not an instruction, has no environment form.
 -/
 

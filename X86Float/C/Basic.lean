@@ -5,7 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.API.Basic
-public import IEEEFloat.C.Basic
+public import IEEEFloat.C.Types
 public import IEEEFloat.C.NaNRel
 
 open IEEEFloat
@@ -21,10 +21,13 @@ alone runs the specification.
 
 The operations a C semantics needs, defined on top of the x86 operations
 (`X86Float.F32`/`X86Float.F64`), on the value types: `C.Double.T` is
-`IEEEFloat.F64` and `C.Single.T` is `IEEEFloat.F32`.  The format-generic
-definitions (`C.fpclassify`, `C.toUIntAnnexF`, …) work on bit patterns.  C `float` is binary32 and `double` is
-binary64; evaluation is in the type (`FLT_EVAL_METHOD == 0`), in the default
-environment.
+`IEEEFloat.F64` and `C.Single.T` is `IEEEFloat.F32`.  The target-independent
+part of the view (`-x`, `fabs`, `copysign`, `signbit`, `isnan`, `isinf`,
+`isfinite`, `isnormal`, `fpclassify`, the ordinary-C conversions to integers
+`toInt32?`, …, `toUInt64?`) is `IEEEFloat.C.Double` and `IEEEFloat.C.Single`
+(`IEEEFloat/C/Types.lean`), shared with the AArch64 view; this module has the
+rest.  C `float` is binary32 and `double` is binary64; evaluation is in the
+type (`FLT_EVAL_METHOD == 0`), in the default environment.
 
 * The arithmetic operators `+ - * /` and `sqrt` are the x86 operations.
 * `fmin`/`fmax` follow Annex F (F.10.9.2–3) with a stated policy for the
@@ -33,7 +36,6 @@ environment.
   differs from `minsd`/`maxsd`, which return the second operand whenever
   either is a NaN or both are zeros; if both arguments are NaNs, `fmin`
   returns the first one quieted, what `addsd a, b` produces.
-* `copysign`, `signbit`, `isnan`, `isinf`, `isfinite`, `fpclassify`.
 * Float-to-integer conversion has two views, kept distinct: ordinary C
   (6.3.1.4) leaves an out-of-range conversion undefined (`toInt32?`,
   `toUInt64?` etc. return `none`); Annex F (F.4) instead requires invalid
@@ -47,7 +49,7 @@ environment.
   sign, payload and kind.  Its soundness claim is conditional: a C
   interpreter that computes up to `NaNRel` is sound for every target *for the
   operations that respect `NaNRel`*, proved one by one in
-  `X86Float/Theory/NaNRel.lean` (the arithmetic operations, conversions,
+  `X86Float/C/NaNRel.lean` (the arithmetic operations, conversions,
   `fmin`/`fmax`, `neg`/`fabs` on result bits; comparisons and float-to-integer
   conversions exactly).  It is not sound for observations of what the relation
   forgets: `signbit` and `copysign(x, y)` with a NaN `y` read the NaN's sign
@@ -62,66 +64,11 @@ namespace X86Float
 namespace C
 open IEEEFloat.C
 
-/-! ## Classification (`<math.h>`) -/
-
-/-- The `fpclassify` categories. -/
-inductive FpCategory where
-  | nan | infinite | zero | subnormal | normal
-deriving DecidableEq, Repr, Inhabited
-
-/-- The values of the `FP_*` macros on x86-64 Linux (glibc):
-`FP_NAN = 0`, `FP_INFINITE = 1`, `FP_ZERO = 2`, `FP_SUBNORMAL = 3`,
-`FP_NORMAL = 4`.  C only requires distinct values; these are the platform's. -/
-def FpCategory.toInt : FpCategory → Int
-  | .nan => 0 | .infinite => 1 | .zero => 2 | .subnormal => 3 | .normal => 4
-
-def FpCategory.ofClass : FpClass → FpCategory
-  | .qnan | .snan => .nan
-  | .infinite => .infinite
-  | .zero => .zero
-  | .subnormal => .subnormal
-  | .normal => .normal
-
-/-! ## Generic definitions over a format -/
+/-! ## The Annex F unsigned conversion -/
 
 section Generic
 
 variable {f : Format}
-
-/-- `fpclassify`. -/
-def fpclassify (a : Bits f) : FpCategory := FpCategory.ofClass a.cls
-
-/-- `signbit`: the sign bit (also of zeros and NaNs). -/
-def signbit (a : Bits f) : Bool := a.sign
-
-/-- `isnan`. -/
-def isnan (a : Bits f) : Bool := a.isNaN
-/-- `isinf`. -/
-def isinf (a : Bits f) : Bool := a.isInf
-/-- `isfinite`. -/
-def isfinite (a : Bits f) : Bool := a.isFinite
-/-- `isnormal`. -/
-def isnormal (a : Bits f) : Bool := a.cls == .normal
-
-/-- `fabs`: clear the sign bit. -/
-def fabs (a : Bits f) : Bits f := Spec.abs f a
-
-/-- Unary minus: flip the sign bit. -/
-def neg (a : Bits f) : Bits f := Spec.neg f a
-
-/-- **The exception contract of `fmin`/`fmax`** (Annex F): an implementation
-may raise invalid only if an argument is a signalling NaN, and raises none of
-divide-by-zero, overflow, underflow and inexact.  C11 F.10.9.2–3 specify no
-exception for `fmin`/`fmax`, and quiet NaN arguments must not raise invalid;
-signalling NaNs are outside C11 Annex F (F.2.1), and IEEE 754 `minNum`
-(as C23 `fmin`) signals invalid for them, so invalid is allowed then.  The
-x86 denormal-operand flag (`denormal`, DE) is not a C exception
-(`FE_ALL_EXCEPT` does not include it) and is unconstrained.  The consumer
-sequences of `X86Float/Consumer/MinMax.lean` meet it (`fminSeq_annexF`), with
-invalid exactly for a signalling NaN argument. -/
-def MinMaxFlagsOK (a b : Bits f) (fl : Flags) : Bool :=
-  (!fl.invalid || a.isSNaN || b.isSNaN) && !fl.divByZero && !fl.overflow && !fl.underflow &&
-    !fl.precision
 
 /-- Annex F (F.4) conversion to a `w`-bit unsigned integer, truncating.  A NaN,
 an infinity, or a value whose integral part is outside `[0, 2^w - 1]` (so any
@@ -152,6 +99,7 @@ end Generic
 /-! ## `double` -/
 
 namespace Double
+open IEEEFloat.C.Double (toUInt32? toUInt64?)
 
 /-- `double`: an x86 binary64 value. -/
 abbrev T := F64
@@ -163,16 +111,8 @@ def mul (a b : T) : T := F64.mul a b
 def div (a b : T) : T := F64.div a b
 def sqrt (a : T) : T := F64.sqrt a
 def fma (x y z : T) : T := F64.fma x y z
-def neg (a : T) : T := a.neg
-def fabs (a : T) : T := a.abs
 def fmin (a b : T) : T := F64.ofBits (C.fmin (f := Format.binary64) a.toBits b.toBits)
 def fmax (a b : T) : T := F64.ofBits (C.fmax (f := Format.binary64) a.toBits b.toBits)
-def copysign (x y : T) : T := F64.ofBits (C.copysign (f := Format.binary64) x.toBits y.toBits)
-def signbit (a : T) : Bool := C.signbit (f := Format.binary64) a.toBits
-def isnan (a : T) : Bool := C.isnan (f := Format.binary64) a.toBits
-def isinf (a : T) : Bool := C.isinf (f := Format.binary64) a.toBits
-def isfinite (a : T) : Bool := C.isfinite (f := Format.binary64) a.toBits
-def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary64) a.toBits
 
 /-- `==`, `!=`, `<`, `<=`, `>`, `>=` (IEEE predicates; `!=` is true for NaNs). -/
 def eq (a b : T) : Bool := F64.eq a b
@@ -198,13 +138,6 @@ is below `DBL_MAX`, so both are finite (`Double.ofInt128_finite`,
 def ofInt128 (n : BitVec 128) : T := F64.ofInt128 n
 @[inherit_doc ofInt128] def ofUInt128 (n : BitVec 128) : T := F64.ofUInt128 n
 
-/-- Ordinary C (6.3.1.4): `(int32_t) d` truncates; `none` (undefined
-behaviour) for NaN, infinity or an out-of-range value. -/
-def toInt32? (a : T) : Option Int32 := F64.toInt32? a
-def toInt64? (a : T) : Option Int64 := F64.toInt64? a
-def toUInt32? (a : T) : Option UInt32 := F64.toUInt32? a
-def toUInt64? (a : T) : Option UInt64 := F64.toUInt64? a
-
 /-- Annex F (F.4): an out-of-range conversion raises invalid and gives an
 unspecified value.  This library's unspecified value is the x86 one: the
 integer indefinite value `0x80…0` for signed targets.  The result agrees with
@@ -225,43 +158,44 @@ def toUInt64AnnexF (a : T) : UInt64 × Flags :=
 
 theorem toUInt32AnnexF_of_toUInt32? {a : T} {u : UInt32} (h : toUInt32? a = some u) :
     toUInt32AnnexF a = (u, (toUInt32AnnexF a).2) ∧ (toUInt32AnnexF a).2.invalid = false := by
-  unfold toUInt32? F64.toUInt32? at h
-  cases ht : Spec.toInt? F64.fmt 0 (2 ^ 32 - 1) a.toBits with
+  unfold toUInt32? at h
+  cases ht : Spec.toInt? Format.binary64 0 (2 ^ 32 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
-    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F64.fmt) 32 ht
+    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := Format.binary64) 32 ht
     refine ⟨Prod.ext ?_ rfl, h2⟩
     show UInt32.ofBitVec _ = u
     rw [h1, ← h]; rfl
 
 theorem toUInt64AnnexF_of_toUInt64? {a : T} {u : UInt64} (h : toUInt64? a = some u) :
     toUInt64AnnexF a = (u, (toUInt64AnnexF a).2) ∧ (toUInt64AnnexF a).2.invalid = false := by
-  unfold toUInt64? F64.toUInt64? at h
-  cases ht : Spec.toInt? F64.fmt 0 (2 ^ 64 - 1) a.toBits with
+  unfold toUInt64? at h
+  cases ht : Spec.toInt? Format.binary64 0 (2 ^ 64 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
-    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F64.fmt) 64 ht
+    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := Format.binary64) 64 ht
     refine ⟨Prod.ext ?_ rfl, h2⟩
     show UInt64.ofBitVec _ = u
     rw [h1, ← h]; rfl
 
 theorem toUInt64AnnexF_invalid (a : T) : (toUInt64AnnexF a).2.invalid = (toUInt64? a).isNone := by
-  have h := C.toUIntAnnexF_invalid (f := F64.fmt) 64 a.toBits
-  unfold toUInt64? F64.toUInt64?
-  revert h; cases Spec.toInt? F64.fmt 0 (2 ^ 64 - 1) a.toBits <;> exact id
+  have h := C.toUIntAnnexF_invalid (f := Format.binary64) 64 a.toBits
+  unfold toUInt64?
+  revert h; cases Spec.toInt? Format.binary64 0 (2 ^ 64 - 1) a.toBits <;> exact id
 
 theorem toUInt32AnnexF_invalid (a : T) : (toUInt32AnnexF a).2.invalid = (toUInt32? a).isNone := by
-  have h := C.toUIntAnnexF_invalid (f := F64.fmt) 32 a.toBits
-  unfold toUInt32? F64.toUInt32?
-  revert h; cases Spec.toInt? F64.fmt 0 (2 ^ 32 - 1) a.toBits <;> exact id
+  have h := C.toUIntAnnexF_invalid (f := Format.binary64) 32 a.toBits
+  unfold toUInt32?
+  revert h; cases Spec.toInt? Format.binary64 0 (2 ^ 32 - 1) a.toBits <;> exact id
 
 end Double
 
 /-! ## `float` (namespace `Single`, avoiding a clash with Lean's `Float`) -/
 
 namespace Single
+open IEEEFloat.C.Single (toUInt32? toUInt64?)
 
 /-- `float`: an x86 binary32 value. -/
 abbrev T := F32
@@ -272,16 +206,8 @@ def mul (a b : T) : T := F32.mul a b
 def div (a b : T) : T := F32.div a b
 def sqrt (a : T) : T := F32.sqrt a
 def fma (x y z : T) : T := F32.fma x y z
-def neg (a : T) : T := a.neg
-def fabs (a : T) : T := a.abs
 def fmin (a b : T) : T := F32.ofBits (C.fmin (f := Format.binary32) a.toBits b.toBits)
 def fmax (a b : T) : T := F32.ofBits (C.fmax (f := Format.binary32) a.toBits b.toBits)
-def copysign (x y : T) : T := F32.ofBits (C.copysign (f := Format.binary32) x.toBits y.toBits)
-def signbit (a : T) : Bool := C.signbit (f := Format.binary32) a.toBits
-def isnan (a : T) : Bool := C.isnan (f := Format.binary32) a.toBits
-def isinf (a : T) : Bool := C.isinf (f := Format.binary32) a.toBits
-def isfinite (a : T) : Bool := C.isfinite (f := Format.binary32) a.toBits
-def fpclassify (a : T) : FpCategory := C.fpclassify (f := Format.binary32) a.toBits
 
 def eq (a b : T) : Bool := F32.eq a b
 def ne (a b : T) : Bool := !F32.eq a b
@@ -312,25 +238,6 @@ treats every operand as in range, so the conversion is always defined (C11
 consumers that adopt one. -/
 def ofUInt128 (n : BitVec 128) : T := F32.ofUInt128 n
 
-/-- C11 6.3.1.4p2 for `(float) n` of `unsigned __int128`, reading "the range
-of values that can be represented" as `[-FLT_MAX, FLT_MAX]`: defined exactly
-for `n ≤ FLT_MAX = 2^128 - 2^104` (`IEEEFloat.C.Int128.toFloatInRange`).  A
-stricter reading than the C view's, which treats every operand as in range
-(C11 5.2.4.2.2p5, F.1). -/
-def ofUInt128InRange (n : BitVec 128) : Bool := IEEEFloat.C.Int128.toFloatInRange n
-
-/-- C11 6.3.1.4p2 for `(float) n` of `unsigned __int128`, reading the range
-as the values that round to a finite `float`: defined exactly for
-`n < 2^128 - 2^103`, where `ofUInt128 n` is finite
-(`ofUInt128RoundsFinite_iff`).  A stricter reading than the C view's, which
-treats every operand as in range (C11 5.2.4.2.2p5, F.1). -/
-def ofUInt128RoundsFinite (n : BitVec 128) : Bool := IEEEFloat.C.Int128.toFloatRoundsFinite n
-
-def toInt32? (a : T) : Option Int32 := F32.toInt32? a
-def toInt64? (a : T) : Option Int64 := F32.toInt64? a
-def toUInt32? (a : T) : Option UInt32 := F32.toUInt32? a
-def toUInt64? (a : T) : Option UInt64 := F32.toUInt64? a
-
 def toInt32AnnexF (a : T) : Int32 × Flags := F32.cvtt32With a
 def toInt64AnnexF (a : T) : Int64 × Flags := F32.cvtt64With a
 
@@ -343,37 +250,37 @@ def toUInt64AnnexF (a : T) : UInt64 × Flags :=
 
 theorem toUInt32AnnexF_of_toUInt32? {a : T} {u : UInt32} (h : toUInt32? a = some u) :
     toUInt32AnnexF a = (u, (toUInt32AnnexF a).2) ∧ (toUInt32AnnexF a).2.invalid = false := by
-  unfold toUInt32? F32.toUInt32? at h
-  cases ht : Spec.toInt? F32.fmt 0 (2 ^ 32 - 1) a.toBits with
+  unfold toUInt32? at h
+  cases ht : Spec.toInt? Format.binary32 0 (2 ^ 32 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
-    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F32.fmt) 32 ht
+    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := Format.binary32) 32 ht
     refine ⟨Prod.ext ?_ rfl, h2⟩
     show UInt32.ofBitVec _ = u
     rw [h1, ← h]; rfl
 
 theorem toUInt64AnnexF_of_toUInt64? {a : T} {u : UInt64} (h : toUInt64? a = some u) :
     toUInt64AnnexF a = (u, (toUInt64AnnexF a).2) ∧ (toUInt64AnnexF a).2.invalid = false := by
-  unfold toUInt64? F32.toUInt64? at h
-  cases ht : Spec.toInt? F32.fmt 0 (2 ^ 64 - 1) a.toBits with
+  unfold toUInt64? at h
+  cases ht : Spec.toInt? Format.binary32 0 (2 ^ 64 - 1) a.toBits with
   | none => rw [ht] at h; cases h
   | some t =>
     rw [ht] at h; simp only [Option.map_some, Option.some.injEq] at h
-    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := F32.fmt) 64 ht
+    obtain ⟨h1, h2⟩ := C.toUIntAnnexF_of_toInt? (f := Format.binary32) 64 ht
     refine ⟨Prod.ext ?_ rfl, h2⟩
     show UInt64.ofBitVec _ = u
     rw [h1, ← h]; rfl
 
 theorem toUInt64AnnexF_invalid (a : T) : (toUInt64AnnexF a).2.invalid = (toUInt64? a).isNone := by
-  have h := C.toUIntAnnexF_invalid (f := F32.fmt) 64 a.toBits
-  unfold toUInt64? F32.toUInt64?
-  revert h; cases Spec.toInt? F32.fmt 0 (2 ^ 64 - 1) a.toBits <;> exact id
+  have h := C.toUIntAnnexF_invalid (f := Format.binary32) 64 a.toBits
+  unfold toUInt64?
+  revert h; cases Spec.toInt? Format.binary32 0 (2 ^ 64 - 1) a.toBits <;> exact id
 
 theorem toUInt32AnnexF_invalid (a : T) : (toUInt32AnnexF a).2.invalid = (toUInt32? a).isNone := by
-  have h := C.toUIntAnnexF_invalid (f := F32.fmt) 32 a.toBits
-  unfold toUInt32? F32.toUInt32?
-  revert h; cases Spec.toInt? F32.fmt 0 (2 ^ 32 - 1) a.toBits <;> exact id
+  have h := C.toUIntAnnexF_invalid (f := Format.binary32) 32 a.toBits
+  unfold toUInt32?
+  revert h; cases Spec.toInt? Format.binary32 0 (2 ^ 32 - 1) a.toBits <;> exact id
 
 end Single
 

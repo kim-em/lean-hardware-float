@@ -5,7 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.Fast.Csimp
-public import X86Float.Fast.C
+public import X86Float.C.Fast
 public import X86Float.C
 public import X86Float.LeanFloat
 public import IEEEFloat.Fast.NaNMask
@@ -39,7 +39,7 @@ exposes the bodies of the signed conversions only through
 
 The `@[csimp]` lemmas `F64.add_eq_native : @F64.add = @Native.F64.add` state
 bit-level equality on every input.  This module imports
-`X86Float/Fast/Csimp.lean` and `X86Float/Fast/C.lean`, whose hooks to the
+`X86Float/Fast/Csimp.lean` and `X86Float/C/Fast.lean`, whose hooks to the
 integer implementation stay in place for consumers that import only those
 modules, so its own hooks come later in every import order and win.  The
 flag-returning `…With` and `…Env` operations, the other rounding modes,

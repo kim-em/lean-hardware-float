@@ -24,8 +24,8 @@ the compiled IR, which has every `@[csimp]` hook applied.
   binary16, bfloat16) reaches a native entry point, through its compiled
   code or its active `@[csimp]` substitution.
 * Narrow imports: the definitions of `X86FloatTest.NativeNarrowX86` (a
-  `module` importing only `X86Float.Fast.C`) and
-  `X86FloatTest.NativeNarrowA64` (only `AArch64Float.Csimp`), and of
+  `module` importing only `X86Float.C.Fast`) and
+  `X86FloatTest.NativeNarrowA64` (only `AArch64Float.Fast.Csimp`), and of
   `X86FloatTest.NativeNarrowX86API` (only `X86Float.API` and
   `X86Float.APIEnv`), `X86FloatTest.NativeNarrowX86Half` (only
   `X86Float.APIHalf`) and `X86FloatTest.NativeNarrowA64API` (only

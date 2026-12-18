@@ -5,7 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import AArch64Float.API.Basic
-public import AArch64Float.Theory
+public import AArch64Float.Theory.Policy
 public import IEEEFloat.Theory.Representable
 public import IEEEFloat.Theory.RoundBasic
 

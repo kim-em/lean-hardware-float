@@ -5,7 +5,7 @@ Released under the Apache License 2.0; see LICENSE.
 module
 
 public import X86Float.C.Basic
-public import X86Float.Fast.C
+public import X86Float.C.Fast
 public import X86Float.Consumer.X87
 public import X86Float.X87.APIEnv
 public import IEEEFloat.Fast.Cmp
@@ -170,11 +170,11 @@ def signbit (a : T) : Bool := a.sign
 
 /-- The classification of an operand value; an unsupported encoding is
 classified as the comparisons see it, a NaN. -/
-def fpclassifyOp : Option (Bits X87.fmt × Bool) → FpCategory
+def fpclassifyOp : Option (Bits X87.fmt × Bool) → C.FpCategory
   | some (a, _) => C.fpclassify a
   | none => .nan
 
-def fpclassify (a : T) : FpCategory := fpclassifyOp a.toBits.operand
+def fpclassify (a : T) : C.FpCategory := fpclassifyOp a.toBits.operand
 def isnan (a : T) : Bool := fpclassify a == .nan
 def isinf (a : T) : Bool := fpclassify a == .infinite
 def isfinite (a : T) : Bool := fpclassify a == .zero || fpclassify a == .subnormal ||
@@ -397,7 +397,7 @@ theorem toInt64AnnexF_eq_fisttp (x : T) :
 
 The arithmetic and the stores above are written over the specification;
 these `@[csimp]` hooks compile them as the x87 instructions they equal, the
-fast functions of `X86Float/X87/Csimp.lean`. -/
+fast functions of `X86Float/X87/Fast/Csimp.lean`. -/
 
 /-- `toInt32AnnexF` compiled: `fisttp m32int`. -/
 def toInt32AnnexFFast (x : T) : Int32 × Flags :=

@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.X87.Arith
+public import X86Float.X87.Spec.Arith
 public import X86Float.Theory.QuietNaN
 public import X86Float.Theory.Policy
 public import IEEEFloat.C.Conformance
@@ -29,7 +29,7 @@ The facts about `x87Policy` that the C contract needs
   no result is a signalling NaN (`add_x87_isSNaN` and the others).
 
 These are stated in `X86Float.C.LongDouble` so that they do not depend on
-the x87 arithmetic theory (`X86Float/X87/TheoryArith.lean`).
+the x87 arithmetic theory (`X86Float/X87/Theory/Arith.lean`).
 -/
 
 namespace X86Float
