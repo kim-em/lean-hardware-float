@@ -253,9 +253,10 @@ the record.
 - **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, Lean's own `Float`, performance, and the test story, with live, `#guard`-checked Lean blocks. A64 AHP conversion compiles to integer code too.
 
 The x86 items are in `import X86Float` and the AArch64 items in
-`import AArch64Float`; both import the `IEEEFloat` core they use. Values
-are raw bit patterns: `BitVec 32` and `BitVec 64`, and `BitVec 16` for
-binary16 and bfloat16.
+`import AArch64Float`; both import the `IEEEFloat` core they use. x86
+values are the value types `IEEEFloat.F64`, `F32`, `F16` and `BF16`
+(structures around a `UInt64`, `UInt32` or `UInt16`); AArch64 values are
+raw bit patterns: `BitVec 64`, `BitVec 32` and `BitVec 16`.
 
 The library uses the Lean module system: every file is a `module` with
 `public import`s and `@[expose] public section`, so a consumer whose files
