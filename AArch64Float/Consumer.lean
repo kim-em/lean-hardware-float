@@ -525,7 +525,7 @@ end Single
 
 /-! ## Where the A64 view differs from x86
 
-These are the A64 facts; `tests/lean/X86FloatTest/A64CView.lean` puts them
+These are the A64 facts; `tests/HardwareFloatTest/A64CView.lean` puts them
 side by side with the x86 view. -/
 
 namespace Double

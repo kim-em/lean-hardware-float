@@ -2,9 +2,9 @@
 # under 1 ms for any C constant under 1000 characters and for shortest
 # printing of any value), and the recorded baseline.  Each category's
 # result is its worst input (best of the repetitions); see
-# tests/lean/X86FloatTest/LitBenchMain.lean for the inputs.
+# tests/HardwareFloatTest/LitBenchMain.lean for the inputs.
 # <category>|<limit ns: a worst case above it (times --slack) fails CI>|<recorded worst ns: above twice warns>
-# Recorded on AMD EPYC 9R14, `lake exe litbench --record tests/lit-bench-baseline.txt` (n=200 reps=5), 2026-12-12.
+# Recorded on AMD EPYC 9R14, `lake -d tests exe litbench --record tests/lit-bench-baseline.txt` (n=200 reps=5), 2026-12-12.
 # Re-record with that command after changing the converter or the printers.
 parse f64 1000-digit decimal near midpoint|1000000|109140
 parse f64 exact boundary expansion|1000000|109801
@@ -16,15 +16,15 @@ parse f32 exact boundary expansion|1000000|47220
 parse f32 huge or tiny exponent|1000000|34230
 parse f32 1000-digit hex|1000000|43760
 parse f32 random|1000000|22940
-# x87 long double constants (milestone 20b), X87.ofCLiteral?: recorded on AMD EPYC 9R14
-# with `lake exe litbench` (n=200 reps=5), 2026-12-15.
+# x87 long double constants, X87.ofCLiteral?: recorded on AMD EPYC 9R14
+# with `lake -d tests exe litbench` (n=200 reps=5), 2026-12-15.
 parse x87 1000-digit decimal near midpoint|1000000|169300
 parse x87 boundary expansion (990 digits)|1000000|163700
 parse x87 huge or tiny exponent|1000000|161800
 parse x87 1000-digit hex|1000000|59400
 parse x87 random|1000000|59000
-# binary128 long double constants (milestone 21), F128.ofCLiteral?: recorded on a
-# loaded AMD EPYC 9R14 host (nice 19, 4 cores) with `lake exe litbench`, 2026-12-16.
+# binary128 long double constants, F128.ofCLiteral?: recorded on a
+# loaded AMD EPYC 9R14 host (nice 19, 4 cores) with `lake -d tests exe litbench`, 2026-12-16.
 parse f128 1000-digit decimal near midpoint|1000000|235200
 parse f128 boundary expansion (990 digits)|1000000|246600
 parse f128 1000-digit decimal near 2^-16382|1000000|288700
@@ -39,13 +39,13 @@ print f32 shortest boundary|1000000|35560
 print f32 shortest random|1000000|34270
 print f32 hex boundary|1000000|1330
 print f32 hex random|1000000|1300
-# x87 printers (milestone 20b), X87.toShortestDecimal and X87.toHexString with
-# the L suffix: recorded on AMD EPYC 9R14 with `lake exe litbench`, 2026-12-15.
+# x87 printers, X87.toShortestDecimal and X87.toHexString with
+# the L suffix: recorded on AMD EPYC 9R14 with `lake -d tests exe litbench`, 2026-12-15.
 print x87 shortest boundary|1000000|199700
 print x87 shortest random|1000000|179300
 print x87 hex boundary|1000000|8700
 print x87 hex random|1000000|7900
-# binary128 printers (milestone 21), F128.toShortestDecimal and F128.toHexString with
+# binary128 printers, F128.toShortestDecimal and F128.toHexString with
 # the L suffix: recorded on the same loaded host, 2026-12-16.
 print f128 shortest boundary|1000000|599900
 print f128 shortest random|1000000|253600

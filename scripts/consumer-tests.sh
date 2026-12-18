@@ -7,7 +7,7 @@
 #
 #  1. Clone lean-verified-asm and Kraken at the commits in
 #     tests/consumers/pins.txt under $CONSUMER_DIR (default
-#     .lake/consumers), or reuse clones already there.  Both clones have
+#     tests/.lake/consumers), or reuse clones already there.  Both clones have
 #     their push URL disabled before anything is built.
 #     lean-verified-asm is reset to its pin and cleaned of every untracked
 #     and ignored file (`git clean -ffdx`), so no earlier build, Lake
@@ -48,7 +48,7 @@ for r in "lean-verified-asm:$lva_rev" "kraken:$kraken_rev"; do
 done
 [ -n "$lva_url" ] && [ -n "$kraken_url" ] || fail "$pins must give a URL for lean-verified-asm and kraken"
 
-base=${CONSUMER_DIR:-$root/.lake/consumers}
+base=${CONSUMER_DIR:-$root/tests/.lake/consumers}
 lva=$base/lean-verified-asm
 kraken=$base/kraken
 

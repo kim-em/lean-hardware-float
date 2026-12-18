@@ -7,7 +7,7 @@
 # so 4*nfast = 10^7 per op); the exact-arithmetic models (Ref, Spec, Env)
 # are too slow for that volume and run the smaller counts below.  Every run
 # also checks the fixed corpus, including the constructed rounding-boundary
-# cases (tests/lean/X86FloatTest/Boundary.lean).
+# cases (tests/HardwareFloatTest/Boundary.lean).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-ci}
@@ -19,26 +19,26 @@ esac
 seed=${SEED:-$(date +%s)}
 echo "seed=$seed (replay with SEED=$seed $0 $mode)"
 make -s -C tests/hw
-lake build -q hwdiff seqdiff
+lake -d tests build -q hwdiff seqdiff
 envs=default,down,up,zero
-.lake/build/bin/hwdiff --model ref --n "$n" --seed "$seed" --envs "$envs" --quiet
-.lake/build/bin/hwdiff --model fast --n "$nfast" --seed "$seed" --envs "$envs" --quiet
-.lake/build/bin/hwdiff --model spec --n "$nspec" --seed "$seed" --envs "$envs" --quiet
+tests/.lake/build/bin/hwdiff --model ref --n "$n" --seed "$seed" --envs "$envs" --quiet
+tests/.lake/build/bin/hwdiff --model fast --n "$nfast" --seed "$seed" --envs "$envs" --quiet
+tests/.lake/build/bin/hwdiff --model spec --n "$nspec" --seed "$seed" --envs "$envs" --quiet
 # The FMA3 forms through the instruction-form wrappers of the public API
 # (F32/F64.fmadd*With and fmadd*), and through the generic Spec.fma.
 fma=vfmadd132ss,vfmadd213ss,vfmadd231ss,vfmadd132sd,vfmadd213sd,vfmadd231sd
-.lake/build/bin/hwdiff --model api-fma --n "$nspec" --seed "$seed" --ops "$fma" --envs "$envs" --quiet
-.lake/build/bin/hwdiff --model generic-fma --n "$nspec" --seed "$seed" --ops "$fma" --envs "$envs" --quiet
+tests/.lake/build/bin/hwdiff --model api-fma --n "$nspec" --seed "$seed" --ops "$fma" --envs "$envs" --quiet
+tests/.lake/build/bin/hwdiff --model generic-fma --n "$nspec" --seed "$seed" --ops "$fma" --envs "$envs" --quiet
 # every MXCSR setting: rounding control, FTZ, DAZ, each unmasked exception,
 # FTZ with underflow unmasked
-.lake/build/bin/hwdiff --model env --n "$nenv" --seed "$seed" --envs all --quiet
+tests/.lake/build/bin/hwdiff --model env --n "$nenv" --seed "$seed" --envs all --quiet
 # the same through the public API (F64.addEnv, ...: the fast environment operations)
-.lake/build/bin/hwdiff --model apienv --n "$nspec" --seed "$seed" --envs all --quiet
-.lake/build/bin/hwdiff --model host --n "$nspec" --seed "$seed" --quiet
-# the native path (milestone 18): the default-rounding API, compiled to core's
+tests/.lake/build/bin/hwdiff --model apienv --n "$nspec" --seed "$seed" --envs all --quiet
+tests/.lake/build/bin/hwdiff --model host --n "$nspec" --seed "$seed" --quiet
+# the native path: the default-rounding API, compiled to core's
 # Float/Float32 with the integer fallback for NaN results, whole result bits
-.lake/build/bin/hwdiff --model native --n "$nnative" --seed "$seed" --quiet
+tests/.lake/build/bin/hwdiff --model native --n "$nnative" --seed "$seed" --quiet
 # the consumer sequences (X86Float/Consumer, tests/hw/seq.S)
-.lake/build/bin/seqdiff --n "$nseq" --seed "$seed" --quiet
+tests/.lake/build/bin/seqdiff --n "$nseq" --seed "$seed" --quiet
 # Known-answer cases with full expectations (NaN payloads, flags, traps).
-.lake/build/bin/hwdiff --model kat --envs default,unmask-ie,ftz,ftz-unmask-ue --no-corpus --n 0 --quiet
+tests/.lake/build/bin/hwdiff --model kat --envs default,unmask-ie,ftz,ftz-unmask-ue --no-corpus --n 0 --quiet

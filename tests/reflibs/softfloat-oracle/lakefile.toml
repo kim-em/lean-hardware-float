@@ -7,7 +7,7 @@ defaultTargets = ["softfloat-oracle"]
 
 [[require]]
 name = "softfloat-core-operators"
-path = "../../../.lake/reflibs/softfloat-lean-code/core-operators"
+path = "../../.lake/reflibs/softfloat-lean-code/core-operators"
 
 [[lean_exe]]
 name = "softfloat-oracle"

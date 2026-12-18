@@ -4,8 +4,8 @@
 #   ./scripts/fault-injection.sh tests/fault-matrix-reflibs.txt
 # NaN payloads are not compared by this oracle (tests/ORACLES.md), so the
 # `nan` fault does not apply.
-refcheck-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
-refcheck-floatlib | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
-refcheck-a64-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
-refcheck-a64-softfloat-ref | swap ulp zerosign flag | .lake/build/bin/refcheck --arch a64 --model ref --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 200 --quiet
-refcheck-a64-floatlib | swap ulp zerosign flag | .lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
+refcheck-softfloat | swap ulp zerosign flag | tests/.lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
+refcheck-floatlib | swap ulp zerosign flag | tests/.lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
+refcheck-a64-softfloat | swap ulp zerosign flag | tests/.lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
+refcheck-a64-softfloat-ref | swap ulp zerosign flag | tests/.lake/build/bin/refcheck --arch a64 --model ref --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 200 --quiet
+refcheck-a64-floatlib | swap ulp zerosign flag | tests/.lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet

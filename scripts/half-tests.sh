@@ -37,11 +37,11 @@ cd "$(dirname "$0")/.."
 mode=${1:?usage: half-tests.sh ci | nightly <shard> <nshards> | sweep <fmt> <op> <rm>}
 cores=${CORES:-$(nproc)}
 seed=${SEED:-1}
-oracle=.lake/half/half-oracle
-halftest=.lake/build/bin/halftest
+oracle=tests/.lake/half/half-oracle
+halftest=tests/.lake/build/bin/halftest
 make -s -C tests/half
-mkdir -p .lake
-work=$(mktemp -d .lake/half-tests.XXXXXX)
+mkdir -p tests/.lake
+work=$(mktemp -d tests/.lake/half-tests.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 status=0
 

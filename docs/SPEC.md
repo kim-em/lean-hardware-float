@@ -397,8 +397,8 @@ Every operation first applies the NaN rules (§4). After that:
 
 ## 6. Worked bit examples
 
-Each row is also a test: `tests/lean/X86FloatTest/BitExamples.lean` checks
-it against the specification (`lake test`) and against the hardware
+Each row is also a test: `tests/HardwareFloatTest/BitExamples.lean` checks
+it against the specification (`lake -d tests test`) and against the hardware
 (`hwdiff`). MXCSR `1F80` is the default (nearest); `3F80` rounds down,
 `5F80` rounds up and `7F80` rounds toward zero. Flags are MXCSR bits 0–5,
 in hex.
@@ -673,7 +673,7 @@ is one rounding of `m · 10^e`, flags included (`mul_exactBits`,
 in `IEEEFloat`, and `IEEEFloat.CLiteral.toBits` is defined after it, so a
 program that imports only the core converts `1e10000000` or
 `0x1p-100000000` without building the exact rational
-(`tests/lean/X86FloatTest/ModuleRuntimeCore.lean`; `lake exe unittests`
+(`tests/HardwareFloatTest/ModuleRuntimeCore.lean`; `lake -d tests exe unittests`
 times such literals). `IEEEFloat/Literal/Clinger.lean`, also in `import
 IEEEFloat`, adds the Clinger fast path on top (`toBits_eq_toBitsFast`, a
 later `@[csimp]` that takes precedence).
@@ -816,7 +816,7 @@ iff `q` is in this interval. Supporting results: the specification of
 `round_ne_neg`/`roundBits_ne_neg` (rounding commutes with negation for
 `q ≠ 0`); and `roundBits_exact` (a representable value rounds to itself).
 
-**Performance.** Measured in compiled code (`lake exe litbench`, the
+**Performance.** Measured in compiled code (`lake -d tests exe litbench`, the
 public `toShortestDecimal` and `toHexString` including rendering, one value
 at a time, on AMD EPYC 9R14): a worst case of about 170 µs for binary64
 (every power of two, the binade and subnormal edges, random bit patterns)
@@ -914,13 +914,13 @@ in `tests/hw/seq.S`, and `seqdiff` (§13) checks it against hardware.
 | `fabsF64`, `fnegF64`, `fabsF32`, `fnegF32` | `andpd 0x7FF…F`, `xorpd 0x800…0` | equal to `F64.abs`/`F64.neg` (§5) and to `C.Double.fabs`/`C.Double.neg`, for every bit pattern including NaNs. No flags are raised. |
 | `fminF64`, `fmaxF64`, `fminF32`, `fmaxF32` (C `fmin`/`fmax`) | two `cmpunordsd` masks `ma`, `mb` and `m = ma \| mb`; quiet `a` with `andpd`/`orpd`; a mask select (`andpd`/`andnpd`/`orpd`) of the NaN result `x = mb ? a' : b`; `a0 = ~m & a`, `b0 = ~m & b` (`andnpd`: `+0` if either argument is a NaN, so **no NaN reaches `minsd`**); `minsd a0, b0` and `minsd b0, a0`, combined with `orpd` (`fmax`: `maxsd`, `andpd`); the result `m ? x : r` | `fminF64_eq` etc.: equal to `C.Double.fmin`/`fmax`, `C.Single.fmin`/`fmax` **exactly**, NaN payloads and signalling NaNs included. Proved generically as `fminSeq_eq`/`fmaxSeq_eq`. **Flags** (`fminSeqFlags_eq`, `fmaxSeqFlags_eq`): exactly invalid iff an argument is a signalling NaN (raised by `cmpunord`, a quiet predicate) and DE iff an argument is subnormal; so they meet the C contract `C.MinMaxFlagsOK` (`fminSeq_annexF`): two quiet NaNs raise nothing. |
 
-## 13. Consumer sequences on hardware — `lake exe seqdiff`
+## 13. Consumer sequences on hardware — `lake -d tests exe seqdiff`
 
 `tests/hw/seq.S` implements each sequence in §12 as one driver stub
 (`seq_*`). The stubs are linked into the same driver as the
 single-instruction stubs, and the whole sequence runs under the loaded
-MXCSR. `lake exe seqdiff [--n N] [--seed S]`
-(`tests/lean/X86FloatTest/SeqDiff.lean`) runs the edge corpus (all pairs,
+MXCSR. `lake -d tests exe seqdiff [--n N] [--seed S]`
+(`tests/HardwareFloatTest/SeqDiff.lean`) runs the edge corpus (all pairs,
 for `fmin`/`fmax`) and `N` random inputs per sequence, in the four masked
 rounding-control settings. It checks:
 
@@ -952,7 +952,7 @@ format-generic `UInt64` operations that binary32 and binary64 run (`addS`,
 `sqrtSN`, `fmaU`, `convertU`, `cmpU`, …), at these formats, with every
 operand handled in integer code. `scripts/audit.sh` checks that a caller
 under `import X86Float.APIHalf` reaches each function's hook target and no
-rational code (`X86FloatTest/HalfCsimpCheck.lean`). The conversions with binary32 and binary64
+rational code (`HardwareFloatTest/HalfCsimpCheck.lean`). The conversions with binary32 and binary64
 (`toF32With`, `ofF64With`, …) take and return `IEEEFloat.F32`/`F64`, and the
 integer conversions `Int32`, `Int64`, `UInt32` and `UInt64`.
 
@@ -1026,8 +1026,8 @@ Zen 4:
 
 ### Bit examples
 
-Each row is a theorem in `tests/lean/X86FloatTest/HalfExamples.lean`
-(namespace `X86FloatTest.HalfExamples`, compiled by `lake test`), checked by
+Each row is a theorem in `tests/HardwareFloatTest/HalfExamples.lean`
+(namespace `HardwareFloatTest.HalfExamples`, compiled by `lake -d tests test`), checked by
 the kernel with `decide +kernel`. The
 arithmetic and format-conversion rows also agree with the independent
 oracle of `tests/half`; the integer-conversion rows are the generic
@@ -1093,7 +1093,7 @@ The definitions are in `X86Float/C/Basic.lean` and are written over the
 specification; their `@[csimp]` hooks (`X86Float/C/Fast.lean`) run the
 native or integer implementation, and `X86Float.C` re-exports them, so code
 that imports `X86Float` or only `X86Float.C` is compiled through them. The
-audit (`X86FloatTest/CViewCsimpCheck.lean`) walks the compiled code of probe
+audit (`HardwareFloatTest/CViewCsimpCheck.lean`) walks the compiled code of probe
 callers of every entry point under `import X86Float`, `X86Float.C` and
 `X86Float.C.Fast` and allows no rational code below them: there is no
 reference fallback.
@@ -1394,7 +1394,7 @@ core's generic operation (§16) at the policy `aarch64Policy env`, or is
 built from the same pieces. The driver self-check of `tests/hw/a64` (89
 known answers, confirmed on a Graviton4, Neoverse V2, except the four
 cases that set a trap enable, which that machine cannot run) is a test of this
-specification (`lake test`, block `a64-kat`).
+specification (`lake -d tests test`, block `a64-kat`).
 
 ### The environment — `AArch64Float/Env.lean`
 
@@ -1586,7 +1586,7 @@ round trips, minimality and closeness through these parsers are stated as
 for x86 (`F64.ofSignedLiteral?_toShortestDecimal`,
 `F64.sigDigits_toShortestDecimal_le`, …), through
 `F64.ofSignedLiteral?_ok_iff`: the A64 parser returns the bits of the
-generic `Literal.Bridge.signedLiteral`. `lake exe littest` checks them
+generic `Literal.Bridge.signedLiteral`. `lake -d tests exe littest` checks them
 against the x86 parsers on its corpus.
 
 ### The reference implementation — `AArch64Float/Ref/Ops.lean`
@@ -1611,7 +1611,7 @@ function-level `Ref.ahpHookInt_eq_spec`), and `@[csimp]` lemmas replace `ahpHook
 `aarch64Policy` and `fcvtPolicy` in compiled code by their integer forms
 (`Ref.aarch64PolicyInt`, `Ref.fcvtPolicyInt`), so the definitions are
 unchanged. `scripts/audit.sh` checks the compiled code
-(`tests/lean/X86FloatTest/A64AHPCheck.lean`): no compiled `Ref` or `Fast`
+(`tests/HardwareFloatTest/A64AHPCheck.lean`): no compiled `Ref` or `Fast`
 function (`Fast.F64.*` and the rest included) reaches the rational hook or policies, and
 `Ref.fcvt` reaches the integer ones.
 
@@ -1691,7 +1691,7 @@ special values; targets in `tests/bench-a64-baseline.txt`, checked by the
 arm64 CI job) is at least 10^6 operations per second for `add mul div
 sqrt fma` in each of binary16, binary32 and binary64.
 
-Testing (`tests/ORACLES.md`): `lake test` block `a64-ref` (spec, ref and
+Testing (`tests/ORACLES.md`): `lake -d tests test` block `a64-ref` (spec, ref and
 the compiled API on every op), the hardware harness `a64hwdiff` against
 real A64 instructions (on Graviton4, 10^7 random inputs per op in
 FPCR = 0, plus the 64 non-trap FPCR settings: each `RMode` with each
@@ -1829,8 +1829,8 @@ These are the instruction semantics' responsibility.
 
 ### Bit examples
 
-Each is a test (`lake test`, block `a64-examples`,
-`tests/lean/X86FloatTest/A64Examples.lean`). Inputs are as the driver
+Each is a test (`lake -d tests test`, block `a64-examples`,
+`tests/HardwareFloatTest/A64Examples.lean`). Inputs are as the driver
 takes them: `fmadd n m a`; FPCR `0` unless stated. Flags are FPSR bits
 (`IOC 01`, `DZC 02`, `OFC 04`, `UFC 08`, `IXC 10`, `IDC 80`).
 
@@ -1894,7 +1894,7 @@ the conversion undefined), and `toInt32AnnexF` … `toUInt64AnnexF` are
 `fcvtzs`/`fcvtzu` (F.4: invalid and an unspecified value).
 
 Where it differs from x86 (`AArch64Float/Consumer.lean`, and side by side
-in `tests/lean/X86FloatTest/A64CView.lean`):
+in `tests/HardwareFloatTest/A64CView.lean`):
 
 * `fmin`/`fmax` are single instructions (IEEE 754-2008 `minNum`/`maxNum`),
   equal to the target-neutral `IEEEFloat.C.fmin`/`fmax` (§17) on every
@@ -2008,16 +2008,16 @@ Annex F conversions to integers without input flushing, and by
 
 The C view is compiled with the `@[csimp]` hooks of `AArch64Float/Fast/Csimp.lean`
 visible, so its wrappers reach the fast implementation
-(`AArch64Float.Fast.F64` and the rest, `AArch64Float.Fast`); `tests/lean/X86FloatTest/A64CsimpCheck.lean`, run by
+(`AArch64Float.Fast.F64` and the rest, `AArch64Float.Fast`); `tests/HardwareFloatTest/A64CsimpCheck.lean`, run by
 the audit, checks this on the compiled IR.
 
 Testing: the elaboration-time examples and negative tests of
-`tests/lean/X86FloatTest/A64CView.lean` (a wrapping or saturating cast
+`tests/HardwareFloatTest/A64CView.lean` (a wrapping or saturating cast
 without invalid, an `fmin` returning the NaN of a number and a quiet NaN,
 the FPCR counterexamples are rejected), `A64CModuleUse.lean` (a
 downstream `module`: `rfl`, `decide +kernel`, `#guard`, the theorems) and
 `A64CNarrowImport.lean` (only the C-view modules imported), and the
-compiled `lake test` block `a64-c`: the C view's compiled results against
+compiled `lake -d tests test` block `a64-c`: the C view's compiled results against
 the contract on special and random operands, and `ofInt32`, `ofInt64`,
 `ofUInt32`, `ofUInt64` (and the API forms in five environments, with
 flags) against `IEEEFloat.Spec.ofInt refPolicy` on high-bit unsigned
@@ -2089,8 +2089,8 @@ Bit examples (all checked by `decide +kernel` in
 | OFE | `7F7FFFFF` | unwritten | trap: overflow; IXC written | |
 
 Testing (tests/ORACLES.md, *A64 bfcvt*): an independent oracle
-(`tests/lean/X86FloatTest/A64BFOracle.lean`, the pseudocode transcribed
-on natural numbers, no library code), against which `lake test` block
+(`tests/HardwareFloatTest/A64BFOracle.lean`, the pseudocode transcribed
+on natural numbers, no library code), against which `lake -d tests test` block
 `a64-bfcvt` checks the API, `Ref` and `Spec` on structured, edge and random
 operands in 32 control settings and 13 trap settings;
 `scripts/a64-bfcvt-tests.sh nightly`, run locally (PLAN.md, *Testing*
@@ -2249,13 +2249,13 @@ The encoding bridge is `Format.toCore` (`binary64.toCore` is core's
 every raw-encoding statement goes through `Float.ofBits`, which is `canon`
 on bits (`ofBits64_toBits`).
 
-The audit (`lake exe audit`, run by `scripts/audit.sh`) keeps the bridge out
+The audit (`lake -d tests exe audit`, run by `scripts/audit.sh`) keeps the bridge out
 of the implementation. Only the bridge files and the native path's two
 modules (§22) may mention `Float`, `Float32` and their models, except core's
 pure model types: every declaration may use
 `Float.Model.Format`, `UnpackedFloat` with its constructors and `Sign`, and
 `pack`, `unpack` and their field parts (`isCoreModelType` in
-`X86FloatTest/AuditCore.lean`). They are ordinary definitions over `Nat`,
+`HardwareFloatTest/AuditCore.lean`). They are ordinary definitions over `Nat`,
 `Int` and `BitVec` and run no host floating point; core's model operations
 (`UnpackedFloat.add`, `round`, …) stay in the bridge. No
 declaration outside them may reach a host float or a bridge definition,
@@ -2346,7 +2346,7 @@ and give 0 for a NaN, where x86 returns the integer indefinite value.
 whose field is a `UInt64` or `UInt32` and is held unboxed in compiled code.
 An entry point reads `a.bits`, casts it with `Float.ofBits`, and returns
 `⟨r.toBits⟩`, so no `Nat` is built and the sign of an operand or result
-costs nothing. On the EPYC 9R14, `.lake/build/bin/bench 400000
+costs nothing. On the EPYC 9R14, `tests/.lake/build/bin/bench 400000
 nativens` pinned to one core (median of three runs) gives, in nanoseconds
 per call on positive and on negative operands: `F64.add` 5.4 and 5.4,
 `F64.mul` 5.7 and 5.7, `F64.fma` 9.8 and 9.5, `F64.ofInt64` 1.6 and 1.6,
@@ -2364,7 +2364,7 @@ double, would be a big (GMP) `Nat` on the heap; no entry point of the
 fixed-width API takes or returns one.
 
 The table gives nanoseconds per call on the Graviton4. Each figure is the
-median of five runs of `.lake/build/bin/bench 4096000 nativens` pinned to
+median of five runs of `tests/.lake/build/bin/bench 4096000 nativens` pinned to
 one core. The first argument is the number of calls per line. The
 `nativens` group times calls on operands built before timing:
 
@@ -2393,11 +2393,11 @@ cumulative bits), and this library never reads them.
 
 The trust is that of every compiled Lean `Float` program: the C compiler,
 the C library's `sqrt` and `fma`, and the host FPU. The tests compare the
-entry points with the integer implementation (`lake test` block `native`)
+entry points with the integer implementation (`lake -d tests test` block `native`)
 and with the hardware (`hwdiff --model native`, `a64hwdiff --model native`,
 and `seqdiff` for the x86 unsigned conversions on their whole domain).
 
-**Audit.** `X86FloatTest/AuditCore.lean` lists the native entry points
+**Audit.** `HardwareFloatTest/AuditCore.lean` lists the native entry points
 (`nativeEntryPoints`) and the core operations they may run
 (`nativePrimitives`: `ofBits`, `toBits`, `add`, `sub`, `mul`, `div`, `sqrt`
 and `fma` of `Float` and `Float32`, and the conversions between them and
@@ -2411,9 +2411,9 @@ it only through an entry point. On the compiled IR, which has every
 `@[csimp]` substitution applied, the walk from every compiled declaration
 of the three libraries, auxiliary ones included, reaches no host float
 except through an entry point, and each entry point calls only the listed
-operations, directly (`X86FloatTest/NativeCheck.lean`). Each function in the
+operations, directly (`HardwareFloatTest/NativeCheck.lean`). Each function in the
 table must be compiled as its entry point in the active `@[csimp]` map, and
-a downstream `module` (`X86FloatTest/NativeUse.lean`) must call the entry
+a downstream `module` (`HardwareFloatTest/NativeUse.lean`) must call the entry
 points. No excluded function may reach an entry point. The excluded
 functions are those with a name component ending in `With` or `Env`, or
 containing `F16`: the binary16 and bfloat16 namespaces and the conversions
@@ -2423,11 +2423,11 @@ callers expand (`@[macro_inline]`, `@[inline]`, or with no compiled code of
 its own), the constants of its body under their substitutions. The compiled
 body of each entry point with a floating-point operand must branch on its
 integer NaN test before its first host float value, so a NaN operand cannot
-reach the host. A negative fixture (`X86FloatTest/NativeBoundaryFixture.lean`)
+reach the host. A negative fixture (`HardwareFloatTest/NativeBoundaryFixture.lean`)
 has a probe for each of these rules, and each must be caught. Calls in
 a `module` that imports only `X86Float.C.Fast`, `AArch64Float.Fast.Csimp`, the
 API façades `X86Float.API` with `X86Float.APIEnv`, `X86Float.APIHalf`, or
-`AArch64Float.API` (`X86FloatTest/NativeNarrowX86.lean`,
+`AArch64Float.API` (`HardwareFloatTest/NativeNarrowX86.lean`,
 `NativeNarrowA64.lean`, `NativeNarrowX86API.lean`, `NativeNarrowX86Half.lean`,
 `NativeNarrowA64API.lean`) must call the fast implementation directly. A `scoped` or `local` `@[csimp]` stays
 forbidden.
@@ -2536,7 +2536,7 @@ the status word straight after the instruction under test.
 
 ### Bit examples
 
-Each is checked on hardware by `tests/hw/x87` (and in `lake test`).
+Each is checked on hardware by `tests/hw/x87` (and in `lake -d tests test`).
 Encodings are written sign-and-exponent, then the 64-bit significand.
 
 | Operation | Operand | Result | Flags |
@@ -2707,7 +2707,7 @@ and PE. Tininess is detected after rounding: `0x1.fffffffffffffffep-16383L`
 (`2^−16382 − 2^−16446`) rounds to `2^−16382` with UE and PE, and
 `0x1.ffffffffffffffffp-16383L` rounds to `2^−16382` with PE only.
 
-**Performance** (`lake exe litbench`, AMD EPYC 9R14, through
+**Performance** (`lake -d tests exe litbench`, AMD EPYC 9R14, through
 `X87.Ext.ofCLiteral?`): at most about 170 µs for a 1000-character decimal
 constant (at and beside midpoints, the first 990 digits of the boundary
 expansions, long significands near `1e4932` and `1e-4951`), about 60 µs for
@@ -2767,7 +2767,7 @@ as `toShortestDecimalImpl` (`toShortestDecimal_eq_impl`), whose search is
 numbers, estimates the digit count from `Nat.log2` instead of dividing by
 10 once per digit, and uses one division and a few products per search
 step. Through the generic search a value near `2^±16445` took about 8 ms.
-With it, the worst cases (`lake exe litbench`, AMD EPYC 9R14) are about
+With it, the worst cases (`lake -d tests exe litbench`, AMD EPYC 9R14) are about
 185 µs for shortest printing and 9 µs for hex printing. The binary64 and
 binary32 printers are unchanged.
 
@@ -2870,8 +2870,8 @@ operand. A result that raises no precision has `C1 = 0`.
 
 ### Bit examples
 
-Each is a `lake test` case (block `x87-arith-examples`,
-`tests/lean/X86FloatTest/X87ArithExamples.lean`). Encodings are written
+Each is a `lake -d tests test` case (block `x87-arith-examples`,
+`tests/HardwareFloatTest/X87ArithExamples.lean`). Encodings are written
 sign-and-exponent, then the 64-bit significand; `rn` is round to nearest.
 
 | Operation | Operands | Result | Flags |
@@ -2923,7 +2923,7 @@ only. The instances at `Format.x87` are proved equal to the specification
 on every input (`add_eq_spec`, `arithReg_eq_spec`, `arithM32_eq_spec`,
 `fsqrt_eq_spec`, `fma_eq_spec`, `fcom_eq_spec`, `fucomi_eq_spec`,
 `cmpPred_eq_spec` and the others). The
-generic forms are what block `x87-tiny-arith` of `lake test` runs on tiny
+generic forms are what block `x87-tiny-arith` of `lake -d tests test` runs on tiny
 formats (below).
 
 The theorems of PLAN.md's *Theory* for these operations are in
@@ -2963,7 +2963,7 @@ kernel to unfold the match of `X87.fma` on `reg x` for a variable `x`.
 rewritten (`arithReg_eq_arith`, `fsqrt_eq_sqrt`, `fcom_eq_compare`).
 
 **Tiny exhaustive tests** (block `x87-tiny-arith`,
-`tests/lean/X86FloatTest/X87TinyArith.lean`). The generic reference forms
+`tests/HardwareFloatTest/X87TinyArith.lean`). The generic reference forms
 on the explicit-bit forms of `⟨3, 3⟩`, `⟨3, 4⟩`, `⟨4, 3⟩` and `⟨2, 3⟩`
 are compared, result bits, all six flags and `C1`, with a model written in
 the test from the rules above. The model reads each pattern by its fields,
@@ -3000,27 +3000,27 @@ take the integer reference. `C1` is computed from integers, not from the
 exact rational. `ftst` of a register that is not normal compares it with
 zero by the integer `IEEEFloat.Ref.cmp` (`Fast.ftstOp`).
 
-The audit's routing check (`tests/lean/X86FloatTest/X87ArithCsimpCheck.lean`)
+The audit's routing check (`tests/HardwareFloatTest/X87ArithCsimpCheck.lean`)
 compiles a caller of every x87 entry point (the `Ext` operations of §23,
 this section, §26 and §27, the C view and the consumer sequences, 223 in
 all) under each public module, in the probe modules
-`tests/lean/X86FloatTest/X87Probe*.lean`, and walks the compiled call graph
+`tests/HardwareFloatTest/X87Probe*.lean`, and walks the compiled call graph
 of each: it must reach the operation's kernel, and it may reach rational
 code (`Rat`, the specification, the references) only through the fallbacks
 listed for that operation. It also checks the first `@[csimp]` target of
 each hooked operation and that every library module importing an
 operation imports its hook. Which inputs reach each fallback is stated by
 path classifiers pinned to the compiled dispatch by theorems
-(`tests/lean/X86FloatTest/X87Paths.lean`): the dispatch is written with its
+(`tests/HardwareFloatTest/X87Paths.lean`): the dispatch is written with its
 fallbacks as parameters, shown equal to the code by `rfl`, and a false
-classifier makes the result independent of the fallback. The `lake test`
+classifier makes the result independent of the fallback. The `lake -d tests test`
 block `x87-paths` evaluates the classifiers over the x87 corpus and the
 random hardware operands and fails if a fallback runs outside its
 documented input classes, if normal operands reach one outside the classes
 they can have (a result at the bottom of the normal range or a rounding
 carry, an exact zero, the `fma` cancellation, the all-ones square root),
 or if a class is never exercised. The classes and pin theorems are listed
-in the check's doc comment. On the AMD EPYC 9R14 (`lake exe bench 200000 x87`, one
+in the check's doc comment. On the AMD EPYC 9R14 (`lake -d tests exe bench 200000 x87`, one
 core, under load) add, sub, mul, div, sqrt and `fma` run at about 1.3 to
 1.7·10^6 operations per second, and the mix of the hardware diff's random
 operands (every class) at about 1.3 to 1.8 µs per operation. CI runs
@@ -3323,11 +3323,11 @@ control in `c1.txt`, and 29/29/70 and 51/51/93 in `unmasked.txt`.
 
 ### Tests
 
-- The block `x87-pc-unmasked` of `lake test` holds 136 cases taken from
+- The block `x87-pc-unmasked` of `lake -d tests test` holds 136 cases taken from
   the AMD reports, labelled `file:line`: 30 from `pc.txt`, 30 from
   `pcb.txt`, 40 from `unmasked.txt`, 30 from `c1.txt` and 6 from
   `cwseq.txt`, and the `fldcw 0x037B` case (`0x8084` without `TOP`).
-- The exe `x87obs` (`tests/lean/X86FloatTest/X87ObsMain.lean`, run by
+- The exe `x87obs` (`tests/HardwareFloatTest/X87ObsMain.lean`, run by
   `scripts/audit.sh`) reads every line of `pc.txt`, `pcb.txt`,
   `other.txt`, `unmasked.txt`, `c1.txt` and `cwseq.txt` for both
   machines: 187,966 cases, each checked against `Ext.…Env` and `Env.fldcw`. It checks the destination
@@ -3376,8 +3376,8 @@ range; at extended it is the kernel of §25. The `…Env` operations decide
 the status word in Boolean code and compute tininess and the rebiased
 result only when the masks need them. No compiled path reaches rational
 code except through the named slow paths of the x87 routing check
-(`tests/lean/X86FloatTest/X87ArithCsimpCheck.lean`), each with the
-inputs that reach it, and the block `x87-pc-paths` of `lake test`
+(`tests/HardwareFloatTest/X87ArithCsimpCheck.lean`), each with the
+inputs that reach it, and the block `x87-pc-paths` of `lake -d tests test`
 counts which inputs reach each one, from classifiers proved equal to the
 dispatch. On the AMD EPYC 9R14, `bench --floor` runs `fadd` at precision
 double at about 1.9·10^6 operations per second, `fmul` at single and
@@ -3411,7 +3411,7 @@ results, results just below `2^emin` that round to it, the integer
 conversions at and beyond their bounds and on NaNs, NaN conversions to and
 from binary16/32/64, every comparison on NaNs and zeros, and 237 of the
 vectors again with `FPCR.FZ` and `FPCR.DN` set. The specification
-reproduces every recorded result and flag (`lake test` block `f128-obs`).
+reproduces every recorded result and flag (`lake -d tests test` block `f128-obs`).
 
 ### The policy — `AArch64Float/F128/Policy.lean`
 
@@ -3565,7 +3565,7 @@ format runs the workers `ofDecimalWF` / `ofHexWF`, which have no rational
 arithmetic, and only a degenerate format (not `Format.WF`) rounds the exact
 rational, in `ofDecimalDegen` / `ofHexDegen`.  The routing checks leave a
 degenerate worker unexplored only where the compiled code calls it in the
-`wfB f = false` branch (`tests/lean/X86FloatTest/DegenGuard.lean`), not by
+`wfB f = false` branch (`tests/HardwareFloatTest/DegenGuard.lean`), not by
 name; a rational call in the well-formed branch, or the branches swapped,
 is reported (`DegenGuardFixture.lean`).
 

@@ -44,6 +44,7 @@ jobs:
           path: |
             ~/.elan
             .lake
+            tests/.lake
           key: lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
             lean-pinned-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-

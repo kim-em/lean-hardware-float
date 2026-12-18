@@ -2,13 +2,13 @@
 # Fetch and build Berkeley SoftFloat 3 and TestFloat 3 (BSD licence) at
 # pinned commits.  Git commit hashes are content hashes, so checking out an
 # exact commit and verifying HEAD pins the sources.  Output:
-#   .lake/testfloat/testfloat_gen
-#   .lake/testfloat/testfloat_gen.stamp  (the revisions it was built from)
+#   tests/.lake/testfloat/testfloat_gen
+#   tests/.lake/testfloat/testfloat_gen.stamp  (the revisions it was built from)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SOFTFLOAT_SHA=7ba7965422693f5f45b41378481f25916673d3b1
 TESTFLOAT_SHA=a9c849f1b0eb0264b626d9686ffae167d996e3be
-dest=.lake/testfloat
+dest=tests/.lake/testfloat
 mkdir -p "$dest"
 fetch() { # repo sha dir
   if [[ ! -d "$dest/$3/.git" ]]; then

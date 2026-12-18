@@ -20,20 +20,20 @@ seed=${SEED:-$(date +%s)}
 jobs=${JOBS:-16}
 echo "seed=$seed jobs=$jobs (replay with SEED=$seed $0 $mode)"
 make -s -C tests/hw/x87
-lake build -q x87hwdiff
-.lake/build/bin/x87hwdiff --n "$n" --seed "$seed" --jobs "$jobs" --quiet
+lake -d tests build -q x87hwdiff
+tests/.lake/build/bin/x87hwdiff --n "$n" --seed "$seed" --jobs "$jobs" --quiet
 # Self-test of the sweep stream check: stand-in drivers that run the real
 # driver and then append one stray byte, or drop the last byte, must be
 # reported as infrastructure errors (status 3), never as a pass.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-real="$PWD/.lake/hw/x87-hw"
+real="$PWD/tests/.lake/hw/x87-hw"
 printf '#!/bin/sh\n"%s"\nprintf x\n' "$real" > "$tmp/extra-byte"
 printf '#!/bin/sh\n"%s" | head -c -1\n' "$real" > "$tmp/short-read"
 chmod +x "$tmp/extra-byte" "$tmp/short-read"
 for stub in extra-byte short-read; do
   set +e
-  .lake/build/bin/x87hwdiff sweep --op fld32 --count 1 --shards 1 --driver "$tmp/$stub" > "$tmp/$stub.log" 2>&1
+  tests/.lake/build/bin/x87hwdiff sweep --op fld32 --count 1 --shards 1 --driver "$tmp/$stub" > "$tmp/$stub.log" 2>&1
   status=$?
   set -e
   if [ "$status" != 3 ]; then

@@ -3,7 +3,7 @@
 # Released under the Apache License 2.0; see LICENSE.
 #
 # Negative checks of scripts/consumer-tests.sh, run after it has passed,
-# on the clones it left under $CONSUMER_DIR (default .lake/consumers).
+# on the clones it left under $CONSUMER_DIR (default tests/.lake/consumers).
 #  - A `.lake/package-overrides.json` in the lean-verified-asm clone that
 #    points hardwarefloat elsewhere is removed, and the run still passes.
 #  - A change to the Kraken clone (tracked file, untracked file, or a Lake
@@ -11,7 +11,7 @@
 #  - A pin that is not a full commit SHA makes the run fail.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-base=${CONSUMER_DIR:-$root/.lake/consumers}
+base=${CONSUMER_DIR:-$root/tests/.lake/consumers}
 export CONSUMER_DIR=$base
 lva=$base/lean-verified-asm
 kraken=$base/kraken

@@ -2,9 +2,8 @@
 # Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 # Released under the Apache License 2.0; see LICENSE.
 #
-# A64 `bfcvt` on the hardware in the FPCR settings that matter (PLAN.md,
-# milestone 16).  Needs an AArch64 Linux host with FEAT_BF16 (e.g. Graviton3
-# or Graviton4); run from the repository root after `lake build`, or let
+# A64 `bfcvt` on the hardware in the FPCR settings that matter (PLAN.md).  Needs an AArch64 Linux host with FEAT_BF16 (e.g. Graviton3
+# or Graviton4); run from the repository root after `lake -d tests build`, or let
 # the script build.  About 18 minutes on a Graviton4 with 8 cores (steps
 # 1-3 about 30 s, each 2^32 sweep about 4-5 minutes; see the time budget).
 #
@@ -24,7 +23,7 @@
 #      everything at once (which must change nothing), the library (`api`)
 #      on every 64th operand: 15 sweeps;
 #   4. `a64bfcvt hw` over all 2^32 operands against the oracle in RP, RM,
-#      RZ and RN (RN is also milestone 13's `a64sweep --op bfcvt`), the
+#      RZ and RN (RN is also `a64sweep --op bfcvt`), the
 #      library on every 4096th operand.
 #
 # Usage: scripts/a64-bfcvt-hw.sh [all|quick]
@@ -61,8 +60,8 @@ fail() {
 
 echo "== build"
 make -s -C tests/hw/a64 || exit 3
-lake build a64hwdiff a64bfcvt >/dev/null || exit 3
-drv=.lake/hw/a64float-hw
+lake -d tests build a64hwdiff a64bfcvt >/dev/null || exit 3
+drv=tests/.lake/hw/a64float-hw
 cpu=$(echo cpu | "$drv" 2>/dev/null)
 echo "$cpu"
 uname -a
@@ -86,10 +85,10 @@ run() {
 }
 
 echo "== 2. a64hwdiff on bfcvt ($(elapsed) s)"
-run ref-envs .lake/build/bin/a64hwdiff --model ref --ops bfcvt --envs all --n 200000 --jobs "$cores"
-run spec-rmode .lake/build/bin/a64hwdiff --model spec --ops bfcvt --envs default,rp,rm,rz --n 20000 --jobs "$cores"
-run api-rmode .lake/build/bin/a64hwdiff --model api --ops bfcvt --envs default,rp,rm,rz --n 50000 --jobs "$cores"
-run kat .lake/build/bin/a64hwdiff --model kat --ops bfcvt --no-corpus --n 0
+run ref-envs tests/.lake/build/bin/a64hwdiff --model ref --ops bfcvt --envs all --n 200000 --jobs "$cores"
+run spec-rmode tests/.lake/build/bin/a64hwdiff --model spec --ops bfcvt --envs default,rp,rm,rz --n 20000 --jobs "$cores"
+run api-rmode tests/.lake/build/bin/a64hwdiff --model api --ops bfcvt --envs default,rp,rm,rz --n 50000 --jobs "$cores"
+run kat tests/.lake/build/bin/a64hwdiff --model kat --ops bfcvt --no-corpus --n 0
 # trap settings: only those whose enables stick on this CPU (the driver's
 # `traps` mask; a64hwdiff fails a selection with nothing to compare, and
 # Graviton4 keeps no trap enable), the rest logged as skipped
@@ -103,7 +102,7 @@ for te in ioe:100 ufe:800 ofe:400 ixe:1000 ide:8000 fz-ufe:800 fz-ide-ioe:8100; 
 done
 if (( ${#trap_envs[@]} > 0 )); then
   envs=$(IFS=,; echo "${trap_envs[*]}")
-  run traps .lake/build/bin/a64hwdiff --model ref --ops bfcvt --envs "$envs" --n 2000 --jobs "$cores"
+  run traps tests/.lake/build/bin/a64hwdiff --model ref --ops bfcvt --envs "$envs" --n 2000 --jobs "$cores"
 else
   echo "  [traps] skip: no requested trap enable sticks on this CPU (mask $mask)"
 fi
@@ -111,12 +110,12 @@ fi
 echo "== 3. edge operands (zeros, subnormals, infinities, NaNs) ($(elapsed) s)"
 for rm in 0 400000 800000 c00000; do
   for c in 1000000 2000000 3000000; do
-    run "edge $rm|$c" .lake/build/bin/a64bfcvt hw --inputs edge --fpcr "$(printf %x $(( 0x$rm | 0x$c )))" \
+    run "edge $rm|$c" tests/.lake/build/bin/a64bfcvt hw --inputs edge --fpcr "$(printf %x $(( 0x$rm | 0x$c )))" \
       --shards "$cores" --lib-stride 64
   done
 done
 for f in 80000 4000000 7c80000 ; do
-  run "edge $f" .lake/build/bin/a64bfcvt hw --inputs edge --fpcr "$f" --shards "$cores" --lib-stride 64
+  run "edge $f" tests/.lake/build/bin/a64bfcvt hw --inputs edge --fpcr "$f" --shards "$cores" --lib-stride 64
 done
 
 if [[ $mode == all ]]; then
@@ -126,7 +125,7 @@ if [[ $mode == all ]]; then
       echo "SKIPPED (time budget ${budget} s): a64bfcvt hw --fpcr $rm over all 2^32 operands"
       fail 5; continue
     fi
-    run "all $rm" .lake/build/bin/a64bfcvt hw --fpcr "$rm" --shards "$cores" --lib-stride 4096
+    run "all $rm" tests/.lake/build/bin/a64bfcvt hw --fpcr "$rm" --shards "$cores" --lib-stride 4096
   done
 fi
 echo "== done in $(elapsed) s, exit $status"

@@ -7,74 +7,74 @@
 #
 # The host model cannot check NaN payloads or flags (see tests/ORACLES.md),
 # so only the remaining faults apply to it.  The known-answer model `kat`
-# (tests/lean/X86FloatTest/KatModel.lean) has full expectations, including
+# (tests/HardwareFloatTest/KatModel.lean) has full expectations, including
 # NaN payloads, flags and trap outcomes, so every fault applies to it.
 # TestFloat excludes NaN payloads.  Every harness here uses a fixed default
 # seed, so the unfaulted and faulted runs see the same inputs.
 # `scripts/fault-injection.sh <name>...` runs only the named lines (the CI
 # job that has the prerequisites of a harness runs its lines).
 # The refcheck lines need scripts/fetch-reflibs.sh (the reference-libraries job).
-hw-host | swap ulp zerosign | .lake/build/bin/hwdiff --model host --n 2000 --seed 1 --quiet
-hw-kat | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model kat --envs default,unmask-ie,ftz,ftz-unmask-ue --no-corpus --n 0 --seed 1 --quiet
-hw-spec | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model spec --n 2000 --quiet
-hw-env | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model env --n 200 --envs all --quiet
-hw-apienv | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model apienv --n 200 --envs all --quiet
-hw-ref | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model ref --n 2000 --quiet
-hw-api-fma | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model api-fma --ops vfmadd132ss,vfmadd213ss,vfmadd231ss,vfmadd132sd,vfmadd213sd,vfmadd231sd --n 200 --quiet
-hw-fast | swap ulp nan flag zerosign | .lake/build/bin/hwdiff --model fast --n 2000 --quiet
-# The native path (milestone 18) against hardware: result bits only (no flags),
+hw-host | swap ulp zerosign | tests/.lake/build/bin/hwdiff --model host --n 2000 --seed 1 --quiet
+hw-kat | swap ulp nan flag zerosign | tests/.lake/build/bin/hwdiff --model kat --envs default,unmask-ie,ftz,ftz-unmask-ue --no-corpus --n 0 --seed 1 --quiet
+hw-spec | swap ulp nan flag zerosign | tests/.lake/build/bin/hwdiff --model spec --n 2000 --quiet
+hw-env | swap ulp nan flag zerosign | tests/.lake/build/bin/hwdiff --model env --n 200 --envs all --quiet
+hw-apienv | swap ulp nan flag zerosign | tests/.lake/build/bin/hwdiff --model apienv --n 200 --envs all --quiet
+hw-ref | swap ulp nan flag zerosign | tests/.lake/build/bin/hwdiff --model ref --n 2000 --quiet
+hw-api-fma | swap ulp nan flag zerosign | tests/.lake/build/bin/hwdiff --model api-fma --ops vfmadd132ss,vfmadd213ss,vfmadd231ss,vfmadd132sd,vfmadd213sd,vfmadd231sd --n 200 --quiet
+hw-fast | swap ulp nan flag zerosign | tests/.lake/build/bin/hwdiff --model fast --n 2000 --quiet
+# The native path against hardware: result bits only (no flags),
 # so no `flag`; `native` flips the lowest bit of a result that is not a NaN,
 # which is exactly a result of the native branch.
-hw-native | swap ulp nan zerosign native | .lake/build/bin/hwdiff --model native --n 2000 --seed 1 --quiet
+hw-native | swap ulp nan zerosign native | tests/.lake/build/bin/hwdiff --model native --n 2000 --seed 1 --quiet
 # The exhaustive-sweep harness (`sweep`: binary driver protocol, operand
 # counter, result and flag comparison) on small slices: around zero and the
 # subnormals (zero, finite nonzero and inexact results), and across the
 # largest finites, infinity and the NaNs (NaN results); `cvttss2si` near
 # the integer-indefinite boundary; and the `ref` model in another rounding
 # mode.  `swap` does not apply to unary operations.
-sweep-sqrtss-lo | ulp flag zerosign | .lake/build/bin/sweep --op sqrtss --model api --start 0 --count 0x4000 --shards 4
-sweep-sqrtss-hi | ulp nan flag | .lake/build/bin/sweep --op sqrtss --model api --start 0x7F7FF000 --count 0x2000 --shards 4
-sweep-cvtt | ulp flag | .lake/build/bin/sweep --op cvttss2si32 --model api --start 0x4EFFF000 --count 0x2000 --shards 4
-sweep-ref | ulp flag zerosign | .lake/build/bin/sweep --op sqrtsd --model ref --mxcsr 5f80 --start 0 --count 0x2000 --shards 4
+sweep-sqrtss-lo | ulp flag zerosign | tests/.lake/build/bin/sweep --op sqrtss --model api --start 0 --count 0x4000 --shards 4
+sweep-sqrtss-hi | ulp nan flag | tests/.lake/build/bin/sweep --op sqrtss --model api --start 0x7F7FF000 --count 0x2000 --shards 4
+sweep-cvtt | ulp flag | tests/.lake/build/bin/sweep --op cvttss2si32 --model api --start 0x4EFFF000 --count 0x2000 --shards 4
+sweep-ref | ulp flag zerosign | tests/.lake/build/bin/sweep --op sqrtsd --model ref --mxcsr 5f80 --start 0 --count 0x2000 --shards 4
 # Exhaustive tiny-format tests against the independent brute-force oracle
 # (fma is left out for time; it is covered by the unfaulted run).
-tiny-spec | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only add,sub,mul,div,sqrt,min,max,ucomi,comi,unordered,neg,abs,ofInt,toInt,cvtt,convert,examples
-testfloat | swap ulp flag zerosign | .lake/build/bin/testfloat --modes near_even --sample 2000 --quiet
-# The x87 conversions (extF80, milestone 20a) against TestFloat, in the four x87
+tiny-spec | swap ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only add,sub,mul,div,sqrt,min,max,ucomi,comi,unordered,neg,abs,ofInt,toInt,cvtt,convert,examples
+testfloat | swap ulp flag zerosign | tests/.lake/build/bin/testfloat --modes near_even --sample 2000 --quiet
+# The x87 conversions (extF80) against TestFloat, in the four x87
 # rounding modes: one full level-1 sweep each.  All are unary, so no `swap`.
-testfloat-x87 | ulp flag zerosign | .lake/build/bin/testfloat --funcs f32_to_extF80,f64_to_extF80,extF80_to_f32,extF80_to_f64,i32_to_extF80,i64_to_extF80,ui32_to_extF80,ui64_to_extF80,extF80_to_i32,extF80_to_i64,extF80_to_ui32,extF80_to_ui64 --quiet
-refcheck-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
-refcheck-floatlib | swap ulp zerosign flag | .lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
-refcheck-a64-softfloat | swap ulp zerosign flag | .lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
-refcheck-a64-softfloat-ref | swap ulp zerosign flag | .lake/build/bin/refcheck --arch a64 --model ref --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 200 --quiet
-refcheck-a64-floatlib | swap ulp zerosign flag | .lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
+testfloat-x87 | ulp flag zerosign | tests/.lake/build/bin/testfloat --funcs f32_to_extF80,f64_to_extF80,extF80_to_f32,extF80_to_f64,i32_to_extF80,i64_to_extF80,ui32_to_extF80,ui64_to_extF80,extF80_to_i32,extF80_to_i64,extF80_to_ui32,extF80_to_ui64 --quiet
+refcheck-softfloat | swap ulp zerosign flag | tests/.lake/build/bin/refcheck --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
+refcheck-floatlib | swap ulp zerosign flag | tests/.lake/build/bin/refcheck --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
+refcheck-a64-softfloat | swap ulp zerosign flag | tests/.lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 500 --quiet
+refcheck-a64-softfloat-ref | swap ulp zerosign flag | tests/.lake/build/bin/refcheck --arch a64 --model ref --oracle tests/reflibs/softfloat-oracle/.lake/build/bin/softfloat-oracle --no-corpus --n 200 --quiet
+refcheck-a64-floatlib | swap ulp zerosign flag | tests/.lake/build/bin/refcheck --arch a64 --oracle tests/reflibs/floatlib-oracle/run.sh --no-corpus --n 500 --quiet
 # binary16/bfloat16 against the oracle of tests/half (needs `make -C tests/half`):
 # the CI suite on a small sample, and a slice of an exhaustive sweep
 # (a = 1.0 against every b, so it includes NaN operands and the exact zero 1 - 1).
-half-ci | swap ulp nan flag zerosign | .lake/build/bin/halftest ci --pairs 256 --spec-n 20 --quiet --max-report 3
-half-sweep | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --fmt f16 --op sub --rm rdn --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
-half-sweep-bf16 | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --fmt bf16 --op sub --rm rdn --start 0x3f800000 --count 0x10000 --shards 4 --max-report 3
+half-ci | swap ulp nan flag zerosign | tests/.lake/build/bin/halftest ci --pairs 256 --spec-n 20 --quiet --max-report 3
+half-sweep | swap ulp nan flag zerosign | tests/.lake/build/bin/halftest sweep --fmt f16 --op sub --rm rdn --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-bf16 | swap ulp nan flag zerosign | tests/.lake/build/bin/halftest sweep --fmt bf16 --op sub --rm rdn --start 0x3f800000 --count 0x10000 --shards 4 --max-report 3
 # The C oracle: its own comparison of its integer-arithmetic part with the
 # hardware instructions (F16C for binary16; SSE for bfloat16, which checks
 # results and IE/DE/ZE only, so `flag` applies to binary16).
-half-selfcheck-f16 | swap ulp nan flag zerosign | .lake/half/half-oracle selfcheck f16 sub rdn 3c000000 10000 4
-half-selfcheck-bf16 | swap ulp nan zerosign | .lake/half/half-oracle selfcheck bf16 sub rdn 3f800000 10000 4
+half-selfcheck-f16 | swap ulp nan flag zerosign | tests/.lake/half/half-oracle selfcheck f16 sub rdn 3c000000 10000 4
+half-selfcheck-bf16 | swap ulp nan zerosign | tests/.lake/half/half-oracle selfcheck bf16 sub rdn 3f800000 10000 4
 # The ops without rounding, and the non-SSE modes, against the oracle: min
 # (a = 1.0: NaN and zero second operands are returned), max (a = -0, so
 # +0 is returned unchanged), the comparisons and predicates (only swap and
 # flag apply to a non-float result; eq and unordered are symmetric, so
 # swap cannot apply to them), classification (flag only), and round to odd.
-half-sweep-min | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --fmt f16 --op min --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
-half-sweep-max-bf16 | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --fmt bf16 --op max --start 0x80000000 --count 0x10000 --shards 4 --max-report 3
-half-sweep-ucomi | swap flag | .lake/build/bin/halftest sweep --fmt bf16 --op ucomi --start 0x3f800000 --count 0x10000 --shards 4 --max-report 3
-half-sweep-lt | swap flag | .lake/build/bin/halftest sweep --fmt f16 --op lt --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
-half-sweep-eq | flag | .lake/build/bin/halftest sweep --fmt bf16 --op eq --start 0x3f800000 --count 0x10000 --shards 4 --max-report 3
-half-sweep-cls | flag | .lake/build/bin/halftest sweep --fmt f16 --op cls --shards 4 --max-report 3
-half-sweep-rod | swap ulp nan flag zerosign | .lake/build/bin/halftest sweep --fmt f16 --op sub --rm rod --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
-half-selfcheck-f16-min | swap ulp nan flag zerosign | .lake/half/half-oracle selfcheck f16 min rne 3c000000 10000 4
-half-selfcheck-f16-comi | swap flag | .lake/half/half-oracle selfcheck f16 comi rne 3c000000 10000 4
-half-selfcheck-bf16-max | swap ulp nan flag zerosign | .lake/half/half-oracle selfcheck bf16 max rne 80000000 10000 4
-half-selfcheck-bf16-le | swap flag | .lake/half/half-oracle selfcheck bf16 le rne 3f800000 10000 4
+half-sweep-min | swap ulp nan flag zerosign | tests/.lake/build/bin/halftest sweep --fmt f16 --op min --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-max-bf16 | swap ulp nan flag zerosign | tests/.lake/build/bin/halftest sweep --fmt bf16 --op max --start 0x80000000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-ucomi | swap flag | tests/.lake/build/bin/halftest sweep --fmt bf16 --op ucomi --start 0x3f800000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-lt | swap flag | tests/.lake/build/bin/halftest sweep --fmt f16 --op lt --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-eq | flag | tests/.lake/build/bin/halftest sweep --fmt bf16 --op eq --start 0x3f800000 --count 0x10000 --shards 4 --max-report 3
+half-sweep-cls | flag | tests/.lake/build/bin/halftest sweep --fmt f16 --op cls --shards 4 --max-report 3
+half-sweep-rod | swap ulp nan flag zerosign | tests/.lake/build/bin/halftest sweep --fmt f16 --op sub --rm rod --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+half-selfcheck-f16-min | swap ulp nan flag zerosign | tests/.lake/half/half-oracle selfcheck f16 min rne 3c000000 10000 4
+half-selfcheck-f16-comi | swap flag | tests/.lake/half/half-oracle selfcheck f16 comi rne 3c000000 10000 4
+half-selfcheck-bf16-max | swap ulp nan flag zerosign | tests/.lake/half/half-oracle selfcheck bf16 max rne 80000000 10000 4
+half-selfcheck-bf16-le | swap flag | tests/.lake/half/half-oracle selfcheck bf16 le rne 3f800000 10000 4
 # Literal parsing and printing against glibc (needs `make -C tests/literals`;
 # the build job).  The fault is applied to the library results: every
 # conversion result of littest (bits and flags), and the bit pattern given
@@ -82,66 +82,66 @@ half-selfcheck-bf16-le | swap flag | .lake/half/half-oracle selfcheck bf16 le rn
 # and is never a NaN, and printing raises no flags.  `digits` (printtest
 # only) appends digits to the shortest decimal that still read back to the
 # same bits, so only the digit count, read from the emitted string, fails.
-littest | ulp flag zerosign | .lake/build/bin/littest quick
-# The x87 long double entry points against strtold (milestone 20b; the same
+littest | ulp flag zerosign | tests/.lake/build/bin/littest quick
+# The x87 long double entry points against strtold (the same
 # oracle build), the fault applied to every 80-bit result and its flags.
-littest-x87 | ulp flag zerosign | .lake/build/bin/littest x87
-printtest | ulp nan zerosign digits | .lake/build/bin/printtest quick
-# The x87 printers (milestone 20b): the same checks on 80-bit encodings of
+littest-x87 | ulp flag zerosign | tests/.lake/build/bin/littest x87
+printtest | ulp nan zerosign digits | tests/.lake/build/bin/printtest quick
+# The x87 printers: the same checks on 80-bit encodings of
 # every class, unsupported ones and pseudo-denormals included.  `jbit`
 # prints the pattern with the integer bit the exponent implies (a
 # pseudo-denormal as a denormal, an unsupported encoding as a canonical one).
-printtest-x87 | ulp nan zerosign digits jbit | .lake/build/bin/printtest quick --x87
-# The binary128 long double entry points (milestone 21) against strtold where
+printtest-x87 | ulp nan zerosign digits jbit | tests/.lake/build/bin/printtest quick --x87
+# The binary128 long double entry points against strtold where
 # long double is binary128 (AArch64) or glibc's strtof128 (x86-64), the fault
 # applied to every 128-bit result and its flags; and the binary128 printers
 # against printf("%La")/printf("%.*Le") or strfromf128 ("%a", "%.Ne").
-littest-f128 | ulp flag zerosign | .lake/build/bin/littest f128
-printtest-f128 | ulp nan zerosign digits | .lake/build/bin/printtest quick --f128
+littest-f128 | ulp flag zerosign | tests/.lake/build/bin/littest f128
+printtest-f128 | ulp nan zerosign digits | tests/.lake/build/bin/printtest quick --f128
 # Consumer sequences against hardware (needs `make -C tests/hw`; the
 # hardware job), the fault applied to the prediction of the Lean sequence model;
 # `native` flips the lowest bit of the native path's prediction for the
-# unsigned conversions in the default environment (milestone 18).
-seqdiff | swap ulp nan flag zerosign native | .lake/build/bin/seqdiff --n 200 --seed 1 --quiet
+# unsigned conversions in the default environment.
+seqdiff | swap ulp nan flag zerosign native | tests/.lake/build/bin/seqdiff --n 200 --seed 1 --quiet
 # Lean core's Float/Float32 against the x86 and A64 models and the generic
-# specification (lake test block `core-float`, milestone 17); the fault acts on
+# specification (lake -d tests test block `core-float`); the fault acts on
 # the model results.  Core canonicalises NaNs and has no flags, so `nan` and
 # `flag` do not apply.
-core-float | swap ulp zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only core-float
+core-float | swap ulp zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only core-float
 # Decoding on core's `unpack` against an independent field reading,
-# `encode` and core's `pack`/`unpack` (lake test block `core-types`).
-core-types | nan ulp zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only core-types
-# The explicit-integer-bit encodings (milestone 20a) and the x87-style
+# `encode` and core's `pack`/`unpack` (lake -d tests test block `core-types`).
+core-types | nan ulp zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only core-types
+# The explicit-integer-bit encodings and the x87-style
 # conversions on tiny formats against a field reading and a rational oracle
-# (lake test block `x87-tiny`); the conversions are unary, so no `swap`.
-x87-tiny | ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only x87-tiny
-# The native path (milestone 18) against the integer implementation (lake test
+# (lake -d tests test block `x87-tiny`); the conversions are unary, so no `swap`.
+x87-tiny | ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only x87-tiny
+# The native path against the integer implementation (lake -d tests test
 # block `native`): `native` flips the lowest bit of each result of the native
 # branch (a result that is not a NaN), on every public entry point.
-native | native | .lake/build/bin/unittests --quiet --max-report 3 --only native
+native | native | tests/.lake/build/bin/unittests --quiet --max-report 3 --only native
 # The A64 specification, one line per harness so that each must detect
 # every fault on its own: the known answers of the driver self-check, the
 # AArch64 bit examples, and the A64 tiny-format tests against their oracle
 # (without the fused triples, for time).
-a64-kat | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-kat
-a64-examples | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-examples
-a64-tiny | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-tiny --no-a64-fused
+a64-kat | swap ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only a64-kat
+a64-examples | swap ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only a64-examples
+a64-tiny | swap ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only a64-tiny --no-a64-fused
 # The A64 reference implementation and the compiled A64 API against the
-# A64 specification (lake test block `a64-ref`; the fault acts on Ref and the API).
-a64-ref | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-ref
+# A64 specification (lake -d tests test block `a64-ref`; the fault acts on Ref and the API).
+a64-ref | swap ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only a64-ref
 # The compiled results of the AArch64 C view against the core C contract (lake
 # test block `a64-c`).  The contract permits any quiet NaN where a NaN is
 # expected, so `nan` changes only the payload of a NaN result of `-x` and
 # `fabs`, which must keep it exactly.
-a64-c | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-c
-# The same for the `long double` view (binary128, lake test block `f128-c`).
-f128-c | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only f128-c
-toint | ulp | .lake/build/bin/unittests --quiet --max-report 3 --only toint
-# The compiled binary128 API (milestone 21) and its generic kernels on tiny
-# formats against the specification (lake test block `f128-fast`); the fault
+a64-c | swap ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only a64-c
+# The same for the `long double` view (binary128, lake -d tests test block `f128-c`).
+f128-c | swap ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only f128-c
+toint | ulp | tests/.lake/build/bin/unittests --quiet --max-report 3 --only toint
+# The compiled binary128 API and its generic kernels on tiny
+# formats against the specification (lake -d tests test block `f128-fast`); the fault
 # acts on the compiled side only.
-f128-fast | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only f128-fast
-# A64 bfcvt against the independent FPConvertBF oracle (lake test block
+f128-fast | swap ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only f128-fast
+# A64 bfcvt against the independent FPConvertBF oracle (lake -d tests test block
 # a64-bfcvt: the compiled API, its trap form, Ref and Spec, each of which
 # must detect the fault on its own; and the exhaustive harness a64bfcvt
 # spec on two slices).  bfcvt has one operand, so no swap; flag flips
@@ -150,9 +150,9 @@ f128-fast | swap ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max
 # zero results).  Slice edge: the last positive subnormals and the first
 # NaNs under FZ and DN (flushed +0 with IDC, default NaNs; no finite
 # nonzero result, so no ulp).
-a64-bfcvt | ulp nan flag zerosign | .lake/build/bin/unittests --quiet --max-report 3 --only a64-bfcvt
-a64bfcvt-hi | ulp nan flag | .lake/build/bin/a64bfcvt spec --fpcr c00000 --start 0x7F7F0000 --count 0x20000 --shards 4 --max-report 3
-a64bfcvt-edge | nan flag zerosign | .lake/build/bin/a64bfcvt spec --inputs edge --fpcr 3000000 --start 0x7F0000 --count 0x20000 --shards 4 --max-report 3
+a64-bfcvt | ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only a64-bfcvt
+a64bfcvt-hi | ulp nan flag | tests/.lake/build/bin/a64bfcvt spec --fpcr c00000 --start 0x7F7F0000 --count 0x20000 --shards 4 --max-report 3
+a64bfcvt-edge | nan flag zerosign | tests/.lake/build/bin/a64bfcvt spec --inputs edge --fpcr 3000000 --start 0x7F0000 --count 0x20000 --shards 4 --max-report 3
 # A64 hardware differential tests (`a64hwdiff`, needs the A64 driver
 # tests/hw/a64 on an AArch64 host: the arm64 CI job).  One line per model,
 # each must detect every applicable fault on its own: the reference
@@ -164,22 +164,22 @@ a64bfcvt-edge | nan flag zerosign | .lake/build/bin/a64bfcvt spec --inputs edge 
 # conversions with a half side under AHP settings only: unary (no `swap`),
 # and an AHP result or a conversion from an AHP half is never a NaN (no
 # `nan`).
-a64hw-ref | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model ref --n 2000 --quiet
-a64hw-spec | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model spec --n 500 --quiet
-a64hw-api | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model api --n 500 --quiet
-a64hw-env | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model ref --no-corpus --n 300 --envs all --quiet
-a64hw-ahp | ulp flag zerosign | .lake/build/bin/a64hwdiff --model ref --n 2000 --ops fcvt_s2h,fcvt_d2h,fcvt_h2s,fcvt_h2d --envs ahp,dn-ahp,rz-fz-ahp,rp-fz16-dn-ahp,rm-fz-fz16-dn-ahp --quiet
-a64hw-kat | swap ulp nan flag zerosign | .lake/build/bin/a64hwdiff --model kat --no-corpus --n 0 --quiet
-a64hw-host | swap ulp zerosign | .lake/build/bin/a64hwdiff --model host --n 2000 --quiet
-# The native path (milestone 18) in FPCR = 0: whole result bits, no FPSR (no `flag`).
-a64hw-native | swap ulp nan zerosign native | .lake/build/bin/a64hwdiff --model native --n 2000 --quiet
+a64hw-ref | swap ulp nan flag zerosign | tests/.lake/build/bin/a64hwdiff --model ref --n 2000 --quiet
+a64hw-spec | swap ulp nan flag zerosign | tests/.lake/build/bin/a64hwdiff --model spec --n 500 --quiet
+a64hw-api | swap ulp nan flag zerosign | tests/.lake/build/bin/a64hwdiff --model api --n 500 --quiet
+a64hw-env | swap ulp nan flag zerosign | tests/.lake/build/bin/a64hwdiff --model ref --no-corpus --n 300 --envs all --quiet
+a64hw-ahp | ulp flag zerosign | tests/.lake/build/bin/a64hwdiff --model ref --n 2000 --ops fcvt_s2h,fcvt_d2h,fcvt_h2s,fcvt_h2d --envs ahp,dn-ahp,rz-fz-ahp,rp-fz16-dn-ahp,rm-fz-fz16-dn-ahp --quiet
+a64hw-kat | swap ulp nan flag zerosign | tests/.lake/build/bin/a64hwdiff --model kat --no-corpus --n 0 --quiet
+a64hw-host | swap ulp zerosign | tests/.lake/build/bin/a64hwdiff --model host --n 2000 --quiet
+# The native path in FPCR = 0: whole result bits, no FPSR (no `flag`).
+a64hw-native | swap ulp nan zerosign native | tests/.lake/build/bin/a64hwdiff --model native --n 2000 --quiet
 # The same two slices of bfcvt on the hardware (a64bfcvt hw, the driver
 # tests/hw/a64; the arm64 CI job; SKIP, exit 77, without FEAT_BF16).  The
 # fault is applied only to the library predictions (the API on every 16th
 # operand), so it is detected through the library comparison alone; the
 # oracle comparison on every operand stays clean.
-a64bfcvt-hw-hi | ulp nan flag | .lake/build/bin/a64bfcvt hw --fpcr c00000 --start 0x7F7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
-a64bfcvt-hw-edge | nan flag zerosign | .lake/build/bin/a64bfcvt hw --inputs edge --fpcr 3000000 --start 0x7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
+a64bfcvt-hw-hi | ulp nan flag | tests/.lake/build/bin/a64bfcvt hw --fpcr c00000 --start 0x7F7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
+a64bfcvt-hw-edge | nan flag zerosign | tests/.lake/build/bin/a64bfcvt hw --inputs edge --fpcr 3000000 --start 0x7F0000 --count 0x20000 --shards 4 --lib-stride 16 --max-report 3
 # The A64 exhaustive-sweep harness (`a64sweep`: the binary
 # `sweep`/`sweep2` protocol, the operand counter, result and FPSR
 # comparison; the arm64 CI job) on small slices, one line per range so that
@@ -194,19 +194,19 @@ a64bfcvt-hw-edge | nan flag zerosign | .lake/build/bin/a64bfcvt hw --inputs edge
 # and overflow), infinity and the first NaNs; and the last NaNs, -0 and
 # the negative subnormals (which round to -0, so no `ulp`).  `swap` does
 # not apply to unary operations.
-a64sweep-sqrt-lo | ulp flag zerosign | .lake/build/bin/a64sweep --op fsqrt_s --start 0 --count 0x4000 --shards 4 --max-report 3
-a64sweep-sqrt-hi | ulp nan flag | .lake/build/bin/a64sweep --op fsqrt_s --start 0x7F7FF000 --count 0x2000 --shards 4 --max-report 3
-a64sweep-cvtzs | ulp flag | .lake/build/bin/a64sweep --op fcvtzs_s2w --start 0x4EFFF000 --count 0x2000 --shards 4 --max-report 3
-a64sweep-pairs | swap ulp nan flag zerosign | .lake/build/bin/a64sweep --op fsub_h --pairs --fpcr 800000 --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
-a64sweep-ref | ulp nan flag zerosign | .lake/build/bin/a64sweep --op fsqrt_h --model ref --fpcr 1080000 --shards 4 --max-report 3
-a64sweep-cmp | swap flag | .lake/build/bin/a64sweep --op fcmpe_h --pairs --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
-a64sweep-bfcvt | ulp nan flag | .lake/build/bin/a64sweep --op bfcvt --start 0x7F7F0000 --count 0x20000 --shards 4 --max-report 3
-a64sweep-bfcvt-zero | nan flag zerosign | .lake/build/bin/a64sweep --op bfcvt --start 0x7FFF8000 --count 0x10000 --shards 4 --max-report 3
+a64sweep-sqrt-lo | ulp flag zerosign | tests/.lake/build/bin/a64sweep --op fsqrt_s --start 0 --count 0x4000 --shards 4 --max-report 3
+a64sweep-sqrt-hi | ulp nan flag | tests/.lake/build/bin/a64sweep --op fsqrt_s --start 0x7F7FF000 --count 0x2000 --shards 4 --max-report 3
+a64sweep-cvtzs | ulp flag | tests/.lake/build/bin/a64sweep --op fcvtzs_s2w --start 0x4EFFF000 --count 0x2000 --shards 4 --max-report 3
+a64sweep-pairs | swap ulp nan flag zerosign | tests/.lake/build/bin/a64sweep --op fsub_h --pairs --fpcr 800000 --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+a64sweep-ref | ulp nan flag zerosign | tests/.lake/build/bin/a64sweep --op fsqrt_h --model ref --fpcr 1080000 --shards 4 --max-report 3
+a64sweep-cmp | swap flag | tests/.lake/build/bin/a64sweep --op fcmpe_h --pairs --start 0x3c000000 --count 0x10000 --shards 4 --max-report 3
+a64sweep-bfcvt | ulp nan flag | tests/.lake/build/bin/a64sweep --op bfcvt --start 0x7F7F0000 --count 0x20000 --shards 4 --max-report 3
+a64sweep-bfcvt-zero | nan flag zerosign | tests/.lake/build/bin/a64sweep --op bfcvt --start 0x7FFF8000 --count 0x10000 --shards 4 --max-report 3
 # TestFloat with tininess before rounding against the A64 specification and
 # the A64 reference implementation (NaN payloads excluded, so no `nan`).
-testfloat-a64 | swap ulp flag zerosign | .lake/build/bin/testfloat --arch a64 --modes near_even --sample 2000 --quiet
-testfloat-a64-ref | swap ulp flag zerosign | .lake/build/bin/testfloat --arch a64 --model ref --modes near_even --sample 2000 --quiet
-# The x87 hardware harness (x87hwdiff, tests/hw/x87; milestone 20a), with
+testfloat-a64 | swap ulp flag zerosign | tests/.lake/build/bin/testfloat --arch a64 --modes near_even --sample 2000 --quiet
+testfloat-a64-ref | swap ulp flag zerosign | tests/.lake/build/bin/testfloat --arch a64 --model ref --modes near_even --sample 2000 --quiet
+# The x87 hardware harness (x87hwdiff, tests/hw/x87), with
 # exceptions masked.  `jbit`: the model reads the operand with the integer
 # bit the exponent implies (a pseudo-denormal as a denormal, an unnormal as
 # a normal); `c1`: C1 flipped; `indefw`: the integer indefinite of the
@@ -215,39 +215,38 @@ testfloat-a64-ref | swap ulp flag zerosign | .lake/build/bin/testfloat --arch a6
 # corpus lines cover every op; `x87hw-random` checks that the random inputs
 # alone reach every fault; `x87hw-late` that the C1 checks of fst, fist
 # and fxam catch the late status read.  `swap` does not apply (one operand).
-x87hw | ulp nan flag zerosign jbit c1 indefw late | .lake/build/bin/x87hwdiff --cws up --n 2000 --seed 1 --quiet
-x87hw-random | ulp nan flag zerosign jbit c1 indefw late | .lake/build/bin/x87hwdiff --no-corpus --n 5000 --seed 1 --quiet
-x87hw-late | late c1 | .lake/build/bin/x87hwdiff --ops fst32,fst64,fist16,fist32,fxam --cws up --no-corpus --n 5000 --seed 1 --quiet
+x87hw | ulp nan flag zerosign jbit c1 indefw late | tests/.lake/build/bin/x87hwdiff --cws up --n 2000 --seed 1 --quiet
+x87hw-random | ulp nan flag zerosign jbit c1 indefw late | tests/.lake/build/bin/x87hwdiff --no-corpus --n 5000 --seed 1 --quiet
+x87hw-late | late c1 | tests/.lake/build/bin/x87hwdiff --ops fst32,fst64,fist16,fist32,fxam --cws up --no-corpus --n 5000 --seed 1 --quiet
 # The x87 sweep (binary sweep protocol): fld m32fp around zero and the
 # subnormals (DE, zero results), across the largest finites, infinity and
 # the NaNs (NaN results, invalid); fild m32int from zero.  fld and fild
 # clear C1 and fstp m80fp keeps it clear, so `late` does not apply.
-x87sweep-fld32-lo | ulp flag zerosign c1 | .lake/build/bin/x87hwdiff sweep --op fld32 --start 0 --count 0x4000 --shards 4
-x87sweep-fld32-hi | ulp nan flag c1 | .lake/build/bin/x87hwdiff sweep --op fld32 --start 0x7F7FF000 --count 0x2000 --shards 4
-x87sweep-fild32 | ulp flag zerosign c1 | .lake/build/bin/x87hwdiff sweep --op fild32 --start 0 --count 0x2000 --shards 4
-# binary128 (milestone 21).  f128diff against the oracle of tests/f128 (needs
+x87sweep-fld32-lo | ulp flag zerosign c1 | tests/.lake/build/bin/x87hwdiff sweep --op fld32 --start 0 --count 0x4000 --shards 4
+x87sweep-fld32-hi | ulp nan flag c1 | tests/.lake/build/bin/x87hwdiff sweep --op fld32 --start 0x7F7FF000 --count 0x2000 --shards 4
+x87sweep-fild32 | ulp flag zerosign c1 | tests/.lake/build/bin/x87hwdiff sweep --op fild32 --start 0 --count 0x2000 --shards 4
+# binary128.  f128diff against the oracle of tests/f128 (needs
 # `make -C tests/f128`), on the edge corpus, hard cases and random operands of
 # every op in the four rounding modes.  On x86-64 the oracle is `__float128`,
 # compared on non-NaN result bits and invalid, divide-by-zero, overflow and
 # inexact only, so `nan` does not apply there (it is in the a64 section
 # below); `dropflag` drops the lowest raised flag of each result.  The
-# known answers and the observation runs (lake test blocks `f128-kat`,
+# known answers and the observation runs (lake -d tests test blocks `f128-kat`,
 # `f128-obs`) compare everything, so every variant applies.  TestFloat f128
 # excludes NaN payloads, and its harness has no `dropflag`.
-f128diff-x86 | swap ulp flag zerosign dropflag | .lake/build/bin/f128diff --target x86 --n 200 --hard 100 --seed 1 --quiet
-f128diff-x86-spec | swap ulp flag zerosign dropflag | .lake/build/bin/f128diff --target x86 --model spec --n 200 --hard 100 --seed 1 --quiet
-f128-kat | swap ulp nan flag zerosign dropflag | .lake/build/bin/unittests --quiet --max-report 3 --only f128-kat
-f128-obs | swap ulp nan flag zerosign dropflag | .lake/build/bin/unittests --quiet --max-report 3 --only f128-obs
-testfloat-f128 | swap ulp flag zerosign | .lake/build/bin/testfloat --arch f128 --model api --modes near_even,minMag --sample 2000 --jobs 3 --quiet
+f128diff-x86 | swap ulp flag zerosign dropflag | tests/.lake/build/bin/f128diff --target x86 --n 200 --hard 100 --seed 1 --quiet
+f128diff-x86-spec | swap ulp flag zerosign dropflag | tests/.lake/build/bin/f128diff --target x86 --model spec --n 200 --hard 100 --seed 1 --quiet
+f128-kat | swap ulp nan flag zerosign dropflag | tests/.lake/build/bin/unittests --quiet --max-report 3 --only f128-kat
+f128-obs | swap ulp nan flag zerosign dropflag | tests/.lake/build/bin/unittests --quiet --max-report 3 --only f128-obs
+testfloat-f128 | swap ulp flag zerosign | tests/.lake/build/bin/testfloat --arch f128 --model api --modes near_even,minMag --sample 2000 --jobs 3 --quiet
 # --- a64 section: binary128 against the AArch64 runtime (`long double`).  Run
 # on the AArch64 machine: `scripts/fault-injection.sh f128diff-a64
 # f128diff-a64-spec` (on x86-64 these lines print SKIP and exit 77).  The
 # whole outcome is compared, NaN payloads included, with FPCR FZ and DN set
 # on a copy of every case, so every variant applies, `nan` included.
-f128diff-a64 | swap ulp nan flag zerosign dropflag | .lake/build/bin/f128diff --target a64 --n 200 --hard 100 --seed 1 --quiet
-f128diff-a64-spec | swap ulp nan flag zerosign dropflag | .lake/build/bin/f128diff --target a64 --model spec --n 200 --hard 100 --seed 1 --quiet
-# The x87 arithmetic and comparison harness (x87arithdiff, tests/hw/x87/arith.S;
-# milestone 20c).  `jbit` reads each 80-bit operand with the integer bit its
+f128diff-a64 | swap ulp nan flag zerosign dropflag | tests/.lake/build/bin/f128diff --target a64 --n 200 --hard 100 --seed 1 --quiet
+f128diff-a64-spec | swap ulp nan flag zerosign dropflag | tests/.lake/build/bin/f128diff --target a64 --model spec --n 200 --hard 100 --seed 1 --quiet
+# The x87 arithmetic and comparison harness (x87arithdiff, tests/hw/x87/arith.S).  `jbit` reads each 80-bit operand with the integer bit its
 # exponent implies; `firstnan` takes the first of two same-kind NaNs in place
 # of the larger significand; `swap` exchanges the operands (fsub as fsubr, a
 # comparison's operands); `late` runs the `_late` stubs, which read the status
@@ -261,19 +260,19 @@ f128diff-a64-spec | swap ulp nan flag zerosign dropflag | .lake/build/bin/f128di
 # fucomip) pops once fewer, with the same value in ST(0) and the same stores:
 # only TOP after the instruction and the stack after the stores show it, so
 # it applies to the lines with popping forms.  The vendor line expects C1
-# unchanged by the fcomi family on every vendor (decision 48); its `c1`
+# unchanged by the fcomi family on every vendor (tests/ORACLES.md); its `c1`
 # variant plants the SDM's rule, C1 cleared, where C1 is left unchanged.
-x87arith | ulp nan flag zerosign jbit c1 firstnan swap late pop | .lake/build/bin/x87arithdiff --family arith --cws up --n 2000 --seed 1 --quiet
-x87arith-random | ulp nan flag zerosign jbit c1 firstnan swap late pop | .lake/build/bin/x87arithdiff --family arith --no-corpus --n 5000 --seed 1 --quiet
-x87arith-sqrt | ulp nan flag zerosign jbit c1 late | .lake/build/bin/x87arithdiff --family sqrt --cws up --n 5000 --seed 1 --quiet
-x87arith-cmp | flag jbit c1 swap pop | .lake/build/bin/x87arithdiff --family cmp --cws nearest --n 2000 --seed 1 --quiet
-x87arith-vendor | flag jbit c1 swap late pop | .lake/build/bin/x87arithdiff --family vendor --cws nearest --n 2000 --seed 1 --quiet
-x87arith-seq | ulp flag jbit c1 | .lake/build/bin/x87arithdiff --family seq --cws up --n 5000 --seed 1 --quiet
-x87arith-lib | ulp flag zerosign | .lake/build/bin/x87arithdiff --family lib --cws up --no-corpus --n 5000 --seed 1 --quiet
-# The x87 arithmetic and comparisons (extF80, milestone 20c) against TestFloat.
-testfloat-x87-arith | swap ulp flag zerosign | .lake/build/bin/testfloat --funcs extF80_add,extF80_sub,extF80_mul,extF80_div,extF80_sqrt,extF80_eq,extF80_le,extF80_lt,extF80_eq_signaling,extF80_le_quiet,extF80_lt_quiet --quiet
+x87arith | ulp nan flag zerosign jbit c1 firstnan swap late pop | tests/.lake/build/bin/x87arithdiff --family arith --cws up --n 2000 --seed 1 --quiet
+x87arith-random | ulp nan flag zerosign jbit c1 firstnan swap late pop | tests/.lake/build/bin/x87arithdiff --family arith --no-corpus --n 5000 --seed 1 --quiet
+x87arith-sqrt | ulp nan flag zerosign jbit c1 late | tests/.lake/build/bin/x87arithdiff --family sqrt --cws up --n 5000 --seed 1 --quiet
+x87arith-cmp | flag jbit c1 swap pop | tests/.lake/build/bin/x87arithdiff --family cmp --cws nearest --n 2000 --seed 1 --quiet
+x87arith-vendor | flag jbit c1 swap late pop | tests/.lake/build/bin/x87arithdiff --family vendor --cws nearest --n 2000 --seed 1 --quiet
+x87arith-seq | ulp flag jbit c1 | tests/.lake/build/bin/x87arithdiff --family seq --cws up --n 5000 --seed 1 --quiet
+x87arith-lib | ulp flag zerosign | tests/.lake/build/bin/x87arithdiff --family lib --cws up --no-corpus --n 5000 --seed 1 --quiet
+# The x87 arithmetic and comparisons (extF80) against TestFloat.
+testfloat-x87-arith | swap ulp flag zerosign | tests/.lake/build/bin/testfloat --funcs extF80_add,extF80_sub,extF80_mul,extF80_div,extF80_sqrt,extF80_eq,extF80_le,extF80_lt,extF80_eq_signaling,extF80_le_quiet,extF80_lt_quiet --quiet
 # The x87 instructions under the full control word (x87execdiff,
-# tests/hw/x87/exec.S; milestone 20d): every op with an exec function, under
+# tests/hw/x87/exec.S): every op with an exec function, under
 # precision control single/double/extended, each rounding control and each
 # mask setting, with a random preset status word.  `pcignored` rounds at
 # 64 bits whatever the precision control; `norebias` writes the masked
@@ -290,9 +289,9 @@ testfloat-x87-arith | swap ulp flag zerosign | .lake/build/bin/testfloat --funcs
 # uses the targeted and random families only; `x87exec-corpus` checks that
 # the 20c/20a corpus alone reaches the model faults (memstore is left to
 # `x87exec-store`, which checks that the store family alone reaches it).
-x87exec | pcignored norebias memstore priority cmpcodes noes noneum | .lake/build/bin/x87execdiff --corpus none --n 10 --seed 1 --quiet
-x87exec-corpus | pcignored norebias priority cmpcodes noes | .lake/build/bin/x87execdiff --family corpus --rcs nearest,up --seed 1 --quiet
-x87exec-store | memstore noes noneum | .lake/build/bin/x87execdiff --ops fst32,fstp32,fst64,fstp64 --family store --n 50 --seed 1 --quiet
+x87exec | pcignored norebias memstore priority cmpcodes noes noneum | tests/.lake/build/bin/x87execdiff --corpus none --n 10 --seed 1 --quiet
+x87exec-corpus | pcignored norebias priority cmpcodes noes | tests/.lake/build/bin/x87execdiff --family corpus --rcs nearest,up --seed 1 --quiet
+x87exec-store | memstore noes noneum | tests/.lake/build/bin/x87execdiff --ops fst32,fstp32,fst64,fstp64 --family store --n 50 --seed 1 --quiet
 # The x87 arithmetic under precision control (extF80 at rounding precision
-# 32 and 64, milestone 20d) against TestFloat.
-testfloat-x87-pc | swap ulp flag zerosign | .lake/build/bin/testfloat --funcs extF80_add/rp32,extF80_sub/rp32,extF80_mul/rp32,extF80_div/rp32,extF80_sqrt/rp32,extF80_add/rp64,extF80_sub/rp64,extF80_mul/rp64,extF80_div/rp64,extF80_sqrt/rp64 --quiet
+# 32 and 64) against TestFloat.
+testfloat-x87-pc | swap ulp flag zerosign | tests/.lake/build/bin/testfloat --funcs extF80_add/rp32,extF80_sub/rp32,extF80_mul/rp32,extF80_div/rp32,extF80_sqrt/rp32,extF80_add/rp64,extF80_sub/rp64,extF80_mul/rp64,extF80_div/rp64,extF80_sqrt/rp64 --quiet

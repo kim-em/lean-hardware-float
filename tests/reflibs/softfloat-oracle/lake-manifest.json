@@ -6,7 +6,7 @@
    "name": "«softfloat-core-operators»",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
-   "dir": "../../../.lake/reflibs/softfloat-lean-code/core-operators",
+   "dir": "../../.lake/reflibs/softfloat-lean-code/core-operators",
    "copy": false,
    "configFile": "lakefile.toml"}],
  "name": "«softfloat-oracle»",

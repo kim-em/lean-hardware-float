@@ -12,7 +12,7 @@
 # Usage: a64-hw-tests.sh [selfcheck|ci|nightly]
 #   selfcheck (default): the checks above only;
 #   ci, nightly: then the hardware differential tests through the Lean
-#   harness (`lake exe a64hwdiff`, tests/lean/X86FloatTest/A64HwDiff.lean):
+#   harness (`lake -d tests exe a64hwdiff`, tests/HardwareFloatTest/A64HwDiff.lean):
 #   the reference implementation (model `ref`) in FPCR = 0 and the three
 #   directed rounding modes, the compiled public API (`api`, which runs the
 #   reference implementation through @[csimp]), the specification (`spec`),
@@ -27,7 +27,7 @@
 #   FZ16, DN, AHP and RN/RZ, random inputs only); it is skipped, with a
 #   SKIP line, where none sticks (Graviton4).  Every run
 #   but the `--no-corpus` ones also checks the corpus
-#   (tests/lean/X86FloatTest/A64Gen.lean), and a quarter of the random
+#   (tests/HardwareFloatTest/A64Gen.lean), and a quarter of the random
 #   commands start from a random nonzero FPSR.
 #   Sample budget per op and setting: ci n=10^7 for ref in FPCR = 0 (PLAN.md's
 #   10^7 random inputs per op in CI), 2*10^5 in each directed rounding
@@ -61,7 +61,7 @@ if [[ $(uname -m) != aarch64 ]]; then
   exit 2
 fi
 make -s -C tests/hw/a64
-drv=.lake/hw/a64float-hw
+drv=tests/.lake/hw/a64float-hw
 
 # Protocol: one flushed reply per command on a persistent pipe.
 coproc DRV { "$drv" 2>/dev/null; }
@@ -105,8 +105,8 @@ if [[ $mode == nightly ]]; then
 else
   echo "seed=$seed (replay with SEED=$seed $0 $mode)"
 fi
-lake build -q a64hwdiff
-hw=.lake/build/bin/a64hwdiff
+lake -d tests build -q a64hwdiff
+hw=tests/.lake/build/bin/a64hwdiff
 st=0
 run() { echo "== a64hwdiff $*"; "$hw" --seed "$seed" --quiet "$@" || st=1; }
 run --model ref --n "$n" --envs default

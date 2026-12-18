@@ -8,9 +8,9 @@
 # `lake env lean --run`, which loads FloatLib's built .olean files.
 name = "floatlib_oracle"
 version = "0.1.0"
-packagesDir = "../../../.lake/reflibs/FloatLib/.lake/packages"
+packagesDir = "../../.lake/reflibs/FloatLib/.lake/packages"
 allowNonModules = true
 
 [[require]]
 name = "floatlib"
-path = "../../../.lake/reflibs/FloatLib"
+path = "../../.lake/reflibs/FloatLib"

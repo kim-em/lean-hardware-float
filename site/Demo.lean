@@ -551,7 +551,7 @@ tag := "fast"
 
 Because of the `@[csimp]` lemmas, the compiled fixed-width API almost never runs
 the {name}`Rat` specification. The exception is the x86 unsigned Annex F
-conversions. `lake test` calls the compiled API from a
+conversions. `lake -d tests test` calls the compiled API from a
 downstream `module` and measures it against the reference implementation.
 On an AMD EPYC 9R14, the integer code for x86 {name X86Float.F64.add}`F64.add` runs at about 2.5
 million calls per second. That is about 20 times the integer reference, which is itself proved
@@ -643,7 +643,7 @@ says exactly which parts of an outcome each oracle compares.
 - *glibc*: `strtod` and `strtof` check literal parsing in four rounding
   modes. `printf` checks shortest decimal printing. Hex output is read back
   with `strtod` and `strtof`.
-- *`lake test`*: this needs no external tools. It checks tiny formats
+- *`lake -d tests test`*: this needs no external tools. It checks tiny formats
   exhaustively against a brute-force oracle under both policies. It checks
   the compiled API against `Ref` in all six modes. It checks the bit
   examples of `docs/SPEC.md`, the C view against the C contract, `bfcvt`

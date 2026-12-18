@@ -3,8 +3,8 @@
 # Released under the Apache License 2.0; see LICENSE.
 #
 # Exhaustive tests of A64 `bfcvt` (single to bfloat16) against the
-# independent FPConvertBF oracle (tests/lean/X86FloatTest/A64BFOracle.lean),
-# with `a64bfcvt spec` (PLAN.md, milestone 16; tests/ORACLES.md).  Any host.
+# independent FPConvertBF oracle (tests/HardwareFloatTest/A64BFOracle.lean),
+# with `a64bfcvt spec` (PLAN.md; tests/ORACLES.md).  Any host.
 #
 # The sweeps (`list`):
 #   * every one of the 2^32 binary32 operands in the four RMode settings
@@ -36,7 +36,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:?usage: a64-bfcvt-tests.sh nightly <shard> <nshards> [model] | one <fpcr> <all|edge> [model] | list}
 cores=${CORES:-$(nproc)}
-bin=.lake/build/bin/a64bfcvt
+bin=tests/.lake/build/bin/a64bfcvt
 
 sweeps() {
   local rm c
