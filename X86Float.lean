@@ -65,6 +65,7 @@ public import X86Float.LeanFloatSInt
 -- x87 extended precision and `long double`
 public import X86Float.X87.Policy
 public import X86Float.X87.Spec
+public import X86Float.X87.Ext
 public import X86Float.X87.Arith
 public import X86Float.X87.RefArith
 public import X86Float.X87.Ref
@@ -83,14 +84,19 @@ public import X86Float.X87.FastSqrt
 public import X86Float.X87.FastArith
 public import X86Float.X87.FastFma
 public import X86Float.X87.FastCmp
+public import X86Float.X87.FastPCRound
+public import X86Float.X87.FastPC
+public import X86Float.X87.FastPCSqrt
+public import X86Float.X87.FastExec
+public import X86Float.X87.API
 public import X86Float.X87.Csimp
-public import X86Float.X87.CsimpArith
 public import X86Float.X87.Literal
 public import X86Float.X87.Print
 public import X86Float.X87.Env
 public import X86Float.X87.PC
 public import X86Float.X87.Exec
 public import X86Float.X87.TheoryExec
+public import X86Float.X87.APIEnv
 public import X86Float.Consumer.X87
 public import X86Float.C.LongDouble.Policy
 public import X86Float.C.LongDouble
@@ -134,5 +140,6 @@ Scalar SSE/SSE2 and FMA3 floating point under the MXCSR, and the x87
   `Float32` against this model;
 * `X86Float.X87`: the x87 format, its arithmetic, conversions, literals,
   printing, control word and execution (`X86Float/X87/`), and
-  `C.LongDouble` on it.
+  `C.LongDouble` on it; the public operations are on the value type
+  `X87.Ext` (`X86Float/X87/API.lean`, `X86Float/X87/APIEnv.lean`).
 -/

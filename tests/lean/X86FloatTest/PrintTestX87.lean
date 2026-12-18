@@ -8,9 +8,9 @@ import X86FloatTest.X87Hw
 open IEEEFloat
 
 /-!
-# Printing tests, x87 `long double` (milestone 20b)
+# Printing tests, x87 `long double`
 
-`printtest --x87`: `X87.toHexString` and `X87.toShortestDecimal` on 80-bit
+`printtest --x87`: `X87.Ext.toHexString` and `X87.Ext.toShortestDecimal` on 80-bit
 encodings of every class against glibc (`tests/literals/shortest_oracle.c`,
 queries with type `l`).  The harness reads each pattern itself (sign,
 exponent, integer bit `J`, fraction), and computes its class, its exact
@@ -18,10 +18,10 @@ value `(J·2^63 + f) · 2^(max(e,1) - 16446)` and the canonical encoding a
 parser must return (the pattern itself, or for a pseudo-denormal the
 normal with exponent 1 and the same sign and fraction).  For each pattern:
 
-* the hex string reads back through `X87.parseHexOutput` as the canonical
+* the hex string reads back through `X87.Ext.parseHexOutput` as the canonical
   encoding; an unsupported encoding (`J = 0` with a nonzero exponent) prints
-  exactly as `[-]x87:0x` and its 20 hex digits, from `X87.toHexString` and
-  from `X87.toShortestDecimal` with and without the suffix;
+  exactly as `[-]x87:0x` and its 20 hex digits, from `X87.Ext.toHexString`
+  and from `X87.Ext.toShortestDecimal` with and without the suffix;
 * for a finite value (canonical finite or pseudo-denormal):
   * the digit count of the `L`-suffixed shortest decimal equals the
     oracle's (`printf("%.*Le")` in FE_DOWNWARD, FE_TOWARDZERO, FE_UPWARD
@@ -30,7 +30,7 @@ normal with exponent 1 and the same sign and fraction).  For each pattern:
     pseudo-denormal as a denormal, so the oracle is given the canonical
     encoding;
   * the decimal and the `L`-suffixed hex string read back as the
-    canonical encoding through `X87.ofSignedLiteral?` and through `strtold`;
+    canonical encoding through `X87.Ext.ofSignedLiteral?` and through `strtold`;
   * the exact value of the hex string, read by the harness, is the
     pattern's value, and so is that of glibc's `printf("%La")` of the raw
     pattern (read by the same reader; glibc prints `0x8.…p` forms), which is
@@ -130,19 +130,20 @@ def printed (pf : PrintFault) (n : Nat) : Nat :=
   | .zeroSign => if cls80 n == .finite && n % 2 ^ 79 == 0 then n ^^^ 2 ^ 79 else n
   | _ => n
 
-def f80 (n : Nat) : X87.F80 := BitVec.ofNat 80 n
+/-- The x87 value with the 80-bit encoding `n`. -/
+def ext80 (n : Nat) : X87.Ext := X87.Ext.ofBits (BitVec.ofNat 80 n)
 
-/-- The decimal string under test. -/
+/-- The library's reader: the encoding `X87.Ext.ofSignedLiteral?` reads `s` as. -/
 def readC (s : String) : Option Nat :=
-  match X87.ofSignedLiteral? s with
-  | .ok (b, _) => some b.toNat
+  match X87.Ext.ofSignedLiteral? s with
+  | .ok (b, _) => some b.toBits.toNat
   | .error _ => none
 
 /-- The decimal string under test.  The `digits` fault appends digits to a
 nonzero value, and only when the longer string still reads back to the same
 bits; zeros are left alone. -/
 def decString (pf : PrintFault) (n : Nat) : String :=
-  let s := X87.toShortestDecimal (f80 (printed pf n)) true
+  let s := (ext80 (printed pf n)).toShortestDecimal true
   if !pf.digits then s else
   match parseOutput s 'L' with
   | some d =>
@@ -156,9 +157,9 @@ def decString (pf : PrintFault) (n : Nat) : String :=
 def runBatch (r : Report) (tag : String) (xs : Array Nat) (pf : PrintFault := {}) : IO Report := do
   let mut r := r
   for n in xs do
-    let s := X87.toHexString (f80 (printed pf n))
+    let s := (ext80 (printed pf n)).toHexString
     r := { r with checks := r.checks + 1 }
-    if (X87.parseHexOutput s).map BitVec.toNat != some (canon80 n) then
+    if (X87.Ext.parseHexOutput s).map (·.toBits.toNat) != some (canon80 n) then
       r ← r.fail s!"{tag} x87 hex round trip {hex20 n}: {s}"
     if cls80 n == .unsupported then
       r := { r with checks := r.checks + 1 }
@@ -166,16 +167,16 @@ def runBatch (r : Report) (tag : String) (xs : Array Nat) (pf : PrintFault := {}
         r ← r.fail s!"{tag} x87 raw form {hex20 n}: {s}, want {rawForm n}"
       for sfx in [false, true] do
         r := { r with checks := r.checks + 1 }
-        let d := X87.toShortestDecimal (f80 (printed pf n)) sfx
+        let d := (ext80 (printed pf n)).toShortestDecimal sfx
         if d != rawForm n then
           r ← r.fail s!"{tag} x87 decimal raw form {hex20 n}: {d}, want {rawForm n}"
   let fin := xs.filter isFin
   let infs := xs.filter (cls80 · == .inf)
   let decs := fin.map (decString pf)
-  let hexsL := fin.map fun n => X87.toHexString (f80 (printed pf n)) true
+  let hexsL := fin.map fun n => (ext80 (printed pf n)).toHexString true
   let qs := fin.map (fun n => s!"K l {hex20 (canon80 n % 2 ^ 79)}") ++ decs.map (s!"C l " ++ ·) ++
     hexsL.map (s!"C l " ++ ·) ++ fin.map (fun n => s!"A l {hex20 n}") ++
-    infs.map fun n => s!"C l {X87.toHexString (f80 (printed pf n))}"
+    infs.map fun n => s!"C l {(ext80 (printed pf n)).toHexString}"
   let ans ← runOracle qs
   let nf := fin.size
   for i in [0:nf] do

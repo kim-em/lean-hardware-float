@@ -7,10 +7,10 @@ import X86Float
 /-!
 # x87 printing examples
 
-`X87.toHexString` and `X87.toShortestDecimal` on one encoding of each
-class (milestone 20b; `lake test` block `x87-print`), with and without the
-`L` suffix, and the read-back through `X87.parseHexOutput` and
-`X87.ofSignedLiteral?`.  An unsupported encoding prints in the raw form
+`X87.Ext.toHexString` and `X87.Ext.toShortestDecimal` on one encoding of
+each class (`lake test` block `x87-print`), with and without the `L`
+suffix, and the read-back through `X87.Ext.parseHexOutput` and
+`X87.Ext.ofSignedLiteral?`.  An unsupported encoding prints in the raw form
 from both printers.  The finite decimal strings were checked against
 glibc by `lake exe printtest --x87`.  Encodings are written as the 16-bit
 sign-and-exponent and the 64-bit significand.
@@ -20,7 +20,8 @@ namespace X87PrintExamples
 
 open IEEEFloat X86Float X87
 
-def x80 (se : Nat) (m : Nat) : F80 := BitVec.ofNat 80 (se * 2 ^ 64 + m)
+/-- The x87 value with sign-and-exponent word `se` and significand `m`. -/
+def x80 (se : Nat) (m : Nat) : Ext := Ext.ofBits (BitVec.ofNat 80 (se * 2 ^ 64 + m))
 
 def hex (n : Nat) : String := String.ofList (Nat.toDigits 16 n)
 
@@ -30,13 +31,14 @@ parsers read back (the encoding itself, or for a pseudo-denormal the
 canonical normal). -/
 structure Ex where
   name : String
-  x : F80
+  x : Ext
   hex : String
   hexL : String
   decL : Option String
-  back : F80
+  back : Ext
 
-def ex (name : String) (x : F80) (h hL : String) (d : Option String) (back : Option F80 := none) : Ex :=
+def ex (name : String) (x : Ext) (h hL : String) (d : Option String) (back : Option Ext := none) :
+    Ex :=
   ⟨name, x, h, hL, d, back.getD x⟩
 
 def examples : List Ex := [
@@ -81,26 +83,26 @@ def check (quiet : Bool := false) : IO (Nat × Nat) := do
   let mut n := 0
   for e in examples do
     let mut errs : List String := []
-    let h := toHexString e.x
-    let hL := toHexString e.x true
+    let h := e.x.toHexString
+    let hL := e.x.toHexString true
     if h != e.hex then errs := errs ++ [s!"hex {h}, want {e.hex}"]
     if hL != e.hexL then errs := errs ++ [s!"hex L {hL}, want {e.hexL}"]
-    if (parseHexOutput h).map BitVec.toNat != some e.back.toNat then
-      errs := errs ++ [s!"parseHexOutput {h}: {(parseHexOutput h).map (hex ·.toNat)}"]
-    if e.x.cls.isUnsupported then
+    if Ext.parseHexOutput h != some e.back then
+      errs := errs ++ [s!"parseHexOutput {h}: {(Ext.parseHexOutput h).map (hex ·.toBits.toNat)}"]
+    if e.x.isUnsupported then
       -- the decimal printer gives the raw form too, never a number
       for sfx in [false, true] do
-        let s := toShortestDecimal e.x sfx
+        let s := e.x.toShortestDecimal sfx
         if s != e.hex then errs := errs ++ [s!"decimal (suffix {sfx}) {s}, want {e.hex}"]
-        if (parseHexOutput s).map BitVec.toNat != some e.x.toNat then
+        if Ext.parseHexOutput s != some e.x then
           errs := errs ++ [s!"parseHexOutput of decimal {s}"]
     if let some d := e.decL then
-      let s := toShortestDecimal e.x true
+      let s := e.x.toShortestDecimal true
       if s != d then errs := errs ++ [s!"decimal {s}, want {d}"]
-      if toShortestDecimal e.x ++ "L" != s then errs := errs ++ ["decimal without suffix"]
+      if e.x.toShortestDecimal ++ "L" != s then errs := errs ++ ["decimal without suffix"]
       for str in [s, hL] do
-        match ofSignedLiteral? str with
-        | .ok (b, _) => if b != e.back then errs := errs ++ [s!"ofSignedLiteral? {str}: {hex b.toNat}"]
+        match Ext.ofSignedLiteral? str with
+        | .ok (b, _) => if b != e.back then errs := errs ++ [s!"ofSignedLiteral? {str}: {hex b.toBits.toNat}"]
         | .error _ => errs := errs ++ [s!"ofSignedLiteral? {str}: rejected"]
     n := n + 1
     if errs.isEmpty then

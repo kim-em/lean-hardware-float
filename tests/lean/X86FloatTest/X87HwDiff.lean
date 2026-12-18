@@ -10,7 +10,8 @@ import X86FloatTest.X87Hw
 `x87hwdiff` compares the x87 driver (`tests/hw/x87`) with `X86Float.X87`:
 the result bits, the six flags, `C1`, and for `fxam` the class codes.
 Each (op, control word) runs the edge corpus of its operand kind, then
-`--n` seeded random operands, as a parallel task.
+`--n` seeded random operands, as a parallel task; at most `--jobs`
+(default 16) tasks run at once.
 
 `x87hwdiff sweep` runs a range of 32-bit operands of `fld32` or `fild32`
 through the driver's binary sweep command (the exhaustive 2^32 sweeps).
@@ -37,6 +38,8 @@ structure Config where
   corpus : Bool := true
   batch : Nat := 50000
   quiet : Bool := false
+  /-- The most (op, control word) tasks running at once. -/
+  jobs : Nat := defaultJobs
 
 structure Tally where
   checked : Nat := 0
@@ -105,14 +108,13 @@ def runAll (cfg : Config) : IO UInt32 := do
       IO.println s!"ERROR: the driver has no op {op.name}"
       return 3
     for cw in cfg.cws do
-      jobs := jobs.push (op, cw, ← IO.asTask (runOpCw cfg op cw) (prio := .dedicated))
-  let mut total : Tally := {}
-  for (op, cw, task) in jobs do
-    let t ← IO.ofExcept task.get
+      jobs := jobs.push (do return (op, cw, ← runOpCw cfg op cw))
+  let total ← boundedFold cfg.jobs jobs ({} : Tally) fun total r => do
+    let (op, cw, t) ← IO.ofExcept r
     for l in t.log do IO.println l
     if !cfg.quiet then
       IO.println s!"{op.name} {cw.1}: checked={t.checked} failures={t.failures}"
-    total := total.add t
+    return total.add t
   IO.println s!"TOTAL checked={total.checked} failures={total.failures} errors={total.errors}"
   if total.errors > 0 then
     IO.println s!"ERROR: {total.errors} driver error replies"
@@ -153,6 +155,7 @@ def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :
     | none => .error s!"bad --batch {v}"
   | "--no-corpus" :: r => parseArgs r { cfg with corpus := false }
   | "--quiet" :: r => parseArgs r { cfg with quiet := true }
+  | "--jobs" :: v :: r => do parseArgs r { cfg with jobs := ← parseJobs v }
   | a :: _ => .error s!"unknown argument {a}"
 
 /-! ## Exhaustive sweeps -/

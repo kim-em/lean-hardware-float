@@ -7,7 +7,7 @@ import X86FloatTest.X87HwDiff
 open X86FloatTest.X87Hw
 
 /-- `x87hwdiff [--n N] [--seed S] [--ops a,b] [--cws nearest,down,up,zero]
-[--fault f] [--no-corpus] [--quiet] [--driver path]`, or `x87hwdiff sweep ...`.
+[--fault f] [--no-corpus] [--quiet] [--driver path] [--jobs J]`, or `x87hwdiff sweep ...`.
 See `X86FloatTest.X87HwDiff` for the exit statuses; any uncaught I/O error
 is an infrastructure error (status 3). -/
 def main (args : List String) : IO UInt32 := do

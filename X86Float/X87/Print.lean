@@ -60,7 +60,7 @@ open IEEEFloat.Literal Grammar RoundInterval
 /-! ## The printers -/
 
 /-- The `L` suffix of a finite output, when `suffix` is set. -/
-def lSuffixChars (b : Bits fmt) (suffix : Bool) : List Char :=
+private def lSuffixChars (b : Bits fmt) (suffix : Bool) : List Char :=
   if suffix ∧ b.bexp ≠ fmt.maxBExp then ['L'] else []
 
 /-- `x87:0x`, the prefix of the raw form. -/
@@ -77,13 +77,13 @@ pseudo-denormal, none for an unsupported encoding), as characters.  (The
 printers are stated over `x.operand` through such functions: the kernel
 cannot unfold a `match` on `x.operand` at `Format.x87` for a variable `x`,
 see `docs/SPEC.md` §23.) -/
-def hexCharsOf (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List Char :=
+private def hexCharsOf (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List Char :=
   match o with
   | some (b, _) => Literal.toHexChars b ++ lSuffixChars b suffix
   | none => rawHexChars x
 
 /-- The hex printer, as characters. -/
-@[irreducible] def toHexChars (x : F80) (suffix : Bool) : List Char := hexCharsOf x.operand x suffix
+@[irreducible, no_expose] def toHexChars (x : F80) (suffix : Bool) : List Char := hexCharsOf x.operand x suffix
 
 /-- **Exact hex printing of an 80-bit encoding.**  A canonical or
 pseudo-denormal encoding prints as `toHexString Format.x87` of its operand:
@@ -97,13 +97,13 @@ def toHexString (x : F80) (suffix : Bool := false) : String :=
 /-- The shortest decimal printer on the operand `o` of `x`, as characters:
 the generic shortest decimal of the operand, then `L` when `suffix` is
 set; the raw form for an encoding without an operand. -/
-def decCharsOf (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List Char :=
+private def decCharsOf (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List Char :=
   match o with
   | some (b, _) => (toShortestDec b).render false ++ if suffix then ['L'] else []
   | none => rawHexChars x
 
 /-- The shortest decimal printer, as characters. -/
-@[irreducible] def toDecChars (x : F80) (suffix : Bool) : List Char := decCharsOf x.operand x suffix
+@[irreducible, no_expose] def toDecChars (x : F80) (suffix : Bool) : List Char := decCharsOf x.operand x suffix
 
 /-- **Shortest decimal printing of an 80-bit encoding**: the generic
 `toShortestDecimal Format.x87` of its operand (canonical encodings and
@@ -115,7 +115,7 @@ def toShortestDecimal (x : F80) (suffix : Bool := false) : String :=
   String.ofList (toDecChars x suffix)
 
 /-- `decCharsOf` with the search on natural numbers. -/
-def decCharsOfFast (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List Char :=
+private def decCharsOfFast (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : List Char :=
   match o with
   | some (b, _) =>
     let r := shortestCoreFast b
@@ -123,10 +123,10 @@ def decCharsOfFast (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) : L
   | none => rawHexChars x
 
 /-- `toShortestDecimal` with the search on natural numbers. -/
-def toShortestDecimalImpl (x : F80) (suffix : Bool := false) : String :=
+@[no_expose] def toShortestDecimalImpl (x : F80) (suffix : Bool := false) : String :=
   String.ofList (decCharsOfFast x.operand x suffix)
 
-theorem decCharsOfFast_eq (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) :
+private theorem decCharsOfFast_eq (o : Option (Bits fmt × Bool)) (x : F80) (suffix : Bool) :
     decCharsOfFast o x suffix = decCharsOf o x suffix := by
   cases o with
   | none => rfl
@@ -160,7 +160,7 @@ theorem ofCanon_pseudoDenormal (x : F80) : ofCanon (Bits.ofFields x.sign 1 x.fra
 theorem bexp_pseudo (x : F80) : (Bits.ofFields x.sign 1 x.frac : Bits fmt).bexp = 1 :=
   Bits.bexp_ofFields (by decide) (Bits.frac_lt x.dropJ)
 
-theorem toHexChars_of_operand {x : F80} {b : Bits fmt} {d : Bool} (h : x.operand = some (b, d))
+private theorem toHexChars_of_operand {x : F80} {b : Bits fmt} {d : Bool} (h : x.operand = some (b, d))
     (suffix : Bool) : toHexChars x suffix = Literal.toHexChars b ++ lSuffixChars b suffix := by
   unfold toHexChars; rw [h]; rfl
 
@@ -553,6 +553,80 @@ theorem toShortestDecimal_closest_canonical {x : F80} (hc : x.isCanonical = true
             Bridge.sigDigits (toShortestDecimal x true) + 1)) := by
   rw [← ofCanon_dropJ_of_isCanonical hc] at hs
   exact toShortestDecimal_closest (operand_of_isCanonical hc) hfin hs hd hk
+
+/-! ## On `Ext` -/
+
+namespace Ext
+
+/-- `X87.toHexString` of the encoding. -/
+def toHexString (x : Ext) (suffix : Bool := false) : String := X87.toHexString x.toBits suffix
+
+/-- `X87.toShortestDecimal` of the encoding. -/
+def toShortestDecimal (x : Ext) (suffix : Bool := false) : String :=
+  X87.toShortestDecimal x.toBits suffix
+
+/-- The reader of the unsuffixed hex output: `X87.parseHexOutput`, as a
+value.  It reads the hex form of every value with an operand, the special
+forms `[-]inf`, `[-]qnan:0xP`, `[-]snan:0xP`, and the raw form
+`[-]x87:0x…` of an unsupported encoding. -/
+def parseHexOutput (s : String) : Option Ext := (X87.parseHexOutput s).map ofBits
+
+/-- **Hex read-back, canonical encodings**: the exact value. -/
+theorem parseHexOutput_toHexString {x : Ext} (hc : x.toBits.isCanonical = true) :
+    Ext.parseHexOutput x.toHexString = some x := by
+  unfold Ext.parseHexOutput Ext.toHexString
+  rw [X87.parseHexOutput_toHexString hc]
+  show some (ofBits x.toBits) = _
+  rw [ofBits_toBits]
+
+/-- **Hex read-back, unsupported encodings**: the exact value, from the raw
+form. -/
+theorem parseHexOutput_toHexString_unsupported {x : Ext} (hu : x.toBits.cls.isUnsupported = true) :
+    Ext.parseHexOutput x.toHexString = some x := by
+  unfold Ext.parseHexOutput Ext.toHexString
+  rw [X87.parseHexOutput_toHexString_unsupported hu]
+  show some (ofBits x.toBits) = _
+  rw [ofBits_toBits]
+
+/-- The printed form of `ToString`: for an encoding with an operand (a
+canonical encoding or a pseudo-denormal), `Literal.toValueChars` of the
+operand, the shortest decimal of a finite value and `[-]inf`, `[-]qnan:0xP`
+or `[-]snan:0xP` otherwise, as `IEEEFloat.F64` prints; the raw form
+`[-]x87:0x…` for an unsupported encoding. -/
+def toValueString (x : Ext) : String :=
+  match x.toBits.operand with
+  | some (b, _) => String.ofList (Literal.toValueChars b)
+  | none => String.ofList (rawHexChars x.toBits)
+
+instance : ToString Ext := ⟨toValueString⟩
+
+theorem toString_def (x : Ext) : toString x = toValueString x := rfl
+
+/-- **Shortest decimal, public round trip.**  `Ext.ofSignedLiteral?` reads
+the `L`-suffixed shortest decimal string of every canonical finite value
+as exactly that value. -/
+theorem ofSignedLiteral?_toShortestDecimal {x : Ext} (hc : x.toBits.isCanonical = true)
+    (hfin : x.toBits.bexp ≠ fmt.maxBExp) :
+    ∃ fl, Ext.ofSignedLiteral? (x.toShortestDecimal true) = .ok (x, fl) := by
+  obtain ⟨fl, h⟩ := X87.ofSignedLiteral?_toShortestDecimal hc hfin
+  refine ⟨fl, ?_⟩
+  unfold Ext.ofSignedLiteral? Ext.toShortestDecimal
+  rw [h]
+  show Except.ok (ofBits x.toBits, fl) = _
+  rw [ofBits_toBits]
+
+/-- **Hex, public round trip.** -/
+theorem ofSignedLiteral?_toHexString {x : Ext} (hc : x.toBits.isCanonical = true)
+    (hfin : x.toBits.bexp ≠ fmt.maxBExp) :
+    ∃ fl, Ext.ofSignedLiteral? (x.toHexString true) = .ok (x, fl) := by
+  obtain ⟨fl, h⟩ := X87.ofSignedLiteral?_toHexString hc hfin
+  refine ⟨fl, ?_⟩
+  unfold Ext.ofSignedLiteral? Ext.toHexString
+  rw [h]
+  show Except.ok (ofBits x.toBits, fl) = _
+  rw [ofBits_toBits]
+
+end Ext
 
 end X87
 end X86Float

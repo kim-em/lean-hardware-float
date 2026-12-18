@@ -18,9 +18,9 @@ open IEEEFloat
 /-!
 # Theory of the full control word
 
-* **Masked projection** (`exec…_masked`, `…Env_iff_exec…`): with every
+* **Masked projection** (`exec…_masked`, `…Env_iff`): with every
   exception masked, precision control extended and no fault pending,
-  each `exec…` is the `…Env` operation.
+  each `exec…` is the masked operation `Masked.…Env`.
 * **Sticky status** (`exec…_sticky`): the flags, `ES` and `B` never
   decrease, and the control word is never changed.
 * **No write** (`resolve_…`, `execFst32_noWrite` …): an unmasked
@@ -35,7 +35,7 @@ open IEEEFloat
   clears it; the rebiased result's `C1` is that of its rounding.
 * **Precision control**: rounding at `PC` is `round` at `⟨15, p⟩`, its
   80-bit encoding is exact (`pcRoundBits_decode`), it is monotone
-  (`pcRoundBits_mono`), and at `PC` extended it is the 20c rounding
+  (`pcRoundBits_mono`), and at `PC` extended it is the masked rounding
   (`pcFinite_extended`, `arithPC_extended`).
 * **Rebias** (`rebias_flags`): for every scaled value in the extended
   normal range the rebiased rounding raises neither overflow nor
@@ -333,7 +333,7 @@ theorem fldcw_grows (env : Env) (cw : BitVec 16) : SW.Grows env.sw (env.fldcw cw
 
 end Env
 
-/-! ## Masked projection: `exec…` is the 20c `…Env` -/
+/-! ## Masked projection: `exec…` is `Masked.…Env` -/
 
 section Masked
 variable {env : Env} (h : env.inScope = true) (hes : env.sw.es = false)
@@ -407,19 +407,19 @@ theorem execFisttp_masked (w : Nat) (x : F80) :
   unfold execFisttp; rw [Env.ready?_of_inScope h hes]; simp only [Option.map_some]
   rw [resolve_inScope h]
 
-/-! ### The relation with the 20c `…Env` operations -/
+/-! ### The relation with the masked operations -/
 
 omit hes in
-/-- **The 20c environment operations are the masked instances**: on an
+/-- **The masked operations are the masked instances**: on an
 environment in scope with no fault pending, `…Env env = some (r, env')`
 exactly when `exec… env` writes `r` with the status word of `env'` (and
 `env'` is `env` with that status word).  Stated once, generically, for every
-`Env.run` operation whose `exec…` is its masked resolution. -/
+`Masked.run` operation whose `exec…` is its masked resolution. -/
 theorem run_iff_exec {α : Type} (op : RoundingMode → α × Status) (p : α × Status)
     (hp : op env.mode = p) (e : Option (Step α))
     (he : e = some ⟨some p.1, (env.record p.2).sw, true⟩) (r : α) (env' : Env) :
-    env.run op = some (r, env') ↔ env' = env.after ⟨some r, env'.sw, true⟩ ∧ e = some ⟨some r, env'.sw, true⟩ := by
-  rw [Env.run_of_inScope h, he, hp]
+    Masked.run env op = some (r, env') ↔ env' = env.after ⟨some r, env'.sw, true⟩ ∧ e = some ⟨some r, env'.sw, true⟩ := by
+  rw [Masked.run_of_inScope h, he, hp]
   unfold Env.ok Env.after Env.record
   obtain ⟨p1, p2⟩ := p
   rcases env' with ⟨cw', sw'⟩
@@ -429,52 +429,52 @@ theorem run_iff_exec {α : Type} (op : RoundingMode → α × Status) (p : α ×
   · rintro ⟨h1, h2, h3⟩; exact ⟨h2, h1.symm, h3⟩
 
 theorem arithRegEnv_iff (op : ArithOp) (x y : F80) (r : F80) (env' : Env) :
-    arithRegEnv env op x y = some (r, env') ↔
+    Masked.arithRegEnv env op x y = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execArithReg env op x y = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun rm => arithReg op rm x y) (arithReg op env.mode x y) rfl _ (execArithReg_masked h hes op x y) r env'
 
 theorem fsqrtEnv_iff (x r : F80) (env' : Env) :
-    fsqrtEnv env x = some (r, env') ↔
+    Masked.fsqrtEnv env x = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execFsqrt env x = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun rm => fsqrt rm x) (fsqrt env.mode x) rfl _ (execFsqrt_masked h hes x) r env'
 theorem arithM32Env_iff (op : ArithOp) (x : F80) (m : BitVec 32) (r : F80) (env' : Env) :
-    arithM32Env env op x m = some (r, env') ↔
+    Masked.arithM32Env env op x m = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execArithM32 env op x m = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun rm => arithM32 op rm x m) (arithM32 op env.mode x m) rfl _ (execArithM32_masked h hes op x m) r env'
 theorem arithM64Env_iff (op : ArithOp) (x : F80) (m : BitVec 64) (r : F80) (env' : Env) :
-    arithM64Env env op x m = some (r, env') ↔
+    Masked.arithM64Env env op x m = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execArithM64 env op x m = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun rm => arithM64 op rm x m) (arithM64 op env.mode x m) rfl _ (execArithM64_masked h hes op x m) r env'
 theorem arithIntEnv_iff (op : ArithOp) (w : Nat) (x : F80) (n : BitVec w) (r : F80) (env' : Env) :
-    arithIntEnv env op w x n = some (r, env') ↔
+    Masked.arithIntEnv env op w x n = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execArithInt env op w x n = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun rm => arithInt op rm w x n) (arithInt op env.mode w x n) rfl _ (execArithInt_masked h hes op w x n) r env'
 theorem fld32Env_iff (a : BitVec 32) (r : F80) (env' : Env) :
-    fld32Env env a = some (r, env') ↔
+    Masked.fld32Env env a = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execFld32 env a = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun _ => fld32 a) (fld32 a) rfl _ (execFld32_masked h hes a) r env'
 theorem fld64Env_iff (a : BitVec 64) (r : F80) (env' : Env) :
-    fld64Env env a = some (r, env') ↔
+    Masked.fld64Env env a = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execFld64 env a = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun _ => fld64 a) (fld64 a) rfl _ (execFld64_masked h hes a) r env'
 theorem fildEnv_iff (w : Nat) (n : BitVec w) (r : F80) (env' : Env) :
-    fildEnv env w n = some (r, env') ↔
+    Masked.fildEnv env w n = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execFild env w n = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun _ => fild w n) (fild w n) rfl _ (execFild_masked h hes w n) r env'
 theorem fst32Env_iff (x : F80) (r : BitVec 32) (env' : Env) :
-    fst32Env env x = some (r, env') ↔
+    Masked.fst32Env env x = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execFst32 env x = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun rm => fst32 rm x) (fst32 env.mode x) rfl _ (execFst32_masked h hes x) r env'
 theorem fst64Env_iff (x : F80) (r : BitVec 64) (env' : Env) :
-    fst64Env env x = some (r, env') ↔
+    Masked.fst64Env env x = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execFst64 env x = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun rm => fst64 rm x) (fst64 env.mode x) rfl _ (execFst64_masked h hes x) r env'
 theorem fistEnv_iff (w : Nat) (x : F80) (r : BitVec w) (env' : Env) :
-    fistEnv env w x = some (r, env') ↔
+    Masked.fistEnv env w x = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execFist env w x = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun rm => fist rm w x) (fist env.mode w x) rfl _ (execFist_masked h hes w x) r env'
 theorem fisttpEnv_iff (w : Nat) (x : F80) (r : BitVec w) (env' : Env) :
-    fisttpEnv env w x = some (r, env') ↔
+    Masked.fisttpEnv env w x = some (r, env') ↔
       env' = env.after ⟨some r, env'.sw, true⟩ ∧ execFisttp env w x = some ⟨some r, env'.sw, true⟩ :=
   run_iff_exec h (fun _ => fisttp w x) (fisttp w x) rfl _ (execFisttp_masked h hes w x) r env'
 
@@ -489,9 +489,9 @@ theorem execCmp_masked_cc (o : CmpOutcome) (hw : o.writesC1 = true) :
 
 /-- The `fcom` family in scope: `…Env` and `exec…` agree. -/
 theorem cmpEnv_iff (o : CmpOutcome) (hw : o.writesC1 = true) (env' : Env) :
-    (env.runCmp true o).map Prod.snd = some env' ↔
+    (Masked.runCmp env true o).map Prod.snd = some env' ↔
       env' = env.after ⟨o.codes, env'.sw, true⟩ ∧ execCmp env true o = some ⟨o.codes, env'.sw, true⟩ := by
-  rw [execCmp_masked_cc h hes o hw]; simp only [Env.runCmp, h, ite_true, Option.map_some, Option.some.injEq,
+  rw [execCmp_masked_cc h hes o hw]; simp only [Masked.runCmp, h, ite_true, Option.map_some, Option.some.injEq,
     Step.mk.injEq, true_and, and_true]
   unfold Env.after
   constructor
@@ -501,23 +501,23 @@ theorem cmpEnv_iff (o : CmpOutcome) (hw : o.writesC1 = true) (env' : Env) :
     rcases o with ⟨_ | ⟨_, _, _⟩, _, w⟩ <;> (simp only at hw; subst hw; rfl)
 
 theorem fcomEnv_iff (st0 sti : F80) (env' : Env) :
-    fcomEnv env st0 sti = some env' ↔ env' = env.after ⟨(fcom st0 sti).codes, env'.sw, true⟩ ∧
+    Masked.fcomEnv env st0 sti = some env' ↔ env' = env.after ⟨(fcom st0 sti).codes, env'.sw, true⟩ ∧
       execFcom env st0 sti = some ⟨(fcom st0 sti).codes, env'.sw, true⟩ :=
   cmpEnv_iff h hes (fcom st0 sti) rfl env'
 theorem fucomEnv_iff (st0 sti : F80) (env' : Env) :
-    fucomEnv env st0 sti = some env' ↔ env' = env.after ⟨(fucom st0 sti).codes, env'.sw, true⟩ ∧
+    Masked.fucomEnv env st0 sti = some env' ↔ env' = env.after ⟨(fucom st0 sti).codes, env'.sw, true⟩ ∧
       execFucom env st0 sti = some ⟨(fucom st0 sti).codes, env'.sw, true⟩ :=
   cmpEnv_iff h hes (fucom st0 sti) rfl env'
 theorem ftstEnv_iff (st0 : F80) (env' : Env) :
-    ftstEnv env st0 = some env' ↔ env' = env.after ⟨(ftst st0).codes, env'.sw, true⟩ ∧
+    Masked.ftstEnv env st0 = some env' ↔ env' = env.after ⟨(ftst st0).codes, env'.sw, true⟩ ∧
       execFtst env st0 = some ⟨(ftst st0).codes, env'.sw, true⟩ :=
   cmpEnv_iff h hes (ftst st0) rfl env'
 theorem fcomM32Env_iff (st0 : F80) (m : BitVec 32) (env' : Env) :
-    fcomM32Env env st0 m = some env' ↔ env' = env.after ⟨(fcomM32 st0 m).codes, env'.sw, true⟩ ∧
+    Masked.fcomM32Env env st0 m = some env' ↔ env' = env.after ⟨(fcomM32 st0 m).codes, env'.sw, true⟩ ∧
       execFcomM32 env st0 m = some ⟨(fcomM32 st0 m).codes, env'.sw, true⟩ :=
   cmpEnv_iff h hes (fcomM32 st0 m) rfl env'
 theorem fcomM64Env_iff (st0 : F80) (m : BitVec 64) (env' : Env) :
-    fcomM64Env env st0 m = some env' ↔ env' = env.after ⟨(fcomM64 st0 m).codes, env'.sw, true⟩ ∧
+    Masked.fcomM64Env env st0 m = some env' ↔ env' = env.after ⟨(fcomM64 st0 m).codes, env'.sw, true⟩ ∧
       execFcomM64 env st0 m = some ⟨(fcomM64 st0 m).codes, env'.sw, true⟩ :=
   cmpEnv_iff h hes (fcomM64 st0 m) rfl env'
 
@@ -609,11 +609,11 @@ theorem SW.Grows.refl (s : SW) : s.Grows s := ⟨Flags.le_refl _, id, id⟩
 /-- A sequence of steps (`Env → Option Env`), stopping at the first `none`. -/
 theorem runSeq_grows {ss : List (Env → Option Env)}
     (hs : ∀ s ∈ ss, ∀ env env', s env = some env' → env.sw.Grows env'.sw)
-    {env env' : Env} (h : Env.runSeq ss env = some env') : env.sw.Grows env'.sw := by
+    {env env' : Env} (h : Masked.runSeq ss env = some env') : env.sw.Grows env'.sw := by
   induction ss generalizing env with
   | nil => cases h; exact SW.Grows.refl _
   | cons s ss ih =>
-    unfold Env.runSeq at h
+    unfold Masked.runSeq at h
     cases hse : s env with
     | none => rw [hse] at h; cases h
     | some e1 =>
@@ -757,7 +757,7 @@ theorem pcRoundBits_mono (pc : Precision) (rm : RoundingMode) {q₁ q₂ r₁ r�
   rw [pcRoundBits_toRat?] at h1 h2
   exact round_toRat?_mono pc.fmt_wf rm h h1 h2
 
-/-- At precision control extended the rounding is the 20c rounding
+/-- At precision control extended the rounding is the masked rounding
 (`x87Policy`'s, at `Format.x87`). -/
 theorem pcRoundBits_extended (rm : RoundingMode) (q : Rat) :
     pcRoundBits .extended rm q = x87Policy.roundBits fmt rm q := by

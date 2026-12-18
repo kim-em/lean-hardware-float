@@ -80,6 +80,12 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - **A64 fast implementation on words:** `AArch64Float.Fast.faddU` … `toFixedU` (`Fast/Basic.lean`) run the core kernels on `UInt64` words and are proved equal to the specification (`faddU_spec`, …); the `Bits`-level `Fast.fadd` …, `Fast.EnvOps`, `scvtfGood`/`ucvtfGood` and the `Fast.C` classifiers are removed; `FastAPI.lean` reads and builds the value types' fields (`Fast/Values.lean`); `scripts/gen-a64-fast-api.py` regenerates `FastAPI.lean` and `Csimp.lean` (430 hooks, each proof listing only the lemmas it uses).
 - `IEEEFloat.Fast.toU64` and `toU64_eq` are removed (no `BitVec 64` operand reaches the native path).
 - `IEEEFloat.F16`/`BF16`/`F32`/`F64` `lift` (`lift_fst`, `lift_snd`) are in `IEEEFloat/Types.lean`, shared by the x86 and AArch64 APIs.
+- **x87 API on the value type:** every x87 operation (`X87/API.lean`, `APIEnv.lean`, `Print.lean`, `Literal.lean`, `Consumer/X87.lean`, `C.LongDouble`) takes and returns `X86Float.X87.Ext` (`sig : UInt64`, `se : UInt16`); `F80` (`BitVec 80`) is the specification layer, public because the API definitions and the theorems are stated on it.
+- **x87 environment forms:** one public `Ext.opEnv env : Option (Step _)` per instruction, under every control word, `none` for a pending exception or the reserved `PC = 01`; the masked layer (`Env.run`, the old in-scope `…Env` forms) is the internal `X87.Masked`; no `fmaEnv`.
+- **API façades:** `X86Float.API`, `X86Float.APIEnv`, `AArch64Float.API` and `X86Float.X87.API` import their `@[csimp]` hooks (the definitions are in `…/API/Basic.lean`, `X86Float/APIEnv/Basic.lean`); `AArch64Float.APIEnv` and `X86Float.Theory.APIEnv` import the façades; the audit probes `X86Float.X87.API`, `X86Float.API`/`APIEnv` and `AArch64Float.API` alone.
+- **x87 integer stores:** `Ext.cvt16` … `cvtt64` (and `…With`) compute the result word (`Fast.fistW`, `Fast.fisttpW`), with no `BitVec` or `Nat`.
+- **x87 hex read-back:** `Ext.parseHexOutput` (`parseHexOutput_toHexString`, `parseHexOutput_toHexString_unsupported`).
+- **x87 harness threads:** `x87hwdiff`, `x87arithdiff` and `x87execdiff` run at most `--jobs` tasks at once (default 16; `JOBS` in `scripts/x87-hw-tests.sh` and `scripts/x87-arith-tests.sh`).
 - The `long double` casts of both C views take and return the value types at the `float`/`double` end: `C.LongDouble.toFloat : T → F32`, `toDouble : T → F64`, `ofFloat : F32 → T`, `ofDouble : F64 → T` (AArch64 binary128 and x87); the permitted-result theorems state them on `toBits`.
 - A64 `C.Double.copysign`/`C.Single.copysign` compile to a mask of the two `bits` fields (`Fast.C.Double.copysign`, `copysign_eq`).
 - A64 `Fast.minMaxU` keeps finite operands with a zero on the word path (a selected zero gets the sign rule of `Ref.minMaxCore`); only infinities, NaNs and operands that input flushing changes go to the reference.
@@ -266,8 +272,9 @@ the record.
 The x86 items are in `import X86Float` and the AArch64 items in
 `import AArch64Float`; both import the `IEEEFloat` core they use. On both
 architectures values are the value types `IEEEFloat.F64`, `F32`, `F16` and
-`BF16` (structures around a `UInt64`, `UInt32` or `UInt16`); the AArch64
-binary128 `long double` is a `BitVec 128`.
+`BF16` (structures around a `UInt64`, `UInt32` or `UInt16`); x87 values
+are `X86Float.X87.Ext` (a `UInt64` significand and a `UInt16` sign and
+exponent); the AArch64 binary128 `long double` is a `BitVec 128`.
 
 The library uses the Lean module system: every file is a `module` with
 `public import`s and `@[expose] public section`, so a consumer whose files
@@ -369,8 +376,20 @@ Non-module files may import it as before.
   no counterpart at these widths), including the integer conversions
   `ofInt32/64 ofUInt32/64` (with `…With rm`) and
   `toInt32?/64? toUInt32?/64?`, plus `toF32 toF64 ofF32 ofF64`.
-- `X86Float.X87` (milestone 20a, `X86Float/X87/`): the x87 80-bit
-  extended format (`long double` on x86-64) on `F80`, which is `BitVec 80`.
+- `X86Float.X87` (`X86Float/X87/`): the x87 80-bit extended format
+  (`long double` on x86-64). Values are `X87.Ext`, a structure of the two
+  machine words (`sig : UInt64`, `se : UInt16`), with bitwise
+  `DecidableEq`, `Hashable`, `Inhabited` (+0), a `Repr` that reads back and
+  `ToString` (shortest decimal); `toBits`/`ofBits` convert to the
+  specification's 80-bit encoding `F80` (`BitVec 80`). The API is in
+  `X87.Ext` (`X86Float/X87/API.lean`, `APIEnv.lean`), named as for
+  binary64: `op`, `opWith rm` (result and `Status`) and `opEnv env`
+  (every control word, `Option (Step _)`; no `fma` form); integers are `Int16`/`Int32`/`Int64`/`UInt64` (128-bit:
+  `BitVec 128`), binary32/64 operands `IEEEFloat.F32`/`F64`. The tables
+  below name the specification forms on `F80`; `docs/SPEC.md` §23 maps
+  them to the API (`fld32` is `Ext.ofF32With`, `fist rm 32` is
+  `Ext.cvt32With rm`, `arithReg` is `Ext.arithWith`, `execArithReg` is
+  `Ext.arithEnv`, …).
   - Encodings: `IEEEFloat.XBits`, the generic explicit-integer-bit
     encoding, with `xdecode`/`xencode` (a bijection on every pattern), the
     classes `XClass` (the IEEE classes of canonical encodings, plus
@@ -387,10 +406,10 @@ Non-module files may import it as before.
     (`0x037F`), `indefinite`, and the policies `x87Policy` and
     `x87StorePolicy`.
 
-  The public functions run a proved fast implementation through
-  `@[csimp]` (`X86Float/X87/Csimp.lean`), at more than 10^6 operations per
-  second, the 128-bit `toInt128?` and `toUInt128?` included. Only the
-  format-generic `fldFrom`, `fstTo`, `toInt?` and `toIntRound?` run their
+  The `Ext` functions run a proved fast implementation on the two words
+  through `@[csimp]` (`X86Float/X87/Csimp.lean`, `APIEnv.lean`), at more
+  than 10^6 operations per second, the 128-bit `toInt128?` and
+  `toUInt128?` included. The specification functions on `F80` run their
   definitions. Tests: the x87 hardware driver (`tests/hw/x87`, every
   instruction above under the four rounding controls, the flags of the
   result store included), with the C compiler's `long double` to
@@ -401,19 +420,18 @@ Non-module files may import it as before.
   `X86Float/X87/Theory.lean` and `IEEEFloat/Theory/Explicit.lean`. Proofs
   about `fstTo`, `fist`, `toInt?` and `toIntRound?` should rewrite with
   `fstTo_eq_fstOp` and its siblings: the kernel can't unfold their `match`
-  on `x.operand` at the concrete format (`docs/SPEC.md` §23). Literals
-  and printing are part 20b, and the arithmetic, comparisons and the C
-  view `C.LongDouble` part 20c (below). `docs/SPEC.md` §23 documents the rules.
-- `X86Float.X87` literals and printing (milestone 20b; `X86Float/X87/Literal.lean`,
-  `X86Float/X87/Print.lean`): `X87.ofCLiteral?`, `ofCLiteralWith? rm` and
+  on `x.operand` at the concrete format (`docs/SPEC.md` §23).
+  `docs/SPEC.md` §23 documents the rules.
+- `X86Float.X87` literals and printing (`X86Float/X87/Literal.lean`,
+  `X86Float/X87/Print.lean`): `X87.Ext.ofCLiteral?`, `ofCLiteralWith? rm` and
   `ofSignedLiteral?` round `l`/`L` constants directly to the x87 format
   (`strtold`'s semantics) and return the canonical encoding with the flags;
   other suffixes give `ParseError.wrongType .longDouble`. They use
-  `parseCFloat`/`parseSigned`, which give `CType.longDouble` for `l`/`L`. `X87.toHexString` and `X87.toShortestDecimal`
+  `parseCFloat`/`parseSigned`, which give `CType.longDouble` for `l`/`L`. `X87.Ext.toHexString` and `X87.Ext.toShortestDecimal`
   print through the generic printers, with a `suffix` flag that appends
   `L`; a pseudo-denormal prints as its value, and an unnormal,
-  pseudo-infinity or pseudo-NaN as the raw `[-]x87:0x…` form (decision
-  40), which `X87.parseHexOutput` reads back. The round trips
+  pseudo-infinity or pseudo-NaN as the raw `[-]x87:0x…` form, which
+  `X87.parseHexOutput` reads back. The round trips
   through `X87.ofSignedLiteral?`, minimality and closeness are proved as
   instances of the generic theorems (bit equality on canonical encodings,
   numerical equality for pseudo-denormals). Compiled code runs the
@@ -422,8 +440,8 @@ Non-module files may import it as before.
   per 1000-character literal, 185 µs per shortest printing, 9 µs per hex
   printing. Tested against glibc `strtold`, `%La` and `%.*Le` in every
   rounding mode (`littest x87`, `printtest --x87`). `docs/SPEC.md` §24.
-- `X86Float.X87` arithmetic and comparisons (milestone 20c;
-  `X86Float/X87/Arith/Basic.lean`): `fadd`, `fsub`, `fsubr`, `fmul`, `fdiv`,
+- `X86Float.X87` arithmetic and comparisons (`X86Float/X87/Arith.lean`,
+  on `Ext`: `Ext.arithWith`, `arithF32With`, `addWith`, …): `fadd`, `fsub`, `fsubr`, `fmul`, `fdiv`,
   `fdivr` in their register, `m32fp`/`m64fp` and `m16int`/`m32int` forms
   (`arithReg`, `arithM32`, `arithM64`, `arithInt`, with `ArithOp`), `fsqrt`,
   the library's correctly rounded `fma`, and the comparisons `fcom`,
@@ -437,22 +455,23 @@ Non-module files may import it as before.
   tables with the non-canonical operands, the masked precedence, policy
   independence) is in `X86Float/X87/TheoryArith.lean`, with a generic
   reference in `RefArith.lean`. Compiled code runs proved fast kernels
-  (`X86Float/X87/Fast*.lean`, `CsimpArith.lean`), at about 1.3 to 1.7·10^6
+  (`X86Float/X87/Fast*.lean`, `Csimp.lean`), at about 1.3 to 1.7·10^6
   operations per second for add, mul, div, sqrt and fma on the AMD EPYC
   9R14 (`bench --floor` in CI). `fcomi`, `fcomip`, `fucomi` and `fucomip`
   leave `C1` unchanged, as the AMD EPYC 9R14 and the Intel Xeon 8488C do,
-  where the SDM's `FCOMI` page says cleared (decision 48, decided (b),
-  replacing decision 42 (a)). Tested on
+  where the SDM's `FCOMI` page says cleared. Tested on
   hardware (every form, the four controls, the corpus and 10^7 random
   inputs per op in CI), against TestFloat `extF80`, glibc `fmal`/`sqrtl`,
   and exhaustively on tiny explicit-bit formats. `docs/SPEC.md` §25.
-- The x87 environment, consumer sequences and `C.LongDouble` (milestone
-  20c; `X86Float/X87/Env.lean`, `X86Float/Consumer/X87.lean`,
+- The x87 environment, consumer sequences and `C.LongDouble`
+  (`X86Float/X87/Env.lean`, `X86Float/Consumer/X87.lean`,
   `X86Float/C/LongDouble*.lean`): the control word and status word as a
   value-level API (operations outside precision control extended with
-  exceptions masked return `none` until part 20d), with the environment
+  exceptions masked return `none`; the full control word is below), with the environment
   theorems; the compilers' `uint64 ↔ long double` sequences and truncation
-  through the control word, proved and tested on hardware; and the C view
+  through the control word, on `Ext` (`Consumer.u64ToExtWith`,
+  `extToU64With`, `fistTrunc16Env` … `fistTrunc64Env`), proved and tested
+  on hardware; and the C view `C.LongDouble.T = X87.Ext`
   of `long double` on x86-64, with its permitted-result theorems and the
   payload-agnostic NaN relation (unsupported encodings related only to each
   other). Compiled code runs the fast x87 kernels for the environment
@@ -461,38 +480,36 @@ Non-module files may import it as before.
   conversions. `fminl` and `fmaxl` compare two normal registers by their
   fields and any other pair by the encodings' sign-magnitude keys. None of
   these paths computes with rationals except through the named fallbacks
-  of the x87 routing check (262 entry points, each compiled under every
+  of the x87 routing check (223 entry points, each compiled under every
   public module that provides it, in the audit), and the block
   `x87-paths` of `lake test` checks which inputs reach each fallback. On the AMD EPYC
   9R14 the environment and `C.LongDouble` rows of `bench --floor` run at
   about 1.1 to 2.9·10^6 operations per second. What the C view returns
   on unsupported encodings where no instruction decides (`fmin`, `fmax`,
-  `fma`, classification) is decision 43, decided by the owner: the
-  instruction rule (the indefinite with invalid for `fminl`, `fmaxl` and
+  `fma`, classification) is the instruction rule (the indefinite with invalid for `fminl`, `fmaxl` and
   `fmal`; the classification macros call them NaNs). `docs/SPEC.md` §26.
-- The full x87 control word (milestone 20d, in progress;
-  `X86Float/X87/PC.lean`, `Exec.lean`, `TheoryExec.lean`). Precision
+- The full x87 control word (`X86Float/X87/PC.lean`, `Exec.lean`, `TheoryExec.lean`). Precision
   control single and double round the seven affected operations by
   `round` at `⟨15, p⟩` with the extended exponent range, then widen.
-  The `exec…` operations return a `Step` (the value written or none, the
+  The `…Env` operations (`Ext.arithEnv`, `Ext.sqrtEnv`, …) return a `Step` (the value written or none, the
   status word with `ES` and `B`, whether a popping form pops) under every
   control word. They return `none` for the reserved precision control
   and with a fault already pending. Unmasked exceptions follow the
   observed priority, and an unmasked OE or UE to a register rebiases by
-  2^∓24576. The masked case is §26's specification, with the `…Env`
-  relation proved. The theorems cover sticky flags, `ES` and `B` that
+  2^∓24576. The masked case is §26's specification (the internal
+  `X87.Masked` layer), with the relation proved. The theorems cover sticky flags, `ES` and `B` that
   never clear, no write on an unmasked exception, the priority, `C1`,
   the precision-control rounding (exact encoding, monotone, extended =
-  20c) and the rebias range. Decisions 48 (b) and 49 (a) are applied.
-  Every line of the AMD and Intel 20d reports (187,966 cases with
+  the masked rounding) and the rebias range.
+  Every line of the AMD and Intel observation reports (187,966 cases with
   `other.txt` and `cwseq.txt`, 1,584 skipped for `frndint`, which
   is out of scope) agrees with
-  `exec…` (exe `x87obs`, in the audit), and the block `x87-pc-unmasked`
+  `Ext.…Env` (exe `x87obs`, in the audit), and the block `x87-pc-unmasked`
   of `lake test` holds 136 of them. `Env.fldcw` sets `ES` and `B` when
   it unmasks a set sticky flag, as observed (note-3d-fldcw). Compiled
   code runs proved integer kernels (`FastPC*.lean`, `FastExec.lean` and their hooks), at about
   1.6 to 1.9·10^6 operations per second for the precision-control
-  arithmetic and 1.2·10^6 for `execArithReg` (`bench --floor`), with the
+  arithmetic and 1.2·10^6 for `Ext.arithEnv` (`bench --floor`), with the
   routing check and the path counter `x87-pc-paths` covering them.
   Tested on hardware under 156 control words (`x87execdiff`, unmasked
   exceptions through `SIGFPE`) and against TestFloat `extF80` at

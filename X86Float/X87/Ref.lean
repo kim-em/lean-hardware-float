@@ -4,7 +4,7 @@ Released under the Apache License 2.0; see LICENSE.
 -/
 module
 
-public import X86Float.X87.Spec.Basic
+public import X86Float.X87.Spec
 public import IEEEFloat.Ref.Generic
 
 open IEEEFloat
@@ -21,7 +21,7 @@ integer arithmetic: `Ref.convert` under `x87Policy` and `x87StorePolicy`,
 decoding of the 80-bit encodings (`XBits.operand`), the status bit `C1`
 and the sign-bit operations are those of the specification.
 
-`X87.Ref.fld32_eq` and the rest prove each operation equal to its
+`X87.Ref.fld32_eq_spec` and the rest prove each operation equal to its
 specification on every input.  The fast implementations
 (`X86Float/X87/Fast*.lean`) are proved equal to these.
 -/
@@ -164,10 +164,10 @@ theorem toIntRoundX?_some {f : Format} (rm : RoundingMode) (lo hi : Int) (x : XB
 
 /-! ## Equal to the specification -/
 
-theorem fldFrom_eq (src : Format) (a : Bits src) : fldFrom src a = X87.fldFrom src a := by
+theorem fldFrom_eq_spec (src : Format) (a : Bits src) : fldFrom src a = X87.fldFrom src a := by
   unfold fldFrom X87.fldFrom; rw [IEEEFloat.Ref.convert_eq_spec]
-theorem fld32_eq (a : BitVec 32) : fld32 a = X87.fld32 a := fldFrom_eq Format.binary32 a
-theorem fld64_eq (a : BitVec 64) : fld64 a = X87.fld64 a := fldFrom_eq Format.binary64 a
+theorem fld32_eq_spec (a : BitVec 32) : fld32 a = X87.fld32 a := fldFrom_eq_spec Format.binary32 a
+theorem fld64_eq_spec (a : BitVec 64) : fld64 a = X87.fld64 a := fldFrom_eq_spec Format.binary64 a
 
 theorem fstTo_fun (dst : Format) (rm : RoundingMode) : fstTo dst rm = X87.fstTo dst rm := by
   delta X87.fstTo
@@ -178,15 +178,15 @@ theorem fstTo_fun (dst : Format) (rm : RoundingMode) : fstTo dst rm = X87.fstTo 
   cases o with
   | none => rfl
   | some p => obtain ⟨b, d⟩ := p; simp only [IEEEFloat.Ref.convert_eq_spec]
-theorem fstTo_eq (dst : Format) (rm : RoundingMode) (x : F80) : fstTo dst rm x = X87.fstTo dst rm x :=
+theorem fstTo_eq_spec (dst : Format) (rm : RoundingMode) (x : F80) : fstTo dst rm x = X87.fstTo dst rm x :=
   congrFun (fstTo_fun dst rm) x
-theorem fst32_eq (rm : RoundingMode) (x : F80) : fst32 rm x = X87.fst32 rm x := fstTo_eq Format.binary32 rm x
-theorem fst64_eq (rm : RoundingMode) (x : F80) : fst64 rm x = X87.fst64 rm x := fstTo_eq Format.binary64 rm x
+theorem fst32_eq_spec (rm : RoundingMode) (x : F80) : fst32 rm x = X87.fst32 rm x := fstTo_eq_spec Format.binary32 rm x
+theorem fst64_eq_spec (rm : RoundingMode) (x : F80) : fst64 rm x = X87.fst64 rm x := fstTo_eq_spec Format.binary64 rm x
 
-theorem ofInt_eq (rm : RoundingMode) (n : Int) : ofInt rm n = X87.ofInt rm n := by
+theorem ofInt_eq_spec (rm : RoundingMode) (n : Int) : ofInt rm n = X87.ofInt rm n := by
   unfold ofInt X87.ofInt; rw [IEEEFloat.Ref.ofInt_eq_spec]
-theorem fild_eq (w : Nat) (n : BitVec w) : fild w n = X87.fild w n := by
-  unfold fild X87.fild; rw [ofInt_eq]
+theorem fild_eq_spec (w : Nat) (n : BitVec w) : fild w n = X87.fild w n := by
+  unfold fild X87.fild; rw [ofInt_eq_spec]
 
 theorem fist_fun (rm : RoundingMode) (w : Nat) : fist rm w = X87.fist rm w := by
   delta X87.fist
@@ -197,10 +197,10 @@ theorem fist_fun (rm : RoundingMode) (w : Nat) : fist rm w = X87.fist rm w := by
   cases o with
   | none => rfl
   | some p => obtain ⟨b, d⟩ := p; simp only [IEEEFloat.Ref.toInt_eq_spec]
-theorem fist_eq (rm : RoundingMode) (w : Nat) (x : F80) : fist rm w x = X87.fist rm w x :=
+theorem fist_eq_spec (rm : RoundingMode) (w : Nat) (x : F80) : fist rm w x = X87.fist rm w x :=
   congrFun (fist_fun rm w) x
-theorem fisttp_eq (w : Nat) (x : F80) : fisttp w x = X87.fisttp w x := by
-  unfold fisttp X87.fisttp; rw [fist_eq]
+theorem fisttp_eq_spec (w : Nat) (x : F80) : fisttp w x = X87.fisttp w x := by
+  unfold fisttp X87.fisttp; rw [fist_eq_spec]
 
 theorem toInt?_fun (lo hi : Int) : toInt? lo hi = X87.toInt? lo hi := by
   delta X87.toInt?
@@ -211,7 +211,7 @@ theorem toInt?_fun (lo hi : Int) : toInt? lo hi = X87.toInt? lo hi := by
   cases o with
   | none => rfl
   | some p => obtain ⟨b, d⟩ := p; simp only [IEEEFloat.Ref.toIntRoundI?_eq, Spec.toIntRound?_towardZero]
-theorem toInt?_eq (lo hi : Int) (x : F80) : toInt? lo hi x = X87.toInt? lo hi x :=
+theorem toInt?_eq_spec (lo hi : Int) (x : F80) : toInt? lo hi x = X87.toInt? lo hi x :=
   congrFun (toInt?_fun lo hi) x
 theorem toIntRound?_fun (rm : RoundingMode) (lo hi : Int) : toIntRound? rm lo hi = X87.toIntRound? rm lo hi := by
   delta X87.toIntRound?
@@ -222,36 +222,36 @@ theorem toIntRound?_fun (rm : RoundingMode) (lo hi : Int) : toIntRound? rm lo hi
   cases o with
   | none => rfl
   | some p => obtain ⟨b, d⟩ := p; simp only [IEEEFloat.Ref.toIntRoundI?_eq]
-theorem toIntRound?_eq (rm : RoundingMode) (lo hi : Int) (x : F80) : toIntRound? rm lo hi x = X87.toIntRound? rm lo hi x :=
+theorem toIntRound?_eq_spec (rm : RoundingMode) (lo hi : Int) (x : F80) : toIntRound? rm lo hi x = X87.toIntRound? rm lo hi x :=
   congrFun (toIntRound?_fun rm lo hi) x
 
-theorem toInt16?_eq (x : F80) : toInt16? x = X87.toInt16? x := by
-  unfold toInt16? X87.toInt16?; rw [toInt?_eq]
-theorem toInt32?_eq (x : F80) : toInt32? x = X87.toInt32? x := by
-  unfold toInt32? X87.toInt32?; rw [toInt?_eq]
-theorem toInt64?_eq (x : F80) : toInt64? x = X87.toInt64? x := by
-  unfold toInt64? X87.toInt64?; rw [toInt?_eq]
-theorem toUInt16?_eq (x : F80) : toUInt16? x = X87.toUInt16? x := by
-  unfold toUInt16? X87.toUInt16?; rw [toInt?_eq]
-theorem toUInt32?_eq (x : F80) : toUInt32? x = X87.toUInt32? x := by
-  unfold toUInt32? X87.toUInt32?; rw [toInt?_eq]
-theorem toUInt64?_eq (x : F80) : toUInt64? x = X87.toUInt64? x := by
-  unfold toUInt64? X87.toUInt64?; rw [toInt?_eq]
-theorem toInt128?_eq (x : F80) : toInt128? x = X87.toInt128? x := by
-  unfold toInt128? X87.toInt128?; rw [toInt?_eq]
-theorem toUInt128?_eq (x : F80) : toUInt128? x = X87.toUInt128? x := by
-  unfold toUInt128? X87.toUInt128?; rw [toInt?_eq]
+theorem toInt16?_eq_spec (x : F80) : toInt16? x = X87.toInt16? x := by
+  unfold toInt16? X87.toInt16?; rw [toInt?_eq_spec]
+theorem toInt32?_eq_spec (x : F80) : toInt32? x = X87.toInt32? x := by
+  unfold toInt32? X87.toInt32?; rw [toInt?_eq_spec]
+theorem toInt64?_eq_spec (x : F80) : toInt64? x = X87.toInt64? x := by
+  unfold toInt64? X87.toInt64?; rw [toInt?_eq_spec]
+theorem toUInt16?_eq_spec (x : F80) : toUInt16? x = X87.toUInt16? x := by
+  unfold toUInt16? X87.toUInt16?; rw [toInt?_eq_spec]
+theorem toUInt32?_eq_spec (x : F80) : toUInt32? x = X87.toUInt32? x := by
+  unfold toUInt32? X87.toUInt32?; rw [toInt?_eq_spec]
+theorem toUInt64?_eq_spec (x : F80) : toUInt64? x = X87.toUInt64? x := by
+  unfold toUInt64? X87.toUInt64?; rw [toInt?_eq_spec]
+theorem toInt128?_eq_spec (x : F80) : toInt128? x = X87.toInt128? x := by
+  unfold toInt128? X87.toInt128?; rw [toInt?_eq_spec]
+theorem toUInt128?_eq_spec (x : F80) : toUInt128? x = X87.toUInt128? x := by
+  unfold toUInt128? X87.toUInt128?; rw [toInt?_eq_spec]
 
-theorem ofInt64_eq (n : Int64) : ofInt64 n = X87.ofInt64 n := by
-  unfold ofInt64 X87.ofInt64; rw [ofInt_eq]
-theorem ofUInt64_eq (n : UInt64) : ofUInt64 n = X87.ofUInt64 n := by
-  unfold ofUInt64 X87.ofUInt64; rw [ofInt_eq]
-theorem ofInt128With_eq (rm : RoundingMode) (n : BitVec 128) : ofInt128With rm n = X87.ofInt128With rm n :=
-  ofInt_eq rm _
-theorem ofUInt128With_eq (rm : RoundingMode) (n : BitVec 128) : ofUInt128With rm n = X87.ofUInt128With rm n :=
-  ofInt_eq rm _
+theorem ofInt64_eq_spec (n : Int64) : ofInt64 n = X87.ofInt64 n := by
+  unfold ofInt64 X87.ofInt64; rw [ofInt_eq_spec]
+theorem ofUInt64_eq_spec (n : UInt64) : ofUInt64 n = X87.ofUInt64 n := by
+  unfold ofUInt64 X87.ofUInt64; rw [ofInt_eq_spec]
+theorem ofInt128With_eq_spec (rm : RoundingMode) (n : BitVec 128) : ofInt128With rm n = X87.ofInt128With rm n :=
+  ofInt_eq_spec rm _
+theorem ofUInt128With_eq_spec (rm : RoundingMode) (n : BitVec 128) : ofUInt128With rm n = X87.ofUInt128With rm n :=
+  ofInt_eq_spec rm _
 
-theorem cls_eq (x : F80) : cls x = X87.cls x := rfl
+theorem cls_eq_spec (x : F80) : cls x = X87.cls x := rfl
 theorem fxamClass_fun : fxamClass = X87.fxamClass := by
   delta X87.fxamClass
   funext x
@@ -260,11 +260,11 @@ theorem fxamClass_fun : fxamClass = X87.fxamClass := by
   cases c with
   | canonical c => cases c <;> rfl
   | _ => rfl
-theorem fxamClass_eq (x : F80) : fxamClass x = X87.fxamClass x := congrFun fxamClass_fun x
-theorem fxam_eq (x : F80) : fxam x = X87.fxam x := by
-  unfold fxam X87.fxam; rw [fxamClass_eq]
-theorem fchs_eq (x : F80) : fchs x = X87.fchs x := rfl
-theorem fabs_eq (x : F80) : fabs x = X87.fabs x := rfl
+theorem fxamClass_eq_spec (x : F80) : fxamClass x = X87.fxamClass x := congrFun fxamClass_fun x
+theorem fxam_eq_spec (x : F80) : fxam x = X87.fxam x := by
+  unfold fxam X87.fxam; rw [fxamClass_eq_spec]
+theorem fchs_eq_spec (x : F80) : fchs x = X87.fchs x := rfl
+theorem fabs_eq_spec (x : F80) : fabs x = X87.fabs x := rfl
 
 end Ref
 end X87

@@ -10,8 +10,8 @@ open IEEEFloat
 # x87 `long double` literals against `strtold`
 
 Support code for `lake exe littest x87` (`X86FloatTest.LitTestMain`): the
-entry points `X87.ofCLiteralWith?`, `X87.ofCLiteral?` and
-`X87.ofSignedLiteral?` against glibc's `strtold` at the x87 format (the
+entry points `X87.Ext.ofCLiteralWith?`, `X87.Ext.ofCLiteral?` and
+`X87.Ext.ofSignedLiteral?` against glibc's `strtold` at the x87 format (the
 oracle `tests/literals/strtold_oracle.c`, built to
 `.lake/literals/strtold-oracle`), in the four rounding modes.
 
@@ -25,10 +25,10 @@ oracle `tests/literals/strtold_oracle.c`, built to
 * On every `l`/`L` constant the `double` and `float` entry points give
   `ParseError.longDouble` (`ofCLiteral`) or `wrongType` (`F64.ofCLiteral?`,
   `F32.ofCLiteral?`).
-* `X87.ofSignedLiteral?` with a leading sign, against `strtold` on the
+* `X87.Ext.ofSignedLiteral?` with a leading sign, against `strtold` on the
   signed text in nearest-even.
 * The specification against the public entry point: `roundBits Format.x87`
-  on the exact rational against `X87.ofCLiteralWith?` in all six modes
+  on the exact rational against `X87.Ext.ofCLiteralWith?` in all six modes
   (`nearestAway` and `odd` too, which `strtold` does not have).
 
 The formats are described test-side as bit layouts (`LitTest.Fmt` with 15
@@ -169,16 +169,16 @@ def flush (r0 : Report) (pend : Array Pending) : IO Report := do
   return r
 
 /-- Show a result for a message. -/
-def showRes (x : Except ParseError (X87.F80 × Flags)) : String :=
+def showRes (x : Except ParseError (X87.Ext × Flags)) : String :=
   match x with
-  | .ok (b, fl) => s!"ok {toHex b.toNat 20} flags {toHex (IEEEFloat.Flags.toNat fl) 2}"
+  | .ok (b, fl) => s!"ok {toHex b.toBits.toNat 20} flags {toHex (IEEEFloat.Flags.toNat fl) 2}"
   | .error e => reprStr e
 
 /-- Run a batch of cases: the class of every input, the error of every
 rejected input, the unchanged `double`/`float` entry points on `l`/`L`
 constants, and every accepted conversion against `strtold`.  One `l`/`L`
 case in `signedEvery` is also run, with a sign, through
-`X87.ofSignedLiteral?` in nearest-even. -/
+`X87.Ext.ofSignedLiteral?` in nearest-even. -/
 def runCases (r0 : Report) (cases : Array Case) (fault : FaultKind := .none)
     (signedEvery : Nat := 4) : IO Report := do
   let mut r := r0
@@ -190,36 +190,36 @@ def runCases (r0 : Report) (cases : Array Case) (fault : FaultKind := .none)
     if let some ex := c.expect then
       if ic != ex then r ← r.fail s!"[{c.tag}] class of {repr c.s}: independent recogniser {ic}, expected {ex}"
     for m in c.modes do
-      let res := X87.ofCLiteralWith? (modeOf m) c.s
+      let res := X87.Ext.ofCLiteralWith? (modeOf m) c.s
       match ic, res with
       | .long, .ok (b, fl) =>
         let fn := IEEEFloat.Flags.toNat fl
         if fn &&& 0x02 != 0 then r ← r.fail s!"[{c.tag}] {repr c.s} mode {m}: DE raised"
-        let (fb, ff) := fault80 fault b.toNat fn
+        let (fb, ff) := fault80 fault b.toBits.toNat fn
         pend := pend.push ⟨c.tag, c.s, m, strip c.s, fb, ff⟩
       | .dbl, .error (.wrongType .longDouble .double) => pure ()
       | .flt, .error (.wrongType .longDouble .float) => pure ()
       | .bad, .error (.syntax _) => pure ()
       | _, _ =>
-        r ← r.fail s!"[{c.tag}] X87.ofCLiteralWith? {repr c.s} mode {m}: {showRes res}, independent recogniser {ic}"
+        r ← r.fail s!"[{c.tag}] X87.Ext.ofCLiteralWith? {repr c.s} mode {m}: {showRes res}, independent recogniser {ic}"
     if ic == .long then
       -- the `double` and `float` entry points are unchanged on `l`/`L` constants
       if !exEq (ofCLiteral c.s) (.error .longDouble) ||
           !exEq (F64.ofCLiteral? c.s) (.error (.wrongType .double .longDouble)) ||
           !exEq (F32.ofCLiteral? c.s) (.error (.wrongType .float .longDouble)) then
         r ← r.fail s!"[{c.tag}] {repr c.s}: a double or float entry point does not reject the long double constant"
-      let near := X87.ofCLiteralWith? .nearestEven c.s
-      if !exEq (X87.ofCLiteral? c.s) near || !exEq (X87.ofSignedLiteral? c.s) near then
-        r ← r.fail s!"[{c.tag}] {repr c.s}: X87.ofCLiteral? or X87.ofSignedLiteral? differs from ofCLiteralWith? .nearestEven"
+      let near := X87.Ext.ofCLiteralWith? .nearestEven c.s
+      if !exEq (X87.Ext.ofCLiteral? c.s) near || !exEq (X87.Ext.ofSignedLiteral? c.s) near then
+        r ← r.fail s!"[{c.tag}] {repr c.s}: X87.Ext.ofCLiteral? or X87.Ext.ofSignedLiteral? differs from ofCLiteralWith? .nearestEven"
       nLong := nLong + 1
       if signedEvery != 0 && nLong % signedEvery == 0 then
         let sg := if nLong % (2 * signedEvery) == 0 then "-" else "+"
         let s := sg ++ c.s
-        match X87.ofSignedLiteral? s with
+        match X87.Ext.ofSignedLiteral? s with
         | .ok (b, fl) =>
-          let (fb, ff) := fault80 fault b.toNat (IEEEFloat.Flags.toNat fl)
+          let (fb, ff) := fault80 fault b.toBits.toNat (IEEEFloat.Flags.toNat fl)
           pend := pend.push ⟨s!"{c.tag}-signed", s, 'n', strip s, fb, ff⟩
-        | .error e => r ← r.fail s!"[{c.tag}-signed] X87.ofSignedLiteral? {repr s}: {repr e}"
+        | .error e => r ← r.fail s!"[{c.tag}-signed] X87.Ext.ofSignedLiteral? {repr s}: {repr e}"
   flush r pend
 
 /-! ## Case generators -/
@@ -432,7 +432,7 @@ def signedCases : Array String :=
     "-1.18973149535723176506e4932L", "-3.6e-4951L", "-1e99999999999999L", "-1e-99999999999999L",
     "-0x1.fffffffffffffffe8p-16383L", "-18446744073709551617.L", "+.5l", "-0X1.8P-3l"]
 
-/-- Signed inputs `X87.ofSignedLiteral?` must reject, with the class of the
+/-- Signed inputs `X87.Ext.ofSignedLiteral?` must reject, with the class of the
 error (`.dbl`/`.flt`: wrong type; `.bad`: syntax). -/
 def signedRejects : Array (String × Cls) :=
   #[("--1.5L", .bad), ("- 1.5L", .bad), ("+-1.5L", .bad), ("-+1.5L", .bad), ("-", .bad), ("+", .bad),
@@ -445,29 +445,29 @@ def runSigned (r0 : Report) (fault : FaultKind := .none) : IO Report := do
   let mut pend : Array Pending := #[]
   for s in signedCases do
     r := r.check "l-signed"
-    match X87.ofSignedLiteral? s with
+    match X87.Ext.ofSignedLiteral? s with
     | .ok (b, fl) =>
-      let (fb, ff) := fault80 fault b.toNat (IEEEFloat.Flags.toNat fl)
+      let (fb, ff) := fault80 fault b.toBits.toNat (IEEEFloat.Flags.toNat fl)
       pend := pend.push ⟨"l-signed", s, 'n', strip s, fb, ff⟩
-    | .error e => r ← r.fail s!"[l-signed] X87.ofSignedLiteral? {repr s}: {repr e}"
+    | .error e => r ← r.fail s!"[l-signed] X87.Ext.ofSignedLiteral? {repr s}: {repr e}"
     -- the `double` and `float` signed entry points are unchanged
     if !exEq (F64.ofSignedLiteral? s) (.error (.wrongType .double .longDouble)) ||
         !exEq (F32.ofSignedLiteral? s) (.error (.wrongType .float .longDouble)) then
       r ← r.fail s!"[l-signed] F64/F32.ofSignedLiteral? {repr s} is not wrongType"
   for (s, c) in signedRejects do
     r := r.check "l-signed-reject"
-    let res := X87.ofSignedLiteral? s
+    let res := X87.Ext.ofSignedLiteral? s
     match c, res with
     | .dbl, .error (.wrongType .longDouble .double) => pure ()
     | .flt, .error (.wrongType .longDouble .float) => pure ()
     | .bad, .error (.syntax _) => pure ()
-    | _, _ => r ← r.fail s!"[l-signed-reject] X87.ofSignedLiteral? {repr s}: {showRes res}, expected {c}"
+    | _, _ => r ← r.fail s!"[l-signed-reject] X87.Ext.ofSignedLiteral? {repr s}: {showRes res}, expected {c}"
   -- the typed entry points on the other types
   r := r.check "l-typed"
   for (s, want) in [("1.0", ParseError.wrongType .longDouble .double),
       ("1.0f", .wrongType .longDouble .float), ("1.0F", .wrongType .longDouble .float)] do
-    if !exEq (X87.ofCLiteral? s) (.error want) then
-      r ← r.fail s!"[l-typed] X87.ofCLiteral? {repr s}: {showRes (X87.ofCLiteral? s)}, expected {repr want}"
+    if !exEq (X87.Ext.ofCLiteral? s) (.error want) then
+      r ← r.fail s!"[l-typed] X87.Ext.ofCLiteral? {repr s}: {showRes (X87.Ext.ofCLiteral? s)}, expected {repr want}"
   for s in ["1.0l", "1.0L"] do
     if !exEq (F64.ofCLiteral? s) (.error (.wrongType .double .longDouble)) ||
         !exEq (F32.ofCLiteral? s) (.error (.wrongType .float .longDouble)) then
@@ -505,7 +505,7 @@ def genSpecHexInput : Gen (Nat × Int) := do
     let d ← rand 3
     return (n * 16 ^ j + d - 1, k - 4 * j)
 
-/-- `X87.ofCLiteralWith? rm` in all six modes on `m e x L` and the hex
+/-- `X87.Ext.ofCLiteralWith? rm` in all six modes on `m e x L` and the hex
 `0x m p e L`, against `roundBits Format.x87` of the exact value. -/
 def runSpec (r0 : Report) (count : Nat) (seed : UInt64) (fault : FaultKind := .none) : IO Report := do
   let mut r := r0
@@ -522,11 +522,11 @@ def runSpec (r0 : Report) (count : Nat) (seed : UInt64) (fault : FaultKind := .n
         r := r.check tag
         let spec := roundBits Format.x87 rm q
         let want := ((X87.ofCanon spec.1).toNat, IEEEFloat.Flags.toNat spec.2)
-        match X87.ofCLiteralWith? rm s with
+        match X87.Ext.ofCLiteralWith? rm s with
         | .ok (b, fl) =>
-          let got := fault80 fault b.toNat (IEEEFloat.Flags.toNat fl)
+          let got := fault80 fault b.toBits.toNat (IEEEFloat.Flags.toNat fl)
           if got != want then
-            r ← r.fail s!"[{tag}] {repr s} {repr rm}: spec {toHex want.1 20} {toHex want.2 2}, X87.ofCLiteralWith? {toHex got.1 20} {toHex got.2 2}"
+            r ← r.fail s!"[{tag}] {repr s} {repr rm}: spec {toHex want.1 20} {toHex want.2 2}, X87.Ext.ofCLiteralWith? {toHex got.1 20} {toHex got.2 2}"
         | .error err => r ← r.fail s!"[{tag}] {repr s}: {repr err}"
   return r
 

@@ -7,14 +7,16 @@ import X86Float
 /-!
 # The x87 environment, consumer sequences and `long double` C view
 
-Model-side checks of milestone 20c (`lake test` block `x87-cview`):
+Model-side checks (`lake test` block `x87-cview`), on `X87.Ext`:
 
-* `Consumer.u64ToF80With rm n` is `X87.ofInt .nearestEven n` in every
-  rounding control (the theorem `u64ToF80With_eq`);
-* `Consumer.f80ToU64With rm x` returns `u` without invalid whenever
-  `X87.toUInt64? x = some u` (`f80ToU64With_of_toUInt64?`);
-* `Consumer.fistTruncEnv w env x` is `X87.fisttpEnv env w x` in every
-  environment (`fistTruncEnv_eq`);
+* `Consumer.u64ToExtWith rm n` is `Ext.ofIntWith .nearestEven n` in every
+  rounding control (the theorems `u64ToExtWith_eq` and `u64ToF80With_eq`);
+* `Consumer.extToU64With rm x` returns `u` without invalid whenever
+  `x.toUInt64? = some u` (`f80ToU64With_of_toUInt64?`, through
+  `extToU64With_eq`);
+* `Consumer.fistTrunc16Env env x` (and the 32- and 64-bit forms) is
+  `fisttp` threaded through `env` (`Masked.run env fun _ => Ext.cvtt16With x`)
+  in every environment (`fistTruncEnv_eq`);
 * the `C.LongDouble` operations give permitted results, evaluated with the
   decidable predicates, on operands that include NaNs, pseudo-denormals and
   unsupported encodings.
@@ -24,11 +26,13 @@ namespace X87CView
 
 open IEEEFloat X86Float X87
 
-def x80 (se : Nat) (m : Nat) : F80 := BitVec.ofNat 80 (se * 2 ^ 64 + m)
+def x80 (se : Nat) (m : Nat) : Ext := Ext.ofBits (BitVec.ofNat 80 (se * 2 ^ 64 + m))
+
+def hx (x : Ext) : String := x.toBits.toHex
 
 def modes : List RoundingMode := [.nearestEven, .down, .up, .towardZero]
 
-def u64s : List (BitVec 64) :=
+def u64s : List UInt64 :=
   [0, 1, 2, 3, 0x7FFFFFFFFFFFFFFF, 0x8000000000000000, 0x8000000000000001,
    0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFE, 0x8000000000000400, 0xC000000000000000,
    0x0123456789ABCDEF, 0xFEDCBA9876543210, 0x00000000FFFFFFFF, 0x9E3779B97F4A7C15]
@@ -36,12 +40,12 @@ def u64s : List (BitVec 64) :=
 /-- `long double` operands: zeros, integers around `2^63` and `2^64`,
 fractions, negatives, infinities, NaNs, a pseudo-denormal and unsupported
 encodings. -/
-def f80s : List F80 :=
+def f80s : List Ext :=
   [x80 0x0000 0, x80 0x8000 0, x80 0x3FFF 0x8000000000000000, x80 0x3FFE 0x8000000000000000,
    x80 0x3FFF 0xC000000000000000, x80 0xBFFF 0x8000000000000000, x80 0xBFFE 0xFFFFFFFFFFFFFFFF,
    x80 0x403D 0xFFFFFFFFFFFFFFFF, x80 0x403E 0x8000000000000000, x80 0x403E 0x8000000000000001,
    x80 0x403E 0xFFFFFFFFFFFFFFFF, x80 0x403F 0x8000000000000000, x80 0x403E 0xC000000000000000,
-   x80 0x403D 0xFFFFFFFFFFFFFFFF + 0, x80 0x403F 0xFFFFFFFFFFFFFFFF, x80 0x401E 0x8000000000000000,
+   x80 0x403D (0xFFFFFFFFFFFFFFFF + 0), x80 0x403F 0xFFFFFFFFFFFFFFFF, x80 0x401E 0x8000000000000000,
    x80 0x401D 0xFFFFFFFE00000000, x80 0x7FFF 0x8000000000000000, x80 0xFFFF 0x8000000000000000,
    x80 0x7FFF 0xC000000000000000, x80 0x7FFF 0x8000000000000001, x80 0xFFFF 0xC000000000000000,
    x80 0x0000 0x8000000000000001, x80 0x0000 0x0000000000000001,
@@ -60,19 +64,19 @@ def u64Check : List String := Id.run do
   let mut out := []
   for rm in modes do
     for n in u64s do
-      if Consumer.u64ToF80With rm n != X87.ofInt .nearestEven (n.toNat : Int) then
-        out := s!"u64ToF80With {repr rm} {n.toHex}" :: out
+      if Consumer.u64ToExtWith rm n != Ext.ofIntWith .nearestEven (n.toNat : Int) then
+        out := s!"u64ToExtWith {repr rm} {n.toBitVec.toHex}" :: out
   return out
 
 def f80ToU64Check : List String := Id.run do
   let mut out := []
   for rm in modes do
     for x in f80s do
-      match X87.toUInt64? x with
+      match x.toUInt64? with
       | some u =>
-        let r := Consumer.f80ToU64With rm x
-        if r.1 != u.toBitVec || r.2.flags.invalid then
-          out := s!"f80ToU64With {repr rm} {x.toHex}" :: out
+        let r := Consumer.extToU64With rm x
+        if r.1 != u || r.2.flags.invalid then
+          out := s!"extToU64With {repr rm} {hx x}" :: out
       | none => pure ()
   return out
 
@@ -80,12 +84,12 @@ def fistCheck : List String := Id.run do
   let mut out := []
   for env in envs do
     for x in f80s do
-      if Consumer.fistTruncEnv 16 env x != X87.fisttpEnv env 16 x then
-        out := s!"fistTruncEnv 16 {env.cw.toHex} {x.toHex}" :: out
-      if Consumer.fistTruncEnv 32 env x != X87.fisttpEnv env 32 x then
-        out := s!"fistTruncEnv 32 {env.cw.toHex} {x.toHex}" :: out
-      if Consumer.fistTruncEnv 64 env x != X87.fisttpEnv env 64 x then
-        out := s!"fistTruncEnv 64 {env.cw.toHex} {x.toHex}" :: out
+      if Consumer.fistTrunc16Env env x != Masked.run env (fun _ => Ext.cvtt16With x) then
+        out := s!"fistTrunc16Env {env.cw.toHex} {hx x}" :: out
+      if Consumer.fistTrunc32Env env x != Masked.run env (fun _ => Ext.cvtt32With x) then
+        out := s!"fistTrunc32Env {env.cw.toHex} {hx x}" :: out
+      if Consumer.fistTrunc64Env env x != Masked.run env (fun _ => Ext.cvtt64With x) then
+        out := s!"fistTrunc64Env {env.cw.toHex} {hx x}" :: out
   return out
 
 open C.LongDouble in
@@ -93,14 +97,14 @@ def permittedCheck : List String := Id.run do
   let mut out := []
   for x in f80s do
     let un := decide (UnPermitted .sqrt x (sqrt x)) && decide (UnPermitted .neg x (neg x)) &&
-      decide (UnPermitted .fabs x (fabs x)) && decide (ToFloatPermitted x (toFloat x).toBits) &&
-      decide (ToDoublePermitted x (toDouble x).toBits) &&
-      decide (ToIntAnnexFPermitted true 32 x (toInt32AnnexF x).1 (toInt32AnnexF x).2) &&
-      decide (ToIntAnnexFPermitted true 64 x (toInt64AnnexF x).1 (toInt64AnnexF x).2) &&
-      decide (ToIntAnnexFPermitted false 32 x (toUInt32AnnexF x).1 (toUInt32AnnexF x).2) &&
-      decide (ToIntAnnexFPermitted false 64 x (toUInt64AnnexF x).1 (toUInt64AnnexF x).2) &&
+      decide (UnPermitted .fabs x (fabs x)) && decide (ToFloatPermitted x (toFloat x)) &&
+      decide (ToDoublePermitted x (toDouble x)) &&
+      decide (ToIntAnnexFPermitted true 32 x (toInt32AnnexF x).1.toBitVec (toInt32AnnexF x).2) &&
+      decide (ToIntAnnexFPermitted true 64 x (toInt64AnnexF x).1.toBitVec (toInt64AnnexF x).2) &&
+      decide (ToIntAnnexFPermitted false 32 x (toUInt32AnnexF x).1.toBitVec (toUInt32AnnexF x).2) &&
+      decide (ToIntAnnexFPermitted false 64 x (toUInt64AnnexF x).1.toBitVec (toUInt64AnnexF x).2) &&
       decide (NaNRel x x)
-    if !un then out := s!"unary {x.toHex}" :: out
+    if !un then out := s!"unary {hx x}" :: out
     for y in f80s do
       let bin := decide (BinPermitted .add x y (add x y)) &&
         decide (BinPermitted .sub x y (sub x y)) && decide (BinPermitted .mul x y (mul x y)) &&
@@ -108,7 +112,7 @@ def permittedCheck : List String := Id.run do
         decide (BinPermitted .fmax x y (fmax x y)) &&
         decide (CopysignPermitted x y (copysign x y)) &&
         decide (FmaPermitted x y x (fma x y x))
-      if !bin then out := s!"binary {x.toHex} {y.toHex}" :: out
+      if !bin then out := s!"binary {hx x} {hx y}" :: out
   return out
 
 /-- `fminl`/`fmaxl` examples, C11 F.10.9.2: a NaN operand gives the other
@@ -131,10 +135,10 @@ def fminmaxExamples : List (String × Bool) :=
   -- 2^-16382 as a pseudo-denormal and as its canonical twin
   let pd := x80 0x0000 0x8000000000000000
   let tw := x80 0x0001 0x8000000000000000
-  let mn (name : String) (x y r : F80) : List (String × Bool) :=
+  let mn (name : String) (x y r : Ext) : List (String × Bool) :=
     [(s!"fminl {name}", C.LongDouble.fmin x y = r),
      (s!"fminl {name} permitted", decide (C.LongDouble.BinPermitted .fmin x y r))]
-  let mx (name : String) (x y r : F80) : List (String × Bool) :=
+  let mx (name : String) (x y r : Ext) : List (String × Bool) :=
     [(s!"fmaxl {name}", C.LongDouble.fmax x y = r),
      (s!"fmaxl {name} permitted", decide (C.LongDouble.BinPermitted .fmax x y r))]
   mn "(+0, -0)" pz nz nz ++ mn "(-0, +0)" nz pz nz ++
@@ -167,9 +171,9 @@ def fminmaxExamples : List (String × Bool) :=
 def spot : List (String × Bool) :=
   [("ofUInt64 max", C.LongDouble.ofUInt64 0xFFFFFFFFFFFFFFFF = x80 0x403E 0xFFFFFFFFFFFFFFFF),
    ("ofUInt64 2^63", C.LongDouble.ofUInt64 0x8000000000000000 = x80 0x403E 0x8000000000000000),
-   ("f80ToU64 -1", Consumer.f80ToU64With .nearestEven (x80 0xBFFF 0x8000000000000000) =
+   ("extToU64 -1", Consumer.extToU64With .nearestEven (x80 0xBFFF 0x8000000000000000) =
       (0xFFFFFFFFFFFFFFFF, {})),
-   ("f80ToU64 NaN", (Consumer.f80ToU64With .nearestEven (x80 0x7FFF 0xC000000000000000)).1 =
+   ("extToU64 NaN", (Consumer.extToU64With .nearestEven (x80 0x7FFF 0xC000000000000000)).1 =
       0x8000000000000000),
    ("toUInt64AnnexF 2^64", C.LongDouble.toUInt64AnnexF (x80 0x403F 0x8000000000000000) =
       (0xFFFFFFFFFFFFFFFF, { invalid := true })),
@@ -179,7 +183,7 @@ def spot : List (String × Bool) :=
       (x80 0x7FFF 0xC000000000000000))),
    ("NaNs related", decide (C.LongDouble.NaNRel (x80 0x7FFF 0xC000000000000000)
       (x80 0xFFFF 0x8000000000000001))),
-   ("fistTrunc out of scope", Consumer.fistTruncEnv 32 { cw := 0x027F } 0 = none),
+   ("fistTrunc out of scope", Consumer.fistTrunc32Env { cw := 0x027F } (x80 0 0) = none),
    -- Permitted results are values: an sNaN operand permits any result,
    -- canonical, pseudo-denormal or unsupported.
    ("sNaN + 0 permits a canonical normal", decide (C.LongDouble.BinPermitted .add
@@ -201,14 +205,14 @@ def spot : List (String × Bool) :=
    ("sqrt of a pseudo-denormal-valued result", decide (C.LongDouble.UnPermitted .sqrt
       (x80 0x0000 0x8000000000000000) (C.LongDouble.sqrt (x80 0x0001 0x8000000000000000)))),
    ("(long double) of float 2^-126 via its value", decide (C.LongDouble.OfFloatPermitted
-      0x00800000 (C.LongDouble.ofFloat (.ofBits 0x00800000)))),
-   ("env default flags kept", ((X87.fisttpEnv { sw := { flags := { invalid := true } } } 32
-      (x80 0x3FFF 0xC000000000000000)).map (·.2.sw.flags.invalid)) = some true)]
+      (.ofBits 0x00800000) (C.LongDouble.ofFloat (.ofBits 0x00800000)))),
+   ("env default flags kept", ((Ext.cvtt32Env { sw := { flags := { invalid := true } } }
+      (x80 0x3FFF 0xC000000000000000)).map (·.sw.flags.invalid)) = some true)]
 
 def check (quiet : Bool := false) : IO (Nat × Nat) := do
-  let groups := [("u64ToF80With = ofInt", u64Check, modes.length * u64s.length),
-    ("f80ToU64With agrees with toUInt64?", f80ToU64Check, modes.length * f80s.length),
-    ("fistTruncEnv = fisttpEnv", fistCheck, 3 * envs.length * f80s.length),
+  let groups := [("u64ToExtWith = ofIntWith", u64Check, modes.length * u64s.length),
+    ("extToU64With agrees with toUInt64?", f80ToU64Check, modes.length * f80s.length),
+    ("fistTruncNEnv = fisttp", fistCheck, 3 * envs.length * f80s.length),
     ("C.LongDouble permitted", permittedCheck, f80s.length * (f80s.length + 1))]
   let mut checked := 0
   let mut fails := 0

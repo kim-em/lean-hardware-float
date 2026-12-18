@@ -28,7 +28,7 @@ open IEEEFloat.Fast IEEEFloat.Ref
 
 /-- The product of two normal operands. -/
 @[noinline] def mulW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
-    (m2 : UInt64) : Option (F80 × Status) :=
+    (m2 : UInt64) : Option (Ext × Status) :=
   rndX rm (s1 != s2) (U128.mul64 m1 m2) ((e1 : Int) + e2 - 32892)
 
 theorem signRat_div_one (s : Bool) (n : Nat) (k : Int) :
@@ -67,11 +67,11 @@ theorem addCore_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UI
     (x y : Value fmt) (hx : x.sig = m1.toNat) (hxq : x.qexp = (e1 : Int) - 16446) (hxs : x.sign = s1)
     (hy : y.sig = m2.toNat) (hyq : y.qexp = (e2 : Int) - 16446) (hys : y.sign = s2)
     (hm1 : e2 < e1 → 2 ^ 63 ≤ m1.toNat)
-    (hord : e2 < e1 ∨ (e1 = e2 ∧ m2.toNat ≤ m1.toNat)) (zs : Bool) (r : F80 × Status)
+    (hord : e2 < e1 ∨ (e1 = e2 ∧ m2.toNat ≤ m1.toNat)) (zs : Bool) (r : Ext × Status)
     (h : addCore rm s1 e1 m1 s2 e2 m2 = some r) :
-    r = (ofCanon (finiteIntP x87Policy fmt rm
+    r = (Ext.ofBits (ofCanon (finiteIntP x87Policy fmt rm
           (sumExact fmt x y).1
-          (sumExact fmt x y).2 zs).1,
+          (sumExact fmt x y).2 zs).1),
         { flags := (finiteIntP x87Policy fmt rm
             (sumExact fmt x y).1
             (sumExact fmt x y).2 zs).2,
@@ -128,10 +128,10 @@ theorem addW_sum (rm : RoundingMode) (s1 s2 : Bool) (e1 e2 : Nat) (m1 m2 : UInt6
     (x y : Value fmt) (hx : x.sig = m1.toNat) (hxq : x.qexp = (e1 : Int) - 16446) (hxs : x.sign = s1)
     (hy : y.sig = m2.toNat) (hyq : y.qexp = (e2 : Int) - 16446) (hys : y.sign = s2)
     (h11 : 1 ≤ e1) (h21 : 1 ≤ e2) (hm1 : 2 ≤ e1 → 2 ^ 63 ≤ m1.toNat) (hm2 : 2 ≤ e2 → 2 ^ 63 ≤ m2.toNat)
-    (zs : Bool) (r : F80 × Status) (h : addW rm s1 e1 m1 s2 e2 m2 = some r) :
-    r = (ofCanon (finiteIntP x87Policy fmt rm
+    (zs : Bool) (r : Ext × Status) (h : addW rm s1 e1 m1 s2 e2 m2 = some r) :
+    r = (Ext.ofBits (ofCanon (finiteIntP x87Policy fmt rm
           (sumExact fmt x y).1
-          (sumExact fmt x y).2 zs).1,
+          (sumExact fmt x y).2 zs).1),
         { flags := (finiteIntP x87Policy fmt rm
             (sumExact fmt x y).1
             (sumExact fmt x y).2 zs).2,
@@ -167,9 +167,9 @@ theorem denormalFlag2 (a b : Bits fmt) :
 
 /-- **Addition of finite nonzero operands.** -/
 theorem addW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2)
-    (r : F80 × Status) (h : addW rm s1 e1 m1 s2 e2 m2 = some r) :
+    (r : Ext × Status) (h : addW rm s1 e1 m1 s2 e2 m2 = some r) :
     orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
-      arith2 (Spec.add x87Policy fmt rm) (· + ·) (some (a, false)) (some (b, false)) := by
+      Ext.lift (arith2 (Spec.add x87Policy fmt rm) (· + ·) (some (a, false)) (some (b, false))) := by
   unfold arith2
   simp only []
   rw [← Ref.add_eq_spec]
@@ -187,9 +187,9 @@ theorem addW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e
 
 /-- **Subtraction of finite nonzero operands.** -/
 theorem subW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2)
-    (r : F80 × Status) (h : addW rm s1 e1 m1 (!s2) e2 m2 = some r) :
+    (r : Ext × Status) (h : addW rm s1 e1 m1 (!s2) e2 m2 = some r) :
     orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
-      arith2 (Spec.sub x87Policy fmt rm) (· - ·) (some (a, false)) (some (b, false)) := by
+      Ext.lift (arith2 (Spec.sub x87Policy fmt rm) (· - ·) (some (a, false)) (some (b, false))) := by
   unfold arith2
   simp only []
   rw [← Ref.sub_eq_spec]
@@ -210,9 +210,9 @@ theorem subW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e
 
 /-- **Multiplication of finite nonzero operands.** -/
 theorem mulW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2)
-    (r : F80 × Status) (h : mulW rm s1 e1 m1 s2 e2 m2 = some r) :
+    (r : Ext × Status) (h : mulW rm s1 e1 m1 s2 e2 m2 = some r) :
     orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
-      arith2 (Spec.mul x87Policy fmt rm) (· * ·) (some (a, false)) (some (b, false)) := by
+      Ext.lift (arith2 (Spec.mul x87Policy fmt rm) (· * ·) (some (a, false)) (some (b, false))) := by
   unfold arith2
   simp only []
   rw [← Ref.mul_eq_spec]

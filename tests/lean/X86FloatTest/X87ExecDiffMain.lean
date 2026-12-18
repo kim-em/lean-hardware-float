@@ -9,7 +9,7 @@ open X86FloatTest.X87Exec
 /-- `x87execdiff [--n N] [--corpus share|all|none] [--seed S] [--ops a,b]
 [--family corpus,random,pcb,den,store] [--pcs single,double,extended]
 [--rcs nearest,down,up,zero] [--masks masked,im,...] [--fault f] [--quiet]
-[--driver path] [--batch B] [--max-report K]`.  See
+[--driver path] [--batch B] [--max-report K] [--jobs J]`.  See
 `X86FloatTest.X87ExecDiff` for the exit statuses; any uncaught I/O error
 is an infrastructure error (status 3). -/
 def main (args : List String) : IO UInt32 := do

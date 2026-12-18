@@ -7,7 +7,7 @@ module
 public import IEEEFloat.Core.LeanFloat
 public import IEEEFloat.Core.LeanFloatCompare
 public import IEEEFloat.Core.LeanFloatInt
-public import X86Float.API
+public import X86Float.API.Basic
 public import X86Float.Theory.Policy
 public import X86Float.Theory.ClassTables
 

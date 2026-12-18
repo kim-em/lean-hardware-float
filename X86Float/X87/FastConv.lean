@@ -97,10 +97,9 @@ theorem roundBitsP_exact (P : Policy) (hfl : P.flushOutput fmt = none)
 
 /-- The x87 encoding of `(-1)^neg · s · 2^q` (`s ≠ 0`, `⌊log₂⌋` in the
 normal range): the leading one of `s` moved to bit 63. -/
-@[inline] def ofSigExp (neg : Bool) (s : UInt64) (q : Int) : F80 :=
+@[inline] def ofSigExp (neg : Bool) (s : UInt64) (q : Int) : Ext :=
   let L := log2U s
-  mk ((if neg then 0x8000 else 0) + (((L.toNat : Nat) : Int) + q + 16383).toNat.toUInt16)
-    (s <<< (63 - L))
+  ⟨s <<< (63 - L), (if neg then 0x8000 else 0) + (((L.toNat : Nat) : Int) + q + 16383).toNat.toUInt16⟩
 
 theorem sgn_toNat16 (neg : Bool) :
     (if neg then (0x8000 : UInt16) else 0).toNat = if neg then 2 ^ 15 else 0 := by
@@ -141,38 +140,40 @@ theorem hi_toNat (neg : Bool) (E : Int) (hhi : E ≤ 16383) :
 
 theorem ofSigExp_eq (neg : Bool) (s : UInt64) (q : Int) (h0 : 0 < s.toNat)
     (hlo : -16382 ≤ (Nat.log2 s.toNat : Int) + q) (hhi : (Nat.log2 s.toNat : Int) + q ≤ 16383) :
-    ofSigExp neg s q = ofCanon (Bits.ofFields neg ((Nat.log2 s.toNat : Int) + q + 16383).toNat
-      (s.toNat * 2 ^ (63 - Nat.log2 s.toNat) - 2 ^ 63)) := by
+    ofSigExp neg s q = Ext.ofBits (ofCanon (Bits.ofFields neg ((Nat.log2 s.toNat : Int) + q + 16383).toNat
+      (s.toNat * 2 ^ (63 - Nat.log2 s.toNat) - 2 ^ 63))) := by
   obtain ⟨e1, e2, e3⟩ := shl_norm s h0
+  apply Ext.eq_ofBits_iff.2
   apply BitVec.eq_of_toNat_eq
   rw [ofCanon_ofFields_toNat _ _ _ (by lia) (by lia)]
   unfold ofSigExp
-  rw [mk_toNat, e1, toNat_log2U, hi_toNat neg _ hhi]
+  rw [Ext.toNat_mk, e1, toNat_log2U, hi_toNat neg _ hhi]
   rw [ite_eq_right (show ¬ (((Nat.log2 s.toNat : Int) + q + 16383).toNat = 0) by lia)]
   lia
 
 theorem zero_eq (neg : Bool) :
-    mk (if neg then 0x8000 else 0) 0 = ofCanon (encode (Value.zero neg : Value fmt)) := by
+    (⟨0, if neg then 0x8000 else 0⟩ : Ext) = Ext.ofBits (ofCanon (encode (Value.zero neg : Value fmt))) := by
+  apply Ext.eq_ofBits_iff.2
   apply BitVec.eq_of_toNat_eq
   rw [encode_eq_encodeFields]
   show _ = (ofCanon (Bits.ofFields neg 0 0 : Bits fmt)).toNat
-  rw [ofCanon_ofFields_toNat _ _ _ (by decide) (by decide), mk_toNat, sgn_toNat16]
+  rw [ofCanon_ofFields_toNat _ _ _ (by decide) (by decide), Ext.toNat_mk, sgn_toNat16]
   simp
 
 /-! ## `fld m32fp`, `fld m64fp` -/
 
 /-- `fld` of a finite encoding `ua` of the source format (constants `Cs`). -/
-@[inline] def fldFin (Cs : Consts) (ua : UInt64) : F80 × Status :=
+@[inline] def fldFin (Cs : Consts) (ua : UInt64) : Ext × Status :=
   let be := bexpU Cs ua
   let s := sigU Cs be (fracU Cs ua)
   let neg := signU Cs ua
-  if s == 0 then (mk (if neg then 0x8000 else 0) 0, {})
+  if s == 0 then (⟨0, if neg then 0x8000 else 0⟩, {})
   else (ofSigExp neg s (qexpU Cs be), { flags := { denormal := be == 0 } })
 
 /-- The fast load of a finite source is the reference load. -/
-theorem fldFin_eq {src : Format} (hs : Good src) (a : Bits src)
+theorem fldFin_eq_ref {src : Format} (hs : Good src) (a : Bits src)
     (h : (bexpU (Consts.of src) a.toNat.toUInt64 != (Consts.of src).maxBE) = true) :
-    fldFin (Consts.of src) a.toNat.toUInt64 = Ref.fldFrom src a := by
+    fldFin (Consts.of src) a.toNat.toUInt64 = Ext.lift (Ref.fldFrom src a) := by
   rw [maxBE_eq hs] at h
   have hm : a.bexp ≠ src.maxBExp := by simpa using h
   have hda := decode_finite hm
@@ -264,41 +265,41 @@ theorem Ref.fldFrom_max (src : Format) (a : Bits src) (h : a.bexp = src.maxBExp)
     rfl
 
 /-- `fld m32fp`: the fast path for finite sources, `fldMax` otherwise. -/
-@[inline] def fld32 (a : BitVec 32) : F80 × Status :=
-  let ua := u64Of a.toNat
+@[inline] def fld32 (a : F32) : Ext × Status :=
+  let ua := F32.Fast.word a
   if bexpU (Consts.of Format.binary32) ua != (Consts.of Format.binary32).maxBE then
     fldFin (Consts.of Format.binary32) ua
-  else fldMax Format.binary32 a
+  else Ext.lift (fldMax Format.binary32 a.toBits)
 
 /-- `fld m64fp`: the fast path for finite sources, `fldMax` otherwise. -/
-@[inline] def fld64 (a : BitVec 64) : F80 × Status :=
-  let ua := u64Of a.toNat
+@[inline] def fld64 (a : F64) : Ext × Status :=
+  let ua := F64.Fast.word a
   if bexpU (Consts.of Format.binary64) ua != (Consts.of Format.binary64).maxBE then
     fldFin (Consts.of Format.binary64) ua
-  else fldMax Format.binary64 a
+  else Ext.lift (fldMax Format.binary64 a.toBits)
 
-theorem fld32_eq (a : BitVec 32) : fld32 a = Ref.fld32 a := by
+theorem fld32_eq_ref (a : F32) : fld32 a = Ext.lift (Ref.fld32 a.toBits) := by
   unfold fld32
-  rw [u64Of_eq]
+  rw [← F32.Fast.word_eq]
   dsimp only
   split
-  · exact fldFin_eq (src := Format.binary32) good_binary32 a (by assumption)
+  · exact fldFin_eq_ref (src := Format.binary32) good_binary32 a.toBits (by assumption)
   · rename_i h
-    have h' : (Bits.bexp (f := Format.binary32) a != Format.binary32.maxBExp) = false :=
-      (maxBE_eq (f := Format.binary32) good_binary32 a).symm.trans (Bool.eq_false_of_ne_true h)
-    exact (Ref.fldFrom_max Format.binary32 (show Bits Format.binary32 from a)
+    have h' : (Bits.bexp (f := Format.binary32) a.toBits != Format.binary32.maxBExp) = false :=
+      (maxBE_eq (f := Format.binary32) good_binary32 a.toBits).symm.trans (Bool.eq_false_of_ne_true h)
+    exact congrArg Ext.lift (Ref.fldFrom_max Format.binary32 (show Bits Format.binary32 from a.toBits)
       (by simpa using h')).symm
 
-theorem fld64_eq (a : BitVec 64) : fld64 a = Ref.fld64 a := by
+theorem fld64_eq_ref (a : F64) : fld64 a = Ext.lift (Ref.fld64 a.toBits) := by
   unfold fld64
-  rw [u64Of_eq]
+  rw [← F64.Fast.word_eq]
   dsimp only
   split
-  · exact fldFin_eq (src := Format.binary64) good_binary64 a (by assumption)
+  · exact fldFin_eq_ref (src := Format.binary64) good_binary64 a.toBits (by assumption)
   · rename_i h
-    have h' : (Bits.bexp (f := Format.binary64) a != Format.binary64.maxBExp) = false :=
-      (maxBE_eq (f := Format.binary64) good_binary64 a).symm.trans (Bool.eq_false_of_ne_true h)
-    exact (Ref.fldFrom_max Format.binary64 (show Bits Format.binary64 from a)
+    have h' : (Bits.bexp (f := Format.binary64) a.toBits != Format.binary64.maxBExp) = false :=
+      (maxBE_eq (f := Format.binary64) good_binary64 a.toBits).symm.trans (Bool.eq_false_of_ne_true h)
+    exact congrArg Ext.lift (Ref.fldFrom_max Format.binary64 (show Bits Format.binary64 from a.toBits)
       (by simpa using h')).symm
 
 end Fast

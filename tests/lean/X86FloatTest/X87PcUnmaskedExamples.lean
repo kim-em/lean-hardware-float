@@ -5,12 +5,12 @@ Released under the Apache License 2.0; see LICENSE.
 import X86FloatTest.X87Obs
 
 /-!
-# Test block `x87-pc-unmasked`: spot cases of the milestone 20d observations
+# Test block `x87-pc-unmasked`: spot cases of the x87 observation reports
 
 Raw lines of the AMD reports in tests/hw/x87/observations/AuthenticAMD-0x19-0x11/
 (the Intel reports are identical apart from their headers), each labelled
-with its file and line number, checked against `X86Float.X87.exec…` by the
-reader of `X86FloatTest.X87Obs`.  For `unmasked.txt` and `c1.txt` only the
+with its file and line number, checked against the `…Env` functions of
+`X86Float.X87.Ext` by the reader of `X86FloatTest.X87Obs`.  For `unmasked.txt` and `c1.txt` only the
 fields the check reads are kept.  The whole reports are checked by
 `lake exe x87obs` (run by scripts/audit.sh).  Test code only.
 -/
@@ -164,7 +164,7 @@ def cwCases : List (String × String) := [
 without `TOP`. -/
 def fldcwZE : Bool :=
   let env : X86Float.X87.Env := {}
-  match X86Float.X87.execArithReg env .div (f80 0x3fff8000000000000000) (f80 0) with
+  match X86Float.X87.Ext.arithEnv env .div (f80 0x3fff8000000000000000) (f80 0) with
   | none => false
   | some s => ((env.after s).fldcw 0x037b).fnstsw.toNat &&& (0xFFFF - 0x3800) == 0x8084
 

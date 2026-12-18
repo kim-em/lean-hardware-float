@@ -253,7 +253,7 @@ theorem normU_spec (m : UInt64) (hm : m.toNat ≠ 0) :
 /-- The quotient of two finite nonzero operands (subnormal significands
 first shifted to their top bit). -/
 @[noinline] def divW (rm : RoundingMode) (s1 : Bool) (e1 : Nat) (m1 : UInt64) (s2 : Bool) (e2 : Nat)
-    (m2 : UInt64) : Option (F80 × Status) :=
+    (m2 : UInt64) : Option (Ext × Status) :=
   let n1 := normU m1
   let n2 := normU m2
   match quot66 n1.1 n2.1 with
@@ -291,9 +291,9 @@ theorem roundBitsP_congr (rm : RoundingMode) (neg : Bool) {n d n' d' : Nat} {k k
 
 /-- **Division of finite nonzero operands.** -/
 theorem divW_spec (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 e2 m2)
-    (r : F80 × Status) (h : divW rm s1 e1 m1 s2 e2 m2 = some r) :
+    (r : Ext × Status) (h : divW rm s1 e1 m1 s2 e2 m2 = some r) :
     orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63)) r =
-      arith2 (Spec.div x87Policy fmt rm) (· / ·) (some (a, false)) (some (b, false)) := by
+      Ext.lift (arith2 (Spec.div x87Policy fmt rm) (· / ·) (some (a, false)) (some (b, false))) := by
   unfold divW at h
   simp only at h
   obtain ⟨hn1, hn1'⟩ := normU_spec m1 ha.nz

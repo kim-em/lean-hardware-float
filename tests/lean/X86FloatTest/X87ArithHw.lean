@@ -168,8 +168,14 @@ def Fault.ofString? (s : String) : Option Fault := (Fault.none :: Fault.all).fin
 
 def f80 (x : Nat) : X87.F80 := BitVec.ofNat 80 x
 
+/-- An 80-bit operand's encoding as the model reads it under fault `k`. -/
+def rdBits (k : Fault) (x : Nat) : X87.F80 := f80 (if k == .jbit then canonJ x else x)
+
 /-- An 80-bit operand as the model reads it under fault `k`. -/
-def rd (k : Fault) (x : Nat) : X87.F80 := f80 (if k == .jbit then canonJ x else x)
+def rd (k : Fault) (x : Nat) : X87.Ext := X87.Ext.ofBits (rdBits k x)
+
+def m32 (b : Nat) : IEEEFloat.F32 := .ofBits (BitVec.ofNat 32 b)
+def m64 (b : Nat) : IEEEFloat.F64 := .ofBits (BitVec.ofNat 64 b)
 
 /-- The widened 80-bit pattern of an operand (for `firstNaN`): `none` for
 an unsupported one. -/
@@ -187,8 +193,8 @@ def firstNaNOf (x y : X87.Operand) : Option Nat :=
   | _, _ => none
 
 /-- Apply a result fault to a computed 80-bit result. -/
-def faultResult (k : Fault) (r : X87.F80 × X87.Status) : Nat × X87.Status :=
-  let x := r.1.toNat
+def faultResult (k : Fault) (r : X87.Ext × X87.Status) : Nat × X87.Status :=
+  let x := r.1.toBits.toNat
   let s := r.2
   match k with
   | .ulp => (if isFiniteNonzeroOf .f80 x then (x + 1) % 2 ^ 80 else x, s)
@@ -248,23 +254,23 @@ def arithModel (op : X87.ArithOp) (form : Form) (k : Fault) (rm : RoundingMode) 
   let op := if k == .swap then ArithOp.swapped op else op
   -- the encoded form's public function (each runs the fast path)
   let r := match form with
-    | .st0i => X87.arithReg op rm (rd k a) (rd k b)
-    | .sti0 | .pop => X87.arithReg op rm (rd k b) (rd k a)
-    | .m32 => X87.arithM32 op rm (rd k a) (BitVec.ofNat 32 b)
-    | .m64 => X87.arithM64 op rm (rd k a) (BitVec.ofNat 64 b)
-    | .i16 => X87.arithInt op rm 16 (rd k a) (BitVec.ofNat 16 b)
-    | .i32 => X87.arithInt op rm 32 (rd k a) (BitVec.ofNat 32 b)
+    | .st0i => X87.Ext.arithWith op rm (rd k a) (rd k b)
+    | .sti0 | .pop => X87.Ext.arithWith op rm (rd k b) (rd k a)
+    | .m32 => X87.Ext.arithF32With op rm (rd k a) (m32 b)
+    | .m64 => X87.Ext.arithF64With op rm (rd k a) (m64 b)
+    | .i16 => X87.Ext.arithInt16With op rm (rd k a) (Int16.ofBitVec (BitVec.ofNat 16 b))
+    | .i32 => X87.Ext.arithInt32With op rm (rd k a) (Int32.ofBitVec (BitVec.ofNat 32 b))
   let (v, s) := faultResult k r
   let v := if k == .firstNaN then
       -- destination and source operands of the instruction, and of the
       -- expression in order
       let (dst, src) : X87.Operand × X87.Operand := match form with
-        | .st0i => (X87.reg (rd k a), X87.reg (rd k b))
-        | .sti0 | .pop => (X87.reg (rd k b), X87.reg (rd k a))
-        | .m32 => (X87.reg (rd k a), X87.mem32 (BitVec.ofNat 32 b))
-        | .m64 => (X87.reg (rd k a), X87.mem64 (BitVec.ofNat 64 b))
-        | .i16 => (X87.reg (rd k a), X87.memInt 16 (BitVec.ofNat 16 b))
-        | .i32 => (X87.reg (rd k a), X87.memInt 32 (BitVec.ofNat 32 b))
+        | .st0i => (X87.reg (rdBits k a), X87.reg (rdBits k b))
+        | .sti0 | .pop => (X87.reg (rdBits k b), X87.reg (rdBits k a))
+        | .m32 => (X87.reg (rdBits k a), X87.mem32 (BitVec.ofNat 32 b))
+        | .m64 => (X87.reg (rdBits k a), X87.mem64 (BitVec.ofNat 64 b))
+        | .i16 => (X87.reg (rdBits k a), X87.memInt 16 (BitVec.ofNat 16 b))
+        | .i32 => (X87.reg (rdBits k a), X87.memInt 32 (BitVec.ofNat 32 b))
       let (x, y) := match op with
         | .subr | .divr => (src, dst)
         | _ => (dst, src)
@@ -302,52 +308,53 @@ def kept (keep : Nat) (a b : Nat) : Option Nat × Option Nat :=
 the stub preset it where the instruction leaves it unchanged. -/
 def cmpModel (signaling : Bool) (form : CmpForm) (k : Fault) (a b : Nat) : Expect :=
   let (x, y) := if k == .swap then (b, a) else (a, b)
-  let cmpWith (f : X87.F80 → X87.F80 → X87.CmpOutcome) := faultCmp k (f (rd k x) (rd k y))
+  let cmpWith (f : X87.Ext → X87.Ext → X87.CmpOutcome) := faultCmp k (f (rd k x) (rd k y))
   let st (o : X87.CmpOutcome) : Expect :=
     { flags := IEEEFloat.Flags.toNat o.status.flags, c1 := o.status.c1 }
   match form with
   | .reg keep =>
-    let o := cmpWith (if signaling then X87.fcom else X87.fucom)
+    let o := cmpWith (if signaling then X87.Ext.fcom else X87.Ext.fucom)
     let (r0, r1) := kept keep a b
     { st o with r0, r1, codes := o.codes }
   | .m32 keep =>
-    let o := faultCmp k (X87.fcomM32 (rd k a) (BitVec.ofNat 32 b))
+    let o := faultCmp k (X87.Ext.fcomF32 (rd k a) (m32 b))
     let o := if k == .swap then { o with codes := o.codes.map fun (c3, c2, c0) =>
       if c2 then (c3, c2, c0) else (c3, c2, !c0 && !c3) } else o
     { st o with r0 := if keep == 1 then some a else none, codes := o.codes }
   | .m64 keep =>
-    let o := faultCmp k (X87.fcomM64 (rd k a) (BitVec.ofNat 64 b))
+    let o := faultCmp k (X87.Ext.fcomF64 (rd k a) (m64 b))
     let o := if k == .swap then { o with codes := o.codes.map fun (c3, c2, c0) =>
       if c2 then (c3, c2, c0) else (c3, c2, !c0 && !c3) } else o
     { st o with r0 := if keep == 1 then some a else none, codes := o.codes }
   | .comi keep c1 =>
-    let o := cmpWith (if signaling then X87.fcomi else X87.fucomi)
+    let o := cmpWith (if signaling then X87.Ext.fcomi else X87.Ext.fucomi)
     let (r0, r1) := kept keep a b
     -- C3 C2 C0 unchanged: the stub's preset 1 0 1; C1 unchanged:
     -- the stub's preset, 1 for the `C1` check's stubs
     { st o with r0, r1, zpc := o.codes, codes := some (true, false, true),
                 c1 := if o.writesC1 then o.status.c1 else c1 }
   | .tst =>
-    let o := faultCmp k (X87.ftst (rd k a))
+    let o := faultCmp k (X87.Ext.ftst (rd k a))
     { st o with r0 := some a, codes := o.codes }
 
 def sqrtModel (k : Fault) (rm : RoundingMode) (a : Nat) : Expect :=
-  let (v, s) := faultResult k (X87.fsqrt rm (rd k a))
+  let (v, s) := faultResult k (X87.Ext.sqrtWith rm (rd k a))
   { r0 := some v, flags := IEEEFloat.Flags.toNat s.flags, c1 := s.c1 }
 
 /-! ### Consumer sequences
 
 The hardware is compared with the library's sequences
-(`X86Float/Consumer/X87.lean`): `Consumer.u64ToF80With` for
-`seq_u64told`, `Consumer.f80ToU64With` (GCC's sequence) for `seq_ldtou64`
-and `Consumer.fistTruncEnv` for `seq_trunc16/32/64`, in the stub's
-environment (the control word, `C3 C1 C0` preset).  Each must also agree
-with the test's own composition of the instructions below, and with its
-specification function: `ofUInt64` with no flags, `toUInt64?` where it is
-`some`, and `fisttpEnv`.  Clang's `long double → uint64` (`seq_ldtou64c`)
-has no library version: it is compared with the test's composition
+(`X86Float/Consumer/X87.lean`, on `X87.Ext`): `Consumer.u64ToExtWith` for
+`seq_u64told`, `Consumer.extToU64With` (GCC's sequence) for `seq_ldtou64`
+and `Consumer.fistTrunc16Env`/`32Env`/`64Env` for `seq_trunc16/32/64`, in
+the stub's environment (the control word, `C3 C1 C0` preset).  Each must
+also agree with the test's own composition of the instructions below, and
+with its specification function: `Ext.ofUInt64` with no flags,
+`Ext.toUInt64?` where it is `some`, and `Ext.cvtt16Env` (and the 32- and
+64-bit forms).  Clang's `long double → uint64` (`seq_ldtou64c`) has no
+library version: it is compared with the test's composition
 (`seqF80ToU64Clang`), which must agree with `toUInt64?` where that is
-`some` and with `f80ToU64With` there. -/
+`some` and with `extToU64With` there. -/
 
 def orFlags (a b : Flags) : Flags :=
   { invalid := a.invalid || b.invalid, denormal := a.denormal || b.denormal,
@@ -356,43 +363,62 @@ def orFlags (a b : Flags) : Flags :=
 
 /-- `uint64 → long double`: `fild m64int`, then `fadd m32fp` of `2^64`
 (`0x5F800000`) when the top bit is set. -/
-def seqU64ToF80 (rm : RoundingMode) (n : BitVec 64) : X87.F80 × X87.Status :=
-  let r := X87.fild 64 n
-  if n.msb then
-    let s := X87.arithM32 .add rm r.1 0x5F800000
+def seqU64ToF80 (rm : RoundingMode) (n : UInt64) : X87.Ext × X87.Status :=
+  let r := (X87.Ext.ofInt64 n.toInt64, ({} : X87.Status))
+  if n.toBitVec.msb then
+    let s := X87.Ext.arithF32With .add rm r.1 (.ofBits 0x5F800000)
     (s.1, { flags := orFlags r.2.flags s.2.flags, c1 := s.2.c1 })
   else r
 
 /-- `2^63` as loaded by `fld m32fp` of `0x5F000000`. -/
-def two63 : X87.F80 := (X87.fld32 0x5F000000).1
+def two63 : X87.Ext := X87.Ext.ofF32 (.ofBits 0x5F000000)
 
 /-- `long double → uint64`, GCC (`fcomi`, `fsubrp`, `fisttp`, `btc`). -/
-def seqF80ToU64Gcc (rm : RoundingMode) (x : X87.F80) : BitVec 64 × X87.Status :=
-  let c := X87.fcomi x two63
+def seqF80ToU64Gcc (rm : RoundingMode) (x : X87.Ext) : UInt64 × X87.Status :=
+  let c := X87.Ext.fcomi x two63
   let cf := match c.codes with | some (_, _, cf) => cf | none => true
   if !cf then
-    let d := X87.arithReg .subr rm two63 x
-    let t := X87.fisttp 64 d.1
-    (t.1 ^^^ BitVec.ofNat 64 (2 ^ 63),
+    let d := X87.Ext.arithWith .subr rm two63 x
+    let t := X87.Ext.cvtt64With d.1
+    (t.1.toUInt64 ^^^ 0x8000000000000000,
       { flags := orFlags c.status.flags (orFlags d.2.flags t.2.flags), c1 := t.2.c1 })
   else
-    let t := X87.fisttp 64 x
-    (t.1, { flags := orFlags c.status.flags t.2.flags, c1 := t.2.c1 })
+    let t := X87.Ext.cvtt64With x
+    (t.1.toUInt64, { flags := orFlags c.status.flags t.2.flags, c1 := t.2.c1 })
 
 /-- `long double → uint64`, Clang (`fucomi` of `2^63` with `x`, `fcmovbe`,
 `fsubp`, truncation by the rounding control and `fistp`, `xor`). -/
-def seqF80ToU64Clang (rm : RoundingMode) (x : X87.F80) : BitVec 64 × X87.Status :=
-  let c := X87.fucomi two63 x
+def seqF80ToU64Clang (rm : RoundingMode) (x : X87.Ext) : UInt64 × X87.Status :=
+  let c := X87.Ext.fucomi two63 x
   let be := match c.codes with | some (zf, _, cf) => zf || cf | none => true
-  let s : X87.F80 := if be then two63 else 0
-  let d := X87.arithReg .sub rm x s
-  let t := X87.fist .towardZero 64 d.1
-  (t.1 ^^^ (if be then BitVec.ofNat 64 (2 ^ 63) else 0),
+  let s : X87.Ext := if be then two63 else default
+  let d := X87.Ext.arithWith .sub rm x s
+  let t := X87.Ext.cvt64With .towardZero d.1
+  (t.1.toUInt64 ^^^ (if be then 0x8000000000000000 else 0),
     { flags := orFlags c.status.flags (orFlags d.2.flags t.2.flags), c1 := t.2.c1 })
 
 /-- Truncation without `fisttp`: `fistp` under rounding control toward
-zero. -/
-def seqTrunc (w : Nat) (x : X87.F80) : BitVec w × X87.Status := X87.fist .towardZero w x
+zero, as the word's bits. -/
+def seqTrunc (w : Nat) (x : X87.Ext) : Nat × X87.Status :=
+  match w with
+  | 16 => let t := X87.Ext.cvt16With .towardZero x; (t.1.toUInt16.toNat, t.2)
+  | 32 => let t := X87.Ext.cvt32With .towardZero x; (t.1.toUInt32.toNat, t.2)
+  | _ => let t := X87.Ext.cvt64With .towardZero x; (t.1.toUInt64.toNat, t.2)
+
+/-- `Consumer.fistTrunc16Env` (and the 32- and 64-bit forms) and
+`Ext.cvtt16Env` (and the others) as the environment after the store, the
+word as its bits. -/
+def truncEnv (w : Nat) (env : X87.Env) (x : X87.Ext) :
+    Option (Nat × X87.Env) × Option (Nat × X87.Env) :=
+  let full {α : Type} (r : Option (X87.Step α)) (f : α → Nat) : Option (Nat × X87.Env) :=
+    r.bind fun s => s.dest.map fun v => (f v, { env with sw := s.sw })
+  match w with
+  | 16 => ((Consumer.fistTrunc16Env env x).map (fun p => (p.1.toUInt16.toNat, p.2)),
+      full (X87.Ext.cvtt16Env env x) (·.toUInt16.toNat))
+  | 32 => ((Consumer.fistTrunc32Env env x).map (fun p => (p.1.toUInt32.toNat, p.2)),
+      full (X87.Ext.cvtt32Env env x) (·.toUInt32.toNat))
+  | _ => ((Consumer.fistTrunc64Env env x).map (fun p => (p.1.toUInt64.toNat, p.2)),
+      full (X87.Ext.cvtt64Env env x) (·.toUInt64.toNat))
 
 def seqFault (k : Fault) (e : Expect) : Expect :=
   match k with
@@ -414,28 +440,29 @@ def seqModel (name : String) (k : Fault) (rm : RoundingMode) (a : Nat) : Expect 
   let st (s : X87.Status) : Expect := { flags := IEEEFloat.Flags.toNat s.flags, c1 := s.c1 }
   let e : Expect := match name with
     | "seq_u64told" =>
-      let n := BitVec.ofNat 64 a
-      let r := Consumer.u64ToF80With rm n
+      let n := a.toUInt64
+      let r := Consumer.u64ToExtWith rm n
       let comp := seqU64ToF80 rm n
-      let spec := X87.ofUInt64 a.toUInt64
+      let spec := X87.Ext.ofUInt64 n
       let note :=
-        if comp != r then s!"the test's composition gives {hexN comp.1.toNat} {repr comp.2}"
-        else if !(spec == r.1 && r.2 == {}) then s!"ofUInt64 gives {hexN spec.toNat} with no flags"
+        if comp != r then s!"the test's composition gives {hexN comp.1.toBits.toNat} {repr comp.2}"
+        else if !(spec == r.1 && r.2 == {}) then
+          s!"ofUInt64 gives {hexN spec.toBits.toNat} with no flags"
         else ""
-      { st r.2 with r0 := some r.1.toNat, note }
+      { st r.2 with r0 := some r.1.toBits.toNat, note }
     | "seq_ldtou64" | "seq_ldtou64c" =>
       let x := rd k a
-      let lib := Consumer.f80ToU64With rm x
+      let lib := Consumer.extToU64With rm x
       let gcc := name == "seq_ldtou64"
       let r := if gcc then lib else seqF80ToU64Clang rm x
-      let spec := X87.toUInt64? x
+      let spec := x.toUInt64?
       let note :=
         if gcc && seqF80ToU64Gcc rm x != r then
           s!"the test's composition gives {repr (seqF80ToU64Gcc rm x)}"
         else match spec with
           | some v =>
             if v.toNat != r.1.toNat then s!"toUInt64? gives {hexN v.toNat}"
-            else if lib.1 != r.1 then s!"f80ToU64With gives {hexN lib.1.toNat}"
+            else if lib.1 != r.1 then s!"extToU64With gives {hexN lib.1.toNat}"
             else ""
           | none => ""
       { st r.2 with r0 := some r.1.toNat, note }
@@ -443,18 +470,17 @@ def seqModel (name : String) (k : Fault) (rm : RoundingMode) (a : Nat) : Expect 
       let w := if name == "seq_trunc16" then 16 else if name == "seq_trunc32" then 32 else 64
       let x := rd k a
       let env := seqEnv rm
-      let r := Consumer.fistTruncEnv w env x
-      let t := X87.fisttpEnv env w x
+      let (r, t) := truncEnv w env x
       let comp := seqTrunc w x
       match r with
       | some (v, env') =>
         let note :=
-          if r != t then "fisttpEnv differs"
+          if r != t then "cvttEnv differs"
           else if env'.cw != env.cw then "the control word is not restored"
           else if comp != (v, ({ flags := env'.sw.flags, c1 := env'.sw.c1 } : X87.Status)) then
             s!"the test's composition gives {repr comp}"
           else ""
-        { r0 := some v.toNat, flags := IEEEFloat.Flags.toNat env'.sw.flags, c1 := env'.sw.c1, note }
+        { r0 := some v, flags := IEEEFloat.Flags.toNat env'.sw.flags, c1 := env'.sw.c1, note }
       | none => { r0 := some 0, note := "fistTruncEnv gives none" }
   -- a sequence that disagrees with its specification function never passes
   let e := if e.note == "" then e else { e with r0 := some (2 ^ 81) }
@@ -462,7 +488,8 @@ def seqModel (name : String) (k : Fault) (rm : RoundingMode) (a : Nat) : Expect 
 
 /-! ### glibc `fmal` and `sqrtl`
 
-Black-box oracles for the non-NaN result bits of `X87.fma` and `X87.sqrt`
+Black-box oracles for the non-NaN result bits of `X87.Ext.fmaWith` and
+`X87.Ext.sqrtWith`
 (a NaN result is matched by any NaN); `C1` is not compared, and the flags
 compared are those of `libFlagMask`. -/
 
@@ -479,8 +506,9 @@ def zeroInfQNaN (a b c : Nat) : Bool :=
   ((zero a && inf b) || (inf a && zero b)) && isNaN80 c && bit c 62
 
 def libModel (name : String) (k : Fault) (rm : RoundingMode) (args : Array Nat) : Expect :=
-  let r := if name == "lib_fmal" then X87.fma rm (rd k args[0]!) (rd k args[1]!) (rd k args[2]!)
-    else X87.fsqrt rm (rd k args[0]!)
+  let r := if name == "lib_fmal" then
+      X87.Ext.fmaWith rm (rd k args[0]!) (rd k args[1]!) (rd k args[2]!)
+    else X87.Ext.sqrtWith rm (rd k args[0]!)
   let (v, s) := faultResult k r
   let mask := if name == "lib_fmal" && zeroInfQNaN args[0]! args[1]! args[2]! then
     libFlagMask &&& 0x3E else libFlagMask

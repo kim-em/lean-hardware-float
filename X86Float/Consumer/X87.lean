@@ -7,6 +7,7 @@ module
 public import X86Float.Consumer.FloatToUInt
 public import X86Float.X87.Env
 public import X86Float.X87.Theory
+public import X86Float.X87.APIEnv
 public import X86Float.C.LongDouble.Policy
 
 open IEEEFloat
@@ -70,8 +71,12 @@ over the x87 specification (`X86Float.X87`) and proved.
   In every environment it is `fisttp` (`fistTruncEnv_eq`), result,
   flags, `C1` and the restored control word included.
 
-The functions the hardware differential tests compare against are
-`u64ToF80With`, `f80ToU64With` and `fistTruncEnv`.
+The sequences are written twice: over the specification's encodings
+(`u64ToF80With`, `f80ToU64With`, `fistTruncEnv`), where the theorems
+are proved, and over the value type `X87.Ext` with its compiled
+instructions (`u64ToExtWith`, `extToU64With`, `fistTrunc16Env` …), which
+the hardware differential tests run; `u64ToExtWith_eq`, `extToU64With_eq`
+and `fistTrunc16Env_eq` … equate the two.
 -/
 
 namespace X86Float
@@ -135,14 +140,21 @@ theorem f80ToU64With_eq_seq (rm : RoundingMode) (x : F80) :
   unfold f80ToU64With
   rw [fld32_two63]
 
-/-- Truncation without `fisttp`, in an environment: `fnstcw`, `RC` set to
-toward zero, `fldcw`, `fistp`, `fldcw` of the saved word. -/
-def fistTruncEnv (w : Nat) (env : X87.Env) (x : F80) : Option (BitVec w × X87.Env) :=
+/-- The truncation sequence around an integer store `op` (run in the
+environment it is given): `fnstcw`, `RC` set to toward zero, `fldcw`, the
+store, `fldcw` of the saved word. -/
+private def truncSeq {α : Type} (op : X87.Env → Option (α × X87.Env)) (env : X87.Env) :
+    Option (α × X87.Env) :=
   let saved := env.fnstcw                        -- fnstcw [m]
   let env1 := env.fldcw (saved ||| 0x0C00#16)    -- or ah, 0x0C; fldcw [t]
-  match fistEnv env1 w x with                    -- fistp m(w)int
+  match op env1 with                             -- fistp m(w)int
   | some (r, env2) => some (r, env2.fldcw saved) -- fldcw [m]
   | none => none
+
+/-- Truncation without `fisttp`, in an environment: `fnstcw`, `RC` set to
+toward zero, `fldcw`, `fistp`, `fldcw` of the saved word. -/
+@[no_expose] def fistTruncEnv (w : Nat) (env : X87.Env) (x : F80) : Option (BitVec w × X87.Env) :=
+  truncSeq (fun e => Masked.fistEnv e w x) env
 
 /-! ## Arithmetic on two canonical operands -/
 
@@ -538,10 +550,10 @@ theorem fist_towardZero_c1 (w : Nat) (x : F80) : (fist .towardZero w x).2.c1 = f
 
 /-- **Truncation without `fisttp` is `fisttp`**: in every environment, the
 sequence gives the result, the flags and `C1` of `fisttp`, and restores the
-control word (both are `none` outside part 20c's scope). -/
+control word (both are `none` outside the scope, `Env.inScope`). -/
 theorem fistTruncEnv_eq (w : Nat) (env : X87.Env) (x : F80) :
-    fistTruncEnv w env x = fisttpEnv env w x := by
-  unfold fistTruncEnv fistEnv fisttpEnv
+    fistTruncEnv w env x = Masked.fisttpEnv env w x := by
+  unfold fistTruncEnv truncSeq Masked.fistEnv Masked.fisttpEnv
   dsimp only
   by_cases hs : env.inScope = true
   · have h0 : X87.inScope (env.fnstcw ||| 0x0C00#16) = true := by
@@ -551,7 +563,7 @@ theorem fistTruncEnv_eq (w : Nat) (env : X87.Env) (x : F80) :
     have hs1 : ({ env with cw := env.fnstcw ||| 0x0C00#16 } : X87.Env).inScope = true := h0
     have hm : ({ env with cw := env.fnstcw ||| 0x0C00#16 } : X87.Env).mode = .towardZero :=
       rcMode_or_0C00 _
-    rw [Env.run_of_inScope hs1, Env.run_of_inScope hs, hm]
+    rw [Masked.run_of_inScope hs1, Masked.run_of_inScope hs, hm]
     have hc1 := fist_towardZero_c1 w x
     unfold fisttp Env.ok
     generalize fist .towardZero w x = r at hc1 ⊢
@@ -565,7 +577,176 @@ theorem fistTruncEnv_eq (w : Nat) (env : X87.Env) (x : F80) :
     have hs1 : (env.fldcw (env.fnstcw ||| 0x0C00#16)).inScope = false := by
       show X87.inScope (env.cw ||| 0x0C00#16) = false
       rw [inScope_or_0C00]; exact hs'
-    rw [Env.run_of_not_inScope hs1, Env.run_of_not_inScope hs']
+    rw [Masked.run_of_not_inScope hs1, Masked.run_of_not_inScope hs']
+
+/-! ## The sequences on `X87.Ext`
+
+The same instructions as the public operations on `X87.Ext`, which compile
+to the fast kernels. -/
+
+/-- `uint64 → long double` on `Ext`: `fild m64int`, then `fadd m32fp` of
+`2^64` when the top bit is set. -/
+def u64ToExtWith (rm : RoundingMode) (n : UInt64) : Ext × Status :=
+  let r0 : Ext × Status := (Ext.ofInt64 n.toInt64, {})      -- fild m64int (exact)
+  if n.toBitVec.msb then                                     -- test; jns
+    let r1 := Ext.arithF32With .add rm r0.1 (IEEEFloat.F32.ofBits F32two64)  -- fadd m32fp [2^64]
+    (r1.1, { flags := r0.2.flags ||| r1.2.flags, c1 := r1.2.c1 })
+  else r0
+
+private theorem arithF32With_ofBits (op : ArithOp) (rm : RoundingMode) (x : F80) (m : IEEEFloat.F32) :
+    Ext.arithF32With op rm (Ext.ofBits x) m = Ext.lift (arithM32 op rm x m.toBits) := by
+  rw [Ext.arithF32With, Ext.toBits_ofBits]
+
+theorem u64ToExtWith_eq (rm : RoundingMode) (n : UInt64) :
+    u64ToExtWith rm n = Ext.lift (u64ToF80With rm n.toBitVec) := by
+  have h0 : ((Ext.ofInt64 n.toInt64, {}) : Ext × Status) = Ext.lift (fild 64 n.toBitVec) := by
+    rw [Ext.lift, ← (fild_exact (Nat.le_refl 64) n.toBitVec).2, Ext.ofInt64, X87.ofInt64, fild,
+      show n.toInt64.toInt = n.toBitVec.toInt from rfl]
+  rw [u64ToExtWith.eq_1, u64ToF80With.eq_1, h0]
+  cases n.toBitVec.msb
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+  · simp only [↓reduceIte]
+    rw [Ext.lift_fst, arithF32With_ofBits, IEEEFloat.F32.toBits_ofBits]
+    generalize arithM32 .add rm (fild 64 n.toBitVec).1 F32two64 = r1
+    generalize fild 64 n.toBitVec = r0
+    obtain ⟨a0, s0⟩ := r0
+    obtain ⟨a1, s1⟩ := r1
+    rfl
+
+/-- `long double → uint64` on `Ext` after the load of `2^63` (`K`, with
+status `s`). -/
+def extToU64Seq (K : Ext) (s : Status) (rm : RoundingMode) (x : Ext) : UInt64 × Status :=
+  let r0 := Ext.fcomi x K                                    -- fcomi st, st(1)
+  let cf := match r0.codes with
+    | some (_, _, cf) => cf
+    | none => false
+  if cf then                                                 -- jb
+    let r1 := Ext.cvtt64With x                               -- fisttp m64int
+    (r1.1.toUInt64, { flags := s.flags ||| r0.status.flags ||| r1.2.flags, c1 := r1.2.c1 })
+  else
+    let r1 := Ext.subWith rm x K                             -- fsub st, st(1)
+    let r2 := Ext.cvtt64With r1.1                            -- fisttp m64int
+    (r2.1.toUInt64 ^^^ 0x8000000000000000,                   -- btc rax, 63
+      { flags := s.flags ||| r0.status.flags ||| r1.2.flags ||| r2.2.flags, c1 := r2.2.c1 })
+
+/-- `long double → uint64` on `Ext`. -/
+def extToU64With (rm : RoundingMode) (x : Ext) : UInt64 × Status :=
+  let k := Ext.ofF32With (IEEEFloat.F32.ofBits F32two63)    -- fld m32fp [2^63]
+  extToU64Seq k.1 k.2 rm x
+
+private theorem cvtt64With_ofBits (x : F80) :
+    Ext.cvtt64With (Ext.ofBits x) = (Int64.ofBitVec (fisttp 64 x).1, (fisttp 64 x).2) := by
+  rw [Ext.cvtt64With, Ext.toBits_ofBits]
+
+private theorem subWith_ofBits (rm : RoundingMode) (x : Ext) (k : F80) :
+    Ext.subWith rm x (Ext.ofBits k) = Ext.lift (arithReg .sub rm x.toBits k) := by
+  rw [Ext.subWith, Ext.arithWith, Ext.toBits_ofBits]
+
+theorem extToU64Seq_eq (K : F80) (s : Status) (rm : RoundingMode) (x : Ext) :
+    extToU64Seq (Ext.ofBits K) s rm x =
+      (UInt64.ofBitVec (f80ToU64Seq K s rm x.toBits).1, (f80ToU64Seq K s rm x.toBits).2) := by
+  rw [extToU64Seq.eq_1, f80ToU64Seq.eq_1,
+    show Ext.fcomi x (Ext.ofBits K) = fcomi x.toBits K by rw [Ext.fcomi, Ext.toBits_ofBits],
+    subWith_ofBits,
+    show Ext.cvtt64With x = (Int64.ofBitVec (fisttp 64 x.toBits).1, (fisttp 64 x.toBits).2) from rfl]
+  generalize fcomi x.toBits K = c
+  generalize arithReg .sub rm x.toBits K = r1
+  generalize fisttp 64 x.toBits = r3
+  obtain ⟨a1, s1⟩ := r1
+  obtain ⟨a3, s3⟩ := r3
+  dsimp only [Ext.lift_mk]
+  rw [cvtt64With_ofBits]
+  generalize fisttp 64 a1 = r2
+  obtain ⟨a2, s2⟩ := r2
+  obtain ⟨codes, st, w⟩ := c
+  rcases codes with _ | ⟨_, _, cf⟩
+  · rfl
+  · cases cf <;> rfl
+
+theorem extToU64With_eq (rm : RoundingMode) (x : Ext) :
+    extToU64With rm x =
+      (UInt64.ofBitVec (f80ToU64With rm x.toBits).1, (f80ToU64With rm x.toBits).2) := by
+  rw [extToU64With.eq_1, f80ToU64With.eq_1, Ext.ofF32With, IEEEFloat.F32.toBits_ofBits]
+  generalize fld32 F32two63 = k
+  obtain ⟨K, s⟩ := k
+  rw [Ext.lift_mk]
+  exact extToU64Seq_eq K s rm x
+
+/-- Truncation without `fisttp` to `int16_t` on `Ext`: the same sequence around
+`fistp m16int`. -/
+@[no_expose] def fistTrunc16Env (env : X87.Env) (x : Ext) : Option (Int16 × X87.Env) :=
+  truncSeq (fun e => Masked.run e fun rm => Ext.cvt16With rm x) env
+/-- Truncation without `fisttp` to `int32_t` on `Ext`. -/
+@[no_expose] def fistTrunc32Env (env : X87.Env) (x : Ext) : Option (Int32 × X87.Env) :=
+  truncSeq (fun e => Masked.run e fun rm => Ext.cvt32With rm x) env
+/-- Truncation without `fisttp` to `int64_t` on `Ext`. -/
+@[no_expose] def fistTrunc64Env (env : X87.Env) (x : Ext) : Option (Int64 × X87.Env) :=
+  truncSeq (fun e => Masked.run e fun rm => Ext.cvt64With rm x) env
+
+private theorem truncSeq_map {α β : Type} (g : α → β) (op : X87.Env → Option (α × X87.Env))
+    (env : X87.Env) :
+    truncSeq (fun e => (op e).map (fun p => (g p.1, p.2))) env =
+      (truncSeq op env).map (fun p => (g p.1, p.2)) := by
+  unfold truncSeq
+  dsimp only
+  cases op _ <;> rfl
+
+private theorem cvt16Env_eq (e : X87.Env) (x : Ext) :
+    Masked.run e (fun rm => Ext.cvt16With rm x) =
+      (Masked.fistEnv e 16 x.toBits).map (fun p => (Int16.ofBitVec p.1, p.2)) := by
+  rw [Masked.fistEnv.eq_1]
+  by_cases h : e.inScope = true
+  · rw [Masked.run_of_inScope h, Masked.run_of_inScope h, Ext.cvt16With.eq_1]
+    generalize fist e.mode 16 x.toBits = r
+    obtain ⟨a, s⟩ := r
+    rfl
+  · have h' : e.inScope = false := by simpa using h
+    rw [Masked.run_of_not_inScope h', Masked.run_of_not_inScope h']
+    try rfl
+
+theorem fistTrunc16Env_eq (env : X87.Env) (x : Ext) :
+    fistTrunc16Env env x = (fistTruncEnv 16 env x.toBits).map (fun p => (Int16.ofBitVec p.1, p.2)) := by
+  rw [fistTrunc16Env.eq_1, fistTruncEnv.eq_1]
+  simp only [cvt16Env_eq]
+  exact truncSeq_map _ _ _
+
+private theorem cvt32Env_eq (e : X87.Env) (x : Ext) :
+    Masked.run e (fun rm => Ext.cvt32With rm x) =
+      (Masked.fistEnv e 32 x.toBits).map (fun p => (Int32.ofBitVec p.1, p.2)) := by
+  rw [Masked.fistEnv.eq_1]
+  by_cases h : e.inScope = true
+  · rw [Masked.run_of_inScope h, Masked.run_of_inScope h, Ext.cvt32With.eq_1]
+    generalize fist e.mode 32 x.toBits = r
+    obtain ⟨a, s⟩ := r
+    rfl
+  · have h' : e.inScope = false := by simpa using h
+    rw [Masked.run_of_not_inScope h', Masked.run_of_not_inScope h']
+    try rfl
+
+theorem fistTrunc32Env_eq (env : X87.Env) (x : Ext) :
+    fistTrunc32Env env x = (fistTruncEnv 32 env x.toBits).map (fun p => (Int32.ofBitVec p.1, p.2)) := by
+  rw [fistTrunc32Env.eq_1, fistTruncEnv.eq_1]
+  simp only [cvt32Env_eq]
+  exact truncSeq_map _ _ _
+
+private theorem cvt64Env_eq (e : X87.Env) (x : Ext) :
+    Masked.run e (fun rm => Ext.cvt64With rm x) =
+      (Masked.fistEnv e 64 x.toBits).map (fun p => (Int64.ofBitVec p.1, p.2)) := by
+  rw [Masked.fistEnv.eq_1]
+  by_cases h : e.inScope = true
+  · rw [Masked.run_of_inScope h, Masked.run_of_inScope h, Ext.cvt64With.eq_1]
+    generalize fist e.mode 64 x.toBits = r
+    obtain ⟨a, s⟩ := r
+    rfl
+  · have h' : e.inScope = false := by simpa using h
+    rw [Masked.run_of_not_inScope h', Masked.run_of_not_inScope h']
+    try rfl
+
+theorem fistTrunc64Env_eq (env : X87.Env) (x : Ext) :
+    fistTrunc64Env env x = (fistTruncEnv 64 env x.toBits).map (fun p => (Int64.ofBitVec p.1, p.2)) := by
+  rw [fistTrunc64Env.eq_1, fistTruncEnv.eq_1]
+  simp only [cvt64Env_eq]
+  exact truncSeq_map _ _ _
 
 end Consumer
 end X86Float

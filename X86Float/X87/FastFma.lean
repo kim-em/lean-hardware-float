@@ -159,7 +159,7 @@ signs. -/
 
 /-- The fused multiply-add of operands with normalized significands (exponents may be below 1). -/
 @[noinline] def fmaW (rm : RoundingMode) (s1 : Bool) (e1 : Int) (m1 : UInt64) (s2 : Bool) (e2 : Int)
-    (m2 : UInt64) (s3 : Bool) (e3 : Int) (m3 : UInt64) : Option (F80 × Status) :=
+    (m2 : UInt64) (s3 : Bool) (e3 : Int) (m3 : UInt64) : Option (Ext × Status) :=
   match fmaCore s1 e1 m1 s2 e2 m2 s3 e3 m3 with
   | some (neg, c, j) => rndX rm neg c j
   | none => none
@@ -447,9 +447,9 @@ theorem rtoAt_le (n : Nat) (k j : Int) (h : k ≤ j) : rtoAt n 1 (k - j) = rto n
 theorem fmaW_sum (rm : RoundingMode) (s1 s2 s3 : Bool) (e1 e2 e3 : Int) (m1 m2 m3 : UInt64)
     (hm1 : 2 ^ 63 ≤ m1.toNat) (hm2 : 2 ^ 63 ≤ m2.toNat) (hm3 : 2 ^ 63 ≤ m3.toNat)
     (k : Int) (hk : k = min ((e1 : Int) + e2 - 32892) ((e3 : Int) - 16446))
-    (S : Int) (hS : S = fmaS s1 s2 s3 e1 e2 e3 m1 m2 m3) (zs : Bool) (r : F80 × Status)
+    (S : Int) (hS : S = fmaS s1 s2 s3 e1 e2 e3 m1 m2 m3) (zs : Bool) (r : Ext × Status)
     (h : fmaW rm s1 e1 m1 s2 e2 m2 s3 e3 m3 = some r) :
-    r = (ofCanon (finiteIntP x87Policy fmt rm S k zs).1,
+    r = (Ext.ofBits (ofCanon (finiteIntP x87Policy fmt rm S k zs).1),
       { flags := (finiteIntP x87Policy fmt rm S k zs).2,
         c1 := roundedUp ((S : Rat) * 2 ^ k) (decode (finiteIntP x87Policy fmt rm S k zs).1)
           (finiteIntP x87Policy fmt rm S k zs).2 }) := by
@@ -504,8 +504,8 @@ theorem NormOp.isZero' {s : Bool} {e : Nat} {m : UInt64} (h : NormOp a s e m) : 
 
 /-- **The fused multiply-add of normal operands.** -/
 theorem fmaW_spec (rm : RoundingMode) (ha : NormOp a s1 e1 m1) (hb : NormOp b s2 e2 m2)
-    (hc : NormOp c s3 e3 m3) (r : F80 × Status) (h : fmaW rm s1 e1 m1 s2 e2 m2 s3 e3 m3 = some r) :
-    r = (ofCanon (Spec.fma x87Policy fmt rm a b c).1,
+    (hc : NormOp c s3 e3 m3) (r : Ext × Status) (h : fmaW rm s1 e1 m1 s2 e2 m2 s3 e3 m3 = some r) :
+    r = (Ext.ofBits (ofCanon (Spec.fma x87Policy fmt rm a b c).1),
       { flags := (Spec.fma x87Policy fmt rm a b c).2,
         c1 := roundedUp ((decode a).rat * (decode b).rat + (decode c).rat)
           (decode (Spec.fma x87Policy fmt rm a b c).1) (Spec.fma x87Policy fmt rm a b c).2 }) := by
@@ -566,10 +566,10 @@ theorem fmaW_specF (rm : RoundingMode) (ha : FinOp a s1 e1 m1) (hb : FinOp b s2 
     (hc : FinOp c s3 e3 m3) {M1 M2 M3 : UInt64} {z1 z2 z3 : Nat}
     (h1 : M1.toNat = m1.toNat * 2 ^ z1) (h1' : 2 ^ 63 ≤ M1.toNat)
     (h2 : M2.toNat = m2.toNat * 2 ^ z2) (h2' : 2 ^ 63 ≤ M2.toNat)
-    (h3 : M3.toNat = m3.toNat * 2 ^ z3) (h3' : 2 ^ 63 ≤ M3.toNat) (r : F80 × Status)
+    (h3 : M3.toNat = m3.toNat * 2 ^ z3) (h3' : 2 ^ 63 ≤ M3.toNat) (r : Ext × Status)
     (h : fmaW rm s1 ((e1 : Int) - z1) M1 s2 ((e2 : Int) - z2) M2 s3 ((e3 : Int) - z3) M3 = some r) :
     orDE (decide (m1.toNat < 2 ^ 63) || decide (m2.toNat < 2 ^ 63) || decide (m3.toNat < 2 ^ 63)) r =
-      (ofCanon (Spec.fma x87Policy fmt rm a b c).1,
+      (Ext.ofBits (ofCanon (Spec.fma x87Policy fmt rm a b c).1),
         { flags := (Spec.fma x87Policy fmt rm a b c).2,
           c1 := roundedUp ((decode a).rat * (decode b).rat + (decode c).rat)
             (decode (Spec.fma x87Policy fmt rm a b c).1) (Spec.fma x87Policy fmt rm a b c).2 }) := by
@@ -719,46 +719,47 @@ theorem c1Fma_eq (vx vy vz v : Value fmt) (fl : Flags) :
 
 /-- `fmaOn` with the integer reference `fma`, computing `C1` only for an
 inexact result, by the integer sum. -/
-@[inline] def fmaOnL (rm : RoundingMode) (x y z : Operand) : F80 × Status :=
+@[inline] def fmaOnL (rm : RoundingMode) (x y z : Operand) : Ext × Status :=
   match x, y, z with
   | some (a, da), some (b, db), some (c, dc) =>
     let r := Ref.fma x87Policy fmt rm a b c
     let fl := markDE (da || db || dc) [a, b, c] r.2
     let c1 := c1Fma (decode a) (decode b) (decode c) (decode r.1) fl
-    (ofCanon r.1, { flags := fl, c1 := c1 })
-  | _, _, _ => unsupportedResult
+    (Ext.ofBits (ofCanon r.1), { flags := fl, c1 := c1 })
+  | _, _, _ => unsR
 
-theorem fmaOnL_eq (rm : RoundingMode) (x y z : Operand) : fmaOnL rm x y z = fmaOn rm x y z := by
+theorem fmaOnL_eq_spec (rm : RoundingMode) (x y z : Operand) : fmaOnL rm x y z = Ext.lift (fmaOn rm x y z) := by
   unfold fmaOnL fmaOn
   rcases x with _ | ⟨a, da⟩
-  · rfl
+  · exact unsR_eq
   rcases y with _ | ⟨b, db⟩
-  · rfl
+  · exact unsR_eq
   rcases z with _ | ⟨c, dc⟩
-  · rfl
+  · exact unsR_eq
   simp only [Ref.fma_eq_spec]
   congr 2
   exact c1Fma_eq _ _ _ _ _
 
 /-- `fma` outside the kernels: the indefinite for an unsupported register,
 else the integer reference. -/
-@[noinline] def fmaSlow (rm : RoundingMode) (x y z : F80) : F80 × Status :=
-  if unsW x || unsW y || unsW z then unsupportedResult else fmaOnL rm (reg x) (reg y) (reg z)
+@[noinline] def fmaSlow (rm : RoundingMode) (x y z : Ext) : Ext × Status :=
+  if unsW x || unsW y || unsW z then unsR else fmaOnL rm (reg x.toBits) (reg y.toBits) (reg z.toBits)
 
-theorem fmaSlow_eq (rm : RoundingMode) (x y z : F80) : fmaSlow rm x y z = X87.fma rm x y z := by
+theorem fmaSlow_eq_spec (rm : RoundingMode) (x y z : Ext) :
+    fmaSlow rm x y z = Ext.lift (X87.fma rm x.toBits y.toBits z.toBits) := by
   rw [fma_on]
   unfold fmaSlow
   split
   · rename_i h
     simp only [Bool.or_eq_true] at h
-    rw [fmaOn_none]
+    rw [fmaOn_none, unsR_eq]
     rcases h with (h | h) | h
     · exact Or.inl (reg_unsW _ h)
     · exact Or.inr (Or.inl (reg_unsW _ h))
     · exact Or.inr (Or.inr (reg_unsW _ h))
-  · exact fmaOnL_eq _ _ _ _
+  · exact fmaOnL_eq_spec _ _ _ _
 
-def fma (rm : RoundingMode) (x y z : F80) : F80 × Status :=
+def fma (rm : RoundingMode) (x y z : Ext) : Ext × Status :=
   match finW x, finW y, finW z with
   | some (s1, e1, m1, d1), some (s2, e2, m2, d2), some (s3, e3, m3, d3) =>
     let u := decide (m1 < 0x8000000000000000) || decide (m2 < 0x8000000000000000) ||
@@ -795,7 +796,8 @@ theorem fma_regs (rm : RoundingMode) (x y z : F80) (a b c : Bits fmt) (da db dc 
     rw [hx, hy, hz]
   exact key _ rfl
 
-theorem fma_eq (rm : RoundingMode) (x y z : F80) : fma rm x y z = X87.fma rm x y z := by
+theorem fma_eq_spec (rm : RoundingMode) (x y z : Ext) :
+    fma rm x y z = Ext.lift (X87.fma rm x.toBits y.toBits z.toBits) := by
   unfold fma
   split
   · rename_i s1 e1 m1 d1 s2 e2 m2 d2 s3 e3 m3 d3 hx hy hz
@@ -808,7 +810,7 @@ theorem fma_eq (rm : RoundingMode) (x y z : F80) : fma rm x y z = X87.fma rm x y
       have hn : [a, b, c].any Bits.isNaN = false := by simp [nx.isNaN, ny.isNaN, nz.isNaN]
       have key : orDE (decide (m1 < 0x8000000000000000) || decide (m2 < 0x8000000000000000) ||
           decide (m3 < 0x8000000000000000)) r =
-          (ofCanon (Spec.fma x87Policy fmt rm a b c).1,
+          (Ext.ofBits (ofCanon (Spec.fma x87Policy fmt rm a b c).1),
             { flags := (Spec.fma x87Policy fmt rm a b c).2,
               c1 := roundedUp ((decode a).rat * (decode b).rat + (decode c).rat)
                 (decode (Spec.fma x87Policy fmt rm a b c).1) (Spec.fma x87Policy fmt rm a b c).2 }) := by
@@ -822,15 +824,15 @@ theorem fma_eq (rm : RoundingMode) (x y z : F80) : fma rm x y z = X87.fma rm x y
           simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, Nat.not_lt] at hu
           exact fmaW_specF rm nx ny nz (z1 := 0) (z2 := 0) (z3 := 0) (by simp) hu.1.1 (by simp) hu.1.2
             (by simp) hu.2 r (by simpa using hr)
-      rw [fma_regs rm x y z _ _ _ _ _ _ rx ry rz, key, markDE_eq _ _ hn]
+      rw [fma_regs rm x.toBits y.toBits z.toBits _ _ _ _ _ _ rx ry rz, key, markDE_eq _ _ hn, Ext.lift_mk]
       unfold markR
       cases d1 || d2 || d3
       · simp only [Bool.false_eq_true, ↓reduceIte]
       · simp only [↓reduceIte]
         congr 2
         exact roundedUp_congr _ _ _ _ (markF_precision _).symm
-    · exact fmaSlow_eq _ _ _ _
-  · exact fmaSlow_eq _ _ _ _
+    · exact fmaSlow_eq_spec _ _ _ _
+  · exact fmaSlow_eq_spec _ _ _ _
 
 end Fast
 end X87

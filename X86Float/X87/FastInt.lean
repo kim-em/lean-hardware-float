@@ -361,48 +361,114 @@ theorem Ref.fist_max (rm : RoundingMode) (w : Nat) (x : F80) (hu : ¬ unsupporte
 /-- `fist`/`fistp` on the words, for `1 ≤ w ≤ 64` (an unsupported encoding,
 an infinity or a NaN gives the integer indefinite); the reference for any
 other width. -/
-@[inline] def fist (rm : RoundingMode) (w : Nat) (x : F80) : BitVec w × Status :=
+@[inline] def fist (rm : RoundingMode) (w : Nat) (x : Ext) : BitVec w × Status :=
   if 1 ≤ w ∧ w ≤ 64 then
-    let hi := hiOf x
-    let lo := loOf x
+    let hi := x.se
+    let lo := x.sig
     let be := beU hi
     if (be != 0 && !jU lo) || be == 0x7FFF then
       (intIndefinite w, { flags := { invalid := true } })
     else fistFin rm w (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
-  else Ref.fist rm w x
+  else Ref.fist rm w x.toBits
 
-theorem fist_eq (rm : RoundingMode) (w : Nat) (x : F80) : fist rm w x = Ref.fist rm w x := by
+theorem fist_eq_ref (rm : RoundingMode) (w : Nat) (x : Ext) : fist rm w x = Ref.fist rm w x.toBits := by
   unfold fist
   split
   · rename_i hw
     simp only
-    by_cases hu : unsupported x
+    by_cases hu : unsupported x.toBits
     · rw [ite_eq_left (by rw [(unsupported_iff x).2 hu]; rfl)]
-      unfold Ref.fist; rw [Ref.fistX_none rm w x (operand_none x hu)]
-    have hu' : (beU (hiOf x) != 0 && !jU (loOf x)) = false := by
-      cases h : (beU (hiOf x) != 0 && !jU (loOf x))
+      unfold Ref.fist; rw [Ref.fistX_none rm w x.toBits (operand_none x.toBits hu)]
+    have hu' : (beU x.se != 0 && !jU x.sig) = false := by
+      cases h : (beU x.se != 0 && !jU x.sig)
       · rfl
       · exact absurd ((unsupported_iff x).1 h) hu
-    by_cases hmx' : x.dropJ.bexp = 32767
-    · rw [ite_eq_left (by rw [hu', beU_beq, hmx']; rfl), Ref.fist_max rm w x hu hmx']
+    by_cases hmx' : x.toBits.dropJ.bexp = 32767
+    · rw [ite_eq_left (by rw [hu', beU_beq, hmx']; rfl), Ref.fist_max rm w x.toBits hu hmx']
     rw [ite_eq_right (by rw [hu', beU_beq]; simpa using hmx')]
     unfold Ref.fist
-    rw [Ref.fistX_some rm w x _ _ (operand_some x hu)]
-    have hdec := decode_opBits_finite x hu hmx'
+    rw [Ref.fistX_some rm w x.toBits _ _ (operand_some x.toBits hu)]
+    have hdec := decode_opBits_finite x.toBits hu hmx'
     have hsig := sig_opBits x hu hmx'
-    have hq := qexp_opBits x hu hmx'
+    have hq := qexp_opBits x.toBits hu hmx'
     rw [hdec] at hsig hq
     rw [beU_toNat, sgnU_eq]
-    exact fistFin_eq rm w hw.1 hw.2 (opBits x) _ _ _ _ _ hdec hsig hq
+    exact fistFin_eq rm w hw.1 hw.2 (opBits x.toBits) _ _ _ _ _ hdec hsig hq
   · rfl
 
 /-- `fisttp`: truncation, `C1` cleared. -/
-@[inline] def fisttp (w : Nat) (x : F80) : BitVec w × Status :=
+@[inline] def fisttp (w : Nat) (x : Ext) : BitVec w × Status :=
   let r := fist .towardZero w x
   (r.1, { r.2 with c1 := false })
 
-theorem fisttp_eq (w : Nat) (x : F80) : fisttp w x = Ref.fisttp w x := by
-  unfold fisttp Ref.fisttp; rw [fist_eq]
+theorem fisttp_eq_ref (w : Nat) (x : Ext) : fisttp w x = Ref.fisttp w x.toBits := by
+  unfold fisttp Ref.fisttp; rw [fist_eq_ref]
+
+/-! ## The stores as words
+
+The fixed-width stores behind `Ext.cvt16` … `Ext.cvtt64` compute the result
+as a zero-extended `w`-bit pattern in a `UInt64`, so the typed wrappers never
+build a `BitVec`. -/
+
+/-- The integer indefinite `2^(w-1)` as a word. -/
+@[inline] def indefW (w : Nat) : UInt64 := (1 : UInt64) <<< (w - 1).toUInt64
+
+/-- `fistFin` with the result as a zero-extended word. -/
+@[inline] def fistFinW (rm : RoundingMode) (w : Nat) (neg : Bool) (lo : UInt64) (q : Int) :
+    UInt64 × Status :=
+  if lo == 0 then (0, {})
+  else match toIntMag rm neg lo q with
+    | none => (indefW w, { flags := { invalid := true } })
+    | some (t, inex, up) =>
+      if t ≤ toIntLim true w neg then (toIntPat w neg t, { flags := { precision := inex }, c1 := up })
+      else (indefW w, { flags := { invalid := true } })
+
+/-- `fist` with the result as a zero-extended word (`1 ≤ w ≤ 64`). -/
+@[inline] def fistW (rm : RoundingMode) (w : Nat) (x : Ext) : UInt64 × Status :=
+  let hi := x.se
+  let lo := x.sig
+  let be := beU hi
+  if (be != 0 && !jU lo) || be == 0x7FFF then (indefW w, { flags := { invalid := true } })
+  else fistFinW rm w (sgnU hi) lo (((max be.toNat 1 : Nat) : Int) - 16446)
+
+/-- `fisttp` with the result as a zero-extended word (`1 ≤ w ≤ 64`). -/
+@[inline] def fisttpW (w : Nat) (x : Ext) : UInt64 × Status :=
+  let r := fistW .towardZero w x
+  (r.1, { r.2 with c1 := false })
+
+theorem indefW_eq (w : Nat) (h2 : w ≤ 64) :
+    BitVec.ofNat w (indefW w).toNat = intIndefinite w := by
+  unfold indefW intIndefinite
+  have hk : (w - 1).toUInt64.toNat = w - 1 := toNat_toUInt64_of_lt (by lia)
+  have hp : 2 ^ (w - 1) < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by lia)
+  rw [UInt64.toNat_shiftLeft, hk, Nat.mod_eq_of_lt (show w - 1 < 64 by lia), UInt64.toNat_one,
+    Nat.one_shiftLeft, Nat.mod_eq_of_lt hp]
+
+theorem fistFin_eq_W (rm : RoundingMode) (w : Nat) (h2 : w ≤ 64) (neg : Bool) (lo : UInt64)
+    (q : Int) :
+    fistFin rm w neg lo q =
+      (BitVec.ofNat w (fistFinW rm w neg lo q).1.toNat, (fistFinW rm w neg lo q).2) := by
+  unfold fistFin fistFinW
+  split
+  · rfl
+  · split
+    · rw [indefW_eq w h2]
+    · split
+      · rfl
+      · rw [indefW_eq w h2]
+
+theorem fist_eq_W (rm : RoundingMode) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (x : Ext) :
+    fist rm w x = (BitVec.ofNat w (fistW rm w x).1.toNat, (fistW rm w x).2) := by
+  unfold fist fistW
+  rw [ite_eq_left ⟨h1, h2⟩]
+  simp only
+  split
+  · rw [indefW_eq w h2]
+  · exact fistFin_eq_W rm w h2 _ _ _
+
+theorem fisttp_eq_W (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (x : Ext) :
+    fisttp w x = (BitVec.ofNat w (fisttpW w x).1.toNat, (fisttpW w x).2) := by
+  unfold fisttp fisttpW; rw [fist_eq_W .towardZero w h1 h2]
 
 /-! ## The specification forms `toInt16?` … `toUInt64?` -/
 
@@ -417,9 +483,9 @@ infinity, a NaN or out of range. -/
     | none => none
     | some (t, _, _) => if t ≤ toIntLim signed w neg then some (toIntPat w neg t) else none
 
-@[inline] def toIntOpt (signed : Bool) (w : Nat) (x : F80) : Option UInt64 :=
-  let hi := hiOf x
-  let lo := loOf x
+@[inline] def toIntOpt (signed : Bool) (w : Nat) (x : Ext) : Option UInt64 :=
+  let hi := x.se
+  let lo := x.sig
   let be := beU hi
   if be != 0 && !jU lo then none
   else if be == 0x7FFF then none
@@ -480,30 +546,30 @@ theorem toIntOptFin_eq (signed : Bool) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) 
     · rw [ite_eq_right hin, ite_eq_right (fun h => hin ((hrg _ h1).1 h))]
       rfl
 
-theorem toIntOpt_eq (signed : Bool) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (x : F80) :
+theorem toIntOpt_eq_ref (signed : Bool) (w : Nat) (h1 : 1 ≤ w) (h2 : w ≤ 64) (x : Ext) :
     toIntOpt signed w x =
       (Ref.toInt? (bif signed then -(2 ^ (w - 1) : Int) else 0)
-        (bif signed then 2 ^ (w - 1) - 1 else 2 ^ w - 1) x).map
+        (bif signed then 2 ^ (w - 1) - 1 else 2 ^ w - 1) x.toBits).map
         (fun t => (BitVec.ofInt w t).toNat.toUInt64) := by
   unfold toIntOpt Ref.toInt?
   simp only
-  by_cases hu : unsupported x
-  · rw [ite_eq_left ((unsupported_iff x).2 hu), Ref.toIntRoundX?_none _ _ _ x (operand_none x hu)]; rfl
+  by_cases hu : unsupported x.toBits
+  · rw [ite_eq_left ((unsupported_iff x).2 hu), Ref.toIntRoundX?_none _ _ _ x.toBits (operand_none x.toBits hu)]; rfl
   rw [ite_eq_right (fun h => hu ((unsupported_iff x).1 h)),
-    Ref.toIntRoundX?_some _ _ _ x _ _ (operand_some x hu)]
-  by_cases hmx : x.dropJ.bexp = 32767
-  · rw [ite_eq_left (by rw [beU_beq, hmx]; rfl), opBits_max x hmx]
-    have hv := decode_dropJ x
+    Ref.toIntRoundX?_some _ _ _ x.toBits _ _ (operand_some x.toBits hu)]
+  by_cases hmx : x.toBits.dropJ.bexp = 32767
+  · rw [ite_eq_left (by rw [beU_beq, hmx]; rfl), opBits_max x.toBits hmx]
+    have hv := decode_dropJ x.toBits
     rw [ite_eq_left hmx] at hv
     rw [toIntRoundI?_of_decode _ _ _ _ _ hv (by split <;> rfl)]
     rfl
   rw [ite_eq_right (by rw [beU_beq]; simpa using hmx)]
-  have hdec := decode_opBits_finite x hu hmx
+  have hdec := decode_opBits_finite x.toBits hu hmx
   have hsig := sig_opBits x hu hmx
-  have hq := qexp_opBits x hu hmx
+  have hq := qexp_opBits x.toBits hu hmx
   rw [hdec] at hsig hq
   rw [beU_toNat, sgnU_eq]
-  exact toIntOptFin_eq signed w h1 h2 (opBits x) _ _ _ _ _ hdec hsig hq
+  exact toIntOptFin_eq signed w h1 h2 (opBits x.toBits) _ _ _ _ _ hdec hsig hq
 
 theorem toInt?_range {lo hi t : Int} {x : F80} (h : Ref.toInt? lo hi x = some t) :
     lo ≤ t ∧ t ≤ hi := by
@@ -530,45 +596,45 @@ theorem pat_uint16 (t : Int) (h : 0 ≤ t) :
   apply BitVec.eq_of_toNat_eq
   simp
 
-@[inline] def toInt16? (x : F80) : Option Int16 := (toIntOpt true 16 x).map (fun u => u.toUInt16.toInt16)
-@[inline] def toInt32? (x : F80) : Option Int32 :=
+@[inline] def toInt16? (x : Ext) : Option Int16 := (toIntOpt true 16 x).map (fun u => u.toUInt16.toInt16)
+@[inline] def toInt32? (x : Ext) : Option Int32 :=
   (toIntOpt true 32 x).map (fun u => u.toUInt32.toInt32)
-@[inline] def toInt64? (x : F80) : Option Int64 := (toIntOpt true 64 x).map (fun u => u.toInt64)
-@[inline] def toUInt16? (x : F80) : Option UInt16 := (toIntOpt false 16 x).map (fun u => u.toUInt16)
-@[inline] def toUInt32? (x : F80) : Option UInt32 := (toIntOpt false 32 x).map (fun u => u.toUInt32)
-@[inline] def toUInt64? (x : F80) : Option UInt64 := toIntOpt false 64 x
+@[inline] def toInt64? (x : Ext) : Option Int64 := (toIntOpt true 64 x).map (fun u => u.toInt64)
+@[inline] def toUInt16? (x : Ext) : Option UInt16 := (toIntOpt false 16 x).map (fun u => u.toUInt16)
+@[inline] def toUInt32? (x : Ext) : Option UInt32 := (toIntOpt false 32 x).map (fun u => u.toUInt32)
+@[inline] def toUInt64? (x : Ext) : Option UInt64 := toIntOpt false 64 x
 
-theorem toInt16?_eq (x : F80) : toInt16? x = Ref.toInt16? x := by
+theorem toInt16?_eq_ref (x : Ext) : toInt16? x = Ref.toInt16? x.toBits := by
   unfold toInt16? Ref.toInt16?
-  rw [toIntOpt_eq true 16 (by decide) (by decide), Option.map_map]
+  rw [toIntOpt_eq_ref true 16 (by decide) (by decide), Option.map_map]
   congr 1; funext t; exact pat_int16 t
-theorem toInt32?_eq (x : F80) : toInt32? x = Ref.toInt32? x := by
+theorem toInt32?_eq_ref (x : Ext) : toInt32? x = Ref.toInt32? x.toBits := by
   unfold toInt32? Ref.toInt32?
-  rw [toIntOpt_eq true 32 (by decide) (by decide), Option.map_map]
+  rw [toIntOpt_eq_ref true 32 (by decide) (by decide), Option.map_map]
   congr 1; funext t; exact pat_int32 t
-theorem toInt64?_eq (x : F80) : toInt64? x = Ref.toInt64? x := by
+theorem toInt64?_eq_ref (x : Ext) : toInt64? x = Ref.toInt64? x.toBits := by
   unfold toInt64? Ref.toInt64?
-  rw [toIntOpt_eq true 64 (by decide) (by decide), Option.map_map]
+  rw [toIntOpt_eq_ref true 64 (by decide) (by decide), Option.map_map]
   congr 1; funext t; exact pat_int64 t
-theorem toUInt16?_eq (x : F80) : toUInt16? x = Ref.toUInt16? x := by
+theorem toUInt16?_eq_ref (x : Ext) : toUInt16? x = Ref.toUInt16? x.toBits := by
   unfold toUInt16? Ref.toUInt16?
-  rw [toIntOpt_eq false 16 (by decide) (by decide), Option.map_map]
+  rw [toIntOpt_eq_ref false 16 (by decide) (by decide), Option.map_map]
   simp only [Bool.cond_false]
-  cases h : Ref.toInt? 0 (2 ^ 16 - 1) x with
+  cases h : Ref.toInt? 0 (2 ^ 16 - 1) x.toBits with
   | none => rfl
   | some t => exact congrArg some (pat_uint16 t (toInt?_range h).1)
-theorem toUInt32?_eq (x : F80) : toUInt32? x = Ref.toUInt32? x := by
+theorem toUInt32?_eq_ref (x : Ext) : toUInt32? x = Ref.toUInt32? x.toBits := by
   unfold toUInt32? Ref.toUInt32?
-  rw [toIntOpt_eq false 32 (by decide) (by decide), Option.map_map]
+  rw [toIntOpt_eq_ref false 32 (by decide) (by decide), Option.map_map]
   simp only [Bool.cond_false]
-  cases h : Ref.toInt? 0 (2 ^ 32 - 1) x with
+  cases h : Ref.toInt? 0 (2 ^ 32 - 1) x.toBits with
   | none => rfl
   | some t => exact congrArg some (pat_uint32 t (toInt?_range h).1)
-theorem toUInt64?_eq (x : F80) : toUInt64? x = Ref.toUInt64? x := by
+theorem toUInt64?_eq_ref (x : Ext) : toUInt64? x = Ref.toUInt64? x.toBits := by
   unfold toUInt64? Ref.toUInt64?
-  rw [toIntOpt_eq false 64 (by decide) (by decide)]
+  rw [toIntOpt_eq_ref false 64 (by decide) (by decide)]
   simp only [Bool.cond_false]
-  cases h : Ref.toInt? 0 (2 ^ 64 - 1) x with
+  cases h : Ref.toInt? 0 (2 ^ 64 - 1) x.toBits with
   | none => rfl
   | some t => exact congrArg some (pat_uint64 t (toInt?_range h).1)
 
@@ -597,9 +663,9 @@ inside `(-2^128, 2^128)`, so no shift is wider than 192 bits. -/
     if l ≤ t ∧ t ≤ h then some t else none
 
 /-- `toInt?` on the words, for bounds inside `(-2^128, 2^128)`. -/
-@[inline] def toIntBig (l h : Int) (x : F80) : Option Int :=
-  let hi := hiOf x
-  let lo := loOf x
+@[inline] def toIntBig (l h : Int) (x : Ext) : Option Int :=
+  let hi := x.se
+  let lo := x.sig
   let be := beU hi
   if be != 0 && !jU lo then none
   else if be == 0x7FFF then none
@@ -633,26 +699,26 @@ theorem toIntBigFin_eq (l h : Int) (hl : -2 ^ 128 < l) (hh : h < 2 ^ 128) (b : B
     cases s <;> simp <;> lia
   · rw [ite_eq_right hq128]
 
-theorem toIntBig_eq (l h : Int) (hl : -2 ^ 128 < l) (hh : h < 2 ^ 128) (x : F80) :
-    toIntBig l h x = Ref.toInt? l h x := by
+theorem toIntBig_eq_ref (l h : Int) (hl : -2 ^ 128 < l) (hh : h < 2 ^ 128) (x : Ext) :
+    toIntBig l h x = Ref.toInt? l h x.toBits := by
   unfold toIntBig Ref.toInt?
   simp only
-  by_cases hu : unsupported x
-  · rw [ite_eq_left ((unsupported_iff x).2 hu), Ref.toIntRoundX?_none _ _ _ x (operand_none x hu)]
+  by_cases hu : unsupported x.toBits
+  · rw [ite_eq_left ((unsupported_iff x).2 hu), Ref.toIntRoundX?_none _ _ _ x.toBits (operand_none x.toBits hu)]
   rw [ite_eq_right (fun h => hu ((unsupported_iff x).1 h)),
-    Ref.toIntRoundX?_some _ _ _ x _ _ (operand_some x hu)]
-  by_cases hmx : x.dropJ.bexp = 32767
-  · rw [ite_eq_left (by rw [beU_beq, hmx]; rfl), opBits_max x hmx]
-    have hv := decode_dropJ x
+    Ref.toIntRoundX?_some _ _ _ x.toBits _ _ (operand_some x.toBits hu)]
+  by_cases hmx : x.toBits.dropJ.bexp = 32767
+  · rw [ite_eq_left (by rw [beU_beq, hmx]; rfl), opBits_max x.toBits hmx]
+    have hv := decode_dropJ x.toBits
     rw [ite_eq_left hmx] at hv
     rw [toIntRoundI?_of_decode _ _ _ _ _ hv (by split <;> rfl)]
   rw [ite_eq_right (by rw [beU_beq]; simpa using hmx)]
-  have hdec := decode_opBits_finite x hu hmx
+  have hdec := decode_opBits_finite x.toBits hu hmx
   have hsig := sig_opBits x hu hmx
-  have hq := qexp_opBits x hu hmx
+  have hq := qexp_opBits x.toBits hu hmx
   rw [hdec] at hsig hq
   rw [beU_toNat, sgnU_eq]
-  exact toIntBigFin_eq l h hl hh (opBits x) _ _ _ _ _ hdec hsig hq
+  exact toIntBigFin_eq l h hl hh (opBits x.toBits) _ _ _ _ _ hdec hsig hq
 
 /-- The 128-bit pattern of the truncated magnitude `m` of sign `neg`, if it
 is in range (`signed` or not), built without `Int` arithmetic. -/
@@ -671,9 +737,9 @@ is in range (`signed` or not), built without `Int` arithmetic. -/
   else if 128 ≤ q then none
   else toI128Mag signed neg (magTZ lo.toNat q)
 
-@[inline] def toI128 (signed : Bool) (x : F80) : Option (BitVec 128) :=
-  let hi := hiOf x
-  let lo := loOf x
+@[inline] def toI128 (signed : Bool) (x : Ext) : Option (BitVec 128) :=
+  let hi := x.se
+  let lo := x.sig
   let be := beU hi
   if be != 0 && !jU lo then none
   else if be == 0x7FFF then none
@@ -727,10 +793,9 @@ theorem toI128Fin_eq (signed neg : Bool) (lo : UInt64) (q : Int) :
       · rfl
       cases signed <;> simp at hs ⊢ <;> lia
 
-theorem toI128_eq (signed : Bool) (x : F80) :
+theorem toI128_eq (signed : Bool) (x : Ext) :
     toI128 signed x =
-      (toIntBig (bif signed then -2 ^ 127 else 0) (bif signed then 2 ^ 127 - 1 else 2 ^ 128 - 1)
-        x).map (BitVec.ofInt 128) := by
+      (toIntBig (bif signed then -2 ^ 127 else 0) (bif signed then 2 ^ 127 - 1 else 2 ^ 128 - 1) x).map (BitVec.ofInt 128) := by
   unfold toI128 toIntBig
   simp only
   split
@@ -739,15 +804,15 @@ theorem toI128_eq (signed : Bool) (x : F80) :
   · rfl
   exact toI128Fin_eq _ _ _ _
 
-@[inline] def toInt128? (x : F80) : Option (BitVec 128) := toI128 true x
-@[inline] def toUInt128? (x : F80) : Option (BitVec 128) := toI128 false x
+@[inline] def toInt128? (x : Ext) : Option (BitVec 128) := toI128 true x
+@[inline] def toUInt128? (x : Ext) : Option (BitVec 128) := toI128 false x
 
-theorem toInt128?_eq (x : F80) : toInt128? x = Ref.toInt128? x := by
+theorem toInt128?_eq_ref (x : Ext) : toInt128? x = Ref.toInt128? x.toBits := by
   unfold toInt128? Ref.toInt128?
-  rw [toI128_eq, toIntBig_eq _ _ (by decide) (by decide)]; rfl
-theorem toUInt128?_eq (x : F80) : toUInt128? x = Ref.toUInt128? x := by
+  rw [toI128_eq, toIntBig_eq_ref _ _ (by decide) (by decide)]; rfl
+theorem toUInt128?_eq_ref (x : Ext) : toUInt128? x = Ref.toUInt128? x.toBits := by
   unfold toUInt128? Ref.toUInt128?
-  rw [toI128_eq, toIntBig_eq _ _ (by decide) (by decide)]; rfl
+  rw [toI128_eq, toIntBig_eq_ref _ _ (by decide) (by decide)]; rfl
 
 end Fast
 end X87
