@@ -3436,11 +3436,23 @@ Classification, `sign`, `toRat?`, `neg` and `abs` are the value type's own
 There is no native path (Lean core has no binary128). Every function of
 `Basic.lean` has an integer implementation, installed by a `@[csimp]`
 lemma `F128.<name>_eq_fast : @F128.<name> = @Fast.F128.<name>`; the
-implementation reads `toBits` and builds its result with `F128.ofBits`,
-except that `eq`/`eqWith` compare the two words (equal words or two zeros,
-neither a NaN; invalid for a signalling NaN: `eqWith_eqG`) and
-`toF16`/`toF32`/`toF64` take the sign and exponent from `hi` and only the
-fraction as a `Nat` (`narrow_convG`):
+implementation reads the two words and builds its result with `F128.ofBits`:
+
+- the sign and biased exponent come from `hi` and the fraction, a `Nat`, from
+  both words (`fieldsOf`). The arithmetic kernels have field forms (`addF`,
+  `mulF`, `divF`, `sqrtF`, `fmaF`) that take the bit pattern as a thunk and
+  build it only for a NaN result (`addW_addG`, …);
+- `eq`/`eqWith` compare the words (equal words or two zeros, neither a NaN;
+  invalid for a signalling NaN: `eqWith_eqG`), and `lt`, `le`, `cmp`,
+  `compareWith` order them by sign and magnitude (`keyLt`, `key_lt_words`,
+  `ltWith_ltG`, …);
+- `toF16`/`toF32`/`toF64` round a normal operand from its significand
+  compressed to round-to-odd at 63 bits, computed from the words without a
+  128-bit `Nat` (`sigOdd`, `sigOdd_eq`, `roundB_rto`, `narrow_convG`);
+- `truncInt*`/`truncUInt*` and `toInt*?` read a magnitude below `2^48` from
+  `hi` and the zero test of `lo` (`truncW`, `truncW_eq`).
+
+Underneath:
 
 - the kernels (`addG`, `mulG`, `divG`, `sqrtG`, `fmaG`, the conversions and
   comparisons, `AArch64Float/F128/Fast.lean`) work on the fields of the
@@ -3479,8 +3491,9 @@ included.
 
 Throughput on this project's x86-64 host (`bench 200000 f128`, one core,
 `tests/bench-f128-baseline.txt`, 2026-12-18), in operations per second:
-add 0.68M, sub 0.77M, mul 0.82M, div 0.60M, sqrt 0.64M, fma 0.64M, `toF64`
-1.3M, `lt` 1.3M, `eq` 4.0M. PLAN.md's target for binary128 is 10^5.
+add 0.71M, sub 0.82M, mul 0.89M, div 0.64M, sqrt 0.66M, fma 0.72M, `toF64`
+1.8M, `truncInt64` 1.9M, `lt` 3.8M, `eq` 3.8M. PLAN.md's target for binary128
+is 10^5.
 
 ### Literals and printing — `AArch64Float/F128/Literal.lean`, `Print.lean`
 
