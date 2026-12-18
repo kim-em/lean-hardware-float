@@ -20,10 +20,9 @@ floating-point environment is covered:
   alternative half-precision format (`AHP`), the cumulative exception
   flags, and trapped exceptions where the implementation supports them.
 
-Two later milestones, 20 and 21, add C's `long double` on each
-architecture: the x87 80-bit extended format on x86-64, and binary128 on
-AArch64. They come after the Definition of done and are not part of it
-(see *Milestones*).
+Milestones 20 and 21 added C's `long double` on each architecture: the
+x87 80-bit extended format on x86-64, and binary128 on AArch64. They are
+not part of the Definition of done (see *Milestones*).
 
 The library has a shared core and one layer per architecture:
 1. **Core (architecture-neutral).** Formats, encodings, values and
@@ -70,20 +69,23 @@ either architecture, should then follow by definition.
 
 **In scope, shared**
 - **Formats.** A generic binary format, given by an exponent width and a
-  precision. Each format has a `BitVec` encoding, wrapped in a thin
-  structure if that helps typeclass hygiene.
+  precision. The specification works on a format's encoding `Bits f`,
+  the `BitVec` of its width. The API works on value types:
+  `IEEEFloat.F16`, `BF16`, `F32`, `F64` and `F128`, and `X86Float.X87.Ext`
+  for the x87 format.
   - binary32 and binary64 are the primary instances, with fast
     implementations and hardware testing on both architectures;
   - binary16 is a primary instance on AArch64, which has native
     half-precision arithmetic (`FEAT_FP16`); on x86-64 it is a secondary
-    instance, with conversions only;
+    instance, with the full operation set at the x86 policy. x86-64 has
+    no scalar SSE arithmetic on it, so there is no hardware to test
+    against;
   - bfloat16 is a secondary instance, specified and tested exhaustively
     against the specification, with AArch64's `BFCVT` conversion where
     the hardware has `FEAT_BF16`;
-  - binary128 is AArch64's `long double` from milestone 21 (see *In
-    scope, binary128*). Before that it is instantiated as a format only;
-  - the x87 extended format is x86-64's `long double` from milestone 20
-    (see *In scope, x87*). Its values are those of the generic format
+  - binary128 is AArch64's `long double` (see *In scope, binary128*);
+  - the x87 extended format is x86-64's `long double` (see *In scope,
+    x87*). Its values are those of the generic format
     `⟨15, 64⟩`, and it has its own 80-bit encoding layer;
   - tiny formats are used for exhaustive testing of the generic
     algorithms.
@@ -192,7 +194,8 @@ non-canonical encodings, together with the status-word flags it raises
 - the x87 environment as a value-level API needs it: the control word's
   rounding control, exception masks and precision control, and the
   status word's six sticky flags and `C1`. Unmasked exceptions and the
-  precision-control settings other than extended come last (part 20d);
+  single and double precision-control settings are modelled too (part
+  20d);
 - decimal and hexadecimal literals correctly rounded to the x87 format
   (`strtold`), and hex and shortest decimal printing;
 - the C view `C.LongDouble` on x86-64, and the instruction sequences
@@ -301,16 +304,12 @@ soft-float library routines. The specification is the generic one at
   separate CI job and are never dependencies of this library. Everything in
   the implementation layer is executable.
 - **Toolchains.**
-  - **Toolchain: `leanprover/lean4:v4.37.0-rc2`.** All four repositories
+  - **Toolchain: the one in `lean-toolchain`.** All four repositories
     (`lean-c-frontend`, `lean-verified-asm`, `lean-hardware-float`,
     `lean-verified-c-compiler`) and Kraken use this same toolchain, so
     everything builds in one process.
-    - Upstream Kraken `main` is on an older nightly. Until it moves, take
-      Kraken from the `bump/v4.37.0-rc2` branch of `kim-em/kraken`. That
-      branch is an upstream toolchain-bump PR, with one commit per release
-      step. Once
-      upstream Kraken `main` is on `v4.37.0-rc2` or later, switch back to
-      upstream `main`.
+    - Kraken is `kim-em/kraken` at the commit in
+      `tests/consumers/pins.txt`.
     - Bump the toolchain only for all four repositories and Kraken at
       once.
   - CI also builds on the latest stable Lean, so that future bumps are
@@ -326,7 +325,9 @@ soft-float library routines. The specification is the generic one at
     commit of `main` whose `lean-toolchain` is that toolchain and whose
     checks pass, in CI or in a local run recorded in `STATUS.md`,
     including the stable library build, so downstream projects
-    can pin a tag that matches their toolchain.
+    can pin a tag that matches their toolchain. A further release on a
+    toolchain that already has a tag gets the suffix `-patch1`,
+    `-patch2`, … (for example `v4.38.0-rc1-patch1`), and tags never move.
     - Tags follow the lockstep bumps: a toolchain that `main` never adopts,
       such as a release candidate superseded before every repository was
       ready, gets no tag. Don't backfill tags on side branches.
@@ -760,11 +761,11 @@ Follow the Intel SDM: Vol. 1 §4.2.2 and §8.2.2 for the data type and its
 unsupported encodings, §8.1 for the control and status words, §4.8.3.5
 and its NaN table for the NaN rules, §4.9 and §8.4–8.5 for the
 exceptions, and the Vol. 2 page of each instruction for its flags and
-results. Confirm each rule on hardware (see *Testing*, item 11). The AMD
-test machine is the required platform, as for SSE. Where it disagrees
-with the SDM, the disagreement is recorded in `docs/SPEC.md` as a vendor
-difference and goes to the decisions ledger. The specification follows
-the SDM until the owner decides otherwise.
+results. Confirm each rule on hardware (see *Testing*, item 11), on AMD
+and Intel. Where the hardware disagrees with the SDM, `docs/SPEC.md`
+records the difference. The specification follows the SDM, except where
+the AMD and Intel test machines agree with each other against it; those
+cases are stated where they arise below.
 
 - **The format fits the generic machinery.** The x87 double
   extended-precision format is not an IEEE 754 interchange format: its
@@ -904,7 +905,7 @@ the SDM until the owner decides otherwise.
   `ucomis*` does, and leave `C1` and `C3 C2 C0` unchanged. The SDM's
   Vol. 2 `FCOMI` page says `C1` is set to 0; the AMD EPYC 9R14 and the
   Intel Xeon 8488C both leave it as it was, and the specification follows
-  them (decision 48). An invalid comparison writes unordered (`C3 C2 C0`
+  them. An invalid comparison writes unordered (`C3 C2 C0`
   or `ZF PF CF` = `111`) whether invalid is masked or not; with invalid
   unmasked (part 20d) it also sets `ES` and `B`, leaves the fault
   pending, and does not pop. The
@@ -914,7 +915,7 @@ the SDM until the owner decides otherwise.
   the `FCOMI` operation writes `111` only `IF FPUControlWord.IM = 1`).
   The AMD EPYC 9R14 and the Intel Xeon 8488C both write the codes, for
   every comparison form (`tests/hw/x87/observations/note-3b-unmasked.txt`),
-  and the specification follows them (decision 49). The popping forms
+  and the specification follows them. The popping forms
   differ from the plain ones only in the register stack, which is out of
   scope, so they share a specification and are tested separately. `fxam`
   gives the class in `C3 C2 C0` (`000` for an unsupported encoding) and
@@ -1073,18 +1074,18 @@ policy, fast paths, an oracle and the C view.
 
 ## Implementation
 
-- **Layout.** The core, the x86-64 layer and the AArch64 layer are
-  separate Lake libraries in this one repository (for example `IEEEFloat`,
-  `X86Float` and `AArch64Float`), so a consumer imports only what it
-  needs. The x86-64 API names (`F64.*`, `F32.*`, the environment, the `C`
-  view) stay, and their results stay bit-identical. Names that moved to
-  the core are `IEEEFloat.*` names; milestone 19 removed the `X86Float`
-  aliases of them, at the owner's direction.
+- **Layout.** The core, the x86-64 layer and the AArch64 layer are three
+  Lake libraries in this one repository (`IEEEFloat`, `X86Float` and
+  `AArch64Float`), so a consumer imports only what it needs. Core names
+  are `IEEEFloat.*`, with no aliases in the architecture layers. The tests
+  are a separate Lake package in `tests/`, which a downstream `require`
+  checks out but does not build.
 - **Reference implementation:** decode, exact `Nat`/`Int` arithmetic,
   `round`, encode. Generic in format, mode and policy, obviously correct,
   and slow.
 - **Fast implementation** for binary32 and binary64 on both
-  architectures, and binary16 on AArch64. The fixed-width rounding core is
+  architectures, binary16 on AArch64, and binary16 and bfloat16 on
+  x86-64. The fixed-width rounding core is
   shared, and takes tininess and flushing from the policy; the
   special-value and NaN paths differ per policy. Fixed-width integer
   arithmetic must handle at least the common case where every operand is
@@ -1101,16 +1102,21 @@ policy, fast paths, an oracle and the C view.
   Prove `fast = reference` for every operation, and `reference =
   specification`.
 - **Native path** (milestone 18). In the default environment, round to
-  nearest even, the binary32 and binary64 API operations whose results
-  core's `Float`/`Float32` model computes (add, sub, mul, div, sqrt, fma,
-  and the comparisons and conversions where milestone 17 proves
-  agreement) compile to core's operation.
+  nearest even, these binary32 and binary64 API operations compile to
+  core's `Float`/`Float32` operation:
+  - on x86-64, `add`, `sub`, `mul`, `div`, `sqrt`, `fma` and its three
+    FMA3 orders, and the conversions from `Int32`, `Int64`, `UInt32` and
+    `UInt64`;
+  - on AArch64, `add`, `sub`, `mul`, `div`, `sqrt` and `madd`, the same
+    conversions from integers, and the conversions to integers `cvtzs32`,
+    `cvtzs64`, `cvtzu32` and `cvtzu64`.
   - NaN inputs and NaN results are handled in integer code with each
     architecture's NaN policy, since core canonicalises NaNs.
   - The `@[csimp]` lemma is proved from milestone 17's bridge.
-  - The flag-returning `…With` operations, the other rounding modes,
-    binary16, bfloat16 and the A64 FZ/DN/AHP settings keep the integer
-    fast implementation.
+  - The flag-returning `…With` and `…Env` operations, the other rounding
+    modes, binary16, bfloat16, the A64 FZ/DN/AHP settings, the
+    comparisons and x86's `cvtt` conversions keep the integer fast
+    implementation.
   - **Host contract.** The native path assumes the calling thread's FPU
     is in its default state: round to nearest even, no flushing, all
     exceptions masked: MXCSR control bits as in `0x1F80`, with any
@@ -1126,9 +1132,8 @@ policy, fast paths, an oracle and the C view.
     outside the proved native domain (NaNs, and for conversions
     out-of-range values) take the integer path inside the wrapper. A
     bridge restricted to some inputs is enough when it covers every input
-    the wrapper's guard sends to the native branch, as for x86 `cvtt`
-    with an in-range guard. An operation with no proof for some input the
-    guard admits, or whose bridge is blocked upstream, stays on the
+    the wrapper's guard sends to the native branch. An operation with no
+    proof for some input the guard admits, or whose bridge is blocked upstream, stays on the
     integer path.
   - **Trust and testing.** Compiled code on this path trusts the C
     compiler and the host FPU, exactly as every Lean `Float` program
@@ -1151,11 +1156,6 @@ policy, fast paths, an oracle and the C view.
     format (`e ≥ 2`, `p ≥ 3`) to core's `Format`. Its image is the core
     formats with at least two stored mantissa bits. No unconditional
     theorem narrows its domain.
-  - **Regression reference.** The hardware differential tests and the
-    oracle tests pin behaviour: every result bit and flag stays the same
-    across the migration.
-  - The names of the x86 and A64 API operations and their results stay
-    unchanged.
 - **`long double` (milestones 20 and 21).**
   - **Layout.** The generic explicit-integer-bit encoding is in the core
     (`IEEEFloat`). The x87 policy, operations, environment and C view are
@@ -1205,17 +1205,20 @@ policy, fast paths, an oracle and the C view.
   floating-constant grammar (6.4.4.2):
   - decimal constants with an optional exponent;
   - hexadecimal constants, which require a `p` binary exponent;
-  - the suffixes `f`/`F` and none. An `l`/`L` suffix gets a distinct
-    "long double" error from these entry points, which keep it after
-    milestone 20.
-  - **`long double` literals** (milestones 20 and 21). New entry points
-    take the target's `long double` format, accept exactly the constants
-    with an `l`/`L` suffix, and round the exact value directly to that
-    format, never through binary64: the x87 format on x86-64, giving the
-    canonical 80-bit encoding, and binary128 on AArch64. The other
-    suffixes get a distinct wrong-type error there, as the typed entry
-    points do today. These are `strtold`'s semantics for the suffix-free
-    text, in every rounding mode.
+  - every C11 suffix: none, `f`/`F` and `l`/`L`. `parseCFloat` and
+    `parseSigned` return the C type the suffix selects. A typed entry
+    point given a constant of another type returns
+    `ParseError.wrongType`, and `X86Float.ofCLiteral`, whose result is a
+    `double` or a `float`, returns `ParseError.longDouble` for an
+    `l`/`L` constant.
+  - **`long double` literals** (milestones 20 and 21). The entry points
+    `X86Float.X87.ofCLiteral?` and `AArch64Float.F128.ofCLiteral?`, and
+    their siblings, take the target's `long double` format, accept exactly
+    the constants with an `l`/`L` suffix, and round the exact value
+    directly to that format, never through binary64: the x87 format on
+    x86-64, giving the canonical 80-bit encoding, and binary128 on
+    AArch64. The other suffixes get `ParseError.wrongType` there. These
+    are `strtold`'s semantics for the suffix-free text, in every rounding mode.
 - **Details of the grammar:**
   - a leading sign is not part of a constant, since C applies unary minus
     separately;
@@ -1389,8 +1392,7 @@ architecture are proved for both.
   every operation, format and mode.
 - **Policies:** finite operations give the same bits and flags under two
   policies that differ only in NaN rules (see *Policies*), and the x86-64
-  instantiation equals the x86-64
-  specification as it stood before the core was split out.
+  specification is the generic one at `x86Policy`.
 - **Environment,** for both MXCSR and FPCR/FPSR:
   - each environment-aware operation projects to the default-environment
     operation under the default `Env`;
@@ -1439,7 +1441,7 @@ architecture are proved for both.
     word*), `C1` is 1 exactly when the result is inexact and its
     magnitude is greater than the exact value's; `fisttp`, `fld`, `fild`
     and the `fcom`/`fucom`/`ftst` comparisons clear it, `fcomi`,
-    `fcomip`, `fucomi` and `fucomip` leave it unchanged (decision 48),
+    `fcomip`, `fucomi` and `fucomip` leave it unchanged,
     and `fxam` gives the sign;
   - the environment theorems for the x87 control word (projection to the
     default, sticky flags monotone);
@@ -1486,7 +1488,7 @@ each of them as a corollary of the theory above. The known requirements:
     interpreter;
   - from milestones 20 and 21, the same for `long double`: `L`-suffix
     literals, constant folding of every operator and conversion on
-    `long double`, and `C.LongDouble` on each target (issue #57).
+    `long double`, and `C.LongDouble` on each target.
 - **x87 sequences** (milestone 20). x86-64 has no x87 instruction for the
   unsigned 64-bit conversions, so compilers emit sequences:
   - **`uint64 → long double`:** `fild m64int` of the bits, then, when the
@@ -1518,9 +1520,11 @@ each of them as a corollary of the theory above. The known requirements:
     precondition;
   - do both with the assembly library, before the theory milestone ends.
 - **AArch64.**
-  - Operations are exposed on `BitVec 16`, `BitVec 32` and `BitVec 64`,
-    the scalar lanes of the A64 `H`, `S` and `D` registers, so a future
-    floating-point semantics for Kraken's AArch64 needs no glue.
+  - Operations are exposed on the value types `IEEEFloat.F16`, `F32` and
+    `F64`, the scalar lanes of the A64 `H`, `S` and `D` registers. Their
+    `ofBits` and `toBits` convert to and from `BitVec 16`, `BitVec 32` and
+    `BitVec 64` and are inverse by `rfl`, so a future floating-point
+    semantics for Kraken's AArch64 needs no glue.
   - No consumer needs AArch64 floating point yet, so there is no
     end-to-end check for it. When one does (for example, AArch64
     floating-point semantics on the project's Kraken fork), request it
@@ -1614,11 +1618,10 @@ each of them as a corollary of the theory above. The known requirements:
      testing an Armv8.2-or-later machine with `FEAT_FP16`. Record the
      implementer and part number (`MIDR_EL1`, as Linux reports it) and the
      relevant feature bits with each run.
-   - **CPU vendors:** record the CPU vendor and model with each run. No
-     Intel machine is available, so AMD is the required platform. The
-     nightly job reports which vendors it saw, and Intel coverage is
-     taken whenever a hosted runner happens to be Intel. Vendor
-     differences found on AMD are recorded in `docs/SPEC.md`.
+   - **CPU vendors:** record the CPU vendor and model with each run. The
+     nightly job runs the long hardware suite on several hosted runners,
+     so as to cover both AMD and Intel, and warns when either vendor was
+     not seen. Vendor differences are recorded in `docs/SPEC.md`.
 4. **Exhaustive tests.**
    - **Tiny formats:** every operand pair or triple of `(e := 3, p := 3)`
      and of a few other tiny formats, against the specification, in every
@@ -1639,7 +1642,8 @@ each of them as a corollary of the theory above. The known requirements:
      A64 `bfcvt` (milestone 16) and the x87 sweeps of item 11) and the
      A64 half unary sweeps run with them are not run in CI. Each is run
      once, locally, at low priority, with the repository's scripts at a
-     recorded commit, and its counts are recorded in `STATUS.md`. A run
+     recorded commit, and its counts are recorded in `STATUS.md`. A
+     slice that did not finish is recorded as such. A run
      is not repeated for each change to the code under it, and is not required for done. The tiny-format tests
      and the sampled runs CI already makes (such as `half-tests.sh ci`)
      stay in CI.
@@ -1680,15 +1684,15 @@ each of them as a corollary of the theory above. The known requirements:
    - Shortest printing: round-trip on random and boundary values, and
      compare digit counts with an independent shortest-printing oracle.
 8. **Consumer boundary:** the end-to-end checks in *Consumer requirements*
-   run in CI, against pinned revisions of the consumers. Suspended during
-   the value-type API migration; Kraken and lean-verified-asm are ported
-   once afterwards, and the check, extended to lean-verified-asm's
-   `Builtin/Convert` and `Builtin/MinMax`, passes again before the next
-   release tag.
-9. **x86-64 regression across the split.** When the core is split out,
-   every x86-64 hardware, TestFloat, exhaustive and consumer test still
-   passes unchanged, and the consumers' pinned code still builds, or
-   `STATUS.md` gives a migration note under `Notes for consumers`.
+   run in CI (job `consumers`, `scripts/consumer-tests.sh`), against the
+   consumer revisions in `tests/consumers/pins.txt`. The job is off until
+   Kraken and lean-verified-asm build against the value-type API. Before
+   the release tag they are ported, and the job, extended to
+   lean-verified-asm's `Builtin/Convert` and `Builtin/MinMax`, is back on
+   and passes.
+9. **Regression.** A change keeps every hardware, TestFloat and oracle
+   check passing, with the same counts unless it adds or removes checks
+   and says so.
 10. **Performance:** the targets in *Implementation*, measured in CI on
    both architectures (for `long double`, from milestones 20 and 21).
 11. **`long double`** (milestones 20 and 21; not part of the Definition
@@ -1748,8 +1752,12 @@ each of them as a corollary of the theory above. The known requirements:
      mode set with `fesetround`, clearing the flags before each call and
      recording `fetestexcept` after it. It runs on
      the arm64 runner, where it is the oracle for the whole outcome as
-     far as *binary128* says, with at least 10⁶ random inputs per
-     operation in CI and 10⁷ nightly. On the x86-64 runner the same
+     far as *binary128* says. In CI (`scripts/f128-tests.sh quick`) each
+     operation runs on the edge corpus, 100 structured hard cases and
+     200 random inputs, in each rounding mode it rounds in, and on the
+     arm64 runner again with `FPCR.FZ` and `FPCR.DN` set.
+     `f128-tests.sh full` runs 10⁶ random inputs and 10⁴ hard cases per
+     operation, locally. On the x86-64 runner the same
      driver runs on `__float128` as an extra check of non-NaN result bits
      only, calling the binary128 entry points (`sqrtf128`/`fmaf128`, or
      libquadmath's `sqrtq`/`fmaq`), since there `sqrtl` and `fmal` take
@@ -1853,10 +1861,9 @@ Read another repository's status with
 
 **Kraken.**
 - `lean-verified-asm` and `lean-verified-c-compiler` build against the
-  `bump/v4.37.0-rc2` branch of `kim-em/kraken`, which the human prepares
-  outside this process. If that branch doesn't exist yet or doesn't build,
+  Kraken commit each repository pins. If that commit doesn't build,
   treat Kraken as a dependency that isn't ready, as above.
-- After that, Kraken is the `lean-verified-asm` agent's responsibility (see
+- Kraken is the `lean-verified-asm` agent's responsibility (see
   its *Working with Kraken*).
 
 **Expected dependencies.** These are milestone numbers in each
@@ -2009,17 +2016,12 @@ and 21 add `long double`, after the Definition of done.
     - Announce the change to the other three repositories with a
       `cross-repo` issue before it lands, listing any core-layer
       (`IEEEFloat.*`) names that change and their replacements.
-    - Upstreaming the general specification to Lean core was considered
-      and deferred by the owner (decision 31).
-    - Greenfield design (owner's direction on PR #49): `encode` goes
-      through core's `pack` where that is lossless, with the field
-      assembly as the fallback and a `@[csimp]` lemma; the `X86Float`
-      aliases of core names, the re-export-only modules and
-      `IEEEFloat.Core.Unpack` are removed. The removed and renamed names
-      are posted on the `cross-repo` issues.
+    - `encode` goes through core's `pack` where that is lossless, with
+      the field assembly as the fallback and a `@[csimp]` lemma. Core
+      names have no `X86Float` aliases.
 
-Milestones 20 and 21 add `long double` at lean-c-frontend's request
-(issue #57). They come after the Definition of done and are not part of
+Milestones 20 and 21 add `long double` at lean-c-frontend's request.
+They come after the Definition of done and are not part of
 it: the Definition of done and the release-tag gate (*Ground rules*,
 *Release tags*) do not wait for them. While they are open, main stays
 green as always, so a CI job they add that fails is fixed before other
@@ -2127,8 +2129,9 @@ release-tag gate.
   done or a tag.
 - The checks added by milestones 20 and 21 must still pass on main, like
   any other, in CI or in a local run recorded in `STATUS.md`.
-- `README.md` explains how to build, test and use the library, including
-  the common toolchain and its intended use as the floating-point
-  layer of x86-64 and AArch64 instruction semantics.
+- `README.md` explains how to add the library as a dependency, which
+  toolchain to use and what to import, how the operations are named and
+  where each format lives, and how the library is tested and how to run
+  the tests.
 - No `sorry`, `axiom`, `@[extern]` or `@[implemented_by]`. The axiom
   audit passes.
