@@ -19,16 +19,16 @@ classification (`neg`, `fabs`, `signbit`, `isnan`, `isinf`, `isfinite`,
 word forms (`IEEEFloat.F128.Fast`); `copysign` gets a version on the words,
 a mask of the two `hi` fields.  `fmin` and `fmax`, the generic C
 definitions at binary128 (`IEEEFloat.C.fmin`, `fmax`), get a field-reading
-implementation over `Nat` (`AArch64Float.Fast.C.LongDouble`), proved equal
+implementation over `Nat` (`AArch64Float.C.LongDouble.Fast`), proved equal
 and installed with `@[csimp]`.  This file also hooks every `long double`
 operation that is a direct `F128` call (see below).
 -/
 
 namespace AArch64Float
-namespace Fast
 namespace C.LongDouble
+namespace Fast
 
-open IEEEFloat IEEEFloat.Fast.N AArch64Float.Fast.F128
+open IEEEFloat IEEEFloat.Fast.N AArch64Float.F128.Fast
 open AArch64Float.F128 (fmt)
 open AArch64Float.C.LongDouble (T)
 
@@ -105,31 +105,31 @@ theorem copysign_eq (x y : T) : copysign x y = AArch64Float.C.LongDouble.copysig
       have h' : ¬ (63 = i - 64) := by lia
       simp [this, Ne.symm h, h']
 
-def ne (a b : T) : Bool := !Fast.F128.eq a b
-def gt (a b : T) : Bool := Fast.F128.lt b a
-def ge (a b : T) : Bool := Fast.F128.le b a
-def cmpPred (p : CmpPred) (a b : T) : Bool := p.holds (Fast.F128.cmp a b)
+def ne (a b : T) : Bool := !F128.Fast.eq a b
+def gt (a b : T) : Bool := F128.Fast.lt b a
+def ge (a b : T) : Bool := F128.Fast.le b a
+def cmpPred (p : CmpPred) (a b : T) : Bool := p.holds (F128.Fast.cmp a b)
 
 /-- `LongDouble.convertEval` (the contract's conversions at round to nearest
 even) through the fast conversion kernel. -/
 def convertEval (src dst : Format) (a : Bits src) : Bits dst := (convG src dst .nearestEven a).1
 
-end C.LongDouble
 end Fast
+end C.LongDouble
 
 namespace C
 namespace LongDouble
 
 open IEEEFloat
 
-@[csimp] theorem fmin_eq_fast : @fmin = @Fast.C.LongDouble.fmin := by
+@[csimp] theorem fmin_eq_fast : @fmin = @C.LongDouble.Fast.fmin := by
   funext a b
-  exact congrArg F128.ofBits (Fast.C.LongDouble.fminG_eq Fast.C.LongDouble.wf a.toBits b.toBits).symm
-@[csimp] theorem fmax_eq_fast : @fmax = @Fast.C.LongDouble.fmax := by
+  exact congrArg F128.ofBits (C.LongDouble.Fast.fminG_eq C.LongDouble.Fast.wf a.toBits b.toBits).symm
+@[csimp] theorem fmax_eq_fast : @fmax = @C.LongDouble.Fast.fmax := by
   funext a b
-  exact congrArg F128.ofBits (Fast.C.LongDouble.fmaxG_eq Fast.C.LongDouble.wf a.toBits b.toBits).symm
-@[csimp] theorem copysign_eq_fast : @copysign = @Fast.C.LongDouble.copysign := by
-  funext x y; exact (Fast.C.LongDouble.copysign_eq x y).symm
+  exact congrArg F128.ofBits (C.LongDouble.Fast.fmaxG_eq C.LongDouble.Fast.wf a.toBits b.toBits).symm
+@[csimp] theorem copysign_eq_fast : @copysign = @C.LongDouble.Fast.copysign := by
+  funext x y; exact (C.LongDouble.Fast.copysign_eq x y).symm
 @[csimp] theorem neg_eq_fast : @neg = @F128.Fast.neg := by funext a; simp only [neg, F128.neg_eq_fast]
 @[csimp] theorem fabs_eq_fast : @fabs = @F128.Fast.abs := by funext a; simp only [fabs, F128.abs_eq_fast]
 @[csimp] theorem signbit_eq_fast : @signbit = @F128.Fast.sign := by
@@ -142,8 +142,8 @@ open IEEEFloat
   funext a; exact congrFun F128.isFinite_eq_fast a
 @[csimp] theorem isnormal_eq_fast : @isnormal = @F128.Fast.isNormal := by
   funext a; exact congrFun F128.isNormal_eq_fast a
-@[csimp] theorem fpclassify_eq_fast : @fpclassify = @Fast.C.LongDouble.fpclassify := by
-  funext a; simp only [Fast.C.LongDouble.fpclassify, ← F128.cls_eq_fast]; rfl
+@[csimp] theorem fpclassify_eq_fast : @fpclassify = @C.LongDouble.Fast.fpclassify := by
+  funext a; simp only [C.LongDouble.Fast.fpclassify, ← F128.cls_eq_fast]; rfl
 
 /-! ## The direct `F128` calls
 
@@ -152,75 +152,75 @@ A `long double` operation that is an `F128` call is compiled in
 visible, and a caller that inlines it gets the unhooked `F128` call.  Each
 gets its own hook, to the `F128` fast implementation. -/
 
-@[csimp] theorem add_eq_fast : @add = @Fast.F128.add := by
+@[csimp] theorem add_eq_fast : @add = @F128.Fast.add := by
   funext a b; show F128.add a b = _; rw [F128.add_eq_fast]
-@[csimp] theorem sub_eq_fast : @sub = @Fast.F128.sub := by
+@[csimp] theorem sub_eq_fast : @sub = @F128.Fast.sub := by
   funext a b; show F128.sub a b = _; rw [F128.sub_eq_fast]
-@[csimp] theorem mul_eq_fast : @mul = @Fast.F128.mul := by
+@[csimp] theorem mul_eq_fast : @mul = @F128.Fast.mul := by
   funext a b; show F128.mul a b = _; rw [F128.mul_eq_fast]
-@[csimp] theorem div_eq_fast : @div = @Fast.F128.div := by
+@[csimp] theorem div_eq_fast : @div = @F128.Fast.div := by
   funext a b; show F128.div a b = _; rw [F128.div_eq_fast]
-@[csimp] theorem sqrt_eq_fast : @sqrt = @Fast.F128.sqrt := by
+@[csimp] theorem sqrt_eq_fast : @sqrt = @F128.Fast.sqrt := by
   funext a; show F128.sqrt a = _; rw [F128.sqrt_eq_fast]
-@[csimp] theorem fma_eq_fast : @fma = @Fast.F128.fma := by
+@[csimp] theorem fma_eq_fast : @fma = @F128.Fast.fma := by
   funext a b c; show F128.fma a b c = _; rw [F128.fma_eq_fast]
-@[csimp] theorem eq_eq_fast : @eq = @Fast.F128.eq := by
+@[csimp] theorem eq_eq_fast : @eq = @F128.Fast.eq := by
   funext a b; show F128.eq a b = _; rw [F128.eq_eq_fast]
-@[csimp] theorem lt_eq_fast : @lt = @Fast.F128.lt := by
+@[csimp] theorem lt_eq_fast : @lt = @F128.Fast.lt := by
   funext a b; show F128.lt a b = _; rw [F128.lt_eq_fast]
-@[csimp] theorem le_eq_fast : @le = @Fast.F128.le := by
+@[csimp] theorem le_eq_fast : @le = @F128.Fast.le := by
   funext a b; show F128.le a b = _; rw [F128.le_eq_fast]
-@[csimp] theorem toFloat_eq_fast : @toFloat = @Fast.F128.toF32 := by
+@[csimp] theorem toFloat_eq_fast : @toFloat = @F128.Fast.toF32 := by
   funext a; show F128.toF32 a = _; rw [F128.toF32_eq_fast]
-@[csimp] theorem toDouble_eq_fast : @toDouble = @Fast.F128.toF64 := by
+@[csimp] theorem toDouble_eq_fast : @toDouble = @F128.Fast.toF64 := by
   funext a; show F128.toF64 a = _; rw [F128.toF64_eq_fast]
-@[csimp] theorem ofFloat_eq_fast : @ofFloat = @Fast.F128.ofF32 := by
+@[csimp] theorem ofFloat_eq_fast : @ofFloat = @F128.Fast.ofF32 := by
   funext a; show F128.ofF32 a = _; rw [F128.ofF32_eq_fast]
-@[csimp] theorem ofDouble_eq_fast : @ofDouble = @Fast.F128.ofF64 := by
+@[csimp] theorem ofDouble_eq_fast : @ofDouble = @F128.Fast.ofF64 := by
   funext a; show F128.ofF64 a = _; rw [F128.ofF64_eq_fast]
-@[csimp] theorem ofInt32_eq_fast : @ofInt32 = @Fast.F128.ofInt32 := by
+@[csimp] theorem ofInt32_eq_fast : @ofInt32 = @F128.Fast.ofInt32 := by
   funext a; show F128.ofInt32 a = _; rw [F128.ofInt32_eq_fast]
-@[csimp] theorem ofInt64_eq_fast : @ofInt64 = @Fast.F128.ofInt64 := by
+@[csimp] theorem ofInt64_eq_fast : @ofInt64 = @F128.Fast.ofInt64 := by
   funext a; show F128.ofInt64 a = _; rw [F128.ofInt64_eq_fast]
-@[csimp] theorem ofUInt32_eq_fast : @ofUInt32 = @Fast.F128.ofUInt32 := by
+@[csimp] theorem ofUInt32_eq_fast : @ofUInt32 = @F128.Fast.ofUInt32 := by
   funext a; show F128.ofUInt32 a = _; rw [F128.ofUInt32_eq_fast]
-@[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @Fast.F128.ofUInt64 := by
+@[csimp] theorem ofUInt64_eq_fast : @ofUInt64 = @F128.Fast.ofUInt64 := by
   funext a; show F128.ofUInt64 a = _; rw [F128.ofUInt64_eq_fast]
-@[csimp] theorem ofInt128_eq_fast : @ofInt128 = @Fast.F128.ofInt128 := by
+@[csimp] theorem ofInt128_eq_fast : @ofInt128 = @F128.Fast.ofInt128 := by
   funext a; show F128.ofInt128 a = _; rw [F128.ofInt128_eq_fast]
-@[csimp] theorem ofUInt128_eq_fast : @ofUInt128 = @Fast.F128.ofUInt128 := by
+@[csimp] theorem ofUInt128_eq_fast : @ofUInt128 = @F128.Fast.ofUInt128 := by
   funext a; show F128.ofUInt128 a = _; rw [F128.ofUInt128_eq_fast]
-@[csimp] theorem toInt32?_eq_fast : @toInt32? = @Fast.F128.toInt32? := by
+@[csimp] theorem toInt32?_eq_fast : @toInt32? = @F128.Fast.toInt32? := by
   funext a; show F128.toInt32? a = _; rw [F128.toInt32?_eq_fast]
-@[csimp] theorem toInt64?_eq_fast : @toInt64? = @Fast.F128.toInt64? := by
+@[csimp] theorem toInt64?_eq_fast : @toInt64? = @F128.Fast.toInt64? := by
   funext a; show F128.toInt64? a = _; rw [F128.toInt64?_eq_fast]
-@[csimp] theorem toUInt32?_eq_fast : @toUInt32? = @Fast.F128.toUInt32? := by
+@[csimp] theorem toUInt32?_eq_fast : @toUInt32? = @F128.Fast.toUInt32? := by
   funext a; show F128.toUInt32? a = _; rw [F128.toUInt32?_eq_fast]
-@[csimp] theorem toUInt64?_eq_fast : @toUInt64? = @Fast.F128.toUInt64? := by
+@[csimp] theorem toUInt64?_eq_fast : @toUInt64? = @F128.Fast.toUInt64? := by
   funext a; show F128.toUInt64? a = _; rw [F128.toUInt64?_eq_fast]
-@[csimp] theorem toInt128?_eq_fast : @toInt128? = @Fast.F128.toInt128? := by
+@[csimp] theorem toInt128?_eq_fast : @toInt128? = @F128.Fast.toInt128? := by
   funext a; show F128.toInt128? a = _; rw [F128.toInt128?_eq_fast]
-@[csimp] theorem toUInt128?_eq_fast : @toUInt128? = @Fast.F128.toUInt128? := by
+@[csimp] theorem toUInt128?_eq_fast : @toUInt128? = @F128.Fast.toUInt128? := by
   funext a; show F128.toUInt128? a = _; rw [F128.toUInt128?_eq_fast]
-@[csimp] theorem toInt32AnnexF_eq_fast : @toInt32AnnexF = @Fast.F128.truncInt32With := by
+@[csimp] theorem toInt32AnnexF_eq_fast : @toInt32AnnexF = @F128.Fast.truncInt32With := by
   funext a; show F128.truncInt32With a = _; rw [F128.truncInt32With_eq_fast]
-@[csimp] theorem toInt64AnnexF_eq_fast : @toInt64AnnexF = @Fast.F128.truncInt64With := by
+@[csimp] theorem toInt64AnnexF_eq_fast : @toInt64AnnexF = @F128.Fast.truncInt64With := by
   funext a; show F128.truncInt64With a = _; rw [F128.truncInt64With_eq_fast]
-@[csimp] theorem toInt128AnnexF_eq_fast : @toInt128AnnexF = @Fast.F128.truncInt128With := by
+@[csimp] theorem toInt128AnnexF_eq_fast : @toInt128AnnexF = @F128.Fast.truncInt128With := by
   funext a; show F128.truncInt128With a = _; rw [F128.truncInt128With_eq_fast]
-@[csimp] theorem toUInt32AnnexF_eq_fast : @toUInt32AnnexF = @Fast.F128.truncUInt32With := by
+@[csimp] theorem toUInt32AnnexF_eq_fast : @toUInt32AnnexF = @F128.Fast.truncUInt32With := by
   funext a; show F128.truncUInt32With a = _; rw [F128.truncUInt32With_eq_fast]
-@[csimp] theorem toUInt64AnnexF_eq_fast : @toUInt64AnnexF = @Fast.F128.truncUInt64With := by
+@[csimp] theorem toUInt64AnnexF_eq_fast : @toUInt64AnnexF = @F128.Fast.truncUInt64With := by
   funext a; show F128.truncUInt64With a = _; rw [F128.truncUInt64With_eq_fast]
-@[csimp] theorem toUInt128AnnexF_eq_fast : @toUInt128AnnexF = @Fast.F128.truncUInt128With := by
+@[csimp] theorem toUInt128AnnexF_eq_fast : @toUInt128AnnexF = @F128.Fast.truncUInt128With := by
   funext a; show F128.truncUInt128With a = _; rw [F128.truncUInt128With_eq_fast]
-@[csimp] theorem ne_eq_fast : @ne = @Fast.C.LongDouble.ne := by
+@[csimp] theorem ne_eq_fast : @ne = @C.LongDouble.Fast.ne := by
   funext a b; show (!F128.eq a b) = _; rw [F128.eq_eq_fast]; rfl
-@[csimp] theorem gt_eq_fast : @gt = @Fast.C.LongDouble.gt := by
+@[csimp] theorem gt_eq_fast : @gt = @C.LongDouble.Fast.gt := by
   funext a b; show F128.lt b a = _; rw [F128.lt_eq_fast]; rfl
-@[csimp] theorem ge_eq_fast : @ge = @Fast.C.LongDouble.ge := by
+@[csimp] theorem ge_eq_fast : @ge = @C.LongDouble.Fast.ge := by
   funext a b; show F128.le b a = _; rw [F128.le_eq_fast]; rfl
-@[csimp] theorem cmpPred_eq_fast : @cmpPred = @Fast.C.LongDouble.cmpPred := by
+@[csimp] theorem cmpPred_eq_fast : @cmpPred = @C.LongDouble.Fast.cmpPred := by
   funext p a b; show p.holds (F128.cmp a b) = _; rw [F128.cmp_eq_fast]; rfl
 
 end LongDouble

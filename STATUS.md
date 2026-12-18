@@ -66,7 +66,7 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - **`X86Float.Spec` removed:** x86 operations are stated as `IEEEFloat.Spec.* x86Policy` (`ucomi`/`comi` are `Spec.compare x86Policy f false/true`, `cvtt` is `Spec.toInt x86Policy f .towardZero true`, `convert src dst rm a` is `Spec.convert x86Policy rm src dst a`); the x86-only definitions (`min`, `max`, `fmadd132/213/231`, `cmpDenormal`, `cvttLo`/`cvttHi`, `scaleB`, `rflags`) and the theorems about the x86 instance are in `X86Float.SSE`; `intIndefinite` is `X86Float.intIndefinite`.
 - **`X86Float.Ref` removed:** the x86 reference is `IEEEFloat.Ref.* x86Policy`; `Ref.*_eq_cases` are `SSE.ref_*_eq_cases`, `Ref.propagate_none` is `NaN.propagate_none`, the float-to-integer reference is `Fast.cvttRef`; `SSE.ref_div_eq_spec`, `SSE.ref_sqrt_eq_spec` discharge the NaN side conditions at `x86Policy`.
 - **Theorem names:** the suffix names the layer equated to: `_eq_spec`, `_eq_ref`, `_eq_fast`; `IEEEFloat.Ref.add_eq` … `cmp_eq` are `…_eq_spec`; the `_fn` lemmas are `_eq_spec` (A64 `Fast`, `Fast.EnvOps`, `ahpHookInt`) or removed where a value-level `_eq_spec` exists (A64 `Ref`); x86 `Fast.F64.ucomi_eq_ref` … are `…_eq_spec`; A64 `Ref.EnvOps.scvtf_eq`/`ucvtf_eq` are `…_eq_spec`; `Fast.daz_fn`, `widenR_fn`, `roundedF_fn` are `daz_eq`, `widenR_eq`, `roundedF_eq`.
-- **Fast namespaces:** `AArch64Float.FastAPI.F16/F32/F64` are `AArch64Float.Fast.F16/F32/F64`; `Fast.CView.Double/Single` are `Fast.C.Double/Single` on both architectures; A64 `Fast.LongDouble` is `Fast.C.LongDouble`; `scripts/gen-a64-ref-api.py` is `scripts/gen-a64-fast-api.py`.
+- **Fast namespaces:** `AArch64Float.FastAPI.F16/F32/F64` are `AArch64Float.Fast.F16/F32/F64`; `Fast.CView.Double/Single` are `IEEEFloat.C.Double.Fast`/`Single.Fast` (the target-independent hooks) and `X86Float.C.Fast.Double`/`Single` (the x86 ones); A64 `Fast.LongDouble` is `AArch64Float.C.LongDouble.Fast`; binary128 is `AArch64Float.F128.Fast`; `scripts/gen-a64-ref-api.py` is `scripts/gen-a64-fast-api.py`.
 - **Duplicates removed:** `AArch64Float.FlagSet.or_comm`, `or_assoc`, `or_self`, `empty_or` and `X87.Fast.empty_or` (use `IEEEFloat.Flags.*`); `Flags.empty_or'` is `Flags.empty_or`; `X86Float.Format.convWide_*`/`intWide_*` are `IEEEFloat.Format.convWide_*`/`intWide_*`.
 - **Neutral core:** the `Flags` and `RoundingMode` docstrings no longer quote MXCSR bit order or SSE `RC` codes (now on `X86Float.Env` and `RoundingControl`); `C.permitted_iff (x r)`; `Fast.roundCoreWith_x86` is `roundCoreWith_afterRounding`.
 - **x87:** `PrecisionControl` is merged into `Precision`: `pcOf : Option Precision` (`none` for the reserved `PC = 01`), and `precisionOf` is removed; `X87.ofInt128`/`ofUInt128` (and their `Fast`/`Ref` forms) are `ofInt128With`/`ofUInt128With`, with the lemmas `ofInt128With_eq`, `ofInt128With_eq_fast` and the unsigned forms.
@@ -77,7 +77,7 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - **AArch64 F16/F32/F64 API on the value types:** every `AArch64Float.F16`/`F32`/`F64` operation (`API.lean`, `APIEnv.lean`, `CmpPred.lean`, `Literal.lean`, the C view, `C.Permitted`, `C.Int128`, `LeanFloat*`, `Native.lean`, `Consumer.lean`, `Theory/`) takes and returns `IEEEFloat.F16`/`BF16`/`F32`/`F64`, with integers as `Int32`/`Int64`/`UInt32`/`UInt64` and 128-bit integers as `BitVec 128`; `op` is FPCR = 0, `opWith rm : F64 × Flags` is FPCR = 0 in mode `rm` (no `rm` for an operation that does not round: `min…`, `cmp…`, `eq…`, `cvt<k>…`, the exact widenings), `opEnv env : Outcome F64` takes the whole FPCR; the `BitVec` API and its `opWith env` forms are removed, as are the A64 `neg`/`abs` (the value types' own replace them); `cmp`/`cmpe` still return `BitVec 4`.
 - **New A64 forms:** `eqEnv`/`ltEnv`/`leEnv`/`unorderedEnv`, `F32`/`F64` `ofInt128Env`/`ofUInt128Env`, `cmpPredEnv`; `Theory/Untrapped.lean` proves `opEnv env` is the `AArch64Float.Spec` instruction in `env` when no trap is enabled (`F64.addEnv_noTraps`, …).
 - **A64 renames:** `Spec.compare` is `Spec.fpCompare` (`compare_eq`, `compare_flush`, `compare_flush_operands` are `fpCompare_eq`, `fpCompare_flush`, `fpCompare_flush_operands`); the A64 `Spec.eq`/`lt`/`le`/`unordered` are removed (`IEEEFloat.Spec.eq (aarch64Policy env)`, …); `F64.cvtzu32With_neg_half` … are `Spec.fcvtzu_neg_half_f64_w32`, `_f64_w64`, `_f32_w32`, `_f16_w32`; `F32.cvtpu32With_subnormal_fz` … are `F32.cvtpu32Env_subnormal_fz`, `F64.cvtpu64Env_subnormal_fz`, `F16.cvtpu32Env_subnormal_fz16`/`_fz`; `F32.cmpWith_subnormal_zero_fz` … are `F32.cmpEnv_subnormal_zero_fz`, `F64.cmpEnv_subnormal_zero_fz`, `F16.cmpEnv_subnormal_zero_fz16`/`_fz`; `cmpPredWith env s` is `cmpPredWith s` (FPCR = 0) or `cmpPredEnv env s`.
-- **A64 fast implementation on words:** `AArch64Float.Fast.faddU` … `toFixedU` (`Fast/Basic.lean`) run the core kernels on `UInt64` words and are proved equal to the specification (`faddU_spec`, …); the `Bits`-level `Fast.fadd` …, `Fast.EnvOps`, `scvtfGood`/`ucvtfGood` and the `Fast.C` classifiers are removed; `Fast/API.lean` reads and builds the value types' fields (`Fast/Values.lean`); `scripts/gen-a64-fast-api.py` regenerates `Fast/API.lean` and `Fast/Csimp.lean` (430 hooks, each proof listing only the lemmas it uses).
+- **A64 fast implementation on words:** `AArch64Float.Fast.faddU` … `toFixedU` (`Fast/Basic.lean`) run the core kernels on `UInt64` words and are proved equal to the specification (`faddU_spec`, …); the `Bits`-level `Fast.fadd` …, `Fast.EnvOps`, `scvtfGood`/`ucvtfGood` and the `C.Fast` classifiers are removed; `Fast/API.lean` reads and builds the value types' fields (`Fast/Values.lean`); `scripts/gen-a64-fast-api.py` regenerates `Fast/API.lean` and `Fast/Csimp.lean` (430 hooks, each proof listing only the lemmas it uses).
 - `IEEEFloat.Fast.toU64` and `toU64_eq` are removed (no `BitVec 64` operand reaches the native path).
 - `IEEEFloat.F16`/`BF16`/`F32`/`F64` `lift` (`lift_fst`, `lift_snd`) are in `IEEEFloat/Types.lean`, shared by the x86 and AArch64 APIs.
 - **x87 API on the value type:** every x87 operation (`X87/API.lean`, `APIEnv.lean`, `Literal/`, `Consumer/X87.lean`, `C.LongDouble`) takes and returns `X86Float.X87.Ext` (`sig : UInt64`, `se : UInt16`); `F80` (`BitVec 80`) is the specification layer, public because the API definitions and the theorems are stated on it.
@@ -93,17 +93,17 @@ CI on 5369407 is green: every job of `ci.yml`, run 49294740385.
 - `AArch64Float.Env.default` is `@[inline]`, so the default-FPCR policy of the `op`/`opWith` forms is a closed term. Graviton4 `bench 4096000 nativens` on negative operands: A64 `F64.add` 3.3 ns, `F64.madd` 4.2 ns, `F64.cvtzu64` 1.9 ns, `F64.sqrt` (invalid) 24 ns, the same as on positive operands except `sqrt`.
 - `isFiniteU`, `clsU`, `toIntU`, `toRatU` are `IEEEFloat.Fast` (`IEEEFloat/Fast/Bits.lean`; `X86Float/Fast/Bits.lean` is removed); the AArch64 C view's copies of `isFiniteU`/`clsU` are removed.
 - **binary128 value type:** `IEEEFloat.F128` (`IEEEFloat/Types.lean`) is `{lo hi : UInt64}`, with `toBits : BitVec 128` (`hi ++ lo`), `ofBits`, `toBits_ofBits`/`ofBits_toBits`, `toNat_toBits`, `@[ext]`, bitwise `DecidableEq`, `Hashable`, `Inhabited` (+0), a `Repr` that reads back (`IEEEFloat.F128.ofBits 0x…#128`), a shortest-decimal `ToString`, `lift`, and `cls`/`isNaN`/`isSNaN`/`isQNaN`/`isInf`/`isZero`/`isFinite`/`isSubnormal`/`isNormal`/`sign`/`toRat?`/`neg`/`abs` compiled through word-level `@[csimp]` hooks (`IEEEFloat.F128.Fast`, checked by `ValueTypesCsimpCheck`); compiled `ofBits` reads the two words off the natural number (`Fast.ofBits`, `ofBits_eq_fast`).
-- **binary128 API on `IEEEFloat.F128`:** every `AArch64Float.F128` operation (`Basic.lean`, `Fast/`, `Theory.lean`, `Literal/`) and the C view `C.LongDouble` (`T := IEEEFloat.F128`, its `@[csimp]` hooks and `C/LongDouble/Permitted.lean`, stated on `toBits`) take and return `IEEEFloat.F128`, with `toF16/32/64` and `ofF16/32/64` on `IEEEFloat.F16`/`F32`/`F64`, integers as `Int32`/`Int64`/`UInt32`/`UInt64` and 128-bit integers as `BitVec 128`; `opWith env` is `opWith rm` (the routines read only the rounding mode: `F128.addWith env.mode`), `ofF16With`/`ofF32With`/`ofF64With` and the comparisons take no `rm`, `truncInt32 … truncUInt128` are `truncInt32With … truncUInt128With` (value and flags) with `truncInt32 …` the value alone; `F128.T`, `F128.neg`/`abs`/`isNaN`/`isSNaN`/`isInf`/`isFinite`/`isZero`/`isSubnormal`/`signbit` (use the value type's, `signbit` is `sign`) and `Fast.C.LongDouble.clsG` are removed; `C.LongDouble.copysign` compiles to a mask of the two `hi` fields; `C.LongDouble.binEval`/`unEval` are on `T`, with `binBits`/`unBits` on the bit pattern (`toBits_binEval`).
-- binary128 `eq`/`eqWith` compile to a comparison of the two words (the same words or two zeros, neither a NaN; invalid for a signalling NaN: `Fast.F128.eqWith_eqG`), and `lt`/`le`/`cmp`/`compareWith`/`unordered` to a sign-and-magnitude order on them (`Fast.F128.keyLt`, `key_lt_words`, `ltWith_ltG`, …).
-- binary128 arithmetic reads the sign and exponent from `hi` and the fraction from both words: the kernels' field forms `Fast.F128.addF`/`mulF`/`divF`/`sqrtF`/`fmaF` take the bit pattern as a thunk, built only for a NaN result (`addW_addG`, …).
-- binary128 `toF16`/`toF32`/`toF64` round a normal operand from a 63-bit round-to-odd significand read from the words (`Fast.F128.sigOdd`, `sigOdd_eq`, `Fast.F128.roundB_rto`), any other from the fields (`narrow_convG`; the kernel `convG` is `convFields` of the three fields).
-- binary128 `truncInt*`/`truncUInt*`/`toInt*?` read a magnitude below `2^48` from `hi` and the zero test of `lo` (`Fast.F128.truncW`, `truncW_eq`); the kernel's `truncCore` is `truncFields` of the three fields.
+- **binary128 API on `IEEEFloat.F128`:** every `AArch64Float.F128` operation (`Basic.lean`, `Fast/`, `Theory.lean`, `Literal/`) and the C view `C.LongDouble` (`T := IEEEFloat.F128`, its `@[csimp]` hooks and `C/LongDouble/Permitted.lean`, stated on `toBits`) take and return `IEEEFloat.F128`, with `toF16/32/64` and `ofF16/32/64` on `IEEEFloat.F16`/`F32`/`F64`, integers as `Int32`/`Int64`/`UInt32`/`UInt64` and 128-bit integers as `BitVec 128`; `opWith env` is `opWith rm` (the routines read only the rounding mode: `F128.addWith env.mode`), `ofF16With`/`ofF32With`/`ofF64With` and the comparisons take no `rm`, `truncInt32 … truncUInt128` are `truncInt32With … truncUInt128With` (value and flags) with `truncInt32 …` the value alone; `F128.T`, `F128.neg`/`abs`/`isNaN`/`isSNaN`/`isInf`/`isFinite`/`isZero`/`isSubnormal`/`signbit` (use the value type's, `signbit` is `sign`) and `C.LongDouble.Fast.clsG` are removed; `C.LongDouble.copysign` compiles to a mask of the two `hi` fields; `C.LongDouble.binEval`/`unEval` are on `T`, with `binBits`/`unBits` on the bit pattern (`toBits_binEval`).
+- binary128 `eq`/`eqWith` compile to a comparison of the two words (the same words or two zeros, neither a NaN; invalid for a signalling NaN: `F128.Fast.eqWith_eqG`), and `lt`/`le`/`cmp`/`compareWith`/`unordered` to a sign-and-magnitude order on them (`F128.Fast.keyLt`, `key_lt_words`, `ltWith_ltG`, …).
+- binary128 arithmetic reads the sign and exponent from `hi` and the fraction from both words: the kernels' field forms `F128.Fast.addF`/`mulF`/`divF`/`sqrtF`/`fmaF` take the bit pattern as a thunk, built only for a NaN result (`addW_addG`, …).
+- binary128 `toF16`/`toF32`/`toF64` round a normal operand from a 63-bit round-to-odd significand read from the words (`F128.Fast.sigOdd`, `sigOdd_eq`, `F128.Fast.roundB_rto`), any other from the fields (`narrow_convG`; the kernel `convG` is `convFields` of the three fields).
+- binary128 `truncInt*`/`truncUInt*`/`toInt*?` read a magnitude below `2^48` from `hi` and the zero test of `lo` (`F128.Fast.truncW`, `truncW_eq`); the kernel's `truncCore` is `truncFields` of the three fields.
 - The exact integer conversions take no rounding mode: `F128.ofInt32With`/`ofInt64With`/`ofUInt32With`/`ofUInt64With`, and `F64.ofInt32With`/`ofUInt32With` on x86 and AArch64 (`F128.ofInt64With_eq_scvtf` … at FPCR = 0, `F128.ofInt64With_exact` … without `rm`; `Consumer.u32ToF64With_eq` by `Consumer.finite_mode`).
 - The binary128 text API is on `IEEEFloat.F128` alone: the parsers and printers on the bit pattern (`litBits`, `signedBits`, `hexString`, `decString`, `toDecChars`, the `OnBits` theorems) are private, `toDecChars_eq_fast` is removed, and `F128.ofSignedLiteral?_ok_iff` is in `F128/Literal/API.lean`.
 - `F128CsimpCheck` counts a probe of an inlined C view entry only if it compiles to its word function's code (`sameCode`), with the erased-call fixture `erasedInlined`.
 - `tests/bench-f128-baseline.txt` is a 2026-12-18 run of the API on `IEEEFloat.F128`; every row is faster than the `BitVec 128` API in the same run (`div` 0.61M → 0.64M operations per second, `toF64` 1.35M → 1.8M, `eq` 1.48M → 3.8M).
-- **C view, one target-independent part:** `IEEEFloat.C.FpCategory` (with `toInt`, `ofClass`), the format-generic `fpclassify`, `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and `MinMaxFlagsOK` are in `IEEEFloat/C/Basic.lean`; `IEEEFloat.C.Double`/`Single` (`IEEEFloat/C/Types.lean`) hold `neg`, `fabs`, `copysign`, `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal`, `fpclassify`, `toInt32?` … `toUInt64?` and `ofUInt128InRange`/`ofUInt128RoundsFinite` with their `@[csimp]` hooks (`Double.Fast`, `Single.Fast`); `X86Float.C` and `AArch64Float.C` keep only the target-dependent operations. Removed: `X86Float.C.FpCategory`, `AArch64Float.C.FpCategory` and their generic classifiers, `X86Float.C.fabs`/`neg` on bits, `X86Float.Fast.C.Double/Single.fpclassify`/`copysign`, and `AArch64Float/C/Fast.lean` (`AArch64Float.Fast.C.Double/Single`).
-- **Module layout:** the x87 modules are grouped as `X87/Spec/`, `X87/Ref/`, `X87/Exec/`, `X87/Fast/`, `X87/Literal/`, `X87/Theory/`; the A64 fast implementation is `AArch64Float/Fast/` (`Fast/API.lean`, `Fast/Csimp.lean`; the `AArch64Float.Fast` umbrella is removed), the reference `AArch64Float/Ref/`, the instructions `AArch64Float/Spec/Ops.lean`, binary128 `F128/Fast/` and `F128/Literal/`, `C.LongDouble` `C/LongDouble/`; `X86Float/Fast/C.lean` is `X86Float/C/Fast.lean`, `X86Float/Theory/NaNRel.lean` `X86Float/C/NaNRel.lean`, `AArch64Float/C/Quiet.lean` `Theory/QuietNaN.lean`, `AArch64Float/Theory.lean` `Theory/Policy.lean`, `AArch64Float/APIEnv.lean` `Theory/APIEnv.lean`, `Theory/EnvAPI.lean` `Theory/Untrapped.lean`, `AArch64Float/Literal.lean` `Literal/API.lean`. The roots `IEEEFloat`, `X86Float` and `AArch64Float` import every module of their library.
+- **C view, one target-independent part:** `IEEEFloat.C.FpCategory` (with `toInt`, `ofClass`), the format-generic `fpclassify`, `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and `MinMaxFlagsOK` are in `IEEEFloat/C/Basic.lean`; `IEEEFloat.C.Double`/`Single` (`IEEEFloat/C/Types.lean`) hold `neg`, `fabs`, `copysign`, `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal`, `fpclassify`, `toInt32?` … `toUInt64?` and `ofUInt128InRange`/`ofUInt128RoundsFinite` with their `@[csimp]` hooks (`Double.Fast`, `Single.Fast`); `X86Float.C` and `AArch64Float.C` keep only the target-dependent operations. Removed: `X86Float.C.FpCategory`, `AArch64Float.C.FpCategory` and their generic classifiers, `X86Float.C.fabs`/`neg` on bits, the x86 fast `fpclassify`/`copysign` of `Double`/`Single`, and `AArch64Float/C/Fast.lean`. `X86Float.C.Double`/`Single` and `AArch64Float.C.Double`/`Single` `export` the shared operations, so after `open X86Float.C` (or `AArch64Float.C`) `Double.isnan` and `Double.add` both resolve (tested in `X86FloatTest.ModuleUse` and `A64CModuleUse`).
+- **Module layout:** the x87 modules are grouped as `X87/Spec/`, `X87/Ref/`, `X87/Exec/`, `X87/Fast/`, `X87/Literal/`, `X87/Theory/`; the A64 fast implementation is `AArch64Float/Fast/` (`Fast/API.lean`, `Fast/Csimp.lean`; the `AArch64Float.Fast` umbrella is removed), the reference `AArch64Float/Ref/`, the instructions `AArch64Float/Spec/Ops.lean`, binary128 `F128/Fast/` and `F128/Literal/`, `C.LongDouble` `C/LongDouble/`; `X86Float/Fast/C.lean` is `X86Float/C/Fast.lean`, `X86Float/Theory/NaNRel.lean` `X86Float/C/NaNRel.lean`, `AArch64Float/C/Quiet.lean` `Theory/QuietNaN.lean`, `AArch64Float/Theory.lean` `Theory/Policy.lean`, `AArch64Float/APIEnv.lean` `Theory/APIEnv.lean`, `Theory/EnvAPI.lean` `Theory/Untrapped.lean`, `AArch64Float/Literal.lean` `Literal/API.lean`. The roots `IEEEFloat`, `X86Float` and `AArch64Float` import every module of their library. Fast namespaces follow the module path, subject first (docs/SPEC.md §22): `X86Float.Fast.C` is `X86Float.C.Fast`, `AArch64Float.Fast.F128` is `AArch64Float.F128.Fast`, `AArch64Float.Fast.C.LongDouble` is `AArch64Float.C.LongDouble.Fast`.
 - Unused private theorems removed: `F128.parseHexOutput_decString_of_not_finite`, `XBits.sign_getLsbD`.
 
 ## Definition of done
@@ -468,8 +468,8 @@ Non-module files may import it as before.
   signalling. The theory (canonical results, `C1`, the codes, the class
   tables with the non-canonical operands, the masked precedence, policy
   independence) is in `X86Float/X87/Theory/Arith.lean`, with a generic
-  reference in `RefArith.lean`. Compiled code runs proved fast kernels
-  (`X86Float/X87/Fast*.lean`, `Csimp.lean`), at about 1.3 to 1.7·10^6
+  reference in `Ref/Arith.lean`. Compiled code runs proved fast kernels
+  (`X86Float/X87/Fast/`, hooks in `Fast/Csimp.lean`), at about 1.3 to 1.7·10^6
   operations per second for add, mul, div, sqrt and fma on the AMD EPYC
   9R14 (`bench --floor` in CI). `fcomi`, `fcomip`, `fucomi` and `fucomip`
   leave `C1` unchanged, as the AMD EPYC 9R14 and the Intel Xeon 8488C do,
@@ -502,7 +502,7 @@ Non-module files may import it as before.
   on unsupported encodings where no instruction decides (`fmin`, `fmax`,
   `fma`, classification) is the instruction rule (the indefinite with invalid for `fminl`, `fmaxl` and
   `fmal`; the classification macros call them NaNs). `docs/SPEC.md` §26.
-- The full x87 control word (`X86Float/X87/Exec/PC.lean`, `Exec.lean`, `TheoryExec.lean`). Precision
+- The full x87 control word (`X86Float/X87/Exec/PC.lean`, `Exec/Basic.lean`, `Theory/Exec.lean`). Precision
   control single and double round the seven affected operations by
   `round` at `⟨15, p⟩` with the extended exponent range, then widen.
   The `…Env` operations (`Ext.arithEnv`, `Ext.sqrtEnv`, …) return a `Step` (the value written or none, the
@@ -521,7 +521,7 @@ Non-module files may import it as before.
   `Ext.…Env` (exe `x87obs`, in the audit), and the block `x87-pc-unmasked`
   of `lake test` holds 136 of them. `Env.fldcw` sets `ES` and `B` when
   it unmasks a set sticky flag, as observed (note-3d-fldcw). Compiled
-  code runs proved integer kernels (`FastPC*.lean`, `FastExec.lean` and their hooks), at about
+  code runs proved integer kernels (`Fast/PC*.lean`, `Fast/Exec.lean` and their hooks), at about
   1.6 to 1.9·10^6 operations per second for the precision-control
   arithmetic and 1.2·10^6 for `Ext.arithEnv` (`bench --floor`), with the
   routing check and the path counter `x87-pc-paths` covering them.
@@ -543,17 +543,17 @@ Non-module files may import it as before.
   casts `truncInt32 … truncUInt128` and `toInt32? … toUInt128?`, each
   operation with a `…With` form that returns the flags (`…With rm` where it
   rounds); classification, `neg` and `abs` are the value type's own. Every function compiles to a
-  proved integer implementation through `@[csimp]` (`F128/Csimp.lean`, on
+  proved integer implementation through `@[csimp]` (`F128/Fast/Csimp.lean`, on
   the `Nat` kernels `IEEEFloat/Fast/NatRound`, `NatSum`, `NatDiv`,
   `NatSqrt`), at 0.64M (div) to 3.8M (`lt`) operations per second
   on one core; PLAN.md's binary128 target is 10^5. `F128/Theory.lean`
   relates it to A64 (`f128Policy_eq`, `addWith_eq_fadd` on non-NaN
   results, `sqrtWith_eq_fsqrt`, …). The C view `AArch64Float.C.LongDouble`
-  (`C/LongDouble*.lean`, integer hooks in `C/LongDoubleFast.lean`) with its
-  Annex F contract (`C/LongDoublePermitted.lean`). `L`-suffix literals
+  (`C/LongDouble.lean` and `C/LongDouble/`, integer hooks in `C/LongDouble/Fast.lean`) with its
+  Annex F contract (`C/LongDouble/Permitted.lean`). `L`-suffix literals
   (`ofCLiteral?`, `ofCLiteralWith?`, `ofSignedLiteral?`) and printing
   (`toHexString`, `toShortestDecimal`, `parseHexOutput`), with round-trip,
-  minimality and closeness theorems (`F128/Literal.lean`, `F128/Print.lean`).
+  minimality and closeness theorems (`F128/Literal/API.lean`, `F128/Literal/Print.lean`).
   Tests: the runtime oracle `tests/f128`
   (`f128diff --target a64` on AArch64, `--target x86` against
   `__float128`, non-NaN), the calibration recordings, known answers,
@@ -788,10 +788,10 @@ Non-module files may import it as before.
     `eq_ref`, `lt_ref`, `le_ref`, `unordered_ref`; and the differences from
     x86 (`Double.zero_div_zero`, `toInt32AnnexF_nan`, `toInt32AnnexF_big`,
     `toUInt64AnnexF_neg_one`, `fmin_sNaN`);
-  - compiled code (`AArch64Float/C/Fast.lean`, issue #37): the
+  - compiled code (`IEEEFloat/C/Types.lean`, shared with x86): the
     ordinary-C `toInt32?` … `toUInt64?`, `signbit isnan isinf isfinite
     isnormal fpclassify`, `neg` and `fabs` of `C.Double`/`C.Single` have
-    their own `@[csimp]` hooks to `UInt64` code (`Fast.CView.Double.toInt32?`
+    their own `@[csimp]` hooks to `UInt64` code (`IEEEFloat.C.Double.Fast.toInt32?`
     …, proved equal to the C view's definitions); the float-to-integer
     kernel is the core's `IEEEFloat.Fast.toIntOptU`
     (`IEEEFloat/Fast/ToIntOpt.lean`), proved equal to `Spec.toInt?` for every
@@ -825,10 +825,10 @@ Non-module files may import it as before.
   - `lake test` block `a64-classify` (`X86FloatTest.A64CClassify`): the
     compiled `signbit`, `isnan`, `isinf`, `isfinite`, `isnormal` and
     `fpclassify` of `C.Double` and `C.Single` (the hooks) against the
-    generic `AArch64Float.C` definitions, which have no hook, on the
+    generic `IEEEFloat.C` definitions, which have no hook, on the
     special-value corpus and random operands.
-  - The hooks live in `AArch64Float/C/Fast.lean` and `AArch64Float.C`
-    imports them (the definitions moved to `AArch64Float/C/Basic.lean`), so
+  - The hooks live in `IEEEFloat/C/Types.lean`, which `AArch64Float.C`
+    imports, so
     code that imports only `AArch64Float.C` is compiled through them; the
     audit checks this on `X86FloatTest.A64CNarrowRuntime` (21 calls, `cmpPred` included).
     `A64CsimpCheck` walks on through implementation code, so a
@@ -1012,7 +1012,7 @@ Non-module files may import it as before.
   bfcvt` in every non-trap setting (no trap enable sticks on Graviton4).
 - The full FPCR/FPSR environment (milestone 14): the environment theorems
   (`AArch64Float/Theory/Env.lean`; `…Env_noTraps` for every API operation
-  in `Theory/EnvAPI.lean`; docs/SPEC.md §18), the AHP conversions in
+  in `Theory/Untrapped.lean`; docs/SPEC.md §18), the AHP conversions in
   integer arithmetic (`AArch64Float/Ref/AHP.lean`, installed by `@[csimp]`
   and checked by the audit's `A64AHPCheck`), and hardware testing on
   Graviton4 in all 64 non-trap FPCR settings (`--envs all`); the trap

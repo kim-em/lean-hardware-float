@@ -32,8 +32,8 @@ well-formed format and rounding mode.
 -/
 
 namespace AArch64Float
-namespace Fast
 namespace F128
+namespace Fast
 
 open IEEEFloat IEEEFloat.Fast.N
 open AArch64Float.F128 (f128Policy f128SqrtPolicy softDefaultNaN selectNaN3)
@@ -1107,6 +1107,6 @@ theorem toIntQ_spec (w : Nat) (lo hi : Int) (hlo : -(2 ^ w : Int) ≤ lo) (hhi :
     toIntQ f w lo hi a = Spec.toInt? f lo hi a := by
   rw [toIntQ_eq w lo hi hlo hhi, Ref.toIntRoundI?_eq]; rfl
 
-end F128
 end Fast
+end F128
 end AArch64Float

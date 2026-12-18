@@ -31,7 +31,7 @@ with the sticky bit `A mod 2^u ≠ 0`.  The cases fit 128 bits:
 * `t = 65`, opposite signs (cancellation of a term at `2^128`): the
   specification.
 
-The compressed significand `c` is then rounded by `rndX` (`FastRound`),
+The compressed significand `c` is then rounded by `rndX` (`Fast/Round.lean`),
 whose hypothesis is that `c ≥ 2^65` or `c` is exact.  A subnormal or
 pseudo-denormal operand is first shifted to its top bit (`normU`).  An
 unsupported register gives the indefinite; other operands (zeros,

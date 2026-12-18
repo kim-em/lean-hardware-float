@@ -14,7 +14,7 @@ open IEEEFloat
 /-!
 # Fast x87 integer stores: `fist`, `fistp`, `fisttp` and `toInt16?` … `toUInt128?`
 
-A supported finite x87 operand `(-1)^s · lo · 2^q` (`FastBasic`) is rounded
+A supported finite x87 operand `(-1)^s · lo · 2^q` (`Fast/Basic.lean`) is rounded
 to an integer by a shift of its 64-bit significand (`toIntMag`): an exact
 left shift when `q ≥ 0` and the result fits in 64 bits, a rounding right
 shift (`shiftRound64`, the core's `shiftRound` extended to significands with

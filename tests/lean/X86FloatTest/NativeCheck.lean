@@ -75,18 +75,18 @@ def mustCall : List (Name × Name) :=
    (`AArch64Float.C.Single.fma, `AArch64Float.Native.F32.madd)]
 
 /-- The modules with downstream calls under a narrow import of the integer
-hooks, the prefix of the fast implementation each call must reach directly,
-and the API namespaces it must not call. -/
-def narrow : List (Name × Name × List Name) :=
-  [(`X86FloatTest.NativeNarrowX86, `X86Float.Fast,
+hooks, the prefixes of the fast implementation each call must reach directly,
+and the API namespaces it must not call outside them. -/
+def narrow : List (Name × List Name × List Name) :=
+  [(`X86FloatTest.NativeNarrowX86, [`X86Float.Fast, `X86Float.C.Fast],
      [`X86Float.F64, `X86Float.F32, `X86Float.C, `X86Float.Native]),
-   (`X86FloatTest.NativeNarrowA64, `AArch64Float.Fast,
+   (`X86FloatTest.NativeNarrowA64, [`AArch64Float.Fast, `AArch64Float.F128.Fast, `AArch64Float.C.LongDouble.Fast],
      [`AArch64Float.F64, `AArch64Float.F32, `AArch64Float.Native]),
-   (`X86FloatTest.NativeNarrowX86API, `X86Float.Fast,
+   (`X86FloatTest.NativeNarrowX86API, [`X86Float.Fast, `X86Float.C.Fast],
      [`X86Float.F64, `X86Float.F32, `X86Float.Native]),
-   (`X86FloatTest.NativeNarrowA64API, `AArch64Float.Fast,
+   (`X86FloatTest.NativeNarrowA64API, [`AArch64Float.Fast, `AArch64Float.F128.Fast, `AArch64Float.C.LongDouble.Fast],
      [`AArch64Float.F64, `AArch64Float.F32, `AArch64Float.Native]),
-   (`X86FloatTest.NativeNarrowX86Half, `X86Float.Fast,
+   (`X86FloatTest.NativeNarrowX86Half, [`X86Float.Fast, `X86Float.C.Fast],
      [`X86Float.F16, `X86Float.BF16, `X86Float.Native])]
 
 /-- Negative cases (`fixture` argument; a second import needs a process of its own). -/
@@ -159,7 +159,8 @@ unsafe def main (args : List String) : IO UInt32 := do
     for (n, d) in callers do
       nNarrow := nNarrow + 1
       let cs := irCallees env d
-      if !cs.any (fast.isPrefixOf ·) || cs.any (fun c => banned.any (·.isPrefixOf c)) then
+      let isFast := fun c => fast.any (·.isPrefixOf c)
+      if !cs.any isFast || cs.any (fun c => !isFast c && banned.any (·.isPrefixOf c)) then
         IO.println s!"{n} (narrow import) does not run the fast implementation {fast}: calls {cs}"
         bad := bad + 1
   IO.println s!"narrow imports of the integer hooks: {nNarrow} compiled callers run the fast implementation"

@@ -463,7 +463,6 @@ theorem toUIntAnnexF_permitted (w : Nat) (a : Bits f) :
 /-! ## `double` -/
 
 namespace Double
-open IEEEFloat.C.Double
 
 /-- `BinOp.Permitted` on `double`. -/
 abbrev BinPermitted (op : BinOp) (a b r : T) : Prop :=
@@ -558,7 +557,6 @@ end Double
 /-! ## `float` -/
 
 namespace Single
-open IEEEFloat.C.Single
 
 /-- `BinOp.Permitted` on `float`. -/
 abbrev BinPermitted (op : BinOp) (a b r : T) : Prop :=

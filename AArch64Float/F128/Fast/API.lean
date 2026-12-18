@@ -12,7 +12,7 @@ public import AArch64Float.F128.Fast.Basic
 /-!
 # The binary128 operations in integer arithmetic
 
-`AArch64Float.Fast.F128.addWith` and the rest: one definition for each
+`AArch64Float.F128.Fast.addWith` and the rest: one definition for each
 operation of `AArch64Float/F128/Basic.lean`, with the same name and type,
 computed from the two words by the `Nat` kernels of
 `AArch64Float/F128/Fast/Basic.lean` at `Format.binary128`, the result read back into
@@ -28,8 +28,8 @@ implements and installs it with `@[csimp]`.
 -/
 
 namespace AArch64Float
-namespace Fast
 namespace F128
+namespace Fast
 
 open IEEEFloat
 open IEEEFloat.F128 (lift)
@@ -535,6 +535,6 @@ theorem toIntW_toIntQ (w : Nat) (lo hi : Int) (a : F128) :
   unfold toIntW
   exact (congrArg (toIntOut lo hi) (truncW_eq w a)).trans (toIntQ_out (f := fmt) w lo hi a.toBits).symm
 
-end F128
 end Fast
+end F128
 end AArch64Float

@@ -360,7 +360,7 @@ def into (k : FaultKind) (mr : Nat) : M Unit := do
 
 /-! ## The generic kernels on tiny formats, exhaustively -/
 
-open AArch64Float.Fast.F128 in
+open AArch64Float.F128.Fast in
 def tiny (k : FaultKind) (mr : Nat) (f : Format) (withFma : Bool) : M Unit := do
   let n := 2 ^ f.width
   let p := perturb f k
@@ -420,7 +420,7 @@ def tiny (k : FaultKind) (mr : Nat) (f : Format) (withFma : Bool) : M Unit := do
     chk mr (fun _ => s!"tiny neg bits {h}") (negG f a) (Spec.neg f a)
     chk mr (fun _ => s!"tiny abs bits {h}") (absG f a) (Spec.abs f a)
 
-open AArch64Float.Fast.F128 in
+open AArch64Float.F128.Fast in
 /-- Every conversion between two tiny formats, exhaustively. -/
 def tinyConv (k : FaultKind) (mr : Nat) (src dst : Format) : M Unit := do
   for rm in [RoundingMode.nearestEven, .towardZero, .up, .down] do

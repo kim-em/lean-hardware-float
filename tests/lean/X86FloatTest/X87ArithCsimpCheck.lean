@@ -473,18 +473,20 @@ def specFns : List Name :=
    "pcFinite", "addBitsP", "subBitsP", "mulBitsP", "divBitsP", "sqrtBitsP", "sqrtChooseTie",
    "pcSqrtPos", "arithExec", "pcTiny", "rebiasResult", "ofCLiteral?", "ofCLiteralWith?",
    "ofCLiteralWithImpl?", "ofSignedLiteral?", "ofSignedLiteralImpl?", "toDecChars",
-   "toShortestDecimal", "toShortestDecimalImpl"].map x ++
-  -- the private character printers of `X86Float/X87/Literal/Print.lean`
-  (["decCharsOf", "decCharsOfFast"].map fun s =>
-    Name.mkStr (`_private.X86Float.X87.Print ++ Name.mkNum .anonymous 0 ++ `X86Float.X87) s) ++
+   "toShortestDecimal", "toShortestDecimalImpl", "decCharsOf", "decCharsOfFast"].map x ++
   (["u64ToF80With", "f80ToU64Seq", "f80ToU64With", "fistTruncEnv"].map cn) ++ specOnly ++
   [`X86Float.C.toUIntAnnexF, `IEEEFloat.C.fmin, `IEEEFloat.C.fmax]
+
+/-- `n` without its private prefix, so that a private definition (the
+character printers `decCharsOf` and `decCharsOfFast`) is matched whatever
+module defines it. -/
+def userName (n : Name) : Name := if isPrivateName n then privateToUserName n else n
 
 /-- `n` is a specification function or one of its compiled auxiliaries. -/
 def specOf : Name → Bool
   | .anonymous => false
-  | n@(.str p _) => specFns.contains n || specOf p
-  | n@(.num p _) => specFns.contains n || specOf p
+  | n@(.str p _) => specFns.contains (userName n) || specOf p
+  | n@(.num p _) => specFns.contains (userName n) || specOf p
 
 /-- Integer code under the rational prefixes, walked like any other
 declaration (with its compiled auxiliaries). -/
@@ -647,6 +649,16 @@ unsafe def main (args : List String) : IO UInt32 := do
       (`X86Float.SSE.cmpDenormal, false), (`X86Float.intIndefinite, false)] do
     if isRational n != r then
       bad := bad + 1; IO.println s!"classifier: {n} rational = {!r}"
+  -- the private printers are rational under their private names, whatever
+  -- module defines them (a bite test of `userName`)
+  for u in [x "decCharsOf", x "decCharsOfFast"] do
+    let ps := env.constants.fold (init := []) fun acc n _ =>
+      if isPrivateName n && privateToUserName n == u then n :: acc else acc
+    if ps.isEmpty then
+      bad := bad + 1; IO.println s!"classifier: no private {u} (stale entry)"
+    for n in ps do
+      if !isRational n || !isRational (n ++ `_redArg) then
+        bad := bad + 1; IO.println s!"classifier: the private {n} is not rational"
   let es := entryPoints env
   -- every other public definition or opaque in scope is erased (a type
   -- former, a recursor, a matcher, a projection) or listed in `noCode`

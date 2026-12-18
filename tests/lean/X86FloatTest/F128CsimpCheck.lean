@@ -104,9 +104,9 @@ structure View where
   excluded : List Name
 
 def f128 (s : String) : Name := `AArch64Float.F128 ++ s.toName
-def fastF128 (s : String) : Name := `AArch64Float.Fast.F128 ++ s.toName
+def fastF128 (s : String) : Name := `AArch64Float.F128.Fast ++ s.toName
 def ld (s : String) : Name := `AArch64Float.C.LongDouble ++ s.toName
-def fastLD (s : String) : Name := `AArch64Float.Fast.C.LongDouble ++ s.toName
+def fastLD (s : String) : Name := `AArch64Float.C.LongDouble.Fast ++ s.toName
 
 /-- The entries of `AArch64Float/F128/Basic.lean`. -/
 def f128Ops : List String :=
@@ -255,10 +255,11 @@ def isIntegerName : Name → Bool
 def isInteger (n : Name) : Bool := isIntegerName (userName n)
 
 /-- A rational node; under `text`, the policy of the literal and printing
-entries (`textEntries`). -/
+entries (`textEntries`).  The fast implementation `AArch64Float.F128.Fast`,
+under the rational prefix `AArch64Float.F128`, is integer code. -/
 def isRational (text : Bool) (n' : Name) : Bool :=
   let n := userName n'
-  !isInteger n &&
+  !isInteger n && !(`AArch64Float.F128.Fast).isPrefixOf n &&
     if text then
       (`Rat).isPrefixOf n || n == `IEEEFloat.round || n == `IEEEFloat.roundBits ||
         ([`IEEEFloat.Spec, `IEEEFloat.Ref, `AArch64Float.Spec, `AArch64Float.Ref,
@@ -452,7 +453,7 @@ unsafe def main : IO UInt32 := do
   let mut bites := 0
   for (fx, tgt) in [(`X86FloatTest.F128CsimpFixture.noHook, fastF128 "add"),
       (`X86FloatTest.F128CsimpFixture.noHookC, fastLD "fmin"),
-      (`AArch64Float.Fast.F128.AuditFixture.behindHelper, Name.anonymous)] do
+      (`AArch64Float.F128.Fast.AuditFixture.behindHelper, Name.anonymous)] do
     bites := bites + 1
     if (IR.findEnvDecl env fx).isNone then
       bite := bite + 1; IO.println s!"bite: fixture {fx} has no IR declaration"

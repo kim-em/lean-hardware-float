@@ -3,7 +3,6 @@ Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
 import X86Float
-import AArch64Float
 import X86FloatTest.Gen
 import X86FloatTest.Bench
 import X86FloatTest.Fault
@@ -12,8 +11,8 @@ import X86FloatTest.Fault
 # Ordinary-C float to integer at the integer boundaries
 
 The compiled `toInt32?`, `toInt64?`, `toUInt32?`, `toUInt64?` of the x86 API
-(`X86Float.F32`/`F64`), the x86 C view and the AArch64 C view
-(`AArch64Float.C.Double`/`Single`), all of which run
+(`X86Float.F32`/`F64`) and of the C view (`IEEEFloat.C.Double`/`Single`, which
+both architectures export), all of which run
 `IEEEFloat.Fast.toIntOptU` through `@[csimp]` hooks, against the
 specification `IEEEFloat.Spec.toInt?` (which has no hook), on:
 
@@ -56,22 +55,14 @@ def x86F64 (a' : BitVec 64) (ulp : Bool := false) : String :=
 def x86F32 (a' : BitVec 32) (ulp : Bool := false) : String :=
   let a := IEEEFloat.F32.ofBits a'
   render (X86Float.F32.toInt32? a) (X86Float.F32.toInt64? a) (X86Float.F32.toUInt32? a) (X86Float.F32.toUInt64? a) ulp
-def x86CD (a' : BitVec 64) (ulp : Bool := false) : String :=
+def cD (a' : BitVec 64) (ulp : Bool := false) : String :=
   let a := IEEEFloat.F64.ofBits a'
   render (IEEEFloat.C.Double.toInt32? a) (IEEEFloat.C.Double.toInt64? a) (IEEEFloat.C.Double.toUInt32? a)
     (IEEEFloat.C.Double.toUInt64? a) ulp
-def x86CS (a' : BitVec 32) (ulp : Bool := false) : String :=
+def cS (a' : BitVec 32) (ulp : Bool := false) : String :=
   let a := IEEEFloat.F32.ofBits a'
   render (IEEEFloat.C.Single.toInt32? a) (IEEEFloat.C.Single.toInt64? a) (IEEEFloat.C.Single.toUInt32? a)
     (IEEEFloat.C.Single.toUInt64? a) ulp
-def a64CD (a' : BitVec 64) (ulp : Bool := false) : String :=
-  let a := IEEEFloat.F64.ofBits a'
-  render (IEEEFloat.C.Double.toInt32? a) (IEEEFloat.C.Double.toInt64? a)
-    (IEEEFloat.C.Double.toUInt32? a) (IEEEFloat.C.Double.toUInt64? a) ulp
-def a64CS (a' : BitVec 32) (ulp : Bool := false) : String :=
-  let a := IEEEFloat.F32.ofBits a'
-  render (IEEEFloat.C.Single.toInt32? a) (IEEEFloat.C.Single.toInt64? a)
-    (IEEEFloat.C.Single.toUInt32? a) (IEEEFloat.C.Single.toUInt64? a) ulp
 
 /-- The encoding of `±2^k` (`k` within the normal range). -/
 def pow2 (e fb : Nat) (neg : Bool) (k : Nat) : UInt64 :=
@@ -170,33 +161,33 @@ def check (fault : FaultKind := .none) : IO (Nat × Nat) := do
   for x in operands64 do
     let a : BitVec 64 := x.toBitVec
     let want := specStr Format.binary64 a
-    for (nm, got) in [("x86 F64", x86F64 a u), ("x86 C double", x86CD a u), ("a64 C double", a64CD a u)] do
+    for (nm, got) in [("x86 F64", x86F64 a u), ("C double", cD a u)] do
       checked := checked + 1
       if got != want then failures := failures + 1; report nm x got want
   for x in operands32 do
     let a : BitVec 32 := x.toUInt32.toBitVec
     let want := specStr Format.binary32 a
-    for (nm, got) in [("x86 F32", x86F32 a u), ("x86 C float", x86CS a u), ("a64 C float", a64CS a u)] do
+    for (nm, got) in [("x86 F32", x86F32 a u), ("C float", cS a u)] do
       checked := checked + 1
       if got != want then failures := failures + 1; report nm x got want
   for (x, want) in known64 do
     let a : BitVec 64 := x.toBitVec
     for (nm, got) in [("spec binary64", specStr Format.binary64 a), ("x86 F64", x86F64 a u),
-        ("a64 C double", a64CD a u)] do
+        ("C double", cD a u)] do
       checked := checked + 1
       if got != want then failures := failures + 1; report s!"known {nm}" x got want
   for (x, want) in known32 do
     let a : BitVec 32 := x.toUInt32.toBitVec
     for (nm, got) in [("spec binary32", specStr Format.binary32 a), ("x86 F32", x86F32 a u),
-        ("a64 C float", a64CS a u)] do
+        ("C float", cS a u)] do
       checked := checked + 1
       if got != want then failures := failures + 1; report s!"known {nm}" x got want
   IO.println s!"toInt? at the integer boundaries: {checked} checks, {failures} failures"
   return (checked, failures)
 
 #guard x86F64 0x41E0000000000000#64 == "none (some 2147483648) (some 2147483648) (some 2147483648)"
-#guard a64CD 0xC3E0000000000000#64 == "none (some -9223372036854775808) none none"
-#guard a64CS 0x4F7FFFFF#32 == "none (some 4294967040) (some 4294967040) (some 4294967040)"
+#guard cD 0xC3E0000000000000#64 == "none (some -9223372036854775808) none none"
+#guard cS 0x4F7FFFFF#32 == "none (some 4294967040) (some 4294967040) (some 4294967040)"
 #guard x86F32 0x7FC00000#32 == "none none none none"
 
 end X86FloatTest.ToIntEdge

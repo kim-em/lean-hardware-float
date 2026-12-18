@@ -68,6 +68,8 @@ open IEEEFloat
 /-! ## `double` -/
 
 namespace Double
+export IEEEFloat.C.Double (neg fabs copysign signbit isnan isinf isfinite isnormal fpclassify
+  toInt32? toInt64? toUInt32? toUInt64?)
 
 abbrev T := F64
 
@@ -127,6 +129,8 @@ end Double
 /-! ## `float` (namespace `Single`, avoiding a clash with Lean's `Float`) -/
 
 namespace Single
+export IEEEFloat.C.Single (neg fabs copysign signbit isnan isinf isfinite isnormal fpclassify
+  toInt32? toInt64? toUInt32? toUInt64? ofUInt128InRange ofUInt128RoundsFinite)
 
 abbrev T := F32
 

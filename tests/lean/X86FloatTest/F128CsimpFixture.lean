@@ -24,7 +24,7 @@ Test code only.
 
 public section
 
-namespace AArch64Float.Fast.F128.AuditFixture
+namespace AArch64Float.F128.Fast.AuditFixture
 
 /-- Not `@[inline]`, so that `behindHelper` calls it. -/
 @[noinline] def slowHelper (a b : BitVec 128) : BitVec 128 :=
@@ -32,7 +32,7 @@ namespace AArch64Float.Fast.F128.AuditFixture
 
 def behindHelper (a b : BitVec 128) : BitVec 128 := slowHelper a b
 
-end AArch64Float.Fast.F128.AuditFixture
+end AArch64Float.F128.Fast.AuditFixture
 
 namespace X86FloatTest.F128CsimpFixture
 

@@ -45,7 +45,6 @@ private theorem natAbs_toInt_le (n : BitVec 128) : n.toInt.natAbs ≤ 2 ^ 127 :=
   lia
 
 namespace Single
-open IEEEFloat.C.Single
 
 /-- **The binary32 overflow threshold of `unsigned __int128`**: `(float) n` is
 finite exactly when `n < 2^128 - 2^103`. -/
@@ -111,7 +110,6 @@ theorem ofUInt128_readings_differ_iff (n : BitVec 128) :
 end Single
 
 namespace Double
-open IEEEFloat.C.Double
 
 /-- `(double) n` of `__int128` is always finite. -/
 theorem ofInt128_finite (n : BitVec 128) : isfinite (ofInt128 n) = true := by

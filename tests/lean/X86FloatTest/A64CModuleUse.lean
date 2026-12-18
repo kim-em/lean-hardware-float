@@ -119,4 +119,21 @@ example (env : Env) {a b a' b' : BitVec 64}
     IEEEFloat.C.NaNRel (Spec.fadd Format.binary64 env a b).1 (Spec.fadd Format.binary64 env a' b').1 :=
   C.NaNRel.fadd Format.binary64_wf env ha hb
 
+/-! ## The whole C view under `open AArch64Float.C`
+
+The target-independent operations (`IEEEFloat.C.Double.isnan` …) are
+exported into `AArch64Float.C.Double` and `AArch64Float.C.Single`, so after
+`open AArch64Float.C` they resolve beside the A64 operations. -/
+
+section
+open AArch64Float.C
+example (a : F64) : Double.isnan a = IEEEFloat.C.Double.isnan a := rfl
+example (a b : F64) : Double.add a b = AArch64Float.C.Double.add a b := rfl
+example (a : F64) : Double.toInt32? a = IEEEFloat.C.Double.toInt32? a := rfl
+example (a : F32) : Single.fpclassify a = IEEEFloat.C.Single.fpclassify a := rfl
+example (a b : F32) : Single.fmax a b = AArch64Float.C.Single.fmax a b := rfl
+#guard Double.isnan ⟨0x7FF8000000000000⟩ && !Double.isnan (Double.add ⟨0⟩ ⟨0⟩)
+#guard Single.toInt32? ⟨0x40400000⟩ == some 3
+end
+
 end X86FloatTest.A64CModuleUse

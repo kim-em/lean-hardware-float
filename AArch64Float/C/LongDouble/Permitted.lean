@@ -206,8 +206,8 @@ theorem toBits_fma (x y z : T) :
 def convertEval (src dst : Format) (a : Bits src) : Bits dst :=
   (Spec.convert f128Policy .nearestEven src dst a).1
 
-@[csimp] theorem convertEval_eq_fast : @convertEval = @Fast.C.LongDouble.convertEval := by
-  funext src dst a; exact congrArg Prod.fst (Fast.F128.conv_spec src dst .nearestEven a).symm
+@[csimp] theorem convertEval_eq_fast : @convertEval = @C.LongDouble.Fast.convertEval := by
+  funext src dst a; exact congrArg Prod.fst (F128.Fast.conv_spec src dst .nearestEven a).symm
 
 theorem toFloat_eq (a : T) : (toFloat a).toBits = convertEval fmt Format.binary32 a.toBits := rfl
 theorem toDouble_eq (a : T) : (toDouble a).toBits = convertEval fmt Format.binary64 a.toBits := rfl

@@ -1684,8 +1684,7 @@ generated from `API.lean` by `scripts/gen-a64-fast-api.py` (`--check` in
 CI). The mirrors reuse the API's names, on both architectures: with both
 `AArch64Float` and `AArch64Float.Fast` open (or `X86Float` and
 `X86Float.Fast`), `F64.add` is ambiguous between `F64.add` and
-`Fast.F64.add` (on x86 also `C.Double.fmin` and `Fast.C.Double.fmin`), and
-must be qualified.
+`Fast.F64.add`, and must be qualified (the namespaces are listed in §22).
 
 Throughput (`bench a64`, compiled API, FPCR = 0, random operands with
 special values; targets in `tests/bench-a64-baseline.txt`, checked by the
@@ -2432,6 +2431,28 @@ API façades `X86Float.API` with `X86Float.APIEnv`, `X86Float.APIHalf`, or
 `NativeNarrowA64.lean`, `NativeNarrowX86API.lean`, `NativeNarrowX86Half.lean`,
 `NativeNarrowA64API.lean`) must call the fast implementation directly. A `scoped` or `local` `@[csimp]` stays
 forbidden.
+
+### Namespaces of the fast implementations
+
+A fast implementation is in the namespace `P.Fast`, where `P` is the layer
+it implements, read off the module path, subject first; a format or a C
+type comes after `Fast`:
+
+| Namespace | Modules |
+|---|---|
+| `IEEEFloat.Fast` (`N`, `U128`) | `IEEEFloat/Fast/` |
+| `X86Float.Fast` (`F64`, `F32`, `F16`, `BF16`) | `X86Float/Fast/` |
+| `X86Float.C.Fast` (`Double`, `Single`) | `X86Float/C/Fast.lean` |
+| `X86Float.X87.Fast` (`Ext`) | `X86Float/X87/Fast/`, and the `…Env` hook targets in `X86Float/X87/APIEnv.lean` |
+| `AArch64Float.Fast` (`F64`, `F32`, `F16`) | `AArch64Float/Fast/` |
+| `AArch64Float.F128.Fast` | `AArch64Float/F128/Fast/` |
+| `AArch64Float.C.LongDouble.Fast` | `AArch64Float/C/LongDouble/Fast.lean` |
+
+The word-level functions defined beside a value type are in that type's
+namespace instead: `IEEEFloat.F16.Fast` … `IEEEFloat.F128.Fast`
+(`IEEEFloat/Types.lean`), and `IEEEFloat.C.Double.Fast` and
+`IEEEFloat.C.Single.Fast` (`IEEEFloat/C/Types.lean`), the hook targets of
+the target-independent C view.
 
 ## 23. x87 extended: encodings and conversions — `IEEEFloat/Explicit.lean`, `X86Float/X87/`
 
@@ -3461,7 +3482,7 @@ Classification, `sign`, `toRat?`, `neg` and `abs` are the value type's own
 
 There is no native path (Lean core has no binary128). Every function of
 `Basic.lean` has an integer implementation, installed by a `@[csimp]`
-lemma `F128.<name>_eq_fast : @F128.<name> = @Fast.F128.<name>`; the
+lemma `F128.<name>_eq_fast : @F128.<name> = @F128.Fast.<name>`; the
 implementation reads the two words and builds its result with `F128.ofBits`:
 
 - the sign and biased exponent come from `hi` and the fraction, a `Nat`, from

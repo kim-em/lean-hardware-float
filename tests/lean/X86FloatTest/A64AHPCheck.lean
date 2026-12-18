@@ -14,7 +14,8 @@ integer `AArch64Float.Ref.ahpHookInt` equal to it and installs it with
 `@[csimp]` on `ahpHook`, `aarch64Policy` and `fcvtPolicy`.  This check
 walks the compiled IR call graph of `import AArch64Float` from every
 compiled declaration of the implementation (`AArch64Float.Ref.*` and the
-fast layer `AArch64Float.Fast*`), and requires that none of them reaches the specification's
+fast layers `AArch64Float.Fast`, `AArch64Float.F128.Fast` and
+`AArch64Float.C.LongDouble.Fast`), and requires that none of them reaches the specification's
 hook or the policies that carry it, and that the conversions to and from
 half (`AArch64Float.Ref.fcvt`) reach the integer hook.
 -/
@@ -30,7 +31,8 @@ def isForbidden (n : Name) : Bool := forbidden.any (·.isPrefixOf n)
 
 /-- The implementation's compiled declarations, the roots of the walk. -/
 def isRoot (n : Name) : Bool :=
-  [`AArch64Float.Ref, `AArch64Float.Fast].any
+  [`AArch64Float.Ref, `AArch64Float.Fast, `AArch64Float.F128.Fast,
+    `AArch64Float.C.LongDouble.Fast].any
     (·.isPrefixOf n)
 
 /-- Every declaration reachable from `root` in the compiled IR. -/

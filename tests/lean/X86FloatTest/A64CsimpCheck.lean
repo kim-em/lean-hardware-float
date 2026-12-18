@@ -14,7 +14,8 @@ their bodies, so that a wrapper rewritten to call the specification
 directly still fails), requires its compiled IR declaration, walks the compiled IR call graph of
 `import AArch64Float` and checks that it reaches the reference
 implementation (`AArch64Float.Ref`), the fast implementation
-(`AArch64Float.Fast`, with `Fast.F64` and the rest) or a native entry point
+(`AArch64Float.Fast`, with `Fast.F64` and the rest, `AArch64Float.F128.Fast`
+and `AArch64Float.C.LongDouble.Fast`) or a native entry point
 (`AArch64Float.Native`), and never an API function compiled without its
 `@[csimp]` hook nor the specification (`AArch64Float.Spec`).  A wrapper
 compiled in a module where the hooks are not visible calls the API
@@ -43,6 +44,7 @@ C view (`IEEEFloat.C.Double.Fast`, `IEEEFloat.C.Single.Fast`), which the
 walk enters too, so that a specification call behind one is still found. -/
 def isImpl (n : Name) : Bool :=
   (`AArch64Float.Ref).isPrefixOf n || (`AArch64Float.Fast).isPrefixOf n ||
+    (`AArch64Float.F128.Fast).isPrefixOf n || (`AArch64Float.C.LongDouble.Fast).isPrefixOf n ||
     (`AArch64Float.Native).isPrefixOf n || (`IEEEFloat.F64.Fast).isPrefixOf n ||
     (`IEEEFloat.F32.Fast).isPrefixOf n || (`IEEEFloat.C.Double.Fast).isPrefixOf n ||
     (`IEEEFloat.C.Single.Fast).isPrefixOf n

@@ -148,4 +148,21 @@ example (a : Bits Format.binary64) (r : Bits Format.binary32)
       else r = X86Float.C.convertEval Format.binary64 Format.binary32 a := by
   simpa only [X86Float.C.convertPermitted_iff] using h
 
+/-! ## The whole C view under `open X86Float.C`
+
+The target-independent operations (`IEEEFloat.C.Double.isnan` …) are
+exported into `X86Float.C.Double` and `X86Float.C.Single`, so after
+`open X86Float.C` they resolve beside the x86 operations. -/
+
+section
+open X86Float.C
+example (a : F64) : Double.isnan a = IEEEFloat.C.Double.isnan a := rfl
+example (a b : F64) : Double.add a b = X86Float.C.Double.add a b := rfl
+example (a : F64) : Double.toInt32? a = IEEEFloat.C.Double.toInt32? a := rfl
+example (a : F32) : Single.fpclassify a = IEEEFloat.C.Single.fpclassify a := rfl
+example (a b : F32) : Single.fmax a b = X86Float.C.Single.fmax a b := rfl
+#guard Double.isnan ⟨0x7FF8000000000000⟩ && !Double.isnan (Double.add ⟨0⟩ ⟨0⟩)
+#guard Single.toInt32? ⟨0x40400000⟩ == some 3
+end
+
 end X86FloatTest.ModuleUse

@@ -110,7 +110,7 @@ def hookedOf (view api : Name) (conv : String × String) : List (Name × Name) :
   let shared (s : String) : Name := `IEEEFloat.C ++ view ++ s.toName
   let nat (s : String) : Name := `X86Float.Native ++ api ++ s.toName
   let fast (s : String) : Name := `X86Float.Fast ++ api ++ s.toName
-  let cview (s : String) : Name := `X86Float.Fast.C ++ view ++ s.toName
+  let cview (s : String) : Name := `X86Float.C.Fast ++ view ++ s.toName
   let sharedFast (s : String) : Name := `IEEEFloat.C ++ view ++ `Fast ++ s.toName
   let vt (s : String) : Name := `IEEEFloat ++ api ++ `Fast ++ s.toName
   (["add", "sub", "mul", "div", "sqrt", "fma", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64"].map

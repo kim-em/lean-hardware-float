@@ -15,7 +15,7 @@ open IEEEFloat
 # Fast x87 stores: `fst`/`fstp m32fp` and `m64fp`
 
 A supported finite x87 operand is `(-1)^s · lo · 2^q` with a 64-bit
-significand `lo` (`FastBasic`).  Rounding it to binary32 or binary64 is the
+significand `lo` (`Fast/Basic.lean`).  Rounding it to binary32 or binary64 is the
 core's fixed-width rounding `roundCore` after a round-to-odd halving when
 `lo ≥ 2^63` (63 bits are at least `p + 2`, the compression theorem
 `roundBitsP_of_rto`; `roundStore`), at any exponent.  The status bit `C1`

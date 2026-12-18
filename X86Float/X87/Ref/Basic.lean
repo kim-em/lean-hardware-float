@@ -23,7 +23,7 @@ and the sign-bit operations are those of the specification.
 
 `X87.Ref.fld32_eq_spec` and the rest prove each operation equal to its
 specification on every input.  The fast implementations
-(`X86Float/X87/Fast*.lean`) are proved equal to these.
+(`X86Float/X87/Fast/`) are proved equal to these.
 -/
 
 namespace X86Float

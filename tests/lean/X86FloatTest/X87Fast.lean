@@ -9,7 +9,7 @@ import X86FloatTest.Rng
 # The compiled x87 API against the x87 reference (block `x87-fast`)
 
 The public `X86Float.X87.Ext` functions are compiled through their
-`@[csimp]` hooks to the fast implementations (`X86Float/X87/Fast*.lean`);
+`@[csimp]` hooks to the fast implementations (`X86Float/X87/Fast/`);
 this block runs them, and the fast operand forms `Fast.arithOp`,
 `Fast.sqrtOp`, `Fast.compare` and `Fast.fild`, against the reference
 implementation `X86Float.X87.Ref` (exact integer arithmetic, no hooks) on
