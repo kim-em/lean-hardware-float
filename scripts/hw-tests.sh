@@ -2,7 +2,7 @@
 # Hardware differential tests.  Usage: hw-tests.sh ci|nightly
 # Every model is compared against the real instructions in the default
 # environment and in each rounding-control setting.
-# Sample budget: PLAN.md's 10^7 random inputs per op are met in CI by the
+# Sample budget: the target of 10^7 random inputs per op is met in CI by the
 # fast model (`--model fast`, nfast per op and rounding-control setting,
 # so 4*nfast = 10^7 per op); the exact-arithmetic models (Ref, Spec, Env)
 # are too slow for that volume and run the smaller counts below.  Every run

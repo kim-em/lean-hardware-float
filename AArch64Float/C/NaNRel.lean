@@ -14,7 +14,7 @@ public import AArch64Float.Consumer
 # The A64 operations and the payload-agnostic NaN relation
 
 `IEEEFloat.C.NaNRel` (bit-equal, or both NaNs) is the relation up to which
-a C interpreter may compute (PLAN.md, the C view).  This module proves which
+a C interpreter may compute (docs/SPEC.md §15, §19).  This module proves which
 A64 operations of the C view respect it:
 
 * the arithmetic (`fadd fsub fmul fdiv fsqrt fmadd`) and `fneg`/`fabs`, in

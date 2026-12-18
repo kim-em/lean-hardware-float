@@ -13,7 +13,7 @@ open IEEEFloat
 /-!
 # Public API: binary16 and bfloat16 on `IEEEFloat.F16` / `IEEEFloat.BF16`
 
-The secondary formats (PLAN.md, *Scope*): `F16` is IEEE 754 binary16
+The secondary formats (docs/SPEC.md §14): `F16` is IEEE 754 binary16
 (`Format.binary16 = ⟨5, 11⟩`) and `BF16` is bfloat16
 (`Format.bfloat16 = ⟨8, 8⟩`, the upper half of a binary32).  The values are
 the shared value types `IEEEFloat.F16` and `IEEEFloat.BF16`

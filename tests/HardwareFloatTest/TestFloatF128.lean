@@ -26,8 +26,7 @@ in the four FPCR rounding modes (`near_even minMag min max`):
 | `i32 i64 ui32 ui64` to `f128` | `F128.ofInt32With ofInt64With ofUInt32With ofUInt64With` |
 | `f128_to_i32 i64 ui32 ui64` with `-exact`, `-rminMag` only | `F128.truncInt32With truncInt64With truncUInt32With truncUInt64With` (C's casts) |
 
-The settings are those of the binary128 policy (`PLAN.md`, *Testing*,
-TestFloat): tininess before rounding, and `0 × ∞ + qNaN` raising invalid,
+The settings are those of the binary128 policy (docs/SPEC.md §28): tininess before rounding, and `0 × ∞ + qNaN` raising invalid,
 as SoftFloat does, so nothing is exempt (`ie-exempt=0`).  The comparison
 is that of `HardwareFloatTest.TestFloat.check`: result bits and the five flags
 exactly, with two fields excluded (`tests/ORACLES.md`):

@@ -508,7 +508,7 @@ def analyze_unmasked(rows, out, title):
             cells.append('%s %s: %s%s%s C1=%d cc=%s top=%d %s%s' % (
                 d['cw'], unm_set(cw), flags(sw), ' ES' if sw & 0x80 else '', ' F' if d['fault'] == '1' else '',
                 sw >> 9 & 1, cc, sw >> 11 & 7, cl, (' rfl=' + d['rfl']) if op.startswith(('fcomi', 'fucomi')) else ''))
-            # automated checks against PLAN / SDM statements
+            # automated checks against SDM statements
             pend = (sw & 0x3f) & ~cw & 0x3f
             fault = d['fault'] == '1'
             chk('fault iff an unmasked flag is set', fault == bool(pend), d)
@@ -524,9 +524,9 @@ def analyze_unmasked(rows, out, title):
                 if dest_of(op):
                     chk('IE unmasked: destination unchanged', cl.startswith('unchanged') or cl == 'masked-result(=unchanged)', d)
                 else:
-                    chk('IE unmasked comparison: C3 C2 C0 unchanged (preset 1 0 1) [PLAN/SDM expectation]', (sw & 0x4500) == 0x4100, d)
+                    chk('IE unmasked comparison: C3 C2 C0 unchanged (preset 1 0 1) [SDM expectation]', (sw & 0x4500) == 0x4100, d)
                     if op.startswith(('fcomi', 'fucomi')):
-                        chk('IE unmasked fcomi/fucomi: RFLAGS ZF PF CF not written [PLAN/SDM expectation]', d['rfl'] != m['rfl'], d,
+                        chk('IE unmasked fcomi/fucomi: RFLAGS ZF PF CF not written [SDM expectation]', d['rfl'] != m['rfl'], d,
                             'masked rfl=' + m['rfl'] + ' rfl=' + d['rfl'])
                     chk('IE unmasked comparison: TOP as masked (pops happen) [hypothesis]', (sw >> 11 & 7) == (msw >> 11 & 7), d)
             elif pend & 0x04:

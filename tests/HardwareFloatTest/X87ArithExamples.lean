@@ -10,7 +10,7 @@ import HardwareFloatTest.X87Examples
 
 The bit examples of docs/SPEC.md §25, checked against the compiled x87 API
 on `X86Float.X87.Ext` (`lake -d tests test` block `x87-arith-examples`).  The expected
-values are worked out by hand from the rules of PLAN.md's *x87 extended*
+values are worked out by hand from the rules of docs/SPEC.md §25
 (Intel SDM Vol. 1 §4.8.3.5, §4.9.2, §8.2.2).  Encodings are written as the
 16-bit sign-and-exponent and the 64-bit significand.
 -/

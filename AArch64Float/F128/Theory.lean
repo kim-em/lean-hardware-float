@@ -19,7 +19,7 @@ public import AArch64Float.Theory.ClassTables
 /-!
 # binary128 theory
 
-The theorems of the *Theory* groups (PLAN.md) at binary128 under the
+The generic theory at binary128 under the
 observed policy `f128Policy`, as instances of the generic ones:
 
 * **The NaN rules are lawful** (`nanRules_lawful`, `sqrtNaNRules_lawful`), so

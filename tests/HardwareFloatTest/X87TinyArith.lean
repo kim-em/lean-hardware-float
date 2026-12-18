@@ -13,7 +13,7 @@ open IEEEFloat
 The generic reference forms (`X86Float/X87/Ref/Arith.lean`:
 `arithRegX`, `fsqrtX`, `fmaX`, `arithMemX`, `fcomX`, `fucomX`, `fcomiX`,
 `fucomiX`, `ftstX`) on the explicit-integer-bit forms of tiny formats,
-against a model written here from the rules of PLAN.md's *x87 extended*
+against a model written here from the rules of docs/SPEC.md §23 and §25
 (Intel SDM Vol. 1 §4.8.3.5 and its NaN table, §4.9.2, §8.2.2, and the
 instruction pages), on the field reading of `HardwareFloatTest.X87Tiny`:
 

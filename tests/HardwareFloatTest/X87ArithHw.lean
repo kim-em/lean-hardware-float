@@ -12,7 +12,7 @@ The arithmetic and comparison ops of the x87 driver (`tests/hw/x87/arith.S`, the
 `fsub`, `fsubr`, `fmul`, `fdiv` and `fdivr`, `fsqrt`, every comparison, the
 x87 consumer sequences, and glibc's `fmal` and `sqrtl`; the model of each
 in `X86Float.X87` (`X86Float/X87/Spec/Arith.lean`); the edge corpus and random
-inputs; the fault variants (PLAN.md, Testing 11).
+inputs; the fault variants (tests/ORACLES.md).
 
 A reply is `R <r0> <r1> <sw> <rflags> <tag> <sw'>`: the registers left on
 the stack after the instruction (raw 80-bit patterns, `ST(0)` first), the

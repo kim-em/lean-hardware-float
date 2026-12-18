@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# binary128 against the oracle of tests/f128 (PLAN.md, Testing
-# 11; tests/ORACLES.md): builds the oracle and `f128diff`, then runs every
+# binary128 against the oracle of tests/f128 (tests/ORACLES.md): builds the oracle and `f128diff`, then runs every
 # operation of the oracle in the four rounding modes on the edge corpus,
 # the structured hard cases and seeded random operands, and prints the
 # totals.

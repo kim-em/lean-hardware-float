@@ -18,7 +18,7 @@ def benchR (name : String) (n : Nat) (inputs : Array (UInt64 × UInt64 × UInt64
 
 /-- `--check <baseline>`: each line of the baseline file is
 `<name>|<target ops/s>|<recorded ops/s>`.  A result below its target fails
-the run (PLAN.md's hard targets); a result below half its recorded
+the run; a result below half its recorded
 baseline prints a warning (runner variance is large). -/
 def checkBaseline (path : System.FilePath) : IO UInt32 := do
   let txt ← IO.FS.readFile path
@@ -387,7 +387,7 @@ def benchF128 (n : Nat) : IO Unit := do
   benchX "f128 lt" n xs fun (a, b, _) => ob' (AArch64Float.F128.ltWith a b)
   benchX "f128 eq" n xs fun (a, b, _) => ob' (AArch64Float.F128.eqWith a b)
 
-/-- The x87 operations with a hard throughput target (PLAN.md): the fast
+/-- The x87 operations with a hard throughput target (10^6 calls per second): the fast
 path on normal registers, directly, through the environment wrappers,
 through the C view, and under precision control and the full control word. -/
 def x87Floor : List String :=

@@ -25,7 +25,7 @@ operands:
   The SDM does not say which wins when the significands are equal and the
   signs differ; on the AMD test machine the positive one does, in either
   operand order, for quiet and signalling pairs alike.  This is a hardware
-  observation (PLAN.md, *Black-box oracles*);
+  observation (docs/SPEC.md §23);
 * invalid is raised iff some operand is signalling.
 
 The three-operand rule (`nan3`, for the library's `fma`, which has no x87

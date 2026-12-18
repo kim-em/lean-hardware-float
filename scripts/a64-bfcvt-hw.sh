@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 # Released under the Apache License 2.0; see LICENSE.
 #
-# A64 `bfcvt` on the hardware in the FPCR settings that matter (PLAN.md).  Needs an AArch64 Linux host with FEAT_BF16 (e.g. Graviton3
+# A64 `bfcvt` on the hardware in the FPCR settings that matter (docs/SPEC.md §20).  Needs an AArch64 Linux host with FEAT_BF16 (e.g. Graviton3
 # or Graviton4); run from the repository root after `lake -d tests build`, or let
 # the script build.  About 18 minutes on a Graviton4 with 8 cores (steps
 # 1-3 about 30 s, each 2^32 sweep about 4-5 minutes; see the time budget).

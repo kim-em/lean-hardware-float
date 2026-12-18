@@ -21,7 +21,7 @@ The C view `AArch64Float.C.LongDouble` is, on the value type
 `IEEEFloat.F128`, the binary128 operation of `AArch64Float.F128` for each,
 at round to nearest even (the C default
 rounding direction, F.8.3), which is what the routines do with FPCR = 0
-(they read only `FPCR.RMode`; PLAN.md, *binary128*).  The NaN rules and the
+(they read only `FPCR.RMode`; docs/SPEC.md §28).  The NaN rules and the
 integer conversions are the observed ones of `f128Policy`.
 
 * `+ - * /`, `sqrt` (`sqrtl`), `fma` (`fmal(x, y, z) = x · y + z`) are

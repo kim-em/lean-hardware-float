@@ -29,8 +29,8 @@
 #   but the `--no-corpus` ones also checks the corpus
 #   (tests/HardwareFloatTest/A64Gen.lean), and a quarter of the random
 #   commands start from a random nonzero FPSR.
-#   Sample budget per op and setting: ci n=10^7 for ref in FPCR = 0 (PLAN.md's
-#   10^7 random inputs per op in CI), 2*10^5 in each directed rounding
+#   Sample budget per op and setting: ci n=10^7 for ref in FPCR = 0 (the
+#   target of 10^7 random inputs per op in CI), 2*10^5 in each directed rounding
 #   mode, 2000 in each of the 64 settings (api and spec 500 there, ref 20
 #   in each trap-grid setting; native 10^6 in FPCR = 0).  nightly is sharded: SHARD=k
 #   SHARDS=K runs shard k (0-based) of K, with seed SEED+k and 1/K of the

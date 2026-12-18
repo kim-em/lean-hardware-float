@@ -14,8 +14,7 @@ written independently of the specification and of `aarch64Policy`,
 directly from the Arm ARM pseudocode (DDI 0487: `FPUnpackBase`,
 `FPProcessNaNs`/`FPProcessNaNs3`, `FPRoundBase`, `FPAdd` … `FPMulAdd`,
 `FPMin`/`FPMax`/`FPMinNum`/`FPMaxNum`, `FPCompare`, `FPConvert`,
-`FPToFixed`, `FixedToFP`) as summarised in PLAN.md *Specification →
-AArch64*.  It shares with the x86 oracle (`HardwareFloatTest.TinyOracle`) only
+`FPToFixed`, `FixedToFP`) as summarised in docs/SPEC.md §18.  It shares with the x86 oracle (`HardwareFloatTest.TinyOracle`) only
 the format arithmetic, the enumerated value sets and `roundIn` (choosing a
 neighbour in an enumerated set), none of which use the library.
 

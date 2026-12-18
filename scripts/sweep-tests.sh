@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exhaustive binary32 unary sweeps against hardware (PLAN.md, Testing 4):
+# Exhaustive binary32 unary sweeps against hardware (tests/ORACLES.md):
 # all 2^32 inputs of sqrtss, cvtss2sd, cvttss2si (32 and 64 bits) and
 # cvtsi2ss (32-bit source), in the default environment.
 # Usage: sweep-tests.sh <shard> <nshards> [model]   (shard in 0..nshards-1)

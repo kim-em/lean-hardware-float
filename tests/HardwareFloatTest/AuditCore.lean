@@ -10,7 +10,7 @@ fixture.
 
 open Lean
 
-/-- Core's pure model types, which every declaration may use (PLAN.md, *Proofs*): `Float.Model.Format` with its parameters, the sign
+/-- Core's pure model types, which every declaration may use: `Float.Model.Format` with its parameters, the sign
 type `UnpackedFloat.Sign`, `UnpackedFloat` itself with its constructors and
 eliminators, and the encoding functions `pack`, `unpack` and their field
 parts.  They are ordinary Lean definitions over `Nat`, `Int` and `BitVec`,
@@ -42,7 +42,7 @@ def isBridgeModule (m : Name) : Bool :=
 
 /-! ## The native path
 
-PLAN.md, *Proofs*: the only host float operations allowed in compiled code are
+The only host float operations allowed in compiled code are
 the core `Float`/`Float32` operations that core defines through its logical
 model, reached only from the native entry points through proved `@[csimp]`
 lemmas.  The two lists below are that policy. -/
@@ -350,7 +350,7 @@ def nativeIRProblems (env : Environment) (ours : Name → Bool)
       todoE := (irCallees env dn).toList.map (·, false) ++ todoE
   return (roots.length, bad)
 
-/-- The integer-only boundary (PLAN.md): no excluded API
+/-- The integer-only boundary (docs/SPEC.md §22): no excluded API
 function (`isExcludedApi`) of a module that `ours` accepts may reach a native
 entry point, neither through its compiled code nor through its active
 `@[csimp]` substitution, which is what a downstream caller runs, nor through
@@ -443,7 +443,7 @@ def nativeFloatOperandEntryPoints : List Name :=
     | .str _ s => !s.startsWith "of"
     | _ => true
 
-/-- The operand test comes first (PLAN.md: a NaN operand takes
+/-- The operand test comes first (docs/SPEC.md §22: a NaN operand takes
 the integer path and never reaches the host): the compiled body of each entry
 point with a floating-point operand branches before its first host float
 value (`branchesBeforeFloat`).  Moving the test after the host operation

@@ -9,7 +9,7 @@ open HardwareFloatTest HardwareFloatTest.A64 HardwareFloatTest.A64.BFCvt
 open HardwareFloatTest.A64.BFOracle (Out)
 
 /-!
-`a64bfcvt`: exhaustive tests of A64 `bfcvt` (PLAN.md).
+`a64bfcvt`: exhaustive tests of A64 `bfcvt` (docs/SPEC.md §20, tests/ORACLES.md).
 
 * `a64bfcvt spec [--model api|api-env|ref|spec] [--fpcr 0] [--inputs all|edge]
   [--start 0] [--count N] [--shards 16] [--fault F] [--max-report 5]`:

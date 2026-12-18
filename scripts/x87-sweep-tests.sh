@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exhaustive x87 sweeps against hardware (PLAN.md, Testing 11): fld m32fp on
+# Exhaustive x87 sweeps against hardware (tests/ORACLES.md, x87 hardware): fld m32fp on
 # all 2^32 binary32 inputs and fild m32int on all 2^32 integers, against
 # X86Float.X87 (result bits, flags, C1), under the default control word.
 # Usage: x87-sweep-tests.sh <shard> <nshards>   (shard in 0..nshards-1)
