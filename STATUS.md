@@ -8,7 +8,7 @@ Proofs use `lia`, not `omega` (PR #34).
 
 - Checked on v4.38.0-rc1 at the bump: fresh `.lake` build of the three libraries and all 21 `lean_exe` targets (1130 jobs); `lake test` (47,392,682 checks, 0 failures); `scripts/audit.sh` (19,977 theorems, 0 problems); `scripts/hw-tests.sh ci` on AMD EPYC 9R14 (413,847,811 checks, 0 failures); `scripts/a64-hw-tests.sh ci` on Graviton4 (1,532,015,136 checks, 0 failures, traps grid skipped: no FPCR trap enable sticks).
 - On the latest stable, v4.37.0: `lake build` (489 jobs) and `scripts/audit.sh` (19,413 theorems, 0 problems) pass, checked locally at the bump.
-- The consumer check (`scripts/consumer-tests.sh`, CI job `consumers`) is suspended for the value-type API wave (PLAN.md, *Testing* 8): Kraken 35c1bf1 does not build against the value-type x86 API.
+- The consumer check (`scripts/consumer-tests.sh`, CI job `consumers`) is back on, pinned at lean-verified-asm 4bd7a3c3 (kim-em/lean-verified-asm#150, on the value-type API) and Kraken ced3a53d (`prep/hwfloat-value-types`). It passes locally against `main` cc7213a, the `v4.38.0-rc1-patch1` commit. The tag was pushed before this job was re-enabled, against PLAN *Testing* 8; the job's first green run is after the tag, on the same library sources.
 - `scripts/consumer-tests.sh` also builds lean-verified-asm's `X86Asm.Builtin.Convert` and `X86Asm.Builtin.MinMax` and checks the axioms of `u32ToFloat_spec`, `u64ToFloat_spec`, `floatToU32_spec`, `floatToU64_spec` and `minmax_spec` (`tests/consumers/LvaFloat.lean`).
 - `site/` is on v4.38.0-rc1 with Verso `v4.38.0-rc1`; CI, Pages and the README build it with `lake -d site exe demo-site --output _out`.
 
@@ -206,8 +206,8 @@ milestones merged).
     consumer boundary. The `ci.yml` job `consumers`
     (`scripts/consumer-tests.sh`) builds lean-verified-asm's end-to-end
     proofs against the commit under test, at the consumer revision pinned
-    in `tests/consumers/pins.txt` (see *Available*). It passes in the
-    CI run on `main` at 7090c28 (run 49677247742).
+    in `tests/consumers/pins.txt` (see *Available*). It passes locally
+    against cc7213a with lean-verified-asm 4bd7a3c3.
 - **Every theorem in Theory and Consumer requirements is proved.** Met
   for this library's theorems: the theory groups of PLAN.md on both
   architectures, the x86 consumer sequences and the AArch64 consumer
@@ -936,10 +936,10 @@ Ordinary (non-module) files can import it too.
   `scripts/consumer-tests.sh` re-checks the four theorems, and that they
   use no axiom beyond `propext`, `Classical.choice` and `Quot.sound`,
   against a checkout of this library, with lean-verified-asm at the commit
-  in `tests/consumers/pins.txt` (the script's header describes how). CI
-  does not currently re-check them: the `consumers` job is off until
-  `pins.txt` names a lean-verified-asm commit built on the value-type API
-  (the pinned d905d0e is on the earlier `BitVec` API).
+  in `tests/consumers/pins.txt` (the script's header describes how), and
+  the `consumers` CI job runs it. It also checks the builtin sequences
+  `u32ToFloat_spec`, `u64ToFloat_spec`, `floatToU32_spec`,
+  `floatToU64_spec` and `minmax_spec`.
 - Helper lemmas:
   - `F64.cvtt32_of_toInt32?`, `F64.cvtt64_of_toInt64?`,
     `F32.cvtt32_of_toInt32?`, `F32.cvtt64_of_toInt64?`: `toInt32? a = some n →
@@ -1147,8 +1147,9 @@ Ordinary (non-module) files can import it too.
 
 ## Waiting on
 
-- A lean-verified-asm commit on the value-type API, to pin in
-  `tests/consumers/pins.txt` and turn the `consumers` CI job back on.
+- lean-verified-asm#150 merging (held until lean-c-frontend and
+  lean-verified-c-compiler can follow); then re-pin
+  `tests/consumers/pins.txt` at the merged commit.
 
 ## Notes for consumers
 

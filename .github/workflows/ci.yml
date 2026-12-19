@@ -155,9 +155,6 @@ jobs:
   # (scripts/consumer-tests.sh).  lean-verified-asm's own dependencies stay
   # at its pins.
   consumers:
-    # Off until tests/consumers/pins.txt names a lean-verified-asm commit
-    # built on the value-type API.
-    if: false
     name: consumer boundary (lean-verified-asm)
     runs-on: ubuntu-latest
     needs: build
