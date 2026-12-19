@@ -6,6 +6,10 @@
 # <category>|<limit ns: a worst case above it (times --slack) fails CI>|<recorded worst ns: above twice warns>
 # Recorded on AMD EPYC 9R14, `lake -d tests exe litbench --record tests/lit-bench-baseline.txt` (n=200 reps=5), 2026-12-12.
 # Re-record with that command after changing the converter or the printers.
+# Exception: the four `print f64/f32 shortest` rows were set by hand on 2026-12-19 from a
+# one-core run of `litbench` (n=200 reps=5, v4.38.0-rc1, AMD EPYC 9R14) after #98.
+# The other rows keep the 2026-12-12 v4.37.0 recording, so rc1's slower big-number
+# arithmetic still warns on the x87 and binary128 rows.
 parse f64 1000-digit decimal near midpoint|1000000|109140
 parse f64 exact boundary expansion|1000000|109801
 parse f64 huge or tiny exponent|1000000|94921
@@ -31,12 +35,12 @@ parse f128 1000-digit decimal near 2^-16382|1000000|288700
 parse f128 huge or tiny exponent|1000000|193800
 parse f128 1000-digit hex|1000000|118800
 parse f128 random|1000000|64200
-print f64 shortest boundary|1000000|165640
-print f64 shortest random|1000000|161240
+print f64 shortest boundary|1000000|24300
+print f64 shortest random|1000000|32000
 print f64 hex boundary|1000000|2240
 print f64 hex random|1000000|2220
-print f32 shortest boundary|1000000|35560
-print f32 shortest random|1000000|34270
+print f32 shortest boundary|1000000|9800
+print f32 shortest random|1000000|9800
 print f32 hex boundary|1000000|1330
 print f32 hex random|1000000|1300
 # x87 printers, X87.toShortestDecimal and X87.toHexString with
