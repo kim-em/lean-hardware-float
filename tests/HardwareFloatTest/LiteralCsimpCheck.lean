@@ -36,7 +36,8 @@ compiled public printers `X87.Ext.toShortestDecimal` and
 The walk records that `shortestCoreFast` is reached and goes on into its
 callees, so a fallback to `shortestCore` (or the rational `searchK` and
 `candAt`) inside the fast search is caught as well.  The same for the
-binary128 printer `AArch64Float.F128.toShortestDecimal`, and
+binary128 printer `AArch64Float.F128.toShortestDecimal` and the binary64 and
+binary32 printer `Literal.toShortestDecimal` (as `toShortestDecimalImpl`), and
 the binary128 literal entry points and the A64 binary64 and binary32 ones
 (`AArch64Float.F64`/`F32.ofCLiteralWith?`, `ofSignedLiteral?`) are routed to their bounded forms
 (`…Impl?`, through `LitConv.DLit.toBitsBefore` for binary128 and
@@ -112,6 +113,7 @@ unsafe def main : IO UInt32 := do
       (`IEEEFloat.ofHex, `IEEEFloat.LitConv.ofHexImpl),
       (`IEEEFloat.LitConv.DLit.toBits, `IEEEFloat.LitConv.DLit.toBitsFast),
       (`IEEEFloat.Literal.parseToBits, `IEEEFloat.LitConv.parseToBitsFast),
+      (`IEEEFloat.Literal.toShortestDecimal, `IEEEFloat.Literal.toShortestDecimalImpl),
       (`X86Float.X87.toShortestDecimal, `X86Float.X87.toShortestDecimalImpl),
       (`X86Float.X87.ofCLiteralWith?, `X86Float.X87.ofCLiteralWithImpl?),
       (`X86Float.X87.ofSignedLiteral?, `X86Float.X87.ofSignedLiteralImpl?),
@@ -185,7 +187,8 @@ unsafe def main : IO UInt32 := do
   -- the x87 (also on `Ext`) and binary128 shortest printers: shortestCoreFast, never
   -- shortestCore, also not below shortestCoreFast
   let mut prBad := 0
-  for (nm, root) in [("x87", `X86Float.X87.toShortestDecimalImpl),
+  for (nm, root) in [("binary64 and binary32", `IEEEFloat.Literal.toShortestDecimalImpl),
+      ("x87", `X86Float.X87.toShortestDecimalImpl),
       ("x87 Ext", `X86Float.X87.Ext.toShortestDecimal),
       ("x87 Ext value string", `X86Float.X87.Ext.toValueString),
       ("binary128", `AArch64Float.F128.toShortestDecimalImpl)] do

@@ -29,7 +29,9 @@ numbers only (`shortestCoreFast_eq`):
   (`candAtG_nat`).
 
 Nothing about the printed result changes: the printers that use it state
-their output with `toShortestDec` and prove the compiled form equal.
+their output with `toShortestDec` and prove the compiled form equal.  The
+binary64 and binary32 printer `toShortestDecimal` is compiled as
+`toShortestDecimalImpl` (`toShortestDecimal_eq_impl`).
 -/
 
 namespace IEEEFloat
@@ -359,6 +361,22 @@ theorem shortestCoreFast_eq {f : Format} (b : Bits f) : shortestCoreFast b = sho
         exact candAt_eq_candScaled _ _ _ _ (by split <;> lia) _)]
     generalize searchKN _ _ _ _ _ _ _ _ = r
     rcases r with _ | ⟨c, k⟩ <;> rfl
+
+/-! ## The compiled binary64 and binary32 printer -/
+
+/-- `toShortestDecimal` with the search on natural numbers. -/
+def toShortestDecimalImpl (f : Format) (b : Bits f) (suffix : Bool := false) : String :=
+  let r := shortestCoreFast b
+  String.ofList ((⟨b.sign, r.1, r.2⟩ : Decimal).render suffix)
+
+/-- Compiled code runs the search on natural numbers: the rational search
+normalises every product and quotient by a gcd, and from Lean v4.38.0 the
+runtime's big-number gcd is Euclid's algorithm in Lean, slow at the sizes of
+binary64. -/
+@[csimp] theorem toShortestDecimal_eq_impl : @toShortestDecimal = @toShortestDecimalImpl := by
+  funext f b suffix
+  unfold toShortestDecimal toShortestDecimalImpl toShortestDec
+  rw [shortestCoreFast_eq]
 
 end Literal
 end IEEEFloat

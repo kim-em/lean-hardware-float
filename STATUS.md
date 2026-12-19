@@ -10,6 +10,7 @@ Proofs use `lia`, not `omega` (PR #34).
 - On the latest stable, v4.37.0: `lake build` (489 jobs) and `scripts/audit.sh` (19,413 theorems, 0 problems) pass, checked locally at the bump.
 - The consumer check (`scripts/consumer-tests.sh`, CI job `consumers`) is back on, pinned at lean-verified-asm 4bd7a3c3 (kim-em/lean-verified-asm#150, on the value-type API) and Kraken ced3a53d (`prep/hwfloat-value-types`). It passes locally against `main` cc7213a, the `v4.38.0-rc1-patch1` commit. The tag was pushed before this job was re-enabled, against PLAN *Testing* 8; the job's first green run is after the tag, on the same library sources.
 - `scripts/consumer-tests.sh` also builds lean-verified-asm's `X86Asm.Builtin.Convert` and `X86Asm.Builtin.MinMax` and checks the axioms of `u32ToFloat_spec`, `u64ToFloat_spec`, `floatToU32_spec`, `floatToU64_spec` and `minmax_spec` (`tests/consumers/LvaFloat.lean`).
+- v4.38.0-rc1 replaces GMP with big-number arithmetic written in Lean, whose `Nat.gcd` is Euclid's algorithm (about 250 times slower on 1000-bit operands), so the rational shortest search made binary64 printing 10 times slower; `Literal.toShortestDecimal` is now compiled as `toShortestDecimalImpl` on the natural-number search (`toShortestDecimal_eq_impl`; `litbench` worst binary64 24 µs, binary32 10 µs), and the audit's routing check covers it.
 - `site/` is on v4.38.0-rc1 with Verso `v4.38.0-rc1`; CI, Pages and the README build it with `lake -d site exe demo-site --output _out`.
 
 ## Milestones merged
