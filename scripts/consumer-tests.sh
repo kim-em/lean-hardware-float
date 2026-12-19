@@ -3,7 +3,8 @@
 # Released under the Apache License 2.0; see LICENSE.
 #
 # The consumer boundary: re-check lean-verified-asm's
-# end-to-end floating-point theorems against this checkout.
+# end-to-end floating-point theorems and its builtin conversion and
+# fmin/fmax sequences against this checkout.
 #
 #  1. Clone lean-verified-asm and Kraken at the commits in
 #     tests/consumers/pins.txt under $CONSUMER_DIR (default
@@ -27,9 +28,10 @@
 #     $CONSUMER_DIR/hardwarefloat, so that the other toolchain never
 #     builds into this checkout's .lake.  The script prints which
 #     toolchain it uses and why.
-#  4. Build X86Asm.Feasibility.Float, which elaborates the theorems against
-#     this checkout, then run tests/consumers/LvaFloat.lean: each theorem
-#     exists and depends on no axiom beyond propext, Classical.choice and
+#  4. Build X86Asm.Feasibility.Float, X86Asm.Builtin.Convert and
+#     X86Asm.Builtin.MinMax, which elaborate the theorems against this
+#     checkout, then run tests/consumers/LvaFloat.lean: each theorem exists
+#     and depends on no axiom beyond propext, Classical.choice and
 #     Quot.sound.
 #
 # The consumers are test oracles only, never dependencies of the library.
@@ -126,6 +128,9 @@ with open(path, "w") as f:
 PY
 
 cd "$lva"
-lake build X86Asm.Feasibility.Float
+# No --wfail: the warnings here are in the consumers' code (Kraken, at
+# ced3a53d, has a deprecation warning); this library's own modules are
+# built with --wfail by the CI build job.
+lake build X86Asm.Feasibility.Float X86Asm.Builtin.Convert X86Asm.Builtin.MinMax
 lake env lean "$root/tests/consumers/LvaFloat.lean"
-echo "consumer-tests: lean-verified-asm's end-to-end theorems hold against this checkout"
+echo "consumer-tests: lean-verified-asm's end-to-end and builtin-sequence theorems hold against this checkout"

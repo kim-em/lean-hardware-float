@@ -7,5 +7,5 @@
 # every other dependency; the kraken line is not cloned, only checked
 # against lean-verified-asm's manifest, and keys the CI cache of Kraken's
 # build.
-lean-verified-asm https://github.com/kim-em/lean-verified-asm.git d905d0e3c61994d2a693204e69b1d17f2bb3a4be
-kraken https://github.com/kim-em/kraken.git 35c1bf141c01885dcd01135abf90a5be1a7cf003
+lean-verified-asm https://github.com/kim-em/lean-verified-asm.git 4bd7a3c3a465d01d36b28b89a52d3391216a5658
+kraken https://github.com/kim-em/kraken.git ced3a53db983040c1c1d5966c343cbd983cd133a

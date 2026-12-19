@@ -68,7 +68,10 @@ jobs:
       # Every `lake build` on the pinned toolchain, in every job, passes
       # `--wfail`: any warning fails it.  Lake replays the stored log of
       # every module it does not rebuild, so the warnings of modules
-      # restored from the cache count too.  The stable job is not gated.
+      # restored from the cache count too.  The stable job is not gated,
+      # and neither is the consumers job: it builds other repositories'
+      # code, whose warnings are theirs to fix (this library's modules are
+      # gated by the build job).
       - name: Build libraries (IEEEFloat, X86Float, AArch64Float)
         run: lake build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }}
       - name: Generated AArch64 Fast.API and @[csimp] hooks are current
@@ -155,9 +158,6 @@ jobs:
   # (scripts/consumer-tests.sh).  lean-verified-asm's own dependencies stay
   # at its pins.
   consumers:
-    # Off until tests/consumers/pins.txt names a lean-verified-asm commit
-    # built on the value-type API.
-    if: false
     name: consumer boundary (lean-verified-asm)
     runs-on: ubuntu-latest
     needs: build
