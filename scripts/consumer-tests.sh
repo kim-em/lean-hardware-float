@@ -128,6 +128,9 @@ with open(path, "w") as f:
 PY
 
 cd "$lva"
+# No --wfail: the warnings here are in the consumers' code (Kraken, at
+# ced3a53d, has a deprecation warning); this library's own modules are
+# built with --wfail by the CI build job.
 lake build X86Asm.Feasibility.Float X86Asm.Builtin.Convert X86Asm.Builtin.MinMax
 lake env lean "$root/tests/consumers/LvaFloat.lean"
 echo "consumer-tests: lean-verified-asm's end-to-end and builtin-sequence theorems hold against this checkout"
