@@ -31,12 +31,12 @@ parse f128 1000-digit decimal near 2^-16382|1000000|288700
 parse f128 huge or tiny exponent|1000000|193800
 parse f128 1000-digit hex|1000000|118800
 parse f128 random|1000000|64200
-print f64 shortest boundary|1000000|165640
-print f64 shortest random|1000000|161240
+print f64 shortest boundary|1000000|24300
+print f64 shortest random|1000000|32000
 print f64 hex boundary|1000000|2240
 print f64 hex random|1000000|2220
-print f32 shortest boundary|1000000|35560
-print f32 shortest random|1000000|34270
+print f32 shortest boundary|1000000|9800
+print f32 shortest random|1000000|9800
 print f32 hex boundary|1000000|1330
 print f32 hex random|1000000|1300
 # x87 printers, X87.toShortestDecimal and X87.toHexString with
