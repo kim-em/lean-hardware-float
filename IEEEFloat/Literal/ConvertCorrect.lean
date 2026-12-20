@@ -249,9 +249,10 @@ rounding mode, significand and exponent. -/
 theorem ofDecimalImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
     ofDecimalImpl f rm m e = ofDecimal f rm m e := by
   unfold ofDecimalImpl wfB ofDecimalWF ofDecimalDegen
+  simp only [twoPowLeTenPow, log2TenPow, decide_eq_true_eq]
   by_cases hf : f.WF
-  case neg => simp only [hf, decide_false, Bool.false_eq_true, ↓reduceIte]; rfl
-  simp only [hf, decide_true, ↓reduceIte]
+  case neg => simp only [hf, ↓reduceIte]; rfl
+  simp only [hf, ↓reduceIte]
   have hp := WF.one_le_p hf
   split
   · rename_i hm; subst hm

@@ -301,12 +301,12 @@ theorem numeral_div_mod (b : Nat) (l : List Char) (k : Nat) (h : ∀ c ∈ l, di
 
 /-- A lower bound `2^L ≤ 10^(D-1)`, exact up to one binade. -/
 def lowExp (D : Int) : Int :=
-  if 0 < D then (Nat.log2 (10 ^ (D - 1).toNat) : Int) else -((Nat.log2 (10 ^ (1 - D).toNat) : Int) + 1)
+  if 0 < D then (log2TenPow (D - 1).toNat : Int) else -((log2TenPow (1 - D).toNat : Int) + 1)
 
 theorem ten_pow_ne_zero (n : Nat) : 10 ^ n ≠ 0 := Nat.pos_iff_ne_zero.mp (Nat.pow_pos (by decide))
 
 private theorem two_zpow_lowExp_le (D : Int) : (2 : Rat) ^ lowExp D ≤ (10 : Rat) ^ (D - 1) := by
-  unfold lowExp
+  unfold lowExp log2TenPow
   split
   · rw [show D - 1 = ((D - 1).toNat : Int) by lia, ten_zpow_natCast]
     exact (natCast_bounds_log2 (ten_pow_ne_zero _)).1
@@ -332,7 +332,7 @@ documentation for the bound). -/
   let D : Int := e + n
   if 0 < D ∧ f.emax + 1 ≤ 3 * (D - 1) then overflowBits f rm else
   if D ≤ 0 ∧ (tinyShift f : Int) ≤ 3 * (-D) then tinyBits f rm else
-  if D ≤ 0 ∧ 2 ^ tinyShift f ≤ 10 ^ (-D).toNat then tinyBits f rm else
+  if D ≤ 0 ∧ twoPowLeTenPow (tinyShift f) (-D).toNat = true then tinyBits f rm else
   let K : Int := D - min 0 (lowExp D - f.p)
   if (n : Int) ≤ K then conv f rm (Parse.numeralFast 10 ds) e else
   let k := K.toNat
@@ -376,7 +376,7 @@ theorem decDigits_eq (f : Format) (rm : RoundingMode) (ds : List Char) (e : Int)
   rw [← numeral_stripZeros 10 ds]
   have hh := stripZeros_head ds
   unfold decDigits decDigitsWith
-  simp only [Parse.numeralFast_eq]
+  simp only [Parse.numeralFast_eq, twoPowLeTenPow, decide_eq_true_eq]
   generalize stripZeros ds = l at hh
   split
   · rfl

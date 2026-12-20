@@ -373,6 +373,10 @@ def toShortestDecimalImpl (f : Format) (b : Bits f) (suffix : Bool := false) : S
 normalises every product and quotient by a gcd, and from Lean v4.38.0 the
 runtime's big-number gcd is Euclid's algorithm in Lean, slow at the sizes of
 binary64. -/
+-- rc1 workaround: core Nat.gcd/div are slow without GMP (lean4#16240). Once core has a fast
+-- gcd (lean4#17322 / lean4#17339) and faster division, re-measure litbench and delete
+-- `toShortestDecimalImpl` and this lemma (and their entry in
+-- tests/HardwareFloatTest/LiteralCsimpCheck.lean) if the plain definition is within budget.
 @[csimp] theorem toShortestDecimal_eq_impl : @toShortestDecimal = @toShortestDecimalImpl := by
   funext f b suffix
   unfold toShortestDecimal toShortestDecimalImpl toShortestDec

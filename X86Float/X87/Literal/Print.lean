@@ -7,6 +7,7 @@ module
 public import X86Float.X87.Literal.API
 public import IEEEFloat.Literal.Bridge
 public import IEEEFloat.Literal.ShortestFast
+public import IEEEFloat.Literal.ShortestInc
 public import IEEEFloat.Theory.Explicit
 
 open IEEEFloat
@@ -50,7 +51,8 @@ Theorems:
   `toShortestDecimal_closest`), counted by `Literal.Bridge.sigDigits`.
 
 The compiled shortest printer runs the search on natural numbers
-(`shortestCoreFast`, `toShortestDecimal_eq_impl`).
+(`shortestCoreFast`, `toShortestDecimal_eq_impl`), compiled with one power
+of ten (`shortestCoreInc`, `shortestCoreFast_eq_inc`).
 -/
 
 namespace X86Float

@@ -6,7 +6,7 @@ module
 
 public import IEEEFloat.Spec.Basic
 public import IEEEFloat.Fast.Bits
-public import IEEEFloat.Literal.ShortestFast
+public import IEEEFloat.Literal.ShortestInc
 
 @[expose] public section
 

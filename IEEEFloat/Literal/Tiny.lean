@@ -343,6 +343,80 @@ theorem bexp_roundBits_le_one (f : Format) (hf : f.WF) (rm : RoundingMode) {q : 
   have := two_zpow_lt_two_zpow (show f.emin < f.emin + 1 by lia)
   grind
 
+/-! ## The compiled boundary comparison
+
+rc1 workaround: core `Nat.pow` is slow without GMP (lean4#16240), and at
+binary128 `5^K` (`K = 16382`) has 38 000 bits.  `DLit.tinyBeforeFast`
+cancels `5^(e - emin)` from both sides of the decimal comparison
+(`m · 2^(e - emin) < 5^(-e)`) and answers the other decimal case from
+`2^(2K) ≤ 5^K` when the digits are short.  Once core big-number
+multiplication is fast again, re-measure litbench and delete this section
+(`DLit.tinyBeforeFast` and its `@[csimp]` lemma) if `DLit.tinyBefore` is
+within budget. -/
+
+/-- `DLit.tinyBefore` without `5^K` where it can be avoided. -/
+def DLit.tinyBeforeFast (f : Format) (l : DLit) : Bool :=
+  let ds := l.digits
+  if 0 < f.emin ∨ ds.all (fun c => decide (digitValue c < l.kind.base)) = false then
+    DLit.tinyBeforeExact f l else
+  let K := (-f.emin).toNat
+  match l.kind with
+  | .decimal =>
+    if f.emin ≤ l.exp then
+      let m := Parse.numeralFast 10 ds
+      let a := (l.exp - f.emin).toNat
+      m != 0 && (decide (a < K) && decide (m <<< a < 5 ^ (K - a)))
+    else
+      let x := Parse.numeralFast 10 (ds.take (ds.length - (f.emin - l.exp).toNat))
+      ds.any (fun c => digitValue c != 0) && (decide (x < 2 ^ (2 * K)) || decide (x < 5 ^ K))
+  | .hex =>
+    if f.emin ≤ l.exp then false else
+    let j := (f.emin - l.exp).toNat
+    ds.any (fun c => digitValue c != 0) &&
+      decide (Parse.numeralFast 16 (ds.take (ds.length - j / 4)) < 2 ^ (j % 4))
+
+/-- `m · 10^a < 5^K` for `m ≠ 0`, by cancelling `5^a`. -/
+theorem mul_ten_pow_lt_five_pow {m : Nat} (hm : m ≠ 0) (a K : Nat) :
+    decide (m * 10 ^ a < 5 ^ K) = (decide (a < K) && decide (m <<< a < 5 ^ (K - a))) := by
+  rw [Nat.shiftLeft_eq]
+  by_cases ha : a < K
+  · simp only [ha, decide_true, Bool.true_and]
+    have e1 : m * 10 ^ a = m * 2 ^ a * 5 ^ a := by
+      rw [ten_pow_eq, Nat.mul_comm (5 ^ a), Nat.mul_assoc]
+    have e2 : 5 ^ K = 5 ^ (K - a) * 5 ^ a := by
+      rw [← Nat.pow_add, Nat.sub_add_cancel (Nat.le_of_lt ha)]
+    rw [e1, e2]
+    exact decide_eq_decide.mpr (Nat.mul_lt_mul_right (Nat.pow_pos (by decide)))
+  · simp only [ha, decide_false, Bool.false_and]
+    refine decide_eq_false (Nat.not_lt.mpr ?_)
+    calc 5 ^ K ≤ 10 ^ K := Nat.pow_le_pow_left (by decide) K
+      _ ≤ 10 ^ a := Nat.pow_le_pow_right (by decide) (by lia)
+      _ ≤ m * 10 ^ a := Nat.le_mul_of_pos_left _ (by lia)
+
+/-- `x < 5^K` holds below `2^(2K) = 4^K`. -/
+theorem lt_five_pow_or (x K : Nat) :
+    (decide (x < 2 ^ (2 * K)) || decide (x < 5 ^ K)) = decide (x < 5 ^ K) := by
+  by_cases h : x < 2 ^ (2 * K)
+  · have : 2 ^ (2 * K) ≤ 5 ^ K := by
+      rw [Nat.pow_mul]; exact Nat.pow_le_pow_left (by decide) K
+    simp only [h, decide_true, Bool.true_or]
+    exact (decide_eq_true (Nat.lt_of_lt_of_le h this)).symm
+  · simp only [h, decide_false, Bool.false_or]
+
+@[csimp] theorem DLit.tinyBefore_eq_fast : @DLit.tinyBefore = @DLit.tinyBeforeFast := by
+  funext f l
+  unfold DLit.tinyBefore DLit.tinyBeforeFast
+  dsimp only
+  split
+  · rfl
+  split
+  · split
+    · by_cases hm : Parse.numeralFast 10 l.digits = 0
+      · simp [hm]
+      · simp only [mul_ten_pow_lt_five_pow hm]
+    · rw [lt_five_pow_or]
+  · rfl
+
 /-- `DLit.toBits` with tininess detected before rounding.  The underflow
 flag differs from `DLit.toBits` only for an inexact result that is not
 tiny after rounding; among those only a result with biased exponent `0` or

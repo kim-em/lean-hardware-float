@@ -7,6 +7,7 @@ module
 public import AArch64Float.F128.Literal.API
 public import IEEEFloat.Literal.Bridge
 public import IEEEFloat.Literal.ShortestFast
+public import IEEEFloat.Literal.ShortestInc
 
 open IEEEFloat
 
@@ -46,7 +47,8 @@ Theorems:
   `toShortestDecimal_closest`), counted by `Literal.Bridge.sigDigits`.
 
 The compiled shortest printer runs the search on natural numbers
-(`shortestCoreFast`, `toShortestDecimal_eq_impl`).
+(`shortestCoreFast`, `toShortestDecimal_eq_impl`), compiled with one power
+of ten (`shortestCoreInc`, `shortestCoreFast_eq_inc`).
 -/
 
 namespace AArch64Float
