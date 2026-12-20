@@ -51,8 +51,8 @@ Theorems:
   `toShortestDecimal_closest`), counted by `Literal.Bridge.sigDigits`.
 
 The compiled shortest printer runs the search on natural numbers
-(`shortestCoreFast`, `toShortestDecimal_eq_impl`), compiled with one power
-of ten (`shortestCoreInc`, `shortestCoreFast_eq_inc`).
+(`shortestCoreFast`, `toShortestDecimal_eq_impl`), compiled without a power of ten per grid
+(`shortestCoreInc`, `shortestCoreFast_eq_inc`).
 -/
 
 namespace X86Float

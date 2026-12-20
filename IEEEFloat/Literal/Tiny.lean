@@ -355,7 +355,7 @@ multiplication is fast again, re-measure litbench and delete this section
 within budget. -/
 
 /-- `DLit.tinyBefore` without `5^K` where it can be avoided. -/
-def DLit.tinyBeforeFast (f : Format) (l : DLit) : Bool :=
+@[noinline] def DLit.tinyBeforeFast (f : Format) (l : DLit) : Bool :=
   let ds := l.digits
   if 0 < f.emin ∨ ds.all (fun c => decide (digitValue c < l.kind.base)) = false then
     DLit.tinyBeforeExact f l else

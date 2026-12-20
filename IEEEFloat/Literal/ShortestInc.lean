@@ -9,14 +9,16 @@ public import IEEEFloat.Literal.ShortestFast
 @[expose] public section
 
 /-!
-# The natural-number shortest search with one power of ten
+# The natural-number shortest search without a power of ten per grid
 
 `shortestCoreFast` (`IEEEFloat/Literal/ShortestFast.lean`) builds
 `10^|n|` at every grid `10^n` it tries, and its decimal exponent builds up
 to five more powers of ten.  At the x87 and binary128 formats these have
 about 16 000 bits.  `shortestCoreInc` computes the same pair
-(`shortestCoreInc_eq`) with one power of ten for the decimal exponent
-(`decExpPow`) and none in the search (`searchKS`):
+(`shortestCoreInc_eq`) with two powers of ten for the decimal exponent
+(`decExpPow`, one each for the digits of the numerator `M · 2^max(0,Q)` and
+the denominator `2^max(0,-Q)`; one of the two is at most the significand
+`M`, so its power is small) and none in the search (`searchKS`):
 
 * the candidate at a grid is unchanged when the value, the ends of the
   interval and the grid step are all multiplied by the same positive
@@ -34,7 +36,8 @@ core big-number arithmetic is fast again, re-measure litbench and delete
 this module (and its imports in `X86Float/X87/Literal/Print.lean`,
 `AArch64Float/F128/Literal/Print.lean`, `IEEEFloat/Types.lean` (back to
 `ShortestFast`) and `IEEEFloat.lean`, and its entries in
-`tests/HardwareFloatTest/LiteralCsimpCheck.lean`) if `shortestCoreFast` is
+`tests/HardwareFloatTest/LiteralCsimpCheck.lean`, where the generic
+printer goes back to `toShortestDecimalImpl`) if `shortestCoreFast` is
 within budget.
 -/
 
@@ -187,7 +190,7 @@ theorem searchKN_eq_searchKS (X LO HI P' : Nat) (closed : Bool) (j : Int) (fuel 
 
 /-! ## The search -/
 
-/-- `shortestCoreFast` with one power of ten. -/
+/-- `shortestCoreFast` without a power of ten per grid. -/
 def shortestCoreInc {f : Format} (b : Bits f) : Nat × Int :=
   let v := absValue b
   if v.sig = 0 then (0, 0) else
@@ -227,6 +230,24 @@ theorem shortestCoreInc_eq {f : Format} (b : Bits f) : shortestCoreInc b = short
 @[csimp] theorem shortestCoreFast_eq_inc : @shortestCoreFast = @shortestCoreInc := by
   funext f b
   exact (shortestCoreInc_eq b).symm
+
+/-! ## The generic printer
+
+`toShortestDecimalImpl` was compiled before `shortestCoreFast_eq_inc` and
+runs `shortestCoreFast`; at the wide formats (`toShortestDecimal
+Format.binary128`, `Format.x87`) that is the slow search.  Code compiled
+after this module runs `toShortestDecimal` as `toShortestDecimalInc`
+instead (this hook replaces `toShortestDecimal_eq_impl` there). -/
+
+/-- `toShortestDecimal` with the search compiled as `shortestCoreInc`. -/
+def toShortestDecimalInc (f : Format) (b : Bits f) (suffix : Bool := false) : String :=
+  let r := shortestCoreFast b
+  String.ofList ((⟨b.sign, r.1, r.2⟩ : Decimal).render suffix)
+
+@[csimp] theorem toShortestDecimal_eq_inc : @toShortestDecimal = @toShortestDecimalInc := by
+  funext f b suffix
+  rw [toShortestDecimal_eq_impl]
+  rfl
 
 end Literal
 end IEEEFloat

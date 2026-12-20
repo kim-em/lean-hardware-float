@@ -249,7 +249,7 @@ rounding mode, significand and exponent. -/
 theorem ofDecimalImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
     ofDecimalImpl f rm m e = ofDecimal f rm m e := by
   unfold ofDecimalImpl wfB ofDecimalWF ofDecimalDegen
-  simp only [twoPowLeTenPow, log2TenPow, decide_eq_true_eq]
+  simp only [log2TenPow, decide_eq_true_eq]
   by_cases hf : f.WF
   case neg => simp only [hf, ↓reduceIte]; rfl
   simp only [hf, ↓reduceIte]
@@ -280,6 +280,7 @@ theorem ofDecimalImpl_eq (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) :
     exact Nat.le_trans (Nat.pow_le_pow_right (by decide) h3) (eight_pow_le_ten_pow t)
   split
   · rename_i hP
+    have hP := (Nat.le_log2 (Nat.pos_iff_ne_zero.mp (Nat.pow_pos (show 0 < 10 by decide)))).1 hP
     exact (ofDecimal_of_tiny f rm hf hm (tiny_of_nat hf (tiny_nat_of_shift hP))).symm
   generalize hElow : (Nat.log2 m : Int) - ((Nat.log2 (10 ^ t) : Int) + 1) = Elow
   have hlow := lower_of_log2 (t := t) hm

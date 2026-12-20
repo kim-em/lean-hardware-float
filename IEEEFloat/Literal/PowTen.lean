@@ -73,7 +73,7 @@ litbench and delete this section (the two `Fast` definitions and their
 `@[csimp]` lemmas) if the plain definitions are within budget. -/
 
 /-- `twoPowLeTenPow` from the convergents of `log₂ 10`. -/
-def twoPowLeTenPowFast (S d : Nat) : Bool :=
+@[noinline] def twoPowLeTenPowFast (S d : Nat) : Bool :=
   if 4004 * S ≤ 13301 * d then true
   else if 28738 * d < 8651 * S then false
   else decide (2 ^ S ≤ 10 ^ d)
@@ -89,7 +89,7 @@ def twoPowLeTenPowFast (S d : Nat) : Bool :=
 
 /-- `log2TenPow` from the convergents of `log₂ 10`: `⌊13301·k/4004⌋`
 when `8651·(⌊13301·k/4004⌋ + 1) > 28738·k`. -/
-def log2TenPowFast (k : Nat) : Nat :=
+@[noinline] def log2TenPowFast (k : Nat) : Nat :=
   let e := 13301 * k / 4004
   if 28738 * k < 8651 * (e + 1) then e else Nat.log2 (10 ^ k)
 
