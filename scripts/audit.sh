@@ -140,7 +140,7 @@ lake -d tests build X86Float AArch64Float HardwareFloatTest.NativeUse HardwareFl
   HardwareFloatTest.NativeBoundaryFixture HardwareFloatTest.NativeNarrowX86 HardwareFloatTest.NativeNarrowA64 \
   HardwareFloatTest.NativeNarrowX86API HardwareFloatTest.NativeNarrowA64API HardwareFloatTest.NativeNarrowX86Half \
   HardwareFloatTest.DegenGuard HardwareFloatTest.DegenGuardFixture HardwareFloatTest.LiteralRouteFixture \
-  HardwareFloatTest.ModuleRuntimeBounded >/dev/null
+  HardwareFloatTest.ModuleRuntimeBounded HardwareFloatTest.LiteralPrintProbe >/dev/null
 lake -d tests env lean --run tests/HardwareFloatTest/NativeCheck.lean || status=1
 lake -d tests env lean --run tests/HardwareFloatTest/NativeCheck.lean fixture || status=1
 # literal conversion is compiled through the Clinger fast path

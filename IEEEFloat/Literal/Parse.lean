@@ -103,11 +103,36 @@ theorem numeralChunks_eq (b acc : Nat) (ds : List Char) :
     show (acc * b ^ ((c :: cs).take 15).length + numeral b ((c :: cs).take 15)) * _ + _ = _
     rw [h1, h2, Nat.pow_add, Nat.add_mul, Nat.mul_assoc, Nat.add_assoc]
 
+/-- `(acc · b^cnt + w) · b^|ds| + numeral b ds`, one pass: the digits are
+gathered into the word `w`, and every `n` of them (`bn = b^n`) are moved
+into `acc` with one big-integer product. -/
+def numeralWords (b n bn : Nat) : Nat → Nat → Nat → List Char → Nat
+  | acc, w, cnt, [] => acc * b ^ cnt + w
+  | acc, w, cnt, c :: cs =>
+    if cnt = n then numeralWords b n bn (acc * bn + w) (digitValue c) 1 cs
+    else numeralWords b n bn acc (w * b + digitValue c) (cnt + 1) cs
+
+theorem numeralWords_eq (b n : Nat) (ds : List Char) (acc w cnt : Nat) :
+    numeralWords b n (b ^ n) acc w cnt ds = (acc * b ^ cnt + w) * b ^ ds.length + numeral b ds := by
+  induction ds generalizing acc w cnt with
+  | nil => simp [numeralWords, numeral]
+  | cons c cs ih =>
+    have hc : numeral b (c :: cs) = digitValue c * b ^ cs.length + numeral b cs := by
+      rw [show c :: cs = [c] ++ cs from rfl, numeral_append]; simp [numeral]
+    unfold numeralWords
+    rw [hc, List.length_cons, Nat.pow_succ]
+    split
+    · rename_i h; subst h; rw [ih]; simp only [Nat.pow_one]; grind
+    · rw [ih, Nat.pow_succ]; grind
+
 /-- `numeral b ds`, by halving: `O(M(n) log n)` instead of the quadratic
 digit-by-digit accumulation, for very long digit strings; the leaves (at
-most 128 digits) are read by `numeralChunks`. -/
+most 1024 digits) are read by `numeralWords`, eighteen decimal (fifteen
+hexadecimal) digits per word. -/
 def numeralFast (b : Nat) (ds : List Char) : Nat :=
-  if ds.length ≤ 128 then numeralChunks b 0 ds
+  if ds.length ≤ 1024 then
+    let n := if b ≤ 10 then 18 else 15
+    numeralWords b n (b ^ n) 0 0 0 ds
   else
     let k := ds.length / 2
     numeralFast b (ds.take k) * b ^ (ds.length - k) + numeralFast b (ds.drop k)
@@ -115,10 +140,9 @@ termination_by ds.length
 decreasing_by all_goals simp only [List.length_take, List.length_drop]; lia
 
 theorem numeralFast_eq (b : Nat) (ds : List Char) : numeralFast b ds = numeral b ds := by
-  induction ds using numeralFast.induct with
-  | case1 ds h => rw [numeralFast]; simp only [h, ↓reduceIte, numeralChunks_eq, Nat.zero_mul, Nat.zero_add]
+  fun_induction numeralFast b ds with
+  | case1 ds h n => simp only [numeralWords_eq, Nat.zero_mul, Nat.zero_add]
   | case2 ds h k ih1 ih2 =>
-    rw [numeralFast]; simp only [h, ↓reduceIte]
     rw [ih1, ih2, ← List.length_drop, ← numeral_append, List.take_append_drop]
 
 /-- `scanDigits`, splitting off the digit run first and reading it with

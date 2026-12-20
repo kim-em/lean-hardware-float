@@ -60,10 +60,12 @@ public import IEEEFloat.Literal.Grammar
 public import IEEEFloat.Literal.HexPrint
 public import IEEEFloat.Literal.Parse
 public import IEEEFloat.Literal.ParseCorrect
+public import IEEEFloat.Literal.PowTen
 public import IEEEFloat.Literal.RoundNat
 public import IEEEFloat.Literal.RoundNatCorrect
 public import IEEEFloat.Literal.Shortest
 public import IEEEFloat.Literal.ShortestFast
+public import IEEEFloat.Literal.ShortestInc
 public import IEEEFloat.Literal.Spec
 public import IEEEFloat.Literal.Tiny
 public import IEEEFloat.Literal.Value

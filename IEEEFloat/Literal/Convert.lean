@@ -7,6 +7,7 @@ module
 public import IEEEFloat.Literal.Spec
 public import IEEEFloat.Literal.RoundNat
 public import IEEEFloat.Literal.Parse
+public import IEEEFloat.Literal.PowTen
 
 @[expose] public section
 
@@ -110,11 +111,12 @@ def ofDecimalWF (f : Format) (rm : RoundingMode) (m : Nat) (e : Int) : Bits f ×
     -- `m / 10^t < 2^(lm+1) / 10^t`, below `2^(emin-p)` iff `2^sh ≤ 10^t`
     let sh := lm + 1 + tinyShift f
     if sh ≤ 3 * t then tinyBits f rm else
-    -- here `t < sh / 3`: `10^t` is no larger than `m` times a constant
-    let P := 10 ^ t
-    if 2 ^ sh ≤ P then tinyBits f rm else
+    -- here `t < sh / 3`: `10^t` is no larger than `m` times a constant;
+    -- `2^sh ≤ 10^t` iff `sh ≤ ⌊log₂ 10^t⌋`
+    let L := log2TenPow t
+    if sh ≤ L then tinyBits f rm else
     -- `m / 10^t > 2^Elow`; fold digits below `10^s` into a sticky digit
-    let Elow : Int := (lm : Int) - ((Nat.log2 P : Int) + 1)
+    let Elow : Int := (lm : Int) - ((L : Int) + 1)
     if f.emax + 1 ≤ Elow then overflowBits f rm else
     let s : Int := min 0 (Elow - f.p)
     let r : Int := s + t
