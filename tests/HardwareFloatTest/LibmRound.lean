@@ -15,28 +15,33 @@ open IEEEFloat
 # The C library's rounding functions against the C contract
 
 `lake -d tests exe libmround [--n N] [--seed S] [--fault ulp|flag|zerosign]
-[--quiet] [--max-report K]`: the C library's `rint`, `nearbyint`, `trunc`,
+[--fault-view] [--quiet] [--max-report K]`: the C library's `rint`, `nearbyint`, `trunc`,
 `floor`, `ceil`, `round`, `roundeven`, `lrint` and `llrint` at `float`,
 `double` and `long double`, called as a black box by the oracle
 `tests/libm/round_oracle.c` (built by `make -C tests/libm`) under each
 rounding direction, on a corpus of edge cases and `N` random operands per
 function, type and direction.
 
-Each answer is checked against the contract (`IEEEFloat.C.RoundPermitted`,
-`IEEEFloat.C.LrintPermitted`, and for the x87 `long double`
-`X86Float.C.LongDouble.RoundPermittedL` and `LrintPermittedL`), which
-fixes the value of a result that is not a NaN and the flags C11 fixes, and
-against this library's C view of the host (`X86Float.C` where `long double`
-is the x87 format, `AArch64Float.C` where it is binary128): the same bits
-for a result that is not a NaN, and for `lrint` and `llrint` in range.
-The choices C11 leaves open are reported without failing: whether `ceil`,
-`floor`, `round`, `trunc` and `roundeven` raise inexact for a non-integral
-operand, and the value of `lrint` or `llrint` out of range.
+Each answer of the C library, and the answer of this library's C view of
+the host (`X86Float.C` where `long double` is the x87 format,
+`AArch64Float.C` where it is binary128), is checked against the contract
+(`IEEEFloat.C.RoundPermitted`, `IEEEFloat.C.LrintPermitted`, and for the
+x87 `long double` `X86Float.C.LongDouble.RoundPermittedL` and
+`LrintPermittedL`), which fixes the value of a result that is not a NaN,
+a NaN for a quiet NaN, and the flags C11 fixes.  The two answers must
+also agree: the same bits for a result that is not a NaN, a NaN for a
+NaN, and for `lrint` and `llrint` the same invalid flag and, in range, the
+same integer.  The choices C11 leaves open are reported without failing:
+whether `ceil`, `floor`, `round` and `trunc` raise inexact for a
+non-integral operand, and the value of `lrint` or `llrint` out of range.
 
-`--fault` perturbs the library's answers before the checks (`ulp`: a
-finite nonzero result moves one ulp, or an integer result by one; `flag`:
-inexact flipped; `zerosign`: the sign of a zero result flipped); the run
-must then fail.
+`--fault` perturbs the C library's answers before the checks, or with
+`--fault-view` this library's answers (`ulp`: a finite nonzero result
+moves one ulp, or an integer result by one; `flag`: inexact flipped;
+`zerosign`: the sign of a zero result flipped); the run must then fail.
+With `--fault-view --fault flag` only the contract check on this
+library's answer can see the fault, since the agreement check compares
+values, not flags.
 
 Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass), 1
 (mismatches), 2 (usage), 3 (missing or failing oracle), 4 (nothing
@@ -311,6 +316,8 @@ structure Cfg where
   n : Nat := 2000
   seed : UInt64 := 1
   fault : FaultKind := .none
+  /-- Apply the fault to this library's view instead of the C library. -/
+  faultView : Bool := false
   quiet : Bool := false
   maxReport : Nat := 10
 
@@ -379,29 +386,38 @@ def run (cfg : Cfg) : IO UInt32 := do
       | _ => none) | errors := errors + 1; continue
     let some v := view? q.fn q.w.ty | errors := errors + 1; continue
     let isInt := (fnOf? q.fn).isNone
-    let (r, fl) := applyFault cfg.fault q.w isInt r0 fl0
+    let (r, fl) := if cfg.faultView then (r0, fl0) else applyFault cfg.fault q.w isInt r0 fl0
     let lf := flagsOfNat fl
-    let (mine, myFl) := v.run q.rm q.a
+    let (mine0, myFl0) := v.run q.rm q.a
+    let (mine, myFlN) :=
+      if cfg.faultView then applyFault cfg.fault q.w isInt mine0 (flagsNat myFl0)
+      else (mine0, flagsNat myFl0)
+    let myFl := flagsOfNat myFlN
+    -- both answers must be permitted: the C library's and this library's view
     let permitted := v.permitted q.rm q.a r lf
-    -- the same value as this library's view, except where C leaves it open
+    let minePermitted := v.permitted q.rm q.a mine myFl
+    -- the same value as this library's view, except where C leaves it open:
+    -- `lrint` out of range (both raise invalid), and NaN payloads (both NaN)
     let nanIn := q.w.isNaN q.a
     let sameValue :=
-      if isInt then myFl.invalid || r == mine
-      else nanIn || r == mine
+      if isInt then lf.invalid == myFl.invalid && (myFl.invalid || r == mine)
+      else if nanIn then q.w.isNaN r && q.w.isNaN mine
+      else r == mine
     let tag := s!"{q.fn}{q.w.ty}"
     if isInt && myFl.invalid && lf.invalid then
       lrintOut := lrintOut.insert s!"{tag} 0x{hexW 16 r}" 0
-    if !isInt && !nanIn && q.fn != "rint" && q.fn != "nearbyint" && q.w.isFinite q.a && mine != q.a then
+    if !isInt && !nanIn && q.fn != "rint" && q.fn != "nearbyint" && q.fn != "roundeven" && q.w.isFinite q.a && mine != q.a then
       let (c, k) := openInexact.getD tag (0, 0)
       openInexact := openInexact.insert tag (c + 1, k + (if lf.precision then 1 else 0))
     checked := checked + 1
-    if !permitted || !sameValue then
+    if !permitted || !minePermitted || !sameValue then
       failures := failures + 1
       if reported < cfg.maxReport then
         reported := reported + 1
         IO.println s!"MISMATCH {q.render}: library 0x{hexW (if isInt then 16 else q.w.width / 4) r} \
           flags {hexW 2 fl}, permitted {permitted}; this library's view \
-          0x{hexW (if isInt then 16 else q.w.width / 4) mine} flags {hexW 2 (flagsNat myFl)}"
+          0x{hexW (if isInt then 16 else q.w.width / 4) mine} flags {hexW 2 (flagsNat myFl)}, \
+          permitted {minePermitted}"
   unless cfg.quiet do
     for (tag, (c, k)) in openInexact.toList do
       IO.println s!"  open: {tag} raises inexact on {k} of {c} operands with a fraction"
@@ -427,6 +443,7 @@ def parseArgs : List String → Cfg → Except String Cfg
       else .error s!"fault {v} does not apply (ulp, flag, zerosign)"
     | none => .error s!"bad --fault {v}"
   | "--quiet" :: r, c => parseArgs r { c with quiet := true }
+  | "--fault-view" :: r, c => parseArgs r { c with faultView := true }
   | a :: _, _ => .error s!"unknown argument {a}"
 
 end HardwareFloatTest.LibmRound

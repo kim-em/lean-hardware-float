@@ -25,6 +25,7 @@ hw-fast | swap ulp nan flag zerosign | tests/.lake/build/bin/hwdiff --model fast
 # Rounding to an integral value and the rounding conversions, every MXCSR
 # setting of the environment model (unary: no `swap`).
 hw-round | ulp nan flag zerosign | tests/.lake/build/bin/hwdiff --model env --ops roundss_00,roundss_04,roundss_08,roundss_0b,roundss_14,roundsd_00,roundsd_01,roundsd_02,roundsd_03,roundsd_04,roundsd_0c,roundsd_8b,cvtss2si32,cvtss2si64,cvtsd2si32,cvtsd2si64 --n 500 --envs all --seed 1 --quiet
+hw-api-round | ulp nan flag zerosign | tests/.lake/build/bin/hwdiff --model api-round --ops roundss_00,roundss_04,roundss_08,roundss_0b,roundss_14,roundsd_00,roundsd_01,roundsd_02,roundsd_03,roundsd_04,roundsd_0c,roundsd_8b,cvtss2si32,cvtss2si64,cvtsd2si32,cvtsd2si64 --n 500 --envs default,down,up,zero --seed 1 --quiet
 # The native path against hardware: result bits only (no flags),
 # so no `flag`; `native` flips the lowest bit of a result that is not a NaN,
 # which is exactly a result of the native branch.
@@ -262,6 +263,7 @@ f128diff-a64-spec | swap ulp nan flag zerosign dropflag | tests/.lake/build/bin/
 # `make -C tests/libm`): the faults act on the library's answers.  NaN
 # results are compared only as NaNs, so `nan` does not apply.
 libm-round | ulp flag zerosign | tests/.lake/build/bin/libmround --n 300 --seed 1 --quiet
+libm-round-view | ulp flag zerosign | tests/.lake/build/bin/libmround --n 300 --seed 1 --quiet --fault-view
 # The x87 arithmetic and comparison harness (x87arithdiff, tests/hw/x87/arith.S).  `jbit` reads each 80-bit operand with the integer bit its
 # exponent implies; `firstnan` takes the first of two same-kind NaNs in place
 # of the larger significand; `swap` exchanges the operands (fsub as fsubr, a

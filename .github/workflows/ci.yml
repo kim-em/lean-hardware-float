@@ -116,7 +116,7 @@ jobs:
         run: ./scripts/libm-tests.sh ci
       - name: Fault injection (C library rounding functions)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh libm-round
+        run: ./scripts/fault-injection.sh libm-round libm-round-view
       - name: Build the binary128 runtime oracle (__float128) and f128diff
         run: make -C tests/f128 && lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} f128diff
       - name: binary128 against the installed __float128 runtime (quick; non-NaN results)
@@ -256,7 +256,7 @@ jobs:
       - name: Fault injection
         run: |
           lake -d tests build --wfail sweep
-          ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast hw-native hw-round sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
+          ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast hw-native hw-round hw-api-round sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
       - name: Fault injection (consumer sequences)
         run: ./scripts/fault-injection.sh seqdiff
       # x87: the x87 driver, tests/hw/x87, against X86Float.X87.
@@ -328,6 +328,10 @@ jobs:
         run: tests/.lake/build/bin/printtest printf
       - name: Fault injection (binary128 runtime, literals and printing)
         run: ./scripts/fault-injection.sh f128diff-a64 f128diff-a64-spec littest-f128 printtest-f128 littest-strtod printtest-printf
+      - name: C library rounding functions against the C contract (black box; the A64 C view, binary128 long double)
+        run: ./scripts/libm-tests.sh ci
+      - name: Fault injection (C library rounding functions)
+        run: ./scripts/fault-injection.sh libm-round libm-round-view
       - name: Fault injection
         run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-ahp a64hw-kat a64hw-host a64hw-native a64bfcvt-hw-hi a64bfcvt-hw-edge a64sweep-sqrt-lo a64sweep-sqrt-hi a64sweep-cvtzs a64sweep-pairs a64sweep-ref a64sweep-cmp a64sweep-bfcvt a64sweep-bfcvt-zero
 
