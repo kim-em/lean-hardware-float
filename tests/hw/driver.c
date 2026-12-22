@@ -24,7 +24,7 @@
  *       MXCSR_MASK reported by fxsave, so in particular none above bit 15);
  *       otherwise the output is "E bad-mxcsr <op>" and nothing is executed.
  *   cpu
- *       Output: "C <vendor> fma=<0|1> <model name>"
+ *       Output: "C <vendor> fma=<0|1> sse41=<0|1> <model name>"
  *   ops
  *       Output: "O <op> <op> ..." listing every available op.
  *   sweep <op> <mxcsr> <start> <count> <b>
@@ -36,7 +36,10 @@
  *       exhaustive 2^32 sweeps; faults are only possible with unmasked
  *       exceptions.
  *
- * Unknown ops produce "E unknown-op <op>".  The caller's MXCSR is always
+ * Unknown ops produce "E unknown-op <op>".  An op this CPU lacks the
+ * feature for (FMA3 for vfmadd*, SSE4.1 for roundss/roundsd) is left out of
+ * "ops", and a command or sweep naming it gets "E no-fma <op>" or
+ * "E no-sse41 <op>" without running it.  The caller's MXCSR is always
  * restored after each command.
  */
 #define _GNU_SOURCE
@@ -58,6 +61,15 @@ typedef uint64_t (*stub_t)(uint64_t, uint64_t, uint64_t, uint32_t, uint32_t *);
   X(ucomiss) X(ucomisd) X(comiss) X(comisd)                                  \
   X(cvtsi2ss32) X(cvtsi2ss64) X(cvtsi2sd32) X(cvtsi2sd64)                    \
   X(cvttss2si32) X(cvttss2si64) X(cvttsd2si32) X(cvttsd2si64)                \
+  X(roundss_00) X(roundss_01) X(roundss_02) X(roundss_03) X(roundss_04)     \
+  X(roundss_05) X(roundss_06) X(roundss_07) X(roundss_08) X(roundss_09)     \
+  X(roundss_0a) X(roundss_0b) X(roundss_0c) X(roundss_0d) X(roundss_0e)     \
+  X(roundss_0f) X(roundss_14) X(roundss_37) X(roundss_f4) X(roundss_8b)     \
+  X(roundsd_00) X(roundsd_01) X(roundsd_02) X(roundsd_03) X(roundsd_04)     \
+  X(roundsd_05) X(roundsd_06) X(roundsd_07) X(roundsd_08) X(roundsd_09)     \
+  X(roundsd_0a) X(roundsd_0b) X(roundsd_0c) X(roundsd_0d) X(roundsd_0e)     \
+  X(roundsd_0f) X(roundsd_14) X(roundsd_37) X(roundsd_f4) X(roundsd_8b)     \
+  X(cvtss2si32) X(cvtss2si64) X(cvtsd2si32) X(cvtsd2si64)                    \
   X(vfmadd132ss) X(vfmadd213ss) X(vfmadd231ss)                               \
   X(vfmadd132sd) X(vfmadd213sd) X(vfmadd231sd)                               \
   X(vfmsub213sd) X(vfnmadd213sd) X(vfmsub213ss) X(vfnmadd213ss)              \
@@ -73,12 +85,19 @@ STUBS(DECL)
 enum dest { DEST_XMM0, DEST_RAX, DEST_RFLAGS };
 static const char *const dest_name[] = { "xmm0", "rax", "rflags" };
 #define DEST_OF(n)                                                            \
-  (strncmp(n, "cvtt", 4) == 0 ? DEST_RAX                                      \
+  (strncmp(n, "cvtt", 4) == 0 || strncmp(n, "cvtss2si", 8) == 0 ||            \
+   strncmp(n, "cvtsd2si", 8) == 0 ? DEST_RAX                                  \
    : (strncmp(n, "comis", 5) == 0 || strncmp(n, "ucomis", 6) == 0)           \
        ? DEST_RFLAGS : DEST_XMM0)
 
-struct entry { const char *name; stub_t fn; int is_fma; enum dest dest; };
-#define ENT(n) { #n, hw_##n, strncmp(#n, "vf", 2) == 0, DEST_OF(#n) },
+/* The CPU feature an op needs beyond SSE2: FMA3 for vfmadd*, SSE4.1 for
+ * roundss/roundsd. */
+enum feat { F_SSE2, F_FMA, F_SSE41 };
+#define FEAT_OF(n)                                                            \
+  (strncmp(n, "vf", 2) == 0 ? F_FMA : strncmp(n, "round", 5) == 0 ? F_SSE41 : F_SSE2)
+
+struct entry { const char *name; stub_t fn; enum feat feat; enum dest dest; };
+#define ENT(n) { #n, hw_##n, FEAT_OF(#n), DEST_OF(#n) },
 static struct entry table[] = { STUBS(ENT) };
 #define NTABLE (sizeof table / sizeof table[0])
 
@@ -118,6 +137,12 @@ static uint32_t mxcsr_mask(void) {
   return m ? m : 0xFFBFu;
 }
 
+static int have_sse41(void) {
+  unsigned a = 0, b = 0, c = 0, d = 0;
+  if (!__get_cpuid(1, &a, &b, &c, &d)) return 0;
+  return !!(c & (1u << 19)); /* CPUID.01H:ECX.SSE4_1[bit 19] */
+}
+
 static int have_fma(void) {
   unsigned a = 0, b = 0, c = 0, d = 0;
   if (!__get_cpuid(1, &a, &b, &c, &d)) return 0;
@@ -140,7 +165,7 @@ static void print_cpu(void) {
     memcpy(model + 16 * i + 8, &c, 4); memcpy(model + 16 * i + 12, &d, 4);
   }
   char *m = model; while (*m == ' ') m++;
-  printf("C %s fma=%d %s\n", vendor, have_fma(), m);
+  printf("C %s fma=%d sse41=%d %s\n", vendor, have_fma(), have_sse41(), m);
 }
 
 /* Execute one stub; kept out of line so that no caller locals live across
@@ -207,7 +232,9 @@ int main(void) {
   sa.sa_flags = SA_SIGINFO | SA_NODEFER;
   sigemptyset(&sa.sa_mask);
   sigaction(SIGFPE, &sa, NULL);
-  int fma_ok = have_fma();
+  int fma_ok = have_fma(), sse41_ok = have_sse41();
+#define FEAT_OK(e) ((e)->feat == F_SSE2 || ((e)->feat == F_FMA ? fma_ok : sse41_ok))
+#define FEAT_ERR(e) ((e)->feat == F_FMA ? "no-fma" : "no-sse41")
   uint32_t mx_ok = mxcsr_mask();
 
   char line[512];
@@ -227,7 +254,8 @@ int main(void) {
       struct entry *se = NULL;
       for (size_t i = 0; i < NTABLE; i++)
         if (strcmp(sop, table[i].name) == 0) { se = &table[i]; break; }
-      if (!se || (se->is_fma && !fma_ok)) { printf("E unknown-op %s\n", sop); fflush(stdout); continue; }
+      if (!se) { printf("E unknown-op %s\n", sop); fflush(stdout); continue; }
+      if (!FEAT_OK(se)) { printf("E %s %s\n", FEAT_ERR(se), sop); fflush(stdout); continue; }
       if (smx & ~(unsigned long long)mx_ok) { printf("E bad-mxcsr %s\n", sop); fflush(stdout); continue; }
       sweep(se, (uint32_t)smx & ~0x3Fu, start, count, sb);
       fflush(stdout);
@@ -236,14 +264,14 @@ int main(void) {
     if (strcmp(op, "ops") == 0) {
       printf("O");
       for (size_t i = 0; i < NTABLE; i++)
-        if (!table[i].is_fma || fma_ok) printf(" %s", table[i].name);
+        if (FEAT_OK(&table[i])) printf(" %s", table[i].name);
       printf("\n"); fflush(stdout); continue;
     }
     struct entry *e = NULL;
     for (size_t i = 0; i < NTABLE; i++)
       if (strcmp(op, table[i].name) == 0) { e = &table[i]; break; }
-    if (!e || (e->is_fma && !fma_ok) || n != 5) {
-      printf("E %s %s\n", !e ? "unknown-op" : (n != 5 ? "bad-args" : "no-fma"), op);
+    if (!e || !FEAT_OK(e) || n != 5) {
+      printf("E %s %s\n", !e ? "unknown-op" : (n != 5 ? "bad-args" : FEAT_ERR(e)), op);
       continue;
     }
     if (mx & ~(unsigned long long)mx_ok) {

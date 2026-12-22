@@ -8,6 +8,7 @@ public import IEEEFloat.C.Basic
 public import IEEEFloat.C.Conformance
 public import IEEEFloat.C.NaNRel
 public import IEEEFloat.C.Permitted
+public import IEEEFloat.C.Round
 public import IEEEFloat.C.Types
 public import IEEEFloat.CmpPred
 public import IEEEFloat.Core.Compare
@@ -42,6 +43,7 @@ public import IEEEFloat.Fast.NatSqrt
 public import IEEEFloat.Fast.NatSum
 public import IEEEFloat.Fast.Norm
 public import IEEEFloat.Fast.Round
+public import IEEEFloat.Fast.RoundIntegral
 public import IEEEFloat.Fast.RoundP
 public import IEEEFloat.Fast.RtoArith
 public import IEEEFloat.Fast.Sqrt
@@ -81,6 +83,7 @@ public import IEEEFloat.Spec.Basic
 public import IEEEFloat.Spec.Bijection
 public import IEEEFloat.Spec.Generic
 public import IEEEFloat.Spec.Round
+public import IEEEFloat.Spec.RoundIntegral
 public import IEEEFloat.Spec.Value
 public import IEEEFloat.Theory.BitFields
 public import IEEEFloat.Theory.Cells
@@ -97,6 +100,7 @@ public import IEEEFloat.Theory.PolicyBits
 public import IEEEFloat.Theory.PolicyIndependence
 public import IEEEFloat.Theory.Representable
 public import IEEEFloat.Theory.RoundBasic
+public import IEEEFloat.Theory.RoundIntegral
 public import IEEEFloat.Theory.RoundInterval
 public import IEEEFloat.Theory.SqrtNoTie
 public import IEEEFloat.Theory.Tininess

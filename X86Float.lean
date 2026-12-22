@@ -44,6 +44,8 @@ public import X86Float.Fast.Csimp
 public import X86Float.Fast.Half
 public import X86Float.Fast.CsimpHalf
 public import X86Float.Fast.Env
+public import X86Float.RoundInt
+public import X86Float.X87.RoundInt
 
 -- The native path on Lean core's `Float` and `Float32`, and those types
 -- against the model
@@ -83,6 +85,8 @@ public import X86Float.C.LongDouble
 public import X86Float.C.LongDouble.Permitted
 public import X86Float.C.Strtod
 public import X86Float.C.Printf
+public import X86Float.C.Round
+public import X86Float.C.LongDouble.Round
 
 -- The consumer instruction sequences
 public import X86Float.Consumer.Basic

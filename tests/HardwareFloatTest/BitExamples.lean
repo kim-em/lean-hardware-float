@@ -76,7 +76,25 @@ def bitExamples : List BitExample := [
   ex "divsd(denormal, +0): divide-by-zero outranks denormal" "divsd" mxN 1 0 0x7FF0000000000000 0x04,
   ex "addsd(denormal, QNaN): a QNaN operand suppresses denormal" "addsd" mxN
     1 0x7FF8000000000001 0x7FF8000000000001 0,
-  ex "sqrtsd(-denormal): invalid outranks denormal" "sqrtsd" mxN 0x8000000000000001 0 0xFFF8000000000000 0x01
+  ex "sqrtsd(-denormal): invalid outranks denormal" "sqrtsd" mxN 0x8000000000000001 0 0xFFF8000000000000 0x01,
+  ex "roundsd imm 0: 2.5 -> 2 (ties to even), precision" "roundsd_00" mxN
+    0x4004000000000000 0 0x4000000000000000 0x20,
+  ex "roundsd imm 0: 3.5 -> 4, precision" "roundsd_00" mxN 0x400C000000000000 0 0x4010000000000000 0x20,
+  ex "roundsd imm 8: 2.5 -> 2, precision suppressed" "roundsd_08" mxN 0x4004000000000000 0 0x4000000000000000 0,
+  ex "roundsd imm 1: -0.5 -> -1 (down)" "roundsd_01" mxN 0xBFE0000000000000 0 0xBFF0000000000000 0x20,
+  ex "roundsd imm 2: -0.5 -> -0 (up), the sign kept" "roundsd_02" mxN
+    0xBFE0000000000000 0 0x8000000000000000 0x20,
+  ex "roundsd imm 3: 0.75 -> +0 (toward zero)" "roundsd_03" mxN 0x3FE8000000000000 0 0 0x20,
+  ex "roundsd imm 0: a denormal -> +0, precision and no denormal flag" "roundsd_00" mxN 1 0 0 0x20,
+  ex "roundsd imm 0: an SNaN is quieted, invalid" "roundsd_00" mxN
+    0x7FF0000000000001 0 0x7FF8000000000001 0x01,
+  ex "roundsd imm 4: MXCSR.RC (down): 1.5 -> 1" "roundsd_04" mxD 0x3FF8000000000000 0 0x3FF0000000000000 0x20,
+  ex "roundsd imm 0x14: imm[7:4] ignored, MXCSR.RC (up): 1.25 -> 2" "roundsd_14" mxU
+    0x3FF4000000000000 0 0x4000000000000000 0x20,
+  ex "roundss imm 0x0a: 1.25 -> 2 (up), precision suppressed" "roundss_0a" mxN 0x3FA00000 0 0x40000000 0,
+  ex "cvtsd2si32(2.5) = 2 (nearest even), precision" "cvtsd2si32" mxN 0x4004000000000000 0 2 0x20,
+  ex "cvtsd2si64(-2.5) = -3 (down), precision" "cvtsd2si64" mxD 0xC004000000000000 0 0xFFFFFFFFFFFFFFFD 0x20,
+  ex "cvtss2si32(NaN) = indefinite, invalid" "cvtss2si32" mxN 0x7FC00000 0 0x80000000 0x01
 ]
 
 /-- Check every example against the specification model (with fault

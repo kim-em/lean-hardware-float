@@ -7,6 +7,7 @@ module
 public import AArch64Float.F128.Policy
 public import AArch64Float.F128.Basic
 public import AArch64Float.F128.Fast.Csimp
+public import AArch64Float.F128.RoundInt
 public import AArch64Float.F128.Theory
 public import AArch64Float.F128.Literal.API
 public import AArch64Float.F128.Literal.Print

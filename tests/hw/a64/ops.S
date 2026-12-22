@@ -44,7 +44,8 @@
  * driver's SIGFPE handler and check-encodings.sh use it).
  *
  * Encodings that need FEAT_FP16 (half-precision arithmetic, compares and
- * integer conversions) or FEAT_BF16 (bfcvt) are emitted with .inst, so the
+ * integer conversions, frint*), FEAT_FRINTTS (frint32*, frint64*) or
+ * FEAT_BF16 (bfcvt) are emitted with .inst, so the
  * file assembles with any ARMv8.0 assembler; each .inst carries its
  * mnemonic in a comment, and check-encodings.sh disassembles the built
  * object to confirm that every stub holds the instruction its name says.
@@ -112,7 +113,7 @@ a64_\name\()_insn:
         STUB    \op\()_d, v, \op d0, d1, d2
         .endr
 
-        .irp    op, fsqrt, fneg, fabs
+        .irp    op, fsqrt, fneg, fabs, frintn, frinta, frintp, frintm, frintz, frinti, frintx
         STUB    \op\()_s, v, \op s0, s1
         STUB    \op\()_d, v, \op d0, d1
         .endr
@@ -165,6 +166,14 @@ a64_\name\()_insn:
         STUB    fneg_h,   v, .inst 0x1EE14020  /* fneg   h0, h1 */
         STUB    fsqrt_h,  v, .inst 0x1EE1C020  /* fsqrt  h0, h1 */
 
+        STUB    frintn_h, v, .inst 0x1EE44020  /* frintn h0, h1 */
+        STUB    frintp_h, v, .inst 0x1EE4C020  /* frintp h0, h1 */
+        STUB    frintm_h, v, .inst 0x1EE54020  /* frintm h0, h1 */
+        STUB    frintz_h, v, .inst 0x1EE5C020  /* frintz h0, h1 */
+        STUB    frinta_h, v, .inst 0x1EE64020  /* frinta h0, h1 */
+        STUB    frintx_h, v, .inst 0x1EE74020  /* frintx h0, h1 */
+        STUB    frinti_h, v, .inst 0x1EE7C020  /* frinti h0, h1 */
+
         STUB    fmadd_h,  v, .inst 0x1FC20C20  /* fmadd  h0, h1, h2, h3 */
         STUB    fmsub_h,  v, .inst 0x1FC28C20  /* fmsub  h0, h1, h2, h3 */
         STUB    fnmadd_h, v, .inst 0x1FE20C20  /* fnmadd h0, h1, h2, h3 */
@@ -198,6 +207,17 @@ a64_\name\()_insn:
         STUB    fcvtmu_h2x, x, .inst 0x9EF10020 /* fcvtmu x0, h1 */
         STUB    fcvtzs_h2x, x, .inst 0x9EF80020 /* fcvtzs x0, h1 */
         STUB    fcvtzu_h2x, x, .inst 0x9EF90020 /* fcvtzu x0, h1 */
+
+/* ---- round to 32- or 64-bit integral (FEAT_FRINTTS), as .inst ---- */
+
+        STUB    frint32z_s, v, .inst 0x1E284020  /* frint32z s0, s1 */
+        STUB    frint32x_s, v, .inst 0x1E28C020  /* frint32x s0, s1 */
+        STUB    frint64z_s, v, .inst 0x1E294020  /* frint64z s0, s1 */
+        STUB    frint64x_s, v, .inst 0x1E29C020  /* frint64x s0, s1 */
+        STUB    frint32z_d, v, .inst 0x1E684020  /* frint32z d0, d1 */
+        STUB    frint32x_d, v, .inst 0x1E68C020  /* frint32x d0, d1 */
+        STUB    frint64z_d, v, .inst 0x1E694020  /* frint64z d0, d1 */
+        STUB    frint64x_d, v, .inst 0x1E69C020  /* frint64x d0, d1 */
 
 /* ---- bfloat16 (FEAT_BF16), as .inst ---- */
 

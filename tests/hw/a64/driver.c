@@ -14,7 +14,7 @@
  *       "F <reg> <dest> <fpsr> <cause>"      trapped (SIGFPE); reg is
  *                                            v0, x0 or nzcv
  *       "U <reason> <op>"                    not supported here: reason is
- *                                            no-fp16, no-bf16 or traps
+ *                                            no-fp16, no-bf16, no-frintts or traps
  *       "E <reason> <op> ..."                rejected / infrastructure error
  *   cpu        "C midr=... implementer=... part=... ... traps=<mask>"
  *   ops        "O <op> <op> ..."   every op runnable on this CPU
@@ -71,6 +71,9 @@
 #ifndef HWCAP2_BF16
 #define HWCAP2_BF16 (1UL << 14)
 #endif
+#ifndef HWCAP2_FRINT
+#define HWCAP2_FRINT (1UL << 8)
+#endif
 #ifndef HWCAP2_AFP
 #define HWCAP2_AFP (1UL << 20)
 #endif
@@ -115,14 +118,15 @@ _Static_assert(sizeof(struct a64_io) == 72, "a64_io layout is shared with ops.S"
 
 typedef void (*stub_t)(struct a64_io *);
 enum kind { K_V, K_X, K_N };          /* destination: v0, x0, NZCV */
-enum feat { F_FP, F_FP16, F_BF16 };
+enum feat { F_FP, F_FP16, F_BF16, F_FRINTTS };
 static const char *const kind_name[] = { "v0", "x0", "nzcv" };
-static const char *const feat_name[] = { "fp", "no-fp16", "no-bf16" };
+static const char *const feat_name[] = { "fp", "no-fp16", "no-bf16", "no-frintts" };
 
 /* The op list.  Arithmetic and compares at H (FEAT_FP16), S and D; fcvt
  * between all three (FEAT_FP only); scvtf/ucvtf from W/X (to H: FEAT_FP16);
  * the ten float-to-integer conversions from H (FEAT_FP16), S, D to W/X;
- * bfcvt (FEAT_BF16). */
+ * bfcvt (FEAT_BF16); frint{n,a,p,m,z,i,x} at H (FEAT_FP16), S and D;
+ * frint32z/32x/64z/64x at S and D (FEAT_FRINTTS). */
 #define HSD(X, mn, k) X(mn##_h, k, F_FP16) X(mn##_s, k, F_FP) X(mn##_d, k, F_FP)
 #define I2F(X, mn)                                                            \
   X(mn##_w2h, K_V, F_FP16) X(mn##_w2s, K_V, F_FP) X(mn##_w2d, K_V, F_FP)      \
@@ -144,7 +148,14 @@ static const char *const feat_name[] = { "fp", "no-fp16", "no-bf16" };
   F2I(X, fcvtzs) F2I(X, fcvtzu) F2I(X, fcvtns) F2I(X, fcvtnu)                 \
   F2I(X, fcvtas) F2I(X, fcvtau) F2I(X, fcvtms) F2I(X, fcvtmu)                 \
   F2I(X, fcvtps) F2I(X, fcvtpu)                                               \
-  X(bfcvt, K_V, F_BF16)
+  X(bfcvt, K_V, F_BF16)                                                       \
+  HSD(X, frintn, K_V) HSD(X, frinta, K_V) HSD(X, frintp, K_V)                 \
+  HSD(X, frintm, K_V) HSD(X, frintz, K_V) HSD(X, frinti, K_V)                 \
+  HSD(X, frintx, K_V)                                                         \
+  X(frint32z_s, K_V, F_FRINTTS) X(frint32z_d, K_V, F_FRINTTS)                 \
+  X(frint32x_s, K_V, F_FRINTTS) X(frint32x_d, K_V, F_FRINTTS)                 \
+  X(frint64z_s, K_V, F_FRINTTS) X(frint64z_d, K_V, F_FRINTTS)                 \
+  X(frint64x_s, K_V, F_FRINTTS) X(frint64x_d, K_V, F_FRINTTS)
 
 #define DECL(n, k, f) extern void a64_##n(struct a64_io *); extern const char a64_##n##_insn[];
 OPS(DECL)
@@ -159,12 +170,13 @@ static const struct entry table[] = { OPS(ENT) };
 /* ---- CPU features ---- */
 
 static unsigned long hwcap, hwcap2;
-static int have_fp16, have_bf16, have_afp;
+static int have_fp16, have_bf16, have_afp, have_frintts;
 static int run_cpu = -1;    /* the CPU this process is pinned to */
 static uint32_t trap_mask;  /* trap enable bits that stick when written */
 
 static int feat_ok(enum feat f) {
-  return f == F_FP ? 1 : f == F_FP16 ? have_fp16 : have_bf16;  /* FEAT_FP: checked at startup */
+  /* FEAT_FP: checked at startup */
+  return f == F_FP ? 1 : f == F_FP16 ? have_fp16 : f == F_BF16 ? have_bf16 : have_frintts;
 }
 
 static inline uint64_t get_fpcr(void) {
@@ -261,12 +273,12 @@ static void print_cpu(FILE *out, const char *prefix) {
   trap_names(trap_mask, tn, sizeof tn);
   fprintf(out,
           "%scpu=%d midr=%llx implementer=%02x part=%03x variant=%x revision=%x "
-          "hwcap=%lx hwcap2=%lx fp=1 fphp=%d asimdhp=%d bf16=%d afp=%d "
+          "hwcap=%lx hwcap2=%lx fp=1 fphp=%d asimdhp=%d bf16=%d afp=%d frintts=%d "
           "traps=%04x(%s)\n",
           prefix, run_cpu, (unsigned long long)midr, (unsigned)(midr >> 24) & 0xff,
           (unsigned)(midr >> 4) & 0xfff, (unsigned)(midr >> 20) & 0xf,
           (unsigned)midr & 0xf, hwcap, hwcap2, have_fp16,
-          !!(hwcap & HWCAP_ASIMDHP), have_bf16, have_afp, trap_mask, tn);
+          !!(hwcap & HWCAP_ASIMDHP), have_bf16, have_afp, have_frintts, trap_mask, tn);
 }
 
 static void startup_notices(void) {
@@ -280,6 +292,9 @@ static void startup_notices(void) {
                     "and scvtf/ucvtf to half (fcvt to and from half still runs)\n");
   if (!have_bf16)
     fprintf(stderr, "a64float-hw: notice: FEAT_BF16 absent (no HWCAP2_BF16); skipping bfcvt\n");
+  if (!have_frintts)
+    fprintf(stderr, "a64float-hw: notice: FEAT_FRINTTS absent (no HWCAP2_FRINT); skipping "
+                    "frint32z, frint32x, frint64z and frint64x\n");
   if (!trap_mask)
     fprintf(stderr, "a64float-hw: notice: floating-point trapping unsupported (no FPCR trap "
                     "enable bit sticks); trapped-exception requests are reported as "
@@ -766,6 +781,7 @@ int main(int argc, char **argv) {
   have_fp16 = !!(hwcap & HWCAP_FPHP);
   have_bf16 = !!(hwcap2 & HWCAP2_BF16);
   have_afp = !!(hwcap2 & HWCAP2_AFP);
+  have_frintts = !!(hwcap2 & HWCAP2_FRINT);
   run_cpu = pin_cpu();
 
   struct sigaction sa;

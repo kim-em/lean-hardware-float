@@ -13,6 +13,7 @@ def models : List (String × ModelEntry) :=
    ("ref", { model := refModel }), ("env", { model := envModel }),
    ("api-fma", { model := apiFmaModel }), ("generic-fma", { model := genericFmaModel }),
    ("apienv", { model := apiEnvModel }),
+   ("api-round", { model := apiRoundModel }),
    ("fast", { model := fastModel }), ("native", { model := nativeModel }), ("kat", katModel)]
 
 /-- Check the docs/SPEC.md bit examples directly against the hardware.

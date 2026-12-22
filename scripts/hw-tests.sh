@@ -29,6 +29,10 @@ tests/.lake/build/bin/hwdiff --model spec --n "$nspec" --seed "$seed" --envs "$e
 fma=vfmadd132ss,vfmadd213ss,vfmadd231ss,vfmadd132sd,vfmadd213sd,vfmadd231sd
 tests/.lake/build/bin/hwdiff --model api-fma --n "$nspec" --seed "$seed" --ops "$fma" --envs "$envs" --quiet
 tests/.lake/build/bin/hwdiff --model generic-fma --n "$nspec" --seed "$seed" --ops "$fma" --envs "$envs" --quiet
+# roundss/roundsd and cvtss2si/cvtsd2si through the public wrappers
+# (F32.roundssWith, roundss, roundssEnv, cvt32With, cvt32, cvt32Env, ...)
+rnd=$(printf 'roundss_%s,roundsd_%s,' 00 00 01 01 02 02 03 03 04 04 05 05 06 06 07 07 08 08 09 09 0a 0a 0b 0b 0c 0c 0d 0d 0e 0e 0f 0f 14 14 37 37 f4 f4 8b 8b)cvtss2si32,cvtss2si64,cvtsd2si32,cvtsd2si64
+tests/.lake/build/bin/hwdiff --model api-round --n "$nspec" --seed "$seed" --ops "$rnd" --envs "$envs" --quiet
 # the 15 MXCSR settings of HwDiff.envTable: each rounding control, FTZ,
 # DAZ, FTZ with DAZ, each exception unmasked, all unmasked, FTZ with
 # underflow unmasked

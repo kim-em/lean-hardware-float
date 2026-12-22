@@ -92,5 +92,6 @@ def p_ofSignedLiteral? (s : String) : Except ParseError (F128 × Flags) := F128.
 def p_toHexString (x : F128) (suffix : Bool := false) : String := F128.toHexString x suffix
 def p_toShortestDecimal (x : F128) (suffix : Bool := false) : String := F128.toShortestDecimal x suffix
 def p_parseHexOutput (s : String) : Option F128 := F128.parseHexOutput s
+def p_roundIntegralWith (rm : RoundingMode) (exact : Bool) (a : F128) : F128 × Flags := F128.roundIntegralWith rm exact a
 
 end HardwareFloatTest.F128ProbeNarrow

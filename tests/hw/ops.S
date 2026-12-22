@@ -122,6 +122,20 @@ name##_insn:                      \
         EPILOGUE;                 \
         .size name, .-name
 
+/* roundss/roundsd with immediate imm: xmm0 <- round(xmm1); xmm0 preloaded with b */
+#define ROUND(name, insn, imm)    \
+        .globl name;              \
+        .type name,@function;     \
+name:   PROLOGUE;                 \
+        movq    %rdi, %xmm1;      \
+        movq    %rsi, %xmm0;      \
+        .globl name##_insn;       \
+name##_insn:                      \
+        insn    $imm, %xmm1, %xmm0; \
+        movq    %xmm0, %rax;      \
+        EPILOGUE;                 \
+        .size name, .-name
+
 BIN(hw_addss, addss)
 BIN(hw_addsd, addsd)
 BIN(hw_subss, subss)
@@ -159,6 +173,52 @@ F2I(hw_cvttss2si32, cvttss2si, %eax)
 F2I(hw_cvttss2si64, cvttss2si, %rax)
 F2I(hw_cvttsd2si32, cvttsd2si, %eax)
 F2I(hw_cvttsd2si64, cvttsd2si, %rax)
+
+ROUND(hw_roundss_00, roundss, 0x00)
+ROUND(hw_roundss_01, roundss, 0x01)
+ROUND(hw_roundss_02, roundss, 0x02)
+ROUND(hw_roundss_03, roundss, 0x03)
+ROUND(hw_roundss_04, roundss, 0x04)
+ROUND(hw_roundss_05, roundss, 0x05)
+ROUND(hw_roundss_06, roundss, 0x06)
+ROUND(hw_roundss_07, roundss, 0x07)
+ROUND(hw_roundss_08, roundss, 0x08)
+ROUND(hw_roundss_09, roundss, 0x09)
+ROUND(hw_roundss_0a, roundss, 0x0a)
+ROUND(hw_roundss_0b, roundss, 0x0b)
+ROUND(hw_roundss_0c, roundss, 0x0c)
+ROUND(hw_roundss_0d, roundss, 0x0d)
+ROUND(hw_roundss_0e, roundss, 0x0e)
+ROUND(hw_roundss_0f, roundss, 0x0f)
+ROUND(hw_roundss_14, roundss, 0x14)
+ROUND(hw_roundss_37, roundss, 0x37)
+ROUND(hw_roundss_f4, roundss, 0xf4)
+ROUND(hw_roundss_8b, roundss, 0x8b)
+ROUND(hw_roundsd_00, roundsd, 0x00)
+ROUND(hw_roundsd_01, roundsd, 0x01)
+ROUND(hw_roundsd_02, roundsd, 0x02)
+ROUND(hw_roundsd_03, roundsd, 0x03)
+ROUND(hw_roundsd_04, roundsd, 0x04)
+ROUND(hw_roundsd_05, roundsd, 0x05)
+ROUND(hw_roundsd_06, roundsd, 0x06)
+ROUND(hw_roundsd_07, roundsd, 0x07)
+ROUND(hw_roundsd_08, roundsd, 0x08)
+ROUND(hw_roundsd_09, roundsd, 0x09)
+ROUND(hw_roundsd_0a, roundsd, 0x0a)
+ROUND(hw_roundsd_0b, roundsd, 0x0b)
+ROUND(hw_roundsd_0c, roundsd, 0x0c)
+ROUND(hw_roundsd_0d, roundsd, 0x0d)
+ROUND(hw_roundsd_0e, roundsd, 0x0e)
+ROUND(hw_roundsd_0f, roundsd, 0x0f)
+ROUND(hw_roundsd_14, roundsd, 0x14)
+ROUND(hw_roundsd_37, roundsd, 0x37)
+ROUND(hw_roundsd_f4, roundsd, 0xf4)
+ROUND(hw_roundsd_8b, roundsd, 0x8b)
+
+F2I(hw_cvtss2si32, cvtss2si, %eax)
+F2I(hw_cvtss2si64, cvtss2si, %rax)
+F2I(hw_cvtsd2si32, cvtsd2si, %eax)
+F2I(hw_cvtsd2si64, cvtsd2si, %rax)
 
 FMA(hw_vfmadd132ss, vfmadd132ss)
 FMA(hw_vfmadd213ss, vfmadd213ss)

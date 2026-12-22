@@ -427,6 +427,45 @@ def cvtt (t : TFmt) (w : Nat) (a : Nat) : Res :=
   | none => ⟨2 ^ (w - 1), IE⟩
   | some k => ⟨(k % (2 ^ w : Nat) : Int), flagIf ((k : Rat) != t.val a) PE⟩
 
+/-- The encoding of the integer `m ≥ 0` with sign `s`, when `t` represents
+it: the binade by counting, then the fraction. -/
+def encInt (t : TFmt) (s : Bool) (m : Nat) : Except String Nat := do
+  if m == 0 then return t.zero s
+  let mut e : Nat := 0
+  while 2 ^ (e + 1) ≤ m do e := e + 1
+  if t.bias + e ≥ t.topExp then throw s!"encInt: {m} overflows {t.e},{t.p}"
+  let r := m - 2 ^ e
+  let f := if e ≤ t.fb then r * 2 ^ (t.fb - e) else r / 2 ^ (e - t.fb)
+  if e > t.fb && r % 2 ^ (e - t.fb) != 0 then throw s!"encInt: {m} is not representable"
+  return t.enc s (t.bias + e) f
+
+/-- `roundToIntegral` in mode `rm` (IEEE 754-2019 §5.9; `roundToIntegralExact`
+when `exact`, which raises inexact for a changed value): a NaN is quieted,
+with invalid for a signalling one; an infinity or a zero is returned; a
+finite value is rounded to one of the two integers around its magnitude
+(`⌊|x|⌋` and `⌊|x|⌋ + 1`), and keeps its sign, also when the result is zero.  No other flag
+(the SSE `roundss`/`roundsd` raise no denormal exception, Intel SDM Vol. 2
+ROUNDSD). -/
+def roundIntegral (t : TFmt) (rm : RoundingMode) (exact : Bool) (a : Nat) : Except String Res := do
+  if t.isNaN a then return ⟨t.quiet a, flagIf (t.isSNaN a) IE⟩
+  if t.isInf a || t.isZero a then return ⟨a, 0⟩
+  let s := t.sgn a
+  let x := rabs (t.val a)
+  let k : Nat := x.floor.toNat
+  let fr := x - (k : Rat)
+  let even (n : Nat) : Bool := n % 2 == 0
+  let m : Nat :=
+    if fr == 0 then k else
+    match rm with
+    | .nearestEven => if fr < 1/2 then k else if fr > 1/2 then k + 1 else if even k then k else k + 1
+    | .nearestAway => if fr < 1/2 then k else k + 1
+    | .towardZero => k
+    | .up => if s then k else k + 1
+    | .down => if s then k + 1 else k
+    | .odd => if even k then k + 1 else k
+  let bits ← encInt t s m
+  return ⟨bits, flagIf (exact && fr != 0) PE⟩
+
 /-- `compareQuietUnordered`: `1` when either operand is a NaN, else `0`;
 invalid for a signalling NaN; denormal as for the other comparisons. -/
 def unordered (T : Tables) (a b : Nat) : Res :=

@@ -108,7 +108,8 @@ def fastF128 (s : String) : Name := `AArch64Float.F128.Fast ++ s.toName
 def ld (s : String) : Name := `AArch64Float.C.LongDouble ++ s.toName
 def fastLD (s : String) : Name := `AArch64Float.C.LongDouble.Fast ++ s.toName
 
-/-- The entries of `AArch64Float/F128/Basic.lean`. -/
+/-- The entries of `AArch64Float/F128/Basic.lean`, and `roundIntegralWith`
+(`AArch64Float/F128/RoundInt.lean`). -/
 def f128Ops : List String :=
   ["addWith", "add", "subWith", "sub", "mulWith", "mul", "divWith", "div", "sqrtWith", "sqrt",
    "fmaWith", "fma", "compareWith", "cmp", "eqWith", "eq", "ltWith", "lt", "leWith",
@@ -118,7 +119,8 @@ def f128Ops : List String :=
    "ofUInt64With", "ofUInt64", "ofUInt128With", "ofUInt128", "truncInt32With", "truncInt32",
    "truncInt64With", "truncInt64", "truncInt128With", "truncInt128", "truncUInt32With",
    "truncUInt32", "truncUInt64With", "truncUInt64", "truncUInt128With", "truncUInt128",
-   "toInt32?", "toInt64?", "toInt128?", "toUInt32?", "toUInt64?", "toUInt128?"]
+   "toInt32?", "toInt64?", "toInt128?", "toUInt32?", "toUInt64?", "toUInt128?",
+   "roundIntegralWith"]
 
 /-- The literal and printing entries of `AArch64Float/F128/Literal/API.lean` and
 `Literal/Print.lean` with their exact hook target: the bounded parsers and the
@@ -165,6 +167,12 @@ def ldDirect : String → Option String
   | "toInt128AnnexF" => some "truncInt128With" | "toUInt32AnnexF" => some "truncUInt32With"
   | "toUInt64AnnexF" => some "truncUInt64With" | "toUInt128AnnexF" => some "truncUInt128With"
   | "binEval" | "unEval" => none
+  -- the rounding functions of `AArch64Float/C/Round.lean`, all on
+  -- `F128.roundIntegralWith` (`lrintl` also on `truncInt64With`)
+  | "rint" | "rintWith" | "nearbyint" | "nearbyintWith" | "trunc" | "truncWith" | "floor"
+  | "floorWith" | "ceil" | "ceilWith" | "round" | "roundWith" | "roundeven" | "roundevenWith"
+  | "lrint" | "lrintWith" | "lrintFast" | "llrint" | "llrintWith" | "roundFns" =>
+    some "roundIntegralWith"
   | s => some s
 
 /-- Every `C.LongDouble` entry but `binEval` and `unEval` (whose calls are

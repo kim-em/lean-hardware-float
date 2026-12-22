@@ -157,7 +157,7 @@ def runAll (cfg : Config) : IO UInt32 := do
 def parseNum (s : String) : Option Nat :=
   if s.startsWith "0x" then ofHex? s else s.toNat?
 
-def families : List String := ["arith", "sqrt", "cmp", "vendor", "seq", "lib"]
+def families : List String := ["arith", "sqrt", "round", "cmp", "vendor", "seq", "lib"]
 
 def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :=
   match args with

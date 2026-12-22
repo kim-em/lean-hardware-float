@@ -48,6 +48,23 @@ def ofOutcome {α : Type} (toNat : α → Nat) (fpsrIn : Nat) : Outcome α → R
 
 def bv (f : Format) (n : Nat) : Bits f := BitVec.ofNat f.width n
 
+/-- A rounding-to-integral mnemonic (Arm ARM C7.2, FRINT*): its rounding
+direction (`none`: FPCR.RMode), whether it raises IXC, and the integer width
+of `frint32*`/`frint64*` (`none`: no range limit). -/
+def frintKind? : String → Option (Option RoundingMode × Bool × Option Nat)
+  | "frintn" => some (some .nearestEven, false, none)
+  | "frinta" => some (some .nearestAway, false, none)
+  | "frintp" => some (some .up, false, none)
+  | "frintm" => some (some .down, false, none)
+  | "frintz" => some (some .towardZero, false, none)
+  | "frinti" => some (none, false, none)
+  | "frintx" => some (none, true, none)
+  | "frint32z" => some (some .towardZero, true, some 32)
+  | "frint32x" => some (none, true, some 32)
+  | "frint64z" => some (some .towardZero, true, some 64)
+  | "frint64x" => some (none, true, some 64)
+  | _ => none
+
 /-- The model; `none` for an op name it does not know.  `impl`: the
 trapped-exception implementation choices (default: the `TrapImpl` default). -/
 def model (op : String) (fpcr a b c fpsrIn : Nat) (impl : TrapImpl := {}) : Option Reply := do
@@ -90,6 +107,12 @@ def model (op : String) (fpcr a b c fpsrIn : Nat) (impl : TrapImpl := {}) : Opti
       return ofOutcome BitVec.toNat fpsrIn
         (if mn == "fcmp" then EnvOps.fcmp impl f env (bv f a) (bv f b)
          else EnvOps.fcmpe impl f env (bv f a) (bv f b))
+    else if let some (rm, exact, n) := frintKind? mn then
+      let f ← fmtOf? p
+      let rm := rm.getD env.mode
+      return ofOutcome BitVec.toNat fpsrIn <| match n with
+        | none => EnvOps.frint impl f env rm exact (bv f a)
+        | some n => EnvOps.frintN impl f env rm exact n (bv f a)
     else
       let f ← fmtOf? p
       let x := bv f a

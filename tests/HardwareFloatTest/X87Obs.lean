@@ -25,7 +25,7 @@ destination and RFLAGS.  The check compares:
 * `TOP`, from the popping rule of the specification;
 * for `fcomi`/`fucomi`, `ZF PF CF`.
 
-`frndint` is out of scope (docs/SPEC.md §27) and is counted as skipped.
+Every instruction in the reports is in scope; a skip fails the report.
 -/
 
 namespace HardwareFloatTest.X87Obs
@@ -207,7 +207,7 @@ def check (o : Obs) : Verdict := Id.run do
   | "fabs" => return fin (Ext.absEnv env a) fun s => regCheck o s true a.toBits.toNat 7 7
   | "fld80" => return fin (Ext.moveEnv env (f80 b)) (fldCheck o)
   | "fstp80" => return fin (Ext.moveEnv env a) fun s => memCheck 80 (·.toBits.toNat) o s true
-  | "frndint" => return .skipped "frndint (out of scope: docs/SPEC.md §27)"
+  | "frndint" => return fin (Ext.frndintEnv env a) fun s => regCheck o s true a.toBits.toNat 7 7
   | "fxam" => return fin (Ext.fxamEnv env a) fun _ => []
   | "fst32" => return fin (Ext.toF32Env env a) fun s => memCheck 32 (·.toBits.toNat) o s false
   | "fstp32" => return fin (Ext.toF32Env env a) fun s => memCheck 32 (·.toBits.toNat) o s true
@@ -306,14 +306,11 @@ structure Tally where
   mismatch : Nat := 0
   /-- Data rows (not blank, not `#`) that neither parser reads. -/
   unparsed : Nat := 0
-  /-- Skips of anything but `frndint`, the one instruction out of scope. -/
+  /-- Rows of an instruction the checker does not know. -/
   badSkips : Nat := 0
   firsts : Array String := #[]
   skippedOps : List String := []
 deriving Inhabited
-
-/-- The one expected skip. -/
-def expectedSkip (why : String) : Bool := why.startsWith "frndint"
 
 def Tally.note (t : Tally) (maxReport : Nat) (msg : String) : Tally :=
   if t.firsts.size < maxReport then { t with firsts := t.firsts.push msg } else t
@@ -338,15 +335,13 @@ def Tally.add (t : Tally) (maxReport : Nat) (loc : String) (line : String) : Tal
     | .skipped op =>
       let ops := if t.skippedOps.contains op then t.skippedOps else op :: t.skippedOps
       let t := { t with skipped := t.skipped + 1, skippedOps := ops }
-      if expectedSkip op then t
-      else ({ t with badSkips := t.badSkips + 1 }).note maxReport s!"{loc}: {line}\n    unexpected skip ({op})"
+      ({ t with badSkips := t.badSkips + 1 }).note maxReport s!"{loc}: {line}\n    unexpected skip ({op})"
     | .unspecified =>
       ({ t with unspecified := t.unspecified + 1 }).note maxReport s!"{loc}: {line}\n    unspecified (none)"
     | .mismatch why =>
       ({ t with mismatch := t.mismatch + 1 }).note maxReport s!"{loc}: {line}\n    {why}"
 
-/-- Does the report fail?  A mismatch, an unparsed data row, a skip other
-than `frndint`, an unspecified outcome, or no case checked at all. -/
+/-- Does the report fail?  A mismatch, an unparsed data row, a skip, an unspecified outcome, or no case checked at all. -/
 def Tally.failed (t : Tally) : Bool :=
   t.mismatch > 0 || t.unparsed > 0 || t.badSkips > 0 || t.unspecified > 0 || t.ok == 0
 

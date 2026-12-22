@@ -10,7 +10,8 @@ Writes, under tests/HardwareFloatTest:
   AArch64Float/F128/Literal/API.lean and Literal/Print.lean, under `import AArch64Float`
   and `import AArch64Float.F128`;
 * LongDoubleProbeFull.lean, LongDoubleProbeC.lean, LongDoubleProbeNarrow.lean:
-  one per `def` of AArch64Float/C/LongDouble/Basic.lean, under
+  one per `def` of AArch64Float/C/LongDouble/Basic.lean (and, in the first
+  two, of `C.LongDouble` in AArch64Float/C/Round.lean), under
   `import AArch64Float`, `import AArch64Float.C` and
   `import AArch64Float.C.LongDouble` (the first also calls the evaluation
   functions of AArch64Float/C/LongDouble/Permitted.lean).
@@ -24,10 +25,14 @@ root = sys.argv[1] if len(sys.argv) > 1 else '.'
 out_dir = os.path.join(root, 'tests/HardwareFloatTest')
 
 
-def entries_of(path):
+def entries_of(path, section=None):
     src = open(os.path.join(root, path)).read()
+    # only the `def`s after `namespace {section}`, when given
+    start = src.index(f'namespace {section}\n') if section else 0
     out = []
     for m in re.finditer(r'^(?:@\[[^\]]*\] )?def (\S+) ', src, re.M):
+        if m.start() < start:
+            continue
         name = m.group(1)
         # the signature runs to the first `:=` outside parentheses
         depth = 0
@@ -97,21 +102,28 @@ f128_text = ['ofCLiteralWith?', 'ofCLiteral?', 'ofSignedLiteral?', 'toHexString'
 f128 = entries_of('AArch64Float/F128/Basic.lean') + [
     e for e in entries_of('AArch64Float/F128/Literal/API.lean') + entries_of('AArch64Float/F128/Literal/Print.lean')
     if e[0] in f128_text]
-assert len(f128) == 64 + len(f128_text), len(f128)
+# rounding to an integral value (the first `def`; the second is its `Fast` form)
+f128 += entries_of('AArch64Float/F128/RoundInt.lean')[:1]
+assert len(f128) == 65 + len(f128_text), len(f128)
 f128_open = 'open IEEEFloat IEEEFloat.Literal AArch64Float\nopen AArch64Float.F128 (fmt)'
 probe('F128ProbeFull', 'AArch64Float', 'AArch64Float.F128', 'F128', f128, f128_open)
 probe('F128ProbeNarrow', 'AArch64Float.F128', 'AArch64Float.F128', 'F128', f128, f128_open)
 
 ld = entries_of('AArch64Float/C/LongDouble/Basic.lean')
+# the rounding functions of AArch64Float/C/Round.lean, which `AArch64Float`
+# and `AArch64Float.C` import and `AArch64Float.C.LongDouble` does not
+ld_round = entries_of('AArch64Float/C/Round.lean', 'LongDouble')
+assert len(ld_round) == 19, len(ld_round)
 ld_open = 'open IEEEFloat AArch64Float AArch64Float.C\nopen AArch64Float.C.LongDouble (T)'
 ld_eval = '''
 def p_binEval (op : IEEEFloat.C.BinOp) (a b : T) : T := C.LongDouble.binEval op a b
 def p_unEval (op : IEEEFloat.C.UnOp) (a : T) : T := C.LongDouble.unEval op a
 def p_convertEval (a : T) : BitVec 64 := C.LongDouble.convertEval F128.fmt Format.binary64 a.toBits
 '''
-probe('LongDoubleProbeFull', 'AArch64Float', 'AArch64Float.C.LongDouble', 'C.LongDouble', ld,
-      ld_open, ld_eval)
-probe('LongDoubleProbeC', 'AArch64Float.C', 'AArch64Float.C.LongDouble', 'C.LongDouble', ld, ld_open)
+probe('LongDoubleProbeFull', 'AArch64Float', 'AArch64Float.C.LongDouble', 'C.LongDouble',
+      ld + ld_round, ld_open, ld_eval)
+probe('LongDoubleProbeC', 'AArch64Float.C', 'AArch64Float.C.LongDouble', 'C.LongDouble',
+      ld + ld_round, ld_open)
 probe('LongDoubleProbeNarrow', 'AArch64Float.C.LongDouble', 'AArch64Float.C.LongDouble',
       'C.LongDouble', ld, ld_open)
 print(len(f128), 'F128 entries,', len(ld), 'LongDouble entries')

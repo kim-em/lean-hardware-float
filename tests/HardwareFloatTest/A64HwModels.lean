@@ -95,6 +95,13 @@ def refReply (op : String) (fpcr a b c fpsrIn : Nat) (impl : TrapImpl := {}) : O
       return ofOutcome BitVec.toNat fpsrIn
         (if mn == "fcmp" then Ref.EnvOps.fcmp impl f env (bv f a) (bv f b)
          else Ref.EnvOps.fcmpe impl f env (bv f a) (bv f b))
+    else if let some (rm, exact, n) := frintKind? mn then
+      -- FRINT* has no separate reference implementation: the specification.
+      let f ← fmtOf? p
+      let rm := rm.getD env.mode
+      return ofOutcome BitVec.toNat fpsrIn <| match n with
+        | none => EnvOps.frint impl f env rm exact (bv f a)
+        | some n => EnvOps.frintN impl f env rm exact n (bv f a)
     else
       let f ← fmtOf? p
       let x := bv f a

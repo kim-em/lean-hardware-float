@@ -74,6 +74,12 @@ root = "HardwareFloatTest.A64SweepMain"
 name = "littest"
 root = "HardwareFloatTest.LitTestMain"
 
+# The C library's rounding functions (rint ... llrint) against the C
+# contract and the C views (tests/libm, the C oracle).
+[[lean_exe]]
+name = "libmround"
+root = "HardwareFloatTest.LibmRoundMain"
+
 # Hex and shortest decimal printing against glibc (tests/literals, the C oracle).
 [[lean_exe]]
 name = "printtest"

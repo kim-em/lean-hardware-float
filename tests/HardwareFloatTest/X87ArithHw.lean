@@ -563,6 +563,15 @@ def vendorOps : List Op :=
   [ mk "fcomi_c1" true (.comi 2 true), mk "fcomip_c1" true (.comi 1 true),
     mk "fucomi_c1" false (.comi 2 true), mk "fucomip_c1" false (.comi 1 true) ]
 
+/-- `frndint` in rounding mode `rm`. -/
+def frndintModel (k : Fault) (rm : RoundingMode) (a : Nat) : Expect :=
+  let (v, s) := faultResult k (X87.Ext.frndintWith rm (rd k a))
+  { r0 := some v, flags := IEEEFloat.Flags.toNat s.flags, c1 := s.c1 }
+
+def frndintOp : Op :=
+  { name := "frndint", args := [.f80], family := "round",
+    model := fun k rm v => frndintModel k rm v[0]!, depth := some 1 }
+
 def sqrtOp : Op :=
   { name := "fsqrt", args := [.f80], family := "sqrt", model := fun k rm v => sqrtModel k rm v[0]!,
     depth := some 1 }
@@ -584,7 +593,7 @@ def libOps : List Op :=
 
 /-- Every op. -/
 def opTable : List Op :=
-  arithOps ++ [sqrtOp] ++ cmpOps ++ vendorOps ++ seqOps ++ libOps
+  arithOps ++ [sqrtOp, frndintOp] ++ cmpOps ++ vendorOps ++ seqOps ++ libOps
 
 def findOp? (name : String) : Option Op := opTable.find? (·.name == name)
 
@@ -720,10 +729,23 @@ def randSqrt : Gen Nat := do
   let q : Int := 2 * (((← randBelow 16000 : Nat) : Int) - 8000)
   return (ofScaled false (m * m) q).getD 0
 
+/-- A random `frndint` operand: as for the other ops, one in the range of
+the integer stores, or one with a small exponent (a fraction to round),
+half of those exactly halfway between two integers. -/
+def randRound : Gen Nat := do
+  match ← randBelow 4 with
+  | 0 => rand80 "fadd"
+  | 1 => rand80 "fistp64"
+  | 2 => atExp (← randBool) (((← randBelow 68 : Nat) : Int) - 2)
+  | _ =>
+    let m := (← randBelow (2 ^ 62)) * 2 + 1
+    return (ofScaled (← randBool) m (-1)).getD 0
+
 def randArgs' (op : Op) : Gen (Array Nat) := do
   match op.args with
   | [.f80] =>
     if op.name == "fsqrt" || op.name == "lib_sqrtl" then return #[← randSqrt]
+    else if op.name == "frndint" then return #[← randRound]
     else if op.name.startsWith "seq" then return #[← rand80 "fistp64"]
     else return #[← rand80 "fadd"]
   | [.int 64] => return #[← randInt 64]
