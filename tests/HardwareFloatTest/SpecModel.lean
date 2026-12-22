@@ -434,4 +434,41 @@ def apiEnvModel : Model := fun op c => do
         | _ => none
   return e
 
+/-- An expectation no hardware reply meets: the model of an API whose
+forms disagree. -/
+def inconsistent : Expect := { result := some 0, flags := some 0xFF }
+
+/-- The `With` result `w` as an expectation, checked against the value-only
+form `v` (in round to nearest) and the `Env` form `e` (under the masked
+MXCSR of the command): `inconsistent` when they disagree. -/
+def apiAgree {α : Type} (toU : α → UInt64) (rm : RoundingMode) (w : α × Flags) (v : α)
+    (e : Outcome α) : Expect :=
+  let x : Expect := { result := some (toU w.1), flags := some (IEEEFloat.Flags.toNat w.2).toUInt8 }
+  if rm == .nearestEven && toU v != toU w.1 then inconsistent
+  else if outEnv toU none e != x then inconsistent
+  else x
+
+/-- `roundss`/`roundsd` and `cvtss2si`/`cvtsd2si` through the public API:
+the `F32.roundssWith`/`F64.roundsdWith` and `cvt32With`/`cvt64With` forms,
+checked against the value-only forms (`roundss`, `cvt32`, ...) in round to
+nearest and the `…Env` forms, as compiled for a consumer. -/
+def apiRoundModel : Model := fun op c => do
+  let rm ← rmOfMxcsr? c.mxcsr
+  let env := Env.ofMXCSR (c.mxcsr &&& ~~~(0x3F : UInt32)).toNat
+  let i32U (r : Int32) : UInt64 := r.toUInt32.toUInt64
+  let i64U (r : Int64) : UInt64 := r.toUInt64
+  match roundName? op.name with
+  | some (true, imm) =>
+    let a := v64 c.a
+    some (apiAgree fU64 rm (F64.roundsdWith rm imm a) (F64.roundsd imm a) (F64.roundsdEnv env imm a))
+  | some (false, imm) =>
+    let a := v32 c.a
+    some (apiAgree fU32 rm (F32.roundssWith rm imm a) (F32.roundss imm a) (F32.roundssEnv env imm a))
+  | none => match op.name with
+    | "cvtss2si32" => let a := v32 c.a; some (apiAgree i32U rm (F32.cvt32With rm a) (F32.cvt32 a) (F32.cvt32Env env a))
+    | "cvtss2si64" => let a := v32 c.a; some (apiAgree i64U rm (F32.cvt64With rm a) (F32.cvt64 a) (F32.cvt64Env env a))
+    | "cvtsd2si32" => let a := v64 c.a; some (apiAgree i32U rm (F64.cvt32With rm a) (F64.cvt32 a) (F64.cvt32Env env a))
+    | "cvtsd2si64" => let a := v64 c.a; some (apiAgree i64U rm (F64.cvt64With rm a) (F64.cvt64 a) (F64.cvt64Env env a))
+    | _ => none
+
 end HardwareFloatTest

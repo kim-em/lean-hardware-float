@@ -8,6 +8,7 @@ public import X86Float.API.Basic
 public import X86Float.Env
 public import X86Float.Fast.Cvtt
 public import X86Float.Fast.API
+public import X86Float.Fast.Env
 public import IEEEFloat.Fast.RoundIntegral
 
 open IEEEFloat
@@ -42,7 +43,8 @@ out-of-range result, and precision when inexact.
 The `…With rm` forms take `rm` for `MXCSR.RC`; the default forms use round
 to nearest; the `…Env env` forms take the whole MXCSR.  Compiled code runs
 the integer kernels (`IEEEFloat.Fast.roundIntegralN`, `Fast.cvtW`) through
-the `@[csimp]` hooks at the end.
+the `@[csimp]` hooks on the `…With` and `…Env` forms; the default forms are
+defined after the hooks.
 -/
 
 namespace X86Float
@@ -90,7 +92,6 @@ open IEEEFloat.F32 (lift)
 /-- `roundss` with immediate `imm`, `rm` standing for `MXCSR.RC`. -/
 def roundssWith (rm : RoundingMode) (imm : UInt8) (a : F32) : F32 × Flags :=
   lift (SSE.round fmt rm imm a.toBits)
-@[inherit_doc roundssWith] def roundss (imm : UInt8) (a : F32) : F32 := (roundssWith .nearestEven imm a).1
 /-- `roundss` in an environment. -/
 def roundssEnv (env : Env) (imm : UInt8) (a : F32) : Outcome F32 :=
   (EnvOps.round fmt env imm a.toBits).map F32.ofBits
@@ -103,8 +104,6 @@ def cvt32With (rm : RoundingMode) (a : F32) : Int32 × Flags :=
 def cvt64With (rm : RoundingMode) (a : F32) : Int64 × Flags :=
   let r := Spec.toInt x86Policy fmt rm true 64 a.toBits
   (Int64.ofBitVec r.1, r.2)
-@[inherit_doc cvt32With] def cvt32 (a : F32) : Int32 := (cvt32With .nearestEven a).1
-@[inherit_doc cvt64With] def cvt64 (a : F32) : Int64 := (cvt64With .nearestEven a).1
 def cvt32Env (env : Env) (a : F32) : Outcome Int32 := (EnvOps.cvt fmt env 32 a.toBits).map Int32.ofBitVec
 def cvt64Env (env : Env) (a : F32) : Outcome Int64 := (EnvOps.cvt fmt env 64 a.toBits).map Int64.ofBitVec
 
@@ -116,7 +115,6 @@ open IEEEFloat.F64 (lift)
 /-- `roundsd` with immediate `imm`, `rm` standing for `MXCSR.RC`. -/
 def roundsdWith (rm : RoundingMode) (imm : UInt8) (a : F64) : F64 × Flags :=
   lift (SSE.round fmt rm imm a.toBits)
-@[inherit_doc roundsdWith] def roundsd (imm : UInt8) (a : F64) : F64 := (roundsdWith .nearestEven imm a).1
 /-- `roundsd` in an environment. -/
 def roundsdEnv (env : Env) (imm : UInt8) (a : F64) : Outcome F64 :=
   (EnvOps.round fmt env imm a.toBits).map F64.ofBits
@@ -129,8 +127,6 @@ def cvt32With (rm : RoundingMode) (a : F64) : Int32 × Flags :=
 def cvt64With (rm : RoundingMode) (a : F64) : Int64 × Flags :=
   let r := Spec.toInt x86Policy fmt rm true 64 a.toBits
   (Int64.ofBitVec r.1, r.2)
-@[inherit_doc cvt32With] def cvt32 (a : F64) : Int32 := (cvt32With .nearestEven a).1
-@[inherit_doc cvt64With] def cvt64 (a : F64) : Int64 := (cvt64With .nearestEven a).1
 def cvt32Env (env : Env) (a : F64) : Outcome Int32 := (EnvOps.cvt fmt env 32 a.toBits).map Int32.ofBitVec
 def cvt64Env (env : Env) (a : F64) : Outcome Int64 := (EnvOps.cvt fmt env 64 a.toBits).map Int64.ofBitVec
 
@@ -195,6 +191,21 @@ def cvt32With (rm : RoundingMode) (a : IEEEFloat.F32) : Int32 × Flags :=
   let r := cvtW C32 rm 32 (w32 a); (r.1.toUInt32.toInt32, r.2)
 def cvt64With (rm : RoundingMode) (a : IEEEFloat.F32) : Int64 × Flags :=
   let r := cvtW C32 rm 64 (w32 a); (r.1.toInt64, r.2)
+def roundssEnv (env : Env) (imm : UInt8) (a : IEEEFloat.F32) : Outcome IEEEFloat.F32 :=
+  EnvOps.unrounded env (roundssWith env.mode imm (daz env a))
+def cvt32Env (env : Env) (a : IEEEFloat.F32) : Outcome Int32 :=
+  EnvOps.unrounded env (cvt32With env.mode (daz env a))
+def cvt64Env (env : Env) (a : IEEEFloat.F32) : Outcome Int64 :=
+  EnvOps.unrounded env (cvt64With env.mode (daz env a))
+
+theorem toBits_daz' (env : Env) (a : IEEEFloat.F32) :
+    (daz env a).toBits = EnvOps.daz (f := Format.binary32) env a.toBits := by
+  have hz : (if a.sign then (⟨0x80000000⟩ : IEEEFloat.F32) else ⟨0⟩).toBits =
+      encode (f := Format.binary32) (Value.zero a.sign) := by
+    cases a.sign
+    · exact (by decide : (0#32 : BitVec 32) = (show BitVec 32 from encode (f := Format.binary32) (Value.zero false)))
+    · exact (by decide : (0x80000000#32 : BitVec 32) = (show BitVec 32 from encode (f := Format.binary32) (Value.zero true)))
+  exact (apply_ite IEEEFloat.F32.toBits _ _ _).trans (by rw [hz]; rfl)
 end F32
 
 namespace F64
@@ -204,6 +215,21 @@ def cvt32With (rm : RoundingMode) (a : IEEEFloat.F64) : Int32 × Flags :=
   let r := cvtW C64 rm 32 a.bits; (r.1.toUInt32.toInt32, r.2)
 def cvt64With (rm : RoundingMode) (a : IEEEFloat.F64) : Int64 × Flags :=
   let r := cvtW C64 rm 64 a.bits; (r.1.toInt64, r.2)
+def roundsdEnv (env : Env) (imm : UInt8) (a : IEEEFloat.F64) : Outcome IEEEFloat.F64 :=
+  EnvOps.unrounded env (roundsdWith env.mode imm (daz env a))
+def cvt32Env (env : Env) (a : IEEEFloat.F64) : Outcome Int32 :=
+  EnvOps.unrounded env (cvt32With env.mode (daz env a))
+def cvt64Env (env : Env) (a : IEEEFloat.F64) : Outcome Int64 :=
+  EnvOps.unrounded env (cvt64With env.mode (daz env a))
+
+theorem toBits_daz' (env : Env) (a : IEEEFloat.F64) :
+    (daz env a).toBits = EnvOps.daz (f := Format.binary64) env a.toBits := by
+  have hz : (if a.sign then (⟨0x8000000000000000⟩ : IEEEFloat.F64) else ⟨0⟩).toBits =
+      encode (f := Format.binary64) (Value.zero a.sign) := by
+    cases a.sign
+    · exact (by decide : (0#64 : BitVec 64) = (show BitVec 64 from encode (f := Format.binary64) (Value.zero false)))
+    · exact (by decide : (0x8000000000000000#64 : BitVec 64) = (show BitVec 64 from encode (f := Format.binary64) (Value.zero true)))
+  exact (apply_ite IEEEFloat.F64.toBits _ _ _).trans (by rw [hz]; rfl)
 end F64
 
 end Fast
@@ -226,6 +252,24 @@ namespace F32
   have h := Fast.cvtW_eq_spec IEEEFloat.Fast.good_binary32 rm 64 (by decide) (by decide) a.toBits
   rw [Fast.toNat_w32'] at h
   simp only [cvt64With, Fast.F32.cvt64With, Fast.C32, h, Fast.pat64]
+@[csimp] theorem roundssEnv_eq_fast : @roundssEnv = @Fast.F32.roundssEnv := by
+  funext env imm a
+  rw [Fast.F32.roundssEnv, ← roundssWith_eq_fast]
+  unfold roundssWith roundssEnv EnvOps.round
+  rw [Fast.F32.toBits_daz']
+  exact (Fast.unrounded_map _ env _).symm
+@[csimp] theorem cvt32Env_eq_fast : @cvt32Env = @Fast.F32.cvt32Env := by
+  funext env a
+  rw [Fast.F32.cvt32Env, ← cvt32With_eq_fast]
+  unfold cvt32With cvt32Env EnvOps.cvt
+  rw [Fast.F32.toBits_daz']
+  exact (Fast.unrounded_map _ env _).symm
+@[csimp] theorem cvt64Env_eq_fast : @cvt64Env = @Fast.F32.cvt64Env := by
+  funext env a
+  rw [Fast.F32.cvt64Env, ← cvt64With_eq_fast]
+  unfold cvt64With cvt64Env EnvOps.cvt
+  rw [Fast.F32.toBits_daz']
+  exact (Fast.unrounded_map _ env _).symm
 end F32
 
 namespace F64
@@ -244,6 +288,44 @@ namespace F64
   have h := Fast.cvtW_eq_spec IEEEFloat.Fast.good_binary64 rm 64 (by decide) (by decide) a.toBits
   rw [Fast.toNat_bits64] at h
   simp only [cvt64With, Fast.F64.cvt64With, Fast.C64, h, Fast.pat64]
+@[csimp] theorem roundsdEnv_eq_fast : @roundsdEnv = @Fast.F64.roundsdEnv := by
+  funext env imm a
+  rw [Fast.F64.roundsdEnv, ← roundsdWith_eq_fast]
+  unfold roundsdWith roundsdEnv EnvOps.round
+  rw [Fast.F64.toBits_daz']
+  exact (Fast.unrounded_map _ env _).symm
+@[csimp] theorem cvt32Env_eq_fast : @cvt32Env = @Fast.F64.cvt32Env := by
+  funext env a
+  rw [Fast.F64.cvt32Env, ← cvt32With_eq_fast]
+  unfold cvt32With cvt32Env EnvOps.cvt
+  rw [Fast.F64.toBits_daz']
+  exact (Fast.unrounded_map _ env _).symm
+@[csimp] theorem cvt64Env_eq_fast : @cvt64Env = @Fast.F64.cvt64Env := by
+  funext env a
+  rw [Fast.F64.cvt64Env, ← cvt64With_eq_fast]
+  unfold cvt64With cvt64Env EnvOps.cvt
+  rw [Fast.F64.toBits_daz']
+  exact (Fast.unrounded_map _ env _).symm
+end F64
+
+/-! ## The value-only forms, compiled after the hooks -/
+
+namespace F32
+/-- `roundss` with immediate `imm` in round to nearest (`MXCSR.RC` = 0). -/
+def roundss (imm : UInt8) (a : F32) : F32 := (roundssWith .nearestEven imm a).1
+/-- `cvtss2si` to 32 bits in round to nearest. -/
+def cvt32 (a : F32) : Int32 := (cvt32With .nearestEven a).1
+/-- `cvtss2si` to 64 bits in round to nearest. -/
+def cvt64 (a : F32) : Int64 := (cvt64With .nearestEven a).1
+end F32
+
+namespace F64
+/-- `roundsd` with immediate `imm` in round to nearest (`MXCSR.RC` = 0). -/
+def roundsd (imm : UInt8) (a : F64) : F64 := (roundsdWith .nearestEven imm a).1
+/-- `cvtsd2si` to 32 bits in round to nearest. -/
+def cvt32 (a : F64) : Int32 := (cvt32With .nearestEven a).1
+/-- `cvtsd2si` to 64 bits in round to nearest. -/
+def cvt64 (a : F64) : Int64 := (cvt64With .nearestEven a).1
 end F64
 
 end X86Float
