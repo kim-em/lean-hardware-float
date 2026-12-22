@@ -87,6 +87,32 @@ def p_llrint (a : T) : Int64 := C.Double.llrint a
 def p_roundWithFast (rm : RoundingMode) (a : T) : T × Flags := C.Double.roundWithFast rm a
 def p_roundFns : List (IEEEFloat.C.RoundFn × (RoundingMode → T → T × Flags)) := C.Double.roundFns
 
+-- the exactly specified library functions (X86Float/C/Libm.lean)
+def p_fmodWith (a b : T) : T × Flags := C.Double.fmodWith a b
+def p_remainderWith (a b : T) : T × Flags := C.Double.remainderWith a b
+def p_remquoWith (a b : T) : (T × Flags) × Int := C.Double.remquoWith a b
+def p_frexpWith (a : T) : (T × Flags) × Int := C.Double.frexpWith a
+def p_ldexpWith (rm : RoundingMode) (a : T) (n : Int32) : T × Flags := C.Double.ldexpWith rm a n
+def p_scalbnWith (rm : RoundingMode) (a : T) (n : Int32) : T × Flags := C.Double.scalbnWith rm a n
+def p_scalblnWith (rm : RoundingMode) (a : T) (n : Int64) : T × Flags := C.Double.scalblnWith rm a n
+def p_ilogbWith (a : T) : Int32 × Flags := C.Double.ilogbWith a
+def p_logbWith (a : T) : T × Flags := C.Double.logbWith a
+def p_nextafterWith (a b : T) : T × Flags := C.Double.nextafterWith a b
+def p_nexttowardWith (a : T) (b : C.LongDouble.T) : T × Flags := C.Double.nexttowardWith a b
+def p_fdimWith (rm : RoundingMode) (a b : T) : T × Flags := C.Double.fdimWith rm a b
+def p_fmod (a b : T) : T := C.Double.fmod a b
+def p_remainder (a b : T) : T := C.Double.remainder a b
+def p_remquo (a b : T) : T × Int := C.Double.remquo a b
+def p_frexp (a : T) : T × Int := C.Double.frexp a
+def p_ldexp (a : T) (n : Int32) : T := C.Double.ldexp a n
+def p_scalbn (a : T) (n : Int32) : T := C.Double.scalbn a n
+def p_scalbln (a : T) (n : Int64) : T := C.Double.scalbln a n
+def p_ilogb (a : T) : Int32 := C.Double.ilogb a
+def p_logb (a : T) : T := C.Double.logb a
+def p_nextafter (a b : T) : T := C.Double.nextafter a b
+def p_nexttoward (a : T) (b : C.LongDouble.T) : T := C.Double.nexttoward a b
+def p_fdim (a b : T) : T := C.Double.fdim a b
+
 end Double
 
 namespace Single
@@ -154,6 +180,32 @@ def p_llrintWith (rm : RoundingMode) (a : T) : Int64 × Flags := C.Single.llrint
 def p_llrint (a : T) : Int64 := C.Single.llrint a
 def p_roundWithFast (rm : RoundingMode) (a : T) : T × Flags := C.Single.roundWithFast rm a
 def p_roundFns : List (IEEEFloat.C.RoundFn × (RoundingMode → T → T × Flags)) := C.Single.roundFns
+
+-- the exactly specified library functions (X86Float/C/Libm.lean)
+def p_fmodWith (a b : T) : T × Flags := C.Single.fmodWith a b
+def p_remainderWith (a b : T) : T × Flags := C.Single.remainderWith a b
+def p_remquoWith (a b : T) : (T × Flags) × Int := C.Single.remquoWith a b
+def p_frexpWith (a : T) : (T × Flags) × Int := C.Single.frexpWith a
+def p_ldexpWith (rm : RoundingMode) (a : T) (n : Int32) : T × Flags := C.Single.ldexpWith rm a n
+def p_scalbnWith (rm : RoundingMode) (a : T) (n : Int32) : T × Flags := C.Single.scalbnWith rm a n
+def p_scalblnWith (rm : RoundingMode) (a : T) (n : Int64) : T × Flags := C.Single.scalblnWith rm a n
+def p_ilogbWith (a : T) : Int32 × Flags := C.Single.ilogbWith a
+def p_logbWith (a : T) : T × Flags := C.Single.logbWith a
+def p_nextafterWith (a b : T) : T × Flags := C.Single.nextafterWith a b
+def p_nexttowardWith (a : T) (b : C.LongDouble.T) : T × Flags := C.Single.nexttowardWith a b
+def p_fdimWith (rm : RoundingMode) (a b : T) : T × Flags := C.Single.fdimWith rm a b
+def p_fmod (a b : T) : T := C.Single.fmod a b
+def p_remainder (a b : T) : T := C.Single.remainder a b
+def p_remquo (a b : T) : T × Int := C.Single.remquo a b
+def p_frexp (a : T) : T × Int := C.Single.frexp a
+def p_ldexp (a : T) (n : Int32) : T := C.Single.ldexp a n
+def p_scalbn (a : T) (n : Int32) : T := C.Single.scalbn a n
+def p_scalbln (a : T) (n : Int64) : T := C.Single.scalbln a n
+def p_ilogb (a : T) : Int32 := C.Single.ilogb a
+def p_logb (a : T) : T := C.Single.logb a
+def p_nextafter (a b : T) : T := C.Single.nextafter a b
+def p_nexttoward (a : T) (b : C.LongDouble.T) : T := C.Single.nexttoward a b
+def p_fdim (a b : T) : T := C.Single.fdim a b
 
 end Single
 

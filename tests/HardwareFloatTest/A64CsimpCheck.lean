@@ -67,9 +67,15 @@ def ops : List String :=
    "nearbyintWith", "trunc", "truncWith", "floor", "floorWith", "ceil", "ceilWith", "round",
    "roundWith", "roundeven", "roundevenWith", "lrint", "lrintWith", "llrint", "llrintWith"]
 
+/-- The exactly specified library functions (`AArch64Float/C/Libm.lean`), with
+and without their flags. -/
+def libmOps : List String :=
+  ["fmod", "remainder", "remquo", "frexp", "ldexp", "scalbn", "scalbln", "ilogb", "logb", "nextafter",
+   "nexttoward", "fdim"].flatMap fun o => [o, o ++ "With"]
+
 def wrappers : List Name :=
-  (ops ++ ["toFloat"]).map (fun o => `AArch64Float.C.Double ++ o.toName) ++
-    (ops ++ ["toDouble"]).map (fun o => `AArch64Float.C.Single ++ o.toName)
+  (ops ++ libmOps ++ ["toFloat"]).map (fun o => `AArch64Float.C.Double ++ o.toName) ++
+    (ops ++ libmOps ++ ["toDouble"]).map (fun o => `AArch64Float.C.Single ++ o.toName)
 
 /-- The target-independent C-view operations, with their own `@[csimp]` hook, per format. -/
 def hookedOps : List String :=
@@ -110,6 +116,14 @@ replace. -/
 def isCoreSlow (n : Name) : Bool :=
   (`IEEEFloat.Spec).isPrefixOf n || (`IEEEFloat.Bits).isPrefixOf n || n == `IEEEFloat.decode ||
     (`IEEEFloat.Value).isPrefixOf n
+
+/-- The rational layer the library functions' hooks replace: `Rat` and the
+specifications of `IEEEFloat/C/LibmSpec.lean`. -/
+def isLibmSlow (n : Name) : Bool :=
+  (`Rat).isPrefixOf n || [`IEEEFloat.C.remGen, `IEEEFloat.C.remQuot, `IEEEFloat.C.remquoQuot,
+    `IEEEFloat.C.frexp, `IEEEFloat.C.scalbn, `IEEEFloat.C.logb, `IEEEFloat.C.logbInt, `IEEEFloat.C.ilogb,
+    `IEEEFloat.C.nextafter, `IEEEFloat.C.nexttoward, `IEEEFloat.C.cmpAcross, `IEEEFloat.C.fdim,
+    `IEEEFloat.Spec.cmp, `IEEEFloat.Spec.sub].any (·.isPrefixOf n)
 
 unsafe def main : IO UInt32 := do
   initSearchPath (← findSysroot)
@@ -175,7 +189,12 @@ unsafe def main : IO UInt32 := do
     -- the field, inlined: no slow call is the requirement
     let word := ["dSignbit", "dIsnan", "dIsinf", "dIsfinite", "dIsnormal", "dNeg", "dFabs", "sIsnan",
       "sIsnormal", "sFabs"].contains c.getString!
-    let (impl, slow) := walk envN c d (if viaApi then fun _ => false else isCoreSlow)
+    -- the library functions run integer code on the decoded fields (`IEEEFloat/Fast/Libm.lean`):
+    -- they must reach no `Rat` and no specification of `IEEEFloat/C/LibmSpec.lean`
+    let libm := ["dFmod", "dRemquo", "dFrexp", "dScalbn", "dIlogb", "dNextafter", "dFdim", "sRemainder",
+      "sLogb", "sNexttoward"].contains c.getString!
+    let (impl, slow) := walk envN c d
+      (if viaApi then fun _ => false else if libm then isLibmSlow else isCoreSlow)
     if (!impl && !word) || !slow.isEmpty then
       nbad := nbad + 1
       IO.println s!"narrow import: compiled {c}: reaches the implementation {impl}, calls {slow}"

@@ -65,9 +65,23 @@ open Lean
 def cd (s : String) : Name := `X86Float.C.Double ++ s.toName
 def cs (s : String) : Name := `X86Float.C.Single ++ s.toName
 
+/-- The specifications of the exactly specified library functions
+(`IEEEFloat/C/LibmSpec.lean`), over `Rat`. -/
+def libmSpecFns : List Name :=
+  [`IEEEFloat.C.remQuot, `IEEEFloat.C.remGen, `IEEEFloat.C.fmod, `IEEEFloat.C.remainder,
+   `IEEEFloat.C.remquoQuot, `IEEEFloat.C.remquo, `IEEEFloat.C.frexp, `IEEEFloat.C.scalbn,
+   `IEEEFloat.C.logbInt, `IEEEFloat.C.logb, `IEEEFloat.C.ilogb, `IEEEFloat.C.nextafter,
+   `IEEEFloat.C.cmpAcross, `IEEEFloat.C.nexttoward, `IEEEFloat.C.fdim]
+
+/-- The `…With` forms of the library functions (`X86Float/C/Libm.lean`), each
+hooked to its integer form in `X86Float.C.Fast`. -/
+def libmWith : List String :=
+  ["fmodWith", "remainderWith", "remquoWith", "frexpWith", "ldexpWith", "scalbnWith", "scalblnWith",
+   "ilogbWith", "logbWith", "nextafterWith", "nexttowardWith", "fdimWith"]
+
 /-- The specification functions of the C view. -/
 def specFns : List Name :=
-  [`X86Float.C.toUIntAnnexF, `IEEEFloat.C.fmin, `IEEEFloat.C.fmax]
+  [`X86Float.C.toUIntAnnexF, `IEEEFloat.C.fmin, `IEEEFloat.C.fmax] ++ libmSpecFns
 
 /-- `n` is a specification function or one of its compiled auxiliaries. -/
 def specOf : Name → Bool
@@ -123,7 +137,8 @@ def hookedOf (view api : Name) (conv : String × String) : List (Name × Name) :
   ([("eq", "eq"), ("lt", "lt"), ("le", "le"), ("ofInt128", "ofInt128"), ("ofUInt128", "ofUInt128"),
     conv, ("toInt32AnnexF", "cvtt32With"), ("toInt64AnnexF", "cvtt64With")].map fun (o, t) =>
     (ns o, fast t)) ++
-  (["fmin", "fmax", "ne", "gt", "ge", "toUInt32AnnexF", "toUInt64AnnexF"].map fun o => (ns o, cview o))
+  ((["fmin", "fmax", "ne", "gt", "ge", "toUInt32AnnexF", "toUInt64AnnexF"] ++ libmWith).map
+    fun o => (ns o, cview o))
 
 def hooked : List (Name × Name) :=
   hookedOf `Double `F64 ("toFloat", "toF32") ++ hookedOf `Single `F32 ("toDouble", "toF64")
@@ -213,7 +228,8 @@ unsafe def main : IO UInt32 := do
   -- the classifier itself: the SSE specification is rational, its integer helpers are not
   for (n, r) in [(`X86Float.SSE.min, true), (`X86Float.SSE.fmadd231._redArg, true),
       (`X86Float.SSE.scaleB, true), (`IEEEFloat.Spec.add, true), (`X86Float.SSE.rflags, false),
-      (`X86Float.SSE.cmpDenormal, false), (`X86Float.intIndefinite, false)] do
+      (`X86Float.SSE.cmpDenormal, false), (`X86Float.intIndefinite, false),
+      (`IEEEFloat.C.remGen, true), (`IEEEFloat.Fast.Libm.remGen, false)] do
     if isRational n != r then
       bad := bad + 1; IO.println s!"classifier: {n} rational = {!r}"
   -- the exact first hook of each hooked entry under `import X86Float`

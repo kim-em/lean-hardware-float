@@ -740,8 +740,6 @@ def frexp (a : T) : T × Int :=
 /-- `ilogbl(x)` (7.12.6.5). -/
 def ilogb (a : T) : Int32 :=
   if supp a then Int32.ofInt (IEEEFloat.C.ilogb ilogbConsts (val a)).1 else Int32.ofInt ilogbConsts.ilogbNaN
-/-- `nexttowardl(x, y)` (7.12.11.4): `nextafterl`. -/
-def nexttoward (a b : T) : T := nextafter a b
 
 def fmodFast (a b : T) : T :=
   if supp a && supp b then X87.Ext.ofBits (ofCanon (Libm.remGen .afterRounding (fun a b => X87.propagate [a, b]) (NaN.default X87.fmt) false (val a) (val b)).1) else X87.Ext.ofBits indefinite
@@ -805,6 +803,11 @@ def ilogbFast (a : T) : Int32 :=
 @[csimp] theorem ilogb_eq_fast : @ilogb = @ilogbFast := by
   funext a; unfold ilogb ilogbFast
   rw [← Libm.ilogb_eq]
+
+/-- `nexttowardl(x, y)` (7.12.11.4): `nextafterl`, both operands being
+`long double` (after the hook of `nextafter`, so that it compiles to the
+integer form). -/
+def nexttoward (a b : T) : T := nextafter a b
 
 /-! ### The results are permitted, on supported operands
 
