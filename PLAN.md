@@ -437,6 +437,61 @@ soft-float library routines. The specification is the generic one at
     repository first. Each consumer then updates its pinned commit in a
     separate PR.
 
+## Provenance of observed rules
+
+*Proposed, for Kim's decision. Nothing below is in force until it is
+accepted.*
+
+`docs/SPEC.md`, *Sources, and what was observed*, lists every rule that
+is observed rather than specified, with its machines and evidence. Two
+things are not yet settled: what an observation run must record, and what
+happens when two machines that the specification treats as one class
+(AMD and Intel x87, two Arm cores, two versions of libgcc) are found to
+differ on a rule.
+
+- **Records.** Every observation report starts with a header giving the
+  CPU vendor, family, model and stepping, the microcode revision
+  (`/proc/cpuinfo`), the kernel, and the versions of glibc and of the
+  compiler and runtime library that built and ran it. On AArch64 the
+  header gives `MIDR_EL1` in place of family, model and stepping. The
+  report is committed, under a directory named after the machine as
+  `tests/hw/x87/observations/` does. A check whose report is not committed
+  is not evidence for a row of the table.
+- **Scope of a claim.** An observed rule is claimed for the machines in
+  its row. Documentation that says "x86-64" or "AArch64" for an observed
+  rule says which machines were run.
+- **The AMD APM.** Whether to add the AMD64 Architecture Programmer's
+  Manual as a source for x86-64, read beside the SDM. If it is added, a
+  rule on which the SDM and the APM disagree is handled as a difference
+  within a class, below.
+- **A difference within a class.** Three ways to handle it:
+  1. *A set of permitted outcomes.* The specification of the rule becomes
+     a predicate that accepts the outcome of every machine seen, as
+     `AArch64Float.Outcome.Permitted` does for the A64 trap choices the
+     Arm ARM leaves to the implementation. The computing functions keep
+     one outcome, picked by an implementation argument with a default,
+     as `TrapImpl` does, and a theorem says each pick is permitted.
+  2. *The vendor or core as a parameter.* Every operation whose rule
+     differs takes the implementation as an argument, and its theorems
+     are stated per implementation. There is no default.
+  3. *A reference machine.* One machine per class is named, the
+     specification is that machine's behaviour, and the others are
+     documented as deviations.
+
+  Recommendation: option 1. The library already uses it for the A64
+  traps, with its tests and theorems (`finish_permitted`,
+  `Outcome.permitted_default`), so it adds no new idea. The default API
+  stays a function, bit-exact for the machines the default names. A
+  consumer that wants a fact for every machine of the class proves it
+  against the predicate, and the fact holds on each machine seen. Option
+  2 makes every caller choose a vendor even where the vendors agree, and
+  says nothing about a machine that has not been run. Option 3 is the
+  simplest, but on any other machine of the class the theorems are
+  silently false, and nothing in the types shows it. The cost of option
+  1 is that adding a newly seen outcome widens the predicate, so a
+  consumer theorem that relied on the narrower predicate has to be
+  checked again; each such change is recorded in `STATUS.md`.
+
 ## Provenance statement
 
 The author of this plan is familiar with CompCert, including its
