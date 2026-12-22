@@ -624,16 +624,24 @@ Ordinary (non-module) files can import it too.
   the known answers of block `x87-scale-examples`. `docs/SPEC.md` §31.
 
   Check record, 2026-12-22, AMD EPYC 9R14, branch `x87-fscale-fprem`
-  rebased on main at 82504fb: `scripts/x87-arith-tests.sh ci` part
-  `scale` checked 9,681,056 cases (eight stubs, four rounding controls,
-  corpus and random) with 0 failures, and parts `arith` and `exec`
-  658,550,900, 875,772 and 11,141,745 checks with 0 failures;
-  `scripts/x87-arith-tests.sh observe-scale` wrote `scale.txt` (85 cases
-  and 67,291 partial reductions, every one agreeing with the model;
-  differential run 9,681,056 cases, 0 failures);
-  `scripts/fault-injection.sh x87scale x87scale-random` detected each of
-  the 20 fault runs; `lake -d tests test` checked 54,009,953 cases with 0
-  failures; `scripts/audit.sh` passed (22,111 theorems, 0 problems).
+  rebased on main at 82504fb, after the review of #112:
+  `scripts/x87-arith-tests.sh ci` part `scale` checked 9,681,056 cases
+  (eight stubs, four rounding controls, corpus and random) with 0
+  failures; the same harness with `--assume-uncharacterized` (the
+  comparison an uncharacterized CI runner gets) checked 6,643,144 and
+  skipped 3,037,912, 0 failures; parts `arith` and `exec` checked
+  658,550,900, 875,772 and 11,140,777 with 0 failures;
+  `scripts/x87-arith-tests.sh observe-scale` wrote `scale.txt` (88 cases
+  and 67,291 partial reductions, every one agreeing with the model; the
+  field-based alternative to row 18 fails 920 and 915; differential run
+  9,681,056 cases, 0 failures); `scripts/fault-injection.sh x87scale
+  x87scale-random` detected each of the 20 fault runs in every stub it
+  applies to (`undetected=0`); `lake -d tests test` checked 54,009,953
+  cases with 0 failures; `scripts/audit.sh` passed (22,111 theorems, 0 problems).
+  The exact comparisons of the observed rules (rows 17 to 25) run only on
+  a CPU with a committed report (`characterized`, from the driver's
+  `header`); elsewhere `x87scalediff` prints a notice and compares what
+  the SDM and the APM constrain, and the fault lines skip.
 - `AArch64Float.F128` (`AArch64Float/F128/`): binary128, C's `long
   double` on AArch64, on the value type `IEEEFloat.F128`. The policy
   `f128Policy` (`F128/Policy.lean`) is written from black-box observation
