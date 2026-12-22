@@ -332,7 +332,7 @@ jobs:
       - name: printf conversions (binary128 long double) against glibc snprintf (quick)
         run: tests/.lake/build/bin/printtest printf
       - name: Fault injection (binary128 runtime, literals and printing)
-        run: ./scripts/fault-injection.sh f128diff-a64 f128diff-a64-spec littest-f128 printtest-f128 littest-strtod printtest-printf
+        run: ./scripts/fault-injection.sh f128diff-a64 f128diff-a64-spec littest-f128 printtest-f128 littest-strtod printtest-printf libm-a64
       - name: C library rounding functions against the C contract (black box; the A64 C view, binary128 long double)
         run: ./scripts/libm-tests.sh ci
       - name: Fault injection (C library rounding functions)

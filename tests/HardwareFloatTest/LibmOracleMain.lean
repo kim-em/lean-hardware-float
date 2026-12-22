@@ -27,7 +27,7 @@ and `FP_ILOGBNAN`, and (x87) the results for unsupported encodings.
 
 `libmoracle [--oracle PATH] [--target x86|a64] [--n N] [--seed S] [--fault F]`,
 with `F` one of the faults of `HardwareFloatTest.LibmOracle.faulty`.  Exit
-status 0 (pass), 1 (mismatches), 2 (usage), 3 (oracle errors), 77 (the
+status 0 (pass), 1 (mismatches), 2 (usage), 3 (oracle errors), 77 (with a `SKIP` line: the
 oracle's `long double` is not the target's).  Run by `scripts/libm-exact-tests.sh`
 after `make -C tests/libm`.
 -/
@@ -60,7 +60,8 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"oracle: {infoLine}"
   let want := match tgt with | .x86 => "ldbl_mant_dig=64" | .a64 => "ldbl_mant_dig=113"
   unless (infoLine.splitOn " ").contains want do
-    IO.eprintln s!"libmoracle: the oracle's long double is not the {target} one ({want})"; return 77
+    IO.println s!"SKIP libmoracle --target {target}: the host's long double is not the {target} one ({want})"
+    return 77
   let cases := allCases tgt seed.toUInt64 n
   let input := String.join (cases.toList.map fun c => c.line ++ "\n")
   let out ← try outputWithInput oracle input

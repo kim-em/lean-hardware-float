@@ -4329,8 +4329,8 @@ round to nearest.
   with a rational model written separately from C11.
 * Block `libm-kat` checks hand-derived known answers on both targets'
   views.
-* `scripts/libm-tests.sh quick x86` compares every C view function with
+* `scripts/libm-exact-tests.sh quick x86` compares every C view function with
   the host C library through `tests/libm/exact_oracle.c` (black box). On
-  AArch64 Linux, `scripts/libm-tests.sh quick a64` does the same.
+  AArch64 Linux, `scripts/libm-exact-tests.sh quick a64` does the same.
 
 The contracts are in `tests/ORACLES.md`.
