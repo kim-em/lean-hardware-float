@@ -541,5 +541,50 @@ theorem ilogb_int32 (K : ILogbConsts) (h0 : -2 ^ 31 ≤ K.ilogb0 ∧ K.ilogb0 < 
   · decide
   · exact Int32.toInt_ofInt_of_le hn.1 hn.2
 
+
+
+/-- The reference subtraction of `x > y` is not a NaN. -/
+theorem refSub_gt (hf : f.WF) {a b : Bits f} (ha : a.isNaN = false) (hb : b.isNaN = false)
+    (hc : Spec.cmp f a b = .gt) : (refSub f a b).1.isNaN = false := by
+  have h0 := refNaN_lawful.nan2_none a b ha hb
+  change refPolicy.nan.nan2 a b = none at h0
+  unfold refSub Spec.sub Policy.unpack2
+  simp only [show refPolicy.flushInput f = none from rfl, h0]
+  have hfin : ∀ q s, (refPolicy.finite f .nearestEven q s).1.isNaN = false :=
+    fun q s => Policy.finite_isNaN _ hf _ _ _
+  have hinf : ∀ s, (Spec.inf f s).isNaN = false := fun s => by
+    unfold Bits.isNaN Spec.inf; rw [decode_encode (v := (Value.inf s : Value f)) True.intro]; rfl
+  unfold Spec.cmp at hc
+  revert hc
+  generalize decode a = x
+  generalize decode b = y
+  intro hc
+  rcases x with ⟨s1, _, _⟩ | s1 | ⟨_, _⟩ <;> rcases y with ⟨s2, _, _⟩ | s2 | ⟨_, _⟩ <;>
+    simp only [Value.isNaN, Bool.or_true, Bool.true_or, ite_true, reduceCtorEq] at hc ⊢
+  · exact hfin _ _
+  all_goals first
+    | exact hinf _
+    | (cases s1 <;> cases s2 <;> simp_all)
+
+/-- A subtraction with the reference's rounding and lawful NaN rules gives
+the reference result on `x > y`: the hypothesis of `fdim_permitted`. -/
+theorem sub_gt (P : Policy) (hPQ : P.SameRounding refPolicy) (hN : P.nan.Lawful) (hf : f.WF)
+    (a b : Bits f) (ha : a.isNaN = false) (hb : b.isNaN = false) (hc : Spec.cmp f a b = .gt) :
+    (Spec.sub P f .nearestEven a b).1 = (refSub f a b).1 ∧
+      (Spec.sub P f .nearestEven a b).1.isNaN = false := by
+  have hr := refSub_gt hf ha hb hc
+  have h := Spec.sub_bits (P := refPolicy) (Q := P) hPQ.symm refNaN_lawful hN hf a b ha hb hr
+  exact ⟨h, h ▸ hr⟩
+
+
+/-- `ilogb` as a 32-bit `int` is permitted, with C11's values of the macros. -/
+theorem ilogb_int32_permitted (K : ILogbConsts) (h0 : K.ilogb0 = -2 ^ 31 ∨ K.ilogb0 = -(2 ^ 31 - 1))
+    (hn : K.ilogbNaN = 2 ^ 31 - 1 ∨ K.ilogbNaN = -2 ^ 31) (hf : f.WF)
+    (hE : f.emax < 2 ^ 31 ∧ -2 ^ 31 ≤ f.emin - f.fracBits) (a : Bits f) :
+    IlogbPermitted a (Int32.ofInt (ilogb K a).1).toInt := by
+  rw [ilogb_int32 K (by rcases h0 with h | h <;> rw [h] <;> decide)
+    (by rcases hn with h | h <;> rw [h] <;> decide) hf hE]
+  exact ilogb_permitted K h0 hn a
+
 end C
 end IEEEFloat
