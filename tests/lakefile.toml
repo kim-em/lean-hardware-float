@@ -147,6 +147,12 @@ root = "HardwareFloatTest.F128DiffMain"
 name = "x87arithdiff"
 root = "HardwareFloatTest.X87ArithDiffMain"
 
+# fscale, fxtract, fprem and fprem1 (tests/hw/x87/arith.S) against the
+# specification, with both presets of the condition codes.
+[[lean_exe]]
+name = "x87scalediff"
+root = "HardwareFloatTest.X87ScaleDiffMain"
+
 # The observation reports (tests/hw/x87/observations) against
 # the specification of the full control word: every committed case.
 [[lean_exe]]

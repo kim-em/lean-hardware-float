@@ -129,6 +129,10 @@ public import X86Float.X87.Fast.PC
 public import X86Float.X87.Fast.PCSqrt
 public import X86Float.X87.Fast.Exec
 public import X86Float.X87.Fast.Csimp
+public import X86Float.X87.Spec.Scale
+public import X86Float.X87.Fast.Scale
+public import X86Float.X87.Ref.Scale
+public import X86Float.X87.Scale
 public import X86Float.X87.Literal.API
 public import X86Float.X87.Literal.Print
 public import X86Float.X87.Theory.Basic

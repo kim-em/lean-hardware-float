@@ -381,7 +381,10 @@ def hooked : List (Name × Name) :=
    ("arithF64Env", "execArithM64"), ("arithInt16Env", "Ext.arithInt16Env"),
    ("arithInt32Env", "Ext.arithInt32Env"), ("sqrtEnv", "Ext.sqrtEnv"),
    ("isCanonical", "Ext.isCanonical"), ("frndintWith", "frndint"), ("frndint", "Ext.frndint"),
-   ("frndintEnv", "Ext.frndintEnv")].map
+   ("frndintEnv", "Ext.frndintEnv"), ("fscaleWith", "Ext.fscaleWith"),
+   ("fxtractWith", "Ext.fxtractWith"), ("fpremWith", "Ext.fpremWith"),
+   ("fprem1With", "Ext.fprem1With"), ("fpremNWith", "Ext.fpremNWith"),
+   ("fprem1NWith", "Ext.fprem1NWith")].map
     fun (o, t) => (e o, k t)) ++
   (["add", "sub", "mul", "div", "sqrt", "fma"].map fun o => (ld o, k ("Ext." ++ o))) ++
   [(ld "toFloat", k "Ext.toF32"), (ld "toDouble", k "Ext.toF64")] ++
@@ -445,6 +448,9 @@ def routes : List (Name × List Name × List Name) :=
   (["fcomEnv", "fucomEnv", "fcomiEnv", "fucomiEnv"].map fun o => (e o, [k "cmpW"], cmpFb)) ++
   ([("fcomF32Env", "fcomM32", m32Fb), ("fcomF64Env", "fcomM64", m64Fb)].map
     fun (o, f, fb) => (e o, [k "cmpW"], cmpFb ++ [x f] ++ fb)) ++
+  -- `fscale`, `fxtract`, `fprem`, `fprem1` (`X87/Scale.lean`): `rndX` and its fallback
+  (["fscaleWith", "fxtractWith", "fpremWith", "fprem1With", "fpremNWith", "fprem1NWith"].map
+    fun o => (e o, [], [k "rndSlow"])) ++
   [(cn "u64ToExtWith", [k "addW"], arithFb ++ m32Fb),
    (cn "extToU64Seq", [k "addW", k "cmpW"], arithFb ++ cmpFb),
    (cn "extToU64With", [k "addW", k "cmpW"], arithFb ++ cmpFb)]
@@ -490,7 +496,8 @@ def specFns : List Name :=
    "pcSqrtPos", "arithExec", "pcTiny", "rebiasResult", "ofCLiteral?", "ofCLiteralWith?",
    "ofCLiteralWithImpl?", "ofSignedLiteral?", "ofSignedLiteralImpl?", "toDecChars",
    "toShortestDecimal", "toShortestDecimalImpl", "decCharsOf", "decCharsOfFast", "roundInt",
-   "frndint", "execFrndint"].map x ++
+   "frndint", "execFrndint", "magRat", "fscale", "fscaleFin", "fscaleFinWith", "fxtract",
+   "fxtractFin", "premFin", "fpremN", "fprem1N", "fprem", "fprem1"].map x ++
   (["u64ToF80With", "f80ToU64Seq", "f80ToU64With", "fistTruncEnv"].map cn) ++ specOnly ++
   [`X86Float.C.toUIntAnnexF, `IEEEFloat.C.fmin, `IEEEFloat.C.fmax] ++
   -- the specifications of the library functions (`IEEEFloat/C/LibmSpec.lean`)

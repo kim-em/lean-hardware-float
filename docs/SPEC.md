@@ -84,13 +84,16 @@ a bug in this section.
 
 | Name used here | Identification | Software | Used for |
 |---|---|---|---|
-| AMD EPYC 9R14 | AuthenticAMD, family 0x19, model 0x11, stepping 1 (Zen 4) | Linux 6.12.120-145.219.amzn2023 (the x87 reports; `cwseq.txt` 6.18.65-133.195.amzn2023) | `tests/hw` (SSE, SSE2, FMA3), `tests/hw/x87`, the benchmarks |
+| AMD EPYC 9R14 | AuthenticAMD, family 0x19, model 0x11, stepping 1 (Zen 4) | Linux 6.12.120-145.219.amzn2023 (the x87 reports; `cwseq.txt` 6.18.65-133.195.amzn2023); `scale.txt`: microcode `0xa10115b`, Linux 6.12.120-145.220.amzn2023, glibc 2.34, GCC 11.5, Lean 4.38.0-rc2 | `tests/hw` (SSE, SSE2, FMA3), `tests/hw/x87`, the benchmarks |
 | Intel Xeon 8488C (reports) | GenuineIntel, family 0x6, model 0x8f, stepping 8 (Xeon Platinum 8488C, Sapphire Rapids) | Linux 6.18.65-133.195.amzn2023 | the x87 observation reports in `tests/hw/x87/observations/GenuineIntel-0x6-0x8f/` |
 | Intel Xeon 8488C (m7i) | EC2 m7i.large, CPUID leaf 1 EAX `0x000806F8` (family 0x6, model 0x8f, stepping 8) | Amazon Linux 2023, glibc 2.34, GCC 11.5; kernel and microcode not captured | `tests/hw/x87/observations/GenuineIntel-0x6-0x8f-m7i/` (`check.txt`, from `check.c` and `check-sqrtl.c`): x87 NaN ties, the denormal flag of `fstp`, square roots of a negative denormal |
 | Graviton4 | AWS c8g, Neoverse V2, `MIDR_EL1` `0x410FD4F1`, `fp16` and `bf16` | Amazon Linux 2023, glibc 2.34, the libgcc of GCC 11.5 and of GCC 14.2; kernel not recorded | `tests/hw/a64`, `tests/f128`, the binary128 literal oracles, the C library run of the exact functions (`tests/libm/observations/ARM-0x41-0xd4f/`: kernel 6.18.65-133.195.amzn2023, GCC 11.5, Clang 15.0.7) |
 | GitHub-hosted runners | x86-64 (`ubuntu-latest`) and arm64 (`ubuntu-24.04-arm`); the vendor and model are printed in each job's log and not kept in the repository | Ubuntu, the runner's glibc | CI and the nightly jobs, including `tests/hw` and `tests/hw/a64` |
 
-The microcode revision was not recorded on any machine. The x86 results
+The microcode revision is recorded only in the headers of
+`tests/hw/observations/AuthenticAMD-0x19-0x11/fma-upper.txt` and
+`tests/hw/x87/observations/AuthenticAMD-0x19-0x11/scale.txt` (AMD EPYC
+9R14, `0xa10115b`). The x86 results
 of `tests/hw` (SSE, SSE2 and FMA3) recorded in `STATUS.md` are from the
 AMD EPYC 9R14; on Intel they have run only on GitHub-hosted runners, whose
 model is not kept.
@@ -126,6 +129,15 @@ header, so a line number holds for both.
 | 14 | binary128: `FPCR.FZ` and `FPCR.DN` change nothing | §28 | none | Graviton4, as row 8 | the 237 `FZ`/`DN` vectors of row 8 |
 | 15 | binary128: NaN conversions to and from binary16, 32 and 64 are A64's `FPConvertNaN` | §28 | none | Graviton4, as row 8 | as row 8 |
 | 16 | binary128: a conversion to an integer of a NaN, an infinity, or a value whose truncated integer is out of range gives the bound on the operand's side, NaNs by their sign, with invalid alone. (In range, the truncated value with inexact when it differs, as C11 F.4 permits.) | §28 | none | Graviton4, as row 8 | as row 8 |
+| 17 | x87 `fprem`, `fprem1`, partial reduction (`D ≥ 64`): `N = 32 + (D mod 32)` | §31 | silent (the SDM's pseudocode: "an implementation-dependent number between 32 and 63"). The APM states this rule (Vol. 5 `FPREM` and `FPREM1` pages, pp. 282 and 284, *Action*: `N = 32 + (ExpDiff mod 32)`), so for AMD processors it is specified; it is in this table because the SDM leaves `N` to the implementation and no Intel machine has run it. `X87.Ext.fpremNWith` takes `N` as a parameter | AMD EPYC 9R14 | `AuthenticAMD-0x19-0x11/scale.txt` part 2 (lines 110–142, 143–175): 33,600 partial `fprem` and 33,691 partial `fprem1` cases, every one agreeing with the rule, and for each residue of `D mod 32` a case whose result only that `N` reproduces |
+| 18 | x87 `fprem`, `fprem1`: `D` is the difference of the operands' exponents `⌊log₂ \|v\|⌋`, for a denormal or pseudo-denormal operand too, not the difference of the biased exponent fields | §31 | silent (the SDM's `exponent(ST(0))`). The APM too (`Exponent(ST(0))`, the same pages) | AMD EPYC 9R14 | `scale.txt` lines 110 and 143: the 6,899 and 6,847 partial cases with a denormal operand agree; taking `D` between the biased exponent fields throughout (for the cutoff `D < 64`, for `N` and for the shift `D − N`) fails 920 and 915 of them |
+| 19 | x87 `fprem`, `fprem1`, complete reduction: `C0`, `C3`, `C1` are bits 2, 1 and 0 of the quotient's magnitude `\|Q\|`, also when `Q` is negative | §31 | ambiguous (the SDM's `LeastSignificantBits(Q)`, of a signed `Q`). The APM is as ambiguous: `Quotient mod 8` (Vol. 5 pp. 282, 284) | AMD EPYC 9R14 | `scale.txt` lines 14–28 (`[qbits]`, `[qbits-tie]`): for example `fprem` of −6 by 1 gives `C0 C3 C1 = 1 1 0` (line 19), `fprem1` of −1.5 by 1 gives `0 1 0` (line 28); the two's complement of the quotient would give `0 1 0` and `1 1 0` |
+| 20 | x87 `fprem`, `fprem1`, partial reduction: `C0`, `C3`, `C1` are cleared | §31 | self-contradictory (the pseudocode does not set them; the *FPU Flags Affected* list gives the quotient bits). The APM disagrees with itself: its *Action* clears them (Vol. 5 pp. 282, 284), its condition-code tables (pp. 283, 285) give the quotient bits with no exception | AMD EPYC 9R14 | `scale.txt` lines 32–35 (`[partial-codes]`, codes preset to 1 and to 0), and part 2 |
+| 21 | x87 `fprem`, `fprem1` with a NaN result (a NaN operand, an infinite dividend, a zero divisor, an unsupported encoding): `C1` and `C2` cleared, `C0` and `C3` left unchanged | §31 | silent. The APM clears `C2` for an infinite dividend or a zero divisor (Vol. 1 Table 6-21, p. 335) and says nothing of `C0`, `C3`, nor of NaN operands | AMD EPYC 9R14 | `scale.txt` lines 36–59 (`[prem-nan]`, codes preset to 1 and to 0) |
+| 22 | x87 `fxtract`: a NaN gives the NaN, quieted, in both `ST(0)` and `ST(1)`; an unsupported encoding gives the indefinite in both | §31 | silent: the SDM and the APM (Vol. 5 `FXTRACT` pages, pp. 325–326) name the invalid exception only | AMD EPYC 9R14 | `scale.txt` lines 60–65 and 73–78 (`[fxtract]`) |
+| 23 | x87 `fscale`: `±∞ · 2^(−∞)` and `±0 · 2^(+∞)` give the indefinite with invalid | §31 | self-contradictory (Table 3-36 marks them invalid; the `#IA` list of the same page omits them). The APM is silent: its Vol. 5 `FSCALE` page (p. 295) lists IE for a signalling NaN or an unsupported operand only | AMD EPYC 9R14 | `scale.txt` lines 86–89 and 92–95 (`[fscale]`) |
+| 24 | x87 `fscale` and `fxtract` leave `C0`, `C2` and `C3` unchanged | §31 | silent (the SDM calls them undefined). The APM too (Vol. 5 pp. 294, 325: `U`) | AMD EPYC 9R14 | `scale.txt` lines 60–97 (preset to 1, and to 0 in the `_p0` lines), and part 3 |
+| 25 | x87 `fscale`: `C1` is 1 when the result is inexact and larger in magnitude than the exact value, as in row 2 | §31 | ambiguous ("rounded up"). The APM uses the same words (Vol. 5 p. 294) | AMD EPYC 9R14 | `scale.txt` lines 98–101 (`[fscale-c1]`: a negative tiny result, `C1 = 1` rounding down and to nearest, 0 up and toward zero), and part 3 |
 
 The recordings in `tests/f128/obs/` carry no header naming the machine or
 the libraries; the file names and this table are the record. The
@@ -151,6 +163,18 @@ the SDM's general rule, Vol. 1 §8.5.2, and the APM's Vol. 1 Table 6-22
 extended exponent range under precision control (APM Vol. 1 §6.3.5;
 `note-3a-pc.txt` item 2); and tininess judged on the result rounded to
 the precision control with an unbounded exponent (Vol. 1 §4.9.1.5).
+
+The x87 rules of §31 that are not in this table come from the SDM (read
+in its September 2026 edition, 325383-093US) and the APM and were checked
+on the AMD EPYC 9R14 only (`x87scalediff`). One the SDM leaves open and the
+APM states: `fprem1` rounds the quotient to the nearest integer with ties
+to even (the SDM's `FPREM1` page, Vol. 2A p. 3-368: "the nearest integer
+value"; the APM's Vol. 5 `FPREM1` page, p. 284: "the nearest even
+integer"). Both manuals specify that `fxtract` of a zero with ZE masked
+stores `−∞` in `ST(1)` and the zero with its sign in `ST(0)` (the SDM's
+`FXTRACT` page, Vol. 2A p. 3-420; the APM's Vol. 5 `FXTRACT` page, p. 325,
+and Vol. 1 Table 6-21, p. 335). The hardware agrees with both
+(`scale.txt` lines 22–28, 66–67).
 
 One rule moved out of this table when the APM was read. `fcomi`,
 `fcomip`, `fucomi` and `fucomip` raise DE for a denormal operand compared
@@ -272,6 +296,23 @@ nor observed.
   those sources with no exception. The specification follows the SDM:
   `fstp m80fp` copies every encoding and raises nothing, as both test
   machines do (§27).
+- APM Vol. 5 `FSCALE` page (p. 294) against APM Vol. 1 §6.4.5 (p. 319)
+  and the SDM, on the scale of `fscale`: the page's summary line reads
+  `ST(0) ∗ 2^rndint(ST(1))`, while its own description ("the integer
+  portion"), Vol. 1 ("truncated to an integer") and the SDM truncate
+  toward zero. The specification truncates, as the AMD EPYC 9R14 does
+  (§31: `2.5` scales by 4 under every rounding control, `scale.txt` line
+  91 and part 3).
+- APM Vol. 5 `FPREM1` page (p. 284), on an exponent difference below
+  zero. Its *Action* leaves `ST(0)` unchanged and clears `C0 C3 C1` when
+  `ExpDiff < 0`, which contradicts its own description (the quotient
+  rounded to the nearest even integer) and the SDM's operation, where the
+  case `D < 64` covers it. They differ when `1/2 < |ST(0)/ST(1)| < 1`:
+  `fprem1` of `0.75` by `1` is `0.75` with the codes cleared by the
+  *Action*, and `−0.25` with `C1 = 1` (quotient 1) by the description and
+  the SDM. The specification follows the SDM, as the AMD EPYC 9R14 does
+  (`scale.txt` lines 29–30, both signs). For `fprem` the two agree (the
+  truncated quotient is 0; line 31).
 - The x87 NaN tie (row 1) is not a disagreement: the SDM says nothing,
   and the APM leaves the result undefined.
 
@@ -4336,3 +4377,201 @@ round to nearest.
   AArch64 Linux, `scripts/libm-exact-tests.sh quick a64` does the same.
 
 The contracts are in `tests/ORACLES.md`.
+
+## 31. x87 extended: `fscale`, `fxtract`, `fprem` and `fprem1` — `X86Float/X87/Spec/Scale.lean`, `Ref/Scale.lean`, `Fast/Scale.lean`, `X86Float/X87/Scale.lean`
+
+The scaling and remainder instructions with every exception masked, at
+precision control extended, in the four rounding controls. The sources
+are the Intel SDM (325383-093US, September 2026) Vol. 2A pages `FPREM`
+(pp. 3-366–3-367), `FPREM1` (pp. 3-368–3-369), `FSCALE` (pp. 3-378–3-379)
+and `FXTRACT` (pp. 3-420–3-421) (their Operation sections, the flags they
+list, and Tables 3-33 `FPREM`,
+3-34 `FPREM1` and 3-36 `FSCALE`, whose rows are `ST(0)` and whose columns
+are `ST(1)`), and Vol. 1 §4.8.3.5, §4.9 and chapter 8 for the operands,
+NaNs and the status word, read beside the APM's Vol. 5 pages `FPREM`
+(pp. 282–283), `FPREM1` (pp. 284–285), `FSCALE` (pp. 294–295) and
+`FXTRACT` (pp. 325–326) and its Vol. 1 §6.4.4, §6.4.5 and Table 6-21
+(pp. 318–319, 335). Where the SDM leaves a rule open and the APM states
+it, the rule is the APM's; where neither does, the rule is the one the AMD
+EPYC 9R14 shows, and is an observed rule, rows 17 to 25 of *Observed
+rules* (evidence: `tests/hw/x87/observations/AuthenticAMD-0x19-0x11/scale.txt`).
+These are claimed for the AMD EPYC 9R14 only: no Intel machine has run
+`x87scalediff`.
+
+### The API
+
+| Lean (on `X87.Ext`) | Instruction | Result |
+|---|---|---|
+| `Ext.fscaleWith rm x y` | `fscale` | `ST(0)`: `x · 2^trunc(y)` rounded in `rm`; `ST(1)` is unchanged. Flags and `C1`. |
+| `Ext.fxtractWith x` | `fxtract` | `((s, e), status)`: `s` is the new `ST(0)` (the significand), `e` the new `ST(1)` (the exponent). |
+| `Ext.fpremWith x y`, `Ext.fprem1With x y` | `fprem`, `fprem1` | `ST(0)`: the partial remainder of `x` by `y`; `ST(1)` unchanged. `RemCodes`: the flags, `C1`, `C2`, and `C3`, `C0` (`none` when left unchanged). |
+| `Ext.fpremNWith n`, `Ext.fprem1NWith n` | the same | With the partial-reduction choice `n : PartialN` (below) as a parameter; `fpremWith` is `fpremNWith amdPartialN`. |
+
+Each is defined as the specification on `toBits` (`X87.fscale`,
+`X87.fxtract`, `X87.fpremN`, `X87.fprem1N`) with a `@[csimp]` hook to the
+fast form. Operands are read as in §25 (`reg`): an unsupported register
+gives the QNaN floating-point indefinite with invalid, a pseudo-denormal is
+the normal of biased exponent 1 and raises the denormal-operand flag. NaN
+operands follow the x87 NaN rule of §25 (`propagate`). A canonical
+subnormal or a pseudo-denormal operand raises the denormal-operand flag
+unless the result is a NaN or the operation is invalid or divides by zero
+(`markDE`).
+
+The exponent of a finite nonzero value `v` is `⌊log₂ |v|⌋` (`expOf`), for
+a denormal too: `fxtract` returns it, and the exponent difference `D` of
+`fprem` and `fprem1` is the difference of these.
+
+### `fscale`
+
+The result is `ST(0) · 2^trunc(ST(1))` rounded once in the rounding
+control, where `trunc` rounds toward zero (the SDM: "truncates the value
+in the source operand (toward 0) to an integral value"; the APM's Vol. 1
+§6.4.5, p. 319: "truncated to an integer", though its Vol. 5 page's
+summary line says `rndint`, *Where the sources disagree*). Table 3-36 gives
+the special operands: `±∞ · 2^(−∞)` and `±0 · 2^(+∞)` are invalid, and give
+the indefinite; `±∞` with any other finite or infinite scale stays `±∞`;
+a finite `ST(0)` scaled by `+∞` is `±∞`, by `−∞` is `±0`, with the sign of
+`ST(0)`. Overflow, underflow and precision come from the rounding (§25:
+tininess after rounding, underflow only when inexact); `C1` is set when the
+result was rounded up in magnitude, an infinity included (row 25). The
+invalid cases of Table 3-36 are row 23.
+
+**Huge scales.** A finite nonzero `ST(0)` scaled by `2^n` with `|n| ≥ 2^16`
+overflows or rounds as a value below half the smallest denormal, so the
+fast form clamps `trunc(ST(1))` to `±2^16` (`clampScale`) and never expands
+a huge `ST(1)` to an integer. `Fast.fscaleFin_clamp` proves the clamp does
+not change any result (`rndX_far`: far outside the normal range the
+rounding kernel does not depend on the exponent).
+
+Checked on the AMD EPYC 9R14 (`x87scalediff`, whose corpus holds scales
+at `0`, `±1`, `±63`, `±64`, `±16383`, `±16384`, `±16445`, `±16446`,
+`±16447`, `±32767`, `±32768`, `±65535`, `±65536`, `±65537`, `±100000`,
+non-integral scales, scales of biased exponent 16400, 17000 and 32766, and
+denormal and pseudo-denormal scales): a non-integral scale is truncated
+toward zero (`2.5` scales by 4, `−2.5` by 1/4, `0.75` by 1); a denormal
+scale truncates to 0 and raises `DE`; a huge positive scale (up to the
+largest finite value) gives `±∞`, with the sign of `ST(0)`, with `OE PE`
+and `C1` under nearest, and the largest finite value with `OE PE` toward
+zero; a huge negative scale gives `±0` with `UE PE`, or the smallest
+denormal with `UE PE` and `C1` when the rounding direction is away from
+zero.
+`fscale` of a pseudo-denormal by 0 gives the canonical normal
+`0001:8000000000000001` with `DE`. The instruction pages of the SDM and
+the APM call `C0`, `C2` and `C3` undefined; the machine leaves them
+unchanged (row 24), and the specification does not return them.
+
+### `fxtract`
+
+A finite nonzero `ST(0)` of exponent `e` (`⌊log₂ |v|⌋`) gives the
+significand `v / 2^e` (exponent field `3FFF`, the sign of `v`) in `ST(0)`
+and `e`, as an exact x87 integer, in `ST(1)`. Both are exact, also for a
+denormal and a pseudo-denormal: the denormal `0000:0000000000000005` gives
+`3FFF:A000000000000000` and `−16443`; the pseudo-denormal
+`0000:8000000000000001` gives `3FFF:8000000000000001` and `−16382`; both
+raise `DE`. A zero gives itself and `−∞` with divide-by-zero (the SDM,
+Vol. 2A p. 3-420: "If the floating-point zero-divide exception (#Z) is
+masked and the source operand is zero, an exponent value of –∞ is stored
+in register ST(1) and 0 with the sign of the source operand is stored in
+register ST(0)"; the APM, Vol. 5 p. 325 and Vol. 1 Table 6-21, p. 335,
+says the same, and the machine does it); `±∞` gives itself
+and `+∞`; a NaN gives the quieted NaN in both registers, with invalid for a
+signalling NaN; an unsupported register gives the indefinite twice with
+invalid (row 22). `C1` is cleared; `C0`, `C2` and `C3` are left unchanged
+(row 24; the SDM and the APM call them undefined).
+
+### `fprem` and `fprem1`
+
+Let `A = |ST(0)|`, `B = |ST(1)|` and `D = expOf ST(0) − expOf ST(1)`
+(the SDM's "EXPONENT(ST(0)) – EXPONENT(ST(1))").
+
+- **Complete reduction, `D < 64`** (`D < 0` included). `Q` is `A / B`
+  truncated (`fprem`) or rounded to the nearest integer, ties to even (`fprem1`; the APM, Vol. 5
+  p. 284), the result is `sign(ST(0)) · (A − Q · B)`, exact, `C2 = 0`, and
+  `C0`, `C3`, `C1` are bits 2, 1 and 0 of `Q`, a magnitude (row 19). A zero
+  remainder has the sign of `ST(0)`.
+- **Partial reduction, `D ≥ 64`.** The SDM's pseudocode: with `N` "an
+  implementation-dependent number between 32 and 63", `Q` is
+  `A / B / 2^(D − N)` truncated, for both instructions, and the result is
+  `sign(ST(0)) · (A − Q · B · 2^(D − N))`, exact, with `C2 = 1`. `C0`, `C3`
+  and `C1` are cleared (row 20).
+- **Special operands** (Tables 3-33 and 3-34). An infinite `ST(0)` or a
+  zero `ST(1)` is invalid and gives the indefinite; a finite `ST(0)` with an
+  infinite `ST(1)`, and a zero `ST(0)` with a nonzero `ST(1)`, give
+  `ST(0)` unchanged with `C0 = C1 = C2 = C3 = 0`. A NaN result (a NaN
+  operand, an invalid operation, an unsupported register) clears `C1` and
+  `C2` and leaves `C0` and `C3` unchanged (`RemCodes.c3c0 = none`; row 21).
+
+`N` is a parameter (`PartialN`, `Int → Nat`, with `PartialN.Valid`
+for the SDM's range); `amdPartialN D = 32 + D mod 32` is the APM's choice
+(Vol. 5 pp. 282, 284) and the test machine's (`amdPartialN_valid`; row 17).
+`D` is taken between normalized exponents (row 18).
+
+**Observation of `N`, AMD EPYC 9R14.** `scripts/x87-arith-tests.sh
+observe-scale` writes the committed report
+`tests/hw/x87/observations/AuthenticAMD-0x19-0x11/scale.txt` (2026-12-22,
+`x87scalediff --report --n 50000 --seed 7`, nearest). Its part 2 lists the
+partial cases (`C2 = 1`) of the corpus and random pairs by the residue of
+`D mod 32`: 33,600 for `fprem` and 33,691 for `fprem1`, the model with
+`amdPartialN` agreeing on every one, and `N` determined uniquely by the
+result in 9,188 and 9,197 of them, with an example for each residue (in
+the others several `N` give the same remainder, for example a zero one).
+The 6,899 and 6,847 partial cases with a denormal operand agree when `D`
+is taken between normalized exponents; taken between the biased exponent
+fields throughout (the cutoff `D < 64`, `N` and the shift `D − N`), the
+model fails 920 and 915 of them. The ordinary runs check
+every residue of `D mod 32` too, and the `partialn` fault (`N = 63`) is
+detected. An earlier probe (a C program with inline `fprem`/`fprem1`)
+agreed, but its report is not kept and is not evidence.
+
+**What the SDM leaves open, and the rule taken.**
+
+| Question | SDM | APM | Rule (AMD EPYC 9R14) |
+|---|---|---|---|
+| `N` of the partial reduction | "implementation-dependent", 32 to 63 | `32 + (ExpDiff mod 32)` (Vol. 5 pp. 282, 284) | a parameter; `32 + D mod 32` by default (row 17) |
+| `EXPONENT(·)` of a denormal in `D` | not said | not said | the normalized exponent (`expOf`), not the biased field (row 18) |
+| `C0 C3 C1` of a negative quotient | "the least significant bits" of `Q` | `Quotient mod 8` | the bits of `\|Q\|` (row 19) |
+| `C0 C3 C1` in the partial case | the pseudocode does not set them; the flags list says they are the quotient bits | the *Action* clears them; the code tables give the quotient bits | cleared (row 20) |
+| `C0`, `C3` after a NaN result | not said | `C2` cleared for an infinite dividend or zero divisor (Vol. 1 Table 6-21) | unchanged; `C1`, `C2` cleared (row 21) |
+| `fprem1`'s rounding of a tie | "the nearest integer value" | "the nearest even integer" (Vol. 5 p. 284) | ties to even (`2.5 rem 1 = 0.5`, `3.5 rem 1 = −0.5`, `5.5 rem 1 = −0.5`): specified by the APM |
+| `fprem1`'s partial step | the pseudocode truncates | truncates | truncates |
+| `fscale` `±∞ · 2^(−∞)`, `±0 · 2^(+∞)` | Table 3-36 marks them invalid; the `#IA` list omits them | IE for a signalling NaN or unsupported operand only | the indefinite with invalid (row 23) |
+| `C0 C2 C3` after `fscale`, `fxtract` | undefined | undefined | unchanged, not returned (row 24) |
+| `fxtract` of a NaN or unsupported encoding, `ST(1)` | not said | not said | the quieted NaN, or the indefinite, in both registers (row 22) |
+| `fprem1` with `D < 0` | covered by `D < 64` | the *Action* skips the reduction; the description rounds to nearest even | the reduction (`0.75 rem 1 = −0.25`), as the SDM (*Where the sources disagree*) |
+| a non-integral or denormal scale | truncated toward zero | truncated (Vol. 1 p. 319); `rndint` in the Vol. 5 summary line | truncated; a denormal scale is 0, with `DE` |
+
+### Implementation and tests
+
+The reference (`Ref/Scale.lean`) and the fast form (`Fast/Scale.lean`)
+keep the specification's case splits (`fscaleCase`, `fxtractCase`,
+`premCase`, which read only the integer fields) and compute the finite
+branches in integers: `fscale` rounds the significand of `ST(0)` at the
+exponent `qexp + trunc(ST(1))`; `fxtract` rounds the significand at
+`−log₂ sig` and converts the exponent; `fprem` brings both operands to the
+smaller quantum (the modulus first multiplied by `2^(D − N)` in the partial
+case), divides once, rounds the quotient to nearest even for `fprem1`, and
+rounds the remainder, which is below `2^65` (`remCore_lt`). The reference
+rounds with `roundBitsP` at `x87Policy`, the fast form with the x87
+rounding kernel `rndX`. `Ref.fscale_eq_spec`, `Ref.fxtract_eq_spec`,
+`Ref.fpremN_eq_spec` and `Ref.fprem1N_eq_spec`, and `Fast.fscaleF_eq_ref`
+and the rest, prove them equal for every `N`. Compiled code reaches no
+rational code except the kernel's `rndSlow` (the x87 routing check).
+
+Tests: the hardware harness `x87scalediff` (`tests/hw/x87/arith.S`,
+`scripts/x87-arith-tests.sh`, part `scale`) runs each instruction with the
+condition codes preset to 1 and to 0 and compares both registers left, the
+six flags, the four codes and `TOP`; the known answers of block
+`x87-scale-examples` of `lake -d tests test`
+(`HardwareFloatTest.X87ScaleExamples`) are worked out from the rules
+above. `x87scalediff --report` (`scripts/x87-arith-tests.sh observe-scale`)
+writes the observation report named above. The comparison is exact only on
+a CPU with a committed report (`characterized` in
+`tests/HardwareFloatTest/X87ScaleDiff.lean`, matched on the vendor,
+family, model and stepping of the driver's `header`). On any other CPU,
+such as a GitHub-hosted runner, `x87scalediff` prints a notice and leaves
+out what rows 17 to 25 decide: the partial reductions and the operands
+with a denormal (skipped), the codes of a NaN result and of a negative
+quotient, `fxtract` of a NaN or an unsupported encoding (skipped), the
+invalid `fscale` specials (skipped), `C0 C2 C3` of `fscale` and `fxtract`,
+and `C1` of an inexact `fscale`. The fault-injection lines then skip
+(`--require-characterized`).

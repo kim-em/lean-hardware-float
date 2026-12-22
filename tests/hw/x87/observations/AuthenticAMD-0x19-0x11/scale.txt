@@ -1,0 +1,213 @@
+# cpu vendor=AuthenticAMD family=0x19 model=0x11 stepping=1 brand=AMD EPYC 9R14 cpuid1.eax=00a10f11
+# microcode 0xa10115b
+# kernel Linux 6.12.120-145.220.amzn2023.x86_64
+# glibc 2.34, driver built by gcc 11.5.0 20240719 (Red Hat 11.5.0-5)
+# model: Lean 4.38.0-rc2, X86Float.X87 (X86Float/X87/Scale.lean)
+# x87scalediff --report --n 50000 --seed 7
+# source tests/hw/x87/driver.c, arith.S and tests/HardwareFloatTest/X87ScaleDiff.lean at ffaf2e8
+#
+# Data, not specification.  Part 1, the cases: `[rule] <driver command> -> <reply> model=<verdict>`.
+# The command replays the case on tests/hw/x87/driver.c (`<op2> <cw> <a> [<b>]`, operands as
+# 80-bit hex, a = ST(0), b = ST(1)); `_p0` presets C3 C2 C1 C0 to 0, otherwise to 1.  The reply
+# is ST(0) and ST(1) after the instruction, the status word read at once (flags, C1, C3 C2 C0,
+# TOP) and the tag word and TOP after the stub's stores.  model=ok: X86Float.X87 gives the same.
+[qbits] fprem 37f 4001a000000000000000 3fff8000000000000000 -> 0 3fff8000000000000000 sw=3300 (flags=0 C1=1 C3C2C0=001 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits] fprem 37f c001a000000000000000 3fff8000000000000000 -> 80000000000000000000 3fff8000000000000000 sw=3300 (flags=0 C1=1 C3C2C0=001 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits] fprem 37f 4001a000000000000000 bfff8000000000000000 -> 0 bfff8000000000000000 sw=3300 (flags=0 C1=1 C3C2C0=001 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits] fprem 37f c001a000000000000000 bfff8000000000000000 -> 80000000000000000000 bfff8000000000000000 sw=3300 (flags=0 C1=1 C3C2C0=001 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits] fprem 37f 4001c000000000000000 3fff8000000000000000 -> 0 3fff8000000000000000 sw=7100 (flags=0 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits] fprem 37f c001c000000000000000 3fff8000000000000000 -> 80000000000000000000 3fff8000000000000000 sw=7100 (flags=0 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits] fprem 37f c001e000000000000000 40008000000000000000 -> bfff8000000000000000 40008000000000000000 sw=7200 (flags=0 C1=1 C3C2C0=100 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits] fprem 37f 4001e000000000000000 c0008000000000000000 -> 3fff8000000000000000 c0008000000000000000 sw=7200 (flags=0 C1=1 C3C2C0=100 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits-tie] fprem1 37f 4000a000000000000000 3fff8000000000000000 -> 3ffe8000000000000000 3fff8000000000000000 sw=7000 (flags=0 C1=0 C3C2C0=100 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits-tie] fprem1 37f c000a000000000000000 3fff8000000000000000 -> bffe8000000000000000 3fff8000000000000000 sw=7000 (flags=0 C1=0 C3C2C0=100 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits-tie] fprem1 37f 4000e000000000000000 3fff8000000000000000 -> bffe8000000000000000 3fff8000000000000000 sw=3100 (flags=0 C1=0 C3C2C0=001 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits-tie] fprem1 37f c000e000000000000000 3fff8000000000000000 -> 3ffe8000000000000000 3fff8000000000000000 sw=3100 (flags=0 C1=0 C3C2C0=001 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits-tie] fprem1 37f 4001b000000000000000 3fff8000000000000000 -> bffe8000000000000000 3fff8000000000000000 sw=7100 (flags=0 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits-tie] fprem1 37f c001b000000000000000 3fff8000000000000000 -> 3ffe8000000000000000 3fff8000000000000000 sw=7100 (flags=0 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[qbits-tie] fprem1 37f bfffc000000000000000 3fff8000000000000000 -> 3ffe8000000000000000 3fff8000000000000000 sw=7000 (flags=0 C1=0 C3C2C0=100 TOP=6) then tag=ffff TOP=0 model=ok
+[negative-D] fprem1 37f 3ffec000000000000000 3fff8000000000000000 -> bffd8000000000000000 3fff8000000000000000 sw=3200 (flags=0 C1=1 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[negative-D] fprem1 37f bffec000000000000000 3fff8000000000000000 -> 3ffd8000000000000000 3fff8000000000000000 sw=3200 (flags=0 C1=1 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[negative-D] fprem 37f 3ffec000000000000000 3fff8000000000000000 -> 3ffec000000000000000 3fff8000000000000000 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[partial-codes] fprem 37f 40638123456789abcdef 3fff8000000000000000 -> 403cd5e6f78000000000 3fff8000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 model=ok
+[partial-codes] fprem_p0 37f 40638123456789abcdef 3fff8000000000000000 -> 403cd5e6f78000000000 3fff8000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 model=ok
+[partial-codes] fprem1 37f 40638123456789abcdef 3fff8000000000000000 -> 403cd5e6f78000000000 3fff8000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 model=ok
+[partial-codes] fprem1_p0 37f 40638123456789abcdef 3fff8000000000000000 -> 403cd5e6f78000000000 3fff8000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem 37f 7fffc000000000000000 3fff8000000000000000 -> 7fffc000000000000000 3fff8000000000000000 sw=7100 (flags=0 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem 37f 3fff8000000000000000 ffffc000000000001234 -> ffffc000000000001234 ffffc000000000001234 sw=7100 (flags=0 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem 37f 7fff8000000000000001 3fff8000000000000000 -> 7fffc000000000000001 3fff8000000000000000 sw=7101 (flags=1 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem 37f 7fff8000000000000000 3fff8000000000000000 -> ffffc000000000000000 3fff8000000000000000 sw=7101 (flags=1 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem 37f 3fff8000000000000000 0 -> ffffc000000000000000 0 sw=7101 (flags=1 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem 37f 40004000000000000000 3fff8000000000000000 -> ffffc000000000000000 3fff8000000000000000 sw=7101 (flags=1 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem_p0 37f 7fffc000000000000000 3fff8000000000000000 -> 7fffc000000000000000 3fff8000000000000000 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem_p0 37f 3fff8000000000000000 ffffc000000000001234 -> ffffc000000000001234 ffffc000000000001234 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem_p0 37f 7fff8000000000000001 3fff8000000000000000 -> 7fffc000000000000001 3fff8000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem_p0 37f 7fff8000000000000000 3fff8000000000000000 -> ffffc000000000000000 3fff8000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem_p0 37f 3fff8000000000000000 0 -> ffffc000000000000000 0 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem_p0 37f 40004000000000000000 3fff8000000000000000 -> ffffc000000000000000 3fff8000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1 37f 7fffc000000000000000 3fff8000000000000000 -> 7fffc000000000000000 3fff8000000000000000 sw=7100 (flags=0 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1 37f 3fff8000000000000000 ffffc000000000001234 -> ffffc000000000001234 ffffc000000000001234 sw=7100 (flags=0 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1 37f 7fff8000000000000001 3fff8000000000000000 -> 7fffc000000000000001 3fff8000000000000000 sw=7101 (flags=1 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1 37f 7fff8000000000000000 3fff8000000000000000 -> ffffc000000000000000 3fff8000000000000000 sw=7101 (flags=1 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1 37f 3fff8000000000000000 0 -> ffffc000000000000000 0 sw=7101 (flags=1 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1 37f 40004000000000000000 3fff8000000000000000 -> ffffc000000000000000 3fff8000000000000000 sw=7101 (flags=1 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1_p0 37f 7fffc000000000000000 3fff8000000000000000 -> 7fffc000000000000000 3fff8000000000000000 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1_p0 37f 3fff8000000000000000 ffffc000000000001234 -> ffffc000000000001234 ffffc000000000001234 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1_p0 37f 7fff8000000000000001 3fff8000000000000000 -> 7fffc000000000000001 3fff8000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1_p0 37f 7fff8000000000000000 3fff8000000000000000 -> ffffc000000000000000 3fff8000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1_p0 37f 3fff8000000000000000 0 -> ffffc000000000000000 0 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[prem-nan] fprem1_p0 37f 40004000000000000000 3fff8000000000000000 -> ffffc000000000000000 3fff8000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 7fffc000000000000000 -> 7fffc000000000000000 7fffc000000000000000 sw=7500 (flags=0 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f ffffc000000000001234 -> ffffc000000000001234 ffffc000000000001234 sw=7500 (flags=0 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 7fff8000000000000001 -> 7fffc000000000000001 7fffc000000000000001 sw=7501 (flags=1 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 40004000000000000000 -> ffffc000000000000000 ffffc000000000000000 sw=7501 (flags=1 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 7fff0000000000000000 -> ffffc000000000000000 ffffc000000000000000 sw=7501 (flags=1 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 7fff0000000000000001 -> ffffc000000000000000 ffffc000000000000000 sw=7501 (flags=1 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 0 -> 0 ffff8000000000000000 sw=7504 (flags=4 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 80000000000000000000 -> 80000000000000000000 ffff8000000000000000 sw=7504 (flags=4 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 7fff8000000000000000 -> 7fff8000000000000000 7fff8000000000000000 sw=7500 (flags=0 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f ffff8000000000000000 -> ffff8000000000000000 7fff8000000000000000 sw=7500 (flags=0 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 3fff8000000000000000 -> 3fff8000000000000000 0 sw=7500 (flags=0 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 5 -> 3fffa000000000000000 c00d8076000000000000 sw=7502 (flags=2 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract 37f 8000000000000001 -> 3fff8000000000000001 c00cfff8000000000000 sw=7502 (flags=2 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 7fffc000000000000000 -> 7fffc000000000000000 7fffc000000000000000 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f ffffc000000000001234 -> ffffc000000000001234 ffffc000000000001234 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 7fff8000000000000001 -> 7fffc000000000000001 7fffc000000000000001 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 40004000000000000000 -> ffffc000000000000000 ffffc000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 7fff0000000000000000 -> ffffc000000000000000 ffffc000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 7fff0000000000000001 -> ffffc000000000000000 ffffc000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 0 -> 0 ffff8000000000000000 sw=3004 (flags=4 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 80000000000000000000 -> 80000000000000000000 ffff8000000000000000 sw=3004 (flags=4 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 7fff8000000000000000 -> 7fff8000000000000000 7fff8000000000000000 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f ffff8000000000000000 -> ffff8000000000000000 7fff8000000000000000 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 3fff8000000000000000 -> 3fff8000000000000000 0 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 5 -> 3fffa000000000000000 c00d8076000000000000 sw=3002 (flags=2 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fxtract] fxtract_p0 37f 8000000000000001 -> 3fff8000000000000001 c00cfff8000000000000 sw=3002 (flags=2 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale 37f 7fff8000000000000000 ffff8000000000000000 -> ffffc000000000000000 ffff8000000000000000 sw=7501 (flags=1 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale 37f ffff8000000000000000 ffff8000000000000000 -> ffffc000000000000000 ffff8000000000000000 sw=7501 (flags=1 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale 37f 0 7fff8000000000000000 -> ffffc000000000000000 7fff8000000000000000 sw=7501 (flags=1 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale 37f 80000000000000000000 7fff8000000000000000 -> ffffc000000000000000 7fff8000000000000000 sw=7501 (flags=1 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale 37f 3fff8000000000000000 3fff8000000000000000 -> 40008000000000000000 3fff8000000000000000 sw=7500 (flags=0 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale 37f 3fff8000000000000000 4000a000000000000000 -> 40018000000000000000 4000a000000000000000 sw=7500 (flags=0 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale_p0 37f 7fff8000000000000000 ffff8000000000000000 -> ffffc000000000000000 ffff8000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale_p0 37f ffff8000000000000000 ffff8000000000000000 -> ffffc000000000000000 ffff8000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale_p0 37f 0 7fff8000000000000000 -> ffffc000000000000000 7fff8000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale_p0 37f 80000000000000000000 7fff8000000000000000 -> ffffc000000000000000 7fff8000000000000000 sw=3001 (flags=1 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale_p0 37f 3fff8000000000000000 3fff8000000000000000 -> 40008000000000000000 3fff8000000000000000 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale] fscale_p0 37f 3fff8000000000000000 4000a000000000000000 -> 40018000000000000000 4000a000000000000000 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale-c1] fscale 37f bfffffffffffffffffff c00d8020000000000000 -> 80000000400000000000 c00d8020000000000000 sw=7730 (flags=30 C1=1 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale-c1] fscale 77f bfffffffffffffffffff c00d8020000000000000 -> 80000000400000000000 c00d8020000000000000 sw=7730 (flags=30 C1=1 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale-c1] fscale b7f bfffffffffffffffffff c00d8020000000000000 -> 800000003fffffffffff c00d8020000000000000 sw=7530 (flags=30 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+[fscale-c1] fscale f7f bfffffffffffffffffff c00d8020000000000000 -> 800000003fffffffffff c00d8020000000000000 sw=7530 (flags=30 C1=0 C3C2C0=111 TOP=6) then tag=ffff TOP=0 model=ok
+#
+# Part 2, the partial reductions (C2 = 1) of fprem and fprem1, nearest, on the corpus and --n
+# random pairs: by the residue r of D mod 32, D = expOf ST(0) - expOf ST(1) (expOf: the
+# normalized exponent, also of a denormal): the partial cases, how many agree with the model
+# for N = 32 + r, how many determine N uniquely (one N in 32..63 reproduces the result), and the
+# first of these.  `field-D-fails` counts the partial cases with a denormal operand that the
+# model fails when D is taken between the biased exponent fields throughout: for the cutoff
+# D < 64, for N = 32 + D mod 32 and for the shift D - N.
+fprem: pairs=93231 partial=33600 agree=33600 unique=9188 denormal-partial=6899 field-D-fails=920
+  [fprem r=0 N=32] partial=2290 agree=2290 unique=959 e.g. fprem 37f 3fff8000000000000000 1fff8000000000000001 D=8192 -> 3fdefffffffe00000002 1fff8000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=32
+  [fprem r=1 N=33] partial=1192 agree=1192 unique=341 e.g. fprem 37f 3ffffffffffffffff 1 D=65 -> fffffffc 1 sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=33
+  [fprem r=2 N=34] partial=735 agree=735 unique=218 e.g. fprem 37f c0e88000000000000001 40a68123456789abcdef D=66 -> c0c5cdf01244d4c78c12 40a68123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=34
+  [fprem r=3 N=35] partial=750 agree=750 unique=196 e.g. fprem 37f 40e98000000000000001 40a68123456789abcdef D=67 -> 40c5999999ba96377c46 40a68123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=35
+  [fprem r=4 N=36] partial=752 agree=752 unique=183 e.g. fprem 37f d8fef7b93be1ce02d03e d8ba94d6220b0fb85412 D=68 -> d8d9b99f63cfaf54d584 d8ba94d6220b0fb85412 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=36
+  [fprem r=5 N=37] partial=742 agree=742 unique=188 e.g. fprem 37f c0eafedcba9876543210 40a58000000000000000 D=69 -> c0c4950c840000000000 40a58000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=37
+  [fprem r=6 N=38] partial=725 agree=725 unique=156 e.g. fprem 37f 3e07fffffffffffffffb 8d4ee007ab3c0000 D=15878 -> 3de0f68038f71f580000 8d4ee007ab3c0000 sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=38
+  [fprem r=7 N=39] partial=706 agree=706 unique=169 e.g. fprem 37f 40eb8000000000000001 40a48123456789abcdef D=71 -> 40c3851eba61b5634992 40a48123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=39
+  [fprem r=8 N=40] partial=786 agree=786 unique=207 e.g. fprem 37f 61738c12040003061290 dc4b97a046a834ffffff D=1320 -> 614af69636b878c282ba dc4b97a046a834ffffff sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=40
+  [fprem r=9 N=41] partial=703 agree=703 unique=161 e.g. fprem 37f eafcde9cee5e2dbb2543 e8538a2e017fda32aa77 D=681 -> ead2c7e7172915b7491e e8538a2e017fda32aa77 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=41
+  [fprem r=10 N=42] partial=685 agree=685 unique=154 e.g. fprem 37f d9e380f54118a4a49438 1239a5a7f8ba07cf5316 D=18346 -> d9b8e55e4b19de5a3b6c 1239a5a7f8ba07cf5316 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=42
+  [fprem r=11 N=43] partial=708 agree=708 unique=171 e.g. fprem 37f 259bab12263fffffffff a4708000000000040000 D=299 -> 256faa76dce000080000 a4708000000000040000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=43
+  [fprem r=12 N=44] partial=691 agree=691 unique=170 e.g. fprem 37f bb62e901c3f845b4e16e b5168000080000000000 D=1612 -> bb35cbd9100000000000 b5168000080000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=44
+  [fprem r=13 N=45] partial=699 agree=699 unique=159 e.g. fprem 37f ff3ae5d699e7edc0cff2 7e4d92962ce12dbf7527 D=237 -> ff0c953ba2c78695dff6 7e4d92962ce12dbf7527 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=45
+  [fprem r=14 N=46] partial=722 agree=722 unique=169 e.g. fprem 37f c0ee8000000000000001 40a08123456789abcdef D=78 -> c0bffb73f246c86635a2 40a08123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=46
+  [fprem r=15 N=47] partial=707 agree=707 unique=182 e.g. fprem 37f 40ef8000000000000001 40a08123456789abcdef D=79 -> 40bff4a159be7d74cf66 40a08123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=47
+  [fprem r=16 N=48] partial=722 agree=722 unique=165 e.g. fprem 37f 40ef8000000000000001 c09f8123456789abcdef D=80 -> 40bee6fc28ade79202ee c09f8123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=48
+  [fprem r=17 N=49] partial=704 agree=704 unique=206 e.g. fprem 37f c0f08000000000000001 409f8123456789abcdef D=81 -> c0becbb1c68cbbcc69fe 409f8123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=49
+  [fprem r=18 N=50] partial=676 agree=676 unique=172 e.g. fprem 37f 40f08000000000000001 409e8123456789abcdef D=82 -> 40bd951d024a6441381e 409e8123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=50
+  [fprem r=19 N=51] partial=704 agree=704 unique=167 e.g. fprem 37f 1338ffffffefffffffff 9165ffffffffbfffffff D=467 -> 1305ffe07fffbf81ffff 9165ffffffffbfffffff sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=51
+  [fprem r=20 N=52] partial=660 agree=660 unique=160 e.g. fprem 37f c0f18123456789abcdef 409d8000000000000001 D=84 -> c0bcbdbfb72ea61d950e 409d8000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=52
+  [fprem r=21 N=53] partial=629 agree=629 unique=129 e.g. fprem 37f 6d2895d5790000000000 e6b3808080408200a2a0 D=1653 -> 6cf2fda999a4423e1a40 e6b3808080408200a2a0 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=53
+  [fprem r=22 N=54] partial=686 agree=686 unique=172 e.g. fprem 37f 62a3982b7de3b27a7243 61edc000688000010000 D=182 -> 626ce4ab02a4a4d20000 61edc000688000010000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=54
+  [fprem r=23 N=55] partial=667 agree=667 unique=167 e.g. fprem 37f c0f38123456789abcdef 409c8000000000000001 D=87 -> c0bbedfdb97530eca866 409c8000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=55
+  [fprem r=24 N=56] partial=684 agree=684 unique=165 e.g. fprem 37f 40f38123456789abcdef 409b8000000000000001 D=88 -> 40badbfb72ea61d950ca 409b8000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=56
+  [fprem r=25 N=57] partial=668 agree=668 unique=174 e.g. fprem 37f 40f48000000000000001 409b8123456789abcdef D=89 -> 40bae86390259ca09cb2 409b8123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=57
+  [fprem r=26 N=58] partial=788 agree=788 unique=203 e.g. fprem 37f 7ffd8000000000000000 38000000000000001 D=32762 -> 7fc2f800000000000002 38000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=58
+  [fprem r=27 N=59] partial=1441 agree=1441 unique=427 e.g. fprem 37f 3ffeffffffffffffffff 38000000000000000 D=16379 -> 3fc2f000000000000000 38000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=59
+  [fprem r=28 N=60] partial=2005 agree=2005 unique=625 e.g. fprem 37f 3fff8000000000000000 38000000000000001 D=16380 -> 3fc2e000000000000002 38000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=60
+  [fprem r=29 N=61] partial=2678 agree=2678 unique=694 e.g. fprem 37f 3fff8000000000000000 28000000000000001 D=16381 -> 3fc1c000000000000002 28000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=61
+  [fprem r=30 N=62] partial=3158 agree=3158 unique=536 e.g. fprem 37f 3fff8000000000000000 8000000000000001 D=16382 -> 3fc08000000000000002 8000000000000001 sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=62
+  [fprem r=31 N=63] partial=3137 agree=3137 unique=1243 e.g. fprem 37f 3fff8000000000000000 20008000000000000001 D=8191 -> 3f818000000000000000 20008000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=63
+fprem1: pairs=93231 partial=33691 agree=33691 unique=9197 denormal-partial=6847 field-D-fails=915
+  [fprem1 r=0 N=32] partial=2276 agree=2276 unique=979 e.g. fprem1 37f 3fff8000000000000000 1fff8000000000000001 D=8192 -> 3fdefffffffe00000002 1fff8000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=32
+  [fprem1 r=1 N=33] partial=1194 agree=1194 unique=328 e.g. fprem1 37f 3ffffffffffffffff 1 D=65 -> fffffffc 1 sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=33
+  [fprem1 r=2 N=34] partial=720 agree=720 unique=182 e.g. fprem1 37f c0e88000000000000001 40a68123456789abcdef D=66 -> c0c5cdf01244d4c78c12 40a68123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=34
+  [fprem1 r=3 N=35] partial=753 agree=753 unique=182 e.g. fprem1 37f 40e98000000000000001 40a68123456789abcdef D=67 -> 40c5999999ba96377c46 40a68123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=35
+  [fprem1 r=4 N=36] partial=729 agree=729 unique=169 e.g. fprem1 37f 2325a84058011610a1a0 8004412000200104 D=8996 -> 23009a4e50047bdaa2d8 8004412000200104 sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=36
+  [fprem1 r=5 N=37] partial=750 agree=750 unique=182 e.g. fprem1 37f c0eafedcba9876543210 40a58000000000000000 D=69 -> c0c4950c840000000000 40a58000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=37
+  [fprem1 r=6 N=38] partial=734 agree=734 unique=172 e.g. fprem1 37f f6e1ffffffefffffffff 769b8000000000000000 D=70 -> f6baffffff8000000000 769b8000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=38
+  [fprem1 r=7 N=39] partial=741 agree=741 unique=171 e.g. fprem1 37f 40eb8000000000000001 40a48123456789abcdef D=71 -> 40c3851eba61b5634992 40a48123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=39
+  [fprem1 r=8 N=40] partial=719 agree=719 unique=191 e.g. fprem1 37f eabfb6e64bd22662df17 10d7f9e541adf55b4026 D=23016 -> ea97ab96be9ac8ff3252 10d7f9e541adf55b4026 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=40
+  [fprem1 r=9 N=41] partial=685 agree=685 unique=161 e.g. fprem1 37f 4d7ff0b3dd0000000000 c276d0c0060108008200 D=2825 -> 4d56ac8b62ba0c349200 c276d0c0060108008200 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=41
+  [fprem1 r=10 N=42] partial=680 agree=680 unique=170 e.g. fprem1 37f 3f1cfdffffffffffffff b3728000000000010000 D=2986 -> 3ef1f01ff80000020000 b3728000000000010000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=42
+  [fprem1 r=11 N=43] partial=709 agree=709 unique=169 e.g. fprem1 37f cd8cc001001000200010 bf12777712a9ebba D=19851 -> cd618a0f5c85d92bf6de bf12777712a9ebba sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=43
+  [fprem1 r=12 N=44] partial=674 agree=674 unique=166 e.g. fprem1 37f eb208e10bd3565589974 ce94b75a93b9f01e23bb D=7308 -> eaf3ce6da1b8c1e5da16 ce94b75a93b9f01e23bb sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=44
+  [fprem1 r=13 N=45] partial=714 agree=714 unique=189 e.g. fprem1 37f e6c0b7aae00000000000 e5b3ffffffffffbfffff D=269 -> e693bd5716f55d400005 e5b3ffffffffffbfffff sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=45
+  [fprem1 r=14 N=46] partial=691 agree=691 unique=172 e.g. fprem1 37f c0ee8000000000000001 40a08123456789abcdef D=78 -> c0bffb73f246c86635a2 40a08123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=46
+  [fprem1 r=15 N=47] partial=672 agree=672 unique=174 e.g. fprem1 37f 40ef8000000000000001 40a08123456789abcdef D=79 -> 40bff4a159be7d74cf66 40a08123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=47
+  [fprem1 r=16 N=48] partial=711 agree=711 unique=178 e.g. fprem1 37f 40ef8000000000000001 c09f8123456789abcdef D=80 -> 40bee6fc28ade79202ee c09f8123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=48
+  [fprem1 r=17 N=49] partial=671 agree=671 unique=156 e.g. fprem1 37f c0f08000000000000001 409f8123456789abcdef D=81 -> c0becbb1c68cbbcc69fe 409f8123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=49
+  [fprem1 r=18 N=50] partial=700 agree=700 unique=182 e.g. fprem1 37f 40f08000000000000001 409e8123456789abcdef D=82 -> 40bd951d024a6441381e 409e8123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=50
+  [fprem1 r=19 N=51] partial=673 agree=673 unique=159 e.g. fprem1 37f 7013ccd46a1716f7269f 80007fffffffefffffff D=28691 -> 6fe09f1bfdd84173091a 80007fffffffefffffff sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=51
+  [fprem1 r=20 N=52] partial=697 agree=697 unique=170 e.g. fprem1 37f c0f18123456789abcdef 409d8000000000000001 D=84 -> c0bcbdbfb72ea61d950e 409d8000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=52
+  [fprem1 r=21 N=53] partial=664 agree=664 unique=172 e.g. fprem1 37f c8e9c9e2f3b5f200d521 48348200480000009010 D=181 -> c8b3d1f5cf436350bca0 48348200480000009010 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=53
+  [fprem1 r=22 N=54] partial=696 agree=696 unique=183 e.g. fprem1 37f 657fc040020004100002 da89801001419020005c D=2806 -> 6548d51aab7bc9ebc248 da89801001419020005c sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=54
+  [fprem1 r=23 N=55] partial=712 agree=712 unique=147 e.g. fprem1 37f c0f38123456789abcdef 409c8000000000000001 D=87 -> c0bbedfdb97530eca866 409c8000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=55
+  [fprem1 r=24 N=56] partial=755 agree=755 unique=193 e.g. fprem1 37f 40f38123456789abcdef 409b8000000000000001 D=88 -> 40badbfb72ea61d950ca 409b8000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=56
+  [fprem1 r=25 N=57] partial=703 agree=703 unique=193 e.g. fprem1 37f 40f48000000000000001 409b8123456789abcdef D=89 -> 40bae86390259ca09cb2 409b8123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=57
+  [fprem1 r=26 N=58] partial=840 agree=840 unique=239 e.g. fprem1 37f 7ffd8000000000000000 38000000000000001 D=32762 -> 7fc2f800000000000002 38000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=58
+  [fprem1 r=27 N=59] partial=1408 agree=1408 unique=403 e.g. fprem1 37f 3ffeffffffffffffffff 38000000000000000 D=16379 -> 3fc2f000000000000000 38000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=59
+  [fprem1 r=28 N=60] partial=2008 agree=2008 unique=619 e.g. fprem1 37f 3fff8000000000000000 38000000000000001 D=16380 -> 3fc2e000000000000002 38000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=60
+  [fprem1 r=29 N=61] partial=2719 agree=2719 unique=690 e.g. fprem1 37f 3fff8000000000000000 28000000000000001 D=16381 -> 3fc1c000000000000002 28000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=61
+  [fprem1 r=30 N=62] partial=3143 agree=3143 unique=517 e.g. fprem1 37f 3fff8000000000000000 8000000000000001 D=16382 -> 3fc08000000000000002 8000000000000001 sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=62
+  [fprem1 r=31 N=63] partial=3150 agree=3150 unique=1239 e.g. fprem1 37f 3fff8000000000000000 20008000000000000001 D=8191 -> 3f818000000000000000 20008000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=63
+#
+# Part 3, the differential run: x87scalediff --n 250000 --seed 7, every op (preset 1 and _p0)
+# under each rounding control on the corpus and the random tuples; failures=0: the model agrees.
+cpu: C AuthenticAMD ldbl=64/16 AMD EPYC 9R14
+model=spec fault=none seed=7 n=250000
+fscale nearest: checked=301816 failures=0
+fscale down: checked=301816 failures=0
+fscale up: checked=301816 failures=0
+fscale zero: checked=301816 failures=0
+fxtract nearest: checked=321854 failures=0
+fxtract down: checked=321854 failures=0
+fxtract up: checked=321854 failures=0
+fxtract zero: checked=321854 failures=0
+fprem nearest: checked=293231 failures=0
+fprem down: checked=293231 failures=0
+fprem up: checked=293231 failures=0
+fprem zero: checked=293231 failures=0
+fprem1 nearest: checked=293231 failures=0
+fprem1 down: checked=293231 failures=0
+fprem1 up: checked=293231 failures=0
+fprem1 zero: checked=293231 failures=0
+fscale_p0 nearest: checked=301816 failures=0
+fscale_p0 down: checked=301816 failures=0
+fscale_p0 up: checked=301816 failures=0
+fscale_p0 zero: checked=301816 failures=0
+fxtract_p0 nearest: checked=321854 failures=0
+fxtract_p0 down: checked=321854 failures=0
+fxtract_p0 up: checked=321854 failures=0
+fxtract_p0 zero: checked=321854 failures=0
+fprem_p0 nearest: checked=293231 failures=0
+fprem_p0 down: checked=293231 failures=0
+fprem_p0 up: checked=293231 failures=0
+fprem_p0 zero: checked=293231 failures=0
+fprem1_p0 nearest: checked=293231 failures=0
+fprem1_p0 down: checked=293231 failures=0
+fprem1_p0 up: checked=293231 failures=0
+fprem1_p0 zero: checked=293231 failures=0
+TOTAL checked=9681056 failures=0 errors=0

@@ -598,6 +598,50 @@ Ordinary (non-module) files can import it too.
   Tested on hardware under 156 control words (`x87execdiff`, unmasked
   exceptions through `SIGFPE`) and against TestFloat `extF80` at
   rounding precision 32 and 64. `docs/SPEC.md` §27.
+- x87 `fscale`, `fxtract`, `fprem` and `fprem1` with every exception
+  masked, at precision control extended, in the four rounding controls
+  (`X86Float/X87/Spec/Scale.lean`, `Ref/Scale.lean`, `Fast/Scale.lean`; the
+  API and hooks in `X86Float/X87/Scale.lean`): `Ext.fscaleWith rm`,
+  `Ext.fxtractWith` (the significand and the exponent, the two registers
+  the instruction writes), `Ext.fpremWith`, `Ext.fprem1With` and the forms
+  `Ext.fpremNWith`, `Ext.fprem1NWith` that take the partial-reduction
+  choice `N` as a parameter. The remainders return `C2` and the quotient
+  bits `C0 C3 C1` (`RemCodes`). On the AMD EPYC 9R14 `N = 32 + D mod 32`
+  (`amdPartialN`, which the APM's `FPREM` and `FPREM1` pages state and the
+  SDM leaves to the implementation), the partial case clears `C0 C3 C1`,
+  and a NaN result leaves `C0` and `C3` unchanged. The rules the hardware
+  settles are rows 17 to 25 of `docs/SPEC.md`, *Observed rules*, claimed
+  for the AMD EPYC 9R14 only, with the committed report
+  `tests/hw/x87/observations/AuthenticAMD-0x19-0x11/scale.txt`
+  (`scripts/x87-arith-tests.sh observe-scale`; header with CPU, microcode,
+  kernel, glibc and compiler). `fprem1`'s ties to even and the `−∞` of
+  `fxtract 0` are the APM's, where the SDM is vague. The fast `fscale` clamps the scale to
+  `±2^16`, with the theorem that the clamp changes no result
+  (`Fast.fscaleFin_clamp`). Reference and fast forms are proved equal to
+  the specification for every `N`; compiled code reaches rational code
+  only through `rndSlow` (the x87 routing check). Tested on hardware
+  (`x87scalediff`, with the condition codes preset to 1 and to 0) and by
+  the known answers of block `x87-scale-examples`. `docs/SPEC.md` §31.
+
+  Check record, 2026-12-22, AMD EPYC 9R14, branch `x87-fscale-fprem`
+  rebased on main at 82504fb, after the review of #112:
+  `scripts/x87-arith-tests.sh ci` part `scale` checked 9,681,056 cases
+  (eight stubs, four rounding controls, corpus and random) with 0
+  failures; the same harness with `--assume-uncharacterized` (the
+  comparison an uncharacterized CI runner gets) checked 6,643,144 and
+  skipped 3,037,912, 0 failures; parts `arith` and `exec` checked
+  658,550,900, 875,772 and 11,140,777 with 0 failures;
+  `scripts/x87-arith-tests.sh observe-scale` wrote `scale.txt` (88 cases
+  and 67,291 partial reductions, every one agreeing with the model; the
+  field-based alternative to row 18 fails 920 and 915; differential run
+  9,681,056 cases, 0 failures); `scripts/fault-injection.sh x87scale
+  x87scale-random` detected each of the 20 fault runs in every stub it
+  applies to (`undetected=0`); `lake -d tests test` checked 54,009,953
+  cases with 0 failures; `scripts/audit.sh` passed (22,111 theorems, 0 problems).
+  The exact comparisons of the observed rules (rows 17 to 25) run only on
+  a CPU with a committed report (`characterized`, from the driver's
+  `header`); elsewhere `x87scalediff` prints a notice and compares what
+  the SDM and the APM constrain, and the fault lines skip.
 - `AArch64Float.F128` (`AArch64Float/F128/`): binary128, C's `long
   double` on AArch64, on the value type `IEEEFloat.F128`. The policy
   `f128Policy` (`F128/Policy.lean`) is written from black-box observation
@@ -1295,7 +1339,7 @@ Ordinary (non-module) files can import it too.
 ## Notes for consumers
 
 - **AMD APM:** every x86 rule in `docs/SPEC.md` has been checked against the APM (Vol. 1 rev. 3.25, Vol. 4 rev. 3.27, Vol. 5 rev. 3.16), which is cited beside the SDM where it agrees. One rule moved from observed to specified: `fcomi` and `fucomi` raise DE for a denormal or pseudo-denormal operand, where the SDM contradicts itself and the APM's `FCOMI`/`FUCOMI` pages and Vol. 1 §6.3.3.3 state it. Disagreements between the SDM and the APM, where the specification follows the SDM: the upper bits of an FMA3 scalar destination (the APM says cleared; the SDM keeps them, and so does the AMD EPYC 9R14, `tests/hw/observations/AuthenticAMD-0x19-0x11/fma-upper.txt`); `#IA` for `fstp m80fp` (the APM's `FST` page does not except it); and `fld m32fp`/`m64fp` of a denormal with DE unmasked, which the note on the SDM's `FLD` page says still pushes the value, as both test machines do, where the APM's Vol. 1 Table 6-22 (and the SDM's own Vol. 1 §8.5.2) say `TOP` is unchanged. Disagreements where the specification follows the hardware against the SDM, with the APM on the hardware's side: the codes of an invalid `fcomi`/`fucomi` under unmasked IE (row 6; the APM's `FCOMI` page sets them with no condition on the mask). The APM disagrees with itself on `C1` after `fcomi`/`fucomi` (row 3) and on whether the next `fldcw` delivers a pending exception (row 7: Vol. 5 says yes, Vol. 1 §6.4.9 says no; the hardware does). The APM leaves the x87 NaN tie undefined, so it stays observed (row 1).
-- **Provenance:** `docs/SPEC.md`, *Sources, and what was observed*, gives the order of authority (IEEE 754-2019, the Intel SDM, read beside the AMD APM, or the Arm ARM, C11 Annex F, then observation) and lists the 16 observed rules, each with its machines and evidence, the behaviour observed but not modelled, the 8 chosen rules, and the places where the sources disagree. An observed rule is claimed for the machines named in its row. The microcode revision was not recorded on any machine, and the kernel was not recorded on the Graviton4. The x87 NaN tie (row 1) is observed on the AMD EPYC 9R14 for every arithmetic form, and on the Intel Xeon 8488C for the cases of `tests/hw/x87/observations/GenuineIntel-0x6-0x8f-m7i/check.txt`; kernel and microcode were not captured on that run.
+- **Provenance:** `docs/SPEC.md`, *Sources, and what was observed*, gives the order of authority (IEEE 754-2019, the Intel SDM, read beside the AMD APM, or the Arm ARM, C11 Annex F, then observation) and lists the 25 observed rules, each with its machines and evidence, the behaviour observed but not modelled, the 8 chosen rules, and the places where the sources disagree. An observed rule is claimed for the machines named in its row. The microcode revision is recorded only in `fma-upper.txt` and the x87 `scale.txt` (AMD EPYC 9R14, `0xa10115b`), and the kernel was not recorded on the Graviton4. Rows 17 to 25 (x87 `fscale`, `fxtract`, `fprem`, `fprem1`) are observed on the AMD EPYC 9R14 only. The x87 NaN tie (row 1) is observed on the AMD EPYC 9R14 for every arithmetic form, and on the Intel Xeon 8488C for the cases of `tests/hw/x87/observations/GenuineIntel-0x6-0x8f-m7i/check.txt`; kernel and microcode were not captured on that run.
 - **Native path:** compiled default-environment binary32 and binary64 arithmetic runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
 - **Decoding:** `decode` reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Proofs that want the fields rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`.
 - **C contract on signalling NaNs:** `-x`, `fabs`, `copysign` and a same-format conversion are exact for every operand, signalling NaNs included: only the sign-bit result (or the operand itself) is permitted. Other operations permit anything for a signalling operand (C11 F.2.1). The x86 `convertEval_permitted` takes `src ≠ dst`; `convertEval_permitted_self` covers a same-format `convertEval` of a non-signalling operand (`convertEval` quiets a signalling NaN, which is not permitted; the identity is, `convertPermitted_self`).

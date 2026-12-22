@@ -288,6 +288,20 @@ x87arith-cmp | flag jbit c1 swap pop | tests/.lake/build/bin/x87arithdiff --fami
 x87arith-vendor | flag jbit c1 swap late pop | tests/.lake/build/bin/x87arithdiff --family vendor --cws nearest --n 2000 --seed 1 --quiet
 x87arith-seq | ulp flag jbit c1 | tests/.lake/build/bin/x87arithdiff --family seq --cws up --n 5000 --seed 1 --quiet
 x87arith-lib | ulp flag zerosign | tests/.lake/build/bin/x87arithdiff --family lib --cws up --no-corpus --n 5000 --seed 1 --quiet
+# fscale, fxtract, fprem and fprem1 (x87scalediff, tests/hw/x87/arith.S),
+# each with C3 C2 C1 C0 preset to 1 and to 0.  `xexp` puts the exponent
+# fxtract leaves in ST(1) off by one; `qbit` flips the quotient bit in C0
+# of a complete fprem/fprem1; `c2` flips C2; `partialn` takes N = 63 in
+# every partial reduction; `unchanged` writes 0 for the codes the
+# instruction leaves unchanged; `late` reads the status word after an
+# `fld st(0); fstp` pair that clears C1 and keeps TOP, so only the C1
+# check can see it.  Each fault must be detected in every stub it applies
+# to (`undetected=0` on the TOTAL line: `late` does not apply to fxtract,
+# which always clears C1, nor `unchanged` to the `_p0` stubs).  The exact
+# comparisons rest on the observed rules of docs/SPEC.md §31, so on a CPU
+# without a committed report the lines skip (`--require-characterized`).
+x87scale | ulp xexp flag c1 qbit c2 partialn unchanged late | tests/.lake/build/bin/x87scalediff --require-characterized --cws up --n 2000 --seed 1 --quiet
+x87scale-random | ulp xexp flag c1 qbit c2 partialn unchanged late | tests/.lake/build/bin/x87scalediff --require-characterized --cws nearest --no-corpus --n 20000 --seed 1 --quiet
 # The x87 arithmetic and comparisons (extF80) against TestFloat.
 testfloat-x87-arith | swap ulp flag zerosign | tests/.lake/build/bin/testfloat --funcs extF80_add,extF80_sub,extF80_mul,extF80_div,extF80_sqrt,extF80_eq,extF80_le,extF80_lt,extF80_eq_signaling,extF80_le_quiet,extF80_lt_quiet --quiet
 # The x87 instructions under the full control word (x87execdiff,
