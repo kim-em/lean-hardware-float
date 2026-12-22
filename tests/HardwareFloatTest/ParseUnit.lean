@@ -66,6 +66,19 @@ def okSigned (s : String) (neg : Bool) (l : CLiteral) : Bool :=
 #guard ok (String.ofList (List.replicate 100000 '1') ++ ".") .decimal
   ((10 ^ 100000 - 1) / 9) 0 .double
 
+-- An infinity or NaN has no shortest decimal: `toShortestDecimal` prints it
+-- in the hex printer's form, never suffixed.  binary32 `+∞` is `0x7f800000`,
+-- not the largest finite value `3.4028235e38`.
+#guard Literal.toShortestDecimal Format.binary32 0x7f800000#32 == "inf"
+#guard Literal.toShortestDecimal Format.binary32 0x7f800000#32 true == "inf"
+#guard Literal.toShortestDecimal Format.binary32 0xff800000#32 true == "-inf"
+#guard Literal.toShortestDecimal Format.binary32 0x7f7fffff#32 true == "3.4028235e38f"
+#guard Literal.toShortestDecimal Format.binary32 0x7fc00000#32 == "qnan:0x0"
+#guard Literal.toShortestDecimal Format.binary64 0xfff8000000000000#64 == "-qnan:0x0"
+#guard Literal.toShortestDecimal Format.binary64 0x7ff0000000000001#64 == "snan:0x1"
+#guard Literal.toShortestDecimal Format.binary16 0x7c00#16 == "inf"
+#guard toString (F32.ofBits 0x7f800000#32) == Literal.toShortestDecimal Format.binary32 0x7f800000#32
+
 /-! ## The format-generic literal layer, compiled (block `literals`)
 
 On the accepted constants above, their signed forms and the printed strings
@@ -83,6 +96,8 @@ edge corpora:
   significand digits and magnitude) and on the documented examples;
 * the printers read back: `parseDecimalOutput` gives `toShortestDec`
   (with and without the `f` suffix), `readDecimalString` the encoding,
+  and on an infinity or NaN `toShortestDecimal` (with and without the
+  suffix) is `toHexString` and reads back through `parseHexOutput`,
   `Decimal.value` is the signed `Decimal.magnitude`, and `hexStringValue`
   (through `HexNum.value`) is the exact value;
 * the small helpers (`absDiff`, `CType.toSuffix`, `Bridge.sfxType`) and the
@@ -161,7 +176,10 @@ def printChecks : List (String × Bool) := Id.run do
       Literal.Bridge.decimalMagnitude sd == d.magnitude &&
       Literal.Bridge.decimalLiteral? sh == none && Literal.Bridge.sigDigits sh == 0 &&
       Literal.Bridge.decimalMagnitude sh == 0)
-    let hexOk := !fin || Literal.hexStringValue sh == Bits.toRat? b
+    let nonfinOk := fin || (sd == sh && Literal.toShortestDecimal f b true == sh &&
+      Literal.parseHexOutput f sd == some b && Literal.parseDecimalOutput sd == none &&
+      Literal.Bridge.decimalLiteral? sd == none)
+    let hexOk := (!fin || Literal.hexStringValue sh == Bits.toRat? b) && nonfinOk
     cs := (s!"print {formatName f} 0x{b.toNat}", decOk && hexOk) :: cs
   -- `HexNum` and `Decimal` equality on distinct printed values
   let hs := (printed.take 40).filterMap fun ⟨f, b⟩ =>

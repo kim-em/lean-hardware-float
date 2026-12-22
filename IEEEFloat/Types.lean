@@ -88,10 +88,14 @@ def toValueCharsFast {f : Format} (b : Bits f) : List Char :=
   unfold toValueCharsFast toValueChars toShortestDec
   rw [shortestCoreFast_eq]
 
+/-- The printed form is `toShortestDecimal` without the suffix, for every
+encoding. -/
+theorem toValueChars_eq (f : Format) (b : Bits f) :
+    String.ofList (toValueChars b) = toShortestDecimal f b := rfl
+
 /-- Off an infinity or NaN, the printed form is `toShortestDecimal`. -/
-theorem toValueChars_of_ne {f : Format} {b : Bits f} (h : b.bexp ≠ f.maxBExp) :
-    String.ofList (toValueChars b) = toShortestDecimal f b := by
-  simp [toValueChars, toShortestDecimal, h]
+theorem toValueChars_of_ne {f : Format} {b : Bits f} (_h : b.bexp ≠ f.maxBExp) :
+    String.ofList (toValueChars b) = toShortestDecimal f b := toValueChars_eq f b
 
 end Literal
 
