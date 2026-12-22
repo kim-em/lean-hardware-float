@@ -37,12 +37,14 @@ Add it to your `lakefile.toml`:
 [[require]]
 name = "hardwarefloat"
 git = "https://github.com/kim-em/lean-hardware-float"
-rev = "v4.38.0-rc1-patch1"
+rev = "v4.38.0-rc2-patch1"
 ```
 
-This release is built and tested on Lean `v4.38.0-rc1`; use the same
-toolchain in your `lean-toolchain`. Later releases on the same toolchain
-are tagged `-patch2`, `-patch3` and so on.
+This release is built and tested on Lean `v4.38.0-rc2`; use the same
+toolchain in your `lean-toolchain`. Releases are tagged after the toolchain
+they are built on, and later releases on the same toolchain are tagged
+`-patch2`, `-patch3` and so on. For Lean `v4.38.0-rc1`, use
+`v4.38.0-rc1-patch1`.
 
 Then `import X86Float` for x86-64, `import AArch64Float` for AArch64, or
 `import IEEEFloat` for the architecture-neutral core alone. Both
