@@ -241,6 +241,7 @@ instead (this hook replaces `toShortestDecimal_eq_impl` there). -/
 
 /-- `toShortestDecimal` with the search compiled as `shortestCoreInc`. -/
 def toShortestDecimalInc (f : Format) (b : Bits f) (suffix : Bool := false) : String :=
+  if b.bexp = f.maxBExp then String.ofList (toHexChars b) else
   let r := shortestCoreFast b
   String.ofList ((⟨b.sign, r.1, r.2⟩ : Decimal).render suffix)
 

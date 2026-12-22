@@ -366,6 +366,7 @@ theorem shortestCoreFast_eq {f : Format} (b : Bits f) : shortestCoreFast b = sho
 
 /-- `toShortestDecimal` with the search on natural numbers. -/
 def toShortestDecimalImpl (f : Format) (b : Bits f) (suffix : Bool := false) : String :=
+  if b.bexp = f.maxBExp then String.ofList (toHexChars b) else
   let r := shortestCoreFast b
   String.ofList ((⟨b.sign, r.1, r.2⟩ : Decimal).render suffix)
 
@@ -381,6 +382,7 @@ binary64. -/
   funext f b suffix
   unfold toShortestDecimal toShortestDecimalImpl toShortestDec
   rw [shortestCoreFast_eq]
+  split <;> rfl
 
 end Literal
 end IEEEFloat

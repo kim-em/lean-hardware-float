@@ -739,8 +739,14 @@ For a finite `b`, `toShortestDec b = ⟨neg, m, e⟩` denotes
 `d ddd` are the decimal digits of `m` (first digit nonzero unless `m = 0`),
 `X = e + (number of digits of m) − 1` in decimal, `-` only for a negative
 `X`, and `f` iff `suffix` is set (meant for binary32 constants). Examples:
-`1e0`, `5e-324`, `-0e0`, `1.7976931348623157e308`, `1e-1f`. Infinities
-and NaNs are not printed by this function (use `toHexString`).
+`1e0`, `5e-324`, `-0e0`, `1.7976931348623157e308`, `1e-1f`. An infinity
+or a NaN has no decimal: it prints as `toHexString` prints it, `[-]inf`,
+`[-]qnan:0xP` or `[-]snan:0xP`, with no suffix
+(`toShortestDecimal_of_not_finite`), so binary32 `0x7f800000` gives `inf`,
+not the largest finite value. This is the form of the value types'
+`ToString` (`Literal.toValueChars_eq`) and of the x87 and binary128
+printers, and `parseHexOutput` reads it back
+(`parseHexOutput_toShortestDecimal_of_not_finite`).
 
 The decimal is chosen as follows. Let `x = |b|` and `I` its rounding
 interval. For `k = 1, 2, …`, look at the two neighbours
@@ -758,7 +764,8 @@ where `x` itself is on the grid.
 | `toShortestDec_minimal` | If `readSigned f b.sign (m'·10^e') = b`, then `numDigits 10 m ≤ numDigits 10 m'`. |
 | `toShortestDec_closest` | If `numDigits 10 m' ≤ numDigits 10 m` and `m'·10^e'` reads back as `b`, then `|m·10^e − x| ≤ |m'·10^e' − x|`. If the two distances are equal and the values differ, then `m·10^e = c · 10^(⌊log₁₀ x⌋ − k + 1)` for an even `c`, where `k = numDigits 10 m`. |
 | `toShortestDec_m` | `m = 0` iff `b` is a zero; otherwise `m` has no trailing zero. |
-| `parseDecimalOutput_toShortestDecimal`, `readDecimalString_toShortestDecimal` | The string parses back to `⟨neg, m, e⟩` and the suffix flag, and reads back as `b`. |
+| `parseDecimalOutput_toShortestDecimal`, `readDecimalString_toShortestDecimal` | The string of a finite `b` parses back to `⟨neg, m, e⟩` and the suffix flag, and reads back as `b`. |
+| `toShortestDecimal_of_finite`, `toShortestDecimal_of_not_finite` | A finite `b` prints as `(toShortestDec b).render suffix`; an infinity or NaN as `toHexString f b`. |
 
 ### Printers through the public parser — `IEEEFloat/Literal/Bridge.lean`, `X86Float/Literal/Bridge.lean`
 

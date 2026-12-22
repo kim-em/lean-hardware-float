@@ -264,12 +264,12 @@ theorem isFinite_iff {f : Format} (b : Bits f) : b.isFinite = true ↔ b.bexp �
 
 /-- The constant `parseSigned` reads from the shortest decimal string: the
 sign, and exactly the printed significand and exponent. -/
-theorem parseSigned_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool) :
+theorem parseSigned_toShortestDecimal {f : Format} {b : Bits f} (hfin : b.bexp ≠ f.maxBExp) (sfx : Bool) :
     parseSigned (toShortestDecimal f b sfx) =
       .ok ((toShortestDec b).neg, ⟨.decimal, (toShortestDec b).m, (toShortestDec b).e, sfxType sfx⟩) := by
   obtain ⟨r, hr, hc⟩ := render_floatingConstant (toShortestDec b) sfx
   refine (parseSigned_ok_iff _ _ _).2 ⟨_, r, ?_, signOpt_ite _ _ rfl, hc⟩
-  unfold toShortestDecimal; rw [String.toList_ofList, hr]
+  rw [toShortestDecimal_of_finite hfin, String.toList_ofList, hr]
 
 /-- **Round trip of the shortest decimal through the public parser**, for any
 format: every finite `b`, including both zeros and subnormals. -/
@@ -277,7 +277,7 @@ theorem signedLiteral_toShortestDecimal {f : Format} (hf : f.WF) (b : Bits f)
     (hfin : b.bexp ≠ f.maxBExp) (sfx : Bool) :
     signedLiteral f (sfxType sfx) (toShortestDecimal f b sfx) =
       .ok (b, (roundBits f .nearestEven (decimalValue (toShortestDec b).m (toShortestDec b).e)).2) :=
-  (signedLiteral_ok_iff _ _ _ _ _).2 ⟨_, _, parseSigned_toShortestDecimal b sfx, rfl,
+  (signedLiteral_ok_iff _ _ _ _ _).2 ⟨_, _, parseSigned_toShortestDecimal hfin sfx, rfl,
     (readSigned_toShortestDec hf b hfin).symm, rfl⟩
 
 /-- The constant `parseSigned` reads from a finite hex string: `b`'s sign,
@@ -424,25 +424,25 @@ theorem signedLiteral_decimal {f : Format} (hf : f.WF) {ty : CType} {s : String}
   have hsg : b.sign = neg := by rw [hb]; exact readSigned_sign hf neg (decimalValue_nonneg m e)
   exact ⟨m, e, h1, h2, by rw [hsg]; exact hb.symm⟩
 
-theorem decimalLiteral?_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool) :
+theorem decimalLiteral?_toShortestDecimal {f : Format} {b : Bits f} (hfin : b.bexp ≠ f.maxBExp) (sfx : Bool) :
     decimalLiteral? (toShortestDecimal f b sfx) =
       some ((toShortestDec b).neg, ⟨.decimal, (toShortestDec b).m, (toShortestDec b).e, sfxType sfx⟩) := by
-  unfold decimalLiteral?; rw [parseSigned_toShortestDecimal]; rfl
+  unfold decimalLiteral?; rw [parseSigned_toShortestDecimal hfin]; rfl
 
 /-- The shortest decimal string has `numDigits 10 (toShortestDec b).m`
 significant digits (its significand has no trailing zeros). -/
-theorem sigDigits_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool) :
+theorem sigDigits_toShortestDecimal {f : Format} {b : Bits f} (hfin : b.bexp ≠ f.maxBExp) (sfx : Bool) :
     sigDigits (toShortestDecimal f b sfx) = numDigits 10 (toShortestDec b).m := by
-  unfold sigDigits; rw [decimalLiteral?_toShortestDecimal]
+  unfold sigDigits; rw [decimalLiteral?_toShortestDecimal hfin]
   simp only
   apply sigDigitsNat_of_mod
   by_cases h : (toShortestDec b).m = 0
   · exact .inl h
   · exact .inr ((toShortestDec_m b).2 h)
 
-theorem decimalMagnitude_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool) :
+theorem decimalMagnitude_toShortestDecimal {f : Format} {b : Bits f} (hfin : b.bexp ≠ f.maxBExp) (sfx : Bool) :
     decimalMagnitude (toShortestDecimal f b sfx) = (toShortestDec b).magnitude := by
-  unfold decimalMagnitude; rw [decimalLiteral?_toShortestDecimal]; rfl
+  unfold decimalMagnitude; rw [decimalLiteral?_toShortestDecimal hfin]; rfl
 
 /-- **Minimality, on strings accepted by the public parser.**  Every
 optionally signed decimal string that the public signed parser (any format
@@ -453,7 +453,7 @@ theorem sigDigits_toShortestDecimal_le {f : Format} (hf : f.WF) (b : Bits f)
     (hs : signedLiteral f ty s = .ok (b, fl)) (hd : (decimalLiteral? s).isSome) :
     sigDigits (toShortestDecimal f b sfx) ≤ sigDigits s := by
   obtain ⟨m, e, h1, -, h3⟩ := signedLiteral_decimal hf hs hd
-  rw [sigDigits_toShortestDecimal, h1]
+  rw [sigDigits_toShortestDecimal hfin, h1]
   exact toShortestDec_minimal hf b hfin m e h3
 
 /-- **Closeness, on strings accepted by the public parser, with the tie
@@ -475,8 +475,8 @@ theorem toShortestDecimal_closest {f : Format} (hf : f.WF) (b : Bits f)
         ∃ c : Nat, c % 2 = 0 ∧ decimalMagnitude (toShortestDecimal f b sfx) =
           (c : Rat) * 10 ^ (decExp (magnitude b) - sigDigits (toShortestDecimal f b sfx) + 1)) := by
   obtain ⟨m, e, h1, h2, h3⟩ := signedLiteral_decimal hf hs hd
-  rw [sigDigits_toShortestDecimal, h1] at hk
-  rw [sigDigits_toShortestDecimal, decimalMagnitude_toShortestDecimal, h2]
+  rw [sigDigits_toShortestDecimal hfin, h1] at hk
+  rw [sigDigits_toShortestDecimal hfin, decimalMagnitude_toShortestDecimal hfin, h2]
   exact toShortestDec_closest hf b hfin m e hk h3
 
 end IEEEFloat.Literal.Bridge

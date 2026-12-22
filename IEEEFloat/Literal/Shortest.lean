@@ -16,7 +16,11 @@ significant digits that reads back (nearest-even rounding of the
 magnitude, then the sign) as the finite `b`, and among those the one
 closest to `|b|`, exact ties going to the even multiplier on the grid.
 `toShortestDecimal f b suffix` renders it as `[-]D[.DDD]e[-]X[f]`, the `f`
-only when `suffix` is set (meant for binary32).
+only when `suffix` is set (meant for binary32).  An infinity or NaN has no
+decimal: `toShortestDecimal` prints it as `toHexString` does, `[-]inf`,
+`[-]qnan:0xP` or `[-]snan:0xP`, never suffixed
+(`toShortestDecimal_of_not_finite`), the same form as the value types'
+`ToString`.
 
 The round trip, minimality and closeness are `readSigned_toShortestDec`,
 `toShortestDec_minimal` and `toShortestDec_closest`; the same facts for
@@ -841,10 +845,28 @@ def Decimal.render (d : Decimal) (suffix : Bool) : List Char :=
      | [] => []) ++
     'e' :: decExpChars E ++ (if suffix then ['f'] else [])
 
-/-- Shortest round-trip decimal printing (see the module documentation for
-the grammar).  `suffix` appends C's `f` (meant for binary32). -/
+/-- Shortest round-trip decimal printing of a finite encoding (see the
+module documentation for the grammar); `suffix` appends C's `f` (meant for
+binary32).  An infinity or NaN prints in the hex printer's form (`[-]inf`,
+`[-]qnan:0xP`, `[-]snan:0xP`), never suffixed. -/
 def toShortestDecimal (f : Format) (b : Bits f) (suffix : Bool := false) : String :=
-  String.ofList ((toShortestDec b).render suffix)
+  String.ofList (if b.bexp = f.maxBExp then toHexChars b else (toShortestDec b).render suffix)
+
+/-- A finite encoding prints as its shortest decimal. -/
+theorem toShortestDecimal_of_finite {f : Format} {b : Bits f} (hfin : b.bexp ≠ f.maxBExp)
+    (sfx : Bool) : toShortestDecimal f b sfx = String.ofList ((toShortestDec b).render sfx) := by
+  simp [toShortestDecimal, hfin]
+
+/-- An infinity or NaN prints as `toHexString` prints it: `[-]inf`,
+`[-]qnan:0xP` or `[-]snan:0xP`, with no suffix. -/
+theorem toShortestDecimal_of_not_finite {f : Format} {b : Bits f} (h : b.bexp = f.maxBExp)
+    (sfx : Bool) : toShortestDecimal f b sfx = toHexString f b := by
+  simp [toShortestDecimal, toHexString, hexSuffixChars, h]
+
+/-- `parseHexOutput` reads an infinity or NaN back from `toShortestDecimal`. -/
+theorem parseHexOutput_toShortestDecimal_of_not_finite {f : Format} (hf : f.WF) {b : Bits f}
+    (h : b.bexp = f.maxBExp) (sfx : Bool) : parseHexOutput f (toShortestDecimal f b sfx) = some b := by
+  rw [toShortestDecimal_of_not_finite h]; exact parseHexOutput_toHexString hf b
 
 def parseExpTail (cs : List Char) : Option (Int × Bool) :=
   let (negE, r) := match cs with
@@ -978,9 +1000,10 @@ theorem parseDecimalChars_render (d : Decimal) (sfx : Bool) :
       lia
 
 /-- **The string renders the decimal faithfully.** -/
-theorem parseDecimalOutput_toShortestDecimal {f : Format} (b : Bits f) (sfx : Bool) :
-    parseDecimalOutput (toShortestDecimal f b sfx) = some (toShortestDec b, sfx) := by
-  unfold parseDecimalOutput toShortestDecimal
+theorem parseDecimalOutput_toShortestDecimal {f : Format} {b : Bits f} (hfin : b.bexp ≠ f.maxBExp)
+    (sfx : Bool) : parseDecimalOutput (toShortestDecimal f b sfx) = some (toShortestDec b, sfx) := by
+  rw [toShortestDecimal_of_finite hfin]
+  unfold parseDecimalOutput
   rw [String.toList_ofList]
   exact parseDecimalChars_render _ sfx
 
@@ -997,7 +1020,7 @@ theorem readDecimalString_toShortestDecimal {f : Format} (hf : f.WF) (b : Bits f
     (hfin : b.bexp ≠ f.maxBExp) (sfx : Bool) :
     readDecimalString f (toShortestDecimal f b sfx) = some b := by
   unfold readDecimalString
-  rw [parseDecimalOutput_toShortestDecimal]
+  rw [parseDecimalOutput_toShortestDecimal hfin]
   simp only [Option.map_some]
   rw [readSigned_toShortestDec hf b hfin]
 
