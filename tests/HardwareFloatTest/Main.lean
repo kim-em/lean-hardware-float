@@ -47,6 +47,7 @@ import HardwareFloatTest.F128DivSqrt
 import HardwareFloatTest.X87TinyArith
 import HardwareFloatTest.LibmTiny
 import HardwareFloatTest.X87ArithExamples
+import HardwareFloatTest.X87ScaleExamples
 import HardwareFloatTest.X87CView
 import HardwareFloatTest.X87PathCount
 import HardwareFloatTest.X87PathCountPC
@@ -101,6 +102,8 @@ double` literal entry points (block `x87-literals`,
 of each class (block `x87-print`, `HardwareFloatTest.X87PrintExamples`), the
 x87 arithmetic and comparison bit examples (block
 `x87-arith-examples`, `HardwareFloatTest.X87ArithExamples`), the x87
+`fscale`, `fxtract`, `fprem` and `fprem1` known answers (block
+`x87-scale-examples`, `HardwareFloatTest.X87ScaleExamples`), the x87
 arithmetic, `fma` and comparisons on tiny explicit-bit formats against an
 independent model (block `x87-tiny-arith`, `HardwareFloatTest.X87TinyArith`),
 spot cases of the x87 hardware reports against the `exec…`
@@ -207,6 +210,7 @@ def main (args : List String) : IO UInt32 := do
       ("f128-print", F128PrintExamples.check cfg.quiet),
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
       ("x87-arith-examples", X87ArithExamples.check cfg.quiet),
+      ("x87-scale-examples", X87ScaleExamples.check cfg.quiet),
       ("x87-tiny-arith", X87TinyArith.check cfg.fault cfg.maxReport),
       ("libm-tiny", LibmTiny.check cfg.fault cfg.maxReport),
       ("libm-kat", LibmKat.check cfg.quiet),
