@@ -354,6 +354,42 @@ theorem roundInt_representable (hf : f.WF) (hpe : f.fracBits ≤ f.bias) (rm : R
         rw [hrat]
         cases a.sign <;> simp [Value.signRat, Rat.intCast_natCast] <;> grind
 
+/-- A finite operand that is not an integer rounds to an integer of
+magnitude at most `2^fracBits`: its exponent is negative, so its
+magnitude is below `2^fracBits`. -/
+theorem roundInt_natAbs_le_of_ne (rm : RoundingMode) (a : Bits f) (hm : a.bexp ≠ f.maxBExp)
+    (hne : (Spec.roundInt f rm (decode a) : Rat) ≠ (decode a).rat) :
+    (Spec.roundInt f rm (decode a)).natAbs ≤ 2 ^ f.fracBits := by
+  have hd := decode_finite hm
+  rw [← roundIntI_eq] at hne ⊢
+  have hsig : (decode a).sig = if a.bexp = 0 then a.frac else 2 ^ f.fracBits + a.frac := by
+    rw [hd]; rfl
+  have hqe : (decode a).qexp = ((max a.bexp 1 : Nat) : Int) - f.bias - f.fracBits := by
+    rw [hd]; rfl
+  have hsgn : (decode a).sign = a.sign := by rw [hd]; rfl
+  have hfr := Bits.frac_lt a
+  have hsl : (decode a).sig < 2 ^ (f.fracBits + 1) := by
+    rw [hsig, Nat.pow_succ]; split <;> lia
+  by_cases hA : f.bias + f.fracBits ≤ max a.bexp 1
+  · have hq0 : 0 ≤ (decode a).qexp := by rw [hqe]; lia
+    exact absurd ((isIntI_iff f rm (decode a)).2 (isIntI_of_qexp_nonneg (decode a) hq0)) hne
+  · generalize hk : f.bias + f.fracBits - max a.bexp 1 = k
+    have hk1 : 1 ≤ k := by lia
+    have hqk : (decode a).qexp = -(k : Int) := by rw [hqe]; lia
+    obtain ⟨hRI, -⟩ := roundIntI_of_qexp_neg rm (decode a) hqk hk1
+    rw [hRI, hsgn]
+    generalize ht : (roundDiv rm a.sign (decode a).sig (2 ^ k)).1 = t
+    have htb : t ≤ 2 ^ f.fracBits := by
+      have : (decode a).sig / 2 ^ k ≤ (decode a).sig / 2 := by
+        apply Nat.div_le_div_left _ (by decide)
+        calc 2 = 2 ^ 1 := rfl
+          _ ≤ 2 ^ k := Nat.pow_le_pow_right (by decide) hk1
+      rw [Nat.pow_succ] at hsl
+      have := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hsl)
+      rcases roundDiv_fst_cases rm a.sign (decode a).sig (2 ^ k) with h | h <;> rw [ht] at h <;>
+        rw [h] <;> lia
+    split <;> simp <;> lia
+
 /-- **`roundIntegralN` is `Spec.roundIntegral`**, for every policy and every
 format with `fracBits ≤ bias`. -/
 theorem roundIntegralN_eq (P : Policy) (hf : f.WF) (hpe : f.fracBits ≤ f.bias) (rm : RoundingMode)

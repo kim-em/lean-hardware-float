@@ -171,7 +171,8 @@ def ldDirect : String → Option String
   -- `F128.roundIntegralWith` (`lrintl` also on `truncInt64With`)
   | "rint" | "rintWith" | "nearbyint" | "nearbyintWith" | "trunc" | "truncWith" | "floor"
   | "floorWith" | "ceil" | "ceilWith" | "round" | "roundWith" | "roundeven" | "roundevenWith"
-  | "lrint" | "lrintWith" | "llrint" | "llrintWith" | "roundFns" => some "roundIntegralWith"
+  | "lrint" | "lrintWith" | "lrintFast" | "llrint" | "llrintWith" | "roundFns" =>
+    some "roundIntegralWith"
   | s => some s
 
 /-- Every `C.LongDouble` entry but `binEval` and `unEval` (whose calls are

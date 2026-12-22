@@ -119,7 +119,7 @@ theorem lrint_permitted (rm : RoundingMode) (a : T) :
     LrintPermitted (f := Format.binary64) rm 64 a.toBits (lrintWith rm a).1.toBitVec (lrintWith rm a).2 := by
   have := IEEEFloat.C.lrint_comp_permitted (aarch64Policy Env.default) (f := Format.binary64) (by decide)
     (by decide) rfl (aarch64Policy_nan_lawful _) (quietsQNaN (by decide)) 64
-    (fun b => by unfold aarch64Policy basePolicy saturate; exact ⟨rfl, rfl⟩) rm a.toBits
+    (fun b => by unfold aarch64Policy basePolicy saturate; exact ⟨rfl, rfl, rfl⟩) (by decide) rm a.toBits
   simpa [lrintWith, F64.frintxWith, F64.frintWith, F64.cvtzs64With, Spec.frint, Spec.toFixed,
     IEEEFloat.F64.lift] using this
 
@@ -182,7 +182,7 @@ theorem lrint_permitted (rm : RoundingMode) (a : T) :
     LrintPermitted (f := Format.binary32) rm 64 a.toBits (lrintWith rm a).1.toBitVec (lrintWith rm a).2 := by
   have := IEEEFloat.C.lrint_comp_permitted (aarch64Policy Env.default) (f := Format.binary32) (by decide)
     (by decide) rfl (aarch64Policy_nan_lawful _) (quietsQNaN (by decide)) 64
-    (fun b => by unfold aarch64Policy basePolicy saturate; exact ⟨rfl, rfl⟩) rm a.toBits
+    (fun b => by unfold aarch64Policy basePolicy saturate; exact ⟨rfl, rfl, rfl⟩) (by decide) rm a.toBits
   simpa [lrintWith, F32.frintxWith, F32.frintWith, F32.cvtzs64With, Spec.frint, Spec.toFixed,
     IEEEFloat.F32.lift] using this
 
@@ -216,11 +216,37 @@ def roundWith (_rm : RoundingMode) (a : T) : T × Flags := F128.roundIntegralWit
 def roundevenWith (_rm : RoundingMode) (a : T) : T × Flags :=
   F128.roundIntegralWith .nearestEven false a
 @[inherit_doc roundevenWith] def roundeven (a : T) : T := (roundevenWith .nearestEven a).1
-/-- `lrintl`: `rintl`, then the truncating conversion to 64 bits. -/
+/-- `lrintl`: the conversion to a 64-bit integer in the direction `rm`, as
+one operation (C11 F.10.6.5): inexact when the integer differs from `a`;
+out of range, invalid without inexact. -/
 def lrintWith (rm : RoundingMode) (a : T) : Int64 × Flags :=
-  let r := rintWith rm a
-  let c := F128.truncInt64With r.1
-  (c.1, r.2 ||| c.2)
+  let r := Spec.toInt F128.f128Policy F128.fmt rm true 64 a.toBits; (Int64.ofBitVec r.1, r.2)
+
+/-- `lrintWith` on the compiled kernels: a finite operand is rounded to an
+integral value and converted toward zero, keeping the rounding's inexact
+flag only when the result is in range; a NaN or an infinity converts as
+toward zero. -/
+def lrintFast (rm : RoundingMode) (a : T) : Int64 × Flags :=
+  if a.isFinite then
+    let r := F128.roundIntegralWith rm true a
+    let c := F128.truncInt64With r.1
+    (c.1, if c.2.invalid then c.2 else r.2 ||| c.2)
+  else F128.truncInt64With a
+
+@[csimp] theorem lrintWith_eq_fast : @lrintWith = @lrintFast := by
+  funext rm a
+  unfold lrintWith lrintFast F128.truncInt64With
+  cases ha : a.isFinite
+  · rw [ite_eq_right (by simp)]
+    have : Bits.isFinite (f := F128.fmt) a.toBits = false := ha
+    rw [IEEEFloat.C.toInt_of_not_finite _ rfl rm true 64 _ this]
+  · rw [ite_eq_left rfl]
+    have : Bits.isFinite (f := F128.fmt) a.toBits = true := ha
+    rw [IEEEFloat.C.toInt_finite_comp F128.f128Policy (by decide) (by decide) rfl
+      F128.f128Policy_nan_lawful 64 (fun b c h => by simp [F128.f128Policy, F128.saturateSign, h])
+      (fun b => rfl) rm _ this]
+    simp
+
 @[inherit_doc lrintWith] def lrint (a : T) : Int64 := (lrintWith .nearestEven a).1
 /-- `llrintl`: as `lrintl`. -/
 def llrintWith (rm : RoundingMode) (a : T) : Int64 × Flags := lrintWith rm a
@@ -250,10 +276,9 @@ theorem round_permitted (rm : RoundingMode) (fn : RoundFn) (g : RoundingMode →
 theorem lrint_permitted (rm : RoundingMode) (a : T) :
     LrintPermitted (f := Format.binary128) rm 64 a.toBits (lrintWith rm a).1.toBitVec
       (lrintWith rm a).2 := by
-  have := IEEEFloat.C.lrint_comp_permitted F128.f128Policy (f := Format.binary128) (by decide)
-    (by decide) rfl F128.f128Policy_nan_lawful quietsQNaN128 64
-    (fun b => ⟨rfl, rfl⟩) rm a.toBits
-  simpa [lrintWith, rintWith, F128.truncInt64With] using this
+  have := IEEEFloat.C.toInt_rm_permitted F128.f128Policy (f := Format.binary128) rfl 64
+    (fun _ => ⟨rfl, rfl, rfl⟩) rm a.toBits
+  simpa [lrintWith] using this
 
 theorem llrint_permitted (rm : RoundingMode) (a : T) :
     LrintPermitted (f := Format.binary128) rm 64 a.toBits (llrintWith rm a).1.toBitVec

@@ -69,7 +69,7 @@ theorem round_permitted (hf : f.WF) (hpe : f.fracBits ≤ f.bias) (fn : RoundFn)
 theorem cvt_permitted (rm : RoundingMode) (a : Bits f) :
     LrintPermitted rm 64 a (Spec.toInt x86Policy f rm true 64 a).1
       (Spec.toInt x86Policy f rm true 64 a).2 :=
-  IEEEFloat.C.toInt_rm_permitted x86Policy rfl 64 (fun _ => ⟨rfl, rfl⟩) rm a
+  IEEEFloat.C.toInt_rm_permitted x86Policy rfl 64 (fun _ => ⟨rfl, rfl, rfl⟩) rm a
 
 namespace Double
 

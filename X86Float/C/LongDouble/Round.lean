@@ -196,7 +196,7 @@ private theorem lrintOp_permitted (rm : RoundingMode) (o : Option (Bits X87.fmt 
     OnOperand (fun a => LrintPermitted rm 64 a (lrintOp rm o).1 (lrintOp rm o).2) o := by
   rcases o with _ | ⟨a, d⟩
   · trivial
-  exact IEEEFloat.C.toInt_rm_permitted x87Policy (f := X87.fmt) rfl 64 (fun _ => ⟨rfl, rfl⟩) rm a
+  exact IEEEFloat.C.toInt_rm_permitted x87Policy (f := X87.fmt) rfl 64 (fun _ => ⟨rfl, rfl, rfl⟩) rm a
 
 /-- `(Int64.ofBitVec r.1, r.2)` carries a property of the word `r.1`
 (stated on a variable `r`, so the kernel never reduces the operation). -/

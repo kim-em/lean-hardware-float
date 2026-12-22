@@ -119,6 +119,34 @@ example (env : Env) {a b a' b' : BitVec 64}
     IEEEFloat.C.NaNRel (Spec.fadd Format.binary64 env a b).1 (Spec.fadd Format.binary64 env a' b').1 :=
   C.NaNRel.fadd Format.binary64_wf env ha hb
 
+/-! ## `lrintl` and `llrintl`
+
+One conversion in the rounding direction (C11 F.10.6.5), not `rintl`
+followed by a conversion: `2^63 - 0.5` rounds to `2^63` in the nearest
+modes and upward, which is out of range, so the result is invalid without
+inexact.  Each row is the operand's bits, the direction, the integer, and
+the invalid and inexact flags; the compiled kernel (`lrintFast`, through
+the `@[csimp]` hook) and the specification (`Spec.toInt`) both give it. -/
+
+#guard
+  let pos : BitVec 128 := 0x403DFFFFFFFFFFFFFFFE000000000000#128  -- 2^63 - 0.5
+  let neg : BitVec 128 := 0xC03E0000000000000001000000000000#128  -- -2^63 - 0.5
+  let rows : List (BitVec 128 × RoundingMode × Int × Bool × Bool) :=
+    [(pos, .nearestEven, 2 ^ 63 - 1, true, false), (pos, .nearestAway, 2 ^ 63 - 1, true, false),
+     (pos, .up, 2 ^ 63 - 1, true, false), (pos, .down, 2 ^ 63 - 1, false, true),
+     (pos, .towardZero, 2 ^ 63 - 1, false, true),
+     (neg, .nearestEven, -2 ^ 63, false, true), (neg, .nearestAway, -2 ^ 63, true, false),
+     (neg, .up, -2 ^ 63, false, true), (neg, .down, -2 ^ 63, true, false),
+     (neg, .towardZero, -2 ^ 63, false, true),
+     (0x3FFF8000000000000000000000000000#128, .nearestEven, 2, false, true)]  -- 1.5
+  rows.all fun (a, rm, v, inv, inx) =>
+    let r := C.LongDouble.lrintWith rm (F128.ofBits a)
+    let l := C.LongDouble.llrintWith rm (F128.ofBits a)
+    let s := Spec.toInt F128.f128Policy F128.fmt rm true 64 a
+    r.1.toInt == v && r.2.invalid == inv && r.2.precision == inx &&
+      l.1.toInt == v && l.2.invalid == inv && l.2.precision == inx &&
+      s.1.toInt == v && s.2.invalid == inv && s.2.precision == inx
+
 /-! ## The whole C view under `open AArch64Float.C`
 
 The target-independent operations (`IEEEFloat.C.Double.isnan` …) are
