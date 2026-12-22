@@ -176,6 +176,28 @@ def expOpt (letters : List Char) : List Char → Int × Nat
     else (0, 0)
   | [] => (0, 0)
 
+/-- `expOpt` reading the exponent digits with `Parse.numeralFast`
+(`O(M(n) log n)` in the number `n` of digits, instead of the quadratic
+digit-by-digit accumulation).  Compiled code uses this (`expOpt_eq_fast`). -/
+def expOptFast (letters : List Char) : List Char → Int × Nat
+  | c :: r =>
+    if c ∈ letters then
+      match sign r with
+      | (neg, k, r') =>
+        match span 10 r' with
+        | (ds, _) =>
+          if ds = [] then (0, 0)
+          else (if neg then -(Parse.numeralFast 10 ds : Int) else (Parse.numeralFast 10 ds : Int),
+            1 + k + ds.length)
+    else (0, 0)
+  | [] => (0, 0)
+
+@[csimp] theorem expOpt_eq_fast : @expOpt = @expOptFast := by
+  funext letters cs
+  cases cs with
+  | nil => rfl
+  | cons c r => simp only [expOpt, expOptFast, Parse.numeralFast_eq]
+
 /-- A hexadecimal number after `0x`/`0X`. -/
 def hexNum (cs : List Char) : Option (Subject × Nat) :=
   (mantissa 16 cs).map fun (ds, nf, k, r) =>
@@ -237,8 +259,9 @@ end Scan
 
 /-- The outcome of a `strtod`-family call: the returned value, the
 floating-point exceptions raised, the characters consumed (`endptr - nptr`;
-`0` when there is no subject sequence) and whether `errno` is set to
-`ERANGE`. -/
+`0` when there is no subject sequence) and whether the call stores `ERANGE`
+in `errno`.  When `erange` is `false` the call does not store to `errno`,
+which keeps the value it had before the call. -/
 structure Result (α : Type) where
   value : α
   flags : Flags
@@ -268,6 +291,50 @@ def payloadOf (q : List Char) : Nat :=
   match v with
   | some n => min n (2 ^ 64 - 1)
   | none => 0
+
+/-- `min (numeral b ds) c`, saturating at `c` after every digit, so that the
+accumulator never exceeds `c · b + b`. -/
+def numeralSat (b c : Nat) (ds : List Char) : Nat :=
+  ds.foldl (fun acc ch => min (acc * b + digitValue ch) c) 0
+
+private theorem foldl_sat (b c : Nat) (hb : 1 ≤ b) (ds : List Char) (acc : Nat) :
+    ds.foldl (fun acc ch => min (acc * b + digitValue ch) c) (min acc c) =
+      min (ds.foldl (fun acc ch => acc * b + digitValue ch) acc) c := by
+  induction ds generalizing acc with
+  | nil => rfl
+  | cons d ds ih =>
+    simp only [List.foldl_cons]
+    have h : min (min acc c * b + digitValue d) c = min (acc * b + digitValue d) c := by
+      by_cases hac : acc ≤ c
+      · rw [Nat.min_eq_left hac]
+      · have h1 : c ≤ c * b := Nat.le_mul_of_pos_right c hb
+        have h2 : c * b ≤ acc * b := Nat.mul_le_mul_right b (by lia)
+        rw [Nat.min_eq_right (by lia : c ≤ acc), Nat.min_eq_right (by lia), Nat.min_eq_right (by lia)]
+    rw [h, ih]
+
+theorem numeralSat_eq (b c : Nat) (hb : 1 ≤ b) (ds : List Char) :
+    numeralSat b c ds = min (numeral b ds) c := by
+  have := foldl_sat b c hb ds 0
+  rw [Nat.zero_min] at this
+  exact this
+
+/-- `payloadOf` with the integer saturated at `2^64 − 1` as it is read
+(`numeralSat`), so a long payload costs linear work.  Every character is
+still checked, so a trailing invalid one still gives `0`.  Compiled code
+uses this (`payloadOf_eq_impl`). -/
+def payloadOfImpl (q : List Char) : Nat :=
+  match q with
+  | '0' :: x :: r =>
+    if x = 'x' ∨ x = 'X' then
+      if r ≠ [] ∧ r.all isHexDigit then numeralSat 16 (2 ^ 64 - 1) r else 0
+    else if (x :: r).all isOctDigit then numeralSat 8 (2 ^ 64 - 1) (x :: r) else 0
+  | [] => 0
+  | q => if q.all isDecDigit then numeralSat 10 (2 ^ 64 - 1) q else 0
+
+@[csimp] theorem payloadOf_eq_impl : @payloadOf = @payloadOfImpl := by
+  funext q
+  unfold payloadOf payloadOfImpl
+  split <;> (try split) <;> (try split) <;> simp_all [numeralSat_eq]
 
 /-- The quiet NaN of `NAN` or `NAN(seq)` with sign `neg`: the payload of
 `seq` (`payloadOf`) modulo `2^(p−1)` as the trailing significand field,
@@ -303,7 +370,8 @@ def toBits (t : Tininess) (f : Format) (rm : RoundingMode) (s : String) : Result
 
 /-- `convert` with bounded work: the magnitude is rounded by the digit
 converter (`LitConv.DLit.toBits`, with tininess before rounding
-`LitConv.DLit.toBitsBefore`) in the mode with the directions exchanged
+`LitConv.DLit.toBitsBeforeFast`; both finish a decimal with the Clinger
+fast path where it applies) in the mode with the directions exchanged
 for a negative subject, then negated. -/
 def convertImpl (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool) : Subject → Bits f × Flags
   | .num k ds e =>
@@ -311,7 +379,7 @@ def convertImpl (t : Tininess) (f : Format) (rm : RoundingMode) (neg : Bool) : S
     let rm' := if neg then rm.swapDir else rm
     let r := match t with
       | .afterRounding => LitConv.DLit.toBits f rm' l
-      | .beforeRounding => LitConv.DLit.toBitsBefore f rm' l
+      | .beforeRounding => LitConv.DLit.toBitsBeforeFast f rm' l
     (if neg then Spec.neg f r.1 else r.1, r.2)
   | .inf => (encode (Value.inf (f := f) neg), {})
   | .nan seq => (nanBits f neg seq, {})
@@ -415,10 +483,10 @@ private theorem dlit_round (t : Tininess) (f : Format) (rm : RoundingMode) (k : 
     (e : Int) :
     (match t with
       | .afterRounding => LitConv.DLit.toBits f rm ⟨k, ds, e, .double⟩
-      | .beforeRounding => LitConv.DLit.toBitsBefore f rm ⟨k, ds, e, .double⟩) =
+      | .beforeRounding => LitConv.DLit.toBitsBeforeFast f rm ⟨k, ds, e, .double⟩) =
       roundBitsWith t f rm (numValue k ds e) := by
   cases t
-  · rw [LitConv.DLit.toBitsBefore_eq]; rfl
+  · rw [LitConv.DLit.toBitsBeforeFast_eq, LitConv.DLit.toBitsBefore_eq]; rfl
   · rw [IEEEFloat.DLit.toBits_eq]
     unfold CLiteral.toBits numValue CLiteral.value ofDecimal ofHex roundBits DLit.toCLiteral
     cases k <;> rfl

@@ -686,7 +686,10 @@ later `@[csimp]` that takes precedence).
 `Strtod.toBits t f rm s` is C11 7.22.1.3 on the string `s`, result format
 `f`, rounding direction `rm`, tininess rule `t`.  It returns a
 `Strtod.Result`: the value, the flags, `consumed` (`endptr - nptr`) and
-`erange` (`errno == ERANGE`).  This is a separate grammar from
+`erange`, whether the call stores `ERANGE` in `errno`.  When `erange` is
+`false` the call does not store to `errno`, so a caller modelling C keeps
+the value `errno` had before (C11 7.5p3: no library function sets it to
+zero).  This is a separate grammar from
 `parseCFloat`, which is unchanged.
 
 - **Subject sequence.** Leading white space (`isSpace`: space, `\t`, `\n`,
@@ -720,8 +723,12 @@ The C views fix the formats and the tininess rule:
 `AArch64Float.C.strtod`/`strtof`/`strtold` give `F64`, `F32` and `F128`
 (tininess before rounding).  Each has a `…With rm` form; the plain one rounds
 to nearest.  Compiled code runs `Strtod.toBitsImpl`, which converts the
-magnitude through the Clinger fast path of `DLit.toBits` (`toBits_eq_impl`,
-`convert_eq_impl`, from `roundBitsWith_neg`).
+magnitude through the Clinger fast path of `DLit.toBits` or, with tininess
+before rounding, `DLit.toBitsBeforeFast` (`toBits_eq_impl`,
+`convert_eq_impl`, from `roundBitsWith_neg`).  The exponent is read exactly,
+with `Parse.numeralFast` (`expOpt_eq_fast`); a NaN payload saturates at
+`2^64 − 1` as it is read (`payloadOf_eq_impl`).  Neither costs quadratic
+work in the number of digits.
 
 ## 10. Printing — `IEEEFloat/Literal/HexPrint.lean`, `IEEEFloat/Literal/Shortest.lean`
 

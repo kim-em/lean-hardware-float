@@ -23,7 +23,7 @@ Checked on compiled code (`lake -d tests test` block `strtod`, and the
 * `Strtod.Scan.scan` against an independent recogniser of the expected form
   (`longest`), written as a whole-string membership test tried on every
   prefix, longest first: the same end pointer, sign and subject (the
-  number's exact value, or the infinity, or the NaN's n-char-sequence), on
+  number's exact value, read only from text that is a number, or the infinity, or the NaN's n-char-sequence), on
   hand-written strings and random strings over the grammar's alphabet;
 * `Strtod.convert` (the specification: the exact value rounded by
   `roundBitsWith`) against `Strtod.convertImpl` (the digit converters) in
@@ -99,6 +99,13 @@ def flagsOf (s : String) : Flags := (X86Float.C.strtod s).flags
 #guard d "nan(0x8000000000000)" == (0x7ff8000000000000, 20, false)
 #guard d "nan(0xfffffffffffff)" == (0x7fffffffffffffff, 20, false)
 #guard d "nan(18446744073709551616)" == (0x7fffffffffffffff, 25, false)
+-- long payloads and exponents: the payload saturates as it is read, and a
+-- trailing character that is not a digit of its base still gives the default NaN
+#guard d ("nan(" ++ String.ofList (List.replicate 20000 '9') ++ ")") == (0x7fffffffffffffff, 20005, false)
+#guard d ("nan(0x" ++ String.ofList (List.replicate 20000 'f') ++ "g)") == (0x7ff8000000000000, 20008, false)
+#guard d ("1e" ++ String.ofList (List.replicate 100000 '9')) == (0x7ff0000000000000, 100002, true)
+#guard d ("1e-" ++ String.ofList (List.replicate 100000 '9') ++ "x") == (0, 100003, true)
+#guard d ("0e" ++ String.ofList (List.replicate 100000 '9')) == (0, 100002, false)
 #guard (X86Float.C.strtof "nan(0x3fffff)").value.bits == 0x7fffffff
 #guard (X86Float.C.strtof "nan(0x400000)").value.bits == 0x7fc00000
 #guard (X86Float.C.strtof "-inf").value.bits == 0xff800000
@@ -165,9 +172,17 @@ def longest (cs : List Char) : Option Nat :=
   let r := cs.drop ws
   ((List.range (r.length + 1)).reverse.find? fun k => k > 0 && isSigned (r.take k)).map (ws + ·)
 
+/-- The whole of `t` (after the sign) is a decimal or hexadecimal number. -/
+def isNumText (t : List Char) : Bool :=
+  isNumForm isDec ['e', 'E'] t ||
+  (match t with
+   | '0' :: x :: r => (x == 'x' || x == 'X') && isNumForm isHex ['p', 'P'] r
+   | _ => false)
+
 /-- The exact value of a number subject, read independently from its text
-(after white space and the sign). -/
+(after white space and the sign); `none` when the text is not a number. -/
 def numberValue (t : List Char) : Option Rat :=
+  if !isNumText t then none else
   let hex := match t with | '0' :: x :: _ => x == 'x' || x == 'X' | _ => false
   let body := if hex then t.drop 2 else t
   let ok := if hex then isHex else isDec
@@ -185,6 +200,9 @@ def numberValue (t : List Char) : Option Rat :=
   if hex then some ((m : Rat) * (2 : Rat) ^ (x - 4 * (nf : Int)))
   else some ((m : Rat) * (10 : Rat) ^ (x - (nf : Int)))
 
+#guard numberValue "inf".toList == none && numberValue "nan(1)".toList == none
+#guard numberValue "0x.8p1".toList == some 1 && numberValue "1e".toList == none
+
 /-- Compare the scanner with the independent recogniser on `cs`. -/
 def scanOk (cs : List Char) : Bool :=
   match Scan.scan cs, longest cs with
@@ -197,9 +215,9 @@ def scanOk (cs : List Char) : Bool :=
      neg == neg' &&
      match subj with
      | .num k ds e => numberValue t' == some (numValue k ds e)
-     | .inf => t'.map low == "inf".toList || t'.map low == "infinity".toList
-     | .nan none => t'.map low == "nan".toList
-     | .nan (some q) => t' == (t'.take 3) ++ '(' :: q ++ [')'])
+     | .inf => !isNumText t' && (t'.map low == "inf".toList || t'.map low == "infinity".toList)
+     | .nan none => !isNumText t' && t'.map low == "nan".toList
+     | .nan (some q) => !isNumText t' && t' == (t'.take 3) ++ '(' :: q ++ [')'])
   | _, _ => false
 
 def handStrings : List String :=

@@ -1007,12 +1007,23 @@ Notes:
   On either host the A64 entry points are also compared with the x86 ones
   at binary64, binary32 and binary128: they differ only by underflow (and
   with it `ERANGE`) on an inexact result of the smallest normal magnitude
-  whose exact value is below it.  Nothing else is allowed.  A new-line
+  whose exact value is below it.  One libc behaviour is accepted: glibc
+  2.39 (Ubuntu 24.04; not 2.34) stores `ERANGE` for `NAN(n-char-sequence)`
+  when the sequence is a `strtoull` subject whose value exceeds `2^64 − 1`,
+  although the result is a quiet NaN and no exception is raised; C11
+  7.22.1.3p10 calls for `ERANGE` only when the result overflows or
+  underflows, and ours does not store it.  Each oracle is first sent the
+  probe `nan(0x10000000000000000)`; only if it reports `ERANGE` there is
+  that difference accepted, on exactly those inputs (`payloadOutOfRange`,
+  which reads the payload independently of `Strtod.payloadOf`), with the
+  bits, flags and end pointer still compared; the cases are counted under
+  `…/nan-payload-erange`.  Nothing else is allowed.  A new-line
   cannot be sent through the line protocol; the unit block `strtod`
   (`HardwareFloatTest.StrtodUnit`) covers it, and checks the scanner
-  against an independent recogniser of the grammar.  Quick mode (CI):
-  1,115,009 checks, 16 s on this host; `full` (nightly) about 21 million,
-  5.5 minutes.  Fault line `littest-strtod` (`ulp flag zerosign nan end erange`;
+  against an independent recogniser of the grammar, which also requires a
+  numeric subject's text to be a number.  Quick mode (CI):
+  1,115,013 checks, 19 s on this host; `full` (nightly) 20,994,621,
+  6 minutes.  Fault line `littest-strtod` (`ulp flag zerosign nan end erange`;
   `end` moves the end pointer one character on, `erange` flips `ERANGE`,
   `nan` flips the lowest payload bit of a NaN result).
 * **binary128 printing**.  `printtest --f128` runs the

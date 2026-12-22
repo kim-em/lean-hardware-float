@@ -47,6 +47,11 @@ tail is empty, a partial exponent (`e`, `e+`, `p-`), `x`, `.`, a suffix or
 more garbage.  A new-line cannot be sent through the line protocol; the
 unit block `strtod` covers it.
 
+One libc behaviour is accepted: `ERANGE` stored by a NaN result whose
+payload is out of the range of `strtoull` (`payloadOutOfRange`), when the
+oracle does so on `payloadProbe`.  The bits, flags and end pointer are still
+compared there.
+
 Faults (`--fault`): `ulp` (a finite nonzero result one unit higher),
 `flag` (inexact flipped), `zerosign`, `nan` (the lowest payload bit of a
 NaN result flipped), `end` (the end pointer one further) and `erange`
@@ -233,6 +238,43 @@ def handInputs : Array String :=
     "-0", "+0", "-0x0p+99999", "-0.0e-99999", " -nan", "-NAN(0x1)", "nan(0x7ff)",
     "  +INFINITY", "-Infinity!", "inf(", "nan(0x8000000000000000000000000000)"]
 
+/-! ## `ERANGE` from an out-of-range NaN payload -/
+
+/-- The value of an n-char-sequence read as a whole `strtoull` base-0
+subject (C11 7.22.1.4), unsaturated, or `none` when it is not one.  Read
+independently of `Strtod.payloadOf`. -/
+def payloadValue? (q : List Char) : Option Nat :=
+  let dv (c : Char) : Nat := if StrtodUnit.isDec c then c.toNat - 48 else (StrtodUnit.low c).toNat - 87
+  let val (b : Nat) (ds : List Char) : Nat := ds.foldl (fun a c => a * b + dv c) 0
+  match q with
+  | '0' :: x :: r =>
+    if x == 'x' || x == 'X' then
+      if r != [] && r.all StrtodUnit.isHex then some (val 16 r) else none
+    else if (x :: r).all (fun c => '0' ≤ c && c ≤ '7') then some (val 8 (x :: r)) else none
+  | [] => none
+  | q => if q.all StrtodUnit.isDec then some (val 10 q) else none
+
+/-- Whether the subject of `s` is `NAN(q)` with `q` a `strtoull` subject
+whose value exceeds `2^64 − 1`.  Some glibc versions (2.39, on Ubuntu
+24.04) then return the quiet NaN, raise nothing, and store `ERANGE` in
+`errno`.  C11 7.22.1.3p10 stores `ERANGE` only for a result that overflows
+or underflows, and `Strtod.toBits` does not store it here. -/
+def payloadOutOfRange (s : String) : Bool :=
+  match Strtod.Scan.scan s.toList with
+  | some (_, .nan (some q), _) => match payloadValue? q with
+    | some v => v ≥ 2 ^ 64
+    | none => false
+  | _ => false
+
+/-- The probe for that behaviour, sent to every oracle in nearest mode. -/
+def payloadProbe : String := "nan(0x10000000000000000)"
+
+#guard payloadOutOfRange payloadProbe
+#guard payloadOutOfRange " -NaN(18446744073709551616)x"
+#guard !payloadOutOfRange "nan(18446744073709551615)"
+#guard !payloadOutOfRange "nan(0x10000000000000000g)"
+#guard !payloadOutOfRange "1e400"
+
 /-! ## Running -/
 
 def modes : List Char := ['n', 'u', 'd', 'z']
@@ -244,8 +286,12 @@ structure Job where
   ty : Option Char
   oracle : String
 
-/-- Compare `ours` with the oracle's answers on `(mode, string)` queries. -/
-def compare (r0 : Report) (j : Job) (fault : SFault) (qs : Array (Char × String))
+/-- Compare `ours` with the oracle's answers on `(mode, string)` queries.
+With `nanErange` (the oracle stored `ERANGE` on `payloadProbe`), an
+`ERANGE` from the oracle where ours has none is accepted when
+`payloadOutOfRange` holds and everything else agrees; such cases are
+counted under the tag `…/nan-payload-erange`. -/
+def compare (r0 : Report) (j : Job) (fault : SFault) (nanErange : Bool) (qs : Array (Char × String))
     (ans : Array Answer) : IO Report := do
   let mut r := r0
   for h : i in [0:qs.size] do
@@ -262,16 +308,23 @@ def compare (r0 : Report) (j : Job) (fault : SFault) (qs : Array (Char × String
       r ← r.fail s!"{what}: consumed ours {o.consumed}, {j.oracle} {a.consumed}"
     else if o.flags &&& 0x3d != a.flags &&& 0x3d then
       r ← r.fail s!"{what}: flags ours {toHex o.flags 2}, {j.oracle} {toHex a.flags 2} (bits {toHex o.bits j.L.hexW})"
+    else if nanErange && a.erange && !o.erange && payloadOutOfRange s then
+      let tag := s!"{j.L.name}/{j.oracle}/nan-payload-erange"
+      r := { r with perTag := r.perTag.insert tag (r.perTag.getD tag 0 + 1) }
     else if o.erange != a.erange then
       r ← r.fail s!"{what}: ERANGE ours {o.erange}, {j.oracle} {a.erange} (bits {toHex o.bits j.L.hexW})"
   return r
 
 def runJob (r : Report) (j : Job) (fault : SFault) (qs : Array (Char × String)) : IO Report := do
+  let qs' := qs.push ('n', payloadProbe)
   let ans ← match j.ty with
-    | some t => runOracle (qs.map fun (m, s) => ({ ty := t, mode := m, s } : Query))
+    | some t => runOracle (qs'.map fun (m, s) => ({ ty := t, mode := m, s } : Query))
     | none =>
-      if j.L.width == 80 then LitTestX87.runOracle qs else LitTestF128.runOracle qs
-  compare r j fault qs ans
+      if j.L.width == 80 then LitTestX87.runOracle qs' else LitTestF128.runOracle qs'
+  let nanErange := ans[qs.size]!.erange
+  if nanErange then
+    IO.println s!"  {j.oracle}: stores ERANGE for an out-of-range NaN payload; accepted there only"
+  compare r j fault nanErange qs' ans
 
 /-- The in-process check of the AArch64 entry points against the x86
 ones: returns the report. -/
