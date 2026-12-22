@@ -1443,13 +1443,15 @@ clears `C1`, nor `unchanged` to the `_p0` stubs). The stubs clear all four
 codes before setting either preset.
 `x87scalediff --report` (`scripts/x87-arith-tests.sh observe-scale`)
 writes the observation report
-`tests/hw/x87/observations/AuthenticAMD-0x19-0x11/scale.txt`, the evidence
+`tests/hw/x87/observations/AuthenticAMD-0x19-0x11/scale.txt` (AMD EPYC
+9R14) and `tests/hw/x87/observations/GenuineIntel-0x6-0x8f-m7i/scale.txt`
+(Intel Xeon 8488C, EC2 m7i; `OUT=` names the directory), the evidence
 for rows 17 to 25 of `docs/SPEC.md`, *Observed rules*: the raw replies to
 the cases those rules rest on, the partial reductions by the residue of
 `D mod 32`, and a differential run, each against the model.
 The exact comparison runs only on a CPU with a committed report, matched on
 the vendor, family, model and stepping of the driver's `header`
-(`characterized`). Elsewhere `x87scalediff` prints a `NOTICE`, skips the
+(`characterized`: those two CPUs). Elsewhere `x87scalediff` prints a `NOTICE`, skips the
 cases an observed rule decides and leaves out the codes those rules give
 (docs/SPEC.md §31, *Implementation and tests*); the fault lines skip
 (`--require-characterized`, status 77).
