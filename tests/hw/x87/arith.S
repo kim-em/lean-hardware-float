@@ -471,17 +471,27 @@ name:   PRO
 /* fscale, fxtract, fprem, fprem1 (docs/SPEC.md §31).  Each leaves two
  * registers: the result in ST(0) and ST(1) unchanged (fscale, fprem,
  * fprem1; ST(0) = a, ST(1) = b), or the significand in ST(0) and the
- * exponent in ST(1) (fxtract, one operand loaded).  The stubs preset all
- * four condition codes C3 C2 C1 C0 to 1, and the `_p0` stubs to 0 (as
- * fninit leaves them): a code that reads as the preset in both is left
- * unchanged, one that follows the operands is written. */
+ * exponent in ST(1) (fxtract, one operand loaded).  The stubs set all
+ * four condition codes C3 C2 C1 C0 to 1, and the `_p0` stubs to 0, after
+ * the loads (PRESET4 clears the four, then sets PRESETBITS, since the
+ * loads leave C0 C2 C3 undefined): a code that reads as the preset in both
+ * is left unchanged, one that follows the operands is written.
+ * The `_late` stubs (fault injection) read the status word after an
+ * `fld st(0); fstp m80fp` pair, which clears C1 and leaves TOP as the
+ * instruction left it, so that only the condition-code check can see the
+ * late reading. */
+#define PRESET4                   \
+        fnstenv 16(%rsp);         \
+        andw    $0xB8FF, 20(%rsp); \
+        orw     $PRESETBITS, 20(%rsp); \
+        fldenv  16(%rsp)
 #define I_fscale .byte 0xD9, 0xFD /* FSCALE: D9 FD */
 #define I_fxtract .byte 0xD9, 0xF4 /* FXTRACT: D9 F4 */
 #define I_fprem .byte 0xD9, 0xF8 /* FPREM: D9 F8 */
 #define I_fprem1 .byte 0xD9, 0xF5 /* FPREM1: D9 F5 */
 #define KEEP2L(name, ld, insn)    \
         HEAD(x87_##name);         \
-        ld; PRESET;               \
+        ld; PRESET4;              \
         insn;                     \
         fnstsw  (%rcx);           \
         fstpt   (%rsi);           \
@@ -490,10 +500,12 @@ name:   PRO
         STOREFLAGS;               \
         TAIL(x87_##name);         \
         HEAD(x87_##name##_late);  \
-        ld; PRESET;               \
+        ld; PRESET4;              \
         insn;                     \
+        fld     %st(0);           \
         fstpt   (%rsi);           \
         fnstsw  (%rcx);           \
+        fstpt   (%rsi);           \
         fstpt   16(%rsi);         \
         TAIL(x87_##name##_late)
 #undef PRESETBITS

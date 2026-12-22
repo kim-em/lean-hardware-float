@@ -7,7 +7,8 @@ import HardwareFloatTest.X87ScaleDiff
 open HardwareFloatTest.X87Scale
 
 /-- `x87scalediff [--n N] [--seed S] [--ops a,b] [--cws nearest,down,up,zero] [--fault f]
-[--no-corpus] [--quiet] [--driver path] [--jobs J] [--observe-n] [--report]`.  See
+[--no-corpus] [--quiet] [--driver path] [--jobs J] [--observe-n] [--report]
+[--assume-uncharacterized] [--require-characterized]`.  See
 `HardwareFloatTest.X87ScaleDiff` for the exit statuses; any uncaught I/O error is an
 infrastructure error (status 3). -/
 def main (args : List String) : IO UInt32 := do

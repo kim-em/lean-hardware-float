@@ -12,7 +12,7 @@ Known answers for the four instructions of docs/SPEC.md §31, checked against
 the compiled API on `X86Float.X87.Ext` (`lake -d tests test` block
 `x87-scale-examples`).  Each expected value is worked out by hand from the
 Intel SDM Vol. 2 pages `FSCALE`, `FXTRACT`, `FPREM` and `FPREM1` (their
-Operation sections and Tables 3-31, 3-32 and 3-34) and, where the SDM
+Operation sections and Tables 3-33, 3-34 and 3-36) and, where the SDM
 leaves the rule open, from the rules of §31 settled on the test machine.
 Encodings are written as the 16-bit sign-and-exponent and the 64-bit
 significand.  The remainder examples print the condition codes as

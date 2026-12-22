@@ -19,7 +19,7 @@ hooks.  Import `X86Float.X87.Scale` (or `X86Float`), which adds them.
 The four instructions on register operands, with every exception masked,
 at precision control extended, following the Intel SDM Vol. 2 pages
 `FSCALE`, `FXTRACT`, `FPREM` and `FPREM1` (their Operation sections and
-Tables 3-31, 3-32 and 3-34, whose rows are `ST(0)` and columns `ST(1)`),
+Tables 3-33, 3-34 and 3-36, whose rows are `ST(0)` and columns `ST(1)`),
 and Vol. 1 §4.8.3.5, §4.9 and chapter 8 for the operand and NaN rules.
 The rules the SDM leaves open were settled on an AMD EPYC 9R14
 (`tests/hw/x87`, docs/SPEC.md §31).
@@ -90,7 +90,7 @@ def fscaleFinWith (sc : Int → Int) (rm : RoundingMode) (a b : Bits fmt) : F80 
 /-- The finite branch of `fscale`. -/
 def fscaleFin (rm : RoundingMode) (a b : Bits fmt) : F80 × Status := fscaleFinWith id rm a b
 
-/-- The case split of `fscale` on its operands (Table 3-34), with the
+/-- The case split of `fscale` on its operands (Table 3-36), with the
 finite branch `fin`. -/
 def fscaleCase (fin : RoundingMode → Bits fmt → Bits fmt → F80 × Status) (rm : RoundingMode)
     (x y : F80) : F80 × Status :=
@@ -200,7 +200,7 @@ def premFin (nOf : PartialN) (nearest : Bool) (a b : Bits fmt) : F80 × RemCodes
 /-- The result of an invalid `fprem`/`fprem1`. -/
 def premInvalid : F80 × RemCodes := (indefinite, { status := { flags := { invalid := true } } })
 
-/-- The case split of `fprem`/`fprem1` (Tables 3-31 and 3-32) on the
+/-- The case split of `fprem`/`fprem1` (Tables 3-33 and 3-34) on the
 operands, with the finite branch `fin`. -/
 def premOp (fin : Bits fmt → Bits fmt → F80 × RemCodes) (x y : Operand) : F80 × RemCodes :=
   match x, y with
