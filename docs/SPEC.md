@@ -3806,8 +3806,10 @@ Arm ARM `FPRoundInt` and `FPRoundIntN`, at `F16` (needs `FEAT_FP16`),
   `F64`) round toward zero or in `FPCR.RMode`. A NaN, an infinity, or a
   rounded value outside the signed 32- or 64-bit range gives `−2^31` or
   `−2^63` as a floating-point value with IOC and no IXC; otherwise the
-  result is that of `frintz`/`frintx`, and the `…x` forms raise IXC when
-  inexact.
+  result is that of `frintz`/`frintx`, with IXC when inexact for all four:
+  `FPRoundIntN` has no exact switch, and the `X` in the names means the
+  current rounding mode. So `frint32z(1.5)` is `1.0` with IXC, and
+  `frint32z(2^31)` is `−2^31` with IOC alone.
 
 Each has the default form (`F64.frintn a`), the `…With` form (with `rm` for
 `frinti`, `frintx`, `frint32x`, `frint64x`) and the `…Env env` form, with
@@ -3833,11 +3835,15 @@ for a quiet NaN), no flag but invalid and inexact, and inexact as C fixes
 it: `rint` raises it exactly when the value changed (F.10.6.4),
 `nearbyint` never (F.10.6.3), and `ceil`, `floor`, `round`, `trunc` may
 but need not for a non-integral operand (F.10.6.1, F.10.6.2, F.10.6.6,
-F.10.6.8), never for an integral one; `roundeven` is read as `trunc`.
+F.10.6.8), never for an integral one; `roundeven` never raises it
+(IEEE 754-2019 §5.9: `roundToIntegralTiesToEven` does not signal inexact).
 `lrint`/`llrint` (7.12.9.5, F.10.6.5): the integer rounded in `rm`, inexact
 exactly when that changed the value; out of range, a NaN or an infinity
-raises invalid and the value is unspecified. The views of this library
-raise no inexact where C leaves it open.
+raises invalid without inexact and the value is unspecified. The
+conversion is one operation in `rm`: `2^63 - 0.5` rounds to `2^63` to
+nearest, which is out of range, so `lrint` raises invalid alone, where
+`rint` followed by a conversion would also raise inexact. The views of
+this library raise no inexact where C leaves it open.
 
 | function | x86 `double`/`float` | x86 `long double` (x87) | A64 `double`/`float` | A64 `long double` (binary128) |
 |---|---|---|---|---|
@@ -3848,10 +3854,16 @@ raise no inexact where C leaves it open.
 | `trunc` | imm 11 | `frndint` toward zero, precision discarded | `frintz` | toward zero |
 | `roundeven` | imm 8 | `frndint` nearest, precision discarded | `frintn` | nearest even |
 | `round` | generic, ties away, no inexact | generic, ties away, no inexact | `frinta` | ties away |
-| `lrint`, `llrint` | `cvtsd2si`/`cvtss2si` to 64 bits | `fistp m64int` | `frintx` then `fcvtzs` | `rintl` then truncation |
+| `lrint`, `llrint` | `cvtsd2si`/`cvtss2si` to 64 bits | `fistp m64int` | `frintx` then `fcvtzs` | `Spec.toInt` in `rm` |
 
 Out of range, `lrint` on x86 gives the integer indefinite
-`0x8000000000000000`; on A64 `fcvtzs` saturates. The theorems
+`0x8000000000000000`; on A64 `fcvtzs` saturates. At A64 `double` and
+`float` every operand that `frintx` changes is below `2^52` in magnitude,
+so its integer is in range and `frintx` then `fcvtzs` never raises
+inexact with invalid. At binary128 that is not so, and `lrintl` is
+`Spec.toInt` at the binary128 policy in `rm` (compiled as rounding to an
+integral value and truncation, keeping inexact only in range,
+`lrintWith_eq_fast`). The theorems
 `…round_permitted`, `…lrint_permitted`, `…llrint_permitted` (and for x87
 `long double`, `RoundPermittedL`/`LrintPermittedL`, read on the operand's
 value as the other x87 `long double` results are) say every view's result

@@ -84,6 +84,7 @@ def p_roundevenWith (_rm : RoundingMode) (a : T) : T × Flags := C.LongDouble.ro
 def p_roundeven (a : T) : T := C.LongDouble.roundeven a
 def p_lrintWith (rm : RoundingMode) (a : T) : Int64 × Flags := C.LongDouble.lrintWith rm a
 def p_lrint (a : T) : Int64 := C.LongDouble.lrint a
+def p_lrintFast (rm : RoundingMode) (a : T) : Int64 × Flags := C.LongDouble.lrintFast rm a
 def p_llrintWith (rm : RoundingMode) (a : T) : Int64 × Flags := C.LongDouble.llrintWith rm a
 def p_llrint (a : T) : Int64 := C.LongDouble.llrint a
 def p_roundFns : List (IEEEFloat.C.RoundFn × (RoundingMode → T → T × Flags)) := C.LongDouble.roundFns 

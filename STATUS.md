@@ -1177,31 +1177,35 @@ Ordinary (non-module) files can import it too.
   round` and `x87execdiff` on `frndint` (three precision controls, four
   rounding controls, 156 control words); `x87obs` now checks `frndint`
   and skips nothing; `libmround` (`tests/libm`, `scripts/libm-tests.sh`)
-  on the host C library; fault lines `hw-round`, `x87arith-round`,
-  `libm-round`. The A64 harness has the 29 `FRINT*` encodings
+  on the host C library, checking the C library's and this library's
+  answers against the contract; `hwdiff --model api-round` on the public
+  x86 wrappers; fault lines `hw-round`, `hw-api-round`, `x87arith-round`,
+  `libm-round`, `libm-round-view`. The A64 harness has the 29 `FRINT*` encodings
   (`tests/hw/a64`, gated on `FEAT_FP16` and `FEAT_FRINTTS`;
   `check-encodings.sh` passes on a clang-assembled `ops.S`, 162 stubs), not
   yet run on AArch64 hardware.
-  Checked 2026-12-22 on AMD EPYC 9R14: `lake build` (523 jobs) and
-  `lake -d tests build` (1209 jobs), no warnings; `lake -d tests test`
-  (53,423,893 checks, 0 failures); `scripts/audit.sh` (21,126 theorems, 0 problems; every routing check 0 problems, `x87obs` every report agrees);
-  `scripts/hw-tests.sh ci` (909,208,281 checks, 0 failures);
-  `scripts/x87-arith-tests.sh ci` (658,550,900 arithmetic, 875,772 library
-  and 11,141,832 control-word checks, 0 failures); `scripts/libm-tests.sh
-  ci` on glibc 2.34 (2,167,776 checks, 0 failures; `floor`, `ceil`,
-  `trunc`, `round` and `roundeven` raise no inexact, and out-of-range
-  `lrint`/`llrint` give `0x8000000000000000`); fault injection
-  `hw-round`, `tiny-spec`, `x87arith-round`, `libm-round`, every variant
-  detected.
-  Rebased onto `main` 2e63c9d (strtod #105, printf #106) and checked again
-  on the same host: `lake build` (535 jobs) and `lake -d tests build` (1239
-  jobs), no warnings; `lake -d tests test` (53,507,593 checks, 0 failures);
-  `scripts/audit.sh` (21,346 theorems, 0 problems); `scripts/libm-tests.sh
-  ci` (2,167,776 checks, 0 failures); fault injection `hw-round`,
-  `x87arith-round`, `libm-round`, `littest-strtod`, `printtest-printf` (30
-  of 30 runs detected). The hardware drivers and their models are the same
-  as in the run above, so `hw-tests.sh` and `x87-arith-tests.sh` were not
-  repeated.
+  Checked 2026-12-22 on AMD EPYC 9R14, on `main` 2e63c9d with the review
+  fixes (`frint32z`/`frint64z` raise IXC when inexact; proved `…Env` hooks
+  and default forms after the hooks for `roundss`/`roundsd`/`cvt*2si`;
+  `roundeven` permits no inexact; `libmround` checks the view's answers too;
+  the x86 driver gates `roundss`/`roundsd` on SSE4.1; A64 `lrintl`/`llrintl`
+  convert in `rm` as one operation, `Spec.toInt` at the binary128 policy,
+  and `LrintPermitted` requires no inexact out of range, with known
+  answers at `2^63 - 0.5` and `-2^63 - 0.5` in every direction): `lake build` (535
+  jobs) and `lake -d tests build` (1239 jobs), no warnings; `lake -d tests
+  test` (53,508,767 checks, 0 failures; 57 A64 bit examples, 15 of them
+  `frint*`); `scripts/audit.sh` (21,375 theorems, 1,152 `@[csimp]` lemmas,
+  0 problems; its binary128 part rerun after adding the `lrintFast`
+  probe); `scripts/hw-tests.sh ci`
+  (912,741,760 checks, 0 failures, with the new `api-round` model:
+  3,533,376); `scripts/libm-tests.sh ci` on glibc 2.34 (2,167,776 checks, 0
+  failures; `floor`, `ceil`, `trunc`, `round` and `roundeven` raise no
+  inexact, out-of-range `lrint`/`llrint` give `0x8000000000000000`); fault
+  injection `hw-round`, `hw-api-round`, `x87arith-round`, `libm-round`,
+  `libm-round-view`, `a64-examples` (32 of 32 runs detected). The x87
+  driver and models are unchanged since `scripts/x87-arith-tests.sh ci`
+  passed before the rebase (658,550,900 arithmetic, 875,772 library and
+  11,141,832 control-word checks, 0 failures), so it was not repeated.
 
 ## Waiting on
 
