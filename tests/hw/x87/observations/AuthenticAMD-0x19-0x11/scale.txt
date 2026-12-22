@@ -4,7 +4,7 @@
 # glibc 2.34, driver built by gcc 11.5.0 20240719 (Red Hat 11.5.0-5)
 # model: Lean 4.38.0-rc2, X86Float.X87 (X86Float/X87/Scale.lean)
 # x87scalediff --report --n 50000 --seed 7
-# source tests/hw/x87/driver.c, arith.S and tests/HardwareFloatTest/X87ScaleDiff.lean at 10f0ec6
+# source tests/hw/x87/driver.c, arith.S and tests/HardwareFloatTest/X87ScaleDiff.lean at ffaf2e8
 #
 # Data, not specification.  Part 1, the cases: `[rule] <driver command> -> <reply> model=<verdict>`.
 # The command replays the case on tests/hw/x87/driver.c (`<op2> <cw> <a> [<b>]`, operands as
@@ -26,6 +26,9 @@
 [qbits-tie] fprem1 37f 4001b000000000000000 3fff8000000000000000 -> bffe8000000000000000 3fff8000000000000000 sw=7100 (flags=0 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
 [qbits-tie] fprem1 37f c001b000000000000000 3fff8000000000000000 -> 3ffe8000000000000000 3fff8000000000000000 sw=7100 (flags=0 C1=0 C3C2C0=101 TOP=6) then tag=ffff TOP=0 model=ok
 [qbits-tie] fprem1 37f bfffc000000000000000 3fff8000000000000000 -> 3ffe8000000000000000 3fff8000000000000000 sw=7000 (flags=0 C1=0 C3C2C0=100 TOP=6) then tag=ffff TOP=0 model=ok
+[negative-D] fprem1 37f 3ffec000000000000000 3fff8000000000000000 -> bffd8000000000000000 3fff8000000000000000 sw=3200 (flags=0 C1=1 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[negative-D] fprem1 37f bffec000000000000000 3fff8000000000000000 -> 3ffd8000000000000000 3fff8000000000000000 sw=3200 (flags=0 C1=1 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
+[negative-D] fprem 37f 3ffec000000000000000 3fff8000000000000000 -> 3ffec000000000000000 3fff8000000000000000 sw=3000 (flags=0 C1=0 C3C2C0=000 TOP=6) then tag=ffff TOP=0 model=ok
 [partial-codes] fprem 37f 40638123456789abcdef 3fff8000000000000000 -> 403cd5e6f78000000000 3fff8000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 model=ok
 [partial-codes] fprem_p0 37f 40638123456789abcdef 3fff8000000000000000 -> 403cd5e6f78000000000 3fff8000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 model=ok
 [partial-codes] fprem1 37f 40638123456789abcdef 3fff8000000000000000 -> 403cd5e6f78000000000 3fff8000000000000000 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 model=ok
@@ -101,9 +104,10 @@
 # random pairs: by the residue r of D mod 32, D = expOf ST(0) - expOf ST(1) (expOf: the
 # normalized exponent, also of a denormal): the partial cases, how many agree with the model
 # for N = 32 + r, how many determine N uniquely (one N in 32..63 reproduces the result), and the
-# first of these.  `field-D` counts the partial cases with a denormal operand that the rule
-# with D taken between the biased exponent fields fails.
-fprem: pairs=93231 partial=33600 agree=33600 unique=9188 denormal-partial=6899 field-D-fails=2945
+# first of these.  `field-D-fails` counts the partial cases with a denormal operand that the
+# model fails when D is taken between the biased exponent fields throughout: for the cutoff
+# D < 64, for N = 32 + D mod 32 and for the shift D - N.
+fprem: pairs=93231 partial=33600 agree=33600 unique=9188 denormal-partial=6899 field-D-fails=920
   [fprem r=0 N=32] partial=2290 agree=2290 unique=959 e.g. fprem 37f 3fff8000000000000000 1fff8000000000000001 D=8192 -> 3fdefffffffe00000002 1fff8000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=32
   [fprem r=1 N=33] partial=1192 agree=1192 unique=341 e.g. fprem 37f 3ffffffffffffffff 1 D=65 -> fffffffc 1 sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=33
   [fprem r=2 N=34] partial=735 agree=735 unique=218 e.g. fprem 37f c0e88000000000000001 40a68123456789abcdef D=66 -> c0c5cdf01244d4c78c12 40a68123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=34
@@ -136,7 +140,7 @@ fprem: pairs=93231 partial=33600 agree=33600 unique=9188 denormal-partial=6899 f
   [fprem r=29 N=61] partial=2678 agree=2678 unique=694 e.g. fprem 37f 3fff8000000000000000 28000000000000001 D=16381 -> 3fc1c000000000000002 28000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=61
   [fprem r=30 N=62] partial=3158 agree=3158 unique=536 e.g. fprem 37f 3fff8000000000000000 8000000000000001 D=16382 -> 3fc08000000000000002 8000000000000001 sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=62
   [fprem r=31 N=63] partial=3137 agree=3137 unique=1243 e.g. fprem 37f 3fff8000000000000000 20008000000000000001 D=8191 -> 3f818000000000000000 20008000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=63
-fprem1: pairs=93231 partial=33691 agree=33691 unique=9197 denormal-partial=6847 field-D-fails=2946
+fprem1: pairs=93231 partial=33691 agree=33691 unique=9197 denormal-partial=6847 field-D-fails=915
   [fprem1 r=0 N=32] partial=2276 agree=2276 unique=979 e.g. fprem1 37f 3fff8000000000000000 1fff8000000000000001 D=8192 -> 3fdefffffffe00000002 1fff8000000000000001 sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=32
   [fprem1 r=1 N=33] partial=1194 agree=1194 unique=328 e.g. fprem1 37f 3ffffffffffffffff 1 D=65 -> fffffffc 1 sw=3402 (flags=2 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=33
   [fprem1 r=2 N=34] partial=720 agree=720 unique=182 e.g. fprem1 37f c0e88000000000000001 40a68123456789abcdef D=66 -> c0c5cdf01244d4c78c12 40a68123456789abcdef sw=3400 (flags=0 C1=0 C3C2C0=010 TOP=6) then tag=ffff TOP=0 N=34
