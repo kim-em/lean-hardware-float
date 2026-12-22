@@ -98,6 +98,10 @@ printtest-x87 | ulp nan zerosign digits jbit | tests/.lake/build/bin/printtest q
 # against printf("%La")/printf("%.*Le") or strfromf128 ("%a", "%.Ne").
 littest-f128 | ulp flag zerosign | tests/.lake/build/bin/littest f128
 printtest-f128 | ulp nan zerosign digits | tests/.lake/build/bin/printtest quick --f128
+# The C library entry points strtod, strtof and strtold on whole C strings
+# (white space, sign, INF/NAN, trailing characters) against glibc, the fault
+# applied to the result bits, flags, end pointer and ERANGE.
+littest-strtod | ulp flag zerosign nan end erange | tests/.lake/build/bin/littest strtod
 # Consumer sequences against hardware (needs `make -C tests/hw`; the
 # hardware job), the fault applied to the prediction of the Lean sequence model;
 # `native` flips the lowest bit of the native path's prediction for the

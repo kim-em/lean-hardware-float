@@ -272,6 +272,8 @@ jobs:
         run: lake -d tests exe littest full ${{ github.run_number }}
       - name: Long x87 literal run against strtold (seed from the run number)
         run: lake -d tests exe littest x87 full ${{ github.run_number }}
+      - name: Long strtod, strtof and strtold run (seed from the run number)
+        run: lake -d tests exe littest strtod full ${{ github.run_number }}
       - name: Long printing run (seed from the run number)
         run: lake -d tests exe printtest full ${{ github.run_number }}
       - name: Long x87 printing run (seed from the run number)

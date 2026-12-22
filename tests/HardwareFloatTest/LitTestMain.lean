@@ -1,6 +1,7 @@
 import HardwareFloatTest.LitTest
 import HardwareFloatTest.LitTestX87
 import HardwareFloatTest.LitTestF128
+import HardwareFloatTest.StrtodTest
 
 open IEEEFloat
 
@@ -20,6 +21,11 @@ x87 `long double` entry points (`X87.Ext.ofCLiteralWith?`,
 binary128 `long double` entry points (`F128.ofCLiteralWith?`,
 `F128.ofCLiteral?`, `F128.ofSignedLiteral?`) against `strtold` where `long
 double` is binary128 and `strtof128` elsewhere (`HardwareFloatTest.LitTestF128`).
+
+`lake -d tests exe littest strtod [quick|full] [seed] [--fault ulp|flag|zerosign|nan|end|erange]`:
+`strtod`, `strtof` and `strtold` (`X86Float.C.strtod…`, `AArch64Float.C.strtod…`)
+against glibc on whole C strings: the value, the end pointer, the flags and
+`ERANGE` (`HardwareFloatTest.StrtodTest`).
 
 Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass),
 1 (mismatches), 2 (usage), 3 (infrastructure: missing or failing oracle),
@@ -105,9 +111,31 @@ def run (full : Bool) (seed : UInt64) (fault : FaultKind) : IO UInt32 := do
   return 0
 
 def usage : String :=
-  "usage: littest [x87|f128] [quick|full] [seed] [--fault ulp|flag|zerosign]"
+  "usage: littest [x87|f128] [quick|full] [seed] [--fault ulp|flag|zerosign]\n" ++
+  "       littest strtod [quick|full] [seed] [--fault ulp|flag|zerosign|nan|end|erange]"
+
+/-- `littest strtod [quick|full] [seed] [--fault …]`, with its own faults. -/
+def mainStrtod (args : List String) : IO UInt32 := do
+  let rec go : List String → List String → StrtodTest.SFault → Except String (List String × StrtodTest.SFault)
+    | [], pos, f => .ok (pos.reverse, f)
+    | "--fault" :: v :: r, pos, _ => match StrtodTest.SFault.ofString? v with
+      | some k => go r pos k
+      | none => .error s!"bad --fault {v}"
+    | a :: r, pos, f => if a.startsWith "-" then .error s!"unknown argument {a}" else go r (a :: pos) f
+  match go args [] .none with
+  | .error e => IO.eprintln s!"{e}\n{usage}"; return 2
+  | .ok (pos, fault) =>
+    let full := pos.head? == some "full"
+    let seed : UInt64 := ((pos.drop 1).head?.bind String.toNat?).getD 20260 |>.toUInt64
+    if pos.length > 2 || !(pos.head?.all (· ∈ ["quick", "full"])) ||
+        !((pos.drop 1).head?.all (·.toNat?.isSome)) then
+      IO.eprintln usage
+      return 2
+    try StrtodTest.run full seed fault
+    catch e => IO.eprintln s!"littest strtod: infrastructure error: {e}"; return 3
 
 def main (args : List String) : IO UInt32 := do
+  if args.head? == some "strtod" then return ← mainStrtod args.tail
   match parseArgs args [] none with
   | .error e =>
     IO.eprintln s!"{e}\n{usage}"
