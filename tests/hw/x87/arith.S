@@ -468,4 +468,47 @@ name:   PRO
         POP1(fcomip_c1, I_fcomi, RFLAGS)
         POP1(fucomip_c1, I_fucomi, RFLAGS)
 
+/* fscale, fxtract, fprem, fprem1 (docs/SPEC.md §31).  Each leaves two
+ * registers: the result in ST(0) and ST(1) unchanged (fscale, fprem,
+ * fprem1; ST(0) = a, ST(1) = b), or the significand in ST(0) and the
+ * exponent in ST(1) (fxtract, one operand loaded).  The stubs preset all
+ * four condition codes C3 C2 C1 C0 to 1, and the `_p0` stubs to 0 (as
+ * fninit leaves them): a code that reads as the preset in both is left
+ * unchanged, one that follows the operands is written. */
+#define I_fscale .byte 0xD9, 0xFD /* FSCALE: D9 FD */
+#define I_fxtract .byte 0xD9, 0xF4 /* FXTRACT: D9 F4 */
+#define I_fprem .byte 0xD9, 0xF8 /* FPREM: D9 F8 */
+#define I_fprem1 .byte 0xD9, 0xF5 /* FPREM1: D9 F5 */
+#define KEEP2L(name, ld, insn)    \
+        HEAD(x87_##name);         \
+        ld; PRESET;               \
+        insn;                     \
+        fnstsw  (%rcx);           \
+        fstpt   (%rsi);           \
+        STOREFLAGS;               \
+        fstpt   16(%rsi);         \
+        STOREFLAGS;               \
+        TAIL(x87_##name);         \
+        HEAD(x87_##name##_late);  \
+        ld; PRESET;               \
+        insn;                     \
+        fstpt   (%rsi);           \
+        fnstsw  (%rcx);           \
+        fstpt   16(%rsi);         \
+        TAIL(x87_##name##_late)
+#undef PRESETBITS
+#define PRESETBITS 0x4700
+        KEEP2L(fscale, LOAD2, I_fscale)
+        KEEP2L(fxtract, LOAD1, I_fxtract)
+        KEEP2L(fprem, LOAD2, I_fprem)
+        KEEP2L(fprem1, LOAD2, I_fprem1)
+#undef PRESETBITS
+#define PRESETBITS 0x0000
+        KEEP2L(fscale_p0, LOAD2, I_fscale)
+        KEEP2L(fxtract_p0, LOAD1, I_fxtract)
+        KEEP2L(fprem_p0, LOAD2, I_fprem)
+        KEEP2L(fprem1_p0, LOAD2, I_fprem1)
+#undef PRESETBITS
+#define PRESETBITS 0x4300
+
         .section .note.GNU-stack,"",@progbits

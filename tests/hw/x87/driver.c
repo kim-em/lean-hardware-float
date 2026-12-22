@@ -182,7 +182,11 @@ void x87_cvtu128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_
   X(seq_ldtou64c, 10, 0, 0, 8, 0, 0, 0x5F000000)                              \
   X(seq_trunc16, 10, 0, 0, 2, 0, 0, 0) X(seq_trunc32, 10, 0, 0, 4, 0, 0, 0)   \
   X(seq_trunc64, 10, 0, 0, 8, 0, 0, 0)                                        \
-  X(lib_fmal, 10, 10, 10, 10, 0, 0, 0) X(lib_sqrtl, 10, 0, 0, 10, 0, 0, 0)
+  X(lib_fmal, 10, 10, 10, 10, 0, 0, 0) X(lib_sqrtl, 10, 0, 0, 10, 0, 0, 0)     \
+  X(fscale, 10, 10, 0, 10, 10, 0, 0) X(fscale_p0, 10, 10, 0, 10, 10, 0, 0)    \
+  X(fxtract, 10, 0, 0, 10, 10, 0, 0) X(fxtract_p0, 10, 0, 0, 10, 10, 0, 0)    \
+  X(fprem, 10, 10, 0, 10, 10, 0, 0) X(fprem_p0, 10, 10, 0, 10, 10, 0, 0)      \
+  X(fprem1, 10, 10, 0, 10, 10, 0, 0) X(fprem1_p0, 10, 10, 0, 10, 10, 0, 0)
 
 #define DECL2(n, a, b, c, r0, r1, rf, k)                                      \
   extern void x87_##n(const void *, void *, uint32_t, uint16_t *);            \

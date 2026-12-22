@@ -274,7 +274,7 @@ jobs:
       # x87: arithmetic, comparisons, the consumer sequences
       # and glibc's fmal/sqrtl (tests/hw/x87/arith.S) against X86Float.X87.
       - name: Build x87 arithmetic harness
-        run: lake -d tests build --wfail x87arithdiff x87execdiff
+        run: lake -d tests build --wfail x87arithdiff x87execdiff x87scalediff
       - name: x87 arithmetic and comparison differential tests (every form, each rounding control; 10^7 random inputs per op, libm 10^5)
         run: ./scripts/x87-arith-tests.sh ci
       # C1 after the fcomi family with C1 preset to 1: left unchanged on
@@ -288,7 +288,7 @@ jobs:
           { echo "## x87 C1 check"; echo; echo '```'
             grep -E '^(cpu:|C1 check:|TOTAL)' vendor-check.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Fault injection (x87 arithmetic harness)
-        run: ./scripts/fault-injection.sh x87arith x87arith-random x87arith-sqrt x87arith-cmp x87arith-vendor x87arith-seq x87arith-lib x87arith-round x87exec x87exec-corpus x87exec-store
+        run: ./scripts/fault-injection.sh x87arith x87arith-random x87arith-sqrt x87arith-cmp x87arith-vendor x87arith-seq x87arith-lib x87arith-round x87exec x87exec-corpus x87exec-store x87scale x87scale-random
 
   hardware-a64:
     name: AArch64 hardware differential tests
