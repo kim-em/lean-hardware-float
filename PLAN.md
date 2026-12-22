@@ -23,7 +23,10 @@ floating-point environment is covered:
 Milestones 20 and 21 added C's `long double` for two ABIs: the x87
 80-bit extended format under the System V x86-64 ABI, and binary128 on
 AArch64 Linux. (MSVC's x86-64 `long double` is binary64.) They are not
-part of the Definition of done (see *Milestones*).
+part of the Definition of done (see *Milestones*). Nor are milestones
+22–25, which add rounding to an integral value, the C library functions
+that Annex F specifies exactly, the x87 scaling and remainder
+instructions, and the C library's text conversions.
 
 The library has a shared core and one layer per architecture:
 1. **Core (architecture-neutral).** Formats, encodings, values and
@@ -223,6 +226,33 @@ soft-float library routines. The specification is the generic one at
 - literals and printing at binary128;
 - the C view `C.LongDouble` on AArch64.
 
+**In scope, milestones 22–25.** These extend the library after the
+Definition of done (see *Rounding to integral, exact library functions
+and the x87 scaling and remainder instructions* under *Specification*,
+*C text conversions* under *Literals and printing*, and *Testing* item
+12):
+- rounding to an integral value: IEEE 754 `roundToIntegral` in the five
+  rounding directions and `roundToIntegralExact`, as the instructions
+  give it on each architecture (SSE4.1 `roundss`/`roundsd`, x87
+  `frndint`, A64 `FRINTN`, `FRINTA`, `FRINTP`, `FRINTM`, `FRINTZ`,
+  `FRINTI`, `FRINTX` and the `FEAT_FRINTTS` forms `FRINT32Z`,
+  `FRINT32X`, `FRINT64Z`, `FRINT64X`), and the C functions `rint`,
+  `nearbyint`, `trunc`, `floor`, `ceil`, `round`, `roundeven`, `lrint`
+  and `llrint` (milestone 22);
+- the C library functions that Annex F specifies exactly: `fmod`,
+  `remainder`, `remquo`, `frexp`, `ldexp`, `scalbn`, `scalbln`, `ilogb`,
+  `logb`, `nextafter`, `nexttoward` and `fdim` (milestone 23);
+- the x87 instructions `fscale`, `fxtract`, `fprem` and `fprem1`
+  (milestone 24);
+- the C text conversions: the `strtod` grammar, the `printf`
+  floating-point conversions `%a`, `%e`, `%f` and `%g` with their flags,
+  width and precision, and `toShortestDecimal` on infinities and NaNs
+  (milestone 25).
+
+Each is provided for every format the library has on that architecture:
+binary16 (A64 instructions only), binary32 and binary64 on both, the x87
+format on x86-64 and binary128 on AArch64.
+
 **Out of scope**
 - The x87 register stack: `TOP`, the tag word, stack overflow and
   underflow, and so the stack-fault flag `SF` and the stack meaning of
@@ -232,8 +262,8 @@ soft-float library routines. The specification is the generic one at
   state-management instructions, the `B` and `ES` status bits outside the
   unmasked-exception outcome of part 20d, and the infinity-control bit
   (which has no effect on x86-64).
-- x87 instructions outside *In scope, x87*: `fprem`, `fprem1`, `fscale`,
-  `fxtract`, `frndint`, the transcendental instructions, the BCD
+- x87 instructions outside *In scope, x87* and *In scope, milestones
+  22–25*: the transcendental instructions, the BCD
   instructions `fbld`/`fbstp`, the constant loads (`fld1`, `fldz`,
   `fldpi` and the others), and `ficom`/`ficomp`.
 - `long double` on 32-bit x86, and x87 evaluation of `float` and `double`
@@ -244,10 +274,12 @@ soft-float library routines. The specification is the generic one at
   modelled type, though its library routines may serve as an extra
   oracle for non-NaN results.
 - Decimal floating point.
-- Remainder, transcendental functions, reciprocal and square-root
-  estimates (`frecpe`, `frsqrte` and their steps), and round-to-integral
-  (`roundss`/`roundsd`, `frint*`). These can be added later as an
-  extension.
+- Transcendental functions (`fsin`, `fcos`, `fptan`, `fpatan`, `f2xm1`,
+  `fyl2x`, `fyl2xp1` and the C library's `exp`, `log`, `sin` and the
+  rest), and reciprocal and square-root estimates (`frecpe`, `frsqrte`
+  and their steps). These can be added later as an extension.
+- The AVX-512 `vrndscaless`/`vrndscalesd` and `vreducess`/`vreducesd`,
+  and the vector forms of `roundps`/`roundpd` and `FRINT*`.
 - AArch64 `FPCR.AH = 1` (`FEAT_AFP`, alternate floating-point handling)
   and `FPCR.FIZ`/`NEP`. The specification fixes all three at 0. Adding
   `AH = 1` is a later extension, done only once hardware with `FEAT_AFP`
@@ -326,7 +358,7 @@ soft-float library routines. The specification is the generic one at
     advisory, but the stable library build must pass before a release tag.
   - **Release tags.** Once this library's PLAN.md is essentially complete
     (the Definition of done is met, apart from items recorded as blocked
-    upstream; milestones 20 and 21 are not part of it), tag a release
+    upstream; milestones 20 to 25 are not part of it), tag a release
     for every Lean stable release and every
     release candidate from then on. Before that, don't tag. The tag is
     named after the toolchain (for example `v4.37.0-rc2`) and points at a
@@ -1109,6 +1141,232 @@ policy, fast paths, an oracle and the C view.
   under `AArch64Float.F128`, with `…With` forms returning flags, as for the
   other formats.
 
+### Rounding to integral, exact library functions and the x87 scaling and remainder instructions (milestones 22–24)
+
+Sources: IEEE 754-2019 §5.3.1, §5.3.3, §5.9 and §6.3; the Intel SDM
+Vol. 2 pages of `ROUNDSS`, `ROUNDSD`, `FRNDINT`, `FSCALE`, `FXTRACT`,
+`FPREM` and `FPREM1`, and Vol. 1 chapters 4 and 8; the Arm ARM pages
+of the `FRINT*` instructions and the pseudocode functions `FPRoundInt`
+and `FPRoundIntN`; the AMD APM beside the SDM (*Provenance of observed
+rules*); C11 7.12 and Annex F (cited by the final draft N1570).
+`roundeven` is not in C11. Here it is IEEE 754
+`roundToIntegralTiesToEven` (§5.9), which raises no inexact.
+Each rule below cites its section. Where a source leaves a result or a
+flag open, `docs/SPEC.md` says so, states the choice this library makes,
+and the permitted-result predicate allows every choice the source allows.
+
+**Generic rounding to integral.** `Spec.roundIntegral P f rm exact a` is
+IEEE 754 `roundToIntegral` in direction `rm` (`exact = false`) and
+`roundToIntegralExact` (`exact = true`, §5.9) under the policy `P`:
+- the operand is unpacked by the policy (input flushing raises its
+  flags); a NaN goes through `P.nan.nan1`, so a signalling NaN is quieted
+  and raises invalid;
+- infinities and zeros are returned unchanged, with no flag;
+- a finite nonzero operand rounds to the integer `Spec.roundInt f rm`,
+  encoded exactly; a zero result has the sign of the operand (§6.3);
+- `roundToIntegralExact` raises inexact exactly when the result differs
+  from the operand; nothing else raises a flag, and the result is never
+  tiny or out of range;
+- the denormal-operand flag is not part of the generic operation; an
+  architecture layer adds it where its instruction raises it;
+- the result is exact only when the format can encode every integer up
+  to `2^(p−1)`, the largest a non-integral operand can round to, which
+  needs `p − 1 ≤ bias`. In `⟨2, 3⟩`, `3.5` rounded upward
+  is `4`, which does not fit. The operation is defined for every format:
+  it rounds the integer with the policy's rounding, so outside that
+  domain the result and its flags are those of rounding the integer, and
+  the tiny-format oracle computes the same. The exactness theorems
+  assume `p − 1 ≤ bias`.
+
+**x86 `roundss`/`roundsd`** (SSE4.1). `F32.roundss imm a`,
+`F64.roundsd imm a` and their `…With rm` and `…Env env` forms, where
+`imm : UInt8` is the instruction's immediate and `rm` stands for
+`MXCSR.RC`:
+- `imm[1:0]` selects nearest-even, down, up or toward zero; `imm[2] = 1`
+  uses `MXCSR.RC` instead; `imm[3] = 1` suppresses the precision
+  exception (the result is `roundToIntegral`, otherwise
+  `roundToIntegralExact`); `imm[7:4]` are ignored;
+- invalid is raised only for a signalling NaN operand, which is quieted
+  as by the other SSE operations, and precision as above. The SDM lists
+  no denormal-operand exception, so DE is never raised;
+- `…Env`: DAZ applies to the operand, FTZ cannot apply (no result is
+  tiny), and an unmasked invalid or precision exception faults, as for
+  the other SSE operations. Each of these is checked on hardware before it
+  is relied on.
+
+**x87 `frndint`.** `X87.Ext.frndintWith rc a` rounds `ST(0)` to an
+integer under the rounding control `rc`, with the masked-exception
+results: invalid for a signalling NaN (quieted) and for the unsupported
+encodings (the default NaN), the denormal-operand flag for a denormal or
+pseudo-denormal operand, precision when inexact, and `C1` set when the
+result was rounded up in magnitude, cleared otherwise. Precision
+control does not apply: Vol. 1 §8.1.5.2 lists the instructions it
+affects, and `frndint` is not among them. The hardware checks this in
+every precision-control setting.
+
+**A64 `FRINT*`.** `F16`, `F32`, `F64` (`FRINT…` on H needs `FEAT_FP16`):
+- `frintn`, `frinta`, `frintp`, `frintm`, `frintz` round in a fixed
+  direction, `frinti` in `FPCR.RMode`; none raises IXC. `frintx` rounds
+  in `FPCR.RMode` and raises IXC when inexact;
+- NaNs follow `FPProcessNaN`: a signalling NaN is quieted and raises
+  IOC, and `FPCR.DN` gives the default NaN. At S and D, `FZ` flushes a
+  subnormal operand to a zero of its sign, raising IDC. At H, `FZ16`
+  flushes it without IDC: the `N = 16` branch of `FPUnpackBase` raises no
+  input-denormal exception, so it cannot trap either. The H path is
+  tested separately;
+- `frint32z`, `frint32x`, `frint64z`, `frint64x` (`FEAT_FRINTTS`, S and
+  D only) round toward zero (`Z`) or in `FPCR.RMode` (`X`). If the
+  operand is a NaN or an infinity, or the rounded value is outside the
+  signed 32- or 64-bit range, the result is `−2^31` or `−2^63` as a
+  floating-point value and IOC is raised, without IXC. All four raise IXC
+  when an in-range result is inexact: `FPRoundIntN` has no switch that
+  suppresses it, so `frint32z(1.5)` is `1.0` with IXC, unlike `frintz`;
+- the `…With rm` and `…Env env` forms follow the other A64 operations,
+  with traps through `Outcome.Permitted` and `TrapImpl`.
+
+**C rounding functions** (C11 7.12.9, F.10.6). For `float`, `double` and
+`long double` on each architecture, `rint`, `nearbyint`, `trunc`,
+`floor`, `ceil`, `round`, `roundeven`, `lrint` and `llrint`, each as
+`fWith rm` (the result and flags, `rm` the current rounding direction)
+and `f` (round to nearest, the result alone):
+- `rint` raises inexact when the result differs from the argument;
+  `nearbyint` never does (F.10.6.3–4). `lrint` and `llrint` round the
+  argument in the current direction to a 64-bit `long` and `long long`
+  (LP64 on both targets), as one conversion with its range check. If the
+  argument is an infinity or a NaN, or its rounded integer is out of
+  range, they raise invalid, without inexact, and the integer is
+  unspecified (F.10.6.5). Each target states its integer and checks it on
+  its own hardware, but the C contract and the black-box test require
+  only invalid;
+- C11 lets `ceil`, `floor`, `round` and `trunc` raise inexact for a
+  non-integral argument (F.10.6.1, F.10.6.2, F.10.6.6, F.10.6.8). This
+  library raises it in none of them, a choice among the outcomes C11
+  permits; `roundeven` raises none either;
+- x86 `float`/`double` use `roundss`/`roundsd` where an immediate gives
+  the function (`rint` 4, `nearbyint` 12, `floor` 9, `ceil` 10, `trunc`
+  11, `roundeven` 8); `round` has no immediate and is the generic
+  operation; `lrint`/`llrint` are `cvtss2si`/`cvtsd2si` with a 64-bit
+  destination, which the x86 API gains as `cvt32With`/`cvt64With`
+  (`Spec.toInt x86Policy`, the integer indefinite out of range);
+- x86 `long double` uses `frndint` under the rounding control the
+  function needs (with precision discarded where C forbids inexact), the
+  generic operation for `roundl`, and `fistp m64int` for
+  `lrintl`/`llrintl`;
+- A64 `float`/`double` use `frintx`, `frinti`, `frintz`, `frintm`,
+  `frintp`, `frinta` and `frintn`, and `frintx` followed by `fcvtzs`
+  to `X` for `lrint`/`llrint` (the saturated value out of range);
+- A64 `long double` (binary128) uses the generic operation at the
+  binary128 policy. `lrintl` and `llrintl` convert the original operand
+  in the current direction (`Spec.toInt` at the binary128 policy), not
+  `rintl` followed by a truncation: `2^63 − 1/2` rounds to `2^63` and must
+  raise invalid without inexact;
+- the permitted-result predicate: the value of the reference result, any
+  quiet NaN for a NaN, invalid exactly for a signalling NaN, and for
+  `lrint` and `llrint` exactly when the conversion is undefined, with any
+  integer then; inexact exactly as above for `rint`, `lrint`, `llrint`
+  and `nearbyint`, never for `roundeven`, and either for `ceil`, `floor`,
+  `round` and `trunc`.
+
+**Exact library functions** (C11 7.12.6, 7.12.10–7.12.12, F.10.3,
+F.10.7–F.10.9). On x86-64 and AArch64 these are C library functions, not
+instructions, so they are defined once over `Bits f` in the core
+(`IEEEFloat.C`) and exposed in each C view for `float`, `double` and
+`long double`:
+- `fmod` and `remainder` are exact (IEEE 754 §5.3.1 for `remainder`):
+  `x − n·y` with `n` the quotient truncated (`fmod`) or rounded to nearest
+  even (`remainder`); a zero result has the sign of `x`; `fmod(x, ±∞)` is
+  `x` for finite `x`; an infinite `x` or a zero `y` is invalid;
+- `remquo` is `remainder` and an integer whose sign is that of `x/y` and
+  whose magnitude is congruent modulo `2^n` to the magnitude of the
+  integral quotient, `n ≥ 3` implementation-defined (7.12.10.3):
+  `remquo(−3, 2)` has quotient `−2`, so the magnitude is `2` modulo 8,
+  not `6`. The library states its `n`; the quotient is unspecified where
+  the result is a NaN. The contract and the black-box test require the
+  low three magnitude bits and, for a nonzero quotient, the sign; more
+  bits are report-only;
+- `frexp` gives a fraction whose magnitude is in `[1/2, 1)` and the sign
+  of `x`, and the exponent, exactly: `frexp(−6)` is `(−0.75, 3)`.
+  `frexp(±0)` is `(±0, 0)` and an infinity is returned unchanged
+  (F.10.3.4), with no exception for any of these; for an infinity or a
+  NaN the exponent is unspecified and the library states its value. The
+  fraction is representable only when the format has `emin ≤ −1`, and the
+  exactness theorem assumes it;
+- `ldexp`, `scalbn` and `scalbln` are IEEE 754 `scaleB` (§5.3.3): `x·2^n`
+  rounded in `rm`, with overflow, underflow and inexact as the policy's
+  rounding gives. A scale beyond the range of every result is clamped to
+  a bound `B` of the format, and a theorem shows that the clamp does not
+  change the result;
+- `ilogb` and `logb` (IEEE 754 `logB`, §5.3.3) give the exponent of the
+  normalised value, also for subnormals. `logb(±0)` is `−∞` with
+  divide-by-zero, `logb(±∞)` is `+∞`. `ilogb` returns `FP_ILOGB0`,
+  `INT_MAX` and `FP_ILOGBNAN` for a zero, an infinity and a NaN, with
+  invalid (F.10.3.5). C11 allows each of `FP_ILOGB0` and `FP_ILOGBNAN` two
+  values (7.12.6.5), so they are parameters, and each target's values
+  are those its C library's `<math.h>` defines, observed as a black box;
+- `nextafter` and `nexttoward` give the neighbour of `x` toward `y`, `y`
+  when `x = y`, a NaN if either is a NaN, overflow with inexact for a
+  finite `x` and an infinite result, underflow with inexact for a
+  subnormal or zero result with `x ≠ y` (F.10.8.3–4); `nexttoward`
+  takes `y` as `long double`;
+- `fdim` is `x − y` rounded in `rm` when `x > y`, `+0` otherwise, and a
+  NaN if either is a NaN (F.10.9.1);
+- `copysign` is already in the view.
+
+Annex F does not fix NaN payloads, and F.2.1 leaves signalling NaN
+arguments to the implementation. For the floating-point results, the
+library's rule is that a NaN argument gives the result of the target's
+arithmetic NaN rule for that number of operands (x86: `addsd`'s; A64:
+`fadd`'s; x87: `fadd`'s; binary128: its policy's), quieting a signalling
+NaN and raising invalid, and an invalid operation gives the target's
+default NaN. The permitted-result predicate allows any quiet NaN there.
+The integer results do not propagate NaNs: `ilogb` of any NaN, quiet or
+signalling, is `FP_ILOGBNAN` with invalid (F.10.3.5), and its predicate
+requires exactly that. Each function's
+specification is over `Rat` or `Int` and has an executable integer
+implementation proved equal to it, and compiled callers of the C views
+reach only the integer implementation.
+
+**x87 `fscale`, `fxtract`, `fprem`, `fprem1`.** On values, as the other
+x87 operations: the results of the register stack are returned as a
+pair where the instruction writes two registers. With masked
+exceptions, in the four rounding controls, at precision control
+extended:
+- `fscale` (`ST(0) · 2^trunc(ST(1))`) rounds under the rounding control
+  and follows the SDM's table of special operands; flags IA, D, O, U, P
+  and `C1`. A scale beyond the range of every result is clamped, as for
+  `scaleB`, and the hardware is checked at extreme `ST(1)`;
+- `fxtract` gives the exponent (`ST(1)` after the push) and the
+  significand with exponent 0 (`ST(0)`), exactly, also for denormals; a
+  zero gives `±0` and `−∞` with divide-by-zero; an infinity gives itself
+  and `+∞`. The SDM page has no special-operand table, so `docs/SPEC.md`
+  gives a table of both outputs for every operand class, from the
+  hardware: a quiet NaN goes to both registers, a signalling NaN is
+  quieted into both with invalid, and an unsupported encoding gives the
+  indefinite in both with invalid (observed on the AMD EPYC 9R14). The
+  table is checked on each vendor available, as *x87 extended* requires;
+- `fprem` and `fprem1` follow the SDM's pseudocode. If the exponent
+  difference `D` is below 64 the reduction is complete: the remainder is
+  exact with the quotient of the magnitudes truncated (`fprem`) or
+  rounded to nearest even (`fprem1`), `C2 = 0`, and `C0`, `C3`, `C1` are
+  the bits `Q2`, `Q1`, `Q0` of that magnitude, not of the signed
+  quotient: `fprem(−3, 2)` gives `C0 C3 C1 = 001` and `fprem1(−3, 2)`
+  gives `010`. Otherwise it is partial: `C2 = 1`, and the result is
+  reduced by a multiple of `ST(1) · 2^(D − N)`, where the SDM makes `N` an
+  implementation-dependent number from 32 to 63. `N` may depend on the
+  operands, so the specification takes a rule `N(D)` as a parameter.
+  The APM's rule is `N = 32 + (D mod 32)`, and the AMD EPYC 9R14 follows
+  it; a single constant does not fit it (`D = 64` and `D = 66`). The
+  tests cover every residue of `D` modulo 32 with inputs that tell the
+  rules apart, and the condition codes of the partial case are stated as
+  the hardware gives them, recorded as observations;
+- the special operands follow each instruction's table in the SDM:
+  invalid for a signalling NaN and the unsupported encodings, and for
+  the operand combinations the table marks invalid; signed operands are
+  in the tests of every case;
+- milestone 24b adds the full control word (unmasked exceptions and
+  precision control single and double) for `frndint`, `fscale`, `fxtract`,
+  `fprem` and `fprem1`, settled on hardware first, as part 20d did.
+
 ## Implementation
 
 - **Layout.** The core, the x86-64 layer and the AArch64 layer are three
@@ -1304,6 +1562,47 @@ policy, fast paths, an oracle and the C view.
   the theorem is numerical equality, not bit equality. An unnormal,
   pseudo-infinity or pseudo-NaN has no value, and prints in a
   bit-preserving form, as a NaN does.
+- **C text conversions (milestone 25).** The C library's conversions
+  between text and floating point, for `float`, `double` and
+  `long double` on each architecture, in each rounding mode:
+  - **`strtod`, `strtof`, `strtold`** (C11 7.22.1.3, F.5): leading white
+    space as `isspace` gives it in the C locale, an optional sign, then a
+    decimal or hexadecimal floating constant without a suffix (the binary
+    exponent of a hexadecimal one is optional here), `INF` or `INFINITY`,
+    or `NAN` or `NAN(n-char-sequence_opt)`, where `INF`, `INFINITY` and
+    `NAN` ignore case and the sequence may be empty (`nan()`). The result
+    is the value, the flags and the number of characters consumed: the
+    leading white space plus the longest subject sequence of the expected
+    form on success, so `nan()` consumes five characters, and zero with
+    `+0` when there is none, also for white space alone. Finite values are
+    correctly rounded in the current direction, with overflow, underflow
+    and inexact. The meaning of the n-char sequence is
+    implementation-defined; the library states its rule and checks it
+    against glibc as a black box;
+  - **`printf`** (C11 7.21.6.1, F.5): the conversions `%a`, `%A`, `%e`,
+    `%E`, `%f`, `%F`, `%g` and `%G` with the flags `-`, `+`, space, `#` and
+    `0`, a field width and a precision, including the `L` length modifier
+    for `long double`. Decimal output is correctly rounded in the current
+    direction to any precision; `%a` with a precision rounds the hex
+    digits in the current direction. An infinity prints as `inf` or
+    `infinity` and a NaN as `nan` or `nan(n-char-sequence)`, with the
+    sign and in upper case for the upper-case conversions; 7.21.6.1
+    leaves the choice to the implementation, and the library uses `inf`
+    and `nan`, checked against glibc. 7.21.6.1 also leaves the
+    normalisation of `%a` open (`0x0.0000000000001p-1022` and `0x1p-1074`
+    are both exact). The library commits to glibc's choices on each ABI,
+    states them in `docs/SPEC.md`, and the tests compare strings;
+  - **`toShortestDecimal`** of an infinity or a NaN prints the text form
+    `toHexString` gives (`inf`, `-inf`, `qnan:0x…`, `snan:0x…`), as the
+    value types' `ToString` does; its type is unchanged, and the
+    theorems about its decimal output assume a finite operand;
+  - correct-rounding theorems for every conversion and every precision.
+    Round trips are stated only where the conversion keeps the value:
+    the parsers on the printers' output, and `printf` at a precision
+    that gives the exact value or the shortest round-tripping digits,
+    with the reading direction compatible with the printing one. A
+    printed infinity reads back as itself, and a printed NaN as a NaN of
+    the same sign, not the same payload.
 
 ## C view
 
@@ -1351,6 +1650,11 @@ for example `fmin` directly as `fminnm` where that meets Annex F.
     not decided here.
   - The payload-agnostic NaN relation extends to `long double`, with the
     unsupported encodings related to each other and to nothing else.
+- **Rounding and exact library functions** (milestones 22 and 23): the
+  C rounding functions and the exact library functions of *Rounding to
+  integral, exact library functions and the x87 scaling and remainder
+  instructions*, in every C view, with their permitted-result
+  predicates, and the proofs that the views' results are permitted.
 - **Permitted results** (core, architecture-neutral). For each C
   operation, a predicate saying which result bits Annex F permits: a NaN
   result may be any quiet NaN; sign-bit operations (`-x`, `fabs`,
@@ -1855,6 +2159,60 @@ each of them as a corollary of the theory above. The known requirements:
      - for binary128, a one-ulp error and a dropped flag.
    - **Oracle table.** `tests/ORACLES.md` gets a row per new oracle and a
      column for the x87 status-word bits (`C0 C1 C2 C3`).
+12. **Milestones 22–25** (not part of the Definition of done).
+   - **Hardware.** The drivers of items 3 and 11 gain the new
+     instructions: `roundss`/`roundsd` with every immediate of `imm[3:0]`
+     (and some with `imm[7:4]` set) in every MXCSR setting of item 3;
+     `cvtss2si`/`cvtsd2si` at 32 and 64 bits in the four rounding
+     controls and every MXCSR setting of item 3, on the halfway points,
+     the integer-range boundaries and the integer indefinite;
+     `frndint`, `fscale`, `fxtract`, `fprem` and `fprem1` under the
+     control words of item 11, recording every condition-code bit the SDM
+     defines for them and every register the instruction leaves; and the
+     A64 `FRINT*` forms at H, S and D, gated on `FEAT_FP16` and
+     `FEAT_FRINTTS`, in every FPCR setting of item 3. Inputs: the edge
+     corpus, the halfway points `k + 1/2` and their neighbours, the
+     integers and non-integers at `2^(p−1)` and `2^p`, the integer-range
+     boundaries of `FRINT32*`/`FRINT64*`, and for `fprem`/`fprem1`
+     exponent differences around 64, every residue of `D` modulo 32 with
+     operands that tell the candidate values of `N` apart, and signed
+     operands for the quotient bits; at least
+     10⁶ random inputs per instruction in CI.
+   - **C library as a black box.** A C driver in the style of
+     `tests/literals` calls the C library's `rint`, `nearbyint`, `trunc`,
+     `floor`, `ceil`, `round`, `roundeven` (where the library has it),
+     `lrint`, `llrint`, and the functions of milestone 23, at `float`,
+     `double` and `long double`, under each rounding mode set with
+     `fesetround`, clearing the flags before each call and reading
+     `fetestexcept` after it. It compares non-NaN results bit for bit, a
+     NaN only as a NaN, and the flags Annex F fixes. It checks the
+     library's own answers against the same contract. It reports the
+     choices Annex F leaves open without failing on them: the inexact of
+     `ceil` and the others, `remquo`'s quotient bits beyond the low
+     three, `frexp`'s exponent of an infinity or a NaN, and the integer
+     of an invalid `lrint` or `llrint`. The same driver prints `FP_ILOGB0`, `FP_ILOGBNAN`
+     and `LDBL_MANT_DIG`. On AArch64 it runs with the A64 hardware tests.
+   - **Text.** `strtod`, `strtof` and `strtold` against the C library on
+     the whole grammar (white space, signs, `inf`, `infinity` and `nan`
+     in mixed case, `nan(…)` payloads, hex floats with and without an
+     exponent, prefixes that stop early, and inputs with no conversion),
+     comparing the value, the flags and the consumed length; and `printf`
+     against the C library on every conversion, flag combination, a
+     range of widths and precisions (0, 1, the shortest, and precisions
+     past the exact expansion), in each rounding mode.
+   - **Tiny formats and known answers.** The generic operations of
+     milestones 22 and 23 exhaustively on the tiny formats of item 4,
+     against an independent rational oracle in the test package, and
+     known answers hand-derived from the sources for the cases the
+     oracles do not compare. The integer scale of `ldexp`, `scalbn` and
+     `scalbln` is exhausted on `[−B − 2, B + 2]`, the clamp bound of the
+     format and just beyond it, and also tested at the ABI extremes
+     (`INT_MIN`, `INT_MAX`, `LONG_MIN`, `LONG_MAX`).
+   - **Fault injection,** as in item 2, for every new harness, adding a
+     wrong rounding direction for the immediate or control field, a
+     dropped inexact suppression, a wrong `fprem` quotient bit and a
+     wrong `C2`.
+   - **Oracle table.** `tests/ORACLES.md` gets a row per new oracle.
 
 ## Coordination between the four repositories
 
@@ -2167,12 +2525,76 @@ formats.
     - `C.LongDouble` on AArch64 with its permitted-result theorems, and
       `docs/SPEC.md`'s binary128 section.
 
+Milestones 22–25 extend the library past the Definition of done, like
+20 and 21. Each changes no existing result, and its checks pass on
+`main` like any other. Each lands as its own PRs, in any order, apart
+from the dependencies stated.
+
+22. **Rounding to an integral value.**
+    - `Spec.roundIntegral`, with its theorems: the result is an integer
+      or the operand, it is the integer `roundInt` gives, an integral
+      operand is returned unchanged, `roundToIntegralExact` raises
+      inexact exactly when the value changes, and the five directions
+      agree with `toIntRound?` wherever that is defined. They are stated
+      for policies without input flushing (or on the operand after the
+      policy unpacks it: under DAZ a positive subnormal rounds up to `+0`
+      without inexact), and for formats with `p − 1 ≤ bias`;
+    - an executable integer implementation, generic in the format and the
+      policy, proved equal to the specification, with word-level fast
+      paths for binary16, binary32 and binary64 behind `@[csimp]`;
+    - `roundss`/`roundsd` (default, `…With`, `…Env`) and the x86
+      `cvtss2si`/`cvtsd2si`; `frndint` with masked exceptions; the A64
+      `FRINT*` forms (default, `…With`, `…Env`); the binary128
+      operation;
+    - the C rounding functions in every C view, with their
+      permitted-result theorems;
+    - `docs/SPEC.md` sections, the hardware, black-box and tiny-format
+      tests of *Testing* item 12, fault injection and the oracle rows.
+23. **Exact library functions.**
+    - the specifications of `fmod`, `remainder`, `remquo`, `frexp`,
+      `ldexp`, `scalbn`, `scalbln`, `ilogb`, `logb`, `nextafter`,
+      `nexttoward` and `fdim`, with the theorems that pin them to
+      Annex F: exactness of `fmod`, `remainder` and `frexp`, the
+      remainder's range (`|r| < |y|` for `fmod`, `|r| ≤ |y|/2` for
+      `remainder`), the clamp of `scaleB`, and `nextafter` returning the
+      adjacent value;
+    - executable integer implementations proved equal to them, compiled
+      by every C view without rational code;
+    - the C views for `float`, `double` and `long double` on both
+      architectures, with the permitted-result theorems;
+    - `docs/SPEC.md`, the black-box C library tests, tiny-format tests,
+      known answers, fault injection and the oracle rows.
+24. **x87 `fscale`, `fxtract`, `fprem`, `fprem1`.**
+    - **24a.** The specifications with masked exceptions, as in
+      *Rounding to integral, exact library functions and the x87 scaling
+      and remainder instructions*, the observation of `N` and of the
+      partial-reduction condition codes on hardware, the reference and
+      fast implementations proved equal, the `X87.Ext` API, the hardware
+      tests of *Testing* item 12, fault injection and the oracle rows.
+    - **24b.** The full control word for `frndint` and the four
+      instructions, as part 20d did for the arithmetic.
+25. **C text conversions** (*Literals and printing*, *C text
+    conversions*).
+    - `strtod`, `strtof` and `strtold` with the whole 7.22.1.3 grammar,
+      for each target's formats, with the theorems that the consumed
+      length is the leading white space and the longest subject sequence
+      (zero when there is none) and that finite values are correctly
+      rounded;
+    - `printf`'s `%a`, `%e`, `%f` and `%g` with flags, width and
+      precision, with correct rounding in every direction proved, and
+      the round trips where they hold;
+    - `toShortestDecimal` of infinities and NaNs printed as text, with
+      the same type, and the decimal theorems stated for finite
+      operands;
+    - the black-box tests against the C library of *Testing* item 12,
+      fault injection and the oracle rows.
+
 
 ## Definition of done
 
-Milestones 20 and 21, and *Testing* item 11, are not part of the
-Definition of done. It is the same with or without them, and so is the
-release-tag gate.
+Milestones 20 to 25, and *Testing* items 11 and 12, are not part of
+the Definition of done. It is the same with or without them, and so is
+the release-tag gate.
 
 - Every item in Testing up to item 10 passes on main, for the
   operations and formats of milestones 1–19 (references there to "every
@@ -2195,7 +2617,7 @@ release-tag gate.
   The `long double` sections and oracle rows are milestones 20 and 21's,
   and their absence or incompleteness doesn't block the Definition of
   done or a tag.
-- The checks added by milestones 20 and 21 must still pass on main, like
+- The checks added by milestones 20 to 25 must still pass on main, like
   any other, in CI or in a local run recorded in `STATUS.md`.
 - `README.md` explains how to add the library as a dependency, which
   toolchain to use and what to import, how the operations are named and
