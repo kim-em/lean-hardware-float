@@ -624,7 +624,9 @@ Ordinary (non-module) files can import it too.
   uniquely; `scripts/fault-injection.sh x87scale x87scale-random` detected
   each of the 18 fault runs (`ulp`, `xexp`, `flag`, `c1`, `qbit`, `c2`,
   `partialn`, `unchanged`, `late`, on the corpus and on random inputs);
-  block `x87-scale-examples` checked 58 known answers with 0 failures.
+  block `x87-scale-examples` checked 58 known answers with 0 failures;
+  `lake -d tests test` checked 51,723,761 cases with 0 failures;
+  `scripts/audit.sh` passed (20,937 theorems, 0 problems).
 - `AArch64Float.F128` (`AArch64Float/F128/`): binary128, C's `long
   double` on AArch64, on the value type `IEEEFloat.F128`. The policy
   `f128Policy` (`F128/Policy.lean`) is written from black-box observation
