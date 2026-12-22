@@ -268,8 +268,9 @@ soft-float library routines. The specification is the generic one at
   text) and a `NOTICE` file with copyright "Lean FRO, LLC" in the first
   commit.
 - **Provenance:** write the specification and the theory from IEEE
-  754-2019, the Intel SDM (x86-64) and the Arm Architecture Reference
-  Manual for A-profile, DDI 0487 (AArch64). The Arm ARM's pseudocode may
+  754-2019, the Intel SDM and the AMD64 Architecture Programmer's Manual
+  (x86-64), and the Arm Architecture Reference Manual for A-profile,
+  DDI 0487 (AArch64). The Arm ARM's pseudocode may
   be read and followed; write the Lean definitions in this library's own
   way rather than transliterating it line by line.
   - Two permissively licensed libraries may be consulted as references and
@@ -439,15 +440,8 @@ soft-float library routines. The specification is the generic one at
 
 ## Provenance of observed rules
 
-*Proposed, for Kim's decision. Nothing below is in force until it is
-accepted.*
-
 `docs/SPEC.md`, *Sources, and what was observed*, lists every rule that
-is observed rather than specified, with its machines and evidence. Two
-things are not yet settled: what an observation run must record, and what
-happens when two machines that the specification treats as one class
-(AMD and Intel x87, two Arm cores, two versions of libgcc) are found to
-differ on a rule.
+is observed rather than specified, with its machines and evidence.
 
 - **Records.** Every observation report starts with a header giving the
   CPU vendor, family, model and stepping, the microcode revision
@@ -460,43 +454,24 @@ differ on a rule.
 - **Scope of a claim.** An observed rule is claimed for the machines in
   its row. Documentation that says "x86-64" or "AArch64" for an observed
   rule says which machines were run.
-- **The AMD APM.** Whether to add the AMD64 Architecture Programmer's
-  Manual as a source for x86-64, read beside the SDM. If it is added, a
-  rule on which the SDM and the APM disagree is handled as a difference
-  within a class, below.
-- **A difference within a class.** Three ways to handle it:
-  1. *A set of permitted outcomes.* The specification of the rule becomes
-     a predicate that accepts the outcome of every machine seen, as
-     `AArch64Float.Outcome.Permitted` does for the A64 trap choices the
-     Arm ARM leaves to the implementation. The computing functions keep
-     one outcome, picked by an implementation argument with a default,
-     as `TrapImpl` does, and a theorem says each pick is permitted.
-  2. *The vendor or core as a parameter.* Every operation whose rule
-     differs takes the implementation as an argument, and its theorems
-     are stated per implementation. There is no default.
-  3. *A reference machine.* One machine per class is named, the
-     specification is that machine's behaviour, and the others are
-     documented as deviations.
-
-  Recommendation: option 1. The library already uses it for the A64
-  traps, with its tests and theorems (`finish_permitted`,
-  `Outcome.permitted_default`), so it adds no new idea. The default API
-  stays a function, bit-exact for the machines the default names. A
-  consumer that wants a fact for every machine of the class proves it
-  against the predicate, and the fact holds on each machine seen. Option
-  2 makes every caller choose a vendor even where the vendors agree, and
-  says nothing about a machine that has not been run. Option 3 is the
-  simplest, but on any other machine of the class the theorems are
-  silently false, and nothing in the types shows it. The cost of option
-  1 is that adding a newly seen outcome widens the predicate, so a
-  consumer theorem that relied on the narrower predicate has to be
-  checked again; each such change is recorded in `STATUS.md`.
+- **The AMD APM.** The AMD64 Architecture Programmer's Manual is a source
+  for x86-64, read beside the SDM. A rule on which the SDM and the APM
+  disagree is recorded in `STATUS.md` and handled as a difference within
+  a class, below.
+- **A difference within a class.** No two machines that the
+  specification treats as one class (AMD and Intel x87, two Arm cores,
+  two versions of libgcc) have yet been seen to differ on a rule. When
+  one is, it is recorded in `STATUS.md`, and how to specify the rule is
+  decided then. The pattern already used for the A64 trap choices
+  (`AArch64Float.Outcome.Permitted`, with an implementation argument
+  that has a default, as `TrapImpl` does) is the first option to
+  consider.
 
 ## Provenance statement
 
 The author of this plan is familiar with CompCert, including its
 floating-point library. The implementers work only from this plan and the
-sources it names: IEEE 754-2019, the Intel SDM, the Arm ARM, the C11
+sources it names: IEEE 754-2019, the Intel SDM, the AMD APM, the Arm ARM, the C11
 standard, and the two reference libraries named in *Ground rules*. They do not consult CompCert. We believe
 the resulting library is clearly independent of CompCert.
 

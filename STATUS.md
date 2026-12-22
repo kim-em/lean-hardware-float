@@ -1156,9 +1156,8 @@ Ordinary (non-module) files can import it too.
 
 ## Waiting on
 
-- Kim's decision on the proposed policy for differences between machines
-  of one class (PLAN.md, *Provenance of observed rules*, in its own
-  commit on branch `doc-provenance`). `docs/SPEC.md` refers to it.
+- A check of the x86 rules against the AMD APM, now a cited source
+  (PLAN.md, *Provenance of observed rules*). No rule cites it yet.
 - lean-verified-asm#150 merging (held until lean-c-frontend and
   lean-verified-c-compiler can follow); then re-pin
   `tests/consumers/pins.txt` at the merged commit.

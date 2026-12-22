@@ -4,7 +4,8 @@ This document states every rule of the specification layer in prose, next to
 the Lean definition that implements it, so that the specification can be
 audited without reading any proof. The sources are IEEE 754-2019, the
 Intel SDM (Vol. 1 §4.8–4.9 and Chapter 11; Vol. 2 instruction pages) for
-x86-64, the Arm ARM (DDI 0487) pseudocode for AArch64, and C11 Annex F for
+x86-64, read beside the AMD64 Architecture Programmer's Manual (not yet
+checked rule by rule), the Arm ARM (DDI 0487) pseudocode for AArch64, and C11 Annex F for
 the C views. Where they say nothing, the rule is observed on hardware or
 on a library: *Sources, and what was observed*, below, lists every such
 rule with the machine and the evidence. Every SSE, SSE2 and FMA3 rule
