@@ -60,9 +60,51 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | Berkeley TestFloat `f128` (`testfloat --arch f128 [--model api\|spec]`) | yes | excluded (a NaN must be a NaN) | yes | invalid, div-by-zero, overflow, underflow, inexact; invalid of `0 × ∞ + qNaN` compared (the policy raises it, as SoftFloat does) | excluded (invalid must give invalid; the saturated integer is not compared) | n/a | n/a | `-tininessbefore`; the four FPCR rounding modes; `f128_to_i32 i64 ui32 ui64` in `minMag` only (C's casts) | yes: `AArch64Float.F128` | n/a |
 | binary128 fast path against `Ref` (lake -d tests test blocks `f128-fast`, `f128-divsqrt`: the `Nat` kernels and the compiled `AArch64Float.F128` API) | yes | yes | yes | all six | yes: the saturated integer | n/a | n/a | the four FPCR rounding modes on edge, structured and random operands; the kernels exhaustively on tiny formats, and the division and square-root kernels in all six rounding modes, round to odd included | yes: `AArch64Float.F128`, compiled | n/a |
 | Core C contract on the `long double` C view (lake -d tests test block `f128-c`, decidable `IEEEFloat.C.*Permitted` at binary128) | yes, against the target-independent reference | no: any quiet NaN where the reference is a NaN | yes (either zero for an `fmin`/`fmax` zero tie) | as for *Core C contract on the AArch64 C view* | the value only where the conversion is defined | n/a | n/a | the four rounding modes | yes: `AArch64Float.C.LongDouble`, compiled | n/a |
+| Exact library functions, tiny formats (exhaustive; `lake -d tests test` block `libm-tiny`: a rational model written from C11 7.12 and F.10, independent of `IEEEFloat/C/LibmSpec.lean`) | yes: `fmod`, `remainder`, `remquo` (and its quotient), `frexp` (and its exponent), `scalbn` (every `n` within two of the clamp bound `emax − emin + p + 1`, and `±2^40`), `ilogb`, `logb`, `nextafter`, `nexttoward` (a wider `y` format), `fdim`, on `IEEEFloat.Fast.Libm` | yes, at the x86 NaN rules | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | all rounding modes (`scalbn`, `fdim`) | the implementations are format- and policy-generic; the A64 view is checked by `libm-kat` and the C library run | n/a |
+| Exact library functions, known answers (`lake -d tests test` block `libm-kat`, hand-derived from C11 7.12, F.10 and IEEE 754-2019) | yes, including `ldexp` and `scalbn` at `INT_MIN` and `INT_MAX` and `scalbln` at `INT64_MIN` and `INT64_MAX` for each type | yes: the default NaN, quieting, x86 first-operand selection | yes | invalid, div-by-zero, overflow, underflow, inexact | `ilogb`: `INT_MAX`, `FP_ILOGB0`, `FP_ILOGBNAN` | n/a | | the four rounding modes where the function rounds | yes: `AArch64Float.C.Double` and `C.LongDouble` (binary128) | x87 `long double`: values and unsupported encodings |
+| C library, exact functions (`tests/libm/exact_oracle.c`, `libmoracle`, `scripts/libm-exact-tests.sh`; black box) | yes, against each C view's `…With` form; and each of the view's answers against the Annex F contract (`IEEEFloat.C.*Permitted`; Notes) | compared and counted, not failed (C leaves the payload open; Notes) | yes, except `remainder` zeros in directed modes (Notes) | invalid, div-by-zero, overflow, underflow, inexact, as `fetestexcept` reports them | `ilogb` results and `FP_ILOGB0`/`FP_ILOGBNAN`; `remquo`: the low three quotient bits; `frexp`: the exponent of finite values | n/a | | the four rounding modes (`fesetround`) | yes: `scripts/libm-exact-tests.sh quick a64` and fault line `libm-a64` on AArch64 Linux, binary128 `long double` (run on AWS Graviton4; STATUS.md) | canonical operands compared; non-canonical encodings counted (Notes) |
 
 Notes:
 
+* **C library, exact functions.** The driver (`tests/libm/exact_oracle.c`,
+  built with `-frounding-math -fno-builtin`) calls one function per line in
+  the requested rounding mode, after `feclearexcept(FE_ALL_EXCEPT)`, and
+  prints the result's bits, `fetestexcept` and any integer result. It
+  first reports `LDBL_MANT_DIG`, `FP_ILOGB0` and `FP_ILOGBNAN`; the harness
+  stops unless `long double` is the target's, and compares `ilogb` of
+  zeros and NaNs with the view's `ilogbConsts`. Where C leaves the
+  result open, the harness counts agreement and disagreement and does not
+  fail: the payload of a NaN result (glibc's `nextafter` returns `y`'s NaN
+  where the library returns `x`'s, quieted), the flags of a signalling NaN
+  operand, `remquo`'s quotient beyond its low three bits (C11 7.12.10.3
+  ¶2 fixes only those, and their sign: a nonzero host quotient without
+  the sign of `x / y` fails, whatever its low three bits), and `frexp`'s exponent for an
+  infinity or a NaN (7.12.6.4 ¶3 leaves it unspecified). Two deviations are
+  reported rather than failed: glibc's `remainderf` returns `-0` for some
+  exact zero results of a positive `x` in round toward negative (IEEE
+  754-2019 §5.3.1 gives a zero remainder the sign of `x`); and glibc reads
+  x87 pseudo-denormals and unnormals as numbers, where the x87 arithmetic
+  and this library give the indefinite with invalid for an unnormal.
+  Separately from the C library, every answer of the view is checked
+  against the contract the views are proved to meet
+  (`IEEEFloat.C.FmodPermitted` and the others): the result bits, `remquo`'s
+  low three quotient bits with their sign when they are nonzero (for a
+  finite `x` and an infinite `y`, a multiple of 8 with the sign of the zero
+  `x / y`), the
+  `frexp` exponent of finite values, and `ilogb`. That contract states no
+  exceptions, and states `ldexp`, `scalbn`, `scalbln` and `fdim` in round to
+  nearest only, so those are not checked in the other modes; nor are x87
+  operands that are not supported encodings. A violation is a failure.
+  `libmoracle --contract-only` runs this check alone, without the C
+  library, for either target on any host (fault lines `libm-contract` and
+  `libm-contract-a64`). Under a fault, `libmoracle` lists every function,
+  type and rounding mode the fault applies to that showed no failure as
+  `UNDETECTED` and counts them in the `undetected` field of its `TOTAL`
+  line, which `scripts/fault-injection.sh` requires to be 0; the oracle
+  lines count detections of the comparison with the C library, the
+  contract lines those of the contract. `intout` adds one to the integer
+  output of `ilogb`, `frexp` and `remquo`. `libm-tiny` likewise requires a
+  failure per function, format and mode.
 * **Hardware.** The driver (`tests/hw/driver.c`, `tests/hw/ops.S`) executes
   exactly one instruction per command, with MXCSR loaded explicitly and the
   sticky flags cleared beforehand; the caller's MXCSR is restored

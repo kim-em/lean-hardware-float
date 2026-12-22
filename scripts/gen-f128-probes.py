@@ -14,7 +14,8 @@ Writes, under tests/HardwareFloatTest:
   two, of `C.LongDouble` in AArch64Float/C/Round.lean), under
   `import AArch64Float`, `import AArch64Float.C` and
   `import AArch64Float.C.LongDouble` (the first also calls the evaluation
-  functions of AArch64Float/C/LongDouble/Permitted.lean).
+  functions of AArch64Float/C/LongDouble/Permitted.lean); the first two also
+  call the library functions of the `C.LongDouble` part of AArch64Float/C/Libm.lean.
 tests/HardwareFloatTest/F128CsimpCheck.lean walks them.
 """
 import os
@@ -27,8 +28,10 @@ out_dir = os.path.join(root, 'tests/HardwareFloatTest')
 
 def entries_of(path, section=None):
     src = open(os.path.join(root, path)).read()
-    # only the `def`s after `namespace {section}`, when given
-    start = src.index(f'namespace {section}\n') if section else 0
+    # only the definitions of the namespace block `section`, when given
+    if section is not None:
+        src = src[src.index(f'namespace {section}\n'):src.index(f'end {section}\n')]
+    start = 0
     out = []
     for m in re.finditer(r'^(?:@\[[^\]]*\] )?def (\S+) ', src, re.M):
         if m.start() < start:
@@ -113,7 +116,9 @@ ld = entries_of('AArch64Float/C/LongDouble/Basic.lean')
 # the rounding functions of AArch64Float/C/Round.lean, which `AArch64Float`
 # and `AArch64Float.C` import and `AArch64Float.C.LongDouble` does not
 ld_round = entries_of('AArch64Float/C/Round.lean', 'LongDouble')
-assert len(ld_round) == 19, len(ld_round)
+assert len(ld_round) == 20, len(ld_round)
+# the exactly specified library functions, under `import AArch64Float` and `import AArch64Float.C`
+ld_libm = entries_of('AArch64Float/C/Libm.lean', 'LongDouble')
 ld_open = 'open IEEEFloat AArch64Float AArch64Float.C\nopen AArch64Float.C.LongDouble (T)'
 ld_eval = '''
 def p_binEval (op : IEEEFloat.C.BinOp) (a b : T) : T := C.LongDouble.binEval op a b
@@ -121,9 +126,9 @@ def p_unEval (op : IEEEFloat.C.UnOp) (a : T) : T := C.LongDouble.unEval op a
 def p_convertEval (a : T) : BitVec 64 := C.LongDouble.convertEval F128.fmt Format.binary64 a.toBits
 '''
 probe('LongDoubleProbeFull', 'AArch64Float', 'AArch64Float.C.LongDouble', 'C.LongDouble',
-      ld + ld_round, ld_open, ld_eval)
+      ld + ld_round + ld_libm, ld_open, ld_eval)
 probe('LongDoubleProbeC', 'AArch64Float.C', 'AArch64Float.C.LongDouble', 'C.LongDouble',
-      ld + ld_round, ld_open)
+      ld + ld_round + ld_libm, ld_open)
 probe('LongDoubleProbeNarrow', 'AArch64Float.C.LongDouble', 'AArch64Float.C.LongDouble',
       'C.LongDouble', ld, ld_open)
-print(len(f128), 'F128 entries,', len(ld), 'LongDouble entries')
+print(len(f128), 'F128 entries,', len(ld), 'LongDouble entries,', len(ld_libm), 'library functions')

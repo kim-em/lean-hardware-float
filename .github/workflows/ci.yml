@@ -88,7 +88,7 @@ jobs:
         run: ./scripts/audit.sh
       - name: Fault injection (tiny-format oracle)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh tiny-spec core-float core-types x87-tiny native a64-kat a64-examples a64-tiny a64-ref a64-c toint f128-fast f128-kat f128-obs f128-c a64-bfcvt a64bfcvt-hi a64bfcvt-edge
+        run: ./scripts/fault-injection.sh tiny-spec core-float core-types x87-tiny native a64-kat a64-examples a64-tiny a64-ref a64-c toint f128-fast f128-kat f128-obs f128-c a64-bfcvt a64bfcvt-hi a64bfcvt-edge libm-tiny
       - name: Build strtod/strtof, strtold and shortest-printing oracles
         run: make -C tests/literals
       - name: Build literal tests
@@ -128,6 +128,11 @@ jobs:
         run: make -C tests/int128 && lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} int128oracle
       - name: 128-bit integer conversions against the C compiler's __int128 conversions
         run: lake -d tests exe int128oracle --n 20000
+      - name: The exactly specified C library functions against the host's C library (quick)
+        run: make -C tests/libm && lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} libmoracle && ./scripts/libm-exact-tests.sh quick x86
+      - name: Fault injection (C library oracle)
+        if: matrix.toolchain == 'pinned'
+        run: ./scripts/fault-injection.sh libm libm-contract libm-contract-a64
 
   site:
     name: tour page (site/, Verso)
@@ -327,7 +332,7 @@ jobs:
       - name: printf conversions (binary128 long double) against glibc snprintf (quick)
         run: tests/.lake/build/bin/printtest printf
       - name: Fault injection (binary128 runtime, literals and printing)
-        run: ./scripts/fault-injection.sh f128diff-a64 f128diff-a64-spec littest-f128 printtest-f128 littest-strtod printtest-printf
+        run: ./scripts/fault-injection.sh f128diff-a64 f128diff-a64-spec littest-f128 printtest-f128 littest-strtod printtest-printf libm-a64
       - name: C library rounding functions against the C contract (black box; the A64 C view, binary128 long double)
         run: ./scripts/libm-tests.sh ci
       - name: Fault injection (C library rounding functions)

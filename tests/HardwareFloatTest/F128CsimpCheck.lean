@@ -145,6 +145,32 @@ def policyDecls : List Name :=
    "toShortestDecimalImpl", "f128Policy", "f128SqrtPolicy", "softDefaultNaN", "selectNaN3",
    "nanRulesWith", "nanRules", "saturateSign"].map f128
 
+/-- The exactly specified library functions of `C.LongDouble`
+(`AArch64Float/C/Libm.lean`), with and without their flags.  Each calls the
+binary128 specification `AArch64Float.Libm.F128.<f>With`, hooked to the integer
+form `AArch64Float.F128.Fast.Libm.<f>With`, which works on the decoded fields
+(`IEEEFloat/Fast/Libm.lean`).  `ldexpl` and `scalblnl` reach the integer form of `scalbnl`,
+and `nexttowardl` (which is `nextafterl`) that of `nextafterl`. -/
+def ldLibm : List String :=
+  ["fmod", "remainder", "remquo", "frexp", "ldexp", "scalbn", "scalbln", "ilogb", "logb", "nextafter",
+   "nexttoward", "fdim"]
+
+/-- The integer form an entry of `ldLibm` must reach. -/
+def ldLibmReach (s : String) : Option Name :=
+  let b := if s.endsWith "With" then (s.dropEnd 4).toString else s
+  -- `ldexpl` and `scalblnl` are `scalbnl` with the exponent widened to `Int`;
+  -- `nexttowardl` is `nextafterl`
+  let t := if b == "ldexp" || b == "scalbln" then "scalbn" else if b == "nexttoward" then "nextafter" else b
+  if ldLibm.contains b then some (`AArch64Float.F128.Fast.Libm ++ (t ++ "With").toName) else none
+
+/-- The specifications of the library functions (`IEEEFloat/C/LibmSpec.lean`):
+rational, whatever the walk's classification. -/
+def libmSpecs : List Name :=
+  [`IEEEFloat.C.remQuot, `IEEEFloat.C.remGen, `IEEEFloat.C.fmod, `IEEEFloat.C.remainder,
+   `IEEEFloat.C.remquoQuot, `IEEEFloat.C.remquo, `IEEEFloat.C.frexp, `IEEEFloat.C.scalbn,
+   `IEEEFloat.C.logbInt, `IEEEFloat.C.logb, `IEEEFloat.C.ilogb, `IEEEFloat.C.nextafter,
+   `IEEEFloat.C.cmpAcross, `IEEEFloat.C.nexttoward, `IEEEFloat.C.fdim]
+
 /-- The `C.LongDouble` entries with their own integer implementation. -/
 def ldOwn : List String :=
   ["fmin", "fmax", "copysign", "fpclassify", "convertEval", "ne", "gt", "ge", "cmpPred"]
@@ -211,6 +237,7 @@ def views : List View :=
      -- implementation, which the compiler may inline: the walk must reach the latter
      reach := fun s => if ldOwn.contains s && !["ne", "gt", "ge", "cmpPred"].contains s then fastLD s
        else if (ldValue.lookup s).isSome then .anonymous
+       else if let some t := ldLibmReach s then t
        else match ldDirect s with | some o => fastF128 o | none => .anonymous
      excluded := contractDecls }]
 
@@ -268,11 +295,11 @@ under the rational prefix `AArch64Float.F128`, is integer code. -/
 def isRational (text : Bool) (n' : Name) : Bool :=
   let n := userName n'
   !isInteger n && !(`AArch64Float.F128.Fast).isPrefixOf n &&
-    if text then
+    (libmSpecs.any (·.isPrefixOf n) || if text then
       (`Rat).isPrefixOf n || n == `IEEEFloat.round || n == `IEEEFloat.roundBits ||
         ([`IEEEFloat.Spec, `IEEEFloat.Ref, `AArch64Float.Spec, `AArch64Float.Ref,
           `AArch64Float.F128].any (·.isPrefixOf n))
-    else ratNames.contains n || ratPrefixes.any (·.isPrefixOf n)
+    else ratNames.contains n || ratPrefixes.any (·.isPrefixOf n))
 
 structure Walk where
   seen : NameSet := {}
@@ -398,7 +425,10 @@ def checkProbe (quiet : Bool) (env : Environment) (v : View) (entries : Array Na
     let targets := d.value.getUsedConstants.filter fun c => entries.contains c
     let some e := targets[0]? | continue
     if skip.contains e then continue
-    let w := walk env n (textEntries.contains (baseName e) && v.ns == `AArch64Float.F128)
+    -- the parsers and printers, and the library functions, run integer code on decoded
+    -- fields: for them the decoder and the decoded values are not rational
+    let w := walk env n ((textEntries.contains (baseName e) && v.ns == `AArch64Float.F128) ||
+      ((ldLibmReach (baseName e)).isSome && v.ns == `AArch64Float.C.LongDouble))
     -- the elaborated value names `e`; only a compiled route counts
     if !routed env v e n w then
       bad := bad + 1

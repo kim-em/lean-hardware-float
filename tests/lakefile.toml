@@ -128,6 +128,12 @@ root = "HardwareFloatTest.A64BFCvtMain"
 name = "int128oracle"
 root = "HardwareFloatTest.Int128OracleMain"
 
+# The exactly specified C library functions against the host's C library
+# (tests/libm, the black-box oracle, built by `make -C tests/libm`).
+[[lean_exe]]
+name = "libmoracle"
+root = "HardwareFloatTest.LibmOracleMain"
+
 # binary128 against the oracle of tests/f128 (built by `make -C tests/f128`):
 # the runtime's soft-float routines on AArch64, `__float128` on x86-64.
 [[lean_exe]]

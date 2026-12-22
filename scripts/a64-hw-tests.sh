@@ -119,6 +119,9 @@ run --model native --n "$nnative"
 run --model ref --n "$nenv" --envs all
 run --model api --no-corpus --n "$ngrid" --envs all
 run --model spec --no-corpus --n "$ngrid" --envs all
+# the exactly specified C library functions against the host's C library
+# (tests/libm, a black-box oracle; binary128 `long double`)
+scripts/libm-exact-tests.sh quick a64 || st=1
 # the trap grid (every combination of the sticking enables with FZ, FZ16,
 # DN, AHP and RN/RZ), only where some trap enable sticks: on a machine
 # without trapping every command would be `U traps` and nothing checked

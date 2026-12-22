@@ -345,6 +345,12 @@ def importClosure (env : Environment) (m : Name) : NameSet := Id.run do
 
 /-! ## Routes -/
 
+/-- The library functions of `X86Float/C/Libm.lean` with an integer hook, in
+both forms (`f` and `fWith`); `nexttowardl` is `nextafterl`. -/
+def libmFns : List String :=
+  ["fmod", "remainder", "remquo", "frexp", "ldexp", "scalbn", "scalbln", "ilogb", "logb", "nextafter",
+   "fdim"]
+
 /-- The exact first `@[csimp]` target of each hooked entry point. -/
 def hooked : List (Name × Name) :=
   ([("cls", "cls"), ("fxamClass", "fxamClass"), ("fxam", "fxam"),
@@ -381,7 +387,9 @@ def hooked : List (Name × Name) :=
   [(ld "toFloat", k "Ext.toF32"), (ld "toDouble", k "Ext.toF64")] ++
   (["toInt32AnnexF", "toInt64AnnexF", "toUInt32AnnexF", "toUInt64AnnexF", "fmin", "fmax"].map
     fun o => (ld o, ld (o ++ "Fast"))) ++
-  [(ld "lrintWith", ld "lrintWithFast")]
+  [(ld "lrintWith", ld "lrintWithFast")] ++
+  -- the exactly specified library functions (`X86Float/C/Libm.lean`)
+  (libmFns.flatMap fun o => [(ld o, ld (o ++ "Fast")), (ld (o ++ "With"), ld (o ++ "WithFast"))])
 
 def arithFb : List Name := [k "rndSlow", k "arithRef"]
 def sqrtFb : List Name := [k "sqrtRef"]
@@ -421,7 +429,11 @@ def routes : List (Name × List Name × List Name) :=
     ("ofInt128", [k "ofIntBig"], [k "rndSlow"]), ("ofUInt128", [k "ofIntBig"], [k "rndSlow"]),
     ("toUInt32AnnexF", [ld "toUIntAnnexFFin"], []), ("toUInt64AnnexF", [ld "toUIntAnnexFFin"], []),
     ("fmin", [`IEEEFloat.Fast.cmpKeyB], []), ("fmax", [`IEEEFloat.Fast.cmpKeyB], []),
-    ("ofUInt64", [k "addW"], arithFb ++ m32Fb)] ++
+    ("ofUInt64", [k "addW"], arithFb ++ m32Fb),
+    -- `fdiml` subtracts with `fsub` (`subX87`)
+    ("fdim", [k "addW"], arithFb), ("fdimWith", [k "addW"], arithFb),
+    ("fdimFast", [k "addW"], arithFb), ("fdimWithFast", [k "addW"], arithFb),
+    ("subX87", [k "addW"], arithFb)] ++
    (["eq", "ne", "lt", "le", "gt", "ge"].map fun o => (o, [k "cmpW"], cmpFb))).map
     (fun (o, ks, fb) => (ld o, ks, fb)) ++
   -- the full control word (`X87/Exec/Basic.lean`): precision control and the exception masks
@@ -480,7 +492,12 @@ def specFns : List Name :=
    "toShortestDecimal", "toShortestDecimalImpl", "decCharsOf", "decCharsOfFast", "roundInt",
    "frndint", "execFrndint"].map x ++
   (["u64ToF80With", "f80ToU64Seq", "f80ToU64With", "fistTruncEnv"].map cn) ++ specOnly ++
-  [`X86Float.C.toUIntAnnexF, `IEEEFloat.C.fmin, `IEEEFloat.C.fmax]
+  [`X86Float.C.toUIntAnnexF, `IEEEFloat.C.fmin, `IEEEFloat.C.fmax] ++
+  -- the specifications of the library functions (`IEEEFloat/C/LibmSpec.lean`)
+  [`IEEEFloat.C.remQuot, `IEEEFloat.C.remGen, `IEEEFloat.C.fmod, `IEEEFloat.C.remainder,
+   `IEEEFloat.C.remquoQuot, `IEEEFloat.C.remquo, `IEEEFloat.C.frexp, `IEEEFloat.C.scalbn,
+   `IEEEFloat.C.logbInt, `IEEEFloat.C.logb, `IEEEFloat.C.ilogb, `IEEEFloat.C.nextafter,
+   `IEEEFloat.C.cmpAcross, `IEEEFloat.C.nexttoward, `IEEEFloat.C.fdim]
 
 /-- `n` without its private prefix, so that a private definition (the
 character printers `decCharsOf` and `decCharsOfFast`) is matched whatever

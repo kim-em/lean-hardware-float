@@ -46,6 +46,16 @@ def sFabs (a : C.Single.T) : C.Single.T := C.Single.fabs a
 def dCmpPred (p : IEEEFloat.CmpPred) (a b : C.Double.T) : Bool := C.Double.cmpPred p a b
 def sCmpPred (p : IEEEFloat.CmpPred) (a b : C.Single.T) : Bool := C.Single.cmpPred p a b
 
+def dFmod (a b : C.Double.T) : C.Double.T := C.Double.fmod a b
+def dRemquo (a b : C.Double.T) : C.Double.T × Int := C.Double.remquo a b
+def dFrexp (a : C.Double.T) : C.Double.T × Int := C.Double.frexp a
+def dScalbn (a : C.Double.T) (n : Int32) : C.Double.T := C.Double.scalbn a n
+def dIlogb (a : C.Double.T) : Int32 := C.Double.ilogb a
+def dNextafter (a b : C.Double.T) : C.Double.T := C.Double.nextafter a b
+def dFdim (a b : C.Double.T) : C.Double.T := C.Double.fdim a b
+def sRemainder (a b : C.Single.T) : C.Single.T := C.Single.remainder a b
+def sLogb (a : C.Single.T) : C.Single.T := C.Single.logb a
+def sNexttoward (a : C.Single.T) (b : IEEEFloat.F128) : C.Single.T := C.Single.nexttoward a b
 end HardwareFloatTest.A64CNarrowRuntime
 
 end

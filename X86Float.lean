@@ -82,6 +82,7 @@ public import X86Float.C.NaNRel
 public import X86Float.C.Permitted
 public import X86Float.C.LongDouble.Policy
 public import X86Float.C.LongDouble
+public import X86Float.C.Libm
 public import X86Float.C.LongDouble.Permitted
 public import X86Float.C.Strtod
 public import X86Float.C.Printf

@@ -6,6 +6,10 @@ module
 
 public import IEEEFloat.C.Basic
 public import IEEEFloat.C.Conformance
+public import IEEEFloat.C.LibmExact
+public import IEEEFloat.C.LibmPermitted
+public import IEEEFloat.C.LibmSpec
+public import IEEEFloat.C.LibmTheory
 public import IEEEFloat.C.NaNRel
 public import IEEEFloat.C.Permitted
 public import IEEEFloat.C.Round
@@ -33,6 +37,7 @@ public import IEEEFloat.Fast.Core
 public import IEEEFloat.Fast.CoreWith
 public import IEEEFloat.Fast.Div
 public import IEEEFloat.Fast.Fma
+public import IEEEFloat.Fast.Libm
 public import IEEEFloat.Fast.Log2
 public import IEEEFloat.Fast.Mul
 public import IEEEFloat.Fast.NaNMask

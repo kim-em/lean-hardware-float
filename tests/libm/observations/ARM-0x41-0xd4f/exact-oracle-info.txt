@@ -1,0 +1,13 @@
+# cpu implementer=0x41 part=0xd4f variant=0x0 revision=1 MIDR_EL1=0x410fd4f1 (AWS Graviton4, Neoverse V2)
+# machine AWS Graviton4, Amazon Linux 2023, glibc 2.34, gcc 11.5.0 20240719 (Red Hat 11.5.0-5), clang 15.0.7
+# kernel Linux 6.18.65-133.195.amzn2023.aarch64
+# microcode not captured
+# source tests/libm/exact_oracle.c at 8d8ed56 (the `info` query, the first line of
+# `scripts/libm-exact-tests.sh quick a64`), built by tests/libm/Makefile
+#
+# Data, not specification.  ldbl_mant_dig is LDBL_MANT_DIG; fp_ilogb0 and
+# fp_ilogbnan are FP_ILOGB0 and FP_ILOGBNAN (C11 7.12 ¶8) as the host's
+# <math.h> defines them; remquo_q is the quotient bits remquo stores
+# (low three: 7); frexp_inf_e and frexp_nan_e are the exponents frexp
+# stores for an infinity and a NaN.
+I ldbl_mant_dig=113 fp_ilogb0=-2147483647 fp_ilogbnan=2147483647 remquo_q=7 frexp_inf_e=0 frexp_nan_e=0

@@ -45,6 +45,7 @@ import HardwareFloatTest.F128Obs
 import HardwareFloatTest.F128Diff
 import HardwareFloatTest.F128DivSqrt
 import HardwareFloatTest.X87TinyArith
+import HardwareFloatTest.LibmTiny
 import HardwareFloatTest.X87ArithExamples
 import HardwareFloatTest.X87CView
 import HardwareFloatTest.X87PathCount
@@ -207,6 +208,8 @@ def main (args : List String) : IO UInt32 := do
       ("x87-tiny", X87Tiny.check cfg.fault cfg.maxReport),
       ("x87-arith-examples", X87ArithExamples.check cfg.quiet),
       ("x87-tiny-arith", X87TinyArith.check cfg.fault cfg.maxReport),
+      ("libm-tiny", LibmTiny.check cfg.fault cfg.maxReport),
+      ("libm-kat", LibmKat.check cfg.quiet),
       ("x87-fast", do
         let (c1, f1) ← X87Fast.check cfg.maxReport
         let (c2, f2) ← X87ExecCheck.check cfg.maxReport
