@@ -598,6 +598,33 @@ Ordinary (non-module) files can import it too.
   Tested on hardware under 156 control words (`x87execdiff`, unmasked
   exceptions through `SIGFPE`) and against TestFloat `extF80` at
   rounding precision 32 and 64. `docs/SPEC.md` §27.
+- x87 `fscale`, `fxtract`, `fprem` and `fprem1` with every exception
+  masked, at precision control extended, in the four rounding controls
+  (`X86Float/X87/Spec/Scale.lean`, `Ref/Scale.lean`, `Fast/Scale.lean`; the
+  API and hooks in `X86Float/X87/Scale.lean`): `Ext.fscaleWith rm`,
+  `Ext.fxtractWith` (the significand and the exponent, the two registers
+  the instruction writes), `Ext.fpremWith`, `Ext.fprem1With` and the forms
+  `Ext.fpremNWith`, `Ext.fprem1NWith` that take the partial-reduction
+  choice `N` as a parameter. The remainders return `C2` and the quotient
+  bits `C0 C3 C1` (`RemCodes`). On the AMD EPYC 9R14 `N = 32 + D mod 32`
+  (`amdPartialN`), the partial case clears `C0 C3 C1`, and a NaN result
+  leaves `C0` and `C3` unchanged. The fast `fscale` clamps the scale to
+  `±2^16`, with the theorem that the clamp changes no result
+  (`Fast.fscaleFin_clamp`). Reference and fast forms are proved equal to
+  the specification for every `N`; compiled code reaches rational code
+  only through `rndSlow` (the x87 routing check). Tested on hardware
+  (`x87scalediff`, with the condition codes preset to 1 and to 0) and by
+  the known answers of block `x87-scale-examples`. `docs/SPEC.md` §31.
+
+  Check record, 2026-12-22, AMD EPYC 9R14, branch `x87-fscale-fprem`:
+  `x87scalediff --n 200000 --seed 7` checked 8,081,056 cases (eight
+  stubs, four rounding controls, corpus and random) with 0 failures;
+  `x87scalediff --observe-n --n 50000` found 67,185 partial cases, all
+  agreeing with `N = 32 + D mod 32`, 18,403 of them determining `N`
+  uniquely; `scripts/fault-injection.sh x87scale x87scale-random` detected
+  each of the 18 fault runs (`ulp`, `xexp`, `flag`, `c1`, `qbit`, `c2`,
+  `partialn`, `unchanged`, `late`, on the corpus and on random inputs);
+  block `x87-scale-examples` checked 58 known answers with 0 failures.
 - `AArch64Float.F128` (`AArch64Float/F128/`): binary128, C's `long
   double` on AArch64, on the value type `IEEEFloat.F128`. The policy
   `f128Policy` (`F128/Policy.lean`) is written from black-box observation
