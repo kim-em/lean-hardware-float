@@ -29,8 +29,8 @@ architecture `Policy`, and the x86 operations are the instances at
 ## Sources, and what was observed
 
 This section says where each rule of this document comes from. A rule
-that a standard or a manual fixes is *specified*. A rule that the hardware
-or a library showed us, where no permitted source fixes it, is *observed*,
+that a standard or a manual fixes is *specified*. A rule seen on hardware or
+on a library, where no permitted source fixes it, is *observed*,
 and the table below names the machine and the evidence for each. A rule
 that this library defines where no instruction or routine exists is
 *chosen*. Every rule of this document that the tables below do not list
@@ -62,7 +62,7 @@ is specified.
 4. **Observation.** Where the manual says nothing, says it ambiguously or
    contradicts itself, and for binary128, where no manual describes the
    routines at all, the rule is what the hardware or the library does when
-   run on inputs. Where every machine we ran contradicts the SDM, the x87
+   run on inputs. Where every machine run contradicts the SDM, the x87
    specification follows the machines (PLAN.md, *x87 extended*).
 5. **Libraries as black boxes.** glibc (`strtod`, `strtof`, `strtold`,
    `printf`, `fmal`, `sqrtl`) and the libgcc soft-float routines are run
@@ -135,8 +135,8 @@ that machine, so those are checked only against the Arm ARM's rules.
 ### Behaviour that is observed but not modelled
 
 These are facts about instructions or libraries that the specification
-does not adopt. The tests exclude them from the comparison and
-`tests/ORACLES.md` records the exclusion.
+does not adopt. Where a test compares against one of them, it leaves that
+part out, and `tests/ORACLES.md` records it.
 
 - F16C and AVX512-BF16 (§14): `vcvtph2ps` raises no DE and ignores DAZ;
   `vcvtneps2bf16` raises no flags and reads a subnormal source as zero.
