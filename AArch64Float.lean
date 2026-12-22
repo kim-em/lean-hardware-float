@@ -60,6 +60,7 @@ public import AArch64Float.C.LongDouble.Basic
 public import AArch64Float.C.LongDouble.Fast
 public import AArch64Float.C.LongDouble
 public import AArch64Float.C.LongDouble.Permitted
+public import AArch64Float.C.Strtod
 public import AArch64Float.Consumer
 
 -- binary128, C's `long double`
@@ -122,7 +123,8 @@ Reference Manual's pseudocode (DDI 0487), and binary128 `long double`.
   (`AArch64Float/C.lean`, `AArch64Float/C/`), their results permitted by
   the core C contract (`C/Permitted.lean`, `C/LongDouble/Permitted.lean`),
   `fminnm`/`fmaxnm` as C `fmin`/`fmax` (`C/MinMax.lean`), the
-  payload-agnostic NaN relation (`C/NaNRel.lean`) and the single-instruction
+  payload-agnostic NaN relation (`C/NaNRel.lean`), `strtod`, `strtof` and
+  `strtold` (`C/Strtod.lean`) and the single-instruction
   consumer facts (`AArch64Float/Consumer.lean`).
 * **binary128.**  `AArch64Float.F128`, C's `long double` on AArch64: its
   policy, the operations on `IEEEFloat.F128`, the fast implementation,

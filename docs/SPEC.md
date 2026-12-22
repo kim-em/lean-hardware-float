@@ -681,6 +681,55 @@ times such literals). `IEEEFloat/Literal/Clinger.lean`, also in `import
 IEEEFloat`, adds the Clinger fast path on top (`toBits_eq_toBitsFast`, a
 later `@[csimp]` that takes precedence).
 
+### `strtod`, `strtof`, `strtold` — `IEEEFloat/Literal/Strtod.lean`, `X86Float/C/Strtod.lean`, `AArch64Float/C/Strtod.lean`
+
+`Strtod.toBits t f rm s` is C11 7.22.1.3 on the string `s`, result format
+`f`, rounding direction `rm`, tininess rule `t`.  It returns a
+`Strtod.Result`: the value, the flags, `consumed` (`endptr - nptr`) and
+`erange`, whether the call stores `ERANGE` in `errno`.  When `erange` is
+`false` the call does not store to `errno`, so a caller modelling C keeps
+the value `errno` had before (C11 7.5p3: no library function sets it to
+zero).  This is a separate grammar from
+`parseCFloat`, which is unchanged.
+
+- **Subject sequence.** Leading white space (`isSpace`: space, `\t`, `\n`,
+  `\v`, `\f`, `\r`; 7.4.1.10) is skipped, then the longest prefix of the
+  expected form (`SignedExpected`) is taken: an optional sign, then a
+  decimal significand with an optional `.` and optional exponent part, `0x`/`0X`
+  and a hexadecimal significand with an optional binary exponent part, `INF`
+  or `INFINITY`, or `NAN` or `NAN(n-char-sequence_opt)`, letters in any case.
+  `1e+` reads as `1`, `0x.p1` as `0`, `infinit` as `inf`, `nan(1` as `nan`.
+  With no subject sequence the result is `+0` and nothing is consumed.
+- **Value.** A number is rounded once from its exact value (Annex F.5); a
+  minus sign negates before rounding, so `-0` gives `-0` and directed modes
+  round the magnitude in the swapped direction.  Flags are those of the
+  rounding.  An infinity raises nothing; a NaN is quiet and raises nothing.
+- **`NAN(n-char-sequence)`** (implementation-defined, 7.22.1.3p4).  If the
+  sequence is a whole `strtoull` base-0 subject (decimal, octal after `0`,
+  hexadecimal after `0x`), its value, saturated at `2^64 − 1`, modulo
+  `2^(p−1)`, is the trailing significand field, with the quiet bit then
+  set; any other sequence, and `NAN` alone, give the default quiet
+  payload.  The NaN takes the subject's sign.  This matches glibc 2.34 on
+  x86-64, observed as a black box.
+- **`ERANGE`** is stored exactly when the rounding raises overflow or
+  underflow (7.22.1.3p10 leaves underflow implementation-defined): an exact
+  subnormal such as `0x1p-1074` sets neither.
+- **End pointer.** `consumed` counts characters; white space and subject
+  sequences are ASCII, so it is also the byte count of a UTF-8 string.
+
+The C views fix the formats and the tininess rule:
+`X86Float.C.strtod`/`strtof`/`strtold` give `F64`, `F32` and the x87
+`X87.Ext` (tininess after rounding, Intel SDM Vol. 1 §4.9.1.5), and
+`AArch64Float.C.strtod`/`strtof`/`strtold` give `F64`, `F32` and `F128`
+(tininess before rounding).  Each has a `…With rm` form; the plain one rounds
+to nearest.  Compiled code runs `Strtod.toBitsImpl`, which converts the
+magnitude through the Clinger fast path of `DLit.toBits` or, with tininess
+before rounding, `DLit.toBitsBeforeFast` (`toBits_eq_impl`,
+`convert_eq_impl`, from `roundBitsWith_neg`).  The exponent is read exactly,
+with `Parse.numeralFast` (`expOpt_eq_fast`); a NaN payload saturates at
+`2^64 − 1` as it is read (`payloadOf_eq_impl`).  Neither costs quadratic
+work in the number of digits.
+
 ## 10. Printing — `IEEEFloat/Literal/HexPrint.lean`, `IEEEFloat/Literal/Shortest.lean`
 
 Both printers work for every format; the theorems assume `Format.WF`.

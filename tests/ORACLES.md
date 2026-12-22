@@ -40,6 +40,7 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | glibc `printf("%La")`, `printf("%.*Le")` + `strtold` (x87 printing, `shortest_oracle.c` type `l`, `printtest --x87`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; the exact value of `%La` against our hex string; `strtold` read-back of our decimal and hex strings | n/a (NaN and raw forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.*Le` neighbours in down, toward zero, up; `strtold` nearest | n/a: x87 only | n/a |
 | glibc binary128 parsing: `strtold` where `long double` is binary128 (AArch64), `strtof128` elsewhere (x86-64) (`tests/literals/strtof128_oracle.c`, `littest f128`) | yes: the 128-bit pattern | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact; with `strtof128`, UE may be clear where ours is set for an inexact result of magnitude exactly 2^-16382 whose exact input (its rational value) is below 2^-16382 (glibc on x86-64 detects tininess after rounding, binary128 on AArch64 before; known answers `exemptionCases`): counted and reported, no other flag difference allowed; with `strtold` everything enforced | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | yes: `strtold` (run on a Graviton4, glibc 2.34); on x86-64 `strtof128` | n/a |
 | glibc binary128 printing: `printf("%La")`, `printf("%.*Le")` + `strtold` (AArch64), `strfromf128` (`%a`, `%.Ne`) + `strtof128` elsewhere (`shortest_oracle.c` type `q`, `printtest --f128`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; `%La` string equal to our hex string and of the same exact value; glibc read-back of our decimal and hex strings | n/a (NaN forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.Ne` neighbours in down, toward zero, up; parse nearest | yes: `long double` there; on this host `_Float128` | n/a |
+| glibc `strtod`, `strtof`, `strtold` as C library functions (`littest strtod`: the whole C11 7.22.1.3 grammar through `X86Float.C.strtod…`/`AArch64Float.C.strtod…`; the oracles of `tests/literals`) | yes: the result pattern (x87 80 bits, binary128 128 bits) | yes: `NAN(n-char-sequence)` payloads | yes | invalid, div-by-zero, overflow, underflow, inexact, and `errno == ERANGE`; also the end pointer | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | yes: on AArch64 the A64 entry points against `strtod`, `strtof` and binary128 `strtold`; on either host the A64 entry points against the x86 ones in process | n/a |
 | binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` and the compiled API | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet | n/a |
 | … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet | n/a |
 | C compiler's `__int128` conversions (`tests/int128`, `lake -d tests exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake -d tests test` block `int128` | n/a |
@@ -989,6 +990,42 @@ Notes:
   `strtold` on AArch64 nothing is allowed.  Quick mode: 121834 checks,
   about 40 s on this host under `nice -n 19` with 4 cores.  Fault line
   `littest-f128` (`ulp flag zerosign`).
+* **C library `strtod`, `strtof`, `strtold`**.  `lake -d tests exe littest strtod`
+  (`HardwareFloatTest.StrtodTest`) sends whole C strings, with leading
+  white space, a sign, a body and trailing characters, to the oracles above
+  (`strtod_oracle.c` types `d` and `f`, `strtold_oracle.c`,
+  `strtof128_oracle.c`) in the four modes, and compares the result
+  pattern, the number of characters consumed, the five flags and `ERANGE`.
+  Bodies: grammar-valid constants with their suffixes, values near binary64
+  and binary32 rounding boundaries, partial and complete `INF`, `INFINITY`,
+  `NAN` and `NAN(…)` in mixed case with random n-char-sequences, and
+  garbage over the grammar's alphabet; tails: empty, a partial exponent
+  (`e`, `e+`, `p-`), `x`, `.`, a suffix or more garbage.  On x86-64 the
+  x86 entry points (`long double` = x87) are checked, and binary128
+  through `Strtod.toBits .afterRounding Format.binary128` against
+  `strtof128`; on AArch64 the A64 entry points (`long double` = binary128).
+  On either host the A64 entry points are also compared with the x86 ones
+  at binary64, binary32 and binary128: they differ only by underflow (and
+  with it `ERANGE`) on an inexact result of the smallest normal magnitude
+  whose exact value is below it.  One libc behaviour is accepted: glibc
+  2.39 (Ubuntu 24.04; not 2.34) stores `ERANGE` for `NAN(n-char-sequence)`
+  when the sequence is a `strtoull` subject whose value exceeds `2^64 − 1`,
+  although the result is a quiet NaN and no exception is raised; C11
+  7.22.1.3p10 calls for `ERANGE` only when the result overflows or
+  underflows, and ours does not store it.  Each oracle is first sent the
+  probe `nan(0x10000000000000000)`; only if it reports `ERANGE` there is
+  that difference accepted, on exactly those inputs (`payloadOutOfRange`,
+  which reads the payload independently of `Strtod.payloadOf`), with the
+  bits, flags and end pointer still compared; the cases are counted under
+  `…/nan-payload-erange`.  Nothing else is allowed.  A new-line
+  cannot be sent through the line protocol; the unit block `strtod`
+  (`HardwareFloatTest.StrtodUnit`) covers it, and checks the scanner
+  against an independent recogniser of the grammar, which also requires a
+  numeric subject's text to be a number.  Quick mode (CI):
+  1,115,013 checks, 19 s on this host; `full` (nightly) 20,994,621,
+  6 minutes.  Fault line `littest-strtod` (`ulp flag zerosign nan end erange`;
+  `end` moves the end pointer one character on, `erange` flips `ERANGE`,
+  `nan` flips the lowest payload bit of a NaN result).
 * **binary128 printing**.  `printtest --f128` runs the
   binary128 printers on random and boundary encodings (every class, both
   signs, binade and subnormal edges, powers of two, NaN payloads) against

@@ -12,6 +12,7 @@ import HardwareFloatTest.X87ExecCheck
 import HardwareFloatTest.F128Fast
 import HardwareFloatTest.ApiCheck
 import HardwareFloatTest.ParseUnit
+import HardwareFloatTest.StrtodUnit
 import HardwareFloatTest.ModuleUse
 import HardwareFloatTest.ReadmeExamples
 import HardwareFloatTest.NarrowImport
@@ -79,7 +80,9 @@ classification against the generic definitions (block `a64-classify`,
 against the specification (block `cmppred`, `HardwareFloatTest.CmpPredTest`), and
 the format-generic literal parser and printers read back against the exact
 parser and the public entry points (block `literals`,
-`HardwareFloatTest.ParseUnit`), and
+`HardwareFloatTest.ParseUnit`), and `strtod`'s scanner against an independent
+recogniser and its specification against its implementation, with known
+answers (block `strtod`, `HardwareFloatTest.StrtodUnit`), and
 the statements of the core `Float`/`Float32` bridge theorems on compiled
 code (block `core-float`, `HardwareFloatTest.CoreFloat`), and the native path
 against the integer implementation (block `native`,
@@ -187,6 +190,7 @@ def main (args : List String) : IO UInt32 := do
       ("a64-classify", A64CClassify.check),
       ("cmppred", CmpPredTest.check),
       ("literals", ParseUnit.check),
+      ("strtod", StrtodUnit.check),
       ("core-float", CoreFloat.check cfg.fault),
       ("native", NativeTest.check cfg.fault),
       ("core-types", CoreTypes.check cfg.fault),

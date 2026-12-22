@@ -105,9 +105,11 @@ jobs:
         run: lake -d tests exe littest f128
       - name: binary128 printing against strfromf128 and strtof128 (quick)
         run: lake -d tests exe printtest quick --f128
+      - name: C library strtod, strtof and strtold against glibc (quick)
+        run: lake -d tests exe littest strtod
       - name: Fault injection (literal parsing and printing)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh littest littest-x87 printtest printtest-x87 littest-f128 printtest-f128
+        run: ./scripts/fault-injection.sh littest littest-x87 printtest printtest-x87 littest-f128 printtest-f128 littest-strtod
       - name: Build the binary128 runtime oracle (__float128) and f128diff
         run: make -C tests/f128 && lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} f128diff
       - name: binary128 against the installed __float128 runtime (quick; non-NaN results)
@@ -313,8 +315,10 @@ jobs:
         run: tests/.lake/build/bin/littest f128
       - name: binary128 printing against glibc %La, %.*Le and strtold (quick)
         run: tests/.lake/build/bin/printtest quick --f128
+      - name: C library strtod, strtof and strtold (binary128) against glibc (quick)
+        run: tests/.lake/build/bin/littest strtod
       - name: Fault injection (binary128 runtime, literals and printing)
-        run: ./scripts/fault-injection.sh f128diff-a64 f128diff-a64-spec littest-f128 printtest-f128
+        run: ./scripts/fault-injection.sh f128diff-a64 f128diff-a64-spec littest-f128 printtest-f128 littest-strtod
       - name: Fault injection
         run: ./scripts/fault-injection.sh a64hw-ref a64hw-spec a64hw-api a64hw-env a64hw-ahp a64hw-kat a64hw-host a64hw-native a64bfcvt-hw-hi a64bfcvt-hw-edge a64sweep-sqrt-lo a64sweep-sqrt-hi a64sweep-cvtzs a64sweep-pairs a64sweep-ref a64sweep-cmp a64sweep-bfcvt a64sweep-bfcvt-zero
 

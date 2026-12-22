@@ -67,6 +67,7 @@ public import IEEEFloat.Literal.Shortest
 public import IEEEFloat.Literal.ShortestFast
 public import IEEEFloat.Literal.ShortestInc
 public import IEEEFloat.Literal.Spec
+public import IEEEFloat.Literal.Strtod
 public import IEEEFloat.Literal.Tiny
 public import IEEEFloat.Literal.Value
 public import IEEEFloat.Policy
@@ -123,7 +124,8 @@ module of the library.  The architecture layers are the `X86Float` and
   paths run (`IEEEFloat/Fast/`, the `Nat` kernels of binary128 in
   `Fast/Nat*.lean`).
 * **Literals and printing.**  C floating constants, their exact conversion
-  and the Clinger fast path; hex and shortest decimal printing
+  and the Clinger fast path; hex and shortest decimal printing; the
+  grammar and conversion of `strtod` (C11 7.22.1.3, `Literal/Strtod.lean`)
   (`IEEEFloat/Literal/`).
 * **The C view.**  The target-independent part of C11 Annex F: the
   classification, `copysign`, `fmin`/`fmax`, and C `double`/`float` on the
