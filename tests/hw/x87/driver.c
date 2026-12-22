@@ -42,6 +42,12 @@
  *       (arith.S; the op itself where it does not pop).
  *   cpu
  *       Output: "C <vendor> ldbl=<LDBL_MANT_DIG>/<sizeof(long double)> <model name>"
+ *   header
+ *       The header of an observation report (PLAN.md, *Provenance of
+ *       observed rules*), four lines starting with "# ": the CPU vendor,
+ *       family, model, stepping and brand (cpuid), the microcode revision
+ *       (/proc/cpuinfo), the kernel (uname), and the glibc and compiler
+ *       that built and run this driver.  Then "H end".
  *   ops
  *       Output: "O <op> <op> ..." listing every op (without `_late`).
  *   ops2
@@ -85,6 +91,8 @@
 #include <signal.h>
 #include <ucontext.h>
 #include <unistd.h>
+#include <gnu/libc-version.h>
+#include <sys/utsname.h>
 
 typedef void (*stub_t)(const void *, void *, uint32_t, uint16_t *);
 
@@ -281,6 +289,43 @@ static void print_cpu(void) {
   }
   char *m = model; while (*m == ' ') m++;
   printf("C %s ldbl=%d/%d %s\n", vendor, LDBL_MANT_DIG, (int)sizeof(long double), m);
+}
+
+static void print_header(void) {
+  unsigned a = 0, b = 0, c = 0, d = 0;
+  char vendor[13] = {0}, brand[49] = {0};
+  __get_cpuid(0, &a, &b, &c, &d);
+  memcpy(vendor, &b, 4); memcpy(vendor + 4, &d, 4); memcpy(vendor + 8, &c, 4);
+  __get_cpuid(1, &a, &b, &c, &d);
+  unsigned eax1 = a, fam = (a >> 8) & 0xf, mod = (a >> 4) & 0xf, step = a & 0xf;
+  if (fam == 0xf) fam += (a >> 20) & 0xff;
+  if (fam >= 6) mod |= ((a >> 16) & 0xf) << 4;
+  for (unsigned i = 0; i < 3; i++) {
+    __get_cpuid(0x80000002 + i, &a, &b, &c, &d);
+    memcpy(brand + 16 * i, &a, 4); memcpy(brand + 16 * i + 4, &b, 4);
+    memcpy(brand + 16 * i + 8, &c, 4); memcpy(brand + 16 * i + 12, &d, 4);
+  }
+  char *m = brand; while (*m == ' ') m++;
+  char mc[64] = "not found", line[256];
+  FILE *f = fopen("/proc/cpuinfo", "r");
+  while (f && fgets(line, sizeof line, f))
+    if (strncmp(line, "microcode", 9) == 0) {
+      char *p = strchr(line, ':');
+      if (p) { snprintf(mc, sizeof mc, "%s", p + 2); mc[strcspn(mc, "\n")] = 0; }
+      break;
+    }
+  if (f) fclose(f);
+  struct utsname u; uname(&u);
+  printf("# cpu vendor=%s family=0x%x model=0x%x stepping=%u brand=%s cpuid1.eax=%08x\n",
+         vendor, fam, mod, step, m, eax1);
+  printf("# microcode %s\n", mc);
+  printf("# kernel %s %s\n", u.sysname, u.release);
+#if defined(__clang__)
+  printf("# glibc %s, driver built by clang %s\n", gnu_get_libc_version(), __clang_version__);
+#else
+  printf("# glibc %s, driver built by gcc %s\n", gnu_get_libc_version(), __VERSION__);
+#endif
+  printf("H end\n");
 }
 
 /* Parse a hex number of up to 32 digits into 16 little-endian bytes. */
@@ -620,6 +665,7 @@ int main(void) {
     int n = sscanf(line, "%63s %63s %63s %63s %63s %63s", op, cws, as, ss, cs, xs);
     if (n < 1) continue;
     if (strcmp(op, "cpu") == 0) { print_cpu(); fflush(stdout); continue; }
+    if (strcmp(op, "header") == 0) { print_header(); fflush(stdout); continue; }
     if (strcmp(op, "ops") == 0) {
       printf("O");
       for (size_t i = 0; i < NTABLE; i++) printf(" %s", table[i].name);

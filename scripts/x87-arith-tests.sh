@@ -5,7 +5,7 @@
 # 0x077F, 0x0B7F, 0x0F7F), on the edge corpus and on seeded random operands;
 # glibc's fmal and sqrtl as black-box oracles (family `lib`,
 # tests/ORACLES.md); and the full control word (below).
-# Usage: x87-arith-tests.sh ci|nightly|vendor|observe
+# Usage: x87-arith-tests.sh ci|nightly|vendor|observe|observe-scale
 #   vendor: only the named C1 check (family `vendor`): fcomi, fcomip, fucomi
 #   and fucomip with C1 preset to 1 must leave it unchanged, on every vendor
 #   (the AMD EPYC 9R14 and the Intel Xeon 8488C leave it unchanged; the
@@ -17,6 +17,12 @@
 #   directory, OUT (default tests/hw/x87/observations/<vendor>-<family>-<model>),
 #   then, if python3 is present, the analysis (scripts/x87-observe-analyze.py)
 #   to analysis.txt there.  Every report starts with the CPU line.
+#   observe-scale: the observation report of fscale, fxtract, fprem and
+#   fprem1 (docs/SPEC.md §31, *Sources, and what was observed*):
+#   `x87scalediff --report` (SCALE_N random pairs per remainder op, default
+#   50000; SEED, default 7) to OUT/scale.txt, OUT as for observe.  The report
+#   starts with the header of the driver's `header` command (CPU, microcode,
+#   kernel, glibc, compiler) and the commit it was built from.
 # The exec part (x87execdiff, tests/hw/x87/exec.S): every op (fld and fstp m80fp included)
 # with an exec function under each precision control (single, double,
 # extended), each rounding control and each mask setting (all masked, each
@@ -65,7 +71,20 @@ case "$mode" in
       echo "wrote $out/analysis.txt"
     fi
     exit 0 ;;
-  *) echo "usage: $0 ci|nightly|vendor|observe"; exit 2 ;;
+  observe-scale)
+    make -s -C tests/hw/x87
+    lake -d tests build -q x87scalediff
+    hw=tests/.lake/hw/x87-hw
+    tag=$(echo header | $hw | sed -n 's/^# cpu vendor=\([^ ]*\) family=\([^ ]*\) model=\([^ ]*\).*/\1-\2-\3/p')
+    out=${OUT:-tests/hw/x87/observations/$tag}
+    mkdir -p "$out"
+    rev=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+    git diff --quiet HEAD -- tests/hw/x87 tests/HardwareFloatTest X86Float 2>/dev/null || rev="$rev (with local changes)"
+    { nice -n 19 tests/.lake/build/bin/x87scalediff --report --n "${SCALE_N:-50000}" --seed "${SEED:-7}" \
+        | sed "6a # source tests/hw/x87/driver.c, arith.S and tests/HardwareFloatTest/X87ScaleDiff.lean at $rev"; } > "$out/scale.txt"
+    echo "wrote $out/scale.txt"
+    exit 0 ;;
+  *) echo "usage: $0 ci|nightly|vendor|observe|observe-scale"; exit 2 ;;
 esac
 seed=${SEED:-$(date +%s)}
 jobs=${JOBS:-16}

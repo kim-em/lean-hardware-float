@@ -40,7 +40,7 @@ nothing was checked.
 -/
 namespace HardwareFloatTest.X87Scale
 open IEEEFloat X86Float
-open HardwareFloatTest.X87Hw (bit cwTable defaultDriver query mk80 bothSigns80 dedup corpus80
+open HardwareFloatTest.X87Hw (bit exp80 cwTable defaultDriver query mk80 bothSigns80 dedup corpus80
   ofIntExact rand80 randSig randBelow randBool pick Gen isFiniteNonzeroOf Kind)
 open HardwareFloatTest.X87Arith (Expect agrees runBatchBin render classReps boundaryReps unbiased
   atExp f80)
@@ -226,6 +226,9 @@ structure Config where
   /-- Observe `N`: for each partial `fprem`/`fprem1` case (`C2 = 1` on the
   hardware), the choices of `N` from 32 to 63 whose model agrees. -/
   observeN : Bool := false
+  /-- `--report`: the observation report (docs/SPEC.md, *Sources, and what
+  was observed*). -/
+  report : Bool := false
 
 structure Tally where
   checked : Nat := 0
@@ -306,8 +309,157 @@ def observeN (cfg : Config) : IO UInt32 := do
   IO.println s!"OBSERVE-N partial={partialCases} unique={unique} rule-fails={ruleFails}"
   return if ruleFails == 0 then 0 else 1
 
+/-! ## The observation report (`--report`)
+
+The evidence for the rules of docs/SPEC.md §31 that the hardware, not the
+SDM, settles (*Sources, and what was observed*): the report header the
+driver prints (`header`), the raw replies to a fixed list of cases, each
+with the model's verdict, and the partial reductions of `fprem` and
+`fprem1` by the residue of `D mod 32`.  `scripts/x87-arith-tests.sh
+observe-scale` writes it to `tests/hw/x87/observations/<cpu>/scale.txt`. -/
+
+/-- `⌊log₂ |v|⌋` of a finite nonzero encoding (`X87.expOf`): a denormal's
+or pseudo-denormal's from its significand. -/
+def expOfEnc (x : Nat) : Int :=
+  if exp80 x == 0 then (Nat.log2 (x % 2 ^ 64) : Int) - 16445 else (exp80 x : Int) - 16383
+
+/-- `n / 2` for an integer `n` with `2 ≤ |n| < 2^64` (`intEnc n` one binade down). -/
+def halfEnc (n : Int) : Nat := intEnc n - 2 ^ 64
+
+/-- The cases of the report: a tag naming the rule, the stub, the control
+word and the operands. -/
+def reportCases : List (String × String × Nat × Array Nat) :=
+  let one := intEnc 1
+  let qnan := mk80 false 32767 true (2 ^ 62)
+  let qnanP := mk80 true 32767 true (2 ^ 62 + 0x1234)
+  let snan := mk80 false 32767 true 1
+  let inf (s : Bool) := mk80 s 32767 true 0
+  let zero (s : Bool) := mk80 s 0 false 0
+  let unnormal := mk80 false 16384 false (2 ^ 62)
+  let pseudoInf := mk80 false 32767 false 0
+  let pseudoNaN := mk80 false 32767 false 1
+  let big := mk80 false (16383 + 100) true 0x123456789ABCDEF
+  let near := 0x037F
+  let both (op : String) := [op, op ++ "_p0"]
+  -- the quotient bits: `C0 C3 C1` are bits 2, 1, 0 of `|Q|`
+  [("qbits", "fprem", 5, 1), ("qbits", "fprem", -5, 1), ("qbits", "fprem", 5, -1),
+    ("qbits", "fprem", -5, -1), ("qbits", "fprem", 6, 1), ("qbits", "fprem", -6, 1),
+    ("qbits", "fprem", -7, 2), ("qbits", "fprem", 7, -2)].map
+    (fun (t, op, a, b) => (t, op, near, #[intEnc a, intEnc b])) ++
+  -- `fprem1`: ties to even, and the bits of `|Q|` for a negative `Q`
+  [(5, 1), (-5, 1), (7, 1), (-7, 1), (11, 1), (-11, 1), (-3, 1)].map
+    (fun (a, b) => ("qbits-tie", "fprem1", near, #[halfEnc a, intEnc b])) ++
+  -- the partial case clears `C0 C3 C1`, with the codes preset to 1 and to 0
+  ((both "fprem" ++ both "fprem1").map fun op => ("partial-codes", op, near, #[big, one])) ++
+  -- a NaN result: `C1`, `C2` cleared, `C0`, `C3` left as preset
+  ((both "fprem" ++ both "fprem1").flatMap fun op =>
+    [#[qnan, one], #[one, qnanP], #[snan, one], #[inf false, one], #[one, zero false],
+      #[unnormal, one]].map fun v => ("prem-nan", op, near, v)) ++
+  -- `fxtract`: both registers for NaNs, unsupported encodings and the specials
+  ((both "fxtract").flatMap fun op =>
+    [qnan, qnanP, snan, unnormal, pseudoInf, pseudoNaN, zero false, zero true, inf false,
+      inf true, one, mk80 false 0 false 5, mk80 false 0 true 1].map
+      fun a => ("fxtract", op, near, #[a])) ++
+  -- `fscale`: `±∞ · 2^(−∞)` and `±0 · 2^(+∞)`; `C0 C2 C3` left as preset
+  ((both "fscale").flatMap fun op =>
+    [#[inf false, inf true], #[inf true, inf true], #[zero false, inf false],
+      #[zero true, inf false], #[one, one], #[one, halfEnc 5]].map
+      fun v => ("fscale", op, near, v)) ++
+  -- `fscale`: `C1` for a tiny inexact result, by the rounding direction
+  (cwTable.map fun (_, cw) =>
+    ("fscale-c1", "fscale", cw, #[mk80 true 16383 true (2 ^ 63 - 1), intEnc (-16400)]))
+
+/-- Per residue of `D mod 32`: partial cases, those the rule
+`N = 32 + D mod 32` explains, those determining `N` uniquely, and the
+first of these. -/
+structure Residue where
+  partialCases : Nat := 0
+  agree : Nat := 0
+  unique : Nat := 0
+  sample? : Option String := none
+deriving Inhabited
+
+def report (cfg : Config) : IO UInt32 := do
+  let hdr ← IO.Process.output { cmd := cfg.driver.toString } (some "header\n")
+  if hdr.exitCode != 0 then return 3
+  for l in hdr.stdout.splitOn "\n" do
+    if l.startsWith "# " then IO.println l
+  IO.println s!"# model: Lean {Lean.versionString}, X86Float.X87 (X86Float/X87/Scale.lean)"
+  IO.println s!"# x87scalediff --report --n {cfg.n} --seed {cfg.seed}"
+  IO.println "#
+# Data, not specification.  Part 1, the cases: `[rule] <driver command> -> <reply> model=<verdict>`.
+# The command replays the case on tests/hw/x87/driver.c (`<op2> <cw> <a> [<b>]`, operands as
+# 80-bit hex, a = ST(0), b = ST(1)); `_p0` presets C3 C2 C1 C0 to 0, otherwise to 1.  The reply
+# is ST(0) and ST(1) after the instruction, the status word read at once (flags, C1, C3 C2 C0,
+# TOP) and the tag word and TOP after the stub's stores.  model=ok: X86Float.X87 gives the same."
+  let mut st : UInt32 := 0
+  let cases := reportCases
+  let mut cmds := #[]
+  for (_, op, cw, v) in cases do cmds := cmds.push (render op cw v)
+  let outs ← HardwareFloatTest.X87Arith.runBatch cfg.driver cmds
+  for i in [0:cases.length] do
+    let (tag, op, cw, v) := cases[i]!
+    let some sop := findOp? op | return 3
+    let ok := agrees (expect .none sop cw v) outs[i]!
+    if !ok then st := 1
+    IO.println s!"[{tag}] {cmds[i]!} -> {outs[i]!.render} model={if ok then "ok" else "MISMATCH"}"
+  IO.println "#
+# Part 2, the partial reductions (C2 = 1) of fprem and fprem1, nearest, on the corpus and --n
+# random pairs: by the residue r of D mod 32, D = expOf ST(0) - expOf ST(1) (expOf: the
+# normalized exponent, also of a denormal): the partial cases, how many agree with the model
+# for N = 32 + r, how many determine N uniquely (one N in 32..63 reproduces the result), and the
+# first of these.  `field-D` counts the partial cases with a denormal operand that the rule
+# with D taken between the biased exponent fields fails."
+  for name in ["fprem", "fprem1"] do
+    let some op := findOp? name | return 3
+    let mut g := Rng.ofSeed (Rng.deriveSeed cfg.seed s!"x87scale/observe/{name}")
+    let mut vs := corpusFor op
+    for _ in [0:cfg.n] do
+      let (v, g') := (randArgs op).run g
+      g := g'
+      vs := vs.push v
+    let outs ← runBatchBin cfg.driver name 0x037F vs
+    let mut rs : Array Residue := Array.replicate 32 {}
+    let mut denPartial := 0
+    let mut fieldFails := 0
+    for i in [0:vs.size] do
+      let v := vs[i]!
+      let .ok _ _ sw _ _ := outs[i]! | return 3
+      if !bit sw 10 then continue
+      let d := expOfEnc v[0]! - expOfEnc v[1]!
+      let r := (d % 32).toNat
+      let ns := ((List.range 32).map (· + 32)).filter fun n =>
+        agrees { premModelN (fun _ => n) (name == "fprem1") .none true v[0]! v[1]! with top := some 6 }
+          outs[i]!
+      let ok := agrees { premModel (name == "fprem1") .none true v[0]! v[1]! with top := some 6 }
+        outs[i]!
+      if !ok then st := 1
+      if exp80 v[0]! == 0 || exp80 v[1]! == 0 then
+        denPartial := denPartial + 1
+        let df : Int := (exp80 v[0]! : Int) - exp80 v[1]!
+        let nf := 32 + (df % 32).toNat
+        if !agrees { premModelN (fun _ => nf) (name == "fprem1") .none true v[0]! v[1]! with
+            top := some 6 } outs[i]! then fieldFails := fieldFails + 1
+      let e := rs[r]!
+      let ex := if ns.length == 1 && e.sample?.isNone then
+        some s!"{render name 0x037F v} D={d} -> {outs[i]!.render} N={ns.head!}" else e.sample?
+      let agree := e.agree + (if ok then 1 else 0)
+      let unique := e.unique + (if ns.length == 1 then 1 else 0)
+      rs := rs.set! r { partialCases := e.partialCases + 1, agree, unique, sample? := ex }
+    let tot := rs.foldl (fun a e => a + e.partialCases) 0
+    let agr := rs.foldl (fun a e => a + e.agree) 0
+    let uni := rs.foldl (fun a e => a + e.unique) 0
+    IO.println s!"{name}: pairs={vs.size} partial={tot} agree={agr} unique={uni} \
+      denormal-partial={denPartial} field-D-fails={fieldFails}"
+    for r in [0:32] do
+      let e := rs[r]!
+      IO.println s!"  [{name} r={r} N={32 + r}] partial={e.partialCases} agree={e.agree} \
+        unique={e.unique} e.g. {e.sample?.getD "-"}"
+  return st
+
 def runAll (cfg : Config) : IO UInt32 := do
   if cfg.observeN then return ← observeN cfg
+  if cfg.report then return ← report cfg
   let cpu ← query cfg.driver "cpu" "C"
   IO.println s!"cpu: {cpu}"
   if !(cpu.splitOn " ").contains "ldbl=64/16" then
@@ -369,6 +521,7 @@ def parseArgs (args : List String) (cfg : Config := {}) : Except String Config :
     | none => .error s!"bad --max-report {v}"
   | "--no-corpus" :: r => parseArgs r { cfg with corpus := false }
   | "--observe-n" :: r => parseArgs r { cfg with observeN := true }
+  | "--report" :: r => parseArgs r { cfg with report := true }
   | "--quiet" :: r => parseArgs r { cfg with quiet := true }
   | "--jobs" :: v :: r => do parseArgs r { cfg with jobs := ← HardwareFloatTest.X87Hw.parseJobs v }
   | a :: _ => .error s!"unknown argument {a}"
