@@ -4252,13 +4252,13 @@ current rounding direction.
 |---|---|---|
 | NaN result payload | F.10 ¶11 returns "a NaN"; no payload rule | The target's arithmetic NaN rule for the same number of operands (`P.nan.nan1`, `nan2`). On x86 the first NaN operand, quieted. On AArch64 the first signalling NaN, else the first quiet NaN, quieted. An invalid operation gives the default NaN. |
 | Signalling NaN operands | F.2.1 leaves them to the implementation | Quieted, with invalid, as the arithmetic does |
-| `remquo` quotient bits | 7.12.10.3 ¶2: at least 3 bits, sign of `x / y` | 3 bits (`k = 3`). The quotient is `0` when the result is a NaN or `y` is infinite. |
+| `remquo` quotient bits | 7.12.10.3 ¶2: at least 3 bits, sign of `x / y` | 3 bits (`k = 3`). The quotient is `0` when the result is a NaN or `y` is infinite. `RemquoPermitted` asks, for finite `x` and infinite `y` (integral quotient `0`), a multiple of 8 with the sign of the zero `x / y`. |
 | `frexp` exponent for `±∞`, NaN | 7.12.6.4 ¶3: unspecified | `0` |
 | `FP_ILOGB0`, `FP_ILOGBNAN` | 7.12 ¶8: `INT_MIN` or `-INT_MAX`; `INT_MAX` or `INT_MIN` | Parameters (`ILogbConsts`). x86-64: both `INT_MIN`, as observed from the host C library. AArch64: `INT_MIN` and `INT_MAX`, not yet confirmed on hardware. |
 | `nexttoward` when `x = y` | 7.12.11.4: `y` converted to the type of `x` | `x`, except that a zero takes the sign of `y` |
 | `nexttoward` with a NaN `y` | F.10 ¶11 | `y` is converted to the format of `x` by the target's NaN conversion, and the NaN rule of two operands is applied to `x` and the result |
 | `fdim` rounding and flags | 7.12.12.1: `x − y` | The target's subtraction: `subsd`/`subss`, x87 `fsub`, A64 `fsub`, binary128 soft-float |
-| `nexttowardl` | 7.12.11.4 | `nextafterl` |
+| `nexttowardl` | 7.12.11.4 | `nextafterl`: each `C.LongDouble.nexttowardWith` is `nextafterWith`, so NaN selection is that of `nextafterl` too |
 | x87 unsupported encodings (unnormals, pseudo-infinities, pseudo-NaNs) | none (C sees no such values) | The QNaN floating-point indefinite with invalid, as the x87 arithmetic gives; `ilogbl` gives `FP_ILOGBNAN` with invalid. Used as `nexttoward`'s `y`, such an encoding is read as a signalling NaN. A pseudo-denormal is read as its value (Intel SDM Vol. 1 §8.2.2). |
 
 The underflow flag of `nextafter` follows F.10.8.3: a subnormal or zero

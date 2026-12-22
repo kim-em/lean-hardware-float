@@ -77,6 +77,17 @@ def wrappers : List Name :=
   (ops ++ libmOps ++ ["toFloat"]).map (fun o => `AArch64Float.C.Double ++ o.toName) ++
     (ops ++ libmOps ++ ["toDouble"]).map (fun o => `AArch64Float.C.Single ++ o.toName)
 
+/-- A library-function wrapper of `wrappers`. -/
+def isLibmWrapper (c : Name) : Bool := libmOps.contains c.getString!
+
+/-- The binary64 and binary32 specifications of the library functions
+(`AArch64Float.Libm.F64`, `Libm.F32`), whose own compiled code (which the
+hooks bypass) the libm classifier must flag. -/
+def libmSpecDecls : List Name :=
+  ["fmod", "remainder", "remquo", "frexp", "scalbn", "ilogb", "logb", "nextafter", "nexttoward",
+   "fdim"].flatMap fun o =>
+    [`AArch64Float.Libm.F64 ++ (o ++ "With").toName, `AArch64Float.Libm.F32 ++ (o ++ "With").toName]
+
 /-- The target-independent C-view operations, with their own `@[csimp]` hook, per format. -/
 def hookedOps : List String :=
   ["toInt32?", "toInt64?", "toUInt32?", "toUInt64?", "signbit", "isnan", "isinf", "isfinite",
@@ -138,7 +149,9 @@ unsafe def main : IO UInt32 := do
     let some root := IR.findEnvDecl env c
       | bad := bad + 1; IO.println s!"compiled {c}: no IR declaration"; continue
     checked := checked + 1
-    let (reachesImpl, reachesSlow) := walk env c root
+    -- a library function must also reach no `Rat` and no specification of
+    -- `IEEEFloat/C/LibmSpec.lean`, nor the rational comparison or subtraction
+    let (reachesImpl, reachesSlow) := walk env c root (if isLibmWrapper c then isLibmSlow else fun _ => false)
     if !reachesImpl || !reachesSlow.isEmpty then
       bad := bad + 1
       IO.println s!"compiled {c}: reaches the implementation {reachesImpl}, calls {reachesSlow}"
@@ -164,6 +177,15 @@ unsafe def main : IO UInt32 := do
       if (walk env c d isCoreSlow).2.isEmpty then
         hbad := hbad + 1
         IO.println s!"{c}: the walk finds no specification call in the unhooked wrapper"
+  -- the libm classifier detects the rational specifications: each one's own
+  -- compiled code calls one
+  for c in libmSpecDecls do
+    match IR.findEnvDecl env c with
+    | some d =>
+      if (walk env c d isLibmSlow).2.isEmpty then
+        hbad := hbad + 1
+        IO.println s!"{c}: the libm classifier finds no rational call in the specification"
+    | none => hbad := hbad + 1; IO.println s!"{c}: no IR declaration"
   -- negative case: a specification call behind an implementation-named helper
   match IR.findEnvDecl env `AArch64Float.Fast.AuditFixture.caller with
   | some d =>

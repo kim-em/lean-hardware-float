@@ -12,6 +12,10 @@
 # `TOTAL` line (and no errors, where the harness counts them).  Any other
 # status (0: not detected; 2 and above: usage or infrastructure error, such
 # as a missing oracle or driver, or malformed replies) fails the job.
+# A harness that checks detection per function (the libm lines) also
+# prints `undetected=N` on its `TOTAL` line, the number of functions, types
+# and rounding modes the fault applies to that showed no failure; it must
+# be 0.
 # A baseline that exits 77 with a `SKIP ...` line (a hardware oracle this
 # machine lacks, e.g. binary16 without F16C) is reported as skipped, not
 # failed, and its variants are not run.
@@ -58,7 +62,12 @@ while IFS='|' read -r name faults cmd; do
     summary=$(grep -E '^TOTAL' <<<"$out" | tail -1)
     failures=$(field "$out" failures)
     errors=$(field "$out" errors)
-    if [[ $st -eq 1 && -n "$failures" && "$failures" -gt 0 && "${errors:-0}" -eq 0 ]]; then
+    undetected=$(field "$out" undetected)
+    if [[ $st -eq 1 && -n "$failures" && "$failures" -gt 0 && "${errors:-0}" -eq 0 && "${undetected:-0}" -gt 0 ]]; then
+      echo "FAIL $name fault=$f detected only in part: $summary"
+      grep -E '^UNDETECTED' <<<"$out" | head -10
+      bad=1
+    elif [[ $st -eq 1 && -n "$failures" && "$failures" -gt 0 && "${errors:-0}" -eq 0 ]]; then
       echo "ok   $name fault=$f detected: $summary"
     elif [[ $st -eq 0 ]]; then
       echo "FAIL $name fault=$f NOT detected: $summary"

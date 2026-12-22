@@ -32,7 +32,12 @@ With `--contract-only` the C library is not run, only that check, so it
 runs for either target on any host.
 
 `libmoracle [--oracle PATH] [--target x86|a64] [--n N] [--seed S] [--fault F] [--contract-only]`,
-with `F` one of the faults of `HardwareFloatTest.LibmOracle.faulty`.  Exit
+with `F` one of the faults of `HardwareFloatTest.LibmOracle.faulty`.  Under a
+fault, every function, type and rounding mode checked that the fault applies
+to (`faultApplies`) must show a failure: the comparison with the C library
+(or, with `--contract-only`, the contract check) of each that does not is
+listed as `UNDETECTED`, and counted in the `undetected` field of the `TOTAL`
+line, which `scripts/fault-injection.sh` requires to be 0.  Exit
 status 0 (pass), 1 (mismatches), 2 (usage), 3 (oracle errors), 77 (with a `SKIP` line: the
 oracle's `long double` is not the target's).  Run by `scripts/libm-exact-tests.sh`
 after `make -C tests/libm`.
@@ -47,7 +52,7 @@ def main (args : List String) : IO UInt32 := do
     | "--target" :: v :: r => parse r oracle v fault n seed only
     | "--contract-only" :: r => parse r oracle target fault n seed true
     | "--fault" :: v :: r =>
-      if ["none", "swap", "ulp", "flag", "zerosign"].contains v then parse r oracle target v n seed only
+      if v == "none" || faults.contains v then parse r oracle target v n seed only
       else .error s!"unknown fault {v}"
     | "--n" :: v :: r => match v.toNat? with
       | some k => parse r oracle target fault k seed only | none => .error s!"bad --n {v}"
@@ -69,7 +74,9 @@ def main (args : List String) : IO UInt32 := do
   if only then
     let ct ← contractRun
     ct.print
-    IO.println s!"TOTAL checked={ct.checked} failures={ct.failures} errors=0"
+    let miss := undetected fault ct.keys ct.failedKeys
+    for k in miss do IO.println s!"UNDETECTED fault {fault}: {k}"
+    IO.println s!"TOTAL checked={ct.checked} failures={ct.failures} errors=0 undetected={miss.length}"
     return if ct.failures > 0 then 1 else 0
   -- the implementation's open choices, and the `long double` format
   let info ← try outputWithInput oracle "info\n"
@@ -97,5 +104,9 @@ def main (args : List String) : IO UInt32 := do
   let ct ← contractRun
   ct.print
   let failures := t.failures + ct.failures
-  IO.println s!"TOTAL checked={cases.size} failures={failures} errors={t.errors}"
+  -- a fault must be detected by the comparison with the C library itself,
+  -- for every function, type and rounding mode it applies to
+  let miss := undetected fault t.keys t.failedKeys
+  for k in miss do IO.println s!"UNDETECTED fault {fault}: {k}"
+  IO.println s!"TOTAL checked={cases.size} failures={failures} errors={t.errors} undetected={miss.length}"
   return if t.errors > 0 then 3 else if failures > 0 then 1 else 0

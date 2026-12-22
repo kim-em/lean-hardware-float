@@ -77,7 +77,8 @@ Notes:
   fail: the payload of a NaN result (glibc's `nextafter` returns `y`'s NaN
   where the library returns `x`'s, quieted), the flags of a signalling NaN
   operand, `remquo`'s quotient beyond its low three bits (C11 7.12.10.3
-  ¶2 fixes only those, and their sign), and `frexp`'s exponent for an
+  ¶2 fixes only those, and their sign: a nonzero host quotient without
+  the sign of `x / y` fails, whatever its low three bits), and `frexp`'s exponent for an
   infinity or a NaN (7.12.6.4 ¶3 leaves it unspecified). Two deviations are
   reported rather than failed: glibc's `remainderf` returns `-0` for some
   exact zero results of a positive `x` in round toward negative (IEEE
@@ -87,14 +88,23 @@ Notes:
   Separately from the C library, every answer of the view is checked
   against the contract the views are proved to meet
   (`IEEEFloat.C.FmodPermitted` and the others): the result bits, `remquo`'s
-  low three quotient bits with their sign when they are nonzero, the
+  low three quotient bits with their sign when they are nonzero (for a
+  finite `x` and an infinite `y`, a multiple of 8 with the sign of the zero
+  `x / y`), the
   `frexp` exponent of finite values, and `ilogb`. That contract states no
   exceptions, and states `ldexp`, `scalbn`, `scalbln` and `fdim` in round to
   nearest only, so those are not checked in the other modes; nor are x87
   operands that are not supported encodings. A violation is a failure.
   `libmoracle --contract-only` runs this check alone, without the C
   library, for either target on any host (fault lines `libm-contract` and
-  `libm-contract-a64`).
+  `libm-contract-a64`). Under a fault, `libmoracle` lists every function,
+  type and rounding mode the fault applies to that showed no failure as
+  `UNDETECTED` and counts them in the `undetected` field of its `TOTAL`
+  line, which `scripts/fault-injection.sh` requires to be 0; the oracle
+  lines count detections of the comparison with the C library, the
+  contract lines those of the contract. `intout` adds one to the integer
+  output of `ilogb`, `frexp` and `remquo`. `libm-tiny` likewise requires a
+  failure per function, format and mode.
 * **Hardware.** The driver (`tests/hw/driver.c`, `tests/hw/ops.S`) executes
   exactly one instruction per command, with MXCSR loaded explicitly and the
   sticky flags cleared beforehand; the caller's MXCSR is restored

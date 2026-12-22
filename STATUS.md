@@ -303,9 +303,9 @@ EPYC, x86-64, glibc), with the existing `.lake`:
 
 - `lake build`: 527 jobs, no warnings. `lake -d tests build`: 1,230 jobs,
   no warnings.
-- `lake -d tests test`: 52,308,526 checks, 0 failures. Of these,
-  `libm-tiny` checked 500,928 and `libm-kat` 195.
-- `scripts/audit.sh`: 21,570 theorems, 0 problems. The four routing
+- `lake -d tests test`: 52,308,531 checks, 0 failures. Of these,
+  `libm-tiny` checked 500,928 and `libm-kat` 200.
+- `scripts/audit.sh`: 21,575 theorems, 0 problems. The four routing
   audits cover the new entry points.
 - `scripts/libm-exact-tests.sh quick` (x86, seed 1): 962,752 checks against
   the host C library, 0 failures, 0 errors. The same run checked 479,018
@@ -319,14 +319,18 @@ EPYC, x86-64, glibc), with the existing `.lake`:
     returns `y`'s NaN).
   - Flags with a signalling NaN operand: 37,364 agree and 0 differ.
   - `remquo` quotients: 30,472 equal, and 752 that agree only in the low
-    three bits.
+    three bits. Every nonzero host quotient had the sign of `x / y`, which
+  is now checked whatever its low three bits.
   - Zero results of `remainderf` with the wrong sign, a glibc deviation:
     12.
   - Non-canonical x87 operands: 16,160 agree and 4,560 differ.
-- Fault injection: each baseline passed and every variant was detected.
-  That is 5 of 5 runs for `libm`, 4 of 4 for `libm-contract`, 4 of 4 for
-  `libm-contract-a64` and 6 of 6 for `libm-tiny`. `libm-a64` skips on
-  x86-64.
+- Fault injection: each baseline passed and every variant was detected
+  for every function, type and rounding mode it applies to
+  (`undetected=0`; for `libm-tiny`, every function, format and mode). That
+  is 6 of 6 runs for `libm`, 5 of 5 for `libm-contract`, 5 of 5 for
+  `libm-contract-a64` and 6 of 6 for `libm-tiny`, the new `intout` fault
+  (the integer output of `ilogb`, `frexp` and `remquo`) included.
+  `libm-a64` skips on x86-64.
 - Not run: the AArch64 C library run. On AArch64 Linux with glibc it is
   `scripts/libm-exact-tests.sh quick a64` and
   `scripts/fault-injection.sh libm-a64` (both in the `hardware-a64` job).

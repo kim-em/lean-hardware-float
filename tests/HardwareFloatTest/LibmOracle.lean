@@ -2,6 +2,7 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
+import Std.Data.HashSet
 import X86Float
 import AArch64Float
 
@@ -334,9 +335,14 @@ def answer (t : Target) (c : Case) : Option Ans :=
 
 /-! ## Fault injection (`scripts/fault-injection.sh`) -/
 
+/-- The functions with an integer output (`intout`). -/
+def intOutFns : List String := ["ilogb", "frexp", "remquo"]
+
 /-- The library's answer with a deliberate fault: `swap` the operands of the
 binary functions, move a finite nonzero result one encoding (`ulp`), flip
-inexact (`flag`), or flip the sign of a zero result (`zerosign`). -/
+inexact (`flag`), flip the sign of a zero result (`zerosign`), or add one
+to the integer output (`intout`): `ilogb`'s result, `frexp`'s exponent and
+`remquo`'s quotient. -/
 def faulty (fault : String) (t : Target) (c : Case) : Option Ans :=
   let f := fmtOf t c.ty
   match fault with
@@ -350,7 +356,26 @@ def faulty (fault : String) (t : Target) (c : Case) : Option Ans :=
   | "flag" => (answer t c).map fun (b, fl, n) => (b, fl ^^^ 32, n)
   | "zerosign" => (answer t c).map fun a =>
     if c.fn != "ilogb" && f.bexp a.1 == 0 && f.sig a.1 == 0 then (a.1 ^^^ 2 ^ (f.w - 1), a.2) else a
+  | "intout" => (answer t c).map fun (b, fl, n) =>
+    if intOutFns.contains c.fn then (b, fl, n + 1) else (b, fl, n)
   | _ => answer t c
+
+/-- The faults of `faulty`. -/
+def faults : List String := ["swap", "ulp", "flag", "zerosign", "intout"]
+
+/-- Whether fault `fault` changes some answer of function `fn`, so that a
+run under it must detect it for every type and rounding mode `fn` is
+checked in. -/
+def faultApplies (fault fn : String) : Bool :=
+  match fault with
+  | "swap" => binFns.contains fn
+  | "ulp" | "zerosign" => fn != "ilogb"
+  | "flag" => true
+  | "intout" => intOutFns.contains fn
+  | _ => false
+
+/-- The detection key of a case: function, type and rounding mode. -/
+def Case.key (c : Case) : String := s!"{c.fn}/{c.ty}/{c.rm}"
 
 /-! ## The contract
 
@@ -376,7 +401,7 @@ instance (a b r : Bits f) : Decidable (FdimPermitted a b r) := by unfold FdimPer
 instance (a r : Bits f) (e : Int) : Decidable (FrexpPermitted a r e) := by
   unfold FrexpPermitted; infer_instance
 instance (a b r : Bits f) (q : Int) : Decidable (RemquoPermitted a b r q) := by
-  unfold RemquoPermitted; infer_instance
+  unfold RemquoPermitted; exact instDecidableAnd (dq := instDecidableAnd)
 instance (a : Bits f) (n : Int) : Decidable (IlogbPermitted a n) := by
   unfold IlogbPermitted; split
   · split <;> infer_instance
@@ -443,13 +468,17 @@ structure ContractTally where
   notApplicable : Nat := 0
   failures : Nat := 0
   shown : Array String := #[]
+  /-- The keys (`Case.key`) of the cases checked, and of those that failed. -/
+  keys : Std.HashSet String := {}
+  failedKeys : Std.HashSet String := {}
 
 def ContractTally.add (t : ContractTally) (tgt : Target) (c : Case) (lib : Ans) : ContractTally :=
   match contract tgt c lib with
   | none => { t with notApplicable := t.notApplicable + 1 }
-  | some true => { t with checked := t.checked + 1 }
+  | some true => { t with checked := t.checked + 1, keys := t.keys.insert c.key }
   | some false =>
-    { t with checked := t.checked + 1, failures := t.failures + 1,
+    { t with checked := t.checked + 1, failures := t.failures + 1, keys := t.keys.insert c.key,
+             failedKeys := t.failedKeys.insert c.key,
              shown := if t.shown.size < 20 then t.shown.push s!"{c.line}: library {hexN lib.1} {hexN lib.2.1} {lib.2.2}" else t.shown }
 
 def ContractTally.print (t : ContractTally) : IO Unit := do
@@ -494,6 +523,9 @@ structure Tally where
   unsupportedExample : Option String := none
   zeroSign : Nat := 0
   zeroSignExample : Option String := none
+  /-- The keys (`Case.key`) of the cases compared, and of those that failed. -/
+  keys : Std.HashSet String := {}
+  failedKeys : Std.HashSet String := {}
 
 def bump (l : List (String × Nat)) (k : String) : List (String × Nat) :=
   if l.any (·.1 == k) then l.map fun (a, n) => if a == k then (a, n + 1) else (a, n) else l ++ [(k, 1)]
@@ -502,7 +534,7 @@ def showAns (a : Ans) : String := s!"{hexN a.1} {hexN a.2.1} {a.2.2}"
 
 def Tally.add (t : Tally) (tgt : Target) (c : Case) (got : String) (fault : String := "none") :
     Tally := Id.run do
-  let mut t := { t with perFn := bump t.perFn s!"{c.fn}/{c.ty}" }
+  let mut t := { t with perFn := bump t.perFn s!"{c.fn}/{c.ty}", keys := t.keys.insert c.key }
   let some ora := parseAns got | return { t with errors := t.errors + 1 }
   let some lib := faulty fault tgt c | return { t with errors := t.errors + 1 }
   let f := fmtOf tgt c.ty
@@ -543,17 +575,21 @@ def Tally.add (t : Tally) (tgt : Target) (c : Case) (got : String) (fault : Stri
   match c.fn with
   | "remquo" =>
     if bothNaN then t := { t with remquoNaN := t.remquoNaN + 1 }
-    else if on == ln then t := { t with remquoSame := t.remquoSame + 1 }
-    else if on.natAbs % 8 == ln.natAbs % 8 && ((on < 0) == (ln < 0) || on.natAbs % 8 == 0) then
-      t := { t with remquoLow3 := t.remquoLow3 + 1 }
-    else ok := false
+    else
+      -- a nonzero stored quotient has the sign of `x / y` (7.12.10.3), whatever
+      -- its low three bits: the sign bit of `x` differs from that of `y`
+      let neg := (c.x / signBit % 2 == 1) != ((yb.map (· / signBit % 2 == 1)).getD false)
+      if on != 0 && (on < 0) != neg then ok := false
+      else if on == ln then t := { t with remquoSame := t.remquoSame + 1 }
+      else if on.natAbs % 8 == ln.natAbs % 8 then t := { t with remquoLow3 := t.remquoLow3 + 1 }
+      else ok := false
   | "frexp" =>
     if f.isNaN c.x || f.isInf c.x then
       unless t.frexpSpecial.contains (on, ln) do t := { t with frexpSpecial := t.frexpSpecial ++ [(on, ln)] }
     else if on != ln then ok := false
   | _ => if on != ln then ok := false
   if !ok then
-    t := { t with failures := t.failures + 1 }
+    t := { t with failures := t.failures + 1, failedKeys := t.failedKeys.insert c.key }
     let key := s!"{c.fn} {c.ty} "
     if t.shown.size < 60 && (t.shown.filter (·.startsWith key)).size < 4 then
       t := { t with shown := t.shown.push what }
@@ -564,9 +600,17 @@ def Tally.print (t : Tally) : IO Unit := do
   IO.println s!"checks per function and type: {t.perFn.map fun (k, n) => s!"{k} {n}"}"
   IO.println s!"open: NaN result payload same {t.nanPayloadSame}, different {t.nanPayloadDiffer}{(t.nanPayloadExample.map (s!" (e.g. {·})")).getD ""}"
   IO.println s!"open: exceptions with a signalling NaN operand same {t.snanFlagsSame}, different {t.snanFlagsDiffer}{(t.snanFlagsExample.map (s!" (e.g. {·})")).getD ""}"
-  IO.println s!"open: remquo quotient equal {t.remquoSame}, equal in its low three bits (and sign, unless they are zero) only {t.remquoLow3}, NaN result (not compared) {t.remquoNaN}"
+  IO.println s!"open: remquo quotient equal {t.remquoSame}, equal in its low three bits only {t.remquoLow3} (a nonzero host quotient must have the sign of x / y), NaN result (not compared) {t.remquoNaN}"
   IO.println s!"open: frexp exponent of an infinity or NaN (oracle, library): {t.frexpSpecial}"
   IO.println s!"oracle deviation: zero remainder without the sign of x {t.zeroSign}{(t.zeroSignExample.map (s!" (e.g. {·})")).getD ""}"
   IO.println s!"open: non-canonical x87 operands (unsupported, pseudo-denormal) same {t.unsupportedSame}, different {t.unsupportedDiffer}{(t.unsupportedExample.map (s!" (e.g. {·})")).getD ""}"
+
+/-- The keys a run under `fault` must detect and did not: those of the
+cases checked (`keys`) whose function the fault applies to, without a
+failure (`failedKeys`), sorted. -/
+def undetected (fault : String) (keys failedKeys : Std.HashSet String) : List String :=
+  if fault == "none" then [] else
+  (keys.toList.filter fun k =>
+    faultApplies fault ((k.splitOn "/").headD "") && !failedKeys.contains k).mergeSort (· ≤ ·)
 
 end HardwareFloatTest.LibmOracle

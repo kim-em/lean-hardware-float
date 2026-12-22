@@ -2,6 +2,7 @@
 Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
 Released under the Apache License 2.0; see LICENSE.
 -/
+import Std.Data.HashSet
 import HardwareFloatTest.TinyTest
 import HardwareFloatTest.Fault
 import X86Float
@@ -45,7 +46,9 @@ IEEE 754-2019 §5.3, on the brute-force rounding of `HardwareFloatTest.TinyOracl
 * NaN operands: the first NaN operand quieted, invalid iff some operand is
   signalling.
 
-`--fault` perturbs the implementation's results as in the other tiny blocks.
+`--fault` perturbs the implementation's results as in the other tiny blocks,
+and must then be detected for every function, format and rounding mode it
+applies to (`faultApplies`); a gap is an error.
 -/
 
 namespace HardwareFloatTest.LibmTiny
@@ -219,11 +222,28 @@ def perturb (k : FaultKind) (t : TFmt) (r : Res) : Res :=
 structure Acc where
   checked : Nat := 0
   failures : Nat := 0
+  /-- The detection keys (function, format, rounding mode) checked, and
+  those with a failure. -/
+  keys : Std.HashSet String := {}
+  failedKeys : Std.HashSet String := {}
 
-def Acc.record (acc : Acc) (maxReport : Nat) (what : String) (want got : String) : IO Acc := do
-  if want == got then return { acc with checked := acc.checked + 1 }
+/-- Record one comparison under the detection key `key`. -/
+def Acc.record (acc : Acc) (maxReport : Nat) (key what : String) (want got : String) : IO Acc := do
+  let acc := { acc with checked := acc.checked + 1, keys := acc.keys.insert key }
+  if want == got then return acc
   if acc.failures < maxReport then IO.println s!"  MISMATCH libm-tiny {what}: model {want}, implementation {got}"
-  return { checked := acc.checked + 1, failures := acc.failures + 1 }
+  return { acc with failures := acc.failures + 1, failedKeys := acc.failedKeys.insert key }
+
+/-- Whether fault `k` changes some result of function `fn` (`remquoq`: the
+quotient of `remquo`, which only `swap` reaches), so that it must be
+detected for every format and rounding mode `fn` is checked in. -/
+def faultApplies (k : FaultKind) (fn : String) : Bool :=
+  match k with
+  | .swap => ["fmod", "remainder", "remquoq", "nextafter", "fdim"].contains fn
+  | .ulp | .zeroSign => !["ilogb", "remquoq"].contains fn
+  | .nanPayload => !["ilogb", "remquoq"].contains fn
+  | .flag => fn != "remquoq"
+  | _ => false
 
 def showRes (r : Res) : String := s!"0x{toHex r.bits.toNat 2} flags {r.flags}"
 
@@ -247,14 +267,14 @@ def check (fault : FaultKind) (maxReport : Nat := 20) : IO (Nat × Nat) := do
       -- unary functions
       let w ← IO.ofExcept (frexpM T na)
       let r := Fast.Libm.frexp .afterRounding (lNan1 f) a
-      acc ← acc.record maxReport s!"frexp {t.e},{t.p} {hex na}" s!"{showRes w.1} e {w.2}"
+      acc ← acc.record maxReport s!"frexp/{t.e},{t.p}" s!"frexp {t.e},{t.p} {hex na}" s!"{showRes w.1} e {w.2}"
         s!"{showRes (pert (resOf r.1))} e {r.2}"
       let w ← IO.ofExcept (logbM T na)
-      acc ← acc.record maxReport s!"logb {t.e},{t.p} {hex na}" (showRes w)
+      acc ← acc.record maxReport s!"logb/{t.e},{t.p}" s!"logb {t.e},{t.p} {hex na}" (showRes w)
         (showRes (pert (resOf (Fast.Libm.logb .afterRounding (lNan1 f) a))))
       let w := ilogbM T na
       let r := Fast.Libm.ilogb K a
-      acc ← acc.record maxReport s!"ilogb {t.e},{t.p} {hex na}" s!"{w.1} flags {w.2}"
+      acc ← acc.record maxReport s!"ilogb/{t.e},{t.p}" s!"ilogb {t.e},{t.p} {hex na}" s!"{w.1} flags {w.2}"
         s!"{r.1} flags {(pert ⟨0, Flags.toNat r.2⟩).flags}"
       for rm in modes do
         -- every scale in `[−B−2, B+2]`, for `B = emax − emin + p + 1` the bound past
@@ -265,14 +285,14 @@ def check (fault : FaultKind) (maxReport : Nat := 20) : IO (Nat × Nat) := do
           ((List.range (2 * (B.toNat + 2) + 1)).map fun (i : Nat) => (i : Int) - (B + 2)) ++ [-2 ^ 40, 2 ^ 40]
         for n in scales do
           let w ← IO.ofExcept (scalbnM T rm na n)
-          acc ← acc.record maxReport s!"scalbn {t.e},{t.p} {repr rm} {hex na} {n}" (showRes w)
+          acc ← acc.record maxReport s!"scalbn/{t.e},{t.p}/{repr rm}" s!"scalbn {t.e},{t.p} {repr rm} {hex na} {n}" (showRes w)
             (showRes (pert (resOf (Fast.Libm.scalbn .afterRounding (lNan1 f) rm a n))))
       -- `nexttoward` with every `y` of the wide format
       for nb in List.range (2 ^ wide.width) do
         let w := nexttowardM T G na nb
         let r := Fast.Libm.nexttoward (lNan1 f) (lNan2 f) (X86Float.NaN.convert gf f) a
           (BitVec.ofNat gf.width nb : Bits gf)
-        acc ← acc.record maxReport s!"nexttoward {t.e},{t.p} {hex na} {hex nb}" (showRes w)
+        acc ← acc.record maxReport s!"nexttoward/{t.e},{t.p}" s!"nexttoward {t.e},{t.p} {hex na} {hex nb}" (showRes w)
           (showRes (pert (resOf r)))
       -- binary functions
       for nb in List.range N do
@@ -280,20 +300,25 @@ def check (fault : FaultKind) (maxReport : Nat := 20) : IO (Nat × Nat) := do
         let _ := nx; let _ := ny
         let what (s : String) := s!"{s} {t.e},{t.p} {hex na} {hex nb}"
         let w ← IO.ofExcept (rem T false na nb)
-        acc ← acc.record maxReport (what "fmod") (showRes w)
+        acc ← acc.record maxReport s!"fmod/{t.e},{t.p}" (what "fmod") (showRes w)
           (showRes (pert (resOf (Fast.Libm.remGen .afterRounding (lNan2 f) (X86Float.NaN.default f) false x y))))
         let w ← IO.ofExcept (rem T true na nb)
-        acc ← acc.record maxReport (what "remainder") (showRes w)
+        acc ← acc.record maxReport s!"remainder/{t.e},{t.p}" (what "remainder") (showRes w)
           (showRes (pert (resOf (Fast.Libm.remGen .afterRounding (lNan2 f) (X86Float.NaN.default f) true x y))))
-        acc ← acc.record maxReport (what "remquo quotient") (toString (remquoN T na nb))
+        acc ← acc.record maxReport s!"remquoq/{t.e},{t.p}" (what "remquo quotient") (toString (remquoN T na nb))
           (toString (Fast.Libm.remquoQuot 3 x y))
-        acc ← acc.record maxReport (what "nextafter") (showRes (nextafterM T na nb))
+        acc ← acc.record maxReport s!"nextafter/{t.e},{t.p}" (what "nextafter") (showRes (nextafterM T na nb))
           (showRes (pert (resOf (Fast.Libm.nextafter (lNan2 f) hcmp x y))))
         for rm in modes do
           let w ← IO.ofExcept (fdimM T rm na nb)
-          acc ← acc.record maxReport (what s!"fdim {repr rm}") (showRes w)
+          acc ← acc.record maxReport s!"fdim/{t.e},{t.p}/{repr rm}" (what s!"fdim {repr rm}") (showRes w)
             (showRes (pert (resOf (Fast.Libm.fdim (lNan2 f) hcmp (Spec.sub X86Float.x86Policy f rm) x y))))
     IO.println s!"  {t.e},{t.p}: {acc.checked - c0} checked, {acc.failures - f0} failures"
+  -- under a fault, every function, format and rounding mode it applies to must fail
+  let miss := (acc.keys.toList.filter fun k =>
+    faultApplies fault ((k.splitOn "/").headD "") && !acc.failedKeys.contains k).mergeSort (· ≤ ·)
+  unless miss.isEmpty do
+    throw <| IO.userError s!"libm-tiny: fault {fault.name} undetected for {miss.length} of the functions, formats and modes it applies to: {miss.take 10}"
   return (acc.checked, acc.failures)
 
 end HardwareFloatTest.LibmTiny
@@ -483,12 +508,29 @@ def a64Kats : List Kat :=
     C.LongDouble.ldexpWith C.LongDouble.scalbnWith C.LongDouble.scalblnWith
     0x3fff0000000000000000000000000000 0x7ffeffffffffffffffffffffffffffff
     0x7fff0000000000000000000000000000 (2 ^ 127) ++
-  -- AArch64: the default NaN is positive; FP_ILOGB0 = INT_MIN, FP_ILOGBNAN = INT_MAX
+  -- AArch64: the default NaN is positive; FP_ILOGB0 and FP_ILOGBNAN are those of
+  -- `AArch64Float.C.ilogbConsts` (their values are the hardware run's to check)
   [("a64 fmod(1, 0) = default NaN, invalid", r64 (C.Double.fmodWith (d one) (d 0)), (0x7ff8000000000000, 1, 0)),
    ("a64 fmod(sNaN, 1) = quieted, invalid", r64 (C.Double.fmodWith (d 0x7ff0000000000001) (d one)),
      (0x7ff8000000000001, 1, 0)),
-   ("a64 ilogb(NaN) = INT_MAX, invalid", let r := C.Double.ilogbWith (d 0x7ff8000000000000);
-     (0, cfl r.2, r.1.toInt), (0, 1, 2 ^ 31 - 1)),
+   ("a64 ilogb(NaN) = FP_ILOGBNAN, invalid", let r := C.Double.ilogbWith (d 0x7ff8000000000000);
+     (0, cfl r.2, r.1.toInt), (0, 1, C.ilogbConsts.ilogbNaN)),
+   ("a64 ilogb(-0) = FP_ILOGB0, invalid", let r := C.Double.ilogbWith (d (negD 0));
+     (0, cfl r.2, r.1.toInt), (0, 1, C.ilogbConsts.ilogb0)),
+   ("a64 ilogbl(+0) = FP_ILOGB0, invalid", let r := C.LongDouble.ilogbWith (F128.ofBits 0);
+     (0, cfl r.2, r.1.toInt), (0, 1, C.ilogbConsts.ilogb0)),
+   -- `nexttowardl` is `nextafterl`: a quiet NaN `x` and a signalling NaN `y` give
+   -- `y` quieted (the signalling NaN first), with invalid
+   ("a64 nextafterl(qNaN 1, sNaN 2) = qNaN 2, invalid",
+     let r := C.LongDouble.nextafterWith (F128.ofBits (BitVec.ofNat 128 0x7fff8000000000000000000000000001))
+       (F128.ofBits (BitVec.ofNat 128 0x7fff0000000000000000000000000002));
+     (r.1.toBits.toNat, cfl r.2, 0), (0x7fff8000000000000000000000000002, 1, 0)),
+   ("a64 nexttowardl(qNaN 1, sNaN 2) = qNaN 2, invalid",
+     let r := C.LongDouble.nexttowardWith (F128.ofBits (BitVec.ofNat 128 0x7fff8000000000000000000000000001))
+       (F128.ofBits (BitVec.ofNat 128 0x7fff0000000000000000000000000002));
+     (r.1.toBits.toNat, cfl r.2, 0), (0x7fff8000000000000000000000000002, 1, 0)),
+   ("a64 remquo(1, +inf) = (1, quotient 0)", let r := C.Double.remquoWith (d one) (d infD);
+     (r.1.1.toBits.toNat, cfl r.1.2, r.2), (one, 0, 0)),
    ("a64 nexttoward(1, 1.0L + 2^-112)", r64 (C.Double.nexttowardWith (d one)
      (F128.ofBits (BitVec.ofNat 128 0x3fff0000000000000000000000000001))), (one + 1, 0, 0)),
    ("a64 fmodl(6, 2.5) = 1", let r := C.LongDouble.fmodWith (F128.ofBits (BitVec.ofNat 128 0x40018000000000000000000000000000)) (F128.ofBits (BitVec.ofNat 128 0x40004000000000000000000000000000)); (r.1.toBits.toNat, cfl r.2, 0),

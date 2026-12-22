@@ -24,9 +24,10 @@ integer outputs follow 7.12:
 
 * `remquo`'s quotient (7.12.10.3), for finite `x` and `y ≠ 0`, has the
   sign of `x / y` and a magnitude congruent to the integral quotient modulo
-  `2^3` (`RemquoPermitted`); C leaves it unspecified when the result is a
-  NaN, and this library's `0` for an infinite `y` is the congruence with
-  the quotient `0`;
+  `2^3` (`RemquoPermitted`), and for finite `x` and infinite `y`, where the
+  integral quotient is `0`, a magnitude that is a multiple of `2^3` with the
+  sign of the zero `x / y`; C leaves it unspecified when the result is a
+  NaN;
 * `frexp`'s exponent (7.12.6.4) is the reference one for a finite value,
   unspecified for an infinity or a NaN (`FrexpPermitted`);
 * `ilogb` (7.12.6.5) gives the exponent of a finite nonzero value,
@@ -143,12 +144,17 @@ def remquoN (a b : Bits f) : Int := remQuot true ((decode a).rat / (decode b).ra
 
 /-- `remquo(x, y, &q)`: the remainder as `RemainderPermitted`, and, for finite
 `x` and `y ≠ 0`, a quotient with the sign of `x / y` and a
-magnitude congruent to the integral quotient modulo `2^3` (7.12.10.3). -/
+magnitude congruent to the integral quotient modulo `2^3` (7.12.10.3).  For
+a finite `x` and an infinite `y` the integral quotient is `0` (`x / y` is a
+zero, negative when the signs of `x` and `y` differ), so the magnitude is a multiple of
+`2^3` and a nonzero `q` has that sign. -/
 def RemquoPermitted (a b r : Bits f) (q : Int) : Prop :=
   RemainderPermitted a b r ∧ ((decode a).isFinite = true → (decode b).isFinite = true →
     (decode b).isZero = false →
     q.natAbs % 8 = (remquoN a b).natAbs % 8 ∧
-      (q < 0 → (decode a).rat / (decode b).rat < 0) ∧ (0 < q → 0 < (decode a).rat / (decode b).rat))
+      (q < 0 → (decode a).rat / (decode b).rat < 0) ∧ (0 < q → 0 < (decode a).rat / (decode b).rat)) ∧
+    ((decode a).isFinite = true → (decode b).isInf = true →
+      q.natAbs % 8 = 0 ∧ (q < 0 → a.sign = !b.sign) ∧ (0 < q → a.sign = b.sign))
 
 /-- `ilogb(x)` permitted results (7.12.6.5, F.10.3.5). -/
 def IlogbPermitted (a : Bits f) (n : Int) : Prop :=
@@ -496,10 +502,21 @@ theorem remquoQuot_spec {a b : Bits f} (ha : (decode a).isFinite = true) (hb : (
     refine ⟨by rw [Int.natAbs_natCast, Nat.mod_mod], fun h' => ?_, fun h' => hpos (by lia)⟩
     exfalso; have := Int.natCast_nonneg (n.natAbs % 8); lia
 
+/-- `remquo`'s quotient is `0` for an infinite divisor. -/
+theorem remquoQuot_inf {k : Nat} {a b : Bits f} (hb : (decode b).isInf = true) :
+    remquoQuot k a b = 0 := by
+  unfold remquoQuot
+  generalize decode b = y at hb ⊢
+  rcases y with ⟨_, _, _⟩ | _ | ⟨_, _⟩ <;> simp [Value.isInf] at hb
+  split <;> simp_all
+
 theorem remquo_permitted (P : Policy) (hN : P.nan.Lawful) (hQ : P.nan.Quiet)
     (hfl : ∀ g, P.flushOutput g = none) (hf : f.WF) (a b : Bits f) :
     RemquoPermitted a b (remainder P a b).1 (remquoQuot 3 a b) :=
-  ⟨remainder_permitted P hN hQ hfl hf a b, fun ha hb hz => remquoQuot_spec ha hb hz⟩
+  ⟨remainder_permitted P hN hQ hfl hf a b, fun ha hb hz => remquoQuot_spec ha hb hz,
+    fun _ hb => by
+      rw [remquoQuot_inf hb]
+      exact ⟨rfl, fun h => absurd h (Int.lt_irrefl 0), fun h => absurd h (Int.lt_irrefl 0)⟩⟩
 
 /-- `ilogb` with C11's values of `FP_ILOGB0` and `FP_ILOGBNAN` is permitted. -/
 theorem ilogb_permitted (K : ILogbConsts) (h0 : K.ilogb0 = -2 ^ 31 ∨ K.ilogb0 = -(2 ^ 31 - 1))

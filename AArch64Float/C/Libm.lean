@@ -45,8 +45,17 @@ namespace AArch64Float
 namespace C
 
 /-- `FP_ILOGB0` and `FP_ILOGBNAN` (C11 7.12 ¶8) of the AArch64 view:
-`INT_MIN` and `INT_MAX`, to be confirmed by the hardware run. -/
+`INT_MIN` and `INT_MAX`, to be confirmed by the hardware run.  This is the
+only place the values are written: the proofs below take them from
+`ilogbConsts_ilogb0` and `ilogbConsts_ilogbNaN`. -/
 def ilogbConsts : IEEEFloat.ILogbConsts := ⟨-2 ^ 31, 2 ^ 31 - 1⟩
+
+/-- `FP_ILOGB0` is one of C11's two values, `INT_MIN` or `-INT_MAX`. -/
+theorem ilogbConsts_ilogb0 : ilogbConsts.ilogb0 = -2 ^ 31 ∨ ilogbConsts.ilogb0 = -(2 ^ 31 - 1) := by
+  decide
+/-- `FP_ILOGBNAN` is one of C11's two values, `INT_MAX` or `INT_MIN`. -/
+theorem ilogbConsts_ilogbNaN : ilogbConsts.ilogbNaN = 2 ^ 31 - 1 ∨ ilogbConsts.ilogbNaN = -2 ^ 31 := by
+  decide
 
 /-- The default environment does not flush. -/
 theorem flushOutput_default (g : Format) : (aarch64Policy Env.default).flushOutput g = none := by
@@ -326,7 +335,7 @@ theorem fdim_permitted (a b : T) :
     (fun x y hx hy hc => IEEEFloat.C.sub_gt (aarch64Policy Env.default) C.default_sameRounding (aarch64Policy_nan_lawful Env.default) hf x y hx hy hc) _ _
 theorem ilogb_permitted (a : T) :
     IEEEFloat.C.IlogbPermitted (f := Format.binary64) a.toBits (ilogb a).toInt :=
-  IEEEFloat.C.ilogb_int32_permitted C.ilogbConsts (Or.inl rfl) (Or.inl rfl) hf (by decide) _
+  IEEEFloat.C.ilogb_int32_permitted C.ilogbConsts C.ilogbConsts_ilogb0 C.ilogbConsts_ilogbNaN hf (by decide) _
 
 end Double
 end C
@@ -566,7 +575,7 @@ theorem fdim_permitted (a b : T) :
     (fun x y hx hy hc => IEEEFloat.C.sub_gt (aarch64Policy Env.default) C.default_sameRounding (aarch64Policy_nan_lawful Env.default) hf x y hx hy hc) _ _
 theorem ilogb_permitted (a : T) :
     IEEEFloat.C.IlogbPermitted (f := Format.binary32) a.toBits (ilogb a).toInt :=
-  IEEEFloat.C.ilogb_int32_permitted C.ilogbConsts (Or.inl rfl) (Or.inl rfl) hf (by decide) _
+  IEEEFloat.C.ilogb_int32_permitted C.ilogbConsts C.ilogbConsts_ilogb0 C.ilogbConsts_ilogbNaN hf (by decide) _
 
 end Single
 end C
@@ -602,10 +611,6 @@ def logbWith (a : IEEEFloat.F128) : IEEEFloat.F128 × Flags :=
 /-- `nextafter(x, y)` with its flags (7.12.11.3, F.10.8.3). -/
 def nextafterWith (a b : IEEEFloat.F128) : IEEEFloat.F128 × Flags :=
   IEEEFloat.F128.lift (IEEEFloat.C.nextafter (f := Format.binary128) F128.f128Policy a.toBits b.toBits)
-/-- `nexttoward(x, y)` with its flags (7.12.11.4, F.10.8.4), `y` a binary128
-`long double`. -/
-def nexttowardWith (a : IEEEFloat.F128) (b : IEEEFloat.F128) : IEEEFloat.F128 × Flags :=
-  IEEEFloat.F128.lift (IEEEFloat.C.nexttoward (f := Format.binary128) (g := Format.binary128) F128.f128Policy (convertNaN false Format.binary128 Format.binary128) a.toBits b.toBits)
 /-- `fdim(x, y)` in mode `rm` with its flags (7.12.12.1, F.10.9.1). -/
 def fdimWith (rm : RoundingMode) (a b : IEEEFloat.F128) : IEEEFloat.F128 × Flags :=
   IEEEFloat.F128.lift (IEEEFloat.C.fdim (f := Format.binary128) F128.f128Policy (Spec.sub F128.f128Policy Format.binary128 rm) a.toBits b.toBits)
@@ -642,9 +647,6 @@ def logbWith (a : IEEEFloat.F128) : IEEEFloat.F128 × Flags :=
 /-- The integer `nextafter`. -/
 def nextafterWith (a b : IEEEFloat.F128) : IEEEFloat.F128 × Flags :=
   IEEEFloat.F128.lift (IEEEFloat.Fast.Libm.nextafter (f := Format.binary128) (fun a b => selectNaN false [a, b]) cmpKeyB a.toBits b.toBits)
-/-- The integer `nexttoward`. -/
-def nexttowardWith (a : IEEEFloat.F128) (b : IEEEFloat.F128) : IEEEFloat.F128 × Flags :=
-  IEEEFloat.F128.lift (IEEEFloat.Fast.Libm.nexttoward (f := Format.binary128) (fun a => selectNaN false [a]) (fun a b => selectNaN false [a, b]) (convertNaN false Format.binary128 Format.binary128) a.toBits b.toBits)
 /-- The integer `fdim`. -/
 def fdimWith (rm : RoundingMode) (a b : IEEEFloat.F128) : IEEEFloat.F128 × Flags :=
   IEEEFloat.F128.lift (IEEEFloat.Fast.Libm.fdim (f := Format.binary128) (fun a b => selectNaN false [a, b]) cmpKeyB (fun x y => let r := AArch64Float.F128.subWith rm (IEEEFloat.F128.ofBits x) (IEEEFloat.F128.ofBits y); (r.1.toBits, r.2)) a.toBits b.toBits)
@@ -683,8 +685,6 @@ private theorem remGen_eq' (near : Bool) (a b : Bits Format.binary128) :
   funext a; exact congrArg IEEEFloat.F128.lift (IEEEFloat.Fast.Libm.logb_eq F128.f128Policy Format.binary128 rfl rfl a.toBits).symm
 @[csimp] theorem nextafterWith_eq_fast : @nextafterWith = @F128.Fast.Libm.nextafterWith := by
   funext a b; exact congrArg IEEEFloat.F128.lift (IEEEFloat.Fast.Libm.nextafter_eq (f := Format.binary128) F128.f128Policy cmpKeyB hcmp a.toBits b.toBits).symm
-@[csimp] theorem nexttowardWith_eq_fast : @nexttowardWith = @F128.Fast.Libm.nexttowardWith := by
-  funext a b; exact congrArg IEEEFloat.F128.lift (IEEEFloat.Fast.Libm.nexttoward_eq (f := Format.binary128) (g := Format.binary128) F128.f128Policy _ a.toBits b.toBits).symm
 @[csimp] theorem fdimWith_eq_fast : @fdimWith = @F128.Fast.Libm.fdimWith := by
   funext rm a b
   exact congrArg IEEEFloat.F128.lift (IEEEFloat.Fast.Libm.fdim_eq (f := Format.binary128) F128.f128Policy cmpKeyB hcmp _ _ (fun x y => by
@@ -718,8 +718,9 @@ def ilogbWith (a : T) : Int32 × Flags := Libm.F128.ilogbWith a
 def logbWith (a : T) : T × Flags := Libm.F128.logbWith a
 /-- `nextafterl(x, y)` with its flags (7.12.11.3). -/
 def nextafterWith (a b : T) : T × Flags := Libm.F128.nextafterWith a b
-/-- `nexttowardl(x, y)` with its flags (7.12.11.4), `y` a `long double`. -/
-def nexttowardWith (a : T) (b : IEEEFloat.F128) : T × Flags := Libm.F128.nexttowardWith a b
+/-- `nexttowardl(x, y)` with its flags (7.12.11.4): `y` is already a `long
+double`, so this is `nextafterl` (`nextafterWith`), NaN selection included. -/
+def nexttowardWith (a : T) (b : IEEEFloat.F128) : T × Flags := nextafterWith a b
 /-- `fdiml(x, y)` in mode `rm` with its flags (7.12.12.1). -/
 def fdimWith (rm : RoundingMode) (a b : T) : T × Flags := Libm.F128.fdimWith rm a b
 
@@ -795,11 +796,10 @@ theorem nextafter_permitted (a b : T) :
   have e : nextafter a b =
       IEEEFloat.F128.ofBits (IEEEFloat.C.nextafter (f := Format.binary128) F128.f128Policy a.toBits b.toBits).1 := rfl
   rw [e, bits]; exact IEEEFloat.C.nextafter_permitted F128.f128Policy F128.f128Policy_nan_lawful C.f128_nan_quiet hf _ _
-theorem nexttoward_permitted (a : T) (b : IEEEFloat.F128) :
-    IEEEFloat.C.NexttowardPermitted (f := Format.binary128) (g := Format.binary128) a.toBits b.toBits (nexttoward a b).toBits := by
-  have e : nexttoward a b = IEEEFloat.F128.ofBits
-      (IEEEFloat.C.nexttoward (f := Format.binary128) (g := Format.binary128) F128.f128Policy (convertNaN false Format.binary128 Format.binary128) a.toBits b.toBits).1 := rfl
-  rw [e, bits]; exact IEEEFloat.C.nexttoward_permitted F128.f128Policy F128.f128Policy_nan_lawful C.f128_nan_quiet hf _ (fun y _ => IEEEFloat.C.isNaN_of_isQNaN (convertNaN_isQNaN hf false y)) _ _
+/-- `nexttowardl` is `nextafterl`, so its results are those `nextafter` permits. -/
+theorem nexttoward_permitted (a b : T) :
+    IEEEFloat.C.NextafterPermitted (f := Format.binary128) a.toBits b.toBits (nexttoward a b).toBits :=
+  nextafter_permitted a b
 theorem fdim_permitted (a b : T) :
     IEEEFloat.C.FdimPermitted (f := Format.binary128) a.toBits b.toBits (fdim a b).toBits := by
   have e : fdim a b = IEEEFloat.F128.ofBits
@@ -809,7 +809,7 @@ theorem fdim_permitted (a b : T) :
     (fun x y hx hy hc => IEEEFloat.C.sub_gt F128.f128Policy C.f128_sameRounding F128.f128Policy_nan_lawful hf x y hx hy hc) _ _
 theorem ilogb_permitted (a : T) :
     IEEEFloat.C.IlogbPermitted (f := Format.binary128) a.toBits (ilogb a).toInt :=
-  IEEEFloat.C.ilogb_int32_permitted C.ilogbConsts (Or.inl rfl) (Or.inl rfl) hf (by decide) _
+  IEEEFloat.C.ilogb_int32_permitted C.ilogbConsts C.ilogbConsts_ilogb0 C.ilogbConsts_ilogbNaN hf (by decide) _
 
 end LongDouble
 end C

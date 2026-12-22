@@ -149,7 +149,8 @@ def policyDecls : List Name :=
 (`AArch64Float/C/Libm.lean`), with and without their flags.  Each calls the
 binary128 specification `AArch64Float.Libm.F128.<f>With`, hooked to the integer
 form `AArch64Float.F128.Fast.Libm.<f>With`, which works on the decoded fields
-(`IEEEFloat/Fast/Libm.lean`).  `ldexpl` and `scalblnl` reach the integer form of `scalbnl`. -/
+(`IEEEFloat/Fast/Libm.lean`).  `ldexpl` and `scalblnl` reach the integer form of `scalbnl`,
+and `nexttowardl` (which is `nextafterl`) that of `nextafterl`. -/
 def ldLibm : List String :=
   ["fmod", "remainder", "remquo", "frexp", "ldexp", "scalbn", "scalbln", "ilogb", "logb", "nextafter",
    "nexttoward", "fdim"]
@@ -157,8 +158,9 @@ def ldLibm : List String :=
 /-- The integer form an entry of `ldLibm` must reach. -/
 def ldLibmReach (s : String) : Option Name :=
   let b := if s.endsWith "With" then (s.dropEnd 4).toString else s
-  -- `ldexpl` and `scalblnl` are `scalbnl` with the exponent widened to `Int`
-  let t := if b == "ldexp" || b == "scalbln" then "scalbn" else b
+  -- `ldexpl` and `scalblnl` are `scalbnl` with the exponent widened to `Int`;
+  -- `nexttowardl` is `nextafterl`
+  let t := if b == "ldexp" || b == "scalbln" then "scalbn" else if b == "nexttoward" then "nextafter" else b
   if ldLibm.contains b then some (`AArch64Float.F128.Fast.Libm ++ (t ++ "With").toName) else none
 
 /-- The specifications of the library functions (`IEEEFloat/C/LibmSpec.lean`):
