@@ -1193,6 +1193,15 @@ Ordinary (non-module) files can import it too.
   `lrint`/`llrint` give `0x8000000000000000`); fault injection
   `hw-round`, `tiny-spec`, `x87arith-round`, `libm-round`, every variant
   detected.
+  Rebased onto `main` 2e63c9d (strtod #105, printf #106) and checked again
+  on the same host: `lake build` (535 jobs) and `lake -d tests build` (1239
+  jobs), no warnings; `lake -d tests test` (53,507,593 checks, 0 failures);
+  `scripts/audit.sh` (21,346 theorems, 0 problems); `scripts/libm-tests.sh
+  ci` (2,167,776 checks, 0 failures); fault injection `hw-round`,
+  `x87arith-round`, `libm-round`, `littest-strtod`, `printtest-printf` (30
+  of 30 runs detected). The hardware drivers and their models are the same
+  as in the run above, so `hw-tests.sh` and `x87-arith-tests.sh` were not
+  repeated.
 
 ## Waiting on
 
