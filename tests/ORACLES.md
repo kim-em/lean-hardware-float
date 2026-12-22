@@ -1437,6 +1437,12 @@ partial reduction), `unchanged` (the codes the instruction leaves unchanged
 written as 0, which only the runs with the codes preset to 1 see) and
 `late` (the `_late` stubs, which read the status word after the first
 store).
+`x87scalediff --report` (`scripts/x87-arith-tests.sh observe-scale`)
+writes the observation report
+`tests/hw/x87/observations/AuthenticAMD-0x19-0x11/scale.txt`, the evidence
+for rows 17 to 25 of `docs/SPEC.md`, *Observed rules*: the raw replies to
+the cases those rules rest on, the partial reductions by the residue of
+`D mod 32`, and a differential run, each against the model.
 
 `x87hwdiff` (and `x87hwdiff sweep`) take `--fault` with the variants
 `ulp`, `nan`, `flag`, `zerosign` as above, and the x87 variants `jbit`
