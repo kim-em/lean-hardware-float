@@ -1154,6 +1154,46 @@ Ordinary (non-module) files can import it too.
   known answers on values it assembles from their fields. Fault line
   `core-types` (`nan`, `ulp`, `zerosign`).
 
+- **Rounding to an integral value** (docs/SPEC.md §29; branch
+  `round-integral`, not merged). `IEEEFloat.Spec.roundIntegral P f rm exact`
+  (IEEE 754-2019 §5.9) with its theorems and the integer kernel
+  `Fast.roundIntegralN` (`roundIntegralN_eq`, every policy); x86
+  `F32.roundssWith`/`F64.roundsdWith` (immediate) and
+  `cvt32With`/`cvt64With` (`cvtss2si`/`cvtsd2si`), with `…Env`; x87
+  `X87.Ext.frndintWith` and `frndintEnv`; A64 `frintn frinta frintp frintm
+  frintz frinti frintx` at `F16`, `F32`, `F64` and `frint32z frint32x
+  frint64z frint64x` at `F32`, `F64`, in the default, `…With` and `…Env`
+  forms; `AArch64Float.F128.roundIntegralWith`; the C functions `rint
+  nearbyint trunc floor ceil round roundeven lrint llrint` (`fWith rm`,
+  `f`) at `double`, `float` and `long double` on both architectures, the
+  contract `IEEEFloat.C.RoundPermitted`/`LrintPermitted` and the
+  `…_permitted` theorems. Every entry point is compiled through `@[csimp]`
+  hooks to the integer kernel and is listed in the audit probes.
+  Tests: `lake -d tests test` blocks `roundInt`/`roundIntN` (every tiny
+  format with an integral binade and every binary16 encoding, against
+  `TinyOracle.roundIntegral`) and 14 bit examples; `hwdiff` on
+  `roundss`/`roundsd` (every `imm[3:0]`, and `imm[7:4]` set) and
+  `cvtss2si`/`cvtsd2si` in every MXCSR setting; `x87arithdiff --family
+  round` and `x87execdiff` on `frndint` (three precision controls, four
+  rounding controls, 156 control words); `x87obs` now checks `frndint`
+  and skips nothing; `libmround` (`tests/libm`, `scripts/libm-tests.sh`)
+  on the host C library; fault lines `hw-round`, `x87arith-round`,
+  `libm-round`. The A64 harness has the 29 `FRINT*` encodings
+  (`tests/hw/a64`, gated on `FEAT_FP16` and `FEAT_FRINTTS`;
+  `check-encodings.sh` passes on a clang-assembled `ops.S`, 162 stubs), not
+  yet run on AArch64 hardware.
+  Checked 2026-12-22 on AMD EPYC 9R14: `lake build` (523 jobs) and
+  `lake -d tests build` (1209 jobs), no warnings; `lake -d tests test`
+  (53,423,893 checks, 0 failures); `scripts/audit.sh` (21,126 theorems, 0 problems; every routing check 0 problems, `x87obs` every report agrees);
+  `scripts/hw-tests.sh ci` (909,208,281 checks, 0 failures);
+  `scripts/x87-arith-tests.sh ci` (658,550,900 arithmetic, 875,772 library
+  and 11,141,832 control-word checks, 0 failures); `scripts/libm-tests.sh
+  ci` on glibc 2.34 (2,167,776 checks, 0 failures; `floor`, `ceil`,
+  `trunc`, `round` and `roundeven` raise no inexact, and out-of-range
+  `lrint`/`llrint` give `0x8000000000000000`); fault injection
+  `hw-round`, `tiny-spec`, `x87arith-round`, `libm-round`, every variant
+  detected.
+
 ## Waiting on
 
 - lean-verified-asm#150 merging (held until lean-c-frontend and

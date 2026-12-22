@@ -441,6 +441,20 @@ in hex.
 | `divsd` | 1F80 | `0000000000000001`, `0` | `7FF0000000000000` | 04 | ZE outranks DE |
 | `addsd` | 1F80 | `0000000000000001`, `7FF8000000000001` | `7FF8000000000001` | 00 | a QNaN operand suppresses DE |
 | `sqrtsd` | 1F80 | `8000000000000001` | `FFF8000000000000` | 01 | invalid outranks DE; default NaN |
+| `roundsd` imm 0 | 1F80 | `4004000000000000` (2.5) | `4000000000000000` | 20 | ties to even |
+| `roundsd` imm 0 | 1F80 | `400C000000000000` (3.5) | `4010000000000000` | 20 | |
+| `roundsd` imm 8 | 1F80 | `4004000000000000` | `4000000000000000` | 00 | `imm[3]` suppresses PE |
+| `roundsd` imm 1 | 1F80 | `BFE0000000000000` (−0.5) | `BFF0000000000000` | 20 | down |
+| `roundsd` imm 2 | 1F80 | `BFE0000000000000` | `8000000000000000` | 20 | up: the zero keeps the sign |
+| `roundsd` imm 3 | 1F80 | `3FE8000000000000` (0.75) | `0000000000000000` | 20 | toward zero |
+| `roundsd` imm 0 | 1F80 | `0000000000000001` | `0000000000000000` | 20 | a denormal operand raises no DE |
+| `roundsd` imm 0 | 1F80 | `7FF0000000000001` (SNaN) | `7FF8000000000001` | 01 | quieted |
+| `roundsd` imm 4 | 3F80 | `3FF8000000000000` (1.5) | `3FF0000000000000` | 20 | `imm[2]`: the mode of `MXCSR.RC` |
+| `roundsd` imm 14 | 5F80 | `3FF4000000000000` (1.25) | `4000000000000000` | 20 | `imm[7:4]` ignored |
+| `roundss` imm 0A | 1F80 | `3FA00000` (1.25) | `40000000` | 00 | up, PE suppressed |
+| `cvtsd2si` (32) | 1F80 | `4004000000000000` (2.5) | `00000002` | 20 | rounds by `MXCSR.RC` |
+| `cvtsd2si` (64) | 3F80 | `C004000000000000` (−2.5) | `FFFFFFFFFFFFFFFD` | 20 | −3 under round-down |
+| `cvtss2si` (32) | 1F80 | `7FC00000` (NaN) | `80000000` | 01 | indefinite, invalid |
 
 ## 7. Register-level notes for instruction semantics
 
@@ -3701,3 +3715,151 @@ literal's rational value) is allowed to differ there, and only there
 (`tests/ORACLES.md`). Worst cases
 (`litbench`, AMD EPYC 9R14): about 230 µs for a 1000-digit literal, 260 µs
 for shortest printing and 13 µs for hex printing.
+
+## 29. Rounding to an integral value — `IEEEFloat/Spec/RoundIntegral.lean`, `X86Float/RoundInt.lean`, `X86Float/X87/RoundInt.lean`, `AArch64Float/RoundInt.lean`, `AArch64Float/F128/RoundInt.lean`, `IEEEFloat/C/Round.lean`
+
+### The operation
+
+`Spec.roundIntegral P f rm exact a` is IEEE 754-2019 §5.9: the five
+`roundToIntegral…` operations (`exact = false`, direction `rm`) and
+`roundToIntegralExact` (`exact = true`, the current direction passed as
+`rm`). The operand is unpacked by the policy, so input flushing raises its
+flags. A NaN gives the policy's one-operand NaN result (a signalling NaN
+is quieted with invalid). An infinity is returned unchanged. A finite
+operand rounds to the integer `Spec.roundInt f rm`, encoded exactly, and a
+zero result has the operand's sign. Only `roundToIntegralExact` raises
+inexact, and only when the value changed. No denormal flag is raised: an
+architecture adds it where its instruction does.
+
+Theorems (`IEEEFloat/Theory/RoundIntegral.lean`): `roundIntegral_finite`
+(a finite operand gives `roundInt` exactly, with inexact iff `exact` and
+the value changed, for every format with `fracBits ≤ bias`),
+`roundIntegral_of_isInf`, `roundIntegral_of_integral` (an integral operand
+is returned with no flags), `roundIntegral_sign`, and
+`roundIntegral_toIntRound?` (the result agrees with the integer the
+float-to-integer conversions compute).
+
+The integer kernel `Fast.roundIntegralN` (`IEEEFloat/Fast/RoundIntegral.lean`)
+works on the encoding: it shifts the significand right by the number of
+fraction bits below the units place, rounds by the remainder, and shifts
+back. `roundIntegralN_eq` proves it equal to `Spec.roundIntegral` for every
+policy; every rounding entry point below runs it through `@[csimp]`.
+
+### x86 `roundss`, `roundsd`, `cvtss2si`, `cvtsd2si` — `X86Float/RoundInt.lean`
+
+`F64.roundsdWith rm imm a` and `F32.roundssWith rm imm a` (SSE4.1; Intel
+SDM Vol. 2B, ROUNDSD/ROUNDSS and their rounding-control table):
+`imm[1:0]` selects nearest even, down, up or toward zero; `imm[2] = 1`
+takes `MXCSR.RC` (here `rm`) instead; `imm[3] = 1` suppresses the
+precision exception (`roundToIntegral`), `imm[3] = 0` raises it
+(`roundToIntegralExact`). The `…Env env` forms take the whole MXCSR.
+
+Hardware observations (AMD EPYC 9R14, every `imm[3:0]` in every MXCSR
+setting of the harness, and `imm[7:4]` nonzero), which the specification
+follows:
+
+- `imm[7:4]` is ignored;
+- a denormal operand raises no `DE` (the SDM lists only invalid and
+  precision for these instructions);
+- under `DAZ` a denormal operand is a zero of its sign and raises nothing;
+  `FTZ` has no effect, since no result is tiny;
+- a zero result keeps the operand's sign (`roundsd` up of −0.5 is −0);
+- a signalling NaN is quieted with invalid, as by the other SSE
+  operations.
+
+`F64.cvt32With rm a`, `F64.cvt64With rm a` and the `F32` forms are
+`cvtsd2si`/`cvtss2si` (Vol. 2A, CVTSD2SI) rounding by `MXCSR.RC`:
+`Spec.toInt x86Policy f rm true w`, with the integer indefinite value and
+invalid for a NaN, an infinity or an out-of-range result, and precision
+when inexact.
+
+### x87 `frndint` — `X86Float/X87/RoundInt.lean`
+
+`X87.Ext.frndintWith rc x` (Intel SDM Vol. 2A, FRNDINT), with every
+exception masked: `Spec.roundIntegral x87Policy` in the rounding control's
+mode with precision raised when the value changed. A signalling NaN is
+quieted with invalid; an unsupported encoding gives the indefinite with
+invalid; a denormal or pseudo-denormal operand raises the denormal flag;
+`C1` is 1 when the result was rounded up in magnitude. Precision control
+does not apply: Vol. 1 §8.1.5.2 lists the instructions it affects, and
+`frndint` is not among them. `X87.Ext.frndintEnv env x` runs it under a
+whole control word (`X87.execFrndint`), unmasked exceptions included.
+
+On the AMD host, `x87arithdiff --family round` and `x87execdiff` confirm
+all of this in every precision-control setting (single, double,
+extended), under the four rounding controls and every mask combination
+of the harness: `PC` changes nothing, `DE` is raised for a denormal
+operand, `C1` is as stated.
+
+### A64 `FRINT*` — `AArch64Float/RoundInt.lean`
+
+Arm ARM `FPRoundInt` and `FPRoundIntN`, at `F16` (needs `FEAT_FP16`),
+`F32` and `F64`:
+
+- `frintn`, `frinta`, `frintp`, `frintm`, `frintz` round in a fixed
+  direction, `frinti` in `FPCR.RMode`; none raises IXC. `frintx` rounds in
+  `FPCR.RMode` and raises IXC when inexact;
+- NaNs follow `FPProcessNaN`: a signalling NaN is quieted with IOC, and
+  `FPCR.DN` gives the default NaN. `FZ` (`FZ16` at half) flushes a
+  subnormal operand to a zero of its sign with IDC;
+- `frint32z`, `frint32x`, `frint64z`, `frint64x` (`FEAT_FRINTTS`, `F32` and
+  `F64`) round toward zero or in `FPCR.RMode`. A NaN, an infinity, or a
+  rounded value outside the signed 32- or 64-bit range gives `−2^31` or
+  `−2^63` as a floating-point value with IOC and no IXC; otherwise the
+  result is that of `frintz`/`frintx`, and the `…x` forms raise IXC when
+  inexact.
+
+Each has the default form (`F64.frintn a`), the `…With` form (with `rm` for
+`frinti`, `frintx`, `frint32x`, `frint64x`) and the `…Env env` form, with
+traps through `Outcome.Permitted` and `TrapImpl`. The hardware harness has
+the 29 encodings (`tests/hw/a64`); they have not been run on AArch64
+hardware yet.
+
+`F128.roundIntegralWith rm exact a` is the generic operation at binary128
+under `f128Policy`.
+
+### The C functions — `IEEEFloat/C/Round.lean`, `X86Float/C/Round.lean`, `X86Float/C/LongDouble/Round.lean`, `AArch64Float/C/Round.lean`
+
+`rint`, `nearbyint`, `trunc`, `floor`, `ceil`, `round`, `roundeven`,
+`lrint`, `llrint` (C11 7.12.9, F.10.6; `roundeven` is IEEE 754-2019
+`roundToIntegralTiesToEven`, which C11 does not name), at `float`,
+`double` and `long double`, each as `fWith rm a` (result and flags under
+the rounding direction `rm`) and `f a` (round to nearest).
+
+The contract, `C.RoundPermitted fn rm a r fl` and
+`C.LrintPermitted rm w a r fl`: anything for a signalling NaN; otherwise
+the value of `Spec.roundIntegral` in the function's direction (a quiet NaN
+for a quiet NaN), no flag but invalid and inexact, and inexact as C fixes
+it: `rint` raises it exactly when the value changed (F.10.6.4),
+`nearbyint` never (F.10.6.3), and `ceil`, `floor`, `round`, `trunc` may
+but need not for a non-integral operand (F.10.6.1, F.10.6.2, F.10.6.6,
+F.10.6.8), never for an integral one; `roundeven` is read as `trunc`.
+`lrint`/`llrint` (7.12.9.5, F.10.6.5): the integer rounded in `rm`, inexact
+exactly when that changed the value; out of range, a NaN or an infinity
+raises invalid and the value is unspecified. The views of this library
+raise no inexact where C leaves it open.
+
+| function | x86 `double`/`float` | x86 `long double` (x87) | A64 `double`/`float` | A64 `long double` (binary128) |
+|---|---|---|---|---|
+| `rint` | `roundsd`/`roundss` imm 4 | `frndint` | `frintx` | `roundIntegralWith rm true` |
+| `nearbyint` | imm 12 | `frndint`, precision discarded | `frinti` | `roundIntegralWith rm false` |
+| `floor` | imm 9 | `frndint` down, precision discarded | `frintm` | down |
+| `ceil` | imm 10 | `frndint` up, precision discarded | `frintp` | up |
+| `trunc` | imm 11 | `frndint` toward zero, precision discarded | `frintz` | toward zero |
+| `roundeven` | imm 8 | `frndint` nearest, precision discarded | `frintn` | nearest even |
+| `round` | generic, ties away, no inexact | generic, ties away, no inexact | `frinta` | ties away |
+| `lrint`, `llrint` | `cvtsd2si`/`cvtss2si` to 64 bits | `fistp m64int` | `frintx` then `fcvtzs` | `rintl` then truncation |
+
+Out of range, `lrint` on x86 gives the integer indefinite
+`0x8000000000000000`; on A64 `fcvtzs` saturates. The theorems
+`…round_permitted`, `…lrint_permitted`, `…llrint_permitted` (and for x87
+`long double`, `RoundPermittedL`/`LrintPermittedL`, read on the operand's
+value as the other x87 `long double` results are) say every view's result
+is permitted.
+
+The C library is checked as a black box (`tests/libm/round_oracle.c`,
+`lake -d tests exe libmround`, `scripts/libm-tests.sh`): its answers must
+be permitted, and must equal the view of the host bit for bit except for
+NaNs and the open choices, which are reported. glibc 2.34 on x86-64 raises
+no inexact from `floor`, `ceil`, `trunc`, `round` and `roundeven`, and its
+out-of-range `lrint` is `0x8000000000000000`.
