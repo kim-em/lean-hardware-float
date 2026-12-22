@@ -296,6 +296,36 @@ and 7 never finished. The sweeps are not required for the Definition of
 done (PLAN.md), and no rerun at a later commit is planned; these runs are
 the record.
 
+### Exact library functions: check record (2026-12-22)
+
+On branch `c-exact-libm` at 5311651, on the development host (AMD EPYC,
+x86-64, glibc), with the existing `.lake`:
+
+- `lake build`: 515 jobs, no warnings. `lake -d tests build`: 1,200 jobs.
+- `lake -d tests test`: 52,205,310 checks, 0 failures. Of these,
+  `libm-tiny` checked 481,472 and `libm-kat` 135.
+- `scripts/audit.sh`: 21,350 theorems, 0 problems. The four routing
+  audits cover the new entry points: `CViewCsimpCheck` 128 entry points,
+  `A64CsimpCheck` 100 wrappers, `X87ArithCsimpCheck` 245 entries, and
+  `F128CsimpCheck` 70 and 73 entries.
+- `scripts/libm-tests.sh quick x86` (seed 1): 962,752 checks against the
+  host C library, 0 failures, 0 errors. The host reports
+  `LDBL_MANT_DIG` 64, `FP_ILOGB0` and `FP_ILOGBNAN` both `INT_MIN`, three
+  `remquo` quotient bits, and a `frexp` exponent of 0 for infinities and
+  NaNs. Counted, not failed:
+  - NaN payloads: 89,316 agree and 468 differ (glibc's `nextafter`
+    returns `y`'s NaN).
+  - Flags with a signalling NaN operand: 37,364 agree and 0 differ.
+  - `remquo` quotients: 30,472 equal, and 752 that agree only in the low
+    three bits.
+  - Zero results of `remainderf` with the wrong sign, a glibc deviation:
+    12.
+  - Non-canonical x87 operands: 16,160 agree and 4,560 differ.
+- Fault injection: `libm` 5 of 5 runs and `libm-tiny` 6 of 6 detected.
+- Not run: the AArch64 C library run (`scripts/libm-tests.sh quick a64`,
+  also run by `a64-hw-tests.sh ci`). It needs AArch64 Linux with glibc,
+  where `long double` is binary128.
+
 ## Available
 
 - **Tour page** (published on GitHub Pages; the link is in `README.md`), built from `site/Demo.lean` (a Verso document in its own Lake package; `lake -d site exe demo-site --output _out`): the x86/A64 differences, theorems proved inline, C literals, Lean's own `Float`, performance, and the test story, with live, `#guard`-checked Lean blocks.
@@ -577,6 +607,22 @@ Ordinary (non-module) files can import it too.
   TestFloat `f128`, the fast path against `Ref`, glibc `strtold`/`printf`
   on AArch64 and `strtof128`/`strfromf128` on x86-64, the routing check
   `F128CsimpCheck`, fault injection. `docs/SPEC.md` §28.
+- The exact C library functions (`IEEEFloat/C/LibmSpec.lean`,
+  `X86Float/C/Libm.lean`, `AArch64Float/C/Libm.lean`): `fmod remainder
+  remquo frexp ldexp scalbn scalbln ilogb logb nextafter nexttoward fdim`
+  (C11 7.12.6, 7.12.10–7.12.12, F.10) on `C.Double`, `C.Single` and
+  `C.LongDouble` of both targets (x87 extended on x86-64, binary128 on
+  AArch64), each with a `…With rm` form returning the flags, specified
+  once over `Rat` for every format and policy. Each compiles to a proved
+  integer implementation (`IEEEFloat/Fast/Libm.lean`). Theorems:
+  exactness and range of `fmod` and `remainder`, exactness of `frexp`,
+  the `scalbn` clamp, `nextafter` adjacency, and a permitted predicate for
+  each function with its theorem on each view. `FP_ILOGB0` and
+  `FP_ILOGBNAN` are parameters. Tests: the tiny exhaustive block
+  `libm-tiny`, the known answers `libm-kat`, the black-box C library
+  oracle `scripts/libm-tests.sh` (x86-64 run; the AArch64 run is
+  prepared, not yet run), fault injection, and the four routing audits.
+  `docs/SPEC.md` §29 lists the choices C leaves open.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;
