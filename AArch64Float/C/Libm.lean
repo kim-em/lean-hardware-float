@@ -35,9 +35,9 @@ else the first quiet NaN, quieted (FPProcessNaNs), and an invalid operation
 gives the default NaN (`defaultNaN`; for `long double` the soft-float
 `0x7FFF_FFFF…`); `remquo` stores three quotient bits; `frexp` stores `0`
 for an infinity or a NaN; `fdim` subtracts with `fsub` (or `__subtf3`).
-`FP_ILOGB0` and `FP_ILOGBNAN` are the parameters `ilogbConsts`, `INT_MIN`
-and `INT_MAX` here; the hardware run (`tests/libm/exact_oracle.c`) reports
-the host's values.
+`FP_ILOGB0` and `FP_ILOGBNAN` are the parameters `ilogbConsts`, `-INT_MAX`
+and `INT_MAX` here, the values the C library run (`tests/libm/exact_oracle.c`)
+reported on AWS Graviton4.
 -/
 
 namespace AArch64Float
@@ -45,10 +45,11 @@ namespace AArch64Float
 namespace C
 
 /-- `FP_ILOGB0` and `FP_ILOGBNAN` (C11 7.12 ¶8) of the AArch64 view:
-`INT_MIN` and `INT_MAX`, to be confirmed by the hardware run.  This is the
-only place the values are written: the proofs below take them from
+`-INT_MAX` and `INT_MAX`, as observed from glibc on AWS Graviton4
+(`tests/libm/observations/ARM-0x41-0xd4f/exact-oracle-info.txt`).  This is
+the only place the values are written: the proofs below take them from
 `ilogbConsts_ilogb0` and `ilogbConsts_ilogbNaN`. -/
-def ilogbConsts : IEEEFloat.ILogbConsts := ⟨-2 ^ 31, 2 ^ 31 - 1⟩
+def ilogbConsts : IEEEFloat.ILogbConsts := ⟨-(2 ^ 31 - 1), 2 ^ 31 - 1⟩
 
 /-- `FP_ILOGB0` is one of C11's two values, `INT_MIN` or `-INT_MAX`. -/
 theorem ilogbConsts_ilogb0 : ilogbConsts.ilogb0 = -2 ^ 31 ∨ ilogbConsts.ilogb0 = -(2 ^ 31 - 1) := by

@@ -87,7 +87,7 @@ a bug in this section.
 | AMD EPYC 9R14 | AuthenticAMD, family 0x19, model 0x11, stepping 1 (Zen 4) | Linux 6.12.120-145.219.amzn2023 (the x87 reports; `cwseq.txt` 6.18.65-133.195.amzn2023) | `tests/hw` (SSE, SSE2, FMA3), `tests/hw/x87`, the benchmarks |
 | Intel Xeon 8488C (reports) | GenuineIntel, family 0x6, model 0x8f, stepping 8 (Xeon Platinum 8488C, Sapphire Rapids) | Linux 6.18.65-133.195.amzn2023 | the x87 observation reports in `tests/hw/x87/observations/GenuineIntel-0x6-0x8f/` |
 | Intel Xeon 8488C (m7i) | EC2 m7i.large, CPUID leaf 1 EAX `0x000806F8` (family 0x6, model 0x8f, stepping 8) | Amazon Linux 2023, glibc 2.34, GCC 11.5; kernel and microcode not captured | `tests/hw/x87/observations/GenuineIntel-0x6-0x8f-m7i/` (`check.txt`, from `check.c` and `check-sqrtl.c`): x87 NaN ties, the denormal flag of `fstp`, square roots of a negative denormal |
-| Graviton4 | AWS c8g, Neoverse V2, `MIDR_EL1` `0x410FD4F1`, `fp16` and `bf16` | Amazon Linux 2023, glibc 2.34, the libgcc of GCC 11.5 and of GCC 14.2; kernel not recorded | `tests/hw/a64`, `tests/f128`, the binary128 literal oracles |
+| Graviton4 | AWS c8g, Neoverse V2, `MIDR_EL1` `0x410FD4F1`, `fp16` and `bf16` | Amazon Linux 2023, glibc 2.34, the libgcc of GCC 11.5 and of GCC 14.2; kernel not recorded | `tests/hw/a64`, `tests/f128`, the binary128 literal oracles, the C library run of the exact functions (`tests/libm/observations/ARM-0x41-0xd4f/`: kernel 6.18.65-133.195.amzn2023, GCC 11.5, Clang 15.0.7) |
 | GitHub-hosted runners | x86-64 (`ubuntu-latest`) and arm64 (`ubuntu-24.04-arm`); the vendor and model are printed in each job's log and not kept in the repository | Ubuntu, the runner's glibc | CI and the nightly jobs, including `tests/hw` and `tests/hw/a64` |
 
 The microcode revision was not recorded on any machine. The x86 results
@@ -4254,7 +4254,7 @@ current rounding direction.
 | Signalling NaN operands | F.2.1 leaves them to the implementation | Quieted, with invalid, as the arithmetic does |
 | `remquo` quotient bits | 7.12.10.3 ¶2: at least 3 bits, sign of `x / y` | 3 bits (`k = 3`). The quotient is `0` when the result is a NaN or `y` is infinite. `RemquoPermitted` asks, for finite `x` and infinite `y` (integral quotient `0`), a multiple of 8 with the sign of the zero `x / y`. |
 | `frexp` exponent for `±∞`, NaN | 7.12.6.4 ¶3: unspecified | `0` |
-| `FP_ILOGB0`, `FP_ILOGBNAN` | 7.12 ¶8: `INT_MIN` or `-INT_MAX`; `INT_MAX` or `INT_MIN` | Parameters (`ILogbConsts`). x86-64: both `INT_MIN`, as observed from the host C library. AArch64: `INT_MIN` and `INT_MAX`, not yet confirmed on hardware. |
+| `FP_ILOGB0`, `FP_ILOGBNAN` | 7.12 ¶8: `INT_MIN` or `-INT_MAX`; `INT_MAX` or `INT_MIN` | Parameters (`ILogbConsts`). x86-64: both `INT_MIN`, as observed from the host C library. AArch64: `-INT_MAX` and `INT_MAX`, as observed from glibc 2.34 on the Graviton4 (`tests/libm/observations/ARM-0x41-0xd4f/exact-oracle-info.txt`). |
 | `nexttoward` when `x = y` | 7.12.11.4: `y` converted to the type of `x` | `x`, except that a zero takes the sign of `y` |
 | `nexttoward` with a NaN `y` | F.10 ¶11 | `y` is converted to the format of `x` by the target's NaN conversion, and the NaN rule of two operands is applied to `x` and the result |
 | `fdim` rounding and flags | 7.12.12.1: `x − y` | The target's subtraction: `subsd`/`subss`, x87 `fsub`, A64 `fsub`, binary128 soft-float |

@@ -298,14 +298,14 @@ the record.
 
 ### Exact library functions: check record (2026-12-22)
 
-On branch `c-exact-libm`, rebased on 62e5335, on the development host (AMD
+On branch `c-exact-libm`, rebased on 30d78d4 (#109), on the development host (AMD
 EPYC, x86-64, glibc), with the existing `.lake`:
 
-- `lake build`: 527 jobs, no warnings. `lake -d tests build`: 1,230 jobs,
+- `lake build`: 549 jobs, no warnings. `lake -d tests build`: 1,263 jobs,
   no warnings.
-- `lake -d tests test`: 52,308,531 checks, 0 failures. Of these,
+- `lake -d tests test`: 54,009,895 checks, 0 failures. Of these,
   `libm-tiny` checked 500,928 and `libm-kat` 200.
-- `scripts/audit.sh`: 21,575 theorems, 0 problems. The four routing
+- `scripts/audit.sh`: 21,952 theorems, 0 problems. The four routing
   audits cover the new entry points.
 - `scripts/libm-exact-tests.sh quick` (x86, seed 1): 962,752 checks against
   the host C library, 0 failures, 0 errors. The same run checked 479,018
@@ -331,8 +331,22 @@ EPYC, x86-64, glibc), with the existing `.lake`:
   `libm-contract-a64` and 6 of 6 for `libm-tiny`, the new `intout` fault
   (the integer output of `ilogb`, `frexp` and `remquo`) included.
   `libm-a64` skips on x86-64.
-- Not run: the AArch64 C library run. On AArch64 Linux with glibc it is
-  `scripts/libm-exact-tests.sh quick a64` and
+- AArch64 C library run, at 8d8ed56 (before the review fixes), on AWS
+  Graviton4 (`MIDR_EL1` `0x410FD4F1`, kernel
+  6.18.65-133.195.amzn2023.aarch64, glibc 2.34, GCC 11.5.0, Clang 15.0.7):
+  `scripts/libm-exact-tests.sh quick a64` made 941,976 checks with 24
+  failures, all of them `ilogb(±0)` for `float`, `double` and `long
+  double`. glibc reports `FP_ILOGB0` as `-INT_MAX` and `FP_ILOGBNAN` as
+  `INT_MAX` (`tests/libm/observations/ARM-0x41-0xd4f/exact-oracle-info.txt`),
+  and the view had `INT_MIN`. `AArch64Float.C.ilogbConsts` is now
+  `-INT_MAX` and `INT_MAX`. The contract check had 0 failures in 473,328.
+  Counted, not failed: 1,040 NaN payload differences, all in
+  `nexttoward`, and 24 zero remainders without the sign of `x` (the glibc
+  deviation seen on x86-64). `libm-contract-a64` detected `swap`, `ulp`
+  and `zerosign`. The `libm-a64` baseline failed on the same 24 `ilogb`
+  cases. Neither the corrected `FP_ILOGB0`, nor the per-function fault
+  detection, nor the new quotient sign check has run on AArch64 yet:
+  that is `scripts/libm-exact-tests.sh quick a64` and
   `scripts/fault-injection.sh libm-a64` (both in the `hardware-a64` job).
 
 ## Available
@@ -629,8 +643,8 @@ Ordinary (non-module) files can import it too.
   each function with its theorem on each view. `FP_ILOGB0` and
   `FP_ILOGBNAN` are parameters. Tests: the tiny exhaustive block
   `libm-tiny`, the known answers `libm-kat`, the black-box C library
-  oracle `scripts/libm-exact-tests.sh` (x86-64 run; the AArch64 run is
-  prepared, not yet run), fault injection, and the four routing audits.
+  oracle `scripts/libm-exact-tests.sh` (run on x86-64, and on AArch64
+  before the review fixes), fault injection, and the four routing audits.
   `docs/SPEC.md` §30 lists the choices C leaves open.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
