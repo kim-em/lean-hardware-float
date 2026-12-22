@@ -152,7 +152,7 @@ saturates a NaN to 0. Both raise invalid.
 
 *`fma(0, ∞, qNaN)`.* On x86 the result is the quiet NaN addend with its
 payload kept, and invalid is not raised. This follows the Intel SDM, Vol. 1
-Table 14-17. AMD Zen 4 agrees. A64 raises invalid and returns its default
+Table 14-17, and the AMD EPYC 9R14 agrees. A64 raises invalid and returns its default
 NaN, so the payload is lost. I picked the addend `0x7FF8000000000001`
 because `0x7FF8000000000000` is the A64 default NaN. With that addend the
 result bits would coincide, and only the flags would differ. On x86,
@@ -776,7 +776,7 @@ independent oracles. `tests/ORACLES.md`
 says exactly which parts of an outcome each oracle compares. The budgets
 below are those of each script's `ci` mode, which `ci.yml` runs.
 
-- *x86 hardware*: `tests/hw`, on AMD EPYC. Each command runs one real
+- *x86 hardware*: `tests/hw`, on an AMD EPYC 9R14. Each command runs one real
   instruction with MXCSR set explicitly. It compares result bits, NaN
   payloads and all six flags, and checks faults when exceptions are
   unmasked. It covers the 34 scalar instructions in the harness's table,
@@ -787,8 +787,9 @@ below are those of each script's `ci` mode, which `ci.yml` runs.
   per setting. The environment model runs in 15 MXCSR settings: each
   rounding control, FTZ, DAZ, each exception unmasked, and some
   combinations. There is also a fixed corpus and constructed
-  rounding-boundary cases. The nightly workflow runs larger budgets on AMD
-  and Intel runners.
+  rounding-boundary cases. The nightly workflow runs larger budgets on
+  GitHub-hosted runners, which can be AMD or Intel machines; each job's log
+  gives the vendor and model.
 - *x87 hardware*: `tests/hw/x87`, on AMD and Intel. The conversions,
   arithmetic, comparisons and consumer sequences see
   $`2.5 \cdot 10^{6}` random inputs per instruction in each rounding

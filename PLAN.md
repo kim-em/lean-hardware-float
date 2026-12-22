@@ -268,8 +268,9 @@ soft-float library routines. The specification is the generic one at
   text) and a `NOTICE` file with copyright "Lean FRO, LLC" in the first
   commit.
 - **Provenance:** write the specification and the theory from IEEE
-  754-2019, the Intel SDM (x86-64) and the Arm Architecture Reference
-  Manual for A-profile, DDI 0487 (AArch64). The Arm ARM's pseudocode may
+  754-2019, the Intel SDM and the AMD64 Architecture Programmer's Manual
+  (x86-64), and the Arm Architecture Reference Manual for A-profile,
+  DDI 0487 (AArch64). The Arm ARM's pseudocode may
   be read and followed; write the Lean definitions in this library's own
   way rather than transliterating it line by line.
   - Two permissively licensed libraries may be consulted as references and
@@ -437,11 +438,40 @@ soft-float library routines. The specification is the generic one at
     repository first. Each consumer then updates its pinned commit in a
     separate PR.
 
+## Provenance of observed rules
+
+`docs/SPEC.md`, *Sources, and what was observed*, lists every rule that
+is observed rather than specified, with its machines and evidence.
+
+- **Records.** Every observation report starts with a header giving the
+  CPU vendor, family, model and stepping, the microcode revision
+  (`/proc/cpuinfo`), the kernel, and the versions of glibc and of the
+  compiler and runtime library that built and ran it. On AArch64 the
+  header gives `MIDR_EL1` in place of family, model and stepping. The
+  report is committed, under a directory named after the machine as
+  `tests/hw/x87/observations/` does. A check whose report is not committed
+  is not evidence for a row of the table.
+- **Scope of a claim.** An observed rule is claimed for the machines in
+  its row. Documentation that says "x86-64" or "AArch64" for an observed
+  rule says which machines were run.
+- **The AMD APM.** The AMD64 Architecture Programmer's Manual is a source
+  for x86-64, read beside the SDM. A rule on which the SDM and the APM
+  disagree is recorded in `STATUS.md` and handled as a difference within
+  a class, below.
+- **A difference within a class.** No two machines that the
+  specification treats as one class (AMD and Intel x87, two Arm cores,
+  two versions of libgcc) have yet been seen to differ on a rule. When
+  one is, it is recorded in `STATUS.md`, and how to specify the rule is
+  decided then. The pattern already used for the A64 trap choices
+  (`AArch64Float.Outcome.Permitted`, with an implementation argument
+  that has a default, as `TrapImpl` does) is the first option to
+  consider.
+
 ## Provenance statement
 
 The author of this plan is familiar with CompCert, including its
 floating-point library. The implementers work only from this plan and the
-sources it names: IEEE 754-2019, the Intel SDM, the Arm ARM, the C11
+sources it names: IEEE 754-2019, the Intel SDM, the AMD APM, the Arm ARM, the C11
 standard, and the two reference libraries named in *Ground rules*. They do not consult CompCert. We believe
 the resulting library is clearly independent of CompCert.
 

@@ -23,9 +23,11 @@ operands:
 * a quiet and a signalling NaN: the quiet one, wherever it is;
 * two NaNs of the same kind: the one with the larger significand, quieted.
   The SDM does not say which wins when the significands are equal and the
-  signs differ; on the AMD test machine the positive one does, in either
-  operand order, for quiet and signalling pairs alike.  This is a hardware
-  observation (docs/SPEC.md §23);
+  signs differ; on the AMD EPYC 9R14 the positive one does, in either
+  operand order, for quiet and signalling pairs alike, and on the Intel
+  Xeon 8488C in the cases checked there (`fadd` and `fmul` of a quiet
+  pair, `fadd` of a signalling pair, both orders).  This is a hardware
+  observation (docs/SPEC.md §23; *Sources, and what was observed*, row 1);
 * invalid is raised iff some operand is signalling.
 
 The three-operand rule (`nan3`, for the library's `fma`, which has no x87
@@ -35,8 +37,9 @@ instruction) is the same choice among all NaN operands.  The default NaN
 absence of flushing and the integer indefinite are those of SSE.
 
 `x87StorePolicy` is the policy of the narrowing stores `fst`/`fstp m32fp`
-and `m64fp`: their SDM page lists no `#D`, so a denormal source raises no
-denormal-operand flag (the AMD test machine agrees).
+and `m64fp`: their SDM page says that a denormal source raises no `#D`
+(the AMD EPYC 9R14 and the Intel Xeon 8488C agree; docs/SPEC.md,
+*Sources, and what was observed*).
 -/
 
 namespace X86Float

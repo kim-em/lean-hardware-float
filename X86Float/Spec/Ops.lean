@@ -51,7 +51,7 @@ Operand order: `Spec.add x86Policy f rm a b` is `addsd` with `a` in the
 destination register (the first source) and `b` the second source;
 similarly for the others.  The FMA NaN priority is `x`, then `y`, then
 `z`: `0 × ∞ + qNaN` returns `z` with no invalid flag (Intel SDM Vol. 1
-§14.5.2, Table 14-17; AMD Zen 4 agrees), and `0 × ∞` with a non-NaN addend
+§14.5.2, Table 14-17; the AMD EPYC 9R14 agrees), and `0 × ∞` with a non-NaN addend
 is invalid with the default NaN.
 -/
 
