@@ -182,9 +182,7 @@ import X86Float
 
 The rules come from IEEE 754-2019, then the architecture manual (the
 Intel SDM for x86-64, read beside the AMD APM, and the Arm ARM, DDI 0487,
-for AArch64), then C11 and its Annex F for the C views. The APM was
-added as a source after the x86 rules were written, and the rules have
-not yet been checked against it. Where
+for AArch64), then C11 and its Annex F for the C views. Where
 those say nothing, the rule is what the hardware does. Where the hardware
 contradicts the SDM, the x87 specification follows the hardware only when
 the AMD and Intel test machines agree with each other against the SDM,
