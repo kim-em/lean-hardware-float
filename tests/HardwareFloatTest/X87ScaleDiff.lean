@@ -299,9 +299,12 @@ AMD part) the harness compares only what the SDM and the APM constrain
 (`relax`), and says so. -/
 
 /-- The CPUs with a committed report
-(`tests/hw/x87/observations/<vendor>-<family>-<model>/scale.txt`), as the
-driver's `header` names them. -/
-def characterized : List String := ["vendor=AuthenticAMD family=0x19 model=0x11 stepping=1"]
+(`tests/hw/x87/observations/<vendor>-<family>-<model>[-<machine>]/scale.txt`),
+as the driver's `header` names them: the AMD EPYC 9R14 and the Intel Xeon
+8488C (EC2 m7i). -/
+def characterized : List String :=
+  ["vendor=AuthenticAMD family=0x19 model=0x11 stepping=1",
+   "vendor=GenuineIntel family=0x6 model=0x8f stepping=8"]
 
 /-- The driver's `header` lines (`# …`). -/
 def headerLines (driver : System.FilePath) : IO (List String) := do
