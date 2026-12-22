@@ -313,7 +313,7 @@ theorem fnstsw_eq (env : Env) : env.fnstsw = env.sw.toBits := rfl
 theorem unmaskedAny_eq (cw : BitVec 16) (fl : Flags) : unmaskedAny cw fl = anyFlag (unmaskedOf cw fl) := rfl
 
 /-- **After `fldcw`, `ES` is the pending fault**: `ES` reads 1 exactly when a fault is pending under the new control word.  Observed on
-the AMD EPYC 9R14 (`cwseq.txt`, note-3d-fldcw). -/
+the AMD EPYC 9R14 and the Intel Xeon 8488C (`cwseq.txt`, note-3d-fldcw). -/
 theorem fldcw_es_eq_pending (env : Env) (cw : BitVec 16) :
     (env.fldcw cw).sw.es = (env.fldcw cw).pending := by
   unfold pending fldcw

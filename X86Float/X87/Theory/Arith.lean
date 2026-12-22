@@ -532,7 +532,8 @@ theorem arith_nan_larger (op : ArithOp) (rm : RoundingMode) {a b : Bits fmt} (da
   · rw [arith_nan op rm db da h2, nanResult_comm h2, hw]
 
 /-- **Equal significands, opposite signs: the positive NaN wins**, in either
-position (observed on the AMD test machine; the SDM is silent). -/
+position (observed on the AMD EPYC 9R14 and the Intel Xeon 8488C; the SDM
+is silent; docs/SPEC.md, *Sources, and what was observed*, row 1). -/
 theorem arith_nan_positive (op : ArithOp) (rm : RoundingMode) {a b : Bits fmt} (da db : Bool)
     (ha : a.isNaN = true) (hb : b.isNaN = true) (hq : a.isQNaN = b.isQNaN) (hm : a.frac = b.frac)
     (hsa : a.sign = false) :
