@@ -1,0 +1,26 @@
+# cpu vendor=GenuineIntel family=0x6 model=0x8f stepping=8 brand=Intel(R) Xeon(R) Platinum 8488C cpuid1.eax=000806f8
+# machine EC2 m7i.large, Amazon Linux 2023, glibc 2.34, gcc 11.5
+# kernel not captured
+# microcode not captured
+# source check.c (all lines but the last), check-sqrtl.c (the last line)
+# Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+# Released under the Apache License 2.0; see LICENSE.
+#
+# Data, not specification.  x87 lines: the result as se:mantissa and the
+# x87 status word read with fnstsw after the store (fnclex before each).
+# SSE lines: the result bits and MXCSR after the instruction (MXCSR 1f80
+# before).  The x87 operations are faddp and fmulp on ST(1), ST(0), with
+# the first-named operand in ST(0).
+fadd  -qnan,+qnan            7fff:c000000000000000 sw=0000
+fadd  +qnan,-qnan            7fff:c000000000000000 sw=0000
+fmul  -qnan,+qnan            7fff:c000000000000000 sw=0000
+fmul  +qnan,-qnan            7fff:c000000000000000 sw=0000
+fadd  -snan,+snan            7fff:c000000000000001 sw=0001
+fadd  +snan,-snan            7fff:c000000000000001 sw=0001
+fstp m64 denorm80            0000000000000000 sw=0030
+fstp m32 denorm80            00000000 sw=0030
+sqrtss 80000001              ffc00000 mxcsr=1f81
+sqrtsd 8000000000000001      fff8000000000000 mxcsr=1f81
+glibc sqrtf 80000001         (result not captured) mxcsr=1f83
+fsqrt -denorm80              ffff:c000000000000000 sw=0001
+glibc sqrtl -denorm80        (result not captured) sw=0002
