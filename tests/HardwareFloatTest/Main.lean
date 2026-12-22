@@ -13,6 +13,7 @@ import HardwareFloatTest.F128Fast
 import HardwareFloatTest.ApiCheck
 import HardwareFloatTest.ParseUnit
 import HardwareFloatTest.StrtodUnit
+import HardwareFloatTest.PrintfUnit
 import HardwareFloatTest.ModuleUse
 import HardwareFloatTest.ReadmeExamples
 import HardwareFloatTest.NarrowImport
@@ -82,7 +83,9 @@ the format-generic literal parser and printers read back against the exact
 parser and the public entry points (block `literals`,
 `HardwareFloatTest.ParseUnit`), and `strtod`'s scanner against an independent
 recogniser and its specification against its implementation, with known
-answers (block `strtod`, `HardwareFloatTest.StrtodUnit`), and
+answers (block `strtod`, `HardwareFloatTest.StrtodUnit`), and the `printf`
+conversions' known answers, rounding and decimal exponent (block `printf`,
+`HardwareFloatTest.PrintfUnit`), and
 the statements of the core `Float`/`Float32` bridge theorems on compiled
 code (block `core-float`, `HardwareFloatTest.CoreFloat`), and the native path
 against the integer implementation (block `native`,
@@ -191,6 +194,7 @@ def main (args : List String) : IO UInt32 := do
       ("cmppred", CmpPredTest.check),
       ("literals", ParseUnit.check),
       ("strtod", StrtodUnit.check),
+      ("printf", PrintfUnit.check),
       ("core-float", CoreFloat.check cfg.fault),
       ("native", NativeTest.check cfg.fault),
       ("core-types", CoreTypes.check cfg.fault),

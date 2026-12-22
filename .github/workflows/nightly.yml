@@ -278,6 +278,8 @@ jobs:
         run: lake -d tests exe printtest full ${{ github.run_number }}
       - name: Long x87 printing run (seed from the run number)
         run: lake -d tests exe printtest full ${{ github.run_number }} --x87
+      - name: Long printf run against snprintf (seed from the run number)
+        run: lake -d tests exe printtest printf full ${{ github.run_number }}
 
   vendor-coverage:
     name: CPU vendor coverage

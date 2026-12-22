@@ -41,6 +41,7 @@ AArch64* below, whose cells read as for the x86 row with A64 registers.
 | glibc binary128 parsing: `strtold` where `long double` is binary128 (AArch64), `strtof128` elsewhere (x86-64) (`tests/literals/strtof128_oracle.c`, `littest f128`) | yes: the 128-bit pattern | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact; with `strtof128`, UE may be clear where ours is set for an inexact result of magnitude exactly 2^-16382 whose exact input (its rational value) is below 2^-16382 (glibc on x86-64 detects tininess after rounding, binary128 on AArch64 before; known answers `exemptionCases`): counted and reported, no other flag difference allowed; with `strtold` everything enforced | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | yes: `strtold` (run on a Graviton4, glibc 2.34); on x86-64 `strtof128` | n/a |
 | glibc binary128 printing: `printf("%La")`, `printf("%.*Le")` + `strtold` (AArch64), `strfromf128` (`%a`, `%.Ne`) + `strtof128` elsewhere (`shortest_oracle.c` type `q`, `printtest --f128`) | digit count of the shortest decimal; the decimal's value when glibc's nearest `k`-digit decimal reads back; `%La` string equal to our hex string and of the same exact value; glibc read-back of our decimal and hex strings | n/a (NaN forms checked by our own parser only) | yes | n/a | n/a | n/a | | `%La` in all four modes; `%.Ne` neighbours in down, toward zero, up; parse nearest | yes: `long double` there; on this host `_Float128` | n/a |
 | glibc `strtod`, `strtof`, `strtold` as C library functions (`littest strtod`: the whole C11 7.22.1.3 grammar through `X86Float.C.strtod…`/`AArch64Float.C.strtod…`; the oracles of `tests/literals`) | yes: the result pattern (x87 80 bits, binary128 128 bits) | yes: `NAN(n-char-sequence)` payloads | yes | invalid, div-by-zero, overflow, underflow, inexact, and `errno == ERANGE`; also the end pointer | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | yes: on AArch64 the A64 entry points against `strtod`, `strtof` and binary128 `strtold`; on either host the A64 entry points against the x86 ones in process | n/a |
+| glibc `snprintf` (`printf` conversions `%a %A %e %E %f %F %g %G` with flags, width and precision; `tests/literals/printf_oracle.c`, `printtest printf`) | yes: the whole output string, against `X86Float.C.format…` and `AArch64Float.C.formatLongDouble…` | no payload is printed; the sign bit is compared | yes | n/a (printing raises no flags) | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | yes: on AArch64, `d` and `f` through `AArch64Float.C.format…` and binary128 `long double` with every flag, against `snprintf("%L…")`; on x86-64 binary128 only through `strfromf128` (`%[.precision]conv`) | n/a |
 | binary16/bfloat16 oracle (`tests/half`): A, integer arithmetic, compared with `Ref`/`Spec` and the compiled API | yes | yes (SSE rules at the format) | yes | all six | n/a | n/a | | all six modes | not run on AArch64 yet | n/a |
 | … B, host instructions (F16C, SSE, AVX512-BF16), compared with A | yes | yes | yes | binary16: all six (DE by rule); bfloat16: invalid, denormal, div-by-zero | n/a | n/a | | the four SSE modes | not run on AArch64 yet | n/a |
 | C compiler's `__int128` conversions (`tests/int128`, `lake -d tests exe int128oracle`): `(float)`/`(double)` of `__int128` and `unsigned __int128`, against `F32`/`F64` `ofInt128With`/`ofUInt128With` | yes | n/a | yes | invalid, div-by-zero, overflow, underflow, inexact | n/a | n/a | | nearest, up, down, toward zero (`fesetround`) | not run on AArch64 yet; the A64 128-bit conversions are checked against `Ref` in `lake -d tests test` block `int128` | n/a |
@@ -1026,6 +1027,44 @@ Notes:
   6 minutes.  Fault line `littest-strtod` (`ulp flag zerosign nan end erange`;
   `end` moves the end pointer one character on, `erange` flips `ERANGE`,
   `nan` flips the lowest payload bit of a NaN result).
+* **`printf` conversions**.  `lake -d tests exe printtest printf`
+  (`HardwareFloatTest.PrintfTest`) sends lines `T M HEX SPEC` to
+  `tests/literals/printf_oracle.c` (built by `make -C tests/literals` to
+  `tests/.lake/literals/printf-oracle`), which sets the rounding mode with
+  `fesetround` and answers with the text `snprintf` writes (`R …`, trailing
+  spaces kept).  `T` is `d` (`double`), `f` (`float`, passed as the
+  `double` it promotes to), `l` (x87 `long double`, `%L…`; skipped where
+  `long double` is not the x87 format) or `q` (binary128: `%L…` where
+  `long double` is binary128, `strfromf128` elsewhere, which takes only
+  `%[.precision]conv`, so only such specifications are sent there).  The
+  whole output must be equal.  Specifications: each flag with probability
+  1/4, no width or one up to 40, no precision or one up to 30 (45 for `l`
+  and `q`), any of the eight conversions.  Values: random encodings of
+  every class (for `l`, unnormals, pseudo-denormals, pseudo-infinities and
+  pseudo-NaNs too), small dyadic rationals `m · 2^-k` (so that rounding
+  positions fall on ties), and boundary encodings under 56 fixed
+  specifications in all four modes.  One exclusion: glibc 2.34's `%Le`,
+  `%Lf` and `%Lg` of an x87 pseudo-denormal with a nonzero fraction drop
+  the integer bit (they print the denormal with the same fraction), while
+  its `%La` keeps it; our conversions print the value, and for those three
+  conversions glibc is sent the equal canonical normal (biased exponent 1)
+  instead.  One glibc deviation is accepted: under `%#g`/`%#G`, when the
+  rounding to `P` significant digits carries the exponent from `P − 1` to
+  `P` so that the exponential style is chosen, C11 7.21.6.1p8 keeps `P − 1`
+  fraction digits (`%#.3g` of `999.5` is `1.00e+03`) and glibc 2.34 prints
+  none (`1.e+03`, the text of `%#.0e`).  Those cases, and only those,
+  accept that text, computed by our side; they are counted and reported,
+  and 216 fixed `%#g` queries at the carry (`d-hand`) run in every mode.
+  The probes must answer with one exact line and exit status 0, and the
+  host's native `long double` is required: on x86-64 the x87 type and
+  `strfromf128`, on AArch64 binary128 `strtold`/`snprintf`.  A `U` reply
+  to a query counts as a malformed answer, since only specifications the
+  oracle supports are sent.  Quick mode (CI): 321,976 checks (24 of them
+  `%#g` carries accepted), 8 s on this host; `full` (nightly): 6,021,976,
+  2.8 minutes.  Fault line `printtest-printf` (`ulp mode width case
+  zeronan`: the encoding one higher, the directed modes swapped, one more
+  column of width, the conversion's case flipped, an infinity or a NaN
+  under the `0` flag padded with zeros after the sign).
 * **binary128 printing**.  `printtest --f128` runs the
   binary128 printers on random and boundary encodings (every class, both
   signs, binade and subnormal edges, powers of two, NaN payloads) against

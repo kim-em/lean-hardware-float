@@ -1,6 +1,7 @@
 import HardwareFloatTest.PrintTest
 import HardwareFloatTest.PrintTestX87
 import HardwareFloatTest.PrintTestF128
+import HardwareFloatTest.PrintfTest
 
 open IEEEFloat
 
@@ -19,12 +20,18 @@ Prints `TOTAL checked=N failures=F errors=E`; exit status 0 (pass),
 malformed answers), 4 (nothing checked), 77 with a `SKIP` line for `--x87`
 where `long double` is not the x87 format (for `--f128`, where glibc has no
 binary128 entry points).
+
+`lake -d tests exe printtest printf [quick|full] [seed] [--fault ulp|mode|width|case|zeronan]`:
+the `printf` conversions (`X86Float.C.formatDouble…`, `AArch64Float.C.format…`)
+against glibc's `snprintf` (`tests/literals/printf_oracle.c`), the whole
+output compared (`HardwareFloatTest.PrintfTest`).
 -/
 
 open X86Float IEEEFloat.Literal HardwareFloatTest HardwareFloatTest.PrintTest
 
 def usage : String :=
-  "usage: printtest [quick|full] [seed] [--x87|--f128] [--fault ulp|nan|zerosign|digits|jbit]"
+  "usage: printtest [quick|full] [seed] [--x87|--f128] [--fault ulp|nan|zerosign|digits|jbit]\n" ++
+  "       printtest printf [quick|full] [seed] [--fault ulp|mode|width|case|zeronan]"
 
 /-- The format printed: binary64 and binary32, x87, or binary128. -/
 inductive Mode where
@@ -94,7 +101,28 @@ def run (full : Bool) (seed : UInt64) (pf : PrintFault) (mode : Mode) : IO UInt3
   IO.println "printtest: all checks passed"
   return 0
 
+/-- `printtest printf [quick|full] [seed] [--fault …]`, with its own faults. -/
+def mainPrintf (args : List String) : IO UInt32 := do
+  let rec go : List String → List String → PrintfTest.PFault → Except String (List String × PrintfTest.PFault)
+    | [], pos, f => .ok (pos.reverse, f)
+    | "--fault" :: v :: r, pos, _ => match PrintfTest.PFault.ofString? v with
+      | some k => go r pos k
+      | none => .error s!"bad --fault {v}"
+    | a :: r, pos, f => if a.startsWith "-" then .error s!"unknown argument {a}" else go r (a :: pos) f
+  match go args [] .none with
+  | .error e => IO.eprintln s!"{e}\n{usage}"; return 2
+  | .ok (pos, fault) =>
+    let full := pos.head? == some "full"
+    let seed : UInt64 := ((pos.drop 1).head?.bind String.toNat?).getD 20262 |>.toUInt64
+    if pos.length > 2 || !(pos.head?.all (· ∈ ["quick", "full"])) ||
+        !((pos.drop 1).head?.all (·.toNat?.isSome)) then
+      IO.eprintln usage
+      return 2
+    try PrintfTest.run full seed fault
+    catch e => IO.eprintln s!"printtest printf: infrastructure error: {e}"; return 3
+
 def main (args : List String) : IO UInt32 := do
+  if args.head? == some "printf" then return ← mainPrintf args.tail
   match parseArgs args [] none .std with
   | .error e => IO.eprintln s!"{e}\n{usage}"; return 2
   | .ok (pos, pf, mode) =>
