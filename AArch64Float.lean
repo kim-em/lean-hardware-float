@@ -63,6 +63,7 @@ public import AArch64Float.C.LongDouble
 public import AArch64Float.C.LongDouble.Permitted
 public import AArch64Float.C.Strtod
 public import AArch64Float.C.Printf
+public import AArch64Float.C.Round
 public import AArch64Float.Consumer
 
 -- binary128, C's `long double`
@@ -71,6 +72,7 @@ public import AArch64Float.F128.Basic
 public import AArch64Float.F128.Fast.Basic
 public import AArch64Float.F128.Fast.API
 public import AArch64Float.F128.Fast.Csimp
+public import AArch64Float.F128.RoundInt
 public import AArch64Float.F128.Theory
 public import AArch64Float.F128.Literal.API
 public import AArch64Float.F128.Literal.Print

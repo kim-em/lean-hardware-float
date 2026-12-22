@@ -8,6 +8,7 @@ public import IEEEFloat.C.Basic
 public import IEEEFloat.C.Conformance
 public import IEEEFloat.C.NaNRel
 public import IEEEFloat.C.Permitted
+public import IEEEFloat.C.Round
 public import IEEEFloat.C.Types
 public import IEEEFloat.CmpPred
 public import IEEEFloat.Core.Compare

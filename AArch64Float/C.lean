@@ -8,6 +8,7 @@ public import AArch64Float.C.Basic
 public import AArch64Float.CmpPred
 public import AArch64Float.C.LongDouble
 public import AArch64Float.C.Printf
+public import AArch64Float.C.Round
 
 open IEEEFloat
 

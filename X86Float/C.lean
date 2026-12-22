@@ -9,6 +9,8 @@ public import X86Float.C.Fast
 public import X86Float.CmpPred
 public import X86Float.C.LongDouble
 public import X86Float.C.Printf
+public import X86Float.C.Round
+public import X86Float.C.LongDouble.Round
 
 /-!
 # The C view (C11 Annex F), with its compiler hooks

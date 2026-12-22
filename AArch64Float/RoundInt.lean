@@ -45,7 +45,8 @@ result and the flags, `F64.frintn a` the result in the default environment,
 `F64.frintnEnv env a` the outcome under the whole FPCR; `frinti`, `frintx`,
 `frint32x` and `frint64x` take the rounding mode in their `…With` form.
 Compiled code runs `IEEEFloat.Fast.roundIntegralN` through the `@[csimp]`
-hooks at the end.
+hooks on the base forms `frintWith`, `frintEnv`, `frintNWith` and
+`frintNEnv`; the instruction forms are defined after them.
 -/
 
 namespace AArch64Float
@@ -83,170 +84,6 @@ def frintN (rm : RoundingMode) (exact : Bool) (n : Nat) (a : Bits f) : Outcome (
   finish impl env false (Spec.frintN f env rm exact n a)
 
 end EnvOps
-
-/-! ## The API -/
-
-namespace F16
-open IEEEFloat.F16 (lift)
-
-/-- `frint*` in direction `rm`, with the flags (`exact` for `frintx`). -/
-def frintWith (rm : RoundingMode) (exact : Bool) (a : F16) : F16 × Flags :=
-  lift (Spec.frint fmt Env.default rm exact a.toBits)
-/-- `frint*` under the whole FPCR; `dyn` takes the direction from `FPCR.RMode`. -/
-def frintEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (a : F16) (impl : TrapImpl := {}) :
-    Outcome F16 :=
-  (EnvOps.frint impl fmt env (if dyn then env.mode else rm) exact a.toBits).map F16.ofBits
-
-/-- `frintn` (ties to even). -/
-def frintnWith (a : F16) : F16 × Flags := frintWith .nearestEven false a
-@[inherit_doc frintnWith] def frintn (a : F16) : F16 := (frintnWith a).1
-@[inherit_doc frintnWith] def frintnEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
-  frintEnv env .nearestEven false false a impl
-/-- `frinta` (ties away from zero). -/
-def frintaWith (a : F16) : F16 × Flags := frintWith .nearestAway false a
-@[inherit_doc frintaWith] def frinta (a : F16) : F16 := (frintaWith a).1
-@[inherit_doc frintaWith] def frintaEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
-  frintEnv env .nearestAway false false a impl
-/-- `frintp` (toward +∞). -/
-def frintpWith (a : F16) : F16 × Flags := frintWith .up false a
-@[inherit_doc frintpWith] def frintp (a : F16) : F16 := (frintpWith a).1
-@[inherit_doc frintpWith] def frintpEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
-  frintEnv env .up false false a impl
-/-- `frintm` (toward −∞). -/
-def frintmWith (a : F16) : F16 × Flags := frintWith .down false a
-@[inherit_doc frintmWith] def frintm (a : F16) : F16 := (frintmWith a).1
-@[inherit_doc frintmWith] def frintmEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
-  frintEnv env .down false false a impl
-/-- `frintz` (toward zero). -/
-def frintzWith (a : F16) : F16 × Flags := frintWith .towardZero false a
-@[inherit_doc frintzWith] def frintz (a : F16) : F16 := (frintzWith a).1
-@[inherit_doc frintzWith] def frintzEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
-  frintEnv env .towardZero false false a impl
-/-- `frinti` (`FPCR.RMode`, here `rm`; no IXC). -/
-def frintiWith (rm : RoundingMode) (a : F16) : F16 × Flags := frintWith rm false a
-@[inherit_doc frintiWith] def frinti (a : F16) : F16 := (frintiWith .nearestEven a).1
-@[inherit_doc frintiWith] def frintiEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
-  frintEnv env .nearestEven true false a impl
-/-- `frintx` (`FPCR.RMode`, here `rm`; IXC when inexact). -/
-def frintxWith (rm : RoundingMode) (a : F16) : F16 × Flags := frintWith rm true a
-@[inherit_doc frintxWith] def frintx (a : F16) : F16 := (frintxWith .nearestEven a).1
-@[inherit_doc frintxWith] def frintxEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
-  frintEnv env .nearestEven true true a impl
-
-end F16
-
-namespace F32
-open IEEEFloat.F32 (lift)
-
-def frintWith (rm : RoundingMode) (exact : Bool) (a : F32) : F32 × Flags :=
-  lift (Spec.frint fmt Env.default rm exact a.toBits)
-def frintEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (a : F32) (impl : TrapImpl := {}) :
-    Outcome F32 :=
-  (EnvOps.frint impl fmt env (if dyn then env.mode else rm) exact a.toBits).map F32.ofBits
-/-- `frint32*`/`frint64*` in direction `rm`, with the flags. -/
-def frintNWith (rm : RoundingMode) (exact : Bool) (n : Nat) (a : F32) : F32 × Flags :=
-  lift (Spec.frintN fmt Env.default rm exact n a.toBits)
-def frintNEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (n : Nat) (a : F32)
-    (impl : TrapImpl := {}) : Outcome F32 :=
-  (EnvOps.frintN impl fmt env (if dyn then env.mode else rm) exact n a.toBits).map F32.ofBits
-
-def frintnWith (a : F32) : F32 × Flags := frintWith .nearestEven false a
-def frintn (a : F32) : F32 := (frintnWith a).1
-def frintnEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .nearestEven false false a impl
-def frintaWith (a : F32) : F32 × Flags := frintWith .nearestAway false a
-def frinta (a : F32) : F32 := (frintaWith a).1
-def frintaEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .nearestAway false false a impl
-def frintpWith (a : F32) : F32 × Flags := frintWith .up false a
-def frintp (a : F32) : F32 := (frintpWith a).1
-def frintpEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .up false false a impl
-def frintmWith (a : F32) : F32 × Flags := frintWith .down false a
-def frintm (a : F32) : F32 := (frintmWith a).1
-def frintmEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .down false false a impl
-def frintzWith (a : F32) : F32 × Flags := frintWith .towardZero false a
-def frintz (a : F32) : F32 := (frintzWith a).1
-def frintzEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .towardZero false false a impl
-def frintiWith (rm : RoundingMode) (a : F32) : F32 × Flags := frintWith rm false a
-def frinti (a : F32) : F32 := (frintiWith .nearestEven a).1
-def frintiEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .nearestEven true false a impl
-def frintxWith (rm : RoundingMode) (a : F32) : F32 × Flags := frintWith rm true a
-def frintx (a : F32) : F32 := (frintxWith .nearestEven a).1
-def frintxEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .nearestEven true true a impl
-/-- `frint32z`. -/
-def frint32zWith (a : F32) : F32 × Flags := frintNWith .towardZero false 32 a
-def frint32z (a : F32) : F32 := (frint32zWith a).1
-def frint32zEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
-  frintNEnv env .towardZero false false 32 a impl
-/-- `frint32x`. -/
-def frint32xWith (rm : RoundingMode) (a : F32) : F32 × Flags := frintNWith rm true 32 a
-def frint32x (a : F32) : F32 := (frint32xWith .nearestEven a).1
-def frint32xEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
-  frintNEnv env .nearestEven true true 32 a impl
-/-- `frint64z`. -/
-def frint64zWith (a : F32) : F32 × Flags := frintNWith .towardZero false 64 a
-def frint64z (a : F32) : F32 := (frint64zWith a).1
-def frint64zEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
-  frintNEnv env .towardZero false false 64 a impl
-/-- `frint64x`. -/
-def frint64xWith (rm : RoundingMode) (a : F32) : F32 × Flags := frintNWith rm true 64 a
-def frint64x (a : F32) : F32 := (frint64xWith .nearestEven a).1
-def frint64xEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
-  frintNEnv env .nearestEven true true 64 a impl
-
-end F32
-
-namespace F64
-open IEEEFloat.F64 (lift)
-
-def frintWith (rm : RoundingMode) (exact : Bool) (a : F64) : F64 × Flags :=
-  lift (Spec.frint fmt Env.default rm exact a.toBits)
-def frintEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (a : F64) (impl : TrapImpl := {}) :
-    Outcome F64 :=
-  (EnvOps.frint impl fmt env (if dyn then env.mode else rm) exact a.toBits).map F64.ofBits
-def frintNWith (rm : RoundingMode) (exact : Bool) (n : Nat) (a : F64) : F64 × Flags :=
-  lift (Spec.frintN fmt Env.default rm exact n a.toBits)
-def frintNEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (n : Nat) (a : F64)
-    (impl : TrapImpl := {}) : Outcome F64 :=
-  (EnvOps.frintN impl fmt env (if dyn then env.mode else rm) exact n a.toBits).map F64.ofBits
-
-def frintnWith (a : F64) : F64 × Flags := frintWith .nearestEven false a
-def frintn (a : F64) : F64 := (frintnWith a).1
-def frintnEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .nearestEven false false a impl
-def frintaWith (a : F64) : F64 × Flags := frintWith .nearestAway false a
-def frinta (a : F64) : F64 := (frintaWith a).1
-def frintaEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .nearestAway false false a impl
-def frintpWith (a : F64) : F64 × Flags := frintWith .up false a
-def frintp (a : F64) : F64 := (frintpWith a).1
-def frintpEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .up false false a impl
-def frintmWith (a : F64) : F64 × Flags := frintWith .down false a
-def frintm (a : F64) : F64 := (frintmWith a).1
-def frintmEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .down false false a impl
-def frintzWith (a : F64) : F64 × Flags := frintWith .towardZero false a
-def frintz (a : F64) : F64 := (frintzWith a).1
-def frintzEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .towardZero false false a impl
-def frintiWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintWith rm false a
-def frinti (a : F64) : F64 := (frintiWith .nearestEven a).1
-def frintiEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .nearestEven true false a impl
-def frintxWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintWith rm true a
-def frintx (a : F64) : F64 := (frintxWith .nearestEven a).1
-def frintxEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .nearestEven true true a impl
-def frint32zWith (a : F64) : F64 × Flags := frintNWith .towardZero false 32 a
-def frint32z (a : F64) : F64 := (frint32zWith a).1
-def frint32zEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
-  frintNEnv env .towardZero false false 32 a impl
-def frint32xWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintNWith rm true 32 a
-def frint32x (a : F64) : F64 := (frint32xWith .nearestEven a).1
-def frint32xEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
-  frintNEnv env .nearestEven true true 32 a impl
-def frint64zWith (a : F64) : F64 × Flags := frintNWith .towardZero false 64 a
-def frint64z (a : F64) : F64 := (frint64zWith a).1
-def frint64zEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
-  frintNEnv env .towardZero false false 64 a impl
-def frint64xWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintNWith rm true 64 a
-def frint64x (a : F64) : F64 := (frint64xWith .nearestEven a).1
-def frint64xEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
-  frintNEnv env .nearestEven true true 64 a impl
-
-end F64
 
 /-! ## The integer implementation -/
 
@@ -316,13 +153,13 @@ def frintNWith (rm : RoundingMode) (exact : Bool) (n : Nat) (a : IEEEFloat.F32) 
   if n = 32 ∨ n = 64 then
     IEEEFloat.F32.lift (frintNN (aarch64Policy Env.default) Format.binary32 (Consts.of Format.binary32)
       rm exact n (minBits n) a.toBits)
-  else AArch64Float.F32.frintNWith rm exact n a
+  else IEEEFloat.F32.lift (Spec.frintN Format.binary32 Env.default rm exact n a.toBits)
 def frintNEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (n : Nat) (a : IEEEFloat.F32)
     (impl : TrapImpl := {}) : Outcome IEEEFloat.F32 :=
   if n = 32 ∨ n = 64 then
     (finish impl env false (frintNN (aarch64Policy env) Format.binary32 (Consts.of Format.binary32)
       (if dyn then env.mode else rm) exact n (minBits n) a.toBits)).map IEEEFloat.F32.ofBits
-  else AArch64Float.F32.frintNEnv env rm dyn exact n a impl
+  else (EnvOps.frintN impl Format.binary32 env (if dyn then env.mode else rm) exact n a.toBits).map IEEEFloat.F32.ofBits
 end F32
 
 namespace F64
@@ -339,13 +176,13 @@ def frintNWith (rm : RoundingMode) (exact : Bool) (n : Nat) (a : IEEEFloat.F64) 
   if n = 32 ∨ n = 64 then
     IEEEFloat.F64.lift (frintNN (aarch64Policy Env.default) Format.binary64 (Consts.of Format.binary64)
       rm exact n (minBits n) a.toBits)
-  else AArch64Float.F64.frintNWith rm exact n a
+  else IEEEFloat.F64.lift (Spec.frintN Format.binary64 Env.default rm exact n a.toBits)
 def frintNEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (n : Nat) (a : IEEEFloat.F64)
     (impl : TrapImpl := {}) : Outcome IEEEFloat.F64 :=
   if n = 32 ∨ n = 64 then
     (finish impl env false (frintNN (aarch64Policy env) Format.binary64 (Consts.of Format.binary64)
       (if dyn then env.mode else rm) exact n (minBits n) a.toBits)).map IEEEFloat.F64.ofBits
-  else AArch64Float.F64.frintNEnv env rm dyn exact n a impl
+  else (EnvOps.frintN impl Format.binary64 env (if dyn then env.mode else rm) exact n a.toBits).map IEEEFloat.F64.ofBits
 end F64
 
 theorem minIntBits_32_32 : Spec.minIntBits Format.binary32 32 = F32.minBits 32 := by decide +kernel
@@ -354,6 +191,55 @@ theorem minIntBits_64_32 : Spec.minIntBits Format.binary64 32 = F64.minBits 32 :
 theorem minIntBits_64_64 : Spec.minIntBits Format.binary64 64 = F64.minBits 64 := by decide +kernel
 
 end Fast
+
+/-! ## The API -/
+
+namespace F16
+open IEEEFloat.F16 (lift)
+
+/-- `frint*` in direction `rm`, with the flags (`exact` for `frintx`). -/
+def frintWith (rm : RoundingMode) (exact : Bool) (a : F16) : F16 × Flags :=
+  lift (Spec.frint fmt Env.default rm exact a.toBits)
+/-- `frint*` under the whole FPCR; `dyn` takes the direction from `FPCR.RMode`. -/
+def frintEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (a : F16) (impl : TrapImpl := {}) :
+    Outcome F16 :=
+  (EnvOps.frint impl fmt env (if dyn then env.mode else rm) exact a.toBits).map F16.ofBits
+
+end F16
+
+namespace F32
+open IEEEFloat.F32 (lift)
+
+def frintWith (rm : RoundingMode) (exact : Bool) (a : F32) : F32 × Flags :=
+  lift (Spec.frint fmt Env.default rm exact a.toBits)
+def frintEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (a : F32) (impl : TrapImpl := {}) :
+    Outcome F32 :=
+  (EnvOps.frint impl fmt env (if dyn then env.mode else rm) exact a.toBits).map F32.ofBits
+/-- `frint32*`/`frint64*` in direction `rm`, with the flags. -/
+def frintNWith (rm : RoundingMode) (exact : Bool) (n : Nat) (a : F32) : F32 × Flags :=
+  lift (Spec.frintN fmt Env.default rm exact n a.toBits)
+def frintNEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (n : Nat) (a : F32)
+    (impl : TrapImpl := {}) : Outcome F32 :=
+  (EnvOps.frintN impl fmt env (if dyn then env.mode else rm) exact n a.toBits).map F32.ofBits
+
+end F32
+
+namespace F64
+open IEEEFloat.F64 (lift)
+
+def frintWith (rm : RoundingMode) (exact : Bool) (a : F64) : F64 × Flags :=
+  lift (Spec.frint fmt Env.default rm exact a.toBits)
+def frintEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (a : F64) (impl : TrapImpl := {}) :
+    Outcome F64 :=
+  (EnvOps.frint impl fmt env (if dyn then env.mode else rm) exact a.toBits).map F64.ofBits
+def frintNWith (rm : RoundingMode) (exact : Bool) (n : Nat) (a : F64) : F64 × Flags :=
+  lift (Spec.frintN fmt Env.default rm exact n a.toBits)
+def frintNEnv (env : Env) (rm : RoundingMode) (dyn exact : Bool) (n : Nat) (a : F64)
+    (impl : TrapImpl := {}) : Outcome F64 :=
+  (EnvOps.frintN impl fmt env (if dyn then env.mode else rm) exact n a.toBits).map F64.ofBits
+
+end F64
+
 
 /-! ## Hooks -/
 
@@ -436,5 +322,140 @@ private theorem minBits64 (n : Nat) (h : n = 32 ∨ n = 64) : Spec.minIntBits Fo
   · rfl
 
 end
+
+
+/-! ## The instruction forms
+
+After the hooks, so that their compiled code runs the integer
+implementation; the `…With` forms are `@[inline]`, so that a caller's
+compiled code calls the hooked base form directly. -/
+
+namespace F16
+
+/-- `frintn` (ties to even). -/
+@[inline] def frintnWith (a : F16) : F16 × Flags := frintWith .nearestEven false a
+@[inherit_doc frintnWith] def frintn (a : F16) : F16 := (frintnWith a).1
+@[inherit_doc frintnWith] def frintnEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  frintEnv env .nearestEven false false a impl
+/-- `frinta` (ties away from zero). -/
+@[inline] def frintaWith (a : F16) : F16 × Flags := frintWith .nearestAway false a
+@[inherit_doc frintaWith] def frinta (a : F16) : F16 := (frintaWith a).1
+@[inherit_doc frintaWith] def frintaEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  frintEnv env .nearestAway false false a impl
+/-- `frintp` (toward +∞). -/
+@[inline] def frintpWith (a : F16) : F16 × Flags := frintWith .up false a
+@[inherit_doc frintpWith] def frintp (a : F16) : F16 := (frintpWith a).1
+@[inherit_doc frintpWith] def frintpEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  frintEnv env .up false false a impl
+/-- `frintm` (toward −∞). -/
+@[inline] def frintmWith (a : F16) : F16 × Flags := frintWith .down false a
+@[inherit_doc frintmWith] def frintm (a : F16) : F16 := (frintmWith a).1
+@[inherit_doc frintmWith] def frintmEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  frintEnv env .down false false a impl
+/-- `frintz` (toward zero). -/
+@[inline] def frintzWith (a : F16) : F16 × Flags := frintWith .towardZero false a
+@[inherit_doc frintzWith] def frintz (a : F16) : F16 := (frintzWith a).1
+@[inherit_doc frintzWith] def frintzEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  frintEnv env .towardZero false false a impl
+/-- `frinti` (`FPCR.RMode`, here `rm`; no IXC). -/
+@[inline] def frintiWith (rm : RoundingMode) (a : F16) : F16 × Flags := frintWith rm false a
+@[inherit_doc frintiWith] def frinti (a : F16) : F16 := (frintiWith .nearestEven a).1
+@[inherit_doc frintiWith] def frintiEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  frintEnv env .nearestEven true false a impl
+/-- `frintx` (`FPCR.RMode`, here `rm`; IXC when inexact). -/
+@[inline] def frintxWith (rm : RoundingMode) (a : F16) : F16 × Flags := frintWith rm true a
+@[inherit_doc frintxWith] def frintx (a : F16) : F16 := (frintxWith .nearestEven a).1
+@[inherit_doc frintxWith] def frintxEnv (env : Env) (a : F16) (impl : TrapImpl := {}) : Outcome F16 :=
+  frintEnv env .nearestEven true true a impl
+
+end F16
+
+namespace F32
+
+@[inline] def frintnWith (a : F32) : F32 × Flags := frintWith .nearestEven false a
+def frintn (a : F32) : F32 := (frintnWith a).1
+def frintnEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .nearestEven false false a impl
+@[inline] def frintaWith (a : F32) : F32 × Flags := frintWith .nearestAway false a
+def frinta (a : F32) : F32 := (frintaWith a).1
+def frintaEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .nearestAway false false a impl
+@[inline] def frintpWith (a : F32) : F32 × Flags := frintWith .up false a
+def frintp (a : F32) : F32 := (frintpWith a).1
+def frintpEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .up false false a impl
+@[inline] def frintmWith (a : F32) : F32 × Flags := frintWith .down false a
+def frintm (a : F32) : F32 := (frintmWith a).1
+def frintmEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .down false false a impl
+@[inline] def frintzWith (a : F32) : F32 × Flags := frintWith .towardZero false a
+def frintz (a : F32) : F32 := (frintzWith a).1
+def frintzEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .towardZero false false a impl
+@[inline] def frintiWith (rm : RoundingMode) (a : F32) : F32 × Flags := frintWith rm false a
+def frinti (a : F32) : F32 := (frintiWith .nearestEven a).1
+def frintiEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .nearestEven true false a impl
+@[inline] def frintxWith (rm : RoundingMode) (a : F32) : F32 × Flags := frintWith rm true a
+def frintx (a : F32) : F32 := (frintxWith .nearestEven a).1
+def frintxEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .nearestEven true true a impl
+/-- `frint32z`. -/
+@[inline] def frint32zWith (a : F32) : F32 × Flags := frintNWith .towardZero false 32 a
+def frint32z (a : F32) : F32 := (frint32zWith a).1
+def frint32zEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  frintNEnv env .towardZero false false 32 a impl
+/-- `frint32x`. -/
+@[inline] def frint32xWith (rm : RoundingMode) (a : F32) : F32 × Flags := frintNWith rm true 32 a
+def frint32x (a : F32) : F32 := (frint32xWith .nearestEven a).1
+def frint32xEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  frintNEnv env .nearestEven true true 32 a impl
+/-- `frint64z`. -/
+@[inline] def frint64zWith (a : F32) : F32 × Flags := frintNWith .towardZero false 64 a
+def frint64z (a : F32) : F32 := (frint64zWith a).1
+def frint64zEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  frintNEnv env .towardZero false false 64 a impl
+/-- `frint64x`. -/
+@[inline] def frint64xWith (rm : RoundingMode) (a : F32) : F32 × Flags := frintNWith rm true 64 a
+def frint64x (a : F32) : F32 := (frint64xWith .nearestEven a).1
+def frint64xEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
+  frintNEnv env .nearestEven true true 64 a impl
+
+end F32
+
+namespace F64
+
+@[inline] def frintnWith (a : F64) : F64 × Flags := frintWith .nearestEven false a
+def frintn (a : F64) : F64 := (frintnWith a).1
+def frintnEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .nearestEven false false a impl
+@[inline] def frintaWith (a : F64) : F64 × Flags := frintWith .nearestAway false a
+def frinta (a : F64) : F64 := (frintaWith a).1
+def frintaEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .nearestAway false false a impl
+@[inline] def frintpWith (a : F64) : F64 × Flags := frintWith .up false a
+def frintp (a : F64) : F64 := (frintpWith a).1
+def frintpEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .up false false a impl
+@[inline] def frintmWith (a : F64) : F64 × Flags := frintWith .down false a
+def frintm (a : F64) : F64 := (frintmWith a).1
+def frintmEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .down false false a impl
+@[inline] def frintzWith (a : F64) : F64 × Flags := frintWith .towardZero false a
+def frintz (a : F64) : F64 := (frintzWith a).1
+def frintzEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .towardZero false false a impl
+@[inline] def frintiWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintWith rm false a
+def frinti (a : F64) : F64 := (frintiWith .nearestEven a).1
+def frintiEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .nearestEven true false a impl
+@[inline] def frintxWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintWith rm true a
+def frintx (a : F64) : F64 := (frintxWith .nearestEven a).1
+def frintxEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .nearestEven true true a impl
+@[inline] def frint32zWith (a : F64) : F64 × Flags := frintNWith .towardZero false 32 a
+def frint32z (a : F64) : F64 := (frint32zWith a).1
+def frint32zEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  frintNEnv env .towardZero false false 32 a impl
+@[inline] def frint32xWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintNWith rm true 32 a
+def frint32x (a : F64) : F64 := (frint32xWith .nearestEven a).1
+def frint32xEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  frintNEnv env .nearestEven true true 32 a impl
+@[inline] def frint64zWith (a : F64) : F64 × Flags := frintNWith .towardZero false 64 a
+def frint64z (a : F64) : F64 := (frint64zWith a).1
+def frint64zEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  frintNEnv env .towardZero false false 64 a impl
+@[inline] def frint64xWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintNWith rm true 64 a
+def frint64x (a : F64) : F64 := (frint64xWith .nearestEven a).1
+def frint64xEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
+  frintNEnv env .nearestEven true true 64 a impl
+
+end F64
 
 end AArch64Float
