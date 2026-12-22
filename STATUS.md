@@ -623,17 +623,17 @@ Ordinary (non-module) files can import it too.
   (`x87scalediff`, with the condition codes preset to 1 and to 0) and by
   the known answers of block `x87-scale-examples`. `docs/SPEC.md` §31.
 
-  Check record, 2026-12-22, AMD EPYC 9R14, branch `x87-fscale-fprem`:
-  `x87scalediff --n 200000 --seed 7` checked 8,081,056 cases (eight
-  stubs, four rounding controls, corpus and random) with 0 failures;
-  `x87scalediff --observe-n --n 50000` found 67,185 partial cases, all
-  agreeing with `N = 32 + D mod 32`, 18,403 of them determining `N`
-  uniquely; `scripts/fault-injection.sh x87scale x87scale-random` detected
-  each of the 18 fault runs (`ulp`, `xexp`, `flag`, `c1`, `qbit`, `c2`,
-  `partialn`, `unchanged`, `late`, on the corpus and on random inputs);
-  block `x87-scale-examples` checked 58 known answers with 0 failures;
-  `lake -d tests test` checked 51,723,761 cases with 0 failures;
-  `scripts/audit.sh` passed (20,937 theorems, 0 problems).
+  Check record, 2026-12-22, AMD EPYC 9R14, branch `x87-fscale-fprem`
+  rebased on main at 82504fb: `scripts/x87-arith-tests.sh ci` part
+  `scale` checked 9,681,056 cases (eight stubs, four rounding controls,
+  corpus and random) with 0 failures, and parts `arith` and `exec`
+  658,550,900, 875,772 and 11,141,745 checks with 0 failures;
+  `scripts/x87-arith-tests.sh observe-scale` wrote `scale.txt` (85 cases
+  and 67,291 partial reductions, every one agreeing with the model;
+  differential run 9,681,056 cases, 0 failures);
+  `scripts/fault-injection.sh x87scale x87scale-random` detected each of
+  the 20 fault runs; `lake -d tests test` checked 54,009,953 cases with 0
+  failures; `scripts/audit.sh` passed (22,111 theorems, 0 problems).
 - `AArch64Float.F128` (`AArch64Float/F128/`): binary128, C's `long
   double` on AArch64, on the value type `IEEEFloat.F128`. The policy
   `f128Policy` (`F128/Policy.lean`) is written from black-box observation
