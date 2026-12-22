@@ -1156,12 +1156,16 @@ Ordinary (non-module) files can import it too.
 
 ## Waiting on
 
+- Kim's decision on the proposed policy for differences between machines
+  of one class (PLAN.md, *Provenance of observed rules*, in its own
+  commit on branch `doc-provenance`). `docs/SPEC.md` refers to it.
 - lean-verified-asm#150 merging (held until lean-c-frontend and
   lean-verified-c-compiler can follow); then re-pin
   `tests/consumers/pins.txt` at the merged commit.
 
 ## Notes for consumers
 
+- **Provenance:** `docs/SPEC.md`, *Sources, and what was observed*, gives the order of authority (IEEE 754-2019, the Intel SDM or the Arm ARM, C11 Annex F, then observation) and lists the 20 observed rules, each with its machines and evidence, the behaviour observed but not modelled, the 6 chosen rules, and the places where the sources disagree. An observed rule is claimed for the machines named in its row. The microcode revision was not recorded on any machine, and the kernel was not recorded on the Graviton4. The x87 NaN tie (row 1) is now observed on the Intel Xeon 8488C as well as the AMD EPYC 9R14, by a check whose program is not in the repository. Module docs that still name only the AMD machine for rules seen on both: `X86Float/X87/Policy.lean` (NaN ties, `x87StorePolicy`), `X86Float/X87/Theory/Arith.lean` (`arith_nan_positive`), `X86Float/X87/Theory/Exec.lean` (`Env.fldcw_es_eq_pending`).
 - **Native path:** compiled default-environment binary32 and binary64 arithmetic runs on the host FPU through Lean core's `Float` operations, behind proved `@[csimp]` lemmas, with the same result bits. It assumes the default MXCSR (control bits `0x1F80`) or FPCR 0. A program that changes those through FFI should call the `…With` or `…Env` operations, which never use the host FPU. Host sticky flags may change.
 - **Decoding:** `decode` reads every non-NaN encoding of a well-formed format through Lean core's `UnpackedFloat.unpack`, and `encode` writes every valid non-NaN value through core's `pack`. Proofs that want the fields rewrite with `IEEEFloat.decode_eq_decodeFields` or `IEEEFloat.encode_eq_encodeFields` and unfold `decodeFields`/`encodeFields`.
 - **C contract on signalling NaNs:** `-x`, `fabs`, `copysign` and a same-format conversion are exact for every operand, signalling NaNs included: only the sign-bit result (or the operand itself) is permitted. Other operations permit anything for a signalling operand (C11 F.2.1). The x86 `convertEval_permitted` takes `src ≠ dst`; `convertEval_permitted_self` covers a same-format `convertEval` of a non-signalling operand (`convertEval` quiets a signalling NaN, which is not permitted; the identity is, `convertPermitted_self`).

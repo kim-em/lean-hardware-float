@@ -178,6 +178,21 @@ import X86Float
   -- IEEEFloat.F64.ofBits 0x3fd3333333333334#64, the bits of F64.add, in integer code
 ```
 
+## Sources
+
+The rules come from IEEE 754-2019, then the architecture manual (the
+Intel SDM for x86-64, the Arm ARM, DDI 0487, for AArch64), then C11 and
+its Annex F for the C views. The AMD APM has not been consulted. Where
+those say nothing, or the hardware contradicts the SDM, the rule is what
+the hardware does, and for binary128 `long double`, which no manual
+covers, it is what libgcc and glibc do when run as black boxes. Those
+observed rules are a minority, and each is listed in
+[`docs/SPEC.md`](docs/SPEC.md), *Sources, and what was observed*, with
+the machine and library it was observed on (the CPU model and stepping,
+and the kernel, glibc and GCC versions where they were recorded) and the
+evidence. An observed rule is
+claimed for the machines named there.
+
 ## How it is tested
 
 The proofs relate the implementations to the specification. The
