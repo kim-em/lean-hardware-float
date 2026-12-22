@@ -26,6 +26,7 @@ public import AArch64Float.Fast.Basic
 public import AArch64Float.Fast.Values
 public import AArch64Float.Fast.API
 public import AArch64Float.Fast.Csimp
+public import AArch64Float.RoundInt
 
 -- The native path on Lean core's `Float` and `Float32`, and those types
 -- against the model

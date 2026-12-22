@@ -44,6 +44,7 @@ public import X86Float.Fast.Csimp
 public import X86Float.Fast.Half
 public import X86Float.Fast.CsimpHalf
 public import X86Float.Fast.Env
+public import X86Float.RoundInt
 
 -- The native path on Lean core's `Float` and `Float32`, and those types
 -- against the model
