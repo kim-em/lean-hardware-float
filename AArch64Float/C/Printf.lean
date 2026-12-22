@@ -23,8 +23,15 @@ floating types of the AArch64 procedure call standard (AAPCS64): `double`
 number as `0x1.…p±d` and a subnormal as `0x0.…p` with the smallest normal
 exponent, in each format (`HexForm.ieee`).  The conversions and the
 implementation-defined choices are those of `IEEEFloat.Printf.format`
-(`IEEEFloat/Literal/Printf.lean`); printing raises no exceptions, so
-nothing here depends on the A64 floating-point environment.
+(`IEEEFloat/Literal/Printf.lean`).
+
+The text is that of the number itself; `formatFloat` assumes the standard
+IEEE promotion of the `float` to `double`.  With `FPCR.FZ` set, `fcvt`
+flushes a subnormal `float` to zero before `printf` sees it, so `%a` of
+the smallest positive subnormal then prints `0x0p+0` where `formatFloat`
+prints `0x1p-149`; that environment is not modelled.  Neither are the
+floating-point exceptions: the promotion of a signalling NaN raises
+invalid (IEEE 754-2019 §7.2), and no flag is returned here.
 -/
 
 namespace AArch64Float

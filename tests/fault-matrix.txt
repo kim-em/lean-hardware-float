@@ -104,8 +104,8 @@ printtest-f128 | ulp nan zerosign digits | tests/.lake/build/bin/printtest quick
 littest-strtod | ulp flag zerosign nan end erange | tests/.lake/build/bin/littest strtod
 # The printf conversions (%a %e %f %g, flags, width, precision) against
 # glibc's snprintf in the four rounding modes: the fault applied to the
-# encoding, the mode, the width, the case of the conversion, or the 0 flag on
-# infinities and NaNs.
+# encoding, the mode, the width, the case of the conversion, or zero padding of
+# infinities and NaNs under the 0 flag.
 printtest-printf | ulp mode width case zeronan | tests/.lake/build/bin/printtest printf
 # Consumer sequences against hardware (needs `make -C tests/hw`; the
 # hardware job), the fault applied to the prediction of the Lean sequence model;

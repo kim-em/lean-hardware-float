@@ -80,6 +80,18 @@ def q (s : String) (hi lo : UInt64) (rm : RoundingMode := .nearestEven) : String
 #guard d "%.0a" 0x0008000000000000 .up = "0x1p-1022"
 #guard d "%.0a" 0x7fefffffffffffff = "0x2p+1023"
 #guard d "%.3A" 0x3ff8000000000000 = "0X1.800P+0"
+-- %a of a number with more bits than the layout's digits: nothing is cut
+-- before the rounding (1 + 2^-53 in the binary64 layout)
+def gen (h : HexForm) (s : String) (m : Nat) (e : Int) (rm : RoundingMode := .nearestEven) : String :=
+  Printf.format h (spec s) rm (.fin false m e)
+#guard gen (.ieee Format.binary64) "%a" (2 ^ 53 + 1) (-53) = "0x1.00000000000008p+0"
+#guard gen (.ieee Format.binary64) "%.13a" (2 ^ 53 + 1) (-53) .up = "0x1.0000000000001p+0"
+#guard gen (.ieee Format.binary64) "%.13a" (2 ^ 53 + 1) (-53) = "0x1.0000000000000p+0"
+#guard gen (.ieee Format.binary64) "%.13a" (2 ^ 54 + 3) (-54) = "0x1.0000000000001p+0"
+#guard gen (.ieee Format.binary64) "%a" 1 (-1080) = "0x0.000000000000004p-1022"
+#guard gen (.ieee Format.binary32) "%a" (2 ^ 30 + 1) (-30) = "0x1.00000004p+0"
+#guard gen .x87 "%a" (2 ^ 64 + 1) (-64) = "0x8.0000000000000008p-3"
+#guard gen .x87 "%.15a" (2 ^ 64 + 1) (-64) .up = "0x8.000000000000001p-3"
 -- %a padding: zeros after 0x
 #guard d "%010.2a" 0x3ff8000000000000 = "0x01.80p+0"
 #guard d "%+015a" 0x3ff0000000000000 = "+0x000000001p+0"
@@ -126,6 +138,11 @@ def q (s : String) (hi lo : UInt64) (rm : RoundingMode := .nearestEven) : String
 #guard d "%.3g" 0x3ff8000000000000 = "1.5"
 #guard d "%#.3g" 0x3ff8000000000000 = "1.50"
 #guard d "%.10g" 0x4023ffffef39085f = "9.9999995"
+-- `#` keeps the zeros when rounding carries %g into the exponential style
+-- (999.5 at precision 3: X = 3 = P, so %.2e)
+#guard d "%#.3g" 0x408f3c0000000000 = "1.00e+03"
+#guard d "%.3g" 0x408f3c0000000000 = "1e+03"
+#guard d "%#.3g" 0x408f3c0000000000 .down = "999."
 #guard d "%g" 0x4023ffffef39085f = "10"
 #guard d "%#.10g" 0x3f1a36e2eb1c432d = "0.0001000000000"
 #guard d "%08g" 0x8000000000000000 = "-0000000"

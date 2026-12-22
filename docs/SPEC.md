@@ -837,7 +837,10 @@ direction `rm`, with `%a` in the layout `h`.  `ConvSpec.parse?` reads
   else `%e` at `P − 1`; without `#` trailing zeros and a bare point are
   removed.
 - **`%a`** without a precision prints the exact hexadecimal digits with
-  trailing zeros removed; with one, it rounds in `rm`.  `HexForm.ieee f`:
+  trailing zeros removed; with one, it rounds in `rm` from the exact value.
+  A `Num` with more bits than the layout's digits hold gets more fraction
+  digits (`HexForm.parts`, `parts_exact`), so the generic `format` never
+  drops bits before rounding; for the C views the layout always holds them.  `HexForm.ieee f`:
   `0x1.…` for a normal number of `f` (the trailing field in whole
   hexadecimal digits), `0x0.…p` with exponent `f.emin` for a subnormal,
   `0x0p+0` for zero; a carry out of the leading digit is kept (`%.0a` of
@@ -857,7 +860,13 @@ encoding prints as a NaN with its sign bit, a pseudo-denormal as its
 value); `AArch64Float.C.formatDouble`, `formatFloat` and `formatLongDouble`
 (binary128, `HexForm.ieee Format.binary128`).  Each has a `…With rm` form;
 the plain ones round to nearest.  These implementation-defined choices are
-those of glibc 2.34 on x86-64, observed as a black box.
+those of glibc 2.34 on x86-64, observed as a black box.  The views are
+exported by the narrow imports `X86Float.C` and `AArch64Float.C` too.  They
+model the text only: `formatFloat` assumes the standard IEEE promotion to
+`double` (with `MXCSR.DAZ` or `FPCR.FZ` set the hardware promotes a
+subnormal `float` to zero first), and no floating-point exceptions are
+returned (the promotion of a signalling NaN `float` raises invalid, IEEE
+754-2019 §7.2).
 
 ### Printers through the public parser — `IEEEFloat/Literal/Bridge.lean`, `X86Float/Literal/Bridge.lean`
 

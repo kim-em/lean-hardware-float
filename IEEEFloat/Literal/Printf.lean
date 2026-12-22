@@ -39,7 +39,10 @@ directed modes, and in the nearest modes `%.0f` of `2.5` gives `2`.
   point if no fraction is left.
 * `%a`: `[-]0xh.hhhp±d`.  Without a precision the hexadecimal digits are
   exact, with trailing zeros removed.  With a precision `P` the number is
-  rounded to `P` hexadecimal digits after the point, in the mode `rm`.
+  rounded to `P` hexadecimal digits after the point, in the mode `rm`,
+  from its exact value: a `Num` with more bits than the layout's digits
+  hold gets more fraction digits, never fewer bits (`HexForm.parts`,
+  `parts_exact`).
 * The point is printed when a digit follows it, or always under `#`.
 * Upper-case conversions print `0X`, `P`, `E` and the hexadecimal digits,
   `INF` and `NAN` in upper case.
@@ -493,13 +496,44 @@ def HexForm.x87 : HexForm := ⟨15, 4, -16382, true⟩
 /-- `m · 2^s` for `s ≥ 0`, `m / 2^(-s)` otherwise. -/
 def shift2 (m : Nat) (s : Int) : Nat := if 0 ≤ s then m * 2 ^ s.toNat else m / 2 ^ (-s).toNat
 
-/-- `m · 2^q` as `M · 16^(-h.digits) · 2^E` in the layout `h`: `(M, E)`.
-Exact for the numbers of the format `h` is for. -/
-def HexForm.parts (h : HexForm) (m : Nat) (q : Int) : Nat × Int :=
-  if m = 0 then (0, 0) else
+/-- `m · 2^q` as `M · 16^(-k) · 2^E` in the layout `h`: `(M, k, E)`, with
+`k = h.digits` fraction digits, or more when `m · 2^q` has bits below the
+last of them, so that `M` is always exact (`parts_exact`).  For the numbers
+of the format `h` is for, `k = h.digits`. -/
+def HexForm.parts (h : HexForm) (m : Nat) (q : Int) : Nat × Nat × Int :=
+  if m = 0 then (0, h.digits, 0) else
   let e : Int := (Nat.log2 m : Int) + q
   let E : Int := (if h.emin ≤ e then e else h.emin) - ((h.lead : Int) - 1)
-  (shift2 m (q - E + 4 * h.digits), E)
+  let s : Int := q - E + 4 * h.digits
+  let extra : Nat := ((-s).toNat + 3) / 4
+  (m * 2 ^ (s + 4 * extra).toNat, h.digits + extra, E)
+
+private theorem sixteen_zpow (n : Nat) : (16 : Rat) ^ (n : Int) = (2 : Rat) ^ ((4 * n : Nat) : Int) := by
+  rw [Rat.zpow_natCast, Rat.zpow_natCast]
+  have : ((16 ^ n : Nat) : Rat) = ((2 ^ (4 * n) : Nat) : Rat) := by rw [Nat.pow_mul]
+  push_cast at this
+  exact this
+
+/-- `parts` loses nothing: `M · 2^E = m · 2^q · 16^k`. -/
+theorem parts_exact (h : HexForm) (m : Nat) (q : Int) :
+    ((h.parts m q).1 : Rat) * (2 : Rat) ^ (h.parts m q).2.2 =
+      (m : Rat) * (2 : Rat) ^ q * (16 : Rat) ^ ((h.parts m q).2.1 : Int) := by
+  unfold HexForm.parts
+  split
+  · rename_i hm; subst hm; simp
+  · dsimp only
+    generalize (if h.emin ≤ (Nat.log2 m : Int) + q then (Nat.log2 m : Int) + q else h.emin) -
+      ((h.lead : Int) - 1) = E
+    generalize hs : q - E + 4 * (h.digits : Int) = s
+    generalize hx : ((-s).toNat + 3) / 4 = extra
+    have hk : s + 4 * (extra : Int) ≥ 0 := by lia
+    have e1 : ((m * 2 ^ (s + 4 * extra).toNat : Nat) : Rat) =
+        (m : Rat) * (2 : Rat) ^ (((s + 4 * extra).toNat : Nat) : Int) := by
+      rw [Rat.zpow_natCast]; push_cast; rfl
+    rw [sixteen_zpow, e1, Rat.mul_assoc, Rat.mul_assoc, ← Rat.zpow_add (by decide),
+      ← Rat.zpow_add (by decide)]
+    congr 2
+    lia
 
 /-- The number of hexadecimal digits of the shortest exact fraction of
 `M` with `k` fraction digits. -/
@@ -511,8 +545,7 @@ def hexFracLen (M : Nat) : Nat → Nat
 so that zero padding can go between them. -/
 def hexBody (h : HexForm) (rm : RoundingMode) (neg alt : Bool) (prec : Option Nat)
     (m : Nat) (q : Int) : List Char × List Char :=
-  let (M, E) := h.parts m q
-  let k := h.digits
+  let (M, k, E) := h.parts m q
   let P := prec.getD (hexFracLen M k)
   let R := if k ≤ P then M * 16 ^ (P - k) else roundQ rm neg M (16 ^ (k - P))
   let (R, E) := if h.renorm ∧ 16 * 16 ^ P ≤ R then (R / 16, E + 4) else (R, E)

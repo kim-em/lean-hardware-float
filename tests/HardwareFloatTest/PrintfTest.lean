@@ -41,8 +41,21 @@ normals, infinities, NaNs).
 
 Faults (`--fault`): `ulp` (the encoding one higher), `mode` (directed
 modes swapped), `width` (one more column), `case` (the conversion's case
-flipped) and `zeronan` (the `0` flag applied to infinities and NaNs),
-applied to our side before comparison.
+flipped) and `zeronan` (an infinity or a NaN under the `0` flag padded
+with zeros after the sign, as a finite number would be), applied to our
+side before comparison.
+
+One glibc behaviour is accepted (`altCarry`): under `%#g` and `%#G`, when
+rounding to `P` significant digits carries the exponent from `P − 1` to
+`P`, so that the exponential style is chosen, C11 7.21.6.1p8 prints `P − 1`
+fraction digits (`1.00e+03` for `%#.3g` of `999.5`), and glibc prints none
+(`1.e+03`), the text of `%#.0e`.  Exactly those cases accept that text,
+computed by our side under the same fault, and are counted.
+
+The oracle's probes must answer exactly, and on x86-64 the x87 `long
+double` and `strfromf128`, on AArch64 the binary128 `long double`, must be
+present; a `U` reply to a query counts as a malformed answer, since only
+specifications the oracle supports are sent.
 -/
 
 namespace HardwareFloatTest.PrintfTest
@@ -83,7 +96,8 @@ def widthBits : Char → Nat
 def flipCase : Conv → Conv
   | .a => .A | .A => .a | .e => .E | .E => .e | .f => .F | .F => .f | .g => .G | .G => .g
 
-/-- Whether a pattern is an infinity or a NaN of its type (for `zeronan`). -/
+/-- Whether a pattern is an infinity or a NaN of its type (for `zeronan`;
+for `l` this includes the pseudo-infinities and pseudo-NaNs). -/
 def isNonFinite (ty : Char) (b : Nat) : Bool :=
   match ty with
   | 'd' => b / 2 ^ 52 % 2 ^ 11 == 2 ^ 11 - 1
@@ -99,13 +113,20 @@ def ours (fault : PFault) (q : Query) : String :=
   let cs := match fault with
     | .width => { q.cs with width := q.cs.width + 1 }
     | .case => { q.cs with conv := flipCase q.cs.conv }
-    | .zeroNaN => if isNonFinite q.ty q.bits then { q.cs with zero := true, minus := false } else q.cs
     | _ => q.cs
-  match q.ty with
-  | 'd' => X86Float.C.formatDoubleWith rm cs (F64.ofBits (BitVec.ofNat 64 bits))
-  | 'f' => X86Float.C.formatFloatWith rm cs (F32.ofBits (BitVec.ofNat 32 bits))
-  | 'l' => X86Float.C.formatLongDoubleWith rm cs (X86Float.X87.Ext.ofBits (BitVec.ofNat 80 bits))
-  | _ => AArch64Float.C.formatLongDoubleWith rm cs (F128.ofBits (BitVec.ofNat 128 bits))
+  let fmt (cs : ConvSpec) : String := match q.ty with
+    | 'd' => X86Float.C.formatDoubleWith rm cs (F64.ofBits (BitVec.ofNat 64 bits))
+    | 'f' => X86Float.C.formatFloatWith rm cs (F32.ofBits (BitVec.ofNat 32 bits))
+    | 'l' => X86Float.C.formatLongDoubleWith rm cs (X86Float.X87.Ext.ofBits (BitVec.ofNat 80 bits))
+    | _ => AArch64Float.C.formatLongDoubleWith rm cs (F128.ofBits (BitVec.ofNat 128 bits))
+  if fault == .zeroNaN && isNonFinite q.ty q.bits && q.cs.zero && !q.cs.minus then
+    -- pad an infinity or a NaN with zeros after the sign, as for a finite number
+    let t := (fmt { cs with width := 0 }).toList
+    let (sg, body) := match t with
+      | c :: r => if c == '-' || c == '+' || c == ' ' then ([c], r) else ([], t)
+      | [] => ([], [])
+    String.ofList (sg ++ List.replicate (cs.width - t.length) '0' ++ body)
+  else fmt cs
 
 /-- On an AArch64 host, `d` and `f` through the AArch64 C view. -/
 def oursA64 (q : Query) : String :=
@@ -114,6 +135,31 @@ def oursA64 (q : Query) : String :=
   | 'd' => AArch64Float.C.formatDoubleWith rm q.cs (F64.ofBits (BitVec.ofNat 64 q.bits))
   | 'f' => AArch64Float.C.formatFloatWith rm q.cs (F32.ofBits (BitVec.ofNat 32 q.bits))
   | _ => ours .none q
+
+/-- The number a query prints, as the C view reads it. -/
+def numOf (q : Query) : Num :=
+  match q.ty with
+  | 'd' => Num.ofBits (f := Format.binary64) (BitVec.ofNat 64 q.bits)
+  | 'f' => Num.ofBits (f := Format.binary32) (BitVec.ofNat 32 q.bits)
+  | 'l' => X86Float.C.longDoubleNum (X86Float.X87.Ext.ofBits (BitVec.ofNat 80 q.bits))
+  | _ => Num.ofBits (f := Format.binary128) (BitVec.ofNat 128 q.bits)
+
+/-- Whether `q` is a `%#g` or `%#G` whose rounding to `P` significant
+digits carries the decimal exponent from `P − 1` to `P`. -/
+def altCarry (q : Query) : Bool :=
+  q.cs.alt && (q.cs.conv == .g || q.cs.conv == .G) &&
+  match numOf q with
+  | .fin neg m e =>
+    m != 0 &&
+    (let N := shift2 m (max e 0)
+     let D := 2 ^ (-e).toNat
+     let P : Nat := match q.cs.prec with | some 0 => 1 | some p => p | none => 6
+     floorLog10 N D == (P : Int) - 1 && (sciDigits (modeOf q.mode) neg N D (P - 1)).2 == (P : Int))
+  | _ => false
+
+/-- The text glibc prints in the `altCarry` cases: `%#.0e` (`%#.0E`). -/
+def altCarrySpec (cs : ConvSpec) : ConvSpec :=
+  { cs with conv := if cs.conv == .G then .E else .e, prec := some 0 }
 
 /-! ## The oracle -/
 
@@ -145,10 +191,13 @@ def runOracle (qs : Array Query) : IO (Array (Option (Option String))) := do
     i := i + chunk
   return out
 
-/-- The oracle's first line for a probe of type `t`. -/
-def probe (t : Char) : IO String := do
+/-- The oracle's reply to a probe of type `t`: one line, the exit status 0. -/
+def probe (t : Char) : IO (Except String String) := do
   let r ← HardwareFloatTest.outputWithInput oraclePath.toString s!"P {t} 0 x\n"
-  return (r.stdout.splitOn "\n").headD ""
+  if r.exitCode != 0 then return .error s!"probe {t}: oracle exited with {r.exitCode}: {r.stderr}"
+  match r.stdout.splitOn "\n" with
+  | [l, ""] => return .ok l
+  | _ => return .error s!"probe {t}: malformed reply {repr r.stdout}"
 
 /-! ## Inputs -/
 
@@ -252,6 +301,7 @@ structure Report where
   failures : Nat := 0
   errors : Nat := 0
   unsupported : Nat := 0
+  altCarry : Nat := 0
   shown : Nat := 0
 
 /-- Whether an 80-bit pattern is a pseudo-denormal (biased exponent 0,
@@ -279,11 +329,18 @@ def runQueries (r0 : Report) (tag : String) (fault : PFault) (a64 : Bool) (qs : 
     let q := qs[i]!
     match ans[i]! with
     | none => r := { r with errors := r.errors + 1 }
-    | some none => r := { r with unsupported := r.unsupported + 1 }
+    | some none =>
+      r := { r with unsupported := r.unsupported + 1, errors := r.errors + 1 }
+      if r.shown < 12 then
+        IO.println s!"  UNSUPPORTED {tag}: {q.ty} {q.mode} {toHex q.bits (hexWidth q.ty)} {q.cs.render}"
+        r := { r with shown := r.shown + 1 }
     | some (some s) =>
       checks := checks + 1
-      let o := if a64 && fault == .none then oursA64 q else ours fault q
-      if o != s then
+      let ourText (q : Query) := if a64 && fault == .none then oursA64 q else ours fault q
+      let o := ourText q
+      if o != s && altCarry q && s == ourText { q with cs := altCarrySpec q.cs } then
+        r := { r with altCarry := r.altCarry + 1 }
+      else if o != s then
         fails := fails + 1
         if r.shown < 12 then
           IO.println s!"  MISMATCH {tag}: {q.ty} {q.mode} {toHex q.bits (hexWidth q.ty)} {q.cs.render}: ours \"{o}\", glibc \"{s}\""
@@ -294,20 +351,51 @@ def runQueries (r0 : Report) (tag : String) (fault : PFault) (a64 : Bool) (qs : 
 
 def isA64Host : Bool := System.Platform.target.startsWith "aarch64"
 
+/-- Fixed queries: `%#g` at the carry from fixed to exponential style
+(`999.5`, `999.25`, `99.5`, `999999.5`, `-999.5` and `0.00099995`, which
+carries but stays fixed), in every mode. -/
+def handQueries : Array Query := Id.run do
+  let vals : List Nat := [0x408f3c0000000000, 0x408f3a0000000000, 0x4058e00000000000,
+    0x412e847f00000000, 0xc08f3c0000000000, 0x3f506218230c7483]
+  let specs : List String := ["%#.3g", "%#+12.3G", "%#-12.3g", "%#012.3g", "%#.2g", "%#g", "%#.4g",
+    "%.3g", "%#.3e"]
+  let mut out := #[]
+  for b in vals do
+    for sp in specs do
+      for mode in ['n', 'u', 'd', 'z'] do
+        out := out.push { ty := 'd', mode, bits := b, cs := (ConvSpec.parse? sp).get! }
+  return out
+
 def run (full : Bool) (seed : UInt64) (fault : PFault) : IO UInt32 := do
   let n := if full then 1000000 else 50000
   IO.println s!"printtest printf {if full then "full" else "quick"} seed {seed} fault {fault.name}"
   unless ← oraclePath.pathExists do
     IO.eprintln s!"oracle {oraclePath} not found: run `make -C tests/literals`"
     return 3
-  let lProbe ← probe 'l'
-  let qProbe ← probe 'q'
+  let (lProbe, qProbe) ← match ← probe 'l', ← probe 'q' with
+    | .ok l, .ok q => pure (l, q)
+    | .error e, _ | _, .error e => IO.eprintln s!"FAIL: {e}"; return 3
   IO.println s!"  oracle: long double x87: {lProbe}; binary128: {qProbe}"
+  let lOk := lProbe == "P ok"
+  let qOk := qProbe == "P strtold" || qProbe == "P strfromf128"
+  for (p, ok) in [(lProbe, lOk), (qProbe, qOk)] do
+    unless ok || p.startsWith "SKIP " do
+      IO.eprintln s!"FAIL: unexpected probe reply {repr p}"
+      return 3
+  -- the native `long double` of the host must be checked
+  let isX86Host := System.Platform.target.startsWith "x86_64"
+  if isX86Host && !(lOk && qProbe == "P strfromf128") then
+    IO.eprintln s!"FAIL: on x86-64 the x87 long double and strfromf128 are required ({lProbe}; {qProbe})"
+    return 3
+  if isA64Host && qProbe != "P strtold" then
+    IO.eprintln s!"FAIL: on AArch64 the binary128 long double is required ({qProbe})"
+    return 3
   let mut types : List Char := ['d', 'f']
-  if lProbe == "P ok" then types := types ++ ['l']
-  if qProbe.startsWith "P " then types := types ++ ['q']
+  if lOk then types := types ++ ['l']
+  if qOk then types := types ++ ['q']
   let plainQ := qProbe == "P strfromf128"
   let mut r : Report := {}
+  r ← runQueries r "d-hand" fault isA64Host handQueries
   for ty in types do
     let plainOnly := ty == 'q' && plainQ
     let g0 := Rng.ofSeed (Rng.deriveSeed seed s!"printf-{ty}")
@@ -331,7 +419,8 @@ def run (full : Bool) (seed : UInt64) (fault : PFault) : IO UInt32 := do
       return qs : Gen (Array Query)).run g1
     r ← runQueries r s!"{ty}-dyadic" fault isA64Host qs
   IO.println s!"TOTAL checked={r.checks} failures={r.failures} errors={r.errors} fault={fault.name} seed={seed}"
-  if r.unsupported > 0 then IO.println s!"  unsupported by the oracle: {r.unsupported}"
+  if r.altCarry > 0 then IO.println s!"  %#g carries printed by glibc as %#.0e (accepted): {r.altCarry}"
+  if r.unsupported > 0 then IO.println s!"  unsupported by the oracle (counted as errors): {r.unsupported}"
   if r.errors > 0 then
     IO.eprintln s!"FAIL: {r.errors} malformed oracle answers"
     return 3

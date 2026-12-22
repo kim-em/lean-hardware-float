@@ -37,4 +37,10 @@ example {a : C.Double.T} (h : C.Double.toInt64? a = none) :
       (saturate (f := IEEEFloat.Format.binary64) true 64 a.toBits).2) :=
   Consumer.Double.toInt64AnnexF_of_none h
 
+-- the `printf` conversions
+example (cs : IEEEFloat.Printf.ConvSpec) (a : IEEEFloat.F64) (b : IEEEFloat.F32) (c : IEEEFloat.F128) :
+    List String :=
+  [AArch64Float.C.formatDouble cs a, AArch64Float.C.formatFloatWith .up cs b,
+    AArch64Float.C.formatLongDouble cs c]
+
 end HardwareFloatTest.A64CNarrowImport

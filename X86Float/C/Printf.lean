@@ -21,13 +21,17 @@ floating types of the x86-64 System V ABI.  Each takes the current
 rounding direction (`…With rm`; the plain forms round to nearest even) and
 returns the text `snprintf` writes.  The conversions and the
 implementation-defined choices are those of `IEEEFloat.Printf.format`
-(`IEEEFloat/Literal/Printf.lean`).
+(`IEEEFloat/Literal/Printf.lean`).  Floating-point exceptions are not
+modelled: the promotion of a signalling NaN `float` raises invalid (IEEE
+754-2019 §7.2), and no flag is returned.
 
 * `formatDouble`: `double`, `%a` as `0x1.…p±d` (`HexForm.ieee
   Format.binary64`).
 * `formatFloat`: a `float` argument, which C passes to `printf` as a
   `double` (default argument promotions, 6.5.2.2p6); the conversion to
-  `double` is exact, so this is `formatDouble` of the same number.
+  `double` is exact, so this is `formatDouble` of the same number.  This
+  assumes the standard IEEE promotion: with `MXCSR.DAZ` set, `cvtss2sd`
+  reads a subnormal `float` as zero, which is not modelled.
 * `formatLongDouble`: `long double`, the x87 format, `%La` on the 64-bit
   significand (`0x8p-3` for `1.0`; `HexForm.x87`).  A pseudo-denormal
   prints as its value.  An unsupported encoding (unnormal, pseudo-infinity,

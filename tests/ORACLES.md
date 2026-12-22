@@ -1048,11 +1048,23 @@ Notes:
   the integer bit (they print the denormal with the same fraction), while
   its `%La` keeps it; our conversions print the value, and for those three
   conversions glibc is sent the equal canonical normal (biased exponent 1)
-  instead.  Quick mode (CI): 321,760 checks, 8 s on this host; `full`
-  (nightly): about 6 million, 2.5 minutes.  Fault line `printtest-printf` (`ulp mode width
-  case zeronan`: the encoding one higher, the directed modes swapped, one
-  more column of width, the conversion's case flipped, the `0` flag
-  applied to infinities and NaNs).
+  instead.  One glibc deviation is accepted: under `%#g`/`%#G`, when the
+  rounding to `P` significant digits carries the exponent from `P − 1` to
+  `P` so that the exponential style is chosen, C11 7.21.6.1p8 keeps `P − 1`
+  fraction digits (`%#.3g` of `999.5` is `1.00e+03`) and glibc 2.34 prints
+  none (`1.e+03`, the text of `%#.0e`).  Those cases, and only those,
+  accept that text, computed by our side; they are counted and reported,
+  and 216 fixed `%#g` queries at the carry (`d-hand`) run in every mode.
+  The probes must answer with one exact line and exit status 0, and the
+  host's native `long double` is required: on x86-64 the x87 type and
+  `strfromf128`, on AArch64 binary128 `strtold`/`snprintf`.  A `U` reply
+  to a query counts as a malformed answer, since only specifications the
+  oracle supports are sent.  Quick mode (CI): 321,976 checks (24 of them
+  `%#g` carries accepted), 8 s on this host; `full` (nightly): 6,021,976,
+  2.8 minutes.  Fault line `printtest-printf` (`ulp mode width case
+  zeronan`: the encoding one higher, the directed modes swapped, one more
+  column of width, the conversion's case flipped, an infinity or a NaN
+  under the `0` flag padded with zeros after the sign).
 * **binary128 printing**.  `printtest --f128` runs the
   binary128 printers on random and boundary encodings (every class, both
   signs, binade and subnormal edges, powers of two, NaN payloads) against
