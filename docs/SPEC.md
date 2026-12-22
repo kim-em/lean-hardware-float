@@ -4528,11 +4528,13 @@ detected. An earlier probe (a C program with inline `fprem`/`fprem1`)
 agreed, but its report is not kept and is not evidence.
 
 **Observation of `N`, Intel Xeon 8488C.** The same command on an EC2
-m7i.large wrote
+m7i.large, run as `OUT=tests/hw/x87/observations/GenuineIntel-0x6-0x8f-m7i
+scripts/x87-arith-tests.sh observe-scale` (without `OUT` it writes to
+`GenuineIntel-0x6-0x8f/`, a different report set), wrote
 `tests/hw/x87/observations/GenuineIntel-0x6-0x8f-m7i/scale.txt`
-(2026-12-22, the same seed and counts). After its header (CPU, microcode
-`0x2b000670`, kernel, glibc, compiler and the commit built), every line is
-the AMD report's: the same replies to the 88 cases, the same 33,600 and
+(2026-12-22, the same seed and counts). Apart from its header (CPU,
+microcode `0x2b000670`, kernel, glibc, compiler and the commit built) and
+the CPU line of the differential part, every line is the AMD report's: the same replies to the 88 cases, the same 33,600 and
 33,691 partial reductions agreeing with `amdPartialN`, the same 920 and
 915 failures of the field-based `D`, and 9,681,056 differential cases with
 0 failures. `amdPartialN` is named for the APM, which states the rule; the

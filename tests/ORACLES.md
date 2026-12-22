@@ -1445,7 +1445,9 @@ codes before setting either preset.
 writes the observation report
 `tests/hw/x87/observations/AuthenticAMD-0x19-0x11/scale.txt` (AMD EPYC
 9R14) and `tests/hw/x87/observations/GenuineIntel-0x6-0x8f-m7i/scale.txt`
-(Intel Xeon 8488C, EC2 m7i; `OUT=` names the directory), the evidence
+(Intel Xeon 8488C, EC2 m7i, written with
+`OUT=tests/hw/x87/observations/GenuineIntel-0x6-0x8f-m7i`; without `OUT` the
+script writes to the directory named by the CPU alone), the evidence
 for rows 17 to 25 of `docs/SPEC.md`, *Observed rules*: the raw replies to
 the cases those rules rest on, the partial reductions by the residue of
 `D mod 32`, and a differential run, each against the model.
