@@ -220,9 +220,8 @@ recording (the tininess recording exists for GCC 11.5 only). On AArch64
 only the Graviton4 recorded calibration data; the hosted arm64 runner
 runs the differential suite. A rule in the tables above is claimed for
 the machines named in its row; that it holds on other implementations of
-the architecture is expected but not tested. PLAN.md, *Provenance of
-observed rules*, proposes how a difference between two machines of one
-class would be handled.
+the architecture is expected but not tested. No two machines of one
+class have yet been seen to differ on a rule.
 
 ## 1. Formats, encodings, value types and the API — `IEEEFloat/Format.lean`, `IEEEFloat/Spec/Value.lean`, `IEEEFloat/Types.lean`
 
