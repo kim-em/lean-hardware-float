@@ -41,9 +41,9 @@ rev = "v4.38.0-rc2-patch1"
 ```
 
 This release is built and tested on Lean `v4.38.0-rc2`; use the same
-toolchain in your `lean-toolchain`. Releases are tagged after the toolchain
-they are built on, and later releases on the same toolchain are tagged
-`-patch2`, `-patch3` and so on. For Lean `v4.38.0-rc1`, use
+toolchain in your `lean-toolchain`. Each release is tagged
+`<toolchain>-patchN`, starting at `-patch1`; later releases on the same
+toolchain are `-patch2`, `-patch3` and so on. For Lean `v4.38.0-rc1`, use
 `v4.38.0-rc1-patch1`.
 
 Then `import X86Float` for x86-64, `import AArch64Float` for AArch64, or
