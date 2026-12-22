@@ -1,0 +1,78 @@
+/-
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under the Apache License 2.0; see LICENSE.
+-/
+import HardwareFloatTest.LibmOracle
+import HardwareFloatTest.Process
+
+open IEEEFloat HardwareFloatTest HardwareFloatTest.LibmOracle
+
+/-!
+# The exact library functions against the host's C library (`libmoracle`)
+
+Runs the black-box oracle of `tests/libm` (the host C library's `fmod`,
+`remainder`, `remquo`, `frexp`, `ldexp`, `scalbn`, `scalbln`, `ilogb`, `logb`,
+`nextafter`, `nexttoward` and `fdim` at `float`, `double` and `long double`,
+in the rounding mode set with `fesetround`, the exceptions read with
+`fetestexcept`) on the corpus of `HardwareFloatTest.LibmOracle` and on random
+operands, in the four rounding modes, and compares the result's encoding,
+the five C exceptions and the integer result with the `…With` forms of the
+target's C view (`X86Float.C`, `AArch64Float.C`, `HardwareFloatTest/LibmOracle.lean`).
+
+The choices C leaves open are reported, not failed: the payload of a NaN
+result, the exceptions for a signalling NaN operand, the quotient bits of
+`remquo` beyond the three C requires and where the result is a NaN, the
+exponent `frexp` stores for an infinity or a NaN, the values of `FP_ILOGB0`
+and `FP_ILOGBNAN`, and (x87) the results for unsupported encodings.
+
+`libmoracle [--oracle PATH] [--target x86|a64] [--n N] [--seed S] [--fault F]`,
+with `F` one of the faults of `HardwareFloatTest.LibmOracle.faulty`.  Exit
+status 0 (pass), 1 (mismatches), 2 (usage), 3 (oracle errors), 77 (the
+oracle's `long double` is not the target's).  Run by `scripts/libm-exact-tests.sh`
+after `make -C tests/libm`.
+-/
+
+def main (args : List String) : IO UInt32 := do
+  let rec parse (args : List String) (oracle target fault : String) (n seed : Nat) :
+      Except String (String × String × String × Nat × Nat) :=
+    match args with
+    | [] => .ok (oracle, target, fault, n, seed)
+    | "--oracle" :: v :: r => parse r v target fault n seed
+    | "--target" :: v :: r => parse r oracle v fault n seed
+    | "--fault" :: v :: r =>
+      if ["none", "swap", "ulp", "flag", "zerosign"].contains v then parse r oracle target v n seed
+      else .error s!"unknown fault {v}"
+    | "--n" :: v :: r => match v.toNat? with
+      | some k => parse r oracle target fault k seed | none => .error s!"bad --n {v}"
+    | "--seed" :: v :: r => match v.toNat? with
+      | some k => parse r oracle target fault n k | none => .error s!"bad --seed {v}"
+    | a :: _ => .error s!"unknown argument {a}"
+  match parse args "tests/.lake/libm/exact-oracle" "x86" "none" 300 1 with
+  | .error e => IO.eprintln e; return 2
+  | .ok (oracle, target, fault, n, seed) =>
+  let some tgt := Target.ofString? target | IO.eprintln s!"unknown target {target}"; return 2
+  -- the implementation's open choices, and the `long double` format
+  let info ← try outputWithInput oracle "info\n"
+    catch e => IO.eprintln s!"libmoracle: cannot run {oracle}: {e}"; return 3
+  if info.exitCode != 0 then
+    IO.eprintln s!"libmoracle: oracle exited {info.exitCode}: {info.stderr}"; return 3
+  let infoLine := info.stdout.trimAscii.toString
+  IO.println s!"oracle: {infoLine}"
+  let want := match tgt with | .x86 => "ldbl_mant_dig=64" | .a64 => "ldbl_mant_dig=113"
+  unless (infoLine.splitOn " ").contains want do
+    IO.eprintln s!"libmoracle: the oracle's long double is not the {target} one ({want})"; return 77
+  let cases := allCases tgt seed.toUInt64 n
+  let input := String.join (cases.toList.map fun c => c.line ++ "\n")
+  let out ← try outputWithInput oracle input
+    catch e => IO.eprintln s!"libmoracle: cannot run {oracle}: {e}"; return 3
+  if out.exitCode != 0 then
+    IO.eprintln s!"libmoracle: oracle exited {out.exitCode}: {out.stderr}"; return 3
+  let lines := (out.stdout.splitOn "\n").filter (· != "")
+  if lines.length != cases.size then
+    IO.eprintln s!"libmoracle: {lines.length} answers for {cases.size} questions"; return 3
+  let mut t : Tally := {}
+  for (c, got) in cases.toList.zip lines do
+    t := t.add tgt c got fault
+  t.print
+  IO.println s!"TOTAL checked={cases.size} failures={t.failures} errors={t.errors}"
+  return if t.errors > 0 then 3 else if t.failures > 0 then 1 else 0

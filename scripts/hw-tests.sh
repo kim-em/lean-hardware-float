@@ -47,3 +47,6 @@ tests/.lake/build/bin/hwdiff --model native --n "$nnative" --seed "$seed" --quie
 tests/.lake/build/bin/seqdiff --n "$nseq" --seed "$seed" --quiet
 # Known-answer cases with full expectations (NaN payloads, flags, traps).
 tests/.lake/build/bin/hwdiff --model kat --envs default,unmask-ie,ftz,ftz-unmask-ue --no-corpus --n 0 --quiet
+# the exactly specified C library functions against the host's C library
+# (tests/libm, a black-box oracle)
+scripts/libm-exact-tests.sh quick x86
