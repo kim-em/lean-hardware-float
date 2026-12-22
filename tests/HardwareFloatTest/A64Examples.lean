@@ -83,7 +83,28 @@ def examples : List Kat := [
   ex "AHP: half 0x7fff is 131008" "fcvt_h2s" AHP 0x7fff 0 0 0x47ffe000 0,
   ex "fcvt ignores FZ16: half 0x0001 to single = 2^-24" "fcvt_h2s" FZ16 1 0 0 0x33800000 0,
   ex "fcvt ignores FZ16: 2^-24 to half = 0x0001" "fcvt_s2h" FZ16 0x33800000 0 0 1 0,
-  ex "FZ16 flushes half arithmetic without IDC" "fadd_h" FZ16 1 0 0 0 0]
+  ex "FZ16 flushes half arithmetic without IDC" "fadd_h" FZ16 1 0 0 0 0,
+  -- rounding to an integral value: frintz never raises IXC, FPRoundIntN
+  -- (frint32z, frint64z, as frint32x, frint64x) does when inexact, and
+  -- out of range gives -2^(n-1) with IOC alone
+  ex "frintz(1.5) = 1.0, no IXC" "frintz_s" 0 0x3fc00000 0 0 0x3f800000 0,
+  ex "frintx(2.5) = 2.0, IXC" "frintx_s" 0 0x40200000 0 0 0x40000000 0x10,
+  ex "frint32z(1.5) = 1.0, IXC" "frint32z_s" 0 0x3fc00000 0 0 0x3f800000 0x10,
+  ex "frint32z(-2^31) = -2^31, no flags" "frint32z_s" 0 0xcf000000 0 0 0xcf000000 0,
+  ex "frint32z(2^31) = -2^31, IOC only" "frint32z_s" 0 0x4f000000 0 0 0xcf000000 0x01,
+  ex "frint32z(qNaN) = -2^31, IOC only" "frint32z_s" 0 0x7fc00000 0 0 0xcf000000 0x01,
+  ex "frint64z(1.5) = 1.0, IXC" "frint64z_s" 0 0x3fc00000 0 0 0x3f800000 0x10,
+  ex "frint64z(2^63) = -2^63, IOC only" "frint64z_s" 0 0x5f000000 0 0 0xdf000000 0x01,
+  ex "frint32z(1.5) = 1.0, IXC (double)" "frint32z_d" 0 0x3ff8000000000000 0 0 0x3ff0000000000000 0x10,
+  ex "frint32z(2^31 - 0.5) = 2^31 - 1, IXC" "frint32z_d" 0 0x41dfffffffe00000 0 0
+    0x41dfffffffc00000 0x10,
+  ex "frint32z(2^31) = -2^31, IOC only (double)" "frint32z_d" 0 0x41e0000000000000 0 0
+    0xc1e0000000000000 0x01,
+  ex "frint64z(1.5) = 1.0, IXC (double)" "frint64z_d" 0 0x3ff8000000000000 0 0 0x3ff0000000000000 0x10,
+  ex "frint64z(2^63) = -2^63, IOC only (double)" "frint64z_d" 0 0x43e0000000000000 0 0
+    0xc3e0000000000000 0x01,
+  ex "frint32x(2^31 - 0.5) rounds to 2^31: -2^31, IOC only" "frint32x_d" 0 0x41dfffffffe00000 0 0
+    0xc1e0000000000000 0x01]
 
 /-- `float` constants: `(constant, bits, flags)`, `none` for a constant
 that is not a `float` (`wrongType`). -/

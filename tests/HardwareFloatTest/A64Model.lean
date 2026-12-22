@@ -59,9 +59,9 @@ def frintKind? : String → Option (Option RoundingMode × Bool × Option Nat)
   | "frintz" => some (some .towardZero, false, none)
   | "frinti" => some (none, false, none)
   | "frintx" => some (none, true, none)
-  | "frint32z" => some (some .towardZero, false, some 32)
+  | "frint32z" => some (some .towardZero, true, some 32)
   | "frint32x" => some (none, true, some 32)
-  | "frint64z" => some (some .towardZero, false, some 64)
+  | "frint64z" => some (some .towardZero, true, some 64)
   | "frint64x" => some (none, true, some 64)
   | _ => none
 

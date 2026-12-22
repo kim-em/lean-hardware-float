@@ -38,7 +38,8 @@ toward zero (`…z`) or in `FPCR.RMode` (`…x`) to an integral value that fits
 a signed 32- or 64-bit integer.  A NaN or an infinity, or a rounded value
 outside that range, gives the most negative integer `−2^31` or `−2^63` as a
 floating-point value, raising IOC (no IXC); otherwise the result is that
-of `frintz`/`frintx`, and the `…x` forms raise IXC when inexact.
+of `frintz`/`frintx` with IXC when inexact, for the `…z` forms too
+(`FPRoundIntN` has no exact switch; the `x` names the rounding mode).
 
 The forms follow the rest of the A64 API: `F64.frintnWith a` returns the
 result and the flags, `F64.frintn a` the result in the default environment,
@@ -394,20 +395,20 @@ def frintiEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := fri
 def frintx (a : F32) : F32 := (frintxWith .nearestEven a).1
 def frintxEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 := frintEnv env .nearestEven true true a impl
 /-- `frint32z`. -/
-@[inline] def frint32zWith (a : F32) : F32 × Flags := frintNWith .towardZero false 32 a
+@[inline] def frint32zWith (a : F32) : F32 × Flags := frintNWith .towardZero true 32 a
 def frint32z (a : F32) : F32 := (frint32zWith a).1
 def frint32zEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
-  frintNEnv env .towardZero false false 32 a impl
+  frintNEnv env .towardZero false true 32 a impl
 /-- `frint32x`. -/
 @[inline] def frint32xWith (rm : RoundingMode) (a : F32) : F32 × Flags := frintNWith rm true 32 a
 def frint32x (a : F32) : F32 := (frint32xWith .nearestEven a).1
 def frint32xEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
   frintNEnv env .nearestEven true true 32 a impl
 /-- `frint64z`. -/
-@[inline] def frint64zWith (a : F32) : F32 × Flags := frintNWith .towardZero false 64 a
+@[inline] def frint64zWith (a : F32) : F32 × Flags := frintNWith .towardZero true 64 a
 def frint64z (a : F32) : F32 := (frint64zWith a).1
 def frint64zEnv (env : Env) (a : F32) (impl : TrapImpl := {}) : Outcome F32 :=
-  frintNEnv env .towardZero false false 64 a impl
+  frintNEnv env .towardZero false true 64 a impl
 /-- `frint64x`. -/
 @[inline] def frint64xWith (rm : RoundingMode) (a : F32) : F32 × Flags := frintNWith rm true 64 a
 def frint64x (a : F32) : F32 := (frint64xWith .nearestEven a).1
@@ -439,18 +440,18 @@ def frintiEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := fri
 @[inline] def frintxWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintWith rm true a
 def frintx (a : F64) : F64 := (frintxWith .nearestEven a).1
 def frintxEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 := frintEnv env .nearestEven true true a impl
-@[inline] def frint32zWith (a : F64) : F64 × Flags := frintNWith .towardZero false 32 a
+@[inline] def frint32zWith (a : F64) : F64 × Flags := frintNWith .towardZero true 32 a
 def frint32z (a : F64) : F64 := (frint32zWith a).1
 def frint32zEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
-  frintNEnv env .towardZero false false 32 a impl
+  frintNEnv env .towardZero false true 32 a impl
 @[inline] def frint32xWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintNWith rm true 32 a
 def frint32x (a : F64) : F64 := (frint32xWith .nearestEven a).1
 def frint32xEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
   frintNEnv env .nearestEven true true 32 a impl
-@[inline] def frint64zWith (a : F64) : F64 × Flags := frintNWith .towardZero false 64 a
+@[inline] def frint64zWith (a : F64) : F64 × Flags := frintNWith .towardZero true 64 a
 def frint64z (a : F64) : F64 := (frint64zWith a).1
 def frint64zEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
-  frintNEnv env .towardZero false false 64 a impl
+  frintNEnv env .towardZero false true 64 a impl
 @[inline] def frint64xWith (rm : RoundingMode) (a : F64) : F64 × Flags := frintNWith rm true 64 a
 def frint64x (a : F64) : F64 := (frint64xWith .nearestEven a).1
 def frint64xEnv (env : Env) (a : F64) (impl : TrapImpl := {}) : Outcome F64 :=
