@@ -22,7 +22,7 @@ at precision control extended, following the Intel SDM Vol. 2 pages
 Tables 3-31, 3-32 and 3-34, whose rows are `ST(0)` and columns `ST(1)`),
 and Vol. 1 §4.8.3.5, §4.9 and chapter 8 for the operand and NaN rules.
 The rules the SDM leaves open were settled on an AMD EPYC 9R14
-(`tests/hw/x87`, docs/SPEC.md §29).
+(`tests/hw/x87`, docs/SPEC.md §31).
 
 * **Operands** are read as for the arithmetic (`reg`): an unsupported
   register gives the QNaN floating-point indefinite with invalid, a
