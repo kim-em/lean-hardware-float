@@ -20,9 +20,11 @@
 #   observe-scale: the observation report of fscale, fxtract, fprem and
 #   fprem1 (docs/SPEC.md §31, *Sources, and what was observed*):
 #   `x87scalediff --report` (SCALE_N random pairs per remainder op, default
-#   50000; SEED, default 7) to OUT/scale.txt, OUT as for observe.  The report
-#   starts with the header of the driver's `header` command (CPU, microcode,
-#   kernel, glibc, compiler) and the commit it was built from.
+#   50000; SEED, default 7) and the differential run `x87scalediff`
+#   (SCALE_DIFF_N per op and control word, default 250000) to OUT/scale.txt,
+#   OUT as for observe.  The report starts with the header of the driver's
+#   `header` command (CPU, microcode, kernel, glibc, compiler) and the commit
+#   it was built from.
 # The exec part (x87execdiff, tests/hw/x87/exec.S): every op (fld and fstp m80fp included)
 # with an exec function under each precision control (single, double,
 # extended), each rounding control and each mask setting (all masked, each
@@ -81,7 +83,12 @@ case "$mode" in
     rev=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
     git diff --quiet HEAD -- tests/hw/x87 tests/HardwareFloatTest X86Float 2>/dev/null || rev="$rev (with local changes)"
     { nice -n 19 tests/.lake/build/bin/x87scalediff --report --n "${SCALE_N:-50000}" --seed "${SEED:-7}" \
-        | sed "6a # source tests/hw/x87/driver.c, arith.S and tests/HardwareFloatTest/X87ScaleDiff.lean at $rev"; } > "$out/scale.txt"
+        | sed "6a # source tests/hw/x87/driver.c, arith.S and tests/HardwareFloatTest/X87ScaleDiff.lean at $rev"
+      printf '#\n# Part 3, the differential run: x87scalediff --n %s --seed %s, every op (preset 1 and _p0)\n' \
+        "${SCALE_DIFF_N:-250000}" "${SEED:-7}"
+      echo "# under each rounding control on the corpus and the random tuples; failures=0: the model agrees."
+      nice -n 19 tests/.lake/build/bin/x87scalediff --n "${SCALE_DIFF_N:-250000}" --seed "${SEED:-7}" --jobs "${JOBS:-16}" \
+        | sed 's/ ms=[0-9]*//'; } > "$out/scale.txt"
     echo "wrote $out/scale.txt"
     exit 0 ;;
   *) echo "usage: $0 ci|nightly|vendor|observe|observe-scale"; exit 2 ;;
