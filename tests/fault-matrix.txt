@@ -316,3 +316,4 @@ x87exec-store | memstore noes noneum | tests/.lake/build/bin/x87execdiff --ops f
 testfloat-x87-pc | swap ulp flag zerosign | tests/.lake/build/bin/testfloat --funcs extF80_add/rp32,extF80_sub/rp32,extF80_mul/rp32,extF80_div/rp32,extF80_sqrt/rp32,extF80_add/rp64,extF80_sub/rp64,extF80_mul/rp64,extF80_div/rp64,extF80_sqrt/rp64 --quiet
 # needs `make -C tests/libm` (the C library oracle of the exact functions)
 libm | swap ulp flag zerosign | tests/.lake/build/bin/libmoracle --n 50 --seed 1
+libm-tiny | swap ulp nan flag zerosign | tests/.lake/build/bin/unittests --quiet --max-report 3 --only libm-tiny
