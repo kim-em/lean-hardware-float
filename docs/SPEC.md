@@ -730,7 +730,7 @@ with `Parse.numeralFast` (`expOpt_eq_fast`); a NaN payload saturates at
 `2^64 − 1` as it is read (`payloadOf_eq_impl`).  Neither costs quadratic
 work in the number of digits.
 
-## 10. Printing — `IEEEFloat/Literal/HexPrint.lean`, `IEEEFloat/Literal/Shortest.lean`
+## 10. Printing — `IEEEFloat/Literal/HexPrint.lean`, `IEEEFloat/Literal/Shortest.lean`, `IEEEFloat/Literal/Printf.lean`
 
 Both printers work for every format; the theorems assume `Format.WF`.
 A printed literal is *read* as C reads a signed constant
@@ -815,6 +815,49 @@ where `x` itself is on the grid.
 | `toShortestDec_m` | `m = 0` iff `b` is a zero; otherwise `m` has no trailing zero. |
 | `parseDecimalOutput_toShortestDecimal`, `readDecimalString_toShortestDecimal` | The string of a finite `b` parses back to `⟨neg, m, e⟩` and the suffix flag, and reads back as `b`. |
 | `toShortestDecimal_of_finite`, `toShortestDecimal_of_not_finite` | A finite `b` prints as `(toShortestDec b).render suffix`; an infinity or NaN as `toHexString f b`. |
+
+### `printf` conversions — `IEEEFloat/Literal/Printf.lean`, `X86Float/C/Printf.lean`, `AArch64Float/C/Printf.lean`
+
+`Printf.format h cs rm x` is the text of the C11 7.21.6.1 conversion
+`cs : Printf.ConvSpec` (flags `-`, `+`, space, `#`, `0`; field width;
+precision; `%a %A %e %E %f %F %g %G`) for `x : Printf.Num` (a finite
+`±m·2^q`, an infinity or a NaN, each with its sign bit) in the rounding
+direction `rm`, with `%a` in the layout `h`.  `ConvSpec.parse?` reads
+`%[flags][width][.precision][l|L]conv`.
+
+- **Rounding** (Annex F.5).  Every conversion is correctly rounded in
+  `rm`: the printed digits are `roundQ rm neg N D`, the exact quotient
+  rounded by `roundToInt`; compiled code runs `Ref.roundDiv`
+  (`roundQ_eq_impl`).  `%e` takes its exponent from `floorLog10 N D`, the
+  `X` with `10^X ≤ N/D < 10^(X+1)` (`floorLog10_spec`; compiled through
+  `floorLog10Fast`, `floorLog10_eq_fast`), and moves to `X + 1` when the
+  rounding carries.
+- **`%g`** uses `%f` at precision `P − 1 − X` when `P > X ≥ −4` (with `X`
+  the exponent `%e` prints at precision `P − 1`, `P = 1` for precision 0),
+  else `%e` at `P − 1`; without `#` trailing zeros and a bare point are
+  removed.
+- **`%a`** without a precision prints the exact hexadecimal digits with
+  trailing zeros removed; with one, it rounds in `rm`.  `HexForm.ieee f`:
+  `0x1.…` for a normal number of `f` (the trailing field in whole
+  hexadecimal digits), `0x0.…p` with exponent `f.emin` for a subnormal,
+  `0x0p+0` for zero; a carry out of the leading digit is kept (`%.0a` of
+  `1.5` is `0x2p+0`).  `HexForm.x87`: the 64-bit significand as 16
+  hexadecimal digits (`1.0` is `0x8p-3`, a denormal has exponent `-16385`);
+  a carry is renormalised (`%.0La` of `0xf.8p-3` is `0x1p+1`).
+- **Sign and padding.**  `-` when the sign bit is set (also for `-0` and
+  NaNs), else `+` under `+`, else a space under ` `.  Width pads with
+  spaces on the left, on the right under `-`, and with zeros after the sign
+  and `0x` under `0` for finite numbers.
+- **Infinities and NaNs** print `inf`/`nan` (`INF`/`NAN` for upper-case
+  conversions), without a payload, padded with spaces even under `0`.
+
+The C views: `X86Float.C.formatDouble`, `formatFloat` (a `float` is printed
+as the `double` it promotes to) and `formatLongDouble` (x87: an unsupported
+encoding prints as a NaN with its sign bit, a pseudo-denormal as its
+value); `AArch64Float.C.formatDouble`, `formatFloat` and `formatLongDouble`
+(binary128, `HexForm.ieee Format.binary128`).  Each has a `…With rm` form;
+the plain ones round to nearest.  These implementation-defined choices are
+those of glibc 2.34 on x86-64, observed as a black box.
 
 ### Printers through the public parser — `IEEEFloat/Literal/Bridge.lean`, `X86Float/Literal/Bridge.lean`
 

@@ -60,6 +60,7 @@ public import IEEEFloat.Literal.Grammar
 public import IEEEFloat.Literal.HexPrint
 public import IEEEFloat.Literal.Parse
 public import IEEEFloat.Literal.ParseCorrect
+public import IEEEFloat.Literal.Printf
 public import IEEEFloat.Literal.PowTen
 public import IEEEFloat.Literal.RoundNat
 public import IEEEFloat.Literal.RoundNatCorrect
@@ -126,6 +127,7 @@ module of the library.  The architecture layers are the `X86Float` and
 * **Literals and printing.**  C floating constants, their exact conversion
   and the Clinger fast path; hex and shortest decimal printing; the
   grammar and conversion of `strtod` (C11 7.22.1.3, `Literal/Strtod.lean`)
+  and the `printf` conversions (C11 7.21.6.1, `Literal/Printf.lean`)
   (`IEEEFloat/Literal/`).
 * **The C view.**  The target-independent part of C11 Annex F: the
   classification, `copysign`, `fmin`/`fmax`, and C `double`/`float` on the

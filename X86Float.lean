@@ -82,6 +82,7 @@ public import X86Float.C.LongDouble.Policy
 public import X86Float.C.LongDouble
 public import X86Float.C.LongDouble.Permitted
 public import X86Float.C.Strtod
+public import X86Float.C.Printf
 
 -- The consumer instruction sequences
 public import X86Float.Consumer.Basic
@@ -173,7 +174,8 @@ every module of the library, and `IEEEFloat`.
   (`X86Float/C.lean`, `X86Float/C/`), their results permitted by the core C
   contract (`C/Permitted.lean`, `C/LongDouble/Permitted.lean`) and the
   payload-agnostic NaN relation (`C/NaNRel.lean`); `strtod`, `strtof` and
-  `strtold` (`C/Strtod.lean`); the consumer instruction
+  `strtold` (`C/Strtod.lean`); the `printf` conversions (`C/Printf.lean`);
+  the consumer instruction
   sequences and their facts (`X86Float/Consumer/`).
 * **x87.**  `X86Float.X87`: the policy, the value type `X87.Ext` and its
   API (`X87/Ext.lean`, `X87/API.lean`), the specification of the

@@ -2,7 +2,7 @@ CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra -frounding-math
 BUILD ?= ../.lake/literals
 
-all: $(BUILD)/strtod-oracle $(BUILD)/strtold-oracle $(BUILD)/strtof128-oracle $(BUILD)/shortest-oracle
+all: $(BUILD)/strtod-oracle $(BUILD)/strtold-oracle $(BUILD)/strtof128-oracle $(BUILD)/shortest-oracle $(BUILD)/printf-oracle
 
 $(BUILD)/strtod-oracle: strtod_oracle.c
 	mkdir -p $(BUILD)
@@ -23,5 +23,11 @@ $(BUILD)/shortest-oracle: shortest_oracle.c
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ shortest_oracle.c -lm
 
+# snprintf of double, float, long double (x87 or binary128) and binary128
+# (strfromf128 where long double is not binary128).
+$(BUILD)/printf-oracle: printf_oracle.c
+	mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -Wno-format-nonliteral -o $@ printf_oracle.c -lm
+
 clean:
-	rm -f $(BUILD)/strtod-oracle $(BUILD)/strtold-oracle $(BUILD)/strtof128-oracle $(BUILD)/shortest-oracle
+	rm -f $(BUILD)/strtod-oracle $(BUILD)/strtold-oracle $(BUILD)/strtof128-oracle $(BUILD)/shortest-oracle $(BUILD)/printf-oracle
