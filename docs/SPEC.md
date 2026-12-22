@@ -116,17 +116,16 @@ header, so a line number holds for both.
 | 4 | x87 precision control single and double: a tiny result is rounded at the fixed quantum `2^(−16382−p+1)`, not on the extended subnormal grid | §27 | silent (the SDM says the rounding is to 24 or 53 bits with the extended exponent range, which is specified; it does not say where a tiny result is rounded). The APM says the same (Vol. 1 §6.3.5, p. 309) and is silent on tiny results | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `pc.txt`, `pcb.txt`; `note-3a-pc.txt` item 1 |
 | 5 | x87 unmasked exceptions, which flags are recorded: with IE, ZE or DE unmasked, that flag alone, and a masked lower condition of the same operation is dropped; with OE or UE unmasked and a register destination, OE or UE, with PE when the rebiased rounding is inexact and DE when the operation raised a masked DE | §27 | silent; the APM too (Vol. 1 Table 6-22, pp. 337–338, names the flag of the response and, for OE or UE to a register, PE) | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `unmasked.txt`; `note-3b-unmasked.txt`, "Priority" |
 | 6 | x87: an invalid comparison with IE unmasked still writes the unordered codes and does not pop | §25, §27 | contradicted (the `FCOM*` and `FCOMI*` pages say the codes are not set). The APM's Vol. 5 pages do not make the codes depend on the mask; its Vol. 1 Table 6-22 (p. 337) says the destination and `TOP` are not changed, which agrees on the pop | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `unmasked.txt`; `note-3b-unmasked.txt`, "IE unmasked" |
-| 7 | x87: `fldcw` that unmasks a set flag sets `ES` and `B` at once. That the exception is then delivered at the next waiting instruction, an `fldcw` included, is specified (the Vol. 2 `FLDCW` page; APM Vol. 5 `FLDCW` page, p. 266) | §27 | silent; the APM too (Vol. 1 §6.2.2.8, p. 291, says only that `ES` is computed at each instruction boundary) | AMD EPYC 9R14 (two machines of that model); Intel Xeon 8488C (reports) | `cwseq.txt`; `note-3d-fldcw.txt` items 1 and 2 |
-| 8 | x87: `fld m32fp` or `fld m64fp` of a denormal with DE unmasked pushes the widened value, with DE, `ES` and `B` set and `C1 = 0` | §27 | contradicted (Vol. 1 §8.5.2: `TOP` and the source operands remain unchanged). The APM agrees with the SDM (Vol. 1 Table 6-22, p. 337: the destination and `TOP` are not changed) | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `unmasked.txt` lines 3649, 3650, 3654, 3655 (`[den32] fld32 cw=037d`: status `f982`, `TOP` 7, the widened value in `R7`); `note-3b-unmasked.txt`, "DE unmasked" |
-| 9 | binary128 runtime: NaN selection is A64's, for two operands (`+ − × ÷`, libgcc) and for one (`sqrtl`, glibc) | §28 | none | Graviton4; libgcc of GCC 11.5 and 14.2; glibc 2.34 | `tests/f128/obs/calibration.a64-graviton4-gcc11`, `…-gcc14` (vectors named in `calibration.label`), the `nan2` and `nan1` vectors |
-| 10 | binary128 `fmal`: a signalling NaN in the order `z, x, y`, a quiet NaN in the order `x, y, z` | §28 | none | Graviton4, glibc 2.34 | as row 9, the `nan3` vectors |
-| 11 | binary128 `+ − × ÷` and `fmal`: the default NaN is `0x7FFF_FFFF_…_FFFF` | §28 | none | Graviton4, as row 9 | as row 9 |
-| 12 | binary128 `sqrtl`: the default NaN is A64's, `0x7FFF_8000_…_0000` | §28 | none | Graviton4, glibc 2.34 | as row 9 |
-| 13 | binary128 `fmal(0, ∞, qNaN)` is the default NaN with invalid | §28 | none | Graviton4, glibc 2.34 | as row 9 |
-| 14 | binary128: tininess is detected before rounding, and `IDC` is never raised. (That an exact tiny result raises no underflow is IEEE 754-2019 §7.5, and the recordings agree.) | §28 | none | Graviton4, as row 9 | `tests/f128/obs/tininess.a64-graviton4-gcc11` (GCC 11.5 only), and row 9 |
-| 15 | binary128: `FPCR.FZ` and `FPCR.DN` change nothing | §28 | none | Graviton4, as row 9 | the 237 `FZ`/`DN` vectors of row 9 |
-| 16 | binary128: NaN conversions to and from binary16, 32 and 64 are A64's `FPConvertNaN` | §28 | none | Graviton4, as row 9 | as row 9 |
-| 17 | binary128: a conversion to an integer of a NaN, an infinity, or a value whose truncated integer is out of range gives the bound on the operand's side, NaNs by their sign, with invalid alone. (In range, the truncated value with inexact when it differs, as C11 F.4 permits.) | §28 | none | Graviton4, as row 9 | as row 9 |
+| 7 | x87: `fldcw` that unmasks a set flag sets `ES` and `B` at once. That the exception is then delivered at the next waiting instruction, an `fldcw` included, is specified (the Vol. 2 `FLDCW` page) | §27 | silent. The APM is silent on `ES` and `B` too (Vol. 1 §6.2.2.8, p. 291, says only that `ES` is computed at each instruction boundary), and disagrees with itself on the delivery: its Vol. 5 `FLDCW` page (p. 266) says the next x87 instruction, as the SDM does, while Vol. 1 §6.4.9 (p. 324) says the next *non-control* instruction and lists `FLDCW` as a control instruction | AMD EPYC 9R14 (two machines of that model); Intel Xeon 8488C (reports) | `cwseq.txt`; `note-3d-fldcw.txt` items 1 and 2; item 3 for the delivery (with a fault pending, the next `fldcw` delivers it, with the fault at the `fldcw`, and does not load its word) |
+| 8 | binary128 runtime: NaN selection is A64's, for two operands (`+ − × ÷`, libgcc) and for one (`sqrtl`, glibc) | §28 | none | Graviton4; libgcc of GCC 11.5 and 14.2; glibc 2.34 | `tests/f128/obs/calibration.a64-graviton4-gcc11`, `…-gcc14` (vectors named in `calibration.label`), the `nan2` and `nan1` vectors |
+| 9 | binary128 `fmal`: a signalling NaN in the order `z, x, y`, a quiet NaN in the order `x, y, z` | §28 | none | Graviton4, glibc 2.34 | as row 8, the `nan3` vectors |
+| 10 | binary128 `+ − × ÷` and `fmal`: the default NaN is `0x7FFF_FFFF_…_FFFF` | §28 | none | Graviton4, as row 8 | as row 8 |
+| 11 | binary128 `sqrtl`: the default NaN is A64's, `0x7FFF_8000_…_0000` | §28 | none | Graviton4, glibc 2.34 | as row 8 |
+| 12 | binary128 `fmal(0, ∞, qNaN)` is the default NaN with invalid | §28 | none | Graviton4, glibc 2.34 | as row 8 |
+| 13 | binary128: tininess is detected before rounding, and `IDC` is never raised. (That an exact tiny result raises no underflow is IEEE 754-2019 §7.5, and the recordings agree.) | §28 | none | Graviton4, as row 8 | `tests/f128/obs/tininess.a64-graviton4-gcc11` (GCC 11.5 only), and row 8 |
+| 14 | binary128: `FPCR.FZ` and `FPCR.DN` change nothing | §28 | none | Graviton4, as row 8 | the 237 `FZ`/`DN` vectors of row 8 |
+| 15 | binary128: NaN conversions to and from binary16, 32 and 64 are A64's `FPConvertNaN` | §28 | none | Graviton4, as row 8 | as row 8 |
+| 16 | binary128: a conversion to an integer of a NaN, an infinity, or a value whose truncated integer is out of range gives the bound on the operand's side, NaNs by their sign, with invalid alone. (In range, the truncated value with inexact when it differs, as C11 F.4 permits.) | §28 | none | Graviton4, as row 8 | as row 8 |
 
 The recordings in `tests/f128/obs/` carry no header naming the machine or
 the libraries; the file names and this table are the record. The
@@ -139,9 +138,16 @@ for §27, on both machines. Among them, the reports confirm several that
 the manuals state: `fst`/`fstp` raise no DE for a denormal source (the
 Vol. 2 `FST` page, and the APM's Vol. 5 `FST` page, p. 303, which lists
 no DE; `unmasked.txt` lines 686 and 752, and `check.txt`); an unmasked OE
-or UE on `fst`/`fstp m32fp`/`m64fp` writes nothing, does not pop, records
-OE or UE alone and gives `C1 = 0` (Vol. 1 §8.5.4 to §8.5.6; APM Vol. 1
-Tables 6-21 and 6-22, pp. 336–338; `note-3c-c1.txt` item 4); the
+or UE on `fst`/`fstp m32fp`/`m64fp` writes nothing, does not pop and
+records OE or UE alone (Vol. 1 §8.5.4 to §8.5.6; APM Vol. 1 Tables 6-21
+and 6-22, pp. 336–338), and gives `C1 = 0` (`note-3c-c1.txt` item 4;
+the APM's `C1` rule in Table 6-22 is for a register destination only);
+`fld m32fp`/`m64fp` of a denormal with DE unmasked still pushes the
+widened value (the note on the Vol. 2 `FLD` page; `unmasked.txt` lines
+3649, 3650, 3654, 3655, `[den32] fld32 cw=037d`: status `f982`, `TOP` 7,
+the widened value in `R7`; `note-3b-unmasked.txt`, "DE unmasked"), where
+the SDM's general rule, Vol. 1 §8.5.2, and the APM's Vol. 1 Table 6-22
+(p. 337) say `TOP` is unchanged (*Where the sources disagree*); the
 extended exponent range under precision control (APM Vol. 1 §6.3.5;
 `note-3a-pc.txt` item 2); and tininess judged on the result rounded to
 the precision control with an unbounded exponent (Vol. 1 §4.9.1.5).
@@ -160,10 +166,12 @@ the AMD EPYC 9R14 and the Intel Xeon 8488C (`unmasked.txt` lines 1166,
 The SSE, SSE2 and FMA3 rules of §2 to §8 come from the SDM and
 were checked on the AMD EPYC 9R14 (`tests/hw`), the FMA3 NaN priority of
 each form included (Vol. 1 §14.5.1 and Table 14-17). The APM agrees with
-each of them that it states, and the sections cite it. It gives no NaN
-rule for FMA3 (Vol. 1 §4.7.5 and the Vol. 4 `VFMADDnnnSD` and
-`VFMADDnnnSS` pages are silent), so the FMA3 NaN priority of each form,
-and `0 × ∞ + qNaN`, rest on the SDM alone. The A64 rules of
+each of them that it states, and the sections cite it. For FMA3 it says
+only that a signalling NaN source raises IE (the Vol. 4 `VFMADDnnnSD`
+and `VFMADDnnnSS` pages, pp. 1052, 1056); it gives neither the NaN
+priority of each form nor the result and flags of `0 × ∞ + qNaN`
+(Vol. 1 §4.7.5 and those pages are silent), so these rest on the SDM
+alone. The A64 rules of
 §18 to §20 come from the Arm ARM. They were checked on the Graviton4
 (`tests/hw/a64`), and CI runs the same differential suite on the
 GitHub-hosted arm64 runner (`ubuntu-24.04-arm`), whose core is not kept
@@ -233,20 +241,31 @@ nor observed.
   `FCOM*`/`FCOMI*` pages and the hardware, on the codes of an invalid
   comparison under unmasked IE (row 6): the specification follows the
   hardware. On `C1` the APM's `FCOMI` and `FUCOMI` pages disagree with
-  each other (row 3).
-- SDM Vol. 1 §8.5.2 and APM Vol. 1 Table 6-22, against the hardware, on
-  `fld m32fp`/`m64fp` of a denormal with DE unmasked (row 8): the
-  specification follows the hardware.
+  each other (row 3). On the codes the SDM and the APM disagree: the
+  APM's Vol. 5 `FCOMI` page (p. 237) sets the flags to unordered for a
+  NaN or unsupported operand with no condition on the mask, as the
+  hardware does.
+- SDM Vol. 2 `FLD` page against SDM Vol. 1 §8.5.2 and APM Vol. 1 Table
+  6-22, on `fld m32fp`/`m64fp` of a denormal with DE unmasked. The `FLD`
+  page's note says the value is still pushed; the general rule of §8.5.2
+  says `TOP` is unchanged, and the APM says the destination and `TOP`
+  are unchanged. The specification follows the `FLD` page, as both test
+  machines do (*Observed rules*, after the table).
+- APM Vol. 5 `FLDCW` page and Vol. 1 §6.4.9, on whether the next `fldcw`
+  delivers an exception that an `fldcw` unmasked (row 7): the
+  specification follows the SDM and the Vol. 5 page, as both test
+  machines do.
 - Arm ARM pseudocode (`FPProcessException`) and the prose of §A1.5.9.9,
   on which trapped flags reach FPSR: `Outcome.Permitted` accepts what the
   prose permits (§18).
 - SDM and APM, on the upper bits of an FMA3 scalar destination (§7). The
   APM's Vol. 4 `VFMADDnnnSD` and `VFMADDnnnSS` pages (pp. 1049, 1053) say
   that bits 127:64 (`ss`: 127:32) of the destination are cleared; the
-  SDM's Operation sections keep them. §7 follows the SDM. A one-off run
-  of `vfmadd132sd`, `vfmadd213sd`, `vfmadd231sd` and `vfmadd231ss` on the
-  AMD EPYC 9R14 kept them; that run is not kept in the repository. This
-  library models the low lane only, so no rule depends on it.
+  SDM's Operation sections keep them. §7 follows the SDM. On the AMD
+  EPYC 9R14 all six forms keep them
+  (`tests/hw/observations/AuthenticAMD-0x19-0x11/fma-upper.txt`, from
+  `fma-upper.c` in the same directory). This library models the low lane
+  only, so no rule depends on it.
 - SDM and APM, on `fstp m80fp`. The SDM's Vol. 2 `FST` page excepts a
   double extended destination from `#IA` for a signalling NaN or an
   unsupported source; the APM's Vol. 5 `FST` page (p. 303) lists IE for
@@ -420,8 +439,10 @@ NaNs, the first operand, quieted), Tables 4-6 and 4-7 (pp. 129–130, the
 default NaN), Tables 4-12 and 4-15 (pp. 221, 226–227, invalid and the
 masked results), and the Vol. 4 pages of `MINSS`, `MAXSS`, `COMISS` and
 `UCOMISS` and their `sd` forms. It does not give the payload rule of the
-conversions (Table 4-5 says only that a signalling NaN is quieted) or any
-NaN rule for FMA3; those rest on the SDM.
+conversions (Table 4-5 says only that a signalling NaN is quieted), the
+FMA3 NaN priority of each form, or the result and flags of
+`0 × ∞ + qNaN`; those rest on the SDM. For FMA3 it says only that a
+signalling NaN source raises IE.
 
 | Family | Rule (Lean) |
 |---|---|
@@ -559,8 +580,11 @@ Every operation first applies the NaN rules (§4). After that:
   | eq | 1 0 0 |
 
   OF, SF and AF are cleared (`SSE.rflags`). `comi` raises invalid on any
-  NaN, `ucomi` only on a signalling NaN. The APM agrees (Vol. 4 `COMISD`
-  and `UCOMISD` pages, pp. 97, 791; Vol. 1 Tables 4-12 and 4-15). DE is raised when no operand is a
+  NaN, `ucomi` only on a signalling NaN. The APM agrees: the flags on its
+  Vol. 4 `COMISD` and `UCOMISD` pages (pp. 97, 791), invalid for any NaN
+  under `comi` in Vol. 1 Table 4-12 (p. 221), invalid only for a
+  signalling NaN under `ucomi` on the `UCOMISD` page, and the unordered
+  result when invalid is raised in Table 4-15 (p. 227). DE is raised when no operand is a
   NaN and some operand is subnormal.
 - The IEEE predicates are `eq` (quiet), `lt` and `le` (signalling) and
   `unordered` (quiet), each defined from `cmp`.
@@ -2854,7 +2878,11 @@ Vol. 2 pages of `FLD`, `FST`/`FSTP`, `FILD`, `FIST`/`FISTP`, `FISTTP`,
 `FCHS`, `FABS` and `FXAM`. The APM agrees on each of these rules that it
 states: Vol. 1 §6.3.3 and §6.3.4 (pp. 302–309: pseudo-denormals, NaNs,
 Table 6-7, the unsupported encodings of Table 6-9, the indefinite values
-of Table 6-10) and its Vol. 5 pages of the same instructions. Every rule
+of Table 6-10) and its Vol. 5 pages of the same instructions, with one
+exception: the APM's `FST` page lists IE for a signalling NaN or
+unsupported source without excepting `fstp m80fp`, which here copies
+every encoding and raises nothing, as the SDM says (*Where the sources
+disagree*). Every rule
 was checked on an AMD EPYC 9R14 (Zen 4) with `tests/hw/x87`. Where the SDM is silent and the rule is observed,
 the text says so, and *Sources* gives the machines and the evidence.
 
@@ -3652,7 +3680,7 @@ are recorded; these are two different things (`note-3b-unmasked.txt`, "Priority"
 |---|---|
 | IE | Not written, no pop, IE alone, `C1 = 0`. This holds for arithmetic, stores and `fld` of a signalling NaN alike (1570/1570). |
 | ZE | Not written, no pop, ZE alone, `C1 = 0` (70/70). |
-| DE | `fld m32fp`/`m64fp` writes the widened value with DE and `C1 = 0`, where the SDM and the APM say the destination and `TOP` are unchanged (*Sources*, row 8). Arithmetic and `fsqrt` do not write, and set DE alone. |
+| DE | `fld m32fp`/`m64fp` writes the widened value with DE and `C1 = 0`, as the note on the SDM's Vol. 2 `FLD` page says (the SDM's Vol. 1 §8.5.2 and the APM's Table 6-22 say otherwise; *Sources*). Arithmetic and `fsqrt` do not write, and set DE alone. |
 | OE or UE, register destination | The exact result times 2^−24576 (overflow) or 2^+24576 (underflow), rounded at the precision control (`rebiasResult`). OE or UE, plus PE when this rounding is inexact. `C1` is the rounded-up rule applied to the value written. |
 | OE or UE, memory destination (`fst`/`fstp m32fp`/`m64fp`) | Not written, no pop, OE or UE alone, `C1 = 0` (360/360; `note-3c-c1.txt`, item 4). |
 | PE alone | As masked, with `ES` and `B` set (1819/1819). |

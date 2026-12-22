@@ -1,0 +1,13 @@
+# cpu vendor=AuthenticAMD family=0x19 model=0x11 stepping=1 brand=AMD EPYC 9R14 cpuid1.eax=00a10f11
+# microcode 0xa10115b
+# kernel Linux 6.12.120-145.220.amzn2023.x86_64
+# glibc 2.34, compiler gcc 11.5.0 20240719 (Red Hat 11.5.0-5)
+# source fma-upper.c
+# dest: the 128-bit destination after the instruction, high quadword first.
+# Inputs: dest = 1.0 | 1111..., src2 = 2.0 | 2222..., src3 = 3.0 | 3333...
+vfmadd132sd  dest=1111111111111111_4014000000000000
+vfmadd213sd  dest=1111111111111111_4014000000000000
+vfmadd231sd  dest=1111111111111111_401c000000000000
+vfmadd132ss  dest=1111111111111111_1111111140a00000
+vfmadd213ss  dest=1111111111111111_1111111140a00000
+vfmadd231ss  dest=1111111111111111_1111111140e00000
