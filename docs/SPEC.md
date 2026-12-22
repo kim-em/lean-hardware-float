@@ -33,8 +33,9 @@ that a standard or a manual fixes is *specified*. A rule seen on hardware or
 on a library, where no permitted source fixes it, is *observed*,
 and the table below names the machine and the evidence for each. A rule
 that this library defines where no instruction or routine exists is
-*chosen*. Every rule of this document that the tables below do not list
-is specified.
+*chosen*. The tables below are meant to list every rule that is observed
+or chosen; a rule that they do not list is specified, and an omission is
+a bug in this section.
 
 ### Order of authority
 
@@ -62,8 +63,9 @@ is specified.
 4. **Observation.** Where the manual says nothing, says it ambiguously or
    contradicts itself, and for binary128, where no manual describes the
    routines at all, the rule is what the hardware or the library does when
-   run on inputs. Where every machine run contradicts the SDM, the x87
-   specification follows the machines (PLAN.md, *x87 extended*).
+   run on inputs. Where the AMD and Intel test machines agree with each other
+   against the SDM, the x87 specification follows them; otherwise it
+   follows the SDM (PLAN.md, *x87 extended*).
 5. **Libraries as black boxes.** glibc (`strtod`, `strtof`, `strtold`,
    `printf`, `fmal`, `sqrtl`) and the libgcc soft-float routines are run
    on inputs and their outputs compared. Their source, tests and notes are
@@ -77,9 +79,9 @@ is specified.
 |---|---|---|---|
 | AMD EPYC 9R14 | AuthenticAMD, family 0x19, model 0x11, stepping 1 (Zen 4) | Linux 6.12.120-145.219.amzn2023 (the x87 reports; `cwseq.txt` 6.18.65-133.195.amzn2023) | `tests/hw` (SSE, SSE2, FMA3), `tests/hw/x87`, the benchmarks |
 | Intel Xeon 8488C (reports) | GenuineIntel, family 0x6, model 0x8f, stepping 8 (Xeon Platinum 8488C, Sapphire Rapids) | Linux 6.18.65-133.195.amzn2023 | the x87 observation reports in `tests/hw/x87/observations/GenuineIntel-0x6-0x8f/` |
-| Intel Xeon 8488C (m7i) | EC2 m7i.large, CPUID leaf 1 EAX `0x000806F8` (family 0x6, model 0x8f, stepping 8) | glibc 2.34, GCC 11.5; kernel not recorded | a check of the x87 NaN ties, the denormal flag of `fst`/`fstp` and the square root of a negative denormal (rows 1, 2 and the library notes below), by a program that is not in the repository |
+| Intel Xeon 8488C (m7i) | EC2 m7i.large, CPUID leaf 1 EAX `0x000806F8` (family 0x6, model 0x8f, stepping 8) | Amazon Linux 2023, glibc 2.34, GCC 11.5; kernel and microcode not captured | `tests/hw/x87/observations/GenuineIntel-0x6-0x8f-m7i/` (`check.txt`, from `check.c` and `check-sqrtl.c`): x87 NaN ties, the denormal flag of `fstp`, square roots of a negative denormal |
 | Graviton4 | AWS c8g, Neoverse V2, `MIDR_EL1` `0x410FD4F1`, `fp16` and `bf16` | Amazon Linux 2023, glibc 2.34, the libgcc of GCC 11.5 and of GCC 14.2; kernel not recorded | `tests/hw/a64`, `tests/f128`, the binary128 literal oracles |
-| GitHub-hosted runners | the vendor and model are printed in each job's log and not kept in the repository | Ubuntu, the runner's glibc | CI and the nightly jobs |
+| GitHub-hosted runners | x86-64 (`ubuntu-latest`) and arm64 (`ubuntu-24.04-arm`); the vendor and model are printed in each job's log and not kept in the repository | Ubuntu, the runner's glibc | CI and the nightly jobs, including `tests/hw` and `tests/hw/a64` |
 
 The microcode revision was not recorded on any machine. The x86 results
 of `tests/hw` (SSE, SSE2 and FMA3) recorded in `STATUS.md` are from the
@@ -93,31 +95,29 @@ says it in words that admit more than one reading (*ambiguous*),
 disagrees with itself (*self-contradictory*), or is contradicted by every
 machine run (*contradicted*); for binary128 there is no source (*none*).
 Report paths are under `tests/hw/x87/observations/`; the AMD and Intel
-reports of the same name are identical line for line apart from their
+reports of the same name in `AuthenticAMD-0x19-0x11/` and
+`GenuineIntel-0x6-0x8f/` are identical line for line apart from their
 header, so a line number holds for both.
 
 | # | Rule | § | Kind | Machines | Evidence |
 |---|---|---|---|---|---|
-| 1 | x87: of two NaNs of the same kind with equal significands and opposite signs, the positive one wins, in either order | §23, §25 | silent | AMD EPYC 9R14; Intel Xeon 8488C (m7i) | AMD: `x87arithdiff` on its 228-value corpus, which holds these pairs (`tests/ORACLES.md`, *x87 arithmetic and comparisons*); the run is recorded there, its report is not kept. Intel: `fadd` and `fmul` of `ffff:c000000000000000` with `7fff:c000000000000000` in both orders give `7fff:c000000000000000` with no flag, and of `ffff:8000000000000001` with `7fff:8000000000000001` give `7fff:c000000000000001` with IE; not in the repository |
-| 2 | x87: `fst`/`fstp m32fp` and `m64fp` raise no DE | §23 | silent (the Vol. 2 `FST` page lists no `#D`, which the specification reads as none) | AMD EPYC 9R14; Intel Xeon 8488C (reports and m7i) | `unmasked.txt` lines 686, 752 (`[den] fst32`, `fst64`: status `…30`, UE and PE) |
-| 3 | x87: `C1` after a rounding instruction is 1 when the result is larger *in magnitude* than the exact value, in every rounding mode | §23, §25, §27 | ambiguous ("rounded up") | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `c1.txt`, `pc.txt`; `note-3c-c1.txt` items 1 to 3 |
-| 4 | x87: `fcomi`, `fcomip`, `fucomi`, `fucomip` leave `C1` unchanged | §25, §27 | contradicted (the Vol. 2 `FCOMI` page says cleared) | AMD EPYC 9R14; Intel Xeon 8488C (reports); GitHub-hosted runners of both vendors | `note-3c-c1.txt` item 5; `scripts/x87-arith-tests.sh vendor` in CI and nightly |
-| 5 | x87: `fcomi` and `fucomi` raise DE for a denormal or pseudo-denormal operand compared with a number | §25 | self-contradictory (Vol. 1 Table C-2 lists it, the Vol. 2 page does not) | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `unmasked.txt` lines 1166, 1186 (`[den,one] fcomi`, `fucomi`: status `…02`) |
-| 6 | x87 precision control: a tiny result is rounded at the fixed quantum `2^(−16382−p+1)`, the exponent range stays extended, and the masked overflow value is the largest `p`-bit value or infinity | §27 | silent | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `pc.txt`, `pcb.txt`; `note-3a-pc.txt` items 1 to 3 |
-| 7 | x87 unmasked exceptions: which flags are recorded under the priority (IE, ZE or DE alone; OE or UE with PE, and with DE when DM is set), and where tininess is judged for an unmasked UE (on the exact result at `p` bits for arithmetic, at the destination format for stores) | §27 | silent | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `unmasked.txt`; `note-3b-unmasked.txt`, "Priority" |
-| 8 | x87: an unmasked OE or UE on `fst`/`fstp m32fp`/`m64fp` writes nothing, records OE or UE alone and gives `C1 = 0` | §27 | silent | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `c1.txt`; `note-3c-c1.txt` item 4 |
-| 9 | x87: an invalid comparison with IE unmasked still writes the unordered codes and does not pop | §25, §27 | contradicted (the `FCOM*` and `FCOMI*` pages say the codes are not set) | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `unmasked.txt`; `note-3b-unmasked.txt`, "IE unmasked" |
-| 10 | x87: `fldcw` that unmasks a set flag sets `ES` and `B`; with a fault pending, the next `fldcw` delivers it without loading its word | §27 | silent | AMD EPYC 9R14 (two machines of that model); Intel Xeon 8488C (reports) | `cwseq.txt`; `note-3d-fldcw.txt` |
-| 11 | FMA3: the NaN priority of `vfmadd132`, `213` and `231` is the order of the form's expression (first factor, second factor, addend) | §5 | no SDM text is cited for how the forms map onto Table 14-17 | AMD EPYC 9R14 | `tests/hw` (`hwdiff`), every combination of quiet and signalling NaNs in the three positions |
-| 12 | binary128 runtime: NaN selection for one and two operands is A64's | §28 | none | Graviton4, libgcc of GCC 11.5 and 14.2 | `tests/f128/obs/calibration.a64-graviton4-gcc11`, `…-gcc14` (vectors named in `calibration.label`) |
-| 13 | binary128 `fmal`: a signalling NaN in the order `z, x, y`, a quiet NaN in the order `x, y, z` | §28 | none | Graviton4, glibc 2.34 | as row 12, the `nan3` vectors |
-| 14 | binary128 `+ − × ÷` and `fmal`: the default NaN is `0x7FFF_FFFF_…_FFFF` | §28 | none | Graviton4, libgcc of GCC 11.5 and 14.2, glibc 2.34 | as row 12 |
-| 15 | binary128 `sqrtl`: the default NaN is A64's, `0x7FFF_8000_…_0000` | §28 | none | Graviton4, glibc 2.34 | as row 12 |
-| 16 | binary128 `fmal(0, ∞, qNaN)` is the default NaN with invalid | §28 | none | Graviton4, glibc 2.34 | as row 12 |
-| 17 | binary128: tininess before rounding; an exact tiny result raises nothing; `IDC` is never raised | §28 | none | Graviton4, libgcc of GCC 11.5 and 14.2, glibc 2.34 | `tests/f128/obs/tininess.a64-graviton4-gcc11`, and row 12 |
-| 18 | binary128: `FPCR.FZ` and `FPCR.DN` change nothing | §28 | none | Graviton4, as row 14 | the 237 `FZ`/`DN` vectors of row 12 |
-| 19 | binary128: NaN conversions to and from binary16, 32 and 64 are A64's `FPConvertNaN` | §28 | none | Graviton4, as row 12 | as row 12 |
-| 20 | binary128: conversions to integers saturate on the operand's side, NaNs by their sign, with invalid alone | §28 | none | Graviton4, as row 12 | as row 12 |
+| 1 | x87: of two NaNs of the same kind with equal significands and opposite signs, the positive one wins, in either order | §23, §25 | silent | AMD EPYC 9R14, every arithmetic form; Intel Xeon 8488C (m7i), `fadd` and `fmul` of one quiet pair and `fadd` of one signalling pair, in both orders | AMD: `x87arithdiff` on its 228-value corpus, which holds these pairs (`tests/ORACLES.md`, *x87 arithmetic and comparisons*); the run is recorded there, its report is not kept. Intel: `GenuineIntel-0x6-0x8f-m7i/check.txt`, the six NaN lines |
+| 2 | x87: `C1` is 1 when the result is inexact and larger *in magnitude* than the exact value, in every rounding mode, for the masked arithmetic and `fsqrt` at every precision control, the masked `fst`/`fstp` and `fist`/`fistp`, and the value written after the rebias of an unmasked OE or UE to a register | §23, §25, §27 | ambiguous ("rounded up") | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `c1.txt`, `pc.txt`; `note-3c-c1.txt` items 1 to 3 |
+| 3 | x87: `fcomi`, `fcomip`, `fucomi`, `fucomip` leave `C1` unchanged | §25, §27 | contradicted (the Vol. 2 `FCOMI` page says cleared) | AMD EPYC 9R14; Intel Xeon 8488C (reports); GitHub-hosted runners of both vendors | `note-3c-c1.txt` item 5; `scripts/x87-arith-tests.sh vendor` in CI and nightly |
+| 4 | x87: `fcomi` and `fucomi` raise DE for a denormal operand compared with a number, and for a pseudo-denormal one | §25 | self-contradictory (Vol. 1 Table C-2 lists it, the Vol. 2 page does not) | denormal: AMD EPYC 9R14 and Intel Xeon 8488C (reports); pseudo-denormal: AMD EPYC 9R14 only | denormal: `unmasked.txt` lines 1166, 1186 (`[den,one] fcomi`, `fucomi` of `0000:4000000000000001`: status `…02`); pseudo-denormal: `x87arithdiff` on the AMD |
+| 5 | x87 precision control single and double: a tiny result is rounded at the fixed quantum `2^(−16382−p+1)`, not on the extended subnormal grid | §27 | silent (the SDM says the rounding is to 24 or 53 bits with the extended exponent range, which is specified; it does not say where a tiny result is rounded) | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `pc.txt`, `pcb.txt`; `note-3a-pc.txt` item 1 |
+| 6 | x87 unmasked exceptions, which flags are recorded: with IE, ZE or DE unmasked, that flag alone, and a masked lower condition of the same operation is dropped; with OE or UE unmasked and a register destination, OE or UE, with PE when the rebiased rounding is inexact and DE when the operation raised a masked DE | §27 | silent | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `unmasked.txt`; `note-3b-unmasked.txt`, "Priority" |
+| 7 | x87: an invalid comparison with IE unmasked still writes the unordered codes and does not pop | §25, §27 | contradicted (the `FCOM*` and `FCOMI*` pages say the codes are not set) | AMD EPYC 9R14; Intel Xeon 8488C (reports) | `unmasked.txt`; `note-3b-unmasked.txt`, "IE unmasked" |
+| 8 | x87: `fldcw` that unmasks a set flag sets `ES` and `B` at once. That the exception is then delivered at the next waiting instruction, an `fldcw` included, is specified (the Vol. 2 `FLDCW` page) | §27 | silent | AMD EPYC 9R14 (two machines of that model); Intel Xeon 8488C (reports) | `cwseq.txt`; `note-3d-fldcw.txt` items 1 and 2 |
+| 9 | binary128 runtime: NaN selection is A64's, for two operands (`+ − × ÷`, libgcc) and for one (`sqrtl`, glibc) | §28 | none | Graviton4; libgcc of GCC 11.5 and 14.2; glibc 2.34 | `tests/f128/obs/calibration.a64-graviton4-gcc11`, `…-gcc14` (vectors named in `calibration.label`), the `nan2` and `nan1` vectors |
+| 10 | binary128 `fmal`: a signalling NaN in the order `z, x, y`, a quiet NaN in the order `x, y, z` | §28 | none | Graviton4, glibc 2.34 | as row 9, the `nan3` vectors |
+| 11 | binary128 `+ − × ÷` and `fmal`: the default NaN is `0x7FFF_FFFF_…_FFFF` | §28 | none | Graviton4, as row 9 | as row 9 |
+| 12 | binary128 `sqrtl`: the default NaN is A64's, `0x7FFF_8000_…_0000` | §28 | none | Graviton4, glibc 2.34 | as row 9 |
+| 13 | binary128 `fmal(0, ∞, qNaN)` is the default NaN with invalid | §28 | none | Graviton4, glibc 2.34 | as row 9 |
+| 14 | binary128: tininess is detected before rounding, and `IDC` is never raised. (That an exact tiny result raises no underflow is IEEE 754-2019 §7.5, and the recordings agree.) | §28 | none | Graviton4, as row 9 | `tests/f128/obs/tininess.a64-graviton4-gcc11` (GCC 11.5 only), and row 9 |
+| 15 | binary128: `FPCR.FZ` and `FPCR.DN` change nothing | §28 | none | Graviton4, as row 9 | the 237 `FZ`/`DN` vectors of row 9 |
+| 16 | binary128: NaN conversions to and from binary16, 32 and 64 are A64's `FPConvertNaN` | §28 | none | Graviton4, as row 9 | as row 9 |
+| 17 | binary128: a conversion to an integer of a NaN, an infinity, or a value whose truncated integer is out of range gives the bound on the operand's side, NaNs by their sign, with invalid alone. (In range, the truncated value with inexact when it differs, as C11 F.4 permits.) | §28 | none | Graviton4, as row 9 | as row 9 |
 
 The recordings in `tests/f128/obs/` carry no header naming the machine or
 the libraries; the file names and this table are the record. The
@@ -126,11 +126,23 @@ from a machine whose model is not recorded.
 
 The x87 rules of §23 to §27 that are not in this table come from the SDM
 and were checked on the AMD EPYC 9R14 (`tests/hw/x87`) and, for §27, on
-both machines. The SSE, SSE2 and FMA3 rules of §2 to §8 come from the
-SDM and were checked on the AMD EPYC 9R14 (`tests/hw`). The A64 rules of
-§18 to §20 come from the Arm ARM and were checked on the Graviton4
-(`tests/hw/a64`) apart from the trap outcomes: no trap enable sticks on
-that machine, so those are checked only against the Arm ARM's rules.
+both machines. Among them, the reports confirm several that the SDM
+states: `fst`/`fstp` raise no DE for a denormal source (the Vol. 2 `FST`
+page; `unmasked.txt` lines 686 and 752, and `check.txt`); an unmasked OE
+or UE on `fst`/`fstp m32fp`/`m64fp` writes nothing, does not pop, records
+OE or UE alone and gives `C1 = 0` (Vol. 1 §8.5.4 to §8.5.6;
+`note-3c-c1.txt` item 4); the extended exponent range under precision
+control (`note-3a-pc.txt` item 2); and tininess judged on the result
+rounded to the precision control with an unbounded exponent (Vol. 1
+§4.9.1.5). The SSE, SSE2 and FMA3 rules of §2 to §8 come from the SDM and
+were checked on the AMD EPYC 9R14 (`tests/hw`), the FMA3 NaN priority of
+each form included (Vol. 1 §14.5.1 and Table 14-17). The A64 rules of
+§18 to §20 come from the Arm ARM. They were checked on the Graviton4
+(`tests/hw/a64`), and CI runs the same differential suite on the
+GitHub-hosted arm64 runner (`ubuntu-24.04-arm`), whose core is not kept
+in the repository. The trap outcomes are the exception: no trap enable
+sticks on the Graviton4, so they are checked only against the Arm ARM's
+rules.
 
 ### Behaviour that is observed but not modelled
 
@@ -147,38 +159,51 @@ part out, and `tests/ORACLES.md` records it.
   denormal. AMD EPYC 9R14. On the Intel Xeon 8488C (m7i), `sqrtl` of the
   negative x87 denormal `8000:0000000000000001` leaves x87 status `0002`
   (DE), and `sqrtf(0x80000001)` leaves MXCSR `0x1F83` (IE and DE), where
-  `sqrtss` gives `0x1F81` (IE alone, as the SDM's priority says).
-- The x86-64 `__float128` routines choose a NaN by significand, have the
-  default NaN `0xFFFF_8000_…_0000` and detect tininess after rounding
-  (§28).
+  `sqrtss` gives `0x1F81` (IE alone, as the SDM's priority says)
+  (`GenuineIntel-0x6-0x8f-m7i/check.txt`).
+- The x86-64 `__float128` routines with two NaN operands choose the NaN by
+  significand (`__addtf3` and the others), but `fmaf128` does not
+  (`calibration.x86-64` line 339: `fmaf128(sA, 1, sC)` gives `sA`
+  quieted); their default NaN is `0xFFFF_8000_…_0000` and they detect
+  tininess after rounding (§28).
 - glibc `strtof128` on x86-64 detects tininess after rounding (§28).
 
 ### Chosen rules
 
-Where there is no instruction or routine to follow, the library defines
-the operation. These rules are neither specified nor observed.
+Where there is no instruction or routine to follow, or a standard leaves
+a value open, the library picks one. These rules are neither specified
+nor observed.
 
-- x87 `fma` (and so the C view's `fmal`, §25, §26): one rounding, the x87
-  NaN rule over three operands, and `0 × ∞ + qNaN` returns the quiet NaN
+- x87 `fma` (and so the C view's `fmal`, §25, §26). The single rounding
+  is C11 §7.12.13.1's. The choices are the NaN rule over three operands
+  (the x87 rule extended), and `0 × ∞ + qNaN`, which returns the quiet NaN
   without invalid. glibc's `fmal` differs (above).
 - binary16 and bfloat16 on x86 (§14): the SSE rules at that format.
-- `C.fmin` and `C.fmax` (§15): two NaNs give the first, quieted; two zeros
-  give the bitwise OR (`fmin`) or AND (`fmax`). C11 permits either zero
-  and any NaN, and the predicates of §17 accept them all.
-- The x86 Annex F conversions to unsigned integers (§15): out of range or
-  NaN gives `2^w − 1` with invalid. F.4 leaves the value unspecified.
+- `C.fmin` and `C.fmax` (§15): two quiet NaNs give the first, quieted, and
+  the predicates of §17 accept any quiet NaN; two zeros of opposite signs
+  give `−0` for `fmin` and `+0` for `fmax` (the bitwise OR and AND), and
+  the predicates accept either zero.
+- The x86 Annex F conversions to unsigned integers (§15). Invalid for a
+  NaN or an out-of-range value is F.4's; the value then, `2^w − 1`, is
+  chosen. Inexact for a non-integral value in range, which F.4 leaves
+  open, is chosen too.
 - `long double` on x87, functions with no instruction (§26): an
   unsupported encoding is read as the instruction rule reads it. glibc
   differs (above).
 - `fnclex` keeps `C0` to `C3` (§27), which the SDM leaves undefined.
+- `TrapImpl`'s defaults (§18): one of the trap outcomes the Arm ARM
+  permits. `Outcome.Permitted` is the specification; the default is the
+  outcome `finish` computes when no other implementation is named.
+- The printed forms of infinities and NaNs (`inf`, `qnan:0x…`,
+  `snan:0x…`, §10), which no standard fixes.
 
 ### Where the sources disagree
 
-- SDM Vol. 1 Table C-2 and the Vol. 2 `FCOMI` page, on DE (row 5): the
+- SDM Vol. 1 Table C-2 and the Vol. 2 `FCOMI` page, on DE (row 4): the
   specification follows Table C-2 and the hardware.
-- SDM Vol. 2 `FCOMI` page and the hardware, on `C1` (row 4), and the
+- SDM Vol. 2 `FCOMI` page and the hardware, on `C1` (row 3), and the
   `FCOM*`/`FCOMI*` pages and the hardware, on the codes of an invalid
-  comparison under unmasked IE (row 9): the specification follows the
+  comparison under unmasked IE (row 7): the specification follows the
   hardware.
 - Arm ARM pseudocode (`FPProcessException`) and the prose of §A1.5.9.9,
   on which trapped flags reach FPSR: `Outcome.Permitted` accepts what the
@@ -188,12 +213,15 @@ the operation. These rules are neither specified nor observed.
 ### Differences between machines of one class
 
 So far every machine run within a class agrees: the AMD EPYC 9R14 and the
-Intel Xeon 8488C on every x87 report line and on rows 1 and 2, and GCC
-11.5 and GCC 14.2 on every binary128 vector. Only one AArch64 core has
-been run. A rule in the tables above is claimed for the machines named in
-its row; that it holds on other implementations of the architecture is
-expected but not tested. PLAN.md, *Provenance of observed rules*, proposes
-how a difference between two machines of one class would be handled.
+Intel Xeon 8488C on every x87 report line and on the cases of
+`check.txt`, and GCC 11.5 and GCC 14.2 on every vector of the calibration
+recording (the tininess recording exists for GCC 11.5 only). On AArch64
+only the Graviton4 recorded calibration data; the hosted arm64 runner
+runs the differential suite. A rule in the tables above is claimed for
+the machines named in its row; that it holds on other implementations of
+the architecture is expected but not tested. PLAN.md, *Provenance of
+observed rules*, proposes how a difference between two machines of one
+class would be handled.
 
 ## 1. Formats, encodings, value types and the API — `IEEEFloat/Format.lean`, `IEEEFloat/Spec/Value.lean`, `IEEEFloat/Types.lean`
 
@@ -335,8 +363,9 @@ Exceptions to the DE rule:
 
 ## 4. NaN rules, by instruction family — `X86Float/Spec/NaN.lean`
 
-The source is the Intel SDM, Vol. 1 §4.8.3.5 and Table 4-7, and for
-`min`, `max` and the comparisons their Vol. 2 pages.
+The source is the Intel SDM, Vol. 1 §4.8.3.5 and Table 4-7, for FMA3
+Vol. 1 §14.5.1 and Table 14-17, and for `min`, `max` and the comparisons
+their Vol. 2 pages.
 
 | Family | Rule (Lean) |
 |---|---|
@@ -437,8 +466,9 @@ Every operation first applies the NaN rules (§4). After that:
   - `fmadd213 a b c = fma b a c` (`dest = src2·dest + src3`);
   - `fmadd231 a b c = fma b c a` (`dest = src2·src3 + dest`).
 
-  The NaN priority of each form is the order of its expression. This is
-  observed (*Sources*, row 11): it was confirmed on the AMD EPYC 9R14 for
+  The NaN priority of each form is the order of its expression, the
+  multiplicand, multiplier and addend of SDM Vol. 1 §14.5.1, in the
+  priority of Table 14-17. It was confirmed on the AMD EPYC 9R14 for
   every combination of quiet and signalling NaNs in the three positions.
 
 ### `neg`, `abs`
@@ -2776,15 +2806,16 @@ signalling (`X87.propagate`, `X87.nanWins`):
   table);
 - with equal significands and opposite signs, the positive NaN wins, in
   either operand order and for quiet and signalling pairs. The SDM does not
-  say this. It is observed on the AMD EPYC 9R14 and the Intel Xeon 8488C
-  (*Sources*, row 1).
+  say this. It is observed on the AMD EPYC 9R14, and on the Intel Xeon
+  8488C for the cases *Sources*, row 1, lists.
 
 The default NaN, the NaN rule of conversions, tininess after rounding, the
 denormal-operand flag, no flushing, and the integer indefinite are those of
 SSE. The arithmetic that uses the selection among several NaNs is in §25.
 `x87StorePolicy` is `x87Policy` without the denormal-operand flag.
-The narrowing stores use it, since the `FST`/`FSTP` page lists no `#D`, and
-the AMD EPYC 9R14 and the Intel Xeon 8488C agree (*Sources*, row 2).
+The narrowing stores use it, since the `FST`/`FSTP` page says a denormal
+source raises no `#D`, and the AMD EPYC 9R14 and the Intel Xeon 8488C
+agree (*Sources*).
 
 ### The operations — `X86Float/X87/Spec/Basic.lean`
 
@@ -2813,7 +2844,7 @@ Each operation returns its result with a `Status`: the six sticky flags and
 the exact value (`roundedUp`, `roundedUpInt`). An overflow to infinity
 counts, and an overflow to the largest finite value does not. The SDM
 says "rounded up". The AMD EPYC 9R14 and the Intel Xeon 8488C show that
-this means up in magnitude (*Sources*, row 3),
+this means up in magnitude (*Sources*, row 2),
 in every rounding mode: under round-down, `−(1 + 2^−24)` stored to
 `m32fp` gives `−(1 + 2^−23)` with `C1 = 1`. `fisttp`, `fld`, `fild`,
 `fchs` and `fabs` clear `C1`. Any later `fstp m80fp` also clears it, so a harness must read
@@ -3136,7 +3167,7 @@ disagree here. Vol. 1 Table C-2 lists the denormal-operand exception for
 `FCOMI`, `FCOMIP`, `FUCOMI` and `FUCOMIP`, while their Vol. 2 instruction
 page omits `#D` from the floating-point exceptions. On the AMD EPYC 9R14
 and the Intel Xeon 8488C they raise `DE` for a denormal or pseudo-denormal
-operand compared with a number, as `fcom` does (*Sources*, row 5). The specification follows Table C-2 and the
+operand compared with a number, as `fcom` does (*Sources*, row 4; for a pseudo-denormal, the AMD alone). The specification follows Table C-2 and the
 hardware: `fcomi` and `fucomi` use `compare`, with the same denormal rule as
 `fcom` and `fucom`.
 

@@ -183,8 +183,10 @@ import X86Float
 The rules come from IEEE 754-2019, then the architecture manual (the
 Intel SDM for x86-64, the Arm ARM, DDI 0487, for AArch64), then C11 and
 its Annex F for the C views. The AMD APM has not been consulted. Where
-those say nothing, or the hardware contradicts the SDM, the rule is what
-the hardware does, and for binary128 `long double`, which no manual
+those say nothing, the rule is what the hardware does. Where the hardware
+contradicts the SDM, the x87 specification follows the hardware only when
+the AMD and Intel test machines agree with each other against the SDM,
+and otherwise follows the SDM. For binary128 `long double`, which no manual
 covers, it is what libgcc and glibc do when run as black boxes. Those
 observed rules are a minority, and each is listed in
 [`docs/SPEC.md`](docs/SPEC.md), *Sources, and what was observed*, with
