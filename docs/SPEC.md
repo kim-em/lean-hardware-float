@@ -4208,3 +4208,129 @@ be permitted, and must equal the view of the host bit for bit except for
 NaNs and the open choices, which are reported. glibc 2.34 on x86-64 raises
 no inexact from `floor`, `ceil`, `trunc`, `round` and `roundeven`, and its
 out-of-range `lrint` is `0x8000000000000000`.
+
+## 30. The exact library functions — `IEEEFloat/C/LibmSpec.lean`, `LibmTheory.lean`, `LibmExact.lean`, `LibmPermitted.lean`, `IEEEFloat/Fast/Libm.lean`, `X86Float/C/Libm.lean`, `AArch64Float/C/Libm.lean`
+
+C11 Annex F specifies a group of `<math.h>` functions exactly: `fmod`,
+`remainder`, `remquo` (7.12.10, F.10.7), `frexp`, `ldexp`, `scalbn`,
+`scalbln`, `ilogb`, `logb` (7.12.6, F.10.3), `nextafter`, `nexttoward`
+(7.12.11.3–4, F.10.8.3–4) and `fdim` (7.12.12.1, F.10.9.1). On both
+targets they are library functions, not instructions. Each is specified
+once in `IEEEFloat.C`, over `Rat` and `Int`, for every format and every
+policy `P`:
+
+* `remGen near a b` is `x − n·y`, with `n = remQuot near (x / y)` the
+  quotient truncated (`fmod`) or rounded to nearest even (`remainder`). An
+  infinite `x` or a zero `y` is invalid; a finite `x` with an infinite `y`
+  gives `x`; a zero result has the sign of `x` (IEEE 754-2019 §5.3.1).
+* `remquo k` is `remainder` with `remquoQuot k`: the low `k` bits of `n`,
+  with the sign of `x / y`.
+* `frexp` gives `x / 2^e` with `e = ⌊log₂ |x|⌋ + 1`; `±0` gives `±0` and
+  `e = 0`.
+* `scalbn rm a n` is `x · 2^n` rounded in `rm`. `ldexp`, `scalbn` and
+  `scalbln` differ only in the width of `n` (`int`, `int`, `long`).
+* `logb` is `⌊log₂ |x|⌋` as a value; `logb(±0) = −∞` with divide-by-zero,
+  and `logb(±∞) = +∞`.
+* `ilogb K` is the same exponent as an integer. A zero, an infinity and a
+  NaN give `K.ilogb0`, `INT_MAX` and `K.ilogbNaN`, each with invalid
+  (F.10.3.5).
+* `nextafter` gives `y` if `x = y`; otherwise it gives `Bits.next`, the
+  adjacent encoding toward `y`, with `Bits.stepFlags`: overflow and
+  inexact when a finite `x` steps to an infinity, and underflow and
+  inexact when the result is subnormal or zero (F.10.8.3).
+* `nexttoward conv` takes `y` in another format `g`, the target's
+  `long double`, and compares it with `x` by value (`cmpAcross`).
+* `fdim sub` gives `sub a b` when `x > y`, and `+0` otherwise.
+
+Exact results are written as `P.finite` of the exact rational value.
+Rounded results are rounded in the mode the caller passes, which is the
+current rounding direction.
+
+### Choices C leaves open
+
+| Point | C11 | This library |
+|---|---|---|
+| NaN result payload | F.10 ¶11 returns "a NaN"; no payload rule | The target's arithmetic NaN rule for the same number of operands (`P.nan.nan1`, `nan2`). On x86 the first NaN operand, quieted. On AArch64 the first signalling NaN, else the first quiet NaN, quieted. An invalid operation gives the default NaN. |
+| Signalling NaN operands | F.2.1 leaves them to the implementation | Quieted, with invalid, as the arithmetic does |
+| `remquo` quotient bits | 7.12.10.3 ¶2: at least 3 bits, sign of `x / y` | 3 bits (`k = 3`). The quotient is `0` when the result is a NaN or `y` is infinite. |
+| `frexp` exponent for `±∞`, NaN | 7.12.6.4 ¶3: unspecified | `0` |
+| `FP_ILOGB0`, `FP_ILOGBNAN` | 7.12 ¶8: `INT_MIN` or `-INT_MAX`; `INT_MAX` or `INT_MIN` | Parameters (`ILogbConsts`). x86-64: both `INT_MIN`, as observed from the host C library. AArch64: `INT_MIN` and `INT_MAX`, not yet confirmed on hardware. |
+| `nexttoward` when `x = y` | 7.12.11.4: `y` converted to the type of `x` | `x`, except that a zero takes the sign of `y` |
+| `nexttoward` with a NaN `y` | F.10 ¶11 | `y` is converted to the format of `x` by the target's NaN conversion, and the NaN rule of two operands is applied to `x` and the result |
+| `fdim` rounding and flags | 7.12.12.1: `x − y` | The target's subtraction: `subsd`/`subss`, x87 `fsub`, A64 `fsub`, binary128 soft-float |
+| `nexttowardl` | 7.12.11.4 | `nextafterl` |
+| x87 unsupported encodings (unnormals, pseudo-infinities, pseudo-NaNs) | none (C sees no such values) | The QNaN floating-point indefinite with invalid, as the x87 arithmetic gives; `ilogbl` gives `FP_ILOGBNAN` with invalid. Used as `nexttoward`'s `y`, such an encoding is read as a signalling NaN. A pseudo-denormal is read as its value (Intel SDM Vol. 1 §8.2.2). |
+
+The underflow flag of `nextafter` follows F.10.8.3: a subnormal or zero
+result raises underflow and inexact even though the result is exact.
+
+### Theorems
+
+* `Libm.fmod_exact`, `Libm.remainder_exact`: for finite `x` and nonzero
+  `y`, no flag is raised and the result is exactly `x − n·y`. They also
+  give the ranges `|fmod(x, y)| < |y|` and `2 |remainder(x, y)| ≤ |y|`.
+* `Libm.frexp_exact`: for a finite nonzero `x` and a format with at least
+  three exponent bits (so that `1/2` is normal), no flag is raised and
+  the fraction is exactly `x / 2^e`, with `1/2 ≤ |x / 2^e| < 1`.
+* `Libm.scalbn_clamp`: `scalbn` at `n` equals `scalbn` at `n` clamped to
+  `±(emax − emin + p + 1)`. Beyond that bound the result always overflows,
+  or is always below half the smallest subnormal.
+* `Libm.next_adjacent`: `Bits.next` steps to a neighbour. The result
+  compares above (or below) `x`, and no non-NaN encoding lies strictly
+  between them.
+* The permitted predicates of `IEEEFloat/C/LibmPermitted.lean` give each
+  function's result under the reference policy (`refPolicy`), up to
+  `QuietRel` for NaNs; any result is permitted when an operand is a
+  signalling NaN.
+  - `RemquoPermitted` adds a quotient congruent to `n` modulo 8, with the
+    sign of `x / y`.
+  - `FrexpPermitted` adds the exponent of finite operands.
+  - `IlogbPermitted` admits both of C's choices for each constant.
+
+  `fmod_permitted` and the others prove the specification satisfies them
+  at every policy with quiet NaN rules. Each C view restates them on its
+  types: `X86Float.C.Double.fmod_permitted` and so on, the x87 forms with
+  the hypothesis that the operands are supported encodings.
+
+### Implementations
+
+`IEEEFloat.Fast.Libm` computes each function on `Nat` and `Int`, with the
+NaN processing passed in as arguments, and `Libm.fmod_eq_spec` and the
+others prove each equal to the specification.
+
+* Remainders work on the integer significands at the common exponent.
+* Scaling clamps `n` first, then rounds with `Fast.N.round`.
+* `nextafter` adds or subtracts one on the encoding.
+
+Each C view's `…With` form has a `@[csimp]` hook to its integer
+implementation. The audit route checks (`CViewCsimpCheck`,
+`A64CsimpCheck`, `X87ArithCsimpCheck`, `F128CsimpCheck`) walk probes of
+every entry point and find no rational code below them.
+
+### The C views
+
+Each view has an `fWith rm` form, which returns the flags (and the
+integer result for `remquo`, `frexp` and `ilogb`), and a plain form in
+round to nearest.
+
+* x86-64: `X86Float.C.Double`, `C.Single` (at `x86Policy`) and the x87
+  `C.LongDouble` (at `x87Policy`, its `fdim` through `fsub` with the
+  64-bit significand).
+* AArch64: `AArch64Float.C.Double`, `C.Single` (at
+  `aarch64Policy Env.default`) and the binary128 `C.LongDouble` (at
+  `f128Policy`).
+
+`nexttoward` takes the target's `long double`.
+
+### Tests
+
+* `lake -d tests test` block `libm-tiny` runs every operand pair of three
+  tiny formats, with a wider format for `nexttoward`'s `y`. It compares
+  with a rational model written separately from C11.
+* Block `libm-kat` checks hand-derived known answers on both targets'
+  views.
+* `scripts/libm-tests.sh quick x86` compares every C view function with
+  the host C library through `tests/libm/exact_oracle.c` (black box). On
+  AArch64 Linux, `scripts/libm-tests.sh quick a64` does the same.
+
+The contracts are in `tests/ORACLES.md`.
