@@ -58,6 +58,15 @@ typedef uint64_t (*stub_t)(uint64_t, uint64_t, uint64_t, uint32_t, uint32_t *);
   X(ucomiss) X(ucomisd) X(comiss) X(comisd)                                  \
   X(cvtsi2ss32) X(cvtsi2ss64) X(cvtsi2sd32) X(cvtsi2sd64)                    \
   X(cvttss2si32) X(cvttss2si64) X(cvttsd2si32) X(cvttsd2si64)                \
+  X(roundss_00) X(roundss_01) X(roundss_02) X(roundss_03) X(roundss_04)     \
+  X(roundss_05) X(roundss_06) X(roundss_07) X(roundss_08) X(roundss_09)     \
+  X(roundss_0a) X(roundss_0b) X(roundss_0c) X(roundss_0d) X(roundss_0e)     \
+  X(roundss_0f) X(roundss_14) X(roundss_37) X(roundss_f4) X(roundss_8b)     \
+  X(roundsd_00) X(roundsd_01) X(roundsd_02) X(roundsd_03) X(roundsd_04)     \
+  X(roundsd_05) X(roundsd_06) X(roundsd_07) X(roundsd_08) X(roundsd_09)     \
+  X(roundsd_0a) X(roundsd_0b) X(roundsd_0c) X(roundsd_0d) X(roundsd_0e)     \
+  X(roundsd_0f) X(roundsd_14) X(roundsd_37) X(roundsd_f4) X(roundsd_8b)     \
+  X(cvtss2si32) X(cvtss2si64) X(cvtsd2si32) X(cvtsd2si64)                    \
   X(vfmadd132ss) X(vfmadd213ss) X(vfmadd231ss)                               \
   X(vfmadd132sd) X(vfmadd213sd) X(vfmadd231sd)                               \
   X(vfmsub213sd) X(vfnmadd213sd) X(vfmsub213ss) X(vfnmadd213ss)              \
@@ -73,7 +82,8 @@ STUBS(DECL)
 enum dest { DEST_XMM0, DEST_RAX, DEST_RFLAGS };
 static const char *const dest_name[] = { "xmm0", "rax", "rflags" };
 #define DEST_OF(n)                                                            \
-  (strncmp(n, "cvtt", 4) == 0 ? DEST_RAX                                      \
+  (strncmp(n, "cvtt", 4) == 0 || strncmp(n, "cvtss2si", 8) == 0 ||            \
+   strncmp(n, "cvtsd2si", 8) == 0 ? DEST_RAX                                  \
    : (strncmp(n, "comis", 5) == 0 || strncmp(n, "ucomis", 6) == 0)           \
        ? DEST_RFLAGS : DEST_XMM0)
 

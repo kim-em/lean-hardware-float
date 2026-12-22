@@ -66,6 +66,26 @@ def p_toUInt32AnnexF (a : T) : UInt32 × Flags := C.Double.toUInt32AnnexF a
 def p_toUInt64AnnexF (a : T) : UInt64 × Flags := C.Double.toUInt64AnnexF a
 def p_toFloat (a : T) : F32 := C.Double.toFloat a
 def p_cmpPred (p : IEEEFloat.CmpPred) (a b : T) : Bool := C.Double.cmpPred p a b
+def p_rintWith (rm : RoundingMode) (a : T) : T × Flags := C.Double.rintWith rm a
+def p_rint (a : T) : T := C.Double.rint a
+def p_nearbyintWith (rm : RoundingMode) (a : T) : T × Flags := C.Double.nearbyintWith rm a
+def p_nearbyint (a : T) : T := C.Double.nearbyint a
+def p_floorWith (rm : RoundingMode) (a : T) : T × Flags := C.Double.floorWith rm a
+def p_floor (a : T) : T := C.Double.floor a
+def p_ceilWith (rm : RoundingMode) (a : T) : T × Flags := C.Double.ceilWith rm a
+def p_ceil (a : T) : T := C.Double.ceil a
+def p_truncWith (rm : RoundingMode) (a : T) : T × Flags := C.Double.truncWith rm a
+def p_trunc (a : T) : T := C.Double.trunc a
+def p_roundevenWith (rm : RoundingMode) (a : T) : T × Flags := C.Double.roundevenWith rm a
+def p_roundeven (a : T) : T := C.Double.roundeven a
+def p_roundWith (rm : RoundingMode) (a : T) : T × Flags := C.Double.roundWith rm a
+def p_round (a : T) : T := C.Double.round a
+def p_lrintWith (rm : RoundingMode) (a : T) : Int64 × Flags := C.Double.lrintWith rm a
+def p_lrint (a : T) : Int64 := C.Double.lrint a
+def p_llrintWith (rm : RoundingMode) (a : T) : Int64 × Flags := C.Double.llrintWith rm a
+def p_llrint (a : T) : Int64 := C.Double.llrint a
+def p_roundWithFast (rm : RoundingMode) (a : T) : T × Flags := C.Double.roundWithFast rm a
+def p_roundFns : List (IEEEFloat.C.RoundFn × (RoundingMode → T → T × Flags)) := C.Double.roundFns
 
 end Double
 
@@ -114,6 +134,26 @@ def p_toDouble (a : T) : F64 := C.Single.toDouble a
 def p_ofUInt128InRange (n : BitVec 128) : Bool := C.Single.ofUInt128InRange n
 def p_ofUInt128RoundsFinite (n : BitVec 128) : Bool := C.Single.ofUInt128RoundsFinite n
 def p_cmpPred (p : IEEEFloat.CmpPred) (a b : T) : Bool := C.Single.cmpPred p a b
+def p_rintWith (rm : RoundingMode) (a : T) : T × Flags := C.Single.rintWith rm a
+def p_rint (a : T) : T := C.Single.rint a
+def p_nearbyintWith (rm : RoundingMode) (a : T) : T × Flags := C.Single.nearbyintWith rm a
+def p_nearbyint (a : T) : T := C.Single.nearbyint a
+def p_floorWith (rm : RoundingMode) (a : T) : T × Flags := C.Single.floorWith rm a
+def p_floor (a : T) : T := C.Single.floor a
+def p_ceilWith (rm : RoundingMode) (a : T) : T × Flags := C.Single.ceilWith rm a
+def p_ceil (a : T) : T := C.Single.ceil a
+def p_truncWith (rm : RoundingMode) (a : T) : T × Flags := C.Single.truncWith rm a
+def p_trunc (a : T) : T := C.Single.trunc a
+def p_roundevenWith (rm : RoundingMode) (a : T) : T × Flags := C.Single.roundevenWith rm a
+def p_roundeven (a : T) : T := C.Single.roundeven a
+def p_roundWith (rm : RoundingMode) (a : T) : T × Flags := C.Single.roundWith rm a
+def p_round (a : T) : T := C.Single.round a
+def p_lrintWith (rm : RoundingMode) (a : T) : Int64 × Flags := C.Single.lrintWith rm a
+def p_lrint (a : T) : Int64 := C.Single.lrint a
+def p_llrintWith (rm : RoundingMode) (a : T) : Int64 × Flags := C.Single.llrintWith rm a
+def p_llrint (a : T) : Int64 := C.Single.llrint a
+def p_roundWithFast (rm : RoundingMode) (a : T) : T × Flags := C.Single.roundWithFast rm a
+def p_roundFns : List (IEEEFloat.C.RoundFn × (RoundingMode → T → T × Flags)) := C.Single.roundFns
 
 end Single
 

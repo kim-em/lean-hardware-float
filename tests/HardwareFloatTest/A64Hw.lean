@@ -14,7 +14,7 @@ The driver `a64float-hw` (built to `tests/.lake/hw/a64float-hw` by
 trap `F <reg> <dest> <fpsr> <cause>`, `U <reason> <op>` (this machine
 cannot run it) or `E <reason> …` (rejected); `tests/hw/a64/README.md`
 documents the protocol.  This module has the command and reply types, the
-table of the driver's 133 ops, and the comparison of a model's expectation
+table of the driver's 162 ops, and the comparison of a model's expectation
 with a reply.
 -/
 namespace HardwareFloatTest.A64
@@ -55,13 +55,16 @@ deriving Repr, Inhabited
 def binMns : List String :=
   ["fadd", "fsub", "fmul", "fdiv", "fnmul", "fmin", "fmax", "fminnm", "fmaxnm"]
 def unMns : List String := ["fsqrt", "fneg", "fabs"]
+def frintMns : List String :=
+  ["frintn", "frinta", "frintp", "frintm", "frintz", "frinti", "frintx"]
+def frintNMns : List String := ["frint32z", "frint32x", "frint64z", "frint64x"]
 def fusedMns : List String := ["fmadd", "fmsub", "fnmadd", "fnmsub"]
 def cmpMns : List String := ["fcmp", "fcmpe"]
 def toIntMns : List String :=
   ["fcvtzs", "fcvtzu", "fcvtns", "fcvtnu", "fcvtas", "fcvtau", "fcvtms", "fcvtmu",
    "fcvtps", "fcvtpu"]
 
-/-- The 133 ops of `tests/hw/a64/README.md` (*Op names*). -/
+/-- The 162 ops of `tests/hw/a64/README.md` (*Op names*). -/
 def opTable : List AOp :=
   let fs : List (String × AKind) := [("h", .h), ("s", .s), ("d", .d)]
   let is : List (String × AKind) := [("w", .w), ("x", .x)]
@@ -75,7 +78,10 @@ def opTable : List AOp :=
     ⟨s!"{mn}_{r}2{p}", mn, 1, i, k⟩) ++
   (toIntMns.flatMap fun mn => fs.flatMap fun (p, k) => is.map fun (r, i) =>
     ⟨s!"{mn}_{p}2{r}", mn, 1, k, i⟩) ++
-  [⟨"bfcvt", "bfcvt", 1, .s, .bf⟩]
+  [⟨"bfcvt", "bfcvt", 1, .s, .bf⟩] ++
+  (frintMns.flatMap fun mn => fs.map fun (p, k) => ⟨s!"{mn}_{p}", mn, 1, k, k⟩) ++
+  (frintNMns.flatMap fun mn => (fs.filter (·.1 != "h")).map fun (p, k) =>
+    ⟨s!"{mn}_{p}", mn, 1, k, k⟩)
 
 def findOp? (name : String) : Option AOp := opTable.find? (·.name == name)
 

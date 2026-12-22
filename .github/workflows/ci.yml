@@ -112,6 +112,11 @@ jobs:
       - name: Fault injection (literal parsing and printing)
         if: matrix.toolchain == 'pinned'
         run: ./scripts/fault-injection.sh littest littest-x87 printtest printtest-x87 littest-f128 printtest-f128 littest-strtod printtest-printf
+      - name: C library rounding functions against the C contract (black box)
+        run: ./scripts/libm-tests.sh ci
+      - name: Fault injection (C library rounding functions)
+        if: matrix.toolchain == 'pinned'
+        run: ./scripts/fault-injection.sh libm-round
       - name: Build the binary128 runtime oracle (__float128) and f128diff
         run: make -C tests/f128 && lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} f128diff
       - name: binary128 against the installed __float128 runtime (quick; non-NaN results)
@@ -251,7 +256,7 @@ jobs:
       - name: Fault injection
         run: |
           lake -d tests build --wfail sweep
-          ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast hw-native sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
+          ./scripts/fault-injection.sh hw-host hw-kat hw-spec hw-ref hw-env hw-api-fma hw-apienv hw-fast hw-native hw-round sweep-sqrtss-lo sweep-sqrtss-hi sweep-cvtt sweep-ref
       - name: Fault injection (consumer sequences)
         run: ./scripts/fault-injection.sh seqdiff
       # x87: the x87 driver, tests/hw/x87, against X86Float.X87.
@@ -278,7 +283,7 @@ jobs:
           { echo "## x87 C1 check"; echo; echo '```'
             grep -E '^(cpu:|C1 check:|TOTAL)' vendor-check.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Fault injection (x87 arithmetic harness)
-        run: ./scripts/fault-injection.sh x87arith x87arith-random x87arith-sqrt x87arith-cmp x87arith-vendor x87arith-seq x87arith-lib x87exec x87exec-corpus x87exec-store
+        run: ./scripts/fault-injection.sh x87arith x87arith-random x87arith-sqrt x87arith-cmp x87arith-vendor x87arith-seq x87arith-lib x87arith-round x87exec x87exec-corpus x87exec-store
 
   hardware-a64:
     name: AArch64 hardware differential tests

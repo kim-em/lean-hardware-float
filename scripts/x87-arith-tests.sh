@@ -81,7 +81,7 @@ if [ "$mode" = vendor ]; then
 fi
 st=0
 if [[ ",$parts," == *,arith,* ]]; then
-  tests/.lake/build/bin/x87arithdiff --family arith,sqrt,cmp,seq --n "$n" --seed "$seed" --jobs "$jobs" --quiet || st=$?
+  tests/.lake/build/bin/x87arithdiff --family arith,sqrt,round,cmp,seq --n "$n" --seed "$seed" --jobs "$jobs" --quiet || st=$?
   tests/.lake/build/bin/x87arithdiff --family lib --n "$lib_n" --seed "$seed" --jobs "$jobs" --quiet || { r=$?; (( r > st )) && st=$r; }
 fi
 if [[ ",$parts," == *,exec,* ]]; then

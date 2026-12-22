@@ -6,7 +6,7 @@
 # check that the instruction at every label a64_<op>_insn is the one the
 # op name says (mnemonic and register operands), so a wrong .inst word or a
 # stray macro edit cannot go unnoticed.  The set of labels must be exactly
-# the driver's 133 ops: a missing, extra or duplicated stub fails.
+# the driver's 162 ops: a missing, extra or duplicated stub fails.
 # Usage: check-encodings.sh <file> [objdump]
 set -euo pipefail
 file=$1
@@ -23,7 +23,7 @@ expect() {               # op name -> expected "mnemonic operands"
   fi
   case $mn in
     fcmp|fcmpe) echo "$mn ${sfx}1, ${sfx}2" ;;
-    fsqrt|fneg|fabs) echo "$mn ${sfx}0, ${sfx}1" ;;
+    fsqrt|fneg|fabs|frint*) echo "$mn ${sfx}0, ${sfx}1" ;;
     fmadd|fmsub|fnmadd|fnmsub) echo "$mn ${sfx}0, ${sfx}1, ${sfx}2, ${sfx}3" ;;
     *) echo "$mn ${sfx}0, ${sfx}1, ${sfx}2" ;;
   esac
@@ -43,6 +43,12 @@ all_ops() {
     for a in h s d; do for b in w x; do echo "${mn}_${a}2$b"; done; done
   done
   echo bfcvt
+  for mn in frintn frinta frintp frintm frintz frinti frintx; do
+    for p in h s d; do echo "${mn}_$p"; done
+  done
+  for mn in frint32z frint32x frint64z frint64x; do
+    for p in s d; do echo "${mn}_$p"; done
+  done
 }
 
 listing=$("$objdump" -d --no-show-raw-insn "$file" | awk '
@@ -51,8 +57,8 @@ listing=$("$objdump" -d --no-show-raw-insn "$file" | awk '
                       print name, $0 }')
 expected=$(all_ops | sort)
 found=$(cut -d' ' -f1 <<<"$listing" | sort)
-if [[ $(wc -l <<<"$expected") -ne 133 ]]; then
-  echo "check-encodings: internal error: expected op list has $(wc -l <<<"$expected") entries, not 133" >&2
+if [[ $(wc -l <<<"$expected") -ne 162 ]]; then
+  echo "check-encodings: internal error: expected op list has $(wc -l <<<"$expected") entries, not 162" >&2
   exit 1
 fi
 missing=$(comm -23 <(echo "$expected") <(echo "$found"))

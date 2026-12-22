@@ -119,6 +119,14 @@ def toIntBoundaryArgs (f : RawFmt) : List Nat :=
     [b - 1, b - 1 / 2, b, b + 1 / 2, b + 1]
   ((base ++ bounds).flatMap fun q => f.nbrsQ q).flatMap fun x => [x.toNat, (f.negBits x).toNat]
 
+/-- Round-to-integral sources: the float-to-integer boundaries
+(`toIntBoundaryArgs`), and the values around `2^(p-1)` and `2^p` (the
+binades where the spacing reaches 1 and 2), both signs. -/
+def frintBoundaryArgs (f : RawFmt) : List Nat :=
+  toIntBoundaryArgs f ++
+    ([pow2Q (f.p - 1 : Nat), pow2Q f.p] : List Rat).flatMap fun q =>
+      (f.nbrsQ q).flatMap fun x => [x.toNat, (f.negBits x).toNat]
+
 /-- The corpus of a kind. -/
 def corpusA (k : AKind) : List Nat :=
   match k.raw? with
@@ -163,6 +171,8 @@ def corpusCmdsA (op : AOp) (fpcr : Nat) : Array Cmd := Id.run do
             for a in ahpBoundaryArgs f do out := out.push ⟨op.name, fpcr, a, 0, 0, 0⟩
     if op.dst == .w || op.dst == .x then
       for a in toIntBoundaryArgs f do out := out.push ⟨op.name, fpcr, a, 0, 0, 0⟩
+    if op.mn.startsWith "frint" then
+      for a in frintBoundaryArgs f do out := out.push ⟨op.name, fpcr, a, 0, 0, 0⟩
   if op.mn == "bfcvt" then
     for a in cvtBoundaryArgsFor ⟨8, 8⟩ ⟨8, 24⟩ do out := out.push ⟨op.name, fpcr, a, 0, 0, 0⟩
   return out

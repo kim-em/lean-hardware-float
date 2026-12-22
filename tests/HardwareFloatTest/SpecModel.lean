@@ -47,6 +47,22 @@ def w64 (r : F64 × Flags) : BitVec 64 × Flags := (r.1.toBits, r.2)
 def int32Of (x : UInt64) : Int := (BitVec.ofNat 32 x.toNat).toInt
 def int64Of (x : UInt64) : Int := (BitVec.ofNat 64 x.toNat).toInt
 
+/-- `roundss_NN`/`roundsd_NN` (immediate `0xNN`): whether binary64, and the
+immediate. -/
+def roundName? (n : String) : Option (Bool × UInt8) :=
+  let w := if n.startsWith "roundsd_" then some true
+    else if n.startsWith "roundss_" then some false else none
+  match w with
+  | none => none
+  | some d =>
+    let hex (c : Char) : Option Nat :=
+      if c.isDigit then some (c.toNat - '0'.toNat)
+      else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10) else none
+    match (n.drop 8).toString.toList with
+    | [h, l] => do let h ← hex h; let l ← hex l; return (d, (16 * h + l).toUInt8)
+    | _ => none
+
+
 /-- The operations of one implementation (specification or reference). -/
 structure Impl where
   add : (f : Format) → RoundingMode → Bits f → Bits f → Bits f × Flags
@@ -66,16 +82,22 @@ structure Impl where
   convert : (src dst : Format) → RoundingMode → Bits src → Bits dst × Flags
   ofInt : (f : Format) → RoundingMode → Int → Bits f × Flags
   cvtt : (f : Format) → (w : Nat) → Bits f → BitVec w × Flags
+  /-- `roundss`/`roundsd` with an immediate, the mode standing for `MXCSR.RC`. -/
+  round : (f : Format) → RoundingMode → UInt8 → Bits f → Bits f × Flags
+  /-- `cvtss2si`/`cvtsd2si`, rounding in the mode. -/
+  cvt : (f : Format) → RoundingMode → (w : Nat) → Bits f → BitVec w × Flags
 
 def specImpl : Impl := ⟨Spec.add x86Policy, Spec.sub x86Policy, Spec.mul x86Policy,
   Spec.div x86Policy, Spec.sqrt x86Policy, Spec.fma x86Policy,
   SSE.fmadd132, SSE.fmadd213, SSE.fmadd231, SSE.min, SSE.max,
   fun f => Spec.compare x86Policy f false, fun f => Spec.compare x86Policy f true,
   fun src dst rm => Spec.convert x86Policy rm src dst, Spec.ofInt x86Policy,
-  fun f => Spec.toInt x86Policy f .towardZero true⟩
+  fun f => Spec.toInt x86Policy f .towardZero true, SSE.round,
+  fun f rm w => Spec.toInt x86Policy f rm true w⟩
 
 /-- The reference implementation (`IEEEFloat.Ref` at `x86Policy`), with the
-comparisons, `min` and `max` on `Ref.cmp`. -/
+comparisons, `min` and `max` on `Ref.cmp`, and rounding to an integral value
+on the generic kernel `IEEEFloat.Fast.roundIntegralN`. -/
 def refImpl : Impl := ⟨Ref.add x86Policy, Ref.sub x86Policy, Ref.mul x86Policy,
   Ref.div x86Policy, Ref.sqrt x86Policy, Ref.fma x86Policy,
   fun f rm a b c => Ref.fma x86Policy f rm a c b,
@@ -88,7 +110,9 @@ def refImpl : Impl := ⟨Ref.add x86Policy, Ref.sub x86Policy, Ref.mul x86Policy
   fun f a b => (Ref.cmp f a b, { invalid := a.isSNaN || b.isSNaN, denormal := SSE.cmpDenormal f a b }),
   fun f a b => (Ref.cmp f a b, { invalid := a.isNaN || b.isNaN, denormal := SSE.cmpDenormal f a b }),
   fun src dst rm => Ref.convert x86Policy rm src dst, Ref.ofInt x86Policy,
-  fun f => Ref.toInt x86Policy f .towardZero true⟩
+  fun f => Ref.toInt x86Policy f .towardZero true,
+  fun f rc imm => IEEEFloat.Fast.roundIntegralN x86Policy f (SSE.roundMode imm rc) (SSE.roundExact imm),
+  fun f rm w => Ref.toInt x86Policy f rm true w⟩
 
 /-- The FMA3 forms through the public API (`F32.fmadd132With`, ...,
 `F64.fmadd231With`) for binary32 and binary64, the specification's forms
@@ -160,6 +184,9 @@ def fastFmadd (form : Nat) (f : Format) (rm : RoundingMode) (a b c : Bits f) : B
     | 213 => SSE.fmadd213 f rm a b c
     | _ => SSE.fmadd231 f rm a b c
 
+def w64x {f : Format} (r : F64 × Flags) : Bits f × Flags := (BitVec.ofNat _ r.1.bits.toNat, r.2)
+def w32x {f : Format} (r : F32 × Flags) : Bits f × Flags := (BitVec.ofNat _ r.1.bits.toNat, r.2)
+
 def fastImpl : Impl where
   add f rm a b := match fastConsts? f with
     | some C => toB (Fast.addS f C rm (toU a) (toU b)) | none => Ref.add x86Policy f rm a b
@@ -206,6 +233,17 @@ def fastImpl : Impl where
         (BitVec.ofNat w r.1.toNat, r.2)
       else Ref.toInt x86Policy f .towardZero true w a
     | none => Ref.toInt x86Policy f .towardZero true w a
+  round f rc imm a :=
+    if f = B64 then w64x (Fast.F64.roundsdWith rc imm (v64 (toU a)))
+    else if f = B32 then w32x (Fast.F32.roundssWith rc imm (v32 (toU a)))
+    else SSE.round f rc imm a
+  cvt f rm w a := match fastConsts? f with
+    | some C =>
+      if 1 ≤ w ∧ w ≤ 64 then
+        let r := X86Float.Fast.cvtW C rm w (toU a)
+        (BitVec.ofNat w r.1.toNat, r.2)
+      else Ref.toInt x86Policy f rm true w a
+    | none => Ref.toInt x86Policy f rm true w a
 
 /-- The model of `I`. -/
 def specModelWith (I : Impl := specImpl) : Model := fun op c => do
@@ -246,7 +284,14 @@ def specModelWith (I : Impl := specImpl) : Model := fun op c => do
     | "vfmadd132sd" => some (outB (I.fmadd132 B64 rm (b64 a) (b64 b) (b64 cc)))
     | "vfmadd213sd" => some (outB (I.fmadd213 B64 rm (b64 a) (b64 b) (b64 cc)))
     | "vfmadd231sd" => some (outB (I.fmadd231 B64 rm (b64 a) (b64 b) (b64 cc)))
-    | _ => none
+    | "cvtss2si32" => some (outBV (I.cvt B32 rm 32 (b32 a)))
+    | "cvtss2si64" => some (outBV (I.cvt B32 rm 64 (b32 a)))
+    | "cvtsd2si32" => some (outBV (I.cvt B64 rm 32 (b64 a)))
+    | "cvtsd2si64" => some (outBV (I.cvt B64 rm 64 (b64 a)))
+    | n => match roundName? n with
+      | some (true, imm) => some (outB (I.round B64 rm imm (b64 a)))
+      | some (false, imm) => some (outB (I.round B32 rm imm (b32 a)))
+      | none => none
 
 def specModel : Model := specModelWith
 
@@ -321,7 +366,15 @@ def envModel : Model := fun op c => do
     | "vfmadd132sd" => some (outEnv fU64 pa (F64.fmadd132Env env (v64 a) (v64 b) (v64 cc)))
     | "vfmadd213sd" => some (outEnv fU64 pa (F64.fmadd213Env env (v64 a) (v64 b) (v64 cc)))
     | "vfmadd231sd" => some (outEnv fU64 pa (F64.fmadd231Env env (v64 a) (v64 b) (v64 cc)))
-    | _ => none
+    | n => match roundName? n with
+      | some (true, imm) => some (outEnv bitsU pb (EnvOps.round B64 env imm (b64 a)))
+      | some (false, imm) => some (outEnv bitsU pb (EnvOps.round B32 env imm (b32 a)))
+      | none => match n with
+        | "cvtss2si32" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvt B32 env 32 (b32 a)))
+        | "cvtss2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvt B32 env 64 (b32 a)))
+        | "cvtsd2si32" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvt B64 env 32 (b64 a)))
+        | "cvtsd2si64" => some (outEnv (fun r => r.toNat.toUInt64) pb (EnvOps.cvt B64 env 64 (b64 a)))
+        | _ => none
   return e
 
 def fastModel : Model := specModelWith fastImpl
@@ -370,7 +423,15 @@ def apiEnvModel : Model := fun op c => do
     | "vfmadd132sd" => some (outEnv fU64 pa (F64.fmadd132Env env (v64 a) (v64 b) (v64 cc)))
     | "vfmadd213sd" => some (outEnv fU64 pa (F64.fmadd213Env env (v64 a) (v64 b) (v64 cc)))
     | "vfmadd231sd" => some (outEnv fU64 pa (F64.fmadd231Env env (v64 a) (v64 b) (v64 cc)))
-    | _ => none
+    | n => match roundName? n with
+      | some (true, imm) => some (outEnv fU64 pb (F64.roundsdEnv env imm (v64 a)))
+      | some (false, imm) => some (outEnv fU32 pb (F32.roundssEnv env imm (v32 a)))
+      | none => match n with
+        | "cvtss2si32" => some (outEnv (fun r => r.toUInt32.toUInt64) pb (F32.cvt32Env env (v32 a)))
+        | "cvtss2si64" => some (outEnv (fun r => r.toUInt64) pb (F32.cvt64Env env (v32 a)))
+        | "cvtsd2si32" => some (outEnv (fun r => r.toUInt32.toUInt64) pb (F64.cvt32Env env (v64 a)))
+        | "cvtsd2si64" => some (outEnv (fun r => r.toUInt64) pb (F64.cvt64Env env (v64 a)))
+        | _ => none
   return e
 
 end HardwareFloatTest

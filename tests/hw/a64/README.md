@@ -70,7 +70,7 @@ Replies:
 |---|---|
 | `R <result> <fpsr>` | completed; `fpsr` is the whole FPSR read right after the instruction |
 | `F <reg> <dest> <fpsr> <cause>` | a trapped exception: a SIGFPE whose `si_code` is a floating-point code and whose saved PC is the stub's instruction under test. `reg` is `v0`, `x0` or `nzcv`, and `dest` is its contents in the signal frame (the low 64 bits for `v0`). `fpsr` is from the signal frame. `cause` is the `si_code`: `inv div ovf und res unk other` |
-| `U <reason> <op>` | not run, because this machine can't run it: `no-fp16`, `no-bf16`, or `traps` (a requested trap enable does not stick). A harness must count this as *not covered*, never as a pass or a mismatch |
+| `U <reason> <op>` | not run, because this machine can't run it: `no-fp16`, `no-bf16`, `no-frintts`, or `traps` (a requested trap enable does not stick). A harness must count this as *not covered*, never as a pass or a mismatch |
 | `E <reason> <op> ...` | rejected, or an infrastructure failure: `unknown-op`, `bad-args`, `bad-fpcr`, `bad-fpsr`, `fpcr-readback`, `fpcr-restore` (the stub did not restore the caller's FPCR/FPSR) |
 
 The `F` reply has a fifth field, `<cause>`, which the x86 driver's reply
@@ -80,7 +80,7 @@ Other commands:
 
 - `cpu` gives `C cpu=<n> midr=<MIDR_EL1> implementer=.. part=... variant=.
   revision=. hwcap=.. hwcap2=.. fp=. fphp=. asimdhp=. bf16=. afp=.
-  traps=<mask>(<names>)`. `MIDR_EL1` comes from
+  frintts=. traps=<mask>(<names>)`. `MIDR_EL1` comes from
   `/sys/devices/system/cpu/cpu<n>/regs/identification/midr_el1`, or failing
   that from the `processor : <n>` block of `/proc/cpuinfo` (where
   `CPU revision` is decimal). At startup the driver pins itself with
@@ -121,13 +121,18 @@ Other commands:
 - `<mn>_<h|s|d>2<w|x>` for `fcvtzs fcvtzu fcvtns fcvtnu fcvtas fcvtau
   fcvtms fcvtmu fcvtps fcvtpu`.
 - `bfcvt` (single to bfloat16).
+- `<mn>_<p>`, with `p` ∈ `h s d`, for `frintn frinta frintp frintm frintz
+  frinti frintx` (round to an integral value).
+- `<mn>_<p>`, with `p` ∈ `s d`, for `frint32z frint32x frint64z frint64x`
+  (round to an integral value in the signed 32- or 64-bit range).
 
-That's 133 ops. The `_h` arithmetic and compares, the `h2w`/`h2x`
+That's 162 ops. The `_h` arithmetic, compares and `frint*`, the `h2w`/`h2x`
 conversions and `scvtf`/`ucvtf` to `h` need `FEAT_FP16` (`HWCAP_FPHP`).
-`bfcvt` needs `FEAT_BF16` (`HWCAP2_BF16`). Everything else, including every
-`fcvt`, needs only `FEAT_FP`. A missing `FEAT_FP16` or `FEAT_BF16` skips
-only its own encodings, with a notice at startup, and they are omitted from
-`ops`.
+`bfcvt` needs `FEAT_BF16` (`HWCAP2_BF16`), and `frint32*`/`frint64*` need
+`FEAT_FRINTTS` (`HWCAP2_FRINT`). Everything else, including every `fcvt`,
+needs only `FEAT_FP`. A missing `FEAT_FP16`, `FEAT_BF16` or `FEAT_FRINTTS`
+skips only its own encodings, with a notice at startup, and they are
+omitted from `ops`.
 
 `FEAT_FP` itself is a prerequisite. The first thing the driver does is
 check `HWCAP_FP`. If it is absent, the driver prints a message with

@@ -216,6 +216,7 @@ name:   PRO
 #define I_fidivr_m16 MEM(0xDE, 7) /* FIDIVR m16int: DE /7 */
 #define I_fidivr_m32 MEM(0xDA, 7) /* FIDIVR m32int: DA /7 */
 #define I_fsqrt .byte 0xD9, 0xFA /* FSQRT: D9 FA */
+#define I_frndint .byte 0xD9, 0xFC /* FRNDINT: D9 FC */
 #define I_ftst .byte 0xD9, 0xE4 /* FTST: D9 E4 */
 #define I_fcom_st1 .byte 0xD8, 0xD1 /* FCOM ST(1): D8 D0+i */
 #define I_fcomp_st1 .byte 0xD8, 0xD9 /* FCOMP ST(1): D8 D8+i */
@@ -275,6 +276,7 @@ name:   PRO
         KEEP1(fidivr_m16, LOAD1, I_fidivr_m16, NOFL)
         KEEP1(fidivr_m32, LOAD1, I_fidivr_m32, NOFL)
         KEEP1(fsqrt, LOAD1, I_fsqrt, NOFL)
+        KEEP1(frndint, LOAD1, I_frndint, NOFL)
         KEEP1(ftst, LOAD1, I_ftst, NOFL)
         KEEP2(fcom_st1, I_fcom_st1, NOFL)
         KEEP1(fcomp_st1, LOAD2, I_fcomp_st1, NOFL)

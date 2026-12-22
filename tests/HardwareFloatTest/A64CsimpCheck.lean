@@ -63,7 +63,9 @@ def isApi (n : Name) : Bool :=
 def ops : List String :=
   ["add", "sub", "mul", "div", "sqrt", "fma", "fmin", "fmax", "eq", "ne", "lt",
    "le", "gt", "ge", "cmpPred", "ofInt32", "ofInt64", "ofUInt32", "ofUInt64", "ofInt128", "ofUInt128", "toInt32AnnexF",
-   "toInt64AnnexF", "toUInt32AnnexF", "toUInt64AnnexF"]
+   "toInt64AnnexF", "toUInt32AnnexF", "toUInt64AnnexF", "rint", "rintWith", "nearbyint",
+   "nearbyintWith", "trunc", "truncWith", "floor", "floorWith", "ceil", "ceilWith", "round",
+   "roundWith", "roundeven", "roundevenWith", "lrint", "lrintWith", "llrint", "llrintWith"]
 
 def wrappers : List Name :=
   (ops ++ ["toFloat"]).map (fun o => `AArch64Float.C.Double ++ o.toName) ++

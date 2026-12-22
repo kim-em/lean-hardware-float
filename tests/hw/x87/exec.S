@@ -128,6 +128,7 @@ x87x_##name:                                      \
 
         EX(fsqrt, L1, .byte 0xD9, 0xFA)           /* FSQRT: D9 FA */
         EX(fchs, L1, .byte 0xD9, 0xE0)            /* FCHS: D9 E0 */
+        EX(frndint, L1, .byte 0xD9, 0xFC)         /* FRNDINT: D9 FC */
         EX(fabs, L1, .byte 0xD9, 0xE1)            /* FABS: D9 E1 */
         EX(fxam, L1, .byte 0xD9, 0xE5)            /* FXAM: D9 E5 */
         EX(ftst, L1, .byte 0xD9, 0xE4)            /* FTST: D9 E4 */

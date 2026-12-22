@@ -31,9 +31,10 @@ projection, a `ctorIdx`) or be listed by exact name in `noCode` (empty).
   `LiteralCsimpCheck.lean`: `Ext.ofCLiteral?`, `Ext.ofCLiteralWith?`,
   `Ext.ofSignedLiteral?`, `Ext.toShortestDecimal`;
 * the C contract of `C.LongDouble`: `BinOp.eval87`, `UnOp.eval87`,
-  `fmaOp`, `storeOp`, `toIntAnnexFOp`, `toUIntAnnexFOp`, and the
-  decidability instances `instDecidable{Bin,Un,Fma,ToFloat,ToDouble,
-  OfFloat,OfDouble,ToIntAnnexF}Permitted`.
+  `fmaOp`, `storeOp`, `toIntAnnexFOp`, `toUIntAnnexFOp`, `frndintOp`,
+  `lrintOp`, and the decidability instances `instDecidable{Bin,Un,Fma,
+  ToFloat,ToDouble,OfFloat,OfDouble,ToIntAnnexF}Permitted`,
+  `instDecidableRoundPermittedL` and `instDecidableLrintPermittedL`.
 
 A *probe module* (`tests/HardwareFloatTest/X87Probe*.lean`, written by
 `--gen`) imports one public module (`X86Float`, `X86Float.X87.Ext`,
@@ -240,7 +241,8 @@ def specOnly : List Name :=
     "instDecidableBinPermitted", "instDecidableUnPermitted", "instDecidableFmaPermitted",
     "instDecidableToFloatPermitted", "instDecidableToDoublePermitted",
     "instDecidableOfFloatPermitted", "instDecidableOfDoublePermitted",
-    "instDecidableToIntAnnexFPermitted"].map ld)
+    "instDecidableToIntAnnexFPermitted", "frndintOp", "lrintOp", "instDecidableRoundPermittedL",
+    "instDecidableLrintPermittedL"].map ld)
 
 def moduleOf (env : Environment) (n : Name) : Name :=
   match env.getModuleIdxFor? n with
@@ -372,12 +374,14 @@ def hooked : List (Name × Name) :=
    ("toF64Env", "execFst64"), ("arithEnv", "execArithReg"), ("arithF32Env", "execArithM32"),
    ("arithF64Env", "execArithM64"), ("arithInt16Env", "Ext.arithInt16Env"),
    ("arithInt32Env", "Ext.arithInt32Env"), ("sqrtEnv", "Ext.sqrtEnv"),
-   ("isCanonical", "Ext.isCanonical")].map
+   ("isCanonical", "Ext.isCanonical"), ("frndintWith", "frndint"), ("frndint", "Ext.frndint"),
+   ("frndintEnv", "Ext.frndintEnv")].map
     fun (o, t) => (e o, k t)) ++
   (["add", "sub", "mul", "div", "sqrt", "fma"].map fun o => (ld o, k ("Ext." ++ o))) ++
   [(ld "toFloat", k "Ext.toF32"), (ld "toDouble", k "Ext.toF64")] ++
   (["toInt32AnnexF", "toInt64AnnexF", "toUInt32AnnexF", "toUInt64AnnexF", "fmin", "fmax"].map
-    fun o => (ld o, ld (o ++ "Fast")))
+    fun o => (ld o, ld (o ++ "Fast"))) ++
+  [(ld "lrintWith", ld "lrintWithFast")]
 
 def arithFb : List Name := [k "rndSlow", k "arithRef"]
 def sqrtFb : List Name := [k "sqrtRef"]
@@ -473,7 +477,8 @@ def specFns : List Name :=
    "pcFinite", "addBitsP", "subBitsP", "mulBitsP", "divBitsP", "sqrtBitsP", "sqrtChooseTie",
    "pcSqrtPos", "arithExec", "pcTiny", "rebiasResult", "ofCLiteral?", "ofCLiteralWith?",
    "ofCLiteralWithImpl?", "ofSignedLiteral?", "ofSignedLiteralImpl?", "toDecChars",
-   "toShortestDecimal", "toShortestDecimalImpl", "decCharsOf", "decCharsOfFast"].map x ++
+   "toShortestDecimal", "toShortestDecimalImpl", "decCharsOf", "decCharsOfFast", "roundInt",
+   "frndint", "execFrndint"].map x ++
   (["u64ToF80With", "f80ToU64Seq", "f80ToU64With", "fistTruncEnv"].map cn) ++ specOnly ++
   [`X86Float.C.toUIntAnnexF, `IEEEFloat.C.fmin, `IEEEFloat.C.fmax]
 

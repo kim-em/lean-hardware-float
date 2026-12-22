@@ -12,8 +12,7 @@ reports (default: `pc.txt`, `pcb.txt`, `other.txt`, `unmasked.txt` and
 `c1.txt` of both machines, and `cwseq.txt` where a machine has one, under
 `tests/hw/x87/observations/`) against the specification, print the counts
 and the first problems with their raw lines, and exit 1 when a report has a
-mismatch, an unparsed data row, a skip of anything but `frndint` (out of
-scope), an unspecified outcome, or no case checked.
+mismatch, an unparsed data row, a skip, an unspecified outcome, or no case checked.
 -/
 
 open HardwareFloatTest.X87Obs

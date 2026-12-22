@@ -166,6 +166,7 @@ void x87_cvtu128_late(const void *in, void *out, uint32_t cw, uint16_t *sw) { c_
   X(fdivr_m64, 10, 8, 0, 10, 0, 0, 0) X(fidivr_m16, 10, 2, 0, 10, 0, 0, 0)    \
   X(fidivr_m32, 10, 4, 0, 10, 0, 0, 0)                                        \
   X(fsqrt, 10, 0, 0, 10, 0, 0, 0) X(ftst, 10, 0, 0, 10, 0, 0, 0)              \
+  X(frndint, 10, 0, 0, 10, 0, 0, 0)                                          \
   X(fcom_st1, 10, 10, 0, 10, 10, 0, 0) X(fcomp_st1, 10, 10, 0, 10, 0, 0, 0)   \
   X(fcompp, 10, 10, 0, 0, 0, 0, 0)                                            \
   X(fcom_m32, 10, 4, 0, 10, 0, 0, 0) X(fcom_m64, 10, 8, 0, 10, 0, 0, 0)       \
@@ -435,6 +436,7 @@ static int bin2(const struct entry2 *e, int late, uint32_t cw, uint64_t count) {
   ARITH3(X, add) ARITH3(X, mul) ARITH3(X, sub) ARITH3(X, subr)                \
   ARITH3(X, div) ARITH3(X, divr)                                              \
   X(fsqrt, 0, 0) X(fchs, 0, 0) X(fabs, 0, 0) X(fxam, 0, 0) X(ftst, 0, 0)      \
+  X(frndint, 0, 0)                                                            \
   X(fcom_st1, 10, 0) X(fcomp_st1, 10, 0) X(fcompp, 10, 0)                     \
   X(fcom_m32, 4, 0) X(fcom_m64, 8, 0) X(fcomp_m32, 4, 0) X(fcomp_m64, 8, 0)   \
   X(fucom_st1, 10, 0) X(fucomp_st1, 10, 0) X(fucompp, 10, 0)                  \

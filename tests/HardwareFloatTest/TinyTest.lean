@@ -232,6 +232,36 @@ def toIntTest (t : TFmt) : M Unit := do
                | _ => default)
           (return cvtt t w a) (fun _ => descr s!"cvtt{w}" t none [a])
 
+/-- Rounding to an integral value, `Spec.roundIntegral` at `x86Policy` and
+the integer kernel `IEEEFloat.Fast.roundIntegralN`, in every mode, with and
+without inexact, against the oracle.  Only for formats with
+`fracBits ≤ bias` (every binary interchange format), where every integer
+the rounding can produce is representable; in the others (`(2,3)`,
+`(2,4)`) the largest finite values round to an integer that overflows. -/
+def roundIntTest (t : TFmt) : M Unit := do
+  if t.fb > t.bias then return
+  block "roundInt" (toString t) do
+    for rm in modes do
+      for exact in [true, false] do
+        for a in [0:t.count] do
+          check (.float t) t [a]
+            (fun | [x] => outF (Spec.roundIntegral x86Policy t.fmt rm exact (sb t x)) | _ => default)
+            (roundIntegral t rm exact a)
+            (fun _ => descr s!"roundIntegral exact={exact}" t rm [a])
+  if t.fb ≤ t.bias then
+    block "roundIntN" (toString t) do
+      for rm in modes do
+        for exact in [true, false] do
+          for a in [0:t.count] do
+            check (.float t) t [a]
+              (fun | [x] => outF (IEEEFloat.Fast.roundIntegralN x86Policy t.fmt rm exact (sb t x))
+                   | _ => default)
+              (roundIntegral t rm exact a)
+              (fun _ => descr s!"roundIntegralN exact={exact}" t rm [a])
+
+/-- binary16 as a tiny format. -/
+def binary16T : TFmt := ⟨5, 11⟩
+
 /-! ## Conversions in the MXCSR environment -/
 
 /-- Rounding-control settings (the modes an environment can select). -/
@@ -356,6 +386,7 @@ def testFormat (T : Tables) : M Unit := do
   unop T "abs" false (fun _ a => ⟨(Spec.abs f a).toNat, 0⟩) (fun _ a => return abs T a)
   ofIntTest T
   toIntTest t
+  roundIntTest t
 
 /-- Run every tiny-format test, then the named `extra` checks (each
 returning its numbers of checks and failures, counted in the `TOTAL`
@@ -379,6 +410,8 @@ def run (cfg : Cfg) (extra : List (String × IO (Nat × Nat)) := []) : IO UInt32
         convertTest S D
     IO.println "tiny conversions in the MXCSR environment"
     envTest tables
+    IO.println "rounding to an integral value on binary16, every encoding"
+    roundIntTest binary16T
     for (name, act) in extra do
       if ← wanted name then
         let (c, f) ← act

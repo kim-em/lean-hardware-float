@@ -144,6 +144,7 @@ def unaryOps : List XOp :=
     { name, family := fam, nreg := 1, dest, bKind := none, model := fun env a _ => m env (ex a) }
   [ u "fsqrt" "sqrt" (.reg 7) fun env a => (X87.Ext.sqrtEnv env a).map (ofStep extN),
     u "fchs" "unary" (.reg 7) fun env a => (X87.Ext.negEnv env a).map (ofStep extN),
+    u "frndint" "unary" (.reg 7) fun env a => (X87.Ext.frndintEnv env a).map (ofStep extN),
     u "fabs" "unary" (.reg 7) fun env a => (X87.Ext.absEnv env a).map (ofStep extN),
     -- fxam writes only the condition codes (in the status word)
     u "fxam" "unary" .none fun env a => (X87.Ext.fxamEnv env a).map fun s =>
