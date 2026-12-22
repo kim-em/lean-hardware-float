@@ -132,7 +132,7 @@ jobs:
         run: make -C tests/libm && lake -d tests build ${{ matrix.toolchain == 'pinned' && '--wfail' || '' }} libmoracle && ./scripts/libm-exact-tests.sh quick x86
       - name: Fault injection (C library oracle)
         if: matrix.toolchain == 'pinned'
-        run: ./scripts/fault-injection.sh libm
+        run: ./scripts/fault-injection.sh libm libm-contract libm-contract-a64
 
   site:
     name: tour page (site/, Verso)

@@ -4325,12 +4325,14 @@ round to nearest.
 ### Tests
 
 * `lake -d tests test` block `libm-tiny` runs every operand pair of three
-  tiny formats, with a wider format for `nexttoward`'s `y`. It compares
+  tiny formats, with a wider format for `nexttoward`'s `y`, and every
+  `scalbn` scale within two of the clamp bound, plus `±2^40`. It compares
   with a rational model written separately from C11.
 * Block `libm-kat` checks hand-derived known answers on both targets'
-  views.
+  views, among them the `int` and `long` extremes of the scale.
 * `scripts/libm-exact-tests.sh quick x86` compares every C view function with
-  the host C library through `tests/libm/exact_oracle.c` (black box). On
+  the host C library through `tests/libm/exact_oracle.c` (black box), and
+  checks each of the view's answers against the permitted predicates. On
   AArch64 Linux, `scripts/libm-exact-tests.sh quick a64` does the same.
 
 The contracts are in `tests/ORACLES.md`.

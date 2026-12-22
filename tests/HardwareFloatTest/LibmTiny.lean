@@ -29,7 +29,8 @@ IEEE 754-2019 §5.3, on the brute-force rounding of `HardwareFloatTest.TinyOracl
   `x / y`; `0` where the result is a NaN or `y` is infinite;
 * `frexp`: `x / 2^e` in `[1/2, 1)` with `e = ⌊log₂|x|⌋ + 1`; zeros and
   infinities unchanged with `e = 0`;
-* `scalbn`: `x · 2^n` rounded once in each rounding mode;
+* `scalbn`: `x · 2^n` rounded once in each rounding mode, for every `n` within
+  two of the clamp bound `emax − emin + p + 1` and for `±2^40`;
 * `logb` and `ilogb`: `⌊log₂|x|⌋`; `logb(±0) = −∞` with divide-by-zero,
   `logb(±∞) = +∞`; `ilogb` of a zero, an infinity and a NaN is `INT_MIN`,
   `INT_MAX` and `INT_MIN` with invalid;
@@ -256,7 +257,13 @@ def check (fault : FaultKind) (maxReport : Nat := 20) : IO (Nat × Nat) := do
       acc ← acc.record maxReport s!"ilogb {t.e},{t.p} {hex na}" s!"{w.1} flags {w.2}"
         s!"{r.1} flags {(pert ⟨0, Flags.toNat r.2⟩).flags}"
       for rm in modes do
-        for n in [-60, -20, -9, -5, -3, -2, -1, 0, 1, 2, 3, 5, 9, 20, 60, -2 ^ 40, 2 ^ 40] do
+        -- every scale in `[−B−2, B+2]`, for `B = emax − emin + p + 1` the bound past
+        -- which the result no longer changes (`Format.scaleBound`), and `±2^40`
+        let emax : Int := 2 ^ (t.e - 1) - 1
+        let B : Int := emax - (1 - emax) + t.p + 1
+        let scales : List Int :=
+          ((List.range (2 * (B.toNat + 2) + 1)).map fun (i : Nat) => (i : Int) - (B + 2)) ++ [-2 ^ 40, 2 ^ 40]
+        for n in scales do
           let w ← IO.ofExcept (scalbnM T rm na n)
           acc ← acc.record maxReport s!"scalbn {t.e},{t.p} {repr rm} {hex na} {n}" (showRes w)
             (showRes (pert (resOf (Fast.Libm.scalbn .afterRounding (lNan1 f) rm a n))))
@@ -393,11 +400,43 @@ def doubleKats (fmod remainder : F64 → F64 → F64 × Flags) (remquo : F64 →
    ("fdim(max, -max) downward = max", r64 (fdim .down (d maxD) (d (negD maxD))), (maxD, 40, 0)),
    ("fdim(1, 2^-60) upward", r64 (fdim .up (d one) (d 0x3c30000000000000)), (one, 32, 0))]
 
+/-- The scales at the ends of `int` and `long` (C11 7.12.6.6, 7.12.6.13):
+`INT_MIN` and `INT_MAX` for `ldexp` and `scalbn`, `INT64_MIN` and
+`INT64_MAX` for `scalbln`, for one type with the encodings of `1`, the
+largest finite value, `+∞` and the sign bit. -/
+def extremeKats {T : Type} (tag : String) (ofN : Nat → T) (toN : T → Nat)
+    (ldexp scalbn : RoundingMode → T → Int32 → T × Flags) (scalbln : RoundingMode → T → Int64 → T × Flags)
+    (one mx inf sgn : Nat) : List Kat :=
+  let r (p : T × Flags) : Nat × Nat × Int := (toN p.1, cfl p.2, 0)
+  let iMax := Int32.ofInt (2 ^ 31 - 1)
+  let iMin := Int32.ofInt (-2 ^ 31)
+  let lMax := Int64.ofInt (2 ^ 63 - 1)
+  let lMin := Int64.ofInt (-2 ^ 63)
+  [(s!"{tag} ldexp(1, INT_MAX) = inf", r (ldexp .nearestEven (ofN one) iMax), (inf, 40, 0)),
+   (s!"{tag} ldexp(1, INT_MIN) = +0", r (ldexp .nearestEven (ofN one) iMin), (0, 48, 0)),
+   (s!"{tag} ldexp(0, INT_MAX) = 0", r (ldexp .nearestEven (ofN 0) iMax), (0, 0, 0)),
+   (s!"{tag} scalbn(-1, INT_MAX) toward zero = -max", r (scalbn .towardZero (ofN (one + sgn)) iMax),
+     (mx + sgn, 40, 0)),
+   (s!"{tag} scalbn(max, INT_MIN) upward = minsub", r (scalbn .up (ofN mx) iMin), (1, 48, 0)),
+   (s!"{tag} scalbn(-inf, INT_MIN) = -inf", r (scalbn .nearestEven (ofN (inf + sgn)) iMin), (inf + sgn, 0, 0)),
+   (s!"{tag} scalbln(1, INT64_MAX) = inf", r (scalbln .nearestEven (ofN one) lMax), (inf, 40, 0)),
+   (s!"{tag} scalbln(1, INT64_MIN) = +0", r (scalbln .nearestEven (ofN one) lMin), (0, 48, 0)),
+   (s!"{tag} scalbln(-minsub, INT64_MIN) downward = -minsub", r (scalbln .down (ofN (1 + sgn)) lMin),
+     (1 + sgn, 48, 0)),
+   (s!"{tag} scalbln(minsub, INT64_MAX) toward zero = max", r (scalbln .towardZero (ofN 1) lMax), (mx, 40, 0))]
+
 def x86Kats : List Kat :=
   open X86Float in
   doubleKats C.Double.fmodWith C.Double.remainderWith C.Double.remquoWith C.Double.frexpWith
     C.Double.ldexpWith C.Double.scalblnWith C.Double.ilogbWith C.Double.logbWith
     C.Double.nextafterWith C.Double.fdimWith ++
+  extremeKats "x86 float" s (fun a => a.toBits.toNat) C.Single.ldexpWith C.Single.scalbnWith
+    C.Single.scalblnWith 0x3f800000 0x7f7fffff 0x7f800000 (2 ^ 31) ++
+  extremeKats "x86 double" d (fun a => a.toBits.toNat) C.Double.ldexpWith C.Double.scalbnWith
+    C.Double.scalblnWith one maxD infD (2 ^ 63) ++
+  extremeKats "x87 long double" (fun n => X87.Ext.ofBits (BitVec.ofNat 80 n)) (fun a => a.toBits.toNat)
+    C.LongDouble.ldexpWith C.LongDouble.scalbnWith C.LongDouble.scalblnWith
+    0x3fff8000000000000000 0x7ffeffffffffffffffff 0x7fff8000000000000000 (2 ^ 79) ++
   -- x86: the default NaN is the QNaN floating-point indefinite; FP_ILOGB0 = FP_ILOGBNAN = INT_MIN
   [("x86 fmod(1, 0) = indefinite, invalid", r64 (C.Double.fmodWith (d one) (d 0)), (0xfff8000000000000, 1, 0)),
    ("x86 remainder(inf, 1) = indefinite, invalid", r64 (C.Double.remainderWith (d infD) (d one)),
@@ -436,6 +475,14 @@ def a64Kats : List Kat :=
   doubleKats C.Double.fmodWith C.Double.remainderWith C.Double.remquoWith C.Double.frexpWith
     C.Double.ldexpWith C.Double.scalblnWith C.Double.ilogbWith C.Double.logbWith
     C.Double.nextafterWith C.Double.fdimWith ++
+  extremeKats "a64 float" s (fun a => a.toBits.toNat) C.Single.ldexpWith C.Single.scalbnWith
+    C.Single.scalblnWith 0x3f800000 0x7f7fffff 0x7f800000 (2 ^ 31) ++
+  extremeKats "a64 double" d (fun a => a.toBits.toNat) C.Double.ldexpWith C.Double.scalbnWith
+    C.Double.scalblnWith one maxD infD (2 ^ 63) ++
+  extremeKats "a64 long double" (fun n => F128.ofBits (BitVec.ofNat 128 n)) (fun a => a.toBits.toNat)
+    C.LongDouble.ldexpWith C.LongDouble.scalbnWith C.LongDouble.scalblnWith
+    0x3fff0000000000000000000000000000 0x7ffeffffffffffffffffffffffffffff
+    0x7fff0000000000000000000000000000 (2 ^ 127) ++
   -- AArch64: the default NaN is positive; FP_ILOGB0 = INT_MIN, FP_ILOGBNAN = INT_MAX
   [("a64 fmod(1, 0) = default NaN, invalid", r64 (C.Double.fmodWith (d one) (d 0)), (0x7ff8000000000000, 1, 0)),
    ("a64 fmod(sNaN, 1) = quieted, invalid", r64 (C.Double.fmodWith (d 0x7ff0000000000001) (d one)),

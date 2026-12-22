@@ -25,7 +25,13 @@ result, the exceptions for a signalling NaN operand, the quotient bits of
 exponent `frexp` stores for an infinity or a NaN, the values of `FP_ILOGB0`
 and `FP_ILOGBNAN`, and (x87) the results for unsupported encodings.
 
-`libmoracle [--oracle PATH] [--target x86|a64] [--n N] [--seed S] [--fault F]`,
+Each answer of the library is also checked against the Annex F contract the
+C views are proved to meet (`IEEEFloat.C.FmodPermitted` and the others;
+`HardwareFloatTest.LibmOracle.contract`), and a violation is a failure.
+With `--contract-only` the C library is not run, only that check, so it
+runs for either target on any host.
+
+`libmoracle [--oracle PATH] [--target x86|a64] [--n N] [--seed S] [--fault F] [--contract-only]`,
 with `F` one of the faults of `HardwareFloatTest.LibmOracle.faulty`.  Exit
 status 0 (pass), 1 (mismatches), 2 (usage), 3 (oracle errors), 77 (with a `SKIP` line: the
 oracle's `long double` is not the target's).  Run by `scripts/libm-exact-tests.sh`
@@ -33,24 +39,38 @@ after `make -C tests/libm`.
 -/
 
 def main (args : List String) : IO UInt32 := do
-  let rec parse (args : List String) (oracle target fault : String) (n seed : Nat) :
-      Except String (String × String × String × Nat × Nat) :=
+  let rec parse (args : List String) (oracle target fault : String) (n seed : Nat) (only : Bool) :
+      Except String (String × String × String × Nat × Nat × Bool) :=
     match args with
-    | [] => .ok (oracle, target, fault, n, seed)
-    | "--oracle" :: v :: r => parse r v target fault n seed
-    | "--target" :: v :: r => parse r oracle v fault n seed
+    | [] => .ok (oracle, target, fault, n, seed, only)
+    | "--oracle" :: v :: r => parse r v target fault n seed only
+    | "--target" :: v :: r => parse r oracle v fault n seed only
+    | "--contract-only" :: r => parse r oracle target fault n seed true
     | "--fault" :: v :: r =>
-      if ["none", "swap", "ulp", "flag", "zerosign"].contains v then parse r oracle target v n seed
+      if ["none", "swap", "ulp", "flag", "zerosign"].contains v then parse r oracle target v n seed only
       else .error s!"unknown fault {v}"
     | "--n" :: v :: r => match v.toNat? with
-      | some k => parse r oracle target fault k seed | none => .error s!"bad --n {v}"
+      | some k => parse r oracle target fault k seed only | none => .error s!"bad --n {v}"
     | "--seed" :: v :: r => match v.toNat? with
-      | some k => parse r oracle target fault n k | none => .error s!"bad --seed {v}"
+      | some k => parse r oracle target fault n k only | none => .error s!"bad --seed {v}"
     | a :: _ => .error s!"unknown argument {a}"
-  match parse args "tests/.lake/libm/exact-oracle" "x86" "none" 300 1 with
+  match parse args "tests/.lake/libm/exact-oracle" "x86" "none" 300 1 false with
   | .error e => IO.eprintln e; return 2
-  | .ok (oracle, target, fault, n, seed) =>
+  | .ok (oracle, target, fault, n, seed, only) =>
   let some tgt := Target.ofString? target | IO.eprintln s!"unknown target {target}"; return 2
+  let cases := allCases tgt seed.toUInt64 n
+  let contractRun : IO ContractTally := do
+    let mut ct : ContractTally := {}
+    for c in cases do
+      match faulty fault tgt c with
+      | some lib => ct := ct.add tgt c lib
+      | none => pure ()
+    return ct
+  if only then
+    let ct ← contractRun
+    ct.print
+    IO.println s!"TOTAL checked={ct.checked} failures={ct.failures} errors=0"
+    return if ct.failures > 0 then 1 else 0
   -- the implementation's open choices, and the `long double` format
   let info ← try outputWithInput oracle "info\n"
     catch e => IO.eprintln s!"libmoracle: cannot run {oracle}: {e}"; return 3
@@ -62,7 +82,6 @@ def main (args : List String) : IO UInt32 := do
   unless (infoLine.splitOn " ").contains want do
     IO.println s!"SKIP libmoracle --target {target}: the host's long double is not the {target} one ({want})"
     return 77
-  let cases := allCases tgt seed.toUInt64 n
   let input := String.join (cases.toList.map fun c => c.line ++ "\n")
   let out ← try outputWithInput oracle input
     catch e => IO.eprintln s!"libmoracle: cannot run {oracle}: {e}"; return 3
@@ -75,5 +94,8 @@ def main (args : List String) : IO UInt32 := do
   for (c, got) in cases.toList.zip lines do
     t := t.add tgt c got fault
   t.print
-  IO.println s!"TOTAL checked={cases.size} failures={t.failures} errors={t.errors}"
-  return if t.errors > 0 then 3 else if t.failures > 0 then 1 else 0
+  let ct ← contractRun
+  ct.print
+  let failures := t.failures + ct.failures
+  IO.println s!"TOTAL checked={cases.size} failures={failures} errors={t.errors}"
+  return if t.errors > 0 then 3 else if failures > 0 then 1 else 0

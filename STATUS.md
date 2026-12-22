@@ -298,21 +298,23 @@ the record.
 
 ### Exact library functions: check record (2026-12-22)
 
-On branch `c-exact-libm` at 5311651, on the development host (AMD EPYC,
-x86-64, glibc), with the existing `.lake`:
+On branch `c-exact-libm`, rebased on 62e5335, on the development host (AMD
+EPYC, x86-64, glibc), with the existing `.lake`:
 
-- `lake build`: 515 jobs, no warnings. `lake -d tests build`: 1,200 jobs.
-- `lake -d tests test`: 52,205,310 checks, 0 failures. Of these,
-  `libm-tiny` checked 481,472 and `libm-kat` 135.
-- `scripts/audit.sh`: 21,350 theorems, 0 problems. The four routing
-  audits cover the new entry points: `CViewCsimpCheck` 128 entry points,
-  `A64CsimpCheck` 100 wrappers, `X87ArithCsimpCheck` 245 entries, and
-  `F128CsimpCheck` 70 and 73 entries.
-- `scripts/libm-tests.sh quick x86` (seed 1): 962,752 checks against the
-  host C library, 0 failures, 0 errors. The host reports
-  `LDBL_MANT_DIG` 64, `FP_ILOGB0` and `FP_ILOGBNAN` both `INT_MIN`, three
-  `remquo` quotient bits, and a `frexp` exponent of 0 for infinities and
-  NaNs. Counted, not failed:
+- `lake build`: 527 jobs, no warnings. `lake -d tests build`: 1,230 jobs,
+  no warnings.
+- `lake -d tests test`: 52,308,526 checks, 0 failures. Of these,
+  `libm-tiny` checked 500,928 and `libm-kat` 195.
+- `scripts/audit.sh`: 21,570 theorems, 0 problems. The four routing
+  audits cover the new entry points.
+- `scripts/libm-exact-tests.sh quick` (x86, seed 1): 962,752 checks against
+  the host C library, 0 failures, 0 errors. The same run checked 479,018
+  of the view's answers against the permitted predicates, with 0
+  failures. The other 483,734 are outside the contract: the directed
+  modes of `ldexp`, `scalbn`, `scalbln` and `fdim`, and unsupported x87
+  operands. The host reports `LDBL_MANT_DIG` 64, `FP_ILOGB0` and
+  `FP_ILOGBNAN` both `INT_MIN`, three `remquo` quotient bits, and a
+  `frexp` exponent of 0 for infinities and NaNs. Counted, not failed:
   - NaN payloads: 89,316 agree and 468 differ (glibc's `nextafter`
     returns `y`'s NaN).
   - Flags with a signalling NaN operand: 37,364 agree and 0 differ.
@@ -321,10 +323,13 @@ x86-64, glibc), with the existing `.lake`:
   - Zero results of `remainderf` with the wrong sign, a glibc deviation:
     12.
   - Non-canonical x87 operands: 16,160 agree and 4,560 differ.
-- Fault injection: `libm` 5 of 5 runs and `libm-tiny` 6 of 6 detected.
-- Not run: the AArch64 C library run (`scripts/libm-tests.sh quick a64`,
-  also run by `a64-hw-tests.sh ci`). It needs AArch64 Linux with glibc,
-  where `long double` is binary128.
+- Fault injection: each baseline passed and every variant was detected.
+  That is 5 of 5 runs for `libm`, 4 of 4 for `libm-contract`, 4 of 4 for
+  `libm-contract-a64` and 6 of 6 for `libm-tiny`. `libm-a64` skips on
+  x86-64.
+- Not run: the AArch64 C library run. On AArch64 Linux with glibc it is
+  `scripts/libm-exact-tests.sh quick a64` and
+  `scripts/fault-injection.sh libm-a64` (both in the `hardware-a64` job).
 
 ## Available
 
@@ -620,9 +625,9 @@ Ordinary (non-module) files can import it too.
   each function with its theorem on each view. `FP_ILOGB0` and
   `FP_ILOGBNAN` are parameters. Tests: the tiny exhaustive block
   `libm-tiny`, the known answers `libm-kat`, the black-box C library
-  oracle `scripts/libm-tests.sh` (x86-64 run; the AArch64 run is
+  oracle `scripts/libm-exact-tests.sh` (x86-64 run; the AArch64 run is
   prepared, not yet run), fault injection, and the four routing audits.
-  `docs/SPEC.md` §29 lists the choices C leaves open.
+  `docs/SPEC.md` §30 lists the choices C leaves open.
 - `X86Float.Consumer.*`: the builtin instruction sequences, each proved
   equal to the specification. They cover:
   - uint64 → f64/f32;

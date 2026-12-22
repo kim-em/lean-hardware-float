@@ -352,6 +352,112 @@ def faulty (fault : String) (t : Target) (c : Case) : Option Ans :=
     if c.fn != "ilogb" && f.bexp a.1 == 0 && f.sig a.1 == 0 then (a.1 ^^^ 2 ^ (f.w - 1), a.2) else a
   | _ => answer t c
 
+/-! ## The contract
+
+The library's own answer is checked against the Annex F contract that the C
+views are proved to meet (`IEEEFloat.C.FmodPermitted` and the others,
+`IEEEFloat/C/LibmPermitted.lean`), independently of the C library's
+answer.  The contract of `ldexp`, `scalbn`, `scalbln` and `fdim` is stated
+in round to nearest, so in the other modes they are not checked here.  The
+scale of `scalbn` is clamped first (`Format.clampScale`), which
+`Libm.scalbn_clamp` proves changes nothing, so that `2^n` stays small. -/
+
+section Contract
+open IEEEFloat.C
+
+variable {f g : Format}
+
+instance (a : Bits f) (n : Int) (r : Bits f) : Decidable (ScalbnPermitted a n r) := by
+  unfold ScalbnPermitted; infer_instance
+instance (a r : Bits f) : Decidable (LogbPermitted a r) := by unfold LogbPermitted; infer_instance
+instance (a : Bits f) (b : Bits g) (r : Bits f) : Decidable (NexttowardPermitted a b r) := by
+  unfold NexttowardPermitted; infer_instance
+instance (a b r : Bits f) : Decidable (FdimPermitted a b r) := by unfold FdimPermitted; infer_instance
+instance (a r : Bits f) (e : Int) : Decidable (FrexpPermitted a r e) := by
+  unfold FrexpPermitted; infer_instance
+instance (a b r : Bits f) (q : Int) : Decidable (RemquoPermitted a b r q) := by
+  unfold RemquoPermitted; infer_instance
+instance (a : Bits f) (n : Int) : Decidable (IlogbPermitted a n) := by
+  unfold IlogbPermitted; split
+  · split <;> infer_instance
+  · infer_instance
+  · infer_instance
+
+/-- Whether the result `r` (with integer result `q`) of function `fn` on
+`x` (and `y`, or `long double` `yl`, or the scale `k`) meets the contract,
+in the specification's format `f`; `none` where the contract states
+nothing. -/
+def contractOf (fn : String) (rm : RoundingMode) (x : Bits f) (y : Option (Bits f))
+    (yl : Option (Bits g)) (k : Int) (r : Bits f) (q : Int) : Option Bool :=
+  let scal (n : Int) : Option Bool :=
+    if rm == .nearestEven then some (decide (ScalbnPermitted x (f.clampScale n) r)) else none
+  match fn with
+  | "fmod" => y.map fun y => decide (FmodPermitted x y r)
+  | "remainder" => y.map fun y => decide (RemainderPermitted x y r)
+  | "remquo" => y.map fun y => decide (RemquoPermitted x y r q)
+  | "frexp" => some (decide (FrexpPermitted x r q))
+  | "ldexp" => scal (Int32.ofInt k).toInt
+  | "scalbn" => scal (Int32.ofInt k).toInt
+  | "scalbln" => scal (Int64.ofInt k).toInt
+  | "ilogb" => some (decide (IlogbPermitted x q))
+  | "logb" => some (decide (LogbPermitted x r))
+  | "nextafter" => y.map fun y => decide (NextafterPermitted x y r)
+  | "nexttoward" => yl.map fun y => decide (NexttowardPermitted x y r)
+  | "fdim" => if rm == .nearestEven then y.map fun y => decide (FdimPermitted x y r) else none
+  | _ => none
+
+/-- The contract of the library's answer `r` to case `c` on target `t`.
+For the x87 `long double` the contract is stated on the operand values of
+supported encodings (`X86Float.C.LongDouble.fmod_permitted` and the others):
+the answer must be the canonical encoding of a permitted value, and the
+case is not checked when an operand is unsupported. -/
+def contract (t : Target) (c : Case) (r : Ans) : Option Bool :=
+  let rm := ((modes.find? (·.1 == c.rm)).map (·.2)).getD .nearestEven
+  let k := match c.y with | .int k => k | _ => 0
+  let yN := match c.y with | .bits b => some b | _ => none
+  let b32 (n : Nat) : Bits Format.binary32 := BitVec.ofNat _ n
+  let b64 (n : Nat) : Bits Format.binary64 := BitVec.ofNat _ n
+  let b128 (n : Nat) : Bits Format.binary128 := BitVec.ofNat _ n
+  let xt (n : Nat) : Bits X86Float.X87.fmt :=
+    X86Float.C.towardValue (X86Float.X87.Ext.ofBits (BitVec.ofNat 80 n))
+  match t, c.ty with
+  | .x86, "f" => contractOf c.fn rm (b32 c.x) (yN.map b32) (yN.map xt) k (b32 r.1) r.2.2
+  | .x86, "d" => contractOf c.fn rm (b64 c.x) (yN.map b64) (yN.map xt) k (b64 r.1) r.2.2
+  | .x86, _ =>
+    let e (n : Nat) := X86Float.X87.Ext.ofBits (BitVec.ofNat 80 n)
+    let v (n : Nat) := X86Float.C.LongDouble.val (e n)
+    let s (n : Nat) := X86Float.C.LongDouble.supp (e n)
+    if !(s c.x && (yN.map s).getD true) then none
+    else
+      let rc := v r.1
+      let canonical := c.fn == "ilogb" || (X86Float.X87.ofCanon rc).toNat == r.1
+      (contractOf (if c.fn == "nexttoward" then "nextafter" else c.fn) rm (v c.x) (yN.map v)
+        (yN.map v) k rc r.2.2).map (· && canonical)
+  | .a64, "f" => contractOf c.fn rm (b32 c.x) (yN.map b32) (yN.map b128) k (b32 r.1) r.2.2
+  | .a64, "d" => contractOf c.fn rm (b64 c.x) (yN.map b64) (yN.map b128) k (b64 r.1) r.2.2
+  | .a64, _ => contractOf c.fn rm (b128 c.x) (yN.map b128) (yN.map b128) k (b128 r.1) r.2.2
+
+/-- The contract check of one case: checked, failed. -/
+structure ContractTally where
+  checked : Nat := 0
+  notApplicable : Nat := 0
+  failures : Nat := 0
+  shown : Array String := #[]
+
+def ContractTally.add (t : ContractTally) (tgt : Target) (c : Case) (lib : Ans) : ContractTally :=
+  match contract tgt c lib with
+  | none => { t with notApplicable := t.notApplicable + 1 }
+  | some true => { t with checked := t.checked + 1 }
+  | some false =>
+    { t with checked := t.checked + 1, failures := t.failures + 1,
+             shown := if t.shown.size < 20 then t.shown.push s!"{c.line}: library {hexN lib.1} {hexN lib.2.1} {lib.2.2}" else t.shown }
+
+def ContractTally.print (t : ContractTally) : IO Unit := do
+  for s in t.shown do IO.println s!"CONTRACT {s}"
+  IO.println s!"contract (IEEEFloat.C.*Permitted) of the library's answers: {t.checked} checked, {t.failures} failures, {t.notApplicable} not covered (directed rounding of ldexp, scalbn, scalbln, fdim; unsupported x87 operands)"
+
+end Contract
+
 /-! ## Judgement -/
 
 /-- An oracle line `R <bits> <flags> <n>`. -/
